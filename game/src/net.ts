@@ -588,6 +588,7 @@ function sanitizeInput(prev: PlayerInput, i: PlayerInput): PlayerInput {
   return {
     move: clampLen(v(num(i?.move?.x), num(i?.move?.z)), 1),
     sprint: !!i?.sprint,
+    sneak: !!i?.sneak,
     interact: !!i?.interact,
     sense: prev.sense || !!i?.sense,
     use: prev.use || !!i?.use,
