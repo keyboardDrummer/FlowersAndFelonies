@@ -23,11 +23,13 @@ import {
 import { AIDirector, Personality } from './sim/ai';
 import { Rng } from './sim/math';
 import { PUBLIC_PLAYERS, balanceBots } from './sim/roster';
-import { Skills, isValidBuild } from './sim/skills';
+import { SeekKind, Skills, isValidBuild } from './sim/skills';
 import { Wardrobe, sanitizeWardrobe } from './sim/cosmetics';
 import { Frame, Reassembler, frameBytes, frames } from './wire';
 import { Delta, WireState, diff, patch, toWire } from './sync';
 import { Candidate, HostStats, SWITCH_COOLDOWN, SWITCH_FACTOR, hostScore, localStats, succession } from './quality';
+
+const SEEK_KINDS: SeekKind[] = ['any', 'devil', 'angel', 'revive'];
 
 /**
  * Multiplayer, hosted in a browser.
@@ -582,7 +584,7 @@ export class Host {
 
 function sanitizeInput(prev: PlayerInput, i: PlayerInput): PlayerInput {
   const num = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) ? x : 0);
-  // Sense, use and jump are one-shot: keep them set until the game has used them.
+  // Sense, seek, use and jump are one-shot: keep them set until the game has used them.
   return {
     move: clampLen(v(num(i?.move?.x), num(i?.move?.z)), 1),
     sprint: !!i?.sprint,
@@ -590,6 +592,7 @@ function sanitizeInput(prev: PlayerInput, i: PlayerInput): PlayerInput {
     sense: prev.sense || !!i?.sense,
     use: prev.use || !!i?.use,
     jump: !!prev.jump || !!i?.jump,
+    ...(prev.seek || SEEK_KINDS.includes(i?.seek as SeekKind) ? { seek: prev.seek ?? (i.seek as SeekKind) } : {}),
     hold: !!i?.hold,
     buy: prev.buy ?? (typeof i?.buy === 'string' ? i.buy : undefined),
     wear: prev.wear ?? (typeof i?.wear === 'string' ? i.wear : undefined),
@@ -904,7 +907,7 @@ export class InputPump {
   push(i: PlayerInput, step: number) {
     const p = this.pending;
     this.pending = p
-      ? { ...i, sense: p.sense || i.sense, use: p.use || i.use, jump: p.jump || i.jump, buy: i.buy ?? p.buy, wear: i.wear ?? p.wear }
+      ? { ...i, sense: p.sense || i.sense, use: p.use || i.use, jump: p.jump || i.jump, seek: i.seek ?? p.seek, buy: i.buy ?? p.buy, wear: i.wear ?? p.wear }
       : i;
     this.timer -= step;
     if (this.timer <= 0) {

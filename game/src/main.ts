@@ -266,6 +266,11 @@ function run(
   input.enabled = true;
   const shop = new ShopPanel(sim, me, input);
   const hud = new Hud(sim, me, view, () => shop.isOpen);
+  hud.onSeek = (kind) => input.queueSeek(kind);
+  hud.onFound = (t) => {
+    music.play('found');
+    view.celebrateTotem(t);
+  };
 
   let paused = false;
   window.addEventListener('keydown', (e) => {
@@ -285,6 +290,7 @@ function run(
   const close = (at: { x: number; z: number } | undefined, r: number) =>
     !!at && dist(at, me.pos) < r;
   let lastSenseUntil = -1;
+  let lastSeekUntil = -1;
   const sounds = () => {
     for (const e of sim.events) {
       if (e.seq <= heardSeq) continue;
@@ -317,6 +323,8 @@ function run(
     }
     if (me.sense && me.sense.until !== lastSenseUntil) music.play('sense');
     lastSenseUntil = me.sense ? me.sense.until : -1;
+    if (me.seek && me.seek.until !== lastSeekUntil) music.play('seek');
+    lastSeekUntil = me.seek ? me.seek.until : -1;
     const g = sim.huntOf(me)?.game ?? sim.rangeOf(me)?.game;
     const rally = sim.fieldOf(me)?.balls.length;
     music.mood = me.quest

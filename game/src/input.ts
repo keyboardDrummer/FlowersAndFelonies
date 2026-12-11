@@ -1,11 +1,14 @@
 import { v } from './sim/math';
 import { PlayerInput } from './sim/sim';
+import { SeekKind } from './sim/skills';
 import { WorldView } from './render/view';
 
 /** Keyboard and mouse to PlayerInput, relative to the camera. */
 export class HumanInput {
   private keys = new Set<string>();
   private pressed = new Set<string>();
+  /** A totem finding spell chosen on the HUD, sent with the next input. */
+  private seek: SeekKind | undefined;
   enabled = false;
   /** A shop click waiting to be sent with the next input: buy an item, or put one on or off. */
   private shopAction: { buy?: string; wear?: string } = {};
@@ -74,6 +77,10 @@ export class HumanInput {
     return this.keys.has(code);
   }
 
+  queueSeek(kind: SeekKind) {
+    this.seek = kind;
+  }
+
   /** Consumes a key press (edge-triggered). */
   consume(code: string) {
     const had = this.pressed.has(code);
@@ -102,6 +109,8 @@ export class HumanInput {
     }
     const shop = this.shopAction;
     this.shopAction = {};
+    const seek = this.seek;
+    this.seek = undefined;
     return {
       ...shop,
       move: v(mx, mz),
@@ -109,6 +118,7 @@ export class HumanInput {
       interact: k('KeyE'),
       jump: this.consume('Space'),
       sense: this.consume('KeyQ'),
+      ...(seek ? { seek } : {}),
       use: this.consume('KeyF') || this.consume('Mouse0'),
       hold: k('KeyF') || k('Mouse0'),
       // Attacks and blocks go where the camera looks.
