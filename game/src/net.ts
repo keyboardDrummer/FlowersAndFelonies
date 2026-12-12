@@ -4,6 +4,8 @@ import {
   ARROW_GRAVITY,
   ARROW_SPEED,
   Arrow,
+  BALL_GRAVITY,
+  BallField,
   Flower,
   GameResult,
   HuntSpot,
@@ -145,6 +147,7 @@ export interface Snapshot {
   t?: 'snap';
   time: number;
   hunts: HuntSpot[];
+  fields: BallField[];
   ranges: ShootSpot[];
   pigeons: Pigeon[];
   totems: Totem[];
@@ -579,19 +582,21 @@ export class Host {
 
 function sanitizeInput(prev: PlayerInput, i: PlayerInput): PlayerInput {
   const num = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) ? x : 0);
-  // Sense and use are one-shot: keep them set until the game has used them.
+  // Sense, use and jump are one-shot: keep them set until the game has used them.
   return {
     move: clampLen(v(num(i?.move?.x), num(i?.move?.z)), 1),
     sprint: !!i?.sprint,
     interact: !!i?.interact,
     sense: prev.sense || !!i?.sense,
     use: prev.use || !!i?.use,
+    jump: !!prev.jump || !!i?.jump,
     hold: !!i?.hold,
     buy: prev.buy ?? (typeof i?.buy === 'string' ? i.buy : undefined),
     wear: prev.wear ?? (typeof i?.wear === 'string' ? i.wear : undefined),
     ...(typeof i?.aim === 'number' && Number.isFinite(i.aim) ? { aim: i.aim } : {}),
     ...(typeof i?.aimDist === 'number' && Number.isFinite(i.aimDist) ? { aimDist: i.aimDist } : {}),
     ...(typeof i?.aimY === 'number' && Number.isFinite(i.aimY) ? { aimY: i.aimY } : {}),
+    ...(typeof i?.face === 'number' && Number.isFinite(i.face) ? { face: i.face } : {}),
   };
 }
 
@@ -608,6 +613,7 @@ export function makeSnapshot(sim: Sim): Snapshot {
     t: 'snap',
     time: sim.time,
     hunts: sim.hunts,
+    fields: sim.fields,
     ranges: sim.ranges,
     pigeons: sim.pigeons,
     totems: sim.totems,
@@ -790,6 +796,7 @@ export class Guest {
   apply(sim: Sim, s: Snapshot) {
     sim.time = s.time;
     sim.hunts.splice(0, sim.hunts.length, ...s.hunts);
+    sim.fields.splice(0, sim.fields.length, ...(s.fields ?? []));
     sim.ranges.splice(0, sim.ranges.length, ...(s.ranges ?? []));
     sim.pigeons.splice(0, sim.pigeons.length, ...(s.pigeons ?? []));
     sim.totems.splice(0, sim.totems.length, ...s.totems);
@@ -828,6 +835,12 @@ export class Guest {
   smooth(sim: Sim, dt: number) {
     // The clock runs on between snapshots, so pigeons fly smoothly (the next snapshot resets it).
     sim.time += dt;
+    // Keep-up balls fly on between snapshots.
+    for (const b of sim.fields.flatMap((f) => f.balls)) {
+      b.pos = wrap(v(b.pos.x + b.vel.x * dt, b.pos.z + b.vel.z * dt));
+      b.y += b.vy * dt;
+      b.vy -= BALL_GRAVITY * dt;
+    }
     // Arrows fly on between snapshots.
     for (const a of sim.arrows) {
       a.pos = wrap(v(a.pos.x + a.dir.x * ARROW_SPEED * dt, a.pos.z + a.dir.z * ARROW_SPEED * dt));
@@ -890,7 +903,9 @@ export class InputPump {
 
   push(i: PlayerInput, step: number) {
     const p = this.pending;
-    this.pending = p ? { ...i, sense: p.sense || i.sense, use: p.use || i.use, buy: i.buy ?? p.buy, wear: i.wear ?? p.wear } : i;
+    this.pending = p
+      ? { ...i, sense: p.sense || i.sense, use: p.use || i.use, jump: p.jump || i.jump, buy: i.buy ?? p.buy, wear: i.wear ?? p.wear }
+      : i;
     this.timer -= step;
     if (this.timer <= 0) {
       this.sendInput(this.pending);
