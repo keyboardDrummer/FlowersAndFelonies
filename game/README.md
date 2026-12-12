@@ -95,7 +95,7 @@ PeerJS relays connections through its public TURN servers when two browsers cann
 | Q | Sixth sense: a light beam marks the nearest flower. As a ghost: sense the way to a revival totem |
 | T | Totem finding spell: pick any totem (cheaper) or a devil or angel totem (1/2/3), and a compass leads you to the nearest one for a while |
 | M | Music on or off |
-| H / P | Help / pause (pause only works when playing alone) |
+| H / P | Manual (abilities, keys, the games and scoring; also on the start screen) / pause (pause only works when playing alone) |
 
 ## How the design doc rules map to the game
 
@@ -175,7 +175,7 @@ compass to the nearest one for 30 s plus 3 s per rank; it ends when you are with
 one if someone takes yours first. A ghost senses the way to a revival totem for 4. The numbers live in
 `src/sim/skills.ts`.
 
-A devil or angel totem moves somewhere else when its quest is taken and returns 30 s later. Quests end when the
+A devil or angel totem moves somewhere else when its quest is taken and returns 15 s later. Quests end when the
 time runs out, or when you are disarmed or killed. The numbers live at the top of `src/sim/sim.ts`.
 
 ## Shops and clothes

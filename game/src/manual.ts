@@ -1,0 +1,354 @@
+/**
+ * The game manual: abilities, keys, the games and the scoring. Numbers come
+ * straight from the rules, so the manual stays right when they are tuned.
+ */
+import { PRICE_BASE, PRICE_OWNED_GROWTH, PRICE_TIER_GROWTH } from './sim/cosmetics';
+import {
+  ABANDON_SECONDS,
+  ANGEL_SPEED_BOOST,
+  BALL_DISPENSE_DELAY,
+  BALL_PASS_DIST,
+  BALL_RESERVE,
+  BLOCK_COOLDOWN,
+  BLOCK_TIME,
+  BOW_DRAW,
+  CATAPULT_DRAW,
+  COINS_PER_PRESTIGE,
+  FLOWERS_PER_GAME,
+  GAME_DURATION,
+  JUMP_HEIGHT,
+  MAX_STREAK_MULTIPLIER,
+  PICK_TIME,
+  PIGEONS_PER_SHOOT,
+  PIGEON_FLEE_CHANCE,
+  PRESTIGE_PER_DISARM,
+  PRESTIGE_PER_FLOWER,
+  PRESTIGE_PER_FLYING_PIGEON,
+  PRESTIGE_PER_KILL,
+  PRESTIGE_PER_PASS,
+  PRESTIGE_PER_PIGEON,
+  QUEST_SECONDS,
+  QUEST_TOTEM_RESPAWN,
+  REVIVE_SAFE_SECONDS,
+  SHOOT_DURATION,
+  STARTLE_SPRINT,
+  STARTLE_WALK,
+  SWORD_WINDUP,
+} from './sim/sim';
+import {
+  MAX_RANK,
+  SENSE_COST,
+  SENSE_REVEAL_SECONDS,
+  SKILL_BUDGET,
+  STAMINA_REGEN,
+  SEEK_ARRIVE,
+  Skills,
+  WALK_SPEED,
+  hiddenSightRange,
+  pigeonSightRange,
+  seekDuration,
+  senseMax,
+  senseRange,
+  senseRegen,
+  sightRange,
+  sprintSpeed,
+  staminaMax,
+  totemSightRange,
+} from './sim/skills';
+
+const r1 = (n: number) => (Math.round(n * 10) / 10).toString();
+const r2 = (n: number) => (Math.round(n * 100) / 100).toString();
+const pct = (f: number) => `${Math.round(f * 100)}%`;
+const at = (rank: number): Skills => ({ sight: rank, sixthSense: rank, running: rank });
+/** A table row with a skill's effect at rank 0, 4 and the maximum rank. */
+const rankRow = (what: string, f: (s: Skills) => number, unit: string, round = r1) =>
+  `<tr><td>${what}</td>${[0, 4, MAX_RANK].map((r) => `<td>${round(f(at(r)))} ${unit}</td>`).join('')}</tr>`;
+const dot = (kind: string) => `<span class="mc ${kind}"></span>`;
+
+export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[] = [
+  {
+    id: 'basics',
+    title: 'Basics',
+    html: () => `
+      <p>World of Players is one big landscape full of small games that everyone plays at the same time. You walk from
+      game to game: <b>flower hunts</b>, <b>pigeon shoots</b> and <b>keep-up fields</b>, plus <b>totems</b> that hand out
+      quests to fight or to stop fights. AI players play by the same rules as you and fill the free places.</p>
+      <p>There are no teams: everyone plays for themselves. Your goal is to earn <b>Prestige</b> (★). It shows on your
+      name tag and on the leaderboard, and every point also pays a <b>coin</b> to spend in the shops.</p>
+      <h4>Public or private</h4>
+      <ul>
+        <li><b>Public game</b>: everyone who picks it plays together, with AI players filling the places humans do not take.</li>
+        <li><b>Private game</b>: alone, with as many AI players as you like, or with friends: click <b>Invite friends</b>
+        (bottom right) and send them the link.</li>
+      </ul>
+      <h4>Finding your way</h4>
+      <ul>
+        <li>Game spots are on your map. Totems are not: they are hidden around the land, and you have to find them
+        (or sense them, see <i>Quests</i>). Once found, a totem stays on your map until you come back and it has moved.</li>
+        <li>After a game ends, its spot moves somewhere else.</li>
+        <li>Streams can only be crossed at bridges, and hills slow you down.</li>
+        <li>The world has no edge: walk off one side and you come back in on the other.</li>
+      </ul>
+      <h4>Reading the screen</h4>
+      <ul>
+        <li><b>Top middle</b>: what you are doing, the time left, and where to go next.</li>
+        <li><b>Top left</b>: what just happened. Events about you are in bold.</li>
+        <li><b>Top right</b>: the Prestige leaderboard.</li>
+        <li><b>Bottom left</b>: your stamina and Sixth sense bars, and your coins.</li>
+        <li><b>Bottom right</b>: the minimap, north up. Hold <kbd>Tab</kbd> for the whole map.</li>
+      </ul>
+      <h4>Map colours</h4>
+      <ul class="legend">
+        <li>${dot('hunt')}Flower hunt: green when free, ${dot('running')}pink while it runs</li>
+        <li>${dot('shoot')}Pigeon shoot: blue when free, ${dot('shooting')}orange while it runs</li>
+        <li>${dot('keepup')}Keep-up field: violet post with a ball on top</li>
+        <li>${dot('devil')}Devil totem ${dot('angel')}Angel totem ${dot('revive')}Revival totem ${dot('shop')}Shop (ghosts only)</li>
+      </ul>`,
+  },
+  {
+    id: 'keys',
+    title: 'Keys',
+    html: () => `
+      <table class="keys">
+        <tr><td><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></td><td>Move, relative to the camera. The arrow keys also move forward and back, and turn the camera.</td></tr>
+        <tr><td>Mouse</td><td>Look around. Click the game to lock the mouse, or drag to look. The wheel zooms.</td></tr>
+        <tr><td>Mouse up, <kbd>R</kbd> / <kbd>V</kbd></td><td>Look and aim up or down, for example into the trees at a pigeon shoot.</td></tr>
+        <tr><td><kbd>Shift</kbd></td><td>Sprint. Uses stamina.</td></tr>
+        <tr><td><kbd>Space</kbd></td><td>Jump, about ${r1(JUMP_HEIGHT)} m high. Costs a little stamina. The only way to touch a keep-up ball.</td></tr>
+        <tr><td><kbd>E</kbd> (hold)</td><td>Interact: start a game at its totem or post, pick a flower, borrow a catapult, get a keep-up ball,
+        take a totem's quest, come back to life at a revival totem, or open a shop as a ghost.</td></tr>
+        <tr><td><kbd>F</kbd> or left click</td><td>Use what you hold, toward where you look: swing the sword, shoot the bow, sling a stone, or raise
+        the shield (hold it to keep the shield up). A click only does this while the mouse is locked.</td></tr>
+        <tr><td><kbd>Q</kbd></td><td>Sixth sense: a beam of light marks the nearest flower. As a ghost: sense the way to a revival totem.</td></tr>
+        <tr><td><kbd>T</kbd>, then <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></td><td>Totem finding spell: any totem, a devil totem or an angel totem.</td></tr>
+        <tr><td><kbd>Tab</kbd> (hold)</td><td>The whole map.</td></tr>
+        <tr><td><kbd>X</kbd></td><td>Close a game's result card.</td></tr>
+        <tr><td><kbd>Esc</kbd></td><td>Close a menu, the shop or this manual.</td></tr>
+        <tr><td><kbd>M</kbd></td><td>Music on or off.</td></tr>
+        <tr><td><kbd>H</kbd></td><td>Open or close this manual.</td></tr>
+        <tr><td><kbd>P</kbd></td><td>Pause, only when you play alone: a shared game cannot be paused.</td></tr>
+      </table>`,
+  },
+  {
+    id: 'skills',
+    title: 'Skills',
+    html: () => `
+      <p>Before you play you spend <b>${SKILL_BUDGET} skill points</b> over three skills, at most ${MAX_RANK} in one. Everyone has
+      the same budget, so every build is a trade-off. The table shows each skill at rank 0, 4 and ${MAX_RANK}.</p>
+      <table class="ranks-table">
+        <tr><th></th><th>Rank 0</th><th>Rank 4</th><th>Rank ${MAX_RANK}</th></tr>
+        <tr><th colspan="4" class="skill-name">Sight</th></tr>
+        ${rankRow('See flowers in the open', sightRange, 'm')}
+        ${rankRow('See flowers hidden in bushes', hiddenSightRange, 'm')}
+        ${rankRow('Make out a pigeon among the leaves', pigeonSightRange, 'm')}
+        ${rankRow('Notice a totem', totemSightRange, 'm')}
+        <tr><th colspan="4" class="skill-name">Sixth sense</th></tr>
+        ${rankRow('Size of the bar', senseMax, '')}
+        ${rankRow('Refills per second', senseRegen, '', r2)}
+        ${rankRow('Flower sense reaches', senseRange, 'm')}
+        ${rankRow('Totem compass lasts', seekDuration, 's')}
+        <tr><th colspan="4" class="skill-name">Running</th></tr>
+        ${rankRow(`Sprint speed (walking: ${r1(WALK_SPEED)} m/s)`, sprintSpeed, 'm/s')}
+        ${rankRow('Stamina: seconds of sprint', staminaMax, 's')}
+      </table>
+      <h4>Sight</h4>
+      <p>You can only see, and so only pick, flowers within range. Flowers hidden in bushes sparkle only when you are
+      close. At a pigeon shoot, Sight sets how far away you spot a pigeon sitting in a tree; one in flight is always easy to see.</p>
+      <h4>Sixth sense</h4>
+      <p>A bar, like stamina, that refills over time. Each use costs some of it:</p>
+      <ul>
+        <li><kbd>Q</kbd> <b>Sense a flower</b> (${SENSE_COST.flower}): a beam of light marks the nearest flower for ${SENSE_REVEAL_SECONDS} s, even one
+        you cannot see yet, and an arrow at the top points to it.</li>
+        <li><kbd>T</kbd> <b>Find a totem</b>: any quest totem (${SENSE_COST.any}), or a devil or angel totem (${SENSE_COST.kind}). A compass leads to the
+        nearest one; it ends when you are within ${SEEK_ARRIVE} m, and moves on to the next if someone takes yours first.</li>
+        <li><b>As a ghost</b>, <kbd>Q</kbd> or <kbd>T</kbd> senses the way to a revival totem (${SENSE_COST.revive}).</li>
+      </ul>
+      <h4>Running</h4>
+      <p>Sprinting drains stamina, which comes back at ${r1(STAMINA_REGEN)} s per second while you do not sprint. Run it dry and the
+      bar turns red: you are exhausted until it recovers. Careful: sprinting over a flower in the open <b>tramples</b> it,
+      and sprinting near trees scares pigeons off.</p>`,
+  },
+  {
+    id: 'sports',
+    title: 'Sports',
+    html: () => `
+      <p>Sports are open to everyone: anyone can walk in and play, also after someone else started. Starting a game gives
+      no special role or reward. There is no fighting in sports, though a devil may still come by.</p>
+      <h4>${dot('hunt')}Flower hunt</h4>
+      <ol>
+        <li>Find a hunt spot on your map and hold <kbd>E</kbd> at the <b>flower totem</b> (a basket of flowers) in its middle.</li>
+        <li>${FLOWERS_PER_GAME} flowers appear in the area, some in the open, some hidden in bushes.</li>
+        <li>Walk up to a flower you can see and hold <kbd>E</kbd> for ${r1(PICK_TIME)} s to pick it.</li>
+      </ol>
+      <ul>
+        <li>A hunt lasts <b>${GAME_DURATION} s</b>. It ends early when every flower is gone, and stops when nobody has been in the
+        area for ${ABANDON_SECONDS} s.</li>
+        <li>Sprinting over a flower in the open tramples it, whoever it was meant for.</li>
+      </ul>
+      <h4>${dot('shoot')}Pigeon shoot</h4>
+      <ol>
+        <li>Find a shoot spot (a large wooded area) and hold <kbd>E</kbd> at the <b>pigeon totem</b> (a big pigeon on a perch)
+        to start a <b>${SHOOT_DURATION} s</b> shoot. If one is already running, <kbd>E</kbd> there lends you a catapult.</li>
+        <li>${PIGEONS_PER_SHOOT} pigeons sit on top of the tree crowns. Look up (mouse up, or <kbd>R</kbd>) and shoot with <kbd>F</kbd> or
+        click. The crosshair shows where your shot goes, and a shot aimed close to a pigeon goes to its height.</li>
+        <li>The catapult draws in ${r2(CATAPULT_DRAW)} s. Its stones fly in an arc and never hurt players.</li>
+      </ol>
+      <ul>
+        <li>Pigeons fly up when someone sprints within ${STARTLE_SPRINT} m, walks within ${STARTLE_WALK} m, a shot passes close, or a
+        neighbour is hit. Usually they land in another tree, but ${pct(PIGEON_FLEE_CHANCE)} leave for good. Creep, do not sprint.</li>
+        <li>A pigeon in flight is the hard shot, and pays double.</li>
+        <li>The catapult goes back when you walk out of the area or the shoot ends. A devil's bow can hit pigeons too.</li>
+        <li>A shoot ends when time runs out or no pigeons are left, and stops when the area has been empty for ${ABANDON_SECONDS} s.</li>
+      </ul>
+      <h4>${dot('keepup')}Keep-up</h4>
+      <ol>
+        <li>Hold <kbd>E</kbd> at a keep-up post. It tosses a ball up to come down in front of you.</li>
+        <li><b>Jump</b> (<kbd>Space</kbd>) into the ball to touch it. Standing, it falls past you. One ball per jump.</li>
+        <li>A touched ball flies about ${BALL_PASS_DIST} m toward where you look: too far to reach yourself, and you cannot touch it
+        twice in a row anyway. Someone else has to catch it, by jumping into it.</li>
+      </ol>
+      <ul>
+        <li>The first touch (the serve) pays nothing. Every catch after that pays the passer and the catcher alike.</li>
+        <li>Bounces scatter a little, so read the flight and run. Nothing marks where a ball lands, but its shadow helps.</li>
+        <li>A ball that touches the ground is gone. The post hands out a ball every ${r1(BALL_DISPENSE_DELAY)} s, so a crowd can keep
+        several up. After ${BALL_RESERVE} balls the post moves somewhere else.</li>
+        <li>Anyone except the last toucher may catch, passers-by included.</li>
+      </ul>`,
+  },
+  {
+    id: 'quests',
+    title: 'Quests & fights',
+    html: () => `
+      <p>Totems hand out quests of ${QUEST_SECONDS} s. You can have one quest at a time. It ends when the time runs out, or when you are
+      disarmed or killed. A totem moves somewhere else when its quest is taken, and returns ${QUEST_TOTEM_RESPAWN} s later.
+      Totems are not on your map until you have found one: you notice it when you get close enough (see <i>Sight</i>),
+      or use the totem finding spell (<kbd>T</kbd>).</p>
+      <h4>${dot('devil')}Devil quest: hunt players</h4>
+      <p>Hold <kbd>E</kbd> at a red devil totem for a <b>sword</b> or a <b>bow</b> (at random). <kbd>F</kbd> or click attacks where you look.</p>
+      <ul>
+        <li><b>Sword</b>: the first swing is raised for ${r1(SWORD_WINDUP)} s before it strikes, so others see it coming. Press again
+        right after a strike for a quicker backhand, then an overhead finisher with more reach. Every strike lunges forward.</li>
+        <li><b>Bow</b>: drawing takes ${r1(BOW_DRAW)} s. The arrow flies in an arc and comes down at the distance of whoever is closest
+        to your aim. Arrows can sail over heads and stop at trees, boulders and the ground.</li>
+      </ul>
+      <h4>${dot('angel')}Angel quest: disarm the armed</h4>
+      <p>Hold <kbd>E</kbd> at a gold angel totem for a <b>shield</b> and ${pct(ANGEL_SPEED_BOOST - 1)} more speed.</p>
+      <ul>
+        <li>Tap <kbd>F</kbd> to raise the shield over your front for ${r1(BLOCK_TIME)} s; then it needs ${r1(BLOCK_COOLDOWN)} s before you can
+        raise it again. Hold <kbd>F</kbd> to keep it up, but you walk at normal speed behind it.</li>
+        <li>A sword that hits a raised shield <b>disarms</b> its owner. Raise it as the blade comes down: raised too early, it is
+        down again when the blow lands.</li>
+        <li>Raising the shield right into someone armed disarms them too.</li>
+        <li>A shield stops arrows, but blocking an arrow does not disarm the archer.</li>
+      </ul>
+      <h4>${dot('revive')}Ghosts and revival</h4>
+      <ul>
+        <li>Anyone hit by a sword or an arrow becomes a <b>ghost</b> where they fell, and loses their item and quest. You keep
+        your Prestige and coins.</li>
+        <li>Ghosts float fast and drift through the living, but cannot pick, play, fight or take quests.</li>
+        <li>Find a cyan revival totem (<kbd>Q</kbd> or <kbd>T</kbd> senses the way) and hold <kbd>E</kbd> to come back. Each one moves elsewhere after use.</li>
+        <li>After reviving you cannot be hit for ${REVIVE_SAFE_SECONDS} s.</li>
+      </ul>`,
+  },
+  {
+    id: 'shops',
+    title: 'Shops',
+    html: () => `
+      <p>Every Prestige point you earn also pays ${COINS_PER_PRESTIGE === 1 ? 'one coin' : `${COINS_PER_PRESTIGE} coins`}. Prestige is your score; coins are what you spend.</p>
+      <ul>
+        <li>Shops are violet market stalls that <b>only ghosts</b> can see, on the map too. Dying is when you go shopping.</li>
+        <li>Walk up to one and press <kbd>E</kbd> to open it; <kbd>E</kbd> or <kbd>Esc</kbd> closes it, and so does walking away. At a
+        revival totem, <kbd>E</kbd> brings you back to life instead.</li>
+        <li>Shops sell hats, glasses and masks, scarves, capes, backpacks and wings, and shoes: one item per slot is worn and
+        everyone sees it. They are only for looks: nothing changes how you play.</li>
+        <li>Buying an item puts it on. At a shop you can swap between items you own.</li>
+        <li>A ★ item costs ${PRICE_BASE} coins and the price grows ×${PRICE_TIER_GROWTH} with every ★. Every item you own makes the next
+        one ${pct(PRICE_OWNED_GROWTH - 1)} dearer.</li>
+        <li>Your coins and clothes are kept in this browser for your next game.</li>
+      </ul>`,
+  },
+  {
+    id: 'scoring',
+    title: 'Scoring',
+    html: () => `
+      <p>Everything that earns Prestige (and as many coins). Prestige is never taken away.</p>
+      <table class="score">
+        <tr><th>Flower hunt</th><th></th></tr>
+        <tr><td>Pick a flower</td><td class="pts">+${PRESTIGE_PER_FLOWER}</td></tr>
+        <tr><th>Pigeon shoot</th><th></th></tr>
+        <tr><td>Hit a pigeon sitting in a tree</td><td class="pts">+${PRESTIGE_PER_PIGEON}</td></tr>
+        <tr><td>Hit a pigeon in flight</td><td class="pts">+${PRESTIGE_PER_FLYING_PIGEON}</td></tr>
+        <tr><th>Keep-up</th><th></th></tr>
+        <tr><td>A catch, to the passer and the catcher each</td><td class="pts">+${PRESTIGE_PER_PASS}</td></tr>
+        <tr><td>The second catch in a row of the same ball</td><td class="pts">+${PRESTIGE_PER_PASS * 2} each</td></tr>
+        <tr><td>Every catch after that (×${MAX_STREAK_MULTIPLIER} at most)</td><td class="pts">+${PRESTIGE_PER_PASS * MAX_STREAK_MULTIPLIER} each</td></tr>
+        <tr><th>Quests</th><th></th></tr>
+        <tr><td>Kill a player during your devil quest</td><td class="pts">+${PRESTIGE_PER_KILL}</td></tr>
+        <tr><td>Disarm an armed player during your angel quest</td><td class="pts">+${PRESTIGE_PER_DISARM}</td></tr>
+        <tr><th>Nothing</th><th></th></tr>
+        <tr><td>Starting a game, serving a ball, trampling, dying or being disarmed</td><td class="pts">0</td></tr>
+      </table>
+      <ul>
+        <li>Points go to whoever does it, not to whoever started the game.</li>
+        <li>Kills and disarms only pay while your quest of the right kind runs. Ghosts and just-revived players cannot be hit.</li>
+        <li>Disarming pays the most: it is harder and braver than a kill.</li>
+        <li>Dying costs time, not Prestige: the walk to a revival totem, and the rest of your quest.</li>
+        <li>When a game you played in ends, a result card shows what you earned and who did best.</li>
+      </ul>`,
+  },
+];
+
+/** Builds the manual into its overlay and wires the tabs, close button and keys. */
+export class Manual {
+  private el = document.getElementById('manual')!;
+
+  constructor() {
+    const nav = MANUAL_SECTIONS.map((s) => `<button data-tab="${s.id}">${s.title}</button>`).join('');
+    const pages = MANUAL_SECTIONS.map((s) => `<section data-page="${s.id}">${s.html()}</section>`).join('');
+    this.el.innerHTML =
+      '<div class="manual-card" role="dialog" aria-label="Manual">' +
+      '<header><h2>Manual</h2><button class="manual-close" title="Close (H or Esc)">×</button></header>' +
+      `<nav>${nav}</nav><div class="manual-body">${pages}</div>` +
+      '<p class="small foot">Press <kbd>H</kbd> or <kbd>Esc</kbd> to close.</p></div>';
+    this.el.querySelector('nav')!.addEventListener('click', (e) => {
+      const b = (e.target as HTMLElement).closest('button');
+      if (b?.dataset.tab) this.show(b.dataset.tab);
+    });
+    this.el.querySelector('.manual-close')!.addEventListener('click', () => this.close());
+    this.el.addEventListener('mousedown', (e) => {
+      e.stopPropagation(); // clicks in the manual must not reach the game
+      if (e.target === this.el) this.close(); // a click beside the card closes it
+    });
+    window.addEventListener('keydown', (e) => {
+      if (e.target instanceof HTMLInputElement) return;
+      if (e.code === 'KeyH') this.toggle();
+      else if (e.code === 'Escape') this.close();
+    });
+    this.show(MANUAL_SECTIONS[0].id);
+  }
+
+  get isOpen() {
+    return this.el.classList.contains('open');
+  }
+
+  show(tab: string) {
+    for (const b of this.el.querySelectorAll<HTMLElement>('[data-tab]')) b.classList.toggle('active', b.dataset.tab === tab);
+    for (const p of this.el.querySelectorAll<HTMLElement>('[data-page]')) p.hidden = p.dataset.page !== tab;
+    this.el.querySelector('.manual-body')!.scrollTop = 0;
+  }
+
+  open(tab?: string) {
+    if (tab) this.show(tab);
+    if (document.pointerLockElement) document.exitPointerLock(); // free the mouse to click the tabs
+    this.el.classList.add('open');
+  }
+
+  close() {
+    this.el.classList.remove('open');
+  }
+
+  toggle() {
+    if (this.isOpen) this.close();
+    else this.open();
+  }
+}
