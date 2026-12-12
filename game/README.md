@@ -92,7 +92,8 @@ PeerJS relays connections through its public TURN servers when two browsers cann
 | E (hold) | Start a hunt or shoot at its totem, or borrow a catapult there; get a ball at a keep-up post; take a totem's quest; revive as a ghost; pick a flower; open or close a shop as a ghost |
 | F or click | Attack (sword or bow), sling a stone (catapult) or raise the shield, toward where the camera looks; hold to keep the shield up |
 | Mouse up, or R / V | Look up (and down). Past level the camera stops sinking and tilts up, so you can aim up into the trees |
-| Q | Sixth sense: a light beam marks the nearest flower |
+| Q | Sixth sense: a light beam marks the nearest flower. As a ghost: sense the way to a revival totem |
+| T | Totem finding spell: pick any totem (cheaper) or a devil or angel totem (1/2/3), and a compass leads you to the nearest one for a while |
 | M | Music on or off |
 | H / P | Help / pause (pause only works when playing alone) |
 
@@ -100,7 +101,7 @@ PeerJS relays connections through its public TURN servers when two browsers cann
 
 | Rule | In the prototype |
 | --- | --- |
-| One game per arena | There are six hunt spots on the map, each with its own game. A flower totem (a stone pedestal with a basket of flowers on top), a ring on the ground and a light beam show where they are. The beam, the ring and a band around the pedestal are green when free, pink while a hunt runs |
+| One game per arena | There are six hunt spots on the map, each with its own game. A flower totem (a stone pedestal with a basket of flowers on top), a ring on the ground show where they are (there is no light beam: you find them yourself, with the map). The ring and a band around the pedestal are green when free, pink while a hunt runs |
 | Arenas in the world | Hunt areas are picked from the landscape: dry, not too steep, with bushes. There is no fence, and the flower totem is in the middle. After its hunt a spot moves 55 to 120 m away, keeping its distance from the other spots |
 | No edge of the world | The map wraps around: walk off the east edge and you come back in from the west, and the same for north and south. Hills, streams and groves continue seamlessly across, and distances, fights, arrows, bot paths and both maps all take the short way around |
 | Claiming an arena | Press E at the flower totem. It is free for all: there are no teams |
@@ -108,15 +109,15 @@ PeerJS relays connections through its public TURN servers when two browsers cann
 | Arenas stay open | Anyone can walk in during a hunt and pick flowers. Sprinting over a flower in the open tramples it |
 | Rewards | Everyone earns 10 Prestige per flower they pick, whoever started the hunt |
 | No killing in sports | Flower hunts have no contact between players. Fighting happens through the quest totems instead |
-| Main skills: Sight, Sixth sense: quests, Running | 12 skill points to spend before playing. Sight sets how far you see flowers (and bush-hidden ones), Sixth sense the range and recharge of the flower sense, Running sprint speed and stamina |
+| Main skills: Sight, Sixth sense: quests, Running | 12 skill points to spend before playing. Sight sets how far you see flowers (and bush-hidden ones) and notice totems, Sixth sense the size and refill speed of the Sixth sense bar and the reach of its spells, Running sprint speed and stamina |
 | Prestige visible on every player | Shown on name tags and the leaderboard |
-| Death and the ghost walk | Anyone hit by a sword or an arrow becomes a ghost where they fell. Ghosts drift through the living, cannot pick or fight, and walk to one of the revival totems (five, more with big crowds); each one moves elsewhere after use. A revived player cannot be hit for 3 s |
+| Death and the ghost walk | Anyone hit by a sword or an arrow becomes a ghost where they fell. Ghosts drift through the living, cannot pick or fight, and find their way (Sixth sense helps) to one of the revival totems (five, more with big crowds); each one moves elsewhere after use. A revived player cannot be hit for 3 s |
 
 ## Pigeon shoot
 
 | Rule | In the prototype |
 | --- | --- |
-| Arenas | There are six shoot spots on the map, each with a pigeon totem in the middle (a big pigeon on a perch, with a catapult leaning against it) and a blue light beam, orange while a shoot runs. They are much larger than flower hunt areas (34 to 42 m across the middle, against 20 to 26), because you shoot from a distance, and are picked where there are enough trees. After its shoot a spot moves to another patch of trees. Shoot areas may overlap the edge of a flower hunt area, but their markers stay apart |
+| Arenas | There are six shoot spots on the map, each with a pigeon totem in the middle (a big pigeon on a perch, with a catapult leaning against it) and a blue ring, orange while a shoot runs (no light beam). They are much larger than flower hunt areas (34 to 42 m across the middle, against 20 to 26), because you shoot from a distance, and are picked where there are enough trees. After its shoot a spot moves to another patch of trees. Shoot areas may overlap the edge of a flower hunt area, but their markers stay apart |
 | Starting and joining | Press E at the pigeon totem to start a 75 s shoot. Anyone without gear presses E there to borrow a catapult for a running shoot. The catapult goes back when you walk out of the area or the shoot ends |
 | Pigeons | 18 pigeons sit on top of the tree crowns, up to two per tree. Sprinting within 10 m, walking within 3.5 m, a stone or arrow passing close, or a hit on a neighbour makes them fly up: usually to another tree in the area, but 30% leave for good |
 | Catapult | Quick to draw (0.45 s, a shot a second). The stone flies in an arc and is at the height you aim for when it gets there. Stones are harmless to players: the sport stays a sport, and the bow stays a devil's weapon. A devil's bow can shoot pigeons too |
@@ -162,6 +163,18 @@ them in. The numbers live in the keep-up section at the top of `src/sim/sim.ts`.
 | Angel (gold) | Press E for a shield, 30% more speed and a 60 s quest to disarm the armed: 60 Prestige each, with a celebration. Tapping raises the shield over your front for 0.3 s (then 0.9 s before you can raise it again); holding keeps it up, but you walk at normal speed behind it. A sword that lands on it disarms its owner, and raising it right into someone armed disarms them too. A shield raised too early is down again when the blade lands |
 | Revival (cyan) | A ghost presses E to come back |
 
+### Finding totems
+
+Totems (like the game spots) have no light beams, and nothing on the screen tells you where they are: finding one is a small celebration
+(a chime, sparkles and a "You found a devil totem!"). You notice a totem within 28 m plus 2 m per Sight rank, and
+from then on it is on your map, where you last saw it, until you come back and find it gone.
+
+Sixth sense is a bar, like stamina (8 plus 1 per rank, refilling 0.3 plus 0.05 per rank per second). Sensing a flower
+(Q) costs 5. The totem finding spell (T) costs 5 for any quest totem or 8 for a devil or angel totem, and shows a
+compass to the nearest one for 30 s plus 3 s per rank; it ends when you are within 8 m, and moves on to the next
+one if someone takes yours first. A ghost senses the way to a revival totem for 4. The numbers live in
+`src/sim/skills.ts`.
+
 A devil or angel totem moves somewhere else when its quest is taken and returns 30 s later. Quests end when the
 time runs out, or when you are disarmed or killed. The numbers live at the top of `src/sim/sim.ts`.
 
@@ -179,7 +192,7 @@ time runs out, or when you are disarmed or killed. The numbers live at the top o
 ## AI players
 
 Because there is only one human tester, the game adds AI players (`src/sim/ai.ts`) that play by the same
-rules: they only know flowers they have seen or sensed, they use the same speeds, stamina and abilities, and
+rules: they only know flowers and totems they have seen or sensed (they cast the totem finding spell too), they use the same speeds, stamina and abilities, and
 they act only through the same input a keyboard produces.
 
 Everyone plays for themselves, and a bot never waits around: it always heads for the closest way to earn
@@ -194,7 +207,7 @@ and has quick shield reflexes, Noor (builder) has sharp eyes and slow legs, Fenn
 and Tijs (fighter) is a careless sprinter who tramples flowers. With a sword they close in and swing, with a bow
 they keep their distance and lead their shots, with a shield they go after armed players, closing the last few meters behind a raised shield; with nobody to fight they
 gather flowers meanwhile. Their blocks are not perfect: each attack gets one roll against their reflexes. As
-ghosts they walk to the nearest revival totem.
+ghosts they head for a revival totem they know, sensing the way when they know none nearby. A fighter casts the finding spell for a devil totem, a guardian for an angel totem once someone is armed, and a builder now and then for any.
 
 The number of AI players is chosen on the start screen, up to 100. Bigger crowds get more hunt spots and
 totems, and bots prefer quiet places: every other player at or headed for a spot makes it count as further

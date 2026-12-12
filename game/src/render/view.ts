@@ -71,7 +71,6 @@ interface ShopView {
   group: THREE.Group;
   sign: THREE.Object3D;
   display: THREE.Group;
-  beacon: THREE.Mesh;
   /** Which item the stall shows off now, and since when. */
   showing: number;
   shownAt: number;
@@ -90,7 +89,6 @@ interface HuntMarker {
   band: THREE.Mesh;
   /** What sits on top (the bouquet or the pigeon): it moves a little, so it looks alive. */
   sway: THREE.Object3D;
-  beacon: THREE.Mesh;
   boundary: THREE.Mesh | null;
   arenaId: number;
 }
@@ -107,7 +105,6 @@ const KEEPUP_COLORS = { free: 0xb388ff, rally: 0xff4fd8, rest: 0x999999 };
 interface TotemView {
   group: THREE.Group;
   spin: THREE.Group;
-  beacon: THREE.Mesh;
   kind: TotemKind;
 }
 
@@ -126,6 +123,7 @@ const TOTEM_LOOK: Record<TotemKind, { stone: number; glow: number; label: string
 
 const GHOST_MAT = new THREE.MeshBasicMaterial({ color: 0xdff6ff, transparent: true, opacity: 0.38, depthWrite: false });
 const PARTICLE_GEO = new THREE.BoxGeometry(0.09, 0.09, 0.02);
+const FOUND_RING_GEO = new THREE.RingGeometry(0.85, 1, 48);
 const SLASH_GEO = {
   // A curved ribbon around the player, flat for slashes and upright for the overhead.
   flat: new THREE.RingGeometry(0.7, 2.1, 24, 1, -Math.PI / 2 - 1.1, 2.2),
@@ -240,22 +238,6 @@ function bigFlower(color: number, stemLength: number): THREE.Group {
   return g;
 }
 
-function makeBeacon(color: number, radius: number) {
-  const beacon = new THREE.Mesh(
-    new THREE.CylinderGeometry(radius, radius, 120, 12, 1, true),
-    new THREE.MeshBasicMaterial({
-      color,
-      transparent: true,
-      opacity: 0.25,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-      fog: false,
-    }),
-  );
-  beacon.position.y = 60;
-  return beacon;
-}
-
 const SKIN_TONES = [0xffdcc2, 0xf3c39b, 0xd99f74, 0xb57a52, 0x8a5a3c, 0xf7cfae];
 const HAIR_COLORS = [0x4a3020, 0x2b1d14, 0xc98b3c, 0xe8c66a, 0x9c4a2a, 0x3a3a46, 0xd96a5a];
 
@@ -313,6 +295,7 @@ export class WorldView {
   /** The crosshair, shown while holding a bow or a catapult. */
   private crosshair: HTMLDivElement;
   private particles: { mesh: THREE.Mesh; vel: THREE.Vector3; life: number; max: number; gravity: number }[] = [];
+  private rings: { mesh: THREE.Mesh; life: number; max: number }[] = [];
   private seenEventSeq = 0;
   private senseBeam!: THREE.Mesh;
   private sparkleTexture = makeSparkleTexture();
@@ -669,11 +652,10 @@ export class WorldView {
     );
     ring.rotation.x = -Math.PI / 2;
     ring.position.y = 0.12;
-    const beacon = makeBeacon(0x55cc55, 0.6);
-    // No floating label: the totem and the light beam mark the spot.
-    group.add(pedestal, band, sway, ring, beacon);
+    // No floating label or light beam: the totem and its ring mark the spot, for whoever finds it.
+    group.add(pedestal, band, sway, ring);
     this.scene.add(group);
-    return { group, ring, band, sway, beacon, boundary: null, arenaId: -1 };
+    return { group, ring, band, sway, boundary: null, arenaId: -1 };
   }
 
   /**
@@ -762,7 +744,7 @@ export class WorldView {
     this.scene.add(m.boundary);
   }
 
-  /** Devil, angel and revival totems: carved pillars with a light beam while they are there. */
+  /** Devil, angel and revival totems: carved pillars. No light beam: they are there to be found. */
   private totemView(t: Totem): TotemView {
     let tv = this.totemViews.get(t.id);
     if (tv) return tv;
@@ -827,11 +809,9 @@ export class WorldView {
       spin.add(orb);
     }
     group.add(spin);
-    const beacon = makeBeacon(look.glow, 0.45);
-    group.add(beacon);
-    // No label: the shape, colour and light beam tell the totems apart.
+    // No label: the shape and colour tell the totems apart.
     this.scene.add(group);
-    tv = { group, spin, beacon, kind: t.kind };
+    tv = { group, spin, kind: t.kind };
     this.totemViews.set(t.id, tv);
     return tv;
   }
@@ -1196,12 +1176,9 @@ export class WorldView {
       let color = 0x55cc55;
       if (h.game) color = 0xff5fa2;
       else if (sim.time < h.freeAt) color = 0x999999;
-      for (const o of [m.ring, m.band, m.beacon, m.boundary!]) (o.material as THREE.MeshBasicMaterial).color.setHex(color);
+      for (const o of [m.ring, m.band, m.boundary!]) (o.material as THREE.MeshBasicMaterial).color.setHex(color);
       (m.ring.material as THREE.MeshBasicMaterial).opacity = 0.5 + 0.3 * Math.sin(time * 3);
       (m.boundary!.material as THREE.MeshBasicMaterial).opacity = 0.35 + 0.15 * Math.sin(time * 2);
-      // The beacon guides players from afar and fades when you are close.
-      const dm = dist(me.pos, h.arena.center);
-      (m.beacon.material as THREE.MeshBasicMaterial).opacity = Math.min(0.35, Math.max(0, (dm - 15) / 60));
       // The bouquet sways in the breeze.
       m.sway.rotation.z = Math.sin(time * 1.6 + i) * 0.05;
       m.sway.rotation.x = Math.sin(time * 1.1 + i * 2) * 0.04;
@@ -1219,14 +1196,12 @@ export class WorldView {
       m.group.position.set(fc.x, w.terrainAt(fc.x, fc.z), fc.z);
       m.boundary!.position.set(fc.x, 0, fc.z);
       const color = f.balls.length ? KEEPUP_COLORS.rally : f.reserve > 0 ? KEEPUP_COLORS.free : KEEPUP_COLORS.rest;
-      for (const o of [m.ring, m.band, m.beacon, m.boundary!]) (o.material as THREE.MeshBasicMaterial).color.setHex(color);
+      for (const o of [m.ring, m.band, m.boundary!]) (o.material as THREE.MeshBasicMaterial).color.setHex(color);
       (m.ring.material as THREE.MeshBasicMaterial).opacity = 0.5 + 0.3 * Math.sin(time * 3);
       (m.boundary!.material as THREE.MeshBasicMaterial).opacity = 0.3 + 0.1 * Math.sin(time * 2);
       // What is left of the reserve, the top of the pile going first.
       this.fieldPiles[i].forEach((ball, k) => (ball.visible = k < f.reserve));
       m.sway.rotation.z = Math.sin(time * 1.6 + i) * 0.04;
-      const dm = dist(me.pos, f.arena.center);
-      (m.beacon.material as THREE.MeshBasicMaterial).opacity = Math.min(0.35, Math.max(0, (dm - 15) / 60));
     });
     this.ballViews.forEach((bv, i) => {
       const b = balls[i];
@@ -1254,11 +1229,9 @@ export class WorldView {
       m.group.position.set(c.x, w.terrainAt(c.x, c.z), c.z);
       m.boundary!.position.set(c.x, 0, c.z);
       const color = r.game ? SHOOT_COLORS.running : sim.time < r.freeAt ? SHOOT_COLORS.resting : SHOOT_COLORS.free;
-      for (const o of [m.ring, m.band, m.beacon, m.boundary!]) (o.material as THREE.MeshBasicMaterial).color.setHex(color);
+      for (const o of [m.ring, m.band, m.boundary!]) (o.material as THREE.MeshBasicMaterial).color.setHex(color);
       (m.ring.material as THREE.MeshBasicMaterial).opacity = 0.5 + 0.3 * Math.sin(time * 3);
       (m.boundary!.material as THREE.MeshBasicMaterial).opacity = 0.3 + 0.12 * Math.sin(time * 2);
-      const dm = dist(me.pos, r.arena.center);
-      (m.beacon.material as THREE.MeshBasicMaterial).opacity = Math.min(0.35, Math.max(0, (dm - 15) / 60));
       // The pigeon looks around now and then.
       m.sway.rotation.y = Math.round(Math.sin(time * 0.6 + i * 1.7) * 2) * 0.5;
     });
@@ -1295,8 +1268,6 @@ export class WorldView {
       }
       sv.display.rotation.y = time * 0.8;
       sv.display.position.y = 1.95 + Math.sin(time * 2 + shop.id) * 0.06;
-      const ds = dist(me.pos, shop.pos);
-      (sv.beacon.material as THREE.MeshBasicMaterial).opacity = Math.min(0.3, Math.max(0, (ds - 10) / 60));
     }
 
     // Totems: there while ready; gone (respawning elsewhere) otherwise.
@@ -1311,10 +1282,6 @@ export class WorldView {
       tv.group.position.set(tp.x, w.terrainAt(t.pos.x, t.pos.z), tp.z);
       tv.spin.rotation.y = time * 1.5;
       tv.spin.position.y = 2.35 + Math.sin(time * 2 + t.id) * 0.1;
-      const dt2 = dist(me.pos, t.pos);
-      // Ghosts look for revival totems; the living for quests.
-      const relevant = me.ghost ? t.kind === 'revive' : t.kind !== 'revive';
-      (tv.beacon.material as THREE.MeshBasicMaterial).opacity = relevant ? Math.min(0.3, Math.max(0, (dt2 - 10) / 60)) : 0.04;
     }
     for (const [id, tv] of this.totemViews) {
       if (liveTotems.has(id)) continue;
@@ -1352,6 +1319,20 @@ export class WorldView {
       q.mesh.rotation.x += dt * 5;
       q.mesh.rotation.y += dt * 3;
       (q.mesh.material as THREE.MeshBasicMaterial).opacity = Math.min(1, q.life / (q.max * 0.5));
+    }
+
+    for (let i = this.rings.length - 1; i >= 0; i--) {
+      const r = this.rings[i];
+      r.life -= dt;
+      if (r.life <= 0) {
+        this.scene.remove(r.mesh);
+        (r.mesh.material as THREE.Material).dispose();
+        this.rings.splice(i, 1);
+        continue;
+      }
+      const k = 1 - r.life / r.max;
+      r.mesh.scale.setScalar(0.8 + k * 7);
+      (r.mesh.material as THREE.MeshBasicMaterial).opacity = 0.9 * (1 - k);
     }
 
     // Arrows in flight.
@@ -1583,10 +1564,29 @@ export class WorldView {
     }
   }
 
-  private burst(at: { x: number; z: number }, y: number, colors: number[], n: number, speed: number, gravity: number) {
+  /** You found a totem: a fountain of sparkles in its colours. */
+  celebrateTotem(t: Totem) {
+    const y = this.sim.world.terrainAt(t.pos.x, t.pos.z);
+    const glow = TOTEM_LOOK[t.kind].glow;
+    this.burst(t.pos, y + 2.6, [glow, 0xffffff, 0xfff2b0], 70, 5, 2.5, 1.8);
+    this.burst(t.pos, y + 1.2, [glow, 0xffffff], 30, 2.5, -0.8, 1.4);
+    // A ring of light that spreads out over the ground and fades.
+    const ring = new THREE.Mesh(
+      FOUND_RING_GEO,
+      new THREE.MeshBasicMaterial({ color: glow, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }),
+    );
+    const p = this.near(t.pos);
+    ring.position.set(p.x, y + 0.3, p.z);
+    ring.rotation.x = -Math.PI / 2;
+    this.scene.add(ring);
+    this.rings.push({ mesh: ring, life: 1.6, max: 1.6 });
+  }
+
+  private burst(at: { x: number; z: number }, y: number, colors: number[], n: number, speed: number, gravity: number, size = 1) {
     for (let i = 0; i < n; i++) {
       const mat = new THREE.MeshBasicMaterial({ color: colors[i % colors.length], transparent: true, depthWrite: false });
       const mesh = new THREE.Mesh(PARTICLE_GEO, mat);
+      mesh.scale.setScalar(size);
       const p = this.near(at);
       mesh.position.set(p.x, y, p.z);
       const a = Math.random() * Math.PI * 2;
@@ -1700,11 +1700,9 @@ export class WorldView {
     const display = new THREE.Group();
     display.position.set(0, 1.95, 0.15);
     group.add(display);
-    const beacon = makeBeacon(SHOP_COLOR, 0.5);
-    group.add(beacon);
     group.visible = false;
     this.scene.add(group);
-    sv = { group, sign, display, beacon, showing: 0, shownAt: 0 };
+    sv = { group, sign, display, showing: 0, shownAt: 0 };
     this.shopViews.set(id, sv);
     return sv;
   }
