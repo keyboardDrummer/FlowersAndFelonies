@@ -1305,7 +1305,14 @@ export class BotBrain {
         continue;
       }
       if (!sim.canSeePlayer(p, q)) continue;
-      this.sightings.set(q.id, { pos: { ...q.pos }, vel: { ...q.vel }, t: now });
+      const seen = this.sightings.get(q.id);
+      if (seen) {
+        seen.pos.x = q.pos.x;
+        seen.pos.z = q.pos.z;
+        seen.vel.x = q.vel.x;
+        seen.vel.z = q.vel.z;
+        seen.t = now;
+      } else this.sightings.set(q.id, { pos: { ...q.pos }, vel: { ...q.vel }, t: now });
       const d = dist(p.pos, q.pos);
       if ((q.item === 'sword' || q.item === 'bow') && d < alertD) {
         alertD = d;
