@@ -200,7 +200,7 @@ export class Hud {
         '<b>You are a ghost.</b> Find a <span class="revive">revival totem</span> (cyan) and press <kbd>E</kbd> to come back' +
         (me.seek ? '' : me.senseEnergy >= SENSE_COST.revive ? ' · <kbd>Q</kbd> senses the way' : ' · your Sixth sense is refilling') +
         (shop
-          ? `<br>Only ghosts see the <span class="shop">shops</span> (violet light): clothes for your coins · nearest ${Math.round(dist(me.pos, shop.pos))} m ${compassDir(me.pos, shop.pos)}`
+          ? `<br>Only ghosts see the <span class="shop">shops</span> (violet on your map): clothes for your coins · nearest ${Math.round(dist(me.pos, shop.pos))} m ${compassDir(me.pos, shop.pos)}`
           : '');
     } else if (q) {
       const left = fmt(q.until - sim.time);
@@ -277,7 +277,7 @@ export class Hud {
           (parts.length ? 'Flower hunts: ' + parts.join(', ') + '. ' : 'New flower hunts are getting ready… ') +
           (shoots.length ? `<span class="shoot">Pigeon shoot</span>: ${shoots[0]}. ` : '') +
           (rally ? `<span class="keepup">Keep-up</span>: a rally is on ${this.where(rally.arena.center)}. ` : '') +
-          'Follow the light beams.';
+          'Hold <kbd>Tab</kbd> for the map.';
       }
     }
 

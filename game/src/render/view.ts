@@ -71,7 +71,6 @@ interface ShopView {
   group: THREE.Group;
   sign: THREE.Object3D;
   display: THREE.Group;
-  beacon: THREE.Mesh;
   /** Which item the stall shows off now, and since when. */
   showing: number;
   shownAt: number;
@@ -90,7 +89,6 @@ interface HuntMarker {
   band: THREE.Mesh;
   /** What sits on top (the bouquet or the pigeon): it moves a little, so it looks alive. */
   sway: THREE.Object3D;
-  beacon: THREE.Mesh;
   boundary: THREE.Mesh | null;
   arenaId: number;
 }
@@ -238,22 +236,6 @@ function bigFlower(color: number, stemLength: number): THREE.Group {
   heart.position.y = stemLength + 0.03;
   g.add(heart);
   return g;
-}
-
-function makeBeacon(color: number, radius: number) {
-  const beacon = new THREE.Mesh(
-    new THREE.CylinderGeometry(radius, radius, 120, 12, 1, true),
-    new THREE.MeshBasicMaterial({
-      color,
-      transparent: true,
-      opacity: 0.25,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-      fog: false,
-    }),
-  );
-  beacon.position.y = 60;
-  return beacon;
 }
 
 const SKIN_TONES = [0xffdcc2, 0xf3c39b, 0xd99f74, 0xb57a52, 0x8a5a3c, 0xf7cfae];
@@ -670,11 +652,10 @@ export class WorldView {
     );
     ring.rotation.x = -Math.PI / 2;
     ring.position.y = 0.12;
-    const beacon = makeBeacon(0x55cc55, 0.6);
-    // No floating label: the totem and the light beam mark the spot.
-    group.add(pedestal, band, sway, ring, beacon);
+    // No floating label or light beam: the totem and its ring mark the spot, for whoever finds it.
+    group.add(pedestal, band, sway, ring);
     this.scene.add(group);
-    return { group, ring, band, sway, beacon, boundary: null, arenaId: -1 };
+    return { group, ring, band, sway, boundary: null, arenaId: -1 };
   }
 
   /**
@@ -1195,12 +1176,9 @@ export class WorldView {
       let color = 0x55cc55;
       if (h.game) color = 0xff5fa2;
       else if (sim.time < h.freeAt) color = 0x999999;
-      for (const o of [m.ring, m.band, m.beacon, m.boundary!]) (o.material as THREE.MeshBasicMaterial).color.setHex(color);
+      for (const o of [m.ring, m.band, m.boundary!]) (o.material as THREE.MeshBasicMaterial).color.setHex(color);
       (m.ring.material as THREE.MeshBasicMaterial).opacity = 0.5 + 0.3 * Math.sin(time * 3);
       (m.boundary!.material as THREE.MeshBasicMaterial).opacity = 0.35 + 0.15 * Math.sin(time * 2);
-      // The beacon guides players from afar and fades when you are close.
-      const dm = dist(me.pos, h.arena.center);
-      (m.beacon.material as THREE.MeshBasicMaterial).opacity = Math.min(0.35, Math.max(0, (dm - 15) / 60));
       // The bouquet sways in the breeze.
       m.sway.rotation.z = Math.sin(time * 1.6 + i) * 0.05;
       m.sway.rotation.x = Math.sin(time * 1.1 + i * 2) * 0.04;
@@ -1218,14 +1196,12 @@ export class WorldView {
       m.group.position.set(fc.x, w.terrainAt(fc.x, fc.z), fc.z);
       m.boundary!.position.set(fc.x, 0, fc.z);
       const color = f.balls.length ? KEEPUP_COLORS.rally : f.reserve > 0 ? KEEPUP_COLORS.free : KEEPUP_COLORS.rest;
-      for (const o of [m.ring, m.band, m.beacon, m.boundary!]) (o.material as THREE.MeshBasicMaterial).color.setHex(color);
+      for (const o of [m.ring, m.band, m.boundary!]) (o.material as THREE.MeshBasicMaterial).color.setHex(color);
       (m.ring.material as THREE.MeshBasicMaterial).opacity = 0.5 + 0.3 * Math.sin(time * 3);
       (m.boundary!.material as THREE.MeshBasicMaterial).opacity = 0.3 + 0.1 * Math.sin(time * 2);
       // What is left of the reserve, the top of the pile going first.
       this.fieldPiles[i].forEach((ball, k) => (ball.visible = k < f.reserve));
       m.sway.rotation.z = Math.sin(time * 1.6 + i) * 0.04;
-      const dm = dist(me.pos, f.arena.center);
-      (m.beacon.material as THREE.MeshBasicMaterial).opacity = Math.min(0.35, Math.max(0, (dm - 15) / 60));
     });
     this.ballViews.forEach((bv, i) => {
       const b = balls[i];
@@ -1253,11 +1229,9 @@ export class WorldView {
       m.group.position.set(c.x, w.terrainAt(c.x, c.z), c.z);
       m.boundary!.position.set(c.x, 0, c.z);
       const color = r.game ? SHOOT_COLORS.running : sim.time < r.freeAt ? SHOOT_COLORS.resting : SHOOT_COLORS.free;
-      for (const o of [m.ring, m.band, m.beacon, m.boundary!]) (o.material as THREE.MeshBasicMaterial).color.setHex(color);
+      for (const o of [m.ring, m.band, m.boundary!]) (o.material as THREE.MeshBasicMaterial).color.setHex(color);
       (m.ring.material as THREE.MeshBasicMaterial).opacity = 0.5 + 0.3 * Math.sin(time * 3);
       (m.boundary!.material as THREE.MeshBasicMaterial).opacity = 0.3 + 0.12 * Math.sin(time * 2);
-      const dm = dist(me.pos, r.arena.center);
-      (m.beacon.material as THREE.MeshBasicMaterial).opacity = Math.min(0.35, Math.max(0, (dm - 15) / 60));
       // The pigeon looks around now and then.
       m.sway.rotation.y = Math.round(Math.sin(time * 0.6 + i * 1.7) * 2) * 0.5;
     });
@@ -1294,8 +1268,6 @@ export class WorldView {
       }
       sv.display.rotation.y = time * 0.8;
       sv.display.position.y = 1.95 + Math.sin(time * 2 + shop.id) * 0.06;
-      const ds = dist(me.pos, shop.pos);
-      (sv.beacon.material as THREE.MeshBasicMaterial).opacity = Math.min(0.3, Math.max(0, (ds - 10) / 60));
     }
 
     // Totems: there while ready; gone (respawning elsewhere) otherwise.
@@ -1728,11 +1700,9 @@ export class WorldView {
     const display = new THREE.Group();
     display.position.set(0, 1.95, 0.15);
     group.add(display);
-    const beacon = makeBeacon(SHOP_COLOR, 0.5);
-    group.add(beacon);
     group.visible = false;
     this.scene.add(group);
-    sv = { group, sign, display, beacon, showing: 0, shownAt: 0 };
+    sv = { group, sign, display, showing: 0, shownAt: 0 };
     this.shopViews.set(id, sv);
     return sv;
   }

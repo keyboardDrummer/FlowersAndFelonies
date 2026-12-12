@@ -101,7 +101,7 @@ PeerJS relays connections through its public TURN servers when two browsers cann
 
 | Rule | In the prototype |
 | --- | --- |
-| One game per arena | There are six hunt spots on the map, each with its own game. A flower totem (a stone pedestal with a basket of flowers on top), a ring on the ground and a light beam show where they are. The beam, the ring and a band around the pedestal are green when free, pink while a hunt runs |
+| One game per arena | There are six hunt spots on the map, each with its own game. A flower totem (a stone pedestal with a basket of flowers on top), a ring on the ground show where they are (there is no light beam: you find them yourself, with the map). The ring and a band around the pedestal are green when free, pink while a hunt runs |
 | Arenas in the world | Hunt areas are picked from the landscape: dry, not too steep, with bushes. There is no fence, and the flower totem is in the middle. After its hunt a spot moves 55 to 120 m away, keeping its distance from the other spots |
 | No edge of the world | The map wraps around: walk off the east edge and you come back in from the west, and the same for north and south. Hills, streams and groves continue seamlessly across, and distances, fights, arrows, bot paths and both maps all take the short way around |
 | Claiming an arena | Press E at the flower totem. It is free for all: there are no teams |
@@ -117,7 +117,7 @@ PeerJS relays connections through its public TURN servers when two browsers cann
 
 | Rule | In the prototype |
 | --- | --- |
-| Arenas | There are six shoot spots on the map, each with a pigeon totem in the middle (a big pigeon on a perch, with a catapult leaning against it) and a blue light beam, orange while a shoot runs. They are much larger than flower hunt areas (34 to 42 m across the middle, against 20 to 26), because you shoot from a distance, and are picked where there are enough trees. After its shoot a spot moves to another patch of trees. Shoot areas may overlap the edge of a flower hunt area, but their markers stay apart |
+| Arenas | There are six shoot spots on the map, each with a pigeon totem in the middle (a big pigeon on a perch, with a catapult leaning against it) and a blue ring, orange while a shoot runs (no light beam). They are much larger than flower hunt areas (34 to 42 m across the middle, against 20 to 26), because you shoot from a distance, and are picked where there are enough trees. After its shoot a spot moves to another patch of trees. Shoot areas may overlap the edge of a flower hunt area, but their markers stay apart |
 | Starting and joining | Press E at the pigeon totem to start a 75 s shoot. Anyone without gear presses E there to borrow a catapult for a running shoot. The catapult goes back when you walk out of the area or the shoot ends |
 | Pigeons | 18 pigeons sit on top of the tree crowns, up to two per tree. Sprinting within 10 m, walking within 3.5 m, a stone or arrow passing close, or a hit on a neighbour makes them fly up: usually to another tree in the area, but 30% leave for good |
 | Catapult | Quick to draw (0.45 s, a shot a second). The stone flies in an arc and is at the height you aim for when it gets there. Stones are harmless to players: the sport stays a sport, and the bow stays a devil's weapon. A devil's bow can shoot pigeons too |
@@ -165,7 +165,7 @@ them in. The numbers live in the keep-up section at the top of `src/sim/sim.ts`.
 
 ### Finding totems
 
-Totems have no light beams and nothing on the screen tells you where they are: finding one is a small celebration
+Totems (like the game spots) have no light beams, and nothing on the screen tells you where they are: finding one is a small celebration
 (a chime, sparkles and a "You found a devil totem!"). You notice a totem within 28 m plus 2 m per Sight rank, and
 from then on it is on your map, where you last saw it, until you come back and find it gone.
 
