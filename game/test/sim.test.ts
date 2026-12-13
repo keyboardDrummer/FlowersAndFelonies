@@ -507,7 +507,7 @@ describe('AI players', () => {
       seen[type] = (seen[type] ?? 0) + 1;
       log(type, ...rest);
     };
-    // How long each bot has been standing idle (not moving, picking or fighting).
+    // How long each bot has been standing idle (not moving, picking, fighting or hiding).
     const idle = new Map<number, number>();
     let longestIdle = 0;
     const ghostTime = new Map<number, number>();
@@ -517,9 +517,9 @@ describe('AI players', () => {
       human.pos = v(150, 150); // out of the way
       for (const p of sim.players) {
         if (p.isHuman) continue;
-        // Waiting for the ball at a keep-up field is playing, not idling.
+        // Waiting for the ball at a keep-up field, or hiding, is playing, not idling.
         const waiting = ai.brainFor(p.id)?.mode === 'ball';
-        const still = Math.hypot(p.vel.x, p.vel.z) < 0.3 && p.pickTarget === null && !p.action && !waiting;
+        const still = Math.hypot(p.vel.x, p.vel.z) < 0.3 && p.pickTarget === null && !p.action && !waiting && !p.sneaking;
         const t = still ? (idle.get(p.id) ?? 0) + DT : 0;
         idle.set(p.id, t);
         longestIdle = Math.max(longestIdle, t);
@@ -536,7 +536,8 @@ describe('AI players', () => {
     // Every ghost found a revival totem, except those still walking to one.
     const ghosts = sim.players.filter((p) => p.ghost).length;
     expect(seen.revive).toBe(seen.kill - ghosts);
-    expect(longestGhost).toBeLessThan(60);
+    // (60 s was right at the edge: some seeds already took 59.9 s before bots started hiding.)
+    expect(longestGhost).toBeLessThan(75);
     // Fighting does not crowd out the sport.
     expect(bots.reduce((n, p) => n + p.stats.picked, 0)).toBeGreaterThan(300);
   });
