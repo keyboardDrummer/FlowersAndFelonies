@@ -29,6 +29,7 @@ small, .small { color: #56644d; font-size: 12px; }
 #compass .arrow { display: inline-block; margin-right: 8px; }
 #compass .none { font-weight: normal; }
 #compass .seek { white-space: nowrap; }
+#compass small { color: inherit; opacity: 0.75; font-weight: normal; }
 #compass > div + div { margin-top: 2px; }
 #sense-fill.low { background: #b8a77a; }
 #meters kbd { font-size: 11px; }
@@ -54,6 +55,7 @@ small, .small { color: #56644d; font-size: 12px; }
 #seek-menu .cost::after { content: ' ✦'; color: #e0b43a; }
 #seek-menu .devil { color: #c62828; font-weight: bold; }
 #seek-menu .angel { color: #b8860b; font-weight: bold; }
+#seek-menu .friend { color: #1e9e4c; font-weight: bold; }
 #seek-menu .small { margin: 8px 0 0; font-size: 12px; color: #6b6b5a; }
 #prompt { position: absolute; bottom: 120px; left: 50%; transform: translateX(-50%); background: rgba(0,0,0,0.6); color: #fff; padding: 8px 16px; border-radius: 8px; display: none; }
 #prompt kbd { color: #000; }
@@ -199,3 +201,16 @@ small, .small { color: #56644d; font-size: 12px; }
   .manual-card header, .manual-card nav, .manual-body, .manual-card .foot { padding-left: 12px; padding-right: 12px; }
   .manual-body table.keys td:first-child { white-space: normal; }
 }
+#friends { margin: 12px 0 4px; border: 1px solid #e0d6b8; border-radius: 10px; padding: 6px 12px; }
+#friends summary { cursor: pointer; font-weight: bold; }
+#friends .friend-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 6px 0; }
+#friends .friend-row label { margin-right: 0; flex: 1 1 100%; }
+#friends #my-code { flex: 1; min-width: 0; font-family: ui-monospace, monospace; font-size: 12px; }
+#friends #friend-code { flex: 2 1 180px; min-width: 0; }
+#friends #friend-name { flex: 1 1 100px; min-width: 0; }
+#friends .friend-row label:has(#my-code) { flex: 1 1 auto; }
+#friend-error { color: #c0392b; margin: 2px 0; min-height: 0; }
+#friend-list { list-style: none; padding: 0; margin: 4px 0; }
+#friend-list li { display: flex; gap: 8px; align-items: center; padding: 3px 0; }
+#friend-list li small { color: #8a8a7a; flex: 1; }
+#friend-list li button { font-size: 12px; }

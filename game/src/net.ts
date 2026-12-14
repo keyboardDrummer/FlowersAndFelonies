@@ -26,6 +26,7 @@ import { PUBLIC_PLAYERS, balanceBots } from './sim/roster';
 import { SeekKind, Skills, isValidBuild } from './sim/skills';
 import { Wardrobe, sanitizeWardrobe } from './sim/cosmetics';
 import { Frame, Reassembler, frameBytes, frames } from './wire';
+import { MAX_FRIENDS, isTag } from './friends';
 import { Delta, WireState, diff, patch, toWire } from './sync';
 import { Candidate, HostStats, SWITCH_COOLDOWN, SWITCH_FACTOR, hostScore, localStats, succession } from './quality';
 
@@ -101,6 +102,8 @@ export interface Hello {
   wardrobe?: Wardrobe;
   build?: string;
   client?: string;
+  /** The player's friend tag (see friends.ts). */
+  tag?: string;
 }
 
 type GuestMessage =
@@ -465,6 +468,7 @@ export class Host {
         pos: this.opts.spawnNear(),
         // The guest's coins and clothes from earlier games. Trusted, like everything a guest sends in this prototype.
         wardrobe: sanitizeWardrobe(msg.wardrobe),
+        ...(isTag(msg.tag) ? { tag: msg.tag } : {}),
       });
       this.sim.log('join', `${name} joined the game`, 'info', [p.id]);
       this.meta.humans[client] = p.id;
@@ -594,6 +598,9 @@ function sanitizeInput(prev: PlayerInput, i: PlayerInput): PlayerInput {
     use: prev.use || !!i?.use,
     jump: !!prev.jump || !!i?.jump,
     ...(prev.seek || SEEK_KINDS.includes(i?.seek as SeekKind) ? { seek: prev.seek ?? (i.seek as SeekKind) } : {}),
+    ...(prev.senseFriends || Array.isArray(i?.senseFriends)
+      ? { senseFriends: prev.senseFriends ?? (i.senseFriends as unknown[]).filter(isTag).slice(0, MAX_FRIENDS) }
+      : {}),
     hold: !!i?.hold,
     buy: prev.buy ?? (typeof i?.buy === 'string' ? i.buy : undefined),
     wear: prev.wear ?? (typeof i?.wear === 'string' ? i.wear : undefined),
@@ -908,7 +915,7 @@ export class InputPump {
   push(i: PlayerInput, step: number) {
     const p = this.pending;
     this.pending = p
-      ? { ...i, sense: p.sense || i.sense, use: p.use || i.use, jump: p.jump || i.jump, seek: i.seek ?? p.seek, buy: i.buy ?? p.buy, wear: i.wear ?? p.wear }
+      ? { ...i, sense: p.sense || i.sense, use: p.use || i.use, jump: p.jump || i.jump, seek: i.seek ?? p.seek, senseFriends: i.senseFriends ?? p.senseFriends, buy: i.buy ?? p.buy, wear: i.wear ?? p.wear }
       : i;
     this.timer -= step;
     if (this.timer <= 0) {

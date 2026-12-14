@@ -21,6 +21,7 @@ import {
 import { Vec2 } from './sim/math';
 import { SENSE_COST, SeekKind, seekCost, senseMax, staminaMax } from './sim/skills';
 import { SHOP_COLOR, WorldView, escapeHtml } from './render/view';
+import { Friend, friendsByTag } from './friends';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const hex = (c: number) => '#' + c.toString(16).padStart(6, '0');
@@ -34,6 +35,8 @@ const SEEK_CHOICES: { kind: SeekKind; key: string; label: string }[] = [
   { kind: 'devil', key: '2', label: '<span class="devil">Devil</span> totem' },
   { kind: 'angel', key: '3', label: '<span class="angel">Angel</span> totem' },
 ];
+/** Your friends, on the compass and the map. */
+const FRIEND_COLOR = '#5cf28a';
 const SHOOT_FREE = '#6ab7ff';
 const SHOOT_RUNNING = '#ff9f40';
 const pigeonsLeft = (sim: Sim, g: ShootGame) =>
@@ -69,6 +72,12 @@ export class Hud {
   private memoryPrimed = false;
   /** Cast a totem finding spell (wired to the input by the game loop). */
   onSeek: (kind: SeekKind) => void = () => {};
+  /** Sense your friends, by their friend tags (wired to the input by the game loop). */
+  onSenseFriends: (tags: string[]) => void = () => {};
+  /** Your friends by tag: read again whenever you sense them. */
+  private friends = new Map<string, Friend>();
+  /** A note on the compass until this time (seconds of the page clock). */
+  private friendNote: { html: string; until: number } | null = null;
   /** You just found a totem (the game loop adds the sound and sparkles). */
   onFound: (t: Totem) => void = () => {};
   private feed = $('feed');
@@ -103,7 +112,9 @@ export class Hud {
         if (e.code === 'Escape') this.setSeekMenu(false);
         const choice = SEEK_CHOICES.find((c) => e.code === `Digit${c.key}` || e.code === `Numpad${c.key}`);
         if (choice) this.chooseSeek(choice.kind);
+        if (e.code === 'Digit4' || e.code === 'Numpad4') this.senseFriends();
       }
+      if (e.code === 'KeyG') this.senseFriends();
       if (e.code === 'Tab') {
         e.preventDefault(); // hold Tab for the whole map; the browser would move focus
         this.setBigMap(true);
@@ -119,15 +130,31 @@ export class Hud {
         (c) =>
           `<button data-kind="${c.kind}"><kbd>${c.key}</kbd><span class="label">${c.label}</span><span class="cost">${seekCost(c.kind)}</span></button>`,
       ).join('') +
-      '<p class="small">A compass leads you to the nearest one for a while. <kbd>T</kbd> closes.</p>';
+      `<button data-friends="1"><kbd>4</kbd><span class="label"><span class="friend">Friends</span> <small>(also <kbd>G</kbd>)</small></span><span class="cost">${SENSE_COST.friends}</span></button>` +
+      '<p class="small">A compass leads you to the nearest one for a while, or to each of your friends in this game. <kbd>T</kbd> closes.</p>';
     for (const b of this.seekMenu.querySelectorAll('button')) {
-      b.addEventListener('click', () => this.chooseSeek(b.dataset.kind as SeekKind));
+      b.addEventListener('click', () => (b.dataset.friends ? this.senseFriends() : this.chooseSeek(b.dataset.kind as SeekKind)));
     }
   }
 
   private setSeekMenu(open: boolean) {
     this.seekMenuOpen = open && !this.me.ghost;
     this.seekMenu.style.display = this.seekMenuOpen ? 'block' : 'none';
+  }
+
+  /** Sense whether your friends are in this game, and where (G, or 4 on the totem finding screen). */
+  private senseFriends() {
+    this.friends = friendsByTag();
+    const now = performance.now() / 1000;
+    if (!this.friends.size) {
+      this.friendNote = { html: 'You have no friends to sense yet: add their friend codes on the start screen', until: now + 5 };
+    } else if (this.me.senseEnergy < SENSE_COST.friends) {
+      this.friendNote = { html: 'Not enough Sixth sense to sense your friends', until: now + 3 };
+    } else {
+      this.friendNote = null;
+      this.onSenseFriends([...this.friends.keys()]);
+    }
+    this.setSeekMenu(false);
   }
 
   private chooseSeek(kind: SeekKind) {
@@ -148,13 +175,13 @@ export class Hud {
     if (this.senseGhost !== me.ghost) {
       this.senseGhost = me.ghost;
       this.senseLabel.innerHTML = me.ghost
-        ? 'Sixth sense · <kbd>Q</kbd> the way back'
-        : 'Sixth sense · <kbd>Q</kbd> flower · <kbd>T</kbd> totem';
+        ? 'Sixth sense · <kbd>Q</kbd> the way back · <kbd>G</kbd> friends'
+        : 'Sixth sense · <kbd>Q</kbd> flower · <kbd>T</kbd> totem · <kbd>G</kbd> friends';
     }
     if (this.seekMenuOpen) {
       if (me.ghost) this.setSeekMenu(false);
       for (const b of this.seekMenu.querySelectorAll('button')) {
-        b.disabled = me.senseEnergy < seekCost(b.dataset.kind as SeekKind);
+        b.disabled = me.senseEnergy < (b.dataset.friends ? SENSE_COST.friends : seekCost(b.dataset.kind as SeekKind));
       }
     }
     // How hidden you are while sneaking.
@@ -188,6 +215,20 @@ export class Hud {
     } else if (me.seek) {
       compassRows.push(`<div class="none">Sensing… no ${me.seek.kind === 'any' ? 'totem' : TOTEM_NAMES[me.seek.kind]} is out right now</div>`);
     }
+    // Your friends in this game, each with a compass arrow.
+    if (me.friendSense) {
+      const found = sim.sensedFriends(me);
+      if (!me.friendSense.ids.length) compassRows.push('<div class="none">None of your friends is in this game</div>');
+      else if (!found.length) compassRows.push('<div class="none">Your friends left this game</div>');
+      for (const q of found) {
+        const nick = (q.tag && this.friends.get(q.tag)?.name) || q.name;
+        const name = nick === q.name ? escapeHtml(nick) : `${escapeHtml(nick)} <small>(${escapeHtml(q.name)})</small>`;
+        compassRows.push(
+          `<div class="seek">${arrow(q.pos, FRIEND_COLOR)}<span>${name}${q.ghost ? ' · ghost' : ''} · ${Math.round(dist(me.pos, q.pos))} m</span></div>`,
+        );
+      }
+    }
+    if (this.friendNote && this.friendNote.until > performance.now() / 1000) compassRows.push(`<div class="none">${this.friendNote.html}</div>`);
     this.compass.style.display = compassRows.length ? 'block' : 'none';
     const compassHtml = compassRows.join('');
     if (this.compassHtml !== compassHtml) this.compass.innerHTML = this.compassHtml = compassHtml;
@@ -643,6 +684,14 @@ export class Hud {
       ctx.fill();
       ctx.stroke();
       ctx.globalAlpha = 1;
+    }
+    // Friends you sensed, as a green ring, also when they are out of sight.
+    for (const q of sim.sensedFriends(me)) {
+      ctx.strokeStyle = FRIEND_COLOR;
+      ctx.lineWidth = 2 * k;
+      ctx.beginPath();
+      ctx.arc(tx(q.pos.x), tz(q.pos.z), 6 * k, 0, Math.PI * 2);
+      ctx.stroke();
     }
     // View direction.
     ctx.strokeStyle = '#fff';

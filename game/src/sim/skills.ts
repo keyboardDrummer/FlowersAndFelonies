@@ -58,10 +58,15 @@ export const SENSE_COST = {
   kind: 8,
   /** A ghost sensing the way to a revival totem. */
   revive: 4,
+  /** Sensing whether your friends are in this game, and where. */
+  friends: 3,
 };
 export const seekCost = (k: SeekKind) => (k === 'any' ? SENSE_COST.any : k === 'revive' ? SENSE_COST.revive : SENSE_COST.kind);
 /** How long the totem compass lasts. */
 export const seekDuration = (s: Skills) => 30 + 3 * s.sixthSense;
+/** How long the compass to your friends lasts. */
+export const friendSenseDuration = (s: Skills) => 20 + 2 * s.sixthSense;
+
 /** The totem compass ends this close to the totem: you are there. */
 export const SEEK_ARRIVE = 8;
 

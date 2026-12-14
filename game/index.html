@@ -35,12 +35,27 @@
           <label>Music volume <input id="volume" type="range" min="0" max="100" /></label>
         </div>
         <p id="roster-help" class="small"></p>
+        <details id="friends">
+          <summary>Friends</summary>
+          <p class="small">Give your friend code to a friend and add theirs. In a game, <kbd>G</kbd> uses your Sixth sense to tell whether they are in the same game, and which way they are.</p>
+          <div class="friend-row">
+            <label>Your friend code <input id="my-code" readonly /></label>
+            <button id="copy-code" type="button">Copy</button>
+          </div>
+          <form id="friend-add" class="friend-row">
+            <input id="friend-code" placeholder="A friend's code" autocomplete="off" />
+            <input id="friend-name" placeholder="Their name" maxlength="24" autocomplete="off" />
+            <button type="submit">Add</button>
+          </form>
+          <p id="friend-error" class="small"></p>
+          <ul id="friend-list"></ul>
+        </details>
         <button id="start">Play</button>
         <button id="manual-btn" type="button">Read the manual</button>
         <p id="menu-error"></p>
         <p class="small">
           <kbd>WASD</kbd> move · <kbd>Shift</kbd> sprint · <kbd>Space</kbd> jump · <kbd>C</kbd> sneak · mouse look (click to lock) · <kbd>E</kbd> start / pick / serve / totem ·
-          <kbd>F</kbd> or click: attack, sling or shield · mouse up (or <kbd>R</kbd>/<kbd>V</kbd>) aims up · <kbd>Q</kbd> sense a flower · <kbd>T</kbd> find a totem · hold <kbd>Tab</kbd> map · <kbd>M</kbd> music · <kbd>H</kbd> manual · <kbd>P</kbd> pause
+          <kbd>F</kbd> or click: attack, sling or shield · mouse up (or <kbd>R</kbd>/<kbd>V</kbd>) aims up · <kbd>Q</kbd> sense a flower · <kbd>T</kbd> find a totem · <kbd>G</kbd> sense friends · hold <kbd>Tab</kbd> map · <kbd>M</kbd> music · <kbd>H</kbd> manual · <kbd>P</kbd> pause
         </p>
       </div>
     </div>

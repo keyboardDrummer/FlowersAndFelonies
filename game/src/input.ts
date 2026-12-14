@@ -9,6 +9,7 @@ export class HumanInput {
   private pressed = new Set<string>();
   /** A totem finding spell chosen on the HUD, sent with the next input. */
   private seek: SeekKind | undefined;
+  private friendTags: string[] | undefined;
   enabled = false;
   /** A shop click waiting to be sent with the next input: buy an item, or put one on or off. */
   private shopAction: { buy?: string; wear?: string } = {};
@@ -83,6 +84,11 @@ export class HumanInput {
     this.seek = kind;
   }
 
+  /** Sense these friends (by friend tag) on the next tick. */
+  queueFriendSense(tags: string[]) {
+    this.friendTags = tags;
+  }
+
   /** Consumes a key press (edge-triggered). */
   consume(code: string) {
     const had = this.pressed.has(code);
@@ -113,6 +119,8 @@ export class HumanInput {
     this.shopAction = {};
     const seek = this.seek;
     this.seek = undefined;
+    const senseFriends = this.friendTags;
+    this.friendTags = undefined;
     const sprint = k('ShiftLeft') || k('ShiftRight');
     if (this.consume('KeyC')) this.sneaking = !this.sneaking;
     if (sprint && (fwd || side)) this.sneaking = false;
@@ -125,6 +133,7 @@ export class HumanInput {
       jump: this.consume('Space'),
       sense: this.consume('KeyQ'),
       ...(seek ? { seek } : {}),
+      ...(senseFriends ? { senseFriends } : {}),
       use: this.consume('KeyF') || this.consume('Mouse0'),
       hold: k('KeyF') || k('Mouse0'),
       // Attacks and blocks go where the camera looks.

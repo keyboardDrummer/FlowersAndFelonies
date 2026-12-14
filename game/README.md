@@ -94,6 +94,7 @@ PeerJS relays connections through its public TURN servers when two browsers cann
 | Mouse up, or R / V | Look up (and down). Past level the camera stops sinking and tilts up, so you can aim up into the trees |
 | Q | Sixth sense: a light beam marks the nearest flower. As a ghost: sense the way to a revival totem |
 | T | Totem finding spell: pick any totem (cheaper) or a devil or angel totem (1/2/3), and a compass leads you to the nearest one for a while |
+| G | Sense your friends: whether they are in this game, and a compass to each of them (also T, then 4) |
 | M | Music on or off |
 | H / P | Manual (abilities, keys, the games and scoring; also on the start screen) / pause (pause only works when playing alone) |
 
@@ -172,8 +173,17 @@ from then on it is on your map, where you last saw it, until you come back and f
 Sixth sense is a bar, like stamina (8 plus 1 per rank, refilling 0.3 plus 0.05 per rank per second). Sensing a flower
 (Q) costs 5. The totem finding spell (T) costs 5 for any quest totem or 8 for a devil or angel totem, and shows a
 compass to the nearest one for 30 s plus 3 s per rank; it ends when you are within 8 m, and moves on to the next
-one if someone takes yours first. A ghost senses the way to a revival totem for 4. The numbers live in
-`src/sim/skills.ts`.
+one if someone takes yours first. A ghost senses the way to a revival totem for 4. Sensing your friends (G) costs 3
+and shows a compass to each friend in the game, and a ring around them on the map, for 20 s plus 2 s per rank. The
+numbers live in `src/sim/skills.ts`.
+
+### Friends
+
+Every browser makes a friend code (a UUID) the first time the game starts and keeps it in `localStorage`, along
+with the list of friends' codes you added (under **Friends** on the start screen). Friendship is one way: adding
+someone's code lets you sense them. Their code never goes over the network: a player joins with a tag, a hash of
+their code, and sensing sends the tags of your friends. So seeing a player in a game is not enough to friend them;
+you need the code they gave you. Clearing the site's data makes a new code. See `src/friends.ts`.
 
 A devil or angel totem moves somewhere else when its quest is taken and returns 15 s later. Quests end when the
 time runs out, or when you are disarmed or killed. The numbers live at the top of `src/sim/sim.ts`.
@@ -230,6 +240,7 @@ bird in flight.
   - `roster.ts`: the AI players.
 - `src/render/view.ts`: three.js scene. Flowers are drawn only if your character can perceive them, shops only while you are a ghost.
 - `src/render/cosmetics.ts`: the 3D models of the clothes, and the item pictures in the shop.
+- `src/friends.ts`: your friend code, your friends, and the tags the game knows players by.
 - `src/shop.ts`, `src/wardrobe.ts`: the shop's inventory panel, and saving coins and clothes in the browser.
 - `src/net.ts`: browser-hosted multiplayer over WebRTC.
 - `src/audio.ts`: generated music and sound effects (Web Audio, no audio files). The music speeds up and adds drums during a hunt, and gets more urgent in the last 15 seconds of your own hunt.

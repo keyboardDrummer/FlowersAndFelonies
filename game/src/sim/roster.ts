@@ -132,6 +132,8 @@ export interface SetupOptions {
   bots: number;
   /** The human's coins and clothes from earlier games. */
   wardrobe?: Wardrobe;
+  /** The human's friend tag (see friends.ts). */
+  humanTag?: string;
 }
 
 export function populate(sim: Sim, ai: AIDirector, opts: SetupOptions): Player {
@@ -143,6 +145,7 @@ export function populate(sim: Sim, ai: AIDirector, opts: SetupOptions): Player {
     isHuman: true,
     pos: { ...sp },
     wardrobe: opts.wardrobe,
+    tag: opts.humanTag,
   });
   botProfiles(Math.min(MAX_BOTS, opts.bots)).forEach((b, i) => {
     // Anywhere on dry land across the map, so the start is not crowded.

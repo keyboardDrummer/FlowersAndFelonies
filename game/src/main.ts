@@ -5,6 +5,7 @@ import { Hud } from './hud';
 import { Manual } from './manual';
 import { ShopPanel } from './shop';
 import { loadWardrobe, saveWardrobe } from './wardrobe';
+import { addFriend, loadFriends, myFriendCode, myTag, removeFriend } from './friends';
 import { HumanInput } from './input';
 import { Guest, Host, InputPump, MAX_GUESTS, clientId, joinCode, privatePeerId, publicSize } from './net';
 import { frameTick, localStats } from './quality';
@@ -110,6 +111,51 @@ if (code) {
 }
 renderRoster();
 
+// ---- friends ---------------------------------------------------------------
+
+function renderFriends() {
+  const code = myFriendCode();
+  $<HTMLInputElement>('my-code').value = code;
+  const list = loadFriends();
+  $('friend-list').innerHTML = list.length
+    ? list
+        .map(
+          (f) =>
+            `<li><b>${escapeHtml(f.name)}</b> <small>${escapeHtml(f.code.slice(0, 8))}…</small><button type="button" data-remove="${escapeHtml(f.code)}">Remove</button></li>`,
+        )
+        .join('')
+    : '<li class="small">No friends yet. Give your code to a friend, and add theirs below.</li>';
+}
+
+$('copy-code').addEventListener('click', async () => {
+  try {
+    await navigator.clipboard.writeText(myFriendCode());
+    $('copy-code').textContent = 'Copied';
+    setTimeout(() => ($('copy-code').textContent = 'Copy'), 1500);
+  } catch {
+    $<HTMLInputElement>('my-code').select();
+  }
+});
+$('friend-add').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const codeIn = $<HTMLInputElement>('friend-code');
+  const nameIn = $<HTMLInputElement>('friend-name');
+  const why = addFriend(codeIn.value, nameIn.value);
+  $('friend-error').textContent = why ?? '';
+  if (!why) {
+    codeIn.value = '';
+    nameIn.value = '';
+  }
+  renderFriends();
+});
+$('friend-list').addEventListener('click', (e) => {
+  const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-remove]');
+  if (!b) return;
+  removeFriend(b.dataset.remove!);
+  renderFriends();
+});
+renderFriends();
+
 const manual = new Manual();
 $('manual-btn').addEventListener('click', () => manual.open());
 
@@ -118,7 +164,7 @@ $('start').addEventListener('click', async () => {
   music.start(); // inside the click, so browsers allow audio
   const btn = $<HTMLButtonElement>('start');
   if (!code && mode === 'private') {
-    startLocal({ humanName: name, humanSkills: { ...build }, bots: Number($<HTMLSelectElement>('bots').value), wardrobe: loadWardrobe() });
+    startLocal({ humanName: name, humanSkills: { ...build }, bots: Number($<HTMLSelectElement>('bots').value), wardrobe: loadWardrobe(), humanTag: myTag() });
     return;
   }
   const label = btn.textContent;
@@ -127,7 +173,7 @@ $('start').addEventListener('click', async () => {
   $('menu-error').textContent = '';
   if (!code) {
     try {
-      const session = await PublicSession.join({ name, skills: { ...build }, wardrobe: loadWardrobe() }, (text) => (btn.textContent = text));
+      const session = await PublicSession.join({ name, skills: { ...build }, wardrobe: loadWardrobe(), tag: myTag() }, (text) => (btn.textContent = text));
       startPublic(session);
     } catch (err) {
       btn.disabled = false;
@@ -138,7 +184,7 @@ $('start').addEventListener('click', async () => {
   }
   const guest = new Guest();
   try {
-    const w = await guest.join(privatePeerId(code), { name, skills: { ...build }, wardrobe: loadWardrobe(), client: clientId() });
+    const w = await guest.join(privatePeerId(code), { name, skills: { ...build }, wardrobe: loadWardrobe(), client: clientId(), tag: myTag() });
     startGuest(guest, w.worldSeed, w.id);
   } catch (err) {
     guest.leave();
@@ -271,6 +317,7 @@ function run(
   const shop = new ShopPanel(sim, me, input);
   const hud = new Hud(sim, me, view, () => shop.isOpen);
   hud.onSeek = (kind) => input.queueSeek(kind);
+  hud.onSenseFriends = (tags) => input.queueFriendSense(tags);
   hud.onFound = (t) => {
     music.play('found');
     view.celebrateTotem(t);
