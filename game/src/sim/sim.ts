@@ -27,6 +27,7 @@ import {
   pigeonSightRange,
   seekCost,
   seekDuration,
+  friendSenseDuration,
   senseMax,
   senseRange,
   senseRegen,
@@ -248,6 +249,8 @@ export interface PlayerInput {
   sense: boolean;
   /** Pressed this tick: cast the totem finding spell for this kind of totem. */
   seek?: SeekKind;
+  /** Pressed this tick: sense which of these players (by friend tag, see friends.ts) are in the game, and where. */
+  senseFriends?: string[];
   /** Pressed this tick: attack with the weapon, or raise the shield. */
   use: boolean;
   /** Pressed this tick: jump. */
@@ -318,6 +321,10 @@ export interface Player {
   sense: { flowerId: number | null; until: number } | null;
   /** The totem finding spell: a compass to the nearest totem of a kind (null: none there right now), until the given time. */
   seek: { kind: SeekKind; totemId: number | null; until: number } | null;
+  /** A human's friend tag (a hash of their friend code), so friends can sense them; null for AI players. */
+  tag: string | null;
+  /** Sixth sense on your friends: the players found (empty: none in this game), with a compass to them until the given time. */
+  friendSense: { ids: number[]; until: number } | null;
   pickTarget: number | null;
   pickProgress: number;
   prestige: number;
@@ -582,6 +589,8 @@ export interface NewPlayer {
   pos?: Vec2;
   /** Coins and clothes kept from earlier games. */
   wardrobe?: Wardrobe;
+  /** A human's friend tag. */
+  tag?: string;
 }
 
 export interface SimCounters {
@@ -715,6 +724,8 @@ export class Sim {
       seenWithin: null,
       sense: null,
       seek: null,
+      tag: p.tag ?? null,
+      friendSense: null,
       pickTarget: null,
       pickProgress: 0,
       prestige: 0,
@@ -1002,6 +1013,7 @@ export class Sim {
     for (const p of this.players) {
       p.input.sense = false;
       p.input.seek = undefined;
+      p.input.senseFriends = undefined;
       p.input.use = false;
       p.input.jump = false;
       p.input.buy = undefined;
@@ -1015,6 +1027,7 @@ export class Sim {
     p.senseEnergy = Math.min(senseMax(p.skills), p.senseEnergy + senseRegen(p.skills) * dt);
     if (p.sense && p.sense.until <= this.time) p.sense = null;
     this.stepSeek(p);
+    if (p.friendSense && p.friendSense.until <= this.time) p.friendSense = null;
 
     const input = p.input;
 
@@ -1025,6 +1038,7 @@ export class Sim {
     // A ghost has only one thing to sense: the way back to life.
     if (input.sense) p.ghost ? this.castSeek(p, 'revive') : this.useSense(p);
     else if (input.seek) this.castSeek(p, input.seek);
+    if (input.senseFriends) this.senseFriends(p, input.senseFriends);
     if (input.use) this.use(p, input);
     this.stepJump(p, input, dt);
     if (input.buy) this.buy(p, input.buy);
@@ -1107,6 +1121,24 @@ export class Sim {
       }
     }
     p.sense = { flowerId: best ? best.id : null, until: this.time + SENSE_REVEAL_SECONDS };
+  }
+
+  /**
+   * Sixth sense on your friends: costs a little, and finds the players in this game with one of these
+   * friend tags. The compass then points to each of them for a while (also when they are out of sight).
+   */
+  private senseFriends(p: Player, tags: string[]) {
+    if (p.senseEnergy < SENSE_COST.friends) return;
+    p.senseEnergy -= SENSE_COST.friends;
+    const wanted = new Set(tags);
+    const ids = this.players.filter((q) => q !== p && q.tag !== null && q.tag !== p.tag && wanted.has(q.tag)).map((q) => q.id);
+    p.friendSense = { ids, until: this.time + friendSenseDuration(p.skills) };
+  }
+
+  /** Your friends that the friend sense found and that are still in the game. */
+  sensedFriends(p: Player): Player[] {
+    if (!p.friendSense) return [];
+    return p.friendSense.ids.map((id) => this.player(id)).filter((q): q is Player => !!q);
   }
 
   /** Which totems a finding spell for this kind leads to. Ghosts only look for revival totems. */

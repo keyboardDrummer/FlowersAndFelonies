@@ -34,6 +34,8 @@ export interface PublicPlayer {
   name: string;
   skills: Skills;
   wardrobe?: Wardrobe;
+  /** The player's friend tag (see friends.ts). */
+  tag?: string;
 }
 
 export type Role = 'host' | 'guest' | 'moving';
@@ -69,7 +71,7 @@ export class PublicSession {
   }
 
   private hello() {
-    return { name: this.player.name, skills: this.player.skills, wardrobe: this.player.wardrobe, client: this.client };
+    return { name: this.player.name, skills: this.player.skills, wardrobe: this.player.wardrobe, client: this.client, tag: this.player.tag };
   }
 
   /** Finds a public game with room and joins it, or starts one. */
@@ -114,7 +116,7 @@ export class PublicSession {
     const sim = new Sim(new World(rand()), rand(), worldOptionsFor(this.size));
     const ai = new AIDirector(sim, rand());
     this.sim = sim;
-    this.me = populate(sim, ai, { humanName: this.player.name, humanSkills: this.player.skills, bots: this.size - 1, wardrobe: this.player.wardrobe });
+    this.me = populate(sim, ai, { humanName: this.player.name, humanSkills: this.player.skills, bots: this.size - 1, wardrobe: this.player.wardrobe, humanTag: this.player.tag });
     await this.hostWith(peer, ai);
   }
 

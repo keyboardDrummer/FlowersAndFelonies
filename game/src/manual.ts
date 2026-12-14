@@ -52,6 +52,7 @@ import {
   hiddenSightRange,
   pigeonSightRange,
   seekDuration,
+  friendSenseDuration,
   senseMax,
   senseRange,
   senseRegen,
@@ -128,6 +129,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         the shield (hold it to keep the shield up). A click only does this while the mouse is locked.</td></tr>
         <tr><td><kbd>Q</kbd></td><td>Sixth sense: a beam of light marks the nearest flower. As a ghost: sense the way to a revival totem.</td></tr>
         <tr><td><kbd>T</kbd>, then <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></td><td>Totem finding spell: any totem, a devil totem or an angel totem.</td></tr>
+        <tr><td><kbd>G</kbd> (or <kbd>T</kbd>, then <kbd>4</kbd>)</td><td>Sense your friends: are they in this game, and which way.</td></tr>
         <tr><td><kbd>Tab</kbd> (hold)</td><td>The whole map.</td></tr>
         <tr><td><kbd>X</kbd></td><td>Close a game's result card.</td></tr>
         <tr><td><kbd>Esc</kbd></td><td>Close a menu, the shop or this manual.</td></tr>
@@ -171,6 +173,10 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li><kbd>T</kbd> <b>Find a totem</b>: any quest totem (${SENSE_COST.any}), or a devil or angel totem (${SENSE_COST.kind}). A compass leads to the
         nearest one; it ends when you are within ${SEEK_ARRIVE} m, and moves on to the next if someone takes yours first.</li>
         <li><b>As a ghost</b>, <kbd>Q</kbd> or <kbd>T</kbd> senses the way to a revival totem (${SENSE_COST.revive}).</li>
+        <li><kbd>G</kbd> <b>Sense your friends</b> (${SENSE_COST.friends}): tells you which of your friends are in this game, and for
+        ${friendSenseDuration(at(4))} s at rank 4 (${friendSenseDuration(at(0))} s at 0, ${friendSenseDuration(at(8))} s at 8) a compass points to
+        each of them, with a green ring on your map, wherever they are. Add friends under <i>Friends</i> on the start screen: give
+        them your friend code and add theirs.</li>
       </ul>
       <h4>Running</h4>
       <p>Sprinting drains stamina, which comes back at ${r1(STAMINA_REGEN)} s per second while you do not sprint. Run it dry and the
