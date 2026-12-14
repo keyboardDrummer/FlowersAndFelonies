@@ -110,8 +110,7 @@ describe('public games', () => {
     expect(publicPeerId(12)).toMatch(/^[A-Za-z0-9]+(?:[ _-][A-Za-z0-9]+)*$/);
   });
 
-  // Runs a full public game for 105 s of game time: several seconds, more on slow CI machines.
-  it("a guest's copy of the game can carry on as the host", { timeout: 30000 }, () => {
+  it("a guest's copy of the game can carry on as the host", () => {
     const { sim, ai, meta } = publicGame(13);
     const guestPlayer = sim.addPlayer({ name: 'Guest', color: 0, skills, isHuman: true });
     meta.humans.g = guestPlayer.id;

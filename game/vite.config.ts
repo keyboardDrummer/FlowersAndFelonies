@@ -1,5 +1,5 @@
 import { execSync } from 'node:child_process';
-import { defineConfig } from 'vite';
+import { defineConfig } from 'vitest/config';
 
 /**
  * Which build of the game this is. Players only meet players on the same build: it is part of the public
@@ -20,4 +20,6 @@ export default defineConfig(({ command }) => ({
   base: './',
   build: { chunkSizeWarningLimit: 1000 },
   define: { 'import.meta.env.VITE_BUILD_ID': JSON.stringify(buildId(command)) },
+  // Many tests play whole headless games with AI players: a few seconds each, more on slow CI machines.
+  test: { testTimeout: 30000 },
 }));
