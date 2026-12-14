@@ -2,6 +2,7 @@ import './style.css';
 import * as THREE from 'three';
 import { Music, Sfx } from './audio';
 import { Hud } from './hud';
+import { Manual } from './manual';
 import { ShopPanel } from './shop';
 import { loadWardrobe, saveWardrobe } from './wardrobe';
 import { HumanInput } from './input';
@@ -108,6 +109,9 @@ if (code) {
   $<HTMLInputElement>('name').placeholder = 'Your name';
 }
 renderRoster();
+
+const manual = new Manual();
+$('manual-btn').addEventListener('click', () => manual.open());
 
 $('start').addEventListener('click', async () => {
   const name = ($<HTMLInputElement>('name').value.trim() || (code ? 'Guest' : 'Remy')).slice(0, 16);
@@ -275,7 +279,6 @@ function run(
   let paused = false;
   window.addEventListener('keydown', (e) => {
     if (e.target instanceof HTMLInputElement) return;
-    if (e.code === 'KeyH') $('help').classList.toggle('open');
     // Pausing a shared game would freeze everyone, so only single player can pause.
     if (e.code === 'KeyP' && !debug.guest && !debug.session && !(debug.host as Host | undefined)?.guestCount) paused = !paused;
     if (e.code === 'KeyM') music.setMuted(!music.muted);

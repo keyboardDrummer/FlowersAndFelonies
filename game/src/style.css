@@ -87,8 +87,6 @@ small, .small { color: #56644d; font-size: 12px; }
 #result h2 { margin: 0 0 2px; color: #b43c78; font-size: 15px; }
 #result .big { font-weight: bold; color: #b47d00; }
 #result .hint { font-size: 13px; color: #56644d; }
-#help { display: none; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); background: #fffdf6; padding: 12px 24px; border-radius: 14px; max-width: 560px; box-shadow: 0 10px 40px rgba(0,0,0,0.3); line-height: 1.4; font-size: 14px; }
-#help.open { display: block; }
 
 .label-wrap { display: flex; flex-direction: column; align-items: center; gap: 2px; }
 .player-label { background: rgba(255,253,246,0.85); padding: 1px 6px; border-radius: 8px; font-size: 12px; white-space: nowrap; }
@@ -159,3 +157,45 @@ small, .small { color: #56644d; font-size: 12px; }
 #shop .buy:disabled { background: #ccc; color: #777; cursor: default; }
 #shop .wear { background: #7b2fb5; color: #fff; }
 #shop .worn { background: #fff; color: #7b2fb5; border: 1px solid #7b2fb5 !important; }
+
+#manual-btn { margin-top: 8px; width: 100%; padding: 8px; font: inherit; border: 1px solid #b43c78; border-radius: 10px; background: #fff; color: #b43c78; cursor: pointer; }
+#manual-btn:hover { background: #fbeef5; }
+#manual { display: none; position: fixed; inset: 0; z-index: 50; background: rgba(8,14,6,0.55); align-items: center; justify-content: center; padding: 16px; }
+#manual.open { display: flex; }
+.manual-card { background: #fffdf6; border-radius: 14px; width: min(760px, 100%); max-height: calc(100vh - 32px); display: flex; flex-direction: column; box-shadow: 0 10px 40px rgba(0,0,0,0.35); font-size: 14px; line-height: 1.45; }
+.manual-card header { display: flex; align-items: center; justify-content: space-between; padding: 12px 20px 0; }
+.manual-card h2 { margin: 0; color: #b43c78; }
+.manual-close { border: none; background: none; font-size: 24px; line-height: 1; cursor: pointer; color: #777; padding: 2px 6px; }
+.manual-close:hover { color: #000; }
+.manual-card nav { display: flex; flex-wrap: wrap; gap: 4px; padding: 10px 20px; border-bottom: 1px solid #eadfcf; }
+.manual-card nav button { font: inherit; font-size: 13px; border: 1px solid #e0d4c0; background: #fff; border-radius: 16px; padding: 4px 12px; cursor: pointer; color: #1d2a16; }
+.manual-card nav button:hover { border-color: #b43c78; }
+.manual-card nav button.active { background: #b43c78; border-color: #b43c78; color: #fff; }
+.manual-body { overflow-y: auto; padding: 4px 20px 8px; }
+.manual-body h4 { margin: 16px 0 4px; color: #6b2a4c; }
+.manual-body p, .manual-body ul, .manual-body ol { margin: 6px 0; }
+.manual-body ul, .manual-body ol { padding-left: 20px; }
+.manual-body li { margin: 2px 0; }
+.manual-body ul.legend { list-style: none; padding-left: 0; }
+.manual-body table { border-collapse: collapse; width: 100%; margin: 8px 0; }
+.manual-body td, .manual-body th { text-align: left; padding: 5px 8px; border-bottom: 1px solid #eee5d6; vertical-align: top; }
+.manual-body table.keys td:first-child { white-space: nowrap; width: 1%; }
+.manual-body .ranks-table td:not(:first-child), .manual-body .ranks-table th:not(:first-child) { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.manual-body .skill-name { background: #f6efe2; color: #6b2a4c; }
+.manual-body table.score th { background: #f6efe2; color: #6b2a4c; }
+.manual-body .pts { text-align: right; white-space: nowrap; font-weight: bold; color: #b47d00; font-variant-numeric: tabular-nums; }
+.manual-card .foot { padding: 6px 20px 12px; margin: 0; border-top: 1px solid #eadfcf; }
+.mc { display: inline-block; width: 10px; height: 10px; border-radius: 50%; border: 1px solid rgba(0,0,0,0.3); margin: 0 5px 0 2px; vertical-align: -1px; }
+.mc.hunt { background: #55cc55; }
+.mc.running { background: #ff5fa2; }
+.mc.shoot { background: #6ab7ff; }
+.mc.shooting { background: #ff9f40; }
+.mc.keepup { background: #b388ff; }
+.mc.devil { background: #ff3b30; }
+.mc.angel { background: #ffd54a; }
+.mc.revive { background: #5ff0ff; }
+.mc.shop { background: #c77dff; }
+@media (max-width: 520px) {
+  .manual-card header, .manual-card nav, .manual-body, .manual-card .foot { padding-left: 12px; padding-right: 12px; }
+  .manual-body table.keys td:first-child { white-space: normal; }
+}
