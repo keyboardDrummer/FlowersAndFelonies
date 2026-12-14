@@ -30,6 +30,11 @@ import {
   QUEST_SECONDS,
   QUEST_TOTEM_RESPAWN,
   REVIVE_SAFE_SECONDS,
+  SNEAK_SEEN_BUSH,
+  SNEAK_SEEN_MOVING,
+  SNEAK_SEEN_STILL,
+  SNEAK_SEEN_TREE,
+  SNEAK_SPEED,
   SHOOT_DURATION,
   STARTLE_SPRINT,
   STARTLE_WALK,
@@ -50,6 +55,7 @@ import {
   senseMax,
   senseRange,
   senseRegen,
+  sightFactor,
   sightRange,
   sprintSpeed,
   staminaMax,
@@ -114,6 +120,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <tr><td>Mouse</td><td>Look around. Click the game to lock the mouse, or drag to look. The wheel zooms.</td></tr>
         <tr><td>Mouse up, <kbd>R</kbd> / <kbd>V</kbd></td><td>Look and aim up or down, for example into the trees at a pigeon shoot.</td></tr>
         <tr><td><kbd>Shift</kbd></td><td>Sprint. Uses stamina.</td></tr>
+        <tr><td><kbd>C</kbd></td><td>Sneak: move slower and stay hidden. Press again, or sprint, to stop.</td></tr>
         <tr><td><kbd>Space</kbd></td><td>Jump, about ${r1(JUMP_HEIGHT)} m high. Costs a little stamina. The only way to touch a keep-up ball.</td></tr>
         <tr><td><kbd>E</kbd> (hold)</td><td>Interact: start a game at its totem or post, pick a flower, borrow a catapult, get a keep-up ball,
         take a totem's quest, come back to life at a revival totem, or open a shop as a ghost.</td></tr>
@@ -142,6 +149,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         ${rankRow('See flowers hidden in bushes', hiddenSightRange, 'm')}
         ${rankRow('Make out a pigeon among the leaves', pigeonSightRange, 'm')}
         ${rankRow('Notice a totem', totemSightRange, 'm')}
+        ${rankRow('Spot a sneaking player moving', (s) => SNEAK_SEEN_MOVING * sightFactor(s), 'm')}
         <tr><th colspan="4" class="skill-name">Sixth sense</th></tr>
         ${rankRow('Size of the bar', senseMax, '')}
         ${rankRow('Refills per second', senseRegen, '', r2)}
@@ -153,7 +161,8 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
       </table>
       <h4>Sight</h4>
       <p>You can only see, and so only pick, flowers within range. Flowers hidden in bushes sparkle only when you are
-      close. At a pigeon shoot, Sight sets how far away you spot a pigeon sitting in a tree; one in flight is always easy to see.</p>
+      close. At a pigeon shoot, Sight sets how far away you spot a pigeon sitting in a tree; one in flight is always easy to see.
+      Sight also lets you spot sneaking players from a little further away.</p>
       <h4>Sixth sense</h4>
       <p>A bar, like stamina, that refills over time. Each use costs some of it:</p>
       <ul>
@@ -240,6 +249,16 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         down again when the blow lands.</li>
         <li>Raising the shield right into someone armed disarms them too.</li>
         <li>A shield stops arrows, but blocking an arrow does not disarm the archer.</li>
+      </ul>
+      <h4>Sneaking: hide from devils</h4>
+      <ul>
+        <li>Press <kbd>C</kbd> to sneak. You move at ${pct(SNEAK_SPEED)} of walking speed, but others only see you within about
+        ${SNEAK_SEEN_MOVING} m, and you are not on their map.</li>
+        <li>Stand still and that drops to ${SNEAK_SEEN_STILL} m, next to a tree to ${SNEAK_SEEN_TREE} m, and inside a bush to ${SNEAK_SEEN_BUSH} m.
+        Players with more Sight spot you from a little further away.</li>
+        <li>Attacking gives you away. <kbd>C</kbd> again, or sprinting, stops sneaking.</li>
+        <li>Devils remember where they last saw or heard you and come looking. They check the bushes and trees around that
+        spot, starting in the direction you were going.</li>
       </ul>
       <h4>${dot('revive')}Ghosts and revival</h4>
       <ul>

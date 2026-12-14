@@ -11,6 +11,7 @@ import {
   CATAPULT_DRAW,
   Flower,
   PICK_TIME,
+  STILL_SECONDS,
   Pigeon,
   Player,
   Sim,
@@ -54,6 +55,9 @@ interface PlayerView {
   nocked: THREE.Object3D;
   labelObj: CSS2DObject;
   labelHtml: string;
+  /** How far into the sneaking creep (0..1) and lying flat (0..1) the drawn pose is. */
+  creep: number;
+  prone: number;
   /** Drawn heading and speed, eased toward the simulated ones. */
   yaw: number;
   speed: number;
@@ -985,7 +989,7 @@ export class WorldView {
     obj.position.y = 2.05;
     root.add(obj);
     this.scene.add(root);
-    pv = { root, body, head, armL, armR, legL, legR, label, pickBar, bob: 0, blink: 2 + rng.next() * 3, eyes, sword, bow, shield, catapult, horns, halo, ghost: false, follow: 0, wasSwinging: false, swingStep: 0, trail, nocked, labelObj: obj, labelHtml: '', shadows: true, yaw: p.facing, speed: 0, sprout, outfitKey: '', outfit: [], flappers: [] };
+    pv = { root, body, head, armL, armR, legL, legR, label, pickBar, bob: 0, blink: 2 + rng.next() * 3, eyes, sword, bow, shield, catapult, horns, halo, ghost: false, follow: 0, wasSwinging: false, swingStep: 0, trail, nocked, labelObj: obj, labelHtml: '', shadows: true, yaw: p.facing, speed: 0, creep: 0, prone: 0, sprout, outfitKey: '', outfit: [], flappers: [] };
     this.players.set(p.id, pv);
     return pv;
   }
@@ -1059,8 +1063,11 @@ export class WorldView {
       const pv = this.playerView(p);
       // With big crowds, skip what is far away: no model beyond 120 m, no name tag beyond 45 m, no shadow beyond 30 m.
       const dView = dist(p.pos, me.pos);
-      pv.root.visible = dView < 120;
-      if (!pv.root.visible) continue;
+      pv.root.visible = dView < 120 && sim.canSeePlayer(me, p);
+      if (!pv.root.visible) {
+        pv.labelObj.visible = false;
+        continue;
+      }
       pv.labelObj.visible = p === me || dView < 45;
       const shadows = dView < 30;
       if (shadows !== pv.shadows) {
@@ -1082,12 +1089,41 @@ export class WorldView {
       const moving = Math.min(1, speed / 3);
       const swing = Math.sin(pv.bob * 1.6) * (p.sprinting ? 1.0 : 0.7) * moving;
       const idle = Math.sin(time * 2.2 + p.id) * 0.03;
-      pv.body.position.y = picking ? -0.25 : Math.abs(Math.sin(pv.bob * 1.6)) * 0.1 * moving + idle * 0.5;
-      pv.body.rotation.x = picking ? 0.45 : p.sprinting ? 0.22 : 0;
-      pv.legL.rotation.x = picking ? -0.9 : swing;
-      pv.legR.rotation.x = picking ? -0.9 : -swing;
-      pv.armL.rotation.x = picking ? -1.2 + Math.sin(time * 14) * 0.2 : -swing * 0.9;
-      pv.armR.rotation.x = picking ? -1.2 - Math.sin(time * 14) * 0.2 : swing * 0.9;
+      // Sneaking has two poses, eased in and out: a low creep on the move, and
+      // lying flat on the ground once keeping still.
+      const sneak = p.sneaking && !picking && !p.ghost && !p.action;
+      const lying = sneak && p.stillFor >= STILL_SECONDS;
+      const ease = Math.min(1, dt * 7);
+      pv.creep += ((sneak && !lying ? 1 : 0) - pv.creep) * ease;
+      pv.prone += ((lying ? 1 : 0) - pv.prone) * ease;
+      const sum = pv.creep + pv.prone;
+      const c = sum > 1 ? pv.creep / sum : pv.creep;
+      const pr = sum > 1 ? pv.prone / sum : pv.prone;
+      const n = 1 - c - pr;
+      const mix = (normal: number, creep: number, prone: number) => normal * n + creep * c + prone * pr;
+      // The creep: hunched far forward and low, legs wide, slow high steps, arms out
+      // in front, the head up and turning to peek left and right.
+      const step = Math.sin(pv.bob * 1.6);
+      const creepLeg = 0.55 * step * Math.min(1, speed / 1.5);
+      const peek = Math.sin(time * 1.7 + p.id) * 0.45;
+      // Lying flat on the belly, propped on the arms, head up to look ahead; breathing.
+      const breathe = Math.sin(time * 1.8 + p.id) * 0.015;
+      pv.body.position.y = mix(
+        picking ? -0.25 : Math.abs(Math.sin(pv.bob * 1.6)) * 0.1 * moving + idle * 0.5,
+        -0.14 + Math.abs(step) * 0.04,
+        0.12 + breathe,
+      );
+      pv.body.position.z = mix(0, -0.3, -0.65);
+      pv.body.rotation.x = mix(picking ? 0.45 : p.sprinting ? 0.22 : 0, 0.8 + Math.sin(pv.bob * 0.8) * 0.04, 1.36);
+      pv.body.rotation.z = mix(0, Math.sin(pv.bob * 0.8) * 0.1, 0);
+      pv.legL.rotation.x = mix(picking ? -0.9 : swing, -0.8 + creepLeg, 0.05);
+      pv.legR.rotation.x = mix(picking ? -0.9 : -swing, -0.8 - creepLeg, 0.05);
+      pv.legL.rotation.z = mix(0, 0.3, 0.14);
+      pv.legR.rotation.z = mix(0, -0.3, -0.14);
+      const reach = Math.sin(pv.bob * 1.6 + 0.6) * 0.2 * Math.min(1, speed / 1.5);
+      pv.armL.rotation.x = mix(picking ? -1.2 + Math.sin(time * 14) * 0.2 : -swing * 0.9, -1.45 - reach, -2.6);
+      pv.armR.rotation.x = mix(picking ? -1.2 - Math.sin(time * 14) * 0.2 : swing * 0.9, -1.45 + reach, -2.6);
+      pv.head.rotation.y = mix(0, peek, peek * 0.3);
       this.poseGear(p, pv, dt);
       this.dress(pv, p.outfit);
       for (const f of pv.flappers) f.obj.rotation.y = f.side * (0.35 + Math.sin(time * (p.ghost ? 3 : 2 + speed)) * 0.3);
@@ -1098,7 +1134,7 @@ export class WorldView {
         pv.legL.rotation.x = pv.legR.rotation.x = 0.3;
       }
       pv.head.rotation.z = Math.sin(pv.bob * 0.8) * 0.06 * moving + idle;
-      pv.head.rotation.x = picking ? 0.3 : 0;
+      pv.head.rotation.x = mix(picking ? 0.3 : 0, -0.55, -1.15);
       // Blink now and then.
       pv.blink -= dt;
       const closed = pv.blink < 0.12;
