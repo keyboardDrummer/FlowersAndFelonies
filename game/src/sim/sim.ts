@@ -50,6 +50,7 @@ import {
   SHIELD_SPEED,
   WEAPON_SHACK_COUNT,
   WEAPON_SHACK_RANGE,
+  WEAPONS,
   Weapon,
   shotStats,
   weaponClass,
@@ -1573,7 +1574,8 @@ export class Sim {
       if (killer) {
         // Revenge: back to life, with a quest on the killer and a first glimpse of where they are.
         p.quest = { kind: 'revenge', until: this.time + REVENGE_SECONDS, count: 0, foe: killer.id, compassUntil: this.time + REVENGE_COMPASS_SECONDS };
-        this.log('revenge', `${p.name} swore revenge on ${killer.name} at a devil totem`, 'bad', [p.id, killer.id], t.pos);
+        const gift = this.giveTotemWeapon(p, 'devil');
+        this.log('revenge', `${p.name} swore revenge on ${killer.name} at a devil totem${gift}`, 'bad', [p.id, killer.id], t.pos);
         this.relocateTotem(t, QUEST_TOTEM_RESPAWN);
       } else {
         this.log('revive', `${p.name} came back to life at a revival totem`, 'info', [p.id], t.pos);
@@ -1597,12 +1599,29 @@ export class Sim {
     }
     p.pickTarget = null;
     p.pickProgress = 0;
+    const gift = this.giveTotemWeapon(p, kind);
     const text =
       kind === 'devil'
-        ? `${p.name} took the devil's quest: every kill pays`
-        : `${p.name} took the angel's quest: every devil killed pays`;
+        ? `${p.name} took the devil's quest: every kill pays${gift}`
+        : `${p.name} took the angel's quest: every devil killed or disarmed pays${gift}`;
     this.log('quest', text, kind === 'devil' ? 'bad' : 'good', [p.id], t.pos);
     this.relocateTotem(t, QUEST_TOTEM_RESPAWN);
+  }
+
+  /**
+   * Someone empty-handed who takes a devil's quest (or swears revenge) at a devil totem is given a weapon to kill with:
+   * any but the shield, at random. At an angel totem they are given a shield, to disarm devils with. Returns the log's tail.
+   */
+  private giveTotemWeapon(p: Player, kind: 'devil' | 'angel'): string {
+    if (p.carried !== null) return '';
+    const id: Weapon = kind === 'angel' ? 'shield' : this.rng.pick(WEAPONS.filter((w) => w.id !== 'shield')).id;
+    p.carried = id;
+    if (p.item === null) {
+      p.item = id;
+      p.action = null;
+      p.combo = null;
+    }
+    return `, and was given ${weaponWithArticle(id)}`;
   }
 
   /** A ghost comes back to life next to a totem, empty-handed: a weapon must be bought again. Its chance of revenge is over. */

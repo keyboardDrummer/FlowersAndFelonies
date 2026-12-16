@@ -566,7 +566,8 @@ export class BotBrain {
         const at = this.totemPos(t);
         if (!at) continue;
         let k = pref[t.kind];
-        if ((t.kind === 'devil' || t.kind === 'angel') && !p.carried) continue; // a killing quest needs a weapon
+        // Empty-handed is fine: the devil totem gives a weapon, the angel totem a shield. A devil needs more than a shield.
+        if (t.kind === 'devil' && p.carried === 'shield') continue;
         if (t.kind === 'angel' && !devils) k *= 0.6; // no devils to hunt yet
         let cost = (dist(p.pos, at) + 5) / k;
         if (t.kind === 'survival') {
@@ -1161,7 +1162,8 @@ export class BotBrain {
       return true;
     }
     // Unarmed (everyone starts so), or on a quest to kill with only a shield, which cannot: it needs a weapon.
-    const killing = p.quest?.kind === 'devil' || p.quest?.kind === 'angel' || p.quest?.kind === 'revenge';
+    // (An angel's shield will do: disarming a devil pays as much as killing one.)
+    const killing = p.quest?.kind === 'devil' || p.quest?.kind === 'revenge';
     const disarmed = p.carried === null || (p.carried === 'shield' && killing);
     if (!disarmed && p.quest) return false;
     // On its way to join a survival gathering: join first (the group needs it there in time), buy later.
