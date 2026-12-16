@@ -329,7 +329,7 @@ interface FlowerView {
 export class WorldView {
   readonly renderer: THREE.WebGLRenderer;
   readonly labels: CSS2DRenderer;
-  /** Hides the 90 degrees right behind you in mist, so you cannot see behind you. */
+  /** Behind you, draws only the fixed world, like a ghost: you cannot see who or what moves there. */
   private readonly viewCone: ViewConePass;
   readonly scene = new THREE.Scene();
   readonly camera = new THREE.PerspectiveCamera(60, 1, 0.1, 600);
@@ -1547,7 +1547,7 @@ export class WorldView {
     this.placeCrosshair();
 
     // Name tags do not show through tree crowns and boulders, so they cannot give away who is hiding behind one,
-    // nor from the mist behind you.
+    // nor from the blind spot behind you.
     const tag = new THREE.Vector3();
     for (const p of sim.players) {
       if (p === me) continue;
@@ -1561,8 +1561,20 @@ export class WorldView {
     this.sun.position.set(target.x + 30, target.y + 50, target.z + 20);
     this.sun.target.position.copy(target);
 
-    this.viewCone.render(this.scene, this.camera, target, this.cameraYaw);
+    this.viewCone.render(this.scene, this.camera, target, this.cameraYaw, this.movers());
     this.labels.render(this.scene, this.camera);
+  }
+
+  /** Everything that moves (players, pigeons, arrows, balls, effects): not drawn in the blind spot behind you. */
+  private movers(): THREE.Object3D[] {
+    const out: THREE.Object3D[] = [];
+    for (const pv of this.players.values()) out.push(pv.root);
+    for (const pv of this.pigeonViews.values()) out.push(pv.root);
+    out.push(...this.arrowViews);
+    for (const b of this.ballViews) out.push(b.ball, b.shadow);
+    for (const p of this.particles) out.push(p.mesh);
+    for (const r of this.rings) out.push(r.mesh);
+    return out;
   }
 
   /** Whether a tree crown or boulder stands between two points, using the copy of each nearest the first point. */

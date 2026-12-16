@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 
 /**
- * How wide you can see, around where you look: all but the 90 degrees right behind you,
- * which is hidden in mist.
+ * How wide you can see everything, around where you look. In the 90 degrees right behind
+ * you only the fixed world (ground, trees, bushes, rocks, buildings) shows, faded like a
+ * ghost: nothing that moves, such as players, arrows or balls, is drawn there.
  */
 export const VIEW_CONE_ANGLE = Math.PI * 1.5;
 /**
@@ -10,7 +11,7 @@ export const VIEW_CONE_ANGLE = Math.PI * 1.5;
  * weapon (which the camera behind them looks at) stay inside it.
  */
 export const VIEW_CONE_BACK = 1.2;
-/** Colour of the mist outside the cone: a pale, slightly blue grey, close to the sky and the fog. */
+/** The colour the ghostly world behind you fades towards: a pale, slightly blue grey, close to the sky and the fog. */
 const VOID_COLOR = new THREE.Color(0xd3e2ec);
 
 /**
@@ -29,12 +30,16 @@ export function inViewCone(apex: { x: number; z: number }, yaw: number, x: numbe
 }
 
 /**
- * Draws the scene into an offscreen buffer, then copies it to the screen with
- * the 90 degrees behind the player hidden in mist. Works per pixel from
- * the depth buffer, so it covers every kind of object, sky included.
+ * Draws the scene twice into offscreen buffers: in full, and (at half size) with
+ * everything that moves left out. Then it copies the full picture to the screen,
+ * except where a pixel's surface lies behind the player: there the picture without
+ * moving things shows instead, faded and pale. The choice is made per pixel from the
+ * depth buffer, so a player half in the blind spot is cut off at its edge.
  */
 export class ViewConePass {
   private readonly target: THREE.WebGLRenderTarget;
+  /** The world without anything that moves, for behind the player. Half size: it is shown faded anyway. */
+  private readonly fixedTarget = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType });
   private readonly quad: THREE.Mesh;
   private readonly quadScene = new THREE.Scene();
   private readonly quadCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
@@ -50,6 +55,7 @@ export class ViewConePass {
       uniforms: {
         tColor: { value: this.target.texture },
         tDepth: { value: this.target.depthTexture },
+        tFixed: { value: this.fixedTarget.texture },
         projInv: { value: new THREE.Matrix4() },
         camWorld: { value: new THREE.Matrix4() },
         apex: { value: new THREE.Vector2() },
@@ -66,6 +72,7 @@ export class ViewConePass {
       fragmentShader: /* glsl */ `
         uniform sampler2D tColor;
         uniform sampler2D tDepth;
+        uniform sampler2D tFixed;
         uniform mat4 projInv;
         uniform mat4 camWorld;
         uniform vec2 apex;
@@ -82,9 +89,13 @@ export class ViewConePass {
           vec2 d = world.xz - apex;
           float len = length(d);
           float c = len < 1e-4 ? 1.0 : dot(d / len, forward);
-          // A soft edge of several degrees, so the mist drifts in rather than cutting off.
+          // A soft edge of several degrees, so the ghostly part fades in rather than cutting off.
           float inside = smoothstep(cosHalf - 0.1, cosHalf + 0.06, c);
-          gl_FragColor = vec4(mix(voidColor, col.rgb, inside), 1.0);
+          // Behind you: only the fixed world, washed out and pale like a ghost.
+          vec3 fixedCol = texture2D(tFixed, vUv).rgb;
+          float lum = dot(fixedCol, vec3(0.299, 0.587, 0.114));
+          vec3 ghost = mix(mix(fixedCol, vec3(lum), 0.5), voidColor, 0.32);
+          gl_FragColor = vec4(mix(ghost, col.rgb, inside), 1.0);
           #include <colorspace_fragment>
         }`,
       depthTest: false,
@@ -98,10 +109,14 @@ export class ViewConePass {
   setSize(w: number, h: number) {
     const pr = this.renderer.getPixelRatio();
     this.target.setSize(Math.floor(w * pr), Math.floor(h * pr));
+    this.fixedTarget.setSize(Math.max(1, Math.floor((w * pr) / 2)), Math.max(1, Math.floor((h * pr) / 2)));
   }
 
-  /** Renders `scene` with only the cone of a player at `apex` looking along `yaw` visible. */
-  render(scene: THREE.Scene, camera: THREE.PerspectiveCamera, apex: { x: number; z: number }, yaw: number) {
+  /**
+   * Renders `scene` for a player at `apex` looking along `yaw`: behind them, the `movers`
+   * (everything that moves) are left out and the rest is drawn like a ghost.
+   */
+  render(scene: THREE.Scene, camera: THREE.PerspectiveCamera, apex: { x: number; z: number }, yaw: number, movers: THREE.Object3D[]) {
     const u = this.material.uniforms;
     const fx = Math.sin(yaw);
     const fz = Math.cos(yaw);
@@ -109,6 +124,13 @@ export class ViewConePass {
     (u.apex.value as THREE.Vector2).set(apex.x - fx * VIEW_CONE_BACK, apex.z - fz * VIEW_CONE_BACK);
     (u.projInv.value as THREE.Matrix4).copy(camera.projectionMatrixInverse);
     (u.camWorld.value as THREE.Matrix4).copy(camera.matrixWorld);
+
+    // The fixed world: hide whatever moves (its shadows go too), then put it back.
+    const shown = movers.filter((o) => o.visible);
+    for (const o of shown) o.visible = false;
+    this.renderer.setRenderTarget(this.fixedTarget);
+    this.renderer.render(scene, camera);
+    for (const o of shown) o.visible = true;
 
     this.renderer.setRenderTarget(this.target);
     this.renderer.render(scene, camera);

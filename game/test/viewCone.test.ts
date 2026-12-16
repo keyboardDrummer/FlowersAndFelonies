@@ -11,7 +11,7 @@ describe('view cone', () => {
     expect(inViewCone(me, yaw, 30, 5)).toBe(true); // ~37 degrees behind the side
   });
 
-  it('hides the 90 degrees right behind you', () => {
+  it('(blind spot)', () => {
     expect(inViewCone(me, yaw, 10, 0)).toBe(false);
     expect(inViewCone(me, yaw, 17, 0)).toBe(false); // ~20 degrees off straight behind
     expect(inViewCone(me, yaw, 40, -20)).toBe(false); // ~36 degrees off
