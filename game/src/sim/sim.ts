@@ -62,9 +62,10 @@ export const HUNT_SPOTS = 6;
 // ---- totems, quests and combat ------------------------------------------------
 export const TOTEM_RANGE = 2.5;
 export const QUEST_SECONDS = 60;
+/** Everyone carries a weapon. A devil's quest pays for every kill while it runs. */
 export const PRESTIGE_PER_KILL = 40;
-/** Disarming a devil is the big prize: harder and braver than a kill. */
-export const PRESTIGE_PER_DISARM = 60;
+/** An angel's quest pays for killing a devil (someone on a devil's quest): fewer to find, and they fight back. */
+export const PRESTIGE_PER_DEVIL = 60;
 /** A devil or angel totem returns somewhere else this long after its quest was taken. */
 export const QUEST_TOTEM_RESPAWN = 15;
 /** A revival totem disappears when used and appears somewhere else after this long. */
@@ -82,8 +83,18 @@ export const GHOST_SPEED = 1.5;
 export const SHOP_COUNT = 4;
 export const SHOP_RANGE = 3.5;
 export const COINS_PER_PRESTIGE = 1;
-/** Angels move faster, so they can catch up with the armed. */
-export const ANGEL_SPEED_BOOST = 1.3;
+
+// ---- revenge --------------------------------------------------------------------
+/**
+ * A ghost who was killed can take revenge: at a devil totem it comes back to life
+ * with a revenge quest on its killer, who is the only one it earns for. Sixth sense
+ * (Q) then points to the killer for a while. Killing them pays a big reward, and
+ * nobody gets revenge for a revenge kill.
+ */
+export const REVENGE_SECONDS = 300;
+export const REVENGE_REWARD = 250;
+/** How long the Sixth sense compass to your killer lasts. */
+export const REVENGE_COMPASS_SECONDS = 8;
 
 // ---- rituals and duels ------------------------------------------------------
 /**
@@ -152,16 +163,6 @@ export const ARROW_LAUNCH_HEIGHT = 1.3;
 export const ARROW_HIT_RADIUS = 0.55;
 /** Body height an arrow can hit. */
 export const PLAYER_HEIGHT = 1.8;
-/**
- * A raised shield blocks for this long; pressing again only works after the cooldown.
- * It is shorter than a sword's windup, so raising it before the swing starts is too early.
- */
-export const BLOCK_TIME = 0.3;
-export const BLOCK_COOLDOWN = 0.9;
-/** Half-angle in front of the shield that it covers. */
-export const BLOCK_ARC = 1.3;
-/** Raising the shield into an armed player this close disarms them. */
-export const BASH_RANGE = 0.6;
 
 // ---- pigeon shoots --------------------------------------------------------------
 /** How many pigeon shoot spots exist at once. Each moves after its shoot ends. */
@@ -250,9 +251,11 @@ export const JUMP_STAMINA = 0.35;
 export const JUMP_HEIGHT = (JUMP_SPEED * JUMP_SPEED) / (2 * JUMP_GRAVITY);
 
 export type TotemKind = 'devil' | 'angel' | 'revive';
-export type Item = 'sword' | 'bow' | 'shield' | 'catapult';
+/** Every player has one of these, kept for good (see Player.weapon). */
+export type Weapon = 'sword' | 'bow';
+export type Item = Weapon | 'catapult';
 export type Sport = 'flowers' | 'pigeons';
-export type QuestKind = 'devil' | 'angel' | 'duel';
+export type QuestKind = 'devil' | 'angel' | 'duel' | 'revenge';
 /** The rituals: look for a duel, or (during one) sense where your opponent is. */
 export type RitualKind = 'duel' | 'compass';
 
@@ -270,12 +273,10 @@ export interface PlayerInput {
   seek?: SeekKind;
   /** Pressed this tick: sense which of these players (by friend tag, see friends.ts) are in the game, and where. */
   senseFriends?: string[];
-  /** Pressed this tick: attack with the weapon, or raise the shield. */
+  /** Pressed this tick: attack with the weapon. */
   use: boolean;
   /** Pressed this tick: jump. */
   jump?: boolean;
-  /** Held down: keep the shield raised for as long as it is held. */
-  hold?: boolean;
   /** Direction to attack or block in (radians); defaults to the facing. */
   aim?: number;
   /** How far away a bow or catapult shot should come down (meters). */
@@ -309,16 +310,16 @@ export const emptyInput = (): PlayerInput => ({
 export interface Quest {
   kind: QuestKind;
   until: number;
-  /** Kills (devil) or disarms (angel) so far. */
+  /** Kills (devil) or devils killed (angel) so far. */
   count: number;
-  /** A duel's opponent (player id). */
+  /** A duel's opponent, or the killer a revenge is on (player id). */
   foe?: number;
-  /** During a duel: the compass to your opponent shows until this time. */
+  /** During a duel or a revenge: the compass to the foe shows until this time. */
   compassUntil?: number;
 }
 
 export interface Action {
-  kind: 'swing' | 'draw' | 'block';
+  kind: 'swing' | 'draw';
   start: number;
   end: number;
   /** For a swing: 0 slash from the right, 1 backhand from the left, 2 overhead finisher. */
@@ -365,6 +366,11 @@ export interface Player {
   outfit: Outfit;
   /** A ghost was hit by a weapon. It walks to a revival totem to come back. */
   ghost: boolean;
+  /** A ghost's killer (player id), on whom it can take revenge at a devil totem. Null: no revenge to take. */
+  revengeOn: number | null;
+  /** This player's own weapon, carried whenever alive. */
+  weapon: Weapon;
+  /** What is in hand: the weapon, a duel's sword, a borrowed catapult, or nothing (a ghost). */
   item: Item | null;
   quest: Quest | null;
   /** A ritual being performed: it completes at end, if the player keeps still until then. */
@@ -372,7 +378,7 @@ export interface Player {
   /** Looking for a duel (after the duel ritual), open to anyone or to friends only, since the given time. */
   duelSeek: { friendsOnly: boolean; since: number } | null;
   action: Action | null;
-  /** The weapon or shield can be used again from this time. */
+  /** The weapon can be used again from this time. */
   readyAt: number;
   /** Cannot be hit until this time (just revived). */
   safeUntil: number;
@@ -383,7 +389,7 @@ export interface Player {
   jumpTouched: boolean;
   /** The last sword strike of a combo, and until when the next press continues it. */
   combo: { step: number; until: number } | null;
-  stats: { picked: number; trampled: number; games: number; kills: number; deaths: number; disarms: number; pigeons: number };
+  stats: { picked: number; trampled: number; games: number; kills: number; deaths: number; pigeons: number };
   input: PlayerInput;
 }
 
@@ -578,9 +584,7 @@ export type EventType =
   | 'swing'
   | 'draw'
   | 'shoot'
-  | 'block'
   | 'kill'
-  | 'disarm'
   | 'revive'
   | 'serve'
   | 'pass'
@@ -591,7 +595,8 @@ export type EventType =
   | 'buy'
   | 'ritual'
   | 'duel'
-  | 'duelEnd';
+  | 'duelEnd'
+  | 'revenge';
 export interface SimEvent {
   /** Increases by one per event; never reused, even after old events are dropped. */
   seq: number;
@@ -627,6 +632,8 @@ export interface NewPlayer {
   wardrobe?: Wardrobe;
   /** A human's friend tag. */
   tag?: string;
+  /** The weapon it carries; by default every other player gets a sword, the rest a bow. */
+  weapon?: Weapon;
 }
 
 export interface SimCounters {
@@ -746,8 +753,10 @@ export class Sim {
 
   addPlayer(p: NewPlayer): Player {
     const wardrobe = sanitizeWardrobe(p.wardrobe);
+    const id = this.nextPlayerId++;
+    const weapon: Weapon = p.weapon ?? (id % 2 === 1 ? 'sword' : 'bow');
     const player: Player = {
-      id: this.nextPlayerId++,
+      id,
       name: p.name,
       color: p.color,
       isHuman: !!p.isHuman,
@@ -774,7 +783,9 @@ export class Sim {
       owned: wardrobe.owned,
       outfit: wardrobe.outfit,
       ghost: false,
-      item: null,
+      revengeOn: null,
+      weapon,
+      item: weapon,
       quest: null,
       ritual: null,
       duelSeek: null,
@@ -785,7 +796,7 @@ export class Sim {
       jumpVy: 0,
       jumpTouched: false,
       combo: null,
-      stats: { picked: 0, trampled: 0, games: 0, kills: 0, deaths: 0, disarms: 0, pigeons: 0 },
+      stats: { picked: 0, trampled: 0, games: 0, kills: 0, deaths: 0, pigeons: 0 },
       input: emptyInput(),
     };
     this.players.push(player);
@@ -886,7 +897,7 @@ export class Sim {
     if (p.ghost) return undefined;
     return this.ranges.find((r) => {
       if (dist(p.pos, r.arena.center) > CLAIM_RANGE) return false;
-      return r.game ? p.item === null : this.time >= r.freeAt;
+      return r.game ? this.canBorrowCatapult(p) : this.time >= r.freeAt;
     });
   }
 
@@ -959,12 +970,18 @@ export class Sim {
     p.coins += prestige * COINS_PER_PRESTIGE;
   }
 
-  /** The totem a player can use right now, if any. */
+  /** The totem a player can use right now, if any. A ghost with a killer to pay back can use a devil totem. */
   usableTotem(p: Player): Totem | undefined {
     return this.totems.find((t) => {
       if (t.readyAt > this.time || dist(p.pos, t.pos) > TOTEM_RANGE) return false;
-      return p.ghost ? t.kind === 'revive' : t.kind !== 'revive' && !p.quest;
+      if (p.ghost) return t.kind === 'revive' || (t.kind === 'devil' && this.canTakeRevenge(p));
+      return t.kind !== 'revive' && !p.quest;
     });
+  }
+
+  /** Whether a ghost can take revenge: it was killed, and its killer is still in the game. */
+  canTakeRevenge(p: Player): boolean {
+    return p.ghost && p.revengeOn !== null && !!this.player(p.revengeOn);
   }
 
   /** Whether a player notices a totem: it is there and near enough. The same rule for humans and AI. */
@@ -1006,7 +1023,7 @@ export class Sim {
   private updateStealth(p: Player, dt: number) {
     const still = len(p.vel) < 0.3 && len(p.input.move) < 0.05;
     p.stillFor = still ? p.stillFor + dt : 0;
-    // Swinging, drawing a bow or raising a shield gives you away.
+    // Swinging or drawing a bow gives you away.
     if (!p.sneaking || p.ghost || p.action) {
       p.cover = null;
       p.seenWithin = null;
@@ -1019,10 +1036,6 @@ export class Sim {
     }
     p.cover = this.coverAt(p.pos);
     p.seenWithin = p.cover === 'bush' ? SNEAK_SEEN_BUSH : p.cover === 'tree' ? SNEAK_SEEN_TREE : SNEAK_SEEN_STILL;
-  }
-
-  isBlocking(p: Player): boolean {
-    return p.action?.kind === 'block' && p.action.end > this.time;
   }
 
   canBeHit(p: Player): boolean {
@@ -1084,11 +1097,13 @@ export class Sim {
 
     if (p.quest && this.time >= p.quest.until) this.endQuest(p);
     else if (p.quest?.kind === 'duel' && !this.duelFoe(p)) this.endQuest(p); // the opponent left
+    else if (p.quest?.kind === 'revenge' && !this.revengeFoe(p)) this.endQuest(p); // the killer left
+    if (p.ghost && p.revengeOn !== null && !this.player(p.revengeOn)) p.revengeOn = null;
     this.stepAction(p, input);
 
     if (input.face !== undefined && !p.action) p.facing = input.face;
-    // A ghost has only one thing to sense: the way back to life.
-    if (input.sense) p.ghost ? this.castSeek(p, 'revive') : this.useSense(p);
+    // A ghost has only one thing to sense: the way back to life. On a revenge, it is the killer.
+    if (input.sense) p.ghost ? this.castSeek(p, 'revive') : p.quest?.kind === 'revenge' ? this.senseKiller(p) : this.useSense(p);
     else if (input.seek) this.castSeek(p, input.seek);
     if (input.senseFriends) this.senseFriends(p, input.senseFriends);
     if (input.use) this.use(p, input);
@@ -1132,12 +1147,10 @@ export class Sim {
     } else {
       p.stamina = Math.min(max, p.stamina + STAMINA_REGEN * dt);
     }
-    // Picking means crouching: slow walk only. Swinging, drawing and blocking slow you too.
+    // Picking means crouching: slow walk only. Swinging and drawing slow you too.
     const picking = p.pickTarget !== null;
     let speed = picking ? 1.2 : p.sprinting ? sprintSpeed(p.skills) : p.sneaking ? WALK_SPEED * SNEAK_SPEED : WALK_SPEED;
-    // An angel is quick, but walks at normal speed behind a raised shield.
-    if (p.item === 'shield' && p.action?.kind !== 'block') speed *= ANGEL_SPEED_BOOST;
-    if (p.action && p.action.kind !== 'block') speed *= 0.5;
+    if (p.action) speed *= 0.5;
     if (p.ghost) speed = WALK_SPEED * GHOST_SPEED;
     if (moving && !p.ghost) {
       // Uphill is slower, downhill a little faster.
@@ -1195,14 +1208,15 @@ export class Sim {
     return p.friendSense.ids.map((id) => this.player(id)).filter((q): q is Player => !!q);
   }
 
-  /** Which totems a finding spell for this kind leads to. Ghosts only look for revival totems. */
+  /** Which totems a finding spell for this kind leads to. */
   private seekMatches(kind: SeekKind, t: Totem) {
     return kind === 'any' ? t.kind !== 'revive' : t.kind === kind;
   }
 
   /** The totem finding spell: costs Sixth sense, then a compass points to the nearest totem of that kind for a while. */
   private castSeek(p: Player, kind: SeekKind) {
-    if (p.ghost) kind = 'revive';
+    // A ghost looks for a way back: a revival totem, or a devil totem to take revenge.
+    if (p.ghost) kind = kind === 'devil' && p.revengeOn !== null ? 'devil' : 'revive';
     else if (kind === 'revive') return; // nothing to come back from
     const cost = seekCost(kind);
     if (p.senseEnergy < cost) return;
@@ -1215,7 +1229,8 @@ export class Sim {
   private stepSeek(p: Player) {
     const s = p.seek;
     if (!s) return;
-    if (s.until <= this.time || (s.kind === 'revive') !== p.ghost) {
+    const ghostly = s.kind === 'revive' || (s.kind === 'devil' && p.revengeOn !== null);
+    if (s.until <= this.time || (p.ghost ? !ghostly : s.kind === 'revive')) {
       p.seek = null;
       return;
     }
@@ -1349,32 +1364,51 @@ export class Sim {
 
   private useTotem(p: Player, t: Totem) {
     p.seek = null;
-    if (t.kind === 'revive') {
-      p.ghost = false;
-      p.pos = wrap(add(t.pos, scale(fromHeading(p.facing), -1.2)));
-      if (this.world.blocked(p.pos)) p.pos = this.world.findLand(this.rng, t.pos, 1, 2.5);
-      p.safeUntil = this.time + REVIVE_SAFE_SECONDS;
-      p.stamina = staminaMax(p.skills);
-      p.exhausted = false;
-      this.log('revive', `${p.name} came back to life at a revival totem`, 'info', [p.id], t.pos);
-      this.relocateTotem(t, REVIVE_TOTEM_RESPAWN);
+    if (p.ghost) {
+      const killer = t.kind === 'devil' ? this.player(p.revengeOn ?? -1) : undefined;
+      this.revive(p, t);
+      if (killer) {
+        // Revenge: back to life, with a quest on the killer and a first glimpse of where they are.
+        p.quest = { kind: 'revenge', until: this.time + REVENGE_SECONDS, count: 0, foe: killer.id, compassUntil: this.time + REVENGE_COMPASS_SECONDS };
+        this.log('revenge', `${p.name} swore revenge on ${killer.name} at a devil totem`, 'bad', [p.id, killer.id], t.pos);
+        this.relocateTotem(t, QUEST_TOTEM_RESPAWN);
+      } else {
+        this.log('revive', `${p.name} came back to life at a revival totem`, 'info', [p.id], t.pos);
+        this.relocateTotem(t, REVIVE_TOTEM_RESPAWN);
+      }
       return;
     }
-    const kind: QuestKind = t.kind;
+    const kind: QuestKind = t.kind === 'angel' ? 'angel' : 'devil';
     this.stopSeekingDuel(p);
-    const item: Item = kind === 'angel' ? 'shield' : this.rng.next() < 0.5 ? 'sword' : 'bow';
-    p.item = item;
     p.quest = { kind, until: this.time + QUEST_SECONDS, count: 0 };
-    p.action = null;
-    p.readyAt = this.time + 0.3;
+    // A borrowed catapult goes back: a quest is fought with your own weapon.
+    if (p.item === 'catapult') {
+      p.item = p.weapon;
+      p.action = null;
+    }
     p.pickTarget = null;
     p.pickProgress = 0;
     const text =
       kind === 'devil'
-        ? `${p.name} took the devil's quest and has a ${item}`
-        : `${p.name} took the angel's quest and has a shield`;
+        ? `${p.name} took the devil's quest: every kill pays`
+        : `${p.name} took the angel's quest: every devil killed pays`;
     this.log('quest', text, kind === 'devil' ? 'bad' : 'good', [p.id], t.pos);
     this.relocateTotem(t, QUEST_TOTEM_RESPAWN);
+  }
+
+  /** A ghost comes back to life next to a totem, with its weapon in hand. Its chance of revenge is over. */
+  private revive(p: Player, t: Totem) {
+    p.ghost = false;
+    p.revengeOn = null;
+    p.item = p.weapon;
+    p.action = null;
+    p.combo = null;
+    p.readyAt = this.time + 0.3;
+    p.pos = wrap(add(t.pos, scale(fromHeading(p.facing), -1.2)));
+    if (this.world.blocked(p.pos)) p.pos = this.world.findLand(this.rng, t.pos, 1, 2.5);
+    p.safeUntil = this.time + REVIVE_SAFE_SECONDS;
+    p.stamina = staminaMax(p.skills);
+    p.exhausted = false;
   }
 
   private endQuest(p: Player) {
@@ -1385,11 +1419,14 @@ export class Sim {
       else this.clearDuel(p, 'your opponent left');
       return;
     }
-    const what = q.kind === 'devil' ? `${q.count} kill${q.count === 1 ? '' : 's'}` : `${q.count} disarmed`;
-    this.log('questEnd', `${p.name}'s ${q.kind} quest is over: ${what}`, 'info', [p.id]);
     p.quest = null;
-    p.item = null;
-    p.action = null;
+    if (q.kind === 'revenge') {
+      const foe = q.foe !== undefined ? this.player(q.foe) : undefined;
+      this.log('questEnd', `${p.name}'s revenge${foe ? ` on ${foe.name}` : ''} is over: ${foe ? "time's up" : 'they left'}`, 'info', [p.id]);
+      return;
+    }
+    const what = q.kind === 'devil' ? `${q.count} kill${q.count === 1 ? '' : 's'}` : `${q.count} devil${q.count === 1 ? '' : 's'} killed`;
+    this.log('questEnd', `${p.name}'s ${q.kind} quest is over: ${what}`, 'info', [p.id]);
   }
 
   private relocateTotem(t: Totem, after: number) {
@@ -1444,31 +1481,17 @@ export class Sim {
       p.action = { kind: 'swing', start: t, end: t + windup, step: c };
     } else if (p.item === 'catapult') {
       p.action = { kind: 'draw', start: t, end: t + CATAPULT_DRAW };
-    } else if (p.item === 'bow') {
+    } else {
       p.action = { kind: 'draw', start: t, end: t + BOW_DRAW };
       this.log('draw', `${p.name} draws the bow`, 'info', [p.id], p.pos);
-    } else {
-      p.action = { kind: 'block', start: t, end: t + BLOCK_TIME };
-      p.readyAt = t + BLOCK_COOLDOWN;
-      this.shieldBash(p);
     }
   }
 
   private stepAction(p: Player, input: PlayerInput) {
     const a = p.action;
     if (!a) return;
-    // A drawn bow and a raised shield follow the aim; a swing is committed.
+    // A drawn bow follows the aim; a swing is committed.
     if (a.kind !== 'swing' && input.aim !== undefined) p.facing = input.aim;
-    if (a.kind === 'block') {
-      if (input.hold && p.item === 'shield') {
-        // Held: the shield stays up; the pause before raising it again starts on letting go.
-        a.end = Math.max(a.end, this.time + 0.05);
-        p.readyAt = Math.max(p.readyAt, a.end + BLOCK_COOLDOWN - BLOCK_TIME);
-      }
-      if (this.time >= a.end) p.action = null;
-      else this.shieldBash(p);
-      return;
-    }
     if (this.time < a.end) return;
     p.action = null;
     if (a.kind === 'swing') {
@@ -1486,11 +1509,6 @@ export class Sim {
       p.readyAt = this.time + Math.max(0.3, BOW_COOLDOWN - BOW_DRAW);
       this.shoot(p, input.aimDist, input.aimY);
     }
-  }
-
-  /** Whether a raised shield faces something coming from the given point. */
-  private shieldFaces(p: Player, from: Vec2): boolean {
-    return this.isBlocking(p) && Math.abs(angleDiff(heading(sub(from, p.pos)), p.facing)) <= BLOCK_ARC;
   }
 
   /**
@@ -1521,21 +1539,7 @@ export class Sim {
       if (q === p || !this.canBeHit(q)) continue;
       const d = dist(p.pos, q.pos);
       if (d > range || Math.abs(angleDiff(heading(sub(q.pos, p.pos)), p.facing)) > arc) continue;
-      if (this.shieldFaces(q, p.pos)) {
-        this.log('block', `${q.name} blocked ${p.name}'s sword`, 'good', [q.id, p.id], q.pos);
-        this.disarm(p, q);
-        return; // the blocked swing ends the attack
-      }
       this.kill(q, p, 'sword');
-    }
-  }
-
-  private shieldBash(p: Player) {
-    for (const q of this.players) {
-      if (q === p || q.ghost || (q.item !== 'sword' && q.item !== 'bow')) continue;
-      if (dist(p.pos, q.pos) > BASH_RANGE + PLAYER_RADIUS) continue;
-      if (Math.abs(angleDiff(heading(sub(q.pos, p.pos)), p.facing)) > BLOCK_ARC) continue;
-      this.disarm(q, p);
     }
   }
 
@@ -1564,12 +1568,7 @@ export class Sim {
               gone = true; // a stone bounces off harmlessly
               break;
             }
-            const shooter = this.player(a.owner);
-            if (this.shieldFaces(q, sub(a.pos, a.dir))) {
-              this.log('block', `${q.name} blocked an arrow${shooter ? ` from ${shooter.name}` : ''}`, 'good', [q.id, a.owner], q.pos);
-            } else {
-              this.kill(q, shooter, 'arrow');
-            }
+            this.kill(q, this.player(a.owner), 'arrow');
             gone = true;
             break;
           }
@@ -1581,7 +1580,11 @@ export class Sim {
 
   private kill(q: Player, by: Player | undefined, how: 'sword' | 'arrow') {
     const foe = this.duelFoe(q);
-    if (foe) this.finishDuel(q, foe, by === foe ? foe : null, `${q.name} was killed by someone else`);
+    const duelWin = !!foe && by === foe;
+    // What the victim was doing counts, so read it before the death clears it.
+    const wasDevil = q.quest?.kind === 'devil';
+    const revenged = !!by && this.revengeFoe(by) === q;
+    if (foe) this.finishDuel(q, foe, duelWin ? foe : null, `${q.name} was killed by someone else`);
     this.stopSeekingDuel(q);
     q.ritual = null;
     q.ghost = true;
@@ -1597,39 +1600,48 @@ export class Sim {
     q.seenWithin = null;
     q.cover = null;
     q.stats.deaths++;
+    // The victim may take revenge as a ghost; not for a duel it agreed to, and not for a revenge kill.
+    q.revengeOn = by && !duelWin && !revenged ? by.id : null;
     let bonus = '';
     if (by) {
       by.stats.kills++;
-      if (by.quest?.kind === 'devil') {
-        by.quest.count++;
-        this.award(by, PRESTIGE_PER_KILL);
-        bonus = ` (+${PRESTIGE_PER_KILL})`;
+      const pay = revenged ? REVENGE_REWARD : by.quest?.kind === 'devil' ? PRESTIGE_PER_KILL : by.quest?.kind === 'angel' && wasDevil ? PRESTIGE_PER_DEVIL : 0;
+      if (pay) {
+        if (!revenged) by.quest!.count++;
+        this.award(by, pay);
+        bonus = ` (+${pay})`;
       }
     }
     const verb = how === 'sword' ? 'cut down' : 'shot';
     this.log(
       'kill',
-      `${by ? by.name : 'Someone'} ${verb} ${q.name}${bonus}. ${q.name} is a ghost now`,
+      `${by ? by.name : 'Someone'} ${verb} ${q.name}${bonus}${revenged ? ': revenge!' : ''}. ${q.name} is a ghost now`,
       'bad',
       by ? [by.id, q.id] : [q.id],
       q.pos,
     );
+    if (by && revenged) by.quest = null;
   }
 
-  private disarm(q: Player, by: Player) {
-    const foe = this.duelFoe(q);
-    if (foe) this.finishDuel(q, foe, null, `${q.name} was disarmed`);
-    q.item = null;
-    q.action = null;
-    if (q.quest) q.quest = null;
-    by.stats.disarms++;
-    let bonus = '';
-    if (by.quest?.kind === 'angel') {
-      by.quest.count++;
-      this.award(by, PRESTIGE_PER_DISARM);
-      bonus = ` (+${PRESTIGE_PER_DISARM})`;
-    }
-    this.log('disarm', `${by.name} disarmed ${q.name}${bonus}!`, 'good', [by.id, q.id], q.pos);
+  // ---- revenge -------------------------------------------------------------------
+
+  /** The killer a player's revenge is on, if they are on one and the killer is still in the game. */
+  revengeFoe(p: Player): Player | undefined {
+    return p.quest?.kind === 'revenge' && p.quest.foe !== undefined ? this.player(p.quest.foe) : undefined;
+  }
+
+  /** The foe whose compass shows right now, in a duel or a revenge. */
+  foeCompass(p: Player): Player | undefined {
+    const until = p.quest?.compassUntil;
+    if (until === undefined || until <= this.time) return undefined;
+    return p.quest!.kind === 'duel' ? this.duelFoe(p) : this.revengeFoe(p);
+  }
+
+  /** On a revenge, Sixth sense points to the killer for a while, wherever they are. */
+  private senseKiller(p: Player) {
+    if (!p.quest || p.senseEnergy < SENSE_COST.revenge) return;
+    p.senseEnergy -= SENSE_COST.revenge;
+    p.quest.compassUntil = this.time + REVENGE_COMPASS_SECONDS;
   }
 
   // ---- rituals and duels -----------------------------------------------------------
@@ -1756,16 +1768,10 @@ export class Sim {
     return foe && foe.quest?.kind === 'duel' && foe.quest.foe === p.id ? foe : undefined;
   }
 
-  /** The duel opponent whose compass shows right now, if any. */
-  duelCompass(p: Player): Player | undefined {
-    const until = p.quest?.kind === 'duel' ? p.quest.compassUntil : undefined;
-    return until !== undefined && until > this.time ? this.duelFoe(p) : undefined;
-  }
-
   private clearDuel(p: Player, why: string) {
     if (p.quest?.kind !== 'duel') return;
     p.quest = null;
-    if (p.item === 'sword') p.item = null;
+    if (!p.ghost) p.item = p.weapon;
     p.action = null;
     p.combo = null;
     if (p.ritual?.kind === 'compass') p.ritual = null;
@@ -1774,12 +1780,12 @@ export class Sim {
 
   /**
    * Ends a duel for both. The winner takes the stake from the loser; without a
-   * winner (time ran out, someone else killed or disarmed one of them) nobody pays.
+   * winner (time ran out, someone else killed one of them) nobody pays.
    */
   private finishDuel(a: Player, b: Player, winner: Player | null, why: string) {
     for (const p of [a, b]) {
       p.quest = null;
-      if (p.item === 'sword') p.item = null;
+      if (!p.ghost) p.item = p.weapon;
       p.action = null;
       p.combo = null;
       if (p.ritual?.kind === 'compass') p.ritual = null;
@@ -2208,9 +2214,13 @@ export class Sim {
     this.borrowCatapult(starter);
   }
 
-  /** Anyone without gear can borrow a catapult at a running shoot's marker. */
+  /** Anyone alive and without a quest can borrow a catapult: it takes the weapon's place until handed back. */
+  canBorrowCatapult(p: Player): boolean {
+    return !p.ghost && !p.quest && p.item !== 'catapult';
+  }
+
   borrowCatapult(p: Player) {
-    if (p.item) return;
+    if (!this.canBorrowCatapult(p)) return;
     p.item = 'catapult';
     p.action = null;
     p.readyAt = this.time + 0.3;
@@ -2348,7 +2358,7 @@ export class Sim {
       if (p.item !== 'catapult') continue;
       const inShoot = this.ranges.some((r) => r.game && dist(p.pos, r.arena.center) <= r.arena.radius + CATAPULT_LEASH);
       if (inShoot) continue;
-      p.item = null;
+      p.item = p.weapon;
       p.action = null;
     }
   }

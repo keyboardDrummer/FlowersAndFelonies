@@ -1,0 +1,267 @@
+import { describe, expect, it } from 'vitest';
+import { makeSnapshot } from '../src/net';
+import { AIDirector } from '../src/sim/ai';
+import { add, dist, v } from '../src/sim/math';
+import { populate } from '../src/sim/roster';
+import {
+  DUEL_RITUAL_SECONDS,
+  DUEL_STAKE,
+  PRESTIGE_PER_KILL,
+  REVENGE_COMPASS_SECONDS,
+  REVENGE_REWARD,
+  REVENGE_SECONDS,
+  Player,
+  Sim,
+  SWORD_WINDUP,
+  Totem,
+  emptyInput,
+} from '../src/sim/sim';
+import { SENSE_COST, senseMax } from '../src/sim/skills';
+import { World } from '../src/sim/world';
+
+const world = new World(7);
+const build = { sight: 4, sixthSense: 4, running: 4 };
+const DT = 1 / 30;
+
+function setup() {
+  const sim = new Sim(world, 5);
+  const a = sim.addPlayer({ name: 'Ann', color: 0, skills: build, isHuman: true, weapon: 'sword' });
+  const b = sim.addPlayer({ name: 'Bea', color: 0, skills: build, isHuman: true, weapon: 'sword', pos: add(a.pos, v(0, 100)) });
+  const c = sim.addPlayer({ name: 'Cy', color: 0, skills: build, isHuman: true, weapon: 'sword', pos: add(a.pos, v(100, 0)) });
+  return { sim, a, b, c };
+}
+
+function press(sim: Sim, p: Player, input: Partial<Player['input']>) {
+  p.input = { ...emptyInput(), ...input };
+  sim.step(DT);
+  p.input = emptyInput();
+}
+
+function wait(sim: Sim, seconds: number) {
+  for (let t = 0; t < seconds; t += DT) sim.step(DT);
+}
+
+/** Puts a in front of b, facing b, and strikes until the sword lands. */
+function cutDown(sim: Sim, a: Player, b: Player) {
+  a.pos = add(b.pos, v(0, -1.5));
+  const aim = Math.atan2(b.pos.x - a.pos.x, b.pos.z - a.pos.z);
+  a.facing = aim;
+  a.readyAt = 0;
+  b.safeUntil = 0;
+  press(sim, a, { use: true, aim });
+  wait(sim, SWORD_WINDUP + 0.1);
+}
+
+/** Moves a totem of this kind next to p, ready to use. */
+function totemBy(sim: Sim, p: Player, kind: Totem['kind']): Totem {
+  const t = sim.totems.find((x) => x.kind === kind)!;
+  t.pos = add(p.pos, v(1.5, 0));
+  t.readyAt = 0;
+  return t;
+}
+
+/** b kills a, then a (a ghost) swears revenge at a devil totem. */
+function swearRevenge(sim: Sim, a: Player, b: Player) {
+  cutDown(sim, b, a);
+  expect(a.ghost).toBe(true);
+  const t = totemBy(sim, a, 'devil');
+  press(sim, a, { interact: true });
+  return t;
+}
+
+describe('revenge', () => {
+  it('a ghost remembers who killed it', () => {
+    const { sim, a, b } = setup();
+    cutDown(sim, b, a);
+    expect(a.ghost).toBe(true);
+    expect(a.revengeOn).toBe(b.id);
+    expect(sim.canTakeRevenge(a)).toBe(true);
+    expect(sim.usableTotem(a)).toBeUndefined();
+    totemBy(sim, a, 'devil');
+    expect(sim.usableTotem(a)?.kind).toBe('devil');
+  });
+
+  it('at a devil totem the ghost comes back to life, on a revenge against its killer', () => {
+    const { sim, a, b } = setup();
+    const t = swearRevenge(sim, a, b);
+    expect(a.ghost).toBe(false);
+    expect(a.item).toBe(a.weapon);
+    expect(a.quest?.kind).toBe('revenge');
+    expect(sim.revengeFoe(a)).toBe(b);
+    expect(a.quest!.until - sim.time).toBeCloseTo(REVENGE_SECONDS, 0);
+    expect(a.revengeOn).toBeNull();
+    // A first glimpse of the killer.
+    expect(sim.foeCompass(a)).toBe(b);
+    // The totem moves, as after any quest.
+    expect(t.readyAt).toBeGreaterThan(sim.time);
+    expect(dist(t.pos, a.pos)).toBeGreaterThan(5);
+  });
+
+  it('Sixth sense points to the killer on a revenge, at a cost', () => {
+    const { sim, a, b } = setup();
+    swearRevenge(sim, a, b);
+    wait(sim, REVENGE_COMPASS_SECONDS + 0.1);
+    expect(sim.foeCompass(a)).toBeUndefined();
+    a.senseEnergy = senseMax(a.skills);
+    press(sim, a, { sense: true });
+    expect(sim.foeCompass(a)).toBe(b);
+    expect(a.sense).toBeNull(); // no flower sensed instead
+    expect(a.senseEnergy).toBeCloseTo(senseMax(a.skills) - SENSE_COST.revenge, 1);
+    wait(sim, REVENGE_COMPASS_SECONDS + 0.1);
+    expect(sim.foeCompass(a)).toBeUndefined();
+    // Not enough Sixth sense: nothing.
+    a.senseEnergy = SENSE_COST.revenge - 1;
+    press(sim, a, { sense: true });
+    expect(sim.foeCompass(a)).toBeUndefined();
+  });
+
+  it('killing the killer pays the big reward, and they get no revenge for it', () => {
+    const { sim, a, b } = setup();
+    swearRevenge(sim, a, b);
+    wait(sim, 3.1); // safe for a moment after coming back
+    cutDown(sim, a, b);
+    expect(b.ghost).toBe(true);
+    expect(a.prestige).toBe(REVENGE_REWARD);
+    expect(a.quest).toBeNull();
+    expect(b.revengeOn).toBeNull();
+    expect(sim.canTakeRevenge(b)).toBe(false);
+    totemBy(sim, b, 'devil');
+    expect(sim.usableTotem(b)).toBeUndefined();
+  });
+
+  it('on a revenge, killing anyone else pays nothing and the revenge goes on', () => {
+    const { sim, a, b, c } = setup();
+    swearRevenge(sim, a, b);
+    wait(sim, 3.1);
+    cutDown(sim, a, c);
+    expect(c.ghost).toBe(true);
+    expect(a.prestige).toBe(0);
+    expect(sim.revengeFoe(a)).toBe(b);
+    // c, though, may take revenge on a.
+    expect(c.revengeOn).toBe(a.id);
+  });
+
+  it('a revenge kill can still be paid back by a third kill: only the revenge itself is exempt', () => {
+    const { sim, a, b } = setup();
+    swearRevenge(sim, a, b);
+    wait(sim, 3.1);
+    cutDown(sim, a, b); // revenge: b gets none
+    // b comes back at a revival totem and kills a again: that is a fresh kill, and a may take revenge.
+    totemBy(sim, b, 'revive');
+    press(sim, b, { interact: true });
+    expect(b.ghost).toBe(false);
+    wait(sim, 3.1);
+    cutDown(sim, b, a);
+    expect(a.revengeOn).toBe(b.id);
+  });
+
+  it('coming back at a revival totem gives the chance up', () => {
+    const { sim, a, b } = setup();
+    cutDown(sim, b, a);
+    totemBy(sim, a, 'revive');
+    press(sim, a, { interact: true });
+    expect(a.ghost).toBe(false);
+    expect(a.quest).toBeNull();
+    expect(a.revengeOn).toBeNull();
+  });
+
+  it('a living player at a devil totem still gets the devil quest', () => {
+    const { sim, a } = setup();
+    totemBy(sim, a, 'devil');
+    press(sim, a, { interact: true });
+    expect(a.quest?.kind).toBe('devil');
+  });
+
+  it('losing a duel gives no revenge', () => {
+    const { sim, a, b } = setup();
+    for (const p of [a, b]) {
+      press(sim, p, { ritual: 'duel' });
+      wait(sim, DUEL_RITUAL_SECONDS + 0.1);
+    }
+    expect(sim.duelFoe(a)).toBe(b);
+    wait(sim, 0.4);
+    cutDown(sim, b, a);
+    expect(b.prestige).toBe(DUEL_STAKE);
+    expect(a.revengeOn).toBeNull();
+  });
+
+  it('when the killer leaves, the chance and the revenge are over', () => {
+    const one = setup();
+    cutDown(one.sim, one.b, one.a);
+    one.sim.removePlayer(one.b.id);
+    wait(one.sim, DT);
+    expect(one.a.revengeOn).toBeNull();
+    expect(one.sim.canTakeRevenge(one.a)).toBe(false);
+
+    const two = setup();
+    swearRevenge(two.sim, two.a, two.b);
+    two.sim.removePlayer(two.b.id);
+    wait(two.sim, DT);
+    expect(two.a.quest).toBeNull();
+  });
+
+  it('runs out after its time, without a reward', () => {
+    const { sim, a, b } = setup();
+    swearRevenge(sim, a, b);
+    wait(sim, REVENGE_SECONDS + 1);
+    expect(a.quest).toBeNull();
+    expect(a.prestige).toBe(0);
+  });
+
+  it('a ghost that can take revenge can sense the way to a devil totem; others only to a revival totem', () => {
+    const { sim, a, b, c } = setup();
+    cutDown(sim, b, a);
+    press(sim, a, { seek: 'devil' });
+    expect(a.seek?.kind).toBe('devil');
+    expect(sim.seekTarget(a)?.kind).toBe('devil');
+
+    cutDown(sim, b, c);
+    c.revengeOn = null;
+    press(sim, c, { seek: 'devil' });
+    expect(c.seek?.kind).toBe('revive');
+  });
+
+  it('a devil kill without a revenge pays as before, and the victim may take revenge', () => {
+    const { sim, a, b } = setup();
+    b.quest = { kind: 'devil', until: sim.time + 60, count: 0 };
+    cutDown(sim, b, a);
+    expect(b.prestige).toBe(PRESTIGE_PER_KILL);
+    expect(a.revengeOn).toBe(b.id);
+  });
+
+  it("guests see who a ghost may take revenge on, and everyone's weapon", () => {
+    const { sim, a, b } = setup();
+    cutDown(sim, b, a);
+    const snap = makeSnapshot(sim);
+    const ghost = snap.players.find((p) => p.id === a.id)!;
+    expect(ghost.revengeOn).toBe(b.id);
+    expect(ghost.weapon).toBe('sword');
+  });
+});
+
+describe('revenge between bots', () => {
+  it('bots that were killed come back for revenge, and some get it', { timeout: 60000 }, () => {
+    let sworn = 0;
+    let paid = 0;
+    for (const seed of [5, 6]) {
+      const sim = new Sim(new World(7), seed);
+      const ai = new AIDirector(sim, 11);
+      const human = populate(sim, ai, { humanName: 'Remy', humanSkills: build, bots: 8 });
+      human.pos = v(150, 150);
+      const log = sim.log.bind(sim);
+      sim.log = (type, text, ...rest) => {
+        if (type === 'revenge') sworn++;
+        if (type === 'kill' && text.includes('revenge!')) paid++;
+        log(type, text, ...rest);
+      };
+      for (let t = 0; t < 900; t += DT) {
+        ai.update(DT);
+        human.pos = v(150, 150);
+        sim.step(DT);
+      }
+    }
+    console.log(`revenge sworn ${sworn}, paid ${paid}`);
+    expect(sworn).toBeGreaterThanOrEqual(1);
+    expect(paid).toBeGreaterThanOrEqual(1);
+  });
+});
