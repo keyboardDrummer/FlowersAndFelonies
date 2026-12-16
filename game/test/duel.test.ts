@@ -174,23 +174,30 @@ describe('duels', () => {
     expect(b.prestige).toBe(0);
   });
 
-  it("a shield knocks away the duel's sword, not the weapon you bought: the duel ends, your own is back in hand", () => {
-    const { sim, a, b, c } = setup();
+  it('you duel with the weapon you carry, and still hold it afterwards; empty-handed, you are lent a sword', () => {
+    const { sim, a, b } = setup();
     a.carried = a.item = 'longbow';
     callDuel(sim, a);
     callDuel(sim, b);
-    expect(a.item).toBe('sword');
-    c.carried = c.item = 'shield';
-    c.pos = add(a.pos, v(0, -1.2));
-    press(sim, c, { use: true, aim: 0 });
-    expect(a.quest).toBeNull();
-    expect(b.quest).toBeNull();
-    expect(a.carried).toBe('longbow');
+    expect(a.quest?.kind).toBe('duel');
     expect(a.item).toBe('longbow');
-    expect(sim.events.some((e) => e.type === 'disarm' && e.text.includes("the duel's sword"))).toBe(true);
+    expect(b.item).toBe('sword');
+    expect(b.carried).toBeNull();
+    wait(sim, DUEL_SECONDS + 1);
+    expect(a.item).toBe('longbow');
+    expect(b.item).toBeNull();
   });
 
-  it("buying a weapon during a duel does not take the duel's sword out of your hand, even if you own a sword", () => {
+  it('a borrowed catapult goes back when the duel starts', () => {
+    const { sim, a, b } = setup();
+    a.carried = 'spear';
+    a.item = 'catapult';
+    callDuel(sim, a);
+    callDuel(sim, b);
+    expect(a.item).toBe('spear');
+  });
+
+  it('a weapon bought during a duel is the one you fight with', () => {
     const { sim, a, b } = setup();
     a.carried = a.item = 'sword';
     callDuel(sim, a);
@@ -198,10 +205,14 @@ describe('duels', () => {
     a.pos = add(sim.shacks[0].pos, v(0, WEAPON_SHACK_RANGE - 1));
     a.coins = 500;
     press(sim, a, { arm: 'longbow' });
-    expect(a.carried).toBe('longbow');
-    expect(a.item).toBe('sword');
-    wait(sim, DUEL_SECONDS + 1);
     expect(a.item).toBe('longbow');
+    // Lent a sword, you keep it until the duel is over.
+    b.pos = add(sim.shacks[0].pos, v(0, WEAPON_SHACK_RANGE - 1));
+    b.coins = 500;
+    press(sim, b, { arm: 'spear' });
+    expect(b.item).toBe('sword');
+    wait(sim, DUEL_SECONDS + 1);
+    expect(b.item).toBe('spear');
   });
 
   it('when time runs out nobody wins', () => {

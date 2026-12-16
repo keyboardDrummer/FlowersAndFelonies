@@ -207,7 +207,7 @@ describe('survival between bots', () => {
     let members = 0;
     let bounties = 0;
     let ganged = 0;
-    for (const seed of [5, 6]) {
+    for (const seed of [5, 6, 7]) {
       const sim = new Sim(new World(7), seed);
       const ai = new AIDirector(sim, 11);
       const human = populate(sim, ai, { humanName: 'Remy', humanSkills: build, bots: 14 });

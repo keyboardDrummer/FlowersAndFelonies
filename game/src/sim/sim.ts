@@ -462,7 +462,7 @@ export interface Player {
    * Null: nothing yet, or a shield took it away. Everyone starts, and comes back to life, with nothing.
    */
   carried: Weapon | null;
-  /** What is in hand: what they carry, a duel's sword, a borrowed catapult, or nothing (a ghost). */
+  /** What is in hand: what they carry, a duel's sword (lent to the empty-handed), a borrowed catapult, or nothing (a ghost). */
   item: Item | null;
   quest: Quest | null;
   /** A ritual being performed: it completes at end, if the player keeps still until then. */
@@ -1485,15 +1485,14 @@ export class Sim {
 
   /**
    * Buys a weapon at a shack. You carry one thing: it takes the place of what you
-   * carry, and it is yours until you die. A duel's sword or a borrowed catapult stays
-   * in hand until handed back.
+   * carry, and it is yours until you die. A borrowed catapult, or the sword lent to
+   * someone empty-handed for a duel, stays in hand until handed back.
    */
   private arm(p: Player, id: Weapon) {
     if (!this.canArm(p, id)) return;
     const w = weaponSpec(id)!;
     p.coins -= w.price;
-    // A duel's sword (even when you own a sword too) or a borrowed catapult is not yours to swap out.
-    const inHand = p.item !== 'catapult' && p.quest?.kind !== 'duel';
+    const inHand = p.item === p.carried || p.item === null;
     p.carried = id;
     if (inHand) {
       p.item = id;
@@ -1804,20 +1803,15 @@ export class Sim {
   }
 
   /**
-   * Takes away what q holds. They carry nothing until they buy something at a weapon shack. A duel ends with nobody winning;
-   * there it is the duel's sword that is knocked away, and their own weapon (if any) is back in hand. An angel who disarms
-   * a devil is paid as for killing one.
+   * Takes away what q holds. They carry nothing until they buy something at a weapon shack. A duel ends with nobody winning. An angel who disarms a devil is paid
+   * as for killing one.
    */
   private disarm(q: Player, by: Player) {
     const lost = q.item!;
-    const lent = q.quest?.kind === 'duel';
     const foe = this.duelFoe(q);
     if (foe) this.finishDuel(q, foe, null, `${q.name} was disarmed`);
-    else if (lent) this.clearDuel(q, `${q.name} was disarmed`);
-    if (!lent) {
-      q.carried = null;
-      q.item = null;
-    }
+    q.carried = null;
+    q.item = null;
     q.action = null;
     q.combo = null;
     by.stats.disarms++;
@@ -1827,7 +1821,7 @@ export class Sim {
       this.award(by, PRESTIGE_PER_DEVIL);
       bonus = ` (+${PRESTIGE_PER_DEVIL})`;
     }
-    this.log('disarm', `${by.name} knocked ${lent ? "the duel's sword" : weaponWithArticle(lost as Weapon)} out of ${q.name}'s hands${bonus}!`, 'good', [by.id, q.id], q.pos);
+    this.log('disarm', `${by.name} knocked ${weaponWithArticle(lost as Weapon)} out of ${q.name}'s hands${bonus}!`, 'good', [by.id, q.id], q.pos);
   }
 
   /**
@@ -2161,7 +2155,8 @@ export class Sim {
     ] as const) {
       this.stopSeekingDuel(p);
       p.ritual = null;
-      p.item = 'sword';
+      // You duel with what you carry; a borrowed catapult goes back. Empty-handed, you are lent a sword.
+      p.item = p.carried ?? 'sword';
       // A first glimpse of where the opponent is; after that it takes the compass ritual.
       p.quest = { kind: 'duel', until, count: 0, foe: foe.id, compassUntil: this.time + DUEL_COMPASS_SECONDS };
       p.action = null;
