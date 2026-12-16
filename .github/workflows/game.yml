@@ -77,9 +77,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
+          # Enough history for the release notes the game shows (see vite.config.ts).
           build() { # branch, output folder
             rm -rf src \
-              && git clone -q --depth 1 --branch "$1" "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" src \
+              && git clone -q --depth 40 --branch "$1" "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" src \
               && (cd src/game && npm ci --no-audit --no-fund && npm run build) \
               && mkdir -p "$2" && cp -R src/game/dist/. "$2"
           }

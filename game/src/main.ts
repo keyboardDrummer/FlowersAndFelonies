@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { Music, Sfx } from './audio';
 import { Hud } from './hud';
 import { Manual } from './manual';
+import { versionLine } from './version';
 import { ShopPanel } from './shop';
 import { ShackPanel } from './shack';
 import { shotStats, weaponClass } from './sim/weapons';
@@ -160,6 +161,11 @@ renderFriends();
 
 const manual = new Manual();
 $('manual-btn').addEventListener('click', () => manual.open());
+$('version').innerHTML = `${versionLine()} · <a href="#" id="whats-new">What's new</a>`;
+$('whats-new').addEventListener('click', (e) => {
+  e.preventDefault();
+  manual.open('version');
+});
 
 $('start').addEventListener('click', async () => {
   const name = ($<HTMLInputElement>('name').value.trim() || (code ? 'Guest' : 'Remy')).slice(0, 16);

@@ -205,6 +205,12 @@ small, .small { color: #56644d; font-size: 12px; }
 .manual-body .skill-name { background: #f6efe2; color: #6b2a4c; }
 .manual-body table.score th { background: #f6efe2; color: #6b2a4c; }
 .manual-body .pts { text-align: right; white-space: nowrap; font-weight: bold; color: #b47d00; font-variant-numeric: tabular-nums; }
+#version { margin: 4px 0 0; color: #777; }
+#version a, .manual-body a { color: #b43c78; }
+.manual-body ul.release-notes { list-style: none; padding-left: 0; }
+.manual-body .release-notes li { padding: 4px 0; border-bottom: 1px solid #eee5d6; }
+.manual-body .note-date { display: inline-block; min-width: 90px; color: #777; font-variant-numeric: tabular-nums; }
+.manual-body .note-ref { color: #777; font-size: 12px; }
 .manual-card .foot { padding: 6px 20px 12px; margin: 0; border-top: 1px solid #eadfcf; }
 .mc { display: inline-block; width: 10px; height: 10px; border-radius: 50%; border: 1px solid rgba(0,0,0,0.3); margin: 0 5px 0 2px; vertical-align: -1px; }
 .mc.hunt { background: #55cc55; }
