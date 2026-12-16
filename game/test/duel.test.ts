@@ -128,7 +128,7 @@ describe('rituals', () => {
 });
 
 describe('duels', () => {
-  it('two players who look for a duel are matched, wherever they are, and both get a sword', () => {
+  it('two players who look for a duel are matched, wherever they are; the empty-handed are lent a sword', () => {
     const { sim, a, b } = setup();
     callDuel(sim, a);
     expect(a.quest).toBeNull();
@@ -141,6 +141,34 @@ describe('duels', () => {
     expect(b.item).toBe('sword');
     expect(a.duelSeek).toBeNull();
     expect(a.quest!.until - sim.time).toBeCloseTo(DUEL_SECONDS, 0);
+  });
+
+  it('a duelist keeps the weapon they carry, during the duel and after it', () => {
+    const { sim, a, b } = setup();
+    a.carried = a.item = 'bow';
+    b.carried = b.item = 'shield';
+    callDuel(sim, a);
+    callDuel(sim, b);
+    expect(a.quest?.kind).toBe('duel');
+    expect(a.item).toBe('bow');
+    expect(b.item).toBe('shield');
+    wait(sim, DUEL_SECONDS + 1);
+    expect(a.quest).toBeNull();
+    expect(a.item).toBe('bow');
+    expect(b.item).toBe('shield');
+  });
+
+  it('a sword lent for a duel goes back when it ends', () => {
+    const { sim, a, b } = setup();
+    b.carried = b.item = 'bow';
+    callDuel(sim, a);
+    callDuel(sim, b);
+    expect(a.item).toBe('sword');
+    expect(b.item).toBe('bow');
+    wait(sim, DUEL_SECONDS + 1);
+    expect(a.quest).toBeNull();
+    expect(a.item).toBeNull();
+    expect(b.item).toBe('bow');
   });
 
   it('whoever kills the other takes the stake from them: zero sum, coins untouched', () => {
