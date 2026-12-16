@@ -1,0 +1,234 @@
+import { describe, expect, it } from 'vitest';
+import { makeSnapshot } from '../src/net';
+import { AIDirector } from '../src/sim/ai';
+import { add, v } from '../src/sim/math';
+import { populate } from '../src/sim/roster';
+import {
+  PRESTIGE_PER_KILL,
+  SURVIVAL_BOUNTY,
+  SURVIVAL_GATHER_SECONDS,
+  SURVIVAL_PAY,
+  SURVIVAL_PAY_INTERVAL,
+  SURVIVAL_RANGE,
+  SURVIVAL_REVEAL_INTERVAL,
+  SURVIVAL_REVEAL_SECONDS,
+  SURVIVAL_SECONDS,
+  Player,
+  Sim,
+  SWORD_WINDUP,
+  Totem,
+  emptyInput,
+} from '../src/sim/sim';
+import { World } from '../src/sim/world';
+
+const world = new World(7);
+const build = { sight: 4, sixthSense: 4, running: 4 };
+const DT = 1 / 30;
+
+function setup() {
+  const sim = new Sim(world, 5);
+  const add_ = (name: string, at: { x: number; z: number }) =>
+    sim.addPlayer({ name, color: 0, skills: build, isHuman: true, weapon: 'sword', pos: at });
+  const a = add_('Ann', { ...world.spawnPoint });
+  const b = add_('Bea', add(a.pos, v(0, 100)));
+  const c = add_('Cy', add(a.pos, v(100, 0)));
+  const d = add_('Dee', add(a.pos, v(-100, 0)));
+  return { sim, a, b, c, d };
+}
+
+function press(sim: Sim, p: Player, input: Partial<Player['input']>) {
+  p.input = { ...emptyInput(), ...input };
+  sim.step(DT);
+  p.input = emptyInput();
+}
+
+function wait(sim: Sim, seconds: number) {
+  for (let t = 0; t < seconds; t += DT) sim.step(DT);
+}
+
+function cutDown(sim: Sim, a: Player, b: Player) {
+  a.pos = add(b.pos, v(0, -1.5));
+  const aim = Math.atan2(b.pos.x - a.pos.x, b.pos.z - a.pos.z);
+  a.facing = aim;
+  a.readyAt = 0;
+  b.safeUntil = 0;
+  press(sim, a, { use: true, aim });
+  wait(sim, SWORD_WINDUP + 0.1);
+}
+
+function survivalTotemBy(sim: Sim, p: Player): Totem {
+  const t = sim.totems.find((x) => x.kind === 'survival')!;
+  t.pos = add(p.pos, v(1.5, 0));
+  t.readyAt = 0;
+  return t;
+}
+
+/** a calls for a survival; b stands in the ring, c just outside it. Returns the totem. */
+function startSurvival(sim: Sim, a: Player, b: Player, c: Player) {
+  const t = survivalTotemBy(sim, a);
+  b.pos = add(t.pos, v(0, SURVIVAL_RANGE - 1));
+  c.pos = add(t.pos, v(0, -(SURVIVAL_RANGE + 1)));
+  press(sim, a, { interact: true });
+  wait(sim, SURVIVAL_GATHER_SECONDS + 0.1);
+  return t;
+}
+
+describe('survival', () => {
+  it('there are survival totems', () => {
+    const { sim } = setup();
+    expect(sim.totems.filter((t) => t.kind === 'survival').length).toBeGreaterThanOrEqual(1);
+  });
+
+  it('starts with everyone close to the totem when the gathering runs out', () => {
+    const { sim, a, b, c } = setup();
+    const t = survivalTotemBy(sim, a);
+    b.pos = add(t.pos, v(0, SURVIVAL_RANGE - 1));
+    c.pos = add(t.pos, v(0, -(SURVIVAL_RANGE + 1)));
+    press(sim, a, { interact: true });
+    expect(t.gatherUntil).toBeGreaterThan(sim.time);
+    expect(a.quest).toBeNull();
+    // Nobody can start it twice; the others see it is under way.
+    expect(sim.usableTotem(b)).toBeUndefined();
+    expect(sim.gatheringNear(b)).toBe(t);
+    wait(sim, SURVIVAL_GATHER_SECONDS + 0.1);
+    expect(a.quest?.kind).toBe('survival');
+    expect(b.quest?.kind).toBe('survival');
+    expect(b.quest?.group).toBe(a.quest?.group);
+    expect(c.quest).toBeNull();
+    expect(sim.survivalGroup(a).map((q) => q.id).sort()).toEqual([a.id, b.id].sort());
+    // The totem goes elsewhere for a while.
+    expect(t.gatherUntil).toBeUndefined();
+    expect(t.readyAt).toBeGreaterThan(sim.time);
+  });
+
+  it('players on another quest, and ghosts, are not in', () => {
+    const { sim, a, b, c, d } = setup();
+    b.quest = { kind: 'devil', until: sim.time + 999, count: 0 };
+    const t = survivalTotemBy(sim, a);
+    b.pos = add(t.pos, v(0, 2));
+    d.pos = add(t.pos, v(0, -2));
+    cutDown(sim, c, d);
+    d.pos = add(t.pos, v(0, -2));
+    c.pos = add(t.pos, v(80, 0));
+    press(sim, a, { interact: true });
+    wait(sim, SURVIVAL_GATHER_SECONDS + 0.1);
+    expect(a.quest?.kind).toBe('survival');
+    expect(b.quest?.kind).toBe('devil');
+    expect(d.quest).toBeNull();
+  });
+
+  it('fizzles when nobody is there at the start', () => {
+    const { sim, a } = setup();
+    const t = survivalTotemBy(sim, a);
+    press(sim, a, { interact: true });
+    a.pos = add(t.pos, v(0, 30));
+    wait(sim, SURVIVAL_GATHER_SECONDS + 0.1);
+    expect(a.quest).toBeNull();
+    expect(t.gatherUntil).toBeUndefined();
+    expect(sim.usableTotem(a)).toBeUndefined(); // too far
+  });
+
+  it('pays the survivors while they live, and lasts five minutes', () => {
+    const { sim, a, b, c } = setup();
+    startSurvival(sim, a, b, c);
+    wait(sim, SURVIVAL_PAY_INTERVAL * 3 + 0.1);
+    expect(a.prestige).toBe(SURVIVAL_PAY * 3);
+    expect(b.prestige).toBe(SURVIVAL_PAY * 3);
+    expect(c.prestige).toBe(0);
+    expect(SURVIVAL_SECONDS).toBe(300);
+    wait(sim, SURVIVAL_SECONDS);
+    expect(a.quest).toBeNull();
+    const paid = (SURVIVAL_SECONDS / SURVIVAL_PAY_INTERVAL) * SURVIVAL_PAY;
+    expect(a.prestige).toBe(paid);
+    expect(a.coins).toBe(paid);
+  });
+
+  it('pays a big bounty to whoever kills a survivor, and the dead survivor is out', () => {
+    const { sim, a, b, c } = setup();
+    startSurvival(sim, a, b, c);
+    expect(sim.isPrey(c, a)).toBe(true);
+    expect(sim.isPrey(b, a)).toBe(false);
+    cutDown(sim, c, a);
+    expect(a.ghost).toBe(true);
+    expect(a.quest).toBeNull();
+    expect(c.prestige).toBe(SURVIVAL_BOUNTY);
+    expect(sim.survivalGroup(b).map((q) => q.id)).toEqual([b.id]);
+    const before = b.prestige;
+    wait(sim, SURVIVAL_PAY_INTERVAL + 0.1);
+    expect(b.prestige).toBe(before + SURVIVAL_PAY);
+  });
+
+  it('a devil gets the bounty on top of the kill', () => {
+    const { sim, a, b, c } = setup();
+    startSurvival(sim, a, b, c);
+    c.quest = { kind: 'devil', until: sim.time + 60, count: 0 };
+    cutDown(sim, c, b);
+    expect(c.prestige).toBe(SURVIVAL_BOUNTY + PRESTIGE_PER_KILL);
+  });
+
+  it('killing someone in your own group pays nothing', () => {
+    const { sim, a, b, c } = setup();
+    startSurvival(sim, a, b, c);
+    const before = a.prestige;
+    cutDown(sim, a, b);
+    expect(b.ghost).toBe(true);
+    expect(a.prestige).toBe(before);
+  });
+
+  it('survivors light up for everyone at the start and now and then', () => {
+    const { sim, a, b, c } = setup();
+    startSurvival(sim, a, b, c);
+    expect(sim.isRevealed(a)).toBe(true);
+    wait(sim, SURVIVAL_REVEAL_SECONDS + 0.1);
+    expect(sim.isRevealed(a)).toBe(false);
+    wait(sim, SURVIVAL_REVEAL_INTERVAL - SURVIVAL_REVEAL_SECONDS);
+    expect(sim.isRevealed(a)).toBe(true);
+  });
+
+  it('guests see the gathering and the survival', () => {
+    const { sim, a, b, c } = setup();
+    const t = survivalTotemBy(sim, a);
+    press(sim, a, { interact: true });
+    expect(makeSnapshot(sim).totems.find((x) => x.id === t.id)!.gatherUntil).toBe(t.gatherUntil);
+    b.pos = add(t.pos, v(0, 2));
+    c.pos = add(t.pos, v(0, 40));
+    wait(sim, SURVIVAL_GATHER_SECONDS + 0.1);
+    const snap = makeSnapshot(sim);
+    expect(snap.players.find((p) => p.id === b.id)!.quest?.kind).toBe('survival');
+  });
+});
+
+describe('survival between bots', () => {
+  it('bots join survivals, gang up on survivors and kill some', { timeout: 120000 }, () => {
+    let started = 0;
+    let members = 0;
+    let bounties = 0;
+    let ganged = 0;
+    for (const seed of [5, 6]) {
+      const sim = new Sim(new World(7), seed);
+      const ai = new AIDirector(sim, 11);
+      const human = populate(sim, ai, { humanName: 'Remy', humanSkills: build, bots: 14 });
+      human.pos = v(150, 150);
+      const log = sim.log.bind(sim);
+      sim.log = (type, text, kind, involves, ...rest) => {
+        if (type === 'survival' && text.startsWith('Survival!')) {
+          started++;
+          members += involves?.length ?? 0;
+        }
+        if (type === 'kill' && text.includes(`(+${SURVIVAL_BOUNTY}`)) bounties++;
+        log(type, text, kind, involves, ...rest);
+      };
+      for (let t = 0; t < 900; t += DT) {
+        ai.update(DT);
+        human.pos = v(150, 150);
+        sim.step(DT);
+        for (const g of ai.gangs.values()) ganged = Math.max(ganged, g.members.size);
+      }
+    }
+    console.log(`survivals ${started} (${members} survivors), biggest gang ${ganged}, bounties ${bounties}`);
+    expect(started).toBeGreaterThanOrEqual(1);
+    expect(members).toBeGreaterThan(started); // groups, not only lone survivors
+    expect(ganged).toBeGreaterThanOrEqual(2);
+    expect(bounties).toBeGreaterThanOrEqual(1);
+  });
+});

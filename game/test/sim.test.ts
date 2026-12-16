@@ -474,8 +474,10 @@ describe('AI players', () => {
       human.pos = v(150, 150); // out of the way
       for (const p of sim.players) {
         if (p.isHuman) continue;
-        // Waiting for the ball at a keep-up field, hiding, or keeping still for a ritual is playing, not idling.
-        const waiting = ai.brainFor(p.id)?.mode === 'ball';
+        // Waiting for the ball at a keep-up field, hiding, keeping still for a ritual, waiting for a
+        // survival to start or guarding your survival group is playing, not idling.
+        const mode = ai.brainFor(p.id)?.mode;
+        const waiting = mode === 'ball' || mode === 'survive' || (mode === 'totem' && !!sim.gatheringNear(p));
         const still = Math.hypot(p.vel.x, p.vel.z) < 0.3 && p.pickTarget === null && !p.action && !waiting && !p.sneaking && !p.ritual;
         const t = still ? (idle.get(p.id) ?? 0) + DT : 0;
         idle.set(p.id, t);

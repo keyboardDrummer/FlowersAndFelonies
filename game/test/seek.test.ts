@@ -23,7 +23,9 @@ function setup() {
   angels.forEach((t, i) => (t.pos = at(0, 40 + 30 * i)));
   // In a column 50 m west, so that even many of them do not wrap around the map back near you.
   revives.forEach((t, i) => (t.pos = at(-50, -15 * i)));
-  return { sim, me, devils, angels, revives };
+  const survivals = sim.totems.filter((t) => t.kind === 'survival');
+  survivals.forEach((t, i) => (t.pos = at(-80 - 30 * i, -80)));
+  return { sim, me, devils, angels, revives, survivals };
 }
 
 function press(sim: Sim, p: Player, input: Partial<Player['input']>) {
@@ -66,6 +68,13 @@ describe('totem finding spell', () => {
     press(sim, me, { seek: 'devil' });
     expect(me.senseEnergy).toBeCloseTo(senseMax(me.skills) - SENSE_COST.kind, 1);
     expect(sim.seekTarget(me)).toBe(devils[0]);
+  });
+
+  it('can lead to a survival totem', () => {
+    const { sim, me, survivals } = setup();
+    press(sim, me, { seek: 'survival' });
+    expect(me.senseEnergy).toBeCloseTo(senseMax(me.skills) - SENSE_COST.kind, 1);
+    expect(sim.seekTarget(me)).toBe(survivals[0]);
   });
 
   it('cannot be cast without enough Sixth sense, and the living cannot seek revival totems', () => {
