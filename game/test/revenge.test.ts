@@ -70,6 +70,17 @@ function swearRevenge(sim: Sim, a: Player, b: Player) {
 }
 
 describe('revenge', () => {
+  it('the killer can tell who is out for revenge on them, until it ends', () => {
+    const { sim, a, b, c } = setup();
+    expect(sim.avengersOn(b)).toEqual([]);
+    swearRevenge(sim, a, b);
+    expect(a.quest?.kind).toBe('revenge');
+    expect(sim.avengersOn(b)).toEqual([a]);
+    expect(sim.avengersOn(c)).toEqual([]);
+    wait(sim, REVENGE_SECONDS + 1);
+    expect(sim.avengersOn(b)).toEqual([]);
+  });
+
   it('a ghost remembers who killed it', () => {
     const { sim, a, b } = setup();
     cutDown(sim, b, a);

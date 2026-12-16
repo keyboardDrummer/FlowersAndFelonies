@@ -2003,6 +2003,11 @@ export class Sim {
     return p.quest?.kind === 'revenge' && p.quest.foe !== undefined ? this.player(p.quest.foe) : undefined;
   }
 
+  /** The players on a revenge against p right now: they swore it at a devil totem after p killed them. */
+  avengersOn(p: Player): Player[] {
+    return this.players.filter((q) => q.quest?.kind === 'revenge' && q.quest.foe === p.id && !q.ghost);
+  }
+
   /** The foe whose compass shows right now, in a duel or a revenge. */
   foeCompass(p: Player): Player | undefined {
     const until = p.quest?.compassUntil;

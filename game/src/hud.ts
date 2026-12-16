@@ -90,6 +90,10 @@ export class Hud {
   onRitual: (kind: NonNullable<PlayerInput['ritual']>, friends?: string[]) => void = () => {};
   private found = $('found');
   private foundTimer = 0;
+  /** A warning while someone is on a revenge against you, and who they were last time we looked. */
+  private threat = $('threat');
+  private threatHtml = '';
+  private avengers = new Set<number>();
   /** The totems you found: only these are on your map. */
   readonly memory = new TotemMemory();
   private memoryPrimed = false;
@@ -365,6 +369,8 @@ export class Hud {
     const fresh = this.memory.update(sim, me);
     if (this.memoryPrimed) for (const t of fresh) this.celebrate(t);
     this.memoryPrimed = true;
+
+    this.warnOfAvengers();
 
     // Status line: ghost, quest, hunt, or where to go.
     const spot = sim.huntOf(me);
@@ -642,10 +648,39 @@ export class Hud {
     return best;
   }
 
+  /**
+   * Someone you killed came back for revenge: a banner the moment they swear it, and a
+   * warning line for as long as it lasts. You learn who and for how long, not where they are.
+   */
+  private warnOfAvengers() {
+    const sim = this.sim;
+    const avengers = sim.avengersOn(this.me);
+    const fresh = avengers.filter((q) => !this.avengers.has(q.id));
+    this.avengers = new Set(avengers.map((q) => q.id));
+    if (fresh.length) {
+      const names = fresh.map((q) => `<b>${escapeHtml(q.name)}</b>`).join(' and ');
+      this.pop(`⚠ ${names} swore revenge on you!`, 'threat');
+    }
+    const html = avengers
+      .map((q) => `⚠ <b>${escapeHtml(q.name)}</b> is out for revenge on you · ${fmt(q.quest!.until - sim.time)} · they get +${REVENGE_REWARD} if they kill you`)
+      .join('<br>');
+    if (html !== this.threatHtml) {
+      this.threatHtml = html;
+      this.threat.innerHTML = html;
+      this.threat.style.display = html ? 'block' : 'none';
+    }
+  }
+
   private celebrate(t: Totem) {
     this.onFound(t);
     const name = TOTEM_NAMES[t.kind];
-    this.found.innerHTML = `You found ${/^[aeiou]/.test(name) ? 'an' : 'a'} <b class="${t.kind}">${name}</b>!`;
+    this.pop(`You found ${/^[aeiou]/.test(name) ? 'an' : 'a'} <b class="${t.kind}">${name}</b>!`);
+  }
+
+  /** A short banner in the middle of the screen. */
+  private pop(html: string, style = '') {
+    this.found.innerHTML = html;
+    this.found.className = style;
     // Restart the pop-in animation.
     this.found.style.display = 'none';
     void this.found.offsetWidth;
