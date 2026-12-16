@@ -170,7 +170,7 @@ export class PublicSession {
       this.sim.step(step);
     } else if (this.role === 'guest') {
       this.pump.push(input, step);
-      this.guest.smooth(this.sim, step);
+      this.guest.smooth(this.sim, step, input);
     } else this.guest.smooth(this.sim, step);
   }
 
