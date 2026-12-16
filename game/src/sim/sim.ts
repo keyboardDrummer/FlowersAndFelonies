@@ -1492,7 +1492,8 @@ export class Sim {
     if (!this.canArm(p, id)) return;
     const w = weaponSpec(id)!;
     p.coins -= w.price;
-    const inHand = p.item === p.carried || p.item === null;
+    // A duel's sword (even when you own a sword too) or a borrowed catapult is not yours to swap out.
+    const inHand = p.item !== 'catapult' && p.quest?.kind !== 'duel';
     p.carried = id;
     if (inHand) {
       p.item = id;
@@ -1803,15 +1804,20 @@ export class Sim {
   }
 
   /**
-   * Takes away what q holds. They carry nothing until they buy something at a weapon shack. A duel ends with nobody winning. An angel who disarms a devil is paid
-   * as for killing one.
+   * Takes away what q holds. They carry nothing until they buy something at a weapon shack. A duel ends with nobody winning;
+   * there it is the duel's sword that is knocked away, and their own weapon (if any) is back in hand. An angel who disarms
+   * a devil is paid as for killing one.
    */
   private disarm(q: Player, by: Player) {
     const lost = q.item!;
+    const lent = q.quest?.kind === 'duel';
     const foe = this.duelFoe(q);
     if (foe) this.finishDuel(q, foe, null, `${q.name} was disarmed`);
-    q.carried = null;
-    q.item = null;
+    else if (lent) this.clearDuel(q, `${q.name} was disarmed`);
+    if (!lent) {
+      q.carried = null;
+      q.item = null;
+    }
     q.action = null;
     q.combo = null;
     by.stats.disarms++;
@@ -1821,7 +1827,7 @@ export class Sim {
       this.award(by, PRESTIGE_PER_DEVIL);
       bonus = ` (+${PRESTIGE_PER_DEVIL})`;
     }
-    this.log('disarm', `${by.name} knocked ${weaponWithArticle(lost as Weapon)} out of ${q.name}'s hands${bonus}!`, 'good', [by.id, q.id], q.pos);
+    this.log('disarm', `${by.name} knocked ${lent ? "the duel's sword" : weaponWithArticle(lost as Weapon)} out of ${q.name}'s hands${bonus}!`, 'good', [by.id, q.id], q.pos);
   }
 
   /**

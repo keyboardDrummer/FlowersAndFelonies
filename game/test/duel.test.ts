@@ -16,6 +16,7 @@ import {
   emptyInput,
 } from '../src/sim/sim';
 import { SENSE_COST, senseMax } from '../src/sim/skills';
+import { WEAPON_SHACK_RANGE } from '../src/sim/weapons';
 import { World } from '../src/sim/world';
 
 const world = new World(7);
@@ -171,6 +172,36 @@ describe('duels', () => {
     expect(a.item).toBe(a.carried);
     expect(a.prestige).toBe(0);
     expect(b.prestige).toBe(0);
+  });
+
+  it("a shield knocks away the duel's sword, not the weapon you bought: the duel ends, your own is back in hand", () => {
+    const { sim, a, b, c } = setup();
+    a.carried = a.item = 'longbow';
+    callDuel(sim, a);
+    callDuel(sim, b);
+    expect(a.item).toBe('sword');
+    c.carried = c.item = 'shield';
+    c.pos = add(a.pos, v(0, -1.2));
+    press(sim, c, { use: true, aim: 0 });
+    expect(a.quest).toBeNull();
+    expect(b.quest).toBeNull();
+    expect(a.carried).toBe('longbow');
+    expect(a.item).toBe('longbow');
+    expect(sim.events.some((e) => e.type === 'disarm' && e.text.includes("the duel's sword"))).toBe(true);
+  });
+
+  it("buying a weapon during a duel does not take the duel's sword out of your hand, even if you own a sword", () => {
+    const { sim, a, b } = setup();
+    a.carried = a.item = 'sword';
+    callDuel(sim, a);
+    callDuel(sim, b);
+    a.pos = add(sim.shacks[0].pos, v(0, WEAPON_SHACK_RANGE - 1));
+    a.coins = 500;
+    press(sim, a, { arm: 'longbow' });
+    expect(a.carried).toBe('longbow');
+    expect(a.item).toBe('sword');
+    wait(sim, DUEL_SECONDS + 1);
+    expect(a.item).toBe('longbow');
   });
 
   it('when time runs out nobody wins', () => {
