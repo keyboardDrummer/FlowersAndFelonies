@@ -1164,6 +1164,8 @@ export class BotBrain {
     const killing = p.quest?.kind === 'devil' || p.quest?.kind === 'angel' || p.quest?.kind === 'revenge';
     const disarmed = p.carried === null || (p.carried === 'shield' && killing);
     if (!disarmed && p.quest) return false;
+    // On its way to join a survival gathering: join first (the group needs it there in time), buy later.
+    if (!p.quest && this.goal?.kind === 'totem' && this.goal.totem.kind === 'survival') return false;
     const key = this.armKey();
     if (this.armRoll?.key !== key) this.armRoll = { key, wants: disarmed || this.rng.next() < ARM_WISH[this.personality.role] };
     if (!this.armRoll.wants && !disarmed) return false;
