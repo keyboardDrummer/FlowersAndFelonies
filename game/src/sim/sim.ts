@@ -313,6 +313,19 @@ export const JUMP_GRAVITY = 16;
 export const JUMP_STAMINA = 0.35;
 /** The highest a jump gets you, in meters. */
 export const JUMP_HEIGHT = (JUMP_SPEED * JUMP_SPEED) / (2 * JUMP_GRAVITY);
+/** How long a jump keeps you in the air, in seconds. */
+export const JUMP_AIR_TIME = (2 * JUMP_SPEED) / JUMP_GRAVITY;
+
+/** Moves a jumping player on by dt: up, then back down under gravity until they land. */
+export function stepFall(p: { jumpY: number; jumpVy: number; ghost: boolean }, dt: number) {
+  if (!(p.jumpY > 0) && !(p.jumpVy > 0)) return;
+  p.jumpY += p.jumpVy * dt - 0.5 * JUMP_GRAVITY * dt * dt;
+  p.jumpVy -= JUMP_GRAVITY * dt;
+  if (p.jumpY <= 0 || p.ghost) {
+    p.jumpY = 0;
+    p.jumpVy = 0;
+  }
+}
 
 export type TotemKind = 'devil' | 'angel' | 'revive' | 'survival';
 export type { Weapon };
@@ -2199,14 +2212,7 @@ export class Sim {
       p.pickTarget = null;
       p.pickProgress = 0;
     }
-    if (p.jumpY > 0 || p.jumpVy > 0) {
-      p.jumpY += p.jumpVy * dt - 0.5 * JUMP_GRAVITY * dt * dt;
-      p.jumpVy -= JUMP_GRAVITY * dt;
-      if (p.jumpY <= 0 || p.ghost) {
-        p.jumpY = 0;
-        p.jumpVy = 0;
-      }
-    }
+    stepFall(p, dt);
   }
 
   /** Whether a player may touch the ball now: alive, and not the one who touched it last. */

@@ -238,8 +238,9 @@ function startGuest(guest: Guest, worldSeed: number, id: number) {
     };
     const pump = new InputPump((i) => guest.sendInput(i));
     run(sim, me, (input, step) => {
-      pump.push(withAim(sim, me, input.view, input.read(step)), step);
-      guest.smooth(sim, step);
+      const i = withAim(sim, me, input.view, input.read(step));
+      pump.push(i, step);
+      guest.smooth(sim, step, i);
     }, { guest });
   };
   wait();
