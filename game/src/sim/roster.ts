@@ -1,5 +1,6 @@
 import { AIDirector, Personality } from './ai';
 import { Rng, dist, v } from './math';
+import { WEAPON_SHACK_COUNT } from './weapons';
 import { HUNT_SPOTS, Player, SHOP_COUNT, Sim, TOTEM_COUNTS } from './sim';
 import { Wardrobe } from './cosmetics';
 import { Skills } from './skills';
@@ -123,6 +124,7 @@ export function worldOptionsFor(bots: number) {
     huntSpots: HUNT_SPOTS,
     totems: { ...TOTEM_COUNTS },
     shops: SHOP_COUNT + Math.floor(bots / 30),
+    shacks: WEAPON_SHACK_COUNT + Math.floor(bots / 30),
   };
 }
 

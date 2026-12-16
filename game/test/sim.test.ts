@@ -39,6 +39,7 @@ import {
 } from '../src/sim/sim';
 import { isValidBuild } from '../src/sim/skills';
 import { World } from '../src/sim/world';
+import { Weapon } from '../src/sim/weapons';
 
 const world = new World(7);
 
@@ -183,7 +184,7 @@ function duel(seed = 4) {
   return { sim, a, b, totem };
 }
 
-function giveQuest(sim: Sim, p: Player, kind: 'devil' | 'angel', weapon: 'sword' | 'bow' = p.weapon) {
+function giveQuest(sim: Sim, p: Player, kind: 'devil' | 'angel', weapon: Weapon = p.weapon) {
   const t = sim.totems.find((x) => x.kind === kind)!;
   const keep = { ...p.pos };
   t.pos = v(p.pos.x + 1.5, p.pos.z);
@@ -192,7 +193,7 @@ function giveQuest(sim: Sim, p: Player, kind: 'devil' | 'angel', weapon: 'sword'
   p.input = emptyInput();
   p.pos = keep;
   p.readyAt = 0; // skip the short pause after taking a quest
-  p.weapon = p.item = weapon; // everyone has a sword or a bow; tests pick one
+  p.weapon = p.carried = p.item = weapon; // everyone has a sword or a bow; tests pick one
 }
 
 describe('totems, quests and combat', () => {
