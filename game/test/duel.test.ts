@@ -211,6 +211,15 @@ describe('duels', () => {
     expect(c.duelSeek).not.toBeNull(); // still waiting for someone
   });
 
+  it('a call to friends involves the friends in the game, so it stands out for them', () => {
+    const { sim, a, b, c } = setup();
+    callDuel(sim, a, [friendTag(CODE_B)]);
+    const call = sim.events.filter((e) => e.type === 'ritual').at(-1)!;
+    expect(call.text).toContain('with a friend');
+    expect(call.involves).toEqual([a.id, b.id]);
+    expect(call.involves).not.toContain(c.id);
+  });
+
   it('a friends-only seeker is never matched with themselves or with a bot', () => {
     const { sim, a } = setup();
     const bot = sim.addPlayer({ name: 'Bot', color: 0, skills: build });
