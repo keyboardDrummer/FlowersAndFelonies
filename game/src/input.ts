@@ -1,7 +1,7 @@
 import { v } from './sim/math';
 import { PlayerInput } from './sim/sim';
 import { SeekKind } from './sim/skills';
-import { WorldView } from './render/view';
+import { MAX_CAMERA_PITCH, WorldView } from './render/view';
 import { Weapon } from './sim/weapons';
 
 /** Keyboard and mouse to PlayerInput, relative to the camera. */
@@ -59,16 +59,8 @@ export class HumanInput {
       if (document.pointerLockElement !== canvas && !dragging) return;
       view.cameraYaw -= e.movementX * 0.0025;
       // Past level the camera tilts up (negative pitch), to look and aim up into the trees.
-      view.cameraPitch = Math.max(-0.95, Math.min(1.3, view.cameraPitch + e.movementY * 0.002));
+      view.cameraPitch = Math.max(-0.95, Math.min(MAX_CAMERA_PITCH, view.cameraPitch + e.movementY * 0.002));
     });
-    canvas.addEventListener(
-      'wheel',
-      (e) => {
-        view.cameraDistance = Math.max(4, Math.min(20, view.cameraDistance + e.deltaY * 0.01));
-        e.preventDefault();
-      },
-      { passive: false },
-    );
   }
 
   buy(id: string) {
@@ -115,7 +107,7 @@ export class HumanInput {
     if (k('ArrowRight')) this.view.cameraYaw -= dt * 2;
     // R and V tilt the view up and down, also for aiming without a mouse.
     if (k('KeyR')) this.view.cameraPitch = Math.max(-0.95, this.view.cameraPitch - dt * 1.2);
-    if (k('KeyV')) this.view.cameraPitch = Math.min(1.3, this.view.cameraPitch + dt * 1.2);
+    if (k('KeyV')) this.view.cameraPitch = Math.min(MAX_CAMERA_PITCH, this.view.cameraPitch + dt * 1.2);
     const fwd = (k('KeyW') || k('ArrowUp') ? 1 : 0) - (k('KeyS') || k('ArrowDown') ? 1 : 0);
     const side = (k('KeyD') ? 1 : 0) - (k('KeyA') ? 1 : 0);
     const yaw = this.view.cameraYaw;
