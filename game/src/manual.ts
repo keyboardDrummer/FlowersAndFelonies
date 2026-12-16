@@ -293,10 +293,10 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
       when you start one, even if it is broken off. Press <kbd>B</kbd> (${SENSE_COST.duel}) and keep still for ${DUEL_RITUAL_SECONDS} s; moving,
       attacking, jumping or getting hit breaks it off, and everyone sees the red bar over your head while it lasts.</p>
       <ul>
-        <li>After the ritual you look for a duel. As soon as someone else does too, wherever they are, you are matched and both get a
-        <b>sword</b> for a duel of ${DUEL_SECONDS / 60} minutes. You can do other things while you wait.</li>
+        <li>After the ritual you look for a duel. As soon as someone else does too, wherever they are, you are matched for a duel of
+        ${DUEL_SECONDS / 60} minutes, each with the weapon you carry; with none, you are lent a <b>sword</b> until it is over. You can do other things while you wait.</li>
         <li>A duel runs in the background. Call for one during a quest, and during a duel take a devil's or angel's quest, join a
-        survival, hunt flowers or borrow a catapult at a pigeon shoot: the sword comes back when the catapult goes back.</li>
+        survival, hunt flowers or borrow a catapult at a pigeon shoot: your weapon (or the lent sword) comes back when the catapult goes back.</li>
         <li><b>Friends only</b> (<kbd>B</kbd>, then <kbd>2</kbd>): you are only matched with one of your friends who looks for a duel too.</li>
         <li>Whoever kills the other takes <b>${DUEL_STAKE} Prestige</b> from them: the winner gains what the loser loses. Coins are
         not touched.</li>
@@ -358,8 +358,8 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>Behind a raised shield you move at ${pct(SHIELD_SPEED)} of your speed. After lowering it, it takes ${r1(BLOCK_COOLDOWN - BLOCK_TIME)} s
         before you can raise it again.</li>
         <li>Raise it into someone, or walk into them with it up, and you knock their weapon out of their hands. They carry nothing until
-        they buy another at a shack, or die and come back.</li>
-        <li>A shield cannot kill. In a duel, losing your sword to a shield ends the duel with no winner.</li>
+        they buy another at a shack.</li>
+        <li>A shield cannot kill. In a duel, losing your weapon to a shield ends the duel with no winner.</li>
       </ul>`,
   },
   {

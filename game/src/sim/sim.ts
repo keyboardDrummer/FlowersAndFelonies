@@ -474,7 +474,7 @@ export interface Player {
    * Null: nothing yet, or a shield took it away. Everyone starts, and comes back to life, with nothing.
    */
   carried: Weapon | null;
-  /** What is in hand: what they carry, a duel's sword, a borrowed catapult, or nothing (a ghost). */
+  /** What is in hand: what they carry, a duel's sword (lent to the empty-handed), a borrowed catapult, or nothing (a ghost). */
   item: Item | null;
   quest: Quest | null;
   /** A duel going on, next to any quest. */
@@ -1500,14 +1500,14 @@ export class Sim {
 
   /**
    * Buys a weapon at a shack. You carry one thing: it takes the place of what you
-   * carry, and it is yours until you die. A duel's sword or a borrowed catapult stays
-   * in hand until handed back.
+   * carry, and it is yours until you die. A borrowed catapult, or the sword lent to
+   * someone empty-handed for a duel, stays in hand until handed back.
    */
   private arm(p: Player, id: Weapon) {
     if (!this.canArm(p, id)) return;
     const w = weaponSpec(id)!;
     p.coins -= w.price;
-    const inHand = !p.duel && (p.item === p.carried || p.item === null);
+    const inHand = p.item === p.carried || p.item === null;
     p.carried = id;
     if (inHand) {
       p.item = id;
@@ -2174,9 +2174,9 @@ export class Sim {
       if (p.ritual?.kind === 'duel') p.ritual = null;
       // A first glimpse of where the opponent is; after that it takes the compass ritual.
       p.duel = { foe: foe.id, until, compassUntil: this.time + DUEL_COMPASS_SECONDS };
-      // The duel's sword goes in hand; a borrowed catapult stays there until it goes back.
+      // You duel with what you carry; empty-handed, you are lent a sword. A borrowed catapult stays in hand until it goes back.
       if (p.item !== 'catapult') {
-        p.item = 'sword';
+        p.item = this.armed(p);
         p.action = null;
         p.combo = null;
         p.readyAt = this.time + 0.3;
@@ -2192,9 +2192,9 @@ export class Sim {
     return foe && foe.duel?.foe === p.id ? foe : undefined;
   }
 
-  /** What goes back in hand when a borrowed catapult does: a duel's sword, or what you carry. */
+  /** What goes in hand when a borrowed catapult goes back: what you carry, or in a duel, empty-handed, a lent sword. */
   armed(p: Player): Weapon | null {
-    return p.duel ? 'sword' : p.carried;
+    return p.carried ?? (p.duel ? 'sword' : null);
   }
 
   /** A duel ends when its time is up, or when the opponent left the game. */
@@ -2204,7 +2204,7 @@ export class Sim {
     else if (this.time >= p.duel!.until) this.finishDuel(p, foe, null, "time's up");
   }
 
-  /** Ends a duel for one player: the sword goes back (a borrowed catapult stays in hand). */
+  /** Ends a duel for one player: a lent sword goes back (a borrowed catapult stays in hand). */
   private endDuelFor(p: Player) {
     p.duel = null;
     if (p.ghost || p.item === 'catapult') return;
