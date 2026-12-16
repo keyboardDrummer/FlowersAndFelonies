@@ -146,7 +146,7 @@ const TOTEM_LOOK: Record<TotemKind, { stone: number; glow: number; label: string
   survival: { stone: 0x5a4a3a, glow: 0xff8a1f, label: 'Survival totem' },
 };
 
-const GHOST_MAT = new THREE.MeshBasicMaterial({ color: 0xdff6ff, transparent: true, opacity: 0.38, depthWrite: false });
+const GHOST_MAT = new THREE.MeshBasicMaterial({ color: 0xdff6ff, transparent: true, opacity: 0.6, depthWrite: false });
 const PARTICLE_GEO = new THREE.BoxGeometry(0.09, 0.09, 0.02);
 const FOUND_RING_GEO = new THREE.RingGeometry(0.85, 1, 48);
 const SLASH_GEO = {
