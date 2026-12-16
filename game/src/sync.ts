@@ -31,7 +31,10 @@ const GONE = '$x';
 type Part = { v: unknown } | { a: unknown[] } | ListDelta;
 export type Delta = Record<string, Part>;
 
-/** Lists that only grow at the end (only their newest items are kept): the field that numbers their items. */
+/**
+ * Lists that only grow at the end (only their newest items are kept), and the field that identifies their
+ * items. Not always in order of that field: a game started later can end, and be added, first.
+ */
 const APPEND: Record<string, { by: string; keep: number }> = {
   events: { by: 'seq', keep: 20 },
   results: { by: 'gameId', keep: 5 },
@@ -66,8 +69,8 @@ export function diff(prev: WireState, cur: WireState): Delta {
     const b = cur[k];
     const app = APPEND[k];
     if (app && Array.isArray(a) && Array.isArray(b)) {
-      const last = a.reduce((m: number, x) => Math.max(m, Number((x as Entity)[app.by]) || 0), 0);
-      const fresh = b.filter((x) => Number((x as Entity)[app.by]) > last);
+      const had = new Set(a.map((x) => (x as Entity)[app.by]));
+      const fresh = b.filter((x) => !had.has((x as Entity)[app.by]));
       if (fresh.length) out[k] = { a: fresh };
     } else if (isList(a) && isList(b)) {
       const d = diffList(a, b);

@@ -87,6 +87,17 @@ describe('state sync', () => {
     expect(sim.players.length).toBe(PUBLIC_PLAYERS);
   });
 
+  it('sends a result for a game that ends after a later-started one', () => {
+    const r = (gameId: number) => ({ gameId, sport: 'flowers' });
+    const mirror: WireState = {};
+    let prev: WireState = {};
+    for (const cur of [{ results: [] }, { results: [r(3)] }, { results: [r(3), r(1)] }] as WireState[]) {
+      patch(mirror, transmit(diff(prev, cur)) as ReturnType<typeof diff>);
+      prev = cur;
+    }
+    expect(mirror).toEqual({ results: [r(3), r(1)] });
+  });
+
   it('changes are much smaller than the whole state', () => {
     const { sim, ai, meta } = publicGame(8);
     run(sim, ai, 60);

@@ -676,7 +676,6 @@ export class Guest {
   /** Where the host says each player is; drawn positions glide toward it. */
   private targets = new Map<number, Vec2>();
   private lastEventSeq = 0;
-  private lastResultId = 0;
   private seq = -1;
   /** The latest state from the host, as sent. */
   mirror: WireState | null = null;
@@ -800,7 +799,6 @@ export class Guest {
     this.sim = sim;
     // Events and results already in the sim are not added again.
     for (const e of sim.events) this.lastEventSeq = Math.max(this.lastEventSeq, e.seq);
-    for (const r of sim.results) this.lastResultId = Math.max(this.lastResultId, r.gameId);
     this.applyMirror();
   }
 
@@ -849,9 +847,9 @@ export class Guest {
       sim.events.push(e);
     }
     if (sim.events.length > 200) sim.events.splice(0, sim.events.length - 200);
+    // Results come in the order games ended, not by game number: a game started later can end first.
     for (const r of s.results) {
-      if (r.gameId <= this.lastResultId) continue;
-      this.lastResultId = r.gameId;
+      if (sim.results.some((x) => x.gameId === r.gameId)) continue;
       sim.results.push(r);
     }
   }
