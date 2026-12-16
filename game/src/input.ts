@@ -10,6 +10,8 @@ export class HumanInput {
   /** A totem finding spell chosen on the HUD, sent with the next input. */
   private seek: SeekKind | undefined;
   private friendTags: string[] | undefined;
+  /** A ritual chosen on the HUD (with the friend tags for a friends-only duel), sent with the next input. */
+  private ritual: { kind: NonNullable<PlayerInput['ritual']>; friends?: string[] } | undefined;
   enabled = false;
   /** A shop click waiting to be sent with the next input: buy an item, or put one on or off. */
   private shopAction: { buy?: string; wear?: string } = {};
@@ -89,6 +91,10 @@ export class HumanInput {
     this.friendTags = tags;
   }
 
+  queueRitual(kind: NonNullable<PlayerInput['ritual']>, friends?: string[]) {
+    this.ritual = { kind, ...(friends ? { friends } : {}) };
+  }
+
   /** Consumes a key press (edge-triggered). */
   consume(code: string) {
     const had = this.pressed.has(code);
@@ -121,6 +127,8 @@ export class HumanInput {
     this.seek = undefined;
     const senseFriends = this.friendTags;
     this.friendTags = undefined;
+    const ritual = this.ritual;
+    this.ritual = undefined;
     const sprint = k('ShiftLeft') || k('ShiftRight');
     if (this.consume('KeyC')) this.sneaking = !this.sneaking;
     if (sprint && (fwd || side)) this.sneaking = false;
@@ -134,6 +142,7 @@ export class HumanInput {
       sense: this.consume('KeyQ'),
       ...(seek ? { seek } : {}),
       ...(senseFriends ? { senseFriends } : {}),
+      ...(ritual ? { ritual: ritual.kind, ...(ritual.friends ? { duelFriends: ritual.friends } : {}) } : {}),
       use: this.consume('KeyF') || this.consume('Mouse0'),
       hold: k('KeyF') || k('Mouse0'),
       // Attacks and blocks go where the camera looks.

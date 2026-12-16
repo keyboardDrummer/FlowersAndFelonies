@@ -95,6 +95,7 @@ PeerJS relays connections through its public TURN servers when two browsers cann
 | Q | Sixth sense: a light beam marks the nearest flower. As a ghost: sense the way to a revival totem |
 | T | Totem finding spell: pick any totem (cheaper) or a devil or angel totem (1/2/3), and a compass leads you to the nearest one for a while |
 | G | Sense your friends: whether they are in this game, and a compass to each of them (also T, then 4) |
+| B | Rituals (keep still): call for a duel with anyone or friends only (1/2), or during a duel sense your opponent |
 | M | Music on or off |
 | H / P | Manual (abilities, keys, the games and scoring; also on the start screen) / pause (pause only works when playing alone) |
 
@@ -163,6 +164,18 @@ them in. The numbers live in the keep-up section at the top of `src/sim/sim.ts`.
 | Devil (red) | Press E for a sword or a bow (at random) and a 60 s quest to kill players: 40 Prestige per kill. The sword combo is a slash from the right (raised for 0.4 s: the telegraph), a quicker backhand from the left, then an overhead finisher with more reach; each strike lunges forward. The bow takes 1 s to draw, and its arrow flies in an arc under gravity, lobbed to come down at the distance of whoever is closest to your aim. Arrows can sail over heads and stop at trees, boulders and the ground |
 | Angel (gold) | Press E for a shield, 30% more speed and a 60 s quest to disarm the armed: 60 Prestige each, with a celebration. Tapping raises the shield over your front for 0.3 s (then 0.9 s before you can raise it again); holding keeps it up, but you walk at normal speed behind it. A sword that lands on it disarms its owner, and raising it right into someone armed disarms them too. A shield raised too early is down again when the blade lands |
 | Revival (cyan) | A ghost presses E to come back |
+
+### Duels
+
+A duel starts with a ritual instead of a totem: press **B** and keep still for 3 s (moving, attacking or being hit
+breaks it off). Rituals cost Sixth sense, paid when you start one: 3 for the duel ritual, 4 for the compass ritual. You then look for a duel. When someone else does too, wherever they are, both of you get a sword and a
+duel of 10 minutes. **Friends only** limits the match to your friends who also look for a duel. Whoever kills the other
+takes 150 Prestige from them, so a duel is zero sum (coins are not touched). The duel starts with a glimpse of where
+the opponent is. After that, the compass ritual (keep still for 2 s) shows them for only 3 s. Nobody wins when time
+runs out, or when a third player kills or disarms a duelist. Duelists wear a red headband. Who a friends-only seeker
+accepts stays on the host and is not sent to guests. Bots call for duels now and then, answer open calls, and only
+see their opponent within 60 m: further away they use the compass ritual like a human. The numbers live in the
+"rituals and duels" block at the top of `src/sim/sim.ts`.
 
 ### Finding totems
 

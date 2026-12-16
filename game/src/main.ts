@@ -318,6 +318,7 @@ function run(
   const hud = new Hud(sim, me, view, () => shop.isOpen);
   hud.onSeek = (kind) => input.queueSeek(kind);
   hud.onSenseFriends = (tags) => input.queueFriendSense(tags);
+  hud.onRitual = (kind, friends) => input.queueRitual(kind, friends);
   hud.onFound = (t) => {
     music.play('found');
     view.celebrateTotem(t);
@@ -365,6 +366,8 @@ function run(
         : e.type === 'pass' ? (mine ? 'catch' : close(e.at, 30) ? 'bounce' : null)
         : e.type === 'drop' ? (mine || close(e.at, 30) ? 'drop' : null)
         : e.type === 'buy' ? (byMe ? 'celebrate' : null)
+        : e.type === 'duel' ? (mine ? 'quest' : null)
+        : e.type === 'duelEnd' ? (byMe && e.kind === 'good' ? 'celebrate' : mine ? 'end' : null)
         : e.type === 'sling' ? (byMe || close(e.at, 20) ? 'sling' : null)
         : e.type === 'pigeon' ? (byMe ? 'pigeonHit' : close(e.at, 30) ? 'thud' : null)
         : e.type === 'flush' ? (close(e.at, 30) ? 'flap' : null)

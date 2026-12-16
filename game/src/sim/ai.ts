@@ -43,6 +43,18 @@ import { NavGrid } from './nav';
 import { SENSE_COST, SeekKind, WALK_SPEED, seekCost, sightRange, sprintSpeed } from './skills';
 import { COSMETICS } from './cosmetics';
 
+/** How keen each role is to call for a duel when it picks something new to do. */
+const DUEL_WISH: Record<Role, number> = { fighter: 0.1, guardian: 0.04, builder: 0.02 };
+/** The chance per think (5 a second) that a bot answers someone else's open call for a duel. */
+const DUEL_ANSWER: Record<Role, number> = { fighter: 0.015, guardian: 0.006, builder: 0.003 };
+/**
+ * In a duel, a bot only counts its opponent as seen this close (bots otherwise see
+ * anyone who does not sneak): further away it needs the compass ritual, like a human.
+ */
+const DUEL_SIGHT = 60;
+/** A bot goes looking where it last saw or sensed its opponent, for this long. */
+const DUEL_TRAIL_SECONDS = 25;
+
 /** A ghost bot visits a shop when it is roughly on the way to a revival totem: at most this many meters out of its way. */
 const SHOP_DETOUR = 30;
 /** And gives up on shopping after this long. */
@@ -207,6 +219,10 @@ export class BotBrain {
   crowd: (key: string, self: BotBrain) => number = () => 0;
   /** Whether someone plays keep-up at a field: a human there, or a bot that has it as its goal (set by the director). */
   playsAt: (q: Player, f: BallField) => boolean = (q, f) => dist(q.pos, f.arena.center) <= f.arena.radius + 4;
+  /** A ritual to start this tick (it then keeps still until the ritual is done). */
+  private ritualWanted: 'duel' | 'compass' | null = null;
+  /** Where it last saw or sensed its duel opponent. */
+  private foeTrail: { pos: Vec2; t: number } | null = null;
   /** Who it is after during a quest. */
   targetPlayer: number | null = null;
   /** Where it last saw or heard each other player (forgotten when the trail goes cold). */
@@ -267,10 +283,23 @@ export class BotBrain {
       this.thinkTimer = THINK_INTERVAL;
       this.perceive();
       this.checkStuck();
+      this.maybeAnswerDuel();
       this.retarget = true;
     }
     this.goalTimer -= dt;
 
+    if (this.ritualWanted || p.ritual) {
+      // Keep still for the ritual; if danger shows up meanwhile, give it up and carry on.
+      if (!this.alert) {
+        if (this.ritualWanted && this.sim.canRitual(p, this.ritualWanted)) input.ritual = this.ritualWanted;
+        this.ritualWanted = null;
+        if (input.ritual || p.ritual) {
+          p.input = input;
+          return;
+        }
+      }
+      this.ritualWanted = null;
+    }
     this.mode = this.chooseMode();
     if (this.mode !== 'ghost' && this.mode !== 'devil' && this.mode !== 'angel' && this.takeCover(input)) this.mode = 'hide';
     switch (this.mode) {
@@ -329,6 +358,7 @@ export class BotBrain {
     if (this.goalTimer <= 0 || !this.goalValid()) {
       this.goalTimer = GOAL_MAX_HOLD;
       this.goal = this.chooseGoal(true);
+      if (this.wantsDuel(DUEL_WISH[this.personality.role])) this.ritualWanted = 'duel';
       const want = this.wantSeek();
       if (want) {
         // Choose again once the spell shows the way.
@@ -984,9 +1014,55 @@ export class BotBrain {
     return best;
   }
 
-  private devil(input: PlayerInput) {
+  /** Whether to call for a duel now, with this chance: only when free, and not mid-hunt. */
+  private wantsDuel(chance: number): boolean {
+    const p = this.player;
+    if (p.ghost || p.quest || p.duelSeek || p.ritual || this.ritualWanted || this.sim.isHunting(p)) return false;
+    return this.rng.next() < chance;
+  }
+
+  /** Someone calls for a duel that anyone may answer: now and then, a bot answers. */
+  private maybeAnswerDuel() {
+    const p = this.player;
+    if (!this.sim.players.some((q) => q !== p && q.duelSeek && !q.duelSeek.friendsOnly)) return;
+    if (this.wantsDuel(DUEL_ANSWER[this.personality.role])) this.ritualWanted = 'duel';
+  }
+
+  /**
+   * A duel: only the opponent counts. Fight them when in sight; otherwise go where
+   * they were last seen or sensed, and when that trail is cold, keep still for the
+   * compass ritual to sense them again.
+   */
+  private duel(input: PlayerInput) {
     const sim = this.sim;
     const p = this.player;
+    const foe = sim.duelFoe(p);
+    if (!foe) return;
+    const inSight = sim.canSeePlayer(p, foe) && dist(p.pos, foe.pos) <= DUEL_SIGHT;
+    if (inSight || sim.duelCompass(p)) this.foeTrail = { pos: { ...foe.pos }, t: sim.time };
+    if (inSight) {
+      this.targetPlayer = foe.id;
+      this.engage(input, foe);
+      return;
+    }
+    const trail = this.foeTrail;
+    if (trail && sim.time - trail.t < DUEL_TRAIL_SECONDS && dist(p.pos, trail.pos) > 6) {
+      const d = dist(p.pos, trail.pos);
+      this.moveTo(input, trail.pos, d > 25 && p.stamina > 1.5);
+      return;
+    }
+    this.foeTrail = null;
+    // Lost them: sense them with the compass ritual, or gather flowers until the Sixth sense allows it.
+    if (sim.canRitual(p, 'compass')) this.ritualWanted = 'compass';
+    else this.gather(input);
+  }
+
+  private devil(input: PlayerInput) {
+    const p = this.player;
+    if (p.quest?.kind === 'duel') {
+      this.duel(input);
+      return;
+    }
     const victim = this.pickVictim();
     if (!victim) {
       // Nobody around: gather flowers meanwhile, where other players will come.
@@ -1000,6 +1076,13 @@ export class BotBrain {
       return;
     }
     this.search = null;
+    this.engage(input, q);
+  }
+
+  /** Fight a player in sight: with a sword up close, with a bow from a distance. */
+  private engage(input: PlayerInput, q: Player) {
+    const sim = this.sim;
+    const p = this.player;
     const d = dist(p.pos, q.pos);
     const toQ = heading(sub(q.pos, p.pos));
     const guarded = sim.isBlocking(q) && Math.abs(angleDiff(heading(sub(p.pos, q.pos)), q.facing)) < 1.3;

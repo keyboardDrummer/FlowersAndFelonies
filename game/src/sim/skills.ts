@@ -60,6 +60,10 @@ export const SENSE_COST = {
   revive: 4,
   /** Sensing whether your friends are in this game, and where. */
   friends: 3,
+  /** The duel ritual: calling for a duel. */
+  duel: 3,
+  /** The compass ritual: sensing your duel opponent, very briefly. */
+  compass: 4,
 };
 export const seekCost = (k: SeekKind) => (k === 'any' ? SENSE_COST.any : k === 'revive' ? SENSE_COST.revive : SENSE_COST.kind);
 /** How long the totem compass lasts. */
