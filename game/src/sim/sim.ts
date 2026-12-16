@@ -462,7 +462,7 @@ export interface Player {
    * Null: nothing yet, or a shield took it away. Everyone starts, and comes back to life, with nothing.
    */
   carried: Weapon | null;
-  /** What is in hand: what they carry, a duel's sword, a borrowed catapult, or nothing (a ghost). */
+  /** What is in hand: what they carry, a duel's sword (lent to the empty-handed), a borrowed catapult, or nothing (a ghost). */
   item: Item | null;
   quest: Quest | null;
   /** A ritual being performed: it completes at end, if the player keeps still until then. */
@@ -1485,8 +1485,8 @@ export class Sim {
 
   /**
    * Buys a weapon at a shack. You carry one thing: it takes the place of what you
-   * carry, and it is yours until you die. A duel's sword or a borrowed catapult stays
-   * in hand until handed back.
+   * carry, and it is yours until you die. A borrowed catapult, or the sword lent to
+   * someone empty-handed for a duel, stays in hand until handed back.
    */
   private arm(p: Player, id: Weapon) {
     if (!this.canArm(p, id)) return;
@@ -2155,7 +2155,8 @@ export class Sim {
     ] as const) {
       this.stopSeekingDuel(p);
       p.ritual = null;
-      p.item = 'sword';
+      // You duel with what you carry; a borrowed catapult goes back. Empty-handed, you are lent a sword.
+      p.item = p.carried ?? 'sword';
       // A first glimpse of where the opponent is; after that it takes the compass ritual.
       p.quest = { kind: 'duel', until, count: 0, foe: foe.id, compassUntil: this.time + DUEL_COMPASS_SECONDS };
       p.action = null;

@@ -16,6 +16,7 @@ import {
   emptyInput,
 } from '../src/sim/sim';
 import { SENSE_COST, senseMax } from '../src/sim/skills';
+import { WEAPON_SHACK_RANGE } from '../src/sim/weapons';
 import { World } from '../src/sim/world';
 
 const world = new World(7);
@@ -171,6 +172,47 @@ describe('duels', () => {
     expect(a.item).toBe(a.carried);
     expect(a.prestige).toBe(0);
     expect(b.prestige).toBe(0);
+  });
+
+  it('you duel with the weapon you carry, and still hold it afterwards; empty-handed, you are lent a sword', () => {
+    const { sim, a, b } = setup();
+    a.carried = a.item = 'longbow';
+    callDuel(sim, a);
+    callDuel(sim, b);
+    expect(a.quest?.kind).toBe('duel');
+    expect(a.item).toBe('longbow');
+    expect(b.item).toBe('sword');
+    expect(b.carried).toBeNull();
+    wait(sim, DUEL_SECONDS + 1);
+    expect(a.item).toBe('longbow');
+    expect(b.item).toBeNull();
+  });
+
+  it('a borrowed catapult goes back when the duel starts', () => {
+    const { sim, a, b } = setup();
+    a.carried = 'spear';
+    a.item = 'catapult';
+    callDuel(sim, a);
+    callDuel(sim, b);
+    expect(a.item).toBe('spear');
+  });
+
+  it('a weapon bought during a duel is the one you fight with', () => {
+    const { sim, a, b } = setup();
+    a.carried = a.item = 'sword';
+    callDuel(sim, a);
+    callDuel(sim, b);
+    a.pos = add(sim.shacks[0].pos, v(0, WEAPON_SHACK_RANGE - 1));
+    a.coins = 500;
+    press(sim, a, { arm: 'longbow' });
+    expect(a.item).toBe('longbow');
+    // Lent a sword, you keep it until the duel is over.
+    b.pos = add(sim.shacks[0].pos, v(0, WEAPON_SHACK_RANGE - 1));
+    b.coins = 500;
+    press(sim, b, { arm: 'spear' });
+    expect(b.item).toBe('sword');
+    wait(sim, DUEL_SECONDS + 1);
+    expect(b.item).toBe('spear');
   });
 
   it('when time runs out nobody wins', () => {
