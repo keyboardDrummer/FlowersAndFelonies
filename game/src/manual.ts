@@ -77,6 +77,8 @@ import {
   totemSightRange,
 } from './sim/skills';
 
+import { releaseNotesHtml } from './version';
+
 const r1 = (n: number) => (Math.round(n * 10) / 10).toString();
 const r2 = (n: number) => (Math.round(n * 100) / 100).toString();
 const pct = (f: number) => `${Math.round(f * 100)}%`;
@@ -411,6 +413,11 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>Dying costs time, not Prestige: the walk to a revival totem, and the rest of your quest. Only losing a duel costs Prestige.</li>
         <li>When a game you played in ends, a result card shows what you earned and who did best.</li>
       </ul>`,
+  },
+  {
+    id: 'version',
+    title: "What's new",
+    html: releaseNotesHtml,
   },
 ];
 
