@@ -168,7 +168,7 @@ them in. The numbers live in the keep-up section at the top of `src/sim/sim.ts`.
 ### Duels
 
 A duel starts with a ritual instead of a totem: press **B** and keep still for 3 s (moving, attacking or being hit
-breaks it off). You then look for a duel. When someone else does too, wherever they are, both of you get a sword and a
+breaks it off). Rituals cost Sixth sense, paid when you start one: 3 for the duel ritual, 4 for the compass ritual. You then look for a duel. When someone else does too, wherever they are, both of you get a sword and a
 duel of 10 minutes. **Friends only** limits the match to your friends who also look for a duel. Whoever kills the other
 takes 150 Prestige from them, so a duel is zero sum (coins are not touched). The duel starts with a glimpse of where
 the opponent is. After that, the compass ritual (keep still for 2 s) shows them for only 3 s. Nobody wins when time

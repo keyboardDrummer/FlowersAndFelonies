@@ -173,16 +173,19 @@ export class Hud {
     const me = this.me;
     const sim = this.sim;
     const state = me.quest?.kind === 'duel' ? 'duel' : me.quest ? 'quest' : me.duelSeek ? (me.duelSeek.friendsOnly ? 'seekF' : 'seek') : 'free';
-    const key = `${state}:${!!me.ritual}`;
+    const short = (kind: 'duel' | 'compass') => me.senseEnergy < SENSE_COST[kind];
+    const key = `${state}:${!!me.ritual}:${short('duel')}:${short('compass')}`;
     if (key === this.ritualMenuKey) return;
     this.ritualMenuKey = key;
-    const button = (n: string, kind: string, label: string, disabled = false) =>
-      `<button data-key="${n}" data-kind="${kind}"${disabled ? ' disabled' : ''}><kbd>${n}</kbd><span class="label">${label}</span></button>`;
+    const button = (n: string, kind: string, label: string, disabled = false, cost?: number) =>
+      `<button data-key="${n}" data-kind="${kind}"${disabled ? ' disabled' : ''}><kbd>${n}</kbd><span class="label">${label}</span>` +
+      (cost !== undefined ? `<span class="cost">${cost}</span>` : '') +
+      '</button>';
     let body = '';
     if (state === 'duel') {
       body =
-        button('1', 'compass', 'Sense your opponent', !sim.canRitual(me, 'compass')) +
-        `<p class="small">Keep still for a moment: a compass then points to your opponent for a few seconds.</p>`;
+        button('1', 'compass', 'Sense your opponent', !sim.canRitual(me, 'compass'), SENSE_COST.compass) +
+        `<p class="small">Keep still for a moment: a compass then points to your opponent for a few seconds. Rituals cost Sixth sense.</p>`;
     } else if (state === 'quest') {
       body = '<p class="note">Finish your quest first: you can only look for a duel without one.</p>';
     } else if (state === 'seek' || state === 'seekF') {
@@ -191,9 +194,9 @@ export class Hud {
         button('1', 'stop', 'Stop looking');
     } else {
       body =
-        button('1', 'duel', '<span class="duel">Duel</span> anyone') +
-        button('2', 'duelFriends', '<span class="duel">Duel</span> a friend <small>(friends only)</small>') +
-        `<p class="small">Keep still for a moment to call for a duel. When someone else calls too, you both get a sword: whoever kills the other takes ${DUEL_STAKE} Prestige from them.</p>`;
+        button('1', 'duel', '<span class="duel">Duel</span> anyone', short('duel'), SENSE_COST.duel) +
+        button('2', 'duelFriends', '<span class="duel">Duel</span> a friend <small>(friends only)</small>', short('duel'), SENSE_COST.duel) +
+        `<p class="small">Keep still for a moment to call for a duel (rituals cost Sixth sense). When someone else calls too, you both get a sword: whoever kills the other takes ${DUEL_STAKE} Prestige from them.</p>`;
     }
     this.ritualMenu.innerHTML = '<div class="title">Rituals <small><kbd>B</kbd> closes</small></div>' + body;
     for (const b of this.ritualMenu.querySelectorAll<HTMLButtonElement>('button')) {

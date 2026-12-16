@@ -1052,7 +1052,9 @@ export class BotBrain {
       return;
     }
     this.foeTrail = null;
+    // Lost them: sense them with the compass ritual, or gather flowers until the Sixth sense allows it.
     if (sim.canRitual(p, 'compass')) this.ritualWanted = 'compass';
+    else this.gather(input);
   }
 
   private devil(input: PlayerInput) {

@@ -15,6 +15,7 @@ import {
   SWORD_WINDUP,
   emptyInput,
 } from '../src/sim/sim';
+import { SENSE_COST, senseMax } from '../src/sim/skills';
 import { World } from '../src/sim/world';
 
 const world = new World(7);
@@ -91,6 +92,32 @@ describe('rituals', () => {
     expect(a.duelSeek).not.toBeNull();
     press(sim, a, { ritual: 'stop' });
     expect(a.duelSeek).toBeNull();
+  });
+
+  it('a ritual costs Sixth sense, paid up front, and needs enough of it', () => {
+    const { sim, a } = setup();
+    press(sim, a, { ritual: 'duel' });
+    expect(a.senseEnergy).toBeCloseTo(senseMax(a.skills) - SENSE_COST.duel, 1);
+    // Broken off: the Sixth sense is spent all the same.
+    press(sim, a, { move: v(1, 0) });
+    expect(a.ritual).toBeNull();
+    expect(a.senseEnergy).toBeLessThan(senseMax(a.skills) - SENSE_COST.duel + 0.1);
+    a.senseEnergy = SENSE_COST.duel - 0.5;
+    press(sim, a, { ritual: 'duel' });
+    expect(a.ritual).toBeNull();
+  });
+
+  it('the compass ritual costs Sixth sense too', () => {
+    const { sim, a, b } = setup();
+    callDuel(sim, a);
+    callDuel(sim, b);
+    a.senseEnergy = SENSE_COST.compass - 0.5;
+    press(sim, a, { ritual: 'compass' });
+    expect(a.ritual).toBeNull();
+    a.senseEnergy = SENSE_COST.compass + 1;
+    press(sim, a, { ritual: 'compass' });
+    expect(a.ritual?.kind).toBe('compass');
+    expect(a.senseEnergy).toBeCloseTo(1, 1);
   });
 
   it('the compass ritual only works during a duel', () => {

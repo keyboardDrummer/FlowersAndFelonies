@@ -264,7 +264,8 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>A shield stops arrows, but blocking an arrow does not disarm the archer.</li>
       </ul>
       <h4>Duel: one opponent, high stakes</h4>
-      <p>A duel needs no totem: it starts with a <b>ritual</b>. Press <kbd>B</kbd> and keep still for ${DUEL_RITUAL_SECONDS} s; moving,
+      <p>A duel needs no totem: it starts with a <b>ritual</b>. Rituals draw on your Sixth sense, like its spells: the cost is paid
+      when you start one, even if it is broken off. Press <kbd>B</kbd> (${SENSE_COST.duel}) and keep still for ${DUEL_RITUAL_SECONDS} s; moving,
       attacking, jumping or getting hit breaks it off, and everyone sees the red bar over your head while it lasts.</p>
       <ul>
         <li>After the ritual you look for a duel. As soon as someone else does too, wherever they are, you are matched and both get a
@@ -272,7 +273,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li><b>Friends only</b> (<kbd>B</kbd>, then <kbd>2</kbd>): you are only matched with one of your friends who looks for a duel too.</li>
         <li>Whoever kills the other takes <b>${DUEL_STAKE} Prestige</b> from them: the winner gains what the loser loses. Coins are
         not touched.</li>
-        <li>At the start you get a glimpse of where your opponent is. After that, the <b>compass ritual</b> (<kbd>B</kbd>, then <kbd>1</kbd>):
+        <li>At the start you get a glimpse of where your opponent is. After that, the <b>compass ritual</b> (<kbd>B</kbd>, then <kbd>1</kbd>, ${SENSE_COST.compass}):
         keep still for ${COMPASS_RITUAL_SECONDS} s, and a compass points to them for only ${DUEL_COMPASS_SECONDS} s.</li>
         <li>Nobody pays when time runs out, or when someone else kills or disarms one of you: the duel is over for both.</li>
         <li>Duelists wear a red headband.</li>

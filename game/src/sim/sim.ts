@@ -1636,7 +1636,7 @@ export class Sim {
 
   /** Whether a player can start this ritual now. */
   canRitual(p: Player, kind: RitualKind): boolean {
-    if (p.ghost || p.ritual) return false;
+    if (p.ghost || p.ritual || p.senseEnergy < SENSE_COST[kind]) return false;
     if (kind === 'duel') return !p.quest;
     return p.quest?.kind === 'duel' && !!this.duelFoe(p);
   }
@@ -1657,6 +1657,8 @@ export class Sim {
       return;
     }
     if (!this.canRitual(p, kind)) return;
+    // Rituals draw on Sixth sense, paid up front: one broken off is paid for all the same.
+    p.senseEnergy -= SENSE_COST[kind];
     const t = this.time;
     p.ritual = { kind, start: t, end: t + (kind === 'duel' ? DUEL_RITUAL_SECONDS : COMPASS_RITUAL_SECONDS) };
     p.pickTarget = null;
