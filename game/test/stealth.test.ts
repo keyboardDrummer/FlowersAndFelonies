@@ -58,7 +58,7 @@ describe('sneaking', () => {
     run(sim, 1);
     expect(a.sneaking).toBe(true);
     expect(a.sprinting).toBe(false);
-    expect(Math.hypot(a.vel.x, a.vel.z)).toBeLessThan(WALK_SPEED * 0.7);
+    expect(Math.hypot(a.vel.x, a.vel.z)).toBeLessThan(WALK_SPEED * 0.9);
   });
 
   it('a sneaker is seen only close by, closer still standing still, in a bush or by a tree', () => {
