@@ -436,9 +436,9 @@ describe('the map wraps around', () => {
 
 describe('AI players', () => {
   it('bots start hunts, join each other and pick flowers without a human playing', () => {
-    // Two games, since who happens to meet whom is a matter of chance.
+    // Three games, since who happens to meet whom is a matter of chance.
     const results: GameResult[] = [];
-    for (const seed of [5, 6]) {
+    for (const seed of [5, 6, 7]) {
       const sim = new Sim(world, seed);
       const ai = new AIDirector(sim, 11);
       const human = populate(sim, ai, { humanName: 'Remy', humanSkills: build, bots: 4 });

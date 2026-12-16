@@ -166,7 +166,7 @@ export const DUEL_STAKE = 150;
  * you better, and better still by a tree or inside a bush. Attacking gives you away.
  * These are the distances for a viewer with an average Sight (rank 4); see sightFactor.
  */
-export const SNEAK_SPEED = 0.55;
+export const SNEAK_SPEED = 0.8;
 export const SNEAK_SEEN_MOVING = 12;
 export const SNEAK_SEEN_STILL = 6;
 export const SNEAK_SEEN_TREE = 4;
