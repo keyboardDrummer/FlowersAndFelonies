@@ -2061,9 +2061,12 @@ export class Sim {
     if (this.time < r.end) return;
     p.ritual = null;
     if (r.kind === 'duel') {
-      const friendsOnly = this.duelFriends.has(p.id);
+      const friends = this.duelFriends.get(p.id);
+      const friendsOnly = !!friends;
       p.duelSeek = { friendsOnly, since: this.time };
-      this.log('ritual', `${p.name} looks for a duel${friendsOnly ? ' with a friend' : ''}`, 'info', [p.id], p.pos);
+      // A call to friends involves the friends in the game, so it stands out in their feed.
+      const called = friends ? this.players.filter((q) => q !== p && q.tag !== null && q.tag !== p.tag && friends.has(q.tag)).map((q) => q.id) : [];
+      this.log('ritual', `${p.name} looks for a duel${friendsOnly ? ' with a friend' : ''}`, 'info', [p.id, ...called], p.pos);
     } else if (p.quest?.kind === 'duel') {
       p.quest.compassUntil = this.time + DUEL_COMPASS_SECONDS;
       this.log('ritual', `${p.name} senses where their opponent is`, 'info', [p.id], p.pos);

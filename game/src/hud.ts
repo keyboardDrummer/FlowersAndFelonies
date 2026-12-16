@@ -339,6 +339,17 @@ export class Hud {
     if (me.duelSeek && !me.ritual) {
       compassRows.push(`<div class="none">Looking for a duel${me.duelSeek.friendsOnly ? ' with a friend' : ''}… <kbd>B</kbd> to stop</div>`);
     }
+    // A friend calls for a duel with a friend: tell you how to answer, for as long as they wait.
+    if (!me.duelSeek) {
+      for (const q of sim.players) {
+        if (q === me || !q.duelSeek?.friendsOnly || !q.tag || !this.friends.has(q.tag)) continue;
+        const nick = escapeHtml(this.friends.get(q.tag)?.name || q.name);
+        const how = me.quest ? 'finish your quest first, then' : me.ghost ? 'come back to life, then' : '';
+        compassRows.push(
+          `<div class="seek">${arrow(q.pos, FRIEND_COLOR)}<span><span class="duel">${nick} wants to duel a friend</span> · ${how} <kbd>B</kbd> → Duel a friend to answer</span></div>`,
+        );
+      }
+    }
     // Your friends in this game, each with a compass arrow.
     if (me.friendSense) {
       const found = sim.sensedFriends(me);
