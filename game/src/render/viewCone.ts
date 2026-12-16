@@ -1,14 +1,17 @@
 import * as THREE from 'three';
 
-/** How wide you can see, around where you look. Everything outside it is a void. */
-export const VIEW_CONE_ANGLE = Math.PI / 2;
+/**
+ * How wide you can see, around where you look: all but the 90 degrees right behind you,
+ * which is hidden in mist.
+ */
+export const VIEW_CONE_ANGLE = Math.PI * 1.5;
 /**
  * The cone starts this far behind the player, so the player's own body, shield and
  * weapon (which the camera behind them looks at) stay inside it.
  */
 export const VIEW_CONE_BACK = 1.2;
-/** Colour of the void outside the cone. */
-const VOID_COLOR = new THREE.Color(0x07060b);
+/** Colour of the mist outside the cone: a pale, slightly blue grey, close to the sky and the fog. */
+const VOID_COLOR = new THREE.Color(0xd3e2ec);
 
 /**
  * Whether a point is inside the view cone of a player at `apex` looking along `yaw`
@@ -27,7 +30,7 @@ export function inViewCone(apex: { x: number; z: number }, yaw: number, x: numbe
 
 /**
  * Draws the scene into an offscreen buffer, then copies it to the screen with
- * everything outside the player's view cone painted as a void. Works per pixel from
+ * the 90 degrees behind the player hidden in mist. Works per pixel from
  * the depth buffer, so it covers every kind of object, sky included.
  */
 export class ViewConePass {
@@ -79,8 +82,8 @@ export class ViewConePass {
           vec2 d = world.xz - apex;
           float len = length(d);
           float c = len < 1e-4 ? 1.0 : dot(d / len, forward);
-          // A soft edge of a couple of degrees, so it does not flicker along the border.
-          float inside = smoothstep(cosHalf - 0.02, cosHalf + 0.005, c);
+          // A soft edge of several degrees, so the mist drifts in rather than cutting off.
+          float inside = smoothstep(cosHalf - 0.1, cosHalf + 0.06, c);
           gl_FragColor = vec4(mix(voidColor, col.rgb, inside), 1.0);
           #include <colorspace_fragment>
         }`,

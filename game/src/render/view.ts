@@ -329,7 +329,7 @@ interface FlowerView {
 export class WorldView {
   readonly renderer: THREE.WebGLRenderer;
   readonly labels: CSS2DRenderer;
-  /** Paints everything outside your view cone as a void, so you cannot see behind you. */
+  /** Hides the 90 degrees right behind you in mist, so you cannot see behind you. */
   private readonly viewCone: ViewConePass;
   readonly scene = new THREE.Scene();
   readonly camera = new THREE.PerspectiveCamera(60, 1, 0.1, 600);
@@ -1547,7 +1547,7 @@ export class WorldView {
     this.placeCrosshair();
 
     // Name tags do not show through tree crowns and boulders, so they cannot give away who is hiding behind one,
-    // nor from the void outside your view cone.
+    // nor from the mist behind you.
     const tag = new THREE.Vector3();
     for (const p of sim.players) {
       if (p === me) continue;
