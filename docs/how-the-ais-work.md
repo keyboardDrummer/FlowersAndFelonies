@@ -1,0 +1,166 @@
+# World of Players: How the AIs work
+
+Last updated: 2026-12-16. The living version of this doc is the "How the AIs work" tab of the game design Claude Doc; this file is a snapshot. It describes the bots in `game/src/sim/ai.ts` and `game/src/sim/roster.ts`.
+
+## At a glance
+
+The AI players (bots) in the prototype play by exactly the same rules as a human: same speeds, stamina, skills and keys. They only press the buttons a keyboard could press, and they only know what their own eyes, ears and Sixth sense tell them. Nothing in the world is scripted for them. This page describes their behaviour as of the prototype on main (December 2026), so you can understand a game without playing it.
+
+- **Same body.** Each bot has a skill build (Sight, Sixth sense, Running) from the same 12-point budget as the human. A bot with poor Sight really does miss hidden flowers.
+- **Limited knowledge.** A bot knows a flower only once it sees or senses it, and a totem only once it has seen it or found it with the finding spell. It knows other players only from sight and sound.
+- **Hearing.** Bots hear noise within a range: a sword swing or startled pigeons from 25 m, a shot 20 m, trampling 12 m, picking a flower 8 m. A noise tells them where someone was, even someone sneaking.
+- **Memory.** A bot remembers where it last saw or heard each player for 25 seconds, then forgets.
+- **Thinking rate.** A bot looks around and reconsiders about 5 times a second. It steers every frame. Thinking is spread out, so 100 bots never all plan in the same frame.
+- **Imperfect.** Bots misjudge where a ball lands, aim with a small random error, and get one dice roll per incoming attack to raise a shield in time.
+
+One director runs every bot. Twice a second it counts how many players are at or heading for each place, so bots can avoid crowds.
+
+## Choosing what to do
+
+What a bot holds decides most of its behaviour. Only an empty-handed bot weighs its options, and it picks the cheapest one.
+
+A bot checks these in order and does the first that applies (about 5 times a second; a bot holding a shield also blocks attacks, whatever else it does):
+
+1. **Is it a ghost?** Maybe shops on the way, then heads to a revival totem.
+2. **Holding a sword or bow?** Devil: chases the best victim, or searches where it lost them.
+3. **Holding a shield?** Angel: walks into the nearest armed player behind its shield.
+4. **Sees a devil within 22 m?** Hider: rolls its caution once, then may sneak into a bush.
+5. **Holding a catapult?** Pigeon shooter: picks a pigeon, finds a clear shot, aims ahead of it.
+6. **Otherwise: choose the cheapest goal** of flower hunt, pigeon shoot, keep-up field, or devil or angel totem.
+   - cost = (distance + 5 m) ÷ how much its role likes it
+   - × more for every player already there or on the way
+   - × a random whim between 0.55 and 1.8
+
+   It keeps the chosen goal until that is done or gone, for at most 60 s.
+
+The cost makes a bot go for what earns Prestige closest by. Its role makes favourite activities count as closer (see Roles and personality). Each other player at or heading for a place makes it costlier, so bots spread out: +30% each at a hunt or shoot, +100% each at a totem, because only one player gets a totem's quest. The random whim also keeps them from all flocking to the same place. A few adjustments apply on top:
+
+- A hunt or shoot with 3 or fewer flowers or pigeons left costs double.
+- An empty keep-up field costs triple, because the game needs company.
+- An angel totem is less attractive while nobody is armed.
+- The bot's current goal gets a discount (0.4 to 0.8), so it does not switch on a whim.
+- Before choosing, a bot that knows no totem it would like may cast the finding spell, then chooses again once the spell shows the way.
+
+## Roles and personality
+
+Every bot has one of three roles. A role does not forbid anything: it makes the bot's favourite kind of activity count as closer than it is. The numbers below divide the distance, so 2.6 means a devil totem 26 m away feels like 10 m to a fighter.
+
+| Role | Flower hunt | Pigeon shoot | Keep-up | Devil totem | Angel totem | Hides from devils |
+| --- | --- | --- | --- | --- | --- | --- |
+| Builder | 1.4 | 1.1 | 0.9 | 1.3 | 0.9 | 70% of the time |
+| Fighter | 1.0 | 1.3 | 0.5 | 2.6 | 0.8 | 25% |
+| Guardian | 1.0 | 1.1 | 1.1 | 1.1 | 1.8 | 40% |
+
+On top of the role, a bot has three traits:
+
+- **Reflex** (0.5 to 0.85, default 0.7): the chance to raise a shield in time against a sword swing. Against arrows it is 15% lower. Quick reflexes also mean a keep-up jump with a little more time to spare.
+- **Careless** (about 15% of bots): sprints close to flowers and tramples some, guesses keep-up landings worse, and passes less accurately.
+- **Caution**: the chance to hide when it spots someone armed, set by role (last column above).
+
+The first six bots are hand-made characters. The rest are generated, cycling builder, fighter, guardian, with a skill build that leans toward what the role needs: builders toward Sight and Sixth sense, fighters and guardians toward Running.
+
+| Bot | Role | Sight | Sixth sense | Running | Character |
+| --- | --- | --- | --- | --- | --- |
+| Bram | Guardian | 5 | 2 | 5 | Steady all-rounder, reflex 0.75 |
+| Ilse | Fighter | 2 | 2 | 8 | Very fast |
+| Joost | Guardian | 3 | 7 | 2 | Sixth-sense specialist, reflex 0.85 |
+| Noor | Builder | 7 | 3 | 2 | Sharp eyes, slow legs |
+| Fenna | Builder | 5 | 5 | 2 | Careful flower searcher |
+| Tijs | Fighter | 3 | 2 | 7 | Careless, reflex 0.5, sprints over flowers |
+
+## Behaviour in each game
+
+### Flower hunt
+
+A bot heading for a free hunt spot walks to the flower totem in its middle and starts the hunt. It joins a running hunt the same way, including one a human started.
+
+1. **Pick a flower.** Of the flowers it knows, it takes the nearest one. A flower someone else is already picking counts as 30 m further away, and one with another player standing within 3 m counts 8 m further. Its current target gets a 2 m bonus, so it does not dither between two flowers.
+2. **Walk, then pick.** It sprints when far away, but walks the last 7 m so it does not trample anything. A careless bot only slows down at 2.5 m. In range, it holds E to pick.
+3. **Search when it knows no flower.** It uses the Sixth sense (Q) if the bar is full enough, and otherwise explores. The hunt area is cut into 6 m cells. A cell counts as explored once the bot has been within 60% of its Sight range. It walks to the nearest unexplored cell, with a little randomness, and starts over once all cells are explored.
+
+### Pigeon shoot
+
+The bot walks to the pigeon totem to start a shoot or borrow a catapult. It walks the last stretch, because sprinting near a shoot flushes the pigeons.
+
+- **Choosing a pigeon.** It prefers a visible pigeon about 10 m away and sitting still. A bird in flight is a worse choice, and one more than 18 m off is almost never chosen. A pigeon someone with a catapult is closer to counts 4 m worse.
+- **Finding a place to shoot from.** For a perched pigeon it tests 24 spots on rings 9 m and 12 m around the tree, and walks to the nearest one with open ground and no trunk in the way. If there is none, it ignores that pigeon for 8 seconds.
+- **Aiming.** It aims where the pigeon will be when the stone arrives, plus a fresh random error each shot. The error is smaller for a sitting bird than a flying one.
+- **No pigeon in sight.** It walks among the shoot's trees, stopping 8 m short of each so it does not flush what sits there.
+
+### Keep-up
+
+Keep-up needs company. An empty field with no ball counts as three times further away, and a bot alone at a field for 8 seconds gives up and leaves.
+
+- **Who goes for which ball.** Balls are shared out the same way for every bot: the ball coming down first goes to the nearest bot, the next ball to the nearest remaining bot. With more than two bots, a bot without a ball races another for one it can reach in time, half the time. Bots never wait for a human.
+- **Judging the landing.** A bot guesses the landing spot with an error of up to 1.6 m, less with good Sight and more when careless. The guess improves as the ball drops, down to 60% of the error. A ball just tossed by the post is easy to judge. A bad guess misses the ball.
+- **Jumping.** It jumps at about the last moment that still meets the ball, so it touches it low. A human who jumps earlier meets the ball higher and steals the catch.
+- **Passing.** It faces a teammate about one pass away from where it will catch, with a small error.
+- **Serving.** The bot nearest the post with no ball to chase fetches a new one, until there is one ball for every two players.
+- **Without a ball.** It stands about a pass away from where the nearest ball will be caught, or waits on a ring around the post.
+
+## Devils, angels and ghosts
+
+A devil totem's quest gives a sword or a bow for hunting players. An angel totem's quest gives a shield for disarming them. Anyone hit by a weapon becomes a ghost until they reach a revival totem.
+
+### Finding totems
+
+A bot only goes for a totem it has found. When it knows no totem it would like, it casts the finding spell (T): a fighter looks for a devil totem, a guardian for an angel totem once someone is armed, and a builder for any totem, half of the time. It does not cast the spell during a flower hunt, because there the Sixth sense is for flowers.
+
+### Devil bots: hunting players
+
+1. **Choose a victim.** It scores every player it can see, or saw or heard recently, by distance. A lost trail counts 8 m further, plus 1.5 m for every second since. A shield holder counts 25 m further (they can disarm), a just-revived player 30 m further, and players over 80 m away are ignored. Its current victim gets a 6 m bonus.
+2. **Sword.** It runs in and swings in range. It never swings at a raised shield facing it: it backs off and waits for the shield to drop.
+3. **Bow.** It keeps a 7 to 20 m distance with a clear line, steps sideways while drawing, and leads the target by its speed. It holds fire against a raised shield.
+4. **Nobody around.** It gathers flowers at the best hunt spot, where players will come.
+
+### Searching for a sneaker
+
+When its victim slips out of sight, a devil searches from the last place it saw or heard them. Every spot it walks past counts as checked. It picks the next spot to check by weighing:
+
+- the spot where the victim vanished (checked first),
+- points ahead along the way they were moving,
+- bushes and the near side of tree trunks, the places a sneaker hides,
+- a ring of open ground for someone standing still in the open.
+
+The search covers the distance a sneaker could have crept since, up to 26 m. Closer spots, spots ahead of the victim's direction, and good cover come first, with a little randomness so not every devil searches in the same order. When every spot is checked, the trail is cold and the devil forgets that player.
+
+### Unarmed bots: hiding
+
+An unarmed bot that sees someone armed within 22 m rolls once per devil quest whether to hide, using its caution (builders 70%, guardians 40%, fighters 25%). If it hides, it sneaks to the nearest bush away from the threat. If there is none, it goes behind a tree, or else just away. It stays still until the devil is 32 m away or out of sight for 6 seconds. If the devil walks openly (not sneaking) within 3.5 m, the bot gives up hiding and sprints away for 3 seconds.
+
+### Angel bots: disarming
+
+An angel bot goes after the nearest armed player it can see, or saw in the last 10 seconds, within 90 m. Within 4 m it raises the shield and walks into them behind it, which disarms them on contact. With nobody armed around, it gathers flowers and keeps watch.
+
+Anyone holding a shield also defends automatically. For each sword swing aimed at it, it rolls its reflex once. On a success it raises the shield just before the blade lands. Arrows get the same treatment within 9 m.
+
+### Duel bots: one opponent
+
+A duel starts with a ritual instead of a totem: the player keeps still for 3 seconds and is then matched with anyone else looking for a duel. Both get a sword for 10 minutes, and the winner takes 150 Prestige from the loser.
+
+- **Calling for a duel.** Each time a free bot picks a new goal, it may also call for a duel: fighters 10% of the time, guardians 4%, builders 2%. It never calls while on a quest, as a ghost, or in the middle of a flower hunt.
+- **Answering.** While someone has an open call (not friends-only), a free bot answers now and then. Per second that is about 7% for a fighter, 3% for a guardian and 1.5% for a builder.
+- **Keeping still.** During a ritual the bot stands still and does nothing else. If it spots someone armed nearby, it breaks the ritual off and carries on as usual.
+- **Fighting.** In a duel only the opponent counts. A bot fights them like a devil with a sword when they are within 60 m and in sight. Otherwise it walks to where it last saw or sensed them, for up to 25 seconds. When that trail is cold, it keeps still for the compass ritual to sense them again, or gathers flowers until its Sixth sense allows the ritual.
+
+### Ghost bots: shopping and reviving
+
+- **Shopping.** Once per death, a ghost with coins goes to the nearest shop if the detour on the way to a revival totem is at most 30 m. It buys a random affordable item it does not own, preferring an empty clothing slot, and gives up after 20 seconds.
+- **Reviving.** It picks a known revival totem at random, weighted toward near ones (1 / distance²) and away from totems other ghosts already head for. If it knows none, or only ones over 40 m away, it senses the way with Q. Meanwhile it roams 30 to 60 m at a time.
+
+## Moving around the world
+
+Bots cross the landscape with a path finder on a 1 m grid. It avoids boulders, trees and streams, uses bridges, and wraps around the map edge like the world does. Steep ground costs more, so paths go around a hill rather than over it.
+
+- **Short and clear: straight.** Within 8 m and with a clear line, a bot walks straight at its target. Otherwise it follows a planned path, which it replans every 5 seconds or when the target moves more than 2.5 m. It skips ahead along the path whenever it can see a later point.
+- **Dodging.** While walking, it steers around tree trunks, game totems and markers in the next 3.5 m.
+- **Getting unstuck.** If it tries to move but has moved less than 15 cm for 0.8 seconds, it steps 3 m in a random direction and then replans.
+- **Sprinting.** It sprints on long stretches when it has stamina to spare, and keeps a sprint going for at least 0.35 seconds so its speed does not flicker. It saves enough stamina for a keep-up jump.
+
+## Where bots come from
+
+- **Solo game.** The start screen offers up to 100 bots. They start at random places on dry land across the map. Bigger crowds get more revival totems (5, plus 1 per 8 bots) and more shops (1 more per 30 bots).
+- **Public game.** A public game always holds 40 players. Bots fill the places humans do not take: each human who joins replaces one bot, and each human who leaves brings one back.
+- **Which bot leaves.** The one furthest from any human, preferring bots that are not in a game or on a quest.
+- **Where a new bot appears.** Of six random spots, the one furthest from any human, so nobody sees it pop up.
+- **Host changes.** The bots run on the hosting player's computer. When the host leaves and another player takes over, the bots carry on with the same personalities. A bot whose personality was lost gets a role by its player number and a reflex of 0.7.

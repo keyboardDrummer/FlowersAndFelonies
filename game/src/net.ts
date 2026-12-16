@@ -586,6 +586,8 @@ export class Host {
   }
 }
 
+const RITUAL_INPUTS: string[] = ['duel', 'compass', 'stop'];
+
 function sanitizeInput(prev: PlayerInput, i: PlayerInput): PlayerInput {
   const num = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) ? x : 0);
   // Sense, seek, use and jump are one-shot: keep them set until the game has used them.
@@ -601,7 +603,12 @@ function sanitizeInput(prev: PlayerInput, i: PlayerInput): PlayerInput {
     ...(prev.senseFriends || Array.isArray(i?.senseFriends)
       ? { senseFriends: prev.senseFriends ?? (i.senseFriends as unknown[]).filter(isTag).slice(0, MAX_FRIENDS) }
       : {}),
-    hold: !!i?.hold,
+    ...(prev.ritual || RITUAL_INPUTS.includes(i?.ritual as string)
+      ? { ritual: prev.ritual ?? (i.ritual as PlayerInput['ritual']) }
+      : {}),
+    ...(prev.duelFriends || (Array.isArray(i?.duelFriends) && !prev.ritual)
+      ? { duelFriends: prev.duelFriends ?? (i.duelFriends as unknown[]).filter(isTag).slice(0, MAX_FRIENDS) }
+      : {}),
     buy: prev.buy ?? (typeof i?.buy === 'string' ? i.buy : undefined),
     wear: prev.wear ?? (typeof i?.wear === 'string' ? i.wear : undefined),
     ...(typeof i?.aim === 'number' && Number.isFinite(i.aim) ? { aim: i.aim } : {}),
@@ -915,7 +922,7 @@ export class InputPump {
   push(i: PlayerInput, step: number) {
     const p = this.pending;
     this.pending = p
-      ? { ...i, sense: p.sense || i.sense, use: p.use || i.use, jump: p.jump || i.jump, seek: i.seek ?? p.seek, senseFriends: i.senseFriends ?? p.senseFriends, buy: i.buy ?? p.buy, wear: i.wear ?? p.wear }
+      ? { ...i, sense: p.sense || i.sense, use: p.use || i.use, jump: p.jump || i.jump, seek: i.seek ?? p.seek, senseFriends: i.senseFriends ?? p.senseFriends, ritual: i.ritual ?? p.ritual, duelFriends: i.ritual ? i.duelFriends : p.duelFriends, buy: i.buy ?? p.buy, wear: i.wear ?? p.wear }
       : i;
     this.timer -= step;
     if (this.timer <= 0) {

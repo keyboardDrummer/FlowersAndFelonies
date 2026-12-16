@@ -89,12 +89,13 @@ PeerJS relays connections through its public TURN servers when two browsers cann
 | Mouse | Look around: click to lock the mouse, or drag. Wheel zooms |
 | Shift | Sprint (Running skill), costs stamina |
 | Space | Jump, about a meter high; costs a little stamina. On a keep-up field, the only way to touch a ball |
-| E (hold) | Start a hunt or shoot at its totem, or borrow a catapult there; get a ball at a keep-up post; take a totem's quest; revive as a ghost; pick a flower; open or close a shop as a ghost |
-| F or click | Attack (sword or bow), sling a stone (catapult) or raise the shield, toward where the camera looks; hold to keep the shield up |
+| E (hold) | Start a hunt or shoot at its totem, or borrow a catapult there; get a ball at a keep-up post; take a totem's quest; revive as a ghost (or take revenge at a devil totem); pick a flower; open or close a shop as a ghost |
+| F or click | Attack (sword or bow) or sling a stone (catapult), toward where the camera looks |
 | Mouse up, or R / V | Look up (and down). Past level the camera stops sinking and tilts up, so you can aim up into the trees |
-| Q | Sixth sense: a light beam marks the nearest flower. As a ghost: sense the way to a revival totem |
-| T | Totem finding spell: pick any totem (cheaper) or a devil or angel totem (1/2/3), and a compass leads you to the nearest one for a while |
+| Q | Sixth sense: a light beam marks the nearest flower. On a revenge: a compass to your killer. As a ghost: sense the way to a revival totem |
+| T | Totem finding spell: pick any totem (cheaper) or a devil or angel totem (1/2/3), and a compass leads you to the nearest one for a while. As a ghost who can take revenge: the way to a devil totem |
 | G | Sense your friends: whether they are in this game, and a compass to each of them (also T, then 4) |
+| B | Rituals (keep still): call for a duel with anyone or friends only (1/2), or during a duel sense your opponent |
 | M | Music on or off |
 | H / P | Manual (abilities, keys, the games and scoring; also on the start screen) / pause (pause only works when playing alone) |
 
@@ -158,11 +159,38 @@ them in. The numbers live in the keep-up section at the top of `src/sim/sim.ts`.
 
 ## Totems and fights
 
+Everyone carries a weapon, a sword or a bow (every other player gets each), from the start and again after every
+revival. Anyone can kill anyone, but a kill only pays during a quest that rewards it. The sword combo is a slash from the right (raised for 0.4 s: the telegraph), a quicker backhand from the left, then an overhead finisher with more reach; each strike lunges forward. The bow takes 1 s to draw, and its arrow flies in an arc under gravity, lobbed to come down at the distance of whoever is closest to your aim. Arrows can sail over heads and stop at trees, boulders and the ground. A borrowed catapult takes the weapon's place until it goes back.
+
 | Totem | What it does |
 | --- | --- |
-| Devil (red) | Press E for a sword or a bow (at random) and a 60 s quest to kill players: 40 Prestige per kill. The sword combo is a slash from the right (raised for 0.4 s: the telegraph), a quicker backhand from the left, then an overhead finisher with more reach; each strike lunges forward. The bow takes 1 s to draw, and its arrow flies in an arc under gravity, lobbed to come down at the distance of whoever is closest to your aim. Arrows can sail over heads and stop at trees, boulders and the ground |
-| Angel (gold) | Press E for a shield, 30% more speed and a 60 s quest to disarm the armed: 60 Prestige each, with a celebration. Tapping raises the shield over your front for 0.3 s (then 0.9 s before you can raise it again); holding keeps it up, but you walk at normal speed behind it. A sword that lands on it disarms its owner, and raising it right into someone armed disarms them too. A shield raised too early is down again when the blade lands |
+| Devil (red) | Press E for a 60 s quest in which every kill pays 40 Prestige. Devils wear little red horns. A ghost who can take revenge comes back to life here instead (see Revenge) |
+| Angel (gold) | Press E for a 60 s quest in which every devil you kill pays 60 Prestige. Angels wear a halo |
 | Revival (cyan) | A ghost presses E to come back. It has a few charges (the orbs circling it) and moves elsewhere when they run out |
+
+### Revenge
+
+Revenge is only reachable from the ghost world. Whoever kills you, a ghost can go to a devil totem instead of a
+revival totem (T senses the way, for 8) and press E there: it comes back to life with a 5 minute revenge quest on
+its killer, with a first 8 s glimpse of where they are. After that, Q (Sixth sense, 4) shows a compass to the
+killer for 8 s. Killing the killer pays 250 Prestige; nobody else counts. The killer gets no revenge for that
+kill (a later kill is a fresh one). The chance is gone when the ghost comes back at a revival totem, or when the
+killer leaves; losing a duel gives none, since both agreed to it. Avengers wear the red headband, like duelists.
+Bots take revenge too: a ghost bot rolls once per death whether it wants it (fighters most), then heads for a devil
+totem it knows or senses the way to one, and on the revenge only goes after its killer, sensing them when the trail
+goes cold. The numbers live in the "revenge" block at the top of `src/sim/sim.ts`.
+
+### Duels
+
+A duel starts with a ritual instead of a totem: press **B** and keep still for 3 s (moving, attacking or being hit
+breaks it off). Rituals cost Sixth sense, paid when you start one: 3 for the duel ritual, 4 for the compass ritual. You then look for a duel. When someone else does too, wherever they are, both of you get a sword and a
+duel of 10 minutes. **Friends only** limits the match to your friends who also look for a duel. Whoever kills the other
+takes 150 Prestige from them, so a duel is zero sum (coins are not touched). The duel starts with a glimpse of where
+the opponent is. After that, the compass ritual (keep still for 2 s) shows them for only 3 s. Nobody wins when time
+runs out, or when a third player kills a duelist. Duelists wear a red headband. Who a friends-only seeker
+accepts stays on the host and is not sent to guests. Bots call for duels now and then, answer open calls, and only
+see their opponent within 60 m: further away they use the compass ritual like a human. The numbers live in the
+"rituals and duels" block at the top of `src/sim/sim.ts`.
 
 ### Finding totems
 
@@ -186,7 +214,7 @@ their code, and sensing sends the tags of your friends. So seeing a player in a 
 you need the code they gave you. Clearing the site's data makes a new code. See `src/friends.ts`.
 
 A devil or angel totem moves somewhere else when its quest is taken and returns 15 s later. Quests end when the
-time runs out, or when you are disarmed or killed. The numbers live at the top of `src/sim/sim.ts`.
+time runs out, or when you are killed. The numbers live at the top of `src/sim/sim.ts`.
 
 ### Revival totems and their charges
 
@@ -230,11 +258,11 @@ for a devil totem, a **guardian** for an angel totem, and a **builder** for flow
 the map for it when something else is much nearer. Bots in a hunt stick with it until it is nearly picked clean.
 
 Bram (guardian) is a steady all-rounder, Ilse (fighter) is a fast runner, Joost (guardian) relies on Sixth sense
-and has quick shield reflexes, Noor (builder) has sharp eyes and slow legs, Fenna (builder) is a careful searcher,
+and has quick reflexes, Noor (builder) has sharp eyes and slow legs, Fenna (builder) is a careful searcher,
 and Tijs (fighter) is a careless sprinter who tramples flowers. With a sword they close in and swing, with a bow
-they keep their distance and lead their shots, with a shield they go after armed players, closing the last few meters behind a raised shield; with nobody to fight they
-gather flowers meanwhile. Their blocks are not perfect: each attack gets one roll against their reflexes. As
-ghosts they head for a revival totem they know, sensing the way when they know none nearby. A fighter casts the finding spell for a devil totem, a guardian for an angel totem once someone is armed, and a builder now and then for any.
+they keep their distance and lead their shots, on an angel's quest they go after devils; with nobody to fight they
+gather flowers meanwhile. Without a quest they fight nobody, and may hide from a devil or an avenger out for them. As
+ghosts they head for a revival totem they know, sensing the way when they know none nearby, or come back for revenge (see Revenge). A fighter casts the finding spell for a devil totem, a guardian for an angel totem once there are devils, and a builder now and then for any.
 
 The number of AI players is chosen on the start screen, up to 100. Bigger crowds get more hunt spots and
 totems, and bots prefer quiet places: every other player at or headed for a spot makes it count as further

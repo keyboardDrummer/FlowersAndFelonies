@@ -9,7 +9,12 @@ import {
   PRESTIGE_PER_FLYING_PIGEON,
   PRESTIGE_PER_PASS,
   PRESTIGE_PER_PIGEON,
+  DUEL_STAKE,
+  PRESTIGE_PER_DEVIL,
+  PRESTIGE_PER_KILL,
+  REVENGE_REWARD,
   Player,
+  PlayerInput,
   ShootGame,
   Sim,
   Totem,
@@ -35,6 +40,8 @@ const SEEK_CHOICES: { kind: SeekKind; key: string; label: string }[] = [
   { kind: 'devil', key: '2', label: '<span class="devil">Devil</span> totem' },
   { kind: 'angel', key: '3', label: '<span class="angel">Angel</span> totem' },
 ];
+/** Your duel opponent or your killer, on the compass and the map. */
+const FOE_COLOR = '#ff4f6a';
 /** Your friends, on the compass and the map. */
 const FRIEND_COLOR = '#5cf28a';
 const SHOOT_FREE = '#6ab7ff';
@@ -60,11 +67,17 @@ export class Hud {
   private stealth = $('stealth');
   private stealthHtml = '';
   private coinsHtml = '';
-  private senseGhost: boolean | null = null;
+  private senseKey = '';
   private compass = $('compass');
   private compassHtml = '';
   private seekMenu = $('seek-menu');
   private seekMenuOpen = false;
+  private ritualMenu = $('ritual-menu');
+  private ritualMenuOpen = false;
+  /** What the ritual menu offers now; it is drawn again when this changes. */
+  private ritualMenuKey = '';
+  /** Perform a ritual, or stop looking for a duel (wired to the input by the game loop). */
+  onRitual: (kind: NonNullable<PlayerInput['ritual']>, friends?: string[]) => void = () => {};
   private found = $('found');
   private foundTimer = 0;
   /** The totems you found: only these are on your map. */
@@ -104,8 +117,9 @@ export class Hud {
       if (e.target instanceof HTMLInputElement) return;
       if (e.code === 'KeyX') this.closeResult();
       if (e.code === 'KeyT') {
-        // A ghost has only one thing to look for.
-        if (this.me.ghost) this.onSeek('revive');
+        this.setRitualMenu(false);
+        // A ghost looks for a way back: a devil totem if it can take revenge, otherwise a revival totem.
+        if (this.me.ghost) this.onSeek(this.sim.canTakeRevenge(this.me) ? 'devil' : 'revive');
         else this.setSeekMenu(!this.seekMenuOpen);
       }
       if (this.seekMenuOpen) {
@@ -115,6 +129,15 @@ export class Hud {
         if (e.code === 'Digit4' || e.code === 'Numpad4') this.senseFriends();
       }
       if (e.code === 'KeyG') this.senseFriends();
+      if (e.code === 'KeyB') {
+        this.setSeekMenu(false);
+        this.setRitualMenu(!this.ritualMenuOpen);
+      } else if (this.ritualMenuOpen) {
+        if (e.code === 'Escape') this.setRitualMenu(false);
+        const n = /^(?:Digit|Numpad)([1-9])$/.exec(e.code)?.[1];
+        const b = n ? this.ritualMenu.querySelector<HTMLButtonElement>(`button[data-key="${n}"]`) : null;
+        if (b && !b.disabled) b.click();
+      }
       if (e.code === 'Tab') {
         e.preventDefault(); // hold Tab for the whole map; the browser would move focus
         this.setBigMap(true);
@@ -140,6 +163,61 @@ export class Hud {
   private setSeekMenu(open: boolean) {
     this.seekMenuOpen = open && !this.me.ghost;
     this.seekMenu.style.display = this.seekMenuOpen ? 'block' : 'none';
+  }
+
+  private setRitualMenu(open: boolean) {
+    this.ritualMenuOpen = open && !this.me.ghost;
+    this.ritualMenu.style.display = this.ritualMenuOpen ? 'block' : 'none';
+    if (this.ritualMenuOpen) this.drawRitualMenu();
+  }
+
+  /** The ritual menu (B): what you can do depends on whether you look for a duel, fight one, or neither. */
+  private drawRitualMenu() {
+    const me = this.me;
+    const sim = this.sim;
+    const state = me.quest?.kind === 'duel' ? 'duel' : me.quest ? 'quest' : me.duelSeek ? (me.duelSeek.friendsOnly ? 'seekF' : 'seek') : 'free';
+    const short = (kind: 'duel' | 'compass') => me.senseEnergy < SENSE_COST[kind];
+    const key = `${state}:${!!me.ritual}:${short('duel')}:${short('compass')}`;
+    if (key === this.ritualMenuKey) return;
+    this.ritualMenuKey = key;
+    const button = (n: string, kind: string, label: string, disabled = false, cost?: number) =>
+      `<button data-key="${n}" data-kind="${kind}"${disabled ? ' disabled' : ''}><kbd>${n}</kbd><span class="label">${label}</span>` +
+      (cost !== undefined ? `<span class="cost">${cost}</span>` : '') +
+      '</button>';
+    let body = '';
+    if (state === 'duel') {
+      body =
+        button('1', 'compass', 'Sense your opponent', !sim.canRitual(me, 'compass'), SENSE_COST.compass) +
+        `<p class="small">Keep still for a moment: a compass then points to your opponent for a few seconds. Rituals cost Sixth sense.</p>`;
+    } else if (state === 'quest') {
+      body = '<p class="note">Finish your quest first: you can only look for a duel without one.</p>';
+    } else if (state === 'seek' || state === 'seekF') {
+      body =
+        `<p class="note">You are looking for a duel${state === 'seekF' ? ' with a friend' : ''}. You are matched with the next player who looks too.</p>` +
+        button('1', 'stop', 'Stop looking');
+    } else {
+      body =
+        button('1', 'duel', '<span class="duel">Duel</span> anyone', short('duel'), SENSE_COST.duel) +
+        button('2', 'duelFriends', '<span class="duel">Duel</span> a friend <small>(friends only)</small>', short('duel'), SENSE_COST.duel) +
+        `<p class="small">Keep still for a moment to call for a duel (rituals cost Sixth sense). When someone else calls too, you both get a sword: whoever kills the other takes ${DUEL_STAKE} Prestige from them.</p>`;
+    }
+    this.ritualMenu.innerHTML = '<div class="title">Rituals <small><kbd>B</kbd> closes</small></div>' + body;
+    for (const b of this.ritualMenu.querySelectorAll<HTMLButtonElement>('button')) {
+      b.addEventListener('click', () => this.chooseRitual(b.dataset.kind!));
+    }
+  }
+
+  private chooseRitual(kind: string) {
+    if (kind === 'duelFriends') {
+      const tags = [...friendsByTag().keys()];
+      if (!tags.length) {
+        this.friendNote = { html: 'You have no friends to duel yet: add their friend codes on the start screen', until: performance.now() / 1000 + 5 };
+        this.setRitualMenu(false);
+        return;
+      }
+      this.onRitual('duel', tags);
+    } else this.onRitual(kind as 'duel' | 'compass' | 'stop');
+    this.setRitualMenu(false);
   }
 
   /** Sense whether your friends are in this game, and where (G, or 4 on the totem finding screen). */
@@ -172,11 +250,21 @@ export class Hud {
     this.sense.style.width = `${(me.senseEnergy / senseMax(me.skills)) * 100}%`;
     const cheapest = me.ghost ? SENSE_COST.revive : Math.min(SENSE_COST.flower, SENSE_COST.any);
     this.sense.classList.toggle('low', me.senseEnergy < cheapest);
-    if (this.senseGhost !== me.ghost) {
-      this.senseGhost = me.ghost;
-      this.senseLabel.innerHTML = me.ghost
-        ? 'Sixth sense · <kbd>Q</kbd> the way back · <kbd>G</kbd> friends'
-        : 'Sixth sense · <kbd>Q</kbd> flower · <kbd>T</kbd> totem · <kbd>G</kbd> friends';
+    const senseKey = me.ghost ? (sim.canTakeRevenge(me) ? 'avenger' : 'ghost') : me.quest?.kind === 'revenge' ? 'revenge' : 'alive';
+    if (this.senseKey !== senseKey) {
+      this.senseKey = senseKey;
+      this.senseLabel.innerHTML =
+        senseKey === 'avenger'
+          ? 'Sixth sense · <kbd>Q</kbd> revival totem · <kbd>T</kbd> devil totem · <kbd>G</kbd> friends'
+          : senseKey === 'ghost'
+            ? 'Sixth sense · <kbd>Q</kbd> the way back · <kbd>G</kbd> friends'
+            : senseKey === 'revenge'
+              ? 'Sixth sense · <kbd>Q</kbd> your killer · <kbd>T</kbd> totem · <kbd>G</kbd> friends'
+              : 'Sixth sense · <kbd>Q</kbd> flower · <kbd>T</kbd> totem · <kbd>G</kbd> friends · <kbd>B</kbd> rituals';
+    }
+    if (this.ritualMenuOpen) {
+      if (me.ghost) this.setRitualMenu(false);
+      else this.drawRitualMenu();
     }
     if (this.seekMenuOpen) {
       if (me.ghost) this.setSeekMenu(false);
@@ -215,6 +303,17 @@ export class Hud {
     } else if (me.seek) {
       compassRows.push(`<div class="none">Sensing… no ${me.seek.kind === 'any' ? 'totem' : TOTEM_NAMES[me.seek.kind]} is out right now</div>`);
     }
+    // Your duel opponent or your killer, for the few seconds the compass shows them.
+    const foe = sim.foeCompass(me);
+    if (foe) {
+      const who = me.quest?.kind === 'revenge' ? 'Your killer' : 'Opponent';
+      compassRows.push(
+        `<div class="seek">${arrow(foe.pos, FOE_COLOR)}<span>${who} ${escapeHtml(foe.name)}${foe.ghost ? ' · a ghost for now' : ''} · ${Math.round(dist(me.pos, foe.pos))} m</span></div>`,
+      );
+    }
+    if (me.duelSeek && !me.ritual) {
+      compassRows.push(`<div class="none">Looking for a duel${me.duelSeek.friendsOnly ? ' with a friend' : ''}… <kbd>B</kbd> to stop</div>`);
+    }
     // Your friends in this game, each with a compass arrow.
     if (me.friendSense) {
       const found = sim.sensedFriends(me);
@@ -250,18 +349,30 @@ export class Hud {
     const q = me.quest;
     if (me.ghost) {
       const shop = this.nearestShop();
+      const killer = sim.canTakeRevenge(me) ? sim.player(me.revengeOn!) : undefined;
       this.status.innerHTML =
         '<b>You are a ghost.</b> Find a <span class="revive">revival totem</span> (cyan) and press <kbd>E</kbd> to come back' +
         (me.seek ? '' : me.senseEnergy >= SENSE_COST.revive ? ' · <kbd>Q</kbd> senses the way' : ' · your Sixth sense is refilling') +
+        (killer
+          ? `<br>Or take <b class="devil">revenge</b> on ${escapeHtml(killer.name)}: come back at a <span class="devil">devil totem</span> (red) instead` +
+            ` and kill them for +${REVENGE_REWARD}${me.seek ? '' : ' · <kbd>T</kbd> senses the way'}`
+          : '') +
         (shop
           ? `<br>Only ghosts see the <span class="shop">shops</span> (violet on your map): clothes for your coins · nearest ${Math.round(dist(me.pos, shop.pos))} m ${compassDir(me.pos, shop.pos)}`
           : '');
     } else if (q) {
       const left = fmt(q.until - sim.time);
+      const foe = sim.duelFoe(me);
+      const killer = sim.revengeFoe(me);
+      const attack = `<kbd>F</kbd>/click: ${me.item === 'bow' ? 'shoot' : 'swing'}`;
       this.status.innerHTML =
-        q.kind === 'devil'
-          ? `<b class="devil">Devil quest</b> · ${left} · ${q.count} kill${q.count === 1 ? '' : 's'} · <kbd>F</kbd>/click: ${me.item === 'bow' ? 'shoot' : 'swing'}`
-          : `<b class="angel">Angel quest</b> · ${left} · ${q.count} disarmed · <kbd>F</kbd>/click: shield up`;
+        q.kind === 'duel'
+          ? `<b class="devil">Duel</b> with ${foe ? escapeHtml(foe.name) : 'nobody'} · ${left} · kill them for +${DUEL_STAKE} (they take it from you if they win) · <kbd>B</kbd>: sense them`
+          : q.kind === 'revenge'
+          ? `<b class="devil">Revenge</b> on ${killer ? escapeHtml(killer.name) : 'nobody'} · ${left} · kill them for +${REVENGE_REWARD} · <kbd>Q</kbd>: sense them · ${attack}`
+          : q.kind === 'devil'
+          ? `<b class="devil">Devil quest</b> · ${left} · ${q.count} kill${q.count === 1 ? '' : 's'} · +${PRESTIGE_PER_KILL} a kill · ${attack}`
+          : `<b class="angel">Angel quest</b> · ${left} · ${q.count} devil${q.count === 1 ? '' : 's'} killed · +${PRESTIGE_PER_DEVIL} a devil (they wear horns) · ${attack}`;
     } else if (sg && range) {
       this.status.innerHTML =
         `<b class="shoot">Pigeon shoot</b> · ${fmt(sg.timeLeft)} · ${pigeonsLeft(sim, sg)} pigeons left` +
@@ -341,14 +452,17 @@ export class Hud {
     const nearQuestTotem = sim.totems.find(
       (t) => t.kind !== 'revive' && t.readyAt <= sim.time && dist(me.pos, t.pos) < 4,
     );
-    if (totem?.kind === 'revive') {
+    if (me.ritual)
+      prompt = `${me.ritual.kind === 'duel' ? 'Calling for a duel' : 'Sensing your opponent'}… keep still · ${Math.round(sim.ritualProgress(me) * 100)}%`;
+    else if (totem?.kind === 'revive') {
       const left = totem.charges ?? 1;
       prompt = `Press <kbd>E</kbd> to come back to life <small>(${left === 1 ? 'its last charge' : `${left} charges left`})</small>`;
-    }
+    } else if (totem?.kind === 'devil' && me.ghost)
+      prompt = `Press <kbd>E</kbd> to come back for revenge on ${escapeHtml(sim.player(me.revengeOn!)?.name ?? '')}: +${REVENGE_REWARD} if you kill them`;
     else if (totem?.kind === 'devil')
-      prompt = "Press <kbd>E</kbd> for the devil's quest: a sword or a bow, and 60 seconds to hunt players";
+      prompt = `Press <kbd>E</kbd> for the devil's quest: 60 seconds in which every kill pays +${PRESTIGE_PER_KILL}`;
     else if (totem?.kind === 'angel')
-      prompt = "Press <kbd>E</kbd> for the angel's quest: a shield, and 60 seconds to disarm anyone armed";
+      prompt = `Press <kbd>E</kbd> for the angel's quest: 60 seconds in which every devil you kill pays +${PRESTIGE_PER_DEVIL}`;
     else if (nearQuestTotem && !me.ghost && me.quest) prompt = 'Finish your quest first';
     else if (me.ghost) prompt = sim.shopAt(me) && !this.shopOpen() ? 'Press <kbd>E</kbd> to open the shop' : '';
     else if (sim.servable(me)) prompt = 'Press <kbd>E</kbd> for a ball, then <kbd>Space</kbd> to jump into it';
@@ -688,6 +802,15 @@ export class Hud {
       ctx.stroke();
       ctx.globalAlpha = 1;
     }
+    // Your duel opponent while the compass shows them.
+    const foe = sim.foeCompass(me);
+    if (foe) {
+      ctx.strokeStyle = FOE_COLOR;
+      ctx.lineWidth = 2 * k;
+      ctx.beginPath();
+      ctx.arc(tx(foe.pos.x), tz(foe.pos.z), 6 * k, 0, Math.PI * 2);
+      ctx.stroke();
+    }
     // Friends you sensed, as a green ring, also when they are out of sight.
     for (const q of sim.sensedFriends(me)) {
       ctx.strokeStyle = FRIEND_COLOR;
@@ -712,9 +835,10 @@ export class Hud {
     // Point from the edge to what matters off the map: the totem your Sixth sense leads to, otherwise the nearest hunt.
     const sought = me.seek ? sim.seekTarget(me) : undefined;
     const goalTotem = sought && sought.readyAt <= sim.time ? sought : undefined;
-    const goalHunt = goalTotem || me.ghost ? undefined : (sim.nearestHunt(me.pos, (h) => !!h.game) ?? sim.nearestHunt(me.pos));
-    const goal = goalTotem ? goalTotem.pos : goalHunt?.arena.center;
-    const goalColor = goalTotem ? TOTEM_COLORS[goalTotem.kind] : goalHunt?.game ? '#ff5fa2' : '#55cc55';
+    const goalFoe = sim.foeCompass(me);
+    const goalHunt = goalFoe || goalTotem || me.ghost ? undefined : (sim.nearestHunt(me.pos, (h) => !!h.game) ?? sim.nearestHunt(me.pos));
+    const goal = goalFoe ? goalFoe.pos : goalTotem ? goalTotem.pos : goalHunt?.arena.center;
+    const goalColor = goalFoe ? FOE_COLOR : goalTotem ? TOTEM_COLORS[goalTotem.kind] : goalHunt?.game ? '#ff5fa2' : '#55cc55';
     const dx = goal ? wrapDelta(goal.x - cx) : 0;
     const dz = goal ? wrapDelta(goal.z - cz) : 0;
     const d = Math.hypot(dx, dz);

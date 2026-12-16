@@ -1,0 +1,253 @@
+import { describe, expect, it } from 'vitest';
+import { friendTag } from '../src/friends';
+import { makeSnapshot } from '../src/net';
+import { AIDirector } from '../src/sim/ai';
+import { add, v } from '../src/sim/math';
+import { populate } from '../src/sim/roster';
+import {
+  COMPASS_RITUAL_SECONDS,
+  DUEL_COMPASS_SECONDS,
+  DUEL_RITUAL_SECONDS,
+  DUEL_SECONDS,
+  DUEL_STAKE,
+  Player,
+  Sim,
+  SWORD_WINDUP,
+  emptyInput,
+} from '../src/sim/sim';
+import { SENSE_COST, senseMax } from '../src/sim/skills';
+import { World } from '../src/sim/world';
+
+const world = new World(7);
+const build = { sight: 4, sixthSense: 4, running: 4 };
+const DT = 1 / 30;
+const CODE_A = '1b4e28ba-2fa1-41d2-883f-0016d3cca427';
+const CODE_B = '9c858901-8a57-4791-81fe-4c455b099bc9';
+const CODE_C = '00000000-0000-4000-8000-000000000000';
+
+function setup() {
+  const sim = new Sim(world, 5);
+  const a = sim.addPlayer({ name: 'Ann', color: 0, skills: build, isHuman: true, tag: friendTag(CODE_A) });
+  const b = sim.addPlayer({ name: 'Bea', color: 0, skills: build, isHuman: true, tag: friendTag(CODE_B), pos: add(a.pos, v(0, 100)) });
+  const c = sim.addPlayer({ name: 'Cy', color: 0, skills: build, isHuman: true, tag: friendTag(CODE_C), pos: add(a.pos, v(100, 0)) });
+  return { sim, a, b, c };
+}
+
+function press(sim: Sim, p: Player, input: Partial<Player['input']>) {
+  p.input = { ...emptyInput(), ...input };
+  sim.step(DT);
+  p.input = emptyInput();
+}
+
+function wait(sim: Sim, seconds: number) {
+  for (let t = 0; t < seconds; t += DT) sim.step(DT);
+}
+
+/** Performs the duel ritual standing still, open to anyone or limited to these friend tags. */
+function callDuel(sim: Sim, p: Player, friends?: string[]) {
+  press(sim, p, { ritual: 'duel', ...(friends ? { duelFriends: friends } : {}) });
+  wait(sim, DUEL_RITUAL_SECONDS + 0.1);
+}
+
+/** Puts a in front of b, facing b, and strikes until the sword lands. */
+function cutDown(sim: Sim, a: Player, b: Player) {
+  a.pos = add(b.pos, v(0, -1.5));
+  const aim = Math.atan2(b.pos.x - a.pos.x, b.pos.z - a.pos.z);
+  a.facing = aim;
+  wait(sim, 0.4); // the sword is ready a moment after it is handed out
+  press(sim, a, { use: true, aim });
+  wait(sim, SWORD_WINDUP + 0.1);
+}
+
+describe('rituals', () => {
+  it('the duel ritual takes keeping still, and then you look for a duel', () => {
+    const { sim, a } = setup();
+    press(sim, a, { ritual: 'duel' });
+    expect(a.ritual?.kind).toBe('duel');
+    wait(sim, DUEL_RITUAL_SECONDS / 2);
+    expect(sim.ritualProgress(a)).toBeGreaterThan(0.4);
+    expect(a.duelSeek).toBeNull();
+    wait(sim, DUEL_RITUAL_SECONDS / 2 + 0.1);
+    expect(a.ritual).toBeNull();
+    expect(a.duelSeek).toEqual({ friendsOnly: false, since: expect.any(Number) });
+  });
+
+  it('moving breaks the ritual off', () => {
+    const { sim, a } = setup();
+    press(sim, a, { ritual: 'duel' });
+    wait(sim, 1);
+    press(sim, a, { move: v(1, 0) });
+    expect(a.ritual).toBeNull();
+    wait(sim, DUEL_RITUAL_SECONDS);
+    expect(a.duelSeek).toBeNull();
+  });
+
+  it('no duel ritual during a quest, and stop leaves the pool', () => {
+    const { sim, a } = setup();
+    a.quest = { kind: 'devil', until: sim.time + 60, count: 0 };
+    press(sim, a, { ritual: 'duel' });
+    expect(a.ritual).toBeNull();
+    a.quest = null;
+    callDuel(sim, a);
+    expect(a.duelSeek).not.toBeNull();
+    press(sim, a, { ritual: 'stop' });
+    expect(a.duelSeek).toBeNull();
+  });
+
+  it('a ritual costs Sixth sense, paid up front, and needs enough of it', () => {
+    const { sim, a } = setup();
+    press(sim, a, { ritual: 'duel' });
+    expect(a.senseEnergy).toBeCloseTo(senseMax(a.skills) - SENSE_COST.duel, 1);
+    // Broken off: the Sixth sense is spent all the same.
+    press(sim, a, { move: v(1, 0) });
+    expect(a.ritual).toBeNull();
+    expect(a.senseEnergy).toBeLessThan(senseMax(a.skills) - SENSE_COST.duel + 0.1);
+    a.senseEnergy = SENSE_COST.duel - 0.5;
+    press(sim, a, { ritual: 'duel' });
+    expect(a.ritual).toBeNull();
+  });
+
+  it('the compass ritual costs Sixth sense too', () => {
+    const { sim, a, b } = setup();
+    callDuel(sim, a);
+    callDuel(sim, b);
+    a.senseEnergy = SENSE_COST.compass - 0.5;
+    press(sim, a, { ritual: 'compass' });
+    expect(a.ritual).toBeNull();
+    a.senseEnergy = SENSE_COST.compass + 1;
+    press(sim, a, { ritual: 'compass' });
+    expect(a.ritual?.kind).toBe('compass');
+    expect(a.senseEnergy).toBeCloseTo(1, 1);
+  });
+
+  it('the compass ritual only works during a duel', () => {
+    const { sim, a } = setup();
+    press(sim, a, { ritual: 'compass' });
+    expect(a.ritual).toBeNull();
+  });
+});
+
+describe('duels', () => {
+  it('two players who look for a duel are matched, wherever they are, and both get a sword', () => {
+    const { sim, a, b } = setup();
+    callDuel(sim, a);
+    expect(a.quest).toBeNull();
+    callDuel(sim, b);
+    expect(a.quest?.kind).toBe('duel');
+    expect(b.quest?.kind).toBe('duel');
+    expect(sim.duelFoe(a)).toBe(b);
+    expect(sim.duelFoe(b)).toBe(a);
+    expect(a.item).toBe('sword');
+    expect(b.item).toBe('sword');
+    expect(a.duelSeek).toBeNull();
+    expect(a.quest!.until - sim.time).toBeCloseTo(DUEL_SECONDS, 0);
+  });
+
+  it('whoever kills the other takes the stake from them: zero sum, coins untouched', () => {
+    const { sim, a, b } = setup();
+    a.prestige = 500;
+    b.prestige = 500;
+    const coins = [a.coins, b.coins];
+    callDuel(sim, a);
+    callDuel(sim, b);
+    cutDown(sim, a, b);
+    expect(b.ghost).toBe(true);
+    expect(a.prestige).toBe(500 + DUEL_STAKE);
+    expect(b.prestige).toBe(500 - DUEL_STAKE);
+    expect([a.coins, b.coins]).toEqual(coins);
+    expect(a.quest).toBeNull();
+    expect(a.item).toBe(a.weapon); // back to their own weapon
+  });
+
+  it('a kill by someone else ends the duel and nobody pays', () => {
+    const { sim, a, b, c } = setup();
+    callDuel(sim, a);
+    callDuel(sim, b);
+    c.item = 'sword';
+    c.quest = { kind: 'devil', until: sim.time + 60, count: 0 };
+    cutDown(sim, c, b);
+    expect(b.ghost).toBe(true);
+    expect(a.quest).toBeNull();
+    expect(a.item).toBe(a.weapon);
+    expect(a.prestige).toBe(0);
+    expect(b.prestige).toBe(0);
+  });
+
+  it('when time runs out nobody wins', () => {
+    const { sim, a, b } = setup();
+    callDuel(sim, a);
+    callDuel(sim, b);
+    wait(sim, DUEL_SECONDS + 1);
+    expect(a.quest).toBeNull();
+    expect(b.quest).toBeNull();
+    expect(a.prestige).toBe(0);
+    expect(b.prestige).toBe(0);
+  });
+
+  it('the compass ritual points to the opponent, very briefly', () => {
+    const { sim, a, b } = setup();
+    callDuel(sim, a);
+    callDuel(sim, b);
+    // The duel starts with a first glimpse, which soon fades.
+    expect(sim.foeCompass(a)).toBe(b);
+    wait(sim, DUEL_COMPASS_SECONDS + 0.1);
+    expect(sim.foeCompass(a)).toBeUndefined();
+    press(sim, a, { ritual: 'compass' });
+    wait(sim, COMPASS_RITUAL_SECONDS + 0.1);
+    expect(sim.foeCompass(a)).toBe(b);
+    wait(sim, DUEL_COMPASS_SECONDS);
+    expect(sim.foeCompass(a)).toBeUndefined();
+  });
+
+  it('friends only: no match with a stranger, but with a friend', () => {
+    const { sim, a, b, c } = setup();
+    callDuel(sim, a, [friendTag(CODE_B)]);
+    expect(a.duelSeek?.friendsOnly).toBe(true);
+    callDuel(sim, c);
+    expect(a.quest).toBeNull();
+    expect(c.quest).toBeNull();
+    callDuel(sim, b);
+    expect(sim.duelFoe(a)).toBe(b);
+    expect(c.duelSeek).not.toBeNull(); // still waiting for someone
+  });
+
+  it('a friends-only seeker is never matched with themselves or with a bot', () => {
+    const { sim, a } = setup();
+    const bot = sim.addPlayer({ name: 'Bot', color: 0, skills: build });
+    callDuel(sim, a, [friendTag(CODE_A)]);
+    callDuel(sim, bot);
+    expect(a.quest).toBeNull();
+    expect(bot.quest).toBeNull();
+  });
+
+  it('guests are not sent who a friends-only seeker accepts', () => {
+    const { sim, a } = setup();
+    callDuel(sim, a, [friendTag(CODE_B)]);
+    const snap = JSON.stringify(makeSnapshot(sim));
+    expect(snap).toContain('"friendsOnly":true');
+    // Bea's tag is there once, as her own: not again as someone Ann accepts.
+    expect(snap.split(friendTag(CODE_B)).length - 1).toBe(1);
+  });
+});
+
+describe('duels between bots', () => {
+  it('bots call for duels, answer them, and fight them out', () => {
+    const sim = new Sim(new World(7), 5);
+    const ai = new AIDirector(sim, 11);
+    const human = populate(sim, ai, { humanName: 'Remy', humanSkills: build, bots: 8 });
+    human.pos = v(60, 60);
+    const seen: Record<string, number> = {};
+    const log = sim.log.bind(sim);
+    sim.log = (type, text, kind, ...rest) => {
+      const key = type === 'duelEnd' && kind === 'good' ? 'duelWon' : type;
+      seen[key] = (seen[key] ?? 0) + 1;
+      log(type, text, kind, ...rest);
+    };
+    for (let t = 0; t < 900; t += DT) {
+      ai.update(DT);
+      sim.step(DT);
+    }
+    expect(seen.duel ?? 0).toBeGreaterThanOrEqual(1);
+    expect(seen.duelWon ?? 0).toBeGreaterThanOrEqual(1);
+  });
+});

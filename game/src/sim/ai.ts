@@ -1,5 +1,5 @@
 
-import { Rng, Vec2, add, angleDiff, dist, fromHeading, heading, len, norm, scale, sub, v, wrapDelta } from './math';
+import { Rng, Vec2, add, dist, fromHeading, heading, len, norm, scale, sub, v, wrapDelta } from './math';
 import {
   ARROW_SPEED,
   BALL_PASS_DIST,
@@ -14,7 +14,6 @@ import {
   JUMP_MIN_HEIGHT,
   Ball,
   BallField,
-  BLOCK_TIME,
   CATAPULT_DRAW,
   CLAIM_RANGE,
   HuntSpot,
@@ -26,7 +25,6 @@ import {
   PLAYER_RADIUS,
   Player,
   PlayerInput,
-  SWORD_ARC,
   SNEAK_SPEED,
   SWORD_RANGE,
   Sim,
@@ -43,6 +41,20 @@ import { NavGrid } from './nav';
 import { SENSE_COST, SeekKind, WALK_SPEED, seekCost, sightRange, sprintSpeed } from './skills';
 import { COSMETICS } from './cosmetics';
 
+/** How keen each role is to call for a duel when it picks something new to do. */
+const DUEL_WISH: Record<Role, number> = { fighter: 0.1, guardian: 0.04, builder: 0.02 };
+/** The chance per think (5 a second) that a bot answers someone else's open call for a duel. */
+const DUEL_ANSWER: Record<Role, number> = { fighter: 0.015, guardian: 0.006, builder: 0.003 };
+/**
+ * In a duel, a bot only counts its opponent as seen this close (bots otherwise see
+ * anyone who does not sneak): further away it needs the compass ritual, like a human.
+ */
+const DUEL_SIGHT = 60;
+/** A bot goes looking where it last saw or sensed its opponent, for this long. */
+const DUEL_TRAIL_SECONDS = 25;
+/** How keen a ghost bot is to take revenge on its killer, rolled once per death. */
+const REVENGE_WISH: Record<Role, number> = { fighter: 0.9, guardian: 0.6, builder: 0.4 };
+
 /** A ghost bot visits a shop when it is roughly on the way to a revival totem: at most this many meters out of its way. */
 const SHOP_DETOUR = 30;
 /** And gives up on shopping after this long. */
@@ -55,7 +67,6 @@ const SHOP_PATIENCE = 20;
  * can see (Sight) or sense (Sixth sense), only know the totems they found
  * themselves (seen, or sensed with the finding spell), they move with the same speeds and
  * stamina, and they act only through the same PlayerInput a keyboard produces.
- * Their reactions with a shield are not perfect: each attack gets one roll.
  */
 /**
  * What a bot likes best. It still goes for whatever earns Prestige closest by,
@@ -77,9 +88,9 @@ export interface Personality {
   role: Role;
   /** Sprints even close to flowers, so it tramples some. */
   careless?: boolean;
-  /** 0..1: chance to raise the shield in time against an attack. */
+  /** 0..1: how quick its reactions are (keep-up jumps). */
   reflex?: number;
-  /** 0..1: chance to sneak into hiding when it spots someone armed. Defaults by role. */
+  /** 0..1: chance to sneak into hiding when it spots a devil. Defaults by role. */
   caution?: number;
 }
 
@@ -124,7 +135,6 @@ const NOISE: Partial<Record<EventType, number>> = {
   shoot: 20,
   draw: 12,
   sling: 15,
-  block: 20,
   pick: 8,
   trample: 12,
   flush: 25,
@@ -174,8 +184,6 @@ const THINK_INTERVAL = 0.2;
 /** How often a bot reconsiders where to go. */
 /** A bot keeps its goal until it is gone or done; this is only a safety net against getting stuck on one. */
 const GOAL_MAX_HOLD = 60;
-/** How close an angel bot gets before holding its shield up. */
-const ANGEL_SHIELD_UP_RANGE = 4;
 /** How much a bot's taste varies from one choice to the next (costs are scaled by e^±this). */
 const GOAL_WHIM = 0.6;
 
@@ -214,6 +222,12 @@ export class BotBrain {
   crowd: (key: string, self: BotBrain) => number = () => 0;
   /** Whether someone plays keep-up at a field: a human there, or a bot that has it as its goal (set by the director). */
   playsAt: (q: Player, f: BallField) => boolean = (q, f) => dist(q.pos, f.arena.center) <= f.arena.radius + 4;
+  /** A ritual to start this tick (it then keeps still until the ritual is done). */
+  private ritualWanted: 'duel' | 'compass' | null = null;
+  /** Where it last saw or sensed its duel opponent or its killer. */
+  private foeTrail: { pos: Vec2; t: number } | null = null;
+  /** Whether this ghost wants revenge on its killer: one roll per death (keyed by the death count). */
+  private revengeRoll: { deaths: number; wants: boolean } | null = null;
   /** Who it is after during a quest. */
   targetPlayer: number | null = null;
   /** Where it last saw or heard each other player (forgotten when the trail goes cold). */
@@ -221,9 +235,9 @@ export class BotBrain {
   private heardSeq = 0;
   /** A devil's search for someone it lost sight of. */
   search: Search | null = null;
-  /** The nearest armed player it can see, refreshed when it thinks. */
+  /** The nearest threat it can see (a devil, or someone out for revenge on it), refreshed when it thinks. */
   private alert: Player | null = null;
-  /** Hiding from someone armed: from whom, and the spot it sneaks to. */
+  /** Hiding from a threat: from whom, and the spot it sneaks to. */
   hiding: { from: number; spot: Vec2; inBush: boolean } | null = null;
   private fleeUntil = 0;
   /** One roll per devil quest: whether to hide from it. */
@@ -244,8 +258,6 @@ export class BotBrain {
   private stuckTimer = 0;
   private lastPos: Vec2;
   private detour: { pos: Vec2; until: number } | null = null;
-  /** One reaction roll per incoming attack: swing (attacker id + start) or arrow id. */
-  private reactions = new Map<string, boolean>();
   private strafe = 1;
   /** Current route from the path finder. */
   path: Vec2[] | null = null;
@@ -274,10 +286,23 @@ export class BotBrain {
       this.thinkTimer = THINK_INTERVAL;
       this.perceive();
       this.checkStuck();
+      this.maybeAnswerDuel();
       this.retarget = true;
     }
     this.goalTimer -= dt;
 
+    if (this.ritualWanted || p.ritual) {
+      // Keep still for the ritual; if danger shows up meanwhile, give it up and carry on.
+      if (!this.alert) {
+        if (this.ritualWanted && this.sim.canRitual(p, this.ritualWanted)) input.ritual = this.ritualWanted;
+        this.ritualWanted = null;
+        if (input.ritual || p.ritual) {
+          p.input = input;
+          return;
+        }
+      }
+      this.ritualWanted = null;
+    }
     this.mode = this.chooseMode();
     if (this.mode !== 'ghost' && this.mode !== 'devil' && this.mode !== 'angel' && this.takeCover(input)) this.mode = 'hide';
     switch (this.mode) {
@@ -311,8 +336,6 @@ export class BotBrain {
         this.shoot(input);
         break;
     }
-    // Anyone with a shield raises it against attacks, whatever else they are doing.
-    if (p.item === 'shield') this.defend(input);
     if (this.castSeek) {
       input.seek = this.castSeek;
       this.castSeek = null;
@@ -323,7 +346,8 @@ export class BotBrain {
   private chooseMode(): Mode {
     const p = this.player;
     if (this.wasGhost !== p.ghost) {
-      if (this.wasGhost) this.onRevived(1 + this.wastedTrips);
+      // (Coming back for revenge at a devil totem is no revival totem trip.)
+      if (this.wasGhost && p.quest?.kind !== 'revenge') this.onRevived(1 + this.wastedTrips);
       this.wasGhost = p.ghost;
       this.wastedTrips = 0;
       this.headedTo = null;
@@ -336,12 +360,15 @@ export class BotBrain {
       this.goal = null; // after reviving, choose afresh from where the revival happened
       return 'ghost';
     }
-    if (p.item === 'sword' || p.item === 'bow') return 'devil';
-    if (p.item === 'shield') return 'angel';
+    // Everyone carries a weapon: the quest says what to do with it.
+    const q = p.quest?.kind;
+    if (q === 'devil' || q === 'duel' || q === 'revenge') return 'devil';
+    if (q === 'angel') return 'angel';
     if (p.item === 'catapult') return 'shoot';
     if (this.goalTimer <= 0 || !this.goalValid()) {
       this.goalTimer = GOAL_MAX_HOLD;
       this.goal = this.chooseGoal(true);
+      if (this.wantsDuel(DUEL_WISH[this.personality.role])) this.ritualWanted = 'duel';
       const want = this.wantSeek();
       if (want) {
         // Choose again once the spell shows the way.
@@ -431,7 +458,7 @@ export class BotBrain {
       }
     }
     if (best?.kind === 'ball' && cur !== best) this.lonely = 0;
-    if (withShoots && !p.item) {
+    if (withShoots && !p.quest) {
       for (const r of sim.ranges) {
         const a = r.arena;
         // A catapult is borrowed at the marker, so that is where the bot heads.
@@ -449,13 +476,13 @@ export class BotBrain {
       }
     }
     if (withTotems && !p.quest) {
-      const armed = sim.players.some((q) => q !== p && !q.ghost && (q.item === 'sword' || q.item === 'bow'));
+      const devils = this.devilsAbout();
       for (const t of sim.totems) {
         if (t.kind === 'revive') continue;
         const at = this.totemPos(t);
         if (!at) continue;
         let k = pref[t.kind];
-        if (t.kind === 'angel' && !armed) k *= 0.6; // nobody to disarm yet
+        if (t.kind === 'angel' && !devils) k *= 0.6; // no devils to hunt yet
         let cost = (dist(p.pos, at) + 5) / k;
         // Only one player gets a totem's quest: others racing for it make it a long shot.
         cost *= 1 + this.crowd(`t${t.id}`, this);
@@ -487,20 +514,30 @@ export class BotBrain {
 
   /**
    * Cast the finding spell when the bot knows no totem it would like: a fighter looks
-   * for a devil, a guardian for an angel (once someone is armed), a builder now and then
+   * for a devil, a guardian for an angel (once there are devils), a builder now and then
    * for any. Not during a hunt: the Sixth sense is for flowers there.
    */
   private wantSeek(): SeekKind | null {
     const sim = this.sim;
     const p = this.player;
-    if (p.quest || p.item || p.seek || sim.isHunting(p)) return null;
+    if (p.quest || p.item === 'catapult' || p.seek || sim.isHunting(p)) return null;
     const role = this.personality.role;
-    const armed = sim.players.some((q) => q !== p && !q.ghost && (q.item === 'sword' || q.item === 'bow'));
-    let want: SeekKind = role === 'fighter' ? 'devil' : role === 'guardian' && armed ? 'angel' : 'any';
+    let want: SeekKind = role === 'fighter' ? 'devil' : role === 'guardian' && this.devilsAbout() ? 'angel' : 'any';
     if (want === 'any' ? this.knowsTotem('devil') || this.knowsTotem('angel') : this.knowsTotem(want)) return null;
     if (role === 'builder' && this.rng.next() < 0.5) return null;
     if (p.senseEnergy < seekCost(want)) want = 'any';
     return p.senseEnergy >= seekCost(want) ? want : null;
+  }
+
+  /** Whether anyone else is on a devil's quest right now. */
+  private devilsAbout(): boolean {
+    return this.sim.players.some((q) => q !== this.player && !q.ghost && q.quest?.kind === 'devil');
+  }
+
+  /** Whether q is out to kill this bot: a devil, or someone on a revenge against it. */
+  private threat(q: Player): boolean {
+    if (q.ghost || !q.quest) return false;
+    return q.quest.kind === 'devil' || (q.quest.kind === 'revenge' && q.quest.foe === this.player.id);
   }
 
   private whim() {
@@ -891,10 +928,11 @@ export class BotBrain {
     const sim = this.sim;
     const p = this.player;
     if (this.goShopping(input)) return;
+    if (this.takeRevenge(input)) return;
     // Follow the Sixth sense if it shows the way. Otherwise pick a revival totem it knows of,
     // the nearer the likelier, and keep going there until it is not there.
     const sought = sim.seekTarget(p);
-    let t = sought ?? (this.reviveTarget !== null ? sim.totems.find((x) => x.id === this.reviveTarget) : undefined);
+    let t = (sought?.kind === 'revive' ? sought : undefined) ?? (this.reviveTarget !== null ? sim.totems.find((x) => x.id === this.reviveTarget) : undefined);
     let at = t && this.totemPos(t);
     if (!t || !at) {
       t = this.pickReviveTotem();
@@ -914,6 +952,48 @@ export class BotBrain {
     const d = dist(p.pos, at);
     if (d > TOTEM_RANGE - 0.5) this.moveTo(input, at, false);
     else input.interact = true;
+  }
+
+  /**
+   * A ghost that was killed may go to a devil totem instead, to come back with a
+   * revenge on its killer: to one it knows, or one its Sixth sense finds. Returns
+   * whether it is on its way there.
+   */
+  private takeRevenge(input: PlayerInput): boolean {
+    const sim = this.sim;
+    const p = this.player;
+    if (!sim.canTakeRevenge(p)) return false;
+    if (this.revengeRoll?.deaths !== p.stats.deaths) {
+      this.revengeRoll = { deaths: p.stats.deaths, wants: this.rng.next() < REVENGE_WISH[this.personality.role] };
+    }
+    if (!this.revengeRoll.wants) return false;
+    const sought = sim.seekTarget(p);
+    let t = sought?.kind === 'devil' ? sought : undefined;
+    if (!t) {
+      let bestD = Infinity;
+      for (const [id, k] of this.totems.known) {
+        const x = sim.totems.find((o) => o.id === id);
+        if (k.kind !== 'devil' || !x || x.readyAt > sim.time) continue;
+        const d = dist(p.pos, k.pos);
+        if (d < bestD) {
+          bestD = d;
+          t = x;
+        }
+      }
+    }
+    if (t) {
+      const at = this.totemPos(t) ?? t.pos;
+      if (dist(p.pos, at) > TOTEM_RANGE - 0.5) this.moveTo(input, at, false);
+      else input.interact = true;
+      return true;
+    }
+    // Knows none: sense the way to one, once. If none is out, come back at a revival totem.
+    if (p.seek?.kind === 'devil') return false;
+    if (!p.seek && p.senseEnergy >= seekCost('devil')) {
+      this.castSeek = 'devil';
+      return true;
+    }
+    return false;
   }
 
   /**
@@ -997,7 +1077,7 @@ export class BotBrain {
       let score = dist(p.pos, seen ? q.pos : s!.pos);
       if (score > 80) continue;
       if (s) score += 8 + (sim.time - s.t) * 1.5;
-      if (q.item === 'shield') score += 25; // a shield can disarm you: pick easier prey
+      if (q.quest?.kind === 'angel') score += 15; // an angel is out for devils: it fights back
       if (q === cur) score -= 6;
       if (sim.time < q.safeUntil) score += 30;
       if (score < bestScore) {
@@ -1009,9 +1089,57 @@ export class BotBrain {
     return best;
   }
 
-  private devil(input: PlayerInput) {
+  /** Whether to call for a duel now, with this chance: only when free, and not mid-hunt. */
+  private wantsDuel(chance: number): boolean {
+    const p = this.player;
+    if (p.ghost || p.quest || p.duelSeek || p.ritual || this.ritualWanted || this.sim.isHunting(p)) return false;
+    return this.rng.next() < chance;
+  }
+
+  /** Someone calls for a duel that anyone may answer: now and then, a bot answers. */
+  private maybeAnswerDuel() {
+    const p = this.player;
+    if (!this.sim.players.some((q) => q !== p && q.duelSeek && !q.duelSeek.friendsOnly)) return;
+    if (this.wantsDuel(DUEL_ANSWER[this.personality.role])) this.ritualWanted = 'duel';
+  }
+
+  /**
+   * A duel or a revenge: only the foe counts. Fight them when in sight; otherwise go
+   * where they were last seen or sensed, and when that trail is cold, sense them again:
+   * the compass ritual in a duel, Sixth sense in a revenge.
+   */
+  private pursue(input: PlayerInput) {
     const sim = this.sim;
     const p = this.player;
+    const revenge = p.quest?.kind === 'revenge';
+    const foe = revenge ? sim.revengeFoe(p) : sim.duelFoe(p);
+    if (!foe) return;
+    const inSight = !foe.ghost && sim.canSeePlayer(p, foe) && dist(p.pos, foe.pos) <= DUEL_SIGHT;
+    if (inSight || sim.foeCompass(p)) this.foeTrail = { pos: { ...foe.pos }, t: sim.time };
+    if (inSight) {
+      this.targetPlayer = foe.id;
+      this.engage(input, foe);
+      return;
+    }
+    const trail = this.foeTrail;
+    if (trail && sim.time - trail.t < DUEL_TRAIL_SECONDS && dist(p.pos, trail.pos) > 6) {
+      const d = dist(p.pos, trail.pos);
+      this.moveTo(input, trail.pos, d > 25 && p.stamina > 1.5);
+      return;
+    }
+    this.foeTrail = null;
+    // Lost them: sense them again, or gather flowers until the Sixth sense allows it.
+    if (revenge && !foe.ghost && p.senseEnergy >= SENSE_COST.revenge) input.sense = true;
+    else if (!revenge && sim.canRitual(p, 'compass')) this.ritualWanted = 'compass';
+    else this.gather(input);
+  }
+
+  private devil(input: PlayerInput) {
+    const p = this.player;
+    if (p.quest?.kind === 'duel' || p.quest?.kind === 'revenge') {
+      this.pursue(input);
+      return;
+    }
     const victim = this.pickVictim();
     if (!victim) {
       // Nobody around: gather flowers meanwhile, where other players will come.
@@ -1025,15 +1153,16 @@ export class BotBrain {
       return;
     }
     this.search = null;
+    this.engage(input, q);
+  }
+
+  /** Fight a player in sight: with a sword up close, with a bow from a distance. */
+  private engage(input: PlayerInput, q: Player) {
+    const sim = this.sim;
+    const p = this.player;
     const d = dist(p.pos, q.pos);
     const toQ = heading(sub(q.pos, p.pos));
-    const guarded = sim.isBlocking(q) && Math.abs(angleDiff(heading(sub(p.pos, q.pos)), q.facing)) < 1.3;
     if (p.item === 'sword') {
-      if (guarded && d < 3) {
-        // Wait out a raised shield instead of swinging into it.
-        this.steer(input, add(p.pos, scale(norm(sub(p.pos, q.pos)), 2)), false);
-        return;
-      }
       if (d > SWORD_RANGE - 0.6) this.moveTo(input, q.pos, d > 4 && p.stamina > 0.5);
       if (d <= SWORD_RANGE - 0.3 && sim.time >= p.readyAt && !p.action && sim.time >= q.safeUntil) {
         input.use = true;
@@ -1059,7 +1188,7 @@ export class BotBrain {
     // The arrow arcs: aim it to come down where the target will be.
     input.aimDist = dist(p.pos, lead);
     if (p.action) input.aim = aim;
-    if (clear && d < 32 && !guarded && sim.time >= p.readyAt && !p.action && sim.time >= q.safeUntil) {
+    if (clear && d < 32 && sim.time >= p.readyAt && !p.action && sim.time >= q.safeUntil) {
       input.use = true;
       input.aim = aim;
     }
@@ -1149,13 +1278,13 @@ export class BotBrain {
   private angel(input: PlayerInput) {
     const sim = this.sim;
     const p = this.player;
-    // Go after the nearest armed player it can see, or one it saw not long ago.
+    // Go after the nearest devil it can see, or one it saw not long ago.
     let best: Player | undefined;
     let bestAt: Vec2 = p.pos;
     let bestD = 90;
     let bestSeen = false;
     for (const q of sim.players) {
-      if (q === p || q.ghost || (q.item !== 'sword' && q.item !== 'bow')) continue;
+      if (q === p || q.ghost || q.quest?.kind !== 'devil') continue;
       const seen = sim.canSeePlayer(p, q);
       const s = this.sightings.get(q.id);
       if (!seen && (!s || sim.time - s.t > 10)) continue;
@@ -1169,7 +1298,7 @@ export class BotBrain {
       }
     }
     if (!best) {
-      // Nobody armed: gather flowers while keeping watch.
+      // No devils about: gather flowers while keeping watch.
       this.gather(input);
       return;
     }
@@ -1180,29 +1309,23 @@ export class BotBrain {
       this.sightings.delete(best.id);
       return;
     }
-    this.moveTo(input, bestAt, d > 6 && p.stamina > 1);
-    if (!bestSeen) return;
-    input.face = heading(sub(best.pos, p.pos));
-    // Close in behind a raised shield: slower, but safe, and it disarms on contact.
-    if (d < ANGEL_SHIELD_UP_RANGE) {
-      input.aim = input.face;
-      if (sim.isBlocking(p)) input.hold = true;
-      else if (sim.time >= p.readyAt && !p.action) {
-        input.use = true;
-        input.hold = true;
-      }
+    if (!bestSeen) {
+      this.moveTo(input, bestAt, d > 6 && p.stamina > 1);
+      return;
     }
+    this.engage(input, best);
   }
 
   /**
-   * Someone unarmed who spots a devil may sneak into the nearest bush (or behind a
+   * Someone without a quest who spots a threat (a devil, or someone out for revenge on it) may sneak into the nearest bush (or behind a
    * tree) away from it and keep still until it has gone. Found anyway: run.
    * Returns whether it is busy hiding or fleeing.
    */
   private takeCover(input: PlayerInput): boolean {
     const sim = this.sim;
     const p = this.player;
-    if (p.item === 'shield' || p.item === 'sword' || p.item === 'bow') {
+    if (p.quest) {
+      // On a quest it fights instead.
       this.hiding = null;
       return false;
     }
@@ -1211,7 +1334,7 @@ export class BotBrain {
       this.steer(input, add(p.pos, scale(norm(sub(p.pos, from.pos)), 5)), true);
       return true;
     }
-    if (!from || from.ghost || (from.item !== 'sword' && from.item !== 'bow')) {
+    if (!from || !this.threat(from)) {
       this.hiding = null;
       return false;
     }
@@ -1274,43 +1397,6 @@ export class BotBrain {
     return best ?? { spot: add(p.pos, scale(away, 6)), inBush: false };
   }
 
-  /** Raise the shield against a sword about to land or an arrow about to hit, if the reflexes allow. */
-  private defend(input: PlayerInput) {
-    const sim = this.sim;
-    const p = this.player;
-    if (p.action || sim.time < p.readyAt) return;
-    const reflex = this.personality.reflex ?? 0.7;
-    for (const q of sim.players) {
-      const a = q.action;
-      if (q === p || !a || a.kind !== 'swing') continue;
-      if (dist(p.pos, q.pos) > SWORD_RANGE + 0.6) continue;
-      if (Math.abs(angleDiff(heading(sub(p.pos, q.pos)), q.facing)) > SWORD_ARC + 0.2) continue;
-      const key = `s${q.id}:${a.start}`;
-      if (!this.reactions.has(key)) this.reactions.set(key, this.rng.next() < reflex);
-      if (this.reactions.get(key) && a.end - sim.time < BLOCK_TIME * 0.7) {
-        input.use = true;
-        input.aim = heading(sub(q.pos, p.pos));
-        return;
-      }
-    }
-    for (const ar of sim.arrows) {
-      if (ar.owner === p.id) continue;
-      const rel = sub(p.pos, ar.pos);
-      const along = rel.x * ar.dir.x + rel.z * ar.dir.z;
-      if (along < 0 || along > 9) continue;
-      const lateral = len(sub(rel, scale(ar.dir, along)));
-      if (lateral > 0.9) continue;
-      const key = `a${ar.id}`;
-      if (!this.reactions.has(key)) this.reactions.set(key, this.rng.next() < reflex * 0.85);
-      if (this.reactions.get(key) && along / ARROW_SPEED < BLOCK_TIME * 0.7) {
-        input.use = true;
-        input.aim = heading(scale(ar.dir, -1));
-        return;
-      }
-    }
-    if (this.reactions.size > 50) this.reactions.clear();
-  }
-
   // ---- perception ----------------------------------------------------------
 
   /**
@@ -1339,7 +1425,7 @@ export class BotBrain {
         seen.t = now;
       } else this.sightings.set(q.id, { pos: { ...q.pos }, vel: { ...q.vel }, t: now });
       const d = dist(p.pos, q.pos);
-      if ((q.item === 'sword' || q.item === 'bow') && d < alertD) {
+      if (this.threat(q) && d < alertD) {
         alertD = d;
         alert = q;
       }

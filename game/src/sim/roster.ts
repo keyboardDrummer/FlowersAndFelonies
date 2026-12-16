@@ -36,7 +36,7 @@ export const AI_PLAYERS: BotProfile[] = [
     color: 0x9b59b6,
     skills: { sight: 3, sixthSense: 7, running: 2 },
     personality: { role: 'guardian', reflex: 0.85 },
-    blurb: 'a guardian: a sixth-sense specialist with quick shield reflexes',
+    blurb: 'a guardian: a sixth-sense specialist with quick reflexes',
   },
   {
     name: 'Noor',

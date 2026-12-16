@@ -9,9 +9,8 @@ import {
   BOW_DRAW,
   SWORD_FINISHER_RECOVER,
   SWORD_RECOVER,
-  BLOCK_TIME,
   HUNT_SPOTS,
-  PRESTIGE_PER_DISARM,
+  PRESTIGE_PER_DEVIL,
   PRESTIGE_PER_KILL,
   QUEST_SECONDS,
   SWORD_WINDUP,
@@ -184,7 +183,7 @@ function duel(seed = 4) {
   return { sim, a, b, totem };
 }
 
-function giveQuest(sim: Sim, p: Player, kind: 'devil' | 'angel', item: 'sword' | 'bow' | 'shield') {
+function giveQuest(sim: Sim, p: Player, kind: 'devil' | 'angel', weapon: 'sword' | 'bow' = p.weapon) {
   const t = sim.totems.find((x) => x.kind === kind)!;
   const keep = { ...p.pos };
   t.pos = v(p.pos.x + 1.5, p.pos.z);
@@ -193,26 +192,28 @@ function giveQuest(sim: Sim, p: Player, kind: 'devil' | 'angel', item: 'sword' |
   p.input = emptyInput();
   p.pos = keep;
   p.readyAt = 0; // skip the short pause after taking a quest
-  p.item = item; // the devil hands out a sword or a bow at random; tests pick one
+  p.weapon = p.item = weapon; // everyone has a sword or a bow; tests pick one
 }
 
 describe('totems, quests and combat', () => {
-  it("the devil's totem gives a weapon and a timed quest, then moves away", () => {
+  it("the devil's totem gives a timed quest, then moves away; the weapon was there all along", () => {
     const { sim, a, totem } = duel();
     const t = totem('devil');
     const before = { ...t.pos };
     t.pos = v(a.pos.x + 1.5, a.pos.z);
+    expect(['sword', 'bow']).toContain(a.item);
+    expect(a.item).toBe(a.weapon);
     a.input = { ...emptyInput(), interact: true };
     sim.step(DT);
     expect(a.quest?.kind).toBe('devil');
-    expect(['sword', 'bow']).toContain(a.item);
+    expect(a.item).toBe(a.weapon);
     expect(t.readyAt).toBeGreaterThan(sim.time);
     expect(dist(t.pos, a.pos)).toBeGreaterThan(5);
     expect(before).toBeTruthy();
     a.input = emptyInput();
     run(sim, QUEST_SECONDS + 0.5);
     expect(a.quest).toBeNull();
-    expect(a.item).toBeNull();
+    expect(a.item).toBe(a.weapon);
   });
 
   it('a sword swing is telegraphed, then kills: the victim becomes a ghost', () => {
@@ -230,77 +231,43 @@ describe('totems, quests and combat', () => {
     expect(sim.canBeHit(b)).toBe(false);
   });
 
-  it('an angel can hold the shield up, walking at normal speed behind it', () => {
+  it('everyone is armed: a kill without a quest makes a ghost, but pays nothing', () => {
     const { sim, a, b } = duel();
-    giveQuest(sim, a, 'devil', 'sword');
-    giveQuest(sim, b, 'angel', 'shield');
-    b.input = { ...emptyInput(), use: true, hold: true, aim: Math.PI };
-    run(sim, 2);
-    expect(sim.isBlocking(b)).toBe(true);
-    // Still up long after a tap would have dropped it: a swing now is blocked.
+    expect(a.item).toBe(a.weapon);
+    expect(b.item).toBe(b.weapon);
+    a.weapon = a.item = 'sword';
     a.input = { ...emptyInput(), use: true, aim: 0 };
+    sim.step(DT);
+    a.input = emptyInput();
     run(sim, SWORD_WINDUP + 0.05);
-    expect(b.ghost).toBe(false);
-    expect(a.item).toBeNull();
-    // Letting go lowers it.
-    b.input = { ...emptyInput(), aim: Math.PI };
-    run(sim, 0.2);
-    expect(sim.isBlocking(b)).toBe(false);
-
-    // Walking behind the shield is slower than an angel's usual pace.
-    const pace = (hold: boolean) => {
-      const d = duel();
-      giveQuest(d.sim, d.b, 'angel', 'shield');
-      d.b.input = { ...emptyInput(), move: v(1, 0), use: hold, hold, aim: Math.PI };
-      const start = { ...d.b.pos };
-      run(d.sim, 1);
-      return dist(start, d.b.pos);
-    };
-    const held = pace(true);
-    const free = pace(false);
-    expect(held).toBeLessThan(free * 0.9);
-    expect(held).toBeGreaterThan(free * 0.6);
+    expect(b.ghost).toBe(true);
+    expect(b.item).toBeNull();
+    expect(a.prestige).toBe(0);
   });
 
-  it('a well-timed shield block disarms the swordsman; one raised too early gets you killed', () => {
+  it('an angel is paid for killing a devil, and only a devil', () => {
     const { sim, a, b } = duel();
-    giveQuest(sim, a, 'devil', 'sword');
-    giveQuest(sim, b, 'angel', 'shield');
+    giveQuest(sim, a, 'angel', 'sword');
     a.input = { ...emptyInput(), use: true, aim: 0 };
     sim.step(DT);
-    run(sim, SWORD_WINDUP - BLOCK_TIME / 2);
-    b.input = { ...emptyInput(), use: true, aim: Math.PI };
-    run(sim, BLOCK_TIME / 2 + 0.05);
-    expect(b.ghost).toBe(false);
-    expect(a.item).toBeNull();
-    expect(a.quest).toBeNull();
-    expect(b.prestige).toBe(PRESTIGE_PER_DISARM);
+    a.input = emptyInput();
+    run(sim, SWORD_WINDUP + 0.05);
+    expect(b.ghost).toBe(true);
+    expect(a.prestige).toBe(0); // b was no devil
 
-    const late = duel(9);
-    giveQuest(late.sim, late.a, 'devil', 'sword');
-    giveQuest(late.sim, late.b, 'angel', 'shield');
-    late.a.input = { ...emptyInput(), use: true, aim: 0 };
-    late.sim.step(DT);
-    // Raised far too early: the shield is down again when the blade lands.
-    late.b.input = { ...emptyInput(), use: true, aim: Math.PI };
-    late.sim.step(DT);
-    run(late.sim, SWORD_WINDUP);
-    expect(late.b.ghost).toBe(true);
-    expect(late.a.item).toBe('sword');
+    const d = duel(9);
+    giveQuest(d.sim, d.a, 'angel', 'sword');
+    giveQuest(d.sim, d.b, 'devil');
+    d.a.input = { ...emptyInput(), use: true, aim: 0 };
+    d.sim.step(DT);
+    d.a.input = emptyInput();
+    run(d.sim, SWORD_WINDUP + 0.05);
+    expect(d.b.ghost).toBe(true);
+    expect(d.a.prestige).toBe(PRESTIGE_PER_DEVIL);
+    expect(d.a.quest?.count).toBe(1);
   });
 
-  it('raising the shield into an armed player disarms them', () => {
-    const { sim, a, b } = duel();
-    giveQuest(sim, a, 'devil', 'bow');
-    giveQuest(sim, b, 'angel', 'shield');
-    b.pos = v(a.pos.x, a.pos.z + 0.95);
-    b.input = { ...emptyInput(), use: true, aim: Math.PI };
-    sim.step(DT);
-    expect(a.item).toBeNull();
-    expect(b.quest?.count).toBe(1);
-  });
-
-  it('arrows arc to come down at the aimed distance, and a shield facing them stops them', () => {
+  it('arrows arc to come down at the aimed distance', () => {
     const { sim, a, b } = duel();
     giveQuest(sim, a, 'devil', 'bow');
     b.pos = v(a.pos.x, a.pos.z + 12);
@@ -322,19 +289,6 @@ describe('totems, quests and combat', () => {
     far.a.input = { ...emptyInput(), use: true, aim: 0, aimDist: 40 };
     run(far.sim, BOW_DRAW + 0.05 + 14 / ARROW_SPEED);
     expect(far.b.ghost).toBe(false);
-
-    const d = duel(9);
-    giveQuest(d.sim, d.a, 'devil', 'bow');
-    giveQuest(d.sim, d.b, 'angel', 'shield');
-    d.b.pos = v(d.a.pos.x, d.a.pos.z + 12);
-    d.a.input = { ...emptyInput(), use: true, aim: 0, aimDist: 12 };
-    run(d.sim, BOW_DRAW + 0.05);
-    expect(d.sim.arrows.length).toBe(1);
-    run(d.sim, 0.25);
-    d.b.input = { ...emptyInput(), use: true, aim: Math.PI };
-    run(d.sim, 12 / ARROW_SPEED);
-    expect(d.b.ghost).toBe(false);
-    expect(d.sim.arrows.length).toBe(0);
   });
 
   it('the sword chains a slash, a backhand and an overhead finisher', () => {
@@ -359,18 +313,21 @@ describe('totems, quests and combat', () => {
     a.input = { ...emptyInput(), use: true, aim: 0 };
     run(sim, SWORD_WINDUP + 0.1);
     expect(b.ghost).toBe(true);
-    // Ghosts cannot take quests.
+    // Ghosts cannot take quests: only revenge, and this one has none to take.
+    b.revengeOn = null;
     const devil = sim.totems.find((t) => t.kind === 'devil')!;
     devil.pos = v(b.pos.x - 1.5, b.pos.z);
     devil.readyAt = 0;
     b.input = { ...emptyInput(), interact: true };
     sim.step(DT);
     expect(b.quest).toBeNull();
+    expect(b.ghost).toBe(true);
     const t = sim.totems.find((x) => x.kind === 'revive')!;
     t.pos = v(b.pos.x + 1.5, b.pos.z);
     const at = { ...t.pos };
     sim.step(DT);
     expect(b.ghost).toBe(false);
+    expect(b.item).toBe(b.weapon); // back with their weapon
     expect(dist(t.pos, at)).toBeGreaterThan(5);
     expect(t.readyAt).toBeGreaterThan(sim.time);
     // Just revived: safe for a moment.
@@ -497,7 +454,7 @@ describe('AI players', () => {
     expect(results.some((r) => Object.keys(r.picks).length > 1)).toBe(true);
   });
 
-  it('bots never idle: they take quests, fight, block, and come back from the dead', () => {
+  it('bots never idle: they take quests, fight, and come back from the dead', () => {
     const sim = new Sim(new World(7), 5);
     const ai = new AIDirector(sim, 11);
     const human = populate(sim, ai, { humanName: 'Remy', humanSkills: build, bots: 6 });
@@ -517,9 +474,9 @@ describe('AI players', () => {
       human.pos = v(150, 150); // out of the way
       for (const p of sim.players) {
         if (p.isHuman) continue;
-        // Waiting for the ball at a keep-up field, or hiding, is playing, not idling.
+        // Waiting for the ball at a keep-up field, hiding, or keeping still for a ritual is playing, not idling.
         const waiting = ai.brainFor(p.id)?.mode === 'ball';
-        const still = Math.hypot(p.vel.x, p.vel.z) < 0.3 && p.pickTarget === null && !p.action && !waiting && !p.sneaking;
+        const still = Math.hypot(p.vel.x, p.vel.z) < 0.3 && p.pickTarget === null && !p.action && !waiting && !p.sneaking && !p.ritual;
         const t = still ? (idle.get(p.id) ?? 0) + DT : 0;
         idle.set(p.id, t);
         longestIdle = Math.max(longestIdle, t);
@@ -533,35 +490,13 @@ describe('AI players', () => {
     const bots = sim.players.filter((p) => !p.isHuman);
     expect(seen.quest).toBeGreaterThan(3);
     expect(seen.kill).toBeGreaterThan(2);
-    // Every ghost found a revival totem, except those still walking to one.
+    // Every ghost came back, at a revival totem or for revenge at a devil totem, except those still on the way.
     const ghosts = sim.players.filter((p) => p.ghost).length;
-    expect(seen.revive).toBe(seen.kill - ghosts);
+    expect((seen.revive ?? 0) + (seen.revenge ?? 0)).toBe(seen.kill - ghosts);
     // (60 s was right at the edge: some seeds already took 59.9 s before bots started hiding.)
     expect(longestGhost).toBeLessThan(75);
     // Fighting does not crowd out the sport.
     expect(bots.reduce((n, p) => n + p.stats.picked, 0)).toBeGreaterThan(300);
-  });
-
-  it('bots raise their shields in fights: across a few worlds, swordsmen get disarmed', { timeout: 60000 }, () => {
-    // A disarm takes a well-timed block, so it is rare: one world is too few to be sure of one.
-    const counts = [11, 13, 14, 16].map((seed) => {
-      const sim = new Sim(new World(7), 5);
-      const ai = new AIDirector(sim, seed);
-      const human = populate(sim, ai, { humanName: 'Remy', humanSkills: build, bots: 6 });
-      let disarms = 0;
-      const log = sim.log.bind(sim);
-      sim.log = (type, ...rest) => {
-        if (type === 'disarm') disarms++;
-        log(type, ...rest);
-      };
-      run(sim, 900, () => {
-        ai.update(DT);
-        human.pos = v(150, 150); // out of the way
-      });
-      return disarms;
-    });
-    console.log(`disarms per world: ${counts.join(', ')}`);
-    expect(counts.reduce((a, b) => a + b, 0)).toBeGreaterThan(0);
   });
 
   it("bots join a hunt the human started and pick there too", () => {

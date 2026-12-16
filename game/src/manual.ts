@@ -5,15 +5,17 @@
 import { PRICE_BASE, PRICE_OWNED_GROWTH, PRICE_TIER_GROWTH } from './sim/cosmetics';
 import {
   ABANDON_SECONDS,
-  ANGEL_SPEED_BOOST,
   BALL_DISPENSE_DELAY,
   BALL_PASS_DIST,
   BALL_RESERVE,
-  BLOCK_COOLDOWN,
-  BLOCK_TIME,
   BOW_DRAW,
   CATAPULT_DRAW,
   COINS_PER_PRESTIGE,
+  COMPASS_RITUAL_SECONDS,
+  DUEL_COMPASS_SECONDS,
+  DUEL_RITUAL_SECONDS,
+  DUEL_SECONDS,
+  DUEL_STAKE,
   FLOWERS_PER_GAME,
   GAME_DURATION,
   JUMP_HEIGHT,
@@ -21,7 +23,7 @@ import {
   PICK_TIME,
   PIGEONS_PER_SHOOT,
   PIGEON_FLEE_CHANCE,
-  PRESTIGE_PER_DISARM,
+  PRESTIGE_PER_DEVIL,
   PRESTIGE_PER_FLOWER,
   PRESTIGE_PER_FLYING_PIGEON,
   PRESTIGE_PER_KILL,
@@ -29,6 +31,9 @@ import {
   PRESTIGE_PER_PIGEON,
   QUEST_SECONDS,
   QUEST_TOTEM_RESPAWN,
+  REVENGE_COMPASS_SECONDS,
+  REVENGE_REWARD,
+  REVENGE_SECONDS,
   REVIVE_SAFE_SECONDS,
   SNEAK_SEEN_BUSH,
   SNEAK_SEEN_MOVING,
@@ -124,12 +129,14 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <tr><td><kbd>C</kbd></td><td>Sneak: move slower and stay hidden. Press again, or sprint, to stop.</td></tr>
         <tr><td><kbd>Space</kbd></td><td>Jump, about ${r1(JUMP_HEIGHT)} m high. Costs a little stamina. The only way to touch a keep-up ball.</td></tr>
         <tr><td><kbd>E</kbd> (hold)</td><td>Interact: start a game at its totem or post, pick a flower, borrow a catapult, get a keep-up ball,
-        take a totem's quest, come back to life at a revival totem, or open a shop as a ghost.</td></tr>
-        <tr><td><kbd>F</kbd> or left click</td><td>Use what you hold, toward where you look: swing the sword, shoot the bow, sling a stone, or raise
-        the shield (hold it to keep the shield up). A click only does this while the mouse is locked.</td></tr>
-        <tr><td><kbd>Q</kbd></td><td>Sixth sense: a beam of light marks the nearest flower. As a ghost: sense the way to a revival totem.</td></tr>
-        <tr><td><kbd>T</kbd>, then <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></td><td>Totem finding spell: any totem, a devil totem or an angel totem.</td></tr>
+        take a totem's quest, come back to life at a revival totem (or for revenge at a devil totem), or open a shop as a ghost.</td></tr>
+        <tr><td><kbd>F</kbd> or left click</td><td>Use what you hold, toward where you look: swing the sword, shoot the bow, or sling a stone.
+        A click only does this while the mouse is locked.</td></tr>
+        <tr><td><kbd>Q</kbd></td><td>Sixth sense: a beam of light marks the nearest flower. On a revenge: where your killer is. As a ghost: sense the way to a revival totem.</td></tr>
+        <tr><td><kbd>T</kbd>, then <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></td><td>Totem finding spell: any totem, a devil totem or an angel totem. As a ghost who can take revenge: the way to a devil totem.</td></tr>
         <tr><td><kbd>G</kbd> (or <kbd>T</kbd>, then <kbd>4</kbd>)</td><td>Sense your friends: are they in this game, and which way.</td></tr>
+        <tr><td><kbd>B</kbd>, then <kbd>1</kbd> <kbd>2</kbd></td><td>Rituals: call for a duel with anyone or with a friend, stop looking for one,
+        or during a duel sense where your opponent is. Keep still while it lasts.</td></tr>
         <tr><td><kbd>Tab</kbd> (hold)</td><td>The whole map.</td></tr>
         <tr><td><kbd>X</kbd></td><td>Close a game's result card.</td></tr>
         <tr><td><kbd>Esc</kbd></td><td>Close a menu, the shop or this manual.</td></tr>
@@ -172,7 +179,9 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         you cannot see yet, and an arrow at the top points to it.</li>
         <li><kbd>T</kbd> <b>Find a totem</b>: any quest totem (${SENSE_COST.any}), or a devil or angel totem (${SENSE_COST.kind}). A compass leads to the
         nearest one; it ends when you are within ${SEEK_ARRIVE} m, and moves on to the next if someone takes yours first.</li>
-        <li><b>As a ghost</b>, <kbd>Q</kbd> or <kbd>T</kbd> senses the way to a revival totem (${SENSE_COST.revive}).</li>
+        <li><b>As a ghost</b>, <kbd>Q</kbd> senses the way to a revival totem (${SENSE_COST.revive}). If you can take revenge, <kbd>T</kbd>
+        senses the way to a devil totem (${SENSE_COST.kind}).</li>
+        <li><b>On a revenge</b>, <kbd>Q</kbd> senses your killer (${SENSE_COST.revenge}) instead of a flower: a compass points to them for ${REVENGE_COMPASS_SECONDS} s.</li>
         <li><kbd>G</kbd> <b>Sense your friends</b> (${SENSE_COST.friends}): tells you which of your friends are in this game, and for
         ${friendSenseDuration(at(4))} s at rank 4 (${friendSenseDuration(at(0))} s at 0, ${friendSenseDuration(at(8))} s at 8) a compass points to
         each of them, with a green ring on your map, wherever they are. Add friends under <i>Friends</i> on the start screen: give
@@ -188,7 +197,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
     title: 'Sports',
     html: () => `
       <p>Sports are open to everyone: anyone can walk in and play, also after someone else started. Starting a game gives
-      no special role or reward. There is no fighting in sports, though a devil may still come by.</p>
+      no special role or reward. Everyone carries a weapon, so a devil may still come by.</p>
       <h4>${dot('hunt')}Flower hunt</h4>
       <ol>
         <li>Find a hunt spot on your map and hold <kbd>E</kbd> at the <b>flower totem</b> (a basket of flowers) in its middle.</li>
@@ -234,27 +243,47 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
     id: 'quests',
     title: 'Quests & fights',
     html: () => `
-      <p>Totems hand out quests of ${QUEST_SECONDS} s. You can have one quest at a time. It ends when the time runs out, or when you are
-      disarmed or killed. A totem moves somewhere else when its quest is taken, and returns ${QUEST_TOTEM_RESPAWN} s later.
-      Totems are not on your map until you have found one: you notice it when you get close enough (see <i>Sight</i>),
-      or use the totem finding spell (<kbd>T</kbd>).</p>
-      <h4>${dot('devil')}Devil quest: hunt players</h4>
-      <p>Hold <kbd>E</kbd> at a red devil totem for a <b>sword</b> or a <b>bow</b> (at random). <kbd>F</kbd> or click attacks where you look.</p>
+      <p>Everyone carries a weapon from the start: a <b>sword</b> or a <b>bow</b>, the same one every time you come back to life.
+      <kbd>F</kbd> or click attacks where you look. Anyone can kill anyone, but a kill only pays during a quest that rewards it.</p>
       <ul>
         <li><b>Sword</b>: the first swing is raised for ${r1(SWORD_WINDUP)} s before it strikes, so others see it coming. Press again
         right after a strike for a quicker backhand, then an overhead finisher with more reach. Every strike lunges forward.</li>
         <li><b>Bow</b>: drawing takes ${r1(BOW_DRAW)} s. The arrow flies in an arc and comes down at the distance of whoever is closest
         to your aim. Arrows can sail over heads and stop at trees, boulders and the ground.</li>
       </ul>
-      <h4>${dot('angel')}Angel quest: disarm the armed</h4>
-      <p>Hold <kbd>E</kbd> at a gold angel totem for a <b>shield</b> and ${pct(ANGEL_SPEED_BOOST - 1)} more speed.</p>
+      <p>Totems hand out quests of ${QUEST_SECONDS} s. You can have one quest at a time. It ends when the time runs out, or when you are
+      killed. A totem moves somewhere else when its quest is taken, and returns ${QUEST_TOTEM_RESPAWN} s later.
+      Totems are not on your map until you have found one: you notice it when you get close enough (see <i>Sight</i>),
+      or use the totem finding spell (<kbd>T</kbd>).</p>
+      <h4>${dot('devil')}Devil quest: hunt players</h4>
+      <p>Hold <kbd>E</kbd> at a red devil totem: every kill pays <b>+${PRESTIGE_PER_KILL}</b> while the quest runs. Devils wear little red horns.</p>
+      <h4>${dot('angel')}Angel quest: hunt the devils</h4>
+      <p>Hold <kbd>E</kbd> at a gold angel totem: every devil you kill pays <b>+${PRESTIGE_PER_DEVIL}</b> while the quest runs. Angels wear a halo.</p>
+      <h4>Duel: one opponent, high stakes</h4>
+      <p>A duel needs no totem: it starts with a <b>ritual</b>. Rituals draw on your Sixth sense, like its spells: the cost is paid
+      when you start one, even if it is broken off. Press <kbd>B</kbd> (${SENSE_COST.duel}) and keep still for ${DUEL_RITUAL_SECONDS} s; moving,
+      attacking, jumping or getting hit breaks it off, and everyone sees the red bar over your head while it lasts.</p>
       <ul>
-        <li>Tap <kbd>F</kbd> to raise the shield over your front for ${r1(BLOCK_TIME)} s; then it needs ${r1(BLOCK_COOLDOWN)} s before you can
-        raise it again. Hold <kbd>F</kbd> to keep it up, but you walk at normal speed behind it.</li>
-        <li>A sword that hits a raised shield <b>disarms</b> its owner. Raise it as the blade comes down: raised too early, it is
-        down again when the blow lands.</li>
-        <li>Raising the shield right into someone armed disarms them too.</li>
-        <li>A shield stops arrows, but blocking an arrow does not disarm the archer.</li>
+        <li>After the ritual you look for a duel. As soon as someone else does too, wherever they are, you are matched and both get a
+        <b>sword</b> for a duel of ${DUEL_SECONDS / 60} minutes. You can do other things while you wait; taking a totem's quest stops it.</li>
+        <li><b>Friends only</b> (<kbd>B</kbd>, then <kbd>2</kbd>): you are only matched with one of your friends who looks for a duel too.</li>
+        <li>Whoever kills the other takes <b>${DUEL_STAKE} Prestige</b> from them: the winner gains what the loser loses. Coins are
+        not touched.</li>
+        <li>At the start you get a glimpse of where your opponent is. After that, the <b>compass ritual</b> (<kbd>B</kbd>, then <kbd>1</kbd>, ${SENSE_COST.compass}):
+        keep still for ${COMPASS_RITUAL_SECONDS} s, and a compass points to them for only ${DUEL_COMPASS_SECONDS} s.</li>
+        <li>Nobody pays when time runs out, or when someone else kills one of you: the duel is over for both.</li>
+        <li>Duelists wear a red headband. Losing a duel gives no revenge: you agreed to it.</li>
+      </ul>
+      <h4>${dot('devil')}Revenge: only from the ghost world</h4>
+      <p>Killed by someone? As a ghost, go to a red <b>devil totem</b> instead of a revival totem and hold <kbd>E</kbd>
+      (<kbd>T</kbd> senses the way). You come back to life there with a revenge quest on your killer, for ${REVENGE_SECONDS / 60} minutes.</p>
+      <ul>
+        <li>You get a glimpse of where your killer is at the start; after that, <kbd>Q</kbd> (${SENSE_COST.revenge}) shows a compass to them
+        for ${REVENGE_COMPASS_SECONDS} s.</li>
+        <li>Killing your killer pays <b>+${REVENGE_REWARD}</b>. Nobody else counts.</li>
+        <li>Your killer cannot take revenge back for that kill.</li>
+        <li>The chance is gone once you come back to life at a revival totem, or your killer leaves the game.</li>
+        <li>Avengers wear a red headband.</li>
       </ul>
       <h4>Sneaking: hide from devils</h4>
       <ul>
@@ -268,10 +297,11 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
       </ul>
       <h4>${dot('revive')}Ghosts and revival</h4>
       <ul>
-        <li>Anyone hit by a sword or an arrow becomes a <b>ghost</b> where they fell, and loses their item and quest. You keep
-        your Prestige and coins.</li>
+        <li>Anyone hit by a sword or an arrow becomes a <b>ghost</b> where they fell, and loses their quest. You keep
+        your weapon, Prestige and coins.</li>
         <li>Ghosts float fast and drift through the living, but cannot pick, play, fight or take quests.</li>
-        <li>Find a cyan revival totem (<kbd>Q</kbd> or <kbd>T</kbd> senses the way) and hold <kbd>E</kbd> to come back. Each one moves elsewhere after use.</li>
+        <li>Find a cyan revival totem (<kbd>Q</kbd> senses the way) and hold <kbd>E</kbd> to come back. Each one moves elsewhere after use.</li>
+        <li>Or, if someone killed you, take revenge at a devil totem (see <i>Revenge</i>).</li>
         <li>After reviving you cannot be hit for ${REVIVE_SAFE_SECONDS} s.</li>
       </ul>`,
   },
@@ -309,15 +339,18 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <tr><td>Every catch after that (×${MAX_STREAK_MULTIPLIER} at most)</td><td class="pts">+${PRESTIGE_PER_PASS * MAX_STREAK_MULTIPLIER} each</td></tr>
         <tr><th>Quests</th><th></th></tr>
         <tr><td>Kill a player during your devil quest</td><td class="pts">+${PRESTIGE_PER_KILL}</td></tr>
-        <tr><td>Disarm an armed player during your angel quest</td><td class="pts">+${PRESTIGE_PER_DISARM}</td></tr>
+        <tr><td>Kill a devil during your angel quest</td><td class="pts">+${PRESTIGE_PER_DEVIL}</td></tr>
+        <tr><td>Kill your killer during your revenge</td><td class="pts">+${REVENGE_REWARD}</td></tr>
+        <tr><td>Win a duel (taken from the loser)</td><td class="pts">+${DUEL_STAKE}</td></tr>
+        <tr><td>Lose a duel</td><td class="pts">−${DUEL_STAKE}</td></tr>
         <tr><th>Nothing</th><th></th></tr>
-        <tr><td>Starting a game, serving a ball, trampling, dying or being disarmed</td><td class="pts">0</td></tr>
+        <tr><td>Starting a game, serving a ball, trampling, dying, or a kill without a quest that pays for it</td><td class="pts">0</td></tr>
       </table>
       <ul>
         <li>Points go to whoever does it, not to whoever started the game.</li>
-        <li>Kills and disarms only pay while your quest of the right kind runs. Ghosts and just-revived players cannot be hit.</li>
-        <li>Disarming pays the most: it is harder and braver than a kill.</li>
-        <li>Dying costs time, not Prestige: the walk to a revival totem, and the rest of your quest.</li>
+        <li>Kills only pay while your quest of the right kind runs. Ghosts and just-revived players cannot be hit.</li>
+        <li>Revenge pays the most: you have to come back for it, and find your killer.</li>
+        <li>Dying costs time, not Prestige: the walk to a revival totem, and the rest of your quest. Only losing a duel costs Prestige.</li>
         <li>When a game you played in ends, a result card shows what you earned and who did best.</li>
       </ul>`,
   },
