@@ -95,7 +95,8 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
     html: () => `
       <p>World of Players is one big landscape full of small games that everyone plays at the same time. You walk from
       game to game: <b>flower hunts</b>, <b>pigeon shoots</b> and <b>keep-up fields</b>, plus <b>totems</b> that hand out
-      quests to fight or to stop fights. AI players play by the same rules as you and fill the free places.</p>
+      quests to fight or to stop fights. AI players play by the same rules as you and fill the free places.
+      They only attack when a kill pays them Prestige: on a devil's or angel's quest, in a duel or a revenge, or for a survivor's bounty.</p>
       <p>There are no teams: everyone plays for themselves. Your goal is to earn <b>Prestige</b> (★). It shows on your
       name tag and on the leaderboard, and every point also pays a <b>coin</b> to spend in the shops.</p>
       <h4>Public or private</h4>
@@ -271,10 +272,10 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
       Totems are not on your map until you have found one: you notice it when you get close enough (see <i>Sight</i>),
       or use the totem finding spell (<kbd>T</kbd>).</p>
       <h4>${dot('devil')}Devil quest: hunt players</h4>
-      <p>Hold <kbd>E</kbd> at a red devil totem: every kill pays <b>+${PRESTIGE_PER_KILL}</b> while the quest runs. Devils wear little red horns.
+      <p>Hold <kbd>E</kbd> at a red devil totem: every kill pays <b>+${PRESTIGE_PER_KILL}</b> while the quest runs. Devils wear big red horns and a pointed tail, their eyes glow red and their name tag has a red rim.
         Empty-handed, the totem gives you a weapon (any but the shield).</p>
       <h4>${dot('angel')}Angel quest: hunt the devils</h4>
-      <p>Hold <kbd>E</kbd> at a gold angel totem: every devil you kill, or disarm with a shield, pays <b>+${PRESTIGE_PER_DEVIL}</b> while the quest runs. Angels wear a halo.
+      <p>Hold <kbd>E</kbd> at a gold angel totem: every devil you kill, or disarm with a shield, pays <b>+${PRESTIGE_PER_DEVIL}</b> while the quest runs. Angels wear a golden halo and white wings, and their name tag has a gold rim.
         Empty-handed, the totem gives you a shield.</p>
       <h4>${dot('survival')}Survival: stay alive together</h4>
       <p>Hold <kbd>E</kbd> at an orange survival totem to call for a survival. Everyone sees the ring around the totem, and the call is

@@ -412,7 +412,7 @@ export class Hud {
             ` · ${this.groupText()} · everyone else gets +${SURVIVAL_BOUNTY} for killing one of you · ${attack}`
           : q.kind === 'devil'
           ? `<b class="devil">Devil quest</b> · ${left} · ${q.count} kill${q.count === 1 ? '' : 's'} · +${PRESTIGE_PER_KILL} a kill · ${attack}`
-          : `<b class="angel">Angel quest</b> · ${left} · ${q.count} devil${q.count === 1 ? '' : 's'} killed or disarmed · +${PRESTIGE_PER_DEVIL} a devil (they wear horns) · ${attack}`;
+          : `<b class="angel">Angel quest</b> · ${left} · ${q.count} devil${q.count === 1 ? '' : 's'} killed or disarmed · +${PRESTIGE_PER_DEVIL} a devil (horns, a tail and a red name rim) · ${attack}`;
     } else if (sg && range) {
       this.status.innerHTML =
         `<b class="shoot">Pigeon shoot</b> · ${fmt(sg.timeLeft)} · ${pigeonsLeft(sim, sg)} pigeons left` +

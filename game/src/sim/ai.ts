@@ -66,8 +66,8 @@ const GANG_RALLY_NEAR = 14;
 const GANG_PATIENCE = 90;
 /** What a gang knows about a group goes cold after this long. */
 const GANG_INTEL_SECONDS = 40;
-/** A survivor fights back against anyone who comes this close. */
-const SURVIVOR_FIGHT = 12;
+/** A survivor runs from anyone who comes this close: it gains nothing by fighting. */
+const SURVIVOR_FLEE = 12;
 /** Followers keep this close to their group's leader. */
 const SURVIVOR_FOLLOW = 3.5;
 /** After lighting up, a survival group's leader moves this far to a new hideout. */
@@ -1308,16 +1308,17 @@ export class BotBrain {
 
   /**
    * On a survival: stick together and stay alive. The group follows one leader (a human
-   * member if there is one) who gathers flowers; anyone who comes close is fought off,
-   * and when a bigger band of hunters shows up, the leader runs from it.
+   * member if there is one) who gathers flowers. A survivor gains nothing by killing,
+   * so it does not fight: it runs from anyone who comes close, and when a bigger band
+   * of hunters shows up, the leader runs from it.
    */
   private survive(input: PlayerInput) {
     const sim = this.sim;
     const p = this.player;
     const group = sim.survivalGroup(p);
-    // Fight off the nearest hunter who comes close.
+    // Run from the nearest hunter who comes close.
     let near: Player | undefined;
-    let nearD = SURVIVOR_FIGHT;
+    let nearD = SURVIVOR_FLEE;
     let hunters = 0;
     let away = v(0, 0);
     for (const q of sim.players) {
@@ -1364,8 +1365,8 @@ export class BotBrain {
       }
     }
     if (near) {
-      this.targetPlayer = near.id;
-      this.engage(input, near);
+      this.targetPlayer = null;
+      this.steer(input, add(p.pos, scale(norm(sub(p.pos, near.pos)), 6)), p.stamina > 0.5);
       return;
     }
     const leader = group.find((q) => q.isHuman) ?? group[0] ?? p;
@@ -1559,7 +1560,7 @@ export class BotBrain {
 
   /**
    * Fight a player in sight: with a blade up close, with a bow from a distance, or with a
-   * shield held up and pushed into them to take their weapon. Unarmed, it backs off.
+   * shield held up and pushed into them to take their weapon. Unarmed, or with nothing to gain by a kill, it backs off.
    */
   private engage(input: PlayerInput, q: Player) {
     const sim = this.sim;
@@ -1567,7 +1568,8 @@ export class BotBrain {
     const d = dist(p.pos, q.pos);
     const toQ = heading(sub(q.pos, p.pos));
     const cls = weaponClass(p.item);
-    if (!cls) {
+    // A kill that pays nothing is not worth trying: keep away instead.
+    if (!cls || !sim.killPays(p, q)) {
       this.steer(input, add(p.pos, scale(norm(sub(p.pos, q.pos)), 4)), d < 12 && p.stamina > 0.5);
       return;
     }
