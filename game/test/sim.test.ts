@@ -184,7 +184,7 @@ function duel(seed = 4) {
   return { sim, a, b, totem };
 }
 
-function giveQuest(sim: Sim, p: Player, kind: 'devil' | 'angel', weapon: Weapon = p.weapon) {
+function giveQuest(sim: Sim, p: Player, kind: 'devil' | 'angel', weapon: Weapon = 'sword') {
   const t = sim.totems.find((x) => x.kind === kind)!;
   const keep = { ...p.pos };
   t.pos = v(p.pos.x + 1.5, p.pos.z);
@@ -193,28 +193,28 @@ function giveQuest(sim: Sim, p: Player, kind: 'devil' | 'angel', weapon: Weapon 
   p.input = emptyInput();
   p.pos = keep;
   p.readyAt = 0; // skip the short pause after taking a quest
-  p.weapon = p.carried = p.item = weapon; // everyone has a sword or a bow; tests pick one
+  p.carried = p.item = weapon; // as if bought at a weapon shack
 }
 
 describe('totems, quests and combat', () => {
-  it("the devil's totem gives a timed quest, then moves away; the weapon was there all along", () => {
+  it("the devil's totem gives a timed quest, then moves away; the weapon you carry stays in hand", () => {
     const { sim, a, totem } = duel();
     const t = totem('devil');
     const before = { ...t.pos };
     t.pos = v(a.pos.x + 1.5, a.pos.z);
-    expect(['sword', 'bow']).toContain(a.item);
-    expect(a.item).toBe(a.weapon);
+    expect(a.item).toBeNull(); // nobody starts with a weapon
+    a.carried = a.item = 'bow';
     a.input = { ...emptyInput(), interact: true };
     sim.step(DT);
     expect(a.quest?.kind).toBe('devil');
-    expect(a.item).toBe(a.weapon);
+    expect(a.item).toBe('bow');
     expect(t.readyAt).toBeGreaterThan(sim.time);
     expect(dist(t.pos, a.pos)).toBeGreaterThan(5);
     expect(before).toBeTruthy();
     a.input = emptyInput();
     run(sim, QUEST_SECONDS + 0.5);
     expect(a.quest).toBeNull();
-    expect(a.item).toBe(a.weapon);
+    expect(a.item).toBe('bow');
   });
 
   it('a sword swing is telegraphed, then kills: the victim becomes a ghost', () => {
@@ -232,11 +232,12 @@ describe('totems, quests and combat', () => {
     expect(sim.canBeHit(b)).toBe(false);
   });
 
-  it('everyone is armed: a kill without a quest makes a ghost, but pays nothing', () => {
+  it('a kill without a quest makes a ghost, but pays nothing; the ghost comes back empty-handed', () => {
     const { sim, a, b } = duel();
-    expect(a.item).toBe(a.weapon);
-    expect(b.item).toBe(b.weapon);
-    a.weapon = a.item = 'sword';
+    expect(a.item).toBeNull();
+    expect(b.item).toBeNull();
+    a.carried = a.item = 'sword';
+    b.carried = b.item = 'bow';
     a.input = { ...emptyInput(), use: true, aim: 0 };
     sim.step(DT);
     a.input = emptyInput();
@@ -328,7 +329,8 @@ describe('totems, quests and combat', () => {
     const at = { ...t.pos };
     sim.step(DT);
     expect(b.ghost).toBe(false);
-    expect(b.item).toBe(b.weapon); // back with their weapon
+    expect(b.item).toBeNull(); // the weapon was lost with the death
+    expect(b.carried).toBeNull();
     expect(dist(t.pos, at)).toBeGreaterThan(5);
     expect(t.readyAt).toBeGreaterThan(sim.time);
     // Just revived: safe for a moment.
@@ -498,8 +500,9 @@ describe('AI players', () => {
     expect((seen.revive ?? 0) + (seen.revenge ?? 0)).toBe(seen.kill - ghosts);
     // (60 s was right at the edge: some seeds already took 59.9 s before bots started hiding.)
     expect(longestGhost).toBeLessThan(75);
-    // Fighting does not crowd out the sport.
-    expect(bots.reduce((n, p) => n + p.stats.picked, 0)).toBeGreaterThan(300);
+    // Fighting does not crowd out the sport. (Bots walk to a weapon shack every life, since nobody starts armed
+    // and death takes the weapon: across seeds 6 bots pick about 230 to 460 flowers in 15 minutes.)
+    expect(bots.reduce((n, p) => n + p.stats.picked, 0)).toBeGreaterThan(200);
   });
 
   it("bots join a hunt the human started and pick there too", () => {

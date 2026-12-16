@@ -7,10 +7,15 @@ import {
   Arrow,
   BallField,
   BALL_RESERVE,
+  CATAPULT_COOLDOWN,
   CATAPULT_DRAW,
   Flower,
   PICK_TIME,
   STILL_SECONDS,
+  SWORD_ARC,
+  SWORD_FINISHER_ARC,
+  SWORD_FINISHER_RANGE,
+  SWORD_RANGE,
   SURVIVAL_GATHER_SECONDS,
   SURVIVAL_RANGE,
   Pigeon,
@@ -20,11 +25,12 @@ import {
   TotemKind,
   pigeonAt,
 } from '../sim/sim';
+import { PLAYER_RADIUS } from '../sim/constants';
 import { Arena, Bridge, STREAM_HALF_WIDTH, World } from '../sim/world';
 import { COSMETICS, Outfit, SLOTS } from '../sim/cosmetics';
 import { buildCosmetic, displayModel } from './cosmetics';
 import { buildWeapon, onLeftArm, weaponDisplay } from './weapons';
-import { WEAPONS, Weapon, shotStats, weaponClass } from '../sim/weapons';
+import { BASH_RANGE, BLOCK_ARC, WEAPONS, Weapon, shotStats, weaponClass, weaponSpec } from '../sim/weapons';
 
 const hex = (c: number) => '#' + c.toString(16).padStart(6, '0');
 
@@ -158,11 +164,26 @@ const TOTEM_LOOK: Record<TotemKind, { stone: number; glow: number; label: string
 const GHOST_MAT = new THREE.MeshBasicMaterial({ color: 0xdff6ff, transparent: true, opacity: 0.6, depthWrite: false });
 const PARTICLE_GEO = new THREE.BoxGeometry(0.09, 0.09, 0.02);
 const FOUND_RING_GEO = new THREE.RingGeometry(0.85, 1, 48);
-const SLASH_GEO = {
-  // A curved ribbon around the player, flat for slashes and upright for the overhead.
-  flat: new THREE.RingGeometry(0.7, 2.1, 24, 1, -Math.PI / 2 - 1.1, 2.2),
-  overhead: new THREE.RingGeometry(0.7, 2.7, 24, 1, -0.7, 2.4),
-};
+/**
+ * A strike's gleam: a flat wedge around the player covering exactly where it kills, out to the
+ * weapon's reach and across its arc (laid flat, the ring's -90° points forward, +z). One per shape.
+ */
+const slashGeos = new Map<string, THREE.RingGeometry>();
+function slashGeo(range: number, arc: number): THREE.RingGeometry {
+  const key = `${range}|${arc}`;
+  let g = slashGeos.get(key);
+  if (!g) {
+    g = new THREE.RingGeometry(0.45, range, Math.max(8, Math.round(arc * 20)), 1, -Math.PI / 2 - arc, 2 * arc);
+    slashGeos.set(key, g);
+  }
+  return g;
+}
+/** Where a blade strike kills: its reach and half-angle, as the sim counts them (sword combo step 2 is the finisher). */
+function strikeZone(item: string | null, step: number): { range: number; arc: number } {
+  const strike = weaponSpec(item)?.strike;
+  if (strike) return strike;
+  return step === 2 ? { range: SWORD_FINISHER_RANGE, arc: SWORD_FINISHER_ARC } : { range: SWORD_RANGE, arc: SWORD_ARC };
+}
 const SLASH_MAT = new THREE.MeshBasicMaterial({
   color: 0xffffff,
   transparent: true,
@@ -1039,7 +1060,9 @@ export class WorldView {
     nocked.visible = false;
     body.add(nocked);
     // The gleam of a slash.
-    const trail = new THREE.Mesh(SLASH_GEO.flat, SLASH_MAT.clone());
+    const trail = new THREE.Mesh(slashGeo(SWORD_RANGE, SWORD_ARC), SLASH_MAT.clone());
+    trail.rotation.x = -Math.PI / 2;
+    trail.position.y = 0.9;
     trail.visible = false;
     root.add(trail);
     catapult.visible = false;
@@ -1575,6 +1598,13 @@ export class WorldView {
     const show = !me.ghost && weaponClass(me.item) === 'bow';
     this.crosshair.style.display = show ? 'block' : 'none';
     if (!show) return;
+    // Reloading after a shot: the crosshair dims and a ring fills up until the next shot is ready.
+    const left = me.action ? 0 : me.readyAt - this.sim.time;
+    // The wait after a shot (as the sim counts it): the cooldown less the draw already spent.
+    const wait = me.item === 'catapult' ? Math.max(0.2, CATAPULT_COOLDOWN - CATAPULT_DRAW) : Math.max(0.3, shotStats(me.item).cooldown - shotStats(me.item).draw);
+    const reloading = left > 0;
+    this.crosshair.classList.toggle('reloading', reloading);
+    if (reloading) this.crosshair.style.setProperty('--reload', String(Math.max(0, Math.min(1, 1 - left / wait))));
     const { from, dir } = this.aimRay();
     const p = from.addScaledVector(dir, 22).project(this.camera);
     this.crosshair.style.left = `${((p.x + 1) / 2) * window.innerWidth}px`;
@@ -1657,12 +1687,15 @@ export class WorldView {
     if (pv.flame.visible) pv.flame.scale.y = 1 + Math.sin(sim.time * 9 + p.id) * 0.18;
     pv.beacon.visible = sim.isRevealed(p);
     for (const [id, o] of pv.gear) o.visible = p.item === id;
+    // A crossbow shows its bolt only once it is loaded again.
+    const bolt = pv.gear.get('crossbow')?.getObjectByName('bolt');
+    if (bolt) bolt.visible = p.action !== null || p.readyAt <= sim.time;
     pv.catapult.visible = p.item === 'catapult';
     const a = p.action;
     const swinging = a?.kind === 'swing';
-    // A spear thrusts (step 3); the axe and the sword slash.
-    if (swinging) pv.swingStep = p.item === 'spear' ? 3 : (a.step ?? 0);
-    if (pv.wasSwinging && !swinging) this.startSlash(pv);
+    // A spear thrusts (step 3), the great axe sweeps wide (step 4), the sword slashes (combo steps 0 to 2).
+    if (swinging) pv.swingStep = p.item === 'spear' ? 3 : p.item === 'axe' ? 4 : (a.step ?? 0);
+    if (pv.wasSwinging && !swinging) this.startSlash(pv, p);
     pv.wasSwinging = swinging;
     pv.follow = Math.max(0, pv.follow - dt);
     const step = pv.swingStep;
@@ -1670,6 +1703,11 @@ export class WorldView {
       // Wind up: the telegraph to dodge. Each combo step comes from another side.
       const windup = Math.max(0.05, a.end - a.start);
       const k = Math.min(1, (sim.time - a.start) / windup);
+      // Where it will kill shows faintly, growing brighter until the strike.
+      const zone = strikeZone(p.item, a.step ?? 0);
+      pv.trail.geometry = slashGeo(zone.range, zone.arc);
+      pv.trail.visible = true;
+      (pv.trail.material as THREE.MeshBasicMaterial).opacity = 0.06 + 0.16 * k;
       if (step === 0) {
         pv.armR.rotation.x = -1.1 - 0.5 * k;
         pv.armR.rotation.z = -0.35 - 1.0 * k; // out to the right
@@ -1678,6 +1716,11 @@ export class WorldView {
         pv.armR.rotation.x = -1.5;
         pv.armR.rotation.z = -0.35 + 0.9 * k; // across to the left
         pv.body.rotation.y = 0.7 * k;
+      } else if (step === 4) {
+        // Heave the axe far back to the right, the whole body turned away.
+        pv.armR.rotation.x = -1.2 - 0.3 * k;
+        pv.armR.rotation.z = -0.35 - 1.4 * k;
+        pv.body.rotation.y = -1.2 * k;
       } else if (step === 3) {
         // Draw the spear back, level, to thrust.
         pv.armR.rotation.x = -1.2 - 0.3 * k;
@@ -1701,6 +1744,12 @@ export class WorldView {
         pv.armR.rotation.x = -1.5;
         pv.armR.rotation.z = 0.55 - 1.9 * Math.min(1, k * 2);
         pv.body.rotation.y = 0.7 - 1.4 * Math.min(1, k * 2);
+      } else if (step === 4) {
+        // One big sweep from far right to far left.
+        const s = Math.min(1, k * 1.6);
+        pv.armR.rotation.x = -1.5;
+        pv.armR.rotation.z = -1.75 + 2.7 * s;
+        pv.body.rotation.y = -1.2 + 2.4 * s;
       } else if (step === 3) {
         pv.armR.rotation.x = -1.55;
         pv.armR.position.z = -0.25 + 0.55 * Math.min(1, k * 3);
@@ -1717,6 +1766,12 @@ export class WorldView {
       pv.trail.visible = false;
     }
     if (!swinging && pv.follow <= 0) pv.armR.position.z = 0;
+    if (a?.kind === 'block' && pv.follow <= 0) {
+      // A raised shield takes the weapon of anyone it is pushed into: show how far that reaches.
+      pv.trail.geometry = slashGeo(BASH_RANGE + 2 * PLAYER_RADIUS, BLOCK_ARC);
+      pv.trail.visible = true;
+      (pv.trail.material as THREE.MeshBasicMaterial).opacity = 0.12;
+    }
     if (a?.kind === 'draw') {
       // Bow arm out front; the other hand pulls the string back, slowly.
       const k = Math.min(1, (sim.time - a.start) / (p.item === 'catapult' ? CATAPULT_DRAW : shotStats(p.item).draw));
@@ -1780,20 +1835,18 @@ export class WorldView {
     }
   }
 
-  /** The blade sweeps across: show its gleam along the arc it covers. */
-  private startSlash(pv: PlayerView) {
-    pv.follow = 0.25;
+  /** The blade strikes: its gleam flashes over exactly the ground it covers (reach and arc), then fades. */
+  private startSlash(pv: PlayerView, p: Player) {
     const t = pv.trail;
-    t.visible = true;
-    if (pv.swingStep === 2) {
-      t.geometry = SLASH_GEO.overhead;
-      t.rotation.set(0, -Math.PI / 2, 0);
-      t.position.set(0, 0.6, 0);
-    } else {
-      t.geometry = SLASH_GEO.flat;
-      t.rotation.set(-Math.PI / 2, 0, 0);
-      t.position.set(0, 1.0, 0);
+    // No strike came (disarmed or killed mid-swing): nothing to show.
+    if (p.ghost || weaponClass(p.item) !== 'blade') {
+      t.visible = false;
+      return;
     }
+    pv.follow = 0.25;
+    const zone = strikeZone(p.item, pv.swingStep > 2 ? 0 : pv.swingStep);
+    t.geometry = slashGeo(zone.range, zone.arc);
+    t.visible = true;
   }
 
   /** Puts the player's clothes on the model when they changed. */

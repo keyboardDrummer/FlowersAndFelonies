@@ -63,7 +63,6 @@ export class ShackPanel {
   private render(force = false) {
     const me = this.me;
     const thumbs = weaponThumbnails();
-    const own = weaponSpec(me.weapon)!.name.toLowerCase();
     const carrying = me.carried ? weaponSpec(me.carried)!.name.toLowerCase() : null;
     const cards = WEAPONS.map((w) => {
       const carried = me.carried === w.id;
@@ -77,7 +76,7 @@ export class ShackPanel {
     const html =
       `<div class="head"><h2>Weapon shack</h2><div class="coins">◉ <b>${me.coins}</b> coins</div></div>` +
       `<p class="small">You carry one thing at a time: what you buy takes the place of ${carrying ? `your ${carrying}` : 'empty hands'}, and it is yours until you die. ` +
-      `Then you come back with your own ${own}.</p>` +
+      `Then you come back with nothing.</p>` +
       `<div class="items">${cards}</div>` +
       '<p class="small">Press <kbd>E</kbd> or <kbd>Esc</kbd> to close the shack.</p>';
     if (!force && html === this.html) return;

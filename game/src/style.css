@@ -124,6 +124,9 @@ small, .small { color: #56644d; font-size: 12px; }
 #status .shoot { color: #d9731a; }
 /* The crosshair while holding a bow or a catapult: where the shot goes. */
 .crosshair { display: none; position: fixed; width: 22px; height: 22px; margin: -11px 0 0 -11px; pointer-events: none; z-index: 5; border: 2px solid rgba(255,255,255,0.9); border-radius: 50%; box-shadow: 0 0 0 1px rgba(0,0,0,0.35); }
+.crosshair.reloading { border-color: rgba(255,255,255,0.3); }
+/* While a bow or crossbow reloads, a ring fills up clockwise (--reload goes from 0 to 1). */
+.crosshair.reloading::before { content: ''; position: absolute; inset: -6px; border-radius: 50%; background: conic-gradient(rgba(255,210,90,0.95) calc(var(--reload, 0) * 360deg), transparent 0); -webkit-mask: radial-gradient(circle, transparent 13px, #000 14px); mask: radial-gradient(circle, transparent 13px, #000 14px); }
 .crosshair::after { content: ''; position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px 0 0 -2px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 1px rgba(0,0,0,0.4); }
 #prompt .warn { color: #ffb4a8; }
 #bigmap-wrap { display: none; position: absolute; inset: 0; z-index: 30; background: rgba(8, 14, 6, 0.72); flex-direction: column; align-items: center; justify-content: center; gap: 10px; pointer-events: none; }

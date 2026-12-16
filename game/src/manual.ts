@@ -225,7 +225,8 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>Find a shoot spot (a large wooded area) and hold <kbd>E</kbd> at the <b>pigeon totem</b> (a big pigeon on a perch)
         to start a <b>${SHOOT_DURATION} s</b> shoot. If one is already running, <kbd>E</kbd> there lends you a catapult.</li>
         <li>${PIGEONS_PER_SHOOT} pigeons sit on top of the tree crowns. Look up (mouse up, or <kbd>R</kbd>) and shoot with <kbd>F</kbd> or
-        click. The crosshair shows where your shot goes, and a shot aimed close to a pigeon goes to its height.</li>
+        click. The crosshair shows where your shot goes, and a shot aimed close to a pigeon goes to its height.
+        After a shot a ring fills around it while you reload (a crossbow shows no bolt until then).</li>
         <li>The catapult draws in ${r2(CATAPULT_DRAW)} s. Its stones fly in an arc and never hurt players.</li>
       </ol>
       <ul>
@@ -254,8 +255,8 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
     id: 'quests',
     title: 'Quests & fights',
     html: () => `
-      <p>Everyone carries a weapon from the start: a <b>sword</b> or a <b>bow</b>, the same one every time you come back to life.
-      A <b>weapon shack</b> sells others, and the shield (see <i>Weapon shacks</i>).
+      <p>Nobody starts with a weapon: buy one with coins at a <b>weapon shack</b> (see <i>Weapon shacks</i>), and you lose it when you die.
+      Your first coins come from Prestige, for instance by picking flowers.
       <kbd>F</kbd> or click attacks where you look. Anyone can kill anyone, but a kill only pays during a quest that rewards it.</p>
       <ul>
         <li><b>Sword</b>: the first swing is raised for ${r1(SWORD_WINDUP)} s before it strikes, so others see it coming. Press again
@@ -322,7 +323,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
       <h4>${dot('revive')}Ghosts and revival</h4>
       <ul>
         <li>Anyone hit by a blade or an arrow becomes a <b>ghost</b> where they fell, and loses their quest. You keep
-        your Prestige and coins; a weapon bought at a shack is lost, and you come back with your own sword or bow.</li>
+        your Prestige and coins, but lose your weapon: you come back empty-handed.</li>
         <li>Ghosts float fast and drift through the living, but cannot pick, play, fight or take quests.</li>
         <li>Find a cyan revival totem (<kbd>Q</kbd> senses the way) and hold <kbd>E</kbd> to come back. Each one moves elsewhere after use.</li>
         <li>Or, if someone killed you, take revenge at a devil totem (see <i>Revenge</i>).</li>
@@ -337,7 +338,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
       and press <kbd>E</kbd> to open its rack; <kbd>E</kbd> or <kbd>Esc</kbd> closes it.</p>
       <ul>
         <li>You carry <b>one thing at a time</b>: what you buy takes the place of what you carry.</li>
-        <li>It is yours <b>until you die</b>. Coming back to life, you have your own sword or bow again.</li>
+        <li>It is yours <b>until you die</b>. Coming back to life, you have nothing until you buy again.</li>
         <li>Weapons are paid for with coins, at a fixed price each.</li>
       </ul>
       <table>

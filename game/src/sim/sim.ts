@@ -78,7 +78,7 @@ export const HUNT_SPOTS = 6;
 // ---- totems, quests and combat ------------------------------------------------
 export const TOTEM_RANGE = 2.5;
 export const QUEST_SECONDS = 60;
-/** Everyone carries a weapon. A devil's quest pays for every kill while it runs. */
+/** Weapons are bought at weapon shacks and lost on death. A devil's quest pays for every kill while it runs. */
 export const PRESTIGE_PER_KILL = 40;
 /** An angel's quest pays for killing a devil (someone on a devil's quest): fewer to find, and they fight back. */
 export const PRESTIGE_PER_DEVIL = 60;
@@ -102,7 +102,7 @@ export const reviveTotemCount = (area: number) => Math.max(1, Math.round((0.44 *
  * ceil(K * ghosts / totems) charges, at least one. If ghosts were spread evenly, K = 1.5 would have a ghost walk
  * to 1.5 totems on average; but the ghosts of a fight all head for the same totem at once, so it takes more.
  * Tuned with `npm run tune:revive` (bot games of 10, 30 and 60 bots): K = 12 gave 1.4 to 1.7 totems walked to
- * per revival, against 1.5 to 2.2 for K = 3; with revenge and everyone armed, 1.3 to 1.4. Retune when ghost speed, the map or the bots' choice of totem change.
+ * per revival, against 1.5 to 2.2 for K = 3; with revenge and everyone armed from the start, 1.3 to 1.4 (since weapons must be bought: not retuned). Retune when ghost speed, the map or the bots' choice of totem change.
  */
 export const REVIVE_CHARGE_FACTOR = 12;
 /** The ghost count for the charges is averaged over about this long, so a big fight does not swing it. */
@@ -441,11 +441,9 @@ export interface Player {
   ghost: boolean;
   /** A ghost's killer (player id), on whom it can take revenge at a devil totem. Null: no revenge to take. */
   revengeOn: number | null;
-  /** This player's own weapon, a sword or a bow: what they carry each time they come back to life. */
-  weapon: Weapon;
   /**
-   * What they carry now: their own weapon, or one bought at a weapon shack until they die.
-   * Null: a shield took it away (until they buy another or die).
+   * What they carry now: a weapon bought at a weapon shack, theirs until they die.
+   * Null: nothing yet, or a shield took it away. Everyone starts, and comes back to life, with nothing.
    */
   carried: Weapon | null;
   /** What is in hand: what they carry, a duel's sword, a borrowed catapult, or nothing (a ghost). */
@@ -731,8 +729,6 @@ export interface NewPlayer {
   wardrobe?: Wardrobe;
   /** A human's friend tag. */
   tag?: string;
-  /** Its own weapon; by default every other player gets a sword, the rest a bow. */
-  weapon?: Weapon;
 }
 
 export interface SimCounters {
@@ -877,7 +873,6 @@ export class Sim {
   addPlayer(p: NewPlayer): Player {
     const wardrobe = sanitizeWardrobe(p.wardrobe);
     const id = this.nextPlayerId++;
-    const weapon: Weapon = p.weapon ?? (id % 2 === 1 ? 'sword' : 'bow');
     const player: Player = {
       id,
       name: p.name,
@@ -907,9 +902,8 @@ export class Sim {
       outfit: wardrobe.outfit,
       ghost: false,
       revengeOn: null,
-      weapon,
-      carried: weapon,
-      item: weapon,
+      carried: null,
+      item: null,
       quest: null,
       ritual: null,
       duelSeek: null,
@@ -1592,7 +1586,7 @@ export class Sim {
     const kind: QuestKind = t.kind === 'angel' ? 'angel' : 'devil';
     this.stopSeekingDuel(p);
     p.quest = { kind, until: this.time + QUEST_SECONDS, count: 0 };
-    // A borrowed catapult goes back: a quest is fought with your own weapon.
+    // A borrowed catapult goes back: a quest is fought with the weapon you carry.
     if (p.item === 'catapult') {
       p.item = p.carried;
       p.action = null;
@@ -1607,12 +1601,12 @@ export class Sim {
     this.relocateTotem(t, QUEST_TOTEM_RESPAWN);
   }
 
-  /** A ghost comes back to life next to a totem, with its own weapon in hand. Its chance of revenge is over. */
+  /** A ghost comes back to life next to a totem, empty-handed: a weapon must be bought again. Its chance of revenge is over. */
   private revive(p: Player, t: Totem) {
     p.ghost = false;
     p.revengeOn = null;
-    p.carried = p.weapon;
-    p.item = p.weapon;
+    p.carried = null;
+    p.item = null;
     p.action = null;
     p.combo = null;
     p.readyAt = this.time + 0.3;
@@ -1773,8 +1767,7 @@ export class Sim {
   }
 
   /**
-   * Takes away what q holds. They carry nothing until they buy something at a weapon shack, or
-   * die and come back. A duel ends with nobody winning. An angel who disarms a devil is paid
+   * Takes away what q holds. They carry nothing until they buy something at a weapon shack. A duel ends with nobody winning. An angel who disarms a devil is paid
    * as for killing one.
    */
   private disarm(q: Player, by: Player) {
@@ -1885,8 +1878,8 @@ export class Sim {
     q.ritual = null;
     q.ghost = true;
     q.item = null;
-    // A bought weapon is lost: coming back, they have their own again.
-    q.carried = q.weapon;
+    // The weapon is lost: coming back, they have nothing until they buy another.
+    q.carried = null;
     q.quest = null;
     q.action = null;
     q.pickTarget = null;
