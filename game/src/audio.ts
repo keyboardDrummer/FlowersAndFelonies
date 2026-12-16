@@ -20,9 +20,7 @@ export type Sfx =
   | 'questFar'
   | 'swing'
   | 'shoot'
-  | 'block'
   | 'kill'
-  | 'disarm'
   | 'revive'
   | 'draw'
   | 'celebrate'
@@ -350,7 +348,7 @@ export class Music {
         this.gasp(t);
         break;
       case 'celebrate':
-        // A bright fanfare with bells: a devil disarmed!
+        // A bright fanfare with bells.
         [72, 76, 79, 84].forEach((n, i) => tone(n, i * 0.08, 0.3, 'square', 0.06));
         [84, 88, 91, 96].forEach((n, i) => tone(n, 0.36 + i * 0.05, 0.9, 'triangle', 0.16));
         tone(60, 0.36, 1.0, 'sawtooth', 0.05);
@@ -370,20 +368,10 @@ export class Music {
         this.noiseHit(t + 0.02, 0.12, 0.35, 'highpass', 4000, this.sfxBus);
         break;
       }
-      case 'block':
-        // A wooden knock and a ring.
-        this.noiseHit(t, 0.4, 0.1, 'lowpass', 900, this.sfxBus);
-        tone(88, 0, 0.4, 'square', 0.05);
-        tone(95, 0.01, 0.3, 'sine', 0.08);
-        break;
       case 'kill':
         this.noiseHit(t, 0.3, 0.2, 'lowpass', 500, this.sfxBus);
         this.gasp(t + 0.03);
         [67, 63, 58].forEach((n, i) => tone(n, 0.45 + i * 0.14, 0.5, 'sine', 0.1));
-        break;
-      case 'disarm':
-        tone(79, 0, 0.12, 'square', 0.06);
-        [76, 83, 88].forEach((n, i) => tone(n, 0.08 + i * 0.07, 0.4));
         break;
       case 'revive':
         [60, 64, 67, 72, 76, 79].forEach((n, i) => tone(n, i * 0.06, 0.8, 'sine', 0.12));

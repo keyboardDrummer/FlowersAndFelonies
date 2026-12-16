@@ -40,12 +40,11 @@ interface PlayerView {
   eyes: THREE.Mesh[];
   sword: THREE.Object3D;
   bow: THREE.Object3D;
-  shield: THREE.Object3D;
   catapult: THREE.Object3D;
   /** Little devil horns or an angel halo, worn during a quest. */
   horns: THREE.Object3D;
   halo: THREE.Object3D;
-  /** A red headband with a trailing ribbon, worn during a duel. */
+  /** A red headband with a trailing ribbon, worn during a duel or a revenge. */
   band: THREE.Object3D;
   ghost: boolean;
   /** Time left on the follow-through after a sword strike. */
@@ -935,7 +934,7 @@ export class WorldView {
     horns.visible = halo.visible = duelBand.visible = false;
     head.add(horns, halo, duelBand);
 
-    // Quest gear, shown only while held. The right hand holds a sword or a bow, the left a shield.
+    // Gear in the right hand: everyone's sword or bow, or a borrowed catapult.
     const sword = new THREE.Group();
     const blade = mesh(new THREE.BoxGeometry(0.07, 0.75, 0.025), lambert(0xdfe5ec), 0, -0.62, 0.1);
     const guard = mesh(new THREE.BoxGeometry(0.28, 0.05, 0.06), lambert(0x8a6a42), 0, -0.25, 0.1);
@@ -951,13 +950,6 @@ export class WorldView {
     bow.add(limb, string);
     bow.position.set(0, -0.3, 0.05);
     bow.rotation.x = Math.PI / 2;
-    const shield = new THREE.Group();
-    const board = mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.06, 18), lambert(0xd9b44a), 0, 0, 0);
-    const boss = mesh(new THREE.SphereGeometry(0.08, 8, 6), lambert(0xfff2b0), 0, 0.04, 0);
-    shield.add(board, boss);
-    shield.position.set(0.06, -0.24, 0.14);
-    shield.rotation.x = Math.PI / 2;
-    shield.rotation.z = Math.PI / 2;
     // A catapult: a forked stick with a rubber band, for the pigeon shoot.
     const catapult = new THREE.Group();
     const wood = lambert(0x8a5a2e);
@@ -987,8 +979,7 @@ export class WorldView {
     const trail = new THREE.Mesh(SLASH_GEO.flat, SLASH_MAT.clone());
     trail.visible = false;
     root.add(trail);
-    armL.add(shield);
-    sword.visible = bow.visible = shield.visible = catapult.visible = false;
+    sword.visible = bow.visible = catapult.visible = false;
 
     body.add(legL, legR, torso, armL, armR, head);
     root.add(body);
@@ -1005,7 +996,7 @@ export class WorldView {
     obj.position.y = 2.05;
     root.add(obj);
     this.scene.add(root);
-    pv = { root, body, head, armL, armR, legL, legR, label, pickBar, bob: 0, blink: 2 + rng.next() * 3, eyes, sword, bow, shield, catapult, horns, halo, band: duelBand, ghost: false, follow: 0, wasSwinging: false, swingStep: 0, trail, nocked, labelObj: obj, labelHtml: '', shadows: true, yaw: p.facing, speed: 0, creep: 0, prone: 0, sprout, outfitKey: '', outfit: [], flappers: [] };
+    pv = { root, body, head, armL, armR, legL, legR, label, pickBar, bob: 0, blink: 2 + rng.next() * 3, eyes, sword, bow, catapult, horns, halo, band: duelBand, ghost: false, follow: 0, wasSwinging: false, swingStep: 0, trail, nocked, labelObj: obj, labelHtml: '', shadows: true, yaw: p.facing, speed: 0, creep: 0, prone: 0, sprout, outfitKey: '', outfit: [], flappers: [] };
     this.players.set(p.id, pv);
     return pv;
   }
@@ -1348,15 +1339,14 @@ export class WorldView {
       this.totemViews.delete(id);
     }
 
-    // Bursts: gold confetti for a disarm, a rising puff of spirit for a kill.
+    // Bursts: gold confetti for a revenge sworn, a rising puff of spirit for a kill.
     for (const e of sim.events) {
       if (e.seq <= this.seenEventSeq) continue;
       this.seenEventSeq = e.seq;
       if (!e.at || dist(e.at, me.pos) > 60) continue;
       const y = w.groundAt(e.at);
-      if (e.type === 'disarm') this.burst(e.at, y + 1.2, [0xffd54a, 0xfff2b0, 0xff8fa3, 0x8fd3ff], 40, 6, 9);
+      if (e.type === 'revenge') this.burst(e.at, y + 1.6, [0xff3b30, 0xff8a65, 0x2a0a0a], 40, 5, 6);
       else if (e.type === 'kill') this.burst(e.at, y + 0.9, [0xdff6ff, 0xffffff], 24, 2.2, -1.5);
-      else if (e.type === 'block') this.burst(e.at, y + 1.1, [0xfff2b0], 10, 4, 6);
       else if (e.type === 'pass') this.burst(e.at, y + 2, [0xff5252, 0x40c4ff, 0xffd740, 0xffffff], 14, 3, 5);
       else if (e.type === 'drop') this.burst(e.at, y + 0.2, [0x8a6a42, 0x6b5b3a], 10, 2, 8);
       else if (e.type === 'pigeon') this.burst(e.at, e.y ?? y + 4, [0xffffff, 0xcfd6df, 0x9aa3b0], 22, 2.5, 3);
@@ -1541,11 +1531,10 @@ export class WorldView {
     const sim = this.sim;
     pv.horns.visible = !p.ghost && p.quest?.kind === 'devil';
     pv.halo.visible = !p.ghost && p.quest?.kind === 'angel';
-    pv.band.visible = !p.ghost && p.quest?.kind === 'duel';
+    pv.band.visible = !p.ghost && (p.quest?.kind === 'duel' || p.quest?.kind === 'revenge');
     pv.sword.visible = p.item === 'sword';
     pv.bow.visible = p.item === 'bow';
     pv.catapult.visible = p.item === 'catapult';
-    pv.shield.visible = p.item === 'shield';
     const a = p.action;
     const swinging = a?.kind === 'swing';
     if (swinging) pv.swingStep = a.step ?? 0;
@@ -1554,7 +1543,7 @@ export class WorldView {
     pv.follow = Math.max(0, pv.follow - dt);
     const step = pv.swingStep;
     if (swinging) {
-      // Wind up: the telegraph a shield bearer watches for. Each combo step comes from another side.
+      // Wind up: the telegraph to dodge. Each combo step comes from another side.
       const windup = Math.max(0.05, a.end - a.start);
       const k = Math.min(1, (sim.time - a.start) / windup);
       if (step === 0) {
@@ -1613,12 +1602,7 @@ export class WorldView {
     if ((p.item === 'bow' || p.item === 'catapult') && !a) {
       pv.armR.rotation.x = Math.min(pv.armR.rotation.x, -0.4);
     }
-    if (a?.kind === 'block') {
-      pv.armL.rotation.x = -1.45;
-      pv.armL.rotation.z = -0.5;
-    } else {
-      pv.armL.rotation.z = 0.35;
-    }
+    pv.armL.rotation.z = 0.35;
   }
 
   /** You found a totem: a fountain of sparkles in its colours. */

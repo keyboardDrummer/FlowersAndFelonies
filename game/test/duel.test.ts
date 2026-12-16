@@ -156,7 +156,7 @@ describe('duels', () => {
     expect(b.prestige).toBe(500 - DUEL_STAKE);
     expect([a.coins, b.coins]).toEqual(coins);
     expect(a.quest).toBeNull();
-    expect(a.item).toBeNull();
+    expect(a.item).toBe(a.weapon); // back to their own weapon
   });
 
   it('a kill by someone else ends the duel and nobody pays', () => {
@@ -168,7 +168,7 @@ describe('duels', () => {
     cutDown(sim, c, b);
     expect(b.ghost).toBe(true);
     expect(a.quest).toBeNull();
-    expect(a.item).toBeNull();
+    expect(a.item).toBe(a.weapon);
     expect(a.prestige).toBe(0);
     expect(b.prestige).toBe(0);
   });
@@ -189,14 +189,14 @@ describe('duels', () => {
     callDuel(sim, a);
     callDuel(sim, b);
     // The duel starts with a first glimpse, which soon fades.
-    expect(sim.duelCompass(a)).toBe(b);
+    expect(sim.foeCompass(a)).toBe(b);
     wait(sim, DUEL_COMPASS_SECONDS + 0.1);
-    expect(sim.duelCompass(a)).toBeUndefined();
+    expect(sim.foeCompass(a)).toBeUndefined();
     press(sim, a, { ritual: 'compass' });
     wait(sim, COMPASS_RITUAL_SECONDS + 0.1);
-    expect(sim.duelCompass(a)).toBe(b);
+    expect(sim.foeCompass(a)).toBe(b);
     wait(sim, DUEL_COMPASS_SECONDS);
-    expect(sim.duelCompass(a)).toBeUndefined();
+    expect(sim.foeCompass(a)).toBeUndefined();
   });
 
   it('friends only: no match with a stranger, but with a friend', () => {

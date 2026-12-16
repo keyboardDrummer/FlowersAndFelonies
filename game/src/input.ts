@@ -42,7 +42,7 @@ export class HumanInput {
     let dragging = false;
     canvas.addEventListener('mousedown', (e) => {
       if (!this.enabled) return;
-      // With the mouse locked, a left click attacks or raises the shield.
+      // With the mouse locked, a left click attacks.
       if (document.pointerLockElement === canvas) {
         if (e.button === 0) {
           this.pressed.add('Mouse0');
@@ -144,8 +144,7 @@ export class HumanInput {
       ...(senseFriends ? { senseFriends } : {}),
       ...(ritual ? { ritual: ritual.kind, ...(ritual.friends ? { duelFriends: ritual.friends } : {}) } : {}),
       use: this.consume('KeyF') || this.consume('Mouse0'),
-      hold: k('KeyF') || k('Mouse0'),
-      // Attacks and blocks go where the camera looks.
+      // Attacks go where the camera looks.
       aim: yaw,
     };
   }

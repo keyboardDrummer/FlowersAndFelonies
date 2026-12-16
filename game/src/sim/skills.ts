@@ -64,6 +64,8 @@ export const SENSE_COST = {
   duel: 3,
   /** The compass ritual: sensing your duel opponent, very briefly. */
   compass: 4,
+  /** On a revenge: sensing where your killer is. */
+  revenge: 4,
 };
 export const seekCost = (k: SeekKind) => (k === 'any' ? SENSE_COST.any : k === 'revive' ? SENSE_COST.revive : SENSE_COST.kind);
 /** How long the totem compass lasts. */

@@ -609,7 +609,6 @@ function sanitizeInput(prev: PlayerInput, i: PlayerInput): PlayerInput {
     ...(prev.duelFriends || (Array.isArray(i?.duelFriends) && !prev.ritual)
       ? { duelFriends: prev.duelFriends ?? (i.duelFriends as unknown[]).filter(isTag).slice(0, MAX_FRIENDS) }
       : {}),
-    hold: !!i?.hold,
     buy: prev.buy ?? (typeof i?.buy === 'string' ? i.buy : undefined),
     wear: prev.wear ?? (typeof i?.wear === 'string' ? i.wear : undefined),
     ...(typeof i?.aim === 'number' && Number.isFinite(i.aim) ? { aim: i.aim } : {}),
