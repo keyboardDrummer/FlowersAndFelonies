@@ -4,6 +4,7 @@ import { Music, Sfx } from './audio';
 import { Hud } from './hud';
 import { Manual } from './manual';
 import { ShopPanel } from './shop';
+import { FREE_TRACK, ownsTrack, radioStations, track } from './sim/tracks';
 import { loadWardrobe, saveWardrobe } from './wardrobe';
 import { addFriend, loadFriends, myFriendCode, myTag, removeFriend } from './friends';
 import { HumanInput } from './input';
@@ -314,7 +315,10 @@ function run(
   view.cameraYaw = heading(sub(firstHunt, me.pos));
   const input = new HumanInput(view);
   input.enabled = true;
-  const shop = new ShopPanel(sim, me, input);
+  const shop = new ShopPanel(sim, me, input, music);
+  // The radio plays only songs you own: a remembered station you no longer own falls back to the free one.
+  if (!ownsTrack(me.owned, music.track)) music.setTrack(FREE_TRACK);
+  let songsOwned = me.owned.filter((id) => track(id)).length;
   const hud = new Hud(sim, me, view, () => shop.isOpen);
   hud.onSeek = (kind) => input.queueSeek(kind);
   hud.onSenseFriends = (tags) => input.queueFriendSense(tags);
@@ -330,6 +334,14 @@ function run(
     // Pausing a shared game would freeze everyone, so only single player can pause.
     if (e.code === 'KeyP' && !debug.guest && !debug.session && !(debug.host as Host | undefined)?.guestCount) paused = !paused;
     if (e.code === 'KeyM') music.setMuted(!music.muted);
+    // N: the next song on the radio (Shift+N: the one before).
+    if (e.code === 'KeyN' && !e.repeat) {
+      const stations = radioStations(me.owned);
+      const at = stations.findIndex((t) => t.id === music.track);
+      const next = stations[(at + (e.shiftKey ? -1 : 1) + stations.length) % stations.length];
+      music.setTrack(next.id);
+      if (music.muted) music.setMuted(false);
+    }
   });
 
   // Sound effects for what happens to or by the player, and the music's mood.
@@ -342,6 +354,7 @@ function run(
     !!at && dist(at, me.pos) < r;
   let lastSenseUntil = -1;
   let lastSeekUntil = -1;
+  let soundHtml = '';
   const sounds = () => {
     for (const e of sim.events) {
       if (e.seq <= heardSeq) continue;
@@ -384,7 +397,12 @@ function run(
       : g ? (g.timeLeft < 15 ? 'urgent' : 'hunt')
       : rally ? 'hunt'
       : 'calm';
-    $('sound').textContent = music.muted ? 'Music off (M)' : 'Music on (M)';
+    // A song you just bought goes straight on the radio.
+    const songs = me.owned.filter((id) => track(id));
+    if (songs.length > songsOwned) music.setTrack(songs[songs.length - 1]);
+    songsOwned = songs.length;
+    const sound = `📻 <span class="station">${track(music.track)?.name ?? ''}</span> (N) · ${music.muted ? 'Music off (M)' : 'Music on (M)'}`;
+    if (sound !== soundHtml) $('sound').innerHTML = soundHtml = sound;
   };
 
   // Exposed for debugging in the browser console.

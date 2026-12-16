@@ -358,7 +358,7 @@ export class Hud {
             ` and kill them for +${REVENGE_REWARD}${me.seek ? '' : ' · <kbd>T</kbd> senses the way'}`
           : '') +
         (shop
-          ? `<br>Only ghosts see the <span class="shop">shops</span> (violet on your map): clothes for your coins · nearest ${Math.round(dist(me.pos, shop.pos))} m ${compassDir(me.pos, shop.pos)}`
+          ? `<br>Only ghosts see the <span class="shop">shops</span> (violet on your map): clothes and songs for your coins · nearest ${Math.round(dist(me.pos, shop.pos))} m ${compassDir(me.pos, shop.pos)}`
           : '');
     } else if (q) {
       const left = fmt(q.until - sim.time);

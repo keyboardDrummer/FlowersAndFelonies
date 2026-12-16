@@ -134,6 +134,7 @@ small, .small { color: #56644d; font-size: 12px; }
 
 /* Coins, and the ghost market: a shop's inventory, open while a ghost stands at a shop stall. */
 #coins .coin, #shop .coins { color: #b47d00; }
+#sound .station { color: #7b2fb5; font-weight: bold; }
 #stealth { display: none; color: #2c5a35; }
 #stealth .eye { color: #2bb673; }
 #status .shop { color: #9b4fd6; font-weight: bold; }
@@ -159,6 +160,10 @@ small, .small { color: #56644d; font-size: 12px; }
 #shop .buy { background: #b47d00; color: #fff; font-weight: bold; }
 #shop .buy:disabled { background: #ccc; color: #777; cursor: default; }
 #shop .wear { background: #7b2fb5; color: #fff; }
+#shop .record { width: 56px; height: 56px; margin: 8px; border-radius: 50%; background: radial-gradient(circle, #222 0 3px, var(--label) 4px 13px, #1b1b22 14px 15px, #2a2a33 16px 18px, #1b1b22 19px 21px, #2a2a33 22px 24px, #1b1b22 25px); box-shadow: 0 2px 6px rgba(0,0,0,0.3); }
+#shop .song.worn .record { animation: spin 3s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+#shop .blurb { font-size: 11px; color: #666; line-height: 1.25; }
 #shop .worn { background: #fff; color: #7b2fb5; border: 1px solid #7b2fb5 !important; }
 
 #manual-btn { margin-top: 8px; width: 100%; padding: 8px; font: inherit; border: 1px solid #b43c78; border-radius: 10px; background: #fff; color: #b43c78; cursor: pointer; }

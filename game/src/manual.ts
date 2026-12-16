@@ -141,6 +141,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <tr><td><kbd>X</kbd></td><td>Close a game's result card.</td></tr>
         <tr><td><kbd>Esc</kbd></td><td>Close a menu, the shop or this manual.</td></tr>
         <tr><td><kbd>M</kbd></td><td>Music on or off.</td></tr>
+        <tr><td><kbd>N</kbd></td><td>Radio: the next song you own (<kbd>Shift</kbd>+<kbd>N</kbd>: the one before). Buy more in the shops.</td></tr>
         <tr><td><kbd>H</kbd></td><td>Open or close this manual.</td></tr>
         <tr><td><kbd>P</kbd></td><td>Pause, only when you play alone: a shared game cannot be paused.</td></tr>
       </table>`,
@@ -319,7 +320,10 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>Buying an item puts it on. At a shop you can swap between items you own.</li>
         <li>A ★ item costs ${PRICE_BASE} coins and the price grows ×${PRICE_TIER_GROWTH} with every ★. Every item you own makes the next
         one ${pct(PRICE_OWNED_GROWTH - 1)} dearer.</li>
-        <li>Your coins and clothes are kept in this browser for your next game.</li>
+        <li>The <b>♪ Music</b> tab sells songs for the background music: a waltz, a sea shanty, chiptune, bossa nova and a ghost
+        choir. They are priced like clothes. A song you buy starts playing; press <kbd>N</kbd> during play to switch your radio
+        between the songs you own (<kbd>Shift</kbd>+<kbd>N</kbd> goes back). Only you hear your radio.</li>
+        <li>Your coins, clothes and songs are kept in this browser for your next game.</li>
       </ul>`,
   },
   {

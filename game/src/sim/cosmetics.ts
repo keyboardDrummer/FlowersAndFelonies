@@ -1,3 +1,5 @@
+import { FREE_TRACK, TRACKS } from './tracks';
+
 /**
  * Clothing and accessories. They are only for looks: nothing here changes how a
  * player plays. They are bought with coins at the shops, which only ghosts can see.
@@ -66,6 +68,8 @@ export function withArticle(c: Cosmetic): string {
 }
 
 const BY_ID = new Map(COSMETICS.map((c) => [c.id, c]));
+/** Anything a shop sells: clothes and songs. */
+const SOLD = new Set<string>([...COSMETICS.map((c) => c.id), ...TRACKS.filter((t) => t.id !== FREE_TRACK).map((t) => t.id)]);
 export const cosmetic = (id: string): Cosmetic | undefined => BY_ID.get(id);
 
 /** The cheapest tier costs this many coins. */
@@ -75,31 +79,31 @@ export const PRICE_TIER_GROWTH = 2;
 /** Every item you already own makes the next one this many times dearer. */
 export const PRICE_OWNED_GROWTH = 1.2;
 
-/** Prices grow exponentially: with the item's tier, and with how much you already own. */
-export function price(c: Cosmetic, ownedCount: number): number {
+/** Prices grow exponentially: with the item's tier, and with how much you already own. Songs are priced the same way. */
+export function price(c: { tier: number }, ownedCount: number): number {
   return Math.round(PRICE_BASE * PRICE_TIER_GROWTH ** c.tier * PRICE_OWNED_GROWTH ** ownedCount);
 }
 
 /** What a player wears: at most one item per slot. */
 export type Outfit = Partial<Record<Slot, string>>;
 
-/** A player's coins and clothes, kept between games in the browser. */
+/** A player's coins, clothes and songs, kept between games in the browser. */
 export interface Wardrobe {
   coins: number;
   owned: string[];
   outfit: Outfit;
 }
 
-/** Cleans up a wardrobe from storage or from the network: known items only, worn only if owned. */
+/** Cleans up a wardrobe from storage or from the network: known items and songs only, worn only if owned. */
 export function sanitizeWardrobe(w: unknown): Wardrobe {
   const x = (w ?? {}) as Partial<Wardrobe>;
   const coins = typeof x.coins === 'number' && Number.isFinite(x.coins) ? Math.max(0, Math.floor(x.coins)) : 0;
-  const owned = Array.isArray(x.owned) ? [...new Set(x.owned.filter((id): id is string => typeof id === 'string' && BY_ID.has(id)))] : [];
+  const owned = Array.isArray(x.owned) ? [...new Set(x.owned.filter((id): id is string => typeof id === 'string' && SOLD.has(id)))] : [];
   const outfit: Outfit = {};
   const raw = (x.outfit ?? {}) as Record<string, unknown>;
   for (const slot of SLOTS) {
     const id = raw[slot];
-    if (typeof id === 'string' && owned.includes(id) && BY_ID.get(id)!.slot === slot) outfit[slot] = id;
+    if (typeof id === 'string' && owned.includes(id) && BY_ID.get(id)?.slot === slot) outfit[slot] = id;
   }
   return { coins, owned, outfit };
 }
