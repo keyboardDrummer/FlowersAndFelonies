@@ -249,14 +249,20 @@ describe('bots and weapon shacks', () => {
     const bot = sim.players.find((p) => !p.isHuman)!;
     bot.carried = bot.item = null;
     let rearmed = false;
-    for (let t = 0; t < 300; t += DT) {
+    // (Counted as they happen: the event log keeps only the latest events.)
+    const bought = new Set<number>();
+    const log = sim.log.bind(sim);
+    sim.log = (type, text, kind, involves, ...rest) => {
+      if (type === 'arm') bought.add(involves[0]);
+      log(type, text, kind, involves, ...rest);
+    };
+    for (let t = 0; t < 600; t += DT) {
       ai.update(DT);
       human.pos = v(150, 150);
       sim.step(DT);
       if (!bot.ghost && bot.carried) rearmed = true;
     }
     expect(rearmed).toBe(true);
-    const bought = new Set(sim.events.filter((e) => e.type === 'arm').map((e) => e.involves[0]));
-    expect(bought.size).toBeGreaterThan(1);
+    expect(bought.size).toBeGreaterThan(2);
   });
 });
