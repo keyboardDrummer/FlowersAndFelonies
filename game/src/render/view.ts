@@ -1995,8 +1995,13 @@ export class WorldView {
 
   private setGhost(pv: PlayerView, ghost: boolean) {
     pv.ghost = ghost;
+    // Dying mid-swing must not leave a slash fading out. The trail keeps its own
+    // material: its opacity is animated, and on the shared ghost material that
+    // faded every ghost in the world to nothing.
+    pv.follow = 0;
+    pv.trail.visible = false;
     pv.root.traverse((o) => {
-      if (!(o instanceof THREE.Mesh)) return;
+      if (!(o instanceof THREE.Mesh) || o === pv.trail) return;
       if (ghost) {
         o.userData.mat = o.material;
         o.material = GHOST_MAT;
