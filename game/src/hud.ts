@@ -192,7 +192,7 @@ export class Hud {
   private drawRitualMenu() {
     const me = this.me;
     const sim = this.sim;
-    const state = me.quest?.kind === 'duel' ? 'duel' : me.quest ? 'quest' : me.duelSeek ? (me.duelSeek.friendsOnly ? 'seekF' : 'seek') : 'free';
+    const state = me.duel ? 'duel' : me.duelSeek ? (me.duelSeek.friendsOnly ? 'seekF' : 'seek') : 'free';
     const short = (kind: 'duel' | 'compass') => me.senseEnergy < SENSE_COST[kind];
     const key = `${state}:${!!me.ritual}:${short('duel')}:${short('compass')}`;
     if (key === this.ritualMenuKey) return;
@@ -206,8 +206,6 @@ export class Hud {
       body =
         button('1', 'compass', 'Sense your opponent', !sim.canRitual(me, 'compass'), SENSE_COST.compass) +
         `<p class="small">Keep still for a moment: a compass then points to your opponent for a few seconds. Rituals cost Sixth sense.</p>`;
-    } else if (state === 'quest') {
-      body = '<p class="note">Finish your quest first: you can only look for a duel without one.</p>';
     } else if (state === 'seek' || state === 'seekF') {
       body =
         `<p class="note">You are looking for a duel${state === 'seekF' ? ' with a friend' : ''}. You are matched with the next player who looks too.</p>` +
@@ -216,7 +214,8 @@ export class Hud {
       body =
         button('1', 'duel', '<span class="duel">Duel</span> anyone', short('duel'), SENSE_COST.duel) +
         button('2', 'duelFriends', '<span class="duel">Duel</span> a friend <small>(friends only)</small>', short('duel'), SENSE_COST.duel) +
-        `<p class="small">Keep still for a moment to call for a duel (rituals cost Sixth sense). When someone else calls too, you fight with the weapon you carry (a sword is lent if you have none): whoever kills the other takes ${DUEL_STAKE} Prestige from them.</p>`;
+        `<p class="small">Keep still for a moment to call for a duel (rituals cost Sixth sense). When someone else calls too, you fight with the weapon you carry (a sword is lent if you have none): whoever kills the other takes ${DUEL_STAKE} Prestige from them. ` +
+        `The duel runs in the background: quests, hunts and pigeon shoots go on meanwhile.</p>`;
     }
     this.ritualMenu.innerHTML = '<div class="title">Rituals <small><kbd>B</kbd> closes</small></div>' + body;
     for (const b of this.ritualMenu.querySelectorAll<HTMLButtonElement>('button')) {
@@ -321,9 +320,8 @@ export class Hud {
       compassRows.push(`<div class="none">Sensing… no ${me.seek.kind === 'any' ? 'totem' : TOTEM_NAMES[me.seek.kind]} is out right now</div>`);
     }
     // Your duel opponent or your killer, for the few seconds the compass shows them.
-    const foe = sim.foeCompass(me);
-    if (foe) {
-      const who = me.quest?.kind === 'revenge' ? 'Your killer' : 'Opponent';
+    for (const { foe, kind } of sim.foeCompasses(me)) {
+      const who = kind === 'revenge' ? 'Your killer' : 'Opponent';
       compassRows.push(
         `<div class="seek">${arrow(foe.pos, FOE_COLOR)}<span>${who} ${escapeHtml(foe.name)}${foe.ghost ? ' · a ghost for now' : ''} · ${Math.round(dist(me.pos, foe.pos))} m</span></div>`,
       );
@@ -348,7 +346,7 @@ export class Hud {
       for (const q of sim.players) {
         if (q === me || !q.duelSeek?.friendsOnly || !q.tag || !this.friends.has(q.tag)) continue;
         const nick = escapeHtml(this.friends.get(q.tag)?.name || q.name);
-        const how = me.quest ? 'finish your quest first, then' : me.ghost ? 'come back to life, then' : '';
+        const how = me.duel ? 'finish your duel first, then' : me.ghost ? 'come back to life, then' : '';
         compassRows.push(
           `<div class="seek">${arrow(q.pos, FRIEND_COLOR)}<span><span class="duel">${nick} wants to duel a friend</span> · ${how} <kbd>B</kbd> → Duel a friend to answer</span></div>`,
         );
@@ -404,13 +402,10 @@ export class Hud {
           : '');
     } else if (q) {
       const left = fmt(q.until - sim.time);
-      const foe = sim.duelFoe(me);
       const killer = sim.revengeFoe(me);
       const attack = attackHint(me);
       this.status.innerHTML =
-        q.kind === 'duel'
-          ? `<b class="devil">Duel</b> with ${foe ? escapeHtml(foe.name) : 'nobody'} · ${left} · kill them for +${DUEL_STAKE} (they take it from you if they win) · <kbd>B</kbd>: sense them`
-          : q.kind === 'revenge'
+        q.kind === 'revenge'
           ? `<b class="devil">Revenge</b> on ${killer ? escapeHtml(killer.name) : 'nobody'} · ${left} · kill them for +${REVENGE_REWARD} · <kbd>Q</kbd>: sense them · ${attack}`
           : q.kind === 'survival'
           ? `<b class="survival">Survival</b> · stay alive ${left} · +${q.count} so far, +${SURVIVAL_PAY} every ${SURVIVAL_PAY_INTERVAL} s` +
@@ -490,6 +485,13 @@ export class Hud {
           this.shackText() +
           'Hold <kbd>Tab</kbd> for the map.';
       }
+    }
+    // A duel runs in the background: its own line, under whatever else you are doing.
+    const duelFoe = me.duel && !me.ghost ? sim.duelFoe(me) : undefined;
+    if (me.duel && duelFoe) {
+      this.status.innerHTML +=
+        `<br><b class="devil">Duel</b> with ${escapeHtml(duelFoe.name)} · ${fmt(me.duel.until - sim.time)}` +
+        ` · kill them for +${DUEL_STAKE} (they take it from you if they win) · <kbd>B</kbd>: sense them`;
     }
 
     // Contextual prompt.
@@ -940,9 +942,8 @@ export class Hud {
       ctx.stroke();
       ctx.globalAlpha = 1;
     }
-    // Your duel opponent while the compass shows them.
-    const foe = sim.foeCompass(me);
-    if (foe) {
+    // Your duel opponent or your killer while the compass shows them.
+    for (const { foe } of sim.foeCompasses(me)) {
       ctx.strokeStyle = FOE_COLOR;
       ctx.lineWidth = 2 * k;
       ctx.beginPath();

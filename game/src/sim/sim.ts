@@ -333,7 +333,7 @@ export type { Weapon };
 export { BASH_RANGE, BLOCK_ARC, BLOCK_TIME, BLOCK_COOLDOWN, SHIELD_SPEED, WEAPON_SHACK_RANGE };
 export type Item = Weapon | 'catapult';
 export type Sport = 'flowers' | 'pigeons';
-export type QuestKind = 'devil' | 'angel' | 'duel' | 'revenge' | 'survival';
+export type QuestKind = 'devil' | 'angel' | 'revenge' | 'survival';
 /** The rituals: look for a duel, or (during one) sense where your opponent is. */
 export type RitualKind = 'duel' | 'compass';
 
@@ -401,10 +401,22 @@ export interface Quest {
   /** During a survival: everyone can see where this survivor is until this time; the next time that happens. */
   revealUntil?: number;
   revealAt?: number;
-  /** A duel's opponent, or the killer a revenge is on (player id). */
+  /** The killer a revenge is on (player id). */
   foe?: number;
-  /** During a duel or a revenge: the compass to the foe shows until this time. */
+  /** During a revenge: the compass to the killer shows until this time. */
   compassUntil?: number;
+}
+
+/**
+ * A duel runs in the background: it is no quest, so during one you can still take a
+ * quest, go to a pigeon shoot, a flower hunt or a keep-up field, or join a survival.
+ */
+export interface Duel {
+  /** The opponent (player id). */
+  foe: number;
+  until: number;
+  /** The compass to the opponent shows until this time. */
+  compassUntil: number;
 }
 
 export interface Action {
@@ -465,6 +477,8 @@ export interface Player {
   /** What is in hand: what they carry, a duel's sword (lent to the empty-handed), a borrowed catapult, or nothing (a ghost). */
   item: Item | null;
   quest: Quest | null;
+  /** A duel going on, next to any quest. */
+  duel: Duel | null;
   /** A ritual being performed: it completes at end, if the player keeps still until then. */
   ritual: { kind: RitualKind; start: number; end: number } | null;
   /** Looking for a duel (after the duel ritual), open to anyone or to friends only, since the given time. */
@@ -921,6 +935,7 @@ export class Sim {
       carried: null,
       item: null,
       quest: null,
+      duel: null,
       ritual: null,
       duelSeek: null,
       action: null,
@@ -1283,8 +1298,8 @@ export class Sim {
 
     const input = p.input;
 
+    if (p.duel) this.stepDuel(p);
     if (p.quest && this.time >= p.quest.until) this.endQuest(p);
-    else if (p.quest?.kind === 'duel' && !this.duelFoe(p)) this.endQuest(p); // the opponent left
     else if (p.quest?.kind === 'revenge' && !this.revengeFoe(p)) this.endQuest(p); // the killer left
     if (p.quest?.kind === 'survival') this.stepSurvival(p);
     if (p.ghost && p.revengeOn !== null && !this.player(p.revengeOn)) p.revengeOn = null;
@@ -1603,11 +1618,10 @@ export class Sim {
       return;
     }
     const kind: QuestKind = t.kind === 'angel' ? 'angel' : 'devil';
-    this.stopSeekingDuel(p);
     p.quest = { kind, until: this.time + QUEST_SECONDS, count: 0 };
     // A borrowed catapult goes back: a quest is fought with the weapon you carry.
     if (p.item === 'catapult') {
-      p.item = p.carried;
+      p.item = this.armed(p);
       p.action = null;
     }
     p.pickTarget = null;
@@ -1655,12 +1669,6 @@ export class Sim {
 
   private endQuest(p: Player) {
     const q = p.quest!;
-    if (q.kind === 'duel') {
-      const foe = this.duelFoe(p);
-      if (foe) this.finishDuel(p, foe, null, "time's up");
-      else this.clearDuel(p, 'your opponent left');
-      return;
-    }
     if (q.kind === 'survival') this.stepSurvival(p); // the last payment falls due at the very end
     p.quest = null;
     if (q.kind === 'survival') {
@@ -1917,6 +1925,7 @@ export class Sim {
     // The weapon is lost: coming back, they have nothing until they buy another.
     q.carried = null;
     q.quest = null;
+    q.duel = null;
     q.action = null;
     q.pickTarget = null;
     q.pickProgress = 0;
@@ -1978,8 +1987,6 @@ export class Sim {
       }
       const group = `${t.id}@${this.time.toFixed(2)}`;
       for (const q of members) {
-        this.stopSeekingDuel(q);
-        q.ritual = null;
         q.quest = {
           kind: 'survival',
           until: this.time + SURVIVAL_SECONDS,
@@ -1990,7 +1997,7 @@ export class Sim {
           revealAt: this.time + SURVIVAL_REVEAL_INTERVAL,
         };
         if (q.item === 'catapult') {
-          q.item = q.carried;
+          q.item = this.armed(q);
           q.action = null;
         }
       }
@@ -2033,16 +2040,24 @@ export class Sim {
     return this.players.filter((q) => q.quest?.kind === 'revenge' && q.quest.foe === p.id && !q.ghost);
   }
 
-  /** The foe whose compass shows right now, in a duel or a revenge. */
+  /** The foes whose compass shows right now: your killer on a revenge, your opponent in a duel. */
+  foeCompasses(p: Player): { foe: Player; kind: 'revenge' | 'duel' }[] {
+    const out: { foe: Player; kind: 'revenge' | 'duel' }[] = [];
+    const killer = (p.quest?.compassUntil ?? 0) > this.time ? this.revengeFoe(p) : undefined;
+    if (killer) out.push({ foe: killer, kind: 'revenge' });
+    const opponent = (p.duel?.compassUntil ?? 0) > this.time ? this.duelFoe(p) : undefined;
+    if (opponent && opponent !== killer) out.push({ foe: opponent, kind: 'duel' });
+    return out;
+  }
+
+  /** The foe whose compass shows right now (the killer first, if both show). */
   foeCompass(p: Player): Player | undefined {
-    const until = p.quest?.compassUntil;
-    if (until === undefined || until <= this.time) return undefined;
-    return p.quest!.kind === 'duel' ? this.duelFoe(p) : this.revengeFoe(p);
+    return this.foeCompasses(p)[0]?.foe;
   }
 
   /** On a revenge, Sixth sense points to the killer for a while, wherever they are. */
   private senseKiller(p: Player) {
-    if (!p.quest || p.senseEnergy < SENSE_COST.revenge) return;
+    if (p.quest?.kind !== 'revenge' || p.senseEnergy < SENSE_COST.revenge) return;
     p.senseEnergy -= SENSE_COST.revenge;
     p.quest.compassUntil = this.time + REVENGE_COMPASS_SECONDS;
   }
@@ -2052,8 +2067,7 @@ export class Sim {
   /** Whether a player can start this ritual now. */
   canRitual(p: Player, kind: RitualKind): boolean {
     if (p.ghost || p.ritual || p.senseEnergy < SENSE_COST[kind]) return false;
-    if (kind === 'duel') return !p.quest;
-    return p.quest?.kind === 'duel' && !!this.duelFoe(p);
+    return this.canRitualNow(p, kind);
   }
 
   /** How far along a ritual is, 0..1. */
@@ -2104,15 +2118,18 @@ export class Sim {
       // A call to friends involves the friends in the game, so it stands out in their feed.
       const called = friends ? this.players.filter((q) => q !== p && q.tag !== null && q.tag !== p.tag && friends.has(q.tag)).map((q) => q.id) : [];
       this.log('ritual', `${p.name} looks for a duel${friendsOnly ? ' with a friend' : ''}`, 'info', [p.id, ...called], p.pos);
-    } else if (p.quest?.kind === 'duel') {
-      p.quest.compassUntil = this.time + DUEL_COMPASS_SECONDS;
+    } else if (p.duel) {
+      p.duel.compassUntil = this.time + DUEL_COMPASS_SECONDS;
       this.log('ritual', `${p.name} senses where their opponent is`, 'info', [p.id], p.pos);
     }
   }
 
-  /** Whether a ritual under way can still complete (a duel may have ended meanwhile). */
+  /**
+   * Whether a ritual under way can still complete (a duel may have begun or ended meanwhile):
+   * calling for a duel when in none (a quest is no matter), sensing the opponent during one.
+   */
   private canRitualNow(p: Player, kind: RitualKind) {
-    return kind === 'duel' ? !p.quest : p.quest?.kind === 'duel' && !!this.duelFoe(p);
+    return kind === 'duel' ? !p.duel : !!this.duelFoe(p);
   }
 
   private stopSeekingDuel(p: Player) {
@@ -2154,34 +2171,52 @@ export class Sim {
       [b, a],
     ] as const) {
       this.stopSeekingDuel(p);
-      p.ritual = null;
-      // You duel with what you carry; a borrowed catapult goes back. Empty-handed, you are lent a sword.
-      p.item = p.carried ?? 'sword';
+      if (p.ritual?.kind === 'duel') p.ritual = null;
       // A first glimpse of where the opponent is; after that it takes the compass ritual.
-      p.quest = { kind: 'duel', until, count: 0, foe: foe.id, compassUntil: this.time + DUEL_COMPASS_SECONDS };
-      p.action = null;
-      p.combo = null;
-      p.readyAt = this.time + 0.3;
-      p.pickTarget = null;
-      p.pickProgress = 0;
+      p.duel = { foe: foe.id, until, compassUntil: this.time + DUEL_COMPASS_SECONDS };
+      // You duel with what you carry; empty-handed, you are lent a sword. A borrowed catapult stays in hand until it goes back.
+      if (p.item !== 'catapult') {
+        p.item = this.armed(p);
+        p.action = null;
+        p.combo = null;
+        p.readyAt = this.time + 0.3;
+      }
     }
     this.log('duel', `${a.name} and ${b.name} meet in a duel: ${DUEL_STAKE} Prestige at stake`, 'bad', [a.id, b.id]);
   }
 
   /** A player's duel opponent, if they are in a duel and the opponent is still in it too. */
   duelFoe(p: Player): Player | undefined {
-    if (p.quest?.kind !== 'duel' || p.quest.foe === undefined) return undefined;
-    const foe = this.player(p.quest.foe);
-    return foe && foe.quest?.kind === 'duel' && foe.quest.foe === p.id ? foe : undefined;
+    if (!p.duel) return undefined;
+    const foe = this.player(p.duel.foe);
+    return foe && foe.duel?.foe === p.id ? foe : undefined;
   }
 
-  private clearDuel(p: Player, why: string) {
-    if (p.quest?.kind !== 'duel') return;
-    p.quest = null;
-    if (!p.ghost) p.item = p.carried;
+  /** What goes in hand when a borrowed catapult goes back: what you carry, or in a duel, empty-handed, a lent sword. */
+  armed(p: Player): Weapon | null {
+    return p.carried ?? (p.duel ? 'sword' : null);
+  }
+
+  /** A duel ends when its time is up, or when the opponent left the game. */
+  private stepDuel(p: Player) {
+    const foe = this.duelFoe(p);
+    if (!foe) this.clearDuel(p, 'your opponent left');
+    else if (this.time >= p.duel!.until) this.finishDuel(p, foe, null, "time's up");
+  }
+
+  /** Ends a duel for one player: a lent sword goes back (a borrowed catapult stays in hand). */
+  private endDuelFor(p: Player) {
+    p.duel = null;
+    if (p.ghost || p.item === 'catapult') return;
+    p.item = p.carried;
     p.action = null;
     p.combo = null;
     if (p.ritual?.kind === 'compass') p.ritual = null;
+  }
+
+  private clearDuel(p: Player, why: string) {
+    if (!p.duel) return;
+    this.endDuelFor(p);
     this.log('duelEnd', `${p.name}'s duel is over: ${why}`, 'info', [p.id]);
   }
 
@@ -2190,13 +2225,7 @@ export class Sim {
    * winner (time ran out, someone else killed one of them) nobody pays.
    */
   private finishDuel(a: Player, b: Player, winner: Player | null, why: string) {
-    for (const p of [a, b]) {
-      p.quest = null;
-      if (!p.ghost) p.item = p.carried;
-      p.action = null;
-      p.combo = null;
-      if (p.ritual?.kind === 'compass') p.ritual = null;
-    }
+    for (const p of [a, b]) this.endDuelFor(p);
     if (winner) {
       const loser = winner === a ? b : a;
       winner.prestige += DUEL_STAKE;
@@ -2614,7 +2643,10 @@ export class Sim {
     this.borrowCatapult(starter);
   }
 
-  /** Anyone alive and without a quest can borrow a catapult: it takes the weapon's place until handed back. */
+  /**
+   * Anyone alive and without a quest can borrow a catapult: it takes the weapon's place until handed back.
+   * A duel is no quest: it goes on meanwhile.
+   */
   canBorrowCatapult(p: Player): boolean {
     return !p.ghost && !p.quest && p.item !== 'catapult';
   }
@@ -2758,7 +2790,7 @@ export class Sim {
       if (p.item !== 'catapult') continue;
       const inShoot = this.ranges.some((r) => r.game && dist(p.pos, r.arena.center) <= r.arena.radius + CATAPULT_LEASH);
       if (inShoot) continue;
-      p.item = p.carried;
+      p.item = this.armed(p);
       p.action = null;
     }
   }

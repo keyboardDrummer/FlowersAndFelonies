@@ -404,8 +404,9 @@ function run(
     lastSeekUntil = me.seek ? me.seek.until : -1;
     const g = sim.huntOf(me)?.game ?? sim.rangeOf(me)?.game;
     const rally = sim.fieldOf(me)?.balls.length;
-    music.mood = me.quest
-      ? me.quest.until - sim.time < 10 ? 'urgent' : 'hunt'
+    const until = Math.min(me.quest?.until ?? Infinity, me.duel?.until ?? Infinity);
+    music.mood = until < Infinity
+      ? until - sim.time < 10 ? 'urgent' : 'hunt'
       : g ? (g.timeLeft < 15 ? 'urgent' : 'hunt')
       : rally ? 'hunt'
       : 'calm';
