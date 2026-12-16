@@ -8,6 +8,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md): pull requests that change visuals includ
 ## Design
 
 - [Game design doc](docs/game-design.md)
+- [How the AIs work](docs/how-the-ais-work.md): what the AI players know and how they decide, readable without playing
 
 ## Prototypes
 
