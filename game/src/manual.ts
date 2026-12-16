@@ -14,6 +14,11 @@ import {
   BOW_DRAW,
   CATAPULT_DRAW,
   COINS_PER_PRESTIGE,
+  COMPASS_RITUAL_SECONDS,
+  DUEL_COMPASS_SECONDS,
+  DUEL_RITUAL_SECONDS,
+  DUEL_SECONDS,
+  DUEL_STAKE,
   FLOWERS_PER_GAME,
   GAME_DURATION,
   JUMP_HEIGHT,
@@ -130,6 +135,8 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <tr><td><kbd>Q</kbd></td><td>Sixth sense: a beam of light marks the nearest flower. As a ghost: sense the way to a revival totem.</td></tr>
         <tr><td><kbd>T</kbd>, then <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></td><td>Totem finding spell: any totem, a devil totem or an angel totem.</td></tr>
         <tr><td><kbd>G</kbd> (or <kbd>T</kbd>, then <kbd>4</kbd>)</td><td>Sense your friends: are they in this game, and which way.</td></tr>
+        <tr><td><kbd>B</kbd>, then <kbd>1</kbd> <kbd>2</kbd></td><td>Rituals: call for a duel with anyone or with a friend, stop looking for one,
+        or during a duel sense where your opponent is. Keep still while it lasts.</td></tr>
         <tr><td><kbd>Tab</kbd> (hold)</td><td>The whole map.</td></tr>
         <tr><td><kbd>X</kbd></td><td>Close a game's result card.</td></tr>
         <tr><td><kbd>Esc</kbd></td><td>Close a menu, the shop or this manual.</td></tr>
@@ -256,6 +263,20 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>Raising the shield right into someone armed disarms them too.</li>
         <li>A shield stops arrows, but blocking an arrow does not disarm the archer.</li>
       </ul>
+      <h4>Duel: one opponent, high stakes</h4>
+      <p>A duel needs no totem: it starts with a <b>ritual</b>. Press <kbd>B</kbd> and keep still for ${DUEL_RITUAL_SECONDS} s; moving,
+      attacking, jumping or getting hit breaks it off, and everyone sees the red bar over your head while it lasts.</p>
+      <ul>
+        <li>After the ritual you look for a duel. As soon as someone else does too, wherever they are, you are matched and both get a
+        <b>sword</b> for a duel of ${DUEL_SECONDS / 60} minutes. You can do other things while you wait; taking a totem's quest stops it.</li>
+        <li><b>Friends only</b> (<kbd>B</kbd>, then <kbd>2</kbd>): you are only matched with one of your friends who looks for a duel too.</li>
+        <li>Whoever kills the other takes <b>${DUEL_STAKE} Prestige</b> from them: the winner gains what the loser loses. Coins are
+        not touched.</li>
+        <li>At the start you get a glimpse of where your opponent is. After that, the <b>compass ritual</b> (<kbd>B</kbd>, then <kbd>1</kbd>):
+        keep still for ${COMPASS_RITUAL_SECONDS} s, and a compass points to them for only ${DUEL_COMPASS_SECONDS} s.</li>
+        <li>Nobody pays when time runs out, or when someone else kills or disarms one of you: the duel is over for both.</li>
+        <li>Duelists wear a red headband.</li>
+      </ul>
       <h4>Sneaking: hide from devils</h4>
       <ul>
         <li>Press <kbd>C</kbd> to sneak. You move at ${pct(SNEAK_SPEED)} of walking speed, but others only see you within about
@@ -310,6 +331,8 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <tr><th>Quests</th><th></th></tr>
         <tr><td>Kill a player during your devil quest</td><td class="pts">+${PRESTIGE_PER_KILL}</td></tr>
         <tr><td>Disarm an armed player during your angel quest</td><td class="pts">+${PRESTIGE_PER_DISARM}</td></tr>
+        <tr><td>Win a duel (taken from the loser)</td><td class="pts">+${DUEL_STAKE}</td></tr>
+        <tr><td>Lose a duel</td><td class="pts">−${DUEL_STAKE}</td></tr>
         <tr><th>Nothing</th><th></th></tr>
         <tr><td>Starting a game, serving a ball, trampling, dying or being disarmed</td><td class="pts">0</td></tr>
       </table>
@@ -317,7 +340,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>Points go to whoever does it, not to whoever started the game.</li>
         <li>Kills and disarms only pay while your quest of the right kind runs. Ghosts and just-revived players cannot be hit.</li>
         <li>Disarming pays the most: it is harder and braver than a kill.</li>
-        <li>Dying costs time, not Prestige: the walk to a revival totem, and the rest of your quest.</li>
+        <li>Dying costs time, not Prestige: the walk to a revival totem, and the rest of your quest. Only losing a duel costs Prestige.</li>
         <li>When a game you played in ends, a result card shows what you earned and who did best.</li>
       </ul>`,
   },

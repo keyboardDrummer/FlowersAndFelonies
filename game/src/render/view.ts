@@ -45,6 +45,8 @@ interface PlayerView {
   /** Little devil horns or an angel halo, worn during a quest. */
   horns: THREE.Object3D;
   halo: THREE.Object3D;
+  /** A red headband with a trailing ribbon, worn during a duel. */
+  band: THREE.Object3D;
   ghost: boolean;
   /** Time left on the follow-through after a sword strike. */
   follow: number;
@@ -117,6 +119,9 @@ const QUEST_LOOK = {
   hornMat: new THREE.MeshLambertMaterial({ color: 0xd8262a, emissive: 0x5a0808 }),
   halo: new THREE.TorusGeometry(0.24, 0.035, 8, 24),
   haloMat: new THREE.MeshBasicMaterial({ color: 0xffd54a }),
+  band: new THREE.TorusGeometry(0.385, 0.05, 8, 32),
+  ribbon: new THREE.BoxGeometry(0.06, 0.32, 0.02),
+  bandMat: new THREE.MeshLambertMaterial({ color: 0xe8243c, emissive: 0x4a0610 }),
 };
 
 const TOTEM_LOOK: Record<TotemKind, { stone: number; glow: number; label: string }> = {
@@ -916,8 +921,19 @@ export class WorldView {
     }
     const halo = mesh(QUEST_LOOK.halo, QUEST_LOOK.haloMat, 0, 0.62, 0, false);
     halo.rotation.x = Math.PI / 2;
-    horns.visible = halo.visible = false;
-    head.add(horns, halo);
+    // A duelist ties on a red headband, its two ribbons hanging at the back.
+    const duelBand = new THREE.Group();
+    const ring = mesh(QUEST_LOOK.band, QUEST_LOOK.bandMat, 0, 0.14, 0, false);
+    ring.rotation.x = Math.PI / 2;
+    duelBand.add(ring);
+    for (const side of [-1, 1]) {
+      const ribbon = mesh(QUEST_LOOK.ribbon, QUEST_LOOK.bandMat, 0.06 * side, 0.0, -0.42, false);
+      ribbon.rotation.z = 0.25 * side;
+      ribbon.rotation.x = -0.3;
+      duelBand.add(ribbon);
+    }
+    horns.visible = halo.visible = duelBand.visible = false;
+    head.add(horns, halo, duelBand);
 
     // Quest gear, shown only while held. The right hand holds a sword or a bow, the left a shield.
     const sword = new THREE.Group();
@@ -989,7 +1005,7 @@ export class WorldView {
     obj.position.y = 2.05;
     root.add(obj);
     this.scene.add(root);
-    pv = { root, body, head, armL, armR, legL, legR, label, pickBar, bob: 0, blink: 2 + rng.next() * 3, eyes, sword, bow, shield, catapult, horns, halo, ghost: false, follow: 0, wasSwinging: false, swingStep: 0, trail, nocked, labelObj: obj, labelHtml: '', shadows: true, yaw: p.facing, speed: 0, creep: 0, prone: 0, sprout, outfitKey: '', outfit: [], flappers: [] };
+    pv = { root, body, head, armL, armR, legL, legR, label, pickBar, bob: 0, blink: 2 + rng.next() * 3, eyes, sword, bow, shield, catapult, horns, halo, band: duelBand, ghost: false, follow: 0, wasSwinging: false, swingStep: 0, trail, nocked, labelObj: obj, labelHtml: '', shadows: true, yaw: p.facing, speed: 0, creep: 0, prone: 0, sprout, outfitKey: '', outfit: [], flappers: [] };
     this.players.set(p.id, pv);
     return pv;
   }
@@ -1144,8 +1160,12 @@ export class WorldView {
         `<span class="dot" style="background:${hex(p.color)}"></span>${escapeHtml(p.name)}` +
         ` <span class="prestige">★ ${p.prestige}</span>`;
       if (pv.labelHtml !== html) pv.label.innerHTML = pv.labelHtml = html;
-      pv.pickBar.style.display = picking ? 'block' : 'none';
-      (pv.pickBar.firstChild as HTMLDivElement).style.width = `${Math.min(100, (p.pickProgress / PICK_TIME) * 100)}%`;
+      // The same bar shows a ritual under way, in red: everyone can see who stands still for one.
+      const ritual = !!p.ritual;
+      pv.pickBar.style.display = picking || ritual ? 'block' : 'none';
+      pv.pickBar.classList.toggle('ritual', ritual);
+      const done = ritual ? sim.ritualProgress(p) : p.pickProgress / PICK_TIME;
+      (pv.pickBar.firstChild as HTMLDivElement).style.width = `${Math.min(100, done * 100)}%`;
     }
     for (const id of [...this.players.keys()]) if (!sim.player(id)) this.removePlayer(id);
 
@@ -1521,6 +1541,7 @@ export class WorldView {
     const sim = this.sim;
     pv.horns.visible = !p.ghost && p.quest?.kind === 'devil';
     pv.halo.visible = !p.ghost && p.quest?.kind === 'angel';
+    pv.band.visible = !p.ghost && p.quest?.kind === 'duel';
     pv.sword.visible = p.item === 'sword';
     pv.bow.visible = p.item === 'bow';
     pv.catapult.visible = p.item === 'catapult';

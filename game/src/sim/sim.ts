@@ -85,6 +85,23 @@ export const COINS_PER_PRESTIGE = 1;
 /** Angels move faster, so they can catch up with the armed. */
 export const ANGEL_SPEED_BOOST = 1.3;
 
+// ---- rituals and duels ------------------------------------------------------
+/**
+ * A ritual is performed standing still: moving, attacking, jumping or using
+ * something breaks it off, and so does dying. It leaves you open while it lasts.
+ */
+export const DUEL_RITUAL_SECONDS = 3;
+/** During a duel, a shorter ritual shows a compass to your opponent, very briefly. */
+export const COMPASS_RITUAL_SECONDS = 2;
+export const DUEL_COMPASS_SECONDS = 3;
+/** A duel lasts this long; when it runs out nobody wins. */
+export const DUEL_SECONDS = 600;
+/**
+ * Whoever kills the other in a duel takes this much Prestige from them: the loser
+ * loses what the winner gains, so a duel is zero sum. (Coins are not touched.)
+ */
+export const DUEL_STAKE = 150;
+
 // ---- sneaking ---------------------------------------------------------------------
 /**
  * Anyone can sneak: slower, but only seen by players close by. Standing still hides
@@ -235,7 +252,9 @@ export const JUMP_HEIGHT = (JUMP_SPEED * JUMP_SPEED) / (2 * JUMP_GRAVITY);
 export type TotemKind = 'devil' | 'angel' | 'revive';
 export type Item = 'sword' | 'bow' | 'shield' | 'catapult';
 export type Sport = 'flowers' | 'pigeons';
-export type QuestKind = 'devil' | 'angel';
+export type QuestKind = 'devil' | 'angel' | 'duel';
+/** The rituals: look for a duel, or (during one) sense where your opponent is. */
+export type RitualKind = 'duel' | 'compass';
 
 export const TRAMPLE_RADIUS = 0.6;
 
@@ -267,6 +286,12 @@ export interface PlayerInput {
   face?: number;
   /** Held: sneak (slower, and only seen up close). */
   sneak?: boolean;
+  /**
+   * Pressed this tick: start a ritual, or stop looking for a duel. With 'duel',
+   * duelFriends limits the match to these players (by friend tag): friends only.
+   */
+  ritual?: RitualKind | 'stop';
+  duelFriends?: string[];
   /** Pressed this tick, at a shop: buy this item (and put it on). */
   buy?: string;
   /** Pressed this tick, at a shop: put on this item you own, or take it off if you wear it. */
@@ -286,6 +311,10 @@ export interface Quest {
   until: number;
   /** Kills (devil) or disarms (angel) so far. */
   count: number;
+  /** A duel's opponent (player id). */
+  foe?: number;
+  /** During a duel: the compass to your opponent shows until this time. */
+  compassUntil?: number;
 }
 
 export interface Action {
@@ -338,6 +367,10 @@ export interface Player {
   ghost: boolean;
   item: Item | null;
   quest: Quest | null;
+  /** A ritual being performed: it completes at end, if the player keeps still until then. */
+  ritual: { kind: RitualKind; start: number; end: number } | null;
+  /** Looking for a duel (after the duel ritual), open to anyone or to friends only, since the given time. */
+  duelSeek: { friendsOnly: boolean; since: number } | null;
   action: Action | null;
   /** The weapon or shield can be used again from this time. */
   readyAt: number;
@@ -555,7 +588,10 @@ export type EventType =
   | 'sling'
   | 'pigeon'
   | 'flush'
-  | 'buy';
+  | 'buy'
+  | 'ritual'
+  | 'duel'
+  | 'duelEnd';
 export interface SimEvent {
   /** Increases by one per event; never reused, even after old events are dropped. */
   seq: number;
@@ -631,6 +667,11 @@ export class Sim {
   private nextArrowId = 1;
   private nextPigeonId = 1;
   private readonly rng: Rng;
+  /**
+   * The friend tags a friends-only duel seeker accepts, by player id. Only the host
+   * knows them: they are not part of the player, which every guest is sent.
+   */
+  private readonly duelFriends = new Map<number, Set<string>>();
 
   constructor(
     readonly world: World,
@@ -735,6 +776,8 @@ export class Sim {
       ghost: false,
       item: null,
       quest: null,
+      ritual: null,
+      duelSeek: null,
       action: null,
       readyAt: 0,
       safeUntil: 0,
@@ -753,6 +796,9 @@ export class Sim {
   removePlayer(id: number, announce = true) {
     const p = this.player(id);
     if (!p) return;
+    const foe = this.duelFoe(p);
+    if (foe) this.finishDuel(p, foe, null, `${p.name} left`);
+    this.duelFriends.delete(p.id);
     this.players.splice(this.players.indexOf(p), 1);
     if (announce) this.log('leave', `${p.name} left`, 'info', []);
   }
@@ -794,6 +840,8 @@ export class Sim {
     this.nextPigeonId = Math.max(this.nextPigeonId, c?.nextPigeonId ?? 0, above(this.pigeons.map((p) => p.id)));
     const balls = this.fields.flatMap((f) => f.balls.map((b) => b.id));
     this.nextBallId = Math.max(this.nextBallId, c?.nextBallId ?? 0, above(balls));
+    // Who a friends-only duel seeker accepts stayed with the old host: they have to call again.
+    for (const p of this.players) if (p.duelSeek?.friendsOnly && !this.duelFriends.has(p.id)) p.duelSeek = null;
   }
 
   flower(id: number): Flower | undefined {
@@ -1010,7 +1058,10 @@ export class Sim {
     for (const h of this.hunts) this.updateGame(h, dt);
     for (const r of this.ranges) this.updateShoot(r, dt);
     this.returnCatapults();
+    this.matchDuels();
     for (const p of this.players) {
+      p.input.ritual = undefined;
+      p.input.duelFriends = undefined;
       p.input.sense = false;
       p.input.seek = undefined;
       p.input.senseFriends = undefined;
@@ -1032,6 +1083,7 @@ export class Sim {
     const input = p.input;
 
     if (p.quest && this.time >= p.quest.until) this.endQuest(p);
+    else if (p.quest?.kind === 'duel' && !this.duelFoe(p)) this.endQuest(p); // the opponent left
     this.stepAction(p, input);
 
     if (input.face !== undefined && !p.action) p.facing = input.face;
@@ -1043,6 +1095,8 @@ export class Sim {
     this.stepJump(p, input, dt);
     if (input.buy) this.buy(p, input.buy);
     if (input.wear) this.wear(p, input.wear);
+    if (input.ritual) this.startRitual(p, input.ritual, input.duelFriends);
+    this.stepRitual(p, input);
 
     // Interact: revive or take a quest at a totem, start a hunt or a shoot, borrow a catapult, otherwise pick.
     const totem = input.interact ? this.usableTotem(p) : undefined;
@@ -1307,6 +1361,7 @@ export class Sim {
       return;
     }
     const kind: QuestKind = t.kind;
+    this.stopSeekingDuel(p);
     const item: Item = kind === 'angel' ? 'shield' : this.rng.next() < 0.5 ? 'sword' : 'bow';
     p.item = item;
     p.quest = { kind, until: this.time + QUEST_SECONDS, count: 0 };
@@ -1324,6 +1379,12 @@ export class Sim {
 
   private endQuest(p: Player) {
     const q = p.quest!;
+    if (q.kind === 'duel') {
+      const foe = this.duelFoe(p);
+      if (foe) this.finishDuel(p, foe, null, "time's up");
+      else this.clearDuel(p, 'your opponent left');
+      return;
+    }
     const what = q.kind === 'devil' ? `${q.count} kill${q.count === 1 ? '' : 's'}` : `${q.count} disarmed`;
     this.log('questEnd', `${p.name}'s ${q.kind} quest is over: ${what}`, 'info', [p.id]);
     p.quest = null;
@@ -1519,6 +1580,10 @@ export class Sim {
   }
 
   private kill(q: Player, by: Player | undefined, how: 'sword' | 'arrow') {
+    const foe = this.duelFoe(q);
+    if (foe) this.finishDuel(q, foe, by === foe ? foe : null, `${q.name} was killed by someone else`);
+    this.stopSeekingDuel(q);
+    q.ritual = null;
     q.ghost = true;
     q.item = null;
     q.quest = null;
@@ -1552,6 +1617,8 @@ export class Sim {
   }
 
   private disarm(q: Player, by: Player) {
+    const foe = this.duelFoe(q);
+    if (foe) this.finishDuel(q, foe, null, `${q.name} was disarmed`);
     q.item = null;
     q.action = null;
     if (q.quest) q.quest = null;
@@ -1563,6 +1630,166 @@ export class Sim {
       bonus = ` (+${PRESTIGE_PER_DISARM})`;
     }
     this.log('disarm', `${by.name} disarmed ${q.name}${bonus}!`, 'good', [by.id, q.id], q.pos);
+  }
+
+  // ---- rituals and duels -----------------------------------------------------------
+
+  /** Whether a player can start this ritual now. */
+  canRitual(p: Player, kind: RitualKind): boolean {
+    if (p.ghost || p.ritual) return false;
+    if (kind === 'duel') return !p.quest;
+    return p.quest?.kind === 'duel' && !!this.duelFoe(p);
+  }
+
+  /** How far along a ritual is, 0..1. */
+  ritualProgress(p: Player): number {
+    const r = p.ritual;
+    return r ? Math.max(0, Math.min(1, (this.time - r.start) / Math.max(0.01, r.end - r.start))) : 0;
+  }
+
+  private startRitual(p: Player, kind: RitualKind | 'stop', friends?: string[]) {
+    if (kind === 'stop') {
+      p.ritual = null;
+      if (p.duelSeek) {
+        this.stopSeekingDuel(p);
+        this.log('ritual', `${p.name} no longer looks for a duel`, 'info', [p.id], p.pos);
+      }
+      return;
+    }
+    if (!this.canRitual(p, kind)) return;
+    const t = this.time;
+    p.ritual = { kind, start: t, end: t + (kind === 'duel' ? DUEL_RITUAL_SECONDS : COMPASS_RITUAL_SECONDS) };
+    p.pickTarget = null;
+    p.pickProgress = 0;
+    if (kind === 'duel') {
+      // Who a friends-only seeker accepts is kept on the host only.
+      if (friends) this.duelFriends.set(p.id, new Set(friends));
+      else this.duelFriends.delete(p.id);
+    }
+  }
+
+  /** A ritual completes if the player kept still until its end; anything else breaks it off. */
+  private stepRitual(p: Player, input: PlayerInput) {
+    const r = p.ritual;
+    if (!r || this.time === r.start) return;
+    const broken =
+      p.ghost || len(input.move) > 0.05 || input.use || input.jump || input.interact || !!p.action || !this.canRitualNow(p, r.kind);
+    if (broken) {
+      p.ritual = null;
+      return;
+    }
+    if (this.time < r.end) return;
+    p.ritual = null;
+    if (r.kind === 'duel') {
+      const friendsOnly = this.duelFriends.has(p.id);
+      p.duelSeek = { friendsOnly, since: this.time };
+      this.log('ritual', `${p.name} looks for a duel${friendsOnly ? ' with a friend' : ''}`, 'info', [p.id], p.pos);
+    } else if (p.quest?.kind === 'duel') {
+      p.quest.compassUntil = this.time + DUEL_COMPASS_SECONDS;
+      this.log('ritual', `${p.name} senses where their opponent is`, 'info', [p.id], p.pos);
+    }
+  }
+
+  /** Whether a ritual under way can still complete (a duel may have ended meanwhile). */
+  private canRitualNow(p: Player, kind: RitualKind) {
+    return kind === 'duel' ? !p.quest : p.quest?.kind === 'duel' && !!this.duelFoe(p);
+  }
+
+  private stopSeekingDuel(p: Player) {
+    p.duelSeek = null;
+    this.duelFriends.delete(p.id);
+  }
+
+  /** Whether a duel seeker accepts this opponent: anyone, or with friends only, a friend. */
+  private acceptsDuel(p: Player, q: Player): boolean {
+    if (!p.duelSeek!.friendsOnly) return true;
+    const tags = this.duelFriends.get(p.id);
+    return !!tags && q.tag !== null && q.tag !== p.tag && tags.has(q.tag);
+  }
+
+  /** Pairs up players who look for a duel, longest waiting first, wherever they are. */
+  private matchDuels() {
+    const seekers = this.players.filter((p) => p.duelSeek);
+    if (seekers.length < 2) return;
+    seekers.sort((a, b) => a.duelSeek!.since - b.duelSeek!.since);
+    const matched = new Set<Player>();
+    for (let i = 0; i < seekers.length; i++) {
+      const a = seekers[i];
+      if (matched.has(a)) continue;
+      for (let j = i + 1; j < seekers.length; j++) {
+        const b = seekers[j];
+        if (matched.has(b) || !this.acceptsDuel(a, b) || !this.acceptsDuel(b, a)) continue;
+        matched.add(a);
+        matched.add(b);
+        this.startDuel(a, b);
+        break;
+      }
+    }
+  }
+
+  private startDuel(a: Player, b: Player) {
+    const until = this.time + DUEL_SECONDS;
+    for (const [p, foe] of [
+      [a, b],
+      [b, a],
+    ] as const) {
+      this.stopSeekingDuel(p);
+      p.ritual = null;
+      p.item = 'sword';
+      // A first glimpse of where the opponent is; after that it takes the compass ritual.
+      p.quest = { kind: 'duel', until, count: 0, foe: foe.id, compassUntil: this.time + DUEL_COMPASS_SECONDS };
+      p.action = null;
+      p.combo = null;
+      p.readyAt = this.time + 0.3;
+      p.pickTarget = null;
+      p.pickProgress = 0;
+    }
+    this.log('duel', `${a.name} and ${b.name} meet in a duel: ${DUEL_STAKE} Prestige at stake`, 'bad', [a.id, b.id]);
+  }
+
+  /** A player's duel opponent, if they are in a duel and the opponent is still in it too. */
+  duelFoe(p: Player): Player | undefined {
+    if (p.quest?.kind !== 'duel' || p.quest.foe === undefined) return undefined;
+    const foe = this.player(p.quest.foe);
+    return foe && foe.quest?.kind === 'duel' && foe.quest.foe === p.id ? foe : undefined;
+  }
+
+  /** The duel opponent whose compass shows right now, if any. */
+  duelCompass(p: Player): Player | undefined {
+    const until = p.quest?.kind === 'duel' ? p.quest.compassUntil : undefined;
+    return until !== undefined && until > this.time ? this.duelFoe(p) : undefined;
+  }
+
+  private clearDuel(p: Player, why: string) {
+    if (p.quest?.kind !== 'duel') return;
+    p.quest = null;
+    if (p.item === 'sword') p.item = null;
+    p.action = null;
+    p.combo = null;
+    if (p.ritual?.kind === 'compass') p.ritual = null;
+    this.log('duelEnd', `${p.name}'s duel is over: ${why}`, 'info', [p.id]);
+  }
+
+  /**
+   * Ends a duel for both. The winner takes the stake from the loser; without a
+   * winner (time ran out, someone else killed or disarmed one of them) nobody pays.
+   */
+  private finishDuel(a: Player, b: Player, winner: Player | null, why: string) {
+    for (const p of [a, b]) {
+      p.quest = null;
+      if (p.item === 'sword') p.item = null;
+      p.action = null;
+      p.combo = null;
+      if (p.ritual?.kind === 'compass') p.ritual = null;
+    }
+    if (winner) {
+      const loser = winner === a ? b : a;
+      winner.prestige += DUEL_STAKE;
+      loser.prestige -= DUEL_STAKE;
+      this.log('duelEnd', `${winner.name} won the duel against ${loser.name} (+${DUEL_STAKE}, ${loser.name} −${DUEL_STAKE})`, 'good', [winner.id, loser.id], loser.pos);
+    } else {
+      this.log('duelEnd', `The duel between ${a.name} and ${b.name} is over, ${why}: nobody wins`, 'info', [a.id, b.id]);
+    }
   }
 
   // ---- keep-up ------------------------------------------------------------------
