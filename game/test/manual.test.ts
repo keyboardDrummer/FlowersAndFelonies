@@ -5,7 +5,7 @@ import { PRESTIGE_PER_DEVIL, PRESTIGE_PER_FLOWER, PRESTIGE_PER_KILL, REVENGE_REW
 describe('manual', () => {
   it('covers the basics, keys, skills, games and scoring', () => {
     const ids = MANUAL_SECTIONS.map((s) => s.id);
-    for (const id of ['basics', 'keys', 'skills', 'sports', 'quests', 'shops', 'scoring']) expect(ids).toContain(id);
+    for (const id of ['basics', 'keys', 'skills', 'sports', 'quests', 'shacks', 'shops', 'scoring']) expect(ids).toContain(id);
   });
 
   it('fills in every number from the rules', () => {

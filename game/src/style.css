@@ -139,38 +139,38 @@ small, .small { color: #56644d; font-size: 12px; }
 .bigmap-legend .survival::before { background: #ff8a1f; }
 
 /* Coins, and the ghost market: a shop's inventory, open while a ghost stands at a shop stall. */
-#coins .coin, #shop .coins { color: #b47d00; }
+#coins .coin, #shop .coins, #shack .coins { color: #b47d00; }
 #sound .station { color: #7b2fb5; font-weight: bold; }
 #stealth { display: none; color: #2c5a35; }
 #stealth .eye { color: #2bb673; }
 #status .shop { color: #9b4fd6; font-weight: bold; }
 .bigmap-legend .shop::before { background: #c77dff; transform: none; }
-#shop { display: none; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(560px, calc(100vw - 32px)); max-height: min(78vh, 640px); overflow: auto; background: rgba(255,253,246,0.97); border: 3px solid #c77dff; border-radius: 16px; padding: 12px 18px 8px; box-shadow: 0 10px 40px rgba(60,0,90,0.35); pointer-events: auto; z-index: 20; animation: slide-in 0.2s ease-out; }
-#shop .head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
-#shop h2 { margin: 0; color: #7b2fb5; font-size: 20px; }
-#shop .coins { font-size: 16px; }
-#shop p { margin: 6px 0; }
-#shop .tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
-#shop button { font: inherit; cursor: pointer; border-radius: 8px; }
-#shop .tab { border: 1px solid #c77dff; background: #fff; color: #7b2fb5; padding: 4px 10px; }
-#shop .tab.on { background: #7b2fb5; color: #fff; }
-#shop .items { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; }
-#shop .item { display: flex; flex-direction: column; align-items: center; gap: 2px; background: #fff; border: 1px solid #e6dcef; border-radius: 12px; padding: 8px 6px; text-align: center; }
-#shop .item.owned { background: #f7f0ff; }
-#shop .item.worn { background: #efe1ff; border-color: #c77dff; }
-#shop .item img { width: 72px; height: 72px; }
-#shop .swatch { width: 48px; height: 48px; border-radius: 50%; margin: 12px; border: 2px solid rgba(0,0,0,0.2); }
-#shop .name { font-weight: bold; font-size: 13px; }
-#shop .tier { color: #d4a017; font-size: 11px; letter-spacing: 1px; }
-#shop .item button { margin-top: 4px; width: 100%; padding: 5px 6px; border: 0; }
-#shop .buy { background: #b47d00; color: #fff; font-weight: bold; }
-#shop .buy:disabled { background: #ccc; color: #777; cursor: default; }
-#shop .wear { background: #7b2fb5; color: #fff; }
-#shop .record { width: 56px; height: 56px; margin: 8px; border-radius: 50%; background: radial-gradient(circle, #222 0 3px, var(--label) 4px 13px, #1b1b22 14px 15px, #2a2a33 16px 18px, #1b1b22 19px 21px, #2a2a33 22px 24px, #1b1b22 25px); box-shadow: 0 2px 6px rgba(0,0,0,0.3); }
-#shop .song.worn .record { animation: spin 3s linear infinite; }
+#shop, #shack { display: none; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(560px, calc(100vw - 32px)); max-height: min(78vh, 640px); overflow: auto; background: rgba(255,253,246,0.97); border: 3px solid #c77dff; border-radius: 16px; padding: 12px 18px 8px; box-shadow: 0 10px 40px rgba(60,0,90,0.35); pointer-events: auto; z-index: 20; animation: slide-in 0.2s ease-out; }
+#shop .head, #shack .head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+#shop h2, #shack h2 { margin: 0; color: #7b2fb5; font-size: 20px; }
+#shop .coins, #shack .coins { font-size: 16px; }
+#shop p, #shack p { margin: 6px 0; }
+#shop .tabs, #shack .tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+#shop button, #shack button { font: inherit; cursor: pointer; border-radius: 8px; }
+#shop .tab, #shack .tab { border: 1px solid #c77dff; background: #fff; color: #7b2fb5; padding: 4px 10px; }
+#shop .tab.on, #shack .tab.on { background: #7b2fb5; color: #fff; }
+#shop .items, #shack .items { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; }
+#shop .item, #shack .item { display: flex; flex-direction: column; align-items: center; gap: 2px; background: #fff; border: 1px solid #e6dcef; border-radius: 12px; padding: 8px 6px; text-align: center; }
+#shop .item.owned, #shack .item.owned { background: #f7f0ff; }
+#shop .item.worn, #shack .item.worn { background: #efe1ff; border-color: #c77dff; }
+#shop .item img, #shack .item img { width: 72px; height: 72px; }
+#shop .swatch, #shack .swatch { width: 48px; height: 48px; border-radius: 50%; margin: 12px; border: 2px solid rgba(0,0,0,0.2); }
+#shop .name, #shack .name { font-weight: bold; font-size: 13px; }
+#shop .tier, #shack .tier { color: #d4a017; font-size: 11px; letter-spacing: 1px; }
+#shop .item button, #shack .item button { margin-top: 4px; width: 100%; padding: 5px 6px; border: 0; }
+#shop .buy, #shack .buy { background: #b47d00; color: #fff; font-weight: bold; }
+#shop .buy:disabled, #shack .buy:disabled { background: #ccc; color: #777; cursor: default; }
+#shop .wear, #shack .wear { background: #7b2fb5; color: #fff; }
+#shop .record, #shack .record { width: 56px; height: 56px; margin: 8px; border-radius: 50%; background: radial-gradient(circle, #222 0 3px, var(--label) 4px 13px, #1b1b22 14px 15px, #2a2a33 16px 18px, #1b1b22 19px 21px, #2a2a33 22px 24px, #1b1b22 25px); box-shadow: 0 2px 6px rgba(0,0,0,0.3); }
+#shop .song.worn .record, #shack .song.worn .record { animation: spin 3s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
-#shop .blurb { font-size: 11px; color: #666; line-height: 1.25; }
-#shop .worn { background: #fff; color: #7b2fb5; border: 1px solid #7b2fb5 !important; }
+#shop .blurb, #shack .blurb { font-size: 11px; color: #666; line-height: 1.25; }
+#shop .worn, #shack .worn { background: #fff; color: #7b2fb5; border: 1px solid #7b2fb5 !important; }
 
 #manual-btn { margin-top: 8px; width: 100%; padding: 8px; font: inherit; border: 1px solid #b43c78; border-radius: 10px; background: #fff; color: #b43c78; cursor: pointer; }
 #manual-btn:hover { background: #fbeef5; }
@@ -210,6 +210,7 @@ small, .small { color: #56644d; font-size: 12px; }
 .mc.revive { background: #5ff0ff; }
 .mc.survival { background: #ff8a1f; }
 .mc.shop { background: #c77dff; }
+.mc.shack { background: #e0662a; }
 @media (max-width: 520px) {
   .manual-card header, .manual-card nav, .manual-body, .manual-card .foot { padding-left: 12px; padding-right: 12px; }
   .manual-body table.keys td:first-child { white-space: normal; }
@@ -230,3 +231,10 @@ small, .small { color: #56644d; font-size: 12px; }
 
 #ritual-menu .duel { color: #c62828; font-weight: bold; }
 #ritual-menu .note { margin: 6px 0; color: #6b6b5a; }
+
+/* The weapon shack: iron and fire instead of the ghost market's violet. */
+#shack { border-color: #e0662a; box-shadow: 0 10px 40px rgba(90,30,0,0.35); }
+#shack h2 { color: #a8431a; }
+#shack .worn { color: #a8431a; border-color: #a8431a !important; }
+#shack .item.worn { background: #fff1e6; border-color: #e0662a; }
+.shack { color: #e0662a; font-weight: bold; }

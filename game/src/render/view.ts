@@ -5,7 +5,6 @@ import {
   ARROW_LAUNCH_HEIGHT,
   ARROW_SPEED,
   Arrow,
-  BOW_DRAW,
   BallField,
   BALL_RESERVE,
   CATAPULT_DRAW,
@@ -24,6 +23,8 @@ import {
 import { Arena, Bridge, STREAM_HALF_WIDTH, World } from '../sim/world';
 import { COSMETICS, Outfit, SLOTS } from '../sim/cosmetics';
 import { buildCosmetic, displayModel } from './cosmetics';
+import { buildWeapon, onLeftArm, weaponDisplay } from './weapons';
+import { WEAPONS, Weapon, shotStats, weaponClass } from '../sim/weapons';
 
 const hex = (c: number) => '#' + c.toString(16).padStart(6, '0');
 
@@ -40,8 +41,8 @@ interface PlayerView {
   bob: number;
   blink: number;
   eyes: THREE.Mesh[];
-  sword: THREE.Object3D;
-  bow: THREE.Object3D;
+  /** Every weapon, on the arm that holds it; only the one in hand shows. */
+  gear: Map<Weapon, THREE.Object3D>;
   catapult: THREE.Object3D;
   /** Little devil horns or an angel halo, worn during a quest. */
   horns: THREE.Object3D;
@@ -76,6 +77,14 @@ interface PlayerView {
   outfit: THREE.Object3D[];
   flappers: { obj: THREE.Object3D; side: number }[];
 }
+
+interface ShackView {
+  group: THREE.Group;
+  sign: THREE.Object3D;
+}
+
+/** The weapon shacks' colour: iron and fire. */
+export const SHACK_COLOR = 0xe0662a;
 
 interface ShopView {
   group: THREE.Group;
@@ -317,6 +326,7 @@ export class WorldView {
   private pigeonViews = new Map<number, PigeonView>();
   private shootMarkers: HuntMarker[] = [];
   private shopViews = new Map<number, ShopView>();
+  private shackViews = new Map<number, ShackView>();
   /** The crosshair, shown while holding a bow or a catapult. */
   private crosshair: HTMLDivElement;
   private particles: { mesh: THREE.Mesh; vel: THREE.Vector3; life: number; max: number; gravity: number }[] = [];
@@ -995,22 +1005,14 @@ export class WorldView {
     horns.visible = halo.visible = duelBand.visible = flame.visible = false;
     head.add(horns, halo, duelBand, flame);
 
-    // Gear in the right hand: everyone's sword or bow, or a borrowed catapult.
-    const sword = new THREE.Group();
-    const blade = mesh(new THREE.BoxGeometry(0.07, 0.75, 0.025), lambert(0xdfe5ec), 0, -0.62, 0.1);
-    const guard = mesh(new THREE.BoxGeometry(0.28, 0.05, 0.06), lambert(0x8a6a42), 0, -0.25, 0.1);
-    const hilt = mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.15, 6), lambert(0x5a3a22), 0, -0.17, 0.1);
-    sword.add(blade, guard, hilt);
-    sword.position.y = -0.1;
-    sword.rotation.x = Math.PI;
-    const bow = new THREE.Group();
-    const limb = mesh(new THREE.TorusGeometry(0.42, 0.03, 6, 18, Math.PI), lambert(0x7a4a22), 0, 0, 0);
-    limb.rotation.y = Math.PI / 2;
-    const string = mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.84, 4), lambert(0xeeeeee), 0, 0, 0, false);
-    string.rotation.x = Math.PI / 2;
-    bow.add(limb, string);
-    bow.position.set(0, -0.3, 0.05);
-    bow.rotation.x = Math.PI / 2;
+    // Gear: what the player carries (the shield on the left arm, the rest in the right hand), or a borrowed catapult.
+    const gear = new Map<Weapon, THREE.Object3D>();
+    for (const w of WEAPONS) {
+      const o = buildWeapon(w.id);
+      o.visible = false;
+      (onLeftArm(w.id) ? armL : armR).add(o);
+      gear.set(w.id, o);
+    }
     // A catapult: a forked stick with a rubber band, for the pigeon shoot.
     const catapult = new THREE.Group();
     const wood = lambert(0x8a5a2e);
@@ -1025,7 +1027,7 @@ export class WorldView {
     catapult.add(band);
     catapult.position.set(0, -0.32, 0.06);
     catapult.rotation.x = Math.PI / 2;
-    armR.add(sword, bow, catapult);
+    armR.add(catapult);
     // An arrow on the string while drawing; it slides back as the string is pulled.
     const nocked = new THREE.Group();
     const nShaft = mesh(ARROW_GEO.shaft, ARROW_GEO.shaftMat, 0, 0, 0, false);
@@ -1040,7 +1042,7 @@ export class WorldView {
     const trail = new THREE.Mesh(SLASH_GEO.flat, SLASH_MAT.clone());
     trail.visible = false;
     root.add(trail);
-    sword.visible = bow.visible = catapult.visible = false;
+    catapult.visible = false;
 
     body.add(legL, legR, torso, armL, armR, head);
     root.add(body);
@@ -1061,7 +1063,7 @@ export class WorldView {
     beacon.visible = false;
     root.add(beacon);
     this.scene.add(root);
-    pv = { root, body, head, armL, armR, legL, legR, label, pickBar, bob: 0, blink: 2 + rng.next() * 3, eyes, sword, bow, catapult, horns, halo, band: duelBand, flame, beacon, ghost: false, follow: 0, wasSwinging: false, swingStep: 0, trail, nocked, labelObj: obj, labelHtml: '', shadows: true, yaw: p.facing, speed: 0, creep: 0, prone: 0, sprout, outfitKey: '', outfit: [], flappers: [] };
+    pv = { root, body, head, armL, armR, legL, legR, label, pickBar, bob: 0, blink: 2 + rng.next() * 3, eyes, gear, catapult, horns, halo, band: duelBand, flame, beacon, ghost: false, follow: 0, wasSwinging: false, swingStep: 0, trail, nocked, labelObj: obj, labelHtml: '', shadows: true, yaw: p.facing, speed: 0, creep: 0, prone: 0, sprout, outfitKey: '', outfit: [], flappers: [] };
     this.players.set(p.id, pv);
     return pv;
   }
@@ -1382,6 +1384,17 @@ export class WorldView {
       sv.display.position.y = 1.95 + Math.sin(time * 2 + shop.id) * 0.06;
     }
 
+    // Weapon shacks: only the living can see them.
+    for (const shack of sim.shacks) {
+      const hv = this.shackView(shack.id);
+      hv.group.visible = !me.ghost;
+      if (me.ghost) continue;
+      const hp = this.near(shack.pos);
+      hv.group.position.set(hp.x, w.terrainAt(shack.pos.x, shack.pos.z), hp.z);
+      hv.group.rotation.y = shack.id * 2.3;
+      hv.sign.rotation.y = time * 1.2;
+    }
+
     // Totems: there while ready; gone (respawning elsewhere) otherwise.
     const liveTotems = new Set<number>();
     for (const t of sim.totems) {
@@ -1418,6 +1431,8 @@ export class WorldView {
       const y = w.groundAt(e.at);
       if (e.type === 'revenge') this.burst(e.at, y + 1.6, [0xff3b30, 0xff8a65, 0x2a0a0a], 40, 5, 6);
       else if (e.type === 'kill') this.burst(e.at, y + 0.9, [0xdff6ff, 0xffffff], 24, 2.2, -1.5);
+      else if (e.type === 'disarm') this.burst(e.at, y + 1.2, [0xffd54a, 0xfff2b0, 0xdfe5ec], 30, 5, 9);
+      else if (e.type === 'block') this.burst(e.at, y + 1.1, [0xfff2b0], 10, 4, 6);
       else if (e.type === 'pass') this.burst(e.at, y + 2, [0xff5252, 0x40c4ff, 0xffd740, 0xffffff], 14, 3, 5);
       else if (e.type === 'drop') this.burst(e.at, y + 0.2, [0x8a6a42, 0x6b5b3a], 10, 2, 8);
       else if (e.type === 'pigeon') this.burst(e.at, e.y ?? y + 4, [0xffffff, 0xcfd6df, 0x9aa3b0], 22, 2.5, 3);
@@ -1463,7 +1478,7 @@ export class WorldView {
       (g.userData.arrow as THREE.Object3D).visible = !a.stone;
       (g.userData.stone as THREE.Object3D).visible = !!a.stone;
       // Point along the flight path: nose up while rising, down while falling.
-      g.rotation.set(-Math.atan2(a.vy, ARROW_SPEED), Math.atan2(a.dir.x, a.dir.z), 0, 'YXZ');
+      g.rotation.set(-Math.atan2(a.vy, a.speed ?? ARROW_SPEED), Math.atan2(a.dir.x, a.dir.z), 0, 'YXZ');
     });
 
     // Third-person camera.
@@ -1557,7 +1572,7 @@ export class WorldView {
 
   private placeCrosshair() {
     const me = this.viewer;
-    const show = !me.ghost && (me.item === 'bow' || me.item === 'catapult');
+    const show = !me.ghost && weaponClass(me.item) === 'bow';
     this.crosshair.style.display = show ? 'block' : 'none';
     if (!show) return;
     const { from, dir } = this.aimRay();
@@ -1641,12 +1656,12 @@ export class WorldView {
     pv.flame.visible = !p.ghost && p.quest?.kind === 'survival';
     if (pv.flame.visible) pv.flame.scale.y = 1 + Math.sin(sim.time * 9 + p.id) * 0.18;
     pv.beacon.visible = sim.isRevealed(p);
-    pv.sword.visible = p.item === 'sword';
-    pv.bow.visible = p.item === 'bow';
+    for (const [id, o] of pv.gear) o.visible = p.item === id;
     pv.catapult.visible = p.item === 'catapult';
     const a = p.action;
     const swinging = a?.kind === 'swing';
-    if (swinging) pv.swingStep = a.step ?? 0;
+    // A spear thrusts (step 3); the axe and the sword slash.
+    if (swinging) pv.swingStep = p.item === 'spear' ? 3 : (a.step ?? 0);
     if (pv.wasSwinging && !swinging) this.startSlash(pv);
     pv.wasSwinging = swinging;
     pv.follow = Math.max(0, pv.follow - dt);
@@ -1663,6 +1678,12 @@ export class WorldView {
         pv.armR.rotation.x = -1.5;
         pv.armR.rotation.z = -0.35 + 0.9 * k; // across to the left
         pv.body.rotation.y = 0.7 * k;
+      } else if (step === 3) {
+        // Draw the spear back, level, to thrust.
+        pv.armR.rotation.x = -1.2 - 0.3 * k;
+        pv.armR.rotation.z = -0.2;
+        pv.armR.position.z = -0.25 * k;
+        pv.body.rotation.y = -0.45 * k;
       } else {
         pv.armR.rotation.x = -1.4 - 1.7 * k; // high overhead
         pv.armR.rotation.z = -0.2;
@@ -1680,6 +1701,10 @@ export class WorldView {
         pv.armR.rotation.x = -1.5;
         pv.armR.rotation.z = 0.55 - 1.9 * Math.min(1, k * 2);
         pv.body.rotation.y = 0.7 - 1.4 * Math.min(1, k * 2);
+      } else if (step === 3) {
+        pv.armR.rotation.x = -1.55;
+        pv.armR.position.z = -0.25 + 0.55 * Math.min(1, k * 3);
+        pv.body.rotation.y = -0.45 + 0.6 * Math.min(1, k * 3);
       } else {
         pv.armR.rotation.x = -3.1 + 2.6 * Math.min(1, k * 2);
         pv.body.rotation.x = 0.35;
@@ -1691,16 +1716,17 @@ export class WorldView {
       pv.armR.rotation.z = -0.35;
       pv.trail.visible = false;
     }
+    if (!swinging && pv.follow <= 0) pv.armR.position.z = 0;
     if (a?.kind === 'draw') {
       // Bow arm out front; the other hand pulls the string back, slowly.
-      const k = Math.min(1, (sim.time - a.start) / (p.item === 'catapult' ? CATAPULT_DRAW : BOW_DRAW));
+      const k = Math.min(1, (sim.time - a.start) / (p.item === 'catapult' ? CATAPULT_DRAW : shotStats(p.item).draw));
       const ease = 1 - (1 - k) * (1 - k);
       pv.armR.rotation.x = -1.55;
       pv.armR.rotation.z = -0.1;
       pv.armL.rotation.x = -1.55 + 0.5 * ease;
       pv.armL.position.z = -0.25 * ease;
       pv.body.rotation.y = -0.25 * ease;
-      pv.nocked.visible = p.item === 'bow';
+      pv.nocked.visible = p.item === 'bow' || p.item === 'longbow';
       pv.nocked.position.set(-0.22, 0.8, 0.45 - 0.35 * ease);
       // Full draw: a little tremble.
       if (k >= 1) pv.nocked.position.y += Math.sin(sim.time * 40) * 0.006;
@@ -1708,10 +1734,16 @@ export class WorldView {
       pv.nocked.visible = false;
       pv.armL.position.z = 0;
     }
-    if ((p.item === 'bow' || p.item === 'catapult') && !a) {
+    if (weaponClass(p.item) === 'bow' && !a) {
       pv.armR.rotation.x = Math.min(pv.armR.rotation.x, -0.4);
     }
-    pv.armL.rotation.z = 0.35;
+    if (a?.kind === 'block') {
+      // Shield up in front of the chest.
+      pv.armL.rotation.x = -1.45;
+      pv.armL.rotation.z = -0.5;
+    } else {
+      pv.armL.rotation.z = 0.35;
+    }
   }
 
   /** You found a totem: a fountain of sparkles in its colours. */
@@ -1802,6 +1834,57 @@ export class WorldView {
         }
       });
     }
+  }
+
+  /** A small wooden shack with a plank roof, a counter in front and weapons hung on its walls. */
+  private shackView(id: number): ShackView {
+    let hv = this.shackViews.get(id);
+    if (hv) return hv;
+    const group = new THREE.Group();
+    const wood = lambert(0x8a5a2e);
+    const dark = lambert(0x4a3020);
+    const add = (o: THREE.Object3D, x: number, y: number, z: number) => {
+      o.position.set(x, y, z);
+      o.traverse((m) => (m.castShadow = true));
+      group.add(o);
+      return o;
+    };
+    // Walls of upright planks, and a door-less front with a counter.
+    add(new THREE.Mesh(new THREE.BoxGeometry(1.8, 1.9, 1.5), wood), 0, 0.95, -0.1);
+    for (let i = 0; i < 6; i++) add(new THREE.Mesh(new THREE.BoxGeometry(0.03, 1.9, 0.02), dark), -0.75 + i * 0.3, 0.95, 0.66);
+    add(new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.1, 0.5), lambert(0xb07a40)), 0, 1.0, 0.85);
+    for (const x of [-0.9, 0.9]) add(new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.0, 6), dark), x, 0.5, 1.05);
+    // A pitched roof.
+    for (const side of [-1, 1]) {
+      const half = add(new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.08, 2.1), lambert(SHACK_COLOR)), 0.48 * side, 2.15, 0.05);
+      half.rotation.z = -0.6 * side;
+    }
+    // Weapons on show: on the counter, and hanging on the side walls.
+    const show = (wid: Weapon, x: number, y: number, z: number, ry: number, rz: number) => {
+      const m = weaponDisplay(wid);
+      m.rotation.set(0, ry, rz);
+      add(m, x, y, z);
+    };
+    show('sword', -0.55, 1.12, 0.85, 0, Math.PI / 2);
+    show('crossbow', 0.35, 1.12, 0.85, 0, Math.PI / 2);
+    show('shield', 0.93, 1.1, -0.1, Math.PI / 2, 0);
+    show('axe', -0.93, 1.0, -0.35, Math.PI / 2, 0.3);
+    show('spear', -0.93, 1.1, 0.25, Math.PI / 2, -0.1);
+    show('longbow', 0.93, 1.15, -0.55, Math.PI / 2, 0);
+    // The sign: two crossed swords over the roof, turning.
+    const sign = new THREE.Group();
+    sign.position.y = 3.0;
+    for (const side of [-1, 1]) {
+      const s = weaponDisplay('sword');
+      s.rotation.z = 0.7 * side;
+      sign.add(s);
+    }
+    group.add(sign);
+    group.visible = false;
+    this.scene.add(group);
+    hv = { group, sign };
+    this.shackViews.set(id, hv);
+    return hv;
   }
 
   /** A market stall with a striped awning, a counter and an item on show. */

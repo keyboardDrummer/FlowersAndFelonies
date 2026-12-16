@@ -14,6 +14,7 @@ import {
   PlayerInput,
   ShootSpot,
   Shop,
+  WeaponShack,
   Sim,
   SimCounters,
   SimEvent,
@@ -25,6 +26,7 @@ import { Rng } from './sim/math';
 import { PUBLIC_PLAYERS, balanceBots } from './sim/roster';
 import { SeekKind, Skills, isValidBuild } from './sim/skills';
 import { Wardrobe, sanitizeWardrobe } from './sim/cosmetics';
+import { Weapon, isWeapon } from './sim/weapons';
 import { Frame, Reassembler, frameBytes, frames } from './wire';
 import { MAX_FRIENDS, isTag } from './friends';
 import { Delta, WireState, diff, patch, toWire } from './sync';
@@ -157,6 +159,7 @@ export interface Snapshot {
   pigeons: Pigeon[];
   totems: Totem[];
   shops: Shop[];
+  shacks?: WeaponShack[];
   arrows: Arrow[];
   players: PlayerState[];
   flowers: Flower[];
@@ -611,6 +614,8 @@ function sanitizeInput(prev: PlayerInput, i: PlayerInput): PlayerInput {
       : {}),
     buy: prev.buy ?? (typeof i?.buy === 'string' ? i.buy : undefined),
     wear: prev.wear ?? (typeof i?.wear === 'string' ? i.wear : undefined),
+    hold: !!i?.hold,
+    ...(prev.arm || isWeapon(i?.arm) ? { arm: prev.arm ?? (i.arm as Weapon) } : {}),
     ...(typeof i?.aim === 'number' && Number.isFinite(i.aim) ? { aim: i.aim } : {}),
     ...(typeof i?.aimDist === 'number' && Number.isFinite(i.aimDist) ? { aimDist: i.aimDist } : {}),
     ...(typeof i?.aimY === 'number' && Number.isFinite(i.aimY) ? { aimY: i.aimY } : {}),
@@ -636,6 +641,7 @@ export function makeSnapshot(sim: Sim): Snapshot {
     pigeons: sim.pigeons,
     totems: sim.totems,
     shops: sim.shops,
+    shacks: sim.shacks,
     arrows: sim.arrows,
     players: sim.players.map(({ input: _input, ...rest }) => rest),
     flowers: sim.flowers,
@@ -819,6 +825,7 @@ export class Guest {
     sim.pigeons.splice(0, sim.pigeons.length, ...(s.pigeons ?? []));
     sim.totems.splice(0, sim.totems.length, ...s.totems);
     sim.shops.splice(0, sim.shops.length, ...(s.shops ?? []));
+    sim.shacks.splice(0, sim.shacks.length, ...(s.shacks ?? []));
     // Copies: arrows fly on between snapshots here, which must not change the received state.
     sim.arrows.splice(0, sim.arrows.length, ...s.arrows.map((a) => ({ ...a })));
     sim.flowers.splice(0, sim.flowers.length, ...s.flowers);
@@ -861,7 +868,7 @@ export class Guest {
     }
     // Arrows fly on between snapshots.
     for (const a of sim.arrows) {
-      a.pos = wrap(v(a.pos.x + a.dir.x * ARROW_SPEED * dt, a.pos.z + a.dir.z * ARROW_SPEED * dt));
+      a.pos = wrap(v(a.pos.x + a.dir.x * (a.speed ?? ARROW_SPEED) * dt, a.pos.z + a.dir.z * (a.speed ?? ARROW_SPEED) * dt));
       a.y += a.vy * dt;
       a.vy -= ARROW_GRAVITY * dt;
     }

@@ -23,6 +23,9 @@ export type Sfx =
   | 'swing'
   | 'shoot'
   | 'kill'
+  | 'block'
+  | 'disarm'
+  | 'arm'
   | 'revive'
   | 'draw'
   | 'celebrate'
@@ -711,6 +714,22 @@ export class Music {
         this.noiseHit(t, 0.3, 0.2, 'lowpass', 500, this.sfxBus);
         this.gasp(t + 0.03);
         [67, 63, 58].forEach((n, i) => tone(n, 0.45 + i * 0.14, 0.5, 'sine', 0.1));
+        break;
+      case 'block':
+        // A wooden knock and a ring.
+        this.noiseHit(t, 0.4, 0.1, 'lowpass', 900, this.sfxBus);
+        tone(88, 0, 0.4, 'square', 0.05);
+        tone(95, 0.01, 0.3, 'sine', 0.08);
+        break;
+      case 'disarm':
+        tone(79, 0, 0.12, 'square', 0.06);
+        [76, 83, 88].forEach((n, i) => tone(n, 0.08 + i * 0.07, 0.4));
+        break;
+      case 'arm':
+        // Steel drawn from a rack.
+        this.noiseHit(t, 0.35, 0.25, 'highpass', 3000, this.sfxBus);
+        tone(84, 0.05, 0.5, 'triangle', 0.06);
+        tone(91, 0.08, 0.4, 'sine', 0.05);
         break;
       case 'revive':
         [60, 64, 67, 72, 76, 79].forEach((n, i) => tone(n, i * 0.06, 0.8, 'sine', 0.12));

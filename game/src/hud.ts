@@ -30,7 +30,8 @@ import {
 } from './sim/sim';
 import { Vec2 } from './sim/math';
 import { SENSE_COST, SeekKind, seekCost, senseMax, staminaMax } from './sim/skills';
-import { SHOP_COLOR, WorldView, escapeHtml } from './render/view';
+import { SHACK_COLOR, SHOP_COLOR, WorldView, escapeHtml } from './render/view';
+import { Weapon, weaponClass, weaponSpec, weaponWithArticle } from './sim/weapons';
 import { Friend, friendsByTag } from './friends';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -38,6 +39,7 @@ const hex = (c: number) => '#' + c.toString(16).padStart(6, '0');
 const TOTEM_COLORS: Record<TotemKind, string> = { devil: '#ff3b30', angel: '#ffd54a', revive: '#5ff0ff', survival: '#ff8a1f' };
 const KEEPUP_COLORS = { free: '#b388ff', rally: '#ff4fd8', rest: '#bbbbbb' };
 const SHOP = hex(SHOP_COLOR);
+const SHACK = hex(SHACK_COLOR);
 const TOTEM_NAMES: Record<TotemKind, string> = { devil: 'devil totem', angel: 'angel totem', revive: 'revival totem', survival: 'survival totem' };
 /** The choices on the totem finding screen, with their key. */
 const SEEK_CHOICES: { kind: SeekKind; key: string; label: string }[] = [
@@ -387,7 +389,7 @@ export class Hud {
       const left = fmt(q.until - sim.time);
       const foe = sim.duelFoe(me);
       const killer = sim.revengeFoe(me);
-      const attack = `<kbd>F</kbd>/click: ${me.item === 'bow' ? 'shoot' : 'swing'}`;
+      const attack = attackHint(me);
       this.status.innerHTML =
         q.kind === 'duel'
           ? `<b class="devil">Duel</b> with ${foe ? escapeHtml(foe.name) : 'nobody'} · ${left} · kill them for +${DUEL_STAKE} (they take it from you if they win) · <kbd>B</kbd>: sense them`
@@ -398,7 +400,7 @@ export class Hud {
             ` · ${this.groupText()} · everyone else gets +${SURVIVAL_BOUNTY} for killing one of you · ${attack}`
           : q.kind === 'devil'
           ? `<b class="devil">Devil quest</b> · ${left} · ${q.count} kill${q.count === 1 ? '' : 's'} · +${PRESTIGE_PER_KILL} a kill · ${attack}`
-          : `<b class="angel">Angel quest</b> · ${left} · ${q.count} devil${q.count === 1 ? '' : 's'} killed · +${PRESTIGE_PER_DEVIL} a devil (they wear horns) · ${attack}`;
+          : `<b class="angel">Angel quest</b> · ${left} · ${q.count} devil${q.count === 1 ? '' : 's'} killed or disarmed · +${PRESTIGE_PER_DEVIL} a devil (they wear horns) · ${attack}`;
     } else if (sg && range) {
       this.status.innerHTML =
         `<b class="shoot">Pigeon shoot</b> · ${fmt(sg.timeLeft)} · ${pigeonsLeft(sim, sg)} pigeons left` +
@@ -468,6 +470,7 @@ export class Hud {
           (parts.length ? 'Flower hunts: ' + parts.join(', ') + '. ' : 'New flower hunts are getting ready… ') +
           (shoots.length ? `<span class="shoot">Pigeon shoot</span>: ${shoots[0]}. ` : '') +
           (rally ? `<span class="keepup">Keep-up</span>: a rally is on ${this.where(rally.arena.center)}. ` : '') +
+          this.shackText() +
           'Hold <kbd>Tab</kbd> for the map.';
       }
     }
@@ -500,6 +503,8 @@ export class Hud {
       prompt = `Press <kbd>E</kbd> for the angel's quest: 60 seconds in which every devil you kill pays +${PRESTIGE_PER_DEVIL}`;
     else if (nearQuestTotem && !me.ghost && me.quest) prompt = 'Finish your quest first';
     else if (me.ghost) prompt = sim.shopAt(me) && !this.shopOpen() ? 'Press <kbd>E</kbd> to open the shop' : '';
+    else if (sim.shackAt(me) && !sim.servable(me) && !sim.canClaim(me) && !sim.rangeMarker(me))
+      prompt = this.shopOpen() ? '' : 'Press <kbd>E</kbd> to open the <span class="shack">weapon shack</span>';
     else if (sim.servable(me)) prompt = 'Press <kbd>E</kbd> for a ball, then <kbd>Space</kbd> to jump into it';
     else if (sim.canClaim(me)) prompt = 'Press <kbd>E</kbd> to start a flower hunt here';
     else if (sim.rangeMarker(me))
@@ -511,9 +516,11 @@ export class Hud {
       prompt = 'Hold <kbd>E</kbd> to pick';
     else {
       const threat = sim.players.find(
-        (o) => o !== me && !o.ghost && (o.item === 'sword' || o.item === 'bow') && dist(o.pos, me.pos) < 18 && sim.canSeePlayer(me, o),
+        (o) => o !== me && !o.ghost && weaponSpec(o.item) && dist(o.pos, me.pos) < 18 && sim.canSeePlayer(me, o),
       );
-      if (threat) prompt = `<span class="warn">Careful: ${escapeHtml(threat.name)} has a ${threat.item} nearby</span>`;
+      if (!me.item && !me.ghost && !me.quest)
+        prompt = `<span class="warn">Your weapon was knocked away: buy another at a <span class="shack">weapon shack</span>${this.nearestShackText()}, or get it back when you die</span>`;
+      else if (threat) prompt = `<span class="warn">Careful: ${escapeHtml(threat.name)} has ${weaponWithArticle(threat.item as Weapon)} nearby</span>`;
       else if (
         sim.hunts.some((h) => !h.game && dist(me.pos, h.arena.center) < CLAIM_RANGE + 4) ||
         sim.ranges.some((r) => dist(me.pos, r.arena.center) < CLAIM_RANGE + 4)
@@ -595,6 +602,31 @@ export class Hud {
       }
     }
     return best;
+  }
+
+  private nearestShack() {
+    let best;
+    let bestD = Infinity;
+    for (const s of this.sim.shacks) {
+      const d = dist(this.me.pos, s.pos);
+      if (d < bestD) {
+        bestD = d;
+        best = s;
+      }
+    }
+    return best;
+  }
+
+  private nearestShackText() {
+    const s = this.nearestShack();
+    return s ? ` (${Math.round(dist(this.me.pos, s.pos))} m ${compassDir(this.me.pos, s.pos)})` : '';
+  }
+
+  /** What you carry, and where to buy something else, for the status line when nothing else is going on. */
+  private shackText() {
+    const me = this.me;
+    const what = me.carried ? `You carry ${weaponWithArticle(me.carried)}` : 'You carry nothing';
+    return `${what}; <span class="shack">weapon shacks</span> (orange on your map) sell others${this.nearestShackText()}. `;
   }
 
   private nearestShop() {
@@ -807,6 +839,25 @@ export class Hud {
       ctx.stroke();
       ctx.globalAlpha = 1;
     }
+    // Weapon shacks, for the living only: an orange house.
+    if (!me.ghost) {
+      for (const shack of sim.shacks) {
+        const x = tx(shack.pos.x);
+        const z = tz(shack.pos.z);
+        ctx.fillStyle = SHACK;
+        ctx.strokeStyle = '#000';
+        ctx.lineWidth = k;
+        ctx.beginPath();
+        ctx.moveTo(x - 5 * k, z + 5 * k);
+        ctx.lineTo(x - 5 * k, z - 1 * k);
+        ctx.lineTo(x, z - 6 * k);
+        ctx.lineTo(x + 5 * k, z - 1 * k);
+        ctx.lineTo(x + 5 * k, z + 5 * k);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
+    }
     // Shops, for ghosts only: a violet square with a gold dot.
     if (me.ghost) {
       for (const shop of sim.shops) {
@@ -911,4 +962,12 @@ export class Hud {
       ctx.restore();
     }
   }
+}
+
+/** What F does with what you hold. */
+function attackHint(me: Player): string {
+  const cls = weaponClass(me.item);
+  if (!cls) return '<span class="warn">no weapon: buy one at a <span class="shack">weapon shack</span></span>';
+  if (cls === 'shield') return '<kbd>F</kbd>/click: raise the shield (hold to keep it up; push it into someone to take their weapon)';
+  return `<kbd>F</kbd>/click: ${cls === 'bow' ? 'shoot' : 'swing'}`;
 }
