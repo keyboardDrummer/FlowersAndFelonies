@@ -40,6 +40,7 @@ import {
 import { PLAYER_RADIUS } from './constants';
 import { Arena, World, insideArena } from './world';
 import { Outfit, Slot, Wardrobe, cosmetic, price, sanitizeWardrobe, withArticle } from './cosmetics';
+import { FREE_TRACK, track } from './tracks';
 
 export { PLAYER_RADIUS };
 export const PICK_RANGE = 1.6;
@@ -381,7 +382,7 @@ export interface Player {
   prestige: number;
   /** Coins to spend at the shops: one for every Prestige point earned. */
   coins: number;
-  /** Clothes and accessories bought, by id (see cosmetics.ts). */
+  /** Clothes, accessories and songs bought, by id (see cosmetics.ts and tracks.ts). */
   owned: string[];
   /** What is worn: at most one item per slot. Only for looks. */
   outfit: Outfit;
@@ -986,13 +987,13 @@ export class Sim {
 
   /** What an item costs this player now: dearer with every item they already own. */
   priceFor(p: Player, id: string): number {
-    const c = cosmetic(id);
+    const c = cosmetic(id) ?? (id === FREE_TRACK ? undefined : track(id));
     return c ? price(c, p.owned.length) : Infinity;
   }
 
   /** Whether the player can buy an item right now. */
   canBuy(p: Player, id: string): boolean {
-    return !!this.shopAt(p) && !!cosmetic(id) && !p.owned.includes(id) && p.coins >= this.priceFor(p, id);
+    return !!this.shopAt(p) && !p.owned.includes(id) && p.coins >= this.priceFor(p, id);
   }
 
   /** Pays Prestige, and as many coins with it. */
@@ -1313,12 +1314,16 @@ export class Sim {
 
   private buy(p: Player, id: string) {
     if (!this.canBuy(p, id)) return;
-    const c = cosmetic(id)!;
     const cost = this.priceFor(p, id);
     p.coins -= cost;
     p.owned.push(id);
-    p.outfit = { ...p.outfit, [c.slot]: id };
-    this.log('buy', `${p.name} bought ${withArticle(c)}`, 'good', [p.id], p.pos);
+    const c = cosmetic(id);
+    if (c) {
+      p.outfit = { ...p.outfit, [c.slot]: id };
+      this.log('buy', `${p.name} bought ${withArticle(c)}`, 'good', [p.id], p.pos);
+    } else {
+      this.log('buy', `${p.name} bought the song ${track(id)!.name}`, 'good', [p.id], p.pos);
+    }
   }
 
   /** Puts on an item you own, or takes it off if you already wear it. */

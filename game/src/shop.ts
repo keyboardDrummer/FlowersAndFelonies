@@ -2,6 +2,15 @@ import { COSMETICS, PRICE_OWNED_GROWTH, SLOTS, SLOT_LABEL, Slot } from './sim/co
 import { Player, Sim } from './sim/sim';
 import { HumanInput } from './input';
 import { itemThumbnails } from './render/cosmetics';
+import { FREE_TRACK, TRACKS, ownsTrack } from './sim/tracks';
+
+/** The radio the shop's music tab plays songs on. */
+export interface Radio {
+  readonly track: string;
+  setTrack(id: string): void;
+}
+
+type Tab = Slot | 'music';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const hex = (c: number) => '#' + c.toString(16).padStart(6, '0');
@@ -13,18 +22,20 @@ const hex = (c: number) => '#' + c.toString(16).padStart(6, '0');
 export class ShopPanel {
   private el = $('shop');
   private open = false;
-  private tab: Slot = 'hat';
+  private tab: Tab = 'hat';
   private html = '';
 
   constructor(
     private readonly sim: Sim,
     private readonly me: Player,
     private readonly input: HumanInput,
+    private readonly radio: Radio,
   ) {
     this.el.addEventListener('click', (e) => {
       const b = (e.target as HTMLElement).closest('button');
       if (!b || b.disabled) return;
-      if (b.dataset.tab) this.tab = b.dataset.tab as Slot;
+      if (b.dataset.tab) this.tab = b.dataset.tab as Tab;
+      if (b.dataset.play) this.radio.setTrack(b.dataset.play);
       if (b.dataset.buy) this.input.buy(b.dataset.buy);
       if (b.dataset.wear) this.input.wear(b.dataset.wear);
       this.render(true);
@@ -63,10 +74,11 @@ export class ShopPanel {
     const sim = this.sim;
     const thumbs = itemThumbnails(COSMETICS.map((c) => c.id));
     const items = COSMETICS.filter((c) => c.slot === this.tab);
-    const tabs = SLOTS.map(
-      (s) => `<button class="tab${s === this.tab ? ' on' : ''}" data-tab="${s}">${SLOT_LABEL[s]}${me.outfit[s] ? ' •' : ''}</button>`,
-    ).join('');
-    const cards = items
+    const tabs =
+      SLOTS.map(
+        (s) => `<button class="tab${s === this.tab ? ' on' : ''}" data-tab="${s}">${SLOT_LABEL[s]}${me.outfit[s] ? ' •' : ''}</button>`,
+      ).join('') + `<button class="tab${this.tab === 'music' ? ' on' : ''}" data-tab="music">♪ Music</button>`;
+    const cards = this.tab === 'music' ? this.songCards() : items
       .map((c) => {
         const owned = me.owned.includes(c.id);
         const worn = me.outfit[c.slot] === c.id;
@@ -81,11 +93,28 @@ export class ShopPanel {
       .join('');
     const html =
       `<div class="head"><h2>Ghost market</h2><div class="coins">◉ <b>${me.coins}</b> coins</div></div>` +
-      `<p class="small">Clothes and accessories are only for looks. Every Prestige point you earn pays a coin. Prices double with each ★, and every item you own makes the next one ${Math.round((PRICE_OWNED_GROWTH - 1) * 100)}% dearer. You own ${me.owned.length}.</p>` +
+      `<p class="small">Clothes, accessories and songs are only for fun. Every Prestige point you earn pays a coin. Prices double with each ★, and every item you own makes the next one ${Math.round((PRICE_OWNED_GROWTH - 1) * 100)}% dearer. You own ${me.owned.length}.</p>` +
       `<div class="tabs">${tabs}</div><div class="items">${cards}</div>` +
+      (this.tab === 'music' ? '<p class="small">Songs you own play on your radio: press <kbd>N</kbd> during play to switch the station. Only you hear your radio.</p>' : '') +
       '<p class="small">Press <kbd>E</kbd> or <kbd>Esc</kbd> to close the shop. Revival totems are cyan.</p>';
     if (!force && html === this.html) return;
     this.html = html;
     this.el.innerHTML = html;
+  }
+
+  /** The music tab: a record per song, to buy or to put on the radio. */
+  private songCards(): string {
+    const me = this.me;
+    return TRACKS.map((t) => {
+      const owned = ownsTrack(me.owned, t.id);
+      const playing = this.radio.track === t.id;
+      const cost = this.sim.priceFor(me, t.id);
+      const img = `<span class="record" style="--label:${hex(t.color)}"></span>`;
+      const action = owned
+        ? `<button data-play="${t.id}" class="${playing ? 'worn' : 'wear'}" ${playing ? 'disabled' : ''}>${playing ? '♪ Playing' : 'Play'}</button>`
+        : `<button data-buy="${t.id}" class="buy" ${me.coins < cost ? 'disabled' : ''}>◉ ${cost}</button>`;
+      const tier = t.id === FREE_TRACK ? 'free' : '★'.repeat(t.tier + 1);
+      return `<div class="item song${playing ? ' worn' : owned ? ' owned' : ''}">${img}<div class="name">${t.name}</div><div class="blurb">${t.blurb}</div><div class="tier">${tier}</div>${action}</div>`;
+    }).join('');
   }
 }

@@ -1,8 +1,10 @@
 /**
  * Generated music and sound effects with the Web Audio API: no audio files.
  *
- * The music is a gentle pastoral loop (C, G, Am, F) with a pad, bass and a plucked
- * melody built from short motifs. It has three moods:
+ * Each song (see sim/tracks.ts) is a style: a chord loop, a scale for melodies built
+ * from short motifs, instruments and drum patterns. The free one is a gentle
+ * pastoral loop (C, G, Am, F) with a pad, bass and a plucked melody. Every song has
+ * three moods:
  * - calm: nobody is hunting
  * - hunt: a flower hunt is running, so it speeds up and drums come in
  * - urgent: the last 15 seconds of your own hunt, with hi-hats on top
@@ -35,17 +37,201 @@ export type Sfx =
 
 const midi = (n: number) => 440 * Math.pow(2, (n - 69) / 12);
 
-// Chords as MIDI notes (pad voicing), with the bass root.
-const PROGRESSION = [
-  { root: 48, pad: [60, 64, 67] }, // C
-  { root: 43, pad: [59, 62, 67] }, // G
-  { root: 45, pad: [60, 64, 69] }, // Am
-  { root: 41, pad: [60, 65, 69] }, // F
-];
-// C major pentatonic over two octaves for the melody.
-const SCALE = [72, 74, 76, 79, 81, 84, 86, 88];
+/** How the melody is played. */
+type Lead = 'pluck' | 'bell' | 'chip' | 'flute' | 'accordion' | 'voice';
+/** How the chords are played: held pads, quick arpeggios, or short stabs. */
+type Chords = 'pad' | 'arp' | 'stab';
 
-const TEMPO: Record<Mood, number> = { calm: 84, hunt: 112, urgent: 126 };
+interface Drums {
+  kick: number[];
+  snare: number[];
+  /** 0: none, 1: every step, 2: every step and between. */
+  hats: 0 | 1 | 2;
+}
+
+/** Everything that makes one song sound like itself. */
+interface Style {
+  /** 8th-note steps per bar: 8 for 4/4, 6 for 3/4 or 6/8. */
+  steps: number;
+  /** Steps per beat, for the tempo: 2 in 4/4 and 3/4, 3 in 6/8. */
+  perBeat: number;
+  tempo: Record<Mood, number>;
+  /** Chords as MIDI notes, with the bass root. */
+  progression: { root: number; pad: number[] }[];
+  /** The melody's notes, low to high. */
+  scale: number[];
+  lead: Lead;
+  chords: Chords;
+  /** For stabs: the steps that get one. */
+  chordSteps?: number[];
+  bassSteps: number[];
+  bassWave: OscillatorType;
+  /** How long a bass note lasts, in beats. */
+  bassLen: number;
+  /** The chance a melody step is a rest, calm and otherwise. */
+  rest: [number, number];
+  /** Delay of every other step, as a share of a step: a lilt. */
+  swing: number;
+  drums: Record<Mood, Drums>;
+  /** In calm, the kick plays only on every this many bars. */
+  calmKickEvery?: number;
+}
+
+const C = { root: 48, pad: [60, 64, 67] };
+const G = { root: 43, pad: [59, 62, 67] };
+const Am = { root: 45, pad: [60, 64, 69] };
+const F = { root: 41, pad: [60, 65, 69] };
+
+const STYLES: Record<string, Style> = {
+  // The original: C, G, Am, F with a pad, bass and a plucked melody.
+  meadow: {
+    steps: 8,
+    perBeat: 2,
+    tempo: { calm: 84, hunt: 112, urgent: 126 },
+    progression: [C, G, Am, F],
+    scale: [72, 74, 76, 79, 81, 84, 86, 88],
+    lead: 'pluck',
+    chords: 'pad',
+    bassSteps: [0, 4],
+    bassWave: 'sine',
+    bassLen: 1.6,
+    rest: [0.45, 0.25],
+    swing: 0,
+    calmKickEvery: 2,
+    drums: {
+      calm: { kick: [0], snare: [], hats: 0 },
+      hunt: { kick: [0, 4], snare: [2, 6], hats: 1 },
+      urgent: { kick: [0, 4, 6], snare: [2, 6], hats: 2 },
+    },
+  },
+  // Oom-pah-pah in A minor, with a music box on top.
+  'moonlit-waltz': {
+    steps: 6,
+    perBeat: 2,
+    tempo: { calm: 100, hunt: 132, urgent: 150 },
+    progression: [
+      { root: 45, pad: [60, 64, 69] }, // Am
+      { root: 50, pad: [62, 65, 69] }, // Dm
+      { root: 40, pad: [59, 64, 68] }, // E
+      { root: 45, pad: [60, 64, 69] }, // Am
+      { root: 41, pad: [60, 65, 69] }, // F
+      { root: 50, pad: [62, 65, 69] }, // Dm
+      { root: 40, pad: [59, 62, 68] }, // E7
+      { root: 45, pad: [60, 64, 69] }, // Am
+    ],
+    scale: [69, 71, 72, 74, 76, 77, 80, 81, 83, 84],
+    lead: 'bell',
+    chords: 'stab',
+    chordSteps: [2, 4],
+    bassSteps: [0],
+    bassWave: 'triangle',
+    bassLen: 1.4,
+    rest: [0.4, 0.2],
+    swing: 0,
+    drums: {
+      calm: { kick: [], snare: [], hats: 0 },
+      hunt: { kick: [0], snare: [2, 4], hats: 0 },
+      urgent: { kick: [0, 3], snare: [2, 4], hats: 1 },
+    },
+  },
+  // A jig in D minor, six-eight, with an accordion.
+  'sea-shanty': {
+    steps: 6,
+    perBeat: 3,
+    tempo: { calm: 76, hunt: 96, urgent: 108 },
+    progression: [
+      { root: 50, pad: [62, 65, 69] }, // Dm
+      { root: 48, pad: [60, 64, 67] }, // C
+      { root: 50, pad: [62, 65, 69] }, // Dm
+      { root: 45, pad: [61, 64, 69] }, // A
+    ],
+    scale: [62, 64, 65, 67, 69, 72, 74, 76, 77],
+    lead: 'accordion',
+    chords: 'stab',
+    chordSteps: [1, 2, 4, 5],
+    bassSteps: [0, 3],
+    bassWave: 'triangle',
+    bassLen: 1,
+    rest: [0.3, 0.15],
+    swing: 0,
+    drums: {
+      calm: { kick: [0], snare: [], hats: 0 },
+      hunt: { kick: [0, 3], snare: [3], hats: 1 },
+      urgent: { kick: [0, 2, 3, 5], snare: [3], hats: 2 },
+    },
+  },
+  // Chiptune: square waves, fast arpeggios and a busy beat.
+  'pixel-march': {
+    steps: 8,
+    perBeat: 2,
+    tempo: { calm: 108, hunt: 132, urgent: 150 },
+    progression: [C, Am, F, G],
+    scale: [72, 74, 76, 79, 81, 84, 86, 88, 91],
+    lead: 'chip',
+    chords: 'arp',
+    bassSteps: [0, 2, 4, 6],
+    bassWave: 'square',
+    bassLen: 0.8,
+    rest: [0.3, 0.15],
+    swing: 0,
+    drums: {
+      calm: { kick: [0, 4], snare: [], hats: 0 },
+      hunt: { kick: [0, 3, 4], snare: [2, 6], hats: 1 },
+      urgent: { kick: [0, 3, 4, 7], snare: [2, 6], hats: 2 },
+    },
+  },
+  // Seventh chords, a swinging bass and a soft flute.
+  'lazy-bossa': {
+    steps: 8,
+    perBeat: 2,
+    tempo: { calm: 92, hunt: 116, urgent: 128 },
+    progression: [
+      { root: 48, pad: [59, 64, 67] }, // Cmaj7
+      { root: 45, pad: [60, 64, 67] }, // Am7
+      { root: 50, pad: [60, 65, 69] }, // Dm7
+      { root: 43, pad: [59, 65, 67] }, // G7
+    ],
+    scale: [71, 72, 74, 76, 79, 81, 83, 84, 86],
+    lead: 'flute',
+    chords: 'stab',
+    chordSteps: [0, 3, 6],
+    bassSteps: [0, 3, 4, 7],
+    bassWave: 'sine',
+    bassLen: 0.8,
+    rest: [0.5, 0.3],
+    swing: 0.3,
+    drums: {
+      calm: { kick: [0, 3], snare: [], hats: 1 },
+      hunt: { kick: [0, 3, 4, 7], snare: [2, 5], hats: 1 },
+      urgent: { kick: [0, 3, 4, 7], snare: [2, 5, 6], hats: 2 },
+    },
+  },
+  // Slow and airy in E minor: long pads and a wordless, wavering voice.
+  'ghost-choir': {
+    steps: 8,
+    perBeat: 2,
+    tempo: { calm: 66, hunt: 92, urgent: 108 },
+    progression: [
+      { root: 40, pad: [59, 64, 67] }, // Em
+      { root: 36, pad: [60, 64, 67] }, // C
+      { root: 45, pad: [60, 64, 69] }, // Am
+      { root: 47, pad: [59, 63, 66] }, // B
+    ],
+    scale: [64, 66, 67, 71, 72, 74, 76, 79],
+    lead: 'voice',
+    chords: 'pad',
+    bassSteps: [0],
+    bassWave: 'sine',
+    bassLen: 3.5,
+    rest: [0.6, 0.4],
+    swing: 0,
+    drums: {
+      calm: { kick: [], snare: [], hats: 0 },
+      hunt: { kick: [0, 4], snare: [6], hats: 0 },
+      urgent: { kick: [0, 4, 6], snare: [2, 6], hats: 1 },
+    },
+  },
+};
 
 export class Music {
   private ctx: AudioContext | null = null;
@@ -61,12 +247,16 @@ export class Music {
   mood: Mood = 'calm';
   private _muted = false;
   private _volume = 0.7;
+  private _track = 'meadow';
+  private style: Style = STYLES.meadow;
 
   constructor() {
     try {
       this._muted = localStorage.getItem('flowerhunt.muted') === '1';
       const v = localStorage.getItem('flowerhunt.volume');
       if (v !== null) this._volume = Math.min(1, Math.max(0, Number(v)));
+      const t = localStorage.getItem('flowerhunt.track');
+      if (t && STYLES[t]) this.setTrack(t, false);
     } catch {
       /* storage may be unavailable */
     }
@@ -77,6 +267,27 @@ export class Music {
   }
   get volume() {
     return this._volume;
+  }
+  /** The song on the radio, by id (see sim/tracks.ts). */
+  get track() {
+    return this._track;
+  }
+
+  /** Changes the song; it starts from the top at once. Remembered for next time. */
+  setTrack(id: string, remember = true) {
+    const style = STYLES[id];
+    if (!style || id === this._track) return;
+    this._track = id;
+    this.style = style;
+    this.step = 0;
+    this.motifBar = -1;
+    if (this.ctx) this.nextStepTime = Math.max(this.nextStepTime, this.ctx.currentTime + 0.05);
+    if (!remember) return;
+    try {
+      localStorage.setItem('flowerhunt.track', id);
+    } catch {
+      /* ignore */
+    }
   }
 
   /** Must be called from a user gesture (a click or key press). */
@@ -143,72 +354,118 @@ export class Music {
 
   // ---- music scheduling ----------------------------------------------------
 
+  /** Seconds per beat in the current song and mood. */
+  private get beat() {
+    return 60 / this.style.tempo[this.mood];
+  }
+
   private schedule() {
     const ctx = this.ctx;
     if (!ctx) return;
     while (this.nextStepTime < ctx.currentTime + 0.12) {
-      this.playStep(this.step, this.nextStepTime);
-      const eighth = 60 / TEMPO[this.mood] / 2;
-      this.nextStepTime += eighth;
+      const stepLen = this.beat / this.style.perBeat;
+      const lilt = this.step % 2 === 1 ? this.style.swing * stepLen : 0;
+      this.playStep(this.step, this.nextStepTime + lilt);
+      this.nextStepTime += stepLen;
       this.step++;
     }
   }
 
   private playStep(step: number, t: number) {
-    const bar = Math.floor(step / 8);
-    const inBar = step % 8;
-    const chord = PROGRESSION[bar % PROGRESSION.length];
-    const beat = 60 / TEMPO[this.mood];
+    const s = this.style;
+    const bar = Math.floor(step / s.steps);
+    const inBar = step % s.steps;
+    const chord = s.progression[bar % s.progression.length];
+    const beat = this.beat;
+    const stepLen = beat / s.perBeat;
+    const barLen = stepLen * s.steps;
 
     if (inBar === 0) {
-      // Pad holds the whole bar.
-      for (const n of chord.pad) this.pad(midi(n), t, beat * 4);
       // A new motif every two bars; the second bar repeats it shifted to the chord.
       if (bar % 2 === 0 && bar !== this.motifBar) {
         this.motifBar = bar;
         this.motif = this.makeMotif();
       }
     }
-    // Bass on beats 1 and 3 (and an 8th pickup when hunting).
-    if (inBar === 0 || inBar === 4) this.bass(midi(chord.root), t, beat * 1.6);
-    if (this.mood !== 'calm' && inBar === 7) this.bass(midi(chord.root + 7), t, beat * 0.4);
+
+    // Chords.
+    if (s.chords === 'pad' && inBar === 0) {
+      for (const n of chord.pad) this.pad(midi(n), t, barLen);
+    } else if (s.chords === 'stab' && s.chordSteps!.includes(inBar)) {
+      for (const n of chord.pad) this.stab(midi(n), t, stepLen * 0.9);
+    } else if (s.chords === 'arp') {
+      // Up and down the chord in 16ths.
+      const notes = [...chord.pad, chord.pad[0] + 12];
+      for (let k = 0; k < 2; k++) {
+        const i = (inBar * 2 + k) % 6;
+        const n = notes[i < 4 ? i : 6 - i];
+        this.chip(midi(n), t + k * stepLen / 2, stepLen * 0.4, 0.025);
+      }
+    }
+
+    // Bass, with a pickup to the fifth at the end of the bar when things get going.
+    if (s.bassSteps.includes(inBar)) {
+      const fifth = s.bassSteps.length > 2 && s.bassSteps.indexOf(inBar) % 2 === 1;
+      this.bass(midi(chord.root + (fifth ? 7 : 0)), t, beat * s.bassLen, s.bassWave);
+    }
+    if (this.mood !== 'calm' && inBar === s.steps - 1 && !s.bassSteps.includes(inBar)) {
+      this.bass(midi(chord.root + 7), t, beat * 0.4, s.bassWave);
+    }
 
     // Melody.
     const note = this.motif[inBar];
     if (note !== null && note !== undefined) {
       const shift = bar % 2 === 1 ? (bar % 4 === 1 ? -1 : 1) : 0;
-      const idx = Math.max(0, Math.min(SCALE.length - 1, note + shift));
-      this.pluck(midi(SCALE[idx]), t, beat * 0.9);
+      const idx = Math.max(0, Math.min(s.scale.length - 1, note + shift));
+      this.lead(s.lead, midi(s.scale[idx]), t, beat * 0.9);
     }
 
     // Drums.
-    if (this.mood !== 'calm') {
-      if (inBar === 0 || inBar === 4 || (this.mood === 'urgent' && inBar === 6)) this.kick(t);
-      if (inBar === 2 || inBar === 6) this.snare(t);
-    } else if (inBar === 0 && bar % 2 === 0) {
-      this.kick(t, 0.35);
+    const d = s.drums[this.mood];
+    if (d.kick.includes(inBar)) {
+      const every = this.mood === 'calm' ? (s.calmKickEvery ?? 1) : 1;
+      if (bar % every === 0) this.kick(t, this.mood === 'calm' ? 0.35 : 0.6);
     }
-    if (this.mood === 'urgent') {
+    if (d.snare.includes(inBar)) this.snare(t);
+    if (d.hats === 2) {
       this.hat(t, 0.5);
-      this.hat(t + beat / 4, 0.3);
-    } else if (this.mood === 'hunt') {
+      this.hat(t + stepLen / 2, 0.3);
+    } else if (d.hats === 1) {
       this.hat(t, inBar % 2 === 0 ? 0.25 : 0.4);
     }
   }
 
   private makeMotif(): (number | null)[] {
-    const restChance = this.mood === 'calm' ? 0.45 : 0.25;
+    const s = this.style;
+    const restChance = this.mood === 'calm' ? s.rest[0] : s.rest[1];
     const out: (number | null)[] = [];
-    let pos = Math.floor(Math.random() * 4) + 1;
-    for (let i = 0; i < 8; i++) {
+    let pos = Math.floor(Math.random() * Math.min(4, s.scale.length - 1)) + 1;
+    for (let i = 0; i < s.steps; i++) {
       if (i > 0 && Math.random() < restChance) {
         out.push(null);
         continue;
       }
-      pos = Math.max(0, Math.min(SCALE.length - 1, pos + [-2, -1, -1, 0, 1, 1, 2][Math.floor(Math.random() * 7)]));
+      pos = Math.max(0, Math.min(s.scale.length - 1, pos + [-2, -1, -1, 0, 1, 1, 2][Math.floor(Math.random() * 7)]));
       out.push(pos);
     }
     return out;
+  }
+
+  private lead(kind: Lead, freq: number, t: number, dur: number) {
+    switch (kind) {
+      case 'pluck':
+        return this.pluck(freq, t, dur);
+      case 'bell':
+        return this.bell(freq, t, dur);
+      case 'chip':
+        return this.chip(freq, t, dur * 0.6, 0.05);
+      case 'flute':
+        return this.flute(freq, t, dur);
+      case 'accordion':
+        return this.accordion(freq, t, dur * 0.8);
+      case 'voice':
+        return this.voice(freq, t, dur * 1.6);
+    }
   }
 
   // ---- instruments ---------------------------------------------------------
@@ -244,9 +501,9 @@ export class Music {
     o2.detune.value = 6;
   }
 
-  private bass(freq: number, t: number, dur: number) {
-    const g = this.env(t, 0.01, 0.22, dur, this.musicBus);
-    this.osc('sine', freq, t, dur, g);
+  private bass(freq: number, t: number, dur: number, wave: OscillatorType = 'sine') {
+    const g = this.env(t, 0.01, wave === 'square' ? 0.08 : 0.22, dur, this.musicBus);
+    this.osc(wave, freq, t, dur, g);
     const g2 = this.env(t, 0.01, 0.05, dur * 0.4, this.musicBus);
     this.osc('triangle', freq * 2, t, dur * 0.4, g2);
   }
@@ -261,6 +518,88 @@ export class Music {
     lp.connect(g);
     this.osc('triangle', freq, t, dur, lp);
     this.osc('square', freq * 2, t, dur * 0.3, this.env(t, 0.005, 0.015, dur * 0.3, this.musicBus));
+  }
+
+  /** A short, soft chord note: an off-beat strum or an organ stab. */
+  private stab(freq: number, t: number, dur: number) {
+    const ctx = this.ctx!;
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = 1800;
+    lp.connect(this.env(t, 0.01, 0.04, dur, this.musicBus));
+    this.osc('triangle', freq, t, dur, lp);
+    this.osc('sawtooth', freq, t, dur, this.env(t, 0.01, 0.008, dur, lp));
+  }
+
+  /** A music-box bell: a sine with a bright, quickly fading overtone. */
+  private bell(freq: number, t: number, dur: number) {
+    this.osc('sine', freq, t, dur * 1.5, this.env(t, 0.003, 0.11, dur * 1.5, this.musicBus));
+    this.osc('sine', freq * 3.01, t, dur * 0.4, this.env(t, 0.002, 0.03, dur * 0.4, this.musicBus));
+    this.osc('sine', freq * 5.4, t, dur * 0.15, this.env(t, 0.002, 0.012, dur * 0.15, this.musicBus));
+  }
+
+  /** A square-wave beep, as on an old console. */
+  private chip(freq: number, t: number, dur: number, level: number) {
+    const g = this.ctx!.createGain();
+    g.gain.setValueAtTime(level, t);
+    g.gain.setValueAtTime(level, t + dur * 0.7);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    g.connect(this.musicBus);
+    this.osc('square', freq, t, dur, g);
+  }
+
+  /** A breathy flute with a slow vibrato. */
+  private flute(freq: number, t: number, dur: number) {
+    const ctx = this.ctx!;
+    const g = this.env(t, 0.06, 0.1, dur, this.musicBus);
+    const o = this.osc('sine', freq, t, dur, g);
+    const lfo = ctx.createOscillator();
+    lfo.frequency.value = 5;
+    const lg = ctx.createGain();
+    lg.gain.value = freq * 0.006;
+    lfo.connect(lg).connect(o.frequency);
+    lfo.start(t);
+    lfo.stop(t + dur + 0.05);
+    this.noiseHit(t, 0.015, dur * 0.5, 'bandpass', freq * 2, this.musicBus);
+  }
+
+  /** An accordion: two slightly detuned reeds through a filter. */
+  private accordion(freq: number, t: number, dur: number) {
+    const ctx = this.ctx!;
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = 2400;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.05, t + 0.03);
+    g.gain.setValueAtTime(0.05, t + dur * 0.8);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    g.connect(this.musicBus);
+    lp.connect(g);
+    this.osc('sawtooth', freq, t, dur, lp);
+    this.osc('sawtooth', freq, t, dur, lp).detune.value = 12;
+  }
+
+  /** A wordless "ooh": a soft voice through a vowel formant, wavering. */
+  private voice(freq: number, t: number, dur: number) {
+    const ctx = this.ctx!;
+    const f = ctx.createBiquadFilter();
+    f.type = 'bandpass';
+    f.frequency.value = 600;
+    f.Q.value = 3;
+    const g = this.env(t, dur * 0.3, 0.16, dur * 0.7, this.musicBus);
+    f.connect(g);
+    for (const det of [-8, 8]) {
+      const o = this.osc('sawtooth', freq, t, dur, f);
+      o.detune.value = det;
+      const lfo = ctx.createOscillator();
+      lfo.frequency.value = 4.5 + det / 20;
+      const lg = ctx.createGain();
+      lg.gain.value = 12;
+      lfo.connect(lg).connect(o.detune);
+      lfo.start(t);
+      lfo.stop(t + dur + 0.05);
+    }
   }
 
   private kick(t: number, level = 0.6) {
@@ -515,3 +854,6 @@ export class Music {
     this.noiseHit(t, 0.12, dur * 0.6, 'bandpass', 1500, this.sfxBus);
   }
 }
+
+/** The songs this file can play, by id. Every track in sim/tracks.ts needs one. */
+export const MUSIC_STYLES = Object.keys(STYLES);
