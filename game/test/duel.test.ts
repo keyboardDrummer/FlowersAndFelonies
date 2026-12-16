@@ -156,7 +156,7 @@ describe('duels', () => {
     expect(b.prestige).toBe(500 - DUEL_STAKE);
     expect([a.coins, b.coins]).toEqual(coins);
     expect(a.quest).toBeNull();
-    expect(a.item).toBe(a.weapon); // back to their own weapon
+    expect(a.item).toBe(a.carried); // back to what they carried before
   });
 
   it('a kill by someone else ends the duel and nobody pays', () => {
@@ -168,7 +168,7 @@ describe('duels', () => {
     cutDown(sim, c, b);
     expect(b.ghost).toBe(true);
     expect(a.quest).toBeNull();
-    expect(a.item).toBe(a.weapon);
+    expect(a.item).toBe(a.carried);
     expect(a.prestige).toBe(0);
     expect(b.prestige).toBe(0);
   });

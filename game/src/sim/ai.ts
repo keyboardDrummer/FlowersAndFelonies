@@ -95,7 +95,7 @@ export interface Gang {
 const DUEL_SIGHT = 60;
 /** A bot goes looking where it last saw or sensed its opponent, for this long. */
 const DUEL_TRAIL_SECONDS = 25;
-/** How keen a living bot is to buy a weapon at a shack, rolled once per life (a disarmed bot always is, if it can pay). */
+/** How keen an armed bot is to buy a better weapon at a shack, rolled once per life (an unarmed bot always is, once it can pay). */
 const ARM_WISH: Record<Role, number> = { fighter: 0.6, guardian: 0.45, builder: 0.15 };
 /** What each role likes to buy. */
 const ARM_LIKES: Record<Role, Weapon[]> = {
@@ -442,7 +442,7 @@ export class BotBrain {
     }
     // A bot that lost its weapon to a shield, or fancies a better one, walks to a weapon shack.
     if (this.wantsWeapon()) return 'arm';
-    // Everyone carries a weapon: the quest says what to do with it.
+    // The quest says what to do with the weapon (an unarmed bot on a quest re-arms above, if it can pay).
     const q = p.quest?.kind;
     if (q === 'survival') return 'survive';
     if (this.gang && (!q || q === 'devil')) return 'gang';
@@ -566,6 +566,7 @@ export class BotBrain {
         const at = this.totemPos(t);
         if (!at) continue;
         let k = pref[t.kind];
+        if ((t.kind === 'devil' || t.kind === 'angel') && !p.carried) continue; // a killing quest needs a weapon
         if (t.kind === 'angel' && !devils) k *= 0.6; // no devils to hunt yet
         let cost = (dist(p.pos, at) + 5) / k;
         if (t.kind === 'survival') {
@@ -1139,7 +1140,7 @@ export class BotBrain {
   }
 
   /**
-   * Whether to go to a weapon shack now. A disarmed bot goes to buy anything it can pay for;
+   * Whether to go to a weapon shack now. An unarmed bot (everyone starts so) goes to buy anything it can pay for;
    * otherwise, once per life, a bot with no quest and coins to spare may go for a weapon it likes
    * if a shack is not far.
    */
@@ -1159,19 +1160,29 @@ export class BotBrain {
       }
       return true;
     }
-    const disarmed = p.carried === null;
+    // Unarmed (everyone starts so), or on a quest to kill with only a shield, which cannot: it needs a weapon.
+    const killing = p.quest?.kind === 'devil' || p.quest?.kind === 'angel' || p.quest?.kind === 'revenge';
+    const disarmed = p.carried === null || (p.carried === 'shield' && killing);
     if (!disarmed && p.quest) return false;
+    // On its way to join a survival gathering: join first (the group needs it there in time), buy later.
+    if (!p.quest && this.goal?.kind === 'totem' && this.goal.totem.kind === 'survival') return false;
     const key = this.armKey();
     if (this.armRoll?.key !== key) this.armRoll = { key, wants: disarmed || this.rng.next() < ARM_WISH[this.personality.role] };
-    if (!this.armRoll.wants) return false;
+    if (!this.armRoll.wants && !disarmed) return false;
     const shack = sim.shacks.reduce<WeaponShack | undefined>((a, s) => (!a || dist(p.pos, s.pos) < dist(p.pos, a.pos) ? s : a), undefined);
-    if (!shack || (!disarmed && dist(p.pos, shack.pos) > ARM_DETOUR)) return false;
-    const likes = ARM_LIKES[this.personality.role].filter((w) => w !== p.carried && weaponSpec(w)!.price * (disarmed ? 1 : ARM_RESERVE) <= p.coins);
+    if (!shack) return false;
+    // Armed, it detours only a little for a better weapon. Unarmed with nothing to kill for, it goes a bit
+    // further, and otherwise keeps playing until a shack is nearer. With a quest to kill for, it goes however far.
+    const reach = !disarmed ? ARM_DETOUR : killing ? Infinity : ARM_DETOUR * 2;
+    if (dist(p.pos, shack.pos) > reach) return false;
+    const useful = (w: Weapon) => w !== p.carried && !(killing && w === 'shield');
+    const likes = ARM_LIKES[this.personality.role].filter((w) => useful(w) && weaponSpec(w)!.price * (disarmed ? 1 : ARM_RESERVE) <= p.coins);
     // Disarmed and none it likes within reach: the cheapest it can pay for.
-    const cheapest = disarmed ? WEAPONS.filter((w) => w.price <= p.coins).sort((a, b) => a.price - b.price)[0]?.id : undefined;
+    const cheapest = disarmed ? WEAPONS.filter((w) => useful(w.id) && w.price <= p.coins).sort((a, b) => a.price - b.price)[0]?.id : undefined;
     const item = likes.length ? this.rng.pick(likes) : cheapest;
     if (!item) {
-      this.armRoll.wants = false;
+      // Unarmed, it keeps checking: it goes as soon as it has the coins. Otherwise not again this life.
+      if (!disarmed) this.armRoll.wants = false;
       return false;
     }
     this.armTarget = { shack, item, until: sim.time + ARM_PATIENCE + dist(p.pos, shack.pos) / WALK_SPEED };

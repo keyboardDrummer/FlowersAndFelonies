@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { AIDirector } from '../src/sim/ai';
 import { Rng } from '../src/sim/math';
 import { PUBLIC_PLAYERS, balanceBots, populate, worldOptionsFor } from '../src/sim/roster';
-import { Sim, SimCounters } from '../src/sim/sim';
+import { PlayerInput, Sim, SimCounters, emptyInput } from '../src/sim/sim';
 import { World } from '../src/sim/world';
-import { BUILD_ID, Guest, SessionMeta, Snapshot, publicPeerId, wireState } from '../src/net';
+import { BUILD_ID, Guest, InputPump, SessionMeta, Snapshot, publicPeerId, wireState } from '../src/net';
 import { Reassembler, frameBytes, frames } from '../src/wire';
 import { WireState, diff, patch, toWire } from '../src/sync';
 import { Candidate, hostScore, succession } from '../src/quality';
@@ -34,6 +34,19 @@ function transmit(msg: unknown) {
   for (const f of frames(msg)) out = asm.push(f instanceof Uint8Array ? f.slice().buffer : f) ?? out;
   return out;
 }
+
+describe('input pump', () => {
+  it('keeps one-shot clicks (buying clothes or a weapon) made between two sends', () => {
+    const sent: PlayerInput[] = [];
+    const pump = new InputPump((i) => sent.push(i));
+    pump.push(emptyInput(), 1 / 60); // sent at once
+    pump.push({ ...emptyInput(), arm: 'spear', buy: 'hat' }, 1 / 60); // waits for the next send
+    pump.push(emptyInput(), 1 / 60);
+    pump.push(emptyInput(), 1 / 60);
+    expect(sent.some((i) => i.arm === 'spear')).toBe(true);
+    expect(sent.some((i) => i.buy === 'hat')).toBe(true);
+  });
+});
 
 describe('wire framing', () => {
   it('splits big messages into pieces under 16 kB and puts them back together', () => {

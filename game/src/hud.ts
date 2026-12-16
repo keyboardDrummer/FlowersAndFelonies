@@ -295,7 +295,7 @@ export class Hud {
       this.stealth.innerHTML = this.stealthHtml = stealth;
       this.stealth.style.display = stealth ? 'block' : 'none';
     }
-    const coins = `<span class="coin">◉</span> <b>${me.coins}</b> coins <small>· spend them at the shops when you are a ghost</small>`;
+    const coins = `<span class="coin">◉</span> <b>${me.coins}</b> coins <small>· weapons at the weapon shacks; clothes and songs at the shops as a ghost</small>`;
     if (coins !== this.coinsHtml) this.coins.innerHTML = this.coinsHtml = coins;
 
     // Compass arrows toward a sensed flower and toward the totem the finding spell leads to.

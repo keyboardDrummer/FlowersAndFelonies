@@ -93,7 +93,7 @@ describe('pigeon shoot', () => {
       expect(pg.state).toBe('perched');
       expect(pg.y).toBeGreaterThan(sim.world.groundAt(pg.pos) + 2.5); // up in a tree crown
     }
-    expect(b.item).toBe(b.weapon);
+    expect(b.item).toBe(b.carried);
     b.input = { ...emptyInput(), interact: true };
     sim.step(DT);
     expect(b.item).toBe('catapult');
@@ -171,9 +171,9 @@ describe('pigeon shoot', () => {
     expect(b.item).toBe('catapult');
     b.pos = v(r.arena.center.x + r.arena.radius + 20, r.arena.center.z);
     sim.step(DT);
-    expect(b.item).toBe(b.weapon); // the catapult went back: their own weapon again
+    expect(b.item).toBe(b.carried); // the catapult went back: what they carry again
     sim.endShoot(r, 'time');
-    expect(a.item).toBe(a.weapon);
+    expect(a.item).toBe(a.carried);
     expect(sim.pigeons).toHaveLength(0);
     const res = sim.results.at(-1)!;
     expect(res.sport).toBe('pigeons');

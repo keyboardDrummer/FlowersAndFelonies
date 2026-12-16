@@ -1,8 +1,8 @@
 /**
- * Weapons, and the weapon shacks that sell them. Everyone starts with a sword or a
- * bow of their own. At a weapon shack a living player can buy something else for
- * coins: it takes the place of what they carry (you carry one thing at a time) and
- * stays until they die. Coming back to life, they have their own sword or bow again.
+ * Weapons, and the weapon shacks that sell them. Nobody starts with a weapon: at a
+ * weapon shack a living player buys one for coins. It takes the place of what they
+ * carry (you carry one thing at a time) and stays until they die. Coming back to
+ * life, they have nothing again.
  */
 
 /** Everything a player can carry and fight with. */

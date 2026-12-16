@@ -25,9 +25,10 @@ const DT = 1 / 30;
 
 function setup() {
   const sim = new Sim(world, 5);
-  const a = sim.addPlayer({ name: 'Ann', color: 0, skills: build, isHuman: true, weapon: 'sword' });
-  const b = sim.addPlayer({ name: 'Bea', color: 0, skills: build, isHuman: true, weapon: 'sword', pos: add(a.pos, v(0, 100)) });
-  const c = sim.addPlayer({ name: 'Cy', color: 0, skills: build, isHuman: true, weapon: 'sword', pos: add(a.pos, v(100, 0)) });
+  const a = sim.addPlayer({ name: 'Ann', color: 0, skills: build, isHuman: true });
+  const b = sim.addPlayer({ name: 'Bea', color: 0, skills: build, isHuman: true, pos: add(a.pos, v(0, 100)) });
+  const c = sim.addPlayer({ name: 'Cy', color: 0, skills: build, isHuman: true, pos: add(a.pos, v(100, 0)) });
+  for (const p of [a, b, c]) p.carried = p.item = 'sword'; // as if bought at a weapon shack
   return { sim, a, b, c };
 }
 
@@ -85,7 +86,7 @@ describe('revenge', () => {
     const { sim, a, b } = setup();
     const t = swearRevenge(sim, a, b);
     expect(a.ghost).toBe(false);
-    expect(a.item).toBe(a.weapon);
+    expect(a.item).toBeNull(); // the weapon was lost: revenge starts empty-handed
     expect(a.quest?.kind).toBe('revenge');
     expect(sim.revengeFoe(a)).toBe(b);
     expect(a.quest!.until - sim.time).toBeCloseTo(REVENGE_SECONDS, 0);
@@ -118,6 +119,7 @@ describe('revenge', () => {
   it('killing the killer pays the big reward, and they get no revenge for it', () => {
     const { sim, a, b } = setup();
     swearRevenge(sim, a, b);
+    a.carried = a.item = 'sword'; // bought again after coming back
     wait(sim, 3.1); // safe for a moment after coming back
     cutDown(sim, a, b);
     expect(b.ghost).toBe(true);
@@ -132,6 +134,7 @@ describe('revenge', () => {
   it('on a revenge, killing anyone else pays nothing and the revenge goes on', () => {
     const { sim, a, b, c } = setup();
     swearRevenge(sim, a, b);
+    a.carried = a.item = 'sword'; // bought again after coming back
     wait(sim, 3.1);
     cutDown(sim, a, c);
     expect(c.ghost).toBe(true);
@@ -235,7 +238,8 @@ describe('revenge', () => {
     const snap = makeSnapshot(sim);
     const ghost = snap.players.find((p) => p.id === a.id)!;
     expect(ghost.revengeOn).toBe(b.id);
-    expect(ghost.weapon).toBe('sword');
+    expect(ghost.carried).toBeNull();
+    expect(snap.players.find((p) => p.id === b.id)!.carried).toBe('sword');
   });
 });
 
