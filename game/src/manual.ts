@@ -269,9 +269,11 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
       Totems are not on your map until you have found one: you notice it when you get close enough (see <i>Sight</i>),
       or use the totem finding spell (<kbd>T</kbd>).</p>
       <h4>${dot('devil')}Devil quest: hunt players</h4>
-      <p>Hold <kbd>E</kbd> at a red devil totem: every kill pays <b>+${PRESTIGE_PER_KILL}</b> while the quest runs. Devils wear little red horns.</p>
+      <p>Hold <kbd>E</kbd> at a red devil totem: every kill pays <b>+${PRESTIGE_PER_KILL}</b> while the quest runs. Devils wear little red horns.
+        Empty-handed, the totem gives you a weapon (any but the shield).</p>
       <h4>${dot('angel')}Angel quest: hunt the devils</h4>
-      <p>Hold <kbd>E</kbd> at a gold angel totem: every devil you kill, or disarm with a shield, pays <b>+${PRESTIGE_PER_DEVIL}</b> while the quest runs. Angels wear a halo.</p>
+      <p>Hold <kbd>E</kbd> at a gold angel totem: every devil you kill, or disarm with a shield, pays <b>+${PRESTIGE_PER_DEVIL}</b> while the quest runs. Angels wear a halo.
+        Empty-handed, the totem gives you a shield.</p>
       <h4>${dot('survival')}Survival: stay alive together</h4>
       <p>Hold <kbd>E</kbd> at an orange survival totem to call for a survival. Everyone sees the ring around the totem, and the call is
       heard some way off. When ${SURVIVAL_GATHER_SECONDS} s are up, everyone alive within ${SURVIVAL_RANGE} m of the totem who has no quest is in the group.</p>
@@ -301,7 +303,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
       </ul>
       <h4>${dot('devil')}Revenge: only from the ghost world</h4>
       <p>Killed by someone? As a ghost, go to a red <b>devil totem</b> instead of a revival totem and hold <kbd>E</kbd>
-      (<kbd>T</kbd> senses the way). You come back to life there with a revenge quest on your killer, for ${REVENGE_SECONDS / 60} minutes.</p>
+      (<kbd>T</kbd> senses the way). You come back to life there with a revenge quest on your killer, for ${REVENGE_SECONDS / 60} minutes, and a weapon (any but the shield).</p>
       <ul>
         <li>You get a glimpse of where your killer is at the start; after that, <kbd>Q</kbd> (${SENSE_COST.revenge}) shows a compass to them
         for ${REVENGE_COMPASS_SECONDS} s.</li>
@@ -393,7 +395,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <tr><td>Every catch after that (×${MAX_STREAK_MULTIPLIER} at most)</td><td class="pts">+${PRESTIGE_PER_PASS * MAX_STREAK_MULTIPLIER} each</td></tr>
         <tr><th>Quests</th><th></th></tr>
         <tr><td>Kill a player during your devil quest</td><td class="pts">+${PRESTIGE_PER_KILL}</td></tr>
-        <tr><td>Kill a devil during your angel quest</td><td class="pts">+${PRESTIGE_PER_DEVIL}</td></tr>
+        <tr><td>Kill or disarm a devil during your angel quest</td><td class="pts">+${PRESTIGE_PER_DEVIL}</td></tr>
         <tr><td>Kill your killer during your revenge</td><td class="pts">+${REVENGE_REWARD}</td></tr>
         <tr><td>Every ${SURVIVAL_PAY_INTERVAL} s alive during your survival</td><td class="pts">+${SURVIVAL_PAY}</td></tr>
         <tr><td>Kill a survivor (anyone outside their group)</td><td class="pts">+${SURVIVAL_BOUNTY}</td></tr>

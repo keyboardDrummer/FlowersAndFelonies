@@ -97,7 +97,9 @@ describe('revenge', () => {
     const { sim, a, b } = setup();
     const t = swearRevenge(sim, a, b);
     expect(a.ghost).toBe(false);
-    expect(a.item).toBeNull(); // the weapon was lost: revenge starts empty-handed
+    // The weapon was lost, but the devil totem gives one to take the revenge with: anything but a shield.
+    expect(a.item).not.toBeNull();
+    expect(a.item).not.toBe('shield');
     expect(a.quest?.kind).toBe('revenge');
     expect(sim.revengeFoe(a)).toBe(b);
     expect(a.quest!.until - sim.time).toBeCloseTo(REVENGE_SECONDS, 0);
@@ -158,12 +160,16 @@ describe('revenge', () => {
   it('a revenge kill can still be paid back by a third kill: only the revenge itself is exempt', () => {
     const { sim, a, b } = setup();
     swearRevenge(sim, a, b);
+    a.carried = a.item = 'sword'; // whatever the totem gave: a sword, to strike as cutDown does
     wait(sim, 3.1);
     cutDown(sim, a, b); // revenge: b gets none
-    // b comes back at a revival totem and kills a again: that is a fresh kill, and a may take revenge.
+    expect(b.ghost).toBe(true);
+    expect(b.revengeOn).toBeNull();
+    // b comes back at a revival totem, buys a sword and kills a again: that is a fresh kill, and a may take revenge.
     totemBy(sim, b, 'revive');
     press(sim, b, { interact: true });
     expect(b.ghost).toBe(false);
+    b.carried = b.item = 'sword';
     wait(sim, 3.1);
     cutDown(sim, b, a);
     expect(a.revengeOn).toBe(b.id);

@@ -253,6 +253,42 @@ describe('the shield', () => {
     expect(a.prestige).toBe(before + PRESTIGE_PER_DEVIL);
     expect(a.quest?.count).toBe(1);
   });
+
+  it('gives the empty-handed a weapon at a devil totem and a shield at an angel totem', () => {
+    const { sim, a, b } = setup();
+    a.carried = a.item = null;
+    b.carried = b.item = null;
+    totemBy(sim, a, 'devil');
+    press(sim, a, { interact: true });
+    expect(a.quest?.kind).toBe('devil');
+    expect(a.item).not.toBeNull();
+    expect(a.item).not.toBe('shield');
+    expect(a.carried).toBe(a.item);
+    totemBy(sim, b, 'angel');
+    press(sim, b, { interact: true });
+    expect(b.quest?.kind).toBe('angel');
+    expect(b.item).toBe('shield');
+    // Someone armed keeps what they hold.
+    const { sim: sim2, a: c } = setup();
+    totemBy(sim2, c, 'angel');
+    press(sim2, c, { interact: true });
+    expect(c.item).toBe('sword');
+  });
+
+  it('gives a weapon (not a shield) to a ghost who swears revenge', () => {
+    const { sim, a, b } = setup();
+    face(a, b, 1.5);
+    press(sim, a, { use: true, aim: a.facing });
+    wait(sim, SWORD_WINDUP + 0.1);
+    expect(b.ghost).toBe(true);
+    expect(b.revengeOn).toBe(a.id);
+    totemBy(sim, b, 'devil');
+    press(sim, b, { interact: true });
+    expect(b.ghost).toBe(false);
+    expect(b.quest?.kind).toBe('revenge');
+    expect(b.item).not.toBeNull();
+    expect(b.item).not.toBe('shield');
+  });
 });
 
 describe('bots and weapon shacks', () => {
