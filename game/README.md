@@ -113,7 +113,7 @@ PeerJS relays connections through its public TURN servers when two browsers cann
 | No killing in sports | Flower hunts have no contact between players. Fighting happens through the quest totems instead |
 | Main skills: Sight, Sixth sense: quests, Running | 12 skill points to spend before playing. Sight sets how far you see flowers (and bush-hidden ones) and notice totems, Sixth sense the size and refill speed of the Sixth sense bar and the reach of its spells, Running sprint speed and stamina |
 | Prestige visible on every player | Shown on name tags and the leaderboard |
-| Death and the ghost walk | Anyone hit by a sword or an arrow becomes a ghost where they fell. Ghosts drift through the living, cannot pick or fight, and find their way (Sixth sense helps) to one of the revival totems (five, more with big crowds); each one moves elsewhere after use. A revived player cannot be hit for 3 s |
+| Death and the ghost walk | Anyone hit by a sword or an arrow becomes a ghost where they fell. Ghosts drift through the living, cannot pick or fight, and find their way (Sixth sense helps) to one of the revival totems (twelve on the usual map, so the nearest is about 40 m away); each has a few charges, and moves elsewhere when they run out. A revived player cannot be hit for 3 s |
 
 ## Pigeon shoot
 
@@ -166,7 +166,7 @@ revival. Anyone can kill anyone, but a kill only pays during a quest that reward
 | --- | --- |
 | Devil (red) | Press E for a 60 s quest in which every kill pays 40 Prestige. Devils wear little red horns. A ghost who can take revenge comes back to life here instead (see Revenge) |
 | Angel (gold) | Press E for a 60 s quest in which every devil you kill pays 60 Prestige. Angels wear a halo |
-| Revival (cyan) | A ghost presses E to come back |
+| Revival (cyan) | A ghost presses E to come back. It has a few charges (the orbs circling it) and moves elsewhere when they run out |
 
 ### Revenge
 
@@ -215,6 +215,23 @@ you need the code they gave you. Clearing the site's data makes a new code. See 
 
 A devil or angel totem moves somewhere else when its quest is taken and returns 15 s later. Quests end when the
 time runs out, or when you are killed. The numbers live at the top of `src/sim/sim.ts`.
+
+### Revival totems and their charges
+
+Two numbers set the revival totems, each for its own goal:
+
+- **How many**: the map's area. A ghost should have one about 40 m away (`REVIVE_DISTANCE`), and a ghost at a
+  random spot is about 0.44 · √(area / count) from the nearest, so the usual 320 × 320 m map has twelve.
+- **How many charges** a totem gets when it appears: the crowd. A totem moves elsewhere when its charges run out.
+  The number of ghosts (averaged over 45 s) divided by the number of revival totems is about how many ghosts walk to
+  one totem during one ghost's walk, so a new totem gets ceil(K · ghosts / totems) charges, at least one. The aim
+  is that a ghost walks to 1 or 2 totems before it comes back (some it heads for are used up before it gets there).
+  K (`REVIVE_CHARGE_FACTOR`, now 12) is tuned with `npm run tune:revive`, which plays bot games of 10, 30 and 60 bots
+  for a range of K and prints the totems walked to per revival (`TUNE_K` and `TUNE_BOTS` pick others). It takes about
+  10 minutes; rerun it when ghost speed, the map or the bots' choice of totem change. A quicker check of one 40-bot
+  game is part of the normal tests.
+
+The orbs circling a revival totem show its charges.
 
 ## Shops and clothes
 

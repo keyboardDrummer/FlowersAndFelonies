@@ -454,8 +454,10 @@ export class Hud {
     );
     if (me.ritual)
       prompt = `${me.ritual.kind === 'duel' ? 'Calling for a duel' : 'Sensing your opponent'}… keep still · ${Math.round(sim.ritualProgress(me) * 100)}%`;
-    else if (totem?.kind === 'revive') prompt = 'Press <kbd>E</kbd> to come back to life';
-    else if (totem?.kind === 'devil' && me.ghost)
+    else if (totem?.kind === 'revive') {
+      const left = totem.charges ?? 1;
+      prompt = `Press <kbd>E</kbd> to come back to life <small>(${left === 1 ? 'its last charge' : `${left} charges left`})</small>`;
+    } else if (totem?.kind === 'devil' && me.ghost)
       prompt = `Press <kbd>E</kbd> to come back for revenge on ${escapeHtml(sim.player(me.revengeOn!)?.name ?? '')}: +${REVENGE_REWARD} if you kill them`;
     else if (totem?.kind === 'devil')
       prompt = `Press <kbd>E</kbd> for the devil's quest: 60 seconds in which every kill pays +${PRESTIGE_PER_KILL}`;

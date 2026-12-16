@@ -111,7 +111,12 @@ interface TotemView {
   group: THREE.Group;
   spin: THREE.Group;
   kind: TotemKind;
+  /** A revival totem's charges: one small orb each, circling the pillar. */
+  orbs: THREE.Group;
+  orbCount: number;
 }
+
+const CHARGE_ORB = new THREE.SphereGeometry(0.11, 8, 6);
 
 const QUEST_LOOK = {
   horn: new THREE.ConeGeometry(0.075, 0.28, 8),
@@ -752,6 +757,20 @@ export class WorldView {
     this.scene.add(m.boundary);
   }
 
+  /** One orb per charge left, circling the revival totem's pillar. */
+  private updateChargeOrbs(tv: TotemView, charges: number, time: number) {
+    const n = Math.min(charges, 12);
+    if (n !== tv.orbCount) {
+      tv.orbs.clear();
+      for (let i = 0; i < n; i++) tv.orbs.add(new THREE.Mesh(CHARGE_ORB, tv.orbs.userData.mat as THREE.Material));
+      tv.orbCount = n;
+    }
+    tv.orbs.children.forEach((o, i) => {
+      const a = time * 0.9 + (i / n) * Math.PI * 2;
+      o.position.set(Math.cos(a) * 0.85, 1.4 + Math.sin(time * 2 + i) * 0.08, Math.sin(a) * 0.85);
+    });
+  }
+
   /** Devil, angel and revival totems: carved pillars. No light beam: they are there to be found. */
   private totemView(t: Totem): TotemView {
     let tv = this.totemViews.get(t.id);
@@ -817,9 +836,12 @@ export class WorldView {
       spin.add(orb);
     }
     group.add(spin);
+    const orbs = new THREE.Group();
+    orbs.userData.mat = glowMat;
+    group.add(orbs);
     // No label: the shape and colour tell the totems apart.
     this.scene.add(group);
-    tv = { group, spin, kind: t.kind };
+    tv = { group, spin, kind: t.kind, orbs, orbCount: 0 };
     this.totemViews.set(t.id, tv);
     return tv;
   }
@@ -1329,6 +1351,7 @@ export class WorldView {
       tv.group.position.set(tp.x, w.terrainAt(t.pos.x, t.pos.z), tp.z);
       tv.spin.rotation.y = time * 1.5;
       tv.spin.position.y = 2.35 + Math.sin(time * 2 + t.id) * 0.1;
+      if (t.kind === 'revive') this.updateChargeOrbs(tv, t.charges ?? 1, time);
     }
     for (const [id, tv] of this.totemViews) {
       if (liveTotems.has(id)) continue;

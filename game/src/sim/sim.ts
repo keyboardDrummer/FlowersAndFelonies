@@ -68,10 +68,31 @@ export const PRESTIGE_PER_KILL = 40;
 export const PRESTIGE_PER_DEVIL = 60;
 /** A devil or angel totem returns somewhere else this long after its quest was taken. */
 export const QUEST_TOTEM_RESPAWN = 15;
-/** A revival totem disappears when used and appears somewhere else after this long. */
+/** A revival totem disappears when its last charge is used and appears somewhere else after this long. */
 export const REVIVE_TOTEM_RESPAWN = 3;
-/** Devils outnumber angels: fights should be common. Enough revival totems that a ghost anywhere, the pigeon shoots included, has one within reach. */
-export const TOTEM_COUNTS: Record<TotemKind, number> = { devil: 4, angel: 2, revive: 5 };
+/** Devils outnumber angels: fights should be common. The revival totems are counted from the map's area (see reviveTotemCount). */
+export const TOTEM_COUNTS: Record<'devil' | 'angel', number> = { devil: 4, angel: 2 };
+/**
+ * How far, on average, a ghost is from the nearest revival totem. The map's area sets the number of revival
+ * totems: a ghost at a random spot is about 0.44 * sqrt(area / count) from the nearest one that is there
+ * (measured: on a perfect grid it would be 0.38, but a new totem takes the best of a few random spots, and
+ * some are respawning). So count = 0.44² * area / distance².
+ */
+export const REVIVE_DISTANCE = 40;
+export const reviveTotemCount = (area: number) => Math.max(1, Math.round((0.44 * 0.44 * area) / (REVIVE_DISTANCE * REVIVE_DISTANCE)));
+/**
+ * K: the charges a new revival totem gets, against the ghosts that walk to it during one ghost's walk. The ghosts
+ * on the map divided by the revival totems is about that number (Little's law), so a new totem gets
+ * ceil(K * ghosts / totems) charges, at least one. If ghosts were spread evenly, K = 1.5 would have a ghost walk
+ * to 1.5 totems on average; but the ghosts of a fight all head for the same totem at once, so it takes more.
+ * Tuned with `npm run tune:revive` (bot games of 10, 30 and 60 bots): K = 12 gave 1.4 to 1.7 totems walked to
+ * per revival, against 1.5 to 2.2 for K = 3; with revenge and everyone armed, 1.3 to 1.4. Retune when ghost speed, the map or the bots' choice of totem change.
+ */
+export const REVIVE_CHARGE_FACTOR = 12;
+/** The ghost count for the charges is averaged over about this long, so a big fight does not swing it. */
+export const GHOST_AVERAGE_SECONDS = 45;
+export const reviveCharges = (ghosts: number, totems: number, k = REVIVE_CHARGE_FACTOR) =>
+  Math.max(1, Math.ceil((k * ghosts) / Math.max(1, totems)));
 /** After reviving, a player cannot be hit for a moment. */
 export const REVIVE_SAFE_SECONDS = 3;
 /** Ghosts float quickly, so the walk to a revival totem does not take ages. */
@@ -532,6 +553,8 @@ export interface Totem {
   pos: Vec2;
   /** The totem is there and usable from this time. Before that it is gone. */
   readyAt: number;
+  /** A revival totem's uses left: it moves elsewhere when they run out. Quest totems have one use. */
+  charges: number;
 }
 
 export interface Arrow {
@@ -646,10 +669,16 @@ export interface SimCounters {
   nextArrowId: number;
   nextPigeonId: number;
   nextBallId: number;
+  /** Not an id, but the new host needs it too: the averaged ghost count that sets revival totem charges. */
+  ghostAverage?: number;
 }
 
 export class Sim {
   time = 0;
+  /** The number of ghosts, averaged over about GHOST_AVERAGE_SECONDS. */
+  ghostAverage = 0;
+  /** K for new revival totems' charges (a field, so the tuning script can try others). */
+  reviveChargeFactor = REVIVE_CHARGE_FACTOR;
   readonly players: Player[] = [];
   readonly flowers: Flower[] = [];
   /** The flower hunt spots. Each moves somewhere else after its hunt. */
@@ -707,12 +736,12 @@ export class Sim {
       const a = this.findFieldSite(fieldRng, i === 0 ? world.spawnPoint : undefined);
       if (a) this.fields.push({ arena: a, balls: [], reserve: BALL_RESERVE, freeAt: 0 });
     }
-    const counts = { ...TOTEM_COUNTS, ...opts.totems };
+    const counts = { ...TOTEM_COUNTS, revive: reviveTotemCount(world.size * world.size), ...opts.totems };
     for (const kind of ['revive', 'devil', 'angel'] as TotemKind[]) {
       for (let i = 0; i < counts[kind]; i++) {
         // The first quest totems are not too far from the start.
         const near = kind === 'revive' ? undefined : world.spawnPoint;
-        this.totems.push({ id: this.nextTotemId++, kind, pos: this.findTotemSpot(near), readyAt: 0 });
+        this.totems.push({ id: this.nextTotemId++, kind, pos: this.findTotemSpot(near), readyAt: 0, charges: 1 });
       }
     }
     // Shops spread over the map: of a few candidate spots, the one furthest from the other shops.
@@ -830,6 +859,7 @@ export class Sim {
       nextArrowId: this.nextArrowId,
       nextPigeonId: this.nextPigeonId,
       nextBallId: this.nextBallId,
+      ghostAverage: this.ghostAverage,
     };
   }
 
@@ -851,6 +881,7 @@ export class Sim {
     this.nextPigeonId = Math.max(this.nextPigeonId, c?.nextPigeonId ?? 0, above(this.pigeons.map((p) => p.id)));
     const balls = this.fields.flatMap((f) => f.balls.map((b) => b.id));
     this.nextBallId = Math.max(this.nextBallId, c?.nextBallId ?? 0, above(balls));
+    if (c?.ghostAverage !== undefined) this.ghostAverage = c.ghostAverage;
     // Who a friends-only duel seeker accepts stayed with the old host: they have to call again.
     for (const p of this.players) if (p.duelSeek?.friendsOnly && !this.duelFriends.has(p.id)) p.duelSeek = null;
   }
@@ -1058,6 +1089,9 @@ export class Sim {
 
   step(dt: number) {
     this.time += dt;
+    // The ghost count, averaged: it sets the charges of new revival totems.
+    const ghosts = this.players.reduce((n, p) => n + (p.ghost ? 1 : 0), 0);
+    this.ghostAverage += (ghosts - this.ghostAverage) * Math.min(1, dt / GHOST_AVERAGE_SECONDS);
     for (const p of [...this.players]) this.stepPlayer(p, dt);
     this.stepPigeons();
     this.stepArrows(dt);
@@ -1374,7 +1408,9 @@ export class Sim {
         this.relocateTotem(t, QUEST_TOTEM_RESPAWN);
       } else {
         this.log('revive', `${p.name} came back to life at a revival totem`, 'info', [p.id], t.pos);
-        this.relocateTotem(t, REVIVE_TOTEM_RESPAWN);
+        // (A totem from an older host may have no charges: it has one.)
+        t.charges = (t.charges ?? 1) - 1;
+        if (t.charges <= 0) this.relocateTotem(t, REVIVE_TOTEM_RESPAWN);
       }
       return;
     }
@@ -1444,7 +1480,12 @@ export class Sim {
         }
       }
       t.pos = best;
-    } else t.pos = this.findTotemSpot();
+      const count = this.totems.filter((o) => o.kind === 'revive').length;
+      t.charges = reviveCharges(this.ghostAverage, count, this.reviveChargeFactor);
+    } else {
+      t.pos = this.findTotemSpot();
+      t.charges = 1;
+    }
     t.readyAt = this.time + after;
   }
 

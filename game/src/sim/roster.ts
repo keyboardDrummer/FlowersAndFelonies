@@ -114,13 +114,14 @@ export function botProfiles(n: number): BotProfile[] {
   return out;
 }
 
-/** Bigger crowds get more hunt spots and totems, so there is room for everyone. */
+/** Bigger crowds get more shops, so there is room for everyone. */
 export function worldOptionsFor(bots: number) {
   // Flower spots, devil totems and angel totems come in a 6 : 2 : 1 ratio.
   // About a dozen flower spots is all the map holds, whatever the crowd.
+  // Revival totems: the map's area sets how many, the crowd how many charges each has (see sim.ts).
   return {
     huntSpots: HUNT_SPOTS,
-    totems: { ...TOTEM_COUNTS, revive: 5 + Math.floor(bots / 8) },
+    totems: { ...TOTEM_COUNTS },
     shops: SHOP_COUNT + Math.floor(bots / 30),
   };
 }
