@@ -341,7 +341,10 @@ export class Hud {
     const nearQuestTotem = sim.totems.find(
       (t) => t.kind !== 'revive' && t.readyAt <= sim.time && dist(me.pos, t.pos) < 4,
     );
-    if (totem?.kind === 'revive') prompt = 'Press <kbd>E</kbd> to come back to life';
+    if (totem?.kind === 'revive') {
+      const left = totem.charges ?? 1;
+      prompt = `Press <kbd>E</kbd> to come back to life <small>(${left === 1 ? 'its last charge' : `${left} charges left`})</small>`;
+    }
     else if (totem?.kind === 'devil')
       prompt = "Press <kbd>E</kbd> for the devil's quest: a sword or a bow, and 60 seconds to hunt players";
     else if (totem?.kind === 'angel')

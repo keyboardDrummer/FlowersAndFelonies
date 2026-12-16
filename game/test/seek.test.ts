@@ -10,7 +10,7 @@ const DT = 1 / 30;
 
 /**
  * One player at the spawn point, with the totems put at known places around them:
- * the nearest devil 60 m east, the nearest angel 40 m south, the rest far away.
+ * the nearest devil 60 m east, the nearest angel 40 m south, the nearest revival totem 50 m west, the rest far away.
  */
 function setup() {
   const sim = new Sim(world, 5);
@@ -21,7 +21,8 @@ function setup() {
   const revives = sim.totems.filter((t) => t.kind === 'revive');
   devils.forEach((t, i) => (t.pos = at(60 + 30 * i, 0)));
   angels.forEach((t, i) => (t.pos = at(0, 40 + 30 * i)));
-  revives.forEach((t, i) => (t.pos = at(-50 - 30 * i, 0)));
+  // In a column 50 m west, so that even many of them do not wrap around the map back near you.
+  revives.forEach((t, i) => (t.pos = at(-50, -15 * i)));
   return { sim, me, devils, angels, revives };
 }
 

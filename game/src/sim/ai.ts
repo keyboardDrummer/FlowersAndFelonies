@@ -196,6 +196,13 @@ export class BotBrain {
   readonly totems = new TotemMemory();
   /** The revival totem a ghost is walking to. */
   reviveTarget: number | null = null;
+  /** Where that totem was when the ghost set off for it, to tell whether it ran out meanwhile. */
+  private headedTo: { id: number; pos: Vec2 } | null = null;
+  /** Totems this ghost walked to that were used up (or gone) before it got there. */
+  private wastedTrips = 0;
+  private wasGhost = false;
+  /** Told when this bot comes back to life: how many revival totems it walked to, the last one included (set by the director). */
+  onRevived: (trips: number) => void = () => {};
   /** Whether this ghost has been shopping already (or decided not to), until it is alive again. */
   private shopped = false;
   private shopTarget: { shop: Shop; item: string; until: number } | null = null;
@@ -315,6 +322,12 @@ export class BotBrain {
 
   private chooseMode(): Mode {
     const p = this.player;
+    if (this.wasGhost !== p.ghost) {
+      if (this.wasGhost) this.onRevived(1 + this.wastedTrips);
+      this.wasGhost = p.ghost;
+      this.wastedTrips = 0;
+      this.headedTo = null;
+    }
     if (!p.ghost) {
       this.shopped = false;
       this.shopTarget = null;
@@ -888,6 +901,7 @@ export class BotBrain {
       at = t && this.totemPos(t);
     }
     this.reviveTarget = t && at ? t.id : null;
+    this.noteHeading(t && at ? { id: t.id, pos: at } : null);
     // Knows none, or only far away ones: sense the way (Q).
     if (!p.seek && p.senseEnergy >= SENSE_COST.revive && (!at || dist(p.pos, at) > 40)) input.sense = true;
     if (!t || !at) {
@@ -934,6 +948,17 @@ export class BotBrain {
     if (dist(p.pos, shop.pos) > SHOP_RANGE - 0.8) this.moveTo(input, shop.pos, false);
     else input.buy = item;
     return true;
+  }
+
+  /** A ghost changed where it is going: was the totem it walked to still there? */
+  private noteHeading(next: { id: number; pos: Vec2 } | null) {
+    const h = this.headedTo;
+    if (h && next && h.id === next.id && dist(h.pos, next.pos) < 0.5) return;
+    if (h) {
+      const t = this.sim.totems.find((x) => x.id === h.id);
+      if (!t || t.readyAt > this.sim.time || dist(t.pos, h.pos) > 0.5) this.wastedTrips++;
+    }
+    this.headedTo = next && { id: next.id, pos: { ...next.pos } };
   }
 
   /** A random revival totem it knows of, weighted by 1 / distance² (and less if other ghosts already head there). */
@@ -1527,6 +1552,8 @@ const dot = (a: Vec2, b: Vec2) => a.x * b.x + a.z * b.z;
 /** Owns all bot brains and tells them when a game ends. */
 export class AIDirector {
   readonly brains: BotBrain[] = [];
+  /** Bot revivals, and the revival totems walked to for them (the ones they came back at included). trips / revives is the average walks per revival. */
+  readonly reviveStats = { revives: 0, trips: 0 };
   private readonly rng: Rng;
   readonly nav: NavGrid;
 
@@ -1585,6 +1612,10 @@ export class AIDirector {
         ? key === `r${self.reviveTarget}`
         : g && goalKey(g) === key;
       return Math.max(0, n - (mine ? 1 : 0));
+    };
+    brain.onRevived = (trips) => {
+      this.reviveStats.revives++;
+      this.reviveStats.trips += trips;
     };
     brain.playsAt = (q, f) => {
       const g = this.byPlayer.get(q.id)?.goal;

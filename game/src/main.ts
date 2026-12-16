@@ -81,7 +81,7 @@ const renderRoster = () => {
     ? 'Just you in the landscape.'
     : n <= AI_PLAYERS.length
       ? 'Everyone plays for themselves. ' + AI_PLAYERS.slice(0, n).map((r) => `<b>${r.name}</b>: ${r.blurb}`).join('; ') + '.'
-      : `Everyone plays for themselves: ${n} AI builders, fighters and guardians. Big crowds get more hunt spots and totems.`;
+      : `Everyone plays for themselves: ${n} AI builders, fighters and guardians. Big crowds get more shops, and revival totems with more charges.`;
 };
 $('bots').addEventListener('change', renderRoster);
 $('mode-row').addEventListener('change', (e) => {
