@@ -131,7 +131,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
     title: 'Keys',
     html: () => `
       <table class="keys">
-        <tr><td><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></td><td>Move, relative to the camera. The arrow keys also move forward and back, and turn the camera.</td></tr>
+        <tr><td><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></td><td>Move, relative to the camera. You always face where the camera looks, so <kbd>S</kbd> walks backwards (a little slower). The arrow keys also move forward and back, and turn the camera.</td></tr>
         <tr><td>Mouse</td><td>Look around. Click the game to lock the mouse, or drag to look. The wheel zooms.</td></tr>
         <tr><td>Mouse up, <kbd>R</kbd> / <kbd>V</kbd></td><td>Look and aim up or down, for example into the trees at a pigeon shoot.</td></tr>
         <tr><td><kbd>Shift</kbd></td><td>Sprint. Uses stamina.</td></tr>

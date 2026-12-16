@@ -167,6 +167,8 @@ export const DUEL_STAKE = 150;
  * These are the distances for a viewer with an average Sight (rank 4); see sightFactor.
  */
 export const SNEAK_SPEED = 0.55;
+/** Walking or sprinting backwards (against your facing) goes at this share of the speed. */
+export const BACKWARD_SPEED = 0.95;
 export const SNEAK_SEEN_MOVING = 12;
 export const SNEAK_SEEN_STILL = 6;
 export const SNEAK_SEEN_TREE = 4;
@@ -1257,6 +1259,8 @@ export class Sim {
     const picking = p.pickTarget !== null;
     let speed = picking ? 1.2 : p.sprinting ? sprintSpeed(p.skills) : p.sneaking ? WALK_SPEED * SNEAK_SPEED : WALK_SPEED;
     if (p.action) speed *= 0.5;
+    // Walking (or sprinting) backwards, against the way you face, is a little slower.
+    if (moving && Math.abs(angleDiff(heading(move), p.facing)) > Math.PI / 2) speed *= BACKWARD_SPEED;
     if (p.ghost) speed = WALK_SPEED * GHOST_SPEED;
     if (moving && !p.ghost) {
       // Uphill is slower, downhill a little faster.
