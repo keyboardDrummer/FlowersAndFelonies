@@ -376,7 +376,7 @@ function run(
         : e.type === 'block' ? (mine || close(e.at, 25) ? 'block' : null)
         : e.type === 'disarm' ? (byMe ? 'celebrate' : mine || close(e.at, 30) ? 'disarm' : null)
         : e.type === 'arm' ? (byMe ? 'arm' : null)
-        : e.type === 'revenge' ? (mine ? 'quest' : null)
+        : e.type === 'revenge' ? (byMe ? 'quest' : mine ? 'gasp' : null)
         : e.type === 'draw' ? (byMe || close(e.at, 20) ? 'draw' : null)
         : e.type === 'revive' ? (byMe ? 'revive' : null)
         : e.type === 'serve' ? (byMe || close(e.at, 30) ? 'bounce' : null)

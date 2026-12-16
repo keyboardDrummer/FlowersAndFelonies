@@ -35,6 +35,10 @@ small, .small { color: #56644d; font-size: 12px; }
 #meters kbd { font-size: 11px; }
 #found { display: none; position: absolute; top: 26%; left: 50%; transform: translateX(-50%); background: rgba(255,253,246,0.95); padding: 10px 22px; border-radius: 22px; font-size: 20px; box-shadow: 0 4px 18px rgba(0,0,0,0.25); animation: found-pop 2.6s ease-out forwards; white-space: nowrap; }
 #found .devil { color: #c62828; }
+#found.threat { background: rgba(110,12,12,0.94); color: #fff; }
+#found.threat b { color: #ffd2c8; }
+#threat { display: none; background: rgba(110,12,12,0.9); color: #fff; padding: 5px 14px; border-radius: 10px; font-size: 14px; box-shadow: 0 2px 8px rgba(0,0,0,0.2); }
+#threat b { color: #ffd2c8; }
 #found .angel { color: #b8860b; }
 #found .survival { color: #d9631a; }
 #found .revive { color: #1f8a9c; }

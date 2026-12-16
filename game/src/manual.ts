@@ -306,6 +306,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>You get a glimpse of where your killer is at the start; after that, <kbd>Q</kbd> (${SENSE_COST.revenge}) shows a compass to them
         for ${REVENGE_COMPASS_SECONDS} s.</li>
         <li>Killing your killer pays <b>+${REVENGE_REWARD}</b>. Nobody else counts.</li>
+        <li>Your killer is warned the moment you swear it, and sees how long your revenge has left, but not where you are.</li>
         <li>Your killer cannot take revenge back for that kill.</li>
         <li>The chance is gone once you come back to life at a revival totem, or your killer leaves the game.</li>
         <li>Avengers wear a red headband.</li>
