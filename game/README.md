@@ -89,8 +89,8 @@ PeerJS relays connections through its public TURN servers when two browsers cann
 | Mouse | Look around: click to lock the mouse, or drag. Wheel zooms |
 | Shift | Sprint (Running skill), costs stamina |
 | Space | Jump, about a meter high; costs a little stamina. On a keep-up field, the only way to touch a ball |
-| E (hold) | Start a hunt or shoot at its totem, or borrow a catapult there; get a ball at a keep-up post; take a totem's quest; revive as a ghost (or take revenge at a devil totem); pick a flower; open or close a shop as a ghost |
-| F or click | Attack (sword or bow) or sling a stone (catapult), toward where the camera looks |
+| E (hold) | Start a hunt or shoot at its totem, or borrow a catapult there; get a ball at a keep-up post; take a totem's quest; revive as a ghost (or take revenge at a devil totem); pick a flower; open or close a weapon shack, or a shop as a ghost |
+| F or click | Attack with what you carry, raise the shield (hold to keep it up), or sling a stone (catapult), toward where the camera looks |
 | Mouse up, or R / V | Look up (and down). Past level the camera stops sinking and tilts up, so you can aim up into the trees |
 | Q | Sixth sense: a light beam marks the nearest flower. On a revenge: a compass to your killer. As a ghost: sense the way to a revival totem |
 | T | Totem finding spell: pick any totem (cheaper) or a devil, angel or survival totem (1/2/3/5; 4 is friends), and a compass leads you to the nearest one for a while. As a ghost who can take revenge: the way to a devil totem |
@@ -161,7 +161,7 @@ them in. The numbers live in the keep-up section at the top of `src/sim/sim.ts`.
 ## Totems and fights
 
 Everyone carries a weapon, a sword or a bow (every other player gets each), from the start and again after every
-revival. Anyone can kill anyone, but a kill only pays during a quest that rewards it. The sword combo is a slash from the right (raised for 0.4 s: the telegraph), a quicker backhand from the left, then an overhead finisher with more reach; each strike lunges forward. The bow takes 1 s to draw, and its arrow flies in an arc under gravity, lobbed to come down at the distance of whoever is closest to your aim. Arrows can sail over heads and stop at trees, boulders and the ground. A borrowed catapult takes the weapon's place until it goes back.
+revival. Anyone can kill anyone, but a kill only pays during a quest that rewards it. The sword combo is a slash from the right (raised for 0.4 s: the telegraph), a quicker backhand from the left, then an overhead finisher with more reach; each strike lunges forward. The bow takes 1 s to draw, and its arrow flies in an arc under gravity, lobbed to come down at the distance of whoever is closest to your aim. Arrows can sail over heads and stop at trees, boulders and the ground. A borrowed catapult takes the weapon's place until it goes back. Weapon shacks sell others and the shield (see below).
 
 | Totem | What it does |
 | --- | --- |
@@ -257,6 +257,16 @@ Two numbers set the revival totems, each for its own goal:
 
 The orbs circling a revival totem show its charges.
 
+## Weapon shacks and the shield
+
+| Rule | Detail |
+| --- | --- |
+| Shacks only for the living | Three small huts with orange roofs (more with big crowds) stand on the map for good; only the living see them, on the minimap and the Tab map too (an orange house). They are solid. Walk up to one and press E to open its rack |
+| One thing at a time | What you buy takes the place of what you carry, and is yours until you die: coming back to life, you have your own sword or bow again. A duel's sword or a borrowed catapult stays in hand until it goes back, then you hold what you bought |
+| What they sell (`src/sim/weapons.ts`) | Sword 20 and bow 20 coins; spear 50 (one long, narrow thrust, 3.6 m); great axe 70 (a slow, wide sweep that hits everyone around); longbow 70 (1.5 s draw, faster arrows up to 70 m); crossbow 60 (0.35 s to shoot, a fast flat bolt up to 35 m, 3 s between shots); shield 50 |
+| The shield | F raises it, holding F keeps it up. While it is up it stops blades and arrows from the front (half-angle 1.3 rad), and you move at 45% speed. Raising it into someone, or walking into them with it up (0.6 m edge to edge), knocks their weapon away: they carry nothing until they buy one or die. A shield cannot kill. Disarming a duelist ends the duel with no winner. An angel who disarms a devil is paid as for a kill (+60) |
+| Bots arm too | Once per life a bot with no quest, three times the price in coins and a shack within 60 m may buy a weapon its role likes (fighters: spear, axe, longbow, crossbow; guardians: mostly the shield; builders: shield or crossbow). A disarmed bot walks to the nearest shack and buys what it can pay for. Shield bots raise it within 4 m of their target and walk into them |
+
 ## Shops and clothes
 
 | Rule | In the prototype |
@@ -312,6 +322,7 @@ bird in flight.
 - `src/render/cosmetics.ts`: the 3D models of the clothes, and the item pictures in the shop.
 - `src/friends.ts`: your friend code, your friends, and the tags the game knows players by.
 - `src/shop.ts`, `src/wardrobe.ts`: the shop's inventory panel, and saving coins and clothes in the browser.
+- `src/sim/weapons.ts`, `src/shack.ts`, `src/render/weapons.ts`: the weapons and shield, the weapon shack's rack, and the weapon models.
 - `src/net.ts`: browser-hosted multiplayer over WebRTC.
 - `src/audio.ts`: generated music and sound effects (Web Audio, no audio files). Each song is a style (chords, scale, instruments, drum patterns); the music speeds up and adds drums during a hunt, and gets more urgent in the last 15 seconds of your own hunt.
 - `src/hud.ts`, `src/input.ts`, `src/main.ts`: overlay, controls and the game loop.

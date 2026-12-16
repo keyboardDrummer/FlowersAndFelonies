@@ -4,6 +4,8 @@ import { Music, Sfx } from './audio';
 import { Hud } from './hud';
 import { Manual } from './manual';
 import { ShopPanel } from './shop';
+import { ShackPanel } from './shack';
+import { shotStats, weaponClass } from './sim/weapons';
 import { FREE_TRACK, ownsTrack, radioStations, track } from './sim/tracks';
 import { loadWardrobe, saveWardrobe } from './wardrobe';
 import { addFriend, loadFriends, myFriendCode, myTag, removeFriend } from './friends';
@@ -19,7 +21,6 @@ import {
   ARROW_DEFAULT_RANGE,
   ARROW_MAX_RANGE,
   ARROW_SPEED,
-  BOW_DRAW,
   CATAPULT_DRAW,
   Player,
   PlayerInput,
@@ -316,10 +317,11 @@ function run(
   const input = new HumanInput(view);
   input.enabled = true;
   const shop = new ShopPanel(sim, me, input, music);
+  const shack = new ShackPanel(sim, me, input);
   // The radio plays only songs you own: a remembered station you no longer own falls back to the free one.
   if (!ownsTrack(me.owned, music.track)) music.setTrack(FREE_TRACK);
   let songsOwned = me.owned.filter((id) => track(id)).length;
-  const hud = new Hud(sim, me, view, () => shop.isOpen);
+  const hud = new Hud(sim, me, view, () => shop.isOpen || shack.isOpen);
   hud.onSeek = (kind) => input.queueSeek(kind);
   hud.onSenseFriends = (tags) => input.queueFriendSense(tags);
   hud.onRitual = (kind, friends) => input.queueRitual(kind, friends);
@@ -371,6 +373,9 @@ function run(
         : e.type === 'swing' ? (byMe || close(e.at, 25) ? 'swing' : null)
         : e.type === 'shoot' ? (byMe || close(e.at, 30) ? 'shoot' : null)
         : e.type === 'kill' ? (mine || close(e.at, 30) ? 'kill' : null)
+        : e.type === 'block' ? (mine || close(e.at, 25) ? 'block' : null)
+        : e.type === 'disarm' ? (byMe ? 'celebrate' : mine || close(e.at, 30) ? 'disarm' : null)
+        : e.type === 'arm' ? (byMe ? 'arm' : null)
         : e.type === 'revenge' ? (mine ? 'quest' : null)
         : e.type === 'draw' ? (byMe || close(e.at, 20) ? 'draw' : null)
         : e.type === 'revive' ? (byMe ? 'revive' : null)
@@ -425,6 +430,7 @@ function run(
     view.update(dt, now / 1000);
     hud.update(dt);
     shop.update();
+    shack.update();
     saveWardrobe(me);
     sounds();
     requestAnimationFrame(frame);
@@ -445,20 +451,21 @@ const PIGEON_AIM_HELP = 0.12;
  *   to your line of aim, at chest height.
  */
 function withAim(sim: Sim, me: Player, view: WorldView | null, i: PlayerInput): PlayerInput {
-  if ((me.item !== 'bow' && me.item !== 'catapult') || i.aim === undefined || !view) return i;
+  if (weaponClass(me.item) !== 'bow' || i.aim === undefined || !view) return i;
   const { from, dir } = view.aimRay();
+  const shot = me.item === 'catapult' ? { draw: CATAPULT_DRAW, speed: ARROW_SPEED, maxRange: ARROW_MAX_RANGE } : shotStats(me.item);
   // When the shot leaves: the end of the draw, or a full draw from now.
-  const release = me.action ? me.action.end : sim.time + (me.item === 'catapult' ? CATAPULT_DRAW : BOW_DRAW);
+  const release = me.action ? me.action.end : sim.time + shot.draw;
   let pigeon: { d: number; y: number } | null = null;
   let bestOff = PIGEON_AIM_HELP;
   for (const pg of sim.pigeons) {
     if ((pg.state !== 'perched' && pg.state !== 'flying') || !sim.canSeePigeon(me, pg)) continue;
     let at = pigeonAt(pg, release);
-    at = pigeonAt(pg, release + dist(me.pos, at.pos) / ARROW_SPEED);
+    at = pigeonAt(pg, release + dist(me.pos, at.pos) / shot.speed);
     // The short way, also across the edge of the wrap-around map.
     const to = new THREE.Vector3(wrapDelta(at.pos.x - from.x), at.y - from.y, wrapDelta(at.pos.z - from.z));
     const d = Math.hypot(to.x, to.z);
-    if (d > ARROW_MAX_RANGE) continue;
+    if (d > shot.maxRange) continue;
     const off = to.angleTo(dir);
     if (off < bestOff) {
       bestOff = off;
@@ -477,7 +484,7 @@ function withAim(sim: Sim, me: Player, view: WorldView | null, i: PlayerInput): 
   for (const q of sim.players) {
     if (q === me || q.ghost || !sim.canSeePlayer(me, q)) continue;
     const d = dist(me.pos, q.pos);
-    if (d > ARROW_MAX_RANGE) continue;
+    if (d > shot.maxRange) continue;
     const off = Math.abs(angleDiff(heading(sub(q.pos, me.pos)), i.aim));
     if (off < bestPlayerOff) {
       bestPlayerOff = off;

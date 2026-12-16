@@ -44,6 +44,8 @@ import {
 import { NavGrid } from './nav';
 import { SENSE_COST, SeekKind, WALK_SPEED, seekCost, sightRange, sprintSpeed } from './skills';
 import { COSMETICS } from './cosmetics';
+import { WEAPONS, WEAPON_SHACK_RANGE, Weapon, shotStats, weaponClass, weaponSpec } from './weapons';
+import type { WeaponShack } from './sim';
 
 /** How keen each role is to call for a duel when it picks something new to do. */
 const DUEL_WISH: Record<Role, number> = { fighter: 0.1, guardian: 0.04, builder: 0.02 };
@@ -93,6 +95,20 @@ export interface Gang {
 const DUEL_SIGHT = 60;
 /** A bot goes looking where it last saw or sensed its opponent, for this long. */
 const DUEL_TRAIL_SECONDS = 25;
+/** How keen a living bot is to buy a weapon at a shack, rolled once per life (a disarmed bot always is, if it can pay). */
+const ARM_WISH: Record<Role, number> = { fighter: 0.6, guardian: 0.45, builder: 0.15 };
+/** What each role likes to buy. */
+const ARM_LIKES: Record<Role, Weapon[]> = {
+  fighter: ['spear', 'axe', 'longbow', 'crossbow'],
+  guardian: ['shield', 'shield', 'spear', 'longbow'],
+  builder: ['shield', 'crossbow'],
+};
+/** It buys only with this many times the price in coins (it keeps some for clothes), unless disarmed. */
+const ARM_RESERVE = 3;
+/** It walks at most this far to a shack for a better weapon, and gives up after ARM_PATIENCE seconds. */
+const ARM_DETOUR = 60;
+const ARM_PATIENCE = 25;
+
 /** How keen a ghost bot is to take revenge on its killer, rolled once per death. */
 const REVENGE_WISH: Record<Role, number> = { fighter: 0.9, guardian: 0.6, builder: 0.4 };
 
@@ -219,7 +235,7 @@ export const KEEPUP_REREAD = 0.6;
 /** How much earlier than the last possible moment a bot with sharp reflexes jumps (seconds, on top of a little chance). */
 export const KEEPUP_JUMP_MARGIN = 0.06;
 
-type Mode = 'claim' | 'hunt' | 'totem' | 'devil' | 'angel' | 'ghost' | 'range' | 'shoot' | 'ball' | 'hide' | 'survive' | 'gang';
+type Mode = 'claim' | 'hunt' | 'totem' | 'devil' | 'angel' | 'ghost' | 'range' | 'shoot' | 'ball' | 'hide' | 'survive' | 'gang' | 'arm';
 
 const CELL = 6;
 const THINK_INTERVAL = 0.2;
@@ -256,6 +272,9 @@ export class BotBrain {
   /** Whether this ghost has been shopping already (or decided not to), until it is alive again. */
   private shopped = false;
   private shopTarget: { shop: Shop; item: string; until: number } | null = null;
+  /** Whether it wants a weapon from a shack: one roll per life and per weapon carried. */
+  private armRoll: { key: string; wants: boolean } | null = null;
+  private armTarget: { shack: WeaponShack; item: Weapon; until: number } | null = null;
   /** A finding spell to cast this tick. */
   private castSeek: SeekKind | null = null;
   /** Where a ghost that knows no revival totem roams meanwhile. */
@@ -363,6 +382,9 @@ export class BotBrain {
       case 'ghost':
         this.revive(input);
         break;
+      case 'arm':
+        this.goArm(input);
+        break;
       case 'totem':
         this.goToTotem(input);
         break;
@@ -418,6 +440,8 @@ export class BotBrain {
       this.goal = null; // after reviving, choose afresh from where the revival happened
       return 'ghost';
     }
+    // A bot that lost its weapon to a shield, or fancies a better one, walks to a weapon shack.
+    if (this.wantsWeapon()) return 'arm';
     // Everyone carries a weapon: the quest says what to do with it.
     const q = p.quest?.kind;
     if (q === 'survival') return 'survive';
@@ -899,7 +923,11 @@ export class BotBrain {
     } else if (d > SHOOT_FLYING_MAX) {
       // Out of reach in flight: follow it to the tree it is heading for.
       const goal = target.leaving ? r.arena.center : add(target.to.pos, scale(norm(sub(p.pos, target.to.pos)), SHOOT_FAR - 2));
-      this.moveTo(input, goal, false);
+      if (!target.leaving && dist(p.pos, goal) < 1.5 && dist(p.pos, target.to.pos) > SHOOT_NEAR) {
+        // There before the bird: creep toward its tree (creeping does not flush it) until it lands.
+        input.sneak = true;
+        this.steer(input, target.to.pos, false);
+      } else this.moveTo(input, goal, false);
       return;
     }
     // Aim where the pigeon will be when the stone gets there.
@@ -1104,6 +1132,59 @@ export class BotBrain {
     if (dist(p.pos, shop.pos) > SHOP_RANGE - 0.8) this.moveTo(input, shop.pos, false);
     else input.buy = item;
     return true;
+  }
+
+  private armKey() {
+    return `${this.player.stats.deaths}/${this.player.carried}`;
+  }
+
+  /**
+   * Whether to go to a weapon shack now. A disarmed bot goes to buy anything it can pay for;
+   * otherwise, once per life, a bot with no quest and coins to spare may go for a weapon it likes
+   * if a shack is not far.
+   */
+  private wantsWeapon(): boolean {
+    const sim = this.sim;
+    const p = this.player;
+    if (p.ghost || p.item === 'catapult' || p.quest?.kind === 'duel') {
+      this.armTarget = null;
+      return false;
+    }
+    const t = this.armTarget;
+    if (t) {
+      if (p.carried === t.item || sim.time > t.until || p.coins < weaponSpec(t.item)!.price) {
+        this.armTarget = null;
+        this.armRoll = { key: this.armKey(), wants: false };
+        return false;
+      }
+      return true;
+    }
+    const disarmed = p.carried === null;
+    if (!disarmed && p.quest) return false;
+    const key = this.armKey();
+    if (this.armRoll?.key !== key) this.armRoll = { key, wants: disarmed || this.rng.next() < ARM_WISH[this.personality.role] };
+    if (!this.armRoll.wants) return false;
+    const shack = sim.shacks.reduce<WeaponShack | undefined>((a, s) => (!a || dist(p.pos, s.pos) < dist(p.pos, a.pos) ? s : a), undefined);
+    if (!shack || (!disarmed && dist(p.pos, shack.pos) > ARM_DETOUR)) return false;
+    const likes = ARM_LIKES[this.personality.role].filter((w) => w !== p.carried && weaponSpec(w)!.price * (disarmed ? 1 : ARM_RESERVE) <= p.coins);
+    // Disarmed and none it likes within reach: the cheapest it can pay for.
+    const cheapest = disarmed ? WEAPONS.filter((w) => w.price <= p.coins).sort((a, b) => a.price - b.price)[0]?.id : undefined;
+    const item = likes.length ? this.rng.pick(likes) : cheapest;
+    if (!item) {
+      this.armRoll.wants = false;
+      return false;
+    }
+    this.armTarget = { shack, item, until: sim.time + ARM_PATIENCE + dist(p.pos, shack.pos) / WALK_SPEED };
+    return true;
+  }
+
+  /** Walk to the weapon shack and buy the weapon. */
+  private goArm(input: PlayerInput) {
+    const p = this.player;
+    const { shack, item } = this.armTarget!;
+    const d = dist(p.pos, shack.pos);
+    if (d > WEAPON_SHACK_RANGE - 0.8) this.moveTo(input, shack.pos, p.carried === null && d > 10 && p.stamina > 1);
+    else input.arm = item;
   }
 
   /** A ghost changed where it is going: was the totem it walked to still there? */
@@ -1434,8 +1515,12 @@ export class BotBrain {
       if (!m || m === p || m === q || m.ghost) continue;
       const rel = sub(m.pos, p.pos);
       const d = len(rel);
-      if (p.item === 'sword') {
-        if (d <= SWORD_FINISHER_RANGE + 0.5 && Math.abs(angleDiff(heading(rel), toQ)) <= SWORD_ARC + 0.2) return true;
+      const cls = weaponClass(p.item);
+      if (cls === 'shield') continue; // a shield does not hurt
+      if (cls === 'blade') {
+        const strike = weaponSpec(p.item)?.strike;
+        const reach = strike?.range ?? SWORD_FINISHER_RANGE;
+        if (d <= reach + 0.5 && Math.abs(angleDiff(heading(rel), toQ)) <= (strike?.arc ?? SWORD_ARC) + 0.2) return true;
       } else {
         const along = (rel.x * Math.sin(toQ) + rel.z * Math.cos(toQ));
         const lateral = Math.abs(rel.x * Math.cos(toQ) - rel.z * Math.sin(toQ));
@@ -1445,24 +1530,51 @@ export class BotBrain {
     return false;
   }
 
-  /** Fight a player in sight: with a sword up close, with a bow from a distance. */
+  /**
+   * Fight a player in sight: with a blade up close, with a bow from a distance, or with a
+   * shield held up and pushed into them to take their weapon. Unarmed, it backs off.
+   */
   private engage(input: PlayerInput, q: Player) {
     const sim = this.sim;
     const p = this.player;
     const d = dist(p.pos, q.pos);
     const toQ = heading(sub(q.pos, p.pos));
-    if (p.item === 'sword') {
-      if (d > SWORD_RANGE - 0.6) this.moveTo(input, q.pos, d > 4 && p.stamina > 0.5);
-      if (d <= SWORD_RANGE - 0.3 && sim.time >= p.readyAt && !p.action && sim.time >= q.safeUntil && !this.mateInTheWay(q)) {
+    const cls = weaponClass(p.item);
+    if (!cls) {
+      this.steer(input, add(p.pos, scale(norm(sub(p.pos, q.pos)), 4)), d < 12 && p.stamina > 0.5);
+      return;
+    }
+    if (cls === 'shield') {
+      // Nothing left to take: keep watch from close by.
+      if (!q.item || q.item === 'catapult') {
+        if (d > 3) this.moveTo(input, q.pos, false);
+        return;
+      }
+      if (d > 0.9) this.moveTo(input, q.pos, d > 6 && p.stamina > 0.5);
+      if (d < 4) {
+        // Up close the shield goes up and stays up, facing them, while it walks in.
+        if (!sim.isBlocking(p) && sim.time >= p.readyAt) input.use = true;
+        input.hold = true;
+        input.aim = toQ;
+        input.face = toQ;
+      }
+      return;
+    }
+    if (cls === 'blade') {
+      const reach = weaponSpec(p.item)?.strike?.range ?? SWORD_RANGE;
+      if (d > reach - 0.6) this.moveTo(input, q.pos, d > 4 && p.stamina > 0.5);
+      if (d <= reach - 0.3 && sim.time >= p.readyAt && !p.action && sim.time >= q.safeUntil && !this.mateInTheWay(q)) {
         input.use = true;
         input.aim = toQ;
       }
       if (p.action) input.aim = toQ;
       return;
     }
-    // Bow: keep a good distance with a clear shot.
+    // Bow: keep a good distance with a clear shot (a longbow further, a crossbow closer).
+    const shot = shotStats(p.item);
+    const far = shot.maxRange * 0.45;
     const clear = this.nav.clearLine(p.pos, q.pos);
-    if (d > 20 || !clear) this.moveTo(input, q.pos, d > 30 && p.stamina > 1);
+    if (d > far || !clear) this.moveTo(input, q.pos, d > far + 10 && p.stamina > 1);
     else if (d < 7) this.steer(input, add(p.pos, scale(norm(sub(p.pos, q.pos)), 3)), true);
     else {
       // Side-step while shooting.
@@ -1471,7 +1583,7 @@ export class BotBrain {
       input.move = scale(side, 0.6);
     }
     // Lead the target a little, with some aiming error.
-    const lead = add(q.pos, scale(q.vel, d / ARROW_SPEED));
+    const lead = add(q.pos, scale(q.vel, d / shot.speed));
     const aim = heading(sub(lead, p.pos)) + this.rng.range(-0.05, 0.05);
     input.face = aim;
     // The arrow arcs: aim it to come down where the target will be.
@@ -1482,7 +1594,7 @@ export class BotBrain {
       input.move = scale(v(Math.cos(toQ), -Math.sin(toQ)), this.strafe);
     }
     if (p.action) input.aim = mateInTheWay ? aim + 0.7 * this.strafe : aim;
-    if (clear && d < 32 && sim.time >= p.readyAt && !p.action && sim.time >= q.safeUntil && !mateInTheWay) {
+    if (clear && d < shot.maxRange * 0.7 && sim.time >= p.readyAt && !p.action && sim.time >= q.safeUntil && !mateInTheWay) {
       input.use = true;
       input.aim = aim;
     }

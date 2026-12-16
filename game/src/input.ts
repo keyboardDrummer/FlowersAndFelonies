@@ -2,6 +2,7 @@ import { v } from './sim/math';
 import { PlayerInput } from './sim/sim';
 import { SeekKind } from './sim/skills';
 import { WorldView } from './render/view';
+import { Weapon } from './sim/weapons';
 
 /** Keyboard and mouse to PlayerInput, relative to the camera. */
 export class HumanInput {
@@ -14,7 +15,7 @@ export class HumanInput {
   private ritual: { kind: NonNullable<PlayerInput['ritual']>; friends?: string[] } | undefined;
   enabled = false;
   /** A shop click waiting to be sent with the next input: buy an item, or put one on or off. */
-  private shopAction: { buy?: string; wear?: string } = {};
+  private shopAction: { buy?: string; wear?: string; arm?: Weapon } = {};
   /** C toggles sneaking; sprinting ends it. */
   sneaking = false;
 
@@ -42,7 +43,7 @@ export class HumanInput {
     let dragging = false;
     canvas.addEventListener('mousedown', (e) => {
       if (!this.enabled) return;
-      // With the mouse locked, a left click attacks.
+      // With the mouse locked, a left click attacks or raises the shield.
       if (document.pointerLockElement === canvas) {
         if (e.button === 0) {
           this.pressed.add('Mouse0');
@@ -76,6 +77,11 @@ export class HumanInput {
 
   wear(id: string) {
     this.shopAction.wear = id;
+  }
+
+  /** Buy a weapon at a weapon shack. */
+  arm(id: Weapon) {
+    this.shopAction.arm = id;
   }
 
   isDown(code: string) {
@@ -144,7 +150,8 @@ export class HumanInput {
       ...(senseFriends ? { senseFriends } : {}),
       ...(ritual ? { ritual: ritual.kind, ...(ritual.friends ? { duelFriends: ritual.friends } : {}) } : {}),
       use: this.consume('KeyF') || this.consume('Mouse0'),
-      // Attacks go where the camera looks, and you always face that way too,
+      hold: k('KeyF') || k('Mouse0'),
+      // Attacks and the shield go where the camera looks, and you always face that way too,
       // so S walks you backwards (to keep an eye on whoever passed you the ball).
       aim: yaw,
       face: yaw,

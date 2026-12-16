@@ -3,6 +3,7 @@
  * straight from the rules, so the manual stays right when they are tuned.
  */
 import { PRICE_BASE, PRICE_OWNED_GROWTH, PRICE_TIER_GROWTH } from './sim/cosmetics';
+import { BLOCK_COOLDOWN, BLOCK_TIME, SHIELD_SPEED, WEAPONS } from './sim/weapons';
 import {
   ABANDON_SECONDS,
   BALL_DISPENSE_DELAY,
@@ -122,7 +123,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>${dot('hunt')}Flower hunt: green when free, ${dot('running')}pink while it runs</li>
         <li>${dot('shoot')}Pigeon shoot: blue when free, ${dot('shooting')}orange while it runs</li>
         <li>${dot('keepup')}Keep-up field: violet post with a ball on top</li>
-        <li>${dot('devil')}Devil totem ${dot('angel')}Angel totem ${dot('survival')}Survival totem ${dot('revive')}Revival totem ${dot('shop')}Shop (ghosts only)</li>
+        <li>${dot('devil')}Devil totem ${dot('angel')}Angel totem ${dot('survival')}Survival totem ${dot('revive')}Revival totem ${dot('shop')}Shop (ghosts only) ${dot('shack')}Weapon shack (the living only)</li>
         <li>An orange ring: a survivor (your own group always, others while they light up)</li>
       </ul>`,
   },
@@ -138,8 +139,8 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <tr><td><kbd>C</kbd></td><td>Sneak: move slower and stay hidden. Press again, or sprint, to stop.</td></tr>
         <tr><td><kbd>Space</kbd></td><td>Jump, about ${r1(JUMP_HEIGHT)} m high. Costs a little stamina. The only way to touch a keep-up ball.</td></tr>
         <tr><td><kbd>E</kbd> (hold)</td><td>Interact: start a game at its totem or post, pick a flower, borrow a catapult, get a keep-up ball,
-        take a totem's quest, come back to life at a revival totem (or for revenge at a devil totem), or open a shop as a ghost.</td></tr>
-        <tr><td><kbd>F</kbd> or left click</td><td>Use what you hold, toward where you look: swing the sword, shoot the bow, or sling a stone.
+        take a totem's quest, come back to life at a revival totem (or for revenge at a devil totem), open a weapon shack, or open a shop as a ghost.</td></tr>
+        <tr><td><kbd>F</kbd> or left click</td><td>Use what you hold, toward where you look: swing a blade, shoot a bow, raise the shield (hold to keep it up), or sling a stone.
         A click only does this while the mouse is locked.</td></tr>
         <tr><td><kbd>Q</kbd></td><td>Sixth sense: a beam of light marks the nearest flower. On a revenge: where your killer is. As a ghost: sense the way to a revival totem.</td></tr>
         <tr><td><kbd>T</kbd>, then <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></td><td>Totem finding spell: any totem, a devil totem or an angel totem. As a ghost who can take revenge: the way to a devil totem.</td></tr>
@@ -254,6 +255,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
     title: 'Quests & fights',
     html: () => `
       <p>Everyone carries a weapon from the start: a <b>sword</b> or a <b>bow</b>, the same one every time you come back to life.
+      A <b>weapon shack</b> sells others, and the shield (see <i>Weapon shacks</i>).
       <kbd>F</kbd> or click attacks where you look. Anyone can kill anyone, but a kill only pays during a quest that rewards it.</p>
       <ul>
         <li><b>Sword</b>: the first swing is raised for ${r1(SWORD_WINDUP)} s before it strikes, so others see it coming. Press again
@@ -268,7 +270,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
       <h4>${dot('devil')}Devil quest: hunt players</h4>
       <p>Hold <kbd>E</kbd> at a red devil totem: every kill pays <b>+${PRESTIGE_PER_KILL}</b> while the quest runs. Devils wear little red horns.</p>
       <h4>${dot('angel')}Angel quest: hunt the devils</h4>
-      <p>Hold <kbd>E</kbd> at a gold angel totem: every devil you kill pays <b>+${PRESTIGE_PER_DEVIL}</b> while the quest runs. Angels wear a halo.</p>
+      <p>Hold <kbd>E</kbd> at a gold angel totem: every devil you kill, or disarm with a shield, pays <b>+${PRESTIGE_PER_DEVIL}</b> while the quest runs. Angels wear a halo.</p>
       <h4>${dot('survival')}Survival: stay alive together</h4>
       <p>Hold <kbd>E</kbd> at an orange survival totem to call for a survival. Everyone sees the ring around the totem, and the call is
       heard some way off. When ${SURVIVAL_GATHER_SECONDS} s are up, everyone alive within ${SURVIVAL_RANGE} m of the totem who has no quest is in the group.</p>
@@ -319,12 +321,37 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
       </ul>
       <h4>${dot('revive')}Ghosts and revival</h4>
       <ul>
-        <li>Anyone hit by a sword or an arrow becomes a <b>ghost</b> where they fell, and loses their quest. You keep
-        your weapon, Prestige and coins.</li>
+        <li>Anyone hit by a blade or an arrow becomes a <b>ghost</b> where they fell, and loses their quest. You keep
+        your Prestige and coins; a weapon bought at a shack is lost, and you come back with your own sword or bow.</li>
         <li>Ghosts float fast and drift through the living, but cannot pick, play, fight or take quests.</li>
         <li>Find a cyan revival totem (<kbd>Q</kbd> senses the way) and hold <kbd>E</kbd> to come back. Each one moves elsewhere after use.</li>
         <li>Or, if someone killed you, take revenge at a devil totem (see <i>Revenge</i>).</li>
         <li>After reviving you cannot be hit for ${REVIVE_SAFE_SECONDS} s.</li>
+      </ul>`,
+  },
+  {
+    id: 'shacks',
+    title: 'Weapon shacks',
+    html: () => `
+      <p>${dot('shack')}Weapon shacks are small orange-roofed huts that <b>only the living</b> can see, on the map too. Walk up to one
+      and press <kbd>E</kbd> to open its rack; <kbd>E</kbd> or <kbd>Esc</kbd> closes it.</p>
+      <ul>
+        <li>You carry <b>one thing at a time</b>: what you buy takes the place of what you carry.</li>
+        <li>It is yours <b>until you die</b>. Coming back to life, you have your own sword or bow again.</li>
+        <li>Weapons are paid for with coins, at a fixed price each.</li>
+      </ul>
+      <table>
+        ${WEAPONS.map((w) => `<tr><td><b>${w.name}</b> · ◉ ${w.price}</td><td>${w.blurb}</td></tr>`).join('')}
+      </table>
+      <h4>The shield</h4>
+      <ul>
+        <li>Press <kbd>F</kbd> or click to raise it, and hold to keep it up. It covers you from the front: blades and arrows coming
+        from there are stopped.</li>
+        <li>Behind a raised shield you move at ${pct(SHIELD_SPEED)} of your speed. After lowering it, it takes ${r1(BLOCK_COOLDOWN - BLOCK_TIME)} s
+        before you can raise it again.</li>
+        <li>Raise it into someone, or walk into them with it up, and you knock their weapon out of their hands. They carry nothing until
+        they buy another at a shack, or die and come back.</li>
+        <li>A shield cannot kill. In a duel, losing your sword to a shield ends the duel with no winner.</li>
       </ul>`,
   },
   {

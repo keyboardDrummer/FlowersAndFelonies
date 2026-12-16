@@ -41,6 +41,21 @@ import { PLAYER_RADIUS } from './constants';
 import { Arena, World, insideArena } from './world';
 import { Outfit, Slot, Wardrobe, cosmetic, price, sanitizeWardrobe, withArticle } from './cosmetics';
 import { FREE_TRACK, track } from './tracks';
+import {
+  BASH_RANGE,
+  BLOCK_ARC,
+  BLOCK_COOLDOWN,
+  BLOCK_TIME,
+  BOW_SHOT,
+  SHIELD_SPEED,
+  WEAPON_SHACK_COUNT,
+  WEAPON_SHACK_RANGE,
+  Weapon,
+  shotStats,
+  weaponClass,
+  weaponSpec,
+  weaponWithArticle,
+} from './weapons';
 
 export { PLAYER_RADIUS };
 export const PICK_RANGE = 1.6;
@@ -166,7 +181,7 @@ export const DUEL_STAKE = 150;
  * you better, and better still by a tree or inside a bush. Attacking gives you away.
  * These are the distances for a viewer with an average Sight (rank 4); see sightFactor.
  */
-export const SNEAK_SPEED = 0.55;
+export const SNEAK_SPEED = 0.8;
 /** Walking or sprinting backwards (against your facing) goes at this share of the speed. */
 export const BACKWARD_SPEED = 0.95;
 export const SNEAK_SEEN_MOVING = 12;
@@ -199,13 +214,13 @@ export const SWORD_LUNGE = 0.7;
 export const SWORD_RECOVER = 0.12;
 export const SWORD_FINISHER_RECOVER = 1.0;
 /** Drawing the bow takes a while: the archer is slow and exposed. */
-export const BOW_DRAW = 1.0;
-export const BOW_COOLDOWN = 1.8;
-/** Arrows fly in an arc under gravity, aimed to come down at the chosen distance. */
-export const ARROW_SPEED = 26;
+export const BOW_DRAW = BOW_SHOT.draw;
+export const BOW_COOLDOWN = BOW_SHOT.cooldown;
+/** Arrows fly in an arc under gravity, aimed to come down at the chosen distance. (A longbow's and a crossbow's fly faster: see weapons.ts.) */
+export const ARROW_SPEED = BOW_SHOT.speed;
 export const ARROW_GRAVITY = 9.8;
 export const ARROW_MIN_RANGE = 6;
-export const ARROW_MAX_RANGE = 45;
+export const ARROW_MAX_RANGE = BOW_SHOT.maxRange;
 export const ARROW_DEFAULT_RANGE = 25;
 /** Arrows start at this height above the archer's feet. */
 export const ARROW_LAUNCH_HEIGHT = 1.3;
@@ -300,8 +315,8 @@ export const JUMP_STAMINA = 0.35;
 export const JUMP_HEIGHT = (JUMP_SPEED * JUMP_SPEED) / (2 * JUMP_GRAVITY);
 
 export type TotemKind = 'devil' | 'angel' | 'revive' | 'survival';
-/** Every player has one of these, kept for good (see Player.weapon). */
-export type Weapon = 'sword' | 'bow';
+export type { Weapon };
+export { BASH_RANGE, BLOCK_ARC, BLOCK_TIME, BLOCK_COOLDOWN, SHIELD_SPEED, WEAPON_SHACK_RANGE };
 export type Item = Weapon | 'catapult';
 export type Sport = 'flowers' | 'pigeons';
 export type QuestKind = 'devil' | 'angel' | 'duel' | 'revenge' | 'survival';
@@ -322,8 +337,10 @@ export interface PlayerInput {
   seek?: SeekKind;
   /** Pressed this tick: sense which of these players (by friend tag, see friends.ts) are in the game, and where. */
   senseFriends?: string[];
-  /** Pressed this tick: attack with the weapon. */
+  /** Pressed this tick: attack with the weapon, or raise the shield. */
   use: boolean;
+  /** Held down: keep the shield raised for as long as it is held. */
+  hold?: boolean;
   /** Pressed this tick: jump. */
   jump?: boolean;
   /** Direction to attack or block in (radians); defaults to the facing. */
@@ -346,6 +363,8 @@ export interface PlayerInput {
   buy?: string;
   /** Pressed this tick, at a shop: put on this item you own, or take it off if you wear it. */
   wear?: string;
+  /** Pressed this tick, at a weapon shack: buy this weapon (it replaces what you carry). */
+  arm?: Weapon;
 }
 
 export const emptyInput = (): PlayerInput => ({
@@ -375,7 +394,7 @@ export interface Quest {
 }
 
 export interface Action {
-  kind: 'swing' | 'draw';
+  kind: 'swing' | 'draw' | 'block';
   start: number;
   end: number;
   /** For a swing: 0 slash from the right, 1 backhand from the left, 2 overhead finisher. */
@@ -424,9 +443,14 @@ export interface Player {
   ghost: boolean;
   /** A ghost's killer (player id), on whom it can take revenge at a devil totem. Null: no revenge to take. */
   revengeOn: number | null;
-  /** This player's own weapon, carried whenever alive. */
+  /** This player's own weapon, a sword or a bow: what they carry each time they come back to life. */
   weapon: Weapon;
-  /** What is in hand: the weapon, a duel's sword, a borrowed catapult, or nothing (a ghost). */
+  /**
+   * What they carry now: their own weapon, or one bought at a weapon shack until they die.
+   * Null: a shield took it away (until they buy another or die).
+   */
+  carried: Weapon | null;
+  /** What is in hand: what they carry, a duel's sword, a borrowed catapult, or nothing (a ghost). */
   item: Item | null;
   quest: Quest | null;
   /** A ritual being performed: it completes at end, if the player keeps still until then. */
@@ -445,7 +469,7 @@ export interface Player {
   jumpTouched: boolean;
   /** The last sword strike of a combo, and until when the next press continues it. */
   combo: { step: number; until: number } | null;
-  stats: { picked: number; trampled: number; games: number; kills: number; deaths: number; pigeons: number };
+  stats: { picked: number; trampled: number; games: number; kills: number; deaths: number; pigeons: number; disarms: number };
   input: PlayerInput;
 }
 
@@ -576,6 +600,12 @@ export interface ShootSpot {
   freeAt: number;
 }
 
+/** A weapon shack. Only the living can see it; walking up to it opens its rack. */
+export interface WeaponShack {
+  id: number;
+  pos: Vec2;
+}
+
 /** A shop stall. Only ghosts can see it; walking up to it opens its inventory. */
 export interface Shop {
   id: number;
@@ -609,6 +639,9 @@ export interface Arrow {
   traveled: number;
   /** A catapult stone: it can hit pigeons, but is harmless to players. */
   stone?: boolean;
+  /** Speed and how far it can fly, when not a plain bow's (a longbow or crossbow shot). */
+  speed?: number;
+  maxRange?: number;
 }
 
 export type EndReason = 'time' | 'cleared' | 'abandoned';
@@ -655,6 +688,9 @@ export type EventType =
   | 'pigeon'
   | 'flush'
   | 'buy'
+  | 'arm'
+  | 'block'
+  | 'disarm'
   | 'ritual'
   | 'duel'
   | 'duelEnd'
@@ -697,7 +733,7 @@ export interface NewPlayer {
   wardrobe?: Wardrobe;
   /** A human's friend tag. */
   tag?: string;
-  /** The weapon it carries; by default every other player gets a sword, the rest a bow. */
+  /** Its own weapon; by default every other player gets a sword, the rest a bow. */
   weapon?: Weapon;
 }
 
@@ -733,6 +769,8 @@ export class Sim {
   readonly fields: BallField[] = [];
   /** Shop stalls, seen only by ghosts. They stay where they are. */
   readonly shops: Shop[] = [];
+  /** Weapon shacks, seen only by the living. They stay where they are. */
+  readonly shacks: WeaponShack[] = [];
   readonly arrows: Arrow[] = [];
   readonly results: GameResult[] = [];
   readonly events: SimEvent[] = [];
@@ -754,7 +792,7 @@ export class Sim {
   constructor(
     readonly world: World,
     seed = 1,
-    opts: { huntSpots?: number; shootSpots?: number; ballFields?: number; totems?: Partial<Record<TotemKind, number>>; shops?: number } = {},
+    opts: { huntSpots?: number; shootSpots?: number; ballFields?: number; totems?: Partial<Record<TotemKind, number>>; shops?: number; shacks?: number } = {},
   ) {
     this.rng = new Rng(seed);
     const first = world.firstArena;
@@ -800,6 +838,22 @@ export class Sim {
         }
       }
       this.shops.push({ id: i + 1, pos: best! });
+    }
+    // Weapon shacks the same way, away from the shops and each other. They draw from their own random
+    // numbers, so the rest of the map comes out as without them.
+    const shackRng = new Rng(seed * 104729 + 31);
+    for (let i = 0; i < (opts.shacks ?? WEAPON_SHACK_COUNT); i++) {
+      let best: Vec2 | null = null;
+      let bestGap = -1;
+      for (let k = 0; k < 12; k++) {
+        const c = this.findTotemSpot(undefined, shackRng);
+        const gap = Math.min(Infinity, ...[...this.shops, ...this.shacks].map((s) => dist(s.pos, c)));
+        if (gap > bestGap) {
+          bestGap = gap;
+          best = c;
+        }
+      }
+      this.shacks.push({ id: i + 1, pos: best! });
     }
   }
 
@@ -856,6 +910,7 @@ export class Sim {
       ghost: false,
       revengeOn: null,
       weapon,
+      carried: weapon,
       item: weapon,
       quest: null,
       ritual: null,
@@ -867,7 +922,7 @@ export class Sim {
       jumpVy: 0,
       jumpTouched: false,
       combo: null,
-      stats: { picked: 0, trampled: 0, games: 0, kills: 0, deaths: 0, pigeons: 0 },
+      stats: { picked: 0, trampled: 0, games: 0, kills: 0, deaths: 0, pigeons: 0, disarms: 0 },
       input: emptyInput(),
     };
     this.players.push(player);
@@ -1037,6 +1092,23 @@ export class Sim {
     return !!this.shopAt(p) && !p.owned.includes(id) && p.coins >= this.priceFor(p, id);
   }
 
+  /** The weapon shack a living player stands at, if any. Ghosts cannot see the shacks. */
+  shackAt(p: Player): WeaponShack | undefined {
+    if (p.ghost) return undefined;
+    return this.shacks.find((s) => dist(p.pos, s.pos) <= WEAPON_SHACK_RANGE);
+  }
+
+  /** Whether the player can buy this weapon right now: at a shack, with the coins, and not carrying one already. */
+  canArm(p: Player, id: Weapon): boolean {
+    const w = weaponSpec(id);
+    return !!w && !!this.shackAt(p) && p.carried !== id && p.coins >= w.price;
+  }
+
+  /** Whether a raised shield is up right now. */
+  isBlocking(p: Player): boolean {
+    return p.action?.kind === 'block' && p.action.end > this.time;
+  }
+
   /** Pays Prestige, and as many coins with it. */
   award(p: Player, prestige: number) {
     p.prestige += prestige;
@@ -1189,6 +1261,7 @@ export class Sim {
       p.input.jump = false;
       p.input.buy = undefined;
       p.input.wear = undefined;
+      p.input.arm = undefined;
     }
   }
 
@@ -1218,6 +1291,7 @@ export class Sim {
     this.stepJump(p, input, dt);
     if (input.buy) this.buy(p, input.buy);
     if (input.wear) this.wear(p, input.wear);
+    if (input.arm) this.arm(p, input.arm);
     if (input.ritual) this.startRitual(p, input.ritual, input.duelFriends);
     this.stepRitual(p, input);
 
@@ -1255,10 +1329,10 @@ export class Sim {
     } else {
       p.stamina = Math.min(max, p.stamina + STAMINA_REGEN * dt);
     }
-    // Picking means crouching: slow walk only. Swinging and drawing slow you too.
+    // Picking means crouching: slow walk only. Swinging and drawing slow you too, and a raised shield more.
     const picking = p.pickTarget !== null;
     let speed = picking ? 1.2 : p.sprinting ? sprintSpeed(p.skills) : p.sneaking ? WALK_SPEED * SNEAK_SPEED : WALK_SPEED;
-    if (p.action) speed *= 0.5;
+    if (p.action) speed *= p.action.kind === 'block' ? SHIELD_SPEED : 0.5;
     // Walking (or sprinting) backwards, against the way you face, is a little slower.
     if (moving && Math.abs(angleDiff(heading(move), p.facing)) > Math.PI / 2) speed *= BACKWARD_SPEED;
     if (p.ghost) speed = WALK_SPEED * GHOST_SPEED;
@@ -1401,6 +1475,25 @@ export class Sim {
     }
   }
 
+  /**
+   * Buys a weapon at a shack. You carry one thing: it takes the place of what you
+   * carry, and it is yours until you die. A duel's sword or a borrowed catapult stays
+   * in hand until handed back.
+   */
+  private arm(p: Player, id: Weapon) {
+    if (!this.canArm(p, id)) return;
+    const w = weaponSpec(id)!;
+    p.coins -= w.price;
+    const inHand = p.item === p.carried || p.item === null;
+    p.carried = id;
+    if (inHand) {
+      p.item = id;
+      p.action = null;
+      p.combo = null;
+    }
+    this.log('arm', `${p.name} bought ${weaponWithArticle(id)}`, 'info', [p.id], p.pos);
+  }
+
   /** Puts on an item you own, or takes it off if you already wear it. */
   private wear(p: Player, id: string) {
     const c = cosmetic(id);
@@ -1446,8 +1539,10 @@ export class Sim {
   private resolveCollisions() {
     const markers = [...this.hunts, ...this.ranges, ...this.fields].map((h) => ({ pos: h.arena.center, radius: 0.6 }));
     const totems = this.totems.filter((t) => t.readyAt <= this.time).map((t) => ({ pos: t.pos, radius: 0.55 }));
+    // A weapon shack is solid for the living; ghosts float through it.
+    const shacks = this.shacks.map((s) => ({ pos: s.pos, radius: 0.9 }));
     for (const p of this.players) {
-      for (const o of [...this.world.obstaclesNear(p.pos, PLAYER_RADIUS), ...markers, ...totems]) {
+      for (const o of [...this.world.obstaclesNear(p.pos, PLAYER_RADIUS), ...markers, ...totems, ...(p.ghost ? [] : shacks)]) {
         const min = o.radius + PLAYER_RADIUS;
         const d = dist(p.pos, o.pos);
         if (d >= min || d < 1e-6) continue;
@@ -1503,7 +1598,7 @@ export class Sim {
     p.quest = { kind, until: this.time + QUEST_SECONDS, count: 0 };
     // A borrowed catapult goes back: a quest is fought with your own weapon.
     if (p.item === 'catapult') {
-      p.item = p.weapon;
+      p.item = p.carried;
       p.action = null;
     }
     p.pickTarget = null;
@@ -1516,10 +1611,11 @@ export class Sim {
     this.relocateTotem(t, QUEST_TOTEM_RESPAWN);
   }
 
-  /** A ghost comes back to life next to a totem, with its weapon in hand. Its chance of revenge is over. */
+  /** A ghost comes back to life next to a totem, with its own weapon in hand. Its chance of revenge is over. */
   private revive(p: Player, t: Totem) {
     p.ghost = false;
     p.revengeOn = null;
+    p.carried = p.weapon;
     p.item = p.weapon;
     p.action = null;
     p.combo = null;
@@ -1579,19 +1675,19 @@ export class Sim {
   }
 
   /** Somewhere on dry, open land, away from hunt areas and other totems. */
-  findTotemSpot(near?: Vec2): Vec2 {
+  findTotemSpot(near?: Vec2, rng: Rng = this.rng): Vec2 {
     const w = this.world;
     const lim = w.halfSize;
     for (let attempt = 0; attempt < 600; attempt++) {
       const relax = attempt > 400;
       const c = near
-        ? wrap(add(near, scale(fromHeading(this.rng.range(0, Math.PI * 2)), this.rng.range(20, 60))))
-        : v(this.rng.range(-lim, lim), this.rng.range(-lim, lim));
+        ? wrap(add(near, scale(fromHeading(rng.range(0, Math.PI * 2)), rng.range(20, 60))))
+        : v(rng.range(-lim, lim), rng.range(-lim, lim));
       if (w.blocked(c) || w.streamDistAt(c) < 4 || w.obstaclesNear(c, 2).length > 0) continue;
       if ([...this.hunts, ...this.fields].some((h) => dist(c, h.arena.center) < h.arena.radius + 6)) continue;
       if (this.ranges.some((r) => dist(c, r.arena.center) < r.arena.radius * 0.6)) continue;
       if (!relax && this.totems.some((t) => dist(c, t.pos) < 25)) continue;
-      if (!relax && this.shops.some((s) => dist(c, s.pos) < 12)) continue;
+      if (!relax && [...this.shops, ...this.shacks].some((s) => dist(c, s.pos) < 12)) continue;
       return c;
     }
     return w.findLand(this.rng, w.spawnPoint, 6, 20);
@@ -1605,26 +1701,49 @@ export class Sim {
     p.pickTarget = null;
     p.pickProgress = 0;
     const t = this.time;
+    const strike = weaponSpec(p.item)?.strike;
     if (p.item === 'sword') {
       const c = p.combo && t <= p.combo.until && p.combo.step < 2 ? p.combo.step + 1 : 0;
       const windup = c === 0 ? SWORD_WINDUP : c === 1 ? SWORD_COMBO_WINDUP : SWORD_FINISHER_WINDUP;
       p.action = { kind: 'swing', start: t, end: t + windup, step: c };
+    } else if (strike) {
+      p.action = { kind: 'swing', start: t, end: t + strike.windup, step: 0 };
     } else if (p.item === 'catapult') {
       p.action = { kind: 'draw', start: t, end: t + CATAPULT_DRAW };
+    } else if (p.item === 'shield') {
+      p.action = { kind: 'block', start: t, end: t + BLOCK_TIME };
+      p.readyAt = t + BLOCK_COOLDOWN;
+      this.shieldBash(p);
     } else {
-      p.action = { kind: 'draw', start: t, end: t + BOW_DRAW };
-      this.log('draw', `${p.name} draws the bow`, 'info', [p.id], p.pos);
+      p.action = { kind: 'draw', start: t, end: t + shotStats(p.item).draw };
+      this.log('draw', `${p.name} draws the ${weaponSpec(p.item)!.name.toLowerCase()}`, 'info', [p.id], p.pos);
     }
   }
 
   private stepAction(p: Player, input: PlayerInput) {
     const a = p.action;
     if (!a) return;
-    // A drawn bow follows the aim; a swing is committed.
+    // A drawn bow and a raised shield follow the aim; a swing is committed.
     if (a.kind !== 'swing' && input.aim !== undefined) p.facing = input.aim;
+    if (a.kind === 'block') {
+      if (input.hold && p.item === 'shield') {
+        // Held: the shield stays up; the pause before raising it again starts on letting go.
+        a.end = Math.max(a.end, this.time + 0.05);
+        p.readyAt = Math.max(p.readyAt, a.end + BLOCK_COOLDOWN - BLOCK_TIME);
+      }
+      if (this.time >= a.end || p.item !== 'shield') p.action = null;
+      else this.shieldBash(p);
+      return;
+    }
     if (this.time < a.end) return;
     p.action = null;
-    if (a.kind === 'swing') {
+    const strike = weaponSpec(p.item)?.strike;
+    if (a.kind === 'swing' && strike) {
+      p.readyAt = this.time + strike.recover;
+      this.moveBy(p, scale(fromHeading(p.facing), strike.lunge));
+      this.log('swing', `${p.name} swings ${weaponWithArticle(p.item as Weapon)}`, 'info', [p.id], p.pos);
+      this.strike(p, 0, strike);
+    } else if (a.kind === 'swing') {
       const step = a.step ?? 0;
       p.readyAt = this.time + (step === 2 ? SWORD_FINISHER_RECOVER : SWORD_RECOVER);
       p.combo = step === 2 ? null : { step, until: this.time + SWORD_COMBO_WINDOW };
@@ -1635,10 +1754,49 @@ export class Sim {
     } else if (p.item === 'catapult') {
       p.readyAt = this.time + Math.max(0.2, CATAPULT_COOLDOWN - CATAPULT_DRAW);
       this.shoot(p, input.aimDist, input.aimY, true);
-    } else {
-      p.readyAt = this.time + Math.max(0.3, BOW_COOLDOWN - BOW_DRAW);
+    } else if (weaponClass(p.item) === 'bow') {
+      const shot = shotStats(p.item);
+      p.readyAt = this.time + Math.max(0.3, shot.cooldown - shot.draw);
       this.shoot(p, input.aimDist, input.aimY);
     }
+  }
+
+  /** Whether a raised shield faces something coming from the given point. */
+  private shieldFaces(p: Player, from: Vec2): boolean {
+    return this.isBlocking(p) && Math.abs(angleDiff(heading(sub(from, p.pos)), p.facing)) <= BLOCK_ARC;
+  }
+
+  /** A raised shield pushed into someone holding a weapon (or a shield) takes it away from them. */
+  private shieldBash(p: Player) {
+    for (const q of this.players) {
+      if (q === p || q.ghost || !q.item || q.item === 'catapult') continue;
+      if (dist(p.pos, q.pos) > BASH_RANGE + 2 * PLAYER_RADIUS) continue;
+      if (Math.abs(angleDiff(heading(sub(q.pos, p.pos)), p.facing)) > BLOCK_ARC) continue;
+      this.disarm(q, p);
+    }
+  }
+
+  /**
+   * Takes away what q holds. They carry nothing until they buy something at a weapon shack, or
+   * die and come back. A duel ends with nobody winning. An angel who disarms a devil is paid
+   * as for killing one.
+   */
+  private disarm(q: Player, by: Player) {
+    const lost = q.item!;
+    const foe = this.duelFoe(q);
+    if (foe) this.finishDuel(q, foe, null, `${q.name} was disarmed`);
+    q.carried = null;
+    q.item = null;
+    q.action = null;
+    q.combo = null;
+    by.stats.disarms++;
+    let bonus = '';
+    if (by.quest?.kind === 'angel' && q.quest?.kind === 'devil') {
+      by.quest.count++;
+      this.award(by, PRESTIGE_PER_DEVIL);
+      bonus = ` (+${PRESTIGE_PER_DEVIL})`;
+    }
+    this.log('disarm', `${by.name} knocked ${weaponWithArticle(lost as Weapon)} out of ${q.name}'s hands${bonus}!`, 'good', [by.id, q.id], q.pos);
   }
 
   /**
@@ -1650,25 +1808,31 @@ export class Sim {
     const y = this.world.groundAt(p.pos) + ARROW_LAUNCH_HEIGHT;
     const high = aimY !== undefined && aimY > y + 1;
     const min = high ? HIGH_SHOT_MIN_RANGE : ARROW_MIN_RANGE;
-    const range = Math.min(ARROW_MAX_RANGE, Math.max(min, aimDist ?? ARROW_DEFAULT_RANGE));
+    const shot = stone ? BOW_SHOT : shotStats(p.item);
+    const range = Math.min(shot.maxRange, Math.max(min, aimDist ?? ARROW_DEFAULT_RANGE));
     const start = add(p.pos, scale(dir, PLAYER_RADIUS + 0.2));
     // y(T) = target, with T the time to fly the rest of the way.
     const land = add(p.pos, scale(dir, range));
     const targetY = aimY ?? this.world.groundAt(land) + 1.1;
-    const T = Math.max(0.05, (range - PLAYER_RADIUS - 0.2) / ARROW_SPEED);
+    const T = Math.max(0.05, (range - PLAYER_RADIUS - 0.2) / shot.speed);
     const vy = (targetY - y + 0.5 * ARROW_GRAVITY * T * T) / T;
-    this.arrows.push({ id: this.nextArrowId++, owner: p.id, pos: start, y, dir, vy, traveled: 0, ...(stone ? { stone: true } : {}) });
+    const fast = shot !== BOW_SHOT ? { speed: shot.speed, maxRange: shot.maxRange } : {};
+    this.arrows.push({ id: this.nextArrowId++, owner: p.id, pos: start, y, dir, vy, traveled: 0, ...(stone ? { stone: true } : {}), ...fast });
     if (stone) this.log('sling', `${p.name} slings a stone`, 'info', [p.id], p.pos);
     else this.log('shoot', `${p.name} shoots an arrow`, 'info', [p.id], p.pos);
   }
 
-  private strike(p: Player, step = 0) {
-    const range = step === 2 ? SWORD_FINISHER_RANGE : SWORD_RANGE;
-    const arc = step === 2 ? SWORD_FINISHER_ARC : SWORD_ARC;
+  private strike(p: Player, step = 0, stats?: { range: number; arc: number }) {
+    const range = stats?.range ?? (step === 2 ? SWORD_FINISHER_RANGE : SWORD_RANGE);
+    const arc = stats?.arc ?? (step === 2 ? SWORD_FINISHER_ARC : SWORD_ARC);
     for (const q of this.players) {
       if (q === p || !this.canBeHit(q)) continue;
       const d = dist(p.pos, q.pos);
       if (d > range || Math.abs(angleDiff(heading(sub(q.pos, p.pos)), p.facing)) > arc) continue;
+      if (this.shieldFaces(q, p.pos)) {
+        this.log('block', `${q.name} blocked ${p.name}'s ${weaponSpec(p.item)?.name.toLowerCase() ?? 'blow'}`, 'good', [q.id, p.id], q.pos);
+        continue;
+      }
       this.kill(q, p, 'sword');
     }
   }
@@ -1681,12 +1845,13 @@ export class Sim {
       const n = 4;
       const h = dt / n;
       for (let s = 0; s < n && !gone; s++) {
-        a.pos = add(a.pos, scale(a.dir, ARROW_SPEED * h));
+        const speed = a.speed ?? ARROW_SPEED;
+        a.pos = add(a.pos, scale(a.dir, speed * h));
         a.y += a.vy * h - 0.5 * ARROW_GRAVITY * h * h;
         a.vy -= ARROW_GRAVITY * h;
-        a.traveled += ARROW_SPEED * h;
+        a.traveled += speed * h;
         const ground = this.world.groundAt(a.pos);
-        if (a.traveled > ARROW_MAX_RANGE * 1.6 || a.y < ground) gone = true; // stuck in the ground
+        if (a.traveled > (a.maxRange ?? ARROW_MAX_RANGE) * 1.6 || a.y < ground) gone = true; // stuck in the ground
         else if (a.y < ground + 4 && this.world.obstaclesNear(a.pos, 0.1).some((o) => dist(o.pos, a.pos) < o.radius)) gone = true;
         else if (this.shotNearPigeons(a)) gone = true;
         else {
@@ -1698,7 +1863,10 @@ export class Sim {
               gone = true; // a stone bounces off harmlessly
               break;
             }
-            this.kill(q, this.player(a.owner), 'arrow');
+            const shooter = this.player(a.owner);
+            if (this.shieldFaces(q, sub(a.pos, a.dir))) {
+              this.log('block', `${q.name} blocked an arrow${shooter ? ` from ${shooter.name}` : ''}`, 'good', [q.id, a.owner], q.pos);
+            } else this.kill(q, shooter, 'arrow');
             gone = true;
             break;
           }
@@ -1721,6 +1889,8 @@ export class Sim {
     q.ritual = null;
     q.ghost = true;
     q.item = null;
+    // A bought weapon is lost: coming back, they have their own again.
+    q.carried = q.weapon;
     q.quest = null;
     q.action = null;
     q.pickTarget = null;
@@ -1795,7 +1965,7 @@ export class Sim {
           revealAt: this.time + SURVIVAL_REVEAL_INTERVAL,
         };
         if (q.item === 'catapult') {
-          q.item = q.weapon;
+          q.item = q.carried;
           q.action = null;
         }
       }
@@ -1974,7 +2144,7 @@ export class Sim {
   private clearDuel(p: Player, why: string) {
     if (p.quest?.kind !== 'duel') return;
     p.quest = null;
-    if (!p.ghost) p.item = p.weapon;
+    if (!p.ghost) p.item = p.carried;
     p.action = null;
     p.combo = null;
     if (p.ritual?.kind === 'compass') p.ritual = null;
@@ -1988,7 +2158,7 @@ export class Sim {
   private finishDuel(a: Player, b: Player, winner: Player | null, why: string) {
     for (const p of [a, b]) {
       p.quest = null;
-      if (!p.ghost) p.item = p.weapon;
+      if (!p.ghost) p.item = p.carried;
       p.action = null;
       p.combo = null;
       if (p.ritual?.kind === 'compass') p.ritual = null;
@@ -2561,7 +2731,7 @@ export class Sim {
       if (p.item !== 'catapult') continue;
       const inShoot = this.ranges.some((r) => r.game && dist(p.pos, r.arena.center) <= r.arena.radius + CATAPULT_LEASH);
       if (inShoot) continue;
-      p.item = p.weapon;
+      p.item = p.carried;
       p.action = null;
     }
   }
