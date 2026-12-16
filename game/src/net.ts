@@ -9,6 +9,9 @@ import {
   Flower,
   GameResult,
   HuntSpot,
+  JUMP_AIR_TIME,
+  JUMP_SPEED,
+  JUMP_STAMINA,
   Pigeon,
   Player,
   PlayerInput,
@@ -20,6 +23,7 @@ import {
   SimEvent,
   Totem,
   emptyInput,
+  stepFall,
 } from './sim/sim';
 import { AIDirector, Personality } from './sim/ai';
 import { Rng } from './sim/math';
@@ -675,8 +679,14 @@ export class Guest {
   private lastHeard = 0;
   /** Where the host says each player is; drawn positions glide toward it. */
   private targets = new Map<number, Vec2>();
+  /**
+   * Our own jump is drawn the moment we press Space, not a round trip later: the host's
+   * copy of it (kept here) is not drawn. A jump only the host saw is taken over.
+   */
+  private hostJump = { jumpY: 0, jumpVy: 0 };
+  private clock = 0;
+  private ownJumpAt = -Infinity;
   private lastEventSeq = 0;
-  private lastResultId = 0;
   private seq = -1;
   /** The latest state from the host, as sent. */
   mirror: WireState | null = null;
@@ -800,7 +810,6 @@ export class Guest {
     this.sim = sim;
     // Events and results already in the sim are not added again.
     for (const e of sim.events) this.lastEventSeq = Math.max(this.lastEventSeq, e.seq);
-    for (const r of sim.results) this.lastResultId = Math.max(this.lastResultId, r.gameId);
     this.applyMirror();
   }
 
@@ -838,8 +847,18 @@ export class Guest {
         sim.players.push(p);
       } else {
         const drawn = p.pos;
+        const { jumpY, jumpVy } = p;
         Object.assign(p, ps);
         p.pos = drawn;
+        if (p.id === this.myId) {
+          this.hostJump = { jumpY: ps.jumpY ?? 0, jumpVy: ps.jumpVy ?? 0 };
+          const predicted = this.clock - this.ownJumpAt < JUMP_AIR_TIME + 1;
+          if (airborne(this.hostJump) && !airborne({ jumpY, jumpVy }) && !predicted) this.ownJumpAt = -Infinity;
+          else {
+            p.jumpY = jumpY;
+            p.jumpVy = jumpVy;
+          }
+        }
       }
       this.targets.set(ps.id, ps.pos);
     }
@@ -849,15 +868,19 @@ export class Guest {
       sim.events.push(e);
     }
     if (sim.events.length > 200) sim.events.splice(0, sim.events.length - 200);
+    // Results come in the order games ended, not by game number: a game started later can end first.
     for (const r of s.results) {
-      if (r.gameId <= this.lastResultId) continue;
-      this.lastResultId = r.gameId;
+      if (sim.results.some((x) => x.gameId === r.gameId)) continue;
       sim.results.push(r);
     }
   }
 
-  /** Glide drawn positions toward the latest snapshot, to hide the 10-20 Hz updates. */
-  smooth(sim: Sim, dt: number) {
+  /**
+   * Glide drawn positions toward the latest snapshot, to hide the 10-20 Hz updates.
+   * @param input What we pressed this step: a jump is drawn at once.
+   */
+  smooth(sim: Sim, dt: number, input?: PlayerInput) {
+    this.clock += dt;
     // The clock runs on between snapshots, so pigeons fly smoothly (the next snapshot resets it).
     sim.time += dt;
     // Keep-up balls fly on between snapshots.
@@ -873,6 +896,13 @@ export class Guest {
       a.vy -= ARROW_GRAVITY * dt;
     }
     for (const p of sim.players) {
+      // Jumps rise and fall between snapshots. Ours starts here, if the host will let it:
+      // it ignores a jump while it still sees us in the air.
+      if (p.id === this.myId && input?.jump && !p.ghost && !airborne(p) && !airborne(this.hostJump) && p.stamina >= JUMP_STAMINA) {
+        p.jumpVy = JUMP_SPEED;
+        this.ownJumpAt = this.clock;
+      }
+      stepFall(p, dt);
       const t = this.targets.get(p.id);
       if (!t) continue;
       if (dist(p.pos, t) > 6) p.pos = { ...t };
@@ -919,6 +949,10 @@ export class Guest {
   }
 }
 
+function airborne(j: { jumpY: number; jumpVy: number }): boolean {
+  return j.jumpY > 0 || j.jumpVy > 0;
+}
+
 /** Sends a guest's input 30 times a second, keeping one-shot actions until they are sent. */
 export class InputPump {
   private pending: PlayerInput | null = null;
@@ -929,7 +963,7 @@ export class InputPump {
   push(i: PlayerInput, step: number) {
     const p = this.pending;
     this.pending = p
-      ? { ...i, sense: p.sense || i.sense, use: p.use || i.use, jump: p.jump || i.jump, seek: i.seek ?? p.seek, senseFriends: i.senseFriends ?? p.senseFriends, ritual: i.ritual ?? p.ritual, duelFriends: i.ritual ? i.duelFriends : p.duelFriends, buy: i.buy ?? p.buy, wear: i.wear ?? p.wear }
+      ? { ...i, sense: p.sense || i.sense, use: p.use || i.use, jump: p.jump || i.jump, seek: i.seek ?? p.seek, senseFriends: i.senseFriends ?? p.senseFriends, ritual: i.ritual ?? p.ritual, duelFriends: i.ritual ? i.duelFriends : p.duelFriends, buy: i.buy ?? p.buy, wear: i.wear ?? p.wear, arm: i.arm ?? p.arm }
       : i;
     this.timer -= step;
     if (this.timer <= 0) {

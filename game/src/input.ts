@@ -151,8 +151,10 @@ export class HumanInput {
       ...(ritual ? { ritual: ritual.kind, ...(ritual.friends ? { duelFriends: ritual.friends } : {}) } : {}),
       use: this.consume('KeyF') || this.consume('Mouse0'),
       hold: k('KeyF') || k('Mouse0'),
-      // Attacks and the shield go where the camera looks.
+      // Attacks and the shield go where the camera looks, and you always face that way too,
+      // so S walks you backwards (to keep an eye on whoever passed you the ball).
       aim: yaw,
+      face: yaw,
     };
   }
 }

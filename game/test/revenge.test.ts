@@ -25,9 +25,10 @@ const DT = 1 / 30;
 
 function setup() {
   const sim = new Sim(world, 5);
-  const a = sim.addPlayer({ name: 'Ann', color: 0, skills: build, isHuman: true, weapon: 'sword' });
-  const b = sim.addPlayer({ name: 'Bea', color: 0, skills: build, isHuman: true, weapon: 'sword', pos: add(a.pos, v(0, 100)) });
-  const c = sim.addPlayer({ name: 'Cy', color: 0, skills: build, isHuman: true, weapon: 'sword', pos: add(a.pos, v(100, 0)) });
+  const a = sim.addPlayer({ name: 'Ann', color: 0, skills: build, isHuman: true });
+  const b = sim.addPlayer({ name: 'Bea', color: 0, skills: build, isHuman: true, pos: add(a.pos, v(0, 100)) });
+  const c = sim.addPlayer({ name: 'Cy', color: 0, skills: build, isHuman: true, pos: add(a.pos, v(100, 0)) });
+  for (const p of [a, b, c]) p.carried = p.item = 'sword'; // as if bought at a weapon shack
   return { sim, a, b, c };
 }
 
@@ -70,6 +71,17 @@ function swearRevenge(sim: Sim, a: Player, b: Player) {
 }
 
 describe('revenge', () => {
+  it('the killer can tell who is out for revenge on them, until it ends', () => {
+    const { sim, a, b, c } = setup();
+    expect(sim.avengersOn(b)).toEqual([]);
+    swearRevenge(sim, a, b);
+    expect(a.quest?.kind).toBe('revenge');
+    expect(sim.avengersOn(b)).toEqual([a]);
+    expect(sim.avengersOn(c)).toEqual([]);
+    wait(sim, REVENGE_SECONDS + 1);
+    expect(sim.avengersOn(b)).toEqual([]);
+  });
+
   it('a ghost remembers who killed it', () => {
     const { sim, a, b } = setup();
     cutDown(sim, b, a);
@@ -85,7 +97,9 @@ describe('revenge', () => {
     const { sim, a, b } = setup();
     const t = swearRevenge(sim, a, b);
     expect(a.ghost).toBe(false);
-    expect(a.item).toBe(a.weapon);
+    // The weapon was lost, but the devil totem gives one to take the revenge with: anything but a shield.
+    expect(a.item).not.toBeNull();
+    expect(a.item).not.toBe('shield');
     expect(a.quest?.kind).toBe('revenge');
     expect(sim.revengeFoe(a)).toBe(b);
     expect(a.quest!.until - sim.time).toBeCloseTo(REVENGE_SECONDS, 0);
@@ -118,6 +132,7 @@ describe('revenge', () => {
   it('killing the killer pays the big reward, and they get no revenge for it', () => {
     const { sim, a, b } = setup();
     swearRevenge(sim, a, b);
+    a.carried = a.item = 'sword'; // bought again after coming back
     wait(sim, 3.1); // safe for a moment after coming back
     cutDown(sim, a, b);
     expect(b.ghost).toBe(true);
@@ -132,6 +147,7 @@ describe('revenge', () => {
   it('on a revenge, killing anyone else pays nothing and the revenge goes on', () => {
     const { sim, a, b, c } = setup();
     swearRevenge(sim, a, b);
+    a.carried = a.item = 'sword'; // bought again after coming back
     wait(sim, 3.1);
     cutDown(sim, a, c);
     expect(c.ghost).toBe(true);
@@ -144,12 +160,16 @@ describe('revenge', () => {
   it('a revenge kill can still be paid back by a third kill: only the revenge itself is exempt', () => {
     const { sim, a, b } = setup();
     swearRevenge(sim, a, b);
+    a.carried = a.item = 'sword'; // whatever the totem gave: a sword, to strike as cutDown does
     wait(sim, 3.1);
     cutDown(sim, a, b); // revenge: b gets none
-    // b comes back at a revival totem and kills a again: that is a fresh kill, and a may take revenge.
+    expect(b.ghost).toBe(true);
+    expect(b.revengeOn).toBeNull();
+    // b comes back at a revival totem, buys a sword and kills a again: that is a fresh kill, and a may take revenge.
     totemBy(sim, b, 'revive');
     press(sim, b, { interact: true });
     expect(b.ghost).toBe(false);
+    b.carried = b.item = 'sword';
     wait(sim, 3.1);
     cutDown(sim, b, a);
     expect(a.revengeOn).toBe(b.id);
@@ -235,7 +255,8 @@ describe('revenge', () => {
     const snap = makeSnapshot(sim);
     const ghost = snap.players.find((p) => p.id === a.id)!;
     expect(ghost.revengeOn).toBe(b.id);
-    expect(ghost.weapon).toBe('sword');
+    expect(ghost.carried).toBeNull();
+    expect(snap.players.find((p) => p.id === b.id)!.carried).toBe('sword');
   });
 });
 

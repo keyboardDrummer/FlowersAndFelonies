@@ -77,6 +77,8 @@ import {
   totemSightRange,
 } from './sim/skills';
 
+import { releaseNotesHtml } from './version';
+
 const r1 = (n: number) => (Math.round(n * 10) / 10).toString();
 const r2 = (n: number) => (Math.round(n * 100) / 100).toString();
 const pct = (f: number) => `${Math.round(f * 100)}%`;
@@ -133,7 +135,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
     title: 'Keys',
     html: () => `
       <table class="keys">
-        <tr><td><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></td><td>Move, relative to the camera. The arrow keys also move forward and back, and turn the camera.</td></tr>
+        <tr><td><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></td><td>Move, relative to the camera. You always face where the camera looks, so <kbd>S</kbd> walks backwards (a little slower). The arrow keys also move forward and back, and turn the camera.</td></tr>
         <tr><td>Mouse</td><td>Look around. Click the game to lock the mouse, or drag to look. The wheel zooms.</td></tr>
         <tr><td>Mouse up, <kbd>R</kbd> / <kbd>V</kbd></td><td>Look and aim up or down, for example into the trees at a pigeon shoot.</td></tr>
         <tr><td><kbd>Shift</kbd></td><td>Sprint. Uses stamina.</td></tr>
@@ -226,7 +228,8 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>Find a shoot spot (a large wooded area) and hold <kbd>E</kbd> at the <b>pigeon totem</b> (a big pigeon on a perch)
         to start a <b>${SHOOT_DURATION} s</b> shoot. If one is already running, <kbd>E</kbd> there lends you a catapult.</li>
         <li>${PIGEONS_PER_SHOOT} pigeons sit on top of the tree crowns. Look up (mouse up, or <kbd>R</kbd>) and shoot with <kbd>F</kbd> or
-        click. The crosshair shows where your shot goes, and a shot aimed close to a pigeon goes to its height.</li>
+        click. The crosshair shows where your shot goes, and a shot aimed close to a pigeon goes to its height.
+        After a shot a ring fills around it while you reload (a crossbow shows no bolt until then).</li>
         <li>The catapult draws in ${r2(CATAPULT_DRAW)} s. Its stones fly in an arc and never hurt players.</li>
       </ol>
       <ul>
@@ -255,8 +258,8 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
     id: 'quests',
     title: 'Quests & fights',
     html: () => `
-      <p>Everyone carries a weapon from the start: a <b>sword</b> or a <b>bow</b>, the same one every time you come back to life.
-      A <b>weapon shack</b> sells others, and the shield (see <i>Weapon shacks</i>).
+      <p>Nobody starts with a weapon: buy one with coins at a <b>weapon shack</b> (see <i>Weapon shacks</i>), and you lose it when you die.
+      Your first coins come from Prestige, for instance by picking flowers.
       <kbd>F</kbd> or click attacks where you look. Anyone can kill anyone, but a kill only pays during a quest that rewards it.</p>
       <ul>
         <li><b>Sword</b>: the first swing is raised for ${r1(SWORD_WINDUP)} s before it strikes, so others see it coming. Press again
@@ -269,9 +272,11 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
       Totems are not on your map until you have found one: you notice it when you get close enough (see <i>Sight</i>),
       or use the totem finding spell (<kbd>T</kbd>).</p>
       <h4>${dot('devil')}Devil quest: hunt players</h4>
-      <p>Hold <kbd>E</kbd> at a red devil totem: every kill pays <b>+${PRESTIGE_PER_KILL}</b> while the quest runs. Devils wear big red horns and a pointed tail, their eyes glow red and their name tag has a red rim.</p>
+      <p>Hold <kbd>E</kbd> at a red devil totem: every kill pays <b>+${PRESTIGE_PER_KILL}</b> while the quest runs. Devils wear big red horns and a pointed tail, their eyes glow red and their name tag has a red rim.
+        Empty-handed, the totem gives you a weapon (any but the shield).</p>
       <h4>${dot('angel')}Angel quest: hunt the devils</h4>
-      <p>Hold <kbd>E</kbd> at a gold angel totem: every devil you kill, or disarm with a shield, pays <b>+${PRESTIGE_PER_DEVIL}</b> while the quest runs. Angels wear a golden halo and white wings, and their name tag has a gold rim.</p>
+      <p>Hold <kbd>E</kbd> at a gold angel totem: every devil you kill, or disarm with a shield, pays <b>+${PRESTIGE_PER_DEVIL}</b> while the quest runs. Angels wear a golden halo and white wings, and their name tag has a gold rim.
+        Empty-handed, the totem gives you a shield.</p>
       <h4>${dot('survival')}Survival: stay alive together</h4>
       <p>Hold <kbd>E</kbd> at an orange survival totem to call for a survival. Everyone sees the ring around the totem, and the call is
       heard some way off. When ${SURVIVAL_GATHER_SECONDS} s are up, everyone alive within ${SURVIVAL_RANGE} m of the totem who has no quest is in the group.</p>
@@ -289,8 +294,10 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
       when you start one, even if it is broken off. Press <kbd>B</kbd> (${SENSE_COST.duel}) and keep still for ${DUEL_RITUAL_SECONDS} s; moving,
       attacking, jumping or getting hit breaks it off, and everyone sees the red bar over your head while it lasts.</p>
       <ul>
-        <li>After the ritual you look for a duel. As soon as someone else does too, wherever they are, you are matched and both get a
-        <b>sword</b> for a duel of ${DUEL_SECONDS / 60} minutes. You can do other things while you wait; taking a totem's quest stops it.</li>
+        <li>After the ritual you look for a duel. As soon as someone else does too, wherever they are, you are matched for a duel of
+        ${DUEL_SECONDS / 60} minutes, each with the weapon you carry; with none, you are lent a <b>sword</b> until it is over. You can do other things while you wait.</li>
+        <li>A duel runs in the background. Call for one during a quest, and during a duel take a devil's or angel's quest, join a
+        survival, hunt flowers or borrow a catapult at a pigeon shoot: your weapon (or the lent sword) comes back when the catapult goes back.</li>
         <li><b>Friends only</b> (<kbd>B</kbd>, then <kbd>2</kbd>): you are only matched with one of your friends who looks for a duel too.</li>
         <li>Whoever kills the other takes <b>${DUEL_STAKE} Prestige</b> from them: the winner gains what the loser loses. Coins are
         not touched.</li>
@@ -301,11 +308,12 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
       </ul>
       <h4>${dot('devil')}Revenge: only from the ghost world</h4>
       <p>Killed by someone? As a ghost, go to a red <b>devil totem</b> instead of a revival totem and hold <kbd>E</kbd>
-      (<kbd>T</kbd> senses the way). You come back to life there with a revenge quest on your killer, for ${REVENGE_SECONDS / 60} minutes.</p>
+      (<kbd>T</kbd> senses the way). You come back to life there with a revenge quest on your killer, for ${REVENGE_SECONDS / 60} minutes, and a weapon (any but the shield).</p>
       <ul>
         <li>You get a glimpse of where your killer is at the start; after that, <kbd>Q</kbd> (${SENSE_COST.revenge}) shows a compass to them
         for ${REVENGE_COMPASS_SECONDS} s.</li>
         <li>Killing your killer pays <b>+${REVENGE_REWARD}</b>. Nobody else counts.</li>
+        <li>Your killer is warned the moment you swear it, and sees how long your revenge has left, but not where you are.</li>
         <li>Your killer cannot take revenge back for that kill.</li>
         <li>The chance is gone once you come back to life at a revival totem, or your killer leaves the game.</li>
         <li>Avengers wear a red headband.</li>
@@ -323,7 +331,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
       <h4>${dot('revive')}Ghosts and revival</h4>
       <ul>
         <li>Anyone hit by a blade or an arrow becomes a <b>ghost</b> where they fell, and loses their quest. You keep
-        your Prestige and coins; a weapon bought at a shack is lost, and you come back with your own sword or bow.</li>
+        your Prestige and coins, but lose your weapon: you come back empty-handed.</li>
         <li>Ghosts float fast and drift through the living, but cannot pick, play, fight or take quests.</li>
         <li>Find a cyan revival totem (<kbd>Q</kbd> senses the way) and hold <kbd>E</kbd> to come back. Each one moves elsewhere after use.</li>
         <li>Or, if someone killed you, take revenge at a devil totem (see <i>Revenge</i>).</li>
@@ -338,7 +346,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
       and press <kbd>E</kbd> to open its rack; <kbd>E</kbd> or <kbd>Esc</kbd> closes it.</p>
       <ul>
         <li>You carry <b>one thing at a time</b>: what you buy takes the place of what you carry.</li>
-        <li>It is yours <b>until you die</b>. Coming back to life, you have your own sword or bow again.</li>
+        <li>It is yours <b>until you die</b>. Coming back to life, you have nothing until you buy again.</li>
         <li>Weapons are paid for with coins, at a fixed price each.</li>
       </ul>
       <table>
@@ -351,8 +359,8 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>Behind a raised shield you move at ${pct(SHIELD_SPEED)} of your speed. After lowering it, it takes ${r1(BLOCK_COOLDOWN - BLOCK_TIME)} s
         before you can raise it again.</li>
         <li>Raise it into someone, or walk into them with it up, and you knock their weapon out of their hands. They carry nothing until
-        they buy another at a shack, or die and come back.</li>
-        <li>A shield cannot kill. In a duel, losing your sword to a shield ends the duel with no winner.</li>
+        they buy another at a shack.</li>
+        <li>A shield cannot kill. In a duel, losing your weapon to a shield ends the duel with no winner.</li>
       </ul>`,
   },
   {
@@ -392,7 +400,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <tr><td>Every catch after that (×${MAX_STREAK_MULTIPLIER} at most)</td><td class="pts">+${PRESTIGE_PER_PASS * MAX_STREAK_MULTIPLIER} each</td></tr>
         <tr><th>Quests</th><th></th></tr>
         <tr><td>Kill a player during your devil quest</td><td class="pts">+${PRESTIGE_PER_KILL}</td></tr>
-        <tr><td>Kill a devil during your angel quest</td><td class="pts">+${PRESTIGE_PER_DEVIL}</td></tr>
+        <tr><td>Kill or disarm a devil during your angel quest</td><td class="pts">+${PRESTIGE_PER_DEVIL}</td></tr>
         <tr><td>Kill your killer during your revenge</td><td class="pts">+${REVENGE_REWARD}</td></tr>
         <tr><td>Every ${SURVIVAL_PAY_INTERVAL} s alive during your survival</td><td class="pts">+${SURVIVAL_PAY}</td></tr>
         <tr><td>Kill a survivor (anyone outside their group)</td><td class="pts">+${SURVIVAL_BOUNTY}</td></tr>
@@ -408,6 +416,11 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>Dying costs time, not Prestige: the walk to a revival totem, and the rest of your quest. Only losing a duel costs Prestige.</li>
         <li>When a game you played in ends, a result card shows what you earned and who did best.</li>
       </ul>`,
+  },
+  {
+    id: 'version',
+    title: "What's new",
+    html: releaseNotesHtml,
   },
 ];
 

@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { Music, Sfx } from './audio';
 import { Hud } from './hud';
 import { Manual } from './manual';
+import { versionLine } from './version';
 import { ShopPanel } from './shop';
 import { ShackPanel } from './shack';
 import { shotStats, weaponClass } from './sim/weapons';
@@ -160,6 +161,11 @@ renderFriends();
 
 const manual = new Manual();
 $('manual-btn').addEventListener('click', () => manual.open());
+$('version').innerHTML = `${versionLine()} · <a href="#" id="whats-new">What's new</a>`;
+$('whats-new').addEventListener('click', (e) => {
+  e.preventDefault();
+  manual.open('version');
+});
 
 $('start').addEventListener('click', async () => {
   const name = ($<HTMLInputElement>('name').value.trim() || (code ? 'Guest' : 'Remy')).slice(0, 16);
@@ -212,7 +218,7 @@ function startLocal(opts: Parameters<typeof populate>[2]) {
   window.addEventListener('pagehide', () => host.stop());
   setupInvite(host);
   run(sim, me, (input, step) => {
-    me.input = withKeepUpFacing(sim, me, withAim(sim, me, input.view, input.read(step)));
+    me.input = withAim(sim, me, input.view, input.read(step));
     ai.update(step);
     sim.step(step);
   }, { ai, host });
@@ -238,8 +244,9 @@ function startGuest(guest: Guest, worldSeed: number, id: number) {
     };
     const pump = new InputPump((i) => guest.sendInput(i));
     run(sim, me, (input, step) => {
-      pump.push(withKeepUpFacing(sim, me, withAim(sim, me, input.view, input.read(step))), step);
-      guest.smooth(sim, step);
+      const i = withAim(sim, me, input.view, input.read(step));
+      pump.push(i, step);
+      guest.smooth(sim, step, i);
     }, { guest });
   };
   wait();
@@ -259,7 +266,7 @@ function startPublic(session: PublicSession) {
     $('result').innerHTML = `<h2>Disconnected</h2><p>${escapeHtml(why)}</p><p class="hint">Reload the page to join a public game again.</p>`;
     $('result').style.display = 'block';
   };
-  run(sim, me, (input, step) => session.tick(withKeepUpFacing(sim, me, withAim(sim, me, input.view, input.read(step))), step), {
+  run(sim, me, (input, step) => session.tick(withAim(sim, me, input.view, input.read(step)), step), {
     session,
   });
 }
@@ -376,7 +383,7 @@ function run(
         : e.type === 'block' ? (mine || close(e.at, 25) ? 'block' : null)
         : e.type === 'disarm' ? (byMe ? 'celebrate' : mine || close(e.at, 30) ? 'disarm' : null)
         : e.type === 'arm' ? (byMe ? 'arm' : null)
-        : e.type === 'revenge' ? (mine ? 'quest' : null)
+        : e.type === 'revenge' ? (byMe ? 'quest' : mine ? 'gasp' : null)
         : e.type === 'draw' ? (byMe || close(e.at, 20) ? 'draw' : null)
         : e.type === 'revive' ? (byMe ? 'revive' : null)
         : e.type === 'serve' ? (byMe || close(e.at, 30) ? 'bounce' : null)
@@ -397,8 +404,9 @@ function run(
     lastSeekUntil = me.seek ? me.seek.until : -1;
     const g = sim.huntOf(me)?.game ?? sim.rangeOf(me)?.game;
     const rally = sim.fieldOf(me)?.balls.length;
-    music.mood = me.quest
-      ? me.quest.until - sim.time < 10 ? 'urgent' : 'hunt'
+    const until = Math.min(me.quest?.until ?? Infinity, me.duel?.until ?? Infinity);
+    music.mood = until < Infinity
+      ? until - sim.time < 10 ? 'urgent' : 'hunt'
       : g ? (g.timeLeft < 15 ? 'urgent' : 'hunt')
       : rally ? 'hunt'
       : 'calm';
@@ -440,15 +448,6 @@ function run(
 
 /** How close (in radians) a pigeon must be to your line of aim for the shot to go to its height. */
 const PIGEON_AIM_HELP = 0.12;
-
-/**
- * Keep-up: a touched ball flies where you face. On a keep-up field your character
- * turns to where the camera looks, so the mouse aims the next pass.
- */
-function withKeepUpFacing(sim: Sim, me: Player, i: PlayerInput): PlayerInput {
-  if (me.item || i.aim === undefined || !sim.fieldOf(me)) return i;
-  return { ...i, face: i.aim };
-}
 
 /**
  * Bow and catapult aiming. You choose the direction with the camera: its heading,

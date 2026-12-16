@@ -87,6 +87,7 @@ export function buildWeapon(id: Weapon): THREE.Object3D {
       limbs.rotation.set(Math.PI / 2, 0, Math.PI * 0.15 + Math.PI);
       const string = mesh(new THREE.BoxGeometry(0.5, 0.008, 0.008), STRING, 0, -0.68, 0.06, false);
       const bolt = mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.36, 4), 0xb0855a, 0, -0.78, 0.11, false);
+      bolt.name = 'bolt'; // hidden while reloading
       g.add(limbs, string, bolt);
       break;
     }

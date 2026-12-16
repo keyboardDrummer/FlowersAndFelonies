@@ -27,8 +27,11 @@ const DT = 1 / 30;
 
 function setup() {
   const sim = new Sim(world, 5);
-  const add_ = (name: string, at: { x: number; z: number }) =>
-    sim.addPlayer({ name, color: 0, skills: build, isHuman: true, weapon: 'sword', pos: at });
+  const add_ = (name: string, at: { x: number; z: number }) => {
+    const p = sim.addPlayer({ name, color: 0, skills: build, isHuman: true, pos: at });
+    p.carried = p.item = 'sword'; // as if bought at a weapon shack
+    return p;
+  };
   const a = add_('Ann', { ...world.spawnPoint });
   const b = add_('Bea', add(a.pos, v(0, 100)));
   const c = add_('Cy', add(a.pos, v(100, 0)));
@@ -204,7 +207,7 @@ describe('survival between bots', () => {
     let members = 0;
     let bounties = 0;
     let ganged = 0;
-    for (const seed of [5, 6]) {
+    for (const seed of [5, 6, 7]) {
       const sim = new Sim(new World(7), seed);
       const ai = new AIDirector(sim, 11);
       const human = populate(sim, ai, { humanName: 'Remy', humanSkills: build, bots: 14 });

@@ -211,7 +211,10 @@ breaks it off). Rituals cost Sixth sense, paid when you start one: 3 for the due
 duel of 10 minutes. **Friends only** limits the match to your friends who also look for a duel. Whoever kills the other
 takes 150 Prestige from them, so a duel is zero sum (coins are not touched). The duel starts with a glimpse of where
 the opponent is. After that, the compass ritual (keep still for 2 s) shows them for only 3 s. Nobody wins when time
-runs out, or when a third player kills a duelist. Duelists wear a red headband. Who a friends-only seeker
+runs out, or when a third player kills a duelist. Duelists wear a red headband. A duel is no quest: it runs in
+the background (`Player.duel`, next to `Player.quest`), so you can call for one during a quest, and take quests,
+join a survival or borrow a catapult during one; your weapon (or a lent sword) comes back when the catapult goes back. A kill can pay
+both the stake and a quest's reward. Bots keep it simple: in a duel they take on nothing else. Who a friends-only seeker
 accepts stays on the host and is not sent to guests. Bots call for duels now and then, answer open calls, and only
 see their opponent within 60 m: further away they use the compass ritual like a human. The numbers live in the
 "rituals and duels" block at the top of `src/sim/sim.ts`.

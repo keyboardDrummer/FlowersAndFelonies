@@ -37,8 +37,10 @@ const OPEN = (() => {
 
 function setup() {
   const sim = new Sim(world, 5);
-  const a = sim.addPlayer({ name: 'Ann', color: 0, skills: build, isHuman: true, weapon: 'sword' });
-  const b = sim.addPlayer({ name: 'Bea', color: 0, skills: build, isHuman: true, weapon: 'bow', pos: add(a.pos, v(0, 100)) });
+  const a = sim.addPlayer({ name: 'Ann', color: 0, skills: build, isHuman: true });
+  const b = sim.addPlayer({ name: 'Bea', color: 0, skills: build, isHuman: true, pos: add(a.pos, v(0, 100)) });
+  a.carried = a.item = 'sword'; // as if bought at a weapon shack
+  b.carried = b.item = 'bow';
   return { sim, a, b };
 }
 
@@ -76,6 +78,20 @@ function totemBy(sim: Sim, p: Player, kind: Totem['kind']): Totem {
 }
 
 describe('weapon shacks', () => {
+  it('are the only way to a weapon: nobody starts with one', () => {
+    const sim = new Sim(world, 5);
+    const p = sim.addPlayer({ name: 'Ann', color: 0, skills: build, isHuman: true });
+    const bot = sim.addPlayer({ name: 'Bot', color: 0, skills: build });
+    for (const q of [p, bot]) {
+      expect(q.carried).toBeNull();
+      expect(q.item).toBeNull();
+    }
+    atShack(sim, p, weaponSpec('sword')!.price);
+    press(sim, p, { arm: 'sword' });
+    expect(p.item).toBe('sword');
+    expect(p.coins).toBe(0);
+  });
+
   it('stand on the map for the living only', () => {
     const { sim, a } = setup();
     expect(sim.shacks.length).toBe(3);
@@ -94,7 +110,6 @@ describe('weapon shacks', () => {
     press(sim, a, { arm: 'spear' });
     expect(a.item).toBe('spear');
     expect(a.carried).toBe('spear');
-    expect(a.weapon).toBe('sword');
     expect(a.coins).toBe(100 - weaponSpec('spear')!.price);
     // One at a time: the next replaces it. Without the coins, nothing happens.
     press(sim, a, { arm: 'axe' });
@@ -102,7 +117,7 @@ describe('weapon shacks', () => {
     a.coins = 500;
     press(sim, a, { arm: 'axe' });
     expect(a.item).toBe('axe');
-    // Dying takes it: you come back with your own sword.
+    // Dying takes it: you come back with nothing.
     b.pos = add(a.pos, v(0, 1.5));
     b.carried = b.item = 'sword';
     face(b, a, 1.5);
@@ -112,8 +127,8 @@ describe('weapon shacks', () => {
     totemBy(sim, a, 'revive');
     press(sim, a, { interact: true });
     expect(a.ghost).toBe(false);
-    expect(a.item).toBe('sword');
-    expect(a.carried).toBe('sword');
+    expect(a.item).toBeNull();
+    expect(a.carried).toBeNull();
   });
 
   it('cannot be used away from a shack', () => {
@@ -237,6 +252,42 @@ describe('the shield', () => {
     expect(b.item).toBeNull();
     expect(a.prestige).toBe(before + PRESTIGE_PER_DEVIL);
     expect(a.quest?.count).toBe(1);
+  });
+
+  it('gives the empty-handed a weapon at a devil totem and a shield at an angel totem', () => {
+    const { sim, a, b } = setup();
+    a.carried = a.item = null;
+    b.carried = b.item = null;
+    totemBy(sim, a, 'devil');
+    press(sim, a, { interact: true });
+    expect(a.quest?.kind).toBe('devil');
+    expect(a.item).not.toBeNull();
+    expect(a.item).not.toBe('shield');
+    expect(a.carried).toBe(a.item);
+    totemBy(sim, b, 'angel');
+    press(sim, b, { interact: true });
+    expect(b.quest?.kind).toBe('angel');
+    expect(b.item).toBe('shield');
+    // Someone armed keeps what they hold.
+    const { sim: sim2, a: c } = setup();
+    totemBy(sim2, c, 'angel');
+    press(sim2, c, { interact: true });
+    expect(c.item).toBe('sword');
+  });
+
+  it('gives a weapon (not a shield) to a ghost who swears revenge', () => {
+    const { sim, a, b } = setup();
+    face(a, b, 1.5);
+    press(sim, a, { use: true, aim: a.facing });
+    wait(sim, SWORD_WINDUP + 0.1);
+    expect(b.ghost).toBe(true);
+    expect(b.revengeOn).toBe(a.id);
+    totemBy(sim, b, 'devil');
+    press(sim, b, { interact: true });
+    expect(b.ghost).toBe(false);
+    expect(b.quest?.kind).toBe('revenge');
+    expect(b.item).not.toBeNull();
+    expect(b.item).not.toBe('shield');
   });
 });
 
