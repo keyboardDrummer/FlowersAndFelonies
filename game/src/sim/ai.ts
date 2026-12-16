@@ -24,6 +24,7 @@ import {
   PICK_RANGE,
   PLAYER_RADIUS,
   Player,
+  QuestKind,
   PlayerInput,
   SNEAK_SPEED,
   SWORD_ARC,
@@ -245,6 +246,19 @@ const GOAL_MAX_HOLD = 60;
 /** How much a bot's taste varies from one choice to the next (costs are scaled by e^±this). */
 const GOAL_WHIM = 0.6;
 
+/**
+ * What a bot is out to do: its quest, otherwise its duel. A duel runs next to any quest for
+ * players, but a bot keeps it simple: in a duel it takes on nothing else.
+ */
+function questOf(p: Player): QuestKind | 'duel' | undefined {
+  return p.quest?.kind ?? (p.duel ? 'duel' : undefined);
+}
+
+/** Whether a bot has a quest or a duel on its hands. */
+function busy(p: Player): boolean {
+  return !!p.quest || !!p.duel;
+}
+
 export class BotBrain {
   mode: Mode = 'claim';
   /** Flowers this bot knows about: seen or sensed. */
@@ -443,7 +457,7 @@ export class BotBrain {
     // A bot that lost its weapon to a shield, or fancies a better one, walks to a weapon shack.
     if (this.wantsWeapon()) return 'arm';
     // The quest says what to do with the weapon (an unarmed bot on a quest re-arms above, if it can pay).
-    const q = p.quest?.kind;
+    const q = questOf(p);
     if (q === 'survival') return 'survive';
     if (this.gang && (!q || q === 'devil')) return 'gang';
     if (q === 'devil' || q === 'duel' || q === 'revenge') return 'devil';
@@ -474,7 +488,7 @@ export class BotBrain {
   private goalValid(): boolean {
     const g = this.goal;
     if (!g) return false;
-    if (g.kind === 'totem') return !this.player.quest && this.totemPos(g.totem) !== undefined;
+    if (g.kind === 'totem') return !busy(this.player) && this.totemPos(g.totem) !== undefined;
     if (g.kind === 'ball') return this.lonely < LONELY_SECONDS;
     if (g.kind === 'shoot') {
       if (!this.sim.ranges.includes(g.spot)) return false;
@@ -542,7 +556,7 @@ export class BotBrain {
       }
     }
     if (best?.kind === 'ball' && cur !== best) this.lonely = 0;
-    if (withShoots && !p.quest) {
+    if (withShoots && !busy(p)) {
       for (const r of sim.ranges) {
         const a = r.arena;
         // A catapult is borrowed at the marker, so that is where the bot heads.
@@ -559,7 +573,7 @@ export class BotBrain {
         }
       }
     }
-    if (withTotems && !p.quest) {
+    if (withTotems && !busy(p)) {
       const devils = this.devilsAbout();
       for (const t of sim.totems) {
         if (t.kind === 'revive') continue;
@@ -615,7 +629,7 @@ export class BotBrain {
   private wantSeek(): SeekKind | null {
     const sim = this.sim;
     const p = this.player;
-    if (p.quest || p.item === 'catapult' || p.seek || sim.isHunting(p)) return null;
+    if (busy(p) || p.item === 'catapult' || p.seek || sim.isHunting(p)) return null;
     const role = this.personality.role;
     let want: SeekKind = role === 'fighter' ? 'devil' : role === 'guardian' && this.devilsAbout() ? 'angel' : 'any';
     if (want === 'any' ? this.knowsTotem('devil') || this.knowsTotem('angel') : this.knowsTotem(want)) return null;
@@ -1148,7 +1162,7 @@ export class BotBrain {
   private wantsWeapon(): boolean {
     const sim = this.sim;
     const p = this.player;
-    if (p.ghost || p.item === 'catapult' || p.quest?.kind === 'duel') {
+    if (p.ghost || p.item === 'catapult' || p.duel) {
       this.armTarget = null;
       return false;
     }
@@ -1167,7 +1181,7 @@ export class BotBrain {
     const disarmed = p.carried === null || (p.carried === 'shield' && killing);
     if (!disarmed && p.quest) return false;
     // On its way to join a survival gathering: join first (the group needs it there in time), buy later.
-    if (!p.quest && this.goal?.kind === 'totem' && this.goal.totem.kind === 'survival') return false;
+    if (!busy(p) && this.goal?.kind === 'totem' && this.goal.totem.kind === 'survival') return false;
     const key = this.armKey();
     if (this.armRoll?.key !== key) this.armRoll = { key, wants: disarmed || this.rng.next() < ARM_WISH[this.personality.role] };
     if (!this.armRoll.wants && !disarmed) return false;
@@ -1272,7 +1286,7 @@ export class BotBrain {
   /** A bot that sees a survival being gathered may go and join it. */
   private maybeJoinSurvival() {
     const p = this.player;
-    if (p.ghost || p.quest || p.ritual || this.gang || p.item === 'catapult') return;
+    if (p.ghost || busy(p) || p.ritual || this.gang || p.item === 'catapult') return;
     if (this.goal?.kind === 'totem' && this.goal.totem.gatherUntil !== undefined) return;
     for (const t of this.sim.totems) {
       // The call is heard some way off, and the gathering is seen from further than a totem.
@@ -1449,7 +1463,7 @@ export class BotBrain {
   /** Whether to call for a duel now, with this chance: only when free, and not mid-hunt. */
   private wantsDuel(chance: number): boolean {
     const p = this.player;
-    if (p.ghost || p.quest || p.duelSeek || p.ritual || this.ritualWanted || this.sim.isHunting(p)) return false;
+    if (p.ghost || busy(p) || p.duelSeek || p.ritual || this.ritualWanted || this.sim.isHunting(p)) return false;
     return this.rng.next() < chance;
   }
 
@@ -1472,7 +1486,7 @@ export class BotBrain {
     const foe = revenge ? sim.revengeFoe(p) : sim.duelFoe(p);
     if (!foe) return;
     const inSight = !foe.ghost && sim.canSeePlayer(p, foe) && dist(p.pos, foe.pos) <= DUEL_SIGHT;
-    if (inSight || sim.foeCompass(p)) this.foeTrail = { pos: { ...foe.pos }, t: sim.time };
+    if (inSight || sim.foeCompasses(p).some((c) => c.foe === foe)) this.foeTrail = { pos: { ...foe.pos }, t: sim.time };
     if (inSight) {
       this.targetPlayer = foe.id;
       this.engage(input, foe);
@@ -1493,7 +1507,7 @@ export class BotBrain {
 
   private devil(input: PlayerInput) {
     const p = this.player;
-    if (p.quest?.kind === 'duel' || p.quest?.kind === 'revenge') {
+    if (questOf(p) === 'duel' || p.quest?.kind === 'revenge') {
       this.pursue(input);
       return;
     }
@@ -1743,8 +1757,8 @@ export class BotBrain {
   private takeCover(input: PlayerInput): boolean {
     const sim = this.sim;
     const p = this.player;
-    if (p.quest) {
-      // On a quest it fights instead.
+    if (busy(p)) {
+      // On a quest or in a duel it fights instead.
       this.hiding = null;
       return false;
     }
@@ -2157,7 +2171,7 @@ export class AIDirector {
   /** Whether a bot is free to be in a gang: alive, and with no quest but a devil's. */
   private canGang(b: BotBrain): boolean {
     const p = b.player;
-    return !p.ghost && p.item !== 'catapult' && !p.ritual && (!p.quest || p.quest.kind === 'devil');
+    return !p.ghost && p.item !== 'catapult' && !p.ritual && !p.duel && (!p.quest || p.quest.kind === 'devil');
   }
 
   /**

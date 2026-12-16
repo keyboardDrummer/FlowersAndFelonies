@@ -10,6 +10,8 @@ import {
   DUEL_RITUAL_SECONDS,
   DUEL_SECONDS,
   DUEL_STAKE,
+  CATAPULT_LEASH,
+  PRESTIGE_PER_KILL,
   Player,
   Sim,
   SWORD_WINDUP,
@@ -82,13 +84,11 @@ describe('rituals', () => {
     expect(a.duelSeek).toBeNull();
   });
 
-  it('no duel ritual during a quest, and stop leaves the pool', () => {
+  it('a quest is no matter: you can call for a duel during one, and stop leaves the pool', () => {
     const { sim, a } = setup();
     a.quest = { kind: 'devil', until: sim.time + 60, count: 0 };
-    press(sim, a, { ritual: 'duel' });
-    expect(a.ritual).toBeNull();
-    a.quest = null;
     callDuel(sim, a);
+    expect(a.quest?.kind).toBe('devil');
     expect(a.duelSeek).not.toBeNull();
     press(sim, a, { ritual: 'stop' });
     expect(a.duelSeek).toBeNull();
@@ -131,16 +131,17 @@ describe('duels', () => {
   it('two players who look for a duel are matched, wherever they are, and both get a sword', () => {
     const { sim, a, b } = setup();
     callDuel(sim, a);
-    expect(a.quest).toBeNull();
+    expect(a.duel).toBeNull();
     callDuel(sim, b);
-    expect(a.quest?.kind).toBe('duel');
-    expect(b.quest?.kind).toBe('duel');
+    expect(a.duel?.foe).toBe(b.id);
+    expect(b.duel?.foe).toBe(a.id);
+    expect(a.quest).toBeNull(); // a duel is no quest
     expect(sim.duelFoe(a)).toBe(b);
     expect(sim.duelFoe(b)).toBe(a);
     expect(a.item).toBe('sword');
     expect(b.item).toBe('sword');
     expect(a.duelSeek).toBeNull();
-    expect(a.quest!.until - sim.time).toBeCloseTo(DUEL_SECONDS, 0);
+    expect(a.duel!.until - sim.time).toBeCloseTo(DUEL_SECONDS, 0);
   });
 
   it('whoever kills the other takes the stake from them: zero sum, coins untouched', () => {
@@ -155,7 +156,7 @@ describe('duels', () => {
     expect(a.prestige).toBe(500 + DUEL_STAKE);
     expect(b.prestige).toBe(500 - DUEL_STAKE);
     expect([a.coins, b.coins]).toEqual(coins);
-    expect(a.quest).toBeNull();
+    expect(a.duel).toBeNull();
     expect(a.item).toBe(a.carried); // back to what they carried before
   });
 
@@ -167,7 +168,7 @@ describe('duels', () => {
     c.quest = { kind: 'devil', until: sim.time + 60, count: 0 };
     cutDown(sim, c, b);
     expect(b.ghost).toBe(true);
-    expect(a.quest).toBeNull();
+    expect(a.duel).toBeNull();
     expect(a.item).toBe(a.carried);
     expect(a.prestige).toBe(0);
     expect(b.prestige).toBe(0);
@@ -178,8 +179,8 @@ describe('duels', () => {
     callDuel(sim, a);
     callDuel(sim, b);
     wait(sim, DUEL_SECONDS + 1);
-    expect(a.quest).toBeNull();
-    expect(b.quest).toBeNull();
+    expect(a.duel).toBeNull();
+    expect(b.duel).toBeNull();
     expect(a.prestige).toBe(0);
     expect(b.prestige).toBe(0);
   });
@@ -204,8 +205,8 @@ describe('duels', () => {
     callDuel(sim, a, [friendTag(CODE_B)]);
     expect(a.duelSeek?.friendsOnly).toBe(true);
     callDuel(sim, c);
-    expect(a.quest).toBeNull();
-    expect(c.quest).toBeNull();
+    expect(a.duel).toBeNull();
+    expect(c.duel).toBeNull();
     callDuel(sim, b);
     expect(sim.duelFoe(a)).toBe(b);
     expect(c.duelSeek).not.toBeNull(); // still waiting for someone
@@ -225,8 +226,8 @@ describe('duels', () => {
     const bot = sim.addPlayer({ name: 'Bot', color: 0, skills: build });
     callDuel(sim, a, [friendTag(CODE_A)]);
     callDuel(sim, bot);
-    expect(a.quest).toBeNull();
-    expect(bot.quest).toBeNull();
+    expect(a.duel).toBeNull();
+    expect(bot.duel).toBeNull();
   });
 
   it('guests are not sent who a friends-only seeker accepts', () => {
@@ -236,6 +237,68 @@ describe('duels', () => {
     expect(snap).toContain('"friendsOnly":true');
     // Bea's tag is there once, as her own: not again as someone Ann accepts.
     expect(snap.split(friendTag(CODE_B)).length - 1).toBe(1);
+  });
+});
+
+describe('a duel runs in the background', () => {
+  it('you can take a devil quest during a duel, and a kill of the opponent pays both', () => {
+    const { sim, a, b } = setup();
+    a.prestige = 500;
+    b.prestige = 500;
+    callDuel(sim, a);
+    callDuel(sim, b);
+    const t = sim.totems.find((x) => x.kind === 'devil' && x.readyAt <= sim.time)!;
+    a.pos = add(t.pos, v(0, -1));
+    expect(sim.usableTotem(a)).toBe(t);
+    press(sim, a, { interact: true });
+    expect(a.quest?.kind).toBe('devil');
+    expect(sim.duelFoe(a)).toBe(b);
+    expect(a.item).toBe('sword'); // the duel's sword stays in hand
+    cutDown(sim, a, b);
+    expect(b.ghost).toBe(true);
+    expect(a.prestige).toBe(500 + DUEL_STAKE + PRESTIGE_PER_KILL);
+    expect(a.quest?.count).toBe(1);
+    expect(a.duel).toBeNull();
+  });
+
+  it('a duel can start during a quest', () => {
+    const { sim, a, b } = setup();
+    a.quest = { kind: 'angel', until: sim.time + 60, count: 0 };
+    callDuel(sim, a);
+    callDuel(sim, b);
+    expect(sim.duelFoe(a)).toBe(b);
+    expect(a.quest?.kind).toBe('angel');
+  });
+
+  it('you can borrow a catapult during a duel; the sword comes back with the duel still on', () => {
+    const { sim, a, b } = setup();
+    callDuel(sim, a);
+    callDuel(sim, b);
+    const r = sim.ranges[0];
+    a.pos = add(r.arena.center, v(1, 0));
+    press(sim, a, { interact: true });
+    expect(r.game).not.toBeNull();
+    expect(a.item).toBe('catapult');
+    expect(sim.duelFoe(a)).toBe(b);
+    a.pos = add(r.arena.center, v(r.arena.radius + CATAPULT_LEASH + 5, 0));
+    wait(sim, 0.1);
+    expect(a.item).toBe('sword');
+  });
+
+  it('a duel that starts or ends during a pigeon shoot leaves the catapult in hand', () => {
+    const { sim, a, b } = setup();
+    const r = sim.ranges[0];
+    a.pos = add(r.arena.center, v(1, 0));
+    press(sim, a, { interact: true });
+    expect(a.item).toBe('catapult');
+    callDuel(sim, a);
+    callDuel(sim, b);
+    expect(sim.duelFoe(a)).toBe(b);
+    expect(a.item).toBe('catapult');
+    wait(sim, DUEL_SECONDS + 1);
+    expect(a.duel).toBeNull();
+    // The shoot is long over by now, so the catapult went back to what Ann carries.
+    expect(a.item).toBe(a.carried);
   });
 });
 

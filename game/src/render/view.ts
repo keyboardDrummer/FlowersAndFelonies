@@ -1682,7 +1682,7 @@ export class WorldView {
     const sim = this.sim;
     pv.horns.visible = !p.ghost && p.quest?.kind === 'devil';
     pv.halo.visible = !p.ghost && p.quest?.kind === 'angel';
-    pv.band.visible = !p.ghost && (p.quest?.kind === 'duel' || p.quest?.kind === 'revenge');
+    pv.band.visible = !p.ghost && (!!p.duel || p.quest?.kind === 'revenge');
     pv.flame.visible = !p.ghost && p.quest?.kind === 'survival';
     if (pv.flame.visible) pv.flame.scale.y = 1 + Math.sin(sim.time * 9 + p.id) * 0.18;
     pv.beacon.visible = sim.isRevealed(p);
