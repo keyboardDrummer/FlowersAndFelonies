@@ -1145,6 +1145,20 @@ export class Sim {
     return !(p.quest?.kind === 'survival' && p.quest.group === q.quest.group);
   }
 
+  /**
+   * Whether p would gain Prestige by killing q: on a devil's quest anyone pays, on an
+   * angel's quest a devil does, in a duel or a revenge the foe does, and a survivor
+   * pays its bounty to anyone outside its group. Bots only attack when it does.
+   */
+  killPays(p: Player, q: Player): boolean {
+    if (p.ghost || q.ghost || p === q) return false;
+    const k = p.quest?.kind;
+    if (k === 'devil') return true;
+    if (k === 'angel' && q.quest?.kind === 'devil') return true;
+    if (this.duelFoe(p) === q || this.revengeFoe(p) === q) return true;
+    return this.isPrey(p, q);
+  }
+
   /** Whether everyone can see where this survivor is right now. */
   isRevealed(q: Player): boolean {
     return q.quest?.kind === 'survival' && !q.ghost && (q.quest.revealUntil ?? 0) > this.time;

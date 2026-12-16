@@ -108,6 +108,8 @@ small, .small { color: #56644d; font-size: 12px; }
 #invite-btn { width: 100%; }
 #invite-out { display: flex; gap: 6px; }
 #invite-out input { flex: 1; min-width: 0; font: inherit; font-size: 12px; padding: 4px; border: 1px solid #bbb; border-radius: 6px; }
+.player-label.devil { box-shadow: 0 0 0 2px #e0161c; color: #8e1c1c; }
+.player-label.angel { box-shadow: 0 0 0 2px #ffd54a; background: rgba(255,250,225,0.95); }
 .player-label .tag.devil { background: #c62828; }
 .player-label .tag.angel { background: #d4a017; }
 .player-label .tag.survival { background: #e0701a; }

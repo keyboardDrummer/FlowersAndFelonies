@@ -21,7 +21,7 @@ import {
   pigeonAt,
 } from '../sim/sim';
 import { Arena, Bridge, STREAM_HALF_WIDTH, World } from '../sim/world';
-import { COSMETICS, Outfit, SLOTS } from '../sim/cosmetics';
+import { COSMETICS, Outfit, SLOTS, Slot } from '../sim/cosmetics';
 import { buildCosmetic, displayModel } from './cosmetics';
 import { buildWeapon, onLeftArm, weaponDisplay } from './weapons';
 import { WEAPONS, Weapon, shotStats, weaponClass } from '../sim/weapons';
@@ -44,9 +44,15 @@ interface PlayerView {
   /** Every weapon, on the arm that holds it; only the one in hand shows. */
   gear: Map<Weapon, THREE.Object3D>;
   catapult: THREE.Object3D;
-  /** Little devil horns or an angel halo, worn during a quest. */
+  /** Devil horns and a tail, or an angel's halo and wings, worn during a quest. */
   horns: THREE.Object3D;
+  tail: THREE.Object3D;
   halo: THREE.Object3D;
+  wings: THREE.Object3D[];
+  /** The worn cosmetics by slot: a hat comes off for horns, and whatever is on the back for wings. */
+  worn: Partial<Record<Slot, THREE.Object3D[]>>;
+  /** The halo's height over the head (over a hat, if one is worn); it bobs around it. */
+  haloY: number;
   /** A red headband with a trailing ribbon, worn during a duel or a revenge. */
   band: THREE.Object3D;
   /** A little flame over a survivor's head, and the tall beam of light while survivors light up for everyone. */
@@ -134,11 +140,26 @@ interface TotemView {
 
 const CHARGE_ORB = new THREE.SphereGeometry(0.11, 8, 6);
 
+/** How high a player's head sits, and the name tag above it. */
+const HEAD_Y = 1.28;
+const LABEL_Y = 2.05;
+const DEVIL_TAIL_CURVE = new THREE.CatmullRomCurve3([
+  new THREE.Vector3(0, 0, 0),
+  new THREE.Vector3(0, -0.08, -0.22),
+  new THREE.Vector3(0, 0.05, -0.45),
+  new THREE.Vector3(0, 0.3, -0.58),
+]);
 const QUEST_LOOK = {
-  horn: new THREE.ConeGeometry(0.075, 0.28, 8),
-  hornMat: new THREE.MeshLambertMaterial({ color: 0xd8262a, emissive: 0x5a0808 }),
-  halo: new THREE.TorusGeometry(0.24, 0.035, 8, 24),
+  // Big enough to read from afar: they stick out well above the head and glow a little.
+  horn: new THREE.ConeGeometry(0.11, 0.46, 10),
+  hornMat: new THREE.MeshLambertMaterial({ color: 0xe0161c, emissive: 0x8a0a0a }),
+  tail: new THREE.TubeGeometry(DEVIL_TAIL_CURVE, 16, 0.035, 6),
+  tailTip: new THREE.ConeGeometry(0.11, 0.2, 4),
+  devilEyeMat: new THREE.MeshBasicMaterial({ color: 0xff2a1a }),
+  halo: new THREE.TorusGeometry(0.3, 0.05, 10, 32),
   haloMat: new THREE.MeshBasicMaterial({ color: 0xffd54a }),
+  feather: new THREE.SphereGeometry(0.5, 12, 8),
+  wingMat: new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0x6a6450 }),
   band: new THREE.TorusGeometry(0.385, 0.05, 8, 32),
   ribbon: new THREE.BoxGeometry(0.06, 0.32, 0.02),
   bandMat: new THREE.MeshLambertMaterial({ color: 0xe8243c, emissive: 0x4a0610 }),
@@ -944,7 +965,7 @@ export class WorldView {
 
     // The big round head with a face on the +z side.
     const head = new THREE.Group();
-    head.position.y = 1.28;
+    head.position.y = HEAD_Y;
     head.add(mesh(CHAR_GEO.head, skin));
     const hair = mesh(CHAR_GEO.hair, hairMat, 0, 0.03, -0.02);
     hair.rotation.x = -0.35;
@@ -980,15 +1001,42 @@ export class WorldView {
       sprout.add(leaf);
     }
     head.add(sprout);
-    // Quest looks: small red horns for the devil's hunters, a golden halo for the angel's.
+    // Quest looks: red horns, red eyes and a pointed tail for the devil's hunters; a golden
+    // halo and white wings for the angel's. Bold, so they can be told apart from afar.
     const horns = new THREE.Group();
     for (const side of [-1, 1]) {
-      const horn = mesh(QUEST_LOOK.horn, QUEST_LOOK.hornMat, 0.24 * side, 0.34, 0.04, false);
-      horn.rotation.z = -0.45 * side;
+      const horn = mesh(QUEST_LOOK.horn, QUEST_LOOK.hornMat, 0.26 * side, 0.42, 0.06, false);
+      horn.rotation.z = -0.5 * side;
+      horn.rotation.x = -0.15;
       horns.add(horn);
     }
+    const tail = new THREE.Group();
+    tail.position.set(0, 0.42, -0.2);
+    tail.add(mesh(QUEST_LOOK.tail, QUEST_LOOK.hornMat, 0, 0, 0, false));
+    const tip = mesh(QUEST_LOOK.tailTip, QUEST_LOOK.hornMat, 0, 0.36, -0.6, false);
+    tip.scale.set(1, 1, 0.35);
+    tip.rotation.x = -0.5;
+    tail.add(tip);
+    tail.visible = false;
+    body.add(tail);
     const halo = mesh(QUEST_LOOK.halo, QUEST_LOOK.haloMat, 0, 0.62, 0, false);
     halo.rotation.x = Math.PI / 2;
+    // Each wing: three white feathers fanned out from a pivot between the shoulder blades.
+    const wings: THREE.Object3D[] = [];
+    for (const side of [-1, 1]) {
+      const wing = new THREE.Group();
+      wing.position.set(0.08 * side, 0.86, -0.2);
+      for (let i = 0; i < 3; i++) {
+        // Long feathers that reach well past the shoulders, tilted up, so they show from the front too.
+        const f = mesh(QUEST_LOOK.feather, QUEST_LOOK.wingMat, (0.42 - i * 0.06) * side, 0.2 - i * 0.12, -0.06, false);
+        f.scale.set(0.95 - i * 0.18, 0.22, 0.07);
+        f.rotation.z = (0.6 - i * 0.32) * side;
+        wing.add(f);
+      }
+      wing.visible = false;
+      body.add(wing);
+      wings.push(wing);
+    }
     // A duelist ties on a red headband, its two ribbons hanging at the back.
     const duelBand = new THREE.Group();
     const ring = mesh(QUEST_LOOK.band, QUEST_LOOK.bandMat, 0, 0.14, 0, false);
@@ -1056,14 +1104,14 @@ export class WorldView {
     wrap.className = 'label-wrap';
     wrap.append(label, pickBar);
     const obj = new CSS2DObject(wrap);
-    obj.position.y = 2.05;
+    obj.position.y = LABEL_Y;
     root.add(obj);
     const beacon = new THREE.Mesh(QUEST_LOOK.beacon, QUEST_LOOK.beaconMat);
     beacon.position.y = 20;
     beacon.visible = false;
     root.add(beacon);
     this.scene.add(root);
-    pv = { root, body, head, armL, armR, legL, legR, label, pickBar, bob: 0, blink: 2 + rng.next() * 3, eyes, gear, catapult, horns, halo, band: duelBand, flame, beacon, ghost: false, follow: 0, wasSwinging: false, swingStep: 0, trail, nocked, labelObj: obj, labelHtml: '', shadows: true, yaw: p.facing, speed: 0, creep: 0, prone: 0, sprout, outfitKey: '', outfit: [], flappers: [] };
+    pv = { root, body, head, armL, armR, legL, legR, label, pickBar, bob: 0, blink: 2 + rng.next() * 3, eyes, gear, catapult, horns, halo, band: duelBand, flame, beacon, ghost: false, follow: 0, wasSwinging: false, swingStep: 0, trail, nocked, labelObj: obj, labelHtml: '', shadows: true, yaw: p.facing, speed: 0, creep: 0, prone: 0, sprout, outfitKey: '', outfit: [], flappers: [], tail, wings, worn: {}, haloY: 0.62 };
     this.players.set(p.id, pv);
     return pv;
   }
@@ -1198,8 +1246,9 @@ export class WorldView {
       pv.armL.rotation.x = mix(picking ? -1.2 + Math.sin(time * 14) * 0.2 : -swing * 0.9, -1.45 - reach, -2.6);
       pv.armR.rotation.x = mix(picking ? -1.2 - Math.sin(time * 14) * 0.2 : swing * 0.9, -1.45 + reach, -2.6);
       pv.head.rotation.y = mix(0, peek, peek * 0.3);
-      this.poseGear(p, pv, dt);
+      // Dress first: the quest looks then take off a hat or what is on the back.
       this.dress(pv, p.outfit);
+      this.poseGear(p, pv, dt);
       for (const f of pv.flappers) f.obj.rotation.y = f.side * (0.35 + Math.sin(time * (p.ghost ? 3 : 2 + speed)) * 0.3);
       if (p.ghost !== pv.ghost) this.setGhost(pv, p.ghost);
       if (p.ghost) {
@@ -1650,8 +1699,25 @@ export class WorldView {
   /** Arms and gear for swinging, drawing and blocking. */
   private poseGear(p: Player, pv: PlayerView, dt: number) {
     const sim = this.sim;
-    pv.horns.visible = !p.ghost && p.quest?.kind === 'devil';
-    pv.halo.visible = !p.ghost && p.quest?.kind === 'angel';
+    const devil = !p.ghost && p.quest?.kind === 'devil';
+    const angel = !p.ghost && p.quest?.kind === 'angel';
+    pv.horns.visible = pv.tail.visible = devil;
+    pv.halo.visible = angel;
+    for (const w of pv.wings) w.visible = angel;
+    for (const o of pv.worn.hat ?? []) o.visible = !devil;
+    for (const o of pv.worn.back ?? []) o.visible = !angel;
+    if (!p.ghost) for (const e of pv.eyes) e.material = devil ? QUEST_LOOK.devilEyeMat : EYE_MAT;
+    pv.label.classList.toggle('devil', devil);
+    pv.label.classList.toggle('angel', angel);
+    // The name tag floats over the halo, not in front of it.
+    pv.labelObj.position.y = angel ? Math.max(LABEL_Y, HEAD_Y + pv.haloY + 0.4) : LABEL_Y;
+    if (devil) pv.tail.rotation.y = Math.sin(sim.time * 3 + p.id) * 0.5;
+    if (angel) {
+      pv.halo.position.y = pv.haloY + Math.sin(sim.time * 2 + p.id) * 0.03;
+      const flap = 0.2 + Math.sin(sim.time * 4 + p.id) * 0.25;
+      pv.wings[0].rotation.y = flap;
+      pv.wings[1].rotation.y = -flap;
+    }
     pv.band.visible = !p.ghost && (p.quest?.kind === 'duel' || p.quest?.kind === 'revenge');
     pv.flame.visible = !p.ghost && p.quest?.kind === 'survival';
     if (pv.flame.visible) pv.flame.scale.y = 1 + Math.sin(sim.time * 9 + p.id) * 0.18;
@@ -1804,6 +1870,7 @@ export class WorldView {
     for (const o of pv.outfit) o.removeFromParent();
     pv.outfit = [];
     pv.flappers = [];
+    pv.worn = {};
     let hatTop = 0;
     for (const slot of SLOTS) {
       const id = outfit[slot];
@@ -1813,6 +1880,7 @@ export class WorldView {
         if (!o) return;
         to.add(o);
         pv.outfit.push(o);
+        (pv.worn[slot] ??= []).push(o);
       };
       attach(pv.head, parts.head);
       attach(pv.body, parts.body);
@@ -1823,7 +1891,7 @@ export class WorldView {
     }
     // A hat hides the sprout, and a halo floats over the hat.
     pv.sprout.visible = !outfit.hat;
-    pv.halo.position.y = Math.max(0.62, hatTop + 0.12);
+    pv.haloY = pv.halo.position.y = Math.max(0.62, hatTop + 0.12);
     for (const o of pv.outfit) {
       o.traverse((m) => {
         if (!(m instanceof THREE.Mesh)) return;
