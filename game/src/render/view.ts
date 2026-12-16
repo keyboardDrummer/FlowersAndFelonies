@@ -1503,12 +1503,47 @@ export class WorldView {
     if (lookUp > 0) this.camera.rotateX(lookUp);
     this.placeCrosshair();
 
+    // Name tags do not show through tree crowns and boulders, so they cannot give away who is hiding behind one.
+    const tag = new THREE.Vector3();
+    for (const p of sim.players) {
+      if (p === me) continue;
+      const pv = this.players.get(p.id);
+      if (!pv?.labelObj.visible) continue;
+      pv.labelObj.getWorldPosition(tag);
+      if (this.blocked(this.camera.position, tag)) pv.labelObj.visible = false;
+    }
+
     // Shadows follow the player.
     this.sun.position.set(target.x + 30, target.y + 50, target.z + 20);
     this.sun.target.position.copy(target);
 
     this.renderer.render(this.scene, this.camera);
     this.labels.render(this.scene, this.camera);
+  }
+
+  /** Whether a tree crown or boulder stands between two points, using the copy of each nearest the first point. */
+  private blocked(from: THREE.Vector3, to: THREE.Vector3): boolean {
+    const d = to.clone().sub(from);
+    const len = d.length();
+    if (len < 1e-3) return false;
+    d.divideScalar(len);
+    for (const { c, r } of this.occluders) {
+      const ox = wrapDelta(c.x - from.x);
+      const oz = wrapDelta(c.z - from.z);
+      if (Math.abs(ox) > len + r || Math.abs(oz) > len + r) continue;
+      // Closest point of the segment to the sphere's centre.
+      const oy = c.y - from.y;
+      const along = Math.max(0, Math.min(len, ox * d.x + oy * d.y + oz * d.z));
+      const ex = ox - d.x * along;
+      const ey = oy - d.y * along;
+      const ez = oz - d.z * along;
+      if (ex * ex + ey * ey + ez * ez < r * r) {
+        // The camera itself inside a crown says nothing about what lies beyond it.
+        if (ox * ox + oy * oy + oz * oz < r * r) continue;
+        return true;
+      }
+    }
+    return false;
   }
 
   /** Where the bow or catapult is aimed: from the shoulder, along the camera's heading, up by the camera's tilt. */
