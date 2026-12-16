@@ -13,6 +13,11 @@ import {
   PRESTIGE_PER_DEVIL,
   PRESTIGE_PER_KILL,
   REVENGE_REWARD,
+  SURVIVAL_BOUNTY,
+  SURVIVAL_GATHER_SECONDS,
+  SURVIVAL_PAY,
+  SURVIVAL_PAY_INTERVAL,
+  SURVIVAL_SECONDS,
   Player,
   PlayerInput,
   ShootGame,
@@ -30,18 +35,21 @@ import { Friend, friendsByTag } from './friends';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const hex = (c: number) => '#' + c.toString(16).padStart(6, '0');
-const TOTEM_COLORS: Record<TotemKind, string> = { devil: '#ff3b30', angel: '#ffd54a', revive: '#5ff0ff' };
+const TOTEM_COLORS: Record<TotemKind, string> = { devil: '#ff3b30', angel: '#ffd54a', revive: '#5ff0ff', survival: '#ff8a1f' };
 const KEEPUP_COLORS = { free: '#b388ff', rally: '#ff4fd8', rest: '#bbbbbb' };
 const SHOP = hex(SHOP_COLOR);
-const TOTEM_NAMES: Record<TotemKind, string> = { devil: 'devil totem', angel: 'angel totem', revive: 'revival totem' };
+const TOTEM_NAMES: Record<TotemKind, string> = { devil: 'devil totem', angel: 'angel totem', revive: 'revival totem', survival: 'survival totem' };
 /** The choices on the totem finding screen, with their key. */
 const SEEK_CHOICES: { kind: SeekKind; key: string; label: string }[] = [
   { kind: 'any', key: '1', label: 'Any totem' },
   { kind: 'devil', key: '2', label: '<span class="devil">Devil</span> totem' },
   { kind: 'angel', key: '3', label: '<span class="angel">Angel</span> totem' },
+  { kind: 'survival', key: '5', label: '<span class="survival">Survival</span> totem' },
 ];
 /** Your duel opponent or your killer, on the compass and the map. */
 const FOE_COLOR = '#ff4f6a';
+/** Survivors, when they light up, on the compass and the map. */
+const SURVIVOR_COLOR = '#ff8a1f';
 /** Your friends, on the compass and the map. */
 const FRIEND_COLOR = '#5cf28a';
 const SHOOT_FREE = '#6ab7ff';
@@ -149,11 +157,14 @@ export class Hud {
     window.addEventListener('blur', () => this.setBigMap(false));
     this.seekMenu.innerHTML =
       '<div class="title">Find a totem <small>Sixth sense</small></div>' +
-      SEEK_CHOICES.map(
-        (c) =>
-          `<button data-kind="${c.kind}"><kbd>${c.key}</kbd><span class="label">${c.label}</span><span class="cost">${seekCost(c.kind)}</span></button>`,
-      ).join('') +
-      `<button data-friends="1"><kbd>4</kbd><span class="label"><span class="friend">Friends</span> <small>(also <kbd>G</kbd>)</small></span><span class="cost">${SENSE_COST.friends}</span></button>` +
+      [...SEEK_CHOICES]
+        .sort((a, b) => a.key.localeCompare(b.key))
+        .map((c) => `<button data-kind="${c.kind}"><kbd>${c.key}</kbd><span class="label">${c.label}</span><span class="cost">${seekCost(c.kind)}</span></button>`)
+        .join('')
+        .replace(
+          '<button data-kind="survival">',
+          `<button data-friends="1"><kbd>4</kbd><span class="label"><span class="friend">Friends</span> <small>(also <kbd>G</kbd>)</small></span><span class="cost">${SENSE_COST.friends}</span></button><button data-kind="survival">`,
+        ) +
       '<p class="small">A compass leads you to the nearest one for a while, or to each of your friends in this game. <kbd>T</kbd> closes.</p>';
     for (const b of this.seekMenu.querySelectorAll('button')) {
       b.addEventListener('click', () => (b.dataset.friends ? this.senseFriends() : this.chooseSeek(b.dataset.kind as SeekKind)));
@@ -311,6 +322,18 @@ export class Hud {
         `<div class="seek">${arrow(foe.pos, FOE_COLOR)}<span>${who} ${escapeHtml(foe.name)}${foe.ghost ? ' · a ghost for now' : ''} · ${Math.round(dist(me.pos, foe.pos))} m</span></div>`,
       );
     }
+    // Survivors light up now and then for everyone: the nearest one you could hunt.
+    let lit: Player | undefined;
+    for (const q of sim.players) {
+      if (q === me || !sim.isRevealed(q) || !sim.isPrey(me, q)) continue;
+      if (!lit || dist(me.pos, q.pos) < dist(me.pos, lit.pos)) lit = q;
+    }
+    if (lit) {
+      const n = sim.survivalGroup(lit).length;
+      compassRows.push(
+        `<div class="seek">${arrow(lit.pos, SURVIVOR_COLOR)}<span>Survivor ${escapeHtml(lit.name)}${n > 1 ? ` and ${n - 1} more` : ''} · +${SURVIVAL_BOUNTY} a kill · ${Math.round(dist(me.pos, lit.pos))} m</span></div>`,
+      );
+    }
     if (me.duelSeek && !me.ritual) {
       compassRows.push(`<div class="none">Looking for a duel${me.duelSeek.friendsOnly ? ' with a friend' : ''}… <kbd>B</kbd> to stop</div>`);
     }
@@ -370,6 +393,9 @@ export class Hud {
           ? `<b class="devil">Duel</b> with ${foe ? escapeHtml(foe.name) : 'nobody'} · ${left} · kill them for +${DUEL_STAKE} (they take it from you if they win) · <kbd>B</kbd>: sense them`
           : q.kind === 'revenge'
           ? `<b class="devil">Revenge</b> on ${killer ? escapeHtml(killer.name) : 'nobody'} · ${left} · kill them for +${REVENGE_REWARD} · <kbd>Q</kbd>: sense them · ${attack}`
+          : q.kind === 'survival'
+          ? `<b class="survival">Survival</b> · stay alive ${left} · +${q.count} so far, +${SURVIVAL_PAY} every ${SURVIVAL_PAY_INTERVAL} s` +
+            ` · ${this.groupText()} · everyone else gets +${SURVIVAL_BOUNTY} for killing one of you · ${attack}`
           : q.kind === 'devil'
           ? `<b class="devil">Devil quest</b> · ${left} · ${q.count} kill${q.count === 1 ? '' : 's'} · +${PRESTIGE_PER_KILL} a kill · ${attack}`
           : `<b class="angel">Angel quest</b> · ${left} · ${q.count} devil${q.count === 1 ? '' : 's'} killed · +${PRESTIGE_PER_DEVIL} a devil (they wear horns) · ${attack}`;
@@ -449,6 +475,7 @@ export class Hud {
     // Contextual prompt.
     let prompt = '';
     const totem = sim.usableTotem(me);
+    const gathering = sim.gatheringNear(me);
     const nearQuestTotem = sim.totems.find(
       (t) => t.kind !== 'revive' && t.readyAt <= sim.time && dist(me.pos, t.pos) < 4,
     );
@@ -461,6 +488,14 @@ export class Hud {
       prompt = `Press <kbd>E</kbd> to come back for revenge on ${escapeHtml(sim.player(me.revengeOn!)?.name ?? '')}: +${REVENGE_REWARD} if you kill them`;
     else if (totem?.kind === 'devil')
       prompt = `Press <kbd>E</kbd> for the devil's quest: 60 seconds in which every kill pays +${PRESTIGE_PER_KILL}`;
+    else if (totem?.kind === 'survival')
+      prompt =
+        `Press <kbd>E</kbd> to call for a <b>survival</b>: in ${SURVIVAL_GATHER_SECONDS} s, everyone close to the totem must stay alive for ${SURVIVAL_SECONDS / 60} minutes.` +
+        ` Prestige keeps coming while you live, but anyone who kills one of you gets +${SURVIVAL_BOUNTY}`;
+    else if (gathering && !me.ghost)
+      prompt = me.quest
+        ? `A survival starts here in ${Math.ceil(gathering.gatherUntil! - sim.time)} s: finish your quest first to join`
+        : `<b>Survival</b> starts in ${Math.ceil(gathering.gatherUntil! - sim.time)} s · stay close to the totem to join`;
     else if (totem?.kind === 'angel')
       prompt = `Press <kbd>E</kbd> for the angel's quest: 60 seconds in which every devil you kill pays +${PRESTIGE_PER_DEVIL}`;
     else if (nearQuestTotem && !me.ghost && me.quest) prompt = 'Finish your quest first';
@@ -492,7 +527,7 @@ export class Hud {
     for (const e of sim.events) {
       if (e.seq <= this.lastEventSeq) continue;
       this.lastEventSeq = e.seq;
-      if (e.type === 'swing' || e.type === 'shoot' || e.type === 'draw' || e.type === 'sling' || e.type === 'flush') continue; // heard, not listed
+      if (e.type === 'swing' || e.type === 'shoot' || e.type === 'draw' || e.type === 'sling' || e.type === 'flush' || e.type === 'reveal') continue; // heard or seen, not listed
       const div = document.createElement('div');
       div.className = `ev ${e.kind}` + (e.involves.includes(me.id) ? ' mine' : '');
       div.textContent = e.text;
@@ -536,6 +571,12 @@ export class Hud {
     if (c.width !== size) c.width = c.height = size;
     // Centered on you: the map wraps around, so there is no fixed middle.
     this.drawMap(c, this.me.pos.x, this.me.pos.z, this.sim.world.halfSize, 1.8 * (size / 900));
+  }
+
+  /** Who else is in your survival group, and still alive. */
+  private groupText(): string {
+    const mates = this.sim.survivalGroup(this.me).filter((q) => q !== this.me);
+    return mates.length ? `with ${mates.map((q) => escapeHtml(q.name)).join(', ')}` : 'on your own';
   }
 
   private where(c: Vec2) {
@@ -809,6 +850,16 @@ export class Hud {
       ctx.lineWidth = 2 * k;
       ctx.beginPath();
       ctx.arc(tx(foe.pos.x), tz(foe.pos.z), 6 * k, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    // Survivors: your own group always, others while they are lit up. An orange ring.
+    const mates = sim.survivalGroup(me);
+    for (const q of sim.players) {
+      if (q === me || !(mates.includes(q) || sim.isRevealed(q))) continue;
+      ctx.strokeStyle = SURVIVOR_COLOR;
+      ctx.lineWidth = 2 * k;
+      ctx.beginPath();
+      ctx.arc(tx(q.pos.x), tz(q.pos.z), 6 * k, 0, Math.PI * 2);
       ctx.stroke();
     }
     // Friends you sensed, as a green ring, also when they are out of sight.

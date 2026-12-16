@@ -49,10 +49,10 @@ export const senseMax = (s: Skills) => 8 + s.sixthSense;
 export const senseRegen = (s: Skills) => 0.3 + 0.05 * s.sixthSense;
 
 /** What the totem finding spell looks for: any quest totem, or one kind (more expensive). */
-export type SeekKind = 'any' | 'devil' | 'angel' | 'revive';
+export type SeekKind = 'any' | 'devil' | 'angel' | 'revive' | 'survival';
 export const SENSE_COST = {
   flower: 5,
-  /** Any quest totem, devil or angel. */
+  /** Any quest totem: devil, angel or survival. */
   any: 5,
   /** One kind of quest totem. */
   kind: 8,

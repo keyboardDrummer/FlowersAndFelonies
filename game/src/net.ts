@@ -30,7 +30,7 @@ import { MAX_FRIENDS, isTag } from './friends';
 import { Delta, WireState, diff, patch, toWire } from './sync';
 import { Candidate, HostStats, SWITCH_COOLDOWN, SWITCH_FACTOR, hostScore, localStats, succession } from './quality';
 
-const SEEK_KINDS: SeekKind[] = ['any', 'devil', 'angel', 'revive'];
+const SEEK_KINDS: SeekKind[] = ['any', 'devil', 'angel', 'revive', 'survival'];
 
 /**
  * Multiplayer, hosted in a browser.

@@ -1,5 +1,5 @@
 
-import { Rng, Vec2, add, dist, fromHeading, heading, len, norm, scale, sub, v, wrapDelta } from './math';
+import { Rng, Vec2, add, angleDiff, dist, fromHeading, heading, len, norm, scale, sub, v, wrap, wrapDelta } from './math';
 import {
   ARROW_SPEED,
   BALL_PASS_DIST,
@@ -26,6 +26,8 @@ import {
   Player,
   PlayerInput,
   SNEAK_SPEED,
+  SWORD_ARC,
+  SWORD_FINISHER_RANGE,
   SWORD_RANGE,
   Sim,
   TOTEM_RANGE,
@@ -36,6 +38,8 @@ import {
   TotemMemory,
   emptyInput,
   pigeonAt,
+  SURVIVAL_CALL_RANGE,
+  SURVIVAL_RANGE,
 } from './sim';
 import { NavGrid } from './nav';
 import { SENSE_COST, SeekKind, WALK_SPEED, seekCost, sightRange, sprintSpeed } from './skills';
@@ -45,6 +49,43 @@ import { COSMETICS } from './cosmetics';
 const DUEL_WISH: Record<Role, number> = { fighter: 0.1, guardian: 0.04, builder: 0.02 };
 /** The chance per think (5 a second) that a bot answers someone else's open call for a duel. */
 const DUEL_ANSWER: Record<Role, number> = { fighter: 0.015, guardian: 0.006, builder: 0.003 };
+/** The chance a bot that sees a survival being gathered goes to join it (one roll per gathering). */
+const SURVIVAL_JOIN: Record<Role, number> = { guardian: 0.8, builder: 0.65, fighter: 0.45 };
+/** The chance a free bot joins a gang to hunt a survival group (one roll per group). */
+const GANG_WISH: Record<Role, number> = { fighter: 0.6, guardian: 0.35, builder: 0.2 };
+/** Gangs recruit bots this close to where the survivors were last known to be. */
+const GANG_RECRUIT_RANGE = 100;
+/** A gang gathers this far from the survivors, out of their sight, until it outnumbers them. */
+const GANG_RALLY_DIST = 28;
+/** Members this close to the rally point count as there. */
+const GANG_RALLY_NEAR = 14;
+/** A gang that has waited this long attacks if it at least matches the survivors' numbers. */
+const GANG_PATIENCE = 90;
+/** What a gang knows about a group goes cold after this long. */
+const GANG_INTEL_SECONDS = 40;
+/** A survivor fights back against anyone who comes this close. */
+const SURVIVOR_FIGHT = 12;
+/** Followers keep this close to their group's leader. */
+const SURVIVOR_FOLLOW = 3.5;
+/** After lighting up, a survival group's leader moves this far to a new hideout. */
+const SURVIVOR_MOVE = 45;
+
+/**
+ * Bots band together to hunt a survival group: a gang gathers at a rally point near
+ * where the survivors were last seen, and attacks once it outnumbers them (or has
+ * waited long enough to at least match them). What one member sees, all know.
+ */
+export interface Gang {
+  group: string;
+  members: Set<number>;
+  /** Where the survivors were last seen, by any member or when they lit up. */
+  intel: { pos: Vec2; t: number } | null;
+  rally: Vec2 | null;
+  /** Where the survivors were when the rally point was chosen. */
+  rallyFor: Vec2 | null;
+  attacking: boolean;
+  since: number;
+}
 /**
  * In a duel, a bot only counts its opponent as seen this close (bots otherwise see
  * anyone who does not sneak): further away it needs the compass ritual, like a human.
@@ -75,13 +116,14 @@ const SHOP_PATIENCE = 20;
  */
 export type Role = 'builder' | 'fighter' | 'guardian';
 
-export const ROLE_PREFERENCE: Record<Role, { hunt: number; shoot: number; ball: number; devil: number; angel: number }> = {
+export const ROLE_PREFERENCE: Record<Role, { hunt: number; shoot: number; ball: number; devil: number; angel: number; survival: number }> = {
   // Devil quests pay well, so everyone likes them a bit; fighters love them.
   // A pigeon shoot is about aim, which fighters like a little more than flowers.
   // Keep-up is team play: guardians like it most, fighters least.
-  builder: { hunt: 1.4, shoot: 1.1, ball: 0.9, devil: 1.3, angel: 0.9 },
-  fighter: { hunt: 1, shoot: 1.3, ball: 0.5, devil: 2.6, angel: 0.8 },
-  guardian: { hunt: 1, shoot: 1.1, ball: 1.1, devil: 1.1, angel: 1.8 },
+  // A survival is long and safest in numbers: guardians like it most.
+  builder: { hunt: 1.4, shoot: 1.1, ball: 0.9, devil: 1.3, angel: 0.9, survival: 0.8 },
+  fighter: { hunt: 1, shoot: 1.3, ball: 0.5, devil: 2.6, angel: 0.8, survival: 0.6 },
+  guardian: { hunt: 1, shoot: 1.1, ball: 1.1, devil: 1.1, angel: 1.8, survival: 1.2 },
 };
 
 export interface Personality {
@@ -177,7 +219,7 @@ export const KEEPUP_REREAD = 0.6;
 /** How much earlier than the last possible moment a bot with sharp reflexes jumps (seconds, on top of a little chance). */
 export const KEEPUP_JUMP_MARGIN = 0.06;
 
-type Mode = 'claim' | 'hunt' | 'totem' | 'devil' | 'angel' | 'ghost' | 'range' | 'shoot' | 'ball' | 'hide';
+type Mode = 'claim' | 'hunt' | 'totem' | 'devil' | 'angel' | 'ghost' | 'range' | 'shoot' | 'ball' | 'hide' | 'survive' | 'gang';
 
 const CELL = 6;
 const THINK_INTERVAL = 0.2;
@@ -230,6 +272,14 @@ export class BotBrain {
   private revengeRoll: { deaths: number; wants: boolean } | null = null;
   /** Who it is after during a quest. */
   targetPlayer: number | null = null;
+  /** The gang it hunts a survival group with (set by the director). */
+  gang: Gang | null = null;
+  /** A survival group's leader: where it lies low until the next time it lights up, and for which reveal. */
+  private hideout: { spot: Vec2; inBush: boolean; reveal: number } | null = null;
+  /** One roll per survival, for a leader: lie low between reveals (or gather flowers). */
+  private lieLow = new Map<string, boolean>();
+  /** One roll per gathering seen: whether to join it. */
+  private joinRolls = new Map<string, boolean>();
   /** Where it last saw or heard each other player (forgotten when the trail goes cold). */
   readonly sightings = new Map<number, Sighting>();
   private heardSeq = 0;
@@ -287,6 +337,7 @@ export class BotBrain {
       this.perceive();
       this.checkStuck();
       this.maybeAnswerDuel();
+      this.maybeJoinSurvival();
       this.retarget = true;
     }
     this.goalTimer -= dt;
@@ -304,7 +355,8 @@ export class BotBrain {
       this.ritualWanted = null;
     }
     this.mode = this.chooseMode();
-    if (this.mode !== 'ghost' && this.mode !== 'devil' && this.mode !== 'angel' && this.takeCover(input)) this.mode = 'hide';
+    const fights = this.mode === 'ghost' || this.mode === 'devil' || this.mode === 'angel' || this.mode === 'survive' || this.mode === 'gang';
+    if (!fights && this.takeCover(input)) this.mode = 'hide';
     switch (this.mode) {
       case 'hide':
         break;
@@ -319,6 +371,12 @@ export class BotBrain {
         break;
       case 'angel':
         this.angel(input);
+        break;
+      case 'survive':
+        this.survive(input);
+        break;
+      case 'gang':
+        this.huntSurvivors(input);
         break;
       case 'claim':
         this.claim(input);
@@ -362,6 +420,8 @@ export class BotBrain {
     }
     // Everyone carries a weapon: the quest says what to do with it.
     const q = p.quest?.kind;
+    if (q === 'survival') return 'survive';
+    if (this.gang && (!q || q === 'devil')) return 'gang';
     if (q === 'devil' || q === 'duel' || q === 'revenge') return 'devil';
     if (q === 'angel') return 'angel';
     if (p.item === 'catapult') return 'shoot';
@@ -484,8 +544,17 @@ export class BotBrain {
         let k = pref[t.kind];
         if (t.kind === 'angel' && !devils) k *= 0.6; // no devils to hunt yet
         let cost = (dist(p.pos, at) + 5) / k;
-        // Only one player gets a totem's quest: others racing for it make it a long shot.
-        cost *= 1 + this.crowd(`t${t.id}`, this);
+        if (t.kind === 'survival') {
+          // A survival is better in company: a gathering under way, or others on the way, make it more attractive.
+          if (t.gatherUntil !== undefined) {
+            if (!this.canMakeGathering(t)) continue;
+            cost *= 0.4;
+          }
+          cost /= 1 + 0.3 * this.crowd(`t${t.id}`, this);
+        } else {
+          // Only one player gets a totem's quest: others racing for it make it a long shot.
+          cost *= 1 + this.crowd(`t${t.id}`, this);
+        }
         cost *= this.whim();
         if (cur?.kind === 'totem' && cur.totem === t) cost *= 0.8;
         if (cost < bestCost) {
@@ -920,6 +989,11 @@ export class BotBrain {
     const t = (this.goal as { totem: Totem }).totem;
     const at = this.totemPos(t) ?? t.pos;
     const d = dist(this.player.pos, at);
+    if (t.gatherUntil !== undefined) {
+      // A survival is being gathered: get well inside the ring and wait for it to start.
+      if (d > SURVIVAL_RANGE - 2) this.moveTo(input, at, d > 10 && this.player.stamina > 1);
+      return;
+    }
     this.moveTo(input, at, d > 15 && this.player.stamina > 2);
     if (d < TOTEM_RANGE - 0.3) input.interact = true;
   }
@@ -983,6 +1057,8 @@ export class BotBrain {
     }
     if (t) {
       const at = this.totemPos(t) ?? t.pos;
+      // Only a far one known: sense the way, there may be one nearer (as on the way back to life).
+      if (!p.seek && dist(p.pos, at) > 40 && p.senseEnergy >= seekCost('devil')) this.castSeek = 'devil';
       if (dist(p.pos, at) > TOTEM_RANGE - 0.5) this.moveTo(input, at, false);
       else input.interact = true;
       return true;
@@ -1078,6 +1154,7 @@ export class BotBrain {
       if (score > 80) continue;
       if (s) score += 8 + (sim.time - s.t) * 1.5;
       if (q.quest?.kind === 'angel') score += 15; // an angel is out for devils: it fights back
+      if (sim.isPrey(p, q)) score -= 30; // a survivor pays a big bounty
       if (q === cur) score -= 6;
       if (sim.time < q.safeUntil) score += 30;
       if (score < bestScore) {
@@ -1087,6 +1164,192 @@ export class BotBrain {
     }
     this.targetPlayer = best ? best.q.id : null;
     return best;
+  }
+
+  // ---- survival ------------------------------------------------------------------
+
+  /** Whether the bot can get inside a gathering's ring before the survival starts. */
+  private canMakeGathering(t: Totem): boolean {
+    const p = this.player;
+    const d = Math.max(0, dist(p.pos, t.pos) - (SURVIVAL_RANGE - 2));
+    return d < (t.gatherUntil! - this.sim.time - 0.5) * sprintSpeed(p.skills) * 0.85;
+  }
+
+  /** A bot that sees a survival being gathered may go and join it. */
+  private maybeJoinSurvival() {
+    const p = this.player;
+    if (p.ghost || p.quest || p.ritual || this.gang || p.item === 'catapult') return;
+    if (this.goal?.kind === 'totem' && this.goal.totem.gatherUntil !== undefined) return;
+    for (const t of this.sim.totems) {
+      // The call is heard some way off, and the gathering is seen from further than a totem.
+      const noticed = this.sim.canSeeTotem(p, t) || dist(p.pos, t.pos) <= SURVIVAL_CALL_RANGE;
+      if (t.gatherUntil === undefined || !noticed || !this.canMakeGathering(t)) continue;
+      const key = `${t.id}@${t.gatherUntil}`;
+      if (!this.joinRolls.has(key)) {
+        if (this.joinRolls.size > 50) this.joinRolls.clear();
+        // Mid-hunt, it is less tempting.
+        const k = this.sim.isHunting(p) ? 0.4 : 1;
+        this.joinRolls.set(key, this.rng.next() < SURVIVAL_JOIN[this.personality.role] * k);
+      }
+      if (!this.joinRolls.get(key)) continue;
+      this.goal = { kind: 'totem', totem: t };
+      this.goalTimer = GOAL_MAX_HOLD;
+      return;
+    }
+  }
+
+  /**
+   * On a survival: stick together and stay alive. The group follows one leader (a human
+   * member if there is one) who gathers flowers; anyone who comes close is fought off,
+   * and when a bigger band of hunters shows up, the leader runs from it.
+   */
+  private survive(input: PlayerInput) {
+    const sim = this.sim;
+    const p = this.player;
+    const group = sim.survivalGroup(p);
+    // Fight off the nearest hunter who comes close.
+    let near: Player | undefined;
+    let nearD = SURVIVOR_FIGHT;
+    let hunters = 0;
+    let away = v(0, 0);
+    for (const q of sim.players) {
+      if (q === p || q.ghost || group.includes(q) || !sim.canSeePlayer(p, q)) continue;
+      const d = dist(p.pos, q.pos);
+      if (d < 30) {
+        hunters++;
+        away = add(away, scale(norm(sub(p.pos, q.pos)), 1 / Math.max(d, 1)));
+      }
+      if (d < nearD) {
+        nearD = d;
+        near = q;
+      }
+    }
+    // Out of the way of a friend's swing, and of a friend's arrows on their way.
+    for (const m of group) {
+      if (m === p || m.action?.kind !== 'swing') continue;
+      const rel = sub(p.pos, m.pos);
+      if (len(rel) < SWORD_FINISHER_RANGE + 1 && Math.abs(angleDiff(heading(rel), m.facing)) < SWORD_ARC + 0.3) {
+        this.steer(input, add(p.pos, scale(norm(rel), 3)), false);
+        return;
+      }
+    }
+    for (const ar of sim.arrows) {
+      if (ar.owner === p.id || !group.some((m) => m.id === ar.owner)) continue;
+      const rel = sub(p.pos, ar.pos);
+      const along = rel.x * ar.dir.x + rel.z * ar.dir.z;
+      const lateral = rel.x * ar.dir.z - rel.z * ar.dir.x;
+      if (along > 0 && along < 12 && Math.abs(lateral) < 1.3) {
+        input.move = scale(v(ar.dir.z, -ar.dir.x), lateral >= 0 ? 1 : -1);
+        return;
+      }
+    }
+    // Out of the way of a friend drawing a bow.
+    for (const m of group) {
+      if (m === p || m.action?.kind !== 'draw') continue;
+      const rel = sub(p.pos, m.pos);
+      const along = rel.x * Math.sin(m.facing) + rel.z * Math.cos(m.facing);
+      const lateral = rel.x * Math.cos(m.facing) - rel.z * Math.sin(m.facing);
+      if (along > 0 && along < 35 && Math.abs(lateral) < 2) {
+        const side = lateral >= 0 ? 1 : -1;
+        input.move = scale(v(Math.cos(m.facing), -Math.sin(m.facing)), side);
+        return;
+      }
+    }
+    if (near) {
+      this.targetPlayer = near.id;
+      this.engage(input, near);
+      return;
+    }
+    const leader = group.find((q) => q.isHuman) ?? group[0] ?? p;
+    if (leader === p) {
+      if (hunters > group.length) {
+        // Outnumbered: get away from them, with the group in tow.
+        this.hideout = null;
+        this.steer(input, add(p.pos, scale(norm(away), 8)), p.stamina > 1.5);
+        return;
+      }
+      const q = p.quest!;
+      if (!this.lieLow.has(q.group!)) {
+        if (this.lieLow.size > 20) this.lieLow.clear();
+        this.lieLow.set(q.group!, this.rng.next() < (this.personality.caution ?? CAUTION[this.personality.role]));
+      }
+      if (!this.lieLow.get(q.group!)) {
+        this.gather(input);
+        return;
+      }
+      // Everyone saw where we lit up: move well away from it, then lie low until the next time.
+      const reveal = q.revealAt ?? 0;
+      if (!this.hideout || this.hideout.reveal !== reveal) {
+        const dir = fromHeading(this.rng.range(0, Math.PI * 2));
+        const far = sim.world.findLand(this.rng, wrap(add(p.pos, scale(dir, SURVIVOR_MOVE))), 0, 6);
+        const bush = sim.world.bushesNear(far, 12).find((b) => !this.nav.isBlocked(b.pos));
+        this.hideout = bush ? { spot: { ...bush.pos }, inBush: true, reveal } : { spot: far, inBush: false, reveal };
+      }
+      const d = dist(p.pos, this.hideout.spot);
+      if (d > 1) {
+        this.moveTo(input, this.hideout.spot, d > 8 && p.stamina > 1.5);
+        if (d < 10) input.sneak = true;
+      } else input.sneak = true;
+      return;
+    }
+    const d = dist(p.pos, leader.pos);
+    // The leader is in a flower hunt: pick there too, never far from them.
+    const spot = sim.huntOf(leader);
+    if (spot?.game && !leader.sneaking && d < 15) {
+      this.setSpot(spot);
+      this.hunt(input);
+      return;
+    }
+    if (d > SURVIVOR_FOLLOW) this.moveTo(input, leader.pos, d > 10 && p.stamina > 1);
+    else if (input.move.x === 0 && input.move.z === 0) input.face = leader.facing;
+    // Lie low with the leader.
+    if (leader.sneaking && d < SURVIVOR_FOLLOW * 3) input.sneak = true;
+  }
+
+  /**
+   * In a gang against a survival group: wait at the rally point until the gang is big
+   * enough, then attack together. Survivors who come close are fought anyway.
+   */
+  private huntSurvivors(input: PlayerInput) {
+    const sim = this.sim;
+    const p = this.player;
+    const g = this.gang!;
+    const prey = sim.survivors(g.group);
+    let target: Player | undefined;
+    let targetD = Infinity;
+    for (const q of prey) {
+      if (!sim.canSeePlayer(p, q) && !sim.isRevealed(q)) continue;
+      const d = dist(p.pos, q.pos);
+      if (d < targetD) {
+        targetD = d;
+        target = q;
+      }
+    }
+    if (target && (g.attacking || targetD < 10)) {
+      this.targetPlayer = target.id;
+      if (sim.canSeePlayer(p, target)) this.engage(input, target);
+      else this.moveTo(input, target.pos, targetD > 8 && p.stamina > 1);
+      return;
+    }
+    if (g.attacking && g.intel) {
+      const d = dist(p.pos, g.intel.pos);
+      if (d > 4) {
+        this.moveTo(input, g.intel.pos, d > 12 && p.stamina > 1);
+        return;
+      }
+      // Nobody where they were: look around the hiding places near it.
+      const lost = prey.find((q) => this.sightings.has(q.id));
+      if (lost) this.searchFor(input, lost.id);
+      else this.gather(input);
+      return;
+    }
+    if (g.rally) {
+      const d = dist(p.pos, g.rally);
+      if (d > 3) this.moveTo(input, g.rally, d > 20 && p.stamina > 2);
+      else input.sneak = true; // keep out of sight while the gang gathers
+      return;
+    }
+    this.gather(input);
   }
 
   /** Whether to call for a duel now, with this chance: only when free, and not mid-hunt. */
@@ -1156,6 +1419,32 @@ export class BotBrain {
     this.engage(input, q);
   }
 
+  /**
+   * Whether a fellow survivor or gang member would be hit by attacking q: within a
+   * sword's reach and arc, or close to the arrow's line before q. Bots hold back then.
+   */
+  private mateInTheWay(q: Player): boolean {
+    const sim = this.sim;
+    const p = this.player;
+    const mates = p.quest?.kind === 'survival' ? sim.survivalGroup(p) : this.gang ? [...this.gang.members].map((id) => sim.player(id)) : [];
+    if (!mates.length) return false;
+    const toQ = heading(sub(q.pos, p.pos));
+    const dq = dist(p.pos, q.pos);
+    for (const m of mates) {
+      if (!m || m === p || m === q || m.ghost) continue;
+      const rel = sub(m.pos, p.pos);
+      const d = len(rel);
+      if (p.item === 'sword') {
+        if (d <= SWORD_FINISHER_RANGE + 0.5 && Math.abs(angleDiff(heading(rel), toQ)) <= SWORD_ARC + 0.2) return true;
+      } else {
+        const along = (rel.x * Math.sin(toQ) + rel.z * Math.cos(toQ));
+        const lateral = Math.abs(rel.x * Math.cos(toQ) - rel.z * Math.sin(toQ));
+        if (along > 0 && along < dq + 1 && lateral < 1.6) return true;
+      }
+    }
+    return false;
+  }
+
   /** Fight a player in sight: with a sword up close, with a bow from a distance. */
   private engage(input: PlayerInput, q: Player) {
     const sim = this.sim;
@@ -1164,7 +1453,7 @@ export class BotBrain {
     const toQ = heading(sub(q.pos, p.pos));
     if (p.item === 'sword') {
       if (d > SWORD_RANGE - 0.6) this.moveTo(input, q.pos, d > 4 && p.stamina > 0.5);
-      if (d <= SWORD_RANGE - 0.3 && sim.time >= p.readyAt && !p.action && sim.time >= q.safeUntil) {
+      if (d <= SWORD_RANGE - 0.3 && sim.time >= p.readyAt && !p.action && sim.time >= q.safeUntil && !this.mateInTheWay(q)) {
         input.use = true;
         input.aim = toQ;
       }
@@ -1187,8 +1476,13 @@ export class BotBrain {
     input.face = aim;
     // The arrow arcs: aim it to come down where the target will be.
     input.aimDist = dist(p.pos, lead);
-    if (p.action) input.aim = aim;
-    if (clear && d < 32 && sim.time >= p.readyAt && !p.action && sim.time >= q.safeUntil) {
+    const mateInTheWay = this.mateInTheWay(q);
+    if (mateInTheWay) {
+      // A friend in the line of fire: step aside for a clear shot, and turn a drawn bow away from them.
+      input.move = scale(v(Math.cos(toQ), -Math.sin(toQ)), this.strafe);
+    }
+    if (p.action) input.aim = mateInTheWay ? aim + 0.7 * this.strafe : aim;
+    if (clear && d < 32 && sim.time >= p.readyAt && !p.action && sim.time >= q.safeUntil && !mateInTheWay) {
       input.use = true;
       input.aim = aim;
     }
@@ -1717,6 +2011,7 @@ export class AIDirector {
     if (this.crowdTimer <= 0) {
       this.crowdTimer = 0.5;
       this.countCrowds();
+      this.organizeGangs();
     }
     for (const b of this.brains) b.update(dt);
   }
@@ -1725,6 +2020,107 @@ export class AIDirector {
   remove(playerId: number) {
     const i = this.brains.findIndex((b) => b.player.id === playerId);
     if (i >= 0) this.brains.splice(i, 1);
+    this.byPlayer.delete(playerId);
+    for (const g of this.gangs.values()) g.members.delete(playerId);
+  }
+
+  /** The gangs hunting survival groups, by group. */
+  readonly gangs = new Map<string, Gang>();
+  /** Which bots rolled to join a gang against which group: one roll each. */
+  private gangRolls = new Map<string, boolean>();
+
+  /** Whether a bot is free to be in a gang: alive, and with no quest but a devil's. */
+  private canGang(b: BotBrain): boolean {
+    const p = b.player;
+    return !p.ghost && p.item !== 'catapult' && !p.ritual && (!p.quest || p.quest.kind === 'devil');
+  }
+
+  /**
+   * Bands bots together against each survival group: shares what members see,
+   * recruits until the gang outnumbers the group, chooses a rally point out of the
+   * survivors' sight, and says when to attack.
+   */
+  private organizeGangs() {
+    const sim = this.sim;
+    const groups = new Map<string, Player[]>();
+    for (const q of sim.players) {
+      if (q.ghost || q.quest?.kind !== 'survival') continue;
+      const g = q.quest.group!;
+      groups.set(g, [...(groups.get(g) ?? []), q]);
+    }
+    for (const [id, g] of this.gangs) {
+      if (groups.has(id)) continue;
+      for (const m of g.members) {
+        const b = this.byPlayer.get(m);
+        if (b?.gang === g) b.gang = null;
+      }
+      this.gangs.delete(id);
+    }
+    for (const [id, prey] of groups) {
+      let g = this.gangs.get(id);
+      if (!g) {
+        g = { group: id, members: new Set(), intel: null, rally: null, rallyFor: null, attacking: false, since: sim.time };
+        this.gangs.set(id, g);
+      }
+      // Drop members who died, left or took on something else.
+      for (const m of [...g.members]) {
+        const b = this.byPlayer.get(m);
+        if (!b || !this.canGang(b)) {
+          g.members.delete(m);
+          if (b?.gang === g) b.gang = null;
+        }
+      }
+      // What the gang knows: survivors lit up for all, or seen by a member.
+      for (const q of prey) {
+        const at = sim.isRevealed(q) ? { pos: { ...q.pos }, t: sim.time } : undefined;
+        let best = at;
+        for (const m of g.members) {
+          const s = this.byPlayer.get(m)?.sightings.get(q.id);
+          if (s && (!best || s.t > best.t)) best = { pos: { ...s.pos }, t: s.t };
+        }
+        if (best && (!g.intel || best.t > g.intel.t)) g.intel = best;
+      }
+      if (g.intel && sim.time - g.intel.t > GANG_INTEL_SECONDS) {
+        g.intel = null;
+        g.attacking = false;
+      }
+      if (!g.intel) continue;
+      // Recruit the nearest willing bots until the gang outnumbers them.
+      const want = prey.length + 1;
+      if (g.members.size < want) {
+        const free = this.brains
+          .filter((b) => !b.gang && !prey.includes(b.player) && this.canGang(b) && dist(b.player.pos, g!.intel!.pos) < GANG_RECRUIT_RANGE)
+          .sort((a, b) => dist(a.player.pos, g!.intel!.pos) - dist(b.player.pos, g!.intel!.pos));
+        for (const b of free) {
+          if (g.members.size >= want) break;
+          const key = `${b.player.id}:${id}`;
+          if (!this.gangRolls.has(key)) {
+            if (this.gangRolls.size > 500) this.gangRolls.clear();
+            this.gangRolls.set(key, this.rng.next() < GANG_WISH[b.personality.role]);
+          }
+          if (!this.gangRolls.get(key)) continue;
+          g.members.add(b.player.id);
+          b.gang = g;
+        }
+      }
+      // The rally point: some way from the survivors, on the side where the gang comes from.
+      const members = [...g.members].map((m) => this.byPlayer.get(m)!.player);
+      if (!members.length) continue;
+      if (!g.rally || !g.rallyFor || dist(g.rallyFor, g.intel.pos) > 8) {
+        const from = members[0].pos;
+        const dir = dist(from, g.intel.pos) > 1 ? norm(sub(from, g.intel.pos)) : v(1, 0);
+        g.rally = sim.world.findLand(this.rng, wrap(add(g.intel.pos, scale(dir, GANG_RALLY_DIST))), 0, 4);
+        g.rallyFor = { ...g.intel.pos };
+      }
+      // Attack when the gang outnumbers them, or matches them after a long wait; regroup when it is outnumbered.
+      const there = members.filter((q) => dist(q.pos, g!.rally!) < GANG_RALLY_NEAR || dist(q.pos, g!.intel!.pos) < GANG_RALLY_DIST).length;
+      if (!g.attacking) {
+        g.attacking = there > prey.length || (sim.time - g.since > GANG_PATIENCE && there >= prey.length);
+      } else if (members.length < prey.length) {
+        g.attacking = false;
+        g.since = sim.time;
+      }
+    }
   }
 
   brainFor(playerId: number): BotBrain | undefined {

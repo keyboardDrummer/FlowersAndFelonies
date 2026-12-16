@@ -12,6 +12,8 @@ import {
   Flower,
   PICK_TIME,
   STILL_SECONDS,
+  SURVIVAL_GATHER_SECONDS,
+  SURVIVAL_RANGE,
   Pigeon,
   Player,
   Sim,
@@ -46,6 +48,9 @@ interface PlayerView {
   halo: THREE.Object3D;
   /** A red headband with a trailing ribbon, worn during a duel or a revenge. */
   band: THREE.Object3D;
+  /** A little flame over a survivor's head, and the tall beam of light while survivors light up for everyone. */
+  flame: THREE.Object3D;
+  beacon: THREE.Object3D;
   ghost: boolean;
   /** Time left on the follow-through after a sword strike. */
   follow: number;
@@ -114,6 +119,8 @@ interface TotemView {
   /** A revival totem's charges: one small orb each, circling the pillar. */
   orbs: THREE.Group;
   orbCount: number;
+  /** A survival totem's ring on the ground: who stands inside it when the gathering runs out is in. */
+  zone?: THREE.Mesh;
 }
 
 const CHARGE_ORB = new THREE.SphereGeometry(0.11, 8, 6);
@@ -126,12 +133,17 @@ const QUEST_LOOK = {
   band: new THREE.TorusGeometry(0.385, 0.05, 8, 32),
   ribbon: new THREE.BoxGeometry(0.06, 0.32, 0.02),
   bandMat: new THREE.MeshLambertMaterial({ color: 0xe8243c, emissive: 0x4a0610 }),
+  flame: new THREE.ConeGeometry(0.12, 0.34, 8),
+  flameMat: new THREE.MeshBasicMaterial({ color: 0xff8a1f }),
+  beacon: new THREE.CylinderGeometry(0.22, 0.22, 40, 10, 1, true),
+  beaconMat: new THREE.MeshBasicMaterial({ color: 0xff8a1f, transparent: true, opacity: 0.35, depthWrite: false, side: THREE.DoubleSide }),
 };
 
 const TOTEM_LOOK: Record<TotemKind, { stone: number; glow: number; label: string }> = {
   devil: { stone: 0x7a2a2a, glow: 0xff3b30, label: 'Devil totem' },
   angel: { stone: 0xf2efe6, glow: 0xffd54a, label: 'Angel totem' },
   revive: { stone: 0x7fa6b8, glow: 0x5ff0ff, label: 'Revival totem' },
+  survival: { stone: 0x5a4a3a, glow: 0xff8a1f, label: 'Survival totem' },
 };
 
 const GHOST_MAT = new THREE.MeshBasicMaterial({ color: 0xdff6ff, transparent: true, opacity: 0.38, depthWrite: false });
@@ -826,6 +838,19 @@ export class WorldView {
       shield.rotation.x = Math.PI / 2;
       shield.position.set(0, 1.2, 0.5);
       group.add(shield);
+    } else if (t.kind === 'survival') {
+      // A flame on top, and four torches around the pillar: stand together here.
+      const fire = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.8, 10), glowMat);
+      fire.position.y = 0.45;
+      spin.add(fire);
+      for (let i = 0; i < 4; i++) {
+        const a = (i / 4) * Math.PI * 2;
+        const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 1.3, 6), lambert(0x5a3a1e));
+        stick.position.set(Math.cos(a) * 1.1, 0.65, Math.sin(a) * 1.1);
+        const torch = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.3, 8), glowMat);
+        torch.position.set(Math.cos(a) * 1.1, 1.45, Math.sin(a) * 1.1);
+        group.add(stick, torch);
+      }
     } else {
       // A floating ring of light: come back to life here.
       const ring = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.06, 8, 28), glowMat);
@@ -842,6 +867,18 @@ export class WorldView {
     // No label: the shape and colour tell the totems apart.
     this.scene.add(group);
     tv = { group, spin, kind: t.kind, orbs, orbCount: 0 };
+    if (t.kind === 'survival') {
+      // The ring shows who is close enough to join while a gathering runs.
+      const zone = new THREE.Mesh(
+        new THREE.RingGeometry(SURVIVAL_RANGE - 0.25, SURVIVAL_RANGE, 64),
+        new THREE.MeshBasicMaterial({ color: look.glow, transparent: true, opacity: 0.6, depthWrite: false, side: THREE.DoubleSide }),
+      );
+      zone.rotation.x = -Math.PI / 2;
+      zone.position.y = 0.08;
+      zone.visible = false;
+      group.add(zone);
+      tv.zone = zone;
+    }
     this.totemViews.set(t.id, tv);
     return tv;
   }
@@ -953,8 +990,10 @@ export class WorldView {
       ribbon.rotation.x = -0.3;
       duelBand.add(ribbon);
     }
-    horns.visible = halo.visible = duelBand.visible = false;
-    head.add(horns, halo, duelBand);
+    // A survivor carries a small flame over its head.
+    const flame = mesh(QUEST_LOOK.flame, QUEST_LOOK.flameMat, 0, 0.78, 0, false);
+    horns.visible = halo.visible = duelBand.visible = flame.visible = false;
+    head.add(horns, halo, duelBand, flame);
 
     // Gear in the right hand: everyone's sword or bow, or a borrowed catapult.
     const sword = new THREE.Group();
@@ -1017,8 +1056,12 @@ export class WorldView {
     const obj = new CSS2DObject(wrap);
     obj.position.y = 2.05;
     root.add(obj);
+    const beacon = new THREE.Mesh(QUEST_LOOK.beacon, QUEST_LOOK.beaconMat);
+    beacon.position.y = 20;
+    beacon.visible = false;
+    root.add(beacon);
     this.scene.add(root);
-    pv = { root, body, head, armL, armR, legL, legR, label, pickBar, bob: 0, blink: 2 + rng.next() * 3, eyes, sword, bow, catapult, horns, halo, band: duelBand, ghost: false, follow: 0, wasSwinging: false, swingStep: 0, trail, nocked, labelObj: obj, labelHtml: '', shadows: true, yaw: p.facing, speed: 0, creep: 0, prone: 0, sprout, outfitKey: '', outfit: [], flappers: [] };
+    pv = { root, body, head, armL, armR, legL, legR, label, pickBar, bob: 0, blink: 2 + rng.next() * 3, eyes, sword, bow, catapult, horns, halo, band: duelBand, flame, beacon, ghost: false, follow: 0, wasSwinging: false, swingStep: 0, trail, nocked, labelObj: obj, labelHtml: '', shadows: true, yaw: p.facing, speed: 0, creep: 0, prone: 0, sprout, outfitKey: '', outfit: [], flappers: [] };
     this.players.set(p.id, pv);
     return pv;
   }
@@ -1352,6 +1395,11 @@ export class WorldView {
       tv.spin.rotation.y = time * 1.5;
       tv.spin.position.y = 2.35 + Math.sin(time * 2 + t.id) * 0.1;
       if (t.kind === 'revive') this.updateChargeOrbs(tv, t.charges ?? 1, time);
+      if (tv.zone) {
+        tv.zone.visible = t.gatherUntil !== undefined;
+        // Faster and faster as the start comes near.
+        if (tv.zone.visible) tv.spin.rotation.y = time * (1.5 + 6 * (1 - Math.max(0, t.gatherUntil! - sim.time) / SURVIVAL_GATHER_SECONDS));
+      }
     }
     for (const [id, tv] of this.totemViews) {
       if (liveTotems.has(id)) continue;
@@ -1555,6 +1603,9 @@ export class WorldView {
     pv.horns.visible = !p.ghost && p.quest?.kind === 'devil';
     pv.halo.visible = !p.ghost && p.quest?.kind === 'angel';
     pv.band.visible = !p.ghost && (p.quest?.kind === 'duel' || p.quest?.kind === 'revenge');
+    pv.flame.visible = !p.ghost && p.quest?.kind === 'survival';
+    if (pv.flame.visible) pv.flame.scale.y = 1 + Math.sin(sim.time * 9 + p.id) * 0.18;
+    pv.beacon.visible = sim.isRevealed(p);
     pv.sword.visible = p.item === 'sword';
     pv.bow.visible = p.item === 'bow';
     pv.catapult.visible = p.item === 'catapult';

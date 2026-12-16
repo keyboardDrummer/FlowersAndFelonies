@@ -72,7 +72,7 @@ export const QUEST_TOTEM_RESPAWN = 15;
 /** A revival totem disappears when its last charge is used and appears somewhere else after this long. */
 export const REVIVE_TOTEM_RESPAWN = 3;
 /** Devils outnumber angels: fights should be common. The revival totems are counted from the map's area (see reviveTotemCount). */
-export const TOTEM_COUNTS: Record<'devil' | 'angel', number> = { devil: 4, angel: 2 };
+export const TOTEM_COUNTS: Record<'devil' | 'angel' | 'survival', number> = { devil: 4, angel: 2, survival: 2 };
 /**
  * How far, on average, a ghost is from the nearest revival totem. The map's area sets the number of revival
  * totems: a ghost at a random spot is about 0.44 * sqrt(area / count) from the nearest one that is there
@@ -117,6 +117,31 @@ export const REVENGE_SECONDS = 300;
 export const REVENGE_REWARD = 250;
 /** How long the Sixth sense compass to your killer lasts. */
 export const REVENGE_COMPASS_SECONDS = 8;
+
+// ---- survival --------------------------------------------------------------------
+/**
+ * A survival is entered as a group: someone starts it at a survival totem, and
+ * when the gathering countdown runs out everyone alive and without a quest who
+ * stands within SURVIVAL_RANGE of the totem is in. For as long as they stay
+ * alive the members earn Prestige; everyone else earns a big bounty for killing
+ * one. Every so often the survivors light up for all to see, so they can be hunted.
+ */
+export const SURVIVAL_SECONDS = 300;
+export const SURVIVAL_GATHER_SECONDS = 15;
+/** The call for a survival is heard this far away. */
+export const SURVIVAL_CALL_RANGE = 70;
+/** Who stands this close to the totem when the countdown runs out is in the group. */
+export const SURVIVAL_RANGE = 6;
+/** Every member alive is paid SURVIVAL_PAY this often. */
+export const SURVIVAL_PAY_INTERVAL = 10;
+export const SURVIVAL_PAY = 10;
+/** Killing a survivor pays this, to anyone but a member of the same group. */
+export const SURVIVAL_BOUNTY = 120;
+/** Survivors light up for everyone this often, for this long (and once at the start). */
+export const SURVIVAL_REVEAL_INTERVAL = 45;
+export const SURVIVAL_REVEAL_SECONDS = 6;
+/** A survival totem comes back somewhere else this long after its survival started. */
+export const SURVIVAL_TOTEM_RESPAWN = 120;
 
 // ---- rituals and duels ------------------------------------------------------
 /**
@@ -272,12 +297,12 @@ export const JUMP_STAMINA = 0.35;
 /** The highest a jump gets you, in meters. */
 export const JUMP_HEIGHT = (JUMP_SPEED * JUMP_SPEED) / (2 * JUMP_GRAVITY);
 
-export type TotemKind = 'devil' | 'angel' | 'revive';
+export type TotemKind = 'devil' | 'angel' | 'revive' | 'survival';
 /** Every player has one of these, kept for good (see Player.weapon). */
 export type Weapon = 'sword' | 'bow';
 export type Item = Weapon | 'catapult';
 export type Sport = 'flowers' | 'pigeons';
-export type QuestKind = 'devil' | 'angel' | 'duel' | 'revenge';
+export type QuestKind = 'devil' | 'angel' | 'duel' | 'revenge' | 'survival';
 /** The rituals: look for a duel, or (during one) sense where your opponent is. */
 export type RitualKind = 'duel' | 'compass';
 
@@ -332,8 +357,15 @@ export const emptyInput = (): PlayerInput => ({
 export interface Quest {
   kind: QuestKind;
   until: number;
-  /** Kills (devil) or devils killed (angel) so far. */
+  /** Kills (devil), devils killed (angel) or Prestige earned (survival) so far. */
   count: number;
+  /** A survival's group: the same for all its members. */
+  group?: string;
+  /** During a survival: the next payment is due at this time. */
+  payAt?: number;
+  /** During a survival: everyone can see where this survivor is until this time; the next time that happens. */
+  revealUntil?: number;
+  revealAt?: number;
   /** A duel's opponent, or the killer a revenge is on (player id). */
   foe?: number;
   /** During a duel or a revenge: the compass to the foe shows until this time. */
@@ -556,6 +588,10 @@ export interface Totem {
   readyAt: number;
   /** A revival totem's uses left: it moves elsewhere when they run out. Quest totems have one use. */
   charges: number;
+  /** A survival totem whose gathering countdown runs: the survival starts at this time. */
+  gatherUntil?: number;
+  /** Who started the gathering (player id). */
+  gatherBy?: number;
 }
 
 export interface Arrow {
@@ -620,7 +656,10 @@ export type EventType =
   | 'ritual'
   | 'duel'
   | 'duelEnd'
-  | 'revenge';
+  | 'revenge'
+  | 'gather'
+  | 'survival'
+  | 'reveal';
 export interface SimEvent {
   /** Increases by one per event; never reused, even after old events are dropped. */
   seq: number;
@@ -738,7 +777,7 @@ export class Sim {
       if (a) this.fields.push({ arena: a, balls: [], reserve: BALL_RESERVE, freeAt: 0 });
     }
     const counts = { ...TOTEM_COUNTS, revive: reviveTotemCount(world.size * world.size), ...opts.totems };
-    for (const kind of ['revive', 'devil', 'angel'] as TotemKind[]) {
+    for (const kind of ['revive', 'devil', 'angel', 'survival'] as TotemKind[]) {
       for (let i = 0; i < counts[kind]; i++) {
         // The first quest totems are not too far from the start.
         const near = kind === 'revive' ? undefined : world.spawnPoint;
@@ -1007,8 +1046,36 @@ export class Sim {
     return this.totems.find((t) => {
       if (t.readyAt > this.time || dist(p.pos, t.pos) > TOTEM_RANGE) return false;
       if (p.ghost) return t.kind === 'revive' || (t.kind === 'devil' && this.canTakeRevenge(p));
+      if (t.kind === 'survival') return !p.quest && t.gatherUntil === undefined;
       return t.kind !== 'revive' && !p.quest;
     });
+  }
+
+  /** A survival totem whose gathering countdown runs, near enough to join, if any. */
+  gatheringNear(p: Player): Totem | undefined {
+    return this.totems.find((t) => t.gatherUntil !== undefined && dist(p.pos, t.pos) <= SURVIVAL_RANGE);
+  }
+
+  /** The living members of a survival group. */
+  survivors(group: string): Player[] {
+    return this.players.filter((q) => !q.ghost && q.quest?.kind === 'survival' && q.quest.group === group);
+  }
+
+  /** The living members of p's survival group, p included; empty if p is not on a survival. */
+  survivalGroup(p: Player): Player[] {
+    const g = p.quest?.kind === 'survival' ? p.quest.group : undefined;
+    return g === undefined ? [] : this.survivors(g);
+  }
+
+  /** Whether q is on a survival that p is not part of: killing q pays p the bounty. */
+  isPrey(p: Player, q: Player): boolean {
+    if (q.ghost || q.quest?.kind !== 'survival') return false;
+    return !(p.quest?.kind === 'survival' && p.quest.group === q.quest.group);
+  }
+
+  /** Whether everyone can see where this survivor is right now. */
+  isRevealed(q: Player): boolean {
+    return q.quest?.kind === 'survival' && !q.ghost && (q.quest.revealUntil ?? 0) > this.time;
   }
 
   /** Whether a ghost can take revenge: it was killed, and its killer is still in the game. */
@@ -1018,7 +1085,9 @@ export class Sim {
 
   /** Whether a player notices a totem: it is there and near enough. The same rule for humans and AI. */
   canSeeTotem(p: Player, t: Totem): boolean {
-    return t.readyAt <= this.time && dist(p.pos, t.pos) <= totemSightRange(p.skills);
+    // A survival being gathered draws the eye: it is seen from much further.
+    const range = totemSightRange(p.skills) * (t.gatherUntil !== undefined ? 3 : 1);
+    return t.readyAt <= this.time && dist(p.pos, t.pos) <= range;
   }
 
   /** The totem a player's finding spell points to, if any. */
@@ -1107,6 +1176,7 @@ export class Sim {
     for (const r of this.ranges) this.updateShoot(r, dt);
     this.returnCatapults();
     this.matchDuels();
+    this.stepGatherings();
     for (const p of this.players) {
       p.input.ritual = undefined;
       p.input.duelFriends = undefined;
@@ -1133,6 +1203,7 @@ export class Sim {
     if (p.quest && this.time >= p.quest.until) this.endQuest(p);
     else if (p.quest?.kind === 'duel' && !this.duelFoe(p)) this.endQuest(p); // the opponent left
     else if (p.quest?.kind === 'revenge' && !this.revengeFoe(p)) this.endQuest(p); // the killer left
+    if (p.quest?.kind === 'survival') this.stepSurvival(p);
     if (p.ghost && p.revengeOn !== null && !this.player(p.revengeOn)) p.revengeOn = null;
     this.stepAction(p, input);
 
@@ -1419,6 +1490,10 @@ export class Sim {
       }
       return;
     }
+    if (t.kind === 'survival') {
+      this.startGathering(p, t);
+      return;
+    }
     const kind: QuestKind = t.kind === 'angel' ? 'angel' : 'devil';
     this.stopSeekingDuel(p);
     p.quest = { kind, until: this.time + QUEST_SECONDS, count: 0 };
@@ -1460,7 +1535,12 @@ export class Sim {
       else this.clearDuel(p, 'your opponent left');
       return;
     }
+    if (q.kind === 'survival') this.stepSurvival(p); // the last payment falls due at the very end
     p.quest = null;
+    if (q.kind === 'survival') {
+      this.log('questEnd', `${p.name} survived! ${SURVIVAL_SECONDS / 60} minutes, +${q.count} in all`, 'good', [p.id]);
+      return;
+    }
     if (q.kind === 'revenge') {
       const foe = q.foe !== undefined ? this.player(q.foe) : undefined;
       this.log('questEnd', `${p.name}'s revenge${foe ? ` on ${foe.name}` : ''} is over: ${foe ? "time's up" : 'they left'}`, 'info', [p.id]);
@@ -1629,6 +1709,8 @@ export class Sim {
     const duelWin = !!foe && by === foe;
     // What the victim was doing counts, so read it before the death clears it.
     const wasDevil = q.quest?.kind === 'devil';
+    const bounty = by && this.isPrey(by, q) ? SURVIVAL_BOUNTY : 0;
+    const group = q.quest?.kind === 'survival' ? q.quest.group : undefined;
     const revenged = !!by && this.revengeFoe(by) === q;
     if (foe) this.finishDuel(q, foe, duelWin ? foe : null, `${q.name} was killed by someone else`);
     this.stopSeekingDuel(q);
@@ -1652,10 +1734,10 @@ export class Sim {
     if (by) {
       by.stats.kills++;
       const pay = revenged ? REVENGE_REWARD : by.quest?.kind === 'devil' ? PRESTIGE_PER_KILL : by.quest?.kind === 'angel' && wasDevil ? PRESTIGE_PER_DEVIL : 0;
-      if (pay) {
-        if (!revenged) by.quest!.count++;
-        this.award(by, pay);
-        bonus = ` (+${pay})`;
+      if (pay && !revenged) by.quest!.count++;
+      if (pay + bounty) {
+        this.award(by, pay + bounty);
+        bonus = ` (+${pay + bounty})`;
       }
     }
     const verb = how === 'sword' ? 'cut down' : 'shot';
@@ -1667,6 +1749,77 @@ export class Sim {
       q.pos,
     );
     if (by && revenged) by.quest = null;
+    if (group !== undefined) {
+      const left = this.survivors(group).length;
+      this.log('survival', left ? `${left} survivor${left === 1 ? '' : 's'} left in ${q.name}'s group` : `${q.name}'s survival group is wiped out`, 'info', [q.id], q.pos);
+    }
+  }
+
+  // ---- survival --------------------------------------------------------------------
+
+  /** Someone starts the gathering at a survival totem: whoever stands close when it runs out is in. */
+  private startGathering(p: Player, t: Totem) {
+    t.gatherUntil = this.time + SURVIVAL_GATHER_SECONDS;
+    t.gatherBy = p.id;
+    p.pickTarget = null;
+    p.pickProgress = 0;
+    this.log('gather', `${p.name} calls for a survival: stand close to the totem to join, it starts in ${SURVIVAL_GATHER_SECONDS} s`, 'info', [p.id], t.pos);
+  }
+
+  /** Starts the survivals whose gathering ran out. */
+  private stepGatherings() {
+    for (const t of this.totems) {
+      if (t.gatherUntil === undefined || this.time < t.gatherUntil) continue;
+      const members = this.players.filter((q) => !q.ghost && !q.quest && dist(q.pos, t.pos) <= SURVIVAL_RANGE);
+      t.gatherUntil = undefined;
+      t.gatherBy = undefined;
+      if (!members.length) {
+        this.log('gather', 'Nobody was at the survival totem when the survival started', 'info', [], t.pos);
+        continue;
+      }
+      const group = `${t.id}@${this.time.toFixed(2)}`;
+      for (const q of members) {
+        this.stopSeekingDuel(q);
+        q.ritual = null;
+        q.quest = {
+          kind: 'survival',
+          until: this.time + SURVIVAL_SECONDS,
+          count: 0,
+          group,
+          payAt: this.time + SURVIVAL_PAY_INTERVAL,
+          revealUntil: this.time + SURVIVAL_REVEAL_SECONDS,
+          revealAt: this.time + SURVIVAL_REVEAL_INTERVAL,
+        };
+        if (q.item === 'catapult') {
+          q.item = q.weapon;
+          q.action = null;
+        }
+      }
+      const names = members.map((q) => q.name).join(', ');
+      this.log(
+        'survival',
+        `Survival! ${names} must stay alive for ${SURVIVAL_SECONDS / 60} minutes: +${SURVIVAL_BOUNTY} to anyone who kills one`,
+        'bad',
+        members.map((q) => q.id),
+        t.pos,
+      );
+      this.relocateTotem(t, SURVIVAL_TOTEM_RESPAWN);
+    }
+  }
+
+  /** A survivor alive is paid now and then, and lights up for everyone now and then. */
+  private stepSurvival(p: Player) {
+    const q = p.quest!;
+    if (q.payAt !== undefined && this.time >= q.payAt) {
+      q.payAt += SURVIVAL_PAY_INTERVAL;
+      q.count += SURVIVAL_PAY;
+      this.award(p, SURVIVAL_PAY);
+    }
+    if (q.revealAt !== undefined && this.time >= q.revealAt) {
+      q.revealAt += SURVIVAL_REVEAL_INTERVAL;
+      q.revealUntil = this.time + SURVIVAL_REVEAL_SECONDS;
+      this.log('reveal', `${p.name} lights up: a survivor is here`, 'info', [p.id], p.pos);
+    }
   }
 
   // ---- revenge -------------------------------------------------------------------

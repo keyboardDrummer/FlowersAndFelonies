@@ -93,7 +93,7 @@ PeerJS relays connections through its public TURN servers when two browsers cann
 | F or click | Attack (sword or bow) or sling a stone (catapult), toward where the camera looks |
 | Mouse up, or R / V | Look up (and down). Past level the camera stops sinking and tilts up, so you can aim up into the trees |
 | Q | Sixth sense: a light beam marks the nearest flower. On a revenge: a compass to your killer. As a ghost: sense the way to a revival totem |
-| T | Totem finding spell: pick any totem (cheaper) or a devil or angel totem (1/2/3), and a compass leads you to the nearest one for a while. As a ghost who can take revenge: the way to a devil totem |
+| T | Totem finding spell: pick any totem (cheaper) or a devil, angel or survival totem (1/2/3/5; 4 is friends), and a compass leads you to the nearest one for a while. As a ghost who can take revenge: the way to a devil totem |
 | G | Sense your friends: whether they are in this game, and a compass to each of them (also T, then 4) |
 | B | Rituals (keep still): call for a duel with anyone or friends only (1/2), or during a duel sense your opponent |
 | M | Music on or off |
@@ -167,6 +167,7 @@ revival. Anyone can kill anyone, but a kill only pays during a quest that reward
 | --- | --- |
 | Devil (red) | Press E for a 60 s quest in which every kill pays 40 Prestige. Devils wear little red horns. A ghost who can take revenge comes back to life here instead (see Revenge) |
 | Angel (gold) | Press E for a 60 s quest in which every devil you kill pays 60 Prestige. Angels wear a halo |
+| Survival (orange) | Press E to call for a survival: 15 s later, everyone within 6 m without a quest must stay alive for 5 minutes (see Survival) |
 | Revival (cyan) | A ghost presses E to come back. It has a few charges (the orbs circling it) and moves elsewhere when they run out |
 
 ### Revenge
@@ -180,6 +181,28 @@ killer leaves; losing a duel gives none, since both agreed to it. Avengers wear 
 Bots take revenge too: a ghost bot rolls once per death whether it wants it (fighters most), then heads for a devil
 totem it knows or senses the way to one, and on the revenge only goes after its killer, sensing them when the trail
 goes cold. The numbers live in the "revenge" block at the top of `src/sim/sim.ts`.
+
+### Survival
+
+A survival is a quest for a group. Someone presses E at a survival totem, which starts a 15 s gathering: a ring
+shows around the totem, it is seen from three times as far as a totem, and bots within 70 m hear the call. When
+the countdown runs out, everyone alive and without a quest within 6 m of the totem is in the group (nobody: it
+fizzles), and the totem moves elsewhere for 120 s. For 5 minutes every member alive earns 10 Prestige every 10 s
+(300 for lasting it out); dying puts you out, the others carry on. Anyone outside the group who kills a member
+gets a 120 bounty, with or without a quest (a devil gets its kill on top); killing a groupmate pays nothing.
+Survivors carry a little orange flame, and at the start and every 45 s they light up for 6 s: a beam of light
+over them and a compass and map ring for everyone else, so they can be hunted. A survival totem is a quest totem
+for the finding spell (T, then 5).
+
+Bots join a gathering they notice (guardians most), and on a survival they stick together: a human member leads
+if there is one, otherwise one bot; the others follow and fight off anyone within 12 m, holding back attacks
+when a groupmate is in the line of fire and getting out of their groupmates' way. A cautious leader moves 45 m
+away after every light-up and lies low in a bush; a bold one gathers flowers. Bots outside the group put
+survivors first, and form **gangs** (`AIDirector.gangs`): bots within 100 m of where the survivors were last
+seen roll once to join (fighters most) until the gang outnumbers the group by one. What one member sees, the
+gang knows. The gang waits at a rally point 28 m from the survivors and attacks when it outnumbers them there
+(or after 90 s, if it at least matches them), and regroups when it is outnumbered. The numbers live in the
+"survival" block at the top of `src/sim/sim.ts` and at the top of `src/sim/ai.ts`.
 
 ### Duels
 

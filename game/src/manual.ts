@@ -16,6 +16,14 @@ import {
   DUEL_RITUAL_SECONDS,
   DUEL_SECONDS,
   DUEL_STAKE,
+  SURVIVAL_BOUNTY,
+  SURVIVAL_GATHER_SECONDS,
+  SURVIVAL_PAY,
+  SURVIVAL_PAY_INTERVAL,
+  SURVIVAL_RANGE,
+  SURVIVAL_REVEAL_INTERVAL,
+  SURVIVAL_REVEAL_SECONDS,
+  SURVIVAL_SECONDS,
   FLOWERS_PER_GAME,
   GAME_DURATION,
   JUMP_HEIGHT,
@@ -114,7 +122,8 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>${dot('hunt')}Flower hunt: green when free, ${dot('running')}pink while it runs</li>
         <li>${dot('shoot')}Pigeon shoot: blue when free, ${dot('shooting')}orange while it runs</li>
         <li>${dot('keepup')}Keep-up field: violet post with a ball on top</li>
-        <li>${dot('devil')}Devil totem ${dot('angel')}Angel totem ${dot('revive')}Revival totem ${dot('shop')}Shop (ghosts only)</li>
+        <li>${dot('devil')}Devil totem ${dot('angel')}Angel totem ${dot('survival')}Survival totem ${dot('revive')}Revival totem ${dot('shop')}Shop (ghosts only)</li>
+        <li>An orange ring: a survivor (your own group always, others while they light up)</li>
       </ul>`,
   },
   {
@@ -178,7 +187,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
       <ul>
         <li><kbd>Q</kbd> <b>Sense a flower</b> (${SENSE_COST.flower}): a beam of light marks the nearest flower for ${SENSE_REVEAL_SECONDS} s, even one
         you cannot see yet, and an arrow at the top points to it.</li>
-        <li><kbd>T</kbd> <b>Find a totem</b>: any quest totem (${SENSE_COST.any}), or a devil or angel totem (${SENSE_COST.kind}). A compass leads to the
+        <li><kbd>T</kbd> <b>Find a totem</b>: any quest totem (${SENSE_COST.any}), or a devil, angel or survival totem (${SENSE_COST.kind}, keys <kbd>2</kbd>, <kbd>3</kbd> and <kbd>5</kbd>). A compass leads to the
         nearest one; it ends when you are within ${SEEK_ARRIVE} m, and moves on to the next if someone takes yours first.</li>
         <li><b>As a ghost</b>, <kbd>Q</kbd> senses the way to a revival totem (${SENSE_COST.revive}). If you can take revenge, <kbd>T</kbd>
         senses the way to a devil totem (${SENSE_COST.kind}).</li>
@@ -260,6 +269,18 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
       <p>Hold <kbd>E</kbd> at a red devil totem: every kill pays <b>+${PRESTIGE_PER_KILL}</b> while the quest runs. Devils wear little red horns.</p>
       <h4>${dot('angel')}Angel quest: hunt the devils</h4>
       <p>Hold <kbd>E</kbd> at a gold angel totem: every devil you kill pays <b>+${PRESTIGE_PER_DEVIL}</b> while the quest runs. Angels wear a halo.</p>
+      <h4>${dot('survival')}Survival: stay alive together</h4>
+      <p>Hold <kbd>E</kbd> at an orange survival totem to call for a survival. Everyone sees the ring around the totem, and the call is
+      heard some way off. When ${SURVIVAL_GATHER_SECONDS} s are up, everyone alive within ${SURVIVAL_RANGE} m of the totem who has no quest is in the group.</p>
+      <ul>
+        <li>The survival lasts <b>${SURVIVAL_SECONDS / 60} minutes</b>. Every ${SURVIVAL_PAY_INTERVAL} s you are alive pays <b>+${SURVIVAL_PAY}</b>:
+        <b>+${(SURVIVAL_SECONDS / SURVIVAL_PAY_INTERVAL) * SURVIVAL_PAY}</b> if you make it to the end.</li>
+        <li>Anyone outside your group who kills one of you gets <b>+${SURVIVAL_BOUNTY}</b>, with or without a quest.</li>
+        <li>Survivors carry a little flame. At the start and every ${SURVIVAL_REVEAL_INTERVAL} s after, they <b>light up</b> for
+        ${SURVIVAL_REVEAL_SECONDS} s: a beam of light over them, and a compass and map ring for everyone else. Move on after that!</li>
+        <li>Dying puts you out; the others carry on. Your group is on your map, so you can stay together.</li>
+        <li>Watch out for gangs: other players band together and wait until they outnumber you before they strike.</li>
+      </ul>
       <h4>Duel: one opponent, high stakes</h4>
       <p>A duel needs no totem: it starts with a <b>ritual</b>. Rituals draw on your Sixth sense, like its spells: the cost is paid
       when you start one, even if it is broken off. Press <kbd>B</kbd> (${SENSE_COST.duel}) and keep still for ${DUEL_RITUAL_SECONDS} s; moving,
@@ -345,6 +366,8 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <tr><td>Kill a player during your devil quest</td><td class="pts">+${PRESTIGE_PER_KILL}</td></tr>
         <tr><td>Kill a devil during your angel quest</td><td class="pts">+${PRESTIGE_PER_DEVIL}</td></tr>
         <tr><td>Kill your killer during your revenge</td><td class="pts">+${REVENGE_REWARD}</td></tr>
+        <tr><td>Every ${SURVIVAL_PAY_INTERVAL} s alive during your survival</td><td class="pts">+${SURVIVAL_PAY}</td></tr>
+        <tr><td>Kill a survivor (anyone outside their group)</td><td class="pts">+${SURVIVAL_BOUNTY}</td></tr>
         <tr><td>Win a duel (taken from the loser)</td><td class="pts">+${DUEL_STAKE}</td></tr>
         <tr><td>Lose a duel</td><td class="pts">−${DUEL_STAKE}</td></tr>
         <tr><th>Nothing</th><th></th></tr>
