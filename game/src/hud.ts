@@ -66,7 +66,7 @@ const fmt = (s: number) => {
   return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
 };
 
-/** The HTML overlay: arena status, prompts, meters, feed, leaderboard and minimap. */
+/** The HTML overlay: arena status, prompts, meters, leaderboard and minimap. */
 export class Hud {
   private status = $('status');
   private prompt = $('prompt');
@@ -107,13 +107,11 @@ export class Hud {
   private friendNote: { html: string; until: number } | null = null;
   /** You just found a totem (the game loop adds the sound and sparkles). */
   onFound: (t: Totem) => void = () => {};
-  private feed = $('feed');
   private board = $('board');
   private result = $('result');
   private minimap = $<HTMLCanvasElement>('minimap');
   private bigMap = $<HTMLCanvasElement>('bigmap');
   private bigMapOpen = false;
-  private lastEventSeq = 0;
   private shownResults = 0;
   private slowTimer = 0;
   private resultTimer = 0;
@@ -548,19 +546,6 @@ export class Hud {
     }
     this.prompt.innerHTML = prompt;
     this.prompt.style.display = prompt ? 'block' : 'none';
-
-    // Event feed.
-    for (const e of sim.events) {
-      if (e.seq <= this.lastEventSeq) continue;
-      this.lastEventSeq = e.seq;
-      if (e.type === 'swing' || e.type === 'shoot' || e.type === 'draw' || e.type === 'sling' || e.type === 'flush' || e.type === 'reveal') continue; // heard or seen, not listed
-      const div = document.createElement('div');
-      div.className = `ev ${e.kind}` + (e.involves.includes(me.id) ? ' mine' : '');
-      div.textContent = e.text;
-      this.feed.prepend(div);
-      setTimeout(() => div.classList.add('old'), 9000);
-      while (this.feed.children.length > 7) this.feed.lastChild!.remove();
-    }
 
     // Leaderboard: the top 8, plus your own place if you are further down.
     const rows = [...sim.players].sort((a, b) => b.prestige - a.prestige);
