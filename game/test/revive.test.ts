@@ -123,3 +123,18 @@ describe.runIf(env.TUNE)('tuning revival totem charges', () => {
     expect(rows.length).toBeGreaterThan(0);
   });
 });
+
+describe('revival totems belong to the ghost world', () => {
+  it('only ghosts see them, and the living walk through them', () => {
+    const sim = new Sim(new World(7), 5);
+    const a = sim.addPlayer({ name: 'Ann', color: 0, skills: { sight: 4, sixthSense: 4, running: 4 }, isHuman: true });
+    const t = sim.totems.find((x) => x.kind === 'revive')!;
+    t.pos = { ...a.pos };
+    t.readyAt = 0;
+    expect(sim.canSeeTotem(a, t)).toBe(false);
+    sim.step(1 / 30);
+    expect(dist(a.pos, t.pos)).toBeLessThan(0.1);
+    a.ghost = true;
+    expect(sim.canSeeTotem(a, t)).toBe(true);
+  });
+});

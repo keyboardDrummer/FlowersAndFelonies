@@ -26,6 +26,7 @@ import {
   Totem,
   TotemKind,
   pigeonAt,
+  ghostOnly,
 } from '../sim/sim';
 import { PLAYER_RADIUS } from '../sim/constants';
 import { Arena, Bridge, STREAM_HALF_WIDTH, World } from '../sim/world';
@@ -1544,8 +1545,8 @@ export class WorldView {
     for (const t of sim.totems) {
       liveTotems.add(t.id);
       const tv = this.totemView(t);
-      // Judge totems belong to the ghost world: only ghosts see them.
-      const ready = t.readyAt <= sim.time && (t.kind !== 'judge' || me.ghost);
+      // Revival and judge totems belong to the ghost world: only ghosts see them.
+      const ready = t.readyAt <= sim.time && (!ghostOnly(t.kind) || me.ghost);
       tv.group.visible = ready;
       if (!ready) continue;
       const tp = this.near(t.pos);

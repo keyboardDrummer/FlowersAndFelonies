@@ -31,6 +31,7 @@ import {
   ballMultiplier,
   TotemMemory,
   compassDir,
+  ghostOnly,
 } from './sim/sim';
 import { Vec2 } from './sim/math';
 import { SENSE_COST, SeekKind, seekCost, senseMax, staminaMax } from './sim/skills';
@@ -880,7 +881,7 @@ export class Hud {
     }
     // The totems you found, as small diamonds: where you last saw them (fainter when out of sight).
     for (const [id, t] of this.memory.known) {
-      if (t.kind === 'judge' && !me.ghost) continue; // the ghost world's: the living do not see them
+      if (ghostOnly(t.kind) && !me.ghost) continue; // the ghost world's: the living do not see them
       const live = sim.totems.find((x) => x.id === id);
       ctx.globalAlpha = live && sim.canSeeTotem(me, live) ? 1 : 0.6;
       ctx.fillStyle = TOTEM_COLORS[t.kind];
