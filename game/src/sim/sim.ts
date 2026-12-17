@@ -668,6 +668,8 @@ export interface Arrow {
   /** Speed and how far it can fly, when not a plain bow's (a longbow or crossbow shot). */
   speed?: number;
   maxRange?: number;
+  /** What shot it, for the sound it makes landing. */
+  weapon?: Weapon;
 }
 
 export type EndReason = 'time' | 'cleared' | 'abandoned';
@@ -716,6 +718,8 @@ export type EventType =
   | 'buy'
   | 'arm'
   | 'block'
+  | 'raise'
+  | 'stick'
   | 'disarm'
   | 'ritual'
   | 'duel'
@@ -737,6 +741,8 @@ export interface SimEvent {
   at?: Vec2;
   /** How high it happened (above sea level), for things up in the air like a hit pigeon. */
   y?: number;
+  /** The weapon used (for a block or a kill: the one that struck), so each sounds like itself. */
+  weapon?: Weapon;
 }
 
 const FLOWER_COLORS = [0xff5fa2, 0xffd23f, 0xb084ff, 0xff7b39, 0x6ad1ff, 0xffffff];
@@ -1254,7 +1260,7 @@ export class Sim {
     return !p.ghost && this.time >= p.safeUntil;
   }
 
-  log(type: EventType, text: string, kind: EventKind, involves: number[], at?: Vec2, y?: number) {
+  log(type: EventType, text: string, kind: EventKind, involves: number[], at?: Vec2, y?: number, weapon?: Weapon) {
     this.events.push({
       seq: ++this.eventSeq,
       t: this.time,
@@ -1264,6 +1270,7 @@ export class Sim {
       involves,
       ...(at ? { at: { ...at } } : {}),
       ...(y !== undefined ? { y } : {}),
+      ...(weapon ? { weapon } : {}),
     });
     if (this.events.length > 200) this.events.splice(0, this.events.length - 200);
   }
@@ -1761,10 +1768,11 @@ export class Sim {
     } else if (p.item === 'shield') {
       p.action = { kind: 'block', start: t, end: t + BLOCK_TIME };
       p.readyAt = t + BLOCK_COOLDOWN;
+      this.log('raise', `${p.name} raises a shield`, 'info', [p.id], p.pos, undefined, 'shield');
       this.shieldBash(p);
     } else {
       p.action = { kind: 'draw', start: t, end: t + shotStats(p.item).draw };
-      this.log('draw', `${p.name} draws the ${weaponSpec(p.item)!.name.toLowerCase()}`, 'info', [p.id], p.pos);
+      this.log('draw', `${p.name} draws the ${weaponSpec(p.item)!.name.toLowerCase()}`, 'info', [p.id], p.pos, undefined, p.item as Weapon);
     }
   }
 
@@ -1789,7 +1797,7 @@ export class Sim {
     if (a.kind === 'swing' && strike) {
       p.readyAt = this.time + strike.recover;
       this.moveBy(p, scale(fromHeading(p.facing), strike.lunge));
-      this.log('swing', `${p.name} swings ${weaponWithArticle(p.item as Weapon)}`, 'info', [p.id], p.pos);
+      this.log('swing', `${p.name} swings ${weaponWithArticle(p.item as Weapon)}`, 'info', [p.id], p.pos, undefined, p.item as Weapon);
       this.strike(p, 0, strike);
     } else if (a.kind === 'swing') {
       const step = a.step ?? 0;
@@ -1797,7 +1805,7 @@ export class Sim {
       p.combo = step === 2 ? null : { step, until: this.time + SWORD_COMBO_WINDOW };
       // Lunge into the strike.
       this.moveBy(p, scale(fromHeading(p.facing), SWORD_LUNGE));
-      this.log('swing', `${p.name} swings a sword`, 'info', [p.id], p.pos);
+      this.log('swing', `${p.name} swings a sword`, 'info', [p.id], p.pos, undefined, 'sword');
       this.strike(p, step);
     } else if (p.item === 'catapult') {
       p.readyAt = this.time + Math.max(0.2, CATAPULT_COOLDOWN - CATAPULT_DRAW);
@@ -1864,9 +1872,10 @@ export class Sim {
     const T = Math.max(0.05, (range - PLAYER_RADIUS - 0.2) / shot.speed);
     const vy = (targetY - y + 0.5 * ARROW_GRAVITY * T * T) / T;
     const fast = shot !== BOW_SHOT ? { speed: shot.speed, maxRange: shot.maxRange } : {};
-    this.arrows.push({ id: this.nextArrowId++, owner: p.id, pos: start, y, dir, vy, traveled: 0, ...(stone ? { stone: true } : {}), ...fast });
+    const weapon = stone ? {} : { weapon: p.item as Weapon };
+    this.arrows.push({ id: this.nextArrowId++, owner: p.id, pos: start, y, dir, vy, traveled: 0, ...(stone ? { stone: true } : {}), ...fast, ...weapon });
     if (stone) this.log('sling', `${p.name} slings a stone`, 'info', [p.id], p.pos);
-    else this.log('shoot', `${p.name} shoots an arrow`, 'info', [p.id], p.pos);
+    else this.log('shoot', `${p.name} shoots ${p.item === 'crossbow' ? 'a bolt' : 'an arrow'}`, 'info', [p.id], p.pos, undefined, p.item as Weapon);
   }
 
   private strike(p: Player, step = 0, stats?: { range: number; arc: number }) {
@@ -1877,10 +1886,10 @@ export class Sim {
       const d = dist(p.pos, q.pos);
       if (d > range || Math.abs(angleDiff(heading(sub(q.pos, p.pos)), p.facing)) > arc) continue;
       if (this.shieldFaces(q, p.pos)) {
-        this.log('block', `${q.name} blocked ${p.name}'s ${weaponSpec(p.item)?.name.toLowerCase() ?? 'blow'}`, 'good', [q.id, p.id], q.pos);
+        this.log('block', `${q.name} blocked ${p.name}'s ${weaponSpec(p.item)?.name.toLowerCase() ?? 'blow'}`, 'good', [q.id, p.id], q.pos, undefined, (p.item ?? 'sword') as Weapon);
         continue;
       }
-      this.kill(q, p, 'sword');
+      this.kill(q, p, 'sword', (p.item ?? 'sword') as Weapon);
     }
   }
 
@@ -1898,8 +1907,12 @@ export class Sim {
         a.vy -= ARROW_GRAVITY * h;
         a.traveled += speed * h;
         const ground = this.world.groundAt(a.pos);
-        if (a.traveled > (a.maxRange ?? ARROW_MAX_RANGE) * 1.6 || a.y < ground) gone = true; // stuck in the ground
-        else if (a.y < ground + 4 && this.world.obstaclesNear(a.pos, 0.1).some((o) => dist(o.pos, a.pos) < o.radius)) gone = true;
+        if (a.traveled > (a.maxRange ?? ARROW_MAX_RANGE) * 1.6) gone = true;
+        else if (a.y < ground || (a.y < ground + 4 && this.world.obstaclesNear(a.pos, 0.1).some((o) => dist(o.pos, a.pos) < o.radius))) {
+          // Stuck in the ground or a tree.
+          gone = true;
+          if (!a.stone) this.log('stick', 'An arrow lands', 'info', [a.owner], a.pos, Math.max(a.y, ground), a.weapon);
+        }
         else if (this.shotNearPigeons(a)) gone = true;
         else {
           for (const q of this.players) {
@@ -1912,8 +1925,8 @@ export class Sim {
             }
             const shooter = this.player(a.owner);
             if (this.shieldFaces(q, sub(a.pos, a.dir))) {
-              this.log('block', `${q.name} blocked an arrow${shooter ? ` from ${shooter.name}` : ''}`, 'good', [q.id, a.owner], q.pos);
-            } else this.kill(q, shooter, 'arrow');
+              this.log('block', `${q.name} blocked an arrow${shooter ? ` from ${shooter.name}` : ''}`, 'good', [q.id, a.owner], q.pos, undefined, a.weapon ?? 'bow');
+            } else this.kill(q, shooter, 'arrow', a.weapon ?? 'bow');
             gone = true;
             break;
           }
@@ -1923,7 +1936,7 @@ export class Sim {
     }
   }
 
-  private kill(q: Player, by: Player | undefined, how: 'sword' | 'arrow') {
+  private kill(q: Player, by: Player | undefined, how: 'sword' | 'arrow', weapon?: Weapon) {
     const foe = this.duelFoe(q);
     const duelWin = !!foe && by === foe;
     // What the victim was doing counts, so read it before the death clears it.
@@ -1969,6 +1982,8 @@ export class Sim {
       'bad',
       by ? [by.id, q.id] : [q.id],
       q.pos,
+      undefined,
+      weapon,
     );
     if (by && revenged) by.quest = null;
     if (group !== undefined) {
