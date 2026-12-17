@@ -120,7 +120,7 @@ export class ViewConePass {
           // Behind you: only the fixed world, a little faded and lightly tinted, like seeing through a veil.
           vec3 fixedCol = texture2D(tFixed, vUv).rgb;
           float lum = dot(fixedCol, vec3(0.299, 0.587, 0.114));
-          vec3 ghost = mix(mix(fixedCol, vec3(lum), 0.2), voidColor, 0.14);
+          vec3 ghost = mix(mix(fixedCol, vec3(lum), 0.1), voidColor, 0.07);
           gl_FragColor = vec4(mix(ghost, col.rgb, inside), 1.0);
           #include <colorspace_fragment>
         }`,
