@@ -43,6 +43,7 @@ import { Outfit, Slot, Wardrobe, cosmetic, price, sanitizeWardrobe, withArticle 
 import { FREE_TRACK, track } from './tracks';
 import {
   BASH_RANGE,
+  BASH_DELAY,
   BLOCK_ARC,
   BLOCK_COOLDOWN,
   BLOCK_TIME,
@@ -200,7 +201,7 @@ export type Cover = 'bush' | 'tree';
  * finisher with more reach. The first swing is raised longest (the telegraph); a
  * follow-up pressed soon after a strike comes faster. Each strike lunges forward.
  */
-export const SWORD_WINDUP = 0.4;
+export const SWORD_WINDUP = 0.3;
 export const SWORD_COMBO_WINDUP = 0.25;
 export const SWORD_FINISHER_WINDUP = 0.35;
 /** How long after a strike the next press continues the combo. */
@@ -1769,7 +1770,6 @@ export class Sim {
       p.action = { kind: 'block', start: t, end: t + BLOCK_TIME };
       p.readyAt = t + BLOCK_COOLDOWN;
       this.log('raise', `${p.name} raises a shield`, 'info', [p.id], p.pos, undefined, 'shield');
-      this.shieldBash(p);
     } else {
       p.action = { kind: 'draw', start: t, end: t + shotStats(p.item).draw };
       this.log('draw', `${p.name} draws the ${weaponSpec(p.item)!.name.toLowerCase()}`, 'info', [p.id], p.pos, undefined, p.item as Weapon);
@@ -1788,7 +1788,7 @@ export class Sim {
         p.readyAt = Math.max(p.readyAt, a.end + BLOCK_COOLDOWN - BLOCK_TIME);
       }
       if (this.time >= a.end || p.item !== 'shield') p.action = null;
-      else this.shieldBash(p);
+      else if (this.time >= a.start + BASH_DELAY) this.shieldBash(p);
       return;
     }
     if (this.time < a.end) return;
@@ -1878,13 +1878,13 @@ export class Sim {
     else this.log('shoot', `${p.name} shoots ${p.item === 'crossbow' ? 'a bolt' : 'an arrow'}`, 'info', [p.id], p.pos, undefined, p.item as Weapon);
   }
 
-  private strike(p: Player, step = 0, stats?: { range: number; arc: number }) {
+  private strike(p: Player, step = 0, stats?: { range: number; arc: number; minRange?: number }) {
     const range = stats?.range ?? (step === 2 ? SWORD_FINISHER_RANGE : SWORD_RANGE);
     const arc = stats?.arc ?? (step === 2 ? SWORD_FINISHER_ARC : SWORD_ARC);
     for (const q of this.players) {
       if (q === p || !this.canBeHit(q)) continue;
       const d = dist(p.pos, q.pos);
-      if (d > range || Math.abs(angleDiff(heading(sub(q.pos, p.pos)), p.facing)) > arc) continue;
+      if (d > range || d < (stats?.minRange ?? 0) || Math.abs(angleDiff(heading(sub(q.pos, p.pos)), p.facing)) > arc) continue;
       if (this.shieldFaces(q, p.pos)) {
         this.log('block', `${q.name} blocked ${p.name}'s ${weaponSpec(p.item)?.name.toLowerCase() ?? 'blow'}`, 'good', [q.id, p.id], q.pos, undefined, (p.item ?? 'sword') as Weapon);
         continue;

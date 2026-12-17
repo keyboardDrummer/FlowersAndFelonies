@@ -15,7 +15,7 @@ import {
   emptyInput,
 } from '../src/sim/sim';
 import { WALK_SPEED } from '../src/sim/skills';
-import { WEAPON_SHACK_RANGE, weaponSpec } from '../src/sim/weapons';
+import { BASH_DELAY, WEAPON_SHACK_RANGE, weaponSpec } from '../src/sim/weapons';
 import { World } from '../src/sim/world';
 
 const world = new World(7);
@@ -151,7 +151,23 @@ describe('bought weapons', () => {
     expect(b.ghost).toBe(true);
   });
 
-  it('a crossbow shoots almost at once, and its bolt flies faster than an arrow', () => {
+  it('a spear cannot hit someone inside its point', () => {
+    const { sim, a, b } = setup();
+    a.carried = a.item = 'spear';
+    // So close that even after the lunge they are inside the point.
+    face(a, b, 1.0);
+    a.vel = v(0, 0);
+    press(sim, a, { use: true, aim: 0 });
+    wait(sim, weaponSpec('spear')!.strike!.windup + 0.1);
+    expect(b.ghost).toBe(false);
+  });
+
+  it('a sword strikes before a spear, and the crossbow draws slower than either swings', () => {
+    expect(SWORD_WINDUP).toBeLessThan(weaponSpec('spear')!.strike!.windup);
+    expect(weaponSpec('crossbow')!.shot!.draw).toBeGreaterThan(weaponSpec('spear')!.strike!.windup);
+  });
+
+  it('a crossbow draws quicker than a bow, and its bolt flies faster than an arrow', () => {
     const { sim, a, b } = setup();
     a.carried = a.item = 'crossbow';
     face(a, b, 20);
@@ -223,7 +239,10 @@ describe('the shield', () => {
     const { sim, a, b } = setup();
     a.carried = a.item = 'shield';
     face(a, b, 1.2);
-    press(sim, a, { use: true, aim: 0 });
+    press(sim, a, { use: true, hold: true, aim: 0 });
+    // Not at once: it has to be up for a moment first.
+    expect(b.item).toBe('bow');
+    for (let t = 0; t < BASH_DELAY + 0.05; t += DT) press(sim, a, { hold: true, aim: 0 });
     expect(b.item).toBeNull();
     expect(b.carried).toBeNull();
     expect(a.stats.disarms).toBe(1);
@@ -248,7 +267,8 @@ describe('the shield', () => {
     const before = a.prestige;
     face(a, b, 1.2);
     a.readyAt = 0;
-    press(sim, a, { use: true, aim: 0 });
+    press(sim, a, { use: true, hold: true, aim: 0 });
+    for (let t = 0; t < BASH_DELAY + 0.05; t += DT) press(sim, a, { hold: true, aim: 0 });
     expect(b.item).toBeNull();
     expect(a.prestige).toBe(before + PRESTIGE_PER_DEVIL);
     expect(a.quest?.count).toBe(1);
