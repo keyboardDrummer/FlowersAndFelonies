@@ -40,11 +40,11 @@ import { Friend, friendsByTag } from './friends';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const hex = (c: number) => '#' + c.toString(16).padStart(6, '0');
-const TOTEM_COLORS: Record<TotemKind, string> = { devil: '#ff3b30', angel: '#ffd54a', revive: '#5ff0ff', survival: '#ff8a1f' };
+const TOTEM_COLORS: Record<TotemKind, string> = { devil: '#ff3b30', angel: '#ffd54a', revive: '#5ff0ff', survival: '#ff8a1f', judge: '#e6ecff' };
 const KEEPUP_COLORS = { free: '#b388ff', rally: '#ff4fd8', rest: '#bbbbbb' };
 const SHOP = hex(SHOP_COLOR);
 const SHACK = hex(SHACK_COLOR);
-const TOTEM_NAMES: Record<TotemKind, string> = { devil: 'devil totem', angel: 'angel totem', revive: 'revival totem', survival: 'survival totem' };
+const TOTEM_NAMES: Record<TotemKind, string> = { devil: 'devil totem', angel: 'angel totem', revive: 'revival totem', survival: 'survival totem', judge: 'judge totem' };
 /** The choices on the totem finding screen, with their key. */
 const SEEK_CHOICES: { kind: SeekKind; key: string; label: string }[] = [
   { kind: 'any', key: '1', label: 'Any totem' },
@@ -134,8 +134,8 @@ export class Hud {
       if (e.code === 'KeyX') this.closeResult();
       if (e.code === 'KeyT') {
         this.setRitualMenu(false);
-        // A ghost looks for a way back: a devil totem if it can take revenge, otherwise a revival totem.
-        if (this.me.ghost) this.onSeek(this.sim.canTakeRevenge(this.me) ? 'devil' : 'revive');
+        // A ghost looks for a way back: a judge totem if it can take revenge, otherwise a revival totem.
+        if (this.me.ghost) this.onSeek(this.sim.canTakeRevenge(this.me) ? 'judge' : 'revive');
         else this.setSeekMenu(!this.seekMenuOpen);
       }
       if (this.seekMenuOpen) {
@@ -280,7 +280,7 @@ export class Hud {
       this.senseKey = senseKey;
       this.senseLabel.innerHTML =
         senseKey === 'avenger'
-          ? 'Sixth sense · <kbd>Q</kbd> revival totem · <kbd>T</kbd> devil totem · <kbd>G</kbd> friends'
+          ? 'Sixth sense · <kbd>Q</kbd> revival totem · <kbd>T</kbd> judge totem · <kbd>G</kbd> friends'
           : senseKey === 'ghost'
             ? 'Sixth sense · <kbd>Q</kbd> the way back · <kbd>G</kbd> friends'
             : senseKey === 'revenge'
@@ -414,7 +414,7 @@ export class Hud {
         '<b>You are a ghost.</b> Find a <span class="revive">revival totem</span> (cyan) and press <kbd>E</kbd> to come back' +
         (me.seek ? '' : me.senseEnergy >= SENSE_COST.revive ? ' · <kbd>Q</kbd> senses the way' : ' · your Sixth sense is refilling') +
         (killer
-          ? `<br>Or take <b class="devil">revenge</b> on ${escapeHtml(killer.name)}: come back at a <span class="devil">devil totem</span> (red) instead` +
+          ? `<br>Or take <b class="devil">revenge</b> on ${escapeHtml(killer.name)}: come back at a <span class="judge">judge totem</span> (only ghosts see them) instead` +
             ` and kill them for +${REVENGE_REWARD}${me.seek ? '' : ' · <kbd>T</kbd> senses the way'}`
           : '') +
         (shop
@@ -519,14 +519,14 @@ export class Hud {
     const totem = sim.usableTotem(me);
     const gathering = sim.gatheringNear(me);
     const nearQuestTotem = sim.totems.find(
-      (t) => t.kind !== 'revive' && t.readyAt <= sim.time && dist(me.pos, t.pos) < 4,
+      (t) => t.kind !== 'revive' && t.kind !== 'judge' && t.readyAt <= sim.time && dist(me.pos, t.pos) < 4,
     );
     if (me.ritual)
       prompt = `${me.ritual.kind === 'duel' ? 'Calling for a duel' : me.ritual.kind === 'devil' ? 'Sensing the nearest devil' : 'Sensing your opponent'}… keep still · ${Math.round(sim.ritualProgress(me) * 100)}%`;
     else if (totem?.kind === 'revive') {
       const left = totem.charges ?? 1;
       prompt = `Press <kbd>E</kbd> to come back to life <small>(${left === 1 ? 'its last charge' : `${left} charges left`})</small>`;
-    } else if (totem?.kind === 'devil' && me.ghost)
+    } else if (totem?.kind === 'judge')
       prompt = `Press <kbd>E</kbd> to come back for revenge on ${escapeHtml(sim.player(me.revengeOn!)?.name ?? '')}: +${REVENGE_REWARD} if you kill them, and a weapon to do it with`;
     else if (totem?.kind === 'devil')
       prompt = `Press <kbd>E</kbd> for the devil's quest: 60 seconds in which every kill pays +${PRESTIGE_PER_KILL}${me.carried ? '' : ', and a weapon to kill with'}`;
@@ -880,6 +880,7 @@ export class Hud {
     }
     // The totems you found, as small diamonds: where you last saw them (fainter when out of sight).
     for (const [id, t] of this.memory.known) {
+      if (t.kind === 'judge' && !me.ghost) continue; // the ghost world's: the living do not see them
       const live = sim.totems.find((x) => x.id === id);
       ctx.globalAlpha = live && sim.canSeeTotem(me, live) ? 1 : 0.6;
       ctx.fillStyle = TOTEM_COLORS[t.kind];

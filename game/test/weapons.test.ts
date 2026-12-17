@@ -306,7 +306,7 @@ describe('the shield', () => {
     wait(sim, SWORD_WINDUP + 0.1);
     expect(b.ghost).toBe(true);
     expect(b.revengeOn).toBe(a.id);
-    totemBy(sim, b, 'devil');
+    totemBy(sim, b, 'judge');
     press(sim, b, { interact: true });
     expect(b.ghost).toBe(false);
     expect(b.quest?.kind).toBe('revenge');

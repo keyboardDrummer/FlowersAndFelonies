@@ -89,7 +89,7 @@ export const QUEST_TOTEM_RESPAWN = 15;
 /** A revival totem disappears when its last charge is used and appears somewhere else after this long. */
 export const REVIVE_TOTEM_RESPAWN = 3;
 /** Devils outnumber angels: fights should be common. The revival totems are counted from the map's area (see reviveTotemCount). */
-export const TOTEM_COUNTS: Record<'devil' | 'angel' | 'survival', number> = { devil: 4, angel: 2, survival: 2 };
+export const TOTEM_COUNTS: Record<'devil' | 'angel' | 'survival' | 'judge', number> = { devil: 4, angel: 2, survival: 2, judge: 2 };
 /**
  * How far, on average, a ghost is from the nearest revival totem. The map's area sets the number of revival
  * totems: a ghost at a random spot is about 0.44 * sqrt(area / count) from the nearest one that is there
@@ -125,10 +125,12 @@ export const COINS_PER_PRESTIGE = 1;
 
 // ---- revenge --------------------------------------------------------------------
 /**
- * A ghost who was killed can take revenge: at a devil totem it comes back to life
+ * A ghost who was killed can take revenge: at a judge totem it comes back to life
  * with a revenge quest on its killer, who is the only one it earns for. Sixth sense
  * (Q) then points to the killer for a while. Killing them pays a big reward, and
  * nobody gets revenge for a revenge kill.
+ * Judge totems belong to the ghost world: only ghosts see them, they are fewer than
+ * devil totems (see TOTEM_COUNTS), and they have no charges: they never run out or move.
  */
 export const REVENGE_SECONDS = 300;
 export const REVENGE_REWARD = 250;
@@ -343,7 +345,7 @@ export function stepFall(p: { jumpY: number; jumpVy: number; ghost: boolean }, d
   }
 }
 
-export type TotemKind = 'devil' | 'angel' | 'revive' | 'survival';
+export type TotemKind = 'devil' | 'angel' | 'revive' | 'survival' | 'judge';
 export type { Weapon };
 export { BASH_RANGE, BLOCK_ARC, BLOCK_TIME, BLOCK_COOLDOWN, SHIELD_SPEED, WEAPON_SHACK_RANGE };
 export type Item = Weapon | 'catapult';
@@ -491,7 +493,7 @@ export interface Player {
   outfit: Outfit;
   /** A ghost was hit by a weapon. It walks to a revival totem to come back. */
   ghost: boolean;
-  /** A ghost's killer (player id), on whom it can take revenge at a devil totem. Null: no revenge to take. */
+  /** A ghost's killer (player id), on whom it can take revenge at a judge totem. Null: no revenge to take. */
   revengeOn: number | null;
   /**
    * What they carry now: a weapon bought at a weapon shack, theirs until they die.
@@ -909,6 +911,11 @@ export class Sim {
       }
       this.shacks.push({ id: i + 1, pos: best! });
     }
+    // Judge totems, for ghosts to swear revenge at, anywhere on the map. Their own random numbers too.
+    const judgeRng = new Rng(seed * 15485863 + 47);
+    for (let i = 0; i < counts.judge; i++) {
+      this.totems.push({ id: this.nextTotemId++, kind: 'judge', pos: this.findTotemSpot(undefined, judgeRng), readyAt: 0, charges: 1 });
+    }
   }
 
   /** The hunt spot nearest to a position. */
@@ -1171,13 +1178,13 @@ export class Sim {
     p.coins += prestige * COINS_PER_PRESTIGE;
   }
 
-  /** The totem a player can use right now, if any. A ghost with a killer to pay back can use a devil totem. */
+  /** The totem a player can use right now, if any. A ghost with a killer to pay back can use a judge totem. */
   usableTotem(p: Player): Totem | undefined {
     return this.totems.find((t) => {
       if (t.readyAt > this.time || dist(p.pos, t.pos) > TOTEM_RANGE) return false;
-      if (p.ghost) return t.kind === 'revive' || (t.kind === 'devil' && this.canTakeRevenge(p));
+      if (p.ghost) return t.kind === 'revive' || (t.kind === 'judge' && this.canTakeRevenge(p));
       if (t.kind === 'survival') return !p.quest && t.gatherUntil === undefined;
-      return t.kind !== 'revive' && !p.quest;
+      return t.kind !== 'revive' && t.kind !== 'judge' && !p.quest;
     });
   }
 
@@ -1227,8 +1234,9 @@ export class Sim {
     return p.ghost && p.revengeOn !== null && !!this.player(p.revengeOn);
   }
 
-  /** Whether a player notices a totem: it is there and near enough. The same rule for humans and AI. */
+  /** Whether a player notices a totem: it is there and near enough. The same rule for humans and AI. Only ghosts see judge totems. */
   canSeeTotem(p: Player, t: Totem): boolean {
+    if (t.kind === 'judge' && !p.ghost) return false;
     // A survival being gathered draws the eye: it is seen from much further.
     const range = totemSightRange(p.skills) * (t.gatherUntil !== undefined ? 3 : 1);
     return t.readyAt <= this.time && dist(p.pos, t.pos) <= range;
@@ -1525,14 +1533,15 @@ export class Sim {
 
   /** Which totems a finding spell for this kind leads to. */
   private seekMatches(kind: SeekKind, t: Totem) {
-    return kind === 'any' ? t.kind !== 'revive' : t.kind === kind;
+    return kind === 'any' ? t.kind !== 'revive' && t.kind !== 'judge' : t.kind === kind;
   }
 
   /** The totem finding spell: costs Sixth sense, then a compass points to the nearest totem of that kind for a while. */
   private castSeek(p: Player, kind: SeekKind) {
-    // A ghost looks for a way back: a revival totem, or a devil totem to take revenge.
-    if (p.ghost) kind = kind === 'devil' && p.revengeOn !== null ? 'devil' : 'revive';
-    else if (kind === 'revive') return; // nothing to come back from
+    // A ghost looks for a way back: a revival totem, or a judge totem to take revenge.
+    // (An older client may still ask for a devil totem for that.)
+    if (p.ghost) kind = (kind === 'judge' || kind === 'devil') && p.revengeOn !== null ? 'judge' : 'revive';
+    else if (kind === 'revive' || kind === 'judge') return; // nothing to come back from
     const cost = seekCost(kind);
     if (p.senseEnergy < cost) return;
     p.senseEnergy -= cost;
@@ -1544,8 +1553,8 @@ export class Sim {
   private stepSeek(p: Player) {
     const s = p.seek;
     if (!s) return;
-    const ghostly = s.kind === 'revive' || (s.kind === 'devil' && p.revengeOn !== null);
-    if (s.until <= this.time || (p.ghost ? !ghostly : s.kind === 'revive')) {
+    const ghostly = s.kind === 'revive' || (s.kind === 'judge' && p.revengeOn !== null);
+    if (s.until <= this.time || (p.ghost ? !ghostly : s.kind === 'revive' || s.kind === 'judge')) {
       p.seek = null;
       return;
     }
@@ -1669,11 +1678,15 @@ export class Sim {
 
   private resolveCollisions() {
     const markers = [...this.hunts, ...this.ranges, ...this.fields].map((h) => ({ pos: h.arena.center, radius: 0.6 }));
-    const totems = this.totems.filter((t) => t.readyAt <= this.time).map((t) => ({ pos: t.pos, radius: 0.55 }));
+    const totems = this.totems.filter((t) => t.readyAt <= this.time);
+    const solidFor = (all: boolean) => totems.filter((t) => all || t.kind !== 'judge').map((t) => ({ pos: t.pos, radius: 0.55 }));
+    // A judge totem is not there for the living: they walk through it, as they cannot see it.
+    const forGhosts = solidFor(true);
+    const forLiving = solidFor(false);
     // A weapon shack is solid for the living; ghosts float through it.
     const shacks = this.shacks.map((s) => ({ pos: s.pos, radius: 0.9 }));
     for (const p of this.players) {
-      for (const o of [...this.world.obstaclesNear(p.pos, PLAYER_RADIUS), ...markers, ...totems, ...(p.ghost ? [] : shacks)]) {
+      for (const o of [...this.world.obstaclesNear(p.pos, PLAYER_RADIUS), ...markers, ...(p.ghost ? forGhosts : forLiving), ...(p.ghost ? [] : shacks)]) {
         const min = o.radius + PLAYER_RADIUS;
         const d = dist(p.pos, o.pos);
         if (d >= min || d < 1e-6) continue;
@@ -1705,14 +1718,14 @@ export class Sim {
   private useTotem(p: Player, t: Totem) {
     p.seek = null;
     if (p.ghost) {
-      const killer = t.kind === 'devil' ? this.player(p.revengeOn ?? -1) : undefined;
+      const killer = t.kind === 'judge' ? this.player(p.revengeOn ?? -1) : undefined;
       this.revive(p, t);
       if (killer) {
         // Revenge: back to life, with a quest on the killer and a first glimpse of where they are.
         p.quest = { kind: 'revenge', until: this.time + REVENGE_SECONDS, count: 0, foe: killer.id, compassUntil: this.time + REVENGE_COMPASS_SECONDS };
         const gift = this.giveTotemWeapon(p, 'devil');
-        this.log('revenge', `${p.name} swore revenge on ${killer.name} at a devil totem${gift}`, 'bad', [p.id, killer.id], t.pos);
-        this.relocateTotem(t, QUEST_TOTEM_RESPAWN);
+        this.log('revenge', `${p.name} swore revenge on ${killer.name} at a judge totem${gift}`, 'bad', [p.id, killer.id], t.pos);
+        // No charges: the judge stays where it is, for the next ghost.
       } else {
         this.log('revive', `${p.name} came back to life at a revival totem`, 'info', [p.id], t.pos);
         // (A totem from an older host may have no charges: it has one.)
@@ -1744,7 +1757,7 @@ export class Sim {
   }
 
   /**
-   * Someone empty-handed who takes a devil's quest (or swears revenge) at a devil totem is given a weapon to kill with:
+   * Someone empty-handed who takes a devil's quest at a devil totem (or swears revenge at a judge totem) is given a weapon to kill with:
    * any but the shield, at random. At an angel totem they are given a shield, to disarm devils with. Returns the log's tail.
    */
   private giveTotemWeapon(p: Player, kind: 'devil' | 'angel'): string {
@@ -2151,7 +2164,7 @@ export class Sim {
     return p.quest?.kind === 'revenge' && p.quest.foe !== undefined ? this.player(p.quest.foe) : undefined;
   }
 
-  /** The players on a revenge against p right now: they swore it at a devil totem after p killed them. */
+  /** The players on a revenge against p right now: they swore it at a judge totem after p killed them. */
   avengersOn(p: Player): Player[] {
     return this.players.filter((q) => q.quest?.kind === 'revenge' && q.quest.foe === p.id && !q.ghost);
   }

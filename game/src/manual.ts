@@ -209,7 +209,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>${dot('hunt')}Flower hunt: green when free, ${dot('running')}pink while it runs</li>
         <li>${dot('shoot')}Pigeon shoot: blue when free, ${dot('shooting')}orange while it runs</li>
         <li>${dot('keepup')}Keep-up field: violet post with a ball on top</li>
-        <li>${dot('devil')}Devil totem ${dot('angel')}Angel totem ${dot('survival')}Survival totem ${dot('revive')}Revival totem ${dot('shop')}Shop (ghosts only) ${dot('shack')}Weapon shack (the living only)</li>
+        <li>${dot('devil')}Devil totem ${dot('angel')}Angel totem ${dot('survival')}Survival totem ${dot('revive')}Revival totem ${dot('judge')}Judge totem (ghosts only) ${dot('shop')}Shop (ghosts only) ${dot('shack')}Weapon shack (the living only)</li>
         <li>An orange ring: a survivor (your own group always, others while they light up)</li>
       </ul>`,
   },
@@ -225,11 +225,11 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <tr><td><kbd>C</kbd></td><td>Sneak: move slower and stay hidden. Press again, or sprint, to stop.</td></tr>
         <tr><td><kbd>Space</kbd></td><td>Jump, about ${r1(JUMP_HEIGHT)} m high. Costs a little stamina. The only way to touch a keep-up ball.</td></tr>
         <tr><td><kbd>E</kbd> (hold)</td><td>Interact: start a game at its totem or post, pick a flower, borrow a catapult, get a keep-up ball,
-        take a totem's quest, come back to life at a revival totem (or for revenge at a devil totem), open a weapon shack, or open a shop as a ghost.</td></tr>
+        take a totem's quest, come back to life at a revival totem (or for revenge at a judge totem), open a weapon shack, or open a shop as a ghost.</td></tr>
         <tr><td><kbd>F</kbd> or left click</td><td>Use what you hold, toward where you look: swing a blade, shoot a bow, raise the shield (hold to keep it up), or sling a stone.
         A click only does this while the mouse is locked.</td></tr>
         <tr><td><kbd>Q</kbd></td><td>Sixth sense: a beam of light marks the nearest flower. On a revenge: where your killer is. As a ghost: sense the way to a revival totem.</td></tr>
-        <tr><td><kbd>T</kbd>, then <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></td><td>Totem finding spell: any totem, a devil totem or an angel totem. As a ghost who can take revenge: the way to a devil totem.</td></tr>
+        <tr><td><kbd>T</kbd>, then <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></td><td>Totem finding spell: any totem, a devil totem or an angel totem. As a ghost who can take revenge: the way to a judge totem.</td></tr>
         <tr><td><kbd>G</kbd> (or <kbd>T</kbd>, then <kbd>4</kbd>)</td><td>Sense your friends: are they in this game, and which way.</td></tr>
         <tr><td><kbd>B</kbd>, then <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></td><td>Rituals: call for a duel with anyone or with a friend, stop looking for one,
         during a duel sense where your opponent is, or find the nearest devil (always the last one). Keep still while it lasts.</td></tr>
@@ -277,7 +277,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li><kbd>T</kbd> <b>Find a totem</b>: any quest totem (${SENSE_COST.any}), or a devil, angel or survival totem (${SENSE_COST.kind}, keys <kbd>2</kbd>, <kbd>3</kbd> and <kbd>5</kbd>). A compass leads to the
         nearest one; it ends when you are within ${SEEK_ARRIVE} m, and moves on to the next if someone takes yours first.</li>
         <li><b>As a ghost</b>, <kbd>Q</kbd> senses the way to a revival totem (${SENSE_COST.revive}). If you can take revenge, <kbd>T</kbd>
-        senses the way to a devil totem (${SENSE_COST.kind}).</li>
+        senses the way to a judge totem (${SENSE_COST.kind}).</li>
         <li><b>On a revenge</b>, <kbd>Q</kbd> senses your killer (${SENSE_COST.revenge}) instead of a flower: a compass points to them for ${REVENGE_COMPASS_SECONDS} s.</li>
         <li><kbd>G</kbd> <b>Sense your friends</b> (${SENSE_COST.friends}): tells you which of your friends are in this game, and for
         ${friendSenseDuration(at(4))} s at rank 4 (${friendSenseDuration(at(0))} s at 0, ${friendSenseDuration(at(8))} s at 8) a compass points to
@@ -393,9 +393,10 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>Nobody pays when time runs out, or when someone else kills one of you: the duel is over for both.</li>
         <li>Duelists wear a red headband. Losing a duel gives no revenge: you agreed to it.</li>
       </ul>
-      <h4>${dot('devil')}Revenge: only from the ghost world</h4>
-      <p>Killed by someone? As a ghost, go to a red <b>devil totem</b> instead of a revival totem and hold <kbd>E</kbd>
-      (<kbd>T</kbd> senses the way). You come back to life there with a revenge quest on your killer, for ${REVENGE_SECONDS / 60} minutes, and a weapon (any but the shield).</p>
+      <h4>${dot('judge')}Revenge: only from the ghost world</h4>
+      <p>Killed by someone? As a ghost, go to a <b>judge totem</b> instead of a revival totem and hold <kbd>E</kbd>
+      (<kbd>T</kbd> senses the way). A judge wears a black robe and a white wig, with the scales of justice turning above:
+      only ghosts can see them, there are fewer of them than devil totems, and they never run out or move. You come back to life there with a revenge quest on your killer, for ${REVENGE_SECONDS / 60} minutes, and a weapon (any but the shield).</p>
       <ul>
         <li>You get a glimpse of where your killer is at the start; after that, <kbd>Q</kbd> (${SENSE_COST.revenge}) shows a compass to them
         for ${REVENGE_COMPASS_SECONDS} s.</li>
@@ -413,7 +414,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         your Prestige and coins, but lose your weapon: you come back empty-handed.</li>
         <li>Ghosts float fast and drift through the living, but cannot pick, play, fight or take quests.</li>
         <li>Find a cyan revival totem (<kbd>Q</kbd> senses the way) and hold <kbd>E</kbd> to come back. Each one moves elsewhere after use.</li>
-        <li>Or, if someone killed you, take revenge at a devil totem (see <i>Revenge</i>).</li>
+        <li>Or, if someone killed you, take revenge at a judge totem, which only ghosts see (see <i>Revenge</i>).</li>
         <li>After reviving you cannot be hit for ${REVIVE_SAFE_SECONDS} s.</li>
       </ul>`,
   },

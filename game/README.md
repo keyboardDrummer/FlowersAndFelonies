@@ -89,11 +89,11 @@ PeerJS relays connections through its public TURN servers when two browsers cann
 | Mouse | Look around: click to lock the mouse, or drag. Wheel zooms |
 | Shift | Sprint (Running skill), costs stamina |
 | Space | Jump, about a meter high; costs a little stamina. On a keep-up field, the only way to touch a ball |
-| E (hold) | Start a hunt or shoot at its totem, or borrow a catapult there; get a ball at a keep-up post; take a totem's quest; revive as a ghost (or take revenge at a devil totem); pick a flower; open or close a weapon shack, or a shop as a ghost |
+| E (hold) | Start a hunt or shoot at its totem, or borrow a catapult there; get a ball at a keep-up post; take a totem's quest; revive as a ghost (or take revenge at a judge totem); pick a flower; open or close a weapon shack, or a shop as a ghost |
 | F or click | Attack with what you carry, raise the shield (hold to keep it up), or sling a stone (catapult), toward where the camera looks |
 | Mouse up, or R / V | Look up (and down). Past level the camera stops sinking and tilts up, so you can aim up into the trees |
 | Q | Sixth sense: a light beam marks the nearest flower. On a revenge: a compass to your killer. As a ghost: sense the way to a revival totem |
-| T | Totem finding spell: pick any totem (cheaper) or a devil, angel or survival totem (1/2/3/5; 4 is friends), and a compass leads you to the nearest one for a while. As a ghost who can take revenge: the way to a devil totem |
+| T | Totem finding spell: pick any totem (cheaper) or a devil, angel or survival totem (1/2/3/5; 4 is friends), and a compass leads you to the nearest one for a while. As a ghost who can take revenge: the way to a judge totem |
 | G | Sense your friends: whether they are in this game, and a compass to each of them (also T, then 4) |
 | B | Rituals (keep still): call for a duel with anyone or friends only (1/2), or during a duel sense your opponent |
 | M | Music on or off |
@@ -165,20 +165,21 @@ revival. Anyone can kill anyone, but a kill only pays during a quest that reward
 
 | Totem | What it does |
 | --- | --- |
-| Devil (red) | Press E for a 60 s quest in which every kill pays 40 Prestige. Devils wear little red horns. A ghost who can take revenge comes back to life here instead (see Revenge) |
+| Devil (red) | Press E for a 60 s quest in which every kill pays 40 Prestige. Devils wear little red horns |
 | Angel (gold) | Press E for a 60 s quest in which every devil you kill pays 60 Prestige. Angels wear a halo |
 | Survival (orange) | Press E to call for a survival: 15 s later, everyone within 6 m without a quest must stay alive for 5 minutes (see Survival) |
 | Revival (cyan) | A ghost presses E to come back. It has a few charges (the orbs circling it) and moves elsewhere when they run out |
+| Judge (black robe, white wig, scales) | Only ghosts see it. A ghost who can take revenge comes back to life here (see Revenge). Two on the map, half the devil totems; no charges: it never runs out or moves |
 
 ### Revenge
 
-Revenge is only reachable from the ghost world. Whoever kills you, a ghost can go to a devil totem instead of a
+Revenge is only reachable from the ghost world. Whoever kills you, a ghost can go to a judge totem instead of a
 revival totem (T senses the way, for 8) and press E there: it comes back to life with a 5 minute revenge quest on
 its killer, with a first 8 s glimpse of where they are. After that, Q (Sixth sense, 4) shows a compass to the
 killer for 8 s. Killing the killer pays 250 Prestige; nobody else counts. The killer gets no revenge for that
 kill (a later kill is a fresh one). The chance is gone when the ghost comes back at a revival totem, or when the
 killer leaves; losing a duel gives none, since both agreed to it. Avengers wear the red headband, like duelists.
-Bots take revenge too: a ghost bot rolls once per death whether it wants it (fighters most), then heads for a devil
+Bots take revenge too: a ghost bot rolls once per death whether it wants it (fighters most), then heads for a judge
 totem it knows or senses the way to one, and on the revenge only goes after its killer, sensing them when the trail
 goes cold. The numbers live in the "revenge" block at the top of `src/sim/sim.ts`.
 

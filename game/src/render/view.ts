@@ -190,6 +190,7 @@ const TOTEM_LOOK: Record<TotemKind, { stone: number; glow: number; label: string
   angel: { stone: 0xf2efe6, glow: 0xffd54a, label: 'Angel totem' },
   revive: { stone: 0x7fa6b8, glow: 0x5ff0ff, label: 'Revival totem' },
   survival: { stone: 0x5a4a3a, glow: 0xff8a1f, label: 'Survival totem' },
+  judge: { stone: 0x262633, glow: 0xe6ecff, label: 'Judge totem' },
 };
 
 /** How much of a sneaking player shows. */
@@ -854,7 +855,7 @@ export class WorldView {
     });
   }
 
-  /** Devil, angel and revival totems: carved pillars. No light beam: they are there to be found. */
+  /** Devil, angel, revival and judge totems: carved pillars. No light beam: they are there to be found. */
   private totemView(t: Totem): TotemView {
     let tv = this.totemViews.get(t.id);
     if (tv) return tv;
@@ -922,6 +923,43 @@ export class WorldView {
         torch.position.set(Math.cos(a) * 1.1, 1.45, Math.sin(a) * 1.1);
         group.add(stick, torch);
       }
+    } else if (t.kind === 'judge') {
+      // A judge, for ghosts only: a black robe, a white curled wig, a gavel, and the scales of justice turning above.
+      const wigMat = lambert(0xf4f1e8);
+      for (let i = 0; i < 3; i++) {
+        for (const side of [-1, 1]) {
+          const curl = new THREE.Mesh(new THREE.SphereGeometry(0.17, 8, 6), wigMat);
+          curl.position.set(0.44 * side, 2.5 - i * 0.24, -0.05);
+          group.add(curl);
+        }
+      }
+      const wigTop = new THREE.Mesh(new THREE.SphereGeometry(0.52, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2.4), wigMat);
+      wigTop.position.y = 2.42;
+      group.add(wigTop);
+      const collar = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.32, 0.04), lambert(0xffffff));
+      collar.position.set(0, 1.75, 0.5);
+      group.add(collar);
+      const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.7, 6), lambert(0x5a3a1e));
+      handle.position.set(0.55, 1.2, 0.25);
+      handle.rotation.z = 0.5;
+      const head = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.36, 10), lambert(0x6a4424));
+      head.position.set(0.72, 1.5, 0.25);
+      head.rotation.z = 0.5 + Math.PI / 2;
+      group.add(handle, head);
+      const scales = new THREE.Group();
+      scales.position.y = 0.55;
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.5, 6), glowMat);
+      const beam = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.04, 0.04), glowMat);
+      beam.position.y = 0.25;
+      scales.add(post, beam);
+      for (const side of [-1, 1]) {
+        const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, 0.3, 4), glowMat);
+        cord.position.set(0.42 * side, 0.1, 0);
+        const pan = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.08, 0.05, 12), glowMat);
+        pan.position.set(0.42 * side, -0.07, 0);
+        scales.add(cord, pan);
+      }
+      spin.add(scales);
     } else {
       // A floating ring of light: come back to life here.
       const ring = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.06, 8, 28), glowMat);
@@ -1506,7 +1544,8 @@ export class WorldView {
     for (const t of sim.totems) {
       liveTotems.add(t.id);
       const tv = this.totemView(t);
-      const ready = t.readyAt <= sim.time;
+      // Judge totems belong to the ghost world: only ghosts see them.
+      const ready = t.readyAt <= sim.time && (t.kind !== 'judge' || me.ghost);
       tv.group.visible = ready;
       if (!ready) continue;
       const tp = this.near(t.pos);
