@@ -27,6 +27,7 @@ import {
   QuestKind,
   PlayerInput,
   SNEAK_SPEED,
+  SPOT_SECONDS,
   SWORD_ARC,
   SWORD_FINISHER_RANGE,
   SWORD_RANGE,
@@ -175,15 +176,24 @@ interface Search {
   from: Vec2;
   /** Which way they were going when last seen, if they were moving. */
   dir: Vec2 | null;
-  /** Points the devil walked through: everything close to them has been looked at. */
+  /** Points the devil walked through: open ground close to them has been looked at. */
   looked: Vec2[];
+  /** Hiding places the devil stood and stared at. */
+  checked: Vec2[];
   spot: SearchSpot | null;
+  /** Since when the devil has been staring at the current spot. */
+  staring: number | null;
 }
 
 interface SearchSpot {
   pos: Vec2;
   /** Seen to be empty once the devil comes this close. */
   r: number;
+  /**
+   * A hiding place: walking by is not enough, since a hidden sneaker is spotted only by
+   * looking right at them for a while. The devil stops there and stares.
+   */
+  stare?: boolean;
 }
 
 /** A trail goes cold: a bot forgets someone it has not seen or heard for this long. */
@@ -198,6 +208,8 @@ const NOISE: Partial<Record<EventType, number>> = {
   trample: 12,
   flush: 25,
 };
+/** A devil stares at a hiding place from this close. */
+const STARE_FROM = 8;
 /** A search covers how far a sneaker could have gone, up to this. */
 const SEARCH_MAX_RADIUS = 26;
 /** Bots notice someone armed this close, and may hide. */
@@ -1645,7 +1657,9 @@ export class BotBrain {
         from: { ...s.pos },
         dir: len(s.vel) > 0.5 ? norm(s.vel) : null,
         looked: [],
+        checked: [],
         spot: null,
+        staring: null,
       };
     }
     const last = sr.looked[sr.looked.length - 1];
@@ -1659,10 +1673,24 @@ export class BotBrain {
       return;
     }
     const d = dist(p.pos, sr.spot.pos);
+    if (sr.spot.stare && d < STARE_FROM) {
+      // Close enough: stand and stare at it, a little longer than it takes to spot someone.
+      // (No need to walk up to it: a devil looks precisely enough from a few meters.)
+      sr.staring ??= this.sim.time;
+      if (d > 0.2) input.face = heading(sub(sr.spot.pos, p.pos));
+      if (this.sim.time - sr.staring >= SPOT_SECONDS + 0.5) {
+        sr.checked.push({ ...sr.spot.pos });
+        sr.spot = null;
+        sr.staring = null;
+      }
+      return;
+    }
+    sr.staring = null;
     this.moveTo(input, sr.spot.pos, d > 14 && p.stamina > 2);
   }
 
   private searched(sr: Search, spot: SearchSpot): boolean {
+    if (spot.stare) return sr.checked.some((c) => dist(c, spot.pos) < 0.5);
     return sr.looked.some((l) => dist(l, spot.pos) < spot.r);
   }
 
@@ -1681,14 +1709,14 @@ export class BotBrain {
     if (sr.dir) {
       for (let k = 5; k <= reach; k += 5) options.push({ spot: { pos: add(sr.from, scale(sr.dir, k)), r: 4 }, bonus: 3 });
     }
-    // A still sneaker in a bush is seen from about 2 m, by a tree from about 4.
-    for (const b of w.bushesNear(sr.from, reach)) options.push({ spot: { pos: b.pos, r: 1.6 }, bonus: 5 });
+    // Bushes and trees are stared at from close by: someone hidden there is a narrow target.
+    for (const b of w.bushesNear(sr.from, reach)) options.push({ spot: { pos: b.pos, r: 1.6, stare: true }, bonus: 5 });
     for (const t of w.treesNear(sr.from, reach)) {
       const side = t.trunkRadius + 1;
       const toward = dist(t.pos, p.pos) > 0.1 ? norm(sub(p.pos, t.pos)) : v(1, 0);
-      options.push({ spot: { pos: add(t.pos, scale(toward, side)), r: side + 1.2 }, bonus: 2 });
+      options.push({ spot: { pos: add(t.pos, scale(toward, side)), r: side + 1.2, stare: true }, bonus: 2 });
     }
-    // Some open ground in a ring, for someone standing still in the open (seen from about 6 m).
+    // Some open ground in a ring, for someone standing still in the open.
     for (let k = 0; k < 8; k++) {
       options.push({ spot: { pos: add(sr.from, scale(fromHeading((k / 8) * Math.PI * 2), reach * 0.6)), r: 4.5 }, bonus: 0 });
     }
@@ -1789,7 +1817,7 @@ export class BotBrain {
       this.hiding = null; // it has gone
       return false;
     }
-    if (seen && d < HIDE_FOUND && from.seenWithin === null) {
+    if (seen && d < HIDE_FOUND && from.hideWidth === null) {
       // Found: run for it.
       this.hiding = null;
       this.fleeUntil = sim.time + FLEE_SECONDS;

@@ -44,10 +44,13 @@ import {
   REVENGE_REWARD,
   REVENGE_SECONDS,
   REVIVE_SAFE_SECONDS,
-  SNEAK_SEEN_BUSH,
-  SNEAK_SEEN_MOVING,
-  SNEAK_SEEN_STILL,
-  SNEAK_SEEN_TREE,
+  SNEAK_WIDTH_BUSH,
+  SNEAK_WIDTH_MOVING,
+  SNEAK_WIDTH_STILL,
+  SNEAK_WIDTH_TREE,
+  SPOT_GRACE,
+  SPOT_RANGE,
+  SPOT_SECONDS,
   SNEAK_SPEED,
   SHOOT_DURATION,
   STARTLE_SPRINT,
@@ -171,7 +174,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         ${rankRow('See flowers hidden in bushes', hiddenSightRange, 'm')}
         ${rankRow('Make out a pigeon among the leaves', pigeonSightRange, 'm')}
         ${rankRow('Notice a totem', totemSightRange, 'm')}
-        ${rankRow('Spot a sneaking player moving', (s) => SNEAK_SEEN_MOVING * sightFactor(s), 'm')}
+        ${rankRow('Spot a moving sneaker this far off your line of sight', (s) => SNEAK_WIDTH_MOVING * sightFactor(s), 'm', r2)}
         <tr><th colspan="4" class="skill-name">Sixth sense</th></tr>
         ${rankRow('Size of the bar', senseMax, '')}
         ${rankRow('Refills per second', senseRegen, '', r2)}
@@ -184,7 +187,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
       <h4>Sight</h4>
       <p>You can only see, and so only pick, flowers within range. Flowers hidden in bushes sparkle only when you are
       close. At a pigeon shoot, Sight sets how far away you spot a pigeon sitting in a tree; one in flight is always easy to see.
-      Sight also lets you spot sneaking players from a little further away.</p>
+      Sight also lets you spot sneaking players without looking quite so precisely at them.</p>
       <h4>Sixth sense</h4>
       <p>A bar, like stamina, that refills over time. Each use costs some of it:</p>
       <ul>
@@ -319,10 +322,14 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
       </ul>
       <h4>Sneaking: hide from devils</h4>
       <ul>
-        <li>Press <kbd>C</kbd> to sneak. You move at ${pct(SNEAK_SPEED)} of walking speed, but others only see you within about
-        ${SNEAK_SEEN_MOVING} m, and you are not on their map.</li>
-        <li>Stand still and that drops to ${SNEAK_SEEN_STILL} m, next to a tree to ${SNEAK_SEEN_TREE} m, and inside a bush to ${SNEAK_SEEN_BUSH} m.
-        Players with more Sight spot you from a little further away.</li>
+        <li>Press <kbd>C</kbd> to sneak. You move at ${pct(SNEAK_SPEED)} of walking speed, look see-through, and are not on anyone's map.</li>
+        <li>Others only see you by <b>looking right at you</b>: once you have been near the middle of their view for
+        ${SPOT_SECONDS} s in a row, they spot you, and they lose you ${SPOT_GRACE} s after looking away. A quick look around finds nobody.</li>
+        <li>"Near the middle" is how far you are off their line of sight: within ${SNEAK_WIDTH_MOVING} m while you move, so the further
+        away they are, the more precisely they must look. Stand still and that drops to ${SNEAK_WIDTH_STILL} m, next to a tree to
+        ${SNEAK_WIDTH_TREE} m, and inside a bush to ${SNEAK_WIDTH_BUSH} m. Players with more Sight need to be a little less precise.
+        Nobody spots you from further than ${SPOT_RANGE} m.</li>
+        <li>Someone who sees you when you start sneaking keeps seeing you while they keep looking at you.</li>
         <li>Attacking gives you away. <kbd>C</kbd> again, or sprinting, stops sneaking.</li>
         <li>Devils remember where they last saw or heard you and come looking. They check the bushes and trees around that
         spot, starting in the direction you were going.</li>
