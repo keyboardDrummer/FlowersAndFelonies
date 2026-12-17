@@ -1,7 +1,7 @@
 import * as THREE from 'three';
+import { BLIND_SPOT_ANGLE } from '../sim/constants';
 
-/** How wide the blind spot right behind you is. */
-export const BLIND_SPOT_ANGLE = (140 * Math.PI) / 180;
+export { BLIND_SPOT_ANGLE };
 /**
  * How wide you can see everything, around where you look. In the blind spot behind you
  * only the fixed world (ground, trees, bushes, rocks, buildings) shows, faded like a

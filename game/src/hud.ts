@@ -299,9 +299,17 @@ export class Hud {
     }
     // How hidden you are while sneaking.
     let stealth = '';
-    if (me.sneaking && me.seenWithin !== null) {
+    if (me.sneaking && me.hideWidth !== null) {
       const where = me.cover === 'bush' ? 'in a bush' : me.cover === 'tree' ? 'by a tree' : me.stillFor >= STILL_SECONDS ? 'keeping still' : 'sneaking';
-      stealth = `<span class="eye">◐</span> <b>Hidden</b>, ${where}: seen within ${Math.round(me.seenWithin * 2) / 2} m <small>(C to stop)</small>`;
+      // Whether anyone has spotted you, or is looking right at you and will if they keep looking.
+      const others = sim.players.filter((o) => o !== me);
+      const spotted = others.some((o) => sim.canSeePlayer(o, me));
+      const watched = !spotted && others.some((o) => o.watching[me.id] !== undefined);
+      stealth = spotted
+        ? `<span class="eye">◉</span> <b>Spotted</b>, ${where}: someone kept looking right at you <small>(C to stop)</small>`
+        : watched
+          ? `<span class="eye">◑</span> <b>Hidden</b>, ${where}: someone is looking right at you <small>(C to stop)</small>`
+          : `<span class="eye">◐</span> <b>Hidden</b>, ${where}: only seen by whoever keeps looking right at you <small>(C to stop)</small>`;
     } else if (me.sneaking) stealth = '<span class="eye">●</span> <b>Seen</b>: attacking gives you away';
     if (stealth !== this.stealthHtml) {
       this.stealth.innerHTML = this.stealthHtml = stealth;
@@ -932,7 +940,7 @@ export class Hud {
     }
     for (const p of sim.players) {
       if (!sim.canSeePlayer(me, p)) continue; // sneakers out of sight are not on the map either
-      ctx.globalAlpha = p.ghost ? 0.4 : p.seenWithin !== null ? 0.6 : 1;
+      ctx.globalAlpha = p.ghost ? 0.4 : p.hideWidth !== null ? 0.6 : 1;
       ctx.fillStyle = hex(p.color);
       ctx.strokeStyle = p.id === me.id ? '#000' : 'rgba(0,0,0,0.4)';
       ctx.lineWidth = (p.id === me.id ? 2 : 1) * k;

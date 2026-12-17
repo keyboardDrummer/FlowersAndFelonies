@@ -14,6 +14,7 @@ import { HumanInput } from './input';
 import { Guest, Host, InputPump, MAX_GUESTS, clientId, joinCode, privatePeerId, publicSize } from './net';
 import { frameTick, localStats } from './quality';
 import { PublicSession } from './session';
+import { PLAYTESTS, startPlaytest } from './playtest';
 import { WorldView, escapeHtml } from './render/view';
 import { AIDirector } from './sim/ai';
 import { AI_PLAYERS, populate, worldOptionsFor } from './sim/roster';
@@ -200,6 +201,25 @@ $('start').addEventListener('click', async () => {
     btn.textContent = 'Join game';
     $('menu-error').textContent = (err as Error).message;
   }
+});
+
+// Playtests: tucked away under the version line.
+$('playtest-list').innerHTML = PLAYTESTS.map(
+  (t) => `<button type="button" data-test="${t.id}"><b>${escapeHtml(t.label)}</b><br><small>${escapeHtml(t.help)}</small></button>`,
+).join('');
+$('playtest-list').addEventListener('click', (e) => {
+  const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-test]');
+  if (!b) return;
+  const name = ($<HTMLInputElement>('name').value.trim() || 'Remy').slice(0, 16);
+  music.start();
+  const sim = new Sim(new World((Math.random() * 1e9) | 0), (Math.random() * 1e9) | 0, worldOptionsFor(0));
+  const test = startPlaytest(b.dataset.test!, sim, { humanName: name, humanSkills: { ...build }, humanTag: myTag() });
+  const me = test.me;
+  run(sim, me, (input, step) => {
+    me.input = withAim(sim, me, input.view, input.read(step));
+    test.step(step);
+    sim.step(step);
+  }, { playtest: b.dataset.test });
 });
 
 // ---- the game --------------------------------------------------------------

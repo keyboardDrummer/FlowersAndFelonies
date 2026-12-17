@@ -37,7 +37,7 @@ import {
   staminaMax,
   totemSightRange,
 } from './skills';
-import { PLAYER_RADIUS } from './constants';
+import { BLIND_SPOT_ANGLE, PLAYER_RADIUS } from './constants';
 import { Arena, World, insideArena } from './world';
 import { Outfit, Slot, Wardrobe, cosmetic, price, sanitizeWardrobe, withArticle } from './cosmetics';
 import { FREE_TRACK, track } from './tracks';
@@ -184,17 +184,26 @@ export const DUEL_STAKE = 150;
 
 // ---- sneaking ---------------------------------------------------------------------
 /**
- * Anyone can sneak: slower, but only seen by players close by. Standing still hides
- * you better, and better still by a tree or inside a bush. Attacking gives you away.
- * These are the distances for a viewer with an average Sight (rank 4); see sightFactor.
+ * Anyone can sneak: slower, and only seen by someone who keeps looking right at you.
+ * You are spotted once you have been near the middle of their view for SPOT_SECONDS in a row,
+ * and they lose you SPOT_GRACE seconds after you leave it. "Near the middle" is how far
+ * off their line of sight you are, in meters, so the further away, the more precisely they
+ * must look. Standing still hides you better, and better still by a tree or inside a bush.
+ * Attacking gives you away. These widths are for a viewer with an average Sight (rank 4); see sightFactor.
  */
 export const SNEAK_SPEED = 0.8;
 /** Walking or sprinting backwards (against your facing) goes at this share of the speed. */
 export const BACKWARD_SPEED = 0.95;
-export const SNEAK_SEEN_MOVING = 12;
-export const SNEAK_SEEN_STILL = 6;
-export const SNEAK_SEEN_TREE = 4;
-export const SNEAK_SEEN_BUSH = 2.5;
+export const SNEAK_WIDTH_MOVING = 2;
+export const SNEAK_WIDTH_STILL = 1.2;
+export const SNEAK_WIDTH_TREE = 0.8;
+export const SNEAK_WIDTH_BUSH = 0.5;
+export const SPOT_SECONDS = 3;
+export const SPOT_GRACE = 1.5;
+/** Nobody hidden is spotted from further than this. */
+export const SPOT_RANGE = 60;
+/** The cosine of how far to the side you can see: everywhere but the blind spot behind you. */
+const VIEW_COS = Math.cos(Math.PI - BLIND_SPOT_ANGLE / 2);
 /** Standing still counts after this long. */
 export const STILL_SECONDS = 0.6;
 /** Within this of a trunk's edge counts as near a tree. */
@@ -452,8 +461,15 @@ export interface Player {
   stillFor: number;
   /** Cover the player is in (only counts while sneaking and standing still). */
   cover: Cover | null;
-  /** Others see this player only within this many meters (for an average Sight); null: from anywhere. */
-  seenWithin: number | null;
+  /**
+   * Hidden: others spot this player only by looking within this many meters of them (for an
+   * average Sight), long enough; null: seen by everyone.
+   */
+  hideWidth: number | null;
+  /** Hidden players near the middle of this player's view, and since when (sim time). */
+  watching: Record<number, number>;
+  /** Hidden players this player spotted and then looked away from: still seen until the given time. */
+  spotted: Record<number, number>;
   /** Flower revealed by Sixth sense, until the given sim time. */
   sense: { flowerId: number | null; until: number } | null;
   /** The totem finding spell: a compass to the nearest totem of a kind (null: none there right now), until the given time. */
@@ -933,7 +949,9 @@ export class Sim {
       sneaking: false,
       stillFor: 0,
       cover: null,
-      seenWithin: null,
+      hideWidth: null,
+      watching: {},
+      spotted: {},
       sense: null,
       seek: null,
       tag: p.tag ?? null,
@@ -1231,12 +1249,64 @@ export class Sim {
   }
 
   /**
-   * Whether a viewer can see another player. Sneakers are seen only up close; better
-   * Sight spots them from a bit further. Ghosts and yourself are always seen.
+   * Whether a viewer can see another player. A hidden sneaker is seen only once the viewer has
+   * kept them near the middle of its view for a while, and a little after. Ghosts and yourself
+   * are always seen.
    */
   canSeePlayer(viewer: Player, q: Player): boolean {
-    if (q === viewer || q.ghost || q.seenWithin === null) return true;
-    return dist(viewer.pos, q.pos) <= q.seenWithin * sightFactor(viewer.skills);
+    if (q === viewer || q.ghost || q.hideWidth === null) return true;
+    const since = viewer.watching[q.id];
+    if (since !== undefined && this.time - since >= SPOT_SECONDS) return true;
+    return this.time < (viewer.spotted[q.id] ?? -Infinity);
+  }
+
+  /**
+   * Whether a hidden player is near the middle of a viewer's view: close enough to its line of
+   * sight, and not in the blind spot behind it. Close by, that is anywhere in view.
+   */
+  inGaze(viewer: Player, q: Player): boolean {
+    if (q.hideWidth === null) return false;
+    const rel = sub(q.pos, viewer.pos);
+    const d = len(rel);
+    if (d > SPOT_RANGE) return false;
+    const f = fromHeading(viewer.facing);
+    if (rel.x * f.x + rel.z * f.z < VIEW_COS * d) return false;
+    return Math.abs(rel.x * f.z - rel.z * f.x) <= q.hideWidth * sightFactor(viewer.skills);
+  }
+
+  /** Players who started hiding this step. */
+  private justHid: Player[] = [];
+
+  /** Keeps track of who is looking at whom among the hidden. */
+  private updateGaze() {
+    for (const v of this.players) {
+      for (const key of Object.keys(v.watching)) {
+        const id = Number(key);
+        const q = this.player(id);
+        if (q && this.inGaze(v, q)) continue;
+        // Looked away from someone spotted: they stay seen a moment longer.
+        if (q && q.hideWidth !== null && this.time - v.watching[id] >= SPOT_SECONDS) v.spotted[id] = this.time + SPOT_GRACE;
+        delete v.watching[id];
+      }
+      for (const key of Object.keys(v.spotted)) {
+        const id = Number(key);
+        const q = this.player(id);
+        if (!q || q.hideWidth === null || this.time >= v.spotted[id]) delete v.spotted[id];
+      }
+    }
+    for (const q of this.players) {
+      if (q.hideWidth === null) continue;
+      const fresh = this.justHid.includes(q);
+      for (const v of this.players) {
+        if (v === q || v.watching[q.id] !== undefined) continue;
+        if (this.inGaze(v, q)) {
+          // Someone already in view who starts sneaking is not lost: they were watched all along.
+          v.watching[q.id] = fresh ? this.time - SPOT_SECONDS : this.time;
+          if (fresh) delete v.spotted[q.id];
+        } else if (fresh) v.spotted[q.id] = this.time + SPOT_GRACE;
+      }
+    }
+    this.justHid = [];
   }
 
   /** The cover at a spot: inside a bush, or close to a tree trunk. */
@@ -1248,21 +1318,27 @@ export class Sim {
 
   /** Works out from how far a player can be seen, after they moved this step. */
   private updateStealth(p: Player, dt: number) {
+    const was = p.hideWidth;
+    this.setStealth(p, dt);
+    if (was === null && p.hideWidth !== null) this.justHid.push(p);
+  }
+
+  private setStealth(p: Player, dt: number) {
     const still = len(p.vel) < 0.3 && len(p.input.move) < 0.05;
     p.stillFor = still ? p.stillFor + dt : 0;
     // Swinging or drawing a bow gives you away.
     if (!p.sneaking || p.ghost || p.action) {
       p.cover = null;
-      p.seenWithin = null;
+      p.hideWidth = null;
       return;
     }
     if (p.stillFor < STILL_SECONDS) {
       p.cover = null;
-      p.seenWithin = SNEAK_SEEN_MOVING;
+      p.hideWidth = SNEAK_WIDTH_MOVING;
       return;
     }
     p.cover = this.coverAt(p.pos);
-    p.seenWithin = p.cover === 'bush' ? SNEAK_SEEN_BUSH : p.cover === 'tree' ? SNEAK_SEEN_TREE : SNEAK_SEEN_STILL;
+    p.hideWidth = p.cover === 'bush' ? SNEAK_WIDTH_BUSH : p.cover === 'tree' ? SNEAK_WIDTH_TREE : SNEAK_WIDTH_STILL;
   }
 
   canBeHit(p: Player): boolean {
@@ -1297,6 +1373,7 @@ export class Sim {
     // The map wraps around: whoever walked off one edge comes back in at the other.
     for (const p of this.players) p.pos = wrap(p.pos);
     for (const a of this.arrows) a.pos = wrap(a.pos);
+    this.updateGaze();
     this.trample();
     this.startlePigeons();
     for (const h of this.hunts) this.updateGame(h, dt);
@@ -1970,7 +2047,7 @@ export class Sim {
     q.seek = null;
     q.sprinting = false;
     q.sneaking = false;
-    q.seenWithin = null;
+    q.hideWidth = null;
     q.cover = null;
     q.stats.deaths++;
     // The victim may take revenge as a ghost; not for a duel it agreed to, and not for a revenge kill.

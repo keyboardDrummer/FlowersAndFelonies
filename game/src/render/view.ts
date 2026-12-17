@@ -13,6 +13,7 @@ import {
   Flower,
   PICK_TIME,
   STILL_SECONDS,
+  SPOT_SECONDS,
   SWORD_ARC,
   SWORD_FINISHER_ARC,
   SWORD_FINISHER_RANGE,
@@ -81,6 +82,10 @@ interface PlayerView {
   shoes: THREE.Mesh[];
   /** Drawn see-through, while sneaking. */
   seeThrough: boolean;
+  /** This player's see-through copies of its materials (each remembers the solid one in userData.solid). */
+  seeMats: Map<THREE.Material, THREE.Material>;
+  /** How opaque the see-through copies are now. */
+  seeOpacity: number;
   prone: number;
   /** Drawn heading and speed, eased toward the simulated ones. */
   yaw: number;
@@ -189,19 +194,8 @@ const TOTEM_LOOK: Record<TotemKind, { stone: number; glow: number; label: string
 
 /** How much of a sneaking player shows. */
 const SNEAK_OPACITY = 0.45;
-const SEE_THROUGH = new WeakMap<THREE.Material, THREE.Material>();
-/** A shared see-through copy of a material, which remembers the solid one in userData.solid. */
-function seeThroughMat(m: THREE.Material): THREE.Material {
-  let c = SEE_THROUGH.get(m);
-  if (!c) {
-    c = m.clone();
-    c.transparent = true;
-    c.opacity = m.opacity * SNEAK_OPACITY;
-    c.userData.solid = m;
-    SEE_THROUGH.set(m, c);
-  }
-  return c;
-}
+/** A hidden sneaker you are looking at fades in up to this, until you have spotted them. */
+const GLIMPSE_OPACITY = 0.3;
 const FOOT_MATRIX = new THREE.Matrix4();
 const GHOST_MAT = new THREE.MeshBasicMaterial({ color: 0xdff6ff, transparent: true, opacity: 0.6, depthWrite: false });
 const PARTICLE_GEO = new THREE.BoxGeometry(0.09, 0.09, 0.02);
@@ -1161,7 +1155,7 @@ export class WorldView {
     beacon.visible = false;
     root.add(beacon);
     this.scene.add(root);
-    pv = { root, body, head, armL, armR, legL, legR, label, pickBar, bob: 0, blink: 2 + rng.next() * 3, eyes, gear, catapult, horns, halo, band: duelBand, flame, beacon, ghost: false, follow: 0, wasSwinging: false, swingStep: 0, trail, nocked, labelObj: obj, labelHtml: '', shadows: true, yaw: p.facing, speed: 0, creep: 0, prone: 0, shoes, seeThrough: false, sprout, outfitKey: '', outfit: [], flappers: [], tail, wings, worn: {}, haloY: 0.62 };
+    pv = { root, body, head, armL, armR, legL, legR, label, pickBar, bob: 0, blink: 2 + rng.next() * 3, eyes, gear, catapult, horns, halo, band: duelBand, flame, beacon, ghost: false, follow: 0, wasSwinging: false, swingStep: 0, trail, nocked, labelObj: obj, labelHtml: '', shadows: true, yaw: p.facing, speed: 0, creep: 0, prone: 0, shoes, seeThrough: false, seeMats: new Map(), seeOpacity: -1, sprout, outfitKey: '', outfit: [], flappers: [], tail, wings, worn: {}, haloY: 0.62 };
     this.players.set(p.id, pv);
     return pv;
   }
@@ -1235,17 +1229,21 @@ export class WorldView {
       const pv = this.playerView(p);
       // With big crowds, skip what is far away: no model beyond 120 m, no name tag beyond 45 m, no shadow beyond 30 m.
       const dView = dist(p.pos, me.pos);
-      pv.root.visible = dView < 120 && sim.canSeePlayer(me, p);
+      // A hidden sneaker you have been looking at, but not long enough to spot, fades in bit by bit.
+      const seen = sim.canSeePlayer(me, p);
+      const since = me.watching[p.id];
+      const glimpse = seen ? 1 : since !== undefined ? Math.min(1, (sim.time - since) / SPOT_SECONDS) : 0;
+      pv.root.visible = dView < 120 && glimpse > 0;
       if (!pv.root.visible) {
         pv.labelObj.visible = false;
         continue;
       }
-      pv.labelObj.visible = p === me || dView < 45;
+      pv.labelObj.visible = (p === me || dView < 45) && seen;
       const shadows = dView < 30;
       if (shadows !== pv.shadows) {
         pv.shadows = shadows;
         pv.body.traverse((o) => {
-          if (o instanceof THREE.Mesh && o.material !== GHOST_MAT && o !== pv.trail) o.castShadow = shadows;
+          if (o instanceof THREE.Mesh && o.material !== GHOST_MAT && o !== pv.trail) o.castShadow = shadows && !pv.seeThrough;
         });
       }
       const at = this.near(p.pos);
@@ -1305,7 +1303,7 @@ export class WorldView {
       const seeThrough = p.sneaking && !p.ghost;
       if (!seeThrough && pv.seeThrough) this.setSeeThrough(pv, false);
       if (p.ghost !== pv.ghost) this.setGhost(pv, p.ghost);
-      if (seeThrough) this.setSeeThrough(pv, true);
+      if (seeThrough) this.setSeeThrough(pv, true, seen ? SNEAK_OPACITY : GLIMPSE_OPACITY * glimpse);
       if (p.ghost) {
         // Ghosts float.
         pv.body.position.y = 0.35 + Math.sin(time * 2.5 + p.id) * 0.12;
@@ -1998,7 +1996,7 @@ export class WorldView {
     for (const o of pv.outfit) {
       o.traverse((m) => {
         if (!(m instanceof THREE.Mesh)) return;
-        m.castShadow = pv.shadows && !pv.ghost;
+        m.castShadow = pv.shadows && !pv.ghost && !pv.seeThrough;
         if (pv.ghost) {
           m.userData.mat = m.material;
           m.material = GHOST_MAT;
@@ -2128,14 +2126,32 @@ export class WorldView {
   }
 
   /** Swap the character's materials for see-through copies, or back. */
-  private setSeeThrough(pv: PlayerView, on: boolean) {
+  private setSeeThrough(pv: PlayerView, on: boolean, opacity = SNEAK_OPACITY) {
+    // A see-through sneaker casts no shadow: a solid one would give them away, also while
+    // they are still fading in for someone looking their way.
+    const changed = pv.seeThrough !== on;
     pv.seeThrough = on;
     pv.body.traverse((o) => {
       if (!(o instanceof THREE.Mesh) || o === pv.trail || Array.isArray(o.material)) return;
+      if (changed && o.material !== GHOST_MAT) o.castShadow = on ? false : pv.shadows;
       const solid = o.material.userData.solid as THREE.Material | undefined;
-      if (on && !solid && o.material !== GHOST_MAT) o.material = seeThroughMat(o.material);
-      else if (!on && solid) o.material = solid;
+      if (on && !solid && o.material !== GHOST_MAT) {
+        let c = pv.seeMats.get(o.material);
+        if (!c) {
+          const clone = o.material.clone();
+          clone.transparent = true;
+          clone.userData.solid = o.material;
+          pv.seeMats.set(o.material, clone);
+          pv.seeOpacity = -1;
+          c = clone;
+        }
+        o.material = c;
+      } else if (!on && solid) o.material = solid;
     });
+    if (on && Math.abs(opacity - pv.seeOpacity) > 0.005) {
+      pv.seeOpacity = opacity;
+      for (const [m, c] of pv.seeMats) c.opacity = m.opacity * opacity;
+    }
   }
 
   private setGhost(pv: PlayerView, ghost: boolean) {
