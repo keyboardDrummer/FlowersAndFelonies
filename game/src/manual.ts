@@ -320,7 +320,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
       <h4>Sneaking: hide from devils</h4>
       <ul>
         <li>Press <kbd>C</kbd> to sneak. You move at ${pct(SNEAK_SPEED)} of walking speed, but others only see you within about
-        ${SNEAK_SEEN_MOVING} m, and you are not on their map.</li>
+        ${SNEAK_SEEN_MOVING} m, and you are not on their map. A sneaking player looks see-through.</li>
         <li>Stand still and that drops to ${SNEAK_SEEN_STILL} m, next to a tree to ${SNEAK_SEEN_TREE} m, and inside a bush to ${SNEAK_SEEN_BUSH} m.
         Players with more Sight spot you from a little further away.</li>
         <li>Attacking gives you away. <kbd>C</kbd> again, or sprinting, stops sneaking.</li>
