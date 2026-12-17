@@ -9,7 +9,10 @@ import {
   PRESTIGE_PER_FLYING_PIGEON,
   PRESTIGE_PER_PASS,
   PRESTIGE_PER_PIGEON,
+  DEVIL_COMPASS_SECONDS,
+  DEVIL_RITUAL_SECONDS,
   DUEL_STAKE,
+  RitualKind,
   PRESTIGE_PER_DEVIL,
   PRESTIGE_PER_KILL,
   REVENGE_REWARD,
@@ -191,8 +194,8 @@ export class Hud {
     const me = this.me;
     const sim = this.sim;
     const state = me.duel ? 'duel' : me.duelSeek ? (me.duelSeek.friendsOnly ? 'seekF' : 'seek') : 'free';
-    const short = (kind: 'duel' | 'compass') => me.senseEnergy < SENSE_COST[kind];
-    const key = `${state}:${!!me.ritual}:${short('duel')}:${short('compass')}`;
+    const short = (kind: RitualKind) => me.senseEnergy < SENSE_COST[kind];
+    const key = `${state}:${!!me.ritual}:${short('duel')}:${short('compass')}:${short('devil')}`;
     if (key === this.ritualMenuKey) return;
     this.ritualMenuKey = key;
     const button = (n: string, kind: string, label: string, disabled = false, cost?: number) =>
@@ -200,20 +203,27 @@ export class Hud {
       (cost !== undefined ? `<span class="cost">${cost}</span>` : '') +
       '</button>';
     let body = '';
+    // Finding the nearest devil can be done any time: it comes last, after the duel's own rituals.
+    const findDevil = (n: string) =>
+      button(n, 'devil', '<span class="devil">Find a devil</span>', !sim.canRitual(me, 'devil'), SENSE_COST.devil) +
+      `<p class="small">Keep still for ${DEVIL_RITUAL_SECONDS} s: a compass then points to the nearest devil for ${DEVIL_COMPASS_SECONDS} s.</p>`;
     if (state === 'duel') {
       body =
         button('1', 'compass', 'Sense your opponent', !sim.canRitual(me, 'compass'), SENSE_COST.compass) +
-        `<p class="small">Keep still for a moment: a compass then points to your opponent for a few seconds. Rituals cost Sixth sense.</p>`;
+        `<p class="small">Keep still for a moment: a compass then points to your opponent for a few seconds. Rituals cost Sixth sense.</p>` +
+        findDevil('2');
     } else if (state === 'seek' || state === 'seekF') {
       body =
         `<p class="note">You are looking for a duel${state === 'seekF' ? ' with a friend' : ''}. You are matched with the next player who looks too.</p>` +
-        button('1', 'stop', 'Stop looking');
+        button('1', 'stop', 'Stop looking') +
+        findDevil('2');
     } else {
       body =
         button('1', 'duel', '<span class="duel">Duel</span> anyone', short('duel'), SENSE_COST.duel) +
         button('2', 'duelFriends', '<span class="duel">Duel</span> a friend <small>(friends only)</small>', short('duel'), SENSE_COST.duel) +
         `<p class="small">Keep still for a moment to call for a duel (rituals cost Sixth sense). When someone else calls too, you fight with the weapon you carry (a sword is lent if you have none): whoever kills the other takes ${DUEL_STAKE} Prestige from them. ` +
-        `The duel runs in the background: quests, hunts and pigeon shoots go on meanwhile.</p>`;
+        `The duel runs in the background: quests, hunts and pigeon shoots go on meanwhile.</p>` +
+        findDevil('3');
     }
     this.ritualMenu.innerHTML = '<div class="title">Rituals <small><kbd>B</kbd> closes</small></div>' + body;
     for (const b of this.ritualMenu.querySelectorAll<HTMLButtonElement>('button')) {
@@ -230,7 +240,7 @@ export class Hud {
         return;
       }
       this.onRitual('duel', tags);
-    } else this.onRitual(kind as 'duel' | 'compass' | 'stop');
+    } else this.onRitual(kind as RitualKind | 'stop');
     this.setRitualMenu(false);
   }
 
@@ -319,10 +329,13 @@ export class Hud {
     }
     // Your duel opponent or your killer, for the few seconds the compass shows them.
     for (const { foe, kind } of sim.foeCompasses(me)) {
-      const who = kind === 'revenge' ? 'Your killer' : 'Opponent';
+      const who = kind === 'revenge' ? 'Your killer' : kind === 'devil' ? 'Devil' : 'Opponent';
       compassRows.push(
         `<div class="seek">${arrow(foe.pos, FOE_COLOR)}<span>${who} ${escapeHtml(foe.name)}${foe.ghost ? ' · a ghost for now' : ''} · ${Math.round(dist(me.pos, foe.pos))} m</span></div>`,
       );
+    }
+    if (me.devilSense && !sim.sensedDevil(me)) {
+      compassRows.push(`<div class="none">${me.devilSense.id === null ? 'Sensing… no devil is out right now' : 'The devil you sensed is a devil no more'}</div>`);
     }
     // Survivors light up now and then for everyone: the nearest one you could hunt.
     let lit: Player | undefined;
@@ -500,7 +513,7 @@ export class Hud {
       (t) => t.kind !== 'revive' && t.readyAt <= sim.time && dist(me.pos, t.pos) < 4,
     );
     if (me.ritual)
-      prompt = `${me.ritual.kind === 'duel' ? 'Calling for a duel' : 'Sensing your opponent'}… keep still · ${Math.round(sim.ritualProgress(me) * 100)}%`;
+      prompt = `${me.ritual.kind === 'duel' ? 'Calling for a duel' : me.ritual.kind === 'devil' ? 'Sensing the nearest devil' : 'Sensing your opponent'}… keep still · ${Math.round(sim.ritualProgress(me) * 100)}%`;
     else if (totem?.kind === 'revive') {
       const left = totem.charges ?? 1;
       prompt = `Press <kbd>E</kbd> to come back to life <small>(${left === 1 ? 'its last charge' : `${left} charges left`})</small>`;
