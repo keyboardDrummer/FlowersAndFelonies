@@ -1568,7 +1568,8 @@ export class WorldView {
   /** Everything that moves (players, pigeons, arrows, balls, effects): not drawn in the blind spot behind you. */
   private movers(): THREE.Object3D[] {
     const out: THREE.Object3D[] = [];
-    for (const pv of this.players.values()) out.push(pv.root);
+    // Your own character always shows, also the part of it over the blind spot.
+    for (const [id, pv] of this.players) if (id !== this.viewer.id) out.push(pv.root);
     for (const pv of this.pigeonViews.values()) out.push(pv.root);
     out.push(...this.arrowViews);
     for (const b of this.ballViews) out.push(b.ball, b.shadow);

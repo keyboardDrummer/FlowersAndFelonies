@@ -1,32 +1,52 @@
 import * as THREE from 'three';
 
+/** How wide the blind spot right behind you is. */
+export const BLIND_SPOT_ANGLE = (140 * Math.PI) / 180;
 /**
- * How wide you can see everything, around where you look. In the 90 degrees right behind
- * you only the fixed world (ground, trees, bushes, rocks, buildings) shows, faded like a
+ * How wide you can see everything, around where you look. In the blind spot behind you
+ * only the fixed world (ground, trees, bushes, rocks, buildings) shows, faded like a
  * ghost: nothing that moves, such as players, arrows or balls, is drawn there.
  */
-export const VIEW_CONE_ANGLE = Math.PI * 1.5;
+export const VIEW_CONE_ANGLE = Math.PI * 2 - BLIND_SPOT_ANGLE;
 /**
- * The cone starts this far behind the player, so the player's own body, shield and
- * weapon (which the camera behind them looks at) stay inside it.
+ * How far behind the player the blind spot's (sharp) corner is: right under them. Their
+ * own character is always drawn in full, so it is not cut in half.
  */
-export const VIEW_CONE_BACK = 1.2;
-/** The colour the ghostly world behind you fades towards: a pale, slightly blue grey, close to the sky and the fog. */
+export const VIEW_CONE_BACK = 0;
+/**
+ * The corner of the blind spot, near the player, is rounded off with this radius (in
+ * metres), so it curves around the player instead of ending in a sharp point.
+ */
+export const VIEW_CONE_ROUNDING = 2.5;
+/** The colour the ghostly world behind you is lightly tinted with: a pale, slightly blue grey, close to the sky and the fog. */
 const VOID_COLOR = new THREE.Color(0xd3e2ec);
 
+/** Half the angle of the blind spot behind you. */
+const BLIND_HALF = Math.PI - VIEW_CONE_ANGLE / 2;
+
 /**
- * Whether a point is inside the view cone of a player at `apex` looking along `yaw`
- * (direction (sin yaw, cos yaw) on the ground). Only the ground plane counts: the cone
- * is a wedge, open all the way up and down.
+ * How far a point is outside the blind spot behind a player at `apex` looking along `yaw`
+ * (direction (sin yaw, cos yaw) on the ground), in metres: negative inside it. Only the
+ * ground plane counts: the blind spot is a wedge, open all the way up and down, with its
+ * corner rounded off.
  */
-export function inViewCone(apex: { x: number; z: number }, yaw: number, x: number, z: number): boolean {
+export function blindSpotDistance(apex: { x: number; z: number }, yaw: number, x: number, z: number): number {
   const fx = Math.sin(yaw);
   const fz = Math.cos(yaw);
-  const dx = x - (apex.x - fx * VIEW_CONE_BACK);
-  const dz = z - (apex.z - fz * VIEW_CONE_BACK);
-  const len = Math.hypot(dx, dz);
-  if (len < 1e-6) return true;
-  return (dx * fx + dz * fz) / len >= Math.cos(VIEW_CONE_ANGLE / 2);
+  // The sharp wedge, moved back so that rounding its corner leaves its sides in place.
+  const back = VIEW_CONE_BACK + VIEW_CONE_ROUNDING / Math.sin(BLIND_HALF);
+  const dx = x - (apex.x - fx * back);
+  const dz = z - (apex.z - fz * back);
+  const u = -(dx * fx + dz * fz); // backwards
+  const v = Math.abs(dx * fz - dz * fx); // sideways
+  const along = u * Math.cos(BLIND_HALF) + v * Math.sin(BLIND_HALF);
+  const out = along < 0 ? Math.hypot(u, v) : v * Math.cos(BLIND_HALF) - u * Math.sin(BLIND_HALF);
+  return out - VIEW_CONE_ROUNDING;
+}
+
+/** Whether a point is in full view, that is, outside the blind spot behind the player (see blindSpotDistance). */
+export function inViewCone(apex: { x: number; z: number }, yaw: number, x: number, z: number): boolean {
+  return blindSpotDistance(apex, yaw, x, z) >= 0;
 }
 
 /**
@@ -60,7 +80,8 @@ export class ViewConePass {
         camWorld: { value: new THREE.Matrix4() },
         apex: { value: new THREE.Vector2() },
         forward: { value: new THREE.Vector2(0, 1) },
-        cosHalf: { value: Math.cos(VIEW_CONE_ANGLE / 2) },
+        blindHalf: { value: BLIND_HALF },
+        rounding: { value: VIEW_CONE_ROUNDING },
         voidColor: { value: VOID_COLOR },
       },
       vertexShader: /* glsl */ `
@@ -77,7 +98,8 @@ export class ViewConePass {
         uniform mat4 camWorld;
         uniform vec2 apex;
         uniform vec2 forward;
-        uniform float cosHalf;
+        uniform float blindHalf;
+        uniform float rounding;
         uniform vec3 voidColor;
         varying vec2 vUv;
         void main() {
@@ -86,15 +108,19 @@ export class ViewConePass {
           // Where this pixel's surface is in the world (the far plane for the sky).
           vec4 view = projInv * vec4(vUv * 2.0 - 1.0, min(depth, 0.999999) * 2.0 - 1.0, 1.0);
           vec3 world = (camWorld * vec4(view.xyz / view.w, 1.0)).xyz;
+          // How far outside the blind spot (see blindSpotDistance), in metres.
           vec2 d = world.xz - apex;
-          float len = length(d);
-          float c = len < 1e-4 ? 1.0 : dot(d / len, forward);
-          // A soft edge of several degrees, so the ghostly part fades in rather than cutting off.
-          float inside = smoothstep(cosHalf - 0.1, cosHalf + 0.06, c);
-          // Behind you: only the fixed world, washed out and pale like a ghost.
+          float u = -dot(d, forward);
+          float v = abs(d.x * forward.y - d.y * forward.x);
+          float along = u * cos(blindHalf) + v * sin(blindHalf);
+          float out_ = (along < 0.0 ? length(vec2(u, v)) : v * cos(blindHalf) - u * sin(blindHalf)) - rounding;
+          // A soft edge, wider further away, so the ghostly part fades in rather than cutting off.
+          float soft = 0.6 + 0.06 * length(d);
+          float inside = smoothstep(-soft, soft * 0.5, out_);
+          // Behind you: only the fixed world, a little faded and lightly tinted, like seeing through a veil.
           vec3 fixedCol = texture2D(tFixed, vUv).rgb;
           float lum = dot(fixedCol, vec3(0.299, 0.587, 0.114));
-          vec3 ghost = mix(mix(fixedCol, vec3(lum), 0.5), voidColor, 0.32);
+          vec3 ghost = mix(mix(fixedCol, vec3(lum), 0.2), voidColor, 0.14);
           gl_FragColor = vec4(mix(ghost, col.rgb, inside), 1.0);
           #include <colorspace_fragment>
         }`,
@@ -121,7 +147,11 @@ export class ViewConePass {
     const fx = Math.sin(yaw);
     const fz = Math.cos(yaw);
     (u.forward.value as THREE.Vector2).set(fx, fz);
-    (u.apex.value as THREE.Vector2).set(apex.x - fx * VIEW_CONE_BACK, apex.z - fz * VIEW_CONE_BACK);
+    const back = VIEW_CONE_BACK + VIEW_CONE_ROUNDING / Math.sin(BLIND_HALF);
+    (u.apex.value as THREE.Vector2).set(apex.x - fx * back, apex.z - fz * back);
+    // The camera was just moved: bring its matrix up to date now, not only inside render(),
+    // or the blind spot would be placed with last frame's camera and judder while turning.
+    camera.updateMatrixWorld();
     (u.projInv.value as THREE.Matrix4).copy(camera.projectionMatrixInverse);
     (u.camWorld.value as THREE.Matrix4).copy(camera.matrixWorld);
 
