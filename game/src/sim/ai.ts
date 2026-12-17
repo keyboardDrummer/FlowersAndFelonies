@@ -1591,6 +1591,13 @@ export class BotBrain {
     }
     if (cls === 'blade') {
       const reach = weaponSpec(p.item)?.strike?.range ?? SWORD_RANGE;
+      const inside = weaponSpec(p.item)?.strike?.minRange ?? 0;
+      // Too close for a spear's point: step back first.
+      if (d < inside + 0.3) {
+        this.steer(input, add(p.pos, scale(norm(sub(p.pos, q.pos)), 3)), false);
+        input.face = toQ;
+        return;
+      }
       if (d > reach - 0.6) this.moveTo(input, q.pos, d > 4 && p.stamina > 0.5);
       if (d <= reach - 0.3 && sim.time >= p.readyAt && !p.action && sim.time >= q.safeUntil && !this.mateInTheWay(q)) {
         input.use = true;
