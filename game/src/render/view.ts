@@ -1243,7 +1243,7 @@ export class WorldView {
       if (shadows !== pv.shadows) {
         pv.shadows = shadows;
         pv.body.traverse((o) => {
-          if (o instanceof THREE.Mesh && o.material !== GHOST_MAT && o !== pv.trail) o.castShadow = shadows;
+          if (o instanceof THREE.Mesh && o.material !== GHOST_MAT && o !== pv.trail) o.castShadow = shadows && !pv.seeThrough;
         });
       }
       const at = this.near(p.pos);
@@ -1996,7 +1996,7 @@ export class WorldView {
     for (const o of pv.outfit) {
       o.traverse((m) => {
         if (!(m instanceof THREE.Mesh)) return;
-        m.castShadow = pv.shadows && !pv.ghost;
+        m.castShadow = pv.shadows && !pv.ghost && !pv.seeThrough;
         if (pv.ghost) {
           m.userData.mat = m.material;
           m.material = GHOST_MAT;
@@ -2127,9 +2127,13 @@ export class WorldView {
 
   /** Swap the character's materials for see-through copies, or back. */
   private setSeeThrough(pv: PlayerView, on: boolean, opacity = SNEAK_OPACITY) {
+    // A see-through sneaker casts no shadow: a solid one would give them away, also while
+    // they are still fading in for someone looking their way.
+    const changed = pv.seeThrough !== on;
     pv.seeThrough = on;
     pv.body.traverse((o) => {
       if (!(o instanceof THREE.Mesh) || o === pv.trail || Array.isArray(o.material)) return;
+      if (changed && o.material !== GHOST_MAT) o.castShadow = on ? false : pv.shadows;
       const solid = o.material.userData.solid as THREE.Material | undefined;
       if (on && !solid && o.material !== GHOST_MAT) {
         let c = pv.seeMats.get(o.material);
