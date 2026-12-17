@@ -194,10 +194,10 @@ export const DUEL_STAKE = 150;
 export const SNEAK_SPEED = 0.8;
 /** Walking or sprinting backwards (against your facing) goes at this share of the speed. */
 export const BACKWARD_SPEED = 0.95;
-export const SNEAK_WIDTH_MOVING = 1;
-export const SNEAK_WIDTH_STILL = 0.6;
-export const SNEAK_WIDTH_TREE = 0.4;
-export const SNEAK_WIDTH_BUSH = 0.25;
+export const SNEAK_WIDTH_MOVING = 2;
+export const SNEAK_WIDTH_STILL = 1.2;
+export const SNEAK_WIDTH_TREE = 0.8;
+export const SNEAK_WIDTH_BUSH = 0.5;
 export const SPOT_SECONDS = 3;
 export const SPOT_GRACE = 1.5;
 /** Nobody hidden is spotted from further than this. */
