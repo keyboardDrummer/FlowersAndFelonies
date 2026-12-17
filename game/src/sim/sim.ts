@@ -346,6 +346,8 @@ export function stepFall(p: { jumpY: number; jumpVy: number; ghost: boolean }, d
 }
 
 export type TotemKind = 'devil' | 'angel' | 'revive' | 'survival' | 'judge';
+/** The ghost world's totems: revival and judge totems. Only ghosts see them, and the living walk through them. */
+export const ghostOnly = (kind: TotemKind) => kind === 'revive' || kind === 'judge';
 export type { Weapon };
 export { BASH_RANGE, BLOCK_ARC, BLOCK_TIME, BLOCK_COOLDOWN, SHIELD_SPEED, WEAPON_SHACK_RANGE };
 export type Item = Weapon | 'catapult';
@@ -1234,9 +1236,9 @@ export class Sim {
     return p.ghost && p.revengeOn !== null && !!this.player(p.revengeOn);
   }
 
-  /** Whether a player notices a totem: it is there and near enough. The same rule for humans and AI. Only ghosts see judge totems. */
+  /** Whether a player notices a totem: it is there and near enough. The same rule for humans and AI. Only ghosts see revival and judge totems. */
   canSeeTotem(p: Player, t: Totem): boolean {
-    if (t.kind === 'judge' && !p.ghost) return false;
+    if (ghostOnly(t.kind) && !p.ghost) return false;
     // A survival being gathered draws the eye: it is seen from much further.
     const range = totemSightRange(p.skills) * (t.gatherUntil !== undefined ? 3 : 1);
     return t.readyAt <= this.time && dist(p.pos, t.pos) <= range;
@@ -1679,8 +1681,8 @@ export class Sim {
   private resolveCollisions() {
     const markers = [...this.hunts, ...this.ranges, ...this.fields].map((h) => ({ pos: h.arena.center, radius: 0.6 }));
     const totems = this.totems.filter((t) => t.readyAt <= this.time);
-    const solidFor = (all: boolean) => totems.filter((t) => all || t.kind !== 'judge').map((t) => ({ pos: t.pos, radius: 0.55 }));
-    // A judge totem is not there for the living: they walk through it, as they cannot see it.
+    const solidFor = (all: boolean) => totems.filter((t) => all || !ghostOnly(t.kind)).map((t) => ({ pos: t.pos, radius: 0.55 }));
+    // Revival and judge totems are not there for the living: they walk through them, as they cannot see them.
     const forGhosts = solidFor(true);
     const forLiving = solidFor(false);
     // A weapon shack is solid for the living; ghosts float through it.
