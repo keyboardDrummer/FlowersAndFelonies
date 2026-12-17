@@ -116,7 +116,6 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
       <h4>Reading the screen</h4>
       <ul>
         <li><b>Top middle</b>: what you are doing, the time left, and where to go next.</li>
-        <li><b>Top left</b>: what just happened. Events about you are in bold.</li>
         <li><b>Top right</b>: the Prestige leaderboard.</li>
         <li><b>Bottom left</b>: your stamina and Sixth sense bars, and your coins.</li>
         <li><b>Bottom right</b>: the minimap, north up. Hold <kbd>Tab</kbd> for the whole map.</li>

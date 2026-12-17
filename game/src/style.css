@@ -65,12 +65,6 @@ small, .small { color: #56644d; font-size: 12px; }
 #seek-menu .small, #ritual-menu .small { margin: 8px 0 0; font-size: 12px; color: #6b6b5a; }
 #prompt { position: absolute; bottom: 120px; left: 50%; transform: translateX(-50%); background: rgba(0,0,0,0.6); color: #fff; padding: 8px 16px; border-radius: 8px; display: none; }
 #prompt kbd { color: #000; }
-#feed { position: absolute; left: 12px; top: 12px; width: min(22vw, 340px); display: flex; flex-direction: column; gap: 4px; }
-.ev { background: rgba(255,253,246,0.85); padding: 4px 8px; border-radius: 6px; font-size: 13px; border-left: 4px solid #888; transition: opacity 1s; }
-.ev.good { border-color: #2bb673; }
-.ev.bad { border-color: #d9433f; }
-.ev.mine { font-weight: bold; }
-.ev.old { opacity: 0.35; }
 #board { position: absolute; right: 12px; top: 12px; background: rgba(255,253,246,0.9); border-radius: 10px; padding: 8px 12px; min-width: 190px; font-size: 14px; }
 #board .title { font-weight: bold; margin-bottom: 4px; color: #b43c78; }
 #board .row { display: flex; gap: 6px; align-items: center; }
