@@ -17,7 +17,7 @@ export const PLAYTESTS: Playtest[] = [
   {
     id: 'crouch',
     label: 'Crouching',
-    help: 'A small patch with bushes and trees, where every bot sneaks: creeping about, lying still, hiding in bushes.',
+    help: 'A small patch with bushes and trees, where the bots sneak: creeping about, lying still, hiding in bushes. Now and then one stands up for a few seconds.',
   },
 ];
 
@@ -46,6 +46,11 @@ export function startPlaytest(id: string, sim: Sim, opts: PlaytestOptions): Play
 /** How big the patch is, and how many bots sneak around in it. */
 const CROUCH_RADIUS = 18;
 const CROUCH_BOTS = 12;
+/** Each bot sneaks for a while, then walks upright (in plain sight) for a bit, and so on. */
+const SNEAK_MIN = 6;
+const SNEAK_MAX = 14;
+const UPRIGHT_MIN = 3;
+const UPRIGHT_MAX = 6;
 
 interface Sneaker {
   p: Player;
@@ -56,6 +61,9 @@ interface Sneaker {
   /** Where it was a moment ago, to notice being stuck. */
   checkPos: Vec2;
   checkAt: number;
+  /** Now and then a bot stands up and walks normally for a bit, in plain sight, until this time. */
+  upright: boolean;
+  switchAt: number;
 }
 
 function crouchTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
@@ -76,7 +84,16 @@ function crouchTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
   const sneakers: Sneaker[] = botProfiles(CROUCH_BOTS).map((b) => {
     const p = sim.addPlayer({ name: b.name, color: b.color, skills: b.skills, pos: w.findLand(rng, center, 5, CROUCH_RADIUS) });
     p.facing = rng.range(0, Math.PI * 2);
-    return { p, target: null, until: sim.time + rng.range(0, 4), checkPos: { ...p.pos }, checkAt: sim.time };
+    const upright = rng.next() < 0.3;
+    return {
+      p,
+      target: null,
+      until: sim.time + rng.range(0, 4),
+      checkPos: { ...p.pos },
+      checkAt: sim.time,
+      upright,
+      switchAt: sim.time + (upright ? rng.range(UPRIGHT_MIN, UPRIGHT_MAX) : rng.range(0, SNEAK_MAX)),
+    };
   });
 
   return {
@@ -85,7 +102,12 @@ function crouchTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
       const t = sim.time;
       for (const s of sneakers) {
         const p = s.p;
-        const input = { ...emptyInput(), sneak: true };
+        if (t >= s.switchAt) {
+          s.upright = !s.upright;
+          s.switchAt = t + (s.upright ? rng.range(UPRIGHT_MIN, UPRIGHT_MAX) : rng.range(SNEAK_MIN, SNEAK_MAX));
+        }
+        // Standing up, it is seen by everyone; whoever is looking at it when it crouches again keeps it in sight.
+        const input = { ...emptyInput(), sneak: !s.upright };
         p.input = input;
         if (p.ghost) continue;
         if (!s.target) {
