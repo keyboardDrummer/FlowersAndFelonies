@@ -224,6 +224,11 @@ small, .small { color: #56644d; font-size: 12px; }
   .manual-card header, .manual-card nav, .manual-body, .manual-card .foot { padding-left: 12px; padding-right: 12px; }
   .manual-body table.keys td:first-child { white-space: normal; }
 }
+#playtest { margin-top: 4px; font-size: 12px; opacity: 0.45; }
+#playtest[open], #playtest:hover { opacity: 1; }
+#playtest summary { cursor: pointer; }
+#playtest-list { display: flex; flex-direction: column; gap: 6px; }
+#playtest-list button { text-align: left; font-size: 13px; padding: 6px 10px; }
 #friends { margin: 12px 0 4px; border: 1px solid #e0d6b8; border-radius: 10px; padding: 6px 12px; }
 #friends summary { cursor: pointer; font-weight: bold; }
 #friends .friend-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 6px 0; }

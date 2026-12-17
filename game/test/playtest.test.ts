@@ -1,0 +1,29 @@
+import { describe, expect, it } from 'vitest';
+import { startPlaytest } from '../src/playtest';
+import { dist } from '../src/sim/math';
+import { STILL_SECONDS, Sim } from '../src/sim/sim';
+import { World } from '../src/sim/world';
+
+const DT = 1 / 30;
+
+describe('crouching playtest', () => {
+  it('puts you among bots that all sneak around a small patch, moving and keeping still', () => {
+    const sim = new Sim(new World(11), 5, { huntSpots: 2, shootSpots: 0, totems: { devil: 0, angel: 0, revive: 1 }, shops: 0 });
+    const test = startPlaytest('crouch', sim, { humanName: 'Me', humanSkills: { sight: 4, sixthSense: 4, running: 4 }, humanTag: null });
+    const bots = sim.players.filter((p) => p !== test.me);
+    expect(bots.length).toBeGreaterThan(8);
+    const start = new Map(bots.map((p) => [p.id, { ...p.pos }]));
+    let lying = 0;
+    for (let t = 0; t < 60; t += DT) {
+      test.step(DT);
+      sim.step(DT);
+      for (const p of bots) {
+        expect(p.sneaking).toBe(true);
+        expect(dist(p.pos, test.me.pos)).toBeLessThan(50);
+        if (p.stillFor > STILL_SECONDS) lying++;
+      }
+    }
+    expect(lying).toBeGreaterThan(0);
+    expect(bots.filter((p) => dist(p.pos, start.get(p.id)!) > 2).length).toBeGreaterThan(bots.length / 2);
+  });
+});
