@@ -38,7 +38,7 @@ small, .small { color: #56644d; font-size: 12px; }
 #found.threat { background: rgba(110,12,12,0.94); color: #fff; }
 #found.threat b { color: #ffd2c8; }
 #threat { display: none; background: rgba(110,12,12,0.9); color: #fff; padding: 5px 14px; border-radius: 10px; font-size: 14px; box-shadow: 0 2px 8px rgba(0,0,0,0.2); }
-#threat b { color: #ffd2c8; }
+#threat b, #threat .devil { color: #ffd2c8; font-weight: bold; }
 #found .angel { color: #b8860b; }
 #found .survival { color: #d9631a; }
 #found .revive { color: #1f8a9c; }

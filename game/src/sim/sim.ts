@@ -43,6 +43,7 @@ import { Outfit, Slot, Wardrobe, cosmetic, price, sanitizeWardrobe, withArticle 
 import { FREE_TRACK, track } from './tracks';
 import {
   BASH_RANGE,
+  BASH_DELAY,
   BLOCK_ARC,
   BLOCK_COOLDOWN,
   BLOCK_TIME,
@@ -168,6 +169,11 @@ export const DUEL_RITUAL_SECONDS = 3;
 /** During a duel, a shorter ritual shows a compass to your opponent, very briefly. */
 export const COMPASS_RITUAL_SECONDS = 2;
 export const DUEL_COMPASS_SECONDS = 3;
+/** The devil finding ritual: keep still this long, and a compass points to the nearest devil for a while. */
+export const DEVIL_RITUAL_SECONDS = 3;
+export const DEVIL_COMPASS_SECONDS = 10;
+/** Anyone but a devil is warned when a living devil is this close (seen or not). */
+export const DEVIL_WARN_RANGE = 35;
 /** A duel lasts this long; when it runs out nobody wins. */
 export const DUEL_SECONDS = 600;
 /**
@@ -207,7 +213,7 @@ export type Cover = 'bush' | 'tree';
  * finisher with more reach. The first swing is raised longest (the telegraph); a
  * follow-up pressed soon after a strike comes faster. Each strike lunges forward.
  */
-export const SWORD_WINDUP = 0.4;
+export const SWORD_WINDUP = 0.3;
 export const SWORD_COMBO_WINDUP = 0.25;
 export const SWORD_FINISHER_WINDUP = 0.35;
 /** How long after a strike the next press continues the combo. */
@@ -341,8 +347,8 @@ export { BASH_RANGE, BLOCK_ARC, BLOCK_TIME, BLOCK_COOLDOWN, SHIELD_SPEED, WEAPON
 export type Item = Weapon | 'catapult';
 export type Sport = 'flowers' | 'pigeons';
 export type QuestKind = 'devil' | 'angel' | 'revenge' | 'survival';
-/** The rituals: look for a duel, or (during one) sense where your opponent is. */
-export type RitualKind = 'duel' | 'compass';
+/** The rituals: look for a duel, (during one) sense where your opponent is, or find the nearest devil. */
+export type RitualKind = 'duel' | 'compass' | 'devil';
 
 export const TRAMPLE_RADIUS = 0.6;
 
@@ -470,6 +476,8 @@ export interface Player {
   tag: string | null;
   /** Sixth sense on your friends: the players found (empty: none in this game), with a compass to them until the given time. */
   friendSense: { ids: number[]; until: number } | null;
+  /** The devil finding ritual: the devil found (null: none out right now), with a compass to them until the given time. */
+  devilSense: { id: number | null; until: number } | null;
   pickTarget: number | null;
   pickProgress: number;
   prestige: number;
@@ -682,6 +690,8 @@ export interface Arrow {
   /** Speed and how far it can fly, when not a plain bow's (a longbow or crossbow shot). */
   speed?: number;
   maxRange?: number;
+  /** What shot it, for the sound it makes landing. */
+  weapon?: Weapon;
 }
 
 export type EndReason = 'time' | 'cleared' | 'abandoned';
@@ -730,6 +740,8 @@ export type EventType =
   | 'buy'
   | 'arm'
   | 'block'
+  | 'raise'
+  | 'stick'
   | 'disarm'
   | 'ritual'
   | 'duel'
@@ -751,6 +763,8 @@ export interface SimEvent {
   at?: Vec2;
   /** How high it happened (above sea level), for things up in the air like a hit pigeon. */
   y?: number;
+  /** The weapon used (for a block or a kill: the one that struck), so each sounds like itself. */
+  weapon?: Weapon;
 }
 
 const FLOWER_COLORS = [0xff5fa2, 0xffd23f, 0xb084ff, 0xff7b39, 0x6ad1ff, 0xffffff];
@@ -940,6 +954,7 @@ export class Sim {
       seek: null,
       tag: p.tag ?? null,
       friendSense: null,
+      devilSense: null,
       pickTarget: null,
       pickProgress: 0,
       prestige: 0,
@@ -1324,7 +1339,7 @@ export class Sim {
     return !p.ghost && this.time >= p.safeUntil;
   }
 
-  log(type: EventType, text: string, kind: EventKind, involves: number[], at?: Vec2, y?: number) {
+  log(type: EventType, text: string, kind: EventKind, involves: number[], at?: Vec2, y?: number, weapon?: Weapon) {
     this.events.push({
       seq: ++this.eventSeq,
       t: this.time,
@@ -1334,6 +1349,7 @@ export class Sim {
       involves,
       ...(at ? { at: { ...at } } : {}),
       ...(y !== undefined ? { y } : {}),
+      ...(weapon ? { weapon } : {}),
     });
     if (this.events.length > 200) this.events.splice(0, this.events.length - 200);
   }
@@ -1380,6 +1396,7 @@ export class Sim {
     if (p.sense && p.sense.until <= this.time) p.sense = null;
     this.stepSeek(p);
     if (p.friendSense && p.friendSense.until <= this.time) p.friendSense = null;
+    if (p.devilSense && p.devilSense.until <= this.time) p.devilSense = null;
 
     const input = p.input;
 
@@ -1832,10 +1849,10 @@ export class Sim {
     } else if (p.item === 'shield') {
       p.action = { kind: 'block', start: t, end: t + BLOCK_TIME };
       p.readyAt = t + BLOCK_COOLDOWN;
-      this.shieldBash(p);
+      this.log('raise', `${p.name} raises a shield`, 'info', [p.id], p.pos, undefined, 'shield');
     } else {
       p.action = { kind: 'draw', start: t, end: t + shotStats(p.item).draw };
-      this.log('draw', `${p.name} draws the ${weaponSpec(p.item)!.name.toLowerCase()}`, 'info', [p.id], p.pos);
+      this.log('draw', `${p.name} draws the ${weaponSpec(p.item)!.name.toLowerCase()}`, 'info', [p.id], p.pos, undefined, p.item as Weapon);
     }
   }
 
@@ -1851,7 +1868,7 @@ export class Sim {
         p.readyAt = Math.max(p.readyAt, a.end + BLOCK_COOLDOWN - BLOCK_TIME);
       }
       if (this.time >= a.end || p.item !== 'shield') p.action = null;
-      else this.shieldBash(p);
+      else if (this.time >= a.start + BASH_DELAY) this.shieldBash(p);
       return;
     }
     if (this.time < a.end) return;
@@ -1860,7 +1877,7 @@ export class Sim {
     if (a.kind === 'swing' && strike) {
       p.readyAt = this.time + strike.recover;
       this.moveBy(p, scale(fromHeading(p.facing), strike.lunge));
-      this.log('swing', `${p.name} swings ${weaponWithArticle(p.item as Weapon)}`, 'info', [p.id], p.pos);
+      this.log('swing', `${p.name} swings ${weaponWithArticle(p.item as Weapon)}`, 'info', [p.id], p.pos, undefined, p.item as Weapon);
       this.strike(p, 0, strike);
     } else if (a.kind === 'swing') {
       const step = a.step ?? 0;
@@ -1868,7 +1885,7 @@ export class Sim {
       p.combo = step === 2 ? null : { step, until: this.time + SWORD_COMBO_WINDOW };
       // Lunge into the strike.
       this.moveBy(p, scale(fromHeading(p.facing), SWORD_LUNGE));
-      this.log('swing', `${p.name} swings a sword`, 'info', [p.id], p.pos);
+      this.log('swing', `${p.name} swings a sword`, 'info', [p.id], p.pos, undefined, 'sword');
       this.strike(p, step);
     } else if (p.item === 'catapult') {
       p.readyAt = this.time + Math.max(0.2, CATAPULT_COOLDOWN - CATAPULT_DRAW);
@@ -1897,7 +1914,7 @@ export class Sim {
 
   /**
    * Takes away what q holds. They carry nothing until they buy something at a weapon shack. A duel ends with nobody winning. An angel who disarms a devil is paid
-   * as for killing one.
+   * as for killing one. Only disarming a devil is a good deed (the disarmer hears a celebration); anyone else is just disarmed.
    */
   private disarm(q: Player, by: Player) {
     const lost = q.item!;
@@ -1909,12 +1926,13 @@ export class Sim {
     q.combo = null;
     by.stats.disarms++;
     let bonus = '';
-    if (by.quest?.kind === 'angel' && q.quest?.kind === 'devil') {
+    const devil = q.quest?.kind === 'devil';
+    if (by.quest?.kind === 'angel' && devil) {
       by.quest.count++;
       this.award(by, PRESTIGE_PER_DEVIL);
       bonus = ` (+${PRESTIGE_PER_DEVIL})`;
     }
-    this.log('disarm', `${by.name} knocked ${weaponWithArticle(lost as Weapon)} out of ${q.name}'s hands${bonus}!`, 'good', [by.id, q.id], q.pos);
+    this.log('disarm', `${by.name} knocked ${weaponWithArticle(lost as Weapon)} out of ${q.name}'s hands${bonus}!`, devil ? 'good' : 'info', [by.id, q.id], q.pos);
   }
 
   /**
@@ -1935,23 +1953,24 @@ export class Sim {
     const T = Math.max(0.05, (range - PLAYER_RADIUS - 0.2) / shot.speed);
     const vy = (targetY - y + 0.5 * ARROW_GRAVITY * T * T) / T;
     const fast = shot !== BOW_SHOT ? { speed: shot.speed, maxRange: shot.maxRange } : {};
-    this.arrows.push({ id: this.nextArrowId++, owner: p.id, pos: start, y, dir, vy, traveled: 0, ...(stone ? { stone: true } : {}), ...fast });
+    const weapon = stone ? {} : { weapon: p.item as Weapon };
+    this.arrows.push({ id: this.nextArrowId++, owner: p.id, pos: start, y, dir, vy, traveled: 0, ...(stone ? { stone: true } : {}), ...fast, ...weapon });
     if (stone) this.log('sling', `${p.name} slings a stone`, 'info', [p.id], p.pos);
-    else this.log('shoot', `${p.name} shoots an arrow`, 'info', [p.id], p.pos);
+    else this.log('shoot', `${p.name} shoots ${p.item === 'crossbow' ? 'a bolt' : 'an arrow'}`, 'info', [p.id], p.pos, undefined, p.item as Weapon);
   }
 
-  private strike(p: Player, step = 0, stats?: { range: number; arc: number }) {
+  private strike(p: Player, step = 0, stats?: { range: number; arc: number; minRange?: number }) {
     const range = stats?.range ?? (step === 2 ? SWORD_FINISHER_RANGE : SWORD_RANGE);
     const arc = stats?.arc ?? (step === 2 ? SWORD_FINISHER_ARC : SWORD_ARC);
     for (const q of this.players) {
       if (q === p || !this.canBeHit(q)) continue;
       const d = dist(p.pos, q.pos);
-      if (d > range || Math.abs(angleDiff(heading(sub(q.pos, p.pos)), p.facing)) > arc) continue;
+      if (d > range || d < (stats?.minRange ?? 0) || Math.abs(angleDiff(heading(sub(q.pos, p.pos)), p.facing)) > arc) continue;
       if (this.shieldFaces(q, p.pos)) {
-        this.log('block', `${q.name} blocked ${p.name}'s ${weaponSpec(p.item)?.name.toLowerCase() ?? 'blow'}`, 'good', [q.id, p.id], q.pos);
+        this.log('block', `${q.name} blocked ${p.name}'s ${weaponSpec(p.item)?.name.toLowerCase() ?? 'blow'}`, 'good', [q.id, p.id], q.pos, undefined, (p.item ?? 'sword') as Weapon);
         continue;
       }
-      this.kill(q, p, 'sword');
+      this.kill(q, p, 'sword', (p.item ?? 'sword') as Weapon);
     }
   }
 
@@ -1969,8 +1988,12 @@ export class Sim {
         a.vy -= ARROW_GRAVITY * h;
         a.traveled += speed * h;
         const ground = this.world.groundAt(a.pos);
-        if (a.traveled > (a.maxRange ?? ARROW_MAX_RANGE) * 1.6 || a.y < ground) gone = true; // stuck in the ground
-        else if (a.y < ground + 4 && this.world.obstaclesNear(a.pos, 0.1).some((o) => dist(o.pos, a.pos) < o.radius)) gone = true;
+        if (a.traveled > (a.maxRange ?? ARROW_MAX_RANGE) * 1.6) gone = true;
+        else if (a.y < ground || (a.y < ground + 4 && this.world.obstaclesNear(a.pos, 0.1).some((o) => dist(o.pos, a.pos) < o.radius))) {
+          // Stuck in the ground or a tree.
+          gone = true;
+          if (!a.stone) this.log('stick', 'An arrow lands', 'info', [a.owner], a.pos, Math.max(a.y, ground), a.weapon);
+        }
         else if (this.shotNearPigeons(a)) gone = true;
         else {
           for (const q of this.players) {
@@ -1983,8 +2006,8 @@ export class Sim {
             }
             const shooter = this.player(a.owner);
             if (this.shieldFaces(q, sub(a.pos, a.dir))) {
-              this.log('block', `${q.name} blocked an arrow${shooter ? ` from ${shooter.name}` : ''}`, 'good', [q.id, a.owner], q.pos);
-            } else this.kill(q, shooter, 'arrow');
+              this.log('block', `${q.name} blocked an arrow${shooter ? ` from ${shooter.name}` : ''}`, 'good', [q.id, a.owner], q.pos, undefined, a.weapon ?? 'bow');
+            } else this.kill(q, shooter, 'arrow', a.weapon ?? 'bow');
             gone = true;
             break;
           }
@@ -1994,7 +2017,7 @@ export class Sim {
     }
   }
 
-  private kill(q: Player, by: Player | undefined, how: 'sword' | 'arrow') {
+  private kill(q: Player, by: Player | undefined, how: 'sword' | 'arrow', weapon?: Weapon) {
     const foe = this.duelFoe(q);
     const duelWin = !!foe && by === foe;
     // What the victim was doing counts, so read it before the death clears it.
@@ -2040,6 +2063,8 @@ export class Sim {
       'bad',
       by ? [by.id, q.id] : [q.id],
       q.pos,
+      undefined,
+      weapon,
     );
     if (by && revenged) by.quest = null;
     if (group !== undefined) {
@@ -2126,13 +2151,39 @@ export class Sim {
   }
 
   /** The foes whose compass shows right now: your killer on a revenge, your opponent in a duel. */
-  foeCompasses(p: Player): { foe: Player; kind: 'revenge' | 'duel' }[] {
-    const out: { foe: Player; kind: 'revenge' | 'duel' }[] = [];
+  foeCompasses(p: Player): { foe: Player; kind: 'revenge' | 'duel' | 'devil' }[] {
+    const out: { foe: Player; kind: 'revenge' | 'duel' | 'devil' }[] = [];
     const killer = (p.quest?.compassUntil ?? 0) > this.time ? this.revengeFoe(p) : undefined;
     if (killer) out.push({ foe: killer, kind: 'revenge' });
     const opponent = (p.duel?.compassUntil ?? 0) > this.time ? this.duelFoe(p) : undefined;
     if (opponent && opponent !== killer) out.push({ foe: opponent, kind: 'duel' });
+    const devil = this.sensedDevil(p);
+    if (devil && devil !== killer && devil !== opponent) out.push({ foe: devil, kind: 'devil' });
     return out;
+  }
+
+  /** The devil the devil finding ritual found, while its compass shows and they are still a devil (alive). */
+  sensedDevil(p: Player): Player | undefined {
+    const id = p.devilSense?.id;
+    const q = id == null ? undefined : this.player(id);
+    return q && !q.ghost && q.quest?.kind === 'devil' ? q : undefined;
+  }
+
+  /** Whether p (alive, not a devil) should be warned of a devil close by: the nearest one within range, if any. */
+  devilNear(p: Player): Player | undefined {
+    if (p.ghost || p.quest?.kind === 'devil') return undefined;
+    const q = this.nearestDevil(p);
+    return q && dist(p.pos, q.pos) <= DEVIL_WARN_RANGE ? q : undefined;
+  }
+
+  /** The nearest living devil to p, other than p. */
+  private nearestDevil(p: Player): Player | undefined {
+    let best: Player | undefined;
+    for (const q of this.players) {
+      if (q === p || q.ghost || q.quest?.kind !== 'devil') continue;
+      if (!best || dist(p.pos, q.pos) < dist(p.pos, best.pos)) best = q;
+    }
+    return best;
   }
 
   /** The foe whose compass shows right now (the killer first, if both show). */
@@ -2174,7 +2225,7 @@ export class Sim {
     // Rituals draw on Sixth sense, paid up front: one broken off is paid for all the same.
     p.senseEnergy -= SENSE_COST[kind];
     const t = this.time;
-    p.ritual = { kind, start: t, end: t + (kind === 'duel' ? DUEL_RITUAL_SECONDS : COMPASS_RITUAL_SECONDS) };
+    p.ritual = { kind, start: t, end: t + (kind === 'duel' ? DUEL_RITUAL_SECONDS : kind === 'devil' ? DEVIL_RITUAL_SECONDS : COMPASS_RITUAL_SECONDS) };
     p.pickTarget = null;
     p.pickProgress = 0;
     if (kind === 'duel') {
@@ -2203,6 +2254,10 @@ export class Sim {
       // A call to friends involves the friends in the game, so it stands out in their feed.
       const called = friends ? this.players.filter((q) => q !== p && q.tag !== null && q.tag !== p.tag && friends.has(q.tag)).map((q) => q.id) : [];
       this.log('ritual', `${p.name} looks for a duel${friendsOnly ? ' with a friend' : ''}`, 'info', [p.id, ...called], p.pos);
+    } else if (r.kind === 'devil') {
+      const devil = this.nearestDevil(p);
+      p.devilSense = { id: devil ? devil.id : null, until: this.time + DEVIL_COMPASS_SECONDS };
+      this.log('ritual', `${p.name} senses where the nearest devil is`, 'info', [p.id], p.pos);
     } else if (p.duel) {
       p.duel.compassUntil = this.time + DUEL_COMPASS_SECONDS;
       this.log('ritual', `${p.name} senses where their opponent is`, 'info', [p.id], p.pos);
@@ -2211,10 +2266,10 @@ export class Sim {
 
   /**
    * Whether a ritual under way can still complete (a duel may have begun or ended meanwhile):
-   * calling for a duel when in none (a quest is no matter), sensing the opponent during one.
+   * calling for a duel when in none (a quest is no matter), sensing the opponent during one. Finding a devil works any time.
    */
   private canRitualNow(p: Player, kind: RitualKind) {
-    return kind === 'duel' ? !p.duel : !!this.duelFoe(p);
+    return kind === 'devil' ? true : kind === 'duel' ? !p.duel : !!this.duelFoe(p);
   }
 
   private stopSeekingDuel(p: Player) {

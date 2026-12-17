@@ -21,9 +21,21 @@ export type Sfx =
   | 'quest'
   | 'questFar'
   | 'swing'
+  | 'spear'
+  | 'axe'
   | 'shoot'
+  | 'longbow'
+  | 'crossbow'
+  | 'drawLong'
+  | 'crank'
+  | 'raise'
   | 'kill'
+  | 'cut'
+  | 'pierce'
   | 'block'
+  | 'clang'
+  | 'thock'
+  | 'stick'
   | 'disarm'
   | 'arm'
   | 'revive'
@@ -681,10 +693,40 @@ export class Music {
         tone(60, 0, 0.6, 'sine', 0.08);
         break;
       case 'swing':
+        // The sword: a quick whoosh with a thin ring of steel.
         this.whoosh(t);
+        this.ring(t + 0.06, [2350, 3610, 5200], 0.035, 0.35);
+        break;
+      case 'spear': {
+        // A short, sharp thrust, and the wooden shaft knocking in the hands.
+        this.sweep(t, 0.015, 0.11, 0.4, 4, [900, 2800, 1400]);
+        tone(43, 0, 0.08, 'triangle', 0.12);
+        break;
+      }
+      case 'axe':
+        // A slow, heavy sweep: deep air and a low hum of the blade's weight.
+        this.sweep(t, 0.1, 0.4, 0.6, 1.5, [220, 1300, 260]);
+        this.osc('sine', 70, t, 0.5, this.env(t, 0.12, 0.18, 0.4, this.sfxBus)).frequency.exponentialRampToValueAtTime(45, t + 0.5);
+        this.ring(t + 0.18, [1180, 1760], 0.02, 0.5);
         break;
       case 'draw':
-        this.creak(t);
+        this.creak(t, 0.95);
+        break;
+      case 'drawLong':
+        // The longbow's draw is longer and deeper.
+        this.creak(t, 1.45, 0.75);
+        break;
+      case 'crank':
+        // The crossbow cocked: a ratchet of clicks, then the latch.
+        for (let k = 0; k < 4; k++) this.noiseHit(t + k * 0.06, 0.18, 0.02, 'bandpass', 3200 + k * 250, this.sfxBus);
+        this.noiseHit(t + 0.28, 0.3, 0.04, 'bandpass', 1800, this.sfxBus);
+        tone(76, 0.28, 0.06, 'square', 0.05);
+        break;
+      case 'raise':
+        // A shield brought up: a leather creak and a soft wooden bump.
+        this.noiseHit(t, 0.25, 0.08, 'lowpass', 500, this.sfxBus);
+        tone(45, 0, 0.12, 'sine', 0.18);
+        this.noiseHit(t + 0.02, 0.05, 0.1, 'bandpass', 1400, this.sfxBus);
         break;
       case 'gasp':
         this.gasp(t);
@@ -696,20 +738,50 @@ export class Music {
         tone(60, 0.36, 1.0, 'sawtooth', 0.05);
         for (let k = 0; k < 8; k++) tone(96 + ((k * 5) % 12), 0.5 + k * 0.06, 0.25, 'sine', 0.06);
         break;
-      case 'shoot': {
+      case 'shoot':
         // The string's twang, then the arrow's hiss.
-        const ctx2 = this.ctx!;
-        const g = this.env(t, 0.002, 0.3, 0.25, this.sfxBus);
-        const o = ctx2.createOscillator();
-        o.type = 'triangle';
-        o.frequency.setValueAtTime(220, t);
-        o.frequency.exponentialRampToValueAtTime(110, t + 0.2);
-        o.connect(g);
-        o.start(t);
-        o.stop(t + 0.3);
+        this.twang(t, 220, 110, 0.2, 0.3);
         this.noiseHit(t + 0.02, 0.12, 0.35, 'highpass', 4000, this.sfxBus);
         break;
-      }
+      case 'longbow':
+        // A deeper, longer twang, and a longer hiss for the faster arrow.
+        this.twang(t, 160, 65, 0.35, 0.35);
+        this.noiseHit(t + 0.02, 0.14, 0.5, 'highpass', 3500, this.sfxBus);
+        break;
+      case 'crossbow':
+        // The trigger's click, a short hard snap, and a bolt zipping off.
+        this.noiseHit(t, 0.35, 0.02, 'highpass', 3000, this.sfxBus);
+        this.twang(t + 0.015, 360, 150, 0.12, 0.3);
+        tone(52, 0.015, 0.06, 'square', 0.06);
+        this.sweep(t + 0.03, 0.005, 0.12, 0.18, 3, [6000, 3500, 2000]);
+        break;
+      case 'cut':
+        // Struck down by a blade: a metal slice before the fall.
+        this.sweep(t, 0.005, 0.1, 0.35, 3, [5000, 2500, 1500]);
+        this.ring(t, [1900, 2870], 0.04, 0.3);
+        this.play('kill');
+        break;
+      case 'pierce':
+        // Hit by an arrow: a dull thunk before the fall.
+        this.thunk(t, 0.35);
+        this.play('kill');
+        break;
+      case 'clang':
+        // A blade on a shield: a bright metal clang that rings out.
+        this.noiseHit(t, 0.4, 0.05, 'bandpass', 2200, this.sfxBus);
+        this.noiseHit(t, 0.3, 0.1, 'lowpass', 700, this.sfxBus);
+        this.ring(t, [620, 1180, 1870, 2650, 3900], 0.09, 0.8);
+        break;
+      case 'thock':
+        // An arrow stopped by a shield: a hard wooden knock and a little quiver.
+        this.thunk(t, 0.45);
+        this.quiver(t + 0.02, 0.07);
+        break;
+      case 'stick':
+        // An arrow landing in the ground or a tree.
+        this.thunk(t, 0.18);
+        this.quiver(t + 0.02, 0.04);
+        break;
       case 'kill':
         this.noiseHit(t, 0.3, 0.2, 'lowpass', 500, this.sfxBus);
         this.gasp(t + 0.03);
@@ -804,10 +876,60 @@ export class Music {
     src.stop(t + 0.35);
   }
 
-  /** A bow being drawn: a creaking, rising strain over the whole draw. */
-  private creak(t: number) {
+  /** Filtered noise swept through three frequencies: the air a weapon cuts. */
+  private sweep(t: number, attack: number, dur: number, level: number, q: number, [from, peak, to]: number[]) {
     const ctx = this.ctx!;
-    const dur = 0.95;
+    const src = ctx.createBufferSource();
+    src.buffer = this.noise;
+    const f = ctx.createBiquadFilter();
+    f.type = 'bandpass';
+    f.Q.value = q;
+    f.frequency.setValueAtTime(from, t);
+    f.frequency.exponentialRampToValueAtTime(peak, t + attack + dur * 0.4);
+    f.frequency.exponentialRampToValueAtTime(to, t + attack + dur);
+    const g = this.env(t, attack, level, dur, this.sfxBus);
+    src.connect(f).connect(g);
+    src.start(t, Math.random() * 0.5);
+    src.stop(t + attack + dur + 0.1);
+  }
+
+  /** Metal ringing: a few inharmonic sine partials, the higher ones fading first. */
+  private ring(t: number, freqs: number[], level: number, decay: number) {
+    freqs.forEach((f, i) => {
+      const d = decay * (1 - i * 0.12);
+      this.osc('sine', f * (1 + (Math.random() - 0.5) * 0.02), t, d, this.env(t, 0.002, level / (1 + i * 0.4), d, this.sfxBus));
+    });
+  }
+
+  /** A bowstring let go: a falling plucked tone. */
+  private twang(t: number, from: number, to: number, dur: number, level: number) {
+    const o = this.osc('triangle', from, t, dur + 0.05, this.env(t, 0.002, level, dur + 0.05, this.sfxBus));
+    o.frequency.exponentialRampToValueAtTime(to, t + dur);
+  }
+
+  /** Something hard hitting wood or earth: a short, falling knock. */
+  private thunk(t: number, level: number) {
+    this.noiseHit(t, level, 0.06, 'lowpass', 1200, this.sfxBus);
+    const o = this.osc('sine', 210, t, 0.12, this.env(t, 0.002, level * 0.8, 0.1, this.sfxBus));
+    o.frequency.exponentialRampToValueAtTime(80, t + 0.1);
+  }
+
+  /** A shaft quivering after it sticks: a fast-wobbling low buzz. */
+  private quiver(t: number, level: number) {
+    const ctx = this.ctx!;
+    const o = this.osc('triangle', 150, t, 0.3, this.env(t, 0.005, level, 0.28, this.sfxBus));
+    const lfo = ctx.createOscillator();
+    lfo.frequency.value = 32;
+    const lg = ctx.createGain();
+    lg.gain.value = 25;
+    lfo.connect(lg).connect(o.frequency);
+    lfo.start(t);
+    lfo.stop(t + 0.35);
+  }
+
+  /** A bow being drawn: a creaking, rising strain over the whole draw; `pitch` lowers it for a bigger bow. */
+  private creak(t: number, dur: number, pitch = 1) {
+    const ctx = this.ctx!;
     const g = ctx.createGain();
     g.gain.setValueAtTime(0.0001, t);
     g.gain.exponentialRampToValueAtTime(0.12, t + 0.15);
@@ -817,14 +939,14 @@ export class Music {
     const f = ctx.createBiquadFilter();
     f.type = 'bandpass';
     f.Q.value = 8;
-    f.frequency.setValueAtTime(300, t);
-    f.frequency.linearRampToValueAtTime(900, t + dur);
+    f.frequency.setValueAtTime(300 * pitch, t);
+    f.frequency.linearRampToValueAtTime(900 * pitch, t + dur);
     f.connect(g);
     // Wood creak: a buzzy low tone with a stuttering pitch.
     const o = ctx.createOscillator();
     o.type = 'sawtooth';
-    o.frequency.setValueAtTime(70, t);
-    o.frequency.linearRampToValueAtTime(130, t + dur);
+    o.frequency.setValueAtTime(70 * pitch, t);
+    o.frequency.linearRampToValueAtTime(130 * pitch, t + dur);
     const lfo = ctx.createOscillator();
     lfo.frequency.value = 23;
     const lg = ctx.createGain();
