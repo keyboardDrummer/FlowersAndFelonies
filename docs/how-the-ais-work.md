@@ -130,7 +130,7 @@ An unarmed bot that sees someone armed within 22 m rolls once per devil quest wh
 
 ### Angel bots: disarming
 
-An angel bot goes after the nearest armed player it can see, or saw in the last 10 seconds, within 90 m. Within 4 m it raises the shield and walks into them behind it, which disarms them on contact. With nobody armed around, it gathers flowers and keeps watch.
+An angel bot goes after the nearest devil it can see, or saw in the last 10 seconds, within 90 m. Within 4 m it raises the shield and walks into them behind it, which disarms them on contact. With no devil in sight it performs the devil finding ritual (at most every 20 seconds, when its Sixth sense allows): it keeps still for 3 seconds, then follows the compass to the nearest devil. With nothing to go on, it gathers flowers and keeps watch.
 
 Anyone holding a shield also defends automatically. For each sword swing aimed at it, it rolls its reflex once. On a success it raises the shield just before the blade lands. Arrows get the same treatment within 9 m.
 

@@ -362,6 +362,7 @@ function run(
   const close = (at: { x: number; z: number } | undefined, r: number) =>
     !!at && dist(at, me.pos) < r;
   let lastSenseUntil = -1;
+  let devilWasNear = false;
   let lastSeekUntil = -1;
   let soundHtml = '';
   const sounds = () => {
@@ -383,7 +384,7 @@ function run(
         : e.type === 'block' ? (mine || close(e.at, 25) ? (!e.weapon ? 'block' : weaponClass(e.weapon) === 'bow' ? 'thock' : 'clang') : null)
         : e.type === 'raise' ? (byMe || close(e.at, 15) ? 'raise' : null)
         : e.type === 'stick' ? (close(e.at, 20) ? 'stick' : null)
-        : e.type === 'disarm' ? (byMe ? 'celebrate' : mine || close(e.at, 30) ? 'disarm' : null)
+        : e.type === 'disarm' ? (byMe && e.kind === 'good' ? 'celebrate' : mine || close(e.at, 30) ? 'disarm' : null)
         : e.type === 'arm' ? (byMe ? 'arm' : null)
         : e.type === 'revenge' ? (byMe ? 'quest' : mine ? 'gasp' : null)
         : e.type === 'draw' ? (byMe || close(e.at, 20) ? (e.weapon === 'longbow' ? 'drawLong' : e.weapon === 'crossbow' ? 'crank' : 'draw') : null)
@@ -400,6 +401,10 @@ function run(
         : null;
       if (sfx) music.play(sfx);
     }
+    // A devil comes close: a gasp, once, with the warning line.
+    const devilNear = !!sim.devilNear(me);
+    if (devilNear && !devilWasNear) music.play('gasp');
+    devilWasNear = devilNear;
     if (me.sense && me.sense.until !== lastSenseUntil) music.play('sense');
     lastSenseUntil = me.sense ? me.sense.until : -1;
     if (me.seek && me.seek.until !== lastSeekUntil) music.play('seek');

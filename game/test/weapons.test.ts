@@ -246,6 +246,8 @@ describe('the shield', () => {
     expect(b.item).toBeNull();
     expect(b.carried).toBeNull();
     expect(a.stats.disarms).toBe(1);
+    // Not a devil: no good deed, so no celebration.
+    expect(sim.events.find((e) => e.type === 'disarm')?.kind).toBe('info');
     // Unarmed, F does nothing.
     press(sim, b, { use: true, aim: Math.PI });
     expect(b.action).toBeNull();
@@ -272,6 +274,8 @@ describe('the shield', () => {
     expect(b.item).toBeNull();
     expect(a.prestige).toBe(before + PRESTIGE_PER_DEVIL);
     expect(a.quest?.count).toBe(1);
+    // A good deed: the disarmer celebrates.
+    expect(sim.events.find((e) => e.type === 'disarm')?.kind).toBe('good');
   });
 
   it('gives the empty-handed a weapon at a devil totem and a shield at an angel totem', () => {

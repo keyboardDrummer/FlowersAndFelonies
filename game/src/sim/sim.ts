@@ -169,6 +169,11 @@ export const DUEL_RITUAL_SECONDS = 3;
 /** During a duel, a shorter ritual shows a compass to your opponent, very briefly. */
 export const COMPASS_RITUAL_SECONDS = 2;
 export const DUEL_COMPASS_SECONDS = 3;
+/** The devil finding ritual: keep still this long, and a compass points to the nearest devil for a while. */
+export const DEVIL_RITUAL_SECONDS = 3;
+export const DEVIL_COMPASS_SECONDS = 10;
+/** Anyone but a devil is warned when a living devil is this close (seen or not). */
+export const DEVIL_WARN_RANGE = 35;
 /** A duel lasts this long; when it runs out nobody wins. */
 export const DUEL_SECONDS = 600;
 /**
@@ -335,8 +340,8 @@ export { BASH_RANGE, BLOCK_ARC, BLOCK_TIME, BLOCK_COOLDOWN, SHIELD_SPEED, WEAPON
 export type Item = Weapon | 'catapult';
 export type Sport = 'flowers' | 'pigeons';
 export type QuestKind = 'devil' | 'angel' | 'revenge' | 'survival';
-/** The rituals: look for a duel, or (during one) sense where your opponent is. */
-export type RitualKind = 'duel' | 'compass';
+/** The rituals: look for a duel, (during one) sense where your opponent is, or find the nearest devil. */
+export type RitualKind = 'duel' | 'compass' | 'devil';
 
 export const TRAMPLE_RADIUS = 0.6;
 
@@ -457,6 +462,8 @@ export interface Player {
   tag: string | null;
   /** Sixth sense on your friends: the players found (empty: none in this game), with a compass to them until the given time. */
   friendSense: { ids: number[]; until: number } | null;
+  /** The devil finding ritual: the devil found (null: none out right now), with a compass to them until the given time. */
+  devilSense: { id: number | null; until: number } | null;
   pickTarget: number | null;
   pickProgress: number;
   prestige: number;
@@ -931,6 +938,7 @@ export class Sim {
       seek: null,
       tag: p.tag ?? null,
       friendSense: null,
+      devilSense: null,
       pickTarget: null,
       pickProgress: 0,
       prestige: 0,
@@ -1317,6 +1325,7 @@ export class Sim {
     if (p.sense && p.sense.until <= this.time) p.sense = null;
     this.stepSeek(p);
     if (p.friendSense && p.friendSense.until <= this.time) p.friendSense = null;
+    if (p.devilSense && p.devilSense.until <= this.time) p.devilSense = null;
 
     const input = p.input;
 
@@ -1834,7 +1843,7 @@ export class Sim {
 
   /**
    * Takes away what q holds. They carry nothing until they buy something at a weapon shack. A duel ends with nobody winning. An angel who disarms a devil is paid
-   * as for killing one.
+   * as for killing one. Only disarming a devil is a good deed (the disarmer hears a celebration); anyone else is just disarmed.
    */
   private disarm(q: Player, by: Player) {
     const lost = q.item!;
@@ -1846,12 +1855,13 @@ export class Sim {
     q.combo = null;
     by.stats.disarms++;
     let bonus = '';
-    if (by.quest?.kind === 'angel' && q.quest?.kind === 'devil') {
+    const devil = q.quest?.kind === 'devil';
+    if (by.quest?.kind === 'angel' && devil) {
       by.quest.count++;
       this.award(by, PRESTIGE_PER_DEVIL);
       bonus = ` (+${PRESTIGE_PER_DEVIL})`;
     }
-    this.log('disarm', `${by.name} knocked ${weaponWithArticle(lost as Weapon)} out of ${q.name}'s hands${bonus}!`, 'good', [by.id, q.id], q.pos);
+    this.log('disarm', `${by.name} knocked ${weaponWithArticle(lost as Weapon)} out of ${q.name}'s hands${bonus}!`, devil ? 'good' : 'info', [by.id, q.id], q.pos);
   }
 
   /**
@@ -2070,13 +2080,39 @@ export class Sim {
   }
 
   /** The foes whose compass shows right now: your killer on a revenge, your opponent in a duel. */
-  foeCompasses(p: Player): { foe: Player; kind: 'revenge' | 'duel' }[] {
-    const out: { foe: Player; kind: 'revenge' | 'duel' }[] = [];
+  foeCompasses(p: Player): { foe: Player; kind: 'revenge' | 'duel' | 'devil' }[] {
+    const out: { foe: Player; kind: 'revenge' | 'duel' | 'devil' }[] = [];
     const killer = (p.quest?.compassUntil ?? 0) > this.time ? this.revengeFoe(p) : undefined;
     if (killer) out.push({ foe: killer, kind: 'revenge' });
     const opponent = (p.duel?.compassUntil ?? 0) > this.time ? this.duelFoe(p) : undefined;
     if (opponent && opponent !== killer) out.push({ foe: opponent, kind: 'duel' });
+    const devil = this.sensedDevil(p);
+    if (devil && devil !== killer && devil !== opponent) out.push({ foe: devil, kind: 'devil' });
     return out;
+  }
+
+  /** The devil the devil finding ritual found, while its compass shows and they are still a devil (alive). */
+  sensedDevil(p: Player): Player | undefined {
+    const id = p.devilSense?.id;
+    const q = id == null ? undefined : this.player(id);
+    return q && !q.ghost && q.quest?.kind === 'devil' ? q : undefined;
+  }
+
+  /** Whether p (alive, not a devil) should be warned of a devil close by: the nearest one within range, if any. */
+  devilNear(p: Player): Player | undefined {
+    if (p.ghost || p.quest?.kind === 'devil') return undefined;
+    const q = this.nearestDevil(p);
+    return q && dist(p.pos, q.pos) <= DEVIL_WARN_RANGE ? q : undefined;
+  }
+
+  /** The nearest living devil to p, other than p. */
+  private nearestDevil(p: Player): Player | undefined {
+    let best: Player | undefined;
+    for (const q of this.players) {
+      if (q === p || q.ghost || q.quest?.kind !== 'devil') continue;
+      if (!best || dist(p.pos, q.pos) < dist(p.pos, best.pos)) best = q;
+    }
+    return best;
   }
 
   /** The foe whose compass shows right now (the killer first, if both show). */
@@ -2118,7 +2154,7 @@ export class Sim {
     // Rituals draw on Sixth sense, paid up front: one broken off is paid for all the same.
     p.senseEnergy -= SENSE_COST[kind];
     const t = this.time;
-    p.ritual = { kind, start: t, end: t + (kind === 'duel' ? DUEL_RITUAL_SECONDS : COMPASS_RITUAL_SECONDS) };
+    p.ritual = { kind, start: t, end: t + (kind === 'duel' ? DUEL_RITUAL_SECONDS : kind === 'devil' ? DEVIL_RITUAL_SECONDS : COMPASS_RITUAL_SECONDS) };
     p.pickTarget = null;
     p.pickProgress = 0;
     if (kind === 'duel') {
@@ -2147,6 +2183,10 @@ export class Sim {
       // A call to friends involves the friends in the game, so it stands out in their feed.
       const called = friends ? this.players.filter((q) => q !== p && q.tag !== null && q.tag !== p.tag && friends.has(q.tag)).map((q) => q.id) : [];
       this.log('ritual', `${p.name} looks for a duel${friendsOnly ? ' with a friend' : ''}`, 'info', [p.id, ...called], p.pos);
+    } else if (r.kind === 'devil') {
+      const devil = this.nearestDevil(p);
+      p.devilSense = { id: devil ? devil.id : null, until: this.time + DEVIL_COMPASS_SECONDS };
+      this.log('ritual', `${p.name} senses where the nearest devil is`, 'info', [p.id], p.pos);
     } else if (p.duel) {
       p.duel.compassUntil = this.time + DUEL_COMPASS_SECONDS;
       this.log('ritual', `${p.name} senses where their opponent is`, 'info', [p.id], p.pos);
@@ -2155,10 +2195,10 @@ export class Sim {
 
   /**
    * Whether a ritual under way can still complete (a duel may have begun or ended meanwhile):
-   * calling for a duel when in none (a quest is no matter), sensing the opponent during one.
+   * calling for a duel when in none (a quest is no matter), sensing the opponent during one. Finding a devil works any time.
    */
   private canRitualNow(p: Player, kind: RitualKind) {
-    return kind === 'duel' ? !p.duel : !!this.duelFoe(p);
+    return kind === 'devil' ? true : kind === 'duel' ? !p.duel : !!this.duelFoe(p);
   }
 
   private stopSeekingDuel(p: Player) {

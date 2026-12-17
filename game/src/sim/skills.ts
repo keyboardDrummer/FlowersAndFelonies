@@ -64,6 +64,8 @@ export const SENSE_COST = {
   duel: 3,
   /** The compass ritual: sensing your duel opponent, very briefly. */
   compass: 4,
+  /** The devil finding ritual: a compass to the nearest devil. */
+  devil: 5,
   /** On a revenge: sensing where your killer is. */
   revenge: 4,
 };

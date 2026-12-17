@@ -6,6 +6,9 @@ import { add, v } from '../src/sim/math';
 import { populate } from '../src/sim/roster';
 import {
   COMPASS_RITUAL_SECONDS,
+  DEVIL_COMPASS_SECONDS,
+  DEVIL_RITUAL_SECONDS,
+  DEVIL_WARN_RANGE,
   DUEL_COMPASS_SECONDS,
   DUEL_RITUAL_SECONDS,
   DUEL_SECONDS,
@@ -363,5 +366,52 @@ describe('duels between bots', () => {
     }
     expect(seen.duel ?? 0).toBeGreaterThanOrEqual(1);
     expect(seen.duelWon ?? 0).toBeGreaterThanOrEqual(1);
+  });
+
+  describe('the devil finding ritual', () => {
+    it('points a compass to the nearest devil for a while, any time', () => {
+      const { sim, a, b, c } = setup();
+      b.quest = { kind: 'devil', until: sim.time + 600, count: 0 };
+      c.quest = { kind: 'devil', until: sim.time + 600, count: 0 };
+      b.pos = add(a.pos, v(0, 60));
+      c.pos = add(a.pos, v(90, 0));
+      const before = a.senseEnergy;
+      press(sim, a, { ritual: 'devil' });
+      expect(a.senseEnergy).toBeCloseTo(before - SENSE_COST.devil, 1);
+      wait(sim, DEVIL_RITUAL_SECONDS + 0.1);
+      expect(a.ritual).toBeNull();
+      expect(sim.sensedDevil(a)).toBe(b);
+      expect(sim.foeCompasses(a)).toContainEqual({ foe: b, kind: 'devil' });
+      wait(sim, DEVIL_COMPASS_SECONDS);
+      expect(sim.sensedDevil(a)).toBeUndefined();
+      expect(a.devilSense).toBeNull();
+    });
+
+    it('warns anyone but a devil when a devil is close', () => {
+      const { sim, a, b, c } = setup();
+      b.quest = { kind: 'devil', until: sim.time + 600, count: 0 };
+      b.pos = add(a.pos, v(0, DEVIL_WARN_RANGE + 5));
+      expect(sim.devilNear(a)).toBeUndefined();
+      b.pos = add(a.pos, v(0, DEVIL_WARN_RANGE - 5));
+      expect(sim.devilNear(a)).toBe(b);
+      // A devil is not warned of another devil, nor is a ghost.
+      c.quest = { kind: 'devil', until: sim.time + 600, count: 0 };
+      c.pos = add(b.pos, v(1, 0));
+      expect(sim.devilNear(c)).toBeUndefined();
+      a.ghost = true;
+      expect(sim.devilNear(a)).toBeUndefined();
+    });
+
+    it('finds nothing when no devil is out, and moving breaks it off', () => {
+      const { sim, a } = setup();
+      press(sim, a, { ritual: 'devil' });
+      press(sim, a, { move: v(1, 0) });
+      expect(a.ritual).toBeNull();
+      wait(sim, 1);
+      press(sim, a, { ritual: 'devil' });
+      wait(sim, DEVIL_RITUAL_SECONDS + 0.1);
+      expect(a.devilSense?.id).toBeNull();
+      expect(sim.sensedDevil(a)).toBeUndefined();
+    });
   });
 });

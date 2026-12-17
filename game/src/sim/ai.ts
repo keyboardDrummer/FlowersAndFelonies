@@ -46,7 +46,7 @@ import { NavGrid } from './nav';
 import { SENSE_COST, SeekKind, WALK_SPEED, seekCost, sightRange, sprintSpeed } from './skills';
 import { COSMETICS } from './cosmetics';
 import { WEAPONS, WEAPON_SHACK_RANGE, Weapon, shotStats, weaponClass, weaponSpec } from './weapons';
-import type { WeaponShack } from './sim';
+import type { RitualKind, WeaponShack } from './sim';
 
 /** How keen each role is to call for a duel when it picks something new to do. */
 const DUEL_WISH: Record<Role, number> = { fighter: 0.1, guardian: 0.04, builder: 0.02 };
@@ -96,6 +96,8 @@ export interface Gang {
 const DUEL_SIGHT = 60;
 /** A bot goes looking where it last saw or sensed its opponent, for this long. */
 const DUEL_TRAIL_SECONDS = 25;
+/** An angel with no devil in sight performs the devil finding ritual at most this often (seconds). */
+const DEVIL_RITUAL_EVERY = 20;
 /** How keen an armed bot is to buy a better weapon at a shack, rolled once per life (an unarmed bot always is, once it can pay). */
 const ARM_WISH: Record<Role, number> = { fighter: 0.6, guardian: 0.45, builder: 0.15 };
 /** What each role likes to buy. */
@@ -298,7 +300,9 @@ export class BotBrain {
   /** Whether someone plays keep-up at a field: a human there, or a bot that has it as its goal (set by the director). */
   playsAt: (q: Player, f: BallField) => boolean = (q, f) => dist(q.pos, f.arena.center) <= f.arena.radius + 4;
   /** A ritual to start this tick (it then keeps still until the ritual is done). */
-  private ritualWanted: 'duel' | 'compass' | null = null;
+  private ritualWanted: RitualKind | null = null;
+  /** When it last performed the devil finding ritual (an angel with no devil in sight does, now and then). */
+  private devilRitualAt = -Infinity;
   /** Where it last saw or sensed its duel opponent or its killer. */
   private foeTrail: { pos: Vec2; t: number } | null = null;
   /** Whether this ghost wants revenge on its killer: one roll per death (keyed by the death count). */
@@ -1740,7 +1744,19 @@ export class BotBrain {
       }
     }
     if (!best) {
-      // No devils about: gather flowers while keeping watch.
+      // No devils in sight: follow the devil finding ritual's compass, or perform the ritual now and then.
+      const sensed = sim.sensedDevil(p);
+      if (sensed) {
+        this.sightings.set(sensed.id, { pos: { ...sensed.pos }, vel: { ...sensed.vel }, t: sim.time });
+        this.moveTo(input, sensed.pos, dist(p.pos, sensed.pos) > 6 && p.stamina > 1);
+        return;
+      }
+      if (!this.alert && !p.devilSense && sim.time - this.devilRitualAt > DEVIL_RITUAL_EVERY && sim.canRitual(p, 'devil')) {
+        this.devilRitualAt = sim.time;
+        this.ritualWanted = 'devil';
+        return;
+      }
+      // Nothing to go on: gather flowers while keeping watch.
       this.gather(input);
       return;
     }
