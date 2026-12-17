@@ -61,11 +61,11 @@ function totemBy(sim: Sim, p: Player, kind: Totem['kind']): Totem {
   return t;
 }
 
-/** b kills a, then a (a ghost) swears revenge at a devil totem. */
+/** b kills a, then a (a ghost) swears revenge at a judge totem. */
 function swearRevenge(sim: Sim, a: Player, b: Player) {
   cutDown(sim, b, a);
   expect(a.ghost).toBe(true);
-  const t = totemBy(sim, a, 'devil');
+  const t = totemBy(sim, a, 'judge');
   press(sim, a, { interact: true });
   return t;
 }
@@ -89,15 +89,47 @@ describe('revenge', () => {
     expect(a.revengeOn).toBe(b.id);
     expect(sim.canTakeRevenge(a)).toBe(true);
     expect(sim.usableTotem(a)).toBeUndefined();
-    totemBy(sim, a, 'devil');
-    expect(sim.usableTotem(a)?.kind).toBe('devil');
+    // Revenge is not sworn at a devil totem, but at a judge totem.
+    const devil = totemBy(sim, a, 'devil');
+    expect(sim.usableTotem(a)).toBeUndefined();
+    devil.pos = add(a.pos, v(200, 0));
+    totemBy(sim, a, 'judge');
+    expect(sim.usableTotem(a)?.kind).toBe('judge');
   });
 
-  it('at a devil totem the ghost comes back to life, on a revenge against its killer', () => {
+  it('judge totems are fewer than devil totems, and only ghosts see them', () => {
+    const { sim, a, b } = setup();
+    const judges = sim.totems.filter((t) => t.kind === 'judge');
+    expect(judges.length).toBeGreaterThan(0);
+    expect(judges.length).toBeLessThan(sim.totems.filter((t) => t.kind === 'devil').length);
+    const t = totemBy(sim, a, 'judge');
+    expect(sim.canSeeTotem(a, t)).toBe(false);
+    expect(sim.usableTotem(a)).toBeUndefined();
+    cutDown(sim, b, a);
+    expect(sim.canSeeTotem(a, t)).toBe(true);
+  });
+
+  it('a ghost without a killer to pay back cannot use a judge totem', () => {
+    const { sim, a, b } = setup();
+    cutDown(sim, b, a);
+    a.revengeOn = null;
+    totemBy(sim, a, 'judge');
+    expect(sim.usableTotem(a)).toBeUndefined();
+  });
+
+  it('the living walk through a judge totem, as if it were not there', () => {
+    const { sim, a } = setup();
+    const t = totemBy(sim, a, 'judge');
+    a.pos = { ...t.pos };
+    wait(sim, DT);
+    expect(dist(a.pos, t.pos)).toBeLessThan(0.1);
+  });
+
+  it('at a judge totem the ghost comes back to life, on a revenge against its killer', () => {
     const { sim, a, b } = setup();
     const t = swearRevenge(sim, a, b);
     expect(a.ghost).toBe(false);
-    // The weapon was lost, but the devil totem gives one to take the revenge with: anything but a shield.
+    // The weapon was lost, but the judge totem gives one to take the revenge with: anything but a shield.
     expect(a.item).not.toBeNull();
     expect(a.item).not.toBe('shield');
     expect(a.quest?.kind).toBe('revenge');
@@ -106,9 +138,9 @@ describe('revenge', () => {
     expect(a.revengeOn).toBeNull();
     // A first glimpse of the killer.
     expect(sim.foeCompass(a)).toBe(b);
-    // The totem moves, as after any quest.
-    expect(t.readyAt).toBeGreaterThan(sim.time);
-    expect(dist(t.pos, a.pos)).toBeGreaterThan(5);
+    // No charges: the judge stays where it is, ready for the next ghost.
+    expect(t.readyAt).toBeLessThanOrEqual(sim.time);
+    expect(dist(t.pos, a.pos)).toBeLessThan(5);
   });
 
   it('Sixth sense points to the killer on a revenge, at a cost', () => {
@@ -140,7 +172,7 @@ describe('revenge', () => {
     expect(a.quest).toBeNull();
     expect(b.revengeOn).toBeNull();
     expect(sim.canTakeRevenge(b)).toBe(false);
-    totemBy(sim, b, 'devil');
+    totemBy(sim, b, 'judge');
     expect(sim.usableTotem(b)).toBeUndefined();
   });
 
@@ -228,17 +260,31 @@ describe('revenge', () => {
     expect(a.prestige).toBe(0);
   });
 
-  it('a ghost that can take revenge can sense the way to a devil totem; others only to a revival totem', () => {
+  it('a ghost that can take revenge can sense the way to a judge totem; others only to a revival totem', () => {
     const { sim, a, b, c } = setup();
     cutDown(sim, b, a);
+    press(sim, a, { seek: 'judge' });
+    expect(a.seek?.kind).toBe('judge');
+    expect(sim.seekTarget(a)?.kind).toBe('judge');
+    // An older client asks for a devil totem: it gets the judge.
+    a.seek = null;
+    a.senseEnergy = senseMax(a.skills);
     press(sim, a, { seek: 'devil' });
-    expect(a.seek?.kind).toBe('devil');
-    expect(sim.seekTarget(a)?.kind).toBe('devil');
+    expect((a.seek as Player['seek'])?.kind).toBe('judge');
 
     cutDown(sim, b, c);
     c.revengeOn = null;
-    press(sim, c, { seek: 'devil' });
+    press(sim, c, { seek: 'judge' });
     expect(c.seek?.kind).toBe('revive');
+  });
+
+  it('the living cannot sense the way to a judge totem, and "any totem" never leads to one', () => {
+    const { sim, a } = setup();
+    press(sim, a, { seek: 'judge' });
+    expect(a.seek).toBeNull();
+    for (const t of sim.totems) if (t.kind !== 'judge') t.readyAt = 1e9;
+    press(sim, a, { seek: 'any' });
+    expect(sim.seekTarget(a)).toBeUndefined();
   });
 
   it('a devil kill without a revenge pays as before, and the victim may take revenge', () => {

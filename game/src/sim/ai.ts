@@ -444,7 +444,7 @@ export class BotBrain {
   private chooseMode(): Mode {
     const p = this.player;
     if (this.wasGhost !== p.ghost) {
-      // (Coming back for revenge at a devil totem is no revival totem trip.)
+      // (Coming back for revenge at a judge totem is no revival totem trip.)
       if (this.wasGhost && p.quest?.kind !== 'revenge') this.onRevived(1 + this.wastedTrips);
       this.wasGhost = p.ghost;
       this.wastedTrips = 0;
@@ -580,7 +580,7 @@ export class BotBrain {
     if (withTotems && !busy(p)) {
       const devils = this.devilsAbout();
       for (const t of sim.totems) {
-        if (t.kind === 'revive') continue;
+        if (t.kind === 'revive' || t.kind === 'judge') continue;
         const at = this.totemPos(t);
         if (!at) continue;
         let k = pref[t.kind];
@@ -1077,7 +1077,7 @@ export class BotBrain {
   }
 
   /**
-   * A ghost that was killed may go to a devil totem instead, to come back with a
+   * A ghost that was killed may go to a judge totem instead, to come back with a
    * revenge on its killer: to one it knows, or one its Sixth sense finds. Returns
    * whether it is on its way there.
    */
@@ -1090,12 +1090,12 @@ export class BotBrain {
     }
     if (!this.revengeRoll.wants) return false;
     const sought = sim.seekTarget(p);
-    let t = sought?.kind === 'devil' ? sought : undefined;
+    let t = sought?.kind === 'judge' ? sought : undefined;
     if (!t) {
       let bestD = Infinity;
       for (const [id, k] of this.totems.known) {
         const x = sim.totems.find((o) => o.id === id);
-        if (k.kind !== 'devil' || !x || x.readyAt > sim.time) continue;
+        if (k.kind !== 'judge' || !x || x.readyAt > sim.time) continue;
         const d = dist(p.pos, k.pos);
         if (d < bestD) {
           bestD = d;
@@ -1106,15 +1106,15 @@ export class BotBrain {
     if (t) {
       const at = this.totemPos(t) ?? t.pos;
       // Only a far one known: sense the way, there may be one nearer (as on the way back to life).
-      if (!p.seek && dist(p.pos, at) > 40 && p.senseEnergy >= seekCost('devil')) this.castSeek = 'devil';
+      if (!p.seek && dist(p.pos, at) > 40 && p.senseEnergy >= seekCost('judge')) this.castSeek = 'judge';
       if (dist(p.pos, at) > TOTEM_RANGE - 0.5) this.moveTo(input, at, false);
       else input.interact = true;
       return true;
     }
     // Knows none: sense the way to one, once. If none is out, come back at a revival totem.
-    if (p.seek?.kind === 'devil') return false;
-    if (!p.seek && p.senseEnergy >= seekCost('devil')) {
-      this.castSeek = 'devil';
+    if (p.seek?.kind === 'judge') return false;
+    if (!p.seek && p.senseEnergy >= seekCost('judge')) {
+      this.castSeek = 'judge';
       return true;
     }
     return false;
