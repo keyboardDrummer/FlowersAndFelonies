@@ -37,7 +37,7 @@ import {
   staminaMax,
   totemSightRange,
 } from './skills';
-import { PLAYER_RADIUS } from './constants';
+import { BLIND_SPOT_ANGLE, PLAYER_RADIUS } from './constants';
 import { Arena, World, insideArena } from './world';
 import { Outfit, Slot, Wardrobe, cosmetic, price, sanitizeWardrobe, withArticle } from './cosmetics';
 import { FREE_TRACK, track } from './tracks';
@@ -202,6 +202,8 @@ export const SPOT_SECONDS = 3;
 export const SPOT_GRACE = 1.5;
 /** Nobody hidden is spotted from further than this. */
 export const SPOT_RANGE = 60;
+/** The cosine of how far to the side you can see: everywhere but the blind spot behind you. */
+const VIEW_COS = Math.cos(Math.PI - BLIND_SPOT_ANGLE / 2);
 /** Standing still counts after this long. */
 export const STILL_SECONDS = 0.6;
 /** Within this of a trunk's edge counts as near a tree. */
@@ -1258,13 +1260,17 @@ export class Sim {
     return this.time < (viewer.spotted[q.id] ?? -Infinity);
   }
 
-  /** Whether a hidden player is near the middle of a viewer's view: close enough to its line of sight. */
+  /**
+   * Whether a hidden player is near the middle of a viewer's view: close enough to its line of
+   * sight, and not in the blind spot behind it. Close by, that is anywhere in view.
+   */
   inGaze(viewer: Player, q: Player): boolean {
     if (q.hideWidth === null) return false;
     const rel = sub(q.pos, viewer.pos);
-    if (len(rel) > SPOT_RANGE) return false;
+    const d = len(rel);
+    if (d > SPOT_RANGE) return false;
     const f = fromHeading(viewer.facing);
-    if (rel.x * f.x + rel.z * f.z <= 0) return false;
+    if (rel.x * f.x + rel.z * f.z < VIEW_COS * d) return false;
     return Math.abs(rel.x * f.z - rel.z * f.x) <= q.hideWidth * sightFactor(viewer.skills);
   }
 

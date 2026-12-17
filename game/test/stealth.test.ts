@@ -153,6 +153,17 @@ describe('sneaking', () => {
     expect(far.sim.canSeePlayer(far.b, far.a)).toBe(false);
   });
 
+  it('right next to you, a sneaker is spotted anywhere in view, but not in the blind spot behind', () => {
+    const side = stillSneaker(1);
+    side.b.facing = heading(sub(side.a.pos, side.b.pos)) + (100 * Math.PI) / 180;
+    run(side.sim, SPOT_SECONDS + 0.1);
+    expect(side.sim.canSeePlayer(side.b, side.a)).toBe(true);
+    const behind = stillSneaker(1);
+    behind.b.facing = heading(sub(behind.a.pos, behind.b.pos)) + (130 * Math.PI) / 180;
+    run(behind.sim, SPOT_SECONDS + 1);
+    expect(behind.sim.canSeePlayer(behind.b, behind.a)).toBe(false);
+  });
+
   it('someone in view who starts sneaking stays seen while you keep looking', () => {
     const sim = new Sim(world, 3);
     const { far } = lonelyBush(sim, 9);

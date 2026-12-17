@@ -84,6 +84,7 @@ import {
 } from './sim/skills';
 
 import { releaseNotesHtml } from './version';
+import { BLIND_SPOT_ANGLE } from './sim/constants';
 
 const r1 = (n: number) => (Math.round(n * 10) / 10).toString();
 const r2 = (n: number) => (Math.round(n * 100) / 100).toString();
@@ -427,8 +428,9 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
       hide. Once you have been inside it for ${SPOT_SECONDS} s in a row, they spot you. A quick look around finds nobody, and if you
       leave the band before then, the count starts over.</p>
       ${sneakBands()}
-      <p>The band is the same width all the way along, so the further away you are, the more precisely they must look: close by, a
-      glance in your direction will do; far off, they must aim almost exactly at you. Nobody spots you from further than ${SPOT_RANGE} m.
+      <p>The band is the same width all the way along, so the further away you are, the more precisely they must look: right next
+      to them, anywhere in their view will do; far off, they must aim almost exactly at you. Only the blind spot behind them
+      (${Math.round((BLIND_SPOT_ANGLE * 180) / Math.PI)}°) never sees you, however close. Nobody spots you from further than ${SPOT_RANGE} m.
       Players with more Sight have slightly wider bands.</p>
       ${sneakTimeline()}
       <p>While someone looks at you, you slowly fade in on their screen, so they can tell someone is there. Once spotted, you stay
@@ -449,7 +451,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
       <ul>
         <li>Keep still: after a moment you lie flat, and your band shrinks to ${SNEAK_WIDTH_STILL} m. Next to a tree it is
         ${SNEAK_WIDTH_TREE} m, and inside a bush ${SNEAK_WIDTH_BUSH} m.</li>
-        <li>Stay out of the way someone is looking: just behind them, you are never seen.</li>
+        <li>Stay out of the way someone is looking: in the blind spot behind them, you are never seen.</li>
         <li>The status line tells you when someone is looking right at you, and when you have been spotted.</li>
         <li>Devils remember where they last saw or heard you and come looking. They stop and stare at the bushes and trees
         around that spot, starting in the direction you were going.</li>
