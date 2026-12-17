@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { inViewCone, ViewConePass } from './viewCone';
 import { CSS2DObject, CSS2DRenderer } from 'three/examples/jsm/renderers/CSS2DRenderer.js';
 import { Rng, Vec2, angleDiff, dist, heading, nearCopy, sub, wrapDelta } from '../sim/math';
 import {
@@ -369,6 +370,8 @@ interface FlowerView {
 export class WorldView {
   readonly renderer: THREE.WebGLRenderer;
   readonly labels: CSS2DRenderer;
+  /** Behind you, draws only the fixed world, like a ghost: you cannot see who or what moves there. */
+  private readonly viewCone: ViewConePass;
   readonly scene = new THREE.Scene();
   readonly camera = new THREE.PerspectiveCamera(60, 1, 0.1, 600);
   cameraYaw = Math.PI;
@@ -423,6 +426,7 @@ export class WorldView {
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     container.appendChild(this.renderer.domElement);
+    this.viewCone = new ViewConePass(this.renderer);
     this.labels = new CSS2DRenderer();
     this.labels.domElement.className = 'labels';
     container.appendChild(this.labels.domElement);
@@ -447,6 +451,7 @@ export class WorldView {
     const w = window.innerWidth;
     const h = window.innerHeight;
     this.renderer.setSize(w, h);
+    this.viewCone.setSize(w, h);
     this.labels.setSize(w, h);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
@@ -1621,22 +1626,36 @@ export class WorldView {
     if (lookUp > 0) this.camera.rotateX(lookUp);
     this.placeCrosshair();
 
-    // Name tags do not show through tree crowns and boulders, so they cannot give away who is hiding behind one.
+    // Name tags do not show through tree crowns and boulders, so they cannot give away who is hiding behind one,
+    // nor from the blind spot behind you.
     const tag = new THREE.Vector3();
     for (const p of sim.players) {
       if (p === me) continue;
       const pv = this.players.get(p.id);
       if (!pv?.labelObj.visible) continue;
       pv.labelObj.getWorldPosition(tag);
-      if (this.blocked(this.camera.position, tag)) pv.labelObj.visible = false;
+      if (!inViewCone(target, this.cameraYaw, tag.x, tag.z) || this.blocked(this.camera.position, tag)) pv.labelObj.visible = false;
     }
 
     // Shadows follow the player.
     this.sun.position.set(target.x + 30, target.y + 50, target.z + 20);
     this.sun.target.position.copy(target);
 
-    this.renderer.render(this.scene, this.camera);
+    this.viewCone.render(this.scene, this.camera, target, this.cameraYaw, this.movers());
     this.labels.render(this.scene, this.camera);
+  }
+
+  /** Everything that moves (players, pigeons, arrows, balls, effects): not drawn in the blind spot behind you. */
+  private movers(): THREE.Object3D[] {
+    const out: THREE.Object3D[] = [];
+    // Your own character always shows, also the part of it over the blind spot.
+    for (const [id, pv] of this.players) if (id !== this.viewer.id) out.push(pv.root);
+    for (const pv of this.pigeonViews.values()) out.push(pv.root);
+    out.push(...this.arrowViews);
+    for (const b of this.ballViews) out.push(b.ball, b.shadow);
+    for (const p of this.particles) out.push(p.mesh);
+    for (const r of this.rings) out.push(r.mesh);
+    return out;
   }
 
   /** Whether a tree crown or boulder stands between two points, using the copy of each nearest the first point. */
