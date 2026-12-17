@@ -94,6 +94,83 @@ const rankRow = (what: string, f: (s: Skills) => number, unit: string, round = r
   `<tr><td>${what}</td>${[0, 4, MAX_RANK].map((r) => `<td>${round(f(at(r)))} ${unit}</td>`).join('')}</tr>`;
 const dot = (kind: string) => `<span class="mc ${kind}"></span>`;
 
+const degrees = (rad: number) => {
+  const d = (rad * 180) / Math.PI;
+  return d >= 10 ? Math.round(d).toString() : r1(d);
+};
+
+/** The four ways of hiding, widest band first, with their colours in the pictures. */
+const SNEAK_BANDS = [
+  { label: 'Moving', width: SNEAK_WIDTH_MOVING, color: '#f2c14e' },
+  { label: 'Lying still', width: SNEAK_WIDTH_STILL, color: '#9bc46a' },
+  { label: 'By a tree', width: SNEAK_WIDTH_TREE, color: '#5e9a48' },
+  { label: 'In a bush', width: SNEAK_WIDTH_BUSH, color: '#2f6b35' },
+];
+
+/** Seen from above: the watcher, the middle of its view, and the band for each way of hiding. */
+function sneakBands(): string {
+  const m = 24; // pixels per meter
+  const x0 = 46;
+  const y0 = 120;
+  const len = 24; // meters shown
+  const x = (d: number) => x0 + d * m;
+  const bands = SNEAK_BANDS.map(
+    (b) => `<rect x="${x0}" y="${y0 - b.width * m}" width="${len * m}" height="${2 * b.width * m}" fill="${b.color}" opacity="0.55"/>`,
+  ).join('');
+  const ticks = [5, 10, 15, 20]
+    .map((d) => `<line x1="${x(d)}" y1="${y0 + 66}" x2="${x(d)}" y2="${y0 + 72}" stroke="#776"/><text x="${x(d)}" y="${y0 + 86}" text-anchor="middle">${d} m</text>`)
+    .join('');
+  // A sneaker lying still, inside its band far off (found), and one moving, outside its band close by (not found).
+  const found = { d: 18, off: SNEAK_WIDTH_STILL * 0.5 };
+  const missed = { d: 7.5, off: SNEAK_WIDTH_MOVING + 0.4 };
+  // The angle of the widest band, near and far.
+  const ray = (d: number) => `<line x1="${x0}" y1="${y0}" x2="${x(d)}" y2="${y0 - SNEAK_WIDTH_MOVING * m}" stroke="#555" stroke-dasharray="3 3"/>`;
+  const legend = SNEAK_BANDS.map(
+    (b, i) => `<rect x="${x0 + i * 132}" y="8" width="12" height="12" fill="${b.color}" opacity="0.8"/><text x="${x0 + i * 132 + 17}" y="18">${b.label}: ${b.width} m</text>`,
+  ).join('');
+  return `<svg class="manual-figure" viewBox="0 0 640 220" role="img" aria-label="The band along the middle of someone's view, for each way of hiding">
+    ${legend}
+    ${bands}
+    <line x1="${x0}" y1="${y0}" x2="${x(len)}" y2="${y0}" stroke="#333" stroke-width="1.5"/>
+    <text x="${x(len) - 2}" y="${y0 - 4}" text-anchor="end" font-style="italic">middle of their view</text>
+    ${ray(3)}${ray(20)}
+    <text x="${x(3) + 4}" y="${y0 - SNEAK_WIDTH_MOVING * m - 4}">±${degrees(Math.atan(SNEAK_WIDTH_MOVING / 3))}° at 3 m</text>
+    <text x="${x(20) - 4}" y="${y0 - SNEAK_WIDTH_MOVING * m - 4}" text-anchor="end">±${degrees(Math.atan(SNEAK_WIDTH_MOVING / 20))}° at 20 m</text>
+    <circle cx="${x0}" cy="${y0}" r="9" fill="#b43c78"/><polygon points="${x0 + 9},${y0 - 5} ${x0 + 17},${y0} ${x0 + 9},${y0 + 5}" fill="#b43c78"/>
+    <text x="${x0}" y="${y0 + 26}" text-anchor="middle">watcher</text>
+    <circle cx="${x(found.d)}" cy="${y0 - found.off * m}" r="6" fill="#fff" stroke="#b43c78" stroke-width="2.5"/>
+    <text x="${x(found.d)}" y="${y0 + 58}" text-anchor="middle">lying still, inside its band: found</text>
+    <line x1="${x(found.d)}" y1="${y0 - found.off * m + 7}" x2="${x(found.d)}" y2="${y0 + 46}" stroke="#b43c78" stroke-dasharray="2 2"/>
+    <circle cx="${x(missed.d)}" cy="${y0 + missed.off * m}" r="6" fill="#fff" stroke="#999" stroke-width="2.5" stroke-dasharray="3 2"/>
+    <text x="${x(missed.d) + 10}" y="${y0 + missed.off * m + 4}">moving, but outside: not found</text>
+    ${ticks}
+  </svg>`;
+}
+
+/** What the watcher sees of a sneaker over time, while looking at them and after looking away. */
+function sneakTimeline(): string {
+  const s = 70; // pixels per second
+  const x0 = 20;
+  const look = SPOT_SECONDS + 2; // keeps looking a while after spotting
+  const xSpot = x0 + SPOT_SECONDS * s;
+  const xAway = x0 + look * s;
+  const xGone = xAway + SPOT_GRACE * s;
+  return `<svg class="manual-figure" viewBox="0 0 640 96" role="img" aria-label="Fading in while looked at, spotted after ${SPOT_SECONDS} seconds">
+    <defs><linearGradient id="fade-in" x1="0" x2="1"><stop offset="0" stop-color="#b43c78" stop-opacity="0"/><stop offset="1" stop-color="#b43c78" stop-opacity="0.45"/></linearGradient></defs>
+    <rect x="${x0}" y="24" width="${xSpot - x0}" height="22" fill="url(#fade-in)" stroke="#b43c78"/>
+    <rect x="${xSpot}" y="24" width="${xGone - xSpot}" height="22" fill="#b43c78" opacity="0.8"/>
+    <text x="${(x0 + xSpot) / 2}" y="16" text-anchor="middle">looking: fades in</text>
+    <text x="${(xSpot + xAway) / 2}" y="16" text-anchor="middle">spotted</text>
+    <text x="${(xAway + xGone) / 2}" y="16" text-anchor="middle">${SPOT_GRACE} s more</text>
+    <line x1="${xSpot}" y1="20" x2="${xSpot}" y2="62" stroke="#333"/>
+    <line x1="${xAway}" y1="20" x2="${xAway}" y2="62" stroke="#333" stroke-dasharray="3 3"/>
+    <text x="${x0}" y="78">starts looking</text>
+    <text x="${xSpot}" y="78" text-anchor="middle">${SPOT_SECONDS} s</text>
+    <text x="${xAway}" y="78" text-anchor="middle">looks away</text>
+    <text x="${xGone + 6}" y="40">gone</text>
+  </svg>`;
+}
+
 export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[] = [
   {
     id: 'basics',
@@ -328,19 +405,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>Avengers wear a red headband.</li>
       </ul>
       <h4>Sneaking: hide from devils</h4>
-      <ul>
-        <li>Press <kbd>C</kbd> to sneak. You move at ${pct(SNEAK_SPEED)} of walking speed, look see-through, and are not on anyone's map.</li>
-        <li>Others only see you by <b>looking right at you</b>: once you have been near the middle of their view for
-        ${SPOT_SECONDS} s in a row, they spot you, and they lose you ${SPOT_GRACE} s after looking away. A quick look around finds nobody.</li>
-        <li>"Near the middle" is how far you are off their line of sight: within ${SNEAK_WIDTH_MOVING} m while you move, so the further
-        away they are, the more precisely they must look. Stand still and that drops to ${SNEAK_WIDTH_STILL} m, next to a tree to
-        ${SNEAK_WIDTH_TREE} m, and inside a bush to ${SNEAK_WIDTH_BUSH} m. Players with more Sight need to be a little less precise.
-        Nobody spots you from further than ${SPOT_RANGE} m.</li>
-        <li>Someone who sees you when you start sneaking keeps seeing you while they keep looking at you.</li>
-        <li>Attacking gives you away. <kbd>C</kbd> again, or sprinting, stops sneaking.</li>
-        <li>Devils remember where they last saw or heard you and come looking. They check the bushes and trees around that
-        spot, starting in the direction you were going.</li>
-      </ul>
+      <p>Press <kbd>C</kbd> to sneak, and you are only seen by whoever keeps looking right at you. See <i>Sneaking</i>.</p>
       <h4>${dot('revive')}Ghosts and revival</h4>
       <ul>
         <li>Anyone hit by a blade or an arrow becomes a <b>ghost</b> where they fell, and loses their quest. You keep
@@ -350,6 +415,46 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>Or, if someone killed you, take revenge at a devil totem (see <i>Revenge</i>).</li>
         <li>After reviving you cannot be hit for ${REVIVE_SAFE_SECONDS} s.</li>
       </ul>`,
+  },
+  {
+    id: 'sneaking',
+    title: 'Sneaking',
+    html: () => `
+      <p>Press <kbd>C</kbd> to sneak. You move at ${pct(SNEAK_SPEED)} of walking speed, look see-through, and are not on anyone's
+      map. <kbd>C</kbd> again, or sprinting, stops sneaking. Attacking gives you away.</p>
+      <h4>Being spotted</h4>
+      <p>Others only see you by <b>looking right at you</b>. Picture a band along the middle of their view, as wide as how well you
+      hide. Once you have been inside it for ${SPOT_SECONDS} s in a row, they spot you. A quick look around finds nobody, and if you
+      leave the band before then, the count starts over.</p>
+      ${sneakBands()}
+      <p>The band is the same width all the way along, so the further away you are, the more precisely they must look: close by, a
+      glance in your direction will do; far off, they must aim almost exactly at you. Nobody spots you from further than ${SPOT_RANGE} m.
+      Players with more Sight have slightly wider bands.</p>
+      ${sneakTimeline()}
+      <p>While someone looks at you, you slowly fade in on their screen, so they can tell someone is there. Once spotted, you stay
+      in sight while they keep looking, and for ${SPOT_GRACE} s after they look away. Someone who sees you when you start sneaking
+      keeps seeing you while they keep looking at you.</p>
+      <h4>How precisely they must look</h4>
+      <p>How far off the middle of their view you can be, and still be found (for an average Sight):</p>
+      <table class="ranks-table">
+        <tr><th></th>${SNEAK_BANDS.map((b) => `<th>${b.label}</th>`).join('')}</tr>
+        ${[2, 5, 10, 20, 40]
+          .map(
+            (d) =>
+              `<tr><td>${d} m away</td>${SNEAK_BANDS.map((b) => `<td>±${degrees(Math.atan(b.width / d))}°</td>`).join('')}</tr>`,
+          )
+          .join('')}
+      </table>
+      <h4>Tips</h4>
+      <ul>
+        <li>Keep still: after a moment you lie flat, and your band shrinks to ${SNEAK_WIDTH_STILL} m. Next to a tree it is
+        ${SNEAK_WIDTH_TREE} m, and inside a bush ${SNEAK_WIDTH_BUSH} m.</li>
+        <li>Stay out of the way someone is looking: just behind them, you are never seen.</li>
+        <li>The status line tells you when someone is looking right at you, and when you have been spotted.</li>
+        <li>Devils remember where they last saw or heard you and come looking. They stop and stare at the bushes and trees
+        around that spot, starting in the direction you were going.</li>
+      </ul>
+    `,
   },
   {
     id: 'shacks',
