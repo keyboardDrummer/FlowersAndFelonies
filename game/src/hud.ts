@@ -549,9 +549,7 @@ export class Hud {
       const threat = sim.players.find(
         (o) => o !== me && !o.ghost && weaponSpec(o.item) && dist(o.pos, me.pos) < 18 && sim.canSeePlayer(me, o),
       );
-      if (!me.item && !me.ghost && !me.quest)
-        prompt = `<span class="warn">You have no weapon: buy one at a <span class="shack">weapon shack</span>${this.nearestShackText()}</span>`;
-      else if (threat) prompt = `<span class="warn">Careful: ${escapeHtml(threat.name)} has ${weaponWithArticle(threat.item as Weapon)} nearby</span>`;
+      if (threat) prompt = `<span class="warn">Careful: ${escapeHtml(threat.name)} has ${weaponWithArticle(threat.item as Weapon)} nearby</span>`;
       else if (
         sim.hunts.some((h) => !h.game && dist(me.pos, h.arena.center) < CLAIM_RANGE + 4) ||
         sim.ranges.some((r) => dist(me.pos, r.arena.center) < CLAIM_RANGE + 4)
