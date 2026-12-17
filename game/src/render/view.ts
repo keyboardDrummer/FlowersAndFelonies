@@ -242,8 +242,10 @@ export const SHOOT_COLORS = { free: 0x6ab7ff, running: 0xff9f40, resting: 0x9999
  */
 export const AIM_LEVEL_PITCH = 0.42;
 export const aimElevation = (cameraPitch: number) => Math.max(-0.25, Math.min(1.35, AIM_LEVEL_PITCH - cameraPitch));
-/** The lowest the camera goes: below this it stays put and tilts up instead, so it never digs into the ground. */
-const CAMERA_LOW_PITCH = 0.1;
+/** The highest pitch: looking almost straight down at your feet. */
+export const MAX_CAMERA_PITCH = AIM_LEVEL_PITCH + 1.4;
+/** How far in front of the head's centre the eyes sit, so looking down does not show the inside of the head. */
+const EYE_FORWARD = 0.42;
 
 const PIGEON_LOOK = {
   body: new THREE.SphereGeometry(0.17, 12, 10),
@@ -373,7 +375,6 @@ export class WorldView {
   readonly camera = new THREE.PerspectiveCamera(60, 1, 0.1, 600);
   cameraYaw = Math.PI;
   cameraPitch = 0.42;
-  cameraDistance = 9;
 
   private players = new Map<number, PlayerView>();
   private flowers = new Map<number, FlowerView>();
@@ -1235,7 +1236,9 @@ export class WorldView {
         pv.labelObj.visible = false;
         continue;
       }
-      pv.labelObj.visible = p === me || dView < 45;
+      // First person: your own head would fill the view, and your own name tag would float in front of it.
+      pv.head.visible = p !== me;
+      pv.labelObj.visible = p !== me && dView < 45;
       const shadows = dView < 30;
       if (shadows !== pv.shadows) {
         pv.shadows = shadows;
@@ -1584,41 +1587,14 @@ export class WorldView {
       g.rotation.set(-Math.atan2(a.vy, a.speed ?? ARROW_SPEED), Math.atan2(a.dir.x, a.dir.z), 0, 'YXZ');
     });
 
-    // Third-person camera.
+    // First-person camera, at the eyes: it follows the head, so it bobs when walking and goes low when sneaking or lying flat.
     const target = new THREE.Vector3(me.pos.x, w.groundAt(me.pos) + 1.4, me.pos.z);
-    // Below a low pitch the camera stops sinking and tilts up instead, so you can look
-    // (and aim) up into the trees without the camera ending up in the ground.
-    const posPitch = Math.max(CAMERA_LOW_PITCH, this.cameraPitch);
-    const lookUp = posPitch - this.cameraPitch;
-    const offset = new THREE.Vector3(
-      -Math.sin(this.cameraYaw) * Math.cos(posPitch),
-      Math.sin(posPitch),
-      -Math.cos(this.cameraYaw) * Math.cos(posPitch),
-    ).multiplyScalar(this.cameraDistance * (1 - 0.35 * Math.min(1, lookUp)));
-    // Pull the camera in when a tree crown or boulder is between it and the player.
-    const L = offset.length();
-    const dir = offset.clone().normalize();
-    let t = 1;
-    for (const { c, r } of this.occluders) {
-      // Tree crowns and boulders are stored once: use the copy nearest the player.
-      const ox = wrapDelta(c.x - target.x);
-      const oz = wrapDelta(c.z - target.z);
-      if (Math.abs(ox) > L + r || Math.abs(oz) > L + r) continue;
-      const oc = new THREE.Vector3(-ox, target.y - c.y, -oz);
-      const b = oc.dot(dir);
-      const cc = oc.lengthSq() - r * r;
-      if (cc < 0) continue; // the player is inside it
-      const disc = b * b - cc;
-      if (disc < 0) continue;
-      const hit = -b - Math.sqrt(disc);
-      if (hit > 0 && hit < L * t) t = Math.max(0.25, (hit - 0.3) / L);
-    }
-    this.camera.position.copy(target).add(offset.multiplyScalar(t));
-    // Never below the hills.
-    const camGround = w.terrainAt(this.camera.position.x, this.camera.position.z) + 0.6;
-    if (this.camera.position.y < camGround) this.camera.position.y = camGround;
-    this.camera.lookAt(target);
-    if (lookUp > 0) this.camera.rotateX(lookUp);
+    const eye = this.eyePosition(me) ?? target.clone();
+    eye.x += Math.sin(this.cameraYaw) * EYE_FORWARD;
+    eye.z += Math.cos(this.cameraYaw) * EYE_FORWARD;
+    const lookEl = Math.max(-1.4, Math.min(1.4, AIM_LEVEL_PITCH - this.cameraPitch));
+    this.camera.position.copy(eye);
+    this.camera.rotation.set(lookEl, this.cameraYaw + Math.PI, 0, 'YXZ');
     this.placeCrosshair();
 
     // Name tags do not show through tree crowns and boulders, so they cannot give away who is hiding behind one.
@@ -1637,6 +1613,12 @@ export class WorldView {
 
     this.renderer.render(this.scene, this.camera);
     this.labels.render(this.scene, this.camera);
+  }
+
+  /** Where the viewer's head is this frame (getWorldPosition brings its matrices up to date), or null before the model exists. */
+  private eyePosition(me: Player): THREE.Vector3 | null {
+    const pv = this.players.get(me.id);
+    return pv?.root.visible ? pv.head.getWorldPosition(new THREE.Vector3()) : null;
   }
 
   /** Whether a tree crown or boulder stands between two points, using the copy of each nearest the first point. */

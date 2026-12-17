@@ -86,7 +86,7 @@ PeerJS relays connections through its public TURN servers when two browsers cann
 | Key | Action |
 | --- | --- |
 | WASD | Move (arrow keys also turn the camera) |
-| Mouse | Look around: click to lock the mouse, or drag. Wheel zooms |
+| Mouse | Look around, through your own eyes: click to lock the mouse, or drag |
 | Shift | Sprint (Running skill), costs stamina |
 | Space | Jump, about a meter high; costs a little stamina. On a keep-up field, the only way to touch a ball |
 | E (hold) | Start a hunt or shoot at its totem, or borrow a catapult there; get a ball at a keep-up post; take a totem's quest; revive as a ghost (or take revenge at a devil totem); pick a flower; open or close a weapon shack, or a shop as a ghost |
