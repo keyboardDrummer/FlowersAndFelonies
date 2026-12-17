@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { inViewCone, ViewConePass } from './viewCone';
 import { CSS2DObject, CSS2DRenderer } from 'three/examples/jsm/renderers/CSS2DRenderer.js';
 import { Rng, Vec2, angleDiff, dist, heading, nearCopy, sub, wrapDelta } from '../sim/math';
 import {
@@ -76,6 +77,10 @@ interface PlayerView {
   labelHtml: string;
   /** How far into the sneaking creep (0..1) and lying flat (0..1) the drawn pose is. */
   creep: number;
+  /** The two shoes: a crouched pose is lifted so they stay on the ground. */
+  shoes: THREE.Mesh[];
+  /** Drawn see-through, while sneaking. */
+  seeThrough: boolean;
   prone: number;
   /** Drawn heading and speed, eased toward the simulated ones. */
   yaw: number;
@@ -182,6 +187,22 @@ const TOTEM_LOOK: Record<TotemKind, { stone: number; glow: number; label: string
   survival: { stone: 0x5a4a3a, glow: 0xff8a1f, label: 'Survival totem' },
 };
 
+/** How much of a sneaking player shows. */
+const SNEAK_OPACITY = 0.45;
+const SEE_THROUGH = new WeakMap<THREE.Material, THREE.Material>();
+/** A shared see-through copy of a material, which remembers the solid one in userData.solid. */
+function seeThroughMat(m: THREE.Material): THREE.Material {
+  let c = SEE_THROUGH.get(m);
+  if (!c) {
+    c = m.clone();
+    c.transparent = true;
+    c.opacity = m.opacity * SNEAK_OPACITY;
+    c.userData.solid = m;
+    SEE_THROUGH.set(m, c);
+  }
+  return c;
+}
+const FOOT_MATRIX = new THREE.Matrix4();
 const GHOST_MAT = new THREE.MeshBasicMaterial({ color: 0xdff6ff, transparent: true, opacity: 0.6, depthWrite: false });
 const PARTICLE_GEO = new THREE.BoxGeometry(0.09, 0.09, 0.02);
 const FOUND_RING_GEO = new THREE.RingGeometry(0.85, 1, 48);
@@ -349,6 +370,8 @@ interface FlowerView {
 export class WorldView {
   readonly renderer: THREE.WebGLRenderer;
   readonly labels: CSS2DRenderer;
+  /** Behind you, draws only the fixed world, like a ghost: you cannot see who or what moves there. */
+  private readonly viewCone: ViewConePass;
   readonly scene = new THREE.Scene();
   readonly camera = new THREE.PerspectiveCamera(60, 1, 0.1, 600);
   cameraYaw = Math.PI;
@@ -403,6 +426,7 @@ export class WorldView {
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     container.appendChild(this.renderer.domElement);
+    this.viewCone = new ViewConePass(this.renderer);
     this.labels = new CSS2DRenderer();
     this.labels.domElement.className = 'labels';
     container.appendChild(this.labels.domElement);
@@ -427,6 +451,7 @@ export class WorldView {
     const w = window.innerWidth;
     const h = window.innerHeight;
     this.renderer.setSize(w, h);
+    this.viewCone.setSize(w, h);
     this.labels.setSize(w, h);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
@@ -956,6 +981,7 @@ export class WorldView {
     };
 
     // Stubby legs, pivoting at the hips.
+    const shoes: THREE.Mesh[] = [];
     const leg = (side: number) => {
       const g = new THREE.Group();
       g.position.set(0.12 * side, 0.36, 0);
@@ -963,6 +989,7 @@ export class WorldView {
       const shoe = mesh(CHAR_GEO.shoe, shoeMat, 0, -0.3, 0.04);
       shoe.scale.set(1, 0.7, 1.35);
       g.add(shoe);
+      shoes.push(shoe);
       return g;
     };
     const legL = leg(1);
@@ -1134,7 +1161,7 @@ export class WorldView {
     beacon.visible = false;
     root.add(beacon);
     this.scene.add(root);
-    pv = { root, body, head, armL, armR, legL, legR, label, pickBar, bob: 0, blink: 2 + rng.next() * 3, eyes, gear, catapult, horns, halo, band: duelBand, flame, beacon, ghost: false, follow: 0, wasSwinging: false, swingStep: 0, trail, nocked, labelObj: obj, labelHtml: '', shadows: true, yaw: p.facing, speed: 0, creep: 0, prone: 0, sprout, outfitKey: '', outfit: [], flappers: [], tail, wings, worn: {}, haloY: 0.62 };
+    pv = { root, body, head, armL, armR, legL, legR, label, pickBar, bob: 0, blink: 2 + rng.next() * 3, eyes, gear, catapult, horns, halo, band: duelBand, flame, beacon, ghost: false, follow: 0, wasSwinging: false, swingStep: 0, trail, nocked, labelObj: obj, labelHtml: '', shadows: true, yaw: p.facing, speed: 0, creep: 0, prone: 0, shoes, seeThrough: false, sprout, outfitKey: '', outfit: [], flappers: [], tail, wings, worn: {}, haloY: 0.62 };
     this.players.set(p.id, pv);
     return pv;
   }
@@ -1273,11 +1300,20 @@ export class WorldView {
       this.dress(pv, p.outfit);
       this.poseGear(p, pv, dt);
       for (const f of pv.flappers) f.obj.rotation.y = f.side * (0.35 + Math.sin(time * (p.ghost ? 3 : 2 + speed)) * 0.3);
+      // A sneaking player is drawn see-through. Put the solid look back before a ghost
+      // takes over the materials, so the ghost keeps the solid ones to return to.
+      const seeThrough = p.sneaking && !p.ghost;
+      if (!seeThrough && pv.seeThrough) this.setSeeThrough(pv, false);
       if (p.ghost !== pv.ghost) this.setGhost(pv, p.ghost);
+      if (seeThrough) this.setSeeThrough(pv, true);
       if (p.ghost) {
         // Ghosts float.
         pv.body.position.y = 0.35 + Math.sin(time * 2.5 + p.id) * 0.12;
         pv.legL.rotation.x = pv.legR.rotation.x = 0.3;
+      } else {
+        // The legs hang from the body, so crouching low and leaning forward (sneaking,
+        // picking a flower) pushed the feet into the ground: lift the body until they rest on it.
+        pv.body.position.y += this.footLift(pv);
       }
       pv.head.rotation.z = Math.sin(pv.bob * 0.8) * 0.06 * moving + idle;
       pv.head.rotation.x = mix(picking ? 0.3 : 0, -0.55, -1.15);
@@ -1590,22 +1626,36 @@ export class WorldView {
     if (lookUp > 0) this.camera.rotateX(lookUp);
     this.placeCrosshair();
 
-    // Name tags do not show through tree crowns and boulders, so they cannot give away who is hiding behind one.
+    // Name tags do not show through tree crowns and boulders, so they cannot give away who is hiding behind one,
+    // nor from the blind spot behind you.
     const tag = new THREE.Vector3();
     for (const p of sim.players) {
       if (p === me) continue;
       const pv = this.players.get(p.id);
       if (!pv?.labelObj.visible) continue;
       pv.labelObj.getWorldPosition(tag);
-      if (this.blocked(this.camera.position, tag)) pv.labelObj.visible = false;
+      if (!inViewCone(target, this.cameraYaw, tag.x, tag.z) || this.blocked(this.camera.position, tag)) pv.labelObj.visible = false;
     }
 
     // Shadows follow the player.
     this.sun.position.set(target.x + 30, target.y + 50, target.z + 20);
     this.sun.target.position.copy(target);
 
-    this.renderer.render(this.scene, this.camera);
+    this.viewCone.render(this.scene, this.camera, target, this.cameraYaw, this.movers());
     this.labels.render(this.scene, this.camera);
+  }
+
+  /** Everything that moves (players, pigeons, arrows, balls, effects): not drawn in the blind spot behind you. */
+  private movers(): THREE.Object3D[] {
+    const out: THREE.Object3D[] = [];
+    // Your own character always shows, also the part of it over the blind spot.
+    for (const [id, pv] of this.players) if (id !== this.viewer.id) out.push(pv.root);
+    for (const pv of this.pigeonViews.values()) out.push(pv.root);
+    out.push(...this.arrowViews);
+    for (const b of this.ballViews) out.push(b.ball, b.shadow);
+    for (const p of this.particles) out.push(p.mesh);
+    for (const r of this.rings) out.push(r.mesh);
+    return out;
   }
 
   /** Whether a tree crown or boulder stands between two points, using the copy of each nearest the first point. */
@@ -2059,6 +2109,33 @@ export class WorldView {
     sv = { group, sign, display, showing: 0, shownAt: 0 };
     this.shopViews.set(id, sv);
     return sv;
+  }
+
+  /** How far the body must go up for the lowest shoe to rest on the ground. */
+  private footLift(pv: PlayerView): number {
+    pv.body.updateMatrix();
+    let lowest = Infinity;
+    for (const shoe of pv.shoes) {
+      const leg = shoe.parent!;
+      leg.updateMatrix();
+      shoe.updateMatrix();
+      const m = FOOT_MATRIX.multiplyMatrices(pv.body.matrix, leg.matrix).multiply(shoe.matrix).elements;
+      // The shoe is a scaled sphere: its lowest point is the centre less its reach along y.
+      const reach = CHAR_GEO.shoe.parameters.radius * Math.hypot(m[1], m[5], m[9]);
+      lowest = Math.min(lowest, m[13] - reach);
+    }
+    return Math.max(0, -lowest);
+  }
+
+  /** Swap the character's materials for see-through copies, or back. */
+  private setSeeThrough(pv: PlayerView, on: boolean) {
+    pv.seeThrough = on;
+    pv.body.traverse((o) => {
+      if (!(o instanceof THREE.Mesh) || o === pv.trail || Array.isArray(o.material)) return;
+      const solid = o.material.userData.solid as THREE.Material | undefined;
+      if (on && !solid && o.material !== GHOST_MAT) o.material = seeThroughMat(o.material);
+      else if (!on && solid) o.material = solid;
+    });
   }
 
   private setGhost(pv: PlayerView, ghost: boolean) {
