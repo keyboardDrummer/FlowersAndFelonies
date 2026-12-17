@@ -171,6 +171,8 @@ export const DUEL_COMPASS_SECONDS = 3;
 /** The devil finding ritual: keep still this long, and a compass points to the nearest devil for a while. */
 export const DEVIL_RITUAL_SECONDS = 3;
 export const DEVIL_COMPASS_SECONDS = 10;
+/** Anyone but a devil is warned when a living devil is this close (seen or not). */
+export const DEVIL_WARN_RANGE = 35;
 /** A duel lasts this long; when it runs out nobody wins. */
 export const DUEL_SECONDS = 600;
 /**
@@ -2079,6 +2081,13 @@ export class Sim {
     const id = p.devilSense?.id;
     const q = id == null ? undefined : this.player(id);
     return q && !q.ghost && q.quest?.kind === 'devil' ? q : undefined;
+  }
+
+  /** Whether p (alive, not a devil) should be warned of a devil close by: the nearest one within range, if any. */
+  devilNear(p: Player): Player | undefined {
+    if (p.ghost || p.quest?.kind === 'devil') return undefined;
+    const q = this.nearestDevil(p);
+    return q && dist(p.pos, q.pos) <= DEVIL_WARN_RANGE ? q : undefined;
   }
 
   /** The nearest living devil to p, other than p. */

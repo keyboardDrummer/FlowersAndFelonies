@@ -15,6 +15,7 @@ import {
   COMPASS_RITUAL_SECONDS,
   DEVIL_COMPASS_SECONDS,
   DEVIL_RITUAL_SECONDS,
+  DEVIL_WARN_RANGE,
   DUEL_COMPASS_SECONDS,
   DUEL_RITUAL_SECONDS,
   DUEL_SECONDS,
@@ -280,7 +281,8 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         Empty-handed, the totem gives you a shield.</p>
       <p>No devil in sight? The <b>devil finding ritual</b> (<kbd>B</kbd>, then the last number, ${SENSE_COST.devil} Sixth sense): keep still for
         ${DEVIL_RITUAL_SECONDS} s, and a compass points to the nearest devil for ${DEVIL_COMPASS_SECONDS} s. Anyone can perform it, on a quest or not.
-        Disarming a devil is a good deed and is celebrated; disarming anyone else is not.</p>
+        Disarming a devil is a good deed and is celebrated; disarming anyone else is not.
+        Unless you are a devil yourself, a warning (and a gasp) tells you when a devil is within ${DEVIL_WARN_RANGE} m, even one you cannot see.</p>
       <h4>${dot('survival')}Survival: stay alive together</h4>
       <p>Hold <kbd>E</kbd> at an orange survival totem to call for a survival. Everyone sees the ring around the totem, and the call is
       heard some way off. When ${SURVIVAL_GATHER_SECONDS} s are up, everyone alive within ${SURVIVAL_RANGE} m of the totem who has no quest is in the group.</p>

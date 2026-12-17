@@ -11,6 +11,7 @@ import {
   PRESTIGE_PER_PIGEON,
   DEVIL_COMPASS_SECONDS,
   DEVIL_RITUAL_SECONDS,
+  DEVIL_WARN_RANGE,
   DUEL_STAKE,
   RitualKind,
   PRESTIGE_PER_DEVIL,
@@ -672,9 +673,13 @@ export class Hud {
       const names = fresh.map((q) => `<b>${escapeHtml(q.name)}</b>`).join(' and ');
       this.pop(`⚠ ${names} swore revenge on you!`, 'threat');
     }
-    const html = avengers
-      .map((q) => `⚠ <b>${escapeHtml(q.name)}</b> is out for revenge on you · ${fmt(q.quest!.until - sim.time)} · they get +${REVENGE_REWARD} if they kill you`)
-      .join('<br>');
+    const lines = avengers.map(
+      (q) => `⚠ <b>${escapeHtml(q.name)}</b> is out for revenge on you · ${fmt(q.quest!.until - sim.time)} · they get +${REVENGE_REWARD} if they kill you`,
+    );
+    // A devil close by, seen or not: you learn that one is near, not where (B → Find a devil shows the way).
+    if (sim.devilNear(this.me))
+      lines.push(`⚠ <span class="devil">A devil is nearby</span> (within ${DEVIL_WARN_RANGE} m) · <kbd>B</kbd> → Find a devil shows the way`);
+    const html = lines.join('<br>');
     if (html !== this.threatHtml) {
       this.threatHtml = html;
       this.threat.innerHTML = html;

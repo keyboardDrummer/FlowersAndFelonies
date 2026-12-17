@@ -362,6 +362,7 @@ function run(
   const close = (at: { x: number; z: number } | undefined, r: number) =>
     !!at && dist(at, me.pos) < r;
   let lastSenseUntil = -1;
+  let devilWasNear = false;
   let lastSeekUntil = -1;
   let soundHtml = '';
   const sounds = () => {
@@ -398,6 +399,10 @@ function run(
         : null;
       if (sfx) music.play(sfx);
     }
+    // A devil comes close: a gasp, once, with the warning line.
+    const devilNear = !!sim.devilNear(me);
+    if (devilNear && !devilWasNear) music.play('gasp');
+    devilWasNear = devilNear;
     if (me.sense && me.sense.until !== lastSenseUntil) music.play('sense');
     lastSenseUntil = me.sense ? me.sense.until : -1;
     if (me.seek && me.seek.until !== lastSeekUntil) music.play('seek');

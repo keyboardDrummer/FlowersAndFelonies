@@ -8,6 +8,7 @@ import {
   COMPASS_RITUAL_SECONDS,
   DEVIL_COMPASS_SECONDS,
   DEVIL_RITUAL_SECONDS,
+  DEVIL_WARN_RANGE,
   DUEL_COMPASS_SECONDS,
   DUEL_RITUAL_SECONDS,
   DUEL_SECONDS,
@@ -384,6 +385,21 @@ describe('duels between bots', () => {
       wait(sim, DEVIL_COMPASS_SECONDS);
       expect(sim.sensedDevil(a)).toBeUndefined();
       expect(a.devilSense).toBeNull();
+    });
+
+    it('warns anyone but a devil when a devil is close', () => {
+      const { sim, a, b, c } = setup();
+      b.quest = { kind: 'devil', until: sim.time + 600, count: 0 };
+      b.pos = add(a.pos, v(0, DEVIL_WARN_RANGE + 5));
+      expect(sim.devilNear(a)).toBeUndefined();
+      b.pos = add(a.pos, v(0, DEVIL_WARN_RANGE - 5));
+      expect(sim.devilNear(a)).toBe(b);
+      // A devil is not warned of another devil, nor is a ghost.
+      c.quest = { kind: 'devil', until: sim.time + 600, count: 0 };
+      c.pos = add(b.pos, v(1, 0));
+      expect(sim.devilNear(c)).toBeUndefined();
+      a.ghost = true;
+      expect(sim.devilNear(a)).toBeUndefined();
     });
 
     it('finds nothing when no devil is out, and moving breaks it off', () => {
