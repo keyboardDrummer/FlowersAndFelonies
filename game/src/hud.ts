@@ -685,9 +685,8 @@ export class Hud {
   }
 
   private celebrate(t: Totem) {
+    // No banner: the sound and sparkles are enough.
     this.onFound(t);
-    const name = TOTEM_NAMES[t.kind];
-    this.pop(`You found ${/^[aeiou]/.test(name) ? 'an' : 'a'} <b class="${t.kind}">${name}</b>!`);
   }
 
   /** A short banner in the middle of the screen. */
