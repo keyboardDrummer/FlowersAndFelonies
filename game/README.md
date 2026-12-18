@@ -168,7 +168,7 @@ revival. Anyone can kill anyone, but a kill only pays during a quest that reward
 | Devil (red) | Press E for a 60 s quest in which every kill pays 40 Prestige. Devils wear little red horns |
 | Angel (gold) | Press E for a 60 s quest in which every devil you kill pays 60 Prestige. Angels wear a halo |
 | Survival (orange) | Press E to call for a survival: 15 s later, everyone within 6 m without a quest must stay alive for 5 minutes (see Survival) |
-| Revival (cyan) | A ghost presses E to come back. It has a few charges (the orbs circling it) and moves elsewhere when they run out |
+| Revival (cyan) | Only ghosts see it. A ghost presses E to come back. It has a few charges (the orbs circling it) and moves elsewhere when they run out |
 | Judge (black robe, white wig, scales) | Only ghosts see it. A ghost who can take revenge comes back to life here (see Revenge). Two on the map, half the devil totems; no charges: it never runs out or moves |
 
 ### Revenge

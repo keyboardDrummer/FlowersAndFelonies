@@ -209,7 +209,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>${dot('hunt')}Flower hunt: green when free, ${dot('running')}pink while it runs</li>
         <li>${dot('shoot')}Pigeon shoot: blue when free, ${dot('shooting')}orange while it runs</li>
         <li>${dot('keepup')}Keep-up field: violet post with a ball on top</li>
-        <li>${dot('devil')}Devil totem ${dot('angel')}Angel totem ${dot('survival')}Survival totem ${dot('revive')}Revival totem ${dot('judge')}Judge totem (ghosts only) ${dot('shop')}Shop (ghosts only) ${dot('shack')}Weapon shack (the living only)</li>
+        <li>${dot('devil')}Devil totem ${dot('angel')}Angel totem ${dot('survival')}Survival totem ${dot('revive')}Revival totem (ghosts only) ${dot('judge')}Judge totem (ghosts only) ${dot('shop')}Shop (ghosts only) ${dot('shack')}Weapon shack (the living only)</li>
         <li>An orange ring: a survivor (your own group always, others while they light up)</li>
       </ul>`,
   },
@@ -422,7 +422,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>Anyone hit by a blade or an arrow becomes a <b>ghost</b> where they fell, and loses their quest. You keep
         your Prestige and coins, but lose your weapon: you come back empty-handed.</li>
         <li>Ghosts float fast and drift through the living, but cannot pick, play, fight or take quests.</li>
-        <li>Find a cyan revival totem (<kbd>Q</kbd> senses the way) and hold <kbd>E</kbd> to come back. Each one moves elsewhere after use.</li>
+        <li>Find a cyan revival totem (<kbd>Q</kbd> senses the way) and hold <kbd>E</kbd> to come back. Only ghosts see them. Each one moves elsewhere after use.</li>
         <li>Or, if someone killed you, take revenge at a judge totem, which only ghosts see (see <i>Revenge</i>).</li>
         <li>After reviving you cannot be hit for ${REVIVE_SAFE_SECONDS} s.</li>
       </ul>`,
