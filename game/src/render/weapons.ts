@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { WEAPONS, Weapon } from '../sim/weapons';
+import { BOOTS } from '../sim/boots';
+import { bootDisplay } from './boots';
 
 /**
  * The weapons as small three.js models, in the space of the arm that holds them
@@ -121,8 +123,8 @@ export function weaponDisplay(id: Weapon): THREE.Object3D {
 
 let thumbs: Map<string, string> | null = null;
 
-/** A small picture of every weapon for the shack, drawn once with a little offscreen renderer. */
-export function weaponThumbnails(): Map<string, string> {
+/** A small picture of every weapon and pair of boots for the shack, drawn once with a little offscreen renderer. */
+export function shackThumbnails(): Map<string, string> {
   if (thumbs) return thumbs;
   thumbs = new Map();
   let r: THREE.WebGLRenderer;
@@ -140,10 +142,13 @@ export function weaponThumbnails(): Map<string, string> {
   sun.position.set(2, 3, 4);
   scene.add(sun);
   const cam = new THREE.PerspectiveCamera(30, 1, 0.01, 50);
-  for (const w of WEAPONS) {
-    const m = weaponDisplay(w.id);
-    // Lean it, so long weapons fit and it reads as 3D.
-    m.rotation.set(0, 0.6, w.id === 'shield' ? 0 : 0.7);
+  const items = [
+    // Lean weapons, so long ones fit and they read as 3D.
+    ...WEAPONS.map((w) => ({ id: w.id as string, m: weaponDisplay(w.id), turn: 0.6, lean: w.id === 'shield' ? 0 : 0.7 })),
+    ...BOOTS.map((b) => ({ id: b.id as string, m: bootDisplay(b.id), turn: 0.9, lean: 0 })),
+  ];
+  for (const { id, m, turn, lean } of items) {
+    m.rotation.set(0, turn, lean);
     scene.add(m);
     const box = new THREE.Box3().setFromObject(m);
     const c = box.getCenter(new THREE.Vector3());
@@ -152,7 +157,7 @@ export function weaponThumbnails(): Map<string, string> {
     cam.position.set(c.x, c.y + d * 0.2, c.z + d * 0.98);
     cam.lookAt(c);
     r.render(scene, cam);
-    thumbs.set(w.id, r.domElement.toDataURL());
+    thumbs.set(id, r.domElement.toDataURL());
     scene.remove(m);
   }
   r.dispose();

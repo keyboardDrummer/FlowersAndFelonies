@@ -1,7 +1,7 @@
 import { Player, Sim } from './sim/sim';
 import { HumanInput } from './input';
 import { WEAPONS, Weapon, weaponSpec } from './sim/weapons';
-import { weaponThumbnails } from './render/weapons';
+import { shackThumbnails } from './render/weapons';
 import { BOOTS, Boot } from './sim/boots';
 
 const BOOT_PICS: Record<Boot, string> = { runner: '🥾', sprint: '👟', skates: '⛸️' };
@@ -66,7 +66,7 @@ export class ShackPanel {
 
   private render(force = false) {
     const me = this.me;
-    const thumbs = weaponThumbnails();
+    const thumbs = shackThumbnails();
     const carrying = me.carried ? weaponSpec(me.carried)!.name.toLowerCase() : null;
     const cards = WEAPONS.map((w) => {
       const carried = me.carried === w.id;
@@ -79,11 +79,13 @@ export class ShackPanel {
     }).join('');
     const boots = BOOTS.map((b) => {
       const worn = me.boots === b.id;
+      const pic = thumbs.get(b.id);
+      const img = pic ? `<img src="${pic}" alt="">` : `<span class="boot-pic">${BOOT_PICS[b.id]}</span>`;
       const price = b.price ? `◉ ${b.price}` : 'Free';
       const action = worn
         ? '<button class="worn" disabled>Wearing</button>'
         : `<button data-boots="${b.id}" class="buy" ${me.coins < b.price ? 'disabled' : ''}>${b.price ? price : 'Put on'}</button>`;
-      return `<div class="item${worn ? ' worn' : ''}"><span class="boot-pic">${BOOT_PICS[b.id]}</span><div class="name">${b.name}</div><div class="blurb">${b.blurb}</div>${action}</div>`;
+      return `<div class="item${worn ? ' worn' : ''}">${img}<div class="name">${b.name}</div><div class="blurb">${b.blurb}</div>${action}</div>`;
     }).join('');
     const html =
       `<div class="head"><h2>Weapon shack</h2><div class="coins">◉ <b>${me.coins}</b> coins</div></div>` +

@@ -33,6 +33,9 @@ import { Arena, Bridge, STREAM_HALF_WIDTH, World } from '../sim/world';
 import { COSMETICS, Outfit, SLOTS, Slot } from '../sim/cosmetics';
 import { buildCosmetic, displayModel } from './cosmetics';
 import { buildWeapon, onLeftArm, weaponDisplay } from './weapons';
+import { bootLift, buildBoot } from './boots';
+import { Boot } from '../sim/boots';
+import { staminaMax } from '../sim/skills';
 import { BASH_RANGE, BLOCK_ARC, WEAPONS, Weapon, shotStats, weaponClass, weaponSpec } from '../sim/weapons';
 
 const hex = (c: number) => '#' + c.toString(16).padStart(6, '0');
@@ -81,6 +84,10 @@ interface PlayerView {
   creep: number;
   /** The two shoes: a crouched pose is lifted so they stay on the ground. */
   shoes: THREE.Mesh[];
+  /** How tired sprint boots have made them, 0 to 1 (eased): red cheeks and flying drops of sweat. */
+  tired: number;
+  flush: THREE.Mesh[];
+  sweat: THREE.Mesh[];
   /** Drawn see-through, while sneaking. */
   seeThrough: boolean;
   /** This player's see-through copies of its materials (each remembers the solid one in userData.solid). */
@@ -198,6 +205,9 @@ const TOTEM_LOOK: Record<TotemKind, { stone: number; glow: number; label: string
 const SNEAK_OPACITY = 0.45;
 /** A hidden sneaker you are looking at fades in up to this, until you have spotted them. */
 const GLIMPSE_OPACITY = 0.3;
+/** Drops of sweat around a tired head, and how often each flies off. */
+const SWEAT_DROPS = 6;
+const SWEAT_PERIOD = 1.1;
 const FOOT_MATRIX = new THREE.Matrix4();
 const GHOST_MAT = new THREE.MeshBasicMaterial({ color: 0xdff6ff, transparent: true, opacity: 0.6, depthWrite: false });
 const PARTICLE_GEO = new THREE.BoxGeometry(0.09, 0.09, 0.02);
@@ -342,6 +352,7 @@ const CHAR_GEO = {
   eye: new THREE.SphereGeometry(0.055, 10, 8),
   shine: new THREE.SphereGeometry(0.018, 6, 4),
   cheek: new THREE.CircleGeometry(0.075, 14),
+  sweat: new THREE.SphereGeometry(0.034, 8, 6),
   smile: new THREE.TorusGeometry(0.07, 0.016, 6, 14, Math.PI),
   body: new THREE.CapsuleGeometry(0.27, 0.22, 6, 14),
   limb: new THREE.CapsuleGeometry(0.085, 0.2, 4, 8),
@@ -352,6 +363,8 @@ const CHAR_GEO = {
 };
 const EYE_MAT = new THREE.MeshBasicMaterial({ color: 0x2a1d1a });
 const SHINE_MAT = new THREE.MeshBasicMaterial({ color: 0xffffff });
+const FLUSH_MAT = new THREE.MeshBasicMaterial({ color: 0xf0484a, transparent: true, opacity: 0.9, depthWrite: false });
+const SWEAT_MAT = new THREE.MeshLambertMaterial({ color: 0x7fd4ff, emissive: 0x2a6f9c });
 const CHEEK_MAT = new THREE.MeshBasicMaterial({ color: 0xff8fa3, transparent: true, opacity: 0.55, depthWrite: false });
 const LEAF_MAT = new THREE.MeshLambertMaterial({ color: 0x5fbf4a });
 
@@ -1057,6 +1070,8 @@ export class WorldView {
       head.add(mesh(CHAR_GEO.tuft, hairMat, Math.sin(a) * 0.24, 0.26, 0.2 + Math.cos(a) * 0.02, false));
     }
     const eyes: THREE.Mesh[] = [];
+    const flush: THREE.Mesh[] = [];
+    const sweat: THREE.Mesh[] = [];
     for (const side of [-1, 1]) {
       const eye = mesh(CHAR_GEO.eye, EYE_MAT, 0.13 * side, 0.0, 0.37, false);
       eye.scale.set(0.85, 1.2, 0.6);
@@ -1066,6 +1081,19 @@ export class WorldView {
       const cheek = mesh(CHAR_GEO.cheek, CHEEK_MAT, 0.23 * side, -0.1, 0.32, false);
       cheek.lookAt(cheek.position.clone().multiplyScalar(2));
       head.add(cheek);
+      // Red with effort: grows over the cheek as sprint boots tire them out.
+      const red = mesh(CHAR_GEO.cheek, FLUSH_MAT, 0.233 * side, -0.1, 0.326, false);
+      red.lookAt(red.position.clone().multiplyScalar(2));
+      red.visible = false;
+      red.renderOrder = 1; // over the pink cheek, not mixed with it
+      flush.push(red);
+      head.add(red);
+    }
+    for (let i = 0; i < SWEAT_DROPS; i++) {
+      const drop = mesh(CHAR_GEO.sweat, SWEAT_MAT, 0, 0, 0, false);
+      drop.visible = false;
+      sweat.push(drop);
+      head.add(drop);
     }
     const smile = mesh(CHAR_GEO.smile, EYE_MAT, 0, -0.1, 0.385, false);
     smile.rotation.z = Math.PI;
@@ -1194,7 +1222,7 @@ export class WorldView {
     beacon.visible = false;
     root.add(beacon);
     this.scene.add(root);
-    pv = { root, body, head, armL, armR, legL, legR, label, pickBar, bob: 0, blink: 2 + rng.next() * 3, eyes, gear, catapult, horns, halo, band: duelBand, flame, beacon, ghost: false, follow: 0, wasSwinging: false, swingStep: 0, trail, nocked, labelObj: obj, labelHtml: '', shadows: true, yaw: p.facing, speed: 0, creep: 0, prone: 0, shoes, seeThrough: false, seeMats: new Map(), seeOpacity: -1, sprout, outfitKey: '', outfit: [], flappers: [], tail, wings, worn: {}, haloY: 0.62 };
+    pv = { root, body, head, armL, armR, legL, legR, label, pickBar, bob: 0, blink: 2 + rng.next() * 3, eyes, gear, catapult, horns, halo, band: duelBand, flame, beacon, ghost: false, follow: 0, wasSwinging: false, swingStep: 0, trail, nocked, labelObj: obj, labelHtml: '', shadows: true, yaw: p.facing, speed: 0, creep: 0, prone: 0, shoes, tired: 0, flush, sweat, seeThrough: false, seeMats: new Map(), seeOpacity: -1, sprout, outfitKey: '', outfit: [], flappers: [], tail, wings, worn: {}, haloY: 0.62 };
     this.players.set(p.id, pv);
     return pv;
   }
@@ -1296,7 +1324,7 @@ export class WorldView {
       pv.bob += dt * (speed * 2.6 + 0.8);
       const picking = p.pickTarget !== null;
       const moving = Math.min(1, speed / 3);
-      const swing = Math.sin(pv.bob * 1.6) * (p.sprinting ? 1.0 : 0.7) * moving;
+      let swing = Math.sin(pv.bob * 1.6) * (p.sprinting ? 1.0 : 0.7) * moving;
       const idle = Math.sin(time * 2.2 + p.id) * 0.03;
       // Sneaking has two poses, eased in and out: a low creep on the move, and
       // lying flat on the ground once keeping still.
@@ -1329,12 +1357,30 @@ export class WorldView {
       pv.legR.rotation.x = mix(picking ? -0.9 : -swing, -0.8 - creepLeg, 0.05);
       pv.legL.rotation.z = mix(0, 0.3, 0.14);
       pv.legR.rotation.z = mix(0, -0.3, -0.14);
+      if (n > 0 && !picking && !p.ghost) {
+        if (p.boots === 'skates') {
+          // Skating: long, slow pushes out to the side and back, leaning further forward as the speed builds.
+          const stroke = Math.sin(time * 4.2 + p.id);
+          const push = (s: number) => Math.max(0, s) * moving;
+          pv.body.position.y = mix(idle * 0.5, pv.body.position.y, pv.body.position.y);
+          pv.body.rotation.x += n * moving * (0.1 + 0.22 * (p.glide ?? 0));
+          pv.body.rotation.z += n * moving * stroke * 0.09;
+          pv.legL.rotation.x += n * (push(stroke) * 0.5 - swing - 0.1 * moving);
+          pv.legR.rotation.x += n * (push(-stroke) * 0.5 + swing - 0.1 * moving);
+          pv.legL.rotation.z += n * push(stroke) * 0.5;
+          pv.legR.rotation.z -= n * push(-stroke) * 0.5;
+          swing = -stroke * 0.75 * moving;
+        } else if (sim.isWinded(p)) {
+          // Out of breath after a sprint: bent over and panting.
+          pv.body.rotation.x += n * (0.2 + Math.sin(time * 7 + p.id) * 0.035);
+        }
+      }
       const reach = Math.sin(pv.bob * 1.6 + 0.6) * 0.2 * Math.min(1, speed / 1.5);
       pv.armL.rotation.x = mix(picking ? -1.2 + Math.sin(time * 14) * 0.2 : -swing * 0.9, -1.45 - reach, -2.6);
       pv.armR.rotation.x = mix(picking ? -1.2 - Math.sin(time * 14) * 0.2 : swing * 0.9, -1.45 + reach, -2.6);
       pv.head.rotation.y = mix(0, peek, peek * 0.3);
       // Dress first: the quest looks then take off a hat or what is on the back.
-      this.dress(pv, p.outfit);
+      this.dress(pv, p.outfit, p.boots ?? 'runner');
       this.poseGear(p, pv, dt);
       for (const f of pv.flappers) f.obj.rotation.y = f.side * (0.35 + Math.sin(time * (p.ghost ? 3 : 2 + speed)) * 0.3);
       // A sneaking player is drawn see-through. Put the solid look back before a ghost
@@ -1350,10 +1396,11 @@ export class WorldView {
       } else {
         // The legs hang from the body, so crouching low and leaning forward (sneaking,
         // picking a flower) pushed the feet into the ground: lift the body until they rest on it.
-        pv.body.position.y += this.footLift(pv);
+        pv.body.position.y += this.footLift(pv, bootLift(p.boots));
       }
       pv.head.rotation.z = Math.sin(pv.bob * 0.8) * 0.06 * moving + idle;
       pv.head.rotation.x = mix(picking ? 0.3 : 0, -0.55, -1.15);
+      this.poseTired(pv, p, time, dt);
       // Blink now and then.
       pv.blink -= dt;
       const closed = pv.blink < 0.12;
@@ -2003,9 +2050,9 @@ export class WorldView {
     t.visible = true;
   }
 
-  /** Puts the player's clothes on the model when they changed. */
-  private dress(pv: PlayerView, outfit: Outfit) {
-    const key = SLOTS.map((s) => outfit[s] ?? '').join('|');
+  /** Puts the player's clothes and boots on the model when they changed. */
+  private dress(pv: PlayerView, outfit: Outfit, boots: Boot) {
+    const key = [boots, ...SLOTS.map((s) => outfit[s] ?? '')].join('|');
     if (key === pv.outfitKey) return;
     pv.outfitKey = key;
     for (const o of pv.outfit) o.removeFromParent();
@@ -2029,6 +2076,11 @@ export class WorldView {
       attach(pv.legR, parts.legR);
       if (parts.top) hatTop = parts.top;
       if (parts.flappers) pv.flappers.push(...parts.flappers);
+    }
+    for (const [leg, side] of [[pv.legL, 1], [pv.legR, -1]] as const) {
+      const boot = buildBoot(boots, side, !!outfit.feet);
+      leg.add(boot);
+      pv.outfit.push(boot);
     }
     // A hat hides the sprout, and a halo floats over the hat.
     pv.sprout.visible = !outfit.hat;
@@ -2149,8 +2201,32 @@ export class WorldView {
     return sv;
   }
 
-  /** How far the body must go up for the lowest shoe to rest on the ground. */
-  private footLift(pv: PlayerView): number {
+  /**
+   * Sprint boots show what they cost: the emptier the bar, the redder the cheeks and the more
+   * sweat, during the sprint and until the bar is full again. Others can see who is spent.
+   */
+  private poseTired(pv: PlayerView, p: Player, time: number, dt: number) {
+    const target = p.boots === 'sprint' && !p.ghost ? 1 - Math.min(1, p.stamina / staminaMax(p.skills)) : 0;
+    pv.tired += (target - pv.tired) * Math.min(1, dt * 4);
+    const k = pv.tired;
+    for (const m of pv.flush) {
+      m.visible = k > 0.05;
+      m.scale.setScalar(0.4 + 0.9 * k);
+    }
+    pv.sweat.forEach((m, i) => {
+      // Each drop starts at the brow, flies outward and falls; more of them the more tired.
+      const at = (time / SWEAT_PERIOD + i / SWEAT_DROPS) % 1;
+      m.visible = k > 0.2 && i < Math.ceil(k * SWEAT_DROPS);
+      const a = (i % 2 ? 1 : -1) * (0.5 + (i >> 1) * 0.55);
+      const r = 0.4 + at * 0.28;
+      m.position.set(Math.sin(a) * r, 0.2 + at * 0.35 - at * at * 0.75, Math.cos(a) * r);
+      const size = Math.min(1, at * 6, (1 - at) * 4);
+      m.scale.set(size, size * 1.5, size);
+    });
+  }
+
+  /** How far the body must go up for the lowest shoe to rest on the ground, or on this much wheel. */
+  private footLift(pv: PlayerView, wheels: number): number {
     pv.body.updateMatrix();
     let lowest = Infinity;
     for (const shoe of pv.shoes) {
@@ -2162,7 +2238,7 @@ export class WorldView {
       const reach = CHAR_GEO.shoe.parameters.radius * Math.hypot(m[1], m[5], m[9]);
       lowest = Math.min(lowest, m[13] - reach);
     }
-    return Math.max(0, -lowest);
+    return Math.max(0, wheels - lowest);
   }
 
   /** Swap the character's materials for see-through copies, or back. */

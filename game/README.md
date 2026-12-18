@@ -281,6 +281,10 @@ Shacks also sell boots, worn next to a weapon and lost on death (`src/sim/boots.
 | Sprint boots | 30 | Stamina comes back while moving too, but after a sprint you go at 60% of walking speed until the bar is full. The refill rate follows from the sprint speed, so that a sprint plus its recovery covers exactly the ground walking would |
 | Skates | 40 | No sprinting: going straight builds speed from walking pace to twice that in 4 s, and turning loses it (a right angle loses all of it). Fast skaters trample flowers and scare pigeons like sprinters |
 
+Everyone can see what you wear (`src/render/boots.ts`): brown lace-ups, orange boots with little wings, or roller skates, ridden with
+long gliding strokes. Shoes bought at a shop go over the boots, but the wings and wheels still show. Sprint boots also show how tired
+you are: the emptier the bar, the redder the cheeks and the more sweat, and you bend over panting until it is full.
+
 Bots play in runner boots.
 
 ## Shops and clothes
