@@ -1,0 +1,64 @@
+/**
+ * Boots: how your stamina comes back. Everyone starts in runner boots; the others are
+ * bought at a weapon shack, worn until you die, and then you are back in runner boots.
+ * Boots are worn, not carried: they do not take the place of a weapon.
+ */
+import { WALK_SPEED } from './skills';
+
+export type Boot = 'runner' | 'sprint' | 'skates';
+
+export interface BootSpec {
+  id: Boot;
+  name: string;
+  /** Coins at a weapon shack (0: free, what everyone starts in). */
+  price: number;
+  /** One line for the shack. */
+  blurb: string;
+}
+
+/** Runner boots: stamina comes back only while you stand still, this many seconds of sprint per second. */
+export const RUNNER_REGEN = 1.0;
+/** Sprint boots: after a sprint you are slowed to this share of walking speed until the bar is full again. */
+export const WINDED_SPEED = 0.6;
+
+export const BOOTS: BootSpec[] = [
+  {
+    id: 'runner',
+    name: 'Runner boots',
+    price: 0,
+    blurb: 'What everyone wears. Stamina comes back only while you stand still, but you never slow down.',
+  },
+  {
+    id: 'sprint',
+    name: 'Sprint boots',
+    price: 30,
+    blurb:
+      'Stamina comes back even while you move, but until the bar is full again you are slow. A sprint is paid back in slowness: it gets you there sooner, never further.',
+  },
+  {
+    id: 'skates',
+    name: 'Skates',
+    price: 40,
+    blurb:
+      'No sprinting: instead you pick up speed for as long as you keep going straight, up to faster than most sprints. Turn and the speed is gone, back to walking pace.',
+  },
+];
+
+/** Skates: from walking speed up to this many times it, going straight for SKATE_RAMP seconds. */
+export const SKATE_TOP = 2;
+export const SKATE_RAMP = 4;
+/** Turning loses this share of the glide per radian turned (a right angle loses it all). */
+export const SKATE_TURN_LOSS = 0.65;
+/** Standing still or nearly so: the glide is lost this fast (share per second). */
+export const SKATE_STOP_LOSS = 3;
+
+const BY_ID = new Map(BOOTS.map((b) => [b.id, b]));
+export const bootSpec = (id: string | null | undefined): BootSpec | undefined => (id ? BY_ID.get(id as Boot) : undefined);
+export const isBoot = (id: unknown): id is Boot => typeof id === 'string' && BY_ID.has(id as Boot);
+
+/**
+ * How fast sprint boots refill, for this sprint speed: so that sprinting for a while and then
+ * being slowed until the bar is full covers exactly as much ground as walking all that time.
+ * Sprinting t seconds and then refilling for t / R: S·t + s·t/R = W·(t + t/R), so R = (W - s) / (S - W).
+ */
+export const sprintBootRegen = (sprint: number) => (WALK_SPEED * (1 - WINDED_SPEED)) / Math.max(0.1, sprint - WALK_SPEED);

@@ -3,6 +3,7 @@ import { PlayerInput } from './sim/sim';
 import { SeekKind } from './sim/skills';
 import { WorldView } from './render/view';
 import { Weapon } from './sim/weapons';
+import { Boot } from './sim/boots';
 
 /** Keyboard and mouse to PlayerInput, relative to the camera. */
 export class HumanInput {
@@ -15,7 +16,7 @@ export class HumanInput {
   private ritual: { kind: NonNullable<PlayerInput['ritual']>; friends?: string[] } | undefined;
   enabled = false;
   /** A shop click waiting to be sent with the next input: buy an item, or put one on or off. */
-  private shopAction: { buy?: string; wear?: string; arm?: Weapon } = {};
+  private shopAction: { buy?: string; wear?: string; arm?: Weapon; boots?: Boot } = {};
   /** C toggles sneaking; sprinting ends it. */
   sneaking = false;
 
@@ -82,6 +83,11 @@ export class HumanInput {
   /** Buy a weapon at a weapon shack. */
   arm(id: Weapon) {
     this.shopAction.arm = id;
+  }
+
+  /** Buy (or put on) boots at a weapon shack. */
+  shoe(id: Boot) {
+    this.shopAction.boots = id;
   }
 
   isDown(code: string) {

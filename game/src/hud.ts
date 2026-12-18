@@ -272,6 +272,7 @@ export class Hud {
     // Meters every frame.
     this.stamina.style.width = `${(me.stamina / staminaMax(me.skills)) * 100}%`;
     this.stamina.classList.toggle('exhausted', me.exhausted);
+    this.stamina.classList.toggle('winded', !me.exhausted && sim.isWinded(me));
     this.sense.style.width = `${(me.senseEnergy / senseMax(me.skills)) * 100}%`;
     const cheapest = me.ghost ? SENSE_COST.revive : Math.min(SENSE_COST.flower, SENSE_COST.any);
     this.sense.classList.toggle('low', me.senseEnergy < cheapest);

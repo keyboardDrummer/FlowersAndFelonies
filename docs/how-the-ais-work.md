@@ -155,7 +155,7 @@ Bots cross the landscape with a path finder on a 1 m grid. It avoids boulders, t
 - **Short and clear: straight.** Within 8 m and with a clear line, a bot walks straight at its target. Otherwise it follows a planned path, which it replans every 5 seconds or when the target moves more than 2.5 m. It skips ahead along the path whenever it can see a later point.
 - **Dodging.** While walking, it steers around tree trunks, game totems and markers in the next 3.5 m.
 - **Getting unstuck.** If it tries to move but has moved less than 15 cm for 0.8 seconds, it steps 3 m in a random direction and then replans.
-- **Sprinting.** It sprints on long stretches when it has stamina to spare, and keeps a sprint going for at least 0.35 seconds so its speed does not flicker. It saves enough stamina for a keep-up jump.
+- **Sprinting.** It sprints on long stretches when it has stamina to spare, and keeps a sprint going for at least 0.35 seconds so its speed does not flicker. It saves enough stamina for a keep-up jump. Bots wear runner boots, so their stamina comes back only while they stand still; they do not buy other boots yet.
 
 ## Where bots come from
 

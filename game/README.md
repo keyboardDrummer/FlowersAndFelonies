@@ -271,6 +271,18 @@ The orbs circling a revival totem show its charges.
 | The shield | F raises it, holding F keeps it up. While it is up it stops blades and arrows from the front (half-angle 1.3 rad), and you move at 45% speed. Raising it into someone, or walking into them with it up (0.6 m edge to edge), knocks their weapon away: they carry nothing until they buy one or die. A shield cannot kill. Disarming a duelist ends the duel with no winner. An angel who disarms a devil is paid as for a kill (+60) |
 | Bots arm too | Once per life a bot with no quest, three times the price in coins and a shack within 60 m may buy a weapon its role likes (fighters: spear, axe, longbow, crossbow; guardians: mostly the shield; builders: shield or crossbow). A disarmed bot walks to the nearest shack and buys what it can pay for. Shield bots raise it within 4 m of their target and walk into them |
 
+### Boots
+
+Shacks also sell boots, worn next to a weapon and lost on death (`src/sim/boots.ts`):
+
+| Boots | Price | How they run |
+| --- | --- | --- |
+| Runner boots | free, the default | Sprint as usual, but stamina comes back only while standing still (1 s of sprint per second) |
+| Sprint boots | 30 | Stamina comes back while moving too, but after a sprint you go at 60% of walking speed until the bar is full. The refill rate follows from the sprint speed, so that a sprint plus its recovery covers exactly the ground walking would |
+| Skates | 40 | No sprinting: going straight builds speed from walking pace to twice that in 4 s, and turning loses it (a right angle loses all of it). Fast skaters trample flowers and scare pigeons like sprinters |
+
+Bots play in runner boots.
+
 ## Shops and clothes
 
 | Rule | In the prototype |
@@ -326,6 +338,7 @@ bird in flight.
 - `src/render/cosmetics.ts`: the 3D models of the clothes, and the item pictures in the shop.
 - `src/friends.ts`: your friend code, your friends, and the tags the game knows players by.
 - `src/shop.ts`, `src/wardrobe.ts`: the shop's inventory panel, and saving coins and clothes in the browser.
+- `src/sim/boots.ts`: the boots, and how stamina and speed work in each.
 - `src/sim/weapons.ts`, `src/shack.ts`, `src/render/weapons.ts`: the weapons and shield, the weapon shack's rack, and the weapon models.
 - `src/net.ts`: browser-hosted multiplayer over WebRTC.
 - `src/audio.ts`: generated music and sound effects (Web Audio, no audio files). Each song is a style (chords, scale, instruments, drum patterns); the music speeds up and adds drums during a hunt, and gets more urgent in the last 15 seconds of your own hunt.

@@ -2,6 +2,7 @@
  * The game manual: abilities, keys, the games and the scoring. Numbers come
  * straight from the rules, so the manual stays right when they are tuned.
  */
+import { RUNNER_REGEN, SKATE_RAMP, SKATE_TOP, WINDED_SPEED, bootSpec } from './sim/boots';
 import { PRICE_BASE, PRICE_OWNED_GROWTH, PRICE_TIER_GROWTH } from './sim/cosmetics';
 import { BASH_DELAY, BLOCK_COOLDOWN, BLOCK_TIME, SHIELD_SPEED, WEAPONS } from './sim/weapons';
 import {
@@ -65,7 +66,6 @@ import {
   SENSE_COST,
   SENSE_REVEAL_SECONDS,
   SKILL_BUDGET,
-  STAMINA_REGEN,
   SEEK_ARRIVE,
   Skills,
   WALK_SPEED,
@@ -285,8 +285,17 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         them your friend code and add theirs.</li>
       </ul>
       <h4>Running</h4>
-      <p>Sprinting drains stamina, which comes back at ${r1(STAMINA_REGEN)} s per second while you do not sprint. Run it dry and the
-      bar turns red: you are exhausted until it recovers. Careful: sprinting over a flower in the open <b>tramples</b> it,
+      <p>Sprinting drains stamina. How it comes back depends on your <b>boots</b> (sold at weapon shacks; you lose bought boots when you die):</p>
+      <ul>
+        <li><b>Runner boots</b>, what everyone wears: stamina comes back at ${r1(RUNNER_REGEN)} s per second, but <b>only while you stand still</b>.</li>
+        <li><b>Sprint boots</b> (◉ ${bootSpec('sprint')!.price}): stamina comes back while you move too, but until the bar is full you are
+        <b>slowed</b> to ${pct(WINDED_SPEED)} of walking speed (the bar turns orange). The slowness pays the sprint back exactly: a sprint gets you
+        somewhere sooner, never further than walking would.</li>
+        <li><b>Skates</b> (◉ ${bootSpec('skates')!.price}): no sprinting. Keep going in a straight line and you pick up speed, up to
+        ${r1(WALK_SPEED * SKATE_TOP)} m/s after ${r1(SKATE_RAMP)} s. Turning costs it: a right angle, and you are back at walking pace.
+        Stamina comes back as with runner boots. Going fast on skates tramples flowers and scares pigeons, just like sprinting.</li>
+      </ul>
+      <p>Run the bar dry and it turns red: you are exhausted until it recovers. Careful: sprinting over a flower in the open <b>tramples</b> it,
       and sprinting near trees scares pigeons off.</p>`,
   },
   {
@@ -469,6 +478,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>You carry <b>one thing at a time</b>: what you buy takes the place of what you carry.</li>
         <li>It is yours <b>until you die</b>. Coming back to life, you have nothing until you buy again.</li>
         <li>Weapons are paid for with coins, at a fixed price each.</li>
+        <li>Shacks also sell <b>boots</b>, which you wear next to your weapon (see <i>Running</i>). Bought boots are also lost when you die.</li>
       </ul>
       <table>
         ${WEAPONS.map((w) => `<tr><td><b>${w.name}</b> · ◉ ${w.price}</td><td>${w.blurb}</td></tr>`).join('')}

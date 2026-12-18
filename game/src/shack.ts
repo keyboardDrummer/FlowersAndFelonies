@@ -2,6 +2,9 @@ import { Player, Sim } from './sim/sim';
 import { HumanInput } from './input';
 import { WEAPONS, Weapon, weaponSpec } from './sim/weapons';
 import { weaponThumbnails } from './render/weapons';
+import { BOOTS, Boot } from './sim/boots';
+
+const BOOT_PICS: Record<Boot, string> = { runner: '🥾', sprint: '👟', skates: '⛸️' };
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -23,6 +26,7 @@ export class ShackPanel {
       const b = (e.target as HTMLElement).closest('button');
       if (!b || b.disabled) return;
       if (b.dataset.arm) this.input.arm(b.dataset.arm as Weapon);
+      if (b.dataset.boots) this.input.shoe(b.dataset.boots as Boot);
       this.render(true);
     });
     // Clicks in the shack must not reach the game.
@@ -73,11 +77,21 @@ export class ShackPanel {
         : `<button data-arm="${w.id}" class="buy" ${me.coins < w.price ? 'disabled' : ''}>◉ ${w.price}</button>`;
       return `<div class="item${carried ? ' worn' : ''}">${img}<div class="name">${w.name}</div><div class="blurb">${w.blurb}</div>${action}</div>`;
     }).join('');
+    const boots = BOOTS.map((b) => {
+      const worn = me.boots === b.id;
+      const price = b.price ? `◉ ${b.price}` : 'Free';
+      const action = worn
+        ? '<button class="worn" disabled>Wearing</button>'
+        : `<button data-boots="${b.id}" class="buy" ${me.coins < b.price ? 'disabled' : ''}>${b.price ? price : 'Put on'}</button>`;
+      return `<div class="item${worn ? ' worn' : ''}"><span class="boot-pic">${BOOT_PICS[b.id]}</span><div class="name">${b.name}</div><div class="blurb">${b.blurb}</div>${action}</div>`;
+    }).join('');
     const html =
       `<div class="head"><h2>Weapon shack</h2><div class="coins">◉ <b>${me.coins}</b> coins</div></div>` +
       `<p class="small">You carry one thing at a time: what you buy takes the place of ${carrying ? `your ${carrying}` : 'empty hands'}, and it is yours until you die. ` +
       `Then you come back with nothing.</p>` +
       `<div class="items">${cards}</div>` +
+      `<h3>Boots</h3><p class="small">Worn, not carried: boots do not take the place of a weapon. Bought boots are yours until you die; then you are back in runner boots.</p>` +
+      `<div class="items">${boots}</div>` +
       '<p class="small">Press <kbd>E</kbd> or <kbd>Esc</kbd> to close the shack.</p>';
     if (!force && html === this.html) return;
     this.html = html;
