@@ -1590,6 +1590,11 @@ export class BotBrain {
       return;
     }
     if (cls === 'shield') {
+      // Shield against shield, neither can do anything: gather flowers rather than stand there.
+      if (q.item === 'shield') {
+        this.gather(input);
+        return;
+      }
       // Nothing left to take: keep watch from close by.
       if (!q.item || q.item === 'catapult') {
         if (d > 3) this.moveTo(input, q.pos, false);
