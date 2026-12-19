@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { add, dist, v } from '../src/sim/math';
 import { Player, Sim, emptyInput } from '../src/sim/sim';
-import { SKATE_TOP, WINDED_SPEED, bootSpec } from '../src/sim/boots';
+import { SKATE_START, SKATE_TOP, WINDED_SPEED, bootSpec } from '../src/sim/boots';
 import { WALK_SPEED, sprintSpeed, staminaMax } from '../src/sim/skills';
 import { World } from '../src/sim/world';
 
@@ -90,15 +90,17 @@ describe('boots', () => {
     a.boots = 'skates';
     hold(sim, a, { move: north, sprint: true }, 0.5);
     expect(a.sprinting).toBe(false); // no sprinting on skates
+    expect(Math.hypot(a.vel.x, a.vel.z)).toBeLessThan(WALK_SPEED); // slower than walking at first
     hold(sim, a, { move: north }, 5);
     const top = Math.hypot(a.vel.x, a.vel.z);
     expect(top).toBeGreaterThan(sprintSpeed(build));
     expect(top).toBeLessThan(WALK_SPEED * SKATE_TOP + 0.1);
     expect(sim.isRushing(a)).toBe(true); // tramples and startles like a sprinter
-    // A right-angle turn: back to walking pace.
+    // A right-angle turn: back to slower than walking.
     hold(sim, a, { move: v(1, 0) }, 0.5);
     expect(a.glide).toBeLessThan(0.15);
-    expect(Math.hypot(a.vel.x, a.vel.z)).toBeLessThan(WALK_SPEED * 1.1 + 0.2);
+    expect(Math.hypot(a.vel.x, a.vel.z)).toBeLessThan(WALK_SPEED);
+    expect(Math.hypot(a.vel.x, a.vel.z)).toBeGreaterThan(WALK_SPEED * SKATE_START - 0.3);
   });
 
   it('are bought at a weapon shack, next to a weapon, and lost on death', () => {

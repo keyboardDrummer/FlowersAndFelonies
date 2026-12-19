@@ -40,11 +40,12 @@ export const BOOTS: BootSpec[] = [
     name: 'Skates',
     price: 40,
     blurb:
-      'No sprinting: instead you pick up speed for as long as you keep going straight, up to faster than most sprints. Turn and the speed is gone, back to walking pace.',
+      'No sprinting, and slower than walking at first: but keep going straight and you pick up speed, up to faster than most sprints. Turn and the speed is gone.',
   },
 ];
 
-/** Skates: from walking speed up to this many times it, going straight for SKATE_RAMP seconds. */
+/** Skates: from this share of walking speed (slower than a walk) up to SKATE_TOP times it, going straight for SKATE_RAMP seconds. */
+export const SKATE_START = 0.75;
 export const SKATE_TOP = 2;
 export const SKATE_RAMP = 4;
 /** Turning loses this share of the glide per radian turned (a right angle loses it all). */

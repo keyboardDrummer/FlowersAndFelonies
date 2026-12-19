@@ -1,4 +1,4 @@
-import { Boot, RUNNER_REGEN, SKATE_RAMP, SKATE_STOP_LOSS, SKATE_TOP, SKATE_TURN_LOSS, WINDED_SPEED, bootSpec, sprintBootRegen } from './boots';
+import { Boot, RUNNER_REGEN, SKATE_RAMP, SKATE_START, SKATE_STOP_LOSS, SKATE_TOP, SKATE_TURN_LOSS, WINDED_SPEED, bootSpec, sprintBootRegen } from './boots';
 import {
   Rng,
   angleDiff,
@@ -507,7 +507,7 @@ export interface Player {
   carried: Weapon | null;
   /** The boots worn: runner boots, or sprint boots bought at a weapon shack (lost on death). */
   boots: Boot;
-  /** On skates: the speed picked up by going straight, 0 (walking pace) to 1 (top speed), and the way they last went. */
+  /** On skates: the speed picked up by going straight, 0 (slower than walking) to 1 (top speed), and the way they last went. */
   glide: number;
   glideDir: number;
   /** What is in hand: what they carry, a duel's sword (lent to the empty-handed), a borrowed catapult, or nothing (a ghost). */
@@ -1520,7 +1520,7 @@ export class Sim {
       } else {
         p.glide = Math.max(0, p.glide - SKATE_STOP_LOSS * dt);
       }
-      if (!picking && !p.sneaking) speed = WALK_SPEED * (1 + (SKATE_TOP - 1) * p.glide);
+      if (!picking && !p.sneaking) speed = WALK_SPEED * (SKATE_START + (SKATE_TOP - SKATE_START) * p.glide);
     }
     if (p.action) speed *= p.action.kind === 'block' ? SHIELD_SPEED : 0.5;
     // Walking (or sprinting) backwards, against the way you face, is a little slower.
