@@ -29,6 +29,7 @@ import {
   SNEAK_SPEED,
   SPOT_SECONDS,
   SWORD_ARC,
+  SWORD_LUNGE,
   SWORD_FINISHER_RANGE,
   SWORD_RANGE,
   Sim,
@@ -103,8 +104,8 @@ const DEVIL_RITUAL_EVERY = 20;
 const ARM_WISH: Record<Role, number> = { fighter: 0.6, guardian: 0.45, builder: 0.15 };
 /** What each role likes to buy. */
 const ARM_LIKES: Record<Role, Weapon[]> = {
-  fighter: ['spear', 'axe', 'longbow', 'crossbow'],
-  guardian: ['shield', 'shield', 'spear', 'longbow'],
+  fighter: ['rapier', 'spear', 'axe', 'longbow', 'crossbow'],
+  guardian: ['shield', 'shield', 'rapier', 'spear', 'longbow'],
   builder: ['shield', 'crossbow'],
 };
 /** It buys only with this many times the price in coins (it keeps some for clothes), unless disarmed. */
@@ -112,6 +113,13 @@ const ARM_RESERVE = 3;
 /** It walks at most this far to a shack for a better weapon, and gives up after ARM_PATIENCE seconds. */
 const ARM_DETOUR = 60;
 const ARM_PATIENCE = 25;
+
+/** A bot with a rapier tries to parry a blade this long before it lands. */
+const PARRY_LEAD = 0.15;
+/** The chance that it parries in time is its reflex times this (so 30 to 50%): one roll per swing coming at it. */
+const PARRY_SKILL = 0.6;
+/** Facing another blade it mostly waits for their swing: the chance per second that it strikes first. */
+const PARRY_OPEN = 0.6;
 
 /** How keen a ghost bot is to take revenge on its killer, rolled once per death. */
 const REVENGE_WISH: Record<Role, number> = { fighter: 0.9, guardian: 0.6, builder: 0.4 };
@@ -303,6 +311,10 @@ export class BotBrain {
   /** Whether it wants a weapon from a shack: one roll per life and per weapon carried. */
   private armRoll: { key: string; wants: boolean } | null = null;
   private armTarget: { shack: WeaponShack; item: Weapon; until: number } | null = null;
+  /** The swing it last rolled its reflexes for, so each gets one roll. */
+  private parryRoll = '';
+  /** Seconds since the last update. */
+  private dt = 0;
   /** A finding spell to cast this tick. */
   private castSeek: SeekKind | null = null;
   /** Where a ghost that knows no revival totem roams meanwhile. */
@@ -377,6 +389,7 @@ export class BotBrain {
   }
 
   update(dt: number) {
+    this.dt = dt;
     const p = this.player;
     const input = emptyInput();
 
@@ -450,7 +463,29 @@ export class BotBrain {
       input.seek = this.castSeek;
       this.castSeek = null;
     }
+    this.parry(input);
     p.input = input;
+  }
+
+  /** With a rapier, whatever else it is doing: answers a blade about to land on it, if its reflexes are quick enough. */
+  private parry(input: PlayerInput) {
+    const sim = this.sim;
+    const p = this.player;
+    if (p.ghost || p.action || sim.time < p.readyAt || !weaponSpec(p.item)?.strike?.guard) return;
+    for (const q of sim.players) {
+      const a = q.action;
+      if (q === p || q.ghost || a?.kind !== 'swing' || a.end - sim.time > PARRY_LEAD) continue;
+      const strike = weaponSpec(q.item)?.strike;
+      const reach = (strike?.range ?? SWORD_RANGE) + (strike?.lunge ?? SWORD_LUNGE);
+      if (dist(p.pos, q.pos) > reach || Math.abs(angleDiff(heading(sub(p.pos, q.pos)), q.facing)) > (strike?.arc ?? SWORD_ARC)) continue;
+      const key = `${q.id}@${a.start}`;
+      if (this.parryRoll === key || !sim.canSeePlayer(p, q)) continue;
+      this.parryRoll = key;
+      if (this.rng.next() >= (this.personality.reflex ?? 0.7) * PARRY_SKILL) continue;
+      input.use = true;
+      input.aim = heading(sub(q.pos, p.pos));
+      return;
+    }
   }
 
   private chooseMode(): Mode {
@@ -1620,7 +1655,9 @@ export class BotBrain {
         return;
       }
       if (d > reach - 0.6) this.moveTo(input, q.pos, d > 4 && p.stamina > 0.5);
-      if (d <= reach - 0.3 && sim.time >= p.readyAt && !p.action && sim.time >= q.safeUntil && !this.mateInTheWay(q)) {
+      // A rapier against another blade waits for their swing, and only now and then strikes first.
+      const waits = !!weaponSpec(p.item)?.strike?.guard && weaponClass(q.item) === 'blade' && this.rng.next() >= PARRY_OPEN * this.dt;
+      if (!waits && d <= reach - 0.3 && sim.time >= p.readyAt && !p.action && sim.time >= q.safeUntil && !this.mateInTheWay(q)) {
         input.use = true;
         input.aim = toQ;
       }

@@ -36,7 +36,7 @@ import { buildWeapon, onLeftArm, weaponDisplay } from './weapons';
 import { bootLift, buildBoot } from './boots';
 import { Boot } from '../sim/boots';
 import { staminaMax } from '../sim/skills';
-import { BASH_RANGE, BLOCK_ARC, WEAPONS, Weapon, shotStats, weaponClass, weaponSpec } from '../sim/weapons';
+import { BASH_RANGE, BLOCK_ARC, PARRY_ARC, WEAPONS, Weapon, shotStats, weaponClass, weaponSpec } from '../sim/weapons';
 
 const hex = (c: number) => '#' + c.toString(16).padStart(6, '0');
 
@@ -76,6 +76,8 @@ interface PlayerView {
   wasSwinging: boolean;
   /** Which combo step the current or last swing is. */
   swingStep: number;
+  /** When the swing in progress strikes. */
+  swingEnd: number;
   trail: THREE.Mesh;
   nocked: THREE.Object3D;
   labelObj: CSS2DObject;
@@ -1222,7 +1224,7 @@ export class WorldView {
     beacon.visible = false;
     root.add(beacon);
     this.scene.add(root);
-    pv = { root, body, head, armL, armR, legL, legR, label, pickBar, bob: 0, blink: 2 + rng.next() * 3, eyes, gear, catapult, horns, halo, band: duelBand, flame, beacon, ghost: false, follow: 0, wasSwinging: false, swingStep: 0, trail, nocked, labelObj: obj, labelHtml: '', shadows: true, yaw: p.facing, speed: 0, creep: 0, prone: 0, shoes, tired: 0, flush, sweat, seeThrough: false, seeMats: new Map(), seeOpacity: -1, sprout, outfitKey: '', outfit: [], flappers: [], tail, wings, worn: {}, haloY: 0.62 };
+    pv = { root, body, head, armL, armR, legL, legR, label, pickBar, bob: 0, blink: 2 + rng.next() * 3, eyes, gear, catapult, horns, halo, band: duelBand, flame, beacon, ghost: false, follow: 0, wasSwinging: false, swingStep: 0, swingEnd: 0, trail, nocked, labelObj: obj, labelHtml: '', shadows: true, yaw: p.facing, speed: 0, creep: 0, prone: 0, shoes, tired: 0, flush, sweat, seeThrough: false, seeMats: new Map(), seeOpacity: -1, sprout, outfitKey: '', outfit: [], flappers: [], tail, wings, worn: {}, haloY: 0.62 };
     this.players.set(p.id, pv);
     return pv;
   }
@@ -1626,6 +1628,7 @@ export class WorldView {
       else if (e.type === 'kill') this.burst(e.at, y + 0.9, [0xdff6ff, 0xffffff], 24, 2.2, -1.5);
       else if (e.type === 'disarm') this.burst(e.at, y + 1.2, [0xffd54a, 0xfff2b0, 0xdfe5ec], 30, 5, 9);
       else if (e.type === 'block') this.burst(e.at, y + 1.1, [0xfff2b0], 10, 4, 6);
+      else if (e.type === 'parry') this.burst(e.at, y + 1.2, [0xffffff, 0xffe28a, 0xbfe6ff], 26, 6, 7);
       else if (e.type === 'pass') this.burst(e.at, y + 2, [0xff5252, 0x40c4ff, 0xffd740, 0xffffff], 14, 3, 5);
       else if (e.type === 'drop') this.burst(e.at, y + 0.2, [0x8a6a42, 0x6b5b3a], 10, 2, 8);
       else if (e.type === 'pigeon') this.burst(e.at, e.y ?? y + 4, [0xffffff, 0xcfd6df, 0x9aa3b0], 22, 2.5, 3);
@@ -1894,9 +1897,11 @@ export class WorldView {
     pv.catapult.visible = p.item === 'catapult';
     const a = p.action;
     const swinging = a?.kind === 'swing';
-    // A spear thrusts (step 3), the great axe sweeps wide (step 4), the sword slashes (combo steps 0 to 2).
-    if (swinging) pv.swingStep = p.item === 'spear' ? 3 : p.item === 'axe' ? 4 : (a.step ?? 0);
-    if (pv.wasSwinging && !swinging) this.startSlash(pv, p);
+    // A spear or rapier thrusts (step 3), the great axe sweeps wide (step 4), the sword slashes (combo steps 0 to 2).
+    if (swinging) pv.swingStep = p.item === 'spear' || p.item === 'rapier' ? 3 : p.item === 'axe' ? 4 : (a.step ?? 0);
+    if (swinging) pv.swingEnd = a.end;
+    // (A parry ends the rapier's strike long before it lands: no thrust to show.)
+    if (pv.wasSwinging && !swinging && sim.time > pv.swingEnd - 0.1) this.startSlash(pv, p);
     pv.wasSwinging = swinging;
     pv.follow = Math.max(0, pv.follow - dt);
     const step = pv.swingStep;
@@ -1933,6 +1938,15 @@ export class WorldView {
         pv.armR.rotation.z = -0.2;
         pv.body.rotation.y = 0;
         pv.body.rotation.x = -0.15 * k;
+      }
+      if (sim.isParrying(p)) {
+        // The rapier's guard: blade held upright across the body, and a pale gleam over the side it covers.
+        pv.armR.rotation.x = -1.0;
+        pv.armR.rotation.z = 0.35;
+        pv.armR.position.z = 0.1;
+        pv.body.rotation.y = 0.25;
+        pv.trail.geometry = slashGeo(1.1, PARRY_ARC);
+        (pv.trail.material as THREE.MeshBasicMaterial).opacity = 0.45;
       }
     } else if (pv.follow > 0) {
       // Follow through, quickly sweeping across.
@@ -2127,6 +2141,7 @@ export class WorldView {
       add(m, x, y, z);
     };
     show('sword', -0.55, 1.12, 0.85, 0, Math.PI / 2);
+    show('rapier', -0.35, 1.12, 1.0, 0, Math.PI / 2);
     show('crossbow', 0.35, 1.12, 0.85, 0, Math.PI / 2);
     show('shield', 0.93, 1.1, -0.1, Math.PI / 2, 0);
     show('axe', -0.93, 1.0, -0.35, Math.PI / 2, 0.3);

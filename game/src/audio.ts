@@ -34,6 +34,7 @@ export type Sfx =
   | 'pierce'
   | 'block'
   | 'clang'
+  | 'parry'
   | 'thock'
   | 'stick'
   | 'disarm'
@@ -771,6 +772,11 @@ export class Music {
         this.noiseHit(t, 0.4, 0.05, 'bandpass', 2200, this.sfxBus);
         this.noiseHit(t, 0.3, 0.1, 'lowpass', 700, this.sfxBus);
         this.ring(t, [620, 1180, 1870, 2650, 3900], 0.09, 0.8);
+        break;
+      case 'parry':
+        // Steel sliding off steel: a scrape up the blade and a clear, high ring.
+        this.sweep(t, 0.005, 0.14, 0.35, 5, [2400, 5200, 7000]);
+        this.ring(t + 0.03, [1480, 2960, 4430], 0.1, 0.9);
         break;
       case 'thock':
         // An arrow stopped by a shield: a hard wooden knock and a little quiver.

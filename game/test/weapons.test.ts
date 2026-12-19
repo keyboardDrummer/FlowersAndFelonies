@@ -183,6 +183,103 @@ describe('bought weapons', () => {
   });
 });
 
+describe('the rapier', () => {
+  const rapier = weaponSpec('rapier')!.strike!;
+  function fencers(d = 1.8) {
+    const s = setup();
+    s.b.carried = s.b.item = 'rapier';
+    face(s.a, s.b, d);
+    return s;
+  }
+
+  it('parries a blade that lands during its guard: the attacker dies instead', () => {
+    for (const weapon of ['sword', 'spear', 'axe', 'rapier'] as const) {
+      const { sim, a, b } = fencers(weapon === 'spear' ? 2.8 : 1.8); // (a spear misses up close)
+      a.carried = a.item = weapon;
+      b.quest = { kind: 'devil', until: sim.time + 60, count: 0 };
+      const prestige = b.prestige;
+      press(sim, a, { use: true, aim: 0 });
+      wait(sim, (weaponSpec(weapon)!.strike?.windup ?? SWORD_WINDUP) - 0.15);
+      press(sim, b, { use: true, aim: Math.PI });
+      wait(sim, 0.2);
+      expect(a.ghost, weapon).toBe(true);
+      expect(b.ghost, weapon).toBe(false);
+      expect(b.stats.kills).toBe(1);
+      expect(b.prestige).toBeGreaterThan(prestige);
+      expect(sim.events.filter((e) => e.type === 'parry')).toHaveLength(1);
+    }
+  });
+
+  it('loses to a sword when both press at the same moment', () => {
+    const { sim, a, b } = fencers();
+    a.input = { ...emptyInput(), use: true, aim: 0 };
+    press(sim, b, { use: true, aim: Math.PI });
+    wait(sim, 0.7);
+    expect(b.ghost).toBe(true);
+    expect(a.ghost).toBe(false);
+  });
+
+  it('does not parry from behind', () => {
+    const { sim, a, b } = fencers();
+    press(sim, a, { use: true, aim: 0 });
+    wait(sim, SWORD_WINDUP - 0.15);
+    press(sim, b, { use: true, aim: 0 });
+    wait(sim, 0.2);
+    expect(b.ghost).toBe(true);
+    expect(a.ghost).toBe(false);
+  });
+
+  it('with nothing to parry, thrusts late and then has to recover', () => {
+    const { sim, a, b } = fencers();
+    press(sim, b, { use: true, aim: Math.PI });
+    wait(sim, SWORD_WINDUP + 0.1);
+    expect(a.ghost).toBe(false);
+    wait(sim, rapier.windup - SWORD_WINDUP);
+    expect(a.ghost).toBe(true);
+    press(sim, b, { use: true, aim: Math.PI });
+    expect(b.action).toBeNull();
+  });
+
+  it('does not stop an arrow', () => {
+    const { sim, a, b } = fencers(8);
+    a.carried = a.item = 'bow';
+    press(sim, a, { use: true, aim: 0, aimDist: 8 });
+    for (let t = 0; t < BOW_DRAW + 1 && !b.ghost; t += DT) {
+      a.input = { ...emptyInput(), aim: 0, aimDist: 8 };
+      b.readyAt = 0;
+      if (!sim.isParrying(b)) b.action = null;
+      press(sim, b, { use: true, aim: Math.PI });
+    }
+    expect(b.ghost).toBe(true);
+  });
+
+  it('bots parry some of the swings at them, but not all', () => {
+    const sim = new Sim(world, 5);
+    const ai = new AIDirector(sim, 11);
+    populate(sim, ai, { humanName: 'Remy', humanSkills: build, bots: 1 });
+    const [a, b] = [sim.players.find((p) => p.isHuman)!, sim.players.find((p) => !p.isHuman)!];
+    let parried = 0;
+    let died = 0;
+    for (let i = 0; i < 40; i++) {
+      for (const p of [a, b]) Object.assign(p, { ghost: false, action: null, combo: null, quest: null, revengeOn: null, readyAt: 0, safeUntil: 0 });
+      a.carried = a.item = 'sword';
+      b.carried = b.item = 'rapier';
+      face(a, b, 1.5);
+      a.input = { ...emptyInput(), use: true, aim: 0 };
+      for (let t = 0; t < SWORD_WINDUP + 0.1; t += DT) {
+        ai.update(DT);
+        b.input.move = v(0, 0); // (or it walks out of the sword's way, to wherever it was going)
+        sim.step(DT);
+        a.input = emptyInput();
+      }
+      if (a.ghost) parried++;
+      if (b.ghost) died++;
+    }
+    expect(parried).toBeGreaterThan(5);
+    expect(died).toBeGreaterThan(5);
+  });
+});
+
 describe('the shield', () => {
   it('blocks a blade from the front, but not from behind', () => {
     const { sim, a, b } = setup();

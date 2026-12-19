@@ -42,6 +42,18 @@ export function buildWeapon(id: Weapon): THREE.Object3D {
       g.rotation.x = Math.PI;
       break;
     }
+    case 'rapier': {
+      // A long needle of a blade, a round guard and a gilded cup over the hand.
+      const blade = mesh(new THREE.ConeGeometry(0.022, 0.95, 6), STEEL, 0, -0.74, 0.1);
+      blade.rotation.x = Math.PI;
+      const cup = mesh(new THREE.SphereGeometry(0.1, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2), 0xd9a93a, 0, -0.27, 0.1);
+      cup.rotation.x = Math.PI;
+      g.add(blade, cup, mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.015, 12), 0xd9a93a, 0, -0.26, 0.1));
+      g.add(mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.16, 6), 0x2a2a34, 0, -0.17, 0.1));
+      g.position.y = -0.1;
+      g.rotation.x = Math.PI;
+      break;
+    }
     case 'spear': {
       // A long shaft held near its middle, with a leaf-shaped iron head.
       g.add(mesh(new THREE.CylinderGeometry(0.025, 0.03, 2.0, 6), WOOD, 0, -0.7, 0.1));

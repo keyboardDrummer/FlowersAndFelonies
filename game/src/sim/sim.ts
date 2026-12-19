@@ -49,6 +49,8 @@ import {
   BLOCK_COOLDOWN,
   BLOCK_TIME,
   BOW_SHOT,
+  PARRY_ARC,
+  PARRY_RECOVER,
   SHIELD_SPEED,
   WEAPON_SHACK_COUNT,
   WEAPON_SHACK_RANGE,
@@ -754,6 +756,7 @@ export type EventType =
   | 'buy'
   | 'arm'
   | 'block'
+  | 'parry'
   | 'raise'
   | 'stick'
   | 'disarm'
@@ -1199,6 +1202,12 @@ export class Sim {
   /** Whether a raised shield is up right now. */
   isBlocking(p: Player): boolean {
     return p.action?.kind === 'block' && p.action.end > this.time;
+  }
+
+  /** Whether a rapier's guard is up right now: the first part of its strike. */
+  isParrying(p: Player): boolean {
+    const guard = weaponSpec(p.item)?.strike?.guard;
+    return !!guard && p.action?.kind === 'swing' && this.time < p.action.start + guard;
   }
 
   /** Pays Prestige, and as many coins with it. */
@@ -2044,16 +2053,32 @@ export class Sim {
   private strike(p: Player, step = 0, stats?: { range: number; arc: number; minRange?: number }) {
     const range = stats?.range ?? (step === 2 ? SWORD_FINISHER_RANGE : SWORD_RANGE);
     const arc = stats?.arc ?? (step === 2 ? SWORD_FINISHER_ARC : SWORD_ARC);
-    for (const q of this.players) {
-      if (q === p || !this.canBeHit(q)) continue;
+    const hit = this.players.filter((q) => {
+      if (q === p || !this.canBeHit(q)) return false;
       const d = dist(p.pos, q.pos);
-      if (d > range || d < (stats?.minRange ?? 0) || Math.abs(angleDiff(heading(sub(q.pos, p.pos)), p.facing)) > arc) continue;
+      return d <= range && d >= (stats?.minRange ?? 0) && Math.abs(angleDiff(heading(sub(q.pos, p.pos)), p.facing)) <= arc;
+    });
+    // One parry stops the whole strike, also for anyone else it would have hit.
+    const parrier = hit.find((q) => this.isParrying(q) && Math.abs(angleDiff(heading(sub(p.pos, q.pos)), q.facing)) <= PARRY_ARC);
+    if (parrier) {
+      this.parry(parrier, p);
+      return;
+    }
+    for (const q of hit) {
       if (this.shieldFaces(q, p.pos)) {
         this.log('block', `${q.name} blocked ${p.name}'s ${weaponSpec(p.item)?.name.toLowerCase() ?? 'blow'}`, 'good', [q.id, p.id], q.pos, undefined, (p.item ?? 'sword') as Weapon);
         continue;
       }
       this.kill(q, p, 'sword', (p.item ?? 'sword') as Weapon);
     }
+  }
+
+  /** q's guard catches p's blade: p dies instead (unless just revived, then the blow is only turned away). */
+  private parry(q: Player, p: Player) {
+    q.action = null;
+    q.readyAt = this.time + PARRY_RECOVER;
+    this.log('parry', `${q.name} parried ${p.name}'s ${weaponSpec(p.item)?.name.toLowerCase() ?? 'blow'}`, 'good', [q.id, p.id], q.pos, undefined, q.item as Weapon);
+    if (this.canBeHit(p)) this.kill(p, q, 'sword', q.item as Weapon);
   }
 
   private stepArrows(dt: number) {
