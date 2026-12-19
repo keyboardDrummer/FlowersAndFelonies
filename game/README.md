@@ -326,7 +326,7 @@ away, so a very near hunt still wins but a deserted one beats a popular one at a
 At a pigeon shoot, a bot borrows a catapult, picks a pigeon it can see, and walks (never sprints, unless it is
 careless) to a spot 8 to 13 m away with no tree trunk in the way. It leads pigeons in flight, follows the ones that
 fly out of reach, and walks among the trees when it sees none. Its aim is a little off on each shot, more so at a
-bird in flight.
+bird in flight, and it takes up to 0.8 s extra to line up the next one, so humans have a fair chance.
 
 ## Code layout
 
