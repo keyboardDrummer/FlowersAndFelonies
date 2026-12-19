@@ -84,7 +84,7 @@ The bot walks to the pigeon totem to start a shoot or borrow a catapult. It walk
 
 - **Choosing a pigeon.** It prefers a visible pigeon about 10 m away and sitting still. A bird in flight is a worse choice, and one more than 18 m off is almost never chosen. A pigeon someone with a catapult is closer to counts 4 m worse.
 - **Finding a place to shoot from.** For a perched pigeon it tests 24 spots on rings 9 m and 12 m around the tree, and walks to the nearest one with open ground and no trunk in the way. If there is none, it ignores that pigeon for 8 seconds.
-- **Aiming.** It aims where the pigeon will be when the stone arrives, plus a fresh random error each shot. The error is smaller for a sitting bird than a flying one.
+- **Aiming.** It aims where the pigeon will be when the stone arrives, plus a fresh random error each shot. The error is smaller for a sitting bird than a flying one. After each shot it takes up to 0.8 s extra to line up the next one, so a quick human can outshoot it.
 - **No pigeon in sight.** It walks among the shoot's trees, stopping 8 m short of each so it does not flush what sits there.
 
 ### Keep-up

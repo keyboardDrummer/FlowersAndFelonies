@@ -14,6 +14,7 @@ import {
   JUMP_MIN_HEIGHT,
   Ball,
   BallField,
+  CATAPULT_COOLDOWN,
   CATAPULT_DRAW,
   CLAIM_RANGE,
   HuntSpot,
@@ -240,6 +241,12 @@ const SHOOT_NEAR = 8;
 const SHOOT_FAR = 13;
 /** How far a bot fires at a bird in flight. */
 const SHOOT_FLYING_MAX = 18;
+/** How far off a bot may aim, to the side (radians) at a perched pigeon and at one in flight, and up or down (m). */
+const SHOOT_ERROR_PERCHED = 0.11;
+const SHOOT_ERROR_FLYING = 0.16;
+const SHOOT_ERROR_HEIGHT = 0.6;
+/** A bot takes up to this long (s) to line up its next shot once the catapult is ready again. */
+const SHOOT_PAUSE = 0.8;
 
 /** A bot alone at a keep-up field with no ball gives up after this long. */
 const LONELY_SECONDS = 8;
@@ -347,6 +354,8 @@ export class BotBrain {
   private scoutTree: number | null = null;
   /** This shot's aiming error (heading and height), drawn when the bot pulls back the catapult. */
   private aimError = { yaw: 0, y: 0 };
+  /** When it has lined up its next catapult shot. */
+  private nextShotAt = 0;
   /** Pigeons it gave up on for now (no clear shot), until the given time. */
   private skip = new Map<number, number>();
   private visited = new Set<number>();
@@ -966,17 +975,19 @@ export class BotBrain {
     const release = p.action ? p.action.end : sim.time + CATAPULT_DRAW;
     let at = pigeonAt(target, release);
     for (let k = 0; k < 2; k++) at = pigeonAt(target, release + dist(p.pos, at.pos) / ARROW_SPEED);
-    if (!p.action) {
-      // A fresh aiming error for each shot: a perched bird is the easier mark.
-      const spread = flying ? 0.12 : 0.08;
-      this.aimError = { yaw: this.rng.range(-spread, spread), y: this.rng.range(-0.5, 0.5) };
+    const fire = !p.action && sim.time >= Math.max(p.readyAt, this.nextShotAt);
+    if (fire) {
+      // A fresh aiming error for each shot (a perched bird is the easier mark), and a moment to line up the one after.
+      const spread = flying ? SHOOT_ERROR_FLYING : SHOOT_ERROR_PERCHED;
+      this.aimError = { yaw: this.rng.range(-spread, spread), y: this.rng.range(-SHOOT_ERROR_HEIGHT, SHOOT_ERROR_HEIGHT) };
+      this.nextShotAt = sim.time + CATAPULT_COOLDOWN + this.rng.range(0, SHOOT_PAUSE);
     }
     const aim = heading(sub(at.pos, p.pos)) + this.aimError.yaw;
     input.face = aim;
     input.aimDist = dist(p.pos, at.pos);
     input.aimY = at.y + this.aimError.y;
     if (p.action) input.aim = aim;
-    else if (sim.time >= p.readyAt) {
+    else if (fire) {
       input.use = true;
       input.aim = aim;
     }
