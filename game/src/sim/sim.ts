@@ -69,9 +69,9 @@ import {
   SHACK_HP,
   SHACK_RADIUS,
   SHACK_RANGE,
-  SHACK_SHARE,
   Shack,
   ShackKind,
+  shackEarned,
   shackFor,
   shackSpec,
 } from './shacks';
@@ -1747,12 +1747,13 @@ export class Sim {
   private sold(p: Player, price: number, what: string) {
     const shack = this.shackAt(p)!;
     const owner = shack.owner === p.id ? undefined : this.player(shack.owner);
-    const share = Math.round(price * SHACK_SHARE);
+    let share = 0;
     if (owner) {
+      share = shackEarned(shack.sales + price) - shackEarned(shack.sales);
+      shack.sales += price;
       owner.prestige += share;
-      shack.earned += share;
     }
-    this.log('arm', `${p.name} bought ${what}${owner ? ` (+${share} for ${owner.name})` : ''}`, 'info', owner ? [p.id, owner.id] : [p.id], p.pos);
+    this.log('arm', `${p.name} bought ${what}${owner && share ? ` (+${share} for ${owner.name})` : ''}`, 'info', owner && share ? [p.id, owner.id] : [p.id], p.pos);
   }
 
   // ---- shacks ------------------------------------------------------------------
@@ -1767,7 +1768,7 @@ export class Sim {
 
   /** Puts a new shack on the map, whatever stands there. */
   placeShack(kind: ShackKind, pos: Vec2, turn: number, owner?: Player): Shack {
-    const s: Shack = { id: this.nextShackId++, kind, pos: wrap(pos), turn, hp: SHACK_HP, owner: owner?.id ?? -1, ownerName: owner?.name ?? 'Someone', earned: 0 };
+    const s: Shack = { id: this.nextShackId++, kind, pos: wrap(pos), turn, hp: SHACK_HP, owner: owner?.id ?? -1, ownerName: owner?.name ?? 'Someone', sales: 0 };
     this.shacks.push(s);
     return s;
   }

@@ -1,7 +1,7 @@
 import { Player, Sim } from './sim/sim';
 import { HumanInput } from './input';
 import { WEAPONS, Weapon, weaponSpec } from './sim/weapons';
-import { SHACK_SHARE, shackFor, shackSpec } from './sim/shacks';
+import { SHACK_SHARE, shackEarned, shackFor, shackSpec } from './sim/shacks';
 import { escapeHtml } from './render/view';
 import { shackThumbnails } from './render/weapons';
 import { BOOTS, Boot } from './sim/boots';
@@ -94,7 +94,7 @@ export class ShackPanel {
     }).join('');
     const builder =
       shack.owner === me.id
-        ? `You built this shack: it has earned you <b>★ ${shack.earned}</b> so far. What you buy here yourself earns nothing.`
+        ? `You built this shack: others spent <b>◉ ${shack.sales}</b> here, which earned you <b>★ ${shackEarned(shack.sales)}</b> so far. What you buy here yourself earns nothing.`
         : `Built by <b>${escapeHtml(shack.ownerName)}</b>, who gets ${Math.round(SHACK_SHARE * 100)}% of every sale as Prestige.`;
     const html =
       `<div class="head"><h2 style="color:#${spec.color.toString(16).padStart(6, '0')}">${spec.name}</h2><div class="coins">◉ <b>${me.coins}</b> coins</div></div>` +

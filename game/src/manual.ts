@@ -490,7 +490,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>Press <kbd>Z</kbd> and choose. It costs <b>${SHACK_COST} Prestige</b> (your score, not your coins).</li>
         <li>A see-through shack shows where it will stand: green when it can, red when it cannot. Turn it with the mouse wheel or
         <kbd>Z</kbd>, then place it with <kbd>F</kbd> or a click. The arrow points out of its front.</li>
-        <li>You get <b>${pct(SHACK_SHARE)}</b> of every sale to someone else as Prestige, wherever you are, also as a ghost.</li>
+        <li>You get <b>${pct(SHACK_SHARE)}</b> of every sale to someone else as Prestige, wherever you are, also as a ghost. It adds up: every ${Math.round(1 / SHACK_SHARE)} coins spent there are a point.</li>
       </ul>
       <h4>Bringing one down</h4>
       <ul>

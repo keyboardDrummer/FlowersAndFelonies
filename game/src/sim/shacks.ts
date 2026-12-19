@@ -42,8 +42,8 @@ export interface Shack {
   /** Who built it (player id), and their name, also for when they have left. */
   owner: number;
   ownerName: string;
-  /** Prestige its sales have paid the builder so far. */
-  earned: number;
+  /** Coins others have spent here: the builder has been paid their share of it, in whole points (see shackEarned). */
+  sales: number;
 }
 
 /** A building order: which shack, and which way its front faces. */
@@ -54,8 +54,10 @@ export interface BuildOrder {
 
 /** Prestige it takes to build a shack (coins are not touched). An average player earns about this in three minutes. */
 export const SHACK_COST = 400;
-/** The builder's share of every sale to someone else, as Prestige. */
-export const SHACK_SHARE = 0.5;
+/** The builder's share of what others spend at their shack, as Prestige. It adds up over sales, and is paid in whole points. */
+export const SHACK_SHARE = 0.01;
+/** Prestige a shack has paid its builder after this many coins of sales. (The bit extra is for rounding errors.) */
+export const shackEarned = (sales: number) => Math.floor(sales * SHACK_SHARE + 1e-6);
 /** Hits a shack takes: at the last one it comes down. */
 export const SHACK_HP = 3;
 /** For a devil who brings a shack down. Less than it costs, so nobody gains by building one for a friend to wreck. */

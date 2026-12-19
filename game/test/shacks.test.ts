@@ -3,7 +3,7 @@ import { makeSnapshot, sanitizeInput } from '../src/net';
 import { startPlaytest } from '../src/playtest';
 import { add, dist, v } from '../src/sim/math';
 import { Player, Sim, TotemKind, emptyInput } from '../src/sim/sim';
-import { BUILD_DIST, PRESTIGE_PER_SHACK, SHACKS, SHACK_COST, SHACK_HP, SHACK_SHARE, Shack } from '../src/sim/shacks';
+import { BUILD_DIST, PRESTIGE_PER_SHACK, SHACKS, SHACK_COST, SHACK_HP, SHACK_SHARE, Shack, shackEarned } from '../src/sim/shacks';
 import { WEAPONS, weaponSpec } from '../src/sim/weapons';
 import { World } from '../src/sim/world';
 
@@ -131,11 +131,21 @@ describe('what shacks sell', () => {
     const coins = a.coins;
     b.pos = add(s.pos, v(2, 0));
     press(sim, b, { arm: 'axe' });
-    const share = Math.round(weaponSpec('axe')!.price * SHACK_SHARE);
     expect(b.coins).toBe(100 - weaponSpec('axe')!.price);
+    // 1%: one axe is not a whole point yet, but sales add up.
+    expect(SHACK_SHARE).toBe(0.01);
+    expect(a.prestige).toBe(before);
+    b.coins = 1000;
+    for (let i = 0; i < 3; i++) {
+      b.carried = b.item = null;
+      press(sim, b, { arm: 'axe' });
+    }
+    expect(s.sales).toBe(4 * weaponSpec('axe')!.price);
+    const share = Math.floor(s.sales / 100);
+    expect(share).toBeGreaterThan(0);
     expect(a.prestige).toBe(before + share);
     expect(a.coins).toBe(coins);
-    expect(s.earned).toBe(share);
+    for (let k = 0; k <= 200; k++) expect(shackEarned(k * 100)).toBe(k);
     press(sim, a, { arm: 'sword' });
     expect(a.item).toBe('sword');
     expect(a.prestige).toBe(before + share);
