@@ -14,7 +14,7 @@ describe('bots only kill for Prestige', () => {
     let unpaid = 0;
     let parries = 0;
     const why: string[] = [];
-    for (const seed of [3, 4]) {
+    for (const seed of [3, 4, 5, 6]) {
       const sim = new Sim(new World(7), seed);
       const ai = new AIDirector(sim, 17);
       const human = populate(sim, ai, { humanName: 'Remy', humanSkills: build, bots: 14 });
