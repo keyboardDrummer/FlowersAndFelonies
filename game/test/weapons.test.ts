@@ -257,6 +257,26 @@ describe('the shield', () => {
     expect(b.item).toBe('bow');
   });
 
+  it('cannot take another shield, raised or not', () => {
+    const { sim, a, b } = setup();
+    a.carried = a.item = 'shield';
+    b.carried = b.item = 'shield';
+    face(a, b, 1.2);
+    press(sim, a, { use: true, hold: true, aim: 0 });
+    for (let t = 0; t < BASH_DELAY + 0.3; t += DT) press(sim, a, { hold: true, aim: 0 });
+    expect(sim.isBlocking(a)).toBe(true);
+    expect(b.item).toBe('shield');
+    // Both raised, face to face: both keep theirs.
+    b.input = { ...emptyInput(), use: true, hold: true, aim: Math.PI };
+    press(sim, a, { hold: true, aim: 0 });
+    b.input = { ...emptyInput(), hold: true, aim: Math.PI };
+    for (let t = 0; t < BASH_DELAY + 0.3; t += DT) press(sim, a, { hold: true, aim: 0 });
+    expect(sim.isBlocking(b)).toBe(true);
+    expect(a.item).toBe('shield');
+    expect(b.item).toBe('shield');
+    expect(a.stats.disarms + b.stats.disarms).toBe(0);
+  });
+
   it('pays an angel for disarming a devil', () => {
     const { sim, a, b } = setup();
     a.carried = a.item = 'shield';

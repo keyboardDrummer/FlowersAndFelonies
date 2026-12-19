@@ -1924,10 +1924,10 @@ export class Sim {
     return this.isBlocking(p) && Math.abs(angleDiff(heading(sub(from, p.pos)), p.facing)) <= BLOCK_ARC;
   }
 
-  /** A raised shield pushed into someone holding a weapon (or a shield) takes it away from them. */
+  /** A raised shield pushed into someone holding a weapon takes it away from them. Another shield it cannot take. */
   private shieldBash(p: Player) {
     for (const q of this.players) {
-      if (q === p || q.ghost || !q.item || q.item === 'catapult') continue;
+      if (q === p || q.ghost || !q.item || q.item === 'catapult' || q.item === 'shield') continue;
       if (dist(p.pos, q.pos) > BASH_RANGE + 2 * PLAYER_RADIUS) continue;
       if (Math.abs(angleDiff(heading(sub(q.pos, p.pos)), p.facing)) > BLOCK_ARC) continue;
       this.disarm(q, p);
