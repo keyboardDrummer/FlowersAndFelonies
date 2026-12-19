@@ -2,9 +2,10 @@
  * Playtests: small, made-up situations to try one thing out, started from a tucked-away part of
  * the start menu. They run as a private game on this browser only.
  */
-import { Rng, Vec2, add, dist, fromHeading, len, norm, scale, sub } from './sim/math';
+import { Rng, Vec2, add, dist, fromHeading, len, heading, norm, scale, sub } from './sim/math';
 import { Player, Sim, emptyInput } from './sim/sim';
 import { botProfiles } from './sim/roster';
+import { SHACKS, SHACK_COST } from './sim/shacks';
 import { Skills } from './sim/skills';
 
 export interface Playtest {
@@ -18,6 +19,11 @@ export const PLAYTESTS: Playtest[] = [
     id: 'crouch',
     label: 'Crouching',
     help: 'A small patch with bushes and trees, where the bots sneak: creeping about, lying still, hiding in bushes. Now and then one stands up for a few seconds.',
+  },
+  {
+    id: 'shacks',
+    label: 'Building and wrecking shacks',
+    help: 'Plenty of Prestige and coins to build shacks with (Z), one of each kind built by someone else to shop at or wreck, and a devil totem close by.',
   },
 ];
 
@@ -35,10 +41,44 @@ export interface PlaytestRun {
 
 export function startPlaytest(id: string, sim: Sim, opts: PlaytestOptions): PlaytestRun {
   switch (id) {
+    case 'shacks':
+      return shackTest(sim, opts);
     case 'crouch':
     default:
       return crouchTest(sim, opts);
   }
+}
+
+// ---- shacks -----------------------------------------------------------------------
+
+/** Someone else's shacks in front of you, means to build your own, and a devil totem that never runs out. */
+function shackTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
+  const w = sim.world;
+  const rng = new Rng((Math.random() * 1e9) | 0);
+  const at = sim.findTotemSpot();
+  const me = sim.addPlayer({ name: opts.humanName, color: 0xffc83d, skills: opts.humanSkills, isHuman: true, pos: at, tag: opts.humanTag ?? undefined });
+  me.prestige = SHACK_COST * 10;
+  me.coins = 1000;
+  me.carried = me.item = 'axe';
+  const b = botProfiles(1)[0];
+  const other = sim.addPlayer({ name: b.name, color: b.color, skills: b.skills, pos: w.findLand(rng, at, 20, 30) });
+  SHACKS.forEach(({ id }, i) => {
+    let spot = add(at, scale(fromHeading(i * 2.1), 12));
+    for (let k = 0; k < 60 && (w.blocked(spot) || w.obstaclesNear(spot, 1.5).length || sim.shackNear(spot, 8)); k++) spot = w.findLand(rng, at, 9, 22);
+    sim.placeShack(id, spot, heading(sub(at, spot)), other);
+  });
+  const devil = sim.totems.find((t) => t.kind === 'devil');
+  const home = w.findLand(rng, at, 4, 7);
+  return {
+    me,
+    step() {
+      // The devil totem stays close.
+      if (devil && (devil.readyAt > sim.time || dist(devil.pos, home) > 1)) {
+        devil.pos = { ...home };
+        devil.readyAt = 0;
+      }
+    },
+  };
 }
 
 // ---- crouching ------------------------------------------------------------------

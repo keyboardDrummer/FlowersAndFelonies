@@ -32,7 +32,9 @@ import { PLAYER_RADIUS } from '../sim/constants';
 import { Arena, Bridge, STREAM_HALF_WIDTH, World } from '../sim/world';
 import { COSMETICS, Outfit, SLOTS, Slot } from '../sim/cosmetics';
 import { buildCosmetic, displayModel } from './cosmetics';
-import { buildWeapon, onLeftArm, weaponDisplay } from './weapons';
+import { buildWeapon, onLeftArm } from './weapons';
+import { buildShack, shackPreview } from './shacks';
+import { Shack, ShackKind, shackSpec } from '../sim/shacks';
 import { bootLift, buildBoot } from './boots';
 import { Boot } from '../sim/boots';
 import { staminaMax } from '../sim/skills';
@@ -110,11 +112,17 @@ interface PlayerView {
 
 interface ShackView {
   group: THREE.Group;
-  sign: THREE.Object3D;
+  /** The shack as last seen, and the state its model shows. */
+  shack: Shack;
+  hp: number;
+  /** When it was last hit (it shakes), last puffed smoke, and when it came down (a heap of rubble for a while). */
+  hitAt: number;
+  smokeAt: number;
+  fellAt: number | null;
 }
-
-/** The weapon shacks' colour: iron and fire. */
-export const SHACK_COLOR = 0xe0662a;
+/** A fallen shack collapses in this time, and its rubble lies there this long. */
+const COLLAPSE_SECONDS = 0.45;
+const RUBBLE_SECONDS = 10;
 
 interface ShopView {
   group: THREE.Group;
@@ -1576,16 +1584,8 @@ export class WorldView {
       sv.display.position.y = 1.95 + Math.sin(time * 2 + shop.id) * 0.06;
     }
 
-    // Weapon shacks: only the living can see them.
-    for (const shack of sim.shacks) {
-      const hv = this.shackView(shack.id);
-      hv.group.visible = !me.ghost;
-      if (me.ghost) continue;
-      const hp = this.near(shack.pos);
-      hv.group.position.set(hp.x, w.terrainAt(shack.pos.x, shack.pos.z), hp.z);
-      hv.group.rotation.y = shack.id * 2.3;
-      hv.sign.rotation.y = time * 1.2;
-    }
+    // Shacks: only the living can see them.
+    this.drawShacks(me, time);
 
     // Totems: there while ready; gone (respawning elsewhere) otherwise.
     const liveTotems = new Set<number>();
@@ -1626,6 +1626,12 @@ export class WorldView {
       else if (e.type === 'kill') this.burst(e.at, y + 0.9, [0xdff6ff, 0xffffff], 24, 2.2, -1.5);
       else if (e.type === 'disarm') this.burst(e.at, y + 1.2, [0xffd54a, 0xfff2b0, 0xdfe5ec], 30, 5, 9);
       else if (e.type === 'block') this.burst(e.at, y + 1.1, [0xfff2b0], 10, 4, 6);
+      else if (e.type === 'build') this.burst(e.at, y + 0.8, [0xd8c39a, 0xb07a40, 0xffffff], 40, 3.5, 4, 1.5);
+      else if (e.type === 'shackHit') this.burst(e.at, y + 1.3, [0x8a5a2e, 0xb07a40, 0x4a3020], 26, 5, 10, 1.8);
+      else if (e.type === 'shackDown') {
+        this.burst(e.at, y + 1.2, [0x8a5a2e, 0xb07a40, 0x4a3020, ...(this.shackColorAt(e.at) ?? [])], 80, 7, 11, 2.4);
+        this.burst(e.at, y + 0.5, [0x9a9088, 0xb8afa6], 40, 3, -0.4, 3);
+      }
       else if (e.type === 'pass') this.burst(e.at, y + 2, [0xff5252, 0x40c4ff, 0xffd740, 0xffffff], 14, 3, 5);
       else if (e.type === 'drop') this.burst(e.at, y + 0.2, [0x8a6a42, 0x6b5b3a], 10, 2, 8);
       else if (e.type === 'pigeon') this.burst(e.at, e.y ?? y + 4, [0xffffff, 0xcfd6df, 0x9aa3b0], 22, 2.5, 3);
@@ -2097,55 +2103,97 @@ export class WorldView {
     }
   }
 
-  /** A small wooden shack with a plank roof, a counter in front and weapons hung on its walls. */
-  private shackView(id: number): ShackView {
-    let hv = this.shackViews.get(id);
-    if (hv) return hv;
-    const group = new THREE.Group();
-    const wood = lambert(0x8a5a2e);
-    const dark = lambert(0x4a3020);
-    const add = (o: THREE.Object3D, x: number, y: number, z: number) => {
-      o.position.set(x, y, z);
-      o.traverse((m) => (m.castShadow = true));
-      group.add(o);
-      return o;
-    };
-    // Walls of upright planks, and a door-less front with a counter.
-    add(new THREE.Mesh(new THREE.BoxGeometry(1.8, 1.9, 1.5), wood), 0, 0.95, -0.1);
-    for (let i = 0; i < 6; i++) add(new THREE.Mesh(new THREE.BoxGeometry(0.03, 1.9, 0.02), dark), -0.75 + i * 0.3, 0.95, 0.66);
-    add(new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.1, 0.5), lambert(0xb07a40)), 0, 1.0, 0.85);
-    for (const x of [-0.9, 0.9]) add(new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.0, 6), dark), x, 0.5, 1.05);
-    // A pitched roof.
-    for (const side of [-1, 1]) {
-      const half = add(new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.08, 2.1), lambert(SHACK_COLOR)), 0.48 * side, 2.15, 0.05);
-      half.rotation.z = -0.6 * side;
+  /** Draws the shacks in the state they are in, and the rubble of those that came down. */
+  private drawShacks(me: Player, time: number) {
+    const w = this.sim.world;
+    const live = new Set<number>();
+    for (const shack of this.sim.shacks) {
+      live.add(shack.id);
+      let hv = this.shackViews.get(shack.id);
+      if (!hv || hv.hp !== shack.hp) {
+        // New, or hit: the model of the state it is in now.
+        const group = buildShack(shack.kind, shack.hp);
+        if (hv) this.dropShack(hv);
+        this.scene.add(group);
+        hv = { group, shack, hp: shack.hp, hitAt: hv && shack.hp < hv.hp ? time : -Infinity, smokeAt: 0, fellAt: null };
+        this.shackViews.set(shack.id, hv);
+      }
+      hv.shack = shack;
     }
-    // Weapons on show: on the counter, and hanging on the side walls.
-    const show = (wid: Weapon, x: number, y: number, z: number, ry: number, rz: number) => {
-      const m = weaponDisplay(wid);
-      m.rotation.set(0, ry, rz);
-      add(m, x, y, z);
-    };
-    show('sword', -0.55, 1.12, 0.85, 0, Math.PI / 2);
-    show('crossbow', 0.35, 1.12, 0.85, 0, Math.PI / 2);
-    show('shield', 0.93, 1.1, -0.1, Math.PI / 2, 0);
-    show('axe', -0.93, 1.0, -0.35, Math.PI / 2, 0.3);
-    show('spear', -0.93, 1.1, 0.25, Math.PI / 2, -0.1);
-    show('longbow', 0.93, 1.15, -0.55, Math.PI / 2, 0);
-    // The sign: two crossed swords over the roof, turning.
-    const sign = new THREE.Group();
-    sign.position.y = 3.0;
-    for (const side of [-1, 1]) {
-      const s = weaponDisplay('sword');
-      s.rotation.z = 0.7 * side;
-      sign.add(s);
+    for (const [id, hv] of this.shackViews) {
+      const { shack, group } = hv;
+      if (!live.has(id)) {
+        if (hv.fellAt === null) {
+          // It falls apart into a heap of what it was made of.
+          hv.fellAt = time;
+          const rubble = buildShack(shack.kind, 1);
+          this.dropShack(hv);
+          this.scene.add((hv.group = rubble));
+        }
+        if (time - hv.fellAt > RUBBLE_SECONDS) {
+          this.dropShack(hv);
+          this.shackViews.delete(id);
+          continue;
+        }
+      }
+      const g = hv.group;
+      g.visible = !me.ghost;
+      if (me.ghost) continue;
+      const hp = this.near(shack.pos);
+      const ground = w.terrainAt(shack.pos.x, shack.pos.z);
+      g.position.set(hp.x, ground, hp.z);
+      g.rotation.y = shack.turn;
+      if (hv.fellAt !== null) {
+        const k = Math.min(1, (time - hv.fellAt) / COLLAPSE_SECONDS);
+        // Flattened, then sinking away at the end.
+        const sink = Math.max(0, time - hv.fellAt - (RUBBLE_SECONDS - 2)) / 2;
+        g.scale.set(1 + 0.25 * k * k, 1 - 0.86 * k * k, 1 + 0.25 * k * k);
+        g.position.y = ground - 0.5 * sink;
+        continue;
+      }
+      // A blow shakes it.
+      const shake = Math.max(0, 1 - (time - hv.hitAt) / 0.4);
+      g.rotation.z = shake * 0.07 * Math.sin(time * 55);
+      const sign = group.getObjectByName('sign');
+      if (sign) sign.rotation.y = time * 1.2;
+      // About to fall, it smokes.
+      if (shack.hp <= 1 && time - hv.smokeAt > 0.35 && dist(shack.pos, me.pos) < 60) {
+        hv.smokeAt = time;
+        this.burst(shack.pos, ground + 2, [0x3a3532, 0x57504b, 0x6f6862], 2, 1.1, -0.9, 2.2);
+      }
     }
-    group.add(sign);
-    group.visible = false;
-    this.scene.add(group);
-    hv = { group, sign };
-    this.shackViews.set(id, hv);
-    return hv;
+  }
+
+  private dropShack(hv: ShackView) {
+    this.scene.remove(hv.group);
+    hv.group.traverse((o) => o instanceof THREE.Mesh && o.geometry.dispose());
+  }
+
+  /** The roof colour of the shack that stands (or just fell) here. */
+  private shackColorAt(at: Vec2): number[] | undefined {
+    for (const hv of this.shackViews.values()) if (dist(hv.shack.pos, at) < 0.1) return [shackSpec(hv.shack.kind).color];
+    return undefined;
+  }
+
+  private preview: { kind: ShackKind; view: ReturnType<typeof shackPreview> } | null = null;
+
+  /** Shows where you are about to build a shack (null: you are not building). */
+  previewShack(at: { kind: ShackKind; pos: Vec2; turn: number; ok: boolean } | null) {
+    if (this.preview && this.preview.kind !== at?.kind) {
+      this.scene.remove(this.preview.view.group);
+      this.preview.view.group.traverse((o) => o instanceof THREE.Mesh && o.geometry.dispose());
+      this.preview = null;
+    }
+    if (!at) return;
+    if (!this.preview) {
+      this.preview = { kind: at.kind, view: shackPreview(at.kind) };
+      this.scene.add(this.preview.view.group);
+    }
+    const { group, paint } = this.preview.view;
+    paint(at.ok);
+    const p = this.near(at.pos);
+    group.position.set(p.x, this.sim.world.terrainAt(at.pos.x, at.pos.z), p.z);
+    group.rotation.y = at.turn;
   }
 
   /** A market stall with a striped awning, a counter and an item on show. */

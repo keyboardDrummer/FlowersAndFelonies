@@ -21,7 +21,7 @@ import {
   emptyInput,
 } from '../src/sim/sim';
 import { SENSE_COST, senseMax } from '../src/sim/skills';
-import { WEAPON_SHACK_RANGE } from '../src/sim/weapons';
+import { SHACK_RANGE } from '../src/sim/shacks';
 import { World } from '../src/sim/world';
 
 const world = new World(7);
@@ -206,12 +206,14 @@ describe('duels', () => {
     a.carried = a.item = 'sword';
     callDuel(sim, a);
     callDuel(sim, b);
-    a.pos = add(sim.shacks[0].pos, v(0, WEAPON_SHACK_RANGE - 1));
+    const bowyer = sim.placeShack('ranged', sim.findTotemSpot(), 0);
+    const smithy = sim.placeShack('melee', sim.findTotemSpot(), 0);
+    a.pos = add(bowyer.pos, v(0, SHACK_RANGE - 1));
     a.coins = 500;
     press(sim, a, { arm: 'longbow' });
     expect(a.item).toBe('longbow');
     // Lent a sword, you keep it until the duel is over.
-    b.pos = add(sim.shacks[0].pos, v(0, WEAPON_SHACK_RANGE - 1));
+    b.pos = add(smithy.pos, v(0, SHACK_RANGE - 1));
     b.coins = 500;
     press(sim, b, { arm: 'spear' });
     expect(b.item).toBe('sword');

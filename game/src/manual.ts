@@ -5,6 +5,7 @@
 import { RUNNER_REGEN, SKATE_RAMP, SKATE_START, SKATE_TOP, WINDED_SPEED, bootSpec } from './sim/boots';
 import { PRICE_BASE, PRICE_OWNED_GROWTH, PRICE_TIER_GROWTH } from './sim/cosmetics';
 import { BASH_DELAY, BLOCK_COOLDOWN, BLOCK_TIME, SHIELD_SPEED, WEAPONS } from './sim/weapons';
+import { PRESTIGE_PER_SHACK, SHACKS, SHACK_COST, SHACK_HP, SHACK_SHARE, shackFor } from './sim/shacks';
 import {
   ABANDON_SECONDS,
   BALL_DISPENSE_DELAY,
@@ -209,7 +210,8 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>${dot('hunt')}Flower hunt: green when free, ${dot('running')}pink while it runs</li>
         <li>${dot('shoot')}Pigeon shoot: blue when free, ${dot('shooting')}orange while it runs</li>
         <li>${dot('keepup')}Keep-up field: violet post with a ball on top</li>
-        <li>${dot('devil')}Devil totem ${dot('angel')}Angel totem ${dot('survival')}Survival totem ${dot('revive')}Revival totem (ghosts only) ${dot('judge')}Judge totem (ghosts only) ${dot('shop')}Shop (ghosts only) ${dot('shack')}Weapon shack (the living only)</li>
+        <li>${dot('devil')}Devil totem ${dot('angel')}Angel totem ${dot('survival')}Survival totem ${dot('revive')}Revival totem (ghosts only) ${dot('judge')}Judge totem (ghosts only) ${dot('shop')}Shop (ghosts only) </li>
+        <li>Shacks, as little houses (the living only): ${dot('smithy')}smithy ${dot('bowyer')}bowyer ${dot('cobbler')}cobbler; a white rim means you built it</li>
         <li>An orange ring: a survivor (your own group always, others while they light up)</li>
       </ul>`,
   },
@@ -225,7 +227,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <tr><td><kbd>C</kbd></td><td>Sneak: move slower and stay hidden. Press again, or sprint, to stop.</td></tr>
         <tr><td><kbd>Space</kbd></td><td>Jump, about ${r1(JUMP_HEIGHT)} m high. Costs a little stamina. The only way to touch a keep-up ball.</td></tr>
         <tr><td><kbd>E</kbd> (hold)</td><td>Interact: start a game at its totem or post, pick a flower, borrow a catapult, get a keep-up ball,
-        take a totem's quest, come back to life at a revival totem (or for revenge at a judge totem), open a weapon shack, or open a shop as a ghost.</td></tr>
+        take a totem's quest, come back to life at a revival totem (or for revenge at a judge totem), open a shack, or open a shop as a ghost.</td></tr>
         <tr><td><kbd>F</kbd> or left click</td><td>Use what you hold, toward where you look: swing a blade, shoot a bow, raise the shield (hold to keep it up), or sling a stone.
         A click only does this while the mouse is locked.</td></tr>
         <tr><td><kbd>Q</kbd></td><td>Sixth sense: a beam of light marks the nearest flower. On a revenge: where your killer is. As a ghost: sense the way to a revival totem.</td></tr>
@@ -233,6 +235,8 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <tr><td><kbd>G</kbd> (or <kbd>T</kbd>, then <kbd>4</kbd>)</td><td>Sense your friends: are they in this game, and which way.</td></tr>
         <tr><td><kbd>B</kbd>, then <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></td><td>Rituals: call for a duel with anyone or with a friend, stop looking for one,
         during a duel sense where your opponent is, or find the nearest devil (always the last one). Keep still while it lasts.</td></tr>
+        <tr><td><kbd>Z</kbd>, then <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></td><td>Build a shack: a smithy, a bowyer or a cobbler. Then <kbd>F</kbd> or click places it,
+        the mouse wheel or <kbd>Z</kbd> turns it (<kbd>Shift</kbd>+<kbd>Z</kbd>: the other way), and <kbd>X</kbd> cancels.</td></tr>
         <tr><td><kbd>Tab</kbd> (hold)</td><td>The whole map.</td></tr>
         <tr><td><kbd>X</kbd></td><td>Close a game's result card.</td></tr>
         <tr><td><kbd>Esc</kbd></td><td>Close a menu, the shop or this manual.</td></tr>
@@ -285,7 +289,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         them your friend code and add theirs.</li>
       </ul>
       <h4>Running</h4>
-      <p>Sprinting drains stamina. How it comes back depends on your <b>boots</b> (sold at weapon shacks; you lose bought boots when you die):</p>
+      <p>Sprinting drains stamina. How it comes back depends on your <b>boots</b> (sold at cobblers; you lose bought boots when you die):</p>
       <ul>
         <li><b>Runner boots</b>, what everyone wears: stamina comes back at ${r1(RUNNER_REGEN)} s per second, but <b>only while you stand still</b>.</li>
         <li><b>Sprint boots</b> (◉ ${bootSpec('sprint')!.price}): stamina comes back while you move too, but until the bar is full you are
@@ -350,7 +354,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
     id: 'quests',
     title: 'Quests & fights',
     html: () => `
-      <p>Nobody starts with a weapon: buy one with coins at a <b>weapon shack</b> (see <i>Weapon shacks</i>), and you lose it when you die.
+      <p>Nobody starts with a weapon: buy one with coins at a <b>shack</b> that a player built (see <i>Shacks</i>), and you lose it when you die.
       Your first coins come from Prestige, for instance by picking flowers.
       <kbd>F</kbd> or click attacks where you look. Anyone can kill anyone, but a kill only pays during a quest that rewards it.</p>
       <ul>
@@ -471,19 +475,38 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
   },
   {
     id: 'shacks',
-    title: 'Weapon shacks',
+    title: 'Shacks',
     html: () => `
-      <p>${dot('shack')}Weapon shacks are small orange-roofed huts that <b>only the living</b> can see, on the map too. Walk up to one
-      and press <kbd>E</kbd> to open its rack; <kbd>E</kbd> or <kbd>Esc</kbd> closes it.</p>
+      <p>Shacks sell weapons and boots for coins. None stand on the map at the start: <b>players build them</b>. Only the living can
+      see them, on the map too. Walk up to one and press <kbd>E</kbd> to see what it sells; <kbd>E</kbd> or <kbd>Esc</kbd> closes it.</p>
+      <ul>
+        <li>${dot('smithy')}<b>Smithy</b> (an orange gable roof and a chimney): melee weapons and the shield.</li>
+        <li>${dot('bowyer')}<b>Bowyer</b> (an open stand with a pointed green roof and a target): bows and the crossbow.</li>
+        <li>${dot('cobbler')}<b>Cobbler</b> (a round hut with a teal roof and a big boot): boots.</li>
+      </ul>
+      <h4>Building one</h4>
+      <ul>
+        <li>Press <kbd>Z</kbd> and choose. It costs <b>${SHACK_COST} Prestige</b> (your score, not your coins).</li>
+        <li>A see-through shack shows where it will stand: green when it can, red when it cannot. Turn it with the mouse wheel or
+        <kbd>Z</kbd>, then place it with <kbd>F</kbd> or a click. The arrow points out of its front.</li>
+        <li>You get <b>${pct(SHACK_SHARE)}</b> of every sale to someone else as Prestige, wherever you are, also as a ghost.</li>
+      </ul>
+      <h4>Bringing one down</h4>
+      <ul>
+        <li>A shack takes <b>${SHACK_HP} hits</b>, from any blade or arrow. After the first, planks are missing and it leans; after the second
+        it smokes and is about to fall. It does not mend.</li>
+        <li>During a <b>devil's quest</b>, bringing one down pays <b>+${PRESTIGE_PER_SHACK}</b>. Otherwise it pays nothing.</li>
+        <li>You cannot harm your own. Its builder is told when someone damages it.</li>
+      </ul>
+      <h4>Buying</h4>
       <ul>
         <li>You carry <b>one thing at a time</b>: what you buy takes the place of what you carry.</li>
         <li>It is yours <b>until you die</b>. Coming back to life, you have nothing until you buy again.</li>
-        <li>Weapons are paid for with coins, at a fixed price each.</li>
-        <li>Shacks also sell <b>boots</b>, which you wear next to your weapon (see <i>Running</i>). Bought boots are also lost when you die.</li>
+        <li><b>Boots</b> are worn next to your weapon (see <i>Running</i>). Bought boots are also lost when you die.</li>
       </ul>
-      <table>
-        ${WEAPONS.map((w) => `<tr><td><b>${w.name}</b> · ◉ ${w.price}</td><td>${w.blurb}</td></tr>`).join('')}
-      </table>
+      ${SHACKS.filter((k) => k.id !== 'boots')
+        .map((k) => `<h4>${k.name}</h4><table>${WEAPONS.filter((w) => shackFor(w.id) === k.id).map((w) => `<tr><td><b>${w.name}</b> · ◉ ${w.price}</td><td>${w.blurb}</td></tr>`).join('')}</table>`)
+        .join('')}
       <h4>The shield</h4>
       <ul>
         <li>Press <kbd>F</kbd> or click to raise it, and hold to keep it up. It covers you from the front: blades and arrows coming
@@ -519,7 +542,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
     id: 'scoring',
     title: 'Scoring',
     html: () => `
-      <p>Everything that earns Prestige (and as many coins). Prestige is never taken away.</p>
+      <p>Everything that earns Prestige, and as many coins (except duels, keep-up and your shacks' sales: those pay Prestige only).</p>
       <table class="score">
         <tr><th>Flower hunt</th><th></th></tr>
         <tr><td>Pick a flower</td><td class="pts">+${PRESTIGE_PER_FLOWER}</td></tr>
@@ -532,12 +555,16 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <tr><td>Every catch after that (×${MAX_STREAK_MULTIPLIER} at most)</td><td class="pts">+${PRESTIGE_PER_PASS * MAX_STREAK_MULTIPLIER} each</td></tr>
         <tr><th>Quests</th><th></th></tr>
         <tr><td>Kill a player during your devil quest</td><td class="pts">+${PRESTIGE_PER_KILL}</td></tr>
+        <tr><td>Bring down someone's shack during your devil quest</td><td class="pts">+${PRESTIGE_PER_SHACK}</td></tr>
         <tr><td>Kill or disarm a devil during your angel quest</td><td class="pts">+${PRESTIGE_PER_DEVIL}</td></tr>
         <tr><td>Kill your killer during your revenge</td><td class="pts">+${REVENGE_REWARD}</td></tr>
         <tr><td>Every ${SURVIVAL_PAY_INTERVAL} s alive during your survival</td><td class="pts">+${SURVIVAL_PAY}</td></tr>
         <tr><td>Kill a survivor (anyone outside their group)</td><td class="pts">+${SURVIVAL_BOUNTY}</td></tr>
         <tr><td>Win a duel (taken from the loser)</td><td class="pts">+${DUEL_STAKE}</td></tr>
         <tr><td>Lose a duel</td><td class="pts">−${DUEL_STAKE}</td></tr>
+        <tr><th>Shacks</th><th></th></tr>
+        <tr><td>Build a shack</td><td class="pts">−${SHACK_COST}</td></tr>
+        <tr><td>Someone else buys at your shack</td><td class="pts">+${pct(SHACK_SHARE)} of the price</td></tr>
         <tr><th>Nothing</th><th></th></tr>
         <tr><td>Starting a game, serving a ball, trampling, dying, or a kill without a quest that pays for it</td><td class="pts">0</td></tr>
       </table>

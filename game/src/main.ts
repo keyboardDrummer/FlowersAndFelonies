@@ -352,6 +352,9 @@ function run(
   hud.onSeek = (kind) => input.queueSeek(kind);
   hud.onSenseFriends = (tags) => input.queueFriendSense(tags);
   hud.onRitual = (kind, friends) => input.queueRitual(kind, friends);
+  hud.onPlace = (kind) => input.place(kind);
+  hud.onTurnShack = (dir) => input.turnShack(dir);
+  hud.onStopPlacing = () => (input.placing = null);
   hud.onFound = (t) => {
     music.play('found');
     view.celebrateTotem(t);
@@ -405,7 +408,10 @@ function run(
         : e.type === 'raise' ? (byMe || close(e.at, 15) ? 'raise' : null)
         : e.type === 'stick' ? (close(e.at, 20) ? 'stick' : null)
         : e.type === 'disarm' ? (byMe && e.kind === 'good' ? 'celebrate' : mine || close(e.at, 30) ? 'disarm' : null)
-        : e.type === 'arm' ? (byMe ? 'arm' : null)
+        : e.type === 'arm' ? (byMe ? 'arm' : mine ? 'catch' : null)
+        : e.type === 'build' ? (byMe || close(e.at, 40) ? 'hammer' : null)
+        : e.type === 'shackHit' ? (mine || close(e.at, 40) ? 'crack' : null)
+        : e.type === 'shackDown' ? (byMe && me.quest?.kind === 'devil' ? 'wreckPaid' : mine || close(e.at, 60) ? 'crash' : null)
         : e.type === 'revenge' ? (byMe ? 'quest' : mine ? 'gasp' : null)
         : e.type === 'draw' ? (byMe || close(e.at, 20) ? (e.weapon === 'longbow' ? 'drawLong' : e.weapon === 'crossbow' ? 'crank' : 'draw') : null)
         : e.type === 'revive' ? (byMe ? 'revive' : null)
@@ -462,6 +468,13 @@ function run(
         acc -= STEP;
       }
     }
+    // The shack being placed: whether it can stand there, shown by its see-through model.
+    if (me.ghost) input.placing = null;
+    const placing = (hud.placing = input.placing);
+    if (placing) {
+      placing.problem = sim.buildProblem(me, view.cameraYaw);
+      view.previewShack({ kind: placing.kind, pos: sim.buildSpot(me, view.cameraYaw), turn: input.placingTurn(), ok: !placing.problem });
+    } else view.previewShack(null);
     view.update(dt, now / 1000);
     hud.update(dt);
     shop.update();
@@ -524,6 +537,15 @@ function withAim(sim: Sim, me: Player, view: WorldView | null, i: PlayerInput): 
     if (off < bestPlayerOff) {
       bestPlayerOff = off;
       best = d;
+    }
+  }
+  if (bestPlayerOff === 0.3) {
+    // Nobody there, but a shack: shoot at that.
+    for (const s of sim.shacks) {
+      const d = dist(me.pos, s.pos);
+      if (s.owner === me.id || d > shot.maxRange) continue;
+      const off = Math.abs(angleDiff(heading(sub(s.pos, me.pos)), i.aim));
+      if (off * d < 1.2 && d < (best === ARROW_DEFAULT_RANGE ? Infinity : best)) best = d;
     }
   }
   return { ...i, aimDist: best };

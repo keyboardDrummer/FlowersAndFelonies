@@ -1,0 +1,220 @@
+import { describe, expect, it } from 'vitest';
+import { makeSnapshot, sanitizeInput } from '../src/net';
+import { startPlaytest } from '../src/playtest';
+import { add, dist, v } from '../src/sim/math';
+import { Player, Sim, TotemKind, emptyInput } from '../src/sim/sim';
+import { BUILD_DIST, PRESTIGE_PER_SHACK, SHACKS, SHACK_COST, SHACK_HP, SHACK_SHARE, Shack } from '../src/sim/shacks';
+import { WEAPONS, weaponSpec } from '../src/sim/weapons';
+import { World } from '../src/sim/world';
+
+const world = new World(7);
+const skills = { sight: 4, sixthSense: 4, running: 4 };
+const DT = 1 / 30;
+
+/** A player somewhere with room to build toward +z, with Prestige to spend, and another far away. */
+function setup() {
+  const sim = new Sim(world, 5);
+  const a = sim.addPlayer({ name: 'Ann', color: 0, skills, isHuman: true });
+  const b = sim.addPlayer({ name: 'Bea', color: 0, skills, isHuman: true, pos: v(150, 150) });
+  a.prestige = 1000;
+  a.facing = 0;
+  do a.pos = sim.findTotemSpot();
+  while (sim.buildProblem(a) || world.obstaclesNear(a.pos, 8).length);
+  return { sim, a, b };
+}
+
+function press(sim: Sim, p: Player, input: Partial<Player['input']>) {
+  p.input = { ...emptyInput(), ...input };
+  sim.step(DT);
+  p.input = emptyInput();
+}
+
+function build(sim: Sim, p: Player, kind: Shack['kind'] = 'melee', turn = 0): Shack | undefined {
+  const n = sim.shacks.length;
+  press(sim, p, { build: { kind, turn }, aim: 0, face: 0 });
+  return sim.shacks[n];
+}
+
+/** p strikes once with an axe, right in front of a shack. */
+function strike(sim: Sim, p: Player, s: Shack) {
+  p.pos = add(s.pos, v(0, -2.2));
+  p.carried = p.item = 'axe';
+  p.readyAt = 0;
+  press(sim, p, { use: true, aim: 0 });
+  for (let t = 0; t < 1; t += DT) sim.step(DT);
+}
+
+function quest(sim: Sim, p: Player, kind: TotemKind) {
+  const t = sim.totems.find((x) => x.kind === kind)!;
+  t.pos = add(p.pos, v(1.5, 0));
+  t.readyAt = 0;
+  press(sim, p, { interact: true });
+  expect(p.quest?.kind).toBe(kind);
+}
+
+describe('building shacks', () => {
+  it('none stand on the map at the start', () => {
+    expect(new Sim(world, 5).shacks).toEqual([]);
+  });
+
+  it('costs Prestige, not coins, and puts the shack in front of the builder, turned as they chose', () => {
+    const { sim, a } = setup();
+    a.coins = 50;
+    const s = build(sim, a, 'ranged', 1.2)!;
+    expect(s).toMatchObject({ kind: 'ranged', turn: 1.2, hp: SHACK_HP, owner: a.id, ownerName: 'Ann' });
+    expect(dist(s.pos, add(a.pos, v(0, BUILD_DIST)))).toBeLessThan(0.2);
+    expect(a.prestige).toBe(1000 - SHACK_COST);
+    expect(a.coins).toBe(50);
+  });
+
+  it('needs the Prestige, a living builder and room', () => {
+    const { sim, a, b } = setup();
+    a.prestige = SHACK_COST - 1;
+    expect(build(sim, a)).toBeUndefined();
+    expect(a.prestige).toBe(SHACK_COST - 1);
+    a.prestige = 1000;
+    a.ghost = true;
+    expect(build(sim, a)).toBeUndefined();
+    a.ghost = false;
+    b.pos = sim.buildSpot(a, 0);
+    expect(sim.buildProblem(a, 0)).toMatch(/someone/);
+    b.pos = v(150, 150);
+    expect(build(sim, a)).toBeDefined();
+    // Not on top of another.
+    expect(sim.buildProblem(a, 0)).toMatch(/another shack/);
+    expect(build(sim, a)).toBeUndefined();
+    expect(a.prestige).toBe(1000 - SHACK_COST);
+  });
+
+  it('is refused at the water and at trees', () => {
+    const { sim, a } = setup();
+    const t = world.trees[0];
+    a.pos = add(t.pos, v(0, -BUILD_DIST));
+    expect(sim.buildProblem(a, 0)).not.toBeNull();
+  });
+
+  it('a guest asks for it with its input, and gets the shacks in the snapshot', () => {
+    const input = sanitizeInput(emptyInput(), { ...emptyInput(), build: { kind: 'boots', turn: 2 } });
+    expect(input.build).toEqual({ kind: 'boots', turn: 2 });
+    expect(sanitizeInput(emptyInput(), { ...emptyInput(), build: { kind: 'castle', turn: 2 } } as never).build).toBeUndefined();
+    const { sim, a } = setup();
+    build(sim, a);
+    expect(makeSnapshot(sim).shacks).toEqual(sim.shacks);
+    // A new host goes on counting where the old one was, also when the newest shack is gone.
+    sim.shacks.splice(0);
+    const next = new Sim(world, 5);
+    next.resumeAsHost(sim.counters());
+    expect(next.placeShack('melee', v(0, 0), 0).id).toBe(2);
+  });
+});
+
+describe('what shacks sell', () => {
+  it('each kind sells its own: melee weapons, ranged weapons or boots', () => {
+    const { sim, a } = setup();
+    a.coins = 1000;
+    for (const { id } of SHACKS) {
+      sim.shacks.splice(0);
+      sim.placeShack(id, add(a.pos, v(0, 2)), 0);
+      const sold = WEAPONS.filter((w) => sim.canArm(a, w.id)).map((w) => w.id);
+      if (id === 'melee') expect(sold).toEqual(['sword', 'spear', 'axe', 'shield']);
+      if (id === 'ranged') expect(sold).toEqual(['bow', 'longbow', 'crossbow']);
+      if (id === 'boots') expect(sold).toEqual([]);
+      expect(sim.canShoe(a, 'sprint')).toBe(id === 'boots');
+    }
+  });
+
+  it('pays the builder a share of every sale as Prestige, but not of their own purchases', () => {
+    const { sim, a, b } = setup();
+    const s = build(sim, a)!;
+    a.coins = b.coins = 100;
+    const before = a.prestige;
+    const coins = a.coins;
+    b.pos = add(s.pos, v(2, 0));
+    press(sim, b, { arm: 'axe' });
+    const share = Math.round(weaponSpec('axe')!.price * SHACK_SHARE);
+    expect(b.coins).toBe(100 - weaponSpec('axe')!.price);
+    expect(a.prestige).toBe(before + share);
+    expect(a.coins).toBe(coins);
+    expect(s.earned).toBe(share);
+    press(sim, a, { arm: 'sword' });
+    expect(a.item).toBe('sword');
+    expect(a.prestige).toBe(before + share);
+    // The builder left: it still sells.
+    sim.removePlayer(a.id);
+    press(sim, b, { arm: 'sword' });
+    expect(b.item).toBe('sword');
+  });
+});
+
+describe('bringing shacks down', () => {
+  it('takes three hits, and pays a devil', () => {
+    const { sim, a, b } = setup();
+    const s = build(sim, a)!;
+    a.pos = v(100, -100);
+    b.pos = add(s.pos, v(0, -4));
+    b.carried = b.item = 'axe';
+    quest(sim, b, 'devil');
+    const before = b.prestige;
+    for (let hp = SHACK_HP - 1; hp > 0; hp--) {
+      strike(sim, b, s);
+      expect(s.hp).toBe(hp);
+      expect(b.prestige).toBe(before);
+    }
+    strike(sim, b, s);
+    expect(sim.shacks).not.toContain(s);
+    expect(b.prestige).toBe(before + PRESTIGE_PER_SHACK);
+    expect(sim.events.find((e) => e.type === 'shackDown')?.involves).toEqual([b.id, a.id]);
+  });
+
+  it('pays nothing without a devil quest, and less than it costs with one', () => {
+    const { sim, a, b } = setup();
+    const s = build(sim, a)!;
+    a.pos = v(100, -100);
+    for (let i = 0; i < SHACK_HP; i++) strike(sim, b, s);
+    expect(sim.shacks).toEqual([]);
+    expect(b.prestige).toBe(0);
+    expect(PRESTIGE_PER_SHACK).toBeLessThan(SHACK_COST);
+  });
+
+  it('the builder cannot harm it', () => {
+    const { sim, a } = setup();
+    const s = build(sim, a)!;
+    for (let i = 0; i < SHACK_HP; i++) strike(sim, a, s);
+    expect(s.hp).toBe(SHACK_HP);
+  });
+
+  it('arrows count too, stones do not', () => {
+    const { sim, a, b } = setup();
+    const s = build(sim, a)!;
+    a.pos = v(100, -100);
+    b.pos = add(s.pos, v(0, -5.5));
+    const shoot = (item: 'bow' | 'catapult') => {
+      b.item = item;
+      b.readyAt = 0;
+      b.action = null;
+      press(sim, b, { use: true, aim: 0, aimDist: 6 });
+      for (let t = 0; t < 2; t += DT) {
+        b.input = { ...emptyInput(), aim: 0, aimDist: 6 };
+        if (b.item !== item) b.item = item;
+        sim.step(DT);
+      }
+    };
+    shoot('catapult');
+    expect(s.hp).toBe(SHACK_HP);
+    shoot('bow');
+    expect(s.hp).toBe(SHACK_HP - 1);
+  });
+});
+
+describe('shack playtest', () => {
+  it('has one of each kind to wreck, the means to build, and a devil totem close by', () => {
+    const sim = new Sim(new World(11), 5);
+    const test = startPlaytest('shacks', sim, { humanName: 'Me', humanSkills: skills, humanTag: null });
+    test.step(DT);
+    sim.step(DT);
+    expect(sim.shacks.map((s) => s.kind).sort()).toEqual(['boots', 'melee', 'ranged']);
+    for (const s of sim.shacks) expect(dist(s.pos, test.me.pos)).toBeLessThan(25);
+    expect(test.me.prestige).toBeGreaterThanOrEqual(SHACK_COST);
+    expect(sim.totems.some((t) => t.kind === 'devil' && t.readyAt <= sim.time && dist(t.pos, test.me.pos) < 12)).toBe(true);
+  });
+});

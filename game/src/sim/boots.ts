@@ -1,6 +1,6 @@
 /**
  * Boots: how your stamina comes back. Everyone starts in runner boots; the others are
- * bought at a weapon shack, worn until you die, and then you are back in runner boots.
+ * bought at a cobbler's shack, worn until you die, and then you are back in runner boots.
  * Boots are worn, not carried: they do not take the place of a weapon.
  */
 import { WALK_SPEED } from './skills';
@@ -10,7 +10,7 @@ export type Boot = 'runner' | 'sprint' | 'skates';
 export interface BootSpec {
   id: Boot;
   name: string;
-  /** Coins at a weapon shack (0: free, what everyone starts in). */
+  /** Coins at a cobbler's shack (0: free, what everyone starts in). */
   price: number;
   /** One line for the shack. */
   blurb: string;
