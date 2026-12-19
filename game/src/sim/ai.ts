@@ -2069,7 +2069,9 @@ export class BotBrain {
       return;
     }
     const t = this.sim.time;
-    if (!this.path || dist(this.pathGoal, goal) > 2.5 || t - this.pathTime > 5) {
+    // At the end of the path, but the goal (someone moving, say) is elsewhere by now: plan again soon.
+    const arrived = this.path?.length === 1 && dist(p.pos, this.path[0]) < 0.3 && t - this.pathTime > 0.5;
+    if (!this.path || arrived || dist(this.pathGoal, goal) > 2.5 || t - this.pathTime > 5) {
       this.path = this.nav.findPath(p.pos, goal) ?? [goal];
       this.pathGoal = { ...goal };
       this.pathTime = t;

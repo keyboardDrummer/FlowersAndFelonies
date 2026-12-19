@@ -1,3 +1,4 @@
+import { Boot, RUNNER_REGEN, SKATE_RAMP, SKATE_START, SKATE_STOP_LOSS, SKATE_TOP, SKATE_TURN_LOSS, WINDED_SPEED, bootSpec, sprintBootRegen } from './boots';
 import {
   Rng,
   angleDiff,
@@ -398,6 +399,8 @@ export interface PlayerInput {
   wear?: string;
   /** Pressed this tick, at a weapon shack: buy this weapon (it replaces what you carry). */
   arm?: Weapon;
+  /** Pressed this tick, at a weapon shack: buy (or, for runner boots, put on) these boots. */
+  boots?: Boot;
 }
 
 export const emptyInput = (): PlayerInput => ({
@@ -502,6 +505,11 @@ export interface Player {
    * Null: nothing yet, or a shield took it away. Everyone starts, and comes back to life, with nothing.
    */
   carried: Weapon | null;
+  /** The boots worn: runner boots, or sprint boots bought at a weapon shack (lost on death). */
+  boots: Boot;
+  /** On skates: the speed picked up by going straight, 0 (slower than walking) to 1 (top speed), and the way they last went. */
+  glide: number;
+  glideDir: number;
   /** What is in hand: what they carry, a duel's sword (lent to the empty-handed), a borrowed catapult, or nothing (a ghost). */
   item: Item | null;
   quest: Quest | null;
@@ -975,6 +983,9 @@ export class Sim {
       ghost: false,
       revengeOn: null,
       carried: null,
+      boots: 'runner',
+      glide: 0,
+      glideDir: 0,
       item: null,
       quest: null,
       duel: null,
@@ -1167,6 +1178,22 @@ export class Sim {
   canArm(p: Player, id: Weapon): boolean {
     const w = weaponSpec(id);
     return !!w && !!this.shackAt(p) && p.carried !== id && p.coins >= w.price;
+  }
+
+  /** Whether the player can buy (or put on) these boots right now: at a shack, with the coins, and not wearing them already. */
+  canShoe(p: Player, id: Boot): boolean {
+    const b = bootSpec(id);
+    return !!b && !!this.shackAt(p) && p.boots !== id && p.coins >= b.price;
+  }
+
+  /** Slowed by sprint boots: since the last sprint, until the stamina bar is full again. */
+  isWinded(p: Player): boolean {
+    return p.boots === 'sprint' && !p.ghost && !p.sprinting && p.stamina < staminaMax(p.skills);
+  }
+
+  /** Going faster than a walk, sprinting or on skates: it tramples flowers and scares pigeons. */
+  isRushing(p: Player): boolean {
+    return p.sprinting || (p.boots === 'skates' && !p.ghost && len(p.vel) > WALK_SPEED + 0.3);
   }
 
   /** Whether a raised shield is up right now. */
@@ -1402,6 +1429,7 @@ export class Sim {
       p.input.buy = undefined;
       p.input.wear = undefined;
       p.input.arm = undefined;
+      p.input.boots = undefined;
     }
   }
 
@@ -1433,6 +1461,7 @@ export class Sim {
     if (input.buy) this.buy(p, input.buy);
     if (input.wear) this.wear(p, input.wear);
     if (input.arm) this.arm(p, input.arm);
+    if (input.boots) this.shoe(p, input.boots);
     if (input.ritual) this.startRitual(p, input.ritual, input.duelFriends);
     this.stepRitual(p, input);
 
@@ -1463,16 +1492,36 @@ export class Sim {
     const max = staminaMax(p.skills);
     if (p.exhausted && p.stamina >= Math.min(1, max)) p.exhausted = false;
     p.sneaking = !!input.sneak && !p.ghost;
-    p.sprinting = input.sprint && !p.sneaking && moving && !p.exhausted && p.stamina > 0 && !p.ghost;
+    const skating = p.boots === 'skates' && !p.ghost;
+    p.sprinting = input.sprint && !skating && !p.sneaking && moving && !p.exhausted && p.stamina > 0 && !p.ghost;
     if (p.sprinting) {
       p.stamina = Math.max(0, p.stamina - dt);
       if (p.stamina === 0) p.exhausted = true;
-    } else {
+    } else if (p.ghost) {
       p.stamina = Math.min(max, p.stamina + STAMINA_REGEN * dt);
+    } else if (p.boots === 'sprint') {
+      // Refills while moving too, but you are slow until it is full (see isWinded).
+      p.stamina = Math.min(max, p.stamina + sprintBootRegen(sprintSpeed(p.skills)) * dt);
+    } else if (!moving) {
+      // Runner boots: stamina comes back only while standing still.
+      p.stamina = Math.min(max, p.stamina + RUNNER_REGEN * dt);
     }
     // Picking means crouching: slow walk only. Swinging and drawing slow you too, and a raised shield more.
     const picking = p.pickTarget !== null;
     let speed = picking ? 1.2 : p.sprinting ? sprintSpeed(p.skills) : p.sneaking ? WALK_SPEED * SNEAK_SPEED : WALK_SPEED;
+    if (this.isWinded(p)) speed = Math.min(speed, WALK_SPEED * WINDED_SPEED);
+    if (skating) {
+      // Speed builds going straight, and turning (or stopping) loses it.
+      if (moving && !picking && !p.sneaking) {
+        const dir = heading(move);
+        const turn = Math.abs(angleDiff(dir, p.glideDir));
+        p.glideDir = dir;
+        p.glide = Math.max(0, Math.min(1, p.glide + dt / SKATE_RAMP - turn * SKATE_TURN_LOSS));
+      } else {
+        p.glide = Math.max(0, p.glide - SKATE_STOP_LOSS * dt);
+      }
+      if (!picking && !p.sneaking) speed = WALK_SPEED * (SKATE_START + (SKATE_TOP - SKATE_START) * p.glide);
+    }
     if (p.action) speed *= p.action.kind === 'block' ? SHIELD_SPEED : 0.5;
     // Walking (or sprinting) backwards, against the way you face, is a little slower.
     if (moving && Math.abs(angleDiff(heading(move), p.facing)) > Math.PI / 2) speed *= BACKWARD_SPEED;
@@ -1636,6 +1685,15 @@ export class Sim {
     this.log('arm', `${p.name} bought ${weaponWithArticle(id)}`, 'info', [p.id], p.pos);
   }
 
+  /** Buys boots at a shack (runner boots are free). They are worn until you die. */
+  private shoe(p: Player, id: Boot) {
+    if (!this.canShoe(p, id)) return;
+    const b = bootSpec(id)!;
+    p.coins -= b.price;
+    p.boots = id;
+    if (b.price > 0) this.log('arm', `${p.name} bought ${b.name.toLowerCase()}`, 'info', [p.id], p.pos);
+  }
+
   /** Puts on an item you own, or takes it off if you already wear it. */
   private wear(p: Player, id: string) {
     const c = cosmetic(id);
@@ -1664,7 +1722,7 @@ export class Sim {
 
   private trample() {
     for (const p of this.players) {
-      if (p.ghost || !p.sprinting || len(p.vel) < WALK_SPEED + 0.3) continue;
+      if (p.ghost || !this.isRushing(p) || len(p.vel) < WALK_SPEED + 0.3) continue;
       for (const f of this.flowers) {
         if (f.state !== 'growing' || f.hidden) continue;
         if (dist(p.pos, f.pos) > TRAMPLE_RADIUS) continue;
@@ -2056,6 +2114,8 @@ export class Sim {
     q.item = null;
     // The weapon is lost: coming back, they have nothing until they buy another.
     q.carried = null;
+    q.boots = 'runner';
+    q.glide = 0;
     q.quest = null;
     q.duel = null;
     q.action = null;
@@ -2897,7 +2957,7 @@ export class Sim {
       if (!r.game) continue;
       for (const p of this.players) {
         if (p.ghost || dist(p.pos, r.arena.center) > r.arena.radius + STARTLE_SPRINT) continue;
-        const reach = p.sprinting ? STARTLE_SPRINT : len(p.vel) > 1.5 ? STARTLE_WALK : 1.2;
+        const reach = this.isRushing(p) ? STARTLE_SPRINT : len(p.vel) > 1.5 ? STARTLE_WALK : 1.2;
         let n = 0;
         for (const id of r.game.pigeonIds) {
           const pg = this.pigeon(id);
