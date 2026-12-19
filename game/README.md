@@ -242,7 +242,7 @@ their code, and sensing sends the tags of your friends. So seeing a player in a 
 you need the code they gave you. Clearing the site's data makes a new code. See `src/friends.ts`.
 
 A devil or angel totem moves somewhere else when its quest is taken and returns 15 s later. Quests end when the
-time runs out, or when you are killed. The numbers live at the top of `src/sim/sim.ts`.
+time runs out, or when you are killed; a devil's also when they are disarmed. The numbers live at the top of `src/sim/sim.ts`.
 
 ### Revival totems and their charges
 
@@ -268,7 +268,7 @@ The orbs circling a revival totem show its charges.
 | Shacks only for the living | Three small huts with orange roofs (more with big crowds) stand on the map for good; only the living see them, on the minimap and the Tab map too (an orange house). They are solid. Walk up to one and press E to open its rack |
 | One thing at a time | What you buy takes the place of what you carry, and is yours until you die: coming back to life, you have your own sword or bow again. A duel's sword or a borrowed catapult stays in hand until it goes back, then you hold what you bought |
 | What they sell (`src/sim/weapons.ts`) | Sword 20 and bow 20 coins; spear 50 (one long, narrow thrust, 3.6 m); great axe 70 (a slow, wide sweep that hits everyone around); longbow 70 (1.5 s draw, faster arrows up to 70 m); crossbow 60 (0.35 s to shoot, a fast flat bolt up to 35 m, 3 s between shots); shield 50 |
-| The shield | F raises it, holding F keeps it up. While it is up it stops blades and arrows from the front (half-angle 1.3 rad), and you move at 45% speed. Raising it into someone, or walking into them with it up (0.6 m edge to edge), knocks their weapon away: they carry nothing until they buy one or die. A shield cannot kill. Disarming a duelist ends the duel with no winner. An angel who disarms a devil is paid as for a kill (+60) |
+| The shield | F raises it, holding F keeps it up. While it is up it stops blades and arrows from the front (half-angle 1.3 rad), and you move at 45% speed. Raising it into someone, or walking into them with it up (0.6 m edge to edge), knocks their weapon away: they carry nothing until they buy one or die. A shield cannot kill. Disarming a duelist ends the duel with no winner. An angel who disarms a devil is paid as for a kill (+60). A disarmed devil stops being a devil: their quest ends at once (other quests go on) |
 | Bots arm too | Once per life a bot with no quest, three times the price in coins and a shack within 60 m may buy a weapon its role likes (fighters: spear, axe, longbow, crossbow; guardians: mostly the shield; builders: shield or crossbow). A disarmed bot walks to the nearest shack and buys what it can pay for. Shield bots raise it within 4 m of their target and walk into them |
 
 ## Shops and clothes

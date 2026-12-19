@@ -351,18 +351,19 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         to your aim. Arrows can sail over heads and stop at trees, boulders and the ground.</li>
       </ul>
       <p>Totems hand out quests of ${QUEST_SECONDS} s. You can have one quest at a time. It ends when the time runs out, or when you are
-      killed. A totem moves somewhere else when its quest is taken, and returns ${QUEST_TOTEM_RESPAWN} s later.
+      killed (a devil's also when they are disarmed). A totem moves somewhere else when its quest is taken, and returns ${QUEST_TOTEM_RESPAWN} s later.
       Totems are not on your map until you have found one: you notice it when you get close enough (see <i>Sight</i>),
       or use the totem finding spell (<kbd>T</kbd>).</p>
       <h4>${dot('devil')}Devil quest: hunt players</h4>
       <p>Hold <kbd>E</kbd> at a red devil totem: every kill pays <b>+${PRESTIGE_PER_KILL}</b> while the quest runs. Devils wear big red horns and a pointed tail, their eyes glow red and their name tag has a red rim.
-        Empty-handed, the totem gives you a weapon (any but the shield).</p>
+        Empty-handed, the totem gives you a weapon (any but the shield).
+        Lose your weapon to a shield and you are a devil no more: the quest ends at once.</p>
       <h4>${dot('angel')}Angel quest: hunt the devils</h4>
       <p>Hold <kbd>E</kbd> at a gold angel totem: every devil you kill, or disarm with a shield, pays <b>+${PRESTIGE_PER_DEVIL}</b> while the quest runs. Angels wear a golden halo and white wings, and their name tag has a gold rim.
         Empty-handed, the totem gives you a shield.</p>
       <p>No devil in sight? The <b>devil finding ritual</b> (<kbd>B</kbd>, then the last number, ${SENSE_COST.devil} Sixth sense): keep still for
         ${DEVIL_RITUAL_SECONDS} s, and a compass points to the nearest devil for ${DEVIL_COMPASS_SECONDS} s. Anyone can perform it, on a quest or not.
-        Disarming a devil is a good deed and is celebrated; disarming anyone else is not.
+        Disarming a devil ends their quest: a good deed, and it is celebrated; disarming anyone else is not.
         Unless you are a devil yourself, a warning (and a gasp) tells you when a devil is within ${DEVIL_WARN_RANGE} m, even one you cannot see.</p>
       <h4>${dot('survival')}Survival: stay alive together</h4>
       <p>Hold <kbd>E</kbd> at an orange survival totem to call for a survival. Everyone sees the ring around the totem, and the call is
