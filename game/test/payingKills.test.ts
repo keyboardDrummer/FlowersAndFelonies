@@ -9,11 +9,11 @@ const DT = 1 / 30;
 const build = { sight: 4, sixthSense: 4, running: 4 };
 
 describe('bots only kill for Prestige', () => {
-  it('a bot with nothing to gain from a kill does not try to kill', { timeout: 180000 }, () => {
+  it('a bot with nothing to gain from a kill does not try to kill', { timeout: 300000 }, () => {
     let kills = 0;
     let unpaid = 0;
     const why: string[] = [];
-    for (const seed of [3, 4]) {
+    for (const seed of [3, 4, 5, 6]) {
       const sim = new Sim(new World(7), seed);
       const ai = new AIDirector(sim, 17);
       const human = populate(sim, ai, { humanName: 'Remy', humanSkills: build, bots: 14 });

@@ -488,7 +488,7 @@ describe('AI players', () => {
       seen[type] = (seen[type] ?? 0) + 1;
       log(type, ...rest);
     };
-    // How long each bot has been standing idle (not moving, picking, fighting or hiding).
+    // How long each bot has been standing idle (not moving, picking, handling loot, fighting or hiding).
     const idle = new Map<number, number>();
     let longestIdle = 0;
     const ghostTime = new Map<number, number>();
@@ -505,7 +505,7 @@ describe('AI players', () => {
         const mode = brain?.mode;
         const staring = brain?.search?.staring != null; // a devil staring at a hiding place
         const waiting = staring || mode === 'ball' || mode === 'survive' || (mode === 'totem' && !!sim.gatheringNear(p));
-        const still = Math.hypot(p.vel.x, p.vel.z) < 0.3 && p.pickTarget === null && !p.action && !waiting && !p.sneaking && !p.ritual;
+        const still = Math.hypot(p.vel.x, p.vel.z) < 0.3 && p.pickTarget === null && !p.handling && !p.action && !waiting && !p.sneaking && !p.ritual;
         const t = still ? (idle.get(p.id) ?? 0) + DT : 0;
         idle.set(p.id, t);
         longestIdle = Math.max(longestIdle, t);

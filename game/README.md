@@ -116,6 +116,17 @@ PeerJS relays connections through its public TURN servers when two browsers cann
 | Prestige visible on every player | Shown on name tags and the leaderboard |
 | Death and the ghost walk | Anyone hit by a sword or an arrow becomes a ghost where they fell. Ghosts drift through the living, cannot pick or fight, and find their way (Sixth sense helps) to one of the revival totems (twelve on the usual map, so the nearest is about 40 m away); each has a few charges, and moves elsewhere when they run out. A revived player cannot be hit for 3 s |
 
+## Heist
+
+| Topic | What it does |
+| --- | --- |
+| Idea | 45 loot lies in a treasure chest in the middle of an area. Carry it off, hide it in your own stash, and rob the stashes of others. After 120 s every piece in your stash pays 10 Prestige; loot you still carry pays nothing. The rules and numbers are in `src/sim/heist.ts` |
+| Loot | You carry 5 pieces at most, in a sack everyone sees on your back. You have one stash, at least 9 m from the chest. Whoever dies or walks out of the area drops the sack for anyone to take |
+| Finding a stash | Others notice it from 6 m in the open, 4 m by a tree and 2.5 m in a bush. Whoever sees you hide loot knows where it is |
+| Sneaking | Nobody who has not spotted you learns anything from what you do, and robbing while sneaking does not warn the owner: they find out when they come within 6 m |
+| Bots | They know only the stashes they came close to or saw being used, tail players who carry loot, and leave a stash alone while its owner is in sight near it. They do not kill for loot |
+| Playtest | `Heist` in the Playtests menu starts you at a chest with seven bots |
+
 ## Pigeon shoot
 
 | Rule | In the prototype |
