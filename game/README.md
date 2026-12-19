@@ -90,6 +90,7 @@ PeerJS relays connections through its public TURN servers when two browsers cann
 | Shift | Sprint (Running skill), costs stamina |
 | Space | Jump, about a meter high; costs a little stamina. On a keep-up field, the only way to touch a ball |
 | E (hold) | Start a hunt or shoot at its totem, or borrow a catapult there; get a ball at a keep-up post; take a totem's quest; revive as a ghost (or take revenge at a judge totem); pick a flower; open or close a weapon shack, or a shop as a ghost |
+| Z | Get on the bike next to you (or on its back, if someone drives it), or off it |
 | F or click | Attack with what you carry, raise the shield (hold to keep it up), or sling a stone (catapult), toward where the camera looks |
 | Mouse up, or R / V | Look up (and down). Past level the camera stops sinking and tilts up, so you can aim up into the trees |
 | Q | Sixth sense: a light beam marks the nearest flower. On a revenge: a compass to your killer. As a ghost: sense the way to a revival totem |
@@ -287,6 +288,21 @@ you are: the emptier the bar, the redder the cheeks and the more sweat, and you 
 
 Bots play in runner boots.
 
+### The bike
+
+Shacks sell a bike for 60 coins (`src/sim/bike.ts`, `src/render/bike.ts`). It is a thing in the world, not something you carry:
+
+| Rule | Detail |
+| --- | --- |
+| On and off | Z, next to a bike that (nearly) stands still. Getting on takes 1 s, getting off 0.8 s |
+| Driving | Up to 10 m/s, no stamina; it turns in a curve, and S brakes. The driver cannot attack or raise a shield, nor can anyone getting on or off. Driving fast tramples flowers and scares pigeons |
+| The passenger | One, on the back, who can attack in any direction. The two on a bike cannot hit each other |
+| Stealing | A bike stays where you get off (or die), and anyone can take it |
+| How long it lasts | 2 minutes from when it was bought, ridden or parked; then it falls apart and whoever is on it stands on the ground |
+
+Riders must get off to use totems, shacks and posts or to pick flowers. Bots do not use bikes. The *Bike* playtest on the start
+menu has a bike ready, and an archer who hops on the back.
+
 ## Shops and clothes
 
 | Rule | In the prototype |
@@ -343,6 +359,7 @@ bird in flight.
 - `src/friends.ts`: your friend code, your friends, and the tags the game knows players by.
 - `src/shop.ts`, `src/wardrobe.ts`: the shop's inventory panel, and saving coins and clothes in the browser.
 - `src/sim/boots.ts`: the boots, and how stamina and speed work in each.
+- `src/sim/bike.ts`, `src/render/bike.ts`: the bike's numbers and its model (the riding itself is in `sim.ts`).
 - `src/sim/weapons.ts`, `src/shack.ts`, `src/render/weapons.ts`: the weapons and shield, the weapon shack's rack, and the weapon models.
 - `src/net.ts`: browser-hosted multiplayer over WebRTC.
 - `src/audio.ts`: generated music and sound effects (Web Audio, no audio files). Each song is a style (chords, scale, instruments, drum patterns); the music speeds up and adds drums during a hunt, and gets more urgent in the last 15 seconds of your own hunt.

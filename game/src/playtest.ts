@@ -2,7 +2,7 @@
  * Playtests: small, made-up situations to try one thing out, started from a tucked-away part of
  * the start menu. They run as a private game on this browser only.
  */
-import { Rng, Vec2, add, dist, fromHeading, len, norm, scale, sub } from './sim/math';
+import { Rng, Vec2, add, dist, fromHeading, heading, len, norm, scale, sub } from './sim/math';
 import { Player, Sim, emptyInput } from './sim/sim';
 import { botProfiles } from './sim/roster';
 import { Skills } from './sim/skills';
@@ -18,6 +18,11 @@ export const PLAYTESTS: Playtest[] = [
     id: 'crouch',
     label: 'Crouching',
     help: 'A small patch with bushes and trees, where the bots sneak: creeping about, lying still, hiding in bushes. Now and then one stands up for a few seconds.',
+  },
+  {
+    id: 'bike',
+    label: 'Bike',
+    help: 'A bike next to you (Z gets on and off), and an archer who hops on the back when you stop near them and shoots at the others. A new bike comes when the old one falls apart.',
   },
 ];
 
@@ -35,6 +40,8 @@ export interface PlaytestRun {
 
 export function startPlaytest(id: string, sim: Sim, opts: PlaytestOptions): PlaytestRun {
   switch (id) {
+    case 'bike':
+      return bikeTest(sim, opts);
     case 'crouch':
     default:
       return crouchTest(sim, opts);
@@ -135,6 +142,56 @@ function crouchTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
           continue;
         }
         input.move = norm(to);
+      }
+    },
+  };
+}
+
+// ---- the bike -------------------------------------------------------------------
+
+const BIKE_RADIUS = 30;
+const BIKE_TARGETS = 8;
+
+function bikeTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
+  const w = sim.world;
+  const rng = new Rng((Math.random() * 1e9) | 0);
+  const center = w.spawnPoint;
+  const me = sim.addPlayer({ name: opts.humanName, color: 0xffc83d, skills: opts.humanSkills, isHuman: true, pos: { ...center }, tag: opts.humanTag ?? undefined });
+  me.item = me.carried = 'sword';
+  const [friend, ...others] = botProfiles(BIKE_TARGETS + 1).map((b, i) =>
+    sim.addPlayer({ name: b.name, color: b.color, skills: b.skills, pos: w.findLand(rng, center, i ? 12 : 2, i ? BIKE_RADIUS : 4) }),
+  );
+  friend.item = friend.carried = 'bow';
+  const targets = new Map<number, Vec2>();
+  const newBike = () => sim.addBike(w.findLand(rng, me.pos, 1, 2.5), me.facing, me.id);
+  newBike();
+  return {
+    me,
+    step() {
+      if (!sim.bikes.length) newBike();
+      const input = (friend.input = emptyInput());
+      if (friend.ghost) return;
+      const mine = me.ride?.seat === 'driver' ? sim.bike(me.ride.bike) : undefined;
+      if (friend.ride) {
+        // Off again when you get off; otherwise it shoots at whoever is nearest.
+        if (!mine && friend.ride.phase === 'riding') input.mount = true;
+        const near = others.filter((q) => !q.ghost && dist(q.pos, friend.pos) < 30).sort((a, b) => dist(a.pos, friend.pos) - dist(b.pos, friend.pos))[0];
+        if (near) {
+          input.aim = input.face = heading(sub(near.pos, friend.pos));
+          input.aimDist = dist(near.pos, friend.pos);
+          input.use = true;
+        }
+      } else if (mine && me.ride!.phase === 'riding' && sim.boardable(friend)?.seat === 'passenger') input.mount = true;
+      else {
+        const to = sub(me.pos, friend.pos);
+        if (len(to) > 1.6) input.move = norm(to);
+      }
+      // The others stroll around, unarmed.
+      for (const q of others) {
+        q.input = emptyInput();
+        const at = targets.get(q.id);
+        if (!at || dist(q.pos, at) < 1 || rng.next() < 0.002) targets.set(q.id, w.findLand(rng, center, 4, BIKE_RADIUS));
+        else q.input.move = scale(norm(sub(at, q.pos)), 0.6);
       }
     },
   };

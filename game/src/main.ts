@@ -406,6 +406,8 @@ function run(
         : e.type === 'stick' ? (close(e.at, 20) ? 'stick' : null)
         : e.type === 'disarm' ? (byMe && e.kind === 'good' ? 'celebrate' : mine || close(e.at, 30) ? 'disarm' : null)
         : e.type === 'arm' ? (byMe ? 'arm' : null)
+        : e.type === 'bike' ? (byMe || close(e.at, 25) ? 'bell' : null)
+        : e.type === 'bikeEnd' ? (mine || close(e.at, 25) ? 'crash' : null)
         : e.type === 'revenge' ? (byMe ? 'quest' : mine ? 'gasp' : null)
         : e.type === 'draw' ? (byMe || close(e.at, 20) ? (e.weapon === 'longbow' ? 'drawLong' : e.weapon === 'crossbow' ? 'crank' : 'draw') : null)
         : e.type === 'revive' ? (byMe ? 'revive' : null)

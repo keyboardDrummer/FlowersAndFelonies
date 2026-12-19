@@ -3,6 +3,7 @@ import { HumanInput } from './input';
 import { WEAPONS, Weapon, weaponSpec } from './sim/weapons';
 import { shackThumbnails } from './render/weapons';
 import { BOOTS, Boot } from './sim/boots';
+import { BIKE_PRICE, BIKE_SECONDS } from './sim/bike';
 
 const BOOT_PICS: Record<Boot, string> = { runner: '🥾', sprint: '👟', skates: '⛸️' };
 
@@ -27,6 +28,7 @@ export class ShackPanel {
       if (!b || b.disabled) return;
       if (b.dataset.arm) this.input.arm(b.dataset.arm as Weapon);
       if (b.dataset.boots) this.input.shoe(b.dataset.boots as Boot);
+      if (b.dataset.bike) this.input.buyBike();
       this.render(true);
     });
     // Clicks in the shack must not reach the game.
@@ -87,6 +89,11 @@ export class ShackPanel {
         : `<button data-boots="${b.id}" class="buy" ${me.coins < b.price ? 'disabled' : ''}>${b.price ? price : 'Put on'}</button>`;
       return `<div class="item${worn ? ' worn' : ''}">${img}<div class="name">${b.name}</div><div class="blurb">${b.blurb}</div>${action}</div>`;
     }).join('');
+    const bikePic = thumbs.get('bike');
+    const bike =
+      `<div class="item">${bikePic ? `<img src="${bikePic}" alt="">` : '<span class="boot-pic">🚲</span>'}<div class="name">Bike</div>` +
+      `<div class="blurb">Faster than any sprint, with room for one on the back, who can attack while you cannot. Falls apart after ${BIKE_SECONDS / 60} minutes.</div>` +
+      `<button data-bike="1" class="buy" ${me.coins < BIKE_PRICE ? 'disabled' : ''}>◉ ${BIKE_PRICE}</button></div>`;
     const html =
       `<div class="head"><h2>Weapon shack</h2><div class="coins">◉ <b>${me.coins}</b> coins</div></div>` +
       `<p class="small">You carry one thing at a time: what you buy takes the place of ${carrying ? `your ${carrying}` : 'empty hands'}, and it is yours until you die. ` +
@@ -94,6 +101,8 @@ export class ShackPanel {
       `<div class="items">${cards}</div>` +
       `<h3>Boots</h3><p class="small">Worn, not carried: boots do not take the place of a weapon. Bought boots are yours until you die; then you are back in runner boots.</p>` +
       `<div class="items">${boots}</div>` +
+      `<h3>Bike</h3><p class="small">It will stand next to you: <kbd>Z</kbd> gets on and off. Anyone can ride it, so a parked bike can be stolen.</p>` +
+      `<div class="items">${bike}</div>` +
       '<p class="small">Press <kbd>E</kbd> or <kbd>Esc</kbd> to close the shack.</p>';
     if (!force && html === this.html) return;
     this.html = html;

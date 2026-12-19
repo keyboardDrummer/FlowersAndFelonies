@@ -16,7 +16,7 @@ export class HumanInput {
   private ritual: { kind: NonNullable<PlayerInput['ritual']>; friends?: string[] } | undefined;
   enabled = false;
   /** A shop click waiting to be sent with the next input: buy an item, or put one on or off. */
-  private shopAction: { buy?: string; wear?: string; arm?: Weapon; boots?: Boot } = {};
+  private shopAction: { buy?: string; wear?: string; arm?: Weapon; boots?: Boot; buyBike?: boolean } = {};
   /** C toggles sneaking; sprinting ends it. */
   sneaking = false;
 
@@ -90,6 +90,11 @@ export class HumanInput {
     this.shopAction.boots = id;
   }
 
+  /** Buy a bike at a weapon shack. */
+  buyBike() {
+    this.shopAction.buyBike = true;
+  }
+
   isDown(code: string) {
     return this.keys.has(code);
   }
@@ -151,6 +156,7 @@ export class HumanInput {
       sneak: this.sneaking,
       interact: k('KeyE'),
       jump: this.consume('Space'),
+      ...(this.consume('KeyZ') ? { mount: true } : {}),
       sense: this.consume('KeyQ'),
       ...(seek ? { seek } : {}),
       ...(senseFriends ? { senseFriends } : {}),
