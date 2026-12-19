@@ -473,11 +473,11 @@ export class BotBrain {
     p.input = input;
   }
 
-  /** A bot with Prestige to spare and no quest builds a shack where it happens to be, if there are few of that kind and none near. */
+  /** A bot with Prestige to spare and no quest (or a long angel's quest) builds a shack where it happens to be, if there are few of that kind and none near. */
   private maybeBuild() {
     const sim = this.sim;
     const p = this.player;
-    if (sim.time < this.nextBuildAt || p.prestige < SHACK_COST * BUILD_RESERVE || busy(p) || p.ghost || p.item === 'catapult') return;
+    if (sim.time < this.nextBuildAt || p.prestige < SHACK_COST * BUILD_RESERVE || p.duel || (p.quest && p.quest.kind !== 'angel') || p.ghost || p.item === 'catapult') return;
     const scarce = SHACKS.map(({ id }) => ({
       id,
       // How much of what the crowd needs is there already.
@@ -634,8 +634,8 @@ export class BotBrain {
         const at = this.totemPos(t);
         if (!at) continue;
         let k = pref[t.kind];
-        // Empty-handed is fine: the devil totem gives a weapon, the angel totem a shield. A devil needs more than a shield.
-        if (t.kind === 'devil' && p.carried === 'shield') continue;
+        // These quests take a weapon of your own: anything will do for an angel, a devil needs more than a shield.
+        if (!this.armedFor(t.kind)) continue;
         if (t.kind === 'angel' && !devils) k *= 0.6; // no devils to hunt yet
         let cost = (dist(p.pos, at) + 5) / k;
         if (t.kind === 'survival') {
@@ -680,12 +680,18 @@ export class BotBrain {
    * for a devil, a guardian for an angel (once there are devils), a builder now and then
    * for any. Not during a hunt: the Sixth sense is for flowers there.
    */
+  /** Whether it carries what a totem's quest takes: the totem gives no weapon. */
+  private armedFor(kind: Totem['kind']): boolean {
+    const c = this.player.carried;
+    return kind === 'devil' ? c !== null && c !== 'shield' : kind === 'angel' ? c !== null : true;
+  }
+
   private wantSeek(): SeekKind | null {
     const sim = this.sim;
     const p = this.player;
-    if (busy(p) || p.item === 'catapult' || p.seek || sim.isHunting(p)) return null;
+    if (busy(p) || p.item === 'catapult' || p.seek || sim.isHunting(p) || !this.armedFor('angel')) return null;
     const role = this.personality.role;
-    let want: SeekKind = role === 'fighter' ? 'devil' : role === 'guardian' && this.devilsAbout() ? 'angel' : 'any';
+    let want: SeekKind = role === 'fighter' && this.armedFor('devil') ? 'devil' : role === 'guardian' && this.devilsAbout() ? 'angel' : 'any';
     if (want === 'any' ? this.knowsTotem('devil') || this.knowsTotem('angel') : this.knowsTotem(want)) return null;
     if (role === 'builder' && this.rng.next() < 0.5) return null;
     if (p.senseEnergy < seekCost(want)) want = 'any';

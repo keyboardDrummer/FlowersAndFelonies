@@ -43,7 +43,8 @@ import {
   PRESTIGE_PER_KILL,
   PRESTIGE_PER_PASS,
   PRESTIGE_PER_PIGEON,
-  QUEST_SECONDS,
+  ANGEL_QUEST_SECONDS,
+  DEVIL_QUEST_SECONDS,
   QUEST_TOTEM_RESPAWN,
   REVENGE_COMPASS_SECONDS,
   REVENGE_REWARD,
@@ -363,17 +364,17 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li><b>Bow</b>: drawing takes ${r1(BOW_DRAW)} s. The arrow flies in an arc and comes down at the distance of whoever is closest
         to your aim. Arrows can sail over heads and stop at trees, boulders and the ground.</li>
       </ul>
-      <p>Totems hand out quests of ${QUEST_SECONDS} s. You can have one quest at a time. It ends when the time runs out, or when you are
+      <p>Totems hand out quests: ${DEVIL_QUEST_SECONDS} s for a devil, ${ANGEL_QUEST_SECONDS / 60} minutes for an angel. They give no weapon: bring your own. You can have one quest at a time. It ends when the time runs out, or when you are
       killed (a devil's also when they are disarmed). A totem moves somewhere else when its quest is taken, and returns ${QUEST_TOTEM_RESPAWN} s later.
       Totems are not on your map until you have found one: you notice it when you get close enough (see <i>Sight</i>),
       or use the totem finding spell (<kbd>T</kbd>).</p>
       <h4>${dot('devil')}Devil quest: hunt players</h4>
       <p>Hold <kbd>E</kbd> at a red devil totem: every kill pays <b>+${PRESTIGE_PER_KILL}</b> while the quest runs. Devils wear big red horns and a pointed tail, their eyes glow red and their name tag has a red rim.
-        Empty-handed, the totem gives you a weapon (any but the shield).
+        You need a weapon for that: a shield does not kill.
         Lose your weapon to a shield and you are a devil no more: the quest ends at once.</p>
       <h4>${dot('angel')}Angel quest: hunt the devils</h4>
       <p>Hold <kbd>E</kbd> at a gold angel totem: every devil you kill, or disarm with a shield, pays <b>+${PRESTIGE_PER_DEVIL}</b> while the quest runs. Angels wear a golden halo and white wings, and their name tag has a gold rim.
-        Empty-handed, the totem gives you a shield.</p>
+        Any weapon will do, and so will a shield.</p>
       <p>No devil in sight? The <b>devil finding ritual</b> (<kbd>B</kbd>, then the last number, ${SENSE_COST.devil} Sixth sense): keep still for
         ${DEVIL_RITUAL_SECONDS} s, and a compass points to the nearest devil for ${DEVIL_COMPASS_SECONDS} s. Anyone can perform it, on a quest or not.
         Disarming a devil ends their quest: a good deed, and it is celebrated; disarming anyone else is not.

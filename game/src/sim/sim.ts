@@ -96,7 +96,9 @@ export const HUNT_SPOTS = 6;
 
 // ---- totems, quests and combat ------------------------------------------------
 export const TOTEM_RANGE = 2.5;
-export const QUEST_SECONDS = 60;
+/** How long a devil's quest lasts, and an angel's: an angel has to find its devils first. */
+export const DEVIL_QUEST_SECONDS = 60;
+export const ANGEL_QUEST_SECONDS = 600;
 /** Weapons are bought at shacks and lost on death. A devil's quest pays for every kill while it runs. */
 export const PRESTIGE_PER_KILL = 40;
 /** An angel's quest pays for killing a devil (someone on a devil's quest): fewer to find, and they fight back. */
@@ -1879,7 +1881,7 @@ export class Sim {
       if (killer) {
         // Revenge: back to life, with a quest on the killer and a first glimpse of where they are.
         p.quest = { kind: 'revenge', until: this.time + REVENGE_SECONDS, count: 0, foe: killer.id, compassUntil: this.time + REVENGE_COMPASS_SECONDS };
-        const gift = this.giveTotemWeapon(p, 'devil');
+        const gift = this.giveRevengeWeapon(p);
         this.log('revenge', `${p.name} swore revenge on ${killer.name} at a judge totem${gift}`, 'bad', [p.id, killer.id], t.pos);
         // No charges: the judge stays where it is, for the next ghost.
       } else {
@@ -1895,7 +1897,7 @@ export class Sim {
       return;
     }
     const kind: QuestKind = t.kind === 'angel' ? 'angel' : 'devil';
-    p.quest = { kind, until: this.time + QUEST_SECONDS, count: 0 };
+    p.quest = { kind, until: this.time + (kind === 'devil' ? DEVIL_QUEST_SECONDS : ANGEL_QUEST_SECONDS), count: 0 };
     // A borrowed catapult goes back: a quest is fought with the weapon you carry.
     if (p.item === 'catapult') {
       p.item = this.armed(p);
@@ -1903,22 +1905,21 @@ export class Sim {
     }
     p.pickTarget = null;
     p.pickProgress = 0;
-    const gift = this.giveTotemWeapon(p, kind);
     const text =
       kind === 'devil'
-        ? `${p.name} took the devil's quest: every kill pays${gift}`
-        : `${p.name} took the angel's quest: every devil killed or disarmed pays${gift}`;
+        ? `${p.name} took the devil's quest: every kill pays`
+        : `${p.name} took the angel's quest: every devil killed or disarmed pays`;
     this.log('quest', text, kind === 'devil' ? 'bad' : 'good', [p.id], t.pos);
     this.relocateTotem(t, QUEST_TOTEM_RESPAWN);
   }
 
   /**
-   * Someone empty-handed who takes a devil's quest at a devil totem (or swears revenge at a judge totem) is given a weapon to kill with:
-   * any but the shield, at random. At an angel totem they are given a shield, to disarm devils with. Returns the log's tail.
+   * Someone empty-handed who swears revenge at a judge totem is given a weapon to kill with: any but the shield,
+   * at random. (Devil and angel totems give nothing: bring your own.) Returns the log's tail.
    */
-  private giveTotemWeapon(p: Player, kind: 'devil' | 'angel'): string {
+  private giveRevengeWeapon(p: Player): string {
     if (p.carried !== null) return '';
-    const id: Weapon = kind === 'angel' ? 'shield' : this.rng.pick(WEAPONS.filter((w) => w.id !== 'shield')).id;
+    const id: Weapon = this.rng.pick(WEAPONS.filter((w) => w.id !== 'shield')).id;
     p.carried = id;
     if (p.item === null) {
       p.item = id;

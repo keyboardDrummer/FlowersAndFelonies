@@ -4,8 +4,10 @@ import { AIDirector } from '../src/sim/ai';
 import { add, v } from '../src/sim/math';
 import { populate } from '../src/sim/roster';
 import {
+  ANGEL_QUEST_SECONDS,
   ARROW_SPEED,
   BOW_DRAW,
+  DEVIL_QUEST_SECONDS,
   PRESTIGE_PER_DEVIL,
   Player,
   SWORD_RANGE,
@@ -316,25 +318,18 @@ describe('the shield', () => {
     }
   });
 
-  it('gives the empty-handed a weapon at a devil totem and a shield at an angel totem', () => {
-    const { sim, a, b } = setup();
-    a.carried = a.item = null;
-    b.carried = b.item = null;
-    totemBy(sim, a, 'devil');
-    press(sim, a, { interact: true });
-    expect(a.quest?.kind).toBe('devil');
-    expect(a.item).not.toBeNull();
-    expect(a.item).not.toBe('shield');
-    expect(a.carried).toBe(a.item);
-    totemBy(sim, b, 'angel');
-    press(sim, b, { interact: true });
-    expect(b.quest?.kind).toBe('angel');
-    expect(b.item).toBe('shield');
-    // Someone armed keeps what they hold.
-    const { sim: sim2, a: c } = setup();
-    totemBy(sim2, c, 'angel');
-    press(sim2, c, { interact: true });
-    expect(c.item).toBe('sword');
+  it('gives no weapon with a devil or angel quest, and an angel has much longer', () => {
+    for (const [kind, seconds] of [['devil', DEVIL_QUEST_SECONDS], ['angel', ANGEL_QUEST_SECONDS]] as const) {
+      const { sim, a } = setup();
+      a.carried = a.item = null;
+      totemBy(sim, a, kind);
+      press(sim, a, { interact: true });
+      expect(a.quest?.kind).toBe(kind);
+      expect(a.item).toBeNull();
+      expect(a.carried).toBeNull();
+      expect(a.quest!.until - sim.time).toBeCloseTo(seconds);
+    }
+    expect(ANGEL_QUEST_SECONDS).toBe(600);
   });
 
   it('gives a weapon (not a shield) to a ghost who swears revenge', () => {
