@@ -6,7 +6,7 @@
  */
 
 /** Everything a player can carry and fight with. */
-export type Weapon = 'sword' | 'bow' | 'spear' | 'axe' | 'longbow' | 'crossbow' | 'shield';
+export type Weapon = 'sword' | 'rapier' | 'bow' | 'spear' | 'axe' | 'longbow' | 'crossbow' | 'shield';
 /** How a weapon is used: swung, shot, or held up. */
 export type WeaponClass = 'blade' | 'bow' | 'shield';
 
@@ -20,6 +20,11 @@ export interface StrikeStats {
   recover: number;
   /** Too close to hit: someone nearer than this (centre to centre) is inside the point. */
   minRange?: number;
+  /**
+   * The strike opens with a guard this long: a blade that lands from the front meanwhile
+   * kills its owner instead. After it, the rest of the wind-up is unguarded.
+   */
+  guard?: number;
 }
 
 /** A bow's draw and the arrow (or bolt) it shoots. */
@@ -48,6 +53,14 @@ export const BOW_SHOT: ShotStats = { draw: 1.0, cooldown: 1.8, speed: 26, maxRan
 
 export const WEAPONS: WeaponSpec[] = [
   { id: 'sword', name: 'Sword', cls: 'blade', price: 10, blurb: 'The quickest strike, in a three-strike combo, up close.' },
+  {
+    id: 'rapier',
+    name: 'Rapier',
+    cls: 'blade',
+    price: 30,
+    blurb: 'Parries: strike just before their blade lands and they die instead. A slow, short thrust if they did not attack.',
+    strike: { windup: 0.55, range: 2.1, arc: 0.45, lunge: 0.6, recover: 0.8, guard: 0.25 },
+  },
   { id: 'bow', name: 'Bow', cls: 'bow', price: 20, blurb: 'Arrows that arc, up to 45 m.', shot: BOW_SHOT },
   {
     id: 'spear',
@@ -108,6 +121,16 @@ export const weaponWithArticle = (id: Weapon) => {
 /** Weapon shacks stand on the map for good. Only the living can see and use them. */
 export const WEAPON_SHACK_COUNT = 3;
 export const WEAPON_SHACK_RANGE = 3.5;
+
+// ---- the rapier --------------------------------------------------------------------
+/**
+ * The rapier's guard is shorter than the sword's wind-up: pressing at the same moment as a
+ * sword loses to it, so a parry has to answer a swing that is already coming.
+ */
+/** Half-angle in front that the guard covers. */
+export const PARRY_ARC = 1.1;
+/** After a parry you are ready again this soon. */
+export const PARRY_RECOVER = 0.3;
 
 // ---- the shield --------------------------------------------------------------------
 /**

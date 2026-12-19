@@ -4,7 +4,7 @@
  */
 import { RUNNER_REGEN, SKATE_RAMP, SKATE_START, SKATE_TOP, WINDED_SPEED, bootSpec } from './sim/boots';
 import { PRICE_BASE, PRICE_OWNED_GROWTH, PRICE_TIER_GROWTH } from './sim/cosmetics';
-import { BASH_DELAY, BLOCK_COOLDOWN, BLOCK_TIME, SHIELD_SPEED, WEAPONS } from './sim/weapons';
+import { BASH_DELAY, BLOCK_COOLDOWN, BLOCK_TIME, SHIELD_SPEED, WEAPONS, weaponSpec } from './sim/weapons';
 import {
   ABANDON_SECONDS,
   BALL_DISPENSE_DELAY,
@@ -82,6 +82,8 @@ import {
   staminaMax,
   totemSightRange,
 } from './sim/skills';
+
+const RAPIER = weaponSpec('rapier')!.strike!;
 
 import { releaseNotesHtml } from './version';
 import { BLIND_SPOT_ANGLE } from './sim/constants';
@@ -484,6 +486,15 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
       <table>
         ${WEAPONS.map((w) => `<tr><td><b>${w.name}</b> · ◉ ${w.price}</td><td>${w.blurb}</td></tr>`).join('')}
       </table>
+      <h4>The rapier</h4>
+      <ul>
+        <li>Press <kbd>F</kbd> or click: for the first <b>${RAPIER.guard} s</b> you are on guard. If a blade would hit you from the front in that time,
+        <b>its owner dies instead</b>, and the kill is yours.</li>
+        <li>If nobody struck, the same press goes on into a short thrust that lands after ${RAPIER.windup} s. It kills too, but you have no guard
+        between the two, and need ${RAPIER.recover} s to recover.</li>
+        <li>A sword lands after ${SWORD_WINDUP} s: press at the same moment and the sword wins. Wait for their swing, then answer it.</li>
+        <li>It does not stop arrows or a shield. Against a rapier: make them waste the guard, then strike, or shoot.</li>
+      </ul>
       <h4>The shield</h4>
       <ul>
         <li>Press <kbd>F</kbd> or click to raise it, and hold to keep it up. It covers you from the front: blades and arrows coming

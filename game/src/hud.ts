@@ -1027,5 +1027,6 @@ function attackHint(me: Player): string {
   const cls = weaponClass(me.item);
   if (!cls) return '<span class="warn">no weapon: buy one at a <span class="shack">weapon shack</span></span>';
   if (cls === 'shield') return '<kbd>F</kbd>/click: raise the shield (hold to keep it up; push it into someone to take their weapon)';
+  if (weaponSpec(me.item)?.strike?.guard) return '<kbd>F</kbd>/click: parry, then thrust (press just before their blade lands)';
   return `<kbd>F</kbd>/click: ${cls === 'bow' ? 'shoot' : 'swing'}`;
 }
