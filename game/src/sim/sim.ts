@@ -1848,7 +1848,8 @@ export class Sim {
     p.exhausted = false;
   }
 
-  private endQuest(p: Player) {
+  /** Ends p's quest; `why` goes before the tally in the log of a devil's or angel's quest. */
+  private endQuest(p: Player, why = '') {
     const q = p.quest!;
     if (q.kind === 'survival') this.stepSurvival(p); // the last payment falls due at the very end
     p.quest = null;
@@ -1862,7 +1863,7 @@ export class Sim {
       return;
     }
     const what = q.kind === 'devil' ? `${q.count} kill${q.count === 1 ? '' : 's'}` : `${q.count} devil${q.count === 1 ? '' : 's'} killed`;
-    this.log('questEnd', `${p.name}'s ${q.kind} quest is over: ${what}`, 'info', [p.id]);
+    this.log('questEnd', `${p.name}'s ${q.kind} quest is over: ${why}${what}`, 'info', [p.id]);
   }
 
   private relocateTotem(t: Totem, after: number) {
@@ -1981,10 +1982,10 @@ export class Sim {
     return this.isBlocking(p) && Math.abs(angleDiff(heading(sub(from, p.pos)), p.facing)) <= BLOCK_ARC;
   }
 
-  /** A raised shield pushed into someone holding a weapon (or a shield) takes it away from them. */
+  /** A raised shield pushed into someone holding a weapon takes it away from them. Another shield it cannot take. */
   private shieldBash(p: Player) {
     for (const q of this.players) {
-      if (q === p || q.ghost || !q.item || q.item === 'catapult') continue;
+      if (q === p || q.ghost || !q.item || q.item === 'catapult' || q.item === 'shield') continue;
       if (dist(p.pos, q.pos) > BASH_RANGE + 2 * PLAYER_RADIUS) continue;
       if (Math.abs(angleDiff(heading(sub(q.pos, p.pos)), p.facing)) > BLOCK_ARC) continue;
       this.disarm(q, p);
@@ -1994,6 +1995,7 @@ export class Sim {
   /**
    * Takes away what q holds. They carry nothing until they buy something at a weapon shack. A duel ends with nobody winning. An angel who disarms a devil is paid
    * as for killing one. Only disarming a devil is a good deed (the disarmer hears a celebration); anyone else is just disarmed.
+   * A disarmed devil is a devil no more: their quest ends. Any other quest goes on.
    */
   private disarm(q: Player, by: Player) {
     const lost = q.item!;
@@ -2012,6 +2014,7 @@ export class Sim {
       bonus = ` (+${PRESTIGE_PER_DEVIL})`;
     }
     this.log('disarm', `${by.name} knocked ${weaponWithArticle(lost as Weapon)} out of ${q.name}'s hands${bonus}!`, devil ? 'good' : 'info', [by.id, q.id], q.pos);
+    if (devil) this.endQuest(q, 'disarmed, ');
   }
 
   /**

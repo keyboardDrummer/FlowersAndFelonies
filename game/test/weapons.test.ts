@@ -257,6 +257,26 @@ describe('the shield', () => {
     expect(b.item).toBe('bow');
   });
 
+  it('cannot take another shield, raised or not', () => {
+    const { sim, a, b } = setup();
+    a.carried = a.item = 'shield';
+    b.carried = b.item = 'shield';
+    face(a, b, 1.2);
+    press(sim, a, { use: true, hold: true, aim: 0 });
+    for (let t = 0; t < BASH_DELAY + 0.3; t += DT) press(sim, a, { hold: true, aim: 0 });
+    expect(sim.isBlocking(a)).toBe(true);
+    expect(b.item).toBe('shield');
+    // Both raised, face to face: both keep theirs.
+    b.input = { ...emptyInput(), use: true, hold: true, aim: Math.PI };
+    press(sim, a, { hold: true, aim: 0 });
+    b.input = { ...emptyInput(), hold: true, aim: Math.PI };
+    for (let t = 0; t < BASH_DELAY + 0.3; t += DT) press(sim, a, { hold: true, aim: 0 });
+    expect(sim.isBlocking(b)).toBe(true);
+    expect(a.item).toBe('shield');
+    expect(b.item).toBe('shield');
+    expect(a.stats.disarms + b.stats.disarms).toBe(0);
+  });
+
   it('pays an angel for disarming a devil', () => {
     const { sim, a, b } = setup();
     a.carried = a.item = 'shield';
@@ -276,6 +296,23 @@ describe('the shield', () => {
     expect(a.quest?.count).toBe(1);
     // A good deed: the disarmer celebrates.
     expect(sim.events.find((e) => e.type === 'disarm')?.kind).toBe('good');
+    // A disarmed devil is a devil no more, so they pay only once.
+    expect(b.quest).toBeNull();
+    expect(b.ghost).toBe(false);
+    expect(sim.events.filter((e) => e.type === 'questEnd' && e.text.includes('disarmed'))).toHaveLength(1);
+  });
+
+  it('ends the quest of a devil disarmed by anyone, but not an angel\'s', () => {
+    for (const kind of ['devil', 'angel'] as const) {
+      const { sim, a, b } = setup();
+      a.carried = a.item = 'shield';
+      b.quest = { kind, until: sim.time + 60, count: 0 };
+      face(a, b, 1.2);
+      press(sim, a, { use: true, hold: true, aim: 0 });
+      for (let t = 0; t < BASH_DELAY + 0.05; t += DT) press(sim, a, { hold: true, aim: 0 });
+      expect(b.item).toBeNull();
+      expect(b.quest?.kind).toBe(kind === 'devil' ? undefined : 'angel');
+    }
   });
 
   it('gives the empty-handed a weapon at a devil totem and a shield at an angel totem', () => {
