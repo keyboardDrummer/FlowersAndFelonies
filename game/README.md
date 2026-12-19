@@ -298,7 +298,7 @@ Shacks sell a bike for 60 coins (`src/sim/bike.ts`, `src/render/bike.ts`). It is
 | Driving | Up to 10 m/s, no stamina; it turns in a curve, and S brakes. The driver cannot attack or raise a shield, nor can anyone getting on or off. Driving fast tramples flowers and scares pigeons |
 | The passenger | One, on the back, who can attack in any direction. The two on a bike cannot hit each other |
 | Stealing | A bike stays where you get off (or die), and anyone can take it |
-| How long it lasts | 2 minutes from when it was bought, ridden or parked; then it falls apart and whoever is on it stands on the ground |
+| How long it lasts | 10 minutes from when it was bought, ridden or parked; then it falls apart and whoever is on it stands on the ground |
 
 Riders must get off to use totems, shacks and posts or to pick flowers. Bots do not use bikes. The *Bike* playtest on the start
 menu has a bike ready, and an archer who hops on the back.

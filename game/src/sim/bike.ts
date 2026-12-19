@@ -8,7 +8,7 @@ import { Vec2 } from './math';
 
 export const BIKE_PRICE = 60;
 /** A bike lasts this long from the moment it is bought. */
-export const BIKE_SECONDS = 120;
+export const BIKE_SECONDS = 600;
 /** Getting on and off takes this long, and you cannot attack meanwhile. */
 export const BIKE_ON_SECONDS = 1.0;
 export const BIKE_OFF_SECONDS = 0.8;
