@@ -55,7 +55,7 @@ export interface BuildOrder {
 /** Prestige it takes to build a shack (coins are not touched). An average player earns about this in three minutes. */
 export const SHACK_COST = 400;
 /** The builder's share of what others spend at their shack, as Prestige. It adds up over sales, and is paid in whole points. */
-export const SHACK_SHARE = 0.01;
+export const SHACK_SHARE = 0.1;
 /** Prestige a shack has paid its builder after this many coins of sales. (The bit extra is for rounding errors.) */
 export const shackEarned = (sales: number) => Math.floor(sales * SHACK_SHARE + 1e-6);
 /** Hits a shack takes: at the last one it comes down. */

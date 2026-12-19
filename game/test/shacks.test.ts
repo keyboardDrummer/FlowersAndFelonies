@@ -132,20 +132,20 @@ describe('what shacks sell', () => {
     b.pos = add(s.pos, v(2, 0));
     press(sim, b, { arm: 'axe' });
     expect(b.coins).toBe(100 - weaponSpec('axe')!.price);
-    // 1%: one axe is not a whole point yet, but sales add up.
-    expect(SHACK_SHARE).toBe(0.01);
-    expect(a.prestige).toBe(before);
+    expect(SHACK_SHARE).toBe(0.1);
+    expect(a.prestige).toBe(before + 7); // an axe is 70
     b.coins = 1000;
     for (let i = 0; i < 3; i++) {
       b.carried = b.item = null;
       press(sim, b, { arm: 'axe' });
     }
     expect(s.sales).toBe(4 * weaponSpec('axe')!.price);
-    const share = Math.floor(s.sales / 100);
+    const share = Math.floor(s.sales / 10);
     expect(share).toBeGreaterThan(0);
     expect(a.prestige).toBe(before + share);
     expect(a.coins).toBe(coins);
-    for (let k = 0; k <= 200; k++) expect(shackEarned(k * 100)).toBe(k);
+    for (let k = 0; k <= 200; k++) expect(shackEarned(k * 10)).toBe(k);
+    expect(shackEarned(45)).toBe(4); // what is left over counts for the next sale
     press(sim, a, { arm: 'sword' });
     expect(a.item).toBe('sword');
     expect(a.prestige).toBe(before + share);

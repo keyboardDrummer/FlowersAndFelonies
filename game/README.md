@@ -268,7 +268,7 @@ The orbs circling a revival totem show its charges.
 | --- | --- |
 | Players build the shacks (`src/sim/shacks.ts`) | None stand on the map at the start. Z opens the building menu; a see-through shack then shows where it will stand (2.8 m in front of you), the wheel or Z turns it, F or a click builds it. It costs 400 Prestige (not coins), and needs fairly level, clear, dry ground, 8 m from other shacks and 4 m from totems and posts |
 | Three buildings | Smithy (orange gable roof, chimney): sword, spear, great axe, shield. Bowyer (open stand, pointed green roof): bow, longbow, crossbow. Cobbler (round hut, teal roof): boots |
-| The builder's share | 1% of what others spend there, as Prestige only; it adds up over sales and is paid in whole points. Nothing for what you buy at your own |
+| The builder's share | 10% of what others spend there, as Prestige only; it adds up over sales and is paid in whole points. Nothing for what you buy at your own |
 | Three hits | Any blade or arrow from anyone but the builder takes one of its 3 hits; it looks worse after each (`src/render/shacks.ts`) and does not mend. A devil who brings one down gets +200: less than it costs, so building one for a friend to wreck never pays |
 | Only for the living | Ghosts do not see shacks and float through them. They are on the minimap and the Tab map as little houses (a white rim: yours) |
 | One thing at a time | What you buy takes the place of what you carry, and is yours until you die: coming back to life, you have nothing. A duel's lent sword or a borrowed catapult stays in hand until it goes back, then you hold what you bought |
