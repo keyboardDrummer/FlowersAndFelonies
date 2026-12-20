@@ -12,8 +12,8 @@ const DROP_LENGTH = 1.1;
 const BOLT_SECONDS = 0.35;
 
 const PUFF_GEO = new THREE.IcosahedronGeometry(1, 2);
-const CLOUD_MAT = new THREE.MeshLambertMaterial({ color: 0x3e4450 });
-const CLOUD_BELLY_MAT = new THREE.MeshLambertMaterial({ color: 0x2a2e36 });
+const CLOUD_MAT = new THREE.MeshLambertMaterial({ color: 0x646a73 });
+const CLOUD_BELLY_MAT = new THREE.MeshLambertMaterial({ color: 0x4c5159 });
 const RAIN_MAT = new THREE.LineBasicMaterial({ color: 0xc4d0de, transparent: true, opacity: 0.6, depthWrite: false });
 const MARK_GEO = new THREE.CircleGeometry(STRIKE_RADIUS, 40);
 const MARK_RING_GEO = new THREE.RingGeometry(STRIKE_RADIUS - 0.3, STRIKE_RADIUS, 48);
