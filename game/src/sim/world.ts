@@ -3,8 +3,8 @@ import { PLAIN, Zone } from './zones';
 
 /**
  * A procedurally generated landscape: rolling hills, streams with bridges,
- * boulders, groves of trees and bushes. Flower hunt arenas are picked from it
- * on the fly, so each hunt can happen somewhere else.
+ * boulders, groves of trees and bushes. The places of the games are picked from it
+ * on the fly, so each game can happen somewhere else.
  *
  * The map wraps around like a torus: everything in it, the hills, streams,
  * groves and noise, tiles seamlessly across the east-west and north-south edges.
@@ -411,7 +411,7 @@ export class World {
 
   // ---- arenas ----------------------------------------------------------------
 
-  /** A good spot for a flower hunt: dry, not too steep, and with bushes to hide flowers in. */
+  /** A good place for a bloom of flowers to travel to: dry, not too steep, and with bushes to hide flowers in. */
   findArenaSite(rng: Rng, near: Vec2, minDist: number, maxDist: number, id: number): Arena | null {
     for (let attempt = 0; attempt < 500; attempt++) {
       const c = wrap(add(near, scale(fromHeading(rng.range(0, Math.PI * 2)), rng.range(minDist, maxDist))));
@@ -429,7 +429,7 @@ export class World {
       }
       if (hi - lo > 8) continue;
       if (this.bushesNear(c, radius - 2).length < 10) continue;
-      if (this.obstaclesNear(c, 3).length > 0) continue; // room for the totem
+      if (this.obstaclesNear(c, 3).length > 0) continue;
       if (this.obstaclesNear(c, radius).length > 60) continue; // not a dense forest
       return { id, center: c, radius };
     }

@@ -247,7 +247,7 @@ Sport games are short, self-contained games played in dedicated arenas for Prest
 
 ### Arena rules
 
-- **One game per arena.** Each sport game has its own dedicated area in the world (an orchard, a shooting range, a race course). Only one game can run in an arena at a time.
+- **One game per arena.** Each sport game (except Flower hunt, which has no arena) has its own dedicated area in the world (an orchard, a shooting range, a race course). Only one game can run in an arena at a time.
 - **Claiming an arena.** A player or group starts a game at the arena's marker. It is then claimed until the game ends or times out.
 - **Arenas stay open.** Other players can still enter while a game runs. They can steal targets, block the course, set traps, or attack the players. This is allowed and expected.
 - **Rewards.** Finishing a game well pays Prestige to the players who started it. Interferers earn nothing from the game itself, unless the game says otherwise (for example, a stolen flower).
@@ -260,7 +260,7 @@ Priority is a mix of how simple the game is to build and how well it shows off t
 
 | Priority | Game | How it plays | Main skills | How others can mess with it |
 | --- | --- | --- | --- | --- |
-| 1 | Flower hunt (R) | Flowers are hidden around an orchard or meadow. Pick as many as you can before the timer runs out. | Sight, Sixth sense: quests, Running | Pick the flowers first, trample them, chase the picker off |
+| 1 | Flower hunt (R) | Flowers grow in blooms that slowly travel over the map, marked by nothing but their flowers. Find a bloom, for instance by watching where others pick, and stay with it. No arena, totem or timer. | Sight, Sixth sense: quests, Running | Trample them, chase the picker off. (Following a picker costs them nothing: a bloom has flowers for everyone) |
 | 2 | Pigeon shoot (R) | Pigeons sit on tree branches and fly off when startled. Hit as many as you can in a set time with a catapult (a slingshot), whose stones cannot hurt players. Needs a much larger area than a flower hunt, because you shoot from a distance. | Ranged attack, Sneaking, Sight | Make noise to scare the pigeons off, shoot them first, shoot at the shooter |
 | 3 | Checkpoint race | Run a marked course through checkpoints against the clock. | Running, Climbing, Jumping and landing, Endurance | Block paths, knock runners off ledges, place traps |
 | 4 | Hide and seek | One player hides in the arena; the others have a set time to find them. | Hiding, Sneaking, Sight, Hearing | Give away the hider's spot, or hunt the seekers |

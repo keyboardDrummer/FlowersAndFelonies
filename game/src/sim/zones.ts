@@ -39,7 +39,7 @@ export interface Zone {
   /** What each type of game pays, against its base pay. */
   multiplier: Record<GameType, number>;
   /** How many of each game there are. Left out: the usual number (see sim.ts). */
-  games: { huntSpots?: number; shootSpots?: number; ballFields?: number; heistSpots?: number };
+  games: { blooms?: number; shootSpots?: number; ballFields?: number; heistSpots?: number };
   totems: { devil?: number; angel?: number; survival?: number; judge?: number };
   /** How far a ghost is from the nearest revival totem, on average (meters). */
   reviveDistance: number;
@@ -85,7 +85,7 @@ export const ZONES: (Zone & { id: ZoneId })[] = [
     blurb: 'Sunny meadows with long views. Safe games: flower hunts, pigeon shoots, keep-up and heists.',
     danger: 'Nobody is paid to attack you',
     multiplier: { soloSafe: 1, cooperativeSafe: 1, competitiveSafe: 1, competitiveRisky: 1, competitiveDangerous: 1 },
-    games: { huntSpots: 3, shootSpots: 2, ballFields: 4, heistSpots: 3 },
+    games: { blooms: 3, shootSpots: 2, ballFields: 4, heistSpots: 3 },
     totems: { devil: 0, angel: 0, survival: 0, judge: 3 },
     reviveDistance: 28,
     duelWish: 0,
@@ -100,7 +100,7 @@ export const ZONES: (Zone & { id: ZoneId })[] = [
     blurb: 'Autumn woods and streams. Safe games that pay more, heists most of all. Mind your pockets, and the odd devil.',
     danger: 'You can be robbed, now and then killed',
     multiplier: { soloSafe: 1.5, cooperativeSafe: 1.5, competitiveSafe: 1.5, competitiveRisky: 1, competitiveDangerous: 1 },
-    games: { huntSpots: 1, shootSpots: 1, ballFields: 3, heistSpots: 5 },
+    games: { blooms: 1, shootSpots: 1, ballFields: 3, heistSpots: 5 },
     totems: { devil: 1, angel: 1, survival: 0, judge: 2 },
     reviveDistance: 40,
     duelWish: 0.35,
@@ -115,7 +115,7 @@ export const ZONES: (Zone & { id: ZoneId })[] = [
     blurb: 'Dark, scorched forest with few bridges. Devils and survivals everywhere; the few safe games pay a fortune.',
     danger: 'Expect to die, often',
     multiplier: { soloSafe: 4, cooperativeSafe: 3.5, competitiveSafe: 3.5, competitiveRisky: 2, competitiveDangerous: 2 },
-    games: { huntSpots: 1, shootSpots: 1, ballFields: 2, heistSpots: 2 },
+    games: { blooms: 1, shootSpots: 1, ballFields: 2, heistSpots: 2 },
     totems: { devil: 6, angel: 0, survival: 3, judge: 1 },
     reviveDistance: 58,
     duelWish: 1,

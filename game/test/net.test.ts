@@ -10,11 +10,7 @@ describe('multiplayer snapshots', () => {
     const world = new World(11);
     const host = new Sim(world, 2);
     const ai = new AIDirector(host, 3);
-    const me = populate(host, ai, { humanName: 'Host', humanSkills: { sight: 4, sixthSense: 4, running: 4 }, bots: 3 });
-    const c = host.hunts[0].arena.center;
-    me.pos = { ...c, x: c.x + 1 };
-    me.input = { ...emptyInput(), interact: true };
-    host.step(1 / 60);
+    populate(host, ai, { humanName: 'Host', humanSkills: { sight: 4, sixthSense: 4, running: 4 }, bots: 3 });
     // A pigeon shoot runs too.
     const shooter = host.addPlayer({ name: 'S', color: 0, skills: { sight: 4, sixthSense: 4, running: 4 }, pos: { ...host.ranges[0].arena.center } });
     shooter.input = { ...emptyInput(), interact: true };
@@ -29,8 +25,7 @@ describe('multiplayer snapshots', () => {
     // Through JSON, like the network.
     guest.apply(mirror, JSON.parse(JSON.stringify(makeSnapshot(host))));
     guest.smooth(mirror, 10);
-    expect(mirror.hunts[0].game?.startedBy).toBe(me.id);
-    expect(mirror.hunts.map((h) => h.arena)).toEqual(host.hunts.map((h) => h.arena));
+    expect(mirror.blooms).toEqual(host.blooms);
     expect(mirror.totems).toEqual(host.totems);
     expect(mirror.fields.map((f) => f.arena)).toEqual(host.fields.map((f) => f.arena));
     expect(mirror.players.map((p) => [p.id, p.name, p.prestige])).toEqual(host.players.map((p) => [p.id, p.name, p.prestige]));

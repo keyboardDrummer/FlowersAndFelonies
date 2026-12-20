@@ -17,8 +17,8 @@ import {
   BallField,
   CATAPULT_COOLDOWN,
   CATAPULT_DRAW,
+  BLOOM_RADIUS,
   CLAIM_RANGE,
-  HuntSpot,
   Pigeon,
   ShootGame,
   ShootSpot,
@@ -47,7 +47,7 @@ import {
   DroppedWeapon,
 } from './sim';
 import { NavGrid } from './nav';
-import { SENSE_COST, SeekKind, WALK_SPEED, seekCost, sightRange, sprintSpeed } from './skills';
+import { SENSE_COST, SeekKind, WALK_SPEED, seekCost, senseMax, sprintSpeed } from './skills';
 import { COSMETICS } from './cosmetics';
 import { GRAB_RANGE, WEAPONS, Weapon, shotStats, weaponClass, weaponSpec } from './weapons';
 import { SHACKS, SHACK_COST, SHACK_RADIUS, SHACK_RANGE, Shack, ShackKind, shackFor } from './shacks';
@@ -269,17 +269,17 @@ const HIDE_FOUND = 3.5;
 const FLEE_SECONDS = 3;
 
 /** Where a bot is headed for Prestige. */
-/** A hunt goal remembers which game it was for (null: the spot was free), so it ends with that game. */
 type Goal =
-  | { kind: 'hunt'; spot: HuntSpot; gameId: number | null }
+  /** Picking flowers, or looking for them. Clued: it had an idea where they are, so without one it thinks again. */
+  | { kind: 'hunt'; clued: boolean }
   | { kind: 'shoot'; spot: ShootSpot; gameId: number | null }
   | { kind: 'totem'; totem: Totem }
   | { kind: 'ball'; field: BallField }
   | { kind: 'heist'; spot: HeistSpot; gameId: number | null };
 
-/** The crowd key of a goal: h<arena id> for a hunt spot, s<arena id> for a shoot spot, l<arena id> for a heist (loot), b<arena id> for a keep-up field, t<id> for a totem. */
+/** The crowd key of a goal: f for picking flowers, s<arena id> for a shoot spot, l<arena id> for a heist (loot), b<arena id> for a keep-up field, t<id> for a totem. */
 const goalKey = (g: Goal) =>
-  g.kind === 'hunt' ? `h${g.spot.arena.id}` : g.kind === 'shoot' ? `s${g.spot.arena.id}` : g.kind === 'heist' ? `l${g.spot.arena.id}` : g.kind === 'ball' ? `b${g.field.arena.id}` : `t${g.totem.id}`;
+  g.kind === 'hunt' ? 'f' : g.kind === 'shoot' ? `s${g.spot.arena.id}` : g.kind === 'heist' ? `l${g.spot.arena.id}` : g.kind === 'ball' ? `b${g.field.arena.id}` : `t${g.totem.id}`;
 
 /** A bot shoots pigeons from about this far: close enough to aim, far enough not to startle them. */
 const SHOOT_NEAR = 8;
@@ -302,9 +302,20 @@ export const KEEPUP_REREAD = 0.6;
 /** How much earlier than the last possible moment a bot with sharp reflexes jumps (seconds, on top of a little chance). */
 export const KEEPUP_JUMP_MARGIN = 0.06;
 
-type Mode = 'claim' | 'hunt' | 'totem' | 'devil' | 'angel' | 'ghost' | 'range' | 'shoot' | 'ball' | 'heist' | 'hide' | 'survive' | 'gang' | 'arm';
+type Mode = 'hunt' | 'totem' | 'devil' | 'angel' | 'ghost' | 'range' | 'shoot' | 'ball' | 'heist' | 'hide' | 'survive' | 'gang' | 'arm';
 
-const CELL = 6;
+/** A bot forgets where flowers were after this long: the bloom has moved on. */
+const CLUE_SECONDS = 40;
+/** From this far it notices that someone is picking flowers. */
+const PICKER_SEEN = 40;
+/** Looking for flowers without an idea where they are counts as a walk this long when choosing what to do. */
+const SEARCH_COST = 110;
+/**
+ * A bloom never runs out, so a bot gets its fill of picking: every second of it makes flowers count as this much
+ * further away (meters), up to a maximum. It wears off as fast while it does something else.
+ */
+const FILL_PER_SECOND = 0.7;
+const FILL_MAX = 80;
 const THINK_INTERVAL = 0.2;
 /** How often a bot reconsiders where to go. */
 /** A bot keeps its goal until it is gone or done; this is only a safety net against getting stuck on one. */
@@ -326,13 +337,15 @@ function busy(p: Player): boolean {
 }
 
 export class BotBrain {
-  mode: Mode = 'claim';
+  mode: Mode = 'hunt';
   /** Flowers this bot knows about: seen or sensed. */
   readonly known = new Map<number, Vec2>();
   targetFlower: number | null = null;
-  waypoint: Vec2 | null = null;
-  /** The hunt spot this bot is playing at or heading for. */
-  spot: HuntSpot | null = null;
+  waypoint: { pos: Vec2; until: number } | null = null;
+  /** How much it has had its fill of picking flowers for now (meters, see FILL_PER_SECOND). */
+  private fill = 0;
+  /** Where it last saw flowers, or someone picking them (forgotten when it gets old). */
+  clue: { pos: Vec2; t: number } | null = null;
   /** Where it is headed for Prestige. */
   goal: Goal | null = null;
   private goalTimer = 0;
@@ -415,10 +428,8 @@ export class BotBrain {
   private nextShotAt = 0;
   /** Pigeons it gave up on for now (no clear shot), until the given time. */
   private skip = new Map<number, number>();
-  private visited = new Set<number>();
   /** How long it has been alone at a keep-up field with nobody to pass to. */
   private lonely = 0;
-  private gameId = -1;
   private thinkTimer = 0;
   private stuckTimer = 0;
   private lastPos: Vec2;
@@ -458,6 +469,7 @@ export class BotBrain {
       this.retarget = true;
     }
     this.goalTimer -= dt;
+    this.fill = Math.min(FILL_MAX, Math.max(0, this.fill + (this.mode === 'hunt' && this.known.size ? dt : -dt) * FILL_PER_SECOND));
 
     if (this.ritualWanted || p.ritual) {
       // Keep still for the ritual; if danger shows up meanwhile, give it up and carry on.
@@ -497,9 +509,6 @@ export class BotBrain {
         break;
       case 'gang':
         this.huntSurvivors(input);
-        break;
-      case 'claim':
-        this.claim(input);
         break;
       case 'hunt':
         this.hunt(input);
@@ -591,11 +600,7 @@ export class BotBrain {
     if (g?.kind === 'ball') return 'ball';
     if (g?.kind === 'shoot') return 'range';
     if (g?.kind === 'heist') return 'heist';
-    if (g?.kind === 'hunt') {
-      this.setSpot(g.spot);
-      return g.spot.game ? 'hunt' : 'claim';
-    }
-    return 'claim';
+    return 'hunt';
   }
 
   private goalValid(): boolean {
@@ -626,16 +631,8 @@ export class BotBrain {
       }
       return true;
     }
-    if (!this.sim.hunts.includes(g.spot)) return false;
-    const game = g.spot.game;
-    if (g.gameId === null) {
-      // Heading for a free spot: if a hunt starts there (by us or anyone), the goal becomes that hunt.
-      if (game) g.gameId = game.id;
-      return true;
-    }
-    // Heading for a running hunt: the goal lasts until that hunt is over or picked clean.
-    if (game?.id !== g.gameId) return false;
-    return game.flowerIds.some((id) => this.sim.flower(id)?.state === 'growing');
+    if (this.clue) g.clued = true;
+    return !g.clued || this.clue !== null;
   }
 
   /**
@@ -651,25 +648,11 @@ export class BotBrain {
       const h = sim.nearestHeist(p.pos);
       return h ? { kind: 'heist', spot: h, gameId: h.game?.id ?? null } : null;
     }
-    let best: Goal | null = null;
-    let bestCost = Infinity;
-    for (const h of sim.hunts) {
-      const a = h.arena;
-      const d = Math.max(0, dist(p.pos, a.center) - (h.game ? a.radius : 0));
-      let cost = (d + 5) / pref.hunt;
-      if (h.game) {
-        const left = h.game.flowerIds.filter((id) => sim.flower(id)?.state === 'growing').length;
-        if (left <= 3) cost *= 2; // nearly picked clean
-      } else if (sim.time < h.freeAt) cost *= 1.2; // free again in a moment
-      // Prefer quiet places: every other player there or on the way makes it less attractive.
-      cost *= 1 + 0.3 * this.crowd(`h${a.id}`, this);
-      cost *= this.whim();
-      if (cur?.kind === 'hunt' && cur.spot === h) cost *= h.game && sim.isHunting(p) ? 0.4 : 0.8;
-      if (cost < bestCost) {
-        bestCost = cost;
-        best = { kind: 'hunt', spot: h, gameId: h.game?.id ?? null };
-      }
-    }
+    // Flowers: where it last saw them, or someone picking them. Without a clue it would have to go and look.
+    // Others there do not matter: a bloom has flowers for everyone.
+    let best: Goal | null = { kind: 'hunt', clued: this.clue !== null };
+    let bestCost = (((this.clue ? Math.max(0, dist(p.pos, this.clue.pos) - 10) + 5 : SEARCH_COST) + this.fill) / pref.hunt) * this.whim();
+    if (cur?.kind === 'hunt') bestCost *= 0.8;
     if (withTotems) {
       for (const f of sim.fields) {
         const d = Math.max(0, dist(p.pos, f.arena.center) - f.arena.radius);
@@ -783,7 +766,7 @@ export class BotBrain {
   private wantSeek(): SeekKind | null {
     const sim = this.sim;
     const p = this.player;
-    if (busy(p) || p.item === 'catapult' || p.seek || sim.isHunting(p) || this.inHeist() || !this.armedFor('angel')) return null;
+    if (busy(p) || p.item === 'catapult' || p.seek || this.known.size > 0 || this.inHeist() || !this.armedFor('angel')) return null;
     const role = this.personality.role;
     if (!sim.hasTotem('devil', 'angel', 'survival')) return null;
     let want: SeekKind =
@@ -809,39 +792,11 @@ export class BotBrain {
     return Math.exp(this.rng.range(-GOAL_WHIM, GOAL_WHIM));
   }
 
-  private setSpot(h: HuntSpot) {
-    this.spot = h;
-    const id = h.game?.id ?? -1;
-    if (id !== this.gameId) {
-      this.gameId = id;
-      this.known.clear();
-      this.visited.clear();
-      this.targetFlower = null;
-      this.waypoint = null;
-    }
-  }
-
-  /** Walk to a free hunt spot's totem and start the hunt there. */
-  private claim(input: PlayerInput) {
-    const p = this.player;
-    const spot = this.spot ?? this.sim.nearestHunt(p.pos)!;
-    const c = spot.arena.center;
-    const d = dist(p.pos, c);
-    if (d > CLAIM_RANGE - 0.6) this.moveTo(input, c, d > 30 && p.stamina > 2);
-    else input.interact = true;
-  }
-
-  /** With nobody to fight right now, a quest holder gathers flowers at the best hunt spot. */
+  /** With nobody to fight right now, a quest holder gathers flowers, or looks for them. */
   private gather(input: PlayerInput) {
-    // Keep the hunt we were heading for while it lasts; otherwise choose one.
-    if (this.goal?.kind !== 'hunt' || !this.goalValid()) this.goal = this.chooseGoal(false, false);
-    const g = this.goal;
-    if (g?.kind !== 'hunt') return;
-    this.setSpot(g.spot);
-    if (g.spot.game) this.hunt(input);
-    else this.claim(input);
+    if (this.goal?.kind !== 'hunt') this.goal = { kind: 'hunt', clued: this.clue !== null };
+    this.hunt(input);
   }
-
 
 
   // ---- keep-up -----------------------------------------------------------------
@@ -1490,7 +1445,7 @@ export class BotBrain {
       if (!this.joinRolls.has(key)) {
         if (this.joinRolls.size > 50) this.joinRolls.clear();
         // Mid-hunt, it is less tempting.
-        const k = this.sim.isHunting(p) ? 0.4 : 1;
+        const k = this.known.size ? 0.4 : 1;
         this.joinRolls.set(key, this.rng.next() < SURVIVAL_JOIN[this.personality.role] * k);
       }
       if (!this.joinRolls.get(key)) continue;
@@ -1596,10 +1551,8 @@ export class BotBrain {
       return;
     }
     const d = dist(p.pos, leader.pos);
-    // The leader is in a flower hunt: pick there too, never far from them.
-    const spot = sim.huntOf(leader);
-    if (spot?.game && !leader.sneaking && d < 15) {
-      this.setSpot(spot);
+    // Flowers near the leader: pick them, never far from them.
+    if (!leader.sneaking && d < 15 && [...this.known.values()].some((f) => dist(f, leader.pos) < 12)) {
       this.hunt(input);
       return;
     }
@@ -1658,7 +1611,7 @@ export class BotBrain {
   /** Whether to call for a duel now, with this chance: only when free, and not mid-hunt. */
   private wantsDuel(chance: number): boolean {
     const p = this.player;
-    if (p.ghost || busy(p) || p.duelSeek || p.ritual || this.ritualWanted || this.sim.isHunting(p)) return false;
+    if (p.ghost || busy(p) || p.duelSeek || p.ritual || this.ritualWanted || (this.mode === 'hunt' && this.known.size > 0)) return false;
     return this.rng.next() < chance;
   }
 
@@ -1804,8 +1757,8 @@ export class BotBrain {
       return;
     }
     if (cls === 'shield') {
-      // Shield against shield, neither can do anything: gather flowers rather than stand there.
-      if (q.item === 'shield') {
+      // Shield against shield, or a gang's shield against an unarmed survivor: neither can do anything, so gather flowers rather than stand there.
+      if (q.item === 'shield' || (!q.item && this.mode === 'gang')) {
         this.gather(input);
         return;
       }
@@ -2161,39 +2114,38 @@ export class BotBrain {
     this.totems.update(sim, p);
     this.watchPlayers();
     this.watchStashes();
-    if (!this.spot?.game) {
+    const now = sim.time;
+    if (p.ghost) {
       this.known.clear();
       return;
     }
+    // Where the flowers it sees now are, on average.
+    let seen = 0;
+    let off = v(0, 0);
     for (const f of sim.growingFlowers()) {
-      if (sim.canSee(p, f)) this.known.set(f.id, { ...f.pos });
+      if (!sim.canSee(p, f)) continue;
+      this.known.set(f.id, { ...f.pos });
+      off = add(off, sub(f.pos, p.pos));
+      seen++;
     }
     for (const id of [...this.known.keys()]) {
       const f = sim.flower(id);
-      if (!f || f.state !== 'growing') this.known.delete(id);
+      if (!f || f.state !== 'growing' || dist(f.pos, p.pos) > 70) this.known.delete(id);
     }
-    // Mark explored cells: anything well within open-ground sight range.
-    const r = sightRange(p.skills) * 0.6;
-    for (const [key, c] of this.cells()) {
-      if (dist(c, p.pos) <= r) this.visited.add(key);
+    if (seen) {
+      this.clue = { pos: wrap(add(p.pos, scale(off, 1 / seen))), t: now };
+      return;
     }
-  }
-
-  private cellsCache: { arena: number; cells: [number, Vec2][] } | null = null;
-  /** The arena split into cells to explore. */
-  private cells(): [number, Vec2][] {
-    const a = (this.spot ?? this.sim.hunts[0]).arena;
-    if (this.cellsCache && this.cellsCache.arena === a.id) return this.cellsCache.cells;
-    const out: [number, Vec2][] = [];
-    const n = Math.ceil((a.radius * 2) / CELL);
-    for (let i = 0; i < n; i++) {
-      for (let j = 0; j < n; j++) {
-        const c = v(a.center.x - a.radius + (i + 0.5) * CELL, a.center.z - a.radius + (j + 0.5) * CELL);
-        if (dist(c, a.center) <= a.radius - 2 && !this.nav.isBlocked(c)) out.push([i * 1000 + j, c]);
-      }
+    if (this.clue && now - this.clue.t > CLUE_SECONDS) this.clue = null;
+    // Someone picking something: that is where the flowers are.
+    let nearest = PICKER_SEEN;
+    for (const q of sim.players) {
+      if (q === p || q.ghost || q.pickTarget === null) continue;
+      const d = dist(p.pos, q.pos);
+      if (d > nearest || !sim.inView(p, q.pos) || !sim.canSeePlayer(p, q)) continue;
+      nearest = d;
+      this.clue = { pos: { ...q.pos }, t: now };
     }
-    this.cellsCache = { arena: a.id, cells: out };
-    return out;
   }
 
   // ---- playing -------------------------------------------------------------
@@ -2218,7 +2170,8 @@ export class BotBrain {
       if (d <= PICK_RANGE - 0.1) input.interact = true;
       return;
     }
-    if (p.senseEnergy >= SENSE_COST.flower && this.sim.isHunting(p)) input.sense = true;
+    // Without a clue, it keeps most of its Sixth sense for other things.
+    if (p.senseEnergy >= (this.clue ? SENSE_COST.flower : senseMax(p.skills) * 0.95)) input.sense = true;
     this.explore(input);
   }
 
@@ -2409,30 +2362,19 @@ export class BotBrain {
     return best;
   }
 
+  /** Look for flowers: around where it last knew them to be, or anywhere. */
   private explore(input: PlayerInput) {
+    const sim = this.sim;
     const p = this.player;
-    if (this.waypoint && (dist(p.pos, this.waypoint) < 2.5 || this.visitedAt(this.waypoint))) this.waypoint = null;
+    const near = this.clue?.pos;
+    const w = this.waypoint;
+    if (w && (dist(p.pos, w.pos) < 2.5 || sim.time > w.until || (near && dist(w.pos, near) > BLOOM_RADIUS))) this.waypoint = null;
     if (!this.waypoint) {
-      let cells = this.cells().filter(([k]) => !this.visited.has(k));
-      if (cells.length === 0) {
-        this.visited.clear();
-        cells = this.cells();
-      }
-      let bestScore = Infinity;
-      for (const [, c] of cells) {
-        let score = dist(p.pos, c) + this.rng.range(0, 4);
-        if (score < bestScore) {
-          bestScore = score;
-          this.waypoint = c;
-        }
-      }
+      const pos = near ? sim.world.findLand(this.rng, near, 0, BLOOM_RADIUS * 0.8) : sim.world.findLand(this.rng, p.pos, 35, 75);
+      this.waypoint = { pos, until: sim.time + 25 };
     }
-    if (this.waypoint) this.moveTo(input, this.waypoint, dist(p.pos, this.waypoint) > 12 && p.stamina > 2);
-  }
-
-  private visitedAt(pos: Vec2): boolean {
-    for (const [k, c] of this.cells()) if (dist(c, pos) < 0.1) return this.visited.has(k);
-    return false;
+    const to = this.waypoint.pos;
+    this.moveTo(input, to, dist(p.pos, to) > 12 && p.stamina > 2);
   }
 
   // ---- movement ------------------------------------------------------------
@@ -2472,7 +2414,7 @@ export class BotBrain {
     // Steer around tree trunks (and the marker) a few meters ahead.
     const obstacles = [
       ...this.sim.world.obstaclesNear(p.pos, 4).map((o) => ({ pos: o.pos, r: o.radius })),
-      ...[...this.sim.hunts, ...this.sim.ranges, ...this.sim.fields, ...this.sim.heists].filter((h) => dist(h.arena.center, p.pos) < 6).map((h) => ({ pos: h.arena.center, r: 0.6 })),
+      ...[...this.sim.ranges, ...this.sim.fields, ...this.sim.heists].filter((h) => dist(h.arena.center, p.pos) < 6).map((h) => ({ pos: h.arena.center, r: 0.6 })),
       ...this.sim.totems.filter((t) => dist(t.pos, p.pos) < 6 && !(this.goal?.kind === 'totem' && this.goal.totem === t)).map((t) => ({ pos: t.pos, r: 0.55 })),
       ...this.sim.shacks.filter((s) => dist(s.pos, p.pos) < 6 && s !== this.armTarget?.shack).map((s) => ({ pos: s.pos, r: SHACK_RADIUS })),
     ];
@@ -2527,7 +2469,7 @@ export class AIDirector {
     this.nav = new NavGrid(sim.world);
   }
 
-  /** Players at or headed for each hunt spot (h<arena id>) and totem (t<id>), refreshed twice a second. */
+  /** Players at or headed for each game spot and totem (t<id>), refreshed twice a second. */
   private crowdCounts = new Map<string, number>();
   private byPlayer = new Map<number, BotBrain>();
   private crowdTimer = 0;
@@ -2555,8 +2497,6 @@ export class AIDirector {
         continue;
       }
       // Humans count where they are.
-      const h = sim.hunts.find((x) => dist(p.pos, x.arena.center) < x.arena.radius + 6);
-      if (h) bump(`h${h.arena.id}`);
       const f = sim.fieldOf(p);
       if (f) bump(`b${f.arena.id}`);
       const r = sim.ranges.find((x) => dist(p.pos, x.arena.center) < x.arena.radius + 6);

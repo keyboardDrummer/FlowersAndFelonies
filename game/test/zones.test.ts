@@ -26,8 +26,8 @@ describe('zones', () => {
     for (const z of ZONES) {
       for (const seed of [1, 2, 3, 4, 5, 6]) {
         const sim = game(z.id, seed);
-        expect([z.id, sim.hunts.length, sim.ranges.length, sim.fields.length, sim.heists.length]).toEqual([
-          z.id, z.games.huntSpots, z.games.shootSpots, z.games.ballFields, z.games.heistSpots,
+        expect([z.id, sim.blooms.length, sim.ranges.length, sim.fields.length, sim.heists.length]).toEqual([
+          z.id, z.games.blooms, z.games.shootSpots, z.games.ballFields, z.games.heistSpots,
         ]);
         for (const kind of ['devil', 'angel', 'survival', 'judge'] as const)
           expect(sim.totems.filter((t) => t.kind === kind).length).toBe(z.totems[kind]);

@@ -31,8 +31,8 @@ import {
   SURVIVAL_REVEAL_INTERVAL,
   SURVIVAL_REVEAL_SECONDS,
   SURVIVAL_SECONDS,
-  FLOWERS_PER_GAME,
-  GAME_DURATION,
+  BLOOM_RADIUS,
+  BLOOM_SPEED,
   JUMP_HEIGHT,
   MAX_STREAK_MULTIPLIER,
   PICK_TIME,
@@ -226,7 +226,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
       </ul>
       <h4>Map colours</h4>
       <ul class="legend">
-        <li>${dot('hunt')}Flower hunt: green when free, ${dot('running')}pink while it runs</li>
+        <li>${dot('running')}Flowers: only the ones you can see right now, as small dots. Their blooms are not on the map</li>
         <li>${dot('shoot')}Pigeon shoot: blue when free, ${dot('shooting')}orange while it runs</li>
         <li>${dot('heist')}Heist: teal when free, ${dot('heisting')}gold while it runs. A white box is your own stash</li>
         <li>${dot('keepup')}Keep-up field: violet post with a ball on top</li>
@@ -356,15 +356,16 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
     html: () => `
       <p>Sports are open to everyone: anyone can walk in and play, also after someone else started. Starting a game gives
       no special role or reward. Everyone carries a weapon, so a devil may still come by.</p>
-      <h4>${dot('hunt')}Flower hunt</h4>
+      <h4>${dot('running')}Flower hunt</h4>
+      <p>Flowers grow in <b>blooms</b>: patches about ${2 * BLOOM_RADIUS} m across that slowly travel over the land (${BLOOM_SPEED} m/s). Nothing marks a
+      bloom, on the map or on the ground: you only see its flowers. There is nothing to start, and no time limit.</p>
       <ol>
-        <li>Find a hunt spot on your map and hold <kbd>E</kbd> at the <b>flower totem</b> (a basket of flowers) in its middle.</li>
-        <li>${FLOWERS_PER_GAME} flowers appear in the area, some in the open, some hidden in bushes.</li>
-        <li>Walk up to a flower you can see and hold <kbd>E</kbd> for ${r1(PICK_TIME)} s to pick it.</li>
+        <li>Find a bloom. Look around, use <kbd>Q</kbd>, or watch the others: where someone is picking, there are flowers.</li>
+        <li>Walk up to a flower you can see and hold <kbd>E</kbd> for ${r1(PICK_TIME)} s to pick it. Some are hidden in bushes.</li>
+        <li>Stay with the bloom. New flowers keep growing inside it, and those it leaves behind wither.</li>
       </ol>
       <ul>
-        <li>A hunt lasts <b>${GAME_DURATION} s</b>. It ends early when every flower is gone, and stops when nobody has been in the
-        area for ${ABANDON_SECONDS} s.</li>
+        <li>Sharing costs you nothing: the more players in a bloom, the more flowers grow there.</li>
         <li>Sprinting over a flower in the open tramples it, whoever it was meant for.</li>
       </ul>
       <h4>${dot('shoot')}Pigeon shoot</h4>

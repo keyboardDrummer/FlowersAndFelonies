@@ -27,7 +27,7 @@ function run(sim: Sim, seconds: number, each?: () => void) {
 
 function setup() {
   // A fixed layout of the spots (as with 12 hunts and 3 shoots), so the shots below have a clear line.
-  const sim = new Sim(world, 3, { huntSpots: 12, shootSpots: 3 });
+  const sim = new Sim(world, 3, { blooms: 12, shootSpots: 3 });
   const r = sim.ranges[0];
   const a = sim.addPlayer({ name: 'A', color: 0, skills: build, pos: v(r.arena.center.x + 1, r.arena.center.z) });
   const b = sim.addPlayer({ name: 'B', color: 0, skills: build, pos: v(r.arena.center.x - 1.2, r.arena.center.z + 0.5) });
@@ -72,14 +72,13 @@ function aimAt(p: Player, pg: Pigeon) {
 }
 
 describe('pigeon shoot', () => {
-  it('has a few big shoot spots among trees, apart from the flower hunts, on any map', () => {
+  it('has a few big shoot spots among trees, on any map', () => {
     for (const seed of [7, 11, 123, 4242, 99]) {
       const sim = new Sim(new World(seed), seed);
       expect(sim.ranges.length).toBeGreaterThanOrEqual(2);
       for (const r of sim.ranges) {
         expect(r.arena.radius).toBeGreaterThan(30);
         expect(sim.world.treesNear(r.arena.center, r.arena.radius - 2).length).toBeGreaterThanOrEqual(14);
-        for (const h of sim.hunts) expect(dist(h.arena.center, r.arena.center)).toBeGreaterThan(25);
       }
     }
   });
@@ -209,8 +208,7 @@ describe('pigeon shoot AI', () => {
     let borrowed = 0;
     for (const seed of [5, 6]) {
       // Only shoot spots and no quest totems, so the bots have nothing else to do.
-      const sim = new Sim(new World(seed), seed, { huntSpots: 1, totems: { devil: 0, angel: 0, revive: 2 } });
-      sim.hunts.splice(0, sim.hunts.length);
+      const sim = new Sim(new World(seed), seed, { blooms: 0, totems: { devil: 0, angel: 0, revive: 2 } });
       const ai = new AIDirector(sim, seed);
       const human = populate(sim, ai, { humanName: 'Remy', humanSkills: build, bots: 6 });
       for (const p of sim.players) {

@@ -121,19 +121,29 @@ export { PLAYER_RADIUS };
 export const PICK_RANGE = 1.6;
 export const PICK_TIME = 0.8;
 export const CLAIM_RANGE = 2.8;
-export const GAME_DURATION = 90;
-export const FLOWERS_PER_GAME = 20;
-export const HIDDEN_FLOWER_SHARE = 0.4;
 /**
- * Prestige for every flower picked, paid to whoever picks it. Starting a hunt
- * gives no special role or reward: everyone in the area plays on equal terms.
+ * Flower hunt: flowers grow in blooms, areas that slowly travel over the map. Nothing marks a bloom but its
+ * flowers, so you find one by looking around, with the Sixth sense, or by noticing where others are picking.
  */
+export const BLOOM_COUNT = 6;
+export const BLOOM_RADIUS = 20;
+/** Meters per second: after about 80 s a bloom has left the place where it was. */
+export const BLOOM_SPEED = 0.5;
+/** How many flowers a bloom keeps growing, and how many more for each player in it beyond the first: sharing a bloom costs nobody anything. */
+export const BLOOM_FLOWERS = 16;
+export const BLOOM_FLOWERS_PER_PLAYER = 5;
+const BLOOM_FLOWERS_MAX = 60;
+/** A bloom that is short of flowers grows one this often; twice as often with two players in it, and so on. */
+export const BLOOM_REGROW_SECONDS = 2.5;
+export const HIDDEN_FLOWER_SHARE = 0.4;
+/** How long a flower that is picked or withered, or trampled, is kept (it shrinks, or lies there flat). */
+const FLOWER_GONE_SECONDS = 1;
+const FLOWER_TRAMPLED_SECONDS = 20;
+/** Prestige for every flower picked, paid to whoever picks it. */
 export const PRESTIGE_PER_FLOWER = 10;
-/** A hunt stops when nobody has been in its area for this long. */
+/** A shoot stops when nobody has been in its area for this long. */
 export const ABANDON_SECONDS = 15;
 export const ARENA_REST_SECONDS = 3;
-/** How many flower hunt spots exist at once. Each moves after its hunt ends. */
-export const HUNT_SPOTS = 6;
 
 // ---- totems, quests and combat ------------------------------------------------
 export const TOTEM_RANGE = 2.5;
@@ -431,7 +441,7 @@ export const ghostOnly = (kind: TotemKind) => kind === 'revive' || kind === 'jud
 export type { Weapon };
 export { BASH_RANGE, BLOCK_ARC, BLOCK_TIME, BLOCK_COOLDOWN, SHIELD_SPEED };
 export type Item = Weapon | 'catapult';
-export type Sport = 'flowers' | 'pigeons' | 'heist';
+export type Sport = 'pigeons' | 'heist';
 export type QuestKind = 'devil' | 'angel' | 'revenge' | 'survival';
 /** The rituals: look for a duel, (during one) sense where your opponent is, or find the nearest devil. */
 export type RitualKind = 'duel' | 'compass' | 'devil';
@@ -662,35 +672,34 @@ export type FlowerState = 'growing' | 'picked' | 'trampled' | 'withered';
 
 export interface Flower {
   id: number;
-  gameId: number;
+  bloomId: number;
   pos: Vec2;
   hidden: boolean;
   color: number;
   state: FlowerState;
   by: number | null;
+  /** When it was picked, trampled or withered. */
+  endedAt: number | null;
 }
 
-export interface ActiveGame {
+/**
+ * An area where flowers grow, traveling in a straight line from one place to the next.
+ * Where it is follows from the time (see bloomPos), so guests need no updates while it moves.
+ */
+export interface Bloom {
   id: number;
-  arenaId: number;
-  /** Who started the hunt. Only for the record: it gives no special role. */
-  startedBy: number;
-  timeLeft: number;
-  flowerIds: number[];
-  /** Flowers picked in this hunt, per player id. */
-  picks: Record<number, number>;
-  picked: number;
-  trampled: number;
-  /** How long nobody has been in the area. */
-  emptyTime: number;
+  from: Vec2;
+  to: Vec2;
+  leftAt: number;
+  arrivesAt: number;
+  /** A next flower can grow from this time. */
+  growAt: number;
 }
 
-/** A place where flower hunts are played. There are several on the map at once. */
-export interface HuntSpot {
-  arena: Arena;
-  game: ActiveGame | null;
-  /** A new hunt can start here from this time. */
-  freeAt: number;
+/** The middle of a bloom at a given time. */
+export function bloomPos(b: Bloom, t: number): Vec2 {
+  const k = Math.min(1, Math.max(0, (t - b.leftAt) / Math.max(1e-6, b.arrivesAt - b.leftAt)));
+  return wrap(add(b.from, scale(sub(b.to, b.from), k)));
 }
 
 export type PigeonState = 'perched' | 'flying' | 'hit' | 'fled';
@@ -812,13 +821,13 @@ export interface GameResult {
   arenaId: number;
   center: Vec2;
   startedBy: number;
-  /** Flowers picked, pigeons hit, or loot in the stash at the end of a heist, per player id. */
+  /** Pigeons hit, or loot in the stash at the end of a heist, per player id. */
   picks: Record<number, number>;
-  /** Flowers picked, pigeons hit, or loot stashed in all. */
+  /** Pigeons hit, or loot stashed in all. */
   picked: number;
-  /** Flowers trampled, pigeons that flew off, or loot nobody had stashed. */
+  /** Pigeons that flew off, or loot nobody had stashed. */
   trampled: number;
-  /** Prestige earned per player id, when it is not a fixed amount per pick (pigeons). */
+  /** Prestige earned per player id. */
   earned?: Record<number, number>;
   /** Heist: pieces robbed from others, per player id. */
   robbed?: Record<number, number>;
@@ -963,8 +972,8 @@ export class Sim {
   weaponSurvival = WEAPON_SURVIVAL;
   readonly players: Player[] = [];
   readonly flowers: Flower[] = [];
-  /** The flower hunt spots. Each moves somewhere else after its hunt. */
-  readonly hunts: HuntSpot[] = [];
+  /** Where flowers grow. Only the host moves them; players never get to see more of them than their flowers. */
+  readonly blooms: Bloom[] = [];
   /** The pigeon shoot spots. Each moves somewhere else after its shoot. */
   readonly ranges: ShootSpot[] = [];
   readonly pigeons: Pigeon[] = [];
@@ -1001,6 +1010,7 @@ export class Sim {
   private readonly robbing = new Set<number>();
   private nextBikeId = 1;
   private readonly rng: Rng;
+  private readonly bloomRng: Rng;
   /**
    * The friend tags a friends-only duel seeker accepts, by player id. Only the host
    * knows them: they are not part of the player, which every guest is sent.
@@ -1010,26 +1020,18 @@ export class Sim {
   constructor(
     readonly world: World,
     seed = 1,
-    opts: { huntSpots?: number; shootSpots?: number; ballFields?: number; heistSpots?: number; totems?: Partial<Record<TotemKind, number>>; shops?: number } = {},
+    opts: { blooms?: number; shootSpots?: number; ballFields?: number; heistSpots?: number; totems?: Partial<Record<TotemKind, number>>; shops?: number } = {},
   ) {
     this.rng = new Rng(seed);
     const zone = world.zone;
     this.pay = payIn(zone);
-    const first = world.firstArena;
-    this.nextArenaId = first.id + 1;
-    this.hunts.push({ arena: first, game: null, freeAt: 0 });
-    const spots = opts.huntSpots ?? zone.games.huntSpots ?? HUNT_SPOTS;
-    for (let i = 1; i < spots; i++) {
-      const a = this.findHuntSite(first.center, 45, world.halfSize * 1.4);
-      if (a) this.hunts.push({ arena: a, game: null, freeAt: 0 });
-    }
     // The first pigeon shoot is not far from the start; the others anywhere.
     const shoots = opts.shootSpots ?? zone.games.shootSpots ?? SHOOT_SPOTS;
     for (let i = 0; i < shoots; i++) {
       const a = i === 0 ? this.findShootSite(world.spawnPoint, 40, 130) : this.findShootSite(v(0, 0), 0, world.halfSize * 1.4);
       if (a) this.ranges.push({ arena: a, game: null, freeAt: 0 });
     }
-    // Keep-up fields draw from their own random numbers, so hunts and totems come out as without them.
+    // Keep-up fields draw from their own random numbers, so shoots and totems come out as without them.
     const fieldRng = new Rng(seed * 7919 + 17);
     for (let i = 0; i < (opts.ballFields ?? zone.games.ballFields ?? BALL_FIELDS); i++) {
       // The first field is not too far from the start.
@@ -1075,30 +1077,20 @@ export class Sim {
     }
     this.shackRng = new Rng(seed * 6700417 + 5);
     this.keepNeutralShacks();
+    // Blooms start anywhere, with their flowers. Their own random numbers too.
+    this.bloomRng = new Rng(seed * 49979687 + 29);
+    for (let i = 0; i < (opts.blooms ?? zone.games.blooms ?? BLOOM_COUNT); i++) {
+      const from = this.bloomSite(v(0, 0), 0, world.halfSize * 1.4);
+      const b: Bloom = { id: i + 1, from, to: from, leftAt: 0, arrivesAt: 0, growAt: 0 };
+      this.blooms.push(b);
+      this.sendBloom(b);
+      for (let k = 0; k < BLOOM_FLOWERS; k++) this.growFlower(b);
+    }
   }
 
   /** Whether this game has totems of any of these kinds at all (they may be away for a moment). */
   hasTotem(...kinds: TotemKind[]): boolean {
     return this.totems.some((t) => kinds.includes(t.kind));
-  }
-
-  /** The hunt spot nearest to a position. */
-  nearestHunt(pos: Vec2, filter: (h: HuntSpot) => boolean = () => true): HuntSpot | undefined {
-    let best: HuntSpot | undefined;
-    let bestD = Infinity;
-    for (const h of this.hunts) {
-      if (!filter(h)) continue;
-      const d = dist(pos, h.arena.center);
-      if (d < bestD) {
-        bestD = d;
-        best = h;
-      }
-    }
-    return best;
-  }
-
-  huntById(gameId: number): HuntSpot | undefined {
-    return this.hunts.find((h) => h.game?.id === gameId);
   }
 
   addPlayer(p: NewPlayer): Player {
@@ -1204,8 +1196,8 @@ export class Sim {
    */
   resumeAsHost(c: Partial<SimCounters> | undefined) {
     const above = (ids: number[]) => ids.reduce((m, x) => Math.max(m, x + 1), 1);
-    const games = [...this.hunts.map((h) => h.game?.id ?? 0), ...this.ranges.map((r) => r.game?.id ?? 0), ...this.heists.map((h) => h.game?.id ?? 0), ...this.results.map((r) => r.gameId)];
-    const arenas = [...this.hunts, ...this.ranges, ...this.fields, ...this.heists].map((h) => h.arena.id);
+    const games = [...this.ranges.map((r) => r.game?.id ?? 0), ...this.heists.map((h) => h.game?.id ?? 0), ...this.results.map((r) => r.gameId)];
+    const arenas = [...this.ranges, ...this.fields, ...this.heists].map((h) => h.arena.id);
     this.eventSeq = Math.max(this.eventSeq, c?.eventSeq ?? 0, ...this.events.map((e) => e.seq));
     this.nextPlayerId = Math.max(this.nextPlayerId, c?.nextPlayerId ?? 0, above(this.players.map((p) => p.id)));
     this.nextFlowerId = Math.max(this.nextFlowerId, c?.nextFlowerId ?? 0, above(this.flowers.map((f) => f.id)));
@@ -1232,24 +1224,10 @@ export class Sim {
     return this.flowers.filter((f) => f.state === 'growing');
   }
 
-  /** The running hunt a player is taking part in (is in the area of), if any. */
-  huntOf(p: Player): HuntSpot | undefined {
+  /** The bloom a player is in, if any. */
+  bloomOf(p: Player): Bloom | undefined {
     if (p.ghost) return undefined;
-    return this.hunts.find((h) => h.game && dist(p.pos, h.arena.center) <= h.arena.radius + 4);
-  }
-
-  isHunting(p: Player): boolean {
-    return !!this.huntOf(p);
-  }
-
-  /** The free hunt spot whose marker the player stands at, if any. */
-  claimable(p: Player): HuntSpot | undefined {
-    if (p.ghost || p.ride) return undefined;
-    return this.hunts.find((h) => !h.game && this.time >= h.freeAt && dist(p.pos, h.arena.center) <= CLAIM_RANGE);
-  }
-
-  canClaim(p: Player): boolean {
-    return !!this.claimable(p);
+    return this.blooms.find((b) => dist(p.pos, bloomPos(b, this.time)) <= BLOOM_RADIUS);
   }
 
   /** The running pigeon shoot a player is taking part in (is in the area of), if any. */
@@ -1358,7 +1336,7 @@ export class Sim {
       best = d;
       bestD = gap;
     }
-    if (!best || this.usableTotem(p) || this.claimable(p) || this.servable(p) || this.rangeMarker(p)) return undefined;
+    if (!best || this.usableTotem(p) || this.servable(p) || this.rangeMarker(p)) return undefined;
     if (this.growingFlowers().some((f) => dist(p.pos, f.pos) <= PICK_RANGE && this.canSee(p, f))) return undefined;
     // In a heist E handles loot first. Only hiding yields, since that can be done anywhere: else nobody with loot could pick up a weapon.
     if (p.handling || this.heistClaimable(p) || (this.heistAction(p)?.kind ?? 'hide') !== 'hide') return undefined;
@@ -1390,7 +1368,7 @@ export class Sim {
     const w = this.world;
     const c = this.buildSpot(p, facing);
     if (this.shackNear(c, SHACK_GAP)) return 'too close to another shack';
-    const markers = [...this.hunts, ...this.ranges, ...this.fields, ...this.heists].map((h) => h.arena.center);
+    const markers = [...this.ranges, ...this.fields, ...this.heists].map((h) => h.arena.center);
     // (Totems only ghosts can see do not count: that would give them away, and ghosts float through shacks.)
     const totems = this.totems.filter((t) => t.readyAt <= this.time && !ghostOnly(t.kind)).map((t) => t.pos);
     if ([...markers, ...totems].some((m) => dist(m, c) < SHACK_GAP / 2)) return 'too close to a totem';
@@ -1649,7 +1627,7 @@ export class Sim {
     this.updateGaze();
     this.trample();
     this.startlePigeons();
-    for (const h of this.hunts) this.updateGame(h, dt);
+    this.stepBlooms();
     for (const r of this.ranges) this.updateShoot(r, dt);
     for (const h of this.heists) this.updateHeist(h, dt);
     this.returnCatapults();
@@ -1711,19 +1689,18 @@ export class Sim {
     if (input.ritual) this.startRitual(p, input.ritual, input.duelFriends);
     this.stepRitual(p, input);
 
-    // Interact: revive or take a quest at a totem, start a hunt or a shoot, borrow a catapult, pick a pocket, otherwise pick a flower.
+    // Interact: revive or take a quest at a totem, start a shoot, borrow a catapult, pick a pocket, otherwise pick a flower.
     const totem = input.interact ? this.usableTotem(p) : undefined;
-    const spot = input.interact && p.pickTarget === null ? this.claimable(p) : undefined;
-    const field = input.interact && !totem && !spot ? this.servable(p) : undefined;
-    const range = input.interact && !totem && !spot && p.pickTarget === null ? this.rangeMarker(p) : undefined;
+    const field = input.interact && !totem ? this.servable(p) : undefined;
+    const range = input.interact && !totem && p.pickTarget === null ? this.rangeMarker(p) : undefined;
     if (!input.interact) this.grabbing.delete(p.id);
     if (!input.interact) this.robbing.delete(p.id);
     // A weapon on the ground goes first, but walking over one does not break off a theft under way.
     const drop = input.interact && !p.steal && !this.robbing.has(p.id) && !this.grabbing.has(p.id) ? this.grabbable(p) : undefined;
-    const hoard = input.interact && !drop && !totem && !spot && !field && !range ? this.heistClaimable(p) : undefined;
-    const stealing = input.interact && !drop && !totem && !spot && !field && !range && !hoard && p.pickTarget === null && this.steal(p);
+    const hoard = input.interact && !drop && !totem && !field && !range ? this.heistClaimable(p) : undefined;
+    const stealing = input.interact && !drop && !totem && !field && !range && !hoard && p.pickTarget === null && this.steal(p);
     if (!stealing) p.steal = null;
-    const handling = input.interact && !drop && !totem && !spot && !field && !range && !hoard && !stealing && this.stepHandling(p, dt);
+    const handling = input.interact && !drop && !totem && !field && !range && !hoard && !stealing && this.stepHandling(p, dt);
     if (!handling) p.handling = null;
     if (drop) {
       this.grab(p, drop);
@@ -1731,8 +1708,6 @@ export class Sim {
       this.useTotem(p, totem);
     } else if (field) {
       this.serve(field, p);
-    } else if (spot) {
-      this.startGame(spot, p);
     } else if (range) {
       if (range.game) this.borrowCatapult(p);
       else this.startShoot(range, p);
@@ -1943,7 +1918,7 @@ export class Sim {
   stealMark(p: Player): { victim: Player; problem: string | null } | undefined {
     if (p.ghost || p.ride || p.pickTarget !== null) return undefined;
     // What else E does here goes first, except hiding loot in a heist, which can be done anywhere.
-    if (this.usableTotem(p) || this.claimable(p) || this.servable(p) || this.rangeMarker(p) || this.heistClaimable(p)) return undefined;
+    if (this.usableTotem(p) || this.servable(p) || this.rangeMarker(p) || this.heistClaimable(p)) return undefined;
     if (p.handling || (this.heistAction(p)?.kind ?? 'hide') !== 'hide') return undefined;
     let best: { victim: Player; problem: string | null } | undefined;
     for (const q of this.players) {
@@ -2153,14 +2128,10 @@ export class Sim {
     p.pickTarget = null;
     p.pickProgress = 0;
     f.by = p.id;
-    const g = this.huntById(f.gameId)?.game;
     f.state = 'picked';
+    f.endedAt = this.time;
     p.stats.picked++;
     this.award(p, this.pay.flower);
-    if (g) {
-      g.picked++;
-      g.picks[p.id] = (g.picks[p.id] ?? 0) + 1;
-    }
     this.log('pick', `${p.name} picked a flower (+${this.pay.flower})`, 'good', [p.id], f.pos);
   }
 
@@ -2172,16 +2143,15 @@ export class Sim {
         if (dist(p.pos, f.pos) > TRAMPLE_RADIUS) continue;
         f.state = 'trampled';
         f.by = p.id;
+        f.endedAt = this.time;
         p.stats.trampled++;
-        const g = this.huntById(f.gameId)?.game;
-        if (g) g.trampled++;
         this.log('trample', `${p.name} trampled a flower`, 'bad', [p.id], f.pos);
       }
     }
   }
 
   private resolveCollisions() {
-    const markers = [...this.hunts, ...this.ranges, ...this.fields, ...this.heists].map((h) => ({ pos: h.arena.center, radius: 0.6 }));
+    const markers = [...this.ranges, ...this.fields, ...this.heists].map((h) => ({ pos: h.arena.center, radius: 0.6 }));
     const totems = this.totems.filter((t) => t.readyAt <= this.time);
     const solidFor = (all: boolean) => totems.filter((t) => all || !ghostOnly(t.kind)).map((t) => ({ pos: t.pos, radius: 0.55 }));
     // Revival and judge totems are not there for the living: they walk through them, as they cannot see them.
@@ -2334,7 +2304,7 @@ export class Sim {
     t.readyAt = this.time + after;
   }
 
-  /** Somewhere on dry, open land, away from hunt areas and other totems. */
+  /** Somewhere on dry, open land, away from game areas and other totems. */
   findTotemSpot(near?: Vec2, rng: Rng = this.rng): Vec2 {
     const w = this.world;
     const lim = w.halfSize;
@@ -2344,7 +2314,7 @@ export class Sim {
         ? wrap(add(near, scale(fromHeading(rng.range(0, Math.PI * 2)), rng.range(20, 60))))
         : v(rng.range(-lim, lim), rng.range(-lim, lim));
       if (w.blocked(c) || w.streamDistAt(c) < 4 || w.obstaclesNear(c, 2).length > 0) continue;
-      if ([...this.hunts, ...this.fields, ...this.heists].some((h) => dist(c, h.arena.center) < h.arena.radius + 6)) continue;
+      if ([...this.fields, ...this.heists].some((h) => dist(c, h.arena.center) < h.arena.radius + 6)) continue;
       if (this.ranges.some((r) => dist(c, r.arena.center) < r.arena.radius * 0.6)) continue;
       if (!relax && this.totems.some((t) => dist(c, t.pos) < 25)) continue;
       if (!relax && [...this.shops, ...this.shacks].some((s) => dist(c, s.pos) < 12)) continue;
@@ -3278,7 +3248,7 @@ export class Sim {
     );
   }
 
-  /** Open, dry and fairly flat ground with no trees near the post, away from hunts and other fields. */
+  /** Open, dry and fairly flat ground with no trees near the post, away from other fields. */
   private findFieldSite(rng: Rng, near?: Vec2): Arena | null {
     const w = this.world;
     const r = BALL_FIELD_RADIUS;
@@ -3305,7 +3275,6 @@ export class Sim {
         hi = Math.max(hi, h);
       }
       if (wet || hi - lo > (relax ? 6 : 3.5)) continue;
-      if (this.hunts.some((h) => dist(c, h.arena.center) < h.arena.radius + r + 8)) continue;
       if (this.ranges.some((s) => dist(c, s.arena.center) < s.arena.radius + r + 8)) continue;
       if (this.fields.some((f) => dist(c, f.arena.center) < r * 2 + 30)) continue;
       if (this.heists.some((h) => dist(c, h.arena.center) < h.arena.radius + r)) continue;
@@ -3314,160 +3283,103 @@ export class Sim {
     return null;
   }
 
-  // ---- the flower hunts ------------------------------------------------------
+  // ---- the blooms ------------------------------------------------------------
 
-  startGame(spot: HuntSpot, starter: Player) {
-    const id = this.nextGameId++;
-    const flowerIds = this.spawnFlowers(spot.arena, id);
-    spot.game = {
-      id,
-      arenaId: spot.arena.id,
-      startedBy: starter.id,
-      timeLeft: GAME_DURATION,
-      flowerIds,
-      picks: {},
-      picked: 0,
-      trampled: 0,
-      emptyTime: 0,
-    };
-    starter.stats.games++;
-    this.log('claim', `${starter.name} started a flower hunt`, 'info', [starter.id], spot.arena.center);
-  }
-
-  private spawnFlowers(a: Arena, gameId: number): number[] {
-    const ids: number[] = [];
-    const hiddenCount = Math.round(FLOWERS_PER_GAME * HIDDEN_FLOWER_SHARE);
-    const bushes = this.world.bushesNear(a.center, a.radius - 1);
-    for (let i = 0; i < FLOWERS_PER_GAME; i++) {
-      let pos: Vec2;
-      let hidden = false;
-      if (i < hiddenCount && bushes.length > 0) {
-        const b = bushes.splice(this.rng.int(0, bushes.length), 1)[0];
-        pos = add(b.pos, scale(fromHeading(this.rng.range(0, Math.PI * 2)), this.rng.range(0, b.radius * 0.4)));
-        hidden = true;
-      } else {
-        pos = this.openSpot(a);
-      }
-      const f: Flower = {
-        id: this.nextFlowerId++,
-        gameId,
-        pos,
-        hidden,
-        color: this.rng.pick(FLOWER_COLORS),
-        state: 'growing',
-        by: null,
-      };
-      this.flowers.push(f);
-      ids.push(f.id);
+  /** Moves the blooms on, withers the flowers they leave behind, and grows new ones inside. */
+  private stepBlooms() {
+    const { time, flowers } = this;
+    const growing = new Map<number, number>();
+    for (let i = flowers.length - 1; i >= 0; i--) {
+      const f = flowers[i];
+      if (f.state === 'growing') {
+        const b = this.blooms.find((x) => x.id === f.bloomId);
+        if (b && dist(f.pos, bloomPos(b, time)) <= BLOOM_RADIUS) {
+          growing.set(b.id, (growing.get(b.id) ?? 0) + 1);
+          continue;
+        }
+        f.state = 'withered';
+        f.endedAt = time;
+      } else if (time - (f.endedAt ?? 0) > (f.state === 'trampled' ? FLOWER_TRAMPLED_SECONDS : FLOWER_GONE_SECONDS)) flowers.splice(i, 1);
     }
-    return ids;
+    for (const b of this.blooms) {
+      if (time >= b.arrivesAt) this.sendBloom(b);
+      if (time < b.growAt) continue;
+      const here = bloomPos(b, time);
+      const visitors = Math.max(1, this.players.filter((p) => !p.ghost && dist(p.pos, here) <= BLOOM_RADIUS).length);
+      const want = Math.min(BLOOM_FLOWERS_MAX, BLOOM_FLOWERS + BLOOM_FLOWERS_PER_PLAYER * (visitors - 1));
+      if ((growing.get(b.id) ?? 0) >= want) continue;
+      this.growFlower(b);
+      b.growAt = time + BLOOM_REGROW_SECONDS / visitors;
+    }
   }
 
-  private openSpot(arena: Arena): Vec2 {
+  /** Sends a bloom from where it is to its next place. */
+  private sendBloom(b: Bloom) {
+    b.from = bloomPos(b, this.time);
+    b.to = this.bloomSite(b.from, 60, 140, b);
+    b.leftAt = this.time;
+    b.arrivesAt = this.time + Math.max(1, dist(b.from, b.to) / BLOOM_SPEED);
+  }
+
+  /** A good place for a bloom, preferably away from where the others are headed. */
+  private bloomSite(near: Vec2, minDist: number, maxDist: number, self?: Bloom): Vec2 {
+    let site: Vec2 | undefined;
+    for (let attempt = 0; attempt < 12; attempt++) {
+      const a = this.world.findArenaSite(this.bloomRng, near, minDist, maxDist, 0);
+      if (!a) break;
+      site = a.center;
+      if (!this.blooms.some((b) => b !== self && dist(b.to, a.center) < BLOOM_RADIUS * 3)) break;
+    }
+    return site ?? this.world.findLand(this.bloomRng, near, minDist, maxDist);
+  }
+
+  /** Grows one flower somewhere in a bloom, hidden in a bush or in the open, if there is room. */
+  private growFlower(b: Bloom) {
+    const rng = this.bloomRng;
+    const c = bloomPos(b, this.time);
+    const others = this.growingFlowers();
+    let pos: Vec2 | undefined;
+    let hidden = false;
+    if (rng.next() < HIDDEN_FLOWER_SHARE) {
+      const bushes = this.world.bushesNear(c, BLOOM_RADIUS - 1).filter((x) => !others.some((f) => dist(f.pos, x.pos) < x.radius));
+      if (bushes.length) {
+        const bush = rng.pick(bushes);
+        const at = wrap(add(bush.pos, scale(fromHeading(rng.range(0, Math.PI * 2)), rng.range(0, bush.radius * 0.4))));
+        if (!this.world.blocked(at) && !this.nearInteraction(at)) {
+          pos = at;
+          hidden = true;
+        }
+      }
+    }
+    pos ??= this.openSpot(c, others);
+    if (!pos) return;
+    this.flowers.push({ id: this.nextFlowerId++, bloomId: b.id, pos, hidden, color: rng.pick(FLOWER_COLORS), state: 'growing', by: null, endedAt: null });
+  }
+
+  /** Open ground in a bloom, if it has any (it may be crossing a stream). */
+  private openSpot(center: Vec2, flowers: Flower[]): Vec2 | undefined {
     const w = this.world;
-    for (let attempt = 0; attempt < 200; attempt++) {
-      const a = this.rng.range(0, Math.PI * 2);
-      const r = 2.5 + Math.sqrt(this.rng.next()) * (arena.radius - 4);
-      const p = wrap(add(arena.center, scale(fromHeading(a), r)));
+    for (let attempt = 0; attempt < 40; attempt++) {
+      const a = this.bloomRng.range(0, Math.PI * 2);
+      const p = wrap(add(center, scale(fromHeading(a), Math.sqrt(this.bloomRng.next()) * (BLOOM_RADIUS - 1))));
       if (w.blocked(p) || w.obstaclesNear(p, 0.8).length > 0) continue;
       if (w.bushesNear(p, 2).some((b) => dist(b.pos, p) < b.radius + 0.6)) continue;
-      if (this.flowers.some((f) => f.state === 'growing' && dist(f.pos, p) < 2.5)) continue;
+      if (flowers.some((f) => dist(f.pos, p) < 2.5) || this.nearInteraction(p)) continue;
       return p;
     }
-    return wrap(add(arena.center, v(1.5, 0)));
+    return undefined;
   }
 
-  private updateGame(h: HuntSpot, dt: number) {
-    const g = h.game;
-    if (!g) return;
-    g.timeLeft -= dt;
-    const anyone = this.players.some((p) => !p.ghost && dist(p.pos, h.arena.center) <= h.arena.radius + 4);
-    g.emptyTime = anyone ? 0 : g.emptyTime + dt;
-    const remaining = g.flowerIds.filter((id) => this.flower(id)!.state === 'growing').length;
-    if (g.emptyTime >= ABANDON_SECONDS) this.endGame(h, 'abandoned');
-    else if (remaining === 0) this.endGame(h, 'cleared');
-    else if (g.timeLeft <= 0) this.endGame(h, 'time');
+  /** Whether E does something else here: no flowers grow right at a totem, a game's marker or a shack. */
+  private nearInteraction(p: Vec2): boolean {
+    const markers = [...this.ranges, ...this.fields, ...this.heists].map((h) => h.arena.center);
+    const totems = this.totems.filter((t) => !ghostOnly(t.kind)).map((t) => t.pos);
+    return [...markers, ...totems, ...this.shacks.map((x) => x.pos)].some((m) => dist(m, p) < 4.5);
   }
 
-  endGame(h: HuntSpot, reason: EndReason) {
-    const g = h.game;
-    if (!g) return;
-    for (const id of g.flowerIds) {
-      const f = this.flower(id)!;
-      if (f.state === 'growing') f.state = 'withered';
-    }
-    const result: GameResult = {
-      sport: 'flowers',
-      gameId: g.id,
-      arenaId: h.arena.id,
-      center: { ...h.arena.center },
-      startedBy: g.startedBy,
-      picks: { ...g.picks },
-      picked: g.picked,
-      trampled: g.trampled,
-      reason,
-      endedAt: this.time,
-    };
-    this.results.push(result);
-    h.game = null;
-    h.freeAt = this.time + ARENA_REST_SECONDS;
-    // Drop finished flowers from memory so the list stays small.
-    for (let i = this.flowers.length - 1; i >= 0; i--) {
-      if (this.flowers[i].gameId === g.id) this.flowers.splice(i, 1);
-    }
-    const why =
-      reason === 'abandoned' ? 'everyone left the area' : reason === 'cleared' ? 'all flowers gone' : "time's up";
-    const best = Object.entries(g.picks).sort((a, b) => b[1] - a[1])[0];
-    const top = best ? this.player(Number(best[0])) : undefined;
-    this.log(
-      'end',
-      `A flower hunt ended, ${why}: ${g.picked} picked, ${g.trampled} trampled` +
-        (top ? `. Most flowers: ${top.name} (${best[1]})` : ''),
-      'info',
-      Object.keys(g.picks).map(Number),
-      h.arena.center,
-    );
-    this.moveArena(h);
-  }
-
-  /** A hunt spot moves somewhere else in the landscape after its hunt. */
-  moveArena(h: HuntSpot) {
-    const from = h.arena;
-    const next =
-      this.findHuntSite(from.center, 55, 120, h) ??
-      this.findHuntSite(from.center, 30, 220, h) ??
-      this.findHuntSite(from.center, 30, this.world.halfSize * 2.8, h);
-    if (!next) return;
-    h.arena = next;
-    // A totem that now stands in the new hunt area moves out of the way.
-    for (const t of this.totems) {
-      if (dist(t.pos, next.center) < next.radius + 6) t.pos = this.findTotemSpot();
-    }
-    const d = Math.round(dist(from.center, next.center));
-    this.log('arena', `A new flower hunt spot appeared ${d} m ${compassDir(from.center, next.center)} of the last one`, 'info', [], next.center);
-  }
-
-  /** A site for a hunt spot that keeps its distance from the other spots. */
-  private findHuntSite(near: Vec2, minDist: number, maxDist: number, self?: HuntSpot): Arena | null {
-    for (let attempt = 0; attempt < 200; attempt++) {
-      const a = this.world.findArenaSite(this.rng, near, minDist, maxDist, this.nextArenaId);
-      if (!a) return null;
-      if (this.shackNear(a.center, SHACK_GAP)) continue;
-      if (this.hunts.some((h) => h !== self && dist(h.arena.center, a.center) < h.arena.radius + a.radius + 15)) continue;
-      // The map is nearly full of hunt spots, so a hunt area may overlap a keep-up field;
-      // only the markers keep apart. Arenas stay open, so a rally can run through a hunt.
-      if (this.fields.some((f) => dist(f.arena.center, a.center) < 12)) continue;
-      if (this.ranges.some((r) => dist(r.arena.center, a.center) < (r.arena.radius + a.radius) * 0.65)) continue;
-      if (this.heists.some((x) => dist(x.arena.center, a.center) < x.arena.radius + a.radius)) continue;
-      this.nextArenaId++;
-      return a;
-    }
-    return null;
-  }
-
-  /** Whether a position is in any hunt, shoot or heist area. */
+  /** Whether a position is in any shoot or heist area. */
   inArena(p: Vec2) {
-    return this.hunts.some((h) => insideArena(h.arena, p)) || this.ranges.some((r) => insideArena(r.arena, p)) || this.heists.some((h) => insideArena(h.arena, p));
+    return this.ranges.some((r) => insideArena(r.arena, p)) || this.heists.some((h) => insideArena(h.arena, p));
   }
 
   // ---- the pigeon shoots -----------------------------------------------------
@@ -4001,7 +3913,7 @@ export class Sim {
       const a = this.world.findHeistSite(rng, near, minDist, maxDist, this.nextArenaId);
       if (!a) return null;
       if (this.heists.some((h) => h !== self && dist(h.arena.center, a.center) < h.arena.radius + a.radius + 15)) continue;
-      if ([...this.hunts, ...this.fields].some((h) => dist(h.arena.center, a.center) < h.arena.radius + a.radius)) continue;
+      if (this.fields.some((h) => dist(h.arena.center, a.center) < h.arena.radius + a.radius)) continue;
       if (this.ranges.some((r) => dist(r.arena.center, a.center) < (r.arena.radius + a.radius) * 0.65)) continue;
       if ([...this.totems, ...this.shops, ...this.shacks].some((t) => dist(t.pos, a.center) < 8)) continue;
       // E at a quest totem would take its quest instead of hiding loot: none inside, if that can be had.
@@ -4012,14 +3924,12 @@ export class Sim {
     return null;
   }
 
-  /** A site for a shoot spot that keeps its distance from hunt spots and other shoot spots. */
+  /** A site for a shoot spot that keeps its distance from other game spots. */
   private findShootSite(near: Vec2, minDist: number, maxDist: number, self?: ShootSpot): Arena | null {
     for (let attempt = 0; attempt < 120; attempt++) {
       const a = this.world.findShootSite(this.rng, near, minDist, maxDist, this.nextArenaId);
       if (!a) return null;
       if (this.shackNear(a.center, SHACK_GAP)) continue;
-      // Big shoot areas may overlap the edge of a flower hunt area, but the markers stay well apart.
-      if (this.hunts.some((h) => dist(h.arena.center, a.center) < (h.arena.radius + a.radius) * 0.65)) continue;
       if (this.ranges.some((r) => r !== self && dist(r.arena.center, a.center) < r.arena.radius + a.radius + 15)) continue;
       // A shoot needs trees and a keep-up field is open grass, so they barely overlap; keep the markers apart.
       if (this.fields.some((f) => dist(f.arena.center, a.center) < 15)) continue;

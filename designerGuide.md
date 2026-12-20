@@ -90,7 +90,7 @@ Measured with AI players, with one game of its kind on the map:
 
 What this tells us:
 
-- The type of a game depends on how crowded it is. A flower hunt has 20 flowers, so with few players it is solo, and with many they race for the same flowers. To keep it solo, the number of flowers should grow with the number of players.
+- The type of a game depends on how crowded it is. If the number of flowers were fixed, with few players a flower hunt would be solo, and with many they would race for the same flowers. So a bloom grows more flowers the more players are in it.
 - Keep-up is only cooperative for the second player, who makes it possible at all. After that, players compete for the same balls. To keep it cooperative, a larger group should be able to earn more per player than a smaller one, for example by paying more when more different players touch the ball.
 
 # Zones

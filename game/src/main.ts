@@ -18,7 +18,7 @@ import { PLAYTESTS, startPlaytest } from './playtest';
 import { WorldView, escapeHtml } from './render/view';
 import { AIDirector } from './sim/ai';
 import { AI_PLAYERS, populate, worldOptionsFor } from './sim/roster';
-import { Rng } from './sim/math';
+import { Rng, len } from './sim/math';
 import {
   ARROW_DEFAULT_RANGE,
   ARROW_MAX_RANGE,
@@ -133,7 +133,7 @@ volume.addEventListener('input', () => music.setVolume(Number(volume.value) / 10
 // Joining a friend's game through an invite link (?join=code).
 const code = joinCode();
 if (code) {
-  $('menu-title').textContent = "Join a friend's flower hunt";
+  $('menu-title').textContent = "Join a friend's game";
   $('mode-row').style.display = 'none';
   $('zones').style.display = 'none';
   $('roster-help').textContent = 'The host runs the game and its AI players. Pick a name and your skills, then join.';
@@ -367,8 +367,9 @@ function run(
 ) {
   $('menu').style.display = 'none';
   const view = new WorldView($('app'), sim, me);
-  const firstHunt = sim.nearestHunt(me.pos)!.arena.center;
-  view.cameraYaw = heading(sub(firstHunt, me.pos));
+  // Start off looking at the nearest game.
+  const games = [...sim.ranges, ...sim.fields, ...sim.heists].map((g) => sub(g.arena.center, me.pos));
+  if (games.length) view.cameraYaw = heading(games.reduce((a, b) => (len(b) < len(a) ? b : a)));
   const input = new HumanInput(view);
   input.enabled = true;
   const shop = new ShopPanel(sim, me, input, music);
@@ -474,13 +475,13 @@ function run(
     lastSenseUntil = me.sense ? me.sense.until : -1;
     if (me.seek && me.seek.until !== lastSeekUntil) music.play('seek');
     lastSeekUntil = me.seek ? me.seek.until : -1;
-    const g = sim.huntOf(me)?.game ?? sim.rangeOf(me)?.game ?? sim.heistOf(me)?.game;
+    const g = sim.rangeOf(me)?.game ?? sim.heistOf(me)?.game;
     const rally = sim.fieldOf(me)?.balls.length;
     const until = Math.min(me.quest?.until ?? Infinity, me.duel?.until ?? Infinity);
     music.mood = until < Infinity
       ? until - sim.time < 10 ? 'urgent' : 'hunt'
       : g ? (g.timeLeft < 15 ? 'urgent' : 'hunt')
-      : rally ? 'hunt'
+      : rally || sim.growingFlowers().some((f) => sim.canSee(me, f)) ? 'hunt'
       : 'calm';
     // A song you just bought goes straight on the radio.
     const songs = me.owned.filter((id) => track(id));

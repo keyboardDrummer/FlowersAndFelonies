@@ -152,9 +152,9 @@ interface ShopView {
 export const SHOP_COLOR = 0xc77dff;
 
 /** Which sport a game totem stands for. */
-type Sport = 'flowers' | 'pigeons' | 'heist';
+type Sport = 'pigeons' | 'heist' | 'keepup';
 
-interface HuntMarker {
+interface GameMarker {
   group: THREE.Group;
   ring: THREE.Mesh;
   /** A glowing band around the pedestal in the game's state colour. */
@@ -385,29 +385,6 @@ function lootSack(): THREE.Group {
   return g;
 }
 
-const BOUQUET_COLORS = [0xff5fa2, 0xffd23f, 0xb084ff, 0xff7b39, 0xffffff, 0x6ad1ff];
-
-/** A big flower for the flower hunt's totem: a stem, a ring of petals and a yellow heart. */
-function bigFlower(color: number, stemLength: number): THREE.Group {
-  const g = new THREE.Group();
-  const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.04, stemLength, 6), lambert(0x3c8a2e));
-  stem.position.y = stemLength / 2;
-  g.add(stem);
-  const petalMat = new THREE.MeshLambertMaterial({ color, emissive: color, emissiveIntensity: 0.25 });
-  const petal = new THREE.SphereGeometry(0.13, 10, 8);
-  for (let i = 0; i < 6; i++) {
-    const a = (i / 6) * Math.PI * 2;
-    const p = new THREE.Mesh(petal, petalMat);
-    p.position.set(Math.sin(a) * 0.15, stemLength, Math.cos(a) * 0.15);
-    p.scale.set(1, 0.45, 1);
-    g.add(p);
-  }
-  const heart = new THREE.Mesh(new THREE.SphereGeometry(0.1, 10, 8), lambert(0xffe066));
-  heart.position.y = stemLength + 0.03;
-  g.add(heart);
-  return g;
-}
-
 const SKIN_TONES = [0xffdcc2, 0xf3c39b, 0xd99f74, 0xb57a52, 0x8a5a3c, 0xf7cfae];
 const HAIR_COLORS = [0x4a3020, 0x2b1d14, 0xc98b3c, 0xe8c66a, 0x9c4a2a, 0x3a3a46, 0xd96a5a];
 
@@ -460,16 +437,15 @@ export class WorldView {
   private look!: ZoneLook;
   /** Petals, leaves or embers in the air, depending on the zone. */
   private air: ZoneAir | null = null;
-  private markers: HuntMarker[] = [];
-  private fieldMarkers: HuntMarker[] = [];
+  private fieldMarkers: GameMarker[] = [];
   /** The balls piled on each keep-up post: one goes each time the post hands one out. */
   private fieldPiles: THREE.Object3D[][] = [];
   private ballViews: BallView[] = [];
   private totemViews = new Map<number, TotemView>();
   private arrowViews: THREE.Group[] = [];
   private pigeonViews = new Map<number, PigeonView>();
-  private shootMarkers: HuntMarker[] = [];
-  private heistMarkers: HuntMarker[] = [];
+  private shootMarkers: GameMarker[] = [];
+  private heistMarkers: GameMarker[] = [];
   /** The loot in each heist's chest: one piece goes with every piece taken. */
   private hoardPiles: THREE.Object3D[][] = [];
   private stashViews = new Map<string, { root: THREE.Group; pieces: THREE.Object3D[]; sparkle: THREE.Sprite }>();
@@ -799,10 +775,10 @@ export class WorldView {
   /**
    * The totem in the middle of a game's area, where you start (or join) the game: a
    * stone pedestal with what the game is about on top, so it is recognisable from
-   * afar. The flower hunt has a basket full of flowers, the pigeon shoot a big pigeon
-   * on a perch with a catapult leaning against it.
+   * afar. The pigeon shoot has a big pigeon on a perch with a catapult leaning against it,
+   * the heist a chest of loot. (A keep-up post gets its pile of balls from buildFieldMarker.)
    */
-  private buildMarker(sport: Sport): HuntMarker {
+  private buildMarker(sport: Sport): GameMarker {
     const group = new THREE.Group();
     const shadow = (o: THREE.Object3D) => {
       o.traverse((c) => {
@@ -819,49 +795,7 @@ export class WorldView {
     const sway = new THREE.Group();
     sway.position.y = 1.0;
     const wood = lambert(0x8a5a2e);
-    if (sport === 'flowers') {
-      // A wicker basket...
-      const wicker = new THREE.MeshLambertMaterial({ color: 0xc8954f, side: THREE.DoubleSide, flatShading: true });
-      const basket = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.42, 0.55, 16, 1, true), wicker);
-      basket.position.y = 0.28;
-      const bottom = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.04, 16), wicker);
-      bottom.position.y = 0.02;
-      sway.add(basket, bottom);
-      for (const [y, r, t] of [
-        [0.13, 0.47, 0.025],
-        [0.32, 0.53, 0.025],
-        [0.55, 0.6, 0.045],
-      ]) {
-        const weave = new THREE.Mesh(new THREE.TorusGeometry(r, t, 6, 28), wood);
-        weave.rotation.x = Math.PI / 2;
-        weave.position.y = y;
-        sway.add(weave);
-      }
-      const handle = new THREE.Mesh(new THREE.TorusGeometry(0.58, 0.045, 6, 22, Math.PI), wood);
-      handle.position.y = 0.55;
-      sway.add(handle);
-      // ...full of big flowers, leaning out.
-      const n = BOUQUET_COLORS.length;
-      for (let i = 0; i < n; i++) {
-        const a = (i / n) * Math.PI * 2 + 0.3;
-        const f = bigFlower(BOUQUET_COLORS[i], 0.85 + (i % 3) * 0.2);
-        f.position.set(Math.sin(a) * 0.22, 0.2, Math.cos(a) * 0.22);
-        f.rotation.set(Math.cos(a) * 0.35, 0, -Math.sin(a) * 0.35);
-        sway.add(f);
-      }
-      const middle = bigFlower(0xff5fa2, 1.35);
-      middle.position.y = 0.2;
-      sway.add(middle);
-      for (let i = 0; i < 5; i++) {
-        const a = (i / 5) * Math.PI * 2;
-        const leaf = new THREE.Mesh(CHAR_GEO.leaf, LEAF_MAT);
-        leaf.scale.set(3.2, 1, 1.6);
-        leaf.position.set(Math.sin(a) * 0.5, 0.58, Math.cos(a) * 0.5);
-        leaf.rotation.y = a + Math.PI / 2;
-        leaf.rotation.z = 0.4;
-        sway.add(leaf);
-      }
-    } else if (sport === 'heist') {
+    if (sport === 'heist') {
       // An open treasure chest, heaped with loot.
       const iron = lambert(0x6e5a1e);
       const chest = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.5, 0.85), wood);
@@ -898,7 +832,7 @@ export class WorldView {
         pile.push(piece);
       }
       this.hoardPiles.push(pile);
-    } else {
+    } else if (sport === 'pigeons') {
       // A perch with a big pigeon on it...
       const post = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 1.1, 8), wood);
       post.position.y = 0.55;
@@ -945,9 +879,8 @@ export class WorldView {
    * A keep-up post: the game totem's pedestal, with its reserve of beach balls piled on top
    * in a rim (7, then 4, then 1). The pile shrinks as the post hands balls out.
    */
-  private buildFieldMarker(): HuntMarker {
-    const m = this.buildMarker('flowers');
-    m.sway.clear();
+  private buildFieldMarker(): GameMarker {
+    const m = this.buildMarker('keepup');
     const rim = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.05, 6, 28), lambert(0x8a5a2e));
     rim.rotation.x = Math.PI / 2;
     rim.position.y = 0.06;
@@ -993,8 +926,8 @@ export class WorldView {
     return { ball, shadow };
   }
 
-  /** A soft glowing ring on the ground marks the edge of a hunt area (no fence). */
-  private placeMarker(m: HuntMarker, a: Arena) {
+  /** A soft glowing ring on the ground marks the edge of a game's area (no fence). */
+  private placeMarker(m: GameMarker, a: Arena) {
     if (m.arenaId === a.id) return;
     m.arenaId = a.id;
     if (m.boundary) {
@@ -1749,28 +1682,6 @@ export class WorldView {
     } else {
       this.senseBeam.visible = false;
     }
-
-    // Hunt spots: boundary ring and marker. Green when free, pink while a hunt runs, grey while resting.
-    while (this.markers.length < sim.hunts.length) this.markers.push(this.buildMarker('flowers'));
-    this.markers.forEach((m, i) => {
-      const h = sim.hunts[i];
-      m.group.visible = !!h;
-      if (m.boundary) m.boundary.visible = !!h;
-      if (!h) return;
-      this.placeMarker(m, h.arena);
-      const c = this.near(h.arena.center);
-      m.group.position.set(c.x, w.terrainAt(c.x, c.z), c.z);
-      m.boundary!.position.set(c.x, 0, c.z);
-      let color = 0x55cc55;
-      if (h.game) color = 0xff5fa2;
-      else if (sim.time < h.freeAt) color = 0x999999;
-      for (const o of [m.ring, m.band, m.boundary!]) (o.material as THREE.MeshBasicMaterial).color.setHex(color);
-      (m.ring.material as THREE.MeshBasicMaterial).opacity = 0.5 + 0.3 * Math.sin(time * 3);
-      (m.boundary!.material as THREE.MeshBasicMaterial).opacity = 0.35 + 0.15 * Math.sin(time * 2);
-      // The bouquet sways in the breeze.
-      m.sway.rotation.z = Math.sin(time * 1.6 + i) * 0.05;
-      m.sway.rotation.x = Math.sin(time * 1.1 + i * 2) * 0.04;
-    });
 
     // Keep-up fields: the post, the edge of the field, and the balls with their shadows (nothing marks where they come down: read the flight).
     while (this.fieldMarkers.length < sim.fields.length) this.fieldMarkers.push(this.buildFieldMarker());

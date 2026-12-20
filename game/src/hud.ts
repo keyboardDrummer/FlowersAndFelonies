@@ -281,7 +281,7 @@ export class Hud {
         button('1', 'duel', '<span class="duel">Duel</span> anyone', short('duel'), SENSE_COST.duel) +
         button('2', 'duelFriends', '<span class="duel">Duel</span> a friend <small>(friends only)</small>', short('duel'), SENSE_COST.duel) +
         `<p class="small">Keep still for a moment to call for a duel (rituals cost Sixth sense). When someone else calls too, you fight with the weapon you carry (a sword is lent if you have none): whoever kills the other takes ${this.sim.pay.duel} Prestige from them. ` +
-        `The duel runs in the background: quests, hunts and pigeon shoots go on meanwhile.</p>` +
+        `The duel runs in the background: quests, flowers and pigeon shoots go on meanwhile.</p>` +
         findDevil('3');
     }
     this.ritualMenu.innerHTML = '<div class="title">Rituals <small><kbd>B</kbd> closes</small></div>' + body;
@@ -479,9 +479,7 @@ export class Hud {
     this.warnOfThieves();
     this.news();
 
-    // Status line: ghost, quest, hunt, or where to go.
-    const spot = sim.huntOf(me);
-    const g = spot?.game;
+    // Status line: ghost, quest, game, or where to go.
     const range = sim.rangeOf(me);
     const sg = range?.game;
     const q = me.quest;
@@ -538,12 +536,6 @@ export class Hud {
             ? ''
             : ' · borrow a catapult at the pigeon totem') +
         (sg.emptyTime > 0 ? ` · <span class="warn">nobody in the area, it stops in ${fmt(15 - sg.emptyTime)}</span>` : '');
-    } else if (g && spot) {
-      const remaining = g.flowerIds.filter((id) => sim.flower(id)?.state === 'growing').length;
-      this.status.innerHTML =
-        `<b>Flower hunt</b> · ${fmt(g.timeLeft)} · ${remaining} flowers left` +
-        ` · you picked <b>${g.picks[me.id] ?? 0}</b>` +
-        (g.emptyTime > 0 ? ` · <span class="warn">nobody in the area, it stops in ${fmt(15 - g.emptyTime)}</span>` : '');
     } else if (sim.fieldOf(me)) {
       const f = sim.fieldOf(me)!;
       const left = `${f.reserve} ball${f.reserve === 1 ? '' : 's'} left at the post`;
@@ -568,10 +560,10 @@ export class Hud {
           `too far to catch yourself. Every catch pays the passer and the catcher; catches in a row pay up to ×3. ${left}; ` +
           'when they are gone, the post moves.';
       }
+    } else if (sim.growingFlowers().some((f) => sim.canSee(me, f))) {
+      this.status.innerHTML =
+        `<b>Flowers!</b> Hold <kbd>E</kbd> at one to pick it${this.paying('soloSafe')}. They grow back, but the bloom slowly moves on: stay with it. Sprinting tramples them.`;
     } else {
-      const running = sim.nearestHunt(me.pos, (h) => !!h.game);
-      const free = sim.nearestHunt(me.pos, (h) => !h.game && sim.time >= h.freeAt);
-      const near = sim.nearestHunt(me.pos)!;
       const nearRange = sim.nearestRange(me.pos);
       const runningShoot = sim.nearestRange(me.pos, (r) => !!r.game);
       const freeShoot = sim.nearestRange(me.pos, (r) => !r.game && sim.time >= r.freeAt);
@@ -587,21 +579,13 @@ export class Hud {
           sim.time < nearRange.freeAt
             ? 'A new pigeon shoot is getting ready…'
             : 'This pigeon shoot is <b>free</b>. Start it at the pigeon totem in the middle.';
-      } else if (near && !near.game && dist(me.pos, near.arena.center) < near.arena.radius) {
-        this.status.innerHTML =
-          sim.time < near.freeAt
-            ? 'A new flower hunt is getting ready…'
-            : 'This flower hunt is <b>free</b>. Start it at the flower basket in the middle.';
       } else {
-        const parts: string[] = [];
-        if (running) parts.push(`a hunt is <b>running</b> ${this.where(running.arena.center)}`);
-        if (free) parts.push(`a hunt is <b>free</b> ${this.where(free.arena.center)}`);
         const rally = this.nearestField(true);
         const shoots: string[] = [];
         if (runningShoot) shoots.push(`<b>running</b> ${this.where(runningShoot.arena.center)}`);
         else if (freeShoot) shoots.push(`<b>free</b> ${this.where(freeShoot.arena.center)}`);
         this.status.innerHTML =
-          (parts.length ? 'Flower hunts: ' + parts.join(', ') + '. ' : 'New flower hunts are getting ready… ') +
+          '<b>Flowers</b> bloom somewhere: see where others are picking. ' +
           (shoots.length ? `<span class="shoot">Pigeon shoot</span>: ${shoots[0]}. ` : '') +
           heistText +
           (rally ? `<span class="keepup">Keep-up</span>: a rally is on ${this.where(rally.arena.center)}. ` : '') +
@@ -661,10 +645,9 @@ export class Hud {
       prompt = mark.problem
         ? `You cannot steal from ${escapeHtml(mark.victim.name)}: ${mark.problem}`
         : `Hold <kbd>E</kbd> to steal from ${escapeHtml(mark.victim.name)} · stay behind them for ${STEAL_SECONDS} s`;
-    else if (sim.shackAt(me) && !sim.servable(me) && !sim.canClaim(me) && !sim.rangeMarker(me))
+    else if (sim.shackAt(me) && !sim.servable(me) && !sim.rangeMarker(me))
       prompt = this.shopOpen() ? '' : `Press <kbd>E</kbd> to see what the ${shackName(sim.shackAt(me)!.kind)} sells`;
     else if (sim.servable(me)) prompt = `Press <kbd>E</kbd> for a ball, then <kbd>Space</kbd> to jump into it${this.paying('cooperativeSafe')}`;
-    else if (sim.canClaim(me)) prompt = `Press <kbd>E</kbd> to start a flower hunt here${this.paying('soloSafe')}`;
     else if (sim.rangeMarker(me))
       prompt = sim.rangeMarker(me)!.game
         ? 'Press <kbd>E</kbd> to borrow a catapult'
@@ -681,7 +664,6 @@ export class Hud {
       );
       if (threat) prompt = `<span class="warn">Careful: ${escapeHtml(threat.name)} has ${weaponWithArticle(threat.item as Weapon)} nearby</span>`;
       else if (
-        sim.hunts.some((h) => !h.game && dist(me.pos, h.arena.center) < CLAIM_RANGE + 4) ||
         sim.ranges.some((r) => dist(me.pos, r.arena.center) < CLAIM_RANGE + 4) ||
         sim.heists.some((h) => !h.game && dist(me.pos, h.arena.center) < CLAIM_RANGE + 4)
       )
@@ -720,7 +702,7 @@ export class Hud {
       (myPlace >= 8 ? '<div class="row gap">…</div>' + row(me, myPlace) : '');
     if (this.boardHtml !== html) this.board.innerHTML = this.boardHtml = html;
 
-    // Result card for hunts the player took part in.
+    // Result card for games the player took part in.
     while (this.shownResults < sim.results.length) {
       const r = sim.results[this.shownResults++];
       if (r.picks[me.id] !== undefined || dist(me.pos, r.center) < 30) this.showResult(r);
@@ -935,15 +917,12 @@ export class Hud {
   }
 
   private showResult(r: GameResult) {
-    const pigeons = r.sport === 'pigeons';
     const heist = r.sport === 'heist';
     const reason =
       r.reason === 'abandoned'
         ? 'Everyone left the area.'
         : r.reason === 'cleared'
-          ? pigeons
-            ? 'No pigeons left.'
-            : 'Every flower is gone.'
+          ? 'No pigeons left.'
           : "Time's up.";
     const mine = r.picks[this.me.id] ?? 0;
     const ranking = Object.entries(r.picks)
@@ -960,12 +939,9 @@ export class Hud {
         ? `<h2>Heist over</h2><p class="why">${reason}</p>` +
           `<p>Your stash holds <b>${mine}</b> loot · <span class="big">+${r.earned?.[this.me.id] ?? 0}</span></p>` +
           `<p class="small">You robbed ${r.robbed?.[this.me.id] ?? 0} from others. ${r.trampled ? `${r.trampled} loot was in nobody's stash.` : 'All loot was in a stash.'}</p>`
-        : pigeons
-        ? `<h2>Pigeon shoot over</h2><p class="why">${reason}</p>` +
+        : `<h2>Pigeon shoot over</h2><p class="why">${reason}</p>` +
           `<p>You hit <b>${mine}</b> of ${r.picked}${r.trampled ? ` (${r.trampled} flew off)` : ''} · <span class="big">+${r.earned?.[this.me.id] ?? 0}</span></p>` +
-          `<p class="small">${this.sim.pay.pigeon} Prestige for a pigeon in a tree, ${this.sim.pay.flyingPigeon} for one in flight.</p>`
-        : `<h2>Flower hunt over</h2><p class="why">${reason}</p>` +
-          `<p>You picked <b>${mine}</b> of ${r.picked}${r.trampled ? ` (${r.trampled} trampled)` : ''} · <span class="big">+${mine * this.sim.pay.flower}</span></p>`) +
+          `<p class="small">${this.sim.pay.pigeon} Prestige for a pigeon in a tree, ${this.sim.pay.flyingPigeon} for one in flight.</p>`) +
       (ranking ? `<ol class="ranking">${ranking}</ol>` : '');
     this.result.style.display = 'block';
     this.result.querySelector('.close')!.addEventListener('click', () => this.closeResult());
@@ -1020,7 +996,7 @@ export class Hud {
     return c;
   }
 
-  /** A map of the area around you, north up, with the hunt area and everyone on it. */
+  /** A map of the area around you, north up, with the game areas and everyone on it. */
   private drawMinimap() {
     const me = this.me;
     const range = 70; // meters from the center of the map to its edge
@@ -1032,7 +1008,7 @@ export class Hud {
     this.drawGoalPointer(ctx, size, cx, cz, range);
   }
 
-  /** Terrain, hunt spots, totems, flowers you can see and players, around (cx, cz). Marks are scaled by k. */
+  /** Terrain, game spots, totems, flowers you can see and players, around (cx, cz). Marks are scaled by k. */
   private drawMap(c: HTMLCanvasElement, cx: number, cz: number, range: number, k: number) {
     const ctx = c.getContext('2d')!;
     const sim = this.sim;
@@ -1052,18 +1028,6 @@ export class Hud {
     ctx.fillStyle = pattern;
     ctx.fillRect(0, 0, size, size);
 
-    // Hunt areas.
-    for (const h of sim.hunts) {
-      const a = h.arena;
-      const col = h.game ? '#ff5fa2' : sim.time < h.freeAt ? '#bbbbbb' : '#55cc55';
-      ctx.strokeStyle = h.game ? '#ff5fa2' : '#ffffff';
-      ctx.lineWidth = 2 * k;
-      ctx.beginPath();
-      ctx.arc(tx(a.center.x), tz(a.center.z), a.radius * s, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.fillStyle = col;
-      ctx.fillRect(tx(a.center.x) - 3 * k, tz(a.center.z) - 3 * k, 6 * k, 6 * k);
-    }
     // Pigeon shoot areas.
     for (const r of sim.ranges) {
       const a = r.arena;
@@ -1244,13 +1208,12 @@ export class Hud {
     const sim = this.sim;
     const me = this.me;
 
-    // Point from the edge to what matters off the map: the totem your Sixth sense leads to, otherwise the nearest hunt.
+    // Point from the edge to what matters off the map: the totem your Sixth sense leads to, or who the compass points at.
     const sought = me.seek ? sim.seekTarget(me) : undefined;
     const goalTotem = sought && sought.readyAt <= sim.time ? sought : undefined;
     const goalFoe = sim.foeCompass(me);
-    const goalHunt = goalFoe || goalTotem || me.ghost ? undefined : (sim.nearestHunt(me.pos, (h) => !!h.game) ?? sim.nearestHunt(me.pos));
-    const goal = goalFoe ? goalFoe.pos : goalTotem ? goalTotem.pos : goalHunt?.arena.center;
-    const goalColor = goalFoe ? FOE_COLOR : goalTotem ? TOTEM_COLORS[goalTotem.kind] : goalHunt?.game ? '#ff5fa2' : '#55cc55';
+    const goal = goalFoe ? goalFoe.pos : goalTotem?.pos;
+    const goalColor = goalFoe ? FOE_COLOR : goalTotem ? TOTEM_COLORS[goalTotem.kind] : '';
     const dx = goal ? wrapDelta(goal.x - cx) : 0;
     const dz = goal ? wrapDelta(goal.z - cz) : 0;
     const d = Math.hypot(dx, dz);

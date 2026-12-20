@@ -2,12 +2,12 @@
 
 A playable 3D prototype of the first two sport games in the [design doc](../docs/game-design.md#sport-games):
 
-- **Flower hunt**. Flowers are hidden in a hunt area; claim it and pick as many as you can before the timer
-  runs out, while other players walk in and interfere.
+- **Flower hunt**. Flowers grow in blooms that slowly travel over the map. Nothing marks a bloom but its flowers:
+  find one, for instance by watching where others pick, and stay with it.
 - **Pigeon shoot**. Pigeons sit in the trees of a large wooded area; borrow a catapult and hit as many as you
   can before the timer runs out, without scaring them all off.
 
-After every game its area appears somewhere else in a generated landscape of hills, streams, bridges, boulders
+After every pigeon shoot its area appears somewhere else in a generated landscape of hills, streams, bridges, boulders
 and woods.
 
 Built with [three.js](https://threejs.org/), TypeScript and Vite. It runs in the browser; there is no server.
@@ -92,7 +92,7 @@ The three zones of the [designer guide](../designerGuide.md#zones) are separate 
 | | Start | Average | Warzone |
 | --- | --- | --- | --- |
 | Look | A bright spring day: blossom, petals, clouds | An autumn afternoon with falling leaves | A scorched forest at dusk: fog, embers, stakes and banners |
-| Flower hunts / pigeon shoots / keep-up fields / heists | 3 / 2 / 4 / 3 | 1 / 1 / 3 / 5 | 1 / 1 / 2 / 2 |
+| Flower blooms / pigeon shoots / keep-up fields / heists | 3 / 2 / 4 / 3 | 1 / 1 / 3 / 5 | 1 / 1 / 2 / 2 |
 | Devil / angel / survival totems | none | 1 / 1 / 0 | 6 / 0 / 3 |
 | Solo safe games pay (flower hunt, pigeon shoot) | ×1 | ×1.5 | ×4 |
 | Cooperative and competitive safe games pay (keep-up, heist) | ×1 | ×1.5 | ×3.5 |
@@ -114,7 +114,7 @@ of each kind that no player has built (in the start zone only a cobbler, so no w
 | Mouse | Look around: click to lock the mouse, or drag. Wheel zooms |
 | Shift | Sprint (Running skill), costs stamina |
 | Space | Jump, about a meter high; costs a little stamina. On a keep-up field, the only way to touch a ball |
-| E (hold) | Start a hunt or shoot at its totem, or borrow a catapult there; get a ball at a keep-up post; take a totem's quest; revive as a ghost (or take revenge at a judge totem); pick a flower; while sneaking right behind someone, pick their pocket; open or close a shack, or a shop as a ghost |
+| E (hold) | Start a shoot at its totem, or borrow a catapult there; get a ball at a keep-up post; take a totem's quest; revive as a ghost (or take revenge at a judge totem); pick a flower; while sneaking right behind someone, pick their pocket; open or close a shack, or a shop as a ghost |
 | X | Get on the bike next to you (or on its back, if someone drives it), or off it |
 | F or click | Attack with what you carry, raise the shield (hold to keep it up), or sling a stone (catapult), toward where the camera looks |
 | Mouse up, or R / V | Look up (and down). Past level the camera stops sinking and tilts up, so you can aim up into the trees |
@@ -131,14 +131,13 @@ of each kind that no player has built (in the start zone only a cobbler, so no w
 
 | Rule | In the prototype |
 | --- | --- |
-| One game per arena | There are six hunt spots on the map, each with its own game. A flower totem (a stone pedestal with a basket of flowers on top), a ring on the ground show where they are (there is no light beam: you find them yourself, with the map). The ring and a band around the pedestal are green when free, pink while a hunt runs |
-| Arenas in the world | Hunt areas are picked from the landscape: dry, not too steep, with bushes. There is no fence, and the flower totem is in the middle. After its hunt a spot moves 55 to 120 m away, keeping its distance from the other spots |
+| Blooms | Flower hunt has no arena, totem or timer. Flowers grow in blooms (six on the usual map): circles of 20 m radius that travel at 0.5 m/s from one dry place with bushes to the next, 60 to 140 m away. They are not on the map and have no ring: only their flowers show where they are |
+| Flowers | A bloom keeps 16 flowers growing, 40% of them hidden in bushes where there are any. A picked flower is replaced elsewhere in the bloom within seconds; flowers the bloom leaves behind wither. Each further player in a bloom adds 5 flowers and makes them grow back faster, so sharing a bloom costs nobody anything |
+| Watching others pays | Whoever is picking shows where a bloom is. Following them earns you flowers without taking theirs |
 | No edge of the world | The map wraps around: walk off the east edge and you come back in from the west, and the same for north and south. Hills, streams and groves continue seamlessly across, and distances, fights, arrows, bot paths and both maps all take the short way around |
-| Claiming an arena | Press E at the flower totem. It is free for all: there are no teams |
-| Claimed until it ends or times out | A hunt lasts 90 s, ends early when no flowers are left, and stops when nobody has been in the hunt area for 15 s. The player who started it has no special role after that |
-| Arenas stay open | Anyone can walk in during a hunt and pick flowers. Sprinting over a flower in the open tramples it |
-| Rewards | Everyone earns 10 Prestige per flower they pick, whoever started the hunt |
-| No killing in sports | Flower hunts have no contact between players. Fighting happens through the quest totems instead |
+| Open to all | Anyone can pick, with nothing to start. Sprinting over a flower in the open tramples it |
+| Rewards | 10 Prestige per flower you pick |
+| No killing in sports | Picking flowers has no contact between players. Fighting happens through the quest totems instead |
 | Main skills: Sight, Sixth sense: quests, Running | 12 skill points to spend before playing. Sight sets how far you see flowers (and bush-hidden ones) and notice totems, Sixth sense the size and refill speed of the Sixth sense bar and the reach of its spells, Running sprint speed and stamina |
 | Prestige visible on every player | Shown on name tags and the leaderboard |
 | Death and the ghost walk | Anyone hit by a sword or an arrow becomes a ghost where they fell. Ghosts drift through the living, cannot pick or fight, and find their way (Sixth sense helps) to one of the revival totems (twelve on the usual map, so the nearest is about 40 m away); each has a few charges, and moves elsewhere when they run out. A revived player cannot be hit for 3 s |
@@ -158,7 +157,7 @@ of each kind that no player has built (in the start zone only a cobbler, so no w
 
 | Rule | In the prototype |
 | --- | --- |
-| Arenas | There are six shoot spots on the map, each with a pigeon totem in the middle (a big pigeon on a perch, with a catapult leaning against it) and a blue ring, orange while a shoot runs (no light beam). They are much larger than flower hunt areas (34 to 42 m across the middle, against 20 to 26), because you shoot from a distance, and are picked where there are enough trees. After its shoot a spot moves to another patch of trees. Shoot areas may overlap the edge of a flower hunt area, but their markers stay apart |
+| Arenas | There are six shoot spots on the map, each with a pigeon totem in the middle (a big pigeon on a perch, with a catapult leaning against it) and a blue ring, orange while a shoot runs (no light beam). They are much larger than blooms (a radius of 34 to 42 m, against 20), because you shoot from a distance, and are picked where there are enough trees. After its shoot a spot moves to another patch of trees. |
 | Starting and joining | Press E at the pigeon totem to start a 75 s shoot. Anyone without gear presses E there to borrow a catapult for a running shoot. The catapult goes back when you walk out of the area or the shoot ends |
 | Pigeons | 18 pigeons sit on top of the tree crowns, up to two per tree. Sprinting within 10 m, walking within 3.5 m, a stone or arrow passing close, or a hit on a neighbour makes them fly up: usually to another tree in the area, but 30% leave for good |
 | Catapult | Quick to draw (0.45 s, a shot a second). The stone flies in an arc and is at the height you aim for when it gets there. Stones are harmless to players: the sport stays a sport, and the bow stays a devil's weapon. A devil's bow can shoot pigeons too |
@@ -169,7 +168,7 @@ of each kind that no player has built (in the start zone only a cobbler, so no w
 
 ## Keep-up
 
-A second sport game, next to the flower hunts. Six keep-up fields stand on open grass (as many as hunt and shoot spots), each marked by a post
+Another sport game. Six keep-up fields stand on open grass (as many as shoot spots), each marked by a post
 with a beach ball on top: violet when free, magenta while balls are in the air.
 
 | Rule | In the prototype |
@@ -376,11 +375,11 @@ rules: they only know flowers and totems they have seen or sensed (they cast the
 they act only through the same input a keyboard produces.
 
 Everyone plays for themselves, and a bot never waits around: it always heads for the closest way to earn
-Prestige, which is a running flower hunt, a free hunt spot to start, a pigeon shoot to start or join, or a devil or
+Prestige, which is flowers it saw or saw someone pick, a pigeon shoot to start or join, or a devil or
 angel totem. Each bot has a role
 that makes its favourite count as closer (`ROLE_PREFERENCE` in `src/sim/ai.ts`). A **fighter** walks a bit further
 for a devil totem, a **guardian** for an angel totem, and a **builder** for flowers, but none of them walks across
-the map for it when something else is much nearer. Bots in a hunt stick with it until it is nearly picked clean.
+the map for it when something else is much nearer. A bot among flowers stays there for a minute or two, until it has had its fill. One without a clue may go and look for them.
 
 Bram (guardian) is a steady all-rounder, Ilse (fighter) is a fast runner, Joost (guardian) relies on Sixth sense
 and has quick reflexes, Noor (builder) has sharp eyes and slow legs, Fenna (builder) is a careful searcher,
@@ -389,9 +388,9 @@ they keep their distance and lead their shots, on an angel's quest they go after
 gather flowers meanwhile. Without a quest they fight nobody, and may hide from a devil or an avenger out for them. As
 ghosts they head for a revival totem they know, sensing the way when they know none nearby, or come back for revenge (see Revenge). A fighter casts the finding spell for a devil totem, a guardian for an angel totem once there are devils, and a builder now and then for any.
 
-The number of AI players is chosen on the start screen, up to 100. Bigger crowds get more hunt spots and
-totems, and bots prefer quiet places: every other player at or headed for a spot makes it count as further
-away, so a very near hunt still wins but a deserted one beats a popular one at a similar distance.
+The number of AI players is chosen on the start screen, up to 100. Bots prefer quiet
+places: every other player at or headed for a pigeon shoot makes it count as further away. Blooms are the exception, as
+they have flowers for everyone.
 
 At a pigeon shoot, a bot borrows a catapult, picks a pigeon it can see, and walks (never sprints, unless it is
 careless) to a spot 8 to 13 m away with no tree trunk in the way. It leads pigeons in flight, follows the ones that
@@ -401,11 +400,11 @@ bird in flight, and it takes up to 0.8 s extra to line up the next one, so human
 ## Code layout
 
 - `src/sim/`: the game rules and AI, with no rendering, so they run headless in tests.
-  - `sim.ts`: players, movement, picking, trampling, the hunt and shoot spots, pigeons, totems, quests and combat.
+  - `sim.ts`: players, movement, picking, trampling, the flower blooms, the game spots, pigeons, totems, quests and combat.
   - `ai.ts`: bot brains and the director that runs them.
   - `cosmetics.ts`: the clothes and accessories, their prices, and cleaning up a stored wardrobe.
   - `skills.ts`: skill budget and what each rank does. Tuning numbers live here and at the top of `sim.ts`.
-  - `world.ts`: the generated landscape (height map, streams, bridges, props, all tiling seamlessly around the wrap-around map) and picking hunt areas.
+  - `world.ts`: the generated landscape (height map, streams, bridges, props, all tiling seamlessly around the wrap-around map) and picking places for the games and blooms.
   - `nav.ts`: A* path finding for AI players.
   - `roster.ts`: the AI players.
 - `src/render/view.ts`: three.js scene. Flowers are drawn only if your character can perceive them, shops only while you are a ghost.
