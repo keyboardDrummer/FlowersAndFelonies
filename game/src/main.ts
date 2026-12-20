@@ -419,6 +419,7 @@ function run(
     !!at && dist(at, me.pos) < r;
   let lastSenseUntil = -1;
   let devilWasNear = false;
+  let lastStrikeAt = -1;
   let lastSeekUntil = -1;
   let soundHtml = '';
   const sounds = () => {
@@ -467,6 +468,7 @@ function run(
         : e.type === 'steal' ? (byMe ? 'steal' : null) // only the thief hears it
         : e.type === 'robbed' ? (byMe ? 'gasp' : null)
         : e.type === 'flush' ? (close(e.at, 30) ? 'flap' : null)
+        : e.type === 'lightning' ? (close(e.at, 45) ? 'thunder' : close(e.at, 160) ? 'thunderFar' : null)
         : null;
       if (sfx) music.play(sfx);
     }
@@ -474,6 +476,10 @@ function run(
     const devilNear = !!sim.devilNear(me);
     if (devilNear && !devilWasNear) music.play('gasp');
     devilWasNear = devilNear;
+    // A bolt is marked close by: the air crackles, once per bolt.
+    const strike = me.ghost ? undefined : sim.strikeNear(me.pos, 10);
+    if (strike && strike.at !== lastStrikeAt) music.play('crackle');
+    if (strike) lastStrikeAt = strike.at;
     if (me.sense && me.sense.until !== lastSenseUntil) music.play('sense');
     lastSenseUntil = me.sense ? me.sense.until : -1;
     if (me.seek && me.seek.until !== lastSeekUntil) music.play('seek');

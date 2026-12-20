@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { inViewCone, ViewConePass } from './viewCone';
 import { ZoneAir, ZoneLook, dotTexture, lookOf } from './zoneLooks';
+import { StormViews } from './storm';
 import { CSS2DObject, CSS2DRenderer } from 'three/examples/jsm/renderers/CSS2DRenderer.js';
 import { Rng, Vec2, angleDiff, dist, heading, nearCopy, sub, wrapDelta } from '../sim/math';
 import {
@@ -466,6 +467,9 @@ export class WorldView {
   private particles: { mesh: THREE.Mesh; vel: THREE.Vector3; life: number; max: number; gravity: number }[] = [];
   private rings: { mesh: THREE.Mesh; life: number; max: number }[] = [];
   private seenEventSeq = 0;
+  private storms!: StormViews;
+  /** 0 in the sun, 1 under a storm cloud: the light dims. */
+  private gloom = 0;
   private senseBeam!: THREE.Mesh;
   /** Debug mode: shows what players should not know, for now the middle and the edge of each bloom. */
   debug = false;
@@ -548,6 +552,7 @@ export class WorldView {
     sc.far = 200;
     this.sun.shadow.bias = -0.0005;
     s.add(this.sun, this.sun.target);
+    this.storms = new StormViews(s);
 
     // The landscape is built once and drawn as a 3 x 3 grid of copies: the map wraps
     // around, so past every edge you see the other side of the map continue seamlessly.
@@ -1903,10 +1908,13 @@ export class WorldView {
     for (const e of sim.events) {
       if (e.seq <= this.seenEventSeq) continue;
       this.seenEventSeq = e.seq;
-      if (!e.at || dist(e.at, me.pos) > 60) continue;
+      if (!e.at || dist(e.at, me.pos) > (e.type === 'lightning' ? 150 : 60)) continue;
       const y = w.groundAt(e.at);
       if (e.type === 'revenge') this.burst(e.at, y + 1.6, [0xff3b30, 0xff8a65, 0x2a0a0a], 40, 5, 6);
-      else if (e.type === 'kill') this.burst(e.at, y + 0.9, [0xdff6ff, 0xffffff], 24, 2.2, -1.5);
+      else if (e.type === 'lightning') {
+        this.storms.strike(this.near(e.at), y);
+        this.burst(e.at, y + 0.3, [0xfff27a, 0xffffff, 0x9fd4ff], 30, 6, 10, 1.2);
+      } else if (e.type === 'kill') this.burst(e.at, y + 0.9, [0xdff6ff, 0xffffff], 24, 2.2, -1.5);
       else if (e.type === 'disarm') this.burst(e.at, y + 1.2, [0xffd54a, 0xfff2b0, 0xdfe5ec], 30, 5, 9);
       else if (e.type === 'rob') this.burst(e.at, y + 0.4, [0xffc933, 0xfff2b0], 8, 2.5, 7);
       else if (e.type === 'block') this.burst(e.at, y + 1.1, [0xfff2b0], 10, 4, 6);
@@ -1950,6 +1958,11 @@ export class WorldView {
       r.mesh.scale.setScalar(0.8 + k * 7);
       (r.mesh.material as THREE.MeshBasicMaterial).opacity = 0.9 * (1 - k);
     }
+
+    // Storm clouds, and the light dims under one.
+    this.storms.update(sim.storms, sim.time, dt, (p) => this.near(p), (p) => w.groundAt(p));
+    this.gloom += ((sim.stormOver(me.pos) ? 1 : 0) - this.gloom) * Math.min(1, dt * 0.8);
+    this.sun.intensity = this.look.sunPower * (1 - 0.6 * this.gloom);
 
     // Weapons on the ground.
     for (const d of sim.dropped) {
@@ -2059,6 +2072,7 @@ export class WorldView {
     for (const b of this.ballViews) out.push(b.ball, b.shadow);
     for (const p of this.particles) out.push(p.mesh);
     for (const r of this.rings) out.push(r.mesh);
+    out.push(...this.storms.objects());
     return out;
   }
 

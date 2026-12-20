@@ -14,8 +14,6 @@ import {
   BALL_RESERVE,
   BOW_DRAW,
   CATAPULT_DRAW,
-  BLOOM_COMPASS_SECONDS,
-  BLOOM_RITUAL_SECONDS,
   FLOWER_GUIDE_SECONDS,
   FLOWER_RITUAL_SECONDS,
   COMPASS_RITUAL_SECONDS,
@@ -76,7 +74,6 @@ import {
 import {
   MAX_RANK,
   SENSE_COST,
-  SENSE_REVEAL_SECONDS,
   SKILL_BUDGET,
   SEEK_ARRIVE,
   Skills,
@@ -86,7 +83,6 @@ import {
   seekDuration,
   friendSenseDuration,
   senseMax,
-  senseRange,
   senseRegen,
   sightFactor,
   sightRange,
@@ -100,6 +96,7 @@ import { releaseNotesHtml } from './version';
 import { GameType, ZONES } from './sim/zones';
 import { COINS_PER_MUSHROOM, MUSHROOM_DELAY, MUSHROOM_SECONDS, mushroomSightRange } from './sim/mushrooms';
 import { BLIND_SPOT_ANGLE } from './sim/constants';
+import { STRIKE_RADIUS, STRIKE_WARNING } from './sim/storm';
 
 const r1 = (n: number) => (Math.round(n * 10) / 10).toString();
 const r2 = (n: number) => (Math.round(n * 100) / 100).toString();
@@ -262,6 +259,9 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li><b>Coming back</b>: a revival totem is about ${ZONES.map((z) => `${z.reviveDistance} m (${z.name})`).join(', ')} away.</li>
         <li><b>Shacks</b>: as long as no player has a shack of some kind, a neutral one stands somewhere. It goes once a player builds one.
         (In the start zone that is only a cobbler: weapons there come from shacks that players build.)</li>
+        <li><b>The storm</b>: a dark cloud drifts over the start zone, slower than you walk. Every few seconds a glowing
+        circle marks where its next bolt lands, often on someone or a shack under it. ${r1(STRIKE_WARNING)} s later the bolt
+        kills whoever is still within ${r1(STRIKE_RADIUS)} m of the mark (not ghosts), and burns down a shack in one go. Step out of the circle, or out from under the cloud.</li>
         <li><b>The land</b>: open and gentle at the start; steep, densely wooded and with few bridges in the warzone.</li>
       </ul>`,
   },
@@ -281,11 +281,11 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <tr><td><kbd>X</kbd></td><td>Get on the bike next to you (or on its back, if someone drives it), or off the one you are on.</td></tr>
         <tr><td><kbd>F</kbd> or left click</td><td>Use what you hold, toward where you look: swing a blade, shoot a bow, raise the shield (hold to keep it up), or sling a stone.
         A click only does this while the mouse is locked.</td></tr>
-        <tr><td><kbd>Q</kbd></td><td>Sixth sense: a beam of light marks the nearest flower. On a revenge: where your killer is. As a ghost: sense the way to a revival totem.</td></tr>
+        <tr><td><kbd>Q</kbd></td><td>Sixth sense: on a revenge, where your killer is; as a ghost, the way to a revival totem. (To find a flower, use the flower finding ritual: <kbd>B</kbd>.)</td></tr>
         <tr><td><kbd>T</kbd>, then <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></td><td>Totem finding spell: any totem, a devil totem or an angel totem. As a ghost who can take revenge: the way to a judge totem.</td></tr>
         <tr><td><kbd>G</kbd> (or <kbd>T</kbd>, then <kbd>4</kbd>)</td><td>Sense your friends: are they in this game, and which way.</td></tr>
         <tr><td><kbd>B</kbd>, then a number</td><td>Rituals: call for a duel with anyone or with a friend, stop looking for one,
-        during a duel sense where your opponent is, or find the nearest devil, the nearest bloom of flowers or the way to a flower. Keep still while it lasts.</td></tr>
+        during a duel sense where your opponent is, or find the nearest devil or the way to a flower. Keep still while it lasts.</td></tr>
         <tr><td><kbd>Z</kbd>, then <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></td><td>Build a shack: a smithy, a bowyer or a cobbler. Then <kbd>F</kbd> or click places it,
         the mouse wheel or <kbd>Z</kbd> turns it (<kbd>Shift</kbd>+<kbd>Z</kbd>: the other way), and <kbd>X</kbd> cancels.</td></tr>
         <tr><td><kbd>Tab</kbd> (hold)</td><td>The whole map.</td></tr>
@@ -315,7 +315,6 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <tr><th colspan="4" class="skill-name">Sixth sense</th></tr>
         ${rankRow('Size of the bar', senseMax, '')}
         ${rankRow('Refills per second', senseRegen, '', r2)}
-        ${rankRow('Flower sense reaches', senseRange, 'm')}
         ${rankRow('Totem compass lasts', seekDuration, 's')}
         <tr><th colspan="4" class="skill-name">Running</th></tr>
         ${rankRow(`Sprint speed (walking: ${r1(WALK_SPEED)} m/s)`, sprintSpeed, 'm/s')}
@@ -328,13 +327,12 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
       <h4>Sixth sense</h4>
       <p>A bar, like stamina, that refills over time. Each use costs some of it:</p>
       <ul>
-        <li><kbd>Q</kbd> <b>Sense a flower</b> (${SENSE_COST.flower}): a beam of light marks the nearest flower for ${SENSE_REVEAL_SECONDS} s, even one
-        you cannot see yet, and an arrow at the top points to it.</li>
+        <li><kbd>B</kbd> <b>Find a flower</b> (${SENSE_COST.flowerGuide}): the flower finding ritual, see the flower hunt.</li>
         <li><kbd>T</kbd> <b>Find a totem</b>: any quest totem (${SENSE_COST.any}), or a devil, angel or survival totem (${SENSE_COST.kind}, keys <kbd>2</kbd>, <kbd>3</kbd> and <kbd>5</kbd>). A compass leads to the
         nearest one; it ends when you are within ${SEEK_ARRIVE} m, and moves on to the next if someone takes yours first.</li>
         <li><b>As a ghost</b>, <kbd>Q</kbd> senses the way to a revival totem (${SENSE_COST.revive}). If you can take revenge, <kbd>T</kbd>
         senses the way to a judge totem (${SENSE_COST.kind}).</li>
-        <li><b>On a revenge</b>, <kbd>Q</kbd> senses your killer (${SENSE_COST.revenge}) instead of a flower: a compass points to them for ${REVENGE_COMPASS_SECONDS} s.</li>
+        <li><b>On a revenge</b>, <kbd>Q</kbd> senses your killer (${SENSE_COST.revenge}): a compass points to them for ${REVENGE_COMPASS_SECONDS} s.</li>
         <li><kbd>G</kbd> <b>Sense your friends</b> (${SENSE_COST.friends}): tells you which of your friends are in this game, and for
         ${friendSenseDuration(at(4))} s at rank 4 (${friendSenseDuration(at(0))} s at 0, ${friendSenseDuration(at(8))} s at 8) a compass points to
         each of them, with a green ring on your map, wherever they are. Add friends under <i>Friends</i> on the start screen: give
@@ -366,10 +364,9 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
       <p>Flowers grow in <b>blooms</b>: patches about ${2 * BLOOM_RADIUS} m across that slowly travel over the land (${BLOOM_SPEED} m/s). Nothing marks a
       bloom, on the map or on the ground: you only see its flowers. There is nothing to start, and no time limit.</p>
       <ol>
-        <li>Find a bloom. Look around, use <kbd>Q</kbd>, or watch the others: where someone is picking, there are flowers. Or perform the
-        <b>bloom finding ritual</b> (<kbd>B</kbd>, then the last number, ${SENSE_COST.bloom} Sixth sense): keep still for ${BLOOM_RITUAL_SECONDS} s, and a compass points to the
-        middle of the nearest bloom for ${BLOOM_COMPASS_SECONDS} s. The <b>flower finding ritual</b> (the number after it, ${SENSE_COST.flowerGuide}) takes
-        ${FLOWER_RITUAL_SECONDS} s too: for ${FLOWER_GUIDE_SECONDS} s a compass and a beam of light lead you to the nearest flower however far away, and on to the next one when it is picked.</li>
+        <li>Find a bloom. Look around, or watch the others: where someone is picking, there are flowers. No ritual finds a
+        bloom, but the <b>flower finding ritual</b> (<kbd>B</kbd>, then the last number, ${SENSE_COST.flowerGuide} Sixth sense) does find a flower: keep still for
+        ${FLOWER_RITUAL_SECONDS} s, and for ${FLOWER_GUIDE_SECONDS} s a compass and a beam of light lead you to the nearest flower however far away, and on to the next one when it is picked.</li>
         <li>Walk up to a flower you can see and hold <kbd>E</kbd> for ${r1(PICK_TIME)} s to pick it. Some are hidden in bushes.</li>
         <li>Stay with the bloom. New flowers keep growing inside it, and those it leaves behind wither.</li>
       </ol>
@@ -591,6 +588,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         it smokes and is about to fall. It does not mend.</li>
         <li>During a <b>devil's quest</b>, bringing one down pays <b>+${COINS_PER_SHACK}</b>. Otherwise it pays nothing.</li>
         <li>You cannot harm your own. Its builder is told when someone damages it.</li>
+        <li><b>Lightning</b> from the start zone's storm burns a shack down with one bolt, whoever built it.</li>
       </ul>
       <h4>Buying</h4>
       <ul>
