@@ -11,6 +11,8 @@
  */
 export type Mood = 'calm' | 'hunt' | 'urgent';
 export type Sfx =
+  | 'bell'
+  | 'bikeCrash'
   | 'claim'
   | 'pick'
   | 'trample'
@@ -662,6 +664,18 @@ export class Music {
     const tone = (n: number, at: number, dur: number, type: OscillatorType = 'triangle', level = 0.25) =>
       this.osc(type, midi(n), t + at, dur, this.env(t + at, 0.005, level, dur, this.sfxBus));
     switch (s) {
+      case 'bell':
+        // A bicycle bell: ring-ring.
+        for (const at of [0, 0.09, 0.28, 0.37]) {
+          tone(100, at, 0.35, 'sine', 0.12);
+          tone(107, at, 0.2, 'triangle', 0.05);
+        }
+        break;
+      case 'bikeCrash':
+        // A bike falling apart: clattering metal.
+        this.noiseHit(t, 0.3, 0.2, 'bandpass', 1800, this.sfxBus);
+        [79, 74, 83, 70, 76].forEach((n, i) => tone(n, 0.03 + i * 0.07, 0.15, 'square', 0.05));
+        break;
       case 'claim':
         [72, 76, 79, 84].forEach((n, i) => tone(n, i * 0.09, 0.35));
         break;

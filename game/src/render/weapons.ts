@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { WEAPONS, Weapon } from '../sim/weapons';
 import { BOOTS } from '../sim/boots';
 import { bootDisplay } from './boots';
+import { buildBike } from './bike';
 
 /**
  * The weapons as small three.js models, in the space of the arm that holds them
@@ -123,7 +124,7 @@ export function weaponDisplay(id: Weapon): THREE.Object3D {
 
 let thumbs: Map<string, string> | null = null;
 
-/** A small picture of every weapon and pair of boots for the shack, drawn once with a little offscreen renderer. */
+/** A small picture of every weapon and pair of boots, and of the bike, for the shack, drawn once with a little offscreen renderer. */
 export function shackThumbnails(): Map<string, string> {
   if (thumbs) return thumbs;
   thumbs = new Map();
@@ -146,6 +147,7 @@ export function shackThumbnails(): Map<string, string> {
     // Lean weapons, so long ones fit and they read as 3D.
     ...WEAPONS.map((w) => ({ id: w.id as string, m: weaponDisplay(w.id), turn: 0.6, lean: w.id === 'shield' ? 0 : 0.7 })),
     ...BOOTS.map((b) => ({ id: b.id as string, m: bootDisplay(b.id), turn: 0.9, lean: 0 })),
+    { id: 'bike', m: buildBike().root as THREE.Object3D, turn: 1.1, lean: 0 },
   ];
   for (const { id, m, turn, lean } of items) {
     m.rotation.set(0, turn, lean);

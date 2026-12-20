@@ -408,6 +408,8 @@ function run(
         : e.type === 'raise' ? (byMe || close(e.at, 15) ? 'raise' : null)
         : e.type === 'stick' ? (close(e.at, 20) ? 'stick' : null)
         : e.type === 'disarm' ? (byMe && e.kind === 'good' ? 'celebrate' : mine || close(e.at, 30) ? 'disarm' : null)
+        : e.type === 'bike' ? (byMe || close(e.at, 25) ? 'bell' : null)
+        : e.type === 'bikeEnd' ? (mine || close(e.at, 25) ? 'bikeCrash' : null)
         : e.type === 'arm' ? (byMe ? 'arm' : mine ? 'catch' : null)
         : e.type === 'build' ? (byMe || close(e.at, 40) ? 'hammer' : null)
         : e.type === 'shackHit' ? (mine || close(e.at, 40) ? 'crack' : null)
