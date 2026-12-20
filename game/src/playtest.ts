@@ -7,6 +7,7 @@ import { Player, Sim, emptyInput } from './sim/sim';
 import { botProfiles } from './sim/roster';
 import { SHACKS, SHACK_COST } from './sim/shacks';
 import { Skills } from './sim/skills';
+import { AIDirector } from './sim/ai';
 
 export interface Playtest {
   id: string;
@@ -19,6 +20,11 @@ export const PLAYTESTS: Playtest[] = [
     id: 'crouch',
     label: 'Crouching',
     help: 'A small patch with bushes and trees, where the bots sneak: creeping about, lying still, hiding in bushes. Now and then one stands up for a few seconds.',
+  },
+  {
+    id: 'heist',
+    label: 'Heist',
+    help: 'You stand at a treasure chest with seven AI players around who only play heists: grab loot, hide it, and rob each other.',
   },
   {
     id: 'bike',
@@ -51,6 +57,8 @@ export interface PlaytestRun {
 
 export function startPlaytest(id: string, sim: Sim, opts: PlaytestOptions): PlaytestRun {
   switch (id) {
+    case 'heist':
+      return heistTest(sim, opts);
     case 'bike':
       return bikeTest(sim, opts);
     case 'shacks':
@@ -61,6 +69,31 @@ export function startPlaytest(id: string, sim: Sim, opts: PlaytestOptions): Play
     default:
       return crouchTest(sim, opts);
   }
+}
+
+// ---- heist ----------------------------------------------------------------------
+
+const HEIST_BOTS = 7;
+
+function heistTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
+  const w = sim.world;
+  const rng = new Rng((Math.random() * 1e9) | 0);
+  const ai = new AIDirector(sim, (Math.random() * 1e9) | 0);
+  // (A map without room for a heist: then around the start.)
+  const { center, radius } = sim.heists[0]?.arena ?? { center: w.spawnPoint, radius: 26 };
+  const me = sim.addPlayer({
+    name: opts.humanName,
+    color: 0xffc83d,
+    skills: opts.humanSkills,
+    isHuman: true,
+    pos: w.findLand(rng, center, 2, 4),
+    tag: opts.humanTag ?? undefined,
+  });
+  for (const b of botProfiles(HEIST_BOTS)) {
+    const p = sim.addPlayer({ name: b.name, color: b.color, skills: b.skills, pos: w.findLand(rng, center, radius * 0.6, radius) });
+    ai.add(p, b.personality).only = 'heist';
+  }
+  return { me, step: (dt) => ai.update(dt) };
 }
 
 // ---- shacks -----------------------------------------------------------------------

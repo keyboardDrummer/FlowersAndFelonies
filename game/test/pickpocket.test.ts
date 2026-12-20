@@ -120,6 +120,27 @@ describe('pickpocketing', () => {
     expect(thief.carried).toBeNull();
   });
 
+  it('goes before hiding loot in a heist, and bots never do it', () => {
+    const { sim, thief } = setup();
+    const spot = sim.heists[0];
+    spot.arena = { ...spot.arena, center: add(thief.pos, v(0, -12)), radius: 20 };
+    sim.startHeist(spot, thief);
+    spot.game!.bags[thief.id] = 2;
+    expect(sim.heistAction(thief)?.kind).toBe('hide');
+    thief.isHuman = false;
+    hold(sim, 1, { [thief.id]: grab });
+    expect(thief.steal).toBeNull();
+    spot.game!.bags[thief.id] = 2;
+    spot.game!.stashes.length = 0;
+    thief.isHuman = true;
+    hold(sim, DT, { [thief.id]: { sneak: true } });
+    hold(sim, STEAL_SECONDS + 2, { [thief.id]: grab });
+    expect(thief.coins).toBe(loot(300));
+    // The same press does not go on to hide the loot.
+    expect(spot.game!.stashes).toEqual([]);
+    expect(spot.game!.bags[thief.id]).toBe(2);
+  });
+
   it('cannot be done from a bike', () => {
     const { sim, thief } = setup();
     thief.ride = { bike: 1, seat: 'driver', phase: 'riding', start: 0, end: 0 };
