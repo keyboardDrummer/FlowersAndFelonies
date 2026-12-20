@@ -40,7 +40,7 @@ import { COSMETICS, Outfit, SLOTS, Slot } from '../sim/cosmetics';
 import { buildCosmetic, displayModel } from './cosmetics';
 import { buildWeapon, onLeftArm, weaponDisplay } from './weapons';
 import { buildShack, shackPreview } from './shacks';
-import { Shack, ShackKind, shackSpec } from '../sim/shacks';
+import { Shack, ShackKind, seenByGhosts, shackSpec } from '../sim/shacks';
 import { bootLift, buildBoot } from './boots';
 import { Boot } from '../sim/boots';
 import { ROTTEN_MAT, buildMushroom } from './mushrooms';
@@ -139,22 +139,16 @@ interface ShackView {
   hitAt: number;
   smokeAt: number;
   fellAt: number | null;
+  /** A market shows off a different item every few seconds: which one now, and since when. */
+  showing: number;
+  shownAt: number;
 }
 /** A fallen shack collapses in this time, and its rubble lies there this long. */
 const COLLAPSE_SECONDS = 0.45;
 const RUBBLE_SECONDS = 10;
 
-interface ShopView {
-  group: THREE.Group;
-  sign: THREE.Object3D;
-  display: THREE.Group;
-  /** Which item the stall shows off now, and since when. */
-  showing: number;
-  shownAt: number;
-}
-
-/** The shops' colour: a ghostly violet. */
-export const SHOP_COLOR = 0xc77dff;
+/** The markets' colour: a ghostly violet. */
+export const SHOP_COLOR = shackSpec('fun').color;
 
 /** Which sport a game totem stands for. */
 type Sport = 'pigeons' | 'heist' | 'keepup';
@@ -457,7 +451,6 @@ export class WorldView {
   private hoardPiles: THREE.Object3D[][] = [];
   private stashViews = new Map<string, { root: THREE.Group; pieces: THREE.Object3D[]; sparkle: THREE.Sprite }>();
   private sackViews = new Map<string, THREE.Group>();
-  private shopViews = new Map<number, ShopView>();
   /** Weapons on the ground, by id. */
   private dropViews = new Map<number, THREE.Object3D>();
   private shackViews = new Map<number, ShackView>();
@@ -1850,29 +1843,7 @@ export class WorldView {
       this.pigeonViews.delete(id);
     }
 
-    // Shops: only ghosts can see them.
-    for (const shop of sim.shops) {
-      const sv = this.shopView(shop.id);
-      sv.group.visible = me.ghost;
-      if (!me.ghost) continue;
-      const sp = this.near(shop.pos);
-      sv.group.position.set(sp.x, w.terrainAt(shop.pos.x, shop.pos.z), sp.z);
-      sv.group.rotation.y = shop.id * 1.7;
-      sv.sign.rotation.y = time * 1.2;
-      // The stall shows off a different item every few seconds.
-      if (time - sv.shownAt > 4 || sv.shownAt === 0) {
-        sv.shownAt = time;
-        sv.showing = (sv.showing + 1 + shop.id * 5) % COSMETICS.length;
-        sv.display.clear();
-        const m = displayModel(COSMETICS[sv.showing].id);
-        m.scale.setScalar(1.3);
-        sv.display.add(m);
-      }
-      sv.display.rotation.y = time * 0.8;
-      sv.display.position.y = 1.95 + Math.sin(time * 2 + shop.id) * 0.06;
-    }
-
-    // Shacks: only the living can see them.
+    // Shacks: only the living can see them, but for the markets.
     this.drawShacks(me, time);
 
     // Totems: there while ready; gone (respawning elsewhere) otherwise.
@@ -2529,7 +2500,7 @@ export class WorldView {
         const group = buildShack(shack.kind, shack.hp);
         if (hv) this.dropShack(hv);
         this.scene.add(group);
-        hv = { group, shack, hp: shack.hp, hitAt: hv && shack.hp < hv.hp ? time : -Infinity, smokeAt: 0, fellAt: null };
+        hv = { group, shack, hp: shack.hp, hitAt: hv && shack.hp < hv.hp ? time : -Infinity, smokeAt: 0, fellAt: null, showing: hv?.showing ?? shack.id * 5, shownAt: 0 };
         this.shackViews.set(shack.id, hv);
       }
       hv.shack = shack;
@@ -2551,8 +2522,9 @@ export class WorldView {
         }
       }
       const g = hv.group;
-      g.visible = !me.ghost;
-      if (me.ghost) continue;
+      const seen = !me.ghost || seenByGhosts(shack.kind);
+      g.visible = seen;
+      if (!seen) continue;
       const hp = this.near(shack.pos);
       const ground = w.terrainAt(shack.pos.x, shack.pos.z);
       g.position.set(hp.x, ground, hp.z);
@@ -2570,12 +2542,28 @@ export class WorldView {
       g.rotation.z = shake * 0.07 * Math.sin(time * 55);
       const sign = group.getObjectByName('sign');
       if (sign) sign.rotation.y = time * 1.2;
+      const display = group.getObjectByName('display');
+      if (display) this.showOff(hv, display, time);
       // About to fall, it smokes.
       if (shack.hp <= 1 && time - hv.smokeAt > 0.35 && dist(shack.pos, me.pos) < 60) {
         hv.smokeAt = time;
         this.burst(shack.pos, ground + 2, [0x3a3532, 0x57504b, 0x6f6862], 2, 1.1, -0.9, 2.2);
       }
     }
+  }
+
+  /** A market's counter shows off a different item every few seconds, turning slowly. */
+  private showOff(hv: ShackView, display: THREE.Object3D, time: number) {
+    if (time - hv.shownAt > 4 || hv.shownAt === 0) {
+      hv.shownAt = time;
+      hv.showing = (hv.showing + 1) % COSMETICS.length;
+      display.clear();
+      const m = displayModel(COSMETICS[hv.showing].id);
+      m.scale.setScalar(1.3);
+      display.add(m);
+    }
+    display.rotation.y = time * 0.8;
+    display.position.y = 1.7 + Math.sin(time * 2 + hv.shack.id) * 0.06;
   }
 
   private dropShack(hv: ShackView) {
@@ -2608,59 +2596,6 @@ export class WorldView {
     const p = this.near(at.pos);
     group.position.set(p.x, this.sim.world.terrainAt(at.pos.x, at.pos.z), p.z);
     group.rotation.y = at.turn;
-  }
-
-  /** A market stall with a striped awning, a counter and an item on show. */
-  private shopView(id: number): ShopView {
-    let sv = this.shopViews.get(id);
-    if (sv) return sv;
-    const group = new THREE.Group();
-    const wood = lambert(0x8a5a2e);
-    const dark = lambert(0x5a3a22);
-    const add = (geo: THREE.BufferGeometry, m: THREE.Material, x: number, y: number, z: number) => {
-      const o = new THREE.Mesh(geo, m);
-      o.position.set(x, y, z);
-      o.castShadow = true;
-      group.add(o);
-      return o;
-    };
-    add(new THREE.BoxGeometry(2.6, 0.12, 1.8), dark, 0, 0.06, 0);
-    add(new THREE.BoxGeometry(2.2, 0.95, 0.7), wood, 0, 0.6, 0.45);
-    add(new THREE.BoxGeometry(2.35, 0.08, 0.82), lambert(0xd9a55a), 0, 1.1, 0.45);
-    for (const x of [-1.15, 1.15]) for (const z of [-0.75, 0.75]) add(new THREE.CylinderGeometry(0.06, 0.07, 2.6, 6), dark, x, 1.3, z);
-    // The awning: violet and cream stripes, sloping down to the front.
-    const stripes = 8;
-    for (let i = 0; i < stripes; i++) {
-      const stripe = add(new THREE.BoxGeometry(2.7 / stripes, 0.05, 2.0), lambert(i % 2 ? 0xfff3df : SHOP_COLOR), -1.35 + (2.7 / stripes) * (i + 0.5), 2.7, 0.1);
-      stripe.rotation.x = 0.22;
-    }
-    // Scalloped edge along the front.
-    for (let i = 0; i < stripes; i++) {
-      const flap = add(new THREE.CylinderGeometry(0.17, 0.17, 0.04, 12, 1, false, 0, Math.PI), lambert(i % 2 ? 0xfff3df : SHOP_COLOR), -1.35 + (2.7 / stripes) * (i + 0.5), 2.48, 1.12);
-      flap.rotation.x = Math.PI / 2;
-      flap.rotation.y = Math.PI;
-    }
-    // Folded clothes and a hat stand on the counter.
-    const piles = [0xe85d4a, 0x3f8fd8, 0xffd23f, 0x5fd0c0];
-    piles.forEach((c, i) => add(new THREE.BoxGeometry(0.32, 0.08, 0.26), lambert(c), -0.85 + i * 0.25, 1.18 + (i % 2) * 0.08, 0.4));
-    add(new THREE.CylinderGeometry(0.03, 0.05, 0.5, 6), dark, 0.75, 1.39, 0.4);
-    // A spinning gold coin over the stall: the sign.
-    const sign = new THREE.Group();
-    sign.position.y = 3.35;
-    const coin = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.07, 24), new THREE.MeshLambertMaterial({ color: 0xffcc33, emissive: 0x664400 }));
-    coin.rotation.x = Math.PI / 2;
-    const mark = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.035, 6, 18), new THREE.MeshLambertMaterial({ color: 0xffe680, emissive: 0x664400 }));
-    mark.position.z = 0.04;
-    sign.add(coin, mark);
-    group.add(sign);
-    const display = new THREE.Group();
-    display.position.set(0, 1.95, 0.15);
-    group.add(display);
-    group.visible = false;
-    this.scene.add(group);
-    sv = { group, sign, display, showing: 0, shownAt: 0 };
-    this.shopViews.set(id, sv);
-    return sv;
   }
 
   /**

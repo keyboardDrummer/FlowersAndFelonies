@@ -114,6 +114,7 @@ import {
   ShackKind,
   shackEarned,
   shackFor,
+  seenByGhosts,
   shackSpec,
 } from './shacks';
 import { COINS_PER_GLASS, DRY_GRIP, GLASS_REACH, GLASS_SECONDS, Glass, STORM_LEG_MAX, STORM_LEG_MIN, STORM_RADIUS, STORM_SPEED, STRIKE_AIMED, STRIKE_EVERY_MAX, STRIKE_EVERY_MIN, STRIKE_LEAD, STRIKE_RADIUS, STRIKE_WARNING, Storm, WET_GRIP, stormPos } from './storm';
@@ -199,8 +200,6 @@ export const GHOST_SPEED = 1.5;
  * Shops sell clothes and accessories for coins. Only ghosts can see and use them:
  * dying is when you go shopping. Coins are also your score: buying anything lowers it.
  */
-export const SHOP_COUNT = 4;
-export const SHOP_RANGE = 3.5;
 
 // ---- revenge --------------------------------------------------------------------
 /**
@@ -783,12 +782,6 @@ export interface DroppedWeapon {
   until: number;
 }
 
-/** A shop stall. Only ghosts can see it; walking up to it opens its inventory. */
-export interface Shop {
-  id: number;
-  pos: Vec2;
-}
-
 export interface Totem {
   id: number;
   kind: TotemKind;
@@ -1007,14 +1000,12 @@ export class Sim {
   readonly totems: Totem[] = [];
   /** Keep-up fields. A post moves somewhere else when its balls run out. */
   readonly fields: BallField[] = [];
-  /** Shop stalls, seen only by ghosts. They stay where they are. */
-  readonly shops: Shop[] = [];
   /** Weapons lying on the ground. */
   readonly dropped: DroppedWeapon[] = [];
   /** Glass left by lightning, until it crumbles or someone walks over it. */
   readonly glass: Glass[] = [];
   private nextGlassId = 1;
-  /** The shacks players built, seen only by the living. They stand until someone brings them down. */
+  /** The shacks players built, seen only by the living (but markets by ghosts too). They stand until someone brings them down. */
   readonly shacks: Shack[] = [];
   private nextShackId = 1;
   private readonly shackRng: Rng;
@@ -1051,7 +1042,7 @@ export class Sim {
   constructor(
     readonly world: World,
     seed = 1,
-    opts: { blooms?: number; mushrooms?: number; shootSpots?: number; ballFields?: number; heistSpots?: number; totems?: Partial<Record<TotemKind, number>>; shops?: number; storms?: number } = {},
+    opts: { blooms?: number; mushrooms?: number; shootSpots?: number; ballFields?: number; heistSpots?: number; totems?: Partial<Record<TotemKind, number>>; storms?: number } = {},
   ) {
     this.rng = new Rng(seed);
     const zone = world.zone;
@@ -1076,21 +1067,6 @@ export class Sim {
         const near = kind === 'revive' ? undefined : world.spawnPoint;
         this.totems.push({ id: this.nextTotemId++, kind, pos: this.findTotemSpot(near), readyAt: 0, charges: 1 });
       }
-    }
-    // Shops spread over the map: of a few candidate spots, the one furthest from the other shops.
-    const shops = opts.shops ?? SHOP_COUNT;
-    for (let i = 0; i < shops; i++) {
-      let best: Vec2 | null = null;
-      let bestGap = -1;
-      for (let k = 0; k < 12; k++) {
-        const c = this.findTotemSpot();
-        const gap = Math.min(Infinity, ...this.shops.map((s) => dist(s.pos, c)));
-        if (gap > bestGap) {
-          bestGap = gap;
-          best = c;
-        }
-      }
-      this.shops.push({ id: i + 1, pos: best! });
     }
     // Judge totems, for ghosts to swear revenge at, anywhere on the map. Their own random numbers too.
     const judgeRng = new Rng(seed * 15485863 + 47);
@@ -1337,10 +1313,10 @@ export class Sim {
     return true;
   }
 
-  /** The shop a ghost stands at, if any. The living cannot see the shops. */
-  shopAt(p: Player): Shop | undefined {
-    if (!p.ghost) return undefined;
-    return this.shops.find((s) => dist(p.pos, s.pos) <= SHOP_RANGE);
+  /** The market (the shack with clothes and songs) a player stands at, if any: living or a ghost. */
+  shopAt(p: Player): Shack | undefined {
+    const s = this.shackAt(p);
+    return s?.kind === 'fun' ? s : undefined;
   }
 
   /** What an item costs this player now: dearer with every item they already own. */
@@ -1354,11 +1330,15 @@ export class Sim {
     return !!this.shopAt(p) && !p.owned.includes(id) && p.coins >= this.priceFor(p, id);
   }
 
-  /** The nearest shack a living player stands at, if any. Ghosts cannot see the shacks; riders must get off first. */
+  /**
+   * The nearest shack a player stands at, if any. Ghosts see only the markets (see seenByGhosts); riders must get
+   * off first.
+   */
   shackAt(p: Player): Shack | undefined {
-    if (p.ghost || p.ride) return undefined;
+    if (p.ride) return undefined;
     let best: Shack | undefined;
     for (const s of this.shacks) {
+      if (p.ghost && !seenByGhosts(s.kind)) continue;
       const d = dist(p.pos, s.pos);
       if (d <= SHACK_RANGE && (!best || d < dist(p.pos, best.pos))) best = s;
     }
@@ -2043,12 +2023,11 @@ export class Sim {
     p.coins -= cost;
     p.owned.push(id);
     const c = cosmetic(id);
-    if (c) {
-      p.outfit = { ...p.outfit, [c.slot]: id };
-      this.log('buy', `${p.name} bought ${withArticle(c)}`, 'good', [p.id], p.pos);
-    } else {
-      this.log('buy', `${p.name} bought the song ${track(id)!.name}`, 'good', [p.id], p.pos);
-    }
+    if (c) p.outfit = { ...p.outfit, [c.slot]: id };
+    const what = c ? withArticle(c) : `the song ${track(id)!.name}`;
+    const owner = this.payBuilder(p, cost);
+    const share = owner ? ` (+${owner.share} for ${owner.player.name})` : '';
+    this.log('buy', `${p.name} bought ${what}${share}`, 'good', owner ? [p.id, owner.player.id] : [p.id], p.pos);
   }
 
   /**
@@ -2101,15 +2080,19 @@ export class Sim {
    * for what they buy themselves: that would give back part of their own price.)
    */
   private sold(p: Player, price: number, what: string) {
-    const shack = this.shackAt(p)!;
-    const owner = shack.owner === p.id ? undefined : this.player(shack.owner);
-    let share = 0;
-    if (owner) {
-      share = shackEarned(shack.sales + price) - shackEarned(shack.sales);
-      shack.sales += price;
-      owner.coins += share;
-    }
-    this.log('arm', `${p.name} bought ${what}${owner && share ? ` (+${share} for ${owner.name})` : ''}`, 'info', owner && share ? [p.id, owner.id] : [p.id], p.pos);
+    const owner = this.payBuilder(p, price);
+    this.log('arm', `${p.name} bought ${what}${owner ? ` (+${owner.share} for ${owner.player.name})` : ''}`, 'info', owner ? [p.id, owner.player.id] : [p.id], p.pos);
+  }
+
+  /** Pays the builder of the shack p stands at their share of what p spent there. Returns who got how much, if anyone got anything. */
+  private payBuilder(p: Player, price: number): { player: Player; share: number } | undefined {
+    const shack = this.shackAt(p);
+    const owner = !shack || shack.owner === p.id ? undefined : this.player(shack.owner);
+    if (!shack || !owner) return undefined;
+    const share = shackEarned(shack.sales + price) - shackEarned(shack.sales);
+    shack.sales += price;
+    owner.coins += share;
+    return share ? { player: owner, share } : undefined;
   }
 
   // ---- shacks ------------------------------------------------------------------
@@ -2376,7 +2359,7 @@ export class Sim {
       if ([...this.fields, ...this.heists].some((h) => dist(c, h.arena.center) < h.arena.radius + 6)) continue;
       if (this.ranges.some((r) => dist(c, r.arena.center) < r.arena.radius * 0.6)) continue;
       if (!relax && this.totems.some((t) => dist(c, t.pos) < 25)) continue;
-      if (!relax && [...this.shops, ...this.shacks].some((s) => dist(c, s.pos) < 12)) continue;
+      if (!relax && this.shacks.some((s) => dist(c, s.pos) < 12)) continue;
       return c;
     }
     return w.findLand(this.rng, w.spawnPoint, 6, 20);
@@ -4157,7 +4140,7 @@ export class Sim {
       if (this.heists.some((h) => h !== self && dist(h.arena.center, a.center) < h.arena.radius + a.radius + 15)) continue;
       if (this.fields.some((h) => dist(h.arena.center, a.center) < h.arena.radius + a.radius)) continue;
       if (this.ranges.some((r) => dist(r.arena.center, a.center) < (r.arena.radius + a.radius) * 0.65)) continue;
-      if ([...this.totems, ...this.shops, ...this.shacks].some((t) => dist(t.pos, a.center) < 8)) continue;
+      if ([...this.totems, ...this.shacks].some((t) => dist(t.pos, a.center) < 8)) continue;
       // E at a quest totem would take its quest instead of hiding loot: none inside, if that can be had.
       if (attempt < 100 && this.totems.some((t) => !ghostOnly(t.kind) && dist(t.pos, a.center) < a.radius + 3)) continue;
       this.nextArenaId++;

@@ -11,8 +11,8 @@ const DT = 1 / 30;
 
 function ghostAtShop(coins: number) {
   const sim = new Sim(world, 3);
-  const shop = sim.shops[0];
-  const p = sim.addPlayer({ name: 'A', color: 0, skills: build, pos: { ...shop.pos, x: shop.pos.x + 1 }, wardrobe: { coins, owned: [], outfit: {} } });
+  const shop = sim.placeShack('fun', sim.findTotemSpot(), 0);
+  const p = sim.addPlayer({ name: 'A', color: 0, skills: build, pos: { ...shop.pos, x: shop.pos.x + 2 }, wardrobe: { coins, owned: [], outfit: {} } });
   p.ghost = true;
   const buy = (id: string) => {
     p.input = { ...emptyInput(), buy: id };
@@ -36,7 +36,7 @@ describe('songs for the radio', () => {
     expect(p.coins).toBe(1000);
   });
 
-  it('a ghost at a shop buys a song like clothes, and it joins the radio', () => {
+  it('a ghost at a market buys a song like clothes, and it joins the radio', () => {
     const { sim, p, buy } = ghostAtShop(1000);
     const waltz = track('moonlit-waltz')!;
     expect(sim.priceFor(p, waltz.id)).toBe(price(waltz, 0));
@@ -51,12 +51,12 @@ describe('songs for the radio', () => {
     expect(p.owned).toEqual([waltz.id]);
   });
 
-  it('songs need enough coins and a shop', () => {
+  it('songs need enough coins and a market', () => {
     const { sim, p, buy } = ghostAtShop(10);
     buy('ghost-choir');
     expect(p.owned).toEqual([]);
     p.coins = 10000;
-    p.ghost = false;
+    p.pos = { ...p.pos, x: p.pos.x + 10 };
     buy('ghost-choir');
     expect(p.owned).toEqual([]);
     expect(sim.shopAt(p)).toBeUndefined();

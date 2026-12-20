@@ -35,8 +35,6 @@ import {
   SWORD_RANGE,
   Sim,
   TOTEM_RANGE,
-  SHOP_RANGE,
-  Shop,
   Totem,
   TotemKind,
   TotemMemory,
@@ -124,8 +122,11 @@ const DROP_SIGHT = 30;
 const BUILD_RESERVE = 1.5;
 const BUILD_EVERY = 60;
 const BUILD_SPREAD = 60;
-/** Bots build until there is one shack of a kind for this many players. (They wear runner boots, but build a cobbler for others.) */
-const PLAYERS_PER_SHACK: Record<ShackKind, number> = { melee: 14, ranged: 14, boots: 40 };
+/**
+ * Bots build until there is one shack of a kind for this many players. (They wear runner boots, but build a cobbler for others.)
+ * Markets only where the zone lets bots build them (see Zone.botShacks).
+ */
+const PLAYERS_PER_SHACK: Record<ShackKind, number> = { melee: 14, ranged: 14, boots: 40, fun: 40 };
 /** A devil goes for a shack this close, unless someone to kill is at least this close. */
 const WRECK_RANGE = 60;
 const WRECK_IGNORE = 10;
@@ -375,7 +376,7 @@ export class BotBrain {
   onRevived: (trips: number) => void = () => {};
   /** Whether this ghost has been shopping already (or decided not to), until it is alive again. */
   private shopped = false;
-  private shopTarget: { shop: Shop; item: string; until: number } | null = null;
+  private shopTarget: { shop: Shack; item: string; until: number } | null = null;
   /** Whether it wants a weapon from a shack: one roll per life and per weapon carried. */
   private armRoll: { key: string; wants: boolean } | null = null;
   /** A weapon on the ground it goes to pick up, and those it gave up on. */
@@ -1316,7 +1317,7 @@ export class BotBrain {
     if (this.shopped) return false;
     if (!this.shopTarget) {
       this.shopped = true; // decide once per death
-      const shop = sim.shops.reduce<Shop | undefined>((a, s) => (!a || dist(p.pos, s.pos) < dist(p.pos, a.pos) ? s : a), undefined);
+      const shop = sim.shacks.filter((s) => s.kind === 'fun').reduce<Shack | undefined>((a, s) => (!a || dist(p.pos, s.pos) < dist(p.pos, a.pos) ? s : a), undefined);
       if (!shop) return false;
       const revive = [...this.totems.known.values()].filter((t) => t.kind === 'revive');
       const toTotem = (from: Vec2) => Math.min(Infinity, ...revive.map((t) => dist(from, t.pos)));
@@ -1329,12 +1330,13 @@ export class BotBrain {
       this.shopped = false;
     }
     const { shop, item } = this.shopTarget;
-    if (p.owned.includes(item) || sim.priceFor(p, item) > p.coins || sim.time > this.shopTarget.until) {
+    // (The market may have come down on the way.)
+    if (p.owned.includes(item) || sim.priceFor(p, item) > p.coins || sim.time > this.shopTarget.until || !sim.shacks.includes(shop)) {
       this.shopTarget = null;
       this.shopped = true;
       return false;
     }
-    if (dist(p.pos, shop.pos) > SHOP_RANGE - 0.8) this.moveTo(input, shop.pos, false);
+    if (dist(p.pos, shop.pos) > SHACK_RANGE - 0.8) this.moveTo(input, shop.pos, false);
     else input.buy = item;
     return true;
   }
