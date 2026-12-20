@@ -13,7 +13,7 @@ The AI players (bots) in the prototype play by exactly the same rules as a human
 - **Thinking rate.** A bot looks around and reconsiders about 5 times a second. It steers every frame. Thinking is spread out, so 100 bots never all plan in the same frame.
 - **Imperfect.** Bots misjudge where a ball lands, aim with a small random error, and get one dice roll per incoming attack to raise a shield in time.
 
-One director runs every bot. Twice a second it counts how many players are at or heading for each place, so bots can avoid crowds.
+One director runs every bot. Twice a second it counts how many players are at or heading for each place, and a bot that picks a new place is counted at once, so bots choosing at the same moment do not all flock to one spot. A game is full at 8 players for a heist, 6 for a keep-up field and 5 for a pigeon shoot: a bot not already in it looks for something else. Before that, each robber over six at a heist and each player over five at a keep-up field counts as 25 m of extra walking.
 
 ## Choosing what to do
 
@@ -28,14 +28,15 @@ A bot checks these in order and does the first that applies (about 5 times a sec
 5. **Holding a catapult?** Pigeon shooter: picks a pigeon, finds a clear shot, aims ahead of it.
 6. **Otherwise: choose the cheapest goal** of flower hunt, pigeon shoot, keep-up field, or devil or angel totem.
    - cost = (distance + 5 m) ÷ how much its role likes it
-   - × more for every player already there or on the way
+   - × more for every player already there or on the way (not for flowers: a picked one is replaced at once)
    - × a random whim between 0.55 and 1.8
 
    It keeps the chosen goal until that is done or gone, for at most 60 s.
 
-The cost makes a bot go for what earns Prestige closest by. Its role makes favourite activities count as closer (see Roles and personality). Each other player at or heading for a place makes it costlier, so bots spread out: +30% each at a hunt or shoot, +100% each at a totem, because only one player gets a totem's quest. The random whim also keeps them from all flocking to the same place. A few adjustments apply on top:
+The cost makes a bot go for what earns Prestige closest by. Its role makes favourite activities count as closer (see Roles and personality). Each other player at or heading for a place makes it costlier, so bots spread out: +30% each at a shoot, +100% each at a totem, because only one player gets a totem's quest. The random whim also keeps them from all flocking to the same place. A few adjustments apply on top:
 
-- A hunt or shoot with 3 or fewer flowers or pigeons left costs double.
+- Flowers count from where it last saw them, or someone picking them. Without such a clue, going to look for them counts as a 55 m walk. A bloom never runs out, so a bot gets its fill: every second of picking adds 0.7 m (up to 80 m), which wears off while it does something else.
+- A shoot with 3 or fewer pigeons left costs double.
 - An empty keep-up field costs triple, because the game needs company.
 - An angel totem is less attractive while nobody is armed.
 - The bot's current goal gets a discount (0.4 to 0.8), so it does not switch on a whim.
@@ -72,11 +73,11 @@ The first six bots are hand-made characters. The rest are generated, cycling bui
 
 ### Flower hunt
 
-A bot heading for a free hunt spot walks to the flower totem in its middle and starts the hunt. It joins a running hunt the same way, including one a human started.
+Bots do not know where the blooms are either. A bot remembers for 40 s where it last saw flowers, or saw someone pick within 40 m, and heads there.
 
 1. **Pick a flower.** Of the flowers it knows, it takes the nearest one. A flower someone else is already picking counts as 30 m further away, and one with another player standing within 3 m counts 8 m further. Its current target gets a 2 m bonus, so it does not dither between two flowers.
 2. **Walk, then pick.** It sprints when far away, but walks the last 7 m so it does not trample anything. A careless bot only slows down at 2.5 m. In range, it holds E to pick.
-3. **Search when it knows no flower.** It uses the Sixth sense (Q) if the bar is full enough, and otherwise explores. The hunt area is cut into 6 m cells. A cell counts as explored once the bot has been within 60% of its Sight range. It walks to the nearest unexplored cell, with a little randomness, and starts over once all cells are explored.
+3. **Search when it knows no flower.** It walks to random spots around its clue, and uses the Sixth sense (Q) if the bar is full enough. Without a clue it wanders across the map, 35 to 75 m at a time, and senses only when the bar is nearly full.
 
 ### Pigeon shoot
 
@@ -104,14 +105,14 @@ A devil totem's quest gives a sword or a bow for hunting players. An angel totem
 
 ### Finding totems
 
-A bot only goes for a totem it has found. When it knows no totem it would like, it casts the finding spell (T): a fighter looks for a devil totem, a guardian for an angel totem once someone is armed, and a builder for any totem, half of the time. It does not cast the spell during a flower hunt, because there the Sixth sense is for flowers.
+A bot only goes for a totem it has found. When it knows no totem it would like, it casts the finding spell (T): a fighter looks for a devil totem, a guardian for an angel totem once someone is armed, and a builder for any totem, half of the time. It does not cast the spell among flowers, because there the Sixth sense is for flowers.
 
 ### Devil bots: hunting players
 
 1. **Choose a victim.** It scores every player it can see, or saw or heard recently, by distance. A lost trail counts 8 m further, plus 1.5 m for every second since. A shield holder counts 25 m further (they can disarm), a just-revived player 30 m further, and players over 80 m away are ignored. Its current victim gets a 6 m bonus.
 2. **Sword.** It runs in and swings in range. It never swings at a raised shield facing it: it backs off and waits for the shield to drop.
 3. **Bow.** It keeps a 7 to 20 m distance with a clear line, steps sideways while drawing, and leads the target by its speed. It holds fire against a raised shield.
-4. **Nobody around.** It gathers flowers at the best hunt spot, where players will come.
+4. **Nobody around.** It gathers flowers, where players will come.
 
 ### Searching for a sneaker
 
@@ -138,7 +139,7 @@ Anyone holding a shield also defends automatically. For each sword swing aimed a
 
 A duel starts with a ritual instead of a totem: the player keeps still for 3 seconds and is then matched with anyone else looking for a duel. Both fight with the weapon they carry (a sword is lent to one who has none) for 10 minutes, and the winner takes 150 Prestige from the loser.
 
-- **Calling for a duel.** Each time a free bot picks a new goal, it may also call for a duel: fighters 10% of the time, guardians 4%, builders 2%. It never calls while on a quest, as a ghost, or in the middle of a flower hunt.
+- **Calling for a duel.** Each time a free bot picks a new goal, it may also call for a duel: fighters 10% of the time, guardians 4%, builders 2%. It never calls while on a quest, as a ghost, or while picking flowers.
 - **Answering.** While someone has an open call (not friends-only), a free bot answers now and then. Per second that is about 7% for a fighter, 3% for a guardian and 1.5% for a builder.
 - **Keeping still.** During a ritual the bot stands still and does nothing else. If it spots someone armed nearby, it breaks the ritual off and carries on as usual.
 - **Fighting.** In a duel only the opponent counts. A bot fights them like a devil, with whatever it holds, when they are within 60 m and in sight. Otherwise it walks to where it last saw or sensed them, for up to 25 seconds. When that trail is cold, it keeps still for the compass ritual to sense them again, or gathers flowers until its Sixth sense allows the ritual.

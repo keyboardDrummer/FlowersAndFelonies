@@ -89,7 +89,7 @@ describe('state sync', () => {
   });
 
   it('sends a result for a game that ends after a later-started one', () => {
-    const r = (gameId: number) => ({ gameId, sport: 'flowers' });
+    const r = (gameId: number) => ({ gameId, sport: 'pigeons' });
     const mirror: WireState = {};
     let prev: WireState = {};
     for (const cur of [{ results: [] }, { results: [r(3)] }, { results: [r(3), r(1)] }] as WireState[]) {

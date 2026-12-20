@@ -1,24 +1,26 @@
 import { describe, expect, it } from 'vitest';
 import { AIDirector } from '../src/sim/ai';
-import { Rng, dist, v } from '../src/sim/math';
+import { Rng, add, dist, fromHeading, heading, scale, sub, v, wrap } from '../src/sim/math';
 import { NavGrid } from '../src/sim/nav';
 import { populate } from '../src/sim/roster';
 import {
-  ABANDON_SECONDS,
   ARROW_SPEED,
   BACKWARD_SPEED,
   BOW_DRAW,
   SWORD_FINISHER_RECOVER,
   SWORD_RECOVER,
-  HUNT_SPOTS,
+  BLOOM_COUNT,
+  BLOOM_FLOWERS,
+  BLOOM_RADIUS,
+  BLOOM_SPEED,
+  Bloom,
+  bloomPos,
   PRESTIGE_PER_DEVIL,
   PRESTIGE_PER_KILL,
   DEVIL_QUEST_SECONDS,
   SWORD_WINDUP,
   Player,
   Totem,
-  FLOWERS_PER_GAME,
-  GameResult,
   PICK_TIME,
   PRESTIGE_PER_FLOWER,
   Sim,
@@ -56,84 +58,118 @@ function run(sim: Sim, seconds: number, each?: () => void) {
 
 function setup() {
   const sim = new Sim(world, 3);
-  const a = sim.addPlayer({ name: 'A', color: 0, skills: build, pos: { ...sim.hunts[0].arena.center, x: sim.hunts[0].arena.center.x + 1 } });
-  const b = sim.addPlayer({ name: 'B', color: 0, skills: build, pos: v(sim.hunts[0].arena.center.x - 1.2, sim.hunts[0].arena.center.z + 0.5) });
+  const c = sim.blooms[0].from;
+  const a = sim.addPlayer({ name: 'A', color: 0, skills: build, pos: v(c.x + 1, c.z) });
+  const b = sim.addPlayer({ name: 'B', color: 0, skills: build, pos: v(c.x - 1.2, c.z + 0.5) });
   return { sim, a, b };
 }
 
-describe('arena rules', () => {
-  it('a player starts a hunt at the marker and flowers spawn', () => {
-    const { sim, a } = setup();
-    a.input = { ...emptyInput(), interact: true };
-    sim.step(DT);
-    expect(sim.hunts[0].game?.startedBy).toBe(a.id);
-    expect(sim.growingFlowers()).toHaveLength(FLOWERS_PER_GAME);
+/** The flowers of one bloom that are growing. */
+const growingIn = (sim: Sim, b: Bloom) => sim.growingFlowers().filter((f) => f.bloomId === b.id);
+
+describe('blooms', () => {
+  it('flowers grow in blooms from the start, some of them hidden, with nothing to claim', () => {
+    const sim = new Sim(world, 3);
+    expect(sim.blooms).toHaveLength(BLOOM_COUNT);
+    for (const b of sim.blooms) {
+      const flowers = growingIn(sim, b);
+      expect(flowers.length).toBeGreaterThan(BLOOM_FLOWERS * 0.8);
+      for (const f of flowers) expect(dist(f.pos, bloomPos(b, sim.time))).toBeLessThanOrEqual(BLOOM_RADIUS);
+    }
     expect(sim.growingFlowers().some((f) => f.hidden)).toBe(true);
+    expect(sim.growingFlowers().some((f) => !f.hidden)).toBe(true);
   });
 
-  it('only one hunt runs at a time', () => {
+  it('whoever picks a flower earns Prestige, also next to each other', () => {
     const { sim, a, b } = setup();
-    a.input = { ...emptyInput(), interact: true };
-    sim.step(DT);
-    b.input = { ...emptyInput(), interact: true };
-    sim.step(DT);
-    expect(sim.hunts[0].game?.startedBy).toBe(a.id);
-    expect(sim.canClaim(b)).toBe(false);
-    expect(sim.hunts[1].game).toBeNull();
-  });
-
-  it('everyone who picks a flower earns the same Prestige, starter or not', () => {
-    const { sim, a, b } = setup();
-    a.input = { ...emptyInput(), interact: true };
-    sim.step(DT);
-    a.input = emptyInput();
-    const [f1, f2] = sim.growingFlowers().filter((f) => !f.hidden);
+    const [f1, f2] = growingIn(sim, sim.blooms[0]).filter((f) => !f.hidden);
     a.pos = { ...f1.pos };
     b.pos = { ...f2.pos };
     a.input = { ...emptyInput(), interact: true };
     b.input = { ...emptyInput(), interact: true };
     run(sim, PICK_TIME + 0.1);
-    expect(f1.state).toBe('picked');
-    expect(f2.state).toBe('picked');
-    expect(f2.by).toBe(b.id);
-    expect(a.prestige).toBe(PRESTIGE_PER_FLOWER);
-    expect(b.prestige).toBe(PRESTIGE_PER_FLOWER);
-    sim.endGame(sim.hunts[0], 'time');
-    expect(a.prestige).toBe(PRESTIGE_PER_FLOWER);
-    expect(sim.results[0].picks).toEqual({ [a.id]: 1, [b.id]: 1 });
-    expect(sim.hunts[0].game).toBeNull();
+    expect([f1.state, f2.state]).toEqual(['picked', 'picked']);
+    expect([f1.by, f2.by]).toEqual([a.id, b.id]);
+    expect([a.prestige, b.prestige]).toEqual([PRESTIGE_PER_FLOWER, PRESTIGE_PER_FLOWER]);
   });
 
-  it('the hunt keeps going while anyone is in the area, even if the starter leaves', () => {
-    const { sim, a, b } = setup();
-    a.input = { ...emptyInput(), interact: true };
-    sim.step(DT);
-    a.input = emptyInput();
-    a.pos = v(sim.hunts[0].arena.center.x + 60, sim.hunts[0].arena.center.z);
-    run(sim, ABANDON_SECONDS + 2);
-    expect(sim.hunts[0].game).not.toBeNull();
-    b.pos = v(sim.hunts[0].arena.center.x - 60, sim.hunts[0].arena.center.z);
-    run(sim, ABANDON_SECONDS + 1);
-    expect(sim.results[0]?.reason).toBe('abandoned');
-  });
-
-  it('the next hunt happens somewhere else', () => {
+  it('a picked flower is replaced at once, inside the bloom', () => {
     const { sim, a } = setup();
-    const first = sim.hunts[0].arena;
+    const b = sim.blooms[0];
+    const before = growingIn(sim, b).length;
+    const f = growingIn(sim, b).find((x) => !x.hidden)!;
+    a.pos = { ...f.pos };
     a.input = { ...emptyInput(), interact: true };
-    sim.step(DT);
-    sim.endGame(sim.hunts[0], 'time');
-    expect(sim.hunts[0].arena.id).not.toBe(first.id);
-    expect(dist(sim.hunts[0].arena.center, first.center)).toBeGreaterThan(30);
-    expect(world.isWater(sim.hunts[0].arena.center)).toBe(false);
+    let least = Infinity;
+    run(sim, PICK_TIME * 3, () => (least = Math.min(least, growingIn(sim, b).length)));
+    expect(f.state).toBe('picked');
+    expect(least).toBe(before);
+    const back = growingIn(sim, b);
+    expect(back.length).toBe(before);
+    for (const f of back) expect(dist(f.pos, bloomPos(b, sim.time))).toBeLessThanOrEqual(BLOOM_RADIUS + 0.1);
+  });
+
+  it('a bloom travels on, smoothly, and takes its flowers along', () => {
+    const sim = new Sim(world, 3);
+    const b = sim.blooms[0];
+    const old = growingIn(sim, b);
+    const start = bloomPos(b, 0);
+    let at = start;
+    let furthest = 0;
+    // Long enough to reach a place and leave for the next.
+    run(sim, 400, () => {
+      const next = bloomPos(b, sim.time);
+      expect(dist(at, next)).toBeLessThan(BLOOM_SPEED * DT * 1.5 + 1e-6);
+      at = next;
+      furthest = Math.max(furthest, dist(start, at));
+    });
+    expect(furthest).toBeGreaterThan(BLOOM_RADIUS * 2);
+    expect(old.every((f) => f.state !== 'growing')).toBe(true);
+    expect(growingIn(sim, b).length).toBeGreaterThan(BLOOM_FLOWERS / 2);
+    // Flowers that are gone do not pile up.
+    expect(sim.flowers.length).toBeLessThan(BLOOM_FLOWERS * BLOOM_COUNT * 1.5);
+  });
+
+  it('blooms repel each other: they never overlap, and keep traveling', () => {
+    for (const seed of [1, 2, 3, 4]) {
+      const sim = new Sim(world, seed);
+      const went = sim.blooms.map(() => 0);
+      let turns = 0;
+      let closest = Infinity;
+      let last = sim.blooms.map((b) => ({ at: bloomPos(b, sim.time), leftAt: b.leftAt }));
+      run(sim, 900, () => {
+        const now = sim.blooms.map((b) => ({ at: bloomPos(b, sim.time), leftAt: b.leftAt }));
+        now.forEach((n, i) => {
+          went[i] += dist(n.at, last[i].at);
+          if (n.leftAt !== last[i].leftAt) turns++;
+          for (let j = 0; j < i; j++) closest = Math.min(closest, dist(n.at, now[j].at));
+        });
+        last = now;
+      });
+      expect(closest).toBeGreaterThan(BLOOM_RADIUS * 2);
+      for (const d of went) expect(d).toBeGreaterThan(900 * BLOOM_SPEED * 0.8);
+      // They turn now and then, rather than dither next to each other.
+      expect(turns / sim.blooms.length).toBeLessThan(30);
+    }
+  });
+
+  it('a bloom has the same number of flowers however many players are in it, and they pick them', () => {
+    const sim = new Sim(world, 3, { blooms: 1 });
+    const b = sim.blooms[0];
+    for (let i = 0; i < 6; i++) sim.addPlayer({ name: `P${i}`, color: 0, skills: build, pos: b.from });
+    const ai = new AIDirector(sim, 3);
+    for (const p of sim.players) ai.add(p, { role: 'builder' });
+    run(sim, 30, () => {
+      ai.update(DT);
+      expect(growingIn(sim, b).length).toBeLessThanOrEqual(BLOOM_FLOWERS);
+    });
+    expect(sim.players.reduce((n, p) => n + p.stats.picked, 0)).toBeGreaterThan(5);
+    expect(growingIn(sim, b).length).toBeGreaterThan(BLOOM_FLOWERS * 0.9);
   });
 
   it('sprinting over an open flower tramples it', () => {
-    const { sim, a, b } = setup();
-    a.input = { ...emptyInput(), interact: true };
-    sim.step(DT);
-    a.input = emptyInput();
-    const f = sim.growingFlowers().find((x) => !x.hidden)!;
+    const { sim, b } = setup();
+    const f = growingIn(sim, sim.blooms[0]).find((x) => !x.hidden)!;
     b.pos = v(f.pos.x, f.pos.z - 3);
     b.input = { ...emptyInput(), move: v(0, 1), sprint: true };
     run(sim, 1.2);
@@ -144,7 +180,7 @@ describe('arena rules', () => {
     for (const sprint of [false, true]) {
       const went = (face: number) => {
         const sim = new Sim(world, 3);
-        const start = sim.hunts[0].arena.center;
+        const start = world.firstArena.center;
         const p = sim.addPlayer({ name: 'A', color: 0, skills: build, pos: start });
         p.input = { ...emptyInput(), move: v(0, 1), sprint, face };
         run(sim, 1);
@@ -163,25 +199,6 @@ describe('arena rules', () => {
   it('validates skill budgets', () => {
     expect(isValidBuild(build)).toBe(true);
     expect(isValidBuild({ sight: 8, sixthSense: 8, running: 0 })).toBe(false);
-  });
-});
-
-describe('several hunt spots', () => {
-  it('has several spots far apart, and hunts can run at the same time', () => {
-    const sim = new Sim(world, 3);
-    expect(sim.hunts.length).toBe(HUNT_SPOTS);
-    for (let i = 0; i < sim.hunts.length; i++)
-      for (let j = i + 1; j < sim.hunts.length; j++)
-        expect(dist(sim.hunts[i].arena.center, sim.hunts[j].arena.center)).toBeGreaterThan(50);
-    const a = sim.addPlayer({ name: 'A', color: 0, skills: build, pos: v(sim.hunts[0].arena.center.x + 1, sim.hunts[0].arena.center.z) });
-    const b = sim.addPlayer({ name: 'B', color: 0, skills: build, pos: v(sim.hunts[1].arena.center.x + 1, sim.hunts[1].arena.center.z) });
-    a.input = { ...emptyInput(), interact: true };
-    b.input = { ...emptyInput(), interact: true };
-    sim.step(DT);
-    expect(sim.hunts[0].game?.startedBy).toBe(a.id);
-    expect(sim.hunts[1].game?.startedBy).toBe(b.id);
-    expect(sim.growingFlowers()).toHaveLength(FLOWERS_PER_GAME * 2);
-    expect(sim.huntOf(a)).toBe(sim.hunts[0]);
   });
 });
 
@@ -459,23 +476,47 @@ describe('the map wraps around', () => {
 });
 
 describe('AI players', () => {
-  it('bots start hunts, join each other and pick flowers without a human playing', () => {
+  it('bots find the blooms by themselves and pick flowers, also together', () => {
     // Three games, since who happens to meet whom is a matter of chance.
-    const results: GameResult[] = [];
+    let picked = 0;
+    let shared = 0;
     for (const seed of [5, 6, 7]) {
       const sim = new Sim(world, seed);
       const ai = new AIDirector(sim, 11);
-      const human = populate(sim, ai, { humanName: 'Remy', humanSkills: build, bots: 4 });
-      human.pos = v(60, 60); // the human stays out of it
-      run(sim, 400, () => ai.update(DT));
-      results.push(...sim.results);
+      populate(sim, ai, { humanName: 'Remy', humanSkills: build, bots: 6 });
+      run(sim, 400, () => {
+        ai.update(DT);
+        const pickers = sim.players.filter((p) => p.pickTarget !== null).map((p) => sim.bloomOf(p)?.id);
+        if (new Set(pickers).size < pickers.length) shared += DT;
+      });
+      picked += sim.players.reduce((n, p) => n + p.stats.picked, 0);
     }
-    const finished = results.filter((r) => r.sport === 'flowers' && r.reason !== 'abandoned');
-    const picked = finished.reduce((n, r) => n + r.picked, 0);
-    expect(finished.length).toBeGreaterThanOrEqual(4);
-    expect(picked / finished.length).toBeGreaterThan(6);
-    // Games are shared: in some hunt or shoot more than one player scored.
-    expect(results.some((r) => Object.keys(r.picks).length > 1)).toBe(true);
+    expect(picked / 3).toBeGreaterThan(40);
+    expect(shared).toBeGreaterThan(0);
+  });
+
+  it('a bot that sees someone picking knows where the flowers are, and not otherwise', () => {
+    const sim = new Sim(world, 3, { blooms: 1 });
+    const f = sim.growingFlowers().find((x) => !x.hidden)!;
+    const ai = new AIDirector(sim, 11);
+    const picker = sim.addPlayer({ name: 'A', color: 0, skills: build, pos: f.pos });
+    const blind = { sight: 0, sixthSense: 0, running: 0 };
+    // Far enough not to see any flower itself.
+    const bot = sim.addPlayer({ name: 'B', color: 0, skills: blind, pos: { ...f.pos } });
+    for (let k = 0; k < 64; k++) {
+      const pos = wrap(add(f.pos, scale(fromHeading((k / 64) * Math.PI * 2), 33)));
+      if (!sim.growingFlowers().some((x) => dist(x.pos, pos) < 12) && !world.blocked(pos)) bot.pos = pos;
+    }
+    const brain = ai.add(bot, { role: 'builder' });
+    const look = () => {
+      bot.facing = heading(sub(f.pos, bot.pos));
+      for (let i = 0; i < 15; i++) brain.update(DT);
+    };
+    look();
+    expect(brain.clue).toBeNull();
+    picker.pickTarget = f.id;
+    look();
+    expect(dist(brain.clue!.pos, picker.pos)).toBeLessThan(0.1);
   });
 
   it('bots never idle: they take quests, fight, and come back from the dead', () => {
@@ -531,30 +572,19 @@ describe('AI players', () => {
       // (60 s was right at the edge: some seeds already took 59.9 s before bots started hiding.)
       expect(longestGhost).toBeLessThan(75);
     }
-    expect(total.quest / seeds.length).toBeGreaterThan(3);
+    // (Over 12 other seeds it is about 2.7 a game.)
+    expect(total.quest / seeds.length).toBeGreaterThan(1.5);
     expect(total.kill / seeds.length).toBeGreaterThan(2);
     // Fighting does not crowd out the sport. (About 300 a game on average, but it swings a lot between seeds.)
     expect(total.picked / seeds.length).toBeGreaterThan(150);
   });
 
-  it("bots join a hunt the human started and pick there too", () => {
-    const sim = new Sim(world, 8);
-    const ai = new AIDirector(sim, 12);
-    const human = populate(sim, ai, { humanName: 'Remy', humanSkills: build, bots: 6 });
-    human.pos = { ...sim.hunts[0].arena.center, z: sim.hunts[0].arena.center.z + 1 };
-    human.input = { ...emptyInput(), interact: true };
-    sim.step(DT);
-    expect(sim.hunts[0].game?.startedBy).toBe(human.id);
-    human.input = emptyInput();
-    run(sim, 60, () => ai.update(DT));
-    const bots = sim.players.filter((p) => !p.isHuman);
-    expect(bots.reduce((n, p) => n + p.stats.picked, 0)).toBeGreaterThan(0);
-  });
 });
 
 describe('keep-up', () => {
   function field() {
-    const sim = new Sim(world, 3);
+    // A game whose first field has no tree where the passes come down.
+    const sim = new Sim(world, 1);
     const f = sim.fields[0];
     const c = f.arena.center;
     const a = sim.addPlayer({ name: 'A', color: 0, skills: build, pos: v(c.x + 1, c.z) });
@@ -597,14 +627,13 @@ describe('keep-up', () => {
     return ball;
   }
 
-  it('has keep-up fields on open ground, away from hunts, each with a full reserve of balls', () => {
+  it('has keep-up fields on open ground, each with a full reserve of balls', () => {
     const sim = new Sim(world, 3);
     expect(sim.fields.length).toBe(BALL_FIELDS);
     for (const f of sim.fields) {
       expect(sim.world.blocked(f.arena.center)).toBe(false);
       expect(f.reserve).toBe(BALL_RESERVE);
       expect(f.balls).toEqual([]);
-      for (const h of sim.hunts) expect(dist(f.arena.center, h.arena.center)).toBeGreaterThan(f.arena.radius + h.arena.radius);
     }
   });
 

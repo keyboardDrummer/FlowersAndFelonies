@@ -194,7 +194,7 @@ describe('sneaking', () => {
 
 describe('devils hunting sneakers', () => {
   it('a devil that loses sight of someone searches the cover nearby and finds them', () => {
-    const sim = new Sim(world, 3, { huntSpots: 1, shootSpots: 0, totems: { devil: 0, angel: 0, revive: 1 }, shops: 0 });
+    const sim = new Sim(world, 3, { blooms: 1, shootSpots: 0, totems: { devil: 0, angel: 0, revive: 1 }, shops: 0 });
     const { bush, far } = lonelyBush(sim, 9);
     const ai = new AIDirector(sim, 4);
     const prey = sim.addPlayer({ name: 'Prey', color: 0, skills: build, pos: far, isHuman: true });
@@ -228,7 +228,7 @@ describe('devils hunting sneakers', () => {
   });
 
   it('a devil gives up on someone who got away, and does not see through cover from afar', () => {
-    const sim = new Sim(world, 3, { huntSpots: 1, shootSpots: 0, totems: { devil: 0, angel: 0, revive: 1 }, shops: 0 });
+    const sim = new Sim(world, 3, { blooms: 1, shootSpots: 0, totems: { devil: 0, angel: 0, revive: 1 }, shops: 0 });
     const { far } = lonelyBush(sim, 9);
     const ai = new AIDirector(sim, 4);
     const prey = sim.addPlayer({ name: 'Prey', color: 0, skills: build, pos: far, isHuman: true });
@@ -255,7 +255,7 @@ describe('devils hunting sneakers', () => {
   });
 
   it('a cautious bot sneaks into a bush when it spots someone armed', () => {
-    const sim = new Sim(world, 3, { huntSpots: 1, shootSpots: 0, totems: { devil: 0, angel: 0, revive: 1 }, shops: 0 });
+    const sim = new Sim(world, 3, { blooms: 1, shootSpots: 0, totems: { devil: 0, angel: 0, revive: 1 }, shops: 0 });
     const { bush, far } = lonelyBush(sim, 5);
     const ai = new AIDirector(sim, 4);
     const bot = sim.addPlayer({ name: 'Bot', color: 0, skills: build, pos: far });

@@ -5,9 +5,9 @@
  * from short motifs, instruments and drum patterns. The free one is a gentle
  * pastoral loop (C, G, Am, F) with a pad, bass and a plucked melody. Every song has
  * three moods:
- * - calm: nobody is hunting
- * - hunt: a flower hunt is running, so it speeds up and drums come in
- * - urgent: the last 15 seconds of your own hunt, with hi-hats on top
+ * - calm: you are not in a game
+ * - hunt: you are among flowers or in a running game, so it speeds up and drums come in
+ * - urgent: the last 15 seconds of your game, with hi-hats on top
  */
 export type Mood = 'calm' | 'hunt' | 'urgent';
 export type Sfx =

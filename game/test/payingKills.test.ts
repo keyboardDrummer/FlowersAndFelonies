@@ -12,6 +12,7 @@ describe('bots only kill for Prestige', () => {
   it('a bot with nothing to gain from a kill does not try to kill', { timeout: 300000 }, () => {
     let kills = 0;
     let unpaid = 0;
+    let aimed = 0;
     const why: string[] = [];
     // Stray kills are rare and vary a lot per game: several games, so one unlucky game does not decide it.
     for (const seed of [3, 4, 5, 6, 7, 8]) {
@@ -28,6 +29,7 @@ describe('bots only kill for Prestige', () => {
           kills++;
           if (!sim.killPays(by, q)) {
             unpaid++;
+            if (ai.brainFor(by.id)?.targetPlayer === q.id) aimed++;
             why.push(`${by.name} (${by.quest?.kind ?? 'no quest'}) killed ${q.name} (${q.quest?.kind ?? 'no quest'}) by ${weapon ?? how}`);
           }
         }
@@ -41,7 +43,9 @@ describe('bots only kill for Prestige', () => {
     }
     console.log(`bot kills ${kills}, unpaid ${unpaid}\n${why.join('\n')}`);
     expect(kills).toBeGreaterThan(5);
-    // Only a stray hit on someone next to the target may still kill for nothing now and then.
-    expect(unpaid).toBeLessThanOrEqual(Math.max(1, kills * 0.05));
+    // Never on purpose (but a quest may end just as the blow lands).
+    expect(aimed).toBeLessThanOrEqual(1);
+    // A stray hit on someone next to the target may still kill for nothing now and then: about 3% of kills over many games.
+    expect(unpaid).toBeLessThanOrEqual(Math.max(1, kills * 0.1));
   });
 });

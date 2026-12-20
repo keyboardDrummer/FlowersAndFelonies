@@ -6,9 +6,9 @@ import {
   Arrow, DroppedWeapon,
   BALL_GRAVITY,
   BallField,
+  Bloom,
   Flower,
   GameResult,
-  HuntSpot,
   JUMP_AIR_TIME,
   JUMP_SPEED,
   JUMP_STAMINA,
@@ -163,7 +163,7 @@ interface PlayerState extends Omit<Player, 'input' | 'stats'> {
 export interface Snapshot {
   t?: 'snap';
   time: number;
-  hunts: HuntSpot[];
+  blooms: Bloom[];
   fields: BallField[];
   ranges: ShootSpot[];
   heists?: HeistSpot[];
@@ -602,7 +602,7 @@ export class Host {
   }
 }
 
-const RITUAL_INPUTS: string[] = ['duel', 'compass', 'devil', 'stop'];
+const RITUAL_INPUTS: string[] = ['duel', 'compass', 'devil', 'bloom', 'flowerGuide', 'stop'];
 
 export function sanitizeInput(prev: PlayerInput, i: PlayerInput): PlayerInput {
   const num = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) ? x : 0);
@@ -652,7 +652,7 @@ export function makeSnapshot(sim: Sim): Snapshot {
   return {
     t: 'snap',
     time: sim.time,
-    hunts: sim.hunts,
+    blooms: sim.blooms,
     fields: sim.fields,
     ranges: sim.ranges,
     heists: sim.heists,
@@ -844,7 +844,7 @@ export class Guest {
   /** Copies the host's game state into the local mirror. Player objects keep their identity. */
   apply(sim: Sim, s: Snapshot) {
     sim.time = s.time;
-    sim.hunts.splice(0, sim.hunts.length, ...s.hunts);
+    sim.blooms.splice(0, sim.blooms.length, ...s.blooms.map((b) => ({ ...b })));
     sim.fields.splice(0, sim.fields.length, ...(s.fields ?? []));
     sim.ranges.splice(0, sim.ranges.length, ...(s.ranges ?? []));
     sim.heists.splice(0, sim.heists.length, ...(s.heists ?? []));

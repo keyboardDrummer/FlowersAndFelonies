@@ -8,7 +8,7 @@ const DT = 1 / 30;
 
 describe('crouching playtest', () => {
   it('puts you among bots that sneak around a small patch, moving, keeping still and now and then standing up', () => {
-    const sim = new Sim(new World(11), 5, { huntSpots: 2, shootSpots: 0, totems: { devil: 0, angel: 0, revive: 1 }, shops: 0 });
+    const sim = new Sim(new World(11), 5, { blooms: 2, shootSpots: 0, totems: { devil: 0, angel: 0, revive: 1 }, shops: 0 });
     const test = startPlaytest('crouch', sim, { humanName: 'Me', humanSkills: { sight: 4, sixthSense: 4, running: 4 }, humanTag: null });
     const bots = sim.players.filter((p) => p !== test.me);
     expect(bots.length).toBeGreaterThan(8);

@@ -32,7 +32,7 @@ const OPEN = (() => {
 })();
 
 const newSim = () =>
-  new Sim(world, 5, { huntSpots: 0, shootSpots: 0, totems: { devil: 0, angel: 0, revive: 1, survival: 0, judge: 0 }, shops: 0 });
+  new Sim(world, 5, { blooms: 0, shootSpots: 0, totems: { devil: 0, angel: 0, revive: 1, survival: 0, judge: 0 }, shops: 0 });
 const join = (sim: Sim, name: string, at = OPEN): Player => sim.addPlayer({ name, color: 0, skills: build, pos: { ...at } });
 /** Steps the game with these inputs held; one-shot inputs are cleared by the sim after the first step. */
 function run(sim: Sim, seconds: number, inputs: [Player, Partial<PlayerInput>][] = []) {
@@ -195,7 +195,7 @@ describe('the bike', () => {
 
   it('reaches guests, and goes away there too', () => {
     const { sim, a, bike } = withBike();
-    const there = new Sim(world, 5, { huntSpots: 0, shootSpots: 0 });
+    const there = new Sim(world, 5, { blooms: 0, shootSpots: 0 });
     const guest = new Guest();
     const before = toWire({ ...makeSnapshot(sim) });
     guest.apply(there, before as never);
@@ -206,7 +206,7 @@ describe('the bike', () => {
     guest.apply(there, before as never);
     expect(there.bikes[0]).toMatchObject({ id: bike.id });
     expect(there.rider(there.bikes[0], 'driver')?.id).toBe(a.id);
-    const taken = new Sim(world, 5, { huntSpots: 0, shootSpots: 0 });
+    const taken = new Sim(world, 5, { blooms: 0, shootSpots: 0 });
     guest.apply(taken, before as never);
     taken.resumeAsHost(undefined);
     expect(taken.addBike(OPEN, 0, 1).id).toBeGreaterThan(bike.id);
@@ -228,7 +228,7 @@ describe('the bike', () => {
   });
 
   it('has a playtest where an archer hops on the back and shoots', () => {
-    const sim = new Sim(new World(11), 5, { huntSpots: 1, shootSpots: 0 });
+    const sim = new Sim(new World(11), 5, { blooms: 1, shootSpots: 0 });
     const test = startPlaytest('bike', sim, { humanName: 'Me', humanSkills: build, humanTag: null });
     const go = (s: number, i: Partial<PlayerInput> = {}) => {
       test.me.input = { ...emptyInput(), ...i };
