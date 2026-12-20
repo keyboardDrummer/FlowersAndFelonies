@@ -53,7 +53,7 @@ The type only describes the game itself, never its surroundings. Because there a
 
 # Zones
 
-The world has three zones, which go up in both competitiveness and danger: **start**, **average** and **warzone**. The start zone has no competitive games at all: new players first learn the world on their own and by working together. All numbers below are starting points to be tuned by playtesting.
+The world has three zones, which go up in both competitiveness and danger: **start**, **average** and **warzone**. The start zone has only safe games, no risky or dangerous ones: new players first learn the world without games that cost them their things or their life. All numbers below are starting points to be tuned by playtesting.
 
 ## Which games are in each zone
 
@@ -61,9 +61,9 @@ Share of the games in a zone that are of each type:
 
 | Type | Start | Average | Warzone |
 | --- | --- | --- | --- |
-| Solo safe | 50% | 15% | 5% |
-| Cooperative safe | 50% | 20% | 10% |
-| Competitive safe | 0% | 30% | 10% |
+| Solo safe | 40% | 15% | 5% |
+| Cooperative safe | 35% | 20% | 10% |
+| Competitive safe | 25% | 30% | 10% |
 | Competitive risky | 0% | 25% | 30% |
 | Competitive dangerous | 0% | 10% | 45% |
 
@@ -75,10 +75,10 @@ More risk, more reward. The multiplier applies to what a game pays per player pe
 | --- | --- | --- | --- |
 | Solo safe | ×1 | ×1.5 | ×4 |
 | Cooperative safe | ×1.25 | ×2 | ×4.5 |
-| Competitive safe | none here | ×2.25 | ×5 |
+| Competitive safe | ×1.5 | ×2.25 | ×5 |
 | Competitive risky | none here | ×3 | ×6 |
 | Competitive dangerous | none here | ×4 | ×8 |
-| **Average over all games in the zone** | **×1.1** | **×2.5** | **×6.6** |
+| **Average over all games in the zone** | **×1.2** | **×2.5** | **×6.6** |
 
 - Within a zone, pay goes up with competition and danger, so every type pays more than the one above it. The same type always pays more in a more dangerous zone.
 - A solo safe game in the warzone pays as much as a competitive dangerous game in the average zone, because playing it there is about as dangerous. These games are rare and everyone knows they pay well, so expect company.
