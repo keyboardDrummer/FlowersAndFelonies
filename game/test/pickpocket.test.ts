@@ -111,6 +111,15 @@ describe('pickpocketing', () => {
     expect(thief.coins).toBe(0);
   });
 
+  it('is not broken off by walking over a dropped weapon', () => {
+    const { sim, thief } = setup();
+    hold(sim, STEAL_SECONDS / 2, { [thief.id]: grab });
+    sim.dropped.push({ id: 1, weapon: 'sword', pos: { ...thief.pos }, until: sim.time + 60 });
+    hold(sim, STEAL_SECONDS / 2 + 0.2, { [thief.id]: grab });
+    expect(thief.coins).toBe(loot(300));
+    expect(thief.carried).toBeNull();
+  });
+
   it('cannot be done from a bike', () => {
     const { sim, thief } = setup();
     thief.ride = { bike: 1, seat: 'driver', phase: 'riding', start: 0, end: 0 };

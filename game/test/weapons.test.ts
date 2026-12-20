@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { makeSnapshot } from '../src/net';
 import { AIDirector } from '../src/sim/ai';
-import { add, v } from '../src/sim/math';
+import { add, dist, v } from '../src/sim/math';
 import { populate } from '../src/sim/roster';
 import {
   ANGEL_QUEST_SECONDS,
@@ -18,7 +18,7 @@ import {
 } from '../src/sim/sim';
 import { WALK_SPEED } from '../src/sim/skills';
 import { SHACK_RANGE, shackFor } from '../src/sim/shacks';
-import { BASH_DELAY, Weapon, weaponSpec } from '../src/sim/weapons';
+import { BASH_DELAY, DROPPED_SECONDS, Weapon, weaponSpec } from '../src/sim/weapons';
 import { World } from '../src/sim/world';
 
 const world = new World(7);
@@ -345,6 +345,94 @@ describe('the shield', () => {
     expect(b.quest?.kind).toBe('revenge');
     expect(b.item).not.toBeNull();
     expect(b.item).not.toBe('shield');
+  });
+});
+
+describe('dropped weapons', () => {
+  /** Ann cuts Bea down; returns Bea's weapon on the ground, if it survived. */
+  function fell(survival: number) {
+    const s = setup();
+    s.sim.weaponSurvival = survival;
+    face(s.a, s.b, 1.5);
+    press(s.sim, s.a, { use: true, aim: 0 });
+    wait(s.sim, 1.5);
+    expect(s.b.ghost).toBe(true);
+    return s;
+  }
+
+  it('survive a death half the time', () => {
+    const sim = new Sim(world, 5);
+    const p = sim.addPlayer({ name: 'Ann', color: 0, skills: build });
+    const n = 2000;
+    for (let i = 0; i < n; i++) {
+      p.ghost = false;
+      p.carried = p.item = 'spear';
+      sim['kill'](p, undefined, 'sword');
+    }
+    expect(sim.dropped.length / n).toBeGreaterThan(0.45);
+    expect(sim.dropped.length / n).toBeLessThan(0.55);
+  });
+
+  it('lie where their carrier fell, or break', () => {
+    expect(fell(0).sim.dropped).toEqual([]);
+    const { sim, b } = fell(1);
+    expect(sim.dropped.map((d) => d.weapon)).toEqual(['bow']);
+    expect(dist(sim.dropped[0].pos, b.pos)).toBeLessThan(1);
+    expect(b.carried).toBeNull();
+    expect(makeSnapshot(sim).dropped).toEqual(sim.dropped);
+    // A ghost cannot take it back.
+    press(sim, b, { interact: true });
+    expect(sim.dropped.length).toBe(1);
+    wait(sim, DROPPED_SECONDS);
+    expect(sim.dropped).toEqual([]);
+  });
+
+  it('are picked up with E, swapping once per press', () => {
+    const { sim, a } = fell(1);
+    a.pos = { ...sim.dropped[0].pos };
+    for (let i = 0; i < 10; i++) press(sim, a, { interact: true });
+    expect(a.carried).toBe('bow');
+    expect(a.item).toBe('bow');
+    expect(sim.dropped.map((d) => d.weapon)).toEqual(['sword']);
+    wait(sim, 0.1);
+    press(sim, a, { interact: true });
+    expect(a.item).toBe('sword');
+    a.carried = a.item = null;
+    wait(sim, 0.1);
+    press(sim, a, { interact: true });
+    expect(a.item).toBe('bow');
+    expect(sim.dropped).toEqual([]);
+  });
+
+  it('are out of reach from a bike', () => {
+    const { sim, a } = fell(1);
+    a.pos = { ...sim.dropped[0].pos };
+    expect(sim.grabbable(a)).toBeDefined();
+    a.ride = { bike: 1, seat: 'passenger', phase: 'riding', start: 0, end: 0 };
+    expect(sim.grabbable(a)).toBeUndefined();
+  });
+
+  it('never include a sword lent for a duel', () => {
+    const { sim, a } = setup();
+    sim.weaponSurvival = 1;
+    a.carried = null;
+    a.item = 'sword';
+    sim['kill'](a, undefined, 'sword');
+    expect(sim.dropped).toEqual([]);
+  });
+
+  it('are picked up by unarmed bots', () => {
+    const sim = new Sim(world, 5);
+    const ai = new AIDirector(sim, 11);
+    populate(sim, ai, { humanName: 'Remy', humanSkills: build, bots: 1 });
+    const bot = sim.players.find((p) => !p.isHuman)!;
+    bot.pos = { ...OPEN };
+    sim.dropped.push({ id: 1, weapon: 'spear', pos: add(OPEN, v(0, 12)), until: 60 });
+    for (let t = 0; t < 15 && !bot.carried; t += DT) {
+      ai.update(DT);
+      sim.step(DT);
+    }
+    expect(bot.carried).toBe('spear');
   });
 });
 

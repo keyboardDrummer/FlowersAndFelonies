@@ -619,7 +619,12 @@ export class Hud {
       prompt = `Press <kbd>E</kbd> for the angel's quest: ${ANGEL_QUEST_SECONDS / 60} minutes in which every devil you kill or disarm pays +${PRESTIGE_PER_DEVIL}${me.carried ? '' : '. <span class="warn">You have no weapon or shield</span>'}`;
     else if (nearQuestTotem && !me.ghost && me.quest) prompt = 'Finish your quest first';
     else if (me.ghost) prompt = sim.shopAt(me) && !this.shopOpen() ? 'Press <kbd>E</kbd> to open the shop' : '';
-    else if (mark && !sim.servable(me) && !sim.canClaim(me) && !sim.rangeMarker(me))
+    else if (sim.grabbable(me) && !this.shopOpen()) {
+      const name = weaponSpec(sim.grabbable(me)!.weapon)!.name.toLowerCase();
+      prompt = me.carried
+        ? `Press <kbd>E</kbd> to swap your ${weaponSpec(me.carried)!.name.toLowerCase()} for the ${name} on the ground`
+        : `Press <kbd>E</kbd> to pick up the ${name}`;
+    } else if (mark && !sim.servable(me) && !sim.canClaim(me) && !sim.rangeMarker(me))
       prompt = mark.problem
         ? `You cannot steal from ${escapeHtml(mark.victim.name)}: ${mark.problem}`
         : `Hold <kbd>E</kbd> to steal from ${escapeHtml(mark.victim.name)} · stay behind them for ${STEAL_SECONDS} s`;
@@ -1144,7 +1149,7 @@ export class Hud {
 function attackHint(sim: Sim, me: Player): string {
   if (!sim.handsFree(me)) return '<span class="warn">you cannot attack while riding: get off with <kbd>X</kbd></span>';
   const cls = weaponClass(me.item);
-  if (!cls) return '<span class="warn">no weapon: buy one at a shack</span>';
+  if (!cls) return '<span class="warn">no weapon: buy one at a shack, or pick up a dropped one</span>';
   if (cls === 'shield') return '<kbd>F</kbd>/click: raise the shield (hold to keep it up; push it into someone to take their weapon)';
   return `<kbd>F</kbd>/click: ${cls === 'bow' ? 'shoot' : 'swing'}`;
 }
