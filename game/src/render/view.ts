@@ -3,7 +3,7 @@ import { inViewCone, ViewConePass } from './viewCone';
 import { ZoneAir, ZoneLook, blendColor, blendLook, dotTexture, lookFor, lookOf } from './zoneLooks';
 import { StormViews } from './storm';
 import { CSS2DObject, CSS2DRenderer } from 'three/examples/jsm/renderers/CSS2DRenderer.js';
-import { Rng, Vec2, angleDiff, dist, heading, nearCopy, sub, wrapCoord, wrapDelta } from '../sim/math';
+import { Rng, Vec2, angleDiff, dist, heading, nearCopy, sub, wrapDX, wrapDZ, wrapX } from '../sim/math';
 import {
   ARROW_LAUNCH_HEIGHT,
   ARROW_SPEED,
@@ -617,11 +617,11 @@ export class WorldView {
     const tuftColors: number[] = [];
     const strips = w.mixed ? w.strips.map((z) => lookOf(z)) : [look];
     strips.forEach((l, k) => {
-      const count = w.mixed ? Math.round((l.tufts * w.stripWidth * w.size) / (320 * 320)) : l.tufts;
+      const count = w.mixed ? Math.round((l.tufts * w.stripWidth * w.sizeZ) / (320 * 320)) : l.tufts;
       for (let i = 0; i < count; i++) {
-        let x = rng.range(-w.halfSize, w.halfSize);
-        const z = rng.range(-w.halfSize, w.halfSize);
-        if (w.mixed) x = wrapCoord(k * w.stripWidth + x * (w.stripWidth / w.size));
+        let x = rng.range(-w.halfX, w.halfX);
+        const z = rng.range(-w.halfZ, w.halfZ);
+        if (w.mixed) x = wrapX(k * w.stripWidth + x * (w.stripWidth / w.sizeX));
         if (w.isWater({ x, z })) continue;
         const h = rng.range(0.15, 0.35);
         tufts.push(compose(x, w.terrainAt(x, z) + h / 2, z, rot(), 1, h, 1));
@@ -641,11 +641,10 @@ export class WorldView {
       s.add(air.points);
     }
 
-    const L = w.size;
     for (let i = -1; i <= 1; i++) {
       for (let j = -1; j <= 1; j++) {
         const copy = i === 0 && j === 0 ? land : land.clone();
-        copy.position.set(i * L, 0, j * L);
+        copy.position.set(i * w.sizeX, 0, j * w.sizeZ);
         s.add(copy);
       }
     }
@@ -723,11 +722,11 @@ export class WorldView {
     const rng = new Rng(44 + (strip ?? 0));
     const puffs: THREE.Matrix4[] = [];
     // Over a strip of a mixed world: as many over it as over that zone's own map, for the area.
-    if (strip !== undefined) n = Math.round((n * w.stripWidth * w.size) / (260 * 260));
+    if (strip !== undefined) n = Math.round((n * w.stripWidth * w.sizeZ) / (260 * 260));
     for (let i = 0; i < n; i++) {
-      let x = rng.range(-w.halfSize, w.halfSize);
-      if (strip !== undefined) x = wrapCoord(strip * w.stripWidth + x * ((w.stripWidth - 20) / w.size));
-      const z = rng.range(-w.halfSize, w.halfSize);
+      let x = rng.range(-w.halfX, w.halfX);
+      if (strip !== undefined) x = wrapX(strip * w.stripWidth + x * ((w.stripWidth - 20) / w.sizeX));
+      const z = rng.range(-w.halfZ, w.halfZ);
       const y = rng.range(48, 66);
       for (let k = 0; k < 4; k++) {
         const r = rng.range(4, 8);
@@ -741,8 +740,7 @@ export class WorldView {
   }
 
   private buildTerrain(w: World): THREE.Mesh {
-    const size = w.halfSize * 2;
-    const geo = new THREE.PlaneGeometry(size, size, size, size); // one vertex per meter
+    const geo = new THREE.PlaneGeometry(w.sizeX, w.sizeZ, w.sizeX, w.sizeZ); // one vertex per meter
     geo.rotateX(-Math.PI / 2);
     const pos = geo.attributes.position as THREE.BufferAttribute;
     const colors = new Float32Array(pos.count * 3);
@@ -1656,8 +1654,8 @@ export class WorldView {
     const w = sim.world;
     const me = this.viewer;
     // Crossing an edge of the map moves you to the other side: carry what lingers along.
-    const jx = me.pos.x - this.focus.x - wrapDelta(me.pos.x - this.focus.x);
-    const jz = me.pos.z - this.focus.z - wrapDelta(me.pos.z - this.focus.z);
+    const jx = me.pos.x - this.focus.x - wrapDX(me.pos.x - this.focus.x);
+    const jz = me.pos.z - this.focus.z - wrapDZ(me.pos.z - this.focus.z);
     if (jx || jz) for (const q of this.particles) q.mesh.position.add(new THREE.Vector3(jx, 0, jz));
     this.focus = { ...me.pos };
 
@@ -2069,8 +2067,8 @@ export class WorldView {
     let t = 1;
     for (const { c, r } of this.occluders) {
       // Tree crowns and boulders are stored once: use the copy nearest the player.
-      const ox = wrapDelta(c.x - target.x);
-      const oz = wrapDelta(c.z - target.z);
+      const ox = wrapDX(c.x - target.x);
+      const oz = wrapDZ(c.z - target.z);
       if (Math.abs(ox) > L + r || Math.abs(oz) > L + r) continue;
       const oc = new THREE.Vector3(-ox, target.y - c.y, -oz);
       const b = oc.dot(dir);
@@ -2161,8 +2159,8 @@ export class WorldView {
     if (len < 1e-3) return false;
     d.divideScalar(len);
     for (const { c, r } of this.occluders) {
-      const ox = wrapDelta(c.x - from.x);
-      const oz = wrapDelta(c.z - from.z);
+      const ox = wrapDX(c.x - from.x);
+      const oz = wrapDZ(c.z - from.z);
       if (Math.abs(ox) > len + r || Math.abs(oz) > len + r) continue;
       // Closest point of the segment to the sphere's centre.
       const oy = c.y - from.y;

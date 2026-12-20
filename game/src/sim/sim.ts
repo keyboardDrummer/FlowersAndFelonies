@@ -33,7 +33,8 @@ import {
   sub,
   v,
   wrap,
-  wrapDelta,
+  wrapDX,
+  wrapDZ,
 } from './math';
 import {
   SEEK_ARRIVE,
@@ -1057,7 +1058,7 @@ export class Sim {
     const strips = world.strips.map((zone, k) => ({ zone, k, region: world.mixed ? k : undefined }));
     this.pays = world.strips.map(payIn);
     this.pay = this.pays[world.stripAt(world.spawnPoint)];
-    const stripArea = world.stripWidth * world.size;
+    const stripArea = world.stripWidth * world.sizeZ;
     // The first pigeon shoot is not far from the start; the others anywhere.
     for (const { zone, region } of strips) {
       const shoots = opts.shootSpots ?? zone.games.shootSpots ?? SHOOT_SPOTS;
@@ -3874,14 +3875,14 @@ export class Sim {
   private shotNearPigeons(a: Arrow): boolean {
     for (const pg of this.pigeons) {
       if (pg.state !== 'perched' && pg.state !== 'flying') continue;
-      if (Math.abs(wrapDelta(pg.pos.x - a.pos.x)) > STARTLE_SHOT || Math.abs(wrapDelta(pg.pos.z - a.pos.z)) > STARTLE_SHOT) continue;
+      if (Math.abs(wrapDX(pg.pos.x - a.pos.x)) > STARTLE_SHOT || Math.abs(wrapDZ(pg.pos.z - a.pos.z)) > STARTLE_SHOT) continue;
       const d = Math.hypot(dist(pg.pos, a.pos), pg.y - a.y);
       if (d <= PIGEON_HIT_RADIUS) {
         this.hitPigeon(pg, this.player(a.owner));
         return true;
       }
       // A near miss startles it once the shot has gone past (not on its way in).
-      const passed = wrapDelta(pg.pos.x - a.pos.x) * a.dir.x + wrapDelta(pg.pos.z - a.pos.z) * a.dir.z < 0;
+      const passed = wrapDX(pg.pos.x - a.pos.x) * a.dir.x + wrapDZ(pg.pos.z - a.pos.z) * a.dir.z < 0;
       if (passed && d <= STARTLE_SHOT && pg.state === 'perched') this.flushNear(pg.pos, pg.y, 0.1, this.player(a.owner));
     }
     return false;

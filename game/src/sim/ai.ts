@@ -1,6 +1,6 @@
 
 import { BAG_SIZE, HIDE_MIN_DIST, HeistGame, HeistSpot, STASH_RANGE } from './heist';
-import { Rng, Vec2, add, angleDiff, dist, fromHeading, heading, len, norm, scale, sub, v, wrap, wrapDelta } from './math';
+import { Rng, Vec2, add, angleDiff, dist, fromHeading, heading, len, norm, scale, sub, v, wrap, wrapDX, wrapDZ } from './math';
 import {
   ARROW_SPEED,
   BALL_PASS_DIST,
@@ -2450,7 +2450,7 @@ export class BotBrain {
   private chooseTarget(): { id: number; pos: Vec2 } | null {
     const sim = this.sim;
     const p = this.player;
-    const near = sim.players.filter((o) => o !== p && !o.ghost && Math.abs(wrapDelta(o.pos.x - p.pos.x)) < 30 && Math.abs(wrapDelta(o.pos.z - p.pos.z)) < 30);
+    const near = sim.players.filter((o) => o !== p && !o.ghost && Math.abs(wrapDX(o.pos.x - p.pos.x)) < 30 && Math.abs(wrapDZ(o.pos.z - p.pos.z)) < 30);
     let best: { id: number; pos: Vec2 } | null = null;
     let bestScore = Infinity;
     for (const [id, pos] of this.known) {

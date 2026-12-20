@@ -10,42 +10,44 @@ export const v = (x: number, z: number): Vec2 => ({ x, z });
 // and the same for north and south. Positions live in [-period/2, period/2), and
 // every difference between two positions takes the short way around.
 
-let PERIOD = 0;
-let HALF = 0;
+// The two periods may differ: a mixed world is longer east-west than north-south.
+let PX = 0;
+let PZ = 0;
 
-/** Set the size of the wrap-around map (0 turns wrapping off). */
-export function setWrapPeriod(period: number) {
-  PERIOD = period;
-  HALF = period / 2;
+/** Set the size of the wrap-around map, east-west and north-south (0 turns wrapping off). */
+export function setWrapPeriod(x: number, z = x) {
+  PX = x;
+  PZ = z;
 }
 
-export const wrapPeriod = () => PERIOD;
+export const wrapPeriodX = () => PX;
+export const wrapPeriodZ = () => PZ;
 
-/** A coordinate difference, the short way around the map. */
-export function wrapDelta(d: number): number {
-  if (PERIOD === 0 || (d < HALF && d >= -HALF)) return d;
-  return d - PERIOD * Math.round(d / PERIOD);
-}
+const delta = (d: number, P: number) => (P === 0 || (d < P / 2 && d >= -P / 2) ? d : d - P * Math.round(d / P));
+const coord = (x: number, P: number) => (P === 0 || (x < P / 2 && x >= -P / 2) ? x : x - P * Math.floor((x + P / 2) / P));
 
-/** A coordinate brought back onto the map. */
-export function wrapCoord(x: number): number {
-  if (PERIOD === 0 || (x < HALF && x >= -HALF)) return x;
-  return x - PERIOD * Math.floor((x + HALF) / PERIOD);
-}
+/** An east-west difference, the short way around the map. */
+export const wrapDX = (d: number): number => delta(d, PX);
+/** A north-south difference, the short way around the map. */
+export const wrapDZ = (d: number): number => delta(d, PZ);
+/** An x brought back onto the map. */
+export const wrapX = (x: number): number => coord(x, PX);
+/** A z brought back onto the map. */
+export const wrapZ = (z: number): number => coord(z, PZ);
 
 /** A position brought back onto the map. */
-export const wrap = (p: Vec2): Vec2 => ({ x: wrapCoord(p.x), z: wrapCoord(p.z) });
+export const wrap = (p: Vec2): Vec2 => ({ x: wrapX(p.x), z: wrapZ(p.z) });
 
 /** The copy of p that is closest to ref (for drawing things next to the camera). */
-export const nearCopy = (p: Vec2, ref: Vec2): Vec2 => ({ x: ref.x + wrapDelta(p.x - ref.x), z: ref.z + wrapDelta(p.z - ref.z) });
+export const nearCopy = (p: Vec2, ref: Vec2): Vec2 => ({ x: ref.x + wrapDX(p.x - ref.x), z: ref.z + wrapDZ(p.z - ref.z) });
 
 export const add = (a: Vec2, b: Vec2): Vec2 => ({ x: a.x + b.x, z: a.z + b.z });
 /** a - b; for positions this is the shortest way around the wrap-around map. */
-export const sub = (a: Vec2, b: Vec2): Vec2 => ({ x: wrapDelta(a.x - b.x), z: wrapDelta(a.z - b.z) });
+export const sub = (a: Vec2, b: Vec2): Vec2 => ({ x: wrapDX(a.x - b.x), z: wrapDZ(a.z - b.z) });
 export const scale = (a: Vec2, s: number): Vec2 => ({ x: a.x * s, z: a.z * s });
 export const len = (a: Vec2): number => Math.hypot(a.x, a.z);
 /** Distance between positions, the short way around the wrap-around map. */
-export const dist = (a: Vec2, b: Vec2): number => Math.hypot(wrapDelta(a.x - b.x), wrapDelta(a.z - b.z));
+export const dist = (a: Vec2, b: Vec2): number => Math.hypot(wrapDX(a.x - b.x), wrapDZ(a.z - b.z));
 export const dot = (a: Vec2, b: Vec2) => a.x * b.x + a.z * b.z;
 export const norm = (a: Vec2): Vec2 => {
   const l = len(a);

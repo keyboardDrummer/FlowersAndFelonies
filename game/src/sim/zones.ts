@@ -57,8 +57,8 @@ export interface Zone {
   botShacks: ShackKind[];
   terrain: Terrain;
   /**
-   * A world of several zones: strips running north-south, side by side from west to east, each as wide as the map
-   * divided by their number. The first is centered on the start (x = 0); east of the last comes the first again.
+   * A world of several zones: squares side by side from west to east, each as big as halfSize says, so that the world
+   * is one square north-south (each zone runs all the way round that way) and as many squares long east-west. The first is centered on the start (x = 0); east of the last comes the first again.
    * Each strip is its zone: the land, the games and their pay, and what bots do there. Left out: one zone everywhere.
    */
   strips?: Zone[];
@@ -143,11 +143,11 @@ export const ZONES: (Zone & { id: ZoneId })[] = [
 const [START, AVERAGE, WARZONE] = ZONES;
 
 /**
- * All three zones in one world, 640 x 640 m: four strips of 160 m that run all the way round north-south. From west to
- * east: average, start, average, warzone, and past the warzone the first average again. So the two average strips lie
- * between the start and the warzone, and you can walk from any zone into the next one. Each strip has the area of a
- * 320 x 320 m zone and that zone's games, as if it were that zone's own game (the start's land is spread over the
- * bigger area at the same density); the bigger map is for four times the players.
+ * All three zones in one world: four squares of 320 x 320 m side by side, 1280 m east-west and 320 m north-south. From
+ * west to east: average, start, average, warzone, and past the warzone the first average again; walking north or south
+ * you stay in the same zone, all the way round. So the two average zones lie between the start and the warzone, and you
+ * can walk from any zone into the next one. Each square has that zone's games, as if it were that zone's own game (the
+ * start's land spread over the bigger area at the same density); the bigger map is for four times the players.
  */
 export const MIXED: Zone & { id: 'mixed' } = {
   ...AVERAGE,
@@ -156,7 +156,8 @@ export const MIXED: Zone & { id: 'mixed' } = {
   title: 'Mixed world',
   blurb: 'All three zones side by side, without borders: average woods on either side of the start, and the warzone beyond them.',
   danger: 'Safe in the middle, deadly at the far side',
-  halfSize: 320,
+  // Half of each zone's square (see World: the mixed world is as many squares long east-west).
+  halfSize: 160,
   games: {},
   totems: {},
   neutralShacks: [],

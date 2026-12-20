@@ -1,7 +1,7 @@
 import type { GameType } from './sim/zones';
 import { STORM_RADIUS, STRIKE_RADIUS, stormPos } from './sim/storm';
 import { lookOf, mapColorsAt } from './render/zoneLooks';
-import { angleDiff, dist, heading, sub, wrapDelta } from './sim/math';
+import { angleDiff, dist, heading, sub, wrapDX, wrapDZ } from './sim/math';
 import {
   ANGEL_QUEST_SECONDS,
   CLAIM_RANGE,
@@ -740,8 +740,10 @@ export class Hud {
     const c = this.bigMap;
     const size = Math.floor(Math.min(window.innerWidth, window.innerHeight) * 0.9 * Math.min(2, window.devicePixelRatio || 1));
     if (c.width !== size) c.width = c.height = size;
-    // Centered on you: the map wraps around, so there is no fixed middle.
-    this.drawMap(c, this.me.pos.x, this.me.pos.z, this.sim.world.halfSize, 1.8 * (size / 900));
+    // Centered on you: the map wraps around, so there is no fixed middle. It stays square: in a mixed world, longer
+    // east-west, it shows the 640 m around you (your zone and the ones next to it), not all the way round.
+    const w = this.sim.world;
+    this.drawMap(c, this.me.pos.x, this.me.pos.z, w.mixed ? Math.min(w.halfX, 320) : w.halfSize, 1.8 * (size / 900));
   }
 
   /** Who else is in your survival group, and still alive. */
@@ -991,17 +993,17 @@ export class Hud {
   private terrain(): HTMLCanvasElement {
     if (this.terrainImage) return this.terrainImage;
     const w = this.sim.world;
-    const n = w.halfSize * 2;
     const map = lookOf(w.zone);
     const c = document.createElement('canvas');
-    c.width = c.height = n;
+    c.width = w.sizeX;
+    c.height = w.sizeZ;
     const ctx = c.getContext('2d')!;
-    const img = ctx.createImageData(n, n);
-    for (let j = 0; j < n; j++) {
-      for (let i = 0; i < n; i++) {
-        const x = i - w.halfSize;
-        const z = j - w.halfSize;
-        const k = (j * n + i) * 4;
+    const img = ctx.createImageData(w.sizeX, w.sizeZ);
+    for (let j = 0; j < w.sizeZ; j++) {
+      for (let i = 0; i < w.sizeX; i++) {
+        const x = i - w.halfX;
+        const z = j - w.halfZ;
+        const k = (j * w.sizeX + i) * 4;
         const colors = w.mixed ? mapColorsAt(w, x) : map.map;
         if (w.isWater({ x, z })) {
           img.data.set([...colors.water, 255], k);
@@ -1017,16 +1019,16 @@ export class Hud {
     ctx.fillStyle = map.map.tree;
     for (const t of w.trees) {
       if (w.mixed) ctx.fillStyle = lookOf(w.zoneAt(t.pos)).map.tree;
-      ctx.fillRect(t.pos.x + w.halfSize - 1, t.pos.z + w.halfSize - 1, 2, 2);
+      ctx.fillRect(t.pos.x + w.halfX - 1, t.pos.z + w.halfZ - 1, 2, 2);
     }
     ctx.fillStyle = '#9a8f80';
-    for (const b of w.boulders) ctx.fillRect(b.pos.x + w.halfSize - b.radius, b.pos.z + w.halfSize - b.radius, b.radius * 2, b.radius * 2);
+    for (const b of w.boulders) ctx.fillRect(b.pos.x + w.halfX - b.radius, b.pos.z + w.halfZ - b.radius, b.radius * 2, b.radius * 2);
     ctx.strokeStyle = '#8a6a42';
     ctx.lineWidth = 3;
     for (const b of w.bridges) {
       ctx.beginPath();
-      ctx.moveTo(b.center.x - (b.dir.x * b.length) / 2 + w.halfSize, b.center.z - (b.dir.z * b.length) / 2 + w.halfSize);
-      ctx.lineTo(b.center.x + (b.dir.x * b.length) / 2 + w.halfSize, b.center.z + (b.dir.z * b.length) / 2 + w.halfSize);
+      ctx.moveTo(b.center.x - (b.dir.x * b.length) / 2 + w.halfX, b.center.z - (b.dir.z * b.length) / 2 + w.halfZ);
+      ctx.lineTo(b.center.x + (b.dir.x * b.length) / 2 + w.halfX, b.center.z + (b.dir.z * b.length) / 2 + w.halfZ);
       ctx.stroke();
     }
     this.terrainImage = c;
@@ -1054,14 +1056,14 @@ export class Hud {
     const size = c.width;
     const s = size / (range * 2);
     // The short way from the center, also across the edges of the wrap-around map.
-    const tx = (x: number) => size / 2 + wrapDelta(x - cx) * s;
-    const tz = (z: number) => size / 2 + wrapDelta(z - cz) * s;
+    const tx = (x: number) => size / 2 + wrapDX(x - cx) * s;
+    const tz = (z: number) => size / 2 + wrapDZ(z - cz) * s;
     ctx.clearRect(0, 0, size, size);
     ctx.fillStyle = '#1d2a16';
     ctx.fillRect(0, 0, size, size);
     // The terrain image repeats in every direction, like the map itself.
     const pattern = ctx.createPattern(this.terrain(), 'repeat')!;
-    pattern.setTransform(new DOMMatrix().translateSelf(size / 2 - (cx + w.halfSize) * s, size / 2 - (cz + w.halfSize) * s).scaleSelf(s, s));
+    pattern.setTransform(new DOMMatrix().translateSelf(size / 2 - (cx + w.halfX) * s, size / 2 - (cz + w.halfZ) * s).scaleSelf(s, s));
     ctx.fillStyle = pattern;
     ctx.fillRect(0, 0, size, size);
 
@@ -1138,7 +1140,7 @@ export class Hud {
       ctx.beginPath();
       ctx.arc(x, z, BLOOM_RADIUS * s, 0, Math.PI * 2);
       ctx.moveTo(x, z);
-      ctx.lineTo(x + wrapDelta(b.to.x - at.x) * s, z + wrapDelta(b.to.z - at.z) * s);
+      ctx.lineTo(x + wrapDX(b.to.x - at.x) * s, z + wrapDZ(b.to.z - at.z) * s);
       ctx.stroke();
       ctx.beginPath();
       ctx.arc(x, z, 4 * k, 0, Math.PI * 2);
@@ -1310,8 +1312,8 @@ export class Hud {
     const goalFoe = sim.foeCompass(me);
     const goal = goalFoe ? goalFoe.pos : goalTotem?.pos;
     const goalColor = goalFoe ? FOE_COLOR : goalTotem ? TOTEM_COLORS[goalTotem.kind] : '';
-    const dx = goal ? wrapDelta(goal.x - cx) : 0;
-    const dz = goal ? wrapDelta(goal.z - cz) : 0;
+    const dx = goal ? wrapDX(goal.x - cx) : 0;
+    const dz = goal ? wrapDZ(goal.z - cz) : 0;
     const d = Math.hypot(dx, dz);
     if (goal && d > range - 4) {
       const ex = size / 2 + (dx / d) * (size / 2 - 10);

@@ -1,4 +1,4 @@
-import { Rng, Vec2, add, dist, fromHeading, norm, scale, setWrapPeriod, sub, v, wrap, wrapCoord, wrapDelta, wrapPeriod } from './math';
+import { Rng, Vec2, add, dist, fromHeading, norm, scale, setWrapPeriod, sub, v, wrap, wrapDX, wrapDZ, wrapPeriodX, wrapPeriodZ, wrapX, wrapZ } from './math';
 import { PLAIN, Terrain, Zone } from './zones';
 
 /**
@@ -70,18 +70,19 @@ class ValueNoise {
     for (let i = 0; i < 512; i++) this.perm[i] = p[i & 255];
     for (let i = 0; i < 256; i++) this.vals[i] = rng.next() * 2 - 1;
   }
-  private period = 0;
+  private periodX = 0;
+  private periodZ = 0;
   private lattice(ix: number, iz: number) {
-    const P = this.period;
-    if (P > 0) {
-      ix = ((ix % P) + P) % P;
-      iz = ((iz % P) + P) % P;
-    }
+    const PX = this.periodX;
+    const PZ = this.periodZ;
+    if (PX > 0) ix = ((ix % PX) + PX) % PX;
+    if (PZ > 0) iz = ((iz % PZ) + PZ) % PZ;
     return this.vals[this.perm[(ix & 255) + this.perm[iz & 255]]];
   }
-  /** Smooth noise in -1..1 that repeats every `period` lattice cells (0: never). */
-  at(x: number, z: number, period = 0) {
-    this.period = period;
+  /** Smooth noise in -1..1 that repeats every `periodX` lattice cells east-west and `periodZ` north-south (0: never). */
+  at(x: number, z: number, periodX = 0, periodZ = periodX) {
+    this.periodX = periodX;
+    this.periodZ = periodZ;
     const ix = Math.floor(x);
     const iz = Math.floor(z);
     const fx = x - ix;
@@ -108,11 +109,17 @@ export const ZONE_BLEND = 20;
 const USUAL_AREA = 320 * 320;
 
 export class World {
+  /** Half the map's longer side: a search this far around any spot reaches all of the map. */
   readonly halfSize: number;
-  /** Samples per side of the 1 m height and water grids (the grid wraps around). */
-  readonly n: number;
-  /** The width of the map: walking this far in a straight line brings you back. */
-  readonly size: number;
+  /** Half the map's width east-west and north-south. A world of one zone is square; a mixed world is longer east-west. */
+  readonly halfX: number;
+  readonly halfZ: number;
+  /** The map's width east-west and north-south: walking this far in a straight line brings you back. */
+  readonly sizeX: number;
+  readonly sizeZ: number;
+  /** Samples east-west and north-south of the 1 m height and water grids (the grid wraps around). */
+  readonly nx: number;
+  readonly nz: number;
   private readonly heights: Float32Array;
   /** Distance to the nearest stream's centerline (capped), per sample. */
   private readonly streamDist: Float32Array;
@@ -142,24 +149,29 @@ export class World {
   ) {
     const rng = new Rng(seed);
     halfSize ??= zone.halfSize ?? 160;
-    this.halfSize = halfSize;
-    this.size = halfSize * 2;
-    this.n = this.size;
     this.strips = zone.strips?.length ? zone.strips : [zone];
-    this.stripWidth = this.size / this.strips.length;
-    setWrapPeriod(this.size);
+    // Each zone is a square: a mixed world has its strips side by side, so it is as many squares long east-west.
+    this.halfZ = halfSize;
+    this.halfX = halfSize * this.strips.length;
+    this.halfSize = Math.max(this.halfX, this.halfZ);
+    this.sizeX = this.nx = this.halfX * 2;
+    this.sizeZ = this.nz = this.halfZ * 2;
+    this.stripWidth = this.sizeX / this.strips.length;
+    setWrapPeriod(this.sizeX, this.sizeZ);
     this.noise = new ValueNoise(rng);
     this.detail = new ValueNoise(rng);
-    this.heights = new Float32Array(this.n * this.n);
-    this.streamDist = new Float32Array(this.n * this.n).fill(99);
-    this.waterLevel = new Float32Array(this.n * this.n);
+    this.heights = new Float32Array(this.nx * this.nz);
+    this.streamDist = new Float32Array(this.nx * this.nz).fill(99);
+    this.waterLevel = new Float32Array(this.nx * this.nz);
 
-    for (let j = 0; j < this.n; j++) {
-      for (let i = 0; i < this.n; i++) {
-        this.heights[j * this.n + i] = this.baseHeight(i - halfSize, j - halfSize);
+    for (let j = 0; j < this.nz; j++) {
+      for (let i = 0; i < this.nx; i++) {
+        this.heights[j * this.nx + i] = this.baseHeight(i - this.halfX, j - this.halfZ);
       }
     }
-    for (let s = 0; s < 2; s++) this.addStream(rng, s);
+    // A stream that runs east-west through every zone, and one north-south through each zone's square.
+    this.addStream(rng, true, 0, this.halfZ);
+    this.strips.forEach((_, k) => this.addStream(rng, false, k * this.stripWidth, this.stripWidth / 2));
     this.carveStreams();
     for (const s of this.streams) this.addBridges(rng, s);
     this.scatterProps(rng);
@@ -182,7 +194,7 @@ export class World {
   /** Which strip a spot is in (0 in a world of one zone). */
   stripAt(p: Vec2): number {
     const n = this.strips.length;
-    return n === 1 ? 0 : ((Math.round(wrapCoord(p.x) / this.stripWidth) % n) + n) % n;
+    return n === 1 ? 0 : ((Math.round(wrapX(p.x) / this.stripWidth) % n) + n) % n;
   }
 
   /** The zone a spot is in: what its games pay, and what bots do there. */
@@ -198,8 +210,8 @@ export class World {
     const n = this.strips.length;
     if (n === 1) return [{ strip: 0, weight: 1 }];
     const w = this.stripWidth;
-    const k = Math.round(wrapCoord(x) / w);
-    const off = wrapCoord(x) - k * w; // -w/2..w/2 from the middle of strip k
+    const k = Math.round(wrapX(x) / w);
+    const off = wrapX(x) - k * w; // -w/2..w/2 from the middle of strip k
     const edge = w / 2 - Math.abs(off);
     const here = ((k % n) + n) % n;
     if (edge >= ZONE_BLEND) return [{ strip: here, weight: 1 }];
@@ -228,8 +240,8 @@ export class World {
 
   /** A random spot in a strip (anywhere, in a world of one zone). */
   pointIn(rng: Rng, strip: number | undefined): Vec2 {
-    const H = this.halfSize;
-    if (strip === undefined || !this.mixed) return v(rng.range(-H, H), rng.range(-H, H));
+    const H = this.halfZ;
+    if (strip === undefined || !this.mixed) return v(rng.range(-this.halfX, this.halfX), rng.range(-H, H));
     return wrap(v(strip * this.stripWidth + rng.range(-this.stripWidth / 2, this.stripWidth / 2), rng.range(-H, H)));
   }
 
@@ -248,9 +260,9 @@ export class World {
 
   /** Noise with features about `scale` meters across that tiles seamlessly around the map. */
   private tiled(noise: ValueNoise, x: number, z: number, scale: number, ox = 0, oz = 0) {
-    const cells = Math.max(1, Math.round(this.size / scale));
-    const k = cells / this.size;
-    return noise.at((x + this.halfSize) * k + ox, (z + this.halfSize) * k + oz, cells);
+    const cx = Math.max(1, Math.round(this.sizeX / scale));
+    const cz = Math.max(1, Math.round(this.sizeZ / scale));
+    return noise.at((x + this.halfX) * (cx / this.sizeX) + ox, (z + this.halfZ) * (cz / this.sizeZ) + oz, cx, cz);
   }
 
   private baseHeight(x: number, z: number) {
@@ -263,14 +275,13 @@ export class World {
 
   /**
    * A stream that runs all the way around the map and joins up with itself:
-   * the first runs east-west, the second north-south. It meanders with a few
+   * east-west or north-south, somewhere within `spread` of `center` across it. It meanders with a few
    * waves that fit a whole number of times around, so both ends meet.
    */
-  private addStream(rng: Rng, index: number) {
-    const H = this.halfSize;
-    const L = this.size;
-    const alongX = index % 2 === 0;
-    const t = rng.range(-H, H);
+  private addStream(rng: Rng, alongX: boolean, center: number, spread: number) {
+    const H = alongX ? this.halfX : this.halfZ;
+    const L = alongX ? this.sizeX : this.sizeZ;
+    const t = center + rng.range(-spread, spread);
     const waves = [1, 2, 3, 5].map((k, i) => ({
       k,
       amp: [rng.range(12, 30), rng.range(6, 14), rng.range(3, 7), rng.range(1, 3)][i],
@@ -286,7 +297,7 @@ export class World {
       points.push(alongX ? v(a, b) : v(b, a));
     }
     // The water follows the terrain, smoothed along the course (all the way round) and sunk into a channel.
-    const raw = points.slice(0, steps).map((q) => this.baseHeight(wrapCoord(q.x), wrapCoord(q.z)));
+    const raw = points.slice(0, steps).map((q) => this.baseHeight(wrapX(q.x), wrapZ(q.z)));
     const waterY = points.map((_, i) => {
       let sum = 0;
       for (let k = i - 8; k <= i + 8; k++) sum += raw[((k % steps) + steps) % steps];
@@ -296,8 +307,7 @@ export class World {
   }
 
   private carveStreams() {
-    const H = this.halfSize;
-    const L = this.size;
+    const { halfX, halfZ, sizeX, sizeZ } = this;
     const half = STREAM_HALF_WIDTH;
     const reach = half * 5;
     for (const s of this.streams) {
@@ -315,7 +325,7 @@ export class World {
             const t = Math.max(0, Math.min(1, ((x - a.x) * ab.x + (z - a.z) * ab.z) / abl));
             const d = Math.hypot(x - (a.x + ab.x * t), z - (a.z + ab.z * t));
             // The course may run past the edge: the cell is wherever that lands on the map.
-            const idx = ((((z + H) % L) + L) % L) * this.n + ((((x + H) % L) + L) % L);
+            const idx = ((((z + halfZ) % sizeZ) + sizeZ) % sizeZ) * this.nx + ((((x + halfX) % sizeX) + sizeX) % sizeX);
             if (d < this.streamDist[idx]) {
               this.streamDist[idx] = d;
               this.waterLevel[idx] = s.waterY[k] + (s.waterY[k + 1] - s.waterY[k]) * t;
@@ -378,7 +388,7 @@ export class World {
   // ---- props -----------------------------------------------------------------
 
   private scatterProps(rng: Rng) {
-    const H = this.halfSize;
+    const H = this.halfZ;
     const grove = (x: number, z: number) => this.tiled(this.noise, x, z, 40, 31, -9);
     const bushy = (x: number, z: number) => this.tiled(this.noise, x, z, 25, -13, 41);
     const free = (p: Vec2, r: number) =>
@@ -388,11 +398,11 @@ export class World {
     // A spot in strip k. In a mixed world each strip has its zone's boulders and trees, as many per square meter as in
     // that zone's own world; a little spread across the borders, so each zone fades into the next.
     const spot = (k: number) => {
-      if (!this.mixed) return v(rng.range(-H, H), rng.range(-H, H));
+      if (!this.mixed) return v(rng.range(-this.halfX, this.halfX), rng.range(-H, H));
       const x = k * this.stripWidth + rng.range(-this.stripWidth / 2, this.stripWidth / 2) + rng.range(-ZONE_BLEND, ZONE_BLEND);
       return wrap(v(x, rng.range(-H, H)));
     };
-    const share = (z: Zone) => (this.mixed ? (this.stripWidth * this.size) / (z.halfSize ? 4 * z.halfSize * z.halfSize : USUAL_AREA) : 1);
+    const share = (z: Zone) => (this.mixed ? (this.stripWidth * this.sizeZ) / (z.halfSize ? 4 * z.halfSize * z.halfSize : USUAL_AREA) : 1);
 
     this.strips.forEach((z, k) => {
       const count = Math.round(z.terrain.boulders * share(z));
@@ -427,7 +437,7 @@ export class World {
     // Bushes do not depend on the zone: 1400 on a world of one zone, whatever its size; a mixed world as many per strip.
     const bushes = 1400 * this.strips.length;
     for (let i = 0; i < 15000 * this.strips.length && this.bushes.length < bushes; i++) {
-      const p = v(rng.range(-H, H), rng.range(-H, H));
+      const p = v(rng.range(-this.halfX, this.halfX), rng.range(-H, H));
       if (rng.next() > (bushy(p.x, p.z) > 0 ? 0.6 : 0.15)) continue;
       const r = rng.range(0.9, 1.4);
       if (!free(p, r)) continue;
@@ -455,21 +465,21 @@ export class World {
   // ---- queries ---------------------------------------------------------------
 
   private sample(arr: Float32Array, x: number, z: number) {
-    const n = this.n;
-    const fx = wrapCoord(x) + this.halfSize;
-    const fz = wrapCoord(z) + this.halfSize;
+    const { nx, nz } = this;
+    const fx = wrapX(x) + this.halfX;
+    const fz = wrapZ(z) + this.halfZ;
     const i = Math.floor(fx);
     const j = Math.floor(fz);
     const tx = fx - i;
     const tz = fz - j;
-    const i0 = ((i % n) + n) % n;
-    const j0 = ((j % n) + n) % n;
-    const i1 = (i0 + 1) % n;
-    const j1 = (j0 + 1) % n;
-    const a = arr[j0 * n + i0];
-    const b = arr[j0 * n + i1];
-    const c = arr[j1 * n + i0];
-    const d = arr[j1 * n + i1];
+    const i0 = ((i % nx) + nx) % nx;
+    const j0 = ((j % nz) + nz) % nz;
+    const i1 = (i0 + 1) % nx;
+    const j1 = (j0 + 1) % nz;
+    const a = arr[j0 * nx + i0];
+    const b = arr[j0 * nx + i1];
+    const c = arr[j1 * nx + i0];
+    const d = arr[j1 * nx + i1];
     return (a * (1 - tx) + b * tx) * (1 - tz) + (c * (1 - tx) + d * tx) * tz;
   }
 
@@ -581,7 +591,7 @@ export class World {
   /** Trees whose trunks stand within r of p. */
   treesNear(p: Vec2, r: number): Tree[] {
     return this.trees.filter(
-      (t) => Math.abs(wrapDelta(t.pos.x - p.x)) <= r && Math.abs(wrapDelta(t.pos.z - p.z)) <= r && dist(t.pos, p) <= r,
+      (t) => Math.abs(wrapDX(t.pos.x - p.x)) <= r && Math.abs(wrapDZ(t.pos.z - p.z)) <= r && dist(t.pos, p) <= r,
     );
   }
 
@@ -610,18 +620,16 @@ export class World {
   }
 }
 
-/** Buckets wrap around with the map: a bucket index is taken modulo the number across. */
-function bucketIndex(c: number) {
-  const across = Math.max(1, Math.round(wrapPeriodOr(2000) / BUCKET));
-  return ((Math.floor((c + 1000) / BUCKET) % across) + across) % across;
+/** Buckets wrap around with the map: a bucket index is taken modulo the number across (east-west or north-south). */
+const across = (period: number) => Math.max(1, Math.round((period || 2000) / BUCKET));
+
+function bucketIndex(c: number, period: number) {
+  const n = across(period);
+  return ((Math.floor((c + 1000) / BUCKET) % n) + n) % n;
 }
 
 function bucketKey(p: Vec2) {
-  return bucketIndex(wrapCoord(p.x)) * 10000 + bucketIndex(wrapCoord(p.z));
-}
-
-function wrapPeriodOr(fallback: number) {
-  return wrapPeriod() || fallback;
+  return bucketIndex(wrapX(p.x), wrapPeriodX()) * 10000 + bucketIndex(wrapZ(p.z), wrapPeriodZ());
 }
 
 function pushTo<T>(m: Map<number, T[]>, key: number, item: T) {
@@ -632,14 +640,15 @@ function pushTo<T>(m: Map<number, T[]>, key: number, item: T) {
 
 function nearby<T>(m: Map<number, T[]>, p: Vec2, r: number): T[] {
   const out: T[] = [];
-  const across = Math.max(1, Math.round(wrapPeriodOr(2000) / BUCKET));
-  const span = Math.min(across - 1, Math.ceil((2 * r) / BUCKET) + 1);
-  const bx0 = Math.floor((wrapCoord(p.x) - r + 1000) / BUCKET);
-  const bz0 = Math.floor((wrapCoord(p.z) - r + 1000) / BUCKET);
-  for (let dx = 0; dx <= span; dx++) {
-    for (let dz = 0; dz <= span; dz++) {
-      const bx = (((bx0 + dx) % across) + across) % across;
-      const bz = (((bz0 + dz) % across) + across) % across;
+  const ax = across(wrapPeriodX());
+  const az = across(wrapPeriodZ());
+  const span = Math.ceil((2 * r) / BUCKET) + 1;
+  const bx0 = Math.floor((wrapX(p.x) - r + 1000) / BUCKET);
+  const bz0 = Math.floor((wrapZ(p.z) - r + 1000) / BUCKET);
+  for (let dx = 0; dx <= Math.min(ax - 1, span); dx++) {
+    for (let dz = 0; dz <= Math.min(az - 1, span); dz++) {
+      const bx = (((bx0 + dx) % ax) + ax) % ax;
+      const bz = (((bz0 + dz) % az) + az) % az;
       const list = m.get(bx * 10000 + bz);
       if (list) out.push(...list);
     }

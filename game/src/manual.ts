@@ -245,10 +245,10 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
       for a public and for a private game. More risk, more reward: the further you dare to go, the more the same game pays.</p>
       ${ZONES.map((z) => `<h4>${z.name}</h4><p>${z.blurb} <b>${z.danger}.</b></p>`).join('')}
       <h4>The mixed world</h4>
-      <p>${MIXED.blurb} It is ${MIXED.halfSize! * 2} × ${MIXED.halfSize! * 2} m, made of four strips ${MIXED.halfSize! / 2} m wide that run all the way round from
-      north to south. From west to east: average, start, average, warzone, and walking on east out of the warzone you come into the first
-      average strip again. You start in the middle of the start strip. Each strip is its zone: its land, its games and what they pay, its
-      totems and its neutral shacks, as if it were that zone's own world; the games stay in their strip when they move on. There are no
+      <p>${MIXED.blurb} It is four squares of ${MIXED.halfSize! * 2} × ${MIXED.halfSize! * 2} m side by side, ${MIXED.halfSize! * 8} m east-west.
+      From west to east: average, start, average, warzone, and walking on east out of the warzone you come into the first average zone
+      again. Walking north or south you stay in the same zone: it runs all the way round. You start in the middle of the start zone. Each square is its zone: its land, its games and what they pay, its
+      totems and its neutral shacks, as if it were that zone's own world; the games stay in their square when they move on. There are no
       borders: within about 20 m of where two zones meet, the land, its colours and the sky shade from one into the other. A game pays what
       its zone pays where it happens: a kill where the victim falls, a heist where its spot is.</p>
       <h4>What games pay</h4>

@@ -1,5 +1,5 @@
 import Peer, { DataConnection, PeerOptions } from 'peerjs';
-import { Vec2, clampLen, dist, v, wrap, wrapDelta } from './sim/math';
+import { Vec2, clampLen, dist, v, wrap, wrapDX, wrapDZ } from './sim/math';
 import {
   ARROW_GRAVITY,
   ARROW_SPEED,
@@ -938,7 +938,7 @@ export class Guest {
       else {
         const k = Math.min(1, dt * 15);
         // The short way, also across the edge of the wrap-around map.
-        p.pos = wrap(v(p.pos.x + wrapDelta(t.x - p.pos.x) * k, p.pos.z + wrapDelta(t.z - p.pos.z) * k));
+        p.pos = wrap(v(p.pos.x + wrapDX(t.x - p.pos.x) * k, p.pos.z + wrapDZ(t.z - p.pos.z) * k));
       }
     }
   }

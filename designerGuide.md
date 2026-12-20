@@ -131,11 +131,11 @@ Until the world is large enough to hold all three zones, each zone is a server o
 
 ## The mixed world
 
-Next to the three servers there is a fourth choice: a mixed world with all three zones. It is 640 × 640 m and made of four strips 160 m wide, each running all the way round from north to south. From west to east they are average, start, average and warzone. The world wraps around, so walking east out of the warzone brings you into the first average strip again: both average strips lie between the start and the warzone, and every zone leads into the next one to the west and to the east.
+Next to the three servers there is a fourth choice: a mixed world with all three zones. Each zone is a square of 320 × 320 m, and the four squares lie side by side: the world is 1280 m east-west and 320 m north-south. Walking north or south you stay in the same zone, all the way round. From west to east they are average, start, average and warzone. The world wraps around, so walking east out of the warzone brings you into the first average strip again: both average strips lie between the start and the warzone, and every zone leads into the next one to the west and to the east.
 
 Each strip is its zone, as if it were that zone's own server: its land, its games and totems with their counts, its neutral shacks, its storm and its pay. Games stay in their strip when they move on. A game pays what its zone pays where it happens: a kill where the victim falls, a heist where its spot is. Within about 20 m of where two zones meet, the land, its colours and the sky shade from one zone into the other, so there is no line to see.
 
-Each strip has the area of a 320 × 320 m zone. At 40 players per zone that would make 160 players, but a game has at most 100, so a public mixed game is for 100.
+Each square is as big as a 320 × 320 m zone of its own (the start's own map is smaller, 260 × 260 m). At 40 players per zone that would make 160 players, but a game has at most 100, so a public mixed game is for 100.
 
 ## Creating zones without borders
 

@@ -1,4 +1,4 @@
-import { Vec2, dist, v, wrapDelta } from './math';
+import { Vec2, dist, v, wrapDX, wrapDZ } from './math';
 import { PLAYER_RADIUS } from './constants';
 import { World } from './world';
 
@@ -9,8 +9,11 @@ import { World } from './world';
  */
 export class NavGrid {
   readonly cell = 1;
-  readonly n: number;
-  private readonly half: number;
+  /** Cells east-west and north-south (a mixed world is longer east-west). */
+  readonly nx: number;
+  readonly nz: number;
+  private readonly halfX: number;
+  private readonly halfZ: number;
   /** 1 = blocked. */
   private readonly blocked: Uint8Array;
   private readonly cost: Float32Array;
@@ -20,18 +23,20 @@ export class NavGrid {
   private stamp = 0;
 
   constructor(world: World) {
-    this.half = world.halfSize;
-    this.n = this.half * 2;
-    const N = this.n * this.n;
+    this.halfX = world.halfX;
+    this.halfZ = world.halfZ;
+    this.nx = world.sizeX;
+    this.nz = world.sizeZ;
+    const N = this.nx * this.nz;
     this.blocked = new Uint8Array(N);
     this.cost = new Float32Array(N);
     this.g = new Float32Array(N);
     this.from = new Int32Array(N);
     this.seen = new Uint32Array(N);
-    for (let j = 0; j < this.n; j++) {
-      for (let i = 0; i < this.n; i++) {
-        const p = v(i - this.half, j - this.half);
-        const idx = j * this.n + i;
+    for (let j = 0; j < this.nz; j++) {
+      for (let i = 0; i < this.nx; i++) {
+        const p = v(i - this.halfX, j - this.halfZ);
+        const idx = j * this.nx + i;
         if (world.blocked(p)) this.blocked[idx] = 1;
         // Steep ground costs more, so paths prefer the easy way around a hill.
         const dh = Math.abs(world.terrainAt(p.x + 1, p.z) - world.terrainAt(p.x - 1, p.z)) +
@@ -54,10 +59,10 @@ export class NavGrid {
   }
 
   private index(x: number, z: number) {
-    const n = this.n;
-    const i = (((Math.round(x) + this.half) % n) + n) % n;
-    const j = (((Math.round(z) + this.half) % n) + n) % n;
-    return j * n + i;
+    const { nx, nz } = this;
+    const i = (((Math.round(x) + this.halfX) % nx) + nx) % nx;
+    const j = (((Math.round(z) + this.halfZ) % nz) + nz) % nz;
+    return j * nx + i;
   }
 
   isBlocked(p: Vec2) {
@@ -69,8 +74,8 @@ export class NavGrid {
   clearLine(a: Vec2, b: Vec2) {
     const d = dist(a, b);
     const steps = Math.ceil(d / 0.5);
-    const dx = wrapDelta(b.x - a.x);
-    const dz = wrapDelta(b.z - a.z);
+    const dx = wrapDX(b.x - a.x);
+    const dz = wrapDZ(b.z - a.z);
     for (let s = 1; s <= steps; s++) {
       const t = s / steps;
       if (this.isBlocked(v(a.x + dx * t, a.z + dz * t))) return false;
@@ -99,12 +104,12 @@ export class NavGrid {
     const start = this.nearestFree(a);
     const goal = this.nearestFree(b);
     if (start < 0 || goal < 0) return null;
-    const n = this.n;
+    const { nx: n, nz } = this;
     const gx = goal % n;
     const gz = Math.floor(goal / n);
     const h = (idx: number) => {
-      const dx = Math.abs(wrapDelta((idx % n) - gx));
-      const dz = Math.abs(wrapDelta(Math.floor(idx / n) - gz));
+      const dx = Math.abs(wrapDX((idx % n) - gx));
+      const dz = Math.abs(wrapDZ(Math.floor(idx / n) - gz));
       return Math.max(dx, dz) + 0.414 * Math.min(dx, dz);
     };
     this.stamp++;
@@ -131,7 +136,7 @@ export class NavGrid {
         for (let dx = -1; dx <= 1; dx++) {
           if (!dx && !dz) continue;
           const x = (cx + dx + n) % n;
-          const z = (cz + dz + n) % n;
+          const z = (cz + dz + nz) % nz;
           const nb = z * n + x;
           if (this.blocked[nb]) continue;
           // No cutting corners past blocked cells.
@@ -148,7 +153,7 @@ export class NavGrid {
     }
     if (!found) return null;
     const cells: Vec2[] = [];
-    for (let c = goal; c !== -1; c = this.from[c]) cells.push(v((c % n) - this.half, Math.floor(c / n) - this.half));
+    for (let c = goal; c !== -1; c = this.from[c]) cells.push(v((c % n) - this.halfX, Math.floor(c / n) - this.halfZ));
     cells.reverse();
     cells[cells.length - 1] = b;
     // String-pulling: keep only the corners needed to stay on walkable ground.

@@ -19,17 +19,17 @@ describe('the mixed world', () => {
     expect(zoneOf('mixed')).toBe(MIXED);
   });
 
-  it('has, west to east, average, start, average and warzone, each running all the way round north-south', () => {
-    expect(w.size).toBe(640);
-    expect(w.stripWidth).toBe(160);
+  it('has, west to east, average, start, average and warzone: square zones, each running all the way round north-south', () => {
+    expect([w.sizeX, w.sizeZ]).toEqual([1280, 320]);
+    expect(w.stripWidth).toBe(w.sizeZ);
     const zoneAtX = (x: number) => w.zoneAt(v(x, 0)).id;
-    // Strips 160 m wide, the start's from -80 to 80 m.
-    expect([-200, -100, 0, 100, 200, 260, 300].map(zoneAtX)).toEqual(['average', 'average', 'start', 'average', 'average', 'warzone', 'warzone']);
-    // East of the warzone, past the map's edge, the first average strip again.
-    expect(zoneAtX(-310)).toBe('warzone');
-    expect(zoneAtX(-230)).toBe('average');
-    // Along north-south, the same zone all the way.
-    for (const z of [-319, -100, 0, 150, 319]) expect(w.zoneAt(v(0, z)).id).toBe('start');
+    // Squares 320 m wide, the start's from -160 to 160 m.
+    expect([-400, -200, 0, 100, 200, 450, 520, 630].map(zoneAtX)).toEqual(['average', 'average', 'start', 'start', 'average', 'average', 'warzone', 'warzone']);
+    // East of the warzone, past the map's edge, the first average zone again.
+    expect(zoneAtX(-620)).toBe('warzone');
+    expect(zoneAtX(-470)).toBe('average');
+    // Along north-south, the same zone all the way round.
+    for (const z of [-159, -100, 0, 150, 159, 400]) expect(w.zoneAt(v(0, z)).id).toBe('start');
     expect(w.zoneAt(w.spawnPoint).id).toBe('start');
   });
 
@@ -39,10 +39,10 @@ describe('the mixed world', () => {
       expect(mix.reduce((s, m) => s + m.weight, 0)).toBeCloseTo(1);
     }
     // Half and half on a border, all of one zone well inside it.
-    expect(w.mixAt(80).map((m) => m.weight)).toEqual([0.5, 0.5]);
-    expect(w.mixAt(80 - ZONE_BLEND - 1)).toEqual([{ strip: 0, weight: 1 }]);
+    expect(w.mixAt(160).map((m) => m.weight)).toEqual([0.5, 0.5]);
+    expect(w.mixAt(160 - ZONE_BLEND - 1)).toEqual([{ strip: 0, weight: 1 }]);
     // The hills do not jump at a border (start: 0.6 of the usual, average: 1).
-    for (let x = 60; x < 100; x += 1) expect(Math.abs(w.landAt(x + 1).hills - w.landAt(x).hills)).toBeLessThan(0.05);
+    for (let x = 140; x < 180; x += 1) expect(Math.abs(w.landAt(x + 1).hills - w.landAt(x).hills)).toBeLessThan(0.05);
     // More trees in the warzone than in the start, per strip.
     const trees = perStrip(w, w.trees.map((t) => t.pos));
     expect(trees[2]).toBeGreaterThan(trees[0] * 2);
@@ -94,7 +94,7 @@ describe('the mixed world', () => {
   it('pays what the zone pays where it happens', () => {
     const sim = new Sim(mixed(), 6);
     const at = (x: number) => sim.payAt(v(x, 0)).flower;
-    expect([at(0), at(160), at(320), at(-160)]).toEqual([1, 1.5, 4, 1.5].map((m) => m * COINS_PER_FLOWER));
+    expect([at(0), at(320), at(640), at(-320)]).toEqual([1, 1.5, 4, 1.5].map((m) => m * COINS_PER_FLOWER));
     // Where you start: the start zone's pay.
     expect(sim.pay.flower).toBe(COINS_PER_FLOWER);
   });
