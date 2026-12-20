@@ -1,5 +1,5 @@
 /**
- * Bikes, sold at the weapon shacks. A bike is a thing in the world, not something you
+ * Bikes, sold at the cobblers. A bike is a thing in the world, not something you
  * carry: whoever gets on it rides it, whoever bought it. It has room for a driver, who
  * cannot attack, and one passenger on the back, who can. Getting on and off takes a
  * moment, and a while after it was bought the bike falls apart, ridden or not.

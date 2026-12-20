@@ -3,6 +3,7 @@ import { add, dist, v } from '../src/sim/math';
 import { Player, PlayerInput, Sim, emptyInput } from '../src/sim/sim';
 import { BIKE_OFF_SECONDS, BIKE_ON_SECONDS, BIKE_PRICE, BIKE_SECONDS, BIKE_TOP } from '../src/sim/bike';
 import { sprintSpeed } from '../src/sim/skills';
+import { shackEarned } from '../src/sim/shacks';
 import { World } from '../src/sim/world';
 import { Guest, InputPump, makeSnapshot } from '../src/net';
 import { diff, patch, toWire } from '../src/sync';
@@ -30,8 +31,8 @@ const OPEN = (() => {
   throw new Error('no open ground');
 })();
 
-const newSim = (shacks = 0) =>
-  new Sim(world, 5, { huntSpots: 0, shootSpots: 0, totems: { devil: 0, angel: 0, revive: 1, survival: 0, judge: 0 }, shops: 0, shacks });
+const newSim = () =>
+  new Sim(world, 5, { huntSpots: 0, shootSpots: 0, totems: { devil: 0, angel: 0, revive: 1, survival: 0, judge: 0 }, shops: 0 });
 const join = (sim: Sim, name: string, at = OPEN): Player => sim.addPlayer({ name, color: 0, skills: build, pos: { ...at } });
 /** Steps the game with these inputs held; one-shot inputs are cleared by the sim after the first step. */
 function run(sim: Sim, seconds: number, inputs: [Player, Partial<PlayerInput>][] = []) {
@@ -52,14 +53,17 @@ function withBike() {
 }
 
 describe('the bike', () => {
-  it('is bought at a weapon shack, and stands next to the buyer', () => {
-    const sim = newSim(1);
-    const p = join(sim, 'A', add(sim.shacks[0].pos, v(2, 0)));
+  it('is bought at a cobbler, whose builder gets a share, and stands next to the buyer', () => {
+    const sim = newSim();
+    const p = join(sim, 'A', add(OPEN, v(2, 0)));
+    const builder = join(sim, 'B', add(OPEN, v(0, 20)));
+    sim.placeShack('boots', OPEN, 0, builder);
     run(sim, DT, [[p, { buyBike: true }]]);
     expect(sim.bikes).toHaveLength(0); // no coins
     p.coins = BIKE_PRICE + 5;
     run(sim, DT, [[p, { buyBike: true }]]);
     expect(p.coins).toBe(5);
+    expect(builder.prestige).toBe(shackEarned(BIKE_PRICE));
     expect(sim.bikes).toHaveLength(1);
     expect(sim.boardable(p)?.seat).toBe('driver');
     getOn(sim, p);
@@ -213,7 +217,7 @@ describe('the bike', () => {
     expect(there.player(a.id)!.ride).toBeNull();
   });
 
-  it('sends a press of Z once, also between two network messages', () => {
+  it('sends a press of X once, also between two network messages', () => {
     const sent: PlayerInput[] = [];
     const pump = new InputPump((i) => sent.push(i));
     pump.push(emptyInput(), DT);

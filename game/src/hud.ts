@@ -1,7 +1,9 @@
 
 import { angleDiff, dist, heading, sub, wrapDelta } from './sim/math';
 import {
+  ANGEL_QUEST_SECONDS,
   CLAIM_RANGE,
+  DEVIL_QUEST_SECONDS,
   STILL_SECONDS,
   GameResult,
   MAX_STREAK_MULTIPLIER,
@@ -35,9 +37,9 @@ import {
 } from './sim/sim';
 import { Vec2 } from './sim/math';
 import { SENSE_COST, SeekKind, seekCost, senseMax, staminaMax } from './sim/skills';
-import { SHACK_COLOR, SHOP_COLOR, WorldView, escapeHtml } from './render/view';
+import { SHOP_COLOR, WorldView, escapeHtml } from './render/view';
 import { Weapon, weaponClass, weaponSpec, weaponWithArticle } from './sim/weapons';
-import { BIKE_PRICE } from './sim/bike';
+import { PRESTIGE_PER_SHACK, SHACKS, SHACK_COST, SHACK_HP, SHACK_SHARE, Shack, ShackKind, shackSpec } from './sim/shacks';
 import { Friend, friendsByTag } from './friends';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -45,7 +47,8 @@ const hex = (c: number) => '#' + c.toString(16).padStart(6, '0');
 const TOTEM_COLORS: Record<TotemKind, string> = { devil: '#ff3b30', angel: '#ffd54a', revive: '#5ff0ff', survival: '#ff8a1f', judge: '#e6ecff' };
 const KEEPUP_COLORS = { free: '#b388ff', rally: '#ff4fd8', rest: '#bbbbbb' };
 const SHOP = hex(SHOP_COLOR);
-const SHACK = hex(SHACK_COLOR);
+/** A shack's name in its own colour. */
+const shackName = (kind: ShackKind) => `<span class="shack" style="color:${hex(shackSpec(kind).color)}">${shackSpec(kind).name.toLowerCase()}</span>`;
 const TOTEM_NAMES: Record<TotemKind, string> = { devil: 'devil totem', angel: 'angel totem', revive: 'revival totem', survival: 'survival totem', judge: 'judge totem' };
 /** The choices on the totem finding screen, with their key. */
 const SEEK_CHOICES: { kind: SeekKind; key: string; label: string }[] = [
@@ -94,6 +97,17 @@ export class Hud {
   private ritualMenuKey = '';
   /** Perform a ritual, or stop looking for a duel (wired to the input by the game loop). */
   onRitual: (kind: NonNullable<PlayerInput['ritual']>, friends?: string[]) => void = () => {};
+  private buildMenu = $('build-menu');
+  private buildMenuOpen = false;
+  private buildMenuHtml = '';
+  /** The shack you are placing, if any (set by the game loop). */
+  placing: { kind: ShackKind; problem: string | null } | null = null;
+  /** Start placing a shack, turn the one being placed, or stop (wired to the input by the game loop). */
+  onPlace: (kind: ShackKind) => void = () => {};
+  onTurnShack: (dir: number) => void = () => {};
+  onStopPlacing: () => void = () => {};
+  /** Events up to this one were looked at for news about your shacks. */
+  private shackNewsSeq = -1;
   private found = $('found');
   private foundTimer = 0;
   /** A warning while someone is on a revenge against you, and who they were last time we looked. */
@@ -134,8 +148,19 @@ export class Hud {
     window.addEventListener('keydown', (e) => {
       if (e.target instanceof HTMLInputElement) return;
       if (e.code === 'KeyX') this.closeResult();
+      if (this.placing) {
+        if (e.code === 'KeyZ') this.onTurnShack(e.shiftKey ? -1 : 1);
+        if (e.code === 'KeyX' || e.code === 'Escape') this.onStopPlacing();
+      } else if (e.code === 'KeyZ') this.setBuildMenu(!this.buildMenuOpen);
+      else if (this.buildMenuOpen) {
+        if (e.code === 'Escape') this.setBuildMenu(false);
+        const n = /^(?:Digit|Numpad)([1-9])$/.exec(e.code)?.[1];
+        const b = n ? this.buildMenu.querySelector<HTMLButtonElement>(`button[data-key="${n}"]`) : null;
+        if (b && !b.disabled) this.chooseBuild(b.dataset.kind as ShackKind);
+      }
       if (e.code === 'KeyT') {
         this.setRitualMenu(false);
+        this.setBuildMenu(false);
         // A ghost looks for a way back: a judge totem if it can take revenge, otherwise a revival totem.
         if (this.me.ghost) this.onSeek(this.sim.canTakeRevenge(this.me) ? 'judge' : 'revive');
         else this.setSeekMenu(!this.seekMenuOpen);
@@ -149,6 +174,7 @@ export class Hud {
       if (e.code === 'KeyG') this.senseFriends();
       if (e.code === 'KeyB') {
         this.setSeekMenu(false);
+        this.setBuildMenu(false);
         this.setRitualMenu(!this.ritualMenuOpen);
       } else if (this.ritualMenuOpen) {
         if (e.code === 'Escape') this.setRitualMenu(false);
@@ -165,6 +191,10 @@ export class Hud {
       if (e.code === 'Tab') this.setBigMap(false);
     });
     window.addEventListener('blur', () => this.setBigMap(false));
+    this.buildMenu.addEventListener('click', (e) => {
+      const b = (e.target as HTMLElement).closest('button');
+      if (b && !b.disabled) this.chooseBuild(b.dataset.kind as ShackKind);
+    });
     this.seekMenu.innerHTML =
       '<div class="title">Find a totem <small>Sixth sense</small></div>' +
       [...SEEK_CHOICES]
@@ -184,6 +214,35 @@ export class Hud {
   private setSeekMenu(open: boolean) {
     this.seekMenuOpen = open && !this.me.ghost;
     this.seekMenu.style.display = this.seekMenuOpen ? 'block' : 'none';
+  }
+
+  private setBuildMenu(open: boolean) {
+    this.buildMenuOpen = open && !this.me.ghost;
+    this.buildMenu.style.display = this.buildMenuOpen ? 'block' : 'none';
+    if (!this.buildMenuOpen) return;
+    this.setSeekMenu(false);
+    this.setRitualMenu(false);
+    this.drawBuildMenu();
+  }
+
+  /** The building menu (Z): which shack to build, for how much. */
+  private drawBuildMenu() {
+    const short = this.me.prestige < SHACK_COST;
+    const html =
+      '<div class="title">Build a shack <small><kbd>Z</kbd> closes</small></div>' +
+      SHACKS.map(
+        (s, i) =>
+          `<button data-key="${i + 1}" data-kind="${s.id}"${short ? ' disabled' : ''}><kbd>${i + 1}</kbd><span class="label">${shackName(s.id)}<br><small>${s.blurb}</small></span><span class="price">★ ${SHACK_COST}</span></button>`,
+      ).join('') +
+      (short ? `<p class="note">You have ★ ${this.me.prestige}: a shack costs ★ ${SHACK_COST} Prestige.</p>` : '') +
+      `<p class="small">It costs Prestige, not coins. Of everything others buy there, you get ${Math.round(SHACK_SHARE * 100)}% as Prestige. ` +
+      `${SHACK_HP} hits bring it down, and devils are paid for that.</p>`;
+    if (html !== this.buildMenuHtml) this.buildMenu.innerHTML = this.buildMenuHtml = html;
+  }
+
+  private chooseBuild(kind: ShackKind) {
+    this.setBuildMenu(false);
+    this.onPlace(kind);
   }
 
   private setRitualMenu(open: boolean) {
@@ -288,11 +347,15 @@ export class Hud {
             ? 'Sixth sense · <kbd>Q</kbd> the way back · <kbd>G</kbd> friends'
             : senseKey === 'revenge'
               ? 'Sixth sense · <kbd>Q</kbd> your killer · <kbd>T</kbd> totem · <kbd>G</kbd> friends'
-              : 'Sixth sense · <kbd>Q</kbd> flower · <kbd>T</kbd> totem · <kbd>G</kbd> friends · <kbd>B</kbd> rituals';
+              : 'Sixth sense · <kbd>Q</kbd> flower · <kbd>T</kbd> totem · <kbd>G</kbd> friends · <kbd>B</kbd> rituals · <kbd>Z</kbd> build';
     }
     if (this.ritualMenuOpen) {
       if (me.ghost) this.setRitualMenu(false);
       else this.drawRitualMenu();
+    }
+    if (this.buildMenuOpen) {
+      if (me.ghost) this.setBuildMenu(false);
+      else this.drawBuildMenu();
     }
     if (this.seekMenuOpen) {
       if (me.ghost) this.setSeekMenu(false);
@@ -318,7 +381,7 @@ export class Hud {
       this.stealth.innerHTML = this.stealthHtml = stealth;
       this.stealth.style.display = stealth ? 'block' : 'none';
     }
-    const coins = `<span class="coin">◉</span> <b>${me.coins}</b> coins <small>· weapons at the weapon shacks; clothes and songs at the shops as a ghost</small>`;
+    const coins = `<span class="coin">◉</span> <b>${me.coins}</b> coins <small>· weapons and boots at shacks; clothes and songs at the shops as a ghost</small>`;
     if (coins !== this.coinsHtml) this.coins.innerHTML = this.coinsHtml = coins;
 
     // Compass arrows toward a sensed flower and toward the totem the finding spell leads to.
@@ -403,6 +466,7 @@ export class Hud {
     this.memoryPrimed = true;
 
     this.warnOfAvengers();
+    this.shackNews();
 
     // Status line: ghost, quest, hunt, or where to go.
     const spot = sim.huntOf(me);
@@ -434,7 +498,7 @@ export class Hud {
           ? `<b class="survival">Survival</b> · stay alive ${left} · +${q.count} so far, +${SURVIVAL_PAY} every ${SURVIVAL_PAY_INTERVAL} s` +
             ` · ${this.groupText()} · everyone else gets +${SURVIVAL_BOUNTY} for killing one of you · ${attack}`
           : q.kind === 'devil'
-          ? `<b class="devil">Devil quest</b> · ${left} · ${q.count} kill${q.count === 1 ? '' : 's'} · +${PRESTIGE_PER_KILL} a kill · ${attack}`
+          ? `<b class="devil">Devil quest</b> · ${left} · ${q.count} kill${q.count === 1 ? '' : 's'} · +${PRESTIGE_PER_KILL} a kill, <b>+${PRESTIGE_PER_SHACK}</b> for bringing down a shack${this.nearestShackText((s) => s.owner !== me.id)} · ${attack}`
           : `<b class="angel">Angel quest</b> · ${left} · ${q.count} devil${q.count === 1 ? '' : 's'} killed or disarmed · +${PRESTIGE_PER_DEVIL} a devil (horns, a tail and a red name rim) · ${attack}`;
     } else if (sg && range) {
       this.status.innerHTML =
@@ -524,7 +588,11 @@ export class Hud {
     const nearQuestTotem = sim.totems.find(
       (t) => t.kind !== 'revive' && t.kind !== 'judge' && t.readyAt <= sim.time && dist(me.pos, t.pos) < 4,
     );
-    if (me.ritual)
+    if (this.placing)
+      prompt = this.placing.problem
+        ? `<span class="warn">You cannot build here: ${this.placing.problem}</span> · <kbd>X</kbd> cancels`
+        : `<kbd>F</kbd>/click: build ${shackSpec(this.placing.kind).article} here for ★ ${SHACK_COST} · mouse wheel or <kbd>Z</kbd>: turn it · <kbd>X</kbd> cancels`;
+    else if (me.ritual)
       prompt = `${me.ritual.kind === 'duel' ? 'Calling for a duel' : me.ritual.kind === 'devil' ? 'Sensing the nearest devil' : 'Sensing your opponent'}… keep still · ${Math.round(sim.ritualProgress(me) * 100)}%`;
     else if (totem?.kind === 'revive') {
       const left = totem.charges ?? 1;
@@ -532,7 +600,7 @@ export class Hud {
     } else if (totem?.kind === 'judge')
       prompt = `Press <kbd>E</kbd> to come back for revenge on ${escapeHtml(sim.player(me.revengeOn!)?.name ?? '')}: +${REVENGE_REWARD} if you kill them, and a weapon to do it with`;
     else if (totem?.kind === 'devil')
-      prompt = `Press <kbd>E</kbd> for the devil's quest: 60 seconds in which every kill pays +${PRESTIGE_PER_KILL}${me.carried ? '' : ', and a weapon to kill with'}`;
+      prompt = `Press <kbd>E</kbd> for the devil's quest: ${DEVIL_QUEST_SECONDS} seconds in which every kill pays +${PRESTIGE_PER_KILL}, and a shack brought down +${PRESTIGE_PER_SHACK}${me.carried && me.carried !== 'shield' ? '' : '. <span class="warn">You have no weapon to kill with</span>'}`;
     else if (totem?.kind === 'survival')
       prompt =
         `Press <kbd>E</kbd> to call for a <b>survival</b>: in ${SURVIVAL_GATHER_SECONDS} s, everyone close to the totem must stay alive for ${SURVIVAL_SECONDS / 60} minutes.` +
@@ -542,11 +610,11 @@ export class Hud {
         ? `A survival starts here in ${Math.ceil(gathering.gatherUntil! - sim.time)} s: finish your quest first to join`
         : `<b>Survival</b> starts in ${Math.ceil(gathering.gatherUntil! - sim.time)} s · stay close to the totem to join`;
     else if (totem?.kind === 'angel')
-      prompt = `Press <kbd>E</kbd> for the angel's quest: 60 seconds in which every devil you kill or disarm pays +${PRESTIGE_PER_DEVIL}${me.carried ? '' : ', and a shield to disarm them with'}`;
+      prompt = `Press <kbd>E</kbd> for the angel's quest: ${ANGEL_QUEST_SECONDS / 60} minutes in which every devil you kill or disarm pays +${PRESTIGE_PER_DEVIL}${me.carried ? '' : '. <span class="warn">You have no weapon or shield</span>'}`;
     else if (nearQuestTotem && !me.ghost && me.quest) prompt = 'Finish your quest first';
     else if (me.ghost) prompt = sim.shopAt(me) && !this.shopOpen() ? 'Press <kbd>E</kbd> to open the shop' : '';
     else if (sim.shackAt(me) && !sim.servable(me) && !sim.canClaim(me) && !sim.rangeMarker(me))
-      prompt = this.shopOpen() ? '' : 'Press <kbd>E</kbd> to open the <span class="shack">weapon shack</span>';
+      prompt = this.shopOpen() ? '' : `Press <kbd>E</kbd> to see what the ${shackName(sim.shackAt(me)!.kind)} sells`;
     else if (sim.servable(me)) prompt = 'Press <kbd>E</kbd> for a ball, then <kbd>Space</kbd> to jump into it';
     else if (sim.canClaim(me)) prompt = 'Press <kbd>E</kbd> to start a flower hunt here';
     else if (sim.rangeMarker(me))
@@ -567,7 +635,7 @@ export class Hud {
       )
         prompt = 'Walk up to the totem';
     }
-    // A bike: what Z does, next to what E does here.
+    // A bike: what X does, next to what E does here.
     const riding = me.ride ? sim.bike(me.ride.bike) : undefined;
     if (me.ride && riding) {
       const left = riding.until - sim.time;
@@ -575,14 +643,14 @@ export class Hud {
       prompt =
         me.ride.phase === 'on' ? 'Getting on…'
         : me.ride.phase === 'off' ? 'Getting off…'
-        : `<kbd>Z</kbd> gets off · ${me.ride.seat === 'driver' ? 'you cannot attack while riding' : 'on the back you can attack'} · ${lasts}`;
-    } else if (!me.ritual && !this.shopOpen()) {
+        : `<kbd>X</kbd> gets off · ${me.ride.seat === 'driver' ? 'you cannot attack while riding' : 'on the back you can attack'} · ${lasts}`;
+    } else if (!me.ritual && !this.placing && !this.shopOpen()) {
       const at = sim.boardable(me);
       if (at) {
         const owner = at.bike.owner !== me.id ? sim.player(at.bike.owner) : undefined;
         const whose = owner ? `${escapeHtml(owner.name)}'s bike` : 'the bike';
         const what =
-          at.seat === 'passenger' ? `<kbd>Z</kbd> gets on the back of ${whose}` : owner ? `<kbd>Z</kbd> steals ${whose}` : '<kbd>Z</kbd> gets on the bike';
+          at.seat === 'passenger' ? `<kbd>X</kbd> gets on the back of ${whose}` : owner ? `<kbd>X</kbd> steals ${whose}` : '<kbd>X</kbd> gets on the bike';
         prompt = prompt ? `${prompt} · ${what}` : `${what} <small>(it lasts ${fmt(at.bike.until - sim.time)})</small>`;
       }
     }
@@ -650,10 +718,11 @@ export class Hud {
     return best;
   }
 
-  private nearestShack() {
-    let best;
+  private nearestShack(filter: (s: Shack) => boolean = () => true) {
+    let best: Shack | undefined;
     let bestD = Infinity;
     for (const s of this.sim.shacks) {
+      if (!filter(s)) continue;
       const d = dist(this.me.pos, s.pos);
       if (d < bestD) {
         bestD = d;
@@ -663,16 +732,31 @@ export class Hud {
     return best;
   }
 
-  private nearestShackText() {
-    const s = this.nearestShack();
-    return s ? ` (${Math.round(dist(this.me.pos, s.pos))} m ${compassDir(this.me.pos, s.pos)})` : '';
+  private nearestShackText(filter?: (s: Shack) => boolean) {
+    const s = this.nearestShack(filter);
+    return s ? ` (the nearest: ${Math.round(dist(this.me.pos, s.pos))} m ${compassDir(this.me.pos, s.pos)})` : '';
   }
 
   /** What you carry, and where to buy something else, for the status line when nothing else is going on. */
   private shackText() {
     const me = this.me;
     const what = me.carried ? `You carry ${weaponWithArticle(me.carried)}` : 'You carry nothing';
-    return `${what}; <span class="shack">weapon shacks</span> (orange on your map) sell others, and bikes (◉ ${BIKE_PRICE})${this.nearestShackText()}. `;
+    const shop = this.nearestShack((s) => s.kind !== 'boots');
+    const where = shop ? `a ${shackName(shop.kind)} ${this.where(shop.pos)} sells weapons` : 'nobody has built a weapon shack yet';
+    const build = me.prestige >= SHACK_COST ? '; <kbd>Z</kbd> builds one of your own' : '';
+    return `${what}; ${where}${build}. `;
+  }
+
+  /** Someone damages or brings down a shack you built: a short banner, wherever you are. */
+  private shackNews() {
+    const primed = this.shackNewsSeq >= 0;
+    for (const e of this.sim.events) {
+      if (e.seq <= this.shackNewsSeq) continue;
+      this.shackNewsSeq = e.seq;
+      if (!primed || (e.type !== 'shackHit' && e.type !== 'shackDown') || e.involves.at(-1) !== this.me.id) continue;
+      this.pop(`⚠ ${escapeHtml(e.text.split(' (')[0].replace(`${this.me.name}'s`, 'your'))}!`, 'threat');
+    }
+    if (!primed) this.shackNewsSeq = Math.max(0, this.shackNewsSeq);
   }
 
   private nearestShop() {
@@ -918,14 +1002,14 @@ export class Hud {
       ctx.stroke();
       ctx.globalAlpha = 1;
     }
-    // Weapon shacks, for the living only: an orange house.
+    // Shacks, for the living only: a house in the shack's colour, with a white rim when it is yours.
     if (!me.ghost) {
       for (const shack of sim.shacks) {
         const x = tx(shack.pos.x);
         const z = tz(shack.pos.z);
-        ctx.fillStyle = SHACK;
-        ctx.strokeStyle = '#000';
-        ctx.lineWidth = k;
+        ctx.fillStyle = hex(shackSpec(shack.kind).color);
+        ctx.strokeStyle = shack.owner === me.id ? '#fff' : '#000';
+        ctx.lineWidth = (shack.owner === me.id ? 2 : 1) * k;
         ctx.beginPath();
         ctx.moveTo(x - 5 * k, z + 5 * k);
         ctx.lineTo(x - 5 * k, z - 1 * k);
@@ -1044,9 +1128,9 @@ export class Hud {
 
 /** What F does with what you hold. */
 function attackHint(sim: Sim, me: Player): string {
-  if (!sim.handsFree(me)) return '<span class="warn">you cannot attack while riding: get off with <kbd>Z</kbd></span>';
+  if (!sim.handsFree(me)) return '<span class="warn">you cannot attack while riding: get off with <kbd>X</kbd></span>';
   const cls = weaponClass(me.item);
-  if (!cls) return '<span class="warn">no weapon: buy one at a <span class="shack">weapon shack</span></span>';
+  if (!cls) return '<span class="warn">no weapon: buy one at a shack</span>';
   if (cls === 'shield') return '<kbd>F</kbd>/click: raise the shield (hold to keep it up; push it into someone to take their weapon)';
   return `<kbd>F</kbd>/click: ${cls === 'bow' ? 'shoot' : 'swing'}`;
 }
