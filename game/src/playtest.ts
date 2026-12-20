@@ -25,6 +25,11 @@ export const PLAYTESTS: Playtest[] = [
     label: 'Building and wrecking shacks',
     help: 'Plenty of Prestige and coins to build shacks with (Z), one of each kind built by someone else to shop at or wreck, and a devil totem close by.',
   },
+  {
+    id: 'pickpocket',
+    label: 'Pickpocketing',
+    help: 'Bots with full pockets stroll about and stop now and then. Sneak up behind one (C) and hold E. A cobbler close by sells quiet boots, to keep up with the ones that walk.',
+  },
 ];
 
 export interface PlaytestOptions {
@@ -43,6 +48,8 @@ export function startPlaytest(id: string, sim: Sim, opts: PlaytestOptions): Play
   switch (id) {
     case 'shacks':
       return shackTest(sim, opts);
+    case 'pickpocket':
+      return pickpocketTest(sim, opts);
     case 'crouch':
     default:
       return crouchTest(sim, opts);
@@ -81,6 +88,26 @@ function shackTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
   };
 }
 
+// ---- pickpocketing ----------------------------------------------------------------
+
+/** Bots to steal from, walking upright around a small patch, and a cobbler for quiet boots. */
+function pickpocketTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
+  const run = crouchTest(sim, opts, false);
+  const { me } = run;
+  const w = sim.world;
+  const rng = new Rng((Math.random() * 1e9) | 0);
+  me.coins = 200;
+  const bots = sim.players.filter((p) => p !== me);
+  for (const p of bots) {
+    p.coins = Math.floor(rng.range(50, 600));
+    p.prestige = Math.floor(rng.range(50, 600));
+  }
+  let spot = w.findLand(rng, me.pos, 5, 9);
+  for (let k = 0; k < 100 && w.obstaclesNear(spot, 1.5).length; k++) spot = w.findLand(rng, me.pos, 5, 12);
+  sim.placeShack('boots', spot, heading(sub(me.pos, spot)), bots[0]);
+  return run;
+}
+
 // ---- crouching ------------------------------------------------------------------
 
 /** How big the patch is, and how many bots sneak around in it. */
@@ -106,7 +133,8 @@ interface Sneaker {
   switchAt: number;
 }
 
-function crouchTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
+/** @param hide False: the bots never sneak, but walk about and stop in plain sight. */
+function crouchTest(sim: Sim, opts: PlaytestOptions, hide = true): PlaytestRun {
   const w = sim.world;
   const rng = new Rng((Math.random() * 1e9) | 0);
   const center = coverPatch(sim);
@@ -124,7 +152,7 @@ function crouchTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
   const sneakers: Sneaker[] = botProfiles(CROUCH_BOTS).map((b) => {
     const p = sim.addPlayer({ name: b.name, color: b.color, skills: b.skills, pos: w.findLand(rng, center, 5, CROUCH_RADIUS) });
     p.facing = rng.range(0, Math.PI * 2);
-    const upright = rng.next() < 0.3;
+    const upright = !hide || rng.next() < 0.3;
     return {
       p,
       target: null,
@@ -132,7 +160,7 @@ function crouchTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
       checkPos: { ...p.pos },
       checkAt: sim.time,
       upright,
-      switchAt: sim.time + (upright ? rng.range(UPRIGHT_MIN, UPRIGHT_MAX) : rng.range(0, SNEAK_MAX)),
+      switchAt: !hide ? Infinity : sim.time + (upright ? rng.range(UPRIGHT_MIN, UPRIGHT_MAX) : rng.range(0, SNEAK_MAX)),
     };
   });
 

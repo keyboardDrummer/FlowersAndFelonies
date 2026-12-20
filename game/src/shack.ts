@@ -6,7 +6,7 @@ import { escapeHtml } from './render/view';
 import { shackThumbnails } from './render/weapons';
 import { BOOTS, Boot } from './sim/boots';
 
-const BOOT_PICS: Record<Boot, string> = { runner: '🥾', sprint: '👟', skates: '⛸️' };
+const BOOT_PICS: Record<Boot, string> = { runner: '🥾', sprint: '👟', skates: '⛸️', quiet: '🥷' };
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -36,7 +36,7 @@ export class ShackPanel {
     window.addEventListener('keydown', (e) => {
       if (e.repeat || e.target instanceof HTMLInputElement) return;
       if (e.code === 'Escape') this.setOpen(false);
-      // E at a shack; but at a totem, a marker or a ball post E does that instead.
+      // E at a shack; but at a totem, a marker, a ball post or someone's pockets E does that instead.
       if (e.code === 'KeyE' && this.sim.shackAt(this.me) && !this.busyHere()) this.setOpen(!this.open);
     });
   }
@@ -45,7 +45,7 @@ export class ShackPanel {
   private busyHere() {
     const sim = this.sim;
     const me = this.me;
-    return !!sim.usableTotem(me) || sim.canClaim(me) || !!sim.rangeMarker(me) || !!sim.servable(me);
+    return !!sim.usableTotem(me) || sim.canClaim(me) || !!sim.rangeMarker(me) || !!sim.servable(me) || !!me.steal || sim.canSteal(me);
   }
 
   get isOpen() {

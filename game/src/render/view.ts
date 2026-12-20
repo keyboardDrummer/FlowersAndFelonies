@@ -1337,7 +1337,7 @@ export class WorldView {
       // Sneaking has two poses, eased in and out: a low creep on the move, and
       // lying flat on the ground once keeping still.
       const sneak = p.sneaking && !picking && !p.ghost && !p.action;
-      const lying = sneak && p.stillFor >= STILL_SECONDS;
+      const lying = sneak && !p.steal && p.stillFor >= STILL_SECONDS;
       const ease = Math.min(1, dt * 7);
       pv.creep += ((sneak && !lying ? 1 : 0) - pv.creep) * ease;
       pv.prone += ((lying ? 1 : 0) - pv.prone) * ease;
@@ -1386,6 +1386,8 @@ export class WorldView {
       const reach = Math.sin(pv.bob * 1.6 + 0.6) * 0.2 * Math.min(1, speed / 1.5);
       pv.armL.rotation.x = mix(picking ? -1.2 + Math.sin(time * 14) * 0.2 : -swing * 0.9, -1.45 - reach, -2.6);
       pv.armR.rotation.x = mix(picking ? -1.2 - Math.sin(time * 14) * 0.2 : swing * 0.9, -1.45 + reach, -2.6);
+      // Picking a pocket: one hand reaches out and fumbles.
+      if (p.steal) pv.armR.rotation.x = -2.2 + Math.sin(time * 9) * 0.15;
       pv.head.rotation.y = mix(0, peek, peek * 0.3);
       // Dress first: the quest looks then take off a hat or what is on the back.
       this.dress(pv, p.outfit, p.boots ?? 'runner');
@@ -1416,13 +1418,13 @@ export class WorldView {
       for (const e of pv.eyes) e.scale.y = closed ? 0.15 : 1.2;
       const html =
         `<span class="dot" style="background:${hex(p.color)}"></span>${escapeHtml(p.name)}` +
-        ` <span class="prestige">★ ${p.prestige}</span>`;
+        ` <span class="prestige">★ ${p.prestige + (p === me && p.robbed && !p.robbed.noticed ? p.robbed.prestige : 0)}</span>`;
       if (pv.labelHtml !== html) pv.label.innerHTML = pv.labelHtml = html;
       // The same bar shows a ritual under way, in red: everyone can see who stands still for one.
       const ritual = !!p.ritual;
-      pv.pickBar.style.display = picking || ritual ? 'block' : 'none';
+      pv.pickBar.style.display = picking || ritual || p.steal ? 'block' : 'none';
       pv.pickBar.classList.toggle('ritual', ritual);
-      const done = ritual ? sim.ritualProgress(p) : p.pickProgress / PICK_TIME;
+      const done = ritual ? sim.ritualProgress(p) : p.steal ? sim.stealProgress(p) : p.pickProgress / PICK_TIME;
       (pv.pickBar.firstChild as HTMLDivElement).style.width = `${Math.min(100, done * 100)}%`;
     }
     for (const id of [...this.players.keys()]) if (!sim.player(id)) this.removePlayer(id);

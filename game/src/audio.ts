@@ -38,6 +38,7 @@ export type Sfx =
   | 'stick'
   | 'disarm'
   | 'arm'
+  | 'steal'
   | 'hammer'
   | 'crack'
   | 'crash'
@@ -806,6 +807,11 @@ export class Music {
         this.noiseHit(t, 0.35, 0.25, 'highpass', 3000, this.sfxBus);
         tone(84, 0.05, 0.5, 'triangle', 0.06);
         tone(91, 0.08, 0.4, 'sine', 0.05);
+        break;
+      case 'steal':
+        // A rustle of cloth, and a few coins clinking.
+        this.noiseHit(t, 0.12, 0.15, 'bandpass', 2500, this.sfxBus);
+        [96, 100, 98, 103].forEach((n, i) => tone(n, 0.08 + i * 0.07, 0.18, 'triangle', 0.06));
         break;
       case 'hammer':
         // Three blows on a nail, the last one the firmest.

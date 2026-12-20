@@ -2,7 +2,7 @@
  * The game manual: abilities, keys, the games and the scoring. Numbers come
  * straight from the rules, so the manual stays right when they are tuned.
  */
-import { RUNNER_REGEN, SKATE_RAMP, SKATE_START, SKATE_TOP, WINDED_SPEED, bootSpec } from './sim/boots';
+import { QUIET_COST, QUIET_REGEN, RUNNER_REGEN, SKATE_RAMP, SKATE_START, SKATE_TOP, WINDED_SPEED, bootSpec } from './sim/boots';
 import { PRICE_BASE, PRICE_OWNED_GROWTH, PRICE_TIER_GROWTH } from './sim/cosmetics';
 import { BASH_DELAY, BLOCK_COOLDOWN, BLOCK_TIME, SHIELD_SPEED, WEAPONS } from './sim/weapons';
 import { PRESTIGE_PER_SHACK, SHACKS, SHACK_COST, SHACK_HP, SHACK_SHARE, shackFor } from './sim/shacks';
@@ -59,6 +59,12 @@ import {
   SPOT_SECONDS,
   SNEAK_SPEED,
   SHOOT_DURATION,
+  STEAL_COOLDOWN,
+  STEAL_MAX,
+  STEAL_MIN,
+  STEAL_NOTICE_SECONDS,
+  STEAL_SECONDS,
+  STEAL_SHARE,
   STARTLE_SPRINT,
   STARTLE_WALK,
   SWORD_WINDUP,
@@ -227,7 +233,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <tr><td><kbd>Shift</kbd></td><td>Sprint. Uses stamina.</td></tr>
         <tr><td><kbd>C</kbd></td><td>Sneak: move slower and stay hidden. Press again, or sprint, to stop.</td></tr>
         <tr><td><kbd>Space</kbd></td><td>Jump, about ${r1(JUMP_HEIGHT)} m high. Costs a little stamina. The only way to touch a keep-up ball.</td></tr>
-        <tr><td><kbd>E</kbd> (hold)</td><td>Interact: start a game at its totem or post, pick a flower, borrow a catapult, get a keep-up ball,
+        <tr><td><kbd>E</kbd> (hold)</td><td>Interact: start a game at its totem or post, pick a flower, borrow a catapult, get a keep-up ball, pick a pocket while sneaking,
         take a totem's quest, come back to life at a revival totem (or for revenge at a judge totem), open a shack, or open a shop as a ghost.</td></tr>
         <tr><td><kbd>F</kbd> or left click</td><td>Use what you hold, toward where you look: swing a blade, shoot a bow, raise the shield (hold to keep it up), or sling a stone.
         A click only does this while the mouse is locked.</td></tr>
@@ -299,6 +305,8 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li><b>Skates</b> (◉ ${bootSpec('skates')!.price}): no sprinting, and you start at ${pct(SKATE_START)} of walking speed. Keep going in a straight line and you pick up speed, up to
         ${r1(WALK_SPEED * SKATE_TOP)} m/s after ${r1(SKATE_RAMP)} s. Turning costs it: a right angle, and you are back to slower than walking.
         Stamina comes back as with runner boots. Going fast on skates tramples flowers and scares pigeons, just like sprinting.</li>
+        <li><b>Quiet boots</b> (◉ ${bootSpec('quiet')!.price}): you sneak at full walking speed, at ${r1(QUIET_COST)} s of stamina per second (${r1(staminaMax(at(4)) / QUIET_COST)} s on a full bar at Running 4).
+        When it runs out you sneak at the usual pace. It comes back at ${r1(QUIET_REGEN)} s per second, moving or not, but <b>never while you sneak</b>.</li>
       </ul>
       <p>Run the bar dry and it turns red: you are exhausted until it recovers. Careful: sprinting over a flower in the open <b>tramples</b> it,
       and sprinting near trees scares pigeons off.</p>`,
@@ -471,6 +479,15 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>The status line tells you when someone is looking right at you, and when you have been spotted.</li>
         <li>Devils remember where they last saw or heard you and come looking. They stop and stare at the bushes and trees
         around that spot, starting in the direction you were going.</li>
+      </ul>
+      <h4>Picking pockets</h4>
+      <ul>
+        <li>Sneak up right behind someone who does not see you, and <b>hold <kbd>E</kbd></b> for ${STEAL_SECONDS} s. You take ${pct(STEAL_SHARE)} of their coins
+        and ${pct(STEAL_SHARE)} of their Prestige: at least ${STEAL_MIN} and at most ${STEAL_MAX} of each, if they have it.</li>
+        <li>You may move along with them. It fails if they turn around or spot you, if you let go, or if they get away from you.
+        Someone who walks is faster than a sneaker, unless you wear <b>quiet boots</b> (see <i>Skills</i>).</li>
+        <li>They notice ${STEAL_NOTICE_SECONDS} s later: that they were stolen from, not by whom. Be gone by then.</li>
+        <li>Nobody can steal from the same player again for ${STEAL_COOLDOWN} s. Bots do not steal.</li>
       </ul>
     `,
   },
