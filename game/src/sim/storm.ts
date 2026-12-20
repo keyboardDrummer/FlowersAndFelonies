@@ -22,9 +22,9 @@ export const STORM_HEIGHT = 15;
 export const STRIKE_EVERY_MIN = 3;
 export const STRIKE_EVERY_MAX = 7;
 /** Seconds from the mark on the ground to the bolt. */
-export const STRIKE_WARNING = 0.8;
+export const STRIKE_WARNING = 1.2;
 /** How close to the mark a bolt kills, or burns down a shack (meters). */
-export const STRIKE_RADIUS = 2.5;
+export const STRIKE_RADIUS = 4.5;
 /** The chance a bolt is aimed at someone or a shack under the cloud, when there is any; otherwise anywhere under it. */
 export const STRIKE_AIMED = 0.7;
 

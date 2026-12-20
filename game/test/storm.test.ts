@@ -188,13 +188,14 @@ describe('storms', () => {
   }
 
   it('on the wet ground under it only sprint boots get out of a circle in time', () => {
-    expect(escapes('sprint', 0.25)).toBe(true);
-    expect(escapes('runner', 0.25)).toBe(false);
-    expect(escapes('quiet', 0.25)).toBe(false);
+    // A wide circle with time to see it: sprint boots get out even after a good half second.
+    expect(escapes('sprint', 0.45)).toBe(true);
+    expect(escapes('runner', 0.35)).toBe(false);
+    expect(escapes('quiet', 0.35)).toBe(false);
     // On dry ground runner boots make it.
     expect(escapes('runner', 0.25, false)).toBe(true);
     // Too slow, and even sprint boots do not save you.
-    expect(escapes('sprint', 0.5)).toBe(false);
+    expect(escapes('sprint', 0.7)).toBe(false);
   });
 
   it('a bolt aimed at someone walking lands ahead of them', () => {
@@ -225,7 +226,7 @@ describe('storms', () => {
   it('a bolt leaves glass that pays whoever walks over it, and crumbles if nobody does', () => {
     const { sim, storm } = setup();
     const c = stormPos(storm, sim.time);
-    const p = sim.addPlayer({ name: 'Ann', color: 0, skills, isHuman: true, pos: add(c, v(6, 0)) });
+    const p = sim.addPlayer({ name: 'Ann', color: 0, skills, isHuman: true, pos: add(c, v(8, 0)) });
     p.safeUntil = 0;
     p.boots = 'sprint';
     const mark = add(c, v(2, 0));
