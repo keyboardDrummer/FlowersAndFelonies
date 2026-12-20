@@ -43,17 +43,59 @@ Together with how players relate to each other, this gives five types of games:
 
 | Type | What it is | Examples |
 | --- | --- | --- |
-| Solo safe | You play on your own, against the clock or your own best score | Practice games, a checkpoint run |
+| Solo safe | You play for yourself, against the clock. Others can play alongside, but you do not need them | Flower hunt, pigeon shoot |
 | Cooperative safe | Everyone in the game gains by playing well together | Keep-up |
-| Competitive safe | Players compete, and losing only costs you the win | Flower hunt, pigeon shoot |
-| Competitive risky | Players take things from each other | Robbing each other's hidden loot |
-| Competitive dangerous | Players kill each other to win | Duel, devil quest, survival quest |
+| Competitive safe | Players compete, and losing only costs you the win | Heist: hide loot and rob each other's stashes. The loot belongs to the game until it ends, so you never lose anything you had before |
+| Competitive risky | Players take things from each other | Pickpocketing |
+| Competitive dangerous | Players kill each other to win | Devil, angel and survival quests, duel |
 
 The type only describes the game itself, never its surroundings. Because there are no safeguards, anyone can walk into any game. A solo safe game is not actually safe in a zone that also has competitive dangerous games: someone there has a reason to kill you while you play. This is also what makes a solo game fit "Everything is multiplayer".
 
+## Measuring the type of a game
+
+How solo, cooperative or competitive a game is, can be measured. Take a group of average players, let a strong player join them, and compare what everybody earns per minute before and after:
+
+- **own**: what the strong player earns.
+- **gain**: how much more the others earn together because the strong player joined (0 if they earn less).
+- **loss**: how much less the others earn together because the strong player joined (0 if they earn more).
+
+Out of everything the strong player adds, **own + gain**:
+
+- **cooperative = gain / (own + gain)**: the part that goes to others.
+- **competitive = loss / (own + gain)**: the part that was taken from others.
+- **solo = (own − loss) / (own + gain)**: the part that is neither.
+
+The three always add up to 1, and the largest one gives the game its type. For the pure forms, with skill *s* for each player:
+
+| Pure form | What player *i* earns | Solo | Cooperative | Competitive |
+| --- | --- | --- | --- | --- |
+| Solo: the total is the sum of everyone's skill | *sᵢ* | 1 | 0 | 0 |
+| Cooperative: everyone earns the product (or the minimum) of all skills, and one player alone earns nothing | *s₁ × s₂ × … × sₙ* | 1/*n* | (*n* − 1)/*n* | 0 |
+| Competitive: a fixed prize is divided by skill | *prize × sᵢ / (s₁ + … + sₙ)* | 0 | 0 | 1 |
+
+The cooperative form is measured by adding the last player the team needs, so with a team of 2 it is 50% cooperative and with a team of 10 it is 90%. When competitive is above 1 (and solo below 0), the others lose more than the strong player earns.
+
+Danger is measured separately. These numbers say how much the others lose, danger says what they lose: a chance to earn (safe), something they already had (risky) or their life (dangerous).
+
+Measured with AI players, with one game of its kind on the map:
+
+| Game | Joining 1 player: solo / cooperative / competitive | Joining 4 players | Joining 8 players |
+| --- | --- | --- | --- |
+| Flower hunt | 0.78 / 0 / 0.22 | 0.44 / 0 / 0.56 | 0.43 / 0 / 0.57 |
+| Pigeon shoot | 0.74 / 0 / 0.26 | 0.85 / 0 / 0.15 | 0.43 / 0 / 0.57 |
+| Keep-up | 0.49 / 0.51 / 0 | 0.51 / 0 / 0.49 | 0.58 / 0 / 0.42 |
+| Heist | 0.32 / 0 / 0.68 | −0.47 / 0 / 1.47 | −0.61 / 0 / 1.61 |
+
+(Averages of 24 games of 8 minutes. The pigeon shoot and the larger keep-up groups vary a lot between games, so those numbers are rough.)
+
+What this tells us:
+
+- The type of a game depends on how crowded it is. A flower hunt has 20 flowers, so with few players it is solo, and with many they race for the same flowers. To keep it solo, the number of flowers should grow with the number of players.
+- Keep-up is only cooperative for the second player, who makes it possible at all. After that, players compete for the same balls. To keep it cooperative, a larger group should be able to earn more per player than a smaller one, for example by paying more when more different players touch the ball.
+
 # Zones
 
-The world has three zones, which go up in both competitiveness and danger: **start**, **average** and **warzone**. The start zone has only safe games, no risky or dangerous ones: new players first learn the world without games that cost them their things or their life. All numbers below are starting points to be tuned by playtesting.
+The world has three zones, which go up in both competitiveness and danger: **start**, **average** and **warzone**. The start zone offers only safe games: new players first learn the world without being drawn into games that cost them their things or their life. Nothing forbids stealing or dueling there, but no place or quest invites players to it. All numbers below are starting points to be tuned by playtesting.
 
 ## Which games are in each zone
 
@@ -69,19 +111,23 @@ Share of the games in a zone that are of each type:
 
 ## What games pay in each zone
 
-More risk, more reward. Every game has a base pay, which is higher for riskier types of games. The zone multiplies that base pay. The baseline, ×1, is the first zone in which a type of game appears: the start zone for safe games, and the average zone for risky and dangerous games.
+More risk, more reward. Every game has a base pay, which is higher for riskier types of games. The zone multiplies that base pay. The baseline, ×1, is the first zone in which a type of game appears: the start zone for safe games, and the average zone for risky and dangerous games. Players who steal or duel in the start zone anyway get ×1 too.
 
 | Type | Start | Average | Warzone |
 | --- | --- | --- | --- |
 | Solo safe | ×1 | ×1.5 | ×4 |
 | Cooperative safe | ×1 | ×1.5 | ×3.5 |
 | Competitive safe | ×1 | ×1.5 | ×3.5 |
-| Competitive risky | none here | ×1 | ×2 |
-| Competitive dangerous | none here | ×1 | ×2 |
+| Competitive risky | ×1 | ×1 | ×2 |
+| Competitive dangerous | ×1 | ×1 | ×2 |
 
 - Multipliers only compare a game with the same game in another zone. A ×1 dangerous game still pays more than a ×1.5 safe game in the same zone, because its base pay is higher.
 - Safe games get the highest multipliers, because the zone adds the most risk to them. A dangerous game is already dangerous by itself, and its base pay covers that.
 - Solo safe games in the warzone have the highest multiplier of all: you play them without anyone to watch your back. They are rare and everyone knows they pay well, so expect company.
+
+## For now: three separate servers
+
+Until the world is large enough to hold all three zones, each zone is a server of its own: players choose one before they join. Each has its own land, games and look. The rest of this chapter is about the goal: one world in which the zones blend into each other.
 
 ## Creating zones without borders
 

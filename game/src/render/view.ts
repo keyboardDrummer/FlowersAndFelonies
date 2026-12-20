@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { inViewCone, ViewConePass } from './viewCone';
+import { ZoneAir, ZoneLook, dotTexture, lookOf } from './zoneLooks';
 import { CSS2DObject, CSS2DRenderer } from 'three/examples/jsm/renderers/CSS2DRenderer.js';
 import { Rng, Vec2, angleDiff, dist, heading, nearCopy, sub, wrapDelta } from '../sim/math';
 import {
@@ -456,6 +457,9 @@ export class WorldView {
   private players = new Map<number, PlayerView>();
   private flowers = new Map<number, FlowerView>();
   private sun!: THREE.DirectionalLight;
+  private look!: ZoneLook;
+  /** Petals, leaves or embers in the air, depending on the zone. */
+  private air: ZoneAir | null = null;
   private markers: HuntMarker[] = [];
   private fieldMarkers: HuntMarker[] = [];
   /** The balls piled on each keep-up post: one goes each time the post hands one out. */
@@ -544,11 +548,13 @@ export class WorldView {
 
   private buildStatic(w: World) {
     const s = this.scene;
-    s.background = new THREE.Color(0xa9d6f5);
-    s.fog = new THREE.Fog(0xa9d6f5, 70, 230);
+    const look = (this.look = lookOf(w.zone));
+    this.viewCone.setVeil(look.veil);
+    s.background = new THREE.Color(look.sky);
+    s.fog = new THREE.Fog(look.sky, look.fogNear, look.fogFar);
 
-    s.add(new THREE.HemisphereLight(0xdff1ff, 0x4f6b2f, 1.4));
-    this.sun = new THREE.DirectionalLight(0xfff2d6, 2.2);
+    s.add(new THREE.HemisphereLight(look.skyLight, look.groundLight, look.skyPower));
+    this.sun = new THREE.DirectionalLight(look.sun, look.sunPower);
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(2048, 2048);
     const sc = this.sun.shadow.camera;
@@ -582,10 +588,10 @@ export class WorldView {
       (t.blossom ? blossomCrowns : leafCrowns).push(compose(t.pos.x, cy, t.pos.z, rot(), r, r * 0.85, r));
       this.occluders.push({ c: new THREE.Vector3(t.pos.x, cy, t.pos.z), r: r * 0.95 });
     }
-    land.add(instanced(new THREE.CylinderGeometry(0.22, 0.32, 1, 7), lambert(0x6b4a2b), trunks, true));
+    land.add(instanced(new THREE.CylinderGeometry(0.22, 0.32, 1, 7), lambert(look.trunk), trunks, true));
     const crownGeo = new THREE.IcosahedronGeometry(1, 1);
-    land.add(instanced(crownGeo, lambert(0xf6c4d8, true), blossomCrowns, true));
-    land.add(instanced(crownGeo, lambert(0x3f7a35, true), leafCrowns, true));
+    land.add(instanced(crownGeo, lambert(0xffffff, true), blossomCrowns, true, look.blossom));
+    land.add(instanced(crownGeo, lambert(0xffffff, true), leafCrowns, true, look.leaves));
 
     // Boulders.
     const boulders = w.boulders.map((b) => {
@@ -593,24 +599,30 @@ export class WorldView {
       this.occluders.push({ c: new THREE.Vector3(b.pos.x, y + b.height * 0.4, b.pos.z), r: b.radius * 0.9 });
       return compose(b.pos.x, y + b.height * 0.25, b.pos.z, rot(), b.radius, b.height, b.radius);
     });
-    land.add(instanced(new THREE.DodecahedronGeometry(1, 0), lambert(0x8f8b82, true), boulders, true));
+    land.add(instanced(new THREE.DodecahedronGeometry(1, 0), lambert(look.boulder, true), boulders, true));
 
     // Bushes, where flowers hide.
     const bushes = w.bushes.map((b) =>
       compose(b.pos.x, w.terrainAt(b.pos.x, b.pos.z) + b.radius * 0.5, b.pos.z, rot(), b.radius, b.radius * 0.75, b.radius),
     );
-    land.add(instanced(new THREE.IcosahedronGeometry(1, 1), lambert(0x2f6b2a, true), bushes, true));
+    land.add(instanced(new THREE.IcosahedronGeometry(1, 1), lambert(look.bush, true), bushes, true));
 
     // Grass tufts.
     const tufts: THREE.Matrix4[] = [];
-    for (let i = 0; i < 14000; i++) {
+    for (let i = 0; i < look.tufts; i++) {
       const x = rng.range(-w.halfSize, w.halfSize);
       const z = rng.range(-w.halfSize, w.halfSize);
       if (w.isWater({ x, z })) continue;
       const h = rng.range(0.15, 0.35);
       tufts.push(compose(x, w.terrainAt(x, z) + h / 2, z, rot(), 1, h, 1));
     }
-    land.add(instanced(new THREE.ConeGeometry(0.07, 1, 4), lambert(0x5c9a3c), tufts, false));
+    land.add(instanced(new THREE.ConeGeometry(0.07, 1, 4), lambert(look.tuft), tufts, false));
+    if (look.ruins) this.buildRuins(w, land);
+    if (look.clouds) this.buildClouds(w, land, look.clouds);
+    if (look.air) {
+      this.air = new ZoneAir(look.air, dotTexture());
+      s.add(this.air.points);
+    }
 
     const L = w.size;
     for (let i = -1; i <= 1; i++) {
@@ -636,18 +648,67 @@ export class WorldView {
     s.add(this.senseBeam);
   }
 
+  /** Sharpened stakes leaning out around the bigger boulders (which are solid anyway), some with a torn banner. */
+  private buildRuins(w: World, land: THREE.Group) {
+    const rng = new Rng(43);
+    const stakes: THREE.Matrix4[] = [];
+    const banners: THREE.Matrix4[] = [];
+    for (const b of w.boulders) {
+      if (b.radius < 1.1) continue;
+      const y = w.terrainAt(b.pos.x, b.pos.z);
+      const turn = rng.range(0, Math.PI * 2);
+      for (let k = 0; k < 4; k++) {
+        const a = turn + (k * Math.PI) / 2 + rng.range(-0.3, 0.3);
+        const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(rng.range(0.35, 0.7), a, 0, 'YXZ'));
+        const h = rng.range(1.8, 2.8);
+        stakes.push(compose(b.pos.x + Math.sin(a) * b.radius * 0.75, y + h * 0.4, b.pos.z + Math.cos(a) * b.radius * 0.75, q, 1, h, 1));
+      }
+      if (rng.next() > 0.35) continue;
+      const pole = y + b.height * 0.6;
+      stakes.push(compose(b.pos.x, pole + 1.6, b.pos.z, new THREE.Quaternion(), 0.8, 4, 0.8));
+      const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, turn, 0));
+      banners.push(compose(b.pos.x + Math.cos(turn) * 0.5, pole + 2.6, b.pos.z - Math.sin(turn) * 0.5, q, 1, 1, 1));
+    }
+    land.add(instanced(new THREE.ConeGeometry(0.09, 1, 5), lambert(0x3a2c24), stakes, true));
+    // A banner with a ragged lower edge.
+    const cloth = new THREE.Shape();
+    cloth.moveTo(-0.5, 0.6);
+    for (const [x, y] of [[0.5, 0.6], [0.5, -0.5], [0.3, -0.2], [0.12, -0.75], [-0.1, -0.3], [-0.3, -0.6], [-0.5, -0.25]]) cloth.lineTo(x, y);
+    const red = new THREE.MeshLambertMaterial({ color: 0x9c1f1f, side: THREE.DoubleSide });
+    land.add(instanced(new THREE.ShapeGeometry(cloth), red, banners, true));
+  }
+
+  /** Puffy clouds high over the land. */
+  private buildClouds(w: World, land: THREE.Group, n: number) {
+    const rng = new Rng(44);
+    const puffs: THREE.Matrix4[] = [];
+    for (let i = 0; i < n; i++) {
+      const x = rng.range(-w.halfSize, w.halfSize);
+      const z = rng.range(-w.halfSize, w.halfSize);
+      const y = rng.range(48, 66);
+      for (let k = 0; k < 4; k++) {
+        const r = rng.range(4, 8);
+        puffs.push(compose(x + (k - 1.5) * 6, y + rng.range(-1, 1), z + rng.range(-3, 3), new THREE.Quaternion(), r, r * 0.45, r * 0.8));
+      }
+    }
+    const mat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85 });
+    const mesh = instanced(new THREE.IcosahedronGeometry(1, 2), mat, puffs, false);
+    mesh.receiveShadow = false;
+    land.add(mesh);
+  }
+
   private buildTerrain(w: World): THREE.Mesh {
     const size = w.halfSize * 2;
     const geo = new THREE.PlaneGeometry(size, size, size, size); // one vertex per meter
     geo.rotateX(-Math.PI / 2);
     const pos = geo.attributes.position as THREE.BufferAttribute;
     const colors = new Float32Array(pos.count * 3);
-    const grass = new THREE.Color(0x7cb350);
-    const lush = new THREE.Color(0x5e9a3e);
-    const dry = new THREE.Color(0xa7b85a);
-    const rock = new THREE.Color(0x8c8577);
-    const mud = new THREE.Color(0x9c8a5e);
-    const bed = new THREE.Color(0x6f6650);
+    const grass = new THREE.Color(this.look.grass);
+    const lush = new THREE.Color(this.look.lush);
+    const dry = new THREE.Color(this.look.dry);
+    const rock = new THREE.Color(this.look.rock);
+    const mud = new THREE.Color(this.look.mud);
+    const bed = new THREE.Color(this.look.bed);
     const c = new THREE.Color();
     for (let i = 0; i < pos.count; i++) {
       const x = pos.getX(i);
@@ -674,11 +735,11 @@ export class WorldView {
   private buildWater(w: World): THREE.Group {
     const group = new THREE.Group();
     const mat = new THREE.MeshPhongMaterial({
-      color: 0x3f8fd0,
+      color: this.look.water,
       transparent: true,
       opacity: 0.82,
       shininess: 90,
-      specular: 0x99ccff,
+      specular: this.look.waterShine,
       side: THREE.DoubleSide,
     });
     for (const s of w.streams) {
@@ -1967,7 +2028,9 @@ export class WorldView {
     }
 
     // Shadows follow the player.
-    this.sun.position.set(target.x + 30, target.y + 50, target.z + 20);
+    const [sx, sy, sz] = this.look.sunAt;
+    this.sun.position.set(target.x + sx, target.y + sy, target.z + sz);
+    this.air?.update(dt, time, target);
     this.sun.target.position.copy(target);
 
     this.viewCone.render(this.scene, this.camera, target, this.cameraYaw, this.movers());
@@ -2680,9 +2743,11 @@ function compose(x: number, y: number, z: number, q: THREE.Quaternion, sx: numbe
   return new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), q, new THREE.Vector3(sx, sy, sz));
 }
 
-function instanced(geo: THREE.BufferGeometry, mat: THREE.Material, matrices: THREE.Matrix4[], shadows: boolean) {
+function instanced(geo: THREE.BufferGeometry, mat: THREE.Material, matrices: THREE.Matrix4[], shadows: boolean, colors?: number[]) {
   const mesh = new THREE.InstancedMesh(geo, mat, Math.max(1, matrices.length));
   matrices.forEach((m, i) => mesh.setMatrixAt(i, m));
+  // Each in one of the colours, mixed as by chance but the same for everyone.
+  if (colors) matrices.forEach((_, i) => mesh.setColorAt(i, new THREE.Color(colors[(i * 7 + (i >> 2)) % colors.length])));
   mesh.count = matrices.length;
   mesh.castShadow = shadows;
   mesh.receiveShadow = true;

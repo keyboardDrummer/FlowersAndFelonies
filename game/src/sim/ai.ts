@@ -534,11 +534,11 @@ export class BotBrain {
     const sim = this.sim;
     const p = this.player;
     if (sim.time < this.nextBuildAt || p.prestige < SHACK_COST * BUILD_RESERVE || p.duel || (p.quest && p.quest.kind !== 'angel') || p.ghost || p.item === 'catapult') return;
-    const scarce = SHACKS.map(({ id }) => ({
+    const scarce = SHACKS.filter(({ id }) => sim.world.zone.botShacks.includes(id)).map(({ id }) => ({
       id,
       // How much of what the crowd needs is there already.
-      share: sim.shacks.filter((s) => s.kind === id).length / Math.max(1, Math.round(sim.players.length / PLAYERS_PER_SHACK[id])),
-      near: sim.shacks.some((s) => s.kind === id && dist(s.pos, p.pos) < BUILD_SPREAD),
+      share: sim.shacks.filter((s) => s.kind === id && s.owner >= 0).length / Math.max(1, Math.round(sim.players.length / PLAYERS_PER_SHACK[id])),
+      near: sim.shacks.some((s) => s.kind === id && s.owner >= 0 && dist(s.pos, p.pos) < BUILD_SPREAD),
     }))
       .filter((k) => k.share < 1 && !k.near)
       .sort((a, b) => a.share - b.share)[0];
@@ -578,7 +578,7 @@ export class BotBrain {
     if ((this.goalTimer <= 0 && !this.inHeist()) || !valid) {
       this.goalTimer = GOAL_MAX_HOLD;
       this.goal = this.chooseGoal(true);
-      if (!this.only && this.wantsDuel(DUEL_WISH[this.personality.role])) this.ritualWanted = 'duel';
+      if (!this.only && this.wantsDuel(DUEL_WISH[this.personality.role] * this.sim.world.zone.duelWish)) this.ritualWanted = 'duel';
       const want = this.only ? null : this.wantSeek();
       if (want) {
         // Choose again once the spell shows the way.
@@ -785,7 +785,9 @@ export class BotBrain {
     const p = this.player;
     if (busy(p) || p.item === 'catapult' || p.seek || sim.isHunting(p) || this.inHeist() || !this.armedFor('angel')) return null;
     const role = this.personality.role;
-    let want: SeekKind = role === 'fighter' && this.armedFor('devil') ? 'devil' : role === 'guardian' && this.devilsAbout() ? 'angel' : 'any';
+    if (!sim.hasTotem('devil', 'angel', 'survival')) return null;
+    let want: SeekKind =
+      role === 'fighter' && this.armedFor('devil') && sim.hasTotem('devil') ? 'devil' : role === 'guardian' && this.devilsAbout() && sim.hasTotem('angel') ? 'angel' : 'any';
     if (want === 'any' ? this.knowsTotem('devil') || this.knowsTotem('angel') : this.knowsTotem(want)) return null;
     if (role === 'builder' && this.rng.next() < 0.5) return null;
     if (p.senseEnergy < seekCost(want)) want = 'any';
@@ -1663,8 +1665,11 @@ export class BotBrain {
   /** Someone calls for a duel that anyone may answer: now and then, a bot answers. */
   private maybeAnswerDuel() {
     const p = this.player;
-    if (!this.sim.players.some((q) => q !== p && q.duelSeek && !q.duelSeek.friendsOnly)) return;
-    if (this.wantsDuel(DUEL_ANSWER[this.personality.role])) this.ritualWanted = 'duel';
+    const callers = this.sim.players.filter((q) => q !== p && q.duelSeek && !q.duelSeek.friendsOnly);
+    if (!callers.length) return;
+    // A human who calls gets an answer in any zone.
+    const wish = callers.some((q) => q.isHuman) ? 1 : this.sim.world.zone.duelWish;
+    if (this.wantsDuel(DUEL_ANSWER[this.personality.role] * wish)) this.ritualWanted = 'duel';
   }
 
   /**

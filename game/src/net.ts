@@ -34,6 +34,7 @@ import { Weapon, isWeapon } from './sim/weapons';
 import { Boot, isBoot } from './sim/boots';
 import { Bike } from './sim/bike';
 import { BuildOrder, Shack, isShackKind } from './sim/shacks';
+import { Zone, ZoneId } from './sim/zones';
 import { Frame, Reassembler, frameBytes, frames } from './wire';
 import { MAX_FRIENDS, isTag } from './friends';
 import { Delta, WireState, diff, patch, toWire } from './sync';
@@ -82,9 +83,9 @@ export function publicSize(): number {
   return Number.isInteger(n) && n >= 2 && n <= 100 ? n : PUBLIC_PLAYERS;
 }
 
-/** Public game n (1, 2, ...) of this build. */
-export function publicPeerId(n: number, size = PUBLIC_PLAYERS) {
-  return `${ID_PREFIX}pub-${BUILD_ID.replace(/[^a-z0-9]/gi, '')}-${size === PUBLIC_PLAYERS ? '' : `s${size}-`}${n}`;
+/** Public game n (1, 2, ...) of a zone, in this build. Every zone has public games of its own. */
+export function publicPeerId(zone: ZoneId, n: number, size = PUBLIC_PLAYERS) {
+  return `${ID_PREFIX}pub-${BUILD_ID.replace(/[^a-z0-9]/gi, '')}-${zone}-${size === PUBLIC_PLAYERS ? '' : `s${size}-`}${n}`;
 }
 
 /** Identifies this browser tab in a game, also across a reload and a host switch. */
@@ -124,6 +125,8 @@ type GuestMessage =
 
 export interface Welcome {
   worldSeed: number;
+  /** The zone the game is in: with the seed, it makes the landscape. */
+  zone: Zone['id'];
   id: number;
 }
 
@@ -490,7 +493,7 @@ export class Host {
     c.client = client;
     c.id = p.id;
     c.since = performance.now();
-    reply({ t: 'welcome', worldSeed: this.sim.world.seed, id: p.id });
+    reply({ t: 'welcome', worldSeed: this.sim.world.seed, zone: this.sim.world.zone.id, id: p.id });
     if (!this.prev) this.prev = this.wire();
     reply({ t: 'f', s: this.seq, w: this.prev });
     this.onChange();
@@ -771,7 +774,7 @@ export class Guest {
           this.failAttempt = null;
           this.myId = msg.id;
           this.startWatchdog(attempt);
-          resolve({ worldSeed: msg.worldSeed, id: msg.id });
+          resolve({ worldSeed: msg.worldSeed, zone: msg.zone, id: msg.id });
         } else if (msg.t === 'full') fail(new JoinError('full', 'That game is full.'));
         else if (msg.t === 'version')
           fail(new JoinError('version', 'That game runs another version of Flower hunt. Reload the page (and ask the host to reload theirs) to get the latest version.'));

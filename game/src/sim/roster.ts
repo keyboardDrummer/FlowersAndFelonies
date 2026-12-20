@@ -1,6 +1,6 @@
 import { AIDirector, Personality } from './ai';
 import { Rng, dist, v } from './math';
-import { HUNT_SPOTS, Player, SHOP_COUNT, Sim, TOTEM_COUNTS } from './sim';
+import { Player, SHOP_COUNT, Sim } from './sim';
 import { Wardrobe } from './cosmetics';
 import { Skills } from './skills';
 
@@ -116,12 +116,9 @@ export function botProfiles(n: number): BotProfile[] {
 
 /** Bigger crowds get more shops, so there is room for everyone. */
 export function worldOptionsFor(bots: number) {
-  // Flower spots, devil totems and angel totems come in a 6 : 2 : 1 ratio.
-  // About a dozen flower spots is all the map holds, whatever the crowd.
+  // How many games and totems there are is up to the zone (see zones.ts), whatever the crowd.
   // Revival totems: the map's area sets how many, the crowd how many charges each has (see sim.ts).
   return {
-    huntSpots: HUNT_SPOTS,
-    totems: { ...TOTEM_COUNTS },
     shops: SHOP_COUNT + Math.floor(bots / 30),
   };
 }

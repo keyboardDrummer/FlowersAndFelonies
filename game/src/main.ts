@@ -32,6 +32,7 @@ import {
 import { angleDiff, dist, heading, sub, wrapDelta } from './sim/math';
 import { MAX_RANK, SKILL_BUDGET, SKILL_INFO, Skills, skillTotal } from './sim/skills';
 import { World } from './sim/world';
+import { ZONES, Zone, ZoneId, isZoneId, zoneOf } from './sim/zones';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -73,14 +74,29 @@ try {
   // No storage: public by default.
 }
 
+// Which zone to play in: each is a game of its own, public and private alike.
+let zone: ZoneId = 'start';
+try {
+  const kept = localStorage.getItem('wop-zone');
+  if (isZoneId(kept)) zone = kept;
+} catch {
+  // No storage: the start zone.
+}
+$('zones').innerHTML = ZONES.map(
+  (z) =>
+    `<label class="zone ${z.id}"><input type="radio" name="zone" value="${z.id}" /><b>${z.name}</b><span>${z.blurb}</span><em>${z.danger}</em></label>`,
+).join('');
+
 const renderRoster = () => {
   const n = Number($<HTMLSelectElement>('bots').value);
   for (const r of document.querySelectorAll<HTMLInputElement>('input[name=mode]')) r.checked = r.value === mode;
+  for (const r of document.querySelectorAll<HTMLInputElement>('input[name=zone]')) r.checked = r.value === zone;
+  $('menu').dataset.zone = code ? '' : zone;
   $('bots-row').style.display = mode === 'public' || code ? 'none' : '';
   if (code) return;
-  $('start').textContent = mode === 'public' ? 'Join the public game' : 'Play';
+  $('start').textContent = `${mode === 'public' ? 'Join the public game' : 'Play'} · ${zoneOf(zone).title}`;
   $('roster-help').innerHTML = mode === 'public'
-    ? `Play with everyone who picks <b>Public game</b>: up to ${publicSize()} players, with AI players in the places nobody takes. When it is full you go to the next public game.`
+    ? `Play with everyone who picks the public game of the <b>${zoneOf(zone).title}</b>: up to ${publicSize()} players, with AI players in the places nobody takes. When it is full you go to the next public game of this zone.`
     : !n
     ? 'Just you in the landscape.'
     : n <= AI_PLAYERS.length
@@ -98,6 +114,17 @@ $('mode-row').addEventListener('change', (e) => {
   renderRoster();
 });
 
+$('zones').addEventListener('change', (e) => {
+  const id = (e.target as HTMLInputElement).value;
+  if (isZoneId(id)) zone = id;
+  try {
+    localStorage.setItem('wop-zone', zone);
+  } catch {
+    // Not remembered, fine.
+  }
+  renderRoster();
+});
+
 const music = new Music();
 const volume = $<HTMLInputElement>('volume');
 volume.value = String(Math.round(music.volume * 100));
@@ -108,6 +135,7 @@ const code = joinCode();
 if (code) {
   $('menu-title').textContent = "Join a friend's flower hunt";
   $('mode-row').style.display = 'none';
+  $('zones').style.display = 'none';
   $('roster-help').textContent = 'The host runs the game and its AI players. Pick a name and your skills, then join.';
   $('start').textContent = 'Join game';
   $<HTMLInputElement>('name').value = '';
@@ -182,7 +210,7 @@ $('start').addEventListener('click', async () => {
   $('menu-error').textContent = '';
   if (!code) {
     try {
-      const session = await PublicSession.join({ name, skills: { ...build }, wardrobe: loadWardrobe(), tag: myTag() }, (text) => (btn.textContent = text));
+      const session = await PublicSession.join({ name, skills: { ...build }, wardrobe: loadWardrobe(), tag: myTag() }, zone, (text) => (btn.textContent = text));
       startPublic(session);
     } catch (err) {
       btn.disabled = false;
@@ -194,7 +222,7 @@ $('start').addEventListener('click', async () => {
   const guest = new Guest();
   try {
     const w = await guest.join(privatePeerId(code), { name, skills: { ...build }, wardrobe: loadWardrobe(), client: clientId(), tag: myTag() });
-    startGuest(guest, w.worldSeed, w.id);
+    startGuest(guest, w.worldSeed, zoneOf(w.zone), w.id);
   } catch (err) {
     guest.leave();
     btn.disabled = false;
@@ -226,7 +254,7 @@ $('playtest-list').addEventListener('click', (e) => {
 
 /** Single player, and the host of a multiplayer game. */
 function startLocal(opts: Parameters<typeof populate>[2]) {
-  const sim = new Sim(new World((Math.random() * 1e9) | 0), (Math.random() * 1e9) | 0, worldOptionsFor(opts.bots));
+  const sim = new Sim(new World((Math.random() * 1e9) | 0, undefined, zoneOf(zone)), (Math.random() * 1e9) | 0, worldOptionsFor(opts.bots));
   const ai = new AIDirector(sim, (Math.random() * 1e9) | 0);
   const me = populate(sim, ai, opts);
   const host = new Host(sim, {
@@ -245,8 +273,8 @@ function startLocal(opts: Parameters<typeof populate>[2]) {
 }
 
 /** A guest draws the host's game and sends its input. */
-function startGuest(guest: Guest, worldSeed: number, id: number) {
-  const sim = new Sim(new World(worldSeed));
+function startGuest(guest: Guest, worldSeed: number, zone: Zone, id: number) {
+  const sim = new Sim(new World(worldSeed, undefined, zone));
   guest.attach(sim);
   window.addEventListener('pagehide', () => guest.leave());
   // Wait for the first snapshot so our own player exists.
@@ -359,6 +387,8 @@ function run(
     music.play('found');
     view.celebrateTotem(t);
   };
+
+  hud.welcome();
 
   let paused = false;
   window.addEventListener('keydown', (e) => {

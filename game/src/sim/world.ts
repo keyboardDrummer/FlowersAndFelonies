@@ -1,4 +1,5 @@
 import { Rng, Vec2, add, dist, fromHeading, norm, scale, setWrapPeriod, sub, v, wrap, wrapCoord, wrapDelta, wrapPeriod } from './math';
+import { PLAIN, Zone } from './zones';
 
 /**
  * A procedurally generated landscape: rolling hills, streams with bridges,
@@ -128,6 +129,8 @@ export class World {
   constructor(
     readonly seed = 7,
     halfSize = 160,
+    /** The zone this land is in: it shapes the land, and the games on it (see zones.ts). */
+    readonly zone: Zone = PLAIN,
   ) {
     const rng = new Rng(seed);
     this.halfSize = halfSize;
@@ -163,7 +166,7 @@ export class World {
   private baseHeight(x: number, z: number) {
     const h =
       this.tiled(this.noise, x, z, 90) * 11 + this.tiled(this.noise, x, z, 35, 17, -5) * 4 + this.tiled(this.detail, x, z, 9) * 0.5;
-    return h < 0 ? h * 0.6 : h; // flatter valleys make meadows
+    return (h < 0 ? h * 0.6 : h) * this.zone.terrain.hills; // flatter valleys make meadows
   }
 
   // ---- streams and bridges ---------------------------------------------------
@@ -257,7 +260,7 @@ export class World {
     for (let i = 1; i < s.points.length - 1; i++) {
       walked += 3;
       const c = s.points[i];
-      if (walked < 50) continue;
+      if (walked < this.zone.terrain.bridgeEvery) continue;
       walked = rng.range(-10, 10);
       const tangent = norm(sub(s.points[i + 1], s.points[i - 1]));
       const dir = v(-tangent.z, tangent.x);
@@ -285,6 +288,7 @@ export class World {
   // ---- props -----------------------------------------------------------------
 
   private scatterProps(rng: Rng) {
+    const land = this.zone.terrain;
     const H = this.halfSize;
     const grove = (x: number, z: number) => this.tiled(this.noise, x, z, 40, 31, -9);
     const bushy = (x: number, z: number) => this.tiled(this.noise, x, z, 25, -13, 41);
@@ -293,19 +297,19 @@ export class World {
       this.obstaclesNear(p, r + 1.2).length === 0 &&
       !this.bridges.some((b) => dist(b.center, p) < b.length / 2 + 4);
 
-    for (let i = 0; i < 260; i++) {
+    for (let i = 0; i < land.boulders; i++) {
       const p = v(rng.range(-H, H), rng.range(-H, H));
       const r = rng.next() < 0.15 ? rng.range(1.8, 3.2) : rng.range(0.6, 1.6);
       if (!free(p, r)) continue;
       this.addObstacle({ pos: p, radius: r });
       this.boulders.push({ pos: p, radius: r, height: r * rng.range(0.7, 1.2) });
     }
-    for (let i = 0; i < 12000 && this.trees.length < 900; i++) {
+    for (let i = 0; i < 12000 && this.trees.length < land.trees; i++) {
       const p = v(rng.range(-H, H), rng.range(-H, H));
       const g = grove(p.x, p.z);
-      if (rng.next() > (g > 0.25 ? 0.9 : 0.06)) continue;
+      if (rng.next() > (g > 0.25 ? land.grove : land.open)) continue;
       if (!free(p, 0.5)) continue;
-      const blossom = g < 0.25 ? rng.next() < 0.7 : rng.next() < 0.1;
+      const blossom = g < 0.25 ? rng.next() < land.blossom : rng.next() < land.blossom / 7;
       const t: Tree = {
         pos: p,
         trunkRadius: blossom ? 0.35 : 0.5,

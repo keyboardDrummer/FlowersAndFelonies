@@ -1,0 +1,132 @@
+/**
+ * Zones: the start, average and warzone (see designerGuide.md). For now each zone is a game of its own:
+ * there are three public games to choose from, and a private game is played in one of them.
+ *
+ * A zone forbids nothing: anyone can attack anyone in all of them. It sets the circumstances: which games
+ * are around and what they pay, how open the land is, and how far it is to a weapon or back to life.
+ */
+import type { ShackKind } from './shacks';
+
+export type ZoneId = 'start' | 'average' | 'warzone';
+
+/** The types of games, from the designer guide. */
+export type GameType = 'soloSafe' | 'cooperativeSafe' | 'competitiveSafe' | 'competitiveRisky' | 'competitiveDangerous';
+
+/** The shape of the land. */
+export interface Terrain {
+  /** Height of the hills, against the usual. */
+  hills: number;
+  boulders: number;
+  trees: number;
+  /** Chance that a tree grows on a spot tried inside and outside the groves: the higher outside, the less open land. */
+  grove: number;
+  open: number;
+  /** Share of blossom trees among those outside the groves. */
+  blossom: number;
+  /** Meters of stream between two bridges: the fewer bridges, the more everyone must cross the same ones. */
+  bridgeEvery: number;
+}
+
+export interface Zone {
+  id: ZoneId | 'plain';
+  name: string;
+  /** What to call it in a sentence: "Start zone". */
+  title: string;
+  /** One line for the start screen. */
+  blurb: string;
+  /** What you can lose there, in a few words. */
+  danger: string;
+  /** What each type of game pays, against its base pay. */
+  multiplier: Record<GameType, number>;
+  /** How many of each game there are. Left out: the usual number (see sim.ts). */
+  games: { huntSpots?: number; shootSpots?: number; ballFields?: number; heistSpots?: number };
+  totems: { devil?: number; angel?: number; survival?: number; judge?: number };
+  /** How far a ghost is from the nearest revival totem, on average (meters). */
+  reviveDistance: number;
+  /** How keen bots are on a duel with each other there, against the usual. (A human who calls gets the usual answer.) */
+  duelWish: number;
+  /** The kinds of which a neutral shack stands there while no player has built one (see Sim.keepNeutralShacks). */
+  neutralShacks: ShackKind[];
+  /** The shacks bots like to build. */
+  botShacks: ShackKind[];
+  terrain: Terrain;
+}
+
+const USUAL_LAND: Terrain = { hills: 1, boulders: 260, trees: 900, grove: 0.9, open: 0.06, blossom: 0.7, bridgeEvery: 50 };
+
+/** No zone in particular: everything as the rules have it, at base pay. For playtests and unit tests. */
+export const PLAIN: Zone = {
+  id: 'plain',
+  name: 'Plain',
+  title: 'Plain zone',
+  blurb: '',
+  danger: '',
+  multiplier: { soloSafe: 1, cooperativeSafe: 1, competitiveSafe: 1, competitiveRisky: 1, competitiveDangerous: 1 },
+  games: {},
+  totems: {},
+  reviveDistance: 40,
+  duelWish: 1,
+  neutralShacks: [],
+  botShacks: ['melee', 'ranged', 'boots'],
+  terrain: USUAL_LAND,
+};
+
+/**
+ * The numbers of games follow the shares in the designer guide. Solo safe: flower hunt and pigeon shoot. Cooperative safe:
+ * keep-up. Competitive safe: heist. Competitive dangerous: the devil, angel and survival quests, and duels.
+ * Competitive risky is pickpocketing: it has no place of its own, so it is not counted here. (The warzone
+ * has one flower hunt and one pigeon shoot: a little over its share, but fewer would leave one of them out.)
+ */
+export const ZONES: (Zone & { id: ZoneId })[] = [
+  {
+    id: 'start',
+    name: 'Start',
+    title: 'Start zone',
+    blurb: 'Sunny meadows with long views. Safe games: flower hunts, pigeon shoots, keep-up and heists.',
+    danger: 'Nobody is paid to attack you',
+    multiplier: { soloSafe: 1, cooperativeSafe: 1, competitiveSafe: 1, competitiveRisky: 1, competitiveDangerous: 1 },
+    games: { huntSpots: 3, shootSpots: 2, ballFields: 4, heistSpots: 3 },
+    totems: { devil: 0, angel: 0, survival: 0, judge: 3 },
+    reviveDistance: 28,
+    duelWish: 0,
+    neutralShacks: ['boots'],
+    botShacks: ['boots'],
+    terrain: { hills: 0.6, boulders: 110, trees: 520, grove: 0.5, open: 0.045, blossom: 0.9, bridgeEvery: 40 },
+  },
+  {
+    id: 'average',
+    name: 'Average',
+    title: 'Average zone',
+    blurb: 'Autumn woods and streams. Safe games that pay more, heists most of all. Mind your pockets, and the odd devil.',
+    danger: 'You can be robbed, now and then killed',
+    multiplier: { soloSafe: 1.5, cooperativeSafe: 1.5, competitiveSafe: 1.5, competitiveRisky: 1, competitiveDangerous: 1 },
+    games: { huntSpots: 1, shootSpots: 1, ballFields: 3, heistSpots: 5 },
+    totems: { devil: 1, angel: 1, survival: 0, judge: 2 },
+    reviveDistance: 40,
+    duelWish: 0.35,
+    neutralShacks: ['melee', 'ranged', 'boots'],
+    botShacks: ['melee', 'ranged', 'boots'],
+    terrain: USUAL_LAND,
+  },
+  {
+    id: 'warzone',
+    name: 'Warzone',
+    title: 'Warzone',
+    blurb: 'Dark, scorched forest with few bridges. Devils and survivals everywhere; the few safe games pay a fortune.',
+    danger: 'Expect to die, often',
+    multiplier: { soloSafe: 4, cooperativeSafe: 3.5, competitiveSafe: 3.5, competitiveRisky: 2, competitiveDangerous: 2 },
+    games: { huntSpots: 1, shootSpots: 1, ballFields: 2, heistSpots: 2 },
+    totems: { devil: 6, angel: 0, survival: 3, judge: 1 },
+    reviveDistance: 58,
+    duelWish: 1,
+    neutralShacks: ['melee', 'ranged', 'boots'],
+    botShacks: ['melee', 'ranged', 'boots'],
+    terrain: { hills: 1.3, boulders: 420, trees: 1500, grove: 0.95, open: 0.2, blossom: 0, bridgeEvery: 85 },
+  },
+];
+
+export const isZoneId = (x: unknown): x is ZoneId => ZONES.some((z) => z.id === x);
+/** The zone with this id; the plain one for anything else. */
+export const zoneOf = (id: unknown): Zone => ZONES.find((z) => z.id === id) ?? PLAIN;
+/** What a game of this type pays in a zone, for this base pay. */
+export const zonePay = (zone: Zone, type: GameType, base: number) => Math.round(base * zone.multiplier[type]);
