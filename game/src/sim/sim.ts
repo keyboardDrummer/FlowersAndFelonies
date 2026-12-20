@@ -1,4 +1,4 @@
-import { Boot, RUNNER_REGEN, SKATE_RAMP, SKATE_START, SKATE_STOP_LOSS, SKATE_TOP, SKATE_TURN_LOSS, WINDED_SPEED, bootSpec, sprintBootRegen } from './boots';
+import { Boot, QUIET_COST, QUIET_REGEN, RUNNER_REGEN, SKATE_RAMP, SKATE_START, SKATE_STOP_LOSS, SKATE_TOP, SKATE_TURN_LOSS, WINDED_SPEED, bootSpec, sprintBootRegen } from './boots';
 import {
   BIKE_ACCEL,
   BIKE_BOARD_SPEED,
@@ -270,6 +270,24 @@ export const STILL_SECONDS = 0.6;
 /** Within this of a trunk's edge counts as near a tree. */
 export const TREE_COVER = 1.5;
 export type Cover = 'bush' | 'tree';
+
+// ---- pickpocketing ------------------------------------------------------------------
+/**
+ * Sneak up behind someone who does not see you and hold E for STEAL_SECONDS to take some of
+ * their coins and Prestige. You have to stay close, in their blind spot and unseen by them all
+ * that time (who else sees you does not matter), but you may walk along with them. They only
+ * notice STEAL_NOTICE_SECONDS later, and are not told who it was.
+ */
+export const STEAL_RANGE = 1.9;
+export const STEAL_SECONDS = 2;
+export const STEAL_NOTICE_SECONDS = 2;
+/** Taken of the coins, and of the Prestige: this share, within these bounds, and never more than there is. */
+export const STEAL_SHARE = 0.1;
+export const STEAL_MIN = 10;
+export const STEAL_MAX = 50;
+/** After a theft, nobody can steal from the same player again for this long. */
+export const STEAL_COOLDOWN = 60;
+export const loot = (have: number) => Math.max(0, Math.min(have, STEAL_MAX, Math.max(STEAL_MIN, Math.round(have * STEAL_SHARE))));
 
 /**
  * Sword combo: a slash from the right, a backhand from the left, then an overhead
@@ -553,6 +571,10 @@ export interface Player {
   devilSense: { id: number | null; until: number } | null;
   pickTarget: number | null;
   pickProgress: number;
+  /** Picking someone's pocket: whose (player id), since when, and when it succeeds. */
+  steal: { victim: number; start: number; end: number } | null;
+  /** The last theft from this player: when, what it took, and whether they noticed yet. Forgotten once they can be robbed again. */
+  robbed: { at: number; coins: number; prestige: number; noticed: boolean } | null;
   /** In a heist: the loot being grabbed, hidden or robbed right now. */
   handling: Handling | null;
   prestige: number;
@@ -843,6 +865,8 @@ export type EventType =
   | 'gather'
   | 'survival'
   | 'reveal'
+  | 'steal'
+  | 'robbed'
   | 'loot'
   | 'stash'
   | 'rob'
@@ -946,6 +970,8 @@ export class Sim {
   private nextDropId = 1;
   /** Who picked up a weapon and still holds E: they must let go first, or they would swap back and forth. */
   private readonly grabbing = new Set<number>();
+  /** Who picked a pocket and still holds E (by player id): that press does nothing else. */
+  private readonly robbing = new Set<number>();
   private nextBikeId = 1;
   private readonly rng: Rng;
   /**
@@ -1068,6 +1094,8 @@ export class Sim {
       devilSense: null,
       pickTarget: null,
       pickProgress: 0,
+      steal: null,
+      robbed: null,
       handling: null,
       prestige: 0,
       coins: wardrobe.coins,
@@ -1627,6 +1655,7 @@ export class Sim {
     if (p.quest?.kind === 'survival') this.stepSurvival(p);
     if (p.ghost && p.revengeOn !== null && !this.player(p.revengeOn)) p.revengeOn = null;
     this.stepAction(p, input);
+    this.stepRobbed(p);
 
     if (input.face !== undefined && !p.action) p.facing = input.face;
     // A ghost has only one thing to sense: the way back to life. On a revenge, it is the killer.
@@ -1645,15 +1674,19 @@ export class Sim {
     if (input.ritual) this.startRitual(p, input.ritual, input.duelFriends);
     this.stepRitual(p, input);
 
-    // Interact: revive or take a quest at a totem, start a hunt or a shoot, borrow a catapult, otherwise pick.
+    // Interact: revive or take a quest at a totem, start a hunt or a shoot, borrow a catapult, pick a pocket, otherwise pick a flower.
     const totem = input.interact ? this.usableTotem(p) : undefined;
     const spot = input.interact && p.pickTarget === null ? this.claimable(p) : undefined;
     const field = input.interact && !totem && !spot ? this.servable(p) : undefined;
     const range = input.interact && !totem && !spot && p.pickTarget === null ? this.rangeMarker(p) : undefined;
     if (!input.interact) this.grabbing.delete(p.id);
-    const drop = input.interact && !this.grabbing.has(p.id) ? this.grabbable(p) : undefined;
+    if (!input.interact) this.robbing.delete(p.id);
+    // A weapon on the ground goes first, but walking over one does not break off a theft under way.
+    const drop = input.interact && !p.steal && !this.robbing.has(p.id) && !this.grabbing.has(p.id) ? this.grabbable(p) : undefined;
     const hoard = input.interact && !drop && !totem && !spot && !field && !range ? this.heistClaimable(p) : undefined;
-    const handling = input.interact && !drop && !totem && !spot && !field && !range && !hoard && this.stepHandling(p, dt);
+    const stealing = input.interact && !drop && !totem && !spot && !field && !range && !hoard && p.pickTarget === null && this.steal(p);
+    if (!stealing) p.steal = null;
+    const handling = input.interact && !drop && !totem && !spot && !field && !range && !hoard && !stealing && this.stepHandling(p, dt);
     if (!handling) p.handling = null;
     if (drop) {
       this.grab(p, drop);
@@ -1671,7 +1704,7 @@ export class Sim {
     } else if (handling) {
       p.pickTarget = null;
       p.pickProgress = 0;
-    } else if (input.interact && !p.ghost && !p.ride) {
+    } else if (input.interact && !p.ghost && !p.ride && !stealing) {
       this.pick(p, dt);
     } else {
       p.pickTarget = null;
@@ -1691,21 +1724,25 @@ export class Sim {
     p.sneaking = !!input.sneak && !p.ghost;
     const skating = p.boots === 'skates' && !p.ghost;
     p.sprinting = input.sprint && !skating && !p.sneaking && moving && !p.exhausted && p.stamina > 0 && !p.ghost;
-    if (p.sprinting) {
-      p.stamina = Math.max(0, p.stamina - dt);
+    // Quiet boots: sneaking goes at walking speed, for as long as the stamina lasts.
+    const quiet = p.boots === 'quiet' && p.sneaking && moving && !p.exhausted && p.stamina > 0 && p.pickTarget === null;
+    if (p.sprinting || quiet) {
+      p.stamina = Math.max(0, p.stamina - dt * (quiet ? QUIET_COST : 1));
       if (p.stamina === 0) p.exhausted = true;
     } else if (p.ghost) {
       p.stamina = Math.min(max, p.stamina + STAMINA_REGEN * dt);
     } else if (p.boots === 'sprint') {
       // Refills while moving too, but you are slow until it is full (see isWinded).
       p.stamina = Math.min(max, p.stamina + sprintBootRegen(sprintSpeed(p.skills)) * dt);
+    } else if (p.boots === 'quiet') {
+      if (!p.sneaking) p.stamina = Math.min(max, p.stamina + QUIET_REGEN * dt);
     } else if (!moving) {
       // Runner boots: stamina comes back only while standing still.
       p.stamina = Math.min(max, p.stamina + RUNNER_REGEN * dt);
     }
     // Picking means crouching: slow walk only. Swinging and drawing slow you too, and a raised shield more.
     const picking = p.pickTarget !== null || (!!p.handling && !p.handling.done);
-    let speed = picking ? 1.2 : p.sprinting ? sprintSpeed(p.skills) : p.sneaking ? WALK_SPEED * SNEAK_SPEED : WALK_SPEED;
+    let speed = picking ? 1.2 : p.sprinting ? sprintSpeed(p.skills) : p.sneaking && !quiet ? WALK_SPEED * SNEAK_SPEED : WALK_SPEED;
     if (this.isWinded(p)) speed = Math.min(speed, WALK_SPEED * WINDED_SPEED);
     if (skating) {
       // Speed builds going straight, and turning (or stopping) loses it.
@@ -1845,6 +1882,89 @@ export class Sim {
     p.pickTarget = target.id;
     p.pickProgress += dt;
     if (p.pickProgress >= PICK_TIME) this.completePick(p, target);
+  }
+
+  // ---- pickpocketing --------------------------------------------------------------
+
+  /** Whether p is in q's blind spot, close enough to reach their pockets. */
+  private atPockets(p: Player, q: Player): boolean {
+    const rel = sub(p.pos, q.pos);
+    const d = len(rel);
+    const f = fromHeading(q.facing);
+    return d <= STEAL_RANGE && rel.x * f.x + rel.z * f.z < VIEW_COS * d;
+  }
+
+  /** Why p cannot steal from q, whose back they are at; null when they can. */
+  private stealProblem(p: Player, q: Player): string | null {
+    if (p.hideWidth === null) return 'you have to sneak';
+    if (this.canSeePlayer(q, p)) return 'they know you are there';
+    if (q.robbed) return 'they were stolen from just now';
+    return loot(q.coins) + loot(q.prestige) > 0 ? null : 'they have nothing to steal';
+  }
+
+  /** The player whose pockets p is at, if any (one they can steal from first), and what stops them from stealing. */
+  stealMark(p: Player): { victim: Player; problem: string | null } | undefined {
+    if (p.ghost || p.ride || p.pickTarget !== null) return undefined;
+    // What else E does here goes first, except hiding loot in a heist, which can be done anywhere.
+    if (this.usableTotem(p) || this.claimable(p) || this.servable(p) || this.rangeMarker(p) || this.heistClaimable(p)) return undefined;
+    if (p.handling || (this.heistAction(p)?.kind ?? 'hide') !== 'hide') return undefined;
+    let best: { victim: Player; problem: string | null } | undefined;
+    for (const q of this.players) {
+      if (q === p || q.ghost || !this.atPockets(p, q)) continue;
+      const problem = this.stealProblem(p, q);
+      if (!best || (best.problem && !problem) || (!best.problem === !problem && dist(p.pos, q.pos) < dist(p.pos, best.victim.pos)))
+        best = { victim: q, problem };
+    }
+    return best;
+  }
+
+  canSteal(p: Player): boolean {
+    const m = this.stealMark(p);
+    return !!m && !m.problem;
+  }
+
+  /** How far along picking a pocket is, 0..1. */
+  stealProgress(p: Player): number {
+    const s = p.steal;
+    return s ? Math.max(0, Math.min(1, (this.time - s.start) / Math.max(0.01, s.end - s.start))) : 0;
+  }
+
+  /** E is held: goes on picking a pocket, or starts. False when there is none to pick. */
+  private steal(p: Player): boolean {
+    if (this.robbing.has(p.id)) return true;
+    // Bots do not steal; they may hold E for something else with someone right in front of them.
+    if (p.ghost || p.ride || !p.isHuman) return false;
+    if (!p.steal) {
+      const m = this.stealMark(p);
+      if (!m || m.problem) return false;
+      p.steal = { victim: m.victim.id, start: this.time, end: this.time + STEAL_SECONDS };
+      return true;
+    }
+    const q = this.player(p.steal.victim);
+    if (!q || q.ghost || !this.atPockets(p, q) || this.stealProblem(p, q)) return false;
+    if (this.time < p.steal.end) return true;
+    p.steal = null;
+    this.robbing.add(p.id);
+    const coins = loot(q.coins);
+    const prestige = loot(q.prestige);
+    q.coins -= coins;
+    q.prestige -= prestige;
+    p.coins += coins;
+    p.prestige += prestige;
+    q.robbed = { at: this.time, coins, prestige, noticed: false };
+    this.log('steal', `${p.name} stole ${coins} coins and ${prestige} Prestige from ${q.name}`, 'good', [p.id], p.pos);
+    return true;
+  }
+
+  /** Someone stolen from notices a little later, and can be stolen from again after a while. */
+  private stepRobbed(p: Player) {
+    const r = p.robbed;
+    if (!r) return;
+    if (!r.noticed && this.time >= r.at + STEAL_NOTICE_SECONDS) {
+      r.noticed = true;
+      this.log('robbed', `${p.name} was stolen from! −${r.coins} coins, −${r.prestige} Prestige`, 'bad', [p.id], p.pos);
+    }
+    if (this.time >= r.at + STEAL_COOLDOWN) p.robbed = null;
   }
 
   // ---- shopping ----------------------------------------------------------------
@@ -2594,6 +2714,7 @@ export class Sim {
     q.action = null;
     q.pickTarget = null;
     q.pickProgress = 0;
+    q.steal = null;
     this.dropBag(q);
     q.sense = null;
     q.seek = null;

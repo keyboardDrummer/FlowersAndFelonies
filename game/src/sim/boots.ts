@@ -5,7 +5,7 @@
  */
 import { WALK_SPEED } from './skills';
 
-export type Boot = 'runner' | 'sprint' | 'skates';
+export type Boot = 'runner' | 'sprint' | 'skates' | 'quiet';
 
 export interface BootSpec {
   id: Boot;
@@ -20,6 +20,10 @@ export interface BootSpec {
 export const RUNNER_REGEN = 1.0;
 /** Sprint boots: after a sprint you are slowed to this share of walking speed until the bar is full again. */
 export const WINDED_SPEED = 0.6;
+/** Quiet boots: sneaking at full walking speed uses this many seconds of sprint per second. */
+export const QUIET_COST = 0.5;
+/** Quiet boots: stamina comes back this fast, moving or not, but never while you sneak (or sprint). */
+export const QUIET_REGEN = 0.3;
 
 export const BOOTS: BootSpec[] = [
   {
@@ -41,6 +45,13 @@ export const BOOTS: BootSpec[] = [
     price: 40,
     blurb:
       'No sprinting, and slower than walking at first: but keep going straight and you pick up speed, up to faster than most sprints. Turn and the speed is gone.',
+  },
+  {
+    id: 'quiet',
+    name: 'Quiet boots',
+    price: 40,
+    blurb:
+      'Sneak as fast as you walk: good for following someone and picking their pocket. It uses stamina, which comes back slowly, and only while you are not sneaking.',
   },
 ];
 

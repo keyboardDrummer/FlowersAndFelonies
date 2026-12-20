@@ -4,6 +4,7 @@ import {
   ANGEL_QUEST_SECONDS,
   CLAIM_RANGE,
   DEVIL_QUEST_SECONDS,
+  STEAL_SECONDS,
   STILL_SECONDS,
   GameResult,
   MAX_STREAK_MULTIPLIER,
@@ -110,7 +111,7 @@ export class Hud {
   onTurnShack: (dir: number) => void = () => {};
   onStopPlacing: () => void = () => {};
   /** Events up to this one were looked at for news about your shacks. */
-  private shackNewsSeq = -1;
+  private newsSeq = -1;
   private found = $('found');
   private foundTimer = 0;
   /** A warning while someone is on a revenge against you, and who they were last time we looked. */
@@ -384,7 +385,9 @@ export class Hud {
       this.stealth.innerHTML = this.stealthHtml = stealth;
       this.stealth.style.display = stealth ? 'block' : 'none';
     }
-    const coins = `<span class="coin">◉</span> <b>${me.coins}</b> coins <small>· weapons and boots at shacks; clothes and songs at the shops as a ghost</small>`;
+    // Stolen from, but you have not noticed yet: what is gone still shows.
+    const unnoticed = me.robbed && !me.robbed.noticed ? me.robbed : undefined;
+    const coins = `<span class="coin">◉</span> <b>${me.coins + (unnoticed?.coins ?? 0)}</b> coins <small>· weapons and boots at shacks; clothes and songs at the shops as a ghost</small>`;
     if (coins !== this.coinsHtml) this.coins.innerHTML = this.coinsHtml = coins;
 
     // Compass arrows toward a sensed flower and toward the totem the finding spell leads to.
@@ -478,7 +481,7 @@ export class Hud {
 
     this.warnOfAvengers();
     this.warnOfThieves();
-    this.shackNews();
+    this.news();
 
     // Status line: ghost, quest, hunt, or where to go.
     const spot = sim.huntOf(me);
@@ -622,6 +625,8 @@ export class Hud {
     let prompt = '';
     const totem = sim.usableTotem(me);
     const gathering = sim.gatheringNear(me);
+    // Whose pockets you are at, once you sneak.
+    const mark = me.sneaking ? sim.stealMark(me) : undefined;
     const nearQuestTotem = sim.totems.find(
       (t) => t.kind !== 'revive' && t.kind !== 'judge' && t.readyAt <= sim.time && dist(me.pos, t.pos) < 4,
     );
@@ -631,6 +636,7 @@ export class Hud {
         : `<kbd>F</kbd>/click: build ${shackSpec(this.placing.kind).article} here for ★ ${SHACK_COST} · mouse wheel or <kbd>Z</kbd>: turn it · <kbd>X</kbd> cancels`;
     else if (me.ritual)
       prompt = `${me.ritual.kind === 'duel' ? 'Calling for a duel' : me.ritual.kind === 'devil' ? 'Sensing the nearest devil' : 'Sensing your opponent'}… keep still · ${Math.round(sim.ritualProgress(me) * 100)}%`;
+    else if (me.steal) prompt = `Picking ${escapeHtml(sim.player(me.steal.victim)?.name ?? '')}'s pocket… stay behind them · ${Math.round(sim.stealProgress(me) * 100)}%`;
     else if (totem?.kind === 'revive') {
       const left = totem.charges ?? 1;
       prompt = `Press <kbd>E</kbd> to come back to life <small>(${left === 1 ? 'its last charge' : `${left} charges left`})</small>`;
@@ -655,7 +661,11 @@ export class Hud {
       prompt = me.carried
         ? `Press <kbd>E</kbd> to swap your ${weaponSpec(me.carried)!.name.toLowerCase()} for the ${name} on the ground`
         : `Press <kbd>E</kbd> to pick up the ${name}`;
-    } else if (sim.shackAt(me) && !sim.servable(me) && !sim.canClaim(me) && !sim.rangeMarker(me))
+    } else if (mark)
+      prompt = mark.problem
+        ? `You cannot steal from ${escapeHtml(mark.victim.name)}: ${mark.problem}`
+        : `Hold <kbd>E</kbd> to steal from ${escapeHtml(mark.victim.name)} · stay behind them for ${STEAL_SECONDS} s`;
+    else if (sim.shackAt(me) && !sim.servable(me) && !sim.canClaim(me) && !sim.rangeMarker(me))
       prompt = this.shopOpen() ? '' : `Press <kbd>E</kbd> to see what the ${shackName(sim.shackAt(me)!.kind)} sells`;
     else if (sim.servable(me)) prompt = 'Press <kbd>E</kbd> for a ball, then <kbd>Space</kbd> to jump into it';
     else if (sim.canClaim(me)) prompt = 'Press <kbd>E</kbd> to start a flower hunt here';
@@ -706,7 +716,7 @@ export class Hud {
     // Leaderboard: the top 8, plus your own place if you are further down.
     const rows = [...sim.players].sort((a, b) => b.prestige - a.prestige);
     const row = (p: Player, i: number) =>
-      `<div class="row${p.id === me.id ? ' me' : ''}"><span>${i + 1}.</span><span class="dot" style="background:${hex(p.color)}"></span><span class="name">${escapeHtml(p.name)}</span><span class="val">★ ${p.prestige}</span></div>`;
+      `<div class="row${p.id === me.id ? ' me' : ''}"><span>${i + 1}.</span><span class="dot" style="background:${hex(p.color)}"></span><span class="name">${escapeHtml(p.name)}</span><span class="val">★ ${p.prestige + (p === me ? (unnoticed?.prestige ?? 0) : 0)}</span></div>`;
     const myPlace = rows.indexOf(me);
     const html =
       `<div class="title">Prestige${rows.length > 8 ? ` <small>(${rows.length} players)</small>` : ''}</div>` +
@@ -793,16 +803,20 @@ export class Hud {
     return `${what}; ${where}${build}. `;
   }
 
-  /** Someone damages or brings down a shack you built: a short banner, wherever you are. */
-  private shackNews() {
-    const primed = this.shackNewsSeq >= 0;
+  /** Short banners: someone damages or brings down a shack you built, steals from you, or you stole something. */
+  private news() {
+    const primed = this.newsSeq >= 0;
     for (const e of this.sim.events) {
-      if (e.seq <= this.shackNewsSeq) continue;
-      this.shackNewsSeq = e.seq;
-      if (!primed || (e.type !== 'shackHit' && e.type !== 'shackDown') || e.involves.at(-1) !== this.me.id) continue;
+      if (e.seq <= this.newsSeq) continue;
+      this.newsSeq = e.seq;
+      if (!primed) continue;
+      const own = e.involves[0] === this.me.id;
+      if (own && e.type === 'steal') this.pop(escapeHtml(e.text.replace(this.me.name, 'You')));
+      if (own && e.type === 'robbed') this.pop(`⚠ ${escapeHtml(e.text.replace(`${this.me.name} was`, 'You were'))}`, 'threat');
+      if ((e.type !== 'shackHit' && e.type !== 'shackDown') || e.involves.at(-1) !== this.me.id) continue;
       this.pop(`⚠ ${escapeHtml(e.text.split(' (')[0].replace(`${this.me.name}'s`, 'your'))}!`, 'threat');
     }
-    if (!primed) this.shackNewsSeq = Math.max(0, this.shackNewsSeq);
+    if (!primed) this.newsSeq = Math.max(0, this.newsSeq);
   }
 
   private nearestShop() {
