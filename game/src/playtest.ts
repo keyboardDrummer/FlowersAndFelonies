@@ -2,9 +2,10 @@
  * Playtests: small, made-up situations to try one thing out, started from a tucked-away part of
  * the start menu. They run as a private game on this browser only.
  */
-import { Rng, Vec2, add, dist, fromHeading, len, norm, scale, sub } from './sim/math';
+import { Rng, Vec2, add, dist, fromHeading, len, heading, norm, scale, sub } from './sim/math';
 import { Player, Sim, emptyInput } from './sim/sim';
 import { botProfiles } from './sim/roster';
+import { SHACKS, SHACK_COST } from './sim/shacks';
 import { Skills } from './sim/skills';
 
 export interface Playtest {
@@ -18,6 +19,16 @@ export const PLAYTESTS: Playtest[] = [
     id: 'crouch',
     label: 'Crouching',
     help: 'A small patch with bushes and trees, where the bots sneak: creeping about, lying still, hiding in bushes. Now and then one stands up for a few seconds.',
+  },
+  {
+    id: 'bike',
+    label: 'Bike',
+    help: 'A bike next to you (X gets on and off), and an archer who hops on the back when you stop near them and shoots at the others. A new bike comes when the old one falls apart.',
+  },
+  {
+    id: 'shacks',
+    label: 'Building and wrecking shacks',
+    help: 'Plenty of Prestige and coins to build shacks with (Z), one of each kind built by someone else to shop at or wreck, and a devil totem close by.',
   },
 ];
 
@@ -35,10 +46,46 @@ export interface PlaytestRun {
 
 export function startPlaytest(id: string, sim: Sim, opts: PlaytestOptions): PlaytestRun {
   switch (id) {
+    case 'bike':
+      return bikeTest(sim, opts);
+    case 'shacks':
+      return shackTest(sim, opts);
     case 'crouch':
     default:
       return crouchTest(sim, opts);
   }
+}
+
+// ---- shacks -----------------------------------------------------------------------
+
+/** Someone else's shacks in front of you, means to build your own, and a devil totem that never runs out. */
+function shackTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
+  const w = sim.world;
+  const rng = new Rng((Math.random() * 1e9) | 0);
+  const at = sim.findTotemSpot();
+  const me = sim.addPlayer({ name: opts.humanName, color: 0xffc83d, skills: opts.humanSkills, isHuman: true, pos: at, tag: opts.humanTag ?? undefined });
+  me.prestige = SHACK_COST * 10;
+  me.coins = 1000;
+  me.carried = me.item = 'axe';
+  const b = botProfiles(1)[0];
+  const other = sim.addPlayer({ name: b.name, color: b.color, skills: b.skills, pos: w.findLand(rng, at, 20, 30) });
+  SHACKS.forEach(({ id }, i) => {
+    let spot = add(at, scale(fromHeading(i * 2.1), 12));
+    for (let k = 0; k < 60 && (w.blocked(spot) || w.obstaclesNear(spot, 1.5).length || sim.shackNear(spot, 8)); k++) spot = w.findLand(rng, at, 9, 22);
+    sim.placeShack(id, spot, heading(sub(at, spot)), other);
+  });
+  const devil = sim.totems.find((t) => t.kind === 'devil');
+  const home = w.findLand(rng, at, 4, 7);
+  return {
+    me,
+    step() {
+      // The devil totem stays close.
+      if (devil && (devil.readyAt > sim.time || dist(devil.pos, home) > 1)) {
+        devil.pos = { ...home };
+        devil.readyAt = 0;
+      }
+    },
+  };
 }
 
 // ---- crouching ------------------------------------------------------------------
@@ -135,6 +182,56 @@ function crouchTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
           continue;
         }
         input.move = norm(to);
+      }
+    },
+  };
+}
+
+// ---- the bike -------------------------------------------------------------------
+
+const BIKE_RADIUS = 30;
+const BIKE_TARGETS = 8;
+
+function bikeTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
+  const w = sim.world;
+  const rng = new Rng((Math.random() * 1e9) | 0);
+  const center = w.spawnPoint;
+  const me = sim.addPlayer({ name: opts.humanName, color: 0xffc83d, skills: opts.humanSkills, isHuman: true, pos: { ...center }, tag: opts.humanTag ?? undefined });
+  me.item = me.carried = 'sword';
+  const [friend, ...others] = botProfiles(BIKE_TARGETS + 1).map((b, i) =>
+    sim.addPlayer({ name: b.name, color: b.color, skills: b.skills, pos: w.findLand(rng, center, i ? 12 : 2, i ? BIKE_RADIUS : 4) }),
+  );
+  friend.item = friend.carried = 'bow';
+  const targets = new Map<number, Vec2>();
+  const newBike = () => sim.addBike(w.findLand(rng, me.pos, 1, 2.5), me.facing, me.id);
+  newBike();
+  return {
+    me,
+    step() {
+      if (!sim.bikes.length) newBike();
+      const input = (friend.input = emptyInput());
+      if (friend.ghost) return;
+      const mine = me.ride?.seat === 'driver' ? sim.bike(me.ride.bike) : undefined;
+      if (friend.ride) {
+        // Off again when you get off; otherwise it shoots at whoever is nearest.
+        if (!mine && friend.ride.phase === 'riding') input.mount = true;
+        const near = others.filter((q) => !q.ghost && dist(q.pos, friend.pos) < 30).sort((a, b) => dist(a.pos, friend.pos) - dist(b.pos, friend.pos))[0];
+        if (near) {
+          input.aim = input.face = heading(sub(near.pos, friend.pos));
+          input.aimDist = dist(near.pos, friend.pos);
+          input.use = true;
+        }
+      } else if (mine && me.ride!.phase === 'riding' && sim.boardable(friend)?.seat === 'passenger') input.mount = true;
+      else {
+        const to = sub(me.pos, friend.pos);
+        if (len(to) > 1.6) input.move = norm(to);
+      }
+      // The others stroll around, unarmed.
+      for (const q of others) {
+        q.input = emptyInput();
+        const at = targets.get(q.id);
+        if (!at || dist(q.pos, at) < 1 || rng.next() < 0.002) targets.set(q.id, w.findLand(rng, center, 4, BIKE_RADIUS));
+        else q.input.move = scale(norm(sub(at, q.pos)), 0.6);
       }
     },
   };

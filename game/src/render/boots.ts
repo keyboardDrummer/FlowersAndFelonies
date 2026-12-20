@@ -1,0 +1,100 @@
+import * as THREE from 'three';
+import { Boot } from '../sim/boots';
+
+/**
+ * The boots as small three.js models, in the space of the leg that wears them (the
+ * shoe at y -0.3, like the shop's footwear in cosmetics.ts). What makes a pair
+ * recognisable (wings, wheels) also shows under shoes from a shop; the boot itself
+ * gives way to them.
+ */
+
+const mats = new Map<number, THREE.Material>();
+const lambert = (color: number) => {
+  let m = mats.get(color);
+  if (!m) mats.set(color, (m = new THREE.MeshLambertMaterial({ color })));
+  return m;
+};
+function mesh(geo: THREE.BufferGeometry, color: number, x = 0, y = 0, z = 0) {
+  const o = new THREE.Mesh(geo, lambert(color));
+  o.position.set(x, y, z);
+  o.castShadow = true;
+  return o;
+}
+
+const GEO = {
+  toe: new THREE.SphereGeometry(0.122, 12, 8),
+  shaft: new THREE.CylinderGeometry(0.105, 0.1, 0.2, 12),
+  cuff: new THREE.TorusGeometry(0.1, 0.022, 6, 16),
+  sole: new THREE.CylinderGeometry(0.125, 0.125, 0.035, 16),
+  lace: new THREE.BoxGeometry(0.1, 0.014, 0.02),
+  stripe: new THREE.BoxGeometry(0.012, 0.035, 0.2),
+  frame: new THREE.BoxGeometry(0.035, 0.05, 0.3),
+  wheel: new THREE.CylinderGeometry(0.045, 0.045, 0.04, 12),
+  hub: new THREE.CylinderGeometry(0.018, 0.018, 0.046, 8),
+  feather: (() => {
+    const s = new THREE.Shape();
+    s.moveTo(0, -0.025);
+    s.quadraticCurveTo(0.12, -0.05, 0.2, 0.02);
+    s.quadraticCurveTo(0.1, 0.045, 0, 0.025);
+    s.closePath();
+    return new THREE.ExtrudeGeometry(s, { depth: 0.012, bevelEnabled: false });
+  })(),
+};
+
+/** How much higher than on plain soles you stand: the wheels of the skates. */
+export const bootLift = (id: Boot | undefined) => (id === 'skates' ? 0.09 : 0);
+
+const STYLE: Record<Boot, { boot: number; sole: number; cuff: number; lace: number }> = {
+  runner: { boot: 0x8a5a30, sole: 0x3a2a1e, cuff: 0xd9b27a, lace: 0xe8d8b0 },
+  sprint: { boot: 0xff6a1f, sole: 0xffffff, cuff: 0xffd23f, lace: 0xffffff },
+  skates: { boot: 0xf6f8fb, sole: 0x2c6fd6, cuff: 0x35c4e8, lace: 0x2c6fd6 },
+};
+
+/** One boot. Side: 1 for the left leg, -1 for the right. Covered: shoes from a shop are worn over it. */
+export function buildBoot(id: Boot, side: number, covered = false): THREE.Object3D {
+  const g = new THREE.Group();
+  const c = STYLE[id];
+  if (!covered) {
+    const toe = mesh(GEO.toe, c.boot, 0, -0.3, 0.04);
+    toe.scale.set(1, 0.75, 1.4);
+    const sole = mesh(GEO.sole, c.sole, 0, -0.36, 0.04);
+    sole.scale.z = 1.4;
+    const cuff = mesh(GEO.cuff, c.cuff, 0, -0.1, 0);
+    cuff.rotation.x = Math.PI / 2;
+    g.add(toe, sole, mesh(GEO.shaft, c.boot, 0, -0.2, 0), cuff);
+    for (let i = 0; i < 3; i++) g.add(mesh(GEO.lace, c.lace, 0, -0.145 - i * 0.035, 0.1 + i * 0.006));
+  }
+  if (id === 'sprint') {
+    // Little wings at the ankles, swept back and up.
+    for (let i = 0; i < 3; i++) {
+      const f = mesh(GEO.feather, i === 1 ? 0xffe9a8 : 0xffffff, side * 0.115, -0.2 + i * 0.045, -0.02);
+      f.rotation.set(0, Math.PI / 2 + side * 0.35, 0.25 + i * 0.3);
+      f.scale.setScalar(1.15 - i * 0.12);
+      g.add(f);
+    }
+    if (!covered) g.add(mesh(GEO.stripe, 0xffd23f, side * 0.118, -0.295, 0.05));
+  } else if (id === 'skates') {
+    // A row of wheels under the sole.
+    g.add(mesh(GEO.frame, 0x8d99a8, 0, -0.395, 0.04));
+    for (let i = 0; i < 4; i++) {
+      const z = -0.095 + i * 0.09;
+      for (const [geo, color] of [[GEO.wheel, 0xff3d7f], [GEO.hub, 0xffffff]] as const) {
+        const w = mesh(geo, color, 0, -0.42, z);
+        w.rotation.z = Math.PI / 2;
+        g.add(w);
+      }
+    }
+  }
+  return g;
+}
+
+/** A pair of boots standing side by side, for the shack's pictures. */
+export function bootDisplay(id: Boot): THREE.Object3D {
+  const g = new THREE.Group();
+  for (const side of [1, -1]) {
+    const b = buildBoot(id, side);
+    b.position.x = 0.15 * side;
+    g.add(b);
+  }
+  return g;
+}

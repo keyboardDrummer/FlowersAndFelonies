@@ -11,6 +11,8 @@
  */
 export type Mood = 'calm' | 'hunt' | 'urgent';
 export type Sfx =
+  | 'bell'
+  | 'bikeCrash'
   | 'claim'
   | 'pick'
   | 'trample'
@@ -38,6 +40,10 @@ export type Sfx =
   | 'stick'
   | 'disarm'
   | 'arm'
+  | 'hammer'
+  | 'crack'
+  | 'crash'
+  | 'wreckPaid'
   | 'revive'
   | 'draw'
   | 'celebrate'
@@ -658,6 +664,18 @@ export class Music {
     const tone = (n: number, at: number, dur: number, type: OscillatorType = 'triangle', level = 0.25) =>
       this.osc(type, midi(n), t + at, dur, this.env(t + at, 0.005, level, dur, this.sfxBus));
     switch (s) {
+      case 'bell':
+        // A bicycle bell: ring-ring.
+        for (const at of [0, 0.09, 0.28, 0.37]) {
+          tone(100, at, 0.35, 'sine', 0.12);
+          tone(107, at, 0.2, 'triangle', 0.05);
+        }
+        break;
+      case 'bikeCrash':
+        // A bike falling apart: clattering metal.
+        this.noiseHit(t, 0.3, 0.2, 'bandpass', 1800, this.sfxBus);
+        [79, 74, 83, 70, 76].forEach((n, i) => tone(n, 0.03 + i * 0.07, 0.15, 'square', 0.05));
+        break;
       case 'claim':
         [72, 76, 79, 84].forEach((n, i) => tone(n, i * 0.09, 0.35));
         break;
@@ -802,6 +820,30 @@ export class Music {
         this.noiseHit(t, 0.35, 0.25, 'highpass', 3000, this.sfxBus);
         tone(84, 0.05, 0.5, 'triangle', 0.06);
         tone(91, 0.08, 0.4, 'sine', 0.05);
+        break;
+      case 'hammer':
+        // Three blows on a nail, the last one the firmest.
+        [0, 0.17, 0.34].forEach((d, i) => {
+          this.thunk(t + d, 0.25 + i * 0.08);
+          tone(86 + i, d, 0.08, 'square', 0.03);
+        });
+        break;
+      case 'crack':
+        // Wood splinters.
+        this.thunk(t, 0.45);
+        [0.02, 0.06, 0.11].forEach((d) => this.noiseHit(t + d, 0.3, 0.05, 'bandpass', 1500, this.sfxBus));
+        break;
+      case 'crash':
+        // Beams snap, and everything comes down.
+        this.noiseHit(t, 0.5, 0.6, 'lowpass', 450, this.sfxBus);
+        [0, 0.07, 0.16, 0.24, 0.37, 0.5].forEach((d, i) => {
+          this.thunk(t + d, 0.45 - i * 0.05);
+          this.noiseHit(t + d, 0.28 - i * 0.03, 0.08, 'bandpass', 900 + 350 * (i % 3), this.sfxBus);
+        });
+        break;
+      case 'wreckPaid':
+        this.play('crash');
+        this.play('celebrate');
         break;
       case 'revive':
         [60, 64, 67, 72, 76, 79].forEach((n, i) => tone(n, i * 0.06, 0.8, 'sine', 0.12));

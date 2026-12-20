@@ -49,20 +49,20 @@ small, .small { color: #56644d; font-size: 12px; }
   80% { opacity: 1; }
   100% { opacity: 0; transform: translateX(-50%) translateY(-12px); }
 }
-#seek-menu, #ritual-menu { display: none; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); background: rgba(255,253,246,0.96); padding: 12px 16px; border-radius: 14px; width: 260px; box-shadow: 0 10px 40px rgba(0,0,0,0.3); pointer-events: auto; }
-#seek-menu .title, #ritual-menu .title { font-weight: bold; margin-bottom: 8px; }
-#seek-menu .title small, #ritual-menu .title small { font-weight: normal; color: #8a7a3a; margin-left: 6px; }
-#seek-menu button, #ritual-menu button { display: flex; align-items: center; gap: 10px; width: 100%; margin: 4px 0; padding: 8px 10px; border: 1px solid #e0d6b8; border-radius: 9px; background: #fff; font: inherit; cursor: pointer; text-align: left; }
-#seek-menu button:hover:not(:disabled), #ritual-menu button:hover:not(:disabled) { background: #fff6d8; }
-#seek-menu button:disabled, #ritual-menu button:disabled { opacity: 0.45; cursor: default; }
-#seek-menu .label, #ritual-menu .label { flex: 1; }
+#seek-menu, #ritual-menu, #build-menu { display: none; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); background: rgba(255,253,246,0.96); padding: 12px 16px; border-radius: 14px; width: 260px; box-shadow: 0 10px 40px rgba(0,0,0,0.3); pointer-events: auto; }
+#seek-menu .title, #ritual-menu .title, #build-menu .title { font-weight: bold; margin-bottom: 8px; }
+#seek-menu .title small, #ritual-menu .title small, #build-menu .title small { font-weight: normal; color: #8a7a3a; margin-left: 6px; }
+#seek-menu button, #ritual-menu button, #build-menu button { display: flex; align-items: center; gap: 10px; width: 100%; margin: 4px 0; padding: 8px 10px; border: 1px solid #e0d6b8; border-radius: 9px; background: #fff; font: inherit; cursor: pointer; text-align: left; }
+#seek-menu button:hover:not(:disabled), #ritual-menu button:hover:not(:disabled), #build-menu button:hover:not(:disabled) { background: #fff6d8; }
+#seek-menu button:disabled, #ritual-menu button:disabled, #build-menu button:disabled { opacity: 0.45; cursor: default; }
+#seek-menu .label, #ritual-menu .label, #build-menu .label { flex: 1; }
 #seek-menu .cost, #ritual-menu .cost { color: #8a6d00; font-weight: bold; }
 #seek-menu .cost::after, #ritual-menu .cost::after { content: ' ✦'; color: #e0b43a; }
-#seek-menu .devil, #ritual-menu .devil { color: #c62828; font-weight: bold; }
-#seek-menu .angel, #ritual-menu .angel { color: #b8860b; font-weight: bold; }
+#seek-menu .devil, #ritual-menu .devil, #build-menu .devil { color: #c62828; font-weight: bold; }
+#seek-menu .angel, #ritual-menu .angel, #build-menu .angel { color: #b8860b; font-weight: bold; }
 #seek-menu .survival { color: #d9631a; font-weight: bold; }
-#seek-menu .friend, #ritual-menu .friend { color: #1e9e4c; font-weight: bold; }
-#seek-menu .small, #ritual-menu .small { margin: 8px 0 0; font-size: 12px; color: #6b6b5a; }
+#seek-menu .friend, #ritual-menu .friend, #build-menu .friend { color: #1e9e4c; font-weight: bold; }
+#seek-menu .small, #ritual-menu .small, #build-menu .small { margin: 8px 0 0; font-size: 12px; color: #6b6b5a; }
 #prompt { position: absolute; bottom: 120px; left: 50%; transform: translateX(-50%); background: rgba(0,0,0,0.6); color: #fff; padding: 8px 16px; border-radius: 8px; display: none; }
 #prompt kbd { color: #000; }
 #board { position: absolute; right: 12px; top: 12px; background: rgba(255,253,246,0.9); border-radius: 10px; padding: 8px 12px; min-width: 190px; font-size: 14px; }
@@ -79,6 +79,9 @@ small, .small { color: #56644d; font-size: 12px; }
 .bar > div { height: 100%; background: #2bb673; width: 100%; }
 #sense-fill { background: #e0b43a; }
 #stamina-fill.exhausted { background: #d9433f; }
+#stamina-fill.winded { background: #e8892b; }
+#shack h3 { margin: 10px 0 0; color: #7b2fb5; font-size: 16px; }
+#shack .boot-pic { display: block; font-size: 40px; line-height: 52px; margin: 10px; }
 #result { display: none; position: absolute; left: 12px; bottom: 132px; width: 250px; background: rgba(255,253,246,0.95); padding: 10px 14px; border-radius: 12px; box-shadow: 0 4px 16px rgba(0,0,0,0.2); pointer-events: auto; font-size: 13px; animation: slide-in 0.25s ease-out; }
 #result p { margin: 4px 0; }
 #result .close { position: absolute; top: 4px; right: 6px; border: none; background: none; font-size: 18px; line-height: 1; cursor: pointer; color: #777; padding: 2px 6px; }
@@ -132,7 +135,7 @@ small, .small { color: #56644d; font-size: 12px; }
 #prompt .warn { color: #ffb4a8; }
 #bigmap-wrap { display: none; position: absolute; inset: 0; z-index: 30; background: rgba(8, 14, 6, 0.72); flex-direction: column; align-items: center; justify-content: center; gap: 10px; pointer-events: none; }
 #bigmap { width: min(90vw, 90vh); height: min(90vw, 90vh); max-height: calc(100vh - 50px); max-width: calc(100vh - 50px); border-radius: 14px; border: 2px solid rgba(255,255,255,0.75); }
-.bigmap-legend { display: flex; gap: 18px; font-size: 13px; color: #fff; text-shadow: 0 1px 2px #000; }
+.bigmap-legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 18px; font-size: 13px; color: #fff; text-shadow: 0 1px 2px #000; }
 .bigmap-legend .lg::before { content: ''; display: inline-block; width: 10px; height: 10px; margin-right: 6px; vertical-align: -1px; transform: rotate(45deg); }
 .bigmap-legend .hunt::before { background: #55cc55; transform: none; }
 .bigmap-legend .keepup::before { background: #b388ff; transform: none; border-radius: 50%; }
@@ -142,6 +145,9 @@ small, .small { color: #56644d; font-size: 12px; }
 .bigmap-legend .revive::before { background: #5ff0ff; }
 .bigmap-legend .survival::before { background: #ff8a1f; }
 .bigmap-legend .judge::before { background: #e6ecff; outline: 1px solid #555; }
+.bigmap-legend .smithy::before { background: #e0662a; transform: none; }
+.bigmap-legend .bowyer::before { background: #1f8a4c; transform: none; }
+.bigmap-legend .cobbler::before { background: #12a5a8; transform: none; }
 
 /* Coins, and the ghost market: a shop's inventory, open while a ghost stands at a shop stall. */
 #coins .coin, #shop .coins, #shack .coins { color: #b47d00; }
@@ -223,7 +229,9 @@ small, .small { color: #56644d; font-size: 12px; }
 .mc.survival { background: #ff8a1f; }
 .mc.judge { background: #e6ecff; outline: 1px solid #555; }
 .mc.shop { background: #c77dff; }
-.mc.shack { background: #e0662a; }
+.mc.smithy { background: #e0662a; }
+.mc.bowyer { background: #1f8a4c; }
+.mc.cobbler { background: #12a5a8; }
 @media (max-width: 520px) {
   .manual-card header, .manual-card nav, .manual-body, .manual-card .foot { padding-left: 12px; padding-right: 12px; }
   .manual-body table.keys td:first-child { white-space: normal; }
@@ -248,7 +256,9 @@ small, .small { color: #56644d; font-size: 12px; }
 #friend-list li button { font-size: 12px; }
 
 #ritual-menu .duel { color: #c62828; font-weight: bold; }
-#ritual-menu .note { margin: 6px 0; color: #6b6b5a; }
+#build-menu .price { color: #8a6d00; font-weight: bold; white-space: nowrap; }
+#build-menu { width: 300px; }
+#ritual-menu .note, #build-menu .note { margin: 6px 0; color: #6b6b5a; }
 
 /* The weapon shack: iron and fire instead of the ghost market's violet. */
 #shack { border-color: #e0662a; box-shadow: 0 10px 40px rgba(90,30,0,0.35); }
