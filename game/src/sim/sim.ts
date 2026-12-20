@@ -117,6 +117,7 @@ import {
   shackFor,
   shackSpec,
 } from './shacks';
+import { STORM_LEG_MAX, STORM_LEG_MIN, STORM_RADIUS, STORM_SPEED, STRIKE_AIMED, STRIKE_EVERY_MAX, STRIKE_EVERY_MIN, STRIKE_RADIUS, STRIKE_WARNING, Storm, stormPos } from './storm';
 
 export { PLAYER_RADIUS };
 export const PICK_RANGE = 1.6;
@@ -889,7 +890,8 @@ export type EventType =
   | 'loot'
   | 'stash'
   | 'rob'
-  | 'emptied';
+  | 'emptied'
+  | 'lightning';
 export interface SimEvent {
   /** Increases by one per event; never reused, even after old events are dropped. */
   seq: number;
@@ -1000,6 +1002,9 @@ export class Sim {
   readonly arrows: Arrow[] = [];
   /** The bikes around, ridden or parked. Who is on one is kept with the players (Player.ride). */
   readonly bikes: Bike[] = [];
+  /** Storm clouds drifting over the map, striking with lightning (see storm.ts). Only the host moves them. */
+  readonly storms: Storm[] = [];
+  private readonly stormRng: Rng;
   readonly results: GameResult[] = [];
   readonly events: SimEvent[] = [];
   private eventSeq = 0;
@@ -1027,7 +1032,7 @@ export class Sim {
   constructor(
     readonly world: World,
     seed = 1,
-    opts: { blooms?: number; shootSpots?: number; ballFields?: number; heistSpots?: number; totems?: Partial<Record<TotemKind, number>>; shops?: number } = {},
+    opts: { blooms?: number; shootSpots?: number; ballFields?: number; heistSpots?: number; totems?: Partial<Record<TotemKind, number>>; shops?: number; storms?: number } = {},
   ) {
     this.rng = new Rng(seed);
     const zone = world.zone;
@@ -1094,6 +1099,9 @@ export class Sim {
       this.sendBloom(b);
       for (let k = 0; k < BLOOM_FLOWERS; k++) this.growFlower(b);
     }
+    // Storms start anywhere but near the start. Their own random numbers too.
+    this.stormRng = new Rng(seed * 86028121 + 13);
+    for (let i = 0; i < (opts.storms ?? zone.storms ?? 0); i++) this.addStorm(world.findLand(this.stormRng, world.spawnPoint, STORM_RADIUS + 40, world.halfSize));
   }
 
   /** Whether this game has totems of any of these kinds at all (they may be away for a moment). */
@@ -1635,6 +1643,7 @@ export class Sim {
     this.trample();
     this.startlePigeons();
     this.stepBlooms();
+    this.stepStorms();
     for (const r of this.ranges) this.updateShoot(r, dt);
     for (const h of this.heists) this.updateHeist(h, dt);
     this.returnCatapults();
@@ -2105,13 +2114,17 @@ export class Sim {
     return s;
   }
 
-  /** A blow or an arrow hits a shack. At the last one it comes down, which pays a devil. Your own you cannot harm. */
-  private hitShack(s: Shack, by: Player | undefined, weapon: Weapon) {
+  /**
+   * A blow or an arrow hits a shack. At the last one it comes down, which pays a devil. Your own you cannot harm.
+   * Lightning (no one, no weapon) burns it down at once: storms keep the number of shacks in check.
+   */
+  private hitShack(s: Shack, by: Player | undefined, weapon?: Weapon) {
     if (by && by.id === s.owner) return;
-    s.hp--;
+    s.hp = by || weapon ? s.hp - 1 : 0;
     const what = shackSpec(s.kind).name.toLowerCase();
     const name = s.owner < 0 ? `an old ${what}` : `${s.ownerName}'s ${what}`;
-    const who = by?.name ?? 'Someone';
+    // No one and no weapon: lightning.
+    const who = by?.name ?? (weapon ? 'Someone' : 'Lightning');
     const involves = by ? [by.id, s.owner] : [s.owner];
     if (s.hp > 0) {
       this.log('shackHit', `${who} damaged ${name}`, 'bad', involves, s.pos, undefined, weapon);
@@ -2123,7 +2136,7 @@ export class Sim {
       this.award(by, this.pay.shack);
       bonus = ` (+${this.pay.shack})`;
     }
-    this.log('shackDown', `${who} brought down ${name}${bonus}`, 'bad', involves, s.pos, undefined, weapon);
+    this.log('shackDown', `${who} ${by || weapon ? 'brought' : 'burned'} down ${name}${bonus}`, 'bad', involves, s.pos, undefined, weapon);
   }
 
   /** Puts on an item you own, or takes it off if you already wear it. */
@@ -2729,7 +2742,7 @@ export class Sim {
     return true;
   }
 
-  private kill(q: Player, by: Player | undefined, how: 'sword' | 'arrow', weapon?: Weapon) {
+  private kill(q: Player, by: Player | undefined, how: 'sword' | 'arrow' | 'lightning', weapon?: Weapon) {
     const foe = this.duelFoe(q);
     const duelWin = !!foe && by === foe;
     // What the victim was doing counts, so read it before the death clears it.
@@ -2775,10 +2788,10 @@ export class Sim {
         bonus = ` (+${pay + bounty})`;
       }
     }
-    const verb = how === 'sword' ? 'cut down' : 'shot';
+    const verb = how === 'sword' ? 'cut down' : how === 'arrow' ? 'shot' : 'struck';
     this.log(
       'kill',
-      `${by ? by.name : 'Someone'} ${verb} ${q.name}${bonus}${revenged ? ': revenge!' : ''}. ${q.name} is a ghost now`,
+      `${by ? by.name : how === 'lightning' ? 'Lightning' : 'Someone'} ${verb} ${q.name}${bonus}${revenged ? ': revenge!' : ''}. ${q.name} is a ghost now`,
       'bad',
       by ? [by.id, q.id] : [q.id],
       q.pos,
@@ -3334,6 +3347,68 @@ export class Sim {
       // (Over water there may be no room for all of them: a few tries a step.)
       for (let n = growing.get(b.id) ?? 0, tries = 0; n < BLOOM_FLOWERS && tries < 4; tries++) if (this.growFlower(b)) n++;
     }
+  }
+
+  // ---- storms ----------------------------------------------------------------------
+
+  /** A new storm here; it heads for `to`, if given, and wanders off from there. */
+  addStorm(at: Vec2, to?: Vec2): Storm {
+    const s: Storm = { id: this.storms.length + 1, from: { ...at }, to: { ...at }, leftAt: this.time, arrivesAt: this.time, nextAt: this.time + this.stormRng.range(STRIKE_EVERY_MIN, STRIKE_EVERY_MAX), strike: null };
+    this.storms.push(s);
+    if (to) {
+      s.to = wrap(to);
+      s.arrivesAt = this.time + dist(s.from, s.to) / STORM_SPEED;
+    } else this.sendStorm(s);
+    return s;
+  }
+
+  /** Under which storm a spot is, if any. */
+  stormOver(pos: Vec2): Storm | undefined {
+    return this.storms.find((s) => dist(pos, stormPos(s, this.time)) <= STORM_RADIUS);
+  }
+
+  /** The bolt about to land closest to a spot, if one lands within this distance of it. */
+  strikeNear(pos: Vec2, within: number): { pos: Vec2; at: number } | undefined {
+    let best: { pos: Vec2; at: number } | undefined;
+    for (const s of this.storms) if (s.strike && dist(s.strike.pos, pos) <= within && (!best || dist(s.strike.pos, pos) < dist(best.pos, pos))) best = s.strike;
+    return best;
+  }
+
+  private stepStorms() {
+    const rng = this.stormRng;
+    for (const s of this.storms) {
+      if (this.time >= s.arrivesAt) this.sendStorm(s);
+      if (s.strike && this.time >= s.strike.at) {
+        this.lightning(s.strike.pos);
+        s.strike = null;
+        s.nextAt = this.time + rng.range(STRIKE_EVERY_MIN, STRIKE_EVERY_MAX);
+      }
+      if (!s.strike && this.time >= s.nextAt) {
+        const c = stormPos(s, this.time);
+        // Mostly at someone or a shack under the cloud: the bolt lands where they are now, so they can step away.
+        const marks = [...this.players.filter((p) => this.canBeHit(p)).map((p) => p.pos), ...this.shacks.map((x) => x.pos)].filter((x) => dist(x, c) <= STORM_RADIUS);
+        const pos =
+          marks.length && rng.next() < STRIKE_AIMED ? { ...marks[rng.int(0, marks.length)] } : wrap(add(c, scale(fromHeading(rng.range(0, Math.PI * 2)), STORM_RADIUS * Math.sqrt(rng.next()))));
+        s.strike = { pos, at: this.time + STRIKE_WARNING };
+      }
+    }
+  }
+
+  /** A bolt lands: it kills the living close by and burns down the shacks it hits. */
+  private lightning(pos: Vec2) {
+    this.log('lightning', 'Lightning struck', 'info', [], pos);
+    for (const p of [...this.players]) if (this.canBeHit(p) && dist(p.pos, pos) <= STRIKE_RADIUS) this.kill(p, undefined, 'lightning');
+    for (const x of [...this.shacks]) if (dist(x.pos, pos) <= STRIKE_RADIUS + SHACK_RADIUS) this.hitShack(x, undefined);
+  }
+
+  /** Sends a storm from where it is to somewhere else, anywhere on the map. */
+  private sendStorm(s: Storm) {
+    const rng = this.stormRng;
+    const from = stormPos(s, this.time);
+    s.to = wrap(add(from, scale(fromHeading(rng.range(0, Math.PI * 2)), rng.range(STORM_LEG_MIN, STORM_LEG_MAX))));
+    s.from = from;
+    s.leftAt = this.time;
+    s.arrivesAt = this.time + dist(s.from, s.to) / STORM_SPEED;
   }
 
   /** For each other bloom that is too close to this one: the direction away from it. */

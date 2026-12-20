@@ -52,6 +52,7 @@ import { COSMETICS } from './cosmetics';
 import { GRAB_RANGE, WEAPONS, Weapon, shotStats, weaponClass, weaponSpec } from './weapons';
 import { SHACKS, SHACK_COST, SHACK_RADIUS, SHACK_RANGE, Shack, ShackKind, shackFor } from './shacks';
 import type { RitualKind } from './sim';
+import { STRIKE_RADIUS, STRIKE_WARNING } from './storm';
 
 /** How keen each role is to call for a duel when it picks something new to do. */
 const DUEL_WISH: Record<Role, number> = { fighter: 0.1, guardian: 0.04, builder: 0.02 };
@@ -267,6 +268,9 @@ const HIDE_CALM_SECONDS = 6;
 /** Found in hiding: run for it. */
 const HIDE_FOUND = 3.5;
 const FLEE_SECONDS = 3;
+/** How long bots take to see a lightning mark under them and run (seconds): some are too slow, now and then. */
+const STRIKE_REACTION_MIN = 0.2;
+const STRIKE_REACTION_MAX = 0.9;
 
 /** Where a bot is headed for coins. */
 type Goal =
@@ -475,6 +479,11 @@ export class BotBrain {
       this.retarget = true;
     }
     this.goalTimer -= dt;
+    // A bolt is about to land here: get away first, whatever else it was doing.
+    if (this.dodgeLightning(input)) {
+      p.input = input;
+      return;
+    }
     this.fill = Math.min(FILL_MAX, Math.max(0, this.fill + (this.mode === 'hunt' && this.known.size ? dt : -dt) * FILL_PER_SECOND));
 
     if (this.ritualWanted || p.ritual) {
@@ -542,6 +551,20 @@ export class BotBrain {
       this.buildWanted = null;
     }
     p.input = input;
+  }
+
+  /** Runs from a lightning mark close by, once it has noticed it. Returns whether it does. */
+  private dodgeLightning(input: PlayerInput): boolean {
+    const p = this.player;
+    if (p.ghost) return false;
+    const strike = this.sim.strikeNear(p.pos, STRIKE_RADIUS + 1.5);
+    // Its reaction time comes from its id, so it takes nothing from the random numbers.
+    const reaction = STRIKE_REACTION_MIN + ((p.id * 0.6180339887) % 1) * (STRIKE_REACTION_MAX - STRIKE_REACTION_MIN);
+    if (!strike || this.sim.time < strike.at - STRIKE_WARNING + reaction) return false;
+    const away = sub(p.pos, strike.pos);
+    const dir = len(away) > 0.1 ? norm(away) : fromHeading(p.facing);
+    this.steer(input, add(p.pos, scale(dir, 6)), true);
+    return true;
   }
 
   /** A bot with coins to spare and no quest (or a long angel's quest) builds a shack where it happens to be, if there are few of that kind and none near. */

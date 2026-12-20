@@ -41,6 +41,11 @@ export const PLAYTESTS: Playtest[] = [
     label: 'Pickpocketing',
     help: 'Bots with full pockets stroll about and stop now and then. Sneak up behind one (C) and hold E. A cobbler close by sells quiet boots, to keep up with the ones that walk.',
   },
+  {
+    id: 'storm',
+    label: 'Storm',
+    help: 'A storm cloud comes over you, with a few bots strolling about and two shacks close by. Watch for the glowing circles: a bolt lands on each. Ghosts are safe.',
+  },
 ];
 
 export interface PlaytestOptions {
@@ -65,6 +70,8 @@ export function startPlaytest(id: string, sim: Sim, opts: PlaytestOptions): Play
       return shackTest(sim, opts);
     case 'pickpocket':
       return pickpocketTest(sim, opts);
+    case 'storm':
+      return stormTest(sim, opts);
     case 'crouch':
     default:
       return crouchTest(sim, opts);
@@ -126,6 +133,30 @@ function shackTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
     },
   };
 }
+
+// ---- storm ------------------------------------------------------------------------
+
+/** A storm cloud on its way to you, bots walking about under it, and two shacks for it to burn. */
+function stormTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
+  const w = sim.world;
+  const rng = new Rng((Math.random() * 1e9) | 0);
+  const ai = new AIDirector(sim, (Math.random() * 1e9) | 0);
+  const at = sim.findTotemSpot();
+  const me = sim.addPlayer({ name: opts.humanName, color: 0xffc83d, skills: opts.humanSkills, isHuman: true, pos: at, tag: opts.humanTag ?? undefined });
+  const bots = botProfiles(STORM_BOTS).map((b) => {
+    const p = sim.addPlayer({ name: b.name, color: b.color, skills: b.skills, pos: w.findLand(rng, at, 4, 14) });
+    ai.add(p, b.personality);
+    return p;
+  });
+  for (let i = 0; i < 2; i++) {
+    const spot = w.findLand(rng, at, 8, 16);
+    if (!w.blocked(spot) && !sim.shackNear(spot, 5)) sim.placeShack(i ? 'boots' : 'melee', spot, heading(sub(at, spot)), bots[0]);
+  }
+  sim.addStorm(add(at, scale(fromHeading(rng.range(0, Math.PI * 2)), 35)), at);
+  return { me, step: (dt) => ai.update(dt) };
+}
+
+const STORM_BOTS = 5;
 
 // ---- pickpocketing ----------------------------------------------------------------
 

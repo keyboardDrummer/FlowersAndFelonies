@@ -1,4 +1,5 @@
 import type { GameType } from './sim/zones';
+import { STORM_RADIUS, STRIKE_RADIUS, stormPos } from './sim/storm';
 import { lookOf } from './render/zoneLooks';
 import { angleDiff, dist, heading, sub, wrapDelta } from './sim/math';
 import {
@@ -1083,6 +1084,23 @@ export class Hud {
       // Your own stash, and those of others you are close enough to notice.
       for (const st of h.game?.stashes ?? []) {
         if (sim.canSeeStash(me, st)) box(tx(st.pos.x), tz(st.pos.z), 3.5 * k, st.owner === me.id ? '#ffffff' : '#ff6b5e');
+      }
+    }
+    // Storm clouds: a dark patch, and a spark where a bolt is about to land.
+    for (const st of sim.storms) {
+      const at = stormPos(st, sim.time);
+      ctx.fillStyle = 'rgba(30, 34, 44, 0.45)';
+      ctx.strokeStyle = 'rgba(200, 210, 230, 0.7)';
+      ctx.lineWidth = 1.5 * k;
+      ctx.beginPath();
+      ctx.arc(tx(at.x), tz(at.z), STORM_RADIUS * s, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      if (st.strike) {
+        ctx.fillStyle = '#fff27a';
+        ctx.beginPath();
+        ctx.arc(tx(st.strike.pos.x), tz(st.strike.pos.z), Math.max(2 * k, STRIKE_RADIUS * s), 0, Math.PI * 2);
+        ctx.fill();
       }
     }
     // Debug mode: the blooms, and where each is headed.

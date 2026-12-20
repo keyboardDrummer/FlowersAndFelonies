@@ -34,6 +34,7 @@ import { Weapon, isWeapon } from './sim/weapons';
 import { Boot, isBoot } from './sim/boots';
 import { Bike } from './sim/bike';
 import { BuildOrder, Shack, isShackKind } from './sim/shacks';
+import { Storm } from './sim/storm';
 import { Zone, ZoneId } from './sim/zones';
 import { Frame, Reassembler, frameBytes, frames } from './wire';
 import { MAX_FRIENDS, isTag } from './friends';
@@ -174,6 +175,7 @@ export interface Snapshot {
   dropped?: DroppedWeapon[];
   arrows: Arrow[];
   bikes?: Bike[];
+  storms?: Storm[];
   players: PlayerState[];
   flowers: Flower[];
   events: SimEvent[];
@@ -663,6 +665,7 @@ export function makeSnapshot(sim: Sim): Snapshot {
     dropped: sim.dropped,
     arrows: sim.arrows,
     bikes: sim.bikes,
+    storms: sim.storms,
     players: sim.players.map(({ input: _input, ...rest }) => rest),
     flowers: sim.flowers,
     events: sim.events.slice(-20),
@@ -854,6 +857,7 @@ export class Guest {
     sim.shacks.splice(0, sim.shacks.length, ...(s.shacks ?? []));
     sim.dropped.splice(0, sim.dropped.length, ...(s.dropped ?? []));
     sim.bikes.splice(0, sim.bikes.length, ...(s.bikes ?? []).map((b) => ({ ...b })));
+    sim.storms.splice(0, sim.storms.length, ...(s.storms ?? []).map((x) => ({ ...x })));
     // Copies: arrows fly on between snapshots here, which must not change the received state.
     sim.arrows.splice(0, sim.arrows.length, ...s.arrows.map((a) => ({ ...a })));
     sim.flowers.splice(0, sim.flowers.length, ...s.flowers);

@@ -46,3 +46,19 @@ describe('heist playtest', () => {
     expect(sim.heists[0].game?.stashes.length).toBeGreaterThan(2);
   });
 });
+
+describe('storm playtest', () => {
+  it('brings a storm cloud over you', async () => {
+    const { stormPos, STORM_RADIUS } = await import('../src/sim/storm');
+    const sim = new Sim(new World(11), 5);
+    const test = startPlaytest('storm', sim, { humanName: 'Me', humanSkills: { sight: 4, sixthSense: 4, running: 4 }, humanTag: null });
+    expect(sim.storms.length).toBe(1);
+    let over = false;
+    for (let t = 0; t < 40 && !over; t += DT) {
+      test.step(DT);
+      sim.step(DT);
+      over = dist(stormPos(sim.storms[0], sim.time), test.me.pos) < STORM_RADIUS;
+    }
+    expect(over).toBe(true);
+  });
+});

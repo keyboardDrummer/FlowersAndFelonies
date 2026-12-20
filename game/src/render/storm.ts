@@ -1,0 +1,188 @@
+/**
+ * How storms look: a dark cloud with rain falling from it, a glowing mark on the ground where the next bolt
+ * will land, and the bolt itself, a jagged streak of light with a flash.
+ */
+import * as THREE from 'three';
+import { Rng, Vec2 } from '../sim/math';
+import { STORM_HEIGHT, STORM_RADIUS, STRIKE_RADIUS, STRIKE_WARNING, Storm, stormPos } from '../sim/storm';
+
+const RAIN_DROPS = 600;
+const RAIN_SPEED = 20;
+const DROP_LENGTH = 1.1;
+const BOLT_SECONDS = 0.35;
+
+const PUFF_GEO = new THREE.IcosahedronGeometry(1, 2);
+const CLOUD_MAT = new THREE.MeshLambertMaterial({ color: 0x3e4450 });
+const CLOUD_BELLY_MAT = new THREE.MeshLambertMaterial({ color: 0x2a2e36 });
+const RAIN_MAT = new THREE.LineBasicMaterial({ color: 0xb4c2d4, transparent: true, opacity: 0.45, depthWrite: false });
+const MARK_GEO = new THREE.CircleGeometry(STRIKE_RADIUS, 40);
+const MARK_RING_GEO = new THREE.RingGeometry(STRIKE_RADIUS - 0.3, STRIKE_RADIUS, 48);
+const BOLT_GEO = new THREE.CylinderGeometry(1, 1, 1, 5, 1, true);
+
+interface StormView {
+  root: THREE.Group;
+  rain: THREE.LineSegments;
+  /** Each drop's place under the cloud (x, z) and how far it has fallen (0 at the cloud, 1 at the ground). */
+  drops: Float32Array;
+  ground: number | null;
+  mark: THREE.Group;
+}
+
+interface Bolt {
+  group: THREE.Group;
+  life: number;
+}
+
+export class StormViews {
+  private readonly views = new Map<number, StormView>();
+  private readonly bolts: Bolt[] = [];
+  /** The flash of a bolt: always in the scene, so a bolt does not change the lights (which would stall a frame). */
+  private readonly flash = new THREE.PointLight(0xdfe9ff, 0, 90, 1.2);
+  private flashLife = 0;
+  private readonly rng = new Rng(77);
+
+  constructor(private readonly scene: THREE.Scene) {
+    scene.add(this.flash);
+  }
+
+  /**
+   * Draws the storms. `near` gives the copy of a spot nearest the viewer, `ground` the ground's height there.
+   */
+  update(storms: Storm[], simTime: number, dt: number, near: (p: Vec2) => Vec2, ground: (p: Vec2) => number) {
+    for (const s of storms) {
+      let sv = this.views.get(s.id);
+      if (!sv) this.views.set(s.id, (sv = this.make()));
+      const c = stormPos(s, simTime);
+      const at = near(c);
+      // The cloud keeps its height smoothly, over hills and dales.
+      const g = ground(c);
+      sv.ground = sv.ground === null ? g : sv.ground + (g - sv.ground) * Math.min(1, dt * 0.8);
+      sv.root.position.set(at.x, sv.ground, at.z);
+      sv.root.rotation.y += dt * 0.02;
+      this.rain(sv, dt);
+      // The mark of the coming bolt: brighter and faster as it comes.
+      sv.mark.visible = !!s.strike;
+      if (s.strike) {
+        const k = Math.min(1, Math.max(0, 1 - (s.strike.at - simTime) / STRIKE_WARNING));
+        const mp = near(s.strike.pos);
+        sv.mark.position.set(mp.x, ground(s.strike.pos) + 0.15, mp.z);
+        const pulse = 0.5 + 0.5 * Math.sin(simTime * (10 + 30 * k));
+        const [fill, ring] = sv.mark.children as THREE.Mesh[];
+        (fill.material as THREE.MeshBasicMaterial).opacity = 0.15 + 0.35 * k * pulse;
+        (ring.material as THREE.MeshBasicMaterial).opacity = 0.5 + 0.5 * pulse;
+      }
+    }
+    for (const [id, sv] of this.views) {
+      if (storms.some((s) => s.id === id)) continue;
+      this.scene.remove(sv.root, sv.mark);
+      sv.rain.geometry.dispose();
+      this.views.delete(id);
+    }
+    for (let i = this.bolts.length - 1; i >= 0; i--) {
+      const b = this.bolts[i];
+      b.life -= dt;
+      if (b.life <= 0) {
+        this.scene.remove(b.group);
+        b.group.traverse((o) => {
+          if (o instanceof THREE.Mesh) (o.material as THREE.Material).dispose();
+        });
+        this.bolts.splice(i, 1);
+        continue;
+      }
+      // It flickers.
+      b.group.visible = b.life > BOLT_SECONDS * 0.6 || Math.random() > 0.4;
+    }
+    this.flashLife = Math.max(0, this.flashLife - dt);
+    this.flash.intensity = this.flashLife > 0 ? 900 * (this.flashLife / 0.2) * (Math.random() > 0.3 ? 1 : 0.3) : 0;
+  }
+
+  /** A bolt lands at this spot (already the copy nearest the viewer), on ground this high. */
+  strike(at: Vec2, groundY: number) {
+    const group = new THREE.Group();
+    const top = new THREE.Vector3(at.x + this.rng.range(-6, 6), groundY + STORM_HEIGHT - 2, at.z + this.rng.range(-6, 6));
+    const bottom = new THREE.Vector3(at.x, groundY, at.z);
+    const mat = () => new THREE.MeshBasicMaterial({ color: 0xf2f7ff, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false });
+    const zigzag = (from: THREE.Vector3, to: THREE.Vector3, steps: number, width: number, wander: number) => {
+      let prev = from.clone();
+      for (let i = 1; i <= steps; i++) {
+        const next = from.clone().lerp(to, i / steps);
+        if (i < steps) next.add(new THREE.Vector3(this.rng.range(-wander, wander), 0, this.rng.range(-wander, wander)));
+        const seg = new THREE.Mesh(BOLT_GEO, mat());
+        seg.position.copy(prev).lerp(next, 0.5);
+        seg.scale.set(width, prev.distanceTo(next), width);
+        seg.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), next.clone().sub(prev).normalize());
+        group.add(seg);
+        prev = next;
+      }
+    };
+    zigzag(top, bottom, 10, 0.12, 1.6);
+    // A couple of forks that peter out.
+    for (let k = 0; k < 2; k++) {
+      const from = top.clone().lerp(bottom, this.rng.range(0.2, 0.6));
+      const to = from.clone().add(new THREE.Vector3(this.rng.range(-5, 5), -this.rng.range(4, 8), this.rng.range(-5, 5)));
+      zigzag(from, to, 4, 0.06, 1);
+    }
+    this.scene.add(group);
+    this.bolts.push({ group, life: BOLT_SECONDS });
+    this.flash.position.set(at.x, groundY + 6, at.z);
+    this.flashLife = 0.2;
+  }
+
+  /** What moves, for the blind spot behind you. */
+  objects(): THREE.Object3D[] {
+    return [...[...this.views.values()].flatMap((sv) => [sv.root, sv.mark]), ...this.bolts.map((b) => b.group)];
+  }
+
+  private make(): StormView {
+    const root = new THREE.Group();
+    const rng = this.rng;
+    // A wide heap of dark puffs, flat underneath.
+    for (let i = 0; i < 16; i++) {
+      const a = rng.range(0, Math.PI * 2);
+      const d = STORM_RADIUS * 0.8 * Math.sqrt(rng.next());
+      const r = rng.range(5, 9);
+      const puff = new THREE.Mesh(PUFF_GEO, i < 6 ? CLOUD_BELLY_MAT : CLOUD_MAT);
+      puff.position.set(Math.cos(a) * d, STORM_HEIGHT + (i < 6 ? 0 : rng.range(1.5, 4)), Math.sin(a) * d);
+      puff.scale.set(r * 1.2, r * 0.45, r);
+      root.add(puff);
+    }
+    const drops = new Float32Array(RAIN_DROPS * 3);
+    for (let i = 0; i < RAIN_DROPS; i++) {
+      const a = rng.range(0, Math.PI * 2);
+      const d = STORM_RADIUS * Math.sqrt(rng.next());
+      drops[i * 3] = Math.cos(a) * d;
+      drops[i * 3 + 1] = Math.sin(a) * d;
+      drops[i * 3 + 2] = rng.next();
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(RAIN_DROPS * 6), 3));
+    const rain = new THREE.LineSegments(geo, RAIN_MAT);
+    rain.frustumCulled = false;
+    root.add(rain);
+    const mark = new THREE.Group();
+    const markMat = (opacity: number) =>
+      new THREE.MeshBasicMaterial({ color: 0xfff27a, transparent: true, opacity, depthWrite: false, depthTest: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending });
+    mark.add(new THREE.Mesh(MARK_GEO, markMat(0.2)), new THREE.Mesh(MARK_RING_GEO, markMat(0.8)));
+    mark.rotation.x = -Math.PI / 2;
+    mark.renderOrder = 5;
+    for (const m of mark.children) m.renderOrder = 5;
+    this.scene.add(root, mark);
+    return { root, rain, drops, ground: null, mark };
+  }
+
+  private rain(sv: StormView, dt: number) {
+    const pos = sv.rain.geometry.getAttribute('position') as THREE.BufferAttribute;
+    const arr = pos.array as Float32Array;
+    const fall = (RAIN_SPEED * dt) / STORM_HEIGHT;
+    for (let i = 0; i < RAIN_DROPS; i++) {
+      let k = sv.drops[i * 3 + 2] + fall;
+      if (k > 1) k -= 1;
+      sv.drops[i * 3 + 2] = k;
+      const x = sv.drops[i * 3];
+      const z = sv.drops[i * 3 + 1];
+      const y = STORM_HEIGHT * (1 - k);
+      arr.set([x, y, z, x - 0.15, y + DROP_LENGTH, z], i * 6);
+    }
+    pos.needsUpdate = true;
+  }
+}
