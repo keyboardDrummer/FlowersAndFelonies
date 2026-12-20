@@ -87,10 +87,16 @@ describe('revival totems', () => {
     expect(t.charges).toBe(reviveCharges(18, 12, sim.reviveChargeFactor));
   });
 
-  it('ghost bots walk to 1 or 2 revival totems on average, in a big crowd', { timeout: 120000 }, () => {
-    // (Seed 7: of seeds 1 to 8 it is about average; seed 5 now gives too few revivals to measure.)
-    const o = play(7, 40, 400);
-    expect(o.revives).toBeGreaterThan(20);
+  it('ghost bots walk to 1 or 2 revival totems on average, in a big crowd', { timeout: 240000 }, () => {
+    // Two games together: how many die in one game swings a lot from seed to seed.
+    const runs = [5, 7].map((seed) => play(seed, 40, 400));
+    const revives = runs.reduce((n, r) => n + r.revives, 0);
+    const o = {
+      revives,
+      trips: runs.reduce((n, r) => n + r.trips * r.revives, 0) / Math.max(1, revives),
+      nearest: runs.reduce((n, r) => n + r.nearest, 0) / runs.length,
+    };
+    expect(o.revives).toBeGreaterThan(40);
     expect(o.trips).toBeGreaterThanOrEqual(1);
     expect(o.trips).toBeLessThan(2);
     // The target distance, give or take: totems are spread out but not on a grid, and some are respawning.
