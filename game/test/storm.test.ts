@@ -61,7 +61,8 @@ describe('storms', () => {
     const ben = sim.addPlayer({ name: 'Ben', color: 0, skills, isHuman: true, pos: add(c, v(1, 0)) });
     const cat = sim.addPlayer({ name: 'Cat', color: 0, skills, isHuman: true, pos: add(c, v(-1, 0)) });
     ben.ghost = true;
-    for (const p of [ann, ben, cat]) p.safeUntil = 0;
+    // Just revived is no shelter from lightning.
+    ann.safeUntil = sim.time + 10;
     storm.strike = { pos: { ...c }, at: sim.time + STRIKE_WARNING };
     // Cat runs off at once.
     for (let t = 0; t < STRIKE_WARNING + 0.1; t += DT) {

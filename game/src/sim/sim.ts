@@ -3386,7 +3386,7 @@ export class Sim {
       if (!s.strike && this.time >= s.nextAt) {
         const c = stormPos(s, this.time);
         // Mostly at someone or a shack under the cloud: the bolt lands where they are now, so they can step away.
-        const marks = [...this.players.filter((p) => this.canBeHit(p)).map((p) => p.pos), ...this.shacks.map((x) => x.pos)].filter((x) => dist(x, c) <= STORM_RADIUS);
+        const marks = [...this.players.filter((p) => !p.ghost).map((p) => p.pos), ...this.shacks.map((x) => x.pos)].filter((x) => dist(x, c) <= STORM_RADIUS);
         const pos =
           marks.length && rng.next() < STRIKE_AIMED ? { ...marks[rng.int(0, marks.length)] } : wrap(add(c, scale(fromHeading(rng.range(0, Math.PI * 2)), STORM_RADIUS * Math.sqrt(rng.next()))));
         s.strike = { pos, at: this.time + STRIKE_WARNING };
@@ -3394,10 +3394,10 @@ export class Sim {
     }
   }
 
-  /** A bolt lands: it kills the living close by and burns down the shacks it hits. */
+  /** A bolt lands: it kills the living close by (also the just revived) and burns down the shacks it hits. */
   private lightning(pos: Vec2) {
     this.log('lightning', 'Lightning struck', 'info', [], pos);
-    for (const p of [...this.players]) if (this.canBeHit(p) && dist(p.pos, pos) <= STRIKE_RADIUS) this.kill(p, undefined, 'lightning');
+    for (const p of [...this.players]) if (!p.ghost && dist(p.pos, pos) <= STRIKE_RADIUS) this.kill(p, undefined, 'lightning');
     for (const x of [...this.shacks]) if (dist(x.pos, pos) <= STRIKE_RADIUS + SHACK_RADIUS) this.hitShack(x, undefined);
   }
 
