@@ -16,7 +16,6 @@ import {
   Player,
   PlayerInput,
   ShootSpot,
-  Shop,
   Sim,
   SimCounters,
   SimEvent,
@@ -169,7 +168,6 @@ export interface Snapshot {
   heists?: HeistSpot[];
   pigeons: Pigeon[];
   totems: Totem[];
-  shops: Shop[];
   shacks?: Shack[];
   dropped?: DroppedWeapon[];
   arrows: Arrow[];
@@ -658,7 +656,6 @@ export function makeSnapshot(sim: Sim): Snapshot {
     heists: sim.heists,
     pigeons: sim.pigeons,
     totems: sim.totems,
-    shops: sim.shops,
     shacks: sim.shacks,
     dropped: sim.dropped,
     arrows: sim.arrows,
@@ -850,7 +847,6 @@ export class Guest {
     sim.heists.splice(0, sim.heists.length, ...(s.heists ?? []));
     sim.pigeons.splice(0, sim.pigeons.length, ...(s.pigeons ?? []));
     sim.totems.splice(0, sim.totems.length, ...s.totems);
-    sim.shops.splice(0, sim.shops.length, ...(s.shops ?? []));
     sim.shacks.splice(0, sim.shacks.length, ...(s.shacks ?? []));
     sim.dropped.splice(0, sim.dropped.length, ...(s.dropped ?? []));
     sim.bikes.splice(0, sim.bikes.length, ...(s.bikes ?? []).map((b) => ({ ...b })));

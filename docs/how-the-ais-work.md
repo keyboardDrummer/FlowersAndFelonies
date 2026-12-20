@@ -21,7 +21,7 @@ What a bot holds decides most of its behaviour. Only an empty-handed bot weighs 
 
 A bot checks these in order and does the first that applies (about 5 times a second; a bot holding a shield also blocks attacks, whatever else it does):
 
-1. **Is it a ghost?** Maybe shops on the way, then heads to a revival totem.
+1. **Is it a ghost?** Maybe shops at a market on the way, then heads to a revival totem.
 2. **Holding a sword or bow?** Devil: chases the best victim, or searches where it lost them.
 3. **Holding a shield?** Angel: walks into the nearest armed player behind its shield.
 4. **Sees a devil within 22 m?** Hider: rolls its caution once, then may sneak into a bush.
@@ -146,7 +146,7 @@ A duel starts with a ritual instead of a totem: the player keeps still for 3 sec
 
 ### Ghost bots: shopping and reviving
 
-- **Shopping.** Once per death, a ghost with coins goes to the nearest shop if the detour on the way to a revival totem is at most 30 m. It buys a random affordable item it does not own, preferring an empty clothing slot, and gives up after 20 seconds.
+- **Shopping.** Once per death, a ghost with coins goes to the nearest market (a shack, neutral or player-built) if the detour on the way to a revival totem is at most 30 m. It buys a random affordable item it does not own, preferring an empty clothing slot, and gives up after 20 seconds.
 - **Reviving.** It picks a known revival totem at random, weighted toward near ones (1 / distance²) and away from totems other ghosts already head for. If it knows none, or only ones over 40 m away, it senses the way with Q. Meanwhile it roams 30 to 60 m at a time.
 
 ## Moving around the world
@@ -160,7 +160,7 @@ Bots cross the landscape with a path finder on a 1 m grid. It avoids boulders, t
 
 ## Where bots come from
 
-- **Solo game.** The start screen offers up to 100 bots. They start at random places on dry land across the map. Bigger crowds get more revival totems (5, plus 1 per 8 bots) and more shops (1 more per 30 bots).
+- **Solo game.** The start screen offers up to 100 bots. They start at random places on dry land across the map. Bigger crowds get more revival totems (5, plus 1 per 8 bots). (Markets no longer grow with the crowd: they are shacks, and bots do not build them.)
 - **Public game.** A public game always holds 40 players. Bots fill the places humans do not take: each human who joins replaces one bot, and each human who leaves brings one back.
 - **Which bot leaves.** The one furthest from any human, preferring bots that are not in a game or on a quest.
 - **Where a new bot appears.** Of six random spots, the one furthest from any human, so nobody sees it pop up.
