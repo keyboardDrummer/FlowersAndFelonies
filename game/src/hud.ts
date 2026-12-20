@@ -740,10 +740,9 @@ export class Hud {
     const c = this.bigMap;
     const size = Math.floor(Math.min(window.innerWidth, window.innerHeight) * 0.9 * Math.min(2, window.devicePixelRatio || 1));
     if (c.width !== size) c.width = c.height = size;
-    // Centered on you: the map wraps around, so there is no fixed middle. It stays square: in a mixed world, longer
-    // east-west, it shows the 640 m around you (your zone and the ones next to it), not all the way round.
-    const w = this.sim.world;
-    this.drawMap(c, this.me.pos.x, this.me.pos.z, w.mixed ? Math.min(w.halfX, 320) : w.halfSize, 1.8 * (size / 900));
+    // Centered on you: the map wraps around, so there is no fixed middle. It is a square as high as the world, so nothing
+    // shows twice: a whole world of one zone, and of a mixed world (longer east-west) as much as one zone's square.
+    this.drawMap(c, this.me.pos.x, this.me.pos.z, this.sim.world.halfZ, 1.8 * (size / 900));
   }
 
   /** Who else is in your survival group, and still alive. */
