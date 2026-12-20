@@ -52,6 +52,7 @@ import { COSMETICS } from './cosmetics';
 import { GRAB_RANGE, WEAPONS, Weapon, shotStats, weaponClass, weaponSpec } from './weapons';
 import { SHACKS, SHACK_COST, SHACK_RADIUS, SHACK_RANGE, Shack, ShackKind, shackFor } from './shacks';
 import type { RitualKind } from './sim';
+import type { Mushroom } from './mushrooms';
 import { STRIKE_RADIUS, STRIKE_WARNING } from './storm';
 
 /** How keen each role is to call for a duel when it picks something new to do. */
@@ -306,7 +307,7 @@ export const KEEPUP_REREAD = 0.6;
 /** How much earlier than the last possible moment a bot with sharp reflexes jumps (seconds, on top of a little chance). */
 export const KEEPUP_JUMP_MARGIN = 0.06;
 
-type Mode = 'hunt' | 'totem' | 'devil' | 'angel' | 'ghost' | 'range' | 'shoot' | 'ball' | 'heist' | 'hide' | 'survive' | 'gang' | 'arm';
+type Mode = 'mushroom' | 'hunt' | 'totem' | 'devil' | 'angel' | 'ghost' | 'range' | 'shoot' | 'ball' | 'heist' | 'hide' | 'survive' | 'gang' | 'arm';
 
 /** A bot forgets where flowers were after this long: the bloom has moved on. */
 const CLUE_SECONDS = 40;
@@ -525,6 +526,9 @@ export class BotBrain {
       case 'gang':
         this.huntSurvivors(input);
         break;
+      case 'mushroom':
+        this.chaseMushroom(input);
+        break;
       case 'hunt':
         this.hunt(input);
         break;
@@ -611,6 +615,8 @@ export class BotBrain {
     if (q === 'devil' || q === 'duel' || q === 'revenge') return 'devil';
     if (q === 'angel') return 'angel';
     if (p.item === 'catapult') return 'shoot';
+    // A mushroom in sight: drop what it is doing and race for it, unless it is in a heist or keeping a ball up.
+    if (!this.only && !this.inHeist() && !(this.goal?.kind === 'ball' && dist(p.pos, this.goal.field.arena.center) < this.goal.field.arena.radius) && this.seenMushroom()) return 'mushroom';
     // (A heist is played to its end: what is in the stash only pays then.)
     const valid = this.goalValid();
     if ((this.goalTimer <= 0 && !this.inHeist()) || !valid) {
@@ -2220,6 +2226,24 @@ export class BotBrain {
   // ---- heists ----------------------------------------------------------------
 
   /** Whether it is playing in a running heist. */
+  /** The nearest mushroom it can see, if any. */
+  private seenMushroom(): Mushroom | undefined {
+    const p = this.player;
+    let best: Mushroom | undefined;
+    for (const m of this.sim.mushrooms) if (this.sim.canSeeMushroom(p, m) && (!best || dist(p.pos, m.pos) < dist(p.pos, best.pos))) best = m;
+    return best;
+  }
+
+  /** Runs to the mushroom it sees, sprinting while it can, and picks it. */
+  private chaseMushroom(input: PlayerInput) {
+    const p = this.player;
+    const m = this.seenMushroom();
+    if (!m) return;
+    const d = dist(p.pos, m.pos);
+    if (d > PICK_RANGE - 0.4) this.moveTo(input, m.pos, d > 3 && p.stamina > 0.5 && !p.exhausted);
+    if (d <= PICK_RANGE - 0.1) input.interact = true;
+  }
+
   private inHeist(): boolean {
     const g = this.goal;
     return g?.kind === 'heist' && !!g.spot.game && this.sim.heistOf(this.player) === g.spot;

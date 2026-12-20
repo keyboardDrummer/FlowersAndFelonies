@@ -33,6 +33,7 @@ import {
   bloomPos,
 } from './sim/sim';
 import { BAG_SIZE, HEIST_LOOT, HIDE_MIN_DIST, HeistSpot } from './sim/heist';
+import { MUSHROOM_SECONDS } from './sim/mushrooms';
 import { Vec2 } from './sim/math';
 import { SENSE_COST, SeekKind, seekCost, senseMax, staminaMax } from './sim/skills';
 import { HEIST_COLORS, SHOP_COLOR, WorldView, escapeHtml } from './render/view';
@@ -568,6 +569,11 @@ export class Hud {
           `too far to catch yourself. Every catch pays the passer and the catcher; catches in a row pay up to ×3. ${left}; ` +
           'when they are gone, the post moves.';
       }
+    } else if (sim.mushrooms.some((m) => sim.canSeeMushroom(me, m))) {
+      const m = sim.mushrooms.filter((x) => sim.canSeeMushroom(me, x)).sort((a, b) => dist(me.pos, a.pos) - dist(me.pos, b.pos))[0];
+      this.status.innerHTML =
+        `<b class="mushroom">A mushroom!</b> ${Math.round(dist(me.pos, m.pos))} m away. Whoever gets there first takes it: <kbd>E</kbd> picks it at once${this.paying('competitiveSafe')}. ` +
+        `It rots in ${Math.max(0, Math.ceil(MUSHROOM_SECONDS - (sim.time - m.grewAt)))} s.`;
     } else if (sim.growingFlowers().some((f) => sim.canSee(me, f))) {
       this.status.innerHTML =
         `<b>Flowers!</b> Hold <kbd>E</kbd> at one to pick it${this.paying('soloSafe')}. Each one picked grows back elsewhere, but the bloom slowly moves on: stay with it. Sprinting tramples them.`;
@@ -663,6 +669,7 @@ export class Hud {
     else if (sim.heistClaimable(me))
       prompt = `Press <kbd>E</kbd> to start a <b>heist</b>: ${HEIST_LOOT} loot to grab, hide and steal, and ${this.sim.pay.loot} coins for each piece in your stash at the end${this.paying('competitiveSafe')}`;
     else if (heist && this.heistPrompt(heist)) prompt = this.heistPrompt(heist);
+    else if (sim.pickableMushroom(me)) prompt = `Press <kbd>E</kbd> to pick the mushroom: +${sim.pay.mushroom} coins`;
     else if (me.pickTarget !== null) prompt = 'Picking…';
     else if (sim.growingFlowers().some((f) => sim.canSee(me, f) && dist(f.pos, me.pos) <= 1.6))
       prompt = 'Hold <kbd>E</kbd> to pick';
@@ -1190,6 +1197,16 @@ export class Hud {
       }
     }
 
+    for (const m of sim.mushrooms) {
+      if (!sim.canSeeMushroom(me, m)) continue;
+      ctx.fillStyle = '#e8262c';
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 1.2 * k;
+      ctx.beginPath();
+      ctx.arc(tx(m.pos.x), tz(m.pos.z), 4 * k, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
     for (const f of sim.growingFlowers()) {
       if (!sim.canSee(me, f)) continue;
       ctx.fillStyle = hex(f.color);

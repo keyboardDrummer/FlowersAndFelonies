@@ -1,0 +1,84 @@
+import { describe, expect, it } from 'vitest';
+import { AIDirector } from '../src/sim/ai';
+import { populate, worldOptionsFor } from '../src/sim/roster';
+import { PICK_RANGE, Sim, emptyInput } from '../src/sim/sim';
+import { COINS_PER_MUSHROOM, MUSHROOM_DELAY, MUSHROOM_SECONDS, mushroomSightRange } from '../src/sim/mushrooms';
+import { dist } from '../src/sim/math';
+import { World } from '../src/sim/world';
+import { zoneOf } from '../src/sim/zones';
+
+const node = (globalThis as { process?: { env: Record<string, string | undefined>; stdout: { write(s: string): void } } }).process;
+const env = node?.env ?? {};
+const skills = { sight: 4, sixthSense: 4, running: 4 };
+const game = (id: string, seed = 5, opts = {}) => new Sim(new World(seed, undefined, zoneOf(id)), seed + 1, { ...worldOptionsFor(40), ...opts });
+const step = (sim: Sim, seconds: number) => {
+  for (let t = 0; t < seconds; t += 1 / 60) sim.step(1 / 60);
+};
+
+describe('mushrooms', () => {
+  it('come up far from everyone, one at a time, up to the zone’s number', () => {
+    const sim = game('start');
+    const me = sim.addPlayer({ name: 'A', color: 0, skills, isHuman: true });
+    sim.step(1 / 60);
+    expect(sim.mushrooms.length).toBe(1);
+    // Far beyond what anyone sees: on this map nobody is near.
+    expect(dist(sim.mushrooms[0].pos, me.pos)).toBeGreaterThan(mushroomSightRange(skills));
+    step(sim, MUSHROOM_DELAY * 3);
+    expect(sim.mushrooms.filter((m) => m.state === 'growing').length).toBe(zoneOf('start').games.mushrooms);
+  });
+
+  it('whoever gets there first picks it at once, for the zone’s pay; it rots if nobody does', () => {
+    const sim = game('average');
+    const me = sim.addPlayer({ name: 'A', color: 0, skills, isHuman: true });
+    sim.step(1 / 60);
+    const m = sim.mushrooms[0];
+    me.pos = { x: m.pos.x + PICK_RANGE - 0.2, z: m.pos.z };
+    me.input = { ...emptyInput(), interact: true };
+    sim.step(1 / 60);
+    expect(m.state).toBe('picked');
+    expect(me.coins).toBe(COINS_PER_MUSHROOM * 1.5);
+
+    step(sim, MUSHROOM_DELAY + 1);
+    const next = sim.mushrooms.find((x) => x.state === 'growing')!;
+    step(sim, MUSHROOM_SECONDS);
+    expect(next.state).toBe('rotten');
+  });
+
+  it('a bot that sees one races for it', () => {
+    const sim = game('start', 5, { mushrooms: 1 });
+    const ai = new AIDirector(sim, 3);
+    populate(sim, ai, { humanName: 'H', humanSkills: skills, bots: 1 });
+    sim.step(1 / 60);
+    const m = sim.mushrooms[0];
+    const bot = sim.players.find((p) => !p.isHuman)!;
+    bot.pos = { x: m.pos.x + 12, z: m.pos.z };
+    for (let i = 0; i < 20 * 60 && m.state === 'growing'; i++) {
+      ai.update(1 / 60);
+      sim.step(1 / 60);
+    }
+    expect([m.state, m.by]).toEqual(['picked', bot.id]);
+  });
+
+  // With TUNE=1: how far from the nearest player they come up, and how many are found, with 40 bots.
+  it.runIf(env.TUNE)('measure: a start zone with 40 bots', () => {
+    for (const id of ['start', 'average', 'warzone']) {
+      const sim = game(id);
+      const ai = new AIDirector(sim, 7);
+      populate(sim, ai, { humanName: 'H', humanSkills: skills, bots: 39 });
+      const seen = new Map<number, number>();
+      const fate = new Map<number, { state: string; after: number }>();
+      for (let i = 0; i < Number(env.TUNE_MINUTES ?? 10) * 60 * 60; i++) {
+        ai.update(1 / 60);
+        sim.step(1 / 60);
+        for (const m of sim.mushrooms) {
+          if (!seen.has(m.id)) seen.set(m.id, Math.min(...sim.players.filter((p) => !p.ghost).map((p) => dist(p.pos, m.pos))));
+          if (m.state !== 'growing' && !fate.has(m.id)) fate.set(m.id, { state: m.state, after: m.endedAt! - m.grewAt });
+        }
+      }
+      const all = [...seen.values()];
+      const picked = [...fate.values()].filter((f) => f.state === 'picked');
+      const mean = (xs: number[]) => Math.round(xs.reduce((a, b) => a + b, 0) / Math.max(1, xs.length));
+      node?.stdout.write(id + ' ' + JSON.stringify({ spawned: all.length, picked: picked.length, rotten: fate.size - picked.length, meanNearest: mean(all), meanPickAfter: mean(picked.map((f) => f.after)), sight: mushroomSightRange(skills) }) + '\n');
+    }
+  }, 600000);
+});

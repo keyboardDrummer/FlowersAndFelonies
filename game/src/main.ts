@@ -433,6 +433,7 @@ function run(
         e.type === 'claim' ? (byMe || close(e.at, 60) ? 'claim' : null)
         : e.type === 'end' ? (close(e.at, 40) || mine ? 'end' : null)
         : e.type === 'pick' ? (byMe ? 'pick' : null)
+        : e.type === 'mushroom' ? (byMe ? 'loot' : null)
         : e.type === 'loot' ? (byMe ? 'loot' : null)
         : e.type === 'stash' ? (byMe ? 'stash' : null)
         : e.type === 'rob' ? (e.involves[1] === me.id ? 'alarm' : byMe || close(e.at, 15) ? 'loot' : null)
@@ -489,7 +490,7 @@ function run(
     music.mood = until < Infinity
       ? until - sim.time < 10 ? 'urgent' : 'hunt'
       : g ? (g.timeLeft < 15 ? 'urgent' : 'hunt')
-      : rally || sim.growingFlowers().some((f) => sim.canSee(me, f)) ? 'hunt'
+      : rally || sim.growingFlowers().some((f) => sim.canSee(me, f)) || sim.mushrooms.some((m) => sim.canSeeMushroom(me, m)) ? 'hunt'
       : 'calm';
     // A song you just bought goes straight on the radio.
     const songs = me.owned.filter((id) => track(id));
