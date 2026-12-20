@@ -2,7 +2,7 @@ import { FREE_TRACK, TRACKS } from './tracks';
 
 /**
  * Clothing and accessories. They are only for looks: nothing here changes how a
- * player plays. They are bought with coins at the shops, which only ghosts can see.
+ * player plays. They are bought with coins at the markets, by the living and ghosts.
  */
 
 export type Slot = 'hat' | 'face' | 'neck' | 'back' | 'feet';

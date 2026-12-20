@@ -3,6 +3,9 @@ import { Player, Sim } from './sim/sim';
 import { HumanInput } from './input';
 import { itemThumbnails } from './render/cosmetics';
 import { FREE_TRACK, TRACKS, ownsTrack } from './sim/tracks';
+import { SHACK_SHARE, shackEarned } from './sim/shacks';
+import { escapeHtml } from './render/view';
+import { eBusyHere } from './shack';
 
 /** The radio the shop's music tab plays songs on. */
 export interface Radio {
@@ -16,8 +19,8 @@ const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as 
 const hex = (c: number) => '#' + c.toString(16).padStart(6, '0');
 
 /**
- * The shop's inventory. A ghost at a shop stall presses E to open it, and E or Esc
- * to close it. It also closes when they walk away (or come back to life).
+ * A market's inventory. A player at a market, living or a ghost, presses E to open it, and E or Esc
+ * to close it. It also closes when they walk away.
  */
 export class ShopPanel {
   private el = $('shop');
@@ -45,8 +48,8 @@ export class ShopPanel {
     window.addEventListener('keydown', (e) => {
       if (e.repeat || e.target instanceof HTMLInputElement) return;
       if (e.code === 'Escape') this.setOpen(false);
-      // E at a shop; but at a revival totem E brings you back to life instead.
-      if (e.code === 'KeyE' && this.sim.shopAt(this.me) && !this.sim.usableTotem(this.me)) this.setOpen(!this.open);
+      // E at a market; but at a revival totem E brings you back to life instead, and so on.
+      if (e.code === 'KeyE' && this.sim.shopAt(this.me) && !eBusyHere(this.sim, this.me, this.open)) this.setOpen(!this.open);
     });
   }
 
@@ -91,12 +94,21 @@ export class ShopPanel {
         return `<div class="item${worn ? ' worn' : owned ? ' owned' : ''}">${img}<div class="name">${c.name}</div><div class="tier">${'★'.repeat(c.tier + 1)}</div>${action}</div>`;
       })
       .join('');
+    const shack = sim.shopAt(me);
+    const builder = !shack
+      ? ''
+      : shack.owner === me.id
+        ? `You built this market: others spent <b>◉ ${shack.sales}</b> here, which earned you <b>◉ ${shackEarned(shack.sales)}</b> so far. `
+        : shack.owner < 0
+          ? 'Nobody built this market, so nobody earns anything on what you buy. '
+          : `Built by <b>${escapeHtml(shack.ownerName)}</b>, who gets ${Math.round(SHACK_SHARE * 100)}% of every sale. `;
     const html =
-      `<div class="head"><h2>Ghost market</h2><div class="coins">◉ <b>${me.coins}</b> coins</div></div>` +
+      `<div class="head"><h2>Market</h2><div class="coins">◉ <b>${me.coins}</b> coins</div></div>` +
+      `<p class="small">${builder}Open to the living and to ghosts.</p>` +
       `<p class="small">Clothes, accessories and songs are only for fun, and what you spend comes off your score. Prices double with each ★, and every item you own makes the next one ${Math.round((PRICE_OWNED_GROWTH - 1) * 100)}% dearer. You own ${me.owned.length}.</p>` +
       `<div class="tabs">${tabs}</div><div class="items">${cards}</div>` +
       (this.tab === 'music' ? '<p class="small">Songs you own play on your radio: press <kbd>N</kbd> during play to switch the station. Only you hear your radio.</p>' : '') +
-      '<p class="small">Press <kbd>E</kbd> or <kbd>Esc</kbd> to close the shop. Revival totems are cyan.</p>';
+      '<p class="small">Press <kbd>E</kbd> or <kbd>Esc</kbd> to close the market.</p>';
     if (!force && html === this.html) return;
     this.html = html;
     this.el.innerHTML = html;

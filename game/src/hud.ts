@@ -36,16 +36,15 @@ import { BAG_SIZE, HEIST_LOOT, HIDE_MIN_DIST, HeistSpot } from './sim/heist';
 import { MUSHROOM_SECONDS } from './sim/mushrooms';
 import { Vec2 } from './sim/math';
 import { SENSE_COST, SeekKind, seekCost, senseMax, staminaMax } from './sim/skills';
-import { HEIST_COLORS, SHOP_COLOR, WorldView, escapeHtml } from './render/view';
+import { HEIST_COLORS, WorldView, escapeHtml } from './render/view';
 import { Weapon, weaponClass, weaponSpec, weaponWithArticle } from './sim/weapons';
-import { COINS_PER_SHACK, ROD_REACH, SHACKS, SHACK_COST, SHACK_HP, SHACK_SHARE, Shack, ShackKind, isShop, shackCost, shackSpec } from './sim/shacks';
+import { COINS_PER_SHACK, ROD_REACH, SHACKS, SHACK_COST, SHACK_HP, SHACK_SHARE, Shack, ShackKind, isShop, seenByGhosts, shackCost, shackSpec } from './sim/shacks';
 import { Friend, friendsByTag } from './friends';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const hex = (c: number) => '#' + c.toString(16).padStart(6, '0');
 const TOTEM_COLORS: Record<TotemKind, string> = { devil: '#ff3b30', angel: '#ffd54a', revive: '#5ff0ff', survival: '#ff8a1f', judge: '#e6ecff' };
 const KEEPUP_COLORS = { free: '#b388ff', rally: '#ff4fd8', rest: '#bbbbbb' };
-const SHOP = hex(SHOP_COLOR);
 /** A shack's name in its own colour. */
 const shackName = (kind: ShackKind) => `<span class="shack" style="color:${hex(shackSpec(kind).color)}">${shackSpec(kind).name.toLowerCase()}</span>`;
 const TOTEM_NAMES: Record<TotemKind, string> = { devil: 'devil totem', angel: 'angel totem', revive: 'revival totem', survival: 'survival totem', judge: 'judge totem' };
@@ -393,7 +392,7 @@ export class Hud {
     }
     // Stolen from, but you have not noticed yet: what is gone still shows.
     const unnoticed = me.robbed && !me.robbed.noticed ? me.robbed : undefined;
-    const coins = `<span class="coin">◉</span> <b>${me.coins + (unnoticed?.coins ?? 0)}</b> coins <small>· weapons and boots at shacks; clothes and songs at the shops as a ghost</small>`;
+    const coins = `<span class="coin">◉</span> <b>${me.coins + (unnoticed?.coins ?? 0)}</b> coins <small>· weapons and boots at shacks; clothes and songs at a market, alive or a ghost</small>`;
     if (coins !== this.coinsHtml) this.coins.innerHTML = this.coinsHtml = coins;
 
     // Compass arrows toward a sensed flower and toward the totem the finding spell leads to.
@@ -494,7 +493,7 @@ export class Hud {
     const sg = range?.game;
     const q = me.quest;
     if (me.ghost) {
-      const shop = this.nearestShop();
+      const shop = this.nearestShack((s) => s.kind === 'fun');
       const killer = sim.canTakeRevenge(me) ? sim.player(me.revengeOn!) : undefined;
       this.status.innerHTML =
         '<b>You are a ghost.</b> Find a <span class="revive">revival totem</span> (cyan) and press <kbd>E</kbd> to come back' +
@@ -504,7 +503,7 @@ export class Hud {
             ` and kill them for +${this.sim.pay.revenge}${me.seek ? '' : ' · <kbd>T</kbd> senses the way'}`
           : '') +
         (shop
-          ? `<br>Only ghosts see the <span class="shop">shops</span> (violet on your map): clothes and songs for your coins · nearest ${Math.round(dist(me.pos, shop.pos))} m ${compassDir(me.pos, shop.pos)}`
+          ? `<br>Of the shacks, ghosts see only the <span class="shop">markets</span> (violet on your map): clothes and songs for your coins · nearest ${Math.round(dist(me.pos, shop.pos))} m ${compassDir(me.pos, shop.pos)}`
           : '');
     } else if (q) {
       const left = fmt(q.until - sim.time);
@@ -650,7 +649,7 @@ export class Hud {
     else if (totem?.kind === 'angel')
       prompt = `Press <kbd>E</kbd> for the angel's quest: ${ANGEL_QUEST_SECONDS / 60} minutes in which every devil you kill or disarm pays +${this.sim.pay.devil}${me.carried ? '' : '. <span class="warn">You have no weapon or shield</span>'}`;
     else if (nearQuestTotem && !me.ghost && me.quest) prompt = 'Finish your quest first';
-    else if (me.ghost) prompt = sim.shopAt(me) && !this.shopOpen() ? 'Press <kbd>E</kbd> to open the shop' : '';
+    else if (me.ghost) prompt = sim.shopAt(me) && !this.shopOpen() ? 'Press <kbd>E</kbd> to open the market' : '';
     else if (sim.grabbable(me) && !this.shopOpen()) {
       const name = weaponSpec(sim.grabbable(me)!.weapon)!.name.toLowerCase();
       prompt = me.carried
@@ -661,7 +660,7 @@ export class Hud {
         ? `You cannot steal from ${escapeHtml(mark.victim.name)}: ${mark.problem}`
         : `Hold <kbd>E</kbd> to steal from ${escapeHtml(mark.victim.name)} · stay behind them for ${STEAL_SECONDS} s`;
     else if (sim.shackAt(me) && !sim.servable(me) && !sim.rangeMarker(me))
-      prompt = this.shopOpen() ? '' : `Press <kbd>E</kbd> to see what the ${shackName(sim.shackAt(me)!.kind)} sells`;
+      prompt = this.shopOpen() ? '' : sim.shopAt(me) ? 'Press <kbd>E</kbd> to open the market' : `Press <kbd>E</kbd> to see what the ${shackName(sim.shackAt(me)!.kind)} sells`;
     else if (sim.servable(me)) prompt = `Press <kbd>E</kbd> for a ball, then <kbd>Space</kbd> to jump into it${this.paying('cooperativeSafe')}`;
     else if (sim.rangeMarker(me))
       prompt = sim.rangeMarker(me)!.game
@@ -820,19 +819,6 @@ export class Hud {
       this.pop(`⚠ ${escapeHtml(e.text.split(' (')[0].replace(`${this.me.name}'s`, 'your'))}!`, 'threat');
     }
     if (!primed) this.newsSeq = Math.max(0, this.newsSeq);
-  }
-
-  private nearestShop() {
-    let best;
-    let bestD = Infinity;
-    for (const s of this.sim.shops) {
-      const d = dist(this.me.pos, s.pos);
-      if (d < bestD) {
-        bestD = d;
-        best = s;
-      }
-    }
-    return best;
   }
 
   /**
@@ -1178,10 +1164,11 @@ export class Hud {
       ctx.stroke();
       ctx.globalAlpha = 1;
     }
-    // Shacks, for the living only: a house in the shack's colour, with a white rim when it is yours. A lightning rod is a
-    // zigzag bolt, with a faint ring around what it guards.
-    if (!me.ghost) {
+    // Shacks (for ghosts only the markets): a house in the shack's colour, with a white rim when it is yours. A market has a gold coin in it.
+    // A lightning rod is a zigzag bolt, with a faint ring around what it guards.
+    {
       for (const shack of sim.shacks) {
+        if (me.ghost && !seenByGhosts(shack.kind)) continue;
         const x = tx(shack.pos.x);
         const z = tz(shack.pos.z);
         ctx.fillStyle = hex(shackSpec(shack.kind).color);
@@ -1215,21 +1202,10 @@ export class Hud {
         ctx.closePath();
         ctx.fill();
         ctx.stroke();
-      }
-    }
-    // Shops, for ghosts only: a violet square with a gold dot.
-    if (me.ghost) {
-      for (const shop of sim.shops) {
-        const x = tx(shop.pos.x);
-        const z = tz(shop.pos.z);
-        ctx.fillStyle = SHOP;
-        ctx.strokeStyle = '#000';
-        ctx.lineWidth = k;
-        ctx.fillRect(x - 5 * k, z - 5 * k, 10 * k, 10 * k);
-        ctx.strokeRect(x - 5 * k, z - 5 * k, 10 * k, 10 * k);
+        if (shack.kind !== 'fun') continue;
         ctx.fillStyle = '#ffcc33';
         ctx.beginPath();
-        ctx.arc(x, z, 2.2 * k, 0, Math.PI * 2);
+        ctx.arc(x, z + 1 * k, 2.2 * k, 0, Math.PI * 2);
         ctx.fill();
       }
     }
