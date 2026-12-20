@@ -35,18 +35,16 @@ function press(sim: Sim, p: Player, input: Partial<Player['input']>) {
 }
 
 describe('Sixth sense bar', () => {
-  it('sensing a flower costs part of the bar, which refills over time', () => {
+  it('sensing costs part of the bar, which refills over time', () => {
     const { sim, me } = setup();
     const full = senseMax(me.skills);
     expect(me.senseEnergy).toBe(full);
-    press(sim, me, { sense: true });
-    expect(me.sense).not.toBeNull();
-    expect(me.senseEnergy).toBeCloseTo(full - SENSE_COST.flower, 1);
-    // Not enough left for a third one in a row.
-    press(sim, me, { sense: true });
+    press(sim, me, { senseFriends: ['x'] });
+    expect(me.senseEnergy).toBeCloseTo(full - SENSE_COST.friends, 1);
+    // Until there is not enough left for another.
+    while (me.senseEnergy >= SENSE_COST.friends) press(sim, me, { senseFriends: ['x'] });
     const left = me.senseEnergy;
-    expect(left).toBeLessThan(SENSE_COST.flower);
-    press(sim, me, { sense: true });
+    press(sim, me, { senseFriends: ['x'] });
     expect(me.senseEnergy).toBeGreaterThanOrEqual(left);
     // It refills, up to the top.
     for (let t = 0; t < 60; t += DT) sim.step(DT);
@@ -106,6 +104,14 @@ describe('totem finding spell', () => {
     press(sim, me, { seek: 'any' });
     for (let t = 0; t < seekDuration(me.skills) + 1; t += DT) sim.step(DT);
     expect(me.seek).toBeNull();
+  });
+
+  it('Q finds no flower: alive and on no revenge, it does nothing', () => {
+    const { sim, me } = setup();
+    press(sim, me, { sense: true });
+    expect(me.sense).toBeNull();
+    expect(me.seek).toBeNull();
+    expect(me.senseEnergy).toBe(senseMax(me.skills));
   });
 
   it('a ghost senses the way to a revival totem with Q', () => {

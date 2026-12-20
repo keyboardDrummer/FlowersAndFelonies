@@ -2184,8 +2184,13 @@ export class BotBrain {
       if (d <= PICK_RANGE - 0.1) input.interact = true;
       return;
     }
+    // It keeps still while the flower finding ritual lasts.
+    if (p.ritual?.kind === 'flowerGuide') return;
     // Without a clue, it keeps most of its Sixth sense for other things.
-    if (p.senseEnergy >= (this.clue ? SENSE_COST.flower : senseMax(p.skills) * 0.95)) input.sense = true;
+    if (p.senseEnergy >= (this.clue ? SENSE_COST.flowerGuide : senseMax(p.skills) * 0.95) && this.sim.canRitual(p, 'flowerGuide')) {
+      input.ritual = 'flowerGuide';
+      return;
+    }
     this.explore(input);
   }
 
