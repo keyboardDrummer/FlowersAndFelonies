@@ -1,10 +1,10 @@
 /**
- * How storms look: a dark cloud with rain falling from it, a glowing mark on the ground where the next bolt
- * will land, and the bolt itself, a jagged streak of light with a flash.
+ * How storms look: a gray cloud with rain falling from it, a glowing mark on the ground where the next bolt
+ * will land, the bolt itself, a jagged streak of light with a flash, and the glass it leaves behind.
  */
 import * as THREE from 'three';
 import { Rng, Vec2 } from '../sim/math';
-import { STORM_HEIGHT, STORM_RADIUS, STRIKE_RADIUS, STRIKE_WARNING, Storm, stormPos } from '../sim/storm';
+import { Glass, STORM_HEIGHT, STORM_RADIUS, STRIKE_RADIUS, STRIKE_WARNING, Storm, stormPos } from '../sim/storm';
 
 const RAIN_DROPS = 900;
 const RAIN_SPEED = 20;
@@ -18,6 +18,9 @@ const RAIN_MAT = new THREE.LineBasicMaterial({ color: 0xc4d0de, transparent: tru
 const MARK_GEO = new THREE.CircleGeometry(STRIKE_RADIUS, 40);
 const MARK_RING_GEO = new THREE.RingGeometry(STRIKE_RADIUS - 0.3, STRIKE_RADIUS, 48);
 const BOLT_GEO = new THREE.CylinderGeometry(1, 1, 1, 5, 1, true);
+/** Lightning glass: a few pale blue shards sticking out of the ground, glowing a little so they are seen in the rain. */
+const SHARD_GEO = new THREE.OctahedronGeometry(1, 0);
+const SHARD_MAT = new THREE.MeshLambertMaterial({ color: 0x9fe4ff, emissive: 0x2a7fa8, transparent: true, opacity: 0.85 });
 
 interface StormView {
   root: THREE.Group;
@@ -36,6 +39,7 @@ interface Bolt {
 export class StormViews {
   private readonly views = new Map<number, StormView>();
   private readonly bolts: Bolt[] = [];
+  private readonly glassViews = new Map<number, THREE.Group>();
   /** The flash of a bolt: always in the scene, so a bolt does not change the lights (which would stall a frame). */
   private readonly flash = new THREE.PointLight(0xdfe9ff, 0, 90, 1.2);
   private flashLife = 0;
@@ -128,9 +132,43 @@ export class StormViews {
     this.flashLife = 0.2;
   }
 
+  /** Draws the glass lying about. `time` is the clock that makes it sparkle; it blinks in its last seconds. */
+  glass(list: Glass[], simTime: number, time: number, near: (p: Vec2) => Vec2, ground: (p: Vec2) => number) {
+    for (const g of list) {
+      let view = this.glassViews.get(g.id);
+      if (!view) this.glassViews.set(g.id, (view = this.makeGlass(g.id)));
+      const at = near(g.pos);
+      view.position.set(at.x, ground(g.pos), at.z);
+      view.rotation.y = time * 0.6 + g.id;
+      view.visible = g.until - simTime > 3 || Math.sin(time * 12) > -0.3;
+    }
+    for (const [id, view] of this.glassViews) {
+      if (list.some((g) => g.id === id)) continue;
+      this.scene.remove(view);
+      this.glassViews.delete(id);
+    }
+  }
+
+  private makeGlass(id: number): THREE.Group {
+    const group = new THREE.Group();
+    const rng = new Rng(id * 31 + 7);
+    for (let i = 0; i < 4; i++) {
+      const shard = new THREE.Mesh(SHARD_GEO, SHARD_MAT);
+      const a = (i / 4) * Math.PI * 2 + rng.range(0, 1);
+      const d = i === 0 ? 0 : rng.range(0.1, 0.25);
+      const h = i === 0 ? 0.32 : rng.range(0.14, 0.24);
+      shard.position.set(Math.cos(a) * d, h * 0.7, Math.sin(a) * d);
+      shard.scale.set(0.07, h, 0.07);
+      shard.rotation.set(rng.range(-0.4, 0.4), 0, rng.range(-0.4, 0.4));
+      group.add(shard);
+    }
+    this.scene.add(group);
+    return group;
+  }
+
   /** What moves, for the blind spot behind you. */
   objects(): THREE.Object3D[] {
-    return [...[...this.views.values()].flatMap((sv) => [sv.root, sv.mark]), ...this.bolts.map((b) => b.group)];
+    return [...[...this.views.values()].flatMap((sv) => [sv.root, sv.mark]), ...this.bolts.map((b) => b.group), ...this.glassViews.values()];
   }
 
   private make(): StormView {
