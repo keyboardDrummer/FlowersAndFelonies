@@ -339,7 +339,7 @@ export class Hud {
     this.stamina.classList.toggle('exhausted', me.exhausted);
     this.stamina.classList.toggle('winded', !me.exhausted && sim.isWinded(me));
     this.sense.style.width = `${(me.senseEnergy / senseMax(me.skills)) * 100}%`;
-    const cheapest = me.ghost ? SENSE_COST.revive : Math.min(SENSE_COST.flower, SENSE_COST.any);
+    const cheapest = me.ghost ? SENSE_COST.revive : Math.min(SENSE_COST.flowerGuide, SENSE_COST.any);
     this.sense.classList.toggle('low', me.senseEnergy < cheapest);
     const senseKey = me.ghost ? (sim.canTakeRevenge(me) ? 'avenger' : 'ghost') : me.quest?.kind === 'revenge' ? 'revenge' : 'alive';
     if (this.senseKey !== senseKey) {
@@ -351,7 +351,7 @@ export class Hud {
             ? 'Sixth sense · <kbd>Q</kbd> the way back · <kbd>G</kbd> friends'
             : senseKey === 'revenge'
               ? 'Sixth sense · <kbd>Q</kbd> your killer · <kbd>T</kbd> totem · <kbd>G</kbd> friends'
-              : 'Sixth sense · <kbd>Q</kbd> flower · <kbd>T</kbd> totem · <kbd>G</kbd> friends · <kbd>B</kbd> rituals · <kbd>Z</kbd> build';
+              : 'Sixth sense · <kbd>T</kbd> totem · <kbd>G</kbd> friends · <kbd>B</kbd> rituals · <kbd>Z</kbd> build';
     }
     if (this.ritualMenuOpen) {
       if (me.ghost) this.setRitualMenu(false);
@@ -399,7 +399,7 @@ export class Hud {
       `<span class="arrow" style="transform:rotate(${-angleDiff(heading(sub(to, me.pos)), this.view.cameraYaw)}rad)${color ? `;color:${color}` : ''}">▲</span>`;
     const sensed = me.sense && me.sense.flowerId !== null ? sim.flower(me.sense.flowerId) : undefined;
     if (me.sense && me.sense.flowerId === null) {
-      compassRows.push(`<div class="none">${me.sense.guide ? 'Sensing… no flower grows anywhere' : 'No flower within range'}</div>`);
+      compassRows.push(`<div class="none">Sensing… no flower grows anywhere</div>`);
     } else if (sensed && sensed.state === 'growing') {
       compassRows.push(`<div>${arrow(sensed.pos)}<span>${Math.round(dist(me.pos, sensed.pos))} m</span></div>`);
     }

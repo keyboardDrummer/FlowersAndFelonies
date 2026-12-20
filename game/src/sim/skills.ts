@@ -38,12 +38,10 @@ export const sightFactor = (s: Skills) => 0.8 + 0.05 * s.sight;
 /** Distance at which a pigeon sitting among the leaves becomes visible. */
 export const pigeonSightRange = (s: Skills) => 14 + 3 * s.sight;
 
-export const senseRange = (s: Skills) => 16 + 5 * s.sixthSense;
-export const SENSE_REVEAL_SECONDS = 4;
 
 /**
  * Sixth sense is a bar, like stamina: every use costs some of it, and it refills
- * over time. Sensing a flower costs about what the old fixed cooldown did.
+ * over time.
  */
 export const senseMax = (s: Skills) => 8 + s.sixthSense;
 export const senseRegen = (s: Skills) => 0.3 + 0.05 * s.sixthSense;
@@ -51,7 +49,6 @@ export const senseRegen = (s: Skills) => 0.3 + 0.05 * s.sixthSense;
 /** What the totem finding spell looks for: any quest totem, or one kind (more expensive). */
 export type SeekKind = 'any' | 'devil' | 'angel' | 'revive' | 'survival' | 'judge';
 export const SENSE_COST = {
-  flower: 5,
   /** Any quest totem: devil, angel or survival. */
   any: 5,
   /** One kind of quest totem. */

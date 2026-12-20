@@ -38,7 +38,6 @@ import {
 import {
   SEEK_ARRIVE,
   SENSE_COST,
-  SENSE_REVEAL_SECONDS,
   STAMINA_REGEN,
   SeekKind,
   Skills,
@@ -49,7 +48,6 @@ import {
   seekDuration,
   friendSenseDuration,
   senseMax,
-  senseRange,
   senseRegen,
   sightFactor,
   sightRange,
@@ -1686,8 +1684,11 @@ export class Sim {
     this.stepRobbed(p);
 
     if (input.face !== undefined && !p.action) p.facing = input.face;
-    // A ghost has only one thing to sense: the way back to life. On a revenge, it is the killer.
-    if (input.sense) p.ghost ? this.castSeek(p, 'revive') : p.quest?.kind === 'revenge' ? this.senseKiller(p) : this.useSense(p);
+    // Q senses the way back to life for a ghost, and the killer on a revenge. Otherwise it does nothing: the flower finding ritual finds flowers.
+    if (input.sense) {
+      if (p.ghost) this.castSeek(p, 'revive');
+      else if (p.quest?.kind === 'revenge') this.senseKiller(p);
+    }
     else if (input.seek) this.castSeek(p, input.seek);
     if (input.senseFriends) this.senseFriends(p, input.senseFriends);
     if (input.use) this.use(p, input);
@@ -1812,22 +1813,6 @@ export class Sim {
     let best: Flower | undefined;
     for (const f of this.growingFlowers()) if (!best || dist(at, f.pos) < dist(at, best.pos)) best = f;
     return best;
-  }
-
-  private useSense(p: Player) {
-    if (p.senseEnergy < SENSE_COST.flower) return;
-    p.senseEnergy -= SENSE_COST.flower;
-    const range = senseRange(p.skills);
-    let best: Flower | null = null;
-    let bestD = Infinity;
-    for (const f of this.growingFlowers()) {
-      const d = dist(p.pos, f.pos);
-      if (d <= range && d < bestD) {
-        best = f;
-        bestD = d;
-      }
-    }
-    p.sense = { flowerId: best ? best.id : null, until: this.time + SENSE_REVEAL_SECONDS };
   }
 
   /**
