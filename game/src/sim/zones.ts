@@ -88,7 +88,8 @@ export const ZONES: (Zone & { id: ZoneId })[] = [
     danger: 'Nobody is paid to attack you',
     multiplier: { soloSafe: 1, cooperativeSafe: 1, competitiveSafe: 1, competitiveRisky: 1, competitiveDangerous: 1 },
     halfSize: 130,
-    games: { blooms: 3, shootSpots: 2, ballFields: 4, heistSpots: 3 },
+    // For now more pigeon shoots and fewer heists than the designer guide's shares (the user's choice).
+    games: { blooms: 3, shootSpots: 3, ballFields: 3, heistSpots: 2 },
     totems: { devil: 0, angel: 0, survival: 0, judge: 3 },
     reviveDistance: 28,
     duelWish: 0,

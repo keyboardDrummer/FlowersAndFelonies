@@ -104,7 +104,7 @@ The three zones of the [designer guide](../designerGuide.md#zones) are separate 
 
 The zone is part of the world (`World.zone`), and the host tells its guests which one it is, so everyone generates the same
 landscape. Attacks, stealing and duels work the same in every zone. A neutral shack stands somewhere
-of each kind that no player has built (in the start zone only a cobbler, so no weapons). The start zone is a smaller map, 260 × 260 m instead of 320 × 320 m, with three blooms, two pigeon shoots, four keep-up fields and three heists, as the designer guide shares them; it goes once a player builds one, and comes back when the last of those is brought down.
+of each kind that no player has built (in the start zone only a cobbler, so no weapons). The start zone is a smaller map, 260 × 260 m instead of 320 × 320 m, with three blooms, three pigeon shoots, three keep-up fields and two heists; it goes once a player builds one, and comes back when the last of those is brought down.
 
 ### Controls
 
