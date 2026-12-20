@@ -51,7 +51,7 @@ import { GRAB_RANGE, WEAPONS, Weapon, shotStats, weaponClass, weaponSpec } from 
 import { SHACKS, SHACK_COST, SHACK_RADIUS, SHACK_RANGE, Shack, ShackKind, shackFor } from './shacks';
 import type { RitualKind } from './sim';
 import type { Mushroom } from './mushrooms';
-import { STRIKE_RADIUS, STRIKE_WARNING } from './storm';
+import { STORM_RADIUS, STRIKE_RADIUS, STRIKE_WARNING, stormPos } from './storm';
 
 /** How keen each role is to call for a duel when it picks something new to do. */
 const DUEL_WISH: Record<Role, number> = { fighter: 0.1, guardian: 0.04, builder: 0.02 };
@@ -273,6 +273,8 @@ const FLEE_SECONDS = 3;
 /** How long bots take to see a lightning mark under them and run (seconds): some are too slow, now and then. */
 const STRIKE_REACTION_MIN = 0.15;
 const STRIKE_REACTION_MAX = 0.6;
+/** A bot in sprint boots goes for lightning glass this close. */
+const GLASS_SEEK = 15;
 
 /** Where a bot is headed for coins. */
 type Goal =
@@ -482,7 +484,7 @@ export class BotBrain {
     }
     this.goalTimer -= dt;
     // A bolt is about to land here: get away first, whatever else it was doing.
-    if (this.dodgeLightning(input)) {
+    if (this.dodgeLightning(input) || this.stormHabit(input)) {
       p.input = input;
       return;
     }
@@ -569,6 +571,37 @@ export class BotBrain {
     const away = sub(p.pos, strike.pos);
     const dir = len(away) > 0.1 ? norm(away) : fromHeading(p.facing);
     this.steer(input, add(p.pos, scale(dir, 6)), true);
+    return true;
+  }
+
+  /**
+   * Under a storm: in sprint boots it goes for the lightning glass close by (not where a bolt is marked); in any other
+   * boots it slides on the wet ground and cannot dodge, so it walks out from under the cloud. Returns whether it does.
+   */
+  private stormHabit(input: PlayerInput): boolean {
+    const p = this.player;
+    const sim = this.sim;
+    if (p.ghost || p.ride) return false;
+    if (p.boots === 'sprint') {
+      let best: Vec2 | null = null;
+      let bestD = GLASS_SEEK;
+      for (const g of sim.glass) {
+        const d = dist(p.pos, g.pos);
+        if (d < bestD && !sim.strikeNear(g.pos, STRIKE_RADIUS + 1)) {
+          best = g.pos;
+          bestD = d;
+        }
+      }
+      if (!best) return false;
+      this.steer(input, best, false);
+      return true;
+    }
+    const storm = sim.stormOver(p.pos);
+    if (!storm) return false;
+    const c = stormPos(storm, sim.time);
+    const away = sub(p.pos, c);
+    const dir = len(away) > 0.1 ? norm(away) : fromHeading(p.facing);
+    this.steer(input, add(c, scale(dir, STORM_RADIUS + 4)), false);
     return true;
   }
 

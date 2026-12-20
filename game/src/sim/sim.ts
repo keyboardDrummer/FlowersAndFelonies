@@ -117,7 +117,7 @@ import {
   seenByGhosts,
   shackSpec,
 } from './shacks';
-import { STORM_LEG_MAX, STORM_LEG_MIN, STORM_RADIUS, STORM_SPEED, STRIKE_AIMED, STRIKE_EVERY_MAX, STRIKE_EVERY_MIN, STRIKE_RADIUS, STRIKE_WARNING, Storm, stormPos } from './storm';
+import { COINS_PER_GLASS, DRY_GRIP, GLASS_REACH, GLASS_SECONDS, Glass, STORM_LEG_MAX, STORM_LEG_MIN, STORM_RADIUS, STORM_SPEED, STRIKE_AIMED, STRIKE_EVERY_MAX, STRIKE_EVERY_MIN, STRIKE_LEAD, STRIKE_RADIUS, STRIKE_WARNING, Storm, WET_GRIP, stormPos } from './storm';
 
 export { PLAYER_RADIUS };
 export const PICK_RANGE = 1.6;
@@ -844,6 +844,7 @@ export type EventType =
   | 'claim'
   | 'pick'
   | 'mushroom'
+  | 'glass'
   | 'trample'
   | 'end'
   | 'arena'
@@ -939,6 +940,7 @@ export interface SimCounters {
   nextPigeonId: number;
   nextBallId: number;
   nextDropId: number;
+  nextGlassId?: number;
   nextBikeId?: number;
   nextShackId: number;
   /** Not an id, but the new host needs it too: the averaged ghost count that sets revival totem charges. */
@@ -956,6 +958,7 @@ export function payIn(zone: Zone) {
     pass: zonePay(zone, 'cooperativeSafe', COINS_PER_PASS),
     loot: zonePay(zone, 'competitiveSafe', COINS_PER_LOOT),
     mushroom: zonePay(zone, 'competitiveSafe', COINS_PER_MUSHROOM),
+    glass: zonePay(zone, 'competitiveSafe', COINS_PER_GLASS),
     kill: dangerous(COINS_PER_KILL),
     devil: dangerous(COINS_PER_DEVIL),
     revenge: dangerous(REVENGE_REWARD),
@@ -999,6 +1002,9 @@ export class Sim {
   readonly fields: BallField[] = [];
   /** Weapons lying on the ground. */
   readonly dropped: DroppedWeapon[] = [];
+  /** Glass left by lightning, until it crumbles or someone walks over it. */
+  readonly glass: Glass[] = [];
+  private nextGlassId = 1;
   /** The shacks players built, seen only by the living (but markets by ghosts too). They stand until someone brings them down. */
   readonly shacks: Shack[] = [];
   private nextShackId = 1;
@@ -1194,6 +1200,7 @@ export class Sim {
       nextPigeonId: this.nextPigeonId,
       nextBallId: this.nextBallId,
       nextDropId: this.nextDropId,
+      nextGlassId: this.nextGlassId,
       nextBikeId: this.nextBikeId,
       nextShackId: this.nextShackId,
       ghostAverage: this.ghostAverage,
@@ -1220,6 +1227,7 @@ export class Sim {
     const balls = this.fields.flatMap((f) => f.balls.map((b) => b.id));
     this.nextBallId = Math.max(this.nextBallId, c?.nextBallId ?? 0, above(balls));
     this.nextDropId = Math.max(this.nextDropId, c?.nextDropId ?? 0, above(this.dropped.map((d) => d.id)));
+    this.nextGlassId = Math.max(this.nextGlassId, c?.nextGlassId ?? 0, above(this.glass.map((g) => g.id)));
     this.nextBikeId = Math.max(this.nextBikeId, c?.nextBikeId ?? 0, above(this.bikes.map((b) => b.id)));
     this.nextShackId = Math.max(this.nextShackId, c?.nextShackId ?? 0, above(this.shacks.map((s) => s.id)));
     if (c?.ghostAverage !== undefined) this.ghostAverage = c.ghostAverage;
@@ -1812,11 +1820,16 @@ export class Sim {
       speed *= rise > 0 ? 1 / (1 + rise * 0.9) : Math.min(1.15, 1 - rise * 0.1);
     }
     const desired = scale(move, speed);
-    const k = Math.min(1, dt * 12);
+    const k = Math.min(1, dt * this.grip(p));
     p.vel = add(p.vel, scale(sub(desired, p.vel), k));
     this.moveBy(p, scale(p.vel, dt));
     if (input.face === undefined && !p.action && len(p.vel) > 0.4) p.facing = heading(p.vel);
     this.updateStealth(p, dt);
+  }
+
+  /** How fast a player on foot gets to the speed they want (per second): slow on the wet ground under a storm, unless in sprint boots. */
+  grip(p: Player): number {
+    return p.ghost || p.boots === 'sprint' || !this.stormOver(p.pos) ? DRY_GRIP : WET_GRIP;
   }
 
   /** Moves a player, sliding along stream banks instead of walking into the water. */
@@ -3409,6 +3422,7 @@ export class Sim {
 
   private stepStorms() {
     const rng = this.stormRng;
+    this.stepGlass();
     for (const s of this.storms) {
       if (this.time >= s.arrivesAt) this.sendStorm(s);
       if (s.strike && this.time >= s.strike.at) {
@@ -3418,8 +3432,10 @@ export class Sim {
       }
       if (!s.strike && this.time >= s.nextAt) {
         const c = stormPos(s, this.time);
-        // Mostly at someone or a shack under the cloud: the bolt lands where they are now, so they can step away.
-        const marks = [...this.players.filter((p) => this.canBeHit(p)).map((p) => p.pos), ...this.shacks.map((x) => x.pos)].filter((x) => dist(x, c) <= STORM_RADIUS);
+        // Mostly at someone or a shack under the cloud: the bolt lands where they will be if they keep going, so they
+        // have to turn or stop to get away (which on the wet ground only sprint boots do quickly).
+        const people = this.players.filter((p) => this.canBeHit(p) && dist(p.pos, c) <= STORM_RADIUS).map((p) => wrap(add(p.pos, scale(p.vel, STRIKE_WARNING * STRIKE_LEAD))));
+        const marks = [...people, ...this.shacks.map((x) => x.pos).filter((x) => dist(x, c) <= STORM_RADIUS)];
         const pos =
           marks.length && rng.next() < STRIKE_AIMED ? { ...marks[rng.int(0, marks.length)] } : wrap(add(c, scale(fromHeading(rng.range(0, Math.PI * 2)), STORM_RADIUS * Math.sqrt(rng.next()))));
         s.strike = { pos, at: this.time + STRIKE_WARNING };
@@ -3432,6 +3448,24 @@ export class Sim {
     this.log('lightning', 'Lightning struck', 'info', [], pos);
     for (const p of [...this.players]) if (this.canBeHit(p) && dist(p.pos, pos) <= STRIKE_RADIUS) this.kill(p, undefined, 'lightning');
     for (const x of [...this.shacks]) if (dist(x.pos, pos) <= STRIKE_RADIUS + SHACK_RADIUS) this.hitShack(x, undefined);
+    if (!this.world.blocked(pos)) this.glass.push({ id: this.nextGlassId++, pos: { ...pos }, until: this.time + GLASS_SECONDS });
+  }
+
+  /** Crumbles old glass, and gives glass to the living who walk over it (on foot). */
+  private stepGlass() {
+    const { glass } = this;
+    for (let i = glass.length - 1; i >= 0; i--) {
+      const g = glass[i];
+      if (g.until <= this.time) {
+        glass.splice(i, 1);
+        continue;
+      }
+      const p = this.players.find((q) => !q.ghost && !q.ride && dist(q.pos, g.pos) <= GLASS_REACH);
+      if (!p) continue;
+      glass.splice(i, 1);
+      this.award(p, this.pay.glass);
+      this.log('glass', `${p.name} picked up lightning glass (+${this.pay.glass})`, 'good', [p.id], g.pos);
+    }
   }
 
   /** Sends a storm from where it is to somewhere else, anywhere on the map. */

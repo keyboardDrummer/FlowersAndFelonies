@@ -28,6 +28,31 @@ export const STRIKE_RADIUS = 2.5;
 /** The chance a bolt is aimed at someone or a shack under the cloud, when there is any; otherwise anywhere under it. */
 export const STRIKE_AIMED = 0.7;
 
+/**
+ * Under the cloud the ground is wet: on anything but sprint boots you slide, picking up speed, stopping and turning
+ * this many times slower than on dry ground (whose grip is DRY_GRIP per second). Sprint boots keep their grip, so they
+ * can dart off in any direction the moment a mark shows: under a storm they are what keeps you alive.
+ */
+export const DRY_GRIP = 12;
+export const WET_GRIP = 2.5;
+/** A bolt aimed at someone lands where they will be if they keep going: walking on does not save you, turning does. */
+export const STRIKE_LEAD = 1;
+
+/** Each bolt leaves a piece of glass where it lands: coins for whoever walks over it first (before the zone's multiplier). */
+export const COINS_PER_GLASS = 8;
+/** Glass crumbles this long after the bolt, so it is picked up under the cloud, not behind it. */
+export const GLASS_SECONDS = 10;
+/** Walking this close to a piece of glass picks it up (meters). */
+export const GLASS_REACH = 1.2;
+
+/** A piece of glass left by a bolt. */
+export interface Glass {
+  id: number;
+  pos: Vec2;
+  /** It crumbles at this time. */
+  until: number;
+}
+
 export interface Storm {
   id: number;
   from: Vec2;

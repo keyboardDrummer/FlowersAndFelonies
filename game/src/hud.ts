@@ -1086,6 +1086,13 @@ export class Hud {
         ctx.fill();
       }
     }
+    // Lightning glass, for the taking.
+    ctx.fillStyle = '#9fe4ff';
+    for (const g of me.ghost ? [] : sim.glass) {
+      ctx.beginPath();
+      ctx.arc(tx(g.pos.x), tz(g.pos.z), 1.8 * k, 0, Math.PI * 2);
+      ctx.fill();
+    }
     // Debug mode: the blooms, and where each is headed.
     for (const b of this.view.debug ? sim.blooms : []) {
       const at = bloomPos(b, sim.time);
