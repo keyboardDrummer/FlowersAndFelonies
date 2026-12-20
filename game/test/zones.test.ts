@@ -118,7 +118,8 @@ describe('zones', () => {
 
   it('bots live by their zone: nobody dies at the start, many do in the warzone', () => {
     const deaths = (id: string, seed: number) => {
-      const sim = game(id, seed);
+      // Killed by someone, that is: the start zone's lightning aside.
+      const sim = new Sim(new World(seed, undefined, zoneOf(id)), seed + 1, { ...worldOptionsFor(40), storms: 0 });
       const ai = new AIDirector(sim, 7);
       populate(sim, ai, { humanName: 'H', humanSkills: skills, bots: 39 });
       for (let i = 0; i < 180 * 60; i++) {

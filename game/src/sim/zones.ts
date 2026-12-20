@@ -43,6 +43,8 @@ export interface Zone {
   /** How many of each game there are. Left out: the usual number (see sim.ts). */
   games: { blooms?: number; shootSpots?: number; ballFields?: number; heistSpots?: number };
   totems: { devil?: number; angel?: number; survival?: number; judge?: number };
+  /** How many storm clouds drift over the map, striking with lightning (see storm.ts). Left out: none. */
+  storms?: number;
   /** How far a ghost is from the nearest revival totem, on average (meters). */
   reviveDistance: number;
   /** How keen bots are on a duel with each other there, against the usual. (A human who calls gets the usual answer.) */
@@ -84,13 +86,14 @@ export const ZONES: (Zone & { id: ZoneId })[] = [
     id: 'start',
     name: 'Start',
     title: 'Start zone',
-    blurb: 'Sunny meadows with long views. Safe games: flower hunts, pigeon shoots, keep-up and heists.',
-    danger: 'Nobody is paid to attack you',
+    blurb: 'Sunny meadows with long views, and one roaming storm cloud. Safe games: flower hunts, pigeon shoots, keep-up and heists.',
+    danger: 'Nobody is paid to attack you; mind the lightning',
     multiplier: { soloSafe: 1, cooperativeSafe: 1, competitiveSafe: 1, competitiveRisky: 1, competitiveDangerous: 1 },
     halfSize: 130,
     // For now more pigeon shoots and fewer heists than the designer guide's shares (the user's choice).
     games: { blooms: 3, shootSpots: 3, ballFields: 3, heistSpots: 2 },
     totems: { devil: 0, angel: 0, survival: 0, judge: 3 },
+    storms: 1,
     reviveDistance: 28,
     duelWish: 0,
     neutralShacks: ['boots', 'fun'],

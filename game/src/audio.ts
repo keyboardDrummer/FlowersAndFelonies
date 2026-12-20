@@ -58,7 +58,10 @@ export type Sfx =
   | 'flap'
   | 'loot'
   | 'stash'
-  | 'alarm';
+  | 'alarm'
+  | 'thunder'
+  | 'thunderFar'
+  | 'crackle';
 
 const midi = (n: number) => 440 * Math.pow(2, (n - 69) / 12);
 
@@ -851,6 +854,22 @@ export class Music {
           this.thunk(t + d, 0.25 + i * 0.08);
           tone(86 + i, d, 0.08, 'square', 0.03);
         });
+        break;
+      case 'thunder':
+        // A crack right overhead, then a long rumble.
+        this.noiseHit(t, 0.7, 0.12, 'highpass', 2500, this.sfxBus);
+        this.noiseHit(t + 0.02, 0.6, 0.5, 'lowpass', 900, this.sfxBus);
+        this.noiseHit(t + 0.15, 0.5, 2.2, 'lowpass', 160, this.sfxBus);
+        this.noiseHit(t + 0.6, 0.35, 1.6, 'lowpass', 110, this.sfxBus);
+        break;
+      case 'thunderFar':
+        // A low rumble, a moment after.
+        this.noiseHit(t + 0.4, 0.3, 2, 'lowpass', 140, this.sfxBus);
+        this.noiseHit(t + 0.9, 0.2, 1.4, 'lowpass', 100, this.sfxBus);
+        break;
+      case 'crackle':
+        // The air fizzes where a bolt is about to land.
+        [0, 0.05, 0.13, 0.2, 0.31, 0.38, 0.5].forEach((d, i) => this.noiseHit(t + d, 0.12 + 0.02 * i, 0.03, 'highpass', 4000, this.sfxBus));
         break;
       case 'crack':
         // Wood splinters.

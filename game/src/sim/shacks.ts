@@ -24,10 +24,10 @@ export interface ShackSpec {
 }
 
 export const SHACKS: ShackSpec[] = [
+  { id: 'fun', name: 'Market', article: 'a market', blurb: 'Clothes and songs, for the living and ghosts.', color: 0xc77dff },
   { id: 'melee', name: 'Smithy', article: 'a smithy', blurb: 'Melee weapons and the shield.', color: 0xe0662a },
   { id: 'ranged', name: 'Bowyer', article: 'a bowyer', blurb: 'Bows and the crossbow.', color: 0x1f8a4c },
   { id: 'boots', name: 'Cobbler', article: 'a cobbler', blurb: 'Boots and bikes.', color: 0x12a5a8 },
-  { id: 'fun', name: 'Market', article: 'a market', blurb: 'Clothes and songs, for the living and ghosts.', color: 0xc77dff },
 ];
 /** Whether ghosts see and use this kind of shack too. Only the market: the others are for the living. */
 export const seenByGhosts = (kind: ShackKind) => kind === 'fun';
