@@ -602,7 +602,7 @@ export class Host {
   }
 }
 
-const RITUAL_INPUTS: string[] = ['duel', 'compass', 'devil', 'stop'];
+const RITUAL_INPUTS: string[] = ['duel', 'compass', 'devil', 'bloom', 'stop'];
 
 export function sanitizeInput(prev: PlayerInput, i: PlayerInput): PlayerInput {
   const num = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) ? x : 0);

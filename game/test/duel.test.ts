@@ -2,9 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { friendTag } from '../src/friends';
 import { makeSnapshot } from '../src/net';
 import { AIDirector } from '../src/sim/ai';
-import { add, v } from '../src/sim/math';
+import { add, dist, v } from '../src/sim/math';
 import { populate } from '../src/sim/roster';
 import {
+  BLOOM_COMPASS_SECONDS,
+  BLOOM_RITUAL_SECONDS,
   COMPASS_RITUAL_SECONDS,
   DEVIL_COMPASS_SECONDS,
   DEVIL_RITUAL_SECONDS,
@@ -18,6 +20,7 @@ import {
   Player,
   Sim,
   SWORD_WINDUP,
+  bloomPos,
   emptyInput,
 } from '../src/sim/sim';
 import { SENSE_COST, senseMax } from '../src/sim/skills';
@@ -371,6 +374,38 @@ describe('duels between bots', () => {
     }
     expect(seen.duel ?? 0).toBeGreaterThanOrEqual(1);
     expect(seen.duelWon ?? 0).toBeGreaterThanOrEqual(1);
+  });
+
+  describe('the bloom finding ritual', () => {
+    it('points a compass to the middle of the nearest bloom for a while, and follows it', () => {
+      const { sim, a } = setup();
+      const before = a.senseEnergy;
+      press(sim, a, { ritual: 'bloom' });
+      expect(a.senseEnergy).toBeCloseTo(before - SENSE_COST.bloom, 1);
+      expect(sim.sensedBloom(a)).toBeUndefined();
+      wait(sim, BLOOM_RITUAL_SECONDS + 0.1);
+      const first = sim.sensedBloom(a)!;
+      const gaps = sim.blooms.map((b) => dist(a.pos, bloomPos(b, sim.time)));
+      expect(dist(a.pos, first)).toBeCloseTo(Math.min(...gaps), 5);
+      wait(sim, BLOOM_COMPASS_SECONDS / 2);
+      expect(dist(sim.sensedBloom(a)!, first)).toBeGreaterThan(1);
+      wait(sim, BLOOM_COMPASS_SECONDS / 2);
+      expect(a.bloomSense).toBeNull();
+    });
+
+    it('is broken off by moving, and finds nothing where nothing blooms', () => {
+      const { sim, a } = setup();
+      press(sim, a, { ritual: 'bloom' });
+      press(sim, a, { move: v(1, 0) });
+      wait(sim, BLOOM_RITUAL_SECONDS);
+      expect(a.bloomSense).toBeNull();
+      sim.blooms.length = 0;
+      a.senseEnergy = SENSE_COST.bloom;
+      press(sim, a, { ritual: 'bloom' });
+      wait(sim, BLOOM_RITUAL_SECONDS + 0.1);
+      expect(a.bloomSense?.id).toBeNull();
+      expect(sim.sensedBloom(a)).toBeUndefined();
+    });
   });
 
   describe('the devil finding ritual', () => {

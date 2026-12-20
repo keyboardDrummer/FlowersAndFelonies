@@ -9,6 +9,8 @@ import {
   STILL_SECONDS,
   GameResult,
   MAX_STREAK_MULTIPLIER,
+  BLOOM_COMPASS_SECONDS,
+  BLOOM_RITUAL_SECONDS,
   DEVIL_COMPASS_SECONDS,
   DEVIL_RITUAL_SECONDS,
   DEVIL_WARN_RANGE,
@@ -254,7 +256,7 @@ export class Hud {
     const sim = this.sim;
     const state = me.duel ? 'duel' : me.duelSeek ? (me.duelSeek.friendsOnly ? 'seekF' : 'seek') : 'free';
     const short = (kind: RitualKind) => me.senseEnergy < SENSE_COST[kind];
-    const key = `${state}:${!!me.ritual}:${short('duel')}:${short('compass')}:${short('devil')}`;
+    const key = `${state}:${!!me.ritual}:${short('duel')}:${short('compass')}:${short('devil')}:${short('bloom')}`;
     if (key === this.ritualMenuKey) return;
     this.ritualMenuKey = key;
     const button = (n: string, kind: string, label: string, disabled = false, cost?: number) =>
@@ -262,29 +264,32 @@ export class Hud {
       (cost !== undefined ? `<span class="cost">${cost}</span>` : '') +
       '</button>';
     let body = '';
-    // Finding the nearest devil can be done any time: it comes last, after the duel's own rituals.
-    const findDevil = (n: string) =>
-      !sim.hasTotem('devil')
+    // Finding the nearest devil or bloom can be done any time: they come last, after the duel's own rituals.
+    const devils = sim.hasTotem('devil');
+    const find = (n: number) =>
+      (!devils
         ? ''
-        : button(n, 'devil', '<span class="devil">Find a devil</span>', !sim.canRitual(me, 'devil'), SENSE_COST.devil) +
-      `<p class="small">Keep still for ${DEVIL_RITUAL_SECONDS} s: a compass then points to the nearest devil for ${DEVIL_COMPASS_SECONDS} s.</p>`;
+        : button(`${n}`, 'devil', '<span class="devil">Find a devil</span>', !sim.canRitual(me, 'devil'), SENSE_COST.devil) +
+      `<p class="small">Keep still for ${DEVIL_RITUAL_SECONDS} s: a compass then points to the nearest devil for ${DEVIL_COMPASS_SECONDS} s.</p>`) +
+      button(`${devils ? n + 1 : n}`, 'bloom', '<span class="bloom">Find a bloom</span> of flowers', !sim.canRitual(me, 'bloom'), SENSE_COST.bloom) +
+      `<p class="small">Keep still for ${BLOOM_RITUAL_SECONDS} s: a compass then points to the middle of the nearest bloom for ${BLOOM_COMPASS_SECONDS} s.</p>`;
     if (state === 'duel') {
       body =
         button('1', 'compass', 'Sense your opponent', !sim.canRitual(me, 'compass'), SENSE_COST.compass) +
         `<p class="small">Keep still for a moment: a compass then points to your opponent for a few seconds. Rituals cost Sixth sense.</p>` +
-        findDevil('2');
+        find(2);
     } else if (state === 'seek' || state === 'seekF') {
       body =
         `<p class="note">You are looking for a duel${state === 'seekF' ? ' with a friend' : ''}. You are matched with the next player who looks too.</p>` +
         button('1', 'stop', 'Stop looking') +
-        findDevil('2');
+        find(2);
     } else {
       body =
         button('1', 'duel', '<span class="duel">Duel</span> anyone', short('duel'), SENSE_COST.duel) +
         button('2', 'duelFriends', '<span class="duel">Duel</span> a friend <small>(friends only)</small>', short('duel'), SENSE_COST.duel) +
         `<p class="small">Keep still for a moment to call for a duel (rituals cost Sixth sense). When someone else calls too, you fight with the weapon you carry (a sword is lent if you have none): whoever kills the other takes ${this.sim.pay.duel} Prestige from them. ` +
         `The duel runs in the background: quests, flowers and pigeon shoots go on meanwhile.</p>` +
-        findDevil('3');
+        find(3);
     }
     this.ritualMenu.innerHTML = '<div class="title">Rituals <small><kbd>B</kbd> closes</small></div>' + body;
     for (const b of this.ritualMenu.querySelectorAll<HTMLButtonElement>('button')) {
@@ -415,6 +420,12 @@ export class Hud {
     }
     if (me.devilSense && !sim.sensedDevil(me)) {
       compassRows.push(`<div class="none">${me.devilSense.id === null ? 'Sensing… no devil is out right now' : 'The devil you sensed is a devil no more'}</div>`);
+    }
+    if (me.bloomSense) {
+      const bloom = sim.sensedBloom(me);
+      compassRows.push(
+        bloom ? `<div class="seek">${arrow(bloom, '#ff5fa2')}<span>Flowers bloom · ${Math.round(dist(me.pos, bloom))} m</span></div>` : '<div class="none">Sensing… nothing is in bloom</div>',
+      );
     }
     // Survivors light up now and then for everyone: the nearest one you could hunt.
     let lit: Player | undefined;
@@ -587,7 +598,7 @@ export class Hud {
         if (runningShoot) shoots.push(`<b>running</b> ${this.where(runningShoot.arena.center)}`);
         else if (freeShoot) shoots.push(`<b>free</b> ${this.where(freeShoot.arena.center)}`);
         this.status.innerHTML =
-          '<b>Flowers</b> bloom somewhere: see where others are picking. ' +
+          '<b>Flowers</b> bloom somewhere: see where others are picking, or <kbd>B</kbd> to find one. ' +
           (shoots.length ? `<span class="shoot">Pigeon shoot</span>: ${shoots[0]}. ` : '') +
           heistText +
           (rally ? `<span class="keepup">Keep-up</span>: a rally is on ${this.where(rally.arena.center)}. ` : '') +
@@ -617,7 +628,7 @@ export class Hud {
         ? `<span class="warn">You cannot build here: ${this.placing.problem}</span> · <kbd>X</kbd> cancels`
         : `<kbd>F</kbd>/click: build ${shackSpec(this.placing.kind).article} here for ★ ${SHACK_COST} · mouse wheel or <kbd>Z</kbd>: turn it · <kbd>X</kbd> cancels`;
     else if (me.ritual)
-      prompt = `${me.ritual.kind === 'duel' ? 'Calling for a duel' : me.ritual.kind === 'devil' ? 'Sensing the nearest devil' : 'Sensing your opponent'}… keep still · ${Math.round(sim.ritualProgress(me) * 100)}%`;
+      prompt = `${me.ritual.kind === 'duel' ? 'Calling for a duel' : me.ritual.kind === 'devil' ? 'Sensing the nearest devil' : me.ritual.kind === 'bloom' ? 'Sensing the nearest bloom' : 'Sensing your opponent'}… keep still · ${Math.round(sim.ritualProgress(me) * 100)}%`;
     else if (me.steal) prompt = `Picking ${escapeHtml(sim.player(me.steal.victim)?.name ?? '')}'s pocket… stay behind them · ${Math.round(sim.stealProgress(me) * 100)}%`;
     else if (totem?.kind === 'revive') {
       const left = totem.charges ?? 1;

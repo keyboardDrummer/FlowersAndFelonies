@@ -121,7 +121,7 @@ of each kind that no player has built (in the start zone only a cobbler, so no w
 | Q | Sixth sense: a light beam marks the nearest flower. On a revenge: a compass to your killer. As a ghost: sense the way to a revival totem |
 | T | Totem finding spell: pick any totem (cheaper) or a devil, angel or survival totem (1/2/3/5; 4 is friends), and a compass leads you to the nearest one for a while. As a ghost who can take revenge: the way to a judge totem |
 | G | Sense your friends: whether they are in this game, and a compass to each of them (also T, then 4) |
-| B | Rituals (keep still): call for a duel with anyone or friends only (1/2), or during a duel sense your opponent |
+| B | Rituals (keep still): call for a duel with anyone or friends only (1/2), or during a duel sense your opponent; find the nearest devil, or the nearest bloom |
 | Z | Build a shack (1/2/3): then F or click places it, the wheel or Z turns it, X cancels |
 | M | Music on or off |
 | N | Radio: the next song you own (Shift+N: the one before) |
@@ -136,6 +136,7 @@ of each kind that no player has built (in the start zone only a cobbler, so no w
 | Flowers | A bloom keeps 16 flowers growing, 40% of them hidden in bushes where there are any. A picked flower is replaced elsewhere in the bloom within seconds; flowers the bloom leaves behind wither. That is the same however many players are in it; they grow back fast enough (one every 1.25 s) for a few to share a bloom |
 | Watching others pays | Whoever is picking shows where a bloom is. Following them earns you flowers, and what you pick soon grows back |
 | No edge of the world | The map wraps around: walk off the east edge and you come back in from the west, and the same for north and south. Hills, streams and groves continue seamlessly across, and distances, fights, arrows, bot paths and both maps all take the short way around |
+| Bloom finding ritual | B, then the last number: keep still for 3 s (6 Sixth sense), and a compass points to the middle of the nearest bloom for 10 s, following it as it moves. Anyone can do it, any time. Bots do not use it |
 | Open to all | Anyone can pick, with nothing to start. Sprinting over a flower in the open tramples it |
 | Rewards | 10 Prestige per flower you pick |
 | No killing in sports | Picking flowers has no contact between players. Fighting happens through the quest totems instead |

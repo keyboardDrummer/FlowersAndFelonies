@@ -15,6 +15,8 @@ import {
   BOW_DRAW,
   CATAPULT_DRAW,
   COINS_PER_PRESTIGE,
+  BLOOM_COMPASS_SECONDS,
+  BLOOM_RITUAL_SECONDS,
   COMPASS_RITUAL_SECONDS,
   DEVIL_COMPASS_SECONDS,
   DEVIL_RITUAL_SECONDS,
@@ -279,8 +281,8 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <tr><td><kbd>Q</kbd></td><td>Sixth sense: a beam of light marks the nearest flower. On a revenge: where your killer is. As a ghost: sense the way to a revival totem.</td></tr>
         <tr><td><kbd>T</kbd>, then <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></td><td>Totem finding spell: any totem, a devil totem or an angel totem. As a ghost who can take revenge: the way to a judge totem.</td></tr>
         <tr><td><kbd>G</kbd> (or <kbd>T</kbd>, then <kbd>4</kbd>)</td><td>Sense your friends: are they in this game, and which way.</td></tr>
-        <tr><td><kbd>B</kbd>, then <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></td><td>Rituals: call for a duel with anyone or with a friend, stop looking for one,
-        during a duel sense where your opponent is, or find the nearest devil (always the last one). Keep still while it lasts.</td></tr>
+        <tr><td><kbd>B</kbd>, then a number</td><td>Rituals: call for a duel with anyone or with a friend, stop looking for one,
+        during a duel sense where your opponent is, or find the nearest devil or the nearest bloom of flowers. Keep still while it lasts.</td></tr>
         <tr><td><kbd>Z</kbd>, then <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></td><td>Build a shack: a smithy, a bowyer or a cobbler. Then <kbd>F</kbd> or click places it,
         the mouse wheel or <kbd>Z</kbd> turns it (<kbd>Shift</kbd>+<kbd>Z</kbd>: the other way), and <kbd>X</kbd> cancels.</td></tr>
         <tr><td><kbd>Tab</kbd> (hold)</td><td>The whole map.</td></tr>
@@ -360,7 +362,9 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
       <p>Flowers grow in <b>blooms</b>: patches about ${2 * BLOOM_RADIUS} m across that slowly travel over the land (${BLOOM_SPEED} m/s). Nothing marks a
       bloom, on the map or on the ground: you only see its flowers. There is nothing to start, and no time limit.</p>
       <ol>
-        <li>Find a bloom. Look around, use <kbd>Q</kbd>, or watch the others: where someone is picking, there are flowers.</li>
+        <li>Find a bloom. Look around, use <kbd>Q</kbd>, or watch the others: where someone is picking, there are flowers. Or perform the
+        <b>bloom finding ritual</b> (<kbd>B</kbd>, then the last number, ${SENSE_COST.bloom} Sixth sense): keep still for ${BLOOM_RITUAL_SECONDS} s, and a compass points to the
+        middle of the nearest bloom for ${BLOOM_COMPASS_SECONDS} s.</li>
         <li>Walk up to a flower you can see and hold <kbd>E</kbd> for ${r1(PICK_TIME)} s to pick it. Some are hidden in bushes.</li>
         <li>Stay with the bloom. New flowers keep growing inside it, and those it leaves behind wither.</li>
       </ol>
@@ -440,7 +444,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
       <h4>${dot('angel')}Angel quest: hunt the devils</h4>
       <p>Hold <kbd>E</kbd> at a gold angel totem: every devil you kill, or disarm with a shield, pays <b>+${PRESTIGE_PER_DEVIL}</b> while the quest runs. Angels wear a golden halo and white wings, and their name tag has a gold rim.
         Any weapon will do, and so will a shield.</p>
-      <p>No devil in sight? The <b>devil finding ritual</b> (<kbd>B</kbd>, then the last number, ${SENSE_COST.devil} Sixth sense): keep still for
+      <p>No devil in sight? The <b>devil finding ritual</b> (<kbd>B</kbd>, then its number, ${SENSE_COST.devil} Sixth sense): keep still for
         ${DEVIL_RITUAL_SECONDS} s, and a compass points to the nearest devil for ${DEVIL_COMPASS_SECONDS} s. Anyone can perform it, on a quest or not.
         Disarming a devil ends their quest: a good deed, and it is celebrated; disarming anyone else is not.
         Unless you are a devil yourself, a warning (and a gasp) tells you when a devil is within ${DEVIL_WARN_RANGE} m, even one you cannot see.</p>

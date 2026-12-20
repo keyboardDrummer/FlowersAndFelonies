@@ -242,6 +242,9 @@ export const DUEL_COMPASS_SECONDS = 3;
 /** The devil finding ritual: keep still this long, and a compass points to the nearest devil for a while. */
 export const DEVIL_RITUAL_SECONDS = 3;
 export const DEVIL_COMPASS_SECONDS = 10;
+/** The bloom finding ritual: keep still this long, and a compass points to the middle of the nearest bloom for a while. */
+export const BLOOM_RITUAL_SECONDS = 3;
+export const BLOOM_COMPASS_SECONDS = 10;
 /** Anyone but a devil is warned when a living devil is this close (seen or not). */
 export const DEVIL_WARN_RANGE = 35;
 /** A duel lasts this long; when it runs out nobody wins. */
@@ -442,7 +445,7 @@ export type Item = Weapon | 'catapult';
 export type Sport = 'pigeons' | 'heist';
 export type QuestKind = 'devil' | 'angel' | 'revenge' | 'survival';
 /** The rituals: look for a duel, (during one) sense where your opponent is, or find the nearest devil. */
-export type RitualKind = 'duel' | 'compass' | 'devil';
+export type RitualKind = 'duel' | 'compass' | 'devil' | 'bloom';
 
 export const TRAMPLE_RADIUS = 0.6;
 
@@ -580,6 +583,8 @@ export interface Player {
   friendSense: { ids: number[]; until: number } | null;
   /** The devil finding ritual: the devil found (null: none out right now), with a compass to them until the given time. */
   devilSense: { id: number | null; until: number } | null;
+  /** The bloom finding ritual: the bloom found (null: there is none), with a compass to its middle until the given time. */
+  bloomSense: { id: number | null; until: number } | null;
   pickTarget: number | null;
   pickProgress: number;
   /** Picking someone's pocket: whose (player id), since when, and when it succeeds. */
@@ -1118,6 +1123,7 @@ export class Sim {
       tag: p.tag ?? null,
       friendSense: null,
       devilSense: null,
+      bloomSense: null,
       pickTarget: null,
       pickProgress: 0,
       steal: null,
@@ -1659,6 +1665,7 @@ export class Sim {
     this.stepSeek(p);
     if (p.friendSense && p.friendSense.until <= this.time) p.friendSense = null;
     if (p.devilSense && p.devilSense.until <= this.time) p.devilSense = null;
+    if (p.bloomSense && (p.ghost || p.bloomSense.until <= this.time)) p.bloomSense = null;
 
     const input = p.input;
 
@@ -2873,6 +2880,12 @@ export class Sim {
     return q && !q.ghost && q.quest?.kind === 'devil' ? q : undefined;
   }
 
+  /** The middle of the bloom that the bloom finding ritual found, while its compass shows. */
+  sensedBloom(p: Player): Vec2 | undefined {
+    const b = p.bloomSense && this.blooms.find((x) => x.id === p.bloomSense!.id);
+    return b ? bloomPos(b, this.time) : undefined;
+  }
+
   /** Whether p (alive, not a devil) should be warned of a devil close by: the nearest one within range, if any. */
   devilNear(p: Player): Player | undefined {
     if (p.ghost || p.quest?.kind === 'devil') return undefined;
@@ -2929,7 +2942,8 @@ export class Sim {
     // Rituals draw on Sixth sense, paid up front: one broken off is paid for all the same.
     p.senseEnergy -= SENSE_COST[kind];
     const t = this.time;
-    p.ritual = { kind, start: t, end: t + (kind === 'duel' ? DUEL_RITUAL_SECONDS : kind === 'devil' ? DEVIL_RITUAL_SECONDS : COMPASS_RITUAL_SECONDS) };
+    const seconds = { duel: DUEL_RITUAL_SECONDS, devil: DEVIL_RITUAL_SECONDS, bloom: BLOOM_RITUAL_SECONDS, compass: COMPASS_RITUAL_SECONDS }[kind];
+    p.ritual = { kind, start: t, end: t + seconds };
     p.pickTarget = null;
     p.pickProgress = 0;
     if (kind === 'duel') {
@@ -2962,6 +2976,11 @@ export class Sim {
       const devil = this.nearestDevil(p);
       p.devilSense = { id: devil ? devil.id : null, until: this.time + DEVIL_COMPASS_SECONDS };
       this.log('ritual', `${p.name} senses where the nearest devil is`, 'info', [p.id], p.pos);
+    } else if (r.kind === 'bloom') {
+      const away = (b: Bloom) => dist(p.pos, bloomPos(b, this.time));
+      const nearest = this.blooms.reduce<Bloom | null>((a, b) => (a && away(a) <= away(b) ? a : b), null);
+      p.bloomSense = { id: nearest ? nearest.id : null, until: this.time + BLOOM_COMPASS_SECONDS };
+      this.log('ritual', `${p.name} senses where flowers bloom`, 'info', [p.id], p.pos);
     } else if (p.duel) {
       p.duel.compassUntil = this.time + DUEL_COMPASS_SECONDS;
       this.log('ritual', `${p.name} senses where their opponent is`, 'info', [p.id], p.pos);
@@ -2973,7 +2992,7 @@ export class Sim {
    * calling for a duel when in none (a quest is no matter), sensing the opponent during one. Finding a devil works any time.
    */
   private canRitualNow(p: Player, kind: RitualKind) {
-    return kind === 'devil' ? true : kind === 'duel' ? !p.duel : !!this.duelFoe(p);
+    return kind === 'devil' || kind === 'bloom' ? true : kind === 'duel' ? !p.duel : !!this.duelFoe(p);
   }
 
   private stopSeekingDuel(p: Player) {

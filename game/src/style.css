@@ -277,6 +277,7 @@ small, .small { color: #56644d; font-size: 12px; }
 #friend-list li small { color: #8a8a7a; flex: 1; }
 #friend-list li button { font-size: 12px; }
 
+#ritual-menu .bloom { color: #d0307a; font-weight: bold; }
 #ritual-menu .duel { color: #c62828; font-weight: bold; }
 #build-menu .price { color: #8a6d00; font-weight: bold; white-space: nowrap; }
 #build-menu { width: 300px; }

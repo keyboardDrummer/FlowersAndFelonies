@@ -66,6 +66,8 @@ export const SENSE_COST = {
   compass: 4,
   /** The devil finding ritual: a compass to the nearest devil. */
   devil: 5,
+  /** The bloom finding ritual: a compass to the middle of the nearest bloom of flowers. */
+  bloom: 6,
   /** On a revenge: sensing where your killer is. */
   revenge: 4,
 };
