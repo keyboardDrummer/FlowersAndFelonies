@@ -79,6 +79,7 @@ import {
 } from './heist';
 import { Arena, World, insideArena } from './world';
 import { Zone, zonePay } from './zones';
+import { COINS_PER_MUSHROOM, MUSHROOM_COUNT, MUSHROOM_DELAY, MUSHROOM_GONE_SECONDS, MUSHROOM_SECONDS, Mushroom, mushroomSightRange, mushroomSite } from './mushrooms';
 import { Outfit, Slot, Wardrobe, cosmetic, price, sanitizeWardrobe, withArticle } from './cosmetics';
 import { FREE_TRACK, track } from './tracks';
 import {
@@ -847,6 +848,7 @@ export type EventType =
   | 'post'
   | 'claim'
   | 'pick'
+  | 'mushroom'
   | 'trample'
   | 'end'
   | 'arena'
@@ -933,6 +935,7 @@ export interface SimCounters {
   eventSeq: number;
   nextPlayerId: number;
   nextFlowerId: number;
+  nextMushroomId?: number;
   nextGameId: number;
   nextArenaId: number;
   nextTotemId: number;
@@ -956,6 +959,7 @@ export function payIn(zone: Zone) {
     flyingPigeon: solo(COINS_PER_FLYING_PIGEON),
     pass: zonePay(zone, 'cooperativeSafe', COINS_PER_PASS),
     loot: zonePay(zone, 'competitiveSafe', COINS_PER_LOOT),
+    mushroom: zonePay(zone, 'competitiveSafe', COINS_PER_MUSHROOM),
     kill: dangerous(COINS_PER_KILL),
     devil: dangerous(COINS_PER_DEVIL),
     revenge: dangerous(REVENGE_REWARD),
@@ -981,6 +985,14 @@ export class Sim {
   readonly flowers: Flower[] = [];
   /** Where flowers grow. Only the host moves them; players never get to see more of them than their flowers. */
   readonly blooms: Bloom[] = [];
+  /** Mushrooms: a few at a time, each one coming up where nobody is (see mushrooms.ts). */
+  readonly mushrooms: Mushroom[] = [];
+  /** When the next mushroom may come up (one at a time, MUSHROOM_DELAY apart). */
+  private nextMushroomAt = 0;
+  private nextMushroomId = 1;
+  private readonly mushroomRng: Rng;
+  /** How many mushrooms this game has at a time. */
+  private readonly mushroomCount: number;
   /** The pigeon shoot spots. Each moves somewhere else after its shoot. */
   readonly ranges: ShootSpot[] = [];
   readonly pigeons: Pigeon[] = [];
@@ -1027,7 +1039,7 @@ export class Sim {
   constructor(
     readonly world: World,
     seed = 1,
-    opts: { blooms?: number; shootSpots?: number; ballFields?: number; heistSpots?: number; totems?: Partial<Record<TotemKind, number>>; shops?: number } = {},
+    opts: { blooms?: number; mushrooms?: number; shootSpots?: number; ballFields?: number; heistSpots?: number; totems?: Partial<Record<TotemKind, number>>; shops?: number } = {},
   ) {
     this.rng = new Rng(seed);
     const zone = world.zone;
@@ -1094,6 +1106,8 @@ export class Sim {
       this.sendBloom(b);
       for (let k = 0; k < BLOOM_FLOWERS; k++) this.growFlower(b);
     }
+    this.mushroomRng = new Rng(seed * 15485863 + 41);
+    this.mushroomCount = opts.mushrooms ?? zone.games.mushrooms ?? MUSHROOM_COUNT;
   }
 
   /** Whether this game has totems of any of these kinds at all (they may be away for a moment). */
@@ -1185,6 +1199,7 @@ export class Sim {
       eventSeq: this.eventSeq,
       nextPlayerId: this.nextPlayerId,
       nextFlowerId: this.nextFlowerId,
+      nextMushroomId: this.nextMushroomId,
       nextGameId: this.nextGameId,
       nextArenaId: this.nextArenaId,
       nextTotemId: this.nextTotemId,
@@ -1209,6 +1224,7 @@ export class Sim {
     this.eventSeq = Math.max(this.eventSeq, c?.eventSeq ?? 0, ...this.events.map((e) => e.seq));
     this.nextPlayerId = Math.max(this.nextPlayerId, c?.nextPlayerId ?? 0, above(this.players.map((p) => p.id)));
     this.nextFlowerId = Math.max(this.nextFlowerId, c?.nextFlowerId ?? 0, above(this.flowers.map((f) => f.id)));
+    this.nextMushroomId = Math.max(this.nextMushroomId, c?.nextMushroomId ?? 0, above(this.mushrooms.map((m) => m.id)));
     this.nextGameId = Math.max(this.nextGameId, c?.nextGameId ?? 0, above(games));
     this.nextArenaId = Math.max(this.nextArenaId, c?.nextArenaId ?? 0, above(arenas));
     this.nextTotemId = Math.max(this.nextTotemId, c?.nextTotemId ?? 0, above(this.totems.map((t) => t.id)));
@@ -1490,6 +1506,17 @@ export class Sim {
     return id === null || id === undefined ? undefined : this.totems.find((t) => t.id === id);
   }
 
+  /** Whether a player sees a mushroom: the living do, from further than a flower. */
+  canSeeMushroom(p: Player, m: Mushroom): boolean {
+    return m.state === 'growing' && !p.ghost && dist(p.pos, m.pos) <= mushroomSightRange(p.skills);
+  }
+
+  /** The mushroom a player can pick right now, if any: one they see, within reach. */
+  pickableMushroom(p: Player): Mushroom | undefined {
+    if (p.ghost || p.ride) return undefined;
+    return this.mushrooms.find((m) => m.state === 'growing' && dist(p.pos, m.pos) <= PICK_RANGE);
+  }
+
   /** What a player can perceive: the same rule for humans (rendering) and AI (decisions). */
   canSee(p: Player, f: Flower): boolean {
     if (f.state !== 'growing' || p.ghost) return false;
@@ -1635,6 +1662,7 @@ export class Sim {
     this.trample();
     this.startlePigeons();
     this.stepBlooms();
+    this.stepMushrooms();
     for (const r of this.ranges) this.updateShoot(r, dt);
     for (const h of this.heists) this.updateHeist(h, dt);
     this.returnCatapults();
@@ -1726,7 +1754,10 @@ export class Sim {
       p.pickTarget = null;
       p.pickProgress = 0;
     } else if (input.interact && !p.ghost && !p.ride && !stealing) {
-      this.pick(p, dt);
+      // A mushroom is picked at once: whoever gets there first.
+      const mushroom = this.pickableMushroom(p);
+      if (mushroom) this.pickMushroom(p, mushroom);
+      else this.pick(p, dt);
     } else {
       p.pickTarget = null;
       p.pickProgress = 0;
@@ -3309,6 +3340,41 @@ export class Sim {
       return { id: this.nextArenaId++, center: c, radius: r };
     }
     return null;
+  }
+
+  // ---- mushrooms --------------------------------------------------------------
+
+  /** Rots the mushrooms nobody picked in time, clears away old ones, and lets a new one come up where nobody is. */
+  private stepMushrooms() {
+    const { time, mushrooms } = this;
+    for (let i = mushrooms.length - 1; i >= 0; i--) {
+      const m = mushrooms[i];
+      if (m.state === 'growing' && time - m.grewAt >= MUSHROOM_SECONDS) {
+        m.state = 'rotten';
+        m.endedAt = time;
+        this.nextMushroomAt = Math.max(this.nextMushroomAt, time + MUSHROOM_DELAY);
+      } else if (m.state !== 'growing' && time - (m.endedAt ?? 0) > MUSHROOM_GONE_SECONDS) mushrooms.splice(i, 1);
+    }
+    if (time < this.nextMushroomAt || mushrooms.filter((m) => m.state === 'growing').length >= this.mushroomCount) return;
+    const w = this.world;
+    const living = this.players.filter((p) => !p.ghost).map((p) => p.pos);
+    const avoid = mushrooms.filter((m) => m.state === 'growing').map((m) => m.pos);
+    const pos = mushroomSite(this.mushroomRng, w.halfSize, (r, c, a, b) => w.findLand(r, c, a, b), (p) => !this.nearInteraction(p) && !this.inArena(p), living, avoid);
+    if (!pos) return;
+    mushrooms.push({ id: this.nextMushroomId++, pos, state: 'growing', grewAt: time, by: null, endedAt: null });
+    // The next one waits a little, so they do not all come up together.
+    this.nextMushroomAt = time + MUSHROOM_DELAY;
+  }
+
+  private pickMushroom(p: Player, m: Mushroom) {
+    m.state = 'picked';
+    m.by = p.id;
+    m.endedAt = this.time;
+    p.pickTarget = null;
+    p.pickProgress = 0;
+    this.nextMushroomAt = Math.max(this.nextMushroomAt, this.time + MUSHROOM_DELAY);
+    this.award(p, this.pay.mushroom);
+    this.log('mushroom', `${p.name} found a mushroom (+${this.pay.mushroom})`, 'good', [p.id], m.pos);
   }
 
   // ---- the blooms ------------------------------------------------------------

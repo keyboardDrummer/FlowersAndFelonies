@@ -98,6 +98,7 @@ import {
 import { BAG_SIZE, HANDLING_TIME, HEIST_DURATION, HEIST_LOOT, HIDE_MIN_DIST, COINS_PER_LOOT, STASH_CHECK, STASH_SIGHT } from './sim/heist';
 import { releaseNotesHtml } from './version';
 import { GameType, ZONES } from './sim/zones';
+import { COINS_PER_MUSHROOM, MUSHROOM_DELAY, MUSHROOM_SECONDS, mushroomSightRange } from './sim/mushrooms';
 import { BLIND_SPOT_ANGLE } from './sim/constants';
 
 const r1 = (n: number) => (Math.round(n * 10) / 10).toString();
@@ -190,7 +191,7 @@ function sneakTimeline(): string {
 const GAME_TYPES: [GameType, string, string][] = [
   ['soloSafe', 'Solo, safe', 'flower hunt, pigeon shoot'],
   ['cooperativeSafe', 'Cooperative, safe', 'keep-up'],
-  ['competitiveSafe', 'Competitive, safe', 'heist'],
+  ['competitiveSafe', 'Competitive, safe', 'heist, mushrooms'],
   ['competitiveRisky', 'Competitive, risky', 'pickpocketing: what a thief takes'],
   ['competitiveDangerous', 'Competitive, dangerous', 'devil, angel and survival quests, duels'],
 ];
@@ -201,7 +202,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
     title: 'Basics',
     html: () => `
       <p>World of Players is one big landscape full of small games that everyone plays at the same time. You walk from
-      game to game: <b>flower hunts</b>, <b>pigeon shoots</b>, <b>heists</b> and <b>keep-up fields</b>, plus <b>totems</b> that hand out
+      game to game: <b>flower hunts</b>, <b>pigeon shoots</b>, <b>heists</b> and <b>keep-up fields</b>, chase <b>mushrooms</b>, plus <b>totems</b> that hand out
       quests to fight or to stop fights. AI players play by the same rules as you and fill the free places.
       They only attack when a kill pays them coins: on a devil's or angel's quest, in a duel or a revenge, or for a survivor's bounty.</p>
       <p>There are no teams: everyone plays for themselves. Your goal is to earn <b>coins</b> (◉). They are your score: they show on your
@@ -230,6 +231,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
       <h4>Map colours</h4>
       <ul class="legend">
         <li>${dot('running')}Flowers: only the ones you can see right now, as small dots. Their blooms are not on the map</li>
+        <li>${dot('mushroom')}Mushroom: only while you can see it</li>
         <li>${dot('shoot')}Pigeon shoot: blue when free, ${dot('shooting')}orange while it runs</li>
         <li>${dot('heist')}Heist: teal when free, ${dot('heisting')}gold while it runs. A white box is your own stash</li>
         <li>${dot('keepup')}Keep-up field: violet post with a ball on top</li>
@@ -305,6 +307,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <tr><th></th><th>Rank 0</th><th>Rank 4</th><th>Rank ${MAX_RANK}</th></tr>
         <tr><th colspan="4" class="skill-name">Sight</th></tr>
         ${rankRow('See flowers in the open', sightRange, 'm')}
+        ${rankRow('See mushrooms', mushroomSightRange, 'm')}
         ${rankRow('See flowers hidden in bushes', hiddenSightRange, 'm')}
         ${rankRow('Make out a pigeon among the leaves', pigeonSightRange, 'm')}
         ${rankRow('Notice a totem', totemSightRange, 'm')}
@@ -373,6 +376,16 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
       <ul>
         <li>A bloom always has the same number of flowers: one that is picked grows back somewhere else in it at once.</li>
         <li>Sprinting over a flower in the open tramples it, whoever it was meant for.</li>
+      </ul>
+      <h4>${dot('mushroom')}Mushrooms</h4>
+      <p>A red mushroom with white spots is worth ${COINS_PER_MUSHROOM} coins (×1). There are only a few at a time, and each one comes up
+      <b>where nobody is</b>: the place furthest from every living player. Their bright caps glow, so you see them from twice as far as a
+      flower, but rarely from where the crowd is.</p>
+      <ul>
+        <li>Whoever gets there first takes it: <kbd>E</kbd> picks it at once. You cannot pick one from a bike.</li>
+        <li>One that nobody picks rots after ${MUSHROOM_SECONDS} s. After a mushroom is picked or rots, the next comes up ${MUSHROOM_DELAY} s later.</li>
+        <li>To find them, roam the empty parts of the land, and be fast once you see one: skates are good for that, straight across the open.</li>
+        <li>AI players race for any mushroom they see, unless they are on a quest, in a heist or keeping a ball up.</li>
       </ul>
       <h4>${dot('shoot')}Pigeon shoot</h4>
       <ol>
@@ -641,6 +654,8 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
       <table class="score">
         <tr><th>Flower hunt</th><th></th></tr>
         <tr><td>Pick a flower</td><td class="pts">+${COINS_PER_FLOWER}</td></tr>
+        <tr><th>Mushrooms</th><th></th></tr>
+        <tr><td>Pick a mushroom</td><td class="pts">+${COINS_PER_MUSHROOM}</td></tr>
         <tr><th>Pigeon shoot</th><th></th></tr>
         <tr><td>Hit a pigeon sitting in a tree</td><td class="pts">+${COINS_PER_PIGEON}</td></tr>
         <tr><td>Hit a pigeon in flight</td><td class="pts">+${COINS_PER_FLYING_PIGEON}</td></tr>

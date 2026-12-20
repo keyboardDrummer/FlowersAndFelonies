@@ -32,6 +32,7 @@ import { SeekKind, Skills, isValidBuild } from './sim/skills';
 import { Wardrobe, sanitizeWardrobe } from './sim/cosmetics';
 import { Weapon, isWeapon } from './sim/weapons';
 import { Boot, isBoot } from './sim/boots';
+import type { Mushroom } from './sim/mushrooms';
 import { Bike } from './sim/bike';
 import { BuildOrder, Shack, isShackKind } from './sim/shacks';
 import { Zone, ZoneId } from './sim/zones';
@@ -176,6 +177,7 @@ export interface Snapshot {
   bikes?: Bike[];
   players: PlayerState[];
   flowers: Flower[];
+  mushrooms?: Mushroom[];
   events: SimEvent[];
   results: GameResult[];
   counters?: SimCounters;
@@ -665,6 +667,7 @@ export function makeSnapshot(sim: Sim): Snapshot {
     bikes: sim.bikes,
     players: sim.players.map(({ input: _input, ...rest }) => rest),
     flowers: sim.flowers,
+    mushrooms: sim.mushrooms,
     events: sim.events.slice(-20),
     results: sim.results.slice(-5),
   };
@@ -857,6 +860,7 @@ export class Guest {
     // Copies: arrows fly on between snapshots here, which must not change the received state.
     sim.arrows.splice(0, sim.arrows.length, ...s.arrows.map((a) => ({ ...a })));
     sim.flowers.splice(0, sim.flowers.length, ...s.flowers);
+    sim.mushrooms.splice(0, sim.mushrooms.length, ...(s.mushrooms ?? []));
     const ids = new Set(s.players.map((p) => p.id));
     for (let i = sim.players.length - 1; i >= 0; i--) if (!ids.has(sim.players[i].id)) sim.players.splice(i, 1);
     for (const ps of s.players) {

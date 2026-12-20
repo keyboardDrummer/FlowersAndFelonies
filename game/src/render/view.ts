@@ -42,6 +42,8 @@ import { buildShack, shackPreview } from './shacks';
 import { Shack, ShackKind, shackSpec } from '../sim/shacks';
 import { bootLift, buildBoot } from './boots';
 import { Boot } from '../sim/boots';
+import { ROTTEN_MAT, buildMushroom } from './mushrooms';
+import type { Mushroom } from '../sim/mushrooms';
 import { BIKE_SEAT_GAP, Bike } from '../sim/bike';
 import { BikeModel, SEAT_LIFT, WHEEL_R, buildBike } from './bike';
 import { staminaMax } from '../sim/skills';
@@ -435,6 +437,8 @@ export class WorldView {
 
   private players = new Map<number, PlayerView>();
   private flowers = new Map<number, FlowerView>();
+  /** Mushrooms, with a glow above that draws the eye from afar. */
+  private mushrooms = new Map<number, { root: THREE.Group; glow: THREE.Sprite; shown: number; rotten: boolean }>();
   private sun!: THREE.DirectionalLight;
   private look!: ZoneLook;
   /** Petals, leaves or embers in the air, depending on the zone. */
@@ -1474,6 +1478,56 @@ export class WorldView {
     }
   }
 
+  /** Mushrooms the viewer can see grow into view; a picked one shrinks away, a rotten one goes brown and slumps. */
+  private updateMushrooms(me: Player, dt: number, time: number) {
+    const sim = this.sim;
+    const live = new Set<number>();
+    for (const m of sim.mushrooms) {
+      live.add(m.id);
+      const mv = this.mushroomView(m);
+      const mp = this.near(m.pos);
+      const ground = sim.world.terrainAt(m.pos.x, m.pos.z);
+      mv.root.position.set(mp.x, ground, mp.z);
+      mv.glow.position.set(mp.x, ground + 1.2 + 0.1 * Math.sin(time * 2 + m.id), mp.z);
+      const seen = m.state === 'rotten' ? !me.ghost && dist(me.pos, m.pos) < 25 : sim.canSeeMushroom(me, m);
+      mv.shown += ((seen ? 1 : 0) - mv.shown) * Math.min(1, dt * (m.state === 'picked' ? 10 : 4));
+      if (m.state === 'rotten' && !mv.rotten) {
+        mv.rotten = true;
+        mv.root.traverse((o) => {
+          if (o instanceof THREE.Mesh) o.material = ROTTEN_MAT;
+        });
+        mv.root.scale.y = 0.45;
+        mv.root.rotation.z = 0.35;
+      }
+      if (!mv.rotten) mv.root.scale.setScalar(Math.max(0.001, mv.shown * 1.25));
+      else mv.root.scale.set(1.25, 0.55, 1.25);
+      mv.root.visible = mv.shown > 0.01;
+      const glow = m.state === 'growing' ? mv.shown * (0.9 + 0.25 * Math.sin(time * 4 + m.id)) : 0;
+      mv.glow.scale.setScalar(Math.max(0.001, glow * 2.2));
+    }
+    for (const [id, mv] of this.mushrooms) {
+      if (live.has(id)) continue;
+      this.scene.remove(mv.root, mv.glow);
+      this.mushrooms.delete(id);
+    }
+  }
+
+  private mushroomView(m: Mushroom) {
+    let mv = this.mushrooms.get(m.id);
+    if (mv) return mv;
+    const root = buildMushroom();
+    root.rotation.y = m.id * 2.4;
+    root.scale.setScalar(0.001);
+    const glow = new THREE.Sprite(
+      new THREE.SpriteMaterial({ map: this.sparkleTexture, color: 0xff5040, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }),
+    );
+    glow.scale.setScalar(0.001);
+    this.scene.add(root, glow);
+    mv = { root, glow, shown: 0, rotten: false };
+    this.mushrooms.set(m.id, mv);
+    return mv;
+  }
+
   private flowerView(f: Flower): FlowerView {
     let fv = this.flowers.get(f.id);
     if (fv) return fv;
@@ -1711,6 +1765,7 @@ export class WorldView {
       this.flowers.delete(id);
     }
 
+    this.updateMushrooms(me, dt, time);
     this.updateBloomDebug();
 
     // Sixth sense beam on the sensed flower.
