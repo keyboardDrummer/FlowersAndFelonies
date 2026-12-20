@@ -53,7 +53,7 @@ The type only describes the game itself, never its surroundings. Because there a
 
 # Zones
 
-The world has three zones, which go up in both competitiveness and danger: **start**, **average** and **warzone**. All numbers below are starting points to be tuned by playtesting.
+The world has three zones, which go up in both competitiveness and danger: **start**, **average** and **warzone**. The start zone has no competitive games at all: new players first learn the world on their own and by working together. All numbers below are starting points to be tuned by playtesting.
 
 ## Which games are in each zone
 
@@ -61,10 +61,10 @@ Share of the games in a zone that are of each type:
 
 | Type | Start | Average | Warzone |
 | --- | --- | --- | --- |
-| Solo safe | 40% | 15% | 5% |
-| Cooperative safe | 35% | 20% | 10% |
-| Competitive safe | 20% | 30% | 10% |
-| Competitive risky | 5% | 25% | 30% |
+| Solo safe | 50% | 15% | 5% |
+| Cooperative safe | 50% | 20% | 10% |
+| Competitive safe | 0% | 30% | 10% |
+| Competitive risky | 0% | 25% | 30% |
 | Competitive dangerous | 0% | 10% | 45% |
 
 ## What games pay in each zone
@@ -75,10 +75,10 @@ More risk, more reward. The multiplier applies to what a game pays per player pe
 | --- | --- | --- | --- |
 | Solo safe | ×1 | ×1.5 | ×4 |
 | Cooperative safe | ×1.25 | ×2 | ×4.5 |
-| Competitive safe | ×1.5 | ×2.25 | ×5 |
-| Competitive risky | ×2 | ×3 | ×6 |
+| Competitive safe | none here | ×2.25 | ×5 |
+| Competitive risky | none here | ×3 | ×6 |
 | Competitive dangerous | none here | ×4 | ×8 |
-| **Average over all games in the zone** | **×1.2** | **×2.5** | **×6.6** |
+| **Average over all games in the zone** | **×1.1** | **×2.5** | **×6.6** |
 
 - Within a zone, pay goes up with competition and danger, so every type pays more than the one above it. The same type always pays more in a more dangerous zone.
 - A solo safe game in the warzone pays as much as a competitive dangerous game in the average zone, because playing it there is about as dangerous. These games are rare and everyone knows they pay well, so expect company.
@@ -95,7 +95,7 @@ Circumstances that create the zones:
 | --- | --- | --- | --- |
 | **Loot**: what is there to rob? | Players carry little, so attacking them pays almost nothing | Enough to be worth a robbery | Players carry a lot, so attacking pays |
 | **Arrival**: who comes here? | New players appear here | Players passing through, or looking for more | Only those who chose the long walk |
-| **Reasons to kill**: which totems are near? | Angel totems, so a devil is quickly hunted | A mix | Devil and survival totems |
+| **Reasons to kill**: which totems are near? | None, no totem here asks you to fight | Angel totems, and a few devil totems | Devil and survival totems |
 | **Weapons**: how far is a shack? | Far | A walk away | Close |
 | **Terrain**: can you see it coming? | Open meadows with long views and many ways out | Scattered woods and streams | Dense woods, ravines, and bridges that everyone must cross |
 | **Coming back**: what does death cost? | Revival and judge totems are close, so victims return quickly, and for revenge | Some walking | Revival totems are far away, so death is very annoying |
