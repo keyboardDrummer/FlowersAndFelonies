@@ -269,8 +269,8 @@ const HIDE_CALM_SECONDS = 6;
 const HIDE_FOUND = 3.5;
 const FLEE_SECONDS = 3;
 /** How long bots take to see a lightning mark under them and run (seconds): some are too slow, now and then. */
-const STRIKE_REACTION_MIN = 0.2;
-const STRIKE_REACTION_MAX = 0.9;
+const STRIKE_REACTION_MIN = 0.15;
+const STRIKE_REACTION_MAX = 0.6;
 
 /** Where a bot is headed for coins. */
 type Goal =

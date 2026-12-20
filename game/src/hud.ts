@@ -1079,7 +1079,7 @@ export class Hud {
     // Storm clouds: a dark patch, and a spark where a bolt is about to land.
     for (const st of sim.storms) {
       const at = stormPos(st, sim.time);
-      ctx.fillStyle = 'rgba(30, 34, 44, 0.45)';
+      ctx.fillStyle = 'rgba(80, 86, 96, 0.45)';
       ctx.strokeStyle = 'rgba(200, 210, 230, 0.7)';
       ctx.lineWidth = 1.5 * k;
       ctx.beginPath();
