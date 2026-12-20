@@ -31,7 +31,7 @@ describe('zones', () => {
         ]);
         for (const kind of ['devil', 'angel', 'survival', 'judge'] as const)
           expect(sim.totems.filter((t) => t.kind === kind).length).toBe(z.totems[kind]);
-        expect(sim.shacks.map((s) => s.kind).sort()).toEqual(['boots', 'melee', 'ranged']);
+        expect(sim.shacks.map((s) => s.kind).sort()).toEqual(z.id === 'start' ? ['boots'] : ['boots', 'melee', 'ranged']);
       }
     }
   }, 60000);

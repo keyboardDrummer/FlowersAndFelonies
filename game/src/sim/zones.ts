@@ -47,8 +47,8 @@ export interface Zone {
   duelWish: number;
   /** The Prestige everyone begins with. */
   startPrestige: number;
-  /** Whether a neutral shack stands there of each kind that no player has built (see Sim.keepNeutralShacks). */
-  neutralShacks: boolean;
+  /** The kinds of which a neutral shack stands there while no player has built one (see Sim.keepNeutralShacks). */
+  neutralShacks: ShackKind[];
   /** The shacks bots like to build. */
   botShacks: ShackKind[];
   terrain: Terrain;
@@ -69,7 +69,7 @@ export const PLAIN: Zone = {
   reviveDistance: 40,
   duelWish: 1,
   startPrestige: 0,
-  neutralShacks: false,
+  neutralShacks: [],
   botShacks: ['melee', 'ranged', 'boots'],
   terrain: USUAL_LAND,
 };
@@ -93,7 +93,7 @@ export const ZONES: (Zone & { id: ZoneId })[] = [
     reviveDistance: 28,
     duelWish: 0,
     startPrestige: 0,
-    neutralShacks: true,
+    neutralShacks: ['boots'],
     botShacks: ['boots'],
     terrain: { hills: 0.6, boulders: 110, trees: 520, grove: 0.5, open: 0.045, blossom: 0.9, bridgeEvery: 40 },
   },
@@ -109,7 +109,7 @@ export const ZONES: (Zone & { id: ZoneId })[] = [
     reviveDistance: 40,
     duelWish: 0.35,
     startPrestige: SHACK_COST / 2,
-    neutralShacks: true,
+    neutralShacks: ['melee', 'ranged', 'boots'],
     botShacks: ['melee', 'ranged', 'boots'],
     terrain: USUAL_LAND,
   },
@@ -125,7 +125,7 @@ export const ZONES: (Zone & { id: ZoneId })[] = [
     reviveDistance: 58,
     duelWish: 1,
     startPrestige: SHACK_COST,
-    neutralShacks: true,
+    neutralShacks: ['melee', 'ranged', 'boots'],
     botShacks: ['melee', 'ranged', 'boots'],
     terrain: { hills: 1.3, boulders: 420, trees: 1500, grove: 0.95, open: 0.2, blossom: 0, bridgeEvery: 85 },
   },

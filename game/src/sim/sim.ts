@@ -104,7 +104,6 @@ import {
   BUILD_SLOPE,
   BuildOrder,
   PRESTIGE_PER_SHACK,
-  SHACKS,
   SHACK_COST,
   SHACK_GAP,
   SHACK_HEIGHT,
@@ -2094,12 +2093,11 @@ export class Sim {
   }
 
   /**
-   * Of each kind of shack that no player has standing, there is one neutral one, so it can always be found
+   * Of each of the zone's neutral kinds of shack that no player has standing, there is one neutral one, so it can always be found
    * somewhere. It goes once a player builds one, and a new one appears when the last of those is gone.
    */
   private keepNeutralShacks() {
-    if (!this.world.zone.neutralShacks) return;
-    for (const { id: kind } of SHACKS) {
+    for (const kind of this.world.zone.neutralShacks) {
       const all = this.shacks.filter((s) => s.kind === kind);
       if (all.some((s) => s.owner >= 0)) {
         for (const s of all) if (s.owner < 0) this.shacks.splice(this.shacks.indexOf(s), 1);

@@ -104,8 +104,8 @@ The three zones of the [designer guide](../designerGuide.md#zones) are separate 
 | Land | Gentle hills, few trees | As usual | Steeper, dense woods, few bridges |
 
 The zone is part of the world (`World.zone`), and the host tells its guests which one it is, so everyone generates the same
-landscape. Attacks, stealing and duels work the same in every zone. In every zone, a neutral shack stands somewhere
-of each kind that no player has built; it goes once a player builds one, and comes back when the last of those is brought down.
+landscape. Attacks, stealing and duels work the same in every zone. A neutral shack stands somewhere
+of each kind that no player has built (in the start zone only a cobbler, so no weapons); it goes once a player builds one, and comes back when the last of those is brought down.
 
 ### Controls
 

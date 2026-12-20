@@ -256,7 +256,8 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
       <ul>
         <li><b>Coming back</b>: a revival totem is about ${ZONES.map((z) => `${z.reviveDistance} m (${z.name})`).join(', ')} away.</li>
         <li><b>Shacks</b>: everyone begins with ${ZONES.map((z) => `${z.startPrestige} Prestige (${z.name})`).join(', ')}; a shack costs ${SHACK_COST}.
-        As long as no player has a shack of some kind, a neutral one stands somewhere. It goes once a player builds one.</li>
+        As long as no player has a shack of some kind, a neutral one stands somewhere. It goes once a player builds one.
+        (In the start zone that is only a cobbler: weapons there come from shacks that players build.)</li>
         <li><b>The land</b>: open and gentle at the start; steep, densely wooded and with few bridges in the warzone.</li>
       </ul>`,
   },
