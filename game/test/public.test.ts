@@ -4,6 +4,7 @@ import { Rng } from '../src/sim/math';
 import { PUBLIC_PLAYERS, balanceBots, populate, worldOptionsFor } from '../src/sim/roster';
 import { PlayerInput, Sim, SimCounters, emptyInput } from '../src/sim/sim';
 import { World } from '../src/sim/world';
+import { ZONES } from '../src/sim/zones';
 import { BUILD_ID, Guest, InputPump, SessionMeta, Snapshot, publicPeerId, wireState } from '../src/net';
 import { Reassembler, frameBytes, frames } from '../src/wire';
 import { WireState, diff, patch, toWire } from '../src/sync';
@@ -129,9 +130,13 @@ describe('public games', () => {
   });
 
   it('are separate per build of the game, under valid PeerJS ids', () => {
-    expect(publicPeerId(3)).toContain(BUILD_ID);
-    expect(publicPeerId(3)).not.toBe(publicPeerId(4));
-    expect(publicPeerId(12)).toMatch(/^[A-Za-z0-9]+(?:[ _-][A-Za-z0-9]+)*$/);
+    expect(publicPeerId('start', 3)).toContain(BUILD_ID);
+    expect(publicPeerId('start', 3)).not.toBe(publicPeerId('start', 4));
+    expect(publicPeerId('start', 12)).toMatch(/^[A-Za-z0-9]+(?:[ _-][A-Za-z0-9]+)*$/);
+  });
+
+  it('are separate per zone', () => {
+    expect(new Set(ZONES.map((z) => publicPeerId(z.id, 1))).size).toBe(3);
   });
 
   it("a guest's copy of the game can carry on as the host", () => {

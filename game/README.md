@@ -28,7 +28,10 @@ repository settings with **GitHub Actions** as the source).
 
 Multiplayer is hosted in a browser, so there is no game server to run. The start screen offers two kinds of game.
 
-**Public game** (the default). Everyone who picks it plays together in public game 1, which always has 40
+Both are played in a **zone** (see [Zones](#zones)): start, average or warzone. Each zone is a separate world with
+its own public games.
+
+**Public game** (the default). Everyone who picks the same zone plays together in its public game 1, which always has 40
 players: AI players fill the places humans do not take, so each human who joins replaces an AI player, and
 each human who leaves is replaced by one. When 40 humans play, newcomers go to public game 2, and so on.
 Players only meet players on the same build of the game: after an update, whoever loads the page plays the
@@ -48,7 +51,7 @@ to 12 players fit in a private game; if its host closes the tab, the game ends.
 
 ### Who hosts a public game
 
-A public game is a well-known PeerJS id per build and game number; whoever holds the id hosts the game. The
+A public game is a well-known PeerJS id per build, zone and game number; whoever holds the id hosts the game. The
 first player to find it free takes it. Every guest reports its frame rate, whether its tab is visible, its
 cores, device and connection type, and the host measures its round trip; from that the host ranks who would
 host best next, and every guest knows that order. Then:
@@ -80,6 +83,27 @@ out public games with few browsers, add `?publicSize=3` (2 to 100 players): such
 normal ones.
 
 PeerJS relays connections through its public TURN servers when two browsers cannot reach each other directly.
+
+### Zones
+
+The three zones of the [designer guide](../designerGuide.md#zones) are separate games for now, not parts of one map.
+`src/sim/zones.ts` holds everything that differs in the rules, `src/render/zoneLooks.ts` what it looks like:
+
+| | Start | Average | Warzone |
+| --- | --- | --- | --- |
+| Look | A bright spring day: blossom, petals, clouds | An autumn afternoon with falling leaves | A scorched forest at dusk: fog, embers, stakes and banners |
+| Flower hunts / pigeon shoots / keep-up fields | 3 / 2 / 7 | 3 / 3 / 4 | 1 / 1 / 2 |
+| Devil / angel / survival totems | none | 1 / 1 / 0 | 6 / 0 / 3 |
+| Safe games pay | ×1 | ×1.5 | ×3.5 |
+| Dangerous games pay | (none) | ×1 | ×2 |
+| Duels | no | yes | yes |
+| Nearest revival totem (on average) | 28 m | 40 m | 58 m |
+| Shacks at the beginning | none | none | 2 smithies, 2 bowyers, a cobbler |
+| Land | Gentle hills, few trees | As usual | Steeper, dense woods, few bridges |
+
+The zone is part of the world (`World.zone`), and the host tells its guests which one it is, so everyone generates the same
+landscape. Attacks work the same in every zone. Solo safe and competitive risky games are in the designer guide but not
+built yet, so no zone has them.
 
 ### Controls
 

@@ -487,7 +487,7 @@ export class BotBrain {
     const sim = this.sim;
     const p = this.player;
     if (sim.time < this.nextBuildAt || p.prestige < SHACK_COST * BUILD_RESERVE || p.duel || (p.quest && p.quest.kind !== 'angel') || p.ghost || p.item === 'catapult') return;
-    const scarce = SHACKS.map(({ id }) => ({
+    const scarce = SHACKS.filter(({ id }) => sim.world.zone.botShacks.includes(id)).map(({ id }) => ({
       id,
       // How much of what the crowd needs is there already.
       share: sim.shacks.filter((s) => s.kind === id).length / Math.max(1, Math.round(sim.players.length / PLAYERS_PER_SHACK[id])),
@@ -700,7 +700,9 @@ export class BotBrain {
     const p = this.player;
     if (busy(p) || p.item === 'catapult' || p.seek || sim.isHunting(p) || !this.armedFor('angel')) return null;
     const role = this.personality.role;
-    let want: SeekKind = role === 'fighter' && this.armedFor('devil') ? 'devil' : role === 'guardian' && this.devilsAbout() ? 'angel' : 'any';
+    if (!sim.hasTotem('devil', 'angel', 'survival')) return null;
+    let want: SeekKind =
+      role === 'fighter' && this.armedFor('devil') && sim.hasTotem('devil') ? 'devil' : role === 'guardian' && this.devilsAbout() && sim.hasTotem('angel') ? 'angel' : 'any';
     if (want === 'any' ? this.knowsTotem('devil') || this.knowsTotem('angel') : this.knowsTotem(want)) return null;
     if (role === 'builder' && this.rng.next() < 0.5) return null;
     if (p.senseEnergy < seekCost(want)) want = 'any';
@@ -1541,8 +1543,9 @@ export class BotBrain {
   /** Whether to call for a duel now, with this chance: only when free, and not mid-hunt. */
   private wantsDuel(chance: number): boolean {
     const p = this.player;
+    if (!this.sim.world.zone.duels) return false;
     if (p.ghost || busy(p) || p.duelSeek || p.ritual || this.ritualWanted || this.sim.isHunting(p)) return false;
-    return this.rng.next() < chance;
+    return this.rng.next() < chance * this.sim.world.zone.duelWish;
   }
 
   /** Someone calls for a duel that anyone may answer: now and then, a bot answers. */

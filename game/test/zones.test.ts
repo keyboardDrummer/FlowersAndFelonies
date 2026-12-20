@@ -1,0 +1,90 @@
+import { describe, expect, it } from 'vitest';
+import { AIDirector } from '../src/sim/ai';
+import { populate, worldOptionsFor } from '../src/sim/roster';
+import { DUEL_STAKE, PRESTIGE_PER_FLOWER, PRESTIGE_PER_KILL, PRESTIGE_PER_PASS, Sim, emptyInput } from '../src/sim/sim';
+import { SHACK_COST, PRESTIGE_PER_SHACK } from '../src/sim/shacks';
+import { World } from '../src/sim/world';
+import { PLAIN, ZONES, zoneOf } from '../src/sim/zones';
+
+const skills = { sight: 4, sixthSense: 4, running: 4 };
+const game = (id: string, seed = 5) => new Sim(new World(seed, undefined, zoneOf(id)), seed + 1, worldOptionsFor(40));
+const step = (sim: Sim, seconds: number) => {
+  for (let t = 0; t < seconds; t += 1 / 60) sim.step(1 / 60);
+};
+
+describe('zones', () => {
+  it('the same seed and zone make the same land, another zone makes other land', () => {
+    const a = new World(9, undefined, zoneOf('warzone'));
+    const b = new World(9, undefined, zoneOf('warzone'));
+    expect(a.trees).toEqual(b.trees);
+    expect(a.bridges).toEqual(b.bridges);
+    expect(a.trees.length).toBeGreaterThan(new World(9, undefined, zoneOf('start')).trees.length * 2);
+  });
+
+  it('every zone finds room for all its games, whatever the seed', () => {
+    for (const z of ZONES) {
+      for (const seed of [1, 2, 3, 4, 5, 6]) {
+        const sim = game(z.id, seed);
+        expect([z.id, sim.hunts.length, sim.ranges.length, sim.fields.length]).toEqual([z.id, z.games.huntSpots, z.games.shootSpots, z.games.ballFields]);
+        for (const kind of ['devil', 'angel', 'survival', 'judge'] as const)
+          expect(sim.totems.filter((t) => t.kind === kind).length).toBe(z.totems[kind]);
+        expect(sim.shacks.length).toBe(Object.values(z.shacks).reduce((a, b) => a + b, 0));
+      }
+    }
+  }, 60000);
+
+  it('pay follows the designer guide: the first zone with a type of game pays ×1, more danger pays more', () => {
+    const [start, average, war] = ZONES.map((z) => game(z.id).pay);
+    expect([start.flower, average.flower, war.flower]).toEqual([1, 1.5, 3.5].map((m) => m * PRESTIGE_PER_FLOWER));
+    expect([start.pass, average.pass, war.pass]).toEqual([1, 1.5, 3.5].map((m) => m * PRESTIGE_PER_PASS));
+    expect([average.kill, war.kill]).toEqual([PRESTIGE_PER_KILL, 2 * PRESTIGE_PER_KILL]);
+    expect(war.duel).toBe(2 * DUEL_STAKE);
+    expect(new Sim(new World(7)).pay.flower).toBe(PRESTIGE_PER_FLOWER);
+    expect(zoneOf('nonsense')).toBe(PLAIN);
+  });
+
+  it('wrecking a shack never pays more than building one costs', () => {
+    for (const z of ZONES) expect(game(z.id).pay.shack).toBe(PRESTIGE_PER_SHACK);
+    expect(PRESTIGE_PER_SHACK).toBeLessThan(SHACK_COST);
+  });
+
+  it('the start zone has no risky or dangerous games, and no duels', () => {
+    const { multiplier } = zoneOf('start');
+    expect(multiplier.competitiveRisky).toBeUndefined();
+    expect(multiplier.competitiveDangerous).toBeUndefined();
+    const sim = game('start');
+    expect(sim.hasTotem('devil', 'angel', 'survival')).toBe(false);
+    const p = sim.addPlayer({ name: 'A', color: 0, skills, isHuman: true });
+    expect(sim.canRitual(p, 'duel')).toBe(false);
+    const there = game('average');
+    expect(there.canRitual(there.addPlayer({ name: 'A', color: 0, skills, isHuman: true }), 'duel')).toBe(true);
+  });
+
+  it('is no safe zone: at the start, a sword kills like anywhere else', () => {
+    const sim = game('start');
+    const a = sim.addPlayer({ name: 'A', color: 0, skills, isHuman: true });
+    const b = sim.addPlayer({ name: 'B', color: 0, skills, isHuman: true, pos: { x: a.pos.x, z: a.pos.z + 1.2 } });
+    a.carried = a.item = 'sword';
+    a.input = { ...emptyInput(), use: true, aim: 0 };
+    sim.step(1 / 60);
+    a.input = emptyInput();
+    step(sim, 1);
+    expect(b.ghost).toBe(true);
+    expect(a.prestige).toBe(0);
+  });
+
+  it('bots live by their zone: nobody dies at the start, many do in the warzone', () => {
+    const deaths = ['start', 'warzone'].map((id) => {
+      const sim = game(id);
+      const ai = new AIDirector(sim, 7);
+      populate(sim, ai, { humanName: 'H', humanSkills: skills, bots: 39 });
+      for (let i = 0; i < 180 * 60; i++) {
+        ai.update(1 / 60);
+        sim.step(1 / 60);
+      }
+      return sim.players.reduce((n, p) => n + p.stats.deaths, 0);
+    });
+    expect(deaths[0]).toBe(0);
+    expect(deaths[1]).toBeGreaterThan(10);
+  }, 120000);
+});

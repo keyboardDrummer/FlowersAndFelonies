@@ -58,6 +58,7 @@ import {
 } from './skills';
 import { BLIND_SPOT_ANGLE, PLAYER_RADIUS } from './constants';
 import { Arena, World, insideArena } from './world';
+import { Zone, zonePay } from './zones';
 import { Outfit, Slot, Wardrobe, cosmetic, price, sanitizeWardrobe, withArticle } from './cosmetics';
 import { FREE_TRACK, track } from './tracks';
 import {
@@ -134,7 +135,7 @@ export const TOTEM_COUNTS: Record<'devil' | 'angel' | 'survival' | 'judge', numb
  * some are respawning). So count = 0.44² * area / distance².
  */
 export const REVIVE_DISTANCE = 40;
-export const reviveTotemCount = (area: number) => Math.max(1, Math.round((0.44 * 0.44 * area) / (REVIVE_DISTANCE * REVIVE_DISTANCE)));
+export const reviveTotemCount = (area: number, distance = REVIVE_DISTANCE) => Math.max(1, Math.round((0.44 * 0.44 * area) / (distance * distance)));
 /**
  * K: the charges a new revival totem gets, against the ghosts that walk to it during one ghost's walk. The ghosts
  * on the map divided by the revival totems is about that number (Little's law), so a new totem gets
@@ -862,8 +863,30 @@ export interface SimCounters {
   ghostAverage?: number;
 }
 
+/** What everything pays in a zone: the base pay times the zone's multiplier for that type of game. */
+export function payIn(zone: Zone) {
+  const dangerous = (base: number) => zonePay(zone, 'competitiveDangerous', base);
+  const safe = (base: number) => zonePay(zone, 'competitiveSafe', base);
+  return {
+    flower: safe(PRESTIGE_PER_FLOWER),
+    pigeon: safe(PRESTIGE_PER_PIGEON),
+    flyingPigeon: safe(PRESTIGE_PER_FLYING_PIGEON),
+    pass: zonePay(zone, 'cooperativeSafe', PRESTIGE_PER_PASS),
+    kill: dangerous(PRESTIGE_PER_KILL),
+    devil: dangerous(PRESTIGE_PER_DEVIL),
+    revenge: dangerous(REVENGE_REWARD),
+    survival: dangerous(SURVIVAL_PAY),
+    bounty: dangerous(SURVIVAL_BOUNTY),
+    duel: dangerous(DUEL_STAKE),
+    // The same everywhere: it must stay below what a shack costs, or friends could build shacks for each other to wreck.
+    shack: PRESTIGE_PER_SHACK,
+  };
+}
+
 export class Sim {
   time = 0;
+  /** What everything pays here (see payIn). */
+  readonly pay: ReturnType<typeof payIn>;
   /** The number of ghosts, averaged over about GHOST_AVERAGE_SECONDS. */
   ghostAverage = 0;
   /** K for new revival totems' charges (a field, so the tuning script can try others). */
@@ -910,28 +933,30 @@ export class Sim {
     opts: { huntSpots?: number; shootSpots?: number; ballFields?: number; totems?: Partial<Record<TotemKind, number>>; shops?: number } = {},
   ) {
     this.rng = new Rng(seed);
+    const zone = world.zone;
+    this.pay = payIn(zone);
     const first = world.firstArena;
     this.nextArenaId = first.id + 1;
     this.hunts.push({ arena: first, game: null, freeAt: 0 });
-    const spots = opts.huntSpots ?? HUNT_SPOTS;
+    const spots = opts.huntSpots ?? zone.games.huntSpots ?? HUNT_SPOTS;
     for (let i = 1; i < spots; i++) {
       const a = this.findHuntSite(first.center, 45, world.halfSize * 1.4);
       if (a) this.hunts.push({ arena: a, game: null, freeAt: 0 });
     }
     // The first pigeon shoot is not far from the start; the others anywhere.
-    const shoots = opts.shootSpots ?? SHOOT_SPOTS;
+    const shoots = opts.shootSpots ?? zone.games.shootSpots ?? SHOOT_SPOTS;
     for (let i = 0; i < shoots; i++) {
       const a = i === 0 ? this.findShootSite(world.spawnPoint, 40, 130) : this.findShootSite(v(0, 0), 0, world.halfSize * 1.4);
       if (a) this.ranges.push({ arena: a, game: null, freeAt: 0 });
     }
     // Keep-up fields draw from their own random numbers, so hunts and totems come out as without them.
     const fieldRng = new Rng(seed * 7919 + 17);
-    for (let i = 0; i < (opts.ballFields ?? BALL_FIELDS); i++) {
+    for (let i = 0; i < (opts.ballFields ?? zone.games.ballFields ?? BALL_FIELDS); i++) {
       // The first field is not too far from the start.
       const a = this.findFieldSite(fieldRng, i === 0 ? world.spawnPoint : undefined);
       if (a) this.fields.push({ arena: a, balls: [], reserve: BALL_RESERVE, freeAt: 0 });
     }
-    const counts = { ...TOTEM_COUNTS, revive: reviveTotemCount(world.size * world.size), ...opts.totems };
+    const counts = { ...TOTEM_COUNTS, revive: reviveTotemCount(world.size * world.size, zone.reviveDistance), ...zone.totems, ...opts.totems };
     for (const kind of ['revive', 'devil', 'angel', 'survival'] as TotemKind[]) {
       for (let i = 0; i < counts[kind]; i++) {
         // The first quest totems are not too far from the start.
@@ -959,6 +984,20 @@ export class Sim {
     for (let i = 0; i < counts.judge; i++) {
       this.totems.push({ id: this.nextTotemId++, kind: 'judge', pos: this.findTotemSpot(undefined, judgeRng), readyAt: 0, charges: 1 });
     }
+    // Shacks that were there before anyone came: each kind as far from the others as a few tries allow.
+    const shackRng = new Rng(seed * 6700417 + 5);
+    for (const [kind, n] of Object.entries(zone.shacks) as [ShackKind, number][]) {
+      for (let i = 0; i < n; i++) {
+        const spots = Array.from({ length: 8 }, () => this.findTotemSpot(undefined, shackRng));
+        const gap = (c: Vec2) => Math.min(Infinity, ...this.shacks.map((s) => dist(s.pos, c)));
+        this.placeShack(kind, spots.reduce((a, b) => (gap(b) > gap(a) ? b : a)), shackRng.range(0, Math.PI * 2));
+      }
+    }
+  }
+
+  /** Whether this game has totems of any of these kinds at all (they may be away for a moment). */
+  hasTotem(...kinds: TotemKind[]): boolean {
+    return this.totems.some((t) => kinds.includes(t.kind));
   }
 
   /** The hunt spot nearest to a position. */
@@ -1823,7 +1862,8 @@ export class Sim {
   private hitShack(s: Shack, by: Player | undefined, weapon: Weapon) {
     if (by && by.id === s.owner) return;
     s.hp--;
-    const name = `${s.ownerName}'s ${shackSpec(s.kind).name.toLowerCase()}`;
+    const what = shackSpec(s.kind).name.toLowerCase();
+    const name = s.owner < 0 ? `an old ${what}` : `${s.ownerName}'s ${what}`;
     const who = by?.name ?? 'Someone';
     const involves = by ? [by.id, s.owner] : [s.owner];
     if (s.hp > 0) {
@@ -1833,8 +1873,8 @@ export class Sim {
     this.shacks.splice(this.shacks.indexOf(s), 1);
     let bonus = '';
     if (by?.quest?.kind === 'devil') {
-      this.award(by, PRESTIGE_PER_SHACK);
-      bonus = ` (+${PRESTIGE_PER_SHACK})`;
+      this.award(by, this.pay.shack);
+      bonus = ` (+${this.pay.shack})`;
     }
     this.log('shackDown', `${who} brought down ${name}${bonus}`, 'bad', involves, s.pos, undefined, weapon);
   }
@@ -1857,12 +1897,12 @@ export class Sim {
     const g = this.huntById(f.gameId)?.game;
     f.state = 'picked';
     p.stats.picked++;
-    this.award(p, PRESTIGE_PER_FLOWER);
+    this.award(p, this.pay.flower);
     if (g) {
       g.picked++;
       g.picks[p.id] = (g.picks[p.id] ?? 0) + 1;
     }
-    this.log('pick', `${p.name} picked a flower (+${PRESTIGE_PER_FLOWER})`, 'good', [p.id], f.pos);
+    this.log('pick', `${p.name} picked a flower (+${this.pay.flower})`, 'good', [p.id], f.pos);
   }
 
   private trample() {
@@ -2342,8 +2382,8 @@ export class Sim {
     const devil = q.quest?.kind === 'devil';
     if (by.quest?.kind === 'angel' && devil) {
       by.quest.count++;
-      this.award(by, PRESTIGE_PER_DEVIL);
-      bonus = ` (+${PRESTIGE_PER_DEVIL})`;
+      this.award(by, this.pay.devil);
+      bonus = ` (+${this.pay.devil})`;
     }
     this.log('disarm', `${by.name} knocked ${weaponWithArticle(lost as Weapon)} out of ${q.name}'s hands${bonus}!`, devil ? 'good' : 'info', [by.id, q.id], q.pos);
     if (devil) this.endQuest(q, 'disarmed, ');
@@ -2452,7 +2492,7 @@ export class Sim {
     const duelWin = !!foe && by === foe;
     // What the victim was doing counts, so read it before the death clears it.
     const wasDevil = q.quest?.kind === 'devil';
-    const bounty = by && this.isPrey(by, q) ? SURVIVAL_BOUNTY : 0;
+    const bounty = by && this.isPrey(by, q) ? this.pay.bounty : 0;
     const group = q.quest?.kind === 'survival' ? q.quest.group : undefined;
     const revenged = !!by && this.revengeFoe(by) === q;
     if (foe) this.finishDuel(q, foe, duelWin ? foe : null, `${q.name} was killed by someone else`);
@@ -2483,7 +2523,7 @@ export class Sim {
     let bonus = '';
     if (by) {
       by.stats.kills++;
-      const pay = revenged ? REVENGE_REWARD : by.quest?.kind === 'devil' ? PRESTIGE_PER_KILL : by.quest?.kind === 'angel' && wasDevil ? PRESTIGE_PER_DEVIL : 0;
+      const pay = revenged ? this.pay.revenge : by.quest?.kind === 'devil' ? this.pay.kill : by.quest?.kind === 'angel' && wasDevil ? this.pay.devil : 0;
       if (pay && !revenged) by.quest!.count++;
       if (pay + bounty) {
         this.award(by, pay + bounty);
@@ -2548,7 +2588,7 @@ export class Sim {
       const names = members.map((q) => q.name).join(', ');
       this.log(
         'survival',
-        `Survival! ${names} must stay alive for ${SURVIVAL_SECONDS / 60} minutes: +${SURVIVAL_BOUNTY} to anyone who kills one`,
+        `Survival! ${names} must stay alive for ${SURVIVAL_SECONDS / 60} minutes: +${this.pay.bounty} to anyone who kills one`,
         'bad',
         members.map((q) => q.id),
         t.pos,
@@ -2562,8 +2602,8 @@ export class Sim {
     const q = p.quest!;
     if (q.payAt !== undefined && this.time >= q.payAt) {
       q.payAt += SURVIVAL_PAY_INTERVAL;
-      q.count += SURVIVAL_PAY;
-      this.award(p, SURVIVAL_PAY);
+      q.count += this.pay.survival;
+      this.award(p, this.pay.survival);
     }
     if (q.revealAt !== undefined && this.time >= q.revealAt) {
       q.revealAt += SURVIVAL_REVEAL_INTERVAL;
@@ -2703,7 +2743,7 @@ export class Sim {
    * calling for a duel when in none (a quest is no matter), sensing the opponent during one. Finding a devil works any time.
    */
   private canRitualNow(p: Player, kind: RitualKind) {
-    return kind === 'devil' ? true : kind === 'duel' ? !p.duel : !!this.duelFoe(p);
+    return kind === 'devil' ? true : kind === 'duel' ? this.world.zone.duels && !p.duel : !!this.duelFoe(p);
   }
 
   private stopSeekingDuel(p: Player) {
@@ -2756,7 +2796,7 @@ export class Sim {
         p.readyAt = this.time + 0.3;
       }
     }
-    this.log('duel', `${a.name} and ${b.name} meet in a duel: ${DUEL_STAKE} Prestige at stake`, 'bad', [a.id, b.id]);
+    this.log('duel', `${a.name} and ${b.name} meet in a duel: ${this.pay.duel} Prestige at stake`, 'bad', [a.id, b.id]);
   }
 
   /** A player's duel opponent, if they are in a duel and the opponent is still in it too. */
@@ -2802,9 +2842,9 @@ export class Sim {
     for (const p of [a, b]) this.endDuelFor(p);
     if (winner) {
       const loser = winner === a ? b : a;
-      winner.prestige += DUEL_STAKE;
-      loser.prestige -= DUEL_STAKE;
-      this.log('duelEnd', `${winner.name} won the duel against ${loser.name} (+${DUEL_STAKE}, ${loser.name} −${DUEL_STAKE})`, 'good', [winner.id, loser.id], loser.pos);
+      winner.prestige += this.pay.duel;
+      loser.prestige -= this.pay.duel;
+      this.log('duelEnd', `${winner.name} won the duel against ${loser.name} (+${this.pay.duel}, ${loser.name} −${this.pay.duel})`, 'good', [winner.id, loser.id], loser.pos);
     } else {
       this.log('duelEnd', `The duel between ${a.name} and ${b.name} is over, ${why}: nobody wins`, 'info', [a.id, b.id]);
     }
@@ -2943,7 +2983,7 @@ export class Sim {
     }
     const passer = this.player(b.lastTouch);
     const mult = ballMultiplier(b.streak);
-    const pts = PRESTIGE_PER_PASS * mult;
+    const pts = this.pay.pass * mult;
     b.streak++;
     p.prestige += pts;
     b.earned[p.id] = (b.earned[p.id] ?? 0) + pts;
@@ -3344,7 +3384,7 @@ export class Sim {
     const g = this.shootById(pg.gameId);
     let bonus = '';
     if (by) {
-      const pay = flying ? PRESTIGE_PER_FLYING_PIGEON : PRESTIGE_PER_PIGEON;
+      const pay = flying ? this.pay.flyingPigeon : this.pay.pigeon;
       this.award(by, pay);
       by.stats.pigeons++;
       bonus = ` (+${pay})`;

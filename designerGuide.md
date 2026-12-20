@@ -83,6 +83,10 @@ More risk, more reward. Every game has a base pay, which is higher for riskier t
 - Safe games get the highest multipliers, because the zone adds the most risk to them. A dangerous game is already dangerous by itself, and its base pay covers that.
 - Solo safe games in the warzone have the highest multiplier of all: you play them without anyone to watch your back. They are rare and everyone knows they pay well, so expect company.
 
+## For now: three separate servers
+
+Until the world is large enough to hold all three zones, each zone is a server of its own: players choose one before they join. Each has its own land, games and look. The rest of this chapter is about the goal: one world in which the zones blend into each other.
+
 ## Creating zones without borders
 
 There is no line where one zone ends and the next begins, and no rule that checks which zone you are in before allowing something. A zone is a place where the circumstances make a certain behavior worthwhile. The numbers above hold in the heart of each zone, and blend gradually in between.

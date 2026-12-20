@@ -87,6 +87,7 @@ import {
 } from './sim/skills';
 
 import { releaseNotesHtml } from './version';
+import { GameType, ZONES } from './sim/zones';
 import { BLIND_SPOT_ANGLE } from './sim/constants';
 
 const r1 = (n: number) => (Math.round(n * 10) / 10).toString();
@@ -175,6 +176,13 @@ function sneakTimeline(): string {
   </svg>`;
 }
 
+/** The types of games, and the ones there are of each. */
+const GAME_TYPES: [GameType, string, string][] = [
+  ['cooperativeSafe', 'Cooperative, safe', 'keep-up'],
+  ['competitiveSafe', 'Competitive, safe', 'flower hunt, pigeon shoot'],
+  ['competitiveDangerous', 'Competitive, dangerous', 'devil, angel and survival quests, duels'],
+];
+
 export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[] = [
   {
     id: 'basics',
@@ -215,6 +223,30 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>${dot('devil')}Devil totem ${dot('angel')}Angel totem ${dot('survival')}Survival totem ${dot('revive')}Revival totem (ghosts only) ${dot('judge')}Judge totem (ghosts only) ${dot('shop')}Shop (ghosts only) </li>
         <li>Shacks, as little houses (the living only): ${dot('smithy')}smithy ${dot('bowyer')}bowyer ${dot('cobbler')}cobbler; a white rim means you built it</li>
         <li>An orange ring: a survivor (your own group always, others while they light up)</li>
+      </ul>`,
+  },
+  {
+    id: 'zones',
+    title: 'Zones',
+    html: () => `
+      <p>There are three zones. Each is a world of its own: you choose one on the start screen, for a public and for a private game.
+      More risk, more reward: the further you dare to go, the more the same game pays.</p>
+      ${ZONES.map((z) => `<h4>${z.name}</h4><p>${z.blurb} <b>${z.danger}.</b></p>`).join('')}
+      <h4>What games pay</h4>
+      <table class="ranks-table">
+        <tr><th></th>${ZONES.map((z) => `<th>${z.name}</th>`).join('')}</tr>
+        ${GAME_TYPES.map(
+          ([type, label, games]) =>
+            `<tr><td>${label} <small>(${games})</small></td>${ZONES.map((z) => `<td>${z.multiplier[type] === undefined ? 'none' : `×${z.multiplier[type]}`}</td>`).join('')}</tr>`,
+        ).join('')}
+      </table>
+      <p>This manual gives the pay at ×1. Bringing down a shack pays the same everywhere, and so does revenge where there are no dangerous games.</p>
+      <h4>No zone is a safe zone</h4>
+      <p>Anyone can attack anyone, in every zone. What differs is whether it is worth it, and how well you can see it coming.</p>
+      <ul>
+        <li><b>Coming back</b>: a revival totem is about ${ZONES.map((z) => `${z.reviveDistance} m (${z.name})`).join(', ')} away.</li>
+        <li><b>Weapons</b>: in the warzone a few shacks stand from the beginning. Elsewhere they are all built by players.</li>
+        <li><b>The land</b>: open and gentle at the start; steep, densely wooded and with few bridges in the warzone.</li>
       </ul>`,
   },
   {
@@ -480,7 +512,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
     id: 'shacks',
     title: 'Shacks',
     html: () => `
-      <p>Shacks sell weapons and boots for coins. None stand on the map at the start: <b>players build them</b>. Only the living can
+      <p>Shacks sell weapons and boots for coins. <b>Players build them</b>; only in the warzone a few stand from the beginning. Only the living can
       see them, on the map too. Walk up to one and press <kbd>E</kbd> to see what it sells; <kbd>E</kbd> or <kbd>Esc</kbd> closes it.</p>
       <ul>
         <li>${dot('smithy')}<b>Smithy</b> (an orange gable roof and a chimney): melee weapons and the shield.</li>
@@ -557,7 +589,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
     id: 'scoring',
     title: 'Scoring',
     html: () => `
-      <p>Everything that earns Prestige, and as many coins (except duels, keep-up and your shacks' sales: those pay Prestige only).</p>
+      <p>These are the amounts at ×1: your zone multiplies them (see <i>Zones</i>). Everything that earns Prestige, and as many coins (except duels, keep-up and your shacks' sales: those pay Prestige only).</p>
       <table class="score">
         <tr><th>Flower hunt</th><th></th></tr>
         <tr><td>Pick a flower</td><td class="pts">+${PRESTIGE_PER_FLOWER}</td></tr>

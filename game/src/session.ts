@@ -7,9 +7,10 @@ import { Player, PlayerInput, Sim, SimCounters, emptyInput } from './sim/sim';
 import { Skills } from './sim/skills';
 import { Wardrobe } from './sim/cosmetics';
 import { World } from './sim/world';
+import { ZoneId, zoneOf } from './sim/zones';
 
 /**
- * Public games: everyone who picks "Public game" plays in the same game, public game 1, until it has
+ * Public games: every zone has its own. Everyone who picks the same zone plays in the same game, its public game 1, until it has
  * PUBLIC_PLAYERS humans; then newcomers go to game 2, and so on. AI players fill the places humans do
  * not take. Public games of different builds of the game are separate (see BUILD_ID).
  *
@@ -61,13 +62,16 @@ export class PublicSession {
   /** The game could not carry on. */
   onFailed: (why: string) => void = () => {};
 
-  private constructor(private readonly player: PublicPlayer) {
+  private constructor(
+    private readonly player: PublicPlayer,
+    readonly zone: ZoneId,
+  ) {
     this.guest = this.newGuest();
     this.pump = new InputPump((i) => this.guest.sendInput(i));
   }
 
   get peerId() {
-    return publicPeerId(this.n, this.size);
+    return publicPeerId(this.zone, this.n, this.size);
   }
 
   private hello() {
@@ -75,12 +79,12 @@ export class PublicSession {
   }
 
   /** Finds a public game with room and joins it, or starts one. */
-  static async join(player: PublicPlayer, progress: (text: string) => void = () => {}): Promise<PublicSession> {
-    const s = new PublicSession(player);
+  static async join(player: PublicPlayer, zone: ZoneId, progress: (text: string) => void = () => {}): Promise<PublicSession> {
+    const s = new PublicSession(player, zone);
     for (let n = 1; n <= MAX_PUBLIC_GAMES; n++) {
       s.n = n;
       for (let tries = 0; tries < 3; tries++) {
-        progress(n === 1 ? 'Looking for the public game…' : `Public game ${n - 1} is full. Trying game ${n}…`);
+        progress(n === 1 ? `Looking for the ${zoneOf(zone).name} game…` : `${zoneOf(zone).name} game ${n - 1} is full. Trying game ${n}…`);
         let failure: JoinError;
         try {
           const w = await s.guest.join(s.peerId, s.hello(), 10000);
@@ -94,7 +98,7 @@ export class PublicSession {
         // Full, or held by a host that does not answer: try the next game.
         if (failure.kind !== 'unavailable') break;
         // Nobody hosts it: start it.
-        progress(`Starting public game ${n}…`);
+        progress(`Starting ${zoneOf(zone).name} game ${n}…`);
         let peer: Peer;
         try {
           peer = await openPeer(s.peerId);
@@ -108,12 +112,12 @@ export class PublicSession {
         return s;
       }
     }
-    throw new JoinError('full', 'All public games are full. Try again later, or play a private game.');
+    throw new JoinError('full', 'All public games of this zone are full. Try another zone, or play a private game.');
   }
 
   /** The first host of a new public game. */
   private async startHost(peer: Peer) {
-    const sim = new Sim(new World(rand()), rand(), worldOptionsFor(this.size));
+    const sim = new Sim(new World(rand(), undefined, zoneOf(this.zone)), rand(), worldOptionsFor(this.size));
     const ai = new AIDirector(sim, rand());
     this.sim = sim;
     this.me = populate(sim, ai, { humanName: this.player.name, humanSkills: this.player.skills, bots: this.size - 1, wardrobe: this.player.wardrobe, humanTag: this.player.tag });
@@ -150,7 +154,7 @@ export class PublicSession {
 
   /** Joined as a guest: wait for the game state, which brings our own player. */
   private async startGuest(w: Welcome) {
-    const sim = new Sim(new World(w.worldSeed));
+    const sim = new Sim(new World(w.worldSeed, undefined, zoneOf(w.zone)));
     this.sim = sim;
     this.guest.attach(sim);
     for (let t = 0; !sim.player(w.id); t += 50) {
@@ -182,7 +186,7 @@ export class PublicSession {
     const meta = this.host?.meta ?? this.guest.meta;
     const hostId = meta ? meta.humans[meta.host] : undefined;
     const hostName = this.role === 'host' ? 'you' : (hostId !== undefined && this.sim.player(hostId)?.name) || '…';
-    return `Public game ${this.n} · ${humans} ${humans === 1 ? 'person' : 'people'}, ${ai} AI · host: ${hostName}`;
+    return `${zoneOf(this.zone).title}, public game ${this.n} · ${humans} ${humans === 1 ? 'person' : 'people'}, ${ai} AI · host: ${hostName}`;
   }
 
   /** The page closes. */

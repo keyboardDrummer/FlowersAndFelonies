@@ -18,7 +18,7 @@ export const VIEW_CONE_BACK = 0;
  * metres), so it curves around the player instead of ending in a sharp point.
  */
 export const VIEW_CONE_ROUNDING = 2.5;
-/** The colour the ghostly world behind you is lightly tinted with: a pale, slightly blue grey, close to the sky and the fog. */
+/** The colour the ghostly world behind you is lightly tinted with, unless the zone has its own (see zoneLooks.ts): a pale, slightly blue grey, close to the sky and the fog. */
 const VOID_COLOR = new THREE.Color(0xd3e2ec);
 
 /** Half the angle of the blind spot behind you. */
@@ -82,7 +82,7 @@ export class ViewConePass {
         forward: { value: new THREE.Vector2(0, 1) },
         blindHalf: { value: BLIND_HALF },
         rounding: { value: VIEW_CONE_ROUNDING },
-        voidColor: { value: VOID_COLOR },
+        voidColor: { value: VOID_COLOR.clone() },
       },
       vertexShader: /* glsl */ `
         varying vec2 vUv;
@@ -130,6 +130,11 @@ export class ViewConePass {
     this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.material);
     this.quad.frustumCulled = false;
     this.quadScene.add(this.quad);
+  }
+
+  /** The colour the world behind you is tinted with. */
+  setVeil(color: number) {
+    (this.material.uniforms.voidColor.value as THREE.Color).set(color);
   }
 
   setSize(w: number, h: number) {
