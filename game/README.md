@@ -92,9 +92,10 @@ The three zones of the [designer guide](../designerGuide.md#zones) are separate 
 | | Start | Average | Warzone |
 | --- | --- | --- | --- |
 | Look | A bright spring day: blossom, petals, clouds | An autumn afternoon with falling leaves | A scorched forest at dusk: fog, embers, stakes and banners |
-| Flower hunts / pigeon shoots / keep-up fields | 3 / 2 / 7 | 3 / 3 / 4 | 1 / 1 / 2 |
-| Devil / angel / survival totems | none | 1 / 1 / 0 | 6 / 0 / 3 |
-| Safe games pay | ×1 | ×1.5 | ×3.5 |
+| Flower hunts / pigeon shoots / keep-up fields | 3 / 3 / 6 | 2 / 2 / 5 | 1 / 1 / 2 |
+| Devil / angel / survival totems | none | 2 / 1 / 0 | 6 / 0 / 3 |
+| Solo safe games pay (flower hunt, pigeon shoot) | ×1 | ×1.5 | ×4 |
+| Cooperative safe games pay (keep-up) | ×1 | ×1.5 | ×3.5 |
 | Dangerous games pay | (none) | ×1 | ×2 |
 | Duels | no | yes | yes |
 | Nearest revival totem (on average) | 28 m | 40 m | 58 m |
@@ -102,7 +103,7 @@ The three zones of the [designer guide](../designerGuide.md#zones) are separate 
 | Land | Gentle hills, few trees | As usual | Steeper, dense woods, few bridges |
 
 The zone is part of the world (`World.zone`), and the host tells its guests which one it is, so everyone generates the same
-landscape. Attacks work the same in every zone. Solo safe and competitive risky games are in the designer guide but not
+landscape. Attacks work the same in every zone. Competitive safe and competitive risky games are in the designer guide but not
 built yet, so no zone has them.
 
 ### Controls

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { AIDirector } from '../src/sim/ai';
 import { populate, worldOptionsFor } from '../src/sim/roster';
-import { DUEL_STAKE, PRESTIGE_PER_FLOWER, PRESTIGE_PER_KILL, PRESTIGE_PER_PASS, Sim, emptyInput } from '../src/sim/sim';
+import { DUEL_STAKE, PRESTIGE_PER_FLOWER, PRESTIGE_PER_KILL, PRESTIGE_PER_PASS, PRESTIGE_PER_PIGEON, Sim, emptyInput } from '../src/sim/sim';
 import { SHACK_COST, PRESTIGE_PER_SHACK } from '../src/sim/shacks';
 import { World } from '../src/sim/world';
 import { PLAIN, ZONES, zoneOf } from '../src/sim/zones';
@@ -35,7 +35,8 @@ describe('zones', () => {
 
   it('pay follows the designer guide: the first zone with a type of game pays ×1, more danger pays more', () => {
     const [start, average, war] = ZONES.map((z) => game(z.id).pay);
-    expect([start.flower, average.flower, war.flower]).toEqual([1, 1.5, 3.5].map((m) => m * PRESTIGE_PER_FLOWER));
+    expect([start.flower, average.flower, war.flower]).toEqual([1, 1.5, 4].map((m) => m * PRESTIGE_PER_FLOWER));
+    expect([start.pigeon, average.pigeon, war.pigeon]).toEqual([1, 1.5, 4].map((m) => m * PRESTIGE_PER_PIGEON));
     expect([start.pass, average.pass, war.pass]).toEqual([1, 1.5, 3.5].map((m) => m * PRESTIGE_PER_PASS));
     expect([average.kill, war.kill]).toEqual([PRESTIGE_PER_KILL, 2 * PRESTIGE_PER_KILL]);
     expect(war.duel).toBe(2 * DUEL_STAKE);

@@ -178,8 +178,8 @@ function sneakTimeline(): string {
 
 /** The types of games, and the ones there are of each. */
 const GAME_TYPES: [GameType, string, string][] = [
+  ['soloSafe', 'Solo, safe', 'flower hunt, pigeon shoot'],
   ['cooperativeSafe', 'Cooperative, safe', 'keep-up'],
-  ['competitiveSafe', 'Competitive, safe', 'flower hunt, pigeon shoot'],
   ['competitiveDangerous', 'Competitive, dangerous', 'devil, angel and survival quests, duels'],
 ];
 

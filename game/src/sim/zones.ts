@@ -76,8 +76,9 @@ export const PLAIN: Zone = {
 
 /**
  * The numbers of games follow the shares in the designer guide, over the types that are built: there are no
- * solo safe or competitive risky games yet. Cooperative safe: keep-up. Competitive safe: flower hunt and
- * pigeon shoot. Competitive dangerous: the devil, angel and survival quests, and duels.
+ * competitive safe or competitive risky games yet. Solo safe: flower hunt and pigeon shoot. Cooperative
+ * safe: keep-up. Competitive dangerous: the devil, angel and survival quests, and duels. (The warzone has
+ * one flower hunt and one pigeon shoot: a little over its share, but fewer would leave one of them out.)
  */
 export const ZONES: (Zone & { id: ZoneId })[] = [
   {
@@ -87,7 +88,7 @@ export const ZONES: (Zone & { id: ZoneId })[] = [
     blurb: 'Sunny meadows with long views. Only safe games: flower hunts, pigeon shoots and lots of keep-up.',
     danger: 'Nobody is paid to attack you',
     multiplier: { soloSafe: 1, cooperativeSafe: 1, competitiveSafe: 1 },
-    games: { huntSpots: 3, shootSpots: 2, ballFields: 7 },
+    games: { huntSpots: 3, shootSpots: 3, ballFields: 6 },
     totems: { devil: 0, angel: 0, survival: 0, judge: 3 },
     reviveDistance: 28,
     duels: false,
@@ -103,8 +104,8 @@ export const ZONES: (Zone & { id: ZoneId })[] = [
     blurb: 'Autumn woods and streams. Mostly safe games that pay more, and a few devils about, with angels after them.',
     danger: 'Keep an eye out for devils',
     multiplier: { soloSafe: 1.5, cooperativeSafe: 1.5, competitiveSafe: 1.5, competitiveRisky: 1, competitiveDangerous: 1 },
-    games: { huntSpots: 3, shootSpots: 3, ballFields: 4 },
-    totems: { devil: 1, angel: 1, survival: 0, judge: 2 },
+    games: { huntSpots: 2, shootSpots: 2, ballFields: 5 },
+    totems: { devil: 2, angel: 1, survival: 0, judge: 2 },
     reviveDistance: 40,
     duels: true,
     duelWish: 0.35,

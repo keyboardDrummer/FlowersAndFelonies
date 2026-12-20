@@ -614,11 +614,11 @@ export class Hud {
     else if (sim.shackAt(me) && !sim.servable(me) && !sim.canClaim(me) && !sim.rangeMarker(me))
       prompt = this.shopOpen() ? '' : `Press <kbd>E</kbd> to see what the ${shackName(sim.shackAt(me)!.kind)} sells`;
     else if (sim.servable(me)) prompt = `Press <kbd>E</kbd> for a ball, then <kbd>Space</kbd> to jump into it${this.paying('cooperativeSafe')}`;
-    else if (sim.canClaim(me)) prompt = `Press <kbd>E</kbd> to start a flower hunt here${this.paying('competitiveSafe')}`;
+    else if (sim.canClaim(me)) prompt = `Press <kbd>E</kbd> to start a flower hunt here${this.paying('soloSafe')}`;
     else if (sim.rangeMarker(me))
       prompt = sim.rangeMarker(me)!.game
         ? 'Press <kbd>E</kbd> to borrow a catapult'
-        : `Press <kbd>E</kbd> to start a pigeon shoot here: a catapult and 75 seconds to hit pigeons in the trees${this.paying('competitiveSafe')}`;
+        : `Press <kbd>E</kbd> to start a pigeon shoot here: a catapult and 75 seconds to hit pigeons in the trees${this.paying('soloSafe')}`;
     else if (me.pickTarget !== null) prompt = 'Picking…';
     else if (sim.growingFlowers().some((f) => sim.canSee(me, f) && dist(f.pos, me.pos) <= 1.6))
       prompt = 'Hold <kbd>E</kbd> to pick';

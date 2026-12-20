@@ -866,11 +866,11 @@ export interface SimCounters {
 /** What everything pays in a zone: the base pay times the zone's multiplier for that type of game. */
 export function payIn(zone: Zone) {
   const dangerous = (base: number) => zonePay(zone, 'competitiveDangerous', base);
-  const safe = (base: number) => zonePay(zone, 'competitiveSafe', base);
+  const solo = (base: number) => zonePay(zone, 'soloSafe', base);
   return {
-    flower: safe(PRESTIGE_PER_FLOWER),
-    pigeon: safe(PRESTIGE_PER_PIGEON),
-    flyingPigeon: safe(PRESTIGE_PER_FLYING_PIGEON),
+    flower: solo(PRESTIGE_PER_FLOWER),
+    pigeon: solo(PRESTIGE_PER_PIGEON),
+    flyingPigeon: solo(PRESTIGE_PER_FLYING_PIGEON),
     pass: zonePay(zone, 'cooperativeSafe', PRESTIGE_PER_PASS),
     kill: dangerous(PRESTIGE_PER_KILL),
     devil: dangerous(PRESTIGE_PER_DEVIL),

@@ -43,9 +43,9 @@ Together with how players relate to each other, this gives five types of games:
 
 | Type | What it is | Examples |
 | --- | --- | --- |
-| Solo safe | You play on your own, against the clock or your own best score | Practice games, a checkpoint run |
+| Solo safe | You play for yourself, against the clock. Others can play alongside, but you do not need them | Flower hunt, pigeon shoot |
 | Cooperative safe | Everyone in the game gains by playing well together | Keep-up |
-| Competitive safe | Players compete, and losing only costs you the win | Flower hunt, pigeon shoot |
+| Competitive safe | Players compete, and losing only costs you the win | A race |
 | Competitive risky | Players take things from each other | Robbing each other's hidden loot |
 | Competitive dangerous | Players kill each other to win | Duel, devil quest, survival quest |
 
