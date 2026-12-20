@@ -39,7 +39,7 @@ export const WET_GRIP = 2.5;
 export const STRIKE_LEAD = 1;
 
 /** Each bolt leaves a piece of glass where it lands: coins for whoever walks over it first (before the zone's multiplier). */
-export const COINS_PER_GLASS = 8;
+export const COINS_PER_GLASS = 30;
 /** Glass crumbles this long after the bolt, so it is picked up under the cloud, not behind it. */
 export const GLASS_SECONDS = 10;
 /** Walking this close to a piece of glass picks it up (meters). */
