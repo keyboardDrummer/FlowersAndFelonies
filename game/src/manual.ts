@@ -95,6 +95,7 @@ import { BAG_SIZE, HANDLING_TIME, HEIST_DURATION, HEIST_LOOT, HIDE_MIN_DIST, COI
 import { releaseNotesHtml } from './version';
 import { GameType, ZONES } from './sim/zones';
 import { BLIND_SPOT_ANGLE } from './sim/constants';
+import { STRIKE_RADIUS, STRIKE_WARNING } from './sim/storm';
 
 const r1 = (n: number) => (Math.round(n * 10) / 10).toString();
 const r2 = (n: number) => (Math.round(n * 100) / 100).toString();
@@ -256,6 +257,9 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li><b>Coming back</b>: a revival totem is about ${ZONES.map((z) => `${z.reviveDistance} m (${z.name})`).join(', ')} away.</li>
         <li><b>Shacks</b>: as long as no player has a shack of some kind, a neutral one stands somewhere. It goes once a player builds one.
         (In the start zone that is only a cobbler: weapons there come from shacks that players build.)</li>
+        <li><b>The storm</b>: a dark cloud drifts over the start zone, slower than you walk. Every few seconds a glowing
+        circle marks where its next bolt lands, often on someone or a shack under it. ${r1(STRIKE_WARNING)} s later the bolt
+        kills whoever is still within ${r1(STRIKE_RADIUS)} m of the mark (not ghosts), and burns down a shack in one go. Step out of the circle, or out from under the cloud.</li>
         <li><b>The land</b>: open and gentle at the start; steep, densely wooded and with few bridges in the warzone.</li>
       </ul>`,
   },
@@ -571,6 +575,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         it smokes and is about to fall. It does not mend.</li>
         <li>During a <b>devil's quest</b>, bringing one down pays <b>+${COINS_PER_SHACK}</b>. Otherwise it pays nothing.</li>
         <li>You cannot harm your own. Its builder is told when someone damages it.</li>
+        <li><b>Lightning</b> from the start zone's storm burns a shack down with one bolt, whoever built it.</li>
       </ul>
       <h4>Buying</h4>
       <ul>
