@@ -117,8 +117,8 @@ describe('zones', () => {
   });
 
   it('bots live by their zone: nobody dies at the start, many do in the warzone', () => {
-    const deaths = ['start', 'warzone'].map((id) => {
-      const sim = game(id);
+    const deaths = (id: string, seed: number) => {
+      const sim = game(id, seed);
       const ai = new AIDirector(sim, 7);
       populate(sim, ai, { humanName: 'H', humanSkills: skills, bots: 39 });
       for (let i = 0; i < 180 * 60; i++) {
@@ -126,8 +126,9 @@ describe('zones', () => {
         sim.step(1 / 60);
       }
       return sim.players.reduce((n, p) => n + p.stats.deaths, 0);
-    });
-    expect(deaths[0]).toBe(0);
-    expect(deaths[1]).toBeGreaterThan(10);
+    };
+    expect(deaths('start', 5)).toBe(0);
+    // About 15 in these three minutes, but anything from none to 35 in a single game: so, three games.
+    expect([5, 6, 7].reduce((n, seed) => n + deaths('warzone', seed), 0)).toBeGreaterThan(18);
   }, 120000);
 });

@@ -365,7 +365,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>Stay with the bloom. New flowers keep growing inside it, and those it leaves behind wither.</li>
       </ol>
       <ul>
-        <li>Sharing costs you nothing: the more players in a bloom, the more flowers grow there.</li>
+        <li>Picked flowers soon grow back, so there is plenty to share.</li>
         <li>Sprinting over a flower in the open tramples it, whoever it was meant for.</li>
       </ul>
       <h4>${dot('shoot')}Pigeon shoot</h4>

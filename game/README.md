@@ -132,8 +132,8 @@ of each kind that no player has built (in the start zone only a cobbler, so no w
 | Rule | In the prototype |
 | --- | --- |
 | Blooms | Flower hunt has no arena, totem or timer. Flowers grow in blooms (six on the usual map): circles of 20 m radius that travel at 0.5 m/s from one dry place with bushes to the next, 60 to 140 m away. They are not on the map and have no ring: only their flowers show where they are |
-| Flowers | A bloom keeps 16 flowers growing, 40% of them hidden in bushes where there are any. A picked flower is replaced elsewhere in the bloom within seconds; flowers the bloom leaves behind wither. Each further player in a bloom adds 5 flowers and makes them grow back faster, so sharing a bloom costs nobody anything |
-| Watching others pays | Whoever is picking shows where a bloom is. Following them earns you flowers without taking theirs |
+| Flowers | A bloom keeps 16 flowers growing, 40% of them hidden in bushes where there are any. A picked flower is replaced elsewhere in the bloom within seconds; flowers the bloom leaves behind wither. That is the same however many players are in it; they grow back fast enough (one every 1.25 s) for a few to share a bloom |
+| Watching others pays | Whoever is picking shows where a bloom is. Following them earns you flowers, and what you pick soon grows back |
 | No edge of the world | The map wraps around: walk off the east edge and you come back in from the west, and the same for north and south. Hills, streams and groves continue seamlessly across, and distances, fights, arrows, bot paths and both maps all take the short way around |
 | Open to all | Anyone can pick, with nothing to start. Sprinting over a flower in the open tramples it |
 | Rewards | 10 Prestige per flower you pick |
@@ -390,7 +390,7 @@ ghosts they head for a revival totem they know, sensing the way when they know n
 
 The number of AI players is chosen on the start screen, up to 100. Bots prefer quiet
 places: every other player at or headed for a pigeon shoot makes it count as further away. Blooms are the exception, as
-they have flowers for everyone.
+picked flowers soon grow back.
 
 At a pigeon shoot, a bot borrows a catapult, picks a pigeon it can see, and walks (never sprints, unless it is
 careless) to a spot 8 to 13 m away with no tree trunk in the way. It leads pigeons in flight, follows the ones that

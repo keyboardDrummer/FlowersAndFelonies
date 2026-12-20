@@ -28,7 +28,7 @@ A bot checks these in order and does the first that applies (about 5 times a sec
 5. **Holding a catapult?** Pigeon shooter: picks a pigeon, finds a clear shot, aims ahead of it.
 6. **Otherwise: choose the cheapest goal** of flower hunt, pigeon shoot, keep-up field, or devil or angel totem.
    - cost = (distance + 5 m) ÷ how much its role likes it
-   - × more for every player already there or on the way (not for flowers: a bloom has enough for everyone)
+   - × more for every player already there or on the way (not for flowers: picked ones soon grow back)
    - × a random whim between 0.55 and 1.8
 
    It keeps the chosen goal until that is done or gone, for at most 60 s.

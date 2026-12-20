@@ -129,12 +129,10 @@ export const BLOOM_COUNT = 6;
 export const BLOOM_RADIUS = 20;
 /** Meters per second: after about 80 s a bloom has left the place where it was. */
 export const BLOOM_SPEED = 0.5;
-/** How many flowers a bloom keeps growing, and how many more for each player in it beyond the first: sharing a bloom costs nobody anything. */
+/** How many flowers a bloom keeps growing, however many players are in it: a bigger crowd calls for a bigger map, not for fuller blooms. */
 export const BLOOM_FLOWERS = 16;
-export const BLOOM_FLOWERS_PER_PLAYER = 5;
-const BLOOM_FLOWERS_MAX = 60;
-/** A bloom that is short of flowers grows one this often; twice as often with two players in it, and so on. */
-export const BLOOM_REGROW_SECONDS = 2.5;
+/** A bloom that is short of flowers grows one this often: fast enough for a few players to share it. */
+export const BLOOM_REGROW_SECONDS = 1.25;
 export const HIDDEN_FLOWER_SHARE = 0.4;
 /** How long a flower that is picked or withered, or trampled, is kept (it shrinks, or lies there flat). */
 const FLOWER_GONE_SECONDS = 1;
@@ -3304,12 +3302,9 @@ export class Sim {
     for (const b of this.blooms) {
       if (time >= b.arrivesAt) this.sendBloom(b);
       if (time < b.growAt) continue;
-      const here = bloomPos(b, time);
-      const visitors = Math.max(1, this.players.filter((p) => !p.ghost && dist(p.pos, here) <= BLOOM_RADIUS).length);
-      const want = Math.min(BLOOM_FLOWERS_MAX, BLOOM_FLOWERS + BLOOM_FLOWERS_PER_PLAYER * (visitors - 1));
-      if ((growing.get(b.id) ?? 0) >= want) continue;
+      if ((growing.get(b.id) ?? 0) >= BLOOM_FLOWERS) continue;
       this.growFlower(b);
-      b.growAt = time + BLOOM_REGROW_SECONDS / visitors;
+      b.growAt = time + BLOOM_REGROW_SECONDS;
     }
   }
 

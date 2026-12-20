@@ -11,7 +11,6 @@ import {
   SWORD_RECOVER,
   BLOOM_COUNT,
   BLOOM_FLOWERS,
-  BLOOM_FLOWERS_PER_PLAYER,
   BLOOM_RADIUS,
   BLOOM_REGROW_SECONDS,
   BLOOM_SPEED,
@@ -82,7 +81,7 @@ describe('blooms', () => {
     expect(sim.growingFlowers().some((f) => !f.hidden)).toBe(true);
   });
 
-  it('whoever picks a flower earns Prestige, and others in the bloom lose nothing', () => {
+  it('whoever picks a flower earns Prestige, also next to each other', () => {
     const { sim, a, b } = setup();
     const [f1, f2] = growingIn(sim, sim.blooms[0]).filter((f) => !f.hidden);
     a.pos = { ...f1.pos };
@@ -129,15 +128,12 @@ describe('blooms', () => {
     expect(sim.flowers.length).toBeLessThan(BLOOM_FLOWERS * BLOOM_COUNT * 1.5);
   });
 
-  it('a bloom with more players in it grows more flowers', () => {
-    const count = (players: number) => {
-      const sim = new Sim(world, 3, { blooms: 1 });
-      const b = sim.blooms[0];
-      for (let i = 0; i < players; i++) sim.addPlayer({ name: `P${i}`, color: 0, skills: build, pos: b.from });
-      run(sim, 30);
-      return growingIn(sim, b).length;
-    };
-    expect(count(4)).toBeGreaterThan(count(1) + BLOOM_FLOWERS_PER_PLAYER * 2);
+  it('a bloom has the same number of flowers however many players are in it', () => {
+    const sim = new Sim(world, 3, { blooms: 1 });
+    const b = sim.blooms[0];
+    for (let i = 0; i < 6; i++) sim.addPlayer({ name: `P${i}`, color: 0, skills: build, pos: b.from });
+    run(sim, 30, () => expect(growingIn(sim, b).length).toBeLessThanOrEqual(BLOOM_FLOWERS));
+    expect(growingIn(sim, b).length).toBeGreaterThan(BLOOM_FLOWERS * 0.7);
   });
 
   it('sprinting over an open flower tramples it', () => {
