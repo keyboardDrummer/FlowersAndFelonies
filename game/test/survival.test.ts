@@ -4,7 +4,7 @@ import { AIDirector } from '../src/sim/ai';
 import { add, v } from '../src/sim/math';
 import { populate } from '../src/sim/roster';
 import {
-  PRESTIGE_PER_KILL,
+  COINS_PER_KILL,
   SURVIVAL_BOUNTY,
   SURVIVAL_GATHER_SECONDS,
   SURVIVAL_PAY,
@@ -135,14 +135,14 @@ describe('survival', () => {
     const { sim, a, b, c } = setup();
     startSurvival(sim, a, b, c);
     wait(sim, SURVIVAL_PAY_INTERVAL * 3 + 0.1);
-    expect(a.prestige).toBe(SURVIVAL_PAY * 3);
-    expect(b.prestige).toBe(SURVIVAL_PAY * 3);
-    expect(c.prestige).toBe(0);
+    expect(a.coins).toBe(SURVIVAL_PAY * 3);
+    expect(b.coins).toBe(SURVIVAL_PAY * 3);
+    expect(c.coins).toBe(0);
     expect(SURVIVAL_SECONDS).toBe(300);
     wait(sim, SURVIVAL_SECONDS);
     expect(a.quest).toBeNull();
     const paid = (SURVIVAL_SECONDS / SURVIVAL_PAY_INTERVAL) * SURVIVAL_PAY;
-    expect(a.prestige).toBe(paid);
+    expect(a.coins).toBe(paid);
     expect(a.coins).toBe(paid);
   });
 
@@ -154,11 +154,11 @@ describe('survival', () => {
     cutDown(sim, c, a);
     expect(a.ghost).toBe(true);
     expect(a.quest).toBeNull();
-    expect(c.prestige).toBe(SURVIVAL_BOUNTY);
+    expect(c.coins).toBe(SURVIVAL_BOUNTY);
     expect(sim.survivalGroup(b).map((q) => q.id)).toEqual([b.id]);
-    const before = b.prestige;
+    const before = b.coins;
     wait(sim, SURVIVAL_PAY_INTERVAL + 0.1);
-    expect(b.prestige).toBe(before + SURVIVAL_PAY);
+    expect(b.coins).toBe(before + SURVIVAL_PAY);
   });
 
   it('a devil gets the bounty on top of the kill', () => {
@@ -166,16 +166,16 @@ describe('survival', () => {
     startSurvival(sim, a, b, c);
     c.quest = { kind: 'devil', until: sim.time + 60, count: 0 };
     cutDown(sim, c, b);
-    expect(c.prestige).toBe(SURVIVAL_BOUNTY + PRESTIGE_PER_KILL);
+    expect(c.coins).toBe(SURVIVAL_BOUNTY + COINS_PER_KILL);
   });
 
   it('killing someone in your own group pays nothing', () => {
     const { sim, a, b, c } = setup();
     startSurvival(sim, a, b, c);
-    const before = a.prestige;
+    const before = a.coins;
     cutDown(sim, a, b);
     expect(b.ghost).toBe(true);
-    expect(a.prestige).toBe(before);
+    expect(a.coins).toBe(before);
   });
 
   it('survivors light up for everyone at the start and now and then', () => {

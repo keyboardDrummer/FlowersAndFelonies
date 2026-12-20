@@ -168,8 +168,8 @@ describe('public games', () => {
     expect(unique(mirror.pigeons.map((p) => p.id))).toBe(true);
     expect(mirror.events.filter((e) => e.seq <= lastSeq && e.t > 45.1).length).toBe(0);
     expect(mirror.players.every((p) => before.has(p.id))).toBe(true);
-    // The AI is still playing: someone earned Prestige after the switch.
-    expect(mirror.players.some((p) => p.prestige > (sim.player(p.id)?.prestige ?? 0))).toBe(true);
+    // The AI is still playing: someone earned coins after the switch.
+    expect(mirror.players.some((p) => p.coins > (sim.player(p.id)?.coins ?? 0))).toBe(true);
   });
 });
 

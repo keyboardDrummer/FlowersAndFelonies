@@ -70,7 +70,7 @@ import {
   HandlingKind,
   HeistGame,
   HeistSpot,
-  PRESTIGE_PER_LOOT,
+  COINS_PER_LOOT,
   STASH_CHECK,
   STASH_RANGE,
   STASH_SIGHT,
@@ -104,7 +104,7 @@ import {
   BUILD_DIST,
   BUILD_SLOPE,
   BuildOrder,
-  PRESTIGE_PER_SHACK,
+  COINS_PER_SHACK,
   SHACK_COST,
   SHACK_GAP,
   SHACK_HEIGHT,
@@ -149,8 +149,8 @@ export const HIDDEN_FLOWER_SHARE = 0.4;
 /** How long a flower that is picked or withered, or trampled, is kept (it shrinks, or lies there flat). */
 const FLOWER_GONE_SECONDS = 1;
 const FLOWER_TRAMPLED_SECONDS = 20;
-/** Prestige for every flower picked, paid to whoever picks it. */
-export const PRESTIGE_PER_FLOWER = 10;
+/** Coins for every flower picked, paid to whoever picks it. */
+export const COINS_PER_FLOWER = 10;
 /** A shoot stops when nobody has been in its area for this long. */
 export const ABANDON_SECONDS = 15;
 export const ARENA_REST_SECONDS = 3;
@@ -161,9 +161,9 @@ export const TOTEM_RANGE = 2.5;
 export const DEVIL_QUEST_SECONDS = 60;
 export const ANGEL_QUEST_SECONDS = 600;
 /** Weapons are bought at shacks and lost on death. A devil's quest pays for every kill while it runs. */
-export const PRESTIGE_PER_KILL = 40;
+export const COINS_PER_KILL = 40;
 /** An angel's quest pays for killing a devil (someone on a devil's quest): fewer to find, and they fight back. */
-export const PRESTIGE_PER_DEVIL = 60;
+export const COINS_PER_DEVIL = 60;
 /** A devil or angel totem returns somewhere else this long after its quest was taken. */
 export const QUEST_TOTEM_RESPAWN = 15;
 /** A revival totem disappears when its last charge is used and appears somewhere else after this long. */
@@ -197,11 +197,10 @@ export const REVIVE_SAFE_SECONDS = 3;
 export const GHOST_SPEED = 1.5;
 /**
  * Shops sell clothes and accessories for coins. Only ghosts can see and use them:
- * dying is when you go shopping. Every Prestige point earned also pays one coin.
+ * dying is when you go shopping. Coins are also your score: buying anything lowers it.
  */
 export const SHOP_COUNT = 4;
 export const SHOP_RANGE = 3.5;
-export const COINS_PER_PRESTIGE = 1;
 
 // ---- revenge --------------------------------------------------------------------
 /**
@@ -222,7 +221,7 @@ export const REVENGE_COMPASS_SECONDS = 8;
  * A survival is entered as a group: someone starts it at a survival totem, and
  * when the gathering countdown runs out everyone alive and without a quest who
  * stands within SURVIVAL_RANGE of the totem is in. For as long as they stay
- * alive the members earn Prestige; everyone else earns a big bounty for killing
+ * alive the members earn coins; everyone else earns a big bounty for killing
  * one. Every so often the survivors light up for all to see, so they can be hunted.
  */
 export const SURVIVAL_SECONDS = 300;
@@ -262,7 +261,7 @@ export const DEVIL_WARN_RANGE = 35;
 /** A duel lasts this long; when it runs out nobody wins. */
 export const DUEL_SECONDS = 600;
 /**
- * Whoever kills the other in a duel takes this much Prestige from them: the loser
+ * Whoever kills the other in a duel takes this many coins from them: the loser
  * loses what the winner gains, so a duel is zero sum. (Coins are not touched.)
  */
 export const DUEL_STAKE = 150;
@@ -298,14 +297,14 @@ export type Cover = 'bush' | 'tree';
 // ---- pickpocketing ------------------------------------------------------------------
 /**
  * Sneak up behind someone who does not see you and hold E for STEAL_SECONDS to take some of
- * their coins and Prestige. You have to stay close, in their blind spot and unseen by them all
+ * their coins. You have to stay close, in their blind spot and unseen by them all
  * that time (who else sees you does not matter), but you may walk along with them. They only
  * notice STEAL_NOTICE_SECONDS later, and are not told who it was.
  */
 export const STEAL_RANGE = 1.9;
 export const STEAL_SECONDS = 2;
 export const STEAL_NOTICE_SECONDS = 2;
-/** Taken of the coins, and of the Prestige: this share, within these bounds, and never more than there is. */
+/** Taken of the coins: this share, within these bounds, and never more than there is. */
 export const STEAL_SHARE = 0.1;
 export const STEAL_MIN = 10;
 export const STEAL_MAX = 50;
@@ -355,8 +354,8 @@ export const SHOOT_SPOTS = 6;
 export const SHOOT_DURATION = 75;
 export const PIGEONS_PER_SHOOT = 18;
 /** A pigeon sitting in a tree is the easy shot; one in flight pays far more. */
-export const PRESTIGE_PER_PIGEON = 10;
-export const PRESTIGE_PER_FLYING_PIGEON = 20;
+export const COINS_PER_PIGEON = 10;
+export const COINS_PER_FLYING_PIGEON = 20;
 /** Pigeons fly this fast (m/s) from tree to tree. */
 export const PIGEON_SPEED = 8;
 export const PIGEON_HIT_RADIUS = 0.6;
@@ -414,9 +413,9 @@ export const BALL_TOUCH_RADIUS = 0.7;
 export const BALL_SERVE_RANGE = 2.4;
 /**
  * Every catch pays the passer and the catcher alike. Consecutive catches multiply it,
- * capped so long rallies by good players do not run away with Prestige.
+ * capped so long rallies by good players do not run away with coins.
  */
-export const PRESTIGE_PER_PASS = 10;
+export const COINS_PER_PASS = 10;
 export const MAX_STREAK_MULTIPLIER = 3;
 /** Balls a post holds. When they are all used up, the post moves somewhere else. */
 export const BALL_RESERVE = 12;
@@ -522,7 +521,7 @@ export const emptyInput = (): PlayerInput => ({
 export interface Quest {
   kind: QuestKind;
   until: number;
-  /** Kills (devil), devils killed (angel) or Prestige earned (survival) so far. */
+  /** Kills (devil), devils killed (angel) or coins earned (survival) so far. */
   count: number;
   /** A survival's group: the same for all its members. */
   group?: string;
@@ -601,11 +600,10 @@ export interface Player {
   /** Picking someone's pocket: whose (player id), since when, and when it succeeds. */
   steal: { victim: number; start: number; end: number } | null;
   /** The last theft from this player: when, what it took, and whether they noticed yet. Forgotten once they can be robbed again. */
-  robbed: { at: number; coins: number; prestige: number; noticed: boolean } | null;
+  robbed: { at: number; coins: number; noticed: boolean } | null;
   /** In a heist: the loot being grabbed, hidden or robbed right now. */
   handling: Handling | null;
-  prestige: number;
-  /** Coins to spend at the shops: one for every Prestige point earned. */
+  /** Coins: the score, and what is spent at the shops and shacks. */
   coins: number;
   /** Clothes, accessories and songs bought, by id (see cosmetics.ts and tracks.ts). */
   owned: string[];
@@ -665,7 +663,7 @@ export interface Ball {
   streak: number;
   /** Where it comes down to catching height, worked out when it was touched. */
   target: Vec2;
-  /** Prestige earned in this rally, per player id. */
+  /** Coins earned in this rally, per player id. */
   earned: Record<number, number>;
 }
 
@@ -761,7 +759,7 @@ export interface ShootGame {
   pigeonIds: number[];
   /** Indices in world.trees of the trees in the shoot area. */
   trees: number[];
-  /** Pigeons hit in this shoot, and the Prestige they paid, per player id. */
+  /** Pigeons hit in this shoot, and the coins they paid, per player id. */
   hits: Record<number, number>;
   earned: Record<number, number>;
   hit: number;
@@ -839,7 +837,7 @@ export interface GameResult {
   picked: number;
   /** Pigeons that flew off, or loot nobody had stashed. */
   trampled: number;
-  /** Prestige earned per player id. */
+  /** Coins earned per player id. */
   earned?: Record<number, number>;
   /** Heist: pieces robbed from others, per player id. */
   robbed?: Record<number, number>;
@@ -956,19 +954,19 @@ export function payIn(zone: Zone) {
   const dangerous = (base: number) => zonePay(zone, 'competitiveDangerous', base);
   const solo = (base: number) => zonePay(zone, 'soloSafe', base);
   return {
-    flower: solo(PRESTIGE_PER_FLOWER),
-    pigeon: solo(PRESTIGE_PER_PIGEON),
-    flyingPigeon: solo(PRESTIGE_PER_FLYING_PIGEON),
-    pass: zonePay(zone, 'cooperativeSafe', PRESTIGE_PER_PASS),
-    loot: zonePay(zone, 'competitiveSafe', PRESTIGE_PER_LOOT),
-    kill: dangerous(PRESTIGE_PER_KILL),
-    devil: dangerous(PRESTIGE_PER_DEVIL),
+    flower: solo(COINS_PER_FLOWER),
+    pigeon: solo(COINS_PER_PIGEON),
+    flyingPigeon: solo(COINS_PER_FLYING_PIGEON),
+    pass: zonePay(zone, 'cooperativeSafe', COINS_PER_PASS),
+    loot: zonePay(zone, 'competitiveSafe', COINS_PER_LOOT),
+    kill: dangerous(COINS_PER_KILL),
+    devil: dangerous(COINS_PER_DEVIL),
     revenge: dangerous(REVENGE_REWARD),
     survival: dangerous(SURVIVAL_PAY),
     bounty: dangerous(SURVIVAL_BOUNTY),
     duel: dangerous(DUEL_STAKE),
     // The same everywhere: it must stay below what a shack costs, or friends could build shacks for each other to wreck.
-    shack: PRESTIGE_PER_SHACK,
+    shack: COINS_PER_SHACK,
   };
 }
 
@@ -1141,7 +1139,6 @@ export class Sim {
       steal: null,
       robbed: null,
       handling: null,
-      prestige: 0,
       coins: wardrobe.coins,
       owned: wardrobe.owned,
       outfit: wardrobe.outfit,
@@ -1380,7 +1377,7 @@ export class Sim {
   buildProblem(p: Player, facing = p.facing): string | null {
     if (p.ghost) return 'ghosts cannot build';
     if (p.ride) return 'get off the bike first';
-    if (p.prestige < SHACK_COST) return `it costs ${SHACK_COST} Prestige`;
+    if (p.coins < SHACK_COST) return `it costs ${SHACK_COST} coins`;
     const w = this.world;
     const c = this.buildSpot(p, facing);
     if (this.shackNear(c, SHACK_GAP)) return 'too close to another shack';
@@ -1422,10 +1419,9 @@ export class Sim {
     return p.action?.kind === 'block' && p.action.end > this.time;
   }
 
-  /** Pays Prestige, and as many coins with it. */
-  award(p: Player, prestige: number) {
-    p.prestige += prestige;
-    p.coins += prestige * COINS_PER_PRESTIGE;
+  /** Pays coins. */
+  award(p: Player, coins: number) {
+    p.coins += coins;
   }
 
   /** The totem a player can use right now, if any. A ghost with a killer to pay back can use a judge totem. */
@@ -1462,7 +1458,7 @@ export class Sim {
   }
 
   /**
-   * Whether p would gain Prestige by killing q: on a devil's quest anyone pays, on an
+   * Whether p would gain coins by killing q: on a devil's quest anyone pays, on an
    * angel's quest a devil does, in a duel or a revenge the foe does, and a survivor
    * pays its bounty to anyone outside its group. Bots only attack when it does.
    */
@@ -1935,7 +1931,7 @@ export class Sim {
     if (p.hideWidth === null) return 'you have to sneak';
     if (this.canSeePlayer(q, p)) return 'they know you are there';
     if (q.robbed) return 'they were stolen from just now';
-    return loot(q.coins) + loot(q.prestige) > 0 ? null : 'they have nothing to steal';
+    return loot(q.coins) > 0 ? null : 'they have nothing to steal';
   }
 
   /** The player whose pockets p is at, if any (one they can steal from first), and what stops them from stealing. */
@@ -1983,13 +1979,10 @@ export class Sim {
     p.steal = null;
     this.robbing.add(p.id);
     const coins = loot(q.coins, times);
-    const prestige = loot(q.prestige, times);
     q.coins -= coins;
-    q.prestige -= prestige;
     p.coins += coins;
-    p.prestige += prestige;
-    q.robbed = { at: this.time, coins, prestige, noticed: false };
-    this.log('steal', `${p.name} stole ${coins} coins and ${prestige} Prestige from ${q.name}`, 'good', [p.id], p.pos);
+    q.robbed = { at: this.time, coins, noticed: false };
+    this.log('steal', `${p.name} stole ${coins} coins from ${q.name}`, 'good', [p.id], p.pos);
     return true;
   }
 
@@ -1999,7 +1992,7 @@ export class Sim {
     if (!r) return;
     if (!r.noticed && this.time >= r.at + STEAL_NOTICE_SECONDS) {
       r.noticed = true;
-      this.log('robbed', `${p.name} was stolen from! −${r.coins} coins, −${r.prestige} Prestige`, 'bad', [p.id], p.pos);
+      this.log('robbed', `${p.name} was stolen from! −${r.coins} coins`, 'bad', [p.id], p.pos);
     }
     if (this.time >= r.at + STEAL_COOLDOWN) p.robbed = null;
   }
@@ -2066,8 +2059,8 @@ export class Sim {
   }
 
   /**
-   * p bought something at the shack they stand at: its builder gets their share as Prestige. (Not as coins too,
-   * and nothing for what they buy themselves: that would turn their own coins into Prestige.)
+   * p bought something at the shack they stand at: its builder gets their share in coins. (Nothing
+   * for what they buy themselves: that would give back part of their own price.)
    */
   private sold(p: Player, price: number, what: string) {
     const shack = this.shackAt(p)!;
@@ -2076,7 +2069,7 @@ export class Sim {
     if (owner) {
       share = shackEarned(shack.sales + price) - shackEarned(shack.sales);
       shack.sales += price;
-      owner.prestige += share;
+      owner.coins += share;
     }
     this.log('arm', `${p.name} bought ${what}${owner && share ? ` (+${share} for ${owner.name})` : ''}`, 'info', owner && share ? [p.id, owner.id] : [p.id], p.pos);
   }
@@ -2086,7 +2079,7 @@ export class Sim {
   /** Builds a shack in front of p, if they can pay for it and the ground there is clear. */
   private build(p: Player, order: BuildOrder, facing = p.facing) {
     if (this.buildProblem(p, facing)) return;
-    p.prestige -= SHACK_COST;
+    p.coins -= SHACK_COST;
     const s = this.placeShack(order.kind, this.buildSpot(p, facing), order.turn, p);
     this.log('build', `${p.name} built ${shackSpec(s.kind).article} (−${SHACK_COST})`, 'good', [p.id], s.pos);
   }
@@ -3056,7 +3049,7 @@ export class Sim {
         p.readyAt = this.time + 0.3;
       }
     }
-    this.log('duel', `${a.name} and ${b.name} meet in a duel: ${this.pay.duel} Prestige at stake`, 'bad', [a.id, b.id]);
+    this.log('duel', `${a.name} and ${b.name} meet in a duel: ${this.pay.duel} coins at stake`, 'bad', [a.id, b.id]);
   }
 
   /** A player's duel opponent, if they are in a duel and the opponent is still in it too. */
@@ -3102,8 +3095,8 @@ export class Sim {
     for (const p of [a, b]) this.endDuelFor(p);
     if (winner) {
       const loser = winner === a ? b : a;
-      winner.prestige += this.pay.duel;
-      loser.prestige -= this.pay.duel;
+      winner.coins += this.pay.duel;
+      loser.coins -= this.pay.duel;
       this.log('duelEnd', `${winner.name} won the duel against ${loser.name} (+${this.pay.duel}, ${loser.name} −${this.pay.duel})`, 'good', [winner.id, loser.id], loser.pos);
     } else {
       this.log('duelEnd', `The duel between ${a.name} and ${b.name} is over, ${why}: nobody wins`, 'info', [a.id, b.id]);
@@ -3245,10 +3238,10 @@ export class Sim {
     const mult = ballMultiplier(b.streak);
     const pts = this.pay.pass * mult;
     b.streak++;
-    p.prestige += pts;
+    p.coins += pts;
     b.earned[p.id] = (b.earned[p.id] ?? 0) + pts;
     if (passer) {
-      passer.prestige += pts;
+      passer.coins += pts;
       b.earned[passer.id] = (b.earned[passer.id] ?? 0) + pts;
     }
     const x = mult > 1 ? ` ×${mult}` : '';

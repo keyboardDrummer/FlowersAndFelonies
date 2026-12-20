@@ -1662,7 +1662,7 @@ export class WorldView {
       for (const e of pv.eyes) e.scale.y = closed ? 0.15 : 1.2;
       const html =
         `<span class="dot" style="background:${hex(p.color)}"></span>${escapeHtml(p.name)}` +
-        ` <span class="prestige">★ ${p.prestige + (p === me && p.robbed && !p.robbed.noticed ? p.robbed.prestige : 0)}</span>`;
+        ` <span class="coins">◉ ${p.coins + (p === me && p.robbed && !p.robbed.noticed ? p.robbed.coins : 0)}</span>`;
       if (pv.labelHtml !== html) pv.label.innerHTML = pv.labelHtml = html;
       // The same bar shows a ritual under way, in red: everyone can see who stands still for one.
       const ritual = !!p.ritual;

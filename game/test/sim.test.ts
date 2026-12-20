@@ -15,14 +15,14 @@ import {
   BLOOM_SPEED,
   Bloom,
   bloomPos,
-  PRESTIGE_PER_DEVIL,
-  PRESTIGE_PER_KILL,
+  COINS_PER_DEVIL,
+  COINS_PER_KILL,
   DEVIL_QUEST_SECONDS,
   SWORD_WINDUP,
   Player,
   Totem,
   PICK_TIME,
-  PRESTIGE_PER_FLOWER,
+  COINS_PER_FLOWER,
   Sim,
   emptyInput,
   BALL_FIELDS,
@@ -36,7 +36,7 @@ import {
   BALL_SCATTER_DIST,
   BallField,
   MAX_STREAK_MULTIPLIER,
-  PRESTIGE_PER_PASS,
+  COINS_PER_PASS,
   ballMultiplier,
   BALL_CATCH_HEIGHT,
 } from '../src/sim/sim';
@@ -81,7 +81,7 @@ describe('blooms', () => {
     expect(sim.growingFlowers().some((f) => !f.hidden)).toBe(true);
   });
 
-  it('whoever picks a flower earns Prestige, also next to each other', () => {
+  it('whoever picks a flower earns coins, also next to each other', () => {
     const { sim, a, b } = setup();
     const [f1, f2] = growingIn(sim, sim.blooms[0]).filter((f) => !f.hidden);
     a.pos = { ...f1.pos };
@@ -91,7 +91,7 @@ describe('blooms', () => {
     run(sim, PICK_TIME + 0.1);
     expect([f1.state, f2.state]).toEqual(['picked', 'picked']);
     expect([f1.by, f2.by]).toEqual([a.id, b.id]);
-    expect([a.prestige, b.prestige]).toEqual([PRESTIGE_PER_FLOWER, PRESTIGE_PER_FLOWER]);
+    expect([a.coins, b.coins]).toEqual([COINS_PER_FLOWER, COINS_PER_FLOWER]);
   });
 
   it('a picked flower is replaced at once, inside the bloom', () => {
@@ -290,7 +290,7 @@ describe('totems, quests and combat', () => {
     expect(b.ghost).toBe(false);
     run(sim, SWORD_WINDUP + 0.05);
     expect(b.ghost).toBe(true);
-    expect(a.prestige).toBe(PRESTIGE_PER_KILL);
+    expect(a.coins).toBe(COINS_PER_KILL);
     expect(a.quest?.count).toBe(1);
     // Ghosts cannot pick flowers or be hit again.
     expect(sim.canBeHit(b)).toBe(false);
@@ -308,7 +308,7 @@ describe('totems, quests and combat', () => {
     run(sim, SWORD_WINDUP + 0.05);
     expect(b.ghost).toBe(true);
     expect(b.item).toBeNull();
-    expect(a.prestige).toBe(0);
+    expect(a.coins).toBe(0);
   });
 
   it('an angel is paid for killing a devil, and only a devil', () => {
@@ -319,7 +319,7 @@ describe('totems, quests and combat', () => {
     a.input = emptyInput();
     run(sim, SWORD_WINDUP + 0.05);
     expect(b.ghost).toBe(true);
-    expect(a.prestige).toBe(0); // b was no devil
+    expect(a.coins).toBe(0); // b was no devil
 
     const d = duel(9);
     giveQuest(d.sim, d.a, 'angel', 'sword');
@@ -329,7 +329,7 @@ describe('totems, quests and combat', () => {
     d.a.input = emptyInput();
     run(d.sim, SWORD_WINDUP + 0.05);
     expect(d.b.ghost).toBe(true);
-    expect(d.a.prestige).toBe(PRESTIGE_PER_DEVIL);
+    expect(d.a.coins).toBe(COINS_PER_DEVIL);
     expect(d.a.quest?.count).toBe(1);
   });
 
@@ -586,7 +586,7 @@ describe('AI players', () => {
           longestGhost = Math.max(longestGhost, g);
         }
       });
-      // Bots always head somewhere to earn Prestige. (A devil with a crossbow stands still for 3.4 s to reload.)
+      // Bots always head somewhere to earn coins. (A devil with a crossbow stands still for 3.4 s to reload.)
       expect(longestIdle).toBeLessThan(4);
       const bots = sim.players.filter((p) => !p.isHuman);
       total.quest += seen.quest ?? 0;
@@ -677,11 +677,11 @@ describe('keep-up', () => {
     expect(sim.events.at(-1)?.type).toBe('drop');
   });
 
-  it('jumping into a fresh ball serves it a pass away where you face, for no Prestige yet', () => {
+  it('jumping into a fresh ball serves it a pass away where you face, for no coins yet', () => {
     const { sim, f, a } = field();
     const from = { ...f.arena.center };
     const ball = serve(sim, f, a);
-    expect(a.prestige).toBe(0);
+    expect(a.coins).toBe(0);
     expect(ball.streak).toBe(0);
     // About a pass away, scattered a little in distance and direction (heading 0 points along +z).
     const d = dist(ball.target, a.pos);
@@ -706,12 +706,12 @@ describe('keep-up', () => {
       const back = Math.atan2(-ball.vel.x, -ball.vel.z);
       jumpInto(sim, f, ball, catcher, back);
       expect(f.balls).toContain(ball);
-      paid.push(a.prestige + b.prestige - before);
-      before = a.prestige + b.prestige;
+      paid.push(a.coins + b.coins - before);
+      before = a.coins + b.coins;
     }
     // Both get the same each catch, so the pair earns twice the pass value.
-    expect(paid).toEqual([1, 2, 3, 3, 3].map((m) => 2 * m * PRESTIGE_PER_PASS));
-    expect(a.prestige).toBe(b.prestige);
+    expect(paid).toEqual([1, 2, 3, 3, 3].map((m) => 2 * m * COINS_PER_PASS));
+    expect(a.coins).toBe(b.coins);
     expect(ballMultiplier(10)).toBe(MAX_STREAK_MULTIPLIER);
   });
 
@@ -770,8 +770,8 @@ describe('keep-up', () => {
     jumpInto(sim, f, ball, b, Math.PI);
     jumpInto(sim, f, ball, c, 0); // C was never in the rally, and still keeps it going
     expect(ball.streak).toBe(2);
-    expect(c.prestige).toBe(2 * PRESTIGE_PER_PASS);
-    expect(b.prestige).toBe(PRESTIGE_PER_PASS + 2 * PRESTIGE_PER_PASS);
+    expect(c.coins).toBe(2 * COINS_PER_PASS);
+    expect(b.coins).toBe(COINS_PER_PASS + 2 * COINS_PER_PASS);
   });
 
   it('bots serve on their own: an idle human, even at the post, does not hold them up', () => {

@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { AIDirector } from '../src/sim/ai';
 import { populate, worldOptionsFor } from '../src/sim/roster';
-import { DUEL_STAKE, PRESTIGE_PER_FLOWER, PRESTIGE_PER_KILL, PRESTIGE_PER_PASS, PRESTIGE_PER_PIGEON, Sim, emptyInput } from '../src/sim/sim';
-import { SHACK_COST, PRESTIGE_PER_SHACK } from '../src/sim/shacks';
-import { PRESTIGE_PER_LOOT } from '../src/sim/heist';
+import { DUEL_STAKE, COINS_PER_FLOWER, COINS_PER_KILL, COINS_PER_PASS, COINS_PER_PIGEON, Sim, emptyInput } from '../src/sim/sim';
+import { SHACK_COST, COINS_PER_SHACK } from '../src/sim/shacks';
+import { COINS_PER_LOOT } from '../src/sim/heist';
 import { World } from '../src/sim/world';
 import { PLAIN, ZONES, zoneOf } from '../src/sim/zones';
 
@@ -38,27 +38,27 @@ describe('zones', () => {
 
   it('pay follows the designer guide: the first zone with a type of game pays ×1, more danger pays more', () => {
     const [start, average, war] = ZONES.map((z) => game(z.id).pay);
-    expect([start.flower, average.flower, war.flower]).toEqual([1, 1.5, 4].map((m) => m * PRESTIGE_PER_FLOWER));
-    expect([start.pigeon, average.pigeon, war.pigeon]).toEqual([1, 1.5, 4].map((m) => m * PRESTIGE_PER_PIGEON));
-    expect([start.pass, average.pass, war.pass]).toEqual([1, 1.5, 3.5].map((m) => m * PRESTIGE_PER_PASS));
-    expect([start.loot, average.loot, war.loot]).toEqual([1, 1.5, 3.5].map((m) => m * PRESTIGE_PER_LOOT));
-    expect([average.kill, war.kill]).toEqual([PRESTIGE_PER_KILL, 2 * PRESTIGE_PER_KILL]);
+    expect([start.flower, average.flower, war.flower]).toEqual([1, 1.5, 4].map((m) => m * COINS_PER_FLOWER));
+    expect([start.pigeon, average.pigeon, war.pigeon]).toEqual([1, 1.5, 4].map((m) => m * COINS_PER_PIGEON));
+    expect([start.pass, average.pass, war.pass]).toEqual([1, 1.5, 3.5].map((m) => m * COINS_PER_PASS));
+    expect([start.loot, average.loot, war.loot]).toEqual([1, 1.5, 3.5].map((m) => m * COINS_PER_LOOT));
+    expect([average.kill, war.kill]).toEqual([COINS_PER_KILL, 2 * COINS_PER_KILL]);
     expect(war.duel).toBe(2 * DUEL_STAKE);
-    expect(new Sim(new World(7)).pay.flower).toBe(PRESTIGE_PER_FLOWER);
+    expect(new Sim(new World(7)).pay.flower).toBe(COINS_PER_FLOWER);
     expect(zoneOf('nonsense')).toBe(PLAIN);
   });
 
   it('a neutral shack of a kind stands until a player builds one, and comes back when that is gone', () => {
     const sim = game('warzone');
     const p = sim.addPlayer({ name: 'A', color: 0, skills, isHuman: true });
-    p.prestige = SHACK_COST;
+    p.coins = SHACK_COST;
     p.facing = 0;
     do p.pos = sim.findTotemSpot();
     while (sim.buildProblem(p));
     p.input = { ...emptyInput(), build: { kind: 'melee', turn: 0 }, aim: 0, face: 0 };
     sim.step(1 / 60);
     p.input = emptyInput();
-    expect(p.prestige).toBe(0);
+    expect(p.coins).toBe(0);
     const owners = (kind: string) => sim.shacks.filter((s) => s.kind === kind).map((s) => s.owner);
     expect([owners('melee'), owners('ranged'), owners('boots')]).toEqual([[p.id], [-1], [-1]]);
     sim.shacks.splice(sim.shacks.findIndex((s) => s.owner === p.id), 1);
@@ -67,8 +67,8 @@ describe('zones', () => {
   });
 
   it('wrecking a shack never pays more than building one costs', () => {
-    for (const z of ZONES) expect(game(z.id).pay.shack).toBe(PRESTIGE_PER_SHACK);
-    expect(PRESTIGE_PER_SHACK).toBeLessThan(SHACK_COST);
+    for (const z of ZONES) expect(game(z.id).pay.shack).toBe(COINS_PER_SHACK);
+    expect(COINS_PER_SHACK).toBeLessThan(SHACK_COST);
   });
 
   it('the start zone has no dangerous quests, but forbids no duels: a bot answers a human who calls', () => {
@@ -92,13 +92,13 @@ describe('zones', () => {
       const thief = sim.addPlayer({ name: 'T', color: 0, skills, isHuman: true });
       const victim = sim.addPlayer({ name: 'V', color: 0, skills, isHuman: true, pos: { x: thief.pos.x, z: thief.pos.z + 1.2 } });
       thief.facing = victim.facing = 0;
-      victim.prestige = 300;
+      victim.coins = 300;
       for (let i = 0; i < 270; i++) {
         // Out of the victim's mind first, then the theft.
         thief.input = { ...emptyInput(), interact: i > 120, sneak: true };
         sim.step(1 / 60);
       }
-      return thief.prestige;
+      return thief.coins;
     });
     expect(taken).toEqual([30, 30, 60]);
   });
@@ -113,7 +113,7 @@ describe('zones', () => {
     a.input = emptyInput();
     step(sim, 1);
     expect(b.ghost).toBe(true);
-    expect(a.prestige).toBe(0);
+    expect(a.coins).toBe(0);
   });
 
   it('bots live by their zone: nobody dies at the start, many do in the warzone', () => {

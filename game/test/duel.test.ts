@@ -16,7 +16,7 @@ import {
   DUEL_SECONDS,
   DUEL_STAKE,
   CATAPULT_LEASH,
-  PRESTIGE_PER_KILL,
+  COINS_PER_KILL,
   Player,
   Sim,
   SWORD_WINDUP,
@@ -150,18 +150,16 @@ describe('duels', () => {
     expect(a.duel!.until - sim.time).toBeCloseTo(DUEL_SECONDS, 0);
   });
 
-  it('whoever kills the other takes the stake from them: zero sum, coins untouched', () => {
+  it('whoever kills the other takes the stake from them: zero sum', () => {
     const { sim, a, b } = setup();
-    a.prestige = 500;
-    b.prestige = 500;
-    const coins = [a.coins, b.coins];
+    a.coins = 500;
+    b.coins = 500;
     callDuel(sim, a);
     callDuel(sim, b);
     cutDown(sim, a, b);
     expect(b.ghost).toBe(true);
-    expect(a.prestige).toBe(500 + DUEL_STAKE);
-    expect(b.prestige).toBe(500 - DUEL_STAKE);
-    expect([a.coins, b.coins]).toEqual(coins);
+    expect(a.coins).toBe(500 + DUEL_STAKE);
+    expect(b.coins).toBe(500 - DUEL_STAKE);
     expect(a.duel).toBeNull();
     expect(a.item).toBe(a.carried); // back to what they carried before
   });
@@ -176,8 +174,8 @@ describe('duels', () => {
     expect(b.ghost).toBe(true);
     expect(a.duel).toBeNull();
     expect(a.item).toBe(a.carried);
-    expect(a.prestige).toBe(0);
-    expect(b.prestige).toBe(0);
+    expect(a.coins).toBe(0);
+    expect(b.coins).toBe(0);
   });
 
   it('you duel with the weapon you carry, and still hold it afterwards; empty-handed, you are lent a sword', () => {
@@ -230,8 +228,8 @@ describe('duels', () => {
     wait(sim, DUEL_SECONDS + 1);
     expect(a.duel).toBeNull();
     expect(b.duel).toBeNull();
-    expect(a.prestige).toBe(0);
-    expect(b.prestige).toBe(0);
+    expect(a.coins).toBe(0);
+    expect(b.coins).toBe(0);
   });
 
   it('the compass ritual points to the opponent, very briefly', () => {
@@ -292,8 +290,8 @@ describe('duels', () => {
 describe('a duel runs in the background', () => {
   it('you can take a devil quest during a duel, and a kill of the opponent pays both', () => {
     const { sim, a, b } = setup();
-    a.prestige = 500;
-    b.prestige = 500;
+    a.coins = 500;
+    b.coins = 500;
     callDuel(sim, a);
     callDuel(sim, b);
     const t = sim.totems.find((x) => x.kind === 'devil' && x.readyAt <= sim.time)!;
@@ -305,7 +303,7 @@ describe('a duel runs in the background', () => {
     expect(a.item).toBe('sword'); // the duel's sword stays in hand
     cutDown(sim, a, b);
     expect(b.ghost).toBe(true);
-    expect(a.prestige).toBe(500 + DUEL_STAKE + PRESTIGE_PER_KILL);
+    expect(a.coins).toBe(500 + DUEL_STAKE + COINS_PER_KILL);
     expect(a.quest?.count).toBe(1);
     expect(a.duel).toBeNull();
   });

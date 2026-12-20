@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { AIDirector } from '../src/sim/ai';
 import { COSMETICS, PRICE_BASE, cosmetic, price, sanitizeWardrobe } from '../src/sim/cosmetics';
 import { populate } from '../src/sim/roster';
-import { PRESTIGE_PER_FLOWER, SHOP_COUNT, Sim, emptyInput } from '../src/sim/sim';
+import { COINS_PER_FLOWER, SHOP_COUNT, Sim, emptyInput } from '../src/sim/sim';
 import { World } from '../src/sim/world';
 import { Guest, makeSnapshot } from '../src/net';
 
@@ -29,12 +29,11 @@ describe('cosmetics shop', () => {
     for (const s of sim.shops) expect(world.blocked(s.pos)).toBe(false);
   });
 
-  it('earning Prestige pays as many coins', () => {
+  it('earning pays coins', () => {
     const sim = new Sim(world, 3);
     const p = sim.addPlayer({ name: 'A', color: 0, skills: build });
-    sim.award(p, PRESTIGE_PER_FLOWER);
-    expect(p.prestige).toBe(PRESTIGE_PER_FLOWER);
-    expect(p.coins).toBe(PRESTIGE_PER_FLOWER);
+    sim.award(p, COINS_PER_FLOWER);
+    expect(p.coins).toBe(COINS_PER_FLOWER);
   });
 
   it('prices grow exponentially with the tier and with what you own', () => {

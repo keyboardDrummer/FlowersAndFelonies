@@ -6,7 +6,7 @@ import { BIKE_OFF_SECONDS, BIKE_ON_SECONDS, BIKE_PRICE, BIKE_SECONDS, BIKE_TOP }
 import { QUIET_COST, QUIET_REGEN, RUNNER_REGEN, SKATE_RAMP, SKATE_START, SKATE_TOP, WINDED_SPEED, bootSpec } from './sim/boots';
 import { PRICE_BASE, PRICE_OWNED_GROWTH, PRICE_TIER_GROWTH } from './sim/cosmetics';
 import { BASH_DELAY, BLOCK_COOLDOWN, BLOCK_TIME, DROPPED_SECONDS, SHIELD_SPEED, WEAPONS, WEAPON_SURVIVAL } from './sim/weapons';
-import { PRESTIGE_PER_SHACK, SHACKS, SHACK_COST, SHACK_HP, SHACK_SHARE, shackFor } from './sim/shacks';
+import { COINS_PER_SHACK, SHACKS, SHACK_COST, SHACK_HP, SHACK_SHARE, shackFor } from './sim/shacks';
 import {
   ABANDON_SECONDS,
   BALL_DISPENSE_DELAY,
@@ -14,7 +14,6 @@ import {
   BALL_RESERVE,
   BOW_DRAW,
   CATAPULT_DRAW,
-  COINS_PER_PRESTIGE,
   FLOWER_GUIDE_SECONDS,
   FLOWER_RITUAL_SECONDS,
   COMPASS_RITUAL_SECONDS,
@@ -40,12 +39,12 @@ import {
   PICK_TIME,
   PIGEONS_PER_SHOOT,
   PIGEON_FLEE_CHANCE,
-  PRESTIGE_PER_DEVIL,
-  PRESTIGE_PER_FLOWER,
-  PRESTIGE_PER_FLYING_PIGEON,
-  PRESTIGE_PER_KILL,
-  PRESTIGE_PER_PASS,
-  PRESTIGE_PER_PIGEON,
+  COINS_PER_DEVIL,
+  COINS_PER_FLOWER,
+  COINS_PER_FLYING_PIGEON,
+  COINS_PER_KILL,
+  COINS_PER_PASS,
+  COINS_PER_PIGEON,
   ANGEL_QUEST_SECONDS,
   DEVIL_QUEST_SECONDS,
   QUEST_TOTEM_RESPAWN,
@@ -94,7 +93,7 @@ import {
   totemSightRange,
 } from './sim/skills';
 
-import { BAG_SIZE, HANDLING_TIME, HEIST_DURATION, HEIST_LOOT, HIDE_MIN_DIST, PRESTIGE_PER_LOOT, STASH_CHECK, STASH_SIGHT } from './sim/heist';
+import { BAG_SIZE, HANDLING_TIME, HEIST_DURATION, HEIST_LOOT, HIDE_MIN_DIST, COINS_PER_LOOT, STASH_CHECK, STASH_SIGHT } from './sim/heist';
 import { releaseNotesHtml } from './version';
 import { GameType, ZONES } from './sim/zones';
 import { BLIND_SPOT_ANGLE } from './sim/constants';
@@ -202,9 +201,9 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
       <p>World of Players is one big landscape full of small games that everyone plays at the same time. You walk from
       game to game: <b>flower hunts</b>, <b>pigeon shoots</b>, <b>heists</b> and <b>keep-up fields</b>, plus <b>totems</b> that hand out
       quests to fight or to stop fights. AI players play by the same rules as you and fill the free places.
-      They only attack when a kill pays them Prestige: on a devil's or angel's quest, in a duel or a revenge, or for a survivor's bounty.</p>
-      <p>There are no teams: everyone plays for themselves. Your goal is to earn <b>Prestige</b> (★). It shows on your
-      name tag and on the leaderboard, and every point also pays a <b>coin</b> to spend in the shops.</p>
+      They only attack when a kill pays them coins: on a devil's or angel's quest, in a duel or a revenge, or for a survivor's bounty.</p>
+      <p>There are no teams: everyone plays for themselves. Your goal is to earn <b>coins</b> (◉). They are your score: they show on your
+      name tag and on the leaderboard, and whatever you buy comes off them.</p>
       <h4>Public or private</h4>
       <ul>
         <li><b>Public game</b>: everyone who picks it plays together, with AI players filling the places humans do not take.</li>
@@ -222,7 +221,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
       <h4>Reading the screen</h4>
       <ul>
         <li><b>Top middle</b>: what you are doing, the time left, and where to go next.</li>
-        <li><b>Top right</b>: the Prestige leaderboard.</li>
+        <li><b>Top right</b>: the leaderboard, by coins.</li>
         <li><b>Bottom left</b>: your stamina and Sixth sense bars, and your coins.</li>
         <li><b>Bottom right</b>: the minimap, north up. Hold <kbd>Tab</kbd> for the whole map.</li>
       </ul>
@@ -252,7 +251,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
             `<tr><td>${label} <small>(${games})</small></td>${ZONES.map((z) => `<td>×${z.multiplier[type]}</td>`).join('')}</tr>`,
         ).join('')}
       </table>
-      <p>This manual gives the pay at ×1. Bringing down a shack pays the same everywhere. The start zone has no devil, angel or survival totems. It is a smaller map (260 × 260 m instead of 320 × 320 m), with three blooms, two pigeon shoots, four keep-up fields and three heists.</p>
+      <p>This manual gives the pay at ×1. Bringing down a shack pays the same everywhere. The start zone has no devil, angel or survival totems. It is a smaller map (260 × 260 m instead of 320 × 320 m), with three blooms, three pigeon shoots, three keep-up fields and two heists.</p>
       <h4>No zone is a safe zone</h4>
       <p>Anyone can attack anyone, in every zone. What differs is whether it is worth it, and how well you can see it coming.</p>
       <ul>
@@ -395,7 +394,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>Walk at least ${HIDE_MIN_DIST} m away and hold <kbd>E</kbd> for ${r1(HANDLING_TIME.hide)} s to <b>hide your loot</b>: that is your stash, the only one
         you have. Bring more loot there, or take it all back (hold <kbd>E</kbd> with an empty bag) to hide it somewhere else.</li>
         <li>Find the stashes of others and hold <kbd>E</kbd> to <b>rob</b> them, a piece every ${r1(HANDLING_TIME.rob)} s.</li>
-        <li>After <b>${HEIST_DURATION} s</b>, every piece in your stash pays ${PRESTIGE_PER_LOOT}. Loot you still carry pays nothing.</li>
+        <li>After <b>${HEIST_DURATION} s</b>, every piece in your stash pays ${COINS_PER_LOOT}. Loot you still carry pays nothing.</li>
       </ol>
       <ul>
         <li>A stash in the open is noticed from ${r1(STASH_SIGHT.open)} m, by a tree from ${r1(STASH_SIGHT.tree)} m, in a bush only from ${r1(STASH_SIGHT.bush)} m (a bit more with a high Sight).</li>
@@ -425,7 +424,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
     title: 'Quests & fights',
     html: () => `
       <p>Nobody starts with a weapon: buy one with coins at a <b>shack</b> that a player built (see <i>Shacks</i>), and you lose it when you die.
-      Your first coins come from Prestige, for instance by picking flowers.
+      Your first coins come from playing, for instance by picking flowers.
       <kbd>F</kbd> or click attacks where you look. Anyone can kill anyone, but a kill only pays during a quest that rewards it.</p>
       <ul>
         <li><b>Sword</b>: the first swing is raised for ${r1(SWORD_WINDUP)} s before it strikes, so others see it coming. Press again
@@ -438,11 +437,11 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
       Totems are not on your map until you have found one: you notice it when you get close enough (see <i>Sight</i>),
       or use the totem finding spell (<kbd>T</kbd>).</p>
       <h4>${dot('devil')}Devil quest: hunt players</h4>
-      <p>Hold <kbd>E</kbd> at a red devil totem: every kill pays <b>+${PRESTIGE_PER_KILL}</b> while the quest runs. Devils wear big red horns and a pointed tail, their eyes glow red and their name tag has a red rim.
+      <p>Hold <kbd>E</kbd> at a red devil totem: every kill pays <b>+${COINS_PER_KILL}</b> while the quest runs. Devils wear big red horns and a pointed tail, their eyes glow red and their name tag has a red rim.
         You need a weapon for that: a shield does not kill.
         Lose your weapon to a shield and you are a devil no more: the quest ends at once.</p>
       <h4>${dot('angel')}Angel quest: hunt the devils</h4>
-      <p>Hold <kbd>E</kbd> at a gold angel totem: every devil you kill, or disarm with a shield, pays <b>+${PRESTIGE_PER_DEVIL}</b> while the quest runs. Angels wear a golden halo and white wings, and their name tag has a gold rim.
+      <p>Hold <kbd>E</kbd> at a gold angel totem: every devil you kill, or disarm with a shield, pays <b>+${COINS_PER_DEVIL}</b> while the quest runs. Angels wear a golden halo and white wings, and their name tag has a gold rim.
         Any weapon will do, and so will a shield.</p>
       <p>No devil in sight? The <b>devil finding ritual</b> (<kbd>B</kbd>, then its number, ${SENSE_COST.devil} Sixth sense): keep still for
         ${DEVIL_RITUAL_SECONDS} s, and a compass points to the nearest devil for ${DEVIL_COMPASS_SECONDS} s. Anyone can perform it, on a quest or not.
@@ -470,8 +469,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>A duel runs in the background. Call for one during a quest, and during a duel take a devil's or angel's quest, join a
         survival, hunt flowers or borrow a catapult at a pigeon shoot: your weapon (or the lent sword) comes back when the catapult goes back.</li>
         <li><b>Friends only</b> (<kbd>B</kbd>, then <kbd>2</kbd>): you are only matched with one of your friends who looks for a duel too.</li>
-        <li>Whoever kills the other takes <b>${DUEL_STAKE} Prestige</b> from them: the winner gains what the loser loses. Coins are
-        not touched.</li>
+        <li>Whoever kills the other takes <b>${DUEL_STAKE} coins</b> from them: the winner gains what the loser loses.</li>
         <li>At the start you get a glimpse of where your opponent is. After that, the <b>compass ritual</b> (<kbd>B</kbd>, then <kbd>1</kbd>, ${SENSE_COST.compass}):
         keep still for ${COMPASS_RITUAL_SECONDS} s, and a compass points to them for only ${DUEL_COMPASS_SECONDS} s.</li>
         <li>Nobody pays when time runs out, or when someone else kills one of you: the duel is over for both.</li>
@@ -495,7 +493,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
       <h4>${dot('revive')}Ghosts and revival</h4>
       <ul>
         <li>Anyone hit by a blade or an arrow becomes a <b>ghost</b> where they fell, and loses their quest. You keep
-        your Prestige and coins, but lose your weapon (it may drop for others to take, see <i>Shacks</i>): you come back empty-handed.</li>
+        your coins, but lose your weapon (it may drop for others to take, see <i>Shacks</i>): you come back empty-handed.</li>
         <li>Ghosts float fast and drift through the living, but cannot pick, play, fight or take quests.</li>
         <li>Find a cyan revival totem (<kbd>Q</kbd> senses the way) and hold <kbd>E</kbd> to come back. Only ghosts see them. Each one moves elsewhere after use.</li>
         <li>Or, if someone killed you, take revenge at a judge totem, which only ghosts see (see <i>Revenge</i>).</li>
@@ -543,8 +541,8 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
       </ul>
       <h4>Picking pockets</h4>
       <ul>
-        <li>Sneak up right behind someone who does not see you, and <b>hold <kbd>E</kbd></b> for ${STEAL_SECONDS} s. You take ${pct(STEAL_SHARE)} of their coins
-        and ${pct(STEAL_SHARE)} of their Prestige: at least ${STEAL_MIN} and at most ${STEAL_MAX} of each, if they have it.</li>
+        <li>Sneak up right behind someone who does not see you, and <b>hold <kbd>E</kbd></b> for ${STEAL_SECONDS} s. You take ${pct(STEAL_SHARE)} of their coins:
+        at least ${STEAL_MIN} and at most ${STEAL_MAX}, if they have it.</li>
         <li>You may move along with them. It fails if they turn around or spot you, if you let go, or if they get away from you.
         Someone who walks is faster than a sneaker, unless you wear <b>quiet boots</b> (see <i>Skills</i>).</li>
         <li>They notice ${STEAL_NOTICE_SECONDS} s later: that they were stolen from, not by whom. Be gone by then.</li>
@@ -566,16 +564,16 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
       </ul>
       <h4>Building one</h4>
       <ul>
-        <li>Press <kbd>Z</kbd> and choose. It costs <b>${SHACK_COST} Prestige</b> (your score, not your coins).</li>
+        <li>Press <kbd>Z</kbd> and choose. It costs <b>${SHACK_COST} coins</b>.</li>
         <li>A see-through shack shows where it will stand: green when it can, red when it cannot. Turn it with the mouse wheel or
         <kbd>Z</kbd>, then place it with <kbd>F</kbd> or a click. The arrow points out of its front.</li>
-        <li>You get <b>${pct(SHACK_SHARE)}</b> of every sale to someone else as Prestige, wherever you are, also as a ghost. It adds up: every ${Math.round(1 / SHACK_SHARE)} coins spent there are a point.</li>
+        <li>You get <b>${pct(SHACK_SHARE)}</b> of every sale to someone else, wherever you are, also as a ghost. It adds up: every ${Math.round(1 / SHACK_SHARE)} coins spent there pay you one.</li>
       </ul>
       <h4>Bringing one down</h4>
       <ul>
         <li>A shack takes <b>${SHACK_HP} hits</b>, from any blade or arrow. After the first, planks are missing and it leans; after the second
         it smokes and is about to fall. It does not mend.</li>
-        <li>During a <b>devil's quest</b>, bringing one down pays <b>+${PRESTIGE_PER_SHACK}</b>. Otherwise it pays nothing.</li>
+        <li>During a <b>devil's quest</b>, bringing one down pays <b>+${COINS_PER_SHACK}</b>. Otherwise it pays nothing.</li>
         <li>You cannot harm your own. Its builder is told when someone damages it.</li>
       </ul>
       <h4>Buying</h4>
@@ -616,7 +614,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
     id: 'shops',
     title: 'Shops',
     html: () => `
-      <p>Every Prestige point you earn also pays ${COINS_PER_PRESTIGE === 1 ? 'one coin' : `${COINS_PER_PRESTIGE} coins`}. Prestige is your score; coins are what you spend.</p>
+      <p>Coins are your score and also what you spend: everything you buy lowers your score.</p>
       <ul>
         <li>Shops are violet market stalls that <b>only ghosts</b> can see, on the map too. Dying is when you go shopping.</li>
         <li>Walk up to one and press <kbd>E</kbd> to open it; <kbd>E</kbd> or <kbd>Esc</kbd> closes it, and so does walking away. At a
@@ -636,23 +634,23 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
     id: 'scoring',
     title: 'Scoring',
     html: () => `
-      <p>These are the amounts at ×1: your zone multiplies them (see <i>Zones</i>). Everything that earns Prestige, and as many coins (except duels, keep-up and your shacks' sales: those pay Prestige only).</p>
+      <p>These are the amounts at ×1: your zone multiplies them (see <i>Zones</i>). Everything pays coins.</p>
       <table class="score">
         <tr><th>Flower hunt</th><th></th></tr>
-        <tr><td>Pick a flower</td><td class="pts">+${PRESTIGE_PER_FLOWER}</td></tr>
+        <tr><td>Pick a flower</td><td class="pts">+${COINS_PER_FLOWER}</td></tr>
         <tr><th>Pigeon shoot</th><th></th></tr>
-        <tr><td>Hit a pigeon sitting in a tree</td><td class="pts">+${PRESTIGE_PER_PIGEON}</td></tr>
-        <tr><td>Hit a pigeon in flight</td><td class="pts">+${PRESTIGE_PER_FLYING_PIGEON}</td></tr>
+        <tr><td>Hit a pigeon sitting in a tree</td><td class="pts">+${COINS_PER_PIGEON}</td></tr>
+        <tr><td>Hit a pigeon in flight</td><td class="pts">+${COINS_PER_FLYING_PIGEON}</td></tr>
         <tr><th>Heist</th><th></th></tr>
-        <tr><td>Each piece of loot in your stash at the end</td><td class="pts">+${PRESTIGE_PER_LOOT}</td></tr>
+        <tr><td>Each piece of loot in your stash at the end</td><td class="pts">+${COINS_PER_LOOT}</td></tr>
         <tr><th>Keep-up</th><th></th></tr>
-        <tr><td>A catch, to the passer and the catcher each</td><td class="pts">+${PRESTIGE_PER_PASS}</td></tr>
-        <tr><td>The second catch in a row of the same ball</td><td class="pts">+${PRESTIGE_PER_PASS * 2} each</td></tr>
-        <tr><td>Every catch after that (×${MAX_STREAK_MULTIPLIER} at most)</td><td class="pts">+${PRESTIGE_PER_PASS * MAX_STREAK_MULTIPLIER} each</td></tr>
+        <tr><td>A catch, to the passer and the catcher each</td><td class="pts">+${COINS_PER_PASS}</td></tr>
+        <tr><td>The second catch in a row of the same ball</td><td class="pts">+${COINS_PER_PASS * 2} each</td></tr>
+        <tr><td>Every catch after that (×${MAX_STREAK_MULTIPLIER} at most)</td><td class="pts">+${COINS_PER_PASS * MAX_STREAK_MULTIPLIER} each</td></tr>
         <tr><th>Quests</th><th></th></tr>
-        <tr><td>Kill a player during your devil quest</td><td class="pts">+${PRESTIGE_PER_KILL}</td></tr>
-        <tr><td>Bring down someone's shack during your devil quest</td><td class="pts">+${PRESTIGE_PER_SHACK}</td></tr>
-        <tr><td>Kill or disarm a devil during your angel quest</td><td class="pts">+${PRESTIGE_PER_DEVIL}</td></tr>
+        <tr><td>Kill a player during your devil quest</td><td class="pts">+${COINS_PER_KILL}</td></tr>
+        <tr><td>Bring down someone's shack during your devil quest</td><td class="pts">+${COINS_PER_SHACK}</td></tr>
+        <tr><td>Kill or disarm a devil during your angel quest</td><td class="pts">+${COINS_PER_DEVIL}</td></tr>
         <tr><td>Kill your killer during your revenge</td><td class="pts">+${REVENGE_REWARD}</td></tr>
         <tr><td>Every ${SURVIVAL_PAY_INTERVAL} s alive during your survival</td><td class="pts">+${SURVIVAL_PAY}</td></tr>
         <tr><td>Kill a survivor (anyone outside their group)</td><td class="pts">+${SURVIVAL_BOUNTY}</td></tr>
@@ -668,7 +666,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>Points go to whoever does it, not to whoever started the game.</li>
         <li>Kills only pay while your quest of the right kind runs. Ghosts and just-revived players cannot be hit.</li>
         <li>Revenge pays the most: you have to come back for it, and find your killer.</li>
-        <li>Dying costs time, not Prestige: the walk to a revival totem, and the rest of your quest. Only losing a duel costs Prestige.</li>
+        <li>Dying costs time, not coins: the walk to a revival totem, and the rest of your quest. Only losing a duel, being robbed and buying things cost coins.</li>
         <li>When a game you played in ends, a result card shows what you earned and who did best.</li>
       </ul>`,
   },
