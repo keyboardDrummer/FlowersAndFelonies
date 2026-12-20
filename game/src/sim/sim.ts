@@ -61,6 +61,9 @@ import { Arena, World, insideArena } from './world';
 import { Outfit, Slot, Wardrobe, cosmetic, price, sanitizeWardrobe, withArticle } from './cosmetics';
 import { FREE_TRACK, track } from './tracks';
 import {
+  DROPPED_SECONDS,
+  GRAB_RANGE,
+  WEAPON_SURVIVAL,
   BASH_RANGE,
   BASH_DELAY,
   BLOCK_ARC,
@@ -706,6 +709,15 @@ export interface ShootSpot {
   freeAt: number;
 }
 
+/** A weapon on the ground, where its carrier died (or swapped it for another). Anyone alive can pick it up. */
+export interface DroppedWeapon {
+  id: number;
+  weapon: Weapon;
+  pos: Vec2;
+  /** It is gone at this time. */
+  until: number;
+}
+
 /** A shop stall. Only ghosts can see it; walking up to it opens its inventory. */
 export interface Shop {
   id: number;
@@ -791,6 +803,7 @@ export type EventType =
   | 'flush'
   | 'buy'
   | 'arm'
+  | 'grab'
   | 'bike'
   | 'bikeEnd'
   | 'build'
@@ -856,6 +869,7 @@ export interface SimCounters {
   nextArrowId: number;
   nextPigeonId: number;
   nextBallId: number;
+  nextDropId: number;
   nextBikeId?: number;
   nextShackId: number;
   /** Not an id, but the new host needs it too: the averaged ghost count that sets revival totem charges. */
@@ -868,6 +882,8 @@ export class Sim {
   ghostAverage = 0;
   /** K for new revival totems' charges (a field, so the tuning script can try others). */
   reviveChargeFactor = REVIVE_CHARGE_FACTOR;
+  /** The chance that a weapon drops when its carrier dies (a field, so tests can fix it). */
+  weaponSurvival = WEAPON_SURVIVAL;
   readonly players: Player[] = [];
   readonly flowers: Flower[] = [];
   /** The flower hunt spots. Each moves somewhere else after its hunt. */
@@ -880,6 +896,8 @@ export class Sim {
   readonly fields: BallField[] = [];
   /** Shop stalls, seen only by ghosts. They stay where they are. */
   readonly shops: Shop[] = [];
+  /** Weapons lying on the ground. */
+  readonly dropped: DroppedWeapon[] = [];
   /** The shacks players built, seen only by the living. They stand until someone brings them down. */
   readonly shacks: Shack[] = [];
   private nextShackId = 1;
@@ -896,6 +914,9 @@ export class Sim {
   private nextTotemId = 1;
   private nextArrowId = 1;
   private nextPigeonId = 1;
+  private nextDropId = 1;
+  /** Who picked up a weapon and still holds E: they must let go first, or they would swap back and forth. */
+  private readonly grabbing = new Set<number>();
   private nextBikeId = 1;
   private readonly rng: Rng;
   /**
@@ -1066,6 +1087,7 @@ export class Sim {
       nextArrowId: this.nextArrowId,
       nextPigeonId: this.nextPigeonId,
       nextBallId: this.nextBallId,
+      nextDropId: this.nextDropId,
       nextBikeId: this.nextBikeId,
       nextShackId: this.nextShackId,
       ghostAverage: this.ghostAverage,
@@ -1090,6 +1112,7 @@ export class Sim {
     this.nextPigeonId = Math.max(this.nextPigeonId, c?.nextPigeonId ?? 0, above(this.pigeons.map((p) => p.id)));
     const balls = this.fields.flatMap((f) => f.balls.map((b) => b.id));
     this.nextBallId = Math.max(this.nextBallId, c?.nextBallId ?? 0, above(balls));
+    this.nextDropId = Math.max(this.nextDropId, c?.nextDropId ?? 0, above(this.dropped.map((d) => d.id)));
     this.nextBikeId = Math.max(this.nextBikeId, c?.nextBikeId ?? 0, above(this.bikes.map((b) => b.id)));
     this.nextShackId = Math.max(this.nextShackId, c?.nextShackId ?? 0, above(this.shacks.map((s) => s.id)));
     if (c?.ghostAverage !== undefined) this.ghostAverage = c.ghostAverage;
@@ -1214,6 +1237,25 @@ export class Sim {
       const d = dist(p.pos, s.pos);
       if (d <= SHACK_RANGE && (!best || d < dist(p.pos, best.pos))) best = s;
     }
+    return best;
+  }
+
+  /**
+   * The weapon on the ground that E picks up right now, if any: the nearest in reach that is not what
+   * they carry already. Totems, markers, ball posts and flowers go first; riders must get off.
+   */
+  grabbable(p: Player): DroppedWeapon | undefined {
+    if (p.ghost || p.ride || p.action || p.ritual || p.pickTarget !== null) return undefined;
+    let best: DroppedWeapon | undefined;
+    let bestD = GRAB_RANGE;
+    for (const d of this.dropped) {
+      const gap = dist(p.pos, d.pos);
+      if (gap > bestD || d.weapon === p.carried || d.until <= this.time) continue;
+      best = d;
+      bestD = gap;
+    }
+    if (!best || this.usableTotem(p) || this.claimable(p) || this.servable(p) || this.rangeMarker(p)) return undefined;
+    if (this.growingFlowers().some((f) => dist(p.pos, f.pos) <= PICK_RANGE && this.canSee(p, f))) return undefined;
     return best;
   }
 
@@ -1499,6 +1541,7 @@ export class Sim {
     this.returnCatapults();
     this.matchDuels();
     this.stepGatherings();
+    for (let i = this.dropped.length - 1; i >= 0; i--) if (this.dropped[i].until <= this.time) this.dropped.splice(i, 1);
     for (const p of this.players) {
       p.input.ritual = undefined;
       p.input.duelFriends = undefined;
@@ -1557,7 +1600,11 @@ export class Sim {
     const spot = input.interact && p.pickTarget === null ? this.claimable(p) : undefined;
     const field = input.interact && !totem && !spot ? this.servable(p) : undefined;
     const range = input.interact && !totem && !spot && p.pickTarget === null ? this.rangeMarker(p) : undefined;
-    if (totem) {
+    if (!input.interact) this.grabbing.delete(p.id);
+    const drop = input.interact && !this.grabbing.has(p.id) ? this.grabbable(p) : undefined;
+    if (drop) {
+      this.grab(p, drop);
+    } else if (totem) {
       this.useTotem(p, totem);
     } else if (field) {
       this.serve(field, p);
@@ -1767,14 +1814,31 @@ export class Sim {
     if (!this.canArm(p, id)) return;
     const w = weaponSpec(id)!;
     p.coins -= w.price;
+    this.carry(p, id);
+    this.sold(p, w.price, weaponWithArticle(id));
+  }
+
+  /** Gives p a weapon to carry, in hand at once unless something borrowed is. */
+  private carry(p: Player, id: Weapon) {
     const inHand = p.item === p.carried || p.item === null;
     p.carried = id;
-    if (inHand) {
-      p.item = id;
-      p.action = null;
-      p.combo = null;
-    }
-    this.sold(p, w.price, weaponWithArticle(id));
+    if (!inHand) return;
+    p.item = id;
+    p.action = null;
+    p.combo = null;
+  }
+
+  /** Picks a weapon up from the ground. What they carried is left in its place. */
+  private grab(p: Player, d: DroppedWeapon) {
+    this.grabbing.add(p.id);
+    this.dropped.splice(this.dropped.indexOf(d), 1);
+    if (p.carried) this.dropWeapon(p.carried, d.pos);
+    this.carry(p, d.weapon);
+    this.log('grab', `${p.name} picked up ${weaponWithArticle(d.weapon)}`, 'info', [p.id], p.pos);
+  }
+
+  private dropWeapon(weapon: Weapon, pos: Vec2) {
+    this.dropped.push({ id: this.nextDropId++, weapon, pos: { ...pos }, until: this.time + DROPPED_SECONDS });
   }
 
   /** Buys boots at a cobbler (runner boots are free). They are worn until you die. */
@@ -2460,7 +2524,8 @@ export class Sim {
     q.ritual = null;
     q.ghost = true;
     q.item = null;
-    // The weapon is lost: coming back, they have nothing until they buy another.
+    // The weapon is lost to them: it drops to the ground, or breaks. (Only what they carry: a lent sword or catapult goes back.)
+    if (q.carried && this.rng.next() < this.weaponSurvival) this.dropWeapon(q.carried, q.pos);
     q.carried = null;
     q.boots = 'runner';
     q.glide = 0;
