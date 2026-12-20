@@ -24,6 +24,7 @@ import {
   add,
   clampLen,
   dist,
+  dot,
   fromHeading,
   heading,
   len,
@@ -129,6 +130,8 @@ export const BLOOM_COUNT = 6;
 export const BLOOM_RADIUS = 20;
 /** Meters per second: after about 80 s a bloom has left the place where it was. */
 export const BLOOM_SPEED = 0.5;
+/** Blooms repel each other: one that comes this close to another (between their middles) turns away from it, so they never overlap. */
+export const BLOOM_GAP = 2 * BLOOM_RADIUS + 5;
 /** How many flowers a bloom keeps growing, however many players are in it: a bigger crowd calls for a bigger map, not for fuller blooms. */
 export const BLOOM_FLOWERS = 16;
 /** A bloom that is short of flowers grows one this often: fast enough for a few players to share it. */
@@ -1083,7 +1086,8 @@ export class Sim {
     // Blooms start anywhere, with their flowers. Their own random numbers too.
     this.bloomRng = new Rng(seed * 49979687 + 29);
     for (let i = 0; i < (opts.blooms ?? zone.games.blooms ?? BLOOM_COUNT); i++) {
-      const from = this.bloomSite(v(0, 0), 0, world.halfSize * 1.4);
+      const apart = (c: Vec2) => this.blooms.every((b) => dist(b.from, c) >= BLOOM_GAP);
+      const from = this.bloomSite(v(0, 0), 0, world.halfSize * 1.4, apart) ?? world.findLand(this.bloomRng, v(0, 0), 0, world.halfSize);
       const b: Bloom = { id: i + 1, from, to: from, leftAt: 0, arrivesAt: 0, growAt: 0 };
       this.blooms.push(b);
       this.sendBloom(b);
@@ -3319,7 +3323,7 @@ export class Sim {
       } else if (time - (f.endedAt ?? 0) > (f.state === 'trampled' ? FLOWER_TRAMPLED_SECONDS : FLOWER_GONE_SECONDS)) flowers.splice(i, 1);
     }
     for (const b of this.blooms) {
-      if (time >= b.arrivesAt) this.sendBloom(b);
+      if (time >= b.arrivesAt || this.bloomsNear(b).some((away) => dot(sub(b.to, b.from), away) < 0)) this.sendBloom(b);
       if (time < b.growAt) continue;
       if ((growing.get(b.id) ?? 0) >= BLOOM_FLOWERS) continue;
       this.growFlower(b);
@@ -3327,24 +3331,40 @@ export class Sim {
     }
   }
 
-  /** Sends a bloom from where it is to its next place. */
+  /** For each other bloom that is too close to this one: the direction away from it. */
+  private bloomsNear(b: Bloom): Vec2[] {
+    const at = bloomPos(b, this.time);
+    return this.blooms
+      .filter((o) => o !== b)
+      .map((o) => sub(at, bloomPos(o, this.time)))
+      .filter((d) => len(d) < BLOOM_GAP)
+      .map(norm);
+  }
+
+  /** Sends a bloom from where it is to its next place: away from blooms close by, and not where another is headed. */
   private sendBloom(b: Bloom) {
-    b.from = bloomPos(b, this.time);
-    b.to = this.bloomSite(b.from, 60, 140, b);
+    const from = bloomPos(b, this.time);
+    const near = this.bloomsNear(b);
+    const others = this.blooms.filter((o) => o !== b);
+    const clear = (c: Vec2) => near.every((away) => dot(norm(sub(c, from)), away) > 0.2);
+    b.to =
+      this.bloomSite(from, 60, 140, (c) => clear(c) && others.every((o) => dist(o.to, c) >= BLOOM_GAP)) ??
+      this.bloomSite(from, 30, 140, clear) ??
+      // No good place that way: just move off.
+      wrap(add(from, scale(norm(near.reduce(add, v(0, 0))), 40)));
+    b.from = from;
     b.leftAt = this.time;
     b.arrivesAt = this.time + Math.max(1, dist(b.from, b.to) / BLOOM_SPEED);
   }
 
-  /** A good place for a bloom, preferably away from where the others are headed. */
-  private bloomSite(near: Vec2, minDist: number, maxDist: number, self?: Bloom): Vec2 {
-    let site: Vec2 | undefined;
-    for (let attempt = 0; attempt < 12; attempt++) {
+  /** A good place for a bloom that also passes this test, if one is found. */
+  private bloomSite(near: Vec2, minDist: number, maxDist: number, ok: (c: Vec2) => boolean): Vec2 | undefined {
+    for (let attempt = 0; attempt < 40; attempt++) {
       const a = this.world.findArenaSite(this.bloomRng, near, minDist, maxDist, 0);
-      if (!a) break;
-      site = a.center;
-      if (!this.blooms.some((b) => b !== self && dist(b.to, a.center) < BLOOM_RADIUS * 3)) break;
+      if (!a) return undefined;
+      if (ok(a.center)) return a.center;
     }
-    return site ?? this.world.findLand(this.bloomRng, near, minDist, maxDist);
+    return undefined;
   }
 
   /** Grows one flower somewhere in a bloom, hidden in a bush or in the open, if there is room. */

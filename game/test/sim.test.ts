@@ -128,6 +128,29 @@ describe('blooms', () => {
     expect(sim.flowers.length).toBeLessThan(BLOOM_FLOWERS * BLOOM_COUNT * 1.5);
   });
 
+  it('blooms repel each other: they never overlap, and keep traveling', () => {
+    for (const seed of [1, 2, 3, 4]) {
+      const sim = new Sim(world, seed);
+      const went = sim.blooms.map(() => 0);
+      let turns = 0;
+      let closest = Infinity;
+      let last = sim.blooms.map((b) => ({ at: bloomPos(b, sim.time), leftAt: b.leftAt }));
+      run(sim, 900, () => {
+        const now = sim.blooms.map((b) => ({ at: bloomPos(b, sim.time), leftAt: b.leftAt }));
+        now.forEach((n, i) => {
+          went[i] += dist(n.at, last[i].at);
+          if (n.leftAt !== last[i].leftAt) turns++;
+          for (let j = 0; j < i; j++) closest = Math.min(closest, dist(n.at, now[j].at));
+        });
+        last = now;
+      });
+      expect(closest).toBeGreaterThan(BLOOM_RADIUS * 2);
+      for (const d of went) expect(d).toBeGreaterThan(900 * BLOOM_SPEED * 0.8);
+      // They turn now and then, rather than dither next to each other.
+      expect(turns / sim.blooms.length).toBeLessThan(30);
+    }
+  });
+
   it('a bloom has the same number of flowers however many players are in it', () => {
     const sim = new Sim(world, 3, { blooms: 1 });
     const b = sim.blooms[0];

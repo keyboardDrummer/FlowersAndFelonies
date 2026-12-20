@@ -46,6 +46,7 @@ export const scale = (a: Vec2, s: number): Vec2 => ({ x: a.x * s, z: a.z * s });
 export const len = (a: Vec2): number => Math.hypot(a.x, a.z);
 /** Distance between positions, the short way around the wrap-around map. */
 export const dist = (a: Vec2, b: Vec2): number => Math.hypot(wrapDelta(a.x - b.x), wrapDelta(a.z - b.z));
+export const dot = (a: Vec2, b: Vec2) => a.x * b.x + a.z * b.z;
 export const norm = (a: Vec2): Vec2 => {
   const l = len(a);
   return l > 1e-6 ? { x: a.x / l, z: a.z / l } : { x: 0, z: 0 };

@@ -132,7 +132,7 @@ of each kind that no player has built (in the start zone only a cobbler, so no w
 
 | Rule | In the prototype |
 | --- | --- |
-| Blooms | Flower hunt has no arena, totem or timer. Flowers grow in blooms (six on the usual map): circles of 20 m radius that travel at 0.5 m/s from one dry place with bushes to the next, 60 to 140 m away. They are not on the map and have no ring: only their flowers show where they are |
+| Blooms | Flower hunt has no arena, totem or timer. Flowers grow in blooms (six on the usual map): circles of 20 m radius that travel at 0.5 m/s from one dry place with bushes to the next, 60 to 140 m away. They repel each other: one that comes within 45 m of another (between their middles) turns away, so they never overlap. They are not on the map and have no ring: only their flowers show where they are |
 | Flowers | A bloom keeps 16 flowers growing, 40% of them hidden in bushes where there are any. A picked flower is replaced elsewhere in the bloom within seconds; flowers the bloom leaves behind wither. That is the same however many players are in it; they grow back fast enough (one every 1.25 s) for a few to share a bloom |
 | Watching others pays | Whoever is picking shows where a bloom is. Following them earns you flowers, and what you pick soon grows back |
 | No edge of the world | The map wraps around: walk off the east edge and you come back in from the west, and the same for north and south. Hills, streams and groves continue seamlessly across, and distances, fights, arrows, bot paths and both maps all take the short way around |
