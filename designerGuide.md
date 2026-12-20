@@ -31,6 +31,92 @@ Player are never protected from PvP by hardcoded rules in the game. There are no
 
 Death is annoying on purpose
 
+# Types of games
+
+Danger is a scale. It says what the rules of a game let you lose:
+
+- **Safe**: nothing. You can fail to win, but you keep your life and everything you carry.
+- **Risky**: your things. You can be robbed or disarmed, but the game does not involve killing.
+- **Dangerous**: your life, and what you carry with it.
+
+Together with how players relate to each other, this gives five types of games:
+
+| Type | What it is | Examples |
+| --- | --- | --- |
+| Solo safe | You play on your own, against the clock or your own best score | Practice games, a checkpoint run |
+| Cooperative safe | Everyone in the game gains by playing well together | Keep-up |
+| Competitive safe | Players compete, and losing only costs you the win | Flower hunt, pigeon shoot |
+| Competitive risky | Players take things from each other | Robbing each other's hidden loot |
+| Competitive dangerous | Players kill each other to win | Duel, devil quest, survival quest |
+
+The type only describes the game itself, never its surroundings. Because there are no safeguards, anyone can walk into any game. A solo safe game is not actually safe in a zone that also has competitive dangerous games: someone there has a reason to kill you while you play. This is also what makes a solo game fit "Everything is multiplayer".
+
+# Zones
+
+The world has three zones, which go up in both competitiveness and danger: **start**, **average** and **warzone**. All numbers below are starting points to be tuned by playtesting.
+
+## Which games are in each zone
+
+Share of the games in a zone that are of each type:
+
+| Type | Start | Average | Warzone |
+| --- | --- | --- | --- |
+| Solo safe | 40% | 15% | 5% |
+| Cooperative safe | 35% | 20% | 10% |
+| Competitive safe | 20% | 30% | 10% |
+| Competitive risky | 5% | 25% | 30% |
+| Competitive dangerous | 0% | 10% | 45% |
+
+## What games pay in each zone
+
+More risk, more reward. The multiplier applies to what a game pays per player per minute, averaged over winners and losers. A solo safe game in the start zone is ×1.
+
+| Type | Start | Average | Warzone |
+| --- | --- | --- | --- |
+| Solo safe | ×1 | ×1.5 | ×4 |
+| Cooperative safe | ×1.25 | ×2 | ×4.5 |
+| Competitive safe | ×1.5 | ×2.25 | ×5 |
+| Competitive risky | ×2 | ×3 | ×6 |
+| Competitive dangerous | none here | ×4 | ×8 |
+| **Average over all games in the zone** | **×1.2** | **×2.5** | **×6.6** |
+
+- Within a zone, pay goes up with competition and danger, so every type pays more than the one above it. The same type always pays more in a more dangerous zone.
+- A solo safe game in the warzone pays as much as a competitive dangerous game in the average zone, because playing it there is about as dangerous. These games are rare and everyone knows they pay well, so expect company.
+
+## Creating zones without borders
+
+There is no line where one zone ends and the next begins, and no rule that checks which zone you are in before allowing something. A zone is a place where the circumstances make a certain behavior worthwhile. The numbers above hold in the heart of each zone, and blend gradually in between.
+
+The world wraps around and has no edge, so the zones are ordered by distance from the start: the warzone is the area furthest from it in every direction, and the average zone is everything in between.
+
+Circumstances that create the zones:
+
+| | Start | Average | Warzone |
+| --- | --- | --- | --- |
+| **Loot**: what is there to rob? | Players carry little, so attacking them pays almost nothing | Enough to be worth a robbery | Players carry a lot, so attacking pays |
+| **Arrival**: who comes here? | New players appear here | Players passing through, or looking for more | Only those who chose the long walk |
+| **Reasons to kill**: which totems are near? | Angel totems, so a devil is quickly hunted | A mix | Devil and survival totems |
+| **Weapons**: how far is a shack? | Far | A walk away | Close |
+| **Terrain**: can you see it coming? | Open meadows with long views and many ways out | Scattered woods and streams | Dense woods, ravines, and bridges that everyone must cross |
+| **Coming back**: what does death cost? | Revival and judge totems are close, so victims return quickly, and for revenge | Some walking | Revival totems are far away, so death is very annoying |
+
+Loot is the most important one. If games pay out something you have to carry back to the start to make it yours, high payouts by themselves make the warzone dangerous, and the way home becomes part of the risk. The roads between the zones then get their own robbers and escorts.
+
+Players should be able to tell where they are by looking around: the land gets rougher and darker toward the warzone. A game shows its multiplier before you join.
+
+Not good:
+- Attacks do no damage in the start zone. This is a safeguard.
+- A gate or a minimum score to enter the warzone. This is a hard border.
+- A solo safe game in the warzone that others cannot reach. This is the high reward without the risk.
+
+Good:
+- A killer comes to the start zone. Nothing stops them, but their victims have nothing worth taking, can see them coming, and are soon back for revenge. Killing there is possible, just a waste of time.
+- A solo safe game in the warzone stands on an open hill, visible from far away. The player needs to choose a quiet moment, hide well, or bring friends to keep watch.
+
+Open questions:
+- Players can build shacks, which brings weapons to the start zone. Is the distance to loot enough to keep that zone calm?
+- Should the multiplier follow distance from the start, or the number of recent deaths and robberies nearby? The second corrects itself when a zone is calmer or wilder than intended, but friends could raise it by killing each other on purpose.
+
 # Lifecycle
 
 The intention is for players to have a persistent character in the world and for them to have an attachment to this character. This is at odds with the goal of not having persistent power leveling.
