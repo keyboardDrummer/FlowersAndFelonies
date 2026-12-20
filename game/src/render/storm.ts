@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { Rng, Vec2 } from '../sim/math';
 import { STORM_HEIGHT, STORM_RADIUS, STRIKE_RADIUS, STRIKE_WARNING, Storm, stormPos } from '../sim/storm';
 
-const RAIN_DROPS = 600;
+const RAIN_DROPS = 900;
 const RAIN_SPEED = 20;
 const DROP_LENGTH = 1.1;
 const BOLT_SECONDS = 0.35;
@@ -14,7 +14,7 @@ const BOLT_SECONDS = 0.35;
 const PUFF_GEO = new THREE.IcosahedronGeometry(1, 2);
 const CLOUD_MAT = new THREE.MeshLambertMaterial({ color: 0x3e4450 });
 const CLOUD_BELLY_MAT = new THREE.MeshLambertMaterial({ color: 0x2a2e36 });
-const RAIN_MAT = new THREE.LineBasicMaterial({ color: 0xb4c2d4, transparent: true, opacity: 0.45, depthWrite: false });
+const RAIN_MAT = new THREE.LineBasicMaterial({ color: 0xc4d0de, transparent: true, opacity: 0.6, depthWrite: false });
 const MARK_GEO = new THREE.CircleGeometry(STRIKE_RADIUS, 40);
 const MARK_RING_GEO = new THREE.RingGeometry(STRIKE_RADIUS - 0.3, STRIKE_RADIUS, 48);
 const BOLT_GEO = new THREE.CylinderGeometry(1, 1, 1, 5, 1, true);
@@ -144,6 +144,8 @@ export class StormViews {
       const puff = new THREE.Mesh(PUFF_GEO, i < 6 ? CLOUD_BELLY_MAT : CLOUD_MAT);
       puff.position.set(Math.cos(a) * d, STORM_HEIGHT + (i < 6 ? 0 : rng.range(1.5, 4)), Math.sin(a) * d);
       puff.scale.set(r * 1.2, r * 0.45, r);
+      // Its shadow darkens the ground under it: what you see of the cloud from below.
+      puff.castShadow = true;
       root.add(puff);
     }
     const drops = new Float32Array(RAIN_DROPS * 3);
