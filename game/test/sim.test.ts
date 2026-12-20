@@ -479,54 +479,62 @@ describe('AI players', () => {
   });
 
   it('bots never idle: they take quests, fight, and come back from the dead', () => {
-    const sim = new Sim(new World(7), 5);
-    const ai = new AIDirector(sim, 11);
-    const human = populate(sim, ai, { humanName: 'Remy', humanSkills: build, bots: 6 });
-    const seen: Record<string, number> = {};
-    const log = sim.log.bind(sim);
-    sim.log = (type, ...rest) => {
-      seen[type] = (seen[type] ?? 0) + 1;
-      log(type, ...rest);
-    };
-    // How long each bot has been standing idle (not moving, picking, fighting or hiding).
-    const idle = new Map<number, number>();
-    let longestIdle = 0;
-    const ghostTime = new Map<number, number>();
-    let longestGhost = 0;
-    run(sim, 900, () => {
-      ai.update(DT);
-      human.pos = v(150, 150); // out of the way
-      for (const p of sim.players) {
-        if (p.isHuman) continue;
-        // Waiting for the ball at a keep-up field, hiding, keeping still for a ritual, waiting for a
-        // survival to start, guarding your survival group or staring at a bush someone may hide in
-        // is playing, not idling.
-        const brain = ai.brainFor(p.id);
-        const mode = brain?.mode;
-        const staring = brain?.search?.staring != null; // a devil staring at a hiding place
-        const waiting = staring || mode === 'ball' || mode === 'survive' || (mode === 'totem' && !!sim.gatheringNear(p));
-        const still = Math.hypot(p.vel.x, p.vel.z) < 0.3 && p.pickTarget === null && !p.action && !waiting && !p.sneaking && !p.ritual;
-        const t = still ? (idle.get(p.id) ?? 0) + DT : 0;
-        idle.set(p.id, t);
-        longestIdle = Math.max(longestIdle, t);
-        const g = p.ghost ? (ghostTime.get(p.id) ?? 0) + DT : 0;
-        ghostTime.set(p.id, g);
-        longestGhost = Math.max(longestGhost, g);
-      }
-    });
-    // Bots always head somewhere to earn Prestige.
-    expect(longestIdle).toBeLessThan(3);
-    const bots = sim.players.filter((p) => !p.isHuman);
-    expect(seen.quest).toBeGreaterThan(3);
-    expect(seen.kill).toBeGreaterThan(2);
-    // Every ghost came back, at a revival totem or for revenge at a devil totem, except those still on the way.
-    const ghosts = sim.players.filter((p) => p.ghost).length;
-    expect((seen.revive ?? 0) + (seen.revenge ?? 0)).toBe(seen.kill - ghosts);
-    // (60 s was right at the edge: some seeds already took 59.9 s before bots started hiding.)
-    expect(longestGhost).toBeLessThan(75);
-    // Fighting does not crowd out the sport. (The total swings a lot between seeds: about 325 on average,
-    // but 1 in 20 seeds is under 200, and this one picks 192; and bots walk to a weapon shack every life, since nobody starts armed and death takes the weapon.)
-    expect(bots.reduce((n, p) => n + p.stats.picked, 0)).toBeGreaterThan(150);
+    // Three games: how many quests, kills and flowers one game has is largely luck (on 12 of 32 seeds, bots take
+    // three quests or fewer), so those are averaged.
+    const seeds = [5, 6, 7];
+    const total = { quest: 0, kill: 0, picked: 0 };
+    for (const seed of seeds) {
+      const sim = new Sim(new World(7), seed);
+      const ai = new AIDirector(sim, 11);
+      const human = populate(sim, ai, { humanName: 'Remy', humanSkills: build, bots: 6 });
+      const seen: Record<string, number> = {};
+      const log = sim.log.bind(sim);
+      sim.log = (type, ...rest) => {
+        seen[type] = (seen[type] ?? 0) + 1;
+        log(type, ...rest);
+      };
+      // How long each bot has been standing idle (not moving, picking, handling loot, fighting or hiding).
+      const idle = new Map<number, number>();
+      let longestIdle = 0;
+      const ghostTime = new Map<number, number>();
+      let longestGhost = 0;
+      run(sim, 900, () => {
+        ai.update(DT);
+        human.pos = v(150, 150); // out of the way
+        for (const p of sim.players) {
+          if (p.isHuman) continue;
+          // Waiting for the ball at a keep-up field, hiding, keeping still for a ritual, waiting for a
+          // survival to start, guarding your survival group or staring at a bush someone may hide in
+          // is playing, not idling.
+          const brain = ai.brainFor(p.id);
+          const mode = brain?.mode;
+          const staring = brain?.search?.staring != null; // a devil staring at a hiding place
+          const waiting = staring || mode === 'ball' || mode === 'survive' || (mode === 'totem' && !!sim.gatheringNear(p));
+          const still = Math.hypot(p.vel.x, p.vel.z) < 0.3 && p.pickTarget === null && !p.handling && !p.action && !waiting && !p.sneaking && !p.ritual;
+          const t = still ? (idle.get(p.id) ?? 0) + DT : 0;
+          idle.set(p.id, t);
+          longestIdle = Math.max(longestIdle, t);
+          const g = p.ghost ? (ghostTime.get(p.id) ?? 0) + DT : 0;
+          ghostTime.set(p.id, g);
+          longestGhost = Math.max(longestGhost, g);
+        }
+      });
+      // Bots always head somewhere to earn Prestige. (A devil with a crossbow stands still for 3.4 s to reload.)
+      expect(longestIdle).toBeLessThan(4);
+      const bots = sim.players.filter((p) => !p.isHuman);
+      total.quest += seen.quest ?? 0;
+      total.kill += seen.kill ?? 0;
+      total.picked += bots.reduce((n, p) => n + p.stats.picked, 0);
+      // Every ghost came back, at a revival totem or for revenge at a devil totem, except those still on the way.
+      const ghosts = sim.players.filter((p) => p.ghost).length;
+      expect((seen.revive ?? 0) + (seen.revenge ?? 0)).toBe((seen.kill ?? 0) - ghosts);
+      // (60 s was right at the edge: some seeds already took 59.9 s before bots started hiding.)
+      expect(longestGhost).toBeLessThan(75);
+    }
+    expect(total.quest / seeds.length).toBeGreaterThan(3);
+    expect(total.kill / seeds.length).toBeGreaterThan(2);
+    // Fighting does not crowd out the sport. (About 300 a game on average, but it swings a lot between seeds.)
+    expect(total.picked / seeds.length).toBeGreaterThan(150);
   });
 
   it("bots join a hunt the human started and pick there too", () => {

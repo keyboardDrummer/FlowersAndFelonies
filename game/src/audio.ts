@@ -40,6 +40,7 @@ export type Sfx =
   | 'stick'
   | 'disarm'
   | 'arm'
+  | 'steal'
   | 'hammer'
   | 'crack'
   | 'crash'
@@ -54,7 +55,10 @@ export type Sfx =
   | 'sling'
   | 'pigeonHit'
   | 'thud'
-  | 'flap';
+  | 'flap'
+  | 'loot'
+  | 'stash'
+  | 'alarm';
 
 const midi = (n: number) => 440 * Math.pow(2, (n - 69) / 12);
 
@@ -683,6 +687,21 @@ export class Music {
         tone(84, 0, 0.15);
         tone(91, 0.07, 0.3);
         break;
+      case 'loot':
+        // Coins clinking.
+        this.ring(t, [3100, 4650, 6900], 0.05, 0.16);
+        this.ring(t + 0.06, [3600, 5300], 0.04, 0.14);
+        break;
+      case 'stash':
+        // Dug in: earth, and coins under it.
+        this.noiseHit(t, 0.3, 0.16, 'lowpass', 500, this.sfxBus);
+        this.noiseHit(t + 0.14, 0.22, 0.14, 'lowpass', 420, this.sfxBus);
+        this.ring(t + 0.2, [2600, 3900], 0.04, 0.25);
+        break;
+      case 'alarm':
+        // Someone is at your stash: a quick, high double ring.
+        [0, 0.14, 0.28, 0.42].forEach((at, i) => tone(i % 2 ? 83 : 88, at, 0.14, 'square', 0.07));
+        break;
       case 'trample':
         this.noiseHit(t, 0.35, 0.18, 'lowpass', 600, this.sfxBus);
         tone(55, 0, 0.2, 'sine', 0.2);
@@ -820,6 +839,11 @@ export class Music {
         this.noiseHit(t, 0.35, 0.25, 'highpass', 3000, this.sfxBus);
         tone(84, 0.05, 0.5, 'triangle', 0.06);
         tone(91, 0.08, 0.4, 'sine', 0.05);
+        break;
+      case 'steal':
+        // A rustle of cloth, and a few coins clinking.
+        this.noiseHit(t, 0.12, 0.15, 'bandpass', 2500, this.sfxBus);
+        [96, 100, 98, 103].forEach((n, i) => tone(n, 0.08 + i * 0.07, 0.18, 'triangle', 0.06));
         break;
       case 'hammer':
         // Three blows on a nail, the last one the firmest.

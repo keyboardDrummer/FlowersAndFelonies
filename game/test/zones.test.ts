@@ -3,6 +3,7 @@ import { AIDirector } from '../src/sim/ai';
 import { populate, worldOptionsFor } from '../src/sim/roster';
 import { DUEL_STAKE, PRESTIGE_PER_FLOWER, PRESTIGE_PER_KILL, PRESTIGE_PER_PASS, PRESTIGE_PER_PIGEON, Sim, emptyInput } from '../src/sim/sim';
 import { SHACK_COST, PRESTIGE_PER_SHACK } from '../src/sim/shacks';
+import { PRESTIGE_PER_LOOT } from '../src/sim/heist';
 import { World } from '../src/sim/world';
 import { PLAIN, ZONES, zoneOf } from '../src/sim/zones';
 
@@ -25,7 +26,9 @@ describe('zones', () => {
     for (const z of ZONES) {
       for (const seed of [1, 2, 3, 4, 5, 6]) {
         const sim = game(z.id, seed);
-        expect([z.id, sim.hunts.length, sim.ranges.length, sim.fields.length]).toEqual([z.id, z.games.huntSpots, z.games.shootSpots, z.games.ballFields]);
+        expect([z.id, sim.hunts.length, sim.ranges.length, sim.fields.length, sim.heists.length]).toEqual([
+          z.id, z.games.huntSpots, z.games.shootSpots, z.games.ballFields, z.games.heistSpots,
+        ]);
         for (const kind of ['devil', 'angel', 'survival', 'judge'] as const)
           expect(sim.totems.filter((t) => t.kind === kind).length).toBe(z.totems[kind]);
         expect(sim.shacks.length).toBe(Object.values(z.shacks).reduce((a, b) => a + b, 0));
@@ -38,6 +41,7 @@ describe('zones', () => {
     expect([start.flower, average.flower, war.flower]).toEqual([1, 1.5, 4].map((m) => m * PRESTIGE_PER_FLOWER));
     expect([start.pigeon, average.pigeon, war.pigeon]).toEqual([1, 1.5, 4].map((m) => m * PRESTIGE_PER_PIGEON));
     expect([start.pass, average.pass, war.pass]).toEqual([1, 1.5, 3.5].map((m) => m * PRESTIGE_PER_PASS));
+    expect([start.loot, average.loot, war.loot]).toEqual([1, 1.5, 3.5].map((m) => m * PRESTIGE_PER_LOOT));
     expect([average.kill, war.kill]).toEqual([PRESTIGE_PER_KILL, 2 * PRESTIGE_PER_KILL]);
     expect(war.duel).toBe(2 * DUEL_STAKE);
     expect(new Sim(new World(7)).pay.flower).toBe(PRESTIGE_PER_FLOWER);
@@ -59,6 +63,23 @@ describe('zones', () => {
     expect(sim.canRitual(p, 'duel')).toBe(false);
     const there = game('average');
     expect(there.canRitual(there.addPlayer({ name: 'A', color: 0, skills, isHuman: true }), 'duel')).toBe(true);
+  });
+
+  it('a pickpocket takes nothing at the start, the usual on average, and twice that in the warzone', () => {
+    const taken = ['start', 'average', 'warzone'].map((id) => {
+      const sim = game(id);
+      const thief = sim.addPlayer({ name: 'T', color: 0, skills, isHuman: true });
+      const victim = sim.addPlayer({ name: 'V', color: 0, skills, isHuman: true, pos: { x: thief.pos.x, z: thief.pos.z + 1.2 } });
+      thief.facing = victim.facing = 0;
+      victim.prestige = 300;
+      for (let i = 0; i < 270; i++) {
+        // Out of the victim's mind first, then the theft.
+        thief.input = { ...emptyInput(), interact: i > 120, sneak: true };
+        sim.step(1 / 60);
+      }
+      return thief.prestige;
+    });
+    expect(taken).toEqual([0, 30, 60]);
   });
 
   it('is no safe zone: at the start, a sword kills like anywhere else', () => {

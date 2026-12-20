@@ -144,6 +144,8 @@ small, .small { color: #56644d; font-size: 12px; }
 #status .judge { color: #4a4f6a; font-weight: bold; }
 #status .keepup { color: #c2189e; }
 #status .shoot { color: #d9731a; }
+#prompt small { color: #d8d8c8; }
+#status .heist { color: #0f857a; }
 /* The crosshair while holding a bow or a catapult: where the shot goes. */
 .crosshair { display: none; position: fixed; width: 22px; height: 22px; margin: -11px 0 0 -11px; pointer-events: none; z-index: 5; border: 2px solid rgba(255,255,255,0.9); border-radius: 50%; box-shadow: 0 0 0 1px rgba(0,0,0,0.35); }
 .crosshair.reloading { border-color: rgba(255,255,255,0.3); }
@@ -161,6 +163,7 @@ small, .small { color: #56644d; font-size: 12px; }
 .bigmap-legend .devil::before { background: #ff3b30; }
 .bigmap-legend .angel::before { background: #ffd54a; }
 .bigmap-legend .revive::before { background: #5ff0ff; }
+.bigmap-legend .heist::before { background: #2ec4b6; border-radius: 0; transform: none; }
 .bigmap-legend .survival::before { background: #ff8a1f; }
 .bigmap-legend .judge::before { background: #e6ecff; outline: 1px solid #555; }
 .bigmap-legend .smithy::before { background: #e0662a; transform: none; }
@@ -240,6 +243,8 @@ small, .small { color: #56644d; font-size: 12px; }
 .mc.running { background: #ff5fa2; }
 .mc.shoot { background: #6ab7ff; }
 .mc.shooting { background: #ff9f40; }
+.mc.heist { background: #2ec4b6; }
+.mc.heisting { background: #ffc21a; }
 .mc.keepup { background: #b388ff; }
 .mc.devil { background: #ff3b30; }
 .mc.angel { background: #ffd54a; }

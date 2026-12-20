@@ -33,3 +33,16 @@ describe('crouching playtest', () => {
     expect(bots.filter((p) => dist(p.pos, start.get(p.id)!) > 2).length).toBeGreaterThan(bots.length / 2);
   });
 });
+
+describe('heist playtest', () => {
+  it('puts you at a chest among bots that start and play a heist', () => {
+    const sim = new Sim(new World(11), 5, { heistSpots: 1 });
+    const test = startPlaytest('heist', sim, { humanName: 'Me', humanSkills: { sight: 4, sixthSense: 4, running: 4 }, humanTag: null });
+    expect(dist(test.me.pos, sim.heists[0].arena.center)).toBeLessThan(6);
+    for (let t = 0; t < 60; t += DT) {
+      test.step(DT);
+      sim.step(DT);
+    }
+    expect(sim.heists[0].game?.stashes.length).toBeGreaterThan(2);
+  });
+});

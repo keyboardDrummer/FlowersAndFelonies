@@ -4,7 +4,7 @@ import { Boot } from '../sim/boots';
 /**
  * The boots as small three.js models, in the space of the leg that wears them (the
  * shoe at y -0.3, like the shop's footwear in cosmetics.ts). What makes a pair
- * recognisable (wings, wheels) also shows under shoes from a shop; the boot itself
+ * recognisable (wings, wheels, a fleece sole) also shows under shoes from a shop; the boot itself
  * gives way to them.
  */
 
@@ -30,6 +30,7 @@ const GEO = {
   stripe: new THREE.BoxGeometry(0.012, 0.035, 0.2),
   frame: new THREE.BoxGeometry(0.035, 0.05, 0.3),
   wheel: new THREE.CylinderGeometry(0.045, 0.045, 0.04, 12),
+  tuft: new THREE.SphereGeometry(0.042, 8, 6),
   hub: new THREE.CylinderGeometry(0.018, 0.018, 0.046, 8),
   feather: (() => {
     const s = new THREE.Shape();
@@ -48,6 +49,7 @@ const STYLE: Record<Boot, { boot: number; sole: number; cuff: number; lace: numb
   runner: { boot: 0x8a5a30, sole: 0x3a2a1e, cuff: 0xd9b27a, lace: 0xe8d8b0 },
   sprint: { boot: 0xff6a1f, sole: 0xffffff, cuff: 0xffd23f, lace: 0xffffff },
   skates: { boot: 0xf6f8fb, sole: 0x2c6fd6, cuff: 0x35c4e8, lace: 0x2c6fd6 },
+  quiet: { boot: 0x2f2a45, sole: 0xb9a8e0, cuff: 0x7a5cc0, lace: 0x7a5cc0 },
 };
 
 /** One boot. Side: 1 for the left leg, -1 for the right. Covered: shoes from a shop are worn over it. */
@@ -73,6 +75,12 @@ export function buildBoot(id: Boot, side: number, covered = false): THREE.Object
       g.add(f);
     }
     if (!covered) g.add(mesh(GEO.stripe, 0xffd23f, side * 0.118, -0.295, 0.05));
+  } else if (id === 'quiet') {
+    // A thick fleece sole that swallows every step.
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2;
+      g.add(mesh(GEO.tuft, i % 2 ? 0xd9cdf5 : 0xb9a8e0, Math.sin(a) * 0.12, -0.355, 0.04 + Math.cos(a) * 0.17));
+    }
   } else if (id === 'skates') {
     // A row of wheels under the sole.
     g.add(mesh(GEO.frame, 0x8d99a8, 0, -0.395, 0.04));

@@ -7,6 +7,7 @@ import { Player, Sim, emptyInput } from './sim/sim';
 import { botProfiles } from './sim/roster';
 import { SHACKS, SHACK_COST } from './sim/shacks';
 import { Skills } from './sim/skills';
+import { AIDirector } from './sim/ai';
 
 export interface Playtest {
   id: string;
@@ -21,6 +22,11 @@ export const PLAYTESTS: Playtest[] = [
     help: 'A small patch with bushes and trees, where the bots sneak: creeping about, lying still, hiding in bushes. Now and then one stands up for a few seconds.',
   },
   {
+    id: 'heist',
+    label: 'Heist',
+    help: 'You stand at a treasure chest with seven AI players around who only play heists: grab loot, hide it, and rob each other.',
+  },
+  {
     id: 'bike',
     label: 'Bike',
     help: 'A bike next to you (X gets on and off), and an archer who hops on the back when you stop near them and shoots at the others. A new bike comes when the old one falls apart.',
@@ -29,6 +35,11 @@ export const PLAYTESTS: Playtest[] = [
     id: 'shacks',
     label: 'Building and wrecking shacks',
     help: 'Plenty of Prestige and coins to build shacks with (Z), one of each kind built by someone else to shop at or wreck, and a devil totem close by.',
+  },
+  {
+    id: 'pickpocket',
+    label: 'Pickpocketing',
+    help: 'Bots with full pockets stroll about and stop now and then. Sneak up behind one (C) and hold E. A cobbler close by sells quiet boots, to keep up with the ones that walk.',
   },
 ];
 
@@ -46,14 +57,43 @@ export interface PlaytestRun {
 
 export function startPlaytest(id: string, sim: Sim, opts: PlaytestOptions): PlaytestRun {
   switch (id) {
+    case 'heist':
+      return heistTest(sim, opts);
     case 'bike':
       return bikeTest(sim, opts);
     case 'shacks':
       return shackTest(sim, opts);
+    case 'pickpocket':
+      return pickpocketTest(sim, opts);
     case 'crouch':
     default:
       return crouchTest(sim, opts);
   }
+}
+
+// ---- heist ----------------------------------------------------------------------
+
+const HEIST_BOTS = 7;
+
+function heistTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
+  const w = sim.world;
+  const rng = new Rng((Math.random() * 1e9) | 0);
+  const ai = new AIDirector(sim, (Math.random() * 1e9) | 0);
+  // (A map without room for a heist: then around the start.)
+  const { center, radius } = sim.heists[0]?.arena ?? { center: w.spawnPoint, radius: 26 };
+  const me = sim.addPlayer({
+    name: opts.humanName,
+    color: 0xffc83d,
+    skills: opts.humanSkills,
+    isHuman: true,
+    pos: w.findLand(rng, center, 2, 4),
+    tag: opts.humanTag ?? undefined,
+  });
+  for (const b of botProfiles(HEIST_BOTS)) {
+    const p = sim.addPlayer({ name: b.name, color: b.color, skills: b.skills, pos: w.findLand(rng, center, radius * 0.6, radius) });
+    ai.add(p, b.personality).only = 'heist';
+  }
+  return { me, step: (dt) => ai.update(dt) };
 }
 
 // ---- shacks -----------------------------------------------------------------------
@@ -88,6 +128,26 @@ function shackTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
   };
 }
 
+// ---- pickpocketing ----------------------------------------------------------------
+
+/** Bots to steal from, walking upright around a small patch, and a cobbler for quiet boots. */
+function pickpocketTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
+  const run = crouchTest(sim, opts, false);
+  const { me } = run;
+  const w = sim.world;
+  const rng = new Rng((Math.random() * 1e9) | 0);
+  me.coins = 200;
+  const bots = sim.players.filter((p) => p !== me);
+  for (const p of bots) {
+    p.coins = Math.floor(rng.range(50, 600));
+    p.prestige = Math.floor(rng.range(50, 600));
+  }
+  let spot = w.findLand(rng, me.pos, 5, 9);
+  for (let k = 0; k < 100 && w.obstaclesNear(spot, 1.5).length; k++) spot = w.findLand(rng, me.pos, 5, 12);
+  sim.placeShack('boots', spot, heading(sub(me.pos, spot)), bots[0]);
+  return run;
+}
+
 // ---- crouching ------------------------------------------------------------------
 
 /** How big the patch is, and how many bots sneak around in it. */
@@ -113,7 +173,8 @@ interface Sneaker {
   switchAt: number;
 }
 
-function crouchTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
+/** @param hide False: the bots never sneak, but walk about and stop in plain sight. */
+function crouchTest(sim: Sim, opts: PlaytestOptions, hide = true): PlaytestRun {
   const w = sim.world;
   const rng = new Rng((Math.random() * 1e9) | 0);
   const center = coverPatch(sim);
@@ -131,7 +192,7 @@ function crouchTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
   const sneakers: Sneaker[] = botProfiles(CROUCH_BOTS).map((b) => {
     const p = sim.addPlayer({ name: b.name, color: b.color, skills: b.skills, pos: w.findLand(rng, center, 5, CROUCH_RADIUS) });
     p.facing = rng.range(0, Math.PI * 2);
-    const upright = rng.next() < 0.3;
+    const upright = !hide || rng.next() < 0.3;
     return {
       p,
       target: null,
@@ -139,7 +200,7 @@ function crouchTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
       checkPos: { ...p.pos },
       checkAt: sim.time,
       upright,
-      switchAt: sim.time + (upright ? rng.range(UPRIGHT_MIN, UPRIGHT_MAX) : rng.range(0, SNEAK_MAX)),
+      switchAt: !hide ? Infinity : sim.time + (upright ? rng.range(UPRIGHT_MIN, UPRIGHT_MAX) : rng.range(0, SNEAK_MAX)),
     };
   });
 

@@ -92,10 +92,11 @@ The three zones of the [designer guide](../designerGuide.md#zones) are separate 
 | | Start | Average | Warzone |
 | --- | --- | --- | --- |
 | Look | A bright spring day: blossom, petals, clouds | An autumn afternoon with falling leaves | A scorched forest at dusk: fog, embers, stakes and banners |
-| Flower hunts / pigeon shoots / keep-up fields | 3 / 3 / 6 | 2 / 2 / 5 | 1 / 1 / 2 |
-| Devil / angel / survival totems | none | 2 / 1 / 0 | 6 / 0 / 3 |
+| Flower hunts / pigeon shoots / keep-up fields / heists | 3 / 2 / 4 / 3 | 1 / 1 / 3 / 5 | 1 / 1 / 2 / 2 |
+| Devil / angel / survival totems | none | 1 / 1 / 0 | 6 / 0 / 3 |
 | Solo safe games pay (flower hunt, pigeon shoot) | ×1 | ×1.5 | ×4 |
-| Cooperative safe games pay (keep-up) | ×1 | ×1.5 | ×3.5 |
+| Cooperative and competitive safe games pay (keep-up, heist) | ×1 | ×1.5 | ×3.5 |
+| A pickpocket takes | (no stealing) | ×1 | ×2 |
 | Dangerous games pay | (none) | ×1 | ×2 |
 | Duels | no | yes | yes |
 | Nearest revival totem (on average) | 28 m | 40 m | 58 m |
@@ -103,8 +104,7 @@ The three zones of the [designer guide](../designerGuide.md#zones) are separate 
 | Land | Gentle hills, few trees | As usual | Steeper, dense woods, few bridges |
 
 The zone is part of the world (`World.zone`), and the host tells its guests which one it is, so everyone generates the same
-landscape. Attacks work the same in every zone. Competitive safe and competitive risky games are in the designer guide but not
-built yet, so no zone has them.
+landscape. Attacks work the same in every zone.
 
 ### Controls
 
@@ -114,7 +114,7 @@ built yet, so no zone has them.
 | Mouse | Look around: click to lock the mouse, or drag. Wheel zooms |
 | Shift | Sprint (Running skill), costs stamina |
 | Space | Jump, about a meter high; costs a little stamina. On a keep-up field, the only way to touch a ball |
-| E (hold) | Start a hunt or shoot at its totem, or borrow a catapult there; get a ball at a keep-up post; take a totem's quest; revive as a ghost (or take revenge at a judge totem); pick a flower; open or close a shack, or a shop as a ghost |
+| E (hold) | Start a hunt or shoot at its totem, or borrow a catapult there; get a ball at a keep-up post; take a totem's quest; revive as a ghost (or take revenge at a judge totem); pick a flower; while sneaking right behind someone, pick their pocket; open or close a shack, or a shop as a ghost |
 | X | Get on the bike next to you (or on its back, if someone drives it), or off it |
 | F or click | Attack with what you carry, raise the shield (hold to keep it up), or sling a stone (catapult), toward where the camera looks |
 | Mouse up, or R / V | Look up (and down). Past level the camera stops sinking and tilts up, so you can aim up into the trees |
@@ -142,6 +142,17 @@ built yet, so no zone has them.
 | Main skills: Sight, Sixth sense: quests, Running | 12 skill points to spend before playing. Sight sets how far you see flowers (and bush-hidden ones) and notice totems, Sixth sense the size and refill speed of the Sixth sense bar and the reach of its spells, Running sprint speed and stamina |
 | Prestige visible on every player | Shown on name tags and the leaderboard |
 | Death and the ghost walk | Anyone hit by a sword or an arrow becomes a ghost where they fell. Ghosts drift through the living, cannot pick or fight, and find their way (Sixth sense helps) to one of the revival totems (twelve on the usual map, so the nearest is about 40 m away); each has a few charges, and moves elsewhere when they run out. A revived player cannot be hit for 3 s |
+
+## Heist
+
+| Topic | What it does |
+| --- | --- |
+| Idea | 45 loot lies in a treasure chest in the middle of an area. Carry it off, hide it in your own stash, and rob the stashes of others. After 120 s every piece in your stash pays 10 Prestige; loot you still carry pays nothing. The rules and numbers are in `src/sim/heist.ts` |
+| Loot | You carry 5 pieces at most, in a sack everyone sees on your back. You have one stash, at least 9 m from the chest. Whoever dies or walks out of the area drops the sack for anyone to take |
+| Finding a stash | Others notice it from 6 m in the open, 4 m by a tree and 2.5 m in a bush. Whoever sees you hide loot knows where it is |
+| Sneaking | Nobody who has not spotted you learns anything from what you do, and robbing while sneaking does not warn the owner: they find out when they come within 6 m |
+| Bots | They know only the stashes they came close to or saw being used, tail players who carry loot, and leave a stash alone while its owner is in sight near it. They do not kill for loot |
+| Playtest | `Heist` in the Playtests menu starts you at a chest with seven bots |
 
 ## Pigeon shoot
 
@@ -298,8 +309,9 @@ The orbs circling a revival totem show its charges.
 | Three hits | Any blade or arrow from anyone but the builder takes one of its 3 hits; it looks worse after each (`src/render/shacks.ts`) and does not mend. A devil who brings one down gets +200: less than it costs, so building one for a friend to wreck never pays |
 | Only for the living | Ghosts do not see shacks and float through them. They are on the minimap and the Tab map as little houses (a white rim: yours) |
 | One thing at a time | What you buy takes the place of what you carry, and is yours until you die: coming back to life, you have nothing. A duel's lent sword or a borrowed catapult stays in hand until it goes back, then you hold what you bought |
+| Dropped weapons | When someone dies, the weapon they carry has a 50% chance (`WEAPON_SURVIVAL`) to drop where they fell; otherwise it breaks. Anyone alive picks it up with E, and what they carried is left in its place. It is gone after 60 s. Something lent (a duel's sword, a catapult) never drops. Empty-handed bots pick up a usable weapon within 30 m |
 | Prices (`src/sim/weapons.ts`) | Sword 10, bow 20, spear 50, great axe 70, longbow 45, crossbow 60, shield 50 coins |
-| The shield | F raises it, holding F keeps it up. While it is up it stops blades and arrows from the front (half-angle 1.3 rad), and you move at 45% speed. Raising it into someone, or walking into them with it up (0.6 m edge to edge), knocks their weapon away: they carry nothing until they buy one or die. A shield cannot kill. Disarming a duelist ends the duel with no winner. An angel who disarms a devil is paid as for a kill (+60). A disarmed devil stops being a devil: their quest ends at once (other quests go on) |
+| The shield | F raises it, holding F keeps it up. While it is up it stops blades and arrows from the front (half-angle 1.3 rad), and you move at 45% speed. Raising it into someone, or walking into them with it up (0.6 m edge to edge), knocks their weapon away: they carry nothing until they buy one, pick one up or die. A shield cannot kill. Disarming a duelist ends the duel with no winner. An angel who disarms a devil is paid as for a kill (+60). A disarmed devil stops being a devil: their quest ends at once (other quests go on) |
 | Bots arm too | Once per life a bot with no quest, three times the price in coins and a shack that sells it within 60 m may buy a weapon its role likes (fighters: spear, axe, longbow, crossbow; guardians: mostly the shield; builders: shield or crossbow). A disarmed bot walks to the nearest shack and buys what it can pay for. Shield bots raise it within 4 m of their target and walk into them |
 | Bots build and wreck | A bot with no quest and 600 Prestige builds a shack where it happens to be, when there are few of that kind for the crowd (one smithy and one bowyer per 14 players, a cobbler per 40) and none within 60 m. A devil bot goes for a shack within 60 m unless a victim is within 10 m |
 
@@ -312,12 +324,23 @@ Cobblers sell boots, worn next to a weapon and lost on death (`src/sim/boots.ts`
 | Runner boots | free, the default | Sprint as usual, but stamina comes back only while standing still (1 s of sprint per second) |
 | Sprint boots | 30 | Stamina comes back while moving too, but after a sprint you go at 60% of walking speed until the bar is full. The refill rate follows from the sprint speed, so that a sprint plus its recovery covers exactly the ground walking would |
 | Skates | 40 | No sprinting: going straight builds speed from 75% of walking speed to twice walking speed in 4 s, and turning loses it (a right angle loses all of it). Fast skaters trample flowers and scare pigeons like sprinters |
+| Quiet boots | 40 | Sneaking goes at full walking speed, for 0.5 s of stamina per second. Stamina comes back at 0.3 s per second, moving or not, but never while sneaking |
 
-Everyone can see what you wear (`src/render/boots.ts`): brown lace-ups, orange boots with little wings, or roller skates, ridden with
-long gliding strokes. Shoes bought at a shop go over the boots, but the wings and wheels still show. Sprint boots also show how tired
+Everyone can see what you wear (`src/render/boots.ts`): brown lace-ups, orange boots with little wings, roller skates, ridden with
+long gliding strokes, or dark boots on a lavender fleece sole. Shoes bought at a shop go over the boots, but the wings, wheels and fleece still show. Sprint boots also show how tired
 you are: the emptier the bar, the redder the cheeks and the more sweat, and you bend over panting until it is full.
 
 Bots play in runner boots.
+
+### Pickpocketing
+
+Sneak up behind someone (within 1.9 m, in their 140° blind spot) who does not see you, and hold E for 2 s: you take 10% of their coins and
+10% of their Prestige, at least 10 and at most 50 of each. You may walk along with them, for which you need quiet boots: a walker is
+faster than a sneaker. It breaks off when they turn around, spot you or get away, or when you let go. Only the victim has to be unaware;
+others may look on. Two seconds later the victim is told they were stolen from, but not by whom; until then their own coins and Prestige
+still show the old numbers on their screen. The same player cannot be stolen from again for 60 s. Bots can be robbed but do not steal. In
+a heist, taking and robbing loot goes before it, and it goes before hiding loot. The
+numbers are the `STEAL_` constants in `src/sim/sim.ts`, and the start menu's Playtest list has a *Pickpocketing* situation to try it in.
 
 ### The bike
 

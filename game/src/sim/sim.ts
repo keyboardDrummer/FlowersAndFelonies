@@ -1,4 +1,4 @@
-import { Boot, RUNNER_REGEN, SKATE_RAMP, SKATE_START, SKATE_STOP_LOSS, SKATE_TOP, SKATE_TURN_LOSS, WINDED_SPEED, bootSpec, sprintBootRegen } from './boots';
+import { Boot, QUIET_COST, QUIET_REGEN, RUNNER_REGEN, SKATE_RAMP, SKATE_START, SKATE_STOP_LOSS, SKATE_TOP, SKATE_TURN_LOSS, WINDED_SPEED, bootSpec, sprintBootRegen } from './boots';
 import {
   BIKE_ACCEL,
   BIKE_BOARD_SPEED,
@@ -57,11 +57,33 @@ import {
   totemSightRange,
 } from './skills';
 import { BLIND_SPOT_ANGLE, PLAYER_RADIUS } from './constants';
+import {
+  BAG_SIZE,
+  HANDLING_TIME,
+  HEIST_DURATION,
+  HEIST_LEASH,
+  HEIST_LOOT,
+  HEIST_SPOTS,
+  HIDE_MIN_DIST,
+  Handling,
+  HandlingKind,
+  HeistGame,
+  HeistSpot,
+  PRESTIGE_PER_LOOT,
+  STASH_CHECK,
+  STASH_RANGE,
+  STASH_SIGHT,
+  Sack,
+  Stash,
+} from './heist';
 import { Arena, World, insideArena } from './world';
-import { Zone, zonePay } from './zones';
+import { Zone, hasGames, zonePay } from './zones';
 import { Outfit, Slot, Wardrobe, cosmetic, price, sanitizeWardrobe, withArticle } from './cosmetics';
 import { FREE_TRACK, track } from './tracks';
 import {
+  DROPPED_SECONDS,
+  GRAB_RANGE,
+  WEAPON_SURVIVAL,
   BASH_RANGE,
   BASH_DELAY,
   BLOCK_ARC,
@@ -250,6 +272,26 @@ export const STILL_SECONDS = 0.6;
 export const TREE_COVER = 1.5;
 export type Cover = 'bush' | 'tree';
 
+// ---- pickpocketing ------------------------------------------------------------------
+/**
+ * Sneak up behind someone who does not see you and hold E for STEAL_SECONDS to take some of
+ * their coins and Prestige. You have to stay close, in their blind spot and unseen by them all
+ * that time (who else sees you does not matter), but you may walk along with them. They only
+ * notice STEAL_NOTICE_SECONDS later, and are not told who it was.
+ */
+export const STEAL_RANGE = 1.9;
+export const STEAL_SECONDS = 2;
+export const STEAL_NOTICE_SECONDS = 2;
+/** Taken of the coins, and of the Prestige: this share, within these bounds, and never more than there is. */
+export const STEAL_SHARE = 0.1;
+export const STEAL_MIN = 10;
+export const STEAL_MAX = 50;
+/** After a theft, nobody can steal from the same player again for this long. */
+export const STEAL_COOLDOWN = 60;
+/** What a theft takes of this much. A zone where risky games pay more multiplies the share and its bounds. */
+export const loot = (have: number, times = 1) =>
+  Math.max(0, Math.min(have, STEAL_MAX * times, Math.max(STEAL_MIN * times, Math.round(have * STEAL_SHARE * times))));
+
 /**
  * Sword combo: a slash from the right, a backhand from the left, then an overhead
  * finisher with more reach. The first swing is raised longest (the telegraph); a
@@ -389,7 +431,7 @@ export const ghostOnly = (kind: TotemKind) => kind === 'revive' || kind === 'jud
 export type { Weapon };
 export { BASH_RANGE, BLOCK_ARC, BLOCK_TIME, BLOCK_COOLDOWN, SHIELD_SPEED };
 export type Item = Weapon | 'catapult';
-export type Sport = 'flowers' | 'pigeons';
+export type Sport = 'flowers' | 'pigeons' | 'heist';
 export type QuestKind = 'devil' | 'angel' | 'revenge' | 'survival';
 /** The rituals: look for a duel, (during one) sense where your opponent is, or find the nearest devil. */
 export type RitualKind = 'duel' | 'compass' | 'devil';
@@ -400,7 +442,7 @@ export interface PlayerInput {
   /** Desired move direction in world space, length 0..1. */
   move: Vec2;
   sprint: boolean;
-  /** Held: start a hunt at a marker, take a totem's quest, revive, or pick a flower. */
+  /** Held: start a game at a marker, take a totem's quest, revive, handle loot in a heist, or pick a flower. */
   interact: boolean;
   /** Pressed this tick: use Sixth sense on the nearest flower (a ghost: on the way to a revival totem). */
   sense: boolean;
@@ -532,6 +574,12 @@ export interface Player {
   devilSense: { id: number | null; until: number } | null;
   pickTarget: number | null;
   pickProgress: number;
+  /** Picking someone's pocket: whose (player id), since when, and when it succeeds. */
+  steal: { victim: number; start: number; end: number } | null;
+  /** The last theft from this player: when, what it took, and whether they noticed yet. Forgotten once they can be robbed again. */
+  robbed: { at: number; coins: number; prestige: number; noticed: boolean } | null;
+  /** In a heist: the loot being grabbed, hidden or robbed right now. */
+  handling: Handling | null;
   prestige: number;
   /** Coins to spend at the shops: one for every Prestige point earned. */
   coins: number;
@@ -707,6 +755,15 @@ export interface ShootSpot {
   freeAt: number;
 }
 
+/** A weapon on the ground, where its carrier died (or swapped it for another). Anyone alive can pick it up. */
+export interface DroppedWeapon {
+  id: number;
+  weapon: Weapon;
+  pos: Vec2;
+  /** It is gone at this time. */
+  until: number;
+}
+
 /** A shop stall. Only ghosts can see it; walking up to it opens its inventory. */
 export interface Shop {
   id: number;
@@ -755,14 +812,16 @@ export interface GameResult {
   arenaId: number;
   center: Vec2;
   startedBy: number;
-  /** Flowers picked, or pigeons hit, per player id. */
+  /** Flowers picked, pigeons hit, or loot in the stash at the end of a heist, per player id. */
   picks: Record<number, number>;
-  /** Flowers picked, or pigeons hit. */
+  /** Flowers picked, pigeons hit, or loot stashed in all. */
   picked: number;
-  /** Flowers trampled, or pigeons that flew off. */
+  /** Flowers trampled, pigeons that flew off, or loot nobody had stashed. */
   trampled: number;
   /** Prestige earned per player id, when it is not a fixed amount per pick (pigeons). */
   earned?: Record<number, number>;
+  /** Heist: pieces robbed from others, per player id. */
+  robbed?: Record<number, number>;
   reason: EndReason;
   endedAt: number;
 }
@@ -792,6 +851,7 @@ export type EventType =
   | 'flush'
   | 'buy'
   | 'arm'
+  | 'grab'
   | 'bike'
   | 'bikeEnd'
   | 'build'
@@ -807,7 +867,13 @@ export type EventType =
   | 'revenge'
   | 'gather'
   | 'survival'
-  | 'reveal';
+  | 'reveal'
+  | 'steal'
+  | 'robbed'
+  | 'loot'
+  | 'stash'
+  | 'rob'
+  | 'emptied';
 export interface SimEvent {
   /** Increases by one per event; never reused, even after old events are dropped. */
   seq: number;
@@ -857,6 +923,7 @@ export interface SimCounters {
   nextArrowId: number;
   nextPigeonId: number;
   nextBallId: number;
+  nextDropId: number;
   nextBikeId?: number;
   nextShackId: number;
   /** Not an id, but the new host needs it too: the averaged ghost count that sets revival totem charges. */
@@ -872,6 +939,7 @@ export function payIn(zone: Zone) {
     pigeon: solo(PRESTIGE_PER_PIGEON),
     flyingPigeon: solo(PRESTIGE_PER_FLYING_PIGEON),
     pass: zonePay(zone, 'cooperativeSafe', PRESTIGE_PER_PASS),
+    loot: zonePay(zone, 'competitiveSafe', PRESTIGE_PER_LOOT),
     kill: dangerous(PRESTIGE_PER_KILL),
     devil: dangerous(PRESTIGE_PER_DEVIL),
     revenge: dangerous(REVENGE_REWARD),
@@ -891,6 +959,8 @@ export class Sim {
   ghostAverage = 0;
   /** K for new revival totems' charges (a field, so the tuning script can try others). */
   reviveChargeFactor = REVIVE_CHARGE_FACTOR;
+  /** The chance that a weapon drops when its carrier dies (a field, so tests can fix it). */
+  weaponSurvival = WEAPON_SURVIVAL;
   readonly players: Player[] = [];
   readonly flowers: Flower[] = [];
   /** The flower hunt spots. Each moves somewhere else after its hunt. */
@@ -898,11 +968,15 @@ export class Sim {
   /** The pigeon shoot spots. Each moves somewhere else after its shoot. */
   readonly ranges: ShootSpot[] = [];
   readonly pigeons: Pigeon[] = [];
+  /** The heist spots. Each moves somewhere else after its heist. */
+  readonly heists: HeistSpot[] = [];
   readonly totems: Totem[] = [];
   /** Keep-up fields. A post moves somewhere else when its balls run out. */
   readonly fields: BallField[] = [];
   /** Shop stalls, seen only by ghosts. They stay where they are. */
   readonly shops: Shop[] = [];
+  /** Weapons lying on the ground. */
+  readonly dropped: DroppedWeapon[] = [];
   /** The shacks players built, seen only by the living. They stand until someone brings them down. */
   readonly shacks: Shack[] = [];
   private nextShackId = 1;
@@ -919,6 +993,11 @@ export class Sim {
   private nextTotemId = 1;
   private nextArrowId = 1;
   private nextPigeonId = 1;
+  private nextDropId = 1;
+  /** Who picked up a weapon and still holds E: they must let go first, or they would swap back and forth. */
+  private readonly grabbing = new Set<number>();
+  /** Who picked a pocket and still holds E (by player id): that press does nothing else. */
+  private readonly robbing = new Set<number>();
   private nextBikeId = 1;
   private readonly rng: Rng;
   /**
@@ -930,7 +1009,7 @@ export class Sim {
   constructor(
     readonly world: World,
     seed = 1,
-    opts: { huntSpots?: number; shootSpots?: number; ballFields?: number; totems?: Partial<Record<TotemKind, number>>; shops?: number } = {},
+    opts: { huntSpots?: number; shootSpots?: number; ballFields?: number; heistSpots?: number; totems?: Partial<Record<TotemKind, number>>; shops?: number } = {},
   ) {
     this.rng = new Rng(seed);
     const zone = world.zone;
@@ -983,6 +1062,15 @@ export class Sim {
     const judgeRng = new Rng(seed * 15485863 + 47);
     for (let i = 0; i < counts.judge; i++) {
       this.totems.push({ id: this.nextTotemId++, kind: 'judge', pos: this.findTotemSpot(undefined, judgeRng), readyAt: 0, charges: 1 });
+    }
+    // Heist spots go where there is still room. Their own random numbers too.
+    const heistRng = new Rng(seed * 32452843 + 61);
+    for (let i = 0; i < (opts.heistSpots ?? zone.games.heistSpots ?? HEIST_SPOTS); i++) {
+      // The first one is not too far from the start.
+      const a =
+        (i === 0 ? this.findHeistSite(world.spawnPoint, 40, 130, undefined, heistRng) : null) ??
+        this.findHeistSite(v(0, 0), 0, world.halfSize * 1.4, undefined, heistRng);
+      if (a) this.heists.push({ arena: a, game: null, freeAt: 0 });
     }
     // Shacks that were there before anyone came: each kind as far from the others as a few tries allow.
     const shackRng = new Rng(seed * 6700417 + 5);
@@ -1048,6 +1136,9 @@ export class Sim {
       devilSense: null,
       pickTarget: null,
       pickProgress: 0,
+      steal: null,
+      robbed: null,
+      handling: null,
       prestige: 0,
       coins: wardrobe.coins,
       owned: wardrobe.owned,
@@ -1084,6 +1175,7 @@ export class Sim {
     if (!p) return;
     const foe = this.duelFoe(p);
     if (foe) this.finishDuel(p, foe, null, `${p.name} left`);
+    this.dropBag(p);
     this.duelFriends.delete(p.id);
     this.players.splice(this.players.indexOf(p), 1);
     if (announce) this.log('leave', `${p.name} left`, 'info', []);
@@ -1105,6 +1197,7 @@ export class Sim {
       nextArrowId: this.nextArrowId,
       nextPigeonId: this.nextPigeonId,
       nextBallId: this.nextBallId,
+      nextDropId: this.nextDropId,
       nextBikeId: this.nextBikeId,
       nextShackId: this.nextShackId,
       ghostAverage: this.ghostAverage,
@@ -1117,8 +1210,8 @@ export class Sim {
    */
   resumeAsHost(c: Partial<SimCounters> | undefined) {
     const above = (ids: number[]) => ids.reduce((m, x) => Math.max(m, x + 1), 1);
-    const games = [...this.hunts.map((h) => h.game?.id ?? 0), ...this.ranges.map((r) => r.game?.id ?? 0), ...this.results.map((r) => r.gameId)];
-    const arenas = [...this.hunts, ...this.ranges, ...this.fields].map((h) => h.arena.id);
+    const games = [...this.hunts.map((h) => h.game?.id ?? 0), ...this.ranges.map((r) => r.game?.id ?? 0), ...this.heists.map((h) => h.game?.id ?? 0), ...this.results.map((r) => r.gameId)];
+    const arenas = [...this.hunts, ...this.ranges, ...this.fields, ...this.heists].map((h) => h.arena.id);
     this.eventSeq = Math.max(this.eventSeq, c?.eventSeq ?? 0, ...this.events.map((e) => e.seq));
     this.nextPlayerId = Math.max(this.nextPlayerId, c?.nextPlayerId ?? 0, above(this.players.map((p) => p.id)));
     this.nextFlowerId = Math.max(this.nextFlowerId, c?.nextFlowerId ?? 0, above(this.flowers.map((f) => f.id)));
@@ -1129,6 +1222,7 @@ export class Sim {
     this.nextPigeonId = Math.max(this.nextPigeonId, c?.nextPigeonId ?? 0, above(this.pigeons.map((p) => p.id)));
     const balls = this.fields.flatMap((f) => f.balls.map((b) => b.id));
     this.nextBallId = Math.max(this.nextBallId, c?.nextBallId ?? 0, above(balls));
+    this.nextDropId = Math.max(this.nextDropId, c?.nextDropId ?? 0, above(this.dropped.map((d) => d.id)));
     this.nextBikeId = Math.max(this.nextBikeId, c?.nextBikeId ?? 0, above(this.bikes.map((b) => b.id)));
     this.nextShackId = Math.max(this.nextShackId, c?.nextShackId ?? 0, above(this.shacks.map((s) => s.id)));
     if (c?.ghostAverage !== undefined) this.ghostAverage = c.ghostAverage;
@@ -1256,6 +1350,27 @@ export class Sim {
     return best;
   }
 
+  /**
+   * The weapon on the ground that E picks up right now, if any: the nearest in reach that is not what
+   * they carry already. Totems, markers, ball posts and flowers go first; riders must get off.
+   */
+  grabbable(p: Player): DroppedWeapon | undefined {
+    if (p.ghost || p.ride || p.action || p.ritual || p.pickTarget !== null) return undefined;
+    let best: DroppedWeapon | undefined;
+    let bestD = GRAB_RANGE;
+    for (const d of this.dropped) {
+      const gap = dist(p.pos, d.pos);
+      if (gap > bestD || d.weapon === p.carried || d.until <= this.time) continue;
+      best = d;
+      bestD = gap;
+    }
+    if (!best || this.usableTotem(p) || this.claimable(p) || this.servable(p) || this.rangeMarker(p)) return undefined;
+    if (this.growingFlowers().some((f) => dist(p.pos, f.pos) <= PICK_RANGE && this.canSee(p, f))) return undefined;
+    // In a heist E handles loot first. Only hiding yields, since that can be done anywhere: else nobody with loot could pick up a weapon.
+    if (p.handling || this.heistClaimable(p) || (this.heistAction(p)?.kind ?? 'hide') !== 'hide') return undefined;
+    return best;
+  }
+
   /** Whether the player can buy this weapon right now: at a shack that sells it, with the coins, and not carrying one already. */
   canArm(p: Player, id: Weapon): boolean {
     const w = weaponSpec(id);
@@ -1281,7 +1396,7 @@ export class Sim {
     const w = this.world;
     const c = this.buildSpot(p, facing);
     if (this.shackNear(c, SHACK_GAP)) return 'too close to another shack';
-    const markers = [...this.hunts, ...this.ranges, ...this.fields].map((h) => h.arena.center);
+    const markers = [...this.hunts, ...this.ranges, ...this.fields, ...this.heists].map((h) => h.arena.center);
     // (Totems only ghosts can see do not count: that would give them away, and ghosts float through shacks.)
     const totems = this.totems.filter((t) => t.readyAt <= this.time && !ghostOnly(t.kind)).map((t) => t.pos);
     if ([...markers, ...totems].some((m) => dist(m, c) < SHACK_GAP / 2)) return 'too close to a totem';
@@ -1433,6 +1548,13 @@ export class Sim {
   /** Players who started hiding this step. */
   private justHid: Player[] = [];
 
+  /** Whether a spot is in front of or beside a viewer, not in the blind spot behind it. */
+  inView(viewer: Player, at: Vec2): boolean {
+    const rel = sub(at, viewer.pos);
+    const f = fromHeading(viewer.facing);
+    return rel.x * f.x + rel.z * f.z >= VIEW_COS * len(rel);
+  }
+
   /** Keeps track of who is looking at whom among the hidden. */
   private updateGaze() {
     for (const v of this.players) {
@@ -1535,9 +1657,11 @@ export class Sim {
     this.startlePigeons();
     for (const h of this.hunts) this.updateGame(h, dt);
     for (const r of this.ranges) this.updateShoot(r, dt);
+    for (const h of this.heists) this.updateHeist(h, dt);
     this.returnCatapults();
     this.matchDuels();
     this.stepGatherings();
+    for (let i = this.dropped.length - 1; i >= 0; i--) if (this.dropped[i].until <= this.time) this.dropped.splice(i, 1);
     for (const p of this.players) {
       p.input.ritual = undefined;
       p.input.duelFriends = undefined;
@@ -1573,6 +1697,7 @@ export class Sim {
     if (p.quest?.kind === 'survival') this.stepSurvival(p);
     if (p.ghost && p.revengeOn !== null && !this.player(p.revengeOn)) p.revengeOn = null;
     this.stepAction(p, input);
+    this.stepRobbed(p);
 
     if (input.face !== undefined && !p.action) p.facing = input.face;
     // A ghost has only one thing to sense: the way back to life. On a revenge, it is the killer.
@@ -1591,12 +1716,23 @@ export class Sim {
     if (input.ritual) this.startRitual(p, input.ritual, input.duelFriends);
     this.stepRitual(p, input);
 
-    // Interact: revive or take a quest at a totem, start a hunt or a shoot, borrow a catapult, otherwise pick.
+    // Interact: revive or take a quest at a totem, start a hunt or a shoot, borrow a catapult, pick a pocket, otherwise pick a flower.
     const totem = input.interact ? this.usableTotem(p) : undefined;
     const spot = input.interact && p.pickTarget === null ? this.claimable(p) : undefined;
     const field = input.interact && !totem && !spot ? this.servable(p) : undefined;
     const range = input.interact && !totem && !spot && p.pickTarget === null ? this.rangeMarker(p) : undefined;
-    if (totem) {
+    if (!input.interact) this.grabbing.delete(p.id);
+    if (!input.interact) this.robbing.delete(p.id);
+    // A weapon on the ground goes first, but walking over one does not break off a theft under way.
+    const drop = input.interact && !p.steal && !this.robbing.has(p.id) && !this.grabbing.has(p.id) ? this.grabbable(p) : undefined;
+    const hoard = input.interact && !drop && !totem && !spot && !field && !range ? this.heistClaimable(p) : undefined;
+    const stealing = input.interact && !drop && !totem && !spot && !field && !range && !hoard && p.pickTarget === null && this.steal(p);
+    if (!stealing) p.steal = null;
+    const handling = input.interact && !drop && !totem && !spot && !field && !range && !hoard && !stealing && this.stepHandling(p, dt);
+    if (!handling) p.handling = null;
+    if (drop) {
+      this.grab(p, drop);
+    } else if (totem) {
       this.useTotem(p, totem);
     } else if (field) {
       this.serve(field, p);
@@ -1605,7 +1741,12 @@ export class Sim {
     } else if (range) {
       if (range.game) this.borrowCatapult(p);
       else this.startShoot(range, p);
-    } else if (input.interact && !p.ghost && !p.ride) {
+    } else if (hoard) {
+      this.startHeist(hoard, p);
+    } else if (handling) {
+      p.pickTarget = null;
+      p.pickProgress = 0;
+    } else if (input.interact && !p.ghost && !p.ride && !stealing) {
       this.pick(p, dt);
     } else {
       p.pickTarget = null;
@@ -1625,21 +1766,25 @@ export class Sim {
     p.sneaking = !!input.sneak && !p.ghost;
     const skating = p.boots === 'skates' && !p.ghost;
     p.sprinting = input.sprint && !skating && !p.sneaking && moving && !p.exhausted && p.stamina > 0 && !p.ghost;
-    if (p.sprinting) {
-      p.stamina = Math.max(0, p.stamina - dt);
+    // Quiet boots: sneaking goes at walking speed, for as long as the stamina lasts.
+    const quiet = p.boots === 'quiet' && p.sneaking && moving && !p.exhausted && p.stamina > 0 && p.pickTarget === null;
+    if (p.sprinting || quiet) {
+      p.stamina = Math.max(0, p.stamina - dt * (quiet ? QUIET_COST : 1));
       if (p.stamina === 0) p.exhausted = true;
     } else if (p.ghost) {
       p.stamina = Math.min(max, p.stamina + STAMINA_REGEN * dt);
     } else if (p.boots === 'sprint') {
       // Refills while moving too, but you are slow until it is full (see isWinded).
       p.stamina = Math.min(max, p.stamina + sprintBootRegen(sprintSpeed(p.skills)) * dt);
+    } else if (p.boots === 'quiet') {
+      if (!p.sneaking) p.stamina = Math.min(max, p.stamina + QUIET_REGEN * dt);
     } else if (!moving) {
       // Runner boots: stamina comes back only while standing still.
       p.stamina = Math.min(max, p.stamina + RUNNER_REGEN * dt);
     }
     // Picking means crouching: slow walk only. Swinging and drawing slow you too, and a raised shield more.
-    const picking = p.pickTarget !== null;
-    let speed = picking ? 1.2 : p.sprinting ? sprintSpeed(p.skills) : p.sneaking ? WALK_SPEED * SNEAK_SPEED : WALK_SPEED;
+    const picking = p.pickTarget !== null || (!!p.handling && !p.handling.done);
+    let speed = picking ? 1.2 : p.sprinting ? sprintSpeed(p.skills) : p.sneaking && !quiet ? WALK_SPEED * SNEAK_SPEED : WALK_SPEED;
     if (this.isWinded(p)) speed = Math.min(speed, WALK_SPEED * WINDED_SPEED);
     if (skating) {
       // Speed builds going straight, and turning (or stopping) loses it.
@@ -1781,6 +1926,91 @@ export class Sim {
     if (p.pickProgress >= PICK_TIME) this.completePick(p, target);
   }
 
+  // ---- pickpocketing --------------------------------------------------------------
+
+  /** Whether p is in q's blind spot, close enough to reach their pockets. */
+  private atPockets(p: Player, q: Player): boolean {
+    const rel = sub(p.pos, q.pos);
+    const d = len(rel);
+    const f = fromHeading(q.facing);
+    return d <= STEAL_RANGE && rel.x * f.x + rel.z * f.z < VIEW_COS * d;
+  }
+
+  /** Why p cannot steal from q, whose back they are at; null when they can. */
+  private stealProblem(p: Player, q: Player): string | null {
+    if (!hasGames(this.world.zone, 'competitiveRisky')) return `nobody picks pockets in the ${this.world.zone.title.toLowerCase()}`;
+    if (p.hideWidth === null) return 'you have to sneak';
+    if (this.canSeePlayer(q, p)) return 'they know you are there';
+    if (q.robbed) return 'they were stolen from just now';
+    return loot(q.coins) + loot(q.prestige) > 0 ? null : 'they have nothing to steal';
+  }
+
+  /** The player whose pockets p is at, if any (one they can steal from first), and what stops them from stealing. */
+  stealMark(p: Player): { victim: Player; problem: string | null } | undefined {
+    if (p.ghost || p.ride || p.pickTarget !== null) return undefined;
+    // What else E does here goes first, except hiding loot in a heist, which can be done anywhere.
+    if (this.usableTotem(p) || this.claimable(p) || this.servable(p) || this.rangeMarker(p) || this.heistClaimable(p)) return undefined;
+    if (p.handling || (this.heistAction(p)?.kind ?? 'hide') !== 'hide') return undefined;
+    let best: { victim: Player; problem: string | null } | undefined;
+    for (const q of this.players) {
+      if (q === p || q.ghost || !this.atPockets(p, q)) continue;
+      const problem = this.stealProblem(p, q);
+      if (!best || (best.problem && !problem) || (!best.problem === !problem && dist(p.pos, q.pos) < dist(p.pos, best.victim.pos)))
+        best = { victim: q, problem };
+    }
+    return best;
+  }
+
+  canSteal(p: Player): boolean {
+    const m = this.stealMark(p);
+    return !!m && !m.problem;
+  }
+
+  /** How far along picking a pocket is, 0..1. */
+  stealProgress(p: Player): number {
+    const s = p.steal;
+    return s ? Math.max(0, Math.min(1, (this.time - s.start) / Math.max(0.01, s.end - s.start))) : 0;
+  }
+
+  /** E is held: goes on picking a pocket, or starts. False when there is none to pick. */
+  private steal(p: Player): boolean {
+    const times = this.world.zone.multiplier.competitiveRisky ?? 0;
+    if (this.robbing.has(p.id)) return true;
+    // Bots do not steal; they may hold E for something else with someone right in front of them.
+    if (p.ghost || p.ride || !p.isHuman) return false;
+    if (!p.steal) {
+      const m = this.stealMark(p);
+      if (!m || m.problem) return false;
+      p.steal = { victim: m.victim.id, start: this.time, end: this.time + STEAL_SECONDS };
+      return true;
+    }
+    const q = this.player(p.steal.victim);
+    if (!q || q.ghost || !this.atPockets(p, q) || this.stealProblem(p, q)) return false;
+    if (this.time < p.steal.end) return true;
+    p.steal = null;
+    this.robbing.add(p.id);
+    const coins = loot(q.coins, times);
+    const prestige = loot(q.prestige, times);
+    q.coins -= coins;
+    q.prestige -= prestige;
+    p.coins += coins;
+    p.prestige += prestige;
+    q.robbed = { at: this.time, coins, prestige, noticed: false };
+    this.log('steal', `${p.name} stole ${coins} coins and ${prestige} Prestige from ${q.name}`, 'good', [p.id], p.pos);
+    return true;
+  }
+
+  /** Someone stolen from notices a little later, and can be stolen from again after a while. */
+  private stepRobbed(p: Player) {
+    const r = p.robbed;
+    if (!r) return;
+    if (!r.noticed && this.time >= r.at + STEAL_NOTICE_SECONDS) {
+      r.noticed = true;
+      this.log('robbed', `${p.name} was stolen from! −${r.coins} coins, −${r.prestige} Prestige`, 'bad', [p.id], p.pos);
+    }
+    if (this.time >= r.at + STEAL_COOLDOWN) p.robbed = null;
+  }
+
   // ---- shopping ----------------------------------------------------------------
 
   private buy(p: Player, id: string) {
@@ -1806,14 +2036,31 @@ export class Sim {
     if (!this.canArm(p, id)) return;
     const w = weaponSpec(id)!;
     p.coins -= w.price;
+    this.carry(p, id);
+    this.sold(p, w.price, weaponWithArticle(id));
+  }
+
+  /** Gives p a weapon to carry, in hand at once unless something borrowed is. */
+  private carry(p: Player, id: Weapon) {
     const inHand = p.item === p.carried || p.item === null;
     p.carried = id;
-    if (inHand) {
-      p.item = id;
-      p.action = null;
-      p.combo = null;
-    }
-    this.sold(p, w.price, weaponWithArticle(id));
+    if (!inHand) return;
+    p.item = id;
+    p.action = null;
+    p.combo = null;
+  }
+
+  /** Picks a weapon up from the ground. What they carried is left in its place. */
+  private grab(p: Player, d: DroppedWeapon) {
+    this.grabbing.add(p.id);
+    this.dropped.splice(this.dropped.indexOf(d), 1);
+    if (p.carried) this.dropWeapon(p.carried, d.pos);
+    this.carry(p, d.weapon);
+    this.log('grab', `${p.name} picked up ${weaponWithArticle(d.weapon)}`, 'info', [p.id], p.pos);
+  }
+
+  private dropWeapon(weapon: Weapon, pos: Vec2) {
+    this.dropped.push({ id: this.nextDropId++, weapon, pos: { ...pos }, until: this.time + DROPPED_SECONDS });
   }
 
   /** Buys boots at a cobbler (runner boots are free). They are worn until you die. */
@@ -1922,7 +2169,7 @@ export class Sim {
   }
 
   private resolveCollisions() {
-    const markers = [...this.hunts, ...this.ranges, ...this.fields].map((h) => ({ pos: h.arena.center, radius: 0.6 }));
+    const markers = [...this.hunts, ...this.ranges, ...this.fields, ...this.heists].map((h) => ({ pos: h.arena.center, radius: 0.6 }));
     const totems = this.totems.filter((t) => t.readyAt <= this.time);
     const solidFor = (all: boolean) => totems.filter((t) => all || !ghostOnly(t.kind)).map((t) => ({ pos: t.pos, radius: 0.55 }));
     // Revival and judge totems are not there for the living: they walk through them, as they cannot see them.
@@ -2085,7 +2332,7 @@ export class Sim {
         ? wrap(add(near, scale(fromHeading(rng.range(0, Math.PI * 2)), rng.range(20, 60))))
         : v(rng.range(-lim, lim), rng.range(-lim, lim));
       if (w.blocked(c) || w.streamDistAt(c) < 4 || w.obstaclesNear(c, 2).length > 0) continue;
-      if ([...this.hunts, ...this.fields].some((h) => dist(c, h.arena.center) < h.arena.radius + 6)) continue;
+      if ([...this.hunts, ...this.fields, ...this.heists].some((h) => dist(c, h.arena.center) < h.arena.radius + 6)) continue;
       if (this.ranges.some((r) => dist(c, r.arena.center) < r.arena.radius * 0.6)) continue;
       if (!relax && this.totems.some((t) => dist(c, t.pos) < 25)) continue;
       if (!relax && [...this.shops, ...this.shacks].some((s) => dist(c, s.pos) < 12)) continue;
@@ -2500,7 +2747,8 @@ export class Sim {
     q.ritual = null;
     q.ghost = true;
     q.item = null;
-    // The weapon is lost: coming back, they have nothing until they buy another.
+    // The weapon is lost to them: it drops to the ground, or breaks. (Only what they carry: a lent sword or catapult goes back.)
+    if (q.carried && this.rng.next() < this.weaponSurvival) this.dropWeapon(q.carried, q.pos);
     q.carried = null;
     q.boots = 'runner';
     q.glide = 0;
@@ -2511,6 +2759,8 @@ export class Sim {
     q.action = null;
     q.pickTarget = null;
     q.pickProgress = 0;
+    q.steal = null;
+    this.dropBag(q);
     q.sense = null;
     q.seek = null;
     q.sprinting = false;
@@ -3046,6 +3296,7 @@ export class Sim {
       if (this.hunts.some((h) => dist(c, h.arena.center) < h.arena.radius + r + 8)) continue;
       if (this.ranges.some((s) => dist(c, s.arena.center) < s.arena.radius + r + 8)) continue;
       if (this.fields.some((f) => dist(c, f.arena.center) < r * 2 + 30)) continue;
+      if (this.heists.some((h) => dist(c, h.arena.center) < h.arena.radius + r)) continue;
       return { id: this.nextArenaId++, center: c, radius: r };
     }
     return null;
@@ -3195,15 +3446,16 @@ export class Sim {
       // only the markers keep apart. Arenas stay open, so a rally can run through a hunt.
       if (this.fields.some((f) => dist(f.arena.center, a.center) < 12)) continue;
       if (this.ranges.some((r) => dist(r.arena.center, a.center) < (r.arena.radius + a.radius) * 0.65)) continue;
+      if (this.heists.some((x) => dist(x.arena.center, a.center) < x.arena.radius + a.radius)) continue;
       this.nextArenaId++;
       return a;
     }
     return null;
   }
 
-  /** Whether a position is in any hunt or shoot area. */
+  /** Whether a position is in any hunt, shoot or heist area. */
   inArena(p: Vec2) {
-    return this.hunts.some((h) => insideArena(h.arena, p)) || this.ranges.some((r) => insideArena(r.arena, p));
+    return this.hunts.some((h) => insideArena(h.arena, p)) || this.ranges.some((r) => insideArena(r.arena, p)) || this.heists.some((h) => insideArena(h.arena, p));
   }
 
   // ---- the pigeon shoots -----------------------------------------------------
@@ -3473,6 +3725,281 @@ export class Sim {
     this.log('arena', `A new pigeon shoot appeared ${d} m ${compassDir(from.center, next.center)} of the last one`, 'info', [], next.center);
   }
 
+  // ---- the heists ------------------------------------------------------------
+  // (The rules in short are at the top of heist.ts.)
+
+  /** The running heist a player is taking part in (is in the area of), if any. */
+  heistOf(p: Player): HeistSpot | undefined {
+    if (p.ghost) return undefined;
+    return this.heists.find((h) => h.game && dist(p.pos, h.arena.center) <= h.arena.radius + HEIST_LEASH);
+  }
+
+  /** The free heist spot whose chest the player stands at, if any. */
+  heistClaimable(p: Player): HeistSpot | undefined {
+    if (p.ghost || p.ride) return undefined;
+    return this.heists.find((h) => !h.game && this.time >= h.freeAt && dist(p.pos, h.arena.center) <= CLAIM_RANGE);
+  }
+
+  nearestHeist(pos: Vec2, filter: (h: HeistSpot) => boolean = () => true): HeistSpot | undefined {
+    return this.heists.filter(filter).sort((a, b) => dist(pos, a.arena.center) - dist(pos, b.arena.center))[0];
+  }
+
+  /** How many pieces of loot a player carries. Everyone can see the bag on their back. */
+  bagOf(p: Player): number {
+    for (const h of this.heists) if (h.game?.bags[p.id]) return h.game.bags[p.id];
+    return 0;
+  }
+
+  /** Whether a player notices a stash: their own always, others' only from close by. The same rule for humans and AI. */
+  canSeeStash(p: Player, s: Stash): boolean {
+    if (p.ghost) return false;
+    return s.owner === p.id || dist(p.pos, s.pos) <= STASH_SIGHT[s.cover] * sightFactor(p.skills);
+  }
+
+  /** What holding E would do for this player in a heist right now, if anything. */
+  heistAction(p: Player): { kind: HandlingKind; stash?: Stash; sack?: Sack } | undefined {
+    const spot = this.heistOf(p);
+    const g = spot?.game;
+    if (!spot || !g || p.action || p.ride) return undefined;
+    const bag = g.bags[p.id] ?? 0;
+    const room = bag < BAG_SIZE;
+    const mine = g.stashes.find((s) => s.owner === p.id);
+    const atMine = !!mine && dist(mine.pos, p.pos) <= STASH_RANGE;
+    // Taking loot back goes on for as long as E is held; pressed again with loot in the bag, it goes back in.
+    if (atMine && room && mine.loot > 0 && p.handling?.kind === 'take' && !p.handling.done) return { kind: 'take', stash: mine };
+    const sack = room ? g.sacks.find((s) => dist(s.pos, p.pos) <= STASH_RANGE) : undefined;
+    if (sack) return { kind: 'sack', sack };
+    if (atMine && bag > 0) return { kind: 'add', stash: mine };
+    if (room) {
+      let best: Stash | undefined;
+      for (const s of g.stashes) {
+        if (s.loot <= 0 || s === mine || dist(s.pos, p.pos) > STASH_RANGE || !this.canSeeStash(p, s)) continue;
+        if (!best || dist(s.pos, p.pos) < dist(best.pos, p.pos)) best = s;
+      }
+      if (best) return { kind: 'rob', stash: best };
+      if (atMine && mine.loot > 0) return { kind: 'take', stash: mine };
+      if (g.hoard > 0 && dist(p.pos, spot.arena.center) <= CLAIM_RANGE) return { kind: 'grab' };
+    }
+    const d = dist(p.pos, spot.arena.center);
+    if (bag > 0 && !mine && d >= HIDE_MIN_DIST && d <= spot.arena.radius) return { kind: 'hide' };
+    return undefined;
+  }
+
+  /** E is held: handle loot, if there is any to handle here. Returns whether the key press is taken up by it. */
+  private stepHandling(p: Player, dt: number): boolean {
+    const spot = this.heistOf(p);
+    if (!spot?.game) return false;
+    if (p.handling?.done) return true;
+    const a = this.heistAction(p);
+    if (!a) return false;
+    // One press does one kind of thing, so robbing a stash empty does not go on to hide the loot right there.
+    if (p.handling && p.handling.kind !== a.kind) {
+      p.handling.done = true;
+      return true;
+    }
+    p.handling ??= { kind: a.kind, progress: 0, done: false };
+    p.handling.progress += dt;
+    if (p.handling.progress < HANDLING_TIME[a.kind]) return true;
+    p.handling.progress = 0;
+    this.handle(p, spot.game, a);
+    if (this.heistAction(p)?.kind !== a.kind) p.handling.done = true;
+    return true;
+  }
+
+  private handle(p: Player, g: HeistGame, a: { kind: HandlingKind; stash?: Stash; sack?: Sack }) {
+    const bag = g.bags[p.id] ?? 0;
+    const carry = (n: number) => {
+      if (n > 0) g.bags[p.id] = n;
+      else delete g.bags[p.id];
+    };
+    const s = a.stash;
+    switch (a.kind) {
+      case 'grab':
+        g.hoard--;
+        carry(bag + 1);
+        this.log('loot', `${p.name} takes loot from the hoard`, 'info', [p.id], p.pos);
+        break;
+      case 'sack': {
+        const n = Math.min(BAG_SIZE - bag, a.sack!.loot);
+        a.sack!.loot -= n;
+        carry(bag + n);
+        if (a.sack!.loot <= 0) g.sacks.splice(g.sacks.indexOf(a.sack!), 1);
+        this.log('loot', `${p.name} picks up ${n} loot`, 'info', [p.id], p.pos);
+        break;
+      }
+      case 'hide':
+        g.stashes.push({ owner: p.id, pos: { ...p.pos }, loot: bag, cover: this.coverAt(p.pos) ?? 'open', seen: bag });
+        carry(0);
+        this.log('stash', `${p.name} hides ${bag} loot`, 'good', [p.id], p.pos);
+        break;
+      case 'add':
+        s!.loot += bag;
+        s!.seen = s!.loot;
+        carry(0);
+        this.log('stash', `${p.name} hides ${bag} more loot`, 'good', [p.id], p.pos);
+        break;
+      case 'take':
+        s!.loot--;
+        s!.seen = s!.loot;
+        carry(bag + 1);
+        if (s!.loot <= 0) g.stashes.splice(g.stashes.indexOf(s!), 1);
+        this.log('loot', `${p.name} takes back loot`, 'info', [p.id], p.pos);
+        break;
+      case 'rob': {
+        s!.loot--;
+        carry(bag + 1);
+        g.robbed[p.id] = (g.robbed[p.id] ?? 0) + 1;
+        const owner = this.player(s!.owner);
+        if (p.sneaking) {
+          // Quiet: the owner does not know until they come and look.
+          this.log('loot', `${p.name} sneaks loot out of a stash`, 'info', [p.id], p.pos);
+        } else {
+          s!.seen = s!.loot;
+          this.log('rob', `${p.name} robs ${owner ? `${owner.name}'s` : 'a'} stash`, 'bad', owner ? [p.id, owner.id] : [p.id], p.pos);
+          if (s!.loot <= 0) g.stashes.splice(g.stashes.indexOf(s!), 1);
+        }
+        break;
+      }
+    }
+  }
+
+  /** What a player carries falls to the ground, for anyone to pick up (they died, left, or walked out of the area). */
+  private dropBag(p: Player) {
+    for (const h of this.heists) {
+      const g = h.game;
+      const loot = g?.bags[p.id];
+      if (!g || !loot) continue;
+      delete g.bags[p.id];
+      const c = h.arena.center;
+      // Never out of reach: just inside the edge at most.
+      let pos = { ...p.pos };
+      if (dist(pos, c) > h.arena.radius - 1) pos = wrap(add(c, scale(norm(sub(pos, c)), h.arena.radius - 1)));
+      if (this.world.blocked(pos)) pos = this.world.findLand(this.rng, pos, 0, 6);
+      g.sacks.push({ id: g.nextSackId++, pos, loot });
+      this.log('drop', `${p.name} dropped ${loot} loot`, 'bad', [p.id], pos);
+    }
+    p.handling = null;
+  }
+
+  startHeist(spot: HeistSpot, starter: Player) {
+    spot.game = {
+      id: this.nextGameId++,
+      arenaId: spot.arena.id,
+      startedBy: starter.id,
+      timeLeft: HEIST_DURATION,
+      hoard: HEIST_LOOT,
+      stashes: [],
+      sacks: [],
+      bags: {},
+      robbed: {},
+      nextSackId: 1,
+      emptyTime: 0,
+    };
+    starter.stats.games++;
+    this.log('claim', `${starter.name} started a heist`, 'info', [starter.id], spot.arena.center);
+  }
+
+  private updateHeist(h: HeistSpot, dt: number) {
+    const g = h.game;
+    if (!g) return;
+    g.timeLeft -= dt;
+    const far = h.arena.radius + HEIST_LEASH;
+    for (const id of Object.keys(g.bags)) {
+      const p = this.player(Number(id));
+      if (p && dist(p.pos, h.arena.center) > far) this.dropBag(p);
+    }
+    // An owner who comes by sees what is left. An emptied stash is gone: they can hide loot somewhere new.
+    for (const s of [...g.stashes]) {
+      const owner = this.player(s.owner);
+      if (!owner || owner.ghost || dist(owner.pos, s.pos) > STASH_CHECK) continue;
+      s.seen = s.loot;
+      if (s.loot > 0) continue;
+      g.stashes.splice(g.stashes.indexOf(s), 1);
+      this.log('emptied', `${owner.name} finds their stash empty`, 'bad', [owner.id], s.pos);
+    }
+    const anyone = this.players.some((p) => !p.ghost && dist(p.pos, h.arena.center) <= far);
+    g.emptyTime = anyone ? 0 : g.emptyTime + dt;
+    if (g.emptyTime >= ABANDON_SECONDS) this.endHeist(h, 'abandoned');
+    else if (g.timeLeft <= 0) this.endHeist(h, 'time');
+  }
+
+  /** The heist is over: every piece in a stash pays its owner. What is still carried, dropped or in the hoard pays nobody. */
+  endHeist(h: HeistSpot, reason: EndReason) {
+    const g = h.game;
+    if (!g) return;
+    const picks: Record<number, number> = {};
+    const earned: Record<number, number> = {};
+    for (const s of g.stashes) {
+      const owner = this.player(s.owner);
+      if (!owner || s.loot <= 0) continue;
+      picks[owner.id] = s.loot;
+      earned[owner.id] = s.loot * this.pay.loot;
+      this.award(owner, earned[owner.id]);
+    }
+    // Who lost everything, or only carried or robbed, took part too.
+    for (const id of [...g.stashes.map((s) => s.owner), ...Object.keys(g.bags).map(Number), ...Object.keys(g.robbed).map(Number)]) {
+      if (this.player(id)) picks[id] ??= 0;
+    }
+    const picked = Object.values(picks).reduce((a, b) => a + b, 0);
+    this.results.push({
+      sport: 'heist',
+      gameId: g.id,
+      arenaId: h.arena.id,
+      center: { ...h.arena.center },
+      startedBy: g.startedBy,
+      picks,
+      earned,
+      robbed: { ...g.robbed },
+      picked,
+      trampled: HEIST_LOOT - picked,
+      reason,
+      endedAt: this.time,
+    });
+    for (const p of this.players) p.handling = dist(p.pos, h.arena.center) <= h.arena.radius + HEIST_LEASH ? null : p.handling;
+    h.game = null;
+    h.freeAt = this.time + ARENA_REST_SECONDS;
+    const best = Object.entries(picks).sort((a, b) => b[1] - a[1])[0];
+    const top = best && best[1] > 0 ? this.player(Number(best[0])) : undefined;
+    this.log(
+      'end',
+      `A heist ended, ${reason === 'abandoned' ? 'everyone left the area' : "time's up"}` + (top ? `. Biggest stash: ${top.name} (${best[1]})` : ''),
+      'info',
+      Object.keys(picks).map(Number),
+      h.arena.center,
+    );
+    this.moveHeist(h);
+  }
+
+  /** A heist spot moves somewhere else after its heist. */
+  moveHeist(h: HeistSpot) {
+    const from = h.arena;
+    const next = this.findHeistSite(from.center, 55, 140, h) ?? this.findHeistSite(from.center, 30, this.world.halfSize * 1.4, h);
+    if (!next) return;
+    h.arena = next;
+    for (const t of this.totems) {
+      if (!ghostOnly(t.kind) && t.gatherUntil === undefined && dist(t.pos, next.center) < next.radius + 3) t.pos = this.findTotemSpot();
+    }
+    const d = Math.round(dist(from.center, next.center));
+    this.log('arena', `A new heist spot appeared ${d} m ${compassDir(from.center, next.center)} of the last one`, 'info', [], next.center);
+  }
+
+  /** A site for a heist spot that keeps its distance from the other games, and whose middle is clear. */
+  private findHeistSite(near: Vec2, minDist: number, maxDist: number, self?: HeistSpot, rng: Rng = this.rng): Arena | null {
+    for (let attempt = 0; attempt < 150; attempt++) {
+      const a = this.world.findHeistSite(rng, near, minDist, maxDist, this.nextArenaId);
+      if (!a) return null;
+      if (this.heists.some((h) => h !== self && dist(h.arena.center, a.center) < h.arena.radius + a.radius + 15)) continue;
+      if ([...this.hunts, ...this.fields].some((h) => dist(h.arena.center, a.center) < h.arena.radius + a.radius)) continue;
+      if (this.ranges.some((r) => dist(r.arena.center, a.center) < (r.arena.radius + a.radius) * 0.65)) continue;
+      if ([...this.totems, ...this.shops, ...this.shacks].some((t) => dist(t.pos, a.center) < 8)) continue;
+      // E at a quest totem would take its quest instead of hiding loot: none inside, if that can be had.
+      if (attempt < 100 && this.totems.some((t) => !ghostOnly(t.kind) && dist(t.pos, a.center) < a.radius + 3)) continue;
+      this.nextArenaId++;
+      return a;
+    }
+    return null;
+  }
+
   /** A site for a shoot spot that keeps its distance from hunt spots and other shoot spots. */
   private findShootSite(near: Vec2, minDist: number, maxDist: number, self?: ShootSpot): Arena | null {
     for (let attempt = 0; attempt < 120; attempt++) {
@@ -3484,6 +4011,7 @@ export class Sim {
       if (this.ranges.some((r) => r !== self && dist(r.arena.center, a.center) < r.arena.radius + a.radius + 15)) continue;
       // A shoot needs trees and a keep-up field is open grass, so they barely overlap; keep the markers apart.
       if (this.fields.some((f) => dist(f.arena.center, a.center) < 15)) continue;
+      if (this.heists.some((h) => dist(h.arena.center, a.center) < (h.arena.radius + a.radius) * 0.65)) continue;
       this.nextArenaId++;
       return a;
     }

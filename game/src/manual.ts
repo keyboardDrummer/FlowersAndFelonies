@@ -3,9 +3,9 @@
  * straight from the rules, so the manual stays right when they are tuned.
  */
 import { BIKE_OFF_SECONDS, BIKE_ON_SECONDS, BIKE_PRICE, BIKE_SECONDS, BIKE_TOP } from './sim/bike';
-import { RUNNER_REGEN, SKATE_RAMP, SKATE_START, SKATE_TOP, WINDED_SPEED, bootSpec } from './sim/boots';
+import { QUIET_COST, QUIET_REGEN, RUNNER_REGEN, SKATE_RAMP, SKATE_START, SKATE_TOP, WINDED_SPEED, bootSpec } from './sim/boots';
 import { PRICE_BASE, PRICE_OWNED_GROWTH, PRICE_TIER_GROWTH } from './sim/cosmetics';
-import { BASH_DELAY, BLOCK_COOLDOWN, BLOCK_TIME, SHIELD_SPEED, WEAPONS } from './sim/weapons';
+import { BASH_DELAY, BLOCK_COOLDOWN, BLOCK_TIME, DROPPED_SECONDS, SHIELD_SPEED, WEAPONS, WEAPON_SURVIVAL } from './sim/weapons';
 import { PRESTIGE_PER_SHACK, SHACKS, SHACK_COST, SHACK_HP, SHACK_SHARE, shackFor } from './sim/shacks';
 import {
   ABANDON_SECONDS,
@@ -60,6 +60,12 @@ import {
   SPOT_SECONDS,
   SNEAK_SPEED,
   SHOOT_DURATION,
+  STEAL_COOLDOWN,
+  STEAL_MAX,
+  STEAL_MIN,
+  STEAL_NOTICE_SECONDS,
+  STEAL_SECONDS,
+  STEAL_SHARE,
   STARTLE_SPRINT,
   STARTLE_WALK,
   SWORD_WINDUP,
@@ -86,6 +92,7 @@ import {
   totemSightRange,
 } from './sim/skills';
 
+import { BAG_SIZE, HANDLING_TIME, HEIST_DURATION, HEIST_LOOT, HIDE_MIN_DIST, PRESTIGE_PER_LOOT, STASH_CHECK, STASH_SIGHT } from './sim/heist';
 import { releaseNotesHtml } from './version';
 import { GameType, ZONES } from './sim/zones';
 import { BLIND_SPOT_ANGLE } from './sim/constants';
@@ -180,6 +187,8 @@ function sneakTimeline(): string {
 const GAME_TYPES: [GameType, string, string][] = [
   ['soloSafe', 'Solo, safe', 'flower hunt, pigeon shoot'],
   ['cooperativeSafe', 'Cooperative, safe', 'keep-up'],
+  ['competitiveSafe', 'Competitive, safe', 'heist'],
+  ['competitiveRisky', 'Competitive, risky', 'pickpocketing: what a thief takes'],
   ['competitiveDangerous', 'Competitive, dangerous', 'devil, angel and survival quests, duels'],
 ];
 
@@ -189,7 +198,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
     title: 'Basics',
     html: () => `
       <p>World of Players is one big landscape full of small games that everyone plays at the same time. You walk from
-      game to game: <b>flower hunts</b>, <b>pigeon shoots</b> and <b>keep-up fields</b>, plus <b>totems</b> that hand out
+      game to game: <b>flower hunts</b>, <b>pigeon shoots</b>, <b>heists</b> and <b>keep-up fields</b>, plus <b>totems</b> that hand out
       quests to fight or to stop fights. AI players play by the same rules as you and fill the free places.
       They only attack when a kill pays them Prestige: on a devil's or angel's quest, in a duel or a revenge, or for a survivor's bounty.</p>
       <p>There are no teams: everyone plays for themselves. Your goal is to earn <b>Prestige</b> (★). It shows on your
@@ -219,6 +228,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
       <ul class="legend">
         <li>${dot('hunt')}Flower hunt: green when free, ${dot('running')}pink while it runs</li>
         <li>${dot('shoot')}Pigeon shoot: blue when free, ${dot('shooting')}orange while it runs</li>
+        <li>${dot('heist')}Heist: teal when free, ${dot('heisting')}gold while it runs. A white box is your own stash</li>
         <li>${dot('keepup')}Keep-up field: violet post with a ball on top</li>
         <li>${dot('devil')}Devil totem ${dot('angel')}Angel totem ${dot('survival')}Survival totem ${dot('revive')}Revival totem (ghosts only) ${dot('judge')}Judge totem (ghosts only) ${dot('shop')}Shop (ghosts only) </li>
         <li>Shacks, as little houses (the living only): ${dot('smithy')}smithy ${dot('bowyer')}bowyer ${dot('cobbler')}cobbler; a white rim means you built it</li>
@@ -260,7 +270,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <tr><td><kbd>Shift</kbd></td><td>Sprint. Uses stamina.</td></tr>
         <tr><td><kbd>C</kbd></td><td>Sneak: move slower and stay hidden. Press again, or sprint, to stop.</td></tr>
         <tr><td><kbd>Space</kbd></td><td>Jump, about ${r1(JUMP_HEIGHT)} m high. Costs a little stamina. The only way to touch a keep-up ball.</td></tr>
-        <tr><td><kbd>E</kbd> (hold)</td><td>Interact: start a game at its totem or post, pick a flower, borrow a catapult, get a keep-up ball,
+        <tr><td><kbd>E</kbd> (hold)</td><td>Interact: start a game at its totem or post, pick a flower, take, hide or rob loot in a heist, borrow a catapult, get a keep-up ball, pick a pocket while sneaking,
         take a totem's quest, come back to life at a revival totem (or for revenge at a judge totem), open a shack, or open a shop as a ghost.</td></tr>
         <tr><td><kbd>X</kbd></td><td>Get on the bike next to you (or on its back, if someone drives it), or off the one you are on.</td></tr>
         <tr><td><kbd>F</kbd> or left click</td><td>Use what you hold, toward where you look: swing a blade, shoot a bow, raise the shield (hold to keep it up), or sling a stone.
@@ -333,6 +343,8 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li><b>Skates</b> (◉ ${bootSpec('skates')!.price}): no sprinting, and you start at ${pct(SKATE_START)} of walking speed. Keep going in a straight line and you pick up speed, up to
         ${r1(WALK_SPEED * SKATE_TOP)} m/s after ${r1(SKATE_RAMP)} s. Turning costs it: a right angle, and you are back to slower than walking.
         Stamina comes back as with runner boots. Going fast on skates tramples flowers and scares pigeons, just like sprinting.</li>
+        <li><b>Quiet boots</b> (◉ ${bootSpec('quiet')!.price}): you sneak at full walking speed, at ${r1(QUIET_COST)} s of stamina per second (${r1(staminaMax(at(4)) / QUIET_COST)} s on a full bar at Running 4).
+        When it runs out you sneak at the usual pace. It comes back at ${r1(QUIET_REGEN)} s per second, moving or not, but <b>never while you sneak</b>.</li>
       </ul>
       <p>Run the bar dry and it turns red: you are exhausted until it recovers. Careful: sprinting over a flower in the open <b>tramples</b> it,
       and sprinting near trees scares pigeons off.</p>`,
@@ -369,6 +381,23 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>A pigeon in flight is the hard shot, and pays double.</li>
         <li>The catapult goes back when you walk out of the area or the shoot ends. A devil's bow can hit pigeons too.</li>
         <li>A shoot ends when time runs out or no pigeons are left, and stops when the area has been empty for ${ABANDON_SECONDS} s.</li>
+      </ul>
+      <h4>${dot('heist')}Heist</h4>
+      <ol>
+        <li>Press <kbd>E</kbd> at the <b>treasure chest</b> in the middle of a heist area to start. Hold <kbd>E</kbd> there to take loot:
+        ${HEIST_LOOT} pieces in all, and you carry ${BAG_SIZE} at most. Everyone can see the sack on your back.</li>
+        <li>Walk at least ${HIDE_MIN_DIST} m away and hold <kbd>E</kbd> for ${r1(HANDLING_TIME.hide)} s to <b>hide your loot</b>: that is your stash, the only one
+        you have. Bring more loot there, or take it all back (hold <kbd>E</kbd> with an empty bag) to hide it somewhere else.</li>
+        <li>Find the stashes of others and hold <kbd>E</kbd> to <b>rob</b> them, a piece every ${r1(HANDLING_TIME.rob)} s.</li>
+        <li>After <b>${HEIST_DURATION} s</b>, every piece in your stash pays ${PRESTIGE_PER_LOOT}. Loot you still carry pays nothing.</li>
+      </ol>
+      <ul>
+        <li>A stash in the open is noticed from ${r1(STASH_SIGHT.open)} m, by a tree from ${r1(STASH_SIGHT.tree)} m, in a bush only from ${r1(STASH_SIGHT.bush)} m (a bit more with a high Sight).</li>
+        <li><b>Sneak</b> (<kbd>C</kbd>). Whoever sees you hide your loot knows where it is. Follow someone unseen and they show you
+        their stash. Rob while sneaking and the owner is <b>not warned</b>: they only see it when they come within ${STASH_CHECK} m.
+        Rob without sneaking and they hear at once.</li>
+        <li>Guarding helps: AI players leave a stash alone while they see its owner near it.</li>
+        <li>Whoever dies, or walks out of the area, drops the sack. Anyone can pick it up. A stash stays where it is.</li>
       </ul>
       <h4>${dot('keepup')}Keep-up</h4>
       <ol>
@@ -460,7 +489,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
       <h4>${dot('revive')}Ghosts and revival</h4>
       <ul>
         <li>Anyone hit by a blade or an arrow becomes a <b>ghost</b> where they fell, and loses their quest. You keep
-        your Prestige and coins, but lose your weapon: you come back empty-handed.</li>
+        your Prestige and coins, but lose your weapon (it may drop for others to take, see <i>Shacks</i>): you come back empty-handed.</li>
         <li>Ghosts float fast and drift through the living, but cannot pick, play, fight or take quests.</li>
         <li>Find a cyan revival totem (<kbd>Q</kbd> senses the way) and hold <kbd>E</kbd> to come back. Only ghosts see them. Each one moves elsewhere after use.</li>
         <li>Or, if someone killed you, take revenge at a judge totem, which only ghosts see (see <i>Revenge</i>).</li>
@@ -506,6 +535,16 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>Devils remember where they last saw or heard you and come looking. They stop and stare at the bushes and trees
         around that spot, starting in the direction you were going.</li>
       </ul>
+      <h4>Picking pockets</h4>
+      <ul>
+        <li>Sneak up right behind someone who does not see you, and <b>hold <kbd>E</kbd></b> for ${STEAL_SECONDS} s. You take ${pct(STEAL_SHARE)} of their coins
+        and ${pct(STEAL_SHARE)} of their Prestige: at least ${STEAL_MIN} and at most ${STEAL_MAX} of each, if they have it.</li>
+        <li>You may move along with them. It fails if they turn around or spot you, if you let go, or if they get away from you.
+        Someone who walks is faster than a sneaker, unless you wear <b>quiet boots</b> (see <i>Skills</i>).</li>
+        <li>They notice ${STEAL_NOTICE_SECONDS} s later: that they were stolen from, not by whom. Be gone by then.</li>
+        <li>Nobody can steal from the same player again for ${STEAL_COOLDOWN} s. Bots do not steal.</li>
+        <li>Nobody picks pockets in the start zone. In the warzone a thief takes twice as much.</li>
+      </ul>
     `,
   },
   {
@@ -536,7 +575,9 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
       <h4>Buying</h4>
       <ul>
         <li>You carry <b>one thing at a time</b>: what you buy takes the place of what you carry.</li>
-        <li>It is yours <b>until you die</b>. Coming back to life, you have nothing until you buy again.</li>
+        <li>It is yours <b>until you die</b>. Coming back to life, you have nothing until you buy again or pick one up.</li>
+        <li>When someone dies, their weapon has a ${pct(WEAPON_SURVIVAL)} chance to <b>drop to the ground</b>; otherwise it breaks. Anyone alive
+        can pick it up with <kbd>E</kbd>, leaving what they carried in its place. It is gone after ${DROPPED_SECONDS} s.</li>
         <li><b>Boots</b> are worn next to your weapon (see <i>Running</i>). Bought boots are also lost when you die.</li>
       </ul>
       ${SHACKS.filter((k) => k.id !== 'boots')
@@ -561,7 +602,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>Behind a raised shield you move at ${pct(SHIELD_SPEED)} of your speed. After lowering it, it takes ${r1(BLOCK_COOLDOWN - BLOCK_TIME)} s
         before you can raise it again.</li>
         <li>Raise it into someone, or walk into them with it up, and once it has been up for ${r1(BASH_DELAY)} s you knock their weapon out of their hands. They carry nothing until
-        they buy another at a shack. A shield cannot knock away another shield.</li>
+        they buy another at a shack or pick one up. A shield cannot knock away another shield.</li>
         <li>A shield cannot kill. In a duel, losing your weapon to a shield ends the duel with no winner.</li>
       </ul>`,
   },
@@ -596,6 +637,8 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <tr><th>Pigeon shoot</th><th></th></tr>
         <tr><td>Hit a pigeon sitting in a tree</td><td class="pts">+${PRESTIGE_PER_PIGEON}</td></tr>
         <tr><td>Hit a pigeon in flight</td><td class="pts">+${PRESTIGE_PER_FLYING_PIGEON}</td></tr>
+        <tr><th>Heist</th><th></th></tr>
+        <tr><td>Each piece of loot in your stash at the end</td><td class="pts">+${PRESTIGE_PER_LOOT}</td></tr>
         <tr><th>Keep-up</th><th></th></tr>
         <tr><td>A catch, to the passer and the catcher each</td><td class="pts">+${PRESTIGE_PER_PASS}</td></tr>
         <tr><td>The second catch in a row of the same ball</td><td class="pts">+${PRESTIGE_PER_PASS * 2} each</td></tr>

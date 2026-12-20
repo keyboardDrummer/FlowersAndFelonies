@@ -7,6 +7,7 @@ import {
   ARROW_LAUNCH_HEIGHT,
   ARROW_SPEED,
   Arrow,
+  DroppedWeapon,
   BallField,
   BALL_RESERVE,
   CATAPULT_COOLDOWN,
@@ -30,10 +31,11 @@ import {
   ghostOnly,
 } from '../sim/sim';
 import { PLAYER_RADIUS } from '../sim/constants';
+import { BAG_SIZE, HANDLING_TIME, HEIST_LOOT } from '../sim/heist';
 import { Arena, Bridge, STREAM_HALF_WIDTH, World } from '../sim/world';
 import { COSMETICS, Outfit, SLOTS, Slot } from '../sim/cosmetics';
 import { buildCosmetic, displayModel } from './cosmetics';
-import { buildWeapon, onLeftArm } from './weapons';
+import { buildWeapon, onLeftArm, weaponDisplay } from './weapons';
 import { buildShack, shackPreview } from './shacks';
 import { Shack, ShackKind, shackSpec } from '../sim/shacks';
 import { bootLift, buildBoot } from './boots';
@@ -61,6 +63,8 @@ interface PlayerView {
   /** Every weapon, on the arm that holds it; only the one in hand shows. */
   gear: Map<Weapon, THREE.Object3D>;
   catapult: THREE.Object3D;
+  /** The sack of loot on their back during a heist: the more in it, the bigger. */
+  loot: THREE.Object3D;
   /** Devil horns and a tail, or an angel's halo and wings, worn during a quest. */
   horns: THREE.Object3D;
   tail: THREE.Object3D;
@@ -148,7 +152,7 @@ interface ShopView {
 export const SHOP_COLOR = 0xc77dff;
 
 /** Which sport a game totem stands for. */
-type Sport = 'flowers' | 'pigeons';
+type Sport = 'flowers' | 'pigeons' | 'heist';
 
 interface HuntMarker {
   group: THREE.Group;
@@ -260,6 +264,7 @@ const SLASH_MAT = new THREE.MeshBasicMaterial({
   blending: THREE.AdditiveBlending,
 });
 /** The colours of a pigeon shoot's marker: free, running, resting. */
+export const HEIST_COLORS = { free: 0x2ec4b6, running: 0xffc21a, resting: 0x999999 };
 export const SHOOT_COLORS = { free: 0x6ab7ff, running: 0xff9f40, resting: 0x999999 };
 
 /**
@@ -335,6 +340,49 @@ function buildPigeon(): { root: THREE.Group; wings: THREE.Object3D[] } {
     wings.push(pivot);
   }
   return { root, wings };
+}
+
+const LOOT_GEO = {
+  coin: new THREE.CylinderGeometry(0.09, 0.09, 0.03, 12),
+  gem: new THREE.OctahedronGeometry(0.1),
+  sack: new THREE.SphereGeometry(0.2, 12, 10),
+  knot: new THREE.ConeGeometry(0.09, 0.14, 8),
+  mound: new THREE.SphereGeometry(0.5, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2),
+  tie: new THREE.TorusGeometry(0.065, 0.02, 6, 12),
+};
+const GOLD_MAT = new THREE.MeshLambertMaterial({ color: 0xffc933, emissive: 0x8a5a00, emissiveIntensity: 0.5 });
+const GEM_MATS = [0xe0345c, 0x2ea8e0, 0x3fc46b].map((c) => new THREE.MeshLambertMaterial({ color: c, emissive: c, emissiveIntensity: 0.25 }));
+const SACK_MAT = new THREE.MeshLambertMaterial({ color: 0xb98a55 });
+const ROPE_MAT = new THREE.MeshLambertMaterial({ color: 0x5e4225 });
+const DIRT_MAT = new THREE.MeshLambertMaterial({ color: 0x6b4a2c, flatShading: true });
+
+/** A piece of loot: mostly coins, a gem now and then. */
+function lootPiece(i: number): THREE.Mesh {
+  const gem = i % 4 === 3;
+  const m = new THREE.Mesh(gem ? LOOT_GEO.gem : LOOT_GEO.coin, gem ? GEM_MATS[(i >> 2) % GEM_MATS.length] : GOLD_MAT);
+  m.rotation.set(Math.sin(i * 2.3) * 0.5, i * 1.1, Math.cos(i * 1.7) * 0.5);
+  m.castShadow = true;
+  return m;
+}
+
+/** A tied-up sack of loot, standing on the ground. */
+function lootSack(): THREE.Group {
+  const g = new THREE.Group();
+  const bag = new THREE.Mesh(LOOT_GEO.sack, SACK_MAT);
+  bag.scale.set(1, 0.95, 0.9);
+  bag.position.y = 0.18;
+  const knot = new THREE.Mesh(LOOT_GEO.knot, SACK_MAT);
+  knot.position.y = 0.42;
+  knot.rotation.x = Math.PI;
+  const tie = new THREE.Mesh(LOOT_GEO.tie, ROPE_MAT);
+  tie.position.y = 0.36;
+  tie.rotation.x = Math.PI / 2;
+  const coin = new THREE.Mesh(LOOT_GEO.coin, GOLD_MAT);
+  coin.position.set(0, 0.2, 0.18);
+  coin.rotation.x = Math.PI / 2;
+  g.add(bag, knot, tie, coin);
+  g.traverse((o) => (o.castShadow = true));
+  return g;
 }
 
 const BOUQUET_COLORS = [0xff5fa2, 0xffd23f, 0xb084ff, 0xff7b39, 0xffffff, 0x6ad1ff];
@@ -421,7 +469,14 @@ export class WorldView {
   private arrowViews: THREE.Group[] = [];
   private pigeonViews = new Map<number, PigeonView>();
   private shootMarkers: HuntMarker[] = [];
+  private heistMarkers: HuntMarker[] = [];
+  /** The loot in each heist's chest: one piece goes with every piece taken. */
+  private hoardPiles: THREE.Object3D[][] = [];
+  private stashViews = new Map<string, { root: THREE.Group; pieces: THREE.Object3D[]; sparkle: THREE.Sprite }>();
+  private sackViews = new Map<string, THREE.Group>();
   private shopViews = new Map<number, ShopView>();
+  /** Weapons on the ground, by id. */
+  private dropViews = new Map<number, THREE.Object3D>();
   private shackViews = new Map<number, ShackView>();
   private bikeViews = new Map<number, BikeView>();
   /** The crosshair, shown while holding a bow or a catapult. */
@@ -806,6 +861,43 @@ export class WorldView {
         leaf.rotation.z = 0.4;
         sway.add(leaf);
       }
+    } else if (sport === 'heist') {
+      // An open treasure chest, heaped with loot.
+      const iron = lambert(0x6e5a1e);
+      const chest = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.5, 0.85), wood);
+      chest.position.y = 0.25;
+      sway.add(chest);
+      const lid = new THREE.Group();
+      lid.position.set(0, 0.5, -0.42);
+      const top = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 1.3, 14, 1, false, 0, Math.PI), wood);
+      top.rotation.z = Math.PI / 2;
+      top.position.z = 0.42;
+      lid.add(top);
+      for (const x of [-0.45, 0.45]) {
+        const strap = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.52, 0.89), iron);
+        strap.position.set(x, 0.25, 0);
+        sway.add(strap);
+      }
+      const lock = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.2, 0.06), GOLD_MAT);
+      lock.position.set(0, 0.38, 0.45);
+      sway.add(lock, lid);
+      lid.rotation.x = -1.9;
+      const pile: THREE.Object3D[] = [];
+      for (let i = 0; i < HEIST_LOOT; i++) {
+        // Layers, narrower towards the top.
+        const full = [Math.round(HEIST_LOOT * 0.45), Math.round(HEIST_LOOT * 0.35)];
+        const layer = i < full[0] ? 0 : i < full[0] + full[1] ? 1 : 2;
+        const k = i - [0, full[0], full[0] + full[1]][layer];
+        const n = [...full, HEIST_LOOT - full[0] - full[1]][layer];
+        const a = (k / n) * Math.PI * 2 + layer;
+        const r = [1, 0.7, 0.35][layer] * (k % 2 ? 1 : 0.5);
+        const piece = lootPiece(i);
+        piece.scale.setScalar(1.35);
+        piece.position.set(Math.sin(a) * 0.5 * r, 0.53 + layer * 0.12, Math.cos(a) * 0.3 * r);
+        sway.add(piece);
+        pile.push(piece);
+      }
+      this.hoardPiles.push(pile);
     } else {
       // A perch with a big pigeon on it...
       const post = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 1.1, 8), wood);
@@ -1265,6 +1357,11 @@ export class WorldView {
     catapult.position.set(0, -0.32, 0.06);
     catapult.rotation.x = Math.PI / 2;
     armR.add(catapult);
+    const loot = lootSack();
+    loot.position.set(0.08, 0.62, -0.36);
+    loot.rotation.z = 0.2;
+    loot.visible = false;
+    body.add(loot);
     // An arrow on the string while drawing; it slides back as the string is pulled.
     const nocked = new THREE.Group();
     const nShaft = mesh(ARROW_GEO.shaft, ARROW_GEO.shaftMat, 0, 0, 0, false);
@@ -1302,7 +1399,7 @@ export class WorldView {
     beacon.visible = false;
     root.add(beacon);
     this.scene.add(root);
-    pv = { root, body, head, armL, armR, legL, legR, label, pickBar, bob: 0, blink: 2 + rng.next() * 3, eyes, gear, catapult, horns, halo, band: duelBand, flame, beacon, ghost: false, follow: 0, wasSwinging: false, swingStep: 0, trail, nocked, labelObj: obj, labelHtml: '', shadows: true, yaw: p.facing, speed: 0, creep: 0, prone: 0, shoes, tired: 0, flush, sweat, seeThrough: false, seeMats: new Map(), seeOpacity: -1, sprout, outfitKey: '', outfit: [], flappers: [], tail, wings, worn: {}, haloY: 0.62 };
+    pv = { root, body, head, armL, armR, legL, legR, label, pickBar, bob: 0, blink: 2 + rng.next() * 3, eyes, gear, catapult, loot, horns, halo, band: duelBand, flame, beacon, ghost: false, follow: 0, wasSwinging: false, swingStep: 0, trail, nocked, labelObj: obj, labelHtml: '', shadows: true, yaw: p.facing, speed: 0, creep: 0, prone: 0, shoes, tired: 0, flush, sweat, seeThrough: false, seeMats: new Map(), seeOpacity: -1, sprout, outfitKey: '', outfit: [], flappers: [], tail, wings, worn: {}, haloY: 0.62 };
     this.players.set(p.id, pv);
     return pv;
   }
@@ -1316,6 +1413,93 @@ export class WorldView {
     });
     this.scene.remove(pv.root);
     this.players.delete(id);
+  }
+
+  /** Heists: the treasure chest, the stashes you know of, and loot lying about. */
+  private drawHeists(time: number) {
+    const sim = this.sim;
+    const w = sim.world;
+    while (this.heistMarkers.length < sim.heists.length) this.heistMarkers.push(this.buildMarker('heist'));
+    const live = new Set<string>();
+    this.heistMarkers.forEach((m, i) => {
+      const h = sim.heists[i];
+      m.group.visible = !!h;
+      if (m.boundary) m.boundary.visible = !!h;
+      if (!h) return;
+      this.placeMarker(m, h.arena);
+      const c = this.near(h.arena.center);
+      m.group.position.set(c.x, w.terrainAt(c.x, c.z), c.z);
+      m.boundary!.position.set(c.x, 0, c.z);
+      const color = h.game ? HEIST_COLORS.running : sim.time < h.freeAt ? HEIST_COLORS.resting : HEIST_COLORS.free;
+      for (const o of [m.ring, m.band, m.boundary!]) (o.material as THREE.MeshBasicMaterial).color.setHex(color);
+      (m.ring.material as THREE.MeshBasicMaterial).opacity = 0.5 + 0.3 * Math.sin(time * 3);
+      (m.boundary!.material as THREE.MeshBasicMaterial).opacity = 0.35 + 0.15 * Math.sin(time * 2);
+      const left = h.game ? h.game.hoard : HEIST_LOOT;
+      this.hoardPiles[i].forEach((piece, k) => (piece.visible = k < left));
+      if (!h.game) return;
+      for (const s of h.game.stashes) {
+        // Only the owner knows where it is, until someone comes close enough to notice.
+        if (!sim.canSeeStash(this.viewer, s)) continue;
+        const key = `${h.game.id}:${s.owner}`;
+        live.add(key);
+        let sv = this.stashViews.get(key);
+        if (!sv) {
+          const root = new THREE.Group();
+          const mound = new THREE.Mesh(LOOT_GEO.mound, DIRT_MAT);
+          mound.scale.set(1, 0.4, 1);
+          root.add(mound);
+          const pieces: THREE.Object3D[] = [];
+          for (let k = 0; k < HEIST_LOOT; k++) {
+            const a = k * 2.4;
+            const r = 0.06 + 0.33 * Math.sqrt((k % 12) / 12);
+            const piece = lootPiece(k);
+            piece.position.set(Math.sin(a) * r, 0.22 - r * 0.25 + Math.floor(k / 12) * 0.09, Math.cos(a) * r);
+            root.add(piece);
+            pieces.push(piece);
+          }
+          // Glints above it: in a bush, that is all there is to see.
+          const sparkle = new THREE.Sprite(
+            new THREE.SpriteMaterial({ map: this.sparkleTexture, color: 0xffd23f, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }),
+          );
+          sparkle.position.y = s.cover === 'bush' ? 1.9 : 0.8;
+          root.add(sparkle);
+          this.scene.add(root);
+          sv = { root, pieces, sparkle };
+          this.stashViews.set(key, sv);
+        }
+        const at = this.near(s.pos);
+        sv.root.position.set(at.x, w.groundAt(s.pos), at.z);
+        // From afar the owner sees it as they left it; a quiet theft shows once they come close.
+        const n = s.owner === this.viewer.id ? s.seen : s.loot;
+        sv.pieces.forEach((piece, k) => (piece.visible = k < n));
+        sv.sparkle.visible = n > 0;
+        sv.sparkle.scale.setScalar((s.cover === 'bush' ? 1.5 : 0.8) * (0.8 + 0.3 * Math.sin(time * 6 + s.owner)));
+      }
+      for (const s of h.game.sacks) {
+        const key = `${h.game.id}/${s.id}`;
+        live.add(key);
+        let root = this.sackViews.get(key);
+        if (!root) {
+          root = lootSack();
+          this.scene.add(root);
+          this.sackViews.set(key, root);
+        }
+        const at = this.near(s.pos);
+        root.position.set(at.x, w.groundAt(s.pos), at.z);
+        root.scale.setScalar(1 + (0.5 * Math.min(s.loot, BAG_SIZE)) / BAG_SIZE);
+      }
+    });
+    for (const [key, sv] of this.stashViews) {
+      if (live.has(key)) continue;
+      this.scene.remove(sv.root);
+      sv.sparkle.material.dispose();
+      this.stashViews.delete(key);
+    }
+    for (const [key, root] of this.sackViews) {
+      if (live.has(key)) continue;
+      this.scene.remove(root);
+      this.sackViews.delete(key);
+    }
   }
 
   private flowerView(f: Flower): FlowerView {
@@ -1413,14 +1597,15 @@ export class WorldView {
       pv.speed += ((ride ? 0 : Math.hypot(p.vel.x, p.vel.z)) - pv.speed) * Math.min(1, dt * 5);
       const speed = pv.speed;
       pv.bob += dt * (speed * 2.6 + 0.8);
-      const picking = p.pickTarget !== null;
+      const handling = p.handling && !p.handling.done ? p.handling : null;
+      const picking = p.pickTarget !== null || !!handling;
       const moving = Math.min(1, speed / 3);
       let swing = Math.sin(pv.bob * 1.6) * (p.sprinting ? 1.0 : 0.7) * moving;
       const idle = Math.sin(time * 2.2 + p.id) * 0.03;
       // Sneaking has two poses, eased in and out: a low creep on the move, and
       // lying flat on the ground once keeping still.
       const sneak = p.sneaking && !picking && !p.ghost && !p.action;
-      const lying = sneak && p.stillFor >= STILL_SECONDS;
+      const lying = sneak && !p.steal && p.stillFor >= STILL_SECONDS;
       const ease = Math.min(1, dt * 7);
       pv.creep += ((sneak && !lying ? 1 : 0) - pv.creep) * ease;
       pv.prone += ((lying ? 1 : 0) - pv.prone) * ease;
@@ -1469,10 +1654,15 @@ export class WorldView {
       const reach = Math.sin(pv.bob * 1.6 + 0.6) * 0.2 * Math.min(1, speed / 1.5);
       pv.armL.rotation.x = mix(picking ? -1.2 + Math.sin(time * 14) * 0.2 : -swing * 0.9, -1.45 - reach, -2.6);
       pv.armR.rotation.x = mix(picking ? -1.2 - Math.sin(time * 14) * 0.2 : swing * 0.9, -1.45 + reach, -2.6);
+      // Picking a pocket: one hand reaches out and fumbles.
+      if (p.steal) pv.armR.rotation.x = -2.2 + Math.sin(time * 9) * 0.15;
       pv.head.rotation.y = mix(0, peek, peek * 0.3);
       // Dress first: the quest looks then take off a hat or what is on the back.
       this.dress(pv, p.outfit, p.boots ?? 'runner');
       this.poseGear(p, pv, dt);
+      const bag = sim.bagOf(p);
+      pv.loot.visible = bag > 0;
+      if (bag) pv.loot.scale.setScalar(0.75 + (0.75 * bag) / BAG_SIZE);
       for (const f of pv.flappers) f.obj.rotation.y = f.side * (0.35 + Math.sin(time * (p.ghost ? 3 : 2 + speed)) * 0.3);
       // A sneaking player is drawn see-through. Put the solid look back before a ghost
       // takes over the materials, so the ghost keeps the solid ones to return to.
@@ -1500,13 +1690,13 @@ export class WorldView {
       for (const e of pv.eyes) e.scale.y = closed ? 0.15 : 1.2;
       const html =
         `<span class="dot" style="background:${hex(p.color)}"></span>${escapeHtml(p.name)}` +
-        ` <span class="prestige">★ ${p.prestige}</span>`;
+        ` <span class="prestige">★ ${p.prestige + (p === me && p.robbed && !p.robbed.noticed ? p.robbed.prestige : 0)}</span>`;
       if (pv.labelHtml !== html) pv.label.innerHTML = pv.labelHtml = html;
       // The same bar shows a ritual under way, in red: everyone can see who stands still for one.
       const ritual = !!p.ritual;
-      pv.pickBar.style.display = picking || ritual || mounting !== null ? 'block' : 'none';
+      pv.pickBar.style.display = picking || ritual || p.steal || mounting !== null ? 'block' : 'none';
       pv.pickBar.classList.toggle('ritual', ritual);
-      const done = mounting !== null ? mounting : ritual ? sim.ritualProgress(p) : p.pickProgress / PICK_TIME;
+      const done = mounting !== null ? mounting : ritual ? sim.ritualProgress(p) : handling ? handling.progress / HANDLING_TIME[handling.kind] : p.steal ? sim.stealProgress(p) : p.pickProgress / PICK_TIME;
       (pv.pickBar.firstChild as HTMLDivElement).style.width = `${Math.min(100, done * 100)}%`;
     }
     for (const id of [...this.players.keys()]) if (!sim.player(id)) this.removePlayer(id);
@@ -1634,6 +1824,8 @@ export class WorldView {
       m.sway.rotation.y = Math.round(Math.sin(time * 0.6 + i * 1.7) * 2) * 0.5;
     });
 
+    this.drawHeists(time);
+
     // Pigeons: up in the trees (seen only within Sight), flapping between them, or tumbling down when hit.
     const livePigeons = new Set<number>();
     for (const pg of sim.pigeons) {
@@ -1709,6 +1901,7 @@ export class WorldView {
       if (e.type === 'revenge') this.burst(e.at, y + 1.6, [0xff3b30, 0xff8a65, 0x2a0a0a], 40, 5, 6);
       else if (e.type === 'kill') this.burst(e.at, y + 0.9, [0xdff6ff, 0xffffff], 24, 2.2, -1.5);
       else if (e.type === 'disarm') this.burst(e.at, y + 1.2, [0xffd54a, 0xfff2b0, 0xdfe5ec], 30, 5, 9);
+      else if (e.type === 'rob') this.burst(e.at, y + 0.4, [0xffc933, 0xfff2b0], 8, 2.5, 7);
       else if (e.type === 'block') this.burst(e.at, y + 1.1, [0xfff2b0], 10, 4, 6);
       else if (e.type === 'bikeEnd') this.burst(e.at, y + 0.5, [0x1f9e8f, 0xc9d1d9, 0x2b2b33], 34, 4, 9, 1.6);
       else if (e.type === 'build') this.burst(e.at, y + 0.8, [0xd8c39a, 0xb07a40, 0xffffff], 40, 3.5, 4, 1.5);
@@ -1749,6 +1942,27 @@ export class WorldView {
       const k = 1 - r.life / r.max;
       r.mesh.scale.setScalar(0.8 + k * 7);
       (r.mesh.material as THREE.MeshBasicMaterial).opacity = 0.9 * (1 - k);
+    }
+
+    // Weapons on the ground.
+    for (const d of sim.dropped) {
+      let g = this.dropViews.get(d.id);
+      if (!g) this.dropViews.set(d.id, (g = this.makeDrop(d)));
+      const dp = this.near(d.pos);
+      g.position.set(dp.x, w.groundAt(d.pos), dp.z);
+      // It blinks in its last seconds.
+      g.visible = d.until - sim.time > 8 || Math.sin(time * 10) > -0.3;
+      const glint = g.userData.glint as THREE.Sprite;
+      glint.scale.setScalar(0.5 + 0.2 * Math.sin(time * 4 + d.id));
+    }
+    for (const [id, g] of this.dropViews) {
+      if (sim.dropped.some((d) => d.id === id)) continue;
+      this.scene.remove(g);
+      g.traverse((o) => {
+        if (o instanceof THREE.Mesh) o.geometry.dispose();
+      });
+      (g.userData.glint as THREE.Sprite).material.dispose();
+      this.dropViews.delete(id);
     }
 
     // Arrows in flight.
@@ -1834,11 +2048,35 @@ export class WorldView {
     }
     for (const [id, bv] of this.bikeViews) if (id !== mine) out.push(bv.root);
     for (const pv of this.pigeonViews.values()) out.push(pv.root);
-    out.push(...this.arrowViews);
+    out.push(...this.arrowViews, ...this.dropViews.values());
     for (const b of this.ballViews) out.push(b.ball, b.shadow);
     for (const p of this.particles) out.push(p.mesh);
     for (const r of this.rings) out.push(r.mesh);
     return out;
+  }
+
+  /** A weapon lying flat on the ground, with a glint above it so it is noticed in the grass. */
+  private makeDrop(d: DroppedWeapon): THREE.Object3D {
+    const g = new THREE.Group();
+    const lying = new THREE.Group();
+    lying.add(weaponDisplay(d.weapon));
+    // Models stand along y, broad side across x or z: tip the broad side down.
+    const size = new THREE.Box3().setFromObject(lying).getSize(new THREE.Vector3());
+    if (size.x <= size.z) lying.rotation.z = Math.PI / 2;
+    else lying.rotation.x = Math.PI / 2;
+    const turned = new THREE.Group();
+    turned.add(lying);
+    turned.rotation.y = d.id * 2.4;
+    const box = new THREE.Box3().setFromObject(turned);
+    turned.position.y = 0.04 - box.min.y;
+    const glint = new THREE.Sprite(
+      new THREE.SpriteMaterial({ map: this.sparkleTexture, color: 0xffe9a8, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }),
+    );
+    glint.position.y = 0.45;
+    g.add(turned, glint);
+    g.userData.glint = glint;
+    this.scene.add(g);
+    return g;
   }
 
   /** Whether a tree crown or boulder stands between two points, using the copy of each nearest the first point. */
