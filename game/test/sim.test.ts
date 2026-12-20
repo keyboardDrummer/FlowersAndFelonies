@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { AIDirector } from '../src/sim/ai';
 import { Rng, add, dist, fromHeading, heading, scale, sub, v, wrap } from '../src/sim/math';
 import { NavGrid } from '../src/sim/nav';
-import { populate } from '../src/sim/roster';
+import { populate, worldOptionsFor } from '../src/sim/roster';
 import {
   ARROW_SPEED,
   BACKWARD_SPEED,
@@ -42,6 +42,7 @@ import {
 } from '../src/sim/sim';
 import { isValidBuild } from '../src/sim/skills';
 import { World } from '../src/sim/world';
+import { ZONES } from '../src/sim/zones';
 import { Weapon } from '../src/sim/weapons';
 
 const world = new World(7);
@@ -152,6 +153,31 @@ describe('blooms', () => {
       expect(turns / sim.blooms.length).toBeLessThan(30);
     }
   });
+
+  it('blooms keep away from the other games, in every zone, and still travel', () => {
+    for (const z of ZONES) {
+      for (const seed of [1, 2]) {
+        const sim = new Sim(new World(seed, undefined, z), seed + 1, worldOptionsFor(40));
+        const games = [...sim.ranges, ...sim.fields, ...sim.heists].map((g) => g.arena);
+        let over = 0;
+        let looks = 0;
+        const went = sim.blooms.map(() => 0);
+        let last = sim.blooms.map((b) => bloomPos(b, sim.time));
+        run(sim, 600, () => {
+          const now = sim.blooms.map((b) => bloomPos(b, sim.time));
+          now.forEach((at, i) => {
+            went[i] += dist(at, last[i]);
+            looks++;
+            if (games.some((a) => dist(at, a.center) < a.radius + BLOOM_RADIUS)) over++;
+          });
+          last = now;
+        });
+        // (Without the push, blooms overlap a game about half of the time, in the start zone three quarters of it.)
+        expect(over / looks).toBeLessThan(0.05);
+        for (const d of went) expect(d).toBeGreaterThan(600 * BLOOM_SPEED * 0.7);
+      }
+    }
+  }, 60000);
 
   it('a bloom has the same number of flowers however many players are in it, and they pick them', () => {
     const sim = new Sim(world, 3, { blooms: 1 });

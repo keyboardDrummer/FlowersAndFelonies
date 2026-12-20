@@ -28,7 +28,7 @@ export const isValidBuild = (s: Skills) =>
   [s.sight, s.sixthSense, s.running].every((r) => Number.isInteger(r) && r >= 0 && r <= MAX_RANK);
 
 /** Distance at which a flower in the open becomes visible. */
-export const sightRange = (s: Skills) => 9 + 2.5 * s.sight;
+export const sightRange = (s: Skills) => 20 + 4 * s.sight;
 /** Distance at which a flower hidden in a bush becomes visible. */
 export const hiddenSightRange = (s: Skills) => 2 + 0.7 * s.sight;
 
@@ -66,8 +66,6 @@ export const SENSE_COST = {
   compass: 4,
   /** The devil finding ritual: a compass to the nearest devil. */
   devil: 5,
-  /** The bloom finding ritual: a compass to the middle of the nearest bloom of flowers. */
-  bloom: 6,
   /** The flower finding ritual: a compass to the nearest flower anywhere, and on to the next one when it is gone. */
   flowerGuide: 5,
   /** On a revenge: sensing where your killer is. */

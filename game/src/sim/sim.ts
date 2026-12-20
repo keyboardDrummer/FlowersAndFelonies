@@ -127,11 +127,19 @@ export const CLAIM_RANGE = 2.8;
  * flowers, so you find one by looking around, with the Sixth sense, or by noticing where others are picking.
  */
 export const BLOOM_COUNT = 6;
-export const BLOOM_RADIUS = 38;
+export const BLOOM_RADIUS = 20;
 /** Meters per second: after about 80 s a bloom has left the place where it was. */
 export const BLOOM_SPEED = 0.5;
 /** Blooms repel each other: one that comes this close to another (between their middles) turns away from it, so they never overlap. */
 export const BLOOM_GAP = 2 * BLOOM_RADIUS + 5;
+/**
+ * The other games (pigeon shoots, keep-up fields, heists) push blooms away too, but softly: a bloom heads for open land,
+ * as far from them as it can find, and turns away from a game it comes close to. Where the map is crowded it may
+ * still pass through one. This is the room it keeps between its edge and the edge of a game.
+ */
+export const BLOOM_GAME_GAP = 5;
+/** A game only turns a bloom that has kept its course this long, so one hemmed in by games does not dither. */
+export const BLOOM_GAME_TURN_SECONDS = 20;
 /**
  * How many flowers a bloom has, however many players are in it: a bigger crowd calls for a bigger map, not for fuller
  * blooms. A flower that is picked, trampled or left behind is replaced at once, somewhere else in the bloom.
@@ -246,9 +254,6 @@ export const DUEL_COMPASS_SECONDS = 3;
 /** The devil finding ritual: keep still this long, and a compass points to the nearest devil for a while. */
 export const DEVIL_RITUAL_SECONDS = 3;
 export const DEVIL_COMPASS_SECONDS = 10;
-/** The bloom finding ritual: keep still this long, and a compass points to the middle of the nearest bloom for a while. */
-export const BLOOM_RITUAL_SECONDS = 3;
-export const BLOOM_COMPASS_SECONDS = 10;
 /** The flower finding ritual: keep still this long, and a compass leads to the nearest flower, however far, and on to the next while it lasts. */
 export const FLOWER_RITUAL_SECONDS = 3;
 export const FLOWER_GUIDE_SECONDS = 15;
@@ -452,7 +457,7 @@ export type Item = Weapon | 'catapult';
 export type Sport = 'pigeons' | 'heist';
 export type QuestKind = 'devil' | 'angel' | 'revenge' | 'survival';
 /** The rituals: look for a duel, (during one) sense where your opponent is, or find the nearest devil. */
-export type RitualKind = 'duel' | 'compass' | 'devil' | 'bloom' | 'flowerGuide';
+export type RitualKind = 'duel' | 'compass' | 'devil' | 'flowerGuide';
 
 export const TRAMPLE_RADIUS = 0.6;
 
@@ -591,8 +596,6 @@ export interface Player {
   friendSense: { ids: number[]; until: number } | null;
   /** The devil finding ritual: the devil found (null: none out right now), with a compass to them until the given time. */
   devilSense: { id: number | null; until: number } | null;
-  /** The bloom finding ritual: the bloom found (null: there is none), with a compass to its middle until the given time. */
-  bloomSense: { id: number | null; until: number } | null;
   pickTarget: number | null;
   pickProgress: number;
   /** Picking someone's pocket: whose (player id), since when, and when it succeeds. */
@@ -1090,7 +1093,10 @@ export class Sim {
     this.bloomRng = new Rng(seed * 49979687 + 29);
     for (let i = 0; i < (opts.blooms ?? zone.games.blooms ?? BLOOM_COUNT); i++) {
       const apart = (c: Vec2) => this.blooms.every((b) => dist(b.from, c) >= BLOOM_GAP);
-      const from = this.bloomSite(v(0, 0), 0, world.halfSize * 1.4, apart) ?? world.findLand(this.bloomRng, v(0, 0), 0, world.halfSize);
+      const from =
+        this.bloomSite(v(0, 0), 0, world.halfSize * 1.4, (c) => apart(c) && this.gameRoom(c) >= 0) ??
+        this.bloomSite(v(0, 0), 0, world.halfSize * 1.4, apart) ??
+        world.findLand(this.bloomRng, v(0, 0), 0, world.halfSize);
       const b: Bloom = { id: i + 1, from, to: from, leftAt: 0, arrivesAt: 0 };
       this.blooms.push(b);
       this.sendBloom(b);
@@ -1130,7 +1136,6 @@ export class Sim {
       tag: p.tag ?? null,
       friendSense: null,
       devilSense: null,
-      bloomSense: null,
       pickTarget: null,
       pickProgress: 0,
       steal: null,
@@ -1673,7 +1678,6 @@ export class Sim {
     this.stepSeek(p);
     if (p.friendSense && p.friendSense.until <= this.time) p.friendSense = null;
     if (p.devilSense && p.devilSense.until <= this.time) p.devilSense = null;
-    if (p.bloomSense && (p.ghost || p.bloomSense.until <= this.time)) p.bloomSense = null;
 
     const input = p.input;
 
@@ -2895,12 +2899,6 @@ export class Sim {
     return q && !q.ghost && q.quest?.kind === 'devil' ? q : undefined;
   }
 
-  /** The middle of the bloom that the bloom finding ritual found, while its compass shows. */
-  sensedBloom(p: Player): Vec2 | undefined {
-    const b = p.bloomSense && this.blooms.find((x) => x.id === p.bloomSense!.id);
-    return b ? bloomPos(b, this.time) : undefined;
-  }
-
   /** Whether p (alive, not a devil) should be warned of a devil close by: the nearest one within range, if any. */
   devilNear(p: Player): Player | undefined {
     if (p.ghost || p.quest?.kind === 'devil') return undefined;
@@ -2957,7 +2955,7 @@ export class Sim {
     // Rituals draw on Sixth sense, paid up front: one broken off is paid for all the same.
     p.senseEnergy -= SENSE_COST[kind];
     const t = this.time;
-    const seconds = { duel: DUEL_RITUAL_SECONDS, devil: DEVIL_RITUAL_SECONDS, bloom: BLOOM_RITUAL_SECONDS, flowerGuide: FLOWER_RITUAL_SECONDS, compass: COMPASS_RITUAL_SECONDS }[kind];
+    const seconds = { duel: DUEL_RITUAL_SECONDS, devil: DEVIL_RITUAL_SECONDS, flowerGuide: FLOWER_RITUAL_SECONDS, compass: COMPASS_RITUAL_SECONDS }[kind];
     p.ritual = { kind, start: t, end: t + seconds };
     p.pickTarget = null;
     p.pickProgress = 0;
@@ -2991,11 +2989,6 @@ export class Sim {
       const devil = this.nearestDevil(p);
       p.devilSense = { id: devil ? devil.id : null, until: this.time + DEVIL_COMPASS_SECONDS };
       this.log('ritual', `${p.name} senses where the nearest devil is`, 'info', [p.id], p.pos);
-    } else if (r.kind === 'bloom') {
-      const away = (b: Bloom) => dist(p.pos, bloomPos(b, this.time));
-      const nearest = this.blooms.reduce<Bloom | null>((a, b) => (a && away(a) <= away(b) ? a : b), null);
-      p.bloomSense = { id: nearest ? nearest.id : null, until: this.time + BLOOM_COMPASS_SECONDS };
-      this.log('ritual', `${p.name} senses where flowers bloom`, 'info', [p.id], p.pos);
     } else if (r.kind === 'flowerGuide') {
       p.sense = { flowerId: this.nearestFlower(p.pos)?.id ?? null, until: this.time + FLOWER_GUIDE_SECONDS, guide: true };
       this.log('ritual', `${p.name} senses the way to a flower`, 'info', [p.id], p.pos);
@@ -3010,7 +3003,7 @@ export class Sim {
    * calling for a duel when in none (a quest is no matter), sensing the opponent during one. Finding a devil works any time.
    */
   private canRitualNow(p: Player, kind: RitualKind) {
-    return kind === 'devil' || kind === 'bloom' || kind === 'flowerGuide' ? true : kind === 'duel' ? !p.duel : !!this.duelFoe(p);
+    return kind === 'devil' || kind === 'flowerGuide' ? true : kind === 'duel' ? !p.duel : !!this.duelFoe(p);
   }
 
   private stopSeekingDuel(p: Player) {
@@ -3337,7 +3330,13 @@ export class Sim {
       } else if (time - (f.endedAt ?? 0) > (f.state === 'trampled' ? FLOWER_TRAMPLED_SECONDS : FLOWER_GONE_SECONDS)) flowers.splice(i, 1);
     }
     for (const b of this.blooms) {
-      if (time >= b.arrivesAt || this.bloomsNear(b).some((away) => dot(sub(b.to, b.from), away) < 0)) this.sendBloom(b);
+      const toward = (away: Vec2) => dot(sub(b.to, b.from), away) < 0;
+      if (
+        time >= b.arrivesAt ||
+        this.bloomsNear(b).some(toward) ||
+        (time - b.leftAt >= BLOOM_GAME_TURN_SECONDS && this.gamesNear(b).some(toward))
+      )
+        this.sendBloom(b);
       // (Over water there may be no room for all of them: a few tries a step.)
       for (let n = growing.get(b.id) ?? 0, tries = 0; n < BLOOM_FLOWERS && tries < 4; tries++) if (this.growFlower(b)) n++;
     }
@@ -3353,17 +3352,60 @@ export class Sim {
       .map(norm);
   }
 
-  /** Sends a bloom from where it is to its next place: away from blooms close by, and not where another is headed. */
+  /** The games of the map that blooms keep away from. */
+  private gameArenas(): Arena[] {
+    return [...this.ranges, ...this.fields, ...this.heists].map((g) => g.arena);
+  }
+
+  /** How much room a bloom with its middle here keeps from the nearest game (below 0: closer than BLOOM_GAME_GAP). */
+  private gameRoom(c: Vec2): number {
+    return this.gameArenas().reduce((m, a) => Math.min(m, dist(c, a.center) - a.radius - BLOOM_RADIUS - BLOOM_GAME_GAP), Infinity);
+  }
+
+  /** For each game too close to this bloom: the direction away from it. */
+  private gamesNear(b: Bloom): Vec2[] {
+    const at = bloomPos(b, this.time);
+    return this.gameArenas()
+      .filter((a) => dist(at, a.center) < a.radius + BLOOM_RADIUS + BLOOM_GAME_GAP)
+      .map((a) => norm(sub(at, a.center)));
+  }
+
+  /** How far a trip goes through games: the room lacking, summed over points along the way. */
+  private tripCrowding(from: Vec2, to: Vec2): number {
+    let sum = 0;
+    for (let k = 1; k <= 10; k++) sum += Math.max(0, -this.gameRoom(wrap(add(from, scale(sub(to, from), k / 10)))));
+    return sum;
+  }
+
+  /**
+   * Sends a bloom from where it is to its next place: away from blooms and games close by, not where another bloom
+   * is headed, and of a few such places the one whose way there passes the fewest games.
+   */
   private sendBloom(b: Bloom) {
     const from = bloomPos(b, this.time);
-    const near = this.bloomsNear(b);
+    const blooms = this.bloomsNear(b);
+    const near = [...blooms, ...this.gamesNear(b)];
     const others = this.blooms.filter((o) => o !== b);
-    const clear = (c: Vec2) => near.every((away) => dot(norm(sub(c, from)), away) > 0.2);
+    const away = (dirs: Vec2[]) => (c: Vec2) => dirs.every((d) => dot(norm(sub(c, from)), d) > 0.2);
+    const clear = away(near);
+    const best = (minDist: number, ok: (c: Vec2) => boolean): Vec2 | undefined => {
+      let pick: Vec2 | undefined;
+      let worst = Infinity;
+      for (let i = 0; i < 8 && worst > 0; i++) {
+        const c = this.bloomSite(from, minDist, 140, ok);
+        if (!c) break;
+        const crowd = this.tripCrowding(from, c);
+        if (crowd < worst) [pick, worst] = [c, crowd];
+      }
+      return pick;
+    };
     b.to =
-      this.bloomSite(from, 60, 140, (c) => clear(c) && others.every((o) => dist(o.to, c) >= BLOOM_GAP)) ??
-      this.bloomSite(from, 30, 140, clear) ??
+      best(60, (c) => clear(c) && others.every((o) => dist(o.to, c) >= BLOOM_GAP)) ??
+      best(30, clear) ??
+      // Hemmed in by games: at least away from the blooms.
+      best(30, away(blooms)) ??
       // No good place that way: just move off.
-      wrap(add(from, scale(norm(near.reduce(add, v(0, 0))), 40)));
+      wrap(add(from, scale(norm((blooms.length ? blooms : near).reduce(add, v(0, 0))), 40)));
     b.from = from;
     b.leftAt = this.time;
     b.arrivesAt = this.time + Math.max(1, dist(b.from, b.to) / BLOOM_SPEED);
