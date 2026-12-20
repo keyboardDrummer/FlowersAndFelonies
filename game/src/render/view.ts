@@ -29,6 +29,8 @@ import {
   TotemKind,
   pigeonAt,
   ghostOnly,
+  BLOOM_RADIUS,
+  bloomPos,
 } from '../sim/sim';
 import { PLAYER_RADIUS } from '../sim/constants';
 import { BAG_SIZE, HANDLING_TIME, HEIST_LOOT } from '../sim/heist';
@@ -461,6 +463,9 @@ export class WorldView {
   private rings: { mesh: THREE.Mesh; life: number; max: number }[] = [];
   private seenEventSeq = 0;
   private senseBeam!: THREE.Mesh;
+  /** Debug mode: shows what players should not know, for now the middle and the edge of each bloom. */
+  debug = false;
+  private bloomViews: { beam: THREE.Mesh; edge: THREE.Mesh }[] = [];
   private sparkleTexture = makeSparkleTexture();
   private flowerParts = {
     stem: new THREE.CylinderGeometry(0.025, 0.03, 0.4, 5),
@@ -958,6 +963,40 @@ export class WorldView {
       new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.45, depthWrite: false, side: THREE.DoubleSide }),
     );
     this.scene.add(m.boundary);
+  }
+
+  /** Debug mode: a beam in the middle of each bloom and a low glowing wall along its edge, following the ground. */
+  private updateBloomDebug() {
+    const { sim } = this;
+    const n = 96;
+    while (this.debug && this.bloomViews.length < sim.blooms.length) {
+      const mat = new THREE.MeshBasicMaterial({ color: 0xff5fa2, transparent: true, opacity: 0.6, depthWrite: false, side: THREE.DoubleSide });
+      const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 40, 12, 1, true), mat);
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array((n + 1) * 6), 3));
+      geo.setIndex(Array.from({ length: n }, (_, i) => [0, 1, 2, 1, 3, 2].map((k) => i * 2 + k)).flat());
+      const edge = new THREE.Mesh(geo, mat);
+      edge.frustumCulled = false; // its shape changes all the time
+      this.scene.add(beam, edge);
+      this.bloomViews.push({ beam, edge });
+    }
+    this.bloomViews.forEach(({ beam, edge }, i) => {
+      const b = sim.blooms[i];
+      beam.visible = edge.visible = this.debug && !!b;
+      if (!beam.visible) return;
+      const c = this.near(bloomPos(b, sim.time));
+      beam.position.set(c.x, sim.world.groundAt(c) + 20, c.z);
+      const pos = edge.geometry.getAttribute('position') as THREE.BufferAttribute;
+      for (let k = 0; k <= n; k++) {
+        const a = (k / n) * Math.PI * 2;
+        const x = c.x + Math.sin(a) * BLOOM_RADIUS;
+        const z = c.z + Math.cos(a) * BLOOM_RADIUS;
+        const y = sim.world.groundAt({ x, z });
+        pos.setXYZ(k * 2, x, y, z);
+        pos.setXYZ(k * 2 + 1, x, y + 0.5, z);
+      }
+      pos.needsUpdate = true;
+    });
   }
 
   /** One orb per charge left, circling the revival totem's pillar. */
@@ -1671,6 +1710,8 @@ export class WorldView {
       if (fv.sparkle) this.scene.remove(fv.sparkle);
       this.flowers.delete(id);
     }
+
+    this.updateBloomDebug();
 
     // Sixth sense beam on the sensed flower.
     const sensed = me.sense && me.sense.flowerId !== null ? sim.flower(me.sense.flowerId) : undefined;

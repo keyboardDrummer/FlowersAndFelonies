@@ -26,6 +26,8 @@ import {
   TotemMemory,
   compassDir,
   ghostOnly,
+  BLOOM_RADIUS,
+  bloomPos,
 } from './sim/sim';
 import { BAG_SIZE, HEIST_LOOT, HIDE_MIN_DIST, HeistSpot } from './sim/heist';
 import { Vec2 } from './sim/math';
@@ -1067,6 +1069,21 @@ export class Hud {
       for (const st of h.game?.stashes ?? []) {
         if (sim.canSeeStash(me, st)) box(tx(st.pos.x), tz(st.pos.z), 3.5 * k, st.owner === me.id ? '#ffffff' : '#ff6b5e');
       }
+    }
+    // Debug mode: the blooms, and where each is headed.
+    for (const b of this.view.debug ? sim.blooms : []) {
+      const at = bloomPos(b, sim.time);
+      const [x, z] = [tx(at.x), tz(at.z)];
+      ctx.strokeStyle = ctx.fillStyle = '#ff5fa2';
+      ctx.lineWidth = 2 * k;
+      ctx.beginPath();
+      ctx.arc(x, z, BLOOM_RADIUS * s, 0, Math.PI * 2);
+      ctx.moveTo(x, z);
+      ctx.lineTo(x + wrapDelta(b.to.x - at.x) * s, z + wrapDelta(b.to.z - at.z) * s);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(x, z, 4 * k, 0, Math.PI * 2);
+      ctx.fill();
     }
     // Pigeons you can see.
     ctx.fillStyle = '#e8edf3';

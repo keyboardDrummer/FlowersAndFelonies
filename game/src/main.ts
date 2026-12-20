@@ -396,6 +396,8 @@ function run(
     if (e.target instanceof HTMLInputElement) return;
     // Pausing a shared game would freeze everyone, so only single player can pause.
     if (e.code === 'KeyP' && !debug.guest && !debug.session && !(debug.host as Host | undefined)?.guestCount) paused = !paused;
+    // K: debug mode. Only in your own game: it shows what players should have to find out.
+    if (e.code === 'KeyK' && !e.repeat && !debug.guest && !debug.session) view.debug = !view.debug;
     if (e.code === 'KeyM') music.setMuted(!music.muted);
     // N: the next song on the radio (Shift+N: the one before).
     if (e.code === 'KeyN' && !e.repeat) {
