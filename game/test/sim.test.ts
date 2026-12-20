@@ -13,7 +13,7 @@ import {
   HUNT_SPOTS,
   PRESTIGE_PER_DEVIL,
   PRESTIGE_PER_KILL,
-  QUEST_SECONDS,
+  DEVIL_QUEST_SECONDS,
   SWORD_WINDUP,
   Player,
   Totem,
@@ -233,7 +233,7 @@ describe('totems, quests and combat', () => {
     expect(dist(t.pos, a.pos)).toBeGreaterThan(5);
     expect(before).toBeTruthy();
     a.input = emptyInput();
-    run(sim, QUEST_SECONDS + 0.5);
+    run(sim, DEVIL_QUEST_SECONDS + 0.5);
     expect(a.quest).toBeNull();
     expect(a.item).toBe('bow');
   });

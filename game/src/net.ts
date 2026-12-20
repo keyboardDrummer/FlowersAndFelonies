@@ -17,7 +17,6 @@ import {
   PlayerInput,
   ShootSpot,
   Shop,
-  WeaponShack,
   Sim,
   SimCounters,
   SimEvent,
@@ -32,6 +31,7 @@ import { SeekKind, Skills, isValidBuild } from './sim/skills';
 import { Wardrobe, sanitizeWardrobe } from './sim/cosmetics';
 import { Weapon, isWeapon } from './sim/weapons';
 import { Boot, isBoot } from './sim/boots';
+import { BuildOrder, Shack, isShackKind } from './sim/shacks';
 import { Frame, Reassembler, frameBytes, frames } from './wire';
 import { MAX_FRIENDS, isTag } from './friends';
 import { Delta, WireState, diff, patch, toWire } from './sync';
@@ -164,7 +164,7 @@ export interface Snapshot {
   pigeons: Pigeon[];
   totems: Totem[];
   shops: Shop[];
-  shacks?: WeaponShack[];
+  shacks?: Shack[];
   arrows: Arrow[];
   players: PlayerState[];
   flowers: Flower[];
@@ -596,7 +596,7 @@ export class Host {
 
 const RITUAL_INPUTS: string[] = ['duel', 'compass', 'devil', 'stop'];
 
-function sanitizeInput(prev: PlayerInput, i: PlayerInput): PlayerInput {
+export function sanitizeInput(prev: PlayerInput, i: PlayerInput): PlayerInput {
   const num = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) ? x : 0);
   // Sense, seek, use and jump are one-shot: keep them set until the game has used them.
   return {
@@ -622,6 +622,7 @@ function sanitizeInput(prev: PlayerInput, i: PlayerInput): PlayerInput {
     hold: !!i?.hold,
     ...(prev.arm || isWeapon(i?.arm) ? { arm: prev.arm ?? (i.arm as Weapon) } : {}),
     ...(prev.boots || isBoot(i?.boots) ? { boots: prev.boots ?? (i.boots as Boot) } : {}),
+    ...(prev.build || isShackKind(i?.build?.kind) ? { build: prev.build ?? ({ kind: i.build!.kind, turn: num(i.build!.turn) } satisfies BuildOrder) } : {}),
     ...(typeof i?.aim === 'number' && Number.isFinite(i.aim) ? { aim: i.aim } : {}),
     ...(typeof i?.aimDist === 'number' && Number.isFinite(i.aimDist) ? { aimDist: i.aimDist } : {}),
     ...(typeof i?.aimY === 'number' && Number.isFinite(i.aimY) ? { aimY: i.aimY } : {}),
@@ -965,7 +966,7 @@ export class InputPump {
   push(i: PlayerInput, step: number) {
     const p = this.pending;
     this.pending = p
-      ? { ...i, sense: p.sense || i.sense, use: p.use || i.use, jump: p.jump || i.jump, seek: i.seek ?? p.seek, senseFriends: i.senseFriends ?? p.senseFriends, ritual: i.ritual ?? p.ritual, duelFriends: i.ritual ? i.duelFriends : p.duelFriends, buy: i.buy ?? p.buy, wear: i.wear ?? p.wear, arm: i.arm ?? p.arm, boots: i.boots ?? p.boots }
+      ? { ...i, sense: p.sense || i.sense, use: p.use || i.use, jump: p.jump || i.jump, seek: i.seek ?? p.seek, senseFriends: i.senseFriends ?? p.senseFriends, ritual: i.ritual ?? p.ritual, duelFriends: i.ritual ? i.duelFriends : p.duelFriends, buy: i.buy ?? p.buy, wear: i.wear ?? p.wear, arm: i.arm ?? p.arm, boots: i.boots ?? p.boots, build: i.build ?? p.build }
       : i;
     this.timer -= step;
     if (this.timer <= 0) {

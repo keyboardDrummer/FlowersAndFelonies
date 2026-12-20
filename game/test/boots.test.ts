@@ -103,9 +103,9 @@ describe('boots', () => {
     expect(Math.hypot(a.vel.x, a.vel.z)).toBeGreaterThan(WALK_SPEED * SKATE_START - 0.3);
   });
 
-  it('are bought at a weapon shack, next to a weapon, and lost on death', () => {
+  it('are bought at a cobbler, next to a weapon, and lost on death', () => {
     const { sim, a } = setup();
-    const shack = sim.shacks[0];
+    const shack = sim.placeShack('boots', sim.findTotemSpot(), 0);
     a.pos = add(shack.pos, v(2, 0));
     a.coins = 100;
     a.carried = a.item = 'sword';
