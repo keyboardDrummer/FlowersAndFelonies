@@ -399,6 +399,10 @@ function run(
         e.type === 'claim' ? (byMe || close(e.at, 60) ? 'claim' : null)
         : e.type === 'end' ? (close(e.at, 40) || mine ? 'end' : null)
         : e.type === 'pick' ? (byMe ? 'pick' : null)
+        : e.type === 'loot' ? (byMe ? 'loot' : null)
+        : e.type === 'stash' ? (byMe ? 'stash' : null)
+        : e.type === 'rob' ? (e.involves[1] === me.id ? 'alarm' : byMe || close(e.at, 15) ? 'loot' : null)
+        : e.type === 'emptied' ? (byMe ? 'alarm' : null)
         : e.type === 'trample' ? (byMe || near(actor) ? 'trample' : null)
         : e.type === 'quest' ? (byMe ? 'quest' : close(e.at, 40) ? 'questFar' : null)
         : e.type === 'swing' ? (byMe || close(e.at, 25) ? (e.weapon === 'spear' ? 'spear' : e.weapon === 'axe' ? 'axe' : 'swing') : null)
@@ -438,7 +442,7 @@ function run(
     lastSenseUntil = me.sense ? me.sense.until : -1;
     if (me.seek && me.seek.until !== lastSeekUntil) music.play('seek');
     lastSeekUntil = me.seek ? me.seek.until : -1;
-    const g = sim.huntOf(me)?.game ?? sim.rangeOf(me)?.game;
+    const g = sim.huntOf(me)?.game ?? sim.rangeOf(me)?.game ?? sim.heistOf(me)?.game;
     const rally = sim.fieldOf(me)?.balls.length;
     const until = Math.min(me.quest?.until ?? Infinity, me.duel?.until ?? Infinity);
     music.mood = until < Infinity

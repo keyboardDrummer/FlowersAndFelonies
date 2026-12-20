@@ -27,6 +27,7 @@ import {
 import { AIDirector, Personality } from './sim/ai';
 import { Rng } from './sim/math';
 import { PUBLIC_PLAYERS, balanceBots } from './sim/roster';
+import { HeistSpot } from './sim/heist';
 import { SeekKind, Skills, isValidBuild } from './sim/skills';
 import { Wardrobe, sanitizeWardrobe } from './sim/cosmetics';
 import { Weapon, isWeapon } from './sim/weapons';
@@ -162,6 +163,7 @@ export interface Snapshot {
   hunts: HuntSpot[];
   fields: BallField[];
   ranges: ShootSpot[];
+  heists?: HeistSpot[];
   pigeons: Pigeon[];
   totems: Totem[];
   shops: Shop[];
@@ -650,6 +652,7 @@ export function makeSnapshot(sim: Sim): Snapshot {
     hunts: sim.hunts,
     fields: sim.fields,
     ranges: sim.ranges,
+    heists: sim.heists,
     pigeons: sim.pigeons,
     totems: sim.totems,
     shops: sim.shops,
@@ -841,6 +844,7 @@ export class Guest {
     sim.hunts.splice(0, sim.hunts.length, ...s.hunts);
     sim.fields.splice(0, sim.fields.length, ...(s.fields ?? []));
     sim.ranges.splice(0, sim.ranges.length, ...(s.ranges ?? []));
+    sim.heists.splice(0, sim.heists.length, ...(s.heists ?? []));
     sim.pigeons.splice(0, sim.pigeons.length, ...(s.pigeons ?? []));
     sim.totems.splice(0, sim.totems.length, ...s.totems);
     sim.shops.splice(0, sim.shops.length, ...(s.shops ?? []));

@@ -1,4 +1,5 @@
 
+import { BAG_SIZE, HIDE_MIN_DIST, HeistGame, HeistSpot, STASH_RANGE } from './heist';
 import { Rng, Vec2, add, angleDiff, dist, fromHeading, heading, len, norm, scale, sub, v, wrap, wrapDelta } from './math';
 import {
   ARROW_SPEED,
@@ -150,14 +151,14 @@ const SHOP_PATIENCE = 20;
  */
 export type Role = 'builder' | 'fighter' | 'guardian';
 
-export const ROLE_PREFERENCE: Record<Role, { hunt: number; shoot: number; ball: number; devil: number; angel: number; survival: number }> = {
+export const ROLE_PREFERENCE: Record<Role, { hunt: number; shoot: number; heist: number; ball: number; devil: number; angel: number; survival: number }> = {
   // Devil quests pay well, so everyone likes them a bit; fighters love them.
   // A pigeon shoot is about aim, which fighters like a little more than flowers.
   // Keep-up is team play: guardians like it most, fighters least.
   // A survival is long and safest in numbers: guardians like it most.
-  builder: { hunt: 1.4, shoot: 1.1, ball: 0.9, devil: 1.3, angel: 0.9, survival: 0.8 },
-  fighter: { hunt: 1, shoot: 1.3, ball: 0.5, devil: 2.6, angel: 0.8, survival: 0.6 },
-  guardian: { hunt: 1, shoot: 1.1, ball: 1.1, devil: 1.1, angel: 1.8, survival: 1.2 },
+  builder: { hunt: 1.4, shoot: 1.1, heist: 1.1, ball: 0.9, devil: 1.3, angel: 0.9, survival: 0.8 },
+  fighter: { hunt: 1, shoot: 1.3, heist: 1.6, ball: 0.5, devil: 2.6, angel: 0.8, survival: 0.6 },
+  guardian: { hunt: 1, shoot: 1.1, heist: 1.2, ball: 1.1, devil: 1.1, angel: 1.8, survival: 1.2 },
 };
 
 export interface Personality {
@@ -168,6 +169,35 @@ export interface Personality {
   reflex?: number;
   /** 0..1: chance to sneak into hiding when it spots a devil. Defaults by role. */
   caution?: number;
+}
+
+/** Chance, per heist, that a bot robs the stashes it knows of even while there is loot left in the hoard. */
+const THIEF: Record<Role, number> = { builder: 0.25, guardian: 0.3, fighter: 0.7 };
+/** Chance, per heist, that it stays near its own stash once the hoard is gone, instead of going out to rob. */
+const WATCHMAN: Record<Role, number> = { builder: 0.35, guardian: 0.6, fighter: 0.15 };
+/** Chance, per heist, that it sneaks the last stretch to a stash, so nobody sees where it is (and no owner is warned). */
+const STEALTHY: Record<Role, number> = { builder: 0.7, guardian: 0.6, fighter: 0.5 };
+/** How far off a bot makes out what someone in plain sight is doing with their loot. */
+const HIDING_SEEN = 16;
+/** It leaves a stash alone while it sees its owner this close to it. */
+const GUARD_DIST = 10;
+/** It tails someone who carries loot from this far. */
+const TAIL_DIST = 11;
+
+/** What a bot remembers during one heist. */
+interface HeistMind {
+  gameId: number;
+  thief: boolean;
+  watchman: boolean;
+  stealthy: boolean;
+  /** Where it hides its loot. */
+  hideout: Vec2 | null;
+  /** Other players' stashes it knows of, by owner: it came close, or saw them hide something. */
+  known: Map<number, Vec2>;
+  /** A bush it goes to look in. */
+  look: Vec2 | null;
+  /** When it last heard that its own stash was being robbed. */
+  robbedAt: number;
 }
 
 const CAUTION: Record<Role, number> = { builder: 0.7, guardian: 0.4, fighter: 0.25 };
@@ -223,6 +253,7 @@ const NOISE: Partial<Record<EventType, number>> = {
   pick: 8,
   trample: 12,
   flush: 25,
+  rob: 15,
 };
 /** A devil stares at a hiding place from this close. */
 const STARE_FROM = 8;
@@ -243,11 +274,12 @@ type Goal =
   | { kind: 'hunt'; spot: HuntSpot; gameId: number | null }
   | { kind: 'shoot'; spot: ShootSpot; gameId: number | null }
   | { kind: 'totem'; totem: Totem }
-  | { kind: 'ball'; field: BallField };
+  | { kind: 'ball'; field: BallField }
+  | { kind: 'heist'; spot: HeistSpot; gameId: number | null };
 
-/** The crowd key of a goal: h<arena id> for a hunt spot, s<arena id> for a shoot spot, b<arena id> for a keep-up field, t<id> for a totem. */
+/** The crowd key of a goal: h<arena id> for a hunt spot, s<arena id> for a shoot spot, l<arena id> for a heist (loot), b<arena id> for a keep-up field, t<id> for a totem. */
 const goalKey = (g: Goal) =>
-  g.kind === 'hunt' ? `h${g.spot.arena.id}` : g.kind === 'shoot' ? `s${g.spot.arena.id}` : g.kind === 'ball' ? `b${g.field.arena.id}` : `t${g.totem.id}`;
+  g.kind === 'hunt' ? `h${g.spot.arena.id}` : g.kind === 'shoot' ? `s${g.spot.arena.id}` : g.kind === 'heist' ? `l${g.spot.arena.id}` : g.kind === 'ball' ? `b${g.field.arena.id}` : `t${g.totem.id}`;
 
 /** A bot shoots pigeons from about this far: close enough to aim, far enough not to startle them. */
 const SHOOT_NEAR = 8;
@@ -270,7 +302,7 @@ export const KEEPUP_REREAD = 0.6;
 /** How much earlier than the last possible moment a bot with sharp reflexes jumps (seconds, on top of a little chance). */
 export const KEEPUP_JUMP_MARGIN = 0.06;
 
-type Mode = 'claim' | 'hunt' | 'totem' | 'devil' | 'angel' | 'ghost' | 'range' | 'shoot' | 'ball' | 'hide' | 'survive' | 'gang' | 'arm';
+type Mode = 'claim' | 'hunt' | 'totem' | 'devil' | 'angel' | 'ghost' | 'range' | 'shoot' | 'ball' | 'heist' | 'hide' | 'survive' | 'gang' | 'arm';
 
 const CELL = 6;
 const THINK_INTERVAL = 0.2;
@@ -345,6 +377,12 @@ export class BotBrain {
   private foeTrail: { pos: Vec2; t: number } | null = null;
   /** Whether this ghost wants revenge on its killer: one roll per death (keyed by the death count). */
   private revengeRoll: { deaths: number; wants: boolean } | null = null;
+  /** Play only this kind of game (a playtest). */
+  only: 'heist' | null = null;
+  /** What it knows and means to do in the heist it is in. */
+  mind: HeistMind | null = null;
+  /** The heist it left because there was nobody left to rob or to guard against. */
+  private leftHeist = -1;
   /** Who it is after during a quest. */
   targetPlayer: number | null = null;
   /** The gang it hunts a survival group with (set by the director). */
@@ -469,6 +507,9 @@ export class BotBrain {
       case 'ball':
         this.keepUp(input, dt);
         break;
+      case 'heist':
+        this.heist(input);
+        break;
       case 'range':
         this.goToRange(input);
         break;
@@ -532,11 +573,13 @@ export class BotBrain {
     if (q === 'devil' || q === 'duel' || q === 'revenge') return 'devil';
     if (q === 'angel') return 'angel';
     if (p.item === 'catapult') return 'shoot';
-    if (this.goalTimer <= 0 || !this.goalValid()) {
+    // (A heist is played to its end: what is in the stash only pays then.)
+    const valid = this.goalValid();
+    if ((this.goalTimer <= 0 && !this.inHeist()) || !valid) {
       this.goalTimer = GOAL_MAX_HOLD;
       this.goal = this.chooseGoal(true);
-      if (this.wantsDuel(DUEL_WISH[this.personality.role])) this.ritualWanted = 'duel';
-      const want = this.wantSeek();
+      if (!this.only && this.wantsDuel(DUEL_WISH[this.personality.role])) this.ritualWanted = 'duel';
+      const want = this.only ? null : this.wantSeek();
       if (want) {
         // Choose again once the spell shows the way.
         this.castSeek = want;
@@ -547,6 +590,7 @@ export class BotBrain {
     if (g?.kind === 'totem') return 'totem';
     if (g?.kind === 'ball') return 'ball';
     if (g?.kind === 'shoot') return 'range';
+    if (g?.kind === 'heist') return 'heist';
     if (g?.kind === 'hunt') {
       this.setSpot(g.spot);
       return g.spot.game ? 'hunt' : 'claim';
@@ -567,6 +611,20 @@ export class BotBrain {
         return true;
       }
       return shoot?.id === g.gameId && this.pigeonsLeft(shoot) > 0;
+    }
+    if (g.kind === 'heist') {
+      if (!this.sim.heists.includes(g.spot)) return false;
+      const heist = g.spot.game;
+      if (g.gameId === null) {
+        if (heist) g.gameId = heist.id;
+        return true;
+      }
+      if (heist?.id !== g.gameId) return false;
+      if (heist.hoard === 0 && this.inHeist() && this.aloneInHeist(heist)) {
+        this.leftHeist = heist.id; // its stash pays all the same
+        return false;
+      }
+      return true;
     }
     if (!this.sim.hunts.includes(g.spot)) return false;
     const game = g.spot.game;
@@ -589,6 +647,10 @@ export class BotBrain {
     const p = this.player;
     const pref = ROLE_PREFERENCE[this.personality.role];
     const cur = this.goal;
+    if (this.only === 'heist') {
+      const h = sim.nearestHeist(p.pos);
+      return h ? { kind: 'heist', spot: h, gameId: h.game?.id ?? null } : null;
+    }
     let best: Goal | null = null;
     let bestCost = Infinity;
     for (const h of sim.hunts) {
@@ -643,6 +705,23 @@ export class BotBrain {
       }
     }
     if (withTotems && !busy(p)) {
+      for (const h of sim.heists) {
+        const a = h.arena;
+        if (h.game && h.game.id === this.leftHeist) continue;
+        let cost = (Math.max(0, dist(p.pos, a.center) - (h.game ? a.radius : 0)) + 5) / pref.heist;
+        if (h.game) {
+          if (h.game.timeLeft < 40) cost *= 3; // too late to get much
+        } else if (sim.time < h.freeAt) cost *= 1.2;
+        // Robbing takes others to rob: a heist draws a crowd, up to a point.
+        const others = this.crowd(`l${a.id}`, this);
+        cost *= others > 6 ? 1 + 0.25 * (others - 6) : others ? 1 / (1 + 0.4 * others) : 2;
+        cost *= this.whim();
+        if (cur?.kind === 'heist' && cur.spot === h) cost *= 0.8;
+        if (cost < bestCost) {
+          bestCost = cost;
+          best = { kind: 'heist', spot: h, gameId: h.game?.id ?? null };
+        }
+      }
       const devils = this.devilsAbout();
       for (const t of sim.totems) {
         if (t.kind === 'revive' || t.kind === 'judge') continue;
@@ -704,7 +783,7 @@ export class BotBrain {
   private wantSeek(): SeekKind | null {
     const sim = this.sim;
     const p = this.player;
-    if (busy(p) || p.item === 'catapult' || p.seek || sim.isHunting(p) || !this.armedFor('angel')) return null;
+    if (busy(p) || p.item === 'catapult' || p.seek || sim.isHunting(p) || this.inHeist() || !this.armedFor('angel')) return null;
     const role = this.personality.role;
     let want: SeekKind = role === 'fighter' && this.armedFor('devil') ? 'devil' : role === 'guardian' && this.devilsAbout() ? 'angel' : 'any';
     if (want === 'any' ? this.knowsTotem('devil') || this.knowsTotem('angel') : this.knowsTotem(want)) return null;
@@ -1244,6 +1323,8 @@ export class BotBrain {
       this.armTarget = null;
       return false;
     }
+    // Shopping can wait until the heist is over: leaving would drop its loot.
+    if (this.only || (!p.quest && this.inHeist())) return false;
     // Unarmed (everyone starts so), or on a quest to kill with only a shield, which cannot: it needs a weapon.
     // (An angel's shield will do: disarming a devil pays as much as killing one.)
     const killing = p.quest?.kind === 'devil' || p.quest?.kind === 'revenge';
@@ -2056,6 +2137,7 @@ export class BotBrain {
     for (; i < events.length; i++) {
       const e = events[i];
       this.heardSeq = e.seq;
+      if (e.type === 'rob' && e.involves[1] === p.id && this.mind) this.mind.robbedAt = e.t;
       const range = NOISE[e.type];
       const who = e.involves[0];
       if (!range || !e.at || who === undefined || who === p.id || dist(e.at, p.pos) > range) continue;
@@ -2073,6 +2155,7 @@ export class BotBrain {
     const p = this.player;
     this.totems.update(sim, p);
     this.watchPlayers();
+    this.watchStashes();
     if (!this.spot?.game) {
       this.known.clear();
       return;
@@ -2132,6 +2215,172 @@ export class BotBrain {
     }
     if (p.senseEnergy >= SENSE_COST.flower && this.sim.isHunting(p)) input.sense = true;
     this.explore(input);
+  }
+
+  // ---- heists ----------------------------------------------------------------
+
+  /** Whether it is playing in a running heist. */
+  private inHeist(): boolean {
+    const g = this.goal;
+    return g?.kind === 'heist' && !!g.spot.game && this.sim.heistOf(this.player) === g.spot;
+  }
+
+  /** Nothing left to do: its bag is empty, it knows of no loot to take, and it sees nobody else around. */
+  private aloneInHeist(g: HeistGame): boolean {
+    const sim = this.sim;
+    const p = this.player;
+    if (this.only || g.bags[p.id] || this.mind?.known.size || g.sacks.some((s) => dist(s.pos, p.pos) < 15)) return false;
+    const spot = sim.heistOf(p);
+    return !sim.players.some((q) => q !== p && sim.heistOf(q) === spot && sim.canSeePlayer(p, q));
+  }
+
+  /** Walk about near its stash, not right at it, so as not to give the place away. */
+  private patrol(input: PlayerInput, around: Vec2, mind: HeistMind) {
+    const p = this.player;
+    if (!mind.look || dist(p.pos, mind.look) < 1 || dist(mind.look, around) > 9) mind.look = this.sim.world.findLand(this.rng, around, 3, 8);
+    this.moveTo(input, mind.look, false);
+  }
+
+  /**
+   * Keeps track of others' stashes by the same rules as a human: it notices one from close by, and
+   * sees where someone hides their loot if they do so in its view. A sneaker it has not spotted
+   * gives nothing away.
+   */
+  private watchStashes() {
+    const sim = this.sim;
+    const p = this.player;
+    const spot = sim.heistOf(p);
+    const g = spot?.game;
+    if (!g) {
+      this.mind = null;
+      return;
+    }
+    if (this.mind?.gameId !== g.id) {
+      const role = this.personality.role;
+      this.mind = {
+        gameId: g.id,
+        thief: this.rng.next() < THIEF[role],
+        watchman: this.rng.next() < WATCHMAN[role],
+        stealthy: this.rng.next() < STEALTHY[role],
+        hideout: null,
+        known: new Map(),
+        look: null,
+        robbedAt: -Infinity,
+      };
+    }
+    const known = this.mind.known;
+    for (const q of sim.players) {
+      if (q === p || q.ghost || !q.handling || q.handling.done) continue;
+      if (q.handling.kind !== 'hide' && q.handling.kind !== 'add') continue;
+      if (dist(q.pos, p.pos) <= HIDING_SEEN && sim.inView(p, q.pos) && sim.canSeePlayer(p, q)) known.set(q.id, { ...q.pos });
+    }
+    for (const s of g.stashes) if (s.owner !== p.id && s.loot > 0 && sim.canSeeStash(p, s)) known.set(s.owner, { ...s.pos });
+    // It stands where a stash should be, and there is nothing (left).
+    for (const [owner, pos] of known) {
+      if (dist(pos, p.pos) < 1.2 && !g.stashes.some((s) => s.owner === owner && s.loot > 0 && sim.canSeeStash(p, s))) known.delete(owner);
+    }
+  }
+
+  /** Play a heist: grab, hide, rob, and keep an eye on its own stash. */
+  private heist(input: PlayerInput) {
+    const sim = this.sim;
+    const p = this.player;
+    const goal = this.goal;
+    if (goal?.kind !== 'heist') return;
+    const spot = goal.spot;
+    const g = spot.game;
+    const c = spot.arena.center;
+    const far = dist(p.pos, c) > 20 && p.stamina > 2 && !p.exhausted;
+    if (!g) {
+      if (dist(p.pos, c) > CLAIM_RANGE - 0.6) this.moveTo(input, c, far);
+      else input.interact = true;
+      return;
+    }
+    const mind = this.mind;
+    if (!mind || mind.gameId !== g.id) {
+      this.moveTo(input, c, far);
+      return;
+    }
+    /** Go somewhere and hold E there; stealthily for the last stretch, if asked. */
+    const go = (at: Vec2, reach: number, quiet = false) => {
+      const d = dist(p.pos, at);
+      if (d > reach * 0.6) this.moveTo(input, at, d > 12 && p.stamina > 1 && !p.exhausted);
+      if (quiet && d < 12) {
+        input.sneak = true;
+        input.sprint = false;
+      }
+      // One press per job: let go of E when it is done.
+      if (d <= reach * 0.9 && !p.handling?.done) input.interact = true;
+    };
+    const bag = g.bags[p.id] ?? 0;
+    const mine = g.stashes.find((s) => s.owner === p.id);
+    const home = mine?.pos ?? (mind.hideout ??= this.pickHideout(spot));
+    const stash = () => go(home, mine ? STASH_RANGE : 1, mind.stealthy);
+
+    const hurry = g.timeLeft < dist(p.pos, home) / (WALK_SPEED * 0.75) + 5;
+    if (bag >= BAG_SIZE || (bag > 0 && hurry)) return stash();
+    const sack = g.sacks.filter((s) => dist(s.pos, p.pos) < 15).sort((a, b) => dist(a.pos, p.pos) - dist(b.pos, p.pos))[0];
+    if (sack) return go(sack.pos, STASH_RANGE);
+    // Someone is at its stash: go back and look. What fits in one bag moves somewhere else.
+    if (mine && bag === 0 && !hurry && sim.time - mind.robbedAt < 12) {
+      if (mine.seen <= BAG_SIZE) {
+        mind.hideout = null;
+        return go(mine.pos, STASH_RANGE);
+      }
+      if (dist(p.pos, mine.pos) > 9) this.moveTo(input, mine.pos, p.stamina > 1 && !p.exhausted);
+      else this.patrol(input, mine.pos, mind);
+      return;
+    }
+    // Moving house: once it started to take its loot back, take it all.
+    if (mine && bag > 0 && !mind.hideout && mine.seen > 0 && dist(p.pos, mine.pos) < 2) return go(mine.pos, STASH_RANGE);
+    let prey: Vec2 | null = null;
+    if (g.hoard === 0 || mind.thief) {
+      for (const [owner, pos] of mind.known) {
+        const o = sim.player(owner);
+        if (o && !o.ghost && dist(o.pos, pos) < GUARD_DIST && sim.canSeePlayer(p, o)) continue;
+        if (!prey || dist(pos, p.pos) < dist(prey, p.pos)) prey = pos;
+      }
+    }
+    // With the hoard still there, only a stash that is no detour.
+    if (prey && (g.hoard === 0 || dist(prey, p.pos) < 25)) return go(prey, STASH_RANGE, mind.stealthy);
+    if (g.hoard > 0) return go(c, CLAIM_RANGE);
+    if (bag > 0) return stash();
+    if (mine && mind.watchman) {
+      return this.patrol(input, mine.pos, mind);
+    }
+    // Someone with loot on their back will lead it to their stash.
+    const mark = sim.players
+      .filter((q) => q !== p && !q.ghost && (g.bags[q.id] ?? 0) > 0 && dist(q.pos, p.pos) < 40 && sim.canSeePlayer(p, q))
+      .sort((a, b) => dist(a.pos, p.pos) - dist(b.pos, p.pos))[0];
+    if (mark) {
+      input.sneak = mind.stealthy && dist(mark.pos, p.pos) < TAIL_DIST + 5;
+      if (dist(mark.pos, p.pos) > TAIL_DIST) this.moveTo(input, mark.pos, false);
+      else if (!input.sneak || len(mark.vel) < 0.3) this.patrol(input, p.pos, mind);
+      else input.face = heading(sub(mark.pos, p.pos));
+      return;
+    }
+    // Nothing to go on: look in the bushes.
+    if (!mind.look || dist(p.pos, mind.look) < 2) mind.look = this.pickHideout(spot);
+    this.moveTo(input, mind.look, false);
+  }
+
+  /** A bush in the heist area, away from the hoard and preferably not where others stand. */
+  private pickHideout(spot: HeistSpot): Vec2 {
+    const sim = this.sim;
+    const p = this.player;
+    const { center, radius } = spot.arena;
+    let best: Vec2 | null = null;
+    let bestScore = Infinity;
+    for (const b of sim.world.bushesNear(center, radius - 1.5)) {
+      if (dist(b.pos, center) < HIDE_MIN_DIST + 1.5 || this.nav.isBlocked(b.pos)) continue;
+      const near = sim.players.filter((q) => q !== p && !q.ghost && dist(q.pos, b.pos) < 8).length;
+      const score = dist(p.pos, b.pos) + 6 * near + this.rng.range(0, 22);
+      if (score < bestScore) {
+        bestScore = score;
+        best = { ...b.pos };
+      }
+    }
+    return best ?? sim.world.findLand(this.rng, center, HIDE_MIN_DIST + 2, radius - 3);
   }
 
   private chooseTarget(): { id: number; pos: Vec2 } | null {
@@ -2218,7 +2467,7 @@ export class BotBrain {
     // Steer around tree trunks (and the marker) a few meters ahead.
     const obstacles = [
       ...this.sim.world.obstaclesNear(p.pos, 4).map((o) => ({ pos: o.pos, r: o.radius })),
-      ...[...this.sim.hunts, ...this.sim.ranges, ...this.sim.fields].filter((h) => dist(h.arena.center, p.pos) < 6).map((h) => ({ pos: h.arena.center, r: 0.6 })),
+      ...[...this.sim.hunts, ...this.sim.ranges, ...this.sim.fields, ...this.sim.heists].filter((h) => dist(h.arena.center, p.pos) < 6).map((h) => ({ pos: h.arena.center, r: 0.6 })),
       ...this.sim.totems.filter((t) => dist(t.pos, p.pos) < 6 && !(this.goal?.kind === 'totem' && this.goal.totem === t)).map((t) => ({ pos: t.pos, r: 0.55 })),
       ...this.sim.shacks.filter((s) => dist(s.pos, p.pos) < 6 && s !== this.armTarget?.shack).map((s) => ({ pos: s.pos, r: SHACK_RADIUS })),
     ];
@@ -2307,6 +2556,8 @@ export class AIDirector {
       if (f) bump(`b${f.arena.id}`);
       const r = sim.ranges.find((x) => dist(p.pos, x.arena.center) < x.arena.radius + 6);
       if (r) bump(`s${r.arena.id}`);
+      const l = sim.heists.find((x) => dist(p.pos, x.arena.center) < x.arena.radius + 6);
+      if (l) bump(`l${l.arena.id}`);
     }
     this.crowdCounts = c;
   }
