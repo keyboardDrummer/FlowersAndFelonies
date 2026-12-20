@@ -96,7 +96,7 @@ import { releaseNotesHtml } from './version';
 import { GameType, ZONES } from './sim/zones';
 import { COINS_PER_MUSHROOM, MUSHROOM_DELAY, MUSHROOM_SECONDS, mushroomSightRange } from './sim/mushrooms';
 import { BLIND_SPOT_ANGLE } from './sim/constants';
-import { STRIKE_RADIUS, STRIKE_WARNING } from './sim/storm';
+import { COINS_PER_GLASS, DRY_GRIP, GLASS_SECONDS, STRIKE_RADIUS, STRIKE_WARNING, WET_GRIP } from './sim/storm';
 
 const r1 = (n: number) => (Math.round(n * 10) / 10).toString();
 const r2 = (n: number) => (Math.round(n * 100) / 100).toString();
@@ -259,9 +259,12 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li><b>Coming back</b>: a revival totem is about ${ZONES.map((z) => `${z.reviveDistance} m (${z.name})`).join(', ')} away.</li>
         <li><b>Shacks</b>: as long as no player has a shack of some kind, a neutral one stands somewhere. It goes once a player builds one.
         (In the start zone that is only a cobbler: weapons there come from shacks that players build.)</li>
-        <li><b>The storm</b>: a dark cloud drifts over the start zone, slower than you walk. Every few seconds a glowing
-        circle marks where its next bolt lands, often on someone or a shack under it. ${r1(STRIKE_WARNING)} s later the bolt
-        kills whoever is still within ${r1(STRIKE_RADIUS)} m of the mark (not ghosts), and burns down a shack in one go. Step out of the circle, or out from under the cloud.
+        <li><b>The storm</b>: a gray cloud drifts over the start zone, slower than you walk. Every few seconds a glowing
+        circle marks where its next bolt lands, often on someone or a shack under it: aimed at someone, it lands where they would be if they kept going.
+        ${r1(STRIKE_WARNING)} s later the bolt kills whoever is still within ${r1(STRIKE_RADIUS)} m of the mark (not ghosts), and burns down a shack in one go.
+        Under the cloud the ground is wet: you slide, and speed up, stop and turn ${r1(DRY_GRIP / WET_GRIP)} times slower than on dry ground.
+        Only <b>sprint boots</b> keep their grip, so only they let you dart out of a circle in time. Each bolt leaves a piece of
+        <b>lightning glass</b> where it lands: walk over it for ◉ ${COINS_PER_GLASS}, before it crumbles ${r1(GLASS_SECONDS)} s later.
         A <b>lightning rod</b> saves the shacks around it from one storm (see <i>Shacks</i>).</li>
         <li><b>The land</b>: open and gentle at the start; steep, densely wooded and with few bridges in the warzone.</li>
       </ul>`,
@@ -345,7 +348,8 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li><b>Runner boots</b>, what everyone wears: stamina comes back at ${r1(RUNNER_REGEN)} s per second, but <b>only while you stand still</b>.</li>
         <li><b>Sprint boots</b> (◉ ${bootSpec('sprint')!.price}): stamina comes back while you move too, but until the bar is full you are
         <b>slowed</b> to ${pct(WINDED_SPEED)} of walking speed (the bar turns orange). The slowness pays the sprint back exactly: a sprint gets you
-        somewhere sooner, never further than walking would. Everyone can see it: red cheeks and sweat mean someone is (nearly) spent.</li>
+        somewhere sooner, never further than walking would. Everyone can see it: red cheeks and sweat mean someone is (nearly) spent.
+        They are the only boots that grip on the wet ground under the storm, where you dart out of a lightning circle and pick up its glass.</li>
         <li><b>Skates</b> (◉ ${bootSpec('skates')!.price}): no sprinting, and you start at ${pct(SKATE_START)} of walking speed. Keep going in a straight line and you pick up speed, up to
         ${r1(WALK_SPEED * SKATE_TOP)} m/s after ${r1(SKATE_RAMP)} s. Turning costs it: a right angle, and you are back to slower than walking.
         Stamina comes back as with runner boots. Going fast on skates tramples flowers and scares pigeons, just like sprinting.</li>

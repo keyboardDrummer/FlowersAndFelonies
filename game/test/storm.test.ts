@@ -4,8 +4,10 @@ import { Guest, makeSnapshot } from '../src/net';
 import { Vec2, add, dist, v } from '../src/sim/math';
 import { botProfiles } from '../src/sim/roster';
 import { Sim, emptyInput } from '../src/sim/sim';
-import { STORM_RADIUS, STORM_SPEED, STRIKE_RADIUS, STRIKE_WARNING, Storm, stormPos } from '../src/sim/storm';
+import { GLASS_SECONDS, STORM_RADIUS, STORM_SPEED, STRIKE_RADIUS, STRIKE_WARNING, Storm, stormPos } from '../src/sim/storm';
 import { ROD_COST, ROD_REACH, SHACK_COST } from '../src/sim/shacks';
+import { Boot } from '../src/sim/boots';
+import { sprintSpeed } from '../src/sim/skills';
 import { World } from '../src/sim/world';
 import { zoneOf } from '../src/sim/zones';
 import { WALK_SPEED } from '../src/sim/skills';
@@ -56,7 +58,7 @@ describe('storms', () => {
       at = now;
       for (const e of sim.events) if (e.seq > seen && e.type === 'lightning') bolts++;
       seen = sim.events.at(-1)?.seq ?? seen;
-      if (s.strike) expect(dist(s.strike.pos, stormPos(s, sim.time))).toBeLessThanOrEqual(STORM_RADIUS + STORM_SPEED * STRIKE_WARNING + 0.01);
+      if (s.strike) expect(dist(s.strike.pos, stormPos(s, sim.time))).toBeLessThanOrEqual(STORM_RADIUS + (STORM_SPEED + sprintSpeed(skills)) * STRIKE_WARNING + 0.01);
     }
     expect(STORM_SPEED).toBeLessThan(WALK_SPEED);
     expect(bolts).toBeGreaterThan(300 / 8);
@@ -306,4 +308,117 @@ describe('storms', () => {
     expect(passes).toBeGreaterThan(5);
     expect(each).toBeGreaterThan(0);
   }, 120000);
+
+  /** Someone stands on a fresh mark under the cloud and, after a quick reaction, sprints straight out. Did they live? */
+  function escapes(boots: Boot, reaction: number, under = true) {
+    const { sim, storm } = setup();
+    const c = stormPos(storm, sim.time);
+    const at = under ? add(c, v(3, 0)) : add(c, v(STORM_RADIUS + 8, 0));
+    const p = sim.addPlayer({ name: 'Ann', color: 0, skills, isHuman: true, pos: { ...at } });
+    p.safeUntil = 0;
+    p.boots = boots;
+    // Gone from under it while the bolt waits? Hold the storm still.
+    storm.from = { ...c };
+    storm.to = { ...c };
+    storm.arrivesAt = Infinity;
+    storm.strike = { pos: { ...p.pos }, at: sim.time + STRIKE_WARNING };
+    for (let t = 0; t < STRIKE_WARNING + 0.1; t += DT) {
+      p.input = t < reaction ? emptyInput() : { ...emptyInput(), move: v(0, 1), sprint: true };
+      sim.step(DT);
+    }
+    return !p.ghost;
+  }
+
+  it('on the wet ground under it only sprint boots get out of a circle in time', () => {
+    expect(escapes('sprint', 0.25)).toBe(true);
+    expect(escapes('runner', 0.25)).toBe(false);
+    expect(escapes('quiet', 0.25)).toBe(false);
+    // On dry ground runner boots make it.
+    expect(escapes('runner', 0.25, false)).toBe(true);
+    // Too slow, and even sprint boots do not save you.
+    expect(escapes('sprint', 0.5)).toBe(false);
+  });
+
+  it('a bolt aimed at someone walking lands ahead of them', () => {
+    const sim = new Sim(world, 3, { storms: 1 });
+    const storm = sim.storms[0];
+    const c = stormPos(storm, sim.time);
+    const p = sim.addPlayer({ name: 'Ann', color: 0, skills, isHuman: true, pos: add(c, v(0, -6)) });
+    p.safeUntil = 0;
+    let checked = 0;
+    for (let t = 0; t < 120 && checked < 3; t += DT) {
+      // Back and forth under the cloud, always walking.
+      const to = stormPos(storm, sim.time);
+      p.input = { ...emptyInput(), move: v(0, p.pos.z < to.z - 5 ? 1 : p.pos.z > to.z + 5 ? -1 : p.vel.z >= 0 ? 1 : -1) };
+      const had = storm.strike;
+      const from = { ...p.pos };
+      const vel = { ...p.vel };
+      sim.step(DT);
+      if (!had && storm.strike && dist(storm.strike.pos, from) > 1) {
+        // Where they were going: about as far ahead as they walk until it lands.
+        const ahead = add(from, v(vel.x * STRIKE_WARNING, vel.z * STRIKE_WARNING));
+        if (dist(storm.strike.pos, ahead) < 0.5) checked++;
+      }
+      if (p.ghost) break;
+    }
+    expect(checked).toBeGreaterThan(0);
+  });
+
+  it('a bolt leaves glass that pays whoever walks over it, and crumbles if nobody does', () => {
+    const { sim, storm } = setup();
+    const c = stormPos(storm, sim.time);
+    const p = sim.addPlayer({ name: 'Ann', color: 0, skills, isHuman: true, pos: add(c, v(6, 0)) });
+    p.safeUntil = 0;
+    p.boots = 'sprint';
+    const mark = add(c, v(2, 0));
+    storm.strike = { pos: { ...mark }, at: sim.time + 0.05 };
+    run(sim, 0.2);
+    storm.nextAt = Infinity;
+    expect(sim.glass.length).toBe(1);
+    const coins = p.coins;
+    for (let t = 0; t < 3 && sim.glass.length; t += DT) {
+      p.input = { ...emptyInput(), move: v(-1, 0) };
+      sim.step(DT);
+    }
+    expect(sim.glass.length).toBe(0);
+    expect(p.coins).toBe(coins + sim.pay.glass);
+    expect(sim.events.some((e) => e.type === 'glass')).toBe(true);
+    // Another one, left alone.
+    storm.strike = { pos: add(c, v(-8, 0)), at: sim.time + 0.05 };
+    run(sim, 0.2);
+    expect(sim.glass.length).toBe(1);
+    const { id } = sim.glass[0];
+    // (The storm aims its own bolts again after one lands: those leave glass of their own.)
+    run(sim, GLASS_SECONDS);
+    expect(sim.glass.some((g) => g.id === id)).toBe(false);
+  });
+
+  it('guests get the glass', () => {
+    const { sim, storm } = setup();
+    storm.strike = { pos: stormPos(storm, sim.time), at: sim.time + 0.05 };
+    run(sim, 0.2);
+    const mirror = new Sim(world);
+    new Guest().apply(mirror, JSON.parse(JSON.stringify(makeSnapshot(sim))));
+    expect(mirror.glass).toEqual(sim.glass);
+  });
+
+  it('bots in sprint boots farm the glass, others walk out from under the cloud', () => {
+    const { sim, storm } = setup();
+    const ai = new AIDirector(sim, 5);
+    const [a, b] = botProfiles(2);
+    const c = stormPos(storm, sim.time);
+    const farmer = sim.addPlayer({ name: a.name, color: a.color, skills: a.skills, pos: add(c, v(8, 0)) });
+    const walker = sim.addPlayer({ name: b.name, color: b.color, skills: b.skills, pos: add(c, v(-4, 0)) });
+    farmer.boots = 'sprint';
+    ai.add(farmer, a.personality);
+    ai.add(walker, b.personality);
+    sim.glass.push({ id: 99, pos: add(c, v(0, 6)), until: sim.time + GLASS_SECONDS });
+    const coins = farmer.coins;
+    for (let t = 0; t < 8; t += DT) {
+      ai.update(DT);
+      sim.step(DT);
+    }
+    expect(farmer.coins).toBe(coins + sim.pay.glass);
+    expect(sim.stormOver(walker.pos)).toBeUndefined();
+  });
 });

@@ -37,7 +37,7 @@ export const BOOTS: BootSpec[] = [
     name: 'Sprint boots',
     price: 30,
     blurb:
-      'Stamina comes back even while you move, but until the bar is full again you are slow. A sprint is paid back in slowness: it gets you there sooner, never further.',
+      'Stamina comes back even while you move, but until the bar is full again you are slow. A sprint is paid back in slowness: it gets you there sooner, never further. The only boots that grip on the wet ground under the storm: dart out of a lightning circle, and pick up its glass.',
   },
   {
     id: 'skates',
