@@ -1,14 +1,26 @@
 import { v } from './sim/math';
 import { PlayerInput } from './sim/sim';
+import { SeekKind } from './sim/skills';
 import { WorldView } from './render/view';
+import { Weapon } from './sim/weapons';
+import { Boot } from './sim/boots';
 
 /** Keyboard and mouse to PlayerInput, relative to the camera. */
 export class HumanInput {
   private keys = new Set<string>();
   private pressed = new Set<string>();
+  /** A totem finding spell chosen on the HUD, sent with the next input. */
+  private seek: SeekKind | undefined;
+  private friendTags: string[] | undefined;
+  /** A ritual chosen on the HUD (with the friend tags for a friends-only duel), sent with the next input. */
+  private ritual: { kind: NonNullable<PlayerInput['ritual']>; friends?: string[] } | undefined;
   enabled = false;
+  /** A shop click waiting to be sent with the next input: buy an item, or put one on or off. */
+  private shopAction: { buy?: string; wear?: string; arm?: Weapon; boots?: Boot } = {};
+  /** C toggles sneaking; sprinting ends it. */
+  sneaking = false;
 
-  constructor(private readonly view: WorldView) {
+  constructor(readonly view: WorldView) {
     window.addEventListener('keydown', (e) => {
       if (!this.enabled || e.target instanceof HTMLInputElement) return;
       if (!this.keys.has(e.code)) this.pressed.add(e.code);
@@ -34,14 +46,21 @@ export class HumanInput {
       if (!this.enabled) return;
       // With the mouse locked, a left click attacks or raises the shield.
       if (document.pointerLockElement === canvas) {
-        if (e.button === 0) this.pressed.add('Mouse0');
+        if (e.button === 0) {
+          this.pressed.add('Mouse0');
+          this.keys.add('Mouse0');
+        }
       } else dragging = true;
     });
-    window.addEventListener('mouseup', () => (dragging = false));
+    window.addEventListener('mouseup', (e) => {
+      dragging = false;
+      if (e.button === 0) this.keys.delete('Mouse0');
+    });
     document.addEventListener('mousemove', (e) => {
       if (document.pointerLockElement !== canvas && !dragging) return;
       view.cameraYaw -= e.movementX * 0.0025;
-      view.cameraPitch = Math.max(0.05, Math.min(1.3, view.cameraPitch + e.movementY * 0.002));
+      // Past level the camera tilts up (negative pitch), to look and aim up into the trees.
+      view.cameraPitch = Math.max(-0.95, Math.min(1.3, view.cameraPitch + e.movementY * 0.002));
     });
     canvas.addEventListener(
       'wheel',
@@ -53,8 +72,39 @@ export class HumanInput {
     );
   }
 
+  buy(id: string) {
+    this.shopAction.buy = id;
+  }
+
+  wear(id: string) {
+    this.shopAction.wear = id;
+  }
+
+  /** Buy a weapon at a weapon shack. */
+  arm(id: Weapon) {
+    this.shopAction.arm = id;
+  }
+
+  /** Buy (or put on) boots at a weapon shack. */
+  shoe(id: Boot) {
+    this.shopAction.boots = id;
+  }
+
   isDown(code: string) {
     return this.keys.has(code);
+  }
+
+  queueSeek(kind: SeekKind) {
+    this.seek = kind;
+  }
+
+  /** Sense these friends (by friend tag) on the next tick. */
+  queueFriendSense(tags: string[]) {
+    this.friendTags = tags;
+  }
+
+  queueRitual(kind: NonNullable<PlayerInput['ritual']>, friends?: string[]) {
+    this.ritual = { kind, ...(friends ? { friends } : {}) };
   }
 
   /** Consumes a key press (edge-triggered). */
@@ -69,6 +119,9 @@ export class HumanInput {
     // Arrow keys turn the camera for players without a mouse.
     if (k('ArrowLeft')) this.view.cameraYaw += dt * 2;
     if (k('ArrowRight')) this.view.cameraYaw -= dt * 2;
+    // R and V tilt the view up and down, also for aiming without a mouse.
+    if (k('KeyR')) this.view.cameraPitch = Math.max(-0.95, this.view.cameraPitch - dt * 1.2);
+    if (k('KeyV')) this.view.cameraPitch = Math.min(1.3, this.view.cameraPitch + dt * 1.2);
     const fwd = (k('KeyW') || k('ArrowUp') ? 1 : 0) - (k('KeyS') || k('ArrowDown') ? 1 : 0);
     const side = (k('KeyD') ? 1 : 0) - (k('KeyA') ? 1 : 0);
     const yaw = this.view.cameraYaw;
@@ -80,14 +133,34 @@ export class HumanInput {
       mx /= l;
       mz /= l;
     }
+    const shop = this.shopAction;
+    this.shopAction = {};
+    const seek = this.seek;
+    this.seek = undefined;
+    const senseFriends = this.friendTags;
+    this.friendTags = undefined;
+    const ritual = this.ritual;
+    this.ritual = undefined;
+    const sprint = k('ShiftLeft') || k('ShiftRight');
+    if (this.consume('KeyC')) this.sneaking = !this.sneaking;
+    if (sprint && (fwd || side)) this.sneaking = false;
     return {
+      ...shop,
       move: v(mx, mz),
-      sprint: k('ShiftLeft') || k('ShiftRight'),
-      interact: k('KeyE') || k('Space'),
+      sprint,
+      sneak: this.sneaking,
+      interact: k('KeyE'),
+      jump: this.consume('Space'),
       sense: this.consume('KeyQ'),
+      ...(seek ? { seek } : {}),
+      ...(senseFriends ? { senseFriends } : {}),
+      ...(ritual ? { ritual: ritual.kind, ...(ritual.friends ? { duelFriends: ritual.friends } : {}) } : {}),
       use: this.consume('KeyF') || this.consume('Mouse0'),
-      // Attacks and blocks go where the camera looks.
+      hold: k('KeyF') || k('Mouse0'),
+      // Attacks and the shield go where the camera looks, and you always face that way too,
+      // so S walks you backwards (to keep an eye on whoever passed you the ball).
       aim: yaw,
+      face: yaw,
     };
   }
 }

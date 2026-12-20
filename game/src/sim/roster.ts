@@ -1,6 +1,8 @@
 import { AIDirector, Personality } from './ai';
-import { Rng, v } from './math';
-import { HUNT_SPOTS, Player, Sim, TOTEM_COUNTS } from './sim';
+import { Rng, dist, v } from './math';
+import { WEAPON_SHACK_COUNT } from './weapons';
+import { HUNT_SPOTS, Player, SHOP_COUNT, Sim, TOTEM_COUNTS } from './sim';
+import { Wardrobe } from './cosmetics';
 import { Skills } from './skills';
 
 export interface BotProfile {
@@ -35,7 +37,7 @@ export const AI_PLAYERS: BotProfile[] = [
     color: 0x9b59b6,
     skills: { sight: 3, sixthSense: 7, running: 2 },
     personality: { role: 'guardian', reflex: 0.85 },
-    blurb: 'a guardian: a sixth-sense specialist with quick shield reflexes',
+    blurb: 'a guardian: a sixth-sense specialist with quick reflexes',
   },
   {
     name: 'Noor',
@@ -113,13 +115,16 @@ export function botProfiles(n: number): BotProfile[] {
   return out;
 }
 
-/** Bigger crowds get more hunt spots and totems, so there is room for everyone. */
+/** Bigger crowds get more shops, so there is room for everyone. */
 export function worldOptionsFor(bots: number) {
   // Flower spots, devil totems and angel totems come in a 6 : 2 : 1 ratio.
   // About a dozen flower spots is all the map holds, whatever the crowd.
+  // Revival totems: the map's area sets how many, the crowd how many charges each has (see sim.ts).
   return {
     huntSpots: HUNT_SPOTS,
-    totems: { ...TOTEM_COUNTS, revive: 4 + Math.floor(bots / 8) },
+    totems: { ...TOTEM_COUNTS },
+    shops: SHOP_COUNT + Math.floor(bots / 30),
+    shacks: WEAPON_SHACK_COUNT + Math.floor(bots / 30),
   };
 }
 
@@ -128,6 +133,10 @@ export interface SetupOptions {
   humanSkills: Skills;
   /** How many AI players: the named six first, then generated ones. */
   bots: number;
+  /** The human's coins and clothes from earlier games. */
+  wardrobe?: Wardrobe;
+  /** The human's friend tag (see friends.ts). */
+  humanTag?: string;
 }
 
 export function populate(sim: Sim, ai: AIDirector, opts: SetupOptions): Player {
@@ -138,6 +147,8 @@ export function populate(sim: Sim, ai: AIDirector, opts: SetupOptions): Player {
     skills: opts.humanSkills,
     isHuman: true,
     pos: { ...sp },
+    wardrobe: opts.wardrobe,
+    tag: opts.humanTag,
   });
   botProfiles(Math.min(MAX_BOTS, opts.bots)).forEach((b, i) => {
     // Anywhere on dry land across the map, so the start is not crowded.
@@ -147,4 +158,63 @@ export function populate(sim: Sim, ai: AIDirector, opts: SetupOptions): Player {
     ai.add(p, b.personality);
   });
   return human;
+}
+
+/** Players in a public game, humans and AI together: AI players fill the places humans do not take. */
+export const PUBLIC_PLAYERS = 40;
+
+/** A bot's personality when the host that made it is gone and nobody remembers it. */
+export function fallbackPersonality(playerId: number): Personality {
+  return { role: ROLES[playerId % ROLES.length], reflex: 0.7 };
+}
+
+/** Adds one AI player (one whose name is not in the game yet), away from the humans. */
+export function addBot(sim: Sim, ai: AIDirector, rng: Rng): Player {
+  const taken = new Set(sim.players.map((p) => p.name));
+  const profile = botProfiles(MAX_BOTS + sim.players.length).find((b) => !taken.has(b.name))!;
+  const w = sim.world;
+  const humans = sim.players.filter((p) => p.isHuman);
+  let pos = w.findLand(rng, v(0, 0), 0, w.halfSize * 1.4);
+  // Of a few spots, the one furthest from any human, so nobody sees it appear.
+  let bestGap = -1;
+  for (let k = 0; k < 6; k++) {
+    const c = w.findLand(rng, v(0, 0), 0, w.halfSize * 1.4);
+    const gap = Math.min(Infinity, ...humans.map((h) => dist(h.pos, c)));
+    if (gap > bestGap) {
+      bestGap = gap;
+      pos = c;
+    }
+  }
+  const p = sim.addPlayer({ name: profile.name, color: profile.color, skills: profile.skills, pos });
+  ai.add(p, profile.personality);
+  return p;
+}
+
+/** Removes the AI player furthest from any human (preferring one not in a game), to make room for a human. */
+export function removeBot(sim: Sim, ai: AIDirector): boolean {
+  const humans = sim.players.filter((p) => p.isHuman);
+  let best: Player | undefined;
+  let bestScore = -Infinity;
+  for (const p of sim.players) {
+    if (p.isHuman) continue;
+    const gap = Math.min(1000, ...humans.map((h) => dist(h.pos, p.pos)));
+    const busy = sim.huntOf(p) || sim.rangeOf(p) || p.quest ? 500 : 0;
+    if (gap - busy > bestScore) {
+      bestScore = gap - busy;
+      best = p;
+    }
+  }
+  if (!best) return false;
+  ai.remove(best.id);
+  sim.removePlayer(best.id, false);
+  return true;
+}
+
+/** Keeps a public game at `crowd` players: one AI player less for every human. */
+export function balanceBots(sim: Sim, ai: AIDirector, crowd: number, rng: Rng) {
+  const humans = sim.players.filter((p) => p.isHuman).length;
+  let bots = sim.players.length - humans;
+  const want = Math.max(0, crowd - humans);
+  while (bots > want && removeBot(sim, ai)) bots--;
+  for (; bots < want; bots++) addBot(sim, ai, rng);
 }

@@ -3,8 +3,8 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>World of Players: Flower hunt</title>
-    <meta name="claude:search" content="A playable 3D browser prototype of the Flower hunt sport game. You roam a low-poly landscape of hills, streams, bridges and boulders, start one of several flower hunts at its marker stone and search for flowers hidden in the grass and bushes against a 90-second timer while cute AI players race you for them. Devil totems hand out a sword or bow and a quest to hunt players, angel totems a shield to block and disarm them, and the fallen walk as ghosts to revival totems. Generated music. Third-person view with a Prestige leaderboard, minimap and skill points for Sight, Sixth sense and Running." />
+    <title>World of Players: Flower hunt and pigeon shoot</title>
+    <meta name="claude:search" content="A playable 3D browser prototype of the Flower hunt sport game. You roam a low-poly landscape of hills, streams, bridges and boulders, start one of several flower hunts at its flower basket totem and search for flowers hidden in the grass and bushes against a 90-second timer while cute AI players race you for them. Devil totems hand out a sword or bow and a quest to hunt players, angel totems a shield to block and disarm them, and the fallen walk as ghosts to revival totems. Generated music. Third-person view with a Prestige leaderboard, minimap and skill points for Sight, Sixth sense and Running." />
   </head>
   <body>
     <div id="app"></div>
@@ -13,69 +13,85 @@
       <div class="card">
         <h1 id="menu-title">Flower hunt</h1>
         <p class="lead">
-          Follow a green light beam to one of the flower hunt spots, press E at the marker stone in its middle, then pick
-          as many hidden flowers as you can in 90 seconds. After every hunt that spot moves somewhere else. Beware of
-          the red <b>devil totems</b>: they give a sword or a bow and a quest to hunt players. The golden <b>angel totems</b>
-          give a shield to stop them. Anyone who is hit becomes a ghost until they reach a cyan <b>revival totem</b>.
+          Find one of the flower hunt spots (they are on your map), press E at the basket of flowers in its middle, then pick
+          as many hidden flowers as you can in 90 seconds. Or find a <b>pigeon shoot</b>: borrow a catapult
+          and hit the pigeons sitting in the trees, without scaring them off. After every game that spot moves somewhere else. Totems are hidden around the land, for you to
+          find: red <b>devil totems</b> give a sword or a bow and a quest to hunt players, golden <b>angel totems</b>
+          a shield to stop them. Anyone who is hit becomes a ghost until they reach a cyan <b>revival totem</b>. Your
+          <b>Sixth sense</b> can show you the way.
+          Ghosts can also visit the violet <b>shops</b>, invisible to the living, to spend the coins they earned with their Prestige on clothes and songs for their radio.
         </p>
+        <div class="row" id="mode-row">
+          <label><input type="radio" name="mode" value="public" /> Public game</label>
+          <label><input type="radio" name="mode" value="private" /> Private game <small>(alone, or invite friends)</small></label>
+        </div>
         <label>Name <input id="name" value="Remy" maxlength="16" /></label>
         <h3>Skills <small><span id="points-left"></span> of 12 points left</small></h3>
         <div id="skills"></div>
         <div class="row">
           <label id="bots-row">AI players
-            <select id="bots"><option>0</option><option>1</option><option>2</option><option>3</option><option selected>4</option><option>5</option><option>6</option><option>10</option><option>20</option><option>40</option><option>70</option><option>100</option></select>
+            <select id="bots"><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>10</option><option>20</option><option selected>40</option><option>70</option><option>100</option></select>
           </label>
           <label>Music volume <input id="volume" type="range" min="0" max="100" /></label>
         </div>
         <p id="roster-help" class="small"></p>
+        <details id="friends">
+          <summary>Friends</summary>
+          <p class="small">Give your friend code to a friend and add theirs. In a game, <kbd>G</kbd> uses your Sixth sense to tell whether they are in the same game, and which way they are.</p>
+          <div class="friend-row">
+            <label>Your friend code <input id="my-code" readonly /></label>
+            <button id="copy-code" type="button">Copy</button>
+          </div>
+          <form id="friend-add" class="friend-row">
+            <input id="friend-code" placeholder="A friend's code" autocomplete="off" />
+            <input id="friend-name" placeholder="Their name" maxlength="24" autocomplete="off" />
+            <button type="submit">Add</button>
+          </form>
+          <p id="friend-error" class="small"></p>
+          <ul id="friend-list"></ul>
+        </details>
         <button id="start">Play</button>
+        <button id="manual-btn" type="button">Read the manual</button>
         <p id="menu-error"></p>
         <p class="small">
-          <kbd>WASD</kbd> move · <kbd>Shift</kbd> sprint · mouse look (click to lock) · <kbd>E</kbd> start / pick / totem ·
-          <kbd>F</kbd> or click: attack or shield · <kbd>Q</kbd> Sixth sense · hold <kbd>Tab</kbd> map · <kbd>M</kbd> music · <kbd>H</kbd> help · <kbd>P</kbd> pause
+          <kbd>WASD</kbd> move · <kbd>Shift</kbd> sprint · <kbd>Space</kbd> jump · <kbd>C</kbd> sneak · mouse look (click to lock) · <kbd>E</kbd> start / pick / serve / totem ·
+          <kbd>F</kbd> or click: attack, sling or shield · mouse up (or <kbd>R</kbd>/<kbd>V</kbd>) aims up · <kbd>Q</kbd> sense a flower · <kbd>T</kbd> find a totem · <kbd>G</kbd> sense friends · hold <kbd>Tab</kbd> map · <kbd>M</kbd> music · <kbd>N</kbd> radio · <kbd>H</kbd> manual · <kbd>P</kbd> pause
         </p>
+        <p id="version" class="small"></p>
+        <details id="playtest">
+          <summary>Playtest</summary>
+          <p class="small">Try one thing out in a small made-up situation, on your own.</p>
+          <div id="playtest-list"></div>
+        </details>
       </div>
     </div>
 
     <div id="hud">
-      <div id="status"></div>
-      <div id="compass"></div>
+      <div id="top"><div id="status"></div><div id="threat"></div><div id="compass"></div></div>
+      <div id="found"></div>
+      <div id="seek-menu"></div>
+      <div id="ritual-menu"></div>
       <div id="prompt"></div>
-      <div id="feed"></div>
       <div id="board"></div>
       <canvas id="minimap" width="180" height="180"></canvas>
-      <div id="bigmap-wrap"><canvas id="bigmap"></canvas><div class="bigmap-legend"><span class="lg hunt">flower spot</span><span class="lg devil">devil totem</span><span class="lg angel">angel totem</span><span class="lg revive">revival totem</span></div></div>
+      <div id="bigmap-wrap"><canvas id="bigmap"></canvas><div class="bigmap-legend"><span class="lg hunt">flower spot</span><span class="lg shoot">pigeon shoot</span><span class="lg keepup">keep-up field</span><span class="lg devil">devil totem</span><span class="lg angel">angel totem</span><span class="lg revive">revival totem (ghosts only)</span><span class="lg survival">survival totem</span><span class="lg judge">judge totem (ghosts only)</span><span class="lg shop">shop (ghosts only)</span></div></div>
       <div id="meters">
         <div class="meter"><span>Stamina (Shift)</span><div class="bar"><div id="stamina-fill"></div></div></div>
         <div class="meter"><span id="sense-label">Sixth sense</span><div class="bar"><div id="sense-fill"></div></div></div>
+        <div class="meter" id="stealth"></div>
+        <div class="meter" id="coins"></div>
         <div class="meter small" id="sound"></div>
       </div>
       <div id="result"></div>
+      <div id="shop"></div>
+      <div id="shack"></div>
       <div id="invite">
         <button id="invite-btn">Invite friends</button>
         <div id="invite-out"></div>
         <div id="invite-status" class="small"></div>
       </div>
-      <div id="help">
-        <h3>How to play</h3>
-        <ul>
-          <li>There are several flower hunt spots. Follow a green <b>light beam</b> and press <kbd>E</kbd> at the marker stone in the middle. It is free for all: there are no teams.</li>
-          <li>Anyone can join a running hunt (pink beam). Starting a hunt gives no special role.</li>
-          <li>After a hunt ends, that spot moves somewhere else. Streams can only be crossed at bridges, and hills slow you down.</li>
-          <li><b>Sight</b>: you only see flowers within range. Flowers hidden in bushes show as a sparkle only when you are close.</li>
-          <li><b>Sixth sense</b> (<kbd>Q</kbd>): a beam of light marks the nearest flower for a few seconds.</li>
-          <li><b>Running</b> (<kbd>Shift</kbd>): sprint, but sprinting over a flower in the open tramples it, yours included.</li>
-          <li>Hold <kbd>E</kbd> near a flower to pick it.</li>
-          <li>Everyone earns 10 Prestige per flower they pick.</li>
-          <li>A hunt lasts 90 seconds, ends when all flowers are gone, and stops if nobody has been in the hunt area for 15 seconds.</li>
-          <li><b>Devil totem</b> (red): press <kbd>E</kbd> for a sword or a bow and 60 seconds to hunt players, 40 Prestige per kill. <kbd>F</kbd> or click attacks where you look. A sword is raised before it strikes; press again right after a strike to chain a backhand and an overhead finisher. A bow takes a second to draw, and its arrow arcs down at whoever is closest to your aim.</li>
-          <li><b>Angel totem</b> (gold): press <kbd>E</kbd> for a shield, extra speed and 60 seconds to disarm the armed, 60 Prestige each. <kbd>F</kbd> or click raises it for a moment: block a swing as it comes down (too early and you are hit), stop arrows, or raise it right into someone armed.</li>
-          <li>Anyone hit by a sword or an arrow becomes a <b>ghost</b>. Walk to a <b>revival totem</b> (cyan) and press <kbd>E</kbd> to come back. Each one moves after it is used.</li>
-          <li><kbd>M</kbd> turns the music on or off.</li>
-        </ul>
-        <p class="small">Press <kbd>H</kbd> to close.</p>
-      </div>
     </div>
+    <div id="manual"></div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

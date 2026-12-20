@@ -1,6 +1,6 @@
 # World of Players: Game Design Doc
 
-Last updated: 2026-12-07. The living version of this doc is a Claude Doc; this file is a snapshot.
+Last updated: 2026-12-08. The living version of this doc is a Claude Doc; this file is a snapshot.
 
 ## Vision and pillars
 
@@ -164,6 +164,7 @@ Prestige is the one number every player chases. It is always visible and it buys
 | Visibility | Shown clearly on every player | Decided |
 | Leaderboard | Global ranking by Prestige | Decided |
 | Earning | Quest rewards (transport, PvP, PvE fetch) and farming PvE monsters | Decided |
+| Earning from sports | Every participant gains Prestige based on time played (see Sports) | Proposed |
 | Gifting | Any player can give Prestige to any other player | Decided |
 | Spending | Cosmetic items that do not change gameplay | Decided |
 | Sanctuary | Each player may own a private area, furnished with Prestige items | Leaning yes |
@@ -171,6 +172,40 @@ Prestige is the one number every player chases. It is always visible and it buys
 | Lifetime vs. current | Does the leaderboard rank Prestige held now, or total ever earned? | Open |
 
 Gifting is what makes organizations work: a company can pool Prestige, pay its members, and pay protection money. It also means Prestige can be extorted, which is intended.
+
+## Sports (R)
+
+A sport is an activity where players compete but cannot kill each other. Being killed means the ghost walk and a respawn elsewhere, so in a sport that cannot happen. Sports give players a way to show skill and earn Prestige without the risk of the open world.
+
+### Candidate sports
+
+| Sport | How it plays | Skills it uses | Source |
+| --- | --- | --- | --- |
+| Competitive archery | Players shoot at targets, scored on accuracy and distance, possibly with moving targets | Ranged attack, Sight | Remy |
+| Competitive sword slicing | Players cut dummies or objects thrown at them, scored on clean cuts and timing | Melee attack, Blocking (timing) | Remy |
+| Soccer | Two teams kick a physical ball into the other team's goal | Running, Jumping and landing, Endurance | Remy |
+
+Each sport reuses skills that already exist, so it rewards the same specialization players chose for the open world, and it fits the directional, timing-based combat feel.
+
+### Core mechanic: everyone gains Prestige (R)
+
+Every participant gets a net gain of Prestige, and the amount depends on how much time they played. Losing still pays, so players are not afraid to join a match against stronger opponents.
+
+### Outsiders can attack (decided)
+
+"Cannot kill each other" applies only between the players in a match. Outsiders can still attack players and spectators during a match, because the world has no safe zones. A match in progress is a target like any other gathering.
+
+### Open questions
+
+| Open point | Options |
+| --- | --- |
+| Winner and loser split | A. Everyone gets the same Prestige per minute. B. Winners get a larger share and losers a smaller one, so time still pays but winning matters. C. A base rate for time played plus a bonus for winning. |
+| Farming by idling or collusion | If Prestige depends only on time, two friends can sit idle in a match. A. Count only active time, such as touching the ball or taking shots. B. Cap sports Prestige per day. C. Require a minimum score or activity level for the match to pay out. D. Diminishing returns when the same players meet repeatedly. |
+| Skill gaps | A strong player beating a weak one could earn less than a close match does. A. Scale the reward by how close the match was. B. Use a hidden skill rating and pay more for beating a stronger opponent. C. No adjustment; the time-played rule already rewards both sides. |
+| Where sports take place | A. Fixed arenas or fields in towns. B. Players build their own fields with Crafting buildings. C. Anywhere, with a portable kit such as a ball or targets. |
+| How a match is set up | A. Players challenge each other directly. B. A queue or noticeboard at the field. C. Scheduled tournaments with a larger prize. |
+
+**Recommendation:** a base rate for active time plus a winner bonus (C for the split, A for farming), with a daily cap as a backstop (B). Hold matches in fixed fields in towns at first.
 
 ## Quests
 
@@ -226,7 +261,7 @@ Priority is a mix of how simple the game is to build and how well it shows off t
 | Priority | Game | How it plays | Main skills | How others can mess with it |
 | --- | --- | --- | --- | --- |
 | 1 | Flower hunt (R) | Flowers are hidden around an orchard or meadow. Pick as many as you can before the timer runs out. | Sight, Sixth sense: quests, Running | Pick the flowers first, trample them, chase the picker off |
-| 2 | Pigeon shoot (R) | Pigeons sit on tree branches and fly off when startled. Hit as many as you can in a set time with bow or gun. | Ranged attack, Sneaking, Sight | Make noise to scare the pigeons off, shoot them first, shoot at the shooter |
+| 2 | Pigeon shoot (R) | Pigeons sit on tree branches and fly off when startled. Hit as many as you can in a set time with a catapult (a slingshot), whose stones cannot hurt players. Needs a much larger area than a flower hunt, because you shoot from a distance. | Ranged attack, Sneaking, Sight | Make noise to scare the pigeons off, shoot them first, shoot at the shooter |
 | 3 | Checkpoint race | Run a marked course through checkpoints against the clock. | Running, Climbing, Jumping and landing, Endurance | Block paths, knock runners off ledges, place traps |
 | 4 | Hide and seek | One player hides in the arena; the others have a set time to find them. | Hiding, Sneaking, Sight, Hearing | Give away the hider's spot, or hunt the seekers |
 | 5 | Climbing tower | Reach the top of a tall tower or cliff the fastest. | Climbing, Endurance | Shoot climbers, cut ropes, drop things from above |
@@ -235,6 +270,19 @@ Priority is a mix of how simple the game is to build and how well it shows off t
 | 8 | Target throwing | Throw knives, axes or bombs at moving targets. | Throwing, Sight | Move or destroy targets, shoot the thrower |
 | 9 | Cart race | Race carts or vehicles on a dirt track. Needs vehicles to be built first. | Driving, Repair | Damage carts, block the track, place explosives |
 | 10 | Treasure dig | Clues point to buried chests in a field. Dig up as many as you can before time runs out; wrong spots waste time. | Sixth sense: quests, Foraging, Endurance | Follow the digger and dig first, fill holes back in, plant fake chests |
+
+### Keep-up (R)
+
+A ball has to be kept in the air. When it comes down on a player it bounces off in the direction that player
+faces, too far for them to catch it again, so nobody can score alone. Every catch pays the passer and the
+catcher the same Prestige. Catches in a row multiply the pay, capped at ×3 (decided) so long rallies by good
+players do not get too powerful. Anyone but the last toucher may catch, so passers-by can join a rally, and
+predators can break one up. You touch a ball only by jumping into it, one ball per jump (decided), so a jump
+also wins a ball from someone next to you. The post holds a reserve of balls and hands them out one at a time
+with a short delay, so a crowd plays with several balls at once while two players struggle with more than one
+or two (decided). A dropped ball is gone; when the reserve is used up, the post moves elsewhere (decided). Bots
+never wait for a human to play, and with more than two they compete for balls. Main skills: Running, Sight
+(judging where it lands). Prototyped next to Flower hunt.
 
 ### Open questions
 
@@ -345,3 +393,4 @@ These are the calls that change the vision and need Remy's decision. Smaller ope
 - [ ] Can players post bounties on each other, or only the game?
 - [ ] Is the sanctuary a must-have feature for launch?
 - [ ] Can specialization points be reassigned, and at what cost?
+- [ ] In sports, how is Prestige split between winners and losers, and how is idle farming prevented?
