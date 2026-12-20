@@ -1,7 +1,7 @@
 /**
  * Shacks: the buildings that sell weapons, boots and bikes. None stand on the map at the start:
- * a living player builds one, for a good deal of Prestige. From then on a share of every
- * sale is Prestige for its builder. A shack takes a few hits before it comes down, and a
+ * a living player builds one, for a good deal of coins. From then on a share of every
+ * sale goes to its builder. A shack takes a few hits before it comes down, and a
  * devil is richly paid for bringing one down.
  */
 import { Vec2 } from './math';
@@ -52,16 +52,16 @@ export interface BuildOrder {
   turn: number;
 }
 
-/** Prestige it takes to build a shack (coins are not touched). An average player earns about this in three minutes. */
+/** Coins it takes to build a shack. An average player earns about this in three minutes. */
 export const SHACK_COST = 400;
-/** The builder's share of what others spend at their shack, as Prestige. It adds up over sales, and is paid in whole points. */
+/** The builder's share of what others spend at their shack, in coins. It adds up over sales, and is paid in whole coins. */
 export const SHACK_SHARE = 0.1;
-/** Prestige a shack has paid its builder after this many coins of sales. (The bit extra is for rounding errors.) */
+/** Coins a shack has paid its builder after this many coins of sales. (The bit extra is for rounding errors.) */
 export const shackEarned = (sales: number) => Math.floor(sales * SHACK_SHARE + 1e-6);
 /** Hits a shack takes: at the last one it comes down. */
 export const SHACK_HP = 3;
 /** For a devil who brings a shack down. Less than it costs, so nobody gains by building one for a friend to wreck. */
-export const PRESTIGE_PER_SHACK = 200;
+export const COINS_PER_SHACK = 200;
 /** This close (to its middle), a living player can use a shack. */
 export const SHACK_RANGE = 3.5;
 /** A shack is solid, this far around its middle; arrows below its roof hit it. */

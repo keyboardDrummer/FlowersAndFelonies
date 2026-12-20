@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { AIDirector } from '../src/sim/ai';
-import { BAG_SIZE, HANDLING_TIME, HEIST_DURATION, HEIST_LOOT, HIDE_MIN_DIST, HeistSpot, PRESTIGE_PER_LOOT, STASH_SIGHT } from '../src/sim/heist';
+import { BAG_SIZE, HANDLING_TIME, HEIST_DURATION, HEIST_LOOT, HIDE_MIN_DIST, HeistSpot, COINS_PER_LOOT, STASH_SIGHT } from '../src/sim/heist';
 import { Vec2, add, dist, fromHeading, scale, v, wrap } from '../src/sim/math';
 import { botProfiles } from '../src/sim/roster';
 import { ABANDON_SECONDS, PlayerInput, Player, Sim, emptyInput } from '../src/sim/sim';
@@ -68,7 +68,7 @@ describe('heist', () => {
     expect(spot.game!.hoard).toBe(HEIST_LOOT - BAG_SIZE);
   });
 
-  it('loot is hidden away from the hoard, and pays at the end, one Prestige payment per piece', () => {
+  it('loot is hidden away from the hoard, and pays at the end, one payment per piece', () => {
     const { sim, spot, a } = setup();
     hold(sim, a, DT);
     hold(sim, a, FILL);
@@ -78,10 +78,9 @@ describe('heist', () => {
     hold(sim, a, HANDLING_TIME.hide + 0.2);
     expect(spot.game!.stashes).toMatchObject([{ owner: a.id, loot: BAG_SIZE }]);
     expect(sim.bagOf(a)).toBe(0);
-    expect(a.prestige).toBe(0);
+    expect(a.coins).toBe(0);
     for (let t = 0; t < HEIST_DURATION; t += DT) sim.step(DT);
-    expect(a.prestige).toBe(BAG_SIZE * PRESTIGE_PER_LOOT);
-    expect(a.coins).toBe(a.prestige);
+    expect(a.coins).toBe(BAG_SIZE * COINS_PER_LOOT);
     expect(sim.results.at(-1)).toMatchObject({ sport: 'heist', picks: { [a.id]: BAG_SIZE }, reason: 'time' });
     expect(spot.game).toBeNull();
   });
@@ -192,7 +191,7 @@ describe('heist', () => {
     b.pos = add(far, v(3, 0));
     for (let t = 0; t < ABANDON_SECONDS + 1; t += DT) sim.step(DT);
     expect(sim.results.at(-1)).toMatchObject({ sport: 'heist', reason: 'abandoned' });
-    expect(a.prestige).toBe(BAG_SIZE * PRESTIGE_PER_LOOT);
+    expect(a.coins).toBe(BAG_SIZE * COINS_PER_LOOT);
   });
 
   it('finds room for the spots on every map, away from the other games', () => {

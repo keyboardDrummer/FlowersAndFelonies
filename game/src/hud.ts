@@ -38,7 +38,7 @@ import { Vec2 } from './sim/math';
 import { SENSE_COST, SeekKind, seekCost, senseMax, staminaMax } from './sim/skills';
 import { HEIST_COLORS, SHOP_COLOR, WorldView, escapeHtml } from './render/view';
 import { Weapon, weaponClass, weaponSpec, weaponWithArticle } from './sim/weapons';
-import { PRESTIGE_PER_SHACK, SHACKS, SHACK_COST, SHACK_HP, SHACK_SHARE, Shack, ShackKind, shackSpec } from './sim/shacks';
+import { COINS_PER_SHACK, SHACKS, SHACK_COST, SHACK_HP, SHACK_SHARE, Shack, ShackKind, shackSpec } from './sim/shacks';
 import { Friend, friendsByTag } from './friends';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -228,15 +228,15 @@ export class Hud {
 
   /** The building menu (Z): which shack to build, for how much. */
   private drawBuildMenu() {
-    const short = this.me.prestige < SHACK_COST;
+    const short = this.me.coins < SHACK_COST;
     const html =
       '<div class="title">Build a shack <small><kbd>Z</kbd> closes</small></div>' +
       SHACKS.map(
         (s, i) =>
-          `<button data-key="${i + 1}" data-kind="${s.id}"${short ? ' disabled' : ''}><kbd>${i + 1}</kbd><span class="label">${shackName(s.id)}<br><small>${s.blurb}</small></span><span class="price">★ ${SHACK_COST}</span></button>`,
+          `<button data-key="${i + 1}" data-kind="${s.id}"${short ? ' disabled' : ''}><kbd>${i + 1}</kbd><span class="label">${shackName(s.id)}<br><small>${s.blurb}</small></span><span class="price">◉ ${SHACK_COST}</span></button>`,
       ).join('') +
-      (short ? `<p class="note">You have ★ ${this.me.prestige}: a shack costs ★ ${SHACK_COST} Prestige.</p>` : '') +
-      `<p class="small">It costs Prestige, not coins. Of everything others buy there, you get ${Math.round(SHACK_SHARE * 100)}% as Prestige. ` +
+      (short ? `<p class="note">You have ◉ ${this.me.coins}: a shack costs ◉ ${SHACK_COST}.</p>` : '') +
+      `<p class="small">Of everything others buy there, you get ${Math.round(SHACK_SHARE * 100)}%. ` +
       `${SHACK_HP} hits bring it down, and devils are paid for that.</p>`;
     if (html !== this.buildMenuHtml) this.buildMenu.innerHTML = this.buildMenuHtml = html;
   }
@@ -291,7 +291,7 @@ export class Hud {
       body =
         button('1', 'duel', '<span class="duel">Duel</span> anyone', short('duel'), SENSE_COST.duel) +
         button('2', 'duelFriends', '<span class="duel">Duel</span> a friend <small>(friends only)</small>', short('duel'), SENSE_COST.duel) +
-        `<p class="small">Keep still for a moment to call for a duel (rituals cost Sixth sense). When someone else calls too, you fight with the weapon you carry (a sword is lent if you have none): whoever kills the other takes ${this.sim.pay.duel} Prestige from them. ` +
+        `<p class="small">Keep still for a moment to call for a duel (rituals cost Sixth sense). When someone else calls too, you fight with the weapon you carry (a sword is lent if you have none): whoever kills the other takes ${this.sim.pay.duel} coins from them. ` +
         `The duel runs in the background: quests, flowers and pigeon shoots go on meanwhile.</p>` +
         find(3);
     }
@@ -524,7 +524,7 @@ export class Hud {
           ? `<b class="survival">Survival</b> · stay alive ${left} · +${q.count} so far, +${this.sim.pay.survival} every ${SURVIVAL_PAY_INTERVAL} s` +
             ` · ${this.groupText()} · everyone else gets +${this.sim.pay.bounty} for killing one of you · ${attack}`
           : q.kind === 'devil'
-          ? `<b class="devil">Devil quest</b> · ${left} · ${q.count} kill${q.count === 1 ? '' : 's'} · +${this.sim.pay.kill} a kill, <b>+${PRESTIGE_PER_SHACK}</b> for bringing down a shack${this.nearestShackText((s) => s.owner !== me.id)} · ${attack}`
+          ? `<b class="devil">Devil quest</b> · ${left} · ${q.count} kill${q.count === 1 ? '' : 's'} · +${this.sim.pay.kill} a kill, <b>+${COINS_PER_SHACK}</b> for bringing down a shack${this.nearestShackText((s) => s.owner !== me.id)} · ${attack}`
           : `<b class="angel">Angel quest</b> · ${left} · ${q.count} devil${q.count === 1 ? '' : 's'} killed or disarmed · +${this.sim.pay.devil} a devil (horns, a tail and a red name rim) · ${attack}`;
     } else if (heist?.game) {
       const h = heist.game;
@@ -630,7 +630,7 @@ export class Hud {
     if (this.placing)
       prompt = this.placing.problem
         ? `<span class="warn">You cannot build here: ${this.placing.problem}</span> · <kbd>X</kbd> cancels`
-        : `<kbd>F</kbd>/click: build ${shackSpec(this.placing.kind).article} here for ★ ${SHACK_COST} · mouse wheel or <kbd>Z</kbd>: turn it · <kbd>X</kbd> cancels`;
+        : `<kbd>F</kbd>/click: build ${shackSpec(this.placing.kind).article} here for ◉ ${SHACK_COST} · mouse wheel or <kbd>Z</kbd>: turn it · <kbd>X</kbd> cancels`;
     else if (me.ritual)
       prompt = `${me.ritual.kind === 'duel' ? 'Calling for a duel' : me.ritual.kind === 'devil' ? 'Sensing the nearest devil' : me.ritual.kind === 'bloom' ? 'Sensing the nearest bloom' : me.ritual.kind === 'flowerGuide' ? 'Sensing the way to a flower' : 'Sensing your opponent'}… keep still · ${Math.round(sim.ritualProgress(me) * 100)}%`;
     else if (me.steal) prompt = `Picking ${escapeHtml(sim.player(me.steal.victim)?.name ?? '')}'s pocket… stay behind them · ${Math.round(sim.stealProgress(me) * 100)}%`;
@@ -640,11 +640,11 @@ export class Hud {
     } else if (totem?.kind === 'judge')
       prompt = `Press <kbd>E</kbd> to come back for revenge on ${escapeHtml(sim.player(me.revengeOn!)?.name ?? '')}: +${this.sim.pay.revenge} if you kill them, and a weapon to do it with`;
     else if (totem?.kind === 'devil')
-      prompt = `Press <kbd>E</kbd> for the devil's quest: ${DEVIL_QUEST_SECONDS} seconds in which every kill pays +${this.sim.pay.kill}, and a shack brought down +${PRESTIGE_PER_SHACK}${me.carried && me.carried !== 'shield' ? '' : '. <span class="warn">You have no weapon to kill with</span>'}`;
+      prompt = `Press <kbd>E</kbd> for the devil's quest: ${DEVIL_QUEST_SECONDS} seconds in which every kill pays +${this.sim.pay.kill}, and a shack brought down +${COINS_PER_SHACK}${me.carried && me.carried !== 'shield' ? '' : '. <span class="warn">You have no weapon to kill with</span>'}`;
     else if (totem?.kind === 'survival')
       prompt =
         `Press <kbd>E</kbd> to call for a <b>survival</b>: in ${SURVIVAL_GATHER_SECONDS} s, everyone close to the totem must stay alive for ${SURVIVAL_SECONDS / 60} minutes.` +
-        ` Prestige keeps coming while you live, but anyone who kills one of you gets +${this.sim.pay.bounty}`;
+        ` Coins keep coming while you live, but anyone who kills one of you gets +${this.sim.pay.bounty}`;
     else if (gathering && !me.ghost)
       prompt = me.quest
         ? `A survival starts here in ${Math.ceil(gathering.gatherUntil! - sim.time)} s: finish your quest first to join`
@@ -670,7 +670,7 @@ export class Hud {
         ? 'Press <kbd>E</kbd> to borrow a catapult'
         : `Press <kbd>E</kbd> to start a pigeon shoot here: a catapult and 75 seconds to hit pigeons in the trees${this.paying('soloSafe')}`;
     else if (sim.heistClaimable(me))
-      prompt = `Press <kbd>E</kbd> to start a <b>heist</b>: ${HEIST_LOOT} loot to grab, hide and steal, and ${this.sim.pay.loot} Prestige for each piece in your stash at the end${this.paying('competitiveSafe')}`;
+      prompt = `Press <kbd>E</kbd> to start a <b>heist</b>: ${HEIST_LOOT} loot to grab, hide and steal, and ${this.sim.pay.loot} coins for each piece in your stash at the end${this.paying('competitiveSafe')}`;
     else if (heist && this.heistPrompt(heist)) prompt = this.heistPrompt(heist);
     else if (me.pickTarget !== null) prompt = 'Picking…';
     else if (sim.growingFlowers().some((f) => sim.canSee(me, f) && dist(f.pos, me.pos) <= 1.6))
@@ -709,12 +709,12 @@ export class Hud {
     this.prompt.style.display = prompt ? 'block' : 'none';
 
     // Leaderboard: the top 8, plus your own place if you are further down.
-    const rows = [...sim.players].sort((a, b) => b.prestige - a.prestige);
+    const rows = [...sim.players].sort((a, b) => b.coins - a.coins);
     const row = (p: Player, i: number) =>
-      `<div class="row${p.id === me.id ? ' me' : ''}"><span>${i + 1}.</span><span class="dot" style="background:${hex(p.color)}"></span><span class="name">${escapeHtml(p.name)}</span><span class="val">★ ${p.prestige + (p === me ? (unnoticed?.prestige ?? 0) : 0)}</span></div>`;
+      `<div class="row${p.id === me.id ? ' me' : ''}"><span>${i + 1}.</span><span class="dot" style="background:${hex(p.color)}"></span><span class="name">${escapeHtml(p.name)}</span><span class="val">◉ ${p.coins + (p === me ? (unnoticed?.coins ?? 0) : 0)}</span></div>`;
     const myPlace = rows.indexOf(me);
     const html =
-      `<div class="title">Prestige${rows.length > 8 ? ` <small>(${rows.length} players)</small>` : ''}</div>` +
+      `<div class="title">Coins${rows.length > 8 ? ` <small>(${rows.length} players)</small>` : ''}</div>` +
       rows.slice(0, 8).map(row).join('') +
       (myPlace >= 8 ? '<div class="row gap">…</div>' + row(me, myPlace) : '');
     if (this.boardHtml !== html) this.board.innerHTML = this.boardHtml = html;
@@ -794,7 +794,7 @@ export class Hud {
     const what = me.carried ? `You carry ${weaponWithArticle(me.carried)}` : 'You carry nothing';
     const shop = this.nearestShack((s) => s.kind !== 'boots');
     const where = shop ? `a ${shackName(shop.kind)} ${this.where(shop.pos)} sells weapons` : 'nobody has built a weapon shack yet';
-    const build = me.prestige >= SHACK_COST ? '; <kbd>Z</kbd> builds one of your own' : '';
+    const build = me.coins >= SHACK_COST ? '; <kbd>Z</kbd> builds one of your own' : '';
     return `${what}; ${where}${build}. `;
   }
 
@@ -958,7 +958,7 @@ export class Hud {
           `<p class="small">You robbed ${r.robbed?.[this.me.id] ?? 0} from others. ${r.trampled ? `${r.trampled} loot was in nobody's stash.` : 'All loot was in a stash.'}</p>`
         : `<h2>Pigeon shoot over</h2><p class="why">${reason}</p>` +
           `<p>You hit <b>${mine}</b> of ${r.picked}${r.trampled ? ` (${r.trampled} flew off)` : ''} · <span class="big">+${r.earned?.[this.me.id] ?? 0}</span></p>` +
-          `<p class="small">${this.sim.pay.pigeon} Prestige for a pigeon in a tree, ${this.sim.pay.flyingPigeon} for one in flight.</p>`) +
+          `<p class="small">${this.sim.pay.pigeon} coins for a pigeon in a tree, ${this.sim.pay.flyingPigeon} for one in flight.</p>`) +
       (ranking ? `<ol class="ranking">${ranking}</ol>` : '');
     this.result.style.display = 'block';
     this.result.querySelector('.close')!.addEventListener('click', () => this.closeResult());

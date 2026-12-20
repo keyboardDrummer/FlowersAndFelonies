@@ -12,7 +12,7 @@ export const HEIST_DURATION = 120;
 /** Pieces of loot in the hoard at the start. No more come: after that it is all about robbing. */
 export const HEIST_LOOT = 45;
 /** Paid at the end, for every piece in your stash. */
-export const PRESTIGE_PER_LOOT = 10;
+export const COINS_PER_LOOT = 10;
 /** The most pieces you can carry. */
 export const BAG_SIZE = 5;
 /** You cannot hide loot closer to the hoard than this. */

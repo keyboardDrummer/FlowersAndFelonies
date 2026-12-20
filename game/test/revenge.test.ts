@@ -6,7 +6,7 @@ import { populate } from '../src/sim/roster';
 import {
   DUEL_RITUAL_SECONDS,
   DUEL_STAKE,
-  PRESTIGE_PER_KILL,
+  COINS_PER_KILL,
   REVENGE_COMPASS_SECONDS,
   REVENGE_REWARD,
   REVENGE_SECONDS,
@@ -168,7 +168,7 @@ describe('revenge', () => {
     wait(sim, 3.1); // safe for a moment after coming back
     cutDown(sim, a, b);
     expect(b.ghost).toBe(true);
-    expect(a.prestige).toBe(REVENGE_REWARD);
+    expect(a.coins).toBe(REVENGE_REWARD);
     expect(a.quest).toBeNull();
     expect(b.revengeOn).toBeNull();
     expect(sim.canTakeRevenge(b)).toBe(false);
@@ -183,7 +183,7 @@ describe('revenge', () => {
     wait(sim, 3.1);
     cutDown(sim, a, c);
     expect(c.ghost).toBe(true);
-    expect(a.prestige).toBe(0);
+    expect(a.coins).toBe(0);
     expect(sim.revengeFoe(a)).toBe(b);
     // c, though, may take revenge on a.
     expect(c.revengeOn).toBe(a.id);
@@ -233,7 +233,7 @@ describe('revenge', () => {
     expect(sim.duelFoe(a)).toBe(b);
     wait(sim, 0.4);
     cutDown(sim, b, a);
-    expect(b.prestige).toBe(DUEL_STAKE);
+    expect(b.coins).toBe(DUEL_STAKE);
     expect(a.revengeOn).toBeNull();
   });
 
@@ -257,7 +257,7 @@ describe('revenge', () => {
     swearRevenge(sim, a, b);
     wait(sim, REVENGE_SECONDS + 1);
     expect(a.quest).toBeNull();
-    expect(a.prestige).toBe(0);
+    expect(a.coins).toBe(0);
   });
 
   it('a ghost that can take revenge can sense the way to a judge totem; others only to a revival totem', () => {
@@ -291,7 +291,7 @@ describe('revenge', () => {
     const { sim, a, b } = setup();
     b.quest = { kind: 'devil', until: sim.time + 60, count: 0 };
     cutDown(sim, b, a);
-    expect(b.prestige).toBe(PRESTIGE_PER_KILL);
+    expect(b.coins).toBe(COINS_PER_KILL);
     expect(a.revengeOn).toBe(b.id);
   });
 

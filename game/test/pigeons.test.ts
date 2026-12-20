@@ -5,7 +5,7 @@ import { populate } from '../src/sim/roster';
 import {
   CATAPULT_COOLDOWN,
   CATAPULT_DRAW,
-  PRESTIGE_PER_PIGEON,
+  COINS_PER_PIGEON,
   Pigeon,
   Player,
   ShootSpot,
@@ -99,7 +99,7 @@ describe('pigeon shoot', () => {
     expect(r.game!.startedBy).toBe(a.id);
   });
 
-  it('an aimed stone hits a perched pigeon: Prestige for the shooter, and its neighbours fly up', () => {
+  it('an aimed stone hits a perched pigeon: coins for the shooter, and its neighbours fly up', () => {
     const { sim, r, a } = setup();
     start(sim, a, r);
     const pg = sim.livePigeons()[0];
@@ -107,7 +107,7 @@ describe('pigeon shoot', () => {
     fire(sim, a, () => aimAt(a, pg), CATAPULT_DRAW + 1);
     expect(pg.state).toBe('hit');
     expect(pg.by).toBe(a.id);
-    expect(a.prestige).toBe(PRESTIGE_PER_PIGEON);
+    expect(a.coins).toBe(COINS_PER_PIGEON);
     expect(r.game!.hits[a.id]).toBe(1);
     expect(sim.events.some((e) => e.type === 'pigeon')).toBe(true);
   });

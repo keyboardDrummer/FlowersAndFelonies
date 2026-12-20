@@ -466,7 +466,7 @@ export class Host {
     let p = this.meta.humans[client] !== undefined ? this.sim.player(this.meta.humans[client]) : undefined;
     if (p) {
       this.expected.delete(client);
-      // Back after a host switch or a dropped connection: same player, same Prestige.
+      // Back after a host switch or a dropped connection: same player, same coins.
       p.input = emptyInput();
     } else {
       if (this.humanCount >= this.opts.maxHumans) {

@@ -93,7 +93,7 @@ export class ShopPanel {
       .join('');
     const html =
       `<div class="head"><h2>Ghost market</h2><div class="coins">◉ <b>${me.coins}</b> coins</div></div>` +
-      `<p class="small">Clothes, accessories and songs are only for fun. Every Prestige point you earn pays a coin. Prices double with each ★, and every item you own makes the next one ${Math.round((PRICE_OWNED_GROWTH - 1) * 100)}% dearer. You own ${me.owned.length}.</p>` +
+      `<p class="small">Clothes, accessories and songs are only for fun, and what you spend comes off your score. Prices double with each ★, and every item you own makes the next one ${Math.round((PRICE_OWNED_GROWTH - 1) * 100)}% dearer. You own ${me.owned.length}.</p>` +
       `<div class="tabs">${tabs}</div><div class="items">${cards}</div>` +
       (this.tab === 'music' ? '<p class="small">Songs you own play on your radio: press <kbd>N</kbd> during play to switch the station. Only you hear your radio.</p>' : '') +
       '<p class="small">Press <kbd>E</kbd> or <kbd>Esc</kbd> to close the shop. Revival totems are cyan.</p>';
