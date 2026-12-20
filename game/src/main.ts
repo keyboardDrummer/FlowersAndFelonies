@@ -522,7 +522,7 @@ function run(
     if (me.ghost) input.placing = null;
     const placing = (hud.placing = input.placing);
     if (placing) {
-      placing.problem = sim.buildProblem(me, view.cameraYaw);
+      placing.problem = sim.buildProblem(me, view.cameraYaw, placing.kind);
       view.previewShack({ kind: placing.kind, pos: sim.buildSpot(me, view.cameraYaw), turn: input.placingTurn(), ok: !placing.problem });
     } else view.previewShack(null);
     view.update(dt, now / 1000);

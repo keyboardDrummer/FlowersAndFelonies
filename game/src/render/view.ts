@@ -2542,6 +2542,12 @@ export class WorldView {
       g.rotation.z = shake * 0.07 * Math.sin(time * 55);
       const sign = group.getObjectByName('sign');
       if (sign) sign.rotation.y = time * 1.2;
+      // A lightning rod that has had its storm crackles at its point until the storm is gone, and it with it.
+      const charge = group.getObjectByName('charge');
+      if (charge) {
+        charge.visible = !!shack.spent && Math.sin(time * 31) + Math.sin(time * 17) > -0.6;
+        charge.scale.setScalar(0.7 + 0.3 * Math.abs(Math.sin(time * 23)));
+      }
       const display = group.getObjectByName('display');
       if (display) this.showOff(hv, display, time);
       // About to fall, it smokes.
