@@ -90,6 +90,7 @@ PeerJS relays connections through its public TURN servers when two browsers cann
 | Shift | Sprint (Running skill), costs stamina |
 | Space | Jump, about a meter high; costs a little stamina. On a keep-up field, the only way to touch a ball |
 | E (hold) | Start a hunt or shoot at its totem, or borrow a catapult there; get a ball at a keep-up post; take a totem's quest; revive as a ghost (or take revenge at a judge totem); pick a flower; open or close a shack, or a shop as a ghost |
+| X | Get on the bike next to you (or on its back, if someone drives it), or off it |
 | F or click | Attack with what you carry, raise the shield (hold to keep it up), or sling a stone (catapult), toward where the camera looks |
 | Mouse up, or R / V | Look up (and down). Past level the camera stops sinking and tilts up, so you can aim up into the trees |
 | Q | Sixth sense: a light beam marks the nearest flower. On a revenge: a compass to your killer. As a ghost: sense the way to a revival totem |
@@ -267,7 +268,7 @@ The orbs circling a revival totem show its charges.
 | Rule | Detail |
 | --- | --- |
 | Players build the shacks (`src/sim/shacks.ts`) | None stand on the map at the start. Z opens the building menu; a see-through shack then shows where it will stand (2.8 m in front of you), the wheel or Z turns it, F or a click builds it. It costs 400 Prestige (not coins), and needs fairly level, clear, dry ground, 8 m from other shacks and 4 m from totems and posts |
-| Three buildings | Smithy (orange gable roof, chimney): sword, spear, great axe, shield. Bowyer (open stand, pointed green roof): bow, longbow, crossbow. Cobbler (round hut, teal roof): boots |
+| Three buildings | Smithy (orange gable roof, chimney): sword, spear, great axe, shield. Bowyer (open stand, pointed green roof): bow, longbow, crossbow. Cobbler (round hut, teal roof): boots and bikes |
 | The builder's share | 10% of what others spend there, as Prestige only; it adds up over sales and is paid in whole points. Nothing for what you buy at your own |
 | Three hits | Any blade or arrow from anyone but the builder takes one of its 3 hits; it looks worse after each (`src/render/shacks.ts`) and does not mend. A devil who brings one down gets +200: less than it costs, so building one for a friend to wreck never pays |
 | Only for the living | Ghosts do not see shacks and float through them. They are on the minimap and the Tab map as little houses (a white rim: yours) |
@@ -292,6 +293,21 @@ long gliding strokes. Shoes bought at a shop go over the boots, but the wings an
 you are: the emptier the bar, the redder the cheeks and the more sweat, and you bend over panting until it is full.
 
 Bots play in runner boots.
+
+### The bike
+
+Cobblers sell a bike for 60 coins (`src/sim/bike.ts`, `src/render/bike.ts`). It is a thing in the world, not something you carry:
+
+| Rule | Detail |
+| --- | --- |
+| On and off | X, next to a bike that (nearly) stands still. Getting on takes 1 s, getting off 0.8 s |
+| Driving | Up to 10 m/s, no stamina; it turns in a curve, and S brakes. The driver cannot attack or raise a shield, nor can anyone getting on or off. Driving fast tramples flowers and scares pigeons |
+| The passenger | One, on the back, who can attack in any direction. The two on a bike cannot hit each other |
+| Stealing | A bike stays where you get off (or die), and anyone can take it |
+| How long it lasts | 10 minutes from when it was bought, ridden or parked; then it falls apart and whoever is on it stands on the ground |
+
+Riders must get off to use totems, shacks and posts or to pick flowers. Bots do not use bikes. The *Bike* playtest on the start
+menu has a bike ready, and an archer who hops on the back.
 
 ## Shops and clothes
 
@@ -349,6 +365,7 @@ bird in flight, and it takes up to 0.8 s extra to line up the next one, so human
 - `src/friends.ts`: your friend code, your friends, and the tags the game knows players by.
 - `src/shop.ts`, `src/wardrobe.ts`: the shop's inventory panel, and saving coins and clothes in the browser.
 - `src/sim/boots.ts`: the boots, and how stamina and speed work in each.
+- `src/sim/bike.ts`, `src/render/bike.ts`: the bike's numbers and its model (the riding itself is in `sim.ts`).
 - `src/sim/weapons.ts`, `src/shack.ts`, `src/render/weapons.ts`: the weapons and shield, what a shack sells, and the weapon models; `src/sim/shacks.ts`, `src/render/shacks.ts`: the shacks players build, and their models.
 - `src/net.ts`: browser-hosted multiplayer over WebRTC.
 - `src/audio.ts`: generated music and sound effects (Web Audio, no audio files). Each song is a style (chords, scale, instruments, drum patterns); the music speeds up and adds drums during a hunt, and gets more urgent in the last 15 seconds of your own hunt.

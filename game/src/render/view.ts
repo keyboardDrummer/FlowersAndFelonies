@@ -37,6 +37,8 @@ import { buildShack, shackPreview } from './shacks';
 import { Shack, ShackKind, shackSpec } from '../sim/shacks';
 import { bootLift, buildBoot } from './boots';
 import { Boot } from '../sim/boots';
+import { BIKE_SEAT_GAP, Bike } from '../sim/bike';
+import { BikeModel, SEAT_LIFT, WHEEL_R, buildBike } from './bike';
 import { staminaMax } from '../sim/skills';
 import { BASH_RANGE, BLOCK_ARC, WEAPONS, Weapon, shotStats, weaponClass, weaponSpec } from '../sim/weapons';
 
@@ -108,6 +110,14 @@ interface PlayerView {
   outfitKey: string;
   outfit: THREE.Object3D[];
   flappers: { obj: THREE.Object3D; side: number }[];
+}
+
+/** A bike as drawn: where, and its heading eased toward the simulated one. */
+interface BikeView extends BikeModel {
+  pos: Vec2;
+  yaw: number;
+  /** How far the wheels and the pedals have turned. */
+  roll: number;
 }
 
 interface ShackView {
@@ -409,6 +419,7 @@ export class WorldView {
   private shootMarkers: HuntMarker[] = [];
   private shopViews = new Map<number, ShopView>();
   private shackViews = new Map<number, ShackView>();
+  private bikeViews = new Map<number, BikeView>();
   /** The crosshair, shown while holding a bow or a catapult. */
   private crosshair: HTMLDivElement;
   private particles: { mesh: THREE.Mesh; vel: THREE.Vector3; life: number; max: number; gravity: number }[] = [];
@@ -1300,6 +1311,7 @@ export class WorldView {
     if (jx || jz) for (const q of this.particles) q.mesh.position.add(new THREE.Vector3(jx, 0, jz));
     this.focus = { ...me.pos };
 
+    this.drawBikes(dt, time);
     for (const p of sim.players) {
       const pv = this.playerView(p);
       // With big crowds, skip what is far away: no model beyond 120 m, no name tag beyond 45 m, no shadow beyond 30 m.
@@ -1321,13 +1333,23 @@ export class WorldView {
           if (o instanceof THREE.Mesh && o.material !== GHOST_MAT && o !== pv.trail) o.castShadow = shadows && !pv.seeThrough;
         });
       }
-      const at = this.near(p.pos);
-      pv.root.position.set(at.x, w.groundAt(p.pos) + (p.jumpY ?? 0), at.z);
+      // On a bike: 0 standing next to it, 1 in the saddle or on the back. The bike as drawn carries its riders.
+      const ride = p.ride;
+      const bike = ride ? this.bikeViews.get(ride.bike) : undefined;
+      const mounting = ride && ride.phase !== 'riding' ? Math.max(0, Math.min(1, (sim.time - ride.start) / Math.max(0.01, ride.end - ride.start))) : null;
+      const seated = !ride || !bike ? 0 : mounting === null ? 1 : ride.phase === 'on' ? mounting : 1 - mounting;
+      const driver = ride?.seat === 'driver';
+      let pos = p.pos;
+      if (bike && ride!.phase !== 'on')
+        pos = driver ? bike.pos : { x: bike.pos.x - Math.sin(bike.yaw) * BIKE_SEAT_GAP, z: bike.pos.z - Math.cos(bike.yaw) * BIKE_SEAT_GAP };
+      const at = this.near(pos);
+      pv.root.position.set(at.x, w.groundAt(pos) + (p.jumpY ?? 0), at.z);
       // Turn and change pace smoothly: AI steering adjusts many times a second, and
       // drawing every small change made heads and bodies stutter.
       pv.yaw += angleDiff(p.facing, pv.yaw) * Math.min(1, dt * (p.action ? 25 : 12));
+      if (bike && driver && ride!.phase !== 'on') pv.yaw = bike.yaw;
       pv.root.rotation.y = pv.yaw;
-      pv.speed += (Math.hypot(p.vel.x, p.vel.z) - pv.speed) * Math.min(1, dt * 5);
+      pv.speed += ((ride ? 0 : Math.hypot(p.vel.x, p.vel.z)) - pv.speed) * Math.min(1, dt * 5);
       const speed = pv.speed;
       pv.bob += dt * (speed * 2.6 + 0.8);
       const picking = p.pickTarget !== null;
@@ -1404,8 +1426,9 @@ export class WorldView {
       } else {
         // The legs hang from the body, so crouching low and leaning forward (sneaking,
         // picking a flower) pushed the feet into the ground: lift the body until they rest on it.
-        pv.body.position.y += this.footLift(pv, bootLift(p.boots));
+        if (!ride) pv.body.position.y += this.footLift(pv, bootLift(p.boots));
       }
+      if (bike) this.poseRider(pv, bike, driver, seated);
       pv.head.rotation.z = Math.sin(pv.bob * 0.8) * 0.06 * moving + idle;
       pv.head.rotation.x = mix(picking ? 0.3 : 0, -0.55, -1.15);
       this.poseTired(pv, p, time, dt);
@@ -1420,9 +1443,9 @@ export class WorldView {
       if (pv.labelHtml !== html) pv.label.innerHTML = pv.labelHtml = html;
       // The same bar shows a ritual under way, in red: everyone can see who stands still for one.
       const ritual = !!p.ritual;
-      pv.pickBar.style.display = picking || ritual ? 'block' : 'none';
+      pv.pickBar.style.display = picking || ritual || mounting !== null ? 'block' : 'none';
       pv.pickBar.classList.toggle('ritual', ritual);
-      const done = ritual ? sim.ritualProgress(p) : p.pickProgress / PICK_TIME;
+      const done = mounting !== null ? mounting : ritual ? sim.ritualProgress(p) : p.pickProgress / PICK_TIME;
       (pv.pickBar.firstChild as HTMLDivElement).style.width = `${Math.min(100, done * 100)}%`;
     }
     for (const id of [...this.players.keys()]) if (!sim.player(id)) this.removePlayer(id);
@@ -1626,6 +1649,7 @@ export class WorldView {
       else if (e.type === 'kill') this.burst(e.at, y + 0.9, [0xdff6ff, 0xffffff], 24, 2.2, -1.5);
       else if (e.type === 'disarm') this.burst(e.at, y + 1.2, [0xffd54a, 0xfff2b0, 0xdfe5ec], 30, 5, 9);
       else if (e.type === 'block') this.burst(e.at, y + 1.1, [0xfff2b0], 10, 4, 6);
+      else if (e.type === 'bikeEnd') this.burst(e.at, y + 0.5, [0x1f9e8f, 0xc9d1d9, 0x2b2b33], 34, 4, 9, 1.6);
       else if (e.type === 'build') this.burst(e.at, y + 0.8, [0xd8c39a, 0xb07a40, 0xffffff], 40, 3.5, 4, 1.5);
       else if (e.type === 'shackHit') this.burst(e.at, y + 1.3, [0x8a5a2e, 0xb07a40, 0x4a3020], 26, 5, 10, 1.8);
       else if (e.type === 'shackDown') {
@@ -1740,7 +1764,12 @@ export class WorldView {
   private movers(): THREE.Object3D[] {
     const out: THREE.Object3D[] = [];
     // Your own character always shows, also the part of it over the blind spot.
-    for (const [id, pv] of this.players) if (id !== this.viewer.id) out.push(pv.root);
+    // Nor can you miss who shares your bike, right behind you.
+    const mine = this.viewer.ride?.bike;
+    for (const [id, pv] of this.players) {
+      if (id !== this.viewer.id && (mine === undefined || this.sim.player(id)?.ride?.bike !== mine)) out.push(pv.root);
+    }
+    for (const [id, bv] of this.bikeViews) if (id !== mine) out.push(bv.root);
     for (const pv of this.pigeonViews.values()) out.push(pv.root);
     out.push(...this.arrowViews);
     for (const b of this.ballViews) out.push(b.ball, b.shadow);
@@ -1785,7 +1814,7 @@ export class WorldView {
 
   private placeCrosshair() {
     const me = this.viewer;
-    const show = !me.ghost && weaponClass(me.item) === 'bow';
+    const show = !me.ghost && weaponClass(me.item) === 'bow' && this.sim.handsFree(me);
     this.crosshair.style.display = show ? 'block' : 'none';
     if (!show) return;
     // Reloading after a shot: the crosshair dims and a ring fills up until the next shot is ready.
@@ -1865,6 +1894,68 @@ export class WorldView {
     g.userData.stone = stone;
     this.scene.add(g);
     return g;
+  }
+
+  /** The bikes: where their drivers are drawn, so the two never come apart. */
+  private drawBikes(dt: number, time: number) {
+    const sim = this.sim;
+    const live = new Set<number>();
+    for (const b of sim.bikes) {
+      live.add(b.id);
+      const bv = this.bikeView(b);
+      const driver = sim.rider(b, 'driver');
+      const to = driver && driver.ride!.phase !== 'on' ? driver.pos : b.pos;
+      bv.pos = { ...to };
+      bv.yaw += angleDiff(b.heading, bv.yaw) * Math.min(1, dt * 14);
+      bv.root.visible = dist(to, this.viewer.pos) < 120;
+      if (!bv.root.visible) continue;
+      const at = this.near(to);
+      const f = { x: Math.sin(bv.yaw) * 0.5, z: Math.cos(bv.yaw) * 0.5 };
+      const front = sim.world.groundAt({ x: to.x + f.x, z: to.z + f.z });
+      const back = sim.world.groundAt({ x: to.x - f.x, z: to.z - f.z });
+      bv.root.position.set(at.x, (front + back) / 2, at.z);
+      // Parked, it leans on its stand; about to fall apart, it rattles.
+      const rattle = b.until - sim.time < 10 ? Math.sin(time * 45) * 0.04 : 0;
+      bv.root.rotation.set(-Math.atan2(front - back, 1), bv.yaw, (driver ? 0 : 0.16) + rattle, 'YXZ');
+      bv.roll += b.speed * dt;
+      for (const w of bv.wheels) w.rotation.x = bv.roll / WHEEL_R;
+      bv.crank.rotation.x = bv.roll * 0.9;
+    }
+    for (const [id, bv] of this.bikeViews) {
+      if (live.has(id)) continue;
+      this.scene.remove(bv.root);
+      this.bikeViews.delete(id);
+    }
+  }
+
+  private bikeView(b: Bike): BikeView {
+    let bv = this.bikeViews.get(b.id);
+    if (bv) return bv;
+    bv = { ...buildBike(), pos: { ...b.pos }, yaw: b.heading, roll: 0 };
+    this.scene.add(bv.root);
+    this.bikeViews.set(b.id, bv);
+    return bv;
+  }
+
+  /** Sits a rider on the bike, k from standing (0) to seated (1). The driver pedals and holds the handlebars. */
+  private poseRider(pv: PlayerView, bike: BikeView, driver: boolean, k: number) {
+    const mix = (from: number, to: number) => from + (to - from) * k;
+    const turn = driver ? Math.sin(bike.roll * 0.9) * 0.4 : 0;
+    pv.body.position.y = mix(pv.body.position.y, SEAT_LIFT);
+    pv.body.position.z = mix(pv.body.position.z, driver ? -0.02 : 0);
+    if (driver) pv.body.rotation.x = mix(pv.body.rotation.x, 0.16);
+    pv.legL.rotation.x = mix(pv.legL.rotation.x, (driver ? -0.75 : -1.1) + turn);
+    pv.legR.rotation.x = mix(pv.legR.rotation.x, (driver ? -0.75 : -1.1) - turn);
+    // The passenger's legs hang to either side of the wheel.
+    pv.legL.rotation.z = mix(pv.legL.rotation.z, driver ? 0.1 : 0.4);
+    pv.legR.rotation.z = mix(pv.legR.rotation.z, driver ? -0.1 : -0.4);
+    if (!driver) return;
+    pv.armL.rotation.x = mix(pv.armL.rotation.x, -1.3);
+    pv.armR.rotation.x = mix(pv.armR.rotation.x, -1.3);
+    pv.armL.rotation.z = mix(pv.armL.rotation.z, -0.1);
+    pv.armR.rotation.z = mix(pv.armR.rotation.z, 0.1);
+    // Both hands are on the handlebars: the weapon is put away.
+    if (k > 0.5) for (const o of pv.gear.values()) o.visible = false;
   }
 
   /** Arms and gear for swinging, drawing and blocking. */
