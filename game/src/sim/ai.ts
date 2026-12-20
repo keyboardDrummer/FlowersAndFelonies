@@ -309,7 +309,7 @@ const CLUE_SECONDS = 40;
 /** From this far it notices that someone is picking flowers. */
 const PICKER_SEEN = 40;
 /** Looking for flowers without an idea where they are counts as a walk this long when choosing what to do. */
-const SEARCH_COST = 110;
+const SEARCH_COST = 55;
 /**
  * A bloom never runs out, so a bot gets its fill of picking: every second of it makes flowers count as this much
  * further away (meters), up to a maximum. It wears off as fast while it does something else.
@@ -649,7 +649,7 @@ export class BotBrain {
       return h ? { kind: 'heist', spot: h, gameId: h.game?.id ?? null } : null;
     }
     // Flowers: where it last saw them, or someone picking them. Without a clue it would have to go and look.
-    // Others there do not matter: picked flowers soon grow back.
+    // Others there do not matter: a picked flower is replaced at once.
     let best: Goal | null = { kind: 'hunt', clued: this.clue !== null };
     let bestCost = (((this.clue ? Math.max(0, dist(p.pos, this.clue.pos) - 10) + 5 : SEARCH_COST) + this.fill) / pref.hunt) * this.whim();
     if (cur?.kind === 'hunt') bestCost *= 0.8;

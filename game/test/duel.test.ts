@@ -7,6 +7,8 @@ import { populate } from '../src/sim/roster';
 import {
   BLOOM_COMPASS_SECONDS,
   BLOOM_RITUAL_SECONDS,
+  FLOWER_GUIDE_SECONDS,
+  FLOWER_RITUAL_SECONDS,
   COMPASS_RITUAL_SECONDS,
   DEVIL_COMPASS_SECONDS,
   DEVIL_RITUAL_SECONDS,
@@ -405,6 +407,26 @@ describe('duels between bots', () => {
       wait(sim, BLOOM_RITUAL_SECONDS + 0.1);
       expect(a.bloomSense?.id).toBeNull();
       expect(sim.sensedBloom(a)).toBeUndefined();
+    });
+  });
+
+  describe('the flower finding ritual', () => {
+    it('leads to the nearest flower however far, and on to the next when it is gone', () => {
+      const { sim, a } = setup();
+      const before = a.senseEnergy;
+      press(sim, a, { ritual: 'flowerGuide' });
+      expect(a.senseEnergy).toBeCloseTo(before - SENSE_COST.flowerGuide, 1);
+      wait(sim, FLOWER_RITUAL_SECONDS + 0.1);
+      const first = sim.flower(a.sense!.flowerId!)!;
+      expect(first).toBe(sim.nearestFlower(a.pos));
+      first.state = 'picked';
+      first.endedAt = sim.time;
+      wait(sim, 0.1);
+      const next = sim.flower(a.sense!.flowerId!)!;
+      expect(next).not.toBe(first);
+      expect(next.state).toBe('growing');
+      wait(sim, FLOWER_GUIDE_SECONDS);
+      expect(a.sense).toBeNull();
     });
   });
 

@@ -12,7 +12,6 @@ import {
   BLOOM_COUNT,
   BLOOM_FLOWERS,
   BLOOM_RADIUS,
-  BLOOM_REGROW_SECONDS,
   BLOOM_SPEED,
   Bloom,
   bloomPos,
@@ -94,16 +93,19 @@ describe('blooms', () => {
     expect([a.prestige, b.prestige]).toEqual([PRESTIGE_PER_FLOWER, PRESTIGE_PER_FLOWER]);
   });
 
-  it('picked flowers grow back, inside the bloom', () => {
-    const sim = new Sim(world, 3);
+  it('a picked flower is replaced at once, inside the bloom', () => {
+    const { sim, a } = setup();
     const b = sim.blooms[0];
-    for (const f of growingIn(sim, b)) {
-      f.state = 'picked';
-      f.endedAt = sim.time;
-    }
-    run(sim, BLOOM_FLOWERS * BLOOM_REGROW_SECONDS * 2);
+    const before = growingIn(sim, b).length;
+    const f = growingIn(sim, b).find((x) => !x.hidden)!;
+    a.pos = { ...f.pos };
+    a.input = { ...emptyInput(), interact: true };
+    let least = Infinity;
+    run(sim, PICK_TIME * 3, () => (least = Math.min(least, growingIn(sim, b).length)));
+    expect(f.state).toBe('picked');
+    expect(least).toBe(before);
     const back = growingIn(sim, b);
-    expect(back.length).toBeGreaterThan(BLOOM_FLOWERS * 0.7);
+    expect(back.length).toBe(before);
     for (const f of back) expect(dist(f.pos, bloomPos(b, sim.time))).toBeLessThanOrEqual(BLOOM_RADIUS + 0.1);
   });
 
@@ -151,12 +153,18 @@ describe('blooms', () => {
     }
   });
 
-  it('a bloom has the same number of flowers however many players are in it', () => {
+  it('a bloom has the same number of flowers however many players are in it, and they pick them', () => {
     const sim = new Sim(world, 3, { blooms: 1 });
     const b = sim.blooms[0];
     for (let i = 0; i < 6; i++) sim.addPlayer({ name: `P${i}`, color: 0, skills: build, pos: b.from });
-    run(sim, 30, () => expect(growingIn(sim, b).length).toBeLessThanOrEqual(BLOOM_FLOWERS));
-    expect(growingIn(sim, b).length).toBeGreaterThan(BLOOM_FLOWERS * 0.7);
+    const ai = new AIDirector(sim, 3);
+    for (const p of sim.players) ai.add(p, { role: 'builder' });
+    run(sim, 30, () => {
+      ai.update(DT);
+      expect(growingIn(sim, b).length).toBeLessThanOrEqual(BLOOM_FLOWERS);
+    });
+    expect(sim.players.reduce((n, p) => n + p.stats.picked, 0)).toBeGreaterThan(5);
+    expect(growingIn(sim, b).length).toBeGreaterThan(BLOOM_FLOWERS * 0.9);
   });
 
   it('sprinting over an open flower tramples it', () => {

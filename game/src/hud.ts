@@ -11,6 +11,8 @@ import {
   MAX_STREAK_MULTIPLIER,
   BLOOM_COMPASS_SECONDS,
   BLOOM_RITUAL_SECONDS,
+  FLOWER_GUIDE_SECONDS,
+  FLOWER_RITUAL_SECONDS,
   DEVIL_COMPASS_SECONDS,
   DEVIL_RITUAL_SECONDS,
   DEVIL_WARN_RANGE,
@@ -256,7 +258,7 @@ export class Hud {
     const sim = this.sim;
     const state = me.duel ? 'duel' : me.duelSeek ? (me.duelSeek.friendsOnly ? 'seekF' : 'seek') : 'free';
     const short = (kind: RitualKind) => me.senseEnergy < SENSE_COST[kind];
-    const key = `${state}:${!!me.ritual}:${short('duel')}:${short('compass')}:${short('devil')}:${short('bloom')}`;
+    const key = `${state}:${!!me.ritual}:${short('duel')}:${short('compass')}:${short('devil')}:${short('bloom')}:${short('flowerGuide')}`;
     if (key === this.ritualMenuKey) return;
     this.ritualMenuKey = key;
     const button = (n: string, kind: string, label: string, disabled = false, cost?: number) =>
@@ -272,7 +274,9 @@ export class Hud {
         : button(`${n}`, 'devil', '<span class="devil">Find a devil</span>', !sim.canRitual(me, 'devil'), SENSE_COST.devil) +
       `<p class="small">Keep still for ${DEVIL_RITUAL_SECONDS} s: a compass then points to the nearest devil for ${DEVIL_COMPASS_SECONDS} s.</p>`) +
       button(`${devils ? n + 1 : n}`, 'bloom', '<span class="bloom">Find a bloom</span> of flowers', !sim.canRitual(me, 'bloom'), SENSE_COST.bloom) +
-      `<p class="small">Keep still for ${BLOOM_RITUAL_SECONDS} s: a compass then points to the middle of the nearest bloom for ${BLOOM_COMPASS_SECONDS} s.</p>`;
+      `<p class="small">Keep still for ${BLOOM_RITUAL_SECONDS} s: a compass then points to the middle of the nearest bloom for ${BLOOM_COMPASS_SECONDS} s.</p>` +
+      button(`${devils ? n + 2 : n + 1}`, 'flowerGuide', '<span class="bloom">Find a flower</span>', !sim.canRitual(me, 'flowerGuide'), SENSE_COST.flowerGuide) +
+      `<p class="small">Keep still for ${FLOWER_RITUAL_SECONDS} s: for ${FLOWER_GUIDE_SECONDS} s a compass then leads to the nearest flower, however far, and on to the next when it is gone.</p>`;
     if (state === 'duel') {
       body =
         button('1', 'compass', 'Sense your opponent', !sim.canRitual(me, 'compass'), SENSE_COST.compass) +
@@ -399,7 +403,7 @@ export class Hud {
       `<span class="arrow" style="transform:rotate(${-angleDiff(heading(sub(to, me.pos)), this.view.cameraYaw)}rad)${color ? `;color:${color}` : ''}">▲</span>`;
     const sensed = me.sense && me.sense.flowerId !== null ? sim.flower(me.sense.flowerId) : undefined;
     if (me.sense && me.sense.flowerId === null) {
-      compassRows.push('<div class="none">No flower within range</div>');
+      compassRows.push(`<div class="none">${me.sense.guide ? 'Sensing… no flower grows anywhere' : 'No flower within range'}</div>`);
     } else if (sensed && sensed.state === 'growing') {
       compassRows.push(`<div>${arrow(sensed.pos)}<span>${Math.round(dist(me.pos, sensed.pos))} m</span></div>`);
     }
@@ -575,7 +579,7 @@ export class Hud {
       }
     } else if (sim.growingFlowers().some((f) => sim.canSee(me, f))) {
       this.status.innerHTML =
-        `<b>Flowers!</b> Hold <kbd>E</kbd> at one to pick it${this.paying('soloSafe')}. They grow back, but the bloom slowly moves on: stay with it. Sprinting tramples them.`;
+        `<b>Flowers!</b> Hold <kbd>E</kbd> at one to pick it${this.paying('soloSafe')}. Each one picked grows back elsewhere, but the bloom slowly moves on: stay with it. Sprinting tramples them.`;
     } else {
       const nearRange = sim.nearestRange(me.pos);
       const runningShoot = sim.nearestRange(me.pos, (r) => !!r.game);
@@ -628,7 +632,7 @@ export class Hud {
         ? `<span class="warn">You cannot build here: ${this.placing.problem}</span> · <kbd>X</kbd> cancels`
         : `<kbd>F</kbd>/click: build ${shackSpec(this.placing.kind).article} here for ★ ${SHACK_COST} · mouse wheel or <kbd>Z</kbd>: turn it · <kbd>X</kbd> cancels`;
     else if (me.ritual)
-      prompt = `${me.ritual.kind === 'duel' ? 'Calling for a duel' : me.ritual.kind === 'devil' ? 'Sensing the nearest devil' : me.ritual.kind === 'bloom' ? 'Sensing the nearest bloom' : 'Sensing your opponent'}… keep still · ${Math.round(sim.ritualProgress(me) * 100)}%`;
+      prompt = `${me.ritual.kind === 'duel' ? 'Calling for a duel' : me.ritual.kind === 'devil' ? 'Sensing the nearest devil' : me.ritual.kind === 'bloom' ? 'Sensing the nearest bloom' : me.ritual.kind === 'flowerGuide' ? 'Sensing the way to a flower' : 'Sensing your opponent'}… keep still · ${Math.round(sim.ritualProgress(me) * 100)}%`;
     else if (me.steal) prompt = `Picking ${escapeHtml(sim.player(me.steal.victim)?.name ?? '')}'s pocket… stay behind them · ${Math.round(sim.stealProgress(me) * 100)}%`;
     else if (totem?.kind === 'revive') {
       const left = totem.charges ?? 1;

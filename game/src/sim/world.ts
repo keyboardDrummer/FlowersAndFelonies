@@ -128,11 +128,12 @@ export class World {
 
   constructor(
     readonly seed = 7,
-    halfSize = 160,
+    halfSize?: number,
     /** The zone this land is in: it shapes the land, and the games on it (see zones.ts). */
     readonly zone: Zone = PLAIN,
   ) {
     const rng = new Rng(seed);
+    halfSize ??= zone.halfSize ?? 160;
     this.halfSize = halfSize;
     this.size = halfSize * 2;
     this.n = this.size;

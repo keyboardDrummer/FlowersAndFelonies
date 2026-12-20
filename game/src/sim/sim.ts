@@ -132,10 +132,11 @@ export const BLOOM_RADIUS = 20;
 export const BLOOM_SPEED = 0.5;
 /** Blooms repel each other: one that comes this close to another (between their middles) turns away from it, so they never overlap. */
 export const BLOOM_GAP = 2 * BLOOM_RADIUS + 5;
-/** How many flowers a bloom keeps growing, however many players are in it: a bigger crowd calls for a bigger map, not for fuller blooms. */
+/**
+ * How many flowers a bloom has, however many players are in it: a bigger crowd calls for a bigger map, not for fuller
+ * blooms. A flower that is picked, trampled or left behind is replaced at once, somewhere else in the bloom.
+ */
 export const BLOOM_FLOWERS = 16;
-/** A bloom that is short of flowers grows one this often: fast enough for a few players to share it. */
-export const BLOOM_REGROW_SECONDS = 1.25;
 export const HIDDEN_FLOWER_SHARE = 0.4;
 /** How long a flower that is picked or withered, or trampled, is kept (it shrinks, or lies there flat). */
 const FLOWER_GONE_SECONDS = 1;
@@ -248,6 +249,9 @@ export const DEVIL_COMPASS_SECONDS = 10;
 /** The bloom finding ritual: keep still this long, and a compass points to the middle of the nearest bloom for a while. */
 export const BLOOM_RITUAL_SECONDS = 3;
 export const BLOOM_COMPASS_SECONDS = 10;
+/** The flower finding ritual: keep still this long, and a compass leads to the nearest flower, however far, and on to the next while it lasts. */
+export const FLOWER_RITUAL_SECONDS = 3;
+export const FLOWER_GUIDE_SECONDS = 15;
 /** Anyone but a devil is warned when a living devil is this close (seen or not). */
 export const DEVIL_WARN_RANGE = 35;
 /** A duel lasts this long; when it runs out nobody wins. */
@@ -448,7 +452,7 @@ export type Item = Weapon | 'catapult';
 export type Sport = 'pigeons' | 'heist';
 export type QuestKind = 'devil' | 'angel' | 'revenge' | 'survival';
 /** The rituals: look for a duel, (during one) sense where your opponent is, or find the nearest devil. */
-export type RitualKind = 'duel' | 'compass' | 'devil' | 'bloom';
+export type RitualKind = 'duel' | 'compass' | 'devil' | 'bloom' | 'flowerGuide';
 
 export const TRAMPLE_RADIUS = 0.6;
 
@@ -577,7 +581,8 @@ export interface Player {
   /** Hidden players this player spotted and then looked away from: still seen until the given time. */
   spotted: Record<number, number>;
   /** Flower revealed by Sixth sense, until the given sim time. */
-  sense: { flowerId: number | null; until: number } | null;
+  /** A sensed flower (null: none found), marked until the given time. guide: found by the flower finding ritual, which moves on to the next flower when this one is gone. */
+  sense: { flowerId: number | null; until: number; guide?: boolean } | null;
   /** The totem finding spell: a compass to the nearest totem of a kind (null: none there right now), until the given time. */
   seek: { kind: SeekKind; totemId: number | null; until: number } | null;
   /** A human's friend tag (a hash of their friend code), so friends can sense them; null for AI players. */
@@ -698,8 +703,6 @@ export interface Bloom {
   to: Vec2;
   leftAt: number;
   arrivesAt: number;
-  /** A next flower can grow from this time. */
-  growAt: number;
 }
 
 /** The middle of a bloom at a given time. */
@@ -1034,7 +1037,7 @@ export class Sim {
     // The first pigeon shoot is not far from the start; the others anywhere.
     const shoots = opts.shootSpots ?? zone.games.shootSpots ?? SHOOT_SPOTS;
     for (let i = 0; i < shoots; i++) {
-      const a = i === 0 ? this.findShootSite(world.spawnPoint, 40, 130) : this.findShootSite(v(0, 0), 0, world.halfSize * 1.4);
+      const a = (i === 0 ? this.findShootSite(world.spawnPoint, 40, 130) : null) ?? this.findShootSite(v(0, 0), 0, world.halfSize * 1.4);
       if (a) this.ranges.push({ arena: a, game: null, freeAt: 0 });
     }
     // Keep-up fields draw from their own random numbers, so shoots and totems come out as without them.
@@ -1088,7 +1091,7 @@ export class Sim {
     for (let i = 0; i < (opts.blooms ?? zone.games.blooms ?? BLOOM_COUNT); i++) {
       const apart = (c: Vec2) => this.blooms.every((b) => dist(b.from, c) >= BLOOM_GAP);
       const from = this.bloomSite(v(0, 0), 0, world.halfSize * 1.4, apart) ?? world.findLand(this.bloomRng, v(0, 0), 0, world.halfSize);
-      const b: Bloom = { id: i + 1, from, to: from, leftAt: 0, arrivesAt: 0, growAt: 0 };
+      const b: Bloom = { id: i + 1, from, to: from, leftAt: 0, arrivesAt: 0 };
       this.blooms.push(b);
       this.sendBloom(b);
       for (let k = 0; k < BLOOM_FLOWERS; k++) this.growFlower(b);
@@ -1665,7 +1668,8 @@ export class Sim {
 
   private stepPlayer(p: Player, dt: number) {
     p.senseEnergy = Math.min(senseMax(p.skills), p.senseEnergy + senseRegen(p.skills) * dt);
-    if (p.sense && p.sense.until <= this.time) p.sense = null;
+    if (p.sense && (p.sense.until <= this.time || (p.sense.guide && p.ghost))) p.sense = null;
+    if (p.sense?.guide && this.flower(p.sense.flowerId ?? -1)?.state !== 'growing') p.sense.flowerId = this.nearestFlower(p.pos)?.id ?? null;
     this.stepSeek(p);
     if (p.friendSense && p.friendSense.until <= this.time) p.friendSense = null;
     if (p.devilSense && p.devilSense.until <= this.time) p.devilSense = null;
@@ -1801,6 +1805,13 @@ export class Sim {
     if (!w.blocked(full)) p.pos = full;
     else if (!w.blocked(v(p.pos.x + d.x, p.pos.z))) p.pos = v(p.pos.x + d.x, p.pos.z);
     else if (!w.blocked(v(p.pos.x, p.pos.z + d.z))) p.pos = v(p.pos.x, p.pos.z + d.z);
+  }
+
+  /** The nearest growing flower, however far, if there is one. */
+  nearestFlower(at: Vec2): Flower | undefined {
+    let best: Flower | undefined;
+    for (const f of this.growingFlowers()) if (!best || dist(at, f.pos) < dist(at, best.pos)) best = f;
+    return best;
   }
 
   private useSense(p: Player) {
@@ -2946,7 +2957,7 @@ export class Sim {
     // Rituals draw on Sixth sense, paid up front: one broken off is paid for all the same.
     p.senseEnergy -= SENSE_COST[kind];
     const t = this.time;
-    const seconds = { duel: DUEL_RITUAL_SECONDS, devil: DEVIL_RITUAL_SECONDS, bloom: BLOOM_RITUAL_SECONDS, compass: COMPASS_RITUAL_SECONDS }[kind];
+    const seconds = { duel: DUEL_RITUAL_SECONDS, devil: DEVIL_RITUAL_SECONDS, bloom: BLOOM_RITUAL_SECONDS, flowerGuide: FLOWER_RITUAL_SECONDS, compass: COMPASS_RITUAL_SECONDS }[kind];
     p.ritual = { kind, start: t, end: t + seconds };
     p.pickTarget = null;
     p.pickProgress = 0;
@@ -2985,6 +2996,9 @@ export class Sim {
       const nearest = this.blooms.reduce<Bloom | null>((a, b) => (a && away(a) <= away(b) ? a : b), null);
       p.bloomSense = { id: nearest ? nearest.id : null, until: this.time + BLOOM_COMPASS_SECONDS };
       this.log('ritual', `${p.name} senses where flowers bloom`, 'info', [p.id], p.pos);
+    } else if (r.kind === 'flowerGuide') {
+      p.sense = { flowerId: this.nearestFlower(p.pos)?.id ?? null, until: this.time + FLOWER_GUIDE_SECONDS, guide: true };
+      this.log('ritual', `${p.name} senses the way to a flower`, 'info', [p.id], p.pos);
     } else if (p.duel) {
       p.duel.compassUntil = this.time + DUEL_COMPASS_SECONDS;
       this.log('ritual', `${p.name} senses where their opponent is`, 'info', [p.id], p.pos);
@@ -2996,7 +3010,7 @@ export class Sim {
    * calling for a duel when in none (a quest is no matter), sensing the opponent during one. Finding a devil works any time.
    */
   private canRitualNow(p: Player, kind: RitualKind) {
-    return kind === 'devil' || kind === 'bloom' ? true : kind === 'duel' ? !p.duel : !!this.duelFoe(p);
+    return kind === 'devil' || kind === 'bloom' || kind === 'flowerGuide' ? true : kind === 'duel' ? !p.duel : !!this.duelFoe(p);
   }
 
   private stopSeekingDuel(p: Player) {
@@ -3324,10 +3338,8 @@ export class Sim {
     }
     for (const b of this.blooms) {
       if (time >= b.arrivesAt || this.bloomsNear(b).some((away) => dot(sub(b.to, b.from), away) < 0)) this.sendBloom(b);
-      if (time < b.growAt) continue;
-      if ((growing.get(b.id) ?? 0) >= BLOOM_FLOWERS) continue;
-      this.growFlower(b);
-      b.growAt = time + BLOOM_REGROW_SECONDS;
+      // (Over water there may be no room for all of them: a few tries a step.)
+      for (let n = growing.get(b.id) ?? 0, tries = 0; n < BLOOM_FLOWERS && tries < 4; tries++) if (this.growFlower(b)) n++;
     }
   }
 
@@ -3368,7 +3380,7 @@ export class Sim {
   }
 
   /** Grows one flower somewhere in a bloom, hidden in a bush or in the open, if there is room. */
-  private growFlower(b: Bloom) {
+  private growFlower(b: Bloom): boolean {
     const rng = this.bloomRng;
     const c = bloomPos(b, this.time);
     const others = this.growingFlowers();
@@ -3386,8 +3398,9 @@ export class Sim {
       }
     }
     pos ??= this.openSpot(c, others);
-    if (!pos) return;
+    if (!pos) return false;
     this.flowers.push({ id: this.nextFlowerId++, bloomId: b.id, pos, hidden, color: rng.pick(FLOWER_COLORS), state: 'growing', by: null, endedAt: null });
+    return true;
   }
 
   /** Open ground in a bloom, if it has any (it may be crossing a stream). */

@@ -38,6 +38,8 @@ export interface Zone {
   danger: string;
   /** What each type of game pays, against its base pay. */
   multiplier: Record<GameType, number>;
+  /** Half the width of the map (it wraps around); left out: 160 m. Fewer meters, more games per walk: the land's counts below are for this size. */
+  halfSize?: number;
   /** How many of each game there are. Left out: the usual number (see sim.ts). */
   games: { blooms?: number; shootSpots?: number; ballFields?: number; heistSpots?: number };
   totems: { devil?: number; angel?: number; survival?: number; judge?: number };
@@ -85,13 +87,14 @@ export const ZONES: (Zone & { id: ZoneId })[] = [
     blurb: 'Sunny meadows with long views. Safe games: flower hunts, pigeon shoots, keep-up and heists.',
     danger: 'Nobody is paid to attack you',
     multiplier: { soloSafe: 1, cooperativeSafe: 1, competitiveSafe: 1, competitiveRisky: 1, competitiveDangerous: 1 },
-    games: { blooms: 3, shootSpots: 2, ballFields: 4, heistSpots: 3 },
+    halfSize: 130,
+    games: { blooms: 3, shootSpots: 3, ballFields: 3, heistSpots: 3 },
     totems: { devil: 0, angel: 0, survival: 0, judge: 3 },
     reviveDistance: 28,
     duelWish: 0,
     neutralShacks: ['boots'],
     botShacks: ['boots'],
-    terrain: { hills: 0.6, boulders: 110, trees: 520, grove: 0.5, open: 0.045, blossom: 0.9, bridgeEvery: 40 },
+    terrain: { hills: 0.6, boulders: 73, trees: 345, grove: 0.5, open: 0.045, blossom: 0.9, bridgeEvery: 40 },
   },
   {
     id: 'average',

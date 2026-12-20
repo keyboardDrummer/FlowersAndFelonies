@@ -17,6 +17,8 @@ import {
   COINS_PER_PRESTIGE,
   BLOOM_COMPASS_SECONDS,
   BLOOM_RITUAL_SECONDS,
+  FLOWER_GUIDE_SECONDS,
+  FLOWER_RITUAL_SECONDS,
   COMPASS_RITUAL_SECONDS,
   DEVIL_COMPASS_SECONDS,
   DEVIL_RITUAL_SECONDS,
@@ -252,7 +254,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
             `<tr><td>${label} <small>(${games})</small></td>${ZONES.map((z) => `<td>×${z.multiplier[type]}</td>`).join('')}</tr>`,
         ).join('')}
       </table>
-      <p>This manual gives the pay at ×1. Bringing down a shack pays the same everywhere. The start zone has no devil, angel or survival totems.</p>
+      <p>This manual gives the pay at ×1. Bringing down a shack pays the same everywhere. The start zone has no devil, angel or survival totems. It is a smaller map (260 × 260 m instead of 320 × 320 m), with three of each safe game: blooms, pigeon shoots, keep-up fields and heists.</p>
       <h4>No zone is a safe zone</h4>
       <p>Anyone can attack anyone, in every zone. What differs is whether it is worth it, and how well you can see it coming.</p>
       <ul>
@@ -282,7 +284,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <tr><td><kbd>T</kbd>, then <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></td><td>Totem finding spell: any totem, a devil totem or an angel totem. As a ghost who can take revenge: the way to a judge totem.</td></tr>
         <tr><td><kbd>G</kbd> (or <kbd>T</kbd>, then <kbd>4</kbd>)</td><td>Sense your friends: are they in this game, and which way.</td></tr>
         <tr><td><kbd>B</kbd>, then a number</td><td>Rituals: call for a duel with anyone or with a friend, stop looking for one,
-        during a duel sense where your opponent is, or find the nearest devil or the nearest bloom of flowers. Keep still while it lasts.</td></tr>
+        during a duel sense where your opponent is, or find the nearest devil, the nearest bloom of flowers or the way to a flower. Keep still while it lasts.</td></tr>
         <tr><td><kbd>Z</kbd>, then <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></td><td>Build a shack: a smithy, a bowyer or a cobbler. Then <kbd>F</kbd> or click places it,
         the mouse wheel or <kbd>Z</kbd> turns it (<kbd>Shift</kbd>+<kbd>Z</kbd>: the other way), and <kbd>X</kbd> cancels.</td></tr>
         <tr><td><kbd>Tab</kbd> (hold)</td><td>The whole map.</td></tr>
@@ -364,12 +366,13 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
       <ol>
         <li>Find a bloom. Look around, use <kbd>Q</kbd>, or watch the others: where someone is picking, there are flowers. Or perform the
         <b>bloom finding ritual</b> (<kbd>B</kbd>, then the last number, ${SENSE_COST.bloom} Sixth sense): keep still for ${BLOOM_RITUAL_SECONDS} s, and a compass points to the
-        middle of the nearest bloom for ${BLOOM_COMPASS_SECONDS} s.</li>
+        middle of the nearest bloom for ${BLOOM_COMPASS_SECONDS} s. The <b>flower finding ritual</b> (the number after it, ${SENSE_COST.flowerGuide}) takes
+        ${FLOWER_RITUAL_SECONDS} s too: for ${FLOWER_GUIDE_SECONDS} s a compass and a beam of light lead you to the nearest flower however far away, and on to the next one when it is picked.</li>
         <li>Walk up to a flower you can see and hold <kbd>E</kbd> for ${r1(PICK_TIME)} s to pick it. Some are hidden in bushes.</li>
         <li>Stay with the bloom. New flowers keep growing inside it, and those it leaves behind wither.</li>
       </ol>
       <ul>
-        <li>Picked flowers soon grow back, so there is plenty to share.</li>
+        <li>A bloom always has the same number of flowers: one that is picked grows back somewhere else in it at once.</li>
         <li>Sprinting over a flower in the open tramples it, whoever it was meant for.</li>
       </ul>
       <h4>${dot('shoot')}Pigeon shoot</h4>
