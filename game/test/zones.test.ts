@@ -48,18 +48,10 @@ describe('zones', () => {
     expect(zoneOf('nonsense')).toBe(PLAIN);
   });
 
-  it('everyone begins with the price of a shack in the warzone, half of that on average, and nothing at the start', () => {
-    const begin = ZONES.map((z) => {
-      const sim = game(z.id);
-      populate(sim, new AIDirector(sim, 7), { humanName: 'H', humanSkills: skills, bots: 5 });
-      return [...new Set(sim.players.map((p) => p.prestige))];
-    });
-    expect(begin).toEqual([[0], [SHACK_COST / 2], [SHACK_COST]]);
-  });
-
   it('a neutral shack of a kind stands until a player builds one, and comes back when that is gone', () => {
     const sim = game('warzone');
     const p = sim.addPlayer({ name: 'A', color: 0, skills, isHuman: true });
+    p.prestige = SHACK_COST;
     p.facing = 0;
     do p.pos = sim.findTotemSpot();
     while (sim.buildProblem(p));
@@ -100,7 +92,6 @@ describe('zones', () => {
       const thief = sim.addPlayer({ name: 'T', color: 0, skills, isHuman: true });
       const victim = sim.addPlayer({ name: 'V', color: 0, skills, isHuman: true, pos: { x: thief.pos.x, z: thief.pos.z + 1.2 } });
       thief.facing = victim.facing = 0;
-      thief.prestige = 0;
       victim.prestige = 300;
       for (let i = 0; i < 270; i++) {
         // Out of the victim's mind first, then the theft.

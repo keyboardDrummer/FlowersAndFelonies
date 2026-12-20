@@ -1133,7 +1133,7 @@ export class Sim {
       steal: null,
       robbed: null,
       handling: null,
-      prestige: this.world.zone.startPrestige,
+      prestige: 0,
       coins: wardrobe.coins,
       owned: wardrobe.owned,
       outfit: wardrobe.outfit,

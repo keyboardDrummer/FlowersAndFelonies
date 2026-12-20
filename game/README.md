@@ -100,7 +100,6 @@ The three zones of the [designer guide](../designerGuide.md#zones) are separate 
 | Dangerous games pay | ×1 | ×1 | ×2 |
 | Bots call for duels | no, but they answer a human | now and then | often |
 | Nearest revival totem (on average) | 28 m | 40 m | 58 m |
-| Everyone begins with | 0 Prestige | 200 Prestige (half a shack) | 400 Prestige (one shack) |
 | Land | Gentle hills, few trees | As usual | Steeper, dense woods, few bridges |
 
 The zone is part of the world (`World.zone`), and the host tells its guests which one it is, so everyone generates the same
