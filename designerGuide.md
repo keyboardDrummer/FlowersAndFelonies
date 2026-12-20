@@ -69,19 +69,19 @@ Share of the games in a zone that are of each type:
 
 ## What games pay in each zone
 
-More risk, more reward. The multiplier applies to what a game pays per player per minute, averaged over winners and losers. A solo safe game in the start zone is ×1.
+More risk, more reward. Every game has a base pay, which is higher for riskier types of games. The zone multiplies that base pay. The baseline, ×1, is the first zone in which a type of game appears: the start zone for safe games, and the average zone for risky and dangerous games.
 
 | Type | Start | Average | Warzone |
 | --- | --- | --- | --- |
 | Solo safe | ×1 | ×1.5 | ×4 |
-| Cooperative safe | ×1.25 | ×2 | ×4.5 |
-| Competitive safe | ×1.5 | ×2.25 | ×5 |
-| Competitive risky | none here | ×3 | ×6 |
-| Competitive dangerous | none here | ×4 | ×8 |
-| **Average over all games in the zone** | **×1.2** | **×2.5** | **×6.6** |
+| Cooperative safe | ×1 | ×1.5 | ×3.5 |
+| Competitive safe | ×1 | ×1.5 | ×3.5 |
+| Competitive risky | none here | ×1 | ×2 |
+| Competitive dangerous | none here | ×1 | ×2 |
 
-- Within a zone, pay goes up with competition and danger, so every type pays more than the one above it. The same type always pays more in a more dangerous zone.
-- A solo safe game in the warzone pays as much as a competitive dangerous game in the average zone, because playing it there is about as dangerous. These games are rare and everyone knows they pay well, so expect company.
+- Multipliers only compare a game with the same game in another zone. A ×1 dangerous game still pays more than a ×1.5 safe game in the same zone, because its base pay is higher.
+- Safe games get the highest multipliers, because the zone adds the most risk to them. A dangerous game is already dangerous by itself, and its base pay covers that.
+- Solo safe games in the warzone have the highest multiplier of all: you play them without anyone to watch your back. They are rare and everyone knows they pay well, so expect company.
 
 ## Creating zones without borders
 
