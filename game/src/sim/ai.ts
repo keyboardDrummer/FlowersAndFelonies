@@ -310,6 +310,10 @@ const CLUE_SECONDS = 40;
 const PICKER_SEEN = 40;
 /** Looking for flowers without an idea where they are counts as a walk this long when choosing what to do. */
 const SEARCH_COST = 55;
+/** A game with this many players (counting those on their way) is full: a bot not in it already looks for something else. */
+export const FULL = { heist: 8, ball: 6, shoot: 5 };
+/** At a crowded heist or keep-up field, each player over the comfortable number counts as this many meters of walking. */
+const CROWD_COST = 25;
 /**
  * A bloom never runs out, so a bot gets its fill of picking: every second of it makes flowers count as this much
  * further away (meters), up to a maximum. It wears off as fast while it does something else.
@@ -380,6 +384,8 @@ export class BotBrain {
   private roam: Vec2 | null = null;
   /** How many others are at or headed for a place (set by the director). */
   crowd: (key: string, self: BotBrain) => number = () => 0;
+  /** Tells the director at once where this bot now heads, so bots choosing at the same moment do not all flock to one spot. */
+  headsFor: (from: Goal | null, to: Goal | null) => void = () => {};
   /** Whether someone plays keep-up at a field: a human there, or a bot that has it as its goal (set by the director). */
   playsAt: (q: Player, f: BallField) => boolean = (q, f) => dist(q.pos, f.arena.center) <= f.arena.radius + 4;
   /** A ritual to start this tick (it then keeps still until the ritual is done). */
@@ -586,7 +592,9 @@ export class BotBrain {
     const valid = this.goalValid();
     if ((this.goalTimer <= 0 && !this.inHeist()) || !valid) {
       this.goalTimer = GOAL_MAX_HOLD;
+      const was = this.goal;
       this.goal = this.chooseGoal(true);
+      this.headsFor(was, this.goal);
       if (!this.only && this.wantsDuel(DUEL_WISH[this.personality.role] * this.sim.world.zone.duelWish)) this.ritualWanted = 'duel';
       const want = this.only ? null : this.wantSeek();
       if (want) {
@@ -656,11 +664,12 @@ export class BotBrain {
     if (withTotems) {
       for (const f of sim.fields) {
         const d = Math.max(0, dist(p.pos, f.arena.center) - f.arena.radius);
-        let cost = (d + 5) / pref.ball;
-        // Keep-up needs company: an empty field is only worth it when others come too.
+        // Keep-up needs company: an empty field is only worth it when others come too. Too many is no fun either:
+        // every player over five counts as a walk, so a crowd spreads out even from inside it.
         const others = this.crowd(`b${f.arena.id}`, this);
+        if (others >= FULL.ball && !(cur?.kind === 'ball' && cur.field === f)) continue;
+        let cost = (d + 5 + CROWD_COST * Math.max(0, others - 5)) / pref.ball;
         if (others === 0 && !f.balls.length) cost *= 3;
-        else if (others > 5) cost *= 1 + 0.25 * (others - 5);
         cost *= this.whim();
         if (cur?.kind === 'ball' && cur.field === f) cost *= 0.6;
         if (cost < bestCost) {
@@ -678,7 +687,9 @@ export class BotBrain {
         if (r.game) {
           if (this.pigeonsLeft(r.game) <= 3) cost *= 2; // nearly over
         } else if (sim.time < r.freeAt) cost *= 1.2;
-        cost *= 1 + 0.3 * this.crowd(`s${a.id}`, this);
+        const others = this.crowd(`s${a.id}`, this);
+        if (others >= FULL.shoot && !(cur?.kind === 'shoot' && cur.spot === r)) continue;
+        cost *= 1 + 0.3 * others;
         cost *= this.whim();
         if (cur?.kind === 'shoot' && cur.spot === r) cost *= 0.8;
         if (cost < bestCost) {
@@ -691,13 +702,16 @@ export class BotBrain {
       for (const h of sim.heists) {
         const a = h.arena;
         if (h.game && h.game.id === this.leftHeist) continue;
+        // Robbing takes others to rob: a heist draws a crowd, up to a point.
+        const others = this.crowd(`l${a.id}`, this);
+        if (others >= FULL.heist && !(cur?.kind === 'heist' && cur.spot === h)) continue;
         let cost = (Math.max(0, dist(p.pos, a.center) - (h.game ? a.radius : 0)) + 5) / pref.heist;
         if (h.game) {
           if (h.game.timeLeft < 40) cost *= 3; // too late to get much
         } else if (sim.time < h.freeAt) cost *= 1.2;
-        // Robbing takes others to rob: a heist draws a crowd, up to a point.
-        const others = this.crowd(`l${a.id}`, this);
-        cost *= others > 6 ? 1 + 0.25 * (others - 6) : others ? 1 / (1 + 0.4 * others) : 2;
+        cost *= others === 0 ? 2 : 1 / (1 + 0.4 * Math.min(others, 6));
+        // Over seven in all, the hoard is shared by too many: every one more counts as a walk, even from close by.
+        cost += (CROWD_COST * Math.max(0, others - 6)) / pref.heist;
         cost *= this.whim();
         if (cur?.kind === 'heist' && cur.spot === h) cost *= 0.8;
         if (cost < bestCost) {
@@ -2509,6 +2523,11 @@ export class AIDirector {
 
   add(player: Player, personality: Personality): BotBrain {
     const brain = new BotBrain(this.sim, player, personality, new Rng(Math.floor(this.rng.next() * 1e9)), this.nav);
+    brain.headsFor = (from, to) => {
+      const c = this.crowdCounts;
+      if (from) c.set(goalKey(from), Math.max(0, (c.get(goalKey(from)) ?? 0) - 1));
+      if (to) c.set(goalKey(to), (c.get(goalKey(to)) ?? 0) + 1);
+    };
     brain.crowd = (key, self) => {
       const n = this.crowdCounts.get(key) ?? 0;
       const g = self.goal;

@@ -127,7 +127,7 @@ export const CLAIM_RANGE = 2.8;
  * flowers, so you find one by looking around, with the Sixth sense, or by noticing where others are picking.
  */
 export const BLOOM_COUNT = 6;
-export const BLOOM_RADIUS = 20;
+export const BLOOM_RADIUS = 38;
 /** Meters per second: after about 80 s a bloom has left the place where it was. */
 export const BLOOM_SPEED = 0.5;
 /** Blooms repel each other: one that comes this close to another (between their middles) turns away from it, so they never overlap. */

@@ -104,7 +104,7 @@ The three zones of the [designer guide](../designerGuide.md#zones) are separate 
 
 The zone is part of the world (`World.zone`), and the host tells its guests which one it is, so everyone generates the same
 landscape. Attacks, stealing and duels work the same in every zone. A neutral shack stands somewhere
-of each kind that no player has built (in the start zone only a cobbler, so no weapons). The start zone is a smaller map, 260 × 260 m instead of 320 × 320 m, with three of each safe game (blooms, pigeon shoots, keep-up fields, heists); it goes once a player builds one, and comes back when the last of those is brought down.
+of each kind that no player has built (in the start zone only a cobbler, so no weapons). The start zone is a smaller map, 260 × 260 m instead of 320 × 320 m, with three blooms, two pigeon shoots, four keep-up fields and three heists, as the designer guide shares them; it goes once a player builds one, and comes back when the last of those is brought down.
 
 ### Controls
 
@@ -132,7 +132,7 @@ of each kind that no player has built (in the start zone only a cobbler, so no w
 
 | Rule | In the prototype |
 | --- | --- |
-| Blooms | Flower hunt has no arena, totem or timer. Flowers grow in blooms (six on the usual map): circles of 20 m radius that travel at 0.5 m/s from one dry place with bushes to the next, 60 to 140 m away. They repel each other: one that comes within 45 m of another (between their middles) turns away, so they never overlap. They are not on the map and have no ring: only their flowers show where they are |
+| Blooms | Flower hunt has no arena, totem or timer. Flowers grow in blooms (six on the usual map): circles of 38 m radius (as wide as a pigeon shoot) that travel at 0.5 m/s from one dry place with bushes to the next, 60 to 140 m away. They repel each other: one that comes within 81 m of another (between their middles) turns away, so they never overlap. They are not on the map and have no ring: only their flowers show where they are |
 | Flowers | A bloom always has 16 flowers, 40% of them hidden in bushes where there are any, however many players are in it. A flower that is picked or trampled is replaced at once somewhere else in the bloom; flowers the bloom leaves behind wither and are replaced too |
 | Watching others pays | Whoever is picking shows where a bloom is. Following them earns you flowers, and each flower you pick is replaced at once |
 | No edge of the world | The map wraps around: walk off the east edge and you come back in from the west, and the same for north and south. Hills, streams and groves continue seamlessly across, and distances, fights, arrows, bot paths and both maps all take the short way around |

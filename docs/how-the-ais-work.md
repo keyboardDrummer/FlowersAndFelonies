@@ -13,7 +13,7 @@ The AI players (bots) in the prototype play by exactly the same rules as a human
 - **Thinking rate.** A bot looks around and reconsiders about 5 times a second. It steers every frame. Thinking is spread out, so 100 bots never all plan in the same frame.
 - **Imperfect.** Bots misjudge where a ball lands, aim with a small random error, and get one dice roll per incoming attack to raise a shield in time.
 
-One director runs every bot. Twice a second it counts how many players are at or heading for each place, so bots can avoid crowds.
+One director runs every bot. Twice a second it counts how many players are at or heading for each place, and a bot that picks a new place is counted at once, so bots choosing at the same moment do not all flock to one spot. A game is full at 8 players for a heist, 6 for a keep-up field and 5 for a pigeon shoot: a bot not already in it looks for something else. Before that, each robber over six at a heist and each player over five at a keep-up field counts as 25 m of extra walking.
 
 ## Choosing what to do
 
