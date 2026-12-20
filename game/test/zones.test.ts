@@ -53,19 +53,22 @@ describe('zones', () => {
     expect(PRESTIGE_PER_SHACK).toBeLessThan(SHACK_COST);
   });
 
-  it('the start zone has no risky or dangerous games, and no duels', () => {
-    const { multiplier } = zoneOf('start');
-    expect(multiplier.competitiveRisky).toBeUndefined();
-    expect(multiplier.competitiveDangerous).toBeUndefined();
+  it('the start zone has no dangerous quests, but forbids no duels: a bot answers a human who calls', () => {
     const sim = game('start');
     expect(sim.hasTotem('devil', 'angel', 'survival')).toBe(false);
-    const p = sim.addPlayer({ name: 'A', color: 0, skills, isHuman: true });
-    expect(sim.canRitual(p, 'duel')).toBe(false);
-    const there = game('average');
-    expect(there.canRitual(there.addPlayer({ name: 'A', color: 0, skills, isHuman: true }), 'duel')).toBe(true);
-  });
+    const ai = new AIDirector(sim, 7);
+    const me = populate(sim, ai, { humanName: 'H', humanSkills: skills, bots: 39 });
+    expect(sim.canRitual(me, 'duel')).toBe(true);
+    me.input = { ...emptyInput(), ritual: 'duel' };
+    for (let i = 0; i < 180 * 60 && !me.duel; i++) {
+      ai.update(1 / 60);
+      sim.step(1 / 60);
+      me.input = emptyInput();
+    }
+    expect(me.duel).not.toBeNull();
+  }, 60000);
 
-  it('a pickpocket takes nothing at the start, the usual on average, and twice that in the warzone', () => {
+  it('a pickpocket takes the usual at the start and on average, and twice that in the warzone', () => {
     const taken = ['start', 'average', 'warzone'].map((id) => {
       const sim = game(id);
       const thief = sim.addPlayer({ name: 'T', color: 0, skills, isHuman: true });
@@ -79,7 +82,7 @@ describe('zones', () => {
       }
       return thief.prestige;
     });
-    expect(taken).toEqual([0, 30, 60]);
+    expect(taken).toEqual([30, 30, 60]);
   });
 
   it('is no safe zone: at the start, a sword kills like anywhere else', () => {

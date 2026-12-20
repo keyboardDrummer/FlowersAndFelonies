@@ -77,7 +77,7 @@ import {
   Stash,
 } from './heist';
 import { Arena, World, insideArena } from './world';
-import { Zone, hasGames, zonePay } from './zones';
+import { Zone, zonePay } from './zones';
 import { Outfit, Slot, Wardrobe, cosmetic, price, sanitizeWardrobe, withArticle } from './cosmetics';
 import { FREE_TRACK, track } from './tracks';
 import {
@@ -1938,7 +1938,6 @@ export class Sim {
 
   /** Why p cannot steal from q, whose back they are at; null when they can. */
   private stealProblem(p: Player, q: Player): string | null {
-    if (!hasGames(this.world.zone, 'competitiveRisky')) return `nobody picks pockets in the ${this.world.zone.title.toLowerCase()}`;
     if (p.hideWidth === null) return 'you have to sneak';
     if (this.canSeePlayer(q, p)) return 'they know you are there';
     if (q.robbed) return 'they were stolen from just now';
@@ -1974,7 +1973,7 @@ export class Sim {
 
   /** E is held: goes on picking a pocket, or starts. False when there is none to pick. */
   private steal(p: Player): boolean {
-    const times = this.world.zone.multiplier.competitiveRisky ?? 0;
+    const times = this.world.zone.multiplier.competitiveRisky;
     if (this.robbing.has(p.id)) return true;
     // Bots do not steal; they may hold E for something else with someone right in front of them.
     if (p.ghost || p.ride || !p.isHuman) return false;
@@ -2993,7 +2992,7 @@ export class Sim {
    * calling for a duel when in none (a quest is no matter), sensing the opponent during one. Finding a devil works any time.
    */
   private canRitualNow(p: Player, kind: RitualKind) {
-    return kind === 'devil' ? true : kind === 'duel' ? this.world.zone.duels && !p.duel : !!this.duelFoe(p);
+    return kind === 'devil' ? true : kind === 'duel' ? !p.duel : !!this.duelFoe(p);
   }
 
   private stopSeekingDuel(p: Player) {

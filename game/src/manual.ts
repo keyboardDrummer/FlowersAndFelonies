@@ -247,10 +247,10 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <tr><th></th>${ZONES.map((z) => `<th>${z.name}</th>`).join('')}</tr>
         ${GAME_TYPES.map(
           ([type, label, games]) =>
-            `<tr><td>${label} <small>(${games})</small></td>${ZONES.map((z) => `<td>${z.multiplier[type] === undefined ? 'none' : `×${z.multiplier[type]}`}</td>`).join('')}</tr>`,
+            `<tr><td>${label} <small>(${games})</small></td>${ZONES.map((z) => `<td>×${z.multiplier[type]}</td>`).join('')}</tr>`,
         ).join('')}
       </table>
-      <p>This manual gives the pay at ×1. Bringing down a shack pays the same everywhere, and so does revenge where there are no dangerous games.</p>
+      <p>This manual gives the pay at ×1. Bringing down a shack pays the same everywhere. The start zone has no devil, angel or survival totems.</p>
       <h4>No zone is a safe zone</h4>
       <p>Anyone can attack anyone, in every zone. What differs is whether it is worth it, and how well you can see it coming.</p>
       <ul>
@@ -543,7 +543,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         Someone who walks is faster than a sneaker, unless you wear <b>quiet boots</b> (see <i>Skills</i>).</li>
         <li>They notice ${STEAL_NOTICE_SECONDS} s later: that they were stolen from, not by whom. Be gone by then.</li>
         <li>Nobody can steal from the same player again for ${STEAL_COOLDOWN} s. Bots do not steal.</li>
-        <li>Nobody picks pockets in the start zone. In the warzone a thief takes twice as much.</li>
+        <li>In the warzone a thief takes twice as much.</li>
       </ul>
     `,
   },

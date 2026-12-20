@@ -36,16 +36,14 @@ export interface Zone {
   blurb: string;
   /** What you can lose there, in a few words. */
   danger: string;
-  /** What each type of game pays, against its base pay. A type without a number is not played there. */
-  multiplier: Partial<Record<GameType, number>>;
+  /** What each type of game pays, against its base pay. */
+  multiplier: Record<GameType, number>;
   /** How many of each game there are. Left out: the usual number (see sim.ts). */
   games: { huntSpots?: number; shootSpots?: number; ballFields?: number; heistSpots?: number };
   totems: { devil?: number; angel?: number; survival?: number; judge?: number };
   /** How far a ghost is from the nearest revival totem, on average (meters). */
   reviveDistance: number;
-  /** Whether players can call for a duel: it is a game like any other, and not every zone has it. */
-  duels: boolean;
-  /** How keen bots are on a duel there, against the usual. */
+  /** How keen bots are on a duel with each other there, against the usual. (A human who calls gets the usual answer.) */
   duelWish: number;
   /** Shacks that stand there from the beginning, built by nobody. */
   shacks: Partial<Record<ShackKind, number>>;
@@ -67,7 +65,6 @@ export const PLAIN: Zone = {
   games: {},
   totems: {},
   reviveDistance: 40,
-  duels: true,
   duelWish: 1,
   shacks: {},
   botShacks: ['melee', 'ranged', 'boots'],
@@ -85,13 +82,12 @@ export const ZONES: (Zone & { id: ZoneId })[] = [
     id: 'start',
     name: 'Start',
     title: 'Start zone',
-    blurb: 'Sunny meadows with long views. Only safe games: flower hunts, pigeon shoots, keep-up and heists.',
+    blurb: 'Sunny meadows with long views. Safe games: flower hunts, pigeon shoots, keep-up and heists.',
     danger: 'Nobody is paid to attack you',
-    multiplier: { soloSafe: 1, cooperativeSafe: 1, competitiveSafe: 1 },
+    multiplier: { soloSafe: 1, cooperativeSafe: 1, competitiveSafe: 1, competitiveRisky: 1, competitiveDangerous: 1 },
     games: { huntSpots: 3, shootSpots: 2, ballFields: 4, heistSpots: 3 },
     totems: { devil: 0, angel: 0, survival: 0, judge: 3 },
     reviveDistance: 28,
-    duels: false,
     duelWish: 0,
     shacks: {},
     botShacks: ['boots'],
@@ -107,7 +103,6 @@ export const ZONES: (Zone & { id: ZoneId })[] = [
     games: { huntSpots: 1, shootSpots: 1, ballFields: 3, heistSpots: 5 },
     totems: { devil: 1, angel: 1, survival: 0, judge: 2 },
     reviveDistance: 40,
-    duels: true,
     duelWish: 0.35,
     shacks: {},
     botShacks: ['melee', 'ranged', 'boots'],
@@ -123,7 +118,6 @@ export const ZONES: (Zone & { id: ZoneId })[] = [
     games: { huntSpots: 1, shootSpots: 1, ballFields: 2, heistSpots: 2 },
     totems: { devil: 6, angel: 0, survival: 3, judge: 1 },
     reviveDistance: 58,
-    duels: true,
     duelWish: 1,
     shacks: { melee: 2, ranged: 2, boots: 1 },
     botShacks: ['melee', 'ranged', 'boots'],
@@ -134,7 +128,5 @@ export const ZONES: (Zone & { id: ZoneId })[] = [
 export const isZoneId = (x: unknown): x is ZoneId => ZONES.some((z) => z.id === x);
 /** The zone with this id; the plain one for anything else. */
 export const zoneOf = (id: unknown): Zone => ZONES.find((z) => z.id === id) ?? PLAIN;
-/** Whether a zone has games of this type at all. */
-export const hasGames = (zone: Zone, type: GameType) => zone.multiplier[type] !== undefined;
 /** What a game of this type pays in a zone, for this base pay. */
-export const zonePay = (zone: Zone, type: GameType, base: number) => Math.round(base * (zone.multiplier[type] ?? 1));
+export const zonePay = (zone: Zone, type: GameType, base: number) => Math.round(base * zone.multiplier[type]);

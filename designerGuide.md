@@ -95,7 +95,7 @@ What this tells us:
 
 # Zones
 
-The world has three zones, which go up in both competitiveness and danger: **start**, **average** and **warzone**. The start zone has only safe games, no risky or dangerous ones: new players first learn the world without games that cost them their things or their life. All numbers below are starting points to be tuned by playtesting.
+The world has three zones, which go up in both competitiveness and danger: **start**, **average** and **warzone**. The start zone offers only safe games: new players first learn the world without being drawn into games that cost them their things or their life. Nothing forbids stealing or dueling there, but no place or quest invites players to it. All numbers below are starting points to be tuned by playtesting.
 
 ## Which games are in each zone
 
@@ -111,15 +111,15 @@ Share of the games in a zone that are of each type:
 
 ## What games pay in each zone
 
-More risk, more reward. Every game has a base pay, which is higher for riskier types of games. The zone multiplies that base pay. The baseline, ×1, is the first zone in which a type of game appears: the start zone for safe games, and the average zone for risky and dangerous games.
+More risk, more reward. Every game has a base pay, which is higher for riskier types of games. The zone multiplies that base pay. The baseline, ×1, is the first zone in which a type of game appears: the start zone for safe games, and the average zone for risky and dangerous games. Players who steal or duel in the start zone anyway get ×1 too.
 
 | Type | Start | Average | Warzone |
 | --- | --- | --- | --- |
 | Solo safe | ×1 | ×1.5 | ×4 |
 | Cooperative safe | ×1 | ×1.5 | ×3.5 |
 | Competitive safe | ×1 | ×1.5 | ×3.5 |
-| Competitive risky | none here | ×1 | ×2 |
-| Competitive dangerous | none here | ×1 | ×2 |
+| Competitive risky | ×1 | ×1 | ×2 |
+| Competitive dangerous | ×1 | ×1 | ×2 |
 
 - Multipliers only compare a game with the same game in another zone. A ×1 dangerous game still pays more than a ×1.5 safe game in the same zone, because its base pay is higher.
 - Safe games get the highest multipliers, because the zone adds the most risk to them. A dangerous game is already dangerous by itself, and its base pay covers that.

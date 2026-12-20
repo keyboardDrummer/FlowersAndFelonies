@@ -578,7 +578,7 @@ export class BotBrain {
     if ((this.goalTimer <= 0 && !this.inHeist()) || !valid) {
       this.goalTimer = GOAL_MAX_HOLD;
       this.goal = this.chooseGoal(true);
-      if (!this.only && this.wantsDuel(DUEL_WISH[this.personality.role])) this.ritualWanted = 'duel';
+      if (!this.only && this.wantsDuel(DUEL_WISH[this.personality.role] * this.sim.world.zone.duelWish)) this.ritualWanted = 'duel';
       const want = this.only ? null : this.wantSeek();
       if (want) {
         // Choose again once the spell shows the way.
@@ -1658,16 +1658,18 @@ export class BotBrain {
   /** Whether to call for a duel now, with this chance: only when free, and not mid-hunt. */
   private wantsDuel(chance: number): boolean {
     const p = this.player;
-    if (!this.sim.world.zone.duels) return false;
     if (p.ghost || busy(p) || p.duelSeek || p.ritual || this.ritualWanted || this.sim.isHunting(p)) return false;
-    return this.rng.next() < chance * this.sim.world.zone.duelWish;
+    return this.rng.next() < chance;
   }
 
   /** Someone calls for a duel that anyone may answer: now and then, a bot answers. */
   private maybeAnswerDuel() {
     const p = this.player;
-    if (!this.sim.players.some((q) => q !== p && q.duelSeek && !q.duelSeek.friendsOnly)) return;
-    if (this.wantsDuel(DUEL_ANSWER[this.personality.role])) this.ritualWanted = 'duel';
+    const callers = this.sim.players.filter((q) => q !== p && q.duelSeek && !q.duelSeek.friendsOnly);
+    if (!callers.length) return;
+    // A human who calls gets an answer in any zone.
+    const wish = callers.some((q) => q.isHuman) ? 1 : this.sim.world.zone.duelWish;
+    if (this.wantsDuel(DUEL_ANSWER[this.personality.role] * wish)) this.ritualWanted = 'duel';
   }
 
   /**

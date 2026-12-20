@@ -276,8 +276,6 @@ export class Hud {
         `<p class="note">You are looking for a duel${state === 'seekF' ? ' with a friend' : ''}. You are matched with the next player who looks too.</p>` +
         button('1', 'stop', 'Stop looking') +
         findDevil('2');
-    } else if (!sim.world.zone.duels) {
-      body = `<p class="note">Nobody duels in the ${sim.world.zone.title.toLowerCase()}: there are no rituals to perform here.</p>` + findDevil('1');
     } else {
       body =
         button('1', 'duel', '<span class="duel">Duel</span> anyone', short('duel'), SENSE_COST.duel) +
@@ -859,7 +857,7 @@ export class Hud {
 
   /** What the zone does to a type of game's pay, for the prompt to start one; nothing at base pay. */
   private paying(type: GameType) {
-    const m = this.sim.world.zone.multiplier[type] ?? 1;
+    const m = this.sim.world.zone.multiplier[type];
     return m === 1 ? '' : ` · pays <b>×${m}</b> in this zone`;
   }
 
