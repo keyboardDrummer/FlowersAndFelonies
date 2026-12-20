@@ -38,7 +38,7 @@ import { Vec2 } from './sim/math';
 import { SENSE_COST, SeekKind, seekCost, senseMax, staminaMax } from './sim/skills';
 import { HEIST_COLORS, SHOP_COLOR, WorldView, escapeHtml } from './render/view';
 import { Weapon, weaponClass, weaponSpec, weaponWithArticle } from './sim/weapons';
-import { COINS_PER_SHACK, SHACKS, SHACK_COST, SHACK_HP, SHACK_SHARE, Shack, ShackKind, shackSpec } from './sim/shacks';
+import { COINS_PER_SHACK, ROD_REACH, SHACKS, SHACK_COST, SHACK_HP, SHACK_SHARE, Shack, ShackKind, isShop, shackCost, shackSpec } from './sim/shacks';
 import { Friend, friendsByTag } from './friends';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -233,11 +233,12 @@ export class Hud {
       '<div class="title">Build a shack <small><kbd>Z</kbd> closes</small></div>' +
       SHACKS.map(
         (s, i) =>
-          `<button data-key="${i + 1}" data-kind="${s.id}"${short ? ' disabled' : ''}><kbd>${i + 1}</kbd><span class="label">${shackName(s.id)}<br><small>${s.blurb}</small></span><span class="price">◉ ${SHACK_COST}</span></button>`,
+          `<button data-key="${i + 1}" data-kind="${s.id}"${this.me.coins < shackCost(s.id) ? ' disabled' : ''}><kbd>${i + 1}</kbd><span class="label">${shackName(s.id)}<br><small>${s.blurb}</small></span><span class="price">◉ ${shackCost(s.id)}</span></button>`,
       ).join('') +
       (short ? `<p class="note">You have ◉ ${this.me.coins}: a shack costs ◉ ${SHACK_COST}.</p>` : '') +
-      `<p class="small">Of everything others buy there, you get ${Math.round(SHACK_SHARE * 100)}%. ` +
-      `${SHACK_HP} hits bring it down, and devils are paid for that.</p>`;
+      `<p class="small">Of everything others buy at a shack, you get ${Math.round(SHACK_SHARE * 100)}%. ` +
+      `${SHACK_HP} hits bring it down, and devils are paid for that. A lightning rod sells nothing: when the storm comes by, its bolts ` +
+      `go to the rod instead of the buildings within ${ROD_REACH} m. After that storm the rod is gone.</p>`;
     if (html !== this.buildMenuHtml) this.buildMenu.innerHTML = this.buildMenuHtml = html;
   }
 
@@ -627,7 +628,7 @@ export class Hud {
     if (this.placing)
       prompt = this.placing.problem
         ? `<span class="warn">You cannot build here: ${this.placing.problem}</span> · <kbd>X</kbd> cancels`
-        : `<kbd>F</kbd>/click: build ${shackSpec(this.placing.kind).article} here for ◉ ${SHACK_COST} · mouse wheel or <kbd>Z</kbd>: turn it · <kbd>X</kbd> cancels`;
+        : `<kbd>F</kbd>/click: build ${shackSpec(this.placing.kind).article} here for ◉ ${shackCost(this.placing.kind)}${this.placing.kind === 'rod' ? this.rodGuards() : ''} · mouse wheel or <kbd>Z</kbd>: turn it · <kbd>X</kbd> cancels`;
     else if (me.ritual)
       prompt = `${me.ritual.kind === 'duel' ? 'Calling for a duel' : me.ritual.kind === 'devil' ? 'Sensing the nearest devil' : me.ritual.kind === 'flowerGuide' ? 'Sensing the way to a flower' : 'Sensing your opponent'}… keep still · ${Math.round(sim.ritualProgress(me) * 100)}%`;
     else if (me.steal) prompt = `Picking ${escapeHtml(sim.player(me.steal.victim)?.name ?? '')}'s pocket… stay behind them · ${Math.round(sim.stealProgress(me) * 100)}%`;
@@ -767,6 +768,14 @@ export class Hud {
     return best;
   }
 
+  /** For the building prompt: how many buildings a lightning rod placed here would guard. */
+  private rodGuards() {
+    const at = this.sim.buildSpot(this.me, this.view.cameraYaw);
+    const n = this.sim.shacks.filter((s) => isShop(s.kind) && dist(s.pos, at) <= ROD_REACH).length;
+    if (!n) return ' (no shack within reach yet)';
+    return ` (it guards ${n === 1 ? '1 shack' : `${n} shacks`} within ${ROD_REACH} m)`;
+  }
+
   private nearestShack(filter: (s: Shack) => boolean = () => true) {
     let best: Shack | undefined;
     let bestD = Infinity;
@@ -790,7 +799,7 @@ export class Hud {
   private shackText() {
     const me = this.me;
     const what = me.carried ? `You carry ${weaponWithArticle(me.carried)}` : 'You carry nothing';
-    const shop = this.nearestShack((s) => s.kind !== 'boots');
+    const shop = this.nearestShack((s) => s.kind === 'melee' || s.kind === 'ranged');
     const where = shop ? `a ${shackName(shop.kind)} ${this.where(shop.pos)} sells weapons` : 'nobody has built a weapon shack yet';
     const build = me.coins >= SHACK_COST ? '; <kbd>Z</kbd> builds one of your own' : '';
     return `${what}; ${where}${build}. `;
@@ -806,6 +815,7 @@ export class Hud {
       const own = e.involves[0] === this.me.id;
       if (own && e.type === 'steal') this.pop(escapeHtml(e.text.replace(this.me.name, 'You')));
       if (own && e.type === 'robbed') this.pop(`⚠ ${escapeHtml(e.text.replace(`${this.me.name} was`, 'You were'))}`, 'threat');
+      if (e.type === 'rodSpent' && e.involves[0] === this.me.id) this.pop(escapeHtml(e.text.replace(`${this.me.name}'s`, 'Your')));
       if ((e.type !== 'shackHit' && e.type !== 'shackDown') || e.involves.at(-1) !== this.me.id) continue;
       this.pop(`⚠ ${escapeHtml(e.text.split(' (')[0].replace(`${this.me.name}'s`, 'your'))}!`, 'threat');
     }
@@ -1161,7 +1171,8 @@ export class Hud {
       ctx.stroke();
       ctx.globalAlpha = 1;
     }
-    // Shacks, for the living only: a house in the shack's colour, with a white rim when it is yours.
+    // Shacks, for the living only: a house in the shack's colour, with a white rim when it is yours. A lightning rod is a
+    // zigzag bolt, with a faint ring around what it guards.
     if (!me.ghost) {
       for (const shack of sim.shacks) {
         const x = tx(shack.pos.x);
@@ -1170,6 +1181,25 @@ export class Hud {
         ctx.strokeStyle = shack.owner === me.id ? '#fff' : '#000';
         ctx.lineWidth = (shack.owner === me.id ? 2 : 1) * k;
         ctx.beginPath();
+        if (shack.kind === 'rod') {
+          ctx.moveTo(x + 2 * k, z - 7 * k);
+          ctx.lineTo(x - 4 * k, z + 1 * k);
+          ctx.lineTo(x, z + 1 * k);
+          ctx.lineTo(x - 2 * k, z + 7 * k);
+          ctx.lineTo(x + 4 * k, z - 1 * k);
+          ctx.lineTo(x, z - 1 * k);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          ctx.globalAlpha = shack.spent ? 0.25 : 0.5;
+          ctx.strokeStyle = ctx.fillStyle;
+          ctx.lineWidth = k;
+          ctx.beginPath();
+          ctx.arc(x, z, ROD_REACH * s, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.globalAlpha = 1;
+          continue;
+        }
         ctx.moveTo(x - 5 * k, z + 5 * k);
         ctx.lineTo(x - 5 * k, z - 1 * k);
         ctx.lineTo(x, z - 6 * k);

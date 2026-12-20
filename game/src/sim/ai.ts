@@ -50,7 +50,7 @@ import { NavGrid } from './nav';
 import { SENSE_COST, SeekKind, WALK_SPEED, seekCost, senseMax, sprintSpeed } from './skills';
 import { COSMETICS } from './cosmetics';
 import { GRAB_RANGE, WEAPONS, Weapon, shotStats, weaponClass, weaponSpec } from './weapons';
-import { SHACKS, SHACK_COST, SHACK_RADIUS, SHACK_RANGE, Shack, ShackKind, shackFor } from './shacks';
+import { SHACKS, SHACK_COST, SHACK_RANGE, Shack, ShackKind, shackFor, shackRadius } from './shacks';
 import type { RitualKind } from './sim';
 import type { Mushroom } from './mushrooms';
 import { STRIKE_RADIUS, STRIKE_WARNING } from './storm';
@@ -124,8 +124,8 @@ const DROP_SIGHT = 30;
 const BUILD_RESERVE = 1.5;
 const BUILD_EVERY = 60;
 const BUILD_SPREAD = 60;
-/** Bots build until there is one shack of a kind for this many players. (They wear runner boots, but build a cobbler for others.) */
-const PLAYERS_PER_SHACK: Record<ShackKind, number> = { melee: 14, ranged: 14, boots: 40 };
+/** Bots build until there is one shack of a kind for this many players. (They wear runner boots, but build a cobbler for others.) They build no lightning rods. */
+const PLAYERS_PER_SHACK: Record<ShackKind, number> = { melee: 14, ranged: 14, boots: 40, rod: Infinity };
 /** A devil goes for a shack this close, unless someone to kill is at least this close. */
 const WRECK_RANGE = 60;
 const WRECK_IGNORE = 10;
@@ -584,7 +584,7 @@ export class BotBrain {
     }))
       .filter((k) => k.share < 1 && !k.near)
       .sort((a, b) => a.share - b.share)[0];
-    if (!scarce || sim.inArena(p.pos) || sim.buildProblem(p)) return;
+    if (!scarce || sim.inArena(p.pos) || sim.buildProblem(p, p.facing, scarce.id)) return;
     this.buildWanted = scarce.id;
     this.nextBuildAt = sim.time + BUILD_EVERY;
   }
@@ -1744,7 +1744,7 @@ export class BotBrain {
   private wreck(input: PlayerInput, s: Shack) {
     const p = this.player;
     const d = dist(p.pos, s.pos);
-    const reach = weaponClass(p.item) === 'bow' ? 12 : SHACK_RADIUS + (weaponSpec(p.item)?.strike?.range ?? SWORD_RANGE) - 0.4;
+    const reach = weaponClass(p.item) === 'bow' ? 12 : shackRadius(s.kind) + (weaponSpec(p.item)?.strike?.range ?? SWORD_RANGE) - 0.4;
     if (d > reach || !this.nav.clearLine(p.pos, s.pos)) {
       this.moveTo(input, s.pos, d > reach + 4 && p.stamina > 1);
       return;
@@ -2482,7 +2482,7 @@ export class BotBrain {
       ...this.sim.world.obstaclesNear(p.pos, 4).map((o) => ({ pos: o.pos, r: o.radius })),
       ...[...this.sim.ranges, ...this.sim.fields, ...this.sim.heists].filter((h) => dist(h.arena.center, p.pos) < 6).map((h) => ({ pos: h.arena.center, r: 0.6 })),
       ...this.sim.totems.filter((t) => dist(t.pos, p.pos) < 6 && !(this.goal?.kind === 'totem' && this.goal.totem === t)).map((t) => ({ pos: t.pos, r: 0.55 })),
-      ...this.sim.shacks.filter((s) => dist(s.pos, p.pos) < 6 && s !== this.armTarget?.shack).map((s) => ({ pos: s.pos, r: SHACK_RADIUS })),
+      ...this.sim.shacks.filter((s) => dist(s.pos, p.pos) < 6 && s !== this.armTarget?.shack).map((s) => ({ pos: s.pos, r: shackRadius(s.kind) })),
     ];
     for (const o of obstacles) {
       const rel = sub(o.pos, p.pos);

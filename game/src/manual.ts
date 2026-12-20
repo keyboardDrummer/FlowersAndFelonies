@@ -6,7 +6,7 @@ import { BIKE_OFF_SECONDS, BIKE_ON_SECONDS, BIKE_PRICE, BIKE_SECONDS, BIKE_TOP }
 import { QUIET_COST, QUIET_REGEN, RUNNER_REGEN, SKATE_RAMP, SKATE_START, SKATE_TOP, WINDED_SPEED, bootSpec } from './sim/boots';
 import { PRICE_BASE, PRICE_OWNED_GROWTH, PRICE_TIER_GROWTH } from './sim/cosmetics';
 import { BASH_DELAY, BLOCK_COOLDOWN, BLOCK_TIME, DROPPED_SECONDS, SHIELD_SPEED, WEAPONS, WEAPON_SURVIVAL } from './sim/weapons';
-import { COINS_PER_SHACK, SHACKS, SHACK_COST, SHACK_HP, SHACK_SHARE, shackFor } from './sim/shacks';
+import { COINS_PER_SHACK, ROD_COST, ROD_GAP, ROD_REACH, SHACKS, SHACK_COST, SHACK_GAP, SHACK_HP, SHACK_SHARE, isShop, shackFor } from './sim/shacks';
 import {
   ABANDON_SECONDS,
   BALL_DISPENSE_DELAY,
@@ -261,7 +261,8 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         (In the start zone that is only a cobbler: weapons there come from shacks that players build.)</li>
         <li><b>The storm</b>: a dark cloud drifts over the start zone, slower than you walk. Every few seconds a glowing
         circle marks where its next bolt lands, often on someone or a shack under it. ${r1(STRIKE_WARNING)} s later the bolt
-        kills whoever is still within ${r1(STRIKE_RADIUS)} m of the mark (not ghosts), and burns down a shack in one go. Step out of the circle, or out from under the cloud.</li>
+        kills whoever is still within ${r1(STRIKE_RADIUS)} m of the mark (not ghosts), and burns down a shack in one go. Step out of the circle, or out from under the cloud.
+        A <b>lightning rod</b> saves the shacks around it from one storm (see <i>Shacks</i>).</li>
         <li><b>The land</b>: open and gentle at the start; steep, densely wooded and with few bridges in the warzone.</li>
       </ul>`,
   },
@@ -574,10 +575,12 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>${dot('smithy')}<b>Smithy</b> (an orange gable roof and a chimney): melee weapons and the shield.</li>
         <li>${dot('bowyer')}<b>Bowyer</b> (an open stand with a pointed green roof and a target): bows and the crossbow.</li>
         <li>${dot('cobbler')}<b>Cobbler</b> (a round hut with a teal roof and a big boot): boots.</li>
+        <li>${dot('rod')}<b>Lightning rod</b> (a tall iron pole with a brass point and a yellow bolt): sells nothing, but guards the buildings around it from the storm.</li>
       </ul>
       <h4>Building one</h4>
       <ul>
-        <li>Press <kbd>Z</kbd> and choose. It costs <b>${SHACK_COST} coins</b>.</li>
+        <li>Press <kbd>Z</kbd> and choose. A shack costs <b>${SHACK_COST} coins</b>, a lightning rod <b>${ROD_COST}</b>.</li>
+        <li>Shacks keep ${SHACK_GAP} m apart. A lightning rod needs only ${r1(ROD_GAP)} m from any building, so it fits between the shacks it guards.</li>
         <li>A see-through shack shows where it will stand: green when it can, red when it cannot. Turn it with the mouse wheel or
         <kbd>Z</kbd>, then place it with <kbd>F</kbd> or a click. The arrow points out of its front.</li>
         <li>You get <b>${pct(SHACK_SHARE)}</b> of every sale to someone else, wherever you are, also as a ghost. It adds up: every ${Math.round(1 / SHACK_SHARE)} coins spent there pay you one.</li>
@@ -590,6 +593,15 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>You cannot harm your own. Its builder is told when someone damages it.</li>
         <li><b>Lightning</b> from the start zone's storm burns a shack down with one bolt, whoever built it.</li>
       </ul>
+      <h4>Lightning rods</h4>
+      <ul>
+        <li>A lightning rod guards every building within <b>${ROD_REACH} m</b> of it. A bolt that would hit one of them lands on the rod instead,
+        and kills whoever stands by it. Lightning does the rod no harm.</li>
+        <li>It is good for <b>one storm</b>: once the storm comes within reach, the rod crackles at its point, and when the storm has moved on, the rod is gone.
+        The next time, the shacks are on their own again unless someone builds a new one.</li>
+        <li>So it pays to build shacks of different kinds close together: one rod guards them all. Building one costs as much as one and a half shacks.</li>
+        <li>Blades and arrows bring it down like a shack (${SHACK_HP} hits), and it pays a devil the same.</li>
+      </ul>
       <h4>Buying</h4>
       <ul>
         <li>You carry <b>one thing at a time</b>: what you buy takes the place of what you carry.</li>
@@ -598,7 +610,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         can pick it up with <kbd>E</kbd>, leaving what they carried in its place. It is gone after ${DROPPED_SECONDS} s.</li>
         <li><b>Boots</b> are worn next to your weapon (see <i>Running</i>). Bought boots are also lost when you die.</li>
       </ul>
-      ${SHACKS.filter((k) => k.id !== 'boots')
+      ${SHACKS.filter((k) => isShop(k.id) && k.id !== 'boots')
         .map((k) => `<h4>${k.name}</h4><table>${WEAPONS.filter((w) => shackFor(w.id) === k.id).map((w) => `<tr><td><b>${w.name}</b> · ◉ ${w.price}</td><td>${w.blurb}</td></tr>`).join('')}</table>`)
         .join('')}
       <h4>The bike</h4>
@@ -674,6 +686,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <tr><td>Lose a duel</td><td class="pts">−${DUEL_STAKE}</td></tr>
         <tr><th>Shacks</th><th></th></tr>
         <tr><td>Build a shack</td><td class="pts">−${SHACK_COST}</td></tr>
+        <tr><td>Build a lightning rod</td><td class="pts">−${ROD_COST}</td></tr>
         <tr><td>Someone else buys at your shack</td><td class="pts">+${pct(SHACK_SHARE)} of the price</td></tr>
         <tr><th>Nothing</th><th></th></tr>
         <tr><td>Starting a game, serving a ball, trampling, dying, or a kill without a quest that pays for it</td><td class="pts">0</td></tr>
