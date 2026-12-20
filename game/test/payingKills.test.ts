@@ -8,7 +8,7 @@ import { World } from '../src/sim/world';
 const DT = 1 / 30;
 const build = { sight: 4, sixthSense: 4, running: 4 };
 
-describe('bots only kill for Prestige', () => {
+describe('bots only kill for coins', () => {
   it('a bot with nothing to gain from a kill does not try to kill', { timeout: 300000 }, () => {
     let kills = 0;
     let unpaid = 0;

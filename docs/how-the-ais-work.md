@@ -33,7 +33,7 @@ A bot checks these in order and does the first that applies (about 5 times a sec
 
    It keeps the chosen goal until that is done or gone, for at most 60 s.
 
-The cost makes a bot go for what earns Prestige closest by. Its role makes favourite activities count as closer (see Roles and personality). Each other player at or heading for a place makes it costlier, so bots spread out: +30% each at a shoot, +100% each at a totem, because only one player gets a totem's quest. The random whim also keeps them from all flocking to the same place. A few adjustments apply on top:
+The cost makes a bot go for what earns coins closest by. Its role makes favourite activities count as closer (see Roles and personality). Each other player at or heading for a place makes it costlier, so bots spread out: +30% each at a shoot, +100% each at a totem, because only one player gets a totem's quest. The random whim also keeps them from all flocking to the same place. A few adjustments apply on top:
 
 - Flowers count from where it last saw them, or someone picking them. Without such a clue, going to look for them counts as a 55 m walk. A bloom never runs out, so a bot gets its fill: every second of picking adds 0.7 m (up to 80 m), which wears off while it does something else.
 - A shoot with 3 or fewer pigeons left costs double.
@@ -137,7 +137,7 @@ Anyone holding a shield also defends automatically. For each sword swing aimed a
 
 ### Duel bots: one opponent
 
-A duel starts with a ritual instead of a totem: the player keeps still for 3 seconds and is then matched with anyone else looking for a duel. Both fight with the weapon they carry (a sword is lent to one who has none) for 10 minutes, and the winner takes 150 Prestige from the loser.
+A duel starts with a ritual instead of a totem: the player keeps still for 3 seconds and is then matched with anyone else looking for a duel. Both fight with the weapon they carry (a sword is lent to one who has none) for 10 minutes, and the winner takes 150 coins from the loser.
 
 - **Calling for a duel.** Each time a free bot picks a new goal, it may also call for a duel: fighters 10% of the time, guardians 4%, builders 2%. It never calls while on a quest, as a ghost, or while picking flowers.
 - **Answering.** While someone has an open call (not friends-only), a free bot answers now and then. Per second that is about 7% for a fighter, 3% for a guardian and 1.5% for a builder.

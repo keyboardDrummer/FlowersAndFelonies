@@ -46,7 +46,6 @@ function setup() {
   const thief = sim.addPlayer({ name: 'Tess', color: 0, skills: build, isHuman: true, pos: add(OPEN, v(0, -1.2)) });
   victim.facing = thief.facing = 0;
   victim.coins = 300;
-  victim.prestige = 200;
   hold(sim, 2, { [thief.id]: { sneak: true } });
   return { sim, victim, thief };
 }
@@ -62,15 +61,15 @@ const grab = { sneak: true, interact: true };
 const speed = (p: Player) => Math.hypot(p.vel.x, p.vel.z);
 
 describe('pickpocketing', () => {
-  it('takes coins and Prestige from someone who does not see you, and they notice two seconds later', () => {
+  it('takes coins from someone who does not see you, and they notice two seconds later', () => {
     const { sim, victim, thief } = setup();
     expect(sim.canSteal(thief)).toBe(true);
     hold(sim, STEAL_SECONDS - 0.2, { [thief.id]: grab });
     expect(sim.stealProgress(thief)).toBeGreaterThan(0.8);
     expect(thief.coins).toBe(0);
     hold(sim, 0.4, { [thief.id]: grab });
-    expect([thief.coins, thief.prestige]).toEqual([loot(300), loot(200)]);
-    expect([victim.coins, victim.prestige]).toEqual([300 - loot(300), 200 - loot(200)]);
+    expect(thief.coins).toBe(loot(300));
+    expect(victim.coins).toBe(300 - loot(300));
     // The victim is told only later, and not who it was.
     const told = () => sim.events.find((e) => e.type === 'robbed');
     hold(sim, STEAL_NOTICE_SECONDS - 0.4, { [thief.id]: { sneak: true } });
@@ -154,8 +153,7 @@ describe('pickpocketing', () => {
     expect(loot(300)).toBe(30);
     expect(loot(10000)).toBe(STEAL_MAX);
     const { sim, victim, thief } = setup();
-    victim.coins = 0;
-    victim.prestige = -20;
+    victim.coins = -20;
     expect(sim.canSteal(thief)).toBe(false);
   });
 

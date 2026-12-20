@@ -62,7 +62,7 @@ host best next, and every guest knows that order. Then:
 - If the host disappears without handing over, the guest first in line takes over from its copy of the game,
   which holds everything needed to carry on (ids, AI personalities, who is who); the next in line waits a few
   seconds longer, in case the first is gone too. The others reconnect to the same id and keep their players,
-  Prestige included.
+  coins included.
 - A guest that drops out keeps its place for 20 seconds, to come back.
 
 Handing over pauses the game for about a second; taking over after a crash takes about 5 seconds (longer if
@@ -139,17 +139,17 @@ of each kind that no player has built (in the start zone only a cobbler, so no w
 | Bloom finding ritual | B, then the last number: keep still for 3 s (6 Sixth sense), and a compass points to the middle of the nearest bloom for 10 s, following it as it moves. Anyone can do it, any time. Bots do not use it |
 | Flower finding ritual | B, then the number after Find a bloom: keep still for 3 s (5 Sixth sense); for 15 s a compass and a beam lead to the nearest flower, however far, and on to the next when it is gone. Bots do not use it |
 | Open to all | Anyone can pick, with nothing to start. Sprinting over a flower in the open tramples it |
-| Rewards | 10 Prestige per flower you pick |
+| Rewards | 10 coins per flower you pick |
 | No killing in sports | Picking flowers has no contact between players. Fighting happens through the quest totems instead |
 | Main skills: Sight, Sixth sense: quests, Running | 12 skill points to spend before playing. Sight sets how far you see flowers (and bush-hidden ones) and notice totems, Sixth sense the size and refill speed of the Sixth sense bar and the reach of its spells, Running sprint speed and stamina |
-| Prestige visible on every player | Shown on name tags and the leaderboard |
+| Coins visible on every player | Shown on name tags and the leaderboard |
 | Death and the ghost walk | Anyone hit by a sword or an arrow becomes a ghost where they fell. Ghosts drift through the living, cannot pick or fight, and find their way (Sixth sense helps) to one of the revival totems (twelve on the usual map, so the nearest is about 40 m away); each has a few charges, and moves elsewhere when they run out. A revived player cannot be hit for 3 s |
 
 ## Heist
 
 | Topic | What it does |
 | --- | --- |
-| Idea | 45 loot lies in a treasure chest in the middle of an area. Carry it off, hide it in your own stash, and rob the stashes of others. After 120 s every piece in your stash pays 10 Prestige; loot you still carry pays nothing. The rules and numbers are in `src/sim/heist.ts` |
+| Idea | 45 loot lies in a treasure chest in the middle of an area. Carry it off, hide it in your own stash, and rob the stashes of others. After 120 s every piece in your stash pays 10 coins; loot you still carry pays nothing. The rules and numbers are in `src/sim/heist.ts` |
 | Loot | You carry 5 pieces at most, in a sack everyone sees on your back. You have one stash, at least 9 m from the chest. Whoever dies or walks out of the area drops the sack for anyone to take |
 | Finding a stash | Others notice it from 6 m in the open, 4 m by a tree and 2.5 m in a bush. Whoever sees you hide loot knows where it is |
 | Sneaking | Nobody who has not spotted you learns anything from what you do, and robbing while sneaking does not warn the owner: they find out when they come within 6 m |
@@ -165,7 +165,7 @@ of each kind that no player has built (in the start zone only a cobbler, so no w
 | Pigeons | 18 pigeons sit on top of the tree crowns, up to two per tree. Sprinting within 10 m, walking within 3.5 m, a stone or arrow passing close, or a hit on a neighbour makes them fly up: usually to another tree in the area, but 30% leave for good |
 | Catapult | Quick to draw (0.45 s, a shot a second). The stone flies in an arc and is at the height you aim for when it gets there. Stones are harmless to players: the sport stays a sport, and the bow stays a devil's weapon. A devil's bow can shoot pigeons too |
 | Aiming | The heading is yours; look up to tilt the shot (a crosshair shows where it goes). When a pigeon is close to your line of aim, the shot goes to its height (where a flying one will be by then) |
-| Rewards | 10 Prestige for a pigeon in a tree, 20 for one in flight, to whoever hits it |
+| Rewards | 10 coins for a pigeon in a tree, 20 for one in flight, to whoever hits it |
 | Main skills: Ranged attack, Sneaking, Sight | **Sight** sets how far away you can make out a pigeon among the leaves (14 m plus 3 m per rank; one in flight is always easy to see). There are no Ranged attack or Sneaking skills yet: aiming is up to you, and sneaking means walking slowly instead of sprinting |
 | Interference | Sprint through the trees to scare the pigeons off, or shoot them first |
 
@@ -181,7 +181,7 @@ with a beach ball on top: violet when free, magenta while balls are in the air.
 | Touch | A ball you touch flies off toward where you face. On a keep-up field your character faces where the camera looks, so the mouse aims |
 | Too far to catch yourself | Every touch sends the ball about 12 m in an arc of under 2 s. Whoever touched it last cannot touch it again, so you always need someone else |
 | Bounces scatter | A bounce veers up to about 23° off where you face and flies 8 to 16 m, so the catcher has to read it and run |
-| Catch | Pays the passer and the catcher the same: 10 Prestige each, ×2 for the second catch in a row, then ×3 at most. Each ball keeps its own streak |
+| Catch | Pays the passer and the catcher the same: 10 coins each, ×2 for the second catch in a row, then ×3 at most. Each ball keeps its own streak |
 | Several balls | The post hands out a ball every 1.2 s, so a crowd can keep several up at once. Two players can manage one, maybe two |
 | Reserve | A post holds 12 balls. A ball that touches the ground is gone. When the last one is down, the post moves somewhere else, with a fresh 12 |
 | Arenas stay open | Anyone except the last toucher may catch, including passers-by, and a devil can cut the catcher down |
@@ -205,8 +205,8 @@ revival. Anyone can kill anyone, but a kill only pays during a quest that reward
 
 | Totem | What it does |
 | --- | --- |
-| Devil (red) | Press E for a 60 s quest in which every kill pays 40 Prestige (and a shack brought down 200). The totem gives no weapon. Devils wear little red horns |
-| Angel (gold) | Press E for a 10 minute quest in which every devil you kill or disarm pays 60 Prestige. The totem gives no weapon or shield. Angels wear a halo |
+| Devil (red) | Press E for a 60 s quest in which every kill pays 40 coins (and a shack brought down 200). The totem gives no weapon. Devils wear little red horns |
+| Angel (gold) | Press E for a 10 minute quest in which every devil you kill or disarm pays 60 coins. The totem gives no weapon or shield. Angels wear a halo |
 | Survival (orange) | Press E to call for a survival: 15 s later, everyone within 6 m without a quest must stay alive for 5 minutes (see Survival) |
 | Revival (cyan) | Only ghosts see it. A ghost presses E to come back. It has a few charges (the orbs circling it) and moves elsewhere when they run out |
 | Judge (black robe, white wig, scales) | Only ghosts see it. A ghost who can take revenge comes back to life here (see Revenge). Two on the map, half the devil totems; no charges: it never runs out or moves |
@@ -216,7 +216,7 @@ revival. Anyone can kill anyone, but a kill only pays during a quest that reward
 Revenge is only reachable from the ghost world. Whoever kills you, a ghost can go to a judge totem instead of a
 revival totem (T senses the way, for 8) and press E there: it comes back to life with a 5 minute revenge quest on
 its killer, with a first 8 s glimpse of where they are. After that, Q (Sixth sense, 4) shows a compass to the
-killer for 8 s. Killing the killer pays 250 Prestige; nobody else counts. The killer gets no revenge for that
+killer for 8 s. Killing the killer pays 250 coins; nobody else counts. The killer gets no revenge for that
 kill (a later kill is a fresh one). The chance is gone when the ghost comes back at a revival totem, or when the
 killer leaves; losing a duel gives none, since both agreed to it. Avengers wear the red headband, like duelists.
 Bots take revenge too: a ghost bot rolls once per death whether it wants it (fighters most), then heads for a judge
@@ -228,7 +228,7 @@ goes cold. The numbers live in the "revenge" block at the top of `src/sim/sim.ts
 A survival is a quest for a group. Someone presses E at a survival totem, which starts a 15 s gathering: a ring
 shows around the totem, it is seen from three times as far as a totem, and bots within 70 m hear the call. When
 the countdown runs out, everyone alive and without a quest within 6 m of the totem is in the group (nobody: it
-fizzles), and the totem moves elsewhere for 120 s. For 5 minutes every member alive earns 10 Prestige every 10 s
+fizzles), and the totem moves elsewhere for 120 s. For 5 minutes every member alive earns 10 coins every 10 s
 (300 for lasting it out); dying puts you out, the others carry on. Anyone outside the group who kills a member
 gets a 120 bounty, with or without a quest (a devil gets its kill on top); killing a groupmate pays nothing.
 Survivors carry a little orange flame, and at the start and every 45 s they light up for 6 s: a beam of light
@@ -250,7 +250,7 @@ gang knows. The gang waits at a rally point 28 m from the survivors and attacks 
 A duel starts with a ritual instead of a totem: press **B** and keep still for 3 s (moving, attacking or being hit
 breaks it off). Rituals cost Sixth sense, paid when you start one: 3 for the duel ritual, 4 for the compass ritual. You then look for a duel. When someone else does too, wherever they are, both of you get a sword and a
 duel of 10 minutes. **Friends only** limits the match to your friends who also look for a duel. Whoever kills the other
-takes 150 Prestige from them, so a duel is zero sum (coins are not touched). The duel starts with a glimpse of where
+takes 150 coins from them, so a duel is zero sum. The duel starts with a glimpse of where
 the opponent is. After that, the compass ritual (keep still for 2 s) shows them for only 3 s. Nobody wins when time
 runs out, or when a third player kills a duelist. Duelists wear a red headband. A duel is no quest: it runs in
 the background (`Player.duel`, next to `Player.quest`), so you can call for one during a quest, and take quests,
@@ -305,9 +305,9 @@ The orbs circling a revival totem show its charges.
 
 | Rule | Detail |
 | --- | --- |
-| Players build the shacks (`src/sim/shacks.ts`) | None stand on the map at the start. Z opens the building menu; a see-through shack then shows where it will stand (2.8 m in front of you), the wheel or Z turns it, F or a click builds it. It costs 400 Prestige (not coins), and needs fairly level, clear, dry ground, 8 m from other shacks and 4 m from totems and posts |
+| Players build the shacks (`src/sim/shacks.ts`) | None stand on the map at the start. Z opens the building menu; a see-through shack then shows where it will stand (2.8 m in front of you), the wheel or Z turns it, F or a click builds it. It costs 400 coins, and needs fairly level, clear, dry ground, 8 m from other shacks and 4 m from totems and posts |
 | Three buildings | Smithy (orange gable roof, chimney): sword, spear, great axe, shield. Bowyer (open stand, pointed green roof): bow, longbow, crossbow. Cobbler (round hut, teal roof): boots and bikes |
-| The builder's share | 10% of what others spend there, as Prestige only; it adds up over sales and is paid in whole points. Nothing for what you buy at your own |
+| The builder's share | 10% of what others spend there, in coins; it adds up over sales and is paid in whole coins. Nothing for what you buy at your own |
 | Three hits | Any blade or arrow from anyone but the builder takes one of its 3 hits; it looks worse after each (`src/render/shacks.ts`) and does not mend. A devil who brings one down gets +200: less than it costs, so building one for a friend to wreck never pays |
 | Only for the living | Ghosts do not see shacks and float through them. They are on the minimap and the Tab map as little houses (a white rim: yours) |
 | One thing at a time | What you buy takes the place of what you carry, and is yours until you die: coming back to life, you have nothing. A duel's lent sword or a borrowed catapult stays in hand until it goes back, then you hold what you bought |
@@ -315,7 +315,7 @@ The orbs circling a revival totem show its charges.
 | Prices (`src/sim/weapons.ts`) | Sword 10, bow 20, spear 50, great axe 70, longbow 45, crossbow 60, shield 50 coins |
 | The shield | F raises it, holding F keeps it up. While it is up it stops blades and arrows from the front (half-angle 1.3 rad), and you move at 45% speed. Raising it into someone, or walking into them with it up (0.6 m edge to edge), knocks their weapon away: they carry nothing until they buy one, pick one up or die. A shield cannot kill. Disarming a duelist ends the duel with no winner. An angel who disarms a devil is paid as for a kill (+60). A disarmed devil stops being a devil: their quest ends at once (other quests go on) |
 | Bots arm too | Once per life a bot with no quest, three times the price in coins and a shack that sells it within 60 m may buy a weapon its role likes (fighters: spear, axe, longbow, crossbow; guardians: mostly the shield; builders: shield or crossbow). A disarmed bot walks to the nearest shack and buys what it can pay for. Shield bots raise it within 4 m of their target and walk into them |
-| Bots build and wreck | A bot with no quest and 600 Prestige builds a shack where it happens to be, when there are few of that kind for the crowd (one smithy and one bowyer per 14 players, a cobbler per 40) and none within 60 m. A devil bot goes for a shack within 60 m unless a victim is within 10 m |
+| Bots build and wreck | A bot with no quest and 600 coins builds a shack where it happens to be, when there are few of that kind for the crowd (one smithy and one bowyer per 14 players, a cobbler per 40) and none within 60 m. A devil bot goes for a shack within 60 m unless a victim is within 10 m |
 
 ### Boots
 
@@ -336,10 +336,10 @@ Bots play in runner boots.
 
 ### Pickpocketing
 
-Sneak up behind someone (within 1.9 m, in their 140° blind spot) who does not see you, and hold E for 2 s: you take 10% of their coins and
-10% of their Prestige, at least 10 and at most 50 of each. You may walk along with them, for which you need quiet boots: a walker is
+Sneak up behind someone (within 1.9 m, in their 140° blind spot) who does not see you, and hold E for 2 s: you take 10% of their coins,
+at least 10 and at most 50. You may walk along with them, for which you need quiet boots: a walker is
 faster than a sneaker. It breaks off when they turn around, spot you or get away, or when you let go. Only the victim has to be unaware;
-others may look on. Two seconds later the victim is told they were stolen from, but not by whom; until then their own coins and Prestige
+others may look on. Two seconds later the victim is told they were stolen from, but not by whom; until then their own coins
 still show the old numbers on their screen. The same player cannot be stolen from again for 60 s. Bots can be robbed but do not steal. In
 a heist, taking and robbing loot goes before it, and it goes before hiding loot. The
 numbers are the `STEAL_` constants in `src/sim/sim.ts`, and the start menu's Playtest list has a *Pickpocketing* situation to try it in.
@@ -363,7 +363,7 @@ menu has a bike ready, and an archer who hops on the back.
 
 | Rule | In the prototype |
 | --- | --- |
-| Coins | Every Prestige point earned also pays one coin. Prestige is the score; coins are what you spend |
+| Coins | One resource: coins are the score (name tags, leaderboard) and what you spend, so buying anything lowers your score. There is no separate Prestige |
 | Shops only for the dead | Four violet market stalls (more with big crowds) stand on the map, but only ghosts can see them, on the minimap and the Tab map too. Walk up to one and press E to open its inventory; E or Esc closes it, and so does walking away. The mouse is freed so you can click |
 | Only for looks | 28 items in five slots: hats, faces (glasses, masks, a mustache), necks, backs (capes, a backpack, wings) and feet. One item per slot is worn, everyone sees it, and nothing changes how you play. Buying an item puts it on; at a shop you can swap between what you own |
 | Prices grow exponentially | 25 coins for a ★ item, doubling with every ★ up to 1600 for ★★★★★★★ (`PRICE_BASE`, `PRICE_TIER_GROWTH`), and every item you own makes the next one 20% dearer (`PRICE_OWNED_GROWTH`, in `src/sim/cosmetics.ts`) |
@@ -378,7 +378,7 @@ rules: they only know flowers and totems they have seen or sensed (they cast the
 they act only through the same input a keyboard produces.
 
 Everyone plays for themselves, and a bot never waits around: it always heads for the closest way to earn
-Prestige, which is flowers it saw or saw someone pick, a pigeon shoot to start or join, or a devil or
+coins, which is flowers it saw or saw someone pick, a pigeon shoot to start or join, or a devil or
 angel totem. Each bot has a role
 that makes its favourite count as closer (`ROLE_PREFERENCE` in `src/sim/ai.ts`). A **fighter** walks a bit further
 for a devil totem, a **guardian** for an angel totem, and a **builder** for flowers, but none of them walks across

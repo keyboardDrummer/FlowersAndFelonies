@@ -8,7 +8,7 @@ import {
   ARROW_SPEED,
   BOW_DRAW,
   DEVIL_QUEST_SECONDS,
-  PRESTIGE_PER_DEVIL,
+  COINS_PER_DEVIL,
   Player,
   SWORD_RANGE,
   SWORD_WINDUP,
@@ -289,13 +289,13 @@ describe('the shield', () => {
     press(sim, b, { interact: true });
     expect(a.quest?.kind).toBe('angel');
     expect(b.quest?.kind).toBe('devil');
-    const before = a.prestige;
+    const before = a.coins;
     face(a, b, 1.2);
     a.readyAt = 0;
     press(sim, a, { use: true, hold: true, aim: 0 });
     for (let t = 0; t < BASH_DELAY + 0.05; t += DT) press(sim, a, { hold: true, aim: 0 });
     expect(b.item).toBeNull();
-    expect(a.prestige).toBe(before + PRESTIGE_PER_DEVIL);
+    expect(a.coins).toBe(before + COINS_PER_DEVIL);
     expect(a.quest?.count).toBe(1);
     // A good deed: the disarmer celebrates.
     expect(sim.events.find((e) => e.type === 'disarm')?.kind).toBe('good');
@@ -443,7 +443,7 @@ describe('bots and weapon shacks', () => {
     const human = populate(sim, ai, { humanName: 'Remy', humanSkills: build, bots: 10 });
     for (const p of sim.players) {
       p.coins = 400;
-      p.prestige = 1000; // enough to build the shacks first
+      p.coins = 1000; // enough to build the shacks first
     }
     const bot = sim.players.find((p) => !p.isHuman)!;
     bot.carried = bot.item = null;

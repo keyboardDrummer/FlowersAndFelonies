@@ -34,7 +34,7 @@ export const PLAYTESTS: Playtest[] = [
   {
     id: 'shacks',
     label: 'Building and wrecking shacks',
-    help: 'Plenty of Prestige and coins to build shacks with (Z), one of each kind built by someone else to shop at or wreck, and a devil totem close by.',
+    help: 'Plenty of coins to build shacks with (Z), one of each kind built by someone else to shop at or wreck, and a devil totem close by.',
   },
   {
     id: 'pickpocket',
@@ -104,8 +104,7 @@ function shackTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
   const rng = new Rng((Math.random() * 1e9) | 0);
   const at = sim.findTotemSpot();
   const me = sim.addPlayer({ name: opts.humanName, color: 0xffc83d, skills: opts.humanSkills, isHuman: true, pos: at, tag: opts.humanTag ?? undefined });
-  me.prestige = SHACK_COST * 10;
-  me.coins = 1000;
+  me.coins = SHACK_COST * 10;
   me.carried = me.item = 'axe';
   const b = botProfiles(1)[0];
   const other = sim.addPlayer({ name: b.name, color: b.color, skills: b.skills, pos: w.findLand(rng, at, 20, 30) });
@@ -140,7 +139,6 @@ function pickpocketTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
   const bots = sim.players.filter((p) => p !== me);
   for (const p of bots) {
     p.coins = Math.floor(rng.range(50, 600));
-    p.prestige = Math.floor(rng.range(50, 600));
   }
   let spot = w.findLand(rng, me.pos, 5, 9);
   for (let k = 0; k < 100 && w.obstaclesNear(spot, 1.5).length; k++) spot = w.findLand(rng, me.pos, 5, 12);

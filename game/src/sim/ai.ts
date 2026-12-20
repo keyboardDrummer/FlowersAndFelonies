@@ -118,7 +118,7 @@ const ARM_DETOUR = 60;
 const ARM_PATIENCE = 25;
 /** An unarmed bot goes for a dropped weapon at most this far away. */
 const DROP_SIGHT = 30;
-/** A bot builds a shack only with this many times its cost in Prestige, at most this often (seconds), and not this close to one of the same kind. */
+/** A bot builds a shack only with this many times its cost in coins, at most this often (seconds), and not this close to one of the same kind. */
 const BUILD_RESERVE = 1.5;
 const BUILD_EVERY = 60;
 const BUILD_SPREAD = 60;
@@ -145,7 +145,7 @@ const SHOP_PATIENCE = 20;
  * stamina, and they act only through the same PlayerInput a keyboard produces.
  */
 /**
- * What a bot likes best. It still goes for whatever earns Prestige closest by,
+ * What a bot likes best. It still goes for whatever earns coins closest by,
  * but its favourite counts as this much closer: a fighter walks a bit further
  * for a devil totem, yet skips one that is really far away.
  */
@@ -268,7 +268,7 @@ const HIDE_CALM_SECONDS = 6;
 const HIDE_FOUND = 3.5;
 const FLEE_SECONDS = 3;
 
-/** Where a bot is headed for Prestige. */
+/** Where a bot is headed for coins. */
 type Goal =
   /** Picking flowers, or looking for them. Clued: it had an idea where they are, so without one it thinks again. */
   | { kind: 'hunt'; clued: boolean }
@@ -350,7 +350,7 @@ export class BotBrain {
   private fill = 0;
   /** Where it last saw flowers, or someone picking them (forgotten when it gets old). */
   clue: { pos: Vec2; t: number } | null = null;
-  /** Where it is headed for Prestige. */
+  /** Where it is headed for coins. */
   goal: Goal | null = null;
   private goalTimer = 0;
   private retarget = true;
@@ -544,11 +544,11 @@ export class BotBrain {
     p.input = input;
   }
 
-  /** A bot with Prestige to spare and no quest (or a long angel's quest) builds a shack where it happens to be, if there are few of that kind and none near. */
+  /** A bot with coins to spare and no quest (or a long angel's quest) builds a shack where it happens to be, if there are few of that kind and none near. */
   private maybeBuild() {
     const sim = this.sim;
     const p = this.player;
-    if (sim.time < this.nextBuildAt || p.prestige < SHACK_COST * BUILD_RESERVE || p.duel || (p.quest && p.quest.kind !== 'angel') || p.ghost || p.item === 'catapult') return;
+    if (sim.time < this.nextBuildAt || p.coins < SHACK_COST * BUILD_RESERVE || p.duel || (p.quest && p.quest.kind !== 'angel') || p.ghost || p.item === 'catapult') return;
     const scarce = SHACKS.filter(({ id }) => sim.world.zone.botShacks.includes(id)).map(({ id }) => ({
       id,
       // How much of what the crowd needs is there already.
@@ -644,7 +644,7 @@ export class BotBrain {
   }
 
   /**
-   * The closest way to earn Prestige, with the bot's favourite counting as closer.
+   * The closest way to earn coins, with the bot's favourite counting as closer.
    * Each choice is a little whimsical, so bots do not all flock to the same place.
    */
   private chooseGoal(withTotems: boolean, withShoots = withTotems): Goal | null {

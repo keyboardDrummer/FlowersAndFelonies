@@ -101,10 +101,10 @@ export class ShackPanel {
       `<button data-bike="1" class="buy" ${me.coins < BIKE_PRICE ? 'disabled' : ''}>◉ ${BIKE_PRICE}</button></div>`;
     const builder =
       shack.owner === me.id
-        ? `You built this shack: others spent <b>◉ ${shack.sales}</b> here, which earned you <b>★ ${shackEarned(shack.sales)}</b> so far. What you buy here yourself earns nothing.`
+        ? `You built this shack: others spent <b>◉ ${shack.sales}</b> here, which earned you <b>◉ ${shackEarned(shack.sales)}</b> so far. What you buy here yourself earns nothing.`
         : shack.owner < 0
           ? 'Nobody built this shack, so nobody earns anything on what you buy. It goes once a player builds one like it.'
-        : `Built by <b>${escapeHtml(shack.ownerName)}</b>, who gets ${Math.round(SHACK_SHARE * 100)}% of every sale as Prestige.`;
+        : `Built by <b>${escapeHtml(shack.ownerName)}</b>, who gets ${Math.round(SHACK_SHARE * 100)}% of every sale.`;
     const html =
       `<div class="head"><h2 style="color:#${spec.color.toString(16).padStart(6, '0')}">${spec.name}</h2><div class="coins">◉ <b>${me.coins}</b> coins</div></div>` +
       `<p class="small">${builder}</p>` +
