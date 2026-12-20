@@ -1,14 +1,20 @@
 /**
- * Shacks: the buildings that sell weapons, boots and bikes. None stand on the map at the start:
+ * Shacks: the buildings that sell weapons, boots and bikes, and the market with clothes and songs. None stand on the map at the start:
  * a living player builds one, for a good deal of coins. From then on a share of every
  * sale goes to its builder. A shack takes a few hits before it comes down, and a
  * devil is richly paid for bringing one down.
+ *
+ * The lightning rod is built like a shack but sells nothing: it guards the buildings around it from one storm.
  */
 import { Vec2 } from './math';
 import { Weapon, weaponClass } from './weapons';
 
-/** What a shack sells: close-range weapons (and the shield), bows, or boots and bikes. Each is a different building. */
-export type ShackKind = 'melee' | 'ranged' | 'boots';
+/**
+ * What a shack sells: close-range weapons (and the shield), bows, boots and bikes, or (the market) clothes, accessories
+ * and songs, just for fun. Each is a different building. A lightning rod ('rod') sells nothing: it takes the storm's
+ * bolts for the buildings around it, for one storm.
+ */
+export type ShackKind = 'melee' | 'ranged' | 'boots' | 'fun' | 'rod';
 
 export interface ShackSpec {
   id: ShackKind;
@@ -21,13 +27,19 @@ export interface ShackSpec {
 }
 
 export const SHACKS: ShackSpec[] = [
+  { id: 'fun', name: 'Market', article: 'a market', blurb: 'Clothes and songs, for the living and ghosts.', color: 0xc77dff },
   { id: 'melee', name: 'Smithy', article: 'a smithy', blurb: 'Melee weapons and the shield.', color: 0xe0662a },
   { id: 'ranged', name: 'Bowyer', article: 'a bowyer', blurb: 'Bows and the crossbow.', color: 0x1f8a4c },
   { id: 'boots', name: 'Cobbler', article: 'a cobbler', blurb: 'Boots and bikes.', color: 0x12a5a8 },
+  { id: 'rod', name: 'Lightning rod', article: 'a lightning rod', blurb: 'Takes the bolts for the buildings around it, for one storm.', color: 0xe8c23a },
 ];
+/** Whether ghosts see and use this kind of shack too. Only the market: the others are for the living. */
+export const seenByGhosts = (kind: ShackKind) => kind === 'fun';
 const BY_ID = new Map(SHACKS.map((s) => [s.id, s]));
 export const shackSpec = (kind: ShackKind): ShackSpec => BY_ID.get(kind)!;
 export const isShackKind = (x: unknown): x is ShackKind => typeof x === 'string' && BY_ID.has(x as ShackKind);
+/** Whether a building sells something (all but the lightning rod do). */
+export const isShop = (kind: ShackKind) => kind !== 'rod';
 /** Which shack sells a weapon. */
 export const shackFor = (w: Weapon): ShackKind => (weaponClass(w) === 'bow' ? 'ranged' : 'melee');
 
@@ -44,6 +56,8 @@ export interface Shack {
   ownerName: string;
   /** Coins others have spent here: the builder has been paid their share of it, in whole points (see shackEarned). */
   sales: number;
+  /** A lightning rod only: a storm has come by. It is gone once no storm reaches it any more. */
+  spent?: boolean;
 }
 
 /** A building order: which shack, and which way its front faces. */
@@ -54,6 +68,20 @@ export interface BuildOrder {
 
 /** Coins it takes to build a shack. An average player earns about this in three minutes. */
 export const SHACK_COST = 400;
+/** A lightning rod costs as much as one and a half shacks. */
+export const ROD_COST = Math.round(SHACK_COST * 1.5);
+/** Coins it takes to build this kind. */
+export const shackCost = (kind: ShackKind) => (kind === 'rod' ? ROD_COST : SHACK_COST);
+/**
+ * A lightning rod guards the buildings whose middle is this close to it (meters): a cluster of shops around it, which keep
+ * SHACK_GAP apart. Shops spread over the map are each a rod of their own away.
+ */
+export const ROD_REACH = 12;
+/** A lightning rod keeps this far from any other building: it may stand right between the shops it guards. */
+export const ROD_GAP = 3.5;
+/** A lightning rod is a pole on a small footing: solid this far around its middle. */
+export const ROD_RADIUS = 0.45;
+export const ROD_HEIGHT = 5;
 /** The builder's share of what others spend at their shack, in coins. It adds up over sales, and is paid in whole coins. */
 export const SHACK_SHARE = 0.1;
 /** Coins a shack has paid its builder after this many coins of sales. (The bit extra is for rounding errors.) */
@@ -70,6 +98,8 @@ export const SHACK_HEIGHT = 2.6;
 /** A shack is built this far in front of you, on clear ground this wide around its middle. */
 export const BUILD_DIST = 2.8;
 export const BUILD_CLEAR = 1.3;
+/** How far around its middle a building is solid. */
+export const shackRadius = (kind: ShackKind) => (kind === 'rod' ? ROD_RADIUS : SHACK_RADIUS);
 /** Shacks keep this far apart, and this far from totems, posts and game markers. */
 export const SHACK_GAP = 8;
 /** The most the ground may differ in height under a shack. */

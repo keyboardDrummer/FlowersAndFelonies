@@ -101,7 +101,7 @@ const renderRoster = () => {
     ? 'Just you in the landscape.'
     : n <= AI_PLAYERS.length
       ? 'Everyone plays for themselves. ' + AI_PLAYERS.slice(0, n).map((r) => `<b>${r.name}</b>: ${r.blurb}`).join('; ') + '.'
-      : `Everyone plays for themselves: ${n} AI builders, fighters and guardians. Big crowds get more shops, and revival totems with more charges.`;
+      : `Everyone plays for themselves: ${n} AI builders, fighters and guardians. Big crowds get revival totems with more charges.`;
 };
 $('bots').addEventListener('change', renderRoster);
 $('mode-row').addEventListener('change', (e) => {
@@ -434,6 +434,7 @@ function run(
         : e.type === 'end' ? (close(e.at, 40) || mine ? 'end' : null)
         : e.type === 'pick' ? (byMe ? 'pick' : null)
         : e.type === 'mushroom' ? (byMe ? 'loot' : null)
+        : e.type === 'glass' ? (byMe ? 'loot' : null)
         : e.type === 'loot' ? (byMe ? 'loot' : null)
         : e.type === 'stash' ? (byMe ? 'stash' : null)
         : e.type === 'rob' ? (e.involves[1] === me.id ? 'alarm' : byMe || close(e.at, 15) ? 'loot' : null)
@@ -521,7 +522,7 @@ function run(
     if (me.ghost) input.placing = null;
     const placing = (hud.placing = input.placing);
     if (placing) {
-      placing.problem = sim.buildProblem(me, view.cameraYaw);
+      placing.problem = sim.buildProblem(me, view.cameraYaw, placing.kind);
       view.previewShack({ kind: placing.kind, pos: sim.buildSpot(me, view.cameraYaw), turn: input.placingTurn(), ok: !placing.problem });
     } else view.previewShack(null);
     view.update(dt, now / 1000);

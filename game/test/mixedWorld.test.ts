@@ -64,10 +64,10 @@ describe('the mixed world', () => {
     expect(revive[1]).toBeGreaterThan(revive[2]);
     // The one storm is the start zone's.
     expect(perStrip(sim.world, sim.storms.map((s) => s.from))).toEqual([1, 0, 0, 0]);
-    // Neutral shacks: a cobbler in the start; a smithy, bowyer and cobbler in each other strip.
+    // Neutral shacks: in each strip those of its zone (in the start no weapon shacks).
     const shacks = (k: number) => sim.shacks.filter((s) => sim.world.stripAt(s.pos) === k).map((s) => s.kind).sort();
-    expect(shacks(0)).toEqual(['boots']);
-    for (const k of [1, 2, 3]) expect(shacks(k)).toEqual(['boots', 'melee', 'ranged']);
+    strips.forEach((z, k) => expect(shacks(k)).toEqual([...z.neutralShacks].sort()));
+    expect(shacks(0)).not.toContain('melee');
   }, 60000);
 
   it('keeps games in their strip when they move on', () => {

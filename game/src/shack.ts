@@ -11,8 +11,19 @@ const BOOT_PICS: Record<Boot, string> = { runner: '🥾', sprint: '👟', skates
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
+/** Whether E means something else for this player here than opening a shack or market (open: one is open now). */
+export function eBusyHere(sim: Sim, me: Player, open: boolean) {
+  return !!sim.usableTotem(me) || !!sim.rangeMarker(me) || !!sim.servable(me) || !!me.steal || sim.canSteal(me) || (!open && !!sim.grabbable(me));
+}
+
+/** The shack a player stands at, unless it is a market (the ShopPanel's). */
+const weaponShackAt = (sim: Sim, p: Player) => {
+  const s = sim.shackAt(p);
+  return s && s.kind !== 'fun' ? s : undefined;
+};
+
 /**
- * What a shack sells. A living player at a shack presses E to open it, and E or
+ * What a shack sells (but a market: see ShopPanel). A living player at a shack presses E to open it, and E or
  * Esc to close it. It also closes when they walk away (or die).
  */
 export class ShackPanel {
@@ -39,15 +50,8 @@ export class ShackPanel {
       if (e.repeat || e.target instanceof HTMLInputElement) return;
       if (e.code === 'Escape') this.setOpen(false);
       // E at a shack; but at a totem, a marker, a ball post or someone's pockets E does that instead.
-      if (e.code === 'KeyE' && this.sim.shackAt(this.me) && !this.busyHere()) this.setOpen(!this.open);
+      if (e.code === 'KeyE' && weaponShackAt(this.sim, this.me) && !eBusyHere(this.sim, this.me, this.open)) this.setOpen(!this.open);
     });
-  }
-
-  /** Whether E means something else here. */
-  private busyHere() {
-    const sim = this.sim;
-    const me = this.me;
-    return !!sim.usableTotem(me) || !!sim.rangeMarker(me) || !!sim.servable(me) || !!me.steal || sim.canSteal(me) || (!this.open && !!sim.grabbable(me));
   }
 
   get isOpen() {
@@ -64,13 +68,13 @@ export class ShackPanel {
   }
 
   update() {
-    if (!this.sim.shackAt(this.me)) this.setOpen(false);
+    if (!weaponShackAt(this.sim, this.me)) this.setOpen(false);
     if (this.open) this.render();
   }
 
   private render(force = false) {
     const me = this.me;
-    const shack = this.sim.shackAt(me);
+    const shack = weaponShackAt(this.sim, me);
     if (!shack) return;
     const spec = shackSpec(shack.kind);
     const thumbs = shackThumbnails();

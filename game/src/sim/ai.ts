@@ -35,8 +35,6 @@ import {
   SWORD_RANGE,
   Sim,
   TOTEM_RANGE,
-  SHOP_RANGE,
-  Shop,
   Totem,
   TotemKind,
   TotemMemory,
@@ -50,10 +48,10 @@ import { NavGrid } from './nav';
 import { SENSE_COST, SeekKind, WALK_SPEED, seekCost, senseMax, sprintSpeed } from './skills';
 import { COSMETICS } from './cosmetics';
 import { GRAB_RANGE, WEAPONS, Weapon, shotStats, weaponClass, weaponSpec } from './weapons';
-import { SHACKS, SHACK_COST, SHACK_RADIUS, SHACK_RANGE, Shack, ShackKind, shackFor } from './shacks';
+import { SHACKS, SHACK_COST, SHACK_RANGE, Shack, ShackKind, shackFor, shackRadius } from './shacks';
 import type { RitualKind } from './sim';
 import type { Mushroom } from './mushrooms';
-import { STRIKE_RADIUS, STRIKE_WARNING } from './storm';
+import { STORM_RADIUS, STRIKE_RADIUS, STRIKE_WARNING, stormPos } from './storm';
 
 /** How keen each role is to call for a duel when it picks something new to do. */
 const DUEL_WISH: Record<Role, number> = { fighter: 0.1, guardian: 0.04, builder: 0.02 };
@@ -124,8 +122,11 @@ const DROP_SIGHT = 30;
 const BUILD_RESERVE = 1.5;
 const BUILD_EVERY = 60;
 const BUILD_SPREAD = 60;
-/** Bots build until there is one shack of a kind for this many players. (They wear runner boots, but build a cobbler for others.) */
-const PLAYERS_PER_SHACK: Record<ShackKind, number> = { melee: 14, ranged: 14, boots: 40 };
+/**
+ * Bots build until there is one shack of a kind for this many players. (They wear runner boots, but build a cobbler for others.)
+ * Markets only where the zone lets bots build them (see Zone.botShacks). They build no lightning rods.
+ */
+const PLAYERS_PER_SHACK: Record<ShackKind, number> = { melee: 14, ranged: 14, boots: 40, fun: 40, rod: Infinity };
 /** A devil goes for a shack this close, unless someone to kill is at least this close. */
 const WRECK_RANGE = 60;
 const WRECK_IGNORE = 10;
@@ -272,6 +273,8 @@ const FLEE_SECONDS = 3;
 /** How long bots take to see a lightning mark under them and run (seconds): some are too slow, now and then. */
 const STRIKE_REACTION_MIN = 0.15;
 const STRIKE_REACTION_MAX = 0.6;
+/** A bot in sprint boots goes for lightning glass this close. */
+const GLASS_SEEK = 15;
 
 /** Where a bot is headed for coins. */
 type Goal =
@@ -373,7 +376,7 @@ export class BotBrain {
   onRevived: (trips: number) => void = () => {};
   /** Whether this ghost has been shopping already (or decided not to), until it is alive again. */
   private shopped = false;
-  private shopTarget: { shop: Shop; item: string; until: number } | null = null;
+  private shopTarget: { shop: Shack; item: string; until: number } | null = null;
   /** Whether it wants a weapon from a shack: one roll per life and per weapon carried. */
   private armRoll: { key: string; wants: boolean } | null = null;
   /** A weapon on the ground it goes to pick up, and those it gave up on. */
@@ -481,7 +484,7 @@ export class BotBrain {
     }
     this.goalTimer -= dt;
     // A bolt is about to land here: get away first, whatever else it was doing.
-    if (this.dodgeLightning(input)) {
+    if (this.dodgeLightning(input) || this.stormHabit(input)) {
       p.input = input;
       return;
     }
@@ -571,6 +574,37 @@ export class BotBrain {
     return true;
   }
 
+  /**
+   * Under a storm: in sprint boots it goes for the lightning glass close by (not where a bolt is marked); in any other
+   * boots it slides on the wet ground and cannot dodge, so it walks out from under the cloud. Returns whether it does.
+   */
+  private stormHabit(input: PlayerInput): boolean {
+    const p = this.player;
+    const sim = this.sim;
+    if (p.ghost || p.ride) return false;
+    if (p.boots === 'sprint') {
+      let best: Vec2 | null = null;
+      let bestD = GLASS_SEEK;
+      for (const g of sim.glass) {
+        const d = dist(p.pos, g.pos);
+        if (d < bestD && !sim.strikeNear(g.pos, STRIKE_RADIUS + 1)) {
+          best = g.pos;
+          bestD = d;
+        }
+      }
+      if (!best) return false;
+      this.steer(input, best, false);
+      return true;
+    }
+    const storm = sim.stormOver(p.pos);
+    if (!storm) return false;
+    const c = stormPos(storm, sim.time);
+    const away = sub(p.pos, c);
+    const dir = len(away) > 0.1 ? norm(away) : fromHeading(p.facing);
+    this.steer(input, add(c, scale(dir, STORM_RADIUS + 4)), false);
+    return true;
+  }
+
   /** A bot with coins to spare and no quest (or a long angel's quest) builds a shack where it happens to be, if there are few of that kind and none near. */
   private maybeBuild() {
     const sim = this.sim;
@@ -589,7 +623,7 @@ export class BotBrain {
     }))
       .filter((k) => k.share < 1 && !k.near)
       .sort((a, b) => a.share - b.share)[0];
-    if (!scarce || sim.inArena(p.pos) || sim.buildProblem(p)) return;
+    if (!scarce || sim.inArena(p.pos) || sim.buildProblem(p, p.facing, scarce.id)) return;
     this.buildWanted = scarce.id;
     this.nextBuildAt = sim.time + BUILD_EVERY;
   }
@@ -1288,7 +1322,7 @@ export class BotBrain {
     if (this.shopped) return false;
     if (!this.shopTarget) {
       this.shopped = true; // decide once per death
-      const shop = sim.shops.reduce<Shop | undefined>((a, s) => (!a || dist(p.pos, s.pos) < dist(p.pos, a.pos) ? s : a), undefined);
+      const shop = sim.shacks.filter((s) => s.kind === 'fun').reduce<Shack | undefined>((a, s) => (!a || dist(p.pos, s.pos) < dist(p.pos, a.pos) ? s : a), undefined);
       if (!shop) return false;
       const revive = [...this.totems.known.values()].filter((t) => t.kind === 'revive');
       const toTotem = (from: Vec2) => Math.min(Infinity, ...revive.map((t) => dist(from, t.pos)));
@@ -1301,12 +1335,13 @@ export class BotBrain {
       this.shopped = false;
     }
     const { shop, item } = this.shopTarget;
-    if (p.owned.includes(item) || sim.priceFor(p, item) > p.coins || sim.time > this.shopTarget.until) {
+    // (The market may have come down on the way.)
+    if (p.owned.includes(item) || sim.priceFor(p, item) > p.coins || sim.time > this.shopTarget.until || !sim.shacks.includes(shop)) {
       this.shopTarget = null;
       this.shopped = true;
       return false;
     }
-    if (dist(p.pos, shop.pos) > SHOP_RANGE - 0.8) this.moveTo(input, shop.pos, false);
+    if (dist(p.pos, shop.pos) > SHACK_RANGE - 0.8) this.moveTo(input, shop.pos, false);
     else input.buy = item;
     return true;
   }
@@ -1749,7 +1784,7 @@ export class BotBrain {
   private wreck(input: PlayerInput, s: Shack) {
     const p = this.player;
     const d = dist(p.pos, s.pos);
-    const reach = weaponClass(p.item) === 'bow' ? 12 : SHACK_RADIUS + (weaponSpec(p.item)?.strike?.range ?? SWORD_RANGE) - 0.4;
+    const reach = weaponClass(p.item) === 'bow' ? 12 : shackRadius(s.kind) + (weaponSpec(p.item)?.strike?.range ?? SWORD_RANGE) - 0.4;
     if (d > reach || !this.nav.clearLine(p.pos, s.pos)) {
       this.moveTo(input, s.pos, d > reach + 4 && p.stamina > 1);
       return;
@@ -2487,7 +2522,7 @@ export class BotBrain {
       ...this.sim.world.obstaclesNear(p.pos, 4).map((o) => ({ pos: o.pos, r: o.radius })),
       ...[...this.sim.ranges, ...this.sim.fields, ...this.sim.heists].filter((h) => dist(h.arena.center, p.pos) < 6).map((h) => ({ pos: h.arena.center, r: 0.6 })),
       ...this.sim.totems.filter((t) => dist(t.pos, p.pos) < 6 && !(this.goal?.kind === 'totem' && this.goal.totem === t)).map((t) => ({ pos: t.pos, r: 0.55 })),
-      ...this.sim.shacks.filter((s) => dist(s.pos, p.pos) < 6 && s !== this.armTarget?.shack).map((s) => ({ pos: s.pos, r: SHACK_RADIUS })),
+      ...this.sim.shacks.filter((s) => dist(s.pos, p.pos) < 6 && s !== this.armTarget?.shack).map((s) => ({ pos: s.pos, r: shackRadius(s.kind) })),
     ];
     for (const o of obstacles) {
       const rel = sub(o.pos, p.pos);

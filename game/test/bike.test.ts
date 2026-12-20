@@ -32,7 +32,7 @@ const OPEN = (() => {
 })();
 
 const newSim = () =>
-  new Sim(world, 5, { blooms: 0, shootSpots: 0, totems: { devil: 0, angel: 0, revive: 1, survival: 0, judge: 0 }, shops: 0 });
+  new Sim(world, 5, { blooms: 0, shootSpots: 0, totems: { devil: 0, angel: 0, revive: 1, survival: 0, judge: 0 } });
 const join = (sim: Sim, name: string, at = OPEN): Player => sim.addPlayer({ name, color: 0, skills: build, pos: { ...at } });
 /** Steps the game with these inputs held; one-shot inputs are cleared by the sim after the first step. */
 function run(sim: Sim, seconds: number, inputs: [Player, Partial<PlayerInput>][] = []) {

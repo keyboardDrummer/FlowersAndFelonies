@@ -16,7 +16,6 @@ import {
   Player,
   PlayerInput,
   ShootSpot,
-  Shop,
   Sim,
   SimCounters,
   SimEvent,
@@ -35,7 +34,7 @@ import { Boot, isBoot } from './sim/boots';
 import type { Mushroom } from './sim/mushrooms';
 import { Bike } from './sim/bike';
 import { BuildOrder, Shack, isShackKind } from './sim/shacks';
-import { Storm } from './sim/storm';
+import { Glass, Storm } from './sim/storm';
 import { WorldId, Zone } from './sim/zones';
 import { Frame, Reassembler, frameBytes, frames } from './wire';
 import { MAX_FRIENDS, isTag } from './friends';
@@ -174,12 +173,12 @@ export interface Snapshot {
   heists?: HeistSpot[];
   pigeons: Pigeon[];
   totems: Totem[];
-  shops: Shop[];
   shacks?: Shack[];
   dropped?: DroppedWeapon[];
   arrows: Arrow[];
   bikes?: Bike[];
   storms?: Storm[];
+  glass?: Glass[];
   players: PlayerState[];
   flowers: Flower[];
   mushrooms?: Mushroom[];
@@ -665,12 +664,12 @@ export function makeSnapshot(sim: Sim): Snapshot {
     heists: sim.heists,
     pigeons: sim.pigeons,
     totems: sim.totems,
-    shops: sim.shops,
     shacks: sim.shacks,
     dropped: sim.dropped,
     arrows: sim.arrows,
     bikes: sim.bikes,
     storms: sim.storms,
+    glass: sim.glass,
     players: sim.players.map(({ input: _input, ...rest }) => rest),
     flowers: sim.flowers,
     mushrooms: sim.mushrooms,
@@ -859,11 +858,11 @@ export class Guest {
     sim.heists.splice(0, sim.heists.length, ...(s.heists ?? []));
     sim.pigeons.splice(0, sim.pigeons.length, ...(s.pigeons ?? []));
     sim.totems.splice(0, sim.totems.length, ...s.totems);
-    sim.shops.splice(0, sim.shops.length, ...(s.shops ?? []));
     sim.shacks.splice(0, sim.shacks.length, ...(s.shacks ?? []));
     sim.dropped.splice(0, sim.dropped.length, ...(s.dropped ?? []));
     sim.bikes.splice(0, sim.bikes.length, ...(s.bikes ?? []).map((b) => ({ ...b })));
     sim.storms.splice(0, sim.storms.length, ...(s.storms ?? []).map((x) => ({ ...x })));
+    sim.glass.splice(0, sim.glass.length, ...(s.glass ?? []));
     // Copies: arrows fly on between snapshots here, which must not change the received state.
     sim.arrows.splice(0, sim.arrows.length, ...s.arrows.map((a) => ({ ...a })));
     sim.flowers.splice(0, sim.flowers.length, ...s.flowers);

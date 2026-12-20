@@ -6,7 +6,7 @@ import { BIKE_OFF_SECONDS, BIKE_ON_SECONDS, BIKE_PRICE, BIKE_SECONDS, BIKE_TOP }
 import { QUIET_COST, QUIET_REGEN, RUNNER_REGEN, SKATE_RAMP, SKATE_START, SKATE_TOP, WINDED_SPEED, bootSpec } from './sim/boots';
 import { PRICE_BASE, PRICE_OWNED_GROWTH, PRICE_TIER_GROWTH } from './sim/cosmetics';
 import { BASH_DELAY, BLOCK_COOLDOWN, BLOCK_TIME, DROPPED_SECONDS, SHIELD_SPEED, WEAPONS, WEAPON_SURVIVAL } from './sim/weapons';
-import { COINS_PER_SHACK, SHACKS, SHACK_COST, SHACK_HP, SHACK_SHARE, shackFor } from './sim/shacks';
+import { COINS_PER_SHACK, ROD_COST, ROD_GAP, ROD_REACH, SHACKS, SHACK_COST, SHACK_GAP, SHACK_HP, SHACK_SHARE, shackFor } from './sim/shacks';
 import {
   ABANDON_SECONDS,
   BALL_DISPENSE_DELAY,
@@ -96,7 +96,7 @@ import { releaseNotesHtml } from './version';
 import { GameType, MIXED, ZONES } from './sim/zones';
 import { COINS_PER_MUSHROOM, MUSHROOM_DELAY, MUSHROOM_SECONDS, mushroomSightRange } from './sim/mushrooms';
 import { BLIND_SPOT_ANGLE } from './sim/constants';
-import { STRIKE_RADIUS, STRIKE_WARNING } from './sim/storm';
+import { COINS_PER_GLASS, DRY_GRIP, GLASS_SECONDS, STRIKE_RADIUS, STRIKE_WARNING, WET_GRIP } from './sim/storm';
 
 const r1 = (n: number) => (Math.round(n * 10) / 10).toString();
 const r2 = (n: number) => (Math.round(n * 100) / 100).toString();
@@ -232,8 +232,8 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>${dot('shoot')}Pigeon shoot: blue when free, ${dot('shooting')}orange while it runs</li>
         <li>${dot('heist')}Heist: teal when free, ${dot('heisting')}gold while it runs. A white box is your own stash</li>
         <li>${dot('keepup')}Keep-up field: violet post with a ball on top</li>
-        <li>${dot('devil')}Devil totem ${dot('angel')}Angel totem ${dot('survival')}Survival totem ${dot('revive')}Revival totem (ghosts only) ${dot('judge')}Judge totem (ghosts only) ${dot('shop')}Shop (ghosts only) </li>
-        <li>Shacks, as little houses (the living only): ${dot('smithy')}smithy ${dot('bowyer')}bowyer ${dot('cobbler')}cobbler; a white rim means you built it</li>
+        <li>${dot('devil')}Devil totem ${dot('angel')}Angel totem ${dot('survival')}Survival totem ${dot('revive')}Revival totem (ghosts only) ${dot('judge')}Judge totem (ghosts only)</li>
+        <li>Shacks, as little houses: ${dot('smithy')}smithy ${dot('bowyer')}bowyer ${dot('cobbler')}cobbler (the living only) ${dot('shop')}market (with a gold coin; ghosts see it too); a white rim means you built it</li>
         <li>An orange ring: a survivor (your own group always, others while they light up)</li>
       </ul>`,
   },
@@ -265,10 +265,14 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
       <ul>
         <li><b>Coming back</b>: a revival totem is about ${ZONES.map((z) => `${z.reviveDistance} m (${z.name})`).join(', ')} away.</li>
         <li><b>Shacks</b>: as long as no player has a shack of some kind, a neutral one stands somewhere. It goes once a player builds one.
-        (In the start zone that is only a cobbler: weapons there come from shacks that players build.)</li>
-        <li><b>The storm</b>: a dark cloud drifts over the start zone, slower than you walk. Every few seconds a glowing
-        circle marks where its next bolt lands, often on someone or a shack under it. ${r1(STRIKE_WARNING)} s later the bolt
-        kills whoever is still within ${r1(STRIKE_RADIUS)} m of the mark (not ghosts), and burns down a shack in one go. Step out of the circle, or out from under the cloud.</li>
+        (In the start zone that is only a cobbler and a market: weapons there come from shacks that players build.)</li>
+        <li><b>The storm</b>: a gray cloud drifts over the start zone, slower than you walk. Every few seconds a glowing
+        circle marks where its next bolt lands, often on someone or a shack under it: aimed at someone, it lands where they would be if they kept going.
+        ${r1(STRIKE_WARNING)} s later the bolt kills whoever is still within ${r1(STRIKE_RADIUS)} m of the mark (not ghosts), and burns down a shack in one go.
+        Under the cloud the ground is wet: you slide, and speed up, stop and turn ${r1(DRY_GRIP / WET_GRIP)} times slower than on dry ground.
+        Only <b>sprint boots</b> keep their grip, so only they let you dart out of a circle in time. Each bolt leaves a piece of
+        <b>lightning glass</b> where it lands: walk over it for ◉ ${COINS_PER_GLASS}, before it crumbles ${r1(GLASS_SECONDS)} s later.
+        A <b>lightning rod</b> saves the shacks around it from one storm (see <i>Shacks</i>).</li>
         <li><b>The land</b>: open and gentle at the start; steep, densely wooded and with few bridges in the warzone.</li>
       </ul>`,
   },
@@ -284,7 +288,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <tr><td><kbd>C</kbd></td><td>Sneak: move slower and stay hidden. Press again, or sprint, to stop.</td></tr>
         <tr><td><kbd>Space</kbd></td><td>Jump, about ${r1(JUMP_HEIGHT)} m high. Costs a little stamina. The only way to touch a keep-up ball.</td></tr>
         <tr><td><kbd>E</kbd> (hold)</td><td>Interact: start a game at its totem or post, pick a flower, take, hide or rob loot in a heist, borrow a catapult, get a keep-up ball, pick a pocket while sneaking,
-        take a totem's quest, come back to life at a revival totem (or for revenge at a judge totem), open a shack, or open a shop as a ghost.</td></tr>
+        take a totem's quest, come back to life at a revival totem (or for revenge at a judge totem), or open a shack (a market also as a ghost).</td></tr>
         <tr><td><kbd>X</kbd></td><td>Get on the bike next to you (or on its back, if someone drives it), or off the one you are on.</td></tr>
         <tr><td><kbd>F</kbd> or left click</td><td>Use what you hold, toward where you look: swing a blade, shoot a bow, raise the shield (hold to keep it up), or sling a stone.
         A click only does this while the mouse is locked.</td></tr>
@@ -293,13 +297,13 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <tr><td><kbd>G</kbd> (or <kbd>T</kbd>, then <kbd>4</kbd>)</td><td>Sense your friends: are they in this game, and which way.</td></tr>
         <tr><td><kbd>B</kbd>, then a number</td><td>Rituals: call for a duel with anyone or with a friend, stop looking for one,
         during a duel sense where your opponent is, or find the nearest devil or the way to a flower. Keep still while it lasts.</td></tr>
-        <tr><td><kbd>Z</kbd>, then <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></td><td>Build a shack: a smithy, a bowyer or a cobbler. Then <kbd>F</kbd> or click places it,
+        <tr><td><kbd>Z</kbd>, then <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>4</kbd></td><td>Build a shack: a market, a smithy, a bowyer or a cobbler. Then <kbd>F</kbd> or click places it,
         the mouse wheel or <kbd>Z</kbd> turns it (<kbd>Shift</kbd>+<kbd>Z</kbd>: the other way), and <kbd>X</kbd> cancels.</td></tr>
         <tr><td><kbd>Tab</kbd> (hold)</td><td>The whole map.</td></tr>
         <tr><td><kbd>X</kbd></td><td>Close a game's result card.</td></tr>
-        <tr><td><kbd>Esc</kbd></td><td>Close a menu, the shop or this manual.</td></tr>
+        <tr><td><kbd>Esc</kbd></td><td>Close a menu, a shack or market, or this manual.</td></tr>
         <tr><td><kbd>M</kbd></td><td>Music on or off.</td></tr>
-        <tr><td><kbd>N</kbd></td><td>Radio: the next song you own (<kbd>Shift</kbd>+<kbd>N</kbd>: the one before). Buy more in the shops.</td></tr>
+        <tr><td><kbd>N</kbd></td><td>Radio: the next song you own (<kbd>Shift</kbd>+<kbd>N</kbd>: the one before). Buy more at a market.</td></tr>
         <tr><td><kbd>H</kbd></td><td>Open or close this manual.</td></tr>
         <tr><td><kbd>P</kbd></td><td>Pause, only when you play alone: a shared game cannot be paused.</td></tr>
       </table>`,
@@ -351,7 +355,8 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li><b>Runner boots</b>, what everyone wears: stamina comes back at ${r1(RUNNER_REGEN)} s per second, but <b>only while you stand still</b>.</li>
         <li><b>Sprint boots</b> (◉ ${bootSpec('sprint')!.price}): stamina comes back while you move too, but until the bar is full you are
         <b>slowed</b> to ${pct(WINDED_SPEED)} of walking speed (the bar turns orange). The slowness pays the sprint back exactly: a sprint gets you
-        somewhere sooner, never further than walking would. Everyone can see it: red cheeks and sweat mean someone is (nearly) spent.</li>
+        somewhere sooner, never further than walking would. Everyone can see it: red cheeks and sweat mean someone is (nearly) spent.
+        They are the only boots that grip on the wet ground under the storm, where you dart out of a lightning circle and pick up its glass.</li>
         <li><b>Skates</b> (◉ ${bootSpec('skates')!.price}): no sprinting, and you start at ${pct(SKATE_START)} of walking speed. Keep going in a straight line and you pick up speed, up to
         ${r1(WALK_SPEED * SKATE_TOP)} m/s after ${r1(SKATE_RAMP)} s. Turning costs it: a right angle, and you are back to slower than walking.
         Stamina comes back as with runner boots. Going fast on skates tramples flowers and scares pigeons, just like sprinting.</li>
@@ -575,16 +580,19 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
     id: 'shacks',
     title: 'Shacks',
     html: () => `
-      <p>Shacks sell weapons and boots for coins. <b>Players build them</b>; only in the warzone a few stand from the beginning. Only the living can
-      see them, on the map too. Walk up to one and press <kbd>E</kbd> to see what it sells; <kbd>E</kbd> or <kbd>Esc</kbd> closes it.</p>
+      <p>Shacks sell weapons, boots, clothes and songs for coins. <b>Players build them</b>. As long as no player has built one of some kind, a neutral one stands somewhere (see <i>Zones</i>).
+      Only the living can see them, on the map too, except the market, which ghosts see and use as well. Walk up to one and press <kbd>E</kbd> to see what it sells; <kbd>E</kbd> or <kbd>Esc</kbd> closes it.</p>
       <ul>
+        <li>${dot('shop')}<b>Market</b> (a stall under a violet striped awning, with a gold coin): clothes and songs, for the living and for ghosts (see <i>Market</i>).</li>
         <li>${dot('smithy')}<b>Smithy</b> (an orange gable roof and a chimney): melee weapons and the shield.</li>
         <li>${dot('bowyer')}<b>Bowyer</b> (an open stand with a pointed green roof and a target): bows and the crossbow.</li>
         <li>${dot('cobbler')}<b>Cobbler</b> (a round hut with a teal roof and a big boot): boots.</li>
+        <li>${dot('rod')}<b>Lightning rod</b> (a tall iron pole with a brass point and a yellow bolt): sells nothing, but guards the buildings around it from the storm.</li>
       </ul>
       <h4>Building one</h4>
       <ul>
-        <li>Press <kbd>Z</kbd> and choose. It costs <b>${SHACK_COST} coins</b>.</li>
+        <li>Press <kbd>Z</kbd> and choose. A shack costs <b>${SHACK_COST} coins</b>, a lightning rod <b>${ROD_COST}</b>.</li>
+        <li>Shacks keep ${SHACK_GAP} m apart. A lightning rod needs only ${r1(ROD_GAP)} m from any building, so it fits between the shacks it guards.</li>
         <li>A see-through shack shows where it will stand: green when it can, red when it cannot. Turn it with the mouse wheel or
         <kbd>Z</kbd>, then place it with <kbd>F</kbd> or a click. The arrow points out of its front.</li>
         <li>You get <b>${pct(SHACK_SHARE)}</b> of every sale to someone else, wherever you are, also as a ghost. It adds up: every ${Math.round(1 / SHACK_SHARE)} coins spent there pay you one.</li>
@@ -597,6 +605,15 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>You cannot harm your own. Its builder is told when someone damages it.</li>
         <li><b>Lightning</b> from the start zone's storm burns a shack down with one bolt, whoever built it.</li>
       </ul>
+      <h4>Lightning rods</h4>
+      <ul>
+        <li>A lightning rod guards every building within <b>${ROD_REACH} m</b> of it. A bolt that would hit one of them lands on the rod instead,
+        and kills whoever stands by it. Lightning does the rod no harm.</li>
+        <li>It is good for <b>one storm</b>: once the storm comes within reach, the rod crackles at its point, and when the storm has moved on, the rod is gone.
+        The next time, the shacks are on their own again unless someone builds a new one.</li>
+        <li>So it pays to build shacks of different kinds close together: one rod guards them all. Building one costs as much as one and a half shacks.</li>
+        <li>Blades and arrows bring it down like a shack (${SHACK_HP} hits), and it pays a devil the same.</li>
+      </ul>
       <h4>Buying</h4>
       <ul>
         <li>You carry <b>one thing at a time</b>: what you buy takes the place of what you carry.</li>
@@ -605,7 +622,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         can pick it up with <kbd>E</kbd>, leaving what they carried in its place. It is gone after ${DROPPED_SECONDS} s.</li>
         <li><b>Boots</b> are worn next to your weapon (see <i>Running</i>). Bought boots are also lost when you die.</li>
       </ul>
-      ${SHACKS.filter((k) => k.id !== 'boots')
+      ${SHACKS.filter((k) => k.id === 'melee' || k.id === 'ranged')
         .map((k) => `<h4>${k.name}</h4><table>${WEAPONS.filter((w) => shackFor(w.id) === k.id).map((w) => `<tr><td><b>${w.name}</b> · ◉ ${w.price}</td><td>${w.blurb}</td></tr>`).join('')}</table>`)
         .join('')}
       <h4>The bike</h4>
@@ -633,16 +650,18 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
   },
   {
     id: 'shops',
-    title: 'Shops',
+    title: 'Market',
     html: () => `
       <p>Coins are your score and also what you spend: everything you buy lowers your score.</p>
       <ul>
-        <li>Shops are violet market stalls that <b>only ghosts</b> can see, on the map too. Dying is when you go shopping.</li>
+        <li>Clothes and songs are sold at a <b>market</b>: a shack under a violet striped awning. Players build them like the other shacks (see <i>Shacks</i>),
+        and until someone does, a neutral one stands somewhere. Unlike the other shacks, the market is there for the <b>living and ghosts</b> alike: dying is a good time to go shopping.</li>
         <li>Walk up to one and press <kbd>E</kbd> to open it; <kbd>E</kbd> or <kbd>Esc</kbd> closes it, and so does walking away. At a
         revival totem, <kbd>E</kbd> brings you back to life instead.</li>
-        <li>Shops sell hats, glasses and masks, scarves, capes, backpacks and wings, and shoes: one item per slot is worn and
+        <li>Its builder gets ${pct(SHACK_SHARE)} of what others spend there, as at any shack.</li>
+        <li>A market sells hats, glasses and masks, scarves, capes, backpacks and wings, and shoes: one item per slot is worn and
         everyone sees it. They are only for looks: nothing changes how you play.</li>
-        <li>Buying an item puts it on. At a shop you can swap between items you own.</li>
+        <li>Buying an item puts it on. At a market you can swap between items you own.</li>
         <li>A ★ item costs ${PRICE_BASE} coins and the price grows ×${PRICE_TIER_GROWTH} with every ★. Every item you own makes the next
         one ${pct(PRICE_OWNED_GROWTH - 1)} dearer.</li>
         <li>The <b>♪ Music</b> tab sells songs for the background music: a waltz, a sea shanty, chiptune, bossa nova and a ghost
@@ -681,6 +700,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <tr><td>Lose a duel</td><td class="pts">−${DUEL_STAKE}</td></tr>
         <tr><th>Shacks</th><th></th></tr>
         <tr><td>Build a shack</td><td class="pts">−${SHACK_COST}</td></tr>
+        <tr><td>Build a lightning rod</td><td class="pts">−${ROD_COST}</td></tr>
         <tr><td>Someone else buys at your shack</td><td class="pts">+${pct(SHACK_SHARE)} of the price</td></tr>
         <tr><th>Nothing</th><th></th></tr>
         <tr><td>Starting a game, serving a ball, trampling, dying, or a kill without a quest that pays for it</td><td class="pts">0</td></tr>

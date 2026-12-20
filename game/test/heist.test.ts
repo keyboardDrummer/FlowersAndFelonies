@@ -13,7 +13,7 @@ const DT = 1 / 30;
 const FILL = HANDLING_TIME.grab * BAG_SIZE + 0.3;
 
 function setup() {
-  const sim = new Sim(world, 3, { blooms: 1, shootSpots: 0, ballFields: 0, shops: 0, heistSpots: 1, totems: { devil: 0, angel: 0, survival: 0, judge: 0, revive: 1 } });
+  const sim = new Sim(world, 3, { blooms: 1, shootSpots: 0, ballFields: 0, heistSpots: 1, totems: { devil: 0, angel: 0, survival: 0, judge: 0, revive: 1 } });
   const spot = sim.heists[0];
   const c = spot.arena.center;
   const a = sim.addPlayer({ name: 'A', color: 0, skills: build, pos: add(c, v(1.5, 0)) });
@@ -215,7 +215,7 @@ describe('bots in a heist', () => {
     const tops: number[] = [];
     const games = 8;
     for (let seed = 1; seed <= games; seed++) {
-      const sim = new Sim(world, seed, { blooms: 1, shootSpots: 0, ballFields: 0, shops: 0, heistSpots: 1, totems: { devil: 0, angel: 0, survival: 0, judge: 0, revive: 1 } });
+      const sim = new Sim(world, seed, { blooms: 1, shootSpots: 0, ballFields: 0, heistSpots: 1, totems: { devil: 0, angel: 0, survival: 0, judge: 0, revive: 1 } });
       const ai = new AIDirector(sim, seed);
       const spot = sim.heists[0];
       botProfiles(7).forEach((b, i) => {

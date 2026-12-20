@@ -104,19 +104,24 @@ import {
   BUILD_SLOPE,
   BuildOrder,
   COINS_PER_SHACK,
-  SHACK_COST,
+  ROD_GAP,
+  ROD_HEIGHT,
+  ROD_REACH,
   SHACK_GAP,
   SHACK_HEIGHT,
   SHACK_HP,
-  SHACK_RADIUS,
   SHACK_RANGE,
   Shack,
   ShackKind,
+  isShop,
+  shackCost,
   shackEarned,
   shackFor,
+  shackRadius,
+  seenByGhosts,
   shackSpec,
 } from './shacks';
-import { STORM_LEG_MAX, STORM_LEG_MIN, STORM_RADIUS, STORM_SPEED, STRIKE_AIMED, STRIKE_EVERY_MAX, STRIKE_EVERY_MIN, STRIKE_RADIUS, STRIKE_WARNING, Storm, stormPos } from './storm';
+import { COINS_PER_GLASS, DRY_GRIP, GLASS_REACH, GLASS_SECONDS, Glass, STORM_LEG_MAX, STORM_LEG_MIN, STORM_RADIUS, STORM_SPEED, STRIKE_AIMED, STRIKE_EVERY_MAX, STRIKE_EVERY_MIN, STRIKE_LEAD, STRIKE_RADIUS, STRIKE_WARNING, Storm, WET_GRIP, stormPos } from './storm';
 
 export { PLAYER_RADIUS };
 export const PICK_RANGE = 1.6;
@@ -199,8 +204,6 @@ export const GHOST_SPEED = 1.5;
  * Shops sell clothes and accessories for coins. Only ghosts can see and use them:
  * dying is when you go shopping. Coins are also your score: buying anything lowers it.
  */
-export const SHOP_COUNT = 4;
-export const SHOP_RANGE = 3.5;
 
 // ---- revenge --------------------------------------------------------------------
 /**
@@ -783,12 +786,6 @@ export interface DroppedWeapon {
   until: number;
 }
 
-/** A shop stall. Only ghosts can see it; walking up to it opens its inventory. */
-export interface Shop {
-  id: number;
-  pos: Vec2;
-}
-
 export interface Totem {
   id: number;
   kind: TotemKind;
@@ -851,6 +848,7 @@ export type EventType =
   | 'claim'
   | 'pick'
   | 'mushroom'
+  | 'glass'
   | 'trample'
   | 'end'
   | 'arena'
@@ -894,7 +892,8 @@ export type EventType =
   | 'stash'
   | 'rob'
   | 'emptied'
-  | 'lightning';
+  | 'lightning'
+  | 'rodSpent';
 export interface SimEvent {
   /** Increases by one per event; never reused, even after old events are dropped. */
   seq: number;
@@ -946,6 +945,7 @@ export interface SimCounters {
   nextPigeonId: number;
   nextBallId: number;
   nextDropId: number;
+  nextGlassId?: number;
   nextBikeId?: number;
   nextShackId: number;
   /** Not an id, but the new host needs it too: the averaged ghost count that sets revival totem charges. */
@@ -963,6 +963,7 @@ export function payIn(zone: Zone) {
     pass: zonePay(zone, 'cooperativeSafe', COINS_PER_PASS),
     loot: zonePay(zone, 'competitiveSafe', COINS_PER_LOOT),
     mushroom: zonePay(zone, 'competitiveSafe', COINS_PER_MUSHROOM),
+    glass: zonePay(zone, 'competitiveSafe', COINS_PER_GLASS),
     kill: dangerous(COINS_PER_KILL),
     devil: dangerous(COINS_PER_DEVIL),
     revenge: dangerous(REVENGE_REWARD),
@@ -1006,11 +1007,12 @@ export class Sim {
   readonly totems: Totem[] = [];
   /** Keep-up fields. A post moves somewhere else when its balls run out. */
   readonly fields: BallField[] = [];
-  /** Shop stalls, seen only by ghosts. They stay where they are. */
-  readonly shops: Shop[] = [];
   /** Weapons lying on the ground. */
   readonly dropped: DroppedWeapon[] = [];
-  /** The shacks players built, seen only by the living. They stand until someone brings them down. */
+  /** Glass left by lightning, until it crumbles or someone walks over it. */
+  readonly glass: Glass[] = [];
+  private nextGlassId = 1;
+  /** The shacks players built, seen only by the living (but markets by ghosts too). They stand until someone brings them down. */
   readonly shacks: Shack[] = [];
   private nextShackId = 1;
   private readonly shackRng: Rng;
@@ -1047,7 +1049,7 @@ export class Sim {
   constructor(
     readonly world: World,
     seed = 1,
-    opts: { blooms?: number; mushrooms?: number; shootSpots?: number; ballFields?: number; heistSpots?: number; totems?: Partial<Record<TotemKind, number>>; shops?: number; storms?: number } = {},
+    opts: { blooms?: number; mushrooms?: number; shootSpots?: number; ballFields?: number; heistSpots?: number; totems?: Partial<Record<TotemKind, number>>; storms?: number } = {},
   ) {
     this.rng = new Rng(seed);
     // Each strip of the world has its own zone's games (one strip: the whole world). In a mixed world a strip's games and
@@ -1084,21 +1086,6 @@ export class Sim {
           this.totems.push({ id: this.nextTotemId++, kind, pos: this.findTotemSpot(near, this.rng, region), readyAt: 0, charges: 1 });
         }
       }
-    }
-    // Shops spread over the map: of a few candidate spots, the one furthest from the other shops.
-    const shops = opts.shops ?? SHOP_COUNT;
-    for (let i = 0; i < shops; i++) {
-      let best: Vec2 | null = null;
-      let bestGap = -1;
-      for (let k = 0; k < 12; k++) {
-        const c = this.findTotemSpot();
-        const gap = Math.min(Infinity, ...this.shops.map((s) => dist(s.pos, c)));
-        if (gap > bestGap) {
-          bestGap = gap;
-          best = c;
-        }
-      }
-      this.shops.push({ id: i + 1, pos: best! });
     }
     // Judge totems, for ghosts to swear revenge at, anywhere on the map. Their own random numbers too.
     const judgeRng = new Rng(seed * 15485863 + 47);
@@ -1257,6 +1244,7 @@ export class Sim {
       nextPigeonId: this.nextPigeonId,
       nextBallId: this.nextBallId,
       nextDropId: this.nextDropId,
+      nextGlassId: this.nextGlassId,
       nextBikeId: this.nextBikeId,
       nextShackId: this.nextShackId,
       ghostAverage: this.ghostAverage,
@@ -1283,6 +1271,7 @@ export class Sim {
     const balls = this.fields.flatMap((f) => f.balls.map((b) => b.id));
     this.nextBallId = Math.max(this.nextBallId, c?.nextBallId ?? 0, above(balls));
     this.nextDropId = Math.max(this.nextDropId, c?.nextDropId ?? 0, above(this.dropped.map((d) => d.id)));
+    this.nextGlassId = Math.max(this.nextGlassId, c?.nextGlassId ?? 0, above(this.glass.map((g) => g.id)));
     this.nextBikeId = Math.max(this.nextBikeId, c?.nextBikeId ?? 0, above(this.bikes.map((b) => b.id)));
     this.nextShackId = Math.max(this.nextShackId, c?.nextShackId ?? 0, above(this.shacks.map((s) => s.id)));
     if (c?.ghostAverage !== undefined) this.ghostAverage = c.ghostAverage;
@@ -1368,10 +1357,10 @@ export class Sim {
     return true;
   }
 
-  /** The shop a ghost stands at, if any. The living cannot see the shops. */
-  shopAt(p: Player): Shop | undefined {
-    if (!p.ghost) return undefined;
-    return this.shops.find((s) => dist(p.pos, s.pos) <= SHOP_RANGE);
+  /** The market (the shack with clothes and songs) a player stands at, if any: living or a ghost. */
+  shopAt(p: Player): Shack | undefined {
+    const s = this.shackAt(p);
+    return s?.kind === 'fun' ? s : undefined;
   }
 
   /** What an item costs this player now: dearer with every item they already own. */
@@ -1385,11 +1374,16 @@ export class Sim {
     return !!this.shopAt(p) && !p.owned.includes(id) && p.coins >= this.priceFor(p, id);
   }
 
-  /** The nearest shack a living player stands at, if any. Ghosts cannot see the shacks; riders must get off first. */
+  /**
+   * The nearest shack a player stands at, if any (lightning rods sell nothing). Ghosts see only the markets (see
+   * seenByGhosts); riders must get off first.
+   */
   shackAt(p: Player): Shack | undefined {
-    if (p.ghost || p.ride) return undefined;
+    if (p.ride) return undefined;
     let best: Shack | undefined;
     for (const s of this.shacks) {
+      if (!isShop(s.kind)) continue;
+      if (p.ghost && !seenByGhosts(s.kind)) continue;
       const d = dist(p.pos, s.pos);
       if (d <= SHACK_RANGE && (!best || d < dist(p.pos, best.pos))) best = s;
     }
@@ -1434,20 +1428,25 @@ export class Sim {
     return wrap(add(p.pos, scale(fromHeading(facing), BUILD_DIST)));
   }
 
-  /** Why a player facing this way cannot build a shack now, in a few words; null when they can. */
-  buildProblem(p: Player, facing = p.facing): string | null {
+  /**
+   * Why a player facing this way cannot build this kind now, in a few words; null when they can. Shops keep SHACK_GAP
+   * apart; a lightning rod only ROD_GAP from anything, so it can stand among the shops it guards.
+   */
+  buildProblem(p: Player, facing = p.facing, kind: ShackKind = 'melee'): string | null {
     if (p.ghost) return 'ghosts cannot build';
     if (p.ride) return 'get off the bike first';
-    if (p.coins < SHACK_COST) return `it costs ${SHACK_COST} coins`;
+    const cost = shackCost(kind);
+    if (p.coins < cost) return `it costs ${cost} coins`;
     const w = this.world;
     const c = this.buildSpot(p, facing);
-    if (this.shackNear(c, SHACK_GAP)) return 'too close to another shack';
+    if (isShop(kind) && this.shacks.some((s) => isShop(s.kind) && dist(s.pos, c) < SHACK_GAP)) return 'too close to another shack';
+    if (this.shackNear(c, ROD_GAP)) return 'too close to another building';
     const markers = [...this.ranges, ...this.fields, ...this.heists].map((h) => h.arena.center);
     // (Totems only ghosts can see do not count: that would give them away, and ghosts float through shacks.)
     const totems = this.totems.filter((t) => t.readyAt <= this.time && !ghostOnly(t.kind)).map((t) => t.pos);
     if ([...markers, ...totems].some((m) => dist(m, c) < SHACK_GAP / 2)) return 'too close to a totem';
     if (w.obstaclesNear(c, BUILD_CLEAR).length > 0) return 'something is in the way';
-    if (this.players.some((q) => q !== p && !q.ghost && dist(q.pos, c) < SHACK_RADIUS + PLAYER_RADIUS)) return 'someone is in the way';
+    if (this.players.some((q) => q !== p && !q.ghost && dist(q.pos, c) < shackRadius(kind) + PLAYER_RADIUS)) return 'someone is in the way';
     let lo = w.groundAt(c);
     let hi = lo;
     for (let i = 0; i < 8; i++) {
@@ -1871,11 +1870,16 @@ export class Sim {
       speed *= rise > 0 ? 1 / (1 + rise * 0.9) : Math.min(1.15, 1 - rise * 0.1);
     }
     const desired = scale(move, speed);
-    const k = Math.min(1, dt * 12);
+    const k = Math.min(1, dt * this.grip(p));
     p.vel = add(p.vel, scale(sub(desired, p.vel), k));
     this.moveBy(p, scale(p.vel, dt));
     if (input.face === undefined && !p.action && len(p.vel) > 0.4) p.facing = heading(p.vel);
     this.updateStealth(p, dt);
+  }
+
+  /** How fast a player on foot gets to the speed they want (per second): slow on the wet ground under a storm, unless in sprint boots. */
+  grip(p: Player): number {
+    return p.ghost || p.boots === 'sprint' || !this.stormOver(p.pos) ? DRY_GRIP : WET_GRIP;
   }
 
   /** Moves a player, sliding along stream banks instead of walking into the water. */
@@ -2069,12 +2073,11 @@ export class Sim {
     p.coins -= cost;
     p.owned.push(id);
     const c = cosmetic(id);
-    if (c) {
-      p.outfit = { ...p.outfit, [c.slot]: id };
-      this.log('buy', `${p.name} bought ${withArticle(c)}`, 'good', [p.id], p.pos);
-    } else {
-      this.log('buy', `${p.name} bought the song ${track(id)!.name}`, 'good', [p.id], p.pos);
-    }
+    if (c) p.outfit = { ...p.outfit, [c.slot]: id };
+    const what = c ? withArticle(c) : `the song ${track(id)!.name}`;
+    const owner = this.payBuilder(p, cost);
+    const share = owner ? ` (+${owner.share} for ${owner.player.name})` : '';
+    this.log('buy', `${p.name} bought ${what}${share}`, 'good', owner ? [p.id, owner.player.id] : [p.id], p.pos);
   }
 
   /**
@@ -2127,25 +2130,30 @@ export class Sim {
    * for what they buy themselves: that would give back part of their own price.)
    */
   private sold(p: Player, price: number, what: string) {
-    const shack = this.shackAt(p)!;
-    const owner = shack.owner === p.id ? undefined : this.player(shack.owner);
-    let share = 0;
-    if (owner) {
-      share = shackEarned(shack.sales + price) - shackEarned(shack.sales);
-      shack.sales += price;
-      owner.coins += share;
-    }
-    this.log('arm', `${p.name} bought ${what}${owner && share ? ` (+${share} for ${owner.name})` : ''}`, 'info', owner && share ? [p.id, owner.id] : [p.id], p.pos);
+    const owner = this.payBuilder(p, price);
+    this.log('arm', `${p.name} bought ${what}${owner ? ` (+${owner.share} for ${owner.player.name})` : ''}`, 'info', owner ? [p.id, owner.player.id] : [p.id], p.pos);
+  }
+
+  /** Pays the builder of the shack p stands at their share of what p spent there. Returns who got how much, if anyone got anything. */
+  private payBuilder(p: Player, price: number): { player: Player; share: number } | undefined {
+    const shack = this.shackAt(p);
+    const owner = !shack || shack.owner === p.id ? undefined : this.player(shack.owner);
+    if (!shack || !owner) return undefined;
+    const share = shackEarned(shack.sales + price) - shackEarned(shack.sales);
+    shack.sales += price;
+    owner.coins += share;
+    return share ? { player: owner, share } : undefined;
   }
 
   // ---- shacks ------------------------------------------------------------------
 
   /** Builds a shack in front of p, if they can pay for it and the ground there is clear. */
   private build(p: Player, order: BuildOrder, facing = p.facing) {
-    if (this.buildProblem(p, facing)) return;
-    p.coins -= SHACK_COST;
+    if (this.buildProblem(p, facing, order.kind)) return;
+    const cost = shackCost(order.kind);
+    p.coins -= cost;
     const s = this.placeShack(order.kind, this.buildSpot(p, facing), order.turn, p);
-    this.log('build', `${p.name} built ${shackSpec(s.kind).article} (−${SHACK_COST})`, 'good', [p.id], s.pos);
+    this.log('build', `${p.name} built ${shackSpec(s.kind).article} (−${cost})`, 'good', [p.id], s.pos);
   }
 
   /**
@@ -2181,10 +2189,12 @@ export class Sim {
 
   /**
    * A blow or an arrow hits a shack. At the last one it comes down, which pays a devil. Your own you cannot harm.
-   * Lightning (no one, no weapon) burns it down at once: storms keep the number of shacks in check.
+   * Lightning (no one, no weapon) burns it down at once: storms keep the number of shacks in check. A lightning rod,
+   * and what it guards, lightning cannot harm.
    */
   private hitShack(s: Shack, by: Player | undefined, weapon?: Weapon) {
     if (by && by.id === s.owner) return;
+    if (!by && !weapon && this.rodFor(s)) return;
     s.hp = by || weapon ? s.hp - 1 : 0;
     const what = shackSpec(s.kind).name.toLowerCase();
     const name = s.owner < 0 ? `an old ${what}` : `${s.ownerName}'s ${what}`;
@@ -2249,7 +2259,7 @@ export class Sim {
     const forGhosts = solidFor(true);
     const forLiving = solidFor(false);
     // A shack is solid for the living; ghosts float through it.
-    const shacks = this.shacks.map((s) => ({ pos: s.pos, radius: SHACK_RADIUS }));
+    const shacks = this.shacks.map((s) => ({ pos: s.pos, radius: shackRadius(s.kind) }));
     for (const p of this.players) {
       for (const o of [...this.world.obstaclesNear(p.pos, PLAYER_RADIUS), ...markers, ...(p.ghost ? forGhosts : forLiving), ...(p.ghost ? [] : shacks)]) {
         const min = o.radius + PLAYER_RADIUS;
@@ -2406,7 +2416,7 @@ export class Sim {
       if ([...this.fields, ...this.heists].some((h) => dist(c, h.arena.center) < h.arena.radius + 6)) continue;
       if (this.ranges.some((r) => dist(c, r.arena.center) < r.arena.radius * 0.6)) continue;
       if (!relax && this.totems.some((t) => dist(c, t.pos) < 25)) continue;
-      if (!relax && [...this.shops, ...this.shacks].some((s) => dist(c, s.pos) < 12)) continue;
+      if (!relax && this.shacks.some((s) => dist(c, s.pos) < 12)) continue;
       return c;
     }
     return region === undefined ? w.findLand(this.rng, w.spawnPoint, 6, 20) : w.findLand(this.rng, w.pointIn(this.rng, region), 0, 20, region);
@@ -2747,7 +2757,7 @@ export class Sim {
     // A shack within reach takes one hit a strike. (It is too big to be inside a spear's point.)
     for (const s of [...this.shacks]) {
       const d = dist(p.pos, s.pos);
-      if (d - SHACK_RADIUS > range || Math.abs(angleDiff(heading(sub(s.pos, p.pos)), p.facing)) > arc) continue;
+      if (d - shackRadius(s.kind) > range || Math.abs(angleDiff(heading(sub(s.pos, p.pos)), p.facing)) > arc) continue;
       this.hitShack(s, p, (p.item ?? 'sword') as Weapon);
     }
   }
@@ -2799,7 +2809,7 @@ export class Sim {
 
   /** An arrow below a shack's roof hits it. A stone, or the builder's own arrow, just stops there. */
   private shotHitsShack(a: Arrow, ground: number): boolean {
-    const s = a.y < ground + SHACK_HEIGHT ? this.shacks.find((x) => dist(x.pos, a.pos) < SHACK_RADIUS) : undefined;
+    const s = this.shacks.find((x) => a.y < ground + (isShop(x.kind) ? SHACK_HEIGHT : ROD_HEIGHT) && dist(x.pos, a.pos) < shackRadius(x.kind));
     if (!s) return false;
     if (!a.stone) this.hitShack(s, this.player(a.owner), a.weapon ?? 'bow');
     return true;
@@ -3486,8 +3496,38 @@ export class Sim {
     return best;
   }
 
+  /** The lightning rod that guards a building (a rod guards itself), if any: the nearest. */
+  rodFor(x: Shack): Shack | undefined {
+    let best: Shack | undefined;
+    for (const r of this.shacks) if (r.kind === 'rod' && dist(r.pos, x.pos) <= ROD_REACH && (!best || dist(r.pos, x.pos) < dist(best.pos, x.pos))) best = r;
+    return best;
+  }
+
+  /** Whether a storm reaches a lightning rod or anything it guards: then the storm is coming by it. */
+  private stormAtRod(r: Shack): boolean {
+    return this.storms.some((s) => dist(r.pos, stormPos(s, this.time)) <= STORM_RADIUS + ROD_REACH);
+  }
+
+  /**
+   * A lightning rod is good for one storm: once one comes by, it is spent, and when that storm has gone it is gone too.
+   * (Guests see a spent rod, but only the host takes it away.)
+   */
+  private stepRods() {
+    for (const r of [...this.shacks]) {
+      if (r.kind !== 'rod') continue;
+      if (this.stormAtRod(r)) r.spent = true;
+      else if (r.spent) {
+        this.shacks.splice(this.shacks.indexOf(r), 1);
+        const name = r.owner < 0 ? 'A lightning rod' : `${r.ownerName}'s lightning rod`;
+        this.log('rodSpent', `${name} has had its storm`, 'info', [r.owner], r.pos);
+      }
+    }
+  }
+
   private stepStorms() {
     const rng = this.stormRng;
+    this.stepRods();
+    this.stepGlass();
     for (const s of this.storms) {
       if (this.time >= s.arrivesAt) this.sendStorm(s);
       if (s.strike && this.time >= s.strike.at) {
@@ -3497,10 +3537,15 @@ export class Sim {
       }
       if (!s.strike && this.time >= s.nextAt) {
         const c = stormPos(s, this.time);
-        // Mostly at someone or a shack under the cloud: the bolt lands where they are now, so they can step away.
-        const marks = [...this.players.filter((p) => this.canBeHit(p)).map((p) => p.pos), ...this.shacks.map((x) => x.pos)].filter((x) => dist(x, c) <= STORM_RADIUS);
-        const pos =
+        // Mostly at someone or a shack under the cloud: the bolt lands where they will be if they keep going, so they
+        // have to turn or stop to get away (which on the wet ground only sprint boots do quickly).
+        const people = this.players.filter((p) => this.canBeHit(p) && dist(p.pos, c) <= STORM_RADIUS).map((p) => wrap(add(p.pos, scale(p.vel, STRIKE_WARNING * STRIKE_LEAD))));
+        const marks = [...people, ...this.shacks.map((x) => x.pos).filter((x) => dist(x, c) <= STORM_RADIUS)];
+        let pos =
           marks.length && rng.next() < STRIKE_AIMED ? { ...marks[rng.int(0, marks.length)] } : wrap(add(c, scale(fromHeading(rng.range(0, Math.PI * 2)), STORM_RADIUS * Math.sqrt(rng.next()))));
+        // A bolt that would hit a guarded building goes to its lightning rod instead: woe to whoever stands by the rod.
+        const guarded = this.shacks.find((x) => dist(x.pos, pos) <= STRIKE_RADIUS + shackRadius(x.kind) && this.rodFor(x));
+        if (guarded) pos = { ...this.rodFor(guarded)!.pos };
         s.strike = { pos, at: this.time + STRIKE_WARNING };
       }
     }
@@ -3510,7 +3555,25 @@ export class Sim {
   private lightning(pos: Vec2) {
     this.log('lightning', 'Lightning struck', 'info', [], pos);
     for (const p of [...this.players]) if (this.canBeHit(p) && dist(p.pos, pos) <= STRIKE_RADIUS) this.kill(p, undefined, 'lightning');
-    for (const x of [...this.shacks]) if (dist(x.pos, pos) <= STRIKE_RADIUS + SHACK_RADIUS) this.hitShack(x, undefined);
+    for (const x of [...this.shacks]) if (dist(x.pos, pos) <= STRIKE_RADIUS + shackRadius(x.kind)) this.hitShack(x, undefined);
+    if (!this.world.blocked(pos)) this.glass.push({ id: this.nextGlassId++, pos: { ...pos }, until: this.time + GLASS_SECONDS });
+  }
+
+  /** Crumbles old glass, and gives glass to the living who walk over it (on foot). */
+  private stepGlass() {
+    const { glass } = this;
+    for (let i = glass.length - 1; i >= 0; i--) {
+      const g = glass[i];
+      if (g.until <= this.time) {
+        glass.splice(i, 1);
+        continue;
+      }
+      const p = this.players.find((q) => !q.ghost && !q.ride && dist(q.pos, g.pos) <= GLASS_REACH);
+      if (!p) continue;
+      glass.splice(i, 1);
+      this.award(p, this.payAt(g.pos).glass);
+      this.log('glass', `${p.name} picked up lightning glass (+${this.payAt(g.pos).glass})`, 'good', [p.id], g.pos);
+    }
   }
 
   /** Sends a storm from where it is to somewhere else, anywhere on the map. */
@@ -4190,7 +4253,7 @@ export class Sim {
       if (this.heists.some((h) => h !== self && dist(h.arena.center, a.center) < h.arena.radius + a.radius + 15)) continue;
       if (this.fields.some((h) => dist(h.arena.center, a.center) < h.arena.radius + a.radius)) continue;
       if (this.ranges.some((r) => dist(r.arena.center, a.center) < (r.arena.radius + a.radius) * 0.65)) continue;
-      if ([...this.totems, ...this.shops, ...this.shacks].some((t) => dist(t.pos, a.center) < 8)) continue;
+      if ([...this.totems, ...this.shacks].some((t) => dist(t.pos, a.center) < 8)) continue;
       // E at a quest totem would take its quest instead of hiding loot: none inside, if that can be had.
       if (attempt < 100 && this.totems.some((t) => !ghostOnly(t.kind) && dist(t.pos, a.center) < a.radius + 3)) continue;
       this.nextArenaId++;

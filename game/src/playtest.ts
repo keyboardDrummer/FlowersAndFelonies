@@ -5,7 +5,7 @@
 import { Rng, Vec2, add, dist, fromHeading, len, heading, norm, scale, sub } from './sim/math';
 import { Player, Sim, emptyInput } from './sim/sim';
 import { botProfiles } from './sim/roster';
-import { SHACKS, SHACK_COST } from './sim/shacks';
+import { ROD_COST, SHACKS, SHACK_COST, isShop } from './sim/shacks';
 import { Skills } from './sim/skills';
 import { AIDirector } from './sim/ai';
 
@@ -44,7 +44,7 @@ export const PLAYTESTS: Playtest[] = [
   {
     id: 'storm',
     label: 'Storm',
-    help: 'A storm cloud comes over you, with a few bots strolling about and two shacks close by. Watch for the glowing circles: a bolt lands on each. Ghosts are safe.',
+    help: 'A storm cloud comes over you, with a few bots strolling about, three shacks around a lightning rod and one shack on its own. Watch for the glowing circles: a bolt lands on each, and those meant for the guarded shacks go to the rod. You have the coins for a rod of your own (Z). Ghosts are safe.',
   },
 ];
 
@@ -115,7 +115,7 @@ function shackTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
   me.carried = me.item = 'axe';
   const b = botProfiles(1)[0];
   const other = sim.addPlayer({ name: b.name, color: b.color, skills: b.skills, pos: w.findLand(rng, at, 20, 30) });
-  SHACKS.forEach(({ id }, i) => {
+  SHACKS.filter(({ id }) => isShop(id)).forEach(({ id }, i) => {
     let spot = add(at, scale(fromHeading(i * 2.1), 12));
     for (let k = 0; k < 60 && (w.blocked(spot) || w.obstaclesNear(spot, 1.5).length || sim.shackNear(spot, 8)); k++) spot = w.findLand(rng, at, 9, 22);
     sim.placeShack(id, spot, heading(sub(at, spot)), other);
@@ -136,7 +136,7 @@ function shackTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
 
 // ---- storm ------------------------------------------------------------------------
 
-/** A storm cloud on its way to you, bots walking about under it, and two shacks for it to burn. */
+/** A storm cloud on its way to you, bots walking about under it, three shacks guarded by a lightning rod and one that is not. */
 function stormTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
   const w = sim.world;
   const rng = new Rng((Math.random() * 1e9) | 0);
@@ -148,10 +148,16 @@ function stormTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
     ai.add(p, b.personality);
     return p;
   });
-  for (let i = 0; i < 2; i++) {
-    const spot = w.findLand(rng, at, 8, 16);
-    if (!w.blocked(spot) && !sim.shackNear(spot, 5)) sim.placeShack(i ? 'boots' : 'melee', spot, heading(sub(at, spot)), bots[0]);
-  }
+  me.coins = ROD_COST + 50;
+  // The rod a few steps off, its shacks in a ring around it; the lone shack on the far side of you.
+  const rodAt = w.findLand(rng, at, 9, 12);
+  sim.placeShack('rod', rodAt, 0, bots[0]);
+  (['melee', 'ranged', 'boots'] as const).forEach((kind, i) => {
+    const spot = add(rodAt, scale(fromHeading(heading(sub(at, rodAt)) + Math.PI / 3 + (i * 2 * Math.PI) / 3), 6));
+    if (!w.blocked(spot)) sim.placeShack(kind, spot, heading(sub(rodAt, spot)), bots[0]);
+  });
+  const lone = add(at, scale(norm(sub(at, rodAt)), 12));
+  if (!w.blocked(lone)) sim.placeShack('melee', lone, heading(sub(at, lone)), bots[0]);
   sim.addStorm(add(at, scale(fromHeading(rng.range(0, Math.PI * 2)), 35)), at);
   return { me, step: (dt) => ai.update(dt) };
 }

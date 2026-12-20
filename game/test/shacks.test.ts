@@ -218,7 +218,7 @@ describe('shack playtest', () => {
     const test = startPlaytest('shacks', sim, { humanName: 'Me', humanSkills: skills, humanTag: null });
     test.step(DT);
     sim.step(DT);
-    expect(sim.shacks.map((s) => s.kind).sort()).toEqual(['boots', 'melee', 'ranged']);
+    expect(sim.shacks.map((s) => s.kind).sort()).toEqual(['boots', 'fun', 'melee', 'ranged']);
     for (const s of sim.shacks) expect(dist(s.pos, test.me.pos)).toBeLessThan(25);
     expect(test.me.coins).toBeGreaterThanOrEqual(SHACK_COST);
     expect(sim.totems.some((t) => t.kind === 'devil' && t.readyAt <= sim.time && dist(t.pos, test.me.pos) < 12)).toBe(true);

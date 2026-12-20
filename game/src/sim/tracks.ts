@@ -1,6 +1,6 @@
 /**
  * Background music for sale. Like clothes, songs are only for fun: they are bought
- * with coins at the shops and then play on your radio (N switches the station).
+ * with coins at the markets and then play on your radio (N switches the station).
  * The music itself is generated in audio.ts; this is just the catalogue.
  */
 
