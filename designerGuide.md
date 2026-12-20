@@ -129,6 +129,14 @@ More risk, more reward. Every game has a base pay, which is higher for riskier t
 
 Until the world is large enough to hold all three zones, each zone is a server of its own: players choose one before they join. Each has its own land, games and look. The rest of this chapter is about the goal: one world in which the zones blend into each other.
 
+## The mixed world
+
+Next to the three servers there is a fourth choice: a mixed world with all three zones. It is 640 × 640 m and made of four strips 160 m wide, each running all the way round from north to south. From west to east they are average, start, average and warzone. The world wraps around, so walking east out of the warzone brings you into the first average strip again: both average strips lie between the start and the warzone, and every zone leads into the next one to the west and to the east.
+
+Each strip is its zone, as if it were that zone's own server: its land, its games and totems with their counts, its neutral shacks, its storm and its pay. Games stay in their strip when they move on. A game pays what its zone pays where it happens: a kill where the victim falls, a heist where its spot is. Within about 20 m of where two zones meet, the land, its colours and the sky shade from one zone into the other, so there is no line to see.
+
+Each strip has the area of a 320 × 320 m zone. At 40 players per zone that would make 160 players, but a game has at most 100, so a public mixed game is for 100.
+
 ## Creating zones without borders
 
 There is no line where one zone ends and the next begins, and no rule that checks which zone you are in before allowing something. A zone is a place where the circumstances make a certain behavior worthwhile. The numbers above hold in the heart of each zone, and blend gradually in between.

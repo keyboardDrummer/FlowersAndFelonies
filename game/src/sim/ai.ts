@@ -576,10 +576,15 @@ export class BotBrain {
     const sim = this.sim;
     const p = this.player;
     if (sim.time < this.nextBuildAt || p.coins < SHACK_COST * BUILD_RESERVE || p.duel || (p.quest && p.quest.kind !== 'angel') || p.ghost || p.item === 'catapult') return;
-    const scarce = SHACKS.filter(({ id }) => sim.world.zone.botShacks.includes(id)).map(({ id }) => ({
+    // In a mixed world: the shacks of this zone's strip, for the crowd in it.
+    const w = sim.world;
+    const strip = w.stripAt(p.pos);
+    const here = (q: Vec2) => w.stripAt(q) === strip;
+    const crowd = sim.players.filter((q) => here(q.pos)).length;
+    const scarce = SHACKS.filter(({ id }) => w.zoneAt(p.pos).botShacks.includes(id)).map(({ id }) => ({
       id,
       // How much of what the crowd needs is there already.
-      share: sim.shacks.filter((s) => s.kind === id && s.owner >= 0).length / Math.max(1, Math.round(sim.players.length / PLAYERS_PER_SHACK[id])),
+      share: sim.shacks.filter((s) => s.kind === id && s.owner >= 0 && here(s.pos)).length / Math.max(1, Math.round(crowd / PLAYERS_PER_SHACK[id])),
       near: sim.shacks.some((s) => s.kind === id && s.owner >= 0 && dist(s.pos, p.pos) < BUILD_SPREAD),
     }))
       .filter((k) => k.share < 1 && !k.near)
@@ -624,7 +629,7 @@ export class BotBrain {
       const was = this.goal;
       this.goal = this.chooseGoal(true);
       this.headsFor(was, this.goal);
-      if (!this.only && this.wantsDuel(DUEL_WISH[this.personality.role] * this.sim.world.zone.duelWish)) this.ritualWanted = 'duel';
+      if (!this.only && this.wantsDuel(DUEL_WISH[this.personality.role] * this.sim.world.zoneAt(this.player.pos).duelWish)) this.ritualWanted = 'duel';
       const want = this.only ? null : this.wantSeek();
       if (want) {
         // Choose again once the spell shows the way.
@@ -1664,7 +1669,7 @@ export class BotBrain {
     const callers = this.sim.players.filter((q) => q !== p && q.duelSeek && !q.duelSeek.friendsOnly);
     if (!callers.length) return;
     // A human who calls gets an answer in any zone.
-    const wish = callers.some((q) => q.isHuman) ? 1 : this.sim.world.zone.duelWish;
+    const wish = callers.some((q) => q.isHuman) ? 1 : this.sim.world.zoneAt(p.pos).duelWish;
     if (this.wantsDuel(DUEL_ANSWER[this.personality.role] * wish)) this.ritualWanted = 'duel';
   }
 

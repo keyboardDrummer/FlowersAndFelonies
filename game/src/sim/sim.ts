@@ -976,8 +976,10 @@ export function payIn(zone: Zone) {
 
 export class Sim {
   time = 0;
-  /** What everything pays here (see payIn). */
+  /** What everything pays where you start (see payIn): in a world of one zone, everywhere. */
   readonly pay: ReturnType<typeof payIn>;
+  /** What everything pays in each strip's zone (see World.strips). */
+  private readonly pays: ReturnType<typeof payIn>[];
   /** The number of ghosts, averaged over about GHOST_AVERAGE_SECONDS. */
   ghostAverage = 0;
   /** K for new revival totems' charges (a field, so the tuning script can try others). */
@@ -991,11 +993,11 @@ export class Sim {
   /** Mushrooms: a few at a time, each one coming up where nobody is (see mushrooms.ts). */
   readonly mushrooms: Mushroom[] = [];
   /** When the next mushroom may come up (one at a time, MUSHROOM_DELAY apart). */
-  private nextMushroomAt = 0;
+  private nextMushroomAt: number[] = [];
   private nextMushroomId = 1;
   private readonly mushroomRng: Rng;
-  /** How many mushrooms this game has at a time. */
-  private readonly mushroomCount: number;
+  /** How many mushrooms this game has at a time, in each strip. */
+  private readonly mushroomCounts: number[];
   /** The pigeon shoot spots. Each moves somewhere else after its shoot. */
   readonly ranges: ShootSpot[] = [];
   readonly pigeons: Pigeon[] = [];
@@ -1048,27 +1050,39 @@ export class Sim {
     opts: { blooms?: number; mushrooms?: number; shootSpots?: number; ballFields?: number; heistSpots?: number; totems?: Partial<Record<TotemKind, number>>; shops?: number; storms?: number } = {},
   ) {
     this.rng = new Rng(seed);
-    const zone = world.zone;
-    this.pay = payIn(zone);
+    // Each strip of the world has its own zone's games (one strip: the whole world). In a mixed world a strip's games and
+    // totems stay in it, also when they move on: a strip is that zone (see World.strips).
+    const strips = world.strips.map((zone, k) => ({ zone, k, region: world.mixed ? k : undefined }));
+    this.pays = world.strips.map(payIn);
+    this.pay = this.pays[world.stripAt(world.spawnPoint)];
+    const stripArea = world.stripWidth * world.size;
     // The first pigeon shoot is not far from the start; the others anywhere.
-    const shoots = opts.shootSpots ?? zone.games.shootSpots ?? SHOOT_SPOTS;
-    for (let i = 0; i < shoots; i++) {
-      const a = (i === 0 ? this.findShootSite(world.spawnPoint, 40, 130) : null) ?? this.findShootSite(v(0, 0), 0, world.halfSize * 1.4);
-      if (a) this.ranges.push({ arena: a, game: null, freeAt: 0 });
+    for (const { zone, region } of strips) {
+      const shoots = opts.shootSpots ?? zone.games.shootSpots ?? SHOOT_SPOTS;
+      for (let i = 0; i < shoots; i++) {
+        const first = i === 0 && world.stripAt(world.spawnPoint) === (region ?? 0);
+        const a = (first ? this.findShootSite(world.spawnPoint, 40, 130, undefined, region) : null) ?? this.findShootSite(v(0, 0), 0, world.halfSize * 1.4, undefined, region);
+        if (a) this.ranges.push({ arena: a, game: null, freeAt: 0 });
+      }
     }
     // Keep-up fields draw from their own random numbers, so shoots and totems come out as without them.
     const fieldRng = new Rng(seed * 7919 + 17);
-    for (let i = 0; i < (opts.ballFields ?? zone.games.ballFields ?? BALL_FIELDS); i++) {
-      // The first field is not too far from the start.
-      const a = this.findFieldSite(fieldRng, i === 0 ? world.spawnPoint : undefined);
-      if (a) this.fields.push({ arena: a, balls: [], reserve: BALL_RESERVE, freeAt: 0 });
+    for (const { zone, region } of strips) {
+      for (let i = 0; i < (opts.ballFields ?? zone.games.ballFields ?? BALL_FIELDS); i++) {
+        // The first field is not too far from the start.
+        const first = i === 0 && world.stripAt(world.spawnPoint) === (region ?? 0);
+        const a = this.findFieldSite(fieldRng, first ? world.spawnPoint : undefined, region);
+        if (a) this.fields.push({ arena: a, balls: [], reserve: BALL_RESERVE, freeAt: 0 });
+      }
     }
-    const counts = { ...TOTEM_COUNTS, revive: reviveTotemCount(world.size * world.size, zone.reviveDistance), ...zone.totems, ...opts.totems };
+    const countsIn = (zone: Zone) => ({ ...TOTEM_COUNTS, revive: reviveTotemCount(stripArea, zone.reviveDistance), ...zone.totems, ...opts.totems });
     for (const kind of ['revive', 'devil', 'angel', 'survival'] as TotemKind[]) {
-      for (let i = 0; i < counts[kind]; i++) {
-        // The first quest totems are not too far from the start.
-        const near = kind === 'revive' ? undefined : world.spawnPoint;
-        this.totems.push({ id: this.nextTotemId++, kind, pos: this.findTotemSpot(near), readyAt: 0, charges: 1 });
+      for (const { zone, region } of strips) {
+        for (let i = 0; i < countsIn(zone)[kind]; i++) {
+          // The first quest totems are not too far from the start (in a mixed world, those of the start's strip).
+          const near = kind === 'revive' || world.stripAt(world.spawnPoint) !== (region ?? 0) ? undefined : world.spawnPoint;
+          this.totems.push({ id: this.nextTotemId++, kind, pos: this.findTotemSpot(near, this.rng, region), readyAt: 0, charges: 1 });
+        }
       }
     }
     // Shops spread over the map: of a few candidate spots, the one furthest from the other shops.
@@ -1088,38 +1102,63 @@ export class Sim {
     }
     // Judge totems, for ghosts to swear revenge at, anywhere on the map. Their own random numbers too.
     const judgeRng = new Rng(seed * 15485863 + 47);
-    for (let i = 0; i < counts.judge; i++) {
-      this.totems.push({ id: this.nextTotemId++, kind: 'judge', pos: this.findTotemSpot(undefined, judgeRng), readyAt: 0, charges: 1 });
+    for (const { zone, region } of strips) {
+      for (let i = 0; i < countsIn(zone).judge; i++) {
+        this.totems.push({ id: this.nextTotemId++, kind: 'judge', pos: this.findTotemSpot(undefined, judgeRng, region), readyAt: 0, charges: 1 });
+      }
     }
     // Heist spots go where there is still room. Their own random numbers too.
     const heistRng = new Rng(seed * 32452843 + 61);
-    for (let i = 0; i < (opts.heistSpots ?? zone.games.heistSpots ?? HEIST_SPOTS); i++) {
-      // The first one is not too far from the start.
-      const a =
-        (i === 0 ? this.findHeistSite(world.spawnPoint, 40, 130, undefined, heistRng) : null) ??
-        this.findHeistSite(v(0, 0), 0, world.halfSize * 1.4, undefined, heistRng);
-      if (a) this.heists.push({ arena: a, game: null, freeAt: 0 });
+    for (const { zone, region } of strips) {
+      for (let i = 0; i < (opts.heistSpots ?? zone.games.heistSpots ?? HEIST_SPOTS); i++) {
+        // The first one is not too far from the start.
+        const first = i === 0 && world.stripAt(world.spawnPoint) === (region ?? 0);
+        const a =
+          (first ? this.findHeistSite(world.spawnPoint, 40, 130, undefined, heistRng, region) : null) ??
+          this.findHeistSite(v(0, 0), 0, world.halfSize * 1.4, undefined, heistRng, region);
+        if (a) this.heists.push({ arena: a, game: null, freeAt: 0 });
+      }
     }
     this.shackRng = new Rng(seed * 6700417 + 5);
     this.keepNeutralShacks();
     // Blooms start anywhere, with their flowers. Their own random numbers too.
     this.bloomRng = new Rng(seed * 49979687 + 29);
-    for (let i = 0; i < (opts.blooms ?? zone.games.blooms ?? BLOOM_COUNT); i++) {
-      const apart = (c: Vec2) => this.blooms.every((b) => dist(b.from, c) >= BLOOM_GAP);
-      const from =
-        this.bloomSite(v(0, 0), 0, world.halfSize * 1.4, (c) => apart(c) && this.gameRoom(c) >= 0) ??
-        this.bloomSite(v(0, 0), 0, world.halfSize * 1.4, apart) ??
-        world.findLand(this.bloomRng, v(0, 0), 0, world.halfSize);
-      const b: Bloom = { id: i + 1, from, to: from, leftAt: 0, arrivesAt: 0 };
-      this.blooms.push(b);
-      this.sendBloom(b);
-      for (let k = 0; k < BLOOM_FLOWERS; k++) this.growFlower(b);
+    for (const { zone, region } of strips) {
+      for (let i = 0; i < (opts.blooms ?? zone.games.blooms ?? BLOOM_COUNT); i++) {
+        const apart = (c: Vec2) => this.blooms.every((b) => dist(b.from, c) >= BLOOM_GAP);
+        const from =
+          this.bloomSite(v(0, 0), 0, world.halfSize * 1.4, (c) => apart(c) && this.gameRoom(c) >= 0, region) ??
+          this.bloomSite(v(0, 0), 0, world.halfSize * 1.4, apart, region) ??
+          world.findLand(this.bloomRng, v(0, 0), 0, world.halfSize, region);
+        const b: Bloom = { id: this.blooms.length + 1, from, to: from, leftAt: 0, arrivesAt: 0 };
+        this.blooms.push(b);
+        this.sendBloom(b);
+        for (let k = 0; k < BLOOM_FLOWERS; k++) this.growFlower(b);
+      }
     }
     this.mushroomRng = new Rng(seed * 15485863 + 41);
-    this.mushroomCount = opts.mushrooms ?? zone.games.mushrooms ?? MUSHROOM_COUNT;
-    // Storms start anywhere but near the start. Their own random numbers too.
+    this.mushroomCounts = world.strips.map((zone) => opts.mushrooms ?? zone.games.mushrooms ?? MUSHROOM_COUNT);
+    // Storms start anywhere but near the start (in a mixed world: in their zone's strip). Their own random numbers too.
     this.stormRng = new Rng(seed * 86028121 + 13);
-    for (let i = 0; i < (opts.storms ?? zone.storms ?? 0); i++) this.addStorm(world.findLand(this.stormRng, world.spawnPoint, STORM_RADIUS + 40, world.halfSize));
+    for (const { zone, region } of strips) {
+      for (let i = 0; i < (opts.storms ?? zone.storms ?? 0); i++) {
+        const at =
+          region === undefined
+            ? world.findLand(this.stormRng, world.spawnPoint, STORM_RADIUS + 40, world.halfSize)
+            : world.findLand(this.stormRng, world.pointIn(this.stormRng, region), 0, 10, region);
+        this.addStorm(at);
+      }
+    }
+  }
+
+  /** What everything pays at a spot: what its zone pays (see payIn). */
+  payAt(p: Vec2): ReturnType<typeof payIn> {
+    return this.pays[this.world.stripAt(p)];
+  }
+
+  /** The strip a game at this spot must stay in when it moves on: in a mixed world its zone's strip; otherwise none. */
+  private regionOf(p: Vec2): number | undefined {
+    return this.world.mixed ? this.world.stripAt(p) : undefined;
   }
 
   /** Whether this game has totems of any of these kinds at all (they may be away for a moment). */
@@ -1988,7 +2027,7 @@ export class Sim {
 
   /** E is held: goes on picking a pocket, or starts. False when there is none to pick. */
   private steal(p: Player): boolean {
-    const times = this.world.zone.multiplier.competitiveRisky;
+    const times = this.world.zoneAt(p.pos).multiplier.competitiveRisky;
     if (this.robbing.has(p.id)) return true;
     // Bots do not steal; they may hold E for something else with someone right in front of them.
     if (p.ghost || p.ride || !p.isHuman) return false;
@@ -2114,17 +2153,23 @@ export class Sim {
    * somewhere. It goes once a player builds one, and a new one appears when the last of those is gone.
    */
   private keepNeutralShacks() {
-    for (const kind of this.world.zone.neutralShacks) {
-      const all = this.shacks.filter((s) => s.kind === kind);
-      if (all.some((s) => s.owner >= 0)) {
-        for (const s of all) if (s.owner < 0) this.shacks.splice(this.shacks.indexOf(s), 1);
-      } else if (!all.length) {
-        // As far from the other shacks as a few tries allow, and not on top of anyone.
-        const spots = Array.from({ length: 8 }, () => this.findTotemSpot(undefined, this.shackRng));
-        const gap = (c: Vec2) => (this.players.some((p) => dist(p.pos, c) < 6) ? 0 : Math.min(Infinity, ...this.shacks.map((s) => dist(s.pos, c))));
-        this.placeShack(kind, spots.reduce((a, b) => (gap(b) > gap(a) ? b : a)), this.shackRng.range(0, Math.PI * 2));
+    const w = this.world;
+    w.strips.forEach((zone, k) => {
+      // In a mixed world each strip keeps its own zone's neutral shacks, until a player builds one of that kind in it.
+      const region = w.mixed ? k : undefined;
+      const here = (x: Shack) => region === undefined || w.stripAt(x.pos) === k;
+      for (const kind of zone.neutralShacks) {
+        const all = this.shacks.filter((s) => s.kind === kind && here(s));
+        if (all.some((s) => s.owner >= 0)) {
+          for (const s of all) if (s.owner < 0) this.shacks.splice(this.shacks.indexOf(s), 1);
+        } else if (!all.length) {
+          // As far from the other shacks as a few tries allow, and not on top of anyone.
+          const spots = Array.from({ length: 8 }, () => this.findTotemSpot(undefined, this.shackRng, region));
+          const gap = (c: Vec2) => (this.players.some((p) => dist(p.pos, c) < 6) ? 0 : Math.min(Infinity, ...this.shacks.map((s) => dist(s.pos, c))));
+          this.placeShack(kind, spots.reduce((a, b) => (gap(b) > gap(a) ? b : a)), this.shackRng.range(0, Math.PI * 2));
+        }
       }
-    }
+    });
   }
 
   /** Puts a new shack on the map, whatever stands there. */
@@ -2177,8 +2222,8 @@ export class Sim {
     f.state = 'picked';
     f.endedAt = this.time;
     p.stats.picked++;
-    this.award(p, this.pay.flower);
-    this.log('pick', `${p.name} picked a flower (+${this.pay.flower})`, 'good', [p.id], f.pos);
+    this.award(p, this.payAt(f.pos).flower);
+    this.log('pick', `${p.name} picked a flower (+${this.payAt(f.pos).flower})`, 'good', [p.id], f.pos);
   }
 
   private trample() {
@@ -2327,13 +2372,14 @@ export class Sim {
   }
 
   private relocateTotem(t: Totem, after: number) {
+    const region = this.regionOf(t.pos);
     if (t.kind === 'revive') {
       // Keep revival totems spread out, so a ghost anywhere has one within reach:
       // of a few candidate spots, take the one furthest from the other revival totems.
       let best = t.pos;
       let bestGap = -1;
       for (let i = 0; i < 12; i++) {
-        const c = this.findTotemSpot();
+        const c = this.findTotemSpot(undefined, this.rng, region);
         const gap = Math.min(...this.totems.filter((o) => o !== t && o.kind === 'revive').map((o) => dist(o.pos, c)), Infinity);
         if (gap > bestGap) {
           bestGap = gap;
@@ -2344,21 +2390,18 @@ export class Sim {
       const count = this.totems.filter((o) => o.kind === 'revive').length;
       t.charges = reviveCharges(this.ghostAverage, count, this.reviveChargeFactor);
     } else {
-      t.pos = this.findTotemSpot();
+      t.pos = this.findTotemSpot(undefined, this.rng, region);
       t.charges = 1;
     }
     t.readyAt = this.time + after;
   }
 
   /** Somewhere on dry, open land, away from game areas and other totems. */
-  findTotemSpot(near?: Vec2, rng: Rng = this.rng): Vec2 {
+  findTotemSpot(near?: Vec2, rng: Rng = this.rng, region?: number): Vec2 {
     const w = this.world;
-    const lim = w.halfSize;
     for (let attempt = 0; attempt < 600; attempt++) {
       const relax = attempt > 400;
-      const c = near
-        ? wrap(add(near, scale(fromHeading(rng.range(0, Math.PI * 2)), rng.range(20, 60))))
-        : v(rng.range(-lim, lim), rng.range(-lim, lim));
+      const c = near ? w.pointNear(rng, near, 20, 60, region) : w.pointIn(rng, region);
       if (w.blocked(c) || w.streamDistAt(c) < 4 || w.obstaclesNear(c, 2).length > 0) continue;
       if ([...this.fields, ...this.heists].some((h) => dist(c, h.arena.center) < h.arena.radius + 6)) continue;
       if (this.ranges.some((r) => dist(c, r.arena.center) < r.arena.radius * 0.6)) continue;
@@ -2366,7 +2409,7 @@ export class Sim {
       if (!relax && [...this.shops, ...this.shacks].some((s) => dist(c, s.pos) < 12)) continue;
       return c;
     }
-    return w.findLand(this.rng, w.spawnPoint, 6, 20);
+    return region === undefined ? w.findLand(this.rng, w.spawnPoint, 6, 20) : w.findLand(this.rng, w.pointIn(this.rng, region), 0, 20, region);
   }
 
   // ---- bikes -----------------------------------------------------------------
@@ -2657,8 +2700,8 @@ export class Sim {
     const devil = q.quest?.kind === 'devil';
     if (by.quest?.kind === 'angel' && devil) {
       by.quest.count++;
-      this.award(by, this.pay.devil);
-      bonus = ` (+${this.pay.devil})`;
+      this.award(by, this.payAt(q.pos).devil);
+      bonus = ` (+${this.payAt(q.pos).devil})`;
     }
     this.log('disarm', `${by.name} knocked ${weaponWithArticle(lost as Weapon)} out of ${q.name}'s hands${bonus}!`, devil ? 'good' : 'info', [by.id, q.id], q.pos);
     if (devil) this.endQuest(q, 'disarmed, ');
@@ -2767,7 +2810,9 @@ export class Sim {
     const duelWin = !!foe && by === foe;
     // What the victim was doing counts, so read it before the death clears it.
     const wasDevil = q.quest?.kind === 'devil';
-    const bounty = by && this.isPrey(by, q) ? this.pay.bounty : 0;
+    // A kill pays what it pays where the victim falls.
+    const here = this.payAt(q.pos);
+    const bounty = by && this.isPrey(by, q) ? here.bounty : 0;
     const group = q.quest?.kind === 'survival' ? q.quest.group : undefined;
     const revenged = !!by && this.revengeFoe(by) === q;
     if (foe) this.finishDuel(q, foe, duelWin ? foe : null, `${q.name} was killed by someone else`);
@@ -2801,7 +2846,7 @@ export class Sim {
     let bonus = '';
     if (by) {
       by.stats.kills++;
-      const pay = revenged ? this.pay.revenge : by.quest?.kind === 'devil' ? this.pay.kill : by.quest?.kind === 'angel' && wasDevil ? this.pay.devil : 0;
+      const pay = revenged ? here.revenge : by.quest?.kind === 'devil' ? here.kill : by.quest?.kind === 'angel' && wasDevil ? here.devil : 0;
       if (pay && !revenged) by.quest!.count++;
       if (pay + bounty) {
         this.award(by, pay + bounty);
@@ -2866,7 +2911,7 @@ export class Sim {
       const names = members.map((q) => q.name).join(', ');
       this.log(
         'survival',
-        `Survival! ${names} must stay alive for ${SURVIVAL_SECONDS / 60} minutes: +${this.pay.bounty} to anyone who kills one`,
+        `Survival! ${names} must stay alive for ${SURVIVAL_SECONDS / 60} minutes: +${this.payAt(t.pos).bounty} to anyone who kills one`,
         'bad',
         members.map((q) => q.id),
         t.pos,
@@ -2880,8 +2925,9 @@ export class Sim {
     const q = p.quest!;
     if (q.payAt !== undefined && this.time >= q.payAt) {
       q.payAt += SURVIVAL_PAY_INTERVAL;
-      q.count += this.pay.survival;
-      this.award(p, this.pay.survival);
+      const pay = this.payAt(p.pos).survival;
+      q.count += pay;
+      this.award(p, pay);
     }
     if (q.revealAt !== undefined && this.time >= q.revealAt) {
       q.revealAt += SURVIVAL_REVEAL_INTERVAL;
@@ -3078,7 +3124,7 @@ export class Sim {
         p.readyAt = this.time + 0.3;
       }
     }
-    this.log('duel', `${a.name} and ${b.name} meet in a duel: ${this.pay.duel} coins at stake`, 'bad', [a.id, b.id]);
+    this.log('duel', `${a.name} and ${b.name} meet in a duel: ${this.payAt(a.pos).duel} coins at stake`, 'bad', [a.id, b.id]);
   }
 
   /** A player's duel opponent, if they are in a duel and the opponent is still in it too. */
@@ -3124,9 +3170,10 @@ export class Sim {
     for (const p of [a, b]) this.endDuelFor(p);
     if (winner) {
       const loser = winner === a ? b : a;
-      winner.coins += this.pay.duel;
-      loser.coins -= this.pay.duel;
-      this.log('duelEnd', `${winner.name} won the duel against ${loser.name} (+${this.pay.duel}, ${loser.name} −${this.pay.duel})`, 'good', [winner.id, loser.id], loser.pos);
+      const stake = this.payAt(loser.pos).duel;
+      winner.coins += stake;
+      loser.coins -= stake;
+      this.log('duelEnd', `${winner.name} won the duel against ${loser.name} (+${stake}, ${loser.name} −${stake})`, 'good', [winner.id, loser.id], loser.pos);
     } else {
       this.log('duelEnd', `The duel between ${a.name} and ${b.name} is over, ${why}: nobody wins`, 'info', [a.id, b.id]);
     }
@@ -3217,7 +3264,7 @@ export class Sim {
     for (const b of [...f.balls]) this.stepBall(f, b, dt);
     // An empty post moves somewhere else, with a full reserve.
     if (f.reserve <= 0 && f.balls.length === 0) {
-      const a = this.findFieldSite(this.rng);
+      const a = this.findFieldSite(this.rng, undefined, this.regionOf(f.arena.center));
       if (!a) return;
       const from = f.arena.center;
       f.arena = a;
@@ -3265,7 +3312,7 @@ export class Sim {
     }
     const passer = this.player(b.lastTouch);
     const mult = ballMultiplier(b.streak);
-    const pts = this.pay.pass * mult;
+    const pts = this.payAt(b.pos).pass * mult;
     b.streak++;
     p.coins += pts;
     b.earned[p.id] = (b.earned[p.id] ?? 0) + pts;
@@ -3299,7 +3346,7 @@ export class Sim {
   }
 
   /** Open, dry and fairly flat ground with no trees near the post, away from other fields. */
-  private findFieldSite(rng: Rng, near?: Vec2): Arena | null {
+  private findFieldSite(rng: Rng, near?: Vec2, region?: number): Arena | null {
     const w = this.world;
     const r = BALL_FIELD_RADIUS;
     const lim = w.halfSize - r - 8;
@@ -3307,9 +3354,12 @@ export class Sim {
       const relax = attempt > 1000;
       const c =
         near && attempt < 500
-          ? wrap(add(near, scale(fromHeading(rng.range(0, Math.PI * 2)), rng.range(25, 70))))
-          : v(rng.range(-lim, lim), rng.range(-lim, lim));
-      if (Math.abs(c.x) > lim || Math.abs(c.z) > lim) continue;
+          ? w.pointNear(rng, near, 25, 70, region)
+          : region === undefined
+            ? v(rng.range(-lim, lim), rng.range(-lim, lim))
+            : w.pointIn(rng, region);
+      // (Kept off the edge of a world of one zone, as it always was; a mixed world runs on past it.)
+      if (region === undefined && (Math.abs(c.x) > lim || Math.abs(c.z) > lim)) continue;
       if (w.blocked(c) || w.streamDistAt(c) < r * 0.6 || this.shackNear(c, SHACK_GAP)) continue;
       if (w.obstaclesNear(c, relax ? 3 : 6).length > 0) continue;
       // A field is open grass: few bushes to run around.
@@ -3343,18 +3393,30 @@ export class Sim {
       if (m.state === 'growing' && time - m.grewAt >= MUSHROOM_SECONDS) {
         m.state = 'rotten';
         m.endedAt = time;
-        this.nextMushroomAt = Math.max(this.nextMushroomAt, time + MUSHROOM_DELAY);
+        this.delayMushrooms(m.pos, time);
       } else if (m.state !== 'growing' && time - (m.endedAt ?? 0) > MUSHROOM_GONE_SECONDS) mushrooms.splice(i, 1);
     }
-    if (time < this.nextMushroomAt || mushrooms.filter((m) => m.state === 'growing').length >= this.mushroomCount) return;
     const w = this.world;
+    // The strip that misses the most of its mushrooms and may have one (one strip: the whole world). Each strip
+    // waits on its own, as in its zone's own world.
+    const growing = mushrooms.filter((m) => m.state === 'growing');
+    const missing = this.mushroomCounts.map((n, k) => (time < (this.nextMushroomAt[k] ?? 0) ? 0 : n - growing.filter((m) => w.stripAt(m.pos) === k).length));
+    const strip = missing.indexOf(Math.max(...missing));
+    if (missing[strip] <= 0) return;
+    const region = w.mixed ? strip : undefined;
     const living = this.players.filter((p) => !p.ghost).map((p) => p.pos);
-    const avoid = mushrooms.filter((m) => m.state === 'growing').map((m) => m.pos);
-    const pos = mushroomSite(this.mushroomRng, w.halfSize, (r, c, a, b) => w.findLand(r, c, a, b), (p) => !this.nearInteraction(p) && !this.inArena(p), living, avoid);
+    const avoid = growing.map((m) => m.pos);
+    const pos = mushroomSite(this.mushroomRng, w.halfSize, (r, c, a, b) => w.findLand(r, c, a, b, region), (p) => !this.nearInteraction(p) && !this.inArena(p), living, avoid);
     if (!pos) return;
     mushrooms.push({ id: this.nextMushroomId++, pos, state: 'growing', grewAt: time, by: null, endedAt: null });
     // The next one waits a little, so they do not all come up together.
-    this.nextMushroomAt = time + MUSHROOM_DELAY;
+    this.nextMushroomAt[w.stripAt(pos)] = time + MUSHROOM_DELAY;
+  }
+
+  /** A mushroom here is gone: the next one in its strip waits a while. */
+  private delayMushrooms(at: Vec2, time: number) {
+    const k = this.world.stripAt(at);
+    this.nextMushroomAt[k] = Math.max(this.nextMushroomAt[k] ?? 0, time + MUSHROOM_DELAY);
   }
 
   private pickMushroom(p: Player, m: Mushroom) {
@@ -3363,9 +3425,9 @@ export class Sim {
     m.endedAt = this.time;
     p.pickTarget = null;
     p.pickProgress = 0;
-    this.nextMushroomAt = Math.max(this.nextMushroomAt, this.time + MUSHROOM_DELAY);
-    this.award(p, this.pay.mushroom);
-    this.log('mushroom', `${p.name} found a mushroom (+${this.pay.mushroom})`, 'good', [p.id], m.pos);
+    this.delayMushrooms(m.pos, this.time);
+    this.award(p, this.payAt(m.pos).mushroom);
+    this.log('mushroom', `${p.name} found a mushroom (+${this.payAt(m.pos).mushroom})`, 'good', [p.id], m.pos);
   }
 
   // ---- the blooms ------------------------------------------------------------
@@ -3455,7 +3517,8 @@ export class Sim {
   private sendStorm(s: Storm) {
     const rng = this.stormRng;
     const from = stormPos(s, this.time);
-    s.to = wrap(add(from, scale(fromHeading(rng.range(0, Math.PI * 2)), rng.range(STORM_LEG_MIN, STORM_LEG_MAX))));
+    // In a mixed world a storm keeps to its zone's strip: a straight leg between two spots in it stays in it.
+    s.to = this.world.pointNear(rng, from, STORM_LEG_MIN, STORM_LEG_MAX, this.regionOf(from));
     s.from = from;
     s.leftAt = this.time;
     s.arrivesAt = this.time + dist(s.from, s.to) / STORM_SPEED;
@@ -3502,6 +3565,7 @@ export class Sim {
    */
   private sendBloom(b: Bloom) {
     const from = bloomPos(b, this.time);
+    const region = this.regionOf(from);
     const blooms = this.bloomsNear(b);
     const near = [...blooms, ...this.gamesNear(b)];
     const others = this.blooms.filter((o) => o !== b);
@@ -3511,7 +3575,7 @@ export class Sim {
       let pick: Vec2 | undefined;
       let worst = Infinity;
       for (let i = 0; i < 8 && worst > 0; i++) {
-        const c = this.bloomSite(from, minDist, 140, ok);
+        const c = this.bloomSite(from, minDist, 140, ok, region);
         if (!c) break;
         const crowd = this.tripCrowding(from, c);
         if (crowd < worst) [pick, worst] = [c, crowd];
@@ -3531,9 +3595,9 @@ export class Sim {
   }
 
   /** A good place for a bloom that also passes this test, if one is found. */
-  private bloomSite(near: Vec2, minDist: number, maxDist: number, ok: (c: Vec2) => boolean): Vec2 | undefined {
+  private bloomSite(near: Vec2, minDist: number, maxDist: number, ok: (c: Vec2) => boolean, region?: number): Vec2 | undefined {
     for (let attempt = 0; attempt < 40; attempt++) {
-      const a = this.world.findArenaSite(this.bloomRng, near, minDist, maxDist, 0);
+      const a = this.world.findArenaSite(this.bloomRng, near, minDist, maxDist, 0, region);
       if (!a) return undefined;
       if (ok(a.center)) return a.center;
     }
@@ -3768,7 +3832,7 @@ export class Sim {
     const g = this.shootById(pg.gameId);
     let bonus = '';
     if (by) {
-      const pay = flying ? this.pay.flyingPigeon : this.pay.pigeon;
+      const pay = flying ? this.payAt(pg.pos).flyingPigeon : this.payAt(pg.pos).pigeon;
       this.award(by, pay);
       by.stats.pigeons++;
       bonus = ` (+${pay})`;
@@ -3847,11 +3911,12 @@ export class Sim {
   /** A shoot spot moves to another patch of trees after its shoot. */
   moveRange(r: ShootSpot) {
     const from = r.arena;
-    const next = this.findShootSite(from.center, 55, 140, r) ?? this.findShootSite(from.center, 30, 260, r);
+    const region = this.regionOf(from.center);
+    const next = this.findShootSite(from.center, 55, 140, r, region) ?? this.findShootSite(from.center, 30, 260, r, region);
     if (!next) return;
     r.arena = next;
     for (const t of this.totems) {
-      if (dist(t.pos, next.center) < next.radius * 0.6) t.pos = this.findTotemSpot();
+      if (dist(t.pos, next.center) < next.radius * 0.6) t.pos = this.findTotemSpot(undefined, this.rng, this.regionOf(t.pos));
     }
     const d = Math.round(dist(from.center, next.center));
     this.log('arena', `A new pigeon shoot appeared ${d} m ${compassDir(from.center, next.center)} of the last one`, 'info', [], next.center);
@@ -4065,7 +4130,7 @@ export class Sim {
       const owner = this.player(s.owner);
       if (!owner || s.loot <= 0) continue;
       picks[owner.id] = s.loot;
-      earned[owner.id] = s.loot * this.pay.loot;
+      earned[owner.id] = s.loot * this.payAt(h.arena.center).loot;
       this.award(owner, earned[owner.id]);
     }
     // Who lost everything, or only carried or robbed, took part too.
@@ -4105,20 +4170,22 @@ export class Sim {
   /** A heist spot moves somewhere else after its heist. */
   moveHeist(h: HeistSpot) {
     const from = h.arena;
-    const next = this.findHeistSite(from.center, 55, 140, h) ?? this.findHeistSite(from.center, 30, this.world.halfSize * 1.4, h);
+    const region = this.regionOf(from.center);
+    const next =
+      this.findHeistSite(from.center, 55, 140, h, this.rng, region) ?? this.findHeistSite(from.center, 30, this.world.halfSize * 1.4, h, this.rng, region);
     if (!next) return;
     h.arena = next;
     for (const t of this.totems) {
-      if (!ghostOnly(t.kind) && t.gatherUntil === undefined && dist(t.pos, next.center) < next.radius + 3) t.pos = this.findTotemSpot();
+      if (!ghostOnly(t.kind) && t.gatherUntil === undefined && dist(t.pos, next.center) < next.radius + 3) t.pos = this.findTotemSpot(undefined, this.rng, this.regionOf(t.pos));
     }
     const d = Math.round(dist(from.center, next.center));
     this.log('arena', `A new heist spot appeared ${d} m ${compassDir(from.center, next.center)} of the last one`, 'info', [], next.center);
   }
 
   /** A site for a heist spot that keeps its distance from the other games, and whose middle is clear. */
-  private findHeistSite(near: Vec2, minDist: number, maxDist: number, self?: HeistSpot, rng: Rng = this.rng): Arena | null {
+  private findHeistSite(near: Vec2, minDist: number, maxDist: number, self?: HeistSpot, rng: Rng = this.rng, region?: number): Arena | null {
     for (let attempt = 0; attempt < 150; attempt++) {
-      const a = this.world.findHeistSite(rng, near, minDist, maxDist, this.nextArenaId);
+      const a = this.world.findHeistSite(rng, near, minDist, maxDist, this.nextArenaId, region);
       if (!a) return null;
       if (this.heists.some((h) => h !== self && dist(h.arena.center, a.center) < h.arena.radius + a.radius + 15)) continue;
       if (this.fields.some((h) => dist(h.arena.center, a.center) < h.arena.radius + a.radius)) continue;
@@ -4133,9 +4200,9 @@ export class Sim {
   }
 
   /** A site for a shoot spot that keeps its distance from other game spots. */
-  private findShootSite(near: Vec2, minDist: number, maxDist: number, self?: ShootSpot): Arena | null {
+  private findShootSite(near: Vec2, minDist: number, maxDist: number, self?: ShootSpot, region?: number): Arena | null {
     for (let attempt = 0; attempt < 120; attempt++) {
-      const a = this.world.findShootSite(this.rng, near, minDist, maxDist, this.nextArenaId);
+      const a = this.world.findShootSite(this.rng, near, minDist, maxDist, this.nextArenaId, region);
       if (!a) return null;
       if (this.shackNear(a.center, SHACK_GAP)) continue;
       if (this.ranges.some((r) => r !== self && dist(r.arena.center, a.center) < r.arena.radius + a.radius + 15)) continue;

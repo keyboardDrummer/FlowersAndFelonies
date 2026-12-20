@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { inViewCone, ViewConePass } from './viewCone';
-import { ZoneAir, ZoneLook, dotTexture, lookOf } from './zoneLooks';
+import { ZoneAir, ZoneLook, blendColor, blendLook, dotTexture, lookFor, lookOf } from './zoneLooks';
 import { StormViews } from './storm';
 import { CSS2DObject, CSS2DRenderer } from 'three/examples/jsm/renderers/CSS2DRenderer.js';
-import { Rng, Vec2, angleDiff, dist, heading, nearCopy, sub, wrapDelta } from '../sim/math';
+import { Rng, Vec2, angleDiff, dist, heading, nearCopy, sub, wrapCoord, wrapDelta } from '../sim/math';
 import {
   ARROW_LAUNCH_HEIGHT,
   ARROW_SPEED,
@@ -442,8 +442,12 @@ export class WorldView {
   private mushrooms = new Map<number, { root: THREE.Group; glow: THREE.Sprite; shown: number; rotten: boolean }>();
   private sun!: THREE.DirectionalLight;
   private look!: ZoneLook;
-  /** Petals, leaves or embers in the air, depending on the zone. */
-  private air: ZoneAir | null = null;
+  /** Petals, leaves or embers in the air, depending on the zone; in a mixed world one for each look, shown by its share where you are. */
+  private airs: { look: ZoneLook; air: ZoneAir }[] = [];
+  /** The light from sky and ground. */
+  private hemi!: THREE.HemisphereLight;
+  /** In a mixed world: the x the sky, fog and light were last blended for. */
+  private lookX = NaN;
   private fieldMarkers: GameMarker[] = [];
   /** The balls piled on each keep-up post: one goes each time the post hands one out. */
   private fieldPiles: THREE.Object3D[][] = [];
@@ -537,12 +541,13 @@ export class WorldView {
 
   private buildStatic(w: World) {
     const s = this.scene;
-    const look = (this.look = lookOf(w.zone));
+    const look = (this.look = w.mixed ? blendLook(w, w.spawnPoint.x) : lookOf(w.zone));
     this.viewCone.setVeil(look.veil);
     s.background = new THREE.Color(look.sky);
     s.fog = new THREE.Fog(look.sky, look.fogNear, look.fogFar);
 
-    s.add(new THREE.HemisphereLight(look.skyLight, look.groundLight, look.skyPower));
+    this.hemi = new THREE.HemisphereLight(look.skyLight, look.groundLight, look.skyPower);
+    s.add(this.hemi);
     this.sun = new THREE.DirectionalLight(look.sun, look.sunPower);
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(2048, 2048);
@@ -563,6 +568,14 @@ export class WorldView {
 
     const rng = new Rng(42);
     const rot = () => new THREE.Quaternion().setFromEuler(new THREE.Euler(0, rng.range(0, 6), 0));
+    // In a mixed world each thing takes the colours of its zone (near a border, of one of the two, by chance).
+    // Its own random numbers, so a world of one zone looks as it always did.
+    const zoneRng = new Rng(45);
+    const lookAt = (x: number) => lookFor(w, x, zoneRng);
+    const tinted = (pick: (l: ZoneLook) => number) => (w.mixed ? 0xffffff : pick(look));
+    const trunkColors: number[] = [];
+    const blossomColors: number[] = [];
+    const leafColors: number[] = [];
 
     // Trees: blossom trees in the open, dark green ones in groves.
     const trunks: THREE.Matrix4[] = [];
@@ -576,12 +589,19 @@ export class WorldView {
       const r = t.blossom ? t.height * 0.42 : t.height * 0.38;
       const cy = y + trunkH + r * 0.7;
       (t.blossom ? blossomCrowns : leafCrowns).push(compose(t.pos.x, cy, t.pos.z, rot(), r, r * 0.85, r));
+      if (w.mixed) {
+        const l = lookAt(t.pos.x);
+        trunkColors.push(l.trunk);
+        const palette = t.blossom ? l.blossom : l.leaves;
+        const list = t.blossom ? blossomColors : leafColors;
+        list.push(palette[(list.length * 7 + (list.length >> 2)) % palette.length]);
+      }
       this.occluders.push({ c: new THREE.Vector3(t.pos.x, cy, t.pos.z), r: r * 0.95 });
     }
-    land.add(instanced(new THREE.CylinderGeometry(0.22, 0.32, 1, 7), lambert(look.trunk), trunks, true));
+    land.add(instanced(new THREE.CylinderGeometry(0.22, 0.32, 1, 7), lambert(tinted((l) => l.trunk)), trunks, true, undefined, w.mixed ? trunkColors : undefined));
     const crownGeo = new THREE.IcosahedronGeometry(1, 1);
-    land.add(instanced(crownGeo, lambert(0xffffff, true), blossomCrowns, true, look.blossom));
-    land.add(instanced(crownGeo, lambert(0xffffff, true), leafCrowns, true, look.leaves));
+    land.add(instanced(crownGeo, lambert(0xffffff, true), blossomCrowns, true, look.blossom, w.mixed ? blossomColors : undefined));
+    land.add(instanced(crownGeo, lambert(0xffffff, true), leafCrowns, true, look.leaves, w.mixed ? leafColors : undefined));
 
     // Boulders.
     const boulders = w.boulders.map((b) => {
@@ -589,29 +609,43 @@ export class WorldView {
       this.occluders.push({ c: new THREE.Vector3(b.pos.x, y + b.height * 0.4, b.pos.z), r: b.radius * 0.9 });
       return compose(b.pos.x, y + b.height * 0.25, b.pos.z, rot(), b.radius, b.height, b.radius);
     });
-    land.add(instanced(new THREE.DodecahedronGeometry(1, 0), lambert(look.boulder, true), boulders, true));
+    const boulderColors = w.mixed ? w.boulders.map((b) => lookAt(b.pos.x).boulder) : undefined;
+    land.add(instanced(new THREE.DodecahedronGeometry(1, 0), lambert(tinted((l) => l.boulder), true), boulders, true, undefined, boulderColors));
 
     // Bushes, where flowers hide.
     const bushes = w.bushes.map((b) =>
       compose(b.pos.x, w.terrainAt(b.pos.x, b.pos.z) + b.radius * 0.5, b.pos.z, rot(), b.radius, b.radius * 0.75, b.radius),
     );
-    land.add(instanced(new THREE.IcosahedronGeometry(1, 1), lambert(look.bush, true), bushes, true));
+    const bushColors = w.mixed ? w.bushes.map((b) => lookAt(b.pos.x).bush) : undefined;
+    land.add(instanced(new THREE.IcosahedronGeometry(1, 1), lambert(tinted((l) => l.bush), true), bushes, true, undefined, bushColors));
 
-    // Grass tufts.
+    // Grass tufts: in a mixed world, each strip as many per square meter as its zone has on a map of 320 x 320 m.
     const tufts: THREE.Matrix4[] = [];
-    for (let i = 0; i < look.tufts; i++) {
-      const x = rng.range(-w.halfSize, w.halfSize);
-      const z = rng.range(-w.halfSize, w.halfSize);
-      if (w.isWater({ x, z })) continue;
-      const h = rng.range(0.15, 0.35);
-      tufts.push(compose(x, w.terrainAt(x, z) + h / 2, z, rot(), 1, h, 1));
-    }
-    land.add(instanced(new THREE.ConeGeometry(0.07, 1, 4), lambert(look.tuft), tufts, false));
-    if (look.ruins) this.buildRuins(w, land);
-    if (look.clouds) this.buildClouds(w, land, look.clouds);
-    if (look.air) {
-      this.air = new ZoneAir(look.air, dotTexture());
-      s.add(this.air.points);
+    const tuftColors: number[] = [];
+    const strips = w.mixed ? w.strips.map((z) => lookOf(z)) : [look];
+    strips.forEach((l, k) => {
+      const count = w.mixed ? Math.round((l.tufts * w.stripWidth * w.size) / (320 * 320)) : l.tufts;
+      for (let i = 0; i < count; i++) {
+        let x = rng.range(-w.halfSize, w.halfSize);
+        const z = rng.range(-w.halfSize, w.halfSize);
+        if (w.mixed) x = wrapCoord(k * w.stripWidth + x * (w.stripWidth / w.size));
+        if (w.isWater({ x, z })) continue;
+        const h = rng.range(0.15, 0.35);
+        tufts.push(compose(x, w.terrainAt(x, z) + h / 2, z, rot(), 1, h, 1));
+        if (w.mixed) tuftColors.push(lookAt(x).tuft);
+      }
+    });
+    land.add(instanced(new THREE.ConeGeometry(0.07, 1, 4), lambert(tinted((l) => l.tuft)), tufts, false, undefined, w.mixed ? tuftColors : undefined));
+    if (w.mixed ? strips.some((l) => l.ruins) : look.ruins) this.buildRuins(w, land);
+    strips.forEach((l, k) => {
+      if (l.clouds) this.buildClouds(w, land, l.clouds, w.mixed ? k : undefined);
+    });
+    // Petals, leaves or embers: one for each look that has them.
+    for (const l of new Set(strips)) {
+      if (!l.air) continue;
+      const air = new ZoneAir(l.air, dotTexture());
+      this.airs.push({ look: l, air });
+      s.add(air.points);
     }
 
     const L = w.size;
@@ -638,6 +672,28 @@ export class WorldView {
     s.add(this.senseBeam);
   }
 
+  /** In a mixed world: the sky, fog and light of the zones where you are, shading from one into the next as you walk. */
+  private blendLookAt(w: World, x: number) {
+    for (const { look, air } of this.airs) {
+      const share = w.mixAt(x).reduce((sum, m) => sum + (lookOf(w.strips[m.strip]) === look ? m.weight : 0), 0);
+      air.points.visible = share > 0.02;
+      (air.points.material as THREE.PointsMaterial).opacity = 0.9 * share;
+    }
+    if (Math.abs(x - this.lookX) < 0.5) return;
+    this.lookX = x;
+    const look = (this.look = blendLook(w, x));
+    this.viewCone.setVeil(look.veil);
+    (this.scene.background as THREE.Color).set(look.sky);
+    const fog = this.scene.fog as THREE.Fog;
+    fog.color.set(look.sky);
+    fog.near = look.fogNear;
+    fog.far = look.fogFar;
+    this.hemi.color.set(look.skyLight);
+    this.hemi.groundColor.set(look.groundLight);
+    this.hemi.intensity = look.skyPower;
+    this.sun.color.set(look.sun);
+  }
+
   /** Sharpened stakes leaning out around the bigger boulders (which are solid anyway), some with a torn banner. */
   private buildRuins(w: World, land: THREE.Group) {
     const rng = new Rng(43);
@@ -645,6 +701,7 @@ export class WorldView {
     const banners: THREE.Matrix4[] = [];
     for (const b of w.boulders) {
       if (b.radius < 1.1) continue;
+      if (w.mixed && !lookOf(w.zoneAt(b.pos)).ruins) continue;
       const y = w.terrainAt(b.pos.x, b.pos.z);
       const turn = rng.range(0, Math.PI * 2);
       for (let k = 0; k < 4; k++) {
@@ -669,11 +726,14 @@ export class WorldView {
   }
 
   /** Puffy clouds high over the land. */
-  private buildClouds(w: World, land: THREE.Group, n: number) {
-    const rng = new Rng(44);
+  private buildClouds(w: World, land: THREE.Group, n: number, strip?: number) {
+    const rng = new Rng(44 + (strip ?? 0));
     const puffs: THREE.Matrix4[] = [];
+    // Over a strip of a mixed world: as many over it as over that zone's own map, for the area.
+    if (strip !== undefined) n = Math.round((n * w.stripWidth * w.size) / (260 * 260));
     for (let i = 0; i < n; i++) {
-      const x = rng.range(-w.halfSize, w.halfSize);
+      let x = rng.range(-w.halfSize, w.halfSize);
+      if (strip !== undefined) x = wrapCoord(strip * w.stripWidth + x * ((w.stripWidth - 20) / w.size));
       const z = rng.range(-w.halfSize, w.halfSize);
       const y = rng.range(48, 66);
       for (let k = 0; k < 4; k++) {
@@ -700,11 +760,25 @@ export class WorldView {
     const mud = new THREE.Color(this.look.mud);
     const bed = new THREE.Color(this.look.bed);
     const c = new THREE.Color();
+    // In a mixed world the ground's colours shade from zone to zone, by x (one set for each meter across).
+    const columns = new Map<number, THREE.Color[]>();
+    const columnAt = (x: number) => {
+      const key = Math.round(x);
+      let cols = columns.get(key);
+      if (!cols) {
+        cols = [(l: ZoneLook) => l.grass, (l: ZoneLook) => l.lush, (l: ZoneLook) => l.dry, (l: ZoneLook) => l.rock, (l: ZoneLook) => l.mud, (l: ZoneLook) => l.bed].map((pick) =>
+          blendColor(w, key, pick),
+        );
+        columns.set(key, cols);
+      }
+      return cols;
+    };
     for (let i = 0; i < pos.count; i++) {
       const x = pos.getX(i);
       const z = pos.getZ(i);
       const y = w.terrainAt(x, z);
       pos.setY(i, y);
+      if (w.mixed) [grass, lush, dry, rock, mud, bed].forEach((col, k) => col.copy(columnAt(x)[k]));
       const slope =
         Math.abs(w.terrainAt(x + 1, z) - w.terrainAt(x - 1, z)) + Math.abs(w.terrainAt(x, z + 1) - w.terrainAt(x, z - 1));
       const sd = w.streamDistAt({ x, z });
@@ -725,7 +799,8 @@ export class WorldView {
   private buildWater(w: World): THREE.Group {
     const group = new THREE.Group();
     const mat = new THREE.MeshPhongMaterial({
-      color: this.look.water,
+      color: w.mixed ? 0xffffff : this.look.water,
+      vertexColors: w.mixed,
       transparent: true,
       opacity: 0.82,
       shininess: 90,
@@ -736,6 +811,7 @@ export class WorldView {
       const half = STREAM_HALF_WIDTH + 0.8;
       const verts: number[] = [];
       const idx: number[] = [];
+      const colors: number[] = [];
       for (let i = 0; i < s.points.length; i++) {
         const a = s.points[Math.max(0, i - 1)];
         const b = s.points[Math.min(s.points.length - 1, i + 1)];
@@ -747,6 +823,10 @@ export class WorldView {
         const p = s.points[i];
         const y = s.waterY[i];
         verts.push(p.x + nx * half, y, p.z + nz * half, p.x - nx * half, y, p.z - nz * half);
+        if (w.mixed) {
+          const col = blendColor(w, p.x, (l) => l.water);
+          colors.push(col.r, col.g, col.b, col.r, col.g, col.b);
+        }
         if (i > 0) {
           const k = i * 2;
           idx.push(k - 2, k - 1, k, k - 1, k + 1, k);
@@ -754,6 +834,7 @@ export class WorldView {
       }
       const geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+      if (w.mixed) geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
       geo.setIndex(idx);
       geo.computeVertexNormals();
       group.add(new THREE.Mesh(geo, mat));
@@ -2048,9 +2129,10 @@ export class WorldView {
     }
 
     // Shadows follow the player.
+    if (w.mixed) this.blendLookAt(w, target.x);
     const [sx, sy, sz] = this.look.sunAt;
     this.sun.position.set(target.x + sx, target.y + sy, target.z + sz);
-    this.air?.update(dt, time, target);
+    for (const { air } of this.airs) air.update(dt, time, target);
     this.sun.target.position.copy(target);
 
     this.viewCone.render(this.scene, this.camera, target, this.cameraYaw, this.movers());
@@ -2764,11 +2846,12 @@ function compose(x: number, y: number, z: number, q: THREE.Quaternion, sx: numbe
   return new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), q, new THREE.Vector3(sx, sy, sz));
 }
 
-function instanced(geo: THREE.BufferGeometry, mat: THREE.Material, matrices: THREE.Matrix4[], shadows: boolean, colors?: number[]) {
+function instanced(geo: THREE.BufferGeometry, mat: THREE.Material, matrices: THREE.Matrix4[], shadows: boolean, colors?: number[], each?: number[]) {
   const mesh = new THREE.InstancedMesh(geo, mat, Math.max(1, matrices.length));
   matrices.forEach((m, i) => mesh.setMatrixAt(i, m));
-  // Each in one of the colours, mixed as by chance but the same for everyone.
-  if (colors) matrices.forEach((_, i) => mesh.setColorAt(i, new THREE.Color(colors[(i * 7 + (i >> 2)) % colors.length])));
+  // Each its own colour; or each in one of the colours, mixed as by chance but the same for everyone.
+  if (each) matrices.forEach((_, i) => mesh.setColorAt(i, new THREE.Color(each[i])));
+  else if (colors) matrices.forEach((_, i) => mesh.setColorAt(i, new THREE.Color(colors[(i * 7 + (i >> 2)) % colors.length])));
   mesh.count = matrices.length;
   mesh.castShadow = shadows;
   mesh.receiveShadow = true;

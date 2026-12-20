@@ -1,0 +1,109 @@
+import { describe, expect, it } from 'vitest';
+import { COINS_PER_FLOWER, Sim } from '../src/sim/sim';
+import { World, ZONE_BLEND } from '../src/sim/world';
+import { v } from '../src/sim/math';
+import { MIXED, WORLDS, ZONES, zoneOf } from '../src/sim/zones';
+
+const mixed = (seed = 5) => new World(seed, undefined, MIXED);
+const step = (sim: Sim, seconds: number) => {
+  for (let t = 0; t < seconds; t += 1 / 30) sim.step(1 / 30);
+};
+/** The zone of each thing's spot, counted per strip. */
+const perStrip = (w: World, spots: { x: number; z: number }[]) => [0, 1, 2, 3].map((k) => spots.filter((p) => w.stripAt(p) === k).length);
+
+describe('the mixed world', () => {
+  const w = mixed();
+
+  it('is on the start screen, next to the three zones', () => {
+    expect(WORLDS.map((z) => z.id)).toEqual(['start', 'average', 'warzone', 'mixed']);
+    expect(zoneOf('mixed')).toBe(MIXED);
+  });
+
+  it('has, west to east, average, start, average and warzone, each running all the way round north-south', () => {
+    expect(w.size).toBe(640);
+    expect(w.stripWidth).toBe(160);
+    const zoneAtX = (x: number) => w.zoneAt(v(x, 0)).id;
+    // Strips 160 m wide, the start's from -80 to 80 m.
+    expect([-200, -100, 0, 100, 200, 260, 300].map(zoneAtX)).toEqual(['average', 'average', 'start', 'average', 'average', 'warzone', 'warzone']);
+    // East of the warzone, past the map's edge, the first average strip again.
+    expect(zoneAtX(-310)).toBe('warzone');
+    expect(zoneAtX(-230)).toBe('average');
+    // Along north-south, the same zone all the way.
+    for (const z of [-319, -100, 0, 150, 319]) expect(w.zoneAt(v(0, z)).id).toBe('start');
+    expect(w.zoneAt(w.spawnPoint).id).toBe('start');
+  });
+
+  it('has no hard borders: the land shades from one zone into the next', () => {
+    for (let x = -320; x < 320; x += 0.5) {
+      const mix = w.mixAt(x);
+      expect(mix.reduce((s, m) => s + m.weight, 0)).toBeCloseTo(1);
+    }
+    // Half and half on a border, all of one zone well inside it.
+    expect(w.mixAt(80).map((m) => m.weight)).toEqual([0.5, 0.5]);
+    expect(w.mixAt(80 - ZONE_BLEND - 1)).toEqual([{ strip: 0, weight: 1 }]);
+    // The hills do not jump at a border (start: 0.6 of the usual, average: 1).
+    for (let x = 60; x < 100; x += 1) expect(Math.abs(w.landAt(x + 1).hills - w.landAt(x).hills)).toBeLessThan(0.05);
+    // More trees in the warzone than in the start, per strip.
+    const trees = perStrip(w, w.trees.map((t) => t.pos));
+    expect(trees[2]).toBeGreaterThan(trees[0] * 2);
+  });
+
+  it('gives each strip its own zone\'s games and totems', () => {
+    const sim = new Sim(mixed(), 6);
+    const strips = [ZONES[0], ZONES[1], ZONES[2], ZONES[1]];
+    const counts = (x: keyof (typeof ZONES)[0]['games']) => strips.map((z) => z.games[x]);
+    expect(perStrip(sim.world, sim.ranges.map((r) => r.arena.center))).toEqual(counts('shootSpots'));
+    expect(perStrip(sim.world, sim.fields.map((r) => r.arena.center))).toEqual(counts('ballFields'));
+    expect(perStrip(sim.world, sim.heists.map((r) => r.arena.center))).toEqual(counts('heistSpots'));
+    expect(perStrip(sim.world, sim.blooms.map((b) => b.from))).toEqual(counts('blooms'));
+    for (const kind of ['devil', 'angel', 'survival', 'judge'] as const)
+      expect(perStrip(sim.world, sim.totems.filter((t) => t.kind === kind).map((t) => t.pos))).toEqual(strips.map((z) => z.totems[kind]));
+    // Revival totems are further apart where it is more dangerous.
+    const revive = perStrip(sim.world, sim.totems.filter((t) => t.kind === 'revive').map((t) => t.pos));
+    expect(revive[0]).toBeGreaterThan(revive[1]);
+    expect(revive[1]).toBeGreaterThan(revive[2]);
+    // The one storm is the start zone's.
+    expect(perStrip(sim.world, sim.storms.map((s) => s.from))).toEqual([1, 0, 0, 0]);
+    // Neutral shacks: a cobbler in the start; a smithy, bowyer and cobbler in each other strip.
+    const shacks = (k: number) => sim.shacks.filter((s) => sim.world.stripAt(s.pos) === k).map((s) => s.kind).sort();
+    expect(shacks(0)).toEqual(['boots']);
+    for (const k of [1, 2, 3]) expect(shacks(k)).toEqual(['boots', 'melee', 'ranged']);
+  }, 60000);
+
+  it('keeps games in their strip when they move on', () => {
+    const sim = new Sim(mixed(7), 8);
+    const before = {
+      ranges: sim.ranges.map((r) => sim.world.stripAt(r.arena.center)),
+      heists: sim.heists.map((h) => sim.world.stripAt(h.arena.center)),
+    };
+    for (let i = 0; i < 6; i++) {
+      for (const r of sim.ranges) sim.moveRange(r);
+      for (const h of sim.heists) sim.moveHeist(h);
+    }
+    expect(sim.ranges.map((r) => sim.world.stripAt(r.arena.center))).toEqual(before.ranges);
+    expect(sim.heists.map((h) => sim.world.stripAt(h.arena.center))).toEqual(before.heists);
+    const blooms = sim.blooms.map((b) => sim.world.stripAt(b.from));
+    const storms = sim.storms.map((s) => sim.world.stripAt(s.from));
+    step(sim, 600);
+    expect(sim.blooms.map((b) => sim.world.stripAt(b.to))).toEqual(blooms);
+    expect(sim.storms.map((s) => sim.world.stripAt(s.to))).toEqual(storms);
+    // Mushrooms: each strip has its zone's number.
+    expect(perStrip(sim.world, sim.mushrooms.filter((m) => m.state === 'growing').map((m) => m.pos))).toEqual([3, 2, 2, 2]);
+  }, 60000);
+
+  it('pays what the zone pays where it happens', () => {
+    const sim = new Sim(mixed(), 6);
+    const at = (x: number) => sim.payAt(v(x, 0)).flower;
+    expect([at(0), at(160), at(320), at(-160)]).toEqual([1, 1.5, 4, 1.5].map((m) => m * COINS_PER_FLOWER));
+    // Where you start: the start zone's pay.
+    expect(sim.pay.flower).toBe(COINS_PER_FLOWER);
+  });
+
+  it('leaves a world of one zone as it was: one strip, the same pay everywhere', () => {
+    const one = new World(5, undefined, zoneOf('warzone'));
+    expect(one.strips).toHaveLength(1);
+    expect(one.mixed).toBe(false);
+    const sim = new Sim(one, 6);
+    expect(sim.payAt(v(100, -40))).toBe(sim.pay);
+  });
+});

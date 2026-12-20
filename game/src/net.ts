@@ -26,7 +26,7 @@ import {
 } from './sim/sim';
 import { AIDirector, Personality } from './sim/ai';
 import { Rng } from './sim/math';
-import { PUBLIC_PLAYERS, balanceBots } from './sim/roster';
+import { MIXED_PUBLIC_PLAYERS, PUBLIC_PLAYERS, balanceBots } from './sim/roster';
 import { HeistSpot } from './sim/heist';
 import { SeekKind, Skills, isValidBuild } from './sim/skills';
 import { Wardrobe, sanitizeWardrobe } from './sim/cosmetics';
@@ -36,7 +36,7 @@ import type { Mushroom } from './sim/mushrooms';
 import { Bike } from './sim/bike';
 import { BuildOrder, Shack, isShackKind } from './sim/shacks';
 import { Storm } from './sim/storm';
-import { Zone, ZoneId } from './sim/zones';
+import { WorldId, Zone } from './sim/zones';
 import { Frame, Reassembler, frameBytes, frames } from './wire';
 import { MAX_FRIENDS, isTag } from './friends';
 import { Delta, WireState, diff, patch, toWire } from './sync';
@@ -80,14 +80,17 @@ export const privatePeerId = (code: string) => ID_PREFIX + code;
  * Players in a public game: PUBLIC_PLAYERS, or ?publicSize=N in the page URL (for trying things out
  * with few browsers; such games are separate from the normal ones).
  */
-export function publicSize(): number {
+export function publicSize(world?: WorldId): number {
   const n = Number(new URLSearchParams(location.search).get('publicSize'));
-  return Number.isInteger(n) && n >= 2 && n <= 100 ? n : PUBLIC_PLAYERS;
+  return Number.isInteger(n) && n >= 2 && n <= 100 ? n : usualPublicSize(world);
 }
 
+/** Players in a public game of this world, unless the page URL says otherwise: more in the bigger mixed world. */
+export const usualPublicSize = (world?: WorldId) => (world === 'mixed' ? MIXED_PUBLIC_PLAYERS : PUBLIC_PLAYERS);
+
 /** Public game n (1, 2, ...) of a zone, in this build. Every zone has public games of its own. */
-export function publicPeerId(zone: ZoneId, n: number, size = PUBLIC_PLAYERS) {
-  return `${ID_PREFIX}pub-${BUILD_ID.replace(/[^a-z0-9]/gi, '')}-${zone}-${size === PUBLIC_PLAYERS ? '' : `s${size}-`}${n}`;
+export function publicPeerId(zone: WorldId, n: number, size = usualPublicSize(zone)) {
+  return `${ID_PREFIX}pub-${BUILD_ID.replace(/[^a-z0-9]/gi, '')}-${zone}-${size === usualPublicSize(zone) ? '' : `s${size}-`}${n}`;
 }
 
 /** Identifies this browser tab in a game, also across a reload and a host switch. */
