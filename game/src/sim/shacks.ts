@@ -1,5 +1,5 @@
 /**
- * Shacks: the buildings that sell weapons and boots. None stand on the map at the start:
+ * Shacks: the buildings that sell weapons, boots and bikes. None stand on the map at the start:
  * a living player builds one, for a good deal of Prestige. From then on a share of every
  * sale is Prestige for its builder. A shack takes a few hits before it comes down, and a
  * devil is richly paid for bringing one down.
@@ -7,7 +7,7 @@
 import { Vec2 } from './math';
 import { Weapon, weaponClass } from './weapons';
 
-/** What a shack sells: close-range weapons (and the shield), bows, or boots. Each is a different building. */
+/** What a shack sells: close-range weapons (and the shield), bows, or boots and bikes. Each is a different building. */
 export type ShackKind = 'melee' | 'ranged' | 'boots';
 
 export interface ShackSpec {
@@ -23,7 +23,7 @@ export interface ShackSpec {
 export const SHACKS: ShackSpec[] = [
   { id: 'melee', name: 'Smithy', article: 'a smithy', blurb: 'Melee weapons and the shield.', color: 0xe0662a },
   { id: 'ranged', name: 'Bowyer', article: 'a bowyer', blurb: 'Bows and the crossbow.', color: 0x1f8a4c },
-  { id: 'boots', name: 'Cobbler', article: 'a cobbler', blurb: 'Boots.', color: 0x12a5a8 },
+  { id: 'boots', name: 'Cobbler', article: 'a cobbler', blurb: 'Boots and bikes.', color: 0x12a5a8 },
 ];
 const BY_ID = new Map(SHACKS.map((s) => [s.id, s]));
 export const shackSpec = (kind: ShackKind): ShackSpec => BY_ID.get(kind)!;

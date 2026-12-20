@@ -2,6 +2,7 @@
  * The game manual: abilities, keys, the games and the scoring. Numbers come
  * straight from the rules, so the manual stays right when they are tuned.
  */
+import { BIKE_OFF_SECONDS, BIKE_ON_SECONDS, BIKE_PRICE, BIKE_SECONDS, BIKE_TOP } from './sim/bike';
 import { QUIET_COST, QUIET_REGEN, RUNNER_REGEN, SKATE_RAMP, SKATE_START, SKATE_TOP, WINDED_SPEED, bootSpec } from './sim/boots';
 import { PRICE_BASE, PRICE_OWNED_GROWTH, PRICE_TIER_GROWTH } from './sim/cosmetics';
 import { BASH_DELAY, BLOCK_COOLDOWN, BLOCK_TIME, SHIELD_SPEED, WEAPONS } from './sim/weapons';
@@ -235,6 +236,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <tr><td><kbd>Space</kbd></td><td>Jump, about ${r1(JUMP_HEIGHT)} m high. Costs a little stamina. The only way to touch a keep-up ball.</td></tr>
         <tr><td><kbd>E</kbd> (hold)</td><td>Interact: start a game at its totem or post, pick a flower, borrow a catapult, get a keep-up ball, pick a pocket while sneaking,
         take a totem's quest, come back to life at a revival totem (or for revenge at a judge totem), open a shack, or open a shop as a ghost.</td></tr>
+        <tr><td><kbd>X</kbd></td><td>Get on the bike next to you (or on its back, if someone drives it), or off the one you are on.</td></tr>
         <tr><td><kbd>F</kbd> or left click</td><td>Use what you hold, toward where you look: swing a blade, shoot a bow, raise the shield (hold to keep it up), or sling a stone.
         A click only does this while the mouse is locked.</td></tr>
         <tr><td><kbd>Q</kbd></td><td>Sixth sense: a beam of light marks the nearest flower. On a revenge: where your killer is. As a ghost: sense the way to a revival totem.</td></tr>
@@ -525,6 +527,18 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
       ${SHACKS.filter((k) => k.id !== 'boots')
         .map((k) => `<h4>${k.name}</h4><table>${WEAPONS.filter((w) => shackFor(w.id) === k.id).map((w) => `<tr><td><b>${w.name}</b> · ◉ ${w.price}</td><td>${w.blurb}</td></tr>`).join('')}</table>`)
         .join('')}
+      <h4>The bike</h4>
+      <ul>
+        <li>Cobblers sell a <b>bike</b> for ◉ ${BIKE_PRICE}. It stands next to you, and <kbd>X</kbd> gets on (${r1(BIKE_ON_SECONDS)} s) and off (${r1(BIKE_OFF_SECONDS)} s).</li>
+        <li>Steer with the keys and the camera; <kbd>S</kbd> brakes. It goes up to ${r1(BIKE_TOP)} m/s, faster than any sprint, and costs no stamina,
+        but it turns in a curve, tramples flowers and scares pigeons.</li>
+        <li><b>You cannot attack</b> or raise a shield while you drive, nor while getting on or off.</li>
+        <li>One more person can ride along <b>on the back</b>, and they <b>can attack</b>, in any direction. They get on while the bike
+        (nearly) stands still. The two on a bike cannot hit each other.</li>
+        <li>Get off and the bike stays where it is: <b>anyone can take it</b>.</li>
+        <li>To use a totem, a shack or a post, or to pick a flower, get off first.</li>
+        <li>It falls apart ${BIKE_SECONDS / 60} minutes after it was bought, ridden or not. It rattles for the last ten seconds.</li>
+      </ul>
       <h4>The shield</h4>
       <ul>
         <li>Press <kbd>F</kbd> or click to raise it, and hold to keep it up. It covers you from the front: blades and arrows coming

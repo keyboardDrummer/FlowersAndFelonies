@@ -5,6 +5,7 @@ import { SHACK_SHARE, shackEarned, shackFor, shackSpec } from './sim/shacks';
 import { escapeHtml } from './render/view';
 import { shackThumbnails } from './render/weapons';
 import { BOOTS, Boot } from './sim/boots';
+import { BIKE_PRICE, BIKE_SECONDS } from './sim/bike';
 
 const BOOT_PICS: Record<Boot, string> = { runner: '🥾', sprint: '👟', skates: '⛸️', quiet: '🥷' };
 
@@ -29,6 +30,7 @@ export class ShackPanel {
       if (!b || b.disabled) return;
       if (b.dataset.arm) this.input.arm(b.dataset.arm as Weapon);
       if (b.dataset.boots) this.input.shoe(b.dataset.boots as Boot);
+      if (b.dataset.bike) this.input.buyBike();
       this.render(true);
     });
     // Clicks in the shack must not reach the game.
@@ -92,6 +94,11 @@ export class ShackPanel {
         : `<button data-boots="${b.id}" class="buy" ${me.coins < b.price ? 'disabled' : ''}>${b.price ? price : 'Put on'}</button>`;
       return `<div class="item${worn ? ' worn' : ''}">${img}<div class="name">${b.name}</div><div class="blurb">${b.blurb}</div>${action}</div>`;
     }).join('');
+    const bikePic = thumbs.get('bike');
+    const bike =
+      `<div class="item">${bikePic ? `<img src="${bikePic}" alt="">` : '<span class="boot-pic">🚲</span>'}<div class="name">Bike</div>` +
+      `<div class="blurb">Faster than any sprint, with room for one on the back, who can attack while you cannot. Falls apart after ${BIKE_SECONDS / 60} minutes.</div>` +
+      `<button data-bike="1" class="buy" ${me.coins < BIKE_PRICE ? 'disabled' : ''}>◉ ${BIKE_PRICE}</button></div>`;
     const builder =
       shack.owner === me.id
         ? `You built this shack: others spent <b>◉ ${shack.sales}</b> here, which earned you <b>★ ${shackEarned(shack.sales)}</b> so far. What you buy here yourself earns nothing.`
@@ -100,7 +107,8 @@ export class ShackPanel {
       `<div class="head"><h2 style="color:#${spec.color.toString(16).padStart(6, '0')}">${spec.name}</h2><div class="coins">◉ <b>${me.coins}</b> coins</div></div>` +
       `<p class="small">${builder}</p>` +
       (shack.kind === 'boots'
-        ? `<p class="small">Worn, not carried: boots do not take the place of a weapon. Bought boots are yours until you die; then you are back in runner boots.</p><div class="items">${boots}</div>`
+        ? `<p class="small">Worn, not carried: boots do not take the place of a weapon. Bought boots are yours until you die; then you are back in runner boots.</p><div class="items">${boots}</div>` +
+          `<h3>Bike</h3><p class="small">It will stand next to you: <kbd>X</kbd> gets on and off. Anyone can ride it, so a parked bike can be stolen.</p><div class="items">${bike}</div>`
         : `<p class="small">You carry one thing at a time: what you buy takes the place of ${carrying ? `your ${carrying}` : 'empty hands'}, and it is yours until you die. ` +
           `Then you come back with nothing.</p><div class="items">${cards}</div>`) +
       '<p class="small">Press <kbd>E</kbd> or <kbd>Esc</kbd> to close the shack.</p>';

@@ -493,7 +493,7 @@ export class Hud {
     } else if (q) {
       const left = fmt(q.until - sim.time);
       const killer = sim.revengeFoe(me);
-      const attack = attackHint(me);
+      const attack = attackHint(sim, me);
       this.status.innerHTML =
         q.kind === 'revenge'
           ? `<b class="devil">Revenge</b> on ${killer ? escapeHtml(killer.name) : 'nobody'} · ${left} · kill them for +${REVENGE_REWARD} · <kbd>Q</kbd>: sense them · ${attack}`
@@ -644,6 +644,25 @@ export class Hud {
         sim.ranges.some((r) => dist(me.pos, r.arena.center) < CLAIM_RANGE + 4)
       )
         prompt = 'Walk up to the totem';
+    }
+    // A bike: what X does, next to what E does here.
+    const riding = me.ride ? sim.bike(me.ride.bike) : undefined;
+    if (me.ride && riding) {
+      const left = riding.until - sim.time;
+      const lasts = `the bike lasts ${left < 10 ? `<span class="warn">${fmt(left)}</span>` : fmt(left)}`;
+      prompt =
+        me.ride.phase === 'on' ? 'Getting on…'
+        : me.ride.phase === 'off' ? 'Getting off…'
+        : `<kbd>X</kbd> gets off · ${me.ride.seat === 'driver' ? 'you cannot attack while riding' : 'on the back you can attack'} · ${lasts}`;
+    } else if (!me.ritual && !this.placing && !this.shopOpen()) {
+      const at = sim.boardable(me);
+      if (at) {
+        const owner = at.bike.owner !== me.id ? sim.player(at.bike.owner) : undefined;
+        const whose = owner ? `${escapeHtml(owner.name)}'s bike` : 'the bike';
+        const what =
+          at.seat === 'passenger' ? `<kbd>X</kbd> gets on the back of ${whose}` : owner ? `<kbd>X</kbd> steals ${whose}` : '<kbd>X</kbd> gets on the bike';
+        prompt = prompt ? `${prompt} · ${what}` : `${what} <small>(it lasts ${fmt(at.bike.until - sim.time)})</small>`;
+      }
     }
     this.prompt.innerHTML = prompt;
     this.prompt.style.display = prompt ? 'block' : 'none';
@@ -1122,7 +1141,8 @@ export class Hud {
 }
 
 /** What F does with what you hold. */
-function attackHint(me: Player): string {
+function attackHint(sim: Sim, me: Player): string {
+  if (!sim.handsFree(me)) return '<span class="warn">you cannot attack while riding: get off with <kbd>X</kbd></span>';
   const cls = weaponClass(me.item);
   if (!cls) return '<span class="warn">no weapon: buy one at a shack</span>';
   if (cls === 'shield') return '<kbd>F</kbd>/click: raise the shield (hold to keep it up; push it into someone to take their weapon)';

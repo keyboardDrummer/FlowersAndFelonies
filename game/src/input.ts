@@ -21,7 +21,7 @@ export class HumanInput {
   private ritual: { kind: NonNullable<PlayerInput['ritual']>; friends?: string[] } | undefined;
   enabled = false;
   /** A shop click waiting to be sent with the next input: buy an item, or put one on or off. */
-  private shopAction: { buy?: string; wear?: string; arm?: Weapon; boots?: Boot; build?: BuildOrder } = {};
+  private shopAction: { buy?: string; wear?: string; arm?: Weapon; boots?: Boot; build?: BuildOrder; buyBike?: boolean } = {};
   /**
    * Placing a shack: which one, how far it is turned from facing you, and whether it can stand there
    * (kept up to date by the game loop). F or a click builds it; the wheel and Z turn it.
@@ -33,7 +33,8 @@ export class HumanInput {
   constructor(readonly view: WorldView) {
     window.addEventListener('keydown', (e) => {
       if (!this.enabled || e.target instanceof HTMLInputElement) return;
-      if (!this.keys.has(e.code)) this.pressed.add(e.code);
+      // While placing a shack, X calls that off: it does not also get on a bike.
+      if (!this.keys.has(e.code) && !(e.code === 'KeyX' && this.placing)) this.pressed.add(e.code);
       this.keys.add(e.code);
       if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
     });
@@ -99,6 +100,11 @@ export class HumanInput {
   /** Buy (or put on) boots at a cobbler. */
   shoe(id: Boot) {
     this.shopAction.boots = id;
+  }
+
+  /** Buy a bike at a cobbler. */
+  buyBike() {
+    this.shopAction.buyBike = true;
   }
 
   /** Start placing a shack, its front toward you. */
@@ -187,6 +193,7 @@ export class HumanInput {
       sneak: this.sneaking,
       interact: k('KeyE'),
       jump: this.consume('Space'),
+      ...(this.consume('KeyX') ? { mount: true } : {}),
       sense: this.consume('KeyQ'),
       ...(seek ? { seek } : {}),
       ...(senseFriends ? { senseFriends } : {}),

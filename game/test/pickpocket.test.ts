@@ -111,6 +111,12 @@ describe('pickpocketing', () => {
     expect(thief.coins).toBe(0);
   });
 
+  it('cannot be done from a bike', () => {
+    const { sim, thief } = setup();
+    thief.ride = { bike: 1, seat: 'driver', phase: 'riding', start: 0, end: 0 };
+    expect(sim.stealMark(thief)).toBeUndefined();
+  });
+
   it('takes a share within bounds, and never more than there is', () => {
     expect(loot(-50)).toBe(0);
     expect(loot(4)).toBe(4);
