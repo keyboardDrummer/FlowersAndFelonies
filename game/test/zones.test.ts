@@ -31,7 +31,7 @@ describe('zones', () => {
         ]);
         for (const kind of ['devil', 'angel', 'survival', 'judge'] as const)
           expect(sim.totems.filter((t) => t.kind === kind).length).toBe(z.totems[kind]);
-        expect(sim.shacks.length).toBe(Object.values(z.shacks).reduce((a, b) => a + b, 0));
+        expect(sim.shacks.map((s) => s.kind).sort()).toEqual(['boots', 'melee', 'ranged']);
       }
     }
   }, 60000);
@@ -46,6 +46,32 @@ describe('zones', () => {
     expect(war.duel).toBe(2 * DUEL_STAKE);
     expect(new Sim(new World(7)).pay.flower).toBe(PRESTIGE_PER_FLOWER);
     expect(zoneOf('nonsense')).toBe(PLAIN);
+  });
+
+  it('everyone begins with the price of a shack in the warzone, half of that on average, and nothing at the start', () => {
+    const begin = ZONES.map((z) => {
+      const sim = game(z.id);
+      populate(sim, new AIDirector(sim, 7), { humanName: 'H', humanSkills: skills, bots: 5 });
+      return [...new Set(sim.players.map((p) => p.prestige))];
+    });
+    expect(begin).toEqual([[0], [SHACK_COST / 2], [SHACK_COST]]);
+  });
+
+  it('a neutral shack of a kind stands until a player builds one, and comes back when that is gone', () => {
+    const sim = game('warzone');
+    const p = sim.addPlayer({ name: 'A', color: 0, skills, isHuman: true });
+    p.facing = 0;
+    do p.pos = sim.findTotemSpot();
+    while (sim.buildProblem(p));
+    p.input = { ...emptyInput(), build: { kind: 'melee', turn: 0 }, aim: 0, face: 0 };
+    sim.step(1 / 60);
+    p.input = emptyInput();
+    expect(p.prestige).toBe(0);
+    const owners = (kind: string) => sim.shacks.filter((s) => s.kind === kind).map((s) => s.owner);
+    expect([owners('melee'), owners('ranged'), owners('boots')]).toEqual([[p.id], [-1], [-1]]);
+    sim.shacks.splice(sim.shacks.findIndex((s) => s.owner === p.id), 1);
+    sim.step(1 / 60);
+    expect(owners('melee')).toEqual([-1]);
   });
 
   it('wrecking a shack never pays more than building one costs', () => {
@@ -74,6 +100,7 @@ describe('zones', () => {
       const thief = sim.addPlayer({ name: 'T', color: 0, skills, isHuman: true });
       const victim = sim.addPlayer({ name: 'V', color: 0, skills, isHuman: true, pos: { x: thief.pos.x, z: thief.pos.z + 1.2 } });
       thief.facing = victim.facing = 0;
+      thief.prestige = 0;
       victim.prestige = 300;
       for (let i = 0; i < 270; i++) {
         // Out of the victim's mind first, then the theft.

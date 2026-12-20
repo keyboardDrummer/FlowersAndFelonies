@@ -104,6 +104,7 @@ import {
   BUILD_SLOPE,
   BuildOrder,
   PRESTIGE_PER_SHACK,
+  SHACKS,
   SHACK_COST,
   SHACK_GAP,
   SHACK_HEIGHT,
@@ -980,6 +981,7 @@ export class Sim {
   /** The shacks players built, seen only by the living. They stand until someone brings them down. */
   readonly shacks: Shack[] = [];
   private nextShackId = 1;
+  private readonly shackRng: Rng;
   readonly arrows: Arrow[] = [];
   /** The bikes around, ridden or parked. Who is on one is kept with the players (Player.ride). */
   readonly bikes: Bike[] = [];
@@ -1072,15 +1074,8 @@ export class Sim {
         this.findHeistSite(v(0, 0), 0, world.halfSize * 1.4, undefined, heistRng);
       if (a) this.heists.push({ arena: a, game: null, freeAt: 0 });
     }
-    // Shacks that were there before anyone came: each kind as far from the others as a few tries allow.
-    const shackRng = new Rng(seed * 6700417 + 5);
-    for (const [kind, n] of Object.entries(zone.shacks) as [ShackKind, number][]) {
-      for (let i = 0; i < n; i++) {
-        const spots = Array.from({ length: 8 }, () => this.findTotemSpot(undefined, shackRng));
-        const gap = (c: Vec2) => Math.min(Infinity, ...this.shacks.map((s) => dist(s.pos, c)));
-        this.placeShack(kind, spots.reduce((a, b) => (gap(b) > gap(a) ? b : a)), shackRng.range(0, Math.PI * 2));
-      }
-    }
+    this.shackRng = new Rng(seed * 6700417 + 5);
+    this.keepNeutralShacks();
   }
 
   /** Whether this game has totems of any of these kinds at all (they may be away for a moment). */
@@ -1139,7 +1134,7 @@ export class Sim {
       steal: null,
       robbed: null,
       handling: null,
-      prestige: 0,
+      prestige: this.world.zone.startPrestige,
       coins: wardrobe.coins,
       owned: wardrobe.owned,
       outfit: wardrobe.outfit,
@@ -1661,6 +1656,7 @@ export class Sim {
     this.returnCatapults();
     this.matchDuels();
     this.stepGatherings();
+    this.keepNeutralShacks();
     for (let i = this.dropped.length - 1; i >= 0; i--) if (this.dropped[i].until <= this.time) this.dropped.splice(i, 1);
     for (const p of this.players) {
       p.input.ritual = undefined;
@@ -2095,6 +2091,25 @@ export class Sim {
     p.prestige -= SHACK_COST;
     const s = this.placeShack(order.kind, this.buildSpot(p, facing), order.turn, p);
     this.log('build', `${p.name} built ${shackSpec(s.kind).article} (−${SHACK_COST})`, 'good', [p.id], s.pos);
+  }
+
+  /**
+   * Of each kind of shack that no player has standing, there is one neutral one, so it can always be found
+   * somewhere. It goes once a player builds one, and a new one appears when the last of those is gone.
+   */
+  private keepNeutralShacks() {
+    if (!this.world.zone.neutralShacks) return;
+    for (const { id: kind } of SHACKS) {
+      const all = this.shacks.filter((s) => s.kind === kind);
+      if (all.some((s) => s.owner >= 0)) {
+        for (const s of all) if (s.owner < 0) this.shacks.splice(this.shacks.indexOf(s), 1);
+      } else if (!all.length) {
+        // As far from the other shacks as a few tries allow, and not on top of anyone.
+        const spots = Array.from({ length: 8 }, () => this.findTotemSpot(undefined, this.shackRng));
+        const gap = (c: Vec2) => (this.players.some((p) => dist(p.pos, c) < 6) ? 0 : Math.min(Infinity, ...this.shacks.map((s) => dist(s.pos, c))));
+        this.placeShack(kind, spots.reduce((a, b) => (gap(b) > gap(a) ? b : a)), this.shackRng.range(0, Math.PI * 2));
+      }
+    }
   }
 
   /** Puts a new shack on the map, whatever stands there. */

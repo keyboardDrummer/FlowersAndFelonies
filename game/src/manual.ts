@@ -255,7 +255,8 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
       <p>Anyone can attack anyone, in every zone. What differs is whether it is worth it, and how well you can see it coming.</p>
       <ul>
         <li><b>Coming back</b>: a revival totem is about ${ZONES.map((z) => `${z.reviveDistance} m (${z.name})`).join(', ')} away.</li>
-        <li><b>Weapons</b>: in the warzone a few shacks stand from the beginning. Elsewhere they are all built by players.</li>
+        <li><b>Shacks</b>: everyone begins with ${ZONES.map((z) => `${z.startPrestige} Prestige (${z.name})`).join(', ')}; a shack costs ${SHACK_COST}.
+        As long as no player has a shack of some kind, a neutral one stands somewhere. It goes once a player builds one.</li>
         <li><b>The land</b>: open and gentle at the start; steep, densely wooded and with few bridges in the warzone.</li>
       </ul>`,
   },

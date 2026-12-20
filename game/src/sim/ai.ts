@@ -537,8 +537,8 @@ export class BotBrain {
     const scarce = SHACKS.filter(({ id }) => sim.world.zone.botShacks.includes(id)).map(({ id }) => ({
       id,
       // How much of what the crowd needs is there already.
-      share: sim.shacks.filter((s) => s.kind === id).length / Math.max(1, Math.round(sim.players.length / PLAYERS_PER_SHACK[id])),
-      near: sim.shacks.some((s) => s.kind === id && dist(s.pos, p.pos) < BUILD_SPREAD),
+      share: sim.shacks.filter((s) => s.kind === id && s.owner >= 0).length / Math.max(1, Math.round(sim.players.length / PLAYERS_PER_SHACK[id])),
+      near: sim.shacks.some((s) => s.kind === id && s.owner >= 0 && dist(s.pos, p.pos) < BUILD_SPREAD),
     }))
       .filter((k) => k.share < 1 && !k.near)
       .sort((a, b) => a.share - b.share)[0];

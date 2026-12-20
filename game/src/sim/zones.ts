@@ -5,7 +5,7 @@
  * A zone forbids nothing: anyone can attack anyone in all of them. It sets the circumstances: which games
  * are around and what they pay, how open the land is, and how far it is to a weapon or back to life.
  */
-import type { ShackKind } from './shacks';
+import { SHACK_COST, ShackKind } from './shacks';
 
 export type ZoneId = 'start' | 'average' | 'warzone';
 
@@ -45,8 +45,10 @@ export interface Zone {
   reviveDistance: number;
   /** How keen bots are on a duel with each other there, against the usual. (A human who calls gets the usual answer.) */
   duelWish: number;
-  /** Shacks that stand there from the beginning, built by nobody. */
-  shacks: Partial<Record<ShackKind, number>>;
+  /** The Prestige everyone begins with. */
+  startPrestige: number;
+  /** Whether a neutral shack stands there of each kind that no player has built (see Sim.keepNeutralShacks). */
+  neutralShacks: boolean;
   /** The shacks bots like to build. */
   botShacks: ShackKind[];
   terrain: Terrain;
@@ -66,7 +68,8 @@ export const PLAIN: Zone = {
   totems: {},
   reviveDistance: 40,
   duelWish: 1,
-  shacks: {},
+  startPrestige: 0,
+  neutralShacks: false,
   botShacks: ['melee', 'ranged', 'boots'],
   terrain: USUAL_LAND,
 };
@@ -89,7 +92,8 @@ export const ZONES: (Zone & { id: ZoneId })[] = [
     totems: { devil: 0, angel: 0, survival: 0, judge: 3 },
     reviveDistance: 28,
     duelWish: 0,
-    shacks: {},
+    startPrestige: 0,
+    neutralShacks: true,
     botShacks: ['boots'],
     terrain: { hills: 0.6, boulders: 110, trees: 520, grove: 0.5, open: 0.045, blossom: 0.9, bridgeEvery: 40 },
   },
@@ -104,7 +108,8 @@ export const ZONES: (Zone & { id: ZoneId })[] = [
     totems: { devil: 1, angel: 1, survival: 0, judge: 2 },
     reviveDistance: 40,
     duelWish: 0.35,
-    shacks: {},
+    startPrestige: SHACK_COST / 2,
+    neutralShacks: true,
     botShacks: ['melee', 'ranged', 'boots'],
     terrain: USUAL_LAND,
   },
@@ -119,7 +124,8 @@ export const ZONES: (Zone & { id: ZoneId })[] = [
     totems: { devil: 6, angel: 0, survival: 3, judge: 1 },
     reviveDistance: 58,
     duelWish: 1,
-    shacks: { melee: 2, ranged: 2, boots: 1 },
+    startPrestige: SHACK_COST,
+    neutralShacks: true,
     botShacks: ['melee', 'ranged', 'boots'],
     terrain: { hills: 1.3, boulders: 420, trees: 1500, grove: 0.95, open: 0.2, blossom: 0, bridgeEvery: 85 },
   },
