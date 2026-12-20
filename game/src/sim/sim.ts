@@ -1,5 +1,23 @@
 import { Boot, RUNNER_REGEN, SKATE_RAMP, SKATE_START, SKATE_STOP_LOSS, SKATE_TOP, SKATE_TURN_LOSS, WINDED_SPEED, bootSpec, sprintBootRegen } from './boots';
 import {
+  BIKE_ACCEL,
+  BIKE_BOARD_SPEED,
+  BIKE_BRAKE,
+  BIKE_COAST,
+  BIKE_OFF_SECONDS,
+  BIKE_ON_SECONDS,
+  BIKE_PRICE,
+  BIKE_REACH,
+  BIKE_REVERSE_ANGLE,
+  BIKE_SEAT_GAP,
+  BIKE_SECONDS,
+  BIKE_TOP,
+  BIKE_TURN,
+  Bike,
+  Ride,
+  Seat,
+} from './bike';
+import {
   Rng,
   angleDiff,
   Vec2,
@@ -62,6 +80,9 @@ import { Arena, World, insideArena } from './world';
 import { Outfit, Slot, Wardrobe, cosmetic, price, sanitizeWardrobe, withArticle } from './cosmetics';
 import { FREE_TRACK, track } from './tracks';
 import {
+  DROPPED_SECONDS,
+  GRAB_RANGE,
+  WEAPON_SURVIVAL,
   BASH_RANGE,
   BASH_DELAY,
   BLOCK_ARC,
@@ -69,8 +90,6 @@ import {
   BLOCK_TIME,
   BOW_SHOT,
   SHIELD_SPEED,
-  WEAPON_SHACK_COUNT,
-  WEAPON_SHACK_RANGE,
   WEAPONS,
   Weapon,
   shotStats,
@@ -78,6 +97,24 @@ import {
   weaponSpec,
   weaponWithArticle,
 } from './weapons';
+import {
+  BUILD_CLEAR,
+  BUILD_DIST,
+  BUILD_SLOPE,
+  BuildOrder,
+  PRESTIGE_PER_SHACK,
+  SHACK_COST,
+  SHACK_GAP,
+  SHACK_HEIGHT,
+  SHACK_HP,
+  SHACK_RADIUS,
+  SHACK_RANGE,
+  Shack,
+  ShackKind,
+  shackEarned,
+  shackFor,
+  shackSpec,
+} from './shacks';
 
 export { PLAYER_RADIUS };
 export const PICK_RANGE = 1.6;
@@ -99,8 +136,10 @@ export const HUNT_SPOTS = 6;
 
 // ---- totems, quests and combat ------------------------------------------------
 export const TOTEM_RANGE = 2.5;
-export const QUEST_SECONDS = 60;
-/** Weapons are bought at weapon shacks and lost on death. A devil's quest pays for every kill while it runs. */
+/** How long a devil's quest lasts, and an angel's: an angel has to find its devils first. */
+export const DEVIL_QUEST_SECONDS = 60;
+export const ANGEL_QUEST_SECONDS = 600;
+/** Weapons are bought at shacks and lost on death. A devil's quest pays for every kill while it runs. */
 export const PRESTIGE_PER_KILL = 40;
 /** An angel's quest pays for killing a devil (someone on a devil's quest): fewer to find, and they fight back. */
 export const PRESTIGE_PER_DEVIL = 60;
@@ -369,7 +408,7 @@ export type TotemKind = 'devil' | 'angel' | 'revive' | 'survival' | 'judge';
 /** The ghost world's totems: revival and judge totems. Only ghosts see them, and the living walk through them. */
 export const ghostOnly = (kind: TotemKind) => kind === 'revive' || kind === 'judge';
 export type { Weapon };
-export { BASH_RANGE, BLOCK_ARC, BLOCK_TIME, BLOCK_COOLDOWN, SHIELD_SPEED, WEAPON_SHACK_RANGE };
+export { BASH_RANGE, BLOCK_ARC, BLOCK_TIME, BLOCK_COOLDOWN, SHIELD_SPEED };
 export type Item = Weapon | 'catapult';
 export type Sport = 'flowers' | 'pigeons' | 'heist';
 export type QuestKind = 'devil' | 'angel' | 'revenge' | 'survival';
@@ -416,10 +455,16 @@ export interface PlayerInput {
   buy?: string;
   /** Pressed this tick, at a shop: put on this item you own, or take it off if you wear it. */
   wear?: string;
-  /** Pressed this tick, at a weapon shack: buy this weapon (it replaces what you carry). */
+  /** Pressed this tick, at a shack that sells it: buy this weapon (it replaces what you carry). */
   arm?: Weapon;
-  /** Pressed this tick, at a weapon shack: buy (or, for runner boots, put on) these boots. */
+  /** Pressed this tick, at a cobbler: buy (or, for runner boots, put on) these boots. */
   boots?: Boot;
+  /** Pressed this tick, at a cobbler: buy a bike. */
+  buyBike?: boolean;
+  /** Pressed this tick: get on the bike next to you, or off the one you are on. */
+  mount?: boolean;
+  /** Pressed this tick: build this shack in front of you, turned this way. */
+  build?: BuildOrder;
 }
 
 export const emptyInput = (): PlayerInput => ({
@@ -522,15 +567,17 @@ export interface Player {
   /** A ghost's killer (player id), on whom it can take revenge at a judge totem. Null: no revenge to take. */
   revengeOn: number | null;
   /**
-   * What they carry now: a weapon bought at a weapon shack, theirs until they die.
+   * What they carry now: a weapon bought at a shack, theirs until they die.
    * Null: nothing yet, or a shield took it away. Everyone starts, and comes back to life, with nothing.
    */
   carried: Weapon | null;
-  /** The boots worn: runner boots, or sprint boots bought at a weapon shack (lost on death). */
+  /** The boots worn: runner boots, or boots bought at a cobbler (lost on death). */
   boots: Boot;
   /** On skates: the speed picked up by going straight, 0 (slower than walking) to 1 (top speed), and the way they last went. */
   glide: number;
   glideDir: number;
+  /** On a bike, or getting on or off one. */
+  ride: Ride | null;
   /** What is in hand: what they carry, a duel's sword (lent to the empty-handed), a borrowed catapult, or nothing (a ghost). */
   item: Item | null;
   quest: Quest | null;
@@ -683,10 +730,13 @@ export interface ShootSpot {
   freeAt: number;
 }
 
-/** A weapon shack. Only the living can see it; walking up to it opens its rack. */
-export interface WeaponShack {
+/** A weapon on the ground, where its carrier died (or swapped it for another). Anyone alive can pick it up. */
+export interface DroppedWeapon {
   id: number;
+  weapon: Weapon;
   pos: Vec2;
+  /** It is gone at this time. */
+  until: number;
 }
 
 /** A shop stall. Only ghosts can see it; walking up to it opens its inventory. */
@@ -776,6 +826,12 @@ export type EventType =
   | 'flush'
   | 'buy'
   | 'arm'
+  | 'grab'
+  | 'bike'
+  | 'bikeEnd'
+  | 'build'
+  | 'shackHit'
+  | 'shackDown'
   | 'block'
   | 'raise'
   | 'stick'
@@ -840,6 +896,9 @@ export interface SimCounters {
   nextArrowId: number;
   nextPigeonId: number;
   nextBallId: number;
+  nextDropId: number;
+  nextBikeId?: number;
+  nextShackId: number;
   /** Not an id, but the new host needs it too: the averaged ghost count that sets revival totem charges. */
   ghostAverage?: number;
 }
@@ -850,6 +909,8 @@ export class Sim {
   ghostAverage = 0;
   /** K for new revival totems' charges (a field, so the tuning script can try others). */
   reviveChargeFactor = REVIVE_CHARGE_FACTOR;
+  /** The chance that a weapon drops when its carrier dies (a field, so tests can fix it). */
+  weaponSurvival = WEAPON_SURVIVAL;
   readonly players: Player[] = [];
   readonly flowers: Flower[] = [];
   /** The flower hunt spots. Each moves somewhere else after its hunt. */
@@ -864,9 +925,14 @@ export class Sim {
   readonly fields: BallField[] = [];
   /** Shop stalls, seen only by ghosts. They stay where they are. */
   readonly shops: Shop[] = [];
-  /** Weapon shacks, seen only by the living. They stay where they are. */
-  readonly shacks: WeaponShack[] = [];
+  /** Weapons lying on the ground. */
+  readonly dropped: DroppedWeapon[] = [];
+  /** The shacks players built, seen only by the living. They stand until someone brings them down. */
+  readonly shacks: Shack[] = [];
+  private nextShackId = 1;
   readonly arrows: Arrow[] = [];
+  /** The bikes around, ridden or parked. Who is on one is kept with the players (Player.ride). */
+  readonly bikes: Bike[] = [];
   readonly results: GameResult[] = [];
   readonly events: SimEvent[] = [];
   private eventSeq = 0;
@@ -877,6 +943,10 @@ export class Sim {
   private nextTotemId = 1;
   private nextArrowId = 1;
   private nextPigeonId = 1;
+  private nextDropId = 1;
+  /** Who picked up a weapon and still holds E: they must let go first, or they would swap back and forth. */
+  private readonly grabbing = new Set<number>();
+  private nextBikeId = 1;
   private readonly rng: Rng;
   /**
    * The friend tags a friends-only duel seeker accepts, by player id. Only the host
@@ -887,7 +957,7 @@ export class Sim {
   constructor(
     readonly world: World,
     seed = 1,
-    opts: { huntSpots?: number; shootSpots?: number; ballFields?: number; heistSpots?: number; totems?: Partial<Record<TotemKind, number>>; shops?: number; shacks?: number } = {},
+    opts: { huntSpots?: number; shootSpots?: number; ballFields?: number; heistSpots?: number; totems?: Partial<Record<TotemKind, number>>; shops?: number } = {},
   ) {
     this.rng = new Rng(seed);
     const first = world.firstArena;
@@ -933,22 +1003,6 @@ export class Sim {
         }
       }
       this.shops.push({ id: i + 1, pos: best! });
-    }
-    // Weapon shacks the same way, away from the shops and each other. They draw from their own random
-    // numbers, so the rest of the map comes out as without them.
-    const shackRng = new Rng(seed * 104729 + 31);
-    for (let i = 0; i < (opts.shacks ?? WEAPON_SHACK_COUNT); i++) {
-      let best: Vec2 | null = null;
-      let bestGap = -1;
-      for (let k = 0; k < 12; k++) {
-        const c = this.findTotemSpot(undefined, shackRng);
-        const gap = Math.min(Infinity, ...[...this.shops, ...this.shacks].map((s) => dist(s.pos, c)));
-        if (gap > bestGap) {
-          bestGap = gap;
-          best = c;
-        }
-      }
-      this.shacks.push({ id: i + 1, pos: best! });
     }
     // Judge totems, for ghosts to swear revenge at, anywhere on the map. Their own random numbers too.
     const judgeRng = new Rng(seed * 15485863 + 47);
@@ -1025,6 +1079,7 @@ export class Sim {
       boots: 'runner',
       glide: 0,
       glideDir: 0,
+      ride: null,
       item: null,
       quest: null,
       duel: null,
@@ -1072,6 +1127,9 @@ export class Sim {
       nextArrowId: this.nextArrowId,
       nextPigeonId: this.nextPigeonId,
       nextBallId: this.nextBallId,
+      nextDropId: this.nextDropId,
+      nextBikeId: this.nextBikeId,
+      nextShackId: this.nextShackId,
       ghostAverage: this.ghostAverage,
     };
   }
@@ -1094,6 +1152,9 @@ export class Sim {
     this.nextPigeonId = Math.max(this.nextPigeonId, c?.nextPigeonId ?? 0, above(this.pigeons.map((p) => p.id)));
     const balls = this.fields.flatMap((f) => f.balls.map((b) => b.id));
     this.nextBallId = Math.max(this.nextBallId, c?.nextBallId ?? 0, above(balls));
+    this.nextDropId = Math.max(this.nextDropId, c?.nextDropId ?? 0, above(this.dropped.map((d) => d.id)));
+    this.nextBikeId = Math.max(this.nextBikeId, c?.nextBikeId ?? 0, above(this.bikes.map((b) => b.id)));
+    this.nextShackId = Math.max(this.nextShackId, c?.nextShackId ?? 0, above(this.shacks.map((s) => s.id)));
     if (c?.ghostAverage !== undefined) this.ghostAverage = c.ghostAverage;
     // Who a friends-only duel seeker accepts stayed with the old host: they have to call again.
     for (const p of this.players) if (p.duelSeek?.friendsOnly && !this.duelFriends.has(p.id)) p.duelSeek = null;
@@ -1119,7 +1180,7 @@ export class Sim {
 
   /** The free hunt spot whose marker the player stands at, if any. */
   claimable(p: Player): HuntSpot | undefined {
-    if (p.ghost) return undefined;
+    if (p.ghost || p.ride) return undefined;
     return this.hunts.find((h) => !h.game && this.time >= h.freeAt && dist(p.pos, h.arena.center) <= CLAIM_RANGE);
   }
 
@@ -1138,7 +1199,7 @@ export class Sim {
    * start a shoot at a free spot, or borrow a catapult at a running one.
    */
   rangeMarker(p: Player): ShootSpot | undefined {
-    if (p.ghost) return undefined;
+    if (p.ghost || p.ride) return undefined;
     return this.ranges.find((r) => {
       if (dist(p.pos, r.arena.center) > CLAIM_RANGE) return false;
       return r.game ? this.canBorrowCatapult(p) : this.time >= r.freeAt;
@@ -1208,22 +1269,83 @@ export class Sim {
     return !!this.shopAt(p) && !p.owned.includes(id) && p.coins >= this.priceFor(p, id);
   }
 
-  /** The weapon shack a living player stands at, if any. Ghosts cannot see the shacks. */
-  shackAt(p: Player): WeaponShack | undefined {
-    if (p.ghost) return undefined;
-    return this.shacks.find((s) => dist(p.pos, s.pos) <= WEAPON_SHACK_RANGE);
+  /** The nearest shack a living player stands at, if any. Ghosts cannot see the shacks; riders must get off first. */
+  shackAt(p: Player): Shack | undefined {
+    if (p.ghost || p.ride) return undefined;
+    let best: Shack | undefined;
+    for (const s of this.shacks) {
+      const d = dist(p.pos, s.pos);
+      if (d <= SHACK_RANGE && (!best || d < dist(p.pos, best.pos))) best = s;
+    }
+    return best;
   }
 
-  /** Whether the player can buy this weapon right now: at a shack, with the coins, and not carrying one already. */
+  /**
+   * The weapon on the ground that E picks up right now, if any: the nearest in reach that is not what
+   * they carry already. Totems, markers, ball posts and flowers go first; riders must get off.
+   */
+  grabbable(p: Player): DroppedWeapon | undefined {
+    if (p.ghost || p.ride || p.action || p.ritual || p.pickTarget !== null) return undefined;
+    let best: DroppedWeapon | undefined;
+    let bestD = GRAB_RANGE;
+    for (const d of this.dropped) {
+      const gap = dist(p.pos, d.pos);
+      if (gap > bestD || d.weapon === p.carried || d.until <= this.time) continue;
+      best = d;
+      bestD = gap;
+    }
+    if (!best || this.usableTotem(p) || this.claimable(p) || this.servable(p) || this.rangeMarker(p)) return undefined;
+    if (this.growingFlowers().some((f) => dist(p.pos, f.pos) <= PICK_RANGE && this.canSee(p, f))) return undefined;
+    // In a heist E handles loot first. Only hiding yields, since that can be done anywhere: else nobody with loot could pick up a weapon.
+    if (p.handling || this.heistClaimable(p) || (this.heistAction(p)?.kind ?? 'hide') !== 'hide') return undefined;
+    return best;
+  }
+
+  /** Whether the player can buy this weapon right now: at a shack that sells it, with the coins, and not carrying one already. */
   canArm(p: Player, id: Weapon): boolean {
     const w = weaponSpec(id);
-    return !!w && !!this.shackAt(p) && p.carried !== id && p.coins >= w.price;
+    return !!w && this.shackAt(p)?.kind === shackFor(id) && p.carried !== id && p.coins >= w.price;
   }
 
-  /** Whether the player can buy (or put on) these boots right now: at a shack, with the coins, and not wearing them already. */
+  /** Whether the player can buy (or put on) these boots right now: at a cobbler, with the coins, and not wearing them already. */
   canShoe(p: Player, id: Boot): boolean {
     const b = bootSpec(id);
-    return !!b && !!this.shackAt(p) && p.boots !== id && p.coins >= b.price;
+    return !!b && this.shackAt(p)?.kind === 'boots' && p.boots !== id && p.coins >= b.price;
+  }
+
+  /** Where a player facing this way would build: a few steps in front of them. */
+  buildSpot(p: Player, facing = p.facing): Vec2 {
+    return wrap(add(p.pos, scale(fromHeading(facing), BUILD_DIST)));
+  }
+
+  /** Why a player facing this way cannot build a shack now, in a few words; null when they can. */
+  buildProblem(p: Player, facing = p.facing): string | null {
+    if (p.ghost) return 'ghosts cannot build';
+    if (p.ride) return 'get off the bike first';
+    if (p.prestige < SHACK_COST) return `it costs ${SHACK_COST} Prestige`;
+    const w = this.world;
+    const c = this.buildSpot(p, facing);
+    if (this.shackNear(c, SHACK_GAP)) return 'too close to another shack';
+    const markers = [...this.hunts, ...this.ranges, ...this.fields, ...this.heists].map((h) => h.arena.center);
+    // (Totems only ghosts can see do not count: that would give them away, and ghosts float through shacks.)
+    const totems = this.totems.filter((t) => t.readyAt <= this.time && !ghostOnly(t.kind)).map((t) => t.pos);
+    if ([...markers, ...totems].some((m) => dist(m, c) < SHACK_GAP / 2)) return 'too close to a totem';
+    if (w.obstaclesNear(c, BUILD_CLEAR).length > 0) return 'something is in the way';
+    if (this.players.some((q) => q !== p && !q.ghost && dist(q.pos, c) < SHACK_RADIUS + PLAYER_RADIUS)) return 'someone is in the way';
+    let lo = w.groundAt(c);
+    let hi = lo;
+    for (let i = 0; i < 8; i++) {
+      const q = add(c, scale(fromHeading((i * Math.PI) / 4), BUILD_CLEAR));
+      if (w.isWater(q)) return 'too close to the water';
+      lo = Math.min(lo, w.groundAt(q));
+      hi = Math.max(hi, w.groundAt(q));
+    }
+    return hi - lo > BUILD_SLOPE ? 'too steep' : null;
+  }
+
+  /** Whether any shack stands this close to a point. */
+  shackNear(c: Vec2, r: number): boolean {
+    return this.shacks.some((s) => dist(s.pos, c) < r);
   }
 
   /** Slowed by sprint boots: since the last sprint, until the stamina bar is full again. */
@@ -1231,8 +1353,9 @@ export class Sim {
     return p.boots === 'sprint' && !p.ghost && !p.sprinting && p.stamina < staminaMax(p.skills);
   }
 
-  /** Going faster than a walk, sprinting or on skates: it tramples flowers and scares pigeons. */
+  /** Going faster than a walk, sprinting, on skates or driving a bike: it tramples flowers and scares pigeons. */
   isRushing(p: Player): boolean {
+    if (p.ride) return p.ride.seat === 'driver' && p.ride.phase !== 'on' && len(p.vel) > WALK_SPEED + 0.3;
     return p.sprinting || (p.boots === 'skates' && !p.ghost && len(p.vel) > WALK_SPEED + 0.3);
   }
 
@@ -1249,6 +1372,7 @@ export class Sim {
 
   /** The totem a player can use right now, if any. A ghost with a killer to pay back can use a judge totem. */
   usableTotem(p: Player): Totem | undefined {
+    if (p.ride) return undefined;
     return this.totems.find((t) => {
       if (t.readyAt > this.time || dist(p.pos, t.pos) > TOTEM_RANGE) return false;
       if (p.ghost) return t.kind === 'revive' || (t.kind === 'judge' && this.canTakeRevenge(p));
@@ -1454,6 +1578,7 @@ export class Sim {
     this.stepArrows(dt);
     for (const f of this.fields) this.stepField(f, dt);
     this.resolveCollisions();
+    this.stepBikes(dt);
     // The map wraps around: whoever walked off one edge comes back in at the other.
     for (const p of this.players) p.pos = wrap(p.pos);
     for (const a of this.arrows) a.pos = wrap(a.pos);
@@ -1466,6 +1591,7 @@ export class Sim {
     this.returnCatapults();
     this.matchDuels();
     this.stepGatherings();
+    for (let i = this.dropped.length - 1; i >= 0; i--) if (this.dropped[i].until <= this.time) this.dropped.splice(i, 1);
     for (const p of this.players) {
       p.input.ritual = undefined;
       p.input.duelFriends = undefined;
@@ -1478,6 +1604,9 @@ export class Sim {
       p.input.wear = undefined;
       p.input.arm = undefined;
       p.input.boots = undefined;
+      p.input.buyBike = undefined;
+      p.input.mount = undefined;
+      p.input.build = undefined;
     }
   }
 
@@ -1510,6 +1639,9 @@ export class Sim {
     if (input.wear) this.wear(p, input.wear);
     if (input.arm) this.arm(p, input.arm);
     if (input.boots) this.shoe(p, input.boots);
+    if (input.buyBike) this.buyBike(p);
+    if (input.mount) this.mount(p);
+    if (input.build) this.build(p, input.build, input.aim);
     if (input.ritual) this.startRitual(p, input.ritual, input.duelFriends);
     this.stepRitual(p, input);
 
@@ -1518,10 +1650,14 @@ export class Sim {
     const spot = input.interact && p.pickTarget === null ? this.claimable(p) : undefined;
     const field = input.interact && !totem && !spot ? this.servable(p) : undefined;
     const range = input.interact && !totem && !spot && p.pickTarget === null ? this.rangeMarker(p) : undefined;
-    const hoard = input.interact && !totem && !spot && !field && !range ? this.heistClaimable(p) : undefined;
-    const handling = input.interact && !totem && !spot && !field && !range && !hoard && this.stepHandling(p, dt);
+    if (!input.interact) this.grabbing.delete(p.id);
+    const drop = input.interact && !this.grabbing.has(p.id) ? this.grabbable(p) : undefined;
+    const hoard = input.interact && !drop && !totem && !spot && !field && !range ? this.heistClaimable(p) : undefined;
+    const handling = input.interact && !drop && !totem && !spot && !field && !range && !hoard && this.stepHandling(p, dt);
     if (!handling) p.handling = null;
-    if (totem) {
+    if (drop) {
+      this.grab(p, drop);
+    } else if (totem) {
       this.useTotem(p, totem);
     } else if (field) {
       this.serve(field, p);
@@ -1535,11 +1671,16 @@ export class Sim {
     } else if (handling) {
       p.pickTarget = null;
       p.pickProgress = 0;
-    } else if (input.interact && !p.ghost) {
+    } else if (input.interact && !p.ghost && !p.ride) {
       this.pick(p, dt);
     } else {
       p.pickTarget = null;
       p.pickProgress = 0;
+    }
+
+    if (p.ride) {
+      this.stepRide(p, p.ride, input, dt);
+      return;
     }
 
     // Movement with stamina-limited sprint. Ghosts drift at walking pace.
@@ -1723,7 +1864,7 @@ export class Sim {
   }
 
   /**
-   * Buys a weapon at a shack. You carry one thing: it takes the place of what you
+   * Buys a weapon at a shack that sells it. You carry one thing: it takes the place of what you
    * carry, and it is yours until you die. A borrowed catapult, or the sword lent to
    * someone empty-handed for a duel, stays in hand until handed back.
    */
@@ -1731,23 +1872,93 @@ export class Sim {
     if (!this.canArm(p, id)) return;
     const w = weaponSpec(id)!;
     p.coins -= w.price;
-    const inHand = p.item === p.carried || p.item === null;
-    p.carried = id;
-    if (inHand) {
-      p.item = id;
-      p.action = null;
-      p.combo = null;
-    }
-    this.log('arm', `${p.name} bought ${weaponWithArticle(id)}`, 'info', [p.id], p.pos);
+    this.carry(p, id);
+    this.sold(p, w.price, weaponWithArticle(id));
   }
 
-  /** Buys boots at a shack (runner boots are free). They are worn until you die. */
+  /** Gives p a weapon to carry, in hand at once unless something borrowed is. */
+  private carry(p: Player, id: Weapon) {
+    const inHand = p.item === p.carried || p.item === null;
+    p.carried = id;
+    if (!inHand) return;
+    p.item = id;
+    p.action = null;
+    p.combo = null;
+  }
+
+  /** Picks a weapon up from the ground. What they carried is left in its place. */
+  private grab(p: Player, d: DroppedWeapon) {
+    this.grabbing.add(p.id);
+    this.dropped.splice(this.dropped.indexOf(d), 1);
+    if (p.carried) this.dropWeapon(p.carried, d.pos);
+    this.carry(p, d.weapon);
+    this.log('grab', `${p.name} picked up ${weaponWithArticle(d.weapon)}`, 'info', [p.id], p.pos);
+  }
+
+  private dropWeapon(weapon: Weapon, pos: Vec2) {
+    this.dropped.push({ id: this.nextDropId++, weapon, pos: { ...pos }, until: this.time + DROPPED_SECONDS });
+  }
+
+  /** Buys boots at a cobbler (runner boots are free). They are worn until you die. */
   private shoe(p: Player, id: Boot) {
     if (!this.canShoe(p, id)) return;
     const b = bootSpec(id)!;
     p.coins -= b.price;
     p.boots = id;
-    if (b.price > 0) this.log('arm', `${p.name} bought ${b.name.toLowerCase()}`, 'info', [p.id], p.pos);
+    if (b.price > 0) this.sold(p, b.price, b.name.toLowerCase());
+  }
+
+  /**
+   * p bought something at the shack they stand at: its builder gets their share as Prestige. (Not as coins too,
+   * and nothing for what they buy themselves: that would turn their own coins into Prestige.)
+   */
+  private sold(p: Player, price: number, what: string) {
+    const shack = this.shackAt(p)!;
+    const owner = shack.owner === p.id ? undefined : this.player(shack.owner);
+    let share = 0;
+    if (owner) {
+      share = shackEarned(shack.sales + price) - shackEarned(shack.sales);
+      shack.sales += price;
+      owner.prestige += share;
+    }
+    this.log('arm', `${p.name} bought ${what}${owner && share ? ` (+${share} for ${owner.name})` : ''}`, 'info', owner && share ? [p.id, owner.id] : [p.id], p.pos);
+  }
+
+  // ---- shacks ------------------------------------------------------------------
+
+  /** Builds a shack in front of p, if they can pay for it and the ground there is clear. */
+  private build(p: Player, order: BuildOrder, facing = p.facing) {
+    if (this.buildProblem(p, facing)) return;
+    p.prestige -= SHACK_COST;
+    const s = this.placeShack(order.kind, this.buildSpot(p, facing), order.turn, p);
+    this.log('build', `${p.name} built ${shackSpec(s.kind).article} (−${SHACK_COST})`, 'good', [p.id], s.pos);
+  }
+
+  /** Puts a new shack on the map, whatever stands there. */
+  placeShack(kind: ShackKind, pos: Vec2, turn: number, owner?: Player): Shack {
+    const s: Shack = { id: this.nextShackId++, kind, pos: wrap(pos), turn, hp: SHACK_HP, owner: owner?.id ?? -1, ownerName: owner?.name ?? 'Someone', sales: 0 };
+    this.shacks.push(s);
+    return s;
+  }
+
+  /** A blow or an arrow hits a shack. At the last one it comes down, which pays a devil. Your own you cannot harm. */
+  private hitShack(s: Shack, by: Player | undefined, weapon: Weapon) {
+    if (by && by.id === s.owner) return;
+    s.hp--;
+    const name = `${s.ownerName}'s ${shackSpec(s.kind).name.toLowerCase()}`;
+    const who = by?.name ?? 'Someone';
+    const involves = by ? [by.id, s.owner] : [s.owner];
+    if (s.hp > 0) {
+      this.log('shackHit', `${who} damaged ${name}`, 'bad', involves, s.pos, undefined, weapon);
+      return;
+    }
+    this.shacks.splice(this.shacks.indexOf(s), 1);
+    let bonus = '';
+    if (by?.quest?.kind === 'devil') {
+      this.award(by, PRESTIGE_PER_SHACK);
+      bonus = ` (+${PRESTIGE_PER_SHACK})`;
+    }
+    this.log('shackDown', `${who} brought down ${name}${bonus}`, 'bad', involves, s.pos, undefined, weapon);
   }
 
   /** Puts on an item you own, or takes it off if you already wear it. */
@@ -1799,8 +2010,8 @@ export class Sim {
     // Revival and judge totems are not there for the living: they walk through them, as they cannot see them.
     const forGhosts = solidFor(true);
     const forLiving = solidFor(false);
-    // A weapon shack is solid for the living; ghosts float through it.
-    const shacks = this.shacks.map((s) => ({ pos: s.pos, radius: 0.9 }));
+    // A shack is solid for the living; ghosts float through it.
+    const shacks = this.shacks.map((s) => ({ pos: s.pos, radius: SHACK_RADIUS }));
     for (const p of this.players) {
       for (const o of [...this.world.obstaclesNear(p.pos, PLAYER_RADIUS), ...markers, ...(p.ghost ? forGhosts : forLiving), ...(p.ghost ? [] : shacks)]) {
         const min = o.radius + PLAYER_RADIUS;
@@ -1817,6 +2028,7 @@ export class Sim {
         const a = solid[i];
         const b = solid[j];
         const d = dist(a.pos, b.pos);
+        if (this.shareBike(a, b)) continue;
         const min = PLAYER_RADIUS * 2;
         if (d >= min) continue;
         const n = d > 1e-6 ? scale(sub(b.pos, a.pos), 1 / d) : v(1, 0);
@@ -1839,7 +2051,7 @@ export class Sim {
       if (killer) {
         // Revenge: back to life, with a quest on the killer and a first glimpse of where they are.
         p.quest = { kind: 'revenge', until: this.time + REVENGE_SECONDS, count: 0, foe: killer.id, compassUntil: this.time + REVENGE_COMPASS_SECONDS };
-        const gift = this.giveTotemWeapon(p, 'devil');
+        const gift = this.giveRevengeWeapon(p);
         this.log('revenge', `${p.name} swore revenge on ${killer.name} at a judge totem${gift}`, 'bad', [p.id, killer.id], t.pos);
         // No charges: the judge stays where it is, for the next ghost.
       } else {
@@ -1855,7 +2067,7 @@ export class Sim {
       return;
     }
     const kind: QuestKind = t.kind === 'angel' ? 'angel' : 'devil';
-    p.quest = { kind, until: this.time + QUEST_SECONDS, count: 0 };
+    p.quest = { kind, until: this.time + (kind === 'devil' ? DEVIL_QUEST_SECONDS : ANGEL_QUEST_SECONDS), count: 0 };
     // A borrowed catapult goes back: a quest is fought with the weapon you carry.
     if (p.item === 'catapult') {
       p.item = this.armed(p);
@@ -1863,22 +2075,21 @@ export class Sim {
     }
     p.pickTarget = null;
     p.pickProgress = 0;
-    const gift = this.giveTotemWeapon(p, kind);
     const text =
       kind === 'devil'
-        ? `${p.name} took the devil's quest: every kill pays${gift}`
-        : `${p.name} took the angel's quest: every devil killed or disarmed pays${gift}`;
+        ? `${p.name} took the devil's quest: every kill pays`
+        : `${p.name} took the angel's quest: every devil killed or disarmed pays`;
     this.log('quest', text, kind === 'devil' ? 'bad' : 'good', [p.id], t.pos);
     this.relocateTotem(t, QUEST_TOTEM_RESPAWN);
   }
 
   /**
-   * Someone empty-handed who takes a devil's quest at a devil totem (or swears revenge at a judge totem) is given a weapon to kill with:
-   * any but the shield, at random. At an angel totem they are given a shield, to disarm devils with. Returns the log's tail.
+   * Someone empty-handed who swears revenge at a judge totem is given a weapon to kill with: any but the shield,
+   * at random. (Devil and angel totems give nothing: bring your own.) Returns the log's tail.
    */
-  private giveTotemWeapon(p: Player, kind: 'devil' | 'angel'): string {
+  private giveRevengeWeapon(p: Player): string {
     if (p.carried !== null) return '';
-    const id: Weapon = kind === 'angel' ? 'shield' : this.rng.pick(WEAPONS.filter((w) => w.id !== 'shield')).id;
+    const id: Weapon = this.rng.pick(WEAPONS.filter((w) => w.id !== 'shield')).id;
     p.carried = id;
     if (p.item === null) {
       p.item = id;
@@ -1965,10 +2176,197 @@ export class Sim {
     return w.findLand(this.rng, w.spawnPoint, 6, 20);
   }
 
+  // ---- bikes -----------------------------------------------------------------
+
+  bike(id: number): Bike | undefined {
+    return this.bikes.find((b) => b.id === id);
+  }
+
+  /** Who has a seat on a bike, also while they are still getting on. */
+  rider(b: Bike, seat: Seat): Player | undefined {
+    return this.players.find((p) => p.ride?.bike === b.id && p.ride.seat === seat);
+  }
+
+  /** Whether two players are on the same bike: they do not bump into or hit each other. */
+  shareBike(p: Player, q: Player): boolean {
+    return !!p.ride && p.ride.bike === q.ride?.bike;
+  }
+
+  /** Whether a player's hands are free to attack: not while driving a bike, nor while getting on or off one. */
+  handsFree(p: Player): boolean {
+    return !p.ride || (p.ride.seat === 'passenger' && p.ride.phase === 'riding');
+  }
+
+  canBuyBike(p: Player): boolean {
+    return this.shackAt(p)?.kind === 'boots' && p.coins >= BIKE_PRICE;
+  }
+
+  /** The nearest bike a player can get on now, and the seat they would get: the driver's if it is free. */
+  boardable(p: Player): { bike: Bike; seat: Seat } | undefined {
+    if (p.ghost || p.ride || p.jumpY > 0) return undefined;
+    let best: { bike: Bike; seat: Seat } | undefined;
+    let bestD = BIKE_REACH;
+    for (const bike of this.bikes) {
+      const d = dist(p.pos, bike.pos);
+      if (d > bestD || bike.speed > BIKE_BOARD_SPEED) continue;
+      const seat = !this.rider(bike, 'driver') ? 'driver' : !this.rider(bike, 'passenger') ? 'passenger' : null;
+      if (!seat) continue;
+      best = { bike, seat };
+      bestD = d;
+    }
+    return best;
+  }
+
+  /** Buys a bike at a cobbler. It stands next to the buyer, for whoever gets on it first. */
+  private buyBike(p: Player) {
+    if (!this.canBuyBike(p)) return;
+    p.coins -= BIKE_PRICE;
+    this.addBike(this.freeSpotBy(p.pos, 1.3, p.facing), p.facing, p.id);
+    this.sold(p, BIKE_PRICE, 'a bike');
+  }
+
+  addBike(pos: Vec2, facing: number, owner: number): Bike {
+    const b: Bike = { id: this.nextBikeId++, owner, pos: { ...pos }, heading: facing, speed: 0, until: this.time + BIKE_SECONDS };
+    this.bikes.push(b);
+    return b;
+  }
+
+  /** Open ground this far from a spot, trying to the left of a heading first; the spot itself if there is none. */
+  private freeSpotBy(pos: Vec2, r: number, facing: number): Vec2 {
+    const solid = [...this.shacks, ...this.totems].map((o) => o.pos);
+    for (const turn of [0.5, -0.5, 0.75, -0.75, 0.25, -0.25, 1, 0]) {
+      const c = wrap(add(pos, scale(fromHeading(facing + turn * Math.PI), r)));
+      if (this.world.blocked(c) || this.world.obstaclesNear(c, PLAYER_RADIUS).length > 0) continue;
+      if (solid.some((o) => dist(o, c) < 1.4) || this.bikes.some((b) => b.speed === 0 && dist(b.pos, c) < 0.7)) continue;
+      return c;
+    }
+    return { ...pos };
+  }
+
+  /** Starts getting on the bike at hand, or off the one you are on. While still getting on, it calls that off. */
+  private mount(p: Player) {
+    const t = this.time;
+    if (p.ride) {
+      if (p.ride.phase === 'on') p.ride = null;
+      else if (p.ride.phase === 'riding') {
+        p.ride = { ...p.ride, phase: 'off', start: t, end: t + BIKE_OFF_SECONDS };
+        p.action = null;
+      }
+      return;
+    }
+    const at = this.boardable(p);
+    if (!at) return;
+    p.ride = { bike: at.bike.id, seat: at.seat, phase: 'on', start: t, end: t + BIKE_ON_SECONDS };
+    p.action = null;
+    p.combo = null;
+    p.ritual = null;
+    p.pickTarget = null;
+    p.pickProgress = 0;
+    p.sprinting = false;
+    p.glide = 0;
+  }
+
+  /** A player on a bike, or getting on or off: the driver steers, the passenger is carried along (see stepBikes). */
+  private stepRide(p: Player, r: Ride, input: PlayerInput, dt: number) {
+    const bike = this.bike(r.bike);
+    p.sprinting = false;
+    p.sneaking = false;
+    const move = clampLen(input.move, 1);
+    const pedalling = r.seat === 'driver' && r.phase === 'riding' && len(move) > 0.05;
+    // Sitting still is a rest: stamina comes back as when standing still, but not while pedalling.
+    const regen = p.boots === 'sprint' ? sprintBootRegen(sprintSpeed(p.skills)) : pedalling ? 0 : RUNNER_REGEN;
+    p.stamina = Math.min(staminaMax(p.skills), p.stamina + regen * dt);
+    if (!bike) p.ride = null;
+    else if (r.phase === 'on') this.getOn(p, r, bike, dt);
+    else {
+      if (r.seat === 'driver') this.drive(p, bike, pedalling ? move : null, r.phase === 'off', dt);
+      if (r.phase === 'off' && this.time >= r.end) {
+        p.ride = null;
+        p.vel = v(0, 0);
+        p.pos = this.freeSpotBy(bike.pos, 0.9, bike.heading);
+      }
+    }
+    this.updateStealth(p, dt);
+  }
+
+  private getOn(p: Player, r: Ride, bike: Bike, dt: number) {
+    const seat = r.seat === 'driver' ? bike.pos : this.backSeat(bike);
+    p.vel = v(0, 0);
+    // It rode off, or was pushed away.
+    if (bike.speed > BIKE_BOARD_SPEED || dist(p.pos, seat) > BIKE_REACH + BIKE_SEAT_GAP + 0.5) {
+      p.ride = null;
+      return;
+    }
+    const left = r.end - this.time;
+    if (left > 0) {
+      p.pos = wrap(add(p.pos, scale(sub(seat, p.pos), Math.min(1, dt / left))));
+      return;
+    }
+    p.pos = { ...seat };
+    p.ride = { ...r, phase: 'riding' };
+    const owner = bike.owner !== p.id ? this.player(bike.owner) : undefined;
+    const whose = owner ? `${owner.name}'s bike` : 'a bike';
+    this.log('bike', r.seat === 'driver' ? `${p.name} rides off on ${whose}` : `${p.name} got on the back of ${whose}`, 'info', [p.id], p.pos);
+  }
+
+  /** Steers and speeds up toward where the driver wants to go; a bike turns in a curve, and not on the spot at speed. */
+  private drive(p: Player, b: Bike, move: Vec2 | null, stopping: boolean, dt: number) {
+    let target = 0;
+    let slow = stopping ? BIKE_BRAKE : BIKE_COAST;
+    if (move) {
+      const off = angleDiff(heading(move), b.heading);
+      b.heading = angleDiff(b.heading + Math.max(-BIKE_TURN * dt, Math.min(BIKE_TURN * dt, off)), 0);
+      const back = Math.abs(off) > BIKE_REVERSE_ANGLE;
+      // Slower through a sharp turn; steering right back brakes before turning around.
+      target = back ? BIKE_BOARD_SPEED : BIKE_TOP * len(move) * Math.max(0.35, Math.cos(off));
+      slow = BIKE_BRAKE;
+    }
+    b.speed = b.speed < target ? Math.min(target, b.speed + BIKE_ACCEL * dt) : Math.max(target, b.speed - slow * dt);
+    const dir = fromHeading(b.heading);
+    const rise = this.world.groundAt(add(p.pos, dir)) - this.world.groundAt(p.pos);
+    const slope = rise > 0 ? 1 / (1 + rise * 0.9) : Math.min(1.15, 1 - rise * 0.1);
+    p.facing = b.heading;
+    p.vel = scale(dir, b.speed * slope);
+    this.moveBy(p, scale(p.vel, dt));
+  }
+
+  /** Where the passenger of a bike sits. */
+  private backSeat(b: Bike): Vec2 {
+    return wrap(add(b.pos, scale(fromHeading(b.heading), -BIKE_SEAT_GAP)));
+  }
+
+  /** After everyone moved: bikes go where their driver went and take the passenger along, and old ones fall apart. */
+  private stepBikes(dt: number) {
+    for (let i = this.bikes.length - 1; i >= 0; i--) {
+      const b = this.bikes[i];
+      const driver = this.rider(b, 'driver');
+      const passenger = this.rider(b, 'passenger');
+      if (this.time >= b.until) {
+        for (const p of [driver, passenger]) {
+          if (!p) continue;
+          p.ride = null;
+          p.action = null;
+        }
+        this.bikes.splice(i, 1);
+        this.log('bikeEnd', 'A bike fell apart', 'info', [driver, passenger].flatMap((p) => (p ? [p.id] : [])), b.pos);
+        continue;
+      }
+      if (driver && driver.ride!.phase !== 'on') {
+        // Riding into something takes the speed out.
+        b.speed = Math.min(b.speed, (dist(b.pos, driver.pos) / dt) * 1.5 + BIKE_ACCEL * dt);
+        b.pos = wrap(driver.pos);
+      } else b.speed = 0;
+      if (passenger && passenger.ride!.phase !== 'on') {
+        passenger.pos = this.backSeat(b);
+        passenger.vel = scale(fromHeading(b.heading), b.speed);
+      }
+    }
+  }
+
   // ---- combat ----------------------------------------------------------------
 
   private use(p: Player, input: PlayerInput) {
-    if (p.ghost || !p.item || p.action || this.time < p.readyAt) return;
+    if (p.ghost || !p.item || p.action || this.time < p.readyAt || !this.handsFree(p)) return;
     if (input.aim !== undefined) p.facing = input.aim;
     p.pickTarget = null;
     p.pickProgress = 0;
@@ -2012,7 +2410,7 @@ export class Sim {
     const strike = weaponSpec(p.item)?.strike;
     if (a.kind === 'swing' && strike) {
       p.readyAt = this.time + strike.recover;
-      this.moveBy(p, scale(fromHeading(p.facing), strike.lunge));
+      if (!p.ride) this.moveBy(p, scale(fromHeading(p.facing), strike.lunge));
       this.log('swing', `${p.name} swings ${weaponWithArticle(p.item as Weapon)}`, 'info', [p.id], p.pos, undefined, p.item as Weapon);
       this.strike(p, 0, strike);
     } else if (a.kind === 'swing') {
@@ -2020,7 +2418,7 @@ export class Sim {
       p.readyAt = this.time + (step === 2 ? SWORD_FINISHER_RECOVER : SWORD_RECOVER);
       p.combo = step === 2 ? null : { step, until: this.time + SWORD_COMBO_WINDOW };
       // Lunge into the strike.
-      this.moveBy(p, scale(fromHeading(p.facing), SWORD_LUNGE));
+      if (!p.ride) this.moveBy(p, scale(fromHeading(p.facing), SWORD_LUNGE));
       this.log('swing', `${p.name} swings a sword`, 'info', [p.id], p.pos, undefined, 'sword');
       this.strike(p, step);
     } else if (p.item === 'catapult') {
@@ -2041,7 +2439,7 @@ export class Sim {
   /** A raised shield pushed into someone holding a weapon takes it away from them. Another shield it cannot take. */
   private shieldBash(p: Player) {
     for (const q of this.players) {
-      if (q === p || q.ghost || !q.item || q.item === 'catapult' || q.item === 'shield') continue;
+      if (q === p || q.ghost || !q.item || q.item === 'catapult' || q.item === 'shield' || this.shareBike(p, q)) continue;
       if (dist(p.pos, q.pos) > BASH_RANGE + 2 * PLAYER_RADIUS) continue;
       if (Math.abs(angleDiff(heading(sub(q.pos, p.pos)), p.facing)) > BLOCK_ARC) continue;
       this.disarm(q, p);
@@ -2049,7 +2447,7 @@ export class Sim {
   }
 
   /**
-   * Takes away what q holds. They carry nothing until they buy something at a weapon shack. A duel ends with nobody winning. An angel who disarms a devil is paid
+   * Takes away what q holds. They carry nothing until they buy something at a shack. A duel ends with nobody winning. An angel who disarms a devil is paid
    * as for killing one. Only disarming a devil is a good deed (the disarmer hears a celebration); anyone else is just disarmed.
    * A disarmed devil is a devil no more: their quest ends. Any other quest goes on.
    */
@@ -2101,7 +2499,7 @@ export class Sim {
     const range = stats?.range ?? (step === 2 ? SWORD_FINISHER_RANGE : SWORD_RANGE);
     const arc = stats?.arc ?? (step === 2 ? SWORD_FINISHER_ARC : SWORD_ARC);
     for (const q of this.players) {
-      if (q === p || !this.canBeHit(q)) continue;
+      if (q === p || !this.canBeHit(q) || this.shareBike(p, q)) continue;
       const d = dist(p.pos, q.pos);
       if (d > range || d < (stats?.minRange ?? 0) || Math.abs(angleDiff(heading(sub(q.pos, p.pos)), p.facing)) > arc) continue;
       if (this.shieldFaces(q, p.pos)) {
@@ -2109,6 +2507,12 @@ export class Sim {
         continue;
       }
       this.kill(q, p, 'sword', (p.item ?? 'sword') as Weapon);
+    }
+    // A shack within reach takes one hit a strike. (It is too big to be inside a spear's point.)
+    for (const s of [...this.shacks]) {
+      const d = dist(p.pos, s.pos);
+      if (d - SHACK_RADIUS > range || Math.abs(angleDiff(heading(sub(s.pos, p.pos)), p.facing)) > arc) continue;
+      this.hitShack(s, p, (p.item ?? 'sword') as Weapon);
     }
   }
 
@@ -2132,17 +2536,19 @@ export class Sim {
           gone = true;
           if (!a.stone) this.log('stick', 'An arrow lands', 'info', [a.owner], a.pos, Math.max(a.y, ground), a.weapon);
         }
+        else if (this.shotHitsShack(a, ground)) gone = true;
         else if (this.shotNearPigeons(a)) gone = true;
         else {
           for (const q of this.players) {
             if (q.id === a.owner || !this.canBeHit(q) || dist(q.pos, a.pos) > ARROW_HIT_RADIUS) continue;
+            const shooter = this.player(a.owner);
+            if (shooter && this.shareBike(shooter, q)) continue;
             const feet = this.world.groundAt(q.pos);
             if (a.y < feet || a.y > feet + PLAYER_HEIGHT) continue; // over their head
             if (a.stone) {
               gone = true; // a stone bounces off harmlessly
               break;
             }
-            const shooter = this.player(a.owner);
             if (this.shieldFaces(q, sub(a.pos, a.dir))) {
               this.log('block', `${q.name} blocked an arrow${shooter ? ` from ${shooter.name}` : ''}`, 'good', [q.id, a.owner], q.pos, undefined, a.weapon ?? 'bow');
             } else this.kill(q, shooter, 'arrow', a.weapon ?? 'bow');
@@ -2153,6 +2559,14 @@ export class Sim {
       }
       if (gone) this.arrows.splice(i, 1);
     }
+  }
+
+  /** An arrow below a shack's roof hits it. A stone, or the builder's own arrow, just stops there. */
+  private shotHitsShack(a: Arrow, ground: number): boolean {
+    const s = a.y < ground + SHACK_HEIGHT ? this.shacks.find((x) => dist(x.pos, a.pos) < SHACK_RADIUS) : undefined;
+    if (!s) return false;
+    if (!a.stone) this.hitShack(s, this.player(a.owner), a.weapon ?? 'bow');
+    return true;
   }
 
   private kill(q: Player, by: Player | undefined, how: 'sword' | 'arrow', weapon?: Weapon) {
@@ -2168,10 +2582,13 @@ export class Sim {
     q.ritual = null;
     q.ghost = true;
     q.item = null;
-    // The weapon is lost: coming back, they have nothing until they buy another.
+    // The weapon is lost to them: it drops to the ground, or breaks. (Only what they carry: a lent sword or catapult goes back.)
+    if (q.carried && this.rng.next() < this.weaponSurvival) this.dropWeapon(q.carried, q.pos);
     q.carried = null;
     q.boots = 'runner';
     q.glide = 0;
+    // Their bike stays where it is, with anyone else who is on it.
+    q.ride = null;
     q.quest = null;
     q.duel = null;
     q.action = null;
@@ -2343,7 +2760,7 @@ export class Sim {
 
   /** Whether a player can start this ritual now. */
   canRitual(p: Player, kind: RitualKind): boolean {
-    if (p.ghost || p.ritual || p.senseEnergy < SENSE_COST[kind]) return false;
+    if (p.ghost || p.ride || p.ritual || p.senseEnergy < SENSE_COST[kind]) return false;
     return this.canRitualNow(p, kind);
   }
 
@@ -2521,7 +2938,7 @@ export class Sim {
 
   /** The keep-up field whose post the player stands at, if it can hand out a ball now. */
   servable(p: Player): BallField | undefined {
-    if (p.ghost) return undefined;
+    if (p.ghost || p.ride) return undefined;
     return this.fields.find(
       (f) => f.reserve > 0 && this.time >= f.freeAt && dist(p.pos, f.arena.center) <= BALL_SERVE_RANGE,
     );
@@ -2535,7 +2952,7 @@ export class Sim {
 
   /** A jump: up from the ground, back down under gravity. Only from standing on the ground. */
   private stepJump(p: Player, input: PlayerInput, dt: number) {
-    if (input.jump && !p.ghost && p.jumpY === 0 && p.jumpVy === 0 && p.stamina >= JUMP_STAMINA) {
+    if (input.jump && !p.ghost && !p.ride && p.jumpY === 0 && p.jumpVy === 0 && p.stamina >= JUMP_STAMINA) {
       p.jumpVy = JUMP_SPEED;
       p.jumpTouched = false;
       p.stamina -= JUMP_STAMINA;
@@ -2695,7 +3112,7 @@ export class Sim {
           ? wrap(add(near, scale(fromHeading(rng.range(0, Math.PI * 2)), rng.range(25, 70))))
           : v(rng.range(-lim, lim), rng.range(-lim, lim));
       if (Math.abs(c.x) > lim || Math.abs(c.z) > lim) continue;
-      if (w.blocked(c) || w.streamDistAt(c) < r * 0.6) continue;
+      if (w.blocked(c) || w.streamDistAt(c) < r * 0.6 || this.shackNear(c, SHACK_GAP)) continue;
       if (w.obstaclesNear(c, relax ? 3 : 6).length > 0) continue;
       // A field is open grass: few bushes to run around.
       if (w.bushesNear(c, r * 0.8).length > (relax ? 8 : 2)) continue;
@@ -2857,6 +3274,7 @@ export class Sim {
     for (let attempt = 0; attempt < 200; attempt++) {
       const a = this.world.findArenaSite(this.rng, near, minDist, maxDist, this.nextArenaId);
       if (!a) return null;
+      if (this.shackNear(a.center, SHACK_GAP)) continue;
       if (this.hunts.some((h) => h !== self && dist(h.arena.center, a.center) < h.arena.radius + a.radius + 15)) continue;
       // The map is nearly full of hunt spots, so a hunt area may overlap a keep-up field;
       // only the markers keep apart. Arenas stay open, so a rally can run through a hunt.
@@ -3152,7 +3570,7 @@ export class Sim {
 
   /** The free heist spot whose chest the player stands at, if any. */
   heistClaimable(p: Player): HeistSpot | undefined {
-    if (p.ghost) return undefined;
+    if (p.ghost || p.ride) return undefined;
     return this.heists.find((h) => !h.game && this.time >= h.freeAt && dist(p.pos, h.arena.center) <= CLAIM_RANGE);
   }
 
@@ -3176,7 +3594,7 @@ export class Sim {
   heistAction(p: Player): { kind: HandlingKind; stash?: Stash; sack?: Sack } | undefined {
     const spot = this.heistOf(p);
     const g = spot?.game;
-    if (!spot || !g || p.action) return undefined;
+    if (!spot || !g || p.action || p.ride) return undefined;
     const bag = g.bags[p.id] ?? 0;
     const room = bag < BAG_SIZE;
     const mine = g.stashes.find((s) => s.owner === p.id);
@@ -3421,6 +3839,7 @@ export class Sim {
     for (let attempt = 0; attempt < 120; attempt++) {
       const a = this.world.findShootSite(this.rng, near, minDist, maxDist, this.nextArenaId);
       if (!a) return null;
+      if (this.shackNear(a.center, SHACK_GAP)) continue;
       // Big shoot areas may overlap the edge of a flower hunt area, but the markers stay well apart.
       if (this.hunts.some((h) => dist(h.arena.center, a.center) < (h.arena.radius + a.radius) * 0.65)) continue;
       if (this.ranges.some((r) => r !== self && dist(r.arena.center, a.center) < r.arena.radius + a.radius + 15)) continue;

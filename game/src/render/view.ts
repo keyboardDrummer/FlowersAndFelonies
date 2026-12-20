@@ -6,6 +6,7 @@ import {
   ARROW_LAUNCH_HEIGHT,
   ARROW_SPEED,
   Arrow,
+  DroppedWeapon,
   BallField,
   BALL_RESERVE,
   CATAPULT_COOLDOWN,
@@ -34,8 +35,12 @@ import { Arena, Bridge, STREAM_HALF_WIDTH, World } from '../sim/world';
 import { COSMETICS, Outfit, SLOTS, Slot } from '../sim/cosmetics';
 import { buildCosmetic, displayModel } from './cosmetics';
 import { buildWeapon, onLeftArm, weaponDisplay } from './weapons';
+import { buildShack, shackPreview } from './shacks';
+import { Shack, ShackKind, shackSpec } from '../sim/shacks';
 import { bootLift, buildBoot } from './boots';
 import { Boot } from '../sim/boots';
+import { BIKE_SEAT_GAP, Bike } from '../sim/bike';
+import { BikeModel, SEAT_LIFT, WHEEL_R, buildBike } from './bike';
 import { staminaMax } from '../sim/skills';
 import { BASH_RANGE, BLOCK_ARC, WEAPONS, Weapon, shotStats, weaponClass, weaponSpec } from '../sim/weapons';
 
@@ -111,13 +116,27 @@ interface PlayerView {
   flappers: { obj: THREE.Object3D; side: number }[];
 }
 
-interface ShackView {
-  group: THREE.Group;
-  sign: THREE.Object3D;
+/** A bike as drawn: where, and its heading eased toward the simulated one. */
+interface BikeView extends BikeModel {
+  pos: Vec2;
+  yaw: number;
+  /** How far the wheels and the pedals have turned. */
+  roll: number;
 }
 
-/** The weapon shacks' colour: iron and fire. */
-export const SHACK_COLOR = 0xe0662a;
+interface ShackView {
+  group: THREE.Group;
+  /** The shack as last seen, and the state its model shows. */
+  shack: Shack;
+  hp: number;
+  /** When it was last hit (it shakes), last puffed smoke, and when it came down (a heap of rubble for a while). */
+  hitAt: number;
+  smokeAt: number;
+  fellAt: number | null;
+}
+/** A fallen shack collapses in this time, and its rubble lies there this long. */
+const COLLAPSE_SECONDS = 0.45;
+const RUBBLE_SECONDS = 10;
 
 interface ShopView {
   group: THREE.Group;
@@ -452,7 +471,10 @@ export class WorldView {
   private stashViews = new Map<string, { root: THREE.Group; pieces: THREE.Object3D[]; sparkle: THREE.Sprite }>();
   private sackViews = new Map<string, THREE.Group>();
   private shopViews = new Map<number, ShopView>();
+  /** Weapons on the ground, by id. */
+  private dropViews = new Map<number, THREE.Object3D>();
   private shackViews = new Map<number, ShackView>();
+  private bikeViews = new Map<number, BikeView>();
   /** The crosshair, shown while holding a bow or a catapult. */
   private crosshair: HTMLDivElement;
   private particles: { mesh: THREE.Mesh; vel: THREE.Vector3; life: number; max: number; gravity: number }[] = [];
@@ -1473,6 +1495,7 @@ export class WorldView {
     if (jx || jz) for (const q of this.particles) q.mesh.position.add(new THREE.Vector3(jx, 0, jz));
     this.focus = { ...me.pos };
 
+    this.drawBikes(dt, time);
     for (const p of sim.players) {
       const pv = this.playerView(p);
       // With big crowds, skip what is far away: no model beyond 120 m, no name tag beyond 45 m, no shadow beyond 30 m.
@@ -1494,13 +1517,23 @@ export class WorldView {
           if (o instanceof THREE.Mesh && o.material !== GHOST_MAT && o !== pv.trail) o.castShadow = shadows && !pv.seeThrough;
         });
       }
-      const at = this.near(p.pos);
-      pv.root.position.set(at.x, w.groundAt(p.pos) + (p.jumpY ?? 0), at.z);
+      // On a bike: 0 standing next to it, 1 in the saddle or on the back. The bike as drawn carries its riders.
+      const ride = p.ride;
+      const bike = ride ? this.bikeViews.get(ride.bike) : undefined;
+      const mounting = ride && ride.phase !== 'riding' ? Math.max(0, Math.min(1, (sim.time - ride.start) / Math.max(0.01, ride.end - ride.start))) : null;
+      const seated = !ride || !bike ? 0 : mounting === null ? 1 : ride.phase === 'on' ? mounting : 1 - mounting;
+      const driver = ride?.seat === 'driver';
+      let pos = p.pos;
+      if (bike && ride!.phase !== 'on')
+        pos = driver ? bike.pos : { x: bike.pos.x - Math.sin(bike.yaw) * BIKE_SEAT_GAP, z: bike.pos.z - Math.cos(bike.yaw) * BIKE_SEAT_GAP };
+      const at = this.near(pos);
+      pv.root.position.set(at.x, w.groundAt(pos) + (p.jumpY ?? 0), at.z);
       // Turn and change pace smoothly: AI steering adjusts many times a second, and
       // drawing every small change made heads and bodies stutter.
       pv.yaw += angleDiff(p.facing, pv.yaw) * Math.min(1, dt * (p.action ? 25 : 12));
+      if (bike && driver && ride!.phase !== 'on') pv.yaw = bike.yaw;
       pv.root.rotation.y = pv.yaw;
-      pv.speed += (Math.hypot(p.vel.x, p.vel.z) - pv.speed) * Math.min(1, dt * 5);
+      pv.speed += ((ride ? 0 : Math.hypot(p.vel.x, p.vel.z)) - pv.speed) * Math.min(1, dt * 5);
       const speed = pv.speed;
       pv.bob += dt * (speed * 2.6 + 0.8);
       const handling = p.handling && !p.handling.done ? p.handling : null;
@@ -1581,8 +1614,9 @@ export class WorldView {
       } else {
         // The legs hang from the body, so crouching low and leaning forward (sneaking,
         // picking a flower) pushed the feet into the ground: lift the body until they rest on it.
-        pv.body.position.y += this.footLift(pv, bootLift(p.boots));
+        if (!ride) pv.body.position.y += this.footLift(pv, bootLift(p.boots));
       }
+      if (bike) this.poseRider(pv, bike, driver, seated);
       pv.head.rotation.z = Math.sin(pv.bob * 0.8) * 0.06 * moving + idle;
       pv.head.rotation.x = mix(picking ? 0.3 : 0, -0.55, -1.15);
       this.poseTired(pv, p, time, dt);
@@ -1597,9 +1631,9 @@ export class WorldView {
       if (pv.labelHtml !== html) pv.label.innerHTML = pv.labelHtml = html;
       // The same bar shows a ritual under way, in red: everyone can see who stands still for one.
       const ritual = !!p.ritual;
-      pv.pickBar.style.display = picking || ritual ? 'block' : 'none';
+      pv.pickBar.style.display = picking || ritual || mounting !== null ? 'block' : 'none';
       pv.pickBar.classList.toggle('ritual', ritual);
-      const done = ritual ? sim.ritualProgress(p) : handling ? handling.progress / HANDLING_TIME[handling.kind] : p.pickProgress / PICK_TIME;
+      const done = mounting !== null ? mounting : ritual ? sim.ritualProgress(p) : handling ? handling.progress / HANDLING_TIME[handling.kind] : p.pickProgress / PICK_TIME;
       (pv.pickBar.firstChild as HTMLDivElement).style.width = `${Math.min(100, done * 100)}%`;
     }
     for (const id of [...this.players.keys()]) if (!sim.player(id)) this.removePlayer(id);
@@ -1763,16 +1797,8 @@ export class WorldView {
       sv.display.position.y = 1.95 + Math.sin(time * 2 + shop.id) * 0.06;
     }
 
-    // Weapon shacks: only the living can see them.
-    for (const shack of sim.shacks) {
-      const hv = this.shackView(shack.id);
-      hv.group.visible = !me.ghost;
-      if (me.ghost) continue;
-      const hp = this.near(shack.pos);
-      hv.group.position.set(hp.x, w.terrainAt(shack.pos.x, shack.pos.z), hp.z);
-      hv.group.rotation.y = shack.id * 2.3;
-      hv.sign.rotation.y = time * 1.2;
-    }
+    // Shacks: only the living can see them.
+    this.drawShacks(me, time);
 
     // Totems: there while ready; gone (respawning elsewhere) otherwise.
     const liveTotems = new Set<number>();
@@ -1814,6 +1840,13 @@ export class WorldView {
       else if (e.type === 'disarm') this.burst(e.at, y + 1.2, [0xffd54a, 0xfff2b0, 0xdfe5ec], 30, 5, 9);
       else if (e.type === 'rob') this.burst(e.at, y + 0.4, [0xffc933, 0xfff2b0], 8, 2.5, 7);
       else if (e.type === 'block') this.burst(e.at, y + 1.1, [0xfff2b0], 10, 4, 6);
+      else if (e.type === 'bikeEnd') this.burst(e.at, y + 0.5, [0x1f9e8f, 0xc9d1d9, 0x2b2b33], 34, 4, 9, 1.6);
+      else if (e.type === 'build') this.burst(e.at, y + 0.8, [0xd8c39a, 0xb07a40, 0xffffff], 40, 3.5, 4, 1.5);
+      else if (e.type === 'shackHit') this.burst(e.at, y + 1.3, [0x8a5a2e, 0xb07a40, 0x4a3020], 26, 5, 10, 1.8);
+      else if (e.type === 'shackDown') {
+        this.burst(e.at, y + 1.2, [0x8a5a2e, 0xb07a40, 0x4a3020, ...(this.shackColorAt(e.at) ?? [])], 80, 7, 11, 2.4);
+        this.burst(e.at, y + 0.5, [0x9a9088, 0xb8afa6], 40, 3, -0.4, 3);
+      }
       else if (e.type === 'pass') this.burst(e.at, y + 2, [0xff5252, 0x40c4ff, 0xffd740, 0xffffff], 14, 3, 5);
       else if (e.type === 'drop') this.burst(e.at, y + 0.2, [0x8a6a42, 0x6b5b3a], 10, 2, 8);
       else if (e.type === 'pigeon') this.burst(e.at, e.y ?? y + 4, [0xffffff, 0xcfd6df, 0x9aa3b0], 22, 2.5, 3);
@@ -1846,6 +1879,27 @@ export class WorldView {
       const k = 1 - r.life / r.max;
       r.mesh.scale.setScalar(0.8 + k * 7);
       (r.mesh.material as THREE.MeshBasicMaterial).opacity = 0.9 * (1 - k);
+    }
+
+    // Weapons on the ground.
+    for (const d of sim.dropped) {
+      let g = this.dropViews.get(d.id);
+      if (!g) this.dropViews.set(d.id, (g = this.makeDrop(d)));
+      const dp = this.near(d.pos);
+      g.position.set(dp.x, w.groundAt(d.pos), dp.z);
+      // It blinks in its last seconds.
+      g.visible = d.until - sim.time > 8 || Math.sin(time * 10) > -0.3;
+      const glint = g.userData.glint as THREE.Sprite;
+      glint.scale.setScalar(0.5 + 0.2 * Math.sin(time * 4 + d.id));
+    }
+    for (const [id, g] of this.dropViews) {
+      if (sim.dropped.some((d) => d.id === id)) continue;
+      this.scene.remove(g);
+      g.traverse((o) => {
+        if (o instanceof THREE.Mesh) o.geometry.dispose();
+      });
+      (g.userData.glint as THREE.Sprite).material.dispose();
+      this.dropViews.delete(id);
     }
 
     // Arrows in flight.
@@ -1922,13 +1976,42 @@ export class WorldView {
   private movers(): THREE.Object3D[] {
     const out: THREE.Object3D[] = [];
     // Your own character always shows, also the part of it over the blind spot.
-    for (const [id, pv] of this.players) if (id !== this.viewer.id) out.push(pv.root);
+    // Nor can you miss who shares your bike, right behind you.
+    const mine = this.viewer.ride?.bike;
+    for (const [id, pv] of this.players) {
+      if (id !== this.viewer.id && (mine === undefined || this.sim.player(id)?.ride?.bike !== mine)) out.push(pv.root);
+    }
+    for (const [id, bv] of this.bikeViews) if (id !== mine) out.push(bv.root);
     for (const pv of this.pigeonViews.values()) out.push(pv.root);
-    out.push(...this.arrowViews);
+    out.push(...this.arrowViews, ...this.dropViews.values());
     for (const b of this.ballViews) out.push(b.ball, b.shadow);
     for (const p of this.particles) out.push(p.mesh);
     for (const r of this.rings) out.push(r.mesh);
     return out;
+  }
+
+  /** A weapon lying flat on the ground, with a glint above it so it is noticed in the grass. */
+  private makeDrop(d: DroppedWeapon): THREE.Object3D {
+    const g = new THREE.Group();
+    const lying = new THREE.Group();
+    lying.add(weaponDisplay(d.weapon));
+    // Models stand along y, broad side across x or z: tip the broad side down.
+    const size = new THREE.Box3().setFromObject(lying).getSize(new THREE.Vector3());
+    if (size.x <= size.z) lying.rotation.z = Math.PI / 2;
+    else lying.rotation.x = Math.PI / 2;
+    const turned = new THREE.Group();
+    turned.add(lying);
+    turned.rotation.y = d.id * 2.4;
+    const box = new THREE.Box3().setFromObject(turned);
+    turned.position.y = 0.04 - box.min.y;
+    const glint = new THREE.Sprite(
+      new THREE.SpriteMaterial({ map: this.sparkleTexture, color: 0xffe9a8, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }),
+    );
+    glint.position.y = 0.45;
+    g.add(turned, glint);
+    g.userData.glint = glint;
+    this.scene.add(g);
+    return g;
   }
 
   /** Whether a tree crown or boulder stands between two points, using the copy of each nearest the first point. */
@@ -1967,7 +2050,7 @@ export class WorldView {
 
   private placeCrosshair() {
     const me = this.viewer;
-    const show = !me.ghost && weaponClass(me.item) === 'bow';
+    const show = !me.ghost && weaponClass(me.item) === 'bow' && this.sim.handsFree(me);
     this.crosshair.style.display = show ? 'block' : 'none';
     if (!show) return;
     // Reloading after a shot: the crosshair dims and a ring fills up until the next shot is ready.
@@ -2047,6 +2130,68 @@ export class WorldView {
     g.userData.stone = stone;
     this.scene.add(g);
     return g;
+  }
+
+  /** The bikes: where their drivers are drawn, so the two never come apart. */
+  private drawBikes(dt: number, time: number) {
+    const sim = this.sim;
+    const live = new Set<number>();
+    for (const b of sim.bikes) {
+      live.add(b.id);
+      const bv = this.bikeView(b);
+      const driver = sim.rider(b, 'driver');
+      const to = driver && driver.ride!.phase !== 'on' ? driver.pos : b.pos;
+      bv.pos = { ...to };
+      bv.yaw += angleDiff(b.heading, bv.yaw) * Math.min(1, dt * 14);
+      bv.root.visible = dist(to, this.viewer.pos) < 120;
+      if (!bv.root.visible) continue;
+      const at = this.near(to);
+      const f = { x: Math.sin(bv.yaw) * 0.5, z: Math.cos(bv.yaw) * 0.5 };
+      const front = sim.world.groundAt({ x: to.x + f.x, z: to.z + f.z });
+      const back = sim.world.groundAt({ x: to.x - f.x, z: to.z - f.z });
+      bv.root.position.set(at.x, (front + back) / 2, at.z);
+      // Parked, it leans on its stand; about to fall apart, it rattles.
+      const rattle = b.until - sim.time < 10 ? Math.sin(time * 45) * 0.04 : 0;
+      bv.root.rotation.set(-Math.atan2(front - back, 1), bv.yaw, (driver ? 0 : 0.16) + rattle, 'YXZ');
+      bv.roll += b.speed * dt;
+      for (const w of bv.wheels) w.rotation.x = bv.roll / WHEEL_R;
+      bv.crank.rotation.x = bv.roll * 0.9;
+    }
+    for (const [id, bv] of this.bikeViews) {
+      if (live.has(id)) continue;
+      this.scene.remove(bv.root);
+      this.bikeViews.delete(id);
+    }
+  }
+
+  private bikeView(b: Bike): BikeView {
+    let bv = this.bikeViews.get(b.id);
+    if (bv) return bv;
+    bv = { ...buildBike(), pos: { ...b.pos }, yaw: b.heading, roll: 0 };
+    this.scene.add(bv.root);
+    this.bikeViews.set(b.id, bv);
+    return bv;
+  }
+
+  /** Sits a rider on the bike, k from standing (0) to seated (1). The driver pedals and holds the handlebars. */
+  private poseRider(pv: PlayerView, bike: BikeView, driver: boolean, k: number) {
+    const mix = (from: number, to: number) => from + (to - from) * k;
+    const turn = driver ? Math.sin(bike.roll * 0.9) * 0.4 : 0;
+    pv.body.position.y = mix(pv.body.position.y, SEAT_LIFT);
+    pv.body.position.z = mix(pv.body.position.z, driver ? -0.02 : 0);
+    if (driver) pv.body.rotation.x = mix(pv.body.rotation.x, 0.16);
+    pv.legL.rotation.x = mix(pv.legL.rotation.x, (driver ? -0.75 : -1.1) + turn);
+    pv.legR.rotation.x = mix(pv.legR.rotation.x, (driver ? -0.75 : -1.1) - turn);
+    // The passenger's legs hang to either side of the wheel.
+    pv.legL.rotation.z = mix(pv.legL.rotation.z, driver ? 0.1 : 0.4);
+    pv.legR.rotation.z = mix(pv.legR.rotation.z, driver ? -0.1 : -0.4);
+    if (!driver) return;
+    pv.armL.rotation.x = mix(pv.armL.rotation.x, -1.3);
+    pv.armR.rotation.x = mix(pv.armR.rotation.x, -1.3);
+    pv.armL.rotation.z = mix(pv.armL.rotation.z, -0.1);
+    pv.armR.rotation.z = mix(pv.armR.rotation.z, 0.1);
+    // Both hands are on the handlebars: the weapon is put away.
+    if (k > 0.5) for (const o of pv.gear.values()) o.visible = false;
   }
 
   /** Arms and gear for swinging, drawing and blocking. */
@@ -2285,55 +2430,97 @@ export class WorldView {
     }
   }
 
-  /** A small wooden shack with a plank roof, a counter in front and weapons hung on its walls. */
-  private shackView(id: number): ShackView {
-    let hv = this.shackViews.get(id);
-    if (hv) return hv;
-    const group = new THREE.Group();
-    const wood = lambert(0x8a5a2e);
-    const dark = lambert(0x4a3020);
-    const add = (o: THREE.Object3D, x: number, y: number, z: number) => {
-      o.position.set(x, y, z);
-      o.traverse((m) => (m.castShadow = true));
-      group.add(o);
-      return o;
-    };
-    // Walls of upright planks, and a door-less front with a counter.
-    add(new THREE.Mesh(new THREE.BoxGeometry(1.8, 1.9, 1.5), wood), 0, 0.95, -0.1);
-    for (let i = 0; i < 6; i++) add(new THREE.Mesh(new THREE.BoxGeometry(0.03, 1.9, 0.02), dark), -0.75 + i * 0.3, 0.95, 0.66);
-    add(new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.1, 0.5), lambert(0xb07a40)), 0, 1.0, 0.85);
-    for (const x of [-0.9, 0.9]) add(new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.0, 6), dark), x, 0.5, 1.05);
-    // A pitched roof.
-    for (const side of [-1, 1]) {
-      const half = add(new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.08, 2.1), lambert(SHACK_COLOR)), 0.48 * side, 2.15, 0.05);
-      half.rotation.z = -0.6 * side;
+  /** Draws the shacks in the state they are in, and the rubble of those that came down. */
+  private drawShacks(me: Player, time: number) {
+    const w = this.sim.world;
+    const live = new Set<number>();
+    for (const shack of this.sim.shacks) {
+      live.add(shack.id);
+      let hv = this.shackViews.get(shack.id);
+      if (!hv || hv.hp !== shack.hp) {
+        // New, or hit: the model of the state it is in now.
+        const group = buildShack(shack.kind, shack.hp);
+        if (hv) this.dropShack(hv);
+        this.scene.add(group);
+        hv = { group, shack, hp: shack.hp, hitAt: hv && shack.hp < hv.hp ? time : -Infinity, smokeAt: 0, fellAt: null };
+        this.shackViews.set(shack.id, hv);
+      }
+      hv.shack = shack;
     }
-    // Weapons on show: on the counter, and hanging on the side walls.
-    const show = (wid: Weapon, x: number, y: number, z: number, ry: number, rz: number) => {
-      const m = weaponDisplay(wid);
-      m.rotation.set(0, ry, rz);
-      add(m, x, y, z);
-    };
-    show('sword', -0.55, 1.12, 0.85, 0, Math.PI / 2);
-    show('crossbow', 0.35, 1.12, 0.85, 0, Math.PI / 2);
-    show('shield', 0.93, 1.1, -0.1, Math.PI / 2, 0);
-    show('axe', -0.93, 1.0, -0.35, Math.PI / 2, 0.3);
-    show('spear', -0.93, 1.1, 0.25, Math.PI / 2, -0.1);
-    show('longbow', 0.93, 1.15, -0.55, Math.PI / 2, 0);
-    // The sign: two crossed swords over the roof, turning.
-    const sign = new THREE.Group();
-    sign.position.y = 3.0;
-    for (const side of [-1, 1]) {
-      const s = weaponDisplay('sword');
-      s.rotation.z = 0.7 * side;
-      sign.add(s);
+    for (const [id, hv] of this.shackViews) {
+      const { shack, group } = hv;
+      if (!live.has(id)) {
+        if (hv.fellAt === null) {
+          // It falls apart into a heap of what it was made of.
+          hv.fellAt = time;
+          const rubble = buildShack(shack.kind, 1);
+          this.dropShack(hv);
+          this.scene.add((hv.group = rubble));
+        }
+        if (time - hv.fellAt > RUBBLE_SECONDS) {
+          this.dropShack(hv);
+          this.shackViews.delete(id);
+          continue;
+        }
+      }
+      const g = hv.group;
+      g.visible = !me.ghost;
+      if (me.ghost) continue;
+      const hp = this.near(shack.pos);
+      const ground = w.terrainAt(shack.pos.x, shack.pos.z);
+      g.position.set(hp.x, ground, hp.z);
+      g.rotation.y = shack.turn;
+      if (hv.fellAt !== null) {
+        const k = Math.min(1, (time - hv.fellAt) / COLLAPSE_SECONDS);
+        // Flattened, then sinking away at the end.
+        const sink = Math.max(0, time - hv.fellAt - (RUBBLE_SECONDS - 2)) / 2;
+        g.scale.set(1 + 0.25 * k * k, 1 - 0.86 * k * k, 1 + 0.25 * k * k);
+        g.position.y = ground - 0.5 * sink;
+        continue;
+      }
+      // A blow shakes it.
+      const shake = Math.max(0, 1 - (time - hv.hitAt) / 0.4);
+      g.rotation.z = shake * 0.07 * Math.sin(time * 55);
+      const sign = group.getObjectByName('sign');
+      if (sign) sign.rotation.y = time * 1.2;
+      // About to fall, it smokes.
+      if (shack.hp <= 1 && time - hv.smokeAt > 0.35 && dist(shack.pos, me.pos) < 60) {
+        hv.smokeAt = time;
+        this.burst(shack.pos, ground + 2, [0x3a3532, 0x57504b, 0x6f6862], 2, 1.1, -0.9, 2.2);
+      }
     }
-    group.add(sign);
-    group.visible = false;
-    this.scene.add(group);
-    hv = { group, sign };
-    this.shackViews.set(id, hv);
-    return hv;
+  }
+
+  private dropShack(hv: ShackView) {
+    this.scene.remove(hv.group);
+    hv.group.traverse((o) => o instanceof THREE.Mesh && o.geometry.dispose());
+  }
+
+  /** The roof colour of the shack that stands (or just fell) here. */
+  private shackColorAt(at: Vec2): number[] | undefined {
+    for (const hv of this.shackViews.values()) if (dist(hv.shack.pos, at) < 0.1) return [shackSpec(hv.shack.kind).color];
+    return undefined;
+  }
+
+  private preview: { kind: ShackKind; view: ReturnType<typeof shackPreview> } | null = null;
+
+  /** Shows where you are about to build a shack (null: you are not building). */
+  previewShack(at: { kind: ShackKind; pos: Vec2; turn: number; ok: boolean } | null) {
+    if (this.preview && this.preview.kind !== at?.kind) {
+      this.scene.remove(this.preview.view.group);
+      this.preview.view.group.traverse((o) => o instanceof THREE.Mesh && o.geometry.dispose());
+      this.preview = null;
+    }
+    if (!at) return;
+    if (!this.preview) {
+      this.preview = { kind: at.kind, view: shackPreview(at.kind) };
+      this.scene.add(this.preview.view.group);
+    }
+    const { group, paint } = this.preview.view;
+    paint(at.ok);
+    const p = this.near(at.pos);
+    group.position.set(p.x, this.sim.world.terrainAt(at.pos.x, at.pos.z), p.z);
+    group.rotation.y = at.turn;
   }
 
   /** A market stall with a striped awning, a counter and an item on show. */

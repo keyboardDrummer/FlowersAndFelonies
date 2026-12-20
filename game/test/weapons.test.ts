@@ -4,8 +4,10 @@ import { AIDirector } from '../src/sim/ai';
 import { add, dist, v } from '../src/sim/math';
 import { populate } from '../src/sim/roster';
 import {
+  ANGEL_QUEST_SECONDS,
   ARROW_SPEED,
   BOW_DRAW,
+  DEVIL_QUEST_SECONDS,
   PRESTIGE_PER_DEVIL,
   Player,
   SWORD_RANGE,
@@ -15,7 +17,8 @@ import {
   emptyInput,
 } from '../src/sim/sim';
 import { WALK_SPEED } from '../src/sim/skills';
-import { BASH_DELAY, WEAPON_SHACK_RANGE, weaponSpec } from '../src/sim/weapons';
+import { SHACK_RANGE, shackFor } from '../src/sim/shacks';
+import { BASH_DELAY, DROPPED_SECONDS, Weapon, weaponSpec } from '../src/sim/weapons';
 import { World } from '../src/sim/world';
 
 const world = new World(7);
@@ -54,9 +57,10 @@ function wait(sim: Sim, seconds: number) {
   for (let t = 0; t < seconds; t += DT) sim.step(DT);
 }
 
-/** Puts p at a weapon shack, with coins to spend. */
-function atShack(sim: Sim, p: Player, coins = 500) {
-  p.pos = add(sim.shacks[0].pos, v(0, WEAPON_SHACK_RANGE - 1));
+/** Puts p at a shack that sells this weapon, with coins to spend. */
+function atShack(sim: Sim, p: Player, sells: Weapon, coins = 500) {
+  const shack = sim.shacks.find((s) => s.kind === shackFor(sells)) ?? sim.placeShack(shackFor(sells), sim.findTotemSpot(), 0);
+  p.pos = add(shack.pos, v(0, SHACK_RANGE - 1));
   p.coins = coins;
 }
 
@@ -77,7 +81,7 @@ function totemBy(sim: Sim, p: Player, kind: Totem['kind']): Totem {
   return t;
 }
 
-describe('weapon shacks', () => {
+describe('shacks that sell weapons', () => {
   it('are the only way to a weapon: nobody starts with one', () => {
     const sim = new Sim(world, 5);
     const p = sim.addPlayer({ name: 'Ann', color: 0, skills: build, isHuman: true });
@@ -86,18 +90,16 @@ describe('weapon shacks', () => {
       expect(q.carried).toBeNull();
       expect(q.item).toBeNull();
     }
-    atShack(sim, p, weaponSpec('sword')!.price);
+    atShack(sim, p, 'sword', weaponSpec('sword')!.price);
     press(sim, p, { arm: 'sword' });
     expect(p.item).toBe('sword');
     expect(p.coins).toBe(0);
   });
 
-  it('stand on the map for the living only', () => {
+  it('are there for the living only', () => {
     const { sim, a } = setup();
-    expect(sim.shacks.length).toBe(3);
-    for (const s of sim.shacks) for (const o of sim.shacks) if (s !== o) expect(dist(s.pos, o.pos)).toBeGreaterThan(20);
-    atShack(sim, a);
-    expect(sim.shackAt(a)).toBeDefined();
+    atShack(sim, a, 'sword');
+    expect(sim.shackAt(a)?.kind).toBe('melee');
     a.ghost = true;
     expect(sim.shackAt(a)).toBeUndefined();
     // Guests get them with the game state.
@@ -106,7 +108,7 @@ describe('weapon shacks', () => {
 
   it('sell a weapon that takes the place of what you carry, until you die', () => {
     const { sim, a, b } = setup();
-    atShack(sim, a, 100);
+    atShack(sim, a, 'spear', 100);
     press(sim, a, { arm: 'spear' });
     expect(a.item).toBe('spear');
     expect(a.carried).toBe('spear');
@@ -134,7 +136,8 @@ describe('weapon shacks', () => {
   it('cannot be used away from a shack', () => {
     const { sim, a } = setup();
     a.coins = 500;
-    a.pos = add(sim.shacks[0].pos, v(0, 30));
+    atShack(sim, a, 'spear');
+    a.pos = add(a.pos, v(0, 30));
     press(sim, a, { arm: 'spear' });
     expect(a.item).toBe('sword');
     expect(a.coins).toBe(500);
@@ -252,7 +255,7 @@ describe('the shield', () => {
     press(sim, b, { use: true, aim: Math.PI });
     expect(b.action).toBeNull();
     // A shack sells another.
-    atShack(sim, b, 50);
+    atShack(sim, b, 'bow', 50);
     press(sim, b, { arm: 'bow' });
     expect(b.item).toBe('bow');
   });
@@ -315,25 +318,18 @@ describe('the shield', () => {
     }
   });
 
-  it('gives the empty-handed a weapon at a devil totem and a shield at an angel totem', () => {
-    const { sim, a, b } = setup();
-    a.carried = a.item = null;
-    b.carried = b.item = null;
-    totemBy(sim, a, 'devil');
-    press(sim, a, { interact: true });
-    expect(a.quest?.kind).toBe('devil');
-    expect(a.item).not.toBeNull();
-    expect(a.item).not.toBe('shield');
-    expect(a.carried).toBe(a.item);
-    totemBy(sim, b, 'angel');
-    press(sim, b, { interact: true });
-    expect(b.quest?.kind).toBe('angel');
-    expect(b.item).toBe('shield');
-    // Someone armed keeps what they hold.
-    const { sim: sim2, a: c } = setup();
-    totemBy(sim2, c, 'angel');
-    press(sim2, c, { interact: true });
-    expect(c.item).toBe('sword');
+  it('gives no weapon with a devil or angel quest, and an angel has much longer', () => {
+    for (const [kind, seconds] of [['devil', DEVIL_QUEST_SECONDS], ['angel', ANGEL_QUEST_SECONDS]] as const) {
+      const { sim, a } = setup();
+      a.carried = a.item = null;
+      totemBy(sim, a, kind);
+      press(sim, a, { interact: true });
+      expect(a.quest?.kind).toBe(kind);
+      expect(a.item).toBeNull();
+      expect(a.carried).toBeNull();
+      expect(a.quest!.until - sim.time).toBeCloseTo(seconds);
+    }
+    expect(ANGEL_QUEST_SECONDS).toBe(600);
   });
 
   it('gives a weapon (not a shield) to a ghost who swears revenge', () => {
@@ -352,12 +348,103 @@ describe('the shield', () => {
   });
 });
 
+describe('dropped weapons', () => {
+  /** Ann cuts Bea down; returns Bea's weapon on the ground, if it survived. */
+  function fell(survival: number) {
+    const s = setup();
+    s.sim.weaponSurvival = survival;
+    face(s.a, s.b, 1.5);
+    press(s.sim, s.a, { use: true, aim: 0 });
+    wait(s.sim, 1.5);
+    expect(s.b.ghost).toBe(true);
+    return s;
+  }
+
+  it('survive a death half the time', () => {
+    const sim = new Sim(world, 5);
+    const p = sim.addPlayer({ name: 'Ann', color: 0, skills: build });
+    const n = 2000;
+    for (let i = 0; i < n; i++) {
+      p.ghost = false;
+      p.carried = p.item = 'spear';
+      sim['kill'](p, undefined, 'sword');
+    }
+    expect(sim.dropped.length / n).toBeGreaterThan(0.45);
+    expect(sim.dropped.length / n).toBeLessThan(0.55);
+  });
+
+  it('lie where their carrier fell, or break', () => {
+    expect(fell(0).sim.dropped).toEqual([]);
+    const { sim, b } = fell(1);
+    expect(sim.dropped.map((d) => d.weapon)).toEqual(['bow']);
+    expect(dist(sim.dropped[0].pos, b.pos)).toBeLessThan(1);
+    expect(b.carried).toBeNull();
+    expect(makeSnapshot(sim).dropped).toEqual(sim.dropped);
+    // A ghost cannot take it back.
+    press(sim, b, { interact: true });
+    expect(sim.dropped.length).toBe(1);
+    wait(sim, DROPPED_SECONDS);
+    expect(sim.dropped).toEqual([]);
+  });
+
+  it('are picked up with E, swapping once per press', () => {
+    const { sim, a } = fell(1);
+    a.pos = { ...sim.dropped[0].pos };
+    for (let i = 0; i < 10; i++) press(sim, a, { interact: true });
+    expect(a.carried).toBe('bow');
+    expect(a.item).toBe('bow');
+    expect(sim.dropped.map((d) => d.weapon)).toEqual(['sword']);
+    wait(sim, 0.1);
+    press(sim, a, { interact: true });
+    expect(a.item).toBe('sword');
+    a.carried = a.item = null;
+    wait(sim, 0.1);
+    press(sim, a, { interact: true });
+    expect(a.item).toBe('bow');
+    expect(sim.dropped).toEqual([]);
+  });
+
+  it('are out of reach from a bike', () => {
+    const { sim, a } = fell(1);
+    a.pos = { ...sim.dropped[0].pos };
+    expect(sim.grabbable(a)).toBeDefined();
+    a.ride = { bike: 1, seat: 'passenger', phase: 'riding', start: 0, end: 0 };
+    expect(sim.grabbable(a)).toBeUndefined();
+  });
+
+  it('never include a sword lent for a duel', () => {
+    const { sim, a } = setup();
+    sim.weaponSurvival = 1;
+    a.carried = null;
+    a.item = 'sword';
+    sim['kill'](a, undefined, 'sword');
+    expect(sim.dropped).toEqual([]);
+  });
+
+  it('are picked up by unarmed bots', () => {
+    const sim = new Sim(world, 5);
+    const ai = new AIDirector(sim, 11);
+    populate(sim, ai, { humanName: 'Remy', humanSkills: build, bots: 1 });
+    const bot = sim.players.find((p) => !p.isHuman)!;
+    bot.pos = { ...OPEN };
+    sim.dropped.push({ id: 1, weapon: 'spear', pos: add(OPEN, v(0, 12)), until: 60 });
+    for (let t = 0; t < 15 && !bot.carried; t += DT) {
+      ai.update(DT);
+      sim.step(DT);
+    }
+    expect(bot.carried).toBe('spear');
+  });
+});
+
 describe('bots and weapon shacks', () => {
   it('bots buy weapons, and a disarmed bot goes to re-arm', () => {
     const sim = new Sim(new World(7), 5);
     const ai = new AIDirector(sim, 11);
     const human = populate(sim, ai, { humanName: 'Remy', humanSkills: build, bots: 10 });
-    for (const p of sim.players) p.coins = 400;
+    for (const p of sim.players) {
+      p.coins = 400;
+      p.prestige = 1000; // enough to build the shacks first
+    }
     const bot = sim.players.find((p) => !p.isHuman)!;
     bot.carried = bot.item = null;
     let rearmed = false;

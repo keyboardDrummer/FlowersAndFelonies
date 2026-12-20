@@ -4,6 +4,11 @@ import { SeekKind } from './sim/skills';
 import { WorldView } from './render/view';
 import { Weapon } from './sim/weapons';
 import { Boot } from './sim/boots';
+import { BuildOrder, ShackKind } from './sim/shacks';
+
+/** Turning the shack you are about to place: radians per wheel unit, and per press of Z. */
+const TURN_WHEEL = 0.0035;
+const TURN_KEY = Math.PI / 4;
 
 /** Keyboard and mouse to PlayerInput, relative to the camera. */
 export class HumanInput {
@@ -16,14 +21,20 @@ export class HumanInput {
   private ritual: { kind: NonNullable<PlayerInput['ritual']>; friends?: string[] } | undefined;
   enabled = false;
   /** A shop click waiting to be sent with the next input: buy an item, or put one on or off. */
-  private shopAction: { buy?: string; wear?: string; arm?: Weapon; boots?: Boot } = {};
+  private shopAction: { buy?: string; wear?: string; arm?: Weapon; boots?: Boot; build?: BuildOrder; buyBike?: boolean } = {};
+  /**
+   * Placing a shack: which one, how far it is turned from facing you, and whether it can stand there
+   * (kept up to date by the game loop). F or a click builds it; the wheel and Z turn it.
+   */
+  placing: { kind: ShackKind; turn: number; problem: string | null } | null = null;
   /** C toggles sneaking; sprinting ends it. */
   sneaking = false;
 
   constructor(readonly view: WorldView) {
     window.addEventListener('keydown', (e) => {
       if (!this.enabled || e.target instanceof HTMLInputElement) return;
-      if (!this.keys.has(e.code)) this.pressed.add(e.code);
+      // While placing a shack, X calls that off: it does not also get on a bike.
+      if (!this.keys.has(e.code) && !(e.code === 'KeyX' && this.placing)) this.pressed.add(e.code);
       this.keys.add(e.code);
       if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
     });
@@ -65,7 +76,8 @@ export class HumanInput {
     canvas.addEventListener(
       'wheel',
       (e) => {
-        view.cameraDistance = Math.max(4, Math.min(20, view.cameraDistance + e.deltaY * 0.01));
+        if (this.placing) this.placing.turn += e.deltaY * TURN_WHEEL;
+        else view.cameraDistance = Math.max(4, Math.min(20, view.cameraDistance + e.deltaY * 0.01));
         e.preventDefault();
       },
       { passive: false },
@@ -80,14 +92,33 @@ export class HumanInput {
     this.shopAction.wear = id;
   }
 
-  /** Buy a weapon at a weapon shack. */
+  /** Buy a weapon at a shack. */
   arm(id: Weapon) {
     this.shopAction.arm = id;
   }
 
-  /** Buy (or put on) boots at a weapon shack. */
+  /** Buy (or put on) boots at a cobbler. */
   shoe(id: Boot) {
     this.shopAction.boots = id;
+  }
+
+  /** Buy a bike at a cobbler. */
+  buyBike() {
+    this.shopAction.buyBike = true;
+  }
+
+  /** Start placing a shack, its front toward you. */
+  place(kind: ShackKind) {
+    this.placing = { kind, turn: 0, problem: null };
+  }
+
+  turnShack(dir = 1) {
+    if (this.placing) this.placing.turn += dir * TURN_KEY;
+  }
+
+  /** Which way the front of the shack being placed faces. */
+  placingTurn() {
+    return this.view.cameraYaw + Math.PI + (this.placing?.turn ?? 0);
   }
 
   isDown(code: string) {
@@ -133,6 +164,17 @@ export class HumanInput {
       mx /= l;
       mz /= l;
     }
+    // While placing a shack, F or a click builds it instead of attacking.
+    let use = this.consume('KeyF');
+    use = this.consume('Mouse0') || use;
+    const placing = this.placing;
+    if (placing) {
+      if (use && !placing.problem) {
+        this.shopAction.build = { kind: placing.kind, turn: this.placingTurn() };
+        this.placing = null;
+      }
+      use = false;
+    }
     const shop = this.shopAction;
     this.shopAction = {};
     const seek = this.seek;
@@ -151,12 +193,13 @@ export class HumanInput {
       sneak: this.sneaking,
       interact: k('KeyE'),
       jump: this.consume('Space'),
+      ...(this.consume('KeyX') ? { mount: true } : {}),
       sense: this.consume('KeyQ'),
       ...(seek ? { seek } : {}),
       ...(senseFriends ? { senseFriends } : {}),
       ...(ritual ? { ritual: ritual.kind, ...(ritual.friends ? { duelFriends: ritual.friends } : {}) } : {}),
-      use: this.consume('KeyF') || this.consume('Mouse0'),
-      hold: k('KeyF') || k('Mouse0'),
+      use,
+      hold: !placing && (k('KeyF') || k('Mouse0')),
       // Attacks and the shield go where the camera looks, and you always face that way too,
       // so S walks you backwards (to keep an eye on whoever passed you the ball).
       aim: yaw,

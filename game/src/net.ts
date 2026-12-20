@@ -3,7 +3,7 @@ import { Vec2, clampLen, dist, v, wrap, wrapDelta } from './sim/math';
 import {
   ARROW_GRAVITY,
   ARROW_SPEED,
-  Arrow,
+  Arrow, DroppedWeapon,
   BALL_GRAVITY,
   BallField,
   Flower,
@@ -17,7 +17,6 @@ import {
   PlayerInput,
   ShootSpot,
   Shop,
-  WeaponShack,
   Sim,
   SimCounters,
   SimEvent,
@@ -33,6 +32,8 @@ import { SeekKind, Skills, isValidBuild } from './sim/skills';
 import { Wardrobe, sanitizeWardrobe } from './sim/cosmetics';
 import { Weapon, isWeapon } from './sim/weapons';
 import { Boot, isBoot } from './sim/boots';
+import { Bike } from './sim/bike';
+import { BuildOrder, Shack, isShackKind } from './sim/shacks';
 import { Frame, Reassembler, frameBytes, frames } from './wire';
 import { MAX_FRIENDS, isTag } from './friends';
 import { Delta, WireState, diff, patch, toWire } from './sync';
@@ -166,8 +167,10 @@ export interface Snapshot {
   pigeons: Pigeon[];
   totems: Totem[];
   shops: Shop[];
-  shacks?: WeaponShack[];
+  shacks?: Shack[];
+  dropped?: DroppedWeapon[];
   arrows: Arrow[];
+  bikes?: Bike[];
   players: PlayerState[];
   flowers: Flower[];
   events: SimEvent[];
@@ -598,7 +601,7 @@ export class Host {
 
 const RITUAL_INPUTS: string[] = ['duel', 'compass', 'devil', 'stop'];
 
-function sanitizeInput(prev: PlayerInput, i: PlayerInput): PlayerInput {
+export function sanitizeInput(prev: PlayerInput, i: PlayerInput): PlayerInput {
   const num = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) ? x : 0);
   // Sense, seek, use and jump are one-shot: keep them set until the game has used them.
   return {
@@ -624,6 +627,9 @@ function sanitizeInput(prev: PlayerInput, i: PlayerInput): PlayerInput {
     hold: !!i?.hold,
     ...(prev.arm || isWeapon(i?.arm) ? { arm: prev.arm ?? (i.arm as Weapon) } : {}),
     ...(prev.boots || isBoot(i?.boots) ? { boots: prev.boots ?? (i.boots as Boot) } : {}),
+    ...(prev.buyBike || i?.buyBike ? { buyBike: true } : {}),
+    ...(prev.mount || i?.mount ? { mount: true } : {}),
+    ...(prev.build || isShackKind(i?.build?.kind) ? { build: prev.build ?? ({ kind: i.build!.kind, turn: num(i.build!.turn) } satisfies BuildOrder) } : {}),
     ...(typeof i?.aim === 'number' && Number.isFinite(i.aim) ? { aim: i.aim } : {}),
     ...(typeof i?.aimDist === 'number' && Number.isFinite(i.aimDist) ? { aimDist: i.aimDist } : {}),
     ...(typeof i?.aimY === 'number' && Number.isFinite(i.aimY) ? { aimY: i.aimY } : {}),
@@ -651,7 +657,9 @@ export function makeSnapshot(sim: Sim): Snapshot {
     totems: sim.totems,
     shops: sim.shops,
     shacks: sim.shacks,
+    dropped: sim.dropped,
     arrows: sim.arrows,
+    bikes: sim.bikes,
     players: sim.players.map(({ input: _input, ...rest }) => rest),
     flowers: sim.flowers,
     events: sim.events.slice(-20),
@@ -841,6 +849,8 @@ export class Guest {
     sim.totems.splice(0, sim.totems.length, ...s.totems);
     sim.shops.splice(0, sim.shops.length, ...(s.shops ?? []));
     sim.shacks.splice(0, sim.shacks.length, ...(s.shacks ?? []));
+    sim.dropped.splice(0, sim.dropped.length, ...(s.dropped ?? []));
+    sim.bikes.splice(0, sim.bikes.length, ...(s.bikes ?? []).map((b) => ({ ...b })));
     // Copies: arrows fly on between snapshots here, which must not change the received state.
     sim.arrows.splice(0, sim.arrows.length, ...s.arrows.map((a) => ({ ...a })));
     sim.flowers.splice(0, sim.flowers.length, ...s.flowers);
@@ -904,7 +914,7 @@ export class Guest {
     for (const p of sim.players) {
       // Jumps rise and fall between snapshots. Ours starts here, if the host will let it:
       // it ignores a jump while it still sees us in the air.
-      if (p.id === this.myId && input?.jump && !p.ghost && !airborne(p) && !airborne(this.hostJump) && p.stamina >= JUMP_STAMINA) {
+      if (p.id === this.myId && input?.jump && !p.ghost && !p.ride && !airborne(p) && !airborne(this.hostJump) && p.stamina >= JUMP_STAMINA) {
         p.jumpVy = JUMP_SPEED;
         this.ownJumpAt = this.clock;
       }
@@ -969,7 +979,7 @@ export class InputPump {
   push(i: PlayerInput, step: number) {
     const p = this.pending;
     this.pending = p
-      ? { ...i, sense: p.sense || i.sense, use: p.use || i.use, jump: p.jump || i.jump, seek: i.seek ?? p.seek, senseFriends: i.senseFriends ?? p.senseFriends, ritual: i.ritual ?? p.ritual, duelFriends: i.ritual ? i.duelFriends : p.duelFriends, buy: i.buy ?? p.buy, wear: i.wear ?? p.wear, arm: i.arm ?? p.arm, boots: i.boots ?? p.boots }
+      ? { ...i, sense: p.sense || i.sense, use: p.use || i.use, jump: p.jump || i.jump, seek: i.seek ?? p.seek, senseFriends: i.senseFriends ?? p.senseFriends, ritual: i.ritual ?? p.ritual, duelFriends: i.ritual ? i.duelFriends : p.duelFriends, buy: i.buy ?? p.buy, wear: i.wear ?? p.wear, arm: i.arm ?? p.arm, boots: i.boots ?? p.boots, build: i.build ?? p.build, buyBike: i.buyBike || p.buyBike, mount: i.mount || p.mount }
       : i;
     this.timer -= step;
     if (this.timer <= 0) {
