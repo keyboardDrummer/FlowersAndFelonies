@@ -147,7 +147,9 @@ R = 0.8 · 40 · 105 / 5 ≈ 670 a minute, so n* = 0.1 · 670 · 21 / 400 ≈ 3.
 
 Measured at runner boots for 125 (10 games of 45 minutes each, 134 cobblers burned): each builder earned 26.4
 coins a minute with 3 cobblers and 21.2 with 4, with L = 20.9 min. So profit(3) ≈ +151 and profit(4) ≈ +42:
-too much. The prices were lowered by about a sixth for that.
+too much. The prices were lowered by about a sixth for that. At runner boots for 105 (10 games each, 136 burned):
+22.3 coins a minute with 3 cobblers and 17.7 with 4, L = 20.6 min, so **profit(3) ≈ +60 and profit(4) ≈ −35**.
+That puts n* at about 3.5.
 
 The test is `npm run tune:cobblers` (`scripts/tune-cobblers.mjs`, which plays `cobblers.test.ts` games five at a
 time, in about 1.5 minutes). It plays the start zone with 40 bots and 3, then 4, cobblers that are rebuilt whenever
