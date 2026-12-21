@@ -44,13 +44,16 @@ The cost makes a bot go for what earns coins closest by. Its role makes favourit
 
 ## Roles and personality
 
-Every bot has one of three roles. A role does not forbid anything: it makes the bot's favourite kind of activity count as closer than it is. The numbers below divide the distance, so 2.6 means a devil totem 26 m away feels like 10 m to a fighter.
+Every bot has one of four roles. A role does not forbid anything: it makes the bot's favourite kind of activity count as closer than it is. The numbers below divide the distance, so 2.6 means a devil totem 26 m away feels like 10 m to a fighter.
 
 | Role | Flower hunt | Pigeon shoot | Keep-up | Devil totem | Angel totem | Hides from devils |
 | --- | --- | --- | --- | --- | --- | --- |
 | Builder | 1.4 | 1.1 | 0.9 | 1.3 | 0.9 | 70% of the time |
 | Fighter | 1.0 | 1.3 | 0.5 | 2.6 | 0.8 | 25% |
 | Guardian | 1.0 | 1.1 | 1.1 | 1.1 | 1.8 | 40% |
+| Cooperative | 1.0 | 0.9 | 1.7 | 0.5 | 1.1 | 60% |
+
+A cooperative bot also herds deer, but only in a team: see Herding below.
 
 On top of the role, a bot has three traits:
 
@@ -58,7 +61,7 @@ On top of the role, a bot has three traits:
 - **Careless** (about 15% of bots): sprints close to flowers and tramples some, guesses keep-up landings worse, and passes less accurately.
 - **Caution**: the chance to hide when it spots someone armed, set by role (last column above).
 
-The first six bots are hand-made characters. The rest are generated, cycling builder, fighter, guardian, with a skill build that leans toward what the role needs: builders toward Sight and Sixth sense, fighters and guardians toward Running.
+The first six bots are hand-made characters. The rest are generated, cycling cooperative, builder, fighter, guardian, with a skill build that leans toward what the role needs: builders toward Sight and Sixth sense, fighters and guardians toward Running.
 
 | Bot | Role | Sight | Sixth sense | Running | Character |
 | --- | --- | --- | --- | --- | --- |
@@ -98,6 +101,17 @@ Keep-up needs company. An empty field with no ball counts as three times further
 - **Passing.** It faces a teammate about one pass away from where it will catch, with a small error.
 - **Serving.** The bot nearest the post with no ball to chase fetches a new one, until there is one ball for every two players.
 - **Without a ball.** It stands about a pass away from where the nearest ball will be caught, or waits on a ring around the post.
+
+### Herding
+
+Only cooperative bots herd deer, and never alone. The director brings them together, like a gang that hunts survivors:
+
+1. **Form a team.** When at least three cooperative bots with nothing on their hands are within 130 m of one of them, they form a team of three or four. There are never more teams than herds. They gather first; who is not there after 45 seconds is left behind.
+2. **Search.** They walk side by side, 22 m apart, to a place they have not searched yet, until one of them sees deer. What one sees, all know.
+3. **Make a circle.** They spread evenly around the herd at 16 m, just too far to scare it, walking around it rather than through it. A human close to the herd counts as part of the circle: the bots take the other sides.
+4. **Close in.** When no gap in the circle is wider than about 140°, they all walk in at once. The bot nearest to a cornered deer catches it, the others keep their places. When the herd breaks out, they make a new circle.
+
+A team that catches nothing for two minutes breaks up, and its members play other games for a minute. A team that drops below three recruits, or breaks up. Bots do not shoot at deer.
 
 ## Devils, angels and ghosts
 

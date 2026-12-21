@@ -77,6 +77,36 @@ import {
 } from './heist';
 import { Arena, World, insideArena } from './world';
 import { Zone, zonePay } from './zones';
+import {
+  COINS_PER_DEER,
+  CORNER_GAP,
+  CORNER_SLACK,
+  DEER_ALARM,
+  DEER_AWARE,
+  DEER_GONE_SECONDS,
+  DEER_HEIGHT,
+  DEER_HIT_RADIUS,
+  DEER_REACH,
+  DEER_RUN,
+  DEER_SPEED,
+  DEER_STARTLE,
+  DODGE_HOP,
+  DODGE_LAND,
+  DODGE_NOTICE,
+  DODGE_SPEED,
+  Deer,
+  HERD_COUNT,
+  HERD_DELAY,
+  HERD_SIZE,
+  HERD_SPREAD,
+  HOP_SPEED,
+  VOLLEY_SECONDS,
+  alive,
+  deerSightRange,
+  dodge,
+  headingVec,
+  widestGap,
+} from './herding';
 import { COINS_PER_MUSHROOM, MUSHROOM_COUNT, MUSHROOM_DELAY, MUSHROOM_GONE_SECONDS, MUSHROOM_SECONDS, Mushroom, mushroomSightRange, mushroomSite } from './mushrooms';
 import { Outfit, Slot, Wardrobe, cosmetic, price, sanitizeWardrobe, withArticle } from './cosmetics';
 import { FREE_TRACK, track } from './tracks';
@@ -856,6 +886,7 @@ export type EventType =
   | 'claim'
   | 'pick'
   | 'mushroom'
+  | 'deer'
   | 'glass'
   | 'trample'
   | 'end'
@@ -948,6 +979,7 @@ export interface SimCounters {
   nextPlayerId: number;
   nextFlowerId: number;
   nextMushroomId?: number;
+  nextDeerId?: number;
   nextGameId: number;
   nextArenaId: number;
   nextTotemId: number;
@@ -973,6 +1005,7 @@ export function payIn(zone: Zone) {
     pass: zonePay(zone, 'cooperativeSafe', COINS_PER_PASS),
     loot: zonePay(zone, 'competitiveSafe', COINS_PER_LOOT),
     mushroom: zonePay(zone, 'competitiveSafe', COINS_PER_MUSHROOM),
+    deer: zonePay(zone, 'cooperativeSafe', COINS_PER_DEER),
     glass: zonePay(zone, 'competitiveSafe', COINS_PER_GLASS),
     kill: dangerous(COINS_PER_KILL),
     devil: dangerous(COINS_PER_DEVIL),
@@ -1010,6 +1043,16 @@ export class Sim {
   private readonly mushroomRng: Rng;
   /** How many mushrooms this game has at a time. */
   private readonly mushroomCount: number;
+  /** The deer of all herds (see herding.ts). */
+  readonly deer: Deer[] = [];
+  /** When each herd that was caught comes back somewhere else, by herd number. */
+  private readonly herdBackAt = new Map<number, number>();
+  /** Whose arrows each deer dodged lately, and when: they share in the catch. */
+  private readonly volleys = new Map<number, Map<number, number>>();
+  private nextDeerId = 1;
+  private readonly herdRng: Rng;
+  /** How many herds this game has. */
+  readonly herdCount: number;
   /** The pigeon shoot spots. Each moves somewhere else after its shoot. */
   readonly ranges: ShootSpot[] = [];
   readonly pigeons: Pigeon[] = [];
@@ -1060,7 +1103,7 @@ export class Sim {
   constructor(
     readonly world: World,
     seed = 1,
-    opts: { blooms?: number; mushrooms?: number; shootSpots?: number; ballFields?: number; heistSpots?: number; totems?: Partial<Record<TotemKind, number>>; storms?: number } = {},
+    opts: { blooms?: number; mushrooms?: number; herds?: number; shootSpots?: number; ballFields?: number; heistSpots?: number; totems?: Partial<Record<TotemKind, number>>; storms?: number } = {},
   ) {
     this.rng = new Rng(seed);
     const zone = world.zone;
@@ -1117,6 +1160,8 @@ export class Sim {
     }
     this.mushroomRng = new Rng(seed * 15485863 + 41);
     this.mushroomCount = opts.mushrooms ?? zone.games.mushrooms ?? MUSHROOM_COUNT;
+    this.herdRng = new Rng(seed * 122949823 + 53);
+    this.herdCount = opts.herds ?? zone.games.herds ?? HERD_COUNT;
     // Storms start anywhere but near the start. Their own random numbers too.
     this.stormRng = new Rng(seed * 86028121 + 13);
     for (let i = 0; i < (opts.storms ?? zone.storms ?? 0); i++) this.addStorm(world.findLand(this.stormRng, world.spawnPoint, STORM_RADIUS + 40, world.halfSize));
@@ -1213,6 +1258,7 @@ export class Sim {
       nextPlayerId: this.nextPlayerId,
       nextFlowerId: this.nextFlowerId,
       nextMushroomId: this.nextMushroomId,
+      nextDeerId: this.nextDeerId,
       nextGameId: this.nextGameId,
       nextArenaId: this.nextArenaId,
       nextTotemId: this.nextTotemId,
@@ -1239,6 +1285,7 @@ export class Sim {
     this.nextPlayerId = Math.max(this.nextPlayerId, c?.nextPlayerId ?? 0, above(this.players.map((p) => p.id)));
     this.nextFlowerId = Math.max(this.nextFlowerId, c?.nextFlowerId ?? 0, above(this.flowers.map((f) => f.id)));
     this.nextMushroomId = Math.max(this.nextMushroomId, c?.nextMushroomId ?? 0, above(this.mushrooms.map((m) => m.id)));
+    this.nextDeerId = Math.max(this.nextDeerId, c?.nextDeerId ?? 0, above(this.deer.map((d) => d.id)));
     this.nextGameId = Math.max(this.nextGameId, c?.nextGameId ?? 0, above(games));
     this.nextArenaId = Math.max(this.nextArenaId, c?.nextArenaId ?? 0, above(arenas));
     this.nextTotemId = Math.max(this.nextTotemId, c?.nextTotemId ?? 0, above(this.totems.map((t) => t.id)));
@@ -1553,6 +1600,19 @@ export class Sim {
     return this.mushrooms.find((m) => m.state === 'growing' && dist(p.pos, m.pos) <= PICK_RANGE);
   }
 
+  /** Whether a player sees a deer: the living do, from as far as a mushroom. */
+  canSeeDeer(p: Player, d: Deer): boolean {
+    return !p.ghost && dist(p.pos, d.pos) <= deerSightRange(p.skills);
+  }
+
+  /** The deer a player can catch right now, if any: the nearest within reach, on foot. */
+  catchableDeer(p: Player): Deer | undefined {
+    if (p.ghost || p.ride) return undefined;
+    let best: Deer | undefined;
+    for (const d of this.deer) if (alive(d) && dist(p.pos, d.pos) <= DEER_REACH && (!best || dist(p.pos, d.pos) < dist(p.pos, best.pos))) best = d;
+    return best;
+  }
+
   /** What a player can perceive: the same rule for humans (rendering) and AI (decisions). */
   canSee(p: Player, f: Flower): boolean {
     if (f.state !== 'growing' || p.ghost) return false;
@@ -1720,6 +1780,7 @@ export class Sim {
     this.ghostAverage += (ghosts - this.ghostAverage) * Math.min(1, dt / GHOST_AVERAGE_SECONDS);
     for (const p of [...this.players]) this.stepPlayer(p, dt);
     this.stepPigeons();
+    this.stepHerds(dt);
     this.stepArrows(dt);
     for (const f of this.fields) this.stepField(f, dt);
     this.resolveCollisions();
@@ -1828,7 +1889,9 @@ export class Sim {
     } else if (input.interact && !p.ghost && !p.ride && !stealing) {
       // A mushroom is picked at once: whoever gets there first.
       const mushroom = this.pickableMushroom(p);
-      if (mushroom) this.pickMushroom(p, mushroom);
+      const deer = this.catchableDeer(p);
+      if (deer) this.catchDeer(p, deer);
+      else if (mushroom) this.pickMushroom(p, mushroom);
       else this.pick(p, dt);
     } else {
       p.pickTarget = null;
@@ -2807,6 +2870,7 @@ export class Sim {
         }
         else if (this.shotHitsShack(a, ground)) gone = true;
         else if (this.shotNearPigeons(a)) gone = true;
+        else if (this.shotHitsDeer(a, ground)) gone = true;
         else {
           for (const q of this.players) {
             if (q.id === a.owner || !this.canBeHit(q) || dist(q.pos, a.pos) > ARROW_HIT_RADIUS) continue;
@@ -2825,6 +2889,16 @@ export class Sim {
       }
       if (gone) this.arrows.splice(i, 1);
     }
+  }
+
+  /** An arrow that hits a deer catches it. (A slingshot's stone does nothing.) */
+  private shotHitsDeer(a: Arrow, ground: number): boolean {
+    if (a.stone || a.y > ground + DEER_HEIGHT) return false;
+    const d = this.deer.find((x) => alive(x) && dist(x.pos, a.pos) <= DEER_HIT_RADIUS);
+    const by = d && this.player(a.owner);
+    if (!d || !by) return false;
+    this.catchDeer(by, d);
+    return true;
   }
 
   /** An arrow below a shack's roof hits it. A stone, or the builder's own arrow, just stops there. */
@@ -3422,6 +3496,158 @@ export class Sim {
       return { id: this.nextArenaId++, center: c, radius: r };
     }
     return null;
+  }
+
+  // ---- herding ----------------------------------------------------------------
+
+  /** Moves the deer, clears away caught ones, and brings a new herd some time after the last of one is caught. */
+  private stepHerds(dt: number) {
+    const { deer, time } = this;
+    for (let i = deer.length - 1; i >= 0; i--) {
+      const d = deer[i];
+      if (alive(d) || time - d.until <= DEER_GONE_SECONDS) continue;
+      deer.splice(i, 1);
+      this.volleys.delete(d.id);
+    }
+    for (let herd = 1; herd <= this.herdCount; herd++) {
+      if (deer.some((d) => d.herd === herd && alive(d))) this.herdBackAt.delete(herd);
+      else if (!this.herdBackAt.has(herd)) this.herdBackAt.set(herd, time + (this.nextDeerId > (herd - 1) * HERD_SIZE + 1 ? HERD_DELAY : 0)); // (the first herds come at once)
+      if (time >= (this.herdBackAt.get(herd) ?? Infinity)) this.addHerd(herd);
+    }
+    if (!deer.length) return;
+    const living = this.players.filter((p) => !p.ghost).map((p) => p.pos);
+    const shots = this.arrows.filter((a) => !a.stone).map((a) => ({ ...a, speed: a.speed ?? ARROW_SPEED }));
+    for (const d of deer) if (alive(d)) this.stepDeer(d, dt, living, shots);
+  }
+
+  /** A new herd, where nobody is (or at a given place). */
+  addHerd(herd: number, at?: Vec2) {
+    const w = this.world;
+    const rng = this.herdRng;
+    const living = this.players.filter((p) => !p.ghost).map((p) => p.pos);
+    const others = this.deer.filter(alive).map((d) => d.pos);
+    const c = at ?? mushroomSite(rng, w.halfSize, (r, c, a, b) => w.findLand(r, c, a, b), (p) => !this.nearInteraction(p) && !this.inArena(p), living, others);
+    if (!c) return;
+    this.herdBackAt.delete(herd);
+    for (let i = 0; i < HERD_SIZE; i++) {
+      this.deer.push({ id: this.nextDeerId++, herd, pos: w.findLand(rng, c, 0, HERD_SPREAD), vel: v(0, 0), facing: rng.range(-Math.PI, Math.PI), state: 'graze', until: this.time + rng.range(0, 4), ran: 0 });
+    }
+  }
+
+  private stepDeer(d: Deer, dt: number, living: Vec2[], shots: (Arrow & { speed: number })[]) {
+    const { time, herdRng: rng } = this;
+    // An arrow about to hit: hop aside, unless it is still in the last hop or just landed.
+    if (d.state === 'dodge') {
+      if (time >= d.until - DODGE_LAND) d.vel = v(0, 0);
+      this.moveDeer(d, dt);
+      if (time < d.until) return;
+      this.startle(d);
+    }
+    const near = shots.filter((a) => {
+      if (dist(a.pos, d.pos) > a.speed * DODGE_NOTICE + 1) return false;
+      const t = dist(a.pos, d.pos) / a.speed;
+      const y = a.y + a.vy * t - 0.5 * ARROW_GRAVITY * t * t - this.world.groundAt(d.pos);
+      return y > -0.5 && y < DEER_HEIGHT + 0.5;
+    });
+    const hop = near.length ? dodge(d.pos, near) : undefined;
+    if (hop) {
+      if (!this.volleys.has(d.id)) this.volleys.set(d.id, new Map());
+      for (const a of near) this.volleys.get(d.id)!.set(a.owner, time);
+      d.state = 'dodge';
+      d.until = time + DODGE_HOP + DODGE_LAND;
+      d.vel = scale(hop.way, DODGE_SPEED);
+      // Afterwards it runs on the way the arrow went: away from the archer.
+      d.facing = heading(hop.shot.dir);
+      return;
+    }
+
+    const around = living.filter((p) => dist(p, d.pos) <= DEER_AWARE);
+    const close = around.some((p) => dist(p, d.pos) <= DEER_ALARM);
+    if ((d.state === 'graze' || d.state === 'hop') && close) {
+      const way = widestGap(d.pos, around)!.way;
+      for (const m of this.deer) if (m.herd === d.herd && (m.state === 'graze' || m.state === 'hop') && dist(m.pos, d.pos) <= DEER_STARTLE) this.startle(m, way);
+    }
+    if (d.state === 'flee' || d.state === 'cornered') {
+      const gap = widestGap(d.pos, around);
+      if (gap && gap.width < CORNER_GAP + (d.state === 'cornered' ? CORNER_SLACK : 0)) {
+        // No way out: it stands there, turning to where the gap is widest.
+        d.state = 'cornered';
+        d.vel = v(0, 0);
+        d.facing = gap.way;
+        if (close) return;
+        this.calm(d); // they stopped short of it
+      } else {
+        if (d.state === 'cornered') this.startle(d);
+        if (gap) d.facing = gap.way;
+        if (d.ran >= DEER_RUN && !close && !this.world.blocked(d.pos)) this.calm(d);
+        else {
+          d.vel = headingVec(d.facing, DEER_SPEED);
+          d.ran += DEER_SPEED * dt;
+        }
+      }
+    } else if (time >= d.until) {
+      if (d.state === 'hop') this.calm(d);
+      else {
+        // A hop: anywhere, but back to the herd when it strays.
+        const mates = this.deer.filter((m) => m.herd === d.herd && m !== d && alive(m));
+        const mate = mates.length ? mates[rng.int(0, mates.length)] : undefined;
+        const stray = mate && dist(mate.pos, d.pos) > HERD_SPREAD * 1.5;
+        d.facing = stray ? heading(sub(mate.pos, d.pos)) + rng.range(-0.4, 0.4) : rng.range(-Math.PI, Math.PI);
+        d.state = 'hop';
+        d.until = time + (stray ? rng.range(1, 2) : rng.range(0.4, 0.9));
+        d.vel = headingVec(d.facing, HOP_SPEED);
+      }
+    }
+    this.moveDeer(d, dt);
+  }
+
+  private startle(d: Deer, way = d.facing) {
+    d.state = 'flee';
+    d.facing = way;
+    d.ran = 0;
+  }
+
+  private calm(d: Deer) {
+    d.state = 'graze';
+    d.vel = v(0, 0);
+    d.ran = 0;
+    d.until = this.time + this.herdRng.range(1, 5);
+  }
+
+  /** Deer leap over streams when they run, but go around trees, boulders and shacks. */
+  private moveDeer(d: Deer, dt: number) {
+    if (!d.vel.x && !d.vel.z) return;
+    const to = wrap(add(d.pos, scale(d.vel, dt)));
+    if (d.state === 'hop' && this.world.blocked(to)) {
+      this.calm(d);
+      return;
+    }
+    d.pos = to;
+    const solid = [...this.world.obstaclesNear(to, 0.5), ...this.shacks.map((s) => ({ pos: s.pos, radius: shackRadius(s.kind) }))];
+    for (const o of solid) {
+      const r = o.radius + 0.45;
+      const off = sub(d.pos, o.pos);
+      if (len(off) >= r) continue;
+      // Pushed out, and a little sideways, so it does not run on the spot against a trunk.
+      const out = norm(add(off, scale(norm(v(-d.vel.z, d.vel.x)), dot(off, v(-d.vel.z, d.vel.x)) >= 0 ? 0.2 : -0.2)));
+      d.pos = wrap(add(o.pos, scale(out, r)));
+    }
+  }
+
+  /** A deer is caught: everyone close by gets the pay, and so do the archers whose arrows it just dodged. */
+  private catchDeer(by: Player, d: Deer) {
+    const shots = this.volleys.get(d.id);
+    const helpers = this.players.filter(
+      (p) => !p.ghost && (p === by || dist(p.pos, d.pos) <= DEER_AWARE || this.time - (shots?.get(p.id) ?? -Infinity) <= VOLLEY_SECONDS),
+    );
+    d.state = 'caught';
+    d.vel = v(0, 0);
+    d.until = this.time;
+    by.pickTarget = null;
+    by.pickProgress = 0;
+    for (const p of helpers) this.award(p, this.pay.deer);
+    const others = helpers.length - 1;
+    this.log('deer', `${by.name} caught a deer${others ? ` with ${others} other${others === 1 ? '' : 's'}` : ''} (+${this.pay.deer} each)`, 'good', [by.id, ...helpers.filter((p) => p !== by).map((p) => p.id)], d.pos);
   }
 
   // ---- mushrooms --------------------------------------------------------------

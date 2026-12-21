@@ -95,7 +95,8 @@ The three zones of the [designer guide](../designerGuide.md#zones) are separate 
 | Flower blooms / pigeon shoots / keep-up fields / heists | 3 / 2 / 4 / 3 | 1 / 1 / 3 / 5 | 1 / 1 / 2 / 2 |
 | Devil / angel / survival totems | none | 1 / 1 / 0 | 6 / 0 / 3 |
 | Solo safe games pay (flower hunt, pigeon shoot) | ×1 | ×1.5 | ×4 |
-| Cooperative and competitive safe games pay (keep-up, heist) | ×1 | ×1.5 | ×3.5 |
+| Herds of deer | 2 | 2 | 1 |
+| Cooperative and competitive safe games pay (keep-up, herding, heist) | ×1 | ×1.5 | ×3.5 |
 | A pickpocket takes | ×1 | ×1 | ×2 |
 | Dangerous games pay | ×1 | ×1 | ×2 |
 | Bots call for duels | no, but they answer a human | now and then | often |
@@ -168,6 +169,20 @@ of each kind that no player has built (in the start zone only a cobbler, so no w
 | Rewards | 10 coins for a pigeon in a tree, 20 for one in flight, to whoever hits it |
 | Main skills: Ranged attack, Sneaking, Sight | **Sight** sets how far away you can make out a pigeon among the leaves (14 m plus 3 m per rank; one in flight is always easy to see). There are no Ranged attack or Sneaking skills yet: aiming is up to you, and sneaking means walking slowly instead of sprinting |
 | Interference | Sprint through the trees to scare the pigeons off, or shoot them first |
+
+## Herding
+
+Herds of five deer hop and graze on the land. There is no totem: whoever finds a herd can play. The rules live in `src/sim/herding.ts`.
+
+| | |
+| --- | --- |
+| Running | A deer runs from any player within 10 m, 35 m far at 14 m/s: faster than a sprint or a bike. It takes the middle of the widest gap between the players within 22 m |
+| Cornered | When no gap is wider than 150° it stands still. Two players always leave 180°, so this takes three. E catches a deer within 1.6 m |
+| Arrows | It hops 1.6 m aside for the arrow that would hit it first, then cannot dodge for 0.3 s. A lone archer practically never hits; three shooting together from different sides hit about half the time |
+| Pay | 60 coins (×1) to every player within 22 m of the caught deer, and to archers whose arrows it dodged in the last 2 s |
+| Bots | Cooperative bots form teams of three or four (`HerdTeam` in `src/sim/ai.ts`) |
+| Playtest | `Herding deer` in the Playtests menu |
+| Measuring | `TUNE=1 TUNE_ZONE=start npx vitest run test/herding.test.ts -t measure` prints what 40 bots catch and earn |
 
 ## Keep-up
 
@@ -381,7 +396,7 @@ Everyone plays for themselves, and a bot never waits around: it always heads for
 coins, which is flowers it saw or saw someone pick, a pigeon shoot to start or join, or a devil or
 angel totem. Each bot has a role
 that makes its favourite count as closer (`ROLE_PREFERENCE` in `src/sim/ai.ts`). A **fighter** walks a bit further
-for a devil totem, a **guardian** for an angel totem, and a **builder** for flowers, but none of them walks across
+for a devil totem, a **guardian** for an angel totem, a **builder** for flowers and a **cooperative** bot for keep-up (and it teams up to herd deer), but none of them walks across
 the map for it when something else is much nearer. A bot among flowers stays there for a minute or two, until it has had its fill. One without a clue may go and look for them.
 
 Bram (guardian) is a steady all-rounder, Ilse (fighter) is a fast runner, Joost (guardian) relies on Sixth sense

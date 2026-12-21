@@ -79,6 +79,7 @@ Everything a game pays is **base × zone multiplier** for its type of game (`zon
 | Flower | 10 | solo safe |
 | Pigeon: perched / in flight | 10 / 20 | solo safe |
 | Keep-up catch | 10 × min(streak + 1, 3), to both the passer and the catcher | cooperative safe |
+| Deer caught | 60, to every player within 22 m and every archer whose arrow it dodged in the last 2 s | cooperative safe |
 | Heist loot | 10 per piece in your stash at the end (45 pieces a heist) | competitive safe |
 | Kill on a devil's quest | 40 | competitive dangerous |
 | Angel kills or disarms a devil | 60 | competitive dangerous |
@@ -86,6 +87,9 @@ Everything a game pays is **base × zone multiplier** for its type of game (`zon
 | Survival | 10 every 10 s per living member (300 s), and a bounty of 120 on each member | competitive dangerous |
 | Duel | ±150, zero sum | competitive dangerous |
 | A devil brings down a shack | 200, everywhere | (not scaled) |
+
+Herding: a deer is cornered when the widest gap between the players within 22 m is under 150°. *n* players leave a gap of at
+least 360° / *n*, so two (180°) never corner it and three (120°) can.
 
 | Multiplier | Start | Average | Warzone |
 | --- | --- | --- | --- |

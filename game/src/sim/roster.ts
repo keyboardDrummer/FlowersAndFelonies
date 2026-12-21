@@ -73,7 +73,7 @@ const EXTRA_NAMES = [
   'Victor', 'Wendy', 'Yfke', 'Zara', 'Abel', 'Britt', 'Cor', 'Dana', 'Esmee', 'Fleur', 'Gwen', 'Henk', 'Ivo', 'Julia',
   'Kas', 'Luuk', 'Merel', 'Nout', 'Olivia', 'Pepijn', 'Ravi', 'Saar', 'Tim', 'Vos',
 ];
-const ROLES = ['builder', 'fighter', 'guardian'] as const;
+const ROLES = ['cooperative', 'builder', 'fighter', 'guardian'] as const;
 
 /** HSL (0..1 each) to a 0xRRGGBB colour. */
 function hsl(h: number, s: number, l: number): number {
@@ -103,7 +103,7 @@ function extraBot(i: number): BotProfile {
     color,
     skills,
     personality: { role, careless: rng.next() < 0.15, reflex: 0.5 + rng.next() * 0.35 },
-    blurb: `a ${role}`,
+    blurb: role === 'cooperative' ? 'cooperative: forms teams to herd deer' : `a ${role}`,
   };
 }
 
