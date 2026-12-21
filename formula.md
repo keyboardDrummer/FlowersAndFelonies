@@ -44,10 +44,10 @@ in free plain shoes.
 | Boots | Price | Stamina |
 | --- | --- | --- |
 | Plain shoes | free | 0.4 · B, refilling at 0.5 s/s, only while standing still |
-| Runner boots | 90 | B, refilling at 1 s/s, only while standing still |
-| Sprint boots | 100 | B, refilling at R while moving too, but slowed to 0.6 · W until full |
-| Skates | 110 | No sprint. Speed builds from 0.75 · W to 2 · W in 4 s going straight; turning loses it (0.65 per radian) |
-| Quiet boots | 110 | Sneak at full W for 0.5 s/s; refills at 0.3 s/s when not sneaking |
+| Runner boots | 105 | B, refilling at 1 s/s, only while standing still |
+| Sprint boots | 115 | B, refilling at R while moving too, but slowed to 0.6 · W until full |
+| Skates | 125 | No sprint. Speed builds from 0.75 · W to 2 · W in 4 s going straight; turning loses it (0.65 per radian) |
+| Quiet boots | 125 | Sneak at full W for 0.5 s/s; refills at 0.3 s/s when not sneaking |
 
 **Sprint boots' refill R.** R is set so that a sprint gets you there sooner, but never further than walking.
 Sprinting for t seconds, then refilling for t / R at speed w · W, covers the same ground as walking the whole
@@ -57,7 +57,7 @@ S · t + w · W · t / R = W · (t + t / R), so **R = W · (1 − w) / (S − W)
 
 At Running 4 that is about 0.47 s/s. The test is `boots.test.ts`.
 
-**What one player spends on boots**, wearing them all the time: price / `BOOT_LIFE` = 90 / 5 = 18 coins a
+**What one player spends on boots**, wearing them all the time: price / `BOOT_LIFE` = 105 / 5 = 21 coins a
 minute.
 
 ## Weapons
@@ -120,13 +120,13 @@ together.
 - It takes 3 blows or arrows to bring one down. In the start zone, one lightning bolt burns it down.
 
 **How long a shack lasts in the start zone (L).** The storm has radius r = 20 m and sweeps at v = 1.6 m/s. A
-shack it passes over is almost always burned: it aims about 5 bolts at whatever is under it. So L is about the
-time the cloud takes to sweep the whole map:
+shack it passes over is almost always burned: it aims about 5 bolts at whatever is under it, and each kills
+within 4.5 m. So L is about the time the cloud takes to sweep the whole map:
 
 L ≈ A / (2 r v) = 260² / (2 · 20 · 1.6) ≈ 1060 s ≈ 18 min
 
-Measured: about 21 min with nobody around (`storm.test.ts`), and **about 23 min** in a full game
-(`cobblers.test.ts`). In a full game, players under the cloud draw some of the bolts away.
+Measured in a full game (`npm run tune:cobblers`): **about 21 min**. Players under the cloud draw some of the
+bolts away. Lightning rods (which guard the buildings around them for one storm) are not in that measurement.
 
 **What a cobbler earns.** Everyone wants to wear boots. If a share b of the N players is in bought boots, the
 start zone spends
@@ -141,14 +141,16 @@ So the number of cobblers that still pays is n* = f · R · L / C. The aim is **
 a fourth does not. Bots build cobblers until there are three for 40 players (`PLAYERS_PER_SHACK`), and they buy
 runner boots as soon as they are in plain shoes, can pay and have a cobbler within 80 m.
 
-Estimate, with b = 0.82 (measured), N = 40, price = 90, `BOOT_LIFE` = 5 min and L = 23 min:
+Estimate, with b = 0.8 (measured), N = 40, price = 105, `BOOT_LIFE` = 5 min and L = 21 min:
 
-R = 0.82 · 40 · 90 / 5 ≈ 590 a minute, so n* = 0.1 · 590 · 23 / 400 ≈ 3.4
+R = 0.8 · 40 · 105 / 5 ≈ 670 a minute, so n* = 0.1 · 670 · 21 / 400 ≈ 3.5
 
-Measured (5 games of 45 minutes each): each builder earns 19.7 coins a minute with 3 cobblers, so profit(3) ≈ +59;
-and 15.5 with 4, so profit(4) ≈ −39. That puts n* at about 3.4.
+Measured at runner boots for 125 (10 games of 45 minutes each, 134 cobblers burned): each builder earned 26.4
+coins a minute with 3 cobblers and 21.2 with 4, with L = 20.9 min. So profit(3) ≈ +151 and profit(4) ≈ +42:
+too much. The prices were lowered by about a sixth for that.
 
-The test is `cobblers.test.ts`. It takes about 7 minutes, so it only runs with `npm run tune:cobblers`. It plays the start zone with 40 bots and 3, then 4, cobblers that are rebuilt whenever
+The test is `npm run tune:cobblers` (`scripts/tune-cobblers.mjs`, which plays `cobblers.test.ts` games five at a
+time, in about 1.5 minutes). It plays the start zone with 40 bots and 3, then 4, cobblers that are rebuilt whenever
 lightning burns one. It measures each builder's coins a minute and the shacks' life, and checks that 3 pay and
 4 do not.
 

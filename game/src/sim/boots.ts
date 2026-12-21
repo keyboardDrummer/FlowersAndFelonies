@@ -41,27 +41,27 @@ export const BOOTS: BootSpec[] = [
   {
     id: 'runner',
     name: 'Runner boots',
-    price: 90,
+    price: 105,
     blurb: 'Your full stamina bar, which comes back twice as fast as in plain shoes: but only while you stand still. You never slow down.',
   },
   {
     id: 'sprint',
     name: 'Sprint boots',
-    price: 100,
+    price: 115,
     blurb:
       'Stamina comes back even while you move, but until the bar is full again you are slow. A sprint is paid back in slowness: it gets you there sooner, never further. The only boots that grip on the wet ground under the storm: dart out of a lightning circle, and pick up its glass.',
   },
   {
     id: 'skates',
     name: 'Skates',
-    price: 110,
+    price: 125,
     blurb:
       'No sprinting, and slower than walking at first: but keep going straight and you pick up speed, up to faster than most sprints. Turn and the speed is gone.',
   },
   {
     id: 'quiet',
     name: 'Quiet boots',
-    price: 110,
+    price: 125,
     blurb:
       'Sneak as fast as you walk: good for following someone and picking their pocket. It uses stamina, which comes back slowly, and only while you are not sneaking.',
   },
