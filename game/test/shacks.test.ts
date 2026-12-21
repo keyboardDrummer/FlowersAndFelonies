@@ -194,7 +194,7 @@ describe('bringing shacks down', () => {
     const s = build(sim, a)!;
     a.pos = v(100, -100);
     b.pos = add(s.pos, v(0, -5.5));
-    const shoot = (item: 'bow' | 'catapult') => {
+    const shoot = (item: 'bow' | 'slingshot') => {
       b.item = item;
       b.readyAt = 0;
       b.action = null;
@@ -205,7 +205,7 @@ describe('bringing shacks down', () => {
         sim.step(DT);
       }
     };
-    shoot('catapult');
+    shoot('slingshot');
     expect(s.hp).toBe(SHACK_HP);
     shoot('bow');
     expect(s.hp).toBe(SHACK_HP - 1);

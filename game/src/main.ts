@@ -21,9 +21,6 @@ import { AI_PLAYERS, populate, worldOptionsFor } from './sim/roster';
 import { Rng, len } from './sim/math';
 import {
   ARROW_DEFAULT_RANGE,
-  ARROW_MAX_RANGE,
-  ARROW_SPEED,
-  CATAPULT_DRAW,
   Player,
   PlayerInput,
   Sim,
@@ -465,6 +462,7 @@ function run(
         : e.type === 'duel' ? (mine ? 'quest' : null)
         : e.type === 'duelEnd' ? (byMe && e.kind === 'good' ? 'celebrate' : mine ? 'end' : null)
         : e.type === 'sling' ? (byMe || close(e.at, 20) ? 'sling' : null)
+        : e.type === 'stun' ? (mine || close(e.at, 25) ? 'bonk' : null)
         : e.type === 'pigeon' ? (byMe ? 'pigeonHit' : close(e.at, 30) ? 'thud' : null)
         : e.type === 'steal' ? (byMe ? 'steal' : null) // only the thief hears it
         : e.type === 'robbed' ? (byMe ? 'gasp' : null)
@@ -541,7 +539,7 @@ function run(
 const PIGEON_AIM_HELP = 0.12;
 
 /**
- * Bow and catapult aiming. You choose the direction with the camera: its heading,
+ * Bow and slingshot aiming. You choose the direction with the camera: its heading,
  * and how far it is tilted up (look up past level to aim up into the trees).
  * - A pigeon close to your line of aim: the shot arcs to be at its height when it
  *   gets there (where a flying one will be by then). The heading is still yours.
@@ -552,7 +550,7 @@ const PIGEON_AIM_HELP = 0.12;
 function withAim(sim: Sim, me: Player, view: WorldView | null, i: PlayerInput): PlayerInput {
   if (weaponClass(me.item) !== 'bow' || i.aim === undefined || !view) return i;
   const { from, dir } = view.aimRay();
-  const shot = me.item === 'catapult' ? { draw: CATAPULT_DRAW, speed: ARROW_SPEED, maxRange: ARROW_MAX_RANGE } : shotStats(me.item);
+  const shot = shotStats(me.item);
   // When the shot leaves: the end of the draw, or a full draw from now.
   const release = me.action ? me.action.end : sim.time + shot.draw;
   let pigeon: { d: number; y: number } | null = null;

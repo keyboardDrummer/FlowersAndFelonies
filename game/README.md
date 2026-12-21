@@ -4,8 +4,8 @@ A playable 3D prototype of the first two sport games in the [design doc](../docs
 
 - **Flower hunt**. Flowers grow in blooms that slowly travel over the map. Nothing marks a bloom but its flowers:
   find one, for instance by watching where others pick, and stay with it.
-- **Pigeon shoot**. Pigeons sit in the trees of a large wooded area; borrow a catapult and hit as many as you
-  can before the timer runs out, without scaring them all off.
+- **Pigeon shoot**. Pigeons sit in the trees of a large wooded area; hit as many as you can with your slingshot
+  before the timer runs out, without scaring them all off. With a melee weapon (a blade or the shield) you cannot play.
 
 After every pigeon shoot its area appears somewhere else in a generated landscape of hills, streams, bridges, boulders
 and woods.
@@ -114,9 +114,9 @@ of each kind that no player has built (in the start zone only a cobbler, so no w
 | Mouse | Look around: click to lock the mouse, or drag. Wheel zooms |
 | Shift | Sprint (Running skill), costs stamina |
 | Space | Jump, about a meter high; costs a little stamina. On a keep-up field, the only way to touch a ball |
-| E (hold) | Start a shoot at its totem, or borrow a catapult there; get a ball at a keep-up post; take a totem's quest; revive as a ghost (or take revenge at a judge totem); pick a flower; while sneaking right behind someone, pick their pocket; open or close a shack, or a shop as a ghost |
+| E (hold) | Start a shoot at its totem; get a ball at a keep-up post; take a totem's quest; revive as a ghost (or take revenge at a judge totem); pick a flower; while sneaking right behind someone, pick their pocket; open or close a shack, or a shop as a ghost |
 | X | Get on the bike next to you (or on its back, if someone drives it), or off it |
-| F or click | Attack with what you carry, raise the shield (hold to keep it up), or sling a stone (catapult), toward where the camera looks |
+| F or click | Attack with what you carry, raise the shield (hold to keep it up), or sling a stone (the slingshot), toward where the camera looks |
 | Mouse up, or R / V | Look up (and down). Past level the camera stops sinking and tilts up, so you can aim up into the trees |
 | Q | Sixth sense: a light beam marks the nearest flower. On a revenge: a compass to your killer. As a ghost: sense the way to a revival totem |
 | T | Totem finding spell: pick any totem (cheaper) or a devil, angel or survival totem (1/2/3/5; 4 is friends), and a compass leads you to the nearest one for a while. As a ghost who can take revenge: the way to a judge totem |
@@ -160,10 +160,10 @@ of each kind that no player has built (in the start zone only a cobbler, so no w
 
 | Rule | In the prototype |
 | --- | --- |
-| Arenas | There are six shoot spots on the map, each with a pigeon totem in the middle (a big pigeon on a perch, with a catapult leaning against it) and a blue ring, orange while a shoot runs (no light beam). They are much larger than blooms (a radius of 34 to 42 m, against 20), because you shoot from a distance, and are picked where there are enough trees. After its shoot a spot moves to another patch of trees. |
-| Starting and joining | Press E at the pigeon totem to start a 75 s shoot. Anyone without gear presses E there to borrow a catapult for a running shoot. The catapult goes back when you walk out of the area or the shoot ends |
+| Arenas | There are six shoot spots on the map, each with a pigeon totem in the middle (a big pigeon on a perch, with a slingshot leaning against it) and a blue ring, orange while a shoot runs (no light beam). They are much larger than blooms (a radius of 34 to 42 m, against 20), because you shoot from a distance, and are picked where there are enough trees. After its shoot a spot moves to another patch of trees. |
+| Starting and joining | Press E at the pigeon totem to start a 75 s shoot. Anyone with the slingshot (or a bow) just walks into a running one. With a melee weapon (a blade or the shield, which take the slingshot's place) you can neither start nor play one |
 | Pigeons | 18 pigeons sit on top of the tree crowns, up to two per tree. Sprinting within 10 m, walking within 3.5 m, a stone or arrow passing close, or a hit on a neighbour makes them fly up: usually to another tree in the area, but 30% leave for good |
-| Catapult | Quick to draw (0.45 s, a shot a second). The stone flies in an arc and is at the height you aim for when it gets there. Stones are harmless to players: the sport stays a sport, and the bow stays a devil's weapon. A devil's bow can shoot pigeons too |
+| Slingshot | Everyone holds one when they carry nothing else. Quick to draw (0.45 s, a shot a second). The stone flies in an arc and is at the height you aim for when it gets there. Stones kill nobody, but stun a player they hit for 0.7 s (`STUN_SECONDS`): no moving, attacking or picking, and whatever they were doing breaks off. Then 2 s (`STUN_IMMUNE`) before the next stun works. A raised shield stops stones. A bow can shoot pigeons too (bots play only with the slingshot) |
 | Aiming | The heading is yours; look up to tilt the shot (a crosshair shows where it goes). When a pigeon is close to your line of aim, the shot goes to its height (where a flying one will be by then) |
 | Rewards | 10 coins for a pigeon in a tree, 20 for one in flight, to whoever hits it |
 | Main skills: Ranged attack, Sneaking, Sight | **Sight** sets how far away you can make out a pigeon among the leaves (14 m plus 3 m per rank; one in flight is always easy to see). There are no Ranged attack or Sneaking skills yet: aiming is up to you, and sneaking means walking slowly instead of sprinting |
@@ -201,7 +201,7 @@ them in. The numbers live in the keep-up section at the top of `src/sim/sim.ts`.
 ## Totems and fights
 
 Everyone carries a weapon, a sword or a bow (every other player gets each), from the start and again after every
-revival. Anyone can kill anyone, but a kill only pays during a quest that rewards it. The sword combo is a slash from the right (raised for 0.4 s: the telegraph), a quicker backhand from the left, then an overhead finisher with more reach; each strike lunges forward. The bow takes 1 s to draw, and its arrow flies in an arc under gravity, lobbed to come down at the distance of whoever is closest to your aim. Arrows can sail over heads and stop at trees, boulders and the ground. A borrowed catapult takes the weapon's place until it goes back. Weapon shacks sell others and the shield (see below).
+revival. Anyone can kill anyone, but a kill only pays during a quest that rewards it. The sword combo is a slash from the right (raised for 0.4 s: the telegraph), a quicker backhand from the left, then an overhead finisher with more reach; each strike lunges forward. The bow takes 1 s to draw, and its arrow flies in an arc under gravity, lobbed to come down at the distance of whoever is closest to your aim. Arrows can sail over heads and stop at trees, boulders and the ground. Carrying nothing else, you hold the slingshot: it stuns, but cannot kill. Weapon shacks sell others and the shield (see below).
 
 | Totem | What it does |
 | --- | --- |
@@ -254,7 +254,7 @@ takes 150 coins from them, so a duel is zero sum. The duel starts with a glimpse
 the opponent is. After that, the compass ritual (keep still for 2 s) shows them for only 3 s. Nobody wins when time
 runs out, or when a third player kills a duelist. Duelists wear a red headband. A duel is no quest: it runs in
 the background (`Player.duel`, next to `Player.quest`), so you can call for one during a quest, and take quests,
-join a survival or borrow a catapult during one; your weapon (or a lent sword) comes back when the catapult goes back. A kill can pay
+join a survival or play a pigeon shoot during one (a lent sword turns back into the slingshot in a running shoot's area, and back again outside). A kill can pay
 both the stake and a quest's reward. Bots keep it simple: in a duel they take on nothing else. Who a friends-only seeker
 accepts stays on the host and is not sent to guests. Bots call for duels now and then, answer open calls, and only
 see their opponent within 60 m: further away they use the compass ritual like a human. The numbers live in the
@@ -310,10 +310,10 @@ The orbs circling a revival totem show its charges.
 | The builder's share | 10% of what others spend there, in coins; it adds up over sales and is paid in whole coins. Nothing for what you buy at your own |
 | Three hits | Any blade or arrow from anyone but the builder takes one of its 3 hits; it looks worse after each (`src/render/shacks.ts`) and does not mend. A devil who brings one down gets +200: less than it costs, so building one for a friend to wreck never pays |
 | Only for the living | Ghosts do not see shacks and float through them. They are on the minimap and the Tab map as little houses (a white rim: yours) |
-| One thing at a time | What you buy takes the place of what you carry, and is yours until you die: coming back to life, you have nothing. A duel's lent sword or a borrowed catapult stays in hand until it goes back, then you hold what you bought |
-| Dropped weapons | When someone dies, the weapon they carry has a 50% chance (`WEAPON_SURVIVAL`) to drop where they fell; otherwise it breaks. Anyone alive picks it up with E, and what they carried is left in its place. It is gone after 60 s. Something lent (a duel's sword, a catapult) never drops. Empty-handed bots pick up a usable weapon within 30 m |
+| One thing at a time | What you buy takes the place of what you carry, and is yours until you die: coming back to life, you have only the slingshot. A duel's lent sword stays in hand until the duel ends, then you hold what you bought |
+| Dropped weapons | When someone dies, the weapon they carry has a 50% chance (`WEAPON_SURVIVAL`) to drop where they fell; otherwise it breaks. Anyone alive picks it up with E, and what they carried is left in its place. It is gone after 60 s. Something lent (a duel's sword) and the slingshot never drop. Bots with only the slingshot pick up a usable weapon within 30 m, unless they are off to a pigeon shoot |
 | Prices (`src/sim/weapons.ts`) | Sword 10, bow 20, spear 50, great axe 70, longbow 45, crossbow 60, shield 50 coins |
-| The shield | F raises it, holding F keeps it up. While it is up it stops blades and arrows from the front (half-angle 1.3 rad), and you move at 45% speed. Raising it into someone, or walking into them with it up (0.6 m edge to edge), knocks their weapon away: they carry nothing until they buy one, pick one up or die. A shield cannot kill. Disarming a duelist ends the duel with no winner. An angel who disarms a devil is paid as for a kill (+60). A disarmed devil stops being a devil: their quest ends at once (other quests go on) |
+| The shield | F raises it, holding F keeps it up. While it is up it stops blades and arrows from the front (half-angle 1.3 rad), and you move at 45% speed. Raising it into someone, or walking into them with it up (0.6 m edge to edge), knocks their weapon away: they have only the slingshot until they buy one, pick one up or die. A shield cannot take a slingshot. A shield cannot kill. Disarming a duelist ends the duel with no winner. An angel who disarms a devil is paid as for a kill (+60). A disarmed devil stops being a devil: their quest ends at once (other quests go on) |
 | Bots arm too | Once per life a bot with no quest, three times the price in coins and a shack that sells it within 60 m may buy a weapon its role likes (fighters: spear, axe, longbow, crossbow; guardians: mostly the shield; builders: shield or crossbow). A disarmed bot walks to the nearest shack and buys what it can pay for. Shield bots raise it within 4 m of their target and walk into them |
 | Bots build and wreck | A bot with no quest and 600 coins builds a shack where it happens to be, when there are few of that kind for the crowd (one smithy and one bowyer per 14 players, a cobbler per 40) and none within 60 m. A devil bot goes for a shack within 60 m unless a victim is within 10 m |
 
@@ -395,7 +395,7 @@ The number of AI players is chosen on the start screen, up to 100. Bots prefer q
 places: every other player at or headed for a pigeon shoot makes it count as further away. Blooms are the exception, as
 picked flowers are replaced at once.
 
-At a pigeon shoot, a bot borrows a catapult, picks a pigeon it can see, and walks (never sprints, unless it is
+At a pigeon shoot, a bot with only its slingshot (never one with a weapon) picks a pigeon it can see, and walks (never sprints, unless it is
 careless) to a spot 8 to 13 m away with no tree trunk in the way. It leads pigeons in flight, follows the ones that
 fly out of reach, and walks among the trees when it sees none. Its aim is a little off on each shot, more so at a
 bird in flight, and it takes up to 0.8 s extra to line up the next one, so humans have a fair chance.

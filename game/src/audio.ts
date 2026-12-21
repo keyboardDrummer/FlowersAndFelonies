@@ -55,6 +55,7 @@ export type Sfx =
   | 'sling'
   | 'pigeonHit'
   | 'thud'
+  | 'bonk'
   | 'flap'
   | 'loot'
   | 'stash'
@@ -930,6 +931,11 @@ export class Music {
       }
       case 'thud':
         this.noiseHit(t, 0.3, 0.08, 'lowpass', 700, this.sfxBus);
+        break;
+      case 'bonk':
+        // A stone on someone's head: a knock, and a dizzy little warble.
+        this.thunk(t, 0.4);
+        [79, 83, 79, 83].forEach((n, i) => tone(n, 0.05 + i * 0.09, 0.12, 'sine', 0.08));
         break;
       case 'pigeonHit':
         // A soft thud, a puff of feathers and a happy little chime.

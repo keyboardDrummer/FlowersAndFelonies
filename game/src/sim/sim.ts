@@ -91,6 +91,10 @@ import {
   BLOCK_TIME,
   BOW_SHOT,
   SHIELD_SPEED,
+  SLING_SHOT,
+  STUN_IMMUNE,
+  STUN_SECONDS,
+  isMelee,
   WEAPONS,
   Weapon,
   shotStats,
@@ -373,15 +377,15 @@ export const STARTLE_HIT = 4;
 /** Chance that a flushed pigeon leaves the shoot for good instead of moving to another tree. */
 export const PIGEON_FLEE_CHANCE = 0.3;
 /**
- * A catapult (a hand slingshot) for the pigeon shoot. It is quick to draw, and its
- * stones are harmless to players: sport is not a fight.
+ * The slingshot everyone holds when they carry nothing else: what the pigeon shoot is played with.
+ * It is quick to draw, and its stones kill nobody: a hit stuns for a moment (see weapons.ts).
  */
-export const CATAPULT_DRAW = 0.45;
-export const CATAPULT_COOLDOWN = 1.0;
+export const SLING_DRAW = SLING_SHOT.draw;
+export const SLING_COOLDOWN = SLING_SHOT.cooldown;
 /** Shots aimed at something high can be close by. */
 export const HIGH_SHOT_MIN_RANGE = 2;
-/** A borrowed catapult is handed back when you walk this far out of the shoot area. */
-export const CATAPULT_LEASH = 6;
+/** A duelist with nothing of their own holds the slingshot this far out of a running shoot's area, and the lent sword further away. */
+export const SLING_LEASH = 6;
 
 // ---- keep-up ---------------------------------------------------------------------
 /**
@@ -455,7 +459,7 @@ export type TotemKind = 'devil' | 'angel' | 'revive' | 'survival' | 'judge';
 export const ghostOnly = (kind: TotemKind) => kind === 'revive' || kind === 'judge';
 export type { Weapon };
 export { BASH_RANGE, BLOCK_ARC, BLOCK_TIME, BLOCK_COOLDOWN, SHIELD_SPEED };
-export type Item = Weapon | 'catapult';
+export type Item = Weapon | 'slingshot';
 export type Sport = 'pigeons' | 'heist';
 export type QuestKind = 'devil' | 'angel' | 'revenge' | 'survival';
 /** The rituals: look for a duel, (during one) sense where your opponent is, or find the nearest devil. */
@@ -618,7 +622,7 @@ export interface Player {
   revengeOn: number | null;
   /**
    * What they carry now: a weapon bought at a shack, theirs until they die.
-   * Null: nothing yet, or a shield took it away. Everyone starts, and comes back to life, with nothing.
+   * Null: nothing but the slingshot, which everyone has: they start, and come back to life, with only that.
    */
   carried: Weapon | null;
   /** The boots worn: plain shoes, or boots bought at a cobbler (worn out at bootsUntil, lost on death). */
@@ -630,8 +634,10 @@ export interface Player {
   glideDir: number;
   /** On a bike, or getting on or off one. */
   ride: Ride | null;
-  /** What is in hand: what they carry, a duel's sword (lent to the empty-handed), a borrowed catapult, or nothing (a ghost). */
+  /** What is in hand: what they carry, a duel's sword (lent to the empty-handed), the slingshot (carrying nothing else), or nothing (a ghost). */
   item: Item | null;
+  /** Stunned by a slingshot stone until this time: they cannot move or act. 0: never stunned. */
+  stunnedUntil: number;
   quest: Quest | null;
   /** A duel going on, next to any quest. */
   duel: Duel | null;
@@ -813,7 +819,7 @@ export interface Arrow {
   /** Vertical speed: arrows rise, then fall. */
   vy: number;
   traveled: number;
-  /** A catapult stone: it can hit pigeons, but is harmless to players. */
+  /** A slingshot stone: it can hit pigeons, and stuns the players it hits. */
   stone?: boolean;
   /** Speed and how far it can fly, when not a plain bow's (a longbow or crossbow shot). */
   speed?: number;
@@ -867,6 +873,7 @@ export type EventType =
   | 'pass'
   | 'drop'
   | 'sling'
+  | 'stun'
   | 'pigeon'
   | 'flush'
   | 'buy'
@@ -1163,7 +1170,8 @@ export class Sim {
       glide: 0,
       glideDir: 0,
       ride: null,
-      item: null,
+      item: 'slingshot',
+      stunnedUntil: 0,
       quest: null,
       duel: null,
       ritual: null,
@@ -1269,14 +1277,25 @@ export class Sim {
 
   /**
    * The pigeon shoot marker a player stands at, if pressing E there does something:
-   * start a shoot at a free spot, or borrow a catapult at a running one.
+   * start a shoot at a free spot. (A running one needs no E: walk in with your slingshot.)
    */
   rangeMarker(p: Player): ShootSpot | undefined {
-    if (p.ghost || p.ride) return undefined;
-    return this.ranges.find((r) => {
-      if (dist(p.pos, r.arena.center) > CLAIM_RANGE) return false;
-      return r.game ? this.canBorrowCatapult(p) : this.time >= r.freeAt;
-    });
+    if (p.ghost || p.ride || !this.canShootPigeons(p)) return undefined;
+    return this.ranges.find((r) => !r.game && this.time >= r.freeAt && dist(p.pos, r.arena.center) <= CLAIM_RANGE);
+  }
+
+  /** The free shoot spot whose totem a player stands at, if they cannot start it: they carry a melee weapon. */
+  rangeRefused(p: Player): ShootSpot | undefined {
+    if (p.ghost || p.ride || this.canShootPigeons(p)) return undefined;
+    return this.ranges.find((r) => dist(p.pos, r.arena.center) <= CLAIM_RANGE);
+  }
+
+  /**
+   * Whether a player can play a pigeon shoot: alive, with the slingshot (or a bow) to shoot with. A melee weapon
+   * (a blade or the shield) takes the slingshot's place, so with one of those you cannot play.
+   */
+  canShootPigeons(p: Player): boolean {
+    return !p.ghost && !isMelee(p.carried);
   }
 
   nearestRange(pos: Vec2, filter: (r: ShootSpot) => boolean = () => true): ShootSpot | undefined {
@@ -1646,6 +1665,39 @@ export class Sim {
     return !p.ghost && this.time >= p.safeUntil;
   }
 
+  /** Whether a slingshot stone has a player stunned right now. */
+  isStunned(p: Player): boolean {
+    return !p.ghost && this.time < p.stunnedUntil;
+  }
+
+  /** Whether a stone would stun them: not again until a while after the last stun. */
+  canBeStunned(p: Player): boolean {
+    return this.canBeHit(p) && (p.stunnedUntil === 0 || this.time >= p.stunnedUntil + STUN_IMMUNE);
+  }
+
+  /**
+   * A slingshot stone hits q: for a moment they cannot move or act. Whatever they were doing breaks off:
+   * a swing, a draw or a raised shield, picking, a ritual, a theft, sneaking. It kills nobody.
+   */
+  private stun(q: Player, by: Player | undefined) {
+    if (!this.canBeStunned(q)) return;
+    q.stunnedUntil = this.time + STUN_SECONDS;
+    q.action = null;
+    q.combo = null;
+    q.ritual = null;
+    q.pickTarget = null;
+    q.pickProgress = 0;
+    q.steal = null;
+    q.handling = null;
+    q.sprinting = false;
+    q.sneaking = false;
+    q.hideWidth = null;
+    q.cover = null;
+    q.glide = 0;
+    if (!q.ride) q.vel = v(0, 0);
+    this.log('stun', `${by ? by.name : 'Someone'} stunned ${q.name} with a stone`, 'info', by ? [by.id, q.id] : [q.id], q.pos);
+  }
+
   log(type: EventType, text: string, kind: EventKind, involves: number[], at?: Vec2, y?: number, weapon?: Weapon) {
     this.events.push({
       seq: ++this.eventSeq,
@@ -1683,7 +1735,7 @@ export class Sim {
     this.stepStorms();
     for (const r of this.ranges) this.updateShoot(r, dt);
     for (const h of this.heists) this.updateHeist(h, dt);
-    this.returnCatapults();
+    this.duelHands();
     this.matchDuels();
     this.stepGatherings();
     this.keepNeutralShacks();
@@ -1716,7 +1768,8 @@ export class Sim {
     if (p.friendSense && p.friendSense.until <= this.time) p.friendSense = null;
     if (p.devilSense && p.devilSense.until <= this.time) p.devilSense = null;
 
-    const input = p.input;
+    // Stunned: no moving, no acting, nothing picked; only what was under way runs on (a fall, a bike rolling).
+    const input = this.isStunned(p) ? emptyInput() : p.input;
 
     if (p.duel) this.stepDuel(p);
     if (p.quest && this.time >= p.quest.until) this.endQuest(p);
@@ -1746,7 +1799,7 @@ export class Sim {
     if (input.ritual) this.startRitual(p, input.ritual, input.duelFriends);
     this.stepRitual(p, input);
 
-    // Interact: revive or take a quest at a totem, start a shoot, borrow a catapult, pick a pocket, otherwise pick a flower.
+    // Interact: revive or take a quest at a totem, start a shoot, pick a pocket, otherwise pick a flower.
     const totem = input.interact ? this.usableTotem(p) : undefined;
     const field = input.interact && !totem ? this.servable(p) : undefined;
     const range = input.interact && !totem && p.pickTarget === null ? this.rangeMarker(p) : undefined;
@@ -1766,8 +1819,7 @@ export class Sim {
     } else if (field) {
       this.serve(field, p);
     } else if (range) {
-      if (range.game) this.borrowCatapult(p);
-      else this.startShoot(range, p);
+      this.startShoot(range, p);
     } else if (hoard) {
       this.startHeist(hoard, p);
     } else if (handling) {
@@ -2058,8 +2110,8 @@ export class Sim {
 
   /**
    * Buys a weapon at a shack that sells it. You carry one thing: it takes the place of what you
-   * carry, and it is yours until you die. A borrowed catapult, or the sword lent to
-   * someone empty-handed for a duel, stays in hand until handed back.
+   * carry, and it is yours until you die. The sword lent to someone empty-handed for a duel
+   * stays in hand until the duel is over.
    */
   private arm(p: Player, id: Weapon) {
     if (!this.canArm(p, id)) return;
@@ -2071,7 +2123,7 @@ export class Sim {
 
   /** Gives p a weapon to carry, in hand at once unless something borrowed is. */
   private carry(p: Player, id: Weapon) {
-    const inHand = p.item === p.carried || p.item === null;
+    const inHand = p.item === p.carried || p.item === null || p.item === 'slingshot';
     p.carried = id;
     if (!inHand) return;
     p.item = id;
@@ -2290,11 +2342,6 @@ export class Sim {
     }
     const kind: QuestKind = t.kind === 'angel' ? 'angel' : 'devil';
     p.quest = { kind, until: this.time + (kind === 'devil' ? DEVIL_QUEST_SECONDS : ANGEL_QUEST_SECONDS), count: 0 };
-    // A borrowed catapult goes back: a quest is fought with the weapon you carry.
-    if (p.item === 'catapult') {
-      p.item = this.armed(p);
-      p.action = null;
-    }
     p.pickTarget = null;
     p.pickProgress = 0;
     const text =
@@ -2313,20 +2360,19 @@ export class Sim {
     if (p.carried !== null) return '';
     const id: Weapon = this.rng.pick(WEAPONS.filter((w) => w.id !== 'shield')).id;
     p.carried = id;
-    if (p.item === null) {
-      p.item = id;
-      p.action = null;
-      p.combo = null;
-    }
+    p.item = id;
+    p.action = null;
+    p.combo = null;
     return `, and was given ${weaponWithArticle(id)}`;
   }
 
-  /** A ghost comes back to life next to a totem, empty-handed: a weapon must be bought again. Its chance of revenge is over. */
+  /** A ghost comes back to life next to a totem with only the slingshot: a weapon must be bought again. Its chance of revenge is over. */
   private revive(p: Player, t: Totem) {
     p.ghost = false;
     p.revengeOn = null;
     p.carried = null;
-    p.item = null;
+    p.item = 'slingshot';
+    p.stunnedUntil = 0;
     p.action = null;
     p.combo = null;
     p.readyAt = this.time + 0.3;
@@ -2600,8 +2646,8 @@ export class Sim {
       p.action = { kind: 'swing', start: t, end: t + windup, step: c };
     } else if (strike) {
       p.action = { kind: 'swing', start: t, end: t + strike.windup, step: 0 };
-    } else if (p.item === 'catapult') {
-      p.action = { kind: 'draw', start: t, end: t + CATAPULT_DRAW };
+    } else if (p.item === 'slingshot') {
+      p.action = { kind: 'draw', start: t, end: t + SLING_DRAW };
     } else if (p.item === 'shield') {
       p.action = { kind: 'block', start: t, end: t + BLOCK_TIME };
       p.readyAt = t + BLOCK_COOLDOWN;
@@ -2643,8 +2689,8 @@ export class Sim {
       if (!p.ride) this.moveBy(p, scale(fromHeading(p.facing), SWORD_LUNGE));
       this.log('swing', `${p.name} swings a sword`, 'info', [p.id], p.pos, undefined, 'sword');
       this.strike(p, step);
-    } else if (p.item === 'catapult') {
-      p.readyAt = this.time + Math.max(0.2, CATAPULT_COOLDOWN - CATAPULT_DRAW);
+    } else if (p.item === 'slingshot') {
+      p.readyAt = this.time + Math.max(0.2, SLING_COOLDOWN - SLING_DRAW);
       this.shoot(p, input.aimDist, input.aimY, true);
     } else if (weaponClass(p.item) === 'bow') {
       const shot = shotStats(p.item);
@@ -2658,10 +2704,10 @@ export class Sim {
     return this.isBlocking(p) && Math.abs(angleDiff(heading(sub(from, p.pos)), p.facing)) <= BLOCK_ARC;
   }
 
-  /** A raised shield pushed into someone holding a weapon takes it away from them. Another shield it cannot take. */
+  /** A raised shield pushed into someone holding a weapon takes it away from them. Another shield it cannot take, nor a slingshot. */
   private shieldBash(p: Player) {
     for (const q of this.players) {
-      if (q === p || q.ghost || !q.item || q.item === 'catapult' || q.item === 'shield' || this.shareBike(p, q)) continue;
+      if (q === p || q.ghost || !q.item || q.item === 'slingshot' || q.item === 'shield' || this.shareBike(p, q)) continue;
       if (dist(p.pos, q.pos) > BASH_RANGE + 2 * PLAYER_RADIUS) continue;
       if (Math.abs(angleDiff(heading(sub(q.pos, p.pos)), p.facing)) > BLOCK_ARC) continue;
       this.disarm(q, p);
@@ -2669,7 +2715,7 @@ export class Sim {
   }
 
   /**
-   * Takes away what q holds. They carry nothing until they buy something at a shack. A duel ends with nobody winning. An angel who disarms a devil is paid
+   * Takes away what q holds. They have only the slingshot until they buy something at a shack. A duel ends with nobody winning. An angel who disarms a devil is paid
    * as for killing one. Only disarming a devil is a good deed (the disarmer hears a celebration); anyone else is just disarmed.
    * A disarmed devil is a devil no more: their quest ends. Any other quest goes on.
    */
@@ -2678,9 +2724,10 @@ export class Sim {
     const foe = this.duelFoe(q);
     if (foe) this.finishDuel(q, foe, null, `${q.name} was disarmed`);
     q.carried = null;
-    q.item = null;
+    q.item = 'slingshot';
     q.action = null;
     q.combo = null;
+    q.readyAt = this.time + 0.3;
     by.stats.disarms++;
     let bonus = '';
     const devil = q.quest?.kind === 'devil';
@@ -2694,7 +2741,7 @@ export class Sim {
   }
 
   /**
-   * Fires an arrow (or a catapult stone) in an arc that is at the aimed height when it
+   * Fires an arrow (or a slingshot stone) in an arc that is at the aimed height when it
    * has flown the aimed distance: chest height by default, or up in a tree for a pigeon.
    */
   private shoot(p: Player, aimDist?: number, aimY?: number, stone = false) {
@@ -2702,7 +2749,7 @@ export class Sim {
     const y = this.world.groundAt(p.pos) + ARROW_LAUNCH_HEIGHT;
     const high = aimY !== undefined && aimY > y + 1;
     const min = high ? HIGH_SHOT_MIN_RANGE : ARROW_MIN_RANGE;
-    const shot = stone ? BOW_SHOT : shotStats(p.item);
+    const shot = stone ? SLING_SHOT : shotStats(p.item);
     const range = Math.min(shot.maxRange, Math.max(min, aimDist ?? ARROW_DEFAULT_RANGE));
     const start = add(p.pos, scale(dir, PLAYER_RADIUS + 0.2));
     // y(T) = target, with T the time to fly the rest of the way.
@@ -2710,7 +2757,7 @@ export class Sim {
     const targetY = aimY ?? this.world.groundAt(land) + 1.1;
     const T = Math.max(0.05, (range - PLAYER_RADIUS - 0.2) / shot.speed);
     const vy = (targetY - y + 0.5 * ARROW_GRAVITY * T * T) / T;
-    const fast = shot !== BOW_SHOT ? { speed: shot.speed, maxRange: shot.maxRange } : {};
+    const fast = shot !== BOW_SHOT && !stone ? { speed: shot.speed, maxRange: shot.maxRange } : {};
     const weapon = stone ? {} : { weapon: p.item as Weapon };
     this.arrows.push({ id: this.nextArrowId++, owner: p.id, pos: start, y, dir, vy, traveled: 0, ...(stone ? { stone: true } : {}), ...fast, ...weapon });
     if (stone) this.log('sling', `${p.name} slings a stone`, 'info', [p.id], p.pos);
@@ -2767,13 +2814,10 @@ export class Sim {
             if (shooter && this.shareBike(shooter, q)) continue;
             const feet = this.world.groundAt(q.pos);
             if (a.y < feet || a.y > feet + PLAYER_HEIGHT) continue; // over their head
-            if (a.stone) {
-              gone = true; // a stone bounces off harmlessly
-              break;
-            }
             if (this.shieldFaces(q, sub(a.pos, a.dir))) {
-              this.log('block', `${q.name} blocked an arrow${shooter ? ` from ${shooter.name}` : ''}`, 'good', [q.id, a.owner], q.pos, undefined, a.weapon ?? 'bow');
-            } else this.kill(q, shooter, 'arrow', a.weapon ?? 'bow');
+              this.log('block', `${q.name} blocked ${a.stone ? 'a stone' : 'an arrow'}${shooter ? ` from ${shooter.name}` : ''}`, 'good', [q.id, a.owner], q.pos, undefined, a.stone ? undefined : (a.weapon ?? 'bow'));
+            } else if (a.stone) this.stun(q, shooter);
+            else this.kill(q, shooter, 'arrow', a.weapon ?? 'bow');
             gone = true;
             break;
           }
@@ -2804,7 +2848,8 @@ export class Sim {
     q.ritual = null;
     q.ghost = true;
     q.item = null;
-    // The weapon is lost to them: it drops to the ground, or breaks. (Only what they carry: a lent sword or catapult goes back.)
+    q.stunnedUntil = 0;
+    // The weapon is lost to them: it drops to the ground, or breaks. (Only what they carry: a lent sword goes back.)
     if (q.carried && this.rng.next() < this.weaponSurvival) this.dropWeapon(q.carried, q.pos);
     q.carried = null;
     q.boots = 'plain';
@@ -2888,10 +2933,6 @@ export class Sim {
           revealUntil: this.time + SURVIVAL_REVEAL_SECONDS,
           revealAt: this.time + SURVIVAL_REVEAL_INTERVAL,
         };
-        if (q.item === 'catapult') {
-          q.item = this.armed(q);
-          q.action = null;
-        }
       }
       const names = members.map((q) => q.name).join(', ');
       this.log(
@@ -3100,8 +3141,8 @@ export class Sim {
       if (p.ritual?.kind === 'duel') p.ritual = null;
       // A first glimpse of where the opponent is; after that it takes the compass ritual.
       p.duel = { foe: foe.id, until, compassUntil: this.time + DUEL_COMPASS_SECONDS };
-      // You duel with what you carry; empty-handed, you are lent a sword. A borrowed catapult stays in hand until it goes back.
-      if (p.item !== 'catapult') {
+      // You duel with what you carry; with only the slingshot, you are lent a sword (but keep the slingshot in a pigeon shoot).
+      if (p.item !== this.armed(p)) {
         p.item = this.armed(p);
         p.action = null;
         p.combo = null;
@@ -3118,9 +3159,29 @@ export class Sim {
     return foe && foe.duel?.foe === p.id ? foe : undefined;
   }
 
-  /** What goes in hand when a borrowed catapult goes back: what you carry, or in a duel, empty-handed, a lent sword. */
-  armed(p: Player): Weapon | null {
-    return p.carried ?? (p.duel ? 'sword' : null);
+  /**
+   * What is in hand: what you carry, or else the slingshot; in a duel, the slingshot is swapped for a lent sword,
+   * except in (or close to) a running pigeon shoot, which is played with the slingshot.
+   */
+  armed(p: Player): Item {
+    return p.carried ?? (p.duel && !this.nearShoot(p) ? 'sword' : 'slingshot');
+  }
+
+  /** Whether a player is in, or close to, the area of a running pigeon shoot. */
+  private nearShoot(p: Player): boolean {
+    return this.ranges.some((r) => r.game && dist(p.pos, r.arena.center) <= r.arena.radius + SLING_LEASH);
+  }
+
+  /** A duelist with only the slingshot: the lent sword in hand, but the slingshot back while at a pigeon shoot. */
+  private duelHands() {
+    for (const p of this.players) {
+      if (p.ghost || !p.duel || p.carried !== null || (p.item !== 'sword' && p.item !== 'slingshot')) continue;
+      const want = this.armed(p);
+      if (p.item === want) continue;
+      p.item = want;
+      p.action = null;
+      p.combo = null;
+    }
   }
 
   /** A duel ends when its time is up, or when the opponent left the game. */
@@ -3130,11 +3191,11 @@ export class Sim {
     else if (this.time >= p.duel!.until) this.finishDuel(p, foe, null, "time's up");
   }
 
-  /** Ends a duel for one player: a lent sword goes back (a borrowed catapult stays in hand). */
+  /** Ends a duel for one player: a lent sword goes back. */
   private endDuelFor(p: Player) {
     p.duel = null;
-    if (p.ghost || p.item === 'catapult') return;
-    p.item = p.carried;
+    if (p.ghost) return;
+    p.item = this.armed(p);
     p.action = null;
     p.combo = null;
     if (p.ritual?.kind === 'compass') p.ritual = null;
@@ -3722,24 +3783,9 @@ export class Sim {
     };
     starter.stats.games++;
     this.log('claim', `${starter.name} started a pigeon shoot`, 'info', [starter.id], spot.arena.center);
-    this.borrowCatapult(starter);
-  }
-
-  /**
-   * Anyone alive and without a quest can borrow a catapult: it takes the weapon's place until handed back.
-   * A duel is no quest: it goes on meanwhile.
-   */
-  canBorrowCatapult(p: Player): boolean {
-    return !p.ghost && !p.quest && p.item !== 'catapult';
-  }
-
-  borrowCatapult(p: Player) {
-    if (!this.canBorrowCatapult(p)) return;
-    p.item = 'catapult';
-    p.action = null;
-    p.readyAt = this.time + 0.3;
-    p.pickTarget = null;
-    p.pickProgress = 0;
+    starter.pickTarget = null;
+    starter.pickProgress = 0;
+    this.duelHands();
   }
 
   private shootById(gameId: number): ShootGame | undefined {
@@ -3866,17 +3912,6 @@ export class Sim {
     this.flushNear(pg.pos, pg.y, STARTLE_HIT, by);
   }
 
-  /** A borrowed catapult goes back when you leave the shoot area, or when its shoot is over. */
-  private returnCatapults() {
-    for (const p of this.players) {
-      if (p.item !== 'catapult') continue;
-      const inShoot = this.ranges.some((r) => r.game && dist(p.pos, r.arena.center) <= r.arena.radius + CATAPULT_LEASH);
-      if (inShoot) continue;
-      p.item = this.armed(p);
-      p.action = null;
-    }
-  }
-
   private updateShoot(r: ShootSpot, dt: number) {
     const g = r.game;
     if (!g) return;
@@ -3923,7 +3958,7 @@ export class Sim {
       Object.keys(g.hits).map(Number),
       r.arena.center,
     );
-    this.returnCatapults();
+    this.duelHands();
     this.moveRange(r);
   }
 

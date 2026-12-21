@@ -11,8 +11,6 @@ import {
   DroppedWeapon,
   BallField,
   BALL_RESERVE,
-  CATAPULT_COOLDOWN,
-  CATAPULT_DRAW,
   Flower,
   PICK_TIME,
   STILL_SECONDS,
@@ -67,7 +65,9 @@ interface PlayerView {
   eyes: THREE.Mesh[];
   /** Every weapon, on the arm that holds it; only the one in hand shows. */
   gear: Map<Weapon, THREE.Object3D>;
-  catapult: THREE.Object3D;
+  slingshot: THREE.Object3D;
+  /** Little stars that circle over the head of someone stunned. */
+  stars: THREE.Group;
   /** The sack of loot on their back during a heist: the more in it, the bigger. */
   loot: THREE.Object3D;
   /** Devil horns and a tail, or an angel's halo and wings, worn during a quest. */
@@ -227,6 +227,10 @@ const TOTEM_LOOK: Record<TotemKind, { stone: number; glow: number; label: string
 const SNEAK_OPACITY = 0.45;
 /** A hidden sneaker you are looking at fades in up to this, until you have spotted them. */
 const GLIMPSE_OPACITY = 0.3;
+/** The stars over a stunned head. */
+const STAR_GEO = new THREE.OctahedronGeometry(0.07, 0);
+const STAR_MAT = new THREE.MeshBasicMaterial({ color: 0xffe14d });
+
 /** Drops of sweat around a tired head, and how often each flies off. */
 const SWEAT_DROPS = 6;
 const SWEAT_PERIOD = 1.1;
@@ -455,7 +459,7 @@ export class WorldView {
   private dropViews = new Map<number, THREE.Object3D>();
   private shackViews = new Map<number, ShackView>();
   private bikeViews = new Map<number, BikeView>();
-  /** The crosshair, shown while holding a bow or a catapult. */
+  /** The crosshair, shown while holding a bow or the slingshot. */
   private crosshair: HTMLDivElement;
   private particles: { mesh: THREE.Mesh; vel: THREE.Vector3; life: number; max: number; gravity: number }[] = [];
   private rings: { mesh: THREE.Mesh; life: number; max: number }[] = [];
@@ -1308,7 +1312,7 @@ export class WorldView {
     horns.visible = halo.visible = duelBand.visible = flame.visible = false;
     head.add(horns, halo, duelBand, flame);
 
-    // Gear: what the player carries (the shield on the left arm, the rest in the right hand), or a borrowed catapult.
+    // Gear: what the player carries (the shield on the left arm, the rest in the right hand), or the slingshot.
     const gear = new Map<Weapon, THREE.Object3D>();
     for (const w of WEAPONS) {
       const o = buildWeapon(w.id);
@@ -1316,7 +1320,7 @@ export class WorldView {
       (onLeftArm(w.id) ? armL : armR).add(o);
       gear.set(w.id, o);
     }
-    // A catapult: a forked stick with a rubber band, for the pigeon shoot.
+    // The slingshot everyone has: a forked stick with a rubber band.
     const catapult = new THREE.Group();
     const wood = lambert(0x8a5a2e);
     const handle = mesh(new THREE.CylinderGeometry(0.025, 0.03, 0.22, 6), wood, 0, 0, 0);
@@ -1353,6 +1357,17 @@ export class WorldView {
     trail.visible = false;
     root.add(trail);
     catapult.visible = false;
+    // Stunned: three little stars circle over the head.
+    const stars = new THREE.Group();
+    for (let i = 0; i < 3; i++) {
+      const star = new THREE.Mesh(STAR_GEO, STAR_MAT);
+      const a = (i / 3) * Math.PI * 2;
+      star.position.set(Math.sin(a) * 0.32, 0, Math.cos(a) * 0.32);
+      stars.add(star);
+    }
+    stars.position.y = 0.55;
+    stars.visible = false;
+    head.add(stars);
 
     body.add(legL, legR, torso, armL, armR, head);
     root.add(body);
@@ -1373,7 +1388,7 @@ export class WorldView {
     beacon.visible = false;
     root.add(beacon);
     this.scene.add(root);
-    pv = { root, body, head, armL, armR, legL, legR, label, pickBar, bob: 0, blink: 2 + rng.next() * 3, eyes, gear, catapult, loot, horns, halo, band: duelBand, flame, beacon, ghost: false, follow: 0, wasSwinging: false, swingStep: 0, trail, nocked, labelObj: obj, labelHtml: '', shadows: true, yaw: p.facing, speed: 0, creep: 0, prone: 0, shoes, tired: 0, flush, sweat, seeThrough: false, seeMats: new Map(), seeOpacity: -1, sprout, outfitKey: '', outfit: [], flappers: [], tail, wings, worn: {}, haloY: 0.62 };
+    pv = { root, body, head, armL, armR, legL, legR, label, pickBar, bob: 0, blink: 2 + rng.next() * 3, eyes, gear, slingshot: catapult, stars, loot, horns, halo, band: duelBand, flame, beacon, ghost: false, follow: 0, wasSwinging: false, swingStep: 0, trail, nocked, labelObj: obj, labelHtml: '', shadows: true, yaw: p.facing, speed: 0, creep: 0, prone: 0, shoes, tired: 0, flush, sweat, seeThrough: false, seeMats: new Map(), seeOpacity: -1, sprout, outfitKey: '', outfit: [], flappers: [], tail, wings, worn: {}, haloY: 0.62 };
     this.players.set(p.id, pv);
     return pv;
   }
@@ -2097,7 +2112,7 @@ export class WorldView {
     return false;
   }
 
-  /** Where the bow or catapult is aimed: from the shoulder, along the camera's heading, up by the camera's tilt. */
+  /** Where the bow or slingshot is aimed: from the shoulder, along the camera's heading, up by the camera's tilt. */
   aimRay(): { from: THREE.Vector3; dir: THREE.Vector3 } {
     const me = this.viewer;
     const el = aimElevation(this.cameraPitch);
@@ -2114,7 +2129,8 @@ export class WorldView {
     // Reloading after a shot: the crosshair dims and a ring fills up until the next shot is ready.
     const left = me.action ? 0 : me.readyAt - this.sim.time;
     // The wait after a shot (as the sim counts it): the cooldown less the draw already spent.
-    const wait = me.item === 'catapult' ? Math.max(0.2, CATAPULT_COOLDOWN - CATAPULT_DRAW) : Math.max(0.3, shotStats(me.item).cooldown - shotStats(me.item).draw);
+    const shot = shotStats(me.item);
+    const wait = Math.max(me.item === 'slingshot' ? 0.2 : 0.3, shot.cooldown - shot.draw);
     const reloading = left > 0;
     this.crosshair.classList.toggle('reloading', reloading);
     if (reloading) this.crosshair.style.setProperty('--reload', String(Math.max(0, Math.min(1, 1 - left / wait))));
@@ -2282,7 +2298,12 @@ export class WorldView {
     // A crossbow shows its bolt only once it is loaded again.
     const bolt = pv.gear.get('crossbow')?.getObjectByName('bolt');
     if (bolt) bolt.visible = p.action !== null || p.readyAt <= sim.time;
-    pv.catapult.visible = p.item === 'catapult';
+    pv.slingshot.visible = p.item === 'slingshot';
+    pv.stars.visible = sim.isStunned(p);
+    if (pv.stars.visible) {
+      pv.stars.rotation.y = sim.time * 7;
+      for (const s of pv.stars.children) s.rotation.y = -sim.time * 9;
+    }
     const a = p.action;
     const swinging = a?.kind === 'swing';
     // A spear thrusts (step 3), the great axe sweeps wide (step 4), the sword slashes (combo steps 0 to 2).
@@ -2366,7 +2387,7 @@ export class WorldView {
     }
     if (a?.kind === 'draw') {
       // Bow arm out front; the other hand pulls the string back, slowly.
-      const k = Math.min(1, (sim.time - a.start) / (p.item === 'catapult' ? CATAPULT_DRAW : shotStats(p.item).draw));
+      const k = Math.min(1, (sim.time - a.start) / shotStats(p.item).draw);
       const ease = 1 - (1 - k) * (1 - k);
       pv.armR.rotation.x = -1.55;
       pv.armR.rotation.z = -0.1;

@@ -266,7 +266,7 @@ describe('totems, quests and combat', () => {
     const t = totem('devil');
     const before = { ...t.pos };
     t.pos = v(a.pos.x + 1.5, a.pos.z);
-    expect(a.item).toBeNull(); // nobody starts with a weapon
+    expect(a.item).toBe('slingshot'); // everyone starts with only the slingshot
     a.carried = a.item = 'bow';
     a.input = { ...emptyInput(), interact: true };
     sim.step(DT);
@@ -296,10 +296,10 @@ describe('totems, quests and combat', () => {
     expect(sim.canBeHit(b)).toBe(false);
   });
 
-  it('a kill without a quest makes a ghost, but pays nothing; the ghost comes back empty-handed', () => {
+  it('a kill without a quest makes a ghost, but pays nothing; the ghost comes back with only the slingshot', () => {
     const { sim, a, b } = duel();
-    expect(a.item).toBeNull();
-    expect(b.item).toBeNull();
+    expect(a.item).toBe('slingshot');
+    expect(b.item).toBe('slingshot');
     a.carried = a.item = 'sword';
     b.carried = b.item = 'bow';
     a.input = { ...emptyInput(), use: true, aim: 0 };
@@ -393,7 +393,7 @@ describe('totems, quests and combat', () => {
     const at = { ...t.pos };
     sim.step(DT);
     expect(b.ghost).toBe(false);
-    expect(b.item).toBeNull(); // the weapon was lost with the death
+    expect(b.item).toBe('slingshot'); // the weapon was lost with the death
     expect(b.carried).toBeNull();
     expect(dist(t.pos, at)).toBeGreaterThan(5);
     expect(t.readyAt).toBeGreaterThan(sim.time);

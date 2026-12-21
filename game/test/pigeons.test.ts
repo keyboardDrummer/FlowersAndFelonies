@@ -3,8 +3,8 @@ import { AIDirector } from '../src/sim/ai';
 import { Rng, dist, heading, sub, v } from '../src/sim/math';
 import { populate } from '../src/sim/roster';
 import {
-  CATAPULT_COOLDOWN,
-  CATAPULT_DRAW,
+  SLING_COOLDOWN,
+  SLING_DRAW,
   COINS_PER_PIGEON,
   Pigeon,
   Player,
@@ -39,7 +39,7 @@ function start(sim: Sim, p: Player, r: ShootSpot) {
   sim.step(DT);
   p.input = emptyInput();
   expect(r.game).not.toBeNull();
-  run(sim, 0.4); // the catapult is ready a moment after you get it
+  run(sim, 0.4);
 }
 
 /** Presses the trigger once, keeps aiming for a while. */
@@ -66,7 +66,7 @@ function standNear(sim: Sim, p: Player, pg: Pigeon, d: number) {
   throw new Error('no place to stand');
 }
 
-/** A perfectly aimed catapult shot at a pigeon: the direction, distance and height of its perch. */
+/** A perfectly aimed slingshot shot at a pigeon: the direction, distance and height of its perch. */
 function aimAt(p: Player, pg: Pigeon) {
   return { ...emptyInput(), aim: heading(sub(pg.pos, p.pos)), aimDist: dist(p.pos, pg.pos), aimY: pg.y };
 }
@@ -83,20 +83,40 @@ describe('pigeon shoot', () => {
     }
   });
 
-  it('starting a shoot seats pigeons in the trees and hands the starter a catapult; others borrow one', () => {
+  it('starting a shoot seats pigeons in the trees; everyone plays it with the slingshot they have', () => {
     const { sim, r, a, b } = setup();
+    expect(a.item).toBe('slingshot');
     start(sim, a, r);
-    expect(a.item).toBe('catapult');
+    expect(a.item).toBe('slingshot');
     expect(sim.livePigeons().length).toBeGreaterThanOrEqual(14);
     for (const pg of sim.livePigeons()) {
       expect(pg.state).toBe('perched');
       expect(pg.y).toBeGreaterThan(sim.world.groundAt(pg.pos) + 2.5); // up in a tree crown
     }
-    expect(b.item).toBe(b.carried);
-    b.input = { ...emptyInput(), interact: true };
-    sim.step(DT);
-    expect(b.item).toBe('catapult');
+    expect(b.item).toBe('slingshot');
+    expect(sim.rangeMarker(b)).toBeUndefined(); // nothing to borrow: E does nothing at a running shoot
     expect(r.game!.startedBy).toBe(a.id);
+  });
+
+  it('with a melee weapon you cannot play: not start a shoot, nor hit a pigeon', () => {
+    const { sim, r, a, b } = setup();
+    a.carried = a.item = 'sword';
+    expect(sim.rangeMarker(a)).toBeUndefined();
+    expect(sim.rangeRefused(a)).toBe(r);
+    a.input = { ...emptyInput(), interact: true };
+    sim.step(DT);
+    expect(r.game).toBeNull();
+    b.carried = b.item = 'shield';
+    expect(sim.canShootPigeons(b)).toBe(false);
+    // A bow is no melee weapon: it can start one.
+    b.carried = b.item = 'bow';
+    expect(sim.rangeMarker(b)).toBe(r);
+    start(sim, b, r);
+    // A sword cannot shoot: swinging at a pigeon does nothing.
+    const pg = sim.livePigeons()[0];
+    standNear(sim, a, pg, 1.5);
+    fire(sim, a, () => aimAt(a, pg), 1);
+    expect(pg.state).not.toBe('hit');
   });
 
   it('an aimed stone hits a perched pigeon: coins for the shooter, and its neighbours fly up', () => {
@@ -104,7 +124,7 @@ describe('pigeon shoot', () => {
     start(sim, a, r);
     const pg = sim.livePigeons()[0];
     standNear(sim, a, pg, 10);
-    fire(sim, a, () => aimAt(a, pg), CATAPULT_DRAW + 1);
+    fire(sim, a, () => aimAt(a, pg), SLING_DRAW + 1);
     expect(pg.state).toBe('hit');
     expect(pg.by).toBe(a.id);
     expect(a.coins).toBe(COINS_PER_PIGEON);
@@ -112,7 +132,7 @@ describe('pigeon shoot', () => {
     expect(sim.events.some((e) => e.type === 'pigeon')).toBe(true);
   });
 
-  it('a catapult reloads quickly and takes the aimed height into account for close, high shots', () => {
+  it('a slingshot reloads quickly and takes the aimed height into account for close, high shots', () => {
     const { sim, r, a } = setup();
     start(sim, a, r);
     const targets = sim.livePigeons().slice(0, 6);
@@ -120,18 +140,19 @@ describe('pigeon shoot', () => {
     for (const pg of targets) {
       if (pg.state !== 'perched') continue;
       standNear(sim, a, pg, 4.5);
-      fire(sim, a, () => aimAt(a, pg), CATAPULT_COOLDOWN + 0.2);
+      fire(sim, a, () => aimAt(a, pg), SLING_COOLDOWN + 0.2);
       if ((pg.state as string) === 'hit') hits++;
     }
     expect(hits).toBeGreaterThanOrEqual(4);
   });
 
-  it('stones never hurt players', () => {
+  it('stones kill no players, but stun them', () => {
     const { sim, r, a, b } = setup();
     start(sim, a, r);
     b.pos = v(a.pos.x, a.pos.z + 8);
-    fire(sim, a, () => ({ ...emptyInput(), aim: heading(sub(b.pos, a.pos)), aimDist: 8 }), 2);
+    fire(sim, a, () => ({ ...emptyInput(), aim: heading(sub(b.pos, a.pos)), aimDist: 8 }), 0.9);
     expect(sim.events.some((e) => e.type === 'sling')).toBe(true);
+    expect(sim.events.some((e) => e.type === 'stun')).toBe(true);
     expect(b.ghost).toBe(false);
   });
 
@@ -161,18 +182,14 @@ describe('pigeon shoot', () => {
     expect(pg.state).toBe('perched');
   });
 
-  it('a borrowed catapult goes back when you leave the area, and when the shoot ends', () => {
+  it('the slingshot stays in hand outside the shoot, and when it ends', () => {
     const { sim, r, a, b } = setup();
     start(sim, a, r);
-    b.input = { ...emptyInput(), interact: true };
-    sim.step(DT);
-    b.input = emptyInput();
-    expect(b.item).toBe('catapult');
     b.pos = v(r.arena.center.x + r.arena.radius + 20, r.arena.center.z);
     sim.step(DT);
-    expect(b.item).toBe(b.carried); // the catapult went back: what they carry again
+    expect(b.item).toBe('slingshot');
     sim.endShoot(r, 'time');
-    expect(a.item).toBe(a.carried);
+    expect(a.item).toBe('slingshot');
     expect(sim.pigeons).toHaveLength(0);
     const res = sim.results.at(-1)!;
     expect(res.sport).toBe('pigeons');
@@ -201,7 +218,7 @@ describe('pigeon shoot', () => {
 });
 
 describe('pigeon shoot AI', () => {
-  it('bots start shoots, borrow catapults, and hit pigeons, perched and flying', () => {
+  it('bots start shoots, join them, and hit pigeons, perched and flying', () => {
     let hits = 0;
     let flyingHits = 0;
     let shoots = 0;
@@ -227,7 +244,7 @@ describe('pigeon shoot AI', () => {
       run(sim, 240, () => {
         ai.update(DT);
         human.pos = v(150, 150);
-        for (const p of sim.players) if (p.item === 'catapult') had.add(p.id);
+        for (const p of sim.players) if (ai.brainFor(p.id)?.shooting) had.add(p.id);
       });
       borrowed += had.size;
     }
