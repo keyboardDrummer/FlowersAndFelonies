@@ -1,9 +1,9 @@
 /**
- * Weapons. Nobody starts with a weapon: at a shack that a player built (see shacks.ts)
- * a living player buys one for coins. It takes the place of what they
- * carry (you carry one thing at a time) and stays until they die. Then it either
- * breaks or drops to the ground, for anyone alive to pick up. Coming back to life,
- * they have nothing again.
+ * Weapons. Everyone starts with a slingshot: its stones kill nobody, but stun for a moment.
+ * At a shack that a player built (see shacks.ts) a living player buys a real weapon for coins.
+ * It takes the place of what they carry (you carry one thing at a time) and stays until they die.
+ * Then it either breaks or drops to the ground, for anyone alive to pick up. Coming back to life,
+ * they have the slingshot again.
  */
 
 /** Everything a player can carry and fight with. */
@@ -46,6 +46,17 @@ export interface WeaponSpec {
 
 /** A plain bow's arrows; the sword's numbers are in sim.ts (it has a combo of its own). */
 export const BOW_SHOT: ShotStats = { draw: 1.0, cooldown: 1.8, speed: 26, maxRange: 45 };
+/** The slingshot everyone holds when they carry nothing else: quick to draw, its stones fly like arrows. */
+export const SLING_SHOT: ShotStats = { draw: 0.45, cooldown: 1.0, speed: BOW_SHOT.speed, maxRange: BOW_SHOT.maxRange };
+
+// ---- the slingshot's stun -----------------------------------------------------------
+/**
+ * A stone that hits a player stuns them this long: they cannot move, act or pick anything. Only a moment,
+ * but enough to keep someone in the lightning's circle, or to break off their picking.
+ */
+export const STUN_SECONDS = 0.7;
+/** After a stun, a player cannot be stunned again for this long: nobody is kept stunned. */
+export const STUN_IMMUNE = 2.0;
 
 export const WEAPONS: WeaponSpec[] = [
   { id: 'sword', name: 'Sword', cls: 'blade', price: 10, blurb: 'The quickest strike, in a three-strike combo, up close.' },
@@ -94,11 +105,16 @@ export const WEAPONS: WeaponSpec[] = [
 const BY_ID = new Map(WEAPONS.map((w) => [w.id, w]));
 export const weaponSpec = (id: string | null | undefined): WeaponSpec | undefined => (id ? BY_ID.get(id as Weapon) : undefined);
 export const isWeapon = (id: unknown): id is Weapon => typeof id === 'string' && BY_ID.has(id as Weapon);
-/** How an item in hand is used; a catapult shoots like a bow. */
+/** How an item in hand is used; the slingshot shoots like a bow. */
 export const weaponClass = (item: string | null | undefined): WeaponClass | null =>
-  item === 'catapult' ? 'bow' : (weaponSpec(item)?.cls ?? null);
-/** The bow numbers for something that shoots arrows. */
-export const shotStats = (item: string | null | undefined): ShotStats => weaponSpec(item)?.shot ?? BOW_SHOT;
+  item === 'slingshot' ? 'bow' : (weaponSpec(item)?.cls ?? null);
+/** The bow numbers for something that shoots arrows (or stones). */
+export const shotStats = (item: string | null | undefined): ShotStats => (item === 'slingshot' ? SLING_SHOT : (weaponSpec(item)?.shot ?? BOW_SHOT));
+/** Whether something in hand is a melee weapon (a blade or a shield): with one of those you cannot play a pigeon shoot. */
+export const isMelee = (item: string | null | undefined): boolean => {
+  const c = weaponClass(item);
+  return c === 'blade' || c === 'shield';
+};
 /** "a spear", "an axe". */
 export const weaponWithArticle = (id: Weapon) => {
   const n = weaponSpec(id)!.name.toLowerCase();

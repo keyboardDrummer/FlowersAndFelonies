@@ -924,7 +924,7 @@ export class Guest {
     for (const p of sim.players) {
       // Jumps rise and fall between snapshots. Ours starts here, if the host will let it:
       // it ignores a jump while it still sees us in the air.
-      if (p.id === this.myId && input?.jump && !p.ghost && !p.ride && !airborne(p) && !airborne(this.hostJump) && p.stamina >= JUMP_STAMINA) {
+      if (p.id === this.myId && input?.jump && !p.ghost && !p.ride && !sim.isStunned(p) && !airborne(p) && !airborne(this.hostJump) && p.stamina >= JUMP_STAMINA) {
         p.jumpVy = JUMP_SPEED;
         this.ownJumpAt = this.clock;
       }

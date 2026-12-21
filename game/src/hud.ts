@@ -539,11 +539,9 @@ export class Hud {
       this.status.innerHTML =
         `<b class="shoot">Pigeon shoot</b> · ${fmt(sg.timeLeft)} · ${pigeonsLeft(sim, sg)} pigeons left` +
         ` · you hit <b>${sg.hits[me.id] ?? 0}</b>` +
-        (me.item === 'catapult'
-          ? ' · <kbd>F</kbd>/click: sling · look up to aim into the trees'
-          : me.item
-            ? ''
-            : ' · borrow a catapult at the pigeon totem') +
+        (sim.canShootPigeons(me)
+          ? ` · <kbd>F</kbd>/click: ${me.item === 'slingshot' ? 'sling' : 'shoot'} · look up to aim into the trees`
+          : ` · <span class="warn">you cannot play with ${weaponWithArticle(me.carried!)}: only with the slingshot (or a bow)</span>`) +
         (sg.emptyTime > 0 ? ` · <span class="warn">nobody in the area, it stops in ${fmt(15 - sg.emptyTime)}</span>` : '');
     } else if (sim.fieldOf(me)) {
       const f = sim.fieldOf(me)!;
@@ -624,7 +622,8 @@ export class Hud {
     const nearQuestTotem = sim.totems.find(
       (t) => t.kind !== 'revive' && t.kind !== 'judge' && t.readyAt <= sim.time && dist(me.pos, t.pos) < 4,
     );
-    if (this.placing)
+    if (sim.isStunned(me)) prompt = '<span class="warn">Stunned by a stone!</span>';
+    else if (this.placing)
       prompt = this.placing.problem
         ? `<span class="warn">You cannot build here: ${this.placing.problem}</span> · <kbd>X</kbd> cancels`
         : `<kbd>F</kbd>/click: build ${shackSpec(this.placing.kind).article} here for ◉ ${shackCost(this.placing.kind)}${this.placing.kind === 'rod' ? this.rodGuards() : ''} · mouse wheel or <kbd>Z</kbd>: turn it · <kbd>X</kbd> cancels`;
@@ -647,7 +646,7 @@ export class Hud {
         ? `A survival starts here in ${Math.ceil(gathering.gatherUntil! - sim.time)} s: finish your quest first to join`
         : `<b>Survival</b> starts in ${Math.ceil(gathering.gatherUntil! - sim.time)} s · stay close to the totem to join`;
     else if (totem?.kind === 'angel')
-      prompt = `Press <kbd>E</kbd> for the angel's quest: ${ANGEL_QUEST_SECONDS / 60} minutes in which every devil you kill or disarm pays +${this.sim.pay.devil}${me.carried ? '' : '. <span class="warn">You have no weapon or shield</span>'}`;
+      prompt = `Press <kbd>E</kbd> for the angel's quest: ${ANGEL_QUEST_SECONDS / 60} minutes in which every devil you kill or disarm pays +${this.sim.pay.devil}${me.carried ? '' : '. <span class="warn">You have only the slingshot: it stuns, but kills nobody</span>'}`;
     else if (nearQuestTotem && !me.ghost && me.quest) prompt = 'Finish your quest first';
     else if (me.ghost) prompt = sim.shopAt(me) && !this.shopOpen() ? 'Press <kbd>E</kbd> to open the market' : '';
     else if (sim.grabbable(me) && !this.shopOpen()) {
@@ -663,9 +662,9 @@ export class Hud {
       prompt = this.shopOpen() ? '' : sim.shopAt(me) ? 'Press <kbd>E</kbd> to open the market' : `Press <kbd>E</kbd> to see what the ${shackName(sim.shackAt(me)!.kind)} sells`;
     else if (sim.servable(me)) prompt = `Press <kbd>E</kbd> for a ball, then <kbd>Space</kbd> to jump into it${this.paying('cooperativeSafe')}`;
     else if (sim.rangeMarker(me))
-      prompt = sim.rangeMarker(me)!.game
-        ? 'Press <kbd>E</kbd> to borrow a catapult'
-        : `Press <kbd>E</kbd> to start a pigeon shoot here: a catapult and 75 seconds to hit pigeons in the trees${this.paying('soloSafe')}`;
+      prompt = `Press <kbd>E</kbd> to start a pigeon shoot here: 75 seconds to hit pigeons in the trees with your slingshot${this.paying('soloSafe')}`;
+    else if (sim.rangeRefused(me))
+      prompt = `<span class="warn">With ${weaponWithArticle(me.carried!)} you cannot play the pigeon shoot: it takes the slingshot</span>`;
     else if (sim.heistClaimable(me))
       prompt = `Press <kbd>E</kbd> to start a <b>heist</b>: ${HEIST_LOOT} loot to grab, hide and steal, and ${this.sim.pay.loot} coins for each piece in your stash at the end${this.paying('competitiveSafe')}`;
     else if (heist && this.heistPrompt(heist)) prompt = this.heistPrompt(heist);
@@ -797,7 +796,7 @@ export class Hud {
   /** What you carry, and where to buy something else, for the status line when nothing else is going on. */
   private shackText() {
     const me = this.me;
-    const what = me.carried ? `You carry ${weaponWithArticle(me.carried)}` : 'You carry nothing';
+    const what = me.carried ? `You carry ${weaponWithArticle(me.carried)}` : 'You carry only your slingshot';
     const shop = this.nearestShack((s) => s.kind === 'melee' || s.kind === 'ranged');
     const where = shop ? `a ${shackName(shop.kind)} ${this.where(shop.pos)} sells weapons` : 'nobody has built a weapon shack yet';
     const build = me.coins >= SHACK_COST ? '; <kbd>Z</kbd> builds one of your own' : '';
@@ -1311,7 +1310,8 @@ export class Hud {
 function attackHint(sim: Sim, me: Player): string {
   if (!sim.handsFree(me)) return '<span class="warn">you cannot attack while riding: get off with <kbd>X</kbd></span>';
   const cls = weaponClass(me.item);
-  if (!cls) return '<span class="warn">no weapon: buy one at a shack, or pick up a dropped one</span>';
+  if (!cls) return '';
+  if (me.item === 'slingshot') return '<kbd>F</kbd>/click: sling a stone (it stuns, but kills nobody: buy a weapon at a shack)';
   if (cls === 'shield') return '<kbd>F</kbd>/click: raise the shield (hold to keep it up; push it into someone to take their weapon)';
   return `<kbd>F</kbd>/click: ${cls === 'bow' ? 'shoot' : 'swing'}`;
 }

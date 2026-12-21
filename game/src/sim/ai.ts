@@ -15,8 +15,8 @@ import {
   JUMP_MIN_HEIGHT,
   Ball,
   BallField,
-  CATAPULT_COOLDOWN,
-  CATAPULT_DRAW,
+  SLING_COOLDOWN,
+  SLING_DRAW,
   BLOOM_RADIUS,
   CLAIM_RANGE,
   Pigeon,
@@ -103,15 +103,20 @@ const DUEL_SIGHT = 60;
 const DUEL_TRAIL_SECONDS = 25;
 /** An angel with no devil in sight performs the devil finding ritual at most this often (seconds). */
 const DEVIL_RITUAL_EVERY = 20;
-/** How keen an armed bot is to buy a better weapon at a shack, rolled once per life (an unarmed bot always is, once it can pay). */
+/** How keen an armed bot is to buy a better weapon at a shack, rolled once per life. */
 const ARM_WISH: Record<Role, number> = { fighter: 0.6, guardian: 0.45, builder: 0.15 };
+/**
+ * How keen a bot with only the slingshot is to buy a weapon at all, rolled once per life. One that does not keeps
+ * playing pigeon shoots, which take the slingshot. (On a quest to kill, it always is.)
+ */
+const ARM_WISH_UNARMED: Record<Role, number> = { fighter: 0.9, guardian: 0.75, builder: 0.4 };
 /** What each role likes to buy. */
 const ARM_LIKES: Record<Role, Weapon[]> = {
   fighter: ['spear', 'axe', 'longbow', 'crossbow'],
   guardian: ['shield', 'shield', 'spear', 'longbow'],
   builder: ['shield', 'crossbow'],
 };
-/** It buys only with this many times the price in coins (it keeps some for clothes), unless disarmed. */
+/** It buys only with this many times the price in coins (it keeps some for clothes), unless it has only the slingshot. */
 const ARM_RESERVE = 3;
 /** It walks at most this far to a shack for a better weapon, and gives up after ARM_PATIENCE seconds. */
 const ARM_DETOUR = 60;
@@ -298,7 +303,7 @@ const SHOOT_FLYING_MAX = 18;
 const SHOOT_ERROR_PERCHED = 0.11;
 const SHOOT_ERROR_FLYING = 0.16;
 const SHOOT_ERROR_HEIGHT = 0.6;
-/** A bot takes up to this long (s) to line up its next shot once the catapult is ready again. */
+/** A bot takes up to this long (s) to line up its next shot once the slingshot is ready again. */
 const SHOOT_PAUSE = 0.8;
 
 /** A bot alone at a keep-up field with no ball gives up after this long. */
@@ -379,6 +384,8 @@ export class BotBrain {
   private shopTarget: { shop: Shack; item: string; until: number } | null = null;
   /** Whether it wants a weapon from a shack: one roll per life and per weapon carried. */
   private armRoll: { key: string; wants: boolean } | null = null;
+  /** The life (death count) in which it last carried a weapon. */
+  private armedLife = -1;
   /** A weapon on the ground it goes to pick up, and those it gave up on. */
   private dropTarget: DroppedWeapon | null = null;
   private readonly skipDrops = new Set<number>();
@@ -436,9 +443,9 @@ export class BotBrain {
   targetPigeon: number | null = null;
   private stand: { pigeon: number; at: Vec2; from: Vec2 } | null = null;
   private scoutTree: number | null = null;
-  /** This shot's aiming error (heading and height), drawn when the bot pulls back the catapult. */
+  /** This shot's aiming error (heading and height), drawn when the bot pulls back the slingshot. */
   private aimError = { yaw: 0, y: 0 };
-  /** When it has lined up its next catapult shot. */
+  /** When it has lined up its next slingshot shot. */
   private nextShotAt = 0;
   /** Pigeons it gave up on for now (no clear shot), until the given time. */
   private skip = new Map<number, number>();
@@ -609,7 +616,7 @@ export class BotBrain {
   private maybeBuild() {
     const sim = this.sim;
     const p = this.player;
-    if (sim.time < this.nextBuildAt || p.coins < SHACK_COST * BUILD_RESERVE || p.duel || (p.quest && p.quest.kind !== 'angel') || p.ghost || p.item === 'catapult') return;
+    if (sim.time < this.nextBuildAt || p.coins < SHACK_COST * BUILD_RESERVE || p.duel || (p.quest && p.quest.kind !== 'angel') || p.ghost || this.shooting) return;
     const scarce = SHACKS.filter(({ id }) => sim.world.zone.botShacks.includes(id)).map(({ id }) => ({
       id,
       // How much of what the crowd needs is there already.
@@ -648,7 +655,11 @@ export class BotBrain {
     if (this.gang && (!q || q === 'devil')) return 'gang';
     if (q === 'devil' || q === 'duel' || q === 'revenge') return 'devil';
     if (q === 'angel') return 'angel';
-    if (p.item === 'catapult') return 'shoot';
+    if (this.shooting) {
+      const g = this.goal as { spot: ShootSpot; gameId: number | null };
+      g.gameId ??= g.spot.game!.id;
+      return 'shoot';
+    }
     // A mushroom in sight: drop what it is doing and race for it, unless it is in a heist or keeping a ball up.
     if (!this.only && !this.inHeist() && !(this.goal?.kind === 'ball' && dist(p.pos, this.goal.field.arena.center) < this.goal.field.arena.radius) && this.seenMushroom()) return 'mushroom';
     // (A heist is played to its end: what is in the stash only pays then.)
@@ -674,13 +685,24 @@ export class BotBrain {
     return 'hunt';
   }
 
+  /**
+   * Whether it is playing a pigeon shoot: it went for one, is in its area now, and holds the slingshot.
+   * (Bots play only with the slingshot: an arrow could kill someone. With a melee weapon nobody can play.)
+   */
+  get shooting(): boolean {
+    const p = this.player;
+    const g = this.goal;
+    return !p.ghost && p.item === 'slingshot' && g?.kind === 'shoot' && !!g.spot.game && this.sim.rangeOf(p) === g.spot;
+  }
+
   private goalValid(): boolean {
     const g = this.goal;
     if (!g) return false;
     if (g.kind === 'totem') return !busy(this.player) && this.totemPos(g.totem) !== undefined;
     if (g.kind === 'ball') return this.lonely < LONELY_SECONDS;
     if (g.kind === 'shoot') {
-      if (!this.sim.ranges.includes(g.spot)) return false;
+      // Bought or picked up a weapon on the way: it plays only with the slingshot.
+      if (!this.sim.ranges.includes(g.spot) || this.player.carried !== null) return false;
       const shoot = g.spot.game;
       if (g.gameId === null) {
         if (shoot) g.gameId = shoot.id;
@@ -742,10 +764,10 @@ export class BotBrain {
       }
     }
     if (best?.kind === 'ball' && cur !== best) this.lonely = 0;
-    if (withShoots && !busy(p)) {
+    if (withShoots && !busy(p) && p.carried === null) {
       for (const r of sim.ranges) {
         const a = r.arena;
-        // A catapult is borrowed at the marker, so that is where the bot heads.
+        // A free spot is started at its totem, so that is where the bot heads.
         let cost = (dist(p.pos, a.center) + 5) / pref.shoot;
         if (r.game) {
           if (this.pigeonsLeft(r.game) <= 3) cost *= 2; // nearly over
@@ -843,7 +865,7 @@ export class BotBrain {
   private wantSeek(): SeekKind | null {
     const sim = this.sim;
     const p = this.player;
-    if (busy(p) || p.item === 'catapult' || p.seek || this.known.size > 0 || this.inHeist() || !this.armedFor('angel')) return null;
+    if (busy(p) || this.shooting || p.seek || this.known.size > 0 || this.inHeist() || !this.armedFor('angel')) return null;
     const role = this.personality.role;
     if (!sim.hasTotem('devil', 'angel', 'survival')) return null;
     let want: SeekKind =
@@ -1075,14 +1097,14 @@ export class BotBrain {
     return n;
   }
 
-  /** Walk to a shoot spot's totem: start the shoot there, or borrow a catapult for one that runs. */
+  /** Walk to a shoot spot: into the area of one that runs (the slingshot is all it takes), or to the totem of a free one to start it. */
   private goToRange(input: PlayerInput) {
     const p = this.player;
     const r = (this.goal as { spot: ShootSpot }).spot;
     const d = dist(p.pos, r.arena.center);
     // Walk, not sprint, the last stretch through a running shoot: sprinting scares the pigeons.
     const sprint = p.stamina > 2 && (r.game ? d > r.arena.radius + 12 : d > 30);
-    if (d > CLAIM_RANGE - 0.6) this.moveTo(input, r.arena.center, sprint);
+    if (r.game || d > CLAIM_RANGE - 0.6) this.moveTo(input, r.arena.center, sprint);
     else input.interact = true;
   }
 
@@ -1091,7 +1113,7 @@ export class BotBrain {
     const p = this.player;
     const r = sim.rangeOf(p) ?? sim.ranges.find((x) => x.game && dist(p.pos, x.arena.center) < x.arena.radius + 8);
     const g = r?.game;
-    if (!r || !g) return; // the catapult goes back in a moment
+    if (!r || !g) return; // the shoot is over: it chooses again in a moment
     let target = this.targetPigeon !== null ? sim.pigeon(this.targetPigeon) : undefined;
     const usable = (pg: Pigeon | undefined) =>
       !!pg && (pg.state === 'perched' || (pg.state === 'flying' && !pg.leaving)) && sim.canSeePigeon(p, pg);
@@ -1135,7 +1157,7 @@ export class BotBrain {
       return;
     }
     // Aim where the pigeon will be when the stone gets there.
-    const release = p.action ? p.action.end : sim.time + CATAPULT_DRAW;
+    const release = p.action ? p.action.end : sim.time + SLING_DRAW;
     let at = pigeonAt(target, release);
     for (let k = 0; k < 2; k++) at = pigeonAt(target, release + dist(p.pos, at.pos) / ARROW_SPEED);
     const fire = !p.action && sim.time >= Math.max(p.readyAt, this.nextShotAt);
@@ -1143,7 +1165,7 @@ export class BotBrain {
       // A fresh aiming error for each shot (a perched bird is the easier mark), and a moment to line up the one after.
       const spread = flying ? SHOOT_ERROR_FLYING : SHOOT_ERROR_PERCHED;
       this.aimError = { yaw: this.rng.range(-spread, spread), y: this.rng.range(-SHOOT_ERROR_HEIGHT, SHOOT_ERROR_HEIGHT) };
-      this.nextShotAt = sim.time + CATAPULT_COOLDOWN + this.rng.range(0, SHOOT_PAUSE);
+      this.nextShotAt = sim.time + SLING_COOLDOWN + this.rng.range(0, SHOOT_PAUSE);
     }
     const aim = heading(sub(at.pos, p.pos)) + this.aimError.yaw;
     input.face = aim;
@@ -1171,7 +1193,7 @@ export class BotBrain {
       if (pg.state === 'flying') score += d > SHOOT_FLYING_MAX ? 99 : 6;
       if (pg.id === this.targetPigeon) score -= 3;
       for (const o of sim.players) {
-        if (o !== p && o.item === 'catapult' && dist(o.pos, pg.pos) < d - 2) score += 4; // someone closer is on it
+        if (o !== p && o.item === 'slingshot' && sim.rangeOf(o) && dist(o.pos, pg.pos) < d - 2) score += 4; // someone closer is on it
       }
       if (score < bestScore) {
         bestScore = score;
@@ -1354,18 +1376,21 @@ export class BotBrain {
     const sim = this.sim;
     const p = this.player;
     this.dropTarget = null;
-    if (p.ghost || p.item === 'catapult' || p.duel) {
+    if (p.ghost || this.shooting || p.duel) {
       this.armTarget = null;
       return false;
     }
     // Shopping can wait until the heist is over: leaving would drop its loot.
     if (this.only || (!p.quest && this.inHeist())) return false;
-    // Unarmed (everyone starts so), or on a quest to kill with only a shield, which cannot: it needs a weapon.
+    // On a quest with only the slingshot, or on a quest to kill with only a shield, which cannot: it needs a weapon.
     // (An angel's shield will do: disarming a devil pays as much as killing one.)
     const killing = p.quest?.kind === 'devil' || p.quest?.kind === 'revenge';
-    const disarmed = p.carried === null || (p.carried === 'shield' && killing);
-    // A weapon lying close by is free: better than any shack.
-    if (disarmed && (this.dropTarget = this.nearbyDrop(killing))) return true;
+    const unarmed = p.carried === null;
+    if (!unarmed) this.armedLife = p.stats.deaths;
+    // Lost its weapon to a shield (it had one this life), or on a quest, with only the slingshot: it re-arms.
+    const disarmed = (unarmed && (!!p.quest || this.armedLife === p.stats.deaths)) || (p.carried === 'shield' && killing);
+    // A weapon lying close by is free: better than any shack (unless it is off to a pigeon shoot, which takes the slingshot).
+    if ((disarmed || (unarmed && this.goal?.kind !== 'shoot')) && (this.dropTarget = this.nearbyDrop(killing))) return true;
     const t = this.armTarget;
     if (t) {
       if (p.carried === t.item || sim.time > t.until || !sim.shacks.includes(t.shack) || p.coins < weaponSpec(t.item)!.price) {
@@ -1379,11 +1404,14 @@ export class BotBrain {
     // On its way to join a survival gathering: join first (the group needs it there in time), buy later.
     if (!busy(p) && this.goal?.kind === 'totem' && this.goal.totem.kind === 'survival') return false;
     const key = this.armKey();
-    if (this.armRoll?.key !== key) this.armRoll = { key, wants: disarmed || this.rng.next() < ARM_WISH[this.personality.role] };
+    const role = this.personality.role;
+    if (this.armRoll?.key !== key) this.armRoll = { key, wants: disarmed || this.rng.next() < (unarmed ? ARM_WISH_UNARMED : ARM_WISH)[role] };
     if (!this.armRoll.wants && !disarmed) return false;
+    // With only the slingshot, and keen on a weapon: it goes as soon as it can pay, a bit further than for a better one.
+    const keen = disarmed || unarmed;
     // Armed, it detours only a little for a better weapon. Unarmed with nothing to kill for, it goes a bit
     // further, and otherwise keeps playing until a shack is nearer. With a quest to kill for, it goes however far.
-    const reach = !disarmed ? ARM_DETOUR : killing ? Infinity : ARM_DETOUR * 2;
+    const reach = !keen ? ARM_DETOUR : killing ? Infinity : ARM_DETOUR * 2;
     // The nearest shack of each kind within reach: what those sell is what it can choose from.
     const near = new Map<ShackKind, Shack>();
     for (const s of sim.shacks) {
@@ -1393,13 +1421,13 @@ export class BotBrain {
     }
     if (!near.has('melee') && !near.has('ranged')) return false;
     const useful = (w: Weapon) => w !== p.carried && !(killing && w === 'shield') && near.has(shackFor(w));
-    const likes = ARM_LIKES[this.personality.role].filter((w) => useful(w) && weaponSpec(w)!.price * (disarmed ? 1 : ARM_RESERVE) <= p.coins);
-    // Disarmed and none it likes within reach: the cheapest it can pay for.
-    const cheapest = disarmed ? WEAPONS.filter((w) => useful(w.id) && w.price <= p.coins).sort((a, b) => a.price - b.price)[0]?.id : undefined;
+    const likes = ARM_LIKES[role].filter((w) => useful(w) && weaponSpec(w)!.price * (keen ? 1 : ARM_RESERVE) <= p.coins);
+    // With only the slingshot and none it likes within reach: the cheapest it can pay for.
+    const cheapest = keen ? WEAPONS.filter((w) => useful(w.id) && w.price <= p.coins).sort((a, b) => a.price - b.price)[0]?.id : undefined;
     const item = likes.length ? this.rng.pick(likes) : cheapest;
     if (!item) {
       // Unarmed, it keeps checking: it goes as soon as it has the coins. Otherwise not again this life.
-      if (!disarmed) this.armRoll.wants = false;
+      if (!keen) this.armRoll.wants = false;
       return false;
     }
     const shack = near.get(shackFor(item))!;
@@ -1513,7 +1541,7 @@ export class BotBrain {
   /** A bot that sees a survival being gathered may go and join it. */
   private maybeJoinSurvival() {
     const p = this.player;
-    if (p.ghost || busy(p) || p.ritual || this.gang || p.item === 'catapult') return;
+    if (p.ghost || busy(p) || p.ritual || this.gang || this.shooting) return;
     if (this.goal?.kind === 'totem' && this.goal.totem.gatherUntil !== undefined) return;
     for (const t of this.sim.totems) {
       // The call is heard some way off, and the gathering is seen from further than a totem.
@@ -1766,7 +1794,7 @@ export class BotBrain {
   private shackToWreck(): Shack | undefined {
     const p = this.player;
     const cls = weaponClass(p.item);
-    if (cls !== 'blade' && !(cls === 'bow' && p.item !== 'catapult')) return undefined;
+    if (cls !== 'blade' && !(cls === 'bow' && p.item !== 'slingshot')) return undefined;
     let best: Shack | undefined;
     for (const s of this.sim.shacks) {
       const d = dist(p.pos, s.pos);
@@ -1820,8 +1848,9 @@ export class BotBrain {
   }
 
   /**
-   * Fight a player in sight: with a blade up close, with a bow from a distance, or with a
-   * shield held up and pushed into them to take their weapon. Unarmed, or with nothing to gain by a kill, it backs off.
+   * Fight a player in sight: with a blade up close, with a bow from a distance, with the slingshot to stun them
+   * (for someone else to kill), or with a shield held up and pushed into them to take their weapon. With nothing
+   * to gain by a kill, it backs off.
    */
   private engage(input: PlayerInput, q: Player) {
     const sim = this.sim;
@@ -1836,12 +1865,12 @@ export class BotBrain {
     }
     if (cls === 'shield') {
       // Shield against shield, or a gang's shield against an unarmed survivor: neither can do anything, so gather flowers rather than stand there.
-      if (q.item === 'shield' || (!q.item && this.mode === 'gang')) {
+      if (q.item === 'shield' || (q.item === 'slingshot' && this.mode === 'gang')) {
         this.gather(input);
         return;
       }
       // Nothing left to take: keep watch from close by.
-      if (!q.item || q.item === 'catapult') {
+      if (!q.item || q.item === 'slingshot') {
         if (d > 3) this.moveTo(input, q.pos, false);
         return;
       }
@@ -1896,7 +1925,9 @@ export class BotBrain {
       input.move = scale(v(Math.cos(toQ), -Math.sin(toQ)), this.strafe);
     }
     if (p.action) input.aim = mateInTheWay ? aim + 0.7 * this.strafe : aim;
-    if (clear && d < shot.maxRange * 0.7 && sim.time >= p.readyAt && !p.action && sim.time >= q.safeUntil && !mateInTheWay) {
+    // A stone only stuns, and not someone stunned a moment ago: no point slinging it then.
+    const worth = p.item !== 'slingshot' || sim.canBeStunned(q);
+    if (clear && worth && d < shot.maxRange * 0.7 && sim.time >= p.readyAt && !p.action && sim.time >= q.safeUntil && !mateInTheWay) {
       input.use = true;
       input.aim = aim;
     }
@@ -2418,20 +2449,20 @@ export class BotBrain {
       else input.face = heading(sub(mark.pos, p.pos));
       return;
     }
-    // Nothing to go on: look in the bushes.
-    if (!mind.look || dist(p.pos, mind.look) < 2) mind.look = this.pickHideout(spot);
+    // Nothing to go on: look in the bushes (another one than the bush it stands at).
+    if (!mind.look || dist(p.pos, mind.look) < 2) mind.look = this.pickHideout(spot, 4);
     this.moveTo(input, mind.look, false);
   }
 
-  /** A bush in the heist area, away from the hoard and preferably not where others stand. */
-  private pickHideout(spot: HeistSpot): Vec2 {
+  /** A bush in the heist area, away from the hoard and preferably not where others stand; at least `away` meters from the bot. */
+  private pickHideout(spot: HeistSpot, away = 0): Vec2 {
     const sim = this.sim;
     const p = this.player;
     const { center, radius } = spot.arena;
     let best: Vec2 | null = null;
     let bestScore = Infinity;
     for (const b of sim.world.bushesNear(center, radius - 1.5)) {
-      if (dist(b.pos, center) < HIDE_MIN_DIST + 1.5 || this.nav.isBlocked(b.pos)) continue;
+      if (dist(b.pos, center) < HIDE_MIN_DIST + 1.5 || this.nav.isBlocked(b.pos) || dist(b.pos, p.pos) < away) continue;
       const near = sim.players.filter((q) => q !== p && !q.ghost && dist(q.pos, b.pos) < 8).length;
       const score = dist(p.pos, b.pos) + 6 * near + this.rng.range(0, 22);
       if (score < bestScore) {
@@ -2585,9 +2616,6 @@ export class AIDirector {
       if (b.player.ghost) {
         if (b.reviveTarget !== null) goalOf.set(b.player.id, `r${b.reviveTarget}`);
 
-      } else if (b.player.item === 'catapult') {
-        const r = sim.rangeOf(b.player);
-        if (r) goalOf.set(b.player.id, `s${r.arena.id}`);
       } else if (g) goalOf.set(b.player.id, goalKey(g));
     }
     for (const p of sim.players) {
@@ -2662,7 +2690,7 @@ export class AIDirector {
   /** Whether a bot is free to be in a gang: alive, and with no quest but a devil's. */
   private canGang(b: BotBrain): boolean {
     const p = b.player;
-    return !p.ghost && p.item !== 'catapult' && !p.ritual && !p.duel && (!p.quest || p.quest.kind === 'devil');
+    return !p.ghost && !b.shooting && !p.ritual && !p.duel && (!p.quest || p.quest.kind === 'devil');
   }
 
   /**

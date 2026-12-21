@@ -15,7 +15,7 @@ import {
   DUEL_RITUAL_SECONDS,
   DUEL_SECONDS,
   DUEL_STAKE,
-  CATAPULT_LEASH,
+  SLING_LEASH,
   COINS_PER_KILL,
   Player,
   Sim,
@@ -161,7 +161,7 @@ describe('duels', () => {
     expect(a.coins).toBe(500 + DUEL_STAKE);
     expect(b.coins).toBe(500 - DUEL_STAKE);
     expect(a.duel).toBeNull();
-    expect(a.item).toBe(a.carried); // back to what they carried before
+    expect(a.item).toBe('slingshot'); // back to what they had before
   });
 
   it('a kill by someone else ends the duel and nobody pays', () => {
@@ -173,12 +173,12 @@ describe('duels', () => {
     cutDown(sim, c, b);
     expect(b.ghost).toBe(true);
     expect(a.duel).toBeNull();
-    expect(a.item).toBe(a.carried);
+    expect(a.item).toBe('slingshot');
     expect(a.coins).toBe(0);
     expect(b.coins).toBe(0);
   });
 
-  it('you duel with the weapon you carry, and still hold it afterwards; empty-handed, you are lent a sword', () => {
+  it('you duel with the weapon you carry, and still hold it afterwards; with only the slingshot, you are lent a sword', () => {
     const { sim, a, b } = setup();
     a.carried = a.item = 'longbow';
     callDuel(sim, a);
@@ -189,16 +189,7 @@ describe('duels', () => {
     expect(b.carried).toBeNull();
     wait(sim, DUEL_SECONDS + 1);
     expect(a.item).toBe('longbow');
-    expect(b.item).toBeNull();
-  });
-
-  it('a catapult held outside any pigeon shoot goes back to your weapon once the duel starts', () => {
-    const { sim, a, b } = setup();
-    a.carried = 'spear';
-    a.item = 'catapult';
-    callDuel(sim, a);
-    callDuel(sim, b);
-    expect(a.item).toBe('spear');
+    expect(b.item).toBe('slingshot');
   });
 
   it('a weapon bought during a duel is the one you fight with', () => {
@@ -317,35 +308,35 @@ describe('a duel runs in the background', () => {
     expect(a.quest?.kind).toBe('angel');
   });
 
-  it('you can borrow a catapult during a duel; the sword comes back with the duel still on', () => {
+  it('during a duel you can play a pigeon shoot: the lent sword turns into the slingshot there, and back outside', () => {
     const { sim, a, b } = setup();
     callDuel(sim, a);
     callDuel(sim, b);
+    expect(a.item).toBe('sword');
     const r = sim.ranges[0];
     a.pos = add(r.arena.center, v(1, 0));
     press(sim, a, { interact: true });
     expect(r.game).not.toBeNull();
-    expect(a.item).toBe('catapult');
+    expect(a.item).toBe('slingshot');
     expect(sim.duelFoe(a)).toBe(b);
-    a.pos = add(r.arena.center, v(r.arena.radius + CATAPULT_LEASH + 5, 0));
+    a.pos = add(r.arena.center, v(r.arena.radius + SLING_LEASH + 5, 0));
     wait(sim, 0.1);
     expect(a.item).toBe('sword');
   });
 
-  it('a duel that starts or ends during a pigeon shoot leaves the catapult in hand', () => {
+  it('a duel that starts or ends during a pigeon shoot leaves the slingshot in hand', () => {
     const { sim, a, b } = setup();
     const r = sim.ranges[0];
     a.pos = add(r.arena.center, v(1, 0));
     press(sim, a, { interact: true });
-    expect(a.item).toBe('catapult');
+    expect(r.game).not.toBeNull();
     callDuel(sim, a);
     callDuel(sim, b);
     expect(sim.duelFoe(a)).toBe(b);
-    expect(a.item).toBe('catapult');
+    expect(a.item).toBe('slingshot');
     wait(sim, DUEL_SECONDS + 1);
     expect(a.duel).toBeNull();
-    // The shoot is long over by now, so the catapult went back to what Ann carries.
-    expect(a.item).toBe(a.carried);
+    expect(a.item).toBe('slingshot');
   });
 });
 

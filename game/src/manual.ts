@@ -5,7 +5,7 @@
 import { BIKE_OFF_SECONDS, BIKE_ON_SECONDS, BIKE_PRICE, BIKE_SECONDS, BIKE_TOP } from './sim/bike';
 import { QUIET_COST, QUIET_REGEN, RUNNER_REGEN, SKATE_RAMP, SKATE_START, SKATE_TOP, WINDED_SPEED, bootSpec } from './sim/boots';
 import { PRICE_BASE, PRICE_OWNED_GROWTH, PRICE_TIER_GROWTH } from './sim/cosmetics';
-import { BASH_DELAY, BLOCK_COOLDOWN, BLOCK_TIME, DROPPED_SECONDS, SHIELD_SPEED, WEAPONS, WEAPON_SURVIVAL } from './sim/weapons';
+import { BASH_DELAY, BLOCK_COOLDOWN, BLOCK_TIME, DROPPED_SECONDS, SHIELD_SPEED, STUN_IMMUNE, STUN_SECONDS, WEAPONS, WEAPON_SURVIVAL } from './sim/weapons';
 import { COINS_PER_SHACK, ROD_COST, ROD_GAP, ROD_REACH, SHACKS, SHACK_COST, SHACK_GAP, SHACK_HP, SHACK_SHARE, shackFor } from './sim/shacks';
 import {
   ABANDON_SECONDS,
@@ -13,7 +13,7 @@ import {
   BALL_PASS_DIST,
   BALL_RESERVE,
   BOW_DRAW,
-  CATAPULT_DRAW,
+  SLING_DRAW,
   FLOWER_GUIDE_SECONDS,
   FLOWER_RITUAL_SECONDS,
   COMPASS_RITUAL_SECONDS,
@@ -280,7 +280,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <tr><td><kbd>Shift</kbd></td><td>Sprint. Uses stamina.</td></tr>
         <tr><td><kbd>C</kbd></td><td>Sneak: move slower and stay hidden. Press again, or sprint, to stop.</td></tr>
         <tr><td><kbd>Space</kbd></td><td>Jump, about ${r1(JUMP_HEIGHT)} m high. Costs a little stamina. The only way to touch a keep-up ball.</td></tr>
-        <tr><td><kbd>E</kbd> (hold)</td><td>Interact: start a game at its totem or post, pick a flower, take, hide or rob loot in a heist, borrow a catapult, get a keep-up ball, pick a pocket while sneaking,
+        <tr><td><kbd>E</kbd> (hold)</td><td>Interact: start a game at its totem or post, pick a flower, take, hide or rob loot in a heist, get a keep-up ball, pick a pocket while sneaking,
         take a totem's quest, come back to life at a revival totem (or for revenge at a judge totem), or open a shack (a market also as a ghost).</td></tr>
         <tr><td><kbd>X</kbd></td><td>Get on the bike next to you (or on its back, if someone drives it), or off the one you are on.</td></tr>
         <tr><td><kbd>F</kbd> or left click</td><td>Use what you hold, toward where you look: swing a blade, shoot a bow, raise the shield (hold to keep it up), or sling a stone.
@@ -392,17 +392,17 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
       <h4>${dot('shoot')}Pigeon shoot</h4>
       <ol>
         <li>Find a shoot spot (a large wooded area) and hold <kbd>E</kbd> at the <b>pigeon totem</b> (a big pigeon on a perch)
-        to start a <b>${SHOOT_DURATION} s</b> shoot. If one is already running, <kbd>E</kbd> there lends you a catapult.</li>
+        to start a <b>${SHOOT_DURATION} s</b> shoot. If one is already running, just walk in: you play it with the <b>slingshot</b> everyone has.</li>
         <li>${PIGEONS_PER_SHOOT} pigeons sit on top of the tree crowns. Look up (mouse up, or <kbd>R</kbd>) and shoot with <kbd>F</kbd> or
         click. The crosshair shows where your shot goes, and a shot aimed close to a pigeon goes to its height.
         After a shot a ring fills around it while you reload (a crossbow shows no bolt until then).</li>
-        <li>The catapult draws in ${r2(CATAPULT_DRAW)} s. Its stones fly in an arc and never hurt players.</li>
+        <li>The slingshot draws in ${r2(SLING_DRAW)} s. Its stones fly in an arc; they kill nobody, but a player they hit is stunned for a moment.</li>
       </ol>
       <ul>
         <li>Pigeons fly up when someone sprints within ${STARTLE_SPRINT} m, walks within ${STARTLE_WALK} m, a shot passes close, or a
         neighbour is hit. Usually they land in another tree, but ${pct(PIGEON_FLEE_CHANCE)} leave for good. Creep, do not sprint.</li>
         <li>A pigeon in flight is the hard shot, and pays double.</li>
-        <li>The catapult goes back when you walk out of the area or the shoot ends. A devil's bow can hit pigeons too.</li>
+        <li>With a <b>melee weapon</b> (a blade or the shield) you cannot play: it takes the slingshot's place, so you cannot start a shoot, and have nothing to shoot with. A bow can hit pigeons too.</li>
         <li>A shoot ends when time runs out or no pigeons are left, and stops when the area has been empty for ${ABANDON_SECONDS} s.</li>
       </ul>
       <h4>${dot('heist')}Heist</h4>
@@ -485,7 +485,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>After the ritual you look for a duel. As soon as someone else does too, wherever they are, you are matched for a duel of
         ${DUEL_SECONDS / 60} minutes, each with the weapon you carry; with none, you are lent a <b>sword</b> until it is over. You can do other things while you wait.</li>
         <li>A duel runs in the background. Call for one during a quest, and during a duel take a devil's or angel's quest, join a
-        survival, hunt flowers or borrow a catapult at a pigeon shoot: your weapon (or the lent sword) comes back when the catapult goes back.</li>
+        survival, hunt flowers or play a pigeon shoot. At a running shoot the lent sword turns back into your slingshot, and you get the sword back when you leave it.</li>
         <li><b>Friends only</b> (<kbd>B</kbd>, then <kbd>2</kbd>): you are only matched with one of your friends who looks for a duel too.</li>
         <li>Whoever kills the other takes <b>${DUEL_STAKE} coins</b> from them: the winner gains what the loser loses.</li>
         <li>At the start you get a glimpse of where your opponent is. After that, the <b>compass ritual</b> (<kbd>B</kbd>, then <kbd>1</kbd>, ${SENSE_COST.compass}):
@@ -511,7 +511,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
       <h4>${dot('revive')}Ghosts and revival</h4>
       <ul>
         <li>Anyone hit by a blade or an arrow becomes a <b>ghost</b> where they fell, and loses their quest. You keep
-        your coins, but lose your weapon (it may drop for others to take, see <i>Shacks</i>): you come back empty-handed.</li>
+        your coins, but lose your weapon (it may drop for others to take, see <i>Shacks</i>): you come back with only the slingshot.</li>
         <li>Ghosts float fast and drift through the living, but cannot pick, play, fight or take quests.</li>
         <li>Find a cyan revival totem (<kbd>Q</kbd> senses the way) and hold <kbd>E</kbd> to come back. Only ghosts see them. Each one moves elsewhere after use.</li>
         <li>Or, if someone killed you, take revenge at a judge totem, which only ghosts see (see <i>Revenge</i>).</li>
@@ -610,7 +610,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
       <h4>Buying</h4>
       <ul>
         <li>You carry <b>one thing at a time</b>: what you buy takes the place of what you carry.</li>
-        <li>It is yours <b>until you die</b>. Coming back to life, you have nothing until you buy again or pick one up.</li>
+        <li>It is yours <b>until you die</b>. Coming back to life, you have only the slingshot until you buy again or pick one up.</li>
         <li>When someone dies, their weapon has a ${pct(WEAPON_SURVIVAL)} chance to <b>drop to the ground</b>; otherwise it breaks. Anyone alive
         can pick it up with <kbd>E</kbd>, leaving what they carried in its place. It is gone after ${DROPPED_SECONDS} s.</li>
         <li><b>Boots</b> are worn next to your weapon (see <i>Running</i>). Bought boots are also lost when you die.</li>
@@ -618,6 +618,15 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
       ${SHACKS.filter((k) => k.id === 'melee' || k.id === 'ranged')
         .map((k) => `<h4>${k.name}</h4><table>${WEAPONS.filter((w) => shackFor(w.id) === k.id).map((w) => `<tr><td><b>${w.name}</b> · ◉ ${w.price}</td><td>${w.blurb}</td></tr>`).join('')}</table>`)
         .join('')}
+      <h4>The slingshot</h4>
+      <ul>
+        <li>Everyone has one: you hold it whenever you carry nothing else. A weapon you buy or pick up takes its place, until you die.</li>
+        <li>Its stones <b>kill nobody</b>, but a stone that hits someone <b>stuns</b> them for ${r1(STUN_SECONDS)} s: they cannot move, attack or pick anything.
+        What they were doing breaks off: picking a flower, a ritual, a draw, a raised shield, sneaking.</li>
+        <li>That is short, but enough to keep someone under a falling bolt of lightning, or in reach of a friend's blade.</li>
+        <li>After a stun, a player cannot be stunned again for ${r1(STUN_IMMUNE)} s. A raised shield stops stones from the front.</li>
+        <li>A shield cannot knock a slingshot away. Stones do no harm to shacks.</li>
+      </ul>
       <h4>The bike</h4>
       <ul>
         <li>Cobblers sell a <b>bike</b> for ◉ ${BIKE_PRICE}. It stands next to you, and <kbd>X</kbd> gets on (${r1(BIKE_ON_SECONDS)} s) and off (${r1(BIKE_OFF_SECONDS)} s).</li>
@@ -636,7 +645,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         from there are stopped.</li>
         <li>Behind a raised shield you move at ${pct(SHIELD_SPEED)} of your speed. After lowering it, it takes ${r1(BLOCK_COOLDOWN - BLOCK_TIME)} s
         before you can raise it again.</li>
-        <li>Raise it into someone, or walk into them with it up, and once it has been up for ${r1(BASH_DELAY)} s you knock their weapon out of their hands. They carry nothing until
+        <li>Raise it into someone, or walk into them with it up, and once it has been up for ${r1(BASH_DELAY)} s you knock their weapon out of their hands. They have only the slingshot until
         they buy another at a shack or pick one up. A shield cannot knock away another shield.</li>
         <li>A shield cannot kill. In a duel, losing your weapon to a shield ends the duel with no winner.</li>
       </ul>`,

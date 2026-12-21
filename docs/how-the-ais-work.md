@@ -25,7 +25,7 @@ A bot checks these in order and does the first that applies (about 5 times a sec
 2. **Holding a sword or bow?** Devil: chases the best victim, or searches where it lost them.
 3. **Holding a shield?** Angel: walks into the nearest armed player behind its shield.
 4. **Sees a devil within 22 m?** Hider: rolls its caution once, then may sneak into a bush.
-5. **Holding a catapult?** Pigeon shooter: picks a pigeon, finds a clear shot, aims ahead of it.
+5. **In a pigeon shoot it went for, with only the slingshot?** Pigeon shooter: picks a pigeon, finds a clear shot, aims ahead of it.
 6. **Otherwise: choose the cheapest goal** of flower hunt, pigeon shoot, keep-up field, or devil or angel totem.
    - cost = (distance + 5 m) ÷ how much its role likes it
    - × more for every player already there or on the way (not for flowers: a picked one is replaced at once)
@@ -81,9 +81,9 @@ Bots do not know where the blooms are either. A bot remembers for 40 s where it 
 
 ### Pigeon shoot
 
-The bot walks to the pigeon totem to start a shoot or borrow a catapult. It walks the last stretch, because sprinting near a shoot flushes the pigeons.
+Only a bot with nothing but its slingshot goes for a pigeon shoot. It walks into a running shoot, or to the pigeon totem of a free spot to start one. It walks the last stretch, because sprinting near a shoot flushes the pigeons.
 
-- **Choosing a pigeon.** It prefers a visible pigeon about 10 m away and sitting still. A bird in flight is a worse choice, and one more than 18 m off is almost never chosen. A pigeon someone with a catapult is closer to counts 4 m worse.
+- **Choosing a pigeon.** It prefers a visible pigeon about 10 m away and sitting still. A bird in flight is a worse choice, and one more than 18 m off is almost never chosen. A pigeon someone with a slingshot in the shoot is closer to counts 4 m worse.
 - **Finding a place to shoot from.** For a perched pigeon it tests 24 spots on rings 9 m and 12 m around the tree, and walks to the nearest one with open ground and no trunk in the way. If there is none, it ignores that pigeon for 8 seconds.
 - **Aiming.** It aims where the pigeon will be when the stone arrives, plus a fresh random error each shot. The error is smaller for a sitting bird than a flying one. After each shot it takes up to 0.8 s extra to line up the next one, so a quick human can outshoot it.
 - **No pigeon in sight.** It walks among the shoot's trees, stopping 8 m short of each so it does not flush what sits there.

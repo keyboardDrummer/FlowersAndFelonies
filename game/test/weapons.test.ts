@@ -82,13 +82,13 @@ function totemBy(sim: Sim, p: Player, kind: Totem['kind']): Totem {
 }
 
 describe('shacks that sell weapons', () => {
-  it('are the only way to a weapon: nobody starts with one', () => {
+  it('are the only way to a weapon: everyone starts with only the slingshot', () => {
     const sim = new Sim(world, 5);
     const p = sim.addPlayer({ name: 'Ann', color: 0, skills: build, isHuman: true });
     const bot = sim.addPlayer({ name: 'Bot', color: 0, skills: build });
     for (const q of [p, bot]) {
       expect(q.carried).toBeNull();
-      expect(q.item).toBeNull();
+      expect(q.item).toBe('slingshot');
     }
     atShack(sim, p, 'sword', weaponSpec('sword')!.price);
     press(sim, p, { arm: 'sword' });
@@ -129,7 +129,7 @@ describe('shacks that sell weapons', () => {
     totemBy(sim, a, 'revive');
     press(sim, a, { interact: true });
     expect(a.ghost).toBe(false);
-    expect(a.item).toBeNull();
+    expect(a.item).toBe('slingshot');
     expect(a.carried).toBeNull();
   });
 
@@ -197,7 +197,7 @@ describe('the shield', () => {
     for (let t = 0; t < SWORD_WINDUP + 0.1; t += DT) press(sim, b, { hold: true, aim: Math.PI });
     expect(b.ghost).toBe(false);
     // (The sword's lunge took Ann into the shield's push: it knocked her sword away.)
-    expect(a.item).toBeNull();
+    expect(a.item).toBe('slingshot');
     // Turned away, the shield does not help.
     wait(sim, 1.5);
     a.carried = a.item = 'sword';
@@ -246,7 +246,7 @@ describe('the shield', () => {
     // Not at once: it has to be up for a moment first.
     expect(b.item).toBe('bow');
     for (let t = 0; t < BASH_DELAY + 0.05; t += DT) press(sim, a, { hold: true, aim: 0 });
-    expect(b.item).toBeNull();
+    expect(b.item).toBe('slingshot');
     expect(b.carried).toBeNull();
     expect(a.stats.disarms).toBe(1);
     // Not a devil: no good deed, so no celebration.
@@ -294,7 +294,7 @@ describe('the shield', () => {
     a.readyAt = 0;
     press(sim, a, { use: true, hold: true, aim: 0 });
     for (let t = 0; t < BASH_DELAY + 0.05; t += DT) press(sim, a, { hold: true, aim: 0 });
-    expect(b.item).toBeNull();
+    expect(b.item).toBe('slingshot');
     expect(a.coins).toBe(before + COINS_PER_DEVIL);
     expect(a.quest?.count).toBe(1);
     // A good deed: the disarmer celebrates.
@@ -313,7 +313,7 @@ describe('the shield', () => {
       face(a, b, 1.2);
       press(sim, a, { use: true, hold: true, aim: 0 });
       for (let t = 0; t < BASH_DELAY + 0.05; t += DT) press(sim, a, { hold: true, aim: 0 });
-      expect(b.item).toBeNull();
+      expect(b.item).toBe('slingshot');
       expect(b.quest?.kind).toBe(kind === 'devil' ? undefined : 'angel');
     }
   });
@@ -321,11 +321,12 @@ describe('the shield', () => {
   it('gives no weapon with a devil or angel quest, and an angel has much longer', () => {
     for (const [kind, seconds] of [['devil', DEVIL_QUEST_SECONDS], ['angel', ANGEL_QUEST_SECONDS]] as const) {
       const { sim, a } = setup();
-      a.carried = a.item = null;
+      a.carried = null;
+      a.item = 'slingshot';
       totemBy(sim, a, kind);
       press(sim, a, { interact: true });
       expect(a.quest?.kind).toBe(kind);
-      expect(a.item).toBeNull();
+      expect(a.item).toBe('slingshot');
       expect(a.carried).toBeNull();
       expect(a.quest!.until - sim.time).toBeCloseTo(seconds);
     }
@@ -397,7 +398,8 @@ describe('dropped weapons', () => {
     wait(sim, 0.1);
     press(sim, a, { interact: true });
     expect(a.item).toBe('sword');
-    a.carried = a.item = null;
+    a.carried = null;
+    a.item = 'slingshot';
     wait(sim, 0.1);
     press(sim, a, { interact: true });
     expect(a.item).toBe('bow');
@@ -446,7 +448,11 @@ describe('bots and weapon shacks', () => {
       p.coins = 1000; // enough to build the shacks first
     }
     const bot = sim.players.find((p) => !p.isHuman)!;
-    bot.carried = bot.item = null;
+    // It had a weapon, and a shield took it away.
+    bot.carried = bot.item = 'sword';
+    ai.update(DT);
+    bot.carried = null;
+    bot.item = 'slingshot';
     let rearmed = false;
     // (Counted as they happen: the event log keeps only the latest events.)
     const bought = new Set<number>();
