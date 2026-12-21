@@ -161,6 +161,8 @@ describe('pickpocketing', () => {
     for (const boots of ['runner', 'quiet'] as const) {
       const { sim, victim, thief } = setup();
       thief.boots = boots;
+      thief.bootsUntil = 1e9;
+      thief.stamina = staminaMax(build);
       const move = v(0, 1);
       hold(sim, STEAL_SECONDS + 0.3, { [thief.id]: { ...grab, move }, [victim.id]: { move } });
       expect(thief.coins > 0).toBe(boots === 'quiet');
@@ -185,6 +187,8 @@ describe('quiet boots', () => {
     const { sim, thief } = setup();
     sim.removePlayer(1);
     thief.boots = 'quiet';
+    thief.bootsUntil = 1e9;
+    thief.stamina = staminaMax(build);
     const move = v(0, 1);
     hold(sim, 1, { [thief.id]: { sneak: true, move } });
     expect(speed(thief)).toBeGreaterThan(WALK_SPEED * 0.88); // (a gentle slope; a sneaker does 0.8)

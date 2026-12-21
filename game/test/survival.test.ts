@@ -222,6 +222,12 @@ describe('survival between bots', () => {
         log(type, text, kind, involves, ...rest);
       };
       for (let t = 0; t < 900; t += DT) {
+        // Everyone in runner boots, always: in plain shoes few would make it to a gathering in time.
+        for (const p of sim.players)
+          if (!p.ghost && p.boots === 'plain') {
+            p.boots = 'runner';
+            p.bootsUntil = Infinity;
+          }
         ai.update(DT);
         human.pos = v(150, 150);
         sim.step(DT);

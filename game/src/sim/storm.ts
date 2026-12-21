@@ -1,7 +1,7 @@
 /**
  * Storm clouds: a dark cloud that drifts over the map and strikes with lightning whatever stands under it.
  * Each bolt is marked on the ground a moment before it lands, so whoever looks out can get away. A bolt
- * kills the living (ghosts and the just revived are safe) and burns down a shack in one go: it keeps the
+ * kills the living (only ghosts are safe) and burns down a shack in one go: it keeps the
  * number of shacks in check.
  *
  * Like a bloom, a storm goes from one place to the next at a steady speed, so where it is follows from the
