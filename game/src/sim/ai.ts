@@ -1465,7 +1465,7 @@ export class BotBrain {
       }
       return true;
     }
-    if (p.boots !== 'plain' || p.coins < price || busy(p) || p.item === 'catapult' || sim.time < this.shoeAgainAt) return false;
+    if (p.boots !== 'plain' || p.coins < price || busy(p) || this.shooting || sim.time < this.shoeAgainAt) return false;
     // A heist is played to its end; and on its way to a totem (a survival gathering waits for nobody), the totem first.
     if (sim.heistOf(p)?.game || this.goal?.kind === 'totem') return false;
     let best: Shack | undefined;
