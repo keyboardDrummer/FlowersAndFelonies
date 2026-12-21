@@ -318,6 +318,7 @@ describe('storms', () => {
     const p = sim.addPlayer({ name: 'Ann', color: 0, skills, isHuman: true, pos: { ...at } });
     p.safeUntil = 0;
     p.boots = boots;
+    p.bootsUntil = 1e9;
     // Gone from under it while the bolt waits? Hold the storm still.
     storm.from = { ...c };
     storm.to = { ...c };
@@ -372,6 +373,7 @@ describe('storms', () => {
     const p = sim.addPlayer({ name: 'Ann', color: 0, skills, isHuman: true, pos: add(c, v(8, 0)) });
     p.safeUntil = 0;
     p.boots = 'sprint';
+    p.bootsUntil = 1e9;
     const mark = add(c, v(2, 0));
     storm.strike = { pos: { ...mark }, at: sim.time + 0.05 };
     run(sim, 0.2);
@@ -412,6 +414,7 @@ describe('storms', () => {
     const farmer = sim.addPlayer({ name: a.name, color: a.color, skills: a.skills, pos: add(c, v(8, 0)) });
     const walker = sim.addPlayer({ name: b.name, color: b.color, skills: b.skills, pos: add(c, v(-4, 0)) });
     farmer.boots = 'sprint';
+    farmer.bootsUntil = 1e9;
     ai.add(farmer, a.personality);
     ai.add(walker, b.personality);
     sim.glass.push({ id: 99, pos: add(c, v(0, 6)), until: sim.time + GLASS_SECONDS });

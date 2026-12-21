@@ -1,4 +1,4 @@
-import { Boot, QUIET_COST, QUIET_REGEN, RUNNER_REGEN, SKATE_RAMP, SKATE_START, SKATE_STOP_LOSS, SKATE_TOP, SKATE_TURN_LOSS, WINDED_SPEED, bootSpec, sprintBootRegen } from './boots';
+import { BOOT_LIFE, Boot, QUIET_COST, QUIET_REGEN, RUNNER_REGEN, SKATE_RAMP, SKATE_START, SKATE_STOP_LOSS, SKATE_TOP, SKATE_TURN_LOSS, PLAIN_REGEN, WINDED_SPEED, bootSpec, sprintBootRegen, staminaShare } from './boots';
 import {
   BIKE_ACCEL,
   BIKE_BOARD_SPEED,
@@ -503,7 +503,7 @@ export interface PlayerInput {
   wear?: string;
   /** Pressed this tick, at a shack that sells it: buy this weapon (it replaces what you carry). */
   arm?: Weapon;
-  /** Pressed this tick, at a cobbler: buy (or, for runner boots, put on) these boots. */
+  /** Pressed this tick, at a cobbler: buy these boots (the same kind again: a new pair). */
   boots?: Boot;
   /** Pressed this tick, at a cobbler: buy a bike. */
   buyBike?: boolean;
@@ -621,8 +621,10 @@ export interface Player {
    * Null: nothing yet, or a shield took it away. Everyone starts, and comes back to life, with nothing.
    */
   carried: Weapon | null;
-  /** The boots worn: runner boots, or boots bought at a cobbler (lost on death). */
+  /** The boots worn: plain shoes, or boots bought at a cobbler (worn out at bootsUntil, lost on death). */
   boots: Boot;
+  /** When the bought boots wear out (sim time); 0 in plain shoes. */
+  bootsUntil: number;
   /** On skates: the speed picked up by going straight, 0 (slower than walking) to 1 (top speed), and the way they last went. */
   glide: number;
   glideDir: number;
@@ -893,7 +895,8 @@ export type EventType =
   | 'rob'
   | 'emptied'
   | 'lightning'
-  | 'rodSpent';
+  | 'rodSpent'
+  | 'wornOut';
 export interface SimEvent {
   /** Increases by one per event; never reused, even after old events are dropped. */
   seq: number;
@@ -974,6 +977,9 @@ export function payIn(zone: Zone) {
     shack: COINS_PER_SHACK,
   };
 }
+
+/** How much stamina a player can have: their bar, less in plain shoes (ghosts have it all). */
+export const staminaCap = (p: Pick<Player, 'skills' | 'boots' | 'ghost'>) => staminaMax(p.skills) * (p.ghost ? 1 : staminaShare(p.boots));
 
 export class Sim {
   time = 0;
@@ -1152,7 +1158,8 @@ export class Sim {
       ghost: false,
       revengeOn: null,
       carried: null,
-      boots: 'runner',
+      boots: 'plain',
+      bootsUntil: 0,
       glide: 0,
       glideDir: 0,
       ride: null,
@@ -1378,10 +1385,10 @@ export class Sim {
     return !!w && this.shackAt(p)?.kind === shackFor(id) && p.carried !== id && p.coins >= w.price;
   }
 
-  /** Whether the player can buy (or put on) these boots right now: at a cobbler, with the coins, and not wearing them already. */
+  /** Whether the player can buy these boots right now: at a cobbler, with the coins. (The same kind again: a new pair.) */
   canShoe(p: Player, id: Boot): boolean {
     const b = bootSpec(id);
-    return !!b && this.shackAt(p)?.kind === 'boots' && p.boots !== id && p.coins >= b.price;
+    return !!b && b.price > 0 && this.shackAt(p)?.kind === 'boots' && p.coins >= b.price;
   }
 
   /** Where a player facing this way would build: a few steps in front of them. */
@@ -1426,7 +1433,7 @@ export class Sim {
 
   /** Slowed by sprint boots: since the last sprint, until the stamina bar is full again. */
   isWinded(p: Player): boolean {
-    return p.boots === 'sprint' && !p.ghost && !p.sprinting && p.stamina < staminaMax(p.skills);
+    return p.boots === 'sprint' && !p.ghost && !p.sprinting && p.stamina < staminaCap(p);
   }
 
   /** Going faster than a walk, sprinting, on skates or driving a bike: it tramples flowers and scares pigeons. */
@@ -1781,10 +1788,18 @@ export class Sim {
       return;
     }
 
+    // Bought boots wear out: back to plain shoes, which have no stamina.
+    if (p.boots !== 'plain' && this.time >= p.bootsUntil) {
+      this.log('wornOut', `${p.name}'s ${bootSpec(p.boots)!.name.toLowerCase()} wore out`, 'info', [p.id], p.pos);
+      p.boots = 'plain';
+      p.bootsUntil = 0;
+      p.glide = 0;
+    }
     // Movement with stamina-limited sprint. Ghosts drift at walking pace.
     const move = clampLen(input.move, 1);
     const moving = len(move) > 0.05;
-    const max = staminaMax(p.skills);
+    const max = staminaCap(p);
+    p.stamina = Math.min(p.stamina, max);
     if (p.exhausted && p.stamina >= Math.min(1, max)) p.exhausted = false;
     p.sneaking = !!input.sneak && !p.ghost;
     const skating = p.boots === 'skates' && !p.ghost;
@@ -1802,8 +1817,8 @@ export class Sim {
     } else if (p.boots === 'quiet') {
       if (!p.sneaking) p.stamina = Math.min(max, p.stamina + QUIET_REGEN * dt);
     } else if (!moving) {
-      // Runner boots: stamina comes back only while standing still.
-      p.stamina = Math.min(max, p.stamina + RUNNER_REGEN * dt);
+      // Plain shoes, runner boots and skates: stamina comes back only while standing still.
+      p.stamina = Math.min(max, p.stamina + (p.boots === 'plain' ? PLAIN_REGEN : RUNNER_REGEN) * dt);
     }
     // Picking means crouching: slow walk only. Swinging and drawing slow you too, and a raised shield more.
     const picking = p.pickTarget !== null || (!!p.handling && !p.handling.done);
@@ -2077,13 +2092,17 @@ export class Sim {
     this.dropped.push({ id: this.nextDropId++, weapon, pos: { ...pos }, until: this.time + DROPPED_SECONDS });
   }
 
-  /** Buys boots at a cobbler (runner boots are free). They are worn until you die. */
+  /** Buys boots at a cobbler: a new pair, with a full stamina bar. They last BOOT_LIFE seconds, or until you die. */
   private shoe(p: Player, id: Boot) {
     if (!this.canShoe(p, id)) return;
     const b = bootSpec(id)!;
     p.coins -= b.price;
+    if (p.boots !== id) p.glide = 0;
     p.boots = id;
-    if (b.price > 0) this.sold(p, b.price, b.name.toLowerCase());
+    p.bootsUntil = this.time + BOOT_LIFE;
+    p.stamina = staminaCap(p);
+    p.exhausted = false;
+    this.sold(p, b.price, b.name.toLowerCase());
   }
 
   /**
@@ -2477,8 +2496,8 @@ export class Sim {
     const move = clampLen(input.move, 1);
     const pedalling = r.seat === 'driver' && r.phase === 'riding' && len(move) > 0.05;
     // Sitting still is a rest: stamina comes back as when standing still, but not while pedalling.
-    const regen = p.boots === 'sprint' ? sprintBootRegen(sprintSpeed(p.skills)) : pedalling ? 0 : RUNNER_REGEN;
-    p.stamina = Math.min(staminaMax(p.skills), p.stamina + regen * dt);
+    const regen = p.boots === 'sprint' ? sprintBootRegen(sprintSpeed(p.skills)) : pedalling ? 0 : p.boots === 'plain' ? PLAIN_REGEN : RUNNER_REGEN;
+    p.stamina = Math.min(staminaCap(p), p.stamina + regen * dt);
     if (!bike) p.ride = null;
     else if (r.phase === 'on') this.getOn(p, r, bike, dt);
     else {
@@ -2788,7 +2807,8 @@ export class Sim {
     // The weapon is lost to them: it drops to the ground, or breaks. (Only what they carry: a lent sword or catapult goes back.)
     if (q.carried && this.rng.next() < this.weaponSurvival) this.dropWeapon(q.carried, q.pos);
     q.carried = null;
-    q.boots = 'runner';
+    q.boots = 'plain';
+    q.bootsUntil = 0;
     q.glide = 0;
     // Their bike stays where it is, with anyone else who is on it.
     q.ride = null;

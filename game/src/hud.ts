@@ -1,5 +1,6 @@
 import type { GameType } from './sim/zones';
 import { STORM_RADIUS, STRIKE_RADIUS, stormPos } from './sim/storm';
+import { BOOT_WORN_SECONDS, bootSpec } from './sim/boots';
 import { lookOf } from './render/zoneLooks';
 import { angleDiff, dist, heading, sub, wrapDelta } from './sim/math';
 import {
@@ -80,6 +81,8 @@ export class Hud {
   private status = $('status');
   private prompt = $('prompt');
   private stamina = $<HTMLDivElement>('stamina-fill');
+  private staminaLabel = $<HTMLSpanElement>('stamina-label');
+  private staminaText = '';
   private sense = $<HTMLDivElement>('sense-fill');
   private senseLabel = $('sense-label');
   private coins = $('coins');
@@ -340,6 +343,18 @@ export class Hud {
     this.stamina.style.width = `${(me.stamina / staminaMax(me.skills)) * 100}%`;
     this.stamina.classList.toggle('exhausted', me.exhausted);
     this.stamina.classList.toggle('winded', !me.exhausted && sim.isWinded(me));
+    // Which boots, and how long they last: the bar is shorter in plain shoes.
+    const left = Math.max(0, me.bootsUntil - sim.time);
+    const bootsText = me.ghost
+      ? 'Stamina (Shift)'
+      : me.boots === 'plain'
+        ? 'Stamina (Shift) · plain shoes: boots at a cobbler'
+        : `Stamina (Shift) · ${bootSpec(me.boots)!.name.toLowerCase()} ${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}`;
+    if (bootsText !== this.staminaText) {
+      this.staminaText = bootsText;
+      this.staminaLabel.textContent = bootsText;
+      this.staminaLabel.classList.toggle('wearing-out', me.boots !== 'plain' && left < BOOT_WORN_SECONDS);
+    }
     this.sense.style.width = `${(me.senseEnergy / senseMax(me.skills)) * 100}%`;
     const cheapest = me.ghost ? SENSE_COST.revive : Math.min(SENSE_COST.flowerGuide, SENSE_COST.any);
     this.sense.classList.toggle('low', me.senseEnergy < cheapest);

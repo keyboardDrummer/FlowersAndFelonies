@@ -46,6 +46,7 @@ const GEO = {
 export const bootLift = (id: Boot | undefined) => (id === 'skates' ? 0.09 : 0);
 
 const STYLE: Record<Boot, { boot: number; sole: number; cuff: number; lace: number }> = {
+  plain: { boot: 0x9a9184, sole: 0x55504a, cuff: 0x9a9184, lace: 0xd8d2c6 },
   runner: { boot: 0x8a5a30, sole: 0x3a2a1e, cuff: 0xd9b27a, lace: 0xe8d8b0 },
   sprint: { boot: 0xff6a1f, sole: 0xffffff, cuff: 0xffd23f, lace: 0xffffff },
   skates: { boot: 0xf6f8fb, sole: 0x2c6fd6, cuff: 0x35c4e8, lace: 0x2c6fd6 },

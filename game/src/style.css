@@ -98,6 +98,7 @@ small, .small { color: #56644d; font-size: 12px; }
 #sense-fill { background: #e0b43a; }
 #stamina-fill.exhausted { background: #d9433f; }
 #stamina-fill.winded { background: #e8892b; }
+#stamina-label.wearing-out { color: #d9433f; font-weight: 600; }
 #shack h3 { margin: 10px 0 0; color: #7b2fb5; font-size: 16px; }
 #shack .boot-pic { display: block; font-size: 40px; line-height: 52px; margin: 10px; }
 #result { display: none; position: absolute; left: 12px; bottom: 132px; width: 250px; background: rgba(255,253,246,0.95); padding: 10px 14px; border-radius: 12px; box-shadow: 0 4px 16px rgba(0,0,0,0.2); pointer-events: auto; font-size: 13px; animation: slide-in 0.25s ease-out; }

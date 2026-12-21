@@ -48,6 +48,7 @@ import { NavGrid } from './nav';
 import { SENSE_COST, SeekKind, WALK_SPEED, seekCost, senseMax, sprintSpeed } from './skills';
 import { COSMETICS } from './cosmetics';
 import { GRAB_RANGE, WEAPONS, Weapon, shotStats, weaponClass, weaponSpec } from './weapons';
+import { bootSpec } from './boots';
 import { SHACKS, SHACK_COST, SHACK_RANGE, Shack, ShackKind, shackFor, shackRadius } from './shacks';
 import type { RitualKind } from './sim';
 import type { Mushroom } from './mushrooms';
@@ -123,10 +124,16 @@ const BUILD_RESERVE = 1.5;
 const BUILD_EVERY = 60;
 const BUILD_SPREAD = 60;
 /**
- * Bots build until there is one shack of a kind for this many players. (They wear runner boots, but build a cobbler for others.)
+ * Bots build until there is one shack of a kind for this many players: three cobblers for a game of 40 (see formula.md).
  * Markets only where the zone lets bots build them (see Zone.botShacks). They build no lightning rods.
  */
-const PLAYERS_PER_SHACK: Record<ShackKind, number> = { melee: 14, ranged: 14, boots: 40, fun: 40, rod: Infinity };
+const PLAYERS_PER_SHACK: Record<ShackKind, number> = { melee: 14, ranged: 14, boots: 13, fun: 40, rod: Infinity };
+/** The boots bots buy. */
+const BOT_BOOTS = 'runner';
+/** Seconds it tries to reach a cobbler (on top of the walk) before giving up for a while. */
+const SHOE_PATIENCE = 25;
+/** It goes for boots when a cobbler is at most this far (meters): no treks across the map. */
+const SHOE_DETOUR = 80;
 /** A devil goes for a shack this close, unless someone to kill is at least this close. */
 const WRECK_RANGE = 60;
 const WRECK_IGNORE = 10;
@@ -310,7 +317,7 @@ export const KEEPUP_REREAD = 0.6;
 /** How much earlier than the last possible moment a bot with sharp reflexes jumps (seconds, on top of a little chance). */
 export const KEEPUP_JUMP_MARGIN = 0.06;
 
-type Mode = 'mushroom' | 'hunt' | 'totem' | 'devil' | 'angel' | 'ghost' | 'range' | 'shoot' | 'ball' | 'heist' | 'hide' | 'survive' | 'gang' | 'arm';
+type Mode = 'mushroom' | 'hunt' | 'totem' | 'devil' | 'angel' | 'ghost' | 'range' | 'shoot' | 'ball' | 'heist' | 'hide' | 'survive' | 'gang' | 'arm' | 'shoe';
 
 /** A bot forgets where flowers were after this long: the bloom has moved on. */
 const CLUE_SECONDS = 40;
@@ -383,6 +390,10 @@ export class BotBrain {
   private dropTarget: DroppedWeapon | null = null;
   private readonly skipDrops = new Set<number>();
   private armTarget: { shack: Shack; item: Weapon; until: number } | null = null;
+  /** The cobbler it walks to for new boots, and until when it tries. */
+  private shoeTarget: { shack: Shack; until: number } | null = null;
+  /** After giving up on a cobbler: not again before this time. */
+  private shoeAgainAt = 0;
   /** A shack to build this tick, and when it may think about building again. */
   private buildWanted: ShackKind | null = null;
   private nextBuildAt: number;
@@ -514,6 +525,9 @@ export class BotBrain {
       case 'arm':
         this.goArm(input);
         break;
+      case 'shoe':
+        this.goShoe(input);
+        break;
       case 'totem':
         this.goToTotem(input);
         break;
@@ -642,6 +656,8 @@ export class BotBrain {
     }
     // A bot that lost its weapon to a shield, or fancies a better one, walks to a shack that sells one.
     if (this.wantsWeapon()) return 'arm';
+    // In plain shoes, with the coins: off to the nearest cobbler for boots.
+    if (this.wantsBoots()) return 'shoe';
     // The quest says what to do with the weapon (an unarmed bot on a quest re-arms above, if it can pay).
     const q = questOf(p);
     if (q === 'survival') return 'survive';
@@ -1407,6 +1423,39 @@ export class BotBrain {
     return true;
   }
 
+  /** Whether it goes for new boots: everyone wants boots, so as soon as it is in plain shoes, can pay and a cobbler is near, unless busy. */
+  private wantsBoots(): boolean {
+    const sim = this.sim;
+    const p = this.player;
+    const price = bootSpec(BOT_BOOTS)!.price;
+    const t = this.shoeTarget;
+    if (t) {
+      if (p.boots !== 'plain' || sim.time > t.until || !sim.shacks.includes(t.shack) || p.coins < price || busy(p)) {
+        if (p.boots === 'plain') this.shoeAgainAt = sim.time + SHOE_PATIENCE;
+        this.shoeTarget = null;
+        return false;
+      }
+      return true;
+    }
+    if (p.boots !== 'plain' || p.coins < price || busy(p) || p.item === 'catapult' || sim.time < this.shoeAgainAt) return false;
+    // A heist is played to its end; and on its way to a totem (a survival gathering waits for nobody), the totem first.
+    if (sim.heistOf(p)?.game || this.goal?.kind === 'totem') return false;
+    let best: Shack | undefined;
+    for (const s of sim.shacks) if (s.kind === 'boots' && (!best || dist(p.pos, s.pos) < dist(p.pos, best.pos))) best = s;
+    if (!best || dist(p.pos, best.pos) > SHOE_DETOUR) return false;
+    this.shoeTarget = { shack: best, until: sim.time + SHOE_PATIENCE + dist(p.pos, best.pos) / WALK_SPEED };
+    return true;
+  }
+
+  /** Walk to the cobbler and buy boots. */
+  private goShoe(input: PlayerInput) {
+    const p = this.player;
+    const { shack } = this.shoeTarget!;
+    const d = dist(p.pos, shack.pos);
+    if (d > SHACK_RANGE - 0.8) this.moveTo(input, shack.pos, false);
+    else input.boots = BOT_BOOTS;
+  }
+
   /** The nearest weapon on the ground it can use and reach before it is gone. */
   private nearbyDrop(killing: boolean): DroppedWeapon | null {
     const sim = this.sim;
@@ -1507,7 +1556,10 @@ export class BotBrain {
   private canMakeGathering(t: Totem): boolean {
     const p = this.player;
     const d = Math.max(0, dist(p.pos, t.pos) - (SURVIVAL_RANGE - 2));
-    return d < (t.gatherUntil! - this.sim.time - 0.5) * sprintSpeed(p.skills) * 0.85;
+    const left = t.gatherUntil! - this.sim.time - 0.5;
+    // In plain shoes the sprint is soon over: walking after that.
+    const sprint = p.boots === 'plain' ? Math.min(left, p.stamina) : left;
+    return d < (sprint * sprintSpeed(p.skills) + (left - sprint) * WALK_SPEED) * 0.85;
   }
 
   /** A bot that sees a survival being gathered may go and join it. */

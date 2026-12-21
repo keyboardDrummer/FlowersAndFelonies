@@ -469,6 +469,7 @@ function run(
         : e.type === 'steal' ? (byMe ? 'steal' : null) // only the thief hears it
         : e.type === 'robbed' ? (byMe ? 'gasp' : null)
         : e.type === 'flush' ? (close(e.at, 30) ? 'flap' : null)
+        : e.type === 'wornOut' ? (byMe ? 'end' : null)
         : e.type === 'lightning' ? (close(e.at, 45) ? 'thunder' : close(e.at, 160) ? 'thunderFar' : null)
         : null;
       if (sfx) music.play(sfx);

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { add, dist, v } from '../src/sim/math';
 import { Player, Sim, emptyInput } from '../src/sim/sim';
-import { SKATE_START, SKATE_TOP, WINDED_SPEED, bootSpec } from '../src/sim/boots';
+import { BOOT_LIFE, Boot, PLAIN_REGEN, PLAIN_STAMINA, SKATE_START, SKATE_TOP, WINDED_SPEED, bootSpec } from '../src/sim/boots';
 import { WALK_SPEED, sprintSpeed, staminaMax } from '../src/sim/skills';
 import { World } from '../src/sim/world';
 
@@ -44,10 +44,34 @@ function hold(sim: Sim, p: Player, input: Partial<Player['input']>, t: number) {
 
 const north = v(0, 1);
 
+/** Puts on these boots for good (bought ones would wear out). */
+function wear(p: Player, id: Boot) {
+  p.boots = id;
+  p.bootsUntil = 1e9;
+  p.stamina = staminaMax(build);
+}
+
 describe('boots', () => {
-  it('everyone starts in runner boots: stamina comes back only while standing still', () => {
+  it('everyone starts in plain shoes: a small bar, coming back slowly and only while standing still', () => {
     const { sim, a } = setup();
-    expect(a.boots).toBe('runner');
+    expect(a.boots).toBe('plain');
+    hold(sim, a, {}, DT);
+    expect(a.stamina).toBeCloseTo(staminaMax(build) * PLAIN_STAMINA, 5);
+    hold(sim, a, { move: north, sprint: true }, 1);
+    expect(a.sprinting).toBe(true);
+    const after = a.stamina;
+    hold(sim, a, { move: north }, 1);
+    expect(a.stamina).toBeCloseTo(after, 5);
+    hold(sim, a, {}, 1);
+    expect(a.stamina).toBeCloseTo(after + PLAIN_REGEN, 1);
+    // A jump still works.
+    hold(sim, a, { jump: true }, DT);
+    expect(a.jumpVy).toBeGreaterThan(0);
+  });
+
+  it('runner boots: the whole bar, coming back only while standing still', () => {
+    const { sim, a } = setup();
+    wear(a, 'runner');
     hold(sim, a, { move: north, sprint: true }, 2);
     const after = a.stamina;
     expect(after).toBeLessThan(staminaMax(build) - 1.5);
@@ -62,7 +86,7 @@ describe('boots', () => {
 
   it('sprint boots: refill while moving, slowed until full, and a sprint gets you no further than walking', () => {
     const { sim, a } = setup();
-    a.boots = 'sprint';
+    wear(a, 'sprint');
     const max = staminaMax(build);
     const start = { ...a.pos };
     hold(sim, a, { move: north, sprint: true }, 2.5);
@@ -87,7 +111,7 @@ describe('boots', () => {
 
   it('skates: speed builds going straight, and a turn loses it', () => {
     const { sim, a } = setup();
-    a.boots = 'skates';
+    wear(a, 'skates');
     hold(sim, a, { move: north, sprint: true }, 0.5);
     expect(a.sprinting).toBe(false); // no sprinting on skates
     expect(Math.hypot(a.vel.x, a.vel.z)).toBeLessThan(WALK_SPEED); // slower than walking at first
@@ -107,15 +131,15 @@ describe('boots', () => {
     const { sim, a } = setup();
     const shack = sim.placeShack('boots', sim.findTotemSpot(), 0);
     a.pos = add(shack.pos, v(2, 0));
-    a.coins = 100;
+    a.coins = 1000;
     a.carried = a.item = 'sword';
     hold(sim, a, { boots: 'sprint' }, DT);
     expect(a.boots).toBe('sprint');
-    expect(a.coins).toBe(100 - bootSpec('sprint')!.price);
+    expect(a.coins).toBe(1000 - bootSpec('sprint')!.price);
     expect(a.carried).toBe('sword'); // worn, not carried
-    hold(sim, a, { boots: 'runner' }, DT); // runner boots are free
-    expect(a.boots).toBe('runner');
-    expect(a.coins).toBe(100 - bootSpec('sprint')!.price);
+    expect(a.stamina).toBe(staminaMax(build)); // a new pair: a full bar
+    hold(sim, a, { boots: 'plain' }, DT); // plain shoes are not for sale
+    expect(a.boots).toBe('sprint');
     hold(sim, a, { boots: 'skates' }, DT);
     expect(a.boots).toBe('skates');
     // Away from a shack nothing is sold.
@@ -123,6 +147,44 @@ describe('boots', () => {
     hold(sim, a, { boots: 'sprint' }, DT);
     expect(a.boots).toBe('skates');
     (sim as unknown as { kill(q: Player, by: Player | undefined, how: string): void }).kill(a, undefined, 'sword');
-    expect(a.boots).toBe('runner');
+    expect(a.boots).toBe('plain');
+  });
+
+  it('wear out, and the same kind again is a new pair', () => {
+    const { sim, a } = setup();
+    const shack = sim.placeShack('boots', sim.findTotemSpot(), 0);
+    a.pos = add(shack.pos, v(2, 0));
+    a.coins = 1000;
+    hold(sim, a, { boots: 'runner' }, DT);
+    expect(a.bootsUntil).toBeCloseTo(sim.time - DT + BOOT_LIFE, 1);
+    hold(sim, a, {}, BOOT_LIFE / 2);
+    hold(sim, a, { boots: 'runner' }, DT);
+    expect(a.coins).toBe(1000 - 2 * bootSpec('runner')!.price);
+    expect(a.bootsUntil).toBeCloseTo(sim.time - DT + BOOT_LIFE, 1);
+    hold(sim, a, {}, BOOT_LIFE + 1);
+    expect(a.boots).toBe('plain');
+    expect(a.stamina).toBeLessThanOrEqual(staminaMax(build) * PLAIN_STAMINA + 1e-9);
+    expect(sim.events.some((e) => e.type === 'wornOut')).toBe(true);
+  });
+});
+
+describe('bots and boots', () => {
+  it('a bot in plain shoes with the coins walks to a cobbler and buys boots', async () => {
+    const { AIDirector } = await import('../src/sim/ai');
+    const { botProfiles } = await import('../src/sim/roster');
+    const sim = new Sim(world, 5);
+    const ai = new AIDirector(sim, 3);
+    const b = botProfiles(1)[0];
+    const p = sim.addPlayer({ name: b.name, color: b.color, skills: b.skills, pos: OPEN });
+    ai.add(p, b.personality);
+    const shack = sim.placeShack('boots', add(OPEN, v(0, 20)), 0);
+    p.coins = 500;
+    for (let t = 0; t < 30 && p.boots === 'plain'; t += DT) {
+      ai.update(DT);
+      sim.step(DT);
+    }
+    expect(p.boots).toBe('runner');
+    expect(dist(p.pos, shack.pos)).toBeLessThan(5);
+    expect(p.coins).toBe(500 - bootSpec('runner')!.price);
   });
 });

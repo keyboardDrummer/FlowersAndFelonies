@@ -4,10 +4,10 @@ import { WEAPONS, Weapon, weaponSpec } from './sim/weapons';
 import { SHACK_SHARE, shackEarned, shackFor, shackSpec } from './sim/shacks';
 import { escapeHtml } from './render/view';
 import { shackThumbnails } from './render/weapons';
-import { BOOTS, Boot } from './sim/boots';
+import { BOOT_LIFE, Boot, SOLD_BOOTS } from './sim/boots';
 import { BIKE_PRICE, BIKE_SECONDS } from './sim/bike';
 
-const BOOT_PICS: Record<Boot, string> = { runner: '🥾', sprint: '👟', skates: '⛸️', quiet: '🥷' };
+const BOOT_PICS: Record<Boot, string> = { plain: '👞', runner: '🥾', sprint: '👟', skates: '⛸️', quiet: '🥷' };
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -88,15 +88,15 @@ export class ShackPanel {
         : `<button data-arm="${w.id}" class="buy" ${me.coins < w.price ? 'disabled' : ''}>◉ ${w.price}</button>`;
       return `<div class="item${carried ? ' worn' : ''}">${img}<div class="name">${w.name}</div><div class="blurb">${w.blurb}</div>${action}</div>`;
     }).join('');
-    const boots = BOOTS.map((b) => {
+    const boots = SOLD_BOOTS.map((b) => {
       const worn = me.boots === b.id;
+      const left = worn ? Math.max(0, me.bootsUntil - this.sim.time) : 0;
       const pic = thumbs.get(b.id);
       const img = pic ? `<img src="${pic}" alt="">` : `<span class="boot-pic">${BOOT_PICS[b.id]}</span>`;
-      const price = b.price ? `◉ ${b.price}` : 'Free';
-      const action = worn
-        ? '<button class="worn" disabled>Wearing</button>'
-        : `<button data-boots="${b.id}" class="buy" ${me.coins < b.price ? 'disabled' : ''}>${b.price ? price : 'Put on'}</button>`;
-      return `<div class="item${worn ? ' worn' : ''}">${img}<div class="name">${b.name}</div><div class="blurb">${b.blurb}</div>${action}</div>`;
+      // Wearing them: a new pair, for the same price.
+      const action = `<button data-boots="${b.id}" class="buy" ${me.coins < b.price ? 'disabled' : ''}>◉ ${b.price}${worn ? ' · new pair' : ''}</button>`;
+      const wearing = worn ? `<div class="blurb"><b>Wearing</b>: ${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')} left</div>` : '';
+      return `<div class="item${worn ? ' worn' : ''}">${img}<div class="name">${b.name}</div><div class="blurb">${b.blurb}</div>${wearing}${action}</div>`;
     }).join('');
     const bikePic = thumbs.get('bike');
     const bike =
@@ -113,7 +113,7 @@ export class ShackPanel {
       `<div class="head"><h2 style="color:#${spec.color.toString(16).padStart(6, '0')}">${spec.name}</h2><div class="coins">◉ <b>${me.coins}</b> coins</div></div>` +
       `<p class="small">${builder}</p>` +
       (shack.kind === 'boots'
-        ? `<p class="small">Worn, not carried: boots do not take the place of a weapon. Bought boots are yours until you die; then you are back in runner boots.</p><div class="items">${boots}</div>` +
+        ? `<p class="small">Worn, not carried: boots do not take the place of a weapon. Plain shoes have no stamina: you cannot sprint. Boots wear out ${BOOT_LIFE / 60} minutes after you buy them, or when you die; then you are back in plain shoes.</p><div class="items">${boots}</div>` +
           `<h3>Bike</h3><p class="small">It will stand next to you: <kbd>X</kbd> gets on and off. Anyone can ride it, so a parked bike can be stolen.</p><div class="items">${bike}</div>`
         : `<p class="small">You carry one thing at a time: what you buy takes the place of ${carrying ? `your ${carrying}` : 'empty hands'}, and it is yours until you die. ` +
           `Then you come back with nothing.</p><div class="items">${cards}</div>`) +
