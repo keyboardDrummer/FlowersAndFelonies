@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AIDirector } from '../src/sim/ai';
+import { AIDirector, BOT_TYPES } from '../src/sim/ai';
 import { Vec2, add, dist, heading, sub, v } from '../src/sim/math';
 import {
   SNEAK_WIDTH_BUSH,
@@ -201,7 +201,7 @@ describe('devils hunting sneakers', () => {
     const devil = sim.addPlayer({ name: 'Devil', color: 0, skills: build, pos: add(far, v(0.01, 16)) });
     while (sim.world.blocked(devil.pos)) devil.pos = add(devil.pos, v(1, 0));
     arm(devil);
-    const brain = ai.add(devil, { role: 'fighter' });
+    const brain = ai.add(devil, BOT_TYPES['lone wolf']);
     // The devil sees the prey standing in the open.
     run(sim, 0.5, () => ai.update(DT));
     expect(brain.sightings.has(prey.id)).toBe(true);
@@ -235,7 +235,7 @@ describe('devils hunting sneakers', () => {
     const devil = sim.addPlayer({ name: 'Devil', color: 0, skills: build, pos: add(far, v(0.01, 16)) });
     while (sim.world.blocked(devil.pos)) devil.pos = add(devil.pos, v(1, 0));
     arm(devil);
-    const brain = ai.add(devil, { role: 'fighter' });
+    const brain = ai.add(devil, BOT_TYPES['lone wolf']);
     run(sim, 0.5, () => ai.update(DT));
     // The prey vanishes far away (well out of any search), sneaking and still.
     const hideout = sim.world.findLand({ next: Math.random, range: (a: number, b: number) => a + (b - a) * Math.random() } as never, far, 150, 160);
@@ -259,7 +259,7 @@ describe('devils hunting sneakers', () => {
     const { bush, far } = lonelyBush(sim, 5);
     const ai = new AIDirector(sim, 4);
     const bot = sim.addPlayer({ name: 'Bot', color: 0, skills: build, pos: far });
-    const brain = ai.add(bot, { role: 'builder', caution: 1 });
+    const brain = ai.add(bot, { ...BOT_TYPES.hermit, caution: 1 });
     // A devil stands still some way off, on the other side of the bot from the bush.
     const devil = sim.addPlayer({ name: 'Devil', color: 0, skills: build, pos: add(far, scaleTo(sub2(far, bush.pos), 14)), isHuman: true });
     arm(devil);

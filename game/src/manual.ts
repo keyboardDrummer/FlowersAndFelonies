@@ -392,7 +392,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>Whoever gets there first takes it: <kbd>E</kbd> picks it at once. You cannot pick one from a bike.</li>
         <li>One that nobody picks rots after ${MUSHROOM_SECONDS} s. After a mushroom is picked or rots, the next comes up ${MUSHROOM_DELAY} s later.</li>
         <li>To find them, roam the empty parts of the land, and be fast once you see one: skates are good for that, straight across the open.</li>
-        <li>AI players race for any mushroom they see, unless they are on a quest, in a heist or keeping a ball up.</li>
+        <li>AI players race for most mushrooms they see, unless they are on a quest, in a heist or keeping a ball up.</li>
       </ul>
       <h4>${dot('shoot')}Pigeon shoot</h4>
       <ol>
