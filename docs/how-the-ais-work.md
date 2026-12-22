@@ -62,7 +62,7 @@ Every bot sits near a corner, at most 0.15 away on each axis, always at the same
 | --- | --- | --- | --- | --- |
 | Flower hunt | 1 | 1 | 1.5 | 1.1 |
 | Pigeon shoot | 1.2 | 1.2 | 1.1 | 1.1 |
-| Hidden crown | 1.4 | 1.2 | 1.5 | 1 |
+| Hidden crown | 0.5 | 0.4 | 0.5 | 0.35 |
 | Keep-up | 0.55 | 1.1 | 0.55 | 1.1 |
 | Devil totem | 3.2 | 2 | 1.2 | 1.2 |
 | Angel totem | 0.8 | 1.8 | 0.8 | 1.2 |

@@ -321,8 +321,9 @@ export const PREFERENCE = {
   hunt: { peaceful: { solo: 1.5, team: 1.1 }, aggressive: 1 },
   // A pigeon shoot is about aim, which the aggressive like a little more.
   shoot: { peaceful: 1.1, aggressive: 1.2 },
-  // Hiding and seeking with the crown: every player for themselves, and sneaking suits hermits.
-  crown: { peaceful: { solo: 1.5, team: 1 }, aggressive: { solo: 1.4, team: 1.2 } },
+  // Hiding and seeking with the crown: every player for themselves, and sneaking suits hermits. (Three times as
+  // much, and it draws so many that half as many survivals get going.)
+  crown: { peaceful: { solo: 0.5, team: 0.35 }, aggressive: { solo: 0.5, team: 0.4 } },
   // Keep-up is team play.
   ball: { solo: 0.55, team: 1.1 },
   // Devil quests pay well, so everyone likes them a bit; lone wolves love them.
