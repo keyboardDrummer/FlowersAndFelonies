@@ -24,7 +24,7 @@ import {
   weaponsLiked,
 } from '../src/sim/ai';
 import { AI_PLAYERS, botProfiles, fallbackPersonality } from '../src/sim/roster';
-import { Sim } from '../src/sim/sim';
+import { Sim, emptyInput } from '../src/sim/sim';
 import { World } from '../src/sim/world';
 
 const wolf = BOT_TYPES['lone wolf'];
@@ -144,4 +144,24 @@ describe('personalities', () => {
     expect(n.socialite.ball).toBeGreaterThan(n.wolf.ball * 1.3);
     expect(n.socialite.survival).toBeGreaterThan(n.wolf.survival);
   }, 240_000);
+});
+
+describe('picking up weapons', () => {
+  it('a bot that picked one up with E can pick up another right after', () => {
+    const sim = new Sim(new World(7), 5, { totems: { devil: 0, angel: 0, survival: 0, judge: 0 } });
+    const ai = new AIDirector(sim, 11);
+    const p = sim.addPlayer({ name: 'B', color: 0, skills: { sight: 4, sixthSense: 4, running: 4 } });
+    ai.add(p, { ...BOT_TYPES['lone wolf'] });
+    p.item = p.carried = 'shield';
+    p.quest = { kind: 'devil', until: 100, count: 0 };
+    // E is still down from picking up the shield.
+    p.input = { ...emptyInput(), interact: true };
+    (sim as unknown as { grabbing: Set<number> }).grabbing.add(p.id);
+    sim.dropped.push({ id: 99, weapon: 'axe', pos: { ...p.pos }, until: 60 });
+    for (let t = 0; t < 1 && p.carried === 'shield'; t += 1 / 30) {
+      ai.update(1 / 30);
+      sim.step(1 / 30);
+    }
+    expect(p.carried).toBe('axe');
+  });
 });

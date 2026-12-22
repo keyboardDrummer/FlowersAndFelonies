@@ -1750,7 +1750,8 @@ export class BotBrain {
     if (drop) {
       const gap = dist(p.pos, drop.pos);
       if (gap > GRAB_RANGE - 0.8) this.moveTo(input, drop.pos, gap > 10 && p.stamina > 1);
-      else if (this.sim.grabbable(p)) input.interact = true;
+      // A fresh press: E still held from picking up something else picks up nothing.
+      else if (this.sim.grabbable(p)) input.interact = !p.input.interact;
       // E does something else here (a totem, a flower): leave it.
       else if (!p.action && !p.ritual) this.skipDrops.add(drop.id);
       return;
