@@ -35,17 +35,18 @@ export function frameTick(dt: number) {
   if (dt > 0 && dt < 1) fps += (1 / dt - fps) * Math.min(1, dt * 2);
 }
 
-/** Counts frames for the counter on screen: how many were drawn, and how long the work for one took. */
+/** Counts frames for the counter on screen: how many were drawn, and how long the processor and the graphics card worked on one. */
 export class FpsMeter {
   private since: number | null = null;
   private frames = 0;
   private work = 0;
 
   /**
-   * Called after every frame, with when it started and ended (ms). Twice a second it returns a new line to
-   * show, else null. The work is what this page's code took; the graphics card's own time is not in it.
+   * Called after every frame, with when it started and ended (ms), and how long the graphics card works on a
+   * frame, when known. Twice a second it returns a new line to show, else null. When neither comes near the
+   * time between two frames, something else on the computer holds the game up.
    */
-  frame(start: number, end: number): string | null {
+  frame(start: number, end: number, gpu: number | null = null): string | null {
     // The first frame only starts the clock: what is counted is the time from one frame to the next.
     if (this.since === null) {
       this.since = start;
@@ -55,10 +56,93 @@ export class FpsMeter {
     this.work += end - start;
     const time = start - this.since;
     if (time < 500) return null;
-    const line = `${Math.round((this.frames * 1000) / time)} fps · ${(this.work / this.frames).toFixed(1)} ms per frame`;
+    const line = `${Math.round((this.frames * 1000) / time)} fps · CPU ${(this.work / this.frames).toFixed(1)} ms${gpu === null ? '' : ` · GPU ${gpu.toFixed(1)} ms`}`;
     this.since = start;
     this.frames = this.work = 0;
     return line;
+  }
+}
+
+/**
+ * The graphics card's time per frame to aim for, and between which it is left alone. A little over the 16.7 ms
+ * that 60 frames a second leave is fine: the card works on two frames at once, so what is measured is on the
+ * high side (25 ms went with 56 frames a second).
+ */
+const GPU_AIM = 16;
+const GPU_FINE: [number, number] = [10, 22];
+/** Measurements to go by before changing anything. */
+const GPU_SAMPLES = 12;
+/** Pixels to start with at most, until the graphics card has shown what it can do. */
+const START_PIXELS = 5e6;
+
+/** How the player wants the picture: as sharp as the graphics card keeps up with, or always the same. */
+export const PICTURES = [
+  { id: 'auto', name: 'Automatic' },
+  { id: 'sharp', name: 'Sharp' },
+  { id: 'normal', name: 'Normal' },
+  { id: 'fast', name: 'Fast' },
+] as const;
+export type Picture = (typeof PICTURES)[number]['id'];
+/** The ratio of each fixed choice (never more than the screen has). */
+const FIXED: Record<Exclude<Picture, 'auto'>, number> = { sharp: 2, normal: 1, fast: 0.7 };
+
+export function loadPicture(): Picture {
+  try {
+    const kept = localStorage.getItem('wop-picture');
+    return PICTURES.find((p) => p.id === kept)?.id ?? 'auto';
+  } catch {
+    return 'auto';
+  }
+}
+
+export function savePicture(p: Picture) {
+  try {
+    localStorage.setItem('wop-picture', p);
+  } catch {
+    // Not remembered, fine.
+  }
+}
+
+/**
+ * How sharp to draw: pixels drawn per pixel of the page, at most what the screen has. A big, sharp screen has
+ * more pixels than many graphics cards can fill in time (a 5K screen: 14.7 million), so this follows how long
+ * the card takes. Never below 1, which is as sharp as an ordinary screen. Or it is what the player chose.
+ */
+export class Sharpness {
+  ratio: number;
+
+  constructor(private max: number, private readonly area: number, private picture: Picture = 'auto') {
+    this.ratio = this.start();
+  }
+
+  choose(picture: Picture) {
+    this.picture = picture;
+    this.ratio = this.start();
+  }
+
+  private start() {
+    if (this.picture !== 'auto') return Math.min(this.max, FIXED[this.picture]);
+    return this.clamp(Math.sqrt(START_PIXELS / Math.max(1, this.area)));
+  }
+
+  /** The page moved to another screen, or was zoomed. */
+  setMax(max: number) {
+    this.max = max;
+    this.ratio = this.picture === 'auto' ? this.clamp(this.ratio) : this.start();
+  }
+
+  /** Given the card's time per frame at the present ratio, over so many measurements: whether the ratio changed. */
+  update(gpu: number | null, samples: number): boolean {
+    if (this.picture !== 'auto' || gpu === null || samples < GPU_SAMPLES || (gpu >= GPU_FINE[0] && gpu <= GPU_FINE[1])) return false;
+    // The time goes with the number of pixels, the square of the ratio. Up in small steps, down at once.
+    const next = this.clamp(this.ratio * Math.min(1.2, Math.sqrt(GPU_AIM / gpu)));
+    if (Math.abs(next - this.ratio) < 0.05) return false;
+    this.ratio = next;
+    return true;
+  }
+
+  private clamp(r: number) {
+    return Math.min(this.max, Math.max(1, Math.round(r * 20) / 20));
   }
 }
 

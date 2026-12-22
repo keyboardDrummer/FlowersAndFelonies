@@ -12,7 +12,7 @@ import { loadWardrobe, saveWardrobe } from './wardrobe';
 import { addFriend, loadFriends, myFriendCode, myTag, removeFriend } from './friends';
 import { HumanInput } from './input';
 import { Guest, Host, InputPump, MAX_GUESTS, clientId, joinCode, privatePeerId, publicSize } from './net';
-import { FpsMeter, frameTick, localStats } from './quality';
+import { FpsMeter, PICTURES, Picture, frameTick, loadPicture, localStats, savePicture } from './quality';
 import { PublicSession } from './session';
 import { PLAYTESTS, startPlaytest } from './playtest';
 import { WorldView, escapeHtml } from './render/view';
@@ -126,6 +126,11 @@ const music = new Music();
 const volume = $<HTMLInputElement>('volume');
 volume.value = String(Math.round(music.volume * 100));
 volume.addEventListener('input', () => music.setVolume(Number(volume.value) / 100));
+
+const picture = $<HTMLSelectElement>('picture');
+picture.innerHTML = PICTURES.map((p) => `<option value="${p.id}">${p.name}</option>`).join('');
+picture.value = loadPicture();
+picture.addEventListener('change', () => savePicture(picture.value as Picture));
 
 // Joining a friend's game through an invite link (?join=code).
 const code = joinCode();
@@ -395,6 +400,12 @@ function run(
     if (e.code === 'KeyP' && !debug.guest && !debug.session && !(debug.host as Host | undefined)?.guestCount) paused = !paused;
     // K: debug mode. Only in your own game: it shows what players should have to find out.
     if (e.code === 'KeyK' && !e.repeat && !debug.guest && !debug.session) view.debug = !view.debug;
+    // L: how sharp the picture is, to compare while playing.
+    if (e.code === 'KeyL' && !e.repeat) {
+      const next = PICTURES[(PICTURES.findIndex((p) => p.id === loadPicture()) + 1) % PICTURES.length];
+      savePicture(next.id);
+      view.setPicture(next.id);
+    }
     if (e.code === 'KeyM') music.setMuted(!music.muted);
     // N: the next song on the radio (Shift+N: the one before).
     if (e.code === 'KeyN' && !e.repeat) {
@@ -532,8 +543,8 @@ function run(
     shack.update();
     saveWardrobe(me);
     sounds();
-    const line = fps.frame(began, performance.now());
-    if (line) $('fps').textContent = line;
+    const line = fps.frame(began, performance.now(), view.gpu.ms);
+    if (line) $('fps').innerHTML = `${line}<br>Picture: ${PICTURES.find((p) => p.id === loadPicture())!.name} (L)`;
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);
