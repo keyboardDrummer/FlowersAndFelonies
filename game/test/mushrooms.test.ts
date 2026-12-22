@@ -44,10 +44,12 @@ describe('mushrooms', () => {
     expect(next.state).toBe('rotten');
   });
 
-  it('a bot that sees one races for it', () => {
+  it('a bot that sees one and wants it races for it', () => {
     const sim = game('start', 5, { mushrooms: 1 });
     const ai = new AIDirector(sim, 3);
     populate(sim, ai, { humanName: 'H', humanSkills: skills, bots: 1 });
+    // Most bots let most mushrooms be (MUSHROOM_WISH); this one wants them all.
+    (ai.brains[0] as unknown as { wantsMushroom: () => boolean }).wantsMushroom = () => true;
     sim.step(1 / 60);
     const m = sim.mushrooms[0];
     const bot = sim.players.find((p) => !p.isHuman)!;
