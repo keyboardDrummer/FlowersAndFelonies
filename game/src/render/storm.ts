@@ -3,6 +3,7 @@
  * will land, the bolt itself, a jagged streak of light with a flash, and the glass it leaves behind.
  */
 import * as THREE from 'three';
+import type { Mover } from './viewCone';
 import { Rng, Vec2 } from '../sim/math';
 import { Glass, STORM_HEIGHT, STORM_RADIUS, STRIKE_RADIUS, STRIKE_WARNING, Storm, stormPos } from '../sim/storm';
 
@@ -103,8 +104,9 @@ export class StormViews {
   /** A bolt lands at this spot (already the copy nearest the viewer), on ground this high. */
   strike(at: Vec2, groundY: number) {
     const group = new THREE.Group();
-    const top = new THREE.Vector3(at.x + this.rng.range(-6, 6), groundY + STORM_HEIGHT - 2, at.z + this.rng.range(-6, 6));
-    const bottom = new THREE.Vector3(at.x, groundY, at.z);
+    group.position.set(at.x, groundY, at.z);
+    const top = new THREE.Vector3(this.rng.range(-6, 6), STORM_HEIGHT - 2, this.rng.range(-6, 6));
+    const bottom = new THREE.Vector3();
     const mat = () => new THREE.MeshBasicMaterial({ color: 0xf2f7ff, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false });
     const zigzag = (from: THREE.Vector3, to: THREE.Vector3, steps: number, width: number, wander: number) => {
       let prev = from.clone();
@@ -167,8 +169,15 @@ export class StormViews {
   }
 
   /** What moves, for the blind spot behind you. */
-  objects(): THREE.Object3D[] {
-    return [...[...this.views.values()].flatMap((sv) => [sv.root, sv.mark]), ...this.bolts.map((b) => b.group), ...this.glassViews.values()];
+  movers(): Mover[] {
+    return [
+      ...[...this.views.values()].flatMap((sv) => [
+        { object: sv.root, reach: STORM_RADIUS + 10, height: STORM_HEIGHT + 10 },
+        { object: sv.mark, reach: STRIKE_RADIUS },
+      ]),
+      ...this.bolts.map((b) => ({ object: b.group, reach: 12, height: STORM_HEIGHT })),
+      ...[...this.glassViews.values()].map((object) => ({ object, reach: 1 })),
+    ];
   }
 
   private make(): StormView {
