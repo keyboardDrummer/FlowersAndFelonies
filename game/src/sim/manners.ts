@@ -1,9 +1,9 @@
 /**
  * What the aggressive bots do about a human who walks into a place that is full already: pack hunters show an
- * angry emoji, and a lone wolf shoots a stone at them. They keep at it, now and then, until the human leaves or
+ * angry emoji, and a lone wolf shoots a stone at them, or kills them if it carries a weapon that can. They keep at it, now and then, until the human leaves or
  * the crowd thins out. Someone who was there before the crowd is left in peace.
  */
-import { BLOOM_COMFORT, BotBrain, FULL, botType } from './ai';
+import { BLOOM_COMFORT, BotBrain, FULL, botType, killer } from './ai';
 import { HEIST_LEASH } from './heist';
 import { Vec2, dist, within } from './math';
 import { BLOOM_RADIUS, Player, Sim, bloomPos } from './sim';
@@ -30,7 +30,6 @@ interface Place {
 }
 
 interface Visit {
-  key: string;
   since: number;
   /** They walked in while it was full already. */
   intruding: boolean;
@@ -41,21 +40,22 @@ interface Visit {
 }
 
 export class Manners {
-  private readonly visits = new Map<number, Visit>();
+  /** The visits of each human (by id) to the places they are in now (by key): places can overlap. */
+  private readonly visits = new Map<number, Map<string, Visit>>();
   /** Where each human was the last time. */
   private readonly before = new Map<number, Vec2>();
 
   constructor(private readonly sim: Sim) {}
 
-  /** The place a spot is in, if any. */
-  private placeAt(pos: Vec2): Place | undefined {
+  /** The places a spot is in. */
+  private placesAt(pos: Vec2): Place[] {
     const { sim } = this;
     const places: Place[] = [];
     for (const h of sim.heists) if (h.game) places.push({ key: `l${h.game.id}`, center: h.arena.center, radius: h.arena.radius + HEIST_LEASH, full: FULL.heist });
     for (const f of sim.fields) places.push({ key: `b${f.arena.id}`, center: f.arena.center, radius: f.arena.radius + 4, full: FULL.ball });
     for (const r of sim.ranges) if (r.game) places.push({ key: `s${r.game.id}`, center: r.arena.center, radius: r.arena.radius + 4, full: FULL.shoot });
     for (const b of sim.blooms) places.push({ key: `f${b.id}`, center: bloomPos(b, sim.time), radius: BLOOM_RADIUS, full: BLOOM_COMFORT });
-    return places.find((x) => within(pos, x.center, x.radius));
+    return places.filter((x) => within(pos, x.center, x.radius));
   }
 
   /** Called a few times a second. */
@@ -74,20 +74,24 @@ export class Manners {
   }
 
   private watch(h: Player, brains: BotBrain[]) {
+    const places = h.ghost ? [] : this.placesAt(h.pos);
+    const visits = this.visits.get(h.id) ?? new Map<string, Visit>();
+    this.visits.set(h.id, visits);
+    for (const key of visits.keys()) if (!places.some((x) => x.key === key)) visits.delete(key);
+    for (const place of places) this.visit(h, place, visits, brains);
+  }
+
+  private visit(h: Player, place: Place, visits: Map<string, Visit>, brains: BotBrain[]) {
     const { sim } = this;
-    const place = h.ghost ? undefined : this.placeAt(h.pos);
-    if (!place) {
-      this.visits.delete(h.id);
-      return;
-    }
     const others = sim.players.filter((q) => q !== h && !q.ghost && within(q.pos, place.center, place.radius)).length;
-    let visit = this.visits.get(h.id);
-    if (visit?.key !== place.key) {
+    let visit = visits.get(place.key);
+    if (!visit) {
       // A game that starts around someone, or a bloom that drifts over them, is not something they walked into.
       const was = this.before.get(h.id);
-      const walkedIn = !!was && !within(was, place.center, place.radius);
-      visit = { key: place.key, since: sim.time, intruding: walkedIn && others >= place.full, next: new Map(), stoneAt: 0 };
-      this.visits.set(h.id, visit);
+      // (The bloom moves too, so someone at its edge a moment ago may look just inside it now.)
+      const walkedIn = !!was && dist(was, h.pos) > 0.2 && !within(was, place.center, place.radius - 1);
+      visit = { since: sim.time, intruding: walkedIn && others >= place.full, next: new Map(), stoneAt: 0 };
+      visits.set(place.key, visit);
     }
     if (!visit.intruding || others < place.full || sim.time < visit.since + CROWD_GRACE) return;
 
@@ -100,8 +104,11 @@ export class Manners {
       // Each takes its own time, from its id.
       if (next === undefined) visit.next.set(p.id, (next = sim.time + ((p.id * 0.6180339887) % 1) * REACTION_SPREAD));
       if (sim.time < next) continue;
-      // (A lone wolf that carries another weapon has no slingshot at hand: it can only look angry.)
-      if (botType(b.personality) === 'lone wolf' && p.item === 'slingshot') {
+      const wolf = botType(b.personality) === 'lone wolf';
+      // (With a shield it can do neither: it only looks angry.)
+      if (wolf && killer(p.item)) {
+        if (!b.rage) b.attack(h);
+      } else if (wolf && p.item === 'slingshot') {
         if (sim.time < visit.stoneAt || !sim.canBeStunned(h) || dist(p.pos, h.pos) > shotStats('slingshot').maxRange * 0.7) continue;
         if (!b.slingAt(h)) continue;
         visit.stoneAt = sim.time + STONE_EVERY;

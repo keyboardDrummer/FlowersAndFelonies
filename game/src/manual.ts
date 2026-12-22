@@ -209,7 +209,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
       <p>World of Players is one big landscape full of small games that everyone plays at the same time. You walk from
       game to game: <b>flower hunts</b>, <b>pigeon shoots</b>, <b>heists</b> and <b>keep-up fields</b>, chase <b>mushrooms</b>, herd <b>deer</b>, plus <b>totems</b> that hand out
       quests to fight or to stop fights. AI players play by the same rules as you and fill the free places.
-      They only attack when a kill pays them coins: on a devil's or angel's quest, in a duel or a revenge, or for a survivor's bounty.</p>
+      They only attack when a kill pays them coins: on a devil's or angel's quest, in a duel or a revenge, or for a survivor's bounty. One exception: an armed lone wolf kills you when you crowd it (see <i>Flower hunt</i>).</p>
       <p>There are no teams: everyone plays for themselves. Your goal is to earn <b>coins</b> (◉). They are your score: they show on your
       name tag and on the leaderboard, and whatever you buy comes off them.</p>
       <h4>Public or private</h4>
@@ -395,7 +395,8 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>Picked and trampled flowers grow back somewhere else in the bloom, one every ${FLOWER_REGROW_SECONDS} s. That is enough for four to five
         players. With more, you share the same flowers and each earn less, so look for a quieter bloom.</li>
         <li>Walk into a bloom, or any other game, that is full already, and the aggressive AI players in it let you know: <b>pack hunters</b> show
-        ${EMOTES.angry}, <b>lone wolves</b> shoot their slingshot at you. They stop when you leave, or when it gets quieter.</li>
+        ${EMOTES.angry}, <b>lone wolves</b> shoot their slingshot at you, and one that carries a
+        blade or a bow comes to <b>kill</b> you. They stop when you leave, or when it gets quieter.</li>
         <li>Sprinting over a flower in the open tramples it, whoever it was meant for.</li>
       </ul>
       <h4>${dot('mushroom')}Mushrooms</h4>
@@ -421,7 +422,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>From afar, shoot <b>together</b>: a deer cannot turn in mid-hop. Shoot from different sides, or one at the deer and one just to each side of it. The archers whose shots it had just dodged are paid too.</li>
         <li>When a whole herd is dead, a new one comes ${HERD_DELAY} s later, where nobody is.</li>
         <li><b>Socialites</b>, the cooperative AI players, form teams of three to five to herd deer. If you are near their herd, they take you as part of the circle.
-        One that shows you ${EMOTES.invite} asks you along: walk up to them within 20 s to join, and you get a ${EMOTES.welcome}. Just two of them will set off with you as the third.</li>
+        One that shows you ${EMOTES.deer} asks you along: walk up to them within 20 s to join, and you get a ${EMOTES.welcome}. Just two of them will set off with you as the third.</li>
       </ul>
       <h4>${dot('shoot')}Pigeon shoot</h4>
       <ol>
@@ -474,6 +475,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>A ball that touches the ground is gone. The post hands out a ball every ${r1(BALL_DISPENSE_DELAY)} s, so a crowd can keep
         several up. After ${BALL_RESERVE} balls the post moves somewhere else.</li>
         <li>Anyone except the last toucher may catch, passers-by included.</li>
+        <li>A <b>socialite</b> alone at a post has nobody to play with, and shows you ${EMOTES.ball}: walk onto the field within 20 s, stand still, and it gets a ball.</li>
       </ul>`,
   },
   {

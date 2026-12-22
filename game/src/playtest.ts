@@ -34,7 +34,7 @@ export const PLAYTESTS: Playtest[] = [
   {
     id: 'crowded',
     label: 'Crowded bloom',
-    help: 'You stand just outside a bloom where six aggressive AI players pick flowers: it is full. Walk in, and the pack hunters show you how angry they are, while the lone wolves shoot their slingshot at you.',
+    help: 'You stand just outside a bloom where six aggressive AI players pick flowers: it is full. Walk in, and the pack hunters show you how angry they are, while the lone wolves shoot their slingshot at you. One of them carries an axe: it comes to kill you.',
   },
   {
     id: 'bike',
@@ -150,6 +150,7 @@ function crowdedTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
   const look = heading(sub(at, pos));
   botProfiles(6).forEach((b, i) => {
     const p = sim.addPlayer({ name: b.name, color: b.color, skills: b.skills, pos: w.findLand(rng, at, 2, BLOOM_RADIUS * 0.6) });
+    if (i === 5) p.item = p.carried = 'axe';
     ai.add(p, { ...b.personality, ...BOT_TYPES[i % 2 ? 'lone wolf' : 'pack hunter'] }).only = 'hunt';
   });
   return { me, look, step: (dt) => ai.update(dt) };

@@ -410,7 +410,7 @@ Bram (pack hunter) is a steady all-rounder, Ilse (lone wolf) is a fast runner, J
 and has quick reflexes, Noor (hermit) has sharp eyes and slow legs, Fenna (socialite) is a careful searcher,
 and Tijs (lone wolf) is a careless sprinter who tramples flowers. With a sword they close in and swing, with a bow
 they keep their distance and lead their shots, on an angel's quest they go after devils; with nobody to fight they
-gather flowers meanwhile. Without a quest they fight nobody (but see Emojis for lone wolves), and may hide from a devil or an avenger out for them. As
+gather flowers meanwhile. Without a quest they fight nobody (except a lone wolf someone who crowds it, see Emojis), and may hide from a devil or an avenger out for them. As
 ghosts they head for a revival totem they know, sensing the way when they know none nearby, or come back for revenge (see Revenge). A lone wolf casts the finding spell for a devil totem, a pack hunter for an angel totem once there are devils, and the peaceful types now and then for any.
 
 **Emojis.** Bots show human players what they want with an emoji over their head (`src/sim/emotes.ts`), for 3 s, turned to whom they
@@ -419,10 +419,14 @@ mean, and only when that player can see it (within 30 m, in view). Bots do not a
 - 👋🦌 A socialite in a herding team invites a human within 20 m who has their hands free, at most once a minute per human.
   Whoever then walks up to them within 20 s gets a 👍 and counts as part of the team until they are 35 m away. Two socialites
   who are one short of a team ask a human to be the third, and give up after 20 s.
+- 👋🏐 A socialite alone at a keep-up post, with nobody to play with, invites a human within 30 m and waits 20 s for them (and says 👍
+  when they walk onto the field). With a human near an empty field to ask, it finds that field worth going to. A human gets one
+  invitation a minute at most, whichever game it is for.
 - 😠 Pack hunters are angry at a human who walks into a place that is full already (`src/sim/manners.ts`): five others in a bloom or
   at a pigeon shoot, six at keep-up, eight in a heist. They start after 2 s and repeat it every 8 s.
-- Lone wolves shoot a stone at that human instead, together one every 6 s at most; one that carries another weapon can only look
-  angry. It all stops when the human leaves or the place is no longer full. Someone who was there before the crowd is left in peace.
+- Lone wolves shoot a stone at that human instead, together one every 6 s at most; one that carries a blade or a
+  bow shows 😠 and goes to kill them, though the kill pays nothing: for up to 20 s, as long as it sees them within 35 m, and
+  holding back while anyone else is in the way. With a shield it only looks angry. It all stops when the human leaves or the place is no longer full. Someone who was there before the crowd is left in peace.
 
 The *Crowded bloom* and *Herding deer* playtests show both.
 

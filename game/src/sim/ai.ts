@@ -156,12 +156,17 @@ const TEAM_NEAR = 12;
 const TEAM_WAIT = 45;
 /** A team that finds no herd, or kills nothing, for this long breaks up. */
 const TEAM_PATIENCE = 120;
+/** A lone wolf goes after someone who angered it for this long (seconds) at most, and gives up on them this far away (meters). */
+const RAGE_SECONDS = 20;
+const RAGE_RANGE = 35;
 /** After a team, a bot plays other games for this long (seconds). */
 const TEAM_REST = 60;
 /** A searching team walks side by side, this far apart (meters), to see more of the land. */
 const TEAM_ABREAST = 22;
 /** A member of a team invites a human this close (meters) to come along, and the same human at most this often (seconds). */
 const INVITE_RANGE = 20;
+/** A socialite alone at a keep-up post calls out to humans from further off, as they come to where it stands. */
+const BALL_INVITE_RANGE = 30;
 export const INVITE_EVERY = 60;
 /** They have this long (seconds) to come over. Two socialites with an invitation out wait for the answer: with the human they are three. */
 const INVITE_WAIT = 20;
@@ -494,6 +499,9 @@ function questOf(p: Player): QuestKind | 'duel' | undefined {
   return p.quest?.kind ?? (p.duel ? 'duel' : undefined);
 }
 
+/** Whether something in hand can kill: a blade or a bow, not the slingshot or a shield. */
+export const killer = (item: string | null): boolean => item !== 'slingshot' && ['blade', 'bow'].includes(weaponClass(item) ?? '');
+
 /** Whether a bot has a quest or a duel on its hands. */
 function busy(p: Player): boolean {
   return !!p.quest || !!p.duel;
@@ -592,8 +600,14 @@ export class BotBrain {
   /** Hiding from a threat: from whom, and the spot it sneaks to. */
   hiding: { from: number; spot: Vec2; inBush: boolean } | null = null;
   private fleeUntil = 0;
+  /** The human it asked to come play keep-up at a field: it waits there for them until then (set by the director). */
+  askedToPlay: { id: number; field: BallField; until: number } | null = null;
+  /** Whether there is a human near an empty keep-up field to ask along (set by the director). */
+  couldAsk: (f: BallField) => boolean = () => false;
   /** An emoji to show, to whom, and until when it turns to them. */
   private shows: { emote: Emote | null; to: number; until: number } | null = null;
+  /** Someone who angered it, whom it is out to kill until then. */
+  rage: { id: number; until: number } | null = null;
   /** Someone it shoots a stone at to drive them off, and whether it is drawing for that now. */
   private stoneFor: { id: number; until: number; drawing: boolean } | null = null;
   /** One roll per devil quest: whether to hide from it. */
@@ -681,7 +695,9 @@ export class BotBrain {
     this.mode = this.chooseMode();
     const fights = this.mode === 'ghost' || this.mode === 'devil' || this.mode === 'angel' || this.mode === 'survive' || this.mode === 'gang';
     if (!fights && this.takeCover(input)) this.mode = 'hide';
-    switch (this.mode) {
+    const foe = this.rageTarget();
+    if (foe) this.engage(input, foe);
+    else switch (this.mode) {
       case 'hide':
         break;
       case 'ghost':
@@ -765,6 +781,25 @@ export class BotBrain {
       isAggressive(this.personality) && !p.ghost && !p.ride && !busy(p) && !p.ritual && !this.gang && !this.hiding && !this.alert &&
       ['hunt', 'ball', 'range', 'shoot', 'heist'].includes(this.mode) && this.sim.canSeePlayer(p, h)
     );
+  }
+
+  /** Has it go and kill h, with the weapon it carries. */
+  attack(h: Player) {
+    this.show('angry', h);
+    this.rage = { id: h.id, until: this.sim.time + RAGE_SECONDS };
+  }
+
+  /** Whoever it is out to kill in anger now, if it still can. */
+  private rageTarget(): Player | undefined {
+    if (!this.rage) return undefined;
+    const { sim, player: p } = this;
+    const q = sim.player(this.rage.id);
+    const over =
+      !q || q.ghost || p.ghost || p.ride || busy(p) || this.hiding || this.alert || !killer(p.item) || sim.time > this.rage.until ||
+      !within(q.pos, p.pos, RAGE_RANGE) || !sim.canSeePlayer(p, q);
+    if (!over) return q;
+    this.rage = null;
+    return undefined;
   }
 
   /** Has it shoot one stone at h, if it has a clear shot. Returns whether it will. */
@@ -958,7 +993,7 @@ export class BotBrain {
     const g = this.goal;
     if (!g) return false;
     if (g.kind === 'totem') return !busy(this.player) && this.totemPos(g.totem) !== undefined;
-    if (g.kind === 'ball') return this.lonely < LONELY_SECONDS;
+    if (g.kind === 'ball') return !!this.askedToPlay || this.lonely < LONELY_SECONDS;
     if (g.kind === 'shoot') {
       // Bought or picked up a weapon on the way: it plays only with the slingshot.
       if (!this.sim.ranges.includes(g.spot) || this.player.carried !== null) return false;
@@ -1014,7 +1049,7 @@ export class BotBrain {
         const others = this.crowd(`b${f.arena.id}`, this);
         if (others >= FULL.ball && !(cur?.kind === 'ball' && cur.field === f)) continue;
         let cost = (d + 5 + CROWD_COST * Math.max(0, others - 5)) / pref('ball');
-        if (others === 0 && !f.balls.length) cost *= 3;
+        if (others === 0 && !f.balls.length && !this.couldAsk(f)) cost *= 3;
         cost *= this.whim();
         if (cur?.kind === 'ball' && cur.field === f) cost *= 0.6;
         if (cost < bestCost) {
@@ -2223,7 +2258,8 @@ export class BotBrain {
   private mateInTheWay(q: Player | Deer): boolean {
     const sim = this.sim;
     const p = this.player;
-    const mates = p.quest?.kind === 'survival' ? sim.survivalGroup(p) : [...((this.gang ?? this.team)?.members ?? []), ...(this.team?.guests ?? [])].map((id) => sim.player(id));
+    // In anger it means only the one who angered it: everyone else is spared.
+    const mates = this.rage ? sim.players : p.quest?.kind === 'survival' ? sim.survivalGroup(p) : [...((this.gang ?? this.team)?.members ?? []), ...(this.team?.guests ?? [])].map((id) => sim.player(id));
     if (!mates.length) return false;
     const toQ = heading(sub(q.pos, p.pos));
     const dq = dist(p.pos, q.pos);
@@ -2251,7 +2287,7 @@ export class BotBrain {
   /**
    * Fight a player in sight: with a blade up close, with a bow from a distance, with the slingshot to stun them
    * (for someone else to kill), or with a shield held up and pushed into them to take their weapon. With nothing
-   * to gain by a kill, it backs off.
+   * to gain by a kill, it backs off, unless they angered it.
    */
   private engage(input: PlayerInput, q: Player) {
     const sim = this.sim;
@@ -2260,7 +2296,7 @@ export class BotBrain {
     const toQ = heading(sub(q.pos, p.pos));
     const cls = weaponClass(p.item);
     // A kill that pays nothing is not worth trying: keep away instead.
-    if (!cls || !sim.killPays(p, q)) {
+    if (!cls || !(sim.killPays(p, q) || this.rage?.id === q.id)) {
       this.steer(input, add(p.pos, scale(norm(sub(p.pos, q.pos)), 4)), d < 12 && p.stamina > 0.5);
       return;
     }
@@ -3116,6 +3152,9 @@ export class AIDirector {
       this.reviveStats.revives++;
       this.reviveStats.trips += trips;
     };
+    brain.couldAsk = (f) =>
+      botType(personality) === 'socialite' && f.reserve > 0 &&
+      this.sim.players.some((h) => this.canAsk(player, h) && within(h.pos, f.arena.center, BALL_INVITE_RANGE) && within(h.pos, player.pos, 2 * BALL_INVITE_RANGE));
     brain.playsAt = (q, f) => {
       const g = this.byPlayer.get(q.id)?.goal;
       return g ? g.kind === 'ball' && g.field === f : within(q.pos, f.arena.center, f.arena.radius + 4);
@@ -3141,6 +3180,7 @@ export class AIDirector {
     if (this.mannersTimer <= 0) {
       this.mannersTimer = 0.25;
       this.manners.update(this.brains);
+      this.findPlayers();
     }
     for (const b of this.brains) b.update(dt);
   }
@@ -3305,15 +3345,44 @@ export class AIDirector {
   /** When each human was last invited, by any team. */
   private readonly invitedAt = new Map<number, number>();
 
-  /** Whether a bot can ask this human along on a hunt: they are close by, see the bot, and have their hands free. */
-  private canInvite(b: BotBrain, h: Player): boolean {
+  /** Whether a bot could ask this human to play: it sees them, they have their hands free, and nobody asked them lately. */
+  private canAsk(p: Player, h: Player): boolean {
     const { sim } = this;
-    const p = b.player;
     return (
-      h.isHuman && !h.ghost && !h.ride && !busy(h) && !sim.heistOf(h) &&
-      sim.time - (this.invitedAt.get(h.id) ?? -Infinity) >= INVITE_EVERY &&
-      within(p.pos, h.pos, INVITE_RANGE) && sim.canSeePlayer(p, h) && sim.canShow(p, h)
+      h.isHuman && h !== p && !h.ghost && !h.ride && !busy(h) && !sim.heistOf(h) &&
+      sim.time - (this.invitedAt.get(h.id) ?? -Infinity) >= INVITE_EVERY && sim.canSeePlayer(p, h)
     );
+  }
+
+  /** Whether a bot can invite this human now: they are close enough, and see the bot. */
+  private canInvite(b: BotBrain, h: Player, range = INVITE_RANGE): boolean {
+    return this.canAsk(b.player, h) && within(b.player.pos, h.pos, range) && this.sim.canShow(b.player, h);
+  }
+
+  /** Socialites alone at a keep-up field, where it takes two to play, invite a human close by and wait for them. */
+  private findPlayers() {
+    const { sim } = this;
+    for (const b of this.brains) {
+      if (botType(b.personality) !== 'socialite') continue;
+      const p = b.player;
+      const f = !p.ghost && b.mode === 'ball' && b.goal?.kind === 'ball' ? b.goal.field : undefined;
+      const asked = b.askedToPlay;
+      if (asked) {
+        const h = sim.player(asked.id);
+        const came = !!h && !h.ghost && within(h.pos, asked.field.arena.center, asked.field.arena.radius);
+        if (came && f === asked.field) b.show('welcome', h);
+        if (!h || came || f !== asked.field || sim.time > asked.until) b.askedToPlay = null;
+        continue;
+      }
+      if (!f || f.balls.length || !f.reserve || !within(p.pos, f.arena.center, f.arena.radius)) continue;
+      if (sim.players.some((q) => q !== p && !q.ghost && b.playsAt(q, f))) continue;
+      let best: Player | undefined;
+      for (const h of sim.players) if (this.canInvite(b, h, BALL_INVITE_RANGE) && (!best || dist(h.pos, p.pos) < dist(best.pos, p.pos))) best = h;
+      if (!best) continue;
+      b.show('ball', best);
+      this.invitedAt.set(best.id, sim.time);
+      b.askedToPlay = { id: best.id, field: f, until: sim.time + INVITE_WAIT };
+    }
   }
 
   /** The member closest to a human nearby asks them along, as long as there is room in the team. */
@@ -3323,7 +3392,7 @@ export class AIDirector {
       if (!h.isHuman || t.guests.has(h.id)) continue;
       const host = this.nearestMember(t, h, (b) => this.canInvite(b, h));
       if (!host) continue;
-      host.show('invite', h);
+      host.show('deer', h);
       this.invitedAt.set(h.id, this.sim.time);
       t.invited.set(h.id, { t: this.sim.time, d: dist(host.player.pos, h.pos) });
     }
@@ -3363,7 +3432,7 @@ export class AIDirector {
   }
 
   private canTeam(b: BotBrain): boolean {
-    return !b.team && this.sim.time >= b.teamRestUntil && b.freeToHerd();
+    return !b.team && !b.askedToPlay && this.sim.time >= b.teamRestUntil && b.freeToHerd();
   }
 
   private recruit(t: HerdTeam) {
