@@ -11,6 +11,7 @@ import {
   FLOCK_STAY,
   Player,
   SKY_SECONDS,
+  PIGEONS_PER_TREE,
   SPOOK_RADIUS,
   SLING_DRAW,
   ShootSpot,
@@ -91,8 +92,10 @@ describe('pigeon shoot', () => {
     const pigeons = perched(sim, r);
     expect(pigeons.length).toBe(PIGEONS_PER_SHOOT);
     for (const c of pigeons) expect(c.y).toBeGreaterThan(sim.world.groundAt(c.pos) + 2.5);
-    // A flock keeps together: a handful of neighbouring trees.
-    expect(new Set(pigeons.map((c) => c.tree)).size).toBeLessThanOrEqual(Math.ceil(PIGEONS_PER_SHOOT / 3));
+    // Spread out: at most a couple a tree (more only where the spot has too few trees).
+    const perTree = new Map<number, number>();
+    for (const c of pigeons) perTree.set(c.tree, (perTree.get(c.tree) ?? 0) + 1);
+    expect(Math.max(...perTree.values())).toBeLessThanOrEqual(Math.max(PIGEONS_PER_TREE, Math.ceil(PIGEONS_PER_SHOOT / r.game!.trees.length)));
     expect(a.item).toBe('slingshot');
     // E does nothing at the spot: there is nothing to start.
     a.input = { ...emptyInput(), interact: true };
@@ -110,11 +113,13 @@ describe('pigeon shoot', () => {
     expect(r.game!.hits[a.id]).toBe(1);
     expect(r.game!.scatters).toBe(1);
     expect(sim.inSky(r.game!)).toBe(true);
-    // Those that sat near it are up; those further off still sit.
-    for (const c of r.game!.pigeonIds.map((id) => sim.pigeon(id)!)) {
+    // Those that sat near the one hit (it, or one right next to it) are up; those further off still sit.
+    const all = r.game!.pigeonIds.map((id) => sim.pigeon(id)!);
+    const hit = all.find((c) => c.state === 'hit')!;
+    for (const c of all) {
       if (c.state === 'hit') continue;
-      if (c.state === 'perched') expect(dist(c.pos, pg.pos)).toBeGreaterThan(SPOOK_RADIUS - 2);
-      else expect(dist(c.from.pos, pg.pos)).toBeLessThanOrEqual(SPOOK_RADIUS + 2);
+      if (c.state === 'perched') expect(dist(c.pos, hit.pos)).toBeGreaterThan(SPOOK_RADIUS - 2);
+      else expect(dist(c.from.pos, hit.pos)).toBeLessThanOrEqual(SPOOK_RADIUS + 2);
     }
   });
 
