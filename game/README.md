@@ -177,13 +177,13 @@ Herds of five deer hop and graze on the land. There is no totem: whoever finds a
 
 | | |
 | --- | --- |
-| Noticing | Within 10 m a deer hears anyone who does not sneak, and sees who does, except in the 60° right behind it, until 2 m. It warns the herd within 12 m. A herd faces about the same way and turns every 15-30 s. Alone, a careful simulated player who sneaks up from right behind gets a deer about half the time, one who sneaks up from anywhere 5%, one who walks never |
+| Noticing | Within 10 m a deer hears anyone who does not sneak, and sees who does, except in the 60° right behind it, until 4 m: too far for a sword (3.3 m with its lunge) or an axe (3.5 m), but not for a spear (4.8 m). It warns the herd within 12 m. A herd faces about the same way and turns every 15-30 s. Alone, a careful simulated player who sneaks up from right behind gets a deer 40% of the time with a bow, 35% with a spear and never with a sword; from anywhere else, or walking, never |
 | Running | A deer runs from any player it notices within 10 m, 35 m far at 14 m/s: faster than a sprint or a bike. It takes the middle of the widest gap between the players within 22 m |
 | Cornered | When no gap is wider than 150° it darts about, up to 2.5 m at a time at 5 m/s, to where it has the most room. It breaks out once a gap reaches 178°. Two players always leave 180°, so this takes three |
-| Killing | Any blade or bow, and the slingshot, but no shield. A shot from within 5 m flies right at it (when aimed within 1 m of its middle) and it cannot dodge it. Players with slingshots who just walk in from all sides never get it with one or two, 80% of the time with three and always with four. Missed arrows kill whoever is behind the deer |
-| From afar | It hops 1.6 m aside for the arrow or stone that would hit it first, then cannot dodge for 0.3 s. A lone archer practically never hits; three shooting together from different sides hit about 70% of the time |
+| Killing | Any blade or bow, but no shield. A slingshot's stone makes the herd run away from the slinger; deer do not dodge stones. An arrow from within 5 m flies right at it (when aimed within 1 m of its middle) and it cannot dodge it. Players with bows who just walk in from all sides never get it with one or two, 56% of the time with three, 84% with four, 92% with five. The start zone sells no weapons: there it takes a bowyer or smithy someone built. Missed arrows kill whoever is behind the deer |
+| From afar | It hops 1.6 m aside for the arrow that would hit it first, then cannot dodge for 0.3 s. A lone archer practically never hits; three shooting together from different sides hit about 70% of the time |
 | Pay | 60 coins (×1) to every player within 22 m of the killed deer, and to archers whose arrows it dodged in the last 2 s |
-| Bots | Socialites form teams of three to five (`HerdTeam` in `src/sim/ai.ts`) |
+| Bots | Socialites form teams of three to five (`HerdTeam` in `src/sim/ai.ts`), with at least one who has a bow or a blade. With fewer than two such socialites a herd, one with the coins buys a bow (`armHunter`) |
 | Playtest | `Herding deer` in the Playtests menu |
 | Measuring | `TUNE=1 TUNE_ZONE=start npx vitest run test/herding.test.ts -t measure` prints what 40 bots kill and earn |
 

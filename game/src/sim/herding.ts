@@ -4,8 +4,8 @@
  *
  * It runs for the middle of the widest gap between the players around it. From one player that is straight away; two
  * always leave it half the world. Only when no gap is wide enough (see CORNER_GAP) is it cornered: that takes three.
- * Then it darts about inside the circle, and bolts when that opens up. It takes a weapon to kill it: a blade, or a shot
- * from so close that it cannot react. Everyone around gets the full pay.
+ * Then it darts about inside the circle, and bolts when that opens up. It takes a weapon to kill it: a blade, or an
+ * arrow from so close that it cannot react. A slingshot's stone only makes it run. Everyone around gets the full pay.
  *
  * Alone, you have to sneak up on it from right behind: it sees nearly all around (see DEER_BLIND), and the herd warns
  * each other. A shot from close enough always hits.
@@ -44,13 +44,13 @@ export const COINS_PER_DEER = 60;
 export const DEER_ALARM = 10;
 /** It sees nearly all around. Only this far to either side of straight behind it (radians) it does not see someone sneaking... */
 export const DEER_BLIND = (30 / 180) * Math.PI;
-/** ...until they are this close (meters). */
-export const DEER_TOUCH = 2;
+/** ...until they are this close (meters): just out of reach of a sword or an axe, lunge and all, but not of a spear. */
+export const DEER_TOUCH = 4;
 /** The deer of a herd graze facing about the same way (give or take this, radians), and turn after so many seconds. */
 export const HERD_TURN = 0.2;
 export const HERD_WAY_MIN = 15;
 export const HERD_WAY_MAX = 30;
-/** A shot at a deer from this close (meters) hits: one that would pass within POINT_BLANK_AIM of its middle flies right at it. */
+/** An arrow at a deer from this close (meters) hits: one that would pass within POINT_BLANK_AIM of its middle flies right at it. */
 export const POINT_BLANK = 5;
 export const POINT_BLANK_AIM = 1;
 /** Once running it looks out for players this close; those also share in the pay. */

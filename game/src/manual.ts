@@ -402,19 +402,19 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
       </ul>
       <h4>${dot('deer')}Herding</h4>
       <p>Herds of ${HERD_SIZE} deer hop and graze on the land. There is no totem and no clock: find a herd and hunt it. Every deer killed pays
-      ${COINS_PER_DEER} coins (×1) to <b>each</b> player within ${DEER_AWARE} m of it, so bring friends. The slingshot everyone has will do, and so will any bow or blade. A shield will not.</p>
+      ${COINS_PER_DEER} coins (×1) to <b>each</b> player within ${DEER_AWARE} m of it, so bring friends. It takes a <b>bow or a blade</b> to kill one: a shield will not do, and a stone from your slingshot only makes the herd run, away from you.</p>
       <ul>
         <li>A deer runs from anyone it notices within ${DEER_ALARM} m, at least ${DEER_RUN} m far and faster than any player or bike. The deer around it run along.</li>
-        <li>It hops aside for a single arrow or stone it sees coming, but a shot from within ${POINT_BLANK} m <b>always hits</b>, unless something stands in between.</li>
+        <li>It hops aside for a single arrow it sees coming, but an arrow from within ${POINT_BLANK} m <b>always hits</b>, unless something stands in between.</li>
         <li><b>Alone, sneak up on it.</b> A deer hears anyone who does not sneak. It also sees nearly all around: only in a wedge of ${Math.round((DEER_BLIND * 360) / Math.PI)}° right behind it can you
-        creep closer, up to ${DEER_TOUCH} m. One deer that notices you warns the others. A herd faces about the same way and turns now and then: wait behind them, out of earshot, for your chance.</li>
+        creep closer, up to ${DEER_TOUCH} m. One deer that notices you warns the others. A herd faces about the same way and turns now and then: wait behind them, out of earshot, for your chance. That is close enough for a bow, or for the long thrust of a <b>spear</b>. A sword or an axe needs a cornered deer.</li>
         <li>It runs for the middle of the <b>widest gap</b> between the players around it. From one player that is straight away, and two
         always leave a way out. With <b>three or more</b> spread evenly around it, it is cornered: it darts about inside the circle, away from whoever is nearest, and slips out if it gets between two of you.</li>
         <li>So make a wide circle first, a little over ${DEER_ALARM} m off, and then close in from all sides. Keep the circle even while you draw it tight, and
-        shoot from close by or strike. Mind who stands behind the deer: arrows and blades kill your friends too, and stones stun them.</li>
+        shoot from close by or strike. Mind who stands behind the deer: arrows and blades kill your friends too.</li>
         <li>From afar, shoot <b>together</b>: a deer cannot turn in mid-hop. Shoot from different sides, or one at the deer and one just to each side of it. The archers whose shots it had just dodged are paid too.</li>
         <li>When a whole herd is dead, a new one comes ${HERD_DELAY} s later, where nobody is.</li>
-        <li><b>Socialites</b>, the cooperative AI players, form teams of three to five to herd deer. If you are near their herd, they take you as part of the circle.</li>
+        <li><b>Socialites</b>, the cooperative AI players, form teams of three to five to herd deer, with at least one bow or blade among them. If you are near their herd, they take you as part of the circle.</li>
       </ul>
       <h4>${dot('shoot')}Pigeon shoot</h4>
       <ol>

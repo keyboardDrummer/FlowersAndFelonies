@@ -39,7 +39,7 @@ import { POINT_BLANK, alive } from './sim/herding';
 import { Vec2 } from './sim/math';
 import { SENSE_COST, SeekKind, seekCost, senseMax, staminaMax } from './sim/skills';
 import { HEIST_COLORS, WorldView, escapeHtml } from './render/view';
-import { Weapon, weaponClass, weaponSpec, weaponWithArticle } from './sim/weapons';
+import { Weapon, killsDeer, weaponClass, weaponSpec, weaponWithArticle } from './sim/weapons';
 import { COINS_PER_SHACK, ROD_REACH, SHACKS, SHACK_COST, SHACK_HP, SHACK_SHARE, Shack, ShackKind, isShop, seenByGhosts, shackCost, shackSpec } from './sim/shacks';
 import { Friend, friendsByTag } from './friends';
 
@@ -592,9 +592,11 @@ export class Hud {
       const herd = sim.deer.filter((d) => alive(d) && sim.canSeeDeer(me, d));
       const near = Math.round(Math.min(...herd.map((d) => dist(me.pos, d.pos))));
       this.status.innerHTML = herd.some((d) => d.state === 'cornered')
-        ? `<b class="deer">Cornered!</b> Draw the circle tight, then strike a deer or shoot it from within 5 m (<kbd>F</kbd>/click)${this.paying('cooperativeSafe')}.`
-        : near <= POINT_BLANK && !herd.some((d) => d.state === 'flee')
-          ? `<b class="deer">Close enough!</b> A shot at a deer hits from here (<kbd>F</kbd>/click)${this.paying('cooperativeSafe')}.`
+        ? `<b class="deer">Cornered!</b> Draw the circle tight, then ${killsDeer(me.item) ? `strike a deer or shoot it from within ${POINT_BLANK} m (<kbd>F</kbd>/click)` : 'let someone with a bow or a blade kill a deer: yours cannot'}${this.paying('cooperativeSafe')}.`
+        : !killsDeer(me.item)
+          ? `<b class="deer">Deer!</b> ${near} m away. It takes a bow or a blade to kill one${me.item === 'slingshot' ? '; a stone only makes them run' : ''}${this.paying('cooperativeSafe')}.`
+          : near <= POINT_BLANK && weaponClass(me.item) === 'bow' && !herd.some((d) => d.state === 'flee')
+          ? `<b class="deer">Close enough!</b> An arrow at a deer hits from here (<kbd>F</kbd>/click)${this.paying('cooperativeSafe')}.`
           : `<b class="deer">Deer!</b> ${near} m away. Surround them with at least three players, or sneak up (<kbd>C</kbd>) from right behind them, to within ${POINT_BLANK} m${this.paying('cooperativeSafe')}.`;
     } else if (sim.growingFlowers().some((f) => sim.canSee(me, f))) {
       this.status.innerHTML =

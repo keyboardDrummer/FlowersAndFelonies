@@ -2836,7 +2836,7 @@ export class Sim {
    */
   private shoot(p: Player, aimDist?: number, aimY?: number, stone = false) {
     const shot = stone ? SLING_SHOT : shotStats(p.item);
-    const prey = this.pointBlank(p);
+    const prey = stone ? undefined : this.pointBlank(p);
     if (prey) {
       // Right at it, wherever exactly it was aimed: at where the deer will be.
       const at = add(prey.pos, scale(prey.vel, dist(p.pos, prey.pos) / shot.speed));
@@ -2932,7 +2932,7 @@ export class Sim {
     }
   }
 
-  /** The deer a shot from right by it goes for: the one nearest to the line of the shot. */
+  /** The deer an arrow from right by it goes for: the one nearest to the line of the shot. */
   private pointBlank(p: Player): Deer | undefined {
     let best: Deer | undefined;
     let off = POINT_BLANK_AIM;
@@ -2948,13 +2948,14 @@ export class Sim {
     return best;
   }
 
-  /** An arrow or a stone that hits a deer kills it. */
+  /** An arrow that hits a deer kills it. A stone only makes it run, and the herd with it, away from who slung it. */
   private shotHitsDeer(a: Arrow, ground: number): boolean {
     if (a.y > ground + DEER_HEIGHT) return false;
     const d = this.deer.find((x) => alive(x) && dist(x.pos, a.pos) <= DEER_HIT_RADIUS);
     const by = d && this.player(a.owner);
     if (!d || !by) return false;
-    this.killDeer(by, d);
+    if (a.stone) this.startleHerd(d, heading(sub(d.pos, by.pos)));
+    else this.killDeer(by, d);
     return true;
   }
 
@@ -3573,7 +3574,8 @@ export class Sim {
     }
     if (!deer.length) return;
     const living = this.players.filter((p) => !p.ghost);
-    const shots = this.arrows.map((a) => ({ ...a, speed: a.speed ?? ARROW_SPEED }));
+    // A stone does them no harm: they do not dodge it.
+    const shots = this.arrows.filter((a) => !a.stone).map((a) => ({ ...a, speed: a.speed ?? ARROW_SPEED }));
     for (const d of deer) if (alive(d)) this.stepDeer(d, dt, living, shots);
   }
 
@@ -3622,7 +3624,7 @@ export class Sim {
     const close = around.some((p) => dist(p, d.pos) <= DEER_ALARM);
     if ((d.state === 'graze' || d.state === 'hop') && close && living.some((p) => deerNotices(d, p))) {
       const way = widestGap(d.pos, around)!.way;
-      for (const m of this.deer) if (m.herd === d.herd && (m.state === 'graze' || m.state === 'hop') && dist(m.pos, d.pos) <= DEER_STARTLE) this.startle(m, way);
+      this.startleHerd(d, way);
     }
     if (d.state === 'flee' || d.state === 'cornered') {
       const gap = widestGap(d.pos, around);
@@ -3693,6 +3695,11 @@ export class Sim {
       this.herdWays.set(herd, w);
     }
     return w.way;
+  }
+
+  /** A startled deer takes along those around it. */
+  private startleHerd(d: Deer, way: number) {
+    for (const m of this.deer) if (m.herd === d.herd && (m === d || ((m.state === 'graze' || m.state === 'hop') && within(m.pos, d.pos, DEER_STARTLE)))) this.startle(m, way);
   }
 
   private startle(d: Deer, way = d.facing) {
