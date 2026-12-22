@@ -105,6 +105,26 @@ stays below its cost (400), or friends could build shacks for each other to wrec
 Rough benchmark: an average player earns about 400 coins in three minutes (from the comment on `SHACK_COST`).
 That is about 130 a minute; it has not been measured.
 
+## Flower blooms and crowds
+
+A bloom has 16 flowers and grows back one every `FLOWER_REGROW_SECONDS` = 0.45 s, so 1 / 0.45 ≈ 2.2 a second. One
+player in a full bloom picks about 0.5 a second, so a bloom supports 2.2 / 0.5 ≈ **4.4 players**. With k players, each
+earns about 10 · 60 · min(0.5, 2.2 / k) coins a minute at ×1.
+
+Measured with bots (one bloom, 6 games of 4 minutes, the last 3 counted), coins a minute for each player at ×1:
+
+| Players | 1 | 3 | 5 | 6 | 8 | 10 | 15 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Before (replaced at once) | 303 | 279 | 261 | 251 | 247 | 236 | 196 |
+| One every 0.4 s | 304 | 271 | 247 | 206 | 167 | 135 | 91 |
+| **One every 0.45 s** | 307 | 276 | 228 | 198 | 154 | 127 | 83 |
+| One every 0.6 s | 304 | 273 | 183 | 156 | 116 | 94 | 62 |
+
+Bots avoid a bloom where they see more than five players. In full games of 40 (6 games of 8 minutes per zone), that took
+the average bloom from 3.6 to 2.5 players at the start, 7.9 to 3.7 in the average zone and 9.7 to 4.6 in the warzone.
+
+The test is `blooms.test.ts`.
+
 ## Theft
 
 A pickpocket takes loot(have, t) = max(0, min(have, 50 · t, max(10 · t, round(0.1 · have · t)))). Here t is

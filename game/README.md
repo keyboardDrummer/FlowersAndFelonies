@@ -134,8 +134,9 @@ of each kind that no player has built (in the start zone only a cobbler, so no w
 | Rule | In the prototype |
 | --- | --- |
 | Blooms | Flower hunt has no arena, totem or timer. Flowers grow in blooms (six on the usual map): circles of 38 m radius (as wide as a pigeon shoot) that travel at 0.5 m/s from one dry place with bushes to the next, 60 to 140 m away. They repel each other: one that comes within 81 m of another (between their middles) turns away, so they never overlap. They are not on the map and have no ring: only their flowers show where they are |
-| Flowers | A bloom always has 16 flowers, 40% of them hidden in bushes where there are any, however many players are in it. A flower that is picked or trampled is replaced at once somewhere else in the bloom; flowers the bloom leaves behind wither and are replaced too |
-| Watching others pays | Whoever is picking shows where a bloom is. Following them earns you flowers, and each flower you pick is replaced at once |
+| Flowers | A full bloom has 16 flowers, 40% of them hidden in bushes where there are any, however many players are in it. Picked and trampled flowers grow back somewhere else in the bloom, one every 0.45 s; flowers the bloom leaves behind wither and are replaced at once |
+| Watching others pays | Whoever is picking shows where a bloom is. Following them earns you flowers, and costs them little while there are at most four or five of you |
+| Crowded blooms | A bloom grows enough for four to five players. More of them share the same flowers: with bots, each earns about 230 coins a minute with 5 players, 150 with 8 and 130 with 10 (×1) |
 | No edge of the world | The map wraps around: walk off the east edge and you come back in from the west, and the same for north and south. Hills, streams and groves continue seamlessly across, and distances, fights, arrows, bot paths and both maps all take the short way around |
 | Bloom finding ritual | B, then the last number: keep still for 3 s (6 Sixth sense), and a compass points to the middle of the nearest bloom for 10 s, following it as it moves. Anyone can do it, any time. Bots do not use it |
 | Flower finding ritual | B, then the number after Find a bloom: keep still for 3 s (5 Sixth sense); for 15 s a compass and a beam lead to the nearest flower, however far, and on to the next when it is gone. Bots do not use it |
@@ -411,8 +412,8 @@ gather flowers meanwhile. Without a quest they fight nobody, and may hide from a
 ghosts they head for a revival totem they know, sensing the way when they know none nearby, or come back for revenge (see Revenge). A lone wolf casts the finding spell for a devil totem, a pack hunter for an angel totem once there are devils, and the peaceful types now and then for any.
 
 The number of AI players is chosen on the start screen, up to 100. Bots prefer quiet
-places: every other player at or headed for a pigeon shoot makes it count as further away. Blooms are the exception, as
-picked flowers are replaced at once.
+places: every other player at or headed for a pigeon shoot makes it count as further away. A bloom does so for every player over
+five they see in it, and in one that crowded they look every 10 s for something better to do.
 
 At a pigeon shoot, a bot with only its slingshot (never one with a weapon) picks a pigeon it can see, and walks (never sprints, unless it is
 careless) to a spot 8 to 13 m away with no tree trunk in the way. It leads pigeons in flight, follows the ones that

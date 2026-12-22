@@ -189,10 +189,15 @@ export const BLOOM_GAME_GAP = 5;
 /** A game only turns a bloom that has kept its course this long, so one hemmed in by games does not dither. */
 export const BLOOM_GAME_TURN_SECONDS = 20;
 /**
- * How many flowers a bloom has, however many players are in it: a bigger crowd calls for a bigger map, not for fuller
- * blooms. A flower that is picked, trampled or left behind is replaced at once, somewhere else in the bloom.
+ * How many flowers a full bloom has, however many players are in it: a bigger crowd calls for a bigger map, not for
+ * fuller blooms. A flower it leaves behind as it travels is replaced at once, a picked or trampled one grows back in time.
  */
 export const BLOOM_FLOWERS = 16;
+/**
+ * A bloom grows back one picked or trampled flower every this many seconds, however many are gone. That keeps up with
+ * four to five players; more of them share the same flowers, so each earns less (see formula.md and blooms.test.ts).
+ */
+export const FLOWER_REGROW_SECONDS = 0.45;
 export const HIDDEN_FLOWER_SHARE = 0.4;
 /** How long a flower that is picked or withered, or trampled, is kept (it shrinks, or lies there flat). */
 const FLOWER_GONE_SECONDS = 1;
@@ -754,6 +759,10 @@ export interface Bloom {
   to: Vec2;
   leftAt: number;
   arrivesAt: number;
+  /** How many of its flowers were picked or trampled and have not grown back yet. */
+  spent: number;
+  /** When the next of those grows back. */
+  growsAt: number;
 }
 
 /** The middle of a bloom at a given time. */
@@ -1164,7 +1173,7 @@ export class Sim {
         this.bloomSite(v(0, 0), 0, world.halfSize * 1.4, (c) => apart(c) && this.gameRoom(c) >= 0) ??
         this.bloomSite(v(0, 0), 0, world.halfSize * 1.4, apart) ??
         world.findLand(this.bloomRng, v(0, 0), 0, world.halfSize);
-      const b: Bloom = { id: i + 1, from, to: from, leftAt: 0, arrivesAt: 0 };
+      const b: Bloom = { id: i + 1, from, to: from, leftAt: 0, arrivesAt: 0, spent: 0, growsAt: 0 };
       this.blooms.push(b);
       this.sendBloom(b);
       for (let k = 0; k < BLOOM_FLOWERS; k++) this.growFlower(b);
@@ -2322,6 +2331,7 @@ export class Sim {
     f.state = 'picked';
     f.endedAt = this.time;
     p.stats.picked++;
+    this.spend(f);
     this.award(p, this.pay.flower);
     this.log('pick', `${p.name} picked a flower (+${this.pay.flower})`, 'good', [p.id], f.pos);
   }
@@ -2336,6 +2346,7 @@ export class Sim {
         f.by = p.id;
         f.endedAt = this.time;
         p.stats.trampled++;
+        this.spend(f);
         this.log('trample', `${p.name} trampled a flower`, 'bad', [p.id], f.pos);
       }
     }
@@ -3749,9 +3760,22 @@ export class Sim {
         (time - b.leftAt >= BLOOM_GAME_TURN_SECONDS && this.gamesNear(b).some(toward))
       )
         this.sendBloom(b);
+      // (Counting on from growsAt, not from now, keeps the pace the same at any step length.)
+      while (b.spent > 0 && time >= b.growsAt) {
+        b.spent--;
+        b.growsAt += FLOWER_REGROW_SECONDS;
+      }
       // (Over water there may be no room for all of them: a few tries a step.)
-      for (let n = growing.get(b.id) ?? 0, tries = 0; n < BLOOM_FLOWERS && tries < 4; tries++) if (this.growFlower(b)) n++;
+      for (let n = growing.get(b.id) ?? 0, tries = 0; n < BLOOM_FLOWERS - b.spent && tries < 4; tries++) if (this.growFlower(b)) n++;
     }
+  }
+
+  /** A flower was picked or trampled: its place in the bloom stays empty until one grows back. */
+  private spend(f: Flower) {
+    const b = this.blooms.find((x) => x.id === f.bloomId);
+    if (!b) return;
+    if (b.spent === 0) b.growsAt = this.time + FLOWER_REGROW_SECONDS;
+    b.spent++;
   }
 
   // ---- storms ----------------------------------------------------------------------
