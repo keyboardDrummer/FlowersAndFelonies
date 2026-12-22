@@ -9,7 +9,6 @@ import { PRICE_BASE, PRICE_OWNED_GROWTH, PRICE_TIER_GROWTH } from './sim/cosmeti
 import { BASH_DELAY, BLOCK_COOLDOWN, BLOCK_TIME, DROPPED_SECONDS, SHIELD_SPEED, STUN_IMMUNE, STUN_SECONDS, WEAPONS, WEAPON_SURVIVAL } from './sim/weapons';
 import { COINS_PER_SHACK, ROD_COST, ROD_GAP, ROD_REACH, SHACKS, SHACK_COST, SHACK_GAP, SHACK_HP, SHACK_SHARE, shackFor } from './sim/shacks';
 import {
-  ABANDON_SECONDS,
   BALL_DISPENSE_DELAY,
   BALL_PASS_DIST,
   BALL_RESERVE,
@@ -40,7 +39,6 @@ import {
   MAX_STREAK_MULTIPLIER,
   PICK_TIME,
   PIGEONS_PER_SHOOT,
-  PIGEON_FLEE_CHANCE,
   COINS_PER_DEVIL,
   COINS_PER_FLOWER,
   COINS_PER_FLYING_PIGEON,
@@ -62,7 +60,13 @@ import {
   SPOT_RANGE,
   SPOT_SECONDS,
   SNEAK_SPEED,
-  SHOOT_DURATION,
+  FLOCK_GAP,
+  FLOCK_MOVE_MIN,
+  FLOCK_STAY,
+  SKY_SECONDS,
+  VOLLEY_WINDOW,
+  NEAR_MISS,
+  SPOOK_RADIUS,
   STEAL_COOLDOWN,
   STEAL_MAX,
   STEAL_MIN,
@@ -233,7 +237,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>${dot('running')}Flowers: only the ones you can see right now, as small dots. Their blooms are not on the map</li>
         <li>${dot('mushroom')}Mushroom: only while you can see it</li>
         <li>${dot('deer')}Deer: only while you can see them</li>
-        <li>${dot('shoot')}Pigeon shoot: blue when free, ${dot('shooting')}orange while it runs</li>
+        <li>${dot('shooting')}Pigeon shoot: where a flock of pigeons is now</li>
         <li>${dot('heist')}Heist: teal when free, ${dot('heisting')}gold while it runs. A white box is your own stash</li>
         <li>${dot('keepup')}Keep-up field: violet post with a ball on top</li>
         <li>${dot('devil')}Devil totem ${dot('angel')}Angel totem ${dot('survival')}Survival totem ${dot('revive')}Revival totem (ghosts only) ${dot('judge')}Judge totem (ghosts only)</li>
@@ -417,19 +421,23 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
       </ul>
       <h4>${dot('shoot')}Pigeon shoot</h4>
       <ol>
-        <li>Find a shoot spot (a large wooded area) and hold <kbd>E</kbd> at the <b>pigeon totem</b> (a big pigeon on a perch)
-        to start a <b>${SHOOT_DURATION} s</b> shoot. If one is already running, just walk in: you play it with the <b>slingshot</b> everyone has.</li>
-        <li>${PIGEONS_PER_SHOOT} pigeons sit on top of the tree crowns. Look up (mouse up, or <kbd>R</kbd>) and shoot with <kbd>F</kbd> or
-        click. The crosshair shows where your shot goes, and a shot aimed close to a pigeon goes to its height.
-        After a shot a ring fills around it while you reload (a crossbow shows no bolt until then).</li>
-        <li>The slingshot draws in ${r2(SLING_DRAW)} s. Its stones fly in an arc; they kill nobody, but a player they hit is stunned for a moment.</li>
+        <li>A <b>flock of ${PIGEONS_PER_SHOOT} pigeons</b> sits close together on top of the tree crowns in a wooded area. There is no totem and
+        nothing to start: walk in with your <b>slingshot</b>, look up (mouse up, or <kbd>R</kbd>) and shoot with <kbd>F</kbd> or click.
+        The crosshair shows where your shot goes, and a shot aimed close to a pigeon goes to its height.</li>
+        <li><b>A hit, or a shot that only just misses</b> (within ${NEAR_MISS} m of a pigeon), <b>scatters the pigeons around it</b> (within ${SPOOK_RADIUS} m) up into the
+        sky for ${SKY_SECONDS} s, where nothing can hit them. Then they land together in other trees close by. A shot that goes wide
+        leaves them be.</li>
+        <li>Shots let go within <b>${r2(VOLLEY_WINDOW)} s</b> of the one that scattered them still hit pigeons as they take off: a <b>volley</b>.
+        Alone you get at most one pigeon per scatter; shoot <b>together</b> with others and each of you can hit one. Someone who shoots
+        too early spoils it for everyone. (Watch the others draw: a slingshot draws in ${r2(SLING_DRAW)} s.)</li>
       </ol>
       <ul>
-        <li>Pigeons fly up when someone sprints within ${STARTLE_SPRINT} m, walks within ${STARTLE_WALK} m, a shot passes close, or a
-        neighbour is hit. Usually they land in another tree, but ${pct(PIGEON_FLEE_CHANCE)} leave for good. Creep, do not sprint.</li>
-        <li>A pigeon in flight is the hard shot, and pays double.</li>
-        <li>With a <b>melee weapon</b> (a blade or the shield) you cannot play: it takes the slingshot's place, so you cannot start a shoot, and have nothing to shoot with. A bow can hit pigeons too.</li>
-        <li>A shoot ends when time runs out or no pigeons are left, and stops when the area has been empty for ${ABANDON_SECONDS} s.</li>
+        <li>The pigeons also fly up when someone sprints within ${STARTLE_SPRINT} m of them or walks right under their tree (${STARTLE_WALK} m). Creep, do not sprint.</li>
+        <li>A pigeon in flight (landing) is the hard shot, and pays double.</li>
+        <li>A flock stays about ${FLOCK_STAY / 60} minutes; then it flies off.
+        Once it is gone, or wiped out, a new flock lands ${FLOCK_GAP} s later in trees somewhere else, at least ${FLOCK_MOVE_MIN} m away.</li>
+        <li>With a <b>melee weapon</b> (a blade or the shield) you cannot hunt: it takes the slingshot's place. A bow can hit pigeons too.</li>
+        <li>Stones kill nobody, but a player they hit is stunned for a moment.</li>
       </ul>
       <h4>${dot('heist')}Heist</h4>
       <ol>
@@ -511,7 +519,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>After the ritual you look for a duel. As soon as someone else does too, wherever they are, you are matched for a duel of
         ${DUEL_SECONDS / 60} minutes, each with the weapon you carry; with none, you are lent a <b>sword</b> until it is over. You can do other things while you wait.</li>
         <li>A duel runs in the background. Call for one during a quest, and during a duel take a devil's or angel's quest, join a
-        survival, hunt flowers or play a pigeon shoot. At a running shoot the lent sword turns back into your slingshot, and you get the sword back when you leave it.</li>
+        survival, hunt flowers or hunt pigeons. Where a flock is, the lent sword turns back into your slingshot, and you get the sword back when you leave.</li>
         <li><b>Friends only</b> (<kbd>B</kbd>, then <kbd>2</kbd>): you are only matched with one of your friends who looks for a duel too.</li>
         <li>Whoever kills the other takes <b>${DUEL_STAKE} coins</b> from them: the winner gains what the loser loses.</li>
         <li>At the start you get a glimpse of where your opponent is. After that, the <b>compass ritual</b> (<kbd>B</kbd>, then <kbd>1</kbd>, ${SENSE_COST.compass}):

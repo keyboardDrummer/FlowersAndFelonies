@@ -399,11 +399,30 @@ export const ARROW_HIT_RADIUS = 0.55;
 /** Body height an arrow can hit. */
 export const PLAYER_HEIGHT = 1.8;
 
-// ---- pigeon shoots --------------------------------------------------------------
-/** How many pigeon shoot spots exist at once. Each moves after its shoot ends. */
-export const SHOOT_SPOTS = 6;
-export const SHOOT_DURATION = 75;
+// ---- pigeon shoots ---------------------------------------------------------------
+/** How many flocks of pigeons there are at once, each at its own hunt spot. */
+export const SHOOT_SPOTS = 3;
 export const PIGEONS_PER_SHOOT = 18;
+/** A flock stays at a spot about this long (seconds, give or take a quarter), unless wiped out. */
+export const FLOCK_STAY = 180;
+/** After a flock is gone, the next one comes this much later, at least this far away. */
+export const FLOCK_GAP = 20;
+export const FLOCK_MOVE_MIN = 120;
+/** A stone or arrow that passes this close to a pigeon (a near miss) spooks it; one further off does not. */
+export const NEAR_MISS = 1.8;
+/** A spooked pigeon takes those sitting this close with it up into the sky (not the whole flock). */
+export const SPOOK_RADIUS = 8;
+/** Scattered, the pigeons circle high in the sky this long, out of reach, and then land in other trees. */
+export const SKY_SECONDS = 4;
+export const SKY_HEIGHT = 24;
+/** How long the pigeons take to rise up there: slow at first. */
+export const SKY_RISE = 2;
+/** Scattered pigeons land again in trees at most this far from where they sat. */
+export const LAND_NEAR = 18;
+/** Shots let go within this long of the one that scattered the flock can still hit the pigeons as they take off: a volley. */
+export const VOLLEY_WINDOW = 0.25;
+/** A volley stone hits a pigeon taking off this much further off than one sitting still. */
+export const VOLLEY_REACH = 1.8;
 /** A pigeon sitting in a tree is the easy shot; one in flight pays far more. */
 export const COINS_PER_PIGEON = 10;
 export const COINS_PER_FLYING_PIGEON = 20;
@@ -414,12 +433,6 @@ export const PIGEON_HIT_RADIUS = 0.6;
 export const STARTLE_SPRINT = 10;
 /** Walking right under a tree flushes them too; standing still or creeping does not. */
 export const STARTLE_WALK = 3.5;
-/** A stone or arrow passing this close flushes a pigeon. */
-export const STARTLE_SHOT = 1.8;
-/** When a hit pigeon falls, the others this close fly off. */
-export const STARTLE_HIT = 4;
-/** Chance that a flushed pigeon leaves the shoot for good instead of moving to another tree. */
-export const PIGEON_FLEE_CHANCE = 0.3;
 /**
  * The slingshot everyone holds when they carry nothing else: what the pigeon shoot is played with.
  * It is quick to draw, and its stones kill nobody: a hit stuns for a moment (see weapons.ts).
@@ -535,6 +548,8 @@ export interface PlayerInput {
   aimDist?: number;
   /** The height (above sea level) the shot should be at when it gets there. Defaults to chest height. */
   aimY?: number;
+  /** Held as a slingshot draw ends: lower it without shooting (the mark is gone). */
+  holdFire?: boolean;
   /** Optional facing override (radians). */
   face?: number;
   /** Held: sneak (slower, and only seen up close). */
@@ -771,7 +786,8 @@ export function bloomPos(b: Bloom, t: number): Vec2 {
   return along(b.from, b.to, k);
 }
 
-export type PigeonState = 'perched' | 'flying' | 'hit' | 'fled';
+/** Perched in a tree, flying (landing, or leaving), up in the sky after a scatter (out of reach), hit, or gone. */
+export type PigeonState = 'perched' | 'flying' | 'sky' | 'hit' | 'fled';
 
 export interface Perch {
   pos: Vec2;
@@ -796,10 +812,26 @@ export interface Pigeon {
   /** Who hit it, and when (it tumbles down). */
   by: number | null;
   hitAt: number;
+  /** Scattered in flight: the speed (m/s, flat) it had then, which it keeps for a moment as it climbs. */
+  drift?: Vec2;
+  /** Up in the sky: which scatter sent it there (only shots let go with that one can hit it as it takes off). */
+  spook?: number;
 }
 
 /** Where a pigeon is at a given time: on its perch, or along its arcing flight. */
 export function pigeonAt(pg: Pigeon, t: number): Perch {
+  if (pg.state === 'sky') {
+    // Off slowly at first (a volley can still catch it as it takes off), then faster, up to circle high over the spot.
+    const k = Math.max(0, Math.min(1, (t - pg.flyStart) / SKY_RISE));
+    const e = k * k * k;
+    const a = t * 0.9 + pg.id * 2.4;
+    const circle = wrap(add(pg.to.pos, v(Math.sin(a) * (6 + (pg.id % 5)), Math.cos(a) * (6 + (pg.id % 5)))));
+    const along = pg.drift ? scale(pg.drift, Math.min(t - pg.flyStart, SKY_RISE) * (1 - e)) : v(0, 0);
+    return {
+      pos: wrap(add(add(pg.from.pos, along), scale(v(wrapDelta(circle.x - pg.from.pos.x), wrapDelta(circle.z - pg.from.pos.z)), e))),
+      y: pg.from.y + (pg.to.y + (pg.id % 4) - pg.from.y) * e,
+    };
+  }
   if (pg.state !== 'flying') return { pos: pg.pos, y: pg.y };
   const k = Math.max(0, Math.min(1, (t - pg.flyStart) / Math.max(0.01, pg.flyEnd - pg.flyStart)));
   const e = k * k * (3 - 2 * k);
@@ -816,14 +848,18 @@ export interface ShootGame {
   startedBy: number;
   timeLeft: number;
   pigeonIds: number[];
-  /** Indices in world.trees of the trees in the shoot area. */
+  /** Indices in world.trees of the trees in the hunt area. */
   trees: number[];
-  /** Pigeons hit in this shoot, and the coins they paid, per player id. */
+  /** Pigeons hit from this flock, and the coins they paid, per player id. */
   hits: Record<number, number>;
   earned: Record<number, number>;
   hit: number;
   fled: number;
-  emptyTime: number;
+  /** How often the flock was scattered, and when last (the volley window starts then). */
+  scatters: number;
+  scatterAt: number;
+  /** Flying off for good. */
+  leaving: boolean;
 }
 
 /** A place where pigeon shoots are played: a patch of trees with a pigeon totem. */
@@ -869,6 +905,10 @@ export interface Arrow {
   traveled: number;
   /** A slingshot stone: it can hit pigeons, and stuns the players it hits. */
   stone?: boolean;
+  /** The scatters it was let go together with (a volley): it can hit the pigeons they sent up as they take off. */
+  volleys?: number[];
+  /** When it was let go (a volley is shots let go together). */
+  firedAt?: number;
   /** Speed and how far it can fly, when not a plain bow's (a longbow or crossbow shot). */
   speed?: number;
   maxRange?: number;
@@ -924,6 +964,8 @@ export type EventType =
   | 'sling'
   | 'stun'
   | 'pigeon'
+  | 'flock'
+  | 'flockGone'
   | 'flush'
   | 'buy'
   | 'arm'
@@ -1336,30 +1378,15 @@ export class Sim {
     return this.blooms.find((b) => within(p.pos, bloomPos(b, this.time), BLOOM_RADIUS));
   }
 
-  /** The running pigeon shoot a player is taking part in (is in the area of), if any. */
+  /** The hunt spot with a flock whose area a player is in, if any. */
   rangeOf(p: Player): ShootSpot | undefined {
     if (p.ghost) return undefined;
     return this.ranges.find((r) => r.game && within(p.pos, r.arena.center, r.arena.radius + 4));
   }
 
   /**
-   * The pigeon shoot marker a player stands at, if pressing E there does something:
-   * start a shoot at a free spot. (A running one needs no E: walk in with your slingshot.)
-   */
-  rangeMarker(p: Player): ShootSpot | undefined {
-    if (p.ghost || p.ride || !this.canShootPigeons(p)) return undefined;
-    return this.ranges.find((r) => !r.game && this.time >= r.freeAt && within(p.pos, r.arena.center, CLAIM_RANGE));
-  }
-
-  /** The free shoot spot whose totem a player stands at, if they cannot start it: they carry a melee weapon. */
-  rangeRefused(p: Player): ShootSpot | undefined {
-    if (p.ghost || p.ride || this.canShootPigeons(p)) return undefined;
-    return this.ranges.find((r) => within(p.pos, r.arena.center, CLAIM_RANGE));
-  }
-
-  /**
-   * Whether a player can play a pigeon shoot: alive, with the slingshot (or a bow) to shoot with. A melee weapon
-   * (a blade or the shield) takes the slingshot's place, so with one of those you cannot play.
+   * Whether a player can hunt pigeons: alive, with the slingshot (or a bow) to shoot with. A melee weapon
+   * (a blade or the shield) takes the slingshot's place, so with one of those you cannot.
    */
   canShootPigeons(p: Player): boolean {
     return !p.ghost && !isMelee(p.carried);
@@ -1383,9 +1410,9 @@ export class Sim {
     return this.pigeons.find((pg) => pg.id === id);
   }
 
-  /** Pigeons still in play: on a branch, or flying to another one. */
+  /** Pigeons still in play: on a branch, up in the sky after a scatter, or flying to another tree. */
   livePigeons(): Pigeon[] {
-    return this.pigeons.filter((pg) => pg.state === 'perched' || (pg.state === 'flying' && !pg.leaving));
+    return this.pigeons.filter((pg) => pg.state === 'perched' || pg.state === 'sky' || (pg.state === 'flying' && !pg.leaving));
   }
 
   /**
@@ -1458,7 +1485,7 @@ export class Sim {
       best = d;
       bestD = gap;
     }
-    if (!best || this.usableTotem(p) || this.servable(p) || this.rangeMarker(p)) return undefined;
+    if (!best || this.usableTotem(p) || this.servable(p)) return undefined;
     if (this.growingFlowers().some((f) => within(p.pos, f.pos, PICK_RANGE) && this.canSee(p, f))) return undefined;
     // In a heist E handles loot first. Only hiding yields, since that can be done anywhere: else nobody with loot could pick up a weapon.
     if (p.handling || this.heistClaimable(p) || (this.heistAction(p)?.kind ?? 'hide') !== 'hide') return undefined;
@@ -1495,7 +1522,7 @@ export class Sim {
     const c = this.buildSpot(p, facing);
     if (isShop(kind) && this.shacks.some((s) => isShop(s.kind) && dist(s.pos, c) < SHACK_GAP)) return 'too close to another shack';
     if (this.shackNear(c, ROD_GAP)) return 'too close to another building';
-    const markers = [...this.ranges, ...this.fields, ...this.heists].map((h) => h.arena.center);
+    const markers = [...this.fields, ...this.heists].map((h) => h.arena.center);
     // (Totems only ghosts can see do not count: that would give them away, and ghosts float through shacks.)
     const totems = this.totems.filter((t) => t.readyAt <= this.time && !ghostOnly(t.kind)).map((t) => t.pos);
     if ([...markers, ...totems].some((m) => dist(m, c) < SHACK_GAP / 2)) return 'too close to a totem';
@@ -1875,15 +1902,14 @@ export class Sim {
     // Interact: revive or take a quest at a totem, start a shoot, pick a pocket, otherwise pick a flower.
     const totem = input.interact ? this.usableTotem(p) : undefined;
     const field = input.interact && !totem ? this.servable(p) : undefined;
-    const range = input.interact && !totem && p.pickTarget === null ? this.rangeMarker(p) : undefined;
     if (!input.interact) this.grabbing.delete(p.id);
     if (!input.interact) this.robbing.delete(p.id);
     // A weapon on the ground goes first, but walking over one does not break off a theft under way.
     const drop = input.interact && !p.steal && !this.robbing.has(p.id) && !this.grabbing.has(p.id) ? this.grabbable(p) : undefined;
-    const hoard = input.interact && !drop && !totem && !field && !range ? this.heistClaimable(p) : undefined;
-    const stealing = input.interact && !drop && !totem && !field && !range && !hoard && p.pickTarget === null && this.steal(p);
+    const hoard = input.interact && !drop && !totem && !field ? this.heistClaimable(p) : undefined;
+    const stealing = input.interact && !drop && !totem && !field && !hoard && p.pickTarget === null && this.steal(p);
     if (!stealing) p.steal = null;
-    const handling = input.interact && !drop && !totem && !field && !range && !hoard && !stealing && this.stepHandling(p, dt);
+    const handling = input.interact && !drop && !totem && !field && !hoard && !stealing && this.stepHandling(p, dt);
     if (!handling) p.handling = null;
     if (drop) {
       this.grab(p, drop);
@@ -1891,8 +1917,6 @@ export class Sim {
       this.useTotem(p, totem);
     } else if (field) {
       this.serve(field, p);
-    } else if (range) {
-      this.startShoot(range, p);
     } else if (hoard) {
       this.startHeist(hoard, p);
     } else if (handling) {
@@ -2107,7 +2131,7 @@ export class Sim {
   stealMark(p: Player): { victim: Player; problem: string | null } | undefined {
     if (p.ghost || p.ride || p.pickTarget !== null) return undefined;
     // What else E does here goes first, except hiding loot in a heist, which can be done anywhere.
-    if (this.usableTotem(p) || this.servable(p) || this.rangeMarker(p) || this.heistClaimable(p)) return undefined;
+    if (this.usableTotem(p) || this.servable(p) || this.heistClaimable(p)) return undefined;
     if (p.handling || (this.heistAction(p)?.kind ?? 'hide') !== 'hide') return undefined;
     let best: { victim: Player; problem: string | null } | undefined;
     for (const q of this.players) {
@@ -2353,7 +2377,7 @@ export class Sim {
   }
 
   private resolveCollisions() {
-    const markers: Obstacle[] = [...this.ranges, ...this.fields, ...this.heists].map((h) => ({ pos: h.arena.center, radius: 0.6 }));
+    const markers: Obstacle[] = [...this.fields, ...this.heists].map((h) => ({ pos: h.arena.center, radius: 0.6 }));
     const totems = this.totems.filter((t) => t.readyAt <= this.time);
     const solidFor = (all: boolean) => totems.filter((t) => all || !ghostOnly(t.kind)).map((t) => ({ pos: t.pos, radius: 0.55 }));
     // Revival and judge totems are not there for the living: they walk through them, as they cannot see them.
@@ -2772,6 +2796,10 @@ export class Sim {
       this.log('swing', `${p.name} swings a sword`, 'info', [p.id], p.pos, undefined, 'sword');
       this.strike(p, step);
     } else if (p.item === 'slingshot') {
+      if (input.holdFire) {
+        p.readyAt = this.time + 0.2;
+        return;
+      }
       p.readyAt = this.time + Math.max(0.2, SLING_COOLDOWN - SLING_DRAW);
       this.shoot(p, input.aimDist, input.aimY, true);
     } else if (weaponClass(p.item) === 'bow') {
@@ -2841,7 +2869,7 @@ export class Sim {
     const vy = (targetY - y + 0.5 * ARROW_GRAVITY * T * T) / T;
     const fast = shot !== BOW_SHOT && !stone ? { speed: shot.speed, maxRange: shot.maxRange } : {};
     const weapon = stone ? {} : { weapon: p.item as Weapon };
-    this.arrows.push({ id: this.nextArrowId++, owner: p.id, pos: start, y, dir, vy, traveled: 0, ...(stone ? { stone: true } : {}), ...fast, ...weapon });
+    this.arrows.push({ id: this.nextArrowId++, owner: p.id, pos: start, y, dir, vy, traveled: 0, firedAt: this.time, ...(stone ? { stone: true } : {}), ...fast, ...weapon });
     if (stone) this.log('sling', `${p.name} slings a stone`, 'info', [p.id], p.pos);
     else this.log('shoot', `${p.name} shoots ${p.item === 'crossbow' ? 'a bolt' : 'an arrow'}`, 'info', [p.id], p.pos, undefined, p.item as Weapon);
   }
@@ -4012,7 +4040,7 @@ export class Sim {
 
   /** Whether E does something else here: no flowers grow right at a totem, a game's marker or a shack. */
   private nearInteraction(p: Vec2): boolean {
-    const markers = [...this.ranges, ...this.fields, ...this.heists].map((h) => h.arena.center);
+    const markers = [...this.fields, ...this.heists].map((h) => h.arena.center);
     const totems = this.totems.filter((t) => !ghostOnly(t.kind)).map((t) => t.pos);
     return [...markers, ...totems, ...this.shacks.map((x) => x.pos)].some((m) => dist(m, p) < 4.5);
   }
@@ -4022,167 +4050,262 @@ export class Sim {
     return this.ranges.some((r) => insideArena(r.arena, p)) || this.heists.some((h) => insideArena(h.arena, p));
   }
 
-  // ---- the pigeon shoots -----------------------------------------------------
+  // ---- the pigeon shoots --------------------------------------------------------
+  // A flock of pigeons sits in the trees of a hunt spot: no totem, no start. A hit, or a shot that only just misses,
+  // scatters the pigeons around it (within SPOOK_RADIUS) up into the sky for a while; only shots let go right with it (a volley) can still hit. Pigeons in the sky cannot
+  // be hit. Then they land in other trees close by. After a few minutes the flock flies off; then (or once it is
+  // wiped out) a new flock comes to another spot, far away.
 
-  startShoot(spot: ShootSpot, starter: Player) {
+  /** A new flock settles in the trees of a hunt spot. */
+  spawnFlock(spot: ShootSpot) {
     const id = this.nextGameId++;
     const w = this.world;
     const trees = w.treesNear(spot.arena.center, spot.arena.radius - 2).map((t) => w.trees.indexOf(t));
-    // Shuffle, then seat the pigeons around the trees, at most two per tree.
-    for (let i = trees.length - 1; i > 0; i--) {
-      const j = this.rng.int(0, i + 1);
-      [trees[i], trees[j]] = [trees[j], trees[i]];
-    }
-    const count = Math.min(PIGEONS_PER_SHOOT, trees.length * 2);
     const pigeonIds: number[] = [];
-    for (let i = 0; i < count; i++) {
-      const tree = trees[i % trees.length];
-      const perch = w.perchSpot(w.trees[tree], this.rng.range(0, Math.PI * 2));
-      const pg: Pigeon = {
-        id: this.nextPigeonId++,
-        gameId: id,
-        state: 'perched',
-        pos: perch.pos,
-        y: perch.y,
-        tree,
-        from: perch,
-        to: perch,
-        flyStart: 0,
-        flyEnd: 0,
-        leaving: false,
-        by: null,
-        hitAt: 0,
-      };
-      this.pigeons.push(pg);
-      pigeonIds.push(pg.id);
+    if (trees.length) {
+      // Pigeons keep together: a few trees close to each other, at most three pigeons per tree.
+      const perches = this.flockPerches(trees, this.rng.pick(trees), PIGEONS_PER_SHOOT);
+      for (const { tree, perch } of perches) {
+        const c: Pigeon = {
+          id: this.nextPigeonId++,
+          gameId: id,
+          state: 'perched',
+          pos: perch.pos,
+          y: perch.y,
+          tree,
+          from: perch,
+          to: perch,
+          flyStart: 0,
+          flyEnd: 0,
+          leaving: false,
+          by: null,
+          hitAt: 0,
+        };
+        this.pigeons.push(c);
+        pigeonIds.push(c.id);
+      }
     }
     spot.game = {
       id,
       arenaId: spot.arena.id,
-      startedBy: starter.id,
-      timeLeft: SHOOT_DURATION,
+      startedBy: -1,
+      timeLeft: FLOCK_STAY * this.rng.range(0.75, 1.25),
       pigeonIds,
       trees,
       hits: {},
       earned: {},
       hit: 0,
       fled: 0,
-      emptyTime: 0,
+      scatters: 0,
+      scatterAt: -Infinity,
+      leaving: false,
     };
-    starter.stats.games++;
-    this.log('claim', `${starter.name} started a pigeon shoot`, 'info', [starter.id], spot.arena.center);
-    starter.pickTarget = null;
-    starter.pickProgress = 0;
-    this.duelHands();
+    this.log('flock', 'A flock of pigeons landed in the trees', 'info', [], spot.arena.center);
+  }
+
+  /** Perches for a flock: in the trees nearest to a first one, up to three pigeons a tree. */
+  private flockPerches(trees: number[], first: number, n: number): { tree: number; perch: Perch }[] {
+    const w = this.world;
+    const at = w.trees[first].pos;
+    const near = [...trees].sort((a, b) => dist(w.trees[a].pos, at) - dist(w.trees[b].pos, at));
+    const out: { tree: number; perch: Perch }[] = [];
+    for (let i = 0; out.length < n && near.length; i++) {
+      const tree = near[Math.floor(i / 3) % near.length];
+      out.push({ tree, perch: w.perchSpot(w.trees[tree], this.rng.range(0, Math.PI * 2)) });
+    }
+    return out;
   }
 
   private shootById(gameId: number): ShootGame | undefined {
     return this.ranges.find((r) => r.game?.id === gameId)?.game ?? undefined;
   }
 
-  /** Moves flying pigeons along; they land on their next tree, or are gone when they leave. */
+  /** Whether a flock is in the sky right now (scattered, not yet landed). */
+  inSky(g: ShootGame): boolean {
+    return g.pigeonIds.some((id) => this.pigeon(id)?.state === 'sky');
+  }
+
+
+  /** The pigeons within SPOOK_RADIUS of a point fly up into the sky, from wherever each is: perched, or landing. Returns the id of this scatter (0: none went up). */
+  private scatter(r: ShootSpot, cause: Player | undefined, near: Vec2): number {
+    const g = r.game!;
+    const spook = g.id * 1000 + g.scatters + 1;
+    let n = 0;
+    for (const id of g.pigeonIds) {
+      const c = this.pigeon(id);
+      if (!c || (c.state !== 'perched' && c.state !== 'flying') || c.leaving) continue;
+      const here = pigeonAt(c, this.time);
+      if (dist(here.pos, near) > SPOOK_RADIUS) continue;
+      n++;
+      if (c.state === 'flying') {
+        const next = pigeonAt(c, this.time + 0.05).pos;
+        c.drift = v(wrapDelta(next.x - here.pos.x) / 0.05, wrapDelta(next.z - here.pos.z) / 0.05);
+      } else c.drift = undefined;
+      c.state = 'sky';
+      c.spook = spook;
+      c.from = here;
+      c.pos = here.pos;
+      c.y = here.y;
+      c.to = { pos: { ...r.arena.center }, y: this.world.groundAt(r.arena.center) + SKY_HEIGHT };
+      c.flyStart = this.time;
+      c.flyEnd = this.time + SKY_SECONDS;
+    }
+    if (n === 0) return 0;
+    g.scatters++;
+    g.scatterAt = this.time;
+    this.log('flush', `${n} pigeon${n === 1 ? '' : 's'} flew up`, 'info', cause ? [cause.id] : [], near);
+    return spook;
+  }
+
+  /** A pigeon in the sky lands again in a tree of its spot (the flock lands together, near one tree). */
+  private land(g: ShootGame, pigeons: Pigeon[]) {
+    if (!g.trees.length) return;
+    // Not far from where they sat: a tree a little way from the middle of the flock.
+    const w = this.world;
+    const mid = pigeons[0].from.pos;
+    const near = g.trees.filter((t) => {
+      const d = dist(w.trees[t].pos, mid);
+      return d >= 5 && d <= LAND_NEAR;
+    });
+    const perches = this.flockPerches(g.trees, this.rng.pick(near.length ? near : g.trees), pigeons.length);
+    pigeons.forEach((c, i) => {
+      const { tree, perch } = perches[i % perches.length];
+      const here = pigeonAt(c, this.time);
+      c.state = 'flying';
+      c.tree = tree;
+      c.from = here;
+      c.to = perch;
+      c.flyStart = this.time;
+      c.flyEnd = this.time + Math.max(1.2, Math.hypot(dist(here.pos, perch.pos), here.y - perch.y) / PIGEON_SPEED);
+    });
+  }
+
+  /** The flock flies off for good, every pigeon from where it is. */
+  private flyOff(g: ShootGame) {
+    g.leaving = true;
+    const r = this.ranges.find((x) => x.game === g);
+    const away = fromHeading(this.rng.range(0, Math.PI * 2));
+    for (const id of g.pigeonIds) {
+      const c = this.pigeon(id);
+      if (!c || c.state === 'hit' || c.state === 'fled') continue;
+      const here = pigeonAt(c, this.time);
+      c.state = 'flying';
+      c.leaving = true;
+      c.from = here;
+      c.to = { pos: wrap(add(r ? r.arena.center : here.pos, scale(away, 90))), y: here.y + 25 };
+      c.flyStart = this.time;
+      c.flyEnd = this.time + 6;
+    }
+    this.log('flockGone', 'A flock of pigeons flew off', 'info', [], r?.arena.center);
+  }
+
+  /** Moves pigeons along: flights land or leave, and a flock whose time in the sky is up lands (or flies off). */
   private stepPigeons() {
-    for (const pg of this.pigeons) {
-      if (pg.state !== 'flying') continue;
-      if (this.time < pg.flyEnd) {
-        const at = pigeonAt(pg, this.time);
-        pg.pos = at.pos;
-        pg.y = at.y;
+    const landing = new Map<ShootGame, Pigeon[]>();
+    for (const c of this.pigeons) {
+      if (c.state === 'sky') {
+        if (this.time < c.flyEnd) {
+          const at = pigeonAt(c, this.time);
+          c.pos = at.pos;
+          c.y = at.y;
+          continue;
+        }
+        const g = this.shootById(c.gameId);
+        if (g) landing.set(g, [...(landing.get(g) ?? []), c]);
         continue;
       }
-      if (pg.leaving) {
-        pg.state = 'fled';
-        const g = this.shootById(pg.gameId);
+      if (c.state !== 'flying') continue;
+      if (this.time < c.flyEnd) {
+        const at = pigeonAt(c, this.time);
+        c.pos = at.pos;
+        c.y = at.y;
+        continue;
+      }
+      if (c.leaving) {
+        c.state = 'fled';
+        const g = this.shootById(c.gameId);
         if (g) g.fled++;
       } else {
-        pg.state = 'perched';
-        pg.pos = { ...pg.to.pos };
-        pg.y = pg.to.y;
+        c.state = 'perched';
+        c.pos = { ...c.to.pos };
+        c.y = c.to.y;
+      }
+    }
+    for (const [g, pigeons] of landing) {
+      if (this.flockDone(g)) this.flyOff(g);
+      else this.land(g, pigeons);
+    }
+  }
+
+  /** Whether a flock's time at this spot is up. */
+  private flockDone(g: ShootGame): boolean {
+    return g.timeLeft <= 0;
+  }
+
+  /** Sprinting near the flock, or walking right under its tree, scatters it (with no volley to go with it). */
+  private startlePigeons() {
+    for (const r of this.ranges) {
+      const g = r.game;
+      if (!g || g.leaving) continue;
+      for (const p of this.players) {
+        if (p.ghost || dist(p.pos, r.arena.center) > r.arena.radius + STARTLE_SPRINT) continue;
+        const reach = this.isRushing(p) ? STARTLE_SPRINT : len(p.vel) > 1.5 ? STARTLE_WALK : 1.2;
+        const startled = g.pigeonIds.map((id) => this.pigeon(id)).find((c) => c?.state === 'perched' && dist(c.pos, p.pos) <= reach);
+        // The one it startled, and those sitting near it.
+        if (startled && this.scatter(r, p, startled.pos) > 0) this.log('flush', `${p.name} startled the pigeons`, 'info', [p.id], p.pos);
       }
     }
   }
 
   /**
-   * Startles a perched pigeon. It flies to another tree in the shoot area, or (now
-   * and then, or if there is nowhere else to go) leaves for good.
+   * A shot hit a pigeon of this flock, or only just missed one: the pigeons around it go up. Every other shot still in the air
+   * that was let go within the volley window of this one (shooters who let go together) may still hit a pigeon as it
+   * takes off.
    */
-  private flush(pg: Pigeon): boolean {
-    if (pg.state !== 'perched') return false;
-    const g = this.shootById(pg.gameId);
-    const w = this.world;
-    const from: Perch = { pos: { ...pg.pos }, y: pg.y };
-    const others = g ? g.trees.filter((t) => t !== pg.tree) : [];
-    let to: Perch;
-    if (!g || others.length === 0 || this.rng.next() < PIGEON_FLEE_CHANCE) {
-      const r = this.ranges.find((x) => x.game === g);
-      const away = r ? norm(sub(pg.pos, r.arena.center)) : fromHeading(this.rng.range(0, Math.PI * 2));
-      const dir = fromHeading(heading(away) + this.rng.range(-0.8, 0.8));
-      to = { pos: add(pg.pos, scale(dir, 60)), y: pg.y + 16 };
-      pg.leaving = true;
-    } else {
-      // Rather a tree some way off: a pigeon does not settle right next to the danger.
-      const far = others.filter((t) => dist(w.trees[t].pos, pg.pos) > 6);
-      pg.tree = this.rng.pick(far.length ? far : others);
-      to = w.perchSpot(w.trees[pg.tree], this.rng.range(0, Math.PI * 2));
-    }
-    pg.state = 'flying';
-    pg.from = from;
-    pg.to = to;
-    pg.flyStart = this.time;
-    pg.flyEnd = this.time + Math.max(1.2, dist(from.pos, to.pos) / PIGEON_SPEED);
-    return true;
-  }
-
-  /** Flushes every perched pigeon within r of a point (in 3D), and logs it once. */
-  private flushNear(at: Vec2, y: number, r: number, cause: Player | undefined) {
-    let n = 0;
-    for (const pg of this.pigeons) {
-      if (pg.state !== 'perched' || Math.hypot(dist(pg.pos, at), pg.y - y) > r) continue;
-      if (this.flush(pg)) n++;
-    }
-    if (n > 0) this.log('flush', `${n} pigeon${n === 1 ? '' : 's'} flew up`, 'info', cause ? [cause.id] : [], at);
-  }
-
-  /** Sprinting nearby, or walking right under their tree, flushes perched pigeons. */
-  private startlePigeons() {
-    for (const r of this.ranges) {
-      if (!r.game) continue;
-      for (const p of this.players) {
-        if (p.ghost || dist(p.pos, r.arena.center) > r.arena.radius + STARTLE_SPRINT) continue;
-        const reach = this.isRushing(p) ? STARTLE_SPRINT : len(p.vel) > 1.5 ? STARTLE_WALK : 1.2;
-        let n = 0;
-        for (const id of r.game.pigeonIds) {
-          const pg = this.pigeon(id);
-          if (pg?.state === 'perched' && within(pg.pos, p.pos, reach) && this.flush(pg)) n++;
-        }
-        if (n > 0) this.log('flush', `${p.name} startled ${n} pigeon${n === 1 ? '' : 's'}`, 'info', [p.id], p.pos);
-      }
+  private shotScatters(a: Arrow, gameId: number) {
+    const r = this.ranges.find((x) => x.game?.id === gameId);
+    const g = r?.game;
+    if (!r || !g || g.leaving) return;
+    const spook = this.scatter(r, this.player(a.owner), a.pos);
+    if (!spook) return;
+    const at = a.firedAt ?? this.time;
+    // (This shot too: brushing past one pigeon, it may still hit the next as it takes off.)
+    for (const b of this.arrows) {
+      if (Math.abs((b.firedAt ?? -Infinity) - at) <= VOLLEY_WINDOW + 1e-6) b.volleys = [...(b.volleys ?? []), spook];
     }
   }
 
-  /** A shot in flight: hits a pigeon it touches, and flushes those it only passes close to. */
+  /**
+   * A shot in flight: hits a pigeon it touches (in the sky only a volley shot can, as it takes off), and scatters the
+   * flock with a hit or a near miss. A shot further off leaves them be.
+   */
   private shotNearPigeons(a: Arrow): boolean {
-    for (const pg of this.pigeons) {
-      if (pg.state !== 'perched' && pg.state !== 'flying') continue;
-      if (Math.abs(wrapDelta(pg.pos.x - a.pos.x)) > STARTLE_SHOT || Math.abs(wrapDelta(pg.pos.z - a.pos.z)) > STARTLE_SHOT) continue;
-      const d = Math.hypot(dist(pg.pos, a.pos), pg.y - a.y);
-      if (d <= PIGEON_HIT_RADIUS) {
-        this.hitPigeon(pg, this.player(a.owner));
+    let near: number | undefined;
+    for (const c of this.pigeons) {
+      // In the sky only a volley shot can hit it, while it takes off.
+      if (c.state !== 'perched' && c.state !== 'flying' && !(c.state === 'sky' && c.spook !== undefined && !!a.volleys?.includes(c.spook))) continue;
+      if (Math.abs(wrapDelta(c.pos.x - a.pos.x)) > NEAR_MISS || Math.abs(wrapDelta(c.pos.z - a.pos.z)) > NEAR_MISS) continue;
+      const d = Math.hypot(dist(c.pos, a.pos), c.y - a.y);
+      // (Taking off, it is a little off where it sat when the stone was aimed: a volley stone close by still counts.)
+      const radius = c.state === 'sky' ? PIGEON_HIT_RADIUS * VOLLEY_REACH : PIGEON_HIT_RADIUS;
+      if (d <= radius) {
+        const gameId = c.gameId;
+        this.hitPigeon(c, this.player(a.owner));
+        this.shotScatters(a, gameId);
         return true;
       }
-      // A near miss startles it once the shot has gone past (not on its way in).
-      const passed = wrapDelta(pg.pos.x - a.pos.x) * a.dir.x + wrapDelta(pg.pos.z - a.pos.z) * a.dir.z < 0;
-      if (passed && d <= STARTLE_SHOT && pg.state === 'perched') this.flushNear(pg.pos, pg.y, 0.1, this.player(a.owner));
+      if (d <= NEAR_MISS && c.state !== 'sky' && !c.leaving) near = c.gameId;
     }
+    if (near !== undefined) this.shotScatters(a, near);
     return false;
   }
 
-  private hitPigeon(pg: Pigeon, by: Player | undefined) {
-    const flying = pg.state === 'flying';
-    pg.state = 'hit';
-    pg.hitAt = this.time;
-    pg.by = by?.id ?? null;
-    const g = this.shootById(pg.gameId);
+  private hitPigeon(c: Pigeon, by: Player | undefined) {
+    const flying = c.state === 'flying';
+    c.state = 'hit';
+    c.hitAt = this.time;
+    c.by = by?.id ?? null;
+    const g = this.shootById(c.gameId);
     let bonus = '';
     if (by) {
       const pay = flying ? this.pay.flyingPigeon : this.pay.pigeon;
@@ -4195,26 +4318,26 @@ export class Sim {
       }
     }
     if (g) g.hit++;
-    this.log('pigeon', `${by ? by.name : 'Someone'} hit a ${flying ? 'flying ' : ''}pigeon${bonus}`, 'good', by ? [by.id] : [], pg.pos, pg.y);
-    // The thud sends the pigeons nearby flying.
-    this.flushNear(pg.pos, pg.y, STARTLE_HIT, by);
+    this.log('pigeon', `${by ? by.name : 'Someone'} hit a ${flying ? 'flying ' : ''}pigeon${bonus}`, 'good', by ? [by.id] : [], c.pos, c.y);
   }
 
+  /** A hunt spot: a new flock comes when it is time; a flock that is done flies off; an empty one is over. */
   private updateShoot(r: ShootSpot, dt: number) {
     const g = r.game;
-    if (!g) return;
+    if (!g) {
+      if (this.time >= r.freeAt) this.spawnFlock(r);
+      return;
+    }
     g.timeLeft -= dt;
-    const anyone = this.players.some((p) => !p.ghost && within(p.pos, r.arena.center, r.arena.radius + 4));
-    g.emptyTime = anyone ? 0 : g.emptyTime + dt;
     const remaining = g.pigeonIds.some((id) => {
-      const pg = this.pigeon(id);
-      return !!pg && (pg.state === 'perched' || (pg.state === 'flying' && !pg.leaving));
+      const c = this.pigeon(id);
+      return !!c && c.state !== 'hit' && c.state !== 'fled';
     });
-    if (g.emptyTime >= ABANDON_SECONDS) this.endShoot(r, 'abandoned');
-    else if (!remaining) this.endShoot(r, 'cleared');
-    else if (g.timeLeft <= 0) this.endShoot(r, 'time');
+    if (!remaining) this.endShoot(r, g.leaving ? 'time' : 'cleared');
+    else if (!g.leaving && !this.inSky(g) && this.flockDone(g)) this.flyOff(g);
   }
 
+  /** A flock is gone (wiped out, or flown off): a new one comes to another spot, far away, a little later. */
   endShoot(r: ShootSpot, reason: EndReason) {
     const g = r.game;
     if (!g) return;
@@ -4232,16 +4355,15 @@ export class Sim {
       endedAt: this.time,
     });
     r.game = null;
-    r.freeAt = this.time + ARENA_REST_SECONDS;
+    r.freeAt = this.time + FLOCK_GAP;
     for (let i = this.pigeons.length - 1; i >= 0; i--) {
       if (this.pigeons[i].gameId === g.id) this.pigeons.splice(i, 1);
     }
-    const why = reason === 'abandoned' ? 'everyone left the area' : reason === 'cleared' ? 'no pigeons left' : "time's up";
     const best = Object.entries(g.hits).sort((a, b) => b[1] - a[1])[0];
     const top = best ? this.player(Number(best[0])) : undefined;
     this.log(
       'end',
-      `A pigeon shoot ended, ${why}: ${g.hit} hit, ${g.fled} flew off` + (top ? `. Best shot: ${top.name} (${best[1]})` : ''),
+      `${reason === 'cleared' ? 'A flock of pigeons was wiped out' : 'A flock of pigeons is gone'}: ${g.hit} hit` + (top ? `. Best shot: ${top.name} (${best[1]})` : ''),
       'info',
       Object.keys(g.hits).map(Number),
       r.arena.center,
@@ -4250,17 +4372,17 @@ export class Sim {
     this.moveRange(r);
   }
 
-  /** A shoot spot moves to another patch of trees after its shoot. */
+  /** A hunt spot moves to another patch of trees, far away, for the next flock. */
   moveRange(r: ShootSpot) {
     const from = r.arena;
-    const next = this.findShootSite(from.center, 55, 140, r) ?? this.findShootSite(from.center, 30, 260, r);
+    // (The map wraps around: further than half of it across would come back closer.)
+    const far = this.world.halfSize * Math.SQRT2;
+    const next = this.findShootSite(from.center, FLOCK_MOVE_MIN, far, r) ?? this.findShootSite(from.center, 40, far, r);
     if (!next) return;
     r.arena = next;
     for (const t of this.totems) {
       if (dist(t.pos, next.center) < next.radius * 0.6) t.pos = this.findTotemSpot();
     }
-    const d = Math.round(dist(from.center, next.center));
-    this.log('arena', `A new pigeon shoot appeared ${d} m ${compassDir(from.center, next.center)} of the last one`, 'info', [], next.center);
   }
 
   // ---- the heists ------------------------------------------------------------
@@ -4538,20 +4660,33 @@ export class Sim {
     return null;
   }
 
-  /** A site for a shoot spot that keeps its distance from other game spots. */
+  /**
+   * A site for a hunt spot that keeps its distance from other game spots: of a few that would do, the one furthest
+   * from the blooms (blooms keep away from games; a flock moving on should not settle on top of one either).
+   */
   private findShootSite(near: Vec2, minDist: number, maxDist: number, self?: ShootSpot): Arena | null {
-    for (let attempt = 0; attempt < 120; attempt++) {
+    let best: Arena | null = null;
+    let bestRoom = -Infinity;
+    let found = 0;
+    for (let attempt = 0; attempt < 240 && found < 30; attempt++) {
       const a = this.world.findShootSite(this.rng, near, minDist, maxDist, this.nextArenaId);
-      if (!a) return null;
+      if (!a) break;
+      if (dist(a.center, near) < minDist) continue;
       if (this.shackNear(a.center, SHACK_GAP)) continue;
       if (this.ranges.some((r) => r !== self && dist(r.arena.center, a.center) < r.arena.radius + a.radius + 15)) continue;
-      // A shoot needs trees and a keep-up field is open grass, so they barely overlap; keep the markers apart.
+      // A hunt needs trees and a keep-up field is open grass, so they barely overlap; keep the markers apart.
       if (this.fields.some((f) => dist(f.arena.center, a.center) < 15)) continue;
       if (this.heists.some((h) => dist(h.arena.center, a.center) < (h.arena.radius + a.radius) * 0.65)) continue;
-      this.nextArenaId++;
-      return a;
+      found++;
+      const room = Math.min(Infinity, ...this.blooms.map((b) => dist(bloomPos(b, this.time), a.center) - a.radius));
+      if (room > bestRoom) {
+        bestRoom = room;
+        best = a;
+      }
+      if (!this.blooms.length) break;
     }
-    return null;
+    if (best) this.nextArenaId++;
+    return best;
   }
 }
 

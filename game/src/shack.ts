@@ -13,7 +13,7 @@ const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as 
 
 /** Whether E means something else for this player here than opening a shack or market (open: one is open now). */
 export function eBusyHere(sim: Sim, me: Player, open: boolean) {
-  return !!sim.usableTotem(me) || !!sim.rangeMarker(me) || !!sim.servable(me) || !!me.steal || sim.canSteal(me) || (!open && !!sim.grabbable(me));
+  return !!sim.usableTotem(me) || !!sim.servable(me) || !!me.steal || sim.canSteal(me) || (!open && !!sim.grabbable(me));
 }
 
 /** The shack a player stands at, unless it is a market (the ShopPanel's). */
