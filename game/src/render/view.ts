@@ -1898,21 +1898,19 @@ export class WorldView {
       this.senseBeam.visible = false;
     }
 
-    // Keep-up fields: the post, the edge of the field, and the balls with their shadows (nothing marks where they come down: read the flight).
+    // Keep-up fields: the post, and the balls with their shadows. Nothing marks where they come down (read the flight),
+    // nor the edge of the field: a ball may be caught anywhere, so a line there would only look like out of bounds.
     while (this.fieldMarkers.length < sim.fields.length) this.fieldMarkers.push(this.buildFieldMarker());
     const balls = sim.fields.flatMap((f: BallField) => f.balls);
     while (this.ballViews.length < balls.length) this.ballViews.push(this.makeBallView());
     sim.fields.forEach((f: BallField, i) => {
       const m = this.fieldMarkers[i];
-      this.placeMarker(m, f.arena);
       // Drawn at the copy nearest to the camera, since the map wraps around.
       const fc = this.near(f.arena.center);
       m.group.position.set(fc.x, w.terrainAt(fc.x, fc.z), fc.z);
-      m.boundary!.position.set(fc.x, 0, fc.z);
       const color = f.balls.length ? KEEPUP_COLORS.rally : f.reserve > 0 ? KEEPUP_COLORS.free : KEEPUP_COLORS.rest;
-      for (const o of [m.ring, m.band, m.boundary!]) (o.material as THREE.MeshBasicMaterial).color.setHex(color);
+      for (const o of [m.ring, m.band]) (o.material as THREE.MeshBasicMaterial).color.setHex(color);
       (m.ring.material as THREE.MeshBasicMaterial).opacity = 0.5 + 0.3 * Math.sin(time * 3);
-      (m.boundary!.material as THREE.MeshBasicMaterial).opacity = 0.3 + 0.1 * Math.sin(time * 2);
       // What is left of the reserve, the top of the pile going first.
       this.fieldPiles[i].forEach((ball, k) => (ball.visible = k < f.reserve));
       m.sway.rotation.z = Math.sin(time * 1.6 + i) * 0.04;
