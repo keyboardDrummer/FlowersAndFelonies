@@ -13,6 +13,7 @@ import {
   BLOOM_FLOWERS,
   BLOOM_RADIUS,
   BLOOM_SPEED,
+  FLOWER_REGROW_SECONDS,
   Bloom,
   bloomPos,
   COINS_PER_DEVIL,
@@ -94,17 +95,18 @@ describe('blooms', () => {
     expect([a.coins, b.coins]).toEqual([COINS_PER_FLOWER, COINS_PER_FLOWER]);
   });
 
-  it('a picked flower is replaced at once, inside the bloom', () => {
+  it('a picked flower grows back after a moment, inside the bloom', () => {
     const { sim, a } = setup();
     const b = sim.blooms[0];
     const before = growingIn(sim, b).length;
     const f = growingIn(sim, b).find((x) => !x.hidden)!;
     a.pos = { ...f.pos };
     a.input = { ...emptyInput(), interact: true };
-    let least = Infinity;
-    run(sim, PICK_TIME * 3, () => (least = Math.min(least, growingIn(sim, b).length)));
+    run(sim, PICK_TIME + 0.1);
     expect(f.state).toBe('picked');
-    expect(least).toBe(before);
+    expect(growingIn(sim, b).length).toBe(before - 1);
+    a.input = emptyInput();
+    run(sim, FLOWER_REGROW_SECONDS + 0.1);
     const back = growingIn(sim, b);
     expect(back.length).toBe(before);
     for (const f of back) expect(dist(f.pos, bloomPos(b, sim.time))).toBeLessThanOrEqual(BLOOM_RADIUS + 0.1);
@@ -179,7 +181,7 @@ describe('blooms', () => {
     }
   }, 60000);
 
-  it('a bloom has the same number of flowers however many players are in it, and they pick them', () => {
+  it('a bloom never has more than its fixed number of flowers, and is full again once the pickers leave', () => {
     const sim = new Sim(world, 3, { blooms: 1 });
     const b = sim.blooms[0];
     for (let i = 0; i < 6; i++) sim.addPlayer({ name: `P${i}`, color: 0, skills: build, pos: b.from });
@@ -190,6 +192,8 @@ describe('blooms', () => {
       expect(growingIn(sim, b).length).toBeLessThanOrEqual(BLOOM_FLOWERS);
     });
     expect(sim.players.reduce((n, p) => n + p.stats.picked, 0)).toBeGreaterThan(5);
+    for (const p of sim.players) p.input = emptyInput();
+    run(sim, BLOOM_FLOWERS * FLOWER_REGROW_SECONDS + 1);
     expect(growingIn(sim, b).length).toBeGreaterThan(BLOOM_FLOWERS * 0.9);
   });
 

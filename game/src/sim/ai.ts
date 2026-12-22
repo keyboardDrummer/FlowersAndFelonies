@@ -392,7 +392,7 @@ export const FULL = { heist: 8, ball: 6, shoot: 5 };
 /** At a crowded heist or keep-up field, each player over the comfortable number counts as this many meters of walking. */
 const CROWD_COST = 25;
 /**
- * A bloom never runs out, so a bot gets its fill of picking: every second of it makes flowers count as this much
+ * A bloom has no end, so a bot gets its fill of picking: every second of it makes flowers count as this much
  * further away (meters), up to a maximum. It wears off as fast while it does something else.
  */
 const FILL_PER_SECOND = 0.7;
@@ -819,7 +819,7 @@ export class BotBrain {
       return h ? { kind: 'heist', spot: h, gameId: h.game?.id ?? null } : null;
     }
     // Flowers: where it last saw them, or someone picking them. Without a clue it would have to go and look.
-    // Others there do not matter: a picked flower is replaced at once.
+    // Others there do not count: it does not weigh how crowded a bloom is.
     let best: Goal | null = { kind: 'hunt', clued: this.clue !== null };
     let bestCost = (((this.clue ? Math.max(0, dist(p.pos, this.clue.pos) - 10) + 5 : SEARCH_COST) + this.fill) / pref('hunt')) * this.whim();
     if (cur?.kind === 'hunt') bestCost *= 0.8;

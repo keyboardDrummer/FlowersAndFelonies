@@ -15,6 +15,7 @@ import {
   BOW_DRAW,
   SLING_DRAW,
   FLOWER_GUIDE_SECONDS,
+  FLOWER_REGROW_SECONDS,
   FLOWER_RITUAL_SECONDS,
   COMPASS_RITUAL_SECONDS,
   DEVIL_COMPASS_SECONDS,
@@ -381,7 +382,8 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>Stay with the bloom. New flowers keep growing inside it, and those it leaves behind wither.</li>
       </ol>
       <ul>
-        <li>A bloom always has the same number of flowers: one that is picked grows back somewhere else in it at once.</li>
+        <li>Picked and trampled flowers grow back somewhere else in the bloom, one every ${FLOWER_REGROW_SECONDS} s. That is enough for four to five
+        players. With more, you share the same flowers and each earn less, so look for a quieter bloom.</li>
         <li>Sprinting over a flower in the open tramples it, whoever it was meant for.</li>
       </ul>
       <h4>${dot('mushroom')}Mushrooms</h4>
