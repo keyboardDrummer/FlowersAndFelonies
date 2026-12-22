@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { Weapon } from '../sim/weapons';
 import { ROD_HEIGHT, ROD_REACH, SHACK_HP, ShackKind, shackSpec } from '../sim/shacks';
 import { bootDisplay } from './boots';
+import { mergeStatic } from './merge';
 import { weaponDisplay } from './weapons';
 
 /**
@@ -120,12 +121,15 @@ export function buildShack(kind: ShackKind, hp: number = SHACK_HP): THREE.Group 
   // It leans more with every hit.
   s.house.rotation.set([0, -0.02, -0.06][damage], 0, [0, 0.07, 0.17][damage]);
   root.add(s.house);
+  // What moves or changes on its own stays a part of its own.
+  mergeStatic(root, ['display', 'charge'].flatMap((name) => root.getObjectByName(name) ?? []));
   if (damage < 2) {
     if (damage === 1) sign.rotation.z = 0.35;
     const turner = new THREE.Group();
     turner.name = 'sign';
     turner.position.y = kind === 'ranged' ? 3.75 : kind === 'rod' ? ROD_HEIGHT * 0.62 : 3.05;
     turner.add(sign);
+    mergeStatic(turner);
     root.add(turner);
   }
   return root;

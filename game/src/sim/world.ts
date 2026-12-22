@@ -1,4 +1,4 @@
-import { Rng, Vec2, add, dist, fromHeading, norm, scale, setWrapPeriod, sub, v, wrap, wrapCoord, wrapDelta, wrapPeriod } from './math';
+import { Rng, Vec2, add, dist, fromHeading, norm, scale, setWrapPeriod, sub, v, within, wrap, wrapCoord } from './math';
 import { PLAIN, Zone } from './zones';
 
 /**
@@ -119,8 +119,10 @@ export class World {
   readonly trees: Tree[] = [];
   readonly bushes: Bush[] = [];
   readonly boulders: Boulder[] = [];
-  private readonly obstacleBuckets = new Map<number, Obstacle[]>();
-  private readonly bushBuckets = new Map<number, Bush[]>();
+  private readonly obstacleBuckets: Buckets<Obstacle>;
+  private readonly bushBuckets: Buckets<Bush>;
+  /** The trees, by their index in `trees`. */
+  private readonly treeBuckets: Buckets<number>;
   readonly spawnPoint: Vec2;
   readonly firstArena: Arena;
   private readonly noise: ValueNoise;
@@ -138,6 +140,9 @@ export class World {
     this.size = halfSize * 2;
     this.n = this.size;
     setWrapPeriod(this.size);
+    this.obstacleBuckets = new Buckets(this.size);
+    this.bushBuckets = new Buckets(this.size);
+    this.treeBuckets = new Buckets(this.size);
     this.noise = new ValueNoise(rng);
     this.detail = new ValueNoise(rng);
     this.heights = new Float32Array(this.n * this.n);
@@ -319,6 +324,7 @@ export class World {
       };
       this.trees.push(t);
       this.addObstacle({ pos: p, radius: t.trunkRadius });
+      this.treeBuckets.add(p, this.trees.length - 1);
     }
     for (let i = 0; i < 15000 && this.bushes.length < 1400; i++) {
       const p = v(rng.range(-H, H), rng.range(-H, H));
@@ -328,22 +334,26 @@ export class World {
       if (this.bushesNear(p, 3).length > 0) continue;
       const b = { pos: p, radius: r };
       this.bushes.push(b);
-      pushTo(this.bushBuckets, bucketKey(p), b);
+      this.bushBuckets.add(p, b);
     }
   }
 
   private addObstacle(o: Obstacle) {
-    pushTo(this.obstacleBuckets, bucketKey(o.pos), o);
+    this.obstacleBuckets.add(o.pos, o);
   }
 
   /** Tree trunks and boulders that come within r of p. */
   obstaclesNear(p: Vec2, r: number): Obstacle[] {
-    return nearby(this.obstacleBuckets, p, r + 3.5).filter((o) => dist(o.pos, p) <= r + o.radius);
+    const out: Obstacle[] = [];
+    for (const o of this.obstacleBuckets.around(p, r + 3.5)) if (within(o.pos, p, r + o.radius)) out.push(o);
+    return out;
   }
 
   /** Bushes whose centers are within r of p. */
   bushesNear(p: Vec2, r: number): Bush[] {
-    return nearby(this.bushBuckets, p, r).filter((b) => dist(b.pos, p) <= r);
+    const out: Bush[] = [];
+    for (const b of this.bushBuckets.around(p, r)) if (within(b.pos, p, r)) out.push(b);
+    return out;
   }
 
   // ---- queries ---------------------------------------------------------------
@@ -472,11 +482,11 @@ export class World {
     return null;
   }
 
-  /** Trees whose trunks stand within r of p. */
+  /** Trees whose trunks stand within r of p, in the order they have in `trees`. */
   treesNear(p: Vec2, r: number): Tree[] {
-    return this.trees.filter(
-      (t) => Math.abs(wrapDelta(t.pos.x - p.x)) <= r && Math.abs(wrapDelta(t.pos.z - p.z)) <= r && dist(t.pos, p) <= r,
-    );
+    const out: number[] = [];
+    for (const i of this.treeBuckets.around(p, r)) if (within(this.trees[i].pos, p, r)) out.push(i);
+    return out.sort((a, b) => a - b).map((i) => this.trees[i]);
   }
 
   /**
@@ -504,41 +514,52 @@ export class World {
   }
 }
 
-/** Buckets wrap around with the map: a bucket index is taken modulo the number across. */
-function bucketIndex(c: number) {
-  const across = Math.max(1, Math.round(wrapPeriodOr(2000) / BUCKET));
-  return ((Math.floor((c + 1000) / BUCKET) % across) + across) % across;
-}
+/**
+ * Things that stay where they are, in buckets of BUCKET metres, to find those close to a spot quickly.
+ * Buckets wrap around with the map: a bucket index is taken modulo the number across.
+ */
+class Buckets<T> {
+  private readonly buckets = new Map<number, T[]>();
+  /** What is in each block of buckets asked for so far, always in the same order. */
+  private readonly blocks = new Map<number, T[]>();
+  private readonly across: number;
 
-function bucketKey(p: Vec2) {
-  return bucketIndex(wrapCoord(p.x)) * 10000 + bucketIndex(wrapCoord(p.z));
-}
-
-function wrapPeriodOr(fallback: number) {
-  return wrapPeriod() || fallback;
-}
-
-function pushTo<T>(m: Map<number, T[]>, key: number, item: T) {
-  const list = m.get(key);
-  if (list) list.push(item);
-  else m.set(key, [item]);
-}
-
-function nearby<T>(m: Map<number, T[]>, p: Vec2, r: number): T[] {
-  const out: T[] = [];
-  const across = Math.max(1, Math.round(wrapPeriodOr(2000) / BUCKET));
-  const span = Math.min(across - 1, Math.ceil((2 * r) / BUCKET) + 1);
-  const bx0 = Math.floor((wrapCoord(p.x) - r + 1000) / BUCKET);
-  const bz0 = Math.floor((wrapCoord(p.z) - r + 1000) / BUCKET);
-  for (let dx = 0; dx <= span; dx++) {
-    for (let dz = 0; dz <= span; dz++) {
-      const bx = (((bx0 + dx) % across) + across) % across;
-      const bz = (((bz0 + dz) % across) + across) % across;
-      const list = m.get(bx * 10000 + bz);
-      if (list) out.push(...list);
-    }
+  constructor(size: number) {
+    this.across = Math.max(1, Math.round(size / BUCKET));
   }
-  return out;
+
+  private index(c: number) {
+    return ((Math.floor(c / BUCKET) % this.across) + this.across) % this.across;
+  }
+
+  add(p: Vec2, item: T) {
+    const key = this.index(wrapCoord(p.x) + 1000) * 10000 + this.index(wrapCoord(p.z) + 1000);
+    const list = this.buckets.get(key);
+    if (list) list.push(item);
+    else this.buckets.set(key, [item]);
+    this.blocks.clear();
+  }
+
+  /** Everything within r of p, and some things around it: check the distance. Not a copy: leave it as it is. */
+  around(p: Vec2, r: number): readonly T[] {
+    const { across } = this;
+    const span = Math.min(across - 1, Math.ceil((2 * r) / BUCKET) + 1);
+    const bx0 = this.index(wrapCoord(p.x) - r + 1000);
+    const bz0 = this.index(wrapCoord(p.z) - r + 1000);
+    const key = (bx0 * across + bz0) * across + span;
+    let block = this.blocks.get(key);
+    if (!block) {
+      block = [];
+      for (let dx = 0; dx <= span; dx++) {
+        for (let dz = 0; dz <= span; dz++) {
+          const list = this.buckets.get(((bx0 + dx) % across) * 10000 + ((bz0 + dz) % across));
+          if (list) for (const item of list) block.push(item);
+        }
+      }
+      this.blocks.set(key, block);
+    }
+    return block;
+  }
 }
 
 export const insideArena = (a: Arena, p: Vec2) => dist(p, a.center) <= a.radius;
