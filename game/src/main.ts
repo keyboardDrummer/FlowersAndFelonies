@@ -532,7 +532,7 @@ function run(
     shack.update();
     saveWardrobe(me);
     sounds();
-    const line = fps.frame(began, performance.now());
+    const line = fps.frame(began, performance.now(), view.gpu.ms);
     if (line) $('fps').textContent = line;
     requestAnimationFrame(frame);
   };
