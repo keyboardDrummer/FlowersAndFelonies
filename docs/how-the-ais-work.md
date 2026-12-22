@@ -1,6 +1,6 @@
 # World of Players: How the AIs work
 
-Last updated: 2026-12-16. The living version of this doc is the "How the AIs work" tab of the game design Claude Doc; this file is a snapshot. It describes the bots in `game/src/sim/ai.ts` and `game/src/sim/roster.ts`.
+Last updated: 2026-12-21. The living version of this doc is the "How the AIs work" tab of the game design Claude Doc; this file is a snapshot. It describes the bots in `game/src/sim/ai.ts` and `game/src/sim/roster.ts`.
 
 ## At a glance
 
@@ -27,13 +27,13 @@ A bot checks these in order and does the first that applies (about 5 times a sec
 4. **Sees a devil within 22 m?** Hider: rolls its caution once, then may sneak into a bush.
 5. **In a pigeon shoot it went for, with only the slingshot?** Pigeon shooter: picks a pigeon, finds a clear shot, aims ahead of it.
 6. **Otherwise: choose the cheapest goal** of flower hunt, pigeon shoot, keep-up field, or devil or angel totem.
-   - cost = (distance + 5 m) ÷ how much its role likes it
+   - cost = (distance + 5 m) ÷ how much its personality likes it
    - × more for every player already there or on the way (not for flowers: a picked one is replaced at once)
    - × a random whim between 0.55 and 1.8
 
    It keeps the chosen goal until that is done or gone, for at most 60 s.
 
-The cost makes a bot go for what earns coins closest by. Its role makes favourite activities count as closer (see Roles and personality). Each other player at or heading for a place makes it costlier, so bots spread out: +30% each at a shoot, +100% each at a totem, because only one player gets a totem's quest. The random whim also keeps them from all flocking to the same place. A few adjustments apply on top:
+The cost makes a bot go for what earns coins closest by. Its personality makes favourite activities count as closer (see Personality). Each other player at or heading for a place makes it costlier, so bots spread out: +30% each at a shoot, +100% each at a totem, because only one player gets a totem's quest. The random whim also keeps them from all flocking to the same place. A few adjustments apply on top:
 
 - Flowers count from where it last saw them, or someone picking them. Without such a clue, going to look for them counts as a 55 m walk. A bloom never runs out, so a bot gets its fill: every second of picking adds 0.7 m (up to 80 m), which wears off while it does something else.
 - A shoot with 3 or fewer pigeons left costs double.
@@ -42,32 +42,64 @@ The cost makes a bot go for what earns coins closest by. Its role makes favourit
 - The bot's current goal gets a discount (0.4 to 0.8), so it does not switch on a whim.
 - Before choosing, a bot that knows no totem it would like may cast the finding spell, then chooses again once the spell shows the way.
 
-## Roles and personality
+## Personality
 
-Every bot has one of three roles. A role does not forbid anything: it makes the bot's favourite kind of activity count as closer than it is. The numbers below divide the distance, so 2.6 means a devil totem 26 m away feels like 10 m to a fighter.
+Every bot has a personality on two axes, each a number from 0 to 1:
 
-| Role | Flower hunt | Pigeon shoot | Keep-up | Devil totem | Angel totem | Hides from devils |
-| --- | --- | --- | --- | --- | --- | --- |
-| Builder | 1.4 | 1.1 | 0.9 | 1.3 | 0.9 | 70% of the time |
-| Fighter | 1.0 | 1.3 | 0.5 | 2.6 | 0.8 | 25% |
-| Guardian | 1.0 | 1.1 | 1.1 | 1.1 | 1.8 | 40% |
+- **Aggression**, from peaceful to aggressive: how much it likes fighting and taking. It drives devil quests, duels, revenge, gangs, buying weapons (and which), robbing in a heist, and stunning people with the slingshot in a fight. Peaceful bots hide from devils more.
+- **Teamwork**, from soloist to team player: how much it likes playing with others, and for them. It drives keep-up, survivals, gangs, angel quests, guarding its own stash and building shacks (a team player builds with fewer coins in hand). Soloists prefer flowers, race for nearly every mushroom they see and sneak up to a stash more often.
 
-On top of the role, a bot has three traits:
+The corners of the two axes are the four types of bots:
+
+| | Soloist | Team player |
+| --- | --- | --- |
+| **Aggressive** | **Lone wolf**: devil quests, duels, robs in heists, buys a spear, great axe or crossbow | **Pack hunter**: angel quests, gangs, revenge, buys a longbow or shield |
+| **Peaceful** | **Hermit**: flowers, mushrooms, sneaking, hides from devils, rarely buys a weapon | **Socialite**: keep-up, survivals, builds shacks, guards its stash, mostly stays with the slingshot |
+
+Every bot sits near a corner, at most 0.15 away on each axis, always at the same spot. All its behaviours are blends of the values at the ends, so a bot halfway would act halfway. A type forbids nothing: it makes some activities count as closer than they are. The numbers below divide the distance, so 3.2 means a devil totem 32 m away feels like 10 m to a lone wolf.
+
+| Counts as closer | Lone wolf | Pack hunter | Hermit | Socialite |
+| --- | --- | --- | --- | --- |
+| Flower hunt | 1 | 1 | 1.5 | 1.1 |
+| Pigeon shoot | 1.2 | 1.2 | 1.1 | 1.1 |
+| Heist | 1.6 | 1.2 | 1.1 | 1.1 |
+| Keep-up | 0.55 | 1.1 | 0.55 | 1.1 |
+| Devil totem | 3.2 | 2 | 1.2 | 1.2 |
+| Angel totem | 0.8 | 1.8 | 0.8 | 1.2 |
+| Survival totem | 0.6 | 1.2 | 0.6 | 1.2 |
+
+| Chance that it... | Lone wolf | Pack hunter | Hermit | Socialite |
+| --- | --- | --- | --- | --- |
+| hides from a devil it spots | 30% | 30% | 70% | 70% |
+| joins a survival being gathered | 45% | 80% | 45% | 80% |
+| joins a gang against survivors | 45% | 70% | 10% | 30% |
+| takes revenge when killed | 85% | 85% | 40% | 40% |
+| buys a weapon when it has only the slingshot (per life) | 90% | 90% | 35% | 35% |
+| buys a better weapon (per life) | 60% | 60% | 15% | 15% |
+| robs while there is loot left in the hoard | 70% | 40% | 20% | 20% |
+| guards its stash once the hoard is gone | 20% | 55% | 20% | 55% |
+| sneaks the last stretch to a stash | 70% | 50% | 70% | 50% |
+| races for a mushroom it sees | 100% | 70% | 100% | 70% |
+| uses its slingshot in a fight (per opponent) | 100% | 100% | 50% | 50% |
+
+A bot builds a shack once it has 1.7 (soloist) to 1.1 (team player) times its cost in coins.
+
+On top of its type, a bot has three traits:
 
 - **Reflex** (0.5 to 0.85, default 0.7): the chance to raise a shield in time against a sword swing. Against arrows it is 15% lower. Quick reflexes also mean a keep-up jump with a little more time to spare.
 - **Careless** (about 15% of bots): sprints close to flowers and tramples some, guesses keep-up landings worse, and passes less accurately.
-- **Caution**: the chance to hide when it spots someone armed, set by role (last column above).
+- **Caution**: its own chance to hide when it spots someone armed, instead of the one its aggression gives. No bot has one set for now.
 
-The first six bots are hand-made characters. The rest are generated, cycling builder, fighter, guardian, with a skill build that leans toward what the role needs: builders toward Sight and Sixth sense, fighters and guardians toward Running.
+The first six bots are hand-made characters. The rest are generated, cycling hermit, pack hunter, lone wolf, socialite, with a skill build that leans toward what the type needs: hermits and socialites toward Sight and Sixth sense, lone wolves and pack hunters toward Running.
 
-| Bot | Role | Sight | Sixth sense | Running | Character |
+| Bot | Type | Sight | Sixth sense | Running | Character |
 | --- | --- | --- | --- | --- | --- |
-| Bram | Guardian | 5 | 2 | 5 | Steady all-rounder, reflex 0.75 |
-| Ilse | Fighter | 2 | 2 | 8 | Very fast |
-| Joost | Guardian | 3 | 7 | 2 | Sixth-sense specialist, reflex 0.85 |
-| Noor | Builder | 7 | 3 | 2 | Sharp eyes, slow legs |
-| Fenna | Builder | 5 | 5 | 2 | Careful flower searcher |
-| Tijs | Fighter | 3 | 2 | 7 | Careless, reflex 0.5, sprints over flowers |
+| Bram | Pack hunter | 5 | 2 | 5 | Steady all-rounder, reflex 0.75 |
+| Ilse | Lone wolf | 2 | 2 | 8 | Very fast |
+| Joost | Socialite | 3 | 7 | 2 | Sixth-sense specialist, reflex 0.85 |
+| Noor | Hermit | 7 | 3 | 2 | Sharp eyes, slow legs |
+| Fenna | Socialite | 5 | 5 | 2 | Careful searcher |
+| Tijs | Lone wolf | 3 | 2 | 7 | Careless, reflex 0.5, sprints over flowers |
 
 ## Behaviour in each game
 
@@ -105,7 +137,7 @@ A devil totem's quest gives a sword or a bow for hunting players. An angel totem
 
 ### Finding totems
 
-A bot only goes for a totem it has found. When it knows no totem it would like, it casts the finding spell (T): a fighter looks for a devil totem, a guardian for an angel totem once someone is armed, and a builder for any totem, half of the time. It does not cast the spell among flowers, because there the Sixth sense is for flowers.
+A bot only goes for a totem it has found. When it knows no totem it would like, it casts the finding spell (T): a lone wolf looks for a devil totem, a pack hunter for an angel totem once there are devils, and a hermit or socialite for any totem, half of the time. It does not cast the spell among flowers, because there the Sixth sense is for flowers.
 
 ### Devil bots: hunting players
 
@@ -127,7 +159,7 @@ The search covers the distance a sneaker could have crept since, up to 26 m. Clo
 
 ### Unarmed bots: hiding
 
-An unarmed bot that sees someone armed within 22 m rolls once per devil quest whether to hide, using its caution (builders 70%, guardians 40%, fighters 25%). If it hides, it sneaks to the nearest bush away from the threat. If there is none, it goes behind a tree, or else just away. It stays still until the devil is 32 m away or out of sight for 6 seconds. If the devil walks openly (not sneaking) within 3.5 m, the bot gives up hiding and sprints away for 3 seconds.
+An unarmed bot that sees someone armed within 22 m rolls once per devil quest whether to hide, by its caution (about 70% for hermits and socialites, 30% for lone wolves and pack hunters). If it hides, it sneaks to the nearest bush away from the threat. If there is none, it goes behind a tree, or else just away. It stays still until the devil is 32 m away or out of sight for 6 seconds. If the devil walks openly (not sneaking) within 3.5 m, the bot gives up hiding and sprints away for 3 seconds.
 
 ### Angel bots: disarming
 
@@ -139,8 +171,8 @@ Anyone holding a shield also defends automatically. For each sword swing aimed a
 
 A duel starts with a ritual instead of a totem: the player keeps still for 3 seconds and is then matched with anyone else looking for a duel. Both fight with the weapon they carry (a sword is lent to one who has none) for 10 minutes, and the winner takes 150 coins from the loser.
 
-- **Calling for a duel.** Each time a free bot picks a new goal, it may also call for a duel: fighters 10% of the time, guardians 4%, builders 2%. It never calls while on a quest, as a ghost, or while picking flowers.
-- **Answering.** While someone has an open call (not friends-only), a free bot answers now and then. Per second that is about 7% for a fighter, 3% for a guardian and 1.5% for a builder.
+- **Calling for a duel.** Each time a free bot picks a new goal, it may also call for a duel: lone wolves 10% of the time, pack hunters 5%, hermits and socialites 2%. It never calls while on a quest, as a ghost, or while picking flowers.
+- **Answering.** While someone has an open call (not friends-only), a free bot answers now and then. Per second that is about 7% for a lone wolf, 4% for a pack hunter and 1.5% for a hermit or socialite.
 - **Keeping still.** During a ritual the bot stands still and does nothing else. If it spots someone armed nearby, it breaks the ritual off and carries on as usual.
 - **Fighting.** In a duel only the opponent counts. A bot fights them like a devil, with whatever it holds, when they are within 60 m and in sight. Otherwise it walks to where it last saw or sensed them, for up to 25 seconds. When that trail is cold, it keeps still for the compass ritual to sense them again, or gathers flowers until its Sixth sense allows the ritual.
 
@@ -165,4 +197,4 @@ Bots cross the landscape with a path finder on a 1 m grid. It avoids boulders, t
 - **Public game.** A public game always holds 40 players. Bots fill the places humans do not take: each human who joins replaces one bot, and each human who leaves brings one back.
 - **Which bot leaves.** The one furthest from any human, preferring bots that are not in a game or on a quest.
 - **Where a new bot appears.** Of six random spots, the one furthest from any human, so nobody sees it pop up.
-- **Host changes.** The bots run on the hosting player's computer. When the host leaves and another player takes over, the bots carry on with the same personalities. A bot whose personality was lost gets a role by its player number and a reflex of 0.7.
+- **Host changes.** The bots run on the hosting player's computer. When the host leaves and another player takes over, the bots carry on with the same personalities. A bot whose personality was lost gets a type by its player number and a reflex of 0.7.
