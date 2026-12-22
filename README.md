@@ -1,4 +1,4 @@
-# worldOfPlayers
+# Flowers & Felonies
 3d MMO game with dynamic systems
 
 ## Contributing

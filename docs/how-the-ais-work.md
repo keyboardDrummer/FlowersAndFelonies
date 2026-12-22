@@ -1,4 +1,4 @@
-# World of Players: How the AIs work
+# Flowers & Felonies: How the AIs work
 
 Last updated: 2026-12-21. The living version of this doc is the "How the AIs work" tab of the game design Claude Doc; this file is a snapshot. It describes the bots in `game/src/sim/ai.ts` and `game/src/sim/roster.ts`.
 
@@ -82,7 +82,7 @@ Every bot sits near a corner, at most 0.15 away on each axis, always at the same
 | races for a mushroom it sees | 100% | 70% | 100% | 70% |
 | uses its slingshot in a fight (per opponent) | 100% | 100% | 50% | 50% |
 
-Bots build until there are enough buildings, but are slow to replace a lost one. A bot builds a shack (a market, cobbler, smithy or bowyer; in the start zone only a market or cobbler) when all of this holds:
+Bots build until there are enough buildings, but are slow to replace a lost one. A bot builds a shack (a market, cobbler, smithy or bowyer) when all of this holds:
 
 - There are too few. Enough for 40 players is one market, three cobblers, two smithies and two bowyers. Shacks built by humans count too.
 - A shack lost in the last 3 minutes still counts as standing. An average player earns a shack in about that time, so humans slowly take over by filling a gap before a bot does.
@@ -145,12 +145,12 @@ Keep-up needs company. An empty field with no ball counts as three times further
 
 Only socialites herd deer, and never alone. The director brings them together, like a gang that hunts survivors:
 
-1. **Form a team.** When at least three socialites with nothing on their hands are within 130 m of one of them, they form a team of three to five. There are never more teams than herds. They gather first; who is not there after 45 seconds is left behind.
+1. **Form a team.** When at least three socialites with nothing on their hands are within 130 m of one of them, they form a team of three to five. At least one of them must have a bow or a blade, since a slingshot kills no deer. When too few socialites have one (two for every herd), one with the coins goes to buy a bow first. There are never more teams than herds. They gather first; who is not there after 45 seconds is left behind.
 2. **Search.** They walk side by side, 22 m apart, to a place they have not searched yet, until one of them sees deer. What one sees, all know.
 3. **Make a circle.** They spread evenly around the herd at 16 m, just too far to scare it, walking around it rather than through it. A human close to the herd counts as part of the circle: the bots take the other sides.
-4. **Close in.** When no gap in the circle is wider than about 140°, they all walk in at once. Around a cornered deer they draw the circle in together, evenly spread; once everyone is within 5 m the nearest one pounces. Each uses what it holds, slingshot, bow or blade, on a deer within 4.5 m (or a blade's reach), too close for it to dodge, but not with a teammate in the way. One with a shield only holds the circle. When the herd breaks out, they make a new circle.
+4. **Close in.** When no gap in the circle is wider than about 140°, they all walk in at once. Around a cornered deer they draw the circle in together, evenly spread; once everyone is within 5 m the nearest one with a bow or a blade pounces. Each uses its bow or blade on a deer within 4.5 m (or a blade's reach), too close for it to dodge, but not with anyone in the way. One with a shield or a slingshot only holds the circle. When the herd breaks out, they make a new circle.
 
-A team that kills nothing for two minutes breaks up, and its members play other games for a minute. A team that drops below three recruits, or breaks up. Bots do not shoot at deer from afar.
+A team that kills nothing for two minutes breaks up, and its members play other games for a minute. A team that drops below three recruits, or breaks up. Bots do not shoot at deer from afar, and do not sneak up on them alone.
 
 ## Devils, angels and ghosts
 

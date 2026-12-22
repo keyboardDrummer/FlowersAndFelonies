@@ -1,10 +1,10 @@
-# World of Players: Game Design Doc
+# Flowers & Felonies: Game Design Doc
 
 Last updated: 2026-12-08. The living version of this doc is a Claude Doc; this file is a snapshot.
 
 ## Vision and pillars
 
-World of Players is a 3D sandbox MMO about player-built organization. The world is open and dangerous, power stays roughly flat, and the interesting play comes from people working together or preying on those who do.
+Flowers & Felonies is a 3D sandbox MMO about player-built organization. The world is open and dangerous, power stays roughly flat, and the interesting play comes from people working together or preying on those who do.
 
 1. **Organization is the content.** Players form something like companies, for example haulers, hunting crews and escort services. Other groups form predatory outfits (bandits, extortion rings, bounty hunters) that profit off the productive ones.
 2. **Anyone can attack anyone.** There are no PvP safeguards. Every player can still defend themselves to some degree. *How* is open; options are in the Open design questions section.
