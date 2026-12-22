@@ -448,10 +448,14 @@ const PICKER_SEEN = 40;
 const SEARCH_COST = 55;
 /** A game with this many players (counting those on their way) is full: a bot not in it already looks for something else. */
 export const FULL = { heist: 8, ball: 6, shoot: 5 };
-/** At a crowded heist or keep-up field, each player over the comfortable number counts as this many meters of walking. */
+/** A bloom grows back enough for about this many players, the bot itself included (see FLOWER_REGROW_SECONDS). */
+const BLOOM_COMFORT = 5;
+/** In a bloom more crowded than that, a bot looks this often (s) whether there is something better to do. */
+const CROWDED_RETHINK = 10;
+/** At a crowded bloom, heist or keep-up field, each player over the comfortable number counts as this many meters of walking. */
 const CROWD_COST = 25;
 /**
- * A bloom never runs out, so a bot gets its fill of picking: every second of it makes flowers count as this much
+ * A bloom has no end, so a bot gets its fill of picking: every second of it makes flowers count as this much
  * further away (meters), up to a maximum. It wears off as fast while it does something else.
  */
 const FILL_PER_SECOND = 0.7;
@@ -489,6 +493,8 @@ export class BotBrain {
   /** Where it is headed for coins. */
   goal: Goal | null = null;
   private goalTimer = 0;
+  /** When it may next consider leaving a crowded bloom. */
+  private crowdedAt = 0;
   private retarget = true;
   private sprintUntil = 0;
   /** Totems this bot found: seen, or reached with the finding spell. */
@@ -811,6 +817,15 @@ export class BotBrain {
     if (!this.only && !this.inHeist() && !(this.goal?.kind === 'ball' && dist(p.pos, this.goal.field.arena.center) < this.goal.field.arena.radius) && this.seenMushroom()) return 'mushroom';
     // (A heist is played to its end: what is in the stash only pays then.)
     const valid = this.goalValid();
+    if (valid && this.goal?.kind === 'hunt' && this.sim.time >= this.crowdedAt && this.seenAtFlowers() >= BLOOM_COMFORT) {
+      this.crowdedAt = this.sim.time + CROWDED_RETHINK;
+      const better = this.chooseGoal(true);
+      if (better && better.kind !== 'hunt') {
+        this.headsFor(this.goal, better);
+        this.goal = better;
+        this.goalTimer = GOAL_MAX_HOLD;
+      }
+    }
     if ((this.goalTimer <= 0 && !this.inHeist()) || !valid) {
       this.goalTimer = GOAL_MAX_HOLD;
       const was = this.goal;
@@ -889,9 +904,9 @@ export class BotBrain {
       return h ? { kind: 'heist', spot: h, gameId: h.game?.id ?? null } : null;
     }
     // Flowers: where it last saw them, or someone picking them. Without a clue it would have to go and look.
-    // Others there do not matter: a picked flower is replaced at once.
+    // Every player over the comfortable number that it sees there counts as a walk: they share what the bloom grows.
     let best: Goal | null = { kind: 'hunt', clued: this.clue !== null };
-    let bestCost = (((this.clue ? Math.max(0, dist(p.pos, this.clue.pos) - 10) + 5 : SEARCH_COST) + this.fill) / pref('hunt')) * this.whim();
+    let bestCost = (((this.clue ? Math.max(0, dist(p.pos, this.clue.pos) - 10) + 5 : SEARCH_COST) + this.fill + CROWD_COST * Math.max(0, this.seenAtFlowers() + 1 - BLOOM_COMFORT)) / pref('hunt')) * this.whim();
     if (cur?.kind === 'hunt') bestCost *= 0.8;
     if (withTotems) {
       for (const f of sim.fields) {
@@ -981,6 +996,13 @@ export class BotBrain {
       }
     }
     return best;
+  }
+
+  /** How many others it sees around where it last knew flowers to be. */
+  private seenAtFlowers(): number {
+    const { sim, player: p, clue } = this;
+    if (!clue) return 0;
+    return sim.players.filter((q) => q !== p && !q.ghost && within(q.pos, clue.pos, BLOOM_RADIUS) && sim.inView(p, q.pos) && sim.canSeePlayer(p, q)).length;
   }
 
   /**
