@@ -203,7 +203,7 @@ export function removeBot(sim: Sim, ai: AIDirector): boolean {
   for (const p of sim.players) {
     if (p.isHuman) continue;
     const gap = Math.min(1000, ...humans.map((h) => dist(h.pos, p.pos)));
-    const busy = sim.bloomOf(p) || sim.rangeOf(p) || p.quest ? 500 : 0;
+    const busy = sim.bloomOf(p) || sim.rangeOf(p) || sim.crownAreaOf(p) || p.quest ? 500 : 0;
     if (gap - busy > bestScore) {
       bestScore = gap - busy;
       best = p;

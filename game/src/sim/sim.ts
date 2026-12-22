@@ -60,6 +60,23 @@ import {
   totemSightRange,
 } from './skills';
 import { BLIND_SPOT_ANGLE, PLAYER_RADIUS } from './constants';
+import {
+  COINS_PER_CROWN,
+  CROWN_CLOSE,
+  CROWN_CLOSE_PAY,
+  CROWN_GAP,
+  CROWN_GLINT_EVERY,
+  CROWN_GLINT_SECONDS,
+  CROWN_LEASH,
+  CROWN_PAY_SECONDS,
+  CROWN_REACH,
+  CROWN_SPEED,
+  CROWN_SPOTS,
+  CROWN_STAY,
+  CROWN_VEIL,
+  CrownSpot,
+  Crowned,
+} from './crown';
 import { Arena, Obstacle, World, insideArena } from './world';
 import { Zone, zonePay } from './zones';
 import {
@@ -661,6 +678,8 @@ export interface Player {
   devilSense: { id: number | null; until: number } | null;
   pickTarget: number | null;
   pickProgress: number;
+  /** Wearing the crown (see crown.ts). */
+  crown: Crowned | null;
   /** Picking someone's pocket: whose (player id), since when, and when it succeeds. */
   steal: { victim: number; start: number; end: number } | null;
   /** The last theft from this player: when, what it took, and whether they noticed yet. Forgotten once they can be robbed again. */
@@ -941,6 +960,10 @@ export type EventType =
   | 'post'
   | 'pick'
   | 'mushroom'
+  | 'crown'
+  | 'crownDrop'
+  | 'crownGone'
+  | 'glint'
   | 'deer'
   | 'glass'
   | 'trample'
@@ -1057,6 +1080,7 @@ export function payIn(zone: Zone) {
     pigeon: solo(COINS_PER_PIGEON),
     flyingPigeon: solo(COINS_PER_FLYING_PIGEON),
     pass: zonePay(zone, 'cooperativeSafe', COINS_PER_PASS),
+    crown: zonePay(zone, 'competitiveSafe', COINS_PER_CROWN),
     mushroom: zonePay(zone, 'competitiveSafe', COINS_PER_MUSHROOM),
     deer: zonePay(zone, 'cooperativeSafe', COINS_PER_DEER),
     glass: zonePay(zone, 'competitiveSafe', COINS_PER_GLASS),
@@ -1088,6 +1112,9 @@ export class Sim {
   readonly flowers: Flower[] = [];
   /** Where flowers grow. Only the host moves them; players never get to see more of them than their flowers. */
   readonly blooms: Bloom[] = [];
+  /** The areas with a crown to hide with (see crown.ts). Each moves somewhere else after a while. */
+  readonly crowns: CrownSpot[] = [];
+  private readonly crownRng: Rng;
   /** Mushrooms: a few at a time, each one coming up where nobody is (see mushrooms.ts). */
   readonly mushrooms: Mushroom[] = [];
   /** When the next mushroom may come up (one at a time, MUSHROOM_DELAY apart). */
@@ -1156,7 +1183,7 @@ export class Sim {
   constructor(
     readonly world: World,
     seed = 1,
-    opts: { blooms?: number; mushrooms?: number; herds?: number; shootSpots?: number; ballFields?: number; totems?: Partial<Record<TotemKind, number>>; storms?: number } = {},
+    opts: { blooms?: number; mushrooms?: number; herds?: number; shootSpots?: number; ballFields?: number; crowns?: number; totems?: Partial<Record<TotemKind, number>>; storms?: number } = {},
   ) {
     // Another world, of another size, may have been made since this one.
     setWrapPeriod(world.size);
@@ -1188,6 +1215,13 @@ export class Sim {
     const judgeRng = new Rng(seed * 15485863 + 47);
     for (let i = 0; i < counts.judge; i++) {
       this.totems.push({ id: this.nextTotemId++, kind: 'judge', pos: this.findTotemSpot(undefined, judgeRng), readyAt: 0, charges: 1 });
+    }
+    // Crowns go where there is still room. Their own random numbers too.
+    this.crownRng = new Rng(seed * 32452843 + 61);
+    for (let i = 0; i < (opts.crowns ?? zone.games.crowns ?? CROWN_SPOTS); i++) {
+      // The first one is not too far from the start.
+      const a = (i === 0 ? this.findCrownSite(world.spawnPoint, 40, 130) : null) ?? this.findCrownSite(v(0, 0), 0, world.halfSize * 1.4);
+      if (a) this.crowns.push({ arena: a, pos: { ...a.center }, wearer: null, until: null, freeAt: 0, glintAt: 0, payAt: 0, glint: null });
     }
     this.shackRng = new Rng(seed * 6700417 + 5);
     this.keepNeutralShacks();
@@ -1247,6 +1281,7 @@ export class Sim {
       devilSense: null,
       pickTarget: null,
       pickProgress: 0,
+      crown: null,
       steal: null,
       robbed: null,
       coins: wardrobe.coins,
@@ -1326,7 +1361,7 @@ export class Sim {
   resumeAsHost(c: Partial<SimCounters> | undefined) {
     const above = (ids: number[]) => ids.reduce((m, x) => Math.max(m, x + 1), 1);
     const games = [...this.ranges.map((r) => r.game?.id ?? 0), ...this.results.map((r) => r.gameId)];
-    const arenas = [...this.ranges, ...this.fields].map((h) => h.arena.id);
+    const arenas = [...this.ranges, ...this.fields, ...this.crowns].map((h) => h.arena.id);
     this.eventSeq = Math.max(this.eventSeq, c?.eventSeq ?? 0, ...this.events.map((e) => e.seq));
     this.nextPlayerId = Math.max(this.nextPlayerId, c?.nextPlayerId ?? 0, above(this.players.map((p) => p.id)));
     this.nextFlowerId = Math.max(this.nextFlowerId, c?.nextFlowerId ?? 0, above(this.flowers.map((f) => f.id)));
@@ -1648,7 +1683,13 @@ export class Sim {
    * are always seen.
    */
   canSeePlayer(viewer: Player, q: Player): boolean {
-    if (q === viewer || q.ghost || q.hideWidth === null) return true;
+    if (q === viewer || q.ghost) return true;
+    // Whoever just took the crown is seen by nobody; when it glints, by everybody.
+    if (q.crown) {
+      if (this.time < q.crown.veilUntil) return false;
+      if (this.time < q.crown.glintUntil) return true;
+    }
+    if (q.hideWidth === null) return true;
     const since = viewer.watching[q.id];
     if (since !== undefined && this.time - since >= SPOT_SECONDS) return true;
     return this.time < (viewer.spotted[q.id] ?? -Infinity);
@@ -1659,13 +1700,18 @@ export class Sim {
    * sight, and not in the blind spot behind it. Close by, that is anywhere in view.
    */
   inGaze(viewer: Player, q: Player): boolean {
-    if (q.hideWidth === null) return false;
+    if (q.hideWidth === null || this.isVeiled(q)) return false;
     if (!within(q.pos, viewer.pos, SPOT_RANGE)) return false;
     const rel = sub(q.pos, viewer.pos);
     const d = len(rel);
     const f = fromHeading(viewer.facing);
     if (rel.x * f.x + rel.z * f.z < VIEW_COS * d) return false;
     return Math.abs(rel.x * f.z - rel.z * f.x) <= q.hideWidth * sightFactor(viewer.skills);
+  }
+
+  /** Whether a player just took the crown, and cannot be seen yet. */
+  isVeiled(p: Player): boolean {
+    return !!p.crown && this.time < p.crown.veilUntil;
   }
 
   /** Players who started hiding this step. */
@@ -1702,7 +1748,7 @@ export class Sim {
     }
     for (const q of this.players) {
       if (q.hideWidth === null) continue;
-      const fresh = this.justHid.includes(q);
+      const fresh = this.justHid.includes(q) && !this.isVeiled(q);
       for (const v of this.players) {
         if (v === q || v.watching[q.id] !== undefined) continue;
         if (this.inGaze(v, q)) {
@@ -1818,6 +1864,7 @@ export class Sim {
     this.startlePigeons();
     this.stepBlooms();
     this.stepMushrooms();
+    this.stepCrowns();
     this.stepStorms();
     for (const r of this.ranges) this.updateShoot(r, dt);
     this.duelHands();
@@ -1892,10 +1939,13 @@ export class Sim {
     if (!input.interact) this.grabbing.delete(p.id);
     if (!input.interact) this.robbing.delete(p.id);
     // A weapon on the ground goes first, but walking over one does not break off a theft under way.
-    const drop = input.interact && !p.steal && !this.robbing.has(p.id) && !this.grabbing.has(p.id) ? this.grabbable(p) : undefined;
-    const stealing = input.interact && !drop && !totem && !field && p.pickTarget === null && this.steal(p);
+    const crown = input.interact && !totem && !field ? this.takeableCrown(p) : undefined;
+    const drop = input.interact && !crown && !p.steal && !this.robbing.has(p.id) && !this.grabbing.has(p.id) ? this.grabbable(p) : undefined;
+    const stealing = input.interact && !crown && !drop && !totem && !field && p.pickTarget === null && this.steal(p);
     if (!stealing) p.steal = null;
-    if (drop) {
+    if (crown) {
+      this.takeCrown(p, crown);
+    } else if (drop) {
       this.grab(p, drop);
     } else if (totem) {
       this.useTotem(p, totem);
@@ -1968,6 +2018,7 @@ export class Sim {
     if (p.action) speed *= p.action.kind === 'block' ? SHIELD_SPEED : 0.5;
     // Walking (or sprinting) backwards, against the way you face, is a little slower.
     if (moving && Math.abs(angleDiff(heading(move), p.facing)) > Math.PI / 2) speed *= BACKWARD_SPEED;
+    if (p.crown) speed *= CROWN_SPEED;
     if (p.ghost) speed = WALK_SPEED * GHOST_SPEED;
     if (moving && !p.ghost) {
       // Uphill is slower, downhill a little faster.
@@ -2111,7 +2162,7 @@ export class Sim {
   stealMark(p: Player): { victim: Player; problem: string | null } | undefined {
     if (p.ghost || p.ride || p.pickTarget !== null) return undefined;
     // What else E does here goes first.
-    if (this.usableTotem(p) || this.servable(p)) return undefined;
+    if (this.usableTotem(p) || this.servable(p) || this.takeableCrown(p)) return undefined;
     let best: { victim: Player; problem: string | null } | undefined;
     for (const q of this.players) {
       if (q === p || q.ghost || !this.atPockets(p, q)) continue;
@@ -3564,6 +3615,7 @@ export class Sim {
       if (wet || hi - lo > (relax ? 6 : 3.5)) continue;
       if (this.ranges.some((s) => dist(c, s.arena.center) < s.arena.radius + r + 8)) continue;
       if (this.fields.some((f) => dist(c, f.arena.center) < r * 2 + 30)) continue;
+      if (this.crowns.some((h) => dist(c, h.arena.center) < h.arena.radius + r)) continue;
       return { id: this.nextArenaId++, center: c, radius: r };
     }
     return null;
@@ -3765,6 +3817,128 @@ export class Sim {
     this.log('deer', `${by.name} killed a deer${others ? ` with ${others} other${others === 1 ? '' : 's'}` : ''} (+${this.pay.deer} each)`, 'good', [by.id, ...helpers.filter((p) => p !== by).map((p) => p.id)], d.pos);
   }
 
+  // ---- the hidden crown -------------------------------------------------------
+  // (The rules in short are at the top of crown.ts.)
+
+  /** Whether there is a crown in this area now. */
+  hasCrown(c: CrownSpot): boolean {
+    return this.time >= c.freeAt;
+  }
+
+  /** The area with a crown that a player is in, if any. */
+  crownAreaOf(p: Player): CrownSpot | undefined {
+    if (p.ghost) return undefined;
+    return this.crowns.find((c) => this.hasCrown(c) && within(p.pos, c.arena.center, c.arena.radius + CROWN_LEASH));
+  }
+
+  /** Who looks for the crown: everyone alive in its area but its wearer. */
+  crownSeekers(c: CrownSpot): Player[] {
+    return this.players.filter((p) => !p.ghost && p.id !== c.wearer && within(p.pos, c.arena.center, c.arena.radius + CROWN_LEASH));
+  }
+
+  /** The crown a player can take right now, if any: from the ground, or off the head of someone they see. */
+  takeableCrown(p: Player): CrownSpot | undefined {
+    if (p.ghost || p.ride || p.crown || p.action) return undefined;
+    return this.crowns.find((c) => {
+      if (!this.hasCrown(c) || !within(p.pos, c.pos, CROWN_REACH)) return false;
+      const wearer = c.wearer === null ? undefined : this.player(c.wearer);
+      return !wearer || (wearer !== p && this.canSeePlayer(p, wearer));
+    });
+  }
+
+  private takeCrown(p: Player, c: CrownSpot) {
+    const from = c.wearer === null ? undefined : this.player(c.wearer);
+    if (from) from.crown = null;
+    p.crown = { veilUntil: this.time + CROWN_VEIL, glintUntil: 0 };
+    p.pickTarget = null;
+    p.pickProgress = 0;
+    c.wearer = p.id;
+    c.pos = { ...p.pos };
+    c.until ??= this.time + CROWN_STAY;
+    c.glint = null;
+    c.glintAt = this.time + CROWN_VEIL + CROWN_GLINT_EVERY;
+    c.payAt = this.time + CROWN_VEIL + CROWN_PAY_SECONDS;
+    // Whoever was looking at them loses them.
+    for (const q of this.players) {
+      delete q.watching[p.id];
+      delete q.spotted[p.id];
+    }
+    this.log('crown', from ? `${p.name} took the crown from ${from.name}` : `${p.name} took the crown`, 'good', from ? [p.id, from.id] : [p.id], p.pos);
+  }
+
+  private stepCrowns() {
+    for (const c of this.crowns) {
+      if (!this.hasCrown(c)) continue;
+      const p = c.wearer === null ? undefined : this.player(c.wearer);
+      if (c.until !== null && this.time >= c.until) {
+        this.moveCrown(c, p);
+        continue;
+      }
+      if (c.wearer === null) continue;
+      if (!p || p.ghost || p.ride || !within(p.pos, c.arena.center, c.arena.radius + CROWN_LEASH)) {
+        this.dropCrown(c, p);
+        continue;
+      }
+      c.pos = { ...p.pos };
+      if (this.time >= c.glintAt) {
+        c.glint = { pos: { ...p.pos }, at: this.time };
+        c.glintAt = this.time + CROWN_GLINT_EVERY;
+        p.crown!.glintUntil = this.time + CROWN_GLINT_SECONDS;
+        this.log('glint', `The crown glints on ${p.name}'s head`, 'info', [p.id], p.pos);
+      }
+      if (this.time >= c.payAt) {
+        c.payAt = this.time + CROWN_PAY_SECONDS;
+        this.award(p, this.crownPay(c));
+      }
+    }
+  }
+
+  /** What its wearer earns at every pay: nothing with nobody looking for them, more with someone close by. */
+  crownPay(c: CrownSpot): number {
+    const seekers = this.crownSeekers(c);
+    if (!seekers.length) return 0;
+    return this.pay.crown * (seekers.some((q) => within(q.pos, c.pos, CROWN_CLOSE)) ? CROWN_CLOSE_PAY : 1);
+  }
+
+  /** The crown falls: its wearer died, left, got on a bike or walked out of the area. */
+  private dropCrown(c: CrownSpot, p: Player | undefined) {
+    if (p) {
+      p.crown = null;
+      c.pos = { ...p.pos };
+    }
+    c.wearer = null;
+    c.glint = null;
+    // Never out of reach: just inside the edge at most, and on dry land.
+    const off = sub(c.pos, c.arena.center);
+    if (len(off) > c.arena.radius - 1) c.pos = wrap(add(c.arena.center, scale(norm(off), c.arena.radius - 1)));
+    if (this.world.blocked(c.pos)) c.pos = this.world.findLand(this.crownRng, c.pos, 0, 6);
+    this.log('crownDrop', p ? `${p.name} lost the crown` : 'The crown lies on the ground', 'info', p ? [p.id] : [], c.pos);
+  }
+
+  /** The crown is gone from this area: a new one comes up in another. */
+  private moveCrown(c: CrownSpot, p: Player | undefined) {
+    if (p) p.crown = null;
+    this.log('crownGone', 'The crown moved on', 'info', p ? [p.id] : [], c.pos);
+    const from = c.arena;
+    c.arena = this.findCrownSite(from.center, 55, 140, c) ?? this.findCrownSite(from.center, 30, this.world.halfSize * 1.4, c) ?? from;
+    Object.assign(c, { pos: { ...c.arena.center }, wearer: null, until: null, glint: null, freeAt: this.time + CROWN_GAP });
+  }
+
+  /** An area for a crown: with places to hide, and apart from the other games. */
+  private findCrownSite(near: Vec2, minDist: number, maxDist: number, self?: CrownSpot): Arena | null {
+    for (let attempt = 0; attempt < 150; attempt++) {
+      const a = this.world.findCrownSite(this.crownRng, near, minDist, maxDist, this.nextArenaId);
+      if (!a) return null;
+      if (this.crowns.some((h) => h !== self && dist(h.arena.center, a.center) < h.arena.radius + a.radius + 15)) continue;
+      if (this.fields.some((h) => dist(h.arena.center, a.center) < h.arena.radius + a.radius)) continue;
+      if (this.ranges.some((r) => dist(r.arena.center, a.center) < (r.arena.radius + a.radius) * 0.65)) continue;
+      if ([...this.totems, ...this.shacks].some((t) => dist(t.pos, a.center) < 8)) continue;
+      this.nextArenaId++;
+      return a;
+    }
+    return null;
+  }
+
   // ---- mushrooms --------------------------------------------------------------
 
   /** Rots the mushrooms nobody picked in time, clears away old ones, and lets a new one come up where nobody is. */
@@ -3955,7 +4129,7 @@ export class Sim {
 
   /** The games of the map that blooms keep away from. */
   private gameArenas(): Arena[] {
-    return [...this.ranges, ...this.fields].map((g) => g.arena);
+    return [...this.ranges, ...this.fields, ...this.crowns].map((g) => g.arena);
   }
 
   /** How much room a bloom with its middle here keeps from the nearest game (below 0: closer than BLOOM_GAME_GAP). */
@@ -4079,9 +4253,9 @@ export class Sim {
     return [...markers, ...totems, ...this.shacks.map((x) => x.pos)].some((m) => dist(m, p) < 4.5);
   }
 
-  /** Whether a position is in any shoot area. */
+  /** Whether a position is in any shoot or crown area. */
   inArena(p: Vec2) {
-    return this.ranges.some((r) => insideArena(r.arena, p));
+    return this.ranges.some((r) => insideArena(r.arena, p)) || this.crowns.some((c) => insideArena(c.arena, p));
   }
 
   // ---- the pigeon shoots --------------------------------------------------------
@@ -4464,6 +4638,7 @@ export class Sim {
       if (this.ranges.some((r) => r !== self && dist(r.arena.center, a.center) < r.arena.radius + a.radius + 15)) continue;
       // A hunt needs trees and a keep-up field is open grass, so they barely overlap; keep the markers apart.
       if (this.fields.some((f) => dist(f.arena.center, a.center) < 15)) continue;
+      if (this.crowns.some((h) => dist(h.arena.center, a.center) < (h.arena.radius + a.radius) * 0.65)) continue;
       found++;
       const room = Math.min(Infinity, ...this.blooms.map((b) => dist(bloomPos(b, this.time), a.center) - a.radius));
       if (room > bestRoom) {

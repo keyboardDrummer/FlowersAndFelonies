@@ -176,7 +176,7 @@ describe('blooms', () => {
       for (const seed of [1, 2, 3, 4, 5, 6]) {
         const sim = new Sim(new World(seed, undefined, z), seed + 1, worldOptionsFor(40));
         // (Read again each time: pigeon shoot spots move along with their flocks.)
-        const games = () => [...sim.ranges, ...sim.fields].map((g) => g.arena);
+        const games = () => [...sim.ranges, ...sim.fields, ...sim.crowns].map((g) => g.arena);
         const went = sim.blooms.map(() => 0);
         let last = sim.blooms.map((b) => bloomPos(b, sim.time));
         run(sim, 600, () => {

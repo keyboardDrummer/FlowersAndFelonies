@@ -7,6 +7,7 @@ import {
   ANGEL_QUEST_SECONDS,
   DEVIL_QUEST_SECONDS,
   STEAL_SECONDS,
+  SPOT_SECONDS,
   STILL_SECONDS,
   GameResult,
   MAX_STREAK_MULTIPLIER,
@@ -33,10 +34,11 @@ import {
   bloomPos,
 } from './sim/sim';
 import { MUSHROOM_SECONDS } from './sim/mushrooms';
+import { CROWN_GLINT_EVERY, CROWN_PAY_SECONDS, CROWN_VEIL, CrownSpot } from './sim/crown';
 import { POINT_BLANK, alive } from './sim/herding';
 import { Vec2 } from './sim/math';
 import { SENSE_COST, SeekKind, seekCost, senseMax, staminaMax } from './sim/skills';
-import { WorldView, escapeHtml } from './render/view';
+import { CROWN_COLOR, WorldView, escapeHtml } from './render/view';
 import { WEAPON_WORN_SECONDS, Weapon, killsDeer, weaponClass, weaponSpec, weaponWithArticle } from './sim/weapons';
 import { COINS_PER_SHACK, ROD_REACH, SHACKS, SHACK_COST, SHACK_HP, SHACK_SHARE, Shack, ShackKind, WEAPON_SHARE, isShop, seenByGhosts, shackCost, shackSpec } from './sim/shacks';
 import { Friend, friendsByTag } from './friends';
@@ -61,6 +63,7 @@ const FOE_COLOR = '#ff4f6a';
 const SURVIVOR_COLOR = '#ff8a1f';
 /** Your friends, on the compass and the map. */
 const FRIEND_COLOR = '#5cf28a';
+const CROWN = hex(CROWN_COLOR);
 const SHOOT_RUNNING = '#ff9f40';
 const pigeonsLeft = (sim: Sim, g: ShootGame) =>
   g.pigeonIds.filter((id) => {
@@ -446,6 +449,13 @@ export class Hud {
         `<div class="seek">${arrow(lit.pos, SURVIVOR_COLOR)}<span>Survivor ${escapeHtml(lit.name)}${n > 1 ? ` and ${n - 1} more` : ''} · +${this.sim.pay.bounty} a kill · ${Math.round(dist(me.pos, lit.pos))} m</span></div>`,
       );
     }
+    // Where the crown last glinted: a fresh trail for whoever looks for it.
+    const crown = sim.crownAreaOf(me);
+    if (crown?.glint && !me.crown && sim.time - crown.glint.at < CROWN_GLINT_EVERY) {
+      compassRows.push(
+        `<div class="seek">${arrow(crown.glint.pos, CROWN)}<span>The crown glinted here ${Math.round(sim.time - crown.glint.at)} s ago · ${Math.round(dist(me.pos, crown.glint.pos))} m</span></div>`,
+      );
+    }
     if (me.duelSeek && !me.ritual) {
       compassRows.push(`<div class="none">Looking for a duel${me.duelSeek.friendsOnly ? ' with a friend' : ''}… <kbd>B</kbd> to stop</div>`);
     }
@@ -488,6 +498,7 @@ export class Hud {
     this.memoryPrimed = true;
 
     this.warnOfAvengers();
+    this.crownNews();
     this.news();
 
     // Status line: ghost, quest, game, or where to go.
@@ -520,6 +531,8 @@ export class Hud {
           : q.kind === 'devil'
           ? `<b class="devil">Devil quest</b> · ${left} · ${q.count} kill${q.count === 1 ? '' : 's'} · +${this.sim.pay.kill} a kill, <b>+${COINS_PER_SHACK}</b> for bringing down a shack${this.nearestShackText((s) => s.owner !== me.id)} · ${attack}`
           : `<b class="angel">Angel quest</b> · ${left} · ${q.count} devil${q.count === 1 ? '' : 's'} killed or disarmed · +${this.sim.pay.devil} a devil (horns, a tail and a red name rim) · ${attack}`;
+    } else if (crown) {
+      this.status.innerHTML = this.crownText(crown);
     } else if (sg && range) {
       this.status.innerHTML =
         `<b class="shoot">Pigeon shoot</b> · ${pigeonsLeft(sim, sg)} pigeons left` +
@@ -586,6 +599,7 @@ export class Hud {
         this.status.innerHTML =
           '<b>Flowers</b> bloom somewhere: see where others are picking, or <kbd>B</kbd> to find a flower. ' +
           (shoots.length ? `<span class="shoot">Pigeon shoot</span>: ${shoots[0]}. ` : '') +
+          this.nearestCrownText() +
           (rally ? `<span class="keepup">Keep-up</span>: a rally is on ${this.where(rally.arena.center)}. ` : '') +
           this.shackText() +
           'Hold <kbd>Tab</kbd> for the map.';
@@ -640,6 +654,9 @@ export class Hud {
       prompt = me.carried
         ? `Press <kbd>E</kbd> to swap your ${weaponSpec(me.carried)!.name.toLowerCase()} for the ${name} on the ground`
         : `Press <kbd>E</kbd> to pick up the ${name}`;
+    } else if (sim.takeableCrown(me)) {
+      const wearer = sim.player(sim.takeableCrown(me)!.wearer ?? -1);
+      prompt = wearer ? `Press <kbd>E</kbd> to take the crown from ${escapeHtml(wearer.name)}!` : 'Press <kbd>E</kbd> to take the crown, and hide';
     } else if (mark)
       prompt = mark.problem
         ? `You cannot steal from ${escapeHtml(mark.victim.name)}: ${mark.problem}`
@@ -836,6 +853,46 @@ export class Hud {
     if (danger) this.pop(`${title}<br><small>${danger}</small>`, 'zone');
   }
 
+  /** The status line in a crown's area: what to do, for its wearer and for whoever looks for it. */
+  private crownText(c: CrownSpot): string {
+    const { sim, me } = this;
+    const name = '<b class="crown">Hidden crown</b>';
+    const left = c.until === null ? '' : ` · it moves on in ${fmt(c.until - sim.time)}`;
+    if (me.crown) {
+      if (sim.isVeiled(me)) return `${name}${left} · nobody can see you for <b>${Math.ceil(me.crown.veilUntil - sim.time)} s</b>: run and hide!`;
+      const pay = sim.crownPay(c);
+      return (
+        `${name}${left} · ${pay ? `<b>+${pay}</b> every ${CROWN_PAY_SECONDS} s${pay > sim.pay.crown ? ', double with someone this close!' : ''}` : '<span class="warn">nobody is looking for you: it pays nothing</span>'}` +
+        ` · it glints in ${Math.max(0, Math.ceil(c.glintAt - sim.time))} s · <kbd>C</kbd>: sneak, best in a bush` +
+        (dist(me.pos, c.arena.center) > c.arena.radius - 3 ? ' · <span class="warn">leave the area and you lose the crown</span>' : '')
+      );
+    }
+    if (c.wearer === null) return `${name}${left} · it lies ${this.where(c.pos)}: take it and hide. It pays while others look for you${this.paying('competitiveSafe')}`;
+    const wearer = sim.player(c.wearer);
+    if (wearer && sim.canSeePlayer(me, wearer)) return `${name}${left} · <b>there is ${escapeHtml(wearer.name)}</b>, ${this.where(wearer.pos)}: get to them and take it with <kbd>E</kbd>`;
+    return `${name}${left} · <b>${escapeHtml(wearer?.name ?? 'Someone')}</b> hides here with it. Keep looking right at a bush for ${SPOT_SECONDS} s to see who is in it, and watch for the glint`;
+  }
+
+  /** Where the nearest crown is, for the status line when nothing else is going on. */
+  private nearestCrownText(): string {
+    const { sim, me } = this;
+    const c = sim.crowns.filter((x) => sim.hasCrown(x)).sort((a, b) => dist(me.pos, a.arena.center) - dist(me.pos, b.arena.center))[0];
+    return c ? `<span class="crown">Hidden crown</span>: ${this.where(c.arena.center)}. ` : '';
+  }
+
+  private crownSeq = 0;
+  /** You got the crown, or lost it: a banner. */
+  private crownNews() {
+    for (const e of this.sim.events) {
+      if (e.seq <= this.crownSeq) continue;
+      this.crownSeq = e.seq;
+      if (this.sim.time - e.t > 3) continue;
+      if (e.type === 'crown' && e.involves[0] === this.me.id) this.pop(`You have the crown: hide!<br><small>Nobody can see you for ${CROWN_VEIL} seconds</small>`);
+      else if (e.type === 'crown' && e.involves[1] === this.me.id) this.pop(`${escapeHtml(this.sim.player(e.involves[0])?.name ?? 'Someone')} took your crown!`, 'threat');
+      else if (e.type === 'crownDrop' && e.involves[0] === this.me.id) this.pop('You lost the crown', 'threat');
+    }
+  }
+
   private celebrate(t: Totem) {
     // No banner: the sound and sparkles are enough.
     this.onFound(t);
@@ -1018,6 +1075,27 @@ export class Hud {
       if (this.view.debug ? !live || pg.leaving : (pg.state !== 'perched' && pg.state !== 'flying') || !sim.canSeePigeon(me, pg)) continue;
       ctx.fillStyle = this.view.debug ? debugPigeon[pg.state]! : '#e8edf3';
       ctx.fillRect(tx(pg.pos.x) - 1.5 * k, tz(pg.pos.z) - 1.5 * k, 3 * k, 3 * k);
+    }
+    // Hidden crowns: the edge of the area, and a square where the crown lies or last glinted (never where its wearer is).
+    for (const c of sim.crowns) {
+      if (!sim.hasCrown(c)) continue;
+      const a = c.arena;
+      ctx.strokeStyle = CROWN;
+      ctx.lineWidth = 2 * k;
+      ctx.setLineDash([2 * k, 4 * k]);
+      ctx.beginPath();
+      ctx.arc(tx(a.center.x), tz(a.center.z), a.radius * s, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      const at = c.wearer === null ? c.pos : c.glint?.pos;
+      if (!at) continue;
+      ctx.globalAlpha = c.wearer === null ? 1 : Math.max(0.2, 1 - (sim.time - c.glint!.at) / CROWN_GLINT_EVERY);
+      ctx.fillStyle = CROWN;
+      ctx.strokeStyle = '#000';
+      ctx.lineWidth = k;
+      ctx.fillRect(tx(at.x) - 4 * k, tz(at.z) - 3 * k, 8 * k, 6 * k);
+      ctx.strokeRect(tx(at.x) - 4 * k, tz(at.z) - 3 * k, 8 * k, 6 * k);
+      ctx.globalAlpha = 1;
     }
     // Keep-up fields: a round post mark, and the ball when one is in the air.
     for (const f of sim.fields) {

@@ -1,0 +1,159 @@
+import { describe, expect, it } from 'vitest';
+import { startPlaytest } from '../src/playtest';
+import { AIDirector } from '../src/sim/ai';
+import { CROWN_CLOSE_PAY, CROWN_GAP, CROWN_GLINT_EVERY, CROWN_GLINT_SECONDS, CROWN_LEASH, CROWN_PAY_SECONDS, CROWN_STAY, CROWN_VEIL, COINS_PER_CROWN } from '../src/sim/crown';
+import { Vec2, add, dist, v } from '../src/sim/math';
+import { botProfiles } from '../src/sim/roster';
+import { PlayerInput, SPOT_SECONDS, Sim, emptyInput } from '../src/sim/sim';
+import { World } from '../src/sim/world';
+
+const DT = 1 / 30;
+const world = new World(7);
+const skills = { sight: 4, sixthSense: 4, running: 4 };
+const only = { blooms: 0, mushrooms: 0, herds: 0, shootSpots: 0, ballFields: 0, crowns: 1, storms: 0, totems: { devil: 0, angel: 0, survival: 0, judge: 0 } };
+
+function setup() {
+  const sim = new Sim(world, 3, only);
+  const spot = sim.crowns[0];
+  const c = spot.arena.center;
+  const a = sim.addPlayer({ name: 'A', color: 0, skills, isHuman: true, pos: add(c, v(1, 0)) });
+  const b = sim.addPlayer({ name: 'B', color: 0, skills, isHuman: true, pos: add(c, v(-12, 0)) });
+  a.facing = b.facing = 0;
+  return { sim, spot, c, a, b };
+}
+
+function hold(sim: Sim, seconds: number, inputs: Record<number, Partial<PlayerInput>> = {}) {
+  for (let t = 0; t < seconds - 1e-6; t += DT) {
+    for (const p of sim.players) p.input = { ...emptyInput(), ...inputs[p.id] };
+    sim.step(DT);
+  }
+}
+
+/** A has the crown, and their head start is over. */
+function worn() {
+  const s = setup();
+  hold(s.sim, DT, { [s.a.id]: { interact: true } });
+  hold(s.sim, CROWN_VEIL, { [s.a.id]: { sneak: true } });
+  return s;
+}
+
+/** Puts a player somewhere, without them having walked there. */
+const put = (p: { pos: Vec2; vel: Vec2 }, at: Vec2) => {
+  p.pos = { ...at };
+  p.vel = v(0, 0);
+};
+
+describe('hidden crown', () => {
+  it('whoever takes it is seen by nobody for a moment, also by those close by', () => {
+    const { sim, spot, a, b, c } = setup();
+    put(b, add(c, v(3, 0)));
+    expect(sim.takeableCrown(a)).toBe(spot);
+    hold(sim, DT, { [a.id]: { interact: true } });
+    expect(spot.wearer).toBe(a.id);
+    hold(sim, CROWN_VEIL - 0.5);
+    expect(sim.canSeePlayer(b, a)).toBe(false);
+    expect(sim.takeableCrown(b)).toBeUndefined();
+    expect(a.coins).toBe(0);
+    hold(sim, 0.6);
+    // Standing upright in the open, they are plain to see again.
+    expect(sim.canSeePlayer(b, a)).toBe(true);
+  });
+
+  it('starting to sneak during the head start loses everyone', () => {
+    const { sim, a, b } = worn();
+    b.facing = Math.PI; // looking away
+    hold(sim, 0.5, { [a.id]: { sneak: true }, [b.id]: { face: Math.PI } });
+    expect(sim.canSeePlayer(b, a)).toBe(false);
+  });
+
+  it('pays while someone looks for it, more with them close by, and nothing alone', () => {
+    const { sim, spot, a, b, c } = worn();
+    expect(sim.crownPay(spot)).toBe(COINS_PER_CROWN);
+    hold(sim, CROWN_PAY_SECONDS + 0.1, { [a.id]: { sneak: true } });
+    expect(a.coins).toBe(COINS_PER_CROWN);
+    put(b, add(a.pos, v(-4, 0)));
+    expect(sim.crownPay(spot)).toBe(COINS_PER_CROWN * CROWN_CLOSE_PAY);
+    put(b, add(c, v(spot.arena.radius + CROWN_LEASH + 2, 0)));
+    expect(sim.crownPay(spot)).toBe(0);
+    const had = a.coins;
+    hold(sim, CROWN_PAY_SECONDS * 2, { [a.id]: { sneak: true } });
+    expect(a.coins).toBe(had);
+  });
+
+  it('glints, which shows everyone where it is for a moment', () => {
+    const { sim, spot, a, b } = worn();
+    const away = { [a.id]: { sneak: true }, [b.id]: { face: -Math.PI / 2 } };
+    hold(sim, CROWN_GLINT_EVERY - 0.5, away);
+    expect(sim.canSeePlayer(b, a)).toBe(false);
+    expect(spot.glint).toBeNull();
+    hold(sim, 0.7, away);
+    expect(sim.canSeePlayer(b, a)).toBe(true);
+    expect(dist(spot.glint!.pos, a.pos)).toBeLessThan(0.5);
+    hold(sim, CROWN_GLINT_SECONDS, away);
+    expect(sim.canSeePlayer(b, a)).toBe(false);
+  });
+
+  it('is taken by whoever spots its wearer and gets to them, not by someone who does not see them', () => {
+    const { sim, spot, a, b } = worn();
+    put(b, add(a.pos, v(-1.5, 0)));
+    const at = (interact: boolean, face: number) => ({ [a.id]: { sneak: true }, [b.id]: { interact, face } });
+    hold(sim, 1, at(true, -Math.PI / 2)); // with their back to A
+    expect(spot.wearer).toBe(a.id);
+    hold(sim, SPOT_SECONDS + 0.2, at(false, Math.PI / 2));
+    expect(sim.canSeePlayer(b, a)).toBe(true);
+    hold(sim, DT, at(true, Math.PI / 2));
+    expect(spot.wearer).toBe(b.id);
+    expect(a.crown).toBeNull();
+    // Now B has the head start: A cannot take it straight back.
+    hold(sim, 1, { [a.id]: { interact: true } });
+    expect(spot.wearer).toBe(b.id);
+  });
+
+  it('falls inside the area when its wearer walks out, dies or leaves', () => {
+    for (const how of ['out', 'dies', 'leaves']) {
+      const { sim, spot, a, c } = worn();
+      if (how === 'out') put(a, add(c, v(spot.arena.radius + CROWN_LEASH + 1, 0)));
+      else if (how === 'dies') a.ghost = true;
+      else sim.removePlayer(a.id);
+      hold(sim, DT * 2);
+      expect(spot.wearer, how).toBeNull();
+      expect(a.crown === null || how === 'leaves', how).toBe(true);
+      expect(dist(spot.pos, c), how).toBeLessThan(spot.arena.radius);
+    }
+  });
+
+  it('moves to another area after a while', () => {
+    const { sim, spot, a, c } = worn();
+    hold(sim, CROWN_STAY, { [a.id]: { sneak: true } });
+    expect(a.crown).toBeNull();
+    expect(dist(spot.arena.center, c)).toBeGreaterThan(20);
+    expect(sim.hasCrown(spot)).toBe(false);
+    hold(sim, CROWN_GAP + 0.1);
+    expect(sim.hasCrown(spot)).toBe(true);
+    expect(spot.wearer).toBeNull();
+  });
+
+  it('bots hide with it and find each other: it changes hands, but not at once', () => {
+    let takes = 0;
+    for (const seed of [1, 2]) {
+      const sim = new Sim(new World(seed), seed, only);
+      const ai = new AIDirector(sim, seed);
+      for (const b of botProfiles(6)) ai.add(sim.addPlayer({ name: b.name, color: 0, skills: b.skills, pos: sim.world.findLand(sim['rng'], sim.crowns[0].arena.center, 5, 20) }), b.personality).only = 'crown';
+      for (let t = 0; t < 200; t += DT) {
+        ai.update(DT);
+        sim.step(DT);
+      }
+      takes += sim.events.filter((e) => e.type === 'crown').length;
+      expect(sim.players.filter((p) => p.coins > 0).length).toBeGreaterThan(1);
+    }
+    // (About one take in 30 s.)
+    expect(takes).toBeGreaterThan(6);
+    expect(takes).toBeLessThan(28);
+  });
+
+  it('has a playtest that starts next to a crown', () => {
+    const sim = new Sim(world, 5, { crowns: 1 });
+    const test = startPlaytest('crown', sim, { humanName: 'Me', humanSkills: skills, humanTag: null });
+    expect(dist(test.me.pos, sim.crowns[0].pos)).toBeLessThan(6);
+  });
+});

@@ -57,6 +57,7 @@ export type Sfx =
   | 'bonk'
   | 'flap'
   | 'loot'
+  | 'glint'
   | 'thunder'
   | 'thunderFar'
   | 'crackle';
@@ -689,6 +690,11 @@ export class Music {
         // Coins clinking.
         this.ring(t, [3100, 4650, 6900], 0.05, 0.16);
         this.ring(t + 0.06, [3600, 5300], 0.04, 0.14);
+        break;
+      case 'glint':
+        // The crown gives its wearer away: a bright, rising chime.
+        this.ring(t, [2100, 3150, 4200], 0.05, 0.5);
+        this.ring(t + 0.12, [2800, 4200, 5600], 0.05, 0.7);
         break;
       case 'trample':
         this.noiseHit(t, 0.35, 0.18, 'lowpass', 600, this.sfxBus);

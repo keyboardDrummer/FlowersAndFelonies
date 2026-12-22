@@ -47,6 +47,8 @@ import { bootLift, buildBoot } from './boots';
 import { Boot } from '../sim/boots';
 import { ROTTEN_MAT, buildMushroom } from './mushrooms';
 import type { Mushroom } from '../sim/mushrooms';
+import { buildCrown } from './crown';
+import { CrownSpot } from '../sim/crown';
 import { DeerModel, buildDeer } from './deer';
 import { DEER_GONE_SECONDS, DEER_SPEED, DODGE_HOP, DODGE_LAND, alive } from '../sim/herding';
 import { BIKE_SEAT_GAP, Bike } from '../sim/bike';
@@ -274,6 +276,8 @@ const SLASH_MAT = new THREE.MeshBasicMaterial({
   blending: THREE.AdditiveBlending,
 });
 /** The colours of a pigeon shoot's marker: free, running, resting. */
+/** The colour of a crown's area. */
+export const CROWN_COLOR = 0xffc21a;
 export const SHOOT_COLORS = { free: 0x6ab7ff, running: 0xff9f40, resting: 0x999999 };
 
 /**
@@ -441,6 +445,8 @@ export class WorldView {
   private arrowViews: THREE.Group[] = [];
   private pigeonViews = new Map<number, PigeonView>();
   private shootMarkers: GameMarker[] = [];
+  /** The hidden crowns: the crown itself, a glow around it on the ground, and the edge of its area. */
+  private crownViews: { crown: THREE.Group; glow: THREE.Sprite; edge: GameMarker }[] = [];
   /** Weapons on the ground, by id. */
   private dropViews = new Map<number, THREE.Object3D>();
   private shackViews = new Map<number, ShackView>();
@@ -1396,6 +1402,59 @@ export class WorldView {
     this.players.delete(id);
   }
 
+  /** The hidden crowns: on the ground with a glow, or on the head of whoever wears it, for those who see them. */
+  private drawCrowns(time: number) {
+    const { sim } = this;
+    const w = sim.world;
+    while (this.crownViews.length < sim.crowns.length) {
+      const glow = new THREE.Sprite(
+        new THREE.SpriteMaterial({ map: this.sparkleTexture, color: 0xffd23f, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }),
+      );
+      const crown = buildCrown();
+      this.scene.add(crown, glow);
+      const none = new THREE.Mesh();
+      this.crownViews.push({ crown, glow, edge: { group: new THREE.Group(), ring: none, band: none, sway: new THREE.Group(), boundary: null, arenaId: -1 } });
+    }
+    this.crownViews.forEach(({ crown, glow, edge }, i) => {
+      const c: CrownSpot | undefined = sim.crowns[i];
+      const here = !!c && sim.hasCrown(c);
+      if (edge.boundary) edge.boundary.visible = here;
+      crown.visible = glow.visible = false;
+      if (!here) return;
+      this.placeMarker(edge, c.arena);
+      const mid = this.near(c.arena.center);
+      edge.boundary!.position.set(mid.x, 0, mid.z);
+      const line = edge.boundary!.material as THREE.MeshBasicMaterial;
+      line.color.setHex(CROWN_COLOR);
+      line.opacity = 0.3 + 0.1 * Math.sin(time * 2);
+      if (c.wearer === null) {
+        const at = this.near(c.pos);
+        const ground = w.groundAt(c.pos);
+        crown.visible = glow.visible = true;
+        crown.position.set(at.x, ground + 0.35 + 0.08 * Math.sin(time * 2), at.z);
+        crown.rotation.set(0, time, 0);
+        crown.scale.setScalar(1.6);
+        glow.position.set(at.x, ground + 0.7, at.z);
+        glow.scale.setScalar(2.2 + 0.3 * Math.sin(time * 4));
+        return;
+      }
+      // (Only for those who see the wearer: a crown floating about would give them away.)
+      const p = sim.player(c.wearer);
+      const pv = p && this.players.get(p.id);
+      if (!p || !pv?.root.visible || !sim.canSeePlayer(this.viewer, p)) return;
+      crown.visible = true;
+      crown.scale.setScalar(1.15);
+      pv.head.updateWorldMatrix(true, false);
+      crown.position.set(0, Math.max(0.3, pv.haloY - 0.3), 0).applyMatrix4(pv.head.matrixWorld);
+      pv.head.getWorldQuaternion(crown.quaternion);
+      if (p.crown && sim.time < p.crown.glintUntil) {
+        glow.visible = true;
+        glow.position.copy(crown.position);
+        glow.scale.setScalar(3.5 + Math.sin(time * 20));
+      }
+    });
+  }
+
   /** Mushrooms the viewer can see grow into view; a picked one shrinks away, a rotten one goes brown and slumps. */
   private updateMushrooms(me: Player, dt: number, time: number) {
     const sim = this.sim;
@@ -1639,7 +1698,7 @@ export class WorldView {
       for (const f of pv.flappers) f.obj.rotation.y = f.side * (0.35 + Math.sin(time * (p.ghost ? 3 : 2 + speed)) * 0.3);
       // A sneaking player is drawn see-through. Put the solid look back before a ghost
       // takes over the materials, so the ghost keeps the solid ones to return to.
-      const seeThrough = p.sneaking && !p.ghost;
+      const seeThrough = (p.sneaking || sim.isVeiled(p)) && !p.ghost;
       if (!seeThrough && pv.seeThrough) this.setSeeThrough(pv, false);
       if (p.ghost !== pv.ghost) this.setGhost(pv, p.ghost);
       if (seeThrough) this.setSeeThrough(pv, true, seen ? SNEAK_OPACITY : GLIMPSE_OPACITY * glimpse);
@@ -1723,6 +1782,7 @@ export class WorldView {
       this.flowers.delete(id);
     }
 
+    this.drawCrowns(time);
     this.updateMushrooms(me, dt, time);
     this.updateDeer(me, dt, time);
     this.updateBloomDebug();
@@ -1845,6 +1905,8 @@ export class WorldView {
         this.burst(e.at, y + 0.3, [0xfff27a, 0xffffff, 0x9fd4ff], 30, 6, 10, 1.2);
       } else if (e.type === 'kill') this.burst(e.at, y + 0.9, [0xdff6ff, 0xffffff], 24, 2.2, -1.5);
       else if (e.type === 'disarm') this.burst(e.at, y + 1.2, [0xffd54a, 0xfff2b0, 0xdfe5ec], 30, 5, 9);
+      else if (e.type === 'glint') this.burst(e.at, y + 1.4, [0xffd23f, 0xfff2b0, 0xffffff], 40, 4, 1.5, 1.3);
+      else if (e.type === 'crown') this.burst(e.at, y + 1.2, [0xffd23f, 0xfff2b0], 24, 3, 3);
       else if (e.type === 'block') this.burst(e.at, y + 1.1, [0xfff2b0], 10, 4, 6);
       else if (e.type === 'bikeEnd') this.burst(e.at, y + 0.5, [0x1f9e8f, 0xc9d1d9, 0x2b2b33], 34, 4, 9, 1.6);
       else if (e.type === 'build') this.burst(e.at, y + 0.8, [0xd8c39a, 0xb07a40, 0xffffff], 40, 3.5, 4, 1.5);

@@ -148,6 +148,7 @@ small, .small { color: #56644d; font-size: 12px; }
 #status .revive { color: #1f8a9c; font-weight: bold; }
 #status .judge { color: #4a4f6a; font-weight: bold; }
 #status .keepup { color: #c2189e; }
+#status .crown { color: #a87400; font-weight: bold; }
 #status .mushroom { color: #d4161c; }
 #status .deer { color: #8a4f1d; }
 #status .shoot { color: #d9731a; }
@@ -165,6 +166,7 @@ small, .small { color: #56644d; font-size: 12px; }
 .bigmap-legend .lg::before { content: ''; display: inline-block; width: 10px; height: 10px; margin-right: 6px; vertical-align: -1px; transform: rotate(45deg); }
 .bigmap-legend .hunt::before { background: #ff5fa2; transform: none; }
 .bigmap-legend .keepup::before { background: #b388ff; transform: none; border-radius: 50%; }
+.bigmap-legend .crown::before { background: #ffc21a; transform: none; }
 .bigmap-legend .shoot::before { background: #6ab7ff; border-radius: 50%; transform: none; }
 .bigmap-legend .devil::before { background: #ff3b30; }
 .bigmap-legend .angel::before { background: #ffd54a; }
@@ -248,6 +250,7 @@ small, .small { color: #56644d; font-size: 12px; }
 .mc.shoot { background: #6ab7ff; }
 .mc.shooting { background: #ff9f40; }
 .mc.keepup { background: #b388ff; }
+.mc.crown { background: #ffc21a; border-radius: 0; }
 .mc.mushroom { background: #e8262c; border: 1px solid #fff; }
 .mc.deer { background: #a8672f; border: 1px solid #fff; }
 .mc.devil { background: #ff3b30; }

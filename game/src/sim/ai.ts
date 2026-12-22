@@ -55,6 +55,7 @@ import { bootSpec } from './boots';
 import { BUILD_CLEAR, ROD_REACH, SHACK_COST, SHACK_GAP, SHACK_RANGE, Shack, ShackKind, shackFor, shackRadius } from './shacks';
 import type { RitualKind } from './sim';
 import type { Mushroom } from './mushrooms';
+import { CROWN_REACH, CrownSpot } from './crown';
 import { DEER_ALARM, DEER_AWARE, Deer, alive, herdMiddle, widestGap } from './herding';
 import { STORM_RADIUS, STRIKE_RADIUS, STRIKE_WARNING, stormPos } from './storm';
 
@@ -320,6 +321,8 @@ export const PREFERENCE = {
   hunt: { peaceful: { solo: 1.5, team: 1.1 }, aggressive: 1 },
   // A pigeon shoot is about aim, which the aggressive like a little more.
   shoot: { peaceful: 1.1, aggressive: 1.2 },
+  // Hiding and seeking with the crown: every player for themselves, and sneaking suits hermits.
+  crown: { peaceful: { solo: 1.5, team: 1 }, aggressive: { solo: 1.4, team: 1.2 } },
   // Keep-up is team play.
   ball: { solo: 0.55, team: 1.1 },
   // Devil quests pay well, so everyone likes them a bit; lone wolves love them.
@@ -412,11 +415,12 @@ type Goal =
   | { kind: 'hunt'; clued: boolean }
   | { kind: 'shoot'; spot: ShootSpot; gameId: number | null }
   | { kind: 'totem'; totem: Totem }
-  | { kind: 'ball'; field: BallField };
+  | { kind: 'ball'; field: BallField }
+  | { kind: 'crown'; spot: CrownSpot; arenaId: number };
 
-/** The crowd key of a goal: f for picking flowers, s<arena id> for a shoot spot, b<arena id> for a keep-up field, t<id> for a totem. */
+/** The crowd key of a goal: f for picking flowers, s<arena id> for a shoot spot, b<arena id> for a keep-up field, c<arena id> for a hidden crown, t<id> for a totem. */
 const goalKey = (g: Goal) =>
-  g.kind === 'hunt' ? 'f' : g.kind === 'shoot' ? `s${g.spot.arena.id}` : g.kind === 'ball' ? `b${g.field.arena.id}` : `t${g.totem.id}`;
+  g.kind === 'hunt' ? 'f' : g.kind === 'shoot' ? `s${g.spot.arena.id}` : g.kind === 'ball' ? `b${g.field.arena.id}` : g.kind === 'crown' ? `c${g.arenaId}` : `t${g.totem.id}`;
 
 /** A bot shoots pigeons from about this far: close enough to aim, far enough not to startle them. */
 const SHOOT_NEAR = 8;
@@ -455,7 +459,7 @@ export const KEEPUP_REREAD = 0.6;
 /** How much earlier than the last possible moment a bot with sharp reflexes jumps (seconds, on top of a little chance). */
 export const KEEPUP_JUMP_MARGIN = 0.06;
 
-type Mode = 'herd' | 'mushroom' | 'hunt' | 'totem' | 'devil' | 'angel' | 'ghost' | 'range' | 'shoot' | 'ball' | 'hide' | 'survive' | 'gang' | 'arm' | 'shoe' | 'shop' | 'build';
+type Mode = 'herd' | 'mushroom' | 'hunt' | 'totem' | 'devil' | 'angel' | 'ghost' | 'range' | 'shoot' | 'ball' | 'crown' | 'hide' | 'survive' | 'gang' | 'arm' | 'shoe' | 'shop' | 'build';
 
 /** A bot forgets where flowers were after this long: the bloom has moved on. */
 const CLUE_SECONDS = 40;
@@ -464,7 +468,11 @@ const PICKER_SEEN = 40;
 /** Looking for flowers without an idea where they are counts as a walk this long when choosing what to do. */
 const SEARCH_COST = 55;
 /** A game with this many players (counting those on their way) is full: a bot not in it already looks for something else. */
-export const FULL = { ball: 6, shoot: 5 };
+export const FULL = { crown: 8, ball: 6, shoot: 5 };
+/** With the crown on, a bot runs for it when someone who sees it comes this close, ... */
+const CROWN_FLEE = 9;
+/** ...and moves to a new hiding place this far away at least once the crown has glinted. */
+const CROWN_MOVE = 8;
 /** A bloom grows enough for about this many players, the bot itself included (see FLOWER_GROW_SECONDS). */
 export const BLOOM_COMFORT = 4;
 /** In a bloom more crowded than that, a bot looks this often (s) whether there is something better to do. */
@@ -575,7 +583,9 @@ export class BotBrain {
   /** Whether this ghost wants revenge on its killer: one roll per death (keyed by the death count). */
   private revengeRoll: { deaths: number; wants: boolean } | null = null;
   /** Play only this kind of game (a playtest). */
-  only: 'hunt' | null = null;
+  only: 'hunt' | 'crown' | null = null;
+  /** With the crown on: where it hides. Without: a place it goes to look when it has no trail. And the glint it chose that after. */
+  private crownPlan: { arenaId: number; hideout: Vec2; glint: number; run: boolean } | null = null;
   /** Who it is after during a quest. */
   targetPlayer: number | null = null;
   /** The gang it hunts a survival group with (set by the director). */
@@ -747,6 +757,9 @@ export class BotBrain {
       case 'ball':
         this.keepUp(input, dt);
         break;
+      case 'crown':
+        this.playCrown(input);
+        break;
       case 'range':
         this.goToRange(input);
         break;
@@ -787,7 +800,7 @@ export class BotBrain {
     const p = this.player;
     return (
       isAggressive(this.personality) && !p.ghost && !p.ride && !busy(p) && !p.ritual && !this.gang && !this.hiding && !this.alert &&
-      ['hunt', 'ball', 'range', 'shoot'].includes(this.mode) && this.sim.canSeePlayer(p, h)
+      ['hunt', 'ball', 'range', 'shoot', 'crown'].includes(this.mode) && this.sim.canSeePlayer(p, h)
     );
   }
 
@@ -909,7 +922,7 @@ export class BotBrain {
   private maybeBuild() {
     const sim = this.sim;
     const p = this.player;
-    if (sim.time < this.nextBuildAt || p.coins < SHACK_COST * lean(BUILD_RESERVE, this.personality) || p.duel || (p.quest && p.quest.kind !== 'angel') || p.ghost || (this.shooting && !this.rodErrand)) {
+    if (sim.time < this.nextBuildAt || p.coins < SHACK_COST * lean(BUILD_RESERVE, this.personality) || p.duel || (p.quest && p.quest.kind !== 'angel') || p.ghost || p.crown || (this.shooting && !this.rodErrand)) {
       this.rodErrand = null;
       return;
     }
@@ -970,7 +983,7 @@ export class BotBrain {
   private freeForErrand(): boolean {
     const g = this.goal;
     const playsBall = !this.rodErrand && g?.kind === 'ball' && within(this.player.pos, g.field.arena.center, g.field.arena.radius);
-    return !this.only && !busy(this.player) && !this.team && !this.gang && !playsBall && g?.kind !== 'totem';
+    return !this.only && !busy(this.player) && !this.player.crown && !this.team && !this.gang && !playsBall && g?.kind !== 'totem';
   }
 
   /** Somewhere around a lightning rod with room for a shack, outside any game's area; undefined when a few tries find none. */
@@ -998,6 +1011,8 @@ export class BotBrain {
       this.goal = null; // after reviving, choose afresh from where the revival happened
       return 'ghost';
     }
+    // The crown pays for as long as it keeps it: that first.
+    if (p.crown && !busy(p)) return 'crown';
     // A bot that lost its weapon to a shield, or fancies a better one, walks to a shack that sells one.
     if (this.wantsWeapon()) return 'arm';
     // In plain shoes, with the coins: off to the nearest cobbler for boots.
@@ -1048,6 +1063,7 @@ export class BotBrain {
     if (g?.kind === 'totem') return 'totem';
     if (g?.kind === 'ball') return 'ball';
     if (g?.kind === 'shoot') return 'range';
+    if (g?.kind === 'crown') return 'crown';
     return 'hunt';
   }
 
@@ -1066,6 +1082,7 @@ export class BotBrain {
     if (!g) return false;
     if (g.kind === 'totem') return !busy(this.player) && this.totemPos(g.totem) !== undefined;
     if (g.kind === 'ball') return !!this.askedToPlay || this.lonely < LONELY_SECONDS;
+    if (g.kind === 'crown') return g.spot.arena.id === g.arenaId && this.sim.hasCrown(g.spot);
     if (g.kind === 'shoot') {
       // Bought or picked up a weapon on the way: it plays only with the slingshot.
       if (!this.sim.ranges.includes(g.spot) || this.player.carried !== null) return false;
@@ -1090,6 +1107,10 @@ export class BotBrain {
     const pref = (k: keyof typeof PREFERENCE) => lean(PREFERENCE[k], this.personality);
     const cur = this.goal;
     if (this.only === 'hunt') return { kind: 'hunt', clued: this.clue !== null };
+    if (this.only === 'crown') {
+      const c = sim.crowns.filter((x) => sim.hasCrown(x)).sort((a, b) => dist(p.pos, a.arena.center) - dist(p.pos, b.arena.center))[0];
+      return c ? { kind: 'crown', spot: c, arenaId: c.arena.id } : null;
+    }
     // Flowers: where it last saw them, or someone picking them. Without a clue it would have to go and look.
     // Every player over the comfortable number that it sees there counts as a walk: they share what the bloom grows.
     let best: Goal | null = { kind: 'hunt', clued: this.clue !== null };
@@ -1133,6 +1154,22 @@ export class BotBrain {
       }
     }
     if (withTotems && !busy(p)) {
+      for (const c of sim.crowns) {
+        if (!sim.hasCrown(c)) continue;
+        // It takes others to hide from: a crown draws a crowd, up to a point.
+        const here = cur?.kind === 'crown' && cur.arenaId === c.arena.id;
+        const others = this.crowd(`c${c.arena.id}`, this);
+        if (others >= FULL.crown && !here) continue;
+        let cost = (Math.max(0, dist(p.pos, c.arena.center) - c.arena.radius) + 5) / pref('crown');
+        cost *= others === 0 ? 2 : 1 / (1 + 0.4 * Math.min(others, 5));
+        cost += (CROWD_COST * Math.max(0, others - 5)) / pref('crown');
+        cost *= this.whim();
+        if (here) cost *= 0.8;
+        if (cost < bestCost) {
+          bestCost = cost;
+          best = { kind: 'crown', spot: c, arenaId: c.arena.id };
+        }
+      }
       const devils = this.devilsAbout();
       for (const t of sim.totems) {
         if (t.kind === 'revive' || t.kind === 'judge') continue;
@@ -2068,7 +2105,7 @@ export class BotBrain {
   /** A bot that sees a survival being gathered may go and join it. */
   private maybeJoinSurvival() {
     const p = this.player;
-    if (p.ghost || busy(p) || p.ritual || this.gang || this.shooting) return;
+    if (p.ghost || p.crown || busy(p) || p.ritual || this.gang || this.shooting) return;
     if (this.goal?.kind === 'totem' && this.goal.totem.gatherUntil !== undefined) return;
     for (const t of this.sim.totems) {
       // The call is heard some way off, and the gathering is seen from further than a totem.
@@ -2819,6 +2856,75 @@ export class BotBrain {
     this.explore(input);
   }
 
+  // ---- the hidden crown ------------------------------------------------------
+
+  /** Looks for whoever hides with the crown, or hides with it. */
+  private playCrown(input: PlayerInput) {
+    const { sim, player: p } = this;
+    const spot = p.crown ? sim.crowns.find((c) => c.wearer === p.id) : this.goal?.kind === 'crown' ? this.goal.spot : undefined;
+    if (!spot) return;
+    if (p.crown) return this.hideCrown(input, spot);
+    const wearer = spot.wearer === null ? undefined : sim.player(spot.wearer);
+    const far = dist(p.pos, spot.arena.center) - spot.arena.radius;
+    if (far > 0) return this.moveTo(input, spot.arena.center, far > 12 && p.stamina > 2 && !p.exhausted);
+    if (!wearer || sim.canSeePlayer(p, wearer)) {
+      // There it is: get to it before the others do.
+      const at = wearer ? wearer.pos : spot.pos;
+      const d = dist(p.pos, at);
+      this.moveTo(input, at, d > 3 && p.stamina > 0.5 && !p.exhausted);
+      if (d < CROWN_REACH - 0.2) input.interact = true;
+      return;
+    }
+    // A trail to follow: where it was last seen, or glinted, and the hiding places around that.
+    if (this.sightings.has(wearer.id)) return this.searchFor(input, wearer.id);
+    // Nothing to go on: walk from bush to bush.
+    let plan = this.crownPlan;
+    if (plan?.arenaId !== spot.arena.id || dist(p.pos, plan.hideout) < 3) {
+      plan = this.crownPlan = { arenaId: spot.arena.id, hideout: this.crownBush(spot, 6), glint: 0, run: false };
+    }
+    this.moveTo(input, plan.hideout, false);
+  }
+
+  /** With the crown on: runs while nobody can see it, then lies low, and moves on when the crown has given it away. */
+  private hideCrown(input: PlayerInput, spot: CrownSpot) {
+    const { sim, player: p } = this;
+    const veiled = sim.isVeiled(p);
+    const glint = spot.glint?.at ?? 0;
+    // Someone who sees it and comes close: run, away from everyone.
+    const hunter = veiled
+      ? undefined
+      : sim.players.find((q) => q !== p && !q.ghost && within(q.pos, p.pos, CROWN_FLEE) && sim.canSeePlayer(q, p) && sim.canSeePlayer(p, q));
+    let plan = this.crownPlan;
+    const there = !!plan && dist(p.pos, plan.hideout) < 0.5;
+    if (!plan || plan.arenaId !== spot.arena.id || plan.glint !== glint || (hunter && (!plan.run || there))) {
+      plan = this.crownPlan = { arenaId: spot.arena.id, hideout: this.crownBush(spot, veiled ? 0 : CROWN_MOVE), glint, run: !!hunter };
+    } else if (plan.run && !hunter) plan.run = false;
+    const d = dist(p.pos, plan.hideout);
+    const run = (veiled || plan.run) && d > 2;
+    input.sneak = !run;
+    if (d > 0.4) this.moveTo(input, plan.hideout, run && p.stamina > 0.3 && !p.exhausted);
+  }
+
+  /** A bush in a crown's area, at least `away` meters off: with the crown on, one far from the others it sees. */
+  private crownBush(spot: CrownSpot, away: number): Vec2 {
+    const { sim, player: p } = this;
+    const { center, radius } = spot.arena;
+    const seen = p.crown ? sim.players.filter((q) => q !== p && !q.ghost && within(q.pos, center, radius + 5) && sim.canSeePlayer(p, q)) : [];
+    let best: Vec2 | null = null;
+    let bestScore = Infinity;
+    for (const b of sim.world.bushesNear(center, radius - 1.5)) {
+      const d = dist(b.pos, p.pos);
+      if (d < away || this.nav.isBlocked(b.pos)) continue;
+      const nearest = Math.min(15, ...seen.map((q) => dist(q.pos, b.pos)));
+      const score = 0.5 * d - 2 * nearest + this.rng.range(0, 22);
+      if (score < bestScore) {
+        bestScore = score;
+        best = { ...b.pos };
+      }
+    }
+    return best ?? sim.world.findLand(this.rng, center, 3, radius - 3);
+  }
+
   // ---- mushrooms and deer -----------------------------------------------------
 
   /** The nearest mushroom it can see and cares for, if any. */
@@ -2857,7 +2963,7 @@ export class BotBrain {
   /** Whether it can herd deer now: nothing else on its hands that it has to finish. */
   freeToHerd(): boolean {
     const p = this.player;
-    return botType(this.personality) === 'socialite' && !this.only && !p.ghost && !p.ride && !busy(p) && !p.ritual && !p.duelSeek && !this.shooting && !this.gang && !this.hiding;
+    return botType(this.personality) === 'socialite' && !this.only && !p.ghost && !p.ride && !busy(p) && !p.ritual && !p.duelSeek && !this.shooting && !this.gang && !this.hiding && !p.crown;
   }
 
   /** On its way to a survival gathering, which waits for nobody: not the time to start on something else. */
@@ -3066,8 +3172,8 @@ export class AIDirector {
 
   private countCrowds() {
     const sim = this.sim;
-    const c = new Map<string, number>();
-    const bump = (k: string) => c.set(k, (c.get(k) ?? 0) + 1);
+    const counts = new Map<string, number>();
+    const bump = (k: string) => counts.set(k, (counts.get(k) ?? 0) + 1);
     const goalOf = new Map<number, string>();
     for (const b of this.brains) {
       const g = b.goal;
@@ -3088,8 +3194,10 @@ export class AIDirector {
       if (f) bump(`b${f.arena.id}`);
       const r = sim.ranges.find((x) => dist(p.pos, x.arena.center) < x.arena.radius + 6);
       if (r) bump(`s${r.arena.id}`);
+      const c = sim.crownAreaOf(p);
+      if (c) bump(`c${c.arena.id}`);
     }
-    this.crowdCounts = c;
+    this.crowdCounts = counts;
   }
 
   add(player: Player, personality: Personality): BotBrain {
