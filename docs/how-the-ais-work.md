@@ -13,7 +13,7 @@ The AI players (bots) in the prototype play by exactly the same rules as a human
 - **Thinking rate.** A bot looks around and reconsiders about 5 times a second. It steers every frame. Thinking is spread out, so 100 bots never all plan in the same frame.
 - **Imperfect.** Bots misjudge where a ball lands, aim with a small random error, and get one dice roll per incoming attack to raise a shield in time.
 
-One director runs every bot. Twice a second it counts how many players are at or heading for each place, and a bot that picks a new place is counted at once, so bots choosing at the same moment do not all flock to one spot. A game is full at 8 players for a heist, 6 for a keep-up field and 5 for a pigeon shoot: a bot not already in it looks for something else. Before that, each robber over six at a heist and each player over five at a keep-up field counts as 25 m of extra walking.
+One director runs every bot. Twice a second it counts how many players are at or heading for each place, and a bot that picks a new place is counted at once, so bots choosing at the same moment do not all flock to one spot. A game is full at 6 players for a keep-up field and 5 for a pigeon shoot: a bot not already in it looks for something else. Before that, each player over five at a keep-up field counts as 25 m of extra walking.
 
 ## Choosing what to do
 
@@ -46,15 +46,15 @@ The cost makes a bot go for what earns coins closest by. Its personality makes f
 
 Every bot has a personality on two axes, each a number from 0 to 1:
 
-- **Aggression**, from peaceful to aggressive: how much it likes fighting and taking. It drives devil quests, duels, revenge, gangs, buying weapons (and which), robbing in a heist, and stunning people with the slingshot in a fight. Peaceful bots hide from devils more.
-- **Teamwork**, from soloist to team player: how much it likes playing with others, and for them. It drives keep-up, survivals, gangs, angel quests, pigeon volleys (team players shoot together at a flock, and like company there), guarding its own stash and building shacks (a team player builds with fewer coins in hand). Soloists prefer flowers, race for nearly every mushroom they see and sneak up to a stash more often.
+- **Aggression**, from peaceful to aggressive: how much it likes fighting and taking. It drives devil quests, duels, revenge, gangs, buying weapons (and which), and stunning people with the slingshot in a fight. Peaceful bots hide from devils more.
+- **Teamwork**, from soloist to team player: how much it likes playing with others, and for them. It drives keep-up, survivals, gangs, angel quests, pigeon volleys (team players shoot together at a flock, and like company there), and building shacks (a team player builds with fewer coins in hand). Soloists prefer flowers and race for nearly every mushroom they see.
 
 The corners of the two axes are the four types of bots:
 
 | | Soloist | Team player |
 | --- | --- | --- |
-| **Aggressive** | **Lone wolf**: devil quests, duels, robs in heists, buys a spear, great axe or crossbow | **Pack hunter**: angel quests, gangs, revenge, buys a longbow or shield |
-| **Peaceful** | **Hermit**: flowers, mushrooms, sneaking, hides from devils, rarely buys a weapon | **Socialite**: herding deer in a team, keep-up, survivals, builds shacks, guards its stash, mostly stays with the slingshot |
+| **Aggressive** | **Lone wolf**: devil quests, duels, buys a spear, great axe or crossbow | **Pack hunter**: angel quests, gangs, revenge, buys a longbow or shield |
+| **Peaceful** | **Hermit**: flowers, mushrooms, sneaking, hides from devils, rarely buys a weapon | **Socialite**: herding deer in a team, keep-up, survivals, builds shacks, mostly stays with the slingshot |
 
 Every bot sits near a corner, at most 0.15 away on each axis, always at the same spot. All its behaviours are blends of the values at the ends, so a bot halfway would act halfway. A type forbids nothing: it makes some activities count as closer than they are. The numbers below divide the distance, so 3.2 means a devil totem 32 m away feels like 10 m to a lone wolf.
 
@@ -62,7 +62,6 @@ Every bot sits near a corner, at most 0.15 away on each axis, always at the same
 | --- | --- | --- | --- | --- |
 | Flower hunt | 1 | 1 | 1.5 | 1.1 |
 | Pigeon shoot | 1.2 | 1.2 | 1.1 | 1.1 |
-| Heist | 1.6 | 1.2 | 1.1 | 1.1 |
 | Keep-up | 0.55 | 1.1 | 0.55 | 1.1 |
 | Devil totem | 3.2 | 2 | 1.2 | 1.2 |
 | Angel totem | 0.8 | 1.8 | 0.8 | 1.2 |
@@ -76,9 +75,6 @@ Every bot sits near a corner, at most 0.15 away on each axis, always at the same
 | takes revenge when killed | 85% | 85% | 40% | 40% |
 | buys a weapon when it has only the slingshot (per life) | 90% | 90% | 35% | 35% |
 | buys a better weapon (per life) | 60% | 60% | 15% | 15% |
-| robs while there is loot left in the hoard | 70% | 40% | 20% | 20% |
-| guards its stash once the hoard is gone | 20% | 55% | 20% | 55% |
-| sneaks the last stretch to a stash | 70% | 50% | 70% | 50% |
 | races for a mushroom it sees | 100% | 70% | 100% | 70% |
 | uses its slingshot in a fight (per opponent) | 100% | 100% | 50% | 50% |
 
@@ -114,7 +110,7 @@ Bots show human players what they want with an emoji over their head, for 3 seco
 
 - **Socialites invite** (👋🦌). A member of a herding team asks a human within 20 m, with their hands free, to come along: at most once a minute per human. A human who then walks up to them within 20 s is welcomed (👍) and counts as part of the team until they are 35 m away. Two socialites, one short of a team, ask a human to be the third, and give up after 20 s. If none of them has a bow or a blade, they only ask a human who does.
 - **Socialites look for someone to play keep-up with** (👋🏐). One alone at a post, where it takes two to play, invites a human within 30 m and waits 20 s for them instead of giving up after 8 s. With a human near an empty field to ask, that field does not count as three times further away for it. A human gets at most one invitation a minute, whichever game it is for.
-- **Pack hunters get angry** (😠) at a human who walks into a place that is full already: five others in a bloom or at a pigeon shoot, six at keep-up, eight in a heist. It starts after 2 s, so walking through is fine, and repeats every 8 s.
+- **Pack hunters get angry** (😠) at a human who walks into a place that is full already: five others in a bloom or at a pigeon shoot, six at keep-up. It starts after 2 s, so walking through is fine, and repeats every 8 s.
 - **Lone wolves shoot a stone** at that human instead, together at most one every 6 s. One that carries a blade or a bow shows 😠 and goes to **kill** them instead, although that pays nothing: for up to 20 s, as long as it sees them within 35 m, and holding back while anyone else is in the way. With a shield it only looks angry.
 
 The anger stops when the human leaves or the place is no longer full. Someone who was there before the crowd, or whom a drifting bloom reaches, is left in peace. Hermits keep to themselves.
@@ -210,7 +206,7 @@ A duel starts with a ritual instead of a totem: the player keeps still for 3 sec
 
 ### Living bots: shopping
 
-A living bot goes to the market when it is a little idle: it has just picked another game to play, or it is looking for flowers and knows of none. The market must be within 80 m. It buys random clothes or a song it does not own, for at most a third of its coins, and keeps enough for boots. It prefers an empty clothing slot or its first song. After a visit it does not go again for 2 minutes. It does not go while on a quest, in a duel, in a heist or on its way to a totem.
+A living bot goes to the market when it is a little idle: it has just picked another game to play, or it is looking for flowers and knows of none. The market must be within 80 m. It buys random clothes or a song it does not own, for at most a third of its coins, and keeps enough for boots. It prefers an empty clothing slot or its first song. After a visit it does not go again for 2 minutes. It does not go while on a quest, in a duel or on its way to a totem.
 
 ### Ghost bots: shopping and reviving
 
@@ -224,7 +220,7 @@ Bots cross the landscape with a path finder on a 1 m grid. It avoids boulders, t
 - **Short and clear: straight.** Within 8 m and with a clear line, a bot walks straight at its target. Otherwise it follows a planned path, which it replans every 5 seconds or when the target moves more than 2.5 m. It skips ahead along the path whenever it can see a later point.
 - **Dodging.** While walking, it steers around tree trunks, game totems and markers in the next 3.5 m.
 - **Getting unstuck.** If it tries to move but has moved less than 15 cm for 0.8 seconds, it steps 3 m in a random direction and then replans.
-- **Sprinting.** It sprints on long stretches when it has stamina to spare, and keeps a sprint going for at least 0.35 seconds so its speed does not flicker. It saves enough stamina for a keep-up jump. Bots start in plain shoes, with a small stamina bar. When they can pay, are not on a quest or in a heist, and a cobbler is within 80 m, they walk there and buy runner boots; they do not buy other boots yet. In both, stamina comes back only while they stand still.
+- **Sprinting.** It sprints on long stretches when it has stamina to spare, and keeps a sprint going for at least 0.35 seconds so its speed does not flicker. It saves enough stamina for a keep-up jump. Bots start in plain shoes, with a small stamina bar. When they can pay, are not on a quest, and a cobbler is within 80 m, they walk there and buy runner boots; they do not buy other boots yet. In both, stamina comes back only while they stand still.
 - **Storms.** When a lightning circle shows near it, a bot runs from it after a reaction of 0.15 to 0.6 seconds (fixed for each bot). The ground under the cloud is wet and only sprint boots grip there, so a bot in any other boots walks out from under the cloud. A bot in sprint boots stays and goes for lightning glass within 15 m, as long as no bolt is marked on it. Since bots do not buy boots yet, only a bot put in sprint boots (in a test, say) farms the glass.
 
 ## Where bots come from

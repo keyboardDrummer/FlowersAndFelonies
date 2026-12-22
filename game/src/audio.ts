@@ -13,7 +13,6 @@ export type Mood = 'calm' | 'hunt' | 'urgent';
 export type Sfx =
   | 'bell'
   | 'bikeCrash'
-  | 'claim'
   | 'pick'
   | 'trample'
   | 'end'
@@ -58,8 +57,6 @@ export type Sfx =
   | 'bonk'
   | 'flap'
   | 'loot'
-  | 'stash'
-  | 'alarm'
   | 'thunder'
   | 'thunderFar'
   | 'crackle';
@@ -684,9 +681,6 @@ export class Music {
         this.noiseHit(t, 0.3, 0.2, 'bandpass', 1800, this.sfxBus);
         [79, 74, 83, 70, 76].forEach((n, i) => tone(n, 0.03 + i * 0.07, 0.15, 'square', 0.05));
         break;
-      case 'claim':
-        [72, 76, 79, 84].forEach((n, i) => tone(n, i * 0.09, 0.35));
-        break;
       case 'pick':
         tone(84, 0, 0.15);
         tone(91, 0.07, 0.3);
@@ -695,16 +689,6 @@ export class Music {
         // Coins clinking.
         this.ring(t, [3100, 4650, 6900], 0.05, 0.16);
         this.ring(t + 0.06, [3600, 5300], 0.04, 0.14);
-        break;
-      case 'stash':
-        // Dug in: earth, and coins under it.
-        this.noiseHit(t, 0.3, 0.16, 'lowpass', 500, this.sfxBus);
-        this.noiseHit(t + 0.14, 0.22, 0.14, 'lowpass', 420, this.sfxBus);
-        this.ring(t + 0.2, [2600, 3900], 0.04, 0.25);
-        break;
-      case 'alarm':
-        // Someone is at your stash: a quick, high double ring.
-        [0, 0.14, 0.28, 0.42].forEach((at, i) => tone(i % 2 ? 83 : 88, at, 0.14, 'square', 0.07));
         break;
       case 'trample':
         this.noiseHit(t, 0.35, 0.18, 'lowpass', 600, this.sfxBus);

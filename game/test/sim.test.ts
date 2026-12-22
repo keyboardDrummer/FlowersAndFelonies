@@ -164,7 +164,7 @@ describe('blooms', () => {
       for (const seed of [1, 2, 3, 4, 5, 6]) {
         const sim = new Sim(new World(seed, undefined, z), seed + 1, worldOptionsFor(40));
         // (Read again each time: pigeon shoot spots move along with their flocks.)
-        const games = () => [...sim.ranges, ...sim.fields, ...sim.heists].map((g) => g.arena);
+        const games = () => [...sim.ranges, ...sim.fields].map((g) => g.arena);
         const went = sim.blooms.map(() => 0);
         let last = sim.blooms.map((b) => bloomPos(b, sim.time));
         run(sim, 600, () => {
@@ -566,7 +566,7 @@ describe('AI players', () => {
         seen[type] = (seen[type] ?? 0) + 1;
         log(type, ...rest);
       };
-      // How long each bot has been standing idle (not moving, picking, handling loot, fighting or hiding).
+      // How long each bot has been standing idle (not moving, picking, fighting or hiding).
       const idle = new Map<number, number>();
       let longestIdle = 0;
       const ghostTime = new Map<number, number>();
@@ -597,7 +597,7 @@ describe('AI players', () => {
           // (Or waiting for the human they just invited to hunt deer with them.)
           const invited = mode === 'herd' && brain?.team?.phase === 'gather' && brain.team.invited.size > 0;
           const waiting = staring || flockUp || invited || mode === 'ball' || mode === 'survive' || (mode === 'totem' && !!sim.gatheringNear(p));
-          const still = Math.hypot(p.vel.x, p.vel.z) < 0.3 && p.pickTarget === null && !p.handling && !p.action && !waiting && !p.sneaking && !p.ritual;
+          const still = Math.hypot(p.vel.x, p.vel.z) < 0.3 && p.pickTarget === null && !p.action && !waiting && !p.sneaking && !p.ritual;
           const t = still ? (idle.get(p.id) ?? 0) + DT : 0;
           idle.set(p.id, t);
           longestIdle = Math.max(longestIdle, t);

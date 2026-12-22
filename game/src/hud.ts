@@ -5,7 +5,6 @@ import { lookOf } from './render/zoneLooks';
 import { angleDiff, dist, heading, sub, wrapDelta } from './sim/math';
 import {
   ANGEL_QUEST_SECONDS,
-  CLAIM_RANGE,
   DEVIL_QUEST_SECONDS,
   STEAL_SECONDS,
   STILL_SECONDS,
@@ -33,12 +32,11 @@ import {
   BLOOM_RADIUS,
   bloomPos,
 } from './sim/sim';
-import { BAG_SIZE, HEIST_LOOT, HIDE_MIN_DIST, HeistSpot } from './sim/heist';
 import { MUSHROOM_SECONDS } from './sim/mushrooms';
 import { POINT_BLANK, alive } from './sim/herding';
 import { Vec2 } from './sim/math';
 import { SENSE_COST, SeekKind, seekCost, senseMax, staminaMax } from './sim/skills';
-import { HEIST_COLORS, WorldView, escapeHtml } from './render/view';
+import { WorldView, escapeHtml } from './render/view';
 import { Weapon, killsDeer, weaponClass, weaponSpec, weaponWithArticle } from './sim/weapons';
 import { COINS_PER_SHACK, ROD_REACH, SHACKS, SHACK_COST, SHACK_HP, SHACK_SHARE, Shack, ShackKind, isShop, seenByGhosts, shackCost, shackSpec } from './sim/shacks';
 import { Friend, friendsByTag } from './friends';
@@ -63,8 +61,6 @@ const FOE_COLOR = '#ff4f6a';
 const SURVIVOR_COLOR = '#ff8a1f';
 /** Your friends, on the compass and the map. */
 const FRIEND_COLOR = '#5cf28a';
-const HEIST_FREE = hex(HEIST_COLORS.free);
-const HEIST_RUNNING = hex(HEIST_COLORS.running);
 const SHOOT_RUNNING = '#ff9f40';
 const pigeonsLeft = (sim: Sim, g: ShootGame) =>
   g.pigeonIds.filter((id) => {
@@ -450,14 +446,6 @@ export class Hud {
         `<div class="seek">${arrow(lit.pos, SURVIVOR_COLOR)}<span>Survivor ${escapeHtml(lit.name)}${n > 1 ? ` and ${n - 1} more` : ''} · +${this.sim.pay.bounty} a kill · ${Math.round(dist(me.pos, lit.pos))} m</span></div>`,
       );
     }
-    // Your own stash in a heist: as much as was in it when you last looked.
-    const heist = sim.heistOf(me);
-    const stash = heist?.game?.stashes.find((s) => s.owner === me.id);
-    if (stash) {
-      compassRows.push(
-        `<div class="seek">${arrow(stash.pos, HEIST_RUNNING)}<span>Your stash · ${stash.seen} loot when you last looked · ${Math.round(dist(me.pos, stash.pos))} m</span></div>`,
-      );
-    }
     if (me.duelSeek && !me.ritual) {
       compassRows.push(`<div class="none">Looking for a duel${me.duelSeek.friendsOnly ? ' with a friend' : ''}… <kbd>B</kbd> to stop</div>`);
     }
@@ -500,7 +488,6 @@ export class Hud {
     this.memoryPrimed = true;
 
     this.warnOfAvengers();
-    this.warnOfThieves();
     this.news();
 
     // Status line: ghost, quest, game, or where to go.
@@ -533,23 +520,6 @@ export class Hud {
           : q.kind === 'devil'
           ? `<b class="devil">Devil quest</b> · ${left} · ${q.count} kill${q.count === 1 ? '' : 's'} · +${this.sim.pay.kill} a kill, <b>+${COINS_PER_SHACK}</b> for bringing down a shack${this.nearestShackText((s) => s.owner !== me.id)} · ${attack}`
           : `<b class="angel">Angel quest</b> · ${left} · ${q.count} devil${q.count === 1 ? '' : 's'} killed or disarmed · +${this.sim.pay.devil} a devil (horns, a tail and a red name rim) · ${attack}`;
-    } else if (heist?.game) {
-      const h = heist.game;
-      const bag = h.bags[me.id] ?? 0;
-      const todo =
-        bag >= BAG_SIZE || (bag > 0 && h.hoard === 0)
-          ? stash
-            ? 'bring it to your stash'
-            : 'hide it somewhere nobody sees you'
-          : h.hoard > 0
-            ? bag > 0
-              ? 'take more from the chest, or hide what you have'
-              : 'take loot from the chest in the middle'
-            : 'the chest is empty: find and rob the stashes of others (look in the bushes, or follow someone)';
-      this.status.innerHTML =
-        `<b class="heist">Heist</b> · ${fmt(h.timeLeft)} · ${h.hoard} loot left in the chest · you carry <b>${bag}</b>/${BAG_SIZE} · ${todo}` +
-        (h.timeLeft < 25 && bag > 0 ? ' · <span class="warn">only loot in your stash pays!</span>' : '') +
-        (h.emptyTime > 0 ? ` · <span class="warn">nobody in the area, it stops in ${fmt(15 - h.emptyTime)}</span>` : '');
     } else if (sg && range) {
       this.status.innerHTML =
         `<b class="shoot">Pigeon shoot</b> · ${pigeonsLeft(sim, sg)} pigeons left` +
@@ -607,14 +577,7 @@ export class Hud {
     } else {
       const nearRange = sim.nearestRange(me.pos);
       const runningShoot = sim.nearestRange(me.pos, (r) => !!r.game && !r.game.leaving);
-      const nearHeist = sim.nearestHeist(me.pos);
-      const heistText = this.heistText();
-      if (nearHeist && !nearHeist.game && dist(me.pos, nearHeist.arena.center) < nearHeist.arena.radius) {
-        this.status.innerHTML =
-          sim.time < nearHeist.freeAt
-            ? 'A new heist is getting ready…'
-            : 'This <b class="heist">heist</b> is <b>free</b>. Start it at the treasure chest in the middle: hide loot in a stash, and rob the stashes of others.';
-      } else if (nearRange && !nearRange.game && dist(me.pos, nearRange.arena.center) < nearRange.arena.radius) {
+      if (nearRange && !nearRange.game && dist(me.pos, nearRange.arena.center) < nearRange.arena.radius) {
         this.status.innerHTML = 'No pigeons here now: a new flock is on its way somewhere.';
       } else {
         const rally = this.nearestField(true);
@@ -623,7 +586,6 @@ export class Hud {
         this.status.innerHTML =
           '<b>Flowers</b> bloom somewhere: see where others are picking, or <kbd>B</kbd> to find a flower. ' +
           (shoots.length ? `<span class="shoot">Pigeon shoot</span>: ${shoots[0]}. ` : '') +
-          heistText +
           (rally ? `<span class="keepup">Keep-up</span>: a rally is on ${this.where(rally.arena.center)}. ` : '') +
           this.shackText() +
           'Hold <kbd>Tab</kbd> for the map.';
@@ -685,9 +647,6 @@ export class Hud {
     else if (sim.shackAt(me) && !sim.servable(me))
       prompt = this.shopOpen() ? '' : sim.shopAt(me) ? 'Press <kbd>E</kbd> to open the market' : `Press <kbd>E</kbd> to see what the ${shackName(sim.shackAt(me)!.kind)} sells`;
     else if (sim.servable(me)) prompt = `Press <kbd>E</kbd> for a ball, then <kbd>Space</kbd> to jump into it${this.paying('cooperativeSafe')}`;
-    else if (sim.heistClaimable(me))
-      prompt = `Press <kbd>E</kbd> to start a <b>heist</b>: ${HEIST_LOOT} loot to grab, hide and steal, and ${this.sim.pay.loot} coins for each piece in your stash at the end${this.paying('competitiveSafe')}`;
-    else if (heist && this.heistPrompt(heist)) prompt = this.heistPrompt(heist);
     else if (sim.pickableMushroom(me)) prompt = `Press <kbd>E</kbd> to pick the mushroom: +${sim.pay.mushroom} coins`;
     else if (me.pickTarget !== null) prompt = 'Picking…';
     else if (sim.growingFlowers().some((f) => sim.canSee(me, f) && dist(f.pos, me.pos) <= 1.6))
@@ -697,10 +656,6 @@ export class Hud {
         (o) => o !== me && !o.ghost && weaponSpec(o.item) && dist(o.pos, me.pos) < 18 && sim.canSeePlayer(me, o),
       );
       if (threat) prompt = `<span class="warn">Careful: ${escapeHtml(threat.name)} has ${weaponWithArticle(threat.item as Weapon)} nearby</span>`;
-      else if (
-        sim.heists.some((h) => !h.game && dist(me.pos, h.arena.center) < CLAIM_RANGE + 4)
-      )
-        prompt = 'Walk up to the totem';
     }
     // A bike: what X does, next to what E does here.
     const riding = me.ride ? sim.bike(me.ride.bike) : undefined;
@@ -878,56 +833,6 @@ export class Hud {
     if (danger) this.pop(`${title}<br><small>${danger}</small>`, 'zone');
   }
 
-  /** What E does with the loot here, or why it does nothing. */
-  private heistPrompt(spot: HeistSpot): string {
-    const sim = this.sim;
-    const me = this.me;
-    const g = spot.game!;
-    const bag = g.bags[me.id] ?? 0;
-    const quiet = me.sneaking ? ' <small>(sneaking: the owner will not notice)</small>' : ' <small>(the owner will notice; sneak with C and they will not)</small>';
-    if (me.handling && !me.handling.done)
-      return { grab: 'Taking loot…', sack: 'Picking up loot…', hide: 'Hiding your loot… keep holding', add: 'Hiding your loot…', take: 'Taking your loot back…', rob: `Robbing…${quiet}` }[me.handling.kind];
-    const a = sim.heistAction(me);
-    switch (a?.kind) {
-      case 'grab':
-        return 'Hold <kbd>E</kbd> to take loot';
-      case 'sack':
-        return `Hold <kbd>E</kbd> to pick up ${a.sack!.loot} loot`;
-      case 'add':
-        return 'Hold <kbd>E</kbd> to add this to your stash';
-      case 'take':
-        return 'Hold <kbd>E</kbd> to take your loot back, to hide it somewhere else';
-      case 'rob':
-        return `Hold <kbd>E</kbd> to rob ${escapeHtml(sim.player(a.stash!.owner)?.name ?? 'someone')}'s stash${quiet}`;
-      case 'hide':
-        return `Hold <kbd>E</kbd> to hide your loot here${sim.coverAt(me.pos) === 'bush' ? ': a bush, the best place' : ' <small>(harder to find in a bush)</small>'}`;
-    }
-    if (bag >= BAG_SIZE && dist(me.pos, spot.arena.center) < HIDE_MIN_DIST) return 'Your bag is full: hide it further from the chest';
-    return '';
-  }
-
-  /** Where the nearest heist is, for the status line when nothing else is going on. */
-  private heistText(): string {
-    const sim = this.sim;
-    const h = sim.nearestHeist(this.me.pos, (x) => !!x.game) ?? sim.nearestHeist(this.me.pos, (x) => sim.time >= x.freeAt);
-    return h ? `<span class="heist">Heist</span>: <b>${h.game ? 'running' : 'free'}</b> ${this.where(h.arena.center)}. ` : '';
-  }
-
-  private robSeq = 0;
-  private robPopAt = -Infinity;
-  /** Someone robs your stash without sneaking, or you find it empty: a banner. */
-  private warnOfThieves() {
-    for (const e of this.sim.events) {
-      if (e.seq <= this.robSeq) continue;
-      this.robSeq = e.seq;
-      if (e.type === 'emptied' && e.involves[0] === this.me.id) this.pop('Your stash is empty: someone robbed you!', 'threat');
-      else if (e.type === 'rob' && e.involves[1] === this.me.id && e.t - this.robPopAt > 6) {
-        this.robPopAt = e.t;
-        this.pop('⚠ Someone is robbing your stash!', 'threat');
-      }
-    }
-  }
-
   private celebrate(t: Totem) {
     // No banner: the sound and sparkles are enough.
     this.onFound(t);
@@ -946,13 +851,7 @@ export class Hud {
   }
 
   private showResult(r: GameResult) {
-    const heist = r.sport === 'heist';
-    const reason =
-      r.reason === 'abandoned'
-        ? 'Everyone left the area.'
-        : r.reason === 'cleared'
-          ? 'No pigeons left.'
-          : "Time's up.";
+    const reason = r.reason === 'cleared' ? 'No pigeons left.' : "Time's up.";
     const mine = r.picks[this.me.id] ?? 0;
     const ranking = Object.entries(r.picks)
       .sort((a, b) => b[1] - a[1])
@@ -964,13 +863,9 @@ export class Hud {
       .join('');
     this.result.innerHTML =
       '<button class="close" title="Close (X)">×</button>' +
-      (heist
-        ? `<h2>Heist over</h2><p class="why">${reason}</p>` +
-          `<p>Your stash holds <b>${mine}</b> loot · <span class="big">+${r.earned?.[this.me.id] ?? 0}</span></p>` +
-          `<p class="small">You robbed ${r.robbed?.[this.me.id] ?? 0} from others. ${r.trampled ? `${r.trampled} loot was in nobody's stash.` : 'All loot was in a stash.'}</p>`
-        : `<h2>Pigeon shoot over</h2><p class="why">${reason}</p>` +
-          `<p>You hit <b>${mine}</b> of ${r.picked}${r.trampled ? ` (${r.trampled} flew off)` : ''} · <span class="big">+${r.earned?.[this.me.id] ?? 0}</span></p>` +
-          `<p class="small">${this.sim.pay.pigeon} coins for a pigeon in a tree, ${this.sim.pay.flyingPigeon} for one in flight.</p>`) +
+      `<h2>Pigeon shoot over</h2><p class="why">${reason}</p>` +
+      `<p>You hit <b>${mine}</b> of ${r.picked}${r.trampled ? ` (${r.trampled} flew off)` : ''} · <span class="big">+${r.earned?.[this.me.id] ?? 0}</span></p>` +
+      `<p class="small">${this.sim.pay.pigeon} coins for a pigeon in a tree, ${this.sim.pay.flyingPigeon} for one in flight.</p>` +
       (ranking ? `<ol class="ranking">${ranking}</ol>` : '');
     this.result.style.display = 'block';
     this.result.querySelector('.close')!.addEventListener('click', () => this.closeResult());
@@ -1073,30 +968,6 @@ export class Hud {
       ctx.beginPath();
       ctx.arc(tx(a.center.x), tz(a.center.z), 3.5 * k, 0, Math.PI * 2);
       ctx.fill();
-    }
-    // Heist areas: a treasure chest (a square) in the middle.
-    for (const h of sim.heists) {
-      const a = h.arena;
-      const col = h.game ? HEIST_RUNNING : sim.time < h.freeAt ? '#bbbbbb' : HEIST_FREE;
-      ctx.strokeStyle = col;
-      ctx.lineWidth = 2 * k;
-      ctx.setLineDash([2 * k, 4 * k]);
-      ctx.beginPath();
-      ctx.arc(tx(a.center.x), tz(a.center.z), a.radius * s, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.setLineDash([]);
-      const box = (x: number, z: number, r: number, fill: string) => {
-        ctx.fillStyle = fill;
-        ctx.strokeStyle = '#000';
-        ctx.lineWidth = k;
-        ctx.fillRect(x - r, z - r * 0.7, r * 2, r * 1.4);
-        ctx.strokeRect(x - r, z - r * 0.7, r * 2, r * 1.4);
-      };
-      box(tx(a.center.x), tz(a.center.z), 5 * k, col);
-      // Your own stash, and those of others you are close enough to notice.
-      for (const st of h.game?.stashes ?? []) {
-        if (sim.canSeeStash(me, st)) box(tx(st.pos.x), tz(st.pos.z), 3.5 * k, st.owner === me.id ? '#ffffff' : '#ff6b5e');
-      }
     }
     // Storm clouds: a dark patch, and a spark where a bolt is about to land.
     for (const st of sim.storms) {

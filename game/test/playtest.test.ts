@@ -34,19 +34,6 @@ describe('crouching playtest', () => {
   });
 });
 
-describe('heist playtest', () => {
-  it('puts you at a chest among bots that start and play a heist', () => {
-    const sim = new Sim(new World(11), 5, { heistSpots: 1 });
-    const test = startPlaytest('heist', sim, { humanName: 'Me', humanSkills: { sight: 4, sixthSense: 4, running: 4 }, humanTag: null });
-    expect(dist(test.me.pos, sim.heists[0].arena.center)).toBeLessThan(6);
-    for (let t = 0; t < 60; t += DT) {
-      test.step(DT);
-      sim.step(DT);
-    }
-    expect(sim.heists[0].game?.stashes.length).toBeGreaterThan(2);
-  });
-});
-
 describe('storm playtest', () => {
   it('brings a storm cloud over you', async () => {
     const { stormPos, STORM_RADIUS } = await import('../src/sim/storm');

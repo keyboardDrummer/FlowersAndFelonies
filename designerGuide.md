@@ -45,7 +45,7 @@ Together with how players relate to each other, this gives five types of games:
 | --- | --- | --- |
 | Solo safe | You play for yourself, against the clock. Others can play alongside, but you do not need them | Flower hunt, pigeon shoot |
 | Cooperative safe | Everyone in the game gains by playing well together | Keep-up. Herding: deer outrun anyone they notice, but three players around them can get close enough to kill them (alone it takes sneaking up from right behind), and everyone who helped is paid |
-| Competitive safe | Players compete, and losing only costs you the win | Heist: hide loot and rob each other's stashes. The loot belongs to the game until it ends, so you never lose anything you had before. Mushrooms: they come up where nobody is, and whoever gets there first takes them |
+| Competitive safe | Players compete, and losing only costs you the win | Mushrooms: they come up where nobody is, and whoever gets there first takes them |
 | Competitive risky | Players take things from each other | Pickpocketing |
 | Competitive dangerous | Players kill each other to win | Devil, angel and survival quests, duel |
 
@@ -84,7 +84,6 @@ Measured with AI players, with one game of its kind on the map:
 | Flower hunt | 0.78 / 0 / 0.22 | 0.44 / 0 / 0.56 | 0.43 / 0 / 0.57 |
 | Pigeon shoot | 0.74 / 0 / 0.26 | 0.85 / 0 / 0.15 | 0.43 / 0 / 0.57 |
 | Keep-up | 0.49 / 0.51 / 0 | 0.51 / 0 / 0.49 | 0.58 / 0 / 0.42 |
-| Heist | 0.32 / 0 / 0.68 | −0.47 / 0 / 1.47 | −0.61 / 0 / 1.61 |
 
 (Averages of 24 games of 8 minutes. The pigeon shoot and the larger keep-up groups vary a lot between games, so those numbers are rough.)
 
