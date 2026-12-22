@@ -116,6 +116,9 @@ Measured with bots (one bloom, 6 games of 4 minutes, the last 3 counted), coins 
 | **One every 0.45 s** | 307 | 276 | 228 | 198 | 154 | 127 | 83 |
 | One every 0.6 s | 304 | 273 | 183 | 156 | 116 | 94 | 62 |
 
+Bots avoid a bloom where they see more than five players. In full games of 40 (6 games of 8 minutes per zone), that took
+the average bloom from 3.6 to 2.5 players at the start, 7.9 to 3.7 in the average zone and 9.7 to 4.6 in the warzone.
+
 The test is `blooms.test.ts`.
 
 ## Theft

@@ -396,8 +396,8 @@ gather flowers meanwhile. Without a quest they fight nobody, and may hide from a
 ghosts they head for a revival totem they know, sensing the way when they know none nearby, or come back for revenge (see Revenge). A lone wolf casts the finding spell for a devil totem, a pack hunter for an angel totem once there are devils, and the peaceful types now and then for any.
 
 The number of AI players is chosen on the start screen, up to 100. Bots prefer quiet
-places: every other player at or headed for a pigeon shoot makes it count as further away. Blooms are the exception:
-bots do not weigh how crowded one is.
+places: every other player at or headed for a pigeon shoot makes it count as further away. A bloom does so for every player over
+five they see in it, and in one that crowded they look every 10 s for something better to do.
 
 At a pigeon shoot, a bot with only its slingshot (never one with a weapon) picks a pigeon it can see, and walks (never sprints, unless it is
 careless) to a spot 8 to 13 m away with no tree trunk in the way. It leads pigeons in flight, follows the ones that

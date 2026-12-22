@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { AIDirector, BOT_TYPES } from '../src/sim/ai';
-import { add, v, wrap } from '../src/sim/math';
-import { Sim } from '../src/sim/sim';
+import { add, dist, v, wrap } from '../src/sim/math';
+import { populate, worldOptionsFor } from '../src/sim/roster';
+import { BLOOM_RADIUS, Sim, bloomPos } from '../src/sim/sim';
 import { World } from '../src/sim/world';
+import { zoneOf } from '../src/sim/zones';
 
 const DT = 1 / 30;
 
@@ -39,4 +41,26 @@ describe('crowded blooms', () => {
     expect(four).toBeGreaterThan(two * 0.75);
     expect(ten).toBeLessThan(four * 0.65);
   }, 120000);
+
+  it('bots leave a crowded bloom for something else, also when it is the only one', { timeout: 120000 }, () => {
+    let inBlooms = 0;
+    let crowded = 0;
+    for (const seed of [1, 2, 3]) {
+      const sim = new Sim(new World(seed, undefined, zoneOf('average')), seed, worldOptionsFor(40));
+      const ai = new AIDirector(sim, seed);
+      populate(sim, ai, { humanName: 'Remy', humanSkills: { sight: 4, sixthSense: 4, running: 4 }, bots: 39 });
+      for (let t = 0, i = 0; t < 300; t += 1 / 20, i++) {
+        ai.update(1 / 20);
+        sim.step(1 / 20);
+        if (t < 60 || i % 20) continue;
+        const c = bloomPos(sim.blooms[0], sim.time);
+        const n = sim.players.filter((p) => !p.ghost && dist(p.pos, c) <= BLOOM_RADIUS).length;
+        inBlooms += n;
+        if (n > 8) crowded += n;
+      }
+    }
+    expect(inBlooms).toBeGreaterThan(0);
+    // (Bots that did not mind the crowd spent about two thirds of their time in a bloom with more than eight.)
+    expect(crowded / inBlooms).toBeLessThan(0.25);
+  });
 });

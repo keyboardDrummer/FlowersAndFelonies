@@ -28,14 +28,14 @@ A bot checks these in order and does the first that applies (about 5 times a sec
 5. **In a pigeon shoot it went for, with only the slingshot?** Pigeon shooter: picks a pigeon, finds a clear shot, aims ahead of it.
 6. **Otherwise: choose the cheapest goal** of flower hunt, pigeon shoot, keep-up field, or devil or angel totem.
    - cost = (distance + 5 m) ÷ how much its personality likes it
-   - × more for every player already there or on the way (not for flowers)
+   - × more for every player already there or on the way (for flowers only from the sixth player on, see below)
    - × a random whim between 0.55 and 1.8
 
    It keeps the chosen goal until that is done or gone, for at most 60 s.
 
 The cost makes a bot go for what earns coins closest by. Its personality makes favourite activities count as closer (see Personality). Each other player at or heading for a place makes it costlier, so bots spread out: +30% each at a shoot, +100% each at a totem, because only one player gets a totem's quest. The random whim also keeps them from all flocking to the same place. A few adjustments apply on top:
 
-- Flowers count from where it last saw them, or someone picking them. Without such a clue, going to look for them counts as a 55 m walk. A bloom has no end, so a bot gets its fill: every second of picking adds 0.7 m (up to 80 m), which wears off while it does something else.
+- Flowers count from where it last saw them, or someone picking them. Without such a clue, going to look for them counts as a 55 m walk. Every player over five (itself included) that it sees there adds 25 m, and in a bloom that crowded it looks every 10 s whether something else is better. A bloom has no end, so a bot gets its fill: every second of picking adds 0.7 m (up to 80 m), which wears off while it does something else.
 - A shoot with 3 or fewer pigeons left costs double.
 - An empty keep-up field costs triple, because the game needs company.
 - An angel totem is less attractive while nobody is armed.
