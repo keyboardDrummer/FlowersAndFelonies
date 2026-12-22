@@ -290,6 +290,34 @@ describe('pigeon shoot', () => {
 });
 
 describe('pigeon shoot AI', () => {
+  it('a bot does not wait forever for someone in its line of fire', () => {
+    const { sim, r, a: human, b } = setup();
+    human.isHuman = true;
+    human.pos = v(150, 150);
+    // One pigeon left: there is no other to turn to.
+    run(sim, 10);
+    const pg = perched(sim, r)[0];
+    r.game!.pigeonIds = [pg.id];
+    standNear(sim, b, pg, 10);
+    const brain = new AIDirector(sim, 4).add(b, { aggression: 0, teamwork: 0 });
+    brain.goal = { kind: 'shoot', spot: r, gameId: r.game!.id };
+    // Someone stands right behind the pigeon, seen from the bot, and stays there.
+    const d = sub(pg.pos, b.pos);
+    const parked = v(pg.pos.x + d.x * 0.4, pg.pos.z + d.z * 0.4);
+    let still = 0;
+    let longest = 0;
+    let shots = 0;
+    run(sim, 60, () => {
+      human.pos = { ...parked };
+      brain.update(DT);
+      if (b.input.use) shots++;
+      still = b.action || Math.hypot(b.vel.x, b.vel.z) > 0.3 || sim.pigeon(pg.id)?.state !== 'perched' ? 0 : still + DT;
+      longest = Math.max(longest, still);
+    });
+    expect(longest).toBeLessThan(4);
+    expect(shots).toBeGreaterThan(0); // from where nobody is in the way
+  });
+
   it('bots hunt pigeons', () => {
     let hits = 0;
     const hunters = new Set<number>();
