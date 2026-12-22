@@ -249,7 +249,7 @@ $('playtest-list').addEventListener('click', (e) => {
     me.input = withAim(sim, me, input.view, input.read(step));
     test.step(step);
     sim.step(step);
-  }, { playtest: b.dataset.test });
+  }, { playtest: b.dataset.test, look: test.look });
 });
 
 // ---- the game --------------------------------------------------------------
@@ -372,6 +372,7 @@ function run(
   // Start off looking at the nearest game.
   const games = [...sim.ranges, ...sim.fields, ...sim.heists].map((g) => sub(g.arena.center, me.pos));
   if (games.length) view.cameraYaw = heading(games.reduce((a, b) => (len(b) < len(a) ? b : a)));
+  if (typeof debug.look === 'number') view.cameraYaw = debug.look;
   const input = new HumanInput(view);
   input.enabled = true;
   const shop = new ShopPanel(sim, me, input, music);

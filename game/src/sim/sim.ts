@@ -1,3 +1,4 @@
+import { EMOTE_SECONDS, Emote } from './emotes';
 import { BOOT_LIFE, Boot, QUIET_COST, QUIET_REGEN, RUNNER_REGEN, SKATE_RAMP, SKATE_START, SKATE_STOP_LOSS, SKATE_TOP, SKATE_TURN_LOSS, PLAIN_REGEN, WINDED_SPEED, bootSpec, sprintBootRegen, staminaShare } from './boots';
 import {
   BIKE_ACCEL,
@@ -446,6 +447,8 @@ export const PIGEON_HIT_RADIUS = 0.6;
 export const STARTLE_SPRINT = 10;
 /** Walking right under a tree flushes them too; standing still or creeping does not. */
 export const STARTLE_WALK = 3.5;
+/** From this far off an emoji over someone's head is noticed (name tags show up to 45 m). */
+export const EMOTE_RANGE = 30;
 /**
  * The slingshot everyone holds when they carry nothing else: what the pigeon shoot is played with.
  * It is quick to draw, and its stones kill nobody: a hit stuns for a moment (see weapons.ts).
@@ -567,6 +570,8 @@ export interface PlayerInput {
   face?: number;
   /** Held: sneak (slower, and only seen up close). */
   sneak?: boolean;
+  /** Pressed this tick: show this emoji over your head. Only AI players do. */
+  emote?: Emote;
   /**
    * Pressed this tick: start a ritual, or stop looking for a duel. With 'duel',
    * duelFriends limits the match to these players (by friend tag): friends only.
@@ -708,6 +713,8 @@ export interface Player {
   ride: Ride | null;
   /** What is in hand: what they carry, a duel's sword (lent to the empty-handed), the slingshot (carrying nothing else), or nothing (a ghost). */
   item: Item | null;
+  /** The emoji over their head, until the given time. */
+  emote: { kind: Emote; until: number } | null;
   /** Stunned by a slingshot stone until this time: they cannot move or act. 0: never stunned. */
   stunnedUntil: number;
   quest: Quest | null;
@@ -1293,6 +1300,7 @@ export class Sim {
       glideDir: 0,
       ride: null,
       item: 'slingshot',
+      emote: null,
       stunnedUntil: 0,
       quest: null,
       duel: null,
@@ -1711,6 +1719,11 @@ export class Sim {
     return rel.x * f.x + rel.z * f.z >= VIEW_COS * len(rel);
   }
 
+  /** Whether q would notice an emoji over p's head: p is close by, in view, and not hidden from q. */
+  canShow(p: Player, q: Player): boolean {
+    return within(p.pos, q.pos, EMOTE_RANGE) && this.inView(q, p.pos) && this.canSeePlayer(q, p);
+  }
+
   /** Keeps track of who is looking at whom among the hidden. */
   private updateGaze() {
     for (const v of this.players) {
@@ -1893,6 +1906,8 @@ export class Sim {
     if (p.ghost && p.revengeOn !== null && !this.player(p.revengeOn)) p.revengeOn = null;
     this.stepAction(p, input);
     this.stepRobbed(p);
+    if (p.emote && (p.ghost || this.time >= p.emote.until)) p.emote = null;
+    if (input.emote && !p.ghost) p.emote = { kind: input.emote, until: this.time + EMOTE_SECONDS };
 
     if (input.face !== undefined && !p.action) p.facing = input.face;
     // Q senses the way back to life for a ghost, and the killer on a revenge. Otherwise it does nothing: the flower finding ritual finds flowers.
