@@ -364,8 +364,9 @@ interface HeistMind {
 
 /** Chance that it hides from a devil it spots (and, leading a survival, that it lies low), unless its own caution is set. */
 export const CAUTION: Lean = { peaceful: 0.7, aggressive: 0.3 };
-/** Chance that it drops what it is doing for a mushroom it sees (one roll per mushroom): that is a race for yourself. */
-export const MUSHROOM_WISH: Lean = { solo: 1, team: 0.7 };
+/** Chance that it drops what it is doing for a mushroom it sees (one roll per mushroom): that is a race for yourself.
+ * Low, because many bots see each one: at 1 and 0.7, 40 bots took every mushroom within half a minute and people hardly saw any. */
+export const MUSHROOM_WISH: Lean = { solo: 0.3, team: 0.1 };
 
 /** Where a bot last saw (or heard) another player, and how they were moving. */
 interface Sighting {
