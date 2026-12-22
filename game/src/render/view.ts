@@ -39,7 +39,7 @@ import { COSMETICS, Outfit, SLOTS, Slot } from '../sim/cosmetics';
 import { buildCosmetic, displayModel } from './cosmetics';
 import { buildWeapon, onLeftArm, weaponDisplay } from './weapons';
 import { buildShack, shackPreview } from './shacks';
-import { Sharpness } from '../quality';
+import { Picture, Sharpness, loadPicture } from '../quality';
 import { mergeStatic } from './merge';
 import { GpuTimer } from './gpuTimer';
 import { Shack, ShackKind, seenByGhosts, shackSpec } from '../sim/shacks';
@@ -511,7 +511,7 @@ export class WorldView {
   ) {
     // No antialiasing here: the picture gets it in the view cone's own buffers, and the screen only shows the result.
     this.renderer = new THREE.WebGLRenderer({ antialias: false });
-    this.sharpness = new Sharpness(Math.min(window.devicePixelRatio, 2), window.innerWidth * window.innerHeight);
+    this.sharpness = new Sharpness(Math.min(window.devicePixelRatio, 2), window.innerWidth * window.innerHeight, loadPicture());
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     container.appendChild(this.renderer.domElement);
@@ -535,6 +535,12 @@ export class WorldView {
   /** Where to draw something: its copy on the wrap-around map nearest the viewer. */
   private near(p: Vec2): Vec2 {
     return nearCopy(p, this.focus);
+  }
+
+  /** How sharp to draw from now on. */
+  setPicture(p: Picture) {
+    this.sharpness.choose(p);
+    this.resize();
   }
 
   resize() {

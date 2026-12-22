@@ -55,4 +55,15 @@ describe('sharpness', () => {
     expect(s.update(100, 3)).toBe(false);
     expect(s.update(null, 100)).toBe(false);
   });
+
+  it('stays at what the player chose', () => {
+    const s = new Sharpness(2, 2560 * 1300, 'sharp');
+    expect(s.ratio).toBe(2);
+    expect(s.update(200, 20)).toBe(false);
+    s.choose('fast');
+    expect(s.ratio).toBeLessThan(1);
+    s.setMax(1);
+    s.choose('sharp');
+    expect(s.ratio).toBe(1);
+  });
 });

@@ -75,27 +75,65 @@ const GPU_SAMPLES = 12;
 /** Pixels to start with at most, until the graphics card has shown what it can do. */
 const START_PIXELS = 5e6;
 
+/** How the player wants the picture: as sharp as the graphics card keeps up with, or always the same. */
+export const PICTURES = [
+  { id: 'auto', name: 'Automatic' },
+  { id: 'sharp', name: 'Sharp' },
+  { id: 'normal', name: 'Normal' },
+  { id: 'fast', name: 'Fast' },
+] as const;
+export type Picture = (typeof PICTURES)[number]['id'];
+/** The ratio of each fixed choice (never more than the screen has). */
+const FIXED: Record<Exclude<Picture, 'auto'>, number> = { sharp: 2, normal: 1, fast: 0.7 };
+
+export function loadPicture(): Picture {
+  try {
+    const kept = localStorage.getItem('wop-picture');
+    return PICTURES.find((p) => p.id === kept)?.id ?? 'auto';
+  } catch {
+    return 'auto';
+  }
+}
+
+export function savePicture(p: Picture) {
+  try {
+    localStorage.setItem('wop-picture', p);
+  } catch {
+    // Not remembered, fine.
+  }
+}
+
 /**
  * How sharp to draw: pixels drawn per pixel of the page, at most what the screen has. A big, sharp screen has
  * more pixels than many graphics cards can fill in time (a 5K screen: 14.7 million), so this follows how long
- * the card takes. Never below 1, which is as sharp as an ordinary screen.
+ * the card takes. Never below 1, which is as sharp as an ordinary screen. Or it is what the player chose.
  */
 export class Sharpness {
   ratio: number;
 
-  constructor(private max: number, area: number) {
-    this.ratio = this.clamp(Math.sqrt(START_PIXELS / Math.max(1, area)));
+  constructor(private max: number, private readonly area: number, private picture: Picture = 'auto') {
+    this.ratio = this.start();
+  }
+
+  choose(picture: Picture) {
+    this.picture = picture;
+    this.ratio = this.start();
+  }
+
+  private start() {
+    if (this.picture !== 'auto') return Math.min(this.max, FIXED[this.picture]);
+    return this.clamp(Math.sqrt(START_PIXELS / Math.max(1, this.area)));
   }
 
   /** The page moved to another screen, or was zoomed. */
   setMax(max: number) {
     this.max = max;
-    this.ratio = this.clamp(this.ratio);
+    this.ratio = this.picture === 'auto' ? this.clamp(this.ratio) : this.start();
   }
 
   /** Given the card's time per frame at the present ratio, over so many measurements: whether the ratio changed. */
   update(gpu: number | null, samples: number): boolean {
-    if (gpu === null || samples < GPU_SAMPLES || (gpu >= GPU_FINE[0] && gpu <= GPU_FINE[1])) return false;
+    if (this.picture !== 'auto' || gpu === null || samples < GPU_SAMPLES || (gpu >= GPU_FINE[0] && gpu <= GPU_FINE[1])) return false;
     // The time goes with the number of pixels, the square of the ratio. Up in small steps, down at once.
     const next = this.clamp(this.ratio * Math.min(1.2, Math.sqrt(GPU_AIM / gpu)));
     if (Math.abs(next - this.ratio) < 0.05) return false;
