@@ -265,8 +265,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
       <p>Anyone can attack anyone, in every zone. What differs is whether it is worth it, and how well you can see it coming.</p>
       <ul>
         <li><b>Coming back</b>: a revival totem is about ${ZONES.map((z) => `${z.reviveDistance} m (${z.name})`).join(', ')} away.</li>
-        <li><b>Shacks</b>: as long as no player has a shack of some kind, a neutral one stands somewhere. It goes once a player builds one.
-        (In the start zone that is only a cobbler and a market: weapons there come from shacks that players build.)</li>
+        <li><b>Shacks</b>: as long as no player has a shack of some kind, a neutral one stands somewhere. It goes once a player builds one.</li>
         <li><b>Storms</b>: gray clouds drift over the land, slower than you walk: two in the start zone, one in the average zone, none in the warzone. Every few seconds a glowing
         circle marks where a cloud's next bolt lands, often on someone or a shack under it: aimed at someone, it lands where they would be if they kept going.
         ${r1(STRIKE_WARNING)} s later the bolt kills whoever is still within ${r1(STRIKE_RADIUS)} m of the mark (not ghosts), and burns down a shack in one go.

@@ -160,7 +160,7 @@ Good:
 - A solo safe game in the warzone stands on an open hill, visible from far away. The player needs to choose a quiet moment, hide well, or bring friends to keep watch.
 
 Open questions:
-- Players can build shacks, which brings weapons to the start zone. Is the distance to loot enough to keep that zone calm?
+- The start zone sells weapons, since hunting deer takes a bow or a blade. Is the distance to loot enough to keep that zone calm?
 - Should the multiplier follow distance from the start, or the number of recent deaths and robberies nearby? The second corrects itself when a zone is calmer or wilder than intended, but friends could raise it by killing each other on purpose.
 
 # Lifecycle

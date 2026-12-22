@@ -32,6 +32,7 @@ import {
   SPOT_SECONDS,
   SWORD_ARC,
   SWORD_FINISHER_RANGE,
+  SWORD_LUNGE,
   SWORD_RANGE,
   Sim,
   TOTEM_RANGE,
@@ -2137,7 +2138,7 @@ export class BotBrain {
   private mateInTheWay(q: Player | Deer): boolean {
     const sim = this.sim;
     const p = this.player;
-    const mates = p.quest?.kind === 'survival' ? sim.survivalGroup(p) : [...((this.gang ?? this.team)?.members ?? [])].map((id) => sim.player(id));
+    const mates = p.quest?.kind === 'survival' ? sim.survivalGroup(p) : this.gang ? [...this.gang.members].map((id) => sim.player(id)) : this.team ? sim.players.filter((m) => within(m.pos, p.pos, 25)) : []; // (hunting deer is no reason to hit anyone)
     if (!mates.length) return false;
     const toQ = heading(sub(q.pos, p.pos));
     const dq = dist(p.pos, q.pos);
@@ -2150,13 +2151,14 @@ export class BotBrain {
       if (cls === 'blade') {
         const strike = weaponSpec(p.item)?.strike;
         const reach = strike?.range ?? SWORD_FINISHER_RANGE;
-        if (d <= reach + 0.5 && Math.abs(angleDiff(heading(rel), toQ)) <= (strike?.arc ?? SWORD_ARC) + 0.2) return true;
+        const lunge = this.team ? (strike?.lunge ?? SWORD_LUNGE) + 0.5 : 0; // (and they may walk on during the swing)
+        if (d <= reach + 0.5 + lunge && Math.abs(angleDiff(heading(rel), toQ)) <= (strike?.arc ?? SWORD_ARC) + 0.2) return true;
       } else {
         const along = (rel.x * Math.sin(toQ) + rel.z * Math.cos(toQ));
         const lateral = Math.abs(rel.x * Math.cos(toQ) - rel.z * Math.sin(toQ));
         // (A shot that misses a deer flies on, into whoever is on the other side of the circle.)
-        const beyond = this.team && p.item !== 'slingshot' ? 5 : 1;
-        if (along > 0 && along < dq + beyond && lateral < (this.team ? 0.9 : 1.6)) return true;
+        const beyond = this.team && p.item !== 'slingshot' ? 12 : 1;
+        if (along > 0 && along < dq + beyond && lateral < (this.team ? 1.2 : 1.6)) return true;
       }
     }
     return false;
@@ -2673,15 +2675,19 @@ export class BotBrain {
     const reach = cls === 'bow' ? HERD_SHOT : (strike?.range ?? SWORD_RANGE);
     let prey: Deer | undefined;
     for (const d of sim.deer) if (alive(d) && dist(p.pos, d.pos) <= reach && (!prey || dist(p.pos, d.pos) < dist(p.pos, prey.pos))) prey = d;
-    if (!prey || (strike?.minRange && dist(p.pos, prey.pos) < strike.minRange)) return;
+    // A drawn bow cannot be put away: with nothing to shoot, or a friend in the line, it turns out of the circle.
+    const out = this.team ? heading(sub(p.pos, prey?.pos ?? sim.players.find((q) => q !== p && !q.ghost && this.team!.members.has(q.id) && within(q.pos, p.pos, 15))?.pos ?? add(p.pos, fromHeading(p.facing + Math.PI)))) : p.facing;
+    if (!prey || (strike?.minRange && dist(p.pos, prey.pos) < strike.minRange)) {
+      if (p.action && cls === 'bow') input.aim = out;
+      return;
+    }
     // Where it will be when the arrow gets there.
     const lead = cls === 'bow' ? add(prey.pos, scale(prey.vel, dist(p.pos, prey.pos) / shotStats(p.item).speed)) : prey.pos;
     const aim = heading(sub(lead, p.pos)) + this.rng.range(-0.05, 0.05);
     const blocked = this.mateInTheWay(prey);
     input.face = aim;
     input.aimDist = dist(p.pos, lead);
-    // A drawn bow turns away from a teammate who steps into the line.
-    if (p.action) input.aim = blocked && cls === 'bow' ? aim + 0.9 : aim;
+    if (p.action) input.aim = blocked && cls === 'bow' ? out : aim;
     else if (!blocked && sim.time >= p.readyAt) {
       input.use = true;
       input.aim = aim;
