@@ -89,6 +89,8 @@ Bots build until there are enough buildings, but are slow to replace a lost one.
 - None of that kind built by a player stands within 60 m.
 - The bot has 1.7 (soloist) to 1.1 (team player) times the cost in coins.
 
+It builds where it happens to be, or at a lightning rod if one is within 90 m that no storm has used yet: then it walks there and builds within the rod's reach. It skips the rod if one of the same kind stands within 40 m of it or there is no room around it outside the games, and gives up if it finds no room there in 20 seconds. Bots build no lightning rods.
+
 On top of its type, a bot has three traits:
 
 - **Reflex** (0.5 to 0.85, default 0.7): the chance to raise a shield in time against a sword swing. Against arrows it is 15% lower. Quick reflexes also mean a keep-up jump with a little more time to spare.

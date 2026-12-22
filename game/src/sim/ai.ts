@@ -51,7 +51,7 @@ import { COSMETICS } from './cosmetics';
 import { TRACKS, ownsTrack, radioStations } from './tracks';
 import { GRAB_RANGE, WEAPONS, Weapon, shotStats, weaponClass, weaponSpec } from './weapons';
 import { bootSpec } from './boots';
-import { SHACK_COST, SHACK_RANGE, Shack, ShackKind, shackFor, shackRadius } from './shacks';
+import { BUILD_CLEAR, ROD_REACH, SHACK_COST, SHACK_GAP, SHACK_RANGE, Shack, ShackKind, shackFor, shackRadius } from './shacks';
 import type { RitualKind } from './sim';
 import type { Mushroom } from './mushrooms';
 import { DEER_ALARM, DEER_AWARE, Deer, alive, herdMiddle, widestGap } from './herding';
@@ -235,6 +235,15 @@ export const BUILD_RESERVE: Lean = { solo: 1.7, team: 1.1 };
 /** ...at most this often (seconds), and not this close to one of the same kind. */
 const BUILD_EVERY = 60;
 const BUILD_SPREAD = 60;
+/**
+ * A bot about to build walks to a lightning rod this close (meters) to build under its guard, unless one of the same kind
+ * stands this close to the rod: a little closer than otherwise is fine, but no crowding.
+ */
+const ROD_DETOUR = 90;
+const ROD_SPREAD = 40;
+/** It gives up after this long (seconds, on top of the walk), and then builds where it is for a while. */
+const ROD_PATIENCE = 20;
+const ROD_REST = 60;
 /**
  * One shack of a kind for this many players is enough: three cobblers for a game of 40, as many as pay their builders
  * back (see formula.md). Bots build no lightning rods.
@@ -452,7 +461,7 @@ export const KEEPUP_REREAD = 0.6;
 /** How much earlier than the last possible moment a bot with sharp reflexes jumps (seconds, on top of a little chance). */
 export const KEEPUP_JUMP_MARGIN = 0.06;
 
-type Mode = 'herd' | 'mushroom' | 'hunt' | 'totem' | 'devil' | 'angel' | 'ghost' | 'range' | 'shoot' | 'ball' | 'heist' | 'hide' | 'survive' | 'gang' | 'arm' | 'shoe' | 'shop';
+type Mode = 'herd' | 'mushroom' | 'hunt' | 'totem' | 'devil' | 'angel' | 'ghost' | 'range' | 'shoot' | 'ball' | 'heist' | 'hide' | 'survive' | 'gang' | 'arm' | 'shoe' | 'shop' | 'build';
 
 /** A bot forgets where flowers were after this long: the bloom has moved on. */
 const CLUE_SECONDS = 40;
@@ -542,6 +551,9 @@ export class BotBrain {
   private shoeAgainAt = 0;
   /** A shack to build this tick, and when it may think about building again. */
   private buildWanted: ShackKind | null = null;
+  /** The lightning rod it walks to, what it builds there, how many of those stood when it set off, and until when it tries. */
+  private rodErrand: { rod: Shack; kind: ShackKind; count: number; at: Vec2; until: number } | null = null;
+  private rodAgainAt = 0;
   private nextBuildAt: number;
   /** A finding spell to cast this tick. */
   private castSeek: SeekKind | null = null;
@@ -691,6 +703,11 @@ export class BotBrain {
       case 'shoe':
         this.goShoe(input);
         break;
+      case 'build':
+        // (It builds on the way, as soon as it can: see maybeBuild.)
+        if (dist(p.pos, this.rodErrand!.at) < 1) this.rodErrand!.at = this.besideRod(this.rodErrand!.rod) ?? this.rodErrand!.at;
+        this.moveTo(input, this.rodErrand!.at, false);
+        break;
       case 'shop':
         this.goToMarket(input);
         break;
@@ -795,12 +812,75 @@ export class BotBrain {
   private maybeBuild() {
     const sim = this.sim;
     const p = this.player;
-    if (sim.time < this.nextBuildAt || p.coins < SHACK_COST * lean(BUILD_RESERVE, this.personality) || p.duel || (p.quest && p.quest.kind !== 'angel') || p.ghost || this.shooting) return;
-    const kind = this.shortages().find((k) => !sim.shacks.some((s) => s.kind === k && s.owner >= 0 && dist(s.pos, p.pos) < BUILD_SPREAD));
+    if (sim.time < this.nextBuildAt || p.coins < SHACK_COST * lean(BUILD_RESERVE, this.personality) || p.duel || (p.quest && p.quest.kind !== 'angel') || p.ghost || (this.shooting && !this.rodErrand)) {
+      this.rodErrand = null;
+      return;
+    }
+    const e = this.rodErrand;
+    if (e) {
+      if (sim.time > e.until || !this.usableRod(e.rod) || this.standing(e.kind) > e.count || !this.freeForErrand()) {
+        this.rodErrand = null;
+        this.rodAgainAt = sim.time + ROD_REST;
+      } else if (within(sim.buildSpot(p), e.rod.pos, ROD_REACH - 1) && !sim.inArena(p.pos) && !sim.buildProblem(p, p.facing, e.kind)) {
+        this.rodErrand = null;
+        this.orderShack(e.kind);
+      }
+      return;
+    }
+    const clear = (k: ShackKind, at: Vec2, gap: number) => !sim.shacks.some((s) => s.kind === k && s.owner >= 0 && dist(s.pos, at) < gap);
+    const short = this.shortages();
+    if (short.length && sim.time >= this.rodAgainAt && this.freeForErrand()) {
+      const rods = sim.shacks.filter((s) => this.usableRod(s) && dist(s.pos, p.pos) < ROD_DETOUR).sort((a, b) => dist(a.pos, p.pos) - dist(b.pos, p.pos));
+      for (const kind of short) {
+        const rod = rods.find((r) => clear(kind, r.pos, ROD_SPREAD));
+        const at = rod && this.besideRod(rod);
+        if (!at) continue;
+        this.rodErrand = { rod, kind, count: this.standing(kind), at, until: sim.time + ROD_PATIENCE + dist(p.pos, rod.pos) / WALK_SPEED };
+        this.onBuild(kind);
+        return;
+      }
+    }
+    const kind = short.find((k) => clear(k, p.pos, BUILD_SPREAD));
     if (!kind || sim.inArena(p.pos) || sim.buildProblem(p, p.facing, kind)) return;
+    this.orderShack(kind);
+  }
+
+  private orderShack(kind: ShackKind) {
     this.buildWanted = kind;
     this.onBuild(kind);
-    this.nextBuildAt = sim.time + BUILD_EVERY;
+    this.nextBuildAt = this.sim.time + BUILD_EVERY;
+  }
+
+  /** What it is off to build at a lightning rod, if anything. */
+  get building(): ShackKind | undefined {
+    return this.rodErrand?.kind;
+  }
+
+  /** How many of a kind stand that players built. */
+  private standing(kind: ShackKind): number {
+    return this.sim.shacks.filter((s) => s.kind === kind && s.owner >= 0).length;
+  }
+
+  /** Whether a lightning rod is still good for a storm to come. */
+  private usableRod(r: Shack): boolean {
+    return r.kind === 'rod' && !r.spent && this.sim.storms.length > 0 && this.sim.shacks.includes(r);
+  }
+
+  /** Whether it can leave what it does for a walk to a lightning rod. */
+  private freeForErrand(): boolean {
+    const g = this.goal;
+    const playsBall = !this.rodErrand && g?.kind === 'ball' && within(this.player.pos, g.field.arena.center, g.field.arena.radius);
+    return !this.only && !busy(this.player) && !this.team && !this.gang && !this.inHeist() && !playsBall && g?.kind !== 'totem';
+  }
+
+  /** Somewhere around a lightning rod with room for a shack, outside any game's area; undefined when a few tries find none. */
+  private besideRod(r: Shack): Vec2 | undefined {
+    const { sim } = this;
+    for (let i = 0; i < 12; i++) {
+      const at = wrap(add(r.pos, scale(fromHeading(this.rng.range(0, Math.PI * 2)), 7)));
+      if (!sim.inArena(at) && !sim.world.isWater(at) && !sim.world.obstaclesNear(at, BUILD_CLEAR).length && !sim.shacks.some((s) => s !== r && dist(s.pos, at) < SHACK_GAP)) return at;
+    }
+    return undefined;
   }
 
   private chooseMode(): Mode {
@@ -828,6 +908,8 @@ export class BotBrain {
     if (this.gang && (!q || q === 'devil')) return 'gang';
     if (q === 'devil' || q === 'duel' || q === 'revenge') return 'devil';
     if (q === 'angel') return 'angel';
+    // Off to build at a lightning rod: that first, whatever game it passes or had in mind.
+    if (this.rodErrand && this.freeForErrand()) return 'build';
     if (this.shooting) {
       const g = this.goal as { spot: ShootSpot; gameId: number | null };
       g.gameId ??= g.spot.game!.id;
@@ -3051,7 +3133,9 @@ export class AIDirector {
       c.count = count;
       c.lost = c.lost.filter((t) => sim.time - t < REBUILD_WAIT);
       const enough = enoughShacks(kind, sim.players.length);
-      if (count + c.lost.length < enough) short.push({ kind, share: count / enough });
+      // (One that a bot is on its way to build at a lightning rod counts already.)
+      const coming = this.brains.filter((b) => b.building === kind).length;
+      if (count + coming + c.lost.length < enough) short.push({ kind, share: count / enough });
     }
     this.shortages = short.sort((a, b) => a.share - b.share).map((k) => k.kind);
   }

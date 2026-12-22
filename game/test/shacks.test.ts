@@ -2,12 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { makeSnapshot, sanitizeInput } from '../src/net';
 import { startPlaytest } from '../src/playtest';
 import { AIDirector, REBUILD_WAIT } from '../src/sim/ai';
-import { add, dist, v } from '../src/sim/math';
+import { Rng, add, dist, v } from '../src/sim/math';
 import { populate, worldOptionsFor } from '../src/sim/roster';
 import { Player, Sim, TotemKind, emptyInput } from '../src/sim/sim';
-import { BUILD_DIST, COINS_PER_SHACK, SHACKS, SHACK_COST, SHACK_HP, SHACK_SHARE, Shack, ShackKind, shackEarned } from '../src/sim/shacks';
+import { BUILD_DIST, ROD_REACH, COINS_PER_SHACK, SHACKS, SHACK_COST, SHACK_HP, SHACK_SHARE, Shack, ShackKind, shackEarned } from '../src/sim/shacks';
 import { WEAPONS, weaponSpec } from '../src/sim/weapons';
 import { World } from '../src/sim/world';
+import { stormPos } from '../src/sim/storm';
 import { zoneOf } from '../src/sim/zones';
 
 const world = new World(7);
@@ -226,6 +227,40 @@ describe('shack playtest', () => {
     expect(test.me.coins).toBeGreaterThanOrEqual(SHACK_COST);
     expect(sim.totems.some((t) => t.kind === 'devil' && t.readyAt <= sim.time && dist(t.pos, test.me.pos) < 12)).toBe(true);
   });
+
+  it('a bot builds at a lightning rod near it, unless one of that kind is close to the rod already', () => {
+    const start = (crowded: boolean, seed: number) => {
+      const w = new World(7, undefined, zoneOf('start'));
+      const sim = new Sim(w, seed, worldOptionsFor(40));
+      const ai = new AIDirector(sim, 9);
+      populate(sim, ai, { humanName: 'H', humanSkills: { sight: 4, sixthSense: 4, running: 4 }, bots: 1 });
+      const [human, bot] = sim.players;
+      for (const s of sim.storms) s.strike = null;
+      // Far from the storms, so the rod stays unused.
+      let rod;
+      do {
+        if (rod) sim.shacks.splice(sim.shacks.indexOf(rod), 1);
+        rod = sim.placeShack('rod', sim.findTotemSpot(), 0, human);
+      } while (sim.inArena(rod.pos) || sim.storms.some((s) => dist(stormPos(s, 0), rod!.pos) < 90));
+      if (crowded) for (const kind of ['boots', 'fun'] as const) sim.placeShack(kind, add(rod.pos, v(0, kind === 'boots' ? 25 : -25)), 0, human);
+      bot.pos = w.findLand(new Rng(seed), rod.pos, 35, 50);
+      bot.coins = 900;
+      // Free, and ready to build.
+      const brain = ai.brains[0];
+      brain.goal = { kind: 'hunt', clued: false };
+      Object.assign(brain, { goalTimer: 60, nextBuildAt: 0 });
+      const mine = () => sim.shacks.find((s) => s.owner === bot.id);
+      for (let t = 0; t < 60 && !mine(); t += 0.05) {
+        ai.update(0.05);
+        sim.step(0.05);
+      }
+      return { near: mine() && dist(mine()!.pos, rod.pos) <= ROD_REACH };
+    };
+    const seeds = [1, 2, 3, 4, 5, 6];
+    const near = seeds.filter((s) => start(false, s).near).length;
+    expect(near).toBeGreaterThanOrEqual(5); // (now and then a storm comes first)
+    expect(seeds.filter((s) => start(true, s).near)).toEqual([]);
+  }, 60_000);
 
   it('bots build until there are enough, and leave the place of a lost shack open for humans for a while', () => {
     // 40 players in the start zone: three cobblers and one market are enough.
