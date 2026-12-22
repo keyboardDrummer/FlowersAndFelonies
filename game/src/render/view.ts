@@ -2051,7 +2051,7 @@ export class WorldView {
     }
 
     // Storm clouds, and the light dims under one.
-    this.storms.update(sim.storms, sim.time, dt, (p) => this.near(p), (p) => w.groundAt(p));
+    this.storms.update(sim.storms, sim.time, dt, (p) => this.near(p), (p) => w.groundAt(p), (p) => w.surfaceAt(p));
     this.storms.glass(sim.glass, sim.time, time, (p) => this.near(p), (p) => w.groundAt(p));
     this.gloom += ((sim.stormOver(me.pos) ? 1 : 0) - this.gloom) * Math.min(1, dt * 0.8);
     this.sun.intensity = this.look.sunPower * (1 - 0.6 * this.gloom);
