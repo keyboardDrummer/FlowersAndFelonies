@@ -603,7 +603,7 @@ export class Hud {
           : `<b class="deer">Deer!</b> ${near} m away. Surround them with at least three players, or sneak up (<kbd>C</kbd>) from right behind them, to within ${POINT_BLANK} m${this.paying('cooperativeSafe')}.`;
     } else if (sim.growingFlowers().some((f) => sim.canSee(me, f))) {
       this.status.innerHTML =
-        `<b>Flowers!</b> Hold <kbd>E</kbd> at one to pick it${this.paying('soloSafe')}. Each one picked grows back elsewhere, but the bloom slowly moves on: stay with it. Sprinting tramples them.`;
+        `<b>Flowers!</b> Hold <kbd>E</kbd> at one to pick it${this.paying('soloSafe')}. New ones only grow at the front of the bloom, on the ground it reaches: move along with it. Sprinting tramples them.`;
     } else {
       const nearRange = sim.nearestRange(me.pos);
       const runningShoot = sim.nearestRange(me.pos, (r) => !!r.game && !r.game.leaving);
