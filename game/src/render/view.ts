@@ -47,6 +47,8 @@ import { bootLift, buildBoot } from './boots';
 import { Boot } from '../sim/boots';
 import { ROTTEN_MAT, buildMushroom } from './mushrooms';
 import type { Mushroom } from '../sim/mushrooms';
+import { DeerModel, buildDeer } from './deer';
+import { DEER_GONE_SECONDS, DEER_SPEED, DODGE_HOP, DODGE_LAND, alive } from '../sim/herding';
 import { BIKE_SEAT_GAP, Bike } from '../sim/bike';
 import { BikeModel, SEAT_LIFT, WHEEL_R, buildBike } from './bike';
 import { staminaMax } from '../sim/skills';
@@ -457,6 +459,9 @@ export class WorldView {
 
   private players = new Map<number, PlayerView>();
   private flowers = new Map<number, FlowerView>();
+  /** The deer: how far each has faded in, its stride, and how far its head is down. */
+  private deerBeams: THREE.Mesh[] = [];
+  private deerViews = new Map<number, DeerModel & { shown: number; stride: number; graze: number }>();
   /** Mushrooms, with a glow above that draws the eye from afar. */
   private mushrooms = new Map<number, { root: THREE.Group; glow: THREE.Sprite; shown: number; rotten: boolean }>();
   private sun!: THREE.DirectionalLight;
@@ -489,7 +494,7 @@ export class WorldView {
   /** 0 in the sun, 1 under a storm cloud: the light dims. */
   private gloom = 0;
   private senseBeam!: THREE.Mesh;
-  /** Debug mode: shows what players should not know, for now the middle and the edge of each bloom. */
+  /** Debug mode: shows what players should not know: the middle and the edge of each bloom, and where all deer are. */
   debug = false;
   private bloomViews: { beam: THREE.Mesh; edge: THREE.Mesh }[] = [];
   private sparkleTexture = makeSparkleTexture();
@@ -1003,6 +1008,27 @@ export class WorldView {
       new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.45, depthWrite: false, side: THREE.DoubleSide }),
     );
     this.scene.add(m.boundary);
+  }
+
+  /** Debug mode: a thin beam on every deer, orange, or red while it is cornered. */
+  private updateDeerDebug() {
+    const deer = this.debug ? this.sim.deer.filter(alive) : [];
+    while (this.deerBeams.length < deer.length) {
+      const beam = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.12, 0.12, 40, 6, 1, true),
+        new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.55, depthWrite: false, fog: false }),
+      );
+      this.scene.add(beam);
+      this.deerBeams.push(beam);
+    }
+    this.deerBeams.forEach((beam, i) => {
+      const d = deer[i];
+      beam.visible = !!d;
+      if (!d) return;
+      const at = this.near(d.pos);
+      beam.position.set(at.x, this.sim.world.groundAt(d.pos) + 21.5, at.z);
+      (beam.material as THREE.MeshBasicMaterial).color.setHex(d.state === 'cornered' ? 0xff2020 : 0xff8c1a);
+    });
   }
 
   /** Debug mode: a beam in the middle of each bloom and a low glowing wall along its edge, following the ground. */
@@ -1561,6 +1587,51 @@ export class WorldView {
     }
   }
 
+  /** Deer graze with their heads down, hop, leap away in long bounds, and dart about in quick hops when cornered. A dead one falls on its side, and fades from the land. */
+  private updateDeer(me: Player, dt: number, time: number) {
+    const sim = this.sim;
+    const live = new Set<number>();
+    for (const d of sim.deer) {
+      live.add(d.id);
+      let dv = this.deerViews.get(d.id);
+      if (!dv) {
+        dv = { ...buildDeer(d.id % 5 === 1), shown: 0, stride: d.id, graze: 0 };
+        dv.root.rotation.y = d.facing;
+        this.scene.add(dv.root);
+        this.deerViews.set(d.id, dv);
+      }
+      const dead = d.state === 'dead';
+      const seen = (this.debug || sim.canSeeDeer(me, d)) && !(dead && sim.time - d.until > DEER_GONE_SECONDS - 0.4);
+      dv.shown += ((seen ? 1 : 0) - dv.shown) * Math.min(1, dt * 6);
+      dv.root.visible = dv.shown > 0.01;
+      dv.root.scale.setScalar(Math.max(0.001, dv.shown));
+      const at = this.near(d.pos);
+      const speed = Math.hypot(d.vel.x, d.vel.z);
+      // A bound every 4 m at full speed, and small hops while grazing. The hop aside is a single one.
+      dv.stride += (speed > DEER_SPEED / 2 ? speed / 4 : 2) * Math.PI * dt;
+      const airborne = d.state === 'dodge' ? Math.max(0, Math.sin((Math.PI * (sim.time - (d.until - DODGE_HOP - DODGE_LAND))) / DODGE_HOP)) * (speed > 0 ? 1 : 0) : speed > 0 ? Math.abs(Math.sin(dv.stride)) : 0;
+      const height = d.state === 'flee' ? 0.8 : d.state === 'cornered' ? 0.35 : d.state === 'dodge' ? 0.5 : 0.25;
+      dv.root.position.set(at.x, sim.world.groundAt(d.pos) + airborne * height, at.z);
+      let turn = d.facing - dv.root.rotation.y;
+      turn = Math.atan2(Math.sin(turn), Math.cos(turn));
+      dv.root.rotation.y += turn * Math.min(1, dt * 12);
+      if (dead) dv.root.rotation.z += (Math.PI / 2 - dv.root.rotation.z) * Math.min(1, dt * 9);
+      dv.body.rotation.x = d.state === 'flee' ? -0.2 * Math.cos(dv.stride) * Math.sign(Math.sin(dv.stride)) : 0;
+      dv.body.position.x = d.state === 'cornered' ? 0.02 * Math.sin(time * 45 + d.id) : 0;
+      // Front legs reach forward and hind legs back in the air.
+      const reach = airborne * (d.state === 'flee' ? 1 : 0.5);
+      dv.legs.forEach((leg, i) => (leg.rotation.x = (i < 2 ? -1 : 1) * reach));
+      const down = d.state === 'graze' && Math.sin(time * 0.5 + d.id * 1.7) > -0.4 ? 1 : 0;
+      dv.graze += (down - dv.graze) * Math.min(1, dt * 4);
+      dv.neck.rotation.x = 0.45 + dv.graze * (1.75 + 0.06 * Math.sin(time * 7 + d.id));
+    }
+    for (const [id, dv] of this.deerViews) {
+      if (live.has(id)) continue;
+      this.scene.remove(dv.root);
+      this.deerViews.delete(id);
+    }
+  }
+
   private mushroomView(m: Mushroom) {
     let mv = this.mushrooms.get(m.id);
     if (mv) return mv;
@@ -1805,7 +1876,9 @@ export class WorldView {
     }
 
     this.updateMushrooms(me, dt, time);
+    this.updateDeer(me, dt, time);
     this.updateBloomDebug();
+    this.updateDeerDebug();
 
     // Sixth sense beam on the sensed flower.
     const sensed = me.sense && me.sense.flowerId !== null ? sim.flower(me.sense.flowerId) : undefined;
@@ -2091,6 +2164,7 @@ export class WorldView {
     }
     for (const [id, bv] of this.bikeViews) if (id !== mine) add(2.5, bv.root);
     for (const pv of this.pigeonViews.values()) add(1, pv.root);
+    for (const dv of this.deerViews.values()) add(1.5, dv.root);
     add(1, ...this.arrowViews, ...this.dropViews.values());
     for (const b of this.ballViews) add(1, b.ball, b.shadow);
     for (const p of this.particles) add(0.2, p.mesh);

@@ -88,8 +88,8 @@ describe('revival totems', () => {
   });
 
   it('ghost bots walk to 1 or 2 revival totems on average, in a big crowd', { timeout: 240000 }, () => {
-    // Two games together: how many die in one game swings a lot from seed to seed.
-    const runs = [5, 7].map((seed) => play(seed, 40, 400));
+    // Three games together: how many die in one game swings a lot from seed to seed.
+    const runs = [5, 7, 9].map((seed) => play(seed, 40, 400));
     const revives = runs.reduce((n, r) => n + r.revives, 0);
     const o = {
       revives,

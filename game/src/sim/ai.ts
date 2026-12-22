@@ -52,6 +52,7 @@ import { bootSpec } from './boots';
 import { SHACKS, SHACK_COST, SHACK_RANGE, Shack, ShackKind, shackFor, shackRadius } from './shacks';
 import type { RitualKind } from './sim';
 import type { Mushroom } from './mushrooms';
+import { DEER_ALARM, DEER_AWARE, Deer, alive, herdMiddle, widestGap } from './herding';
 import { STORM_RADIUS, STRIKE_RADIUS, STRIKE_WARNING, stormPos } from './storm';
 
 // ---- personality ---------------------------------------------------------------
@@ -142,6 +143,50 @@ export interface Gang {
   attacking: boolean;
   since: number;
 }
+/** A herding team: no fewer than it takes to surround a deer, and no more than this. */
+export const TEAM_MIN = 3;
+const TEAM_MAX = 5;
+/** Socialites this close to each other can form a team. */
+const TEAM_RANGE = 130;
+/** Everyone this close to the meeting point: the team is complete and goes looking. Who is not there after TEAM_WAIT is left behind. */
+const TEAM_NEAR = 12;
+const TEAM_WAIT = 45;
+/** A team that finds no herd, or kills nothing, for this long breaks up. */
+const TEAM_PATIENCE = 120;
+/** After a team, a bot plays other games for this long (seconds). */
+const TEAM_REST = 60;
+/** A searching team walks side by side, this far apart (meters), to see more of the land. */
+const TEAM_ABREAST = 22;
+/** The circle a team makes around a herd before it closes in: just too far off to scare it. */
+const TEAM_RING = DEER_ALARM + 6;
+/** It closes in once no gap in the circle is wider than this (radians): a little less than a deer needs. */
+const TEAM_GAP = 2.4;
+/** A bot shoots at a deer from this close (meters): too close for it to dodge. */
+const HERD_SHOT = 4.5;
+/** Around a cornered deer the team draws the circle in to this far (meters), and pounces once everyone is within TEAM_POUNCE. */
+const TEAM_TIGHT = 3;
+const TEAM_POUNCE = 5;
+
+/**
+ * Socialites (the cooperative bots) look each other up to herd deer: they gather, search the land together, make a circle around the herd
+ * they find, and close in from all sides at once. What one member sees, all know. A human close to the
+ * herd counts as part of the circle: the bots take the other sides.
+ */
+export interface HerdTeam {
+  members: Set<number>;
+  phase: 'gather' | 'search' | 'ring' | 'close';
+  /** Where it gathers, or where it is searching. */
+  at: Vec2;
+  /** When the gathering, or the hunt since the last kill, started. */
+  since: number;
+  /** The herd it is after, and where it was last seen. */
+  intel: { herd: number; pos: Vec2; t: number } | null;
+  /** Where it searched already, oldest first. */
+  searched: Vec2[];
+  /** What each member does now: where it goes, and the deer it goes for. */
+  orders: Map<number, { to: Vec2; sprint: boolean; deer?: number }>;
+}
+
 /**
  * In a duel, a bot only counts its opponent as seen this close (bots otherwise see
  * anyone who does not sneak): further away it needs the compass ritual, like a human.
@@ -379,7 +424,7 @@ export const KEEPUP_REREAD = 0.6;
 /** How much earlier than the last possible moment a bot with sharp reflexes jumps (seconds, on top of a little chance). */
 export const KEEPUP_JUMP_MARGIN = 0.06;
 
-type Mode = 'mushroom' | 'hunt' | 'totem' | 'devil' | 'angel' | 'ghost' | 'range' | 'shoot' | 'ball' | 'heist' | 'hide' | 'survive' | 'gang' | 'arm' | 'shoe';
+type Mode = 'herd' | 'mushroom' | 'hunt' | 'totem' | 'devil' | 'angel' | 'ghost' | 'range' | 'shoot' | 'ball' | 'heist' | 'hide' | 'survive' | 'gang' | 'arm' | 'shoe';
 
 /** A bot forgets where flowers were after this long: the bloom has moved on. */
 const CLUE_SECONDS = 40;
@@ -489,6 +534,9 @@ export class BotBrain {
   targetPlayer: number | null = null;
   /** The gang it hunts a survival group with (set by the director). */
   gang: Gang | null = null;
+  /** The team it herds deer with (set by the director), and until when it does not join another. */
+  team: HerdTeam | null = null;
+  teamRestUntil = 0;
   /** A survival group's leader: where it lies low until the next time it lights up, and for which reveal. */
   private hideout: { spot: Vec2; inBush: boolean; reveal: number } | null = null;
   /** One roll per survival, for a leader: lie low between reveals (or gather flowers). */
@@ -610,6 +658,9 @@ export class BotBrain {
         break;
       case 'gang':
         this.huntSurvivors(input);
+        break;
+      case 'herd':
+        this.herd(input);
         break;
       case 'mushroom':
         this.chaseMushroom(input);
@@ -737,6 +788,7 @@ export class BotBrain {
       g.gameId ??= g.spot.game!.id;
       return 'shoot';
     }
+    if (this.team) return 'herd';
     // A mushroom in sight: drop what it is doing and race for it, unless it is in a heist or keeping a ball up.
     if (!this.only && !this.inHeist() && !(this.goal?.kind === 'ball' && dist(p.pos, this.goal.field.arena.center) < this.goal.field.arena.radius) && this.seenMushroom()) return 'mushroom';
     // (A heist is played to its end: what is in the stash only pays then.)
@@ -1946,10 +1998,10 @@ export class BotBrain {
    * Whether a fellow survivor or gang member would be hit by attacking q: within a
    * sword's reach and arc, or close to the arrow's line before q. Bots hold back then.
    */
-  private mateInTheWay(q: Player): boolean {
+  private mateInTheWay(q: Player | Deer): boolean {
     const sim = this.sim;
     const p = this.player;
-    const mates = p.quest?.kind === 'survival' ? sim.survivalGroup(p) : this.gang ? [...this.gang.members].map((id) => sim.player(id)) : [];
+    const mates = p.quest?.kind === 'survival' ? sim.survivalGroup(p) : [...((this.gang ?? this.team)?.members ?? [])].map((id) => sim.player(id));
     if (!mates.length) return false;
     const toQ = heading(sub(q.pos, p.pos));
     const dq = dist(p.pos, q.pos);
@@ -1966,7 +2018,9 @@ export class BotBrain {
       } else {
         const along = (rel.x * Math.sin(toQ) + rel.z * Math.cos(toQ));
         const lateral = Math.abs(rel.x * Math.cos(toQ) - rel.z * Math.sin(toQ));
-        if (along > 0 && along < dq + 1 && lateral < 1.6) return true;
+        // (A shot that misses a deer flies on, into whoever is on the other side of the circle.)
+        const beyond = this.team && p.item !== 'slingshot' ? 5 : 1;
+        if (along > 0 && along < dq + beyond && lateral < (this.team ? 0.9 : 1.6)) return true;
       }
     }
     return false;
@@ -2451,6 +2505,48 @@ export class BotBrain {
     if (d <= PICK_RANGE - 0.1) input.interact = true;
   }
 
+  /** Whether it can herd deer now: nothing else on its hands that it has to finish. */
+  freeToHerd(): boolean {
+    const p = this.player;
+    return botType(this.personality) === 'socialite' && !this.only && !p.ghost && !p.ride && !busy(p) && !p.ritual && !p.duelSeek && !this.shooting && !this.gang && !this.hiding && !this.inHeist();
+  }
+
+  /** Does its part in the herding team: goes where the team needs it, and uses its weapon on a deer that is close enough. */
+  private herd(input: PlayerInput) {
+    const p = this.player;
+    const o = this.team?.orders.get(p.id);
+    if (!o) return;
+    const deer = o.deer !== undefined ? this.sim.deer.find((d) => d.id === o.deer && alive(d)) : undefined;
+    const to = deer ? deer.pos : o.to;
+    const d = dist(p.pos, to);
+    if (d > 1) this.moveTo(input, to, o.sprint && d > (deer ? 1.5 : 5) && p.stamina > 1 && !p.exhausted);
+    this.attackDeer(input);
+  }
+
+  /** Strikes or shoots the nearest deer, once it is so close that it cannot get away, with no teammate in the way. */
+  private attackDeer(input: PlayerInput) {
+    const { sim, player: p } = this;
+    const cls = weaponClass(p.item);
+    if (cls !== 'blade' && cls !== 'bow') return;
+    const strike = weaponSpec(p.item)?.strike;
+    const reach = cls === 'bow' ? HERD_SHOT : (strike?.range ?? SWORD_RANGE);
+    let prey: Deer | undefined;
+    for (const d of sim.deer) if (alive(d) && dist(p.pos, d.pos) <= reach && (!prey || dist(p.pos, d.pos) < dist(p.pos, prey.pos))) prey = d;
+    if (!prey || (strike?.minRange && dist(p.pos, prey.pos) < strike.minRange)) return;
+    // Where it will be when the stone gets there.
+    const lead = cls === 'bow' ? add(prey.pos, scale(prey.vel, dist(p.pos, prey.pos) / shotStats(p.item).speed)) : prey.pos;
+    const aim = heading(sub(lead, p.pos)) + this.rng.range(-0.05, 0.05);
+    const blocked = this.mateInTheWay(prey);
+    input.face = aim;
+    input.aimDist = dist(p.pos, lead);
+    // A drawn bow turns away from a teammate who steps into the line.
+    if (p.action) input.aim = blocked && cls === 'bow' ? aim + 0.9 : aim;
+    else if (!blocked && sim.time >= p.readyAt) {
+      input.use = true;
+      input.aim = aim;
+    }
+  }
+
   private inHeist(): boolean {
     const g = this.goal;
     return g?.kind === 'heist' && !!g.spot.game && this.sim.heistOf(this.player) === g.spot;
@@ -2811,6 +2907,11 @@ export class AIDirector {
       this.countCrowds();
       this.organizeGangs();
     }
+    this.teamTimer -= dt;
+    if (this.teamTimer <= 0) {
+      this.teamTimer = 0.25;
+      this.organizeTeams();
+    }
     for (const b of this.brains) b.update(dt);
   }
 
@@ -2820,6 +2921,7 @@ export class AIDirector {
     if (i >= 0) this.brains.splice(i, 1);
     this.byPlayer.delete(playerId);
     for (const g of this.gangs.values()) g.members.delete(playerId);
+    for (const t of this.teams) t.members.delete(playerId);
   }
 
   /** The gangs hunting survival groups, by group. */
@@ -2919,6 +3021,192 @@ export class AIDirector {
         g.since = sim.time;
       }
     }
+  }
+
+  /** The herding teams of socialites. */
+  readonly teams: HerdTeam[] = [];
+  private teamTimer = 0;
+  private readonly teamRng = new Rng(7919);
+
+  /** Brings socialites together in teams, and tells each member what to do. */
+  private organizeTeams() {
+    const { sim, teams } = this;
+    if (!sim.herdCount) return;
+    for (let i = teams.length - 1; i >= 0; i--) {
+      const t = teams[i];
+      for (const id of [...t.members]) if (!this.byPlayer.get(id)?.freeToHerd()) this.leaveTeam(t, id, 10);
+      const waited = sim.time - t.since;
+      if (t.phase === 'gather' && waited > TEAM_WAIT) for (const id of [...t.members]) if (dist(sim.player(id)!.pos, t.at) > TEAM_NEAR) this.leaveTeam(t, id, 10);
+      this.recruit(t);
+      if (t.members.size >= TEAM_MIN && (t.phase === 'gather' || waited <= TEAM_PATIENCE)) continue;
+      for (const id of [...t.members]) this.leaveTeam(t, id, waited > TEAM_PATIENCE ? TEAM_REST : 10);
+      teams.splice(i, 1);
+    }
+    // A new team, around the bot with the most free others close by. No more teams than herds.
+    if (teams.length < sim.herdCount) {
+      const free = this.brains.filter((b) => this.canTeam(b));
+      if (free.length >= TEAM_MIN) {
+        const near = (b: BotBrain) => free.filter((o) => o !== b).map((o) => dist(o.player.pos, b.player.pos)).sort((x, y) => x - y)[TEAM_MIN - 2];
+        const first = free.reduce((a, b) => (near(b) < near(a) ? b : a));
+        if (near(first) <= TEAM_RANGE) {
+          const t: HerdTeam = { members: new Set(), phase: 'gather', at: { ...first.player.pos }, since: sim.time, intel: null, searched: [], orders: new Map() };
+          this.joinTeam(t, first);
+          this.recruit(t);
+          teams.push(t);
+        }
+      }
+    }
+    for (const t of teams) this.leadTeam(t);
+  }
+
+  private canTeam(b: BotBrain): boolean {
+    return !b.team && this.sim.time >= b.teamRestUntil && b.freeToHerd();
+  }
+
+  private recruit(t: HerdTeam) {
+    if (t.members.size >= TEAM_MAX) return;
+    const at = t.phase === 'gather' ? t.at : this.teamMiddle(t);
+    const free = this.brains.filter((b) => this.canTeam(b) && dist(b.player.pos, at) <= TEAM_RANGE).sort((a, b) => dist(a.player.pos, at) - dist(b.player.pos, at));
+    for (const b of free.slice(0, TEAM_MAX - t.members.size)) this.joinTeam(t, b);
+  }
+
+  private joinTeam(t: HerdTeam, b: BotBrain) {
+    t.members.add(b.player.id);
+    b.team = t;
+    b.headsFor(b.goal, null);
+    b.goal = null; // it chooses afresh afterwards
+  }
+
+  private leaveTeam(t: HerdTeam, id: number, rest: number) {
+    t.members.delete(id);
+    t.orders.delete(id);
+    const b = this.byPlayer.get(id);
+    if (b?.team !== t) return;
+    b.team = null;
+    b.teamRestUntil = this.sim.time + rest;
+  }
+
+  private teamMiddle(t: HerdTeam): Vec2 {
+    const at = [...t.members].map((id) => this.sim.player(id)!.pos);
+    if (!at.length) return t.at;
+    return wrap(add(at[0], scale(at.reduce((s, p) => add(s, sub(p, at[0])), v(0, 0)), 1 / at.length)));
+  }
+
+  /** What the team does next: gather, search, make a circle around the herd, or close in on it. */
+  private leadTeam(t: HerdTeam) {
+    const { sim } = this;
+    const team = [...t.members].map((id) => sim.player(id)!);
+    if (t.phase === 'gather') {
+      if (team.every((p) => dist(p.pos, t.at) <= TEAM_NEAR) && team.length >= TEAM_MIN) {
+        t.phase = 'search';
+        t.since = sim.time;
+        t.at = this.searchSpot(t);
+      }
+      for (const p of team) t.orders.set(p.id, { to: t.at, sprint: true });
+      if (t.phase === 'gather') return;
+    }
+    // A kill gives the team new heart.
+    for (const d of sim.deer) if (!alive(d) && d.herd === t.intel?.herd) t.since = Math.max(t.since, d.until);
+    // The deer any member sees; a team stays with the herd it is after.
+    const seen = sim.deer.filter((d) => alive(d) && team.some((p) => sim.canSeeDeer(p, d)));
+    const middle = this.teamMiddle(t);
+    let target = seen.filter((d) => d.herd === t.intel?.herd);
+    if (!target.length && seen.length) {
+      const near = seen.reduce((a, b) => (dist(b.pos, middle) < dist(a.pos, middle) ? b : a));
+      target = seen.filter((d) => d.herd === near.herd);
+    }
+    if (!target.length) {
+      // Nothing in sight: go to where the herd was, otherwise on to somewhere else.
+      t.phase = 'search';
+      if (t.intel) {
+        t.at = t.intel.pos;
+        t.intel = null;
+      } else if (dist(middle, t.at) < 10) t.at = this.searchSpot(t);
+      // Side by side, to see more of the land.
+      const way = norm(sub(t.at, middle));
+      team.forEach((p, i) => t.orders.set(p.id, { to: wrap(add(t.at, scale(v(way.z, -way.x), (i - (team.length - 1) / 2) * TEAM_ABREAST))), sprint: false }));
+      return;
+    }
+    const last = t.intel?.herd === target[0].herd ? t.intel.pos : middle;
+    const focus = wrap(herdMiddle(target, last)!);
+    t.intel = { herd: target[0].herd, pos: focus, t: sim.time };
+    this.surround(t, team, target, focus);
+  }
+
+  /** Spreads the team around the herd, and closes the circle once it has no way out. */
+  private surround(t: HerdTeam, team: Player[], deer: Deer[], focus: Vec2) {
+    const { sim } = this;
+    const nearby = sim.players.filter((q) => !q.ghost && !t.members.has(q.id) && dist(q.pos, focus) <= DEER_AWARE);
+    const human = nearby.find((q) => q.isHuman);
+    const circle = [...team, ...(human ? [human] : [])].map((p) => ({ p, a: heading(sub(p.pos, focus)), d: dist(p.pos, focus) })).sort((x, y) => x.a - y.a);
+    const n = circle.length;
+    const step = (2 * Math.PI) / n;
+    // Even places around the circle, turned so that everyone has the least to walk. A human stays where they are.
+    let turn: number;
+    const h = circle.findIndex((c) => c.p === human);
+    if (h >= 0) turn = circle[h].a - h * step;
+    else {
+      const off = circle.map((c, i) => c.a - i * step);
+      turn = Math.atan2(off.reduce((s, x) => s + Math.sin(x), 0), off.reduce((s, x) => s + Math.cos(x), 0));
+    }
+    const gap = widestGap(focus, circle.filter((c) => c.d <= DEER_AWARE).map((c) => c.p.pos));
+    const cornered = deer.filter((d) => d.state === 'cornered');
+    if (t.phase === 'close') {
+      if (!gap || (gap.width > Math.PI && !cornered.length)) t.phase = 'ring';
+    } else t.phase = gap && gap.width <= TEAM_GAP && circle.every((c) => c.d <= TEAM_RING + 4 || !t.members.has(c.p.id)) ? 'close' : 'ring';
+
+    // Around a cornered deer they draw the circle in together; once it is tight, whoever is closest pounces.
+    let catcher: Player | undefined;
+    let prey: Deer | undefined;
+    if (t.phase === 'close') {
+      for (const d of cornered) for (const p of team) if (!catcher || dist(p.pos, d.pos) < dist(catcher.pos, prey!.pos)) [catcher, prey] = [p, d];
+    }
+    if (prey && gap && gap.width <= Math.PI) {
+      const at = prey.pos;
+      const around = circle.map((c) => ({ p: c.p, a: heading(sub(c.p.pos, at)) })).sort((x, y) => x.a - y.a);
+      const off = around.map((c, i) => c.a - i * step);
+      const even = Math.atan2(off.reduce((s, x) => s + Math.sin(x), 0), off.reduce((s, x) => s + Math.cos(x), 0));
+      const tight = team.every((p) => dist(p.pos, at) <= TEAM_POUNCE);
+      around.forEach(({ p, a }, i) => {
+        if (!t.members.has(p.id)) return;
+        if (p === catcher && tight) t.orders.set(p.id, { to: at, deer: prey!.id, sprint: true });
+        else t.orders.set(p.id, { to: wrap(add(at, scale(fromHeading(a + Math.max(-0.5, Math.min(0.5, angleDiff(even + i * step, a)))), Math.max(TEAM_TIGHT, dist(p.pos, at) - 3)))), sprint: false });
+      });
+      return;
+    }
+    circle.forEach(({ p, a, d }, i) => {
+      if (!t.members.has(p.id)) return;
+      if (p === catcher) {
+        t.orders.set(p.id, { to: prey!.pos, deer: prey!.id, sprint: true });
+        return;
+      }
+      const want = turn + i * step;
+      if (t.phase === 'close') {
+        t.orders.set(p.id, { to: wrap(add(focus, scale(fromHeading(a), cornered.length ? 6 : 4))), sprint: false });
+        return;
+      }
+      // Around the herd rather than through it.
+      const off = angleDiff(want, a);
+      const far = d > TEAM_RING + 12;
+      const at = a + Math.max(-0.7, Math.min(0.7, off));
+      const r = TEAM_RING + (Math.abs(off) > 0.7 ? 4 : 0);
+      t.orders.set(p.id, { to: wrap(add(focus, scale(fromHeading(at), r))), sprint: far || Math.abs(off) > 0.25 });
+    });
+  }
+
+  /** Somewhere else to look for a herd: of a few places, the one furthest from where it looked before. */
+  private searchSpot(t: HerdTeam): Vec2 {
+    const middle = this.teamMiddle(t);
+    t.searched.push(middle);
+    if (t.searched.length > 8) t.searched.shift();
+    let best = middle;
+    let bestD = -1;
+    for (let i = 0; i < 8; i++) {
+      const c = this.sim.world.findLand(this.teamRng, middle, 50, 90);
+      const d = Math.min(...t.searched.map((s) => dist(s, c)));
+      if (d > bestD) [best, bestD] = [c, d];
+    }
+    return best;
   }
 
   brainFor(playerId: number): BotBrain | undefined {
