@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { AIDirector, BOT_TYPES, TEAM_MIN, botType } from '../src/sim/ai';
 import { COINS_PER_DEER, DEER_ALARM, DEER_AWARE, DEER_RUN, Deer, HERD_DELAY, HERD_SIZE, alive, widestGap } from '../src/sim/herding';
 import { Rng, add, dist, fromHeading, heading, scale, sub, v, wrap } from '../src/sim/math';
@@ -220,9 +220,13 @@ describe('herding', () => {
     expect(last).toBeLessThan(2.5);
   });
 
-  it('the playtest: three cooperative bots gather to herd the deer near you', () => {
+  it('the playtest: four cooperative bots gather to herd the deer near you', () => {
     const sim = new Sim(new World(11), 5, { ...quiet, herds: 1 });
+    // (A playtest is different every time; here always the same.)
+    const rng = new Rng(100);
+    const random = vi.spyOn(Math, 'random').mockImplementation(() => rng.next());
     const test = startPlaytest('herding', sim, { humanName: 'Me', humanSkills: skills, humanTag: null });
+    random.mockRestore();
     expect(Math.min(...sim.deer.map((d) => dist(d.pos, test.me.pos)))).toBeLessThan(40);
     let caught = false;
     for (let i = 0; i < 120 / DT && !caught; i++) {
