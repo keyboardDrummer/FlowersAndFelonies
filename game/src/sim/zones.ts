@@ -1,5 +1,5 @@
 /**
- * Zones: the start, average and warzone (see designerGuide.md). For now each zone is a game of its own:
+ * Zones: the start, average and warzone (see designerGuide.md), which players know as Frozen Hell. For now each zone is a game of its own:
  * there are three public games to choose from, and a private game is played in one of them.
  *
  * A zone forbids nothing: anyone can attack anyone in all of them. It sets the circumstances: which games
@@ -117,9 +117,9 @@ export const ZONES: (Zone & { id: ZoneId })[] = [
   },
   {
     id: 'warzone',
-    name: 'Warzone',
-    title: 'Warzone',
-    blurb: 'Dark, scorched forest with few bridges. Devils and survivals everywhere; the few safe games pay a fortune.',
+    name: 'Frozen Hell',
+    title: 'Frozen Hell',
+    blurb: 'Snowy forest cut by rivers of lava, with few bridges. Devils and survivals everywhere; the few safe games pay a fortune.',
     danger: 'Expect to die, often',
     multiplier: { soloSafe: 4, cooperativeSafe: 3.5, competitiveSafe: 3.5, competitiveRisky: 2, competitiveDangerous: 2 },
     games: { blooms: 1, mushrooms: 2, herds: 1, shootSpots: 1, ballFields: 2, crowns: 2 },

@@ -1,11 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 import { AIDirector, BOT_TYPES, TEAM_MIN, botType } from '../src/sim/ai';
-import { COINS_PER_DEER, DEER_ALARM, DEER_AWARE, DEER_BLIND, DEER_TOUCH, POINT_BLANK, deerNotices, DEER_RUN, Deer, HERD_DELAY, HERD_SIZE, alive, widestGap } from '../src/sim/herding';
+import { COINS_PER_DEER, DEER_ALARM, DEER_AWARE, DEER_BLIND, DEER_REACT, DEER_SIGHT, DEER_TOUCH, POINT_BLANK_CALM, deerHears, deerWatches, DEER_RUN, Deer, HERD_DELAY, HERD_SIZE, alive, widestGap } from '../src/sim/herding';
 import { Rng, add, dist, fromHeading, heading, scale, sub, v, wrap } from '../src/sim/math';
 import { Guest, makeSnapshot } from '../src/net';
 import { startPlaytest } from '../src/playtest';
 import { populate, worldOptionsFor } from '../src/sim/roster';
-import { ARROW_LAUNCH_HEIGHT, Player, Sim, emptyInput } from '../src/sim/sim';
+import { ARROW_DEFAULT_RANGE, ARROW_LAUNCH_HEIGHT, Player, Sim, emptyInput } from '../src/sim/sim';
 import { World } from '../src/sim/world';
 import { zoneOf } from '../src/sim/zones';
 
@@ -136,33 +136,75 @@ describe('herding', () => {
     expect(caught(5, null)).toBe(0);
   });
 
-  it('a deer hears who walks up, and sees who sneaks up, but not from right behind', () => {
+  it('a deer hears who walks up close, and looks everywhere but right behind it', () => {
+    const { d, at } = oneDeer();
+    d.facing = 0;
+    const p = (angle: number, far: number, sneaking = true) => ({ pos: wrap(add(at, scale(fromHeading(angle), far))), sneaking });
+    expect(deerHears(d, p(Math.PI, DEER_ALARM - 1, false))).toBe(true);
+    expect(deerHears(d, p(0, DEER_ALARM + 1, false))).toBe(false);
+    expect(deerHears(d, p(0, DEER_TOUCH + 0.1))).toBe(false);
+    expect(deerHears(d, p(Math.PI, DEER_TOUCH - 0.1))).toBe(true);
+    expect(deerWatches(d, p(Math.PI, 8))).toBe(false);
+    expect(deerWatches(d, p(Math.PI - DEER_BLIND + 0.05, 8))).toBe(false);
+    expect(deerWatches(d, p(Math.PI - DEER_BLIND - 0.05, 8))).toBe(true);
+    expect(deerWatches(d, p(0, DEER_SIGHT - 0.1))).toBe(true);
+    expect(deerWatches(d, p(0, DEER_SIGHT + 0.1))).toBe(false);
+  });
+
+  it('a deer that looks your way sees you move, but not keep still', () => {
     const { sim, d, at } = oneDeer();
     d.facing = 0;
-    const from = (angle: number, far: number, sneaking: boolean) => deerNotices(d, { pos: wrap(add(at, scale(fromHeading(angle), far))), sneaking });
-    expect(from(Math.PI, 8, false)).toBe(true);
-    expect(from(Math.PI, 8, true)).toBe(false);
-    expect(from(Math.PI - DEER_BLIND + 0.05, 8, true)).toBe(false);
-    expect(from(Math.PI - DEER_BLIND - 0.05, 8, true)).toBe(true);
-    expect(from(Math.PI / 2, 8, true)).toBe(true);
-    expect(from(Math.PI, DEER_TOUCH - 0.1, true)).toBe(true);
-    expect(from(0, DEER_ALARM + 1, false)).toBe(false);
-    // In the game: it stays as long as they sneak, and runs when they get up.
-    const me = player(sim, add(at, v(0, -6)));
-    me.input = { ...emptyInput(), sneak: true };
-    me.sneaking = true;
-    run(sim, 1);
+    const me = player(sim, add(at, v(0, 12)));
+    const still = { ...emptyInput(), sneak: true };
+    const creep = { ...still, move: v(1, 0) };
+    me.input = still;
+    run(sim, 5);
+    expect(d.state).toBe('graze');
+    // A moment is all right, and time to freeze...
+    me.input = creep;
+    run(sim, DEER_REACT / 2);
+    me.input = still;
+    run(sim, 3);
+    expect(d.state).toBe('graze');
+    // ...but it adds up for as long as it looks your way.
+    me.input = creep;
+    run(sim, DEER_REACT);
+    expect(d.state).toBe('flee');
+    // With its back turned you can move, as long as you sneak.
+    Object.assign(d, { pos: { ...at }, state: 'graze', vel: v(0, 0), facing: Math.PI, until: Infinity });
+    Object.assign(me, { pos: wrap(add(at, v(0, 14))), vel: v(0, 0) });
+    me.input = { ...still, move: v(0, -1) };
+    run(sim, 1.5);
+    expect(dist(me.pos, d.pos)).toBeLessThan(10);
     expect(d.state).toBe('graze');
     me.input = emptyInput();
     run(sim, 0.1);
     expect(d.state).toBe('flee');
   });
 
+  it('a shot aimed at a deer comes down at the deer, not beyond it', () => {
+    const { sim, d, at } = oneDeer();
+    const me = player(sim, add(at, v(0, -9)));
+    me.item = me.carried = 'bow';
+    expect(sim.aimDistance(me, 0.05)).toBeCloseTo(9, 1);
+    expect(sim.aimDistance(me, 1)).toBe(ARROW_DEFAULT_RANGE);
+    // In mid-hop, so that it cannot dodge: a shot at the default range went right over it.
+    const hits = (aimDist: number) => {
+      Object.assign(d, { pos: { ...at }, state: 'dodge', vel: v(0, 0), until: sim.time + 5 });
+      Object.assign(me, { pos: wrap(add(at, v(0, -9))), facing: 0, sneaking: true });
+      (sim as unknown as { shoot(p: Player, d: number): void }).shoot(me, aimDist);
+      run(sim, 0.6);
+      return !alive(d);
+    };
+    expect(hits(ARROW_DEFAULT_RANGE)).toBe(false);
+    expect(hits(sim.aimDistance(me, 0))).toBe(true);
+  });
+
   it('a shot from close enough hits, also a bit off the mark and at a deer that hops', () => {
     const { sim, d, at } = oneDeer();
     const me = player(sim, add(at, v(0, -4)));
     for (const weapon of ['bow', 'longbow', 'crossbow'] as const) {
-      for (const [i, far] of [2.2, 3, 4, POINT_BLANK - 0.1].entries()) {
+      for (const [i, far] of [2.2, 3, 4, 5.5, POINT_BLANK_CALM - 0.1].entries()) {
         for (const off of [-0.6, 0, 0.6]) {
           Object.assign(d, { pos: { ...at }, state: 'hop', facing: i, vel: scale(fromHeading(i * 1.7), 1.5), until: Infinity, ran: 0 });
           if (!sim.deer.includes(d)) sim.deer.push(d);
@@ -208,6 +250,8 @@ describe('herding', () => {
     }
   });
 
+  /** How long a player takes to see that a deer turned around (seconds). */
+  const REACTION = 0.3;
   /** How often someone alone gets a deer of a whole herd before it runs, in up to a minute. */
   const stalk = (how: 'behind' | 'anywhere' | 'walking', tries: number, weapon: 'bow' | 'sword' | 'spear' = 'bow') => {
     let hits = 0;
@@ -217,9 +261,10 @@ describe('herding', () => {
       sim.deer.splice(0);
       sim.addHerd(1, at);
       const angle = k * 2.4;
-      const me = player(sim, add(at, scale(fromHeading(angle), 22)));
+      const me = player(sim, add(at, scale(fromHeading(angle), 24)));
       me.item = me.carried = weapon;
-      const reach = weapon === 'bow' ? POINT_BLANK - 0.3 : DEER_TOUCH + 0.4;
+      const reach = weapon === 'bow' ? POINT_BLANK_CALM - 0.8 : DEER_TOUCH + 0.4;
+      const seen: boolean[] = [];
       let t = 0;
       for (; t < 60 && !sim.deer.some((d) => d.state === 'flee' || d.state === 'dead'); t += DT) {
         const prey = sim.deer.reduce((a, b) => (dist(a.pos, me.pos) < dist(b.pos, me.pos) ? a : b));
@@ -228,15 +273,14 @@ describe('herding', () => {
         let way = to;
         let move = 1;
         if (how !== 'anywhere') {
-          // Around them, out of earshot, to the back of the nearest; closer while none of them would notice one step on.
-          const next = wrap(add(me.pos, scale(fromHeading(to), 0.5)));
-          const safe = sim.deer.every((d) => !deerNotices(d, { pos: next, sneaking: true }));
-          const back = add(prey.pos, scale(fromHeading(prey.facing), -DEER_ALARM - 1.5));
-          const side = Math.sign(Math.sin(heading(sub(back, prey.pos)) - heading(sub(me.pos, prey.pos)))) || 1;
-          if (far < DEER_ALARM && !safe) move = 0;
-          else if (!safe || dist(back, me.pos) > 6 && far > DEER_ALARM) {
+          // Around them, out of sight, to the back of the nearest. Within sight: closer, and still while one looks this way (seen a bit late).
+          seen.push(sim.deer.some((d) => deerWatches(d, me)));
+          const back = add(prey.pos, scale(fromHeading(prey.facing), -DEER_SIGHT - 1.5));
+          if (seen[Math.max(0, seen.length - 1 - Math.round(REACTION / DT))]) move = 0;
+          else if (far > DEER_SIGHT && dist(back, me.pos) > 5) {
+            const side = Math.sign(Math.sin(heading(sub(back, prey.pos)) - heading(sub(me.pos, prey.pos)))) || 1;
             const around = heading(sub(me.pos, prey.pos)) + side * 0.25;
-            way = heading(sub(add(prey.pos, scale(fromHeading(around), Math.max(DEER_ALARM + 2.5, far - 1))), me.pos));
+            way = heading(sub(add(prey.pos, scale(fromHeading(around), Math.max(DEER_SIGHT + 5, far - 1))), me.pos));
           }
         }
         me.input = { ...emptyInput(), sneak: how !== 'walking', move: scale(fromHeading(way), move), face: to, aim: to, aimDist: far, use: far < reach };
@@ -255,7 +299,7 @@ describe('herding', () => {
     expect(all.behind.hits).toBeGreaterThan(0.2);
     expect(all.anywhere.hits).toBeLessThan(0.2);
     expect(all.walking.hits).toBe(0);
-  });
+  }, 60000);
 
   it('a cornered deer never stands still for long', () => {
     let longest = 0;

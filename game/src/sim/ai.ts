@@ -56,7 +56,7 @@ import { BUILD_CLEAR, ROD_REACH, SHACK_COST, SHACK_GAP, SHACK_RANGE, Shack, Shac
 import type { RitualKind } from './sim';
 import type { Mushroom } from './mushrooms';
 import { CROWN_REACH, CrownSpot } from './crown';
-import { DEER_ALARM, DEER_AWARE, Deer, alive, herdMiddle, widestGap } from './herding';
+import { DEER_AWARE, DEER_SIGHT, Deer, alive, herdMiddle, widestGap } from './herding';
 import { STORM_RADIUS, STRIKE_RADIUS, STRIKE_WARNING, stormPos } from './storm';
 
 // ---- personality ---------------------------------------------------------------
@@ -179,7 +179,7 @@ const GUEST_LOST = 35;
 /** Two socialites this close to each other (meters) can ask a human to be the third. */
 const PAIR_RANGE = 40;
 /** The circle a team makes around a herd before it closes in: just too far off to scare it. */
-const TEAM_RING = DEER_ALARM + 6;
+const TEAM_RING = DEER_SIGHT + 4;
 /** It closes in once no gap in the circle is wider than this (radians): a little less than a deer needs. */
 const TEAM_GAP = 2.4;
 /** A bot shoots at a deer from this close (meters): too close for it to dodge. */
@@ -2984,6 +2984,21 @@ export class BotBrain {
     this.attackDeer(input);
   }
 
+  /** The way closest to this one (heading) where a shot hits nobody: of all ways, the one with the most room if need be. */
+  private emptyWay(way: number): number {
+    const { sim, player: p } = this;
+    const others = sim.players.filter((q) => q !== p && !q.ghost && within(q.pos, p.pos, 20)).map((q) => ({ a: heading(sub(q.pos, p.pos)), wide: Math.atan2(1.5, dist(q.pos, p.pos)) }));
+    let best = way;
+    let bestRoom = -Infinity;
+    for (let i = 0; i < 16; i++) {
+      const a = way + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * (Math.PI / 8);
+      const room = Math.min(...others.map((o) => Math.abs(angleDiff(o.a, a)) - o.wide));
+      if (room > 0) return a;
+      if (room > bestRoom) [best, bestRoom] = [a, room];
+    }
+    return best;
+  }
+
   /** Strikes or shoots the nearest deer, once it is so close that it cannot get away, with no teammate in the way. */
   private attackDeer(input: PlayerInput) {
     const { sim, player: p } = this;
@@ -2994,9 +3009,13 @@ export class BotBrain {
     let prey: Deer | undefined;
     for (const d of sim.deer) if (alive(d) && dist(p.pos, d.pos) <= reach && (!prey || dist(p.pos, d.pos) < dist(p.pos, prey.pos))) prey = d;
     // A drawn bow cannot be put away: with nothing to shoot, or a friend in the line, it turns out of the circle.
-    const out = this.team ? heading(sub(p.pos, prey?.pos ?? sim.players.find((q) => q !== p && !q.ghost && this.team!.members.has(q.id) && within(q.pos, p.pos, 15))?.pos ?? add(p.pos, fromHeading(p.facing + Math.PI)))) : p.facing;
+    const away = this.team ? heading(sub(p.pos, prey?.pos ?? sim.players.find((q) => q !== p && !q.ghost && this.team!.members.has(q.id) && within(q.pos, p.pos, 15))?.pos ?? add(p.pos, fromHeading(p.facing + Math.PI)))) : p.facing;
+    const putAway = () => {
+      input.aim = input.face = this.emptyWay(away);
+      input.aimDist = 0; // (into the ground, close by)
+    };
     if (!prey || (strike?.minRange && dist(p.pos, prey.pos) < strike.minRange)) {
-      if (p.action && cls === 'bow') input.aim = out;
+      if (p.action && cls === 'bow') putAway();
       return;
     }
     // Where it will be when the arrow gets there.
@@ -3005,8 +3024,10 @@ export class BotBrain {
     const blocked = this.mateInTheWay(prey);
     input.face = aim;
     input.aimDist = dist(p.pos, lead);
-    if (p.action) input.aim = blocked && cls === 'bow' ? out : aim;
-    else if (!blocked && sim.time >= p.readyAt) {
+    if (p.action) {
+      if (blocked && cls === 'bow') putAway();
+      else input.aim = aim;
+    } else if (!blocked && sim.time >= p.readyAt) {
       input.use = true;
       input.aim = aim;
     }
