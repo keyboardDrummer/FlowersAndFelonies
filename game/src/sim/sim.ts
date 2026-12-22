@@ -2587,7 +2587,7 @@ export class Sim {
         ? wrap(add(near, scale(fromHeading(rng.range(0, Math.PI * 2)), rng.range(20, 60))))
         : v(rng.range(-lim, lim), rng.range(-lim, lim));
       if (w.blocked(c) || w.streamDistAt(c) < 4 || w.obstaclesNear(c, 2).length > 0) continue;
-      if (this.fields.some((h) => dist(c, h.arena.center) < h.arena.radius + 6)) continue;
+      if ([...this.fields, ...this.crowns].some((h) => dist(c, h.arena.center) < h.arena.radius + 6)) continue;
       if (this.ranges.some((r) => dist(c, r.arena.center) < r.arena.radius * 0.6)) continue;
       if (!relax && this.totems.some((t) => dist(c, t.pos) < 25)) continue;
       if (!relax && this.shacks.some((s) => dist(c, s.pos) < 12)) continue;
@@ -3932,7 +3932,9 @@ export class Sim {
       if (this.crowns.some((h) => h !== self && dist(h.arena.center, a.center) < h.arena.radius + a.radius + 15)) continue;
       if (this.fields.some((h) => dist(h.arena.center, a.center) < h.arena.radius + a.radius)) continue;
       if (this.ranges.some((r) => dist(r.arena.center, a.center) < (r.arena.radius + a.radius) * 0.65)) continue;
-      if ([...this.totems, ...this.shacks].some((t) => dist(t.pos, a.center) < 8)) continue;
+      // No totems among those who hide: a devil there would spoil a safe game.
+      if (this.totems.some((t) => dist(t.pos, a.center) < a.radius + 6)) continue;
+      if (this.shacks.some((t) => dist(t.pos, a.center) < 8)) continue;
       this.nextArenaId++;
       return a;
     }

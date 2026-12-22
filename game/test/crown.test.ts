@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { Guest, makeSnapshot } from '../src/net';
 import { startPlaytest } from '../src/playtest';
 import { AIDirector } from '../src/sim/ai';
 import { CROWN_CLOSE_PAY, CROWN_GAP, CROWN_GLINT_EVERY, CROWN_GLINT_SECONDS, CROWN_LEASH, CROWN_PAY_SECONDS, CROWN_STAY, CROWN_VEIL, COINS_PER_CROWN } from '../src/sim/crown';
@@ -6,6 +7,8 @@ import { Vec2, add, dist, v } from '../src/sim/math';
 import { botProfiles } from '../src/sim/roster';
 import { PlayerInput, SPOT_SECONDS, Sim, emptyInput } from '../src/sim/sim';
 import { World } from '../src/sim/world';
+import { ZONES } from '../src/sim/zones';
+import { diff, patch, toWire } from '../src/sync';
 
 const DT = 1 / 30;
 const world = new World(7);
@@ -149,6 +152,44 @@ describe('hidden crown', () => {
     // (About one take in 30 s.)
     expect(takes).toBeGreaterThan(6);
     expect(takes).toBeLessThan(28);
+  });
+
+  it('reaches guests: who wears it, whether they can be seen, and that it moved on', () => {
+    const { sim, spot, a, b } = setup();
+    const there = new Sim(world, 3, only);
+    const guest = new Guest();
+    const wire = toWire({ ...makeSnapshot(sim) });
+    const send = () => {
+      patch(wire, diff(wire, toWire({ ...makeSnapshot(sim) })));
+      guest.apply(there, wire as never);
+    };
+    hold(sim, DT, { [a.id]: { interact: true } });
+    send();
+    const seen = () => there.canSeePlayer(there.player(b.id)!, there.player(a.id)!);
+    expect(there.crowns[0].wearer).toBe(a.id);
+    // (Numbers are rounded on the way.)
+    expect(there.player(a.id)!.crown!.veilUntil).toBeCloseTo(a.crown!.veilUntil, 1);
+    expect(seen()).toBe(false);
+    hold(sim, CROWN_VEIL + CROWN_GLINT_EVERY + 0.1, { [a.id]: { sneak: true } });
+    send();
+    expect(seen()).toBe(true);
+    expect(there.crowns[0].glint).not.toBeNull();
+    // A guest who takes over as host goes on with the game.
+    there.resumeAsHost(undefined);
+    hold(there, CROWN_STAY, { [a.id]: { sneak: true } });
+    expect(there.player(a.id)!.crown).toBeNull();
+    expect(there.crowns[0].arena.id).not.toBe(spot.arena.id);
+  });
+
+  it('has no totems in its area, also after it or they moved', () => {
+    for (const z of Object.values(ZONES)) {
+      const sim = new Sim(new World(4, undefined, z), 4);
+      const clear = () => sim.crowns.every((c) => sim.totems.every((t) => dist(t.pos, c.arena.center) > c.arena.radius));
+      expect(clear(), z.id).toBe(true);
+      for (const c of sim.crowns) sim['moveCrown'](c, undefined);
+      for (const t of sim.totems) t.pos = sim.findTotemSpot();
+      expect(clear(), z.id).toBe(true);
+    }
   });
 
   it('has a playtest that starts next to a crown', () => {
