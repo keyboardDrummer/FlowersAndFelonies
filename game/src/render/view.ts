@@ -2318,10 +2318,7 @@ export class WorldView {
       v.mark.visible = debugged;
       if (debugged) {
         (v.mark.material as THREE.MeshBasicMaterial).color.setHex(PIGEON_MARK_COLORS[pg.state]);
-        // About the same size on screen however far off, so a flock stands out from a distance.
-        const far = Math.max(1, this.camera.position.distanceTo(v.mark.position) / 12);
-        v.mark.scale.setScalar(far);
-        v.mark.position.set(at.x, y + 0.6 + 0.5 * far, at.z);
+        v.mark.position.set(at.x, y + 1.1, at.z);
         v.mark.rotation.y = time * 2;
       }
     }
