@@ -1,8 +1,9 @@
 import * as THREE from 'three';
-import { inViewCone, ViewConePass } from './viewCone';
+import { inViewCone, Mover, ViewConePass } from './viewCone';
 import { ZoneAir, ZoneLook, dotTexture, lookOf } from './zoneLooks';
 import { StormViews } from './storm';
 import { CSS2DObject, CSS2DRenderer } from 'three/examples/jsm/renderers/CSS2DRenderer.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Rng, Vec2, angleDiff, dist, heading, nearCopy, sub, wrapDelta } from '../sim/math';
 import {
   ARROW_LAUNCH_HEIGHT,
@@ -38,6 +39,9 @@ import { COSMETICS, Outfit, SLOTS, Slot } from '../sim/cosmetics';
 import { buildCosmetic, displayModel } from './cosmetics';
 import { buildWeapon, onLeftArm, weaponDisplay } from './weapons';
 import { buildShack, shackPreview } from './shacks';
+import { Picture, Sharpness, loadPicture } from '../quality';
+import { mergeStatic } from './merge';
+import { GpuTimer } from './gpuTimer';
 import { Shack, ShackKind, seenByGhosts, shackSpec } from '../sim/shacks';
 import { bootLift, buildBoot } from './boots';
 import { Boot } from '../sim/boots';
@@ -429,9 +433,26 @@ interface FlowerView {
   trampled: boolean;
 }
 
+/** What all flowers share: the stem with the heart as one mesh, and the five petals as one shape, in each flower's own colour. */
+function buildFlowerParts() {
+  const stalk = new THREE.Group();
+  const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.03, 0.4, 5), lambert(0x3c8a2e));
+  stem.position.y = 0.2;
+  const center = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), lambert(0xffe066));
+  center.position.y = 0.44;
+  stalk.add(stem, center);
+  const petals = [0, 1, 2, 3, 4].map((i) => {
+    const a = (i / 5) * Math.PI * 2;
+    return new THREE.SphereGeometry(0.09, 8, 6).scale(1, 0.5, 1).translate(Math.sin(a) * 0.11, 0.42, Math.cos(a) * 0.11);
+  });
+  return { stalk: mergeStatic(stalk).children[0] as THREE.Mesh, petals: mergeGeometries(petals) };
+}
+
 /** Draws the simulation with three.js. Owns no game state. */
 export class WorldView {
   readonly renderer: THREE.WebGLRenderer;
+  readonly gpu: GpuTimer;
+  private readonly sharpness: Sharpness;
   readonly labels: CSS2DRenderer;
   /** Behind you, draws only the fixed world, like a ghost: you cannot see who or what moves there. */
   private readonly viewCone: ViewConePass;
@@ -479,13 +500,7 @@ export class WorldView {
   debug = false;
   private bloomViews: { beam: THREE.Mesh; edge: THREE.Mesh }[] = [];
   private sparkleTexture = makeSparkleTexture();
-  private flowerParts = {
-    stem: new THREE.CylinderGeometry(0.025, 0.03, 0.4, 5),
-    petal: new THREE.SphereGeometry(0.09, 8, 6),
-    center: new THREE.SphereGeometry(0.07, 8, 6),
-    stemMat: new THREE.MeshLambertMaterial({ color: 0x3c8a2e }),
-    centerMat: new THREE.MeshLambertMaterial({ color: 0xffe066 }),
-  };
+  private flowerParts = buildFlowerParts();
   private trampledMat = new THREE.MeshLambertMaterial({ color: 0x6b5b3a });
   /** Tree crowns and boulders as spheres, so the camera can avoid ending up behind one. */
   private occluders: { c: THREE.Vector3; r: number }[] = [];
@@ -501,12 +516,14 @@ export class WorldView {
     private readonly sim: Sim,
     private readonly viewer: Player,
   ) {
-    this.renderer = new THREE.WebGLRenderer({ antialias: true });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    // No antialiasing here: the picture gets it in the view cone's own buffers, and the screen only shows the result.
+    this.renderer = new THREE.WebGLRenderer({ antialias: false });
+    this.sharpness = new Sharpness(Math.min(window.devicePixelRatio, 2), window.innerWidth * window.innerHeight, loadPicture());
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     container.appendChild(this.renderer.domElement);
     this.viewCone = new ViewConePass(this.renderer);
+    this.gpu = new GpuTimer(this.renderer.getContext() as WebGL2RenderingContext);
     this.labels = new CSS2DRenderer();
     this.labels.domElement.className = 'labels';
     container.appendChild(this.labels.domElement);
@@ -527,9 +544,18 @@ export class WorldView {
     return nearCopy(p, this.focus);
   }
 
+  /** How sharp to draw from now on. */
+  setPicture(p: Picture) {
+    this.sharpness.choose(p);
+    this.resize();
+  }
+
   resize() {
     const w = window.innerWidth;
     const h = window.innerHeight;
+    this.sharpness.setMax(Math.min(window.devicePixelRatio, 2));
+    this.renderer.setPixelRatio(this.sharpness.ratio);
+    this.gpu.reset();
     this.renderer.setSize(w, h);
     this.viewCone.setSize(w, h);
     this.labels.setSize(w, h);
@@ -541,6 +567,8 @@ export class WorldView {
 
   private buildStatic(w: World) {
     const s = this.scene;
+    // update() brings everything's place up to date once a frame, not once for each time the scene is drawn.
+    s.matrixWorldAutoUpdate = false;
     const look = (this.look = lookOf(w.zone));
     this.viewCone.setVeil(look.veil);
     s.background = new THREE.Color(look.sky);
@@ -563,7 +591,7 @@ export class WorldView {
     const land = this.landscape;
     land.add(this.buildTerrain(w));
     land.add(this.buildWater(w));
-    for (const b of w.bridges) land.add(this.buildBridge(b));
+    for (const m of this.buildBridges(w.bridges)) land.add(m);
 
     const rng = new Rng(42);
     const rot = () => new THREE.Quaternion().setFromEuler(new THREE.Euler(0, rng.range(0, 6), 0));
@@ -765,29 +793,33 @@ export class WorldView {
     return group;
   }
 
-  private buildBridge(b: Bridge): THREE.Group {
-    const g = new THREE.Group();
-    const wood = lambert(0x8a6a42);
-    const dark = lambert(0x6b4f30);
-    const deck = new THREE.Mesh(new THREE.BoxGeometry(b.width, 0.25, b.length), wood);
-    deck.castShadow = true;
-    deck.receiveShadow = true;
-    g.add(deck);
-    for (const side of [-1, 1]) {
-      const rail = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, b.length), dark);
-      rail.position.set((side * b.width) / 2, 0.85, 0);
-      g.add(rail);
-      for (let t = -b.length / 2 + 0.3; t <= b.length / 2; t += 2) {
-        const post = new THREE.Mesh(new THREE.BoxGeometry(0.15, 1.6, 0.15), dark);
-        post.position.set((side * b.width) / 2, 0.1, t);
-        g.add(post);
+  /**
+   * All bridges, as one mesh of decks and one of rails and posts: as separate planks and posts, times the
+   * nine copies of the land, they were hundreds of draw calls each frame.
+   */
+  private buildBridges(bridges: Bridge[]): THREE.Mesh[] {
+    if (!bridges.length) return [];
+    const decks: THREE.BufferGeometry[] = [];
+    const rails: THREE.BufferGeometry[] = [];
+    for (const b of bridges) {
+      const place = compose(
+        b.center.x, (b.yA + b.yB) / 2, b.center.z,
+        new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.atan2(b.yB - b.yA, b.length), heading(b.dir), 0, 'YXZ')),
+        1, 1, 1,
+      );
+      const box = (to: THREE.BufferGeometry[], w: number, h: number, l: number, x: number, y: number, z: number) =>
+        to.push(new THREE.BoxGeometry(w, h, l).translate(x, y, z).applyMatrix4(place));
+      box(decks, b.width, 0.25, b.length, 0, 0, 0);
+      for (const side of [-1, 1]) {
+        const x = (side * b.width) / 2;
+        box(rails, 0.12, 0.12, b.length, x, 0.85, 0);
+        for (let t = -b.length / 2 + 0.3; t <= b.length / 2; t += 2) box(rails, 0.15, 1.6, 0.15, x, 0.1, t);
       }
     }
-    g.position.set(b.center.x, (b.yA + b.yB) / 2, b.center.z);
-    g.rotation.order = 'YXZ';
-    g.rotation.y = heading(b.dir);
-    g.rotation.x = -Math.atan2(b.yB - b.yA, b.length);
-    return g;
+    const deck = new THREE.Mesh(mergeGeometries(decks), lambert(0x8a6a42));
+    deck.castShadow = true;
+    deck.receiveShadow = true;
+    return [deck, new THREE.Mesh(mergeGeometries(rails), lambert(0x6b4f30))];
   }
 
   /**
@@ -878,9 +910,11 @@ export class WorldView {
       catapult.add(rubber);
       catapult.position.set(0, 0, 0.66);
       catapult.rotation.x = -0.3;
-      group.add(shadow(catapult));
+      group.add(mergeStatic(shadow(catapult)));
     }
     shadow(sway);
+    // The loot stays in pieces: it goes one by one.
+    mergeStatic(sway, sport === 'heist' ? this.hoardPiles[this.hoardPiles.length - 1] : []);
     const ring = new THREE.Mesh(
       new THREE.RingGeometry(2.2, 2.6, 48),
       new THREE.MeshBasicMaterial({ color: 0x55cc55, transparent: true, opacity: 0.7, depthWrite: false }),
@@ -930,7 +964,7 @@ export class WorldView {
       );
       g.add(seg);
     });
-    return g;
+    return mergeStatic(g);
   }
 
   private makeBallView(): BallView {
@@ -1144,6 +1178,8 @@ export class WorldView {
     const orbs = new THREE.Group();
     orbs.userData.mat = glowMat;
     group.add(orbs);
+    mergeStatic(spin);
+    mergeStatic(group, [spin, orbs]);
     // No label: the shape and colour tell the totems apart.
     this.scene.add(group);
     tv = { group, spin, kind: t.kind, orbs, orbCount: 0 };
@@ -1554,20 +1590,8 @@ export class WorldView {
     const ground = this.sim.world.terrainAt(f.pos.x, f.pos.z);
     const root = new THREE.Group();
     const parts = this.flowerParts;
-    const stem = new THREE.Mesh(parts.stem, parts.stemMat);
-    stem.position.y = 0.2;
     const petalMat = new THREE.MeshLambertMaterial({ color: f.color, emissive: f.color, emissiveIntensity: 0.25 });
-    root.add(stem);
-    for (let i = 0; i < 5; i++) {
-      const a = (i / 5) * Math.PI * 2;
-      const petal = new THREE.Mesh(parts.petal, petalMat);
-      petal.position.set(Math.sin(a) * 0.11, 0.42, Math.cos(a) * 0.11);
-      petal.scale.set(1, 0.5, 1);
-      root.add(petal);
-    }
-    const center = new THREE.Mesh(parts.center, parts.centerMat);
-    center.position.y = 0.44;
-    root.add(center);
+    root.add(new THREE.Mesh(parts.stalk.geometry, parts.stalk.material), new THREE.Mesh(parts.petals, petalMat));
     root.position.y = ground;
     root.scale.setScalar(0.001);
     let sparkle: THREE.Sprite | null = null;
@@ -1768,8 +1792,10 @@ export class WorldView {
             if (o instanceof THREE.Mesh) o.material = this.trampledMat;
           });
         }
+        fv.root.visible = true;
         fv.root.scale.setScalar(1);
       } else {
+        fv.root.visible = fv.shown > 0.01;
         fv.root.scale.setScalar(Math.max(0.001, fv.shown) * (f.hidden ? 0.8 : 1));
         if (!fv.trampled) fv.root.rotation.y = time * 0.6 + f.id;
       }
@@ -2046,26 +2072,36 @@ export class WorldView {
     this.air?.update(dt, time, target);
     this.sun.target.position.copy(target);
 
+    this.scene.updateMatrixWorld();
+    if (this.sharpness.update(this.gpu.ms, this.gpu.samples)) this.resize();
+    this.gpu.begin();
     this.viewCone.render(this.scene, this.camera, target, this.cameraYaw, this.movers());
+    this.gpu.end();
     this.labels.render(this.scene, this.camera);
   }
 
   /** Everything that moves (players, crows, arrows, balls, effects): not drawn in the blind spot behind you. */
-  private movers(): THREE.Object3D[] {
-    const out: THREE.Object3D[] = [];
+  private movers(): Mover[] {
+    const out: Mover[] = [];
+    const add = (reach: number, ...objects: THREE.Object3D[]) => {
+      for (const object of objects) out.push({ object, reach });
+    };
     // Your own character always shows, also the part of it over the blind spot.
     // Nor can you miss who shares your bike, right behind you.
     const mine = this.viewer.ride?.bike;
     for (const [id, pv] of this.players) {
-      if (id !== this.viewer.id && (mine === undefined || this.sim.player(id)?.ride?.bike !== mine)) out.push(pv.root);
+      if (id !== this.viewer.id && (mine === undefined || this.sim.player(id)?.ride?.bike !== mine)) {
+        // The beacon over their head, when it is there, is high.
+        out.push({ object: pv.root, reach: 2, height: pv.beacon.visible ? 45 : 5 });
+      }
     }
-    for (const [id, bv] of this.bikeViews) if (id !== mine) out.push(bv.root);
-    for (const pv of this.crowViews.values()) out.push(pv.root);
-    out.push(...this.arrowViews, ...this.dropViews.values());
-    for (const b of this.ballViews) out.push(b.ball, b.shadow);
-    for (const p of this.particles) out.push(p.mesh);
-    for (const r of this.rings) out.push(r.mesh);
-    out.push(...this.storms.objects());
+    for (const [id, bv] of this.bikeViews) if (id !== mine) add(2.5, bv.root);
+    for (const pv of this.crowViews.values()) add(1, pv.root);
+    add(1, ...this.arrowViews, ...this.dropViews.values());
+    for (const b of this.ballViews) add(1, b.ball, b.shadow);
+    for (const p of this.particles) add(0.2, p.mesh);
+    for (const r of this.rings) add(Math.max(1, r.mesh.scale.x, r.mesh.scale.y), r.mesh);
+    out.push(...this.storms.movers());
     return out;
   }
 

@@ -1,6 +1,6 @@
 
 import { BAG_SIZE, HIDE_MIN_DIST, HeistGame, HeistSpot, STASH_RANGE } from './heist';
-import { Rng, Vec2, add, angleDiff, dist, fromHeading, heading, len, norm, scale, sub, v, wrap, wrapDelta } from './math';
+import { Rng, Vec2, add, angleDiff, dist, fromHeading, heading, len, norm, scale, sub, v, within, wrap, wrapDelta } from './math';
 import {
   ARROW_SPEED,
   BALL_PASS_DIST,
@@ -55,14 +55,61 @@ import type { RitualKind } from './sim';
 import type { Mushroom } from './mushrooms';
 import { STORM_RADIUS, STRIKE_RADIUS, STRIKE_WARNING, stormPos } from './storm';
 
-/** How keen each role is to call for a duel when it picks something new to do. */
-const DUEL_WISH: Record<Role, number> = { fighter: 0.1, guardian: 0.04, builder: 0.02 };
+// ---- personality ---------------------------------------------------------------
+
+export interface Personality {
+  /** 0 (peaceful) .. 1 (aggressive): how much it likes fighting and taking. */
+  aggression: number;
+  /** 0 (soloist) .. 1 (team player): how much it likes playing with others, and for them. */
+  teamwork: number;
+  /** Sprints even close to flowers, so it tramples some. */
+  careless?: boolean;
+  /** 0..1: how quick its reactions are (keep-up jumps). */
+  reflex?: number;
+  /** 0..1: chance to sneak into hiding when it spots a devil. Left out: its aggression decides (see CAUTION). */
+  caution?: number;
+}
+
+/** Whether a bot plays with others: a pack hunter or a socialite, not a lone wolf or a hermit. */
+export const isTeamPlayer = (p: Personality): boolean => p.teamwork >= 0.5;
+const isAggressive = (p: Personality): boolean => p.aggression >= 0.5;
+
+/** The four types of bots: the corners of the two axes. Every bot sits near one of them. */
+export type BotType = 'lone wolf' | 'pack hunter' | 'hermit' | 'socialite';
+export const BOT_TYPES: Record<BotType, { aggression: number; teamwork: number }> = {
+  'lone wolf': { aggression: 1, teamwork: 0 },
+  'pack hunter': { aggression: 1, teamwork: 1 },
+  hermit: { aggression: 0, teamwork: 0 },
+  socialite: { aggression: 0, teamwork: 1 },
+};
+/** The type a bot is closest to. */
+export const botType = (p: Personality): BotType =>
+  isAggressive(p) ? (isTeamPlayer(p) ? 'pack hunter' : 'lone wolf') : isTeamPlayer(p) ? 'socialite' : 'hermit';
+
+/** A number at both ends of the teamwork axis, or the same for both. */
+type AlongTeamwork = number | { solo: number; team: number };
+/**
+ * How a behaviour depends on the personality: its value at the ends of one axis, or at the four corners of both.
+ * Every bot gets a value in between (see lean).
+ */
+type Lean = AlongTeamwork | { peaceful: AlongTeamwork; aggressive: AlongTeamwork };
+
+const mix = (a: number, b: number, t: number) => a + (b - a) * t;
+/** The value of a behaviour for this personality. */
+export function lean(l: Lean, p: Personality): number {
+  if (typeof l === 'number') return l;
+  if ('solo' in l) return mix(l.solo, l.team, p.teamwork);
+  return mix(lean(l.peaceful, p), lean(l.aggressive, p), p.aggression);
+}
+
+/** How keen a bot is to call for a duel when it picks something new to do. */
+export const DUEL_WISH: Lean = { peaceful: 0.02, aggressive: { solo: 0.1, team: 0.05 } };
 /** The chance per think (5 a second) that a bot answers someone else's open call for a duel. */
-const DUEL_ANSWER: Record<Role, number> = { fighter: 0.015, guardian: 0.006, builder: 0.003 };
+export const DUEL_ANSWER: Lean = { peaceful: 0.003, aggressive: { solo: 0.015, team: 0.008 } };
 /** The chance a bot that sees a survival being gathered goes to join it (one roll per gathering). */
-const SURVIVAL_JOIN: Record<Role, number> = { guardian: 0.8, builder: 0.65, fighter: 0.45 };
+export const SURVIVAL_JOIN: Lean = { solo: 0.45, team: 0.8 };
 /** The chance a free bot joins a gang to hunt a survival group (one roll per group). */
-const GANG_WISH: Record<Role, number> = { fighter: 0.6, guardian: 0.35, builder: 0.2 };
+export const GANG_WISH: Lean = { peaceful: { solo: 0.1, team: 0.3 }, aggressive: { solo: 0.45, team: 0.7 } };
 /** Gangs recruit bots this close to where the survivors were last known to be. */
 const GANG_RECRUIT_RANGE = 100;
 /** A gang gathers this far from the survivors, out of their sight, until it outnumbers them. */
@@ -106,18 +153,28 @@ const DUEL_TRAIL_SECONDS = 25;
 /** An angel with no devil in sight performs the devil finding ritual at most this often (seconds). */
 const DEVIL_RITUAL_EVERY = 20;
 /** How keen an armed bot is to buy a better weapon at a shack, rolled once per life. */
-const ARM_WISH: Record<Role, number> = { fighter: 0.6, guardian: 0.45, builder: 0.15 };
+export const ARM_WISH: Lean = { peaceful: 0.15, aggressive: 0.6 };
 /**
  * How keen a bot with only the slingshot is to buy a weapon at all, rolled once per life. One that does not keeps
  * playing crow hunts, which take the slingshot. (On a quest to kill, it always is.)
  */
-const ARM_WISH_UNARMED: Record<Role, number> = { fighter: 0.9, guardian: 0.75, builder: 0.4 };
-/** What each role likes to buy. */
-const ARM_LIKES: Record<Role, Weapon[]> = {
-  fighter: ['spear', 'axe', 'longbow', 'crossbow'],
-  guardian: ['shield', 'shield', 'spear', 'longbow'],
-  builder: ['shield', 'crossbow'],
+export const ARM_WISH_UNARMED: Lean = { peaceful: 0.35, aggressive: 0.9 };
+/** What it likes to buy, and how much: lone wolves weapons for up close and the crossbow, the others the longbow or the shield. */
+const ARM_LIKES: Partial<Record<Weapon, Lean>> = {
+  spear: { peaceful: 0, aggressive: { solo: 1, team: 0 } },
+  axe: { peaceful: 0, aggressive: { solo: 1, team: 0 } },
+  crossbow: { peaceful: 0, aggressive: { solo: 1, team: 0 } },
+  longbow: { peaceful: 1, aggressive: { solo: 0, team: 1 } },
+  shield: { peaceful: 1, aggressive: { solo: 0, team: 1 } },
 };
+/** It does not count as liking a weapon it likes less than this: a lone wolf with a little team spirit buys no shields. */
+const ARM_LIKES_MIN = 0.5;
+/** The weapons this personality likes to buy, with how much. */
+export function weaponsLiked(p: Personality): { weapon: Weapon; liking: number }[] {
+  return (Object.entries(ARM_LIKES) as [Weapon, Lean][])
+    .map(([weapon, l]) => ({ weapon, liking: lean(l, p) }))
+    .filter((x) => x.liking >= ARM_LIKES_MIN);
+}
 /** It buys only with this many times the price in coins (it keeps some for clothes), unless it has only the slingshot. */
 const ARM_RESERVE = 3;
 /** It walks at most this far to a shack for a better weapon, and gives up after ARM_PATIENCE seconds. */
@@ -125,8 +182,11 @@ const ARM_DETOUR = 60;
 const ARM_PATIENCE = 25;
 /** An unarmed bot goes for a dropped weapon at most this far away. */
 const DROP_SIGHT = 30;
-/** A bot builds a shack only with this many times its cost in coins, at most this often (seconds), and not this close to one of the same kind. */
-const BUILD_RESERVE = 1.5;
+/** The chance a bot with only the slingshot stuns someone it meets in a fight (one roll per opponent): that helps whoever comes to kill them. */
+export const STUN_WISH: Lean = { peaceful: 0.5, aggressive: 1 };
+/** A bot builds a shack only with this many times its cost in coins (team players sooner: it is there for everyone)... */
+export const BUILD_RESERVE: Lean = { solo: 1.7, team: 1.1 };
+/** ...at most this often (seconds), and not this close to one of the same kind. */
 const BUILD_EVERY = 60;
 const BUILD_SPREAD = 60;
 /**
@@ -145,7 +205,7 @@ const WRECK_RANGE = 60;
 const WRECK_IGNORE = 10;
 
 /** How keen a ghost bot is to take revenge on its killer, rolled once per death. */
-const REVENGE_WISH: Record<Role, number> = { fighter: 0.9, guardian: 0.6, builder: 0.4 };
+export const REVENGE_WISH: Lean = { peaceful: 0.4, aggressive: 0.85 };
 
 /** A ghost bot visits a shop when it is roughly on the way to a revival totem: at most this many meters out of its way. */
 const SHOP_DETOUR = 30;
@@ -162,37 +222,31 @@ const SHOP_PATIENCE = 20;
  */
 /**
  * What a bot likes best. It still goes for whatever earns coins closest by,
- * but its favourite counts as this much closer: a fighter walks a bit further
+ * but its favourite counts as this much closer: a lone wolf walks a bit further
  * for a devil totem, yet skips one that is really far away.
  */
-export type Role = 'builder' | 'fighter' | 'guardian';
-
-export const ROLE_PREFERENCE: Record<Role, { hunt: number; shoot: number; heist: number; ball: number; devil: number; angel: number; survival: number }> = {
-  // Devil quests pay well, so everyone likes them a bit; fighters love them.
-  // A crow hunt is about aim, which fighters like a little more than flowers.
-  // Keep-up is team play: guardians like it most, fighters least.
-  // A survival is long and safest in numbers: guardians like it most.
-  builder: { hunt: 1.4, shoot: 1.1, heist: 1.1, ball: 0.9, devil: 1.3, angel: 0.9, survival: 0.8 },
-  fighter: { hunt: 1, shoot: 1.3, heist: 1.6, ball: 0.5, devil: 2.6, angel: 0.8, survival: 0.6 },
-  guardian: { hunt: 1, shoot: 1.1, heist: 1.2, ball: 1.1, devil: 1.1, angel: 1.8, survival: 1.2 },
-};
-
-export interface Personality {
-  role: Role;
-  /** Sprints even close to flowers, so it tramples some. */
-  careless?: boolean;
-  /** 0..1: how quick its reactions are (keep-up jumps). */
-  reflex?: number;
-  /** 0..1: chance to sneak into hiding when it spots a devil. Defaults by role. */
-  caution?: number;
-}
+export const PREFERENCE = {
+  // Gathering flowers is quiet work: hermits like it most.
+  hunt: { peaceful: { solo: 1.5, team: 1.1 }, aggressive: 1 },
+  // A crow hunt is about aim, which the aggressive like a little more.
+  shoot: { peaceful: 1.1, aggressive: 1.2 },
+  heist: { peaceful: 1.1, aggressive: { solo: 1.6, team: 1.2 } },
+  // Keep-up is team play.
+  ball: { solo: 0.55, team: 1.1 },
+  // Devil quests pay well, so everyone likes them a bit; lone wolves love them.
+  devil: { peaceful: 1.2, aggressive: { solo: 3.2, team: 2 } },
+  // An angel protects others.
+  angel: { peaceful: { solo: 0.8, team: 1.2 }, aggressive: { solo: 0.8, team: 1.8 } },
+  // A survival is long and safest in numbers.
+  survival: { solo: 0.6, team: 1.2 },
+} satisfies Record<string, Lean>;
 
 /** Chance, per heist, that a bot robs the stashes it knows of even while there is loot left in the hoard. */
-const THIEF: Record<Role, number> = { builder: 0.25, guardian: 0.3, fighter: 0.7 };
+export const THIEF: Lean = { peaceful: 0.2, aggressive: { solo: 0.7, team: 0.4 } };
 /** Chance, per heist, that it stays near its own stash once the hoard is gone, instead of going out to rob. */
-const WATCHMAN: Record<Role, number> = { builder: 0.35, guardian: 0.6, fighter: 0.15 };
+export const WATCHMAN: Lean = { solo: 0.2, team: 0.55 };
 /** Chance, per heist, that it sneaks the last stretch to a stash, so nobody sees where it is (and no owner is warned). */
-const STEALTHY: Record<Role, number> = { builder: 0.7, guardian: 0.6, fighter: 0.5 };
+export const STEALTHY: Lean = { solo: 0.7, team: 0.5 };
 /** How far off a bot makes out what someone in plain sight is doing with their loot. */
 const HIDING_SEEN = 16;
 /** It leaves a stash alone while it sees its owner this close to it. */
@@ -216,7 +270,10 @@ interface HeistMind {
   robbedAt: number;
 }
 
-const CAUTION: Record<Role, number> = { builder: 0.7, guardian: 0.4, fighter: 0.25 };
+/** Chance that it hides from a devil it spots (and, leading a survival, that it lies low), unless its own caution is set. */
+export const CAUTION: Lean = { peaceful: 0.7, aggressive: 0.3 };
+/** Chance that it drops what it is doing for a mushroom it sees (one roll per mushroom): that is a race for yourself. */
+export const MUSHROOM_WISH: Lean = { solo: 1, team: 0.7 };
 
 /** Where a bot last saw (or heard) another player, and how they were moving. */
 interface Sighting {
@@ -427,7 +484,7 @@ export class BotBrain {
   /** Tells the director at once where this bot now heads, so bots choosing at the same moment do not all flock to one spot. */
   headsFor: (from: Goal | null, to: Goal | null) => void = () => {};
   /** Whether someone plays keep-up at a field: a human there, or a bot that has it as its goal (set by the director). */
-  playsAt: (q: Player, f: BallField) => boolean = (q, f) => dist(q.pos, f.arena.center) <= f.arena.radius + 4;
+  playsAt: (q: Player, f: BallField) => boolean = (q, f) => within(q.pos, f.arena.center, f.arena.radius + 4);
   /** A ritual to start this tick (it then keeps still until the ritual is done). */
   private ritualWanted: RitualKind | null = null;
   /** When it last performed the devil finding ritual (an angel with no devil in sight does, now and then). */
@@ -464,6 +521,10 @@ export class BotBrain {
   private fleeUntil = 0;
   /** One roll per devil quest: whether to hide from it. */
   private hideRolls = new Map<string, boolean>();
+  /** One roll per mushroom seen: whether to race for it. */
+  private mushroomRolls = new Map<number, boolean>();
+  /** One roll per opponent: whether it stuns them when it has only the slingshot. */
+  private stunRoll: { id: number; wants: boolean } | null = null;
   /** The crow it is after during a shoot, and where it stands to shoot it. */
   targetCrow: number | null = null;
   private stand: { crow: number; at: Vec2; from: Vec2 } | null = null;
@@ -648,7 +709,7 @@ export class BotBrain {
   private maybeBuild() {
     const sim = this.sim;
     const p = this.player;
-    if (sim.time < this.nextBuildAt || p.coins < SHACK_COST * BUILD_RESERVE || p.duel || (p.quest && p.quest.kind !== 'angel') || p.ghost || this.shooting) return;
+    if (sim.time < this.nextBuildAt || p.coins < SHACK_COST * lean(BUILD_RESERVE, this.personality) || p.duel || (p.quest && p.quest.kind !== 'angel') || p.ghost || this.shooting) return;
     const scarce = SHACKS.filter(({ id }) => sim.world.zone.botShacks.includes(id)).map(({ id }) => ({
       id,
       // How much of what the crowd needs is there already.
@@ -703,7 +764,7 @@ export class BotBrain {
       const was = this.goal;
       this.goal = this.chooseGoal(true);
       this.headsFor(was, this.goal);
-      if (!this.only && this.wantsDuel(DUEL_WISH[this.personality.role] * this.sim.world.zone.duelWish)) this.ritualWanted = 'duel';
+      if (!this.only && this.wantsDuel(lean(DUEL_WISH, this.personality) * this.sim.world.zone.duelWish)) this.ritualWanted = 'duel';
       const want = this.only ? null : this.wantSeek();
       if (want) {
         // Choose again once the spell shows the way.
@@ -769,7 +830,7 @@ export class BotBrain {
   private chooseGoal(withTotems: boolean, withShoots = withTotems): Goal | null {
     const sim = this.sim;
     const p = this.player;
-    const pref = ROLE_PREFERENCE[this.personality.role];
+    const pref = (k: keyof typeof PREFERENCE) => lean(PREFERENCE[k], this.personality);
     const cur = this.goal;
     if (this.only === 'heist') {
       const h = sim.nearestHeist(p.pos);
@@ -778,7 +839,7 @@ export class BotBrain {
     // Flowers: where it last saw them, or someone picking them. Without a clue it would have to go and look.
     // Others there do not matter: a picked flower is replaced at once.
     let best: Goal | null = { kind: 'hunt', clued: this.clue !== null };
-    let bestCost = (((this.clue ? Math.max(0, dist(p.pos, this.clue.pos) - 10) + 5 : SEARCH_COST) + this.fill) / pref.hunt) * this.whim();
+    let bestCost = (((this.clue ? Math.max(0, dist(p.pos, this.clue.pos) - 10) + 5 : SEARCH_COST) + this.fill) / pref('hunt')) * this.whim();
     if (cur?.kind === 'hunt') bestCost *= 0.8;
     if (withTotems) {
       for (const f of sim.fields) {
@@ -787,7 +848,7 @@ export class BotBrain {
         // every player over five counts as a walk, so a crowd spreads out even from inside it.
         const others = this.crowd(`b${f.arena.id}`, this);
         if (others >= FULL.ball && !(cur?.kind === 'ball' && cur.field === f)) continue;
-        let cost = (d + 5 + CROWD_COST * Math.max(0, others - 5)) / pref.ball;
+        let cost = (d + 5 + CROWD_COST * Math.max(0, others - 5)) / pref('ball');
         if (others === 0 && !f.balls.length) cost *= 3;
         cost *= this.whim();
         if (cur?.kind === 'ball' && cur.field === f) cost *= 0.6;
@@ -803,7 +864,7 @@ export class BotBrain {
         const a = r.arena;
         // Only where a flock is now (and is not flying off).
         if (!r.game || r.game.leaving) continue;
-        let cost = (Math.max(0, dist(p.pos, a.center) - a.radius) + 5) / pref.shoot;
+        let cost = (Math.max(0, dist(p.pos, a.center) - a.radius) + 5) / pref('shoot');
         if (this.crowsLeft(r.game) <= 3) cost *= 2; // nearly gone
         const others = this.crowd(`s${a.id}`, this);
         if (others >= FULL.shoot && !(cur?.kind === 'shoot' && cur.spot === r)) continue;
@@ -824,13 +885,13 @@ export class BotBrain {
         // Robbing takes others to rob: a heist draws a crowd, up to a point.
         const others = this.crowd(`l${a.id}`, this);
         if (others >= FULL.heist && !(cur?.kind === 'heist' && cur.spot === h)) continue;
-        let cost = (Math.max(0, dist(p.pos, a.center) - (h.game ? a.radius : 0)) + 5) / pref.heist;
+        let cost = (Math.max(0, dist(p.pos, a.center) - (h.game ? a.radius : 0)) + 5) / pref('heist');
         if (h.game) {
           if (h.game.timeLeft < 40) cost *= 3; // too late to get much
         } else if (sim.time < h.freeAt) cost *= 1.2;
         cost *= others === 0 ? 2 : 1 / (1 + 0.4 * Math.min(others, 6));
         // Over seven in all, the hoard is shared by too many: every one more counts as a walk, even from close by.
-        cost += (CROWD_COST * Math.max(0, others - 6)) / pref.heist;
+        cost += (CROWD_COST * Math.max(0, others - 6)) / pref('heist');
         cost *= this.whim();
         if (cur?.kind === 'heist' && cur.spot === h) cost *= 0.8;
         if (cost < bestCost) {
@@ -843,7 +904,7 @@ export class BotBrain {
         if (t.kind === 'revive' || t.kind === 'judge') continue;
         const at = this.totemPos(t);
         if (!at) continue;
-        let k = pref[t.kind];
+        let k = pref(t.kind);
         // These quests take a weapon of your own: anything will do for an angel, a devil needs more than a shield.
         if (!this.armedFor(t.kind)) continue;
         if (t.kind === 'angel' && !devils) k *= 0.6; // no devils to hunt yet
@@ -886,8 +947,8 @@ export class BotBrain {
   }
 
   /**
-   * Cast the finding spell when the bot knows no totem it would like: a fighter looks
-   * for a devil, a guardian for an angel (once there are devils), a builder now and then
+   * Cast the finding spell when the bot knows no totem it would like: a lone wolf looks
+   * for a devil, a pack hunter for an angel (once there are devils), a peaceful bot now and then
    * for any. Not during a hunt: the Sixth sense is for flowers there.
    */
   /** Whether it carries what a totem's quest takes: the totem gives no weapon. */
@@ -900,12 +961,12 @@ export class BotBrain {
     const sim = this.sim;
     const p = this.player;
     if (busy(p) || this.shooting || p.seek || this.known.size > 0 || this.inHeist() || !this.armedFor('angel')) return null;
-    const role = this.personality.role;
+    const type = botType(this.personality);
     if (!sim.hasTotem('devil', 'angel', 'survival')) return null;
     let want: SeekKind =
-      role === 'fighter' && this.armedFor('devil') && sim.hasTotem('devil') ? 'devil' : role === 'guardian' && this.devilsAbout() && sim.hasTotem('angel') ? 'angel' : 'any';
+      type === 'lone wolf' && this.armedFor('devil') && sim.hasTotem('devil') ? 'devil' : type === 'pack hunter' && this.devilsAbout() && sim.hasTotem('angel') ? 'angel' : 'any';
     if (want === 'any' ? this.knowsTotem('devil') || this.knowsTotem('angel') : this.knowsTotem(want)) return null;
-    if (role === 'builder' && this.rng.next() < 0.5) return null;
+    if (!isAggressive(this.personality) && this.rng.next() < 0.5) return null;
     if (p.senseEnergy < seekCost(want)) want = 'any';
     return p.senseEnergy >= seekCost(want) ? want : null;
   }
@@ -919,6 +980,11 @@ export class BotBrain {
   private threat(q: Player): boolean {
     if (q.ghost || !q.quest) return false;
     return q.quest.kind === 'devil' || (q.quest.kind === 'revenge' && q.quest.foe === this.player.id);
+  }
+
+  /** The chance that it hides from a threat: its own caution if it has one, otherwise by its aggression. */
+  private get caution(): number {
+    return this.personality.caution ?? lean(CAUTION, this.personality);
   }
 
   private whim() {
@@ -945,7 +1011,7 @@ export class BotBrain {
     const c = f.arena.center;
     // Teammates: those playing here, not whoever happens to walk across the field.
     const mates = sim.players.filter((q) => q !== p && !q.ghost && this.playsAt(q, f));
-    const ready = mates.filter((q) => dist(q.pos, c) <= f.arena.radius && len(q.vel) < 1.5);
+    const ready = () => mates.some((q) => within(q.pos, c, f.arena.radius) && len(q.vel) < 1.5);
     this.lonely = !f.balls.length && mates.length === 0 && dist(p.pos, c) < f.arena.radius ? this.lonely + dt : 0;
     const b = this.ballFor(f);
     if (b) {
@@ -961,7 +1027,7 @@ export class BotBrain {
     }
     // Get another ball from the post while there are fewer than one per two players.
     const want = Math.max(1, Math.floor((mates.length + 1) / 2));
-    if (f.balls.length < want && f.reserve > 0 && sim.time >= f.freeAt && ready.length > 0 && this.isServer(f)) {
+    if (f.balls.length < want && f.reserve > 0 && sim.time >= f.freeAt && ready() && this.isServer(f)) {
       const d = dist(p.pos, c);
       if (d > BALL_SERVE_RANGE - 0.6) this.moveTo(input, c, false);
       else {
@@ -1011,6 +1077,7 @@ export class BotBrain {
    */
   private races = new Map<string, boolean>();
   private ballFor(f: BallField): Ball | null {
+    if (!f.balls.length) return null;
     const sim = this.sim;
     const p = this.player;
     const mine = shareBalls(f, sim, this.playsAt, (b) => this.timeLeft(b)).get(p.id);
@@ -1140,12 +1207,9 @@ export class BotBrain {
     this.moveTo(input, r.arena.center, p.stamina > 2 && d > r.arena.radius + 12);
   }
 
-  /**
-   * Whether it hunts crows in volleys with others: it waits for a volley call and lets go with the rest.
-   * (For now the guardians; to come from the bot's personality.)
-   */
+  /** Whether it hunts crows in volleys with others (a team player): it waits for a volley call and lets go with the rest. */
   private get teamPlayer(): boolean {
-    return this.personality.role === 'guardian';
+    return isTeamPlayer(this.personality);
   }
 
   private shoot(input: PlayerInput) {
@@ -1404,7 +1468,7 @@ export class BotBrain {
     const p = this.player;
     if (!sim.canTakeRevenge(p)) return false;
     if (this.revengeRoll?.deaths !== p.stats.deaths) {
-      this.revengeRoll = { deaths: p.stats.deaths, wants: this.rng.next() < REVENGE_WISH[this.personality.role] };
+      this.revengeRoll = { deaths: p.stats.deaths, wants: this.rng.next() < lean(REVENGE_WISH, this.personality) };
     }
     if (!this.revengeRoll.wants) return false;
     const sought = sim.seekTarget(p);
@@ -1514,8 +1578,7 @@ export class BotBrain {
     // On its way to join a survival gathering: join first (the group needs it there in time), buy later.
     if (!busy(p) && this.goal?.kind === 'totem' && this.goal.totem.kind === 'survival') return false;
     const key = this.armKey();
-    const role = this.personality.role;
-    if (this.armRoll?.key !== key) this.armRoll = { key, wants: disarmed || this.rng.next() < (unarmed ? ARM_WISH_UNARMED : ARM_WISH)[role] };
+    if (this.armRoll?.key !== key) this.armRoll = { key, wants: disarmed || this.rng.next() < lean(unarmed ? ARM_WISH_UNARMED : ARM_WISH, this.personality) };
     if (!this.armRoll.wants && !disarmed) return false;
     // With only the slingshot, and keen on a weapon: it goes as soon as it can pay, a bit further than for a better one.
     const keen = disarmed || unarmed;
@@ -1531,10 +1594,10 @@ export class BotBrain {
     }
     if (!near.has('melee') && !near.has('ranged')) return false;
     const useful = (w: Weapon) => w !== p.carried && !(killing && w === 'shield') && near.has(shackFor(w));
-    const likes = ARM_LIKES[role].filter((w) => useful(w) && weaponSpec(w)!.price * (keen ? 1 : ARM_RESERVE) <= p.coins);
+    const likes = weaponsLiked(this.personality).filter(({ weapon: w }) => useful(w) && weaponSpec(w)!.price * (keen ? 1 : ARM_RESERVE) <= p.coins);
     // With only the slingshot and none it likes within reach: the cheapest it can pay for.
     const cheapest = keen ? WEAPONS.filter((w) => useful(w.id) && w.price <= p.coins).sort((a, b) => a.price - b.price)[0]?.id : undefined;
-    const item = likes.length ? this.rng.pick(likes) : cheapest;
+    const item = likes.length ? this.pickLiked(likes) : cheapest;
     if (!item) {
       // Unarmed, it keeps checking: it goes as soon as it has the coins. Otherwise not again this life.
       if (!keen) this.armRoll.wants = false;
@@ -1543,6 +1606,13 @@ export class BotBrain {
     const shack = near.get(shackFor(item))!;
     this.armTarget = { shack, item, until: sim.time + ARM_PATIENCE + dist(p.pos, shack.pos) / WALK_SPEED };
     return true;
+  }
+
+  /** One of the weapons it likes, the most liked most often. */
+  private pickLiked(likes: { weapon: Weapon; liking: number }[]): Weapon {
+    let r = this.rng.next() * likes.reduce((a, x) => a + x.liking, 0);
+    for (const x of likes) if ((r -= x.liking) <= 0) return x.weapon;
+    return likes[likes.length - 1].weapon;
   }
 
   /** Whether it goes for new boots: everyone wants boots, so as soon as it is in plain shoes, can pay and a cobbler is near, unless busy. */
@@ -1691,14 +1761,14 @@ export class BotBrain {
     if (this.goal?.kind === 'totem' && this.goal.totem.gatherUntil !== undefined) return;
     for (const t of this.sim.totems) {
       // The call is heard some way off, and the gathering is seen from further than a totem.
-      const noticed = this.sim.canSeeTotem(p, t) || dist(p.pos, t.pos) <= SURVIVAL_CALL_RANGE;
+      const noticed = this.sim.canSeeTotem(p, t) || within(p.pos, t.pos, SURVIVAL_CALL_RANGE);
       if (t.gatherUntil === undefined || !noticed || !this.canMakeGathering(t)) continue;
       const key = `${t.id}@${t.gatherUntil}`;
       if (!this.joinRolls.has(key)) {
         if (this.joinRolls.size > 50) this.joinRolls.clear();
         // Mid-hunt, it is less tempting.
         const k = this.known.size ? 0.4 : 1;
-        this.joinRolls.set(key, this.rng.next() < SURVIVAL_JOIN[this.personality.role] * k);
+        this.joinRolls.set(key, this.rng.next() < lean(SURVIVAL_JOIN, this.personality) * k);
       }
       if (!this.joinRolls.get(key)) continue;
       this.goal = { kind: 'totem', totem: t };
@@ -1781,7 +1851,7 @@ export class BotBrain {
       const q = p.quest!;
       if (!this.lieLow.has(q.group!)) {
         if (this.lieLow.size > 20) this.lieLow.clear();
-        this.lieLow.set(q.group!, this.rng.next() < (this.personality.caution ?? CAUTION[this.personality.role]));
+        this.lieLow.set(q.group!, this.rng.next() < (this.caution));
       }
       if (!this.lieLow.get(q.group!)) {
         this.gather(input);
@@ -1874,7 +1944,7 @@ export class BotBrain {
     if (!callers.length) return;
     // A human who calls gets an answer in any zone.
     const wish = callers.some((q) => q.isHuman) ? 1 : this.sim.world.zone.duelWish;
-    if (this.wantsDuel(DUEL_ANSWER[this.personality.role] * wish)) this.ritualWanted = 'duel';
+    if (this.wantsDuel(lean(DUEL_ANSWER, this.personality) * wish)) this.ritualWanted = 'duel';
   }
 
   /**
@@ -1888,7 +1958,7 @@ export class BotBrain {
     const revenge = p.quest?.kind === 'revenge';
     const foe = revenge ? sim.revengeFoe(p) : sim.duelFoe(p);
     if (!foe) return;
-    const inSight = !foe.ghost && sim.canSeePlayer(p, foe) && dist(p.pos, foe.pos) <= DUEL_SIGHT;
+    const inSight = !foe.ghost && sim.canSeePlayer(p, foe) && within(p.pos, foe.pos, DUEL_SIGHT);
     if (inSight || sim.foeCompasses(p).some((c) => c.foe === foe)) this.foeTrail = { pos: { ...foe.pos }, t: sim.time };
     if (inSight) {
       this.targetPlayer = foe.id;
@@ -2072,7 +2142,7 @@ export class BotBrain {
     }
     if (p.action) input.aim = mateInTheWay ? aim + 0.7 * this.strafe : aim;
     // A stone only stuns, and not someone stunned a moment ago: no point slinging it then.
-    const worth = p.item !== 'slingshot' || sim.canBeStunned(q);
+    const worth = p.item !== 'slingshot' || (sim.canBeStunned(q) && this.wantsStun(q));
     if (clear && worth && d < shot.maxRange * 0.7 && sim.time >= p.readyAt && !p.action && sim.time >= q.safeUntil && !mateInTheWay) {
       input.use = true;
       input.aim = aim;
@@ -2255,7 +2325,7 @@ export class BotBrain {
       const key = `${from.id}:${from.quest?.until ?? 0}`;
       if (!this.hideRolls.has(key)) {
         if (this.hideRolls.size > 50) this.hideRolls.clear();
-        this.hideRolls.set(key, this.rng.next() < (this.personality.caution ?? CAUTION[this.personality.role]));
+        this.hideRolls.set(key, this.rng.next() < (this.caution));
       }
       if (!this.hideRolls.get(key)) return false;
       this.hiding = { from: from.id, ...this.hidingSpot(from) };
@@ -2337,8 +2407,9 @@ export class BotBrain {
         seen.vel.z = q.vel.z;
         seen.t = now;
       } else this.sightings.set(q.id, { pos: { ...q.pos }, vel: { ...q.vel }, t: now });
+      if (!this.threat(q)) continue;
       const d = dist(p.pos, q.pos);
-      if (this.threat(q) && d < alertD) {
+      if (d < alertD) {
         alertD = d;
         alert = q;
       }
@@ -2438,12 +2509,27 @@ export class BotBrain {
   // ---- heists ----------------------------------------------------------------
 
   /** Whether it is playing in a running heist. */
-  /** The nearest mushroom it can see, if any. */
+  /** The nearest mushroom it can see and cares for, if any. */
   private seenMushroom(): Mushroom | undefined {
     const p = this.player;
     let best: Mushroom | undefined;
-    for (const m of this.sim.mushrooms) if (this.sim.canSeeMushroom(p, m) && (!best || dist(p.pos, m.pos) < dist(p.pos, best.pos))) best = m;
+    for (const m of this.sim.mushrooms) if (this.sim.canSeeMushroom(p, m) && this.wantsMushroom(m) && (!best || dist(p.pos, m.pos) < dist(p.pos, best.pos))) best = m;
     return best;
+  }
+
+  private wantsMushroom(m: Mushroom): boolean {
+    let wants = this.mushroomRolls.get(m.id);
+    if (wants === undefined) {
+      if (this.mushroomRolls.size > 50) this.mushroomRolls.clear();
+      this.mushroomRolls.set(m.id, (wants = this.rng.next() < lean(MUSHROOM_WISH, this.personality)));
+    }
+    return wants;
+  }
+
+  /** Whether it uses its slingshot on q in a fight. */
+  private wantsStun(q: Player): boolean {
+    if (this.stunRoll?.id !== q.id) this.stunRoll = { id: q.id, wants: this.rng.next() < lean(STUN_WISH, this.personality) };
+    return this.stunRoll.wants;
   }
 
   /** Runs to the mushroom it sees, sprinting while it can, and picks it. */
@@ -2492,12 +2578,11 @@ export class BotBrain {
       return;
     }
     if (this.mind?.gameId !== g.id) {
-      const role = this.personality.role;
       this.mind = {
         gameId: g.id,
-        thief: this.rng.next() < THIEF[role],
-        watchman: this.rng.next() < WATCHMAN[role],
-        stealthy: this.rng.next() < STEALTHY[role],
+        thief: this.rng.next() < lean(THIEF, this.personality),
+        watchman: this.rng.next() < lean(WATCHMAN, this.personality),
+        stealthy: this.rng.next() < lean(STEALTHY, this.personality),
         hideout: null,
         known: new Map(),
         look: null,
@@ -2508,7 +2593,7 @@ export class BotBrain {
     for (const q of sim.players) {
       if (q === p || q.ghost || !q.handling || q.handling.done) continue;
       if (q.handling.kind !== 'hide' && q.handling.kind !== 'add') continue;
-      if (dist(q.pos, p.pos) <= HIDING_SEEN && sim.inView(p, q.pos) && sim.canSeePlayer(p, q)) known.set(q.id, { ...q.pos });
+      if (within(q.pos, p.pos, HIDING_SEEN) && sim.inView(p, q.pos) && sim.canSeePlayer(p, q)) known.set(q.id, { ...q.pos });
     }
     for (const s of g.stashes) if (s.owner !== p.id && s.loot > 0 && sim.canSeeStash(p, s)) known.set(s.owner, { ...s.pos });
     // It stands where a stash should be, and there is nothing (left).
@@ -2690,23 +2775,23 @@ export class BotBrain {
     const dir = norm(to);
     let steer = dir;
     // Steer around tree trunks (and the marker) a few meters ahead.
-    const obstacles = [
-      ...this.sim.world.obstaclesNear(p.pos, 4).map((o) => ({ pos: o.pos, r: o.radius })),
-      ...[...this.sim.ranges, ...this.sim.fields, ...this.sim.heists].filter((h) => dist(h.arena.center, p.pos) < 6).map((h) => ({ pos: h.arena.center, r: 0.6 })),
-      ...this.sim.totems.filter((t) => dist(t.pos, p.pos) < 6 && !(this.goal?.kind === 'totem' && this.goal.totem === t)).map((t) => ({ pos: t.pos, r: 0.55 })),
-      ...this.sim.shacks.filter((s) => dist(s.pos, p.pos) < 6 && s !== this.armTarget?.shack).map((s) => ({ pos: s.pos, r: shackRadius(s.kind) })),
-    ];
-    for (const o of obstacles) {
-      const rel = sub(o.pos, p.pos);
+    const reach = Math.min(3.5, len(to));
+    const avoid = (pos: Vec2, r: number) => {
+      const rel = sub(pos, p.pos);
       const along = rel.x * dir.x + rel.z * dir.z;
-      if (along < 0 || along > Math.min(3.5, len(to))) continue;
+      if (along < 0 || along > reach) return;
       const lateral = sub(rel, scale(dir, along));
       const perp = len(lateral);
-      const clearance = o.r + PLAYER_RADIUS + 0.4;
-      if (perp >= clearance) continue;
+      const clearance = r + PLAYER_RADIUS + 0.4;
+      if (perp >= clearance) return;
       const away = perp > 1e-3 ? scale(lateral, -1 / perp) : v(-dir.z, dir.x);
       steer = add(steer, scale(away, ((clearance - perp) / clearance) * 2));
-    }
+    };
+    const { world, ranges, fields, heists, totems, shacks } = this.sim;
+    for (const o of world.obstaclesNear(p.pos, 4)) avoid(o.pos, o.radius);
+    for (const spots of [ranges, fields, heists]) for (const h of spots) if (dist(h.arena.center, p.pos) < 6) avoid(h.arena.center, 0.6);
+    for (const t of totems) if (within(t.pos, p.pos, 6) && !(this.goal?.kind === 'totem' && this.goal.totem === t)) avoid(t.pos, 0.55);
+    for (const s of shacks) if (within(s.pos, p.pos, 6) && s !== this.armTarget?.shack) avoid(s.pos, shackRadius(s.kind));
     input.move = norm(steer);
     // Keep a sprint going a moment, so speed does not flicker between walking and running.
     if (sprint) this.sprintUntil = this.sim.time + 0.35;
@@ -2803,7 +2888,7 @@ export class AIDirector {
     };
     brain.playsAt = (q, f) => {
       const g = this.byPlayer.get(q.id)?.goal;
-      return g ? g.kind === 'ball' && g.field === f : dist(q.pos, f.arena.center) <= f.arena.radius + 4;
+      return g ? g.kind === 'ball' && g.field === f : within(q.pos, f.arena.center, f.arena.radius + 4);
     };
     this.brains.push(brain);
     this.byPlayer.set(player.id, brain);
@@ -2900,7 +2985,7 @@ export class AIDirector {
           const key = `${b.player.id}:${id}`;
           if (!this.gangRolls.has(key)) {
             if (this.gangRolls.size > 500) this.gangRolls.clear();
-            this.gangRolls.set(key, this.rng.next() < GANG_WISH[b.personality.role]);
+            this.gangRolls.set(key, this.rng.next() < lean(GANG_WISH, b.personality));
           }
           if (!this.gangRolls.get(key)) continue;
           g.members.add(b.player.id);

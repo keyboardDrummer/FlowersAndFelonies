@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AIDirector } from '../src/sim/ai';
+import { AIDirector, botType } from '../src/sim/ai';
 import { Rng } from '../src/sim/math';
 import { PUBLIC_PLAYERS, balanceBots, populate, worldOptionsFor } from '../src/sim/roster';
 import { PlayerInput, Sim, SimCounters, emptyInput } from '../src/sim/sim';
@@ -156,7 +156,7 @@ describe('public games', () => {
     const ai2 = carryOn(mirror, me, w.meta as SessionMeta, w.counters as SimCounters, w.bots as never);
     expect(ai2.brains.length).toBe(PUBLIC_PLAYERS - 2);
     // The same personalities (rounded on the way).
-    expect(ai2.brains.map((b) => b.personality.role)).toEqual(ai.brains.map((b) => b.personality.role));
+    expect(ai2.brains.map((b) => botType(b.personality))).toEqual(ai.brains.map((b) => botType(b.personality)));
     ai2.brains.forEach((b, i) => expect(b.personality.reflex ?? 0.7).toBeCloseTo(ai.brains[i].personality.reflex ?? 0.7, 1));
     const lastSeq = mirror.events.at(-1)!.seq;
     const before = new Set(mirror.players.map((p) => p.id));

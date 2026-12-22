@@ -43,9 +43,35 @@ export const add = (a: Vec2, b: Vec2): Vec2 => ({ x: a.x + b.x, z: a.z + b.z });
 /** a - b; for positions this is the shortest way around the wrap-around map. */
 export const sub = (a: Vec2, b: Vec2): Vec2 => ({ x: wrapDelta(a.x - b.x), z: wrapDelta(a.z - b.z) });
 export const scale = (a: Vec2, s: number): Vec2 => ({ x: a.x * s, z: a.z * s });
-export const len = (a: Vec2): number => Math.hypot(a.x, a.z);
+/**
+ * The length of (x, z). Computed just like Math.hypot does it, so it gives exactly the same numbers, but without
+ * the slow call: this runs millions of times a minute. (Seeded games only stay the same if every last digit does.)
+ */
+export function hypot(x: number, z: number): number {
+  x = Math.abs(x);
+  z = Math.abs(z);
+  const max = x > z ? x : z;
+  if (max === 0) return 0;
+  const a = x / max;
+  const b = z / max;
+  return Math.sqrt(a * a + b * b) * max;
+}
+export const len = (a: Vec2): number => hypot(a.x, a.z);
 /** Distance between positions, the short way around the wrap-around map. */
-export const dist = (a: Vec2, b: Vec2): number => Math.hypot(wrapDelta(a.x - b.x), wrapDelta(a.z - b.z));
+export const dist = (a: Vec2, b: Vec2): number => hypot(wrapDelta(a.x - b.x), wrapDelta(a.z - b.z));
+/** Whether two positions are at most r apart: the same as dist(a, b) <= r, but quick for what is far away. */
+export function within(a: Vec2, b: Vec2, r: number): boolean {
+  const dx = wrapDelta(a.x - b.x);
+  if (dx > r || dx < -r) return false;
+  const dz = wrapDelta(a.z - b.z);
+  if (dz > r || dz < -r) return false;
+  return hypot(dx, dz) <= r;
+}
+/** The position a part k (0..1) of the way from a to b, the short way around the map. */
+export const along = (a: Vec2, b: Vec2, k: number): Vec2 => ({
+  x: wrapCoord(a.x + wrapDelta(b.x - a.x) * k),
+  z: wrapCoord(a.z + wrapDelta(b.z - a.z) * k),
+});
 export const dot = (a: Vec2, b: Vec2) => a.x * b.x + a.z * b.z;
 export const norm = (a: Vec2): Vec2 => {
   const l = len(a);

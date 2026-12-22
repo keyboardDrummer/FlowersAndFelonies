@@ -221,7 +221,7 @@ its killer, with a first 8 s glimpse of where they are. After that, Q (Sixth sen
 killer for 8 s. Killing the killer pays 250 coins; nobody else counts. The killer gets no revenge for that
 kill (a later kill is a fresh one). The chance is gone when the ghost comes back at a revival totem, or when the
 killer leaves; losing a duel gives none, since both agreed to it. Avengers wear the red headband, like duelists.
-Bots take revenge too: a ghost bot rolls once per death whether it wants it (fighters most), then heads for a judge
+Bots take revenge too: a ghost bot rolls once per death whether it wants it (the aggressive most), then heads for a judge
 totem it knows or senses the way to one, and on the revenge only goes after its killer, sensing them when the trail
 goes cold. The numbers live in the "revenge" block at the top of `src/sim/sim.ts`.
 
@@ -237,12 +237,12 @@ Survivors carry a little orange flame, and at the start and every 45 s they ligh
 over them and a compass and map ring for everyone else, so they can be hunted. A survival totem is a quest totem
 for the finding spell (T, then 5).
 
-Bots join a gathering they notice (guardians most), and on a survival they stick together: a human member leads
+Bots join a gathering they notice (team players most), and on a survival they stick together: a human member leads
 if there is one, otherwise one bot; the others follow and fight off anyone within 12 m, holding back attacks
 when a groupmate is in the line of fire and getting out of their groupmates' way. A cautious leader moves 45 m
 away after every light-up and lies low in a bush; a bold one gathers flowers. Bots outside the group put
 survivors first, and form **gangs** (`AIDirector.gangs`): bots within 100 m of where the survivors were last
-seen roll once to join (fighters most) until the gang outnumbers the group by one. What one member sees, the
+seen roll once to join (pack hunters most) until the gang outnumbers the group by one. What one member sees, the
 gang knows. The gang waits at a rally point 28 m from the survivors and attacks when it outnumbers them there
 (or after 90 s, if it at least matches them), and regroups when it is outnumbered. The numbers live in the
 "survival" block at the top of `src/sim/sim.ts` and at the top of `src/sim/ai.ts`.
@@ -316,7 +316,7 @@ The orbs circling a revival totem show its charges.
 | Dropped weapons | When someone dies, the weapon they carry has a 50% chance (`WEAPON_SURVIVAL`) to drop where they fell; otherwise it breaks. Anyone alive picks it up with E, and what they carried is left in its place. It is gone after 60 s. Something lent (a duel's sword) and the slingshot never drop. Bots with only the slingshot pick up a usable weapon within 30 m, unless they are off to a crow hunt |
 | Prices (`src/sim/weapons.ts`) | Sword 10, bow 20, spear 50, great axe 70, longbow 45, crossbow 60, shield 50 coins |
 | The shield | F raises it, holding F keeps it up. While it is up it stops blades and arrows from the front (half-angle 1.3 rad), and you move at 45% speed. Raising it into someone, or walking into them with it up (0.6 m edge to edge), knocks their weapon away: they have only the slingshot until they buy one, pick one up or die. A shield cannot take a slingshot. A shield cannot kill. Disarming a duelist ends the duel with no winner. An angel who disarms a devil is paid as for a kill (+60). A disarmed devil stops being a devil: their quest ends at once (other quests go on) |
-| Bots arm too | Once per life a bot with no quest, three times the price in coins and a shack that sells it within 60 m may buy a weapon its role likes (fighters: spear, axe, longbow, crossbow; guardians: mostly the shield; builders: shield or crossbow). A disarmed bot walks to the nearest shack and buys what it can pay for. Shield bots raise it within 4 m of their target and walk into them |
+| Bots arm too | Once per life a bot with no quest, three times the price in coins and a shack that sells it within 60 m may buy a weapon its personality likes (lone wolves: spear, axe, crossbow; the others: longbow or shield). A disarmed bot walks to the nearest shack and buys what it can pay for. Shield bots raise it within 4 m of their target and walk into them |
 | Bots build and wreck | A bot with no quest and 600 coins builds a shack where it happens to be, when there are few of that kind for the crowd (one smithy and one bowyer per 14 players, a cobbler per 40) and none within 60 m. A devil bot goes for a shack within 60 m unless a victim is within 10 m |
 
 ### Boots
@@ -381,24 +381,27 @@ they act only through the same input a keyboard produces.
 
 Everyone plays for themselves, and a bot never waits around: it always heads for the closest way to earn
 coins, which is flowers it saw or saw someone pick, a flock of crows to hunt, or a devil or
-angel totem. Each bot has a role
-that makes its favourite count as closer (`ROLE_PREFERENCE` in `src/sim/ai.ts`). A **fighter** walks a bit further
-for a devil totem, a **guardian** for an angel totem, and a **builder** for flowers, but none of them walks across
+angel totem. Each bot has a personality on
+two axes from 0 to 1, `aggression` and `teamwork`, that makes its favourites count as closer (`PREFERENCE` in
+`src/sim/ai.ts`) and sets how keen it is on everything else (the `Lean` tables there: values at the ends of an axis,
+blended for bots in between). Bots sit near the four corners: a **lone wolf** (aggressive soloist) walks a bit further
+for a devil totem, a **pack hunter** (aggressive team player) for an angel totem, a **hermit** (peaceful soloist) for
+flowers, and a **socialite** (peaceful team player) for keep-up, but none of them walks across
 the map for it when something else is much nearer. A bot among flowers stays there for a minute or two, until it has had its fill. One without a clue may go and look for them.
 
-Bram (guardian) is a steady all-rounder, Ilse (fighter) is a fast runner, Joost (guardian) relies on Sixth sense
-and has quick reflexes, Noor (builder) has sharp eyes and slow legs, Fenna (builder) is a careful searcher,
-and Tijs (fighter) is a careless sprinter who tramples flowers. With a sword they close in and swing, with a bow
+Bram (pack hunter) is a steady all-rounder, Ilse (lone wolf) is a fast runner, Joost (socialite) relies on Sixth sense
+and has quick reflexes, Noor (hermit) has sharp eyes and slow legs, Fenna (socialite) is a careful searcher,
+and Tijs (lone wolf) is a careless sprinter who tramples flowers. With a sword they close in and swing, with a bow
 they keep their distance and lead their shots, on an angel's quest they go after devils; with nobody to fight they
 gather flowers meanwhile. Without a quest they fight nobody, and may hide from a devil or an avenger out for them. As
-ghosts they head for a revival totem they know, sensing the way when they know none nearby, or come back for revenge (see Revenge). A fighter casts the finding spell for a devil totem, a guardian for an angel totem once there are devils, and a builder now and then for any.
+ghosts they head for a revival totem they know, sensing the way when they know none nearby, or come back for revenge (see Revenge). A lone wolf casts the finding spell for a devil totem, a pack hunter for an angel totem once there are devils, and the peaceful types now and then for any.
 
 The number of AI players is chosen on the start screen, up to 100. Bots prefer quiet
 places: every other player at or headed for a crow hunt makes it count as further away (for a team player, company there makes it count as closer, up to three others). Blooms are the exception, as
 picked flowers are replaced at once.
 
 At a crow hunt, a bot with only its slingshot (never one with a weapon) picks a crow it can see that no other bot aims at, and walks (never sprints, unless it is
-careless) to a spot 8 to 13 m away with no tree trunk in the way. It waits for the crows to sit in a tree (only once in ten landings does it try one in flight, with a wild aim), lowers its slingshot if the flock goes up mid-draw, goes to the flock it hears (within 45 m) and waits crouched while it circles in the sky, and holds its shot while someone stands in the line of fire. Team players (for now the guardians) shoot in volleys: the first one ready calls one a second ahead, and all of them let go together. Its aim is a little off on each shot, more so at a
+careless) to a spot 8 to 13 m away with no tree trunk in the way. It waits for the crows to sit in a tree (only once in ten landings does it try one in flight, with a wild aim), lowers its slingshot if the flock goes up mid-draw, goes to the flock it hears (within 45 m) and waits crouched while it circles in the sky, and holds its shot while someone stands in the line of fire. Team players (teamwork 0.5 or more: pack hunters and socialites) shoot in volleys: the first one ready calls one a second ahead, and all of them let go together. Its aim is a little off on each shot, more so at a
 bird in flight, and it takes up to 0.8 s extra to line up the next one, so humans have a fair chance.
 
 ## Code layout

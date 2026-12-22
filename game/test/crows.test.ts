@@ -317,14 +317,14 @@ describe('crow hunt AI', () => {
   });
 
   it('team players shoot in volleys: several crows come down in one scatter', () => {
-    // Four guardians (team players, for now) at one flock, with nothing else to do.
+    // Four team players (socialites) at one flock, with nothing else to do.
     const sim = new Sim(world, 3, { blooms: 1, shootSpots: 1, ballFields: 0, heistSpots: 0, mushrooms: 0, totems: { devil: 0, angel: 0, revive: 0 } });
     const ai = new AIDirector(sim, 3);
     sim.step(DT);
     const r = sim.ranges[0];
     for (let i = 0; i < 4; i++) {
       const p = sim.addPlayer({ name: `G${i}`, color: 0, skills: build, pos: sim.world.findLand(new Rng(i), r.arena.center, 3, 15) });
-      const brain = ai.add(p, { role: 'guardian' }) as unknown as { goal: unknown; goalTimer: number };
+      const brain = ai.add(p, { aggression: 0, teamwork: 1 }) as unknown as { goal: unknown; goalTimer: number };
       // Set on hunting this flock (choosing it is not what this is about).
       brain.goal = { kind: 'shoot', spot: r, gameId: null };
       brain.goalTimer = 1e9;

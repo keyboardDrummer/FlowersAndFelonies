@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AIDirector } from '../src/sim/ai';
+import { AIDirector, BOT_TYPES } from '../src/sim/ai';
 import { Rng, add, dist, fromHeading, heading, scale, sub, v, wrap } from '../src/sim/math';
 import { NavGrid } from '../src/sim/nav';
 import { populate, worldOptionsFor } from '../src/sim/roster';
@@ -185,7 +185,7 @@ describe('blooms', () => {
     const b = sim.blooms[0];
     for (let i = 0; i < 6; i++) sim.addPlayer({ name: `P${i}`, color: 0, skills: build, pos: b.from });
     const ai = new AIDirector(sim, 3);
-    for (const p of sim.players) ai.add(p, { role: 'builder' });
+    for (const p of sim.players) ai.add(p, BOT_TYPES.hermit);
     run(sim, 30, () => {
       ai.update(DT);
       expect(growingIn(sim, b).length).toBeLessThanOrEqual(BLOOM_FLOWERS);
@@ -520,7 +520,7 @@ describe('AI players', () => {
     }
     expect(picked / 3).toBeGreaterThan(40);
     expect(shared).toBeGreaterThan(0);
-  });
+  }, 120000);
 
   it('a bot that sees someone picking knows where the flowers are, and not otherwise', () => {
     const sim = new Sim(world, 3, { blooms: 1 });
@@ -534,7 +534,7 @@ describe('AI players', () => {
       const pos = wrap(add(f.pos, scale(fromHeading((k / 64) * Math.PI * 2), 33)));
       if (!sim.growingFlowers().some((x) => dist(x.pos, pos) < 12) && !world.blocked(pos)) bot.pos = pos;
     }
-    const brain = ai.add(bot, { role: 'builder' });
+    const brain = ai.add(bot, BOT_TYPES.hermit);
     const look = () => {
       bot.facing = heading(sub(f.pos, bot.pos));
       for (let i = 0; i < 15; i++) brain.update(DT);

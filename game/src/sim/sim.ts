@@ -22,6 +22,7 @@ import {
   angleDiff,
   Vec2,
   add,
+  along,
   clampLen,
   dist,
   dot,
@@ -30,8 +31,10 @@ import {
   len,
   norm,
   scale,
+  setWrapPeriod,
   sub,
   v,
+  within,
   wrap,
   wrapDelta,
 } from './math';
@@ -75,7 +78,7 @@ import {
   Sack,
   Stash,
 } from './heist';
-import { Arena, World, insideArena } from './world';
+import { Arena, Obstacle, World, insideArena } from './world';
 import { Zone, zonePay } from './zones';
 import { COINS_PER_MUSHROOM, MUSHROOM_COUNT, MUSHROOM_DELAY, MUSHROOM_GONE_SECONDS, MUSHROOM_SECONDS, Mushroom, mushroomSightRange, mushroomSite } from './mushrooms';
 import { Outfit, Slot, Wardrobe, cosmetic, price, sanitizeWardrobe, withArticle } from './cosmetics';
@@ -733,7 +736,7 @@ export interface Bloom {
 /** The middle of a bloom at a given time. */
 export function bloomPos(b: Bloom, t: number): Vec2 {
   const k = Math.min(1, Math.max(0, (t - b.leftAt) / Math.max(1e-6, b.arrivesAt - b.leftAt)));
-  return wrap(add(b.from, scale(sub(b.to, b.from), k)));
+  return along(b.from, b.to, k);
 }
 
 /** Perched in a tree, flying (landing, or leaving), up in the sky after a scatter (out of reach), hit, or gone. */
@@ -1098,6 +1101,8 @@ export class Sim {
     seed = 1,
     opts: { blooms?: number; mushrooms?: number; shootSpots?: number; ballFields?: number; heistSpots?: number; totems?: Partial<Record<TotemKind, number>>; storms?: number } = {},
   ) {
+    // Another world, of another size, may have been made since this one.
+    setWrapPeriod(world.size);
     this.rng = new Rng(seed);
     const zone = world.zone;
     this.pay = payIn(zone);
@@ -1302,13 +1307,13 @@ export class Sim {
   /** The bloom a player is in, if any. */
   bloomOf(p: Player): Bloom | undefined {
     if (p.ghost) return undefined;
-    return this.blooms.find((b) => dist(p.pos, bloomPos(b, this.time)) <= BLOOM_RADIUS);
+    return this.blooms.find((b) => within(p.pos, bloomPos(b, this.time), BLOOM_RADIUS));
   }
 
   /** The hunt spot with a flock whose area a player is in, if any. */
   rangeOf(p: Player): ShootSpot | undefined {
     if (p.ghost) return undefined;
-    return this.ranges.find((r) => r.game && dist(p.pos, r.arena.center) <= r.arena.radius + 4);
+    return this.ranges.find((r) => r.game && within(p.pos, r.arena.center, r.arena.radius + 4));
   }
 
   /**
@@ -1413,7 +1418,7 @@ export class Sim {
       bestD = gap;
     }
     if (!best || this.usableTotem(p) || this.servable(p)) return undefined;
-    if (this.growingFlowers().some((f) => dist(p.pos, f.pos) <= PICK_RANGE && this.canSee(p, f))) return undefined;
+    if (this.growingFlowers().some((f) => within(p.pos, f.pos, PICK_RANGE) && this.canSee(p, f))) return undefined;
     // In a heist E handles loot first. Only hiding yields, since that can be done anywhere: else nobody with loot could pick up a weapon.
     if (p.handling || this.heistClaimable(p) || (this.heistAction(p)?.kind ?? 'hide') !== 'hide') return undefined;
     return best;
@@ -1505,7 +1510,7 @@ export class Sim {
 
   /** A survival totem whose gathering countdown runs, near enough to join, if any. */
   gatheringNear(p: Player): Totem | undefined {
-    return this.totems.find((t) => t.gatherUntil !== undefined && dist(p.pos, t.pos) <= SURVIVAL_RANGE);
+    return this.totems.find((t) => t.gatherUntil !== undefined && within(p.pos, t.pos, SURVIVAL_RANGE));
   }
 
   /** The living members of a survival group. */
@@ -1554,7 +1559,7 @@ export class Sim {
     if (ghostOnly(t.kind) && !p.ghost) return false;
     // A survival being gathered draws the eye: it is seen from much further.
     const range = totemSightRange(p.skills) * (t.gatherUntil !== undefined ? 3 : 1);
-    return t.readyAt <= this.time && dist(p.pos, t.pos) <= range;
+    return t.readyAt <= this.time && within(p.pos, t.pos, range);
   }
 
   /** The totem a player's finding spell points to, if any. */
@@ -1571,7 +1576,7 @@ export class Sim {
   /** The mushroom a player can pick right now, if any: one they see, within reach. */
   pickableMushroom(p: Player): Mushroom | undefined {
     if (p.ghost || p.ride) return undefined;
-    return this.mushrooms.find((m) => m.state === 'growing' && dist(p.pos, m.pos) <= PICK_RANGE);
+    return this.mushrooms.find((m) => m.state === 'growing' && within(p.pos, m.pos, PICK_RANGE));
   }
 
   /** What a player can perceive: the same rule for humans (rendering) and AI (decisions). */
@@ -1579,7 +1584,7 @@ export class Sim {
     if (f.state !== 'growing' || p.ghost) return false;
     if (p.sense && p.sense.flowerId === f.id && p.sense.until > this.time) return true;
     const range = f.hidden ? hiddenSightRange(p.skills) : sightRange(p.skills);
-    return dist(p.pos, f.pos) <= range;
+    return within(p.pos, f.pos, range);
   }
 
   /**
@@ -1600,9 +1605,9 @@ export class Sim {
    */
   inGaze(viewer: Player, q: Player): boolean {
     if (q.hideWidth === null) return false;
+    if (!within(q.pos, viewer.pos, SPOT_RANGE)) return false;
     const rel = sub(q.pos, viewer.pos);
     const d = len(rel);
-    if (d > SPOT_RANGE) return false;
     const f = fromHeading(viewer.facing);
     if (rel.x * f.x + rel.z * f.z < VIEW_COS * d) return false;
     return Math.abs(rel.x * f.z - rel.z * f.x) <= q.hideWidth * sightFactor(viewer.skills);
@@ -1621,7 +1626,7 @@ export class Sim {
   /** Keeps track of who is looking at whom among the hidden. */
   private updateGaze() {
     for (const v of this.players) {
-      for (const key of Object.keys(v.watching)) {
+      for (const key in v.watching) {
         const id = Number(key);
         const q = this.player(id);
         if (q && this.inGaze(v, q)) continue;
@@ -1629,7 +1634,7 @@ export class Sim {
         if (q && q.hideWidth !== null && this.time - v.watching[id] >= SPOT_SECONDS) v.spotted[id] = this.time + SPOT_GRACE;
         delete v.watching[id];
       }
-      for (const key of Object.keys(v.spotted)) {
+      for (const key in v.spotted) {
         const id = Number(key);
         const q = this.player(id);
         if (!q || q.hideWidth === null || this.time >= v.spotted[id]) delete v.spotted[id];
@@ -1652,8 +1657,8 @@ export class Sim {
 
   /** The cover at a spot: inside a bush, or close to a tree trunk. */
   coverAt(pos: Vec2): Cover | null {
-    if (this.world.bushesNear(pos, 3).some((b) => dist(b.pos, pos) <= b.radius)) return 'bush';
-    if (this.world.treesNear(pos, 5).some((t) => dist(t.pos, pos) <= t.trunkRadius + TREE_COVER)) return 'tree';
+    if (this.world.bushesNear(pos, 3).some((b) => within(b.pos, pos, b.radius))) return 'bush';
+    if (this.world.treesNear(pos, 5).some((t) => within(t.pos, pos, t.trunkRadius + TREE_COVER))) return 'tree';
     return null;
   }
 
@@ -1991,7 +1996,7 @@ export class Sim {
     }
     const cur = this.seekTarget(p);
     if (cur && cur.readyAt <= this.time) {
-      if (dist(p.pos, cur.pos) <= SEEK_ARRIVE) p.seek = null;
+      if (within(p.pos, cur.pos, SEEK_ARRIVE)) p.seek = null;
       return;
     }
     let best: Totem | null = null;
@@ -2285,7 +2290,7 @@ export class Sim {
       if (p.ghost || !this.isRushing(p) || len(p.vel) < WALK_SPEED + 0.3) continue;
       for (const f of this.flowers) {
         if (f.state !== 'growing' || f.hidden) continue;
-        if (dist(p.pos, f.pos) > TRAMPLE_RADIUS) continue;
+        if (!within(p.pos, f.pos, TRAMPLE_RADIUS)) continue;
         f.state = 'trampled';
         f.by = p.id;
         f.endedAt = this.time;
@@ -2296,7 +2301,7 @@ export class Sim {
   }
 
   private resolveCollisions() {
-    const markers = [...this.fields, ...this.heists].map((h) => ({ pos: h.arena.center, radius: 0.6 }));
+    const markers: Obstacle[] = [...this.fields, ...this.heists].map((h) => ({ pos: h.arena.center, radius: 0.6 }));
     const totems = this.totems.filter((t) => t.readyAt <= this.time);
     const solidFor = (all: boolean) => totems.filter((t) => all || !ghostOnly(t.kind)).map((t) => ({ pos: t.pos, radius: 0.55 }));
     // Revival and judge totems are not there for the living: they walk through them, as they cannot see them.
@@ -2304,14 +2309,21 @@ export class Sim {
     const forLiving = solidFor(false);
     // A shack is solid for the living; ghosts float through it.
     const shacks = this.shacks.map((s) => ({ pos: s.pos, radius: shackRadius(s.kind) }));
-    for (const p of this.players) {
-      for (const o of [...this.world.obstaclesNear(p.pos, PLAYER_RADIUS), ...markers, ...(p.ghost ? forGhosts : forLiving), ...(p.ghost ? [] : shacks)]) {
+    const pushOut = (p: Player, solids: Obstacle[]) => {
+      for (const o of solids) {
         const min = o.radius + PLAYER_RADIUS;
+        if (!within(p.pos, o.pos, min)) continue;
         const d = dist(p.pos, o.pos);
         if (d >= min || d < 1e-6) continue;
         const out = add(o.pos, scale(sub(p.pos, o.pos), min / d));
         if (!this.world.blocked(out)) p.pos = out;
       }
+    };
+    for (const p of this.players) {
+      pushOut(p, this.world.obstaclesNear(p.pos, PLAYER_RADIUS));
+      pushOut(p, markers);
+      pushOut(p, p.ghost ? forGhosts : forLiving);
+      if (!p.ghost) pushOut(p, shacks);
     }
     // Ghosts pass through the living.
     const solid = this.players.filter((p) => !p.ghost);
@@ -2319,9 +2331,9 @@ export class Sim {
       for (let j = i + 1; j < solid.length; j++) {
         const a = solid[i];
         const b = solid[j];
-        const d = dist(a.pos, b.pos);
-        if (this.shareBike(a, b)) continue;
         const min = PLAYER_RADIUS * 2;
+        if (!within(a.pos, b.pos, min) || this.shareBike(a, b)) continue;
+        const d = dist(a.pos, b.pos);
         if (d >= min) continue;
         const n = d > 1e-6 ? scale(sub(b.pos, a.pos), 1 / d) : v(1, 0);
         const push = (min - d) / 2;
@@ -2938,7 +2950,7 @@ export class Sim {
   private stepGatherings() {
     for (const t of this.totems) {
       if (t.gatherUntil === undefined || this.time < t.gatherUntil) continue;
-      const members = this.players.filter((q) => !q.ghost && !q.quest && dist(q.pos, t.pos) <= SURVIVAL_RANGE);
+      const members = this.players.filter((q) => !q.ghost && !q.quest && within(q.pos, t.pos, SURVIVAL_RANGE));
       t.gatherUntil = undefined;
       t.gatherBy = undefined;
       if (!members.length) {
@@ -3019,7 +3031,7 @@ export class Sim {
   devilNear(p: Player): Player | undefined {
     if (p.ghost || p.quest?.kind === 'devil') return undefined;
     const q = this.nearestDevil(p);
-    return q && dist(p.pos, q.pos) <= DEVIL_WARN_RANGE ? q : undefined;
+    return q && within(p.pos, q.pos, DEVIL_WARN_RANGE) ? q : undefined;
   }
 
   /** The nearest living devil to p, other than p. */
@@ -3192,7 +3204,7 @@ export class Sim {
 
   /** Whether a player is in, or close to, the area of a running crow hunt. */
   private nearShoot(p: Player): boolean {
-    return this.ranges.some((r) => r.game && dist(p.pos, r.arena.center) <= r.arena.radius + SLING_LEASH);
+    return this.ranges.some((r) => r.game && within(p.pos, r.arena.center, r.arena.radius + SLING_LEASH));
   }
 
   /** A duelist with only the slingshot: the lent sword in hand, but the slingshot back while at a crow hunt. */
@@ -3259,7 +3271,7 @@ export class Sim {
   /** The keep-up field a player is on (with some margin), if any. */
   fieldOf(p: Player): BallField | undefined {
     if (p.ghost) return undefined;
-    return this.fields.find((f) => dist(p.pos, f.arena.center) <= f.arena.radius + 4);
+    return this.fields.find((f) => within(p.pos, f.arena.center, f.arena.radius + 4));
   }
 
   /** A jump: up from the ground, back down under gravity. Only from standing on the ground. */
@@ -3492,7 +3504,7 @@ export class Sim {
       const f = flowers[i];
       if (f.state === 'growing') {
         const b = this.blooms.find((x) => x.id === f.bloomId);
-        if (b && dist(f.pos, bloomPos(b, time)) <= BLOOM_RADIUS) {
+        if (b && within(f.pos, bloomPos(b, time), BLOOM_RADIUS)) {
           growing.set(b.id, (growing.get(b.id) ?? 0) + 1);
           continue;
         }
@@ -3528,7 +3540,7 @@ export class Sim {
 
   /** Under which storm a spot is, if any. */
   stormOver(pos: Vec2): Storm | undefined {
-    return this.storms.find((s) => dist(pos, stormPos(s, this.time)) <= STORM_RADIUS);
+    return this.storms.find((s) => within(pos, stormPos(s, this.time), STORM_RADIUS));
   }
 
   /** The bolt about to land closest to a spot, if one lands within this distance of it. */
@@ -3541,7 +3553,7 @@ export class Sim {
   /** The lightning rod that guards a building (a rod guards itself), if any: the nearest. */
   rodFor(x: Shack): Shack | undefined {
     let best: Shack | undefined;
-    for (const r of this.shacks) if (r.kind === 'rod' && dist(r.pos, x.pos) <= ROD_REACH && (!best || dist(r.pos, x.pos) < dist(best.pos, x.pos))) best = r;
+    for (const r of this.shacks) if (r.kind === 'rod' && within(r.pos, x.pos, ROD_REACH) && (!best || dist(r.pos, x.pos) < dist(best.pos, x.pos))) best = r;
     return best;
   }
 
@@ -3581,12 +3593,12 @@ export class Sim {
         const c = stormPos(s, this.time);
         // Mostly at someone or a shack under the cloud: the bolt lands where they will be if they keep going, so they
         // have to turn or stop to get away (which on the wet ground only sprint boots do quickly).
-        const people = this.players.filter((p) => !p.ghost && dist(p.pos, c) <= STORM_RADIUS).map((p) => wrap(add(p.pos, scale(p.vel, STRIKE_WARNING * STRIKE_LEAD))));
-        const marks = [...people, ...this.shacks.map((x) => x.pos).filter((x) => dist(x, c) <= STORM_RADIUS)];
+        const people = this.players.filter((p) => !p.ghost && within(p.pos, c, STORM_RADIUS)).map((p) => wrap(add(p.pos, scale(p.vel, STRIKE_WARNING * STRIKE_LEAD))));
+        const marks = [...people, ...this.shacks.map((x) => x.pos).filter((x) => within(x, c, STORM_RADIUS))];
         let pos =
           marks.length && rng.next() < STRIKE_AIMED ? { ...marks[rng.int(0, marks.length)] } : wrap(add(c, scale(fromHeading(rng.range(0, Math.PI * 2)), STORM_RADIUS * Math.sqrt(rng.next()))));
         // A bolt that would hit a guarded building goes to its lightning rod instead: woe to whoever stands by the rod.
-        const guarded = this.shacks.find((x) => dist(x.pos, pos) <= STRIKE_RADIUS + shackRadius(x.kind) && this.rodFor(x));
+        const guarded = this.shacks.find((x) => within(x.pos, pos, STRIKE_RADIUS + shackRadius(x.kind)) && this.rodFor(x));
         if (guarded) pos = { ...this.rodFor(guarded)!.pos };
         s.strike = { pos, at: this.time + STRIKE_WARNING };
       }
@@ -3596,8 +3608,8 @@ export class Sim {
   /** A bolt lands: it kills the living close by (also the just revived) and burns down the shacks it hits. */
   private lightning(pos: Vec2) {
     this.log('lightning', 'Lightning struck', 'info', [], pos);
-    for (const p of [...this.players]) if (!p.ghost && dist(p.pos, pos) <= STRIKE_RADIUS) this.kill(p, undefined, 'lightning');
-    for (const x of [...this.shacks]) if (dist(x.pos, pos) <= STRIKE_RADIUS + shackRadius(x.kind)) this.hitShack(x, undefined);
+    for (const p of [...this.players]) if (!p.ghost && within(p.pos, pos, STRIKE_RADIUS)) this.kill(p, undefined, 'lightning');
+    for (const x of [...this.shacks]) if (within(x.pos, pos, STRIKE_RADIUS + shackRadius(x.kind))) this.hitShack(x, undefined);
     if (!this.world.blocked(pos)) this.glass.push({ id: this.nextGlassId++, pos: { ...pos }, until: this.time + GLASS_SECONDS });
   }
 
@@ -3610,7 +3622,7 @@ export class Sim {
         glass.splice(i, 1);
         continue;
       }
-      const p = this.players.find((q) => !q.ghost && !q.ride && dist(q.pos, g.pos) <= GLASS_REACH);
+      const p = this.players.find((q) => !q.ghost && !q.ride && within(q.pos, g.pos, GLASS_REACH));
       if (!p) continue;
       glass.splice(i, 1);
       this.award(p, this.pay.glass);
@@ -4087,13 +4099,13 @@ export class Sim {
   /** The running heist a player is taking part in (is in the area of), if any. */
   heistOf(p: Player): HeistSpot | undefined {
     if (p.ghost) return undefined;
-    return this.heists.find((h) => h.game && dist(p.pos, h.arena.center) <= h.arena.radius + HEIST_LEASH);
+    return this.heists.find((h) => h.game && within(p.pos, h.arena.center, h.arena.radius + HEIST_LEASH));
   }
 
   /** The free heist spot whose chest the player stands at, if any. */
   heistClaimable(p: Player): HeistSpot | undefined {
     if (p.ghost || p.ride) return undefined;
-    return this.heists.find((h) => !h.game && this.time >= h.freeAt && dist(p.pos, h.arena.center) <= CLAIM_RANGE);
+    return this.heists.find((h) => !h.game && this.time >= h.freeAt && within(p.pos, h.arena.center, CLAIM_RANGE));
   }
 
   nearestHeist(pos: Vec2, filter: (h: HeistSpot) => boolean = () => true): HeistSpot | undefined {
@@ -4120,10 +4132,10 @@ export class Sim {
     const bag = g.bags[p.id] ?? 0;
     const room = bag < BAG_SIZE;
     const mine = g.stashes.find((s) => s.owner === p.id);
-    const atMine = !!mine && dist(mine.pos, p.pos) <= STASH_RANGE;
+    const atMine = !!mine && within(mine.pos, p.pos, STASH_RANGE);
     // Taking loot back goes on for as long as E is held; pressed again with loot in the bag, it goes back in.
     if (atMine && room && mine.loot > 0 && p.handling?.kind === 'take' && !p.handling.done) return { kind: 'take', stash: mine };
-    const sack = room ? g.sacks.find((s) => dist(s.pos, p.pos) <= STASH_RANGE) : undefined;
+    const sack = room ? g.sacks.find((s) => within(s.pos, p.pos, STASH_RANGE)) : undefined;
     if (sack) return { kind: 'sack', sack };
     if (atMine && bag > 0) return { kind: 'add', stash: mine };
     if (room) {
@@ -4134,7 +4146,7 @@ export class Sim {
       }
       if (best) return { kind: 'rob', stash: best };
       if (atMine && mine.loot > 0) return { kind: 'take', stash: mine };
-      if (g.hoard > 0 && dist(p.pos, spot.arena.center) <= CLAIM_RANGE) return { kind: 'grab' };
+      if (g.hoard > 0 && within(p.pos, spot.arena.center, CLAIM_RANGE)) return { kind: 'grab' };
     }
     const d = dist(p.pos, spot.arena.center);
     if (bag > 0 && !mine && d >= HIDE_MIN_DIST && d <= spot.arena.radius) return { kind: 'hide' };
@@ -4273,7 +4285,7 @@ export class Sim {
       g.stashes.splice(g.stashes.indexOf(s), 1);
       this.log('emptied', `${owner.name} finds their stash empty`, 'bad', [owner.id], s.pos);
     }
-    const anyone = this.players.some((p) => !p.ghost && dist(p.pos, h.arena.center) <= far);
+    const anyone = this.players.some((p) => !p.ghost && within(p.pos, h.arena.center, far));
     g.emptyTime = anyone ? 0 : g.emptyTime + dt;
     if (g.emptyTime >= ABANDON_SECONDS) this.endHeist(h, 'abandoned');
     else if (g.timeLeft <= 0) this.endHeist(h, 'time');
@@ -4311,7 +4323,7 @@ export class Sim {
       reason,
       endedAt: this.time,
     });
-    for (const p of this.players) p.handling = dist(p.pos, h.arena.center) <= h.arena.radius + HEIST_LEASH ? null : p.handling;
+    for (const p of this.players) p.handling = within(p.pos, h.arena.center, h.arena.radius + HEIST_LEASH) ? null : p.handling;
     h.game = null;
     h.freeAt = this.time + ARENA_REST_SECONDS;
     const best = Object.entries(picks).sort((a, b) => b[1] - a[1])[0];

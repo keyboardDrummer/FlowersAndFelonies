@@ -1,4 +1,4 @@
-import { AIDirector, Personality } from './ai';
+import { AIDirector, BOT_TYPES, BotType, Personality } from './ai';
 import { Rng, dist, v } from './math';
 import { Player, Sim } from './sim';
 import { Wardrobe } from './cosmetics';
@@ -12,6 +12,17 @@ export interface BotProfile {
   blurb: string;
 }
 
+/** How far a bot may be from its type's corner on each axis: no two of a type are quite the same. */
+const PERSONALITY_SPREAD = 0.15;
+
+/** A personality near a type's corner. The seed is the bot's own, so it is the same every game. */
+function near(type: BotType, seed: number, traits: Omit<Personality, 'aggression' | 'teamwork'> = {}): Personality {
+  const rng = new Rng(seed);
+  const about = (x: number) => Math.min(1, Math.max(0, x + rng.range(-PERSONALITY_SPREAD, PERSONALITY_SPREAD)));
+  const corner = BOT_TYPES[type];
+  return { aggression: about(corner.aggression), teamwork: about(corner.teamwork), ...traits };
+}
+
 /**
  * AI players. Everyone plays for themselves: some start hunts when the area is
  * free, and they join hunts others started, yours included.
@@ -21,43 +32,43 @@ export const AI_PLAYERS: BotProfile[] = [
     name: 'Bram',
     color: 0x3f7fd9,
     skills: { sight: 5, sixthSense: 2, running: 5 },
-    personality: { role: 'guardian', reflex: 0.75 },
-    blurb: 'a guardian: a steady all-rounder who likes the angel totems',
+    personality: near('pack hunter', 1, { reflex: 0.75 }),
+    blurb: 'a pack hunter: a steady all-rounder who hunts devils and joins gangs',
   },
   {
     name: 'Ilse',
     color: 0xd9433f,
     skills: { sight: 2, sixthSense: 2, running: 8 },
-    personality: { role: 'fighter' },
-    blurb: 'a fighter: very fast, and fond of devil totems',
+    personality: near('lone wolf', 2),
+    blurb: 'a lone wolf: very fast, and fond of devil totems',
   },
   {
     name: 'Joost',
     color: 0x9b59b6,
     skills: { sight: 3, sixthSense: 7, running: 2 },
-    personality: { role: 'guardian', reflex: 0.85 },
-    blurb: 'a guardian: a sixth-sense specialist with quick reflexes',
+    personality: near('socialite', 3, { reflex: 0.85 }),
+    blurb: 'a socialite: a sixth-sense specialist with quick reflexes, always up for keep-up',
   },
   {
     name: 'Noor',
     color: 0xe68a00,
     skills: { sight: 7, sixthSense: 3, running: 2 },
-    personality: { role: 'builder' },
-    blurb: 'a builder: sharp eyes, slow legs, mostly gathers flowers',
+    personality: near('hermit', 4),
+    blurb: 'a hermit: sharp eyes, slow legs, gathers flowers alone and hides from devils',
   },
   {
     name: 'Fenna',
     color: 0x2bb673,
     skills: { sight: 5, sixthSense: 5, running: 2 },
-    personality: { role: 'builder' },
-    blurb: 'a builder: a careful flower searcher',
+    personality: near('socialite', 5),
+    blurb: 'a socialite: a careful searcher who likes company',
   },
   {
     name: 'Tijs',
     color: 0x1fa5a5,
     skills: { sight: 3, sixthSense: 2, running: 7 },
-    personality: { role: 'fighter', careless: true, reflex: 0.5 },
-    blurb: 'a fighter: fast and careless, he sprints over flowers',
+    personality: near('lone wolf', 6, { careless: true, reflex: 0.5 }),
+    blurb: 'a lone wolf: fast and careless, sprints over flowers',
   },
 ];
 
@@ -73,7 +84,8 @@ const EXTRA_NAMES = [
   'Victor', 'Wendy', 'Yfke', 'Zara', 'Abel', 'Britt', 'Cor', 'Dana', 'Esmee', 'Fleur', 'Gwen', 'Henk', 'Ivo', 'Julia',
   'Kas', 'Luuk', 'Merel', 'Nout', 'Olivia', 'Pepijn', 'Ravi', 'Saar', 'Tim', 'Vos',
 ];
-const ROLES = ['builder', 'fighter', 'guardian'] as const;
+/** Generated bots take turns. In this order the first eight bots, the named six included, are two of each. */
+const TYPE_CYCLE: BotType[] = ['hermit', 'pack hunter', 'lone wolf', 'socialite'];
 
 /** HSL (0..1 each) to a 0xRRGGBB colour. */
 function hsl(h: number, s: number, l: number): number {
@@ -85,13 +97,13 @@ function hsl(h: number, s: number, l: number): number {
   return (f(0) << 16) | (f(8) << 8) | f(4);
 }
 
-/** AI players beyond the named six: varied names, colours, roles and skill builds. */
+/** AI players beyond the named six: varied names, colours, types and skill builds. */
 function extraBot(i: number): BotProfile {
   const rng = new Rng(1000 + i * 7);
-  const role = ROLES[i % ROLES.length];
-  // A valid build of 12 points, leaning toward what the role needs.
+  const type = TYPE_CYCLE[i % TYPE_CYCLE.length];
+  // A valid build of 12 points, leaning toward what the type needs.
   const skills: Skills = { sight: 2, sixthSense: 2, running: 2 };
-  const lean: (keyof Skills)[] = role === 'builder' ? ['sight', 'sixthSense'] : ['running'];
+  const lean: (keyof Skills)[] = BOT_TYPES[type].aggression < 0.5 ? ['sight', 'sixthSense'] : ['running'];
   for (let k = 0; k < 6; k++) {
     const key: keyof Skills = rng.next() < 0.6 ? lean[rng.int(0, lean.length)] : (['sight', 'sixthSense', 'running'] as const)[rng.int(0, 3)];
     if (skills[key] < 8) skills[key]++;
@@ -102,8 +114,8 @@ function extraBot(i: number): BotProfile {
     name: EXTRA_NAMES[i % EXTRA_NAMES.length] + (i >= EXTRA_NAMES.length ? ` ${Math.floor(i / EXTRA_NAMES.length) + 1}` : ''),
     color,
     skills,
-    personality: { role, careless: rng.next() < 0.15, reflex: 0.5 + rng.next() * 0.35 },
-    blurb: `a ${role}`,
+    personality: near(type, 2000 + i * 7, { careless: rng.next() < 0.15, reflex: 0.5 + rng.next() * 0.35 }),
+    blurb: `a ${type}`,
   };
 }
 
@@ -158,7 +170,7 @@ export const PUBLIC_PLAYERS = 40;
 
 /** A bot's personality when the host that made it is gone and nobody remembers it. */
 export function fallbackPersonality(playerId: number): Personality {
-  return { role: ROLES[playerId % ROLES.length], reflex: 0.7 };
+  return near(TYPE_CYCLE[playerId % TYPE_CYCLE.length], 3000 + playerId, { reflex: 0.7 });
 }
 
 /** Adds one AI player (one whose name is not in the game yet), away from the humans. */
