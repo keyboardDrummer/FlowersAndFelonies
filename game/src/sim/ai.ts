@@ -2539,6 +2539,11 @@ export class BotBrain {
     return botType(this.personality) === 'socialite' && !this.only && !p.ghost && !p.ride && !busy(p) && !p.ritual && !p.duelSeek && !this.shooting && !this.gang && !this.hiding && !this.inHeist();
   }
 
+  /** On its way to a survival gathering, which waits for nobody: not the time to start on something else. */
+  joinsSurvival(): boolean {
+    return this.goal?.kind === 'totem' && this.goal.totem.kind === 'survival';
+  }
+
   /** Does its part in the herding team: goes where the team needs it, and uses its weapon on a deer that is close enough. */
   private herd(input: PlayerInput) {
     const p = this.player;
@@ -3100,15 +3105,15 @@ export class AIDirector {
     for (const b of this.brains) {
       if (botType(b.personality) !== 'socialite') continue;
       const p = b.player;
-      if (p.ghost || p.carried !== null || p.coins < weaponSpec('bow')!.price || !b.freeToHerd()) b.buysForHunt = false;
+      if (p.ghost || p.carried !== null || p.coins < weaponSpec('bow')!.price || b.joinsSurvival() || !b.freeToHerd()) b.buysForHunt = false;
       if (b.buysForHunt || (!p.ghost && killsDeer(p.carried))) hunters++;
-      else if (!b.team && p.carried === null && p.coins >= weaponSpec('bow')!.price && b.freeToHerd() && (!first || p.coins > first.player.coins)) first = b;
+      else if (!b.team && p.carried === null && p.coins >= weaponSpec('bow')!.price && !b.joinsSurvival() && b.freeToHerd() && (!first || p.coins > first.player.coins)) first = b;
     }
     if (first && hunters < HUNTERS * sim.herdCount && sim.shacks.some((s) => s.kind === 'ranged')) first.buysForHunt = true;
   }
 
   private canTeam(b: BotBrain): boolean {
-    return !b.team && !b.buysForHunt && this.sim.time >= b.teamRestUntil && b.freeToHerd();
+    return !b.team && !b.buysForHunt && !b.joinsSurvival() && this.sim.time >= b.teamRestUntil && b.freeToHerd();
   }
 
   private recruit(t: HerdTeam) {
