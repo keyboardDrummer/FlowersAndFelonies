@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>World of Players</title>
-    <meta name="claude:search" content="A playable 3D browser prototype of a sandbox multiplayer game. You roam a low-poly landscape of hills, streams, bridges and boulders, find the blooms of flowers that travel over the land, by watching where the cute AI players pick, and start pigeon shoots, heists and keep-up games. Devil totems hand out a quest to hunt players, angel totems one to stop them, and players build the shacks that sell weapons, and the fallen walk as ghosts to revival totems. Generated music. Third-person view with a coins leaderboard, minimap and skill points for Sight, Sixth sense and Running." />
+    <meta name="claude:search" content="A playable 3D browser prototype of a sandbox multiplayer game. You roam a low-poly landscape of hills, streams, bridges and boulders, find the blooms of flowers that travel over the land, by watching where the cute AI players pick, and start crow hunts, heists and keep-up games. Devil totems hand out a quest to hunt players, angel totems one to stop them, and players build the shacks that sell weapons, and the fallen walk as ghosts to revival totems. Generated music. Third-person view with a coins leaderboard, minimap and skill points for Sight, Sixth sense and Running." />
   </head>
   <body>
     <div id="app"></div>
@@ -14,8 +14,8 @@
         <h1 id="menu-title">World of Players</h1>
         <p class="lead">
           <b>Flowers</b> bloom in patches that slowly travel over the land. They are on no map: look around, or watch where others
-          are picking. Stay in the bloom and there are always more to pick. Or find a <b>pigeon shoot</b>: take your slingshot
-          and hit the pigeons sitting in the trees, without scaring them off. After every shoot that spot moves somewhere else. Totems are hidden around the land, for you to
+          are picking. Stay in the bloom and there are always more to pick. Or hunt <b>crows</b>: the first stone scatters the whole flock into the sky, so shoot together with others
+          and hit them as they take off. After a few minutes a flock flies off and lands somewhere else. Totems are hidden around the land, for you to
           find: red <b>devil totems</b> give a quest to hunt players, golden <b>angel totems</b>
           one to stop them. Weapons are sold at the shacks that players build. Anyone who is hit becomes a ghost until they reach a cyan <b>revival totem</b>. Your
           <b>Sixth sense</b> can show you the way.
@@ -77,7 +77,7 @@
       <div id="prompt"></div>
       <div id="board"></div>
       <canvas id="minimap" width="180" height="180"></canvas>
-      <div id="bigmap-wrap"><canvas id="bigmap"></canvas><div class="bigmap-legend"><span class="lg hunt">flower you can see</span><span class="lg shoot">pigeon shoot</span><span class="lg heist">heist</span><span class="lg keepup">keep-up field</span><span class="lg devil">devil totem</span><span class="lg angel">angel totem</span><span class="lg revive">revival totem (ghosts only)</span><span class="lg survival">survival totem</span><span class="lg judge">judge totem (ghosts only)</span><span class="lg shop">shop (ghosts only)</span><span class="lg smithy">smithy</span><span class="lg bowyer">bowyer</span><span class="lg cobbler">cobbler</span></div></div>
+      <div id="bigmap-wrap"><canvas id="bigmap"></canvas><div class="bigmap-legend"><span class="lg hunt">flower you can see</span><span class="lg shoot">crow hunt</span><span class="lg heist">heist</span><span class="lg keepup">keep-up field</span><span class="lg devil">devil totem</span><span class="lg angel">angel totem</span><span class="lg revive">revival totem (ghosts only)</span><span class="lg survival">survival totem</span><span class="lg judge">judge totem (ghosts only)</span><span class="lg shop">shop (ghosts only)</span><span class="lg smithy">smithy</span><span class="lg bowyer">bowyer</span><span class="lg cobbler">cobbler</span></div></div>
       <div id="meters">
         <div class="meter"><span>Stamina (Shift)</span><div class="bar"><div id="stamina-fill"></div></div></div>
         <div class="meter"><span id="sense-label">Sixth sense</span><div class="bar"><div id="sense-fill"></div></div></div>

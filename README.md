@@ -12,4 +12,4 @@ See [CONTRIBUTING.md](CONTRIBUTING.md): pull requests that change visuals includ
 
 ## Prototypes
 
-- [Flower hunt and Pigeon shoot](game/README.md): a playable 3D prototype of the first two sport games, with AI rivals.
+- [Flower hunt and Crow hunt](game/README.md): a playable 3D prototype of the first two sport games, with AI rivals.

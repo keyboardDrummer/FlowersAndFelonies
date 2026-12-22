@@ -89,7 +89,7 @@ describe('state sync', () => {
   });
 
   it('sends a result for a game that ends after a later-started one', () => {
-    const r = (gameId: number) => ({ gameId, sport: 'pigeons' });
+    const r = (gameId: number) => ({ gameId, sport: 'crows' });
     const mirror: WireState = {};
     let prev: WireState = {};
     for (const cur of [{ results: [] }, { results: [r(3)] }, { results: [r(3), r(1)] }] as WireState[]) {
@@ -165,7 +165,7 @@ describe('public games', () => {
     const unique = (ids: number[]) => new Set(ids).size === ids.length;
     expect(unique(mirror.players.map((p) => p.id))).toBe(true);
     expect(unique(mirror.flowers.map((f) => f.id))).toBe(true);
-    expect(unique(mirror.pigeons.map((p) => p.id))).toBe(true);
+    expect(unique(mirror.crows.map((p) => p.id))).toBe(true);
     expect(mirror.events.filter((e) => e.seq <= lastSeq && e.t > 45.1).length).toBe(0);
     expect(mirror.players.every((p) => before.has(p.id))).toBe(true);
     // The AI is still playing: someone earned coins after the switch.

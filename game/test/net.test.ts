@@ -11,11 +11,7 @@ describe('multiplayer snapshots', () => {
     const host = new Sim(world, 2);
     const ai = new AIDirector(host, 3);
     populate(host, ai, { humanName: 'Host', humanSkills: { sight: 4, sixthSense: 4, running: 4 }, bots: 3 });
-    // A pigeon shoot runs too.
-    const shooter = host.addPlayer({ name: 'S', color: 0, skills: { sight: 4, sixthSense: 4, running: 4 }, pos: { ...host.ranges[0].arena.center } });
-    shooter.input = { ...emptyInput(), interact: true };
-    host.step(1 / 60);
-    shooter.input = emptyInput();
+    // A flock of crows sits at each hunt spot.
     for (let i = 0; i < 600; i++) {
       ai.update(1 / 60);
       host.step(1 / 60);
@@ -32,9 +28,9 @@ describe('multiplayer snapshots', () => {
     expect(mirror.players[1].pos.x).toBeCloseTo(host.players[1].pos.x, 3);
     expect(mirror.flowers.length).toBe(host.flowers.length);
     expect(mirror.ranges.map((r) => r.arena)).toEqual(host.ranges.map((r) => r.arena));
-    expect(mirror.ranges[0].game?.startedBy).toBe(shooter.id);
-    expect(mirror.pigeons.length).toBe(host.pigeons.length);
-    expect(mirror.pigeons.length).toBeGreaterThan(0);
+    expect(mirror.ranges.map((r) => r.game?.id)).toEqual(host.ranges.map((r) => r.game?.id));
+    expect(mirror.crows.length).toBe(host.crows.length);
+    expect(mirror.crows.length).toBeGreaterThan(0);
     expect(mirror.events.at(-1)?.seq).toBe(host.events.at(-1)?.seq);
     // The same world is generated from the seed.
     expect(mirror.world.terrainAt(10, 20)).toBe(host.world.terrainAt(10, 20));

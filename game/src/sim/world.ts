@@ -438,8 +438,8 @@ export class World {
   }
 
   /**
-   * A good spot for a pigeon shoot: dry, not too steep, open enough to walk and
-   * aim, with enough trees for the pigeons to sit in.
+   * A good spot for a crow hunt: dry, not too steep, open enough to walk and
+   * aim, with enough trees for the crows to sit in.
    */
   findShootSite(rng: Rng, near: Vec2, minDist: number, maxDist: number, id: number): Arena | null {
     for (let attempt = 0; attempt < 600; attempt++) {
@@ -482,7 +482,7 @@ export class World {
   /**
    * A spot on top of a tree's crown, matching how the renderer draws trees: a crown
    * of radius r (squashed to 0.85 r high) above a trunk of 0.45 of the tree's height.
-   * Pigeons sit near the top, so they can be seen from every side (from a little
+   * Crows sit near the top, so they can be seen from every side (from a little
    * way off: right below, the crown hides them). The angle picks the side.
    */
   perchSpot(t: Tree, angle: number): { pos: Vec2; y: number } {

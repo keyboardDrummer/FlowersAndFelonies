@@ -63,12 +63,11 @@ const SURVIVOR_COLOR = '#ff8a1f';
 const FRIEND_COLOR = '#5cf28a';
 const HEIST_FREE = hex(HEIST_COLORS.free);
 const HEIST_RUNNING = hex(HEIST_COLORS.running);
-const SHOOT_FREE = '#6ab7ff';
 const SHOOT_RUNNING = '#ff9f40';
-const pigeonsLeft = (sim: Sim, g: ShootGame) =>
-  g.pigeonIds.filter((id) => {
-    const pg = sim.pigeon(id);
-    return !!pg && (pg.state === 'perched' || (pg.state === 'flying' && !pg.leaving));
+const crowsLeft = (sim: Sim, g: ShootGame) =>
+  g.crowIds.filter((id) => {
+    const pg = sim.crow(id);
+    return !!pg && (pg.state === 'perched' || pg.state === 'sky' || (pg.state === 'flying' && !pg.leaving));
   }).length;
 const fmt = (s: number) => {
   const t = Math.max(0, Math.ceil(s));
@@ -290,7 +289,7 @@ export class Hud {
         button('1', 'duel', '<span class="duel">Duel</span> anyone', short('duel'), SENSE_COST.duel) +
         button('2', 'duelFriends', '<span class="duel">Duel</span> a friend <small>(friends only)</small>', short('duel'), SENSE_COST.duel) +
         `<p class="small">Keep still for a moment to call for a duel (rituals cost Sixth sense). When someone else calls too, you fight with the weapon you carry (a sword is lent if you have none): whoever kills the other takes ${this.sim.pay.duel} coins from them. ` +
-        `The duel runs in the background: quests, flowers and pigeon shoots go on meanwhile.</p>` +
+        `The duel runs in the background: quests, flowers and crow hunts go on meanwhile.</p>` +
         find(3);
     }
     this.ritualMenu.innerHTML = '<div class="title">Rituals <small><kbd>B</kbd> closes</small></div>' + body;
@@ -537,12 +536,16 @@ export class Hud {
         (h.emptyTime > 0 ? ` · <span class="warn">nobody in the area, it stops in ${fmt(15 - h.emptyTime)}</span>` : '');
     } else if (sg && range) {
       this.status.innerHTML =
-        `<b class="shoot">Pigeon shoot</b> · ${fmt(sg.timeLeft)} · ${pigeonsLeft(sim, sg)} pigeons left` +
+        `<b class="shoot">Crow hunt</b> · ${crowsLeft(sim, sg)} crows left` +
         ` · you hit <b>${sg.hits[me.id] ?? 0}</b>` +
-        (sim.canShootPigeons(me)
-          ? ` · <kbd>F</kbd>/click: ${me.item === 'slingshot' ? 'sling' : 'shoot'} · look up to aim into the trees`
-          : ` · <span class="warn">you cannot play with ${weaponWithArticle(me.carried!)}: only with the slingshot (or a bow)</span>`) +
-        (sg.emptyTime > 0 ? ` · <span class="warn">nobody in the area, it stops in ${fmt(15 - sg.emptyTime)}</span>` : '');
+        (sg.leaving
+          ? ' · <span class="warn">the flock is flying off</span>'
+          : sim.inSky(sg)
+            ? ' · <span class="warn">the crows are up in the sky: wait for them to land</span>'
+            : '') +
+        (sim.canShootCrows(me)
+          ? ` · <kbd>F</kbd>/click: ${me.item === 'slingshot' ? 'sling' : 'shoot'} · the first shot scatters them: shoot together with others`
+          : ` · <span class="warn">you cannot hunt with ${weaponWithArticle(me.carried!)}: only with the slingshot (or a bow)</span>`);
     } else if (sim.fieldOf(me)) {
       const f = sim.fieldOf(me)!;
       const left = `${f.reserve} ball${f.reserve === 1 ? '' : 's'} left at the post`;
@@ -577,8 +580,7 @@ export class Hud {
         `<b>Flowers!</b> Hold <kbd>E</kbd> at one to pick it${this.paying('soloSafe')}. Each one picked grows back elsewhere, but the bloom slowly moves on: stay with it. Sprinting tramples them.`;
     } else {
       const nearRange = sim.nearestRange(me.pos);
-      const runningShoot = sim.nearestRange(me.pos, (r) => !!r.game);
-      const freeShoot = sim.nearestRange(me.pos, (r) => !r.game && sim.time >= r.freeAt);
+      const runningShoot = sim.nearestRange(me.pos, (r) => !!r.game && !r.game.leaving);
       const nearHeist = sim.nearestHeist(me.pos);
       const heistText = this.heistText();
       if (nearHeist && !nearHeist.game && dist(me.pos, nearHeist.arena.center) < nearHeist.arena.radius) {
@@ -587,18 +589,14 @@ export class Hud {
             ? 'A new heist is getting ready…'
             : 'This <b class="heist">heist</b> is <b>free</b>. Start it at the treasure chest in the middle: hide loot in a stash, and rob the stashes of others.';
       } else if (nearRange && !nearRange.game && dist(me.pos, nearRange.arena.center) < nearRange.arena.radius) {
-        this.status.innerHTML =
-          sim.time < nearRange.freeAt
-            ? 'A new pigeon shoot is getting ready…'
-            : 'This pigeon shoot is <b>free</b>. Start it at the pigeon totem in the middle.';
+        this.status.innerHTML = 'No crows here now: a new flock is on its way somewhere.';
       } else {
         const rally = this.nearestField(true);
         const shoots: string[] = [];
-        if (runningShoot) shoots.push(`<b>running</b> ${this.where(runningShoot.arena.center)}`);
-        else if (freeShoot) shoots.push(`<b>free</b> ${this.where(freeShoot.arena.center)}`);
+        if (runningShoot) shoots.push(`a flock ${this.where(runningShoot.arena.center)}`);
         this.status.innerHTML =
           '<b>Flowers</b> bloom somewhere: see where others are picking, or <kbd>B</kbd> to find a flower. ' +
-          (shoots.length ? `<span class="shoot">Pigeon shoot</span>: ${shoots[0]}. ` : '') +
+          (shoots.length ? `<span class="shoot">Crow hunt</span>: ${shoots[0]}. ` : '') +
           heistText +
           (rally ? `<span class="keepup">Keep-up</span>: a rally is on ${this.where(rally.arena.center)}. ` : '') +
           this.shackText() +
@@ -658,13 +656,9 @@ export class Hud {
       prompt = mark.problem
         ? `You cannot steal from ${escapeHtml(mark.victim.name)}: ${mark.problem}`
         : `Hold <kbd>E</kbd> to steal from ${escapeHtml(mark.victim.name)} · stay behind them for ${STEAL_SECONDS} s`;
-    else if (sim.shackAt(me) && !sim.servable(me) && !sim.rangeMarker(me))
+    else if (sim.shackAt(me) && !sim.servable(me))
       prompt = this.shopOpen() ? '' : sim.shopAt(me) ? 'Press <kbd>E</kbd> to open the market' : `Press <kbd>E</kbd> to see what the ${shackName(sim.shackAt(me)!.kind)} sells`;
     else if (sim.servable(me)) prompt = `Press <kbd>E</kbd> for a ball, then <kbd>Space</kbd> to jump into it${this.paying('cooperativeSafe')}`;
-    else if (sim.rangeMarker(me))
-      prompt = `Press <kbd>E</kbd> to start a pigeon shoot here: 75 seconds to hit pigeons in the trees with your slingshot${this.paying('soloSafe')}`;
-    else if (sim.rangeRefused(me))
-      prompt = `<span class="warn">With ${weaponWithArticle(me.carried!)} you cannot play the pigeon shoot: it takes the slingshot</span>`;
     else if (sim.heistClaimable(me))
       prompt = `Press <kbd>E</kbd> to start a <b>heist</b>: ${HEIST_LOOT} loot to grab, hide and steal, and ${this.sim.pay.loot} coins for each piece in your stash at the end${this.paying('competitiveSafe')}`;
     else if (heist && this.heistPrompt(heist)) prompt = this.heistPrompt(heist);
@@ -678,7 +672,6 @@ export class Hud {
       );
       if (threat) prompt = `<span class="warn">Careful: ${escapeHtml(threat.name)} has ${weaponWithArticle(threat.item as Weapon)} nearby</span>`;
       else if (
-        sim.ranges.some((r) => dist(me.pos, r.arena.center) < CLAIM_RANGE + 4) ||
         sim.heists.some((h) => !h.game && dist(me.pos, h.arena.center) < CLAIM_RANGE + 4)
       )
         prompt = 'Walk up to the totem';
@@ -932,7 +925,7 @@ export class Hud {
       r.reason === 'abandoned'
         ? 'Everyone left the area.'
         : r.reason === 'cleared'
-          ? 'No pigeons left.'
+          ? 'No crows left.'
           : "Time's up.";
     const mine = r.picks[this.me.id] ?? 0;
     const ranking = Object.entries(r.picks)
@@ -949,9 +942,9 @@ export class Hud {
         ? `<h2>Heist over</h2><p class="why">${reason}</p>` +
           `<p>Your stash holds <b>${mine}</b> loot · <span class="big">+${r.earned?.[this.me.id] ?? 0}</span></p>` +
           `<p class="small">You robbed ${r.robbed?.[this.me.id] ?? 0} from others. ${r.trampled ? `${r.trampled} loot was in nobody's stash.` : 'All loot was in a stash.'}</p>`
-        : `<h2>Pigeon shoot over</h2><p class="why">${reason}</p>` +
+        : `<h2>Crow hunt over</h2><p class="why">${reason}</p>` +
           `<p>You hit <b>${mine}</b> of ${r.picked}${r.trampled ? ` (${r.trampled} flew off)` : ''} · <span class="big">+${r.earned?.[this.me.id] ?? 0}</span></p>` +
-          `<p class="small">${this.sim.pay.pigeon} coins for a pigeon in a tree, ${this.sim.pay.flyingPigeon} for one in flight.</p>`) +
+          `<p class="small">${this.sim.pay.crow} coins for a crow in a tree, ${this.sim.pay.flyingCrow} for one in flight.</p>`) +
       (ranking ? `<ol class="ranking">${ranking}</ol>` : '');
     this.result.style.display = 'block';
     this.result.querySelector('.close')!.addEventListener('click', () => this.closeResult());
@@ -1038,10 +1031,11 @@ export class Hud {
     ctx.fillStyle = pattern;
     ctx.fillRect(0, 0, size, size);
 
-    // Pigeon shoot areas.
+    // Where the flocks of crows are now (a spot without one is not shown).
     for (const r of sim.ranges) {
+      if (!r.game || r.game.leaving) continue;
       const a = r.arena;
-      const col = r.game ? SHOOT_RUNNING : sim.time < r.freeAt ? '#bbbbbb' : SHOOT_FREE;
+      const col = SHOOT_RUNNING;
       ctx.strokeStyle = col;
       ctx.lineWidth = 2 * k;
       ctx.setLineDash([6 * k, 4 * k]);
@@ -1117,10 +1111,10 @@ export class Hud {
       ctx.arc(x, z, 4 * k, 0, Math.PI * 2);
       ctx.fill();
     }
-    // Pigeons you can see.
+    // Crows you can see.
     ctx.fillStyle = '#e8edf3';
-    for (const pg of sim.pigeons) {
-      if ((pg.state !== 'perched' && pg.state !== 'flying') || !sim.canSeePigeon(me, pg)) continue;
+    for (const pg of sim.crows) {
+      if ((pg.state !== 'perched' && pg.state !== 'flying') || !sim.canSeeCrow(me, pg)) continue;
       ctx.fillRect(tx(pg.pos.x) - 1.5 * k, tz(pg.pos.z) - 1.5 * k, 3 * k, 3 * k);
     }
     // Keep-up fields: a round post mark, and the ball when one is in the air.

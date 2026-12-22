@@ -158,7 +158,8 @@ describe('blooms', () => {
     for (const z of ZONES) {
       for (const seed of [1, 2]) {
         const sim = new Sim(new World(seed, undefined, z), seed + 1, worldOptionsFor(40));
-        const games = [...sim.ranges, ...sim.fields, ...sim.heists].map((g) => g.arena);
+        // (Read again each time: crow hunt spots move along with their flocks.)
+        const games = () => [...sim.ranges, ...sim.fields, ...sim.heists].map((g) => g.arena);
         let over = 0;
         let looks = 0;
         const went = sim.blooms.map(() => 0);
@@ -168,7 +169,7 @@ describe('blooms', () => {
           now.forEach((at, i) => {
             went[i] += dist(at, last[i]);
             looks++;
-            if (games.some((a) => dist(at, a.center) < a.radius + BLOOM_RADIUS)) over++;
+            if (games().some((a) => dist(at, a.center) < a.radius + BLOOM_RADIUS)) over++;
           });
           last = now;
         });

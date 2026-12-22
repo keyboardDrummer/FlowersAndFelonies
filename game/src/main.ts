@@ -24,7 +24,7 @@ import {
   Player,
   PlayerInput,
   Sim,
-  pigeonAt,
+  crowAt,
 } from './sim/sim';
 import { angleDiff, dist, heading, sub, wrapDelta } from './sim/math';
 import { MAX_RANK, SKILL_BUDGET, SKILL_INFO, Skills, skillTotal } from './sim/skills';
@@ -463,7 +463,7 @@ function run(
         : e.type === 'duelEnd' ? (byMe && e.kind === 'good' ? 'celebrate' : mine ? 'end' : null)
         : e.type === 'sling' ? (byMe || close(e.at, 20) ? 'sling' : null)
         : e.type === 'stun' ? (mine || close(e.at, 25) ? 'bonk' : null)
-        : e.type === 'pigeon' ? (byMe ? 'pigeonHit' : close(e.at, 30) ? 'thud' : null)
+        : e.type === 'crow' ? (byMe ? 'crowHit' : close(e.at, 30) ? 'thud' : null)
         : e.type === 'steal' ? (byMe ? 'steal' : null) // only the thief hears it
         : e.type === 'robbed' ? (byMe ? 'gasp' : null)
         : e.type === 'flush' ? (close(e.at, 30) ? 'flap' : null)
@@ -534,13 +534,13 @@ function run(
   requestAnimationFrame(frame);
 }
 
-/** How close (in radians) a pigeon must be to your line of aim for the shot to go to its height. */
-const PIGEON_AIM_HELP = 0.12;
+/** How close (in radians) a crow must be to your line of aim for the shot to go to its height. */
+const CROW_AIM_HELP = 0.12;
 
 /**
  * Bow and slingshot aiming. You choose the direction with the camera: its heading,
  * and how far it is tilted up (look up past level to aim up into the trees).
- * - A pigeon close to your line of aim: the shot arcs to be at its height when it
+ * - A crow close to your line of aim: the shot arcs to be at its height when it
  *   gets there (where a flying one will be by then). The heading is still yours.
  * - Otherwise, looking up: the shot follows your line of aim.
  * - Otherwise: the shot is lobbed to come down at the distance of whoever is closest
@@ -552,12 +552,12 @@ function withAim(sim: Sim, me: Player, view: WorldView | null, i: PlayerInput): 
   const shot = shotStats(me.item);
   // When the shot leaves: the end of the draw, or a full draw from now.
   const release = me.action ? me.action.end : sim.time + shot.draw;
-  let pigeon: { d: number; y: number } | null = null;
-  let bestOff = PIGEON_AIM_HELP;
-  for (const pg of sim.pigeons) {
-    if ((pg.state !== 'perched' && pg.state !== 'flying') || !sim.canSeePigeon(me, pg)) continue;
-    let at = pigeonAt(pg, release);
-    at = pigeonAt(pg, release + dist(me.pos, at.pos) / shot.speed);
+  let crow: { d: number; y: number } | null = null;
+  let bestOff = CROW_AIM_HELP;
+  for (const pg of sim.crows) {
+    if ((pg.state !== 'perched' && pg.state !== 'flying') || !sim.canSeeCrow(me, pg)) continue;
+    let at = crowAt(pg, release);
+    at = crowAt(pg, release + dist(me.pos, at.pos) / shot.speed);
     // The short way, also across the edge of the wrap-around map.
     const to = new THREE.Vector3(wrapDelta(at.pos.x - from.x), at.y - from.y, wrapDelta(at.pos.z - from.z));
     const d = Math.hypot(to.x, to.z);
@@ -565,10 +565,10 @@ function withAim(sim: Sim, me: Player, view: WorldView | null, i: PlayerInput): 
     const off = to.angleTo(dir);
     if (off < bestOff) {
       bestOff = off;
-      pigeon = { d, y: at.y };
+      crow = { d, y: at.y };
     }
   }
-  if (pigeon) return { ...i, aimDist: pigeon.d, aimY: pigeon.y };
+  if (crow) return { ...i, aimDist: crow.d, aimY: crow.y };
   const el = Math.asin(dir.y);
   if (el > 0.12) {
     // Looking up at nothing in particular: along the line of aim.

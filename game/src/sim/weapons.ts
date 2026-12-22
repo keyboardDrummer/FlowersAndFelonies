@@ -110,7 +110,7 @@ export const weaponClass = (item: string | null | undefined): WeaponClass | null
   item === 'slingshot' ? 'bow' : (weaponSpec(item)?.cls ?? null);
 /** The bow numbers for something that shoots arrows (or stones). */
 export const shotStats = (item: string | null | undefined): ShotStats => (item === 'slingshot' ? SLING_SHOT : (weaponSpec(item)?.shot ?? BOW_SHOT));
-/** Whether something in hand is a melee weapon (a blade or a shield): with one of those you cannot play a pigeon shoot. */
+/** Whether something in hand is a melee weapon (a blade or a shield): with one of those you cannot play a crow hunt. */
 export const isMelee = (item: string | null | undefined): boolean => {
   const c = weaponClass(item);
   return c === 'blade' || c === 'shield';

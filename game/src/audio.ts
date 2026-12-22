@@ -53,7 +53,7 @@ export type Sfx =
   | 'catch'
   | 'drop'
   | 'sling'
-  | 'pigeonHit'
+  | 'crowHit'
   | 'thud'
   | 'bonk'
   | 'flap'
@@ -937,14 +937,14 @@ export class Music {
         this.thunk(t, 0.4);
         [79, 83, 79, 83].forEach((n, i) => tone(n, 0.05 + i * 0.09, 0.12, 'sine', 0.08));
         break;
-      case 'pigeonHit':
+      case 'crowHit':
         // A soft thud, a puff of feathers and a happy little chime.
         this.noiseHit(t, 0.35, 0.08, 'lowpass', 700, this.sfxBus);
         this.noiseHit(t + 0.03, 0.12, 0.25, 'highpass', 5000, this.sfxBus);
         [84, 88, 91].forEach((n, i) => tone(n, 0.06 + i * 0.06, 0.3, 'triangle', 0.14));
         break;
       case 'flap':
-        // Wings clapping as pigeons take off.
+        // Wings clapping as crows take off.
         for (let k = 0; k < 7; k++) this.noiseHit(t + k * 0.065, 0.16 * (1 - k / 9), 0.05, 'bandpass', 1100 + k * 60, this.sfxBus);
         break;
     }
