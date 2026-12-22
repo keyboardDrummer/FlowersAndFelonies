@@ -415,6 +415,12 @@ export class World {
     return br ? Math.max(br.y + 0.15, this.terrainAt(p.x, p.z)) : this.terrainAt(p.x, p.z);
   }
 
+  /** Height of what you see from above: the water in a stream, otherwise the ground or a bridge. */
+  surfaceAt(p: Vec2) {
+    const ground = this.groundAt(p);
+    return this.streamDistAt(p) < STREAM_HALF_WIDTH + 0.8 ? Math.max(ground, this.waterLevelAt(p)) : ground;
+  }
+
   /** Players cannot walk into streams, except over bridges. (There is no edge: the map wraps around.) */
   blocked(p: Vec2) {
     return this.isWater(p) && !this.bridgeAt(p);

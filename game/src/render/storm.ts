@@ -13,11 +13,12 @@ const DROP_LENGTH = 1.1;
 const BOLT_SECONDS = 0.35;
 
 const PUFF_GEO = new THREE.IcosahedronGeometry(1, 2);
-const CLOUD_MAT = new THREE.MeshLambertMaterial({ color: 0x646a73 });
-const CLOUD_BELLY_MAT = new THREE.MeshLambertMaterial({ color: 0x4c5159 });
+const CLOUD_MAT = new THREE.MeshLambertMaterial({ color: 0x8b919a });
+const CLOUD_BELLY_MAT = new THREE.MeshLambertMaterial({ color: 0x737982 });
 const RAIN_MAT = new THREE.LineBasicMaterial({ color: 0xc4d0de, transparent: true, opacity: 0.6, depthWrite: false });
-const MARK_GEO = new THREE.CircleGeometry(STRIKE_RADIUS, 40);
-const MARK_RING_GEO = new THREE.RingGeometry(STRIKE_RADIUS - 0.3, STRIKE_RADIUS, 48);
+/** How far the mark of a bolt floats above the ground, so the ground does not poke through it. */
+const MARK_LIFT = 0.2;
+const MARK_RIM = 0.3;
 const BOLT_GEO = new THREE.CylinderGeometry(1, 1, 1, 5, 1, true);
 /** Lightning glass: a few pale blue shards sticking out of the ground, glowing a little so they are seen in the rain. */
 const SHARD_GEO = new THREE.OctahedronGeometry(1, 0);
@@ -30,6 +31,24 @@ interface StormView {
   drops: Float32Array;
   ground: number | null;
   mark: THREE.Group;
+  /** The spot the mark is shaped for. */
+  markAt: Vec2 | null;
+}
+
+/** A flat ring (or disc, from 0) in rows of about a meter, fine enough to follow the ground. */
+function markGeometry(inner: number, outer: number): THREE.BufferGeometry {
+  return new THREE.RingGeometry(inner, outer, 48, Math.max(1, Math.ceil(outer - inner))).rotateX(-Math.PI / 2);
+}
+
+/** Lays a mark over the ground around `at`: the ground hides nothing of it, while trees and hills in front do. */
+export function drape(geo: THREE.BufferGeometry, at: Vec2, surface: (p: Vec2) => number) {
+  const pos = geo.getAttribute('position') as THREE.BufferAttribute;
+  const base = surface(at);
+  for (let i = 0; i < pos.count; i++) {
+    pos.setY(i, surface({ x: at.x + pos.getX(i), z: at.z + pos.getZ(i) }) - base + MARK_LIFT);
+  }
+  pos.needsUpdate = true;
+  geo.computeBoundingSphere();
 }
 
 interface Bolt {
@@ -51,9 +70,13 @@ export class StormViews {
   }
 
   /**
-   * Draws the storms. `near` gives the copy of a spot nearest the viewer, `ground` the ground's height there.
+   * Draws the storms. `near` gives the copy of a spot nearest the viewer, `ground` the ground's height there,
+   * and `surface` that of the ground or the water over it.
    */
-  update(storms: Storm[], simTime: number, dt: number, near: (p: Vec2) => Vec2, ground: (p: Vec2) => number) {
+  update(
+    storms: Storm[], simTime: number, dt: number,
+    near: (p: Vec2) => Vec2, ground: (p: Vec2) => number, surface: (p: Vec2) => number,
+  ) {
     for (const s of storms) {
       let sv = this.views.get(s.id);
       if (!sv) this.views.set(s.id, (sv = this.make()));
@@ -70,9 +93,13 @@ export class StormViews {
       if (s.strike) {
         const k = Math.min(1, Math.max(0, 1 - (s.strike.at - simTime) / STRIKE_WARNING));
         const mp = near(s.strike.pos);
-        sv.mark.position.set(mp.x, ground(s.strike.pos) + 0.15, mp.z);
+        sv.mark.position.set(mp.x, surface(s.strike.pos), mp.z);
         const pulse = 0.5 + 0.5 * Math.sin(simTime * (10 + 30 * k));
         const [fill, ring] = sv.mark.children as THREE.Mesh[];
+        if (sv.markAt?.x !== s.strike.pos.x || sv.markAt.z !== s.strike.pos.z) {
+          sv.markAt = { ...s.strike.pos };
+          for (const m of [fill, ring]) drape(m.geometry, sv.markAt, surface);
+        }
         (fill.material as THREE.MeshBasicMaterial).opacity = 0.15 + 0.35 * k * pulse;
         (ring.material as THREE.MeshBasicMaterial).opacity = 0.5 + 0.5 * pulse;
       }
@@ -81,6 +108,10 @@ export class StormViews {
       if (storms.some((s) => s.id === id)) continue;
       this.scene.remove(sv.root, sv.mark);
       sv.rain.geometry.dispose();
+      for (const m of sv.mark.children as THREE.Mesh[]) {
+        m.geometry.dispose();
+        (m.material as THREE.Material).dispose();
+      }
       this.views.delete(id);
     }
     for (let i = this.bolts.length - 1; i >= 0; i--) {
@@ -210,13 +241,15 @@ export class StormViews {
     root.add(rain);
     const mark = new THREE.Group();
     const markMat = (opacity: number) =>
-      new THREE.MeshBasicMaterial({ color: 0xfff27a, transparent: true, opacity, depthWrite: false, depthTest: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending });
-    mark.add(new THREE.Mesh(MARK_GEO, markMat(0.2)), new THREE.Mesh(MARK_RING_GEO, markMat(0.8)));
-    mark.rotation.x = -Math.PI / 2;
+      new THREE.MeshBasicMaterial({ color: 0xfff27a, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending });
+    mark.add(
+      new THREE.Mesh(markGeometry(0, STRIKE_RADIUS), markMat(0.2)),
+      new THREE.Mesh(markGeometry(STRIKE_RADIUS - MARK_RIM, STRIKE_RADIUS), markMat(0.8)),
+    );
     mark.renderOrder = 5;
     for (const m of mark.children) m.renderOrder = 5;
     this.scene.add(root, mark);
-    return { root, rain, drops, ground: null, mark };
+    return { root, rain, drops, ground: null, mark, markAt: null };
   }
 
   private rain(sv: StormView, dt: number) {
