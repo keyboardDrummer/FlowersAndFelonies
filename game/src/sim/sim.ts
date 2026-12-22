@@ -402,7 +402,7 @@ export const PLAYER_HEIGHT = 1.8;
 // ---- pigeon shoots ---------------------------------------------------------------
 /** How many flocks of pigeons there are at once, each at its own hunt spot. */
 export const SHOOT_SPOTS = 3;
-export const PIGEONS_PER_SHOOT = 18;
+export const PIGEONS_PER_SHOOT = 30;
 /** A flock stays at a spot about this long (seconds, give or take a quarter), unless wiped out. */
 export const FLOCK_STAY = 180;
 /** After a flock is gone, the next one comes this much later, at least this far away. */
@@ -411,14 +411,17 @@ export const FLOCK_MOVE_MIN = 120;
 /** A stone or arrow that passes this close to a pigeon (a near miss) spooks it; one further off does not. */
 export const NEAR_MISS = 1.8;
 /** A spooked pigeon takes those sitting this close with it up into the sky (not the whole flock). */
-export const SPOOK_RADIUS = 8;
+export const SPOOK_RADIUS = 6;
+/** A flock sits in this many groups, their middles at least this far apart, so while one group is up the others still sit. */
+export const PIGEON_GROUPS = 3;
+export const GROUP_GAP = 20;
 /** Scattered, the pigeons circle high in the sky this long, out of reach, and then land in other trees. */
 export const SKY_SECONDS = 4;
 export const SKY_HEIGHT = 24;
 /** How long the pigeons take to rise up there: slow at first. */
 export const SKY_RISE = 2;
 /** Scattered pigeons land again in trees at most this far from where they sat. */
-export const LAND_NEAR = 18;
+export const LAND_NEAR = 10;
 /** Shots let go within this long of the one that scattered the flock can still hit the pigeons as they take off: a volley. */
 export const VOLLEY_WINDOW = 0.25;
 /** A volley stone hits a pigeon taking off this much further off than one sitting still. */
@@ -4063,8 +4066,11 @@ export class Sim {
     const trees = w.treesNear(spot.arena.center, spot.arena.radius - 2).map((t) => w.trees.indexOf(t));
     const pigeonIds: number[] = [];
     if (trees.length) {
-      // Pigeons keep together: a few trees close to each other, at most three pigeons per tree.
-      const perches = this.flockPerches(trees, this.rng.pick(trees), PIGEONS_PER_SHOOT);
+      // The flock sits in a few groups, well apart; each keeps together in a few neighbouring trees, at most three
+      // pigeons per tree.
+      const perches = this.groupTrees(trees, PIGEON_GROUPS).flatMap((first, i, all) =>
+        this.flockPerches(trees, first, Math.round(((i + 1) * PIGEONS_PER_SHOOT) / all.length) - Math.round((i * PIGEONS_PER_SHOOT) / all.length)),
+      );
       for (const { tree, perch } of perches) {
         const c: Pigeon = {
           id: this.nextPigeonId++,
@@ -4101,6 +4107,17 @@ export class Sim {
       leaving: false,
     };
     this.log('flock', 'A flock of pigeons landed in the trees', 'info', [], spot.arena.center);
+  }
+
+  /** The trees the groups of a flock sit around: picked at random, as far apart as GROUP_GAP allows (fewer if they do not fit). */
+  private groupTrees(trees: number[], n: number): number[] {
+    const w = this.world;
+    const out: number[] = [];
+    for (let attempt = 0; attempt < 60 && out.length < n; attempt++) {
+      const t = this.rng.pick(trees);
+      if (out.every((o) => dist(w.trees[o].pos, w.trees[t].pos) >= GROUP_GAP)) out.push(t);
+    }
+    return out;
   }
 
   /** Perches for a flock: in the trees nearest to a first one, up to three pigeons a tree. */
@@ -4160,13 +4177,13 @@ export class Sim {
   /** A pigeon in the sky lands again in a tree of its spot (the flock lands together, near one tree). */
   private land(g: ShootGame, pigeons: Pigeon[]) {
     if (!g.trees.length) return;
-    // Not far from where they sat: a tree a little way from the middle of the flock.
+    // Not far from where they sat, and not on top of another group (that one would go up along with them next time).
     const w = this.world;
     const mid = pigeons[0].from.pos;
-    const near = g.trees.filter((t) => {
-      const d = dist(w.trees[t].pos, mid);
-      return d >= 5 && d <= LAND_NEAR;
-    });
+    const others = g.pigeonIds.map((id) => this.pigeon(id)).filter((c) => c?.state === 'perched' || (c?.state === 'flying' && !c.leaving));
+    const clear = (t: number) => others.every((c) => dist(w.trees[t].pos, c!.state === 'flying' ? c!.to.pos : c!.pos) > SPOOK_RADIUS + 3);
+    const ok = g.trees.filter((t) => dist(w.trees[t].pos, mid) <= LAND_NEAR && clear(t));
+    const near = ok.length ? ok : g.trees.filter((t) => dist(w.trees[t].pos, mid) <= LAND_NEAR);
     const perches = this.flockPerches(g.trees, this.rng.pick(near.length ? near : g.trees), pigeons.length);
     pigeons.forEach((c, i) => {
       const { tree, perch } = perches[i % perches.length];

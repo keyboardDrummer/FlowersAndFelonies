@@ -11,6 +11,7 @@ import {
   FLOCK_STAY,
   Player,
   SKY_SECONDS,
+  PIGEON_GROUPS,
   SPOOK_RADIUS,
   SLING_DRAW,
   ShootSpot,
@@ -91,8 +92,8 @@ describe('pigeon shoot', () => {
     const pigeons = perched(sim, r);
     expect(pigeons.length).toBe(PIGEONS_PER_SHOOT);
     for (const c of pigeons) expect(c.y).toBeGreaterThan(sim.world.groundAt(c.pos) + 2.5);
-    // A flock keeps together: a handful of neighbouring trees.
-    expect(new Set(pigeons.map((c) => c.tree)).size).toBeLessThanOrEqual(Math.ceil(PIGEONS_PER_SHOOT / 3));
+    // Each group of the flock keeps together: a handful of neighbouring trees.
+    expect(new Set(pigeons.map((c) => c.tree)).size).toBeLessThanOrEqual(PIGEON_GROUPS * Math.ceil(PIGEONS_PER_SHOOT / PIGEON_GROUPS / 3));
     expect(a.item).toBe('slingshot');
     // E does nothing at the spot: there is nothing to start.
     a.input = { ...emptyInput(), interact: true };
