@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { makeSnapshot, sanitizeInput } from '../src/net';
 import { startPlaytest } from '../src/playtest';
 import { AIDirector, REBUILD_WAIT } from '../src/sim/ai';
-import { Rng, add, dist, v } from '../src/sim/math';
+import { Rng, add, dist, fromHeading, scale, v } from '../src/sim/math';
 import { populate, worldOptionsFor } from '../src/sim/roster';
 import { Player, Sim, TotemKind, emptyInput } from '../src/sim/sim';
 import { BUILD_DIST, ROD_REACH, COINS_PER_SHACK, SHACKS, SHACK_COST, SHACK_HP, SHACK_SHARE, Shack, ShackKind, shackEarned } from '../src/sim/shacks';
@@ -243,10 +243,13 @@ describe('shack playtest', () => {
         if (rod) sim.shacks.splice(sim.shacks.indexOf(rod), 1);
         rod = sim.placeShack('rod', sim.findTotemSpot(), 0, human);
       } while (sim.inArena(rod.pos) || sim.storms.some((s) => dist(stormPos(s, 0), rod!.pos) < 90));
-      if (crowded) for (const kind of ['boots', 'fun'] as const) sim.placeShack(kind, add(rod.pos, v(0, kind === 'boots' ? 25 : -25)), 0, human);
+      if (crowded) for (const [i, kind] of (['boots', 'fun', 'melee', 'ranged'] as const).entries()) sim.placeShack(kind, add(rod.pos, scale(fromHeading((i * Math.PI) / 2), 25)), 0, human);
       bot.pos = w.findLand(new Rng(seed), rod.pos, 35, 50);
       bot.coins = 900;
-      // Free, and ready to build.
+      // Nothing to shop for, free, and ready to build.
+      bot.item = bot.carried = 'longbow';
+      bot.boots = 'runner';
+      bot.bootsUntil = Infinity;
       const brain = ai.brains[0];
       brain.goal = { kind: 'hunt', clued: false };
       Object.assign(brain, { goalTimer: 60, nextBuildAt: 0 });

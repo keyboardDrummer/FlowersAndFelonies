@@ -45,7 +45,7 @@ still to be confirmed or scrapped. Commands run in `game/`; `x.test.ts` means `n
 | G1 | More risk, more reward: in the same zone, a more dangerous type of game earns more a minute | decided | none yet | Not measured |
 | G2 | The same game earns more in a more dangerous zone, also after what dying costs there | proposed | none yet | Not measured. (`zones.test.ts` checks only that the multipliers go up) |
 | G3 | A bloom supports 4 to 5 players; with more, each earns clearly less | decided | `blooms.test.ts` | Holds (2026-12-22). Earlier measurement: 228 coins a minute each with 5 players, 154 with 8 |
-| G4 | Deer take three players to surround | decided | `herding.test.ts` | Holds (2026-12-22) |
+| G4 | Deer take three players to surround (alone it takes sneaking up from right behind, with a bow or a spear) | decided | `herding.test.ts` | Holds (2026-12-22) |
 | G5 | Several players have a chance to win a game: its outcome is not clear from the start | decided | none yet | Not measured |
 | G6 | Each game is what its type says: solo, cooperative or competitive (see Measuring the type of a game in `designerGuide.md`) | decided | none yet | Broken for keep-up when last measured: cooperative only for the second player |
 
