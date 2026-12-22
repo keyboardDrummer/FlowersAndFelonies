@@ -39,8 +39,8 @@ import { DEER_SIGHT, DEER_TOUCH, POINT_BLANK, POINT_BLANK_CALM, alive, calm, dee
 import { Vec2 } from './sim/math';
 import { SENSE_COST, SeekKind, seekCost, senseMax, staminaMax } from './sim/skills';
 import { HEIST_COLORS, WorldView, escapeHtml } from './render/view';
-import { Weapon, killsDeer, weaponClass, weaponSpec, weaponWithArticle } from './sim/weapons';
-import { COINS_PER_SHACK, ROD_REACH, SHACKS, SHACK_COST, SHACK_HP, SHACK_SHARE, Shack, ShackKind, isShop, seenByGhosts, shackCost, shackSpec } from './sim/shacks';
+import { WEAPON_WORN_SECONDS, Weapon, killsDeer, weaponClass, weaponSpec, weaponWithArticle } from './sim/weapons';
+import { COINS_PER_SHACK, ROD_REACH, SHACKS, SHACK_COST, SHACK_HP, SHACK_SHARE, Shack, ShackKind, WEAPON_SHARE, isShop, seenByGhosts, shackCost, shackSpec } from './sim/shacks';
 import { Friend, friendsByTag } from './friends';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -238,7 +238,7 @@ export class Hud {
           `<button data-key="${i + 1}" data-kind="${s.id}"${this.me.coins < shackCost(s.id) ? ' disabled' : ''}><kbd>${i + 1}</kbd><span class="label">${shackName(s.id)}<br><small>${s.blurb}</small></span><span class="price">◉ ${shackCost(s.id)}</span></button>`,
       ).join('') +
       (short ? `<p class="note">You have ◉ ${this.me.coins}: a shack costs ◉ ${SHACK_COST}.</p>` : '') +
-      `<p class="small">Of everything others buy at a shack, you get ${Math.round(SHACK_SHARE * 100)}%. ` +
+      `<p class="small">Of everything others buy at a shack, you get ${Math.round(SHACK_SHARE * 100)}%, at a smithy or bowyer ${Math.round(WEAPON_SHARE * 100)}%. ` +
       `${SHACK_HP} hits bring it down, and devils are paid for that. A lightning rod sells nothing: when the storm comes by, its bolts ` +
       `go to the rod instead of the buildings within ${ROD_REACH} m. After that storm the rod is gone.</p>`;
     if (html !== this.buildMenuHtml) this.buildMenu.innerHTML = this.buildMenuHtml = html;
@@ -822,7 +822,9 @@ export class Hud {
   /** What you carry, and where to buy something else, for the status line when nothing else is going on. */
   private shackText() {
     const me = this.me;
-    const what = me.carried ? `You carry ${weaponWithArticle(me.carried)}` : 'You carry only your slingshot';
+    const left = Math.max(0, me.carriedUntil - this.sim.time);
+    const wears = me.carriedUntil > 0 ? ` <small class="${left < WEAPON_WORN_SECONDS ? 'warn' : ''}">(wears out in ${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')})</small>` : '';
+    const what = me.carried ? `You carry ${weaponWithArticle(me.carried)}${wears}` : 'You carry only your slingshot';
     const shop = this.nearestShack((s) => s.kind === 'melee' || s.kind === 'ranged');
     const where = shop ? `a ${shackName(shop.kind)} ${this.where(shop.pos)} sells weapons` : 'nobody has built a weapon shack yet';
     const build = me.coins >= SHACK_COST ? '; <kbd>Z</kbd> builds one of your own' : '';
@@ -839,6 +841,7 @@ export class Hud {
       const own = e.involves[0] === this.me.id;
       if (own && e.type === 'steal') this.pop(escapeHtml(e.text.replace(this.me.name, 'You')));
       if (own && e.type === 'robbed') this.pop(`⚠ ${escapeHtml(e.text.replace(`${this.me.name} was`, 'You were'))}`, 'threat');
+      if (own && e.type === 'weaponWorn') this.pop(`${escapeHtml(e.text.replace(`${this.me.name}'s`, 'Your'))}: buy a new one at a shack`);
       if (e.type === 'rodSpent' && e.involves[0] === this.me.id) this.pop(escapeHtml(e.text.replace(`${this.me.name}'s`, 'Your')));
       if ((e.type !== 'shackHit' && e.type !== 'shackDown') || e.involves.at(-1) !== this.me.id) continue;
       this.pop(`⚠ ${escapeHtml(e.text.split(' (')[0].replace(`${this.me.name}'s`, 'your'))}!`, 'threat');
@@ -1239,7 +1242,7 @@ export class Hud {
     }
 
     for (const m of sim.mushrooms) {
-      if (!sim.canSeeMushroom(me, m)) continue;
+      if (!(this.view.debug ? m.state === 'growing' : sim.canSeeMushroom(me, m))) continue;
       ctx.fillStyle = '#e8262c';
       ctx.strokeStyle = '#ffffff';
       ctx.lineWidth = 1.2 * k;

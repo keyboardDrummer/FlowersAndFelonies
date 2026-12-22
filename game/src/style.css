@@ -114,6 +114,9 @@ small, .small { color: #56644d; font-size: 12px; }
 #result .hint { font-size: 13px; color: #56644d; }
 
 .label-wrap { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.emote { display: none; position: absolute; bottom: calc(100% + 4px); font-size: 30px; line-height: 1; padding: 5px 8px; white-space: nowrap; background: rgba(255,253,246,0.95); border-radius: 16px; box-shadow: 0 2px 6px rgba(0,0,0,0.25); }
+.emote.up { display: block; animation: emote-pop 0.3s ease-out; }
+@keyframes emote-pop { 0% { transform: scale(0.2); } 70% { transform: scale(1.15); } 100% { transform: scale(1); } }
 .player-label { background: rgba(255,253,246,0.85); padding: 1px 6px; border-radius: 8px; font-size: 12px; white-space: nowrap; }
 .player-label.me { background: rgba(255,240,200,0.95); font-weight: bold; }
 .player-label .coins { color: #b47d00; }

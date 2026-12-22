@@ -175,7 +175,7 @@ describe('heist', () => {
     hold(sim, a, DT);
     a.pos = clearSpot(sim, spot, 16);
     spot.game!.sacks.push({ id: 1, pos: { ...a.pos }, loot: 2 });
-    sim.dropped.push({ id: 1, weapon: 'sword', pos: { ...a.pos }, until: sim.time + 60 });
+    sim.dropped.push({ id: 1, weapon: 'sword', pos: { ...a.pos }, until: sim.time + 60, wearsOut: 0 });
     hold(sim, a, 1);
     expect(sim.bagOf(a)).toBe(2);
     expect(a.carried).toBeNull(); // one press does one thing

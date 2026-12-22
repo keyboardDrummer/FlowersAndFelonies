@@ -429,7 +429,7 @@ describe('dropped weapons', () => {
     populate(sim, ai, { humanName: 'Remy', humanSkills: build, bots: 1 });
     const bot = sim.players.find((p) => !p.isHuman)!;
     bot.pos = { ...OPEN };
-    sim.dropped.push({ id: 1, weapon: 'spear', pos: add(OPEN, v(0, 12)), until: 60 });
+    sim.dropped.push({ id: 1, weapon: 'spear', pos: add(OPEN, v(0, 12)), until: 60, wearsOut: 0 });
     for (let t = 0; t < 15 && !bot.carried; t += DT) {
       ai.update(DT);
       sim.step(DT);

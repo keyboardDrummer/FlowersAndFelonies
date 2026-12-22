@@ -6,8 +6,8 @@ import { REBUILD_WAIT } from './sim/ai';
 import { BIKE_OFF_SECONDS, BIKE_ON_SECONDS, BIKE_PRICE, BIKE_SECONDS, BIKE_TOP } from './sim/bike';
 import { BOOT_LIFE, BOOT_WORN_SECONDS, PLAIN_REGEN, PLAIN_STAMINA, QUIET_COST, QUIET_REGEN, RUNNER_REGEN, SKATE_RAMP, SKATE_START, SKATE_TOP, WINDED_SPEED, bootSpec } from './sim/boots';
 import { PRICE_BASE, PRICE_OWNED_GROWTH, PRICE_TIER_GROWTH } from './sim/cosmetics';
-import { BASH_DELAY, BLOCK_COOLDOWN, BLOCK_TIME, DROPPED_SECONDS, SHIELD_SPEED, STUN_IMMUNE, STUN_SECONDS, WEAPONS, WEAPON_SURVIVAL } from './sim/weapons';
-import { COINS_PER_SHACK, ROD_COST, ROD_GAP, ROD_REACH, SHACKS, SHACK_COST, SHACK_GAP, SHACK_HP, SHACK_SHARE, shackFor } from './sim/shacks';
+import { BASH_DELAY, BLOCK_COOLDOWN, BLOCK_TIME, DROPPED_SECONDS, SHIELD_SPEED, STUN_IMMUNE, STUN_SECONDS, WEAPONS, WEAPON_LIFE, WEAPON_SURVIVAL } from './sim/weapons';
+import { COINS_PER_SHACK, ROD_COST, ROD_GAP, ROD_REACH, SHACKS, SHACK_COST, SHACK_GAP, SHACK_HP, SHACK_SHARE, WEAPON_SHARE, shackFor } from './sim/shacks';
 import {
   BALL_DISPENSE_DELAY,
   BALL_PASS_DIST,
@@ -101,6 +101,7 @@ import {
 import { BAG_SIZE, HANDLING_TIME, HEIST_DURATION, HEIST_LOOT, HIDE_MIN_DIST, COINS_PER_LOOT, STASH_CHECK, STASH_SIGHT } from './sim/heist';
 import { releaseNotesHtml } from './version';
 import { GameType, ZONES } from './sim/zones';
+import { EMOTES } from './sim/emotes';
 import { COINS_PER_DEER, DEER_ALARM, DEER_AWARE, DEER_BLIND, DEER_RUN, DEER_SIGHT, DEER_TOUCH, HERD_DELAY, HERD_SIZE, POINT_BLANK, POINT_BLANK_CALM, deerSightRange } from './sim/herding';
 import { COINS_PER_MUSHROOM, MUSHROOM_DELAY, MUSHROOM_SECONDS, mushroomSightRange } from './sim/mushrooms';
 import { BLIND_SPOT_ANGLE } from './sim/constants';
@@ -209,7 +210,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
       <p>Flowers &amp; Felonies is one big landscape full of small games that everyone plays at the same time. You walk from
       game to game: <b>flower hunts</b>, <b>pigeon shoots</b>, <b>heists</b> and <b>keep-up fields</b>, chase <b>mushrooms</b>, herd <b>deer</b>, plus <b>totems</b> that hand out
       quests to fight or to stop fights. AI players play by the same rules as you and fill the free places.
-      They only attack when a kill pays them coins: on a devil's or angel's quest, in a duel or a revenge, or for a survivor's bounty.</p>
+      They only attack when a kill pays them coins: on a devil's or angel's quest, in a duel or a revenge, or for a survivor's bounty. One exception: an armed lone wolf kills you when you crowd it (see <i>Flower hunt</i>).</p>
       <p>There are no teams: everyone plays for themselves. Your goal is to earn <b>coins</b> (◉). They are your score: they show on your
       name tag and on the leaderboard, and whatever you buy comes off them.</p>
       <h4>Public or private</h4>
@@ -393,6 +394,9 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
       <ul>
         <li>Picked and trampled flowers grow back somewhere else in the bloom, one every ${FLOWER_REGROW_SECONDS} s. That is enough for four to five
         players. With more, you share the same flowers and each earn less, so look for a quieter bloom.</li>
+        <li>Walk into a bloom, or any other game, that is full already, and the aggressive AI players in it let you know: <b>pack hunters</b> show
+        ${EMOTES.angry}, <b>lone wolves</b> shoot their slingshot at you, and one that carries a
+        blade or a bow comes to <b>kill</b> you. They stop when you leave, or when it gets quieter.</li>
         <li>Sprinting over a flower in the open tramples it, whoever it was meant for.</li>
       </ul>
       <h4>${dot('mushroom')}Mushrooms</h4>
@@ -419,7 +423,8 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         shoot from close by or strike. Mind who stands behind the deer: arrows and blades kill your friends too.</li>
         <li>From afar, shoot <b>together</b>: a deer cannot turn in mid-hop. Shoot from different sides, or one at the deer and one just to each side of it. The archers whose shots it had just dodged are paid too.</li>
         <li>When a whole herd is dead, a new one comes ${HERD_DELAY} s later, where nobody is.</li>
-        <li><b>Socialites</b>, the cooperative AI players, form teams of three to five to herd deer, with at least one bow or blade among them. If you are near their herd, they take you as part of the circle.</li>
+        <li><b>Socialites</b>, the cooperative AI players, form teams of three to five to herd deer, with at least one bow or blade among them. If you are near their herd, they take you as part of the circle.
+        One that shows you ${EMOTES.deer} asks you along: walk up to them within 20 s to join, and you get a ${EMOTES.welcome}. Just two of them will set off with you as the third, if one of you has a bow or a blade.</li>
       </ul>
       <h4>${dot('shoot')}Pigeon shoot</h4>
       <ol>
@@ -472,6 +477,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>A ball that touches the ground is gone. The post hands out a ball every ${r1(BALL_DISPENSE_DELAY)} s, so a crowd can keep
         several up. After ${BALL_RESERVE} balls the post moves somewhere else.</li>
         <li>Anyone except the last toucher may catch, passers-by included.</li>
+        <li>A <b>socialite</b> alone at a post has nobody to play with, and shows you ${EMOTES.ball}: walk onto the field within 20 s, stand still, and it gets a ball.</li>
       </ul>`,
   },
   {
@@ -626,7 +632,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>A see-through shack shows where it will stand: green when it can, red when it cannot. Turn it with the mouse wheel or
         <kbd>Z</kbd>, then place it with <kbd>F</kbd> or a click. The arrow points out of its front.</li>
         <li>AI players build too, until there are enough for the crowd. When one is lost, they leave its place open for ${REBUILD_WAIT / 60} minutes: your chance to build there first.</li>
-        <li>You get <b>${pct(SHACK_SHARE)}</b> of every sale to someone else, wherever you are, also as a ghost. It adds up: every ${Math.round(1 / SHACK_SHARE)} coins spent there pay you one.</li>
+        <li>You get <b>${pct(SHACK_SHARE)}</b> of every sale to someone else (<b>${pct(WEAPON_SHARE)}</b> at a smithy or bowyer), wherever you are, also as a ghost. Small sales add up until they pay a whole coin.</li>
       </ul>
       <h4>Bringing one down</h4>
       <ul>
@@ -648,9 +654,9 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
       <h4>Buying</h4>
       <ul>
         <li>You carry <b>one thing at a time</b>: what you buy takes the place of what you carry.</li>
-        <li>It is yours <b>until you die</b>. Coming back to life, you have only the slingshot until you buy again or pick one up.</li>
+        <li>It <b>wears out after ${WEAPON_LIFE / 60} minutes</b> (never during a swing or a duel), and is lost when you die. Buy the same one again for a fresh one. Coming back to life, you have only the slingshot until you buy again or pick one up.</li>
         <li>When someone dies, their weapon has a ${pct(WEAPON_SURVIVAL)} chance to <b>drop to the ground</b>; otherwise it breaks. Anyone alive
-        can pick it up with <kbd>E</kbd>, leaving what they carried in its place. It is gone after ${DROPPED_SECONDS} s.</li>
+        can pick it up with <kbd>E</kbd>, leaving what they carried in its place. It is gone after ${DROPPED_SECONDS} s, and is as worn as it was.</li>
         <li><b>Boots</b> are worn next to your weapon (see <i>Running</i>). They wear out after ${BOOT_LIFE / 60} minutes, and are lost when you die.</li>
       </ul>
       ${SHACKS.filter((k) => k.id === 'melee' || k.id === 'ranged')
@@ -658,7 +664,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         .join('')}
       <h4>The slingshot</h4>
       <ul>
-        <li>Everyone has one: you hold it whenever you carry nothing else. A weapon you buy or pick up takes its place, until you die.</li>
+        <li>Everyone has one: you hold it whenever you carry nothing else. A weapon you buy or pick up takes its place, until it wears out or you die.</li>
         <li>Its stones <b>kill nobody</b>, but a stone that hits someone <b>stuns</b> them for ${r1(STUN_SECONDS)} s: they cannot move, attack or pick anything.
         What they were doing breaks off: picking a flower, a ritual, a draw, a raised shield, sneaking.</li>
         <li>That is short, but enough to keep someone under a falling bolt of lightning, or in reach of a friend's blade.</li>
@@ -743,7 +749,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <tr><th>Shacks</th><th></th></tr>
         <tr><td>Build a shack</td><td class="pts">−${SHACK_COST}</td></tr>
         <tr><td>Build a lightning rod</td><td class="pts">−${ROD_COST}</td></tr>
-        <tr><td>Someone else buys at your shack</td><td class="pts">+${pct(SHACK_SHARE)} of the price</td></tr>
+        <tr><td>Someone else buys at your shack</td><td class="pts">+${pct(SHACK_SHARE)} of the price (weapons ${pct(WEAPON_SHARE)})</td></tr>
         <tr><th>Nothing</th><th></th></tr>
         <tr><td>Starting a game, serving a ball, trampling, dying, or a kill without a quest that pays for it</td><td class="pts">0</td></tr>
       </table>
