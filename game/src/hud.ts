@@ -1232,7 +1232,7 @@ export class Hud {
     }
 
     for (const m of sim.mushrooms) {
-      if (!sim.canSeeMushroom(me, m)) continue;
+      if (!(this.view.debug ? m.state === 'growing' : sim.canSeeMushroom(me, m))) continue;
       ctx.fillStyle = '#e8262c';
       ctx.strokeStyle = '#ffffff';
       ctx.lineWidth = 1.2 * k;

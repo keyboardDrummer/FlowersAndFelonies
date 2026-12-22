@@ -36,7 +36,7 @@ export const HERD_COUNT = 1;
 /** Deer in a new herd. */
 export const HERD_SIZE = 5;
 /** When all deer of a herd are dead, a new herd comes this much later, where nobody is. */
-export const HERD_DELAY = 45;
+export const HERD_DELAY = 10;
 /** Coins for a killed deer, to each of the players who helped, before the zone's multiplier. */
 export const COINS_PER_DEER = 60;
 

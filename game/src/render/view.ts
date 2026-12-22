@@ -468,6 +468,7 @@ export class WorldView {
   private flowers = new Map<number, FlowerView>();
   /** The deer: how far each has faded in, its stride, and how far its head is down. */
   private deerBeams: THREE.Mesh[] = [];
+  private mushroomBeams: THREE.Mesh[] = [];
   private deerViews = new Map<number, DeerModel & { shown: number; stride: number; graze: number }>();
   /** Mushrooms, with a glow above that draws the eye from afar. */
   private mushrooms = new Map<number, { root: THREE.Group; glow: THREE.Sprite; shown: number; rotten: boolean }>();
@@ -501,7 +502,7 @@ export class WorldView {
   /** 0 in the sun, 1 under a storm cloud: the light dims. */
   private gloom = 0;
   private senseBeam!: THREE.Mesh;
-  /** Debug mode: shows what players should not know: the middle and the edge of each bloom, where all deer are, and every pigeon. */
+  /** Debug mode: shows what players should not know: the middle and the edge of each bloom, where all deer and mushrooms are, and every pigeon. */
   debug = false;
   private bloomViews: { beam: THREE.Mesh; edge: THREE.Mesh }[] = [];
   private sparkleTexture = makeSparkleTexture();
@@ -1020,21 +1021,32 @@ export class WorldView {
   /** Debug mode: a thin beam on every deer, orange, or red while it is cornered. */
   private updateDeerDebug() {
     const deer = this.debug ? this.sim.deer.filter(alive) : [];
-    while (this.deerBeams.length < deer.length) {
+    this.placeBeams(this.deerBeams, deer, (d) => (d.state === 'cornered' ? 0xff2020 : 0xff8c1a));
+  }
+
+  /** Debug mode: a thin purple beam on every mushroom that can still be picked. */
+  private updateMushroomDebug() {
+    const growing = this.debug ? this.sim.mushrooms.filter((m) => m.state === 'growing') : [];
+    this.placeBeams(this.mushroomBeams, growing, () => 0xb050ff);
+  }
+
+  /** Puts a thin beam on each of these, and hides the beams left over. */
+  private placeBeams<T extends { pos: Vec2 }>(beams: THREE.Mesh[], on: T[], color: (t: T) => number) {
+    while (beams.length < on.length) {
       const beam = new THREE.Mesh(
         new THREE.CylinderGeometry(0.12, 0.12, 40, 6, 1, true),
         new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.55, depthWrite: false, fog: false }),
       );
       this.scene.add(beam);
-      this.deerBeams.push(beam);
+      beams.push(beam);
     }
-    this.deerBeams.forEach((beam, i) => {
-      const d = deer[i];
-      beam.visible = !!d;
-      if (!d) return;
-      const at = this.near(d.pos);
-      beam.position.set(at.x, this.sim.world.groundAt(d.pos) + 21.5, at.z);
-      (beam.material as THREE.MeshBasicMaterial).color.setHex(d.state === 'cornered' ? 0xff2020 : 0xff8c1a);
+    beams.forEach((beam, i) => {
+      const t = on[i];
+      beam.visible = !!t;
+      if (!t) return;
+      const at = this.near(t.pos);
+      beam.position.set(at.x, this.sim.world.groundAt(t.pos) + 21.5, at.z);
+      (beam.material as THREE.MeshBasicMaterial).color.setHex(color(t));
     });
   }
 
@@ -1571,7 +1583,7 @@ export class WorldView {
       const ground = sim.world.terrainAt(m.pos.x, m.pos.z);
       mv.root.position.set(mp.x, ground, mp.z);
       mv.glow.position.set(mp.x, ground + 1.2 + 0.1 * Math.sin(time * 2 + m.id), mp.z);
-      const seen = m.state === 'rotten' ? !me.ghost && dist(me.pos, m.pos) < 25 : sim.canSeeMushroom(me, m);
+      const seen = m.state === 'rotten' ? !me.ghost && dist(me.pos, m.pos) < 25 : (this.debug && m.state === 'growing') || sim.canSeeMushroom(me, m);
       mv.shown += ((seen ? 1 : 0) - mv.shown) * Math.min(1, dt * (m.state === 'picked' ? 10 : 4));
       if (m.state === 'rotten' && !mv.rotten) {
         mv.rotten = true;
@@ -1886,6 +1898,7 @@ export class WorldView {
     this.updateDeer(me, dt, time);
     this.updateBloomDebug();
     this.updateDeerDebug();
+    this.updateMushroomDebug();
 
     // Sixth sense beam on the sensed flower.
     const sensed = me.sense && me.sense.flowerId !== null ? sim.flower(me.sense.flowerId) : undefined;
