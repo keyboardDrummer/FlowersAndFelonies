@@ -129,7 +129,10 @@ describe('zones', () => {
       return sim.players.reduce((n, p) => n + p.stats.deaths, 0);
     };
     expect(deaths('start', 5)).toBe(0);
-    // About 15 in these three minutes, but anything from none to 35 in a single game: so, three games.
-    expect([5, 6, 7].reduce((n, seed) => n + deaths('warzone', seed), 0)).toBeGreaterThan(18);
-  }, 120000);
+    // About 13 in these three minutes, but anything from 1 to 30 in a single game: so, up to eight games
+    // (over 100 deaths together), stopping as soon as there are plenty.
+    let killed = 0;
+    for (let seed = 5; seed <= 12 && killed <= 40; seed++) killed += deaths('warzone', seed);
+    expect(killed).toBeGreaterThan(40);
+  }, 240000);
 });

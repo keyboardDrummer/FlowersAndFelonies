@@ -603,7 +603,7 @@ describe('AI players', () => {
     expect(total.kill / seeds.length).toBeGreaterThan(2);
     // Fighting does not crowd out the sport. (About 300 a game on average, but it swings a lot between seeds.)
     expect(total.picked / seeds.length).toBeGreaterThan(150);
-  }, 120000);
+  }, 90000);
 
 });
 
