@@ -76,21 +76,21 @@ export const PLAIN: Zone = {
 };
 
 /**
- * The numbers of games follow the shares in the designer guide. Solo safe: flower hunt and crow hunt. Cooperative safe:
+ * The numbers of games follow the shares in the designer guide. Solo safe: flower hunt and pigeon shoot. Cooperative safe:
  * keep-up. Competitive safe: heist. Competitive dangerous: the devil, angel and survival quests, and duels.
  * Competitive risky is pickpocketing: it has no place of its own, so it is not counted here. (The warzone
- * has one flower hunt and one crow hunt: a little over its share, but fewer would leave one of them out.)
+ * has one flower hunt and one pigeon shoot: a little over its share, but fewer would leave one of them out.)
  */
 export const ZONES: (Zone & { id: ZoneId })[] = [
   {
     id: 'start',
     name: 'Start',
     title: 'Start zone',
-    blurb: 'Sunny meadows with long views, and two roaming storm clouds. Safe games: flower hunts, crow hunts, keep-up and heists.',
+    blurb: 'Sunny meadows with long views, and two roaming storm clouds. Safe games: flower hunts, pigeon shoots, keep-up and heists.',
     danger: 'Nobody is paid to attack you; mind the lightning',
     multiplier: { soloSafe: 1, cooperativeSafe: 1, competitiveSafe: 1, competitiveRisky: 1, competitiveDangerous: 1 },
     halfSize: 130,
-    // For now more crow hunts and fewer heists than the designer guide's shares (the user's choice).
+    // For now more pigeon shoots and fewer heists than the designer guide's shares (the user's choice).
     games: { blooms: 3, mushrooms: 3, shootSpots: 3, ballFields: 3, heistSpots: 2 },
     totems: { devil: 0, angel: 0, survival: 0, judge: 3 },
     storms: 2,

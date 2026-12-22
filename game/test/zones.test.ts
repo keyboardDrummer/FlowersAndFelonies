@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { AIDirector } from '../src/sim/ai';
 import { populate, worldOptionsFor } from '../src/sim/roster';
-import { DUEL_STAKE, COINS_PER_FLOWER, COINS_PER_KILL, COINS_PER_PASS, COINS_PER_CROW, Sim, emptyInput } from '../src/sim/sim';
+import { DUEL_STAKE, COINS_PER_FLOWER, COINS_PER_KILL, COINS_PER_PASS, COINS_PER_PIGEON, Sim, emptyInput } from '../src/sim/sim';
 import { SHACK_COST, COINS_PER_SHACK } from '../src/sim/shacks';
 import { COINS_PER_LOOT } from '../src/sim/heist';
 import { World } from '../src/sim/world';
@@ -39,7 +39,7 @@ describe('zones', () => {
   it('pay follows the designer guide: the first zone with a type of game pays ×1, more danger pays more', () => {
     const [start, average, war] = ZONES.map((z) => game(z.id).pay);
     expect([start.flower, average.flower, war.flower]).toEqual([1, 1.5, 4].map((m) => m * COINS_PER_FLOWER));
-    expect([start.crow, average.crow, war.crow]).toEqual([1, 1.5, 4].map((m) => m * COINS_PER_CROW));
+    expect([start.pigeon, average.pigeon, war.pigeon]).toEqual([1, 1.5, 4].map((m) => m * COINS_PER_PIGEON));
     expect([start.pass, average.pass, war.pass]).toEqual([1, 1.5, 3.5].map((m) => m * COINS_PER_PASS));
     expect([start.loot, average.loot, war.loot]).toEqual([1, 1.5, 3.5].map((m) => m * COINS_PER_LOOT));
     expect([average.kill, war.kill]).toEqual([COINS_PER_KILL, 2 * COINS_PER_KILL]);

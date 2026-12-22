@@ -158,7 +158,7 @@ describe('blooms', () => {
     for (const z of ZONES) {
       for (const seed of [1, 2]) {
         const sim = new Sim(new World(seed, undefined, z), seed + 1, worldOptionsFor(40));
-        // (Read again each time: crow hunt spots move along with their flocks.)
+        // (Read again each time: pigeon shoot spots move along with their flocks.)
         const games = () => [...sim.ranges, ...sim.fields, ...sim.heists].map((g) => g.arena);
         let over = 0;
         let looks = 0;

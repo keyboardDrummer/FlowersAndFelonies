@@ -65,9 +65,9 @@ const FRIEND_COLOR = '#5cf28a';
 const HEIST_FREE = hex(HEIST_COLORS.free);
 const HEIST_RUNNING = hex(HEIST_COLORS.running);
 const SHOOT_RUNNING = '#ff9f40';
-const crowsLeft = (sim: Sim, g: ShootGame) =>
-  g.crowIds.filter((id) => {
-    const pg = sim.crow(id);
+const pigeonsLeft = (sim: Sim, g: ShootGame) =>
+  g.pigeonIds.filter((id) => {
+    const pg = sim.pigeon(id);
     return !!pg && (pg.state === 'perched' || pg.state === 'sky' || (pg.state === 'flying' && !pg.leaving));
   }).length;
 const fmt = (s: number) => {
@@ -292,7 +292,7 @@ export class Hud {
         button('1', 'duel', '<span class="duel">Duel</span> anyone', short('duel'), SENSE_COST.duel) +
         button('2', 'duelFriends', '<span class="duel">Duel</span> a friend <small>(friends only)</small>', short('duel'), SENSE_COST.duel) +
         `<p class="small">Keep still for a moment to call for a duel (rituals cost Sixth sense). When someone else calls too, you fight with the weapon you carry (a sword is lent if you have none): whoever kills the other takes ${this.sim.pay.duel} coins from them. ` +
-        `The duel runs in the background: quests, flowers and crow hunts go on meanwhile.</p>` +
+        `The duel runs in the background: quests, flowers and pigeon shoots go on meanwhile.</p>` +
         find(3);
     }
     this.ritualMenu.innerHTML = '<div class="title">Rituals <small><kbd>B</kbd> closes</small></div>' + body;
@@ -551,14 +551,14 @@ export class Hud {
         (h.emptyTime > 0 ? ` · <span class="warn">nobody in the area, it stops in ${fmt(15 - h.emptyTime)}</span>` : '');
     } else if (sg && range) {
       this.status.innerHTML =
-        `<b class="shoot">Crow hunt</b> · ${crowsLeft(sim, sg)} crows left` +
+        `<b class="shoot">Pigeon shoot</b> · ${pigeonsLeft(sim, sg)} pigeons left` +
         ` · you hit <b>${sg.hits[me.id] ?? 0}</b>` +
         (sg.leaving
           ? ' · <span class="warn">the flock is flying off</span>'
           : sim.inSky(sg)
-            ? ' · <span class="warn">the crows are up in the sky: wait for them to land</span>'
+            ? ' · <span class="warn">the pigeons are up in the sky: wait for them to land</span>'
             : '') +
-        (sim.canShootCrows(me)
+        (sim.canShootPigeons(me)
           ? ` · <kbd>F</kbd>/click: ${me.item === 'slingshot' ? 'sling' : 'shoot'} · the first shot scatters them: shoot together with others`
           : ` · <span class="warn">you cannot hunt with ${weaponWithArticle(me.carried!)}: only with the slingshot (or a bow)</span>`);
     } else if (sim.fieldOf(me)) {
@@ -604,14 +604,14 @@ export class Hud {
             ? 'A new heist is getting ready…'
             : 'This <b class="heist">heist</b> is <b>free</b>. Start it at the treasure chest in the middle: hide loot in a stash, and rob the stashes of others.';
       } else if (nearRange && !nearRange.game && dist(me.pos, nearRange.arena.center) < nearRange.arena.radius) {
-        this.status.innerHTML = 'No crows here now: a new flock is on its way somewhere.';
+        this.status.innerHTML = 'No pigeons here now: a new flock is on its way somewhere.';
       } else {
         const rally = this.nearestField(true);
         const shoots: string[] = [];
         if (runningShoot) shoots.push(`a flock ${this.where(runningShoot.arena.center)}`);
         this.status.innerHTML =
           '<b>Flowers</b> bloom somewhere: see where others are picking, or <kbd>B</kbd> to find a flower. ' +
-          (shoots.length ? `<span class="shoot">Crow hunt</span>: ${shoots[0]}. ` : '') +
+          (shoots.length ? `<span class="shoot">Pigeon shoot</span>: ${shoots[0]}. ` : '') +
           heistText +
           (rally ? `<span class="keepup">Keep-up</span>: a rally is on ${this.where(rally.arena.center)}. ` : '') +
           this.shackText() +
@@ -940,7 +940,7 @@ export class Hud {
       r.reason === 'abandoned'
         ? 'Everyone left the area.'
         : r.reason === 'cleared'
-          ? 'No crows left.'
+          ? 'No pigeons left.'
           : "Time's up.";
     const mine = r.picks[this.me.id] ?? 0;
     const ranking = Object.entries(r.picks)
@@ -957,9 +957,9 @@ export class Hud {
         ? `<h2>Heist over</h2><p class="why">${reason}</p>` +
           `<p>Your stash holds <b>${mine}</b> loot · <span class="big">+${r.earned?.[this.me.id] ?? 0}</span></p>` +
           `<p class="small">You robbed ${r.robbed?.[this.me.id] ?? 0} from others. ${r.trampled ? `${r.trampled} loot was in nobody's stash.` : 'All loot was in a stash.'}</p>`
-        : `<h2>Crow hunt over</h2><p class="why">${reason}</p>` +
+        : `<h2>Pigeon shoot over</h2><p class="why">${reason}</p>` +
           `<p>You hit <b>${mine}</b> of ${r.picked}${r.trampled ? ` (${r.trampled} flew off)` : ''} · <span class="big">+${r.earned?.[this.me.id] ?? 0}</span></p>` +
-          `<p class="small">${this.sim.pay.crow} coins for a crow in a tree, ${this.sim.pay.flyingCrow} for one in flight.</p>`) +
+          `<p class="small">${this.sim.pay.pigeon} coins for a pigeon in a tree, ${this.sim.pay.flyingPigeon} for one in flight.</p>`) +
       (ranking ? `<ol class="ranking">${ranking}</ol>` : '');
     this.result.style.display = 'block';
     this.result.querySelector('.close')!.addEventListener('click', () => this.closeResult());
@@ -1046,7 +1046,7 @@ export class Hud {
     ctx.fillStyle = pattern;
     ctx.fillRect(0, 0, size, size);
 
-    // Where the flocks of crows are now (a spot without one is not shown).
+    // Where the flocks of pigeons are now (a spot without one is not shown).
     for (const r of sim.ranges) {
       if (!r.game || r.game.leaving) continue;
       const a = r.arena;
@@ -1126,12 +1126,12 @@ export class Hud {
       ctx.arc(x, z, 4 * k, 0, Math.PI * 2);
       ctx.fill();
     }
-    // Crows you can see (debug mode: all of them, coloured by what they do: sitting, landing, up in the sky).
-    const debugCrow: Partial<Record<string, string>> = { perched: '#ffe14d', flying: '#ff9f40', sky: '#7fd4ff' };
-    for (const pg of sim.crows) {
+    // Pigeons you can see (debug mode: all of them, coloured by what they do: sitting, landing, up in the sky).
+    const debugPigeon: Partial<Record<string, string>> = { perched: '#ffe14d', flying: '#ff9f40', sky: '#7fd4ff' };
+    for (const pg of sim.pigeons) {
       const live = pg.state === 'perched' || pg.state === 'flying' || pg.state === 'sky';
-      if (this.view.debug ? !live || pg.leaving : (pg.state !== 'perched' && pg.state !== 'flying') || !sim.canSeeCrow(me, pg)) continue;
-      ctx.fillStyle = this.view.debug ? debugCrow[pg.state]! : '#e8edf3';
+      if (this.view.debug ? !live || pg.leaving : (pg.state !== 'perched' && pg.state !== 'flying') || !sim.canSeePigeon(me, pg)) continue;
+      ctx.fillStyle = this.view.debug ? debugPigeon[pg.state]! : '#e8edf3';
       ctx.fillRect(tx(pg.pos.x) - 1.5 * k, tz(pg.pos.z) - 1.5 * k, 3 * k, 3 * k);
     }
     // Keep-up fields: a round post mark, and the ball when one is in the air.

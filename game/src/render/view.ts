@@ -22,12 +22,12 @@ import {
   SWORD_RANGE,
   SURVIVAL_GATHER_SECONDS,
   SURVIVAL_RANGE,
-  Crow,
+  Pigeon,
   Player,
   Sim,
   Totem,
   TotemKind,
-  crowAt,
+  pigeonAt,
   ghostOnly,
   BLOOM_RADIUS,
   bloomPos,
@@ -155,14 +155,14 @@ const RUBBLE_SECONDS = 10;
 export const SHOP_COLOR = shackSpec('fun').color;
 
 /** Which sport a game totem stands for. */
-type Sport = 'crows' | 'heist' | 'keepup';
+type Sport = 'pigeons' | 'heist' | 'keepup';
 
 interface GameMarker {
   group: THREE.Group;
   ring: THREE.Mesh;
   /** A glowing band around the pedestal in the game's state colour. */
   band: THREE.Mesh;
-  /** What sits on top (the bouquet or the crow): it moves a little, so it looks alive. */
+  /** What sits on top (the bouquet or the pigeon): it moves a little, so it looks alive. */
   sway: THREE.Object3D;
   boundary: THREE.Mesh | null;
   arenaId: number;
@@ -270,7 +270,7 @@ const SLASH_MAT = new THREE.MeshBasicMaterial({
   depthWrite: false,
   blending: THREE.AdditiveBlending,
 });
-/** The colours of a crow hunt's marker: free, running, resting. */
+/** The colours of a pigeon shoot's marker: free, running, resting. */
 export const HEIST_COLORS = { free: 0x2ec4b6, running: 0xffc21a, resting: 0x999999 };
 export const SHOOT_COLORS = { free: 0x6ab7ff, running: 0xff9f40, resting: 0x999999 };
 
@@ -283,21 +283,21 @@ export const aimElevation = (cameraPitch: number) => Math.max(-0.25, Math.min(1.
 /** The lowest the camera goes: below this it stays put and tilts up instead, so it never digs into the ground. */
 const CAMERA_LOW_PITCH = 0.1;
 
-const CROW_LOOK = {
+const PIGEON_LOOK = {
   body: new THREE.SphereGeometry(0.17, 12, 10),
   head: new THREE.SphereGeometry(0.1, 10, 8),
   beak: new THREE.ConeGeometry(0.025, 0.08, 6),
   wing: new THREE.SphereGeometry(0.15, 10, 6),
   tail: new THREE.BoxGeometry(0.12, 0.02, 0.16),
   eye: new THREE.SphereGeometry(0.018, 6, 4),
-  // Black, with a blue sheen on the neck, and a dark beak.
-  grey: new THREE.MeshLambertMaterial({ color: 0x26262e }),
-  dark: new THREE.MeshLambertMaterial({ color: 0x18181e }),
-  neck: new THREE.MeshLambertMaterial({ color: 0x2b2f44, emissive: 0x1a2250, emissiveIntensity: 0.5 }),
-  beakMat: new THREE.MeshLambertMaterial({ color: 0x3a3a3a }),
+  // Grey, with a green and purple sheen on the neck, and an orange beak.
+  grey: new THREE.MeshLambertMaterial({ color: 0x9aa3b0 }),
+  dark: new THREE.MeshLambertMaterial({ color: 0x6a7280 }),
+  neck: new THREE.MeshLambertMaterial({ color: 0x5e8f7d, emissive: 0x2a2a55, emissiveIntensity: 0.4 }),
+  beakMat: new THREE.MeshLambertMaterial({ color: 0xe0a25a }),
 };
 
-interface CrowView {
+interface PigeonView {
   root: THREE.Group;
   wings: THREE.Object3D[];
   shown: number;
@@ -305,9 +305,9 @@ interface CrowView {
   mark?: THREE.Mesh;
 }
 
-/** Debug mode: the crow markers, by what the crow is doing. */
-const CROW_MARK_GEO = new THREE.OctahedronGeometry(0.35);
-const CROW_MARK_COLORS = { perched: 0xffe14d, flying: 0xff9f40, sky: 0x7fd4ff, hit: 0xff4d4d, fled: 0xffffff };
+/** Debug mode: the pigeon markers, by what the pigeon is doing. */
+const PIGEON_MARK_GEO = new THREE.OctahedronGeometry(0.35);
+const PIGEON_MARK_COLORS = { perched: 0xffe14d, flying: 0xff9f40, sky: 0x7fd4ff, hit: 0xff4d4d, fled: 0xffffff };
 
 const ARROW_GEO = {
   shaft: new THREE.CylinderGeometry(0.02, 0.02, 0.8, 5),
@@ -319,10 +319,10 @@ const ARROW_GEO = {
 const STONE_GEO = new THREE.DodecahedronGeometry(0.07, 0);
 const STONE_MAT = new THREE.MeshLambertMaterial({ color: 0x8a8578 });
 
-/** A crow model facing +z, about 0.5 m long, with its wings on pivots for flapping. */
-function buildCrow(): { root: THREE.Group; wings: THREE.Object3D[] } {
+/** A pigeon model facing +z, about 0.5 m long, with its wings on pivots for flapping. */
+function buildPigeon(): { root: THREE.Group; wings: THREE.Object3D[] } {
   const root = new THREE.Group();
-  const L = CROW_LOOK;
+  const L = PIGEON_LOOK;
   const body = new THREE.Mesh(L.body, L.grey);
   body.scale.set(1, 0.9, 1.35);
   const head = new THREE.Mesh(L.head, L.dark);
@@ -476,7 +476,7 @@ export class WorldView {
   private ballViews: BallView[] = [];
   private totemViews = new Map<number, TotemView>();
   private arrowViews: THREE.Group[] = [];
-  private crowViews = new Map<number, CrowView>();
+  private pigeonViews = new Map<number, PigeonView>();
   private shootMarkers: GameMarker[] = [];
   private heistMarkers: GameMarker[] = [];
   /** The loot in each heist's chest: one piece goes with every piece taken. */
@@ -496,7 +496,7 @@ export class WorldView {
   /** 0 in the sun, 1 under a storm cloud: the light dims. */
   private gloom = 0;
   private senseBeam!: THREE.Mesh;
-  /** Debug mode: shows what players should not know: the middle and the edge of each bloom, and every crow. */
+  /** Debug mode: shows what players should not know: the middle and the edge of each bloom, and every pigeon. */
   debug = false;
   private bloomViews: { beam: THREE.Mesh; edge: THREE.Mesh }[] = [];
   private sparkleTexture = makeSparkleTexture();
@@ -825,7 +825,7 @@ export class WorldView {
   /**
    * The totem in the middle of a game's area, where you start (or join) the game: a
    * stone pedestal with what the game is about on top, so it is recognisable from
-   * afar. The crow hunt has a big crow on a perch with a catapult leaning against it,
+   * afar. The pigeon shoot has a big pigeon on a perch with a catapult leaning against it,
    * the heist a chest of loot. (A keep-up post gets its pile of balls from buildFieldMarker.)
    */
   private buildMarker(sport: Sport): GameMarker {
@@ -882,15 +882,15 @@ export class WorldView {
         pile.push(piece);
       }
       this.hoardPiles.push(pile);
-    } else if (sport === 'crows') {
-      // A perch with a big crow on it...
+    } else if (sport === 'pigeons') {
+      // A perch with a big pigeon on it...
       const post = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 1.1, 8), wood);
       post.position.y = 0.55;
       const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.1, 8), wood);
       bar.rotation.z = Math.PI / 2;
       bar.position.y = 1.1;
       sway.add(post, bar);
-      const bird = buildCrow().root;
+      const bird = buildPigeon().root;
       bird.scale.setScalar(2.6);
       bird.position.y = 1.5;
       sway.add(bird);
@@ -1858,8 +1858,8 @@ export class WorldView {
       (bv.shadow.material as THREE.MeshBasicMaterial).opacity = Math.max(0.08, 0.35 - above * 0.03);
     });
 
-    // Crow hunts have no totem: only a faint ring on the ground where a flock is now.
-    while (this.shootMarkers.length < sim.ranges.length) this.shootMarkers.push(this.buildMarker('crows'));
+    // Pigeon shoots have no totem: only a faint ring on the ground where a flock is now.
+    while (this.shootMarkers.length < sim.ranges.length) this.shootMarkers.push(this.buildMarker('pigeons'));
     this.shootMarkers.forEach((m, i) => {
       const r = sim.ranges[i];
       m.group.visible = false;
@@ -1877,17 +1877,17 @@ export class WorldView {
 
     this.drawHeists(time);
 
-    // Crows: up in the trees (seen only within Sight), flapping between them, or tumbling down when hit.
-    const liveCrows = new Set<number>();
-    for (const pg of sim.crows) {
-      liveCrows.add(pg.id);
-      this.drawCrow(pg, time, dt);
+    // Pigeons: up in the trees (seen only within Sight), flapping between them, or tumbling down when hit.
+    const livePigeons = new Set<number>();
+    for (const pg of sim.pigeons) {
+      livePigeons.add(pg.id);
+      this.drawPigeon(pg, time, dt);
     }
-    for (const [id, v] of this.crowViews) {
-      if (liveCrows.has(id)) continue;
+    for (const [id, v] of this.pigeonViews) {
+      if (livePigeons.has(id)) continue;
       this.scene.remove(v.root);
       if (v.mark) this.scene.remove(v.mark);
-      this.crowViews.delete(id);
+      this.pigeonViews.delete(id);
     }
 
     // Shacks: only the living can see them, but for the markets.
@@ -1945,7 +1945,7 @@ export class WorldView {
       }
       else if (e.type === 'pass') this.burst(e.at, y + 2, [0xff5252, 0x40c4ff, 0xffd740, 0xffffff], 14, 3, 5);
       else if (e.type === 'drop') this.burst(e.at, y + 0.2, [0x8a6a42, 0x6b5b3a], 10, 2, 8);
-      else if (e.type === 'crow') this.burst(e.at, e.y ?? y + 4, [0xffffff, 0xcfd6df, 0x9aa3b0], 22, 2.5, 3);
+      else if (e.type === 'pigeon') this.burst(e.at, e.y ?? y + 4, [0xffffff, 0xcfd6df, 0x9aa3b0], 22, 2.5, 3);
     }
     for (let i = this.particles.length - 1; i >= 0; i--) {
       const q = this.particles[i];
@@ -2080,7 +2080,7 @@ export class WorldView {
     this.labels.render(this.scene, this.camera);
   }
 
-  /** Everything that moves (players, crows, arrows, balls, effects): not drawn in the blind spot behind you. */
+  /** Everything that moves (players, pigeons, arrows, balls, effects): not drawn in the blind spot behind you. */
   private movers(): Mover[] {
     const out: Mover[] = [];
     const add = (reach: number, ...objects: THREE.Object3D[]) => {
@@ -2096,7 +2096,7 @@ export class WorldView {
       }
     }
     for (const [id, bv] of this.bikeViews) if (id !== mine) add(2.5, bv.root);
-    for (const pv of this.crowViews.values()) add(1, pv.root);
+    for (const pv of this.pigeonViews.values()) add(1, pv.root);
     add(1, ...this.arrowViews, ...this.dropViews.values());
     for (const b of this.ballViews) add(1, b.ball, b.shadow);
     for (const p of this.particles) add(0.2, p.mesh);
@@ -2182,32 +2182,32 @@ export class WorldView {
     this.crosshair.style.top = `${((1 - p.y) / 2) * window.innerHeight}px`;
   }
 
-  private crowView(pg: Crow): CrowView {
-    let pv = this.crowViews.get(pg.id);
+  private pigeonView(pg: Pigeon): PigeonView {
+    let pv = this.pigeonViews.get(pg.id);
     if (pv) return pv;
-    const { root, wings } = buildCrow();
-    // Drawn a bit larger than life, so a crow in a tree is a fair target on screen.
+    const { root, wings } = buildPigeon();
+    // Drawn a bit larger than life, so a pigeon in a tree is a fair target on screen.
     root.scale.setScalar(0.001);
     this.scene.add(root);
     pv = { root, wings, shown: 0 };
-    this.crowViews.set(pg.id, pv);
+    this.pigeonViews.set(pg.id, pv);
     return pv;
   }
 
-  private drawCrow(pg: Crow, time: number, dt: number) {
+  private drawPigeon(pg: Pigeon, time: number, dt: number) {
     const sim = this.sim;
     const me = this.viewer;
-    const v = this.crowView(pg);
+    const v = this.pigeonView(pg);
     const w = sim.world;
     let pos = pg.pos;
     let y = pg.y;
-    let visible = pg.state === 'hit' ? dist(me.pos, pg.pos) < 60 : sim.canSeeCrow(me, pg);
+    let visible = pg.state === 'hit' ? dist(me.pos, pg.pos) < 60 : sim.canSeePigeon(me, pg);
     if (pg.state === 'flying' || pg.state === 'sky') {
-      const at = crowAt(pg, sim.time);
+      const at = pigeonAt(pg, sim.time);
       pos = at.pos;
       y = at.y;
       // Facing the way it flies (circling in the sky).
-      const next = crowAt(pg, sim.time + 0.1);
+      const next = pigeonAt(pg, sim.time + 0.1);
       v.root.rotation.set(0, heading(sub(next.pos, at.pos)), 0);
       const flap = Math.sin(time * 28 + pg.id) * 0.9;
       v.wings[0].rotation.z = flap;
@@ -2227,7 +2227,7 @@ export class WorldView {
       v.wings[0].rotation.z = 0.15;
       v.wings[1].rotation.z = -0.15;
     } else visible = false;
-    // Debug mode: every crow still around is drawn, Sight or not, with a marker over it.
+    // Debug mode: every pigeon still around is drawn, Sight or not, with a marker over it.
     const debugged = this.debug && pg.state !== 'fled' && (pg.state !== 'hit' || sim.time - pg.hitAt < 3);
     if (debugged) visible = true;
     v.shown += ((visible ? 1 : 0) - v.shown) * Math.min(1, dt * 6);
@@ -2236,14 +2236,14 @@ export class WorldView {
     v.root.position.set(at.x, y, at.z);
     v.root.scale.setScalar(Math.max(0.001, v.shown) * 1.5);
     if (debugged && !v.mark) {
-      v.mark = new THREE.Mesh(CROW_MARK_GEO, new THREE.MeshBasicMaterial({ color: 0xffffff, depthTest: false, transparent: true, opacity: 0.85 }));
+      v.mark = new THREE.Mesh(PIGEON_MARK_GEO, new THREE.MeshBasicMaterial({ color: 0xffffff, depthTest: false, transparent: true, opacity: 0.85 }));
       v.mark.renderOrder = 10;
       this.scene.add(v.mark);
     }
     if (v.mark) {
       v.mark.visible = debugged;
       if (debugged) {
-        (v.mark.material as THREE.MeshBasicMaterial).color.setHex(CROW_MARK_COLORS[pg.state]);
+        (v.mark.material as THREE.MeshBasicMaterial).color.setHex(PIGEON_MARK_COLORS[pg.state]);
         // About the same size on screen however far off, so a flock stands out from a distance.
         const far = Math.max(1, this.camera.position.distanceTo(v.mark.position) / 12);
         v.mark.scale.setScalar(far);

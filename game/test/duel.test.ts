@@ -308,7 +308,7 @@ describe('a duel runs in the background', () => {
     expect(a.quest?.kind).toBe('angel');
   });
 
-  it('during a duel you can play a crow hunt: the lent sword turns into the slingshot there, and back outside', () => {
+  it('during a duel you can play a pigeon shoot: the lent sword turns into the slingshot there, and back outside', () => {
     const { sim, a, b } = setup();
     callDuel(sim, a);
     callDuel(sim, b);
@@ -324,7 +324,7 @@ describe('a duel runs in the background', () => {
     expect(a.item).toBe('sword');
   });
 
-  it('a duel that starts or ends during a crow hunt leaves the slingshot in hand', () => {
+  it('a duel that starts or ends during a pigeon shoot leaves the slingshot in hand', () => {
     const { sim, a, b } = setup();
     const r = sim.ranges[0];
     a.pos = add(r.arena.center, v(1, 0));

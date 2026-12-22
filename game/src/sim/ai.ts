@@ -19,7 +19,7 @@ import {
   SLING_DRAW,
   BLOOM_RADIUS,
   CLAIM_RANGE,
-  Crow,
+  Pigeon,
   ShootGame,
   ShootSpot,
   EventType,
@@ -39,7 +39,7 @@ import {
   TotemKind,
   TotemMemory,
   emptyInput,
-  crowAt,
+  pigeonAt,
   SURVIVAL_CALL_RANGE,
   SURVIVAL_RANGE,
   DroppedWeapon,
@@ -156,7 +156,7 @@ const DEVIL_RITUAL_EVERY = 20;
 export const ARM_WISH: Lean = { peaceful: 0.15, aggressive: 0.6 };
 /**
  * How keen a bot with only the slingshot is to buy a weapon at all, rolled once per life. One that does not keeps
- * playing crow hunts, which take the slingshot. (On a quest to kill, it always is.)
+ * playing pigeon shoots, which take the slingshot. (On a quest to kill, it always is.)
  */
 export const ARM_WISH_UNARMED: Lean = { peaceful: 0.35, aggressive: 0.9 };
 /** What it likes to buy, and how much: lone wolves weapons for up close and the crossbow, the others the longbow or the shield. */
@@ -228,7 +228,7 @@ const SHOP_PATIENCE = 20;
 export const PREFERENCE = {
   // Gathering flowers is quiet work: hermits like it most.
   hunt: { peaceful: { solo: 1.5, team: 1.1 }, aggressive: 1 },
-  // A crow hunt is about aim, which the aggressive like a little more.
+  // A pigeon shoot is about aim, which the aggressive like a little more.
   shoot: { peaceful: 1.1, aggressive: 1.2 },
   heist: { peaceful: 1.1, aggressive: { solo: 1.6, team: 1.2 } },
   // Keep-up is team play.
@@ -359,26 +359,26 @@ type Goal =
 const goalKey = (g: Goal) =>
   g.kind === 'hunt' ? 'f' : g.kind === 'shoot' ? `s${g.spot.arena.id}` : g.kind === 'heist' ? `l${g.spot.arena.id}` : g.kind === 'ball' ? `b${g.field.arena.id}` : `t${g.totem.id}`;
 
-/** A bot shoots crows from about this far: close enough to aim, far enough not to startle them. */
+/** A bot shoots pigeons from about this far: close enough to aim, far enough not to startle them. */
 const SHOOT_NEAR = 8;
 const SHOOT_FAR = 13;
 /** How far a bot fires at a bird in flight. */
 const SHOOT_FLYING_MAX = 18;
-/** How far off a bot may aim, to the side (radians) at a perched crow and at one in flight, and up or down (m). */
+/** How far off a bot may aim, to the side (radians) at a perched pigeon and at one in flight, and up or down (m). */
 const SHOOT_ERROR_PERCHED = 0.11;
 // A bird in flight is a wild guess for a bot: it nearly always misses.
 const SHOOT_ERROR_FLYING = 0.45;
 const SHOOT_ERROR_HEIGHT = 0.6;
 const SHOOT_ERROR_HEIGHT_FLYING = 2.5;
-/** A bot waits for the crows to sit in the trees; only once in this many landings does it try one still in flight. */
+/** A bot waits for the pigeons to sit in the trees; only once in this many landings does it try one still in flight. */
 const FLYING_TRY = 0.1;
-/** A bot hears a flock of crows this far off (they are loud), and goes to it. */
+/** A bot hears a flock of pigeons this far off (they are loud), and goes to it. */
 const HEAR_FLOCK = 45;
 /** A team player calls a volley this far ahead (s), so the others in on it can aim; it lets go within the slack of the call. */
 const VOLLEY_CALL = 1.0;
 const VOLLEY_SLACK = 0.1;
-/** Which bot aims at a crow, and when it last did. */
-const aimedAt = new WeakMap<Crow, { by: number; t: number }>();
+/** Which bot aims at a pigeon, and when it last did. */
+const aimedAt = new WeakMap<Pigeon, { by: number; t: number }>();
 /** The volley called at each flock, shared by the bots hunting it. */
 const volleys = new WeakMap<ShootGame, { at: number }>();
 /** A bot takes up to this long (s) to line up its next shot once the slingshot is ready again. */
@@ -525,19 +525,19 @@ export class BotBrain {
   private mushroomRolls = new Map<number, boolean>();
   /** One roll per opponent: whether it stuns them when it has only the slingshot. */
   private stunRoll: { id: number; wants: boolean } | null = null;
-  /** The crow it is after during a shoot, and where it stands to shoot it. */
-  targetCrow: number | null = null;
-  private stand: { crow: number; at: Vec2; from: Vec2 } | null = null;
+  /** The pigeon it is after during a shoot, and where it stands to shoot it. */
+  targetPigeon: number | null = null;
+  private stand: { pigeon: number; at: Vec2; from: Vec2 } | null = null;
   private scoutTree: number | null = null;
-  /** For the crows' latest landing (flock id and when it scattered): whether it tries one still in flight. */
+  /** For the pigeons' latest landing (flock id and when it scattered): whether it tries one still in flight. */
   private flyingRoll: { landing: string; tries: boolean } | null = null;
-  /** Drawing at a crow that took off: it lowers the slingshot when the draw ends. */
+  /** Drawing at a pigeon that took off: it lowers the slingshot when the draw ends. */
   private holdingFire = false;
   /** This shot's aiming error (heading and height), drawn when the bot pulls back the slingshot. */
   private aimError = { yaw: 0, y: 0 };
   /** When it has lined up its next slingshot shot. */
   private nextShotAt = 0;
-  /** Crows it gave up on for now (no clear shot), until the given time. */
+  /** Pigeons it gave up on for now (no clear shot), until the given time. */
   private skip = new Map<number, number>();
   /** How long it has been alone at a keep-up field with nobody to pass to. */
   private lonely = 0;
@@ -781,7 +781,7 @@ export class BotBrain {
   }
 
   /**
-   * Whether it is playing a crow hunt: it went for one, is in its area now, and holds the slingshot.
+   * Whether it is playing a pigeon shoot: it went for one, is in its area now, and holds the slingshot.
    * (Bots play only with the slingshot: an arrow could kill someone. With a melee weapon nobody can play.)
    */
   get shooting(): boolean {
@@ -803,7 +803,7 @@ export class BotBrain {
         if (shoot) g.gameId = shoot.id;
         return true;
       }
-      return shoot?.id === g.gameId && !shoot.leaving && this.crowsLeft(shoot) > 0;
+      return shoot?.id === g.gameId && !shoot.leaving && this.pigeonsLeft(shoot) > 0;
     }
     if (g.kind === 'heist') {
       if (!this.sim.heists.includes(g.spot)) return false;
@@ -865,7 +865,7 @@ export class BotBrain {
         // Only where a flock is now (and is not flying off).
         if (!r.game || r.game.leaving) continue;
         let cost = (Math.max(0, dist(p.pos, a.center) - a.radius) + 5) / pref('shoot');
-        if (this.crowsLeft(r.game) <= 3) cost *= 2; // nearly gone
+        if (this.pigeonsLeft(r.game) <= 3) cost *= 2; // nearly gone
         const others = this.crowd(`s${a.id}`, this);
         if (others >= FULL.shoot && !(cur?.kind === 'shoot' && cur.spot === r)) continue;
         // A team player likes company there (a volley takes others); a soloist would rather have the flock to itself.
@@ -1187,12 +1187,12 @@ export class BotBrain {
     return base + this.rng.range(-err, err);
   }
 
-  // ---- crow hunts ---------------------------------------------------------
+  // ---- pigeon shoots ---------------------------------------------------------
 
-  private crowsLeft(g: ShootGame): number {
+  private pigeonsLeft(g: ShootGame): number {
     let n = 0;
-    for (const id of g.crowIds) {
-      const pg = this.sim.crow(id);
+    for (const id of g.pigeonIds) {
+      const pg = this.sim.pigeon(id);
       if (pg && (pg.state === 'perched' || pg.state === 'sky' || (pg.state === 'flying' && !pg.leaving))) n++;
     }
     return n;
@@ -1203,11 +1203,11 @@ export class BotBrain {
     const p = this.player;
     const r = (this.goal as { spot: ShootSpot }).spot;
     const d = dist(p.pos, r.arena.center);
-    // Walk, not sprint, the last stretch: sprinting scares the crows.
+    // Walk, not sprint, the last stretch: sprinting scares the pigeons.
     this.moveTo(input, r.arena.center, p.stamina > 2 && d > r.arena.radius + 12);
   }
 
-  /** Whether it hunts crows in volleys with others (a team player): it waits for a volley call and lets go with the rest. */
+  /** Whether it hunts pigeons in volleys with others (a team player): it waits for a volley call and lets go with the rest. */
   private get teamPlayer(): boolean {
     return isTeamPlayer(this.personality);
   }
@@ -1218,28 +1218,28 @@ export class BotBrain {
     const r = sim.rangeOf(p) ?? sim.ranges.find((x) => x.game && dist(p.pos, x.arena.center) < x.arena.radius + 8);
     const g = r?.game;
     if (!r || !g) return; // the shoot is over: it chooses again in a moment
-    let target = this.targetCrow !== null ? sim.crow(this.targetCrow) : undefined;
-    // Once per landing it decides whether to try a crow while it is still coming down (rarely).
+    let target = this.targetPigeon !== null ? sim.pigeon(this.targetPigeon) : undefined;
+    // Once per landing it decides whether to try a pigeon while it is still coming down (rarely).
     const landing = `${g.id}:${g.scatterAt}`;
     if (this.flyingRoll?.landing !== landing) this.flyingRoll = { landing, tries: this.rng.next() < FLYING_TRY };
-    const usable = (pg: Crow | undefined) =>
-      !!pg && (pg.state === 'perched' || (pg.state === 'flying' && !pg.leaving && this.flyingRoll!.tries)) && sim.canSeeCrow(p, pg);
-    // Drawing at a crow that took off meanwhile (someone else shot first): lower the slingshot, unless the stone
+    const usable = (pg: Pigeon | undefined) =>
+      !!pg && (pg.state === 'perched' || (pg.state === 'flying' && !pg.leaving && this.flyingRoll!.tries)) && sim.canSeePigeon(p, pg);
+    // Drawing at a pigeon that took off meanwhile (someone else shot first): lower the slingshot, unless the stone
     // would still go with that first shot.
     if (!p.action) this.holdingFire = false;
     else if (sim.inSky(g) && sim.time > g.scatterAt + VOLLEY_WINDOW - 0.05) this.holdingFire = true;
     if (this.holdingFire) {
       input.holdFire = true;
-      this.targetCrow = null;
+      this.targetPigeon = null;
       this.scout(input, g);
       return;
     }
     // Keep the target through a draw; otherwise re-pick a few times a second.
     if (!usable(target) || (this.retarget && !p.action)) {
       this.retarget = false;
-      target = this.chooseCrow(g);
+      target = this.choosePigeon(g);
     }
-    this.targetCrow = target ? target.id : null;
+    this.targetPigeon = target ? target.id : null;
     if (target) aimedAt.set(target, { by: p.id, t: sim.time });
     if (!target) {
       this.scout(input, g);
@@ -1255,7 +1255,7 @@ export class BotBrain {
         if (!stand || dist(p.pos, stand) < 0.3) {
           // Nowhere to shoot it from (or the spot is no good after all): try another one for a while.
           this.skip.set(target.id, sim.time + 8);
-          this.targetCrow = null;
+          this.targetPigeon = null;
           this.scout(input, g);
           return;
         }
@@ -1274,11 +1274,11 @@ export class BotBrain {
       } else this.moveTo(input, goal, false);
       return;
     }
-    // Aim where the crow will be when the stone gets there.
+    // Aim where the pigeon will be when the stone gets there.
     const release = p.action ? p.action.end : sim.time + SLING_DRAW;
-    let at = crowAt(target, release);
+    let at = pigeonAt(target, release);
     const speed = shotStats(p.item)?.speed ?? ARROW_SPEED;
-    for (let k = 0; k < 2; k++) at = crowAt(target, release + dist(p.pos, at.pos) / speed);
+    for (let k = 0; k < 2; k++) at = pigeonAt(target, release + dist(p.pos, at.pos) / speed);
     let fire = !p.action && sim.time >= Math.max(p.readyAt, this.nextShotAt) && !this.someoneInLine(at.pos);
     if (this.teamPlayer && !p.action && sim.time >= p.readyAt) {
       // A volley: the first one ready calls it a moment ahead, and everyone in on it draws so that the stones go together.
@@ -1308,21 +1308,21 @@ export class BotBrain {
     }
   }
 
-  /** The visible crow most worth a shot: close, sitting still, and not someone else's target. */
-  private chooseCrow(g: ShootGame): Crow | undefined {
+  /** The visible pigeon most worth a shot: close, sitting still, and not someone else's target. */
+  private choosePigeon(g: ShootGame): Pigeon | undefined {
     const sim = this.sim;
     const p = this.player;
-    let best: Crow | undefined;
+    let best: Pigeon | undefined;
     let bestScore = Infinity;
-    for (const id of g.crowIds) {
-      const pg = sim.crow(id);
-      if (!pg || !(pg.state === 'perched' || (pg.state === 'flying' && !pg.leaving && this.flyingRoll?.tries)) || !sim.canSeeCrow(p, pg)) continue;
+    for (const id of g.pigeonIds) {
+      const pg = sim.pigeon(id);
+      if (!pg || !(pg.state === 'perched' || (pg.state === 'flying' && !pg.leaving && this.flyingRoll?.tries)) || !sim.canSeePigeon(p, pg)) continue;
       if ((this.skip.get(pg.id) ?? 0) > sim.time) continue;
       const d = dist(p.pos, pg.pos);
       let score = Math.abs(d - (SHOOT_NEAR + SHOOT_FAR) / 2);
       if (pg.state === 'flying') score += d > SHOOT_FLYING_MAX ? 99 : 6;
-      if (pg.id === this.targetCrow) score -= 3;
-      // Another bot is aiming at this one: better take another (in a volley, each its own crow).
+      if (pg.id === this.targetPigeon) score -= 3;
+      // Another bot is aiming at this one: better take another (in a volley, each its own pigeon).
       const aimed = aimedAt.get(pg);
       if (aimed && aimed.by !== p.id && sim.time - aimed.t < 1) score += 12;
       for (const o of sim.players) {
@@ -1350,11 +1350,11 @@ export class BotBrain {
     });
   }
 
-  /** A spot on open ground, 8 to 13 m from a perched crow, with a clear shot at it. */
-  private standFor(pg: Crow): Vec2 | null {
+  /** A spot on open ground, 8 to 13 m from a perched pigeon, with a clear shot at it. */
+  private standFor(pg: Pigeon): Vec2 | null {
     const sim = this.sim;
     const p = this.player;
-    if (this.stand && this.stand.crow === pg.id && dist(this.stand.from, pg.pos) < 0.1) return this.stand.at;
+    if (this.stand && this.stand.pigeon === pg.id && dist(this.stand.from, pg.pos) < 0.1) return this.stand.at;
     let best: Vec2 | null = null;
     let bestD = Infinity;
     for (let k = 0; k < 24; k++) {
@@ -1368,12 +1368,12 @@ export class BotBrain {
         best = c;
       }
     }
-    this.stand = best ? { crow: pg.id, at: best, from: { ...pg.pos } } : null;
+    this.stand = best ? { pigeon: pg.id, at: best, from: { ...pg.pos } } : null;
     return best;
   }
 
   /**
-   * No crow to shoot at: go to where the flock is (a flock is loud: it is heard from a way off, or seen flying up), and
+   * No pigeon to shoot at: go to where the flock is (a flock is loud: it is heard from a way off, or seen flying up), and
    * wait there at a shooting distance while it is up in the sky. Heard nothing: walk among the hunt's trees.
    */
   private scout(input: PlayerInput, g: ShootGame) {
@@ -1383,8 +1383,8 @@ export class BotBrain {
     let heard: Vec2 | undefined;
     let heardD = HEAR_FLOCK;
     let up = false;
-    for (const id of g.crowIds) {
-      const c = sim.crow(id);
+    for (const id of g.pigeonIds) {
+      const c = sim.pigeon(id);
       if (!c || c.state === 'hit' || c.state === 'fled' || c.leaving) continue;
       if (c.state === 'sky' || c.state === 'flying') up = true;
       const at = c.state === 'sky' ? c.from.pos : c.state === 'flying' ? c.to.pos : c.pos;
@@ -1563,7 +1563,7 @@ export class BotBrain {
     if (!unarmed) this.armedLife = p.stats.deaths;
     // Lost its weapon to a shield (it had one this life), or on a quest, with only the slingshot: it re-arms.
     const disarmed = (unarmed && (!!p.quest || this.armedLife === p.stats.deaths)) || (p.carried === 'shield' && killing);
-    // A weapon lying close by is free: better than any shack (unless it is off to a crow hunt, which takes the slingshot).
+    // A weapon lying close by is free: better than any shack (unless it is off to a pigeon shoot, which takes the slingshot).
     if ((disarmed || (unarmed && this.goal?.kind !== 'shoot')) && (this.dropTarget = this.nearbyDrop(killing))) return true;
     const t = this.armTarget;
     if (t) {
@@ -2384,7 +2384,7 @@ export class BotBrain {
 
   /**
    * Who it can see, and what it hears: fighting, shooting, picking, trampling and
-   * startled crows give away where someone is, even someone sneaking.
+   * startled pigeons give away where someone is, even someone sneaking.
    */
   private watchPlayers() {
     const sim = this.sim;

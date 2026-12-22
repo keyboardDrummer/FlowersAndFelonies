@@ -12,7 +12,7 @@ import {
   JUMP_AIR_TIME,
   JUMP_SPEED,
   JUMP_STAMINA,
-  Crow,
+  Pigeon,
   Player,
   PlayerInput,
   ShootSpot,
@@ -168,7 +168,7 @@ export interface Snapshot {
   fields: BallField[];
   ranges: ShootSpot[];
   heists?: HeistSpot[];
-  crows: Crow[];
+  pigeons: Pigeon[];
   totems: Totem[];
   shacks?: Shack[];
   dropped?: DroppedWeapon[];
@@ -659,7 +659,7 @@ export function makeSnapshot(sim: Sim): Snapshot {
     fields: sim.fields,
     ranges: sim.ranges,
     heists: sim.heists,
-    crows: sim.crows,
+    pigeons: sim.pigeons,
     totems: sim.totems,
     shacks: sim.shacks,
     dropped: sim.dropped,
@@ -853,7 +853,7 @@ export class Guest {
     sim.fields.splice(0, sim.fields.length, ...(s.fields ?? []));
     sim.ranges.splice(0, sim.ranges.length, ...(s.ranges ?? []));
     sim.heists.splice(0, sim.heists.length, ...(s.heists ?? []));
-    sim.crows.splice(0, sim.crows.length, ...(s.crows ?? []));
+    sim.pigeons.splice(0, sim.pigeons.length, ...(s.pigeons ?? []));
     sim.totems.splice(0, sim.totems.length, ...s.totems);
     sim.shacks.splice(0, sim.shacks.length, ...(s.shacks ?? []));
     sim.dropped.splice(0, sim.dropped.length, ...(s.dropped ?? []));
@@ -907,7 +907,7 @@ export class Guest {
    */
   smooth(sim: Sim, dt: number, input?: PlayerInput) {
     this.clock += dt;
-    // The clock runs on between snapshots, so crows fly smoothly (the next snapshot resets it).
+    // The clock runs on between snapshots, so pigeons fly smoothly (the next snapshot resets it).
     sim.time += dt;
     // Keep-up balls fly on between snapshots.
     for (const b of sim.fields.flatMap((f) => f.balls)) {

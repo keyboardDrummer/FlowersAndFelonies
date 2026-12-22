@@ -3,9 +3,9 @@ import { AIDirector } from '../src/sim/ai';
 import { Rng, dist, heading, sub, v } from '../src/sim/math';
 import { populate } from '../src/sim/roster';
 import {
-  COINS_PER_CROW,
-  CROWS_PER_SHOOT,
-  Crow,
+  COINS_PER_PIGEON,
+  PIGEONS_PER_SHOOT,
+  Pigeon,
   FLOCK_GAP,
   FLOCK_MOVE_MIN,
   FLOCK_STAY,
@@ -41,8 +41,8 @@ function setup() {
   return { sim, r, a, b };
 }
 
-/** The crows of a spot's flock that sit in a tree now. */
-const perched = (sim: Sim, r: ShootSpot) => r.game!.crowIds.map((id) => sim.crow(id)!).filter((c) => c?.state === 'perched');
+/** The pigeons of a spot's flock that sit in a tree now. */
+const perched = (sim: Sim, r: ShootSpot) => r.game!.pigeonIds.map((id) => sim.pigeon(id)!).filter((c) => c?.state === 'perched');
 
 /** Presses the trigger once, keeps aiming for a while. */
 function fire(sim: Sim, p: Player, aim: () => ReturnType<typeof emptyInput>, seconds: number) {
@@ -54,8 +54,8 @@ function fire(sim: Sim, p: Player, aim: () => ReturnType<typeof emptyInput>, sec
   p.input = emptyInput();
 }
 
-/** Stands a player on open ground about d meters from a crow. */
-function standNear(sim: Sim, p: Player, pg: Crow, d: number, from = 0) {
+/** Stands a player on open ground about d meters from a pigeon. */
+function standNear(sim: Sim, p: Player, pg: Pigeon, d: number, from = 0) {
   for (let k = 0; k < 64; k++) {
     const a = from + (k / 64) * Math.PI * 2;
     const pos = v(pg.pos.x + Math.sin(a) * d, pg.pos.z + Math.cos(a) * d);
@@ -68,12 +68,12 @@ function standNear(sim: Sim, p: Player, pg: Crow, d: number, from = 0) {
   throw new Error('no place to stand');
 }
 
-/** A perfectly aimed slingshot shot at a crow: the direction, distance and height of its perch. */
-function aimAt(p: Player, pg: Crow) {
+/** A perfectly aimed slingshot shot at a pigeon: the direction, distance and height of its perch. */
+function aimAt(p: Player, pg: Pigeon) {
   return { ...emptyInput(), aim: heading(sub(pg.pos, p.pos)), aimDist: dist(p.pos, pg.pos), aimY: pg.y };
 }
 
-describe('crow hunt', () => {
+describe('pigeon shoot', () => {
   it('has a few big hunt spots among trees, on any map', () => {
     for (const seed of [7, 11, 123, 4242, 99]) {
       const sim = new Sim(new World(seed), seed);
@@ -85,13 +85,13 @@ describe('crow hunt', () => {
     }
   });
 
-  it('a flock lands by itself, with no totem to start it: crows close together in the tree crowns', () => {
+  it('a flock lands by itself, with no totem to start it: pigeons close together in the tree crowns', () => {
     const { sim, r, a } = setup();
-    const crows = perched(sim, r);
-    expect(crows.length).toBe(CROWS_PER_SHOOT);
-    for (const c of crows) expect(c.y).toBeGreaterThan(sim.world.groundAt(c.pos) + 2.5);
+    const pigeons = perched(sim, r);
+    expect(pigeons.length).toBe(PIGEONS_PER_SHOOT);
+    for (const c of pigeons) expect(c.y).toBeGreaterThan(sim.world.groundAt(c.pos) + 2.5);
     // A flock keeps together: a handful of neighbouring trees.
-    expect(new Set(crows.map((c) => c.tree)).size).toBeLessThanOrEqual(Math.ceil(CROWS_PER_SHOOT / 3));
+    expect(new Set(pigeons.map((c) => c.tree)).size).toBeLessThanOrEqual(Math.ceil(PIGEONS_PER_SHOOT / 3));
     expect(a.item).toBe('slingshot');
     // E does nothing at the spot: there is nothing to start.
     a.input = { ...emptyInput(), interact: true };
@@ -99,20 +99,20 @@ describe('crow hunt', () => {
     expect(r.game!.scatters).toBe(0);
   });
 
-  it('an aimed stone hits a perched crow, and the shot scatters the whole flock into the sky', () => {
+  it('an aimed stone hits a perched pigeon, and the shot scatters the whole flock into the sky', () => {
     const { sim, r, a } = setup();
     const pg = perched(sim, r)[0];
     standNear(sim, a, pg, 10);
     fire(sim, a, () => aimAt(a, pg), SLING_DRAW + 1);
     // (It, or one sitting right next to it.)
-    expect(a.coins).toBe(COINS_PER_CROW);
+    expect(a.coins).toBe(COINS_PER_PIGEON);
     expect(r.game!.hits[a.id]).toBe(1);
     expect(r.game!.scatters).toBe(1);
     expect(sim.inSky(r.game!)).toBe(true);
     expect(perched(sim, r)).toHaveLength(0);
   });
 
-  it('alone, one crow per scatter: a second shot finds them out of reach; then they land again', () => {
+  it('alone, one pigeon per scatter: a second shot finds them out of reach; then they land again', () => {
     const { sim, r, a } = setup();
     const [first] = perched(sim, r);
     const second = perched(sim, r).find((c) => c.tree !== first.tree)!;
@@ -124,12 +124,12 @@ describe('crow hunt', () => {
     a.readyAt = 0;
     fire(sim, a, () => ({ ...emptyInput(), aim: heading(sub(where.pos, a.pos)), aimDist: dist(a.pos, where.pos), aimY: where.y }), SLING_DRAW + 0.8);
     expect(second.state).toBe('sky');
-    expect(a.coins).toBe(COINS_PER_CROW);
+    expect(a.coins).toBe(COINS_PER_PIGEON);
     run(sim, SKY_SECONDS + 6);
-    expect(perched(sim, r).length).toBe(CROWS_PER_SHOOT - 1);
+    expect(perched(sim, r).length).toBe(PIGEONS_PER_SHOOT - 1);
   });
 
-  it('a volley: shots let go together each hit a crow', () => {
+  it('a volley: shots let go together each hit a pigeon', () => {
     const { sim, r, a, b } = setup();
     const ca = perched(sim, r)[0];
     const cb = perched(sim, r).find((c) => c.tree !== ca.tree)!;
@@ -141,8 +141,8 @@ describe('crow hunt', () => {
       b.input = { ...aimAt(b, cb), use: first };
       first = false;
     });
-    expect(a.coins).toBe(COINS_PER_CROW);
-    expect(b.coins).toBe(COINS_PER_CROW);
+    expect(a.coins).toBe(COINS_PER_PIGEON);
+    expect(b.coins).toBe(COINS_PER_PIGEON);
     expect(r.game!.scatters).toBe(1);
   });
 
@@ -158,7 +158,7 @@ describe('crow hunt', () => {
       b.input = { ...aimAt(b, cb), use: Math.abs(t - 0.5) < DT / 2 };
       t += DT;
     });
-    expect(a.coins).toBe(COINS_PER_CROW);
+    expect(a.coins).toBe(COINS_PER_PIGEON);
     expect(b.coins).toBe(0);
   });
 
@@ -192,11 +192,11 @@ describe('crow hunt', () => {
   it('with a melee weapon you cannot hunt: a sword does not reach them', () => {
     const { sim, r, a } = setup();
     a.carried = a.item = 'sword';
-    expect(sim.canShootCrows(a)).toBe(false);
+    expect(sim.canShootPigeons(a)).toBe(false);
     a.carried = a.item = 'shield';
-    expect(sim.canShootCrows(a)).toBe(false);
+    expect(sim.canShootPigeons(a)).toBe(false);
     a.carried = a.item = 'bow';
-    expect(sim.canShootCrows(a)).toBe(true);
+    expect(sim.canShootPigeons(a)).toBe(true);
     a.carried = a.item = 'sword';
     const pg = perched(sim, r)[0];
     standNear(sim, a, pg, 1.5);
@@ -213,7 +213,7 @@ describe('crow hunt', () => {
     expect(r.game!.leaving).toBe(true);
     run(sim, 8);
     expect(r.game).toBeNull();
-    expect(sim.results.at(-1)!.sport).toBe('crows');
+    expect(sim.results.at(-1)!.sport).toBe('pigeons');
     expect(dist(before, r.arena.center)).toBeGreaterThanOrEqual(FLOCK_MOVE_MIN - 1);
     run(sim, FLOCK_GAP + 1);
     expect(r.game).not.toBeNull();
@@ -238,7 +238,7 @@ describe('crow hunt', () => {
   it('wiped out, a new flock lands elsewhere', () => {
     const { sim, r } = setup();
     const before = { ...r.arena.center };
-    for (const c of sim.liveCrows().filter((c) => c.gameId === r.game!.id)) c.state = 'hit';
+    for (const c of sim.livePigeons().filter((c) => c.gameId === r.game!.id)) c.state = 'hit';
     sim.step(DT);
     expect(r.game).toBeNull();
     expect(sim.results.at(-1)!.reason).toBe('cleared');
@@ -247,18 +247,18 @@ describe('crow hunt', () => {
     expect(r.game).not.toBeNull();
   });
 
-  it('Sight decides how far away a crow among the leaves can be seen', () => {
+  it('Sight decides how far away a pigeon among the leaves can be seen', () => {
     const { sim, r } = setup();
     const pg = perched(sim, r)[0];
     const keen = sim.addPlayer({ name: 'K', color: 0, skills: { sight: 8, sixthSense: 2, running: 2 }, pos: v(pg.pos.x + 30, pg.pos.z) });
     const dim = sim.addPlayer({ name: 'D', color: 0, skills: { sight: 0, sixthSense: 6, running: 6 }, pos: v(pg.pos.x + 30, pg.pos.z) });
-    expect(sim.canSeeCrow(keen, pg)).toBe(true);
-    expect(sim.canSeeCrow(dim, pg)).toBe(false);
+    expect(sim.canSeePigeon(keen, pg)).toBe(true);
+    expect(sim.canSeePigeon(dim, pg)).toBe(false);
   });
 });
 
-describe('crow hunt AI', () => {
-  it('bots hunt crows', () => {
+describe('pigeon shoot AI', () => {
+  it('bots hunt pigeons', () => {
     let hits = 0;
     const hunters = new Set<number>();
     for (const seed of [5, 6]) {
@@ -273,13 +273,13 @@ describe('crow hunt AI', () => {
         human.pos = v(150, 150);
         for (const p of sim.players) if (ai.brainFor(p.id)?.shooting) hunters.add(p.id + seed * 100);
       });
-      hits += sim.players.reduce((n, p) => n + p.stats.crows, 0);
+      hits += sim.players.reduce((n, p) => n + p.stats.pigeons, 0);
     }
     expect(hunters.size).toBeGreaterThan(5);
     expect(hits).toBeGreaterThan(10);
   });
 
-  it('bots wait for the crows to sit in a tree: they hardly shoot at the sky, and rarely hit one in flight', () => {
+  it('bots wait for the pigeons to sit in a tree: they hardly shoot at the sky, and rarely hit one in flight', () => {
     let skyShots = 0;
     let flyingHits = 0;
     let hits = 0;
@@ -294,13 +294,13 @@ describe('crow hunt AI', () => {
       sim.log = (type, text, kind, involves, ...rest) => {
         if (type === 'sling') {
           // A stone let go while the flock it is at is up in the sky, and not with the shot that scattered it.
-          // (Only stones at crows: a bot may sling at a player it fights.)
+          // (Only stones at pigeons: a bot may sling at a player it fights.)
           const by = sim.player(involves[0]);
           const hunting = !!by && ai.brainFor(by.id)?.mode === 'shoot';
           const r = hunting && sim.ranges.find((x) => x.game && dist(by.pos, x.arena.center) < x.arena.radius + 15);
           if (r && r.game && sim.inSky(r.game) && sim.time > r.game.scatterAt + 0.3) skyShots++;
         }
-        if (type === 'crow') {
+        if (type === 'pigeon') {
           hits++;
           if (text.includes('flying')) flyingHits++;
         }
@@ -316,7 +316,7 @@ describe('crow hunt AI', () => {
     expect(flyingHits).toBeLessThanOrEqual(Math.max(1, hits * 0.1));
   });
 
-  it('team players shoot in volleys: several crows come down in one scatter', () => {
+  it('team players shoot in volleys: several pigeons come down in one scatter', () => {
     // Four team players (socialites) at one flock, with nothing else to do.
     const sim = new Sim(world, 3, { blooms: 1, shootSpots: 1, ballFields: 0, heistSpots: 0, mushrooms: 0, totems: { devil: 0, angel: 0, revive: 0 } });
     const ai = new AIDirector(sim, 3);
@@ -333,7 +333,7 @@ describe('crow hunt AI', () => {
     const perScatter = new Map<number, number>();
     const log = sim.log.bind(sim);
     sim.log = (type, ...rest) => {
-      if (type === 'crow' && r.game) perScatter.set(r.game.scatters, (perScatter.get(r.game.scatters) ?? 0) + 1);
+      if (type === 'pigeon' && r.game) perScatter.set(r.game.scatters, (perScatter.get(r.game.scatters) ?? 0) + 1);
       log(type, ...rest);
     };
     run(sim, 150, () => ai.update(DT));

@@ -3,7 +3,7 @@
  *
  * The host turns the game into a plain JSON "wire state" (numbers rounded to hundredths), sends a guest
  * the whole of it once, and after that only what changed since the previous broadcast: for lists of
- * things with an id (players, flowers, crows...) the fields that changed per thing, plus which things
+ * things with an id (players, flowers, pigeons...) the fields that changed per thing, plus which things
  * appeared or went away; for the event feed, the new events. Messages arrive reliably and in order, so a
  * guest can apply each change to its copy of the previous state.
  */

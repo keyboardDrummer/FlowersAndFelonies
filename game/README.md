@@ -1,10 +1,10 @@
-# Flower hunt and Crow hunt prototype
+# Flower hunt and Pigeon shoot prototype
 
 A playable 3D prototype of the first two sport games in the [design doc](../docs/game-design.md#sport-games):
 
 - **Flower hunt**. Flowers grow in blooms that slowly travel over the map. Nothing marks a bloom but its flowers:
   find one, for instance by watching where others pick, and stay with it.
-- **Crow hunt**. A flock of crows sits in the trees of a large wooded area; the first shot scatters it, so hunt together and let go at the same moment
+- **Pigeon shoot**. A flock of pigeons sits in the trees of a large wooded area; the first shot scatters it, so hunt together and let go at the same moment
   before the timer runs out, without scaring them all off. With a melee weapon (a blade or the shield) you cannot play.
 
 After every flock its area appears somewhere else in a generated landscape of hills, streams, bridges, boulders
@@ -92,9 +92,9 @@ The three zones of the [designer guide](../designerGuide.md#zones) are separate 
 | | Start | Average | Warzone |
 | --- | --- | --- | --- |
 | Look | A bright spring day: blossom, petals, clouds | An autumn afternoon with falling leaves | A scorched forest at dusk: fog, embers, stakes and banners |
-| Flower blooms / crow hunts / keep-up fields / heists | 3 / 2 / 4 / 3 | 1 / 1 / 3 / 5 | 1 / 1 / 2 / 2 |
+| Flower blooms / pigeon shoots / keep-up fields / heists | 3 / 2 / 4 / 3 | 1 / 1 / 3 / 5 | 1 / 1 / 2 / 2 |
 | Devil / angel / survival totems | none | 1 / 1 / 0 | 6 / 0 / 3 |
-| Solo safe games pay (flower hunt, crow hunt) | ×1 | ×1.5 | ×4 |
+| Solo safe games pay (flower hunt, pigeon shoot) | ×1 | ×1.5 | ×4 |
 | Cooperative and competitive safe games pay (keep-up, heist) | ×1 | ×1.5 | ×3.5 |
 | A pickpocket takes | ×1 | ×1 | ×2 |
 | Dangerous games pay | ×1 | ×1 | ×2 |
@@ -104,7 +104,7 @@ The three zones of the [designer guide](../designerGuide.md#zones) are separate 
 
 The zone is part of the world (`World.zone`), and the host tells its guests which one it is, so everyone generates the same
 landscape. Attacks, stealing and duels work the same in every zone. A neutral shack stands somewhere
-of each kind that no player has built (in the start zone only a cobbler, so no weapons). The start zone is a smaller map, 260 × 260 m instead of 320 × 320 m, with three blooms, three crow hunts, three keep-up fields and two heists; it goes once a player builds one, and comes back when the last of those is brought down.
+of each kind that no player has built (in the start zone only a cobbler, so no weapons). The start zone is a smaller map, 260 × 260 m instead of 320 × 320 m, with three blooms, three pigeon shoots, three keep-up fields and two heists; it goes once a player builds one, and comes back when the last of those is brought down.
 
 ### Controls
 
@@ -125,14 +125,14 @@ of each kind that no player has built (in the start zone only a cobbler, so no w
 | Z | Build a shack (1/2/3): then F or click places it, the wheel or Z turns it, X cancels |
 | M | Music on or off |
 | N | Radio: the next song you own (Shift+N: the one before) |
-| K | Debug mode on or off (only in your own private game or a playtest): shows the middle and the edge of each flower bloom, and on the map also where it is headed; and every crow, Sight or not, with a marker over it that shows through the leaves (yellow sitting, orange landing, blue up in the sky), also on the map |
+| K | Debug mode on or off (only in your own private game or a playtest): shows the middle and the edge of each flower bloom, and on the map also where it is headed; and every pigeon, Sight or not, with a marker over it that shows through the leaves (yellow sitting, orange landing, blue up in the sky), also on the map |
 | H / P | Manual (abilities, keys, the games and scoring; also on the start screen) / pause (pause only works when playing alone) |
 
 ## How the design doc rules map to the game
 
 | Rule | In the prototype |
 | --- | --- |
-| Blooms | Flower hunt has no arena, totem or timer. Flowers grow in blooms (six on the usual map): circles of 38 m radius (as wide as a crow hunt) that travel at 0.5 m/s from one dry place with bushes to the next, 60 to 140 m away. They repel each other: one that comes within 81 m of another (between their middles) turns away, so they never overlap. They are not on the map and have no ring: only their flowers show where they are |
+| Blooms | Flower hunt has no arena, totem or timer. Flowers grow in blooms (six on the usual map): circles of 38 m radius (as wide as a pigeon shoot) that travel at 0.5 m/s from one dry place with bushes to the next, 60 to 140 m away. They repel each other: one that comes within 81 m of another (between their middles) turns away, so they never overlap. They are not on the map and have no ring: only their flowers show where they are |
 | Flowers | A bloom always has 16 flowers, 40% of them hidden in bushes where there are any, however many players are in it. A flower that is picked or trampled is replaced at once somewhere else in the bloom; flowers the bloom leaves behind wither and are replaced too |
 | Watching others pays | Whoever is picking shows where a bloom is. Following them earns you flowers, and each flower you pick is replaced at once |
 | No edge of the world | The map wraps around: walk off the east edge and you come back in from the west, and the same for north and south. Hills, streams and groves continue seamlessly across, and distances, fights, arrows, bot paths and both maps all take the short way around |
@@ -156,19 +156,19 @@ of each kind that no player has built (in the start zone only a cobbler, so no w
 | Bots | They know only the stashes they came close to or saw being used, tail players who carry loot, and leave a stash alone while its owner is in sight near it. They do not kill for loot |
 | Playtest | `Heist` in the Playtests menu starts you at a chest with seven bots |
 
-## Crow hunt
+## Pigeon shoot
 
 | Rule | In the prototype |
 | --- | --- |
-| Flocks | Three flocks of crows at a time on the usual map (zones set their own number), each in a large wooded area: a radius of 34 to 42 m, against 20 for a bloom, because you shoot from a distance. No totem and no start: a flock lands by itself, and the area shows as a faint orange ring and on the map only while a flock is there |
+| Flocks | Three flocks of pigeons at a time on the usual map (zones set their own number), each in a large wooded area: a radius of 34 to 42 m, against 20 for a bloom, because you shoot from a distance. No totem and no start: a flock lands by itself, and the area shows as a faint orange ring and on the map only while a flock is there |
 | Coming and going | A flock stays about 3 minutes (`FLOCK_STAY`, give or take a quarter), then flies off. Once it is gone, or wiped out, the next one lands 20 s later (`FLOCK_GAP`) in trees at least 120 m away (`FLOCK_MOVE_MIN`), keeping clear of blooms |
-| Crows | 18 crows sit close together on top of a few neighbouring tree crowns, up to three per tree |
-| Scatter | The first shot let go near the flock (within its area plus 15 m) scatters the whole flock into the sky for 4 s (`SKY_SECONDS`), where nothing can hit them. Then they land together in trees within 18 m (`LAND_NEAR`). Sprinting within 10 m or walking within 3.5 m of a crow scatters them too |
-| Volley | Shots let go within 0.25 s (`VOLLEY_WINDOW`) of the scattering shot still hit crows as they take off (they rise slowly at first; a volley stone counts within 1.8 times the usual hit radius). Alone you get at most one crow per scatter; a group shooting together gets one each |
-| Slingshot | Everyone holds one when they carry nothing else. Quick to draw (0.45 s, a shot a second). The stone flies in an arc and is at the height you aim for when it gets there. Stones kill nobody, but stun a player they hit for 0.7 s (`STUN_SECONDS`): no moving, attacking or picking, and whatever they were doing breaks off. Then 2 s (`STUN_IMMUNE`) before the next stun works. A raised shield stops stones. A bow can shoot crows too (bots hunt only with the slingshot). With a melee weapon (a blade or the shield, which take the slingshot's place) you cannot hunt |
-| Aiming | The heading is yours; look up to tilt the shot (a crosshair shows where it goes). When a crow is close to your line of aim, the shot goes to its height (where a flying one will be by then) |
-| Rewards | 10 coins for a crow in a tree (or taking off in a volley), 20 for one landing, to whoever hits it |
-| Main skills: Ranged attack, Sneaking, Sight | **Sight** sets how far away you can make out a crow among the leaves (14 m plus 3 m per rank; one in flight is always easy to see). There are no Ranged attack or Sneaking skills yet: aiming is up to you, and sneaking means walking slowly instead of sprinting |
+| Pigeons | 18 pigeons sit close together on top of a few neighbouring tree crowns, up to three per tree |
+| Scatter | The first shot let go near the flock (within its area plus 15 m) scatters the whole flock into the sky for 4 s (`SKY_SECONDS`), where nothing can hit them. Then they land together in trees within 18 m (`LAND_NEAR`). Sprinting within 10 m or walking within 3.5 m of a pigeon scatters them too |
+| Volley | Shots let go within 0.25 s (`VOLLEY_WINDOW`) of the scattering shot still hit pigeons as they take off (they rise slowly at first; a volley stone counts within 1.8 times the usual hit radius). Alone you get at most one pigeon per scatter; a group shooting together gets one each |
+| Slingshot | Everyone holds one when they carry nothing else. Quick to draw (0.45 s, a shot a second). The stone flies in an arc and is at the height you aim for when it gets there. Stones kill nobody, but stun a player they hit for 0.7 s (`STUN_SECONDS`): no moving, attacking or picking, and whatever they were doing breaks off. Then 2 s (`STUN_IMMUNE`) before the next stun works. A raised shield stops stones. A bow can shoot pigeons too (bots hunt only with the slingshot). With a melee weapon (a blade or the shield, which take the slingshot's place) you cannot hunt |
+| Aiming | The heading is yours; look up to tilt the shot (a crosshair shows where it goes). When a pigeon is close to your line of aim, the shot goes to its height (where a flying one will be by then) |
+| Rewards | 10 coins for a pigeon in a tree (or taking off in a volley), 20 for one landing, to whoever hits it |
+| Main skills: Ranged attack, Sneaking, Sight | **Sight** sets how far away you can make out a pigeon among the leaves (28 m plus 6 m per rank; one in flight is always easy to see). There are no Ranged attack or Sneaking skills yet: aiming is up to you, and sneaking means walking slowly instead of sprinting |
 | Interference | Shoot first and the flock is up before the others let go; sprint through the trees to scatter it |
 
 ## Keep-up
@@ -256,7 +256,7 @@ takes 150 coins from them, so a duel is zero sum. The duel starts with a glimpse
 the opponent is. After that, the compass ritual (keep still for 2 s) shows them for only 3 s. Nobody wins when time
 runs out, or when a third player kills a duelist. Duelists wear a red headband. A duel is no quest: it runs in
 the background (`Player.duel`, next to `Player.quest`), so you can call for one during a quest, and take quests,
-join a survival or hunt crows during one (a lent sword turns back into the slingshot where a flock is, and back again outside). A kill can pay
+join a survival or hunt pigeons during one (a lent sword turns back into the slingshot where a flock is, and back again outside). A kill can pay
 both the stake and a quest's reward. Bots keep it simple: in a duel they take on nothing else. Who a friends-only seeker
 accepts stays on the host and is not sent to guests. Bots call for duels now and then, answer open calls, and only
 see their opponent within 60 m: further away they use the compass ritual like a human. The numbers live in the
@@ -313,7 +313,7 @@ The orbs circling a revival totem show its charges.
 | Three hits | Any blade or arrow from anyone but the builder takes one of its 3 hits; it looks worse after each (`src/render/shacks.ts`) and does not mend. A devil who brings one down gets +200: less than it costs, so building one for a friend to wreck never pays |
 | Only for the living | Ghosts do not see shacks and float through them. They are on the minimap and the Tab map as little houses (a white rim: yours) |
 | One thing at a time | What you buy takes the place of what you carry, and is yours until you die: coming back to life, you have only the slingshot. A duel's lent sword stays in hand until the duel ends, then you hold what you bought |
-| Dropped weapons | When someone dies, the weapon they carry has a 50% chance (`WEAPON_SURVIVAL`) to drop where they fell; otherwise it breaks. Anyone alive picks it up with E, and what they carried is left in its place. It is gone after 60 s. Something lent (a duel's sword) and the slingshot never drop. Bots with only the slingshot pick up a usable weapon within 30 m, unless they are off to a crow hunt |
+| Dropped weapons | When someone dies, the weapon they carry has a 50% chance (`WEAPON_SURVIVAL`) to drop where they fell; otherwise it breaks. Anyone alive picks it up with E, and what they carried is left in its place. It is gone after 60 s. Something lent (a duel's sword) and the slingshot never drop. Bots with only the slingshot pick up a usable weapon within 30 m, unless they are off to a pigeon shoot |
 | Prices (`src/sim/weapons.ts`) | Sword 10, bow 20, spear 50, great axe 70, longbow 45, crossbow 60, shield 50 coins |
 | The shield | F raises it, holding F keeps it up. While it is up it stops blades and arrows from the front (half-angle 1.3 rad), and you move at 45% speed. Raising it into someone, or walking into them with it up (0.6 m edge to edge), knocks their weapon away: they have only the slingshot until they buy one, pick one up or die. A shield cannot take a slingshot. A shield cannot kill. Disarming a duelist ends the duel with no winner. An angel who disarms a devil is paid as for a kill (+60). A disarmed devil stops being a devil: their quest ends at once (other quests go on) |
 | Bots arm too | Once per life a bot with no quest, three times the price in coins and a shack that sells it within 60 m may buy a weapon its personality likes (lone wolves: spear, axe, crossbow; the others: longbow or shield). A disarmed bot walks to the nearest shack and buys what it can pay for. Shield bots raise it within 4 m of their target and walk into them |
@@ -327,7 +327,7 @@ Cobblers sell boots, worn next to a weapon and lost on death (`src/sim/boots.ts`
 | --- | --- | --- |
 | Runner boots | free, the default | Sprint as usual, but stamina comes back only while standing still (1 s of sprint per second) |
 | Sprint boots | 30 | Stamina comes back while moving too, but after a sprint you go at 60% of walking speed until the bar is full. The refill rate follows from the sprint speed, so that a sprint plus its recovery covers exactly the ground walking would |
-| Skates | 40 | No sprinting: going straight builds speed from 75% of walking speed to twice walking speed in 4 s, and turning loses it (a right angle loses all of it). Fast skaters trample flowers and scare croweons like sprinters |
+| Skates | 40 | No sprinting: going straight builds speed from 75% of walking speed to twice walking speed in 4 s, and turning loses it (a right angle loses all of it). Fast skaters trample flowers and scare pigeons like sprinters |
 | Quiet boots | 40 | Sneaking goes at full walking speed, for 0.5 s of stamina per second. Stamina comes back at 0.3 s per second, moving or not, but never while sneaking |
 
 Everyone can see what you wear (`src/render/boots.ts`): brown lace-ups, orange boots with little wings, roller skates, ridden with
@@ -353,7 +353,7 @@ Cobblers sell a bike for 60 coins (`src/sim/bike.ts`, `src/render/bike.ts`). It 
 | Rule | Detail |
 | --- | --- |
 | On and off | X, next to a bike that (nearly) stands still. Getting on takes 1 s, getting off 0.8 s |
-| Driving | Up to 10 m/s, no stamina; it turns in a curve, and S brakes. The driver cannot attack or raise a shield, nor can anyone getting on or off. Driving fast tramples flowers and scares crows |
+| Driving | Up to 10 m/s, no stamina; it turns in a curve, and S brakes. The driver cannot attack or raise a shield, nor can anyone getting on or off. Driving fast tramples flowers and scares pigeons |
 | The passenger | One, on the back, who can attack in any direction. The two on a bike cannot hit each other |
 | Stealing | A bike stays where you get off (or die), and anyone can take it |
 | How long it lasts | 10 minutes from when it was bought, ridden or parked; then it falls apart and whoever is on it stands on the ground |
@@ -380,7 +380,7 @@ rules: they only know flowers and totems they have seen or sensed (they cast the
 they act only through the same input a keyboard produces.
 
 Everyone plays for themselves, and a bot never waits around: it always heads for the closest way to earn
-coins, which is flowers it saw or saw someone pick, a flock of crows to hunt, or a devil or
+coins, which is flowers it saw or saw someone pick, a flock of pigeons to hunt, or a devil or
 angel totem. Each bot has a personality on
 two axes from 0 to 1, `aggression` and `teamwork`, that makes its favourites count as closer (`PREFERENCE` in
 `src/sim/ai.ts`) and sets how keen it is on everything else (the `Lean` tables there: values at the ends of an axis,
@@ -397,17 +397,17 @@ gather flowers meanwhile. Without a quest they fight nobody, and may hide from a
 ghosts they head for a revival totem they know, sensing the way when they know none nearby, or come back for revenge (see Revenge). A lone wolf casts the finding spell for a devil totem, a pack hunter for an angel totem once there are devils, and the peaceful types now and then for any.
 
 The number of AI players is chosen on the start screen, up to 100. Bots prefer quiet
-places: every other player at or headed for a crow hunt makes it count as further away (for a team player, company there makes it count as closer, up to three others). Blooms are the exception, as
+places: every other player at or headed for a pigeon shoot makes it count as further away (for a team player, company there makes it count as closer, up to three others). Blooms are the exception, as
 picked flowers are replaced at once.
 
-At a crow hunt, a bot with only its slingshot (never one with a weapon) picks a crow it can see that no other bot aims at, and walks (never sprints, unless it is
-careless) to a spot 8 to 13 m away with no tree trunk in the way. It waits for the crows to sit in a tree (only once in ten landings does it try one in flight, with a wild aim), lowers its slingshot if the flock goes up mid-draw, goes to the flock it hears (within 45 m) and waits crouched while it circles in the sky, and holds its shot while someone stands in the line of fire. Team players (teamwork 0.5 or more: pack hunters and socialites) shoot in volleys: the first one ready calls one a second ahead, and all of them let go together. Its aim is a little off on each shot, more so at a
+At a pigeon shoot, a bot with only its slingshot (never one with a weapon) picks a pigeon it can see that no other bot aims at, and walks (never sprints, unless it is
+careless) to a spot 8 to 13 m away with no tree trunk in the way. It waits for the pigeons to sit in a tree (only once in ten landings does it try one in flight, with a wild aim), lowers its slingshot if the flock goes up mid-draw, goes to the flock it hears (within 45 m) and waits crouched while it circles in the sky, and holds its shot while someone stands in the line of fire. Team players (teamwork 0.5 or more: pack hunters and socialites) shoot in volleys: the first one ready calls one a second ahead, and all of them let go together. Its aim is a little off on each shot, more so at a
 bird in flight, and it takes up to 0.8 s extra to line up the next one, so humans have a fair chance.
 
 ## Code layout
 
 - `src/sim/`: the game rules and AI, with no rendering, so they run headless in tests.
-  - `sim.ts`: players, movement, picking, trampling, the flower blooms, the game spots, crows, totems, quests and combat.
+  - `sim.ts`: players, movement, picking, trampling, the flower blooms, the game spots, pigeons, totems, quests and combat.
   - `ai.ts`: bot brains and the director that runs them.
   - `cosmetics.ts`: the clothes and accessories, their prices, and cleaning up a stored wardrobe.
   - `skills.ts`: skill budget and what each rank does. Tuning numbers live here and at the top of `sim.ts`.
@@ -424,7 +424,7 @@ bird in flight, and it takes up to 0.8 s extra to line up the next one, so human
 - `src/net.ts`: browser-hosted multiplayer over WebRTC.
 - `src/audio.ts`: generated music and sound effects (Web Audio, no audio files). Each song is a style (chords, scale, instruments, drum patterns); the music speeds up and adds drums during a hunt, and gets more urgent in the last 15 seconds of your own hunt.
 - `src/hud.ts`, `src/input.ts`, `src/main.ts`: overlay, controls and the game loop.
-- `test/sim.test.ts`, `test/crows.test.ts`, `test/shop.test.ts`: rule tests and headless AI games (`npm test`).
+- `test/sim.test.ts`, `test/pigeons.test.ts`, `test/shop.test.ts`: rule tests and headless AI games (`npm test`).
 
 ## Not in this prototype
 

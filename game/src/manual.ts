@@ -36,13 +36,13 @@ import {
   JUMP_HEIGHT,
   MAX_STREAK_MULTIPLIER,
   PICK_TIME,
-  CROWS_PER_SHOOT,
+  PIGEONS_PER_SHOOT,
   COINS_PER_DEVIL,
   COINS_PER_FLOWER,
-  COINS_PER_FLYING_CROW,
+  COINS_PER_FLYING_PIGEON,
   COINS_PER_KILL,
   COINS_PER_PASS,
-  COINS_PER_CROW,
+  COINS_PER_PIGEON,
   ANGEL_QUEST_SECONDS,
   DEVIL_QUEST_SECONDS,
   QUEST_TOTEM_RESPAWN,
@@ -81,7 +81,7 @@ import {
   Skills,
   WALK_SPEED,
   hiddenSightRange,
-  crowSightRange,
+  pigeonSightRange,
   seekDuration,
   friendSenseDuration,
   senseMax,
@@ -188,7 +188,7 @@ function sneakTimeline(): string {
 
 /** The types of games, and the ones there are of each. */
 const GAME_TYPES: [GameType, string, string][] = [
-  ['soloSafe', 'Solo, safe', 'flower hunt, crow hunt'],
+  ['soloSafe', 'Solo, safe', 'flower hunt, pigeon shoot'],
   ['cooperativeSafe', 'Cooperative, safe', 'keep-up'],
   ['competitiveSafe', 'Competitive, safe', 'heist, mushrooms'],
   ['competitiveRisky', 'Competitive, risky', 'pickpocketing: what a thief takes'],
@@ -201,7 +201,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
     title: 'Basics',
     html: () => `
       <p>World of Players is one big landscape full of small games that everyone plays at the same time. You walk from
-      game to game: <b>flower hunts</b>, <b>crow hunts</b>, <b>heists</b> and <b>keep-up fields</b>, chase <b>mushrooms</b>, plus <b>totems</b> that hand out
+      game to game: <b>flower hunts</b>, <b>pigeon shoots</b>, <b>heists</b> and <b>keep-up fields</b>, chase <b>mushrooms</b>, plus <b>totems</b> that hand out
       quests to fight or to stop fights. AI players play by the same rules as you and fill the free places.
       They only attack when a kill pays them coins: on a devil's or angel's quest, in a duel or a revenge, or for a survivor's bounty.</p>
       <p>There are no teams: everyone plays for themselves. Your goal is to earn <b>coins</b> (◉). They are your score: they show on your
@@ -231,7 +231,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
       <ul class="legend">
         <li>${dot('running')}Flowers: only the ones you can see right now, as small dots. Their blooms are not on the map</li>
         <li>${dot('mushroom')}Mushroom: only while you can see it</li>
-        <li>${dot('shooting')}Crow hunt: where a flock of crows is now</li>
+        <li>${dot('shooting')}Pigeon shoot: where a flock of pigeons is now</li>
         <li>${dot('heist')}Heist: teal when free, ${dot('heisting')}gold while it runs. A white box is your own stash</li>
         <li>${dot('keepup')}Keep-up field: violet post with a ball on top</li>
         <li>${dot('devil')}Devil totem ${dot('angel')}Angel totem ${dot('survival')}Survival totem ${dot('revive')}Revival totem (ghosts only) ${dot('judge')}Judge totem (ghosts only)</li>
@@ -254,7 +254,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
             `<tr><td>${label} <small>(${games})</small></td>${ZONES.map((z) => `<td>×${z.multiplier[type]}</td>`).join('')}</tr>`,
         ).join('')}
       </table>
-      <p>This manual gives the pay at ×1. Bringing down a shack pays the same everywhere. The start zone has no devil, angel or survival totems. It is a smaller map (260 × 260 m instead of 320 × 320 m), with three blooms, three crow hunts, three keep-up fields and two heists.</p>
+      <p>This manual gives the pay at ×1. Bringing down a shack pays the same everywhere. The start zone has no devil, angel or survival totems. It is a smaller map (260 × 260 m instead of 320 × 320 m), with three blooms, three pigeon shoots, three keep-up fields and two heists.</p>
       <h4>No zone is a safe zone</h4>
       <p>Anyone can attack anyone, in every zone. What differs is whether it is worth it, and how well you can see it coming.</p>
       <ul>
@@ -278,7 +278,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
       <table class="keys">
         <tr><td><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></td><td>Move, relative to the camera. You always face where the camera looks, so <kbd>S</kbd> walks backwards (a little slower). The arrow keys also move forward and back, and turn the camera.</td></tr>
         <tr><td>Mouse</td><td>Look around. Click the game to lock the mouse, or drag to look. The wheel zooms.</td></tr>
-        <tr><td>Mouse up, <kbd>R</kbd> / <kbd>V</kbd></td><td>Look and aim up or down, for example into the trees at a crow hunt.</td></tr>
+        <tr><td>Mouse up, <kbd>R</kbd> / <kbd>V</kbd></td><td>Look and aim up or down, for example into the trees at a pigeon shoot.</td></tr>
         <tr><td><kbd>Shift</kbd></td><td>Sprint. Uses stamina.</td></tr>
         <tr><td><kbd>C</kbd></td><td>Sneak: move slower and stay hidden. Press again, or sprint, to stop.</td></tr>
         <tr><td><kbd>Space</kbd></td><td>Jump, about ${r1(JUMP_HEIGHT)} m high. Costs a little stamina. The only way to touch a keep-up ball.</td></tr>
@@ -316,7 +316,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         ${rankRow('See flowers in the open', sightRange, 'm')}
         ${rankRow('See mushrooms', mushroomSightRange, 'm')}
         ${rankRow('See flowers hidden in bushes', hiddenSightRange, 'm')}
-        ${rankRow('Make out a crow among the leaves', crowSightRange, 'm')}
+        ${rankRow('Make out a pigeon among the leaves', pigeonSightRange, 'm')}
         ${rankRow('Notice a totem', totemSightRange, 'm')}
         ${rankRow('Spot a moving sneaker this far off your line of sight', (s) => SNEAK_WIDTH_MOVING * sightFactor(s), 'm', r2)}
         <tr><th colspan="4" class="skill-name">Sixth sense</th></tr>
@@ -329,7 +329,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
       </table>
       <h4>Sight</h4>
       <p>You can only see, and so only pick, flowers within range. Flowers hidden in bushes sparkle only when you are
-      close. At a crow hunt, Sight sets how far away you spot a crow sitting in a tree; one in flight is always easy to see.
+      close. At a pigeon shoot, Sight sets how far away you spot a pigeon sitting in a tree; one in flight is always easy to see.
       Sight also lets you spot sneaking players without looking quite so precisely at them.</p>
       <h4>Sixth sense</h4>
       <p>A bar, like stamina, that refills over time. Each use costs some of it:</p>
@@ -360,12 +360,12 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         They are the only boots that grip on the wet ground under the storm, where you dart out of a lightning circle and pick up its glass.</li>
         <li><b>Skates</b> (◉ ${bootSpec('skates')!.price}): no sprinting, and you start at ${pct(SKATE_START)} of walking speed. Keep going in a straight line and you pick up speed, up to
         ${r1(WALK_SPEED * SKATE_TOP)} m/s after ${r1(SKATE_RAMP)} s. Turning costs it: a right angle, and you are back to slower than walking.
-        Stamina comes back as with runner boots. Going fast on skates tramples flowers and scares crows, just like sprinting.</li>
+        Stamina comes back as with runner boots. Going fast on skates tramples flowers and scares pigeons, just like sprinting.</li>
         <li><b>Quiet boots</b> (◉ ${bootSpec('quiet')!.price}): you sneak at full walking speed, at ${r1(QUIET_COST)} s of stamina per second (${r1(staminaMax(at(4)) / QUIET_COST)} s on a full bar at Running 4).
         When it runs out you sneak at the usual pace. It comes back at ${r1(QUIET_REGEN)} s per second, moving or not, but <b>never while you sneak</b>.</li>
       </ul>
       <p>Run the bar dry and it turns red: you are exhausted until it recovers. Careful: sprinting over a flower in the open <b>tramples</b> it,
-      and sprinting near trees scares crows off.</p>`,
+      and sprinting near trees scares pigeons off.</p>`,
   },
   {
     id: 'sports',
@@ -397,23 +397,23 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>To find them, roam the empty parts of the land, and be fast once you see one: skates are good for that, straight across the open.</li>
         <li>AI players race for most mushrooms they see, unless they are on a quest, in a heist or keeping a ball up.</li>
       </ul>
-      <h4>${dot('shoot')}Crow hunt</h4>
+      <h4>${dot('shoot')}Pigeon shoot</h4>
       <ol>
-        <li>A <b>flock of ${CROWS_PER_SHOOT} crows</b> sits close together on top of the tree crowns in a wooded area. There is no totem and
+        <li>A <b>flock of ${PIGEONS_PER_SHOOT} pigeons</b> sits close together on top of the tree crowns in a wooded area. There is no totem and
         nothing to start: walk in with your <b>slingshot</b>, look up (mouse up, or <kbd>R</kbd>) and shoot with <kbd>F</kbd> or click.
-        The crosshair shows where your shot goes, and a shot aimed close to a crow goes to its height.</li>
+        The crosshair shows where your shot goes, and a shot aimed close to a pigeon goes to its height.</li>
         <li><b>The first shot scatters the whole flock</b> up into the sky for ${SKY_SECONDS} s, where nothing can hit them. Then they land
         together in other trees close by.</li>
-        <li>Shots let go within <b>${r2(VOLLEY_WINDOW)} s</b> of that first one still hit crows as they take off: a <b>volley</b>.
-        Alone you get at most one crow per scatter; shoot <b>together</b> with others and each of you can hit one. Someone who shoots
+        <li>Shots let go within <b>${r2(VOLLEY_WINDOW)} s</b> of that first one still hit pigeons as they take off: a <b>volley</b>.
+        Alone you get at most one pigeon per scatter; shoot <b>together</b> with others and each of you can hit one. Someone who shoots
         too early spoils it for everyone. (Watch the others draw: a slingshot draws in ${r2(SLING_DRAW)} s.)</li>
       </ol>
       <ul>
-        <li>The crows also fly up when someone sprints within ${STARTLE_SPRINT} m of them or walks right under their tree (${STARTLE_WALK} m). Creep, do not sprint.</li>
-        <li>A crow in flight (landing) is the hard shot, and pays double.</li>
+        <li>The pigeons also fly up when someone sprints within ${STARTLE_SPRINT} m of them or walks right under their tree (${STARTLE_WALK} m). Creep, do not sprint.</li>
+        <li>A pigeon in flight (landing) is the hard shot, and pays double.</li>
         <li>A flock stays about ${FLOCK_STAY / 60} minutes; then it flies off.
         Once it is gone, or wiped out, a new flock lands ${FLOCK_GAP} s later in trees somewhere else, at least ${FLOCK_MOVE_MIN} m away.</li>
-        <li>With a <b>melee weapon</b> (a blade or the shield) you cannot hunt: it takes the slingshot's place. A bow can hit crows too.</li>
+        <li>With a <b>melee weapon</b> (a blade or the shield) you cannot hunt: it takes the slingshot's place. A bow can hit pigeons too.</li>
         <li>Stones kill nobody, but a player they hit is stunned for a moment.</li>
       </ul>
       <h4>${dot('heist')}Heist</h4>
@@ -496,7 +496,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>After the ritual you look for a duel. As soon as someone else does too, wherever they are, you are matched for a duel of
         ${DUEL_SECONDS / 60} minutes, each with the weapon you carry; with none, you are lent a <b>sword</b> until it is over. You can do other things while you wait.</li>
         <li>A duel runs in the background. Call for one during a quest, and during a duel take a devil's or angel's quest, join a
-        survival, hunt flowers or hunt crows. Where a flock is, the lent sword turns back into your slingshot, and you get the sword back when you leave.</li>
+        survival, hunt flowers or hunt pigeons. Where a flock is, the lent sword turns back into your slingshot, and you get the sword back when you leave.</li>
         <li><b>Friends only</b> (<kbd>B</kbd>, then <kbd>2</kbd>): you are only matched with one of your friends who looks for a duel too.</li>
         <li>Whoever kills the other takes <b>${DUEL_STAKE} coins</b> from them: the winner gains what the loser loses.</li>
         <li>At the start you get a glimpse of where your opponent is. After that, the <b>compass ritual</b> (<kbd>B</kbd>, then <kbd>1</kbd>, ${SENSE_COST.compass}):
@@ -642,7 +642,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
       <ul>
         <li>Cobblers sell a <b>bike</b> for ◉ ${BIKE_PRICE}. It stands next to you, and <kbd>X</kbd> gets on (${r1(BIKE_ON_SECONDS)} s) and off (${r1(BIKE_OFF_SECONDS)} s).</li>
         <li>Steer with the keys and the camera; <kbd>S</kbd> brakes. It goes up to ${r1(BIKE_TOP)} m/s, faster than any sprint, and costs no stamina,
-        but it turns in a curve, tramples flowers and scares crows.</li>
+        but it turns in a curve, tramples flowers and scares pigeons.</li>
         <li><b>You cannot attack</b> or raise a shield while you drive, nor while getting on or off.</li>
         <li>One more person can ride along <b>on the back</b>, and they <b>can attack</b>, in any direction. They get on while the bike
         (nearly) stands still. The two on a bike cannot hit each other.</li>
@@ -693,9 +693,9 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <tr><td>Pick a flower</td><td class="pts">+${COINS_PER_FLOWER}</td></tr>
         <tr><th>Mushrooms</th><th></th></tr>
         <tr><td>Pick a mushroom</td><td class="pts">+${COINS_PER_MUSHROOM}</td></tr>
-        <tr><th>Crow hunt</th><th></th></tr>
-        <tr><td>Hit a crow sitting in a tree</td><td class="pts">+${COINS_PER_CROW}</td></tr>
-        <tr><td>Hit a crow in flight</td><td class="pts">+${COINS_PER_FLYING_CROW}</td></tr>
+        <tr><th>Pigeon shoot</th><th></th></tr>
+        <tr><td>Hit a pigeon sitting in a tree</td><td class="pts">+${COINS_PER_PIGEON}</td></tr>
+        <tr><td>Hit a pigeon in flight</td><td class="pts">+${COINS_PER_FLYING_PIGEON}</td></tr>
         <tr><th>Heist</th><th></th></tr>
         <tr><td>Each piece of loot in your stash at the end</td><td class="pts">+${COINS_PER_LOOT}</td></tr>
         <tr><th>Keep-up</th><th></th></tr>
