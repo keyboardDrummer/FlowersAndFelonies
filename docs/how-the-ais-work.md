@@ -84,7 +84,7 @@ Every bot sits near a corner, at most 0.15 away on each axis, always at the same
 
 Bots build until there are enough buildings, but are slow to replace a lost one. A bot builds a shack (a market, cobbler, smithy or bowyer) when all of this holds:
 
-- There are too few. Enough for 40 players is one market and three of each of the others. Shacks built by humans count too.
+- There are too few. Enough for 40 players is one market, three cobblers, two smithies and two bowyers. Shacks built by humans count too.
 - A shack lost in the last 3 minutes still counts as standing. An average player earns a shack in about that time, so humans slowly take over by filling a gap before a bot does.
 - None of that kind built by a player stands within 60 m.
 - The bot has 1.7 (soloist) to 1.1 (team player) times the cost in coins.

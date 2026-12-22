@@ -85,8 +85,11 @@ export const ROD_RADIUS = 0.45;
 export const ROD_HEIGHT = 5;
 /** The builder's share of what others spend at their shack, in coins. It adds up over sales, and is paid in whole coins. */
 export const SHACK_SHARE = 0.17;
+/** The same at a smithy or bowyer: far fewer coins are spent on weapons than on boots or clothes (see balanceGuide.md). */
+export const WEAPON_SHARE = 0.75;
+export const shackShare = (kind: ShackKind) => (kind === 'melee' || kind === 'ranged' ? WEAPON_SHARE : SHACK_SHARE);
 /** Coins a shack has paid its builder after this many coins of sales. (The bit extra is for rounding errors.) */
-export const shackEarned = (sales: number) => Math.floor(sales * SHACK_SHARE + 1e-6);
+export const shackEarned = (kind: ShackKind, sales: number) => Math.floor(sales * shackShare(kind) + 1e-6);
 /** Hits a shack takes: at the last one it comes down. */
 export const SHACK_HP = 3;
 /** For a devil who brings a shack down. Less than it costs, so nobody gains by building one for a friend to wreck. */

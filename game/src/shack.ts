@@ -1,7 +1,7 @@
 import { Player, Sim } from './sim/sim';
 import { HumanInput } from './input';
-import { WEAPONS, Weapon, weaponSpec } from './sim/weapons';
-import { SHACK_SHARE, shackEarned, shackFor, shackSpec } from './sim/shacks';
+import { WEAPON_LIFE, WEAPONS, Weapon, weaponSpec } from './sim/weapons';
+import { shackEarned, shackShare, shackFor, shackSpec } from './sim/shacks';
 import { escapeHtml } from './render/view';
 import { shackThumbnails } from './render/weapons';
 import { BOOT_LIFE, Boot, SOLD_BOOTS } from './sim/boots';
@@ -83,10 +83,11 @@ export class ShackPanel {
       const carried = me.carried === w.id;
       const pic = thumbs.get(w.id);
       const img = pic ? `<img src="${pic}" alt="">` : '<span class="swatch" style="background:#8a8a96"></span>';
-      const action = carried
-        ? '<button class="worn" disabled>Carrying</button>'
-        : `<button data-arm="${w.id}" class="buy" ${me.coins < w.price ? 'disabled' : ''}>◉ ${w.price}</button>`;
-      return `<div class="item${carried ? ' worn' : ''}">${img}<div class="name">${w.name}</div><div class="blurb">${w.blurb}</div>${action}</div>`;
+      // Carrying one: a new one, for the same price.
+      const action = `<button data-arm="${w.id}" class="buy" ${me.coins < w.price ? 'disabled' : ''}>◉ ${w.price}${carried ? ' · new one' : ''}</button>`;
+      const left = Math.max(0, me.carriedUntil - this.sim.time);
+      const carrying = carried ? `<div class="blurb"><b>Carrying</b>${me.carriedUntil > 0 ? `: ${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')} left` : ''}</div>` : '';
+      return `<div class="item${carried ? ' worn' : ''}">${img}<div class="name">${w.name}</div><div class="blurb">${w.blurb}</div>${carrying}${action}</div>`;
     }).join('');
     const boots = SOLD_BOOTS.map((b) => {
       const worn = me.boots === b.id;
@@ -105,18 +106,18 @@ export class ShackPanel {
       `<button data-bike="1" class="buy" ${me.coins < BIKE_PRICE ? 'disabled' : ''}>◉ ${BIKE_PRICE}</button></div>`;
     const builder =
       shack.owner === me.id
-        ? `You built this shack: others spent <b>◉ ${shack.sales}</b> here, which earned you <b>◉ ${shackEarned(shack.sales)}</b> so far. What you buy here yourself earns nothing.`
+        ? `You built this shack: others spent <b>◉ ${shack.sales}</b> here, which earned you <b>◉ ${shackEarned(shack.kind, shack.sales)}</b> so far. What you buy here yourself earns nothing.`
         : shack.owner < 0
           ? 'Nobody built this shack, so nobody earns anything on what you buy. It goes once a player builds one like it.'
-        : `Built by <b>${escapeHtml(shack.ownerName)}</b>, who gets ${Math.round(SHACK_SHARE * 100)}% of every sale.`;
+        : `Built by <b>${escapeHtml(shack.ownerName)}</b>, who gets ${Math.round(shackShare(shack.kind) * 100)}% of every sale.`;
     const html =
       `<div class="head"><h2 style="color:#${spec.color.toString(16).padStart(6, '0')}">${spec.name}</h2><div class="coins">◉ <b>${me.coins}</b> coins</div></div>` +
       `<p class="small">${builder}</p>` +
       (shack.kind === 'boots'
         ? `<p class="small">Worn, not carried: boots do not take the place of a weapon. Plain shoes have no stamina: you cannot sprint. Boots wear out ${BOOT_LIFE / 60} minutes after you buy them, or when you die; then you are back in plain shoes.</p><div class="items">${boots}</div>` +
           `<h3>Bike</h3><p class="small">It will stand next to you: <kbd>X</kbd> gets on and off. Anyone can ride it, so a parked bike can be stolen.</p><div class="items">${bike}</div>`
-        : `<p class="small">You carry one thing at a time: what you buy takes the place of ${carrying ? `your ${carrying}` : 'empty hands'}, and it is yours until you die. ` +
-          `Then you come back with nothing.</p><div class="items">${cards}</div>`) +
+        : `<p class="small">You carry one thing at a time: what you buy takes the place of ${carrying ? `your ${carrying}` : 'empty hands'}, and it wears out ${WEAPON_LIFE / 60} minutes after you buy it, or is lost when you die. ` +
+          `Then you have only your slingshot.</p><div class="items">${cards}</div>`) +
       '<p class="small">Press <kbd>E</kbd> or <kbd>Esc</kbd> to close the shack.</p>';
     if (!force && html === this.html) return;
     this.html = html;
