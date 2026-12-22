@@ -3,7 +3,6 @@ import { AIDirector } from '../src/sim/ai';
 import { populate, worldOptionsFor } from '../src/sim/roster';
 import { DUEL_STAKE, COINS_PER_FLOWER, COINS_PER_KILL, COINS_PER_PASS, COINS_PER_PIGEON, Sim, emptyInput } from '../src/sim/sim';
 import { SHACK_COST, COINS_PER_SHACK } from '../src/sim/shacks';
-import { COINS_PER_LOOT } from '../src/sim/heist';
 import { World } from '../src/sim/world';
 import { PLAIN, ZONES, zoneOf } from '../src/sim/zones';
 
@@ -26,8 +25,8 @@ describe('zones', () => {
     for (const z of ZONES) {
       for (const seed of [1, 2, 3, 4, 5, 6]) {
         const sim = game(z.id, seed);
-        expect([z.id, sim.blooms.length, sim.ranges.length, sim.fields.length, sim.heists.length]).toEqual([
-          z.id, z.games.blooms, z.games.shootSpots, z.games.ballFields, z.games.heistSpots,
+        expect([z.id, sim.blooms.length, sim.ranges.length, sim.fields.length]).toEqual([
+          z.id, z.games.blooms, z.games.shootSpots, z.games.ballFields,
         ]);
         for (const kind of ['devil', 'angel', 'survival', 'judge'] as const)
           expect(sim.totems.filter((t) => t.kind === kind).length).toBe(z.totems[kind]);
@@ -41,7 +40,6 @@ describe('zones', () => {
     expect([start.flower, average.flower, war.flower]).toEqual([1, 1.5, 4].map((m) => m * COINS_PER_FLOWER));
     expect([start.pigeon, average.pigeon, war.pigeon]).toEqual([1, 1.5, 4].map((m) => m * COINS_PER_PIGEON));
     expect([start.pass, average.pass, war.pass]).toEqual([1, 1.5, 3.5].map((m) => m * COINS_PER_PASS));
-    expect([start.loot, average.loot, war.loot]).toEqual([1, 1.5, 3.5].map((m) => m * COINS_PER_LOOT));
     expect([average.kill, war.kill]).toEqual([COINS_PER_KILL, 2 * COINS_PER_KILL]);
     expect(war.duel).toBe(2 * DUEL_STAKE);
     expect(new Sim(new World(7)).pay.flower).toBe(COINS_PER_FLOWER);
@@ -118,8 +116,8 @@ describe('zones', () => {
 
   it('bots live by their zone: nobody dies at the start, many do in the warzone', () => {
     const deaths = (id: string, seed: number) => {
-      // Killed by someone, that is: lightning aside.
-      const sim = new Sim(new World(seed, undefined, zoneOf(id)), seed + 1, { ...worldOptionsFor(40), storms: 0 });
+      // Killed by someone on purpose, that is: lightning and stray arrows on a deer hunt aside.
+      const sim = new Sim(new World(seed, undefined, zoneOf(id)), seed + 1, { ...worldOptionsFor(40), storms: 0, herds: 0 });
       const ai = new AIDirector(sim, 7);
       populate(sim, ai, { humanName: 'H', humanSkills: skills, bots: 39 });
       for (let i = 0; i < 180 * 60; i++) {

@@ -98,7 +98,6 @@ import {
   totemSightRange,
 } from './sim/skills';
 
-import { BAG_SIZE, HANDLING_TIME, HEIST_DURATION, HEIST_LOOT, HIDE_MIN_DIST, COINS_PER_LOOT, STASH_CHECK, STASH_SIGHT } from './sim/heist';
 import { releaseNotesHtml } from './version';
 import { GameType, ZONES } from './sim/zones';
 import { EMOTES } from './sim/emotes';
@@ -197,7 +196,7 @@ function sneakTimeline(): string {
 const GAME_TYPES: [GameType, string, string][] = [
   ['soloSafe', 'Solo, safe', 'flower hunt, pigeon shoot'],
   ['cooperativeSafe', 'Cooperative, safe', 'keep-up, herding'],
-  ['competitiveSafe', 'Competitive, safe', 'heist, mushrooms'],
+  ['competitiveSafe', 'Competitive, safe', 'mushrooms'],
   ['competitiveRisky', 'Competitive, risky', 'pickpocketing: what a thief takes'],
   ['competitiveDangerous', 'Competitive, dangerous', 'devil, angel and survival quests, duels'],
 ];
@@ -208,7 +207,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
     title: 'Basics',
     html: () => `
       <p>Flowers &amp; Felonies is one big landscape full of small games that everyone plays at the same time. You walk from
-      game to game: <b>flower hunts</b>, <b>pigeon shoots</b>, <b>heists</b> and <b>keep-up fields</b>, chase <b>mushrooms</b>, herd <b>deer</b>, plus <b>totems</b> that hand out
+      game to game: <b>flower hunts</b>, <b>pigeon shoots</b> and <b>keep-up fields</b>, chase <b>mushrooms</b>, herd <b>deer</b>, plus <b>totems</b> that hand out
       quests to fight or to stop fights. AI players play by the same rules as you and fill the free places.
       They only attack when a kill pays them coins: on a devil's or angel's quest, in a duel or a revenge, or for a survivor's bounty. One exception: an armed lone wolf kills you when you crowd it (see <i>Flower hunt</i>).</p>
       <p>There are no teams: everyone plays for themselves. Your goal is to earn <b>coins</b> (◉). They are your score: they show on your
@@ -240,7 +239,6 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>${dot('mushroom')}Mushroom: only while you can see it</li>
         <li>${dot('deer')}Deer: only while you can see them</li>
         <li>${dot('shooting')}Pigeon shoot: where a flock of pigeons is now</li>
-        <li>${dot('heist')}Heist: teal when free, ${dot('heisting')}gold while it runs. A white box is your own stash</li>
         <li>${dot('keepup')}Keep-up field: violet post with a ball on top</li>
         <li>${dot('devil')}Devil totem ${dot('angel')}Angel totem ${dot('survival')}Survival totem ${dot('revive')}Revival totem (ghosts only) ${dot('judge')}Judge totem (ghosts only)</li>
         <li>Shacks, as little houses: ${dot('smithy')}smithy ${dot('bowyer')}bowyer ${dot('cobbler')}cobbler (the living only) ${dot('shop')}market (with a gold coin; ghosts see it too); a white rim means you built it</li>
@@ -262,7 +260,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
             `<tr><td>${label} <small>(${games})</small></td>${ZONES.map((z) => `<td>×${z.multiplier[type]}</td>`).join('')}</tr>`,
         ).join('')}
       </table>
-      <p>This manual gives the pay at ×1. Bringing down a shack pays the same everywhere. The start zone has no devil, angel or survival totems. It is a smaller map (260 × 260 m instead of 320 × 320 m), with three blooms, three pigeon shoots, three keep-up fields, two herds of deer and two heists.</p>
+      <p>This manual gives the pay at ×1. Bringing down a shack pays the same everywhere. The start zone has no devil, angel or survival totems. It is a smaller map (260 × 260 m instead of 320 × 320 m), with three blooms, three pigeon shoots, three keep-up fields and two herds of deer.</p>
       <h4>No zone is a safe zone</h4>
       <p>Anyone can attack anyone, in every zone. What differs is whether it is worth it, and how well you can see it coming.</p>
       <ul>
@@ -289,7 +287,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <tr><td><kbd>Shift</kbd></td><td>Sprint. Uses stamina.</td></tr>
         <tr><td><kbd>C</kbd></td><td>Sneak: move slower and stay hidden. Press again, or sprint, to stop.</td></tr>
         <tr><td><kbd>Space</kbd></td><td>Jump, about ${r1(JUMP_HEIGHT)} m high. Costs a little stamina. The only way to touch a keep-up ball.</td></tr>
-        <tr><td><kbd>E</kbd> (hold)</td><td>Interact: start a game at its totem or post, pick a flower, take, hide or rob loot in a heist, get a keep-up ball, pick a pocket while sneaking,
+        <tr><td><kbd>E</kbd> (hold)</td><td>Interact: start a game at its totem or post, pick a flower, get a keep-up ball, pick a pocket while sneaking,
         take a totem's quest, come back to life at a revival totem (or for revenge at a judge totem), or open a shack (a market also as a ghost).</td></tr>
         <tr><td><kbd>X</kbd></td><td>Get on the bike next to you (or on its back, if someone drives it), or off the one you are on.</td></tr>
         <tr><td><kbd>F</kbd> or left click</td><td>Use what you hold, toward where you look: swing a blade, shoot a bow, raise the shield (hold to keep it up), or sling a stone.
@@ -407,7 +405,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>Whoever gets there first takes it: <kbd>E</kbd> picks it at once. You cannot pick one from a bike.</li>
         <li>One that nobody picks rots after ${MUSHROOM_SECONDS} s. After a mushroom is picked or rots, the next comes up ${MUSHROOM_DELAY} s later.</li>
         <li>To find them, roam the empty parts of the land, and be fast once you see one: skates are good for that, straight across the open.</li>
-        <li>AI players let most mushrooms they see be, soloists less so than team players. The others they race for, unless they are on a quest, in a heist or keeping a ball up.</li>
+        <li>AI players let most mushrooms they see be, soloists less so than team players. The others they race for, unless they are on a quest or keeping a ball up.</li>
       </ul>
       <h4>${dot('deer')}Herding</h4>
       <p>Herds of ${HERD_SIZE} deer hop and graze on the land. There is no totem and no clock: find a herd and hunt it. Every deer killed pays
@@ -446,23 +444,6 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         Once it is gone, or wiped out, a new flock lands ${FLOCK_GAP} s later in trees somewhere else, at least ${FLOCK_MOVE_MIN} m away.</li>
         <li>With a <b>melee weapon</b> (a blade or the shield) you cannot hunt: it takes the slingshot's place. A bow can hit pigeons too.</li>
         <li>Stones kill nobody, but a player they hit is stunned for a moment.</li>
-      </ul>
-      <h4>${dot('heist')}Heist</h4>
-      <ol>
-        <li>Press <kbd>E</kbd> at the <b>treasure chest</b> in the middle of a heist area to start. Hold <kbd>E</kbd> there to take loot:
-        ${HEIST_LOOT} pieces in all, and you carry ${BAG_SIZE} at most. Everyone can see the sack on your back.</li>
-        <li>Walk at least ${HIDE_MIN_DIST} m away and hold <kbd>E</kbd> for ${r1(HANDLING_TIME.hide)} s to <b>hide your loot</b>: that is your stash, the only one
-        you have. Bring more loot there, or take it all back (hold <kbd>E</kbd> with an empty bag) to hide it somewhere else.</li>
-        <li>Find the stashes of others and hold <kbd>E</kbd> to <b>rob</b> them, a piece every ${r1(HANDLING_TIME.rob)} s.</li>
-        <li>After <b>${HEIST_DURATION} s</b>, every piece in your stash pays ${COINS_PER_LOOT}. Loot you still carry pays nothing.</li>
-      </ol>
-      <ul>
-        <li>A stash in the open is noticed from ${r1(STASH_SIGHT.open)} m, by a tree from ${r1(STASH_SIGHT.tree)} m, in a bush only from ${r1(STASH_SIGHT.bush)} m (a bit more with a high Sight).</li>
-        <li><b>Sneak</b> (<kbd>C</kbd>). Whoever sees you hide your loot knows where it is. Follow someone unseen and they show you
-        their stash. Rob while sneaking and the owner is <b>not warned</b>: they only see it when they come within ${STASH_CHECK} m.
-        Rob without sneaking and they hear at once.</li>
-        <li>Guarding helps: AI players leave a stash alone while they see its owner near it.</li>
-        <li>Whoever dies, or walks out of the area, drops the sack. Anyone can pick it up. A stash stays where it is.</li>
       </ul>
       <h4>${dot('keepup')}Keep-up</h4>
       <ol>
@@ -731,8 +712,6 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <tr><th>Pigeon shoot</th><th></th></tr>
         <tr><td>Hit a pigeon sitting in a tree</td><td class="pts">+${COINS_PER_PIGEON}</td></tr>
         <tr><td>Hit a pigeon in flight</td><td class="pts">+${COINS_PER_FLYING_PIGEON}</td></tr>
-        <tr><th>Heist</th><th></th></tr>
-        <tr><td>Each piece of loot in your stash at the end</td><td class="pts">+${COINS_PER_LOOT}</td></tr>
         <tr><th>Keep-up</th><th></th></tr>
         <tr><td>A catch, to the passer and the catcher each</td><td class="pts">+${COINS_PER_PASS}</td></tr>
         <tr><td>The second catch in a row of the same ball</td><td class="pts">+${COINS_PER_PASS * 2} each</td></tr>
