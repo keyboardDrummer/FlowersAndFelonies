@@ -25,7 +25,7 @@ A bot checks these in order and does the first that applies (about 5 times a sec
 2. **Holding a sword or bow?** Devil: chases the best victim, or searches where it lost them.
 3. **Holding a shield?** Angel: walks into the nearest armed player behind its shield.
 4. **Sees a devil within 22 m?** Hider: rolls its caution once, then may sneak into a bush.
-5. **In a pigeon shoot it went for, with only the slingshot?** Pigeon shooter: picks a pigeon, finds a clear shot, aims ahead of it.
+5. **At a pigeon shoot it went for, with only the slingshot?** Pigeon shooter: picks a pigeon, finds a clear shot, aims ahead of it (team players in volleys).
 6. **Otherwise: choose the cheapest goal** of flower hunt, pigeon shoot, keep-up field, or devil or angel totem.
    - cost = (distance + 5 m) ÷ how much its personality likes it
    - × more for every player already there or on the way (for flowers only from the sixth player on, see below)
@@ -36,7 +36,7 @@ A bot checks these in order and does the first that applies (about 5 times a sec
 The cost makes a bot go for what earns coins closest by. Its personality makes favourite activities count as closer (see Personality). Each other player at or heading for a place makes it costlier, so bots spread out: +30% each at a shoot, +100% each at a totem, because only one player gets a totem's quest. The random whim also keeps them from all flocking to the same place. A few adjustments apply on top:
 
 - Flowers count from where it last saw them, or someone picking them. Without such a clue, going to look for them counts as a 55 m walk. Every player over five (itself included) that it sees there adds 25 m, and in a bloom that crowded it looks every 10 s whether something else is better. A bloom has no end, so a bot gets its fill: every second of picking adds 0.7 m (up to 80 m), which wears off while it does something else.
-- A shoot with 3 or fewer pigeons left costs double.
+- A flock with 3 or fewer pigeons left costs double.
 - An empty keep-up field costs triple, because the game needs company.
 - An angel totem is less attractive while nobody is armed.
 - The bot's current goal gets a discount (0.4 to 0.8), so it does not switch on a whim.
@@ -47,7 +47,7 @@ The cost makes a bot go for what earns coins closest by. Its personality makes f
 Every bot has a personality on two axes, each a number from 0 to 1:
 
 - **Aggression**, from peaceful to aggressive: how much it likes fighting and taking. It drives devil quests, duels, revenge, gangs, buying weapons (and which), robbing in a heist, and stunning people with the slingshot in a fight. Peaceful bots hide from devils more.
-- **Teamwork**, from soloist to team player: how much it likes playing with others, and for them. It drives keep-up, survivals, gangs, angel quests, guarding its own stash and building shacks (a team player builds with fewer coins in hand). Soloists prefer flowers, race for nearly every mushroom they see and sneak up to a stash more often.
+- **Teamwork**, from soloist to team player: how much it likes playing with others, and for them. It drives keep-up, survivals, gangs, angel quests, pigeon volleys (team players shoot together at a flock, and like company there), guarding its own stash and building shacks (a team player builds with fewer coins in hand). Soloists prefer flowers, race for nearly every mushroom they see and sneak up to a stash more often.
 
 The corners of the two axes are the four types of bots:
 
@@ -113,12 +113,14 @@ Bots do not know where the blooms are either. A bot remembers for 40 s where it 
 
 ### Pigeon shoot
 
-Only a bot with nothing but its slingshot goes for a pigeon shoot. It walks into a running shoot, or to the pigeon totem of a free spot to start one. It walks the last stretch, because sprinting near a shoot flushes the pigeons.
+Only a bot with nothing but its slingshot goes for a pigeon shoot, and only to a spot where a flock is now (not one flying off). It walks into the area; it walks the last stretch, because sprinting near the flock scatters it.
 
-- **Choosing a pigeon.** It prefers a visible pigeon about 10 m away and sitting still. A bird in flight is a worse choice, and one more than 18 m off is almost never chosen. A pigeon someone with a slingshot in the shoot is closer to counts 4 m worse.
+- **Choosing a pigeon.** It waits for the pigeons to sit in a tree, and prefers a visible one about 10 m away. Only once in ten landings does it try one still coming down (a worse choice, and never one more than 18 m off), and then its aim is wild, so it nearly always misses. A pigeon someone with a slingshot is closer to counts 4 m worse, and one another bot aims at 12 m worse, so in a volley each bot has its own pigeon.
 - **Finding a place to shoot from.** For a perched pigeon it tests 24 spots on rings 9 m and 12 m around the tree, and walks to the nearest one with open ground and no trunk in the way. If there is none, it ignores that pigeon for 8 seconds.
-- **Aiming.** It aims where the pigeon will be when the stone arrives, plus a fresh random error each shot. The error is smaller for a sitting bird than a flying one. After each shot it takes up to 0.8 s extra to line up the next one, so a quick human can outshoot it.
-- **No pigeon in sight.** It walks among the shoot's trees, stopping 8 m short of each so it does not flush what sits there.
+- **Aiming.** It aims where the pigeon will be when the stone arrives, plus a fresh random error each shot. The error is smaller for a sitting bird than a flying one. After each shot it takes up to 0.8 s extra to line up the next one, so a quick human can outshoot it. It holds its shot while someone stands in the line of fire, up to 12 m beyond the pigeon. If the flock goes up while it draws (someone else shot first), it lowers the slingshot instead of shooting at the sky, unless its stone goes with that first shot.
+- **Volleys.** A team player (teamwork 0.5 or more: pack hunters and socialites) does not shoot when ready: the first one ready calls a volley 1 s ahead, and every team player at that flock draws so its stone goes with the others. Soloists shoot whenever they are ready, and so scatter the flock on the others.
+- **Company.** For a soloist every other player at the hunt makes it count as further away; for a team player, up to three others make it count as closer.
+- **No pigeon in sight.** It goes to the flock it hears (within 45 m), and waits at shooting distance while the flock circles in the sky. Hearing nothing, it walks among the hunt's trees, stopping 8 m short of each so it does not scatter what sits there.
 
 ### Keep-up
 

@@ -36,7 +36,7 @@ export const hiddenSightRange = (s: Skills) => 2 + 0.7 * s.sight;
 export const sightFactor = (s: Skills) => 0.8 + 0.05 * s.sight;
 
 /** Distance at which a pigeon sitting among the leaves becomes visible. */
-export const pigeonSightRange = (s: Skills) => 14 + 3 * s.sight;
+export const pigeonSightRange = (s: Skills) => 28 + 6 * s.sight;
 
 
 /**

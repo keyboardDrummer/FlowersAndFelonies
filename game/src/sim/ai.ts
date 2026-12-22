@@ -43,6 +43,7 @@ import {
   SURVIVAL_CALL_RANGE,
   SURVIVAL_RANGE,
   DroppedWeapon,
+  VOLLEY_WINDOW,
 } from './sim';
 import { NavGrid } from './nav';
 import { SENSE_COST, SeekKind, WALK_SPEED, seekCost, senseMax, sprintSpeed } from './skills';
@@ -412,8 +413,21 @@ const SHOOT_FAR = 13;
 const SHOOT_FLYING_MAX = 18;
 /** How far off a bot may aim, to the side (radians) at a perched pigeon and at one in flight, and up or down (m). */
 const SHOOT_ERROR_PERCHED = 0.11;
-const SHOOT_ERROR_FLYING = 0.16;
+// A bird in flight is a wild guess for a bot: it nearly always misses.
+const SHOOT_ERROR_FLYING = 0.45;
 const SHOOT_ERROR_HEIGHT = 0.6;
+const SHOOT_ERROR_HEIGHT_FLYING = 2.5;
+/** A bot waits for the pigeons to sit in the trees; only once in this many landings does it try one still in flight. */
+const FLYING_TRY = 0.1;
+/** A bot hears a flock of pigeons this far off (they are loud), and goes to it. */
+const HEAR_FLOCK = 45;
+/** A team player calls a volley this far ahead (s), so the others in on it can aim; it lets go within the slack of the call. */
+const VOLLEY_CALL = 1.0;
+const VOLLEY_SLACK = 0.1;
+/** Which bot aims at a pigeon, and when it last did. */
+const aimedAt = new WeakMap<Pigeon, { by: number; t: number }>();
+/** The volley called at each flock, shared by the bots hunting it. */
+const volleys = new WeakMap<ShootGame, { at: number }>();
 /** A bot takes up to this long (s) to line up its next shot once the slingshot is ready again. */
 const SHOOT_PAUSE = 0.8;
 
@@ -573,6 +587,10 @@ export class BotBrain {
   targetPigeon: number | null = null;
   private stand: { pigeon: number; at: Vec2; from: Vec2 } | null = null;
   private scoutTree: number | null = null;
+  /** For the pigeons' latest landing (flock id and when it scattered): whether it tries one still in flight. */
+  private flyingRoll: { landing: string; tries: boolean } | null = null;
+  /** Drawing at a pigeon that took off: it lowers the slingshot when the draw ends. */
+  private holdingFire = false;
   /** This shot's aiming error (heading and height), drawn when the bot pulls back the slingshot. */
   private aimError = { yaw: 0, y: 0 };
   /** When it has lined up its next slingshot shot. */
@@ -856,7 +874,7 @@ export class BotBrain {
         if (shoot) g.gameId = shoot.id;
         return true;
       }
-      return shoot?.id === g.gameId && this.pigeonsLeft(shoot) > 0;
+      return shoot?.id === g.gameId && !shoot.leaving && this.pigeonsLeft(shoot) > 0;
     }
     if (g.kind === 'heist') {
       if (!this.sim.heists.includes(g.spot)) return false;
@@ -915,14 +933,14 @@ export class BotBrain {
     if (withShoots && !busy(p) && p.carried === null) {
       for (const r of sim.ranges) {
         const a = r.arena;
-        // A free spot is started at its totem, so that is where the bot heads.
-        let cost = (dist(p.pos, a.center) + 5) / pref('shoot');
-        if (r.game) {
-          if (this.pigeonsLeft(r.game) <= 3) cost *= 2; // nearly over
-        } else if (sim.time < r.freeAt) cost *= 1.2;
+        // Only where a flock is now (and is not flying off).
+        if (!r.game || r.game.leaving) continue;
+        let cost = (Math.max(0, dist(p.pos, a.center) - a.radius) + 5) / pref('shoot');
+        if (this.pigeonsLeft(r.game) <= 3) cost *= 2; // nearly gone
         const others = this.crowd(`s${a.id}`, this);
         if (others >= FULL.shoot && !(cur?.kind === 'shoot' && cur.spot === r)) continue;
-        cost *= 1 + 0.3 * others;
+        // A team player likes company there (a volley takes others); a soloist would rather have the flock to itself.
+        cost *= this.teamPlayer ? 1 / (1 + 0.4 * Math.min(others, 3)) : 1 + 0.3 * others;
         cost *= this.whim();
         if (cur?.kind === 'shoot' && cur.spot === r) cost *= 0.8;
         if (cost < bestCost) {
@@ -1253,20 +1271,23 @@ export class BotBrain {
     let n = 0;
     for (const id of g.pigeonIds) {
       const pg = this.sim.pigeon(id);
-      if (pg && (pg.state === 'perched' || (pg.state === 'flying' && !pg.leaving))) n++;
+      if (pg && (pg.state === 'perched' || pg.state === 'sky' || (pg.state === 'flying' && !pg.leaving))) n++;
     }
     return n;
   }
 
-  /** Walk to a shoot spot: into the area of one that runs (the slingshot is all it takes), or to the totem of a free one to start it. */
+  /** Walk into the area where a flock is: the slingshot is all it takes. */
   private goToRange(input: PlayerInput) {
     const p = this.player;
     const r = (this.goal as { spot: ShootSpot }).spot;
     const d = dist(p.pos, r.arena.center);
-    // Walk, not sprint, the last stretch through a running shoot: sprinting scares the pigeons.
-    const sprint = p.stamina > 2 && (r.game ? d > r.arena.radius + 12 : d > 30);
-    if (r.game || d > CLAIM_RANGE - 0.6) this.moveTo(input, r.arena.center, sprint);
-    else input.interact = true;
+    // Walk, not sprint, the last stretch: sprinting scares the pigeons.
+    this.moveTo(input, r.arena.center, p.stamina > 2 && d > r.arena.radius + 12);
+  }
+
+  /** Whether it hunts pigeons in volleys with others (a team player): it waits for a volley call and lets go with the rest. */
+  private get teamPlayer(): boolean {
+    return isTeamPlayer(this.personality);
   }
 
   private shoot(input: PlayerInput) {
@@ -1276,14 +1297,28 @@ export class BotBrain {
     const g = r?.game;
     if (!r || !g) return; // the shoot is over: it chooses again in a moment
     let target = this.targetPigeon !== null ? sim.pigeon(this.targetPigeon) : undefined;
+    // Once per landing it decides whether to try a pigeon while it is still coming down (rarely).
+    const landing = `${g.id}:${g.scatterAt}`;
+    if (this.flyingRoll?.landing !== landing) this.flyingRoll = { landing, tries: this.rng.next() < FLYING_TRY };
     const usable = (pg: Pigeon | undefined) =>
-      !!pg && (pg.state === 'perched' || (pg.state === 'flying' && !pg.leaving)) && sim.canSeePigeon(p, pg);
+      !!pg && (pg.state === 'perched' || (pg.state === 'flying' && !pg.leaving && this.flyingRoll!.tries)) && sim.canSeePigeon(p, pg);
+    // Drawing at a pigeon that took off meanwhile (someone else shot first): lower the slingshot, unless the stone
+    // would still go with that first shot.
+    if (!p.action) this.holdingFire = false;
+    else if ((!target || (target.state !== 'perched' && target.state !== 'flying')) && sim.time > g.scatterAt + VOLLEY_WINDOW - 0.05) this.holdingFire = true;
+    if (this.holdingFire) {
+      input.holdFire = true;
+      this.targetPigeon = null;
+      this.scout(input, g);
+      return;
+    }
     // Keep the target through a draw; otherwise re-pick a few times a second.
     if (!usable(target) || (this.retarget && !p.action)) {
       this.retarget = false;
       target = this.choosePigeon(g);
     }
     this.targetPigeon = target ? target.id : null;
+    if (target) aimedAt.set(target, { by: p.id, t: sim.time });
     if (!target) {
       this.scout(input, g);
       return;
@@ -1320,12 +1355,24 @@ export class BotBrain {
     // Aim where the pigeon will be when the stone gets there.
     const release = p.action ? p.action.end : sim.time + SLING_DRAW;
     let at = pigeonAt(target, release);
-    for (let k = 0; k < 2; k++) at = pigeonAt(target, release + dist(p.pos, at.pos) / ARROW_SPEED);
-    const fire = !p.action && sim.time >= Math.max(p.readyAt, this.nextShotAt);
+    const speed = shotStats(p.item)?.speed ?? ARROW_SPEED;
+    for (let k = 0; k < 2; k++) at = pigeonAt(target, release + dist(p.pos, at.pos) / speed);
+    let fire = !p.action && sim.time >= Math.max(p.readyAt, this.nextShotAt) && !this.someoneInLine(at.pos);
+    if (this.teamPlayer && !p.action && sim.time >= p.readyAt) {
+      // A volley: the first one ready calls it a moment ahead, and everyone in on it draws so that the stones go together.
+      let call = volleys.get(g);
+      if (!call || sim.time > call.at - SLING_DRAW + VOLLEY_SLACK) {
+        call = { at: sim.time + VOLLEY_CALL };
+        volleys.set(g, call);
+      }
+      const drawAt = call.at - SLING_DRAW;
+      fire = sim.time >= drawAt && sim.time <= drawAt + VOLLEY_SLACK && !this.someoneInLine(at.pos);
+    }
     if (fire) {
       // A fresh aiming error for each shot (a perched bird is the easier mark), and a moment to line up the one after.
       const spread = flying ? SHOOT_ERROR_FLYING : SHOOT_ERROR_PERCHED;
-      this.aimError = { yaw: this.rng.range(-spread, spread), y: this.rng.range(-SHOOT_ERROR_HEIGHT, SHOOT_ERROR_HEIGHT) };
+      const up = flying ? SHOOT_ERROR_HEIGHT_FLYING : SHOOT_ERROR_HEIGHT;
+      this.aimError = { yaw: this.rng.range(-spread, spread), y: this.rng.range(-up, up) };
       this.nextShotAt = sim.time + SLING_COOLDOWN + this.rng.range(0, SHOOT_PAUSE);
     }
     const aim = heading(sub(at.pos, p.pos)) + this.aimError.yaw;
@@ -1347,12 +1394,15 @@ export class BotBrain {
     let bestScore = Infinity;
     for (const id of g.pigeonIds) {
       const pg = sim.pigeon(id);
-      if (!pg || !(pg.state === 'perched' || (pg.state === 'flying' && !pg.leaving)) || !sim.canSeePigeon(p, pg)) continue;
+      if (!pg || !(pg.state === 'perched' || (pg.state === 'flying' && !pg.leaving && this.flyingRoll?.tries)) || !sim.canSeePigeon(p, pg)) continue;
       if ((this.skip.get(pg.id) ?? 0) > sim.time) continue;
       const d = dist(p.pos, pg.pos);
       let score = Math.abs(d - (SHOOT_NEAR + SHOOT_FAR) / 2);
       if (pg.state === 'flying') score += d > SHOOT_FLYING_MAX ? 99 : 6;
       if (pg.id === this.targetPigeon) score -= 3;
+      // Another bot is aiming at this one: better take another (in a volley, each its own pigeon).
+      const aimed = aimedAt.get(pg);
+      if (aimed && aimed.by !== p.id && sim.time - aimed.t < 1) score += 12;
       for (const o of sim.players) {
         if (o !== p && o.item === 'slingshot' && sim.rangeOf(o) && dist(o.pos, pg.pos) < d - 2) score += 4; // someone closer is on it
       }
@@ -1362,6 +1412,20 @@ export class BotBrain {
       }
     }
     return best;
+  }
+
+  /** Whether someone stands in the way of a shot at this point, or not far beyond it (a stone that misses carries on, and would stun them). */
+  private someoneInLine(to: Vec2): boolean {
+    const p = this.player;
+    const d = sub(to, p.pos);
+    const l = len(d);
+    if (l < 0.1) return false;
+    return this.sim.players.some((o) => {
+      if (o === p || o.ghost) return false;
+      const rel = sub(o.pos, p.pos);
+      const along = (rel.x * d.x + rel.z * d.z) / l;
+      return along > 0.5 && along < l + 12 && Math.abs(rel.x * d.z - rel.z * d.x) / l < 1.2;
+    });
   }
 
   /** A spot on open ground, 8 to 13 m from a perched pigeon, with a clear shot at it. */
@@ -1386,11 +1450,37 @@ export class BotBrain {
     return best;
   }
 
-  /** No pigeon in sight: walk among the shoot's trees, looking up. */
+  /**
+   * No pigeon to shoot at: go to where the flock is (a flock is loud: it is heard from a way off, or seen flying up), and
+   * wait there at a shooting distance while it is up in the sky. Heard nothing: walk among the hunt's trees.
+   */
   private scout(input: PlayerInput, g: ShootGame) {
     const sim = this.sim;
     const p = this.player;
     const trees = sim.world.trees;
+    let heard: Vec2 | undefined;
+    let heardD = HEAR_FLOCK;
+    let up = false;
+    for (const id of g.pigeonIds) {
+      const c = sim.pigeon(id);
+      if (!c || c.state === 'hit' || c.state === 'fled' || c.leaving) continue;
+      if (c.state === 'sky' || c.state === 'flying') up = true;
+      const at = c.state === 'sky' ? c.from.pos : c.state === 'flying' ? c.to.pos : c.pos;
+      const d = dist(p.pos, at);
+      if (d < heardD) {
+        heardD = d;
+        heard = at;
+      }
+    }
+    if (heard && (up || dist(p.pos, heard) > SHOOT_FAR + 4)) {
+      const goal = add(heard, scale(norm(sub(p.pos, heard)), (SHOOT_NEAR + SHOOT_FAR) / 2));
+      if (dist(p.pos, goal) > 1.5) this.moveTo(input, goal, false);
+      else {
+        // Standing, watching them circle, ready for when they land.
+        input.face = heading(sub(heard, p.pos));
+      }
+      return;
+    }
     if (this.scoutTree === null || !g.trees.includes(this.scoutTree) || dist(p.pos, trees[this.scoutTree].pos) < 9) {
       this.scoutTree = this.rng.pick(g.trees);
     }

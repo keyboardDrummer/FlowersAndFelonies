@@ -160,7 +160,8 @@ describe('blooms', () => {
     for (const z of ZONES) {
       for (const seed of [1, 2]) {
         const sim = new Sim(new World(seed, undefined, z), seed + 1, worldOptionsFor(40));
-        const games = [...sim.ranges, ...sim.fields, ...sim.heists].map((g) => g.arena);
+        // (Read again each time: pigeon shoot spots move along with their flocks.)
+        const games = () => [...sim.ranges, ...sim.fields, ...sim.heists].map((g) => g.arena);
         let over = 0;
         let looks = 0;
         const went = sim.blooms.map(() => 0);
@@ -170,7 +171,7 @@ describe('blooms', () => {
           now.forEach((at, i) => {
             went[i] += dist(at, last[i]);
             looks++;
-            if (games.some((a) => dist(at, a.center) < a.radius + BLOOM_RADIUS)) over++;
+            if (games().some((a) => dist(at, a.center) < a.radius + BLOOM_RADIUS)) over++;
           });
           last = now;
         });
@@ -580,7 +581,19 @@ describe('AI players', () => {
           const brain = ai.brainFor(p.id);
           const mode = brain?.mode;
           const staring = brain?.search?.staring != null; // a devil staring at a hiding place
-          const waiting = staring || mode === 'ball' || mode === 'survive' || (mode === 'totem' && !!sim.gatheringNear(p));
+          // (Or watching a scattered flock of pigeons circle, waiting for it to land.)
+          const flockUp =
+            mode === 'shoot' &&
+            sim.ranges.some(
+              (r) =>
+                !!r.game &&
+                dist(p.pos, r.arena.center) < r.arena.radius + 20 &&
+                r.game.pigeonIds.some((id) => {
+                  const c = sim.pigeon(id);
+                  return c?.state === 'sky' || (c?.state === 'flying' && !c.leaving);
+                }),
+            );
+          const waiting = staring || flockUp || mode === 'ball' || mode === 'survive' || (mode === 'totem' && !!sim.gatheringNear(p));
           const still = Math.hypot(p.vel.x, p.vel.z) < 0.3 && p.pickTarget === null && !p.handling && !p.action && !waiting && !p.sneaking && !p.ritual;
           const t = still ? (idle.get(p.id) ?? 0) + DT : 0;
           idle.set(p.id, t);
