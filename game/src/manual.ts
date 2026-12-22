@@ -405,7 +405,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>Whoever gets there first takes it: <kbd>E</kbd> picks it at once. You cannot pick one from a bike.</li>
         <li>One that nobody picks rots after ${MUSHROOM_SECONDS} s. After a mushroom is picked or rots, the next comes up ${MUSHROOM_DELAY} s later.</li>
         <li>To find them, roam the empty parts of the land, and be fast once you see one: skates are good for that, straight across the open.</li>
-        <li>AI players race for most mushrooms they see, unless they are on a quest or keeping a ball up.</li>
+        <li>AI players let most mushrooms they see be, soloists less so than team players. The others they race for, unless they are on a quest or keeping a ball up.</li>
       </ul>
       <h4>${dot('deer')}Herding</h4>
       <p>Herds of ${HERD_SIZE} deer hop and graze on the land. There is no totem and no clock: find a herd and hunt it. Every deer killed pays

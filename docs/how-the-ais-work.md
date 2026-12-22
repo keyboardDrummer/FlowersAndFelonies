@@ -47,7 +47,7 @@ The cost makes a bot go for what earns coins closest by. Its personality makes f
 Every bot has a personality on two axes, each a number from 0 to 1:
 
 - **Aggression**, from peaceful to aggressive: how much it likes fighting and taking. It drives devil quests, duels, revenge, gangs, buying weapons (and which), and stunning people with the slingshot in a fight. Peaceful bots hide from devils more.
-- **Teamwork**, from soloist to team player: how much it likes playing with others, and for them. It drives keep-up, survivals, gangs, angel quests, pigeon volleys (team players shoot together at a flock, and like company there), and building shacks (a team player builds with fewer coins in hand). Soloists prefer flowers and race for nearly every mushroom they see.
+- **Teamwork**, from soloist to team player: how much it likes playing with others, and for them. It drives keep-up, survivals, gangs, angel quests, pigeon volleys (team players shoot together at a flock, and like company there), and building shacks (a team player builds with fewer coins in hand). Soloists prefer flowers and race for a mushroom they see more often.
 
 The corners of the two axes are the four types of bots:
 
@@ -75,7 +75,7 @@ Every bot sits near a corner, at most 0.15 away on each axis, always at the same
 | takes revenge when killed | 85% | 85% | 40% | 40% |
 | buys a weapon when it has only the slingshot (per life) | 90% | 90% | 35% | 35% |
 | buys a better weapon (per life) | 60% | 60% | 15% | 15% |
-| races for a mushroom it sees | 100% | 70% | 100% | 70% |
+| races for a mushroom it sees | 30% | 10% | 30% | 10% |
 | uses its slingshot in a fight (per opponent) | 100% | 100% | 50% | 50% |
 
 Bots build until there are enough buildings, but are slow to replace a lost one. A bot builds a shack (a market, cobbler, smithy or bowyer) when all of this holds:
