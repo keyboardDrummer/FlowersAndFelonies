@@ -26,7 +26,7 @@ import {
   Sim,
   pigeonAt,
 } from './sim/sim';
-import { angleDiff, dist, heading, sub, wrapDelta } from './sim/math';
+import { dist, heading, sub, wrapDelta } from './sim/math';
 import { MAX_RANK, SKILL_BUDGET, SKILL_INFO, Skills, skillTotal } from './sim/skills';
 import { World } from './sim/world';
 import { ZONES, Zone, ZoneId, isZoneId, zoneOf } from './sim/zones';
@@ -556,8 +556,8 @@ const PIGEON_AIM_HELP = 0.12;
  * - A pigeon close to your line of aim: the shot arcs to be at its height when it
  *   gets there (where a flying one will be by then). The heading is still yours.
  * - Otherwise, looking up: the shot follows your line of aim.
- * - Otherwise: the shot is lobbed to come down at the distance of whoever is closest
- *   to your line of aim, at chest height.
+ * - Otherwise: the shot is lobbed to come down at the distance of whoever (or whichever
+ *   deer) is closest to your line of aim, at chest height.
  */
 function withAim(sim: Sim, me: Player, view: WorldView | null, i: PlayerInput): PlayerInput {
   if (weaponClass(me.item) !== 'bow' || i.aim === undefined || !view) return i;
@@ -588,26 +588,5 @@ function withAim(sim: Sim, me: Player, view: WorldView | null, i: PlayerInput): 
     const d = Math.min(ARROW_DEFAULT_RANGE, 30 / Math.max(0.2, Math.tan(el)));
     return { ...i, aimDist: d, aimY: from.y + Math.tan(el) * d };
   }
-  let best = ARROW_DEFAULT_RANGE;
-  let bestPlayerOff = 0.3;
-  for (const q of sim.players) {
-    if (q === me || q.ghost || !sim.canSeePlayer(me, q)) continue;
-    const d = dist(me.pos, q.pos);
-    if (d > shot.maxRange) continue;
-    const off = Math.abs(angleDiff(heading(sub(q.pos, me.pos)), i.aim));
-    if (off < bestPlayerOff) {
-      bestPlayerOff = off;
-      best = d;
-    }
-  }
-  if (bestPlayerOff === 0.3) {
-    // Nobody there, but a shack: shoot at that.
-    for (const s of sim.shacks) {
-      const d = dist(me.pos, s.pos);
-      if (s.owner === me.id || d > shot.maxRange) continue;
-      const off = Math.abs(angleDiff(heading(sub(s.pos, me.pos)), i.aim));
-      if (off * d < 1.2 && d < (best === ARROW_DEFAULT_RANGE ? Infinity : best)) best = d;
-    }
-  }
-  return { ...i, aimDist: best };
+  return { ...i, aimDist: sim.aimDistance(me, i.aim) };
 }

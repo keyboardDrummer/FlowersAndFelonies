@@ -49,7 +49,7 @@ import { Boot } from '../sim/boots';
 import { ROTTEN_MAT, buildMushroom } from './mushrooms';
 import type { Mushroom } from '../sim/mushrooms';
 import { DeerModel, buildDeer } from './deer';
-import { DEER_GONE_SECONDS, DEER_SPEED, DODGE_HOP, DODGE_LAND, alive } from '../sim/herding';
+import { DEER_GONE_SECONDS, DEER_SPEED, DODGE_HOP, DODGE_LAND, DEER_SIGHT, alive, deerWatches } from '../sim/herding';
 import { BIKE_SEAT_GAP, Bike } from '../sim/bike';
 import { BikeModel, SEAT_LIFT, WHEEL_R, buildBike } from './bike';
 import { staminaMax } from '../sim/skills';
@@ -1442,7 +1442,9 @@ export class WorldView {
       // Front legs reach forward and hind legs back in the air.
       const reach = airborne * (d.state === 'flee' ? 1 : 0.5);
       dv.legs.forEach((leg, i) => (leg.rotation.x = (i < 2 ? -1 : 1) * reach));
-      const down = d.state === 'graze' && Math.sin(time * 0.5 + d.id * 1.7) > -0.4 ? 1 : 0;
+      // While you sneak up on it, its head tells whether it looks your way: up, or down in the grass.
+      const stalked = me.sneaking && !me.ghost && dist(me.pos, d.pos) <= DEER_SIGHT;
+      const down = d.state === 'graze' && (stalked ? !deerWatches(d, me) : Math.sin(time * 0.5 + d.id * 1.7) > -0.4) ? 1 : 0;
       dv.graze += (down - dv.graze) * Math.min(1, dt * 4);
       dv.neck.rotation.x = 0.45 + dv.graze * (1.75 + 0.06 * Math.sin(time * 7 + d.id));
     }
