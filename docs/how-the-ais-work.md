@@ -1,4 +1,4 @@
-# World of Players: How the AIs work
+# Flowers & Felonies: How the AIs work
 
 Last updated: 2026-12-21. The living version of this doc is the "How the AIs work" tab of the game design Claude Doc; this file is a snapshot. It describes the bots in `game/src/sim/ai.ts` and `game/src/sim/roster.ts`.
 
