@@ -32,7 +32,7 @@ still to be confirmed or scrapped. Commands run in `game/`; `x.test.ts` means `n
 | # | Truth | From | Check | Last result |
 | --- | --- | --- | --- | --- |
 | S1 | In the start zone with 40 players, three cobblers pay their builders back and a fourth does not | decided | `npm run tune:cobblers` | Holds (2026-12-22, 16 games): a third gains 65 coins, a fourth loses 40. It was broken by the second storm, until the builder's share went from 10% to 17% |
-| S2 | With 40 players in the average zone, one market, two smithies and two bowyers pay their builders back, and a third smithy or bowyer does not (`PLAYERS_PER_SHACK`) | decided (market: proposed) | `SHACK_ZONE=average npx vitest run test/shackIncome.test.ts --reporter verbose` (`SEEDS=3,5,7` picks the games) | Holds (2026-12-22, 16 games): 2.5 smithies and 2.6 bowyers would pay, and 2.0 markets. **Not in the warzone**: a shack lasts under 3 min there, so none of them pays |
+| S2 | With 40 players in the start or average zone, one market, two smithies and two bowyers pay their builders back, and a third smithy or bowyer does not (`PLAYERS_PER_SHACK`) | decided (market: proposed) | `SHACK_ZONE=average npx vitest run test/shackIncome.test.ts --reporter verbose` (or `start`; `SEEDS=3,5,7` picks the games) | Holds (2026-12-22, 16 games a zone): 2.6 smithies and 2.7 bowyers would pay at the start, 2.1 and 2.3 in the average zone. **Not in the warzone**: a shack lasts under 3 min there, so none of them pays |
 | S3 | When a shack is lost, players get the chance to replace it before a bot does | decided | `shacks.test.ts` | Holds (2026-12-22): bots leave its place open for 3 min |
 | S4 | Wrecking a shack pays less than building one costs | proposed | `zones.test.ts` | Holds (2026-12-22): 200 against 400 |
 | S5 | A lightning rod is worth its price for three shacks close together, not for fewer | proposed | `TUNE=1 npx vitest run test/storm.test.ts --reporter verbose` | **Unclear**, about break-even (2026-12-22): a passing storm burns 563 to 622 coins of shacks (two measurements), a rod costs 600. Fewer than three: not measured |
@@ -126,8 +126,8 @@ minute.
 
 ## Weapons
 
-Every hit kills, unless a raised shield faces it. Prices: sword 15, bow 25, longbow 60, spear 65, shield 65,
-crossbow 80, axe 90. A weapon wears out after `WEAPON_LIFE` = 300 s, but not during a swing or a duel. On death a weapon drops with chance `WEAPON_SURVIVAL` = 0.5 (it lies there for 60 s, and stays as worn as it was);
+Every hit kills, unless a raised shield faces it. Prices: sword 10, bow 20, longbow 45, spear 50, shield 50,
+crossbow 60, axe 70. A weapon wears out after `WEAPON_LIFE` = 300 s, but not during a swing or a duel. On death a weapon drops with chance `WEAPON_SURVIVAL` = 0.5 (it lies there for 60 s, and stays as worn as it was);
 otherwise it breaks.
 
 Arrows fly in a curve to the aimed distance d, clamped between 6 m and the bow's reach:
@@ -249,28 +249,26 @@ break-even, would not be worth its price (truth S5). Dearer boots would be felt 
 n* = f · R · L / C how many would pay. Measured 2026-12-22 with `shackIncome.test.ts` (games of 30 minutes; single games
 differ a lot, so use at least 8):
 
-| Average zone (16 games) | R | L | n* | Bots build |
-| --- | --- | --- | --- | --- |
-| Cobbler | 610 | 13 min | 3.3 | 3 |
-| Market | 500 | 10 min | 2.0 | 1 |
-| Smithy | 154 | 9 min | 2.5 | 2 |
-| Bowyer | 138 | 10 min | 2.6 | 2 |
+| 16 games a zone | Start: R, L | n* | Average: R, L | n* | Bots build |
+| --- | --- | --- | --- | --- | --- |
+| Cobbler | 690, 10 min | 3.0 | 611, 11 min | 2.9 | 3 |
+| Market | 504, 12 min | 2.7 | 442, 9 min | 1.6 | 1 |
+| Smithy | 130, 11 min | 2.6 | 127, 9 min | 2.1 | 2 |
+| Bowyer | 115, 12 min | 2.7 | 119, 10 min | 2.3 | 2 |
 
-**How smithies and bowyers came to pay.** With 17%, no wear and weapons for 10 to 70 coins, n* was 0.2. About three quarters of
-the players in the average zone carry a weapon, but one lasted until its owner died: 7 minutes. Step by step:
+(For the cobbler at the start, the longer S1 check is the better measurement.)
 
-| Change | Smithy | Bowyer |
-| --- | --- | --- |
-| Before | 0.2 | 0.2 |
-| Weapons wear out after 5 minutes, share 50% | 1.4 | 1.7 |
-| Share 75% | 1.8 | 2.0 |
-| Weapons about 30% dearer | 2.5 | 2.6 |
+**How smithies and bowyers came to pay.** With a share of 17% and weapons that did not wear out, n* was 0.2 in the average zone.
+About three quarters of the players there carry a weapon, but one lasted until its owner died: about 7 minutes. Two changes did it:
 
-Prices alone would have to be some three times higher, about 30% of an armed player's income, which would take the profit
-out of the dangerous games. Now a weapon costs at most 90 per 5 minutes, less than boots (105).
+- Weapons wear out after 5 minutes, which more than doubled what is spent on them.
+- Their builder's share is 75%: the smith keeps most of what their weapons sell for.
 
-In the warzone L is 2 to 3 minutes, since devils are paid to bring shacks down: n* is 0.3 to 0.8 there for every kind (measured before
-the last price change). Levers for that: what a devil gets for a shack (200), and the hits it takes (3).
+Prices did not change. Dearer weapons alone would have to cost some three times more, about 30% of an armed player's income,
+which would take the profit out of the dangerous games. With prices up 30% on top of the two changes, a third smithy paid too (n* 3.0 to 3.2).
+
+In the warzone L is 2 to 3 minutes, since devils are paid to bring shacks down: n* is 0.3 to 0.8 there for every kind (8 games).
+Levers for that: what a devil gets for a shack (200), and the hits it takes (3).
 
 The measurements with one storm and a share of 10%, which set the boot prices: at runner boots for 125 (10 games of 45 minutes each, 134 cobblers burned), each builder earned 26.4
 coins a minute with 3 cobblers and 21.2 with 4, with L = 20.9 min. So profit(3) ≈ +151 and profit(4) ≈ +42:

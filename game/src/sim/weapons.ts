@@ -67,13 +67,13 @@ export const WEAPON_LIFE = 300;
 export const WEAPON_WORN_SECONDS = 30;
 
 export const WEAPONS: WeaponSpec[] = [
-  { id: 'sword', name: 'Sword', cls: 'blade', price: 15, blurb: 'The quickest strike, in a three-strike combo, up close.' },
-  { id: 'bow', name: 'Bow', cls: 'bow', price: 25, blurb: 'Arrows that arc, up to 45 m.', shot: BOW_SHOT },
+  { id: 'sword', name: 'Sword', cls: 'blade', price: 10, blurb: 'The quickest strike, in a three-strike combo, up close.' },
+  { id: 'bow', name: 'Bow', cls: 'bow', price: 20, blurb: 'Arrows that arc, up to 45 m.', shot: BOW_SHOT },
   {
     id: 'spear',
     name: 'Spear',
     cls: 'blade',
-    price: 65,
+    price: 50,
     blurb: 'A long, narrow thrust: hit them before they reach you, but useless once they are inside the point.',
     strike: { windup: 0.55, range: 3.6, arc: 0.4, lunge: 0.9, recover: 0.55, minRange: 1.5 },
   },
@@ -81,7 +81,7 @@ export const WEAPONS: WeaponSpec[] = [
     id: 'axe',
     name: 'Great axe',
     cls: 'blade',
-    price: 90,
+    price: 70,
     blurb: 'A slow, wide sweep that cuts down everyone around you.',
     strike: { windup: 0.5, range: 2.8, arc: 1.9, lunge: 0.4, recover: 0.9 },
   },
@@ -89,7 +89,7 @@ export const WEAPONS: WeaponSpec[] = [
     id: 'longbow',
     name: 'Longbow',
     cls: 'bow',
-    price: 60,
+    price: 45,
     blurb: 'A long draw, but fast arrows that fly up to 70 m.',
     shot: { draw: 1.5, cooldown: 2.4, speed: 34, maxRange: 70 },
   },
@@ -97,7 +97,7 @@ export const WEAPONS: WeaponSpec[] = [
     id: 'crossbow',
     name: 'Crossbow',
     cls: 'bow',
-    price: 80,
+    price: 60,
     blurb: 'A short draw and a fast, flat bolt; very slow to reload.',
     shot: { draw: 0.65, cooldown: 4.0, speed: 42, maxRange: 35 },
   },
@@ -105,7 +105,7 @@ export const WEAPONS: WeaponSpec[] = [
     id: 'shield',
     name: 'Shield',
     cls: 'shield',
-    price: 65,
+    price: 50,
     blurb: 'Hold it up to block blades and arrows from the front. Raise it into someone to take their weapon.',
   },
 ];
