@@ -54,7 +54,7 @@ The corners of the two axes are the four types of bots:
 | | Soloist | Team player |
 | --- | --- | --- |
 | **Aggressive** | **Lone wolf**: devil quests, duels, robs in heists, buys a spear, great axe or crossbow | **Pack hunter**: angel quests, gangs, revenge, buys a longbow or shield |
-| **Peaceful** | **Hermit**: flowers, mushrooms, sneaking, hides from devils, rarely buys a weapon | **Socialite**: keep-up, survivals, builds shacks, guards its stash, mostly stays with the slingshot |
+| **Peaceful** | **Hermit**: flowers, mushrooms, sneaking, hides from devils, rarely buys a weapon | **Socialite**: herding deer in a team, keep-up, survivals, builds shacks, guards its stash, mostly stays with the slingshot |
 
 Every bot sits near a corner, at most 0.15 away on each axis, always at the same spot. All its behaviours are blends of the values at the ends, so a bot halfway would act halfway. A type forbids nothing: it makes some activities count as closer than they are. The numbers below divide the distance, so 3.2 means a devil totem 32 m away feels like 10 m to a lone wolf.
 
@@ -132,6 +132,17 @@ Keep-up needs company. An empty field with no ball counts as three times further
 - **Passing.** It faces a teammate about one pass away from where it will catch, with a small error.
 - **Serving.** The bot nearest the post with no ball to chase fetches a new one, until there is one ball for every two players.
 - **Without a ball.** It stands about a pass away from where the nearest ball will be caught, or waits on a ring around the post.
+
+### Herding
+
+Only socialites herd deer, and never alone. The director brings them together, like a gang that hunts survivors:
+
+1. **Form a team.** When at least three socialites with nothing on their hands are within 130 m of one of them, they form a team of three to five. There are never more teams than herds. They gather first; who is not there after 45 seconds is left behind.
+2. **Search.** They walk side by side, 22 m apart, to a place they have not searched yet, until one of them sees deer. What one sees, all know.
+3. **Make a circle.** They spread evenly around the herd at 16 m, just too far to scare it, walking around it rather than through it. A human close to the herd counts as part of the circle: the bots take the other sides.
+4. **Close in.** When no gap in the circle is wider than about 140°, they all walk in at once. Around a cornered deer they draw the circle in together, evenly spread; once everyone is within 5 m the nearest one pounces. Each uses what it holds, slingshot, bow or blade, on a deer within 4.5 m (or a blade's reach), too close for it to dodge, but not with a teammate in the way. One with a shield only holds the circle. When the herd breaks out, they make a new circle.
+
+A team that kills nothing for two minutes breaks up, and its members play other games for a minute. A team that drops below three recruits, or breaks up. Bots do not shoot at deer from afar.
 
 ## Devils, angels and ghosts
 

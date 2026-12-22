@@ -31,6 +31,7 @@ import { SeekKind, Skills, isValidBuild } from './sim/skills';
 import { Wardrobe, sanitizeWardrobe } from './sim/cosmetics';
 import { Weapon, isWeapon } from './sim/weapons';
 import { Boot, isBoot } from './sim/boots';
+import { Deer, DEER_SPEED } from './sim/herding';
 import type { Mushroom } from './sim/mushrooms';
 import { Bike } from './sim/bike';
 import { BuildOrder, Shack, isShackKind } from './sim/shacks';
@@ -179,6 +180,7 @@ export interface Snapshot {
   players: PlayerState[];
   flowers: Flower[];
   mushrooms?: Mushroom[];
+  deer?: Deer[];
   events: SimEvent[];
   results: GameResult[];
   counters?: SimCounters;
@@ -670,6 +672,7 @@ export function makeSnapshot(sim: Sim): Snapshot {
     players: sim.players.map(({ input: _input, ...rest }) => rest),
     flowers: sim.flowers,
     mushrooms: sim.mushrooms,
+    deer: sim.deer,
     events: sim.events.slice(-20),
     results: sim.results.slice(-5),
   };
@@ -700,6 +703,7 @@ export class Guest {
   private lastHeard = 0;
   /** Where the host says each player is; drawn positions glide toward it. */
   private targets = new Map<number, Vec2>();
+  private readonly deerTargets = new Map<number, Vec2>();
   /**
    * Our own jump is drawn the moment we press Space, not a round trip later: the host's
    * copy of it (kept here) is not drawn. A jump only the host saw is taken over.
@@ -864,6 +868,11 @@ export class Guest {
     sim.arrows.splice(0, sim.arrows.length, ...s.arrows.map((a) => ({ ...a })));
     sim.flowers.splice(0, sim.flowers.length, ...s.flowers);
     sim.mushrooms.splice(0, sim.mushrooms.length, ...(s.mushrooms ?? []));
+    // Copies, that stay where they are drawn and glide to where the host has them.
+    const drawnDeer = new Map(sim.deer.map((d) => [d.id, d.pos]));
+    this.deerTargets.clear();
+    for (const d of s.deer ?? []) this.deerTargets.set(d.id, { ...d.pos });
+    sim.deer.splice(0, sim.deer.length, ...(s.deer ?? []).map((d) => ({ ...d, pos: { ...(drawnDeer.get(d.id) ?? d.pos) } })));
     const ids = new Set(s.players.map((p) => p.id));
     for (let i = sim.players.length - 1; i >= 0; i--) if (!ids.has(sim.players[i].id)) sim.players.splice(i, 1);
     for (const ps of s.players) {
@@ -921,6 +930,15 @@ export class Guest {
       a.y += a.vy * dt;
       a.vy -= ARROW_GRAVITY * dt;
     }
+    // Deer run on between snapshots, and glide to where the host has them.
+    for (const d of sim.deer) {
+      const t = this.deerTargets.get(d.id);
+      if (!t) continue;
+      const on = wrap(v(t.x + d.vel.x * dt, t.z + d.vel.z * dt));
+      this.deerTargets.set(d.id, on);
+      const k = dist(d.pos, on) > DEER_SPEED ? 1 : Math.min(1, dt * 15);
+      d.pos = wrap(v(d.pos.x + wrapDelta(on.x - d.pos.x) * k, d.pos.z + wrapDelta(on.z - d.pos.z) * k));
+    }
     for (const p of sim.players) {
       // Jumps rise and fall between snapshots. Ours starts here, if the host will let it:
       // it ignores a jump while it still sees us in the air.
@@ -942,6 +960,10 @@ export class Guest {
 
   /** Puts everyone where the host last said they are (before taking over as host). */
   snapToTargets(sim: Sim) {
+    for (const d of sim.deer) {
+      const t = this.deerTargets.get(d.id);
+      if (t) d.pos = { ...t };
+    }
     for (const p of sim.players) {
       const t = this.targets.get(p.id);
       if (t) p.pos = { ...t };

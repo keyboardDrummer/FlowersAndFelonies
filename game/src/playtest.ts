@@ -7,7 +7,7 @@ import { Player, Sim, emptyInput } from './sim/sim';
 import { botProfiles } from './sim/roster';
 import { ROD_COST, SHACKS, SHACK_COST, isShop } from './sim/shacks';
 import { Skills } from './sim/skills';
-import { AIDirector } from './sim/ai';
+import { AIDirector, BOT_TYPES } from './sim/ai';
 
 export interface Playtest {
   id: string;
@@ -25,6 +25,11 @@ export const PLAYTESTS: Playtest[] = [
     id: 'heist',
     label: 'Heist',
     help: 'You stand at a treasure chest with seven AI players around who only play heists: grab loot, hide it, and rob each other.',
+  },
+  {
+    id: 'herding',
+    label: 'Herding deer',
+    help: 'A herd of deer close by, and four cooperative AI players who come to surround it. Take a side of the circle, close in with them, and shoot a cornered deer from close by. You have a bow: mind who stands behind the deer.',
   },
   {
     id: 'bike',
@@ -64,6 +69,8 @@ export function startPlaytest(id: string, sim: Sim, opts: PlaytestOptions): Play
   switch (id) {
     case 'heist':
       return heistTest(sim, opts);
+    case 'herding':
+      return herdingTest(sim, opts);
     case 'bike':
       return bikeTest(sim, opts);
     case 'shacks':
@@ -100,6 +107,24 @@ function heistTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
     const p = sim.addPlayer({ name: b.name, color: b.color, skills: b.skills, pos: w.findLand(rng, center, radius * 0.6, radius) });
     ai.add(p, b.personality).only = 'heist';
   }
+  return { me, step: (dt) => ai.update(dt) };
+}
+
+// ---- herding --------------------------------------------------------------------
+
+/** A herd some way off, and a team of cooperative bots around you. */
+function herdingTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
+  const w = sim.world;
+  const rng = new Rng((Math.random() * 1e9) | 0);
+  const ai = new AIDirector(sim, (Math.random() * 1e9) | 0);
+  const at = sim.findTotemSpot();
+  const me = sim.addPlayer({ name: opts.humanName, color: 0xffc83d, skills: opts.humanSkills, isHuman: true, pos: at, tag: opts.humanTag ?? undefined });
+  me.item = me.carried = 'bow';
+  for (const b of botProfiles(4)) {
+    const p = sim.addPlayer({ name: b.name, color: b.color, skills: b.skills, pos: w.findLand(rng, at, 4, 10) });
+    ai.add(p, { ...b.personality, ...BOT_TYPES.socialite });
+  }
+  sim.addHerd(1, w.findLand(rng, at, 25, 32));
   return { me, step: (dt) => ai.update(dt) };
 }
 

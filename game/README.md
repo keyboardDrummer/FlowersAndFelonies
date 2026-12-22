@@ -95,7 +95,8 @@ The three zones of the [designer guide](../designerGuide.md#zones) are separate 
 | Flower blooms / pigeon shoots / keep-up fields / heists | 3 / 2 / 4 / 3 | 1 / 1 / 3 / 5 | 1 / 1 / 2 / 2 |
 | Devil / angel / survival totems | none | 1 / 1 / 0 | 6 / 0 / 3 |
 | Solo safe games pay (flower hunt, pigeon shoot) | ×1 | ×1.5 | ×4 |
-| Cooperative and competitive safe games pay (keep-up, heist) | ×1 | ×1.5 | ×3.5 |
+| Herds of deer | 2 | 2 | 1 |
+| Cooperative and competitive safe games pay (keep-up, herding, heist) | ×1 | ×1.5 | ×3.5 |
 | A pickpocket takes | ×1 | ×1 | ×2 |
 | Dangerous games pay | ×1 | ×1 | ×2 |
 | Bots call for duels | no, but they answer a human | now and then | often |
@@ -125,7 +126,7 @@ of each kind that no player has built (in the start zone only a cobbler, so no w
 | Z | Build a shack (1/2/3): then F or click places it, the wheel or Z turns it, X cancels |
 | M | Music on or off |
 | N | Radio: the next song you own (Shift+N: the one before) |
-| K | Debug mode on or off (only in your own private game or a playtest): shows the middle and the edge of each flower bloom, and on the map also where it is headed; and every pigeon, Sight or not, with a marker over it that shows through the leaves (yellow sitting, orange landing, blue up in the sky), also on the map |
+| K | Debug mode on or off (only in your own private game or a playtest): shows the middle and the edge of each flower bloom (and on the map also where it is headed), every deer with a beam above it, red when it is cornered, and every pigeon, Sight or not, with a marker over it that shows through the leaves (yellow sitting, orange landing, blue up in the sky), also on the map |
 | H / P | Manual (abilities, keys, the games and scoring; also on the start screen) / pause (pause only works when playing alone) |
 
 ## How the design doc rules map to the game
@@ -170,6 +171,21 @@ of each kind that no player has built (in the start zone only a cobbler, so no w
 | Rewards | 10 coins for a pigeon in a tree (or taking off in a volley), 20 for one landing, to whoever hits it |
 | Main skills: Ranged attack, Sneaking, Sight | **Sight** sets how far away you can make out a pigeon among the leaves (28 m plus 6 m per rank; one in flight is always easy to see). There are no Ranged attack or Sneaking skills yet: aiming is up to you, and sneaking means walking slowly instead of sprinting |
 | Interference | Shoot first and the flock is up before the others let go; sprint through the trees to scatter it |
+
+## Herding
+
+Herds of five deer hop and graze on the land. There is no totem: whoever finds a herd can play. The rules live in `src/sim/herding.ts`.
+
+| | |
+| --- | --- |
+| Running | A deer runs from any player within 10 m, 35 m far at 14 m/s: faster than a sprint or a bike. It takes the middle of the widest gap between the players within 22 m |
+| Cornered | When no gap is wider than 150° it darts about, up to 2.5 m at a time at 5 m/s, to where it has the most room. It breaks out once a gap reaches 178°. Two players always leave 180°, so this takes three |
+| Killing | Any blade or bow, and the slingshot, but no shield. It cannot dodge a shot that hits within 0.2 s: from up to about 5 m. Players with slingshots who just walk in from all sides never get it with one or two, and nearly always with three or more. Missed arrows kill whoever is behind the deer |
+| From afar | It hops 1.6 m aside for the arrow or stone that would hit it first, then cannot dodge for 0.3 s. A lone archer practically never hits; three shooting together from different sides hit about 70% of the time |
+| Pay | 60 coins (×1) to every player within 22 m of the killed deer, and to archers whose arrows it dodged in the last 2 s |
+| Bots | Socialites form teams of three to five (`HerdTeam` in `src/sim/ai.ts`) |
+| Playtest | `Herding deer` in the Playtests menu |
+| Measuring | `TUNE=1 TUNE_ZONE=start npx vitest run test/herding.test.ts -t measure` prints what 40 bots kill and earn |
 
 ## Keep-up
 
@@ -386,7 +402,7 @@ two axes from 0 to 1, `aggression` and `teamwork`, that makes its favourites cou
 `src/sim/ai.ts`) and sets how keen it is on everything else (the `Lean` tables there: values at the ends of an axis,
 blended for bots in between). Bots sit near the four corners: a **lone wolf** (aggressive soloist) walks a bit further
 for a devil totem, a **pack hunter** (aggressive team player) for an angel totem, a **hermit** (peaceful soloist) for
-flowers, and a **socialite** (peaceful team player) for keep-up, but none of them walks across
+flowers, and a **socialite** (peaceful team player) for keep-up (and it teams up to herd deer), but none of them walks across
 the map for it when something else is much nearer. A bot among flowers stays there for a minute or two, until it has had its fill. One without a clue may go and look for them.
 
 Bram (pack hunter) is a steady all-rounder, Ilse (lone wolf) is a fast runner, Joost (socialite) relies on Sixth sense
