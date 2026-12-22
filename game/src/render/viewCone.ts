@@ -49,21 +49,48 @@ export function inViewCone(apex: { x: number; z: number }, yaw: number, x: numbe
   return blindSpotDistance(apex, yaw, x, z) >= 0;
 }
 
+/** The width of the blind spot's soft edge, this far from its corner (the shader below does the same). */
+const edgeSoftness = (d: number) => 0.6 + 0.06 * d;
+
 /**
- * Draws the scene twice into offscreen buffers: in full, and (at half size) with
- * everything that moves left out. Then it copies the full picture to the screen,
+ * Where something of radius `r` stands: 'shown' when all of it is in full view, 'hidden' when all of it is
+ * in the blind spot, past its soft edge, and 'edge' when it is partly in both.
+ */
+export function blindSpotSide(apex: { x: number; z: number }, yaw: number, x: number, z: number, r: number): 'shown' | 'hidden' | 'edge' {
+  const out = blindSpotDistance(apex, yaw, x, z);
+  const back = VIEW_CONE_BACK + VIEW_CONE_ROUNDING / Math.sin(BLIND_HALF);
+  // The widest the soft edge gets anywhere on it.
+  const soft = edgeSoftness(Math.hypot(x - apex.x + Math.sin(yaw) * back, z - apex.z + Math.cos(yaw) * back) + r);
+  return out - r >= soft * 0.5 ? 'shown' : out + r <= -soft ? 'hidden' : 'edge';
+}
+
+/** Something that moves, how far it (with its shadow) reaches around its position, and how high above it (left out: as far). */
+export interface Mover {
+  object: THREE.Object3D;
+  reach: number;
+  height?: number;
+}
+
+/**
+ * Draws the scene into an offscreen buffer without what is hidden in the blind spot. Only when something
+ * that moves is on the edge of the blind spot, partly in view, it draws the scene a second time
+ * with everything that moves left out. Then it copies the full picture to the screen,
  * except where a pixel's surface lies behind the player: there the picture without
  * moving things shows instead, faded and pale. The choice is made per pixel from the
  * depth buffer, so a player half in the blind spot is cut off at its edge.
  */
 export class ViewConePass {
   private readonly target: THREE.WebGLRenderTarget;
-  /** The world without anything that moves, for behind the player. Half size: it is shown faded anyway. */
-  private readonly fixedTarget = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType });
+  /** The world without anything that moves, for behind the player. Drawn just like the full picture, so it does not show when it takes over. */
+  private readonly fixedTarget = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 });
   private readonly quad: THREE.Mesh;
   private readonly quadScene = new THREE.Scene();
   private readonly quadCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   private readonly material: THREE.ShaderMaterial;
+  private readonly frustum = new THREE.Frustum();
+  private readonly box = new THREE.Box3();
+  /** Whether the last frame needed the second drawing. */
+  drewTwice = false;
 
   constructor(private readonly renderer: THREE.WebGLRenderer) {
     this.target = new THREE.WebGLRenderTarget(1, 1, {
@@ -140,14 +167,14 @@ export class ViewConePass {
   setSize(w: number, h: number) {
     const pr = this.renderer.getPixelRatio();
     this.target.setSize(Math.floor(w * pr), Math.floor(h * pr));
-    this.fixedTarget.setSize(Math.max(1, Math.floor((w * pr) / 2)), Math.max(1, Math.floor((h * pr) / 2)));
+    this.fixedTarget.setSize(Math.floor(w * pr), Math.floor(h * pr));
   }
 
   /**
    * Renders `scene` for a player at `apex` looking along `yaw`: behind them, the `movers`
    * (everything that moves) are left out and the rest is drawn like a ghost.
    */
-  render(scene: THREE.Scene, camera: THREE.PerspectiveCamera, apex: { x: number; z: number }, yaw: number, movers: THREE.Object3D[]) {
+  render(scene: THREE.Scene, camera: THREE.PerspectiveCamera, apex: { x: number; z: number }, yaw: number, movers: Mover[]) {
     const u = this.material.uniforms;
     const fx = Math.sin(yaw);
     const fz = Math.cos(yaw);
@@ -160,16 +187,31 @@ export class ViewConePass {
     (u.projInv.value as THREE.Matrix4).copy(camera.projectionMatrixInverse);
     (u.camWorld.value as THREE.Matrix4).copy(camera.matrixWorld);
 
-    // The fixed world: hide whatever moves (its shadows go too), then put it back.
-    const shown = movers.filter((o) => o.visible);
-    for (const o of shown) o.visible = false;
-    this.renderer.setRenderTarget(this.fixedTarget);
-    this.renderer.render(scene, camera);
-    for (const o of shown) o.visible = true;
+    // Behind you, the picture itself will do when nothing that moves is in it: leave out what is all the way
+    // in the blind spot. Only something across the edge, on screen, needs a picture without it to fade into.
+    const shown = movers.filter((m) => m.object.visible);
+    const sides = shown.map((m) => blindSpotSide(apex, yaw, m.object.position.x, m.object.position.z, m.reach));
+    this.frustum.setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    this.drewTwice = shown.some((m, i) => sides[i] === 'edge' && this.onScreen(m));
+    if (this.drewTwice) {
+      // The fixed world: hide whatever moves (its shadows go too), then put it back.
+      for (const m of shown) m.object.visible = false;
+      this.renderer.setRenderTarget(this.fixedTarget);
+      this.renderer.render(scene, camera);
+    }
+    u.tFixed.value = this.drewTwice ? this.fixedTarget.texture : this.target.texture;
 
+    shown.forEach((m, i) => (m.object.visible = sides[i] !== 'hidden'));
     this.renderer.setRenderTarget(this.target);
     this.renderer.render(scene, camera);
+    for (const m of shown) m.object.visible = true;
     this.renderer.setRenderTarget(null);
     this.renderer.render(this.quadScene, this.quadCamera);
+  }
+
+  private onScreen({ object: { position: p }, reach, height = reach }: Mover): boolean {
+    this.box.min.set(p.x - reach, p.y - reach, p.z - reach);
+    this.box.max.set(p.x + reach, p.y + height, p.z + reach);
+    return this.frustum.intersectsBox(this.box);
   }
 }

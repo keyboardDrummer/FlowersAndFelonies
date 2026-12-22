@@ -17,6 +17,8 @@ export class NavGrid {
   private readonly g: Float32Array;
   private readonly from: Int32Array;
   private readonly seen: Uint32Array;
+  /** The search (stamp) that is done with a cell. */
+  private readonly closed: Uint32Array;
   private stamp = 0;
 
   constructor(world: World) {
@@ -28,6 +30,7 @@ export class NavGrid {
     this.g = new Float32Array(N);
     this.from = new Int32Array(N);
     this.seen = new Uint32Array(N);
+    this.closed = new Uint32Array(N);
     for (let j = 0; j < this.n; j++) {
       for (let i = 0; i < this.n; i++) {
         const p = v(i - this.half, j - this.half);
@@ -61,8 +64,7 @@ export class NavGrid {
   }
 
   isBlocked(p: Vec2) {
-    const idx = this.index(p.x, p.z);
-    return idx < 0 || this.blocked[idx] === 1;
+    return this.blocked[this.index(p.x, p.z)] === 1;
   }
 
   /** Whether a straight walk from a to b stays on walkable cells. */
@@ -73,7 +75,7 @@ export class NavGrid {
     const dz = wrapDelta(b.z - a.z);
     for (let s = 1; s <= steps; s++) {
       const t = s / steps;
-      if (this.isBlocked(v(a.x + dx * t, a.z + dz * t))) return false;
+      if (this.blocked[this.index(a.x + dx * t, a.z + dz * t)] === 1) return false;
     }
     return true;
   }
@@ -102,9 +104,9 @@ export class NavGrid {
     const n = this.n;
     const gx = goal % n;
     const gz = Math.floor(goal / n);
-    const h = (idx: number) => {
-      const dx = Math.abs(wrapDelta((idx % n) - gx));
-      const dz = Math.abs(wrapDelta(Math.floor(idx / n) - gz));
+    const h = (x: number, z: number) => {
+      const dx = Math.abs(wrapDelta(x - gx));
+      const dz = Math.abs(wrapDelta(z - gz));
       return Math.max(dx, dz) + 0.414 * Math.min(dx, dz);
     };
     this.stamp++;
@@ -112,18 +114,17 @@ export class NavGrid {
     this.g[start] = 0;
     this.from[start] = -1;
     this.seen[start] = this.stamp;
-    heap.push(start, h(start));
+    heap.push(start, h(start % n, Math.floor(start / n)));
     let expanded = 0;
     let found = false;
-    const closed = new Set<number>();
     while (heap.size > 0) {
       const cur = heap.pop();
       if (cur === goal) {
         found = true;
         break;
       }
-      if (closed.has(cur)) continue;
-      closed.add(cur);
+      if (this.closed[cur] === this.stamp) continue;
+      this.closed[cur] = this.stamp;
       if (++expanded > maxExpand) break;
       const cx = cur % n;
       const cz = Math.floor(cur / n);
@@ -142,7 +143,7 @@ export class NavGrid {
           this.seen[nb] = this.stamp;
           this.g[nb] = ng;
           this.from[nb] = cur;
-          heap.push(nb, ng + h(nb));
+          heap.push(nb, ng + h(x, z));
         }
       }
     }
@@ -175,38 +176,43 @@ class MinHeap {
   push(item: number, key: number) {
     const it = this.items;
     const ks = this.keys;
+    // Room at the end; what is bigger on the way up moves down into it.
+    let i = it.length;
     it.push(item);
     ks.push(key);
-    let i = it.length - 1;
     while (i > 0) {
       const p = (i - 1) >> 1;
-      if (ks[p] <= ks[i]) break;
-      [it[p], it[i]] = [it[i], it[p]];
-      [ks[p], ks[i]] = [ks[i], ks[p]];
+      if (ks[p] <= key) break;
+      it[i] = it[p];
+      ks[i] = ks[p];
       i = p;
     }
+    it[i] = item;
+    ks[i] = key;
   }
   pop(): number {
     const it = this.items;
     const ks = this.keys;
     const top = it[0];
-    const lastI = it.pop()!;
-    const lastK = ks.pop()!;
-    if (it.length > 0) {
-      it[0] = lastI;
-      ks[0] = lastK;
+    const item = it.pop()!;
+    const key = ks.pop()!;
+    const n = it.length;
+    if (n > 0) {
       let i = 0;
       for (;;) {
         const l = i * 2 + 1;
         const r = l + 1;
         let m = i;
-        if (l < it.length && ks[l] < ks[m]) m = l;
-        if (r < it.length && ks[r] < ks[m]) m = r;
+        let min = key;
+        if (l < n && ks[l] < min) min = ks[(m = l)];
+        if (r < n && ks[r] < min) min = ks[(m = r)];
         if (m === i) break;
-        [it[m], it[i]] = [it[i], it[m]];
-        [ks[m], ks[i]] = [ks[i], ks[m]];
+        it[i] = it[m];
+        ks[i] = min;
         i = m;
       }
+      it[i] = item;
+      ks[i] = key;
     }
     return top;
   }

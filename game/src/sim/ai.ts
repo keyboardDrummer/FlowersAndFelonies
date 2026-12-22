@@ -1,6 +1,6 @@
 
 import { BAG_SIZE, HIDE_MIN_DIST, HeistGame, HeistSpot, STASH_RANGE } from './heist';
-import { Rng, Vec2, add, angleDiff, dist, fromHeading, heading, len, norm, scale, sub, v, wrap, wrapDelta } from './math';
+import { Rng, Vec2, add, angleDiff, dist, fromHeading, heading, len, norm, scale, sub, v, within, wrap, wrapDelta } from './math';
 import {
   ARROW_SPEED,
   BALL_PASS_DIST,
@@ -515,7 +515,7 @@ export class BotBrain {
   /** Tells the director at once where this bot now heads, so bots choosing at the same moment do not all flock to one spot. */
   headsFor: (from: Goal | null, to: Goal | null) => void = () => {};
   /** Whether someone plays keep-up at a field: a human there, or a bot that has it as its goal (set by the director). */
-  playsAt: (q: Player, f: BallField) => boolean = (q, f) => dist(q.pos, f.arena.center) <= f.arena.radius + 4;
+  playsAt: (q: Player, f: BallField) => boolean = (q, f) => within(q.pos, f.arena.center, f.arena.radius + 4);
   /** A ritual to start this tick (it then keeps still until the ritual is done). */
   private ritualWanted: RitualKind | null = null;
   /** When it last performed the devil finding ritual (an angel with no devil in sight does, now and then). */
@@ -1045,7 +1045,7 @@ export class BotBrain {
     const c = f.arena.center;
     // Teammates: those playing here, not whoever happens to walk across the field.
     const mates = sim.players.filter((q) => q !== p && !q.ghost && this.playsAt(q, f));
-    const ready = mates.filter((q) => dist(q.pos, c) <= f.arena.radius && len(q.vel) < 1.5);
+    const ready = () => mates.some((q) => within(q.pos, c, f.arena.radius) && len(q.vel) < 1.5);
     this.lonely = !f.balls.length && mates.length === 0 && dist(p.pos, c) < f.arena.radius ? this.lonely + dt : 0;
     const b = this.ballFor(f);
     if (b) {
@@ -1061,7 +1061,7 @@ export class BotBrain {
     }
     // Get another ball from the post while there are fewer than one per two players.
     const want = Math.max(1, Math.floor((mates.length + 1) / 2));
-    if (f.balls.length < want && f.reserve > 0 && sim.time >= f.freeAt && ready.length > 0 && this.isServer(f)) {
+    if (f.balls.length < want && f.reserve > 0 && sim.time >= f.freeAt && ready() && this.isServer(f)) {
       const d = dist(p.pos, c);
       if (d > BALL_SERVE_RANGE - 0.6) this.moveTo(input, c, false);
       else {
@@ -1111,6 +1111,7 @@ export class BotBrain {
    */
   private races = new Map<string, boolean>();
   private ballFor(f: BallField): Ball | null {
+    if (!f.balls.length) return null;
     const sim = this.sim;
     const p = this.player;
     const mine = shareBalls(f, sim, this.playsAt, (b) => this.timeLeft(b)).get(p.id);
@@ -1721,7 +1722,7 @@ export class BotBrain {
     if (this.goal?.kind === 'totem' && this.goal.totem.gatherUntil !== undefined) return;
     for (const t of this.sim.totems) {
       // The call is heard some way off, and the gathering is seen from further than a totem.
-      const noticed = this.sim.canSeeTotem(p, t) || dist(p.pos, t.pos) <= SURVIVAL_CALL_RANGE;
+      const noticed = this.sim.canSeeTotem(p, t) || within(p.pos, t.pos, SURVIVAL_CALL_RANGE);
       if (t.gatherUntil === undefined || !noticed || !this.canMakeGathering(t)) continue;
       const key = `${t.id}@${t.gatherUntil}`;
       if (!this.joinRolls.has(key)) {
@@ -1918,7 +1919,7 @@ export class BotBrain {
     const revenge = p.quest?.kind === 'revenge';
     const foe = revenge ? sim.revengeFoe(p) : sim.duelFoe(p);
     if (!foe) return;
-    const inSight = !foe.ghost && sim.canSeePlayer(p, foe) && dist(p.pos, foe.pos) <= DUEL_SIGHT;
+    const inSight = !foe.ghost && sim.canSeePlayer(p, foe) && within(p.pos, foe.pos, DUEL_SIGHT);
     if (inSight || sim.foeCompasses(p).some((c) => c.foe === foe)) this.foeTrail = { pos: { ...foe.pos }, t: sim.time };
     if (inSight) {
       this.targetPlayer = foe.id;
@@ -2369,8 +2370,9 @@ export class BotBrain {
         seen.vel.z = q.vel.z;
         seen.t = now;
       } else this.sightings.set(q.id, { pos: { ...q.pos }, vel: { ...q.vel }, t: now });
+      if (!this.threat(q)) continue;
       const d = dist(p.pos, q.pos);
-      if (this.threat(q) && d < alertD) {
+      if (d < alertD) {
         alertD = d;
         alert = q;
       }
@@ -2596,7 +2598,7 @@ export class BotBrain {
     for (const q of sim.players) {
       if (q === p || q.ghost || !q.handling || q.handling.done) continue;
       if (q.handling.kind !== 'hide' && q.handling.kind !== 'add') continue;
-      if (dist(q.pos, p.pos) <= HIDING_SEEN && sim.inView(p, q.pos) && sim.canSeePlayer(p, q)) known.set(q.id, { ...q.pos });
+      if (within(q.pos, p.pos, HIDING_SEEN) && sim.inView(p, q.pos) && sim.canSeePlayer(p, q)) known.set(q.id, { ...q.pos });
     }
     for (const s of g.stashes) if (s.owner !== p.id && s.loot > 0 && sim.canSeeStash(p, s)) known.set(s.owner, { ...s.pos });
     // It stands where a stash should be, and there is nothing (left).
@@ -2778,23 +2780,23 @@ export class BotBrain {
     const dir = norm(to);
     let steer = dir;
     // Steer around tree trunks (and the marker) a few meters ahead.
-    const obstacles = [
-      ...this.sim.world.obstaclesNear(p.pos, 4).map((o) => ({ pos: o.pos, r: o.radius })),
-      ...[...this.sim.ranges, ...this.sim.fields, ...this.sim.heists].filter((h) => dist(h.arena.center, p.pos) < 6).map((h) => ({ pos: h.arena.center, r: 0.6 })),
-      ...this.sim.totems.filter((t) => dist(t.pos, p.pos) < 6 && !(this.goal?.kind === 'totem' && this.goal.totem === t)).map((t) => ({ pos: t.pos, r: 0.55 })),
-      ...this.sim.shacks.filter((s) => dist(s.pos, p.pos) < 6 && s !== this.armTarget?.shack).map((s) => ({ pos: s.pos, r: shackRadius(s.kind) })),
-    ];
-    for (const o of obstacles) {
-      const rel = sub(o.pos, p.pos);
+    const reach = Math.min(3.5, len(to));
+    const avoid = (pos: Vec2, r: number) => {
+      const rel = sub(pos, p.pos);
       const along = rel.x * dir.x + rel.z * dir.z;
-      if (along < 0 || along > Math.min(3.5, len(to))) continue;
+      if (along < 0 || along > reach) return;
       const lateral = sub(rel, scale(dir, along));
       const perp = len(lateral);
-      const clearance = o.r + PLAYER_RADIUS + 0.4;
-      if (perp >= clearance) continue;
+      const clearance = r + PLAYER_RADIUS + 0.4;
+      if (perp >= clearance) return;
       const away = perp > 1e-3 ? scale(lateral, -1 / perp) : v(-dir.z, dir.x);
       steer = add(steer, scale(away, ((clearance - perp) / clearance) * 2));
-    }
+    };
+    const { world, ranges, fields, heists, totems, shacks } = this.sim;
+    for (const o of world.obstaclesNear(p.pos, 4)) avoid(o.pos, o.radius);
+    for (const spots of [ranges, fields, heists]) for (const h of spots) if (dist(h.arena.center, p.pos) < 6) avoid(h.arena.center, 0.6);
+    for (const t of totems) if (within(t.pos, p.pos, 6) && !(this.goal?.kind === 'totem' && this.goal.totem === t)) avoid(t.pos, 0.55);
+    for (const s of shacks) if (within(s.pos, p.pos, 6) && s !== this.armTarget?.shack) avoid(s.pos, shackRadius(s.kind));
     input.move = norm(steer);
     // Keep a sprint going a moment, so speed does not flicker between walking and running.
     if (sprint) this.sprintUntil = this.sim.time + 0.35;
@@ -2891,7 +2893,7 @@ export class AIDirector {
     };
     brain.playsAt = (q, f) => {
       const g = this.byPlayer.get(q.id)?.goal;
-      return g ? g.kind === 'ball' && g.field === f : dist(q.pos, f.arena.center) <= f.arena.radius + 4;
+      return g ? g.kind === 'ball' && g.field === f : within(q.pos, f.arena.center, f.arena.radius + 4);
     };
     this.brains.push(brain);
     this.byPlayer.set(player.id, brain);
