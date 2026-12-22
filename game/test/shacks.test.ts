@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { makeSnapshot, sanitizeInput } from '../src/net';
 import { startPlaytest } from '../src/playtest';
+import { AIDirector, BUILD_WAIT } from '../src/sim/ai';
 import { add, dist, v } from '../src/sim/math';
+import { populate, worldOptionsFor } from '../src/sim/roster';
 import { Player, Sim, TotemKind, emptyInput } from '../src/sim/sim';
-import { BUILD_DIST, COINS_PER_SHACK, SHACKS, SHACK_COST, SHACK_HP, SHACK_SHARE, Shack, shackEarned } from '../src/sim/shacks';
+import { BUILD_DIST, COINS_PER_SHACK, SHACKS, SHACK_COST, SHACK_HP, SHACK_SHARE, Shack, ShackKind, shackEarned } from '../src/sim/shacks';
 import { WEAPONS, weaponSpec } from '../src/sim/weapons';
 import { World } from '../src/sim/world';
+import { zoneOf } from '../src/sim/zones';
 
 const world = new World(7);
 const skills = { sight: 4, sixthSense: 4, running: 4 };
@@ -223,4 +226,34 @@ describe('shack playtest', () => {
     expect(test.me.coins).toBeGreaterThanOrEqual(SHACK_COST);
     expect(sim.totems.some((t) => t.kind === 'devil' && t.readyAt <= sim.time && dist(t.pos, test.me.pos) < 12)).toBe(true);
   });
+
+  it('bots build only when there have been far too few of a kind for long, and leave room for humans', () => {
+    // 40 players in the start zone: three cobblers and one market are enough.
+    const sim = new Sim(new World(7, undefined, zoneOf('start')), 5, worldOptionsFor(40));
+    const ai = new AIDirector(sim, 9);
+    populate(sim, ai, { humanName: 'H', humanSkills: { sight: 4, sixthSense: 4, running: 4 }, bots: 39 });
+    sim.storms.length = 0; // nothing burns down
+    const human = sim.players[0];
+    const built = (kind: ShackKind) => sim.shacks.filter((s) => s.kind === kind && s.owner >= 0).length;
+    const play = (seconds: number) => {
+      for (let t = 0; t < seconds; t += 0.05) {
+        for (const p of sim.players) if (p !== human) p.coins = 5000; // rich from the start
+        ai.update(0.05);
+        sim.step(0.05);
+      }
+    };
+    play(BUILD_WAIT - 5);
+    expect(built('boots') + built('fun')).toBe(0);
+    // A human is first with the market: that is enough of those.
+    sim.placeShack('fun', sim.findTotemSpot(), 0, human);
+    play(60);
+    expect(built('boots')).toBe(1);
+    expect(built('fun')).toBe(1);
+    // A second cobbler only after another long wait, and the third is left to humans.
+    play(BUILD_WAIT - 70);
+    expect(built('boots')).toBe(1);
+    play(BUILD_WAIT * 2);
+    expect(built('boots')).toBe(2);
+    expect(built('fun')).toBe(1);
+  }, 120_000);
 });

@@ -332,7 +332,9 @@ The orbs circling a revival totem show its charges.
 | Prices (`src/sim/weapons.ts`) | Sword 10, bow 20, spear 50, great axe 70, longbow 45, crossbow 60, shield 50 coins |
 | The shield | F raises it, holding F keeps it up. While it is up it stops blades and arrows from the front (half-angle 1.3 rad), and you move at 45% speed. Raising it into someone, or walking into them with it up (0.6 m edge to edge), knocks their weapon away: they have only the slingshot until they buy one, pick one up or die. A shield cannot take a slingshot. A shield cannot kill. Disarming a duelist ends the duel with no winner. An angel who disarms a devil is paid as for a kill (+60). A disarmed devil stops being a devil: their quest ends at once (other quests go on) |
 | Bots arm too | Once per life a bot with no quest, three times the price in coins and a shack that sells it within 60 m may buy a weapon its personality likes (lone wolves: spear, axe, crossbow; the others: longbow or shield). A disarmed bot walks to the nearest shack and buys what it can pay for. Shield bots raise it within 4 m of their target and walk into them |
-| Bots build and wreck | A bot with no quest and 600 coins builds a shack where it happens to be, when there are few of that kind for the crowd (one smithy and one bowyer per 14 players, a cobbler per 40) and none within 60 m. A devil bot goes for a shack within 60 m unless a victim is within 10 m |
+| Bots build and wreck | Bots leave building to humans unless there are really too few: fewer than half of what is enough for the crowd (`PLAYERS_PER_SHACK`: one market per 40 players, a smithy and a bowyer per 14, a cobbler per 13), unchanged for 6 minutes (`BUILD_WAIT`), and none of that kind within 60 m. |
+| Bots shop | A living bot between two games, or looking for flowers without a clue, visits a market within 80 m at most every 2 minutes, and buys clothes or a song for at most a third of its coins. Ghost bots shop on the way to a revival totem |
+| Bots wreck | A devil bot goes for a shack within 60 m unless a victim is within 10 m |
 
 ### Boots
 
