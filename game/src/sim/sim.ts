@@ -122,7 +122,7 @@ import { FREE_TRACK, track } from './tracks';
 import {
   DROPPED_SECONDS,
   GRAB_RANGE,
-  WEAPON_SURVIVAL,
+  WEAPON_LIFE, WEAPON_SURVIVAL,
   BASH_RANGE,
   BASH_DELAY,
   BLOCK_ARC,
@@ -691,6 +691,8 @@ export interface Player {
    * Null: nothing but the slingshot, which everyone has: they start, and come back to life, with only that.
    */
   carried: Weapon | null;
+  /** When that wears out (0: never). */
+  carriedUntil: number;
   /** The boots worn: plain shoes, or boots bought at a cobbler (worn out at bootsUntil, lost on death). */
   boots: Boot;
   /** When the bought boots wear out (sim time); 0 in plain shoes. */
@@ -883,6 +885,8 @@ export interface DroppedWeapon {
   pos: Vec2;
   /** It is gone at this time. */
   until: number;
+  /** When the weapon wears out, also in new hands (0: never). */
+  wearsOut: number;
 }
 
 export interface Totem {
@@ -1001,7 +1005,8 @@ export type EventType =
   | 'emptied'
   | 'lightning'
   | 'rodSpent'
-  | 'wornOut';
+  | 'wornOut'
+  | 'weaponWorn';
 export interface SimEvent {
   /** Increases by one per event; never reused, even after old events are dropped. */
   seq: number;
@@ -1279,6 +1284,7 @@ export class Sim {
       ghost: false,
       revengeOn: null,
       carried: null,
+      carriedUntil: 0,
       boots: 'plain',
       bootsUntil: 0,
       glide: 0,
@@ -1502,7 +1508,7 @@ export class Sim {
   /** Whether the player can buy this weapon right now: at a shack that sells it, with the coins, and not carrying one already. */
   canArm(p: Player, id: Weapon): boolean {
     const w = weaponSpec(id);
-    return !!w && this.shackAt(p)?.kind === shackFor(id) && p.carried !== id && p.coins >= w.price;
+    return !!w && this.shackAt(p)?.kind === shackFor(id) && p.coins >= w.price;
   }
 
   /** Whether the player can buy these boots right now: at a cobbler, with the coins. (The same kind again: a new pair.) */
@@ -1939,6 +1945,7 @@ export class Sim {
       p.pickProgress = 0;
     }
 
+    this.wearWeapon(p, dt);
     if (p.ride) {
       this.stepRide(p, p.ride, input, dt);
       return;
@@ -2221,14 +2228,15 @@ export class Sim {
     if (!this.canArm(p, id)) return;
     const w = weaponSpec(id)!;
     p.coins -= w.price;
-    this.carry(p, id);
+    this.carry(p, id, this.time + WEAPON_LIFE);
     this.sold(p, w.price, weaponWithArticle(id));
   }
 
   /** Gives p a weapon to carry, in hand at once unless something borrowed is. */
-  private carry(p: Player, id: Weapon) {
+  private carry(p: Player, id: Weapon, wearsOut: number) {
     const inHand = p.item === p.carried || p.item === null || p.item === 'slingshot';
     p.carried = id;
+    p.carriedUntil = wearsOut;
     if (!inHand) return;
     p.item = id;
     p.action = null;
@@ -2239,13 +2247,29 @@ export class Sim {
   private grab(p: Player, d: DroppedWeapon) {
     this.grabbing.add(p.id);
     this.dropped.splice(this.dropped.indexOf(d), 1);
-    if (p.carried) this.dropWeapon(p.carried, d.pos);
-    this.carry(p, d.weapon);
+    if (p.carried) this.dropWeapon(p, d.pos);
+    this.carry(p, d.weapon, d.wearsOut);
     this.log('grab', `${p.name} picked up ${weaponWithArticle(d.weapon)}`, 'info', [p.id], p.pos);
   }
 
-  private dropWeapon(weapon: Weapon, pos: Vec2) {
-    this.dropped.push({ id: this.nextDropId++, weapon, pos: { ...pos }, until: this.time + DROPPED_SECONDS });
+  private dropWeapon(p: Player, pos: Vec2) {
+    const until = this.time + DROPPED_SECONDS;
+    this.dropped.push({ id: this.nextDropId++, weapon: p.carried!, pos: { ...pos }, until: p.carriedUntil > 0 ? Math.min(until, p.carriedUntil) : until, wearsOut: p.carriedUntil });
+  }
+
+  /** What p carries wears out: back to the slingshot. Not in the middle of a swing, a shot or a duel. */
+  private wearWeapon(p: Player, dt: number) {
+    if (!p.carried || !(p.carriedUntil > 0)) return;
+    // Bought in a duel fought with a lent sword: it stays new until it is in hand.
+    if (p.duel && p.item !== p.carried) p.carriedUntil += dt;
+    if (this.time < p.carriedUntil || p.action || p.duel) return;
+    this.log('weaponWorn', `${p.name}'s ${weaponSpec(p.carried)!.name.toLowerCase()} wore out`, 'info', [p.id], p.pos);
+    const inHand = p.item === p.carried;
+    p.carried = null;
+    p.carriedUntil = 0;
+    if (!inHand) return;
+    p.item = this.armed(p);
+    p.combo = null;
   }
 
   /** Buys boots at a cobbler: a new pair, with a full stamina bar. They last BOOT_LIFE seconds, or until you die. */
@@ -2275,7 +2299,7 @@ export class Sim {
     const shack = this.shackAt(p);
     const owner = !shack || shack.owner === p.id ? undefined : this.player(shack.owner);
     if (!shack || !owner) return undefined;
-    const share = shackEarned(shack.sales + price) - shackEarned(shack.sales);
+    const share = shackEarned(shack.kind, shack.sales + price) - shackEarned(shack.kind, shack.sales);
     shack.sales += price;
     owner.coins += share;
     return share ? { player: owner, share } : undefined;
@@ -2473,6 +2497,7 @@ export class Sim {
     if (p.carried !== null) return '';
     const id: Weapon = this.rng.pick(WEAPONS.filter((w) => w.id !== 'shield')).id;
     p.carried = id;
+    p.carriedUntil = this.time + WEAPON_LIFE;
     p.item = id;
     p.action = null;
     p.combo = null;
@@ -2984,7 +3009,7 @@ export class Sim {
     q.item = null;
     q.stunnedUntil = 0;
     // The weapon is lost to them: it drops to the ground, or breaks. (Only what they carry: a lent sword goes back.)
-    if (q.carried && this.rng.next() < this.weaponSurvival) this.dropWeapon(q.carried, q.pos);
+    if (q.carried && this.rng.next() < this.weaponSurvival) this.dropWeapon(q, q.pos);
     q.carried = null;
     q.boots = 'plain';
     q.bootsUntil = 0;

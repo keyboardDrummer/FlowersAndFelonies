@@ -63,7 +63,7 @@ describe('the bike', () => {
     p.coins = BIKE_PRICE + 5;
     run(sim, DT, [[p, { buyBike: true }]]);
     expect(p.coins).toBe(5);
-    expect(builder.coins).toBe(shackEarned(BIKE_PRICE));
+    expect(builder.coins).toBe(shackEarned('boots', BIKE_PRICE));
     expect(sim.bikes).toHaveLength(1);
     expect(sim.boardable(p)?.seat).toBe('driver');
     getOn(sim, p);

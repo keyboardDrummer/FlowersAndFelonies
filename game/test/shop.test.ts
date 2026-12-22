@@ -65,7 +65,7 @@ describe('cosmetics shop', () => {
     expect(ghost.owned).toEqual(['scarf']);
     const spent = 1000 - ghost.coins;
     expect(market.sales).toBe(spent);
-    expect(builder.coins).toBe(50 + shackEarned(spent));
+    expect(builder.coins).toBe(50 + shackEarned('fun', spent));
   });
 
   it('earning pays coins', () => {

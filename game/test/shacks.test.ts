@@ -5,8 +5,8 @@ import { AIDirector, REBUILD_WAIT } from '../src/sim/ai';
 import { Rng, add, dist, v } from '../src/sim/math';
 import { populate, worldOptionsFor } from '../src/sim/roster';
 import { Player, Sim, TotemKind, emptyInput } from '../src/sim/sim';
-import { BUILD_DIST, ROD_REACH, COINS_PER_SHACK, SHACKS, SHACK_COST, SHACK_HP, SHACK_SHARE, Shack, ShackKind, shackEarned } from '../src/sim/shacks';
-import { WEAPONS, weaponSpec } from '../src/sim/weapons';
+import { BUILD_DIST, ROD_REACH, COINS_PER_SHACK, SHACKS, SHACK_COST, SHACK_HP, SHACK_SHARE, Shack, ShackKind, WEAPON_SHARE, shackEarned } from '../src/sim/shacks';
+import { WEAPONS, WEAPON_LIFE, weaponSpec } from '../src/sim/weapons';
 import { World } from '../src/sim/world';
 import { stormPos } from '../src/sim/storm';
 import { zoneOf } from '../src/sim/zones';
@@ -125,6 +125,46 @@ describe('what shacks sell', () => {
     }
   });
 
+  it('weapons wear out, but not during a swing or a duel; the same one again is a fresh one', () => {
+    const { sim, a, b } = setup();
+    a.coins = 1000;
+    sim.placeShack('melee', add(a.pos, v(0, 2)), 0);
+    press(sim, a, { arm: 'spear' });
+    expect(a.carriedUntil).toBeCloseTo(sim.time + WEAPON_LIFE, 0);
+    // Halfway, a fresh one.
+    a.carriedUntil -= WEAPON_LIFE / 2;
+    press(sim, a, { arm: 'spear' });
+    expect(a.coins).toBe(1000 - 2 * weaponSpec('spear')!.price);
+    expect(a.carriedUntil).toBeCloseTo(sim.time + WEAPON_LIFE, 0);
+    // In a duel it lasts until the duel is over.
+    a.duel = { foe: b.id, until: sim.time + 100 } as Player['duel'];
+    b.duel = { foe: a.id, until: sim.time + 100 } as Player['duel'];
+    a.carriedUntil = sim.time / 2;
+    press(sim, a, {});
+    expect(a.item).toBe('spear');
+    a.duel = b.duel = null;
+    press(sim, a, {});
+    expect(a.carried).toBeNull();
+    expect(a.item).toBe('slingshot');
+    expect(sim.events.some((e) => e.type === 'weaponWorn')).toBe(true);
+  });
+
+  it('a dropped weapon stays as worn as it was', () => {
+    const { sim, a, b } = setup();
+    a.carried = a.item = 'axe';
+    a.carriedUntil = sim.time + 40;
+    b.pos = add(a.pos, v(1, 0));
+    sim.weaponSurvival = 1;
+    (sim as unknown as { kill: (q: Player, by: Player | undefined, how: 'sword') => void }).kill(a, undefined, 'sword');
+    const d = sim.dropped[0];
+    expect(d.wearsOut).toBeCloseTo(a.carriedUntil || d.wearsOut, 5);
+    expect(d.until).toBeLessThanOrEqual(d.wearsOut);
+    b.pos = { ...d.pos };
+    press(sim, b, { interact: true });
+    expect(b.carried).toBe('axe');
+    expect(b.carriedUntil).toBe(d.wearsOut);
+  });
+
   it('pays the builder a share of every sale in coins, but not of their own purchases', () => {
     const { sim, a, b } = setup();
     const s = build(sim, a)!;
@@ -133,7 +173,7 @@ describe('what shacks sell', () => {
     b.pos = add(s.pos, v(2, 0));
     press(sim, b, { arm: 'axe' });
     expect(b.coins).toBe(100 - weaponSpec('axe')!.price);
-    expect(a.coins).toBe(before + Math.floor(70 * SHACK_SHARE)); // an axe is 70
+    expect(a.coins).toBe(before + Math.floor(weaponSpec('axe')!.price * WEAPON_SHARE));
     expect(a.coins).toBeGreaterThan(before);
     b.coins = 1000;
     for (let i = 0; i < 3; i++) {
@@ -141,12 +181,12 @@ describe('what shacks sell', () => {
       press(sim, b, { arm: 'axe' });
     }
     expect(s.sales).toBe(4 * weaponSpec('axe')!.price);
-    const share = Math.floor(s.sales * SHACK_SHARE);
+    const share = Math.floor(s.sales * WEAPON_SHARE);
     expect(share).toBeGreaterThan(0);
     expect(a.coins).toBe(before + share);
     // Whole shares are paid in full, whatever the rounding; what is left over counts for the next sale.
-    for (let k = 0; k <= 20; k++) expect(shackEarned(k * 100)).toBe(Math.round(k * 100 * SHACK_SHARE));
-    expect(shackEarned(45)).toBe(Math.floor(45 * SHACK_SHARE));
+    for (let k = 0; k <= 20; k++) expect(shackEarned('boots', k * 100)).toBe(Math.round(k * 100 * SHACK_SHARE));
+    expect(shackEarned('boots', 45)).toBe(Math.floor(45 * SHACK_SHARE));
     press(sim, a, { arm: 'sword' });
     expect(a.item).toBe('sword');
     expect(a.coins).toBe(before + share - weaponSpec('sword')!.price);
