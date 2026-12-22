@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AIDirector, TEAM_MIN } from '../src/sim/ai';
+import { AIDirector, BOT_TYPES, TEAM_MIN, botType } from '../src/sim/ai';
 import { COINS_PER_DEER, DEER_ALARM, DEER_AWARE, DEER_RUN, Deer, HERD_DELAY, HERD_SIZE, alive, widestGap } from '../src/sim/herding';
 import { Rng, add, dist, fromHeading, heading, scale, sub, v, wrap } from '../src/sim/math';
 import { Guest, makeSnapshot } from '../src/net';
@@ -169,12 +169,12 @@ describe('herding', () => {
     expect(bracket).toBeGreaterThan(0.2);
   });
 
-  it('cooperative bots form a team of at least three, find the herd and catch deer', () => {
+  it('socialites form a team of at least three, find the herd and catch deer', () => {
     const sim = new Sim(new World(5, undefined, zoneOf('start')), 6, { ...quiet, herds: 1 });
     const ai = new AIDirector(sim, 3);
     for (let i = 0; i < 4; i++) {
       const pos = sim.world.findLand({ next: () => (i * 0.37 + 0.1) % 1, range: (a: number, b: number) => a + (b - a) * ((i * 0.37 + 0.1) % 1) } as never, sim.world.spawnPoint, 0, 40);
-      ai.add(sim.addPlayer({ name: `C${i}`, color: 0, skills, pos }), { role: 'cooperative' });
+      ai.add(sim.addPlayer({ name: `C${i}`, color: 0, skills, pos }), { ...BOT_TYPES.socialite });
     }
     let biggest = 0;
     let caught = 0;
@@ -188,11 +188,11 @@ describe('herding', () => {
     expect(caught).toBeGreaterThanOrEqual(2);
   });
 
-  it('two cooperative bots are no team, and other roles never form one', () => {
-    for (const roles of [['cooperative', 'cooperative', 'builder', 'fighter'], ['builder', 'fighter', 'guardian', 'builder']] as const) {
+  it('two socialites are no team, and other types never form one', () => {
+    for (const roles of [['socialite', 'socialite', 'hermit', 'lone wolf'], ['hermit', 'lone wolf', 'pack hunter', 'hermit']] as const) {
       const sim = new Sim(new World(5, undefined, zoneOf('start')), 6, { ...quiet, herds: 1 });
       const ai = new AIDirector(sim, 3);
-      for (const role of roles) ai.add(sim.addPlayer({ name: role, color: 0, skills }), { role });
+      for (const role of roles) ai.add(sim.addPlayer({ name: role, color: 0, skills }), { ...BOT_TYPES[role] });
       for (let i = 0; i < 5 / DT; i++) {
         ai.update(DT);
         sim.step(DT);
@@ -265,7 +265,7 @@ describe('herding', () => {
       }
     }
     const by: Record<string, number[]> = {};
-    for (const b of ai.brains) (by[b.personality.role] ??= []).push(b.player.coins);
+    for (const b of ai.brains) (by[botType(b.personality)] ??= []).push(b.player.coins);
     const mean = Object.fromEntries(Object.entries(by).map(([r, c]) => [r, Math.round(c.reduce((a, x) => a + x, 0) / c.length / minutes)]));
     for (const k of Object.keys(phases)) phases[k] = Math.round(phases[k]);
     node?.stdout.write(JSON.stringify({ id, seed, caught, helpers: +(helpers / Math.max(1, caught)).toFixed(1), phases, coinsPerMinuteInTeam: +(herdCoins / (herdSeconds / 60)).toFixed(1), coinsPerMinuteByRole: mean }) + '\n');

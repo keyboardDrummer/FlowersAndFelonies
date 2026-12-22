@@ -7,7 +7,7 @@ import { Player, Sim, emptyInput } from './sim/sim';
 import { botProfiles } from './sim/roster';
 import { ROD_COST, SHACKS, SHACK_COST, isShop } from './sim/shacks';
 import { Skills } from './sim/skills';
-import { AIDirector } from './sim/ai';
+import { AIDirector, BOT_TYPES } from './sim/ai';
 
 export interface Playtest {
   id: string;
@@ -122,7 +122,7 @@ function herdingTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
   me.item = me.carried = 'bow';
   for (const b of botProfiles(3)) {
     const p = sim.addPlayer({ name: b.name, color: b.color, skills: b.skills, pos: w.findLand(rng, at, 4, 10) });
-    ai.add(p, { ...b.personality, role: 'cooperative' });
+    ai.add(p, { ...b.personality, ...BOT_TYPES.socialite });
   }
   sim.addHerd(1, w.findLand(rng, at, 25, 32));
   return { me, step: (dt) => ai.update(dt) };

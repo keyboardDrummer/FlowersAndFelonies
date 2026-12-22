@@ -395,7 +395,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>Whoever gets there first takes it: <kbd>E</kbd> picks it at once. You cannot pick one from a bike.</li>
         <li>One that nobody picks rots after ${MUSHROOM_SECONDS} s. After a mushroom is picked or rots, the next comes up ${MUSHROOM_DELAY} s later.</li>
         <li>To find them, roam the empty parts of the land, and be fast once you see one: skates are good for that, straight across the open.</li>
-        <li>AI players race for any mushroom they see, unless they are on a quest, in a heist or keeping a ball up.</li>
+        <li>AI players race for most mushrooms they see, unless they are on a quest, in a heist or keeping a ball up.</li>
       </ul>
       <h4>${dot('deer')}Herding</h4>
       <p>Herds of ${HERD_SIZE} deer hop and graze on the land. There is no totem and no clock: find a herd and play. Every deer caught pays
@@ -409,7 +409,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>An arrow catches a deer too, and also pays the archers whose arrows it had just dodged. But it hops aside for a single arrow. It cannot
         turn in mid-hop, so shoot <b>together</b>: from different sides, or one at the deer and one just to each side of it.</li>
         <li>When a whole herd is caught, a new one comes ${HERD_DELAY} s later, where nobody is.</li>
-        <li><b>Cooperative</b> AI players form teams of three or four to herd deer. If you are near their herd, they take you as part of the circle.</li>
+        <li><b>Socialites</b>, the cooperative AI players, form teams of three to five to herd deer. If you are near their herd, they take you as part of the circle.</li>
       </ul>
       <h4>${dot('shoot')}Pigeon shoot</h4>
       <ol>
