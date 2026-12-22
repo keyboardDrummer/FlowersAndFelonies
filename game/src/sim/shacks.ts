@@ -74,7 +74,8 @@ export const ROD_COST = Math.round(SHACK_COST * 1.5);
 export const shackCost = (kind: ShackKind) => (kind === 'rod' ? ROD_COST : SHACK_COST);
 /**
  * A lightning rod guards the buildings whose middle is this close to it (meters): a cluster of shops around it, which keep
- * SHACK_GAP apart. Shops spread over the map are each a rod of their own away.
+ * SHACK_GAP apart. Fairly small, about a keep-up field (BALL_FIELD_RADIUS). Shops spread over the map are each a rod of
+ * their own away.
  */
 export const ROD_REACH = 12;
 /** A lightning rod keeps this far from any other building: it may stand right between the shops it guards. */

@@ -89,7 +89,7 @@ Bots build until there are enough buildings, but are slow to replace a lost one.
 - None of that kind built by a player stands within 60 m.
 - The bot has 1.7 (soloist) to 1.1 (team player) times the cost in coins.
 
-It builds where it happens to be, or at a lightning rod if one is within 90 m that no storm has used yet: then it walks there and builds within the rod's reach. It skips the rod if one of the same kind stands within 40 m of it or there is no room around it outside the games, and gives up if it finds no room there in 20 seconds. Bots build no lightning rods.
+It builds where it happens to be. If that is within 40 m of a lightning rod that no storm has used yet, it walks to the rod and builds within its reach (12 m) instead. The rod changes only the place: shacks of the same kind keep 60 m apart there too, and no bot comes from farther away for it. If it cannot build at the rod (one of the same kind is too close, no room, busy, or no spot found in 20 seconds), it does not build just outside the reach either, but waits until it is somewhere else. Bots build no lightning rods.
 
 On top of its type, a bot has three traits:
 
