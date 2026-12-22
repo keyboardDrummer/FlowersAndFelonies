@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { inViewCone, ViewConePass } from './viewCone';
+import { inViewCone, Mover, ViewConePass } from './viewCone';
 import { ZoneAir, ZoneLook, dotTexture, lookOf } from './zoneLooks';
 import { StormViews } from './storm';
 import { CSS2DObject, CSS2DRenderer } from 'three/examples/jsm/renderers/CSS2DRenderer.js';
@@ -2053,21 +2053,27 @@ export class WorldView {
   }
 
   /** Everything that moves (players, pigeons, arrows, balls, effects): not drawn in the blind spot behind you. */
-  private movers(): THREE.Object3D[] {
-    const out: THREE.Object3D[] = [];
+  private movers(): Mover[] {
+    const out: Mover[] = [];
+    const add = (reach: number, ...objects: THREE.Object3D[]) => {
+      for (const object of objects) out.push({ object, reach });
+    };
     // Your own character always shows, also the part of it over the blind spot.
     // Nor can you miss who shares your bike, right behind you.
     const mine = this.viewer.ride?.bike;
     for (const [id, pv] of this.players) {
-      if (id !== this.viewer.id && (mine === undefined || this.sim.player(id)?.ride?.bike !== mine)) out.push(pv.root);
+      if (id !== this.viewer.id && (mine === undefined || this.sim.player(id)?.ride?.bike !== mine)) {
+        // The beacon over their head, when it is there, is high.
+        out.push({ object: pv.root, reach: 2, height: pv.beacon.visible ? 45 : 5 });
+      }
     }
-    for (const [id, bv] of this.bikeViews) if (id !== mine) out.push(bv.root);
-    for (const pv of this.pigeonViews.values()) out.push(pv.root);
-    out.push(...this.arrowViews, ...this.dropViews.values());
-    for (const b of this.ballViews) out.push(b.ball, b.shadow);
-    for (const p of this.particles) out.push(p.mesh);
-    for (const r of this.rings) out.push(r.mesh);
-    out.push(...this.storms.objects());
+    for (const [id, bv] of this.bikeViews) if (id !== mine) add(2.5, bv.root);
+    for (const pv of this.pigeonViews.values()) add(1, pv.root);
+    add(1, ...this.arrowViews, ...this.dropViews.values());
+    for (const b of this.ballViews) add(1, b.ball, b.shadow);
+    for (const p of this.particles) add(0.2, p.mesh);
+    for (const r of this.rings) add(Math.max(1, r.mesh.scale.x, r.mesh.scale.y), r.mesh);
+    out.push(...this.storms.movers());
     return out;
   }
 
