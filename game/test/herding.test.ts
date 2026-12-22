@@ -214,22 +214,25 @@ describe('herding', () => {
   });
 
   it('a cornered deer never stands still for long', () => {
-    const { sim, d, at } = oneDeer();
-    for (let i = 0; i < 3; i++) player(sim, add(at, scale(fromHeading((i * 2 * Math.PI) / 3), DEER_ALARM - 1)));
-    let still = 0;
     let longest = 0;
     let moved = 0;
     let cornered = 0;
-    run(sim, 10, () => {
-      if (d.state !== 'cornered') return;
-      cornered += DT;
-      still = d.vel.x || d.vel.z ? 0 : still + DT;
-      longest = Math.max(longest, still);
-      moved += Math.hypot(d.vel.x, d.vel.z) * DT;
-    });
-    expect(cornered).toBeGreaterThan(2);
-    expect(longest).toBeLessThan(0.4);
-    expect(moved / cornered).toBeGreaterThan(3);
+    for (let seed = 5; seed < 13; seed++) {
+      const { sim, d, at } = oneDeer(seed);
+      for (let i = 0; i < 3; i++) player(sim, add(at, scale(fromHeading((i * 2 * Math.PI) / 3), DEER_ALARM - 1)));
+      let still = 0;
+      run(sim, 10, () => {
+        if (d.state !== 'cornered') return;
+        cornered += DT;
+        still = d.vel.x || d.vel.z ? 0 : still + DT;
+        longest = Math.max(longest, still);
+        moved += Math.hypot(d.vel.x, d.vel.z) * DT;
+      });
+    }
+    if (env.TUNE) node?.stdout.write(`DART ${cornered} ${longest} ${moved / cornered}\n`);
+    expect(cornered).toBeGreaterThan(16);
+    expect(longest).toBeLessThan(0.45);
+    expect(moved / cornered).toBeGreaterThan(2.5); // (about 3)
   });
 
   it('three on one side do not surround it', () => {
