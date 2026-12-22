@@ -140,7 +140,7 @@ Only socialites herd deer, and never alone. The director brings them together, l
 3. **Make a circle.** They spread evenly around the herd at 16 m, just too far to scare it, walking around it rather than through it. A human close to the herd counts as part of the circle: the bots take the other sides.
 4. **Close in.** When no gap in the circle is wider than about 140°, they all walk in at once. Around a cornered deer they draw the circle in together, evenly spread; once everyone is within 5 m the nearest one pounces. Each uses what it holds, slingshot, bow or blade, on a deer within 4.5 m (or a blade's reach), too close for it to dodge, but not with a teammate in the way. One with a shield only holds the circle. When the herd breaks out, they make a new circle.
 
-A team that kills nothing for two minutes breaks up, and its members play other games for a minute. A team that drops below three recruits, or breaks up. Bots do not shoot at deer from afar.
+A team that kills nothing for two minutes breaks up, and its members play other games for a minute. A team that drops below three recruits, or breaks up. Bots do not shoot at deer from afar, and do not sneak up on them alone.
 
 ## Devils, angels and ghosts
 

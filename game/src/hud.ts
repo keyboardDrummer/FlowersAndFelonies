@@ -35,7 +35,7 @@ import {
 } from './sim/sim';
 import { BAG_SIZE, HEIST_LOOT, HIDE_MIN_DIST, HeistSpot } from './sim/heist';
 import { MUSHROOM_SECONDS } from './sim/mushrooms';
-import { alive } from './sim/herding';
+import { POINT_BLANK, alive } from './sim/herding';
 import { Vec2 } from './sim/math';
 import { SENSE_COST, SeekKind, seekCost, senseMax, staminaMax } from './sim/skills';
 import { HEIST_COLORS, WorldView, escapeHtml } from './render/view';
@@ -593,7 +593,9 @@ export class Hud {
       const near = Math.round(Math.min(...herd.map((d) => dist(me.pos, d.pos))));
       this.status.innerHTML = herd.some((d) => d.state === 'cornered')
         ? `<b class="deer">Cornered!</b> Draw the circle tight, then strike a deer or shoot it from within 5 m (<kbd>F</kbd>/click)${this.paying('cooperativeSafe')}.`
-        : `<b class="deer">Deer!</b> ${near} m away. They outrun anyone who comes close: surround them with at least three players, then close in${this.paying('cooperativeSafe')}.`;
+        : near <= POINT_BLANK && !herd.some((d) => d.state === 'flee')
+          ? `<b class="deer">Close enough!</b> A shot at a deer hits from here (<kbd>F</kbd>/click)${this.paying('cooperativeSafe')}.`
+          : `<b class="deer">Deer!</b> ${near} m away. Surround them with at least three players, or sneak up (<kbd>C</kbd>) from right behind them, to within ${POINT_BLANK} m${this.paying('cooperativeSafe')}.`;
     } else if (sim.growingFlowers().some((f) => sim.canSee(me, f))) {
       this.status.innerHTML =
         `<b>Flowers!</b> Hold <kbd>E</kbd> at one to pick it${this.paying('soloSafe')}. Each one picked grows back elsewhere, but the bloom slowly moves on: stay with it. Sprinting tramples them.`;

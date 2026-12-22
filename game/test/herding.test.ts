@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { AIDirector, BOT_TYPES, TEAM_MIN, botType } from '../src/sim/ai';
-import { COINS_PER_DEER, DEER_ALARM, DEER_AWARE, DEER_RUN, Deer, HERD_DELAY, HERD_SIZE, alive, widestGap } from '../src/sim/herding';
+import { COINS_PER_DEER, DEER_ALARM, DEER_AWARE, DEER_BLIND, DEER_TOUCH, POINT_BLANK, deerNotices, DEER_RUN, Deer, HERD_DELAY, HERD_SIZE, alive, widestGap } from '../src/sim/herding';
 import { Rng, add, dist, fromHeading, heading, scale, sub, v, wrap } from '../src/sim/math';
 import { Guest, makeSnapshot } from '../src/net';
 import { startPlaytest } from '../src/playtest';
@@ -122,6 +122,95 @@ describe('herding', () => {
     expect(sword[2]).toBeGreaterThan(0.2);
     // A shield kills nothing, and neither do bare hands.
     expect(caught(5, 'shield')).toBe(0);
+  });
+
+  it('a deer hears who walks up, and sees who sneaks up, but not from right behind', () => {
+    const { sim, d, at } = oneDeer();
+    d.facing = 0;
+    const from = (angle: number, far: number, sneaking: boolean) => deerNotices(d, { pos: wrap(add(at, scale(fromHeading(angle), far))), sneaking });
+    expect(from(Math.PI, 8, false)).toBe(true);
+    expect(from(Math.PI, 8, true)).toBe(false);
+    expect(from(Math.PI - DEER_BLIND + 0.05, 8, true)).toBe(false);
+    expect(from(Math.PI - DEER_BLIND - 0.05, 8, true)).toBe(true);
+    expect(from(Math.PI / 2, 8, true)).toBe(true);
+    expect(from(Math.PI, DEER_TOUCH - 0.1, true)).toBe(true);
+    expect(from(0, DEER_ALARM + 1, false)).toBe(false);
+    // In the game: it stays as long as they sneak, and runs when they get up.
+    const me = player(sim, add(at, v(0, -6)));
+    me.input = { ...emptyInput(), sneak: true };
+    me.sneaking = true;
+    run(sim, 1);
+    expect(d.state).toBe('graze');
+    me.input = emptyInput();
+    run(sim, 0.1);
+    expect(d.state).toBe('flee');
+  });
+
+  it('a shot from close enough hits, also a bit off the mark and at a deer that hops', () => {
+    const { sim, d, at } = oneDeer();
+    const me = player(sim, add(at, v(0, -4)));
+    for (const weapon of [null, 'bow', 'longbow', 'crossbow'] as const) {
+      for (const [i, far] of [2.2, 3, 4, POINT_BLANK - 0.1].entries()) {
+        for (const off of [-0.6, 0, 0.6]) {
+          Object.assign(d, { pos: { ...at }, state: 'hop', facing: i, vel: scale(fromHeading(i * 1.7), 1.5), until: Infinity, ran: 0 });
+          if (!sim.deer.includes(d)) sim.deer.push(d);
+          Object.assign(me, { pos: wrap(add(at, v(0, -far))), action: null, readyAt: 0, sneaking: true, carried: weapon, item: weapon ?? 'slingshot' });
+          // It lets go right away: the deer has not moved yet.
+          me.facing = Math.atan2(off, far);
+          (sim as unknown as { shoot(p: Player, d: number, y: undefined, stone: boolean): void }).shoot(me, 20, undefined, !weapon);
+          me.input = { ...emptyInput(), sneak: true };
+          run(sim, 0.4);
+          expect(alive(d), `${weapon} from ${far} m, ${off} m off`).toBe(false);
+        }
+      }
+    }
+  });
+
+  /** How often someone alone gets a deer of a whole herd before it runs, in up to a minute. */
+  const stalk = (how: 'behind' | 'anywhere' | 'walking', tries: number) => {
+    let hits = 0;
+    let seconds = 0;
+    for (let k = 0; k < tries; k++) {
+      const { sim, at } = oneDeer(5 + (k % 3));
+      sim.deer.splice(0);
+      sim.addHerd(1, at);
+      const angle = k * 2.4;
+      const me = player(sim, add(at, scale(fromHeading(angle), 22)));
+      let t = 0;
+      for (; t < 60 && !sim.deer.some((d) => d.state === 'flee' || d.state === 'dead'); t += DT) {
+        const prey = sim.deer.reduce((a, b) => (dist(a.pos, me.pos) < dist(b.pos, me.pos) ? a : b));
+        const far = dist(prey.pos, me.pos);
+        const to = heading(sub(prey.pos, me.pos));
+        let way = to;
+        let move = 1;
+        if (how !== 'anywhere') {
+          // Around them, out of earshot, to the back of the nearest; closer while none of them would notice one step on.
+          const next = wrap(add(me.pos, scale(fromHeading(to), 0.5)));
+          const safe = sim.deer.every((d) => !deerNotices(d, { pos: next, sneaking: true }));
+          const back = add(prey.pos, scale(fromHeading(prey.facing), -DEER_ALARM - 1.5));
+          const side = Math.sign(Math.sin(heading(sub(back, prey.pos)) - heading(sub(me.pos, prey.pos)))) || 1;
+          if (far < DEER_ALARM && !safe) move = 0;
+          else if (!safe || dist(back, me.pos) > 6 && far > DEER_ALARM) {
+            const around = heading(sub(me.pos, prey.pos)) + side * 0.25;
+            way = heading(sub(add(prey.pos, scale(fromHeading(around), Math.max(DEER_ALARM + 2.5, far - 1))), me.pos));
+          }
+        }
+        me.input = { ...emptyInput(), sneak: how !== 'walking', move: scale(fromHeading(way), move), face: to, aim: to, aimDist: far, use: far < POINT_BLANK - 0.3 };
+        sim.step(DT);
+      }
+      if (sim.deer.some((d) => d.state === 'dead')) hits++;
+      seconds += t / tries;
+    }
+    return { hits: hits / tries, seconds: Math.round(seconds) };
+  };
+
+  it('alone, only sneaking up from right behind gets you a deer', () => {
+    const n = env.TUNE ? 40 : 12;
+    const all = { behind: stalk('behind', n), anywhere: stalk('anywhere', n), walking: stalk('walking', n) };
+    if (env.TUNE) node?.stdout.write('STALK ' + JSON.stringify(all) + '\n');
+    expect(all.behind.hits).toBeGreaterThan(0.2);
+    expect(all.anywhere.hits).toBeLessThan(0.2);
+    expect(all.walking.hits).toBe(0);
   });
 
   it('a cornered deer never stands still for long', () => {

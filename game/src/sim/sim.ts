@@ -96,6 +96,12 @@ import {
   DEER_HEIGHT,
   DEER_HIT_RADIUS,
   DEER_LENGTH,
+  HERD_TURN,
+  HERD_WAY_MAX,
+  HERD_WAY_MIN,
+  POINT_BLANK,
+  POINT_BLANK_AIM,
+  deerNotices,
   DEER_RUN,
   DEER_SPEED,
   DEER_STARTLE,
@@ -1056,6 +1062,8 @@ export class Sim {
   readonly deer: Deer[] = [];
   /** When each herd that was killed comes back somewhere else, by herd number. */
   private readonly herdBackAt = new Map<number, number>();
+  /** Which way each herd faces, and until when. */
+  private readonly herdWays = new Map<number, { way: number; until: number }>();
   /** Whose arrows each deer dodged lately, and when: they share in the pay. */
   private readonly volleys = new Map<number, Map<number, number>>();
   private nextDeerId = 1;
@@ -2816,11 +2824,19 @@ export class Sim {
    * has flown the aimed distance: chest height by default, or up in a tree for a pigeon.
    */
   private shoot(p: Player, aimDist?: number, aimY?: number, stone = false) {
+    const shot = stone ? SLING_SHOT : shotStats(p.item);
+    const prey = this.pointBlank(p);
+    if (prey) {
+      // Right at it, wherever exactly it was aimed: at where the deer will be.
+      const at = add(prey.pos, scale(prey.vel, dist(p.pos, prey.pos) / shot.speed));
+      p.facing = heading(sub(at, p.pos));
+      aimDist = dist(p.pos, at);
+      aimY = this.world.groundAt(at) + DEER_HEIGHT / 2;
+    }
     const dir = fromHeading(p.facing);
     const y = this.world.groundAt(p.pos) + ARROW_LAUNCH_HEIGHT;
     const high = aimY !== undefined && aimY > y + 1;
-    const min = high ? HIGH_SHOT_MIN_RANGE : ARROW_MIN_RANGE;
-    const shot = stone ? SLING_SHOT : shotStats(p.item);
+    const min = prey ? PLAYER_RADIUS + 0.5 : high ? HIGH_SHOT_MIN_RANGE : ARROW_MIN_RANGE;
     const range = Math.min(shot.maxRange, Math.max(min, aimDist ?? ARROW_DEFAULT_RANGE));
     const start = add(p.pos, scale(dir, PLAYER_RADIUS + 0.2));
     // y(T) = target, with T the time to fly the rest of the way.
@@ -2903,6 +2919,22 @@ export class Sim {
       }
       if (gone) this.arrows.splice(i, 1);
     }
+  }
+
+  /** The deer a shot from right by it goes for: the one nearest to the line of the shot. */
+  private pointBlank(p: Player): Deer | undefined {
+    let best: Deer | undefined;
+    let off = POINT_BLANK_AIM;
+    const dir = fromHeading(p.facing);
+    for (const d of this.deer) {
+      if (!alive(d) || !within(p.pos, d.pos, POINT_BLANK)) continue;
+      const rel = sub(d.pos, p.pos);
+      const side = Math.abs(rel.x * dir.z - rel.z * dir.x);
+      if (dot(rel, dir) <= 0 || side > off) continue;
+      best = d;
+      off = side;
+    }
+    return best;
   }
 
   /** An arrow or a stone that hits a deer kills it. */
@@ -3529,7 +3561,7 @@ export class Sim {
       if (time >= (this.herdBackAt.get(herd) ?? Infinity)) this.addHerd(herd);
     }
     if (!deer.length) return;
-    const living = this.players.filter((p) => !p.ghost).map((p) => p.pos);
+    const living = this.players.filter((p) => !p.ghost);
     const shots = this.arrows.map((a) => ({ ...a, speed: a.speed ?? ARROW_SPEED }));
     for (const d of deer) if (alive(d)) this.stepDeer(d, dt, living, shots);
   }
@@ -3544,11 +3576,11 @@ export class Sim {
     if (!c) return;
     this.herdBackAt.delete(herd);
     for (let i = 0; i < HERD_SIZE; i++) {
-      this.deer.push({ id: this.nextDeerId++, herd, pos: w.findLand(rng, c, 0, HERD_SPREAD), vel: v(0, 0), facing: rng.range(-Math.PI, Math.PI), state: 'graze', until: this.time + rng.range(0, 4), ran: 0 });
+      this.deer.push({ id: this.nextDeerId++, herd, pos: w.findLand(rng, c, 0, HERD_SPREAD), vel: v(0, 0), facing: this.herdWay(herd) + rng.range(-HERD_TURN, HERD_TURN), state: 'graze', until: this.time + rng.range(0, 4), ran: 0 });
     }
   }
 
-  private stepDeer(d: Deer, dt: number, living: Vec2[], shots: (Arrow & { speed: number })[]) {
+  private stepDeer(d: Deer, dt: number, living: Player[], shots: (Arrow & { speed: number })[]) {
     const { time, herdRng: rng } = this;
     // An arrow about to hit: hop aside, unless it is still in the last hop or just landed.
     if (d.state === 'dodge') {
@@ -3575,9 +3607,9 @@ export class Sim {
       return;
     }
 
-    const around = living.filter((p) => dist(p, d.pos) <= DEER_AWARE);
+    const around = living.filter((p) => within(p.pos, d.pos, DEER_AWARE)).map((p) => p.pos);
     const close = around.some((p) => dist(p, d.pos) <= DEER_ALARM);
-    if ((d.state === 'graze' || d.state === 'hop') && close) {
+    if ((d.state === 'graze' || d.state === 'hop') && close && living.some((p) => deerNotices(d, p))) {
       const way = widestGap(d.pos, around)!.way;
       for (const m of this.deer) if (m.herd === d.herd && (m.state === 'graze' || m.state === 'hop') && dist(m.pos, d.pos) <= DEER_STARTLE) this.startle(m, way);
     }
@@ -3597,13 +3629,16 @@ export class Sim {
         }
       }
     } else if (time >= d.until) {
-      if (d.state === 'hop') this.calm(d);
-      else {
-        // A hop: anywhere, but back to the herd when it strays.
+      const way = this.herdWay(d.herd) + rng.range(-HERD_TURN, HERD_TURN);
+      if (d.state === 'hop') {
+        this.calm(d);
+        d.facing = way;
+      } else {
+        // A hop: the way the herd faces, but back to the others when it strays.
         const mates = this.deer.filter((m) => m.herd === d.herd && m !== d && alive(m));
         const mate = mates.length ? mates[rng.int(0, mates.length)] : undefined;
         const stray = mate && dist(mate.pos, d.pos) > HERD_SPREAD * 1.5;
-        d.facing = stray ? heading(sub(mate.pos, d.pos)) + rng.range(-0.4, 0.4) : rng.range(-Math.PI, Math.PI);
+        d.facing = stray ? heading(sub(mate.pos, d.pos)) + rng.range(-0.4, 0.4) : way;
         d.state = 'hop';
         d.until = time + (stray ? rng.range(1, 2) : rng.range(0.4, 0.9));
         d.vel = headingVec(d.facing, HOP_SPEED);
@@ -3639,7 +3674,18 @@ export class Sim {
     }
   }
 
+  /** Which way a herd faces while it grazes. */
+  private herdWay(herd: number): number {
+    let w = this.herdWays.get(herd);
+    if (!w || this.time >= w.until) {
+      w = { way: this.herdRng.range(-Math.PI, Math.PI), until: this.time + this.herdRng.range(HERD_WAY_MIN, HERD_WAY_MAX) };
+      this.herdWays.set(herd, w);
+    }
+    return w.way;
+  }
+
   private startle(d: Deer, way = d.facing) {
+    this.herdWays.delete(d.herd);
     d.state = 'flee';
     d.facing = way;
     d.ran = 0;
