@@ -592,7 +592,7 @@ export class Hud {
       const herd = sim.deer.filter((d) => alive(d) && sim.canSeeDeer(me, d));
       const near = Math.round(Math.min(...herd.map((d) => dist(me.pos, d.pos))));
       this.status.innerHTML = herd.some((d) => d.state === 'cornered')
-        ? `<b class="deer">Cornered!</b> Keep the circle closed, and walk up to a deer: <kbd>E</kbd> catches it${this.paying('cooperativeSafe')}.`
+        ? `<b class="deer">Cornered!</b> Draw the circle tight, and press <kbd>E</kbd> when a deer is within reach${this.paying('cooperativeSafe')}.`
         : `<b class="deer">Deer!</b> ${near} m away. They outrun anyone who comes close: surround them with at least three players, then close in${this.paying('cooperativeSafe')}.`;
     } else if (sim.growingFlowers().some((f) => sim.canSee(me, f))) {
       this.status.innerHTML =

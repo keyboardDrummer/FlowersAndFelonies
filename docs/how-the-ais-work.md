@@ -109,7 +109,7 @@ Only cooperative bots herd deer, and never alone. The director brings them toget
 1. **Form a team.** When at least three cooperative bots with nothing on their hands are within 130 m of one of them, they form a team of three or four. There are never more teams than herds. They gather first; who is not there after 45 seconds is left behind.
 2. **Search.** They walk side by side, 22 m apart, to a place they have not searched yet, until one of them sees deer. What one sees, all know.
 3. **Make a circle.** They spread evenly around the herd at 16 m, just too far to scare it, walking around it rather than through it. A human close to the herd counts as part of the circle: the bots take the other sides.
-4. **Close in.** When no gap in the circle is wider than about 140°, they all walk in at once. The bot nearest to a cornered deer catches it, the others keep their places. When the herd breaks out, they make a new circle.
+4. **Close in.** When no gap in the circle is wider than about 140°, they all walk in at once. Around a cornered deer they draw the circle in together, evenly spread; once everyone is within 5 m the nearest one pounces. Any of them grabs a deer that darts within reach. When the herd breaks out, they make a new circle.
 
 A team that catches nothing for two minutes breaks up, and its members play other games for a minute. A team that drops below three recruits, or breaks up. Bots do not shoot at deer.
 

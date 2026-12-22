@@ -177,7 +177,7 @@ Herds of five deer hop and graze on the land. There is no totem: whoever finds a
 | | |
 | --- | --- |
 | Running | A deer runs from any player within 10 m, 35 m far at 14 m/s: faster than a sprint or a bike. It takes the middle of the widest gap between the players within 22 m |
-| Cornered | When no gap is wider than 150° it stands still. Two players always leave 180°, so this takes three. E catches a deer within 1.6 m |
+| Cornered | When no gap is wider than 150° it darts about, up to 2.5 m at a time at 5 m/s, to where it has the most room. It breaks out once a gap reaches 178°. Two players always leave 180°, so this takes three. E catches a deer within 1.6 m. Players who just walk in from all sides catch it 0% (two), about half (three), 80% (four) or nearly 100% (five) of the time |
 | Arrows | It hops 1.6 m aside for the arrow that would hit it first, then cannot dodge for 0.3 s. A lone archer practically never hits; three shooting together from different sides hit about half the time |
 | Pay | 60 coins (×1) to every player within 22 m of the caught deer, and to archers whose arrows it dodged in the last 2 s |
 | Bots | Cooperative bots form teams of three or four (`HerdTeam` in `src/sim/ai.ts`) |

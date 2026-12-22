@@ -81,6 +81,12 @@ import {
   COINS_PER_DEER,
   CORNER_GAP,
   CORNER_SLACK,
+  DART_MAX,
+  DART_MIN,
+  DART_PANIC,
+  DART_PAUSE,
+  DART_PRESSED,
+  DART_SPEED,
   DEER_ALARM,
   DEER_AWARE,
   DEER_GONE_SECONDS,
@@ -3570,12 +3576,9 @@ export class Sim {
     if (d.state === 'flee' || d.state === 'cornered') {
       const gap = widestGap(d.pos, around);
       if (gap && gap.width < CORNER_GAP + (d.state === 'cornered' ? CORNER_SLACK : 0)) {
-        // No way out: it stands there, turning to where the gap is widest.
-        d.state = 'cornered';
-        d.vel = v(0, 0);
-        d.facing = gap.way;
-        if (close) return;
-        this.calm(d); // they stopped short of it
+        // No way out: it darts about, unless they stopped short of it.
+        if (close) this.dart(d, around);
+        else this.calm(d);
       } else {
         if (d.state === 'cornered') this.startle(d);
         if (gap) d.facing = gap.way;
@@ -3599,6 +3602,33 @@ export class Sim {
       }
     }
     this.moveDeer(d, dt);
+  }
+
+  /** A cornered deer keeps darting to where it has the most room, stopping for a moment in between if nobody is right there. */
+  private dart(d: Deer, around: Vec2[]) {
+    const { time, herdRng: rng } = this;
+    const fresh = d.state !== 'cornered';
+    d.state = 'cornered';
+    if (!fresh && time < d.until) return;
+    const pressed = around.some((p) => dist(p, d.pos) < DART_PRESSED);
+    if (!fresh && !pressed && (d.vel.x || d.vel.z)) {
+      d.vel = v(0, 0);
+      d.until = time + rng.range(0, DART_PAUSE);
+      return;
+    }
+    let best = -Infinity;
+    for (let i = 0; i < 10; i++) {
+      const way = rng.range(-Math.PI, Math.PI);
+      const far = rng.range(DART_MIN, DART_MAX);
+      const to = wrap(add(d.pos, headingVec(way, far)));
+      if (this.world.blocked(to)) continue;
+      const room = Math.min(...around.map((p) => dist(p, to))) + rng.range(0, DART_PANIC);
+      if (room <= best) continue;
+      best = room;
+      d.facing = way;
+      d.vel = headingVec(way, DART_SPEED);
+      d.until = time + far / DART_SPEED;
+    }
   }
 
   private startle(d: Deer, way = d.facing) {

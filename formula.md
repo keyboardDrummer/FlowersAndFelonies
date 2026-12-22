@@ -88,7 +88,7 @@ Everything a game pays is **base × zone multiplier** for its type of game (`zon
 | Duel | ±150, zero sum | competitive dangerous |
 | A devil brings down a shack | 200, everywhere | (not scaled) |
 
-Herding: a deer is cornered when the widest gap between the players within 22 m is under 150°. *n* players leave a gap of at
+Herding: a deer is cornered when the widest gap between the players within 22 m is under 150°, and breaks out again at 178°. *n* players leave a gap of at
 least 360° / *n*, so two (180°) never corner it and three (120°) can.
 
 | Multiplier | Start | Average | Warzone |

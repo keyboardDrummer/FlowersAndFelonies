@@ -52,7 +52,7 @@ import { bootSpec } from './boots';
 import { SHACKS, SHACK_COST, SHACK_RANGE, Shack, ShackKind, shackFor, shackRadius } from './shacks';
 import type { RitualKind } from './sim';
 import type { Mushroom } from './mushrooms';
-import { DEER_ALARM, DEER_AWARE, DEER_REACH, Deer, alive, herdMiddle, widestGap } from './herding';
+import { DEER_ALARM, DEER_AWARE, Deer, alive, herdMiddle, widestGap } from './herding';
 import { STORM_RADIUS, STRIKE_RADIUS, STRIKE_WARNING, stormPos } from './storm';
 
 /** How keen each role is to call for a duel when it picks something new to do. */
@@ -114,6 +114,9 @@ const TEAM_ABREAST = 22;
 const TEAM_RING = DEER_ALARM + 6;
 /** It closes in once no gap in the circle is wider than this (radians): a little less than a deer needs. */
 const TEAM_GAP = 2.4;
+/** Around a cornered deer the team draws the circle in to this far (meters), and pounces once everyone is within TEAM_POUNCE. */
+const TEAM_TIGHT = 2.5;
+const TEAM_POUNCE = 5;
 
 /**
  * Cooperative bots look each other up to herd deer: they gather, search the land together, make a circle around the herd
@@ -2426,8 +2429,9 @@ export class BotBrain {
     const deer = o.deer !== undefined ? this.sim.deer.find((d) => d.id === o.deer && alive(d)) : undefined;
     const to = deer ? deer.pos : o.to;
     const d = dist(p.pos, to);
-    if (deer && d <= DEER_REACH - 0.1) input.interact = true;
-    else if (d > (deer ? 0.5 : 1)) this.moveTo(input, to, o.sprint && d > 5 && p.stamina > 1 && !p.exhausted);
+    // Any deer that darts within reach will do.
+    if (this.sim.catchableDeer(p)) input.interact = true;
+    if (d > (deer ? 0.5 : 1)) this.moveTo(input, to, o.sprint && d > (deer ? 1.5 : 5) && p.stamina > 1 && !p.exhausted);
   }
 
   private inHeist(): boolean {
@@ -3037,16 +3041,29 @@ export class AIDirector {
       if (!gap || (gap.width > Math.PI && !cornered.length)) t.phase = 'ring';
     } else t.phase = gap && gap.width <= TEAM_GAP && circle.every((c) => c.d <= TEAM_RING + 4 || !t.members.has(c.p.id)) ? 'close' : 'ring';
 
-    // Whoever is closest to a cornered deer catches it; the others keep the circle closed.
+    // Around a cornered deer they draw the circle in together; once it is tight, whoever is closest pounces.
     let catcher: Player | undefined;
     let prey: Deer | undefined;
     if (t.phase === 'close') {
       for (const d of cornered) for (const p of team) if (!catcher || dist(p.pos, d.pos) < dist(catcher.pos, prey!.pos)) [catcher, prey] = [p, d];
     }
+    if (prey && gap && gap.width <= Math.PI) {
+      const at = prey.pos;
+      const around = circle.map((c) => ({ p: c.p, a: heading(sub(c.p.pos, at)) })).sort((x, y) => x.a - y.a);
+      const off = around.map((c, i) => c.a - i * step);
+      const even = Math.atan2(off.reduce((s, x) => s + Math.sin(x), 0), off.reduce((s, x) => s + Math.cos(x), 0));
+      const tight = team.every((p) => dist(p.pos, at) <= TEAM_POUNCE);
+      around.forEach(({ p, a }, i) => {
+        if (!t.members.has(p.id)) return;
+        if (p === catcher && tight) t.orders.set(p.id, { to: at, deer: prey!.id, sprint: true });
+        else t.orders.set(p.id, { to: wrap(add(at, scale(fromHeading(a + Math.max(-0.5, Math.min(0.5, angleDiff(even + i * step, a)))), Math.max(TEAM_TIGHT, dist(p.pos, at) - 3)))), sprint: false });
+      });
+      return;
+    }
     circle.forEach(({ p, a, d }, i) => {
       if (!t.members.has(p.id)) return;
       if (p === catcher) {
-        t.orders.set(p.id, { to: prey!.pos, deer: prey!.id, sprint: false });
+        t.orders.set(p.id, { to: prey!.pos, deer: prey!.id, sprint: true });
         return;
       }
       const want = turn + i * step;

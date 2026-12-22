@@ -403,9 +403,9 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
       <ul>
         <li>A deer runs from anyone who comes within ${DEER_ALARM} m, at least ${DEER_RUN} m far and faster than any player or bike. The deer around it run along.</li>
         <li>It runs for the middle of the <b>widest gap</b> between the players around it. From one player that is straight away, and two
-        always leave a way out. With <b>three or more</b> spread evenly around it, it is cornered and stands still.</li>
-        <li>So make a wide circle first, a little over ${DEER_ALARM} m off, and then close in from all sides. Walk up to a cornered deer and press <kbd>E</kbd>, on foot. The others
-        keep their places: when the circle breaks, the rest of the herd is off.</li>
+        always leave a way out. With <b>three or more</b> spread evenly around it, it is cornered: it darts about inside the circle, away from whoever is nearest, and slips out if it gets between two of you.</li>
+        <li>So make a wide circle first, a little over ${DEER_ALARM} m off, and then close in from all sides. Keep the circle even while you draw it tight, and press <kbd>E</kbd> when
+        a deer comes within reach, on foot. Three can do it if they work well together; with four or five it is much easier.</li>
         <li>An arrow catches a deer too, and also pays the archers whose arrows it had just dodged. But it hops aside for a single arrow. It cannot
         turn in mid-hop, so shoot <b>together</b>: from different sides, or one at the deer and one just to each side of it.</li>
         <li>When a whole herd is caught, a new one comes ${HERD_DELAY} s later, where nobody is.</li>

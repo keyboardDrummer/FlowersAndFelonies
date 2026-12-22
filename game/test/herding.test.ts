@@ -70,14 +70,54 @@ describe('herding', () => {
     expect(dist(d.pos, me.pos)).toBeGreaterThan(DEER_RUN);
   });
 
-  it('two players cannot corner it, three around it can, and all three are paid', () => {
-    for (const n of [1, 2, 3]) {
+  it('two players never catch it, three may, five nearly always do, and everyone is paid', () => {
+    // They start around it and just walk in; whoever is nearest and close sprints for it.
+    const caught = (n: number) => {
       const { sim, d, at } = oneDeer();
-      const ps = Array.from({ length: n }, (_, i) => player(sim, add(at, scale(fromHeading((i * 2 * Math.PI) / n), 14))));
-      run(sim, 6, () => alive(d) && closeIn(ps, d));
-      expect([n, alive(d)]).toEqual([n, n < 3]);
-      for (const p of ps) expect(p.coins).toBe(n < 3 ? 0 : COINS_PER_DEER);
-    }
+      const ps = Array.from({ length: n }, () => player(sim, at));
+      const tries = 25;
+      let hits = 0;
+      for (let k = 0; k < tries; k++) {
+        Object.assign(d, { pos: { ...at }, state: 'graze', vel: v(0, 0), until: Infinity, ran: 0 });
+        if (!sim.deer.includes(d)) sim.deer.push(d);
+        ps.forEach((p, i) => {
+          p.pos = wrap(add(at, scale(fromHeading((i * 2 * Math.PI) / n + ((k * (i + 1) * 0.618) % 1) * 0.5), 14)));
+          p.stamina = 5;
+          p.coins = 0;
+        });
+        for (let t = 0; t < 12 && alive(d) && dist(d.pos, at) < 25; t += DT) {
+          const near = Math.min(...ps.map((p) => dist(p.pos, d.pos)));
+          closeIn(ps, d);
+          for (const p of ps) p.input.sprint = dist(p.pos, d.pos) === near && near < 6;
+          sim.step(DT);
+        }
+        if (!alive(d)) hits++;
+        for (const p of ps) expect(p.coins).toBe(alive(d) ? 0 : COINS_PER_DEER);
+      }
+      return hits / tries;
+    };
+    expect(caught(2)).toBe(0);
+    expect(caught(3)).toBeGreaterThan(0.2);
+    expect(caught(5)).toBeGreaterThan(0.8);
+  });
+
+  it('a cornered deer never stands still for long', () => {
+    const { sim, d, at } = oneDeer();
+    for (let i = 0; i < 3; i++) player(sim, add(at, scale(fromHeading((i * 2 * Math.PI) / 3), DEER_ALARM - 1)));
+    let still = 0;
+    let longest = 0;
+    let moved = 0;
+    let cornered = 0;
+    run(sim, 10, () => {
+      if (d.state !== 'cornered') return;
+      cornered += DT;
+      still = d.vel.x || d.vel.z ? 0 : still + DT;
+      longest = Math.max(longest, still);
+      moved += Math.hypot(d.vel.x, d.vel.z) * DT;
+    });
+    expect(cornered).toBeGreaterThan(2);
+    expect(longest).toBeLessThan(0.4);
+    expect(moved / cornered).toBeGreaterThan(3);
   });
 
   it('three on one side do not surround it', () => {

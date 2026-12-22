@@ -4,7 +4,7 @@
  *
  * It runs for the middle of the widest gap between the players around it. From one player that is straight away; two
  * always leave it half the world. Only when no gap is wide enough (see CORNER_GAP) is it cornered: that takes three.
- * Then anyone can walk up and catch it, and everyone around gets the full pay.
+ * Then it darts about inside the circle, and bolts when that opens up. Whoever gets close enough catches it, and everyone around gets the full pay.
  *
  * The other way is arrows. A deer hops aside for the arrow that would hit it first, but cannot turn in mid-hop or right
  * after it lands: one archer hardly ever hits, several shooting together may.
@@ -48,8 +48,17 @@ export const DEER_RUN = 35;
 export const DEER_STARTLE = 12;
 /** A deer finds no way out when no gap between the players around it is wider than this (radians): two always leave a gap of 180°. */
 export const CORNER_GAP = (150 / 180) * Math.PI;
-/** A cornered deer breaks out once a gap is this much wider. */
-export const CORNER_SLACK = (15 / 180) * Math.PI;
+/** A cornered deer breaks out once a gap is this much wider: nearly between two players. */
+export const CORNER_SLACK = (28 / 180) * Math.PI;
+/** A cornered deer darts to where it has the most room, this fast, up to this far at a time (meters). */
+export const DART_SPEED = 5;
+export const DART_MIN = 1;
+export const DART_MAX = 2.5;
+/** Between darts it stops for at most this long (seconds), but not with someone closer than DART_PRESSED (meters). */
+export const DART_PAUSE = 0.4;
+export const DART_PRESSED = 4;
+/** How well it judges where there is room (meters): the higher, the wilder it darts. */
+export const DART_PANIC = 1;
 /** Within this distance E catches a deer. */
 export const DEER_REACH = 1.6;
 /** How long a caught deer is still shown. */

@@ -1529,7 +1529,7 @@ export class WorldView {
     }
   }
 
-  /** Deer graze with their heads down, hop, leap away in long bounds, and tremble when cornered. A caught one shrinks away. */
+  /** Deer graze with their heads down, hop, leap away in long bounds, and dart about in quick hops when cornered. A caught one shrinks away. */
   private updateDeer(me: Player, dt: number, time: number) {
     const sim = this.sim;
     const live = new Set<number>();
@@ -1551,7 +1551,7 @@ export class WorldView {
       // A bound every 4 m at full speed, and small hops while grazing. The hop aside is a single one.
       dv.stride += (speed > DEER_SPEED / 2 ? speed / 4 : 2) * Math.PI * dt;
       const airborne = d.state === 'dodge' ? Math.max(0, Math.sin((Math.PI * (sim.time - (d.until - DODGE_HOP - DODGE_LAND))) / DODGE_HOP)) * (speed > 0 ? 1 : 0) : speed > 0 ? Math.abs(Math.sin(dv.stride)) : 0;
-      const height = d.state === 'flee' ? 0.8 : d.state === 'dodge' ? 0.5 : 0.25;
+      const height = d.state === 'flee' ? 0.8 : d.state === 'cornered' ? 0.35 : d.state === 'dodge' ? 0.5 : 0.25;
       dv.root.position.set(at.x, sim.world.groundAt(d.pos) + airborne * height, at.z);
       let turn = d.facing - dv.root.rotation.y;
       turn = Math.atan2(Math.sin(turn), Math.cos(turn));
