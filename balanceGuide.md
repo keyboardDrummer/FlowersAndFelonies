@@ -31,12 +31,12 @@ still to be confirmed or scrapped. Commands run in `game/`; `x.test.ts` means `n
 
 | # | Truth | From | Check | Last result |
 | --- | --- | --- | --- | --- |
-| S1 | In the start zone with 40 players, three cobblers pay their builders back and a fourth does not | decided | `npm run tune:cobblers` | Holds (2026-12-22, 16 games): a third gains 65 coins, a fourth loses 40. It was broken by the second storm, until the builder's share went from 10% to 17% |
-| S2 | With 40 players in the start or average zone, one market, two smithies and two bowyers pay their builders back, and a third smithy or bowyer does not (`PLAYERS_PER_SHACK`) | decided (market: proposed) | `SHACK_ZONE=average npx vitest run test/shackIncome.test.ts --reporter verbose` (or `start`; `SEEDS=3,5,7` picks the games) | Holds at the start (2026-12-22, 16 games): 2.6 smithies and 2.7 bowyers would pay. **Borderline in the average zone**: two runs of 16 games gave 2.1 and 1.7 smithies, and 2.3 and 2.4 bowyers. **Not in the warzone**: a shack lasts under 3 min there, so none of them pays |
+| S1 | In the start zone with 40 players, three cobblers pay their builders back and a fourth does not | decided | `npm run tune:cobblers` | Holds (2026-12-22, 16 games, without the heist game): a third gains 91 coins, a fourth loses 27. It was broken by the second storm, until the builder's share went from 10% to 17% |
+| S2 | With 40 players in the start or average zone, one market, two smithies and two bowyers pay their builders back, and a third smithy or bowyer does not (`PLAYERS_PER_SHACK`) | decided (market: proposed) | `SHACK_ZONE=average npx vitest run test/shackIncome.test.ts --reporter verbose` (or `start`; `SEEDS=3,5,7` picks the games) | Holds at the start (2026-12-22, 16 games): 2.6 smithies and 2.7 bowyers would pay. **Borderline in the average zone**: two runs of 16 games gave 2.1 and 1.7 smithies, and 2.3 and 2.4 bowyers. **Not in the warzone**: a shack lasts under 3 min there, so none of them pays. Without the heist game (4 games a zone, so rougher) about the same: 2.9 smithies and 1.9 bowyers at the start, 2.4 and 2.0 in the average zone |
 | S3 | When a shack is lost, players get the chance to replace it before a bot does | decided | `shacks.test.ts` | Holds (2026-12-22): bots leave its place open for 3 min |
 | S4 | Wrecking a shack pays less than building one costs | proposed | `zones.test.ts` | Holds (2026-12-22): 200 against 400 |
 | S5 | A lightning rod is worth its price for three shacks close together, not for fewer | proposed | `TUNE=1 npx vitest run test/storm.test.ts --reporter verbose` | **Unclear**, about break-even (2026-12-22): a passing storm burns 563 to 622 coins of shacks (two measurements), a rod costs 600. Fewer than three: not measured |
-| S6 | Bought boots are worth their price: most of the living wear them | proposed | `npm run tune:cobblers` | Holds at the start with three cobblers (2026-12-22): 83%. Other zones: not measured by a check |
+| S6 | Bought boots are worth their price: most of the living wear them | proposed | `npm run tune:cobblers` | Holds at the start with three cobblers (2026-12-22): 85%. Other zones: not measured by a check |
 
 ## Games and pay
 
@@ -44,7 +44,7 @@ still to be confirmed or scrapped. Commands run in `game/`; `x.test.ts` means `n
 | --- | --- | --- | --- | --- |
 | G1 | More risk, more reward: in the same zone, a more dangerous type of game earns more a minute | decided | none yet | Not measured |
 | G2 | The same game earns more in a more dangerous zone, also after what dying costs there | proposed | none yet | Not measured. (`zones.test.ts` checks only that the multipliers go up) |
-| G3 | A bloom supports 4 to 5 players; with more, each earns clearly less | decided | `blooms.test.ts` | Holds (2026-12-22). Measured: 221 coins a minute each with 5 players, 140 with 8 |
+| G3 | A bloom supports 4 to 5 players; with more, each earns clearly less | decided | `blooms.test.ts` | Holds (2026-12-22). Measured: 221 coins a minute each with 5 players, 140 with 8. But since the heist game was removed, the average zone has too few places for 40 players: its one bloom holds 7.0 of them on average (6 games), against 1.9 before |
 | G4 | Deer take three players to surround (alone it takes sneaking up while they have their backs to you, with a bow or a spear) | decided | `herding.test.ts` | Holds (2026-12-22) |
 | G5 | Several players have a chance to win a game: its outcome is not clear from the start | decided | none yet | Not measured |
 | G6 | Each game is what its type says: solo, cooperative or competitive (see Measuring the type of a game in `designerGuide.md`) | decided | none yet | Broken for keep-up when last measured: cooperative only for the second player |
@@ -53,7 +53,7 @@ still to be confirmed or scrapped. Commands run in `game/`; `x.test.ts` means `n
 
 | # | Truth | From | Check | Last result |
 | --- | --- | --- | --- | --- |
-| D1 | Players do not kill each other in the start zone, and often do in the warzone | decided | `zones.test.ts` | Holds (2026-12-22) with bots |
+| D1 | Players do not kill each other in the start zone, and often do in the warzone | decided | `zones.test.ts` | **Nearly** (2026-12-22, bots, 12 games of 3 min at the start): nobody kills on purpose, but without the heist game bots hunt deer more, and shot 4 players by accident, all in one game (none without deer). `zones.test.ts` leaves the deer out |
 | D2 | Bots attack only when the kill pays | decided | `payingKills.test.ts` | Holds (2026-12-22) |
 | D3 | A ghost walks to one or two revival totems before it is back | proposed | `revive.test.ts` | Holds (2026-12-22) with 40 bots |
 | D4 | Death costs more time the more dangerous the zone | decided | none yet | Not measured. The distance to a totem does go up: 28, 40 and 58 m |
@@ -145,7 +145,6 @@ Everything a game pays is **base × zone multiplier** for its type of game (`zon
 | Keep-up catch | 10 × min(streak + 1, 3), to both the passer and the catcher | cooperative safe |
 | Deer killed | 60, to every player within 22 m and every archer whose shot it dodged in the last 2 s | cooperative safe |
 | Mushroom | 50 to whoever gets there first | competitive safe |
-| Heist loot | 10 per piece in your stash at the end (45 pieces a heist) | competitive safe |
 | Kill on a devil's quest | 40 | competitive dangerous |
 | Angel kills or disarms a devil | 60 | competitive dangerous |
 | Revenge kill | 250 | competitive dangerous |

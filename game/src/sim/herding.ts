@@ -62,7 +62,7 @@ export const HERD_WAY_MAX = 16;
 /** An arrow at a deer from this close (meters) hits: one that would pass within POINT_BLANK_AIM of its middle flies right at it. */
 export const POINT_BLANK = 5;
 /** At a deer that did not notice anyone yet, that goes from this close. */
-export const POINT_BLANK_CALM = 7;
+export const POINT_BLANK_CALM = 10;
 export const POINT_BLANK_AIM = 1;
 /** Once running it looks out for players this close; those also share in the pay. */
 export const DEER_AWARE = 22;
@@ -99,7 +99,7 @@ export const DODGE_NOTICE = 0.5;
 /** It cannot react to a shot that hits sooner than this (seconds): one from POINT_BLANK away... */
 export const DODGE_REACT = 0.2;
 /** ...or, when it did not notice anyone yet, from POINT_BLANK_CALM. */
-export const DODGE_REACT_CALM = 0.28;
+export const DODGE_REACT_CALM = 0.4;
 /** It hops aside for one that would pass this close (meters). */
 export const DODGE_MISS = 1.1;
 /** The hop aside: speed and seconds. */

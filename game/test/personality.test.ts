@@ -13,11 +13,8 @@ import {
   MUSHROOM_WISH,
   PREFERENCE,
   REVENGE_WISH,
-  STEALTHY,
   STUN_WISH,
   SURVIVAL_JOIN,
-  THIEF,
-  WATCHMAN,
   botType,
   isTeamPlayer,
   lean,
@@ -85,7 +82,7 @@ describe('personalities', () => {
   });
 
   it('the aggressive fight and take, the peaceful hide', () => {
-    for (const l of [DUEL_WISH, DUEL_ANSWER, GANG_WISH, REVENGE_WISH, ARM_WISH, ARM_WISH_UNARMED, THIEF, STUN_WISH, PREFERENCE.devil]) {
+    for (const l of [DUEL_WISH, DUEL_ANSWER, GANG_WISH, REVENGE_WISH, ARM_WISH, ARM_WISH_UNARMED, STUN_WISH, PREFERENCE.devil]) {
       expect(lean(l, wolf)).toBeGreaterThan(lean(l, hermit));
       expect(lean(l, pack)).toBeGreaterThan(lean(l, socialite));
       expect(lean(l, wolf)).toBeGreaterThan(lean(l, socialite));
@@ -95,11 +92,11 @@ describe('personalities', () => {
   });
 
   it('team players join in, guard and build; soloists go their own way', () => {
-    for (const l of [SURVIVAL_JOIN, GANG_WISH, WATCHMAN, PREFERENCE.ball, PREFERENCE.survival, PREFERENCE.angel]) {
+    for (const l of [SURVIVAL_JOIN, GANG_WISH, PREFERENCE.ball, PREFERENCE.survival, PREFERENCE.angel]) {
       expect(lean(l, pack)).toBeGreaterThan(lean(l, wolf));
       expect(lean(l, socialite)).toBeGreaterThan(lean(l, hermit));
     }
-    for (const l of [STEALTHY, MUSHROOM_WISH, BUILD_RESERVE]) {
+    for (const l of [MUSHROOM_WISH, BUILD_RESERVE]) {
       expect(lean(l, wolf)).toBeGreaterThan(lean(l, pack));
       expect(lean(l, hermit)).toBeGreaterThan(lean(l, socialite));
     }
@@ -115,9 +112,9 @@ describe('personalities', () => {
     for (const b of botProfiles(100)) expect(weaponsLiked(b.personality).map((x) => x.weapon).sort()).toEqual(liked[botType(b.personality)]);
   });
 
-  it('in the same games, lone wolves duel and turn devil more, and socialites play keep-up and survivals more', () => {
+  it('in the same games, lone wolves duel and turn devil more, and socialites prefer keep-up and play survivals more', () => {
     const DT = 1 / 20;
-    const n = { wolf: { duels: 0, devil: 0, ball: 0, survival: 0 }, socialite: { duels: 0, devil: 0, ball: 0, survival: 0 } };
+    const n = { wolf: { duels: 0, devil: 0, ball: 0, hunt: 0, survival: 0 }, socialite: { duels: 0, devil: 0, ball: 0, hunt: 0, survival: 0 } };
     // Many games, since survivals and devil quests are rare: fewer than one of each a game.
     for (let seed = 17; seed <= 32; seed++) {
       const sim = new Sim(new World(seed), seed + 1);
@@ -135,14 +132,17 @@ describe('personalities', () => {
           if (p.quest?.kind === 'devil' && was?.quest !== 'devil') c.devil++;
           if (p.quest?.kind === 'survival' && was?.quest !== 'survival') c.survival++;
           if (mode === 'ball') c.ball += DT;
+          if (mode === 'hunt') c.hunt += DT;
           had.set(p.id, { duel: !!p.duel, quest: p.quest?.kind });
         }
       }
     }
     expect(n.wolf.duels).toBeGreaterThan(n.socialite.duels);
     expect(n.wolf.devil).toBeGreaterThan(n.socialite.devil);
-    expect(n.socialite.ball).toBeGreaterThan(n.wolf.ball); // (how much more varies a lot: a game of keep-up draws whoever is around)
-    // (Joining one is rare, so this swings: 58 to 20 in games 1-64, 17 to 2 in these, but 7 to 10 in the first 16.)
+    // Against flowers, since socialites are away herding deer for a good part of the time.
+    // (How much more varies a lot: a game of keep-up draws whoever is around.)
+    expect(n.socialite.ball / n.socialite.hunt).toBeGreaterThan(n.wolf.ball / n.wolf.hunt);
+    // (Joining one is rare, so this swings a lot: in the first 16 games lone wolves joined as many as socialites, or more.)
     expect(n.socialite.survival).toBeGreaterThan(n.wolf.survival);
   }, 240_000);
 });

@@ -4,7 +4,6 @@
  * the crowd thins out. Someone who was there before the crowd is left in peace.
  */
 import { BLOOM_COMFORT, BotBrain, FULL, botType, killer } from './ai';
-import { HEIST_LEASH } from './heist';
 import { Vec2, dist, within } from './math';
 import { BLOOM_RADIUS, Player, Sim, bloomPos } from './sim';
 import { shotStats } from './weapons';
@@ -51,7 +50,6 @@ export class Manners {
   private placesAt(pos: Vec2): Place[] {
     const { sim } = this;
     const places: Place[] = [];
-    for (const h of sim.heists) if (h.game) places.push({ key: `l${h.game.id}`, center: h.arena.center, radius: h.arena.radius + HEIST_LEASH, full: FULL.heist });
     for (const f of sim.fields) places.push({ key: `b${f.arena.id}`, center: f.arena.center, radius: f.arena.radius + 4, full: FULL.ball });
     for (const r of sim.ranges) if (r.game) places.push({ key: `s${r.game.id}`, center: r.arena.center, radius: r.arena.radius + 4, full: FULL.shoot });
     for (const b of sim.blooms) places.push({ key: `f${b.id}`, center: bloomPos(b, sim.time), radius: BLOOM_RADIUS, full: BLOOM_COMFORT });
