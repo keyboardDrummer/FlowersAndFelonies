@@ -419,11 +419,13 @@ describe('storms', () => {
     ai.add(walker, b.personality);
     sim.glass.push({ id: 99, pos: add(c, v(0, 6)), until: sim.time + GLASS_SECONDS });
     const coins = farmer.coins;
+    let paid: number | null = null; // by the time the glass is gone (afterwards it may well earn something else)
     for (let t = 0; t < 8; t += DT) {
       ai.update(DT);
       sim.step(DT);
+      if (paid === null && !sim.glass.some((g) => g.id === 99)) paid = farmer.coins - coins;
     }
-    expect(farmer.coins).toBe(coins + sim.pay.glass);
+    expect(paid).toBe(sim.pay.glass);
     expect(sim.stormOver(walker.pos)).toBeUndefined();
   });
 });

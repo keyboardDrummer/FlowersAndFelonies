@@ -1,5 +1,5 @@
 /**
- * Checks the cobbler economy of the start zone (see formula.md): three cobblers pay their builders back before
+ * Checks the cobbler economy of the start zone (see balanceGuide.md): three cobblers pay their builders back before
  * lightning burns them down, a fourth does not. Plays games with 3 and with 4 cobblers, JOBS at a time.
  * Usage: npm run tune:cobblers [-- seeds, comma separated]
  */

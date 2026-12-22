@@ -3,6 +3,7 @@ import { AIDirector } from '../src/sim/ai';
 import { COSMETICS, PRICE_BASE, cosmetic, price, sanitizeWardrobe } from '../src/sim/cosmetics';
 import { populate } from '../src/sim/roster';
 import { COINS_PER_FLOWER, Sim, emptyInput } from '../src/sim/sim';
+import { track } from '../src/sim/tracks';
 import { World } from '../src/sim/world';
 import { SHACK_COST, shackEarned } from '../src/sim/shacks';
 import { ZONES } from '../src/sim/zones';
@@ -162,6 +163,62 @@ describe('cosmetics shop', () => {
     }
     expect(bot.owned.length).toBe(1);
     expect(Object.values(bot.outfit)).toContain(bot.owned[0]);
+  });
+
+  /** A living bot with 500 coins, 15 m from a market, and nothing else on the map to do. */
+  function idleBot() {
+    const sim = new Sim(world, 5);
+    const ai = new AIDirector(sim, 9);
+    populate(sim, ai, { humanName: 'H', humanSkills: build, bots: 1 });
+    const bot = sim.players[1];
+    const brain = ai.brainFor(bot.id)! as unknown as { nextShopAt: number; nextBuildAt: number; goal: unknown; goalTimer: number; chooseGoal: () => unknown; clue: unknown; perceive: () => void };
+    bot.coins = 500;
+    bot.boots = 'runner';
+    bot.carried = bot.item = 'longbow';
+    const shop = sim.placeShack('fun', sim.findTotemSpot(), 0);
+    bot.pos = { ...shop.pos, x: shop.pos.x + 15 };
+    brain.nextShopAt = 0;
+    brain.nextBuildAt = Infinity;
+    brain.goal = { kind: 'hunt', clued: false };
+    brain.goalTimer = 60;
+    brain.chooseGoal = () => ({ kind: 'hunt', clued: false });
+    brain.perceive = () => {};
+    const play = (seconds: number) => {
+      for (let t = 0; t < seconds; t += DT) {
+        ai.update(DT);
+        sim.step(DT);
+      }
+    };
+    return { bot, brain, play };
+  }
+
+  it('a living bot with nothing to do goes shopping, once in a while, and keeps coins for boots', () => {
+    const { bot, play } = idleBot();
+    play(60);
+    expect(bot.ghost).toBe(false);
+    expect(bot.owned.length).toBe(1);
+    expect(bot.coins).toBeGreaterThanOrEqual(Math.floor((500 * 2) / 3));
+  });
+
+  it('a living bot that knows of flowers, or has few coins, does not go shopping', () => {
+    const busy = idleBot();
+    busy.brain.clue = { pos: { ...busy.bot.pos }, t: 0 };
+    busy.play(30);
+    expect(busy.bot.owned).toEqual([]);
+    const poor = idleBot();
+    poor.bot.coins = 120; // enough for a cheap hat, but then not for boots
+    poor.play(30);
+    expect(poor.bot.owned).toEqual([]);
+  });
+
+  it('bots buy songs too', () => {
+    const { bot, play } = idleBot();
+    // It has all the clothes, but no song yet. (Everything it owns makes the next dearer.)
+    bot.owned = COSMETICS.map((c) => c.id);
+    bot.coins = 1e6;
+    play(30);
+    expect(bot.owned.length).toBe(COSMETICS.length + 1);
+    expect(track(bot.owned[COSMETICS.length])).toBeDefined();
   });
 
   it('a guest sees the markets, coins and clothes', () => {
