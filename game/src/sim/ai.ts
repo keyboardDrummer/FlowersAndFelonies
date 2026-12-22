@@ -477,7 +477,7 @@ const PICKER_SEEN = 40;
 const SEARCH_COST = 55;
 /** A game with this many players (counting those on their way) is full: a bot not in it already looks for something else. */
 export const FULL = { heist: 8, ball: 6, shoot: 5 };
-/** A bloom grows back enough for about this many players, the bot itself included (see FLOWER_REGROW_SECONDS). */
+/** A bloom grows enough for about this many players, the bot itself included (see FLOWER_GROW_SECONDS). */
 const BLOOM_COMFORT = 5;
 /** In a bloom more crowded than that, a bot looks this often (s) whether there is something better to do. */
 const CROWDED_RETHINK = 10;

@@ -2,7 +2,7 @@
 
 A playable 3D prototype of the first two sport games in the [design doc](../docs/game-design.md#sport-games):
 
-- **Flower hunt**. Flowers grow in blooms that slowly travel over the map. Nothing marks a bloom but its flowers:
+- **Flower hunt**. Flowers grow in blooms that travel over the map. Nothing marks a bloom but its flowers:
   find one, for instance by watching where others pick, and stay with it.
 - **Pigeon shoot**. A flock of pigeons sits in the trees of a large wooded area; a hit or a near miss scatters it, so hunt together and let go at the same moment
   before the timer runs out, without scaring them all off. With a melee weapon (a blade or the shield) you cannot play.
@@ -134,10 +134,10 @@ The start zone is a smaller map, 260 × 260 m instead of 320 × 320 m, with thre
 
 | Rule | In the prototype |
 | --- | --- |
-| Blooms | Flower hunt has no arena, totem or timer. Flowers grow in blooms (six on the usual map): circles of 38 m radius (as wide as a pigeon shoot) that travel at 0.5 m/s from one dry place with bushes to the next, 60 to 140 m away. They repel each other: one that comes within 81 m of another (between their middles) turns away, so they never overlap. They are not on the map and have no ring: only their flowers show where they are |
-| Flowers | A full bloom has 16 flowers, 40% of them hidden in bushes where there are any, however many players are in it. Picked and trampled flowers grow back somewhere else in the bloom, one every 0.45 s; flowers the bloom leaves behind wither and are replaced at once |
+| Blooms | Flower hunt has no arena, totem or timer. Flowers grow in blooms (six on the usual map): circles of 20 m radius that travel at 1.5 m/s from one dry place with bushes to the next, 60 to 140 m away. They repel each other: one that comes within 45 m of another (between their middles) turns away, so they never overlap. They are not on the map and have no ring: only their flowers show where they are |
+| Flowers | Flowers only grow on the ground the front edge of a bloom has just reached: one every 0.45 s, in a bush whenever the edge reaches one (about a third of them), however many players are in it. Picked and trampled flowers do not grow back, and flowers the bloom leaves behind wither. A bloom nobody picks in has about 47 flowers |
 | Watching others pays | Whoever is picking shows where a bloom is. Following them earns you flowers, and costs them little while there are at most four or five of you |
-| Crowded blooms | A bloom grows enough for four to five players. More of them share the same flowers: with bots, each earns about 230 coins a minute with 5 players, 150 with 8 and 130 with 10 (×1) |
+| Crowded blooms | A bloom grows enough for four to five players. More of them share the same flowers: with bots, each earns about 240 coins a minute with 5 players, 150 with 8 and 130 with 10 (×1) |
 | No edge of the world | The map wraps around: walk off the east edge and you come back in from the west, and the same for north and south. Hills, streams and groves continue seamlessly across, and distances, fights, arrows, bot paths and both maps all take the short way around |
 | Bloom finding ritual | B, then the last number: keep still for 3 s (6 Sixth sense), and a compass points to the middle of the nearest bloom for 10 s, following it as it moves. Anyone can do it, any time. Bots do not use it |
 | Flower finding ritual | B, then the number after Find a bloom: keep still for 3 s (5 Sixth sense); for 15 s a compass and a beam lead to the nearest flower, however far, and on to the next when it is gone. Bots do not use it |
