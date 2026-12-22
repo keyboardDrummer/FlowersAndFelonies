@@ -444,6 +444,9 @@ const aimedAt = new WeakMap<Pigeon, { by: number; t: number }>();
 const volleys = new WeakMap<ShootGame, { at: number }>();
 /** A bot takes up to this long (s) to line up its next shot once the slingshot is ready again. */
 const SHOOT_PAUSE = 0.8;
+/** With someone in its line of fire for this long (s), a bot tries another pigeon, and leaves this one alone for a while (s). */
+const BLOCKED_PATIENCE = 1;
+const BLOCKED_SKIP = 8;
 
 /** A bot alone at a keep-up field with no ball gives up after this long. */
 const LONELY_SECONDS = 8;
@@ -611,6 +614,8 @@ export class BotBrain {
   private aimError = { yaw: 0, y: 0 };
   /** When it has lined up its next slingshot shot. */
   private nextShotAt = 0;
+  /** Since when someone has been in its line of fire. */
+  private blockedSince: number | null = null;
   /** Pigeons it gave up on for now (no clear shot), until the given time. */
   private skip = new Map<number, number>();
   /** How long it has been alone at a keep-up field with nobody to pass to. */
@@ -1446,7 +1451,19 @@ export class BotBrain {
     let at = pigeonAt(target, release);
     const speed = shotStats(p.item)?.speed ?? ARROW_SPEED;
     for (let k = 0; k < 2; k++) at = pigeonAt(target, release + dist(p.pos, at.pos) / speed);
-    let fire = !p.action && sim.time >= Math.max(p.readyAt, this.nextShotAt) && !this.someoneInLine(at.pos);
+    const blocked = !p.action && this.someoneInLine(at.pos);
+    if (!blocked) this.blockedSince = null;
+    else if (this.blockedSince === null) this.blockedSince = sim.time;
+    else if (sim.time > this.blockedSince + BLOCKED_PATIENCE) {
+      // They are not moving out of the way: another pigeon, or the same one from elsewhere later.
+      this.blockedSince = null;
+      this.skip.set(target.id, sim.time + BLOCKED_SKIP);
+      this.targetPigeon = null;
+      this.stand = null;
+      this.scout(input, g);
+      return;
+    }
+    let fire = !p.action && sim.time >= Math.max(p.readyAt, this.nextShotAt) && !blocked;
     if (this.teamPlayer && !p.action && sim.time >= p.readyAt) {
       // A volley: the first one ready calls it a moment ahead, and everyone in on it draws so that the stones go together.
       let call = volleys.get(g);
@@ -1455,7 +1472,7 @@ export class BotBrain {
         volleys.set(g, call);
       }
       const drawAt = call.at - SLING_DRAW;
-      fire = sim.time >= drawAt && sim.time <= drawAt + VOLLEY_SLACK && !this.someoneInLine(at.pos);
+      fire = sim.time >= drawAt && sim.time <= drawAt + VOLLEY_SLACK && !blocked;
     }
     if (fire) {
       // A fresh aiming error for each shot (a perched bird is the easier mark), and a moment to line up the one after.
