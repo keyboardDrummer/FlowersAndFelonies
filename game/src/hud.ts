@@ -35,6 +35,7 @@ import {
 } from './sim/sim';
 import { BAG_SIZE, HEIST_LOOT, HIDE_MIN_DIST, HeistSpot } from './sim/heist';
 import { MUSHROOM_SECONDS } from './sim/mushrooms';
+import { alive } from './sim/herding';
 import { Vec2 } from './sim/math';
 import { SENSE_COST, SeekKind, seekCost, senseMax, staminaMax } from './sim/skills';
 import { HEIST_COLORS, WorldView, escapeHtml } from './render/view';
@@ -587,6 +588,12 @@ export class Hud {
       this.status.innerHTML =
         `<b class="mushroom">A mushroom!</b> ${Math.round(dist(me.pos, m.pos))} m away. Whoever gets there first takes it: <kbd>E</kbd> picks it at once${this.paying('competitiveSafe')}. ` +
         `It rots in ${Math.max(0, Math.ceil(MUSHROOM_SECONDS - (sim.time - m.grewAt)))} s.`;
+    } else if (sim.deer.some((d) => alive(d) && sim.canSeeDeer(me, d))) {
+      const herd = sim.deer.filter((d) => alive(d) && sim.canSeeDeer(me, d));
+      const near = Math.round(Math.min(...herd.map((d) => dist(me.pos, d.pos))));
+      this.status.innerHTML = herd.some((d) => d.state === 'cornered')
+        ? `<b class="deer">Cornered!</b> Draw the circle tight, then strike a deer or shoot it from within 5 m (<kbd>F</kbd>/click)${this.paying('cooperativeSafe')}.`
+        : `<b class="deer">Deer!</b> ${near} m away. They outrun anyone who comes close: surround them with at least three players, then close in${this.paying('cooperativeSafe')}.`;
     } else if (sim.growingFlowers().some((f) => sim.canSee(me, f))) {
       this.status.innerHTML =
         `<b>Flowers!</b> Hold <kbd>E</kbd> at one to pick it${this.paying('soloSafe')}. Each one picked grows back elsewhere, but the bloom slowly moves on: stay with it. Sprinting tramples them.`;
@@ -1231,6 +1238,16 @@ export class Hud {
       ctx.lineWidth = 1.2 * k;
       ctx.beginPath();
       ctx.arc(tx(m.pos.x), tz(m.pos.z), 4 * k, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+    for (const d of sim.deer) {
+      if (!alive(d) || !(this.view.debug || sim.canSeeDeer(me, d))) continue;
+      ctx.fillStyle = '#a8672f';
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 0.8 * k;
+      ctx.beginPath();
+      ctx.arc(tx(d.pos.x), tz(d.pos.z), 2.8 * k, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
     }

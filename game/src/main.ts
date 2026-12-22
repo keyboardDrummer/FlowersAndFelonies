@@ -442,6 +442,7 @@ function run(
         : e.type === 'end' ? (close(e.at, 40) || mine ? 'end' : null)
         : e.type === 'pick' ? (byMe ? 'pick' : null)
         : e.type === 'mushroom' ? (byMe ? 'loot' : null)
+        : e.type === 'deer' ? (mine ? 'loot' : null)
         : e.type === 'glass' ? (byMe ? 'loot' : null)
         : e.type === 'loot' ? (byMe ? 'loot' : null)
         : e.type === 'stash' ? (byMe ? 'stash' : null)
