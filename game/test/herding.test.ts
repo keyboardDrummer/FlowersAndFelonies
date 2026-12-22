@@ -37,9 +37,13 @@ const run = (sim: Sim, seconds: number, each?: () => void) => {
     sim.step(DT);
   }
 };
-/** Everyone walks to the deer, and presses E when there. */
-const closeIn = (ps: Player[], d: Deer) => {
-  for (const p of ps) p.input = { ...emptyInput(), move: scale(sub(d.pos, p.pos), 1), interact: true };
+/** Everyone walks to the deer, and uses their weapon from this close. */
+const closeIn = (ps: Player[], d: Deer, from: number) => {
+  for (const p of ps) {
+    const far = dist(p.pos, d.pos);
+    const aim = heading(sub(add(d.pos, scale(d.vel, far / 26)), p.pos));
+    p.input = { ...emptyInput(), move: scale(sub(d.pos, p.pos), 1), face: aim, aim, aimDist: far, use: far <= from };
+  }
 };
 
 describe('herding', () => {
@@ -49,7 +53,7 @@ describe('herding', () => {
     sim.step(DT);
     expect(sim.deer.length).toBe(2 * HERD_SIZE);
     for (const d of sim.deer) expect(dist(d.pos, me.pos)).toBeGreaterThan(40);
-    for (const d of sim.deer.filter((x) => x.herd === 1)) Object.assign(d, { state: 'caught', until: sim.time });
+    for (const d of sim.deer.filter((x) => x.herd === 1)) Object.assign(d, { state: 'dead', until: sim.time });
     run(sim, HERD_DELAY - 1);
     expect(sim.deer.filter((d) => d.herd === 1).length).toBe(0);
     run(sim, 2);
@@ -70,35 +74,54 @@ describe('herding', () => {
     expect(dist(d.pos, me.pos)).toBeGreaterThan(DEER_RUN);
   });
 
-  it('two players never catch it, three may, five nearly always do, and everyone is paid', () => {
+  it('alone or with two nobody gets close enough to kill one, three may, five nearly always do; the slingshot will do', () => {
     // They start around it and just walk in; whoever is nearest and close sprints for it.
-    const caught = (n: number) => {
+    const caught = (n: number, weapon: 'sword' | 'shield' | null = null) => {
       const { sim, d, at } = oneDeer();
       const ps = Array.from({ length: n }, () => player(sim, at));
+      // With a sword or a shield: one has it, the others only hold the circle, or they would cut each other down.
+      const arm = () => ps.forEach((p, i) => {
+        p.ghost = false;
+        p.carried = weapon && (i ? 'shield' : weapon);
+        p.item = p.carried ?? 'slingshot';
+      });
       const tries = 25;
       let hits = 0;
       for (let k = 0; k < tries; k++) {
         Object.assign(d, { pos: { ...at }, state: 'graze', vel: v(0, 0), until: Infinity, ran: 0 });
         if (!sim.deer.includes(d)) sim.deer.push(d);
+        arm();
         ps.forEach((p, i) => {
           p.pos = wrap(add(at, scale(fromHeading((i * 2 * Math.PI) / n + ((k * (i + 1) * 0.618) % 1) * 0.5), 14)));
           p.stamina = 5;
           p.coins = 0;
+          p.action = null;
+          p.readyAt = 0;
+          p.stunnedUntil = 0;
         });
         for (let t = 0; t < 12 && alive(d) && dist(d.pos, at) < 25; t += DT) {
           const near = Math.min(...ps.map((p) => dist(p.pos, d.pos)));
-          closeIn(ps, d);
-          for (const p of ps) p.input.sprint = dist(p.pos, d.pos) === near && near < 6;
+          closeIn(ps, d, weapon ? 2.2 : 4.5);
+          if (weapon) for (const p of ps.slice(1)) p.input.use = false;
+          for (const p of ps) p.input.sprint = weapon ? p === ps[0] && dist(p.pos, d.pos) < 6 : dist(p.pos, d.pos) === near && near < 6;
           sim.step(DT);
         }
         if (!alive(d)) hits++;
-        for (const p of ps) expect(p.coins).toBe(alive(d) ? 0 : COINS_PER_DEER);
+        for (const p of ps) if (!p.ghost) expect(p.coins).toBe(alive(d) ? 0 : COINS_PER_DEER);
       }
       return hits / tries;
     };
-    expect(caught(2)).toBe(0);
-    expect(caught(3)).toBeGreaterThan(0.2);
-    expect(caught(5)).toBeGreaterThan(0.8);
+    const sling = [1, 2, 3, 4, 5].map((n) => caught(n));
+    const sword = [2, 3, 5].map((n) => caught(n, 'sword'));
+    if (env.TUNE) node?.stdout.write('KILLS ' + JSON.stringify({ sling, sword }) + '\n');
+    expect(sling[0]).toBe(0);
+    expect(sling[1]).toBe(0);
+    expect(sling[2]).toBeGreaterThan(0.2);
+    expect(sling[4]).toBeGreaterThan(0.8);
+    expect(sword[0]).toBe(0);
+    expect(sword[2]).toBeGreaterThan(0.2);
+    // A shield kills nothing, and neither do bare hands.
+    expect(caught(5, 'shield')).toBe(0);
   });
 
   it('a cornered deer never stands still for long', () => {
@@ -252,6 +275,8 @@ describe('herding', () => {
     let herdSeconds = 0;
     let herdCoins = 0;
     let lastSeq = 0;
+    let stuns = 0;
+    let mates = 0;
     for (let i = 0; i < minutes * 60 / DT; i++) {
       ai.update(DT);
       sim.step(DT);
@@ -262,6 +287,9 @@ describe('herding', () => {
       for (const e of sim.events) {
         if (e.seq <= lastSeq) continue;
         lastSeq = e.seq;
+        const [a, b] = e.involves.map((x) => ai.brainFor(x)?.team);
+        if (e.type === 'stun' && a && a === b) stuns++;
+        if (e.type === 'kill' && a && a === b) mates++;
         if (e.type !== 'deer') continue;
         caught++;
         helpers += e.involves.length;
@@ -272,6 +300,6 @@ describe('herding', () => {
     for (const b of ai.brains) (by[botType(b.personality)] ??= []).push(b.player.coins);
     const mean = Object.fromEntries(Object.entries(by).map(([r, c]) => [r, Math.round(c.reduce((a, x) => a + x, 0) / c.length / minutes)]));
     for (const k of Object.keys(phases)) phases[k] = Math.round(phases[k]);
-    node?.stdout.write(JSON.stringify({ id, seed, caught, helpers: +(helpers / Math.max(1, caught)).toFixed(1), phases, coinsPerMinuteInTeam: +(herdCoins / (herdSeconds / 60)).toFixed(1), coinsPerMinuteByRole: mean }) + '\n');
+    node?.stdout.write(JSON.stringify({ id, seed, caught, stuns, mates, helpers: +(helpers / Math.max(1, caught)).toFixed(1), phases, coinsPerMinuteInTeam: +(herdCoins / (herdSeconds / 60)).toFixed(1), coinsPerMinuteByRole: mean }) + '\n');
   }, 600000);
 });

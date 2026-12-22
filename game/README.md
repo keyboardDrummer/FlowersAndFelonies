@@ -126,7 +126,7 @@ of each kind that no player has built (in the start zone only a cobbler, so no w
 | Z | Build a shack (1/2/3): then F or click places it, the wheel or Z turns it, X cancels |
 | M | Music on or off |
 | N | Radio: the next song you own (Shift+N: the one before) |
-| K | Debug mode on or off (only in your own private game or a playtest): shows the middle and the edge of each flower bloom, and on the map also where it is headed |
+| K | Debug mode on or off (only in your own private game or a playtest): shows the middle and the edge of each flower bloom (and on the map also where it is headed), and every deer with a beam above it, red when it is cornered |
 | H / P | Manual (abilities, keys, the games and scoring; also on the start screen) / pause (pause only works when playing alone) |
 
 ## How the design doc rules map to the game
@@ -177,12 +177,13 @@ Herds of five deer hop and graze on the land. There is no totem: whoever finds a
 | | |
 | --- | --- |
 | Running | A deer runs from any player within 10 m, 35 m far at 14 m/s: faster than a sprint or a bike. It takes the middle of the widest gap between the players within 22 m |
-| Cornered | When no gap is wider than 150° it darts about, up to 2.5 m at a time at 5 m/s, to where it has the most room. It breaks out once a gap reaches 178°. Two players always leave 180°, so this takes three. E catches a deer within 1.6 m. Players who just walk in from all sides catch it 0% (two), about half (three), 80% (four) or nearly 100% (five) of the time |
-| Arrows | It hops 1.6 m aside for the arrow that would hit it first, then cannot dodge for 0.3 s. A lone archer practically never hits; three shooting together from different sides hit about half the time |
-| Pay | 60 coins (×1) to every player within 22 m of the caught deer, and to archers whose arrows it dodged in the last 2 s |
+| Cornered | When no gap is wider than 150° it darts about, up to 2.5 m at a time at 5 m/s, to where it has the most room. It breaks out once a gap reaches 178°. Two players always leave 180°, so this takes three |
+| Killing | Any blade or bow, and the slingshot, but no shield. It cannot dodge a shot that hits within 0.2 s: from up to about 5 m. Players with slingshots who just walk in from all sides never get it with one or two, and nearly always with three or more. Missed arrows kill whoever is behind the deer |
+| From afar | It hops 1.6 m aside for the arrow or stone that would hit it first, then cannot dodge for 0.3 s. A lone archer practically never hits; three shooting together from different sides hit about 70% of the time |
+| Pay | 60 coins (×1) to every player within 22 m of the killed deer, and to archers whose arrows it dodged in the last 2 s |
 | Bots | Socialites form teams of three to five (`HerdTeam` in `src/sim/ai.ts`) |
 | Playtest | `Herding deer` in the Playtests menu |
-| Measuring | `TUNE=1 TUNE_ZONE=start npx vitest run test/herding.test.ts -t measure` prints what 40 bots catch and earn |
+| Measuring | `TUNE=1 TUNE_ZONE=start npx vitest run test/herding.test.ts -t measure` prints what 40 bots kill and earn |
 
 ## Keep-up
 

@@ -1,17 +1,18 @@
 /**
  * Herding: herds of deer hop and graze on the land. A cooperative safe game without a totem or a clock: whoever finds
- * a herd can play. A deer is faster than anyone and runs from whoever comes close, so nobody catches one alone.
+ * a herd can play. A deer is faster than anyone and runs from whoever comes close, so nobody gets one alone.
  *
  * It runs for the middle of the widest gap between the players around it. From one player that is straight away; two
  * always leave it half the world. Only when no gap is wide enough (see CORNER_GAP) is it cornered: that takes three.
- * Then it darts about inside the circle, and bolts when that opens up. Whoever gets close enough catches it, and everyone around gets the full pay.
+ * Then it darts about inside the circle, and bolts when that opens up. It takes a weapon to kill it: a blade, or a shot
+ * from so close that it cannot react. Everyone around gets the full pay.
  *
- * The other way is arrows. A deer hops aside for the arrow that would hit it first, but cannot turn in mid-hop or right
- * after it lands: one archer hardly ever hits, several shooting together may.
+ * The other way is to shoot from afar. A deer hops aside for the shot that would hit it first, but cannot turn in
+ * mid-hop or right after it lands: one archer hardly ever hits, several shooting together may.
  */
 import { Vec2, angleDiff, dist, dot, fromHeading, heading, sub } from './math';
 
-export type DeerState = 'graze' | 'hop' | 'flee' | 'dodge' | 'cornered' | 'caught';
+export type DeerState = 'graze' | 'hop' | 'flee' | 'dodge' | 'cornered' | 'dead';
 
 export interface Deer {
   id: number;
@@ -21,7 +22,7 @@ export interface Deer {
   vel: Vec2;
   facing: number;
   state: DeerState;
-  /** When what it does now ends (a hop, a dodge, a mouthful of grass); when it was caught. */
+  /** When what it does now ends (a hop, a dodge, a mouthful of grass); when it died. */
   until: number;
   /** How far it ran since it was startled (meters). */
   ran: number;
@@ -31,14 +32,14 @@ export interface Deer {
 export const HERD_COUNT = 1;
 /** Deer in a new herd. */
 export const HERD_SIZE = 5;
-/** When all deer of a herd are caught, a new herd comes this much later, where nobody is. */
+/** When all deer of a herd are dead, a new herd comes this much later, where nobody is. */
 export const HERD_DELAY = 45;
-/** Coins for a caught deer, to each of the players who helped, before the zone's multiplier. */
+/** Coins for a killed deer, to each of the players who helped, before the zone's multiplier. */
 export const COINS_PER_DEER = 60;
 
 /** A deer runs from a player who comes this close (meters). */
 export const DEER_ALARM = 10;
-/** Once running it looks out for players this close; those also share in the catch. */
+/** Once running it looks out for players this close; those also share in the pay. */
 export const DEER_AWARE = 22;
 /** Meters a second: faster than any player on foot, and than a bike. */
 export const DEER_SPEED = 14;
@@ -59,9 +60,9 @@ export const DART_PAUSE = 0.4;
 export const DART_PRESSED = 4;
 /** How well it judges where there is room (meters): the higher, the wilder it darts. */
 export const DART_PANIC = 1;
-/** Within this distance E catches a deer. */
-export const DEER_REACH = 1.6;
-/** How long a caught deer is still shown. */
+/** A blade reaches this much further to a deer than to a player: it is long. */
+export const DEER_LENGTH = 0.3;
+/** How long a dead deer still lies there. */
 export const DEER_GONE_SECONDS = 2;
 /** Grazing: hops of this speed, with a rest in between. */
 export const HOP_SPEED = 3;
@@ -70,6 +71,8 @@ export const HERD_SPREAD = 4;
 
 /** A deer sees an arrow coming this long before it hits (seconds). */
 export const DODGE_NOTICE = 0.5;
+/** It cannot react to a shot that hits sooner than this (seconds): one from up to about 5 m away. */
+export const DODGE_REACT = 0.2;
 /** It hops aside for one that would pass this close (meters). */
 export const DODGE_MISS = 1.1;
 /** The hop aside: speed and seconds. */
@@ -80,13 +83,13 @@ export const DODGE_LAND = 0.3;
 /** How close to its middle an arrow hits, and how high. */
 export const DEER_HIT_RADIUS = 0.6;
 export const DEER_HEIGHT = 1.5;
-/** Archers whose arrow it dodged this recently share in the catch. */
+/** Archers whose arrow it dodged this recently share in the pay. */
 export const VOLLEY_SECONDS = 2;
 
 /** You see a deer from as far as a mushroom: twice as far as a flower. */
 export { mushroomSightRange as deerSightRange } from './mushrooms';
 
-export const alive = (d: Deer) => d.state !== 'caught';
+export const alive = (d: Deer) => d.state !== 'dead';
 
 /**
  * The widest gap between the players around a spot: how wide it is, and the way through its middle (headings).
@@ -127,7 +130,7 @@ export function dodge<T extends Shot>(at: Vec2, shots: T[]): { way: Vec2; shot: 
   let side = 0;
   for (const s of shots) {
     const p = passing(s, at);
-    if (p.t < 0 || p.t > soonest || Math.abs(p.side) > DODGE_MISS) continue;
+    if (p.t < DODGE_REACT || p.t > soonest || Math.abs(p.side) > DODGE_MISS) continue;
     first = s;
     soonest = p.t;
     side = p.side;

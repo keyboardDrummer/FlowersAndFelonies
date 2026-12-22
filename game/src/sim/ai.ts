@@ -151,7 +151,7 @@ const TEAM_RANGE = 130;
 /** Everyone this close to the meeting point: the team is complete and goes looking. Who is not there after TEAM_WAIT is left behind. */
 const TEAM_NEAR = 12;
 const TEAM_WAIT = 45;
-/** A team that finds no herd, or catches nothing, for this long breaks up. */
+/** A team that finds no herd, or kills nothing, for this long breaks up. */
 const TEAM_PATIENCE = 120;
 /** After a team, a bot plays other games for this long (seconds). */
 const TEAM_REST = 60;
@@ -161,8 +161,10 @@ const TEAM_ABREAST = 22;
 const TEAM_RING = DEER_ALARM + 6;
 /** It closes in once no gap in the circle is wider than this (radians): a little less than a deer needs. */
 const TEAM_GAP = 2.4;
+/** A bot shoots at a deer from this close (meters): too close for it to dodge. */
+const HERD_SHOT = 4.5;
 /** Around a cornered deer the team draws the circle in to this far (meters), and pounces once everyone is within TEAM_POUNCE. */
-const TEAM_TIGHT = 2.5;
+const TEAM_TIGHT = 3;
 const TEAM_POUNCE = 5;
 
 /**
@@ -175,13 +177,13 @@ export interface HerdTeam {
   phase: 'gather' | 'search' | 'ring' | 'close';
   /** Where it gathers, or where it is searching. */
   at: Vec2;
-  /** When the gathering, or the hunt since the last catch, started. */
+  /** When the gathering, or the hunt since the last kill, started. */
   since: number;
   /** The herd it is after, and where it was last seen. */
   intel: { herd: number; pos: Vec2; t: number } | null;
   /** Where it searched already, oldest first. */
   searched: Vec2[];
-  /** What each member does now: where it goes, and the deer it is to catch there. */
+  /** What each member does now: where it goes, and the deer it goes for. */
   orders: Map<number, { to: Vec2; sprint: boolean; deer?: number }>;
 }
 
@@ -1995,10 +1997,10 @@ export class BotBrain {
    * Whether a fellow survivor or gang member would be hit by attacking q: within a
    * sword's reach and arc, or close to the arrow's line before q. Bots hold back then.
    */
-  private mateInTheWay(q: Player): boolean {
+  private mateInTheWay(q: Player | Deer): boolean {
     const sim = this.sim;
     const p = this.player;
-    const mates = p.quest?.kind === 'survival' ? sim.survivalGroup(p) : this.gang ? [...this.gang.members].map((id) => sim.player(id)) : [];
+    const mates = p.quest?.kind === 'survival' ? sim.survivalGroup(p) : [...((this.gang ?? this.team)?.members ?? [])].map((id) => sim.player(id));
     if (!mates.length) return false;
     const toQ = heading(sub(q.pos, p.pos));
     const dq = dist(p.pos, q.pos);
@@ -2015,7 +2017,9 @@ export class BotBrain {
       } else {
         const along = (rel.x * Math.sin(toQ) + rel.z * Math.cos(toQ));
         const lateral = Math.abs(rel.x * Math.cos(toQ) - rel.z * Math.sin(toQ));
-        if (along > 0 && along < dq + 1 && lateral < 1.6) return true;
+        // (A shot that misses a deer flies on, into whoever is on the other side of the circle.)
+        const beyond = this.team && p.item !== 'slingshot' ? 5 : 1;
+        if (along > 0 && along < dq + beyond && lateral < (this.team ? 0.9 : 1.6)) return true;
       }
     }
     return false;
@@ -2505,7 +2509,7 @@ export class BotBrain {
     return botType(this.personality) === 'socialite' && !this.only && !p.ghost && !p.ride && !busy(p) && !p.ritual && !p.duelSeek && !this.shooting && !this.gang && !this.hiding && !this.inHeist();
   }
 
-  /** Does its part in the herding team: goes where the team needs it, and catches the deer it is sent to. */
+  /** Does its part in the herding team: goes where the team needs it, and uses its weapon on a deer that is close enough. */
   private herd(input: PlayerInput) {
     const p = this.player;
     const o = this.team?.orders.get(p.id);
@@ -2513,9 +2517,32 @@ export class BotBrain {
     const deer = o.deer !== undefined ? this.sim.deer.find((d) => d.id === o.deer && alive(d)) : undefined;
     const to = deer ? deer.pos : o.to;
     const d = dist(p.pos, to);
-    // Any deer that darts within reach will do.
-    if (this.sim.catchableDeer(p)) input.interact = true;
-    if (d > (deer ? 0.5 : 1)) this.moveTo(input, to, o.sprint && d > (deer ? 1.5 : 5) && p.stamina > 1 && !p.exhausted);
+    if (d > 1) this.moveTo(input, to, o.sprint && d > (deer ? 1.5 : 5) && p.stamina > 1 && !p.exhausted);
+    this.attackDeer(input);
+  }
+
+  /** Strikes or shoots the nearest deer, once it is so close that it cannot get away, with no teammate in the way. */
+  private attackDeer(input: PlayerInput) {
+    const { sim, player: p } = this;
+    const cls = weaponClass(p.item);
+    if (cls !== 'blade' && cls !== 'bow') return;
+    const strike = weaponSpec(p.item)?.strike;
+    const reach = cls === 'bow' ? HERD_SHOT : (strike?.range ?? SWORD_RANGE);
+    let prey: Deer | undefined;
+    for (const d of sim.deer) if (alive(d) && dist(p.pos, d.pos) <= reach && (!prey || dist(p.pos, d.pos) < dist(p.pos, prey.pos))) prey = d;
+    if (!prey || (strike?.minRange && dist(p.pos, prey.pos) < strike.minRange)) return;
+    // Where it will be when the stone gets there.
+    const lead = cls === 'bow' ? add(prey.pos, scale(prey.vel, dist(p.pos, prey.pos) / shotStats(p.item).speed)) : prey.pos;
+    const aim = heading(sub(lead, p.pos)) + this.rng.range(-0.05, 0.05);
+    const blocked = this.mateInTheWay(prey);
+    input.face = aim;
+    input.aimDist = dist(p.pos, lead);
+    // A drawn bow turns away from a teammate who steps into the line.
+    if (p.action) input.aim = blocked && cls === 'bow' ? aim + 0.9 : aim;
+    else if (!blocked && sim.time >= p.readyAt) {
+      input.use = true;
+      input.aim = aim;
+    }
   }
 
   private inHeist(): boolean {
@@ -3076,6 +3103,8 @@ export class AIDirector {
       for (const p of team) t.orders.set(p.id, { to: t.at, sprint: true });
       if (t.phase === 'gather') return;
     }
+    // A kill gives the team new heart.
+    for (const d of sim.deer) if (!alive(d) && d.herd === t.intel?.herd) t.since = Math.max(t.since, d.until);
     // The deer any member sees; a team stays with the herd it is after.
     const seen = sim.deer.filter((d) => alive(d) && team.some((p) => sim.canSeeDeer(p, d)));
     const middle = this.teamMiddle(t);

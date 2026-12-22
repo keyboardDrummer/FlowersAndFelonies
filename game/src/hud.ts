@@ -592,7 +592,7 @@ export class Hud {
       const herd = sim.deer.filter((d) => alive(d) && sim.canSeeDeer(me, d));
       const near = Math.round(Math.min(...herd.map((d) => dist(me.pos, d.pos))));
       this.status.innerHTML = herd.some((d) => d.state === 'cornered')
-        ? `<b class="deer">Cornered!</b> Draw the circle tight, and press <kbd>E</kbd> when a deer is within reach${this.paying('cooperativeSafe')}.`
+        ? `<b class="deer">Cornered!</b> Draw the circle tight, then strike a deer or shoot it from within 5 m (<kbd>F</kbd>/click)${this.paying('cooperativeSafe')}.`
         : `<b class="deer">Deer!</b> ${near} m away. They outrun anyone who comes close: surround them with at least three players, then close in${this.paying('cooperativeSafe')}.`;
     } else if (sim.growingFlowers().some((f) => sim.canSee(me, f))) {
       this.status.innerHTML =
@@ -690,7 +690,6 @@ export class Hud {
     else if (sim.heistClaimable(me))
       prompt = `Press <kbd>E</kbd> to start a <b>heist</b>: ${HEIST_LOOT} loot to grab, hide and steal, and ${this.sim.pay.loot} coins for each piece in your stash at the end${this.paying('competitiveSafe')}`;
     else if (heist && this.heistPrompt(heist)) prompt = this.heistPrompt(heist);
-    else if (sim.catchableDeer(me)) prompt = `Press <kbd>E</kbd> to catch the deer: +${sim.pay.deer} coins for everyone around it`;
     else if (sim.pickableMushroom(me)) prompt = `Press <kbd>E</kbd> to pick the mushroom: +${sim.pay.mushroom} coins`;
     else if (me.pickTarget !== null) prompt = 'Picking…';
     else if (sim.growingFlowers().some((f) => sim.canSee(me, f) && dist(f.pos, me.pos) <= 1.6))
@@ -1243,7 +1242,7 @@ export class Hud {
       ctx.stroke();
     }
     for (const d of sim.deer) {
-      if (!alive(d) || !sim.canSeeDeer(me, d)) continue;
+      if (!alive(d) || !(this.view.debug || sim.canSeeDeer(me, d))) continue;
       ctx.fillStyle = '#a8672f';
       ctx.strokeStyle = '#ffffff';
       ctx.lineWidth = 0.8 * k;

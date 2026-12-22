@@ -92,7 +92,7 @@ import {
   DEER_GONE_SECONDS,
   DEER_HEIGHT,
   DEER_HIT_RADIUS,
-  DEER_REACH,
+  DEER_LENGTH,
   DEER_RUN,
   DEER_SPEED,
   DEER_STARTLE,
@@ -1051,9 +1051,9 @@ export class Sim {
   private readonly mushroomCount: number;
   /** The deer of all herds (see herding.ts). */
   readonly deer: Deer[] = [];
-  /** When each herd that was caught comes back somewhere else, by herd number. */
+  /** When each herd that was killed comes back somewhere else, by herd number. */
   private readonly herdBackAt = new Map<number, number>();
-  /** Whose arrows each deer dodged lately, and when: they share in the catch. */
+  /** Whose arrows each deer dodged lately, and when: they share in the pay. */
   private readonly volleys = new Map<number, Map<number, number>>();
   private nextDeerId = 1;
   private readonly herdRng: Rng;
@@ -1611,14 +1611,6 @@ export class Sim {
     return !p.ghost && dist(p.pos, d.pos) <= deerSightRange(p.skills);
   }
 
-  /** The deer a player can catch right now, if any: the nearest within reach, on foot. */
-  catchableDeer(p: Player): Deer | undefined {
-    if (p.ghost || p.ride) return undefined;
-    let best: Deer | undefined;
-    for (const d of this.deer) if (alive(d) && dist(p.pos, d.pos) <= DEER_REACH && (!best || dist(p.pos, d.pos) < dist(p.pos, best.pos))) best = d;
-    return best;
-  }
-
   /** What a player can perceive: the same rule for humans (rendering) and AI (decisions). */
   canSee(p: Player, f: Flower): boolean {
     if (f.state !== 'growing' || p.ghost) return false;
@@ -1895,9 +1887,7 @@ export class Sim {
     } else if (input.interact && !p.ghost && !p.ride && !stealing) {
       // A mushroom is picked at once: whoever gets there first.
       const mushroom = this.pickableMushroom(p);
-      const deer = this.catchableDeer(p);
-      if (deer) this.catchDeer(p, deer);
-      else if (mushroom) this.pickMushroom(p, mushroom);
+      if (mushroom) this.pickMushroom(p, mushroom);
       else this.pick(p, dt);
     } else {
       p.pickTarget = null;
@@ -2846,6 +2836,12 @@ export class Sim {
       }
       this.kill(q, p, 'sword', (p.item ?? 'sword') as Weapon);
     }
+    for (const x of this.deer) {
+      if (!alive(x)) continue;
+      const d = dist(p.pos, x.pos);
+      if (d - DEER_LENGTH > range || d < (stats?.minRange ?? 0) || Math.abs(angleDiff(heading(sub(x.pos, p.pos)), p.facing)) > arc) continue;
+      this.killDeer(p, x);
+    }
     // A shack within reach takes one hit a strike. (It is too big to be inside a spear's point.)
     for (const s of [...this.shacks]) {
       const d = dist(p.pos, s.pos);
@@ -2897,13 +2893,13 @@ export class Sim {
     }
   }
 
-  /** An arrow that hits a deer catches it. (A slingshot's stone does nothing.) */
+  /** An arrow or a stone that hits a deer kills it. */
   private shotHitsDeer(a: Arrow, ground: number): boolean {
-    if (a.stone || a.y > ground + DEER_HEIGHT) return false;
+    if (a.y > ground + DEER_HEIGHT) return false;
     const d = this.deer.find((x) => alive(x) && dist(x.pos, a.pos) <= DEER_HIT_RADIUS);
     const by = d && this.player(a.owner);
     if (!d || !by) return false;
-    this.catchDeer(by, d);
+    this.killDeer(by, d);
     return true;
   }
 
@@ -3506,7 +3502,7 @@ export class Sim {
 
   // ---- herding ----------------------------------------------------------------
 
-  /** Moves the deer, clears away caught ones, and brings a new herd some time after the last of one is caught. */
+  /** Moves the deer, clears away dead ones, and brings a new herd some time after the last of one died. */
   private stepHerds(dt: number) {
     const { deer, time } = this;
     for (let i = deer.length - 1; i >= 0; i--) {
@@ -3522,7 +3518,7 @@ export class Sim {
     }
     if (!deer.length) return;
     const living = this.players.filter((p) => !p.ghost).map((p) => p.pos);
-    const shots = this.arrows.filter((a) => !a.stone).map((a) => ({ ...a, speed: a.speed ?? ARROW_SPEED }));
+    const shots = this.arrows.map((a) => ({ ...a, speed: a.speed ?? ARROW_SPEED }));
     for (const d of deer) if (alive(d)) this.stepDeer(d, dt, living, shots);
   }
 
@@ -3664,20 +3660,20 @@ export class Sim {
     }
   }
 
-  /** A deer is caught: everyone close by gets the pay, and so do the archers whose arrows it just dodged. */
-  private catchDeer(by: Player, d: Deer) {
+  /** A deer is killed: everyone close by gets the pay, and so do the archers whose arrows it just dodged. */
+  private killDeer(by: Player, d: Deer) {
     const shots = this.volleys.get(d.id);
     const helpers = this.players.filter(
       (p) => !p.ghost && (p === by || dist(p.pos, d.pos) <= DEER_AWARE || this.time - (shots?.get(p.id) ?? -Infinity) <= VOLLEY_SECONDS),
     );
-    d.state = 'caught';
+    d.state = 'dead';
     d.vel = v(0, 0);
     d.until = this.time;
     by.pickTarget = null;
     by.pickProgress = 0;
     for (const p of helpers) this.award(p, this.pay.deer);
     const others = helpers.length - 1;
-    this.log('deer', `${by.name} caught a deer${others ? ` with ${others} other${others === 1 ? '' : 's'}` : ''} (+${this.pay.deer} each)`, 'good', [by.id, ...helpers.filter((p) => p !== by).map((p) => p.id)], d.pos);
+    this.log('deer', `${by.name} killed a deer${others ? ` with ${others} other${others === 1 ? '' : 's'}` : ''} (+${this.pay.deer} each)`, 'good', [by.id, ...helpers.filter((p) => p !== by).map((p) => p.id)], d.pos);
   }
 
   // ---- mushrooms --------------------------------------------------------------

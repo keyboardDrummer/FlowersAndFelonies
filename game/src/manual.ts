@@ -398,17 +398,17 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>AI players race for most mushrooms they see, unless they are on a quest, in a heist or keeping a ball up.</li>
       </ul>
       <h4>${dot('deer')}Herding</h4>
-      <p>Herds of ${HERD_SIZE} deer hop and graze on the land. There is no totem and no clock: find a herd and play. Every deer caught pays
-      ${COINS_PER_DEER} coins (×1) to <b>each</b> player within ${DEER_AWARE} m of it, so bring friends.</p>
+      <p>Herds of ${HERD_SIZE} deer hop and graze on the land. There is no totem and no clock: find a herd and hunt it. Every deer killed pays
+      ${COINS_PER_DEER} coins (×1) to <b>each</b> player within ${DEER_AWARE} m of it, so bring friends. The slingshot everyone has will do, and so will any bow or blade. A shield will not.</p>
       <ul>
         <li>A deer runs from anyone who comes within ${DEER_ALARM} m, at least ${DEER_RUN} m far and faster than any player or bike. The deer around it run along.</li>
+        <li>It hops aside for a single arrow or stone it sees coming, but it cannot react to a shot from within about 5 m.</li>
         <li>It runs for the middle of the <b>widest gap</b> between the players around it. From one player that is straight away, and two
         always leave a way out. With <b>three or more</b> spread evenly around it, it is cornered: it darts about inside the circle, away from whoever is nearest, and slips out if it gets between two of you.</li>
-        <li>So make a wide circle first, a little over ${DEER_ALARM} m off, and then close in from all sides. Keep the circle even while you draw it tight, and press <kbd>E</kbd> when
-        a deer comes within reach, on foot. Three can do it if they work well together; with four or five it is much easier.</li>
-        <li>An arrow catches a deer too, and also pays the archers whose arrows it had just dodged. But it hops aside for a single arrow. It cannot
-        turn in mid-hop, so shoot <b>together</b>: from different sides, or one at the deer and one just to each side of it.</li>
-        <li>When a whole herd is caught, a new one comes ${HERD_DELAY} s later, where nobody is.</li>
+        <li>So make a wide circle first, a little over ${DEER_ALARM} m off, and then close in from all sides. Keep the circle even while you draw it tight, and
+        shoot from close by or strike. Mind who stands behind the deer: arrows and blades kill your friends too, and stones stun them.</li>
+        <li>From afar, shoot <b>together</b>: a deer cannot turn in mid-hop. Shoot from different sides, or one at the deer and one just to each side of it. The archers whose shots it had just dodged are paid too.</li>
+        <li>When a whole herd is dead, a new one comes ${HERD_DELAY} s later, where nobody is.</li>
         <li><b>Socialites</b>, the cooperative AI players, form teams of three to five to herd deer. If you are near their herd, they take you as part of the circle.</li>
       </ul>
       <h4>${dot('shoot')}Pigeon shoot</h4>
@@ -705,7 +705,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <tr><th>Mushrooms</th><th></th></tr>
         <tr><td>Pick a mushroom</td><td class="pts">+${COINS_PER_MUSHROOM}</td></tr>
         <tr><th>Herding</th><th></th></tr>
-        <tr><td>A deer caught, to everyone around it each</td><td class="pts">+${COINS_PER_DEER}</td></tr>
+        <tr><td>A deer killed, to everyone around it each</td><td class="pts">+${COINS_PER_DEER}</td></tr>
         <tr><th>Pigeon shoot</th><th></th></tr>
         <tr><td>Hit a pigeon sitting in a tree</td><td class="pts">+${COINS_PER_PIGEON}</td></tr>
         <tr><td>Hit a pigeon in flight</td><td class="pts">+${COINS_PER_FLYING_PIGEON}</td></tr>
