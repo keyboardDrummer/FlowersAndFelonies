@@ -7,7 +7,7 @@ import { World } from '../src/sim/world';
 import { zoneOf } from '../src/sim/zones';
 
 /**
- * The cobbler economy of the start zone (see formula.md): with three cobblers, building one pays back its cost
+ * The cobbler economy of the start zone (see balanceGuide.md): with three cobblers, building one pays back its cost
  * over the time lightning leaves it standing; with four, it does not.
  */
 const env = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env ?? {};

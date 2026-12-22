@@ -2,7 +2,7 @@
  * Boots: how much stamina you have, and how it comes back. Everyone starts in plain shoes, which have a
  * small stamina bar that refills slowly. Every kind of boots is bought at a cobbler's shack, and wears out after BOOT_LIFE seconds
  * (or when you die): then you are back in plain shoes. So everyone keeps buying boots, which is what
- * cobblers live on (see formula.md). Boots are worn, not carried: they do not take the place of a weapon.
+ * cobblers live on (see balanceGuide.md). Boots are worn, not carried: they do not take the place of a weapon.
  */
 import { WALK_SPEED } from './skills';
 

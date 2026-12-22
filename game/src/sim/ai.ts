@@ -246,7 +246,7 @@ const ROD_PATIENCE = 20;
 const ROD_REST = 60;
 /**
  * One shack of a kind for this many players is enough: three cobblers for a game of 40, as many as pay their builders
- * back (see formula.md). Bots build no lightning rods.
+ * back (see balanceGuide.md). Bots build no lightning rods.
  */
 const PLAYERS_PER_SHACK: Record<ShackKind, number> = { melee: 14, ranged: 14, boots: 13, fun: 40, rod: Infinity };
 /** How many shacks of a kind, built by players, are enough for a game this big. */
