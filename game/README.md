@@ -398,7 +398,7 @@ places: every other player at or headed for a crow hunt makes it count as furthe
 picked flowers are replaced at once.
 
 At a crow hunt, a bot with only its slingshot (never one with a weapon) picks a crow it can see that no other bot aims at, and walks (never sprints, unless it is
-careless) to a spot 8 to 13 m away with no tree trunk in the way. It leads crows in flight, goes to the flock it hears (within 45 m) and waits crouched while it circles in the sky, and holds its shot while someone stands in the line of fire. Team players (for now the guardians) shoot in volleys: the first one ready calls one a second ahead, and all of them let go together. Its aim is a little off on each shot, more so at a
+careless) to a spot 8 to 13 m away with no tree trunk in the way. It waits for the crows to sit in a tree (only once in ten landings does it try one in flight, with a wild aim), lowers its slingshot if the flock goes up mid-draw, goes to the flock it hears (within 45 m) and waits crouched while it circles in the sky, and holds its shot while someone stands in the line of fire. Team players (for now the guardians) shoot in volleys: the first one ready calls one a second ahead, and all of them let go together. Its aim is a little off on each shot, more so at a
 bird in flight, and it takes up to 0.8 s extra to line up the next one, so humans have a fair chance.
 
 ## Code layout

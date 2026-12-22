@@ -43,6 +43,7 @@ import {
   SURVIVAL_CALL_RANGE,
   SURVIVAL_RANGE,
   DroppedWeapon,
+  VOLLEY_WINDOW,
 } from './sim';
 import { NavGrid } from './nav';
 import { SENSE_COST, SeekKind, WALK_SPEED, seekCost, senseMax, sprintSpeed } from './skills';
@@ -308,8 +309,12 @@ const SHOOT_FAR = 13;
 const SHOOT_FLYING_MAX = 18;
 /** How far off a bot may aim, to the side (radians) at a perched crow and at one in flight, and up or down (m). */
 const SHOOT_ERROR_PERCHED = 0.11;
-const SHOOT_ERROR_FLYING = 0.16;
+// A bird in flight is a wild guess for a bot: it nearly always misses.
+const SHOOT_ERROR_FLYING = 0.45;
 const SHOOT_ERROR_HEIGHT = 0.6;
+const SHOOT_ERROR_HEIGHT_FLYING = 2.5;
+/** A bot waits for the crows to sit in the trees; only once in this many landings does it try one still in flight. */
+const FLYING_TRY = 0.1;
 /** A bot hears a flock of crows this far off (they are loud), and goes to it. */
 const HEAR_FLOCK = 45;
 /** A team player calls a volley this far ahead (s), so the others in on it can aim; it lets go within the slack of the call. */
@@ -463,6 +468,10 @@ export class BotBrain {
   targetCrow: number | null = null;
   private stand: { crow: number; at: Vec2; from: Vec2 } | null = null;
   private scoutTree: number | null = null;
+  /** For the crows' latest landing (flock id and when it scattered): whether it tries one still in flight. */
+  private flyingRoll: { landing: string; tries: boolean } | null = null;
+  /** Drawing at a crow that took off: it lowers the slingshot when the draw ends. */
+  private holdingFire = false;
   /** This shot's aiming error (heading and height), drawn when the bot pulls back the slingshot. */
   private aimError = { yaw: 0, y: 0 };
   /** When it has lined up its next slingshot shot. */
@@ -1146,8 +1155,21 @@ export class BotBrain {
     const g = r?.game;
     if (!r || !g) return; // the shoot is over: it chooses again in a moment
     let target = this.targetCrow !== null ? sim.crow(this.targetCrow) : undefined;
+    // Once per landing it decides whether to try a crow while it is still coming down (rarely).
+    const landing = `${g.id}:${g.scatterAt}`;
+    if (this.flyingRoll?.landing !== landing) this.flyingRoll = { landing, tries: this.rng.next() < FLYING_TRY };
     const usable = (pg: Crow | undefined) =>
-      !!pg && (pg.state === 'perched' || (pg.state === 'flying' && !pg.leaving)) && sim.canSeeCrow(p, pg);
+      !!pg && (pg.state === 'perched' || (pg.state === 'flying' && !pg.leaving && this.flyingRoll!.tries)) && sim.canSeeCrow(p, pg);
+    // Drawing at a crow that took off meanwhile (someone else shot first): lower the slingshot, unless the stone
+    // would still go with that first shot.
+    if (!p.action) this.holdingFire = false;
+    else if (sim.inSky(g) && sim.time > g.scatterAt + VOLLEY_WINDOW - 0.05) this.holdingFire = true;
+    if (this.holdingFire) {
+      input.holdFire = true;
+      this.targetCrow = null;
+      this.scout(input, g);
+      return;
+    }
     // Keep the target through a draw; otherwise re-pick a few times a second.
     if (!usable(target) || (this.retarget && !p.action)) {
       this.retarget = false;
@@ -1207,7 +1229,8 @@ export class BotBrain {
     if (fire) {
       // A fresh aiming error for each shot (a perched bird is the easier mark), and a moment to line up the one after.
       const spread = flying ? SHOOT_ERROR_FLYING : SHOOT_ERROR_PERCHED;
-      this.aimError = { yaw: this.rng.range(-spread, spread), y: this.rng.range(-SHOOT_ERROR_HEIGHT, SHOOT_ERROR_HEIGHT) };
+      const up = flying ? SHOOT_ERROR_HEIGHT_FLYING : SHOOT_ERROR_HEIGHT;
+      this.aimError = { yaw: this.rng.range(-spread, spread), y: this.rng.range(-up, up) };
       this.nextShotAt = sim.time + SLING_COOLDOWN + this.rng.range(0, SHOOT_PAUSE);
     }
     const aim = heading(sub(at.pos, p.pos)) + this.aimError.yaw;
@@ -1229,7 +1252,7 @@ export class BotBrain {
     let bestScore = Infinity;
     for (const id of g.crowIds) {
       const pg = sim.crow(id);
-      if (!pg || !(pg.state === 'perched' || (pg.state === 'flying' && !pg.leaving)) || !sim.canSeeCrow(p, pg)) continue;
+      if (!pg || !(pg.state === 'perched' || (pg.state === 'flying' && !pg.leaving && this.flyingRoll?.tries)) || !sim.canSeeCrow(p, pg)) continue;
       if ((this.skip.get(pg.id) ?? 0) > sim.time) continue;
       const d = dist(p.pos, pg.pos);
       let score = Math.abs(d - (SHOOT_NEAR + SHOOT_FAR) / 2);

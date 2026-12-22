@@ -502,6 +502,8 @@ export interface PlayerInput {
   aimDist?: number;
   /** The height (above sea level) the shot should be at when it gets there. Defaults to chest height. */
   aimY?: number;
+  /** Held as a slingshot draw ends: lower it without shooting (the mark is gone). */
+  holdFire?: boolean;
   /** Optional facing override (radians). */
   face?: number;
   /** Held: sneak (slower, and only seen up close). */
@@ -2706,6 +2708,10 @@ export class Sim {
       this.log('swing', `${p.name} swings a sword`, 'info', [p.id], p.pos, undefined, 'sword');
       this.strike(p, step);
     } else if (p.item === 'slingshot') {
+      if (input.holdFire) {
+        p.readyAt = this.time + 0.2;
+        return;
+      }
       p.readyAt = this.time + Math.max(0.2, SLING_COOLDOWN - SLING_DRAW);
       this.shoot(p, input.aimDist, input.aimY, true);
     } else if (weaponClass(p.item) === 'bow') {

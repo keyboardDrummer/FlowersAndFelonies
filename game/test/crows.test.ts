@@ -279,6 +279,43 @@ describe('crow hunt AI', () => {
     expect(hits).toBeGreaterThan(10);
   });
 
+  it('bots wait for the crows to sit in a tree: they hardly shoot at the sky, and rarely hit one in flight', () => {
+    let skyShots = 0;
+    let flyingHits = 0;
+    let hits = 0;
+    for (const seed of [5, 6]) {
+      const sim = new Sim(new World(seed), seed, { blooms: 0, totems: { devil: 0, angel: 0, revive: 2 } });
+      const ai = new AIDirector(sim, seed);
+      const human = populate(sim, ai, { humanName: 'Remy', humanSkills: build, bots: 6 });
+      for (const p of sim.players) {
+        p.pos = sim.world.findLand(new Rng(p.id), sim.ranges[p.id % sim.ranges.length].arena.center, 5, 30);
+      }
+      const log = sim.log.bind(sim);
+      sim.log = (type, text, kind, involves, ...rest) => {
+        if (type === 'sling') {
+          // A stone let go while the flock it is at is up in the sky, and not with the shot that scattered it.
+          // (Only stones at crows: a bot may sling at a player it fights.)
+          const by = sim.player(involves[0]);
+          const hunting = !!by && ai.brainFor(by.id)?.mode === 'shoot';
+          const r = hunting && sim.ranges.find((x) => x.game && dist(by.pos, x.arena.center) < x.arena.radius + 15);
+          if (r && r.game && sim.inSky(r.game) && sim.time > r.game.scatterAt + 0.3) skyShots++;
+        }
+        if (type === 'crow') {
+          hits++;
+          if (text.includes('flying')) flyingHits++;
+        }
+        log(type, text, kind, involves, ...rest);
+      };
+      run(sim, 300, () => {
+        ai.update(DT);
+        human.pos = v(150, 150);
+      });
+    }
+    expect(hits).toBeGreaterThan(10);
+    expect(skyShots).toBeLessThanOrEqual(2);
+    expect(flyingHits).toBeLessThanOrEqual(Math.max(1, hits * 0.1));
+  });
+
   it('team players shoot in volleys: several crows come down in one scatter', () => {
     // Four guardians (team players, for now) at one flock, with nothing else to do.
     const sim = new Sim(world, 3, { blooms: 1, shootSpots: 1, ballFields: 0, heistSpots: 0, mushrooms: 0, totems: { devil: 0, angel: 0, revive: 0 } });
