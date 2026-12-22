@@ -32,7 +32,7 @@ still to be confirmed or scrapped. Commands run in `game/`; `x.test.ts` means `n
 | # | Truth | From | Check | Last result |
 | --- | --- | --- | --- | --- |
 | S1 | In the start zone with 40 players, three cobblers pay their builders back and a fourth does not | decided | `npm run tune:cobblers` | Holds (2026-12-22, 16 games): a third gains 65 coins, a fourth loses 40. It was broken by the second storm, until the builder's share went from 10% to 17% |
-| S2 | The same goes for one market, three smithies and three bowyers: that many pay, one more does not (`PLAYERS_PER_SHACK`) | proposed | `SHACK_ZONE=start npx vitest run test/shackIncome.test.ts --reporter verbose` (or `average`, `warzone`) | **Broken** (2026-12-22, 3 games a zone): smithies and bowyers never pay (0.1 to 0.2 would). About two markets pay in the start and average zones. In the warzone nothing pays: a shack lasts 3 min there |
+| S2 | With 40 players in the start or average zone, one market, two smithies and two bowyers pay their builders back, and a third smithy or bowyer does not (`PLAYERS_PER_SHACK`) | decided (market: proposed) | `SHACK_ZONE=average npx vitest run test/shackIncome.test.ts --reporter verbose` (or `start`; `SEEDS=3,5,7` picks the games) | Holds at the start (2026-12-22, 16 games): 2.6 smithies and 2.7 bowyers would pay. **Borderline in the average zone**: two runs of 16 games gave 2.1 and 1.7 smithies, and 2.3 and 2.4 bowyers. **Not in the warzone**: a shack lasts under 3 min there, so none of them pays |
 | S3 | When a shack is lost, players get the chance to replace it before a bot does | decided | `shacks.test.ts` | Holds (2026-12-22): bots leave its place open for 3 min |
 | S4 | Wrecking a shack pays less than building one costs | proposed | `zones.test.ts` | Holds (2026-12-22): 200 against 400 |
 | S5 | A lightning rod is worth its price for three shacks close together, not for fewer | proposed | `TUNE=1 npx vitest run test/storm.test.ts --reporter verbose` | **Unclear**, about break-even (2026-12-22): a passing storm burns 563 to 622 coins of shacks (two measurements), a rod costs 600. Fewer than three: not measured |
@@ -127,7 +127,7 @@ minute.
 ## Weapons
 
 Every hit kills, unless a raised shield faces it. Prices: sword 10, bow 20, longbow 45, spear 50, shield 50,
-crossbow 60, axe 70. On death a weapon drops with chance `WEAPON_SURVIVAL` = 0.5 (it lies there for 60 s);
+crossbow 60, axe 70. A weapon wears out after `WEAPON_LIFE` = 300 s, but not during a swing or a duel. On death a weapon drops with chance `WEAPON_SURVIVAL` = 0.5 (it lies there for 60 s, and stays as worn as it was);
 otherwise it breaks.
 
 Arrows fly in a curve to the aimed distance d, clamped between 6 m and the bow's reach:
@@ -205,8 +205,8 @@ together.
 ## Shacks and the cobbler economy
 
 - A shack costs C = `SHACK_COST` = 400.
-- Its builder gets f = `SHACK_SHARE` = 17% of what others spend there. Breaking even takes C / f ≈ 2350 coins
-  of sales.
+- Its builder gets f = `SHACK_SHARE` = 17% of what others spend there: breaking even takes C / f ≈ 2350 coins
+  of sales. At a smithy or bowyer it is `WEAPON_SHARE` = 75%, so ≈ 530 coins.
 - It takes 3 blows or arrows to bring one down. In the start zone, one lightning bolt burns it down.
 
 **How long a shack lasts in the start zone (L).** A storm has radius r = 20 m and sweeps at v = 1.6 m/s. A
@@ -245,18 +245,32 @@ Estimate, with b = 0.8 (measured), N = 40, price = 105 and `BOOT_LIFE` = 5 min: 
 Why the share, and not the storms: milder storms would burn fewer shacks, and then a lightning rod, now about
 break-even, would not be worth its price (truth S5). Dearer boots would be felt by everyone who plays. The share only changes what building pays.
 
-**The other shacks.** Coins spent a minute at all of a kind together, how long each lasts, and how many would pay
-(n* = f · R · L / C). Measured 2026-12-22, `shackIncome.test.ts`, 3 games of 30 minutes a zone, so these are rough:
+**The other shacks.** R is the coins spent a minute at all of a kind that players built, L how long one lasts, and
+n* = f · R · L / C how many would pay. Measured 2026-12-22 with `shackIncome.test.ts` (games of 30 minutes; single games
+differ a lot, so use at least 8):
 
-| | Start | Average | Warzone |
-| --- | --- | --- | --- |
-| Cobbler | 691, 15 min: 4.5 | 610, 9 min: 2.3 | 579, 3 min: 0.8 |
-| Market | 547, 7 min: 1.7 | 583, 10 min: 2.4 | 548, 3 min: 0.6 |
-| Smithy | none built by bots | 52, 8 min: 0.2 | 106, 3 min: 0.1 |
-| Bowyer | none built by bots | 36, 11 min: 0.2 | 64, 3 min: 0.1 |
+| 16 games a zone | Start: R, L | n* | Average: R, L | n* | Bots build |
+| --- | --- | --- | --- | --- | --- |
+| Cobbler | 690, 10 min | 3.0 | 611, 11 min | 2.9 | 3 |
+| Market | 504, 12 min | 2.7 | 442, 9 min | 1.6 | 1 |
+| Smithy | 130, 11 min | 2.6 | 127, 9 min | 2.1 | 2 |
+| Bowyer | 115, 12 min | 2.7 | 119, 10 min | 2.3 | 2 |
 
-Weapons are bought once a life and are cheap (10 to 70), while boots wear out every 5 minutes. (For the cobbler at the start, the
-longer S1 check is the better measurement.)
+(For the cobbler at the start, the longer S1 check is the better measurement.) A second run of 16 games in the average zone, after bots
+changed how they use lightning rods, gave: cobbler 2.9, market 2.1, smithy 1.7, bowyer 2.4. So a second smithy there about breaks even;
+if it should clearly pay, make blades slightly dearer.
+
+**How smithies and bowyers came to pay.** With a share of 17% and weapons that did not wear out, n* was 0.2 in the average zone.
+About three quarters of the players there carry a weapon, but one lasted until its owner died: about 7 minutes. Two changes did it:
+
+- Weapons wear out after 5 minutes, which more than doubled what is spent on them.
+- Their builder's share is 75%: the smith keeps most of what their weapons sell for.
+
+Prices did not change. Dearer weapons alone would have to cost some three times more, about 30% of an armed player's income,
+which would take the profit out of the dangerous games. With prices up 30% on top of the two changes, a third smithy paid too (n* 3.0 to 3.2).
+
+In the warzone L is 2 to 3 minutes, since devils are paid to bring shacks down: n* is 0.3 to 0.8 there for every kind (8 games).
+Levers for that: what a devil gets for a shack (200), and the hits it takes (3).
 
 The measurements with one storm and a share of 10%, which set the boot prices: at runner boots for 125 (10 games of 45 minutes each, 134 cobblers burned), each builder earned 26.4
 coins a minute with 3 cobblers and 21.2 with 4, with L = 20.9 min. So profit(3) ≈ +151 and profit(4) ≈ +42:
@@ -270,7 +284,7 @@ lightning burns one. It measures each builder's coins a minute and the shacks' l
 4 do not.
 
 Levers: the boot prices and `BOOT_LIFE` (R), the storm's speed, size and bolt rate (L), and
-`SHACK_SHARE` and `SHACK_COST` (but those two hold for every kind of shack).
+`SHACK_SHARE` (also for markets) and `SHACK_COST` (for every kind of shack).
 
 ## Revival totems and ghosts
 
