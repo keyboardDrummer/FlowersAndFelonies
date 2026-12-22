@@ -83,7 +83,7 @@ export const ROD_GAP = 3.5;
 export const ROD_RADIUS = 0.45;
 export const ROD_HEIGHT = 5;
 /** The builder's share of what others spend at their shack, in coins. It adds up over sales, and is paid in whole coins. */
-export const SHACK_SHARE = 0.1;
+export const SHACK_SHARE = 0.17;
 /** Coins a shack has paid its builder after this many coins of sales. (The bit extra is for rounding errors.) */
 export const shackEarned = (sales: number) => Math.floor(sales * SHACK_SHARE + 1e-6);
 /** Hits a shack takes: at the last one it comes down. */

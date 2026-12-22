@@ -29,7 +29,7 @@ export const PLAYTESTS: Playtest[] = [
   {
     id: 'herding',
     label: 'Herding deer',
-    help: 'A herd of deer close by, and four cooperative AI players who come to surround it. Take a side of the circle, close in with them, and shoot a cornered deer from close by. You have a bow: mind who stands behind the deer.',
+    help: 'A herd of deer close by, and four cooperative AI players who come to surround it. Take a side of the circle, close in with them, and shoot a cornered deer from close by. Or sneak up on one from right behind. You and two of them have a bow: mind who stands behind the deer.',
   },
   {
     id: 'crowded',
@@ -129,8 +129,9 @@ function herdingTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
   const at = sim.findTotemSpot();
   const me = sim.addPlayer({ name: opts.humanName, color: 0xffc83d, skills: opts.humanSkills, isHuman: true, pos: at, tag: opts.humanTag ?? undefined });
   me.item = me.carried = 'bow';
-  for (const b of botProfiles(4)) {
+  for (const [i, b] of botProfiles(4).entries()) {
     const p = sim.addPlayer({ name: b.name, color: b.color, skills: b.skills, pos: w.findLand(rng, at, 4, 10) });
+    if (i < 2) p.item = p.carried = 'bow';
     ai.add(p, { ...b.personality, ...BOT_TYPES.socialite });
   }
   sim.addHerd(1, w.findLand(rng, at, 25, 32));

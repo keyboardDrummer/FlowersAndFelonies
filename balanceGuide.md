@@ -31,11 +31,11 @@ still to be confirmed or scrapped. Commands run in `game/`; `x.test.ts` means `n
 
 | # | Truth | From | Check | Last result |
 | --- | --- | --- | --- | --- |
-| S1 | In the start zone with 40 players, three cobblers pay their builders back and a fourth does not | decided | `npm run tune:cobblers` | **Broken** (2026-12-22): a third loses 153 coins, a fourth 208. A cobbler lasts 10 min; it was 21 |
-| S2 | The same goes for one market, three smithies and three bowyers: that many pay, one more does not (`PLAYERS_PER_SHACK`) | proposed | none yet | Not measured |
+| S1 | In the start zone with 40 players, three cobblers pay their builders back and a fourth does not | decided | `npm run tune:cobblers` | Holds (2026-12-22, 16 games): a third gains 65 coins, a fourth loses 40. It was broken by the second storm, until the builder's share went from 10% to 17% |
+| S2 | The same goes for one market, three smithies and three bowyers: that many pay, one more does not (`PLAYERS_PER_SHACK`) | proposed | `SHACK_ZONE=start npx vitest run test/shackIncome.test.ts --reporter verbose` (or `average`, `warzone`) | **Broken** (2026-12-22, 3 games a zone): smithies and bowyers never pay (0.1 to 0.2 would). About two markets pay in the start and average zones. In the warzone nothing pays: a shack lasts 3 min there |
 | S3 | When a shack is lost, players get the chance to replace it before a bot does | decided | `shacks.test.ts` | Holds (2026-12-22): bots leave its place open for 3 min |
 | S4 | Wrecking a shack pays less than building one costs | proposed | `zones.test.ts` | Holds (2026-12-22): 200 against 400 |
-| S5 | A lightning rod is worth its price for three shacks close together, not for fewer | proposed | `TUNE=1 npx vitest run test/storm.test.ts --reporter verbose` | Holds, just (2026-12-22): a passing storm burns 622 coins of shacks, a rod costs 600. Fewer than three: not measured |
+| S5 | A lightning rod is worth its price for three shacks close together, not for fewer | proposed | `TUNE=1 npx vitest run test/storm.test.ts --reporter verbose` | **Unclear**, about break-even (2026-12-22): a passing storm burns 563 to 622 coins of shacks (two measurements), a rod costs 600. Fewer than three: not measured |
 | S6 | Bought boots are worth their price: most of the living wear them | proposed | `npm run tune:cobblers` | Holds at the start with three cobblers (2026-12-22): 83%. Other zones: not measured by a check |
 
 ## Games and pay
@@ -45,7 +45,7 @@ still to be confirmed or scrapped. Commands run in `game/`; `x.test.ts` means `n
 | G1 | More risk, more reward: in the same zone, a more dangerous type of game earns more a minute | decided | none yet | Not measured |
 | G2 | The same game earns more in a more dangerous zone, also after what dying costs there | proposed | none yet | Not measured. (`zones.test.ts` checks only that the multipliers go up) |
 | G3 | A bloom supports 4 to 5 players; with more, each earns clearly less | decided | `blooms.test.ts` | Holds (2026-12-22). Earlier measurement: 228 coins a minute each with 5 players, 154 with 8 |
-| G4 | Deer take three players to surround | decided | `herding.test.ts` | Holds (2026-12-22) |
+| G4 | Deer take three players to surround (alone it takes sneaking up from right behind, with a bow or a spear) | decided | `herding.test.ts` | Holds (2026-12-22) |
 | G5 | Several players have a chance to win a game: its outcome is not clear from the start | decided | none yet | Not measured |
 | G6 | Each game is what its type says: solo, cooperative or competitive (see Measuring the type of a game in `designerGuide.md`) | decided | none yet | Broken for keep-up when last measured: cooperative only for the second player |
 
@@ -205,7 +205,7 @@ together.
 ## Shacks and the cobbler economy
 
 - A shack costs C = `SHACK_COST` = 400.
-- Its builder gets f = `SHACK_SHARE` = 10% of what others spend there. Breaking even takes C / f = 4000 coins
+- Its builder gets f = `SHACK_SHARE` = 17% of what others spend there. Breaking even takes C / f ≈ 2350 coins
   of sales.
 - It takes 3 blows or arrows to bring one down. In the start zone, one lightning bolt burns it down.
 
@@ -215,7 +215,7 @@ within 4.5 m. So L is about the time m storms take to sweep the whole map:
 
 L ≈ A / (2 r v m) = 260² / (2 · 20 · 1.6 · 2) ≈ 530 s ≈ 9 min, with m = 2
 
-Measured in a full game (`npm run tune:cobblers`, 2026-12-22): **about 10 min**. With one storm, as it was before, it was
+Measured in a full game (`npm run tune:cobblers`, 2026-12-22): **10 to 12 min**. With one storm, as it was before, it was
 21 min (estimate: 18). With nobody around (`storm.test.ts` with `TUNE=1`) it is 12 min at the start, and 40 min in the average zone,
 which has one storm. The warzone has none: there devils bring shacks down. Lightning rods (which guard the buildings around
 them for one storm) are not in these measurements.
@@ -236,12 +236,29 @@ runner boots as soon as they are in plain shoes, can pay and have a cobbler with
 
 Estimate, with b = 0.8 (measured), N = 40, price = 105 and `BOOT_LIFE` = 5 min: R = 0.8 · 40 · 105 / 5 ≈ 670 a minute.
 
-- With one storm (L = 21 min): n* = 0.1 · 670 · 21 / 400 ≈ 3.5, as intended.
-- **Now, with two (L = 10 min): n* = 0.1 · 670 · 10 / 400 ≈ 1.7. Only one cobbler pays, so truth S1 is broken.**
-  Measured (2026-12-22, 10 games in all, 135 burned): 23.8 coins a minute with 3 cobblers and 18.6 with 4, L = 10.4 min, so
-  profit(3) ≈ −153 and profit(4) ≈ −208. To repair it, f · R · L / C has to double again.
+- With one storm (L = 21 min) and a share of 10%: n* = 0.1 · 670 · 21 / 400 ≈ 3.5, as intended.
+- With two storms (L = 10 to 12 min) that became 0.1 · 670 · 10 / 400 ≈ 1.7. Measured: profit(3) ≈ −153, profit(4) ≈ −208.
+- **Now, with two storms and a share of 17%: n* = 0.17 · 670 · 11.5 / 400 ≈ 3.3.** Measured (2026-12-22, 16 games of 45
+  minutes): 40.3 coins a minute with 3 cobblers and 31.2 with 4, L ≈ 11.5 min, so **profit(3) ≈ +65 and profit(4) ≈ −40**.
+  At 20% a fourth would pay too (+24, 16 other games).
 
-The measurements with one storm, which set the boot prices. Measured at runner boots for 125 (10 games of 45 minutes each, 134 cobblers burned): each builder earned 26.4
+Why the share, and not the storms: milder storms would burn fewer shacks, and then a lightning rod, now about
+break-even, would not be worth its price (truth S5). Dearer boots would be felt by everyone who plays. The share only changes what building pays.
+
+**The other shacks.** Coins spent a minute at all of a kind together, how long each lasts, and how many would pay
+(n* = f · R · L / C). Measured 2026-12-22, `shackIncome.test.ts`, 3 games of 30 minutes a zone, so these are rough:
+
+| | Start | Average | Warzone |
+| --- | --- | --- | --- |
+| Cobbler | 691, 15 min: 4.5 | 610, 9 min: 2.3 | 579, 3 min: 0.8 |
+| Market | 547, 7 min: 1.7 | 583, 10 min: 2.4 | 548, 3 min: 0.6 |
+| Smithy | none built by bots | 52, 8 min: 0.2 | 106, 3 min: 0.1 |
+| Bowyer | none built by bots | 36, 11 min: 0.2 | 64, 3 min: 0.1 |
+
+Weapons are bought once a life and are cheap (10 to 70), while boots wear out every 5 minutes. (For the cobbler at the start, the
+longer S1 check is the better measurement.)
+
+The measurements with one storm and a share of 10%, which set the boot prices: at runner boots for 125 (10 games of 45 minutes each, 134 cobblers burned), each builder earned 26.4
 coins a minute with 3 cobblers and 21.2 with 4, with L = 20.9 min. So profit(3) ≈ +151 and profit(4) ≈ +42:
 too much. The prices were lowered by about a sixth for that. At runner boots for 105 (10 games each, 136 burned):
 22.3 coins a minute with 3 cobblers and 17.7 with 4, L = 20.6 min, so **profit(3) ≈ +60 and profit(4) ≈ −35**.
@@ -273,7 +290,7 @@ Levers: the boot prices and `BOOT_LIFE` (R), the storm's speed, size and bolt ra
   under the cloud 70% of the time.
 - It kills within 4.5 m. From the middle you get away by moving 4.5 m in 1.2 s (3.75 m/s, more after a reaction). The ground
   under the cloud is wet, and only sprint boots grip there: others do not make it in time.
-- **When a rod pays.** A rod costs 600. A passing storm burns 1.55 of three unguarded shacks close together, worth 622 coins.
+- **When a rod pays.** A rod costs 600. A passing storm burns 1.4 to 1.55 of three unguarded shacks close together, worth 563 to 622 coins: about break-even.
 - Bots react after 0.15–0.6 s.
 
 ## Bike

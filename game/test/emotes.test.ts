@@ -148,7 +148,7 @@ describe('a human who walks into a full bloom', () => {
 });
 
 /** Socialites near a human who looks at them; the herd is far away. */
-function hunt(bots: number, act: (me: Player, bots: Player[], invitedFor: number) => void, seconds: number) {
+function hunt(bots: number, act: (me: Player, bots: Player[], invitedFor: number) => void, seconds: number, armed: 'bot' | 'me' | 'nobody' = 'bot') {
   const sim = new Sim(new World(5, undefined, zoneOf('start')), 6, { ...quiet, blooms: 0, herds: 1 });
   const ai = new AIDirector(sim, 7);
   const rng = new Rng(8);
@@ -156,9 +156,11 @@ function hunt(bots: number, act: (me: Player, bots: Player[], invitedFor: number
   const me = sim.addPlayer({ name: 'Me', color: 0, skills, isHuman: true, pos: { ...at } });
   const team = Array.from({ length: bots }, (_, i) => {
     const p = sim.addPlayer({ name: `B${i}`, color: 0, skills, pos: sim.world.findLand(rng, wrap(add(at, scale(fromHeading(0), 12))), 0, 3) });
+    if (armed === 'bot' && !i) p.item = p.carried = 'bow';
     ai.add(p, BOT_TYPES.socialite);
     return p;
   });
+  if (armed === 'me') me.item = me.carried = 'bow';
   const w = watch(sim, me);
   let invitedAt = Infinity;
   let teamed = 0;
@@ -189,6 +191,15 @@ describe('socialites who want to hunt deer', () => {
     expect(r.seen.welcome).toBe(1);
     expect(r.searched).toBe(true);
     expect(r.seen.angry + r.seen.stones).toBe(0);
+  });
+
+  it('need a bow or a blade among them: a human who has one will do, one without is not asked', () => {
+    for (const n of [2, 3]) {
+      const r = hunt(n, follow, 40, 'me');
+      expect(r.seen, `${n} bots`).toMatchObject({ welcome: 1 });
+      expect(r.searched, `${n} bots`).toBe(true);
+      expect(hunt(n, follow, 20, 'nobody').seen.deer, `${n} bots`).toBe(0);
+    }
   });
 
   it('do not wait long for someone who stays where they are, and do not nag', () => {

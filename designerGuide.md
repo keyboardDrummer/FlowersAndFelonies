@@ -44,7 +44,7 @@ Together with how players relate to each other, this gives five types of games:
 | Type | What it is | Examples |
 | --- | --- | --- |
 | Solo safe | You play for yourself, against the clock. Others can play alongside, but you do not need them | Flower hunt, pigeon shoot |
-| Cooperative safe | Everyone in the game gains by playing well together | Keep-up. Herding: deer outrun anyone alone, but three players around them can get close enough to kill them, and everyone who helped is paid |
+| Cooperative safe | Everyone in the game gains by playing well together | Keep-up. Herding: deer outrun anyone they notice, but three players around them can get close enough to kill them (alone it takes sneaking up from right behind), and everyone who helped is paid |
 | Competitive safe | Players compete, and losing only costs you the win | Heist: hide loot and rob each other's stashes. The loot belongs to the game until it ends, so you never lose anything you had before. Mushrooms: they come up where nobody is, and whoever gets there first takes them |
 | Competitive risky | Players take things from each other | Pickpocketing |
 | Competitive dangerous | Players kill each other to win | Devil, angel and survival quests, duel |
@@ -160,7 +160,7 @@ Good:
 - A solo safe game in the warzone stands on an open hill, visible from far away. The player needs to choose a quiet moment, hide well, or bring friends to keep watch.
 
 Open questions:
-- Players can build shacks, which brings weapons to the start zone. Is the distance to loot enough to keep that zone calm?
+- The start zone sells weapons, since hunting deer takes a bow or a blade. Is the distance to loot enough to keep that zone calm?
 - Should the multiplier follow distance from the start, or the number of recent deaths and robberies nearby? The second corrects itself when a zone is calmer or wilder than intended, but friends could raise it by killing each other on purpose.
 
 # Lifecycle

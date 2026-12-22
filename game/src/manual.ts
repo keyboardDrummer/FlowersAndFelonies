@@ -102,7 +102,7 @@ import { BAG_SIZE, HANDLING_TIME, HEIST_DURATION, HEIST_LOOT, HIDE_MIN_DIST, COI
 import { releaseNotesHtml } from './version';
 import { GameType, ZONES } from './sim/zones';
 import { EMOTES } from './sim/emotes';
-import { COINS_PER_DEER, DEER_ALARM, DEER_AWARE, DEER_RUN, HERD_DELAY, HERD_SIZE, deerSightRange } from './sim/herding';
+import { COINS_PER_DEER, DEER_ALARM, DEER_AWARE, DEER_BLIND, DEER_RUN, DEER_TOUCH, HERD_DELAY, HERD_SIZE, POINT_BLANK, deerSightRange } from './sim/herding';
 import { COINS_PER_MUSHROOM, MUSHROOM_DELAY, MUSHROOM_SECONDS, mushroomSightRange } from './sim/mushrooms';
 import { BLIND_SPOT_ANGLE } from './sim/constants';
 import { COINS_PER_GLASS, DRY_GRIP, GLASS_SECONDS, STRIKE_RADIUS, STRIKE_WARNING, WET_GRIP } from './sim/storm';
@@ -207,7 +207,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
     id: 'basics',
     title: 'Basics',
     html: () => `
-      <p>World of Players is one big landscape full of small games that everyone plays at the same time. You walk from
+      <p>Flowers &amp; Felonies is one big landscape full of small games that everyone plays at the same time. You walk from
       game to game: <b>flower hunts</b>, <b>pigeon shoots</b>, <b>heists</b> and <b>keep-up fields</b>, chase <b>mushrooms</b>, herd <b>deer</b>, plus <b>totems</b> that hand out
       quests to fight or to stop fights. AI players play by the same rules as you and fill the free places.
       They only attack when a kill pays them coins: on a devil's or angel's quest, in a duel or a revenge, or for a survivor's bounty. One exception: an armed lone wolf kills you when you crowd it (see <i>Flower hunt</i>).</p>
@@ -267,8 +267,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
       <p>Anyone can attack anyone, in every zone. What differs is whether it is worth it, and how well you can see it coming.</p>
       <ul>
         <li><b>Coming back</b>: a revival totem is about ${ZONES.map((z) => `${z.reviveDistance} m (${z.name})`).join(', ')} away.</li>
-        <li><b>Shacks</b>: as long as no player has a shack of some kind, a neutral one stands somewhere. It goes once a player builds one.
-        (In the start zone that is only a cobbler and a market: weapons there come from shacks that players build.)</li>
+        <li><b>Shacks</b>: as long as no player has a shack of some kind, a neutral one stands somewhere. It goes once a player builds one.</li>
         <li><b>Storms</b>: gray clouds drift over the land, slower than you walk: two in the start zone, one in the average zone, none in the warzone. Every few seconds a glowing
         circle marks where a cloud's next bolt lands, often on someone or a shack under it: aimed at someone, it lands where they would be if they kept going.
         ${r1(STRIKE_WARNING)} s later the bolt kills whoever is still within ${r1(STRIKE_RADIUS)} m of the mark (not ghosts), and burns down a shack in one go.
@@ -412,18 +411,20 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
       </ul>
       <h4>${dot('deer')}Herding</h4>
       <p>Herds of ${HERD_SIZE} deer hop and graze on the land. There is no totem and no clock: find a herd and hunt it. Every deer killed pays
-      ${COINS_PER_DEER} coins (×1) to <b>each</b> player within ${DEER_AWARE} m of it, so bring friends. The slingshot everyone has will do, and so will any bow or blade. A shield will not.</p>
+      ${COINS_PER_DEER} coins (×1) to <b>each</b> player within ${DEER_AWARE} m of it, so bring friends. It takes a <b>bow or a blade</b> to kill one: a shield will not do, and a stone from your slingshot only makes the herd run, away from you.</p>
       <ul>
-        <li>A deer runs from anyone who comes within ${DEER_ALARM} m, at least ${DEER_RUN} m far and faster than any player or bike. The deer around it run along.</li>
-        <li>It hops aside for a single arrow or stone it sees coming, but it cannot react to a shot from within about 5 m.</li>
+        <li>A deer runs from anyone it notices within ${DEER_ALARM} m, at least ${DEER_RUN} m far and faster than any player or bike. The deer around it run along.</li>
+        <li>It hops aside for a single arrow it sees coming, but an arrow from within ${POINT_BLANK} m <b>always hits</b>, unless something stands in between.</li>
+        <li><b>Alone, sneak up on it.</b> A deer hears anyone who does not sneak. It also sees nearly all around: only in a wedge of ${Math.round((DEER_BLIND * 360) / Math.PI)}° right behind it can you
+        creep closer, up to ${DEER_TOUCH} m. One deer that notices you warns the others. A herd faces about the same way and turns now and then: wait behind them, out of earshot, for your chance. That is close enough for a bow, or for the long thrust of a <b>spear</b>. A sword or an axe needs a cornered deer.</li>
         <li>It runs for the middle of the <b>widest gap</b> between the players around it. From one player that is straight away, and two
         always leave a way out. With <b>three or more</b> spread evenly around it, it is cornered: it darts about inside the circle, away from whoever is nearest, and slips out if it gets between two of you.</li>
         <li>So make a wide circle first, a little over ${DEER_ALARM} m off, and then close in from all sides. Keep the circle even while you draw it tight, and
-        shoot from close by or strike. Mind who stands behind the deer: arrows and blades kill your friends too, and stones stun them.</li>
+        shoot from close by or strike. Mind who stands behind the deer: arrows and blades kill your friends too.</li>
         <li>From afar, shoot <b>together</b>: a deer cannot turn in mid-hop. Shoot from different sides, or one at the deer and one just to each side of it. The archers whose shots it had just dodged are paid too.</li>
         <li>When a whole herd is dead, a new one comes ${HERD_DELAY} s later, where nobody is.</li>
-        <li><b>Socialites</b>, the cooperative AI players, form teams of three to five to herd deer. If you are near their herd, they take you as part of the circle.
-        One that shows you ${EMOTES.deer} asks you along: walk up to them within 20 s to join, and you get a ${EMOTES.welcome}. Just two of them will set off with you as the third.</li>
+        <li><b>Socialites</b>, the cooperative AI players, form teams of three to five to herd deer, with at least one bow or blade among them. If you are near their herd, they take you as part of the circle.
+        One that shows you ${EMOTES.deer} asks you along: walk up to them within 20 s to join, and you get a ${EMOTES.welcome}. Just two of them will set off with you as the third, if one of you has a bow or a blade.</li>
       </ul>
       <h4>${dot('shoot')}Pigeon shoot</h4>
       <ol>

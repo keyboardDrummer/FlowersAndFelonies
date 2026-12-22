@@ -105,7 +105,8 @@ The three zones of the [designer guide](../designerGuide.md#zones) are separate 
 
 The zone is part of the world (`World.zone`), and the host tells its guests which one it is, so everyone generates the same
 landscape. Attacks, stealing and duels work the same in every zone. A neutral shack stands somewhere
-of each kind that no player has built (in the start zone only a cobbler, so no weapons). The start zone is a smaller map, 260 × 260 m instead of 320 × 320 m, with three blooms, three pigeon shoots, three keep-up fields and two heists; it goes once a player builds one, and comes back when the last of those is brought down.
+of each kind that no player or bot has built; it goes once one is built, and comes back when the last of those is brought down.
+The start zone is a smaller map, 260 × 260 m instead of 320 × 320 m, with three blooms, three pigeon shoots, three keep-up fields and two heists.
 
 ### Controls
 
@@ -179,12 +180,13 @@ Herds of five deer hop and graze on the land. There is no totem: whoever finds a
 
 | | |
 | --- | --- |
-| Running | A deer runs from any player within 10 m, 35 m far at 14 m/s: faster than a sprint or a bike. It takes the middle of the widest gap between the players within 22 m |
+| Noticing | Within 10 m a deer hears anyone who does not sneak, and sees who does, except in the 60° right behind it, until 4 m: too far for a sword (3.3 m with its lunge) or an axe (3.5 m), but not for a spear (4.8 m). It warns the herd within 12 m. A herd faces about the same way and turns every 15-30 s. Alone, a careful simulated player who sneaks up from right behind gets a deer 40% of the time with a bow, 35% with a spear and never with a sword; from anywhere else, or walking, never |
+| Running | A deer runs from any player it notices within 10 m, 35 m far at 14 m/s: faster than a sprint or a bike. It takes the middle of the widest gap between the players within 22 m |
 | Cornered | When no gap is wider than 150° it darts about, up to 2.5 m at a time at 5 m/s, to where it has the most room. It breaks out once a gap reaches 178°. Two players always leave 180°, so this takes three |
-| Killing | Any blade or bow, and the slingshot, but no shield. It cannot dodge a shot that hits within 0.2 s: from up to about 5 m. Players with slingshots who just walk in from all sides never get it with one or two, and nearly always with three or more. Missed arrows kill whoever is behind the deer |
-| From afar | It hops 1.6 m aside for the arrow or stone that would hit it first, then cannot dodge for 0.3 s. A lone archer practically never hits; three shooting together from different sides hit about 70% of the time |
+| Killing | Any blade or bow, but no shield. A slingshot's stone makes the herd run away from the slinger; deer do not dodge stones. An arrow from within 5 m flies right at it (when aimed within 1 m of its middle) and it cannot dodge it. Players with bows who just walk in from all sides never get it with one or two, 56% of the time with three, 84% with four, 92% with five. Missed arrows kill whoever is behind the deer |
+| From afar | It hops 1.6 m aside for the arrow that would hit it first, then cannot dodge for 0.3 s. A lone archer practically never hits; three shooting together from different sides hit about 70% of the time |
 | Pay | 60 coins (×1) to every player within 22 m of the killed deer, and to archers whose arrows it dodged in the last 2 s |
-| Bots | Socialites form teams of three to five (`HerdTeam` in `src/sim/ai.ts`), and invite humans (see Emojis) |
+| Bots | Socialites form teams of three to five (`HerdTeam` in `src/sim/ai.ts`), with at least one who has a bow or a blade. With fewer than two such socialites a herd, one with the coins buys a bow (`armHunter`). They invite humans, whose bow or blade counts too (see Emojis) |
 | Playtest | `Herding deer` in the Playtests menu |
 | Measuring | `TUNE=1 TUNE_ZONE=start npx vitest run test/herding.test.ts -t measure` prints what 40 bots kill and earn |
 
@@ -326,7 +328,7 @@ The orbs circling a revival totem show its charges.
 | --- | --- |
 | Players build the shacks (`src/sim/shacks.ts`) | None stand on the map at the start. Z opens the building menu; a see-through shack then shows where it will stand (2.8 m in front of you), the wheel or Z turns it, F or a click builds it. It costs 400 coins, and needs fairly level, clear, dry ground, 8 m from other shacks and 4 m from totems and posts |
 | Three buildings | Smithy (orange gable roof, chimney): sword, spear, great axe, shield. Bowyer (open stand, pointed green roof): bow, longbow, crossbow. Cobbler (round hut, teal roof): boots and bikes |
-| The builder's share | 10% of what others spend there, in coins; it adds up over sales and is paid in whole coins. Nothing for what you buy at your own |
+| The builder's share | 17% (`SHACK_SHARE`) of what others spend there, in coins; it adds up over sales and is paid in whole coins. Nothing for what you buy at your own |
 | Three hits | Any blade or arrow from anyone but the builder takes one of its 3 hits; it looks worse after each (`src/render/shacks.ts`) and does not mend. A devil who brings one down gets +200: less than it costs, so building one for a friend to wreck never pays |
 | Only for the living | Ghosts do not see shacks and float through them. They are on the minimap and the Tab map as little houses (a white rim: yours) |
 | One thing at a time | What you buy takes the place of what you carry, and is yours until you die: coming back to life, you have only the slingshot. A duel's lent sword stays in hand until the duel ends, then you hold what you bought |
@@ -420,7 +422,8 @@ mean, and only when that player can see it (within 30 m, in view). Bots do not a
 
 - 👋🦌 A socialite in a herding team invites a human within 20 m who has their hands free, at most once a minute per human.
   Whoever then walks up to them within 20 s gets a 👍 and counts as part of the team until they are 35 m away. Two socialites
-  who are one short of a team ask a human to be the third, and give up after 20 s.
+  who are one short of a team ask a human to be the third, and give up after 20 s. Someone in the team needs a bow or a blade; if none of the bots has one, they
+  only ask a human who does.
 - 👋🏐 A socialite alone at a keep-up post, with nobody to play with, invites a human within 30 m and waits 20 s for them (and says 👍
   when they walk onto the field). With a human near an empty field to ask, it finds that field worth going to. A human gets one
   invitation a minute at most, whichever game it is for.

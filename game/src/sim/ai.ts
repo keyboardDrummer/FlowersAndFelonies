@@ -32,6 +32,7 @@ import {
   SPOT_SECONDS,
   SWORD_ARC,
   SWORD_FINISHER_RANGE,
+  SWORD_LUNGE,
   SWORD_RANGE,
   Sim,
   TOTEM_RANGE,
@@ -51,7 +52,7 @@ import { Manners } from './manners';
 import { SENSE_COST, SeekKind, WALK_SPEED, seekCost, senseMax, sprintSpeed } from './skills';
 import { COSMETICS } from './cosmetics';
 import { TRACKS, ownsTrack, radioStations } from './tracks';
-import { GRAB_RANGE, WEAPONS, Weapon, shotStats, weaponClass, weaponSpec } from './weapons';
+import { GRAB_RANGE, WEAPONS, Weapon, killsDeer, shotStats, weaponClass, weaponSpec } from './weapons';
 import { bootSpec } from './boots';
 import { BUILD_CLEAR, ROD_REACH, SHACK_COST, SHACK_GAP, SHACK_RANGE, Shack, ShackKind, shackFor, shackRadius } from './shacks';
 import type { RitualKind } from './sim';
@@ -150,6 +151,8 @@ export interface Gang {
 /** A herding team: no fewer than it takes to surround a deer, and no more than this. */
 export const TEAM_MIN = 3;
 const TEAM_MAX = 5;
+/** Socialites with a weapon that kills deer, for every herd (see armHunter). */
+const HUNTERS = 2;
 /** Socialites this close to each other can form a team. */
 const TEAM_RANGE = 130;
 /** Everyone this close to the meeting point: the team is complete and goes looking. Who is not there after TEAM_WAIT is left behind. */
@@ -523,7 +526,7 @@ function questOf(p: Player): QuestKind | 'duel' | undefined {
 }
 
 /** Whether something in hand can kill: a blade or a bow, not the slingshot or a shield. */
-export const killer = (item: string | null): boolean => item !== 'slingshot' && ['blade', 'bow'].includes(weaponClass(item) ?? '');
+export const killer = killsDeer;
 
 /** Whether a bot has a quest or a duel on its hands. */
 function busy(p: Player): boolean {
@@ -617,6 +620,8 @@ export class BotBrain {
   /** The team it herds deer with (set by the director), and until when it does not join another. */
   team: HerdTeam | null = null;
   teamRestUntil = 0;
+  /** It is off to buy a bow, to hunt deer with. */
+  buysForHunt = false;
   /** A survival group's leader: where it lies low until the next time it lights up, and for which reveal. */
   private hideout: { spot: Vec2; inBush: boolean; reveal: number } | null = null;
   /** One roll per survival, for a leader: lie low between reveals (or gather flowers). */
@@ -1943,9 +1948,11 @@ export class BotBrain {
     const unarmed = p.carried === null;
     if (!unarmed) this.armedLife = p.stats.deaths;
     // Lost its weapon to a shield (it had one this life), or on a quest, with only the slingshot: it re-arms.
-    const disarmed = (unarmed && (!!p.quest || this.armedLife === p.stats.deaths)) || (p.carried === 'shield' && killing);
+    // Sent to buy a bow to hunt deer with (see AIDirector.armHunter).
+    const hunt = this.buysForHunt && unarmed;
+    const disarmed = hunt || (unarmed && (!!p.quest || this.armedLife === p.stats.deaths)) || (p.carried === 'shield' && killing);
     // A weapon lying close by is free: better than any shack (unless it is off to a pigeon shoot, which takes the slingshot).
-    if ((disarmed || (unarmed && this.goal?.kind !== 'shoot')) && (this.dropTarget = this.nearbyDrop(killing))) return true;
+    if ((disarmed || (unarmed && this.goal?.kind !== 'shoot')) && (this.dropTarget = this.nearbyDrop(killing || hunt))) return true;
     const t = this.armTarget;
     if (t) {
       if (p.carried === t.item || sim.time > t.until || !sim.shacks.includes(t.shack) || p.coins < weaponSpec(t.item)!.price) {
@@ -1965,7 +1972,7 @@ export class BotBrain {
     const keen = disarmed || unarmed;
     // Armed, it detours only a little for a better weapon. Unarmed with nothing to kill for, it goes a bit
     // further, and otherwise keeps playing until a shack is nearer. With a quest to kill for, it goes however far.
-    const reach = !keen ? ARM_DETOUR : killing ? Infinity : ARM_DETOUR * 2;
+    const reach = !keen ? ARM_DETOUR : killing || hunt ? Infinity : ARM_DETOUR * 2;
     // The nearest shack of each kind within reach: what those sell is what it can choose from.
     const near = new Map<ShackKind, Shack>();
     for (const s of sim.shacks) {
@@ -1974,7 +1981,7 @@ export class BotBrain {
       if (d <= reach && (!cur || d < dist(p.pos, cur.pos))) near.set(s.kind, s);
     }
     if (!near.has('melee') && !near.has('ranged')) return false;
-    const useful = (w: Weapon) => w !== p.carried && !(killing && w === 'shield') && near.has(shackFor(w));
+    const useful = (w: Weapon) => w !== p.carried && !(killing && w === 'shield') && !(hunt && weaponClass(w) !== 'bow') && near.has(shackFor(w));
     const likes = weaponsLiked(this.personality).filter(({ weapon: w }) => useful(w) && weaponSpec(w)!.price * (keen ? 1 : ARM_RESERVE) <= p.coins);
     // With only the slingshot and none it likes within reach: the cheapest it can pay for.
     const cheapest = keen ? WEAPONS.filter((w) => useful(w.id) && w.price <= p.coins).sort((a, b) => a.price - b.price)[0]?.id : undefined;
@@ -2052,7 +2059,8 @@ export class BotBrain {
     if (drop) {
       const gap = dist(p.pos, drop.pos);
       if (gap > GRAB_RANGE - 0.8) this.moveTo(input, drop.pos, gap > 10 && p.stamina > 1);
-      else if (this.sim.grabbable(p)) input.interact = true;
+      // A fresh press: E still held from picking up something else picks up nothing.
+      else if (this.sim.grabbable(p)) input.interact = !p.input.interact;
       // E does something else here (a totem, a flower): leave it.
       else if (!p.action && !p.ritual) this.skipDrops.add(drop.id);
       return;
@@ -2422,7 +2430,7 @@ export class BotBrain {
     const sim = this.sim;
     const p = this.player;
     // In anger it means only the one who angered it: everyone else is spared.
-    const mates = this.rage ? sim.players : p.quest?.kind === 'survival' ? sim.survivalGroup(p) : [...((this.gang ?? this.team)?.members ?? []), ...(this.team?.guests ?? [])].map((id) => sim.player(id));
+    const mates = this.rage ? sim.players : p.quest?.kind === 'survival' ? sim.survivalGroup(p) : this.gang ? [...this.gang.members].map((id) => sim.player(id)) : this.team ? sim.players.filter((m) => within(m.pos, p.pos, 25)) : []; // (hunting deer is no reason to hit anyone)
     if (!mates.length) return false;
     const toQ = heading(sub(q.pos, p.pos));
     const dq = dist(p.pos, q.pos);
@@ -2435,13 +2443,14 @@ export class BotBrain {
       if (cls === 'blade') {
         const strike = weaponSpec(p.item)?.strike;
         const reach = strike?.range ?? SWORD_FINISHER_RANGE;
-        if (d <= reach + 0.5 && Math.abs(angleDiff(heading(rel), toQ)) <= (strike?.arc ?? SWORD_ARC) + 0.2) return true;
+        const lunge = this.team ? (strike?.lunge ?? SWORD_LUNGE) + 0.5 : 0; // (and they may walk on during the swing)
+        if (d <= reach + 0.5 + lunge && Math.abs(angleDiff(heading(rel), toQ)) <= (strike?.arc ?? SWORD_ARC) + 0.2) return true;
       } else {
         const along = (rel.x * Math.sin(toQ) + rel.z * Math.cos(toQ));
         const lateral = Math.abs(rel.x * Math.cos(toQ) - rel.z * Math.sin(toQ));
         // (A shot that misses a deer flies on, into whoever is on the other side of the circle.)
-        const beyond = this.team && p.item !== 'slingshot' ? 5 : 1;
-        if (along > 0 && along < dq + beyond && lateral < (this.team ? 0.9 : 1.6)) return true;
+        const beyond = this.team && p.item !== 'slingshot' ? 12 : 1;
+        if (along > 0 && along < dq + beyond && lateral < (this.team ? 1.2 : 1.6)) return true;
       }
     }
     return false;
@@ -2932,6 +2941,11 @@ export class BotBrain {
     return botType(this.personality) === 'socialite' && !this.only && !p.ghost && !p.ride && !busy(p) && !p.ritual && !p.duelSeek && !this.shooting && !this.gang && !this.hiding && !this.inHeist();
   }
 
+  /** On its way to a survival gathering, which waits for nobody: not the time to start on something else. */
+  joinsSurvival(): boolean {
+    return this.goal?.kind === 'totem' && this.goal.totem.kind === 'survival';
+  }
+
   /** Does its part in the herding team: goes where the team needs it, and uses its weapon on a deer that is close enough. */
   private herd(input: PlayerInput) {
     const p = this.player;
@@ -2948,20 +2962,24 @@ export class BotBrain {
   private attackDeer(input: PlayerInput) {
     const { sim, player: p } = this;
     const cls = weaponClass(p.item);
-    if (cls !== 'blade' && cls !== 'bow') return;
+    if (!killsDeer(p.item)) return;
     const strike = weaponSpec(p.item)?.strike;
     const reach = cls === 'bow' ? HERD_SHOT : (strike?.range ?? SWORD_RANGE);
     let prey: Deer | undefined;
     for (const d of sim.deer) if (alive(d) && dist(p.pos, d.pos) <= reach && (!prey || dist(p.pos, d.pos) < dist(p.pos, prey.pos))) prey = d;
-    if (!prey || (strike?.minRange && dist(p.pos, prey.pos) < strike.minRange)) return;
-    // Where it will be when the stone gets there.
+    // A drawn bow cannot be put away: with nothing to shoot, or a friend in the line, it turns out of the circle.
+    const out = this.team ? heading(sub(p.pos, prey?.pos ?? sim.players.find((q) => q !== p && !q.ghost && this.team!.members.has(q.id) && within(q.pos, p.pos, 15))?.pos ?? add(p.pos, fromHeading(p.facing + Math.PI)))) : p.facing;
+    if (!prey || (strike?.minRange && dist(p.pos, prey.pos) < strike.minRange)) {
+      if (p.action && cls === 'bow') input.aim = out;
+      return;
+    }
+    // Where it will be when the arrow gets there.
     const lead = cls === 'bow' ? add(prey.pos, scale(prey.vel, dist(p.pos, prey.pos) / shotStats(p.item).speed)) : prey.pos;
     const aim = heading(sub(lead, p.pos)) + this.rng.range(-0.05, 0.05);
     const blocked = this.mateInTheWay(prey);
     input.face = aim;
     input.aimDist = dist(p.pos, lead);
-    // A drawn bow turns away from a teammate who steps into the line.
-    if (p.action) input.aim = blocked && cls === 'bow' ? aim + 0.9 : aim;
+    if (p.action) input.aim = blocked && cls === 'bow' ? out : aim;
     else if (!blocked && sim.time >= p.readyAt) {
       input.use = true;
       input.aim = aim;
@@ -3493,6 +3511,8 @@ export class AIDirector {
   private organizeTeams() {
     const { sim, teams } = this;
     if (!sim.herdCount) return;
+    this.armHunter();
+    const hunts = (b: BotBrain | undefined) => killsDeer(b?.player.carried);
     for (let i = teams.length - 1; i >= 0; i--) {
       const t = teams[i];
       for (const id of [...t.members]) if (!this.byPlayer.get(id)?.freeToHerd()) this.leaveTeam(t, id, 10);
@@ -3500,23 +3520,26 @@ export class AIDirector {
       if (t.phase === 'gather' && waited > TEAM_WAIT) for (const id of [...t.members]) if (dist(sim.player(id)!.pos, t.at) > TEAM_NEAR) this.leaveTeam(t, id, 10);
       this.recruit(t);
       this.welcome(t);
-      const asking = t.phase === 'gather' && t.members.size === TEAM_MIN - 1 && [...t.invited.values()].some((x) => sim.time - x.t < INVITE_WAIT);
-      if ((t.members.size + t.guests.size >= TEAM_MIN || asking) && (t.phase === 'gather' || waited <= TEAM_PATIENCE)) continue;
+      const asking = t.phase === 'gather' && t.members.size >= TEAM_MIN - 1 && [...t.invited.values()].some((x) => sim.time - x.t < INVITE_WAIT);
+      if ((asking || (t.members.size + t.guests.size >= TEAM_MIN && this.armed(t))) && (t.phase === 'gather' || waited <= TEAM_PATIENCE)) continue;
       for (const id of [...t.members]) this.leaveTeam(t, id, waited > TEAM_PATIENCE ? TEAM_REST : 10);
       teams.splice(i, 1);
     }
-    // A new team, around the bot with the most free others close by. No more teams than herds.
+    // A new team, around the hunter with the most free others close by. No more teams than herds.
     if (teams.length < sim.herdCount) {
       const free = this.brains.filter((b) => this.canTeam(b));
-      if (free.length >= TEAM_MIN) {
+      if (free.length >= TEAM_MIN && free.some(hunts)) {
         const near = (b: BotBrain) => free.filter((o) => o !== b).map((o) => dist(o.player.pos, b.player.pos)).sort((x, y) => x - y)[TEAM_MIN - 2];
-        const first = free.reduce((a, b) => (near(b) < near(a) ? b : a));
+        const first = free.filter(hunts).reduce((a, b) => (near(b) < near(a) ? b : a));
         if (near(first) <= TEAM_RANGE) {
           this.newTeam(first);
         }
-      } else if (free.length === TEAM_MIN - 1 && dist(free[0].player.pos, free[1].player.pos) <= PAIR_RANGE) {
-        // One short: with a human close by to ask, they are enough.
-        const host = free.find((b) => sim.players.some((h) => this.canInvite(b, h)));
+      } else {
+        // One short, or nobody who can kill a deer: a human close by to ask may be just who they need.
+        const host = free.find((b) => {
+          const pair = free.filter((o) => dist(o.player.pos, b.player.pos) <= PAIR_RANGE);
+          return pair.length >= TEAM_MIN - 1 && sim.players.some((h) => this.canInvite(b, h) && (killsDeer(h.carried) || pair.some(hunts)));
+        });
         if (host) this.newTeam(host);
       }
     }
@@ -3531,6 +3554,11 @@ export class AIDirector {
     this.joinTeam(t, first);
     this.recruit(t);
     this.teams.push(t);
+  }
+
+  /** Whether someone in the team, guests included, carries a weapon that kills deer. */
+  private armed(t: HerdTeam): boolean {
+    return [...t.members, ...t.guests].some((id) => killsDeer(this.sim.player(id)?.carried));
   }
 
   /** When each human was last invited, by any team. */
@@ -3581,6 +3609,8 @@ export class AIDirector {
     if (t.phase === 'close' || t.members.size + t.guests.size >= TEAM_MAX) return;
     for (const h of this.sim.players) {
       if (!h.isHuman || t.guests.has(h.id)) continue;
+      // Without a hunter of their own they need one, not just anyone.
+      if (!killsDeer(h.carried) && !this.armed(t)) continue;
       const host = this.nearestMember(t, h, (b) => this.canInvite(b, h));
       if (!host) continue;
       host.show('deer', h);
@@ -3622,8 +3652,26 @@ export class AIDirector {
     return best;
   }
 
+  /**
+   * Only someone with a bow or a blade can kill a deer, and socialites mostly stay with the slingshot. When there are
+   * fewer such hunters than HUNTERS a herd, one with the coins for it goes to buy a bow.
+   */
+  private armHunter() {
+    const { sim } = this;
+    let hunters = 0;
+    let first: BotBrain | undefined;
+    for (const b of this.brains) {
+      if (botType(b.personality) !== 'socialite') continue;
+      const p = b.player;
+      if (p.ghost || p.carried !== null || p.coins < weaponSpec('bow')!.price || b.joinsSurvival() || !b.freeToHerd()) b.buysForHunt = false;
+      if (b.buysForHunt || (!p.ghost && killsDeer(p.carried))) hunters++;
+      else if (!b.team && p.carried === null && p.coins >= weaponSpec('bow')!.price && !b.joinsSurvival() && b.freeToHerd() && (!first || p.coins > first.player.coins)) first = b;
+    }
+    if (first && hunters < HUNTERS * sim.herdCount && sim.shacks.some((s) => s.kind === 'ranged')) first.buysForHunt = true;
+  }
+
   private canTeam(b: BotBrain): boolean {
-    return !b.team && !b.askedToPlay && this.sim.time >= b.teamRestUntil && b.freeToHerd();
+    return !b.team && !b.buysForHunt && !b.askedToPlay && !b.joinsSurvival() && this.sim.time >= b.teamRestUntil && b.freeToHerd();
   }
 
   private recruit(t: HerdTeam) {
@@ -3660,7 +3708,7 @@ export class AIDirector {
     const { sim } = this;
     const team = [...t.members].map((id) => sim.player(id)!);
     if (t.phase === 'gather') {
-      if (team.every((p) => dist(p.pos, t.at) <= TEAM_NEAR) && team.length + t.guests.size >= TEAM_MIN) {
+      if (team.every((p) => dist(p.pos, t.at) <= TEAM_NEAR) && team.length + t.guests.size >= TEAM_MIN && this.armed(t)) {
         t.phase = 'search';
         t.since = sim.time;
         t.at = this.searchSpot(t);
@@ -3718,11 +3766,11 @@ export class AIDirector {
       if (!gap || (gap.width > Math.PI && !cornered.length)) t.phase = 'ring';
     } else t.phase = gap && gap.width <= TEAM_GAP && circle.every((c) => c.d <= TEAM_RING + 4 || !t.members.has(c.p.id)) ? 'close' : 'ring';
 
-    // Around a cornered deer they draw the circle in together; once it is tight, whoever is closest pounces.
+    // Around a cornered deer they draw the circle in together; once it is tight, the closest who can kill it pounces.
     let catcher: Player | undefined;
     let prey: Deer | undefined;
     if (t.phase === 'close') {
-      for (const d of cornered) for (const p of team) if (!catcher || dist(p.pos, d.pos) < dist(catcher.pos, prey!.pos)) [catcher, prey] = [p, d];
+      for (const d of cornered) for (const p of team) if (killsDeer(p.item) && (!catcher || dist(p.pos, d.pos) < dist(catcher.pos, prey!.pos))) [catcher, prey] = [p, d];
     }
     if (prey && gap && gap.width <= Math.PI) {
       const at = prey.pos;

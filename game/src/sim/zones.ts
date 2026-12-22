@@ -96,8 +96,8 @@ export const ZONES: (Zone & { id: ZoneId })[] = [
     storms: 2,
     reviveDistance: 28,
     duelWish: 0,
-    neutralShacks: ['boots', 'fun'],
-    botShacks: ['boots', 'fun'],
+    neutralShacks: ['melee', 'ranged', 'boots', 'fun'],
+    botShacks: ['melee', 'ranged', 'boots', 'fun'],
     terrain: { hills: 0.6, boulders: 73, trees: 345, grove: 0.5, open: 0.045, blossom: 0.9, bridgeEvery: 40 },
   },
   {
