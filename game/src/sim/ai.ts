@@ -241,13 +241,11 @@ const BUILD_SPREAD = 60;
 const PLAYERS_PER_SHACK: Record<ShackKind, number> = { melee: 14, ranged: 14, boots: 13, fun: 40, rod: Infinity };
 /** How many shacks of a kind, built by players, are enough for a game this big. */
 export const enoughShacks = (kind: ShackKind, players: number) => Math.max(1, Math.round(players / PLAYERS_PER_SHACK[kind]));
-/** Bots leave building to the humans, unless there are really too few: less than this part of what is enough... */
-const BUILD_SHORTAGE = 0.5;
 /**
- * ...for this long (seconds), with none built or lost meanwhile. That is later than pays best: an average player earns a
- * shack in three minutes, so any human who wants the spot can be first.
+ * Bots build up to what is enough, but are slow to replace a shack that is lost: they leave its place open for this long
+ * (seconds), about what an average player needs to earn one. So humans slowly take over, by filling the gap before a bot does.
  */
-export const BUILD_WAIT = 360;
+export const REBUILD_WAIT = 180;
 /** The boots bots buy. */
 const BOT_BOOTS = 'runner';
 /** Seconds it tries to reach a cobbler (on top of the walk) before giving up for a while. */
@@ -537,7 +535,7 @@ export class BotBrain {
   private roam: Vec2 | null = null;
   /** How many others are at or headed for a place (set by the director). */
   crowd: (key: string, self: BotBrain) => number = () => 0;
-  /** The kinds of shack there have been far too few of for long, the scarcest first (set by the director). */
+  /** The kinds of shack there are too few of, the scarcest first (set by the director). */
   shortages: () => ShackKind[] = () => [];
   /** Tells the director at once that this bot builds one, so no other does too (set by the director). */
   onBuild: (kind: ShackKind) => void = () => {};
@@ -628,6 +626,7 @@ export class BotBrain {
   update(dt: number) {
     const p = this.player;
     const input = emptyInput();
+    this.buildWanted = null; // (left over if something came up: by now another bot may have built it)
 
     this.thinkTimer -= dt;
     if (this.thinkTimer <= 0) {
@@ -772,8 +771,8 @@ export class BotBrain {
   }
 
   /**
-   * A bot with coins to spare and no quest (or a long angel's quest) builds a shack where it happens to be, if there have
-   * been far too few of that kind for a long time (see AIDirector.countShacks) and none is near.
+   * A bot with coins to spare and no quest (or a long angel's quest) builds a shack where it happens to be, if there are
+   * too few of that kind (see AIDirector.countShacks) and none is near.
    */
   private maybeBuild() {
     const sim = this.sim;
@@ -2945,23 +2944,26 @@ export class AIDirector {
   private crowdCounts = new Map<string, number>();
   private byPlayer = new Map<number, BotBrain>();
   private crowdTimer = 0;
-  /** Per kind of shack bots build: how many players have standing, and since when that has not changed. */
-  private shackCounts = new Map<ShackKind, { count: number; since: number }>();
-  /** What bots may build now, the scarcest first. */
+  /** The kinds of shack bots may build now, the scarcest first. */
   private shortages: ShackKind[] = [];
+  /** Per kind of shack: how many built by players stood at the last count, and when the ones lost lately went. */
+  private readonly shackCounts = new Map<ShackKind, { count: number; lost: number[] }>();
 
-  /** Notes shacks built and lost: each time, humans get a fresh chance to build the next one before any bot does. */
+  /** Finds the kinds of shack there are too few of. All that players built count, whether human or bot. */
   private countShacks() {
     const sim = this.sim;
+    const short: { kind: ShackKind; share: number }[] = [];
     for (const kind of sim.world.zone.botShacks) {
       const count = sim.shacks.filter((s) => s.kind === kind && s.owner >= 0).length;
-      if (this.shackCounts.get(kind)?.count !== count) this.shackCounts.set(kind, { count, since: sim.time });
+      const c = this.shackCounts.get(kind) ?? { count, lost: [] };
+      this.shackCounts.set(kind, c);
+      for (let i = count; i < c.count; i++) c.lost.push(sim.time);
+      c.count = count;
+      c.lost = c.lost.filter((t) => sim.time - t < REBUILD_WAIT);
+      const enough = enoughShacks(kind, sim.players.length);
+      if (count + c.lost.length < enough) short.push({ kind, share: count / enough });
     }
-    this.shortages = [...this.shackCounts]
-      .map(([kind, c]) => ({ kind, since: c.since, share: c.count / enoughShacks(kind, sim.players.length) }))
-      .filter((k) => k.share < BUILD_SHORTAGE && sim.time - k.since >= BUILD_WAIT)
-      .sort((a, b) => a.share - b.share)
-      .map((k) => k.kind);
+    this.shortages = short.sort((a, b) => a.share - b.share).map((k) => k.kind);
   }
 
   private countCrowds() {
@@ -3012,7 +3014,6 @@ export class AIDirector {
     brain.shortages = () => this.shortages;
     brain.onBuild = (kind) => {
       this.shortages = this.shortages.filter((k) => k !== kind);
-      this.shackCounts.get(kind)!.since = this.sim.time;
     };
     brain.onRevived = (trips) => {
       this.reviveStats.revives++;

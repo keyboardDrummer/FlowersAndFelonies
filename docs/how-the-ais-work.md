@@ -82,10 +82,10 @@ Every bot sits near a corner, at most 0.15 away on each axis, always at the same
 | races for a mushroom it sees | 100% | 70% | 100% | 70% |
 | uses its slingshot in a fight (per opponent) | 100% | 100% | 50% | 50% |
 
-Bots leave building to humans, unless there are really too few buildings. A bot builds a shack (a market, cobbler, smithy or bowyer; in the start zone only a market or cobbler) when all of this holds:
+Bots build until there are enough buildings, but are slow to replace a lost one. A bot builds a shack (a market, cobbler, smithy or bowyer; in the start zone only a market or cobbler) when all of this holds:
 
-- Players have fewer than half of what is enough standing. Enough for 40 players is one market and three of each of the others. So bots build the first market and at most two of the others, and leave the third to humans.
-- That number has not changed for 6 minutes. An average player earns a shack in about three, so a human who wants the spot can be first. Every shack built or lost starts the wait again, so bots build one at a time.
+- There are too few. Enough for 40 players is one market and three of each of the others. Shacks built by humans count too.
+- A shack lost in the last 3 minutes still counts as standing. An average player earns a shack in about that time, so humans slowly take over by filling a gap before a bot does.
 - None of that kind built by a player stands within 60 m.
 - The bot has 1.7 (soloist) to 1.1 (team player) times the cost in coins.
 

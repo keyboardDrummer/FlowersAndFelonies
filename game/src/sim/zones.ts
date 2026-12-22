@@ -51,7 +51,7 @@ export interface Zone {
   duelWish: number;
   /** The kinds of which a neutral shack stands there while no player has built one (see Sim.keepNeutralShacks). */
   neutralShacks: ShackKind[];
-  /** The shacks bots build when there are far too few (see BUILD_WAIT in ai.ts). */
+  /** The shacks bots build when there are too few (see PLAYERS_PER_SHACK and REBUILD_WAIT in ai.ts). */
   botShacks: ShackKind[];
   terrain: Terrain;
 }

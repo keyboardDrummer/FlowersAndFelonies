@@ -162,9 +162,8 @@ on boots. Split evenly over n cobblers, one cobbler earns its builder
 **profit(n) = f · R · L / n − C**
 
 So the number of cobblers that still pays is n* = f · R · L / C. The aim is **3 < n* < 4**: three cobblers pay,
-a fourth does not. Three for 40 players is therefore enough (`PLAYERS_PER_SHACK`). Bots build only while there are fewer than half of that, and only
-after `BUILD_WAIT` = 6 min with none built or lost: twice the three minutes it takes to earn a shack, so humans can be first and the third
-is left to them. They buy
+a fourth does not. Three for 40 players is therefore enough (`PLAYERS_PER_SHACK`). Bots build up to that number, and leave
+the place of a lost one open for `REBUILD_WAIT` = 3 min, about what it takes to earn a shack, so humans can be first. They buy
 runner boots as soon as they are in plain shoes, can pay and have a cobbler within 80 m.
 
 Estimate, with b = 0.8 (measured), N = 40, price = 105, `BOOT_LIFE` = 5 min and L = 21 min:
