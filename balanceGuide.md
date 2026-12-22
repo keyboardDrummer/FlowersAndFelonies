@@ -1,10 +1,75 @@
+# Balance guide
+
+This guide helps balance the game. It has two parts:
+
+1. **Truths**: what should hold in the game, how to check it, and whether it held the last time.
+2. **Formulas**: how the numbers depend on each other, to find out which one to change when a truth is broken.
+
+The design behind the truths is in `designerGuide.md`. Names in `CODE` are constants in `game/src/sim/`. When a
+number here differs from the code, the code is right and this guide needs an update.
+
+## How to use it
+
+**Checking (a playtest session).** Run the checks, fill in the result and the date, and report what is broken. Change no
+balance: that is a separate decision. For a truth that is "not measured", write a check first. Play several
+games with different seeds, because single games differ a lot.
+
+**Balancing.** Pick a broken truth. Use its formula for a first estimate of the new number, change it, and run the check
+again. A check decides, not the formula: bots and the map do things a formula leaves out. Then run the other
+checks too, since one number often moves several truths.
+
+**Changing the game.** A change that moves a truth updates its row here, in the same pull request.
+
+Bots are the players in these checks. They show what the numbers do, not whether it is fun, and humans may play better.
+
+# Truths
+
+**From** says where a truth comes from: *decided* by the designer, or *proposed*: inferred from the design or the code, and
+still to be confirmed or scrapped. Commands run in `game/`; `x.test.ts` means `npx vitest run test/x.test.ts`.
+
+## Shacks and money
+
+| # | Truth | From | Check | Last result |
+| --- | --- | --- | --- | --- |
+| S1 | In the start zone with 40 players, three cobblers pay their builders back and a fourth does not | decided | `npm run tune:cobblers` | **Broken** (2026-12-22): a third loses 153 coins, a fourth 208. A cobbler lasts 10 min; it was 21 |
+| S2 | The same goes for one market, three smithies and three bowyers: that many pay, one more does not (`PLAYERS_PER_SHACK`) | proposed | none yet | Not measured |
+| S3 | When a shack is lost, players get the chance to replace it before a bot does | decided | `shacks.test.ts` | Holds (2026-12-22): bots leave its place open for 3 min |
+| S4 | Wrecking a shack pays less than building one costs | proposed | `zones.test.ts` | Holds (2026-12-22): 200 against 400 |
+| S5 | A lightning rod is worth its price for three shacks close together, not for fewer | proposed | `TUNE=1 npx vitest run test/storm.test.ts --reporter verbose` | Holds, just (2026-12-22): a passing storm burns 622 coins of shacks, a rod costs 600. Fewer than three: not measured |
+| S6 | Bought boots are worth their price: most of the living wear them | proposed | `npm run tune:cobblers` | Holds at the start with three cobblers (2026-12-22): 83%. Other zones: not measured by a check |
+
+## Games and pay
+
+| # | Truth | From | Check | Last result |
+| --- | --- | --- | --- | --- |
+| G1 | More risk, more reward: in the same zone, a more dangerous type of game earns more a minute | decided | none yet | Not measured |
+| G2 | The same game earns more in a more dangerous zone, also after what dying costs there | proposed | none yet | Not measured. (`zones.test.ts` checks only that the multipliers go up) |
+| G3 | A bloom supports 4 to 5 players; with more, each earns clearly less | decided | `blooms.test.ts` | Holds (2026-12-22). Earlier measurement: 228 coins a minute each with 5 players, 154 with 8 |
+| G4 | Deer take three players to surround | decided | `herding.test.ts` | Holds (2026-12-22) |
+| G5 | Several players have a chance to win a game: its outcome is not clear from the start | decided | none yet | Not measured |
+| G6 | Each game is what its type says: solo, cooperative or competitive (see Measuring the type of a game in `designerGuide.md`) | decided | none yet | Broken for keep-up when last measured: cooperative only for the second player |
+
+## Danger and death
+
+| # | Truth | From | Check | Last result |
+| --- | --- | --- | --- | --- |
+| D1 | Players do not kill each other in the start zone, and often do in the warzone | decided | `zones.test.ts` | Holds (2026-12-22) with bots |
+| D2 | Bots attack only when the kill pays | decided | `payingKills.test.ts` | Holds (2026-12-22) |
+| D3 | A ghost walks to one or two revival totems before it is back | proposed | `revive.test.ts` | Holds (2026-12-22) with 40 bots |
+| D4 | Death costs more time the more dangerous the zone | decided | none yet | Not measured. The distance to a totem does go up: 28, 40 and 58 m |
+
+## Gear
+
+| # | Truth | From | Check | Last result |
+| --- | --- | --- | --- | --- |
+| E1 | No strength is permanent: whatever makes you stronger wears out or is lost on death | decided | none (a rule to check by reading) | Holds (2026-12-22): boots, bikes and weapons all go. Clothes and songs stay, but are only for looks |
+| E2 | Sprint boots get you there sooner, but over a longer way no further than walking | proposed | `boots.test.ts` | Holds (2026-12-22) |
+| E3 | Under a storm cloud only sprint boots get you out of a lightning circle in time | proposed | `storm.test.ts` | Holds (2026-12-22) |
+| E4 | Every weapon is worth buying for someone: none is best at everything | proposed | none yet | Not measured |
+
 # Formulas
 
-How the game's numbers depend on each other. The formulas here are for **first estimates**: they give a value
-to start from. A test that plays the game with bots then decides the actual value, because bots and the map do
-things a formula leaves out. Each section names the test that settles its numbers, where there is one.
-
-Names in `CODE` are the constants in `game/src/sim/`. Numbers are as of this writing; the code is the truth.
+These give a first estimate, a value to start from. Each section names the test that settles its numbers, where there is one.
 
 ## The crowd and the map
 
@@ -12,7 +77,6 @@ Names in `CODE` are the constants in `game/src/sim/`. Numbers are as of this wri
   does not grow with the crowd: more players should mean a bigger map, not fuller games.
 - The map wraps around: its area is A = (2 · `halfSize`)². Start zone: 260 m × 260 m. Average and warzone:
   320 m × 320 m.
-- Shops (for ghosts): 4 + ⌊bots / 30⌋.
 
 ## Movement and stamina
 
@@ -23,8 +87,8 @@ Let s be a skill rank (0..8). The budget is 12 points over Sight, Sixth sense an
 | Walking speed W | 4.2 m/s | |
 | Sprint speed S | 6.2 + 0.4 · running | 6.2 → 9.4 m/s |
 | Stamina bar B | 3 + 0.8 · running (seconds of sprint) | 3 → 9.4 s |
-| Flower sight | 9 + 2.5 · sight | 9 → 29 m |
-| Pigeon sight | 14 + 3 · sight | |
+| Flower sight | 20 + 4 · sight | 20 → 52 m |
+| Pigeon sight | 28 + 6 · sight | 28 → 76 m |
 | Totem sight | 28 + 2 · sight | |
 | Sixth sense range | 16 + 5 · sixth sense | |
 | Sixth sense bar | 8 + sixth sense, refilling at 0.3 + 0.05 · sixth sense per second | |
@@ -80,12 +144,14 @@ Everything a game pays is **base × zone multiplier** for its type of game (`zon
 | Pigeon: perched / in flight | 10 / 20 | solo safe |
 | Keep-up catch | 10 × min(streak + 1, 3), to both the passer and the catcher | cooperative safe |
 | Deer killed | 60, to every player within 22 m and every archer whose shot it dodged in the last 2 s | cooperative safe |
+| Mushroom | 50 to whoever gets there first | competitive safe |
 | Heist loot | 10 per piece in your stash at the end (45 pieces a heist) | competitive safe |
 | Kill on a devil's quest | 40 | competitive dangerous |
 | Angel kills or disarms a devil | 60 | competitive dangerous |
 | Revenge kill | 250 | competitive dangerous |
 | Survival | 10 every 10 s per living member (300 s), and a bounty of 120 on each member | competitive dangerous |
 | Duel | ±150, zero sum | competitive dangerous |
+| Lightning glass | 30 a piece, where a bolt struck | competitive safe |
 | A devil brings down a shack | 200, everywhere | (not scaled) |
 
 Herding: a deer is cornered when the widest gap between the players within 22 m is under 150°, and breaks out again at 178°. *n* players leave a gap of at
@@ -131,7 +197,7 @@ A pickpocket takes loot(have, t) = max(0, min(have, 50 · t, max(10 · t, round(
 the zone's multiplier for risky games: 1 in the start and average zones, 2 in the warzone. So it is 10% of the
 victim's coins, at least 10 and at most 50, and never more than they have.
 
-## Shops (for ghosts)
+## Market prices
 
 price = round(25 · 2^tier · 1.2^owned), where owned counts every item you own already, clothes and songs
 together.
@@ -143,14 +209,16 @@ together.
   of sales.
 - It takes 3 blows or arrows to bring one down. In the start zone, one lightning bolt burns it down.
 
-**How long a shack lasts in the start zone (L).** The storm has radius r = 20 m and sweeps at v = 1.6 m/s. A
+**How long a shack lasts in the start zone (L).** A storm has radius r = 20 m and sweeps at v = 1.6 m/s. A
 shack it passes over is almost always burned: it aims about 5 bolts at whatever is under it, and each kills
-within 4.5 m. So L is about the time the cloud takes to sweep the whole map:
+within 4.5 m. So L is about the time m storms take to sweep the whole map:
 
-L ≈ A / (2 r v) = 260² / (2 · 20 · 1.6) ≈ 1060 s ≈ 18 min
+L ≈ A / (2 r v m) = 260² / (2 · 20 · 1.6 · 2) ≈ 530 s ≈ 9 min, with m = 2
 
-Measured in a full game (`npm run tune:cobblers`): **about 21 min**. Players under the cloud draw some of the
-bolts away. Lightning rods (which guard the buildings around them for one storm) are not in that measurement.
+Measured in a full game (`npm run tune:cobblers`, 2026-12-22): **about 10 min**. With one storm, as it was before, it was
+21 min (estimate: 18). With nobody around (`storm.test.ts` with `TUNE=1`) it is 12 min at the start, and 40 min in the average zone,
+which has one storm. The warzone has none: there devils bring shacks down. Lightning rods (which guard the buildings around
+them for one storm) are not in these measurements.
 
 **What a cobbler earns.** Everyone wants to wear boots. If a share b of the N players is in bought boots, the
 start zone spends
@@ -162,14 +230,18 @@ on boots. Split evenly over n cobblers, one cobbler earns its builder
 **profit(n) = f · R · L / n − C**
 
 So the number of cobblers that still pays is n* = f · R · L / C. The aim is **3 < n* < 4**: three cobblers pay,
-a fourth does not. Bots build cobblers until there are three for 40 players (`PLAYERS_PER_SHACK`), and they buy
+a fourth does not. Three for 40 players is therefore enough (`PLAYERS_PER_SHACK`). Bots build up to that number, and leave
+the place of a lost one open for `REBUILD_WAIT` = 3 min, about what it takes to earn a shack, so humans can be first. They buy
 runner boots as soon as they are in plain shoes, can pay and have a cobbler within 80 m.
 
-Estimate, with b = 0.8 (measured), N = 40, price = 105, `BOOT_LIFE` = 5 min and L = 21 min:
+Estimate, with b = 0.8 (measured), N = 40, price = 105 and `BOOT_LIFE` = 5 min: R = 0.8 · 40 · 105 / 5 ≈ 670 a minute.
 
-R = 0.8 · 40 · 105 / 5 ≈ 670 a minute, so n* = 0.1 · 670 · 21 / 400 ≈ 3.5
+- With one storm (L = 21 min): n* = 0.1 · 670 · 21 / 400 ≈ 3.5, as intended.
+- **Now, with two (L = 10 min): n* = 0.1 · 670 · 10 / 400 ≈ 1.7. Only one cobbler pays, so truth S1 is broken.**
+  Measured (2026-12-22, 10 games in all, 135 burned): 23.8 coins a minute with 3 cobblers and 18.6 with 4, L = 10.4 min, so
+  profit(3) ≈ −153 and profit(4) ≈ −208. To repair it, f · R · L / C has to double again.
 
-Measured at runner boots for 125 (10 games of 45 minutes each, 134 cobblers burned): each builder earned 26.4
+The measurements with one storm, which set the boot prices. Measured at runner boots for 125 (10 games of 45 minutes each, 134 cobblers burned): each builder earned 26.4
 coins a minute with 3 cobblers and 21.2 with 4, with L = 20.9 min. So profit(3) ≈ +151 and profit(4) ≈ +42:
 too much. The prices were lowered by about a sixth for that. At runner boots for 105 (10 games each, 136 burned):
 22.3 coins a minute with 3 cobblers and 17.7 with 4, L = 20.6 min, so **profit(3) ≈ +60 and profit(4) ≈ −35**.
@@ -180,7 +252,7 @@ time, in about 1.5 minutes). It plays the start zone with 40 bots and 3, then 4,
 lightning burns one. It measures each builder's coins a minute and the shacks' life, and checks that 3 pay and
 4 do not.
 
-Levers, if it drifts: the boot prices and `BOOT_LIFE` (R), the storm's speed, size and bolt rate (L), and
+Levers: the boot prices and `BOOT_LIFE` (R), the storm's speed, size and bolt rate (L), and
 `SHACK_SHARE` and `SHACK_COST` (but those two hold for every kind of shack).
 
 ## Revival totems and ghosts
@@ -193,13 +265,16 @@ Levers, if it drifts: the boot prices and `BOOT_LIFE` (R), the storm's speed, si
   during one ghost's walk. K is large because the ghosts of one fight all head for the same totem.
 - The test is `npm run tune:revive`, which prints the totems walked to per revival.
 
-## Storm (start zone)
+## Storms
 
+- Two in the start zone, one in the average zone, none in the warzone.
 - Radius 20 m, speed 1.6 m/s (below W, so you can always walk out from under it), legs of 50–130 m.
 - A bolt every 3–7 s, so 5 s on average. It is marked 1.2 s before it lands, and lands on a player or shack
   under the cloud 70% of the time.
-- It kills within 2.5 m. You get away by moving 2.5 m in 1.2 s (2.1 m/s), which a walk does.
-- Bots react after 0.2–0.9 s.
+- It kills within 4.5 m. From the middle you get away by moving 4.5 m in 1.2 s (3.75 m/s, more after a reaction). The ground
+  under the cloud is wet, and only sprint boots grip there: others do not make it in time.
+- **When a rod pays.** A rod costs 600. A passing storm burns 1.55 of three unguarded shacks close together, worth 622 coins.
+- Bots react after 0.15–0.6 s.
 
 ## Bike
 
