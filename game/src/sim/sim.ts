@@ -174,7 +174,7 @@ import { COINS_PER_GLASS, DRY_GRIP, GLASS_REACH, GLASS_SECONDS, Glass, STORM_LEG
 
 export { PLAYER_RADIUS };
 export const PICK_RANGE = 1.6;
-export const PICK_TIME = 0.8;
+export const PICK_TIME = 1.6;
 export const CLAIM_RANGE = 2.8;
 /**
  * Flower hunt: flowers grow in blooms, areas that travel over the map. Nothing marks a bloom but its
@@ -202,7 +202,7 @@ export const BLOOM_GAME_TURN_SECONDS = 20;
  * else: what is picked or trampled does not grow back. That keeps up with four to five players, however many there are;
  * more of them share the same flowers, so each earns less (see balanceGuide.md and blooms.test.ts).
  */
-export const FLOWER_GROW_SECONDS = 0.45;
+export const FLOWER_GROW_SECONDS = 0.9;
 /** How many flowers a bloom nobody picks in has: what sprouts in the time it takes to pass over a place. It starts with as many. */
 export const BLOOM_FLOWERS = Math.round((Math.PI * BLOOM_RADIUS) / 2 / BLOOM_SPEED / FLOWER_GROW_SECONDS);
 /** As the game starts; later every bush the front edge reaches hides a flower. */
@@ -211,7 +211,7 @@ export const HIDDEN_FLOWER_SHARE = 0.4;
 const FLOWER_GONE_SECONDS = 1;
 const FLOWER_TRAMPLED_SECONDS = 20;
 /** Coins for every flower picked, paid to whoever picks it. */
-export const COINS_PER_FLOWER = 10;
+export const COINS_PER_FLOWER = 20;
 /** A shoot stops when nobody has been in its area for this long. */
 export const ABANDON_SECONDS = 15;
 export const ARENA_REST_SECONDS = 3;
