@@ -1301,7 +1301,7 @@ export class BotBrain {
     // Drawing at a pigeon that took off meanwhile (someone else shot first): lower the slingshot, unless the stone
     // would still go with that first shot.
     if (!p.action) this.holdingFire = false;
-    else if (sim.inSky(g) && sim.time > g.scatterAt + VOLLEY_WINDOW - 0.05) this.holdingFire = true;
+    else if ((!target || (target.state !== 'perched' && target.state !== 'flying')) && sim.time > g.scatterAt + VOLLEY_WINDOW - 0.05) this.holdingFire = true;
     if (this.holdingFire) {
       input.holdFire = true;
       this.targetPigeon = null;

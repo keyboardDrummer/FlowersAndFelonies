@@ -408,8 +408,10 @@ export const FLOCK_STAY = 180;
 /** After a flock is gone, the next one comes this much later, at least this far away. */
 export const FLOCK_GAP = 20;
 export const FLOCK_MOVE_MIN = 120;
-/** A stone or arrow that passes this close to a pigeon (a near miss) scatters the flock; one further off does not. */
+/** A stone or arrow that passes this close to a pigeon (a near miss) spooks it; one further off does not. */
 export const NEAR_MISS = 1.8;
+/** A spooked pigeon takes those sitting this close with it up into the sky (not the whole flock). */
+export const SPOOK_RADIUS = 8;
 /** Scattered, the pigeons circle high in the sky this long, out of reach, and then land in other trees. */
 export const SKY_SECONDS = 4;
 export const SKY_HEIGHT = 24;
@@ -812,6 +814,8 @@ export interface Pigeon {
   hitAt: number;
   /** Scattered in flight: the speed (m/s, flat) it had then, which it keeps for a moment as it climbs. */
   drift?: Vec2;
+  /** Up in the sky: which scatter sent it there (only shots let go with that one can hit it as it takes off). */
+  spook?: number;
 }
 
 /** Where a pigeon is at a given time: on its perch, or along its arcing flight. */
@@ -901,8 +905,8 @@ export interface Arrow {
   traveled: number;
   /** A slingshot stone: it can hit pigeons, and stuns the players it hits. */
   stone?: boolean;
-  /** Let go in a volley against this flock (game id): it can hit its pigeons as they take off. */
-  volley?: number;
+  /** The scatters it was let go together with (a volley): it can hit the pigeons they sent up as they take off. */
+  volleys?: number[];
   /** When it was let go (a volley is shots let go together). */
   firedAt?: number;
   /** Speed and how far it can fly, when not a plain bow's (a longbow or crossbow shot). */
@@ -4048,7 +4052,7 @@ export class Sim {
 
   // ---- the pigeon shoots --------------------------------------------------------
   // A flock of pigeons sits in the trees of a hunt spot: no totem, no start. A hit, or a shot that only just misses,
-  // scatters the whole flock up into the sky for a while; only shots let go right with it (a volley) can still hit. Pigeons in the sky cannot
+  // scatters the pigeons around it (within SPOOK_RADIUS) up into the sky for a while; only shots let go right with it (a volley) can still hit. Pigeons in the sky cannot
   // be hit. Then they land in other trees close by. After a few minutes the flock flies off; then (or once it is
   // wiped out) a new flock comes to another spot, far away.
 
@@ -4122,20 +4126,23 @@ export class Sim {
   }
 
 
-  /** The whole flock flies up into the sky, from wherever each pigeon is: perched, or landing. */
-  private scatter(r: ShootSpot, cause: Player | undefined) {
+  /** The pigeons within SPOOK_RADIUS of a point fly up into the sky, from wherever each is: perched, or landing. Returns the id of this scatter (0: none went up). */
+  private scatter(r: ShootSpot, cause: Player | undefined, near: Vec2): number {
     const g = r.game!;
-    g.scatters++;
-    g.scatterAt = this.time;
+    const spook = g.id * 1000 + g.scatters + 1;
+    let n = 0;
     for (const id of g.pigeonIds) {
       const c = this.pigeon(id);
       if (!c || (c.state !== 'perched' && c.state !== 'flying') || c.leaving) continue;
       const here = pigeonAt(c, this.time);
+      if (dist(here.pos, near) > SPOOK_RADIUS) continue;
+      n++;
       if (c.state === 'flying') {
         const next = pigeonAt(c, this.time + 0.05).pos;
         c.drift = v(wrapDelta(next.x - here.pos.x) / 0.05, wrapDelta(next.z - here.pos.z) / 0.05);
       } else c.drift = undefined;
       c.state = 'sky';
+      c.spook = spook;
       c.from = here;
       c.pos = here.pos;
       c.y = here.y;
@@ -4143,7 +4150,11 @@ export class Sim {
       c.flyStart = this.time;
       c.flyEnd = this.time + SKY_SECONDS;
     }
-    this.log('flush', 'The pigeons flew up', 'info', cause ? [cause.id] : [], r.arena.center);
+    if (n === 0) return 0;
+    g.scatters++;
+    g.scatterAt = this.time;
+    this.log('flush', `${n} pigeon${n === 1 ? '' : 's'} flew up`, 'info', cause ? [cause.id] : [], near);
+    return spook;
   }
 
   /** A pigeon in the sky lands again in a tree of its spot (the flock lands together, near one tree). */
@@ -4235,36 +4246,32 @@ export class Sim {
   private startlePigeons() {
     for (const r of this.ranges) {
       const g = r.game;
-      if (!g || g.leaving || this.inSky(g)) continue;
+      if (!g || g.leaving) continue;
       for (const p of this.players) {
         if (p.ghost || dist(p.pos, r.arena.center) > r.arena.radius + STARTLE_SPRINT) continue;
         const reach = this.isRushing(p) ? STARTLE_SPRINT : len(p.vel) > 1.5 ? STARTLE_WALK : 1.2;
-        const near = g.pigeonIds.some((id) => {
-          const c = this.pigeon(id);
-          return c?.state === 'perched' && dist(c.pos, p.pos) <= reach;
-        });
-        if (!near) continue;
-        this.scatter(r, p);
-        this.log('flush', `${p.name} startled the pigeons`, 'info', [p.id], p.pos);
-        break;
+        const startled = g.pigeonIds.map((id) => this.pigeon(id)).find((c) => c?.state === 'perched' && dist(c.pos, p.pos) <= reach);
+        // The one it startled, and those sitting near it.
+        if (startled && this.scatter(r, p, startled.pos) > 0) this.log('flush', `${p.name} startled the pigeons`, 'info', [p.id], p.pos);
       }
     }
   }
 
   /**
-   * A shot hit a pigeon of this flock, or only just missed one: the flock goes up. Every other shot still in the air
+   * A shot hit a pigeon of this flock, or only just missed one: the pigeons around it go up. Every other shot still in the air
    * that was let go within the volley window of this one (shooters who let go together) may still hit a pigeon as it
    * takes off.
    */
   private shotScatters(a: Arrow, gameId: number) {
     const r = this.ranges.find((x) => x.game?.id === gameId);
     const g = r?.game;
-    if (!r || !g || g.leaving || this.inSky(g)) return;
-    this.scatter(r, this.player(a.owner));
+    if (!r || !g || g.leaving) return;
+    const spook = this.scatter(r, this.player(a.owner), a.pos);
+    if (!spook) return;
     const at = a.firedAt ?? this.time;
     // (This shot too: brushing past one pigeon, it may still hit the next as it takes off.)
     for (const b of this.arrows) {
-      if (Math.abs((b.firedAt ?? -Infinity) - at) <= VOLLEY_WINDOW + 1e-6) b.volley = gameId;
+      if (Math.abs((b.firedAt ?? -Infinity) - at) <= VOLLEY_WINDOW + 1e-6) b.volleys = [...(b.volleys ?? []), spook];
     }
   }
 
@@ -4276,7 +4283,7 @@ export class Sim {
     let near: number | undefined;
     for (const c of this.pigeons) {
       // In the sky only a volley shot can hit it, while it takes off.
-      if (c.state !== 'perched' && c.state !== 'flying' && !(c.state === 'sky' && a.volley === c.gameId)) continue;
+      if (c.state !== 'perched' && c.state !== 'flying' && !(c.state === 'sky' && c.spook !== undefined && !!a.volleys?.includes(c.spook))) continue;
       if (Math.abs(wrapDelta(c.pos.x - a.pos.x)) > NEAR_MISS || Math.abs(wrapDelta(c.pos.z - a.pos.z)) > NEAR_MISS) continue;
       const d = Math.hypot(dist(c.pos, a.pos), c.y - a.y);
       // (Taking off, it is a little off where it sat when the stone was aimed: a volley stone close by still counts.)

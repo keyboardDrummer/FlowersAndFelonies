@@ -11,6 +11,7 @@ import {
   FLOCK_STAY,
   Player,
   SKY_SECONDS,
+  SPOOK_RADIUS,
   SLING_DRAW,
   ShootSpot,
   Sim,
@@ -99,7 +100,7 @@ describe('pigeon shoot', () => {
     expect(r.game!.scatters).toBe(0);
   });
 
-  it('an aimed stone hits a perched pigeon, and the shot scatters the whole flock into the sky', () => {
+  it('an aimed stone hits a perched pigeon, and the shot scatters those around it into the sky (not the whole flock)', () => {
     const { sim, r, a } = setup();
     const pg = perched(sim, r)[0];
     standNear(sim, a, pg, 10);
@@ -109,7 +110,12 @@ describe('pigeon shoot', () => {
     expect(r.game!.hits[a.id]).toBe(1);
     expect(r.game!.scatters).toBe(1);
     expect(sim.inSky(r.game!)).toBe(true);
-    expect(perched(sim, r)).toHaveLength(0);
+    // Those that sat near it are up; those further off still sit.
+    for (const c of r.game!.pigeonIds.map((id) => sim.pigeon(id)!)) {
+      if (c.state === 'hit') continue;
+      if (c.state === 'perched') expect(dist(c.pos, pg.pos)).toBeGreaterThan(SPOOK_RADIUS - 2);
+      else expect(dist(c.from.pos, pg.pos)).toBeLessThanOrEqual(SPOOK_RADIUS + 2);
+    }
   });
 
   it('a stone that goes wide leaves them be; a near miss scatters the flock', () => {
@@ -131,7 +137,8 @@ describe('pigeon shoot', () => {
   it('alone, one pigeon per scatter: a second shot finds them out of reach; then they land again', () => {
     const { sim, r, a } = setup();
     const [first] = perched(sim, r);
-    const second = perched(sim, r).find((c) => c.tree !== first.tree)!;
+    // One that sits close to it, so it goes up with it.
+    const second = perched(sim, r).find((c) => c !== first && dist(c.pos, first.pos) < SPOOK_RADIUS / 2)!;
     standNear(sim, a, first, 10);
     fire(sim, a, () => aimAt(a, first), SLING_DRAW + 0.6);
     expect(r.game!.hits[a.id]).toBe(1);
@@ -159,13 +166,14 @@ describe('pigeon shoot', () => {
     });
     expect(a.coins).toBe(COINS_PER_PIGEON);
     expect(b.coins).toBe(COINS_PER_PIGEON);
-    expect(r.game!.scatters).toBe(1);
+    expect(r.game!.scatters).toBeGreaterThanOrEqual(1);
   });
 
-  it('a shot let go too late after the first misses: the flock is up', () => {
+  it('a shot let go too late misses: its pigeon went up with the first one', () => {
     const { sim, r, a, b } = setup();
     const ca = perched(sim, r)[0];
-    const cb = perched(sim, r).find((c) => c.tree !== ca.tree)!;
+    // One that sits close to the first, so it goes up with it.
+    const cb = perched(sim, r).find((c) => c !== ca && dist(c.pos, ca.pos) < SPOOK_RADIUS / 2)!;
     standNear(sim, a, ca, 10);
     standNear(sim, b, cb, 10, Math.PI);
     let t = 0;
@@ -175,7 +183,8 @@ describe('pigeon shoot', () => {
       t += DT;
     });
     expect(a.coins).toBe(COINS_PER_PIGEON);
-    expect(b.coins).toBe(0);
+    // Its pigeon went up with the first one: out of reach. (The stone may still find one sitting further off.)
+    expect(cb.state).toBe('sky');
   });
 
   it('stones kill no players, but stun them', () => {
@@ -311,12 +320,14 @@ describe('pigeon shoot AI', () => {
       const log = sim.log.bind(sim);
       sim.log = (type, text, kind, involves, ...rest) => {
         if (type === 'sling') {
-          // A stone let go while the flock it is at is up in the sky, and not with the shot that scattered it.
+          // A stone let go at a pigeon that is up in the sky, and not with the shot that scattered it.
           // (Only stones at pigeons: a bot may sling at a player it fights.)
           const by = sim.player(involves[0]);
           const hunting = !!by && ai.brainFor(by.id)?.mode === 'shoot';
           const r = hunting && sim.ranges.find((x) => x.game && dist(by.pos, x.arena.center) < x.arena.radius + 15);
-          if (r && r.game && sim.inSky(r.game) && sim.time > r.game.scatterAt + 0.3) skyShots++;
+          const aimed = r && by ? ai.brainFor(by.id)?.targetPigeon : null;
+          const t = aimed != null ? sim.pigeon(aimed) : undefined;
+          if (r && r.game && t?.state === 'sky' && sim.time > r.game.scatterAt + 0.3) skyShots++;
         }
         if (type === 'pigeon') {
           hits++;
