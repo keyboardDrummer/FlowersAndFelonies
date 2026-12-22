@@ -99,9 +99,15 @@ import {
   HERD_TURN,
   HERD_WAY_MAX,
   HERD_WAY_MIN,
-  POINT_BLANK,
+  DODGE_REACT,
+  DODGE_REACT_CALM,
+  calm,
+  sureHit,
   POINT_BLANK_AIM,
-  deerNotices,
+  DEER_REACT,
+  DEER_STILL,
+  deerHears,
+  deerWatches,
   DEER_RUN,
   DEER_SPEED,
   DEER_STARTLE,
@@ -1662,6 +1668,35 @@ export class Sim {
     return this.mushrooms.find((m) => m.state === 'growing' && within(p.pos, m.pos, PICK_RANGE));
   }
 
+  /**
+   * How far away a shot aimed this way should come down: at whoever, or whichever deer, is closest to the line of aim,
+   * otherwise at a shack on it.
+   */
+  aimDistance(me: Player, aim: number): number {
+    const { maxRange } = shotStats(me.item);
+    const targets = [
+      ...this.players.filter((q) => q !== me && !q.ghost && this.canSeePlayer(me, q)),
+      ...this.deer.filter((d) => alive(d) && this.canSeeDeer(me, d)),
+    ];
+    let best: number | undefined;
+    let bestOff = 0.3;
+    for (const q of targets) {
+      const d = dist(me.pos, q.pos);
+      const off = Math.abs(angleDiff(heading(sub(q.pos, me.pos)), aim));
+      if (d > maxRange || off >= bestOff) continue;
+      bestOff = off;
+      best = d;
+    }
+    if (best !== undefined) return best;
+    for (const s of this.shacks) {
+      const d = dist(me.pos, s.pos);
+      if (s.owner === me.id || d > maxRange) continue;
+      const off = Math.abs(angleDiff(heading(sub(s.pos, me.pos)), aim));
+      if (off * d < 1.2 && d < (best ?? Infinity)) best = d;
+    }
+    return best ?? ARROW_DEFAULT_RANGE;
+  }
+
   /** Whether a player sees a deer: the living do, from as far as a mushroom. */
   canSeeDeer(p: Player, d: Deer): boolean {
     return !p.ghost && dist(p.pos, d.pos) <= deerSightRange(p.skills);
@@ -2973,7 +3008,7 @@ export class Sim {
     let off = POINT_BLANK_AIM;
     const dir = fromHeading(p.facing);
     for (const d of this.deer) {
-      if (!alive(d) || !within(p.pos, d.pos, POINT_BLANK)) continue;
+      if (!alive(d) || !within(p.pos, d.pos, sureHit(d))) continue;
       const rel = sub(d.pos, p.pos);
       const side = Math.abs(rel.x * dir.z - rel.z * dir.x);
       if (dot(rel, dir) <= 0 || side > off) continue;
@@ -3624,7 +3659,7 @@ export class Sim {
     if (!c) return;
     this.herdBackAt.delete(herd);
     for (let i = 0; i < HERD_SIZE; i++) {
-      this.deer.push({ id: this.nextDeerId++, herd, pos: w.findLand(rng, c, 0, HERD_SPREAD), vel: v(0, 0), facing: this.herdWay(herd) + rng.range(-HERD_TURN, HERD_TURN), state: 'graze', until: this.time + rng.range(0, 4), ran: 0 });
+      this.deer.push({ id: this.nextDeerId++, herd, pos: w.findLand(rng, c, 0, HERD_SPREAD), vel: v(0, 0), facing: this.herdWay(herd) + rng.range(-HERD_TURN, HERD_TURN), state: 'graze', until: this.time + rng.range(0, 4), ran: 0, wary: 0 });
     }
   }
 
@@ -3643,7 +3678,7 @@ export class Sim {
       const y = a.y + a.vy * t - 0.5 * ARROW_GRAVITY * t * t - this.world.groundAt(d.pos);
       return y > -0.5 && y < DEER_HEIGHT + 0.5;
     });
-    const hop = near.length ? dodge(d.pos, near) : undefined;
+    const hop = near.length ? dodge(d.pos, near, calm(d) ? DODGE_REACT_CALM : DODGE_REACT) : undefined;
     if (hop) {
       if (!this.volleys.has(d.id)) this.volleys.set(d.id, new Map());
       for (const a of near) this.volleys.get(d.id)!.set(a.owner, time);
@@ -3657,9 +3692,13 @@ export class Sim {
 
     const around = living.filter((p) => within(p.pos, d.pos, DEER_AWARE)).map((p) => p.pos);
     const close = around.some((p) => dist(p, d.pos) <= DEER_ALARM);
-    if ((d.state === 'graze' || d.state === 'hop') && close && living.some((p) => deerNotices(d, p))) {
-      const way = widestGap(d.pos, around)!.way;
-      this.startleHerd(d, way);
+    if (calm(d)) {
+      const seen = living.filter((p) => deerWatches(d, p));
+      if (!seen.length) d.wary = 0;
+      else if (seen.some((p) => len(p.vel) > DEER_STILL || p.jumpY > 0)) d.wary += dt;
+      const gap = widestGap(d.pos, around);
+      // Surrounded, it has nowhere to go: it stays until someone comes close.
+      if (gap && (living.some((p) => deerHears(d, p)) || (d.wary >= DEER_REACT && gap.width >= CORNER_GAP))) this.startleHerd(d, gap.way);
     }
     if (d.state === 'flee' || d.state === 'cornered') {
       const gap = widestGap(d.pos, around);
@@ -3742,6 +3781,7 @@ export class Sim {
     d.state = 'flee';
     d.facing = way;
     d.ran = 0;
+    d.wary = 0;
   }
 
   private calm(d: Deer) {

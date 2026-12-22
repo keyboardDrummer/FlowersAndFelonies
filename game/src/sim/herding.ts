@@ -7,8 +7,9 @@
  * Then it darts about inside the circle, and bolts when that opens up. It takes a weapon to kill it: a blade, or an
  * arrow from so close that it cannot react. A slingshot's stone only makes it run. Everyone around gets the full pay.
  *
- * Alone, you have to sneak up on it from right behind: it sees nearly all around (see DEER_BLIND), and the herd warns
- * each other. A shot from close enough always hits.
+ * Alone, you have to sneak up on it: it sees anyone move nearly all around (see DEER_BLIND), and the herd warns each
+ * other. So creep closer while they have their backs to you, and keep still while one of them looks your way. A shot
+ * from close enough always hits.
  *
  * The last way is to shoot from afar. A deer hops aside for the shot that would hit it first, but cannot turn in
  * mid-hop or right after it lands: one archer hardly ever hits, several shooting together may.
@@ -29,6 +30,8 @@ export interface Deer {
   until: number;
   /** How far it ran since it was startled (meters). */
   ran: number;
+  /** How long it has seen someone move, since it last had nobody in view (seconds): at DEER_REACT it runs. */
+  wary: number;
 }
 
 /** How many herds a zone has, when it does not say (see Zone.games). */
@@ -42,16 +45,24 @@ export const COINS_PER_DEER = 60;
 
 /** A deer runs from a player it notices this close (meters): it hears anyone who does not sneak. */
 export const DEER_ALARM = 10;
-/** It sees nearly all around. Only this far to either side of straight behind it (radians) it does not see someone sneaking... */
+/** It sees someone move from this close (meters), sneaking or not, but not someone who keeps still... */
+export const DEER_SIGHT = 15;
+/** ...once they moved in its view for this long (seconds): time to freeze when it turns around. */
+export const DEER_REACT = 0.6;
+/** Slower than this (m/s) is keeping still. */
+export const DEER_STILL = 0.5;
+/** It sees nearly all around. Only this far to either side of straight behind it (radians) it does not. */
 export const DEER_BLIND = (30 / 180) * Math.PI;
-/** ...until they are this close (meters): just out of reach of a sword or an axe, lunge and all, but not of a spear. */
+/** This close (meters) it notices anyone, also behind it or keeping still: just out of reach of a sword or an axe, lunge and all, but not of a spear. */
 export const DEER_TOUCH = 4;
 /** The deer of a herd graze facing about the same way (give or take this, radians), and turn after so many seconds. */
 export const HERD_TURN = 0.2;
-export const HERD_WAY_MIN = 15;
-export const HERD_WAY_MAX = 30;
+export const HERD_WAY_MIN = 8;
+export const HERD_WAY_MAX = 16;
 /** An arrow at a deer from this close (meters) hits: one that would pass within POINT_BLANK_AIM of its middle flies right at it. */
 export const POINT_BLANK = 5;
+/** At a deer that did not notice anyone yet, that goes from this close. */
+export const POINT_BLANK_CALM = 7;
 export const POINT_BLANK_AIM = 1;
 /** Once running it looks out for players this close; those also share in the pay. */
 export const DEER_AWARE = 22;
@@ -85,8 +96,10 @@ export const HERD_SPREAD = 4;
 
 /** A deer sees an arrow coming this long before it hits (seconds). */
 export const DODGE_NOTICE = 0.5;
-/** It cannot react to a shot that hits sooner than this (seconds): one from up to about 5 m away. */
+/** It cannot react to a shot that hits sooner than this (seconds): one from POINT_BLANK away... */
 export const DODGE_REACT = 0.2;
+/** ...or, when it did not notice anyone yet, from POINT_BLANK_CALM. */
+export const DODGE_REACT_CALM = 0.28;
 /** It hops aside for one that would pass this close (meters). */
 export const DODGE_MISS = 1.1;
 /** The hop aside: speed and seconds. */
@@ -104,13 +117,19 @@ export const VOLLEY_SECONDS = 2;
 export { mushroomSightRange as deerSightRange } from './mushrooms';
 
 export const alive = (d: Deer) => d.state !== 'dead';
+/** Whether it did not notice anyone: it grazes, or hops about. */
+export const calm = (d: Pick<Deer, 'state'>) => d.state === 'graze' || d.state === 'hop';
+/** From how close an arrow at this deer always hits (meters). */
+export const sureHit = (d: Pick<Deer, 'state'>) => (calm(d) ? POINT_BLANK_CALM : POINT_BLANK);
 
-/** Whether a grazing deer notices a player: by ear, or, when they sneak, by sight. */
-export function deerNotices(d: Pick<Deer, 'pos' | 'facing'>, p: { pos: Vec2; sneaking: boolean }): boolean {
-  const far = dist(p.pos, d.pos);
-  if (far > DEER_ALARM) return false;
-  if (!p.sneaking || far <= DEER_TOUCH) return true;
-  return Math.abs(angleDiff(heading(sub(p.pos, d.pos)), d.facing)) < Math.PI - DEER_BLIND;
+/** Whether a grazing deer notices a player at once: it hears them, or they are right next to it. */
+export function deerHears(d: Pick<Deer, 'pos'>, p: { pos: Vec2; sneaking: boolean }): boolean {
+  return dist(p.pos, d.pos) <= (p.sneaking ? DEER_TOUCH : DEER_ALARM);
+}
+
+/** Whether a deer looks a player's way, close enough to see them move: it does unless its back is turned to them. */
+export function deerWatches(d: Pick<Deer, 'pos' | 'facing'>, p: { pos: Vec2 }): boolean {
+  return dist(p.pos, d.pos) <= DEER_SIGHT && Math.abs(angleDiff(heading(sub(p.pos, d.pos)), d.facing)) < Math.PI - DEER_BLIND;
 }
 
 /**
@@ -146,13 +165,13 @@ function passing(s: Shot, at: Vec2): { t: number; side: number } {
 }
 
 /** Which way a deer hops for the shots coming at it, and the shot it hops for; undefined when none will hit. */
-export function dodge<T extends Shot>(at: Vec2, shots: T[]): { way: Vec2; shot: T } | undefined {
+export function dodge<T extends Shot>(at: Vec2, shots: T[], react = DODGE_REACT): { way: Vec2; shot: T } | undefined {
   let first: T | undefined;
   let soonest = DODGE_NOTICE;
   let side = 0;
   for (const s of shots) {
     const p = passing(s, at);
-    if (p.t < DODGE_REACT || p.t > soonest || Math.abs(p.side) > DODGE_MISS) continue;
+    if (p.t < react || p.t > soonest || Math.abs(p.side) > DODGE_MISS) continue;
     first = s;
     soonest = p.t;
     side = p.side;

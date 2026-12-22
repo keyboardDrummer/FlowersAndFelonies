@@ -101,7 +101,7 @@ import {
 import { BAG_SIZE, HANDLING_TIME, HEIST_DURATION, HEIST_LOOT, HIDE_MIN_DIST, COINS_PER_LOOT, STASH_CHECK, STASH_SIGHT } from './sim/heist';
 import { releaseNotesHtml } from './version';
 import { GameType, ZONES } from './sim/zones';
-import { COINS_PER_DEER, DEER_ALARM, DEER_AWARE, DEER_BLIND, DEER_RUN, DEER_TOUCH, HERD_DELAY, HERD_SIZE, POINT_BLANK, deerSightRange } from './sim/herding';
+import { COINS_PER_DEER, DEER_ALARM, DEER_AWARE, DEER_BLIND, DEER_RUN, DEER_SIGHT, DEER_TOUCH, HERD_DELAY, HERD_SIZE, POINT_BLANK, POINT_BLANK_CALM, deerSightRange } from './sim/herding';
 import { COINS_PER_MUSHROOM, MUSHROOM_DELAY, MUSHROOM_SECONDS, mushroomSightRange } from './sim/mushrooms';
 import { BLIND_SPOT_ANGLE } from './sim/constants';
 import { COINS_PER_GLASS, DRY_GRIP, GLASS_SECONDS, STRIKE_RADIUS, STRIKE_WARNING, WET_GRIP } from './sim/storm';
@@ -409,13 +409,13 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
       <p>Herds of ${HERD_SIZE} deer hop and graze on the land. There is no totem and no clock: find a herd and hunt it. Every deer killed pays
       ${COINS_PER_DEER} coins (×1) to <b>each</b> player within ${DEER_AWARE} m of it, so bring friends. It takes a <b>bow or a blade</b> to kill one: a shield will not do, and a stone from your slingshot only makes the herd run, away from you.</p>
       <ul>
-        <li>A deer runs from anyone it notices within ${DEER_ALARM} m, at least ${DEER_RUN} m far and faster than any player or bike. The deer around it run along.</li>
-        <li>It hops aside for a single arrow it sees coming, but an arrow from within ${POINT_BLANK} m <b>always hits</b>, unless something stands in between.</li>
-        <li><b>Alone, sneak up on it.</b> A deer hears anyone who does not sneak. It also sees nearly all around: only in a wedge of ${Math.round((DEER_BLIND * 360) / Math.PI)}° right behind it can you
-        creep closer, up to ${DEER_TOUCH} m. One deer that notices you warns the others. A herd faces about the same way and turns now and then: wait behind them, out of earshot, for your chance. That is close enough for a bow, or for the long thrust of a <b>spear</b>. A sword or an axe needs a cornered deer.</li>
+        <li>A deer hears anyone who does not sneak within ${DEER_ALARM} m, and sees anyone <b>move</b> within ${DEER_SIGHT} m. Then it runs, at least ${DEER_RUN} m far and faster than any player or bike. The deer around it run along.</li>
+        <li>It hops aside for a single arrow it sees coming, but an arrow from within ${POINT_BLANK} m, or ${POINT_BLANK_CALM} m when the deer did not notice anyone yet, <b>always hits</b>, unless something stands in between.</li>
+        <li><b>Alone, sneak up on it.</b> It looks your way unless its back is turned to you (a wedge of ${Math.round((DEER_BLIND * 360) / Math.PI)}° behind it). Creep closer while they all have their backs to you, and
+        <b>keep still</b> as soon as one looks your way: its head goes up. One deer that notices you warns the others. A herd faces about the same way and turns now and then. At ${DEER_TOUCH} m they notice you anyhow. That is close enough for a bow, or for the long thrust of a <b>spear</b>. A sword or an axe needs a cornered deer.</li>
         <li>It runs for the middle of the <b>widest gap</b> between the players around it. From one player that is straight away, and two
         always leave a way out. With <b>three or more</b> spread evenly around it, it is cornered: it darts about inside the circle, away from whoever is nearest, and slips out if it gets between two of you.</li>
-        <li>So make a wide circle first, a little over ${DEER_ALARM} m off, and then close in from all sides. Keep the circle even while you draw it tight, and
+        <li>So make a wide circle first, a little over ${DEER_SIGHT} m off, and then close in from all sides. Keep the circle even while you draw it tight, and
         shoot from close by or strike. Mind who stands behind the deer: arrows and blades kill your friends too.</li>
         <li>From afar, shoot <b>together</b>: a deer cannot turn in mid-hop. Shoot from different sides, or one at the deer and one just to each side of it. The archers whose shots it had just dodged are paid too.</li>
         <li>When a whole herd is dead, a new one comes ${HERD_DELAY} s later, where nobody is.</li>
