@@ -237,14 +237,14 @@ export const STUN_WISH: Lean = { peaceful: 0.5, aggressive: 1 };
 export const BUILD_RESERVE: Lean = { solo: 1.7, team: 1.1 };
 /** ...at most this often (seconds), and not this close to one of the same kind. */
 const BUILD_EVERY = 60;
-const BUILD_SPREAD = 60;
+export const BUILD_SPREAD = 60;
 /**
- * A bot about to build walks to a lightning rod this close (meters) to build under its guard, unless one of the same kind
- * stands this close to the rod: a little closer than otherwise is fine, but no crowding.
+ * A bot that would build within this distance (meters) of a lightning rod builds within the rod's reach instead, or not at
+ * all: just outside, a shack burns next to its guard. The rod only moves what a bot would build there anyway: shacks of a
+ * kind keep BUILD_SPREAD apart at a rod too, and no bot comes from farther away for it.
  */
-const ROD_DETOUR = 90;
-const ROD_SPREAD = 40;
-/** It gives up after this long (seconds, on top of the walk), and then builds where it is for a while. */
+export const ROD_CLOSE = 40;
+/** It gives up after this long (seconds, on top of the walk), and then leaves the rod alone for a while. */
 const ROD_PATIENCE = 20;
 const ROD_REST = 60;
 /**
@@ -826,33 +826,36 @@ export class BotBrain {
       this.rodErrand = null;
       return;
     }
+    const clear = (k: ShackKind, at: Vec2) => !sim.shacks.some((s) => s.kind === k && s.owner >= 0 && dist(s.pos, at) < BUILD_SPREAD);
     const e = this.rodErrand;
     if (e) {
       if (sim.time > e.until || !this.usableRod(e.rod) || this.standing(e.kind) > e.count || !this.freeForErrand()) {
         this.rodErrand = null;
         this.rodAgainAt = sim.time + ROD_REST;
-      } else if (within(sim.buildSpot(p), e.rod.pos, ROD_REACH - 1) && !sim.inArena(p.pos) && !sim.buildProblem(p, p.facing, e.kind)) {
+      } else if (within(sim.buildSpot(p), e.rod.pos, ROD_REACH - 1) && clear(e.kind, p.pos) && !sim.inArena(p.pos) && !sim.buildProblem(p, p.facing, e.kind)) {
         this.rodErrand = null;
         this.orderShack(e.kind);
       }
       return;
     }
-    const clear = (k: ShackKind, at: Vec2, gap: number) => !sim.shacks.some((s) => s.kind === k && s.owner >= 0 && dist(s.pos, at) < gap);
-    const short = this.shortages();
-    if (short.length && sim.time >= this.rodAgainAt && this.freeForErrand()) {
-      const rods = sim.shacks.filter((s) => this.usableRod(s) && dist(s.pos, p.pos) < ROD_DETOUR).sort((a, b) => dist(a.pos, p.pos) - dist(b.pos, p.pos));
-      for (const kind of short) {
-        const rod = rods.find((r) => clear(kind, r.pos, ROD_SPREAD));
-        const at = rod && this.besideRod(rod);
-        if (!at) continue;
-        this.rodErrand = { rod, kind, count: this.standing(kind), at, until: sim.time + ROD_PATIENCE + dist(p.pos, rod.pos) / WALK_SPEED };
-        this.onBuild(kind);
-        return;
-      }
+    const kinds = this.shortages().filter((k) => clear(k, p.pos));
+    if (!kinds.length || sim.inArena(p.pos) || sim.buildProblem(p, p.facing, kinds[0])) return;
+    // It would build here. Close to a lightning rod, that becomes within its reach.
+    const spot = sim.buildSpot(p);
+    const rods = sim.shacks.filter((s) => this.usableRod(s) && within(s.pos, spot, ROD_CLOSE)).sort((a, b) => dist(a.pos, spot) - dist(b.pos, spot));
+    if (!rods.length || within(rods[0].pos, spot, ROD_REACH - 1)) {
+      this.orderShack(kinds[0]);
+      return;
     }
-    const kind = short.find((k) => clear(k, p.pos, BUILD_SPREAD));
-    if (!kind || sim.inArena(p.pos) || sim.buildProblem(p, p.facing, kind)) return;
-    this.orderShack(kind);
+    if (sim.time < this.rodAgainAt || !this.freeForErrand()) return;
+    for (const rod of rods) {
+      const at = this.besideRod(rod);
+      const kind = at && kinds.find((k) => clear(k, at));
+      if (!at || !kind) continue;
+      this.rodErrand = { rod, kind, count: this.standing(kind), at, until: sim.time + ROD_PATIENCE + dist(p.pos, rod.pos) / WALK_SPEED };
+      this.onBuild(kind);
+      return;
+    }
   }
 
   private orderShack(kind: ShackKind) {
