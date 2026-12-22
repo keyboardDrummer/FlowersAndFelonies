@@ -3,6 +3,7 @@ import { inViewCone, ViewConePass } from './viewCone';
 import { ZoneAir, ZoneLook, dotTexture, lookOf } from './zoneLooks';
 import { StormViews } from './storm';
 import { CSS2DObject, CSS2DRenderer } from 'three/examples/jsm/renderers/CSS2DRenderer.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Rng, Vec2, angleDiff, dist, heading, nearCopy, sub, wrapDelta } from '../sim/math';
 import {
   ARROW_LAUNCH_HEIGHT,
@@ -534,6 +535,8 @@ export class WorldView {
 
   private buildStatic(w: World) {
     const s = this.scene;
+    // update() brings everything's place up to date once a frame, not once for each time the scene is drawn.
+    s.matrixWorldAutoUpdate = false;
     const look = (this.look = lookOf(w.zone));
     this.viewCone.setVeil(look.veil);
     s.background = new THREE.Color(look.sky);
@@ -556,7 +559,7 @@ export class WorldView {
     const land = this.landscape;
     land.add(this.buildTerrain(w));
     land.add(this.buildWater(w));
-    for (const b of w.bridges) land.add(this.buildBridge(b));
+    for (const m of this.buildBridges(w.bridges)) land.add(m);
 
     const rng = new Rng(42);
     const rot = () => new THREE.Quaternion().setFromEuler(new THREE.Euler(0, rng.range(0, 6), 0));
@@ -758,29 +761,33 @@ export class WorldView {
     return group;
   }
 
-  private buildBridge(b: Bridge): THREE.Group {
-    const g = new THREE.Group();
-    const wood = lambert(0x8a6a42);
-    const dark = lambert(0x6b4f30);
-    const deck = new THREE.Mesh(new THREE.BoxGeometry(b.width, 0.25, b.length), wood);
-    deck.castShadow = true;
-    deck.receiveShadow = true;
-    g.add(deck);
-    for (const side of [-1, 1]) {
-      const rail = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, b.length), dark);
-      rail.position.set((side * b.width) / 2, 0.85, 0);
-      g.add(rail);
-      for (let t = -b.length / 2 + 0.3; t <= b.length / 2; t += 2) {
-        const post = new THREE.Mesh(new THREE.BoxGeometry(0.15, 1.6, 0.15), dark);
-        post.position.set((side * b.width) / 2, 0.1, t);
-        g.add(post);
+  /**
+   * All bridges, as one mesh of decks and one of rails and posts: as separate planks and posts, times the
+   * nine copies of the land, they were hundreds of draw calls each frame.
+   */
+  private buildBridges(bridges: Bridge[]): THREE.Mesh[] {
+    if (!bridges.length) return [];
+    const decks: THREE.BufferGeometry[] = [];
+    const rails: THREE.BufferGeometry[] = [];
+    for (const b of bridges) {
+      const place = compose(
+        b.center.x, (b.yA + b.yB) / 2, b.center.z,
+        new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.atan2(b.yB - b.yA, b.length), heading(b.dir), 0, 'YXZ')),
+        1, 1, 1,
+      );
+      const box = (to: THREE.BufferGeometry[], w: number, h: number, l: number, x: number, y: number, z: number) =>
+        to.push(new THREE.BoxGeometry(w, h, l).translate(x, y, z).applyMatrix4(place));
+      box(decks, b.width, 0.25, b.length, 0, 0, 0);
+      for (const side of [-1, 1]) {
+        const x = (side * b.width) / 2;
+        box(rails, 0.12, 0.12, b.length, x, 0.85, 0);
+        for (let t = -b.length / 2 + 0.3; t <= b.length / 2; t += 2) box(rails, 0.15, 1.6, 0.15, x, 0.1, t);
       }
     }
-    g.position.set(b.center.x, (b.yA + b.yB) / 2, b.center.z);
-    g.rotation.order = 'YXZ';
-    g.rotation.y = heading(b.dir);
-    g.rotation.x = -Math.atan2(b.yB - b.yA, b.length);
-    return g;
+    const deck = new THREE.Mesh(mergeGeometries(decks), lambert(0x8a6a42));
+    deck.castShadow = true;
+    deck.receiveShadow = true;
+    return [deck, new THREE.Mesh(mergeGeometries(rails), lambert(0x6b4f30))];
   }
 
   /**
@@ -2040,6 +2047,7 @@ export class WorldView {
     this.air?.update(dt, time, target);
     this.sun.target.position.copy(target);
 
+    this.scene.updateMatrixWorld();
     this.viewCone.render(this.scene, this.camera, target, this.cameraYaw, this.movers());
     this.labels.render(this.scene, this.camera);
   }

@@ -12,7 +12,7 @@ import { loadWardrobe, saveWardrobe } from './wardrobe';
 import { addFriend, loadFriends, myFriendCode, myTag, removeFriend } from './friends';
 import { HumanInput } from './input';
 import { Guest, Host, InputPump, MAX_GUESTS, clientId, joinCode, privatePeerId, publicSize } from './net';
-import { frameTick, localStats } from './quality';
+import { FpsMeter, frameTick, localStats } from './quality';
 import { PublicSession } from './session';
 import { PLAYTESTS, startPlaytest } from './playtest';
 import { WorldView, escapeHtml } from './render/view';
@@ -506,7 +506,9 @@ function run(
   const STEP = 1 / 60;
   let acc = 0;
   let last = performance.now();
+  const fps = new FpsMeter();
   const frame = (now: number) => {
+    const began = performance.now();
     const dt = Math.min(0.1, (now - last) / 1000);
     last = now;
     frameTick(dt);
@@ -530,6 +532,8 @@ function run(
     shack.update();
     saveWardrobe(me);
     sounds();
+    const line = fps.frame(began, performance.now());
+    if (line) $('fps').textContent = line;
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);
