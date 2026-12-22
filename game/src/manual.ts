@@ -206,7 +206,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
     id: 'basics',
     title: 'Basics',
     html: () => `
-      <p>World of Players is one big landscape full of small games that everyone plays at the same time. You walk from
+      <p>Flowers &amp; Felonies is one big landscape full of small games that everyone plays at the same time. You walk from
       game to game: <b>flower hunts</b>, <b>pigeon shoots</b>, <b>heists</b> and <b>keep-up fields</b>, chase <b>mushrooms</b>, herd <b>deer</b>, plus <b>totems</b> that hand out
       quests to fight or to stop fights. AI players play by the same rules as you and fill the free places.
       They only attack when a kill pays them coins: on a devil's or angel's quest, in a duel or a revenge, or for a survivor's bounty.</p>
