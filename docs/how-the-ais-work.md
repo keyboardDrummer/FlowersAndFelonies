@@ -82,7 +82,14 @@ Every bot sits near a corner, at most 0.15 away on each axis, always at the same
 | races for a mushroom it sees | 100% | 70% | 100% | 70% |
 | uses its slingshot in a fight (per opponent) | 100% | 100% | 50% | 50% |
 
-A bot builds a shack once it has 1.7 (soloist) to 1.1 (team player) times its cost in coins.
+Bots build until there are enough buildings, but are slow to replace a lost one. A bot builds a shack (a market, cobbler, smithy or bowyer) when all of this holds:
+
+- There are too few. Enough for 40 players is one market and three of each of the others. Shacks built by humans count too.
+- A shack lost in the last 3 minutes still counts as standing. An average player earns a shack in about that time, so humans slowly take over by filling a gap before a bot does.
+- None of that kind built by a player stands within 60 m.
+- The bot has 1.7 (soloist) to 1.1 (team player) times the cost in coins.
+
+It builds where it happens to be, or at a lightning rod if one is within 90 m that no storm has used yet: then it walks there and builds within the rod's reach. It skips the rod if one of the same kind stands within 40 m of it or there is no room around it outside the games, and gives up if it finds no room there in 20 seconds. Bots build no lightning rods.
 
 On top of its type, a bot has three traits:
 
@@ -190,9 +197,13 @@ A duel starts with a ritual instead of a totem: the player keeps still for 3 sec
 - **Keeping still.** During a ritual the bot stands still and does nothing else. If it spots someone armed nearby, it breaks the ritual off and carries on as usual.
 - **Fighting.** In a duel only the opponent counts. A bot fights them like a devil, with whatever it holds, when they are within 60 m and in sight. Otherwise it walks to where it last saw or sensed them, for up to 25 seconds. When that trail is cold, it keeps still for the compass ritual to sense them again, or gathers flowers until its Sixth sense allows the ritual.
 
+### Living bots: shopping
+
+A living bot goes to the market when it is a little idle: it has just picked another game to play, or it is looking for flowers and knows of none. The market must be within 80 m. It buys random clothes or a song it does not own, for at most a third of its coins, and keeps enough for boots. It prefers an empty clothing slot or its first song. After a visit it does not go again for 2 minutes. It does not go while on a quest, in a duel, in a heist or on its way to a totem.
+
 ### Ghost bots: shopping and reviving
 
-- **Shopping.** Once per death, a ghost with coins goes to the nearest market (a shack, neutral or player-built) if the detour on the way to a revival totem is at most 30 m. It buys a random affordable item it does not own, preferring an empty clothing slot, and gives up after 20 seconds.
+- **Shopping.** Once per death, a ghost with coins goes to the nearest market (a shack, neutral or player-built) if the detour on the way to a revival totem is at most 30 m. It buys a random affordable item (clothes or a song) it does not own, preferring an empty clothing slot or its first song, and gives up after 20 seconds.
 - **Reviving.** It picks a known revival totem at random, weighted toward near ones (1 / distance²) and away from totems other ghosts already head for. If it knows none, or only ones over 40 m away, it senses the way with Q. Meanwhile it roams 30 to 60 m at a time.
 
 ## Moving around the world
@@ -207,7 +218,7 @@ Bots cross the landscape with a path finder on a 1 m grid. It avoids boulders, t
 
 ## Where bots come from
 
-- **Solo game.** The start screen offers up to 100 bots. They start at random places on dry land across the map. Bigger crowds get more revival totems (5, plus 1 per 8 bots). (Markets no longer grow with the crowd: they are shacks, and bots do not build them.)
+- **Solo game.** The start screen offers up to 100 bots. They start at random places on dry land across the map. Bigger crowds get more revival totems (5, plus 1 per 8 bots). (Markets are shacks: see above for when bots build them.)
 - **Public game.** A public game always holds 40 players. Bots fill the places humans do not take: each human who joins replaces one bot, and each human who leaves brings one back.
 - **Which bot leaves.** The one furthest from any human, preferring bots that are not in a game or on a quest.
 - **Where a new bot appears.** Of six random spots, the one furthest from any human, so nobody sees it pop up.

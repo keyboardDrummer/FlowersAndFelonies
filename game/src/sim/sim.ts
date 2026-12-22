@@ -201,7 +201,7 @@ export const BLOOM_GAME_TURN_SECONDS = 20;
 export const BLOOM_FLOWERS = 16;
 /**
  * A bloom grows back one picked or trampled flower every this many seconds, however many are gone. That keeps up with
- * four to five players; more of them share the same flowers, so each earns less (see formula.md and blooms.test.ts).
+ * four to five players; more of them share the same flowers, so each earns less (see balanceGuide.md and blooms.test.ts).
  */
 export const FLOWER_REGROW_SECONDS = 0.45;
 export const HIDDEN_FLOWER_SHARE = 0.4;

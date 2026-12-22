@@ -334,7 +334,7 @@ describe('herding', () => {
     for (let i = 0; i < 4; i++) {
       const pos = sim.world.findLand({ next: () => (i * 0.37 + 0.1) % 1, range: (a: number, b: number) => a + (b - a) * ((i * 0.37 + 0.1) % 1) } as never, sim.world.spawnPoint, 0, 40);
       const p = sim.addPlayer({ name: `C${i}`, color: 0, skills, pos });
-      if (!i) p.item = p.carried = 'bow';
+      if (i < 2) p.item = p.carried = 'bow'; // (with one bow, some teams get none in this time)
       ai.add(p, { ...BOT_TYPES.socialite });
     }
     let biggest = 0;

@@ -51,7 +51,7 @@ export interface Zone {
   duelWish: number;
   /** The kinds of which a neutral shack stands there while no player has built one (see Sim.keepNeutralShacks). */
   neutralShacks: ShackKind[];
-  /** The shacks bots like to build. */
+  /** The shacks bots build when there are too few (see PLAYERS_PER_SHACK and REBUILD_WAIT in ai.ts). */
   botShacks: ShackKind[];
   terrain: Terrain;
 }
@@ -71,7 +71,7 @@ export const PLAIN: Zone = {
   reviveDistance: 40,
   duelWish: 1,
   neutralShacks: [],
-  botShacks: ['melee', 'ranged', 'boots'],
+  botShacks: ['melee', 'ranged', 'boots', 'fun'],
   terrain: USUAL_LAND,
 };
 
@@ -97,7 +97,7 @@ export const ZONES: (Zone & { id: ZoneId })[] = [
     reviveDistance: 28,
     duelWish: 0,
     neutralShacks: ['melee', 'ranged', 'boots', 'fun'],
-    botShacks: ['melee', 'ranged', 'boots'],
+    botShacks: ['melee', 'ranged', 'boots', 'fun'],
     terrain: { hills: 0.6, boulders: 73, trees: 345, grove: 0.5, open: 0.045, blossom: 0.9, bridgeEvery: 40 },
   },
   {
@@ -113,7 +113,7 @@ export const ZONES: (Zone & { id: ZoneId })[] = [
     reviveDistance: 40,
     duelWish: 0.35,
     neutralShacks: ['melee', 'ranged', 'boots', 'fun'],
-    botShacks: ['melee', 'ranged', 'boots'],
+    botShacks: ['melee', 'ranged', 'boots', 'fun'],
     terrain: USUAL_LAND,
   },
   {
@@ -128,7 +128,7 @@ export const ZONES: (Zone & { id: ZoneId })[] = [
     reviveDistance: 58,
     duelWish: 1,
     neutralShacks: ['melee', 'ranged', 'boots', 'fun'],
-    botShacks: ['melee', 'ranged', 'boots'],
+    botShacks: ['melee', 'ranged', 'boots', 'fun'],
     terrain: { hills: 1.3, boulders: 420, trees: 1500, grove: 0.95, open: 0.2, blossom: 0, bridgeEvery: 85 },
   },
 ];
