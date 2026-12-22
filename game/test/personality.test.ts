@@ -115,10 +115,11 @@ describe('personalities', () => {
     for (const b of botProfiles(100)) expect(weaponsLiked(b.personality).map((x) => x.weapon).sort()).toEqual(liked[botType(b.personality)]);
   });
 
-  it('in the same games, lone wolves duel and turn devil more, and socialites play keep-up more and survivals no less', () => {
+  it('in the same games, lone wolves duel and turn devil more, and socialites play keep-up and survivals more', () => {
     const DT = 1 / 20;
     const n = { wolf: { duels: 0, devil: 0, ball: 0, survival: 0 }, socialite: { duels: 0, devil: 0, ball: 0, survival: 0 } };
-    for (const seed of [1, 2, 3, 4]) {
+    // Eight games, since survivals and devil quests are rare: one or two of each a game.
+    for (const seed of [1, 2, 3, 4, 5, 6, 7, 8]) {
       const sim = new Sim(new World(seed), seed + 1);
       const ai = new AIDirector(sim, seed + 2);
       const skills = { sight: 4, sixthSense: 4, running: 4 };
@@ -141,7 +142,6 @@ describe('personalities', () => {
     expect(n.wolf.duels).toBeGreaterThan(n.socialite.duels);
     expect(n.wolf.devil).toBeGreaterThan(n.socialite.devil);
     expect(n.socialite.ball).toBeGreaterThan(n.wolf.ball * 1.3);
-    // Survivals are rare, none or one in most games: too few to ask for more than this. (SURVIVAL_JOIN is tested above.)
-    expect(n.socialite.survival).toBeGreaterThanOrEqual(n.wolf.survival);
-  }, 60_000);
+    expect(n.socialite.survival).toBeGreaterThan(n.wolf.survival);
+  }, 240_000);
 });
