@@ -127,7 +127,7 @@ The start zone is a smaller map, 260 × 260 m instead of 320 × 320 m, with thre
 | Z | Build a shack (1/2/3): then F or click places it, the wheel or Z turns it, X cancels |
 | M | Music on or off |
 | N | Radio: the next song you own (Shift+N: the one before) |
-| K | Debug mode on or off (only in your own private game or a playtest): shows the middle and the edge of each flower bloom (and on the map also where it is headed), every deer with a beam above it, red when it is cornered, and every pigeon, Sight or not, with a marker over it that shows through the leaves (yellow sitting, orange landing, blue up in the sky), also on the map |
+| K | Debug mode on or off (only in your own private game or a playtest): shows the middle and the edge of each flower bloom (and on the map also where it is headed), every deer with a beam above it, red when it is cornered, every mushroom with a purple beam above it, and every pigeon, Sight or not, with a marker over it that shows through the leaves (yellow sitting, orange landing, blue up in the sky), also on the map |
 | H / P | Manual (abilities, keys, the games and scoring; also on the start screen) / pause (pause only works when playing alone) |
 
 ## How the design doc rules map to the game
@@ -137,12 +137,12 @@ The start zone is a smaller map, 260 × 260 m instead of 320 × 320 m, with thre
 | Blooms | Flower hunt has no arena, totem or timer. Flowers grow in blooms (six on the usual map): circles of 20 m radius that travel at 1.5 m/s from one dry place with bushes to the next, 60 to 140 m away. They repel each other: one that comes within 45 m of another (between their middles) turns away, so they never overlap. They are not on the map and have no ring: only their flowers show where they are |
 | Flowers | Flowers only grow on the ground the front edge of a bloom has just reached: one every 0.9 s, in a bush whenever the edge reaches one (about a third of them), however many players are in it. Picked and trampled flowers do not grow back, and flowers the bloom leaves behind wither. A bloom nobody picks in has about 23 flowers |
 | Watching others pays | Whoever is picking shows where a bloom is. Following them earns you flowers, and costs them little while there are at most four or five of you |
-| Crowded blooms | A bloom grows enough for four to five players. More of them share the same flowers: with bots, each earns about 230 coins a minute with 5 players, 140 with 8 and 115 with 10 (×1) |
+| Crowded blooms | A bloom grows enough for four to five players. More of them share the same flowers: with bots, each earns about 220 coins a minute with 5 players, 140 with 8 and 110 with 10 (×1) |
 | No edge of the world | The map wraps around: walk off the east edge and you come back in from the west, and the same for north and south. Hills, streams and groves continue seamlessly across, and distances, fights, arrows, bot paths and both maps all take the short way around |
 | Bloom finding ritual | B, then the last number: keep still for 3 s (6 Sixth sense), and a compass points to the middle of the nearest bloom for 10 s, following it as it moves. Anyone can do it, any time. Bots do not use it |
 | Flower finding ritual | B, then the number after Find a bloom: keep still for 3 s (5 Sixth sense); for 15 s a compass and a beam lead to the nearest flower, however far, and on to the next when it is gone. Bots do not use it |
 | Open to all | Anyone can pick, with nothing to start. Sprinting over a flower in the open tramples it |
-| Rewards | 20 coins per flower you pick, which takes 1.6 s |
+| Rewards | 20 coins per flower you pick, which takes 2 s |
 | No killing in sports | Picking flowers has no contact between players. Fighting happens through the quest totems instead |
 | Main skills: Sight, Sixth sense: quests, Running | 12 skill points to spend before playing. Sight sets how far you see flowers (and bush-hidden ones) and notice totems, Sixth sense the size and refill speed of the Sixth sense bar and the reach of its spells, Running sprint speed and stamina |
 | Coins visible on every player | Shown on name tags and the leaderboard |
@@ -186,7 +186,7 @@ Herds of five deer hop and graze on the land. There is no totem: whoever finds a
 | Killing | Any blade or bow, but no shield. A slingshot's stone makes the herd run away from the slinger; deer do not dodge stones. An arrow from within 5 m flies right at it (when aimed within 1 m of its middle) and it cannot dodge it. Players with bows who just walk in from all sides never get it with one or two, 56% of the time with three, 84% with four, 92% with five. Missed arrows kill whoever is behind the deer |
 | From afar | It hops 1.6 m aside for the arrow that would hit it first, then cannot dodge for 0.3 s. A lone archer practically never hits; three shooting together from different sides hit about 70% of the time |
 | Pay | 60 coins (×1) to every player within 22 m of the killed deer, and to archers whose arrows it dodged in the last 2 s |
-| Bots | Socialites form teams of three to five (`HerdTeam` in `src/sim/ai.ts`), with at least one who has a bow or a blade. With fewer than two such socialites a herd, one with the coins buys a bow (`armHunter`) |
+| Bots | Socialites form teams of three to five (`HerdTeam` in `src/sim/ai.ts`), with at least one who has a bow or a blade. With fewer than two such socialites a herd, one with the coins buys a bow (`armHunter`). They invite humans, whose bow or blade counts too (see Emojis) |
 | Playtest | `Herding deer` in the Playtests menu |
 | Measuring | `TUNE=1 TUNE_ZONE=start npx vitest run test/herding.test.ts -t measure` prints what 40 bots kill and earn |
 
@@ -336,7 +336,7 @@ The orbs circling a revival totem show its charges.
 | Prices (`src/sim/weapons.ts`) | Sword 10, bow 20, spear 50, great axe 70, longbow 45, crossbow 60, shield 50 coins |
 | The shield | F raises it, holding F keeps it up. While it is up it stops blades and arrows from the front (half-angle 1.3 rad), and you move at 45% speed. Raising it into someone, or walking into them with it up (0.6 m edge to edge), knocks their weapon away: they have only the slingshot until they buy one, pick one up or die. A shield cannot take a slingshot. A shield cannot kill. Disarming a duelist ends the duel with no winner. An angel who disarms a devil is paid as for a kill (+60). A disarmed devil stops being a devil: their quest ends at once (other quests go on) |
 | Bots arm too | Once per life a bot with no quest, three times the price in coins and a shack that sells it within 60 m may buy a weapon its personality likes (lone wolves: spear, axe, crossbow; the others: longbow or shield). A disarmed bot walks to the nearest shack and buys what it can pay for. Shield bots raise it within 4 m of their target and walk into them |
-| Bots build | Until there are enough for the crowd (`PLAYERS_PER_SHACK`: a market per 40 players, a smithy and a bowyer per 14, a cobbler per 13), and not within 60 m of one of that kind. They leave the place of a lost one open for 3 minutes (`REBUILD_WAIT`), so humans slowly take over by filling the gap first. Shacks of humans count too. With an unused lightning rod within 90 m, and none of the same kind within 40 m of that, they walk there and build under its guard; they build no rods |
+| Bots build | Until there are enough for the crowd (`PLAYERS_PER_SHACK`: a market per 40 players, a smithy and a bowyer per 14, a cobbler per 13), and not within 60 m of one of that kind. They leave the place of a lost one open for 3 minutes (`REBUILD_WAIT`), so humans slowly take over by filling the gap first. Shacks of humans count too. Where they would build within 40 m of an unused lightning rod (`ROD_CLOSE`), they build within its reach instead, or not there at all; the 60 m between shacks of a kind holds there too; they build no rods |
 | Bots shop | A living bot between two games, or looking for flowers without a clue, visits a market within 80 m at most every 2 minutes, and buys clothes or a song for at most a third of its coins. Ghost bots shop on the way to a revival totem |
 | Bots wreck | A devil bot goes for a shack within 60 m unless a victim is within 10 m |
 
@@ -414,8 +414,26 @@ Bram (pack hunter) is a steady all-rounder, Ilse (lone wolf) is a fast runner, J
 and has quick reflexes, Noor (hermit) has sharp eyes and slow legs, Fenna (socialite) is a careful searcher,
 and Tijs (lone wolf) is a careless sprinter who tramples flowers. With a sword they close in and swing, with a bow
 they keep their distance and lead their shots, on an angel's quest they go after devils; with nobody to fight they
-gather flowers meanwhile. Without a quest they fight nobody, and may hide from a devil or an avenger out for them. As
+gather flowers meanwhile. Without a quest they fight nobody (except a lone wolf someone who crowds it, see Emojis), and may hide from a devil or an avenger out for them. As
 ghosts they head for a revival totem they know, sensing the way when they know none nearby, or come back for revenge (see Revenge). A lone wolf casts the finding spell for a devil totem, a pack hunter for an angel totem once there are devils, and the peaceful types now and then for any.
+
+**Emojis.** Bots show human players what they want with an emoji over their head (`src/sim/emotes.ts`), for 3 s, turned to whom they
+mean, and only when that player can see it (within 30 m, in view). Bots do not address each other this way.
+
+- 👋🦌 A socialite in a herding team invites a human within 20 m who has their hands free, at most once a minute per human.
+  Whoever then walks up to them within 20 s gets a 👍 and counts as part of the team until they are 35 m away. Two socialites
+  who are one short of a team ask a human to be the third, and give up after 20 s. Someone in the team needs a bow or a blade; if none of the bots has one, they
+  only ask a human who does.
+- 👋🏐 A socialite alone at a keep-up post, with nobody to play with, invites a human within 30 m and waits 20 s for them (and says 👍
+  when they walk onto the field). With a human near an empty field to ask, it finds that field worth going to. A human gets one
+  invitation a minute at most, whichever game it is for.
+- 😠 Pack hunters are angry at a human who walks into a place that is full already (`src/sim/manners.ts`): five others in a bloom or
+  at a pigeon shoot, six at keep-up, eight in a heist. They start after 2 s and repeat it every 8 s.
+- Lone wolves shoot a stone at that human instead, together one every 6 s at most; one that carries a blade or a
+  bow shows 😠 and goes to kill them, though the kill pays nothing: for up to 20 s, as long as it sees them within 35 m, and
+  holding back while anyone else is in the way. With a shield it only looks angry. It all stops when the human leaves or the place is no longer full. Someone who was there before the crowd is left in peace.
+
+The *Crowded bloom* and *Herding deer* playtests show both.
 
 The number of AI players is chosen on the start screen, up to 100. Bots prefer quiet
 places: every other player at or headed for a pigeon shoot makes it count as further away (for a team player, company there makes it count as closer, up to three others). A bloom does so for every player over
@@ -430,6 +448,7 @@ bird in flight, and it takes up to 0.8 s extra to line up the next one, so human
 - `src/sim/`: the game rules and AI, with no rendering, so they run headless in tests.
   - `sim.ts`: players, movement, picking, trampling, the flower blooms, the game spots, pigeons, totems, quests and combat.
   - `ai.ts`: bot brains and the director that runs them.
+  - `emotes.ts`, `manners.ts`: the emojis bots show, and how they treat a human who joins a crowd.
   - `cosmetics.ts`: the clothes and accessories, their prices, and cleaning up a stored wardrobe.
   - `skills.ts`: skill budget and what each rank does. Tuning numbers live here and at the top of `sim.ts`.
   - `world.ts`: the generated landscape (height map, streams, bridges, props, all tiling seamlessly around the wrap-around map) and picking places for the games and blooms.

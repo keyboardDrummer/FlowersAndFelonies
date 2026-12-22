@@ -3,7 +3,7 @@
  * the start menu. They run as a private game on this browser only.
  */
 import { Rng, Vec2, add, dist, fromHeading, len, heading, norm, scale, sub } from './sim/math';
-import { Player, Sim, emptyInput } from './sim/sim';
+import { BLOOM_RADIUS, Player, Sim, bloomPos, emptyInput } from './sim/sim';
 import { botProfiles } from './sim/roster';
 import { ROD_COST, SHACKS, SHACK_COST, isShop } from './sim/shacks';
 import { Skills } from './sim/skills';
@@ -30,6 +30,11 @@ export const PLAYTESTS: Playtest[] = [
     id: 'herding',
     label: 'Herding deer',
     help: 'A herd of deer close by, and four cooperative AI players who come to surround it. Take a side of the circle, close in with them, and shoot a cornered deer from close by. Or sneak up on one from right behind. You and two of them have a bow: mind who stands behind the deer.',
+  },
+  {
+    id: 'crowded',
+    label: 'Crowded bloom',
+    help: 'You stand just outside a bloom where six aggressive AI players pick flowers: it is full. Walk in, and the pack hunters show you how angry they are, while the lone wolves shoot their slingshot at you. One of them carries an axe: it comes to kill you.',
   },
   {
     id: 'bike',
@@ -62,6 +67,8 @@ export interface PlaytestOptions {
 /** A running playtest: the human player, and what drives the bots each step. */
 export interface PlaytestRun {
   me: Player;
+  /** Which way to look at first (radians), if not at the nearest game. */
+  look?: number;
   step(dt: number): void;
 }
 
@@ -71,6 +78,8 @@ export function startPlaytest(id: string, sim: Sim, opts: PlaytestOptions): Play
       return heistTest(sim, opts);
     case 'herding':
       return herdingTest(sim, opts);
+    case 'crowded':
+      return crowdedTest(sim, opts);
     case 'bike':
       return bikeTest(sim, opts);
     case 'shacks':
@@ -127,6 +136,25 @@ function herdingTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
   }
   sim.addHerd(1, w.findLand(rng, at, 25, 32));
   return { me, step: (dt) => ai.update(dt) };
+}
+
+// ---- a crowded bloom --------------------------------------------------------------
+
+/** A bloom full of pack hunters and lone wolves, and you at its edge. */
+function crowdedTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
+  const w = sim.world;
+  const rng = new Rng((Math.random() * 1e9) | 0);
+  const ai = new AIDirector(sim, (Math.random() * 1e9) | 0);
+  const at = sim.blooms[0] ? bloomPos(sim.blooms[0], sim.time) : w.spawnPoint;
+  const pos = w.findLand(rng, at, BLOOM_RADIUS + 4, BLOOM_RADIUS + 10);
+  const me = sim.addPlayer({ name: opts.humanName, color: 0xffc83d, skills: opts.humanSkills, isHuman: true, pos, tag: opts.humanTag ?? undefined });
+  const look = heading(sub(at, pos));
+  botProfiles(6).forEach((b, i) => {
+    const p = sim.addPlayer({ name: b.name, color: b.color, skills: b.skills, pos: w.findLand(rng, at, 2, BLOOM_RADIUS * 0.6) });
+    if (i === 5) p.item = p.carried = 'axe';
+    ai.add(p, { ...b.personality, ...BOT_TYPES[i % 2 ? 'lone wolf' : 'pack hunter'] }).only = 'hunt';
+  });
+  return { me, look, step: (dt) => ai.update(dt) };
 }
 
 // ---- shacks -----------------------------------------------------------------------

@@ -44,7 +44,7 @@ still to be confirmed or scrapped. Commands run in `game/`; `x.test.ts` means `n
 | --- | --- | --- | --- | --- |
 | G1 | More risk, more reward: in the same zone, a more dangerous type of game earns more a minute | decided | none yet | Not measured |
 | G2 | The same game earns more in a more dangerous zone, also after what dying costs there | proposed | none yet | Not measured. (`zones.test.ts` checks only that the multipliers go up) |
-| G3 | A bloom supports 4 to 5 players; with more, each earns clearly less | decided | `blooms.test.ts` | Holds (2026-12-22). Measured: 226 coins a minute each with 5 players, 138 with 8 |
+| G3 | A bloom supports 4 to 5 players; with more, each earns clearly less | decided | `blooms.test.ts` | Holds (2026-12-22). Measured: 221 coins a minute each with 5 players, 140 with 8 |
 | G4 | Deer take three players to surround (alone it takes sneaking up from right behind, with a bow or a spear) | decided | `herding.test.ts` | Holds (2026-12-22) |
 | G5 | Several players have a chance to win a game: its outcome is not clear from the start | decided | none yet | Not measured |
 | G6 | Each game is what its type says: solo, cooperative or competitive (see Measuring the type of a game in `designerGuide.md`) | decided | none yet | Broken for keep-up when last measured: cooperative only for the second player |
@@ -175,13 +175,13 @@ That is about 130 a minute; it has not been measured.
 
 Flowers only grow on the ground a bloom newly reaches, at its front edge. A bloom with radius R = 20 m that travels at
 v = `BLOOM_SPEED` = 1.5 m/s reaches 2 · R · v = 60 m² a second. One flower sprouts there every `FLOWER_GROW_SECONDS` =
-0.9 s, so 1 / 0.9 ≈ 1.1 a second, or one per 54 m². One player picks about 0.29 a second (`PICK_TIME` = 1.6 s, and the
-walk to the next), so a bloom supports 1.1 / 0.29 ≈ **3.8 players**. With k players, each earns about
-20 · 60 · min(0.29, 1.1 / k) coins a minute at ×1.
+0.9 s, so 1 / 0.9 ≈ 1.1 a second, or one per 54 m². One player picks about 0.24 a second (`PICK_TIME` = 2 s, and the
+walk to the next), so a bloom supports 1.1 / 0.24 ≈ **4.6 players**. With k players, each earns about
+20 · 60 · min(0.24, 1.1 / k) coins a minute at ×1.
 
 The speed does not change how many players a bloom supports, but how dense its flowers are. Nobody picking, a bloom
 has π · R / (2 · v · 0.9) of them: 23 at 1.5 m/s, 35 at 1 m/s, 17 at 2 m/s. Too slow, and a quiet bloom is
-a carpet of flowers; too fast, and pickers (who walk 4.2 m/s, and stand still 1.6 s for each flower) fall behind.
+a carpet of flowers; too fast, and pickers (who walk 4.2 m/s, and stand still 2 s for each flower) fall behind.
 
 Measured with bots (one bloom, 6 games of 4 minutes, the last 3 counted; 2026-12-22), coins a minute for each player at ×1:
 
@@ -199,14 +199,16 @@ bloom would not help: the same flowers on less ground stand closer together. Mea
 
 | Players | 1 | 3 | 5 | 8 | 10 | Flowers, nobody picking |
 | --- | --- | --- | --- | --- | --- | --- |
-| **Every 0.9 s, 1.6 s to pick** | 349 | 319 | 226 | 138 | 115 | 23 |
-| Every 0.9 s, 2 s to pick | 274 | 294 | 221 | 140 | 112 | 23 |
+| Every 0.9 s, 1.6 s to pick | 349 | 319 | 226 | 138 | 115 | 23 |
+| **Every 0.9 s, 2 s to pick** | 274 | 294 | 221 | 140 | 112 | 23 |
 | Every 0.9 s, 2.4 s to pick | 218 | 254 | 213 | 140 | 113 | 23 |
 | Every 1.2 s, 2.4 s to pick | 266 | 229 | 161 | 100 | 81 | 17 |
 
+At 1.6 s a pick, four players already share too few flowers (each earns 67% of what each of two does).
+
 (Still earlier, flowers that grew back at once gave 236 with 10 players: crowding cost almost nothing.)
 
-Bots avoid a bloom where they see more than five players. In full games of 40 (6 games of 8 minutes per zone), that took
+Bots avoid a bloom with more than four players, themselves included (`BLOOM_COMFORT`; it was five until 2026-12-22). In full games of 40 (6 games of 8 minutes per zone), that took
 the average bloom from 3.6 to 2.5 players at the start, 7.9 to 3.7 in the average zone and 9.7 to 4.6 in the warzone.
 (That was with the slow blooms. With 1.5 m/s and a flower every 0.45 s, 3 games of 7 minutes: 2.3, 3.4 and 3.1 players per bloom.)
 

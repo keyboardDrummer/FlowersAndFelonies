@@ -161,8 +161,8 @@ describe('blooms', () => {
       });
       expect(closest).toBeGreaterThan(BLOOM_RADIUS * 2);
       for (const d of went) expect(d).toBeGreaterThan(900 * BLOOM_SPEED * 0.8);
-      // They turn now and then, rather than dither next to each other.
-      expect(turns / sim.blooms.length).toBeLessThan(30);
+      // They turn now and then (at most every 30 m, on average), rather than dither next to each other.
+      expect(turns / sim.blooms.length).toBeLessThan((900 * BLOOM_SPEED) / 30);
     }
   });
 
@@ -604,7 +604,9 @@ describe('AI players', () => {
                   return c?.state === 'sky' || (c?.state === 'flying' && !c.leaving);
                 }),
             );
-          const waiting = staring || flockUp || mode === 'ball' || mode === 'survive' || (mode === 'totem' && !!sim.gatheringNear(p));
+          // (Or waiting for the human they just invited to hunt deer with them.)
+          const invited = mode === 'herd' && brain?.team?.phase === 'gather' && brain.team.invited.size > 0;
+          const waiting = staring || flockUp || invited || mode === 'ball' || mode === 'survive' || (mode === 'totem' && !!sim.gatheringNear(p));
           const still = Math.hypot(p.vel.x, p.vel.z) < 0.3 && p.pickTarget === null && !p.handling && !p.action && !waiting && !p.sneaking && !p.ritual;
           const t = still ? (idle.get(p.id) ?? 0) + DT : 0;
           idle.set(p.id, t);
