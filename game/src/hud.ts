@@ -560,7 +560,7 @@ export class Hud {
             ? ' · <span class="warn">the pigeons are up in the sky: wait for them to land</span>'
             : '') +
         (sim.canShootPigeons(me)
-          ? ` · <kbd>F</kbd>/click: ${me.item === 'slingshot' ? 'sling' : 'shoot'} · the first shot scatters them: shoot together with others`
+          ? ` · <kbd>F</kbd>/click: ${me.item === 'slingshot' ? 'sling' : 'shoot'} · a hit or near miss scatters them: shoot together with others`
           : ` · <span class="warn">you cannot hunt with ${weaponWithArticle(me.carried!)}: only with the slingshot (or a bow)</span>`);
     } else if (sim.fieldOf(me)) {
       const f = sim.fieldOf(me)!;

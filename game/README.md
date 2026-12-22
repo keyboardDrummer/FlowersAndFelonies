@@ -4,7 +4,7 @@ A playable 3D prototype of the first two sport games in the [design doc](../docs
 
 - **Flower hunt**. Flowers grow in blooms that slowly travel over the map. Nothing marks a bloom but its flowers:
   find one, for instance by watching where others pick, and stay with it.
-- **Pigeon shoot**. A flock of pigeons sits in the trees of a large wooded area; the first shot scatters it, so hunt together and let go at the same moment
+- **Pigeon shoot**. A flock of pigeons sits in the trees of a large wooded area; a hit or a near miss scatters it, so hunt together and let go at the same moment
   before the timer runs out, without scaring them all off. With a melee weapon (a blade or the shield) you cannot play.
 
 After every flock its area appears somewhere else in a generated landscape of hills, streams, bridges, boulders
@@ -164,8 +164,8 @@ of each kind that no player has built (in the start zone only a cobbler, so no w
 | Flocks | Three flocks of pigeons at a time on the usual map (zones set their own number), each in a large wooded area: a radius of 34 to 42 m, against 20 for a bloom, because you shoot from a distance. No totem and no start: a flock lands by itself, and the area shows as a faint orange ring and on the map only while a flock is there |
 | Coming and going | A flock stays about 3 minutes (`FLOCK_STAY`, give or take a quarter), then flies off. Once it is gone, or wiped out, the next one lands 20 s later (`FLOCK_GAP`) in trees at least 120 m away (`FLOCK_MOVE_MIN`), keeping clear of blooms |
 | Pigeons | 18 pigeons sit close together on top of a few neighbouring tree crowns, up to three per tree |
-| Scatter | The first shot let go near the flock (within its area plus 15 m) scatters the whole flock into the sky for 4 s (`SKY_SECONDS`), where nothing can hit them. Then they land together in trees within 18 m (`LAND_NEAR`). Sprinting within 10 m or walking within 3.5 m of a pigeon scatters them too |
-| Volley | Shots let go within 0.25 s (`VOLLEY_WINDOW`) of the scattering shot still hit pigeons as they take off (they rise slowly at first; a volley stone counts within 1.8 times the usual hit radius). Alone you get at most one pigeon per scatter; a group shooting together gets one each |
+| Scatter | A stone or arrow that hits a pigeon, or passes within 1.8 m of one (`NEAR_MISS`), scatters the whole flock into the sky for 4 s (`SKY_SECONDS`), where nothing can hit them; one that goes wider leaves them be. Then they land together in trees within 18 m (`LAND_NEAR`). Sprinting within 10 m or walking within 3.5 m of a pigeon scatters them too |
+| Volley | Shots let go within 0.25 s (`VOLLEY_WINDOW`) of the scattering shot (that one too) still hit pigeons as they take off (they rise slowly at first; a volley stone counts within 1.8 times the usual hit radius). Alone you get at most one pigeon per scatter; a group shooting together gets one each |
 | Slingshot | Everyone holds one when they carry nothing else. Quick to draw (0.45 s, a shot a second). The stone flies in an arc and is at the height you aim for when it gets there. Stones kill nobody, but stun a player they hit for 0.7 s (`STUN_SECONDS`): no moving, attacking or picking, and whatever they were doing breaks off. Then 2 s (`STUN_IMMUNE`) before the next stun works. A raised shield stops stones. A bow can shoot pigeons too (bots hunt only with the slingshot). With a melee weapon (a blade or the shield, which take the slingshot's place) you cannot hunt |
 | Aiming | The heading is yours; look up to tilt the shot (a crosshair shows where it goes). When a pigeon is close to your line of aim, the shot goes to its height (where a flying one will be by then) |
 | Rewards | 10 coins for a pigeon in a tree (or taking off in a volley), 20 for one landing, to whoever hits it |
@@ -417,7 +417,7 @@ places: every other player at or headed for a pigeon shoot makes it count as fur
 picked flowers are replaced at once.
 
 At a pigeon shoot, a bot with only its slingshot (never one with a weapon) picks a pigeon it can see that no other bot aims at, and walks (never sprints, unless it is
-careless) to a spot 8 to 13 m away with no tree trunk in the way. It waits for the pigeons to sit in a tree (only once in ten landings does it try one in flight, with a wild aim), lowers its slingshot if the flock goes up mid-draw, goes to the flock it hears (within 45 m) and waits crouched while it circles in the sky, and holds its shot while someone stands in the line of fire. Team players (teamwork 0.5 or more: pack hunters and socialites) shoot in volleys: the first one ready calls one a second ahead, and all of them let go together. Its aim is a little off on each shot, more so at a
+careless) to a spot 8 to 13 m away with no tree trunk in the way. It waits for the pigeons to sit in a tree (only once in ten landings does it try one in flight, with a wild aim), lowers its slingshot if the flock goes up mid-draw, goes to the flock it hears (within 45 m) and waits while it circles in the sky, and holds its shot while someone stands in the line of fire. Team players (teamwork 0.5 or more: pack hunters and socialites) shoot in volleys: the first one ready calls one a second ahead, and all of them let go together. Its aim is a little off on each shot, more so at a
 bird in flight, and it takes up to 0.8 s extra to line up the next one, so humans have a fair chance.
 
 ## Code layout

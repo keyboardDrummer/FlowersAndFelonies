@@ -112,6 +112,22 @@ describe('pigeon shoot', () => {
     expect(perched(sim, r)).toHaveLength(0);
   });
 
+  it('a stone that goes wide leaves them be; a near miss scatters the flock', () => {
+    const { sim, r, a } = setup();
+    const pg = perched(sim, r)[0];
+    standNear(sim, a, pg, 10);
+    // Four meters over its head: nothing happens.
+    fire(sim, a, () => ({ ...aimAt(a, pg), aimY: pg.y + 4 }), SLING_DRAW + 1);
+    expect(r.game!.scatters).toBe(0);
+    expect(perched(sim, r)).toHaveLength(PIGEONS_PER_SHOOT);
+    // Just over its head: the whole flock goes up (the stone may still catch one taking off next to it).
+    a.readyAt = 0;
+    fire(sim, a, () => ({ ...aimAt(a, pg), aimY: pg.y + 1.6 }), SLING_DRAW + 1);
+    expect(r.game!.scatters).toBe(1);
+    expect(r.game!.hit).toBeLessThanOrEqual(1);
+    expect(sim.inSky(r.game!)).toBe(true);
+  });
+
   it('alone, one pigeon per scatter: a second shot finds them out of reach; then they land again', () => {
     const { sim, r, a } = setup();
     const [first] = perched(sim, r);
@@ -225,10 +241,12 @@ describe('pigeon shoot', () => {
     const { sim, r, a } = setup();
     const id = r.game!.id;
     for (let i = 0; i < 15; i++) {
-      a.pos = { ...r.arena.center };
+      // A near miss: just over a pigeon's head.
+      const pg = perched(sim, r)[0];
+      standNear(sim, a, pg, 10);
       a.readyAt = 0;
-      fire(sim, a, () => ({ ...emptyInput(), aim: 0, aimDist: 30, aimY: sim.world.groundAt(a.pos) + 25 }), 0.6);
-      run(sim, SKY_SECONDS + 3);
+      fire(sim, a, () => ({ ...aimAt(a, pg), aimY: pg.y + 1.2 }), SLING_DRAW + 0.8);
+      run(sim, SKY_SECONDS + 4);
     }
     expect(r.game!.id).toBe(id);
     expect(r.game!.scatters).toBeGreaterThanOrEqual(15);

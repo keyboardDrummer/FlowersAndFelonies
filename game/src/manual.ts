@@ -63,6 +63,7 @@ import {
   FLOCK_STAY,
   SKY_SECONDS,
   VOLLEY_WINDOW,
+  NEAR_MISS,
   STEAL_COOLDOWN,
   STEAL_MAX,
   STEAL_MIN,
@@ -419,9 +420,10 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>A <b>flock of ${PIGEONS_PER_SHOOT} pigeons</b> sits close together on top of the tree crowns in a wooded area. There is no totem and
         nothing to start: walk in with your <b>slingshot</b>, look up (mouse up, or <kbd>R</kbd>) and shoot with <kbd>F</kbd> or click.
         The crosshair shows where your shot goes, and a shot aimed close to a pigeon goes to its height.</li>
-        <li><b>The first shot scatters the whole flock</b> up into the sky for ${SKY_SECONDS} s, where nothing can hit them. Then they land
-        together in other trees close by.</li>
-        <li>Shots let go within <b>${r2(VOLLEY_WINDOW)} s</b> of that first one still hit pigeons as they take off: a <b>volley</b>.
+        <li><b>A hit, or a shot that only just misses</b> (within ${NEAR_MISS} m of a pigeon), <b>scatters the whole flock</b> up into the
+        sky for ${SKY_SECONDS} s, where nothing can hit them. Then they land together in other trees close by. A shot that goes wide
+        leaves them be.</li>
+        <li>Shots let go within <b>${r2(VOLLEY_WINDOW)} s</b> of the one that scattered them still hit pigeons as they take off: a <b>volley</b>.
         Alone you get at most one pigeon per scatter; shoot <b>together</b> with others and each of you can hit one. Someone who shoots
         too early spoils it for everyone. (Watch the others draw: a slingshot draws in ${r2(SLING_DRAW)} s.)</li>
       </ol>

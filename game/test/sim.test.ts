@@ -577,7 +577,19 @@ describe('AI players', () => {
           const brain = ai.brainFor(p.id);
           const mode = brain?.mode;
           const staring = brain?.search?.staring != null; // a devil staring at a hiding place
-          const waiting = staring || mode === 'ball' || mode === 'survive' || (mode === 'totem' && !!sim.gatheringNear(p));
+          // (Or watching a scattered flock of pigeons circle, waiting for it to land.)
+          const flockUp =
+            mode === 'shoot' &&
+            sim.ranges.some(
+              (r) =>
+                !!r.game &&
+                dist(p.pos, r.arena.center) < r.arena.radius + 20 &&
+                r.game.pigeonIds.some((id) => {
+                  const c = sim.pigeon(id);
+                  return c?.state === 'sky' || (c?.state === 'flying' && !c.leaving);
+                }),
+            );
+          const waiting = staring || flockUp || mode === 'ball' || mode === 'survive' || (mode === 'totem' && !!sim.gatheringNear(p));
           const still = Math.hypot(p.vel.x, p.vel.z) < 0.3 && p.pickTarget === null && !p.handling && !p.action && !waiting && !p.sneaking && !p.ritual;
           const t = still ? (idle.get(p.id) ?? 0) + DT : 0;
           idle.set(p.id, t);

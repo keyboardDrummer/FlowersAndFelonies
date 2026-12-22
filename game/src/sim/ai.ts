@@ -1450,8 +1450,7 @@ export class BotBrain {
       const goal = add(heard, scale(norm(sub(p.pos, heard)), (SHOOT_NEAR + SHOOT_FAR) / 2));
       if (dist(p.pos, goal) > 1.5) this.moveTo(input, goal, false);
       else {
-        // Crouched, watching them circle, ready for when they land.
-        input.sneak = true;
+        // Standing, watching them circle, ready for when they land.
         input.face = heading(sub(heard, p.pos));
       }
       return;
