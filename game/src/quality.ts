@@ -35,6 +35,33 @@ export function frameTick(dt: number) {
   if (dt > 0 && dt < 1) fps += (1 / dt - fps) * Math.min(1, dt * 2);
 }
 
+/** Counts frames for the counter on screen: how many were drawn, and how long the work for one took. */
+export class FpsMeter {
+  private since: number | null = null;
+  private frames = 0;
+  private work = 0;
+
+  /**
+   * Called after every frame, with when it started and ended (ms). Twice a second it returns a new line to
+   * show, else null. The work is what this page's code took; the graphics card's own time is not in it.
+   */
+  frame(start: number, end: number): string | null {
+    // The first frame only starts the clock: what is counted is the time from one frame to the next.
+    if (this.since === null) {
+      this.since = start;
+      return null;
+    }
+    this.frames++;
+    this.work += end - start;
+    const time = start - this.since;
+    if (time < 500) return null;
+    const line = `${Math.round((this.frames * 1000) / time)} fps · ${(this.work / this.frames).toFixed(1)} ms per frame`;
+    this.since = start;
+    this.frames = this.work = 0;
+    return line;
+  }
+}
+
 export function localStats(): HostStats {
   const nav = navigator as Navigator & { connection?: { downlink?: number; type?: string; effectiveType?: string } };
   const conn = nav.connection;
