@@ -3,7 +3,7 @@
  * straight from the rules, so the manual stays right when they are tuned.
  */
 import { BIKE_OFF_SECONDS, BIKE_ON_SECONDS, BIKE_PRICE, BIKE_SECONDS, BIKE_TOP } from './sim/bike';
-import { QUIET_COST, QUIET_REGEN, RUNNER_REGEN, SKATE_RAMP, SKATE_START, SKATE_TOP, WINDED_SPEED, bootSpec } from './sim/boots';
+import { BOOT_LIFE, BOOT_WORN_SECONDS, PLAIN_REGEN, PLAIN_STAMINA, QUIET_COST, QUIET_REGEN, RUNNER_REGEN, SKATE_RAMP, SKATE_START, SKATE_TOP, WINDED_SPEED, bootSpec } from './sim/boots';
 import { PRICE_BASE, PRICE_OWNED_GROWTH, PRICE_TIER_GROWTH } from './sim/cosmetics';
 import { BASH_DELAY, BLOCK_COOLDOWN, BLOCK_TIME, DROPPED_SECONDS, SHIELD_SPEED, STUN_IMMUNE, STUN_SECONDS, WEAPONS, WEAPON_SURVIVAL } from './sim/weapons';
 import { COINS_PER_SHACK, ROD_COST, ROD_GAP, ROD_REACH, SHACKS, SHACK_COST, SHACK_GAP, SHACK_HP, SHACK_SHARE, shackFor } from './sim/shacks';
@@ -261,8 +261,8 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li><b>Coming back</b>: a revival totem is about ${ZONES.map((z) => `${z.reviveDistance} m (${z.name})`).join(', ')} away.</li>
         <li><b>Shacks</b>: as long as no player has a shack of some kind, a neutral one stands somewhere. It goes once a player builds one.
         (In the start zone that is only a cobbler and a market: weapons there come from shacks that players build.)</li>
-        <li><b>The storm</b>: a gray cloud drifts over the start zone, slower than you walk. Every few seconds a glowing
-        circle marks where its next bolt lands, often on someone or a shack under it: aimed at someone, it lands where they would be if they kept going.
+        <li><b>Storms</b>: gray clouds drift over the land, slower than you walk: two in the start zone, one in the average zone, none in the warzone. Every few seconds a glowing
+        circle marks where a cloud's next bolt lands, often on someone or a shack under it: aimed at someone, it lands where they would be if they kept going.
         ${r1(STRIKE_WARNING)} s later the bolt kills whoever is still within ${r1(STRIKE_RADIUS)} m of the mark (not ghosts), and burns down a shack in one go.
         Under the cloud the ground is wet: you slide, and speed up, stop and turn ${r1(DRY_GRIP / WET_GRIP)} times slower than on dry ground.
         Only <b>sprint boots</b> keep their grip, so only they let you dart out of a circle in time. Each bolt leaves a piece of
@@ -345,9 +345,14 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         them your friend code and add theirs.</li>
       </ul>
       <h4>Running</h4>
-      <p>Sprinting drains stamina. How it comes back depends on your <b>boots</b> (sold at cobblers; you lose bought boots when you die):</p>
+      <p>Sprinting drains stamina. How much you have and how it comes back depends on your <b>boots</b>. Everyone has plain shoes; all
+      boots are sold at cobblers, and they <b>wear out ${BOOT_LIFE / 60} minutes</b> after you buy them (the time left shows over the stamina bar,
+      and turns red in the last ${BOOT_WORN_SECONDS} s). You also lose them when you die. Then you are back in plain shoes. Buy the same boots
+      again for a new pair.</p>
       <ul>
-        <li><b>Runner boots</b>, what everyone wears: stamina comes back at ${r1(RUNNER_REGEN)} s per second, but <b>only while you stand still</b>.</li>
+        <li><b>Plain shoes</b>, what everyone has: only ${pct(PLAIN_STAMINA)} of your stamina bar, coming back at ${r1(PLAIN_REGEN)} s per second, and
+        only while you stand still. Enough for a short dash now and then.</li>
+        <li><b>Runner boots</b> (◉ ${bootSpec('runner')!.price}): your whole bar, coming back at ${r1(RUNNER_REGEN)} s per second, but <b>only while you stand still</b>.</li>
         <li><b>Sprint boots</b> (◉ ${bootSpec('sprint')!.price}): stamina comes back while you move too, but until the bar is full you are
         <b>slowed</b> to ${pct(WINDED_SPEED)} of walking speed (the bar turns orange). The slowness pays the sprint back exactly: a sprint gets you
         somewhere sooner, never further than walking would. Everyone can see it: red cheeks and sweat mean someone is (nearly) spent.
@@ -601,7 +606,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         it smokes and is about to fall. It does not mend.</li>
         <li>During a <b>devil's quest</b>, bringing one down pays <b>+${COINS_PER_SHACK}</b>. Otherwise it pays nothing.</li>
         <li>You cannot harm your own. Its builder is told when someone damages it.</li>
-        <li><b>Lightning</b> from the start zone's storm burns a shack down with one bolt, whoever built it.</li>
+        <li><b>Lightning</b> from a storm burns a shack down with one bolt, whoever built it.</li>
       </ul>
       <h4>Lightning rods</h4>
       <ul>
@@ -618,7 +623,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>It is yours <b>until you die</b>. Coming back to life, you have only the slingshot until you buy again or pick one up.</li>
         <li>When someone dies, their weapon has a ${pct(WEAPON_SURVIVAL)} chance to <b>drop to the ground</b>; otherwise it breaks. Anyone alive
         can pick it up with <kbd>E</kbd>, leaving what they carried in its place. It is gone after ${DROPPED_SECONDS} s.</li>
-        <li><b>Boots</b> are worn next to your weapon (see <i>Running</i>). Bought boots are also lost when you die.</li>
+        <li><b>Boots</b> are worn next to your weapon (see <i>Running</i>). They wear out after ${BOOT_LIFE / 60} minutes, and are lost when you die.</li>
       </ul>
       ${SHACKS.filter((k) => k.id === 'melee' || k.id === 'ranged')
         .map((k) => `<h4>${k.name}</h4><table>${WEAPONS.filter((w) => shackFor(w.id) === k.id).map((w) => `<tr><td><b>${w.name}</b> · ◉ ${w.price}</td><td>${w.blurb}</td></tr>`).join('')}</table>`)

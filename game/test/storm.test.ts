@@ -38,9 +38,9 @@ const park = (sim: Sim, s: Storm, at: Vec2) => {
 };
 
 describe('storms', () => {
-  it('only the start zone has one', () => {
-    expect(new Sim(new World(5, undefined, zoneOf('start')), 6).storms.length).toBe(1);
-    expect(new Sim(new World(5, undefined, zoneOf('average')), 6).storms.length).toBe(0);
+  it('the start zone has two, the average zone one, the warzone none', () => {
+    expect(new Sim(new World(5, undefined, zoneOf('start')), 6).storms.length).toBe(2);
+    expect(new Sim(new World(5, undefined, zoneOf('average')), 6).storms.length).toBe(1);
     expect(new Sim(new World(5, undefined, zoneOf('warzone')), 6).storms.length).toBe(0);
     expect(new Sim(world, 6).storms.length).toBe(0);
   });
@@ -72,7 +72,8 @@ describe('storms', () => {
     const ben = sim.addPlayer({ name: 'Ben', color: 0, skills, isHuman: true, pos: add(c, v(1, 0)) });
     const cat = sim.addPlayer({ name: 'Cat', color: 0, skills, isHuman: true, pos: add(c, v(-1, 0)) });
     ben.ghost = true;
-    for (const p of [ann, ben, cat]) p.safeUntil = 0;
+    // Just revived is no shelter from lightning.
+    ann.safeUntil = sim.time + 10;
     storm.strike = { pos: { ...c }, at: sim.time + STRIKE_WARNING };
     // Cat runs off at once.
     for (let t = 0; t < STRIKE_WARNING + 0.1; t += DT) {
@@ -254,11 +255,11 @@ describe('storms', () => {
     expect(stormPos(mirror.storms[0], sim.time + 5)).toEqual(stormPos(sim.storms[0], sim.time + 5));
   });
 
-  it('how long a shack lasts in the start zone', () => {
-    // Shacks spread over the start zone's map, nobody around: the minutes until the storm burns each down.
+  it.each(['start', 'average'] as const)('how long a shack lasts in the %s zone', (id) => {
+    // Shacks spread over the zone's map, nobody around: the minutes until a storm burns each down.
     const lives: number[] = [];
     for (let seed = 1; seed <= 4; seed++) {
-      const sim = new Sim(new World(seed, undefined, zoneOf('start')), seed);
+      const sim = new Sim(new World(seed, undefined, zoneOf(id)), seed);
       sim.shacks.splice(0);
       const built = new Map<number, number>();
       for (let k = 0; k < 6; k++) built.set(sim.placeShack('melee', sim.findTotemSpot(), 0).id, 0);
@@ -273,7 +274,7 @@ describe('storms', () => {
       for (const [, at] of built) lives.push((sim.time - at) / 60);
     }
     const mean = lives.reduce((a, b) => a + b, 0) / lives.length;
-    if (env.TUNE) console.log(`shack life in the start zone: ${mean.toFixed(1)} min on average (${lives.map((l) => l.toFixed(0)).join(', ')})`);
+    if (env.TUNE) console.log(`shack life in the ${id} zone: ${mean.toFixed(1)} min on average (${lives.map((l) => l.toFixed(0)).join(', ')})`);
     expect(mean).toBeGreaterThan(5);
     expect(mean).toBeLessThan(90);
   }, 60000);
@@ -284,7 +285,7 @@ describe('storms', () => {
     let passes = 0;
     let burned = 0;
     for (let seed = 1; seed <= 6; seed++) {
-      const sim = new Sim(new World(seed, undefined, zoneOf('start')), seed);
+      const sim = new Sim(new World(seed, undefined, zoneOf('start')), seed, { storms: 1 });
       sim.shacks.splice(0);
       const mid = sim.findTotemSpot();
       const storm = sim.storms[0];
@@ -317,6 +318,7 @@ describe('storms', () => {
     const p = sim.addPlayer({ name: 'Ann', color: 0, skills, isHuman: true, pos: { ...at } });
     p.safeUntil = 0;
     p.boots = boots;
+    p.bootsUntil = 1e9;
     // Gone from under it while the bolt waits? Hold the storm still.
     storm.from = { ...c };
     storm.to = { ...c };
@@ -371,6 +373,7 @@ describe('storms', () => {
     const p = sim.addPlayer({ name: 'Ann', color: 0, skills, isHuman: true, pos: add(c, v(8, 0)) });
     p.safeUntil = 0;
     p.boots = 'sprint';
+    p.bootsUntil = 1e9;
     const mark = add(c, v(2, 0));
     storm.strike = { pos: { ...mark }, at: sim.time + 0.05 };
     run(sim, 0.2);
@@ -411,6 +414,7 @@ describe('storms', () => {
     const farmer = sim.addPlayer({ name: a.name, color: a.color, skills: a.skills, pos: add(c, v(8, 0)) });
     const walker = sim.addPlayer({ name: b.name, color: b.color, skills: b.skills, pos: add(c, v(-4, 0)) });
     farmer.boots = 'sprint';
+    farmer.bootsUntil = 1e9;
     ai.add(farmer, a.personality);
     ai.add(walker, b.personality);
     sim.glass.push({ id: 99, pos: add(c, v(0, 6)), until: sim.time + GLASS_SECONDS });
