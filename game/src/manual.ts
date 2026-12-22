@@ -15,7 +15,7 @@ import {
   BOW_DRAW,
   SLING_DRAW,
   FLOWER_GUIDE_SECONDS,
-  FLOWER_REGROW_SECONDS,
+  FLOWER_GROW_SECONDS,
   FLOWER_RITUAL_SECONDS,
   COMPASS_RITUAL_SECONDS,
   DEVIL_COMPASS_SECONDS,
@@ -382,17 +382,17 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
       <p>Sports are open to everyone: anyone can walk in and play, also after someone else started. Starting a game gives
       no special role or reward. Everyone carries a weapon, so a devil may still come by.</p>
       <h4>${dot('running')}Flower hunt</h4>
-      <p>Flowers grow in <b>blooms</b>: patches about ${2 * BLOOM_RADIUS} m across that slowly travel over the land (${BLOOM_SPEED} m/s). Nothing marks a
+      <p>Flowers grow in <b>blooms</b>: patches about ${2 * BLOOM_RADIUS} m across that travel over the land (${BLOOM_SPEED} m/s). Nothing marks a
       bloom, on the map or on the ground: you only see its flowers. There is nothing to start, and no time limit.</p>
       <ol>
         <li>Find a bloom. Look around, or watch the others: where someone is picking, there are flowers. No ritual finds a
         bloom, but the <b>flower finding ritual</b> (<kbd>B</kbd>, then the last number, ${SENSE_COST.flowerGuide} Sixth sense) does find a flower: keep still for
         ${FLOWER_RITUAL_SECONDS} s, and for ${FLOWER_GUIDE_SECONDS} s a compass and a beam of light lead you to the nearest flower however far away, and on to the next one when it is picked.</li>
         <li>Walk up to a flower you can see and hold <kbd>E</kbd> for ${r1(PICK_TIME)} s to pick it. Some are hidden in bushes.</li>
-        <li>Stay with the bloom. New flowers keep growing inside it, and those it leaves behind wither.</li>
+        <li>Stay with the bloom. New flowers only grow at its front, on the ground it has just reached, and those it leaves behind wither. So walk along, and look ahead.</li>
       </ol>
       <ul>
-        <li>Picked and trampled flowers grow back somewhere else in the bloom, one every ${FLOWER_REGROW_SECONDS} s. That is enough for four to five
+        <li>Picked and trampled flowers do not grow back. At the front a new one grows every ${FLOWER_GROW_SECONDS} s, which is enough for four to five
         players. With more, you share the same flowers and each earn less, so look for a quieter bloom.</li>
         <li>Walk into a bloom, or any other game, that is full already, and the aggressive AI players in it let you know: <b>pack hunters</b> show
         ${EMOTES.angry}, <b>lone wolves</b> shoot their slingshot at you, and one that carries a
