@@ -1,4 +1,4 @@
-import { Rng, Vec2, add, dist, fromHeading, norm, scale, setWrapPeriod, sub, v, wrap, wrapDX, wrapDZ, wrapPeriodX, wrapPeriodZ, wrapX, wrapZ } from './math';
+import { Rng, Vec2, add, dist, fromHeading, norm, scale, setWrapPeriod, sub, v, within, wrap, wrapX, wrapZ } from './math';
 import { PLAIN, Terrain, Zone } from './zones';
 
 /**
@@ -130,8 +130,10 @@ export class World {
   readonly trees: Tree[] = [];
   readonly bushes: Bush[] = [];
   readonly boulders: Boulder[] = [];
-  private readonly obstacleBuckets = new Map<number, Obstacle[]>();
-  private readonly bushBuckets = new Map<number, Bush[]>();
+  private readonly obstacleBuckets: Buckets<Obstacle>;
+  private readonly bushBuckets: Buckets<Bush>;
+  /** The trees, by their index in `trees`. */
+  private readonly treeBuckets: Buckets<number>;
   readonly spawnPoint: Vec2;
   readonly firstArena: Arena;
   private readonly noise: ValueNoise;
@@ -158,6 +160,9 @@ export class World {
     this.sizeZ = this.nz = this.halfZ * 2;
     this.stripWidth = this.sizeX / this.strips.length;
     setWrapPeriod(this.sizeX, this.sizeZ);
+    this.obstacleBuckets = new Buckets(this.sizeX, this.sizeZ);
+    this.bushBuckets = new Buckets(this.sizeX, this.sizeZ);
+    this.treeBuckets = new Buckets(this.sizeX, this.sizeZ);
     this.noise = new ValueNoise(rng);
     this.detail = new ValueNoise(rng);
     this.heights = new Float32Array(this.nx * this.nz);
@@ -432,6 +437,7 @@ export class World {
         this.trees.push(t);
         grown++;
         this.addObstacle({ pos: p, radius: t.trunkRadius });
+        this.treeBuckets.add(p, this.trees.length - 1);
       }
     });
     // Bushes do not depend on the zone: 1400 on a world of one zone, whatever its size; a mixed world as many per strip.
@@ -444,22 +450,26 @@ export class World {
       if (this.bushesNear(p, 3).length > 0) continue;
       const b = { pos: p, radius: r };
       this.bushes.push(b);
-      pushTo(this.bushBuckets, bucketKey(p), b);
+      this.bushBuckets.add(p, b);
     }
   }
 
   private addObstacle(o: Obstacle) {
-    pushTo(this.obstacleBuckets, bucketKey(o.pos), o);
+    this.obstacleBuckets.add(o.pos, o);
   }
 
   /** Tree trunks and boulders that come within r of p. */
   obstaclesNear(p: Vec2, r: number): Obstacle[] {
-    return nearby(this.obstacleBuckets, p, r + 3.5).filter((o) => dist(o.pos, p) <= r + o.radius);
+    const out: Obstacle[] = [];
+    for (const o of this.obstacleBuckets.around(p, r + 3.5)) if (within(o.pos, p, r + o.radius)) out.push(o);
+    return out;
   }
 
   /** Bushes whose centers are within r of p. */
   bushesNear(p: Vec2, r: number): Bush[] {
-    return nearby(this.bushBuckets, p, r).filter((b) => dist(b.pos, p) <= r);
+    const out: Bush[] = [];
+    for (const b of this.bushBuckets.around(p, r)) if (within(b.pos, p, r)) out.push(b);
+    return out;
   }
 
   // ---- queries ---------------------------------------------------------------
@@ -519,6 +529,12 @@ export class World {
   groundAt(p: Vec2) {
     const br = this.isWater(p) || this.streamDistAt(p) < STREAM_HALF_WIDTH + 4 ? this.bridgeAt(p) : null;
     return br ? Math.max(br.y + 0.15, this.terrainAt(p.x, p.z)) : this.terrainAt(p.x, p.z);
+  }
+
+  /** Height of what you see from above: the water in a stream, otherwise the ground or a bridge. */
+  surfaceAt(p: Vec2) {
+    const ground = this.groundAt(p);
+    return this.streamDistAt(p) < STREAM_HALF_WIDTH + 0.8 ? Math.max(ground, this.waterLevelAt(p)) : ground;
   }
 
   /** Players cannot walk into streams, except over bridges. (There is no edge: the map wraps around.) */
@@ -588,11 +604,11 @@ export class World {
     return null;
   }
 
-  /** Trees whose trunks stand within r of p. */
+  /** Trees whose trunks stand within r of p, in the order they have in `trees`. */
   treesNear(p: Vec2, r: number): Tree[] {
-    return this.trees.filter(
-      (t) => Math.abs(wrapDX(t.pos.x - p.x)) <= r && Math.abs(wrapDZ(t.pos.z - p.z)) <= r && dist(t.pos, p) <= r,
-    );
+    const out: number[] = [];
+    for (const i of this.treeBuckets.around(p, r)) if (within(this.trees[i].pos, p, r)) out.push(i);
+    return out.sort((a, b) => a - b).map((i) => this.trees[i]);
   }
 
   /**
@@ -620,40 +636,56 @@ export class World {
   }
 }
 
-/** Buckets wrap around with the map: a bucket index is taken modulo the number across (east-west or north-south). */
-const across = (period: number) => Math.max(1, Math.round((period || 2000) / BUCKET));
+/**
+ * Things that stay where they are, in buckets of BUCKET metres, to find those close to a spot quickly.
+ * Buckets wrap around with the map: a bucket index is taken modulo the number across, east-west or north-south.
+ */
+class Buckets<T> {
+  private readonly buckets = new Map<number, T[]>();
+  /** What is in each block of buckets asked for so far, always in the same order. */
+  private readonly blocks = new Map<number, T[]>();
+  private readonly acrossX: number;
+  private readonly acrossZ: number;
 
-function bucketIndex(c: number, period: number) {
-  const n = across(period);
-  return ((Math.floor((c + 1000) / BUCKET) % n) + n) % n;
-}
-
-function bucketKey(p: Vec2) {
-  return bucketIndex(wrapX(p.x), wrapPeriodX()) * 10000 + bucketIndex(wrapZ(p.z), wrapPeriodZ());
-}
-
-function pushTo<T>(m: Map<number, T[]>, key: number, item: T) {
-  const list = m.get(key);
-  if (list) list.push(item);
-  else m.set(key, [item]);
-}
-
-function nearby<T>(m: Map<number, T[]>, p: Vec2, r: number): T[] {
-  const out: T[] = [];
-  const ax = across(wrapPeriodX());
-  const az = across(wrapPeriodZ());
-  const span = Math.ceil((2 * r) / BUCKET) + 1;
-  const bx0 = Math.floor((wrapX(p.x) - r + 1000) / BUCKET);
-  const bz0 = Math.floor((wrapZ(p.z) - r + 1000) / BUCKET);
-  for (let dx = 0; dx <= Math.min(ax - 1, span); dx++) {
-    for (let dz = 0; dz <= Math.min(az - 1, span); dz++) {
-      const bx = (((bx0 + dx) % ax) + ax) % ax;
-      const bz = (((bz0 + dz) % az) + az) % az;
-      const list = m.get(bx * 10000 + bz);
-      if (list) out.push(...list);
-    }
+  constructor(sizeX: number, sizeZ: number) {
+    this.acrossX = Math.max(1, Math.round(sizeX / BUCKET));
+    this.acrossZ = Math.max(1, Math.round(sizeZ / BUCKET));
   }
-  return out;
+
+  private index(c: number, across: number) {
+    return ((Math.floor(c / BUCKET) % across) + across) % across;
+  }
+
+  add(p: Vec2, item: T) {
+    const key = this.index(wrapX(p.x) + 1000, this.acrossX) * 10000 + this.index(wrapZ(p.z) + 1000, this.acrossZ);
+    const list = this.buckets.get(key);
+    if (list) list.push(item);
+    else this.buckets.set(key, [item]);
+    this.blocks.clear();
+  }
+
+  /** Everything within r of p, and some things around it: check the distance. Not a copy: leave it as it is. */
+  around(p: Vec2, r: number): readonly T[] {
+    const { acrossX: ax, acrossZ: az } = this;
+    const span = Math.ceil((2 * r) / BUCKET) + 1;
+    const sx = Math.min(ax - 1, span);
+    const sz = Math.min(az - 1, span);
+    const bx0 = this.index(wrapX(p.x) - r + 1000, ax);
+    const bz0 = this.index(wrapZ(p.z) - r + 1000, az);
+    const key = ((bx0 * az + bz0) * (ax + 1) + sx) * (az + 1) + sz;
+    let block = this.blocks.get(key);
+    if (!block) {
+      block = [];
+      for (let dx = 0; dx <= sx; dx++) {
+        for (let dz = 0; dz <= sz; dz++) {
+          const list = this.buckets.get(((bx0 + dx) % ax) * 10000 + ((bz0 + dz) % az));
+          if (list) for (const item of list) block.push(item);
+        }
+      }
+      this.blocks.set(key, block);
+    }
+    return block;
+  }
 }
 
 export const insideArena = (a: Arena, p: Vec2) => dist(p, a.center) <= a.radius;

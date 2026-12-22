@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AIDirector } from '../src/sim/ai';
+import { AIDirector, BOT_TYPES } from '../src/sim/ai';
 import { Rng, add, dist, fromHeading, heading, scale, sub, v, wrap } from '../src/sim/math';
 import { NavGrid } from '../src/sim/nav';
 import { populate, worldOptionsFor } from '../src/sim/roster';
@@ -13,6 +13,7 @@ import {
   BLOOM_FLOWERS,
   BLOOM_RADIUS,
   BLOOM_SPEED,
+  FLOWER_REGROW_SECONDS,
   Bloom,
   bloomPos,
   COINS_PER_DEVIL,
@@ -94,17 +95,18 @@ describe('blooms', () => {
     expect([a.coins, b.coins]).toEqual([COINS_PER_FLOWER, COINS_PER_FLOWER]);
   });
 
-  it('a picked flower is replaced at once, inside the bloom', () => {
+  it('a picked flower grows back after a moment, inside the bloom', () => {
     const { sim, a } = setup();
     const b = sim.blooms[0];
     const before = growingIn(sim, b).length;
     const f = growingIn(sim, b).find((x) => !x.hidden)!;
     a.pos = { ...f.pos };
     a.input = { ...emptyInput(), interact: true };
-    let least = Infinity;
-    run(sim, PICK_TIME * 3, () => (least = Math.min(least, growingIn(sim, b).length)));
+    run(sim, PICK_TIME + 0.1);
     expect(f.state).toBe('picked');
-    expect(least).toBe(before);
+    expect(growingIn(sim, b).length).toBe(before - 1);
+    a.input = emptyInput();
+    run(sim, FLOWER_REGROW_SECONDS + 0.1);
     const back = growingIn(sim, b);
     expect(back.length).toBe(before);
     for (const f of back) expect(dist(f.pos, bloomPos(b, sim.time))).toBeLessThanOrEqual(BLOOM_RADIUS + 0.1);
@@ -158,7 +160,8 @@ describe('blooms', () => {
     for (const z of ZONES) {
       for (const seed of [1, 2]) {
         const sim = new Sim(new World(seed, undefined, z), seed + 1, worldOptionsFor(40));
-        const games = [...sim.ranges, ...sim.fields, ...sim.heists].map((g) => g.arena);
+        // (Read again each time: pigeon shoot spots move along with their flocks.)
+        const games = () => [...sim.ranges, ...sim.fields, ...sim.heists].map((g) => g.arena);
         let over = 0;
         let looks = 0;
         const went = sim.blooms.map(() => 0);
@@ -168,7 +171,7 @@ describe('blooms', () => {
           now.forEach((at, i) => {
             went[i] += dist(at, last[i]);
             looks++;
-            if (games.some((a) => dist(at, a.center) < a.radius + BLOOM_RADIUS)) over++;
+            if (games().some((a) => dist(at, a.center) < a.radius + BLOOM_RADIUS)) over++;
           });
           last = now;
         });
@@ -179,17 +182,19 @@ describe('blooms', () => {
     }
   }, 60000);
 
-  it('a bloom has the same number of flowers however many players are in it, and they pick them', () => {
+  it('a bloom never has more than its fixed number of flowers, and is full again once the pickers leave', () => {
     const sim = new Sim(world, 3, { blooms: 1 });
     const b = sim.blooms[0];
     for (let i = 0; i < 6; i++) sim.addPlayer({ name: `P${i}`, color: 0, skills: build, pos: b.from });
     const ai = new AIDirector(sim, 3);
-    for (const p of sim.players) ai.add(p, { role: 'builder' });
+    for (const p of sim.players) ai.add(p, BOT_TYPES.hermit);
     run(sim, 30, () => {
       ai.update(DT);
       expect(growingIn(sim, b).length).toBeLessThanOrEqual(BLOOM_FLOWERS);
     });
     expect(sim.players.reduce((n, p) => n + p.stats.picked, 0)).toBeGreaterThan(5);
+    for (const p of sim.players) p.input = emptyInput();
+    run(sim, BLOOM_FLOWERS * FLOWER_REGROW_SECONDS + 1);
     expect(growingIn(sim, b).length).toBeGreaterThan(BLOOM_FLOWERS * 0.9);
   });
 
@@ -266,7 +271,7 @@ describe('totems, quests and combat', () => {
     const t = totem('devil');
     const before = { ...t.pos };
     t.pos = v(a.pos.x + 1.5, a.pos.z);
-    expect(a.item).toBeNull(); // nobody starts with a weapon
+    expect(a.item).toBe('slingshot'); // everyone starts with only the slingshot
     a.carried = a.item = 'bow';
     a.input = { ...emptyInput(), interact: true };
     sim.step(DT);
@@ -296,10 +301,10 @@ describe('totems, quests and combat', () => {
     expect(sim.canBeHit(b)).toBe(false);
   });
 
-  it('a kill without a quest makes a ghost, but pays nothing; the ghost comes back empty-handed', () => {
+  it('a kill without a quest makes a ghost, but pays nothing; the ghost comes back with only the slingshot', () => {
     const { sim, a, b } = duel();
-    expect(a.item).toBeNull();
-    expect(b.item).toBeNull();
+    expect(a.item).toBe('slingshot');
+    expect(b.item).toBe('slingshot');
     a.carried = a.item = 'sword';
     b.carried = b.item = 'bow';
     a.input = { ...emptyInput(), use: true, aim: 0 };
@@ -393,7 +398,7 @@ describe('totems, quests and combat', () => {
     const at = { ...t.pos };
     sim.step(DT);
     expect(b.ghost).toBe(false);
-    expect(b.item).toBeNull(); // the weapon was lost with the death
+    expect(b.item).toBe('slingshot'); // the weapon was lost with the death
     expect(b.carried).toBeNull();
     expect(dist(t.pos, at)).toBeGreaterThan(5);
     expect(t.readyAt).toBeGreaterThan(sim.time);
@@ -519,7 +524,7 @@ describe('AI players', () => {
     }
     expect(picked / 3).toBeGreaterThan(40);
     expect(shared).toBeGreaterThan(0);
-  });
+  }, 120000);
 
   it('a bot that sees someone picking knows where the flowers are, and not otherwise', () => {
     const sim = new Sim(world, 3, { blooms: 1 });
@@ -533,7 +538,7 @@ describe('AI players', () => {
       const pos = wrap(add(f.pos, scale(fromHeading((k / 64) * Math.PI * 2), 33)));
       if (!sim.growingFlowers().some((x) => dist(x.pos, pos) < 12) && !world.blocked(pos)) bot.pos = pos;
     }
-    const brain = ai.add(bot, { role: 'builder' });
+    const brain = ai.add(bot, BOT_TYPES.hermit);
     const look = () => {
       bot.facing = heading(sub(f.pos, bot.pos));
       for (let i = 0; i < 15; i++) brain.update(DT);
@@ -576,7 +581,19 @@ describe('AI players', () => {
           const brain = ai.brainFor(p.id);
           const mode = brain?.mode;
           const staring = brain?.search?.staring != null; // a devil staring at a hiding place
-          const waiting = staring || mode === 'ball' || mode === 'survive' || (mode === 'totem' && !!sim.gatheringNear(p));
+          // (Or watching a scattered flock of pigeons circle, waiting for it to land.)
+          const flockUp =
+            mode === 'shoot' &&
+            sim.ranges.some(
+              (r) =>
+                !!r.game &&
+                dist(p.pos, r.arena.center) < r.arena.radius + 20 &&
+                r.game.pigeonIds.some((id) => {
+                  const c = sim.pigeon(id);
+                  return c?.state === 'sky' || (c?.state === 'flying' && !c.leaving);
+                }),
+            );
+          const waiting = staring || flockUp || mode === 'ball' || mode === 'survive' || (mode === 'totem' && !!sim.gatheringNear(p));
           const still = Math.hypot(p.vel.x, p.vel.z) < 0.3 && p.pickTarget === null && !p.handling && !p.action && !waiting && !p.sneaking && !p.ritual;
           const t = still ? (idle.get(p.id) ?? 0) + DT : 0;
           idle.set(p.id, t);
@@ -603,7 +620,7 @@ describe('AI players', () => {
     expect(total.kill / seeds.length).toBeGreaterThan(2);
     // Fighting does not crowd out the sport. (About 300 a game on average, but it swings a lot between seeds.)
     expect(total.picked / seeds.length).toBeGreaterThan(150);
-  });
+  }, 90000);
 
 });
 

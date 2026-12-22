@@ -1,5 +1,6 @@
 import type { GameType } from './sim/zones';
 import { STORM_RADIUS, STRIKE_RADIUS, stormPos } from './sim/storm';
+import { BOOT_WORN_SECONDS, bootSpec } from './sim/boots';
 import { lookOf, mapColorsAt } from './render/zoneLooks';
 import { angleDiff, dist, heading, sub, wrapDX, wrapDZ } from './sim/math';
 import {
@@ -34,6 +35,7 @@ import {
 } from './sim/sim';
 import { BAG_SIZE, HEIST_LOOT, HIDE_MIN_DIST, HeistSpot } from './sim/heist';
 import { MUSHROOM_SECONDS } from './sim/mushrooms';
+import { alive } from './sim/herding';
 import { Vec2 } from './sim/math';
 import { SENSE_COST, SeekKind, seekCost, senseMax, staminaMax } from './sim/skills';
 import { HEIST_COLORS, WorldView, escapeHtml } from './render/view';
@@ -63,12 +65,11 @@ const SURVIVOR_COLOR = '#ff8a1f';
 const FRIEND_COLOR = '#5cf28a';
 const HEIST_FREE = hex(HEIST_COLORS.free);
 const HEIST_RUNNING = hex(HEIST_COLORS.running);
-const SHOOT_FREE = '#6ab7ff';
 const SHOOT_RUNNING = '#ff9f40';
 const pigeonsLeft = (sim: Sim, g: ShootGame) =>
   g.pigeonIds.filter((id) => {
     const pg = sim.pigeon(id);
-    return !!pg && (pg.state === 'perched' || (pg.state === 'flying' && !pg.leaving));
+    return !!pg && (pg.state === 'perched' || pg.state === 'sky' || (pg.state === 'flying' && !pg.leaving));
   }).length;
 const fmt = (s: number) => {
   const t = Math.max(0, Math.ceil(s));
@@ -80,6 +81,8 @@ export class Hud {
   private status = $('status');
   private prompt = $('prompt');
   private stamina = $<HTMLDivElement>('stamina-fill');
+  private staminaLabel = $<HTMLSpanElement>('stamina-label');
+  private staminaText = '';
   private sense = $<HTMLDivElement>('sense-fill');
   private senseLabel = $('sense-label');
   private coins = $('coins');
@@ -341,6 +344,18 @@ export class Hud {
     this.stamina.style.width = `${(me.stamina / staminaMax(me.skills)) * 100}%`;
     this.stamina.classList.toggle('exhausted', me.exhausted);
     this.stamina.classList.toggle('winded', !me.exhausted && sim.isWinded(me));
+    // Which boots, and how long they last: the bar is shorter in plain shoes.
+    const left = Math.max(0, me.bootsUntil - sim.time);
+    const bootsText = me.ghost
+      ? 'Stamina (Shift)'
+      : me.boots === 'plain'
+        ? 'Stamina (Shift) · plain shoes: boots at a cobbler'
+        : `Stamina (Shift) · ${bootSpec(me.boots)!.name.toLowerCase()} ${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}`;
+    if (bootsText !== this.staminaText) {
+      this.staminaText = bootsText;
+      this.staminaLabel.textContent = bootsText;
+      this.staminaLabel.classList.toggle('wearing-out', me.boots !== 'plain' && left < BOOT_WORN_SECONDS);
+    }
     this.sense.style.width = `${(me.senseEnergy / senseMax(me.skills)) * 100}%`;
     const cheapest = me.ghost ? SENSE_COST.revive : Math.min(SENSE_COST.flowerGuide, SENSE_COST.any);
     this.sense.classList.toggle('low', me.senseEnergy < cheapest);
@@ -538,14 +553,16 @@ export class Hud {
         (h.emptyTime > 0 ? ` · <span class="warn">nobody in the area, it stops in ${fmt(15 - h.emptyTime)}</span>` : '');
     } else if (sg && range) {
       this.status.innerHTML =
-        `<b class="shoot">Pigeon shoot</b> · ${fmt(sg.timeLeft)} · ${pigeonsLeft(sim, sg)} pigeons left` +
+        `<b class="shoot">Pigeon shoot</b> · ${pigeonsLeft(sim, sg)} pigeons left` +
         ` · you hit <b>${sg.hits[me.id] ?? 0}</b>` +
-        (me.item === 'catapult'
-          ? ' · <kbd>F</kbd>/click: sling · look up to aim into the trees'
-          : me.item
-            ? ''
-            : ' · borrow a catapult at the pigeon totem') +
-        (sg.emptyTime > 0 ? ` · <span class="warn">nobody in the area, it stops in ${fmt(15 - sg.emptyTime)}</span>` : '');
+        (sg.leaving
+          ? ' · <span class="warn">the flock is flying off</span>'
+          : sim.inSky(sg)
+            ? ' · <span class="warn">the pigeons are up in the sky: wait for them to land</span>'
+            : '') +
+        (sim.canShootPigeons(me)
+          ? ` · <kbd>F</kbd>/click: ${me.item === 'slingshot' ? 'sling' : 'shoot'} · a hit or near miss scatters them: shoot together with others`
+          : ` · <span class="warn">you cannot hunt with ${weaponWithArticle(me.carried!)}: only with the slingshot (or a bow)</span>`);
     } else if (sim.fieldOf(me)) {
       const f = sim.fieldOf(me)!;
       const left = `${f.reserve} ball${f.reserve === 1 ? '' : 's'} left at the post`;
@@ -575,13 +592,18 @@ export class Hud {
       this.status.innerHTML =
         `<b class="mushroom">A mushroom!</b> ${Math.round(dist(me.pos, m.pos))} m away. Whoever gets there first takes it: <kbd>E</kbd> picks it at once${this.paying('competitiveSafe')}. ` +
         `It rots in ${Math.max(0, Math.ceil(MUSHROOM_SECONDS - (sim.time - m.grewAt)))} s.`;
+    } else if (sim.deer.some((d) => alive(d) && sim.canSeeDeer(me, d))) {
+      const herd = sim.deer.filter((d) => alive(d) && sim.canSeeDeer(me, d));
+      const near = Math.round(Math.min(...herd.map((d) => dist(me.pos, d.pos))));
+      this.status.innerHTML = herd.some((d) => d.state === 'cornered')
+        ? `<b class="deer">Cornered!</b> Draw the circle tight, then strike a deer or shoot it from within 5 m (<kbd>F</kbd>/click)${this.paying('cooperativeSafe')}.`
+        : `<b class="deer">Deer!</b> ${near} m away. They outrun anyone who comes close: surround them with at least three players, then close in${this.paying('cooperativeSafe')}.`;
     } else if (sim.growingFlowers().some((f) => sim.canSee(me, f))) {
       this.status.innerHTML =
         `<b>Flowers!</b> Hold <kbd>E</kbd> at one to pick it${this.paying('soloSafe')}. Each one picked grows back elsewhere, but the bloom slowly moves on: stay with it. Sprinting tramples them.`;
     } else {
       const nearRange = sim.nearestRange(me.pos);
-      const runningShoot = sim.nearestRange(me.pos, (r) => !!r.game);
-      const freeShoot = sim.nearestRange(me.pos, (r) => !r.game && sim.time >= r.freeAt);
+      const runningShoot = sim.nearestRange(me.pos, (r) => !!r.game && !r.game.leaving);
       const nearHeist = sim.nearestHeist(me.pos);
       const heistText = this.heistText();
       if (nearHeist && !nearHeist.game && dist(me.pos, nearHeist.arena.center) < nearHeist.arena.radius) {
@@ -590,15 +612,11 @@ export class Hud {
             ? 'A new heist is getting ready…'
             : 'This <b class="heist">heist</b> is <b>free</b>. Start it at the treasure chest in the middle: hide loot in a stash, and rob the stashes of others.';
       } else if (nearRange && !nearRange.game && dist(me.pos, nearRange.arena.center) < nearRange.arena.radius) {
-        this.status.innerHTML =
-          sim.time < nearRange.freeAt
-            ? 'A new pigeon shoot is getting ready…'
-            : 'This pigeon shoot is <b>free</b>. Start it at the pigeon totem in the middle.';
+        this.status.innerHTML = 'No pigeons here now: a new flock is on its way somewhere.';
       } else {
         const rally = this.nearestField(true);
         const shoots: string[] = [];
-        if (runningShoot) shoots.push(`<b>running</b> ${this.where(runningShoot.arena.center)}`);
-        else if (freeShoot) shoots.push(`<b>free</b> ${this.where(freeShoot.arena.center)}`);
+        if (runningShoot) shoots.push(`a flock ${this.where(runningShoot.arena.center)}`);
         this.status.innerHTML =
           '<b>Flowers</b> bloom somewhere: see where others are picking, or <kbd>B</kbd> to find a flower. ' +
           (shoots.length ? `<span class="shoot">Pigeon shoot</span>: ${shoots[0]}. ` : '') +
@@ -625,7 +643,8 @@ export class Hud {
     const nearQuestTotem = sim.totems.find(
       (t) => t.kind !== 'revive' && t.kind !== 'judge' && t.readyAt <= sim.time && dist(me.pos, t.pos) < 4,
     );
-    if (this.placing)
+    if (sim.isStunned(me)) prompt = '<span class="warn">Stunned by a stone!</span>';
+    else if (this.placing)
       prompt = this.placing.problem
         ? `<span class="warn">You cannot build here: ${this.placing.problem}</span> · <kbd>X</kbd> cancels`
         : `<kbd>F</kbd>/click: build ${shackSpec(this.placing.kind).article} here for ◉ ${shackCost(this.placing.kind)}${this.placing.kind === 'rod' ? this.rodGuards() : ''} · mouse wheel or <kbd>Z</kbd>: turn it · <kbd>X</kbd> cancels`;
@@ -648,7 +667,7 @@ export class Hud {
         ? `A survival starts here in ${Math.ceil(gathering.gatherUntil! - sim.time)} s: finish your quest first to join`
         : `<b>Survival</b> starts in ${Math.ceil(gathering.gatherUntil! - sim.time)} s · stay close to the totem to join`;
     else if (totem?.kind === 'angel')
-      prompt = `Press <kbd>E</kbd> for the angel's quest: ${ANGEL_QUEST_SECONDS / 60} minutes in which every devil you kill or disarm pays +${this.here.devil}${me.carried ? '' : '. <span class="warn">You have no weapon or shield</span>'}`;
+      prompt = `Press <kbd>E</kbd> for the angel's quest: ${ANGEL_QUEST_SECONDS / 60} minutes in which every devil you kill or disarm pays +${this.here.devil}${me.carried ? '' : '. <span class="warn">You have only the slingshot: it stuns, but kills nobody</span>'}`;
     else if (nearQuestTotem && !me.ghost && me.quest) prompt = 'Finish your quest first';
     else if (me.ghost) prompt = sim.shopAt(me) && !this.shopOpen() ? 'Press <kbd>E</kbd> to open the market' : '';
     else if (sim.grabbable(me) && !this.shopOpen()) {
@@ -660,13 +679,9 @@ export class Hud {
       prompt = mark.problem
         ? `You cannot steal from ${escapeHtml(mark.victim.name)}: ${mark.problem}`
         : `Hold <kbd>E</kbd> to steal from ${escapeHtml(mark.victim.name)} · stay behind them for ${STEAL_SECONDS} s`;
-    else if (sim.shackAt(me) && !sim.servable(me) && !sim.rangeMarker(me))
+    else if (sim.shackAt(me) && !sim.servable(me))
       prompt = this.shopOpen() ? '' : sim.shopAt(me) ? 'Press <kbd>E</kbd> to open the market' : `Press <kbd>E</kbd> to see what the ${shackName(sim.shackAt(me)!.kind)} sells`;
     else if (sim.servable(me)) prompt = `Press <kbd>E</kbd> for a ball, then <kbd>Space</kbd> to jump into it${this.paying('cooperativeSafe')}`;
-    else if (sim.rangeMarker(me))
-      prompt = sim.rangeMarker(me)!.game
-        ? 'Press <kbd>E</kbd> to borrow a catapult'
-        : `Press <kbd>E</kbd> to start a pigeon shoot here: a catapult and 75 seconds to hit pigeons in the trees${this.paying('soloSafe')}`;
     else if (sim.heistClaimable(me))
       prompt = `Press <kbd>E</kbd> to start a <b>heist</b>: ${HEIST_LOOT} loot to grab, hide and steal, and ${this.here.loot} coins for each piece in your stash at the end${this.paying('competitiveSafe')}`;
     else if (heist && this.heistPrompt(heist)) prompt = this.heistPrompt(heist);
@@ -680,7 +695,6 @@ export class Hud {
       );
       if (threat) prompt = `<span class="warn">Careful: ${escapeHtml(threat.name)} has ${weaponWithArticle(threat.item as Weapon)} nearby</span>`;
       else if (
-        sim.ranges.some((r) => dist(me.pos, r.arena.center) < CLAIM_RANGE + 4) ||
         sim.heists.some((h) => !h.game && dist(me.pos, h.arena.center) < CLAIM_RANGE + 4)
       )
         prompt = 'Walk up to the totem';
@@ -799,7 +813,7 @@ export class Hud {
   /** What you carry, and where to buy something else, for the status line when nothing else is going on. */
   private shackText() {
     const me = this.me;
-    const what = me.carried ? `You carry ${weaponWithArticle(me.carried)}` : 'You carry nothing';
+    const what = me.carried ? `You carry ${weaponWithArticle(me.carried)}` : 'You carry only your slingshot';
     const shop = this.nearestShack((s) => s.kind === 'melee' || s.kind === 'ranged');
     const where = shop ? `a ${shackName(shop.kind)} ${this.where(shop.pos)} sells weapons` : 'nobody has built a weapon shack yet';
     const build = me.coins >= SHACK_COST ? '; <kbd>Z</kbd> builds one of your own' : '';
@@ -1066,10 +1080,11 @@ export class Hud {
     ctx.fillStyle = pattern;
     ctx.fillRect(0, 0, size, size);
 
-    // Pigeon shoot areas.
+    // Where the flocks of pigeons are now (a spot without one is not shown).
     for (const r of sim.ranges) {
+      if (!r.game || r.game.leaving) continue;
       const a = r.arena;
-      const col = r.game ? SHOOT_RUNNING : sim.time < r.freeAt ? '#bbbbbb' : SHOOT_FREE;
+      const col = SHOOT_RUNNING;
       ctx.strokeStyle = col;
       ctx.lineWidth = 2 * k;
       ctx.setLineDash([6 * k, 4 * k]);
@@ -1145,10 +1160,12 @@ export class Hud {
       ctx.arc(x, z, 4 * k, 0, Math.PI * 2);
       ctx.fill();
     }
-    // Pigeons you can see.
-    ctx.fillStyle = '#e8edf3';
+    // Pigeons you can see (debug mode: all of them, coloured by what they do: sitting, landing, up in the sky).
+    const debugPigeon: Partial<Record<string, string>> = { perched: '#ffe14d', flying: '#ff9f40', sky: '#7fd4ff' };
     for (const pg of sim.pigeons) {
-      if ((pg.state !== 'perched' && pg.state !== 'flying') || !sim.canSeePigeon(me, pg)) continue;
+      const live = pg.state === 'perched' || pg.state === 'flying' || pg.state === 'sky';
+      if (this.view.debug ? !live || pg.leaving : (pg.state !== 'perched' && pg.state !== 'flying') || !sim.canSeePigeon(me, pg)) continue;
+      ctx.fillStyle = this.view.debug ? debugPigeon[pg.state]! : '#e8edf3';
       ctx.fillRect(tx(pg.pos.x) - 1.5 * k, tz(pg.pos.z) - 1.5 * k, 3 * k, 3 * k);
     }
     // Keep-up fields: a round post mark, and the ball when one is in the air.
@@ -1247,6 +1264,16 @@ export class Hud {
       ctx.fill();
       ctx.stroke();
     }
+    for (const d of sim.deer) {
+      if (!alive(d) || !(this.view.debug || sim.canSeeDeer(me, d))) continue;
+      ctx.fillStyle = '#a8672f';
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 0.8 * k;
+      ctx.beginPath();
+      ctx.arc(tx(d.pos.x), tz(d.pos.z), 2.8 * k, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
     for (const f of sim.growingFlowers()) {
       if (!sim.canSee(me, f)) continue;
       ctx.fillStyle = hex(f.color);
@@ -1338,7 +1365,8 @@ export class Hud {
 function attackHint(sim: Sim, me: Player): string {
   if (!sim.handsFree(me)) return '<span class="warn">you cannot attack while riding: get off with <kbd>X</kbd></span>';
   const cls = weaponClass(me.item);
-  if (!cls) return '<span class="warn">no weapon: buy one at a shack, or pick up a dropped one</span>';
+  if (!cls) return '';
+  if (me.item === 'slingshot') return '<kbd>F</kbd>/click: sling a stone (it stuns, but kills nobody: buy a weapon at a shack)';
   if (cls === 'shield') return '<kbd>F</kbd>/click: raise the shield (hold to keep it up; push it into someone to take their weapon)';
   return `<kbd>F</kbd>/click: ${cls === 'bow' ? 'shoot' : 'swing'}`;
 }

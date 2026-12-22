@@ -62,8 +62,8 @@ describe('the mixed world', () => {
     const revive = perStrip(sim.world, sim.totems.filter((t) => t.kind === 'revive').map((t) => t.pos));
     expect(revive[0]).toBeGreaterThan(revive[1]);
     expect(revive[1]).toBeGreaterThan(revive[2]);
-    // The one storm is the start zone's.
-    expect(perStrip(sim.world, sim.storms.map((s) => s.from))).toEqual([1, 0, 0, 0]);
+    // Each zone's storms.
+    expect(perStrip(sim.world, sim.storms.map((s) => s.from))).toEqual(strips.map((z) => z.storms ?? 0));
     // Neutral shacks: in each strip those of its zone (in the start no weapon shacks).
     const shacks = (k: number) => sim.shacks.filter((s) => sim.world.stripAt(s.pos) === k).map((s) => s.kind).sort();
     strips.forEach((z, k) => expect(shacks(k)).toEqual([...z.neutralShacks].sort()));

@@ -4,10 +4,10 @@ A playable 3D prototype of the first two sport games in the [design doc](../docs
 
 - **Flower hunt**. Flowers grow in blooms that slowly travel over the map. Nothing marks a bloom but its flowers:
   find one, for instance by watching where others pick, and stay with it.
-- **Pigeon shoot**. Pigeons sit in the trees of a large wooded area; borrow a catapult and hit as many as you
-  can before the timer runs out, without scaring them all off.
+- **Pigeon shoot**. A flock of pigeons sits in the trees of a large wooded area; a hit or a near miss scatters it, so hunt together and let go at the same moment
+  before the timer runs out, without scaring them all off. With a melee weapon (a blade or the shield) you cannot play.
 
-After every pigeon shoot its area appears somewhere else in a generated landscape of hills, streams, bridges, boulders
+After every flock its area appears somewhere else in a generated landscape of hills, streams, bridges, boulders
 and woods.
 
 Built with [three.js](https://threejs.org/), TypeScript and Vite. It runs in the browser; there is no server.
@@ -95,7 +95,8 @@ The three zones of the [designer guide](../designerGuide.md#zones) are separate 
 | Flower blooms / pigeon shoots / keep-up fields / heists | 3 / 2 / 4 / 3 | 1 / 1 / 3 / 5 | 1 / 1 / 2 / 2 |
 | Devil / angel / survival totems | none | 1 / 1 / 0 | 6 / 0 / 3 |
 | Solo safe games pay (flower hunt, pigeon shoot) | ×1 | ×1.5 | ×4 |
-| Cooperative and competitive safe games pay (keep-up, heist) | ×1 | ×1.5 | ×3.5 |
+| Herds of deer | 2 | 2 | 1 |
+| Cooperative and competitive safe games pay (keep-up, herding, heist) | ×1 | ×1.5 | ×3.5 |
 | A pickpocket takes | ×1 | ×1 | ×2 |
 | Dangerous games pay | ×1 | ×1 | ×2 |
 | Bots call for duels | no, but they answer a human | now and then | often |
@@ -114,9 +115,9 @@ of each kind that no player has built (in the start zone only a cobbler, so no w
 | Mouse | Look around: click to lock the mouse, or drag. Wheel zooms |
 | Shift | Sprint (Running skill), costs stamina |
 | Space | Jump, about a meter high; costs a little stamina. On a keep-up field, the only way to touch a ball |
-| E (hold) | Start a shoot at its totem, or borrow a catapult there; get a ball at a keep-up post; take a totem's quest; revive as a ghost (or take revenge at a judge totem); pick a flower; while sneaking right behind someone, pick their pocket; open or close a shack, or a shop as a ghost |
+| E (hold) | Start a shoot at its totem; get a ball at a keep-up post; take a totem's quest; revive as a ghost (or take revenge at a judge totem); pick a flower; while sneaking right behind someone, pick their pocket; open or close a shack, or a shop as a ghost |
 | X | Get on the bike next to you (or on its back, if someone drives it), or off it |
-| F or click | Attack with what you carry, raise the shield (hold to keep it up), or sling a stone (catapult), toward where the camera looks |
+| F or click | Attack with what you carry, raise the shield (hold to keep it up), or sling a stone (the slingshot), toward where the camera looks |
 | Mouse up, or R / V | Look up (and down). Past level the camera stops sinking and tilts up, so you can aim up into the trees |
 | Q | Sixth sense: a light beam marks the nearest flower. On a revenge: a compass to your killer. As a ghost: sense the way to a revival totem |
 | T | Totem finding spell: pick any totem (cheaper) or a devil, angel or survival totem (1/2/3/5; 4 is friends), and a compass leads you to the nearest one for a while. As a ghost who can take revenge: the way to a judge totem |
@@ -125,7 +126,7 @@ of each kind that no player has built (in the start zone only a cobbler, so no w
 | Z | Build a shack (1/2/3): then F or click places it, the wheel or Z turns it, X cancels |
 | M | Music on or off |
 | N | Radio: the next song you own (Shift+N: the one before) |
-| K | Debug mode on or off (only in your own private game or a playtest): shows the middle and the edge of each flower bloom, and on the map also where it is headed |
+| K | Debug mode on or off (only in your own private game or a playtest): shows the middle and the edge of each flower bloom (and on the map also where it is headed), every deer with a beam above it, red when it is cornered, and every pigeon, Sight or not, with a marker over it that shows through the leaves (yellow sitting, orange landing, blue up in the sky), also on the map |
 | H / P | Manual (abilities, keys, the games and scoring; also on the start screen) / pause (pause only works when playing alone) |
 
 ## How the design doc rules map to the game
@@ -133,8 +134,9 @@ of each kind that no player has built (in the start zone only a cobbler, so no w
 | Rule | In the prototype |
 | --- | --- |
 | Blooms | Flower hunt has no arena, totem or timer. Flowers grow in blooms (six on the usual map): circles of 38 m radius (as wide as a pigeon shoot) that travel at 0.5 m/s from one dry place with bushes to the next, 60 to 140 m away. They repel each other: one that comes within 81 m of another (between their middles) turns away, so they never overlap. They are not on the map and have no ring: only their flowers show where they are |
-| Flowers | A bloom always has 16 flowers, 40% of them hidden in bushes where there are any, however many players are in it. A flower that is picked or trampled is replaced at once somewhere else in the bloom; flowers the bloom leaves behind wither and are replaced too |
-| Watching others pays | Whoever is picking shows where a bloom is. Following them earns you flowers, and each flower you pick is replaced at once |
+| Flowers | A full bloom has 16 flowers, 40% of them hidden in bushes where there are any, however many players are in it. Picked and trampled flowers grow back somewhere else in the bloom, one every 0.45 s; flowers the bloom leaves behind wither and are replaced at once |
+| Watching others pays | Whoever is picking shows where a bloom is. Following them earns you flowers, and costs them little while there are at most four or five of you |
+| Crowded blooms | A bloom grows enough for four to five players. More of them share the same flowers: with bots, each earns about 230 coins a minute with 5 players, 150 with 8 and 130 with 10 (×1) |
 | No edge of the world | The map wraps around: walk off the east edge and you come back in from the west, and the same for north and south. Hills, streams and groves continue seamlessly across, and distances, fights, arrows, bot paths and both maps all take the short way around |
 | Bloom finding ritual | B, then the last number: keep still for 3 s (6 Sixth sense), and a compass points to the middle of the nearest bloom for 10 s, following it as it moves. Anyone can do it, any time. Bots do not use it |
 | Flower finding ritual | B, then the number after Find a bloom: keep still for 3 s (5 Sixth sense); for 15 s a compass and a beam lead to the nearest flower, however far, and on to the next when it is gone. Bots do not use it |
@@ -160,14 +162,31 @@ of each kind that no player has built (in the start zone only a cobbler, so no w
 
 | Rule | In the prototype |
 | --- | --- |
-| Arenas | There are six shoot spots on the map, each with a pigeon totem in the middle (a big pigeon on a perch, with a catapult leaning against it) and a blue ring, orange while a shoot runs (no light beam). They are much larger than blooms (a radius of 34 to 42 m, against 20), because you shoot from a distance, and are picked where there are enough trees. After its shoot a spot moves to another patch of trees. |
-| Starting and joining | Press E at the pigeon totem to start a 75 s shoot. Anyone without gear presses E there to borrow a catapult for a running shoot. The catapult goes back when you walk out of the area or the shoot ends |
-| Pigeons | 18 pigeons sit on top of the tree crowns, up to two per tree. Sprinting within 10 m, walking within 3.5 m, a stone or arrow passing close, or a hit on a neighbour makes them fly up: usually to another tree in the area, but 30% leave for good |
-| Catapult | Quick to draw (0.45 s, a shot a second). The stone flies in an arc and is at the height you aim for when it gets there. Stones are harmless to players: the sport stays a sport, and the bow stays a devil's weapon. A devil's bow can shoot pigeons too |
+| Flocks | Three flocks of pigeons at a time on the usual map (zones set their own number), each in a large wooded area: a radius of 34 to 42 m, against 20 for a bloom, because you shoot from a distance. No totem and no start: a flock lands by itself, and the area shows as a faint orange ring and on the map only while a flock is there |
+| Coming and going | A flock stays about 3 minutes (`FLOCK_STAY`, give or take a quarter), then flies off. Once it is gone, or wiped out, the next one lands 20 s later (`FLOCK_GAP`) in trees at least 120 m away (`FLOCK_MOVE_MIN`), keeping clear of blooms |
+| Pigeons | 48 pigeons (`PIGEONS_PER_SHOOT`) sit on top of the tree crowns, spread over the trees within 16 m (`FLOCK_SPREAD`) of a middle one, at most two per tree (`PIGEONS_PER_TREE`; three where a spot has too few trees). Next to the 6 m spook range that leaves room for at least three spooks that don't overlap: while the pigeons around one shot are up, players shoot at others. Three good shooters who shoot together need about a minute to clear a flock |
+| Scatter | A stone or arrow that hits a pigeon, or passes within 1.8 m of one (`NEAR_MISS`), scatters the pigeons within 6 m of it (`SPOOK_RADIUS`; not the whole flock) into the sky for 4 s (`SKY_SECONDS`), where nothing can hit them; one that goes wider leaves them be. Then each lands in a tree with room within 10 m of where it sat (`LAND_NEAR`), so the flock stays spread out. Sprinting within 10 m or walking within 3.5 m of a pigeon scatters it and those within 6 m of it too |
+| Volley | Shots let go within 0.25 s (`VOLLEY_WINDOW`) of the scattering shot (that one too) still hit the pigeons that shot sent up, as they take off (they rise slowly at first; a volley stone counts within 1.8 times the usual hit radius). Alone you get at most one pigeon per scatter; a group shooting together gets one each |
+| Slingshot | Everyone holds one when they carry nothing else. Quick to draw (0.45 s, a shot a second). The stone flies in an arc and is at the height you aim for when it gets there. Stones kill nobody, but stun a player they hit for 0.7 s (`STUN_SECONDS`): no moving, attacking or picking, and whatever they were doing breaks off. Then 2 s (`STUN_IMMUNE`) before the next stun works. A raised shield stops stones. A bow can shoot pigeons too (bots hunt only with the slingshot). With a melee weapon (a blade or the shield, which take the slingshot's place) you cannot hunt |
 | Aiming | The heading is yours; look up to tilt the shot (a crosshair shows where it goes). When a pigeon is close to your line of aim, the shot goes to its height (where a flying one will be by then) |
-| Rewards | 10 coins for a pigeon in a tree, 20 for one in flight, to whoever hits it |
-| Main skills: Ranged attack, Sneaking, Sight | **Sight** sets how far away you can make out a pigeon among the leaves (14 m plus 3 m per rank; one in flight is always easy to see). There are no Ranged attack or Sneaking skills yet: aiming is up to you, and sneaking means walking slowly instead of sprinting |
-| Interference | Sprint through the trees to scare the pigeons off, or shoot them first |
+| Rewards | 10 coins for a pigeon in a tree (or taking off in a volley), 20 for one landing, to whoever hits it |
+| Main skills: Ranged attack, Sneaking, Sight | **Sight** sets how far away you can make out a pigeon among the leaves (28 m plus 6 m per rank; one in flight is always easy to see). There are no Ranged attack or Sneaking skills yet: aiming is up to you, and sneaking means walking slowly instead of sprinting |
+| Interference | Shoot first and the flock is up before the others let go; sprint through the trees to scatter it |
+
+## Herding
+
+Herds of five deer hop and graze on the land. There is no totem: whoever finds a herd can play. The rules live in `src/sim/herding.ts`.
+
+| | |
+| --- | --- |
+| Running | A deer runs from any player within 10 m, 35 m far at 14 m/s: faster than a sprint or a bike. It takes the middle of the widest gap between the players within 22 m |
+| Cornered | When no gap is wider than 150° it darts about, up to 2.5 m at a time at 5 m/s, to where it has the most room. It breaks out once a gap reaches 178°. Two players always leave 180°, so this takes three |
+| Killing | Any blade or bow, and the slingshot, but no shield. It cannot dodge a shot that hits within 0.2 s: from up to about 5 m. Players with slingshots who just walk in from all sides never get it with one or two, and nearly always with three or more. Missed arrows kill whoever is behind the deer |
+| From afar | It hops 1.6 m aside for the arrow or stone that would hit it first, then cannot dodge for 0.3 s. A lone archer practically never hits; three shooting together from different sides hit about 70% of the time |
+| Pay | 60 coins (×1) to every player within 22 m of the killed deer, and to archers whose arrows it dodged in the last 2 s |
+| Bots | Socialites form teams of three to five (`HerdTeam` in `src/sim/ai.ts`) |
+| Playtest | `Herding deer` in the Playtests menu |
+| Measuring | `TUNE=1 TUNE_ZONE=start npx vitest run test/herding.test.ts -t measure` prints what 40 bots kill and earn |
 
 ## Keep-up
 
@@ -201,7 +220,7 @@ them in. The numbers live in the keep-up section at the top of `src/sim/sim.ts`.
 ## Totems and fights
 
 Everyone carries a weapon, a sword or a bow (every other player gets each), from the start and again after every
-revival. Anyone can kill anyone, but a kill only pays during a quest that rewards it. The sword combo is a slash from the right (raised for 0.4 s: the telegraph), a quicker backhand from the left, then an overhead finisher with more reach; each strike lunges forward. The bow takes 1 s to draw, and its arrow flies in an arc under gravity, lobbed to come down at the distance of whoever is closest to your aim. Arrows can sail over heads and stop at trees, boulders and the ground. A borrowed catapult takes the weapon's place until it goes back. Weapon shacks sell others and the shield (see below).
+revival. Anyone can kill anyone, but a kill only pays during a quest that rewards it. The sword combo is a slash from the right (raised for 0.4 s: the telegraph), a quicker backhand from the left, then an overhead finisher with more reach; each strike lunges forward. The bow takes 1 s to draw, and its arrow flies in an arc under gravity, lobbed to come down at the distance of whoever is closest to your aim. Arrows can sail over heads and stop at trees, boulders and the ground. Carrying nothing else, you hold the slingshot: it stuns, but cannot kill. Weapon shacks sell others and the shield (see below).
 
 | Totem | What it does |
 | --- | --- |
@@ -219,7 +238,7 @@ its killer, with a first 8 s glimpse of where they are. After that, Q (Sixth sen
 killer for 8 s. Killing the killer pays 250 coins; nobody else counts. The killer gets no revenge for that
 kill (a later kill is a fresh one). The chance is gone when the ghost comes back at a revival totem, or when the
 killer leaves; losing a duel gives none, since both agreed to it. Avengers wear the red headband, like duelists.
-Bots take revenge too: a ghost bot rolls once per death whether it wants it (fighters most), then heads for a judge
+Bots take revenge too: a ghost bot rolls once per death whether it wants it (the aggressive most), then heads for a judge
 totem it knows or senses the way to one, and on the revenge only goes after its killer, sensing them when the trail
 goes cold. The numbers live in the "revenge" block at the top of `src/sim/sim.ts`.
 
@@ -235,12 +254,12 @@ Survivors carry a little orange flame, and at the start and every 45 s they ligh
 over them and a compass and map ring for everyone else, so they can be hunted. A survival totem is a quest totem
 for the finding spell (T, then 5).
 
-Bots join a gathering they notice (guardians most), and on a survival they stick together: a human member leads
+Bots join a gathering they notice (team players most), and on a survival they stick together: a human member leads
 if there is one, otherwise one bot; the others follow and fight off anyone within 12 m, holding back attacks
 when a groupmate is in the line of fire and getting out of their groupmates' way. A cautious leader moves 45 m
 away after every light-up and lies low in a bush; a bold one gathers flowers. Bots outside the group put
 survivors first, and form **gangs** (`AIDirector.gangs`): bots within 100 m of where the survivors were last
-seen roll once to join (fighters most) until the gang outnumbers the group by one. What one member sees, the
+seen roll once to join (pack hunters most) until the gang outnumbers the group by one. What one member sees, the
 gang knows. The gang waits at a rally point 28 m from the survivors and attacks when it outnumbers them there
 (or after 90 s, if it at least matches them), and regroups when it is outnumbered. The numbers live in the
 "survival" block at the top of `src/sim/sim.ts` and at the top of `src/sim/ai.ts`.
@@ -254,7 +273,7 @@ takes 150 coins from them, so a duel is zero sum. The duel starts with a glimpse
 the opponent is. After that, the compass ritual (keep still for 2 s) shows them for only 3 s. Nobody wins when time
 runs out, or when a third player kills a duelist. Duelists wear a red headband. A duel is no quest: it runs in
 the background (`Player.duel`, next to `Player.quest`), so you can call for one during a quest, and take quests,
-join a survival or borrow a catapult during one; your weapon (or a lent sword) comes back when the catapult goes back. A kill can pay
+join a survival or hunt pigeons during one (a lent sword turns back into the slingshot where a flock is, and back again outside). A kill can pay
 both the stake and a quest's reward. Bots keep it simple: in a duel they take on nothing else. Who a friends-only seeker
 accepts stays on the host and is not sent to guests. Bots call for duels now and then, answer open calls, and only
 see their opponent within 60 m: further away they use the compass ritual like a human. The numbers live in the
@@ -310,12 +329,14 @@ The orbs circling a revival totem show its charges.
 | The builder's share | 10% of what others spend there, in coins; it adds up over sales and is paid in whole coins. Nothing for what you buy at your own |
 | Three hits | Any blade or arrow from anyone but the builder takes one of its 3 hits; it looks worse after each (`src/render/shacks.ts`) and does not mend. A devil who brings one down gets +200: less than it costs, so building one for a friend to wreck never pays |
 | Only for the living | Ghosts do not see shacks and float through them. They are on the minimap and the Tab map as little houses (a white rim: yours) |
-| One thing at a time | What you buy takes the place of what you carry, and is yours until you die: coming back to life, you have nothing. A duel's lent sword or a borrowed catapult stays in hand until it goes back, then you hold what you bought |
-| Dropped weapons | When someone dies, the weapon they carry has a 50% chance (`WEAPON_SURVIVAL`) to drop where they fell; otherwise it breaks. Anyone alive picks it up with E, and what they carried is left in its place. It is gone after 60 s. Something lent (a duel's sword, a catapult) never drops. Empty-handed bots pick up a usable weapon within 30 m |
+| One thing at a time | What you buy takes the place of what you carry, and is yours until you die: coming back to life, you have only the slingshot. A duel's lent sword stays in hand until the duel ends, then you hold what you bought |
+| Dropped weapons | When someone dies, the weapon they carry has a 50% chance (`WEAPON_SURVIVAL`) to drop where they fell; otherwise it breaks. Anyone alive picks it up with E, and what they carried is left in its place. It is gone after 60 s. Something lent (a duel's sword) and the slingshot never drop. Bots with only the slingshot pick up a usable weapon within 30 m, unless they are off to a pigeon shoot |
 | Prices (`src/sim/weapons.ts`) | Sword 10, bow 20, spear 50, great axe 70, longbow 45, crossbow 60, shield 50 coins |
-| The shield | F raises it, holding F keeps it up. While it is up it stops blades and arrows from the front (half-angle 1.3 rad), and you move at 45% speed. Raising it into someone, or walking into them with it up (0.6 m edge to edge), knocks their weapon away: they carry nothing until they buy one, pick one up or die. A shield cannot kill. Disarming a duelist ends the duel with no winner. An angel who disarms a devil is paid as for a kill (+60). A disarmed devil stops being a devil: their quest ends at once (other quests go on) |
-| Bots arm too | Once per life a bot with no quest, three times the price in coins and a shack that sells it within 60 m may buy a weapon its role likes (fighters: spear, axe, longbow, crossbow; guardians: mostly the shield; builders: shield or crossbow). A disarmed bot walks to the nearest shack and buys what it can pay for. Shield bots raise it within 4 m of their target and walk into them |
-| Bots build and wreck | A bot with no quest and 600 coins builds a shack where it happens to be, when there are few of that kind for the crowd (one smithy and one bowyer per 14 players, a cobbler per 40) and none within 60 m. A devil bot goes for a shack within 60 m unless a victim is within 10 m |
+| The shield | F raises it, holding F keeps it up. While it is up it stops blades and arrows from the front (half-angle 1.3 rad), and you move at 45% speed. Raising it into someone, or walking into them with it up (0.6 m edge to edge), knocks their weapon away: they have only the slingshot until they buy one, pick one up or die. A shield cannot take a slingshot. A shield cannot kill. Disarming a duelist ends the duel with no winner. An angel who disarms a devil is paid as for a kill (+60). A disarmed devil stops being a devil: their quest ends at once (other quests go on) |
+| Bots arm too | Once per life a bot with no quest, three times the price in coins and a shack that sells it within 60 m may buy a weapon its personality likes (lone wolves: spear, axe, crossbow; the others: longbow or shield). A disarmed bot walks to the nearest shack and buys what it can pay for. Shield bots raise it within 4 m of their target and walk into them |
+| Bots build | Until there are enough for the crowd (`PLAYERS_PER_SHACK`: a market per 40 players, a smithy and a bowyer per 14, a cobbler per 13), and not within 60 m of one of that kind. They leave the place of a lost one open for 3 minutes (`REBUILD_WAIT`), so humans slowly take over by filling the gap first. Shacks of humans count too. With an unused lightning rod within 90 m, and none of the same kind within 40 m of that, they walk there and build under its guard; they build no rods |
+| Bots shop | A living bot between two games, or looking for flowers without a clue, visits a market within 80 m at most every 2 minutes, and buys clothes or a song for at most a third of its coins. Ghost bots shop on the way to a revival totem |
+| Bots wreck | A devil bot goes for a shack within 60 m unless a victim is within 10 m |
 
 ### Boots
 
@@ -378,26 +399,28 @@ rules: they only know flowers and totems they have seen or sensed (they cast the
 they act only through the same input a keyboard produces.
 
 Everyone plays for themselves, and a bot never waits around: it always heads for the closest way to earn
-coins, which is flowers it saw or saw someone pick, a pigeon shoot to start or join, or a devil or
-angel totem. Each bot has a role
-that makes its favourite count as closer (`ROLE_PREFERENCE` in `src/sim/ai.ts`). A **fighter** walks a bit further
-for a devil totem, a **guardian** for an angel totem, and a **builder** for flowers, but none of them walks across
+coins, which is flowers it saw or saw someone pick, a flock of pigeons to hunt, or a devil or
+angel totem. Each bot has a personality on
+two axes from 0 to 1, `aggression` and `teamwork`, that makes its favourites count as closer (`PREFERENCE` in
+`src/sim/ai.ts`) and sets how keen it is on everything else (the `Lean` tables there: values at the ends of an axis,
+blended for bots in between). Bots sit near the four corners: a **lone wolf** (aggressive soloist) walks a bit further
+for a devil totem, a **pack hunter** (aggressive team player) for an angel totem, a **hermit** (peaceful soloist) for
+flowers, and a **socialite** (peaceful team player) for keep-up (and it teams up to herd deer), but none of them walks across
 the map for it when something else is much nearer. A bot among flowers stays there for a minute or two, until it has had its fill. One without a clue may go and look for them.
 
-Bram (guardian) is a steady all-rounder, Ilse (fighter) is a fast runner, Joost (guardian) relies on Sixth sense
-and has quick reflexes, Noor (builder) has sharp eyes and slow legs, Fenna (builder) is a careful searcher,
-and Tijs (fighter) is a careless sprinter who tramples flowers. With a sword they close in and swing, with a bow
+Bram (pack hunter) is a steady all-rounder, Ilse (lone wolf) is a fast runner, Joost (socialite) relies on Sixth sense
+and has quick reflexes, Noor (hermit) has sharp eyes and slow legs, Fenna (socialite) is a careful searcher,
+and Tijs (lone wolf) is a careless sprinter who tramples flowers. With a sword they close in and swing, with a bow
 they keep their distance and lead their shots, on an angel's quest they go after devils; with nobody to fight they
 gather flowers meanwhile. Without a quest they fight nobody, and may hide from a devil or an avenger out for them. As
-ghosts they head for a revival totem they know, sensing the way when they know none nearby, or come back for revenge (see Revenge). A fighter casts the finding spell for a devil totem, a guardian for an angel totem once there are devils, and a builder now and then for any.
+ghosts they head for a revival totem they know, sensing the way when they know none nearby, or come back for revenge (see Revenge). A lone wolf casts the finding spell for a devil totem, a pack hunter for an angel totem once there are devils, and the peaceful types now and then for any.
 
 The number of AI players is chosen on the start screen, up to 100. Bots prefer quiet
-places: every other player at or headed for a pigeon shoot makes it count as further away. Blooms are the exception, as
-picked flowers are replaced at once.
+places: every other player at or headed for a pigeon shoot makes it count as further away (for a team player, company there makes it count as closer, up to three others). A bloom does so for every player over
+five they see in it, and in one that crowded they look every 10 s for something better to do.
 
-At a pigeon shoot, a bot borrows a catapult, picks a pigeon it can see, and walks (never sprints, unless it is
-careless) to a spot 8 to 13 m away with no tree trunk in the way. It leads pigeons in flight, follows the ones that
-fly out of reach, and walks among the trees when it sees none. Its aim is a little off on each shot, more so at a
+At a pigeon shoot, a bot with only its slingshot (never one with a weapon) picks a pigeon it can see that no other bot aims at, and walks (never sprints, unless it is
+careless) to a spot 8 to 13 m away with no tree trunk in the way. It waits for the pigeons to sit in a tree (only once in ten landings does it try one in flight, with a wild aim), lowers its slingshot if the flock goes up mid-draw, goes to the flock it hears (within 45 m) and waits while it circles in the sky, and holds its shot while someone stands in the line of fire. Team players (teamwork 0.5 or more: pack hunters and socialites) shoot in volleys: the first one ready calls one a second ahead, and all of them let go together. Its aim is a little off on each shot, more so at a
 bird in flight, and it takes up to 0.8 s extra to line up the next one, so humans have a fair chance.
 
 ## Code layout

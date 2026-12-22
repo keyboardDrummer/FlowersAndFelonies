@@ -1,0 +1,305 @@
+import { describe, expect, it, vi } from 'vitest';
+import { AIDirector, BOT_TYPES, TEAM_MIN, botType } from '../src/sim/ai';
+import { COINS_PER_DEER, DEER_ALARM, DEER_AWARE, DEER_RUN, Deer, HERD_DELAY, HERD_SIZE, alive, widestGap } from '../src/sim/herding';
+import { Rng, add, dist, fromHeading, heading, scale, sub, v, wrap } from '../src/sim/math';
+import { Guest, makeSnapshot } from '../src/net';
+import { startPlaytest } from '../src/playtest';
+import { populate, worldOptionsFor } from '../src/sim/roster';
+import { ARROW_LAUNCH_HEIGHT, Player, Sim, emptyInput } from '../src/sim/sim';
+import { World } from '../src/sim/world';
+import { zoneOf } from '../src/sim/zones';
+
+const node = (globalThis as { process?: { env: Record<string, string | undefined>; stdout: { write(s: string): void } } }).process;
+const env = node?.env ?? {};
+const skills = { sight: 4, sixthSense: 4, running: 4 };
+const quiet = { blooms: 0, mushrooms: 0, shootSpots: 0, ballFields: 0, heistSpots: 0, storms: 0, totems: { devil: 0, angel: 0, survival: 0, judge: 0 } };
+const DT = 1 / 60;
+
+/** A game with one herd, reduced to one deer standing at an open, flat spot. */
+function oneDeer(seed = 5) {
+  const sim = new Sim(new World(seed, undefined, zoneOf('start')), seed + 1, { ...quiet, herds: 1 });
+  sim.step(DT);
+  const w = sim.world;
+  let at = w.spawnPoint;
+  for (const p of w.bushes.map((b) => b.pos)) if (!w.obstaclesNear(p, 24).length && w.streamDistAt(p) > 26 && !sim.shackNear(p, 24)) at = p;
+  sim.deer.splice(1);
+  const d = sim.deer[0];
+  d.pos = { ...at };
+  d.state = 'graze';
+  d.vel = v(0, 0);
+  d.until = Infinity;
+  return { sim, d, at };
+}
+const player = (sim: Sim, at: { x: number; z: number }) => sim.addPlayer({ name: 'P', color: 0, skills, isHuman: true, pos: wrap(at) });
+const run = (sim: Sim, seconds: number, each?: () => void) => {
+  for (let t = 0; t < seconds; t += DT) {
+    each?.();
+    sim.step(DT);
+  }
+};
+/** Everyone walks to the deer, and uses their weapon from this close. */
+const closeIn = (ps: Player[], d: Deer, from: number) => {
+  for (const p of ps) {
+    const far = dist(p.pos, d.pos);
+    const aim = heading(sub(add(d.pos, scale(d.vel, far / 26)), p.pos));
+    p.input = { ...emptyInput(), move: scale(sub(d.pos, p.pos), 1), face: aim, aim, aimDist: far, use: far <= from };
+  }
+};
+
+describe('herding', () => {
+  it('a herd comes where nobody is, and a new one after the last deer is caught', () => {
+    const sim = new Sim(new World(5, undefined, zoneOf('start')), 6);
+    const me = player(sim, sim.world.spawnPoint);
+    sim.step(DT);
+    expect(sim.deer.length).toBe(2 * HERD_SIZE);
+    for (const d of sim.deer) expect(dist(d.pos, me.pos)).toBeGreaterThan(40);
+    for (const d of sim.deer.filter((x) => x.herd === 1)) Object.assign(d, { state: 'dead', until: sim.time });
+    run(sim, HERD_DELAY - 1);
+    expect(sim.deer.filter((d) => d.herd === 1).length).toBe(0);
+    run(sim, 2);
+    expect(sim.deer.filter((d) => d.herd === 1).length).toBe(HERD_SIZE);
+  });
+
+  it('a deer runs far away from someone who comes close, straight away from them', () => {
+    const { sim, d, at } = oneDeer();
+    const me = player(sim, add(at, v(DEER_ALARM + 1, 0)));
+    run(sim, 1);
+    expect(d.state).toBe('graze');
+    me.pos = wrap(add(at, v(DEER_ALARM - 1, 0)));
+    sim.step(DT);
+    expect(d.state).toBe('flee');
+    expect(Math.abs(d.facing)).toBeCloseTo(Math.PI / 2, 1);
+    run(sim, 5);
+    expect(d.state).not.toBe('flee');
+    expect(dist(d.pos, me.pos)).toBeGreaterThan(DEER_RUN);
+  });
+
+  it('alone or with two nobody gets close enough to kill one, three may, five nearly always do; the slingshot will do', () => {
+    // They start around it and just walk in; whoever is nearest and close sprints for it.
+    const caught = (n: number, weapon: 'sword' | 'shield' | null = null) => {
+      const { sim, d, at } = oneDeer();
+      const ps = Array.from({ length: n }, () => player(sim, at));
+      // With a sword or a shield: one has it, the others only hold the circle, or they would cut each other down.
+      const arm = () => ps.forEach((p, i) => {
+        p.ghost = false;
+        p.carried = weapon && (i ? 'shield' : weapon);
+        p.item = p.carried ?? 'slingshot';
+      });
+      const tries = 25;
+      let hits = 0;
+      for (let k = 0; k < tries; k++) {
+        Object.assign(d, { pos: { ...at }, state: 'graze', vel: v(0, 0), until: Infinity, ran: 0 });
+        if (!sim.deer.includes(d)) sim.deer.push(d);
+        arm();
+        ps.forEach((p, i) => {
+          p.pos = wrap(add(at, scale(fromHeading((i * 2 * Math.PI) / n + ((k * (i + 1) * 0.618) % 1) * 0.5), 14)));
+          p.stamina = 5;
+          p.coins = 0;
+          p.action = null;
+          p.readyAt = 0;
+          p.stunnedUntil = 0;
+        });
+        for (let t = 0; t < 12 && alive(d) && dist(d.pos, at) < 25; t += DT) {
+          const near = Math.min(...ps.map((p) => dist(p.pos, d.pos)));
+          closeIn(ps, d, weapon ? 2.2 : 4.5);
+          if (weapon) for (const p of ps.slice(1)) p.input.use = false;
+          for (const p of ps) p.input.sprint = weapon ? p === ps[0] && dist(p.pos, d.pos) < 6 : dist(p.pos, d.pos) === near && near < 6;
+          sim.step(DT);
+        }
+        if (!alive(d)) hits++;
+        for (const p of ps) if (!p.ghost) expect(p.coins).toBe(alive(d) ? 0 : COINS_PER_DEER);
+      }
+      return hits / tries;
+    };
+    const sling = [1, 2, 3, 4, 5].map((n) => caught(n));
+    const sword = [2, 3, 5].map((n) => caught(n, 'sword'));
+    if (env.TUNE) node?.stdout.write('KILLS ' + JSON.stringify({ sling, sword }) + '\n');
+    expect(sling[0]).toBe(0);
+    expect(sling[1]).toBe(0);
+    expect(sling[2]).toBeGreaterThan(0.2);
+    expect(sling[4]).toBeGreaterThan(0.8);
+    expect(sword[0]).toBe(0);
+    expect(sword[2]).toBeGreaterThan(0.2);
+    // A shield kills nothing, and neither do bare hands.
+    expect(caught(5, 'shield')).toBe(0);
+  });
+
+  it('a cornered deer never stands still for long', () => {
+    const { sim, d, at } = oneDeer();
+    for (let i = 0; i < 3; i++) player(sim, add(at, scale(fromHeading((i * 2 * Math.PI) / 3), DEER_ALARM - 1)));
+    let still = 0;
+    let longest = 0;
+    let moved = 0;
+    let cornered = 0;
+    run(sim, 10, () => {
+      if (d.state !== 'cornered') return;
+      cornered += DT;
+      still = d.vel.x || d.vel.z ? 0 : still + DT;
+      longest = Math.max(longest, still);
+      moved += Math.hypot(d.vel.x, d.vel.z) * DT;
+    });
+    expect(cornered).toBeGreaterThan(2);
+    expect(longest).toBeLessThan(0.4);
+    expect(moved / cornered).toBeGreaterThan(3);
+  });
+
+  it('three on one side do not surround it', () => {
+    const at = v(0, 0);
+    const ring = (as: number[]) => as.map((a) => scale(fromHeading(a), 8));
+    expect(widestGap(at, ring([0, 0.4, 0.8]))!.width).toBeGreaterThan(Math.PI);
+    expect(widestGap(at, ring([0, 2, 4.2]))!.width).toBeLessThan(2.4);
+    expect(DEER_AWARE).toBeGreaterThan(DEER_ALARM);
+  });
+
+  /** The share of volleys that hit: archers 20 m away, side by side or spread around, all aiming at the deer (a bit off). */
+  const volleys = (archers: number, arc: number, bracket = 0, tries = 200) => {
+    const rng = new Rng(11);
+    let hits = 0;
+    for (let k = 0; k < tries; k++) {
+      const { sim, d, at } = shared;
+      Object.assign(d, { pos: { ...at }, state: 'graze', vel: v(0, 0), until: Infinity });
+      sim.arrows.splice(0);
+      if (!sim.deer.includes(d)) sim.deer.push(d);
+      for (let i = 0; i < archers; i++) {
+        const from = add(at, scale(fromHeading(archers > 1 ? (i / (archers - 1) - 0.5) * arc : 0), 20));
+        const dir = fromHeading(heading(sub(at, from)) + rng.range(-0.03, 0.03) + (i - (archers - 1) / 2) * bracket);
+        const T = 20 / 26;
+        const y = sim.world.groundAt(from) + ARROW_LAUNCH_HEIGHT;
+        const vy = (sim.world.groundAt(at) + 0.8 - y + 0.5 * 9.8 * T * T) / T;
+        // Shot within a fifth of a second of each other.
+        const late = rng.range(0, 0.2);
+        sim.arrows.push({ id: 1000 + k * 10 + i, owner: shooters[i].id, pos: wrap(sub(from, scale(dir, late * 26))), y: y - vy * late, dir, vy: vy + 9.8 * late, traveled: 0, weapon: 'bow' });
+      }
+      for (let t = 0; t < 1.3 && alive(d); t += DT) sim.step(DT);
+      if (!alive(d)) hits++;
+    }
+    return hits / tries;
+  };
+  const shared = oneDeer(5);
+  const shooters = [0, 1, 2, 3, 4].map((i) => player(shared.sim, add(shared.at, v(60 + i, 60))));
+
+  it('dodges a single arrow, but not always a volley', () => {
+    const one = volleys(1, 0);
+    const three = volleys(3, Math.PI / 2);
+    const five = volleys(5, Math.PI / 2);
+    // Side by side, one aims at the deer and the others where it hops to.
+    const bracket = volleys(3, 0.1, 1.6 / 20);
+    if (env.TUNE) node?.stdout.write(JSON.stringify({ one, three, five, bracket, threeSideBySide: volleys(3, 0.2) }) + '\n');
+    expect(one).toBeLessThan(0.05);
+    expect(three).toBeGreaterThan(0.2);
+    expect(three).toBeLessThan(0.8);
+    expect(five).toBeGreaterThan(0.2);
+    expect(bracket).toBeGreaterThan(0.2);
+  });
+
+  it('socialites form a team of at least three, find the herd and catch deer', () => {
+    const sim = new Sim(new World(5, undefined, zoneOf('start')), 6, { ...quiet, herds: 1 });
+    const ai = new AIDirector(sim, 3);
+    for (let i = 0; i < 4; i++) {
+      const pos = sim.world.findLand({ next: () => (i * 0.37 + 0.1) % 1, range: (a: number, b: number) => a + (b - a) * ((i * 0.37 + 0.1) % 1) } as never, sim.world.spawnPoint, 0, 40);
+      ai.add(sim.addPlayer({ name: `C${i}`, color: 0, skills, pos }), { ...BOT_TYPES.socialite });
+    }
+    let biggest = 0;
+    let caught = 0;
+    for (let i = 0; i < 240 / DT && caught < 2; i++) {
+      ai.update(DT);
+      sim.step(DT);
+      biggest = Math.max(biggest, ai.teams[0]?.members.size ?? 0);
+      caught = sim.events.filter((e) => e.type === 'deer').length;
+    }
+    expect(biggest).toBeGreaterThanOrEqual(TEAM_MIN);
+    expect(caught).toBeGreaterThanOrEqual(2);
+  });
+
+  it('two socialites are no team, and other types never form one', () => {
+    for (const roles of [['socialite', 'socialite', 'hermit', 'lone wolf'], ['hermit', 'lone wolf', 'pack hunter', 'hermit']] as const) {
+      const sim = new Sim(new World(5, undefined, zoneOf('start')), 6, { ...quiet, herds: 1 });
+      const ai = new AIDirector(sim, 3);
+      for (const role of roles) ai.add(sim.addPlayer({ name: role, color: 0, skills }), { ...BOT_TYPES[role] });
+      for (let i = 0; i < 5 / DT; i++) {
+        ai.update(DT);
+        sim.step(DT);
+      }
+      expect(ai.teams.length).toBe(0);
+    }
+  });
+
+  it('a guest draws a running deer smoothly, and close to where the host has it', () => {
+    const { sim, d, at } = oneDeer();
+    player(sim, add(at, v(DEER_ALARM - 1, 0)));
+    const mirror = new Sim(new World(5, undefined, zoneOf('start')));
+    const guest = new Guest();
+    let last: number | null = null;
+    for (let i = 0; i < 90; i++) {
+      sim.step(DT);
+      if (i % 6 === 0) guest.apply(mirror, JSON.parse(JSON.stringify(makeSnapshot(sim))));
+      const before = { ...mirror.deer[0].pos };
+      guest.smooth(mirror, DT);
+      const moved = dist(before, mirror.deer[0].pos);
+      if (i > 30) expect(moved).toBeGreaterThan(0.05);
+      if (i > 30) expect(moved).toBeLessThan(0.6);
+      last = dist(mirror.deer[0].pos, d.pos);
+    }
+    expect(last).toBeLessThan(2.5);
+  });
+
+  it('the playtest: four cooperative bots gather to herd the deer near you', () => {
+    const sim = new Sim(new World(11), 5, { ...quiet, herds: 1 });
+    // (A playtest is different every time; here always the same.)
+    const rng = new Rng(100);
+    const random = vi.spyOn(Math, 'random').mockImplementation(() => rng.next());
+    const test = startPlaytest('herding', sim, { humanName: 'Me', humanSkills: skills, humanTag: null });
+    random.mockRestore();
+    expect(Math.min(...sim.deer.map((d) => dist(d.pos, test.me.pos)))).toBeLessThan(40);
+    let caught = false;
+    for (let i = 0; i < 120 / DT && !caught; i++) {
+      test.step(DT);
+      sim.step(DT);
+      caught = sim.events.some((e) => e.type === 'deer');
+    }
+    expect(caught).toBe(true);
+  });
+
+  // With TUNE=1: what 40 bots make of it in a zone (TUNE_ZONE), over TUNE_MINUTES.
+  it.runIf(env.TUNE)('measure: herding by 40 bots', () => {
+    const id = env.TUNE_ZONE ?? 'start';
+    const seed = Number(env.TUNE_SEED ?? 5);
+    const sim = new Sim(new World(seed, undefined, zoneOf(id)), seed + 1, worldOptionsFor(40));
+    const ai = new AIDirector(sim, 7);
+    populate(sim, ai, { humanName: 'H', humanSkills: skills, bots: 39 });
+    sim.players[0].ghost = true;
+    const minutes = Number(env.TUNE_MINUTES ?? 8);
+    const phases: Record<string, number> = {};
+    let caught = 0;
+    let helpers = 0;
+    let herdSeconds = 0;
+    let herdCoins = 0;
+    let lastSeq = 0;
+    let stuns = 0;
+    let mates = 0;
+    for (let i = 0; i < minutes * 60 / DT; i++) {
+      ai.update(DT);
+      sim.step(DT);
+      for (const t of ai.teams) {
+        phases[t.phase] = (phases[t.phase] ?? 0) + DT;
+        herdSeconds += t.members.size * DT;
+      }
+      for (const e of sim.events) {
+        if (e.seq <= lastSeq) continue;
+        lastSeq = e.seq;
+        const [a, b] = e.involves.map((x) => ai.brainFor(x)?.team);
+        if (e.type === 'stun' && a && a === b) stuns++;
+        if (e.type === 'kill' && a && a === b) mates++;
+        if (e.type !== 'deer') continue;
+        caught++;
+        helpers += e.involves.length;
+        herdCoins += e.involves.filter((p) => ai.brainFor(p)?.team).length * sim.pay.deer;
+      }
+    }
+    const by: Record<string, number[]> = {};
+    for (const b of ai.brains) (by[botType(b.personality)] ??= []).push(b.player.coins);
+    const mean = Object.fromEntries(Object.entries(by).map(([r, c]) => [r, Math.round(c.reduce((a, x) => a + x, 0) / c.length / minutes)]));
+    for (const k of Object.keys(phases)) phases[k] = Math.round(phases[k]);
+    node?.stdout.write(JSON.stringify({ id, seed, caught, stuns, mates, helpers: +(helpers / Math.max(1, caught)).toFixed(1), phases, coinsPerMinuteInTeam: +(herdCoins / (herdSeconds / 60)).toFixed(1), coinsPerMinuteByRole: mean }) + '\n');
+  }, 600000);
+});

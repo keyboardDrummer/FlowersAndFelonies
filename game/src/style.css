@@ -50,6 +50,7 @@ small, .small { color: #56644d; font-size: 12px; }
 #compass small { color: inherit; opacity: 0.75; font-weight: normal; }
 #compass > div + div { margin-top: 2px; }
 #sense-fill.low { background: #b8a77a; }
+#fps { color: #6b6b5a; font-variant-numeric: tabular-nums; }
 #meters kbd { font-size: 11px; }
 #found { display: none; position: absolute; top: 26%; left: 50%; transform: translateX(-50%); background: rgba(255,253,246,0.95); padding: 10px 22px; border-radius: 22px; font-size: 20px; box-shadow: 0 4px 18px rgba(0,0,0,0.25); animation: found-pop 2.6s ease-out forwards; white-space: nowrap; }
 #found .devil { color: #c62828; }
@@ -101,6 +102,7 @@ small, .small { color: #56644d; font-size: 12px; }
 #sense-fill { background: #e0b43a; }
 #stamina-fill.exhausted { background: #d9433f; }
 #stamina-fill.winded { background: #e8892b; }
+#stamina-label.wearing-out { color: #d9433f; font-weight: 600; }
 #shack h3 { margin: 10px 0 0; color: #7b2fb5; font-size: 16px; }
 #shack .boot-pic { display: block; font-size: 40px; line-height: 52px; margin: 10px; }
 #result { display: none; position: absolute; left: 12px; bottom: 132px; width: 250px; background: rgba(255,253,246,0.95); padding: 10px 14px; border-radius: 12px; box-shadow: 0 4px 16px rgba(0,0,0,0.2); pointer-events: auto; font-size: 13px; animation: slide-in 0.25s ease-out; }
@@ -147,6 +149,7 @@ small, .small { color: #56644d; font-size: 12px; }
 #status .judge { color: #4a4f6a; font-weight: bold; }
 #status .keepup { color: #c2189e; }
 #status .mushroom { color: #d4161c; }
+#status .deer { color: #8a4f1d; }
 #status .shoot { color: #d9731a; }
 #prompt small { color: #d8d8c8; }
 #status .heist { color: #0f857a; }
@@ -250,6 +253,7 @@ small, .small { color: #56644d; font-size: 12px; }
 .mc.heisting { background: #ffc21a; }
 .mc.keepup { background: #b388ff; }
 .mc.mushroom { background: #e8262c; border: 1px solid #fff; }
+.mc.deer { background: #a8672f; border: 1px solid #fff; }
 .mc.devil { background: #ff3b30; }
 .mc.angel { background: #ffd54a; }
 .mc.revive { background: #5ff0ff; }

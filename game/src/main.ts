@@ -12,7 +12,7 @@ import { loadWardrobe, saveWardrobe } from './wardrobe';
 import { addFriend, loadFriends, myFriendCode, myTag, removeFriend } from './friends';
 import { HumanInput } from './input';
 import { Guest, Host, InputPump, MAX_GUESTS, clientId, joinCode, privatePeerId, publicSize } from './net';
-import { frameTick, localStats } from './quality';
+import { FpsMeter, PICTURES, Picture, frameTick, loadPicture, localStats, savePicture } from './quality';
 import { PublicSession } from './session';
 import { PLAYTESTS, startPlaytest } from './playtest';
 import { WorldView, escapeHtml } from './render/view';
@@ -21,9 +21,6 @@ import { AI_PLAYERS, populate, worldOptionsFor } from './sim/roster';
 import { Rng, len } from './sim/math';
 import {
   ARROW_DEFAULT_RANGE,
-  ARROW_MAX_RANGE,
-  ARROW_SPEED,
-  CATAPULT_DRAW,
   Player,
   PlayerInput,
   Sim,
@@ -101,7 +98,7 @@ const renderRoster = () => {
     ? 'Just you in the landscape.'
     : n <= AI_PLAYERS.length
       ? 'Everyone plays for themselves. ' + AI_PLAYERS.slice(0, n).map((r) => `<b>${r.name}</b>: ${r.blurb}`).join('; ') + '.'
-      : `Everyone plays for themselves: ${n} AI builders, fighters and guardians. Big crowds get revival totems with more charges.`;
+      : `Everyone plays for themselves: ${n} AI lone wolves, pack hunters, hermits and socialites. Big crowds get revival totems with more charges.`;
 };
 $('bots').addEventListener('change', renderRoster);
 $('mode-row').addEventListener('change', (e) => {
@@ -129,6 +126,11 @@ const music = new Music();
 const volume = $<HTMLInputElement>('volume');
 volume.value = String(Math.round(music.volume * 100));
 volume.addEventListener('input', () => music.setVolume(Number(volume.value) / 100));
+
+const picture = $<HTMLSelectElement>('picture');
+picture.innerHTML = PICTURES.map((p) => `<option value="${p.id}">${p.name}</option>`).join('');
+picture.value = loadPicture();
+picture.addEventListener('change', () => savePicture(picture.value as Picture));
 
 // Joining a friend's game through an invite link (?join=code).
 const code = joinCode();
@@ -398,6 +400,12 @@ function run(
     if (e.code === 'KeyP' && !debug.guest && !debug.session && !(debug.host as Host | undefined)?.guestCount) paused = !paused;
     // K: debug mode. Only in your own game: it shows what players should have to find out.
     if (e.code === 'KeyK' && !e.repeat && !debug.guest && !debug.session) view.debug = !view.debug;
+    // L: how sharp the picture is, to compare while playing.
+    if (e.code === 'KeyL' && !e.repeat) {
+      const next = PICTURES[(PICTURES.findIndex((p) => p.id === loadPicture()) + 1) % PICTURES.length];
+      savePicture(next.id);
+      view.setPicture(next.id);
+    }
     if (e.code === 'KeyM') music.setMuted(!music.muted);
     // N: the next song on the radio (Shift+N: the one before).
     if (e.code === 'KeyN' && !e.repeat) {
@@ -434,6 +442,7 @@ function run(
         : e.type === 'end' ? (close(e.at, 40) || mine ? 'end' : null)
         : e.type === 'pick' ? (byMe ? 'pick' : null)
         : e.type === 'mushroom' ? (byMe ? 'loot' : null)
+        : e.type === 'deer' ? (mine ? 'loot' : null)
         : e.type === 'glass' ? (byMe ? 'loot' : null)
         : e.type === 'loot' ? (byMe ? 'loot' : null)
         : e.type === 'stash' ? (byMe ? 'stash' : null)
@@ -465,10 +474,12 @@ function run(
         : e.type === 'duel' ? (mine ? 'quest' : null)
         : e.type === 'duelEnd' ? (byMe && e.kind === 'good' ? 'celebrate' : mine ? 'end' : null)
         : e.type === 'sling' ? (byMe || close(e.at, 20) ? 'sling' : null)
+        : e.type === 'stun' ? (mine || close(e.at, 25) ? 'bonk' : null)
         : e.type === 'pigeon' ? (byMe ? 'pigeonHit' : close(e.at, 30) ? 'thud' : null)
         : e.type === 'steal' ? (byMe ? 'steal' : null) // only the thief hears it
         : e.type === 'robbed' ? (byMe ? 'gasp' : null)
         : e.type === 'flush' ? (close(e.at, 30) ? 'flap' : null)
+        : e.type === 'wornOut' ? (byMe ? 'end' : null)
         : e.type === 'lightning' ? (close(e.at, 45) ? 'thunder' : close(e.at, 160) ? 'thunderFar' : null)
         : null;
       if (sfx) music.play(sfx);
@@ -507,7 +518,9 @@ function run(
   const STEP = 1 / 60;
   let acc = 0;
   let last = performance.now();
+  const fps = new FpsMeter();
   const frame = (now: number) => {
+    const began = performance.now();
     const dt = Math.min(0.1, (now - last) / 1000);
     last = now;
     frameTick(dt);
@@ -531,6 +544,8 @@ function run(
     shack.update();
     saveWardrobe(me);
     sounds();
+    const line = fps.frame(began, performance.now(), view.gpu.ms);
+    if (line) $('fps').innerHTML = `${line}<br>Picture: ${PICTURES.find((p) => p.id === loadPicture())!.name} (L)`;
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);
@@ -540,7 +555,7 @@ function run(
 const PIGEON_AIM_HELP = 0.12;
 
 /**
- * Bow and catapult aiming. You choose the direction with the camera: its heading,
+ * Bow and slingshot aiming. You choose the direction with the camera: its heading,
  * and how far it is tilted up (look up past level to aim up into the trees).
  * - A pigeon close to your line of aim: the shot arcs to be at its height when it
  *   gets there (where a flying one will be by then). The heading is still yours.
@@ -551,7 +566,7 @@ const PIGEON_AIM_HELP = 0.12;
 function withAim(sim: Sim, me: Player, view: WorldView | null, i: PlayerInput): PlayerInput {
   if (weaponClass(me.item) !== 'bow' || i.aim === undefined || !view) return i;
   const { from, dir } = view.aimRay();
-  const shot = me.item === 'catapult' ? { draw: CATAPULT_DRAW, speed: ARROW_SPEED, maxRange: ARROW_MAX_RANGE } : shotStats(me.item);
+  const shot = shotStats(me.item);
   // When the shot leaves: the end of the draw, or a full draw from now.
   const release = me.action ? me.action.end : sim.time + shot.draw;
   let pigeon: { d: number; y: number } | null = null;

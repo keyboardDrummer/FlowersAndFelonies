@@ -2,19 +2,20 @@
  * The game manual: abilities, keys, the games and the scoring. Numbers come
  * straight from the rules, so the manual stays right when they are tuned.
  */
+import { REBUILD_WAIT } from './sim/ai';
 import { BIKE_OFF_SECONDS, BIKE_ON_SECONDS, BIKE_PRICE, BIKE_SECONDS, BIKE_TOP } from './sim/bike';
-import { QUIET_COST, QUIET_REGEN, RUNNER_REGEN, SKATE_RAMP, SKATE_START, SKATE_TOP, WINDED_SPEED, bootSpec } from './sim/boots';
+import { BOOT_LIFE, BOOT_WORN_SECONDS, PLAIN_REGEN, PLAIN_STAMINA, QUIET_COST, QUIET_REGEN, RUNNER_REGEN, SKATE_RAMP, SKATE_START, SKATE_TOP, WINDED_SPEED, bootSpec } from './sim/boots';
 import { PRICE_BASE, PRICE_OWNED_GROWTH, PRICE_TIER_GROWTH } from './sim/cosmetics';
-import { BASH_DELAY, BLOCK_COOLDOWN, BLOCK_TIME, DROPPED_SECONDS, SHIELD_SPEED, WEAPONS, WEAPON_SURVIVAL } from './sim/weapons';
+import { BASH_DELAY, BLOCK_COOLDOWN, BLOCK_TIME, DROPPED_SECONDS, SHIELD_SPEED, STUN_IMMUNE, STUN_SECONDS, WEAPONS, WEAPON_SURVIVAL } from './sim/weapons';
 import { COINS_PER_SHACK, ROD_COST, ROD_GAP, ROD_REACH, SHACKS, SHACK_COST, SHACK_GAP, SHACK_HP, SHACK_SHARE, shackFor } from './sim/shacks';
 import {
-  ABANDON_SECONDS,
   BALL_DISPENSE_DELAY,
   BALL_PASS_DIST,
   BALL_RESERVE,
   BOW_DRAW,
-  CATAPULT_DRAW,
+  SLING_DRAW,
   FLOWER_GUIDE_SECONDS,
+  FLOWER_REGROW_SECONDS,
   FLOWER_RITUAL_SECONDS,
   COMPASS_RITUAL_SECONDS,
   DEVIL_COMPASS_SECONDS,
@@ -38,7 +39,6 @@ import {
   MAX_STREAK_MULTIPLIER,
   PICK_TIME,
   PIGEONS_PER_SHOOT,
-  PIGEON_FLEE_CHANCE,
   COINS_PER_DEVIL,
   COINS_PER_FLOWER,
   COINS_PER_FLYING_PIGEON,
@@ -60,7 +60,14 @@ import {
   SPOT_RANGE,
   SPOT_SECONDS,
   SNEAK_SPEED,
-  SHOOT_DURATION,
+  FLOCK_GAP,
+  FLOCK_MOVE_MIN,
+  FLOCK_STAY,
+  SKY_SECONDS,
+  VOLLEY_WINDOW,
+  NEAR_MISS,
+  SPOOK_RADIUS,
+  FLOCK_SPREAD,
   STEAL_COOLDOWN,
   STEAL_MAX,
   STEAL_MIN,
@@ -94,6 +101,7 @@ import {
 import { BAG_SIZE, HANDLING_TIME, HEIST_DURATION, HEIST_LOOT, HIDE_MIN_DIST, COINS_PER_LOOT, STASH_CHECK, STASH_SIGHT } from './sim/heist';
 import { releaseNotesHtml } from './version';
 import { GameType, MIXED, ZONES } from './sim/zones';
+import { COINS_PER_DEER, DEER_ALARM, DEER_AWARE, DEER_RUN, HERD_DELAY, HERD_SIZE, deerSightRange } from './sim/herding';
 import { COINS_PER_MUSHROOM, MUSHROOM_DELAY, MUSHROOM_SECONDS, mushroomSightRange } from './sim/mushrooms';
 import { BLIND_SPOT_ANGLE } from './sim/constants';
 import { COINS_PER_GLASS, DRY_GRIP, GLASS_SECONDS, STRIKE_RADIUS, STRIKE_WARNING, WET_GRIP } from './sim/storm';
@@ -187,7 +195,7 @@ function sneakTimeline(): string {
 /** The types of games, and the ones there are of each. */
 const GAME_TYPES: [GameType, string, string][] = [
   ['soloSafe', 'Solo, safe', 'flower hunt, pigeon shoot'],
-  ['cooperativeSafe', 'Cooperative, safe', 'keep-up'],
+  ['cooperativeSafe', 'Cooperative, safe', 'keep-up, herding'],
   ['competitiveSafe', 'Competitive, safe', 'heist, mushrooms'],
   ['competitiveRisky', 'Competitive, risky', 'pickpocketing: what a thief takes'],
   ['competitiveDangerous', 'Competitive, dangerous', 'devil, angel and survival quests, duels'],
@@ -199,7 +207,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
     title: 'Basics',
     html: () => `
       <p>World of Players is one big landscape full of small games that everyone plays at the same time. You walk from
-      game to game: <b>flower hunts</b>, <b>pigeon shoots</b>, <b>heists</b> and <b>keep-up fields</b>, chase <b>mushrooms</b>, plus <b>totems</b> that hand out
+      game to game: <b>flower hunts</b>, <b>pigeon shoots</b>, <b>heists</b> and <b>keep-up fields</b>, chase <b>mushrooms</b>, herd <b>deer</b>, plus <b>totems</b> that hand out
       quests to fight or to stop fights. AI players play by the same rules as you and fill the free places.
       They only attack when a kill pays them coins: on a devil's or angel's quest, in a duel or a revenge, or for a survivor's bounty.</p>
       <p>There are no teams: everyone plays for themselves. Your goal is to earn <b>coins</b> (◉). They are your score: they show on your
@@ -229,7 +237,8 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
       <ul class="legend">
         <li>${dot('running')}Flowers: only the ones you can see right now, as small dots. Their blooms are not on the map</li>
         <li>${dot('mushroom')}Mushroom: only while you can see it</li>
-        <li>${dot('shoot')}Pigeon shoot: blue when free, ${dot('shooting')}orange while it runs</li>
+        <li>${dot('deer')}Deer: only while you can see them</li>
+        <li>${dot('shooting')}Pigeon shoot: where a flock of pigeons is now</li>
         <li>${dot('heist')}Heist: teal when free, ${dot('heisting')}gold while it runs. A white box is your own stash</li>
         <li>${dot('keepup')}Keep-up field: violet post with a ball on top</li>
         <li>${dot('devil')}Devil totem ${dot('angel')}Angel totem ${dot('survival')}Survival totem ${dot('revive')}Revival totem (ghosts only) ${dot('judge')}Judge totem (ghosts only)</li>
@@ -259,15 +268,15 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
             `<tr><td>${label} <small>(${games})</small></td>${ZONES.map((z) => `<td>×${z.multiplier[type]}</td>`).join('')}</tr>`,
         ).join('')}
       </table>
-      <p>This manual gives the pay at ×1. Bringing down a shack pays the same everywhere. The start zone has no devil, angel or survival totems. It is a smaller map (260 × 260 m instead of 320 × 320 m), with three blooms, three pigeon shoots, three keep-up fields and two heists.</p>
+      <p>This manual gives the pay at ×1. Bringing down a shack pays the same everywhere. The start zone has no devil, angel or survival totems. It is a smaller map (260 × 260 m instead of 320 × 320 m), with three blooms, three pigeon shoots, three keep-up fields, two herds of deer and two heists.</p>
       <h4>No zone is a safe zone</h4>
       <p>Anyone can attack anyone, in every zone. What differs is whether it is worth it, and how well you can see it coming.</p>
       <ul>
         <li><b>Coming back</b>: a revival totem is about ${ZONES.map((z) => `${z.reviveDistance} m (${z.name})`).join(', ')} away.</li>
         <li><b>Shacks</b>: as long as no player has a shack of some kind, a neutral one stands somewhere. It goes once a player builds one.
         (In the start zone that is only a cobbler and a market: weapons there come from shacks that players build.)</li>
-        <li><b>The storm</b>: a gray cloud drifts over the start zone, slower than you walk. Every few seconds a glowing
-        circle marks where its next bolt lands, often on someone or a shack under it: aimed at someone, it lands where they would be if they kept going.
+        <li><b>Storms</b>: gray clouds drift over the land, slower than you walk: two in the start zone, one in the average zone, none in the warzone. Every few seconds a glowing
+        circle marks where a cloud's next bolt lands, often on someone or a shack under it: aimed at someone, it lands where they would be if they kept going.
         ${r1(STRIKE_WARNING)} s later the bolt kills whoever is still within ${r1(STRIKE_RADIUS)} m of the mark (not ghosts), and burns down a shack in one go.
         Under the cloud the ground is wet: you slide, and speed up, stop and turn ${r1(DRY_GRIP / WET_GRIP)} times slower than on dry ground.
         Only <b>sprint boots</b> keep their grip, so only they let you dart out of a circle in time. Each bolt leaves a piece of
@@ -287,7 +296,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <tr><td><kbd>Shift</kbd></td><td>Sprint. Uses stamina.</td></tr>
         <tr><td><kbd>C</kbd></td><td>Sneak: move slower and stay hidden. Press again, or sprint, to stop.</td></tr>
         <tr><td><kbd>Space</kbd></td><td>Jump, about ${r1(JUMP_HEIGHT)} m high. Costs a little stamina. The only way to touch a keep-up ball.</td></tr>
-        <tr><td><kbd>E</kbd> (hold)</td><td>Interact: start a game at its totem or post, pick a flower, take, hide or rob loot in a heist, borrow a catapult, get a keep-up ball, pick a pocket while sneaking,
+        <tr><td><kbd>E</kbd> (hold)</td><td>Interact: start a game at its totem or post, pick a flower, take, hide or rob loot in a heist, get a keep-up ball, pick a pocket while sneaking,
         take a totem's quest, come back to life at a revival totem (or for revenge at a judge totem), or open a shack (a market also as a ghost).</td></tr>
         <tr><td><kbd>X</kbd></td><td>Get on the bike next to you (or on its back, if someone drives it), or off the one you are on.</td></tr>
         <tr><td><kbd>F</kbd> or left click</td><td>Use what you hold, toward where you look: swing a blade, shoot a bow, raise the shield (hold to keep it up), or sling a stone.
@@ -304,6 +313,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <tr><td><kbd>Esc</kbd></td><td>Close a menu, a shack or market, or this manual.</td></tr>
         <tr><td><kbd>M</kbd></td><td>Music on or off.</td></tr>
         <tr><td><kbd>N</kbd></td><td>Radio: the next song you own (<kbd>Shift</kbd>+<kbd>N</kbd>: the one before). Buy more at a market.</td></tr>
+        <tr><td><kbd>L</kbd></td><td>How sharp the picture is: automatic (as sharp as your graphics card keeps up with), sharp, normal or fast. Less sharp runs smoother on big screens.</td></tr>
         <tr><td><kbd>H</kbd></td><td>Open or close this manual.</td></tr>
         <tr><td><kbd>P</kbd></td><td>Pause, only when you play alone: a shared game cannot be paused.</td></tr>
       </table>`,
@@ -319,6 +329,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <tr><th colspan="4" class="skill-name">Sight</th></tr>
         ${rankRow('See flowers in the open', sightRange, 'm')}
         ${rankRow('See mushrooms', mushroomSightRange, 'm')}
+        ${rankRow('See deer', deerSightRange, 'm')}
         ${rankRow('See flowers hidden in bushes', hiddenSightRange, 'm')}
         ${rankRow('Make out a pigeon among the leaves', pigeonSightRange, 'm')}
         ${rankRow('Notice a totem', totemSightRange, 'm')}
@@ -350,9 +361,14 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         them your friend code and add theirs.</li>
       </ul>
       <h4>Running</h4>
-      <p>Sprinting drains stamina. How it comes back depends on your <b>boots</b> (sold at cobblers; you lose bought boots when you die):</p>
+      <p>Sprinting drains stamina. How much you have and how it comes back depends on your <b>boots</b>. Everyone has plain shoes; all
+      boots are sold at cobblers, and they <b>wear out ${BOOT_LIFE / 60} minutes</b> after you buy them (the time left shows over the stamina bar,
+      and turns red in the last ${BOOT_WORN_SECONDS} s). You also lose them when you die. Then you are back in plain shoes. Buy the same boots
+      again for a new pair.</p>
       <ul>
-        <li><b>Runner boots</b>, what everyone wears: stamina comes back at ${r1(RUNNER_REGEN)} s per second, but <b>only while you stand still</b>.</li>
+        <li><b>Plain shoes</b>, what everyone has: only ${pct(PLAIN_STAMINA)} of your stamina bar, coming back at ${r1(PLAIN_REGEN)} s per second, and
+        only while you stand still. Enough for a short dash now and then.</li>
+        <li><b>Runner boots</b> (◉ ${bootSpec('runner')!.price}): your whole bar, coming back at ${r1(RUNNER_REGEN)} s per second, but <b>only while you stand still</b>.</li>
         <li><b>Sprint boots</b> (◉ ${bootSpec('sprint')!.price}): stamina comes back while you move too, but until the bar is full you are
         <b>slowed</b> to ${pct(WINDED_SPEED)} of walking speed (the bar turns orange). The slowness pays the sprint back exactly: a sprint gets you
         somewhere sooner, never further than walking would. Everyone can see it: red cheeks and sweat mean someone is (nearly) spent.
@@ -383,7 +399,8 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>Stay with the bloom. New flowers keep growing inside it, and those it leaves behind wither.</li>
       </ol>
       <ul>
-        <li>A bloom always has the same number of flowers: one that is picked grows back somewhere else in it at once.</li>
+        <li>Picked and trampled flowers grow back somewhere else in the bloom, one every ${FLOWER_REGROW_SECONDS} s. That is enough for four to five
+        players. With more, you share the same flowers and each earn less, so look for a quieter bloom.</li>
         <li>Sprinting over a flower in the open tramples it, whoever it was meant for.</li>
       </ul>
       <h4>${dot('mushroom')}Mushrooms</h4>
@@ -394,23 +411,42 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>Whoever gets there first takes it: <kbd>E</kbd> picks it at once. You cannot pick one from a bike.</li>
         <li>One that nobody picks rots after ${MUSHROOM_SECONDS} s. After a mushroom is picked or rots, the next comes up ${MUSHROOM_DELAY} s later.</li>
         <li>To find them, roam the empty parts of the land, and be fast once you see one: skates are good for that, straight across the open.</li>
-        <li>AI players race for any mushroom they see, unless they are on a quest, in a heist or keeping a ball up.</li>
+        <li>AI players race for most mushrooms they see, unless they are on a quest, in a heist or keeping a ball up.</li>
+      </ul>
+      <h4>${dot('deer')}Herding</h4>
+      <p>Herds of ${HERD_SIZE} deer hop and graze on the land. There is no totem and no clock: find a herd and hunt it. Every deer killed pays
+      ${COINS_PER_DEER} coins (×1) to <b>each</b> player within ${DEER_AWARE} m of it, so bring friends. The slingshot everyone has will do, and so will any bow or blade. A shield will not.</p>
+      <ul>
+        <li>A deer runs from anyone who comes within ${DEER_ALARM} m, at least ${DEER_RUN} m far and faster than any player or bike. The deer around it run along.</li>
+        <li>It hops aside for a single arrow or stone it sees coming, but it cannot react to a shot from within about 5 m.</li>
+        <li>It runs for the middle of the <b>widest gap</b> between the players around it. From one player that is straight away, and two
+        always leave a way out. With <b>three or more</b> spread evenly around it, it is cornered: it darts about inside the circle, away from whoever is nearest, and slips out if it gets between two of you.</li>
+        <li>So make a wide circle first, a little over ${DEER_ALARM} m off, and then close in from all sides. Keep the circle even while you draw it tight, and
+        shoot from close by or strike. Mind who stands behind the deer: arrows and blades kill your friends too, and stones stun them.</li>
+        <li>From afar, shoot <b>together</b>: a deer cannot turn in mid-hop. Shoot from different sides, or one at the deer and one just to each side of it. The archers whose shots it had just dodged are paid too.</li>
+        <li>When a whole herd is dead, a new one comes ${HERD_DELAY} s later, where nobody is.</li>
+        <li><b>Socialites</b>, the cooperative AI players, form teams of three to five to herd deer. If you are near their herd, they take you as part of the circle.</li>
       </ul>
       <h4>${dot('shoot')}Pigeon shoot</h4>
       <ol>
-        <li>Find a shoot spot (a large wooded area) and hold <kbd>E</kbd> at the <b>pigeon totem</b> (a big pigeon on a perch)
-        to start a <b>${SHOOT_DURATION} s</b> shoot. If one is already running, <kbd>E</kbd> there lends you a catapult.</li>
-        <li>${PIGEONS_PER_SHOOT} pigeons sit on top of the tree crowns. Look up (mouse up, or <kbd>R</kbd>) and shoot with <kbd>F</kbd> or
-        click. The crosshair shows where your shot goes, and a shot aimed close to a pigeon goes to its height.
-        After a shot a ring fills around it while you reload (a crossbow shows no bolt until then).</li>
-        <li>The catapult draws in ${r2(CATAPULT_DRAW)} s. Its stones fly in an arc and never hurt players.</li>
+        <li>A <b>flock of ${PIGEONS_PER_SHOOT} pigeons</b> sits on top of the tree crowns in a wooded area, <b>spread out</b> over the trees
+        within ${FLOCK_SPREAD} m, a pigeon or two a tree: while the pigeons around one shot are up in the sky, shoot at others. There is no totem and
+        nothing to start: walk in with your <b>slingshot</b>, look up (mouse up, or <kbd>R</kbd>) and shoot with <kbd>F</kbd> or click.
+        The crosshair shows where your shot goes, and a shot aimed close to a pigeon goes to its height.</li>
+        <li><b>A hit, or a shot that only just misses</b> (within ${NEAR_MISS} m of a pigeon), <b>scatters the pigeons around it</b> (within ${SPOOK_RADIUS} m) up into the
+        sky for ${SKY_SECONDS} s, where nothing can hit them. Then each lands again in a tree close to where it sat. A shot that goes wide
+        leaves them be.</li>
+        <li>Shots let go within <b>${r2(VOLLEY_WINDOW)} s</b> of the one that scattered them still hit pigeons as they take off: a <b>volley</b>.
+        Alone you get at most one pigeon per scatter; shoot <b>together</b> with others and each of you can hit one. Someone who shoots
+        too early spoils it for everyone. (Watch the others draw: a slingshot draws in ${r2(SLING_DRAW)} s.)</li>
       </ol>
       <ul>
-        <li>Pigeons fly up when someone sprints within ${STARTLE_SPRINT} m, walks within ${STARTLE_WALK} m, a shot passes close, or a
-        neighbour is hit. Usually they land in another tree, but ${pct(PIGEON_FLEE_CHANCE)} leave for good. Creep, do not sprint.</li>
-        <li>A pigeon in flight is the hard shot, and pays double.</li>
-        <li>The catapult goes back when you walk out of the area or the shoot ends. A devil's bow can hit pigeons too.</li>
-        <li>A shoot ends when time runs out or no pigeons are left, and stops when the area has been empty for ${ABANDON_SECONDS} s.</li>
+        <li>The pigeons also fly up when someone sprints within ${STARTLE_SPRINT} m of them or walks right under their tree (${STARTLE_WALK} m). Creep, do not sprint.</li>
+        <li>A pigeon in flight (landing) is the hard shot, and pays double.</li>
+        <li>A flock stays about ${FLOCK_STAY / 60} minutes; then it flies off.
+        Once it is gone, or wiped out, a new flock lands ${FLOCK_GAP} s later in trees somewhere else, at least ${FLOCK_MOVE_MIN} m away.</li>
+        <li>With a <b>melee weapon</b> (a blade or the shield) you cannot hunt: it takes the slingshot's place. A bow can hit pigeons too.</li>
+        <li>Stones kill nobody, but a player they hit is stunned for a moment.</li>
       </ul>
       <h4>${dot('heist')}Heist</h4>
       <ol>
@@ -492,7 +528,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>After the ritual you look for a duel. As soon as someone else does too, wherever they are, you are matched for a duel of
         ${DUEL_SECONDS / 60} minutes, each with the weapon you carry; with none, you are lent a <b>sword</b> until it is over. You can do other things while you wait.</li>
         <li>A duel runs in the background. Call for one during a quest, and during a duel take a devil's or angel's quest, join a
-        survival, hunt flowers or borrow a catapult at a pigeon shoot: your weapon (or the lent sword) comes back when the catapult goes back.</li>
+        survival, hunt flowers or hunt pigeons. Where a flock is, the lent sword turns back into your slingshot, and you get the sword back when you leave.</li>
         <li><b>Friends only</b> (<kbd>B</kbd>, then <kbd>2</kbd>): you are only matched with one of your friends who looks for a duel too.</li>
         <li>Whoever kills the other takes <b>${DUEL_STAKE} coins</b> from them: the winner gains what the loser loses.</li>
         <li>At the start you get a glimpse of where your opponent is. After that, the <b>compass ritual</b> (<kbd>B</kbd>, then <kbd>1</kbd>, ${SENSE_COST.compass}):
@@ -518,7 +554,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
       <h4>${dot('revive')}Ghosts and revival</h4>
       <ul>
         <li>Anyone hit by a blade or an arrow becomes a <b>ghost</b> where they fell, and loses their quest. You keep
-        your coins, but lose your weapon (it may drop for others to take, see <i>Shacks</i>): you come back empty-handed.</li>
+        your coins, but lose your weapon (it may drop for others to take, see <i>Shacks</i>): you come back with only the slingshot.</li>
         <li>Ghosts float fast and drift through the living, but cannot pick, play, fight or take quests.</li>
         <li>Find a cyan revival totem (<kbd>Q</kbd> senses the way) and hold <kbd>E</kbd> to come back. Only ghosts see them. Each one moves elsewhere after use.</li>
         <li>Or, if someone killed you, take revenge at a judge totem, which only ghosts see (see <i>Revenge</i>).</li>
@@ -595,6 +631,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>Shacks keep ${SHACK_GAP} m apart. A lightning rod needs only ${r1(ROD_GAP)} m from any building, so it fits between the shacks it guards.</li>
         <li>A see-through shack shows where it will stand: green when it can, red when it cannot. Turn it with the mouse wheel or
         <kbd>Z</kbd>, then place it with <kbd>F</kbd> or a click. The arrow points out of its front.</li>
+        <li>AI players build too, until there are enough for the crowd. When one is lost, they leave its place open for ${REBUILD_WAIT / 60} minutes: your chance to build there first.</li>
         <li>You get <b>${pct(SHACK_SHARE)}</b> of every sale to someone else, wherever you are, also as a ghost. It adds up: every ${Math.round(1 / SHACK_SHARE)} coins spent there pay you one.</li>
       </ul>
       <h4>Bringing one down</h4>
@@ -603,7 +640,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         it smokes and is about to fall. It does not mend.</li>
         <li>During a <b>devil's quest</b>, bringing one down pays <b>+${COINS_PER_SHACK}</b>. Otherwise it pays nothing.</li>
         <li>You cannot harm your own. Its builder is told when someone damages it.</li>
-        <li><b>Lightning</b> from the start zone's storm burns a shack down with one bolt, whoever built it.</li>
+        <li><b>Lightning</b> from a storm burns a shack down with one bolt, whoever built it.</li>
       </ul>
       <h4>Lightning rods</h4>
       <ul>
@@ -617,14 +654,23 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
       <h4>Buying</h4>
       <ul>
         <li>You carry <b>one thing at a time</b>: what you buy takes the place of what you carry.</li>
-        <li>It is yours <b>until you die</b>. Coming back to life, you have nothing until you buy again or pick one up.</li>
+        <li>It is yours <b>until you die</b>. Coming back to life, you have only the slingshot until you buy again or pick one up.</li>
         <li>When someone dies, their weapon has a ${pct(WEAPON_SURVIVAL)} chance to <b>drop to the ground</b>; otherwise it breaks. Anyone alive
         can pick it up with <kbd>E</kbd>, leaving what they carried in its place. It is gone after ${DROPPED_SECONDS} s.</li>
-        <li><b>Boots</b> are worn next to your weapon (see <i>Running</i>). Bought boots are also lost when you die.</li>
+        <li><b>Boots</b> are worn next to your weapon (see <i>Running</i>). They wear out after ${BOOT_LIFE / 60} minutes, and are lost when you die.</li>
       </ul>
       ${SHACKS.filter((k) => k.id === 'melee' || k.id === 'ranged')
         .map((k) => `<h4>${k.name}</h4><table>${WEAPONS.filter((w) => shackFor(w.id) === k.id).map((w) => `<tr><td><b>${w.name}</b> · ◉ ${w.price}</td><td>${w.blurb}</td></tr>`).join('')}</table>`)
         .join('')}
+      <h4>The slingshot</h4>
+      <ul>
+        <li>Everyone has one: you hold it whenever you carry nothing else. A weapon you buy or pick up takes its place, until you die.</li>
+        <li>Its stones <b>kill nobody</b>, but a stone that hits someone <b>stuns</b> them for ${r1(STUN_SECONDS)} s: they cannot move, attack or pick anything.
+        What they were doing breaks off: picking a flower, a ritual, a draw, a raised shield, sneaking.</li>
+        <li>That is short, but enough to keep someone under a falling bolt of lightning, or in reach of a friend's blade.</li>
+        <li>After a stun, a player cannot be stunned again for ${r1(STUN_IMMUNE)} s. A raised shield stops stones from the front.</li>
+        <li>A shield cannot knock a slingshot away. Stones do no harm to shacks.</li>
+      </ul>
       <h4>The bike</h4>
       <ul>
         <li>Cobblers sell a <b>bike</b> for ◉ ${BIKE_PRICE}. It stands next to you, and <kbd>X</kbd> gets on (${r1(BIKE_ON_SECONDS)} s) and off (${r1(BIKE_OFF_SECONDS)} s).</li>
@@ -643,7 +689,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         from there are stopped.</li>
         <li>Behind a raised shield you move at ${pct(SHIELD_SPEED)} of your speed. After lowering it, it takes ${r1(BLOCK_COOLDOWN - BLOCK_TIME)} s
         before you can raise it again.</li>
-        <li>Raise it into someone, or walk into them with it up, and once it has been up for ${r1(BASH_DELAY)} s you knock their weapon out of their hands. They carry nothing until
+        <li>Raise it into someone, or walk into them with it up, and once it has been up for ${r1(BASH_DELAY)} s you knock their weapon out of their hands. They have only the slingshot until
         they buy another at a shack or pick one up. A shield cannot knock away another shield.</li>
         <li>A shield cannot kill. In a duel, losing your weapon to a shield ends the duel with no winner.</li>
       </ul>`,
@@ -680,6 +726,8 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <tr><td>Pick a flower</td><td class="pts">+${COINS_PER_FLOWER}</td></tr>
         <tr><th>Mushrooms</th><th></th></tr>
         <tr><td>Pick a mushroom</td><td class="pts">+${COINS_PER_MUSHROOM}</td></tr>
+        <tr><th>Herding</th><th></th></tr>
+        <tr><td>A deer killed, to everyone around it each</td><td class="pts">+${COINS_PER_DEER}</td></tr>
         <tr><th>Pigeon shoot</th><th></th></tr>
         <tr><td>Hit a pigeon sitting in a tree</td><td class="pts">+${COINS_PER_PIGEON}</td></tr>
         <tr><td>Hit a pigeon in flight</td><td class="pts">+${COINS_PER_FLYING_PIGEON}</td></tr>

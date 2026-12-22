@@ -1,4 +1,4 @@
-import { Boot, QUIET_COST, QUIET_REGEN, RUNNER_REGEN, SKATE_RAMP, SKATE_START, SKATE_STOP_LOSS, SKATE_TOP, SKATE_TURN_LOSS, WINDED_SPEED, bootSpec, sprintBootRegen } from './boots';
+import { BOOT_LIFE, Boot, QUIET_COST, QUIET_REGEN, RUNNER_REGEN, SKATE_RAMP, SKATE_START, SKATE_STOP_LOSS, SKATE_TOP, SKATE_TURN_LOSS, PLAIN_REGEN, WINDED_SPEED, bootSpec, sprintBootRegen, staminaShare } from './boots';
 import {
   BIKE_ACCEL,
   BIKE_BOARD_SPEED,
@@ -22,6 +22,7 @@ import {
   angleDiff,
   Vec2,
   add,
+  along,
   clampLen,
   dist,
   dot,
@@ -30,8 +31,10 @@ import {
   len,
   norm,
   scale,
+  setWrapPeriod,
   sub,
   v,
+  within,
   wrap,
   wrapDX,
   wrapDZ,
@@ -76,8 +79,44 @@ import {
   Sack,
   Stash,
 } from './heist';
-import { Arena, World, insideArena } from './world';
+import { Arena, Obstacle, World, insideArena } from './world';
 import { Zone, zonePay } from './zones';
+import {
+  COINS_PER_DEER,
+  CORNER_GAP,
+  CORNER_SLACK,
+  DART_MAX,
+  DART_MIN,
+  DART_PANIC,
+  DART_PAUSE,
+  DART_PRESSED,
+  DART_SPEED,
+  DEER_ALARM,
+  DEER_AWARE,
+  DEER_GONE_SECONDS,
+  DEER_HEIGHT,
+  DEER_HIT_RADIUS,
+  DEER_LENGTH,
+  DEER_RUN,
+  DEER_SPEED,
+  DEER_STARTLE,
+  DODGE_HOP,
+  DODGE_LAND,
+  DODGE_NOTICE,
+  DODGE_SPEED,
+  Deer,
+  HERD_COUNT,
+  HERD_DELAY,
+  HERD_SIZE,
+  HERD_SPREAD,
+  HOP_SPEED,
+  VOLLEY_SECONDS,
+  alive,
+  deerSightRange,
+  dodge,
+  headingVec,
+  widestGap,
+} from './herding';
 import { COINS_PER_MUSHROOM, MUSHROOM_COUNT, MUSHROOM_DELAY, MUSHROOM_GONE_SECONDS, MUSHROOM_SECONDS, Mushroom, mushroomSightRange, mushroomSite } from './mushrooms';
 import { Outfit, Slot, Wardrobe, cosmetic, price, sanitizeWardrobe, withArticle } from './cosmetics';
 import { FREE_TRACK, track } from './tracks';
@@ -92,6 +131,10 @@ import {
   BLOCK_TIME,
   BOW_SHOT,
   SHIELD_SPEED,
+  SLING_SHOT,
+  STUN_IMMUNE,
+  STUN_SECONDS,
+  isMelee,
   WEAPONS,
   Weapon,
   shotStats,
@@ -147,10 +190,15 @@ export const BLOOM_GAME_GAP = 5;
 /** A game only turns a bloom that has kept its course this long, so one hemmed in by games does not dither. */
 export const BLOOM_GAME_TURN_SECONDS = 20;
 /**
- * How many flowers a bloom has, however many players are in it: a bigger crowd calls for a bigger map, not for fuller
- * blooms. A flower that is picked, trampled or left behind is replaced at once, somewhere else in the bloom.
+ * How many flowers a full bloom has, however many players are in it: a bigger crowd calls for a bigger map, not for
+ * fuller blooms. A flower it leaves behind as it travels is replaced at once, a picked or trampled one grows back in time.
  */
 export const BLOOM_FLOWERS = 16;
+/**
+ * A bloom grows back one picked or trampled flower every this many seconds, however many are gone. That keeps up with
+ * four to five players; more of them share the same flowers, so each earns less (see balanceGuide.md and blooms.test.ts).
+ */
+export const FLOWER_REGROW_SECONDS = 0.45;
 export const HIDDEN_FLOWER_SHARE = 0.4;
 /** How long a flower that is picked or withered, or trampled, is kept (it shrinks, or lies there flat). */
 const FLOWER_GONE_SECONDS = 1;
@@ -352,11 +400,37 @@ export const ARROW_HIT_RADIUS = 0.55;
 /** Body height an arrow can hit. */
 export const PLAYER_HEIGHT = 1.8;
 
-// ---- pigeon shoots --------------------------------------------------------------
-/** How many pigeon shoot spots exist at once. Each moves after its shoot ends. */
-export const SHOOT_SPOTS = 6;
-export const SHOOT_DURATION = 75;
-export const PIGEONS_PER_SHOOT = 18;
+// ---- pigeon shoots ---------------------------------------------------------------
+/** How many flocks of pigeons there are at once, each at its own hunt spot. */
+export const SHOOT_SPOTS = 3;
+export const PIGEONS_PER_SHOOT = 48;
+/** A flock stays at a spot about this long (seconds, give or take a quarter), unless wiped out. */
+export const FLOCK_STAY = 180;
+/** After a flock is gone, the next one comes this much later, at least this far away. */
+export const FLOCK_GAP = 20;
+export const FLOCK_MOVE_MIN = 120;
+/** A stone or arrow that passes this close to a pigeon (a near miss) spooks it; one further off does not. */
+export const NEAR_MISS = 1.8;
+/** A spooked pigeon takes those sitting this close with it up into the sky (not the whole flock). */
+export const SPOOK_RADIUS = 6;
+/**
+ * A flock sits spread over the trees within this distance of its middle, one or two pigeons a tree: wide enough next to
+ * SPOOK_RADIUS that a shot sends up only part of it, and players can split it up as they like.
+ */
+export const FLOCK_SPREAD = 16;
+/** At most this many pigeons sit in one tree. */
+export const PIGEONS_PER_TREE = 2;
+/** Scattered, the pigeons circle high in the sky this long, out of reach, and then land in other trees. */
+export const SKY_SECONDS = 4;
+export const SKY_HEIGHT = 24;
+/** How long the pigeons take to rise up there: slow at first. */
+export const SKY_RISE = 2;
+/** Scattered pigeons land again in trees at most this far from where they sat. */
+export const LAND_NEAR = 10;
+/** Shots let go within this long of the one that scattered the flock can still hit the pigeons as they take off: a volley. */
+export const VOLLEY_WINDOW = 0.25;
+/** A volley stone hits a pigeon taking off this much further off than one sitting still. */
+export const VOLLEY_REACH = 1.8;
 /** A pigeon sitting in a tree is the easy shot; one in flight pays far more. */
 export const COINS_PER_PIGEON = 10;
 export const COINS_PER_FLYING_PIGEON = 20;
@@ -367,22 +441,16 @@ export const PIGEON_HIT_RADIUS = 0.6;
 export const STARTLE_SPRINT = 10;
 /** Walking right under a tree flushes them too; standing still or creeping does not. */
 export const STARTLE_WALK = 3.5;
-/** A stone or arrow passing this close flushes a pigeon. */
-export const STARTLE_SHOT = 1.8;
-/** When a hit pigeon falls, the others this close fly off. */
-export const STARTLE_HIT = 4;
-/** Chance that a flushed pigeon leaves the shoot for good instead of moving to another tree. */
-export const PIGEON_FLEE_CHANCE = 0.3;
 /**
- * A catapult (a hand slingshot) for the pigeon shoot. It is quick to draw, and its
- * stones are harmless to players: sport is not a fight.
+ * The slingshot everyone holds when they carry nothing else: what the pigeon shoot is played with.
+ * It is quick to draw, and its stones kill nobody: a hit stuns for a moment (see weapons.ts).
  */
-export const CATAPULT_DRAW = 0.45;
-export const CATAPULT_COOLDOWN = 1.0;
+export const SLING_DRAW = SLING_SHOT.draw;
+export const SLING_COOLDOWN = SLING_SHOT.cooldown;
 /** Shots aimed at something high can be close by. */
 export const HIGH_SHOT_MIN_RANGE = 2;
-/** A borrowed catapult is handed back when you walk this far out of the shoot area. */
-export const CATAPULT_LEASH = 6;
+/** A duelist with nothing of their own holds the slingshot this far out of a running shoot's area, and the lent sword further away. */
+export const SLING_LEASH = 6;
 
 // ---- keep-up ---------------------------------------------------------------------
 /**
@@ -456,7 +524,7 @@ export type TotemKind = 'devil' | 'angel' | 'revive' | 'survival' | 'judge';
 export const ghostOnly = (kind: TotemKind) => kind === 'revive' || kind === 'judge';
 export type { Weapon };
 export { BASH_RANGE, BLOCK_ARC, BLOCK_TIME, BLOCK_COOLDOWN, SHIELD_SPEED };
-export type Item = Weapon | 'catapult';
+export type Item = Weapon | 'slingshot';
 export type Sport = 'pigeons' | 'heist';
 export type QuestKind = 'devil' | 'angel' | 'revenge' | 'survival';
 /** The rituals: look for a duel, (during one) sense where your opponent is, or find the nearest devil. */
@@ -488,6 +556,8 @@ export interface PlayerInput {
   aimDist?: number;
   /** The height (above sea level) the shot should be at when it gets there. Defaults to chest height. */
   aimY?: number;
+  /** Held as a slingshot draw ends: lower it without shooting (the mark is gone). */
+  holdFire?: boolean;
   /** Optional facing override (radians). */
   face?: number;
   /** Held: sneak (slower, and only seen up close). */
@@ -504,7 +574,7 @@ export interface PlayerInput {
   wear?: string;
   /** Pressed this tick, at a shack that sells it: buy this weapon (it replaces what you carry). */
   arm?: Weapon;
-  /** Pressed this tick, at a cobbler: buy (or, for runner boots, put on) these boots. */
+  /** Pressed this tick, at a cobbler: buy these boots (the same kind again: a new pair). */
   boots?: Boot;
   /** Pressed this tick, at a cobbler: buy a bike. */
   buyBike?: boolean;
@@ -619,18 +689,22 @@ export interface Player {
   revengeOn: number | null;
   /**
    * What they carry now: a weapon bought at a shack, theirs until they die.
-   * Null: nothing yet, or a shield took it away. Everyone starts, and comes back to life, with nothing.
+   * Null: nothing but the slingshot, which everyone has: they start, and come back to life, with only that.
    */
   carried: Weapon | null;
-  /** The boots worn: runner boots, or boots bought at a cobbler (lost on death). */
+  /** The boots worn: plain shoes, or boots bought at a cobbler (worn out at bootsUntil, lost on death). */
   boots: Boot;
+  /** When the bought boots wear out (sim time); 0 in plain shoes. */
+  bootsUntil: number;
   /** On skates: the speed picked up by going straight, 0 (slower than walking) to 1 (top speed), and the way they last went. */
   glide: number;
   glideDir: number;
   /** On a bike, or getting on or off one. */
   ride: Ride | null;
-  /** What is in hand: what they carry, a duel's sword (lent to the empty-handed), a borrowed catapult, or nothing (a ghost). */
+  /** What is in hand: what they carry, a duel's sword (lent to the empty-handed), the slingshot (carrying nothing else), or nothing (a ghost). */
   item: Item | null;
+  /** Stunned by a slingshot stone until this time: they cannot move or act. 0: never stunned. */
+  stunnedUntil: number;
   quest: Quest | null;
   /** A duel going on, next to any quest. */
   duel: Duel | null;
@@ -708,15 +782,20 @@ export interface Bloom {
   to: Vec2;
   leftAt: number;
   arrivesAt: number;
+  /** How many of its flowers were picked or trampled and have not grown back yet. */
+  spent: number;
+  /** When the next of those grows back. */
+  growsAt: number;
 }
 
 /** The middle of a bloom at a given time. */
 export function bloomPos(b: Bloom, t: number): Vec2 {
   const k = Math.min(1, Math.max(0, (t - b.leftAt) / Math.max(1e-6, b.arrivesAt - b.leftAt)));
-  return wrap(add(b.from, scale(sub(b.to, b.from), k)));
+  return along(b.from, b.to, k);
 }
 
-export type PigeonState = 'perched' | 'flying' | 'hit' | 'fled';
+/** Perched in a tree, flying (landing, or leaving), up in the sky after a scatter (out of reach), hit, or gone. */
+export type PigeonState = 'perched' | 'flying' | 'sky' | 'hit' | 'fled';
 
 export interface Perch {
   pos: Vec2;
@@ -741,10 +820,26 @@ export interface Pigeon {
   /** Who hit it, and when (it tumbles down). */
   by: number | null;
   hitAt: number;
+  /** Scattered in flight: the speed (m/s, flat) it had then, which it keeps for a moment as it climbs. */
+  drift?: Vec2;
+  /** Up in the sky: which scatter sent it there (only shots let go with that one can hit it as it takes off). */
+  spook?: number;
 }
 
 /** Where a pigeon is at a given time: on its perch, or along its arcing flight. */
 export function pigeonAt(pg: Pigeon, t: number): Perch {
+  if (pg.state === 'sky') {
+    // Off slowly at first (a volley can still catch it as it takes off), then faster, up to circle high over the spot.
+    const k = Math.max(0, Math.min(1, (t - pg.flyStart) / SKY_RISE));
+    const e = k * k * k;
+    const a = t * 0.9 + pg.id * 2.4;
+    const circle = wrap(add(pg.to.pos, v(Math.sin(a) * (6 + (pg.id % 5)), Math.cos(a) * (6 + (pg.id % 5)))));
+    const along = pg.drift ? scale(pg.drift, Math.min(t - pg.flyStart, SKY_RISE) * (1 - e)) : v(0, 0);
+    return {
+      pos: wrap(add(add(pg.from.pos, along), scale(v(wrapDX(circle.x - pg.from.pos.x), wrapDZ(circle.z - pg.from.pos.z)), e))),
+      y: pg.from.y + (pg.to.y + (pg.id % 4) - pg.from.y) * e,
+    };
+  }
   if (pg.state !== 'flying') return { pos: pg.pos, y: pg.y };
   const k = Math.max(0, Math.min(1, (t - pg.flyStart) / Math.max(0.01, pg.flyEnd - pg.flyStart)));
   const e = k * k * (3 - 2 * k);
@@ -761,14 +856,18 @@ export interface ShootGame {
   startedBy: number;
   timeLeft: number;
   pigeonIds: number[];
-  /** Indices in world.trees of the trees in the shoot area. */
+  /** Indices in world.trees of the trees in the hunt area. */
   trees: number[];
-  /** Pigeons hit in this shoot, and the coins they paid, per player id. */
+  /** Pigeons hit from this flock, and the coins they paid, per player id. */
   hits: Record<number, number>;
   earned: Record<number, number>;
   hit: number;
   fled: number;
-  emptyTime: number;
+  /** How often the flock was scattered, and when last (the volley window starts then). */
+  scatters: number;
+  scatterAt: number;
+  /** Flying off for good. */
+  leaving: boolean;
 }
 
 /** A place where pigeon shoots are played: a patch of trees with a pigeon totem. */
@@ -812,8 +911,12 @@ export interface Arrow {
   /** Vertical speed: arrows rise, then fall. */
   vy: number;
   traveled: number;
-  /** A catapult stone: it can hit pigeons, but is harmless to players. */
+  /** A slingshot stone: it can hit pigeons, and stuns the players it hits. */
   stone?: boolean;
+  /** The scatters it was let go together with (a volley): it can hit the pigeons they sent up as they take off. */
+  volleys?: number[];
+  /** When it was let go (a volley is shots let go together). */
+  firedAt?: number;
   /** Speed and how far it can fly, when not a plain bow's (a longbow or crossbow shot). */
   speed?: number;
   maxRange?: number;
@@ -849,6 +952,7 @@ export type EventType =
   | 'claim'
   | 'pick'
   | 'mushroom'
+  | 'deer'
   | 'glass'
   | 'trample'
   | 'end'
@@ -866,7 +970,10 @@ export type EventType =
   | 'pass'
   | 'drop'
   | 'sling'
+  | 'stun'
   | 'pigeon'
+  | 'flock'
+  | 'flockGone'
   | 'flush'
   | 'buy'
   | 'arm'
@@ -894,7 +1001,8 @@ export type EventType =
   | 'rob'
   | 'emptied'
   | 'lightning'
-  | 'rodSpent';
+  | 'rodSpent'
+  | 'wornOut';
 export interface SimEvent {
   /** Increases by one per event; never reused, even after old events are dropped. */
   seq: number;
@@ -939,6 +1047,7 @@ export interface SimCounters {
   nextPlayerId: number;
   nextFlowerId: number;
   nextMushroomId?: number;
+  nextDeerId?: number;
   nextGameId: number;
   nextArenaId: number;
   nextTotemId: number;
@@ -964,6 +1073,7 @@ export function payIn(zone: Zone) {
     pass: zonePay(zone, 'cooperativeSafe', COINS_PER_PASS),
     loot: zonePay(zone, 'competitiveSafe', COINS_PER_LOOT),
     mushroom: zonePay(zone, 'competitiveSafe', COINS_PER_MUSHROOM),
+    deer: zonePay(zone, 'cooperativeSafe', COINS_PER_DEER),
     glass: zonePay(zone, 'competitiveSafe', COINS_PER_GLASS),
     kill: dangerous(COINS_PER_KILL),
     devil: dangerous(COINS_PER_DEVIL),
@@ -975,6 +1085,9 @@ export function payIn(zone: Zone) {
     shack: COINS_PER_SHACK,
   };
 }
+
+/** How much stamina a player can have: their bar, less in plain shoes (ghosts have it all). */
+export const staminaCap = (p: Pick<Player, 'skills' | 'boots' | 'ghost'>) => staminaMax(p.skills) * (p.ghost ? 1 : staminaShare(p.boots));
 
 export class Sim {
   time = 0;
@@ -1000,6 +1113,18 @@ export class Sim {
   private readonly mushroomRng: Rng;
   /** How many mushrooms this game has at a time, in each strip. */
   private readonly mushroomCounts: number[];
+  /** The deer of all herds (see herding.ts). */
+  readonly deer: Deer[] = [];
+  /** When each herd that was killed comes back somewhere else, by herd number. */
+  private readonly herdBackAt = new Map<number, number>();
+  /** Whose arrows each deer dodged lately, and when: they share in the pay. */
+  private readonly volleys = new Map<number, Map<number, number>>();
+  private nextDeerId = 1;
+  private readonly herdRng: Rng;
+  /** How many herds this game has. */
+  readonly herdCount: number;
+  /** The strip each herd comes back in, by herd number less one: in a mixed world its zone's (see World.strips). */
+  private readonly herdStrips: number[];
   /** The pigeon shoot spots. Each moves somewhere else after its shoot. */
   readonly ranges: ShootSpot[] = [];
   readonly pigeons: Pigeon[] = [];
@@ -1050,8 +1175,10 @@ export class Sim {
   constructor(
     readonly world: World,
     seed = 1,
-    opts: { blooms?: number; mushrooms?: number; shootSpots?: number; ballFields?: number; heistSpots?: number; totems?: Partial<Record<TotemKind, number>>; storms?: number } = {},
+    opts: { blooms?: number; mushrooms?: number; herds?: number; shootSpots?: number; ballFields?: number; heistSpots?: number; totems?: Partial<Record<TotemKind, number>>; storms?: number } = {},
   ) {
+    // Another world, of another size, may have been made since this one.
+    setWrapPeriod(world.sizeX, world.sizeZ);
     this.rng = new Rng(seed);
     // Each strip of the world has its own zone's games (one strip: the whole world). In a mixed world a strip's games and
     // totems stay in it, also when they move on: a strip is that zone (see World.strips).
@@ -1118,7 +1245,7 @@ export class Sim {
           this.bloomSite(v(0, 0), 0, world.halfSize * 1.4, (c) => apart(c) && this.gameRoom(c) >= 0, region) ??
           this.bloomSite(v(0, 0), 0, world.halfSize * 1.4, apart, region) ??
           world.findLand(this.bloomRng, v(0, 0), 0, world.halfSize, region);
-        const b: Bloom = { id: this.blooms.length + 1, from, to: from, leftAt: 0, arrivesAt: 0 };
+        const b: Bloom = { id: this.blooms.length + 1, from, to: from, leftAt: 0, arrivesAt: 0, spent: 0, growsAt: 0 };
         this.blooms.push(b);
         this.sendBloom(b);
         for (let k = 0; k < BLOOM_FLOWERS; k++) this.growFlower(b);
@@ -1126,6 +1253,9 @@ export class Sim {
     }
     this.mushroomRng = new Rng(seed * 15485863 + 41);
     this.mushroomCounts = world.strips.map((zone) => opts.mushrooms ?? zone.games.mushrooms ?? MUSHROOM_COUNT);
+    this.herdRng = new Rng(seed * 122949823 + 53);
+    this.herdStrips = strips.flatMap(({ zone, k }) => Array.from({ length: opts.herds ?? zone.games.herds ?? HERD_COUNT }, () => k));
+    this.herdCount = this.herdStrips.length;
     // Storms start anywhere but near the start (in a mixed world: in their zone's strip). Their own random numbers too.
     this.stormRng = new Rng(seed * 86028121 + 13);
     for (const { zone, region } of strips) {
@@ -1192,11 +1322,13 @@ export class Sim {
       ghost: false,
       revengeOn: null,
       carried: null,
-      boots: 'runner',
+      boots: 'plain',
+      bootsUntil: 0,
       glide: 0,
       glideDir: 0,
       ride: null,
-      item: null,
+      item: 'slingshot',
+      stunnedUntil: 0,
       quest: null,
       duel: null,
       ritual: null,
@@ -1238,6 +1370,7 @@ export class Sim {
       nextPlayerId: this.nextPlayerId,
       nextFlowerId: this.nextFlowerId,
       nextMushroomId: this.nextMushroomId,
+      nextDeerId: this.nextDeerId,
       nextGameId: this.nextGameId,
       nextArenaId: this.nextArenaId,
       nextTotemId: this.nextTotemId,
@@ -1264,6 +1397,7 @@ export class Sim {
     this.nextPlayerId = Math.max(this.nextPlayerId, c?.nextPlayerId ?? 0, above(this.players.map((p) => p.id)));
     this.nextFlowerId = Math.max(this.nextFlowerId, c?.nextFlowerId ?? 0, above(this.flowers.map((f) => f.id)));
     this.nextMushroomId = Math.max(this.nextMushroomId, c?.nextMushroomId ?? 0, above(this.mushrooms.map((m) => m.id)));
+    this.nextDeerId = Math.max(this.nextDeerId, c?.nextDeerId ?? 0, above(this.deer.map((d) => d.id)));
     this.nextGameId = Math.max(this.nextGameId, c?.nextGameId ?? 0, above(games));
     this.nextArenaId = Math.max(this.nextArenaId, c?.nextArenaId ?? 0, above(arenas));
     this.nextTotemId = Math.max(this.nextTotemId, c?.nextTotemId ?? 0, above(this.totems.map((t) => t.id)));
@@ -1291,25 +1425,21 @@ export class Sim {
   /** The bloom a player is in, if any. */
   bloomOf(p: Player): Bloom | undefined {
     if (p.ghost) return undefined;
-    return this.blooms.find((b) => dist(p.pos, bloomPos(b, this.time)) <= BLOOM_RADIUS);
+    return this.blooms.find((b) => within(p.pos, bloomPos(b, this.time), BLOOM_RADIUS));
   }
 
-  /** The running pigeon shoot a player is taking part in (is in the area of), if any. */
+  /** The hunt spot with a flock whose area a player is in, if any. */
   rangeOf(p: Player): ShootSpot | undefined {
     if (p.ghost) return undefined;
-    return this.ranges.find((r) => r.game && dist(p.pos, r.arena.center) <= r.arena.radius + 4);
+    return this.ranges.find((r) => r.game && within(p.pos, r.arena.center, r.arena.radius + 4));
   }
 
   /**
-   * The pigeon shoot marker a player stands at, if pressing E there does something:
-   * start a shoot at a free spot, or borrow a catapult at a running one.
+   * Whether a player can hunt pigeons: alive, with the slingshot (or a bow) to shoot with. A melee weapon
+   * (a blade or the shield) takes the slingshot's place, so with one of those you cannot.
    */
-  rangeMarker(p: Player): ShootSpot | undefined {
-    if (p.ghost || p.ride) return undefined;
-    return this.ranges.find((r) => {
-      if (dist(p.pos, r.arena.center) > CLAIM_RANGE) return false;
-      return r.game ? this.canBorrowCatapult(p) : this.time >= r.freeAt;
-    });
+  canShootPigeons(p: Player): boolean {
+    return !p.ghost && !isMelee(p.carried);
   }
 
   nearestRange(pos: Vec2, filter: (r: ShootSpot) => boolean = () => true): ShootSpot | undefined {
@@ -1330,9 +1460,9 @@ export class Sim {
     return this.pigeons.find((pg) => pg.id === id);
   }
 
-  /** Pigeons still in play: on a branch, or flying to another one. */
+  /** Pigeons still in play: on a branch, up in the sky after a scatter, or flying to another tree. */
   livePigeons(): Pigeon[] {
-    return this.pigeons.filter((pg) => pg.state === 'perched' || (pg.state === 'flying' && !pg.leaving));
+    return this.pigeons.filter((pg) => pg.state === 'perched' || pg.state === 'sky' || (pg.state === 'flying' && !pg.leaving));
   }
 
   /**
@@ -1405,8 +1535,8 @@ export class Sim {
       best = d;
       bestD = gap;
     }
-    if (!best || this.usableTotem(p) || this.servable(p) || this.rangeMarker(p)) return undefined;
-    if (this.growingFlowers().some((f) => dist(p.pos, f.pos) <= PICK_RANGE && this.canSee(p, f))) return undefined;
+    if (!best || this.usableTotem(p) || this.servable(p)) return undefined;
+    if (this.growingFlowers().some((f) => within(p.pos, f.pos, PICK_RANGE) && this.canSee(p, f))) return undefined;
     // In a heist E handles loot first. Only hiding yields, since that can be done anywhere: else nobody with loot could pick up a weapon.
     if (p.handling || this.heistClaimable(p) || (this.heistAction(p)?.kind ?? 'hide') !== 'hide') return undefined;
     return best;
@@ -1418,10 +1548,10 @@ export class Sim {
     return !!w && this.shackAt(p)?.kind === shackFor(id) && p.carried !== id && p.coins >= w.price;
   }
 
-  /** Whether the player can buy (or put on) these boots right now: at a cobbler, with the coins, and not wearing them already. */
+  /** Whether the player can buy these boots right now: at a cobbler, with the coins. (The same kind again: a new pair.) */
   canShoe(p: Player, id: Boot): boolean {
     const b = bootSpec(id);
-    return !!b && this.shackAt(p)?.kind === 'boots' && p.boots !== id && p.coins >= b.price;
+    return !!b && b.price > 0 && this.shackAt(p)?.kind === 'boots' && p.coins >= b.price;
   }
 
   /** Where a player facing this way would build: a few steps in front of them. */
@@ -1442,7 +1572,7 @@ export class Sim {
     const c = this.buildSpot(p, facing);
     if (isShop(kind) && this.shacks.some((s) => isShop(s.kind) && dist(s.pos, c) < SHACK_GAP)) return 'too close to another shack';
     if (this.shackNear(c, ROD_GAP)) return 'too close to another building';
-    const markers = [...this.ranges, ...this.fields, ...this.heists].map((h) => h.arena.center);
+    const markers = [...this.fields, ...this.heists].map((h) => h.arena.center);
     // (Totems only ghosts can see do not count: that would give them away, and ghosts float through shacks.)
     const totems = this.totems.filter((t) => t.readyAt <= this.time && !ghostOnly(t.kind)).map((t) => t.pos);
     if ([...markers, ...totems].some((m) => dist(m, c) < SHACK_GAP / 2)) return 'too close to a totem';
@@ -1466,7 +1596,7 @@ export class Sim {
 
   /** Slowed by sprint boots: since the last sprint, until the stamina bar is full again. */
   isWinded(p: Player): boolean {
-    return p.boots === 'sprint' && !p.ghost && !p.sprinting && p.stamina < staminaMax(p.skills);
+    return p.boots === 'sprint' && !p.ghost && !p.sprinting && p.stamina < staminaCap(p);
   }
 
   /** Going faster than a walk, sprinting, on skates or driving a bike: it tramples flowers and scares pigeons. */
@@ -1498,7 +1628,7 @@ export class Sim {
 
   /** A survival totem whose gathering countdown runs, near enough to join, if any. */
   gatheringNear(p: Player): Totem | undefined {
-    return this.totems.find((t) => t.gatherUntil !== undefined && dist(p.pos, t.pos) <= SURVIVAL_RANGE);
+    return this.totems.find((t) => t.gatherUntil !== undefined && within(p.pos, t.pos, SURVIVAL_RANGE));
   }
 
   /** The living members of a survival group. */
@@ -1547,7 +1677,7 @@ export class Sim {
     if (ghostOnly(t.kind) && !p.ghost) return false;
     // A survival being gathered draws the eye: it is seen from much further.
     const range = totemSightRange(p.skills) * (t.gatherUntil !== undefined ? 3 : 1);
-    return t.readyAt <= this.time && dist(p.pos, t.pos) <= range;
+    return t.readyAt <= this.time && within(p.pos, t.pos, range);
   }
 
   /** The totem a player's finding spell points to, if any. */
@@ -1564,7 +1694,12 @@ export class Sim {
   /** The mushroom a player can pick right now, if any: one they see, within reach. */
   pickableMushroom(p: Player): Mushroom | undefined {
     if (p.ghost || p.ride) return undefined;
-    return this.mushrooms.find((m) => m.state === 'growing' && dist(p.pos, m.pos) <= PICK_RANGE);
+    return this.mushrooms.find((m) => m.state === 'growing' && within(p.pos, m.pos, PICK_RANGE));
+  }
+
+  /** Whether a player sees a deer: the living do, from as far as a mushroom. */
+  canSeeDeer(p: Player, d: Deer): boolean {
+    return !p.ghost && dist(p.pos, d.pos) <= deerSightRange(p.skills);
   }
 
   /** What a player can perceive: the same rule for humans (rendering) and AI (decisions). */
@@ -1572,7 +1707,7 @@ export class Sim {
     if (f.state !== 'growing' || p.ghost) return false;
     if (p.sense && p.sense.flowerId === f.id && p.sense.until > this.time) return true;
     const range = f.hidden ? hiddenSightRange(p.skills) : sightRange(p.skills);
-    return dist(p.pos, f.pos) <= range;
+    return within(p.pos, f.pos, range);
   }
 
   /**
@@ -1593,9 +1728,9 @@ export class Sim {
    */
   inGaze(viewer: Player, q: Player): boolean {
     if (q.hideWidth === null) return false;
+    if (!within(q.pos, viewer.pos, SPOT_RANGE)) return false;
     const rel = sub(q.pos, viewer.pos);
     const d = len(rel);
-    if (d > SPOT_RANGE) return false;
     const f = fromHeading(viewer.facing);
     if (rel.x * f.x + rel.z * f.z < VIEW_COS * d) return false;
     return Math.abs(rel.x * f.z - rel.z * f.x) <= q.hideWidth * sightFactor(viewer.skills);
@@ -1614,7 +1749,7 @@ export class Sim {
   /** Keeps track of who is looking at whom among the hidden. */
   private updateGaze() {
     for (const v of this.players) {
-      for (const key of Object.keys(v.watching)) {
+      for (const key in v.watching) {
         const id = Number(key);
         const q = this.player(id);
         if (q && this.inGaze(v, q)) continue;
@@ -1622,7 +1757,7 @@ export class Sim {
         if (q && q.hideWidth !== null && this.time - v.watching[id] >= SPOT_SECONDS) v.spotted[id] = this.time + SPOT_GRACE;
         delete v.watching[id];
       }
-      for (const key of Object.keys(v.spotted)) {
+      for (const key in v.spotted) {
         const id = Number(key);
         const q = this.player(id);
         if (!q || q.hideWidth === null || this.time >= v.spotted[id]) delete v.spotted[id];
@@ -1645,8 +1780,8 @@ export class Sim {
 
   /** The cover at a spot: inside a bush, or close to a tree trunk. */
   coverAt(pos: Vec2): Cover | null {
-    if (this.world.bushesNear(pos, 3).some((b) => dist(b.pos, pos) <= b.radius)) return 'bush';
-    if (this.world.treesNear(pos, 5).some((t) => dist(t.pos, pos) <= t.trunkRadius + TREE_COVER)) return 'tree';
+    if (this.world.bushesNear(pos, 3).some((b) => within(b.pos, pos, b.radius))) return 'bush';
+    if (this.world.treesNear(pos, 5).some((t) => within(t.pos, pos, t.trunkRadius + TREE_COVER))) return 'tree';
     return null;
   }
 
@@ -1679,6 +1814,39 @@ export class Sim {
     return !p.ghost && this.time >= p.safeUntil;
   }
 
+  /** Whether a slingshot stone has a player stunned right now. */
+  isStunned(p: Player): boolean {
+    return !p.ghost && this.time < p.stunnedUntil;
+  }
+
+  /** Whether a stone would stun them: not again until a while after the last stun. */
+  canBeStunned(p: Player): boolean {
+    return this.canBeHit(p) && (p.stunnedUntil === 0 || this.time >= p.stunnedUntil + STUN_IMMUNE);
+  }
+
+  /**
+   * A slingshot stone hits q: for a moment they cannot move or act. Whatever they were doing breaks off:
+   * a swing, a draw or a raised shield, picking, a ritual, a theft, sneaking. It kills nobody.
+   */
+  private stun(q: Player, by: Player | undefined) {
+    if (!this.canBeStunned(q)) return;
+    q.stunnedUntil = this.time + STUN_SECONDS;
+    q.action = null;
+    q.combo = null;
+    q.ritual = null;
+    q.pickTarget = null;
+    q.pickProgress = 0;
+    q.steal = null;
+    q.handling = null;
+    q.sprinting = false;
+    q.sneaking = false;
+    q.hideWidth = null;
+    q.cover = null;
+    q.glide = 0;
+    if (!q.ride) q.vel = v(0, 0);
+    this.log('stun', `${by ? by.name : 'Someone'} stunned ${q.name} with a stone`, 'info', by ? [by.id, q.id] : [q.id], q.pos);
+  }
+
   log(type: EventType, text: string, kind: EventKind, involves: number[], at?: Vec2, y?: number, weapon?: Weapon) {
     this.events.push({
       seq: ++this.eventSeq,
@@ -1701,6 +1869,7 @@ export class Sim {
     this.ghostAverage += (ghosts - this.ghostAverage) * Math.min(1, dt / GHOST_AVERAGE_SECONDS);
     for (const p of [...this.players]) this.stepPlayer(p, dt);
     this.stepPigeons();
+    this.stepHerds(dt);
     this.stepArrows(dt);
     for (const f of this.fields) this.stepField(f, dt);
     this.resolveCollisions();
@@ -1716,7 +1885,7 @@ export class Sim {
     this.stepStorms();
     for (const r of this.ranges) this.updateShoot(r, dt);
     for (const h of this.heists) this.updateHeist(h, dt);
-    this.returnCatapults();
+    this.duelHands();
     this.matchDuels();
     this.stepGatherings();
     this.keepNeutralShacks();
@@ -1749,7 +1918,8 @@ export class Sim {
     if (p.friendSense && p.friendSense.until <= this.time) p.friendSense = null;
     if (p.devilSense && p.devilSense.until <= this.time) p.devilSense = null;
 
-    const input = p.input;
+    // Stunned: no moving, no acting, nothing picked; only what was under way runs on (a fall, a bike rolling).
+    const input = this.isStunned(p) ? emptyInput() : p.input;
 
     if (p.duel) this.stepDuel(p);
     if (p.quest && this.time >= p.quest.until) this.endQuest(p);
@@ -1779,18 +1949,17 @@ export class Sim {
     if (input.ritual) this.startRitual(p, input.ritual, input.duelFriends);
     this.stepRitual(p, input);
 
-    // Interact: revive or take a quest at a totem, start a shoot, borrow a catapult, pick a pocket, otherwise pick a flower.
+    // Interact: revive or take a quest at a totem, start a shoot, pick a pocket, otherwise pick a flower.
     const totem = input.interact ? this.usableTotem(p) : undefined;
     const field = input.interact && !totem ? this.servable(p) : undefined;
-    const range = input.interact && !totem && p.pickTarget === null ? this.rangeMarker(p) : undefined;
     if (!input.interact) this.grabbing.delete(p.id);
     if (!input.interact) this.robbing.delete(p.id);
     // A weapon on the ground goes first, but walking over one does not break off a theft under way.
     const drop = input.interact && !p.steal && !this.robbing.has(p.id) && !this.grabbing.has(p.id) ? this.grabbable(p) : undefined;
-    const hoard = input.interact && !drop && !totem && !field && !range ? this.heistClaimable(p) : undefined;
-    const stealing = input.interact && !drop && !totem && !field && !range && !hoard && p.pickTarget === null && this.steal(p);
+    const hoard = input.interact && !drop && !totem && !field ? this.heistClaimable(p) : undefined;
+    const stealing = input.interact && !drop && !totem && !field && !hoard && p.pickTarget === null && this.steal(p);
     if (!stealing) p.steal = null;
-    const handling = input.interact && !drop && !totem && !field && !range && !hoard && !stealing && this.stepHandling(p, dt);
+    const handling = input.interact && !drop && !totem && !field && !hoard && !stealing && this.stepHandling(p, dt);
     if (!handling) p.handling = null;
     if (drop) {
       this.grab(p, drop);
@@ -1798,9 +1967,6 @@ export class Sim {
       this.useTotem(p, totem);
     } else if (field) {
       this.serve(field, p);
-    } else if (range) {
-      if (range.game) this.borrowCatapult(p);
-      else this.startShoot(range, p);
     } else if (hoard) {
       this.startHeist(hoard, p);
     } else if (handling) {
@@ -1821,10 +1987,18 @@ export class Sim {
       return;
     }
 
+    // Bought boots wear out: back to plain shoes, which have no stamina.
+    if (p.boots !== 'plain' && this.time >= p.bootsUntil) {
+      this.log('wornOut', `${p.name}'s ${bootSpec(p.boots)!.name.toLowerCase()} wore out`, 'info', [p.id], p.pos);
+      p.boots = 'plain';
+      p.bootsUntil = 0;
+      p.glide = 0;
+    }
     // Movement with stamina-limited sprint. Ghosts drift at walking pace.
     const move = clampLen(input.move, 1);
     const moving = len(move) > 0.05;
-    const max = staminaMax(p.skills);
+    const max = staminaCap(p);
+    p.stamina = Math.min(p.stamina, max);
     if (p.exhausted && p.stamina >= Math.min(1, max)) p.exhausted = false;
     p.sneaking = !!input.sneak && !p.ghost;
     const skating = p.boots === 'skates' && !p.ghost;
@@ -1842,8 +2016,8 @@ export class Sim {
     } else if (p.boots === 'quiet') {
       if (!p.sneaking) p.stamina = Math.min(max, p.stamina + QUIET_REGEN * dt);
     } else if (!moving) {
-      // Runner boots: stamina comes back only while standing still.
-      p.stamina = Math.min(max, p.stamina + RUNNER_REGEN * dt);
+      // Plain shoes, runner boots and skates: stamina comes back only while standing still.
+      p.stamina = Math.min(max, p.stamina + (p.boots === 'plain' ? PLAIN_REGEN : RUNNER_REGEN) * dt);
     }
     // Picking means crouching: slow walk only. Swinging and drawing slow you too, and a raised shield more.
     const picking = p.pickTarget !== null || (!!p.handling && !p.handling.done);
@@ -1946,7 +2120,7 @@ export class Sim {
     }
     const cur = this.seekTarget(p);
     if (cur && cur.readyAt <= this.time) {
-      if (dist(p.pos, cur.pos) <= SEEK_ARRIVE) p.seek = null;
+      if (within(p.pos, cur.pos, SEEK_ARRIVE)) p.seek = null;
       return;
     }
     let best: Totem | null = null;
@@ -2007,7 +2181,7 @@ export class Sim {
   stealMark(p: Player): { victim: Player; problem: string | null } | undefined {
     if (p.ghost || p.ride || p.pickTarget !== null) return undefined;
     // What else E does here goes first, except hiding loot in a heist, which can be done anywhere.
-    if (this.usableTotem(p) || this.servable(p) || this.rangeMarker(p) || this.heistClaimable(p)) return undefined;
+    if (this.usableTotem(p) || this.servable(p) || this.heistClaimable(p)) return undefined;
     if (p.handling || (this.heistAction(p)?.kind ?? 'hide') !== 'hide') return undefined;
     let best: { victim: Player; problem: string | null } | undefined;
     for (const q of this.players) {
@@ -2083,8 +2257,8 @@ export class Sim {
 
   /**
    * Buys a weapon at a shack that sells it. You carry one thing: it takes the place of what you
-   * carry, and it is yours until you die. A borrowed catapult, or the sword lent to
-   * someone empty-handed for a duel, stays in hand until handed back.
+   * carry, and it is yours until you die. The sword lent to someone empty-handed for a duel
+   * stays in hand until the duel is over.
    */
   private arm(p: Player, id: Weapon) {
     if (!this.canArm(p, id)) return;
@@ -2096,7 +2270,7 @@ export class Sim {
 
   /** Gives p a weapon to carry, in hand at once unless something borrowed is. */
   private carry(p: Player, id: Weapon) {
-    const inHand = p.item === p.carried || p.item === null;
+    const inHand = p.item === p.carried || p.item === null || p.item === 'slingshot';
     p.carried = id;
     if (!inHand) return;
     p.item = id;
@@ -2117,13 +2291,17 @@ export class Sim {
     this.dropped.push({ id: this.nextDropId++, weapon, pos: { ...pos }, until: this.time + DROPPED_SECONDS });
   }
 
-  /** Buys boots at a cobbler (runner boots are free). They are worn until you die. */
+  /** Buys boots at a cobbler: a new pair, with a full stamina bar. They last BOOT_LIFE seconds, or until you die. */
   private shoe(p: Player, id: Boot) {
     if (!this.canShoe(p, id)) return;
     const b = bootSpec(id)!;
     p.coins -= b.price;
+    if (p.boots !== id) p.glide = 0;
     p.boots = id;
-    if (b.price > 0) this.sold(p, b.price, b.name.toLowerCase());
+    p.bootsUntil = this.time + BOOT_LIFE;
+    p.stamina = staminaCap(p);
+    p.exhausted = false;
+    this.sold(p, b.price, b.name.toLowerCase());
   }
 
   /**
@@ -2233,6 +2411,7 @@ export class Sim {
     f.state = 'picked';
     f.endedAt = this.time;
     p.stats.picked++;
+    this.spend(f);
     this.award(p, this.payAt(f.pos).flower);
     this.log('pick', `${p.name} picked a flower (+${this.payAt(f.pos).flower})`, 'good', [p.id], f.pos);
   }
@@ -2242,18 +2421,19 @@ export class Sim {
       if (p.ghost || !this.isRushing(p) || len(p.vel) < WALK_SPEED + 0.3) continue;
       for (const f of this.flowers) {
         if (f.state !== 'growing' || f.hidden) continue;
-        if (dist(p.pos, f.pos) > TRAMPLE_RADIUS) continue;
+        if (!within(p.pos, f.pos, TRAMPLE_RADIUS)) continue;
         f.state = 'trampled';
         f.by = p.id;
         f.endedAt = this.time;
         p.stats.trampled++;
+        this.spend(f);
         this.log('trample', `${p.name} trampled a flower`, 'bad', [p.id], f.pos);
       }
     }
   }
 
   private resolveCollisions() {
-    const markers = [...this.ranges, ...this.fields, ...this.heists].map((h) => ({ pos: h.arena.center, radius: 0.6 }));
+    const markers: Obstacle[] = [...this.fields, ...this.heists].map((h) => ({ pos: h.arena.center, radius: 0.6 }));
     const totems = this.totems.filter((t) => t.readyAt <= this.time);
     const solidFor = (all: boolean) => totems.filter((t) => all || !ghostOnly(t.kind)).map((t) => ({ pos: t.pos, radius: 0.55 }));
     // Revival and judge totems are not there for the living: they walk through them, as they cannot see them.
@@ -2261,14 +2441,21 @@ export class Sim {
     const forLiving = solidFor(false);
     // A shack is solid for the living; ghosts float through it.
     const shacks = this.shacks.map((s) => ({ pos: s.pos, radius: shackRadius(s.kind) }));
-    for (const p of this.players) {
-      for (const o of [...this.world.obstaclesNear(p.pos, PLAYER_RADIUS), ...markers, ...(p.ghost ? forGhosts : forLiving), ...(p.ghost ? [] : shacks)]) {
+    const pushOut = (p: Player, solids: Obstacle[]) => {
+      for (const o of solids) {
         const min = o.radius + PLAYER_RADIUS;
+        if (!within(p.pos, o.pos, min)) continue;
         const d = dist(p.pos, o.pos);
         if (d >= min || d < 1e-6) continue;
         const out = add(o.pos, scale(sub(p.pos, o.pos), min / d));
         if (!this.world.blocked(out)) p.pos = out;
       }
+    };
+    for (const p of this.players) {
+      pushOut(p, this.world.obstaclesNear(p.pos, PLAYER_RADIUS));
+      pushOut(p, markers);
+      pushOut(p, p.ghost ? forGhosts : forLiving);
+      if (!p.ghost) pushOut(p, shacks);
     }
     // Ghosts pass through the living.
     const solid = this.players.filter((p) => !p.ghost);
@@ -2276,9 +2463,9 @@ export class Sim {
       for (let j = i + 1; j < solid.length; j++) {
         const a = solid[i];
         const b = solid[j];
-        const d = dist(a.pos, b.pos);
-        if (this.shareBike(a, b)) continue;
         const min = PLAYER_RADIUS * 2;
+        if (!within(a.pos, b.pos, min) || this.shareBike(a, b)) continue;
+        const d = dist(a.pos, b.pos);
         if (d >= min) continue;
         const n = d > 1e-6 ? scale(sub(b.pos, a.pos), 1 / d) : v(1, 0);
         const push = (min - d) / 2;
@@ -2317,11 +2504,6 @@ export class Sim {
     }
     const kind: QuestKind = t.kind === 'angel' ? 'angel' : 'devil';
     p.quest = { kind, until: this.time + (kind === 'devil' ? DEVIL_QUEST_SECONDS : ANGEL_QUEST_SECONDS), count: 0 };
-    // A borrowed catapult goes back: a quest is fought with the weapon you carry.
-    if (p.item === 'catapult') {
-      p.item = this.armed(p);
-      p.action = null;
-    }
     p.pickTarget = null;
     p.pickProgress = 0;
     const text =
@@ -2340,20 +2522,19 @@ export class Sim {
     if (p.carried !== null) return '';
     const id: Weapon = this.rng.pick(WEAPONS.filter((w) => w.id !== 'shield')).id;
     p.carried = id;
-    if (p.item === null) {
-      p.item = id;
-      p.action = null;
-      p.combo = null;
-    }
+    p.item = id;
+    p.action = null;
+    p.combo = null;
     return `, and was given ${weaponWithArticle(id)}`;
   }
 
-  /** A ghost comes back to life next to a totem, empty-handed: a weapon must be bought again. Its chance of revenge is over. */
+  /** A ghost comes back to life next to a totem with only the slingshot: a weapon must be bought again. Its chance of revenge is over. */
   private revive(p: Player, t: Totem) {
     p.ghost = false;
     p.revengeOn = null;
     p.carried = null;
-    p.item = null;
+    p.item = 'slingshot';
+    p.stunnedUntil = 0;
     p.action = null;
     p.combo = null;
     p.readyAt = this.time + 0.3;
@@ -2521,8 +2702,8 @@ export class Sim {
     const move = clampLen(input.move, 1);
     const pedalling = r.seat === 'driver' && r.phase === 'riding' && len(move) > 0.05;
     // Sitting still is a rest: stamina comes back as when standing still, but not while pedalling.
-    const regen = p.boots === 'sprint' ? sprintBootRegen(sprintSpeed(p.skills)) : pedalling ? 0 : RUNNER_REGEN;
-    p.stamina = Math.min(staminaMax(p.skills), p.stamina + regen * dt);
+    const regen = p.boots === 'sprint' ? sprintBootRegen(sprintSpeed(p.skills)) : pedalling ? 0 : p.boots === 'plain' ? PLAIN_REGEN : RUNNER_REGEN;
+    p.stamina = Math.min(staminaCap(p), p.stamina + regen * dt);
     if (!bike) p.ride = null;
     else if (r.phase === 'on') this.getOn(p, r, bike, dt);
     else {
@@ -2625,8 +2806,8 @@ export class Sim {
       p.action = { kind: 'swing', start: t, end: t + windup, step: c };
     } else if (strike) {
       p.action = { kind: 'swing', start: t, end: t + strike.windup, step: 0 };
-    } else if (p.item === 'catapult') {
-      p.action = { kind: 'draw', start: t, end: t + CATAPULT_DRAW };
+    } else if (p.item === 'slingshot') {
+      p.action = { kind: 'draw', start: t, end: t + SLING_DRAW };
     } else if (p.item === 'shield') {
       p.action = { kind: 'block', start: t, end: t + BLOCK_TIME };
       p.readyAt = t + BLOCK_COOLDOWN;
@@ -2668,8 +2849,12 @@ export class Sim {
       if (!p.ride) this.moveBy(p, scale(fromHeading(p.facing), SWORD_LUNGE));
       this.log('swing', `${p.name} swings a sword`, 'info', [p.id], p.pos, undefined, 'sword');
       this.strike(p, step);
-    } else if (p.item === 'catapult') {
-      p.readyAt = this.time + Math.max(0.2, CATAPULT_COOLDOWN - CATAPULT_DRAW);
+    } else if (p.item === 'slingshot') {
+      if (input.holdFire) {
+        p.readyAt = this.time + 0.2;
+        return;
+      }
+      p.readyAt = this.time + Math.max(0.2, SLING_COOLDOWN - SLING_DRAW);
       this.shoot(p, input.aimDist, input.aimY, true);
     } else if (weaponClass(p.item) === 'bow') {
       const shot = shotStats(p.item);
@@ -2683,10 +2868,10 @@ export class Sim {
     return this.isBlocking(p) && Math.abs(angleDiff(heading(sub(from, p.pos)), p.facing)) <= BLOCK_ARC;
   }
 
-  /** A raised shield pushed into someone holding a weapon takes it away from them. Another shield it cannot take. */
+  /** A raised shield pushed into someone holding a weapon takes it away from them. Another shield it cannot take, nor a slingshot. */
   private shieldBash(p: Player) {
     for (const q of this.players) {
-      if (q === p || q.ghost || !q.item || q.item === 'catapult' || q.item === 'shield' || this.shareBike(p, q)) continue;
+      if (q === p || q.ghost || !q.item || q.item === 'slingshot' || q.item === 'shield' || this.shareBike(p, q)) continue;
       if (dist(p.pos, q.pos) > BASH_RANGE + 2 * PLAYER_RADIUS) continue;
       if (Math.abs(angleDiff(heading(sub(q.pos, p.pos)), p.facing)) > BLOCK_ARC) continue;
       this.disarm(q, p);
@@ -2694,7 +2879,7 @@ export class Sim {
   }
 
   /**
-   * Takes away what q holds. They carry nothing until they buy something at a shack. A duel ends with nobody winning. An angel who disarms a devil is paid
+   * Takes away what q holds. They have only the slingshot until they buy something at a shack. A duel ends with nobody winning. An angel who disarms a devil is paid
    * as for killing one. Only disarming a devil is a good deed (the disarmer hears a celebration); anyone else is just disarmed.
    * A disarmed devil is a devil no more: their quest ends. Any other quest goes on.
    */
@@ -2703,9 +2888,10 @@ export class Sim {
     const foe = this.duelFoe(q);
     if (foe) this.finishDuel(q, foe, null, `${q.name} was disarmed`);
     q.carried = null;
-    q.item = null;
+    q.item = 'slingshot';
     q.action = null;
     q.combo = null;
+    q.readyAt = this.time + 0.3;
     by.stats.disarms++;
     let bonus = '';
     const devil = q.quest?.kind === 'devil';
@@ -2719,7 +2905,7 @@ export class Sim {
   }
 
   /**
-   * Fires an arrow (or a catapult stone) in an arc that is at the aimed height when it
+   * Fires an arrow (or a slingshot stone) in an arc that is at the aimed height when it
    * has flown the aimed distance: chest height by default, or up in a tree for a pigeon.
    */
   private shoot(p: Player, aimDist?: number, aimY?: number, stone = false) {
@@ -2727,7 +2913,7 @@ export class Sim {
     const y = this.world.groundAt(p.pos) + ARROW_LAUNCH_HEIGHT;
     const high = aimY !== undefined && aimY > y + 1;
     const min = high ? HIGH_SHOT_MIN_RANGE : ARROW_MIN_RANGE;
-    const shot = stone ? BOW_SHOT : shotStats(p.item);
+    const shot = stone ? SLING_SHOT : shotStats(p.item);
     const range = Math.min(shot.maxRange, Math.max(min, aimDist ?? ARROW_DEFAULT_RANGE));
     const start = add(p.pos, scale(dir, PLAYER_RADIUS + 0.2));
     // y(T) = target, with T the time to fly the rest of the way.
@@ -2735,9 +2921,9 @@ export class Sim {
     const targetY = aimY ?? this.world.groundAt(land) + 1.1;
     const T = Math.max(0.05, (range - PLAYER_RADIUS - 0.2) / shot.speed);
     const vy = (targetY - y + 0.5 * ARROW_GRAVITY * T * T) / T;
-    const fast = shot !== BOW_SHOT ? { speed: shot.speed, maxRange: shot.maxRange } : {};
+    const fast = shot !== BOW_SHOT && !stone ? { speed: shot.speed, maxRange: shot.maxRange } : {};
     const weapon = stone ? {} : { weapon: p.item as Weapon };
-    this.arrows.push({ id: this.nextArrowId++, owner: p.id, pos: start, y, dir, vy, traveled: 0, ...(stone ? { stone: true } : {}), ...fast, ...weapon });
+    this.arrows.push({ id: this.nextArrowId++, owner: p.id, pos: start, y, dir, vy, traveled: 0, firedAt: this.time, ...(stone ? { stone: true } : {}), ...fast, ...weapon });
     if (stone) this.log('sling', `${p.name} slings a stone`, 'info', [p.id], p.pos);
     else this.log('shoot', `${p.name} shoots ${p.item === 'crossbow' ? 'a bolt' : 'an arrow'}`, 'info', [p.id], p.pos, undefined, p.item as Weapon);
   }
@@ -2754,6 +2940,12 @@ export class Sim {
         continue;
       }
       this.kill(q, p, 'sword', (p.item ?? 'sword') as Weapon);
+    }
+    for (const x of this.deer) {
+      if (!alive(x)) continue;
+      const d = dist(p.pos, x.pos);
+      if (d - DEER_LENGTH > range || d < (stats?.minRange ?? 0) || Math.abs(angleDiff(heading(sub(x.pos, p.pos)), p.facing)) > arc) continue;
+      this.killDeer(p, x);
     }
     // A shack within reach takes one hit a strike. (It is too big to be inside a spear's point.)
     for (const s of [...this.shacks]) {
@@ -2785,6 +2977,7 @@ export class Sim {
         }
         else if (this.shotHitsShack(a, ground)) gone = true;
         else if (this.shotNearPigeons(a)) gone = true;
+        else if (this.shotHitsDeer(a, ground)) gone = true;
         else {
           for (const q of this.players) {
             if (q.id === a.owner || !this.canBeHit(q) || dist(q.pos, a.pos) > ARROW_HIT_RADIUS) continue;
@@ -2792,13 +2985,10 @@ export class Sim {
             if (shooter && this.shareBike(shooter, q)) continue;
             const feet = this.world.groundAt(q.pos);
             if (a.y < feet || a.y > feet + PLAYER_HEIGHT) continue; // over their head
-            if (a.stone) {
-              gone = true; // a stone bounces off harmlessly
-              break;
-            }
             if (this.shieldFaces(q, sub(a.pos, a.dir))) {
-              this.log('block', `${q.name} blocked an arrow${shooter ? ` from ${shooter.name}` : ''}`, 'good', [q.id, a.owner], q.pos, undefined, a.weapon ?? 'bow');
-            } else this.kill(q, shooter, 'arrow', a.weapon ?? 'bow');
+              this.log('block', `${q.name} blocked ${a.stone ? 'a stone' : 'an arrow'}${shooter ? ` from ${shooter.name}` : ''}`, 'good', [q.id, a.owner], q.pos, undefined, a.stone ? undefined : (a.weapon ?? 'bow'));
+            } else if (a.stone) this.stun(q, shooter);
+            else this.kill(q, shooter, 'arrow', a.weapon ?? 'bow');
             gone = true;
             break;
           }
@@ -2806,6 +2996,16 @@ export class Sim {
       }
       if (gone) this.arrows.splice(i, 1);
     }
+  }
+
+  /** An arrow or a stone that hits a deer kills it. */
+  private shotHitsDeer(a: Arrow, ground: number): boolean {
+    if (a.y > ground + DEER_HEIGHT) return false;
+    const d = this.deer.find((x) => alive(x) && dist(x.pos, a.pos) <= DEER_HIT_RADIUS);
+    const by = d && this.player(a.owner);
+    if (!d || !by) return false;
+    this.killDeer(by, d);
+    return true;
   }
 
   /** An arrow below a shack's roof hits it. A stone, or the builder's own arrow, just stops there. */
@@ -2831,10 +3031,12 @@ export class Sim {
     q.ritual = null;
     q.ghost = true;
     q.item = null;
-    // The weapon is lost to them: it drops to the ground, or breaks. (Only what they carry: a lent sword or catapult goes back.)
+    q.stunnedUntil = 0;
+    // The weapon is lost to them: it drops to the ground, or breaks. (Only what they carry: a lent sword goes back.)
     if (q.carried && this.rng.next() < this.weaponSurvival) this.dropWeapon(q.carried, q.pos);
     q.carried = null;
-    q.boots = 'runner';
+    q.boots = 'plain';
+    q.bootsUntil = 0;
     q.glide = 0;
     // Their bike stays where it is, with anyone else who is on it.
     q.ride = null;
@@ -2896,7 +3098,7 @@ export class Sim {
   private stepGatherings() {
     for (const t of this.totems) {
       if (t.gatherUntil === undefined || this.time < t.gatherUntil) continue;
-      const members = this.players.filter((q) => !q.ghost && !q.quest && dist(q.pos, t.pos) <= SURVIVAL_RANGE);
+      const members = this.players.filter((q) => !q.ghost && !q.quest && within(q.pos, t.pos, SURVIVAL_RANGE));
       t.gatherUntil = undefined;
       t.gatherBy = undefined;
       if (!members.length) {
@@ -2914,10 +3116,6 @@ export class Sim {
           revealUntil: this.time + SURVIVAL_REVEAL_SECONDS,
           revealAt: this.time + SURVIVAL_REVEAL_INTERVAL,
         };
-        if (q.item === 'catapult') {
-          q.item = this.armed(q);
-          q.action = null;
-        }
       }
       const names = members.map((q) => q.name).join(', ');
       this.log(
@@ -2982,7 +3180,7 @@ export class Sim {
   devilNear(p: Player): Player | undefined {
     if (p.ghost || p.quest?.kind === 'devil') return undefined;
     const q = this.nearestDevil(p);
-    return q && dist(p.pos, q.pos) <= DEVIL_WARN_RANGE ? q : undefined;
+    return q && within(p.pos, q.pos, DEVIL_WARN_RANGE) ? q : undefined;
   }
 
   /** The nearest living devil to p, other than p. */
@@ -3127,8 +3325,8 @@ export class Sim {
       if (p.ritual?.kind === 'duel') p.ritual = null;
       // A first glimpse of where the opponent is; after that it takes the compass ritual.
       p.duel = { foe: foe.id, until, compassUntil: this.time + DUEL_COMPASS_SECONDS };
-      // You duel with what you carry; empty-handed, you are lent a sword. A borrowed catapult stays in hand until it goes back.
-      if (p.item !== 'catapult') {
+      // You duel with what you carry; with only the slingshot, you are lent a sword (but keep the slingshot in a pigeon shoot).
+      if (p.item !== this.armed(p)) {
         p.item = this.armed(p);
         p.action = null;
         p.combo = null;
@@ -3145,9 +3343,29 @@ export class Sim {
     return foe && foe.duel?.foe === p.id ? foe : undefined;
   }
 
-  /** What goes in hand when a borrowed catapult goes back: what you carry, or in a duel, empty-handed, a lent sword. */
-  armed(p: Player): Weapon | null {
-    return p.carried ?? (p.duel ? 'sword' : null);
+  /**
+   * What is in hand: what you carry, or else the slingshot; in a duel, the slingshot is swapped for a lent sword,
+   * except in (or close to) a running pigeon shoot, which is played with the slingshot.
+   */
+  armed(p: Player): Item {
+    return p.carried ?? (p.duel && !this.nearShoot(p) ? 'sword' : 'slingshot');
+  }
+
+  /** Whether a player is in, or close to, the area of a running pigeon shoot. */
+  private nearShoot(p: Player): boolean {
+    return this.ranges.some((r) => r.game && within(p.pos, r.arena.center, r.arena.radius + SLING_LEASH));
+  }
+
+  /** A duelist with only the slingshot: the lent sword in hand, but the slingshot back while at a pigeon shoot. */
+  private duelHands() {
+    for (const p of this.players) {
+      if (p.ghost || !p.duel || p.carried !== null || (p.item !== 'sword' && p.item !== 'slingshot')) continue;
+      const want = this.armed(p);
+      if (p.item === want) continue;
+      p.item = want;
+      p.action = null;
+      p.combo = null;
+    }
   }
 
   /** A duel ends when its time is up, or when the opponent left the game. */
@@ -3157,11 +3375,11 @@ export class Sim {
     else if (this.time >= p.duel!.until) this.finishDuel(p, foe, null, "time's up");
   }
 
-  /** Ends a duel for one player: a lent sword goes back (a borrowed catapult stays in hand). */
+  /** Ends a duel for one player: a lent sword goes back. */
   private endDuelFor(p: Player) {
     p.duel = null;
-    if (p.ghost || p.item === 'catapult') return;
-    p.item = p.carried;
+    if (p.ghost) return;
+    p.item = this.armed(p);
     p.action = null;
     p.combo = null;
     if (p.ritual?.kind === 'compass') p.ritual = null;
@@ -3203,7 +3421,7 @@ export class Sim {
   /** The keep-up field a player is on (with some margin), if any. */
   fieldOf(p: Player): BallField | undefined {
     if (p.ghost) return undefined;
-    return this.fields.find((f) => dist(p.pos, f.arena.center) <= f.arena.radius + 4);
+    return this.fields.find((f) => within(p.pos, f.arena.center, f.arena.radius + 4));
   }
 
   /** A jump: up from the ground, back down under gravity. Only from standing on the ground. */
@@ -3394,6 +3612,184 @@ export class Sim {
     return null;
   }
 
+  // ---- herding ----------------------------------------------------------------
+
+  /** Moves the deer, clears away dead ones, and brings a new herd some time after the last of one died. */
+  private stepHerds(dt: number) {
+    const { deer, time } = this;
+    for (let i = deer.length - 1; i >= 0; i--) {
+      const d = deer[i];
+      if (alive(d) || time - d.until <= DEER_GONE_SECONDS) continue;
+      deer.splice(i, 1);
+      this.volleys.delete(d.id);
+    }
+    for (let herd = 1; herd <= this.herdCount; herd++) {
+      if (deer.some((d) => d.herd === herd && alive(d))) this.herdBackAt.delete(herd);
+      else if (!this.herdBackAt.has(herd)) this.herdBackAt.set(herd, time + (this.nextDeerId > (herd - 1) * HERD_SIZE + 1 ? HERD_DELAY : 0)); // (the first herds come at once)
+      if (time >= (this.herdBackAt.get(herd) ?? Infinity)) this.addHerd(herd);
+    }
+    if (!deer.length) return;
+    const living = this.players.filter((p) => !p.ghost).map((p) => p.pos);
+    const shots = this.arrows.map((a) => ({ ...a, speed: a.speed ?? ARROW_SPEED }));
+    for (const d of deer) if (alive(d)) this.stepDeer(d, dt, living, shots);
+  }
+
+  /** A new herd, where nobody is (or at a given place). */
+  addHerd(herd: number, at?: Vec2) {
+    const w = this.world;
+    const rng = this.herdRng;
+    const living = this.players.filter((p) => !p.ghost).map((p) => p.pos);
+    const others = this.deer.filter(alive).map((d) => d.pos);
+    // In a mixed world it comes back in its own zone.
+    const region = w.mixed ? this.herdStrips[herd - 1] : undefined;
+    const c = at ?? mushroomSite(rng, w.halfSize, (r, c, a, b) => w.findLand(r, c, a, b, region), (p) => !this.nearInteraction(p) && !this.inArena(p), living, others);
+    if (!c) return;
+    this.herdBackAt.delete(herd);
+    for (let i = 0; i < HERD_SIZE; i++) {
+      this.deer.push({ id: this.nextDeerId++, herd, pos: w.findLand(rng, c, 0, HERD_SPREAD), vel: v(0, 0), facing: rng.range(-Math.PI, Math.PI), state: 'graze', until: this.time + rng.range(0, 4), ran: 0 });
+    }
+  }
+
+  private stepDeer(d: Deer, dt: number, living: Vec2[], shots: (Arrow & { speed: number })[]) {
+    const { time, herdRng: rng } = this;
+    // An arrow about to hit: hop aside, unless it is still in the last hop or just landed.
+    if (d.state === 'dodge') {
+      if (time >= d.until - DODGE_LAND) d.vel = v(0, 0);
+      this.moveDeer(d, dt);
+      if (time < d.until) return;
+      this.startle(d);
+    }
+    const near = shots.filter((a) => {
+      if (dist(a.pos, d.pos) > a.speed * DODGE_NOTICE + 1) return false;
+      const t = dist(a.pos, d.pos) / a.speed;
+      const y = a.y + a.vy * t - 0.5 * ARROW_GRAVITY * t * t - this.world.groundAt(d.pos);
+      return y > -0.5 && y < DEER_HEIGHT + 0.5;
+    });
+    const hop = near.length ? dodge(d.pos, near) : undefined;
+    if (hop) {
+      if (!this.volleys.has(d.id)) this.volleys.set(d.id, new Map());
+      for (const a of near) this.volleys.get(d.id)!.set(a.owner, time);
+      d.state = 'dodge';
+      d.until = time + DODGE_HOP + DODGE_LAND;
+      d.vel = scale(hop.way, DODGE_SPEED);
+      // Afterwards it runs on the way the arrow went: away from the archer.
+      d.facing = heading(hop.shot.dir);
+      return;
+    }
+
+    const around = living.filter((p) => dist(p, d.pos) <= DEER_AWARE);
+    const close = around.some((p) => dist(p, d.pos) <= DEER_ALARM);
+    if ((d.state === 'graze' || d.state === 'hop') && close) {
+      const way = widestGap(d.pos, around)!.way;
+      for (const m of this.deer) if (m.herd === d.herd && (m.state === 'graze' || m.state === 'hop') && dist(m.pos, d.pos) <= DEER_STARTLE) this.startle(m, way);
+    }
+    if (d.state === 'flee' || d.state === 'cornered') {
+      const gap = widestGap(d.pos, around);
+      if (gap && gap.width < CORNER_GAP + (d.state === 'cornered' ? CORNER_SLACK : 0)) {
+        // No way out: it darts about, unless they stopped short of it.
+        if (close) this.dart(d, around);
+        else this.calm(d);
+      } else {
+        if (d.state === 'cornered') this.startle(d);
+        if (gap) d.facing = gap.way;
+        if (d.ran >= DEER_RUN && !close && !this.world.blocked(d.pos)) this.calm(d);
+        else {
+          d.vel = headingVec(d.facing, DEER_SPEED);
+          d.ran += DEER_SPEED * dt;
+        }
+      }
+    } else if (time >= d.until) {
+      if (d.state === 'hop') this.calm(d);
+      else {
+        // A hop: anywhere, but back to the herd when it strays.
+        const mates = this.deer.filter((m) => m.herd === d.herd && m !== d && alive(m));
+        const mate = mates.length ? mates[rng.int(0, mates.length)] : undefined;
+        const stray = mate && dist(mate.pos, d.pos) > HERD_SPREAD * 1.5;
+        d.facing = stray ? heading(sub(mate.pos, d.pos)) + rng.range(-0.4, 0.4) : rng.range(-Math.PI, Math.PI);
+        d.state = 'hop';
+        d.until = time + (stray ? rng.range(1, 2) : rng.range(0.4, 0.9));
+        d.vel = headingVec(d.facing, HOP_SPEED);
+      }
+    }
+    this.moveDeer(d, dt);
+  }
+
+  /** A cornered deer keeps darting to where it has the most room, stopping for a moment in between if nobody is right there. */
+  private dart(d: Deer, around: Vec2[]) {
+    const { time, herdRng: rng } = this;
+    const fresh = d.state !== 'cornered';
+    d.state = 'cornered';
+    if (!fresh && time < d.until) return;
+    const pressed = around.some((p) => dist(p, d.pos) < DART_PRESSED);
+    if (!fresh && !pressed && (d.vel.x || d.vel.z)) {
+      d.vel = v(0, 0);
+      d.until = time + rng.range(0, DART_PAUSE);
+      return;
+    }
+    let best = -Infinity;
+    for (let i = 0; i < 10; i++) {
+      const way = rng.range(-Math.PI, Math.PI);
+      const far = rng.range(DART_MIN, DART_MAX);
+      const to = wrap(add(d.pos, headingVec(way, far)));
+      if (this.world.blocked(to)) continue;
+      const room = Math.min(...around.map((p) => dist(p, to))) + rng.range(0, DART_PANIC);
+      if (room <= best) continue;
+      best = room;
+      d.facing = way;
+      d.vel = headingVec(way, DART_SPEED);
+      d.until = time + far / DART_SPEED;
+    }
+  }
+
+  private startle(d: Deer, way = d.facing) {
+    d.state = 'flee';
+    d.facing = way;
+    d.ran = 0;
+  }
+
+  private calm(d: Deer) {
+    d.state = 'graze';
+    d.vel = v(0, 0);
+    d.ran = 0;
+    d.until = this.time + this.herdRng.range(1, 5);
+  }
+
+  /** Deer leap over streams when they run, but go around trees, boulders and shacks. */
+  private moveDeer(d: Deer, dt: number) {
+    if (!d.vel.x && !d.vel.z) return;
+    const to = wrap(add(d.pos, scale(d.vel, dt)));
+    if (d.state === 'hop' && this.world.blocked(to)) {
+      this.calm(d);
+      return;
+    }
+    d.pos = to;
+    const solid = [...this.world.obstaclesNear(to, 0.5), ...this.shacks.map((s) => ({ pos: s.pos, radius: shackRadius(s.kind) }))];
+    for (const o of solid) {
+      const r = o.radius + 0.45;
+      const off = sub(d.pos, o.pos);
+      if (len(off) >= r) continue;
+      // Pushed out, and a little sideways, so it does not run on the spot against a trunk.
+      const out = norm(add(off, scale(norm(v(-d.vel.z, d.vel.x)), dot(off, v(-d.vel.z, d.vel.x)) >= 0 ? 0.2 : -0.2)));
+      d.pos = wrap(add(o.pos, scale(out, r)));
+    }
+  }
+
+  /** A deer is killed: everyone close by gets the pay, and so do the archers whose arrows it just dodged. */
+  private killDeer(by: Player, d: Deer) {
+    const shots = this.volleys.get(d.id);
+    const helpers = this.players.filter(
+      (p) => !p.ghost && (p === by || dist(p.pos, d.pos) <= DEER_AWARE || this.time - (shots?.get(p.id) ?? -Infinity) <= VOLLEY_SECONDS),
+    );
+    d.state = 'dead';
+    d.vel = v(0, 0);
+    d.until = this.time;
+    by.pickTarget = null;
+    by.pickProgress = 0;
+    for (const p of helpers) this.award(p, this.pay.deer);
+    const others = helpers.length - 1;
+    this.log('deer', `${by.name} killed a deer${others ? ` with ${others} other${others === 1 ? '' : 's'}` : ''} (+${this.pay.deer} each)`, 'good', [by.id, ...helpers.filter((p) => p !== by).map((p) => p.id)], d.pos);
+  }
+
   // ---- mushrooms --------------------------------------------------------------
 
   /** Rots the mushrooms nobody picked in time, clears away old ones, and lets a new one come up where nobody is. */
@@ -3451,7 +3847,7 @@ export class Sim {
       const f = flowers[i];
       if (f.state === 'growing') {
         const b = this.blooms.find((x) => x.id === f.bloomId);
-        if (b && dist(f.pos, bloomPos(b, time)) <= BLOOM_RADIUS) {
+        if (b && within(f.pos, bloomPos(b, time), BLOOM_RADIUS)) {
           growing.set(b.id, (growing.get(b.id) ?? 0) + 1);
           continue;
         }
@@ -3467,9 +3863,22 @@ export class Sim {
         (time - b.leftAt >= BLOOM_GAME_TURN_SECONDS && this.gamesNear(b).some(toward))
       )
         this.sendBloom(b);
+      // (Counting on from growsAt, not from now, keeps the pace the same at any step length.)
+      while (b.spent > 0 && time >= b.growsAt) {
+        b.spent--;
+        b.growsAt += FLOWER_REGROW_SECONDS;
+      }
       // (Over water there may be no room for all of them: a few tries a step.)
-      for (let n = growing.get(b.id) ?? 0, tries = 0; n < BLOOM_FLOWERS && tries < 4; tries++) if (this.growFlower(b)) n++;
+      for (let n = growing.get(b.id) ?? 0, tries = 0; n < BLOOM_FLOWERS - b.spent && tries < 4; tries++) if (this.growFlower(b)) n++;
     }
+  }
+
+  /** A flower was picked or trampled: its place in the bloom stays empty until one grows back. */
+  private spend(f: Flower) {
+    const b = this.blooms.find((x) => x.id === f.bloomId);
+    if (!b) return;
+    if (b.spent === 0) b.growsAt = this.time + FLOWER_REGROW_SECONDS;
+    b.spent++;
   }
 
   // ---- storms ----------------------------------------------------------------------
@@ -3487,7 +3896,7 @@ export class Sim {
 
   /** Under which storm a spot is, if any. */
   stormOver(pos: Vec2): Storm | undefined {
-    return this.storms.find((s) => dist(pos, stormPos(s, this.time)) <= STORM_RADIUS);
+    return this.storms.find((s) => within(pos, stormPos(s, this.time), STORM_RADIUS));
   }
 
   /** The bolt about to land closest to a spot, if one lands within this distance of it. */
@@ -3500,7 +3909,7 @@ export class Sim {
   /** The lightning rod that guards a building (a rod guards itself), if any: the nearest. */
   rodFor(x: Shack): Shack | undefined {
     let best: Shack | undefined;
-    for (const r of this.shacks) if (r.kind === 'rod' && dist(r.pos, x.pos) <= ROD_REACH && (!best || dist(r.pos, x.pos) < dist(best.pos, x.pos))) best = r;
+    for (const r of this.shacks) if (r.kind === 'rod' && within(r.pos, x.pos, ROD_REACH) && (!best || dist(r.pos, x.pos) < dist(best.pos, x.pos))) best = r;
     return best;
   }
 
@@ -3540,23 +3949,23 @@ export class Sim {
         const c = stormPos(s, this.time);
         // Mostly at someone or a shack under the cloud: the bolt lands where they will be if they keep going, so they
         // have to turn or stop to get away (which on the wet ground only sprint boots do quickly).
-        const people = this.players.filter((p) => this.canBeHit(p) && dist(p.pos, c) <= STORM_RADIUS).map((p) => wrap(add(p.pos, scale(p.vel, STRIKE_WARNING * STRIKE_LEAD))));
-        const marks = [...people, ...this.shacks.map((x) => x.pos).filter((x) => dist(x, c) <= STORM_RADIUS)];
+        const people = this.players.filter((p) => !p.ghost && within(p.pos, c, STORM_RADIUS)).map((p) => wrap(add(p.pos, scale(p.vel, STRIKE_WARNING * STRIKE_LEAD))));
+        const marks = [...people, ...this.shacks.map((x) => x.pos).filter((x) => within(x, c, STORM_RADIUS))];
         let pos =
           marks.length && rng.next() < STRIKE_AIMED ? { ...marks[rng.int(0, marks.length)] } : wrap(add(c, scale(fromHeading(rng.range(0, Math.PI * 2)), STORM_RADIUS * Math.sqrt(rng.next()))));
         // A bolt that would hit a guarded building goes to its lightning rod instead: woe to whoever stands by the rod.
-        const guarded = this.shacks.find((x) => dist(x.pos, pos) <= STRIKE_RADIUS + shackRadius(x.kind) && this.rodFor(x));
+        const guarded = this.shacks.find((x) => within(x.pos, pos, STRIKE_RADIUS + shackRadius(x.kind)) && this.rodFor(x));
         if (guarded) pos = { ...this.rodFor(guarded)!.pos };
         s.strike = { pos, at: this.time + STRIKE_WARNING };
       }
     }
   }
 
-  /** A bolt lands: it kills the living close by and burns down the shacks it hits. */
+  /** A bolt lands: it kills the living close by (also the just revived) and burns down the shacks it hits. */
   private lightning(pos: Vec2) {
     this.log('lightning', 'Lightning struck', 'info', [], pos);
-    for (const p of [...this.players]) if (this.canBeHit(p) && dist(p.pos, pos) <= STRIKE_RADIUS) this.kill(p, undefined, 'lightning');
-    for (const x of [...this.shacks]) if (dist(x.pos, pos) <= STRIKE_RADIUS + shackRadius(x.kind)) this.hitShack(x, undefined);
+    for (const p of [...this.players]) if (!p.ghost && within(p.pos, pos, STRIKE_RADIUS)) this.kill(p, undefined, 'lightning');
+    for (const x of [...this.shacks]) if (within(x.pos, pos, STRIKE_RADIUS + shackRadius(x.kind))) this.hitShack(x, undefined);
     if (!this.world.blocked(pos)) this.glass.push({ id: this.nextGlassId++, pos: { ...pos }, until: this.time + GLASS_SECONDS });
   }
 
@@ -3569,7 +3978,7 @@ export class Sim {
         glass.splice(i, 1);
         continue;
       }
-      const p = this.players.find((q) => !q.ghost && !q.ride && dist(q.pos, g.pos) <= GLASS_REACH);
+      const p = this.players.find((q) => !q.ghost && !q.ride && within(q.pos, g.pos, GLASS_REACH));
       if (!p) continue;
       glass.splice(i, 1);
       this.award(p, this.payAt(g.pos).glass);
@@ -3708,7 +4117,7 @@ export class Sim {
 
   /** Whether E does something else here: no flowers grow right at a totem, a game's marker or a shack. */
   private nearInteraction(p: Vec2): boolean {
-    const markers = [...this.ranges, ...this.fields, ...this.heists].map((h) => h.arena.center);
+    const markers = [...this.fields, ...this.heists].map((h) => h.arena.center);
     const totems = this.totems.filter((t) => !ghostOnly(t.kind)).map((t) => t.pos);
     return [...markers, ...totems, ...this.shacks.map((x) => x.pos)].some((m) => dist(m, p) < 4.5);
   }
@@ -3718,185 +4127,294 @@ export class Sim {
     return this.ranges.some((r) => insideArena(r.arena, p)) || this.heists.some((h) => insideArena(h.arena, p));
   }
 
-  // ---- the pigeon shoots -----------------------------------------------------
+  // ---- the pigeon shoots --------------------------------------------------------
+  // A flock of pigeons sits in the trees of a hunt spot: no totem, no start. A hit, or a shot that only just misses,
+  // scatters the pigeons around it (within SPOOK_RADIUS) up into the sky for a while; only shots let go right with it (a volley) can still hit. Pigeons in the sky cannot
+  // be hit. Then they land in other trees close by. After a few minutes the flock flies off; then (or once it is
+  // wiped out) a new flock comes to another spot, far away.
 
-  startShoot(spot: ShootSpot, starter: Player) {
+  /** A new flock settles in the trees of a hunt spot. */
+  spawnFlock(spot: ShootSpot) {
     const id = this.nextGameId++;
     const w = this.world;
     const trees = w.treesNear(spot.arena.center, spot.arena.radius - 2).map((t) => w.trees.indexOf(t));
-    // Shuffle, then seat the pigeons around the trees, at most two per tree.
-    for (let i = trees.length - 1; i > 0; i--) {
-      const j = this.rng.int(0, i + 1);
-      [trees[i], trees[j]] = [trees[j], trees[i]];
-    }
-    const count = Math.min(PIGEONS_PER_SHOOT, trees.length * 2);
     const pigeonIds: number[] = [];
-    for (let i = 0; i < count; i++) {
-      const tree = trees[i % trees.length];
-      const perch = w.perchSpot(w.trees[tree], this.rng.range(0, Math.PI * 2));
-      const pg: Pigeon = {
-        id: this.nextPigeonId++,
-        gameId: id,
-        state: 'perched',
-        pos: perch.pos,
-        y: perch.y,
-        tree,
-        from: perch,
-        to: perch,
-        flyStart: 0,
-        flyEnd: 0,
-        leaving: false,
-        by: null,
-        hitAt: 0,
-      };
-      this.pigeons.push(pg);
-      pigeonIds.push(pg.id);
+    if (trees.length) {
+      // Spread over the trees around a middle one, a pigeon or two a tree.
+      const perches = this.flockPerches(trees, this.flockMiddle(trees), PIGEONS_PER_SHOOT);
+      for (const { tree, perch } of perches) {
+        const c: Pigeon = {
+          id: this.nextPigeonId++,
+          gameId: id,
+          state: 'perched',
+          pos: perch.pos,
+          y: perch.y,
+          tree,
+          from: perch,
+          to: perch,
+          flyStart: 0,
+          flyEnd: 0,
+          leaving: false,
+          by: null,
+          hitAt: 0,
+        };
+        this.pigeons.push(c);
+        pigeonIds.push(c.id);
+      }
     }
     spot.game = {
       id,
       arenaId: spot.arena.id,
-      startedBy: starter.id,
-      timeLeft: SHOOT_DURATION,
+      startedBy: -1,
+      timeLeft: FLOCK_STAY * this.rng.range(0.75, 1.25),
       pigeonIds,
       trees,
       hits: {},
       earned: {},
       hit: 0,
       fled: 0,
-      emptyTime: 0,
+      scatters: 0,
+      scatterAt: -Infinity,
+      leaving: false,
     };
-    starter.stats.games++;
-    this.log('claim', `${starter.name} started a pigeon shoot`, 'info', [starter.id], spot.arena.center);
-    this.borrowCatapult(starter);
+    this.log('flock', 'A flock of pigeons landed in the trees', 'info', [], spot.arena.center);
+  }
+
+  /** The middle tree of a new flock: of a few picked at random, the one with the most trees around it. */
+  private flockMiddle(trees: number[]): number {
+    const w = this.world;
+    let best = this.rng.pick(trees);
+    let most = -1;
+    for (let k = 0; k < 8; k++) {
+      const t = this.rng.pick(trees);
+      const n = trees.filter((o) => dist(w.trees[o].pos, w.trees[t].pos) <= FLOCK_SPREAD).length;
+      if (n > most) [best, most] = [t, n];
+    }
+    return best;
   }
 
   /**
-   * Anyone alive and without a quest can borrow a catapult: it takes the weapon's place until handed back.
-   * A duel is no quest: it goes on meanwhile.
+   * Perches for a flock: spread at random over the trees within FLOCK_SPREAD of a middle one, one pigeon a tree, then a
+   * second (more only when there are too few trees; then the nearest trees beyond the spread too).
    */
-  canBorrowCatapult(p: Player): boolean {
-    return !p.ghost && !p.quest && p.item !== 'catapult';
-  }
-
-  borrowCatapult(p: Player) {
-    if (!this.canBorrowCatapult(p)) return;
-    p.item = 'catapult';
-    p.action = null;
-    p.readyAt = this.time + 0.3;
-    p.pickTarget = null;
-    p.pickProgress = 0;
+  private flockPerches(trees: number[], middle: number, n: number): { tree: number; perch: Perch }[] {
+    const w = this.world;
+    const at = w.trees[middle].pos;
+    const near = [...trees].sort((a, b) => dist(w.trees[a].pos, at) - dist(w.trees[b].pos, at));
+    const within = near.filter((t) => dist(w.trees[t].pos, at) <= FLOCK_SPREAD);
+    const pool = within.length * PIGEONS_PER_TREE >= n ? within : near.slice(0, Math.max(within.length, Math.ceil(n / PIGEONS_PER_TREE)));
+    const order = [...pool];
+    for (let i = order.length - 1; i > 0; i--) {
+      const j = Math.floor(this.rng.range(0, i + 1));
+      [order[i], order[j]] = [order[j], order[i]];
+    }
+    const out: { tree: number; perch: Perch }[] = [];
+    for (let i = 0; out.length < n && order.length; i++) {
+      const tree = order[i % order.length];
+      out.push({ tree, perch: w.perchSpot(w.trees[tree], this.rng.range(0, Math.PI * 2)) });
+    }
+    return out;
   }
 
   private shootById(gameId: number): ShootGame | undefined {
     return this.ranges.find((r) => r.game?.id === gameId)?.game ?? undefined;
   }
 
-  /** Moves flying pigeons along; they land on their next tree, or are gone when they leave. */
+  /** Whether a flock is in the sky right now (scattered, not yet landed). */
+  inSky(g: ShootGame): boolean {
+    return g.pigeonIds.some((id) => this.pigeon(id)?.state === 'sky');
+  }
+
+
+  /** The pigeons within SPOOK_RADIUS of a point fly up into the sky, from wherever each is: perched, or landing. Returns the id of this scatter (0: none went up). */
+  private scatter(r: ShootSpot, cause: Player | undefined, near: Vec2): number {
+    const g = r.game!;
+    const spook = g.id * 1000 + g.scatters + 1;
+    let n = 0;
+    for (const id of g.pigeonIds) {
+      const c = this.pigeon(id);
+      if (!c || (c.state !== 'perched' && c.state !== 'flying') || c.leaving) continue;
+      const here = pigeonAt(c, this.time);
+      if (dist(here.pos, near) > SPOOK_RADIUS) continue;
+      n++;
+      if (c.state === 'flying') {
+        const next = pigeonAt(c, this.time + 0.05).pos;
+        c.drift = v(wrapDX(next.x - here.pos.x) / 0.05, wrapDZ(next.z - here.pos.z) / 0.05);
+      } else c.drift = undefined;
+      c.state = 'sky';
+      c.spook = spook;
+      c.from = here;
+      c.pos = here.pos;
+      c.y = here.y;
+      c.to = { pos: { ...r.arena.center }, y: this.world.groundAt(r.arena.center) + SKY_HEIGHT };
+      c.flyStart = this.time;
+      c.flyEnd = this.time + SKY_SECONDS;
+    }
+    if (n === 0) return 0;
+    g.scatters++;
+    g.scatterAt = this.time;
+    this.log('flush', `${n} pigeon${n === 1 ? '' : 's'} flew up`, 'info', cause ? [cause.id] : [], near);
+    return spook;
+  }
+
+  /** A pigeon in the sky lands again in a tree of its spot (the flock lands together, near one tree). */
+  private land(g: ShootGame, pigeons: Pigeon[]) {
+    if (!g.trees.length) return;
+    // Each lands not far from where it sat, in a tree with room (so the flock stays spread out, not in one clump).
+    const w = this.world;
+    const taken = new Map<number, number>();
+    for (const id of g.pigeonIds) {
+      const o = this.pigeon(id);
+      if (o && (o.state === 'perched' || (o.state === 'flying' && !o.leaving)) && o.tree >= 0) taken.set(o.tree, (taken.get(o.tree) ?? 0) + 1);
+    }
+    pigeons.forEach((c) => {
+      const from = c.from.pos;
+      const room = (t: number) => (taken.get(t) ?? 0) < PIGEONS_PER_TREE;
+      const near = g.trees.filter((t) => room(t) && dist(w.trees[t].pos, from) <= LAND_NEAR);
+      const tree = near.length
+        ? this.rng.pick(near)
+        : [...g.trees].sort((a, b) => (room(b) ? 1 : 0) - (room(a) ? 1 : 0) || dist(w.trees[a].pos, from) - dist(w.trees[b].pos, from))[0];
+      taken.set(tree, (taken.get(tree) ?? 0) + 1);
+      const perch = w.perchSpot(w.trees[tree], this.rng.range(0, Math.PI * 2));
+      const here = pigeonAt(c, this.time);
+      c.state = 'flying';
+      c.tree = tree;
+      c.from = here;
+      c.to = perch;
+      c.flyStart = this.time;
+      c.flyEnd = this.time + Math.max(1.2, Math.hypot(dist(here.pos, perch.pos), here.y - perch.y) / PIGEON_SPEED);
+    });
+  }
+
+  /** The flock flies off for good, every pigeon from where it is. */
+  private flyOff(g: ShootGame) {
+    g.leaving = true;
+    const r = this.ranges.find((x) => x.game === g);
+    const away = fromHeading(this.rng.range(0, Math.PI * 2));
+    for (const id of g.pigeonIds) {
+      const c = this.pigeon(id);
+      if (!c || c.state === 'hit' || c.state === 'fled') continue;
+      const here = pigeonAt(c, this.time);
+      c.state = 'flying';
+      c.leaving = true;
+      c.from = here;
+      c.to = { pos: wrap(add(r ? r.arena.center : here.pos, scale(away, 90))), y: here.y + 25 };
+      c.flyStart = this.time;
+      c.flyEnd = this.time + 6;
+    }
+    this.log('flockGone', 'A flock of pigeons flew off', 'info', [], r?.arena.center);
+  }
+
+  /** Moves pigeons along: flights land or leave, and a flock whose time in the sky is up lands (or flies off). */
   private stepPigeons() {
-    for (const pg of this.pigeons) {
-      if (pg.state !== 'flying') continue;
-      if (this.time < pg.flyEnd) {
-        const at = pigeonAt(pg, this.time);
-        pg.pos = at.pos;
-        pg.y = at.y;
+    const landing = new Map<ShootGame, Pigeon[]>();
+    for (const c of this.pigeons) {
+      if (c.state === 'sky') {
+        if (this.time < c.flyEnd) {
+          const at = pigeonAt(c, this.time);
+          c.pos = at.pos;
+          c.y = at.y;
+          continue;
+        }
+        const g = this.shootById(c.gameId);
+        if (g) landing.set(g, [...(landing.get(g) ?? []), c]);
         continue;
       }
-      if (pg.leaving) {
-        pg.state = 'fled';
-        const g = this.shootById(pg.gameId);
+      if (c.state !== 'flying') continue;
+      if (this.time < c.flyEnd) {
+        const at = pigeonAt(c, this.time);
+        c.pos = at.pos;
+        c.y = at.y;
+        continue;
+      }
+      if (c.leaving) {
+        c.state = 'fled';
+        const g = this.shootById(c.gameId);
         if (g) g.fled++;
       } else {
-        pg.state = 'perched';
-        pg.pos = { ...pg.to.pos };
-        pg.y = pg.to.y;
+        c.state = 'perched';
+        c.pos = { ...c.to.pos };
+        c.y = c.to.y;
+      }
+    }
+    for (const [g, pigeons] of landing) {
+      if (this.flockDone(g)) this.flyOff(g);
+      else this.land(g, pigeons);
+    }
+  }
+
+  /** Whether a flock's time at this spot is up. */
+  private flockDone(g: ShootGame): boolean {
+    return g.timeLeft <= 0;
+  }
+
+  /** Sprinting near the flock, or walking right under its tree, scatters it (with no volley to go with it). */
+  private startlePigeons() {
+    for (const r of this.ranges) {
+      const g = r.game;
+      if (!g || g.leaving) continue;
+      for (const p of this.players) {
+        if (p.ghost || dist(p.pos, r.arena.center) > r.arena.radius + STARTLE_SPRINT) continue;
+        const reach = this.isRushing(p) ? STARTLE_SPRINT : len(p.vel) > 1.5 ? STARTLE_WALK : 1.2;
+        const startled = g.pigeonIds.map((id) => this.pigeon(id)).find((c) => c?.state === 'perched' && dist(c.pos, p.pos) <= reach);
+        // The one it startled, and those sitting near it.
+        if (startled && this.scatter(r, p, startled.pos) > 0) this.log('flush', `${p.name} startled the pigeons`, 'info', [p.id], p.pos);
       }
     }
   }
 
   /**
-   * Startles a perched pigeon. It flies to another tree in the shoot area, or (now
-   * and then, or if there is nowhere else to go) leaves for good.
+   * A shot hit a pigeon of this flock, or only just missed one: the pigeons around it go up. Every other shot still in the air
+   * that was let go within the volley window of this one (shooters who let go together) may still hit a pigeon as it
+   * takes off.
    */
-  private flush(pg: Pigeon): boolean {
-    if (pg.state !== 'perched') return false;
-    const g = this.shootById(pg.gameId);
-    const w = this.world;
-    const from: Perch = { pos: { ...pg.pos }, y: pg.y };
-    const others = g ? g.trees.filter((t) => t !== pg.tree) : [];
-    let to: Perch;
-    if (!g || others.length === 0 || this.rng.next() < PIGEON_FLEE_CHANCE) {
-      const r = this.ranges.find((x) => x.game === g);
-      const away = r ? norm(sub(pg.pos, r.arena.center)) : fromHeading(this.rng.range(0, Math.PI * 2));
-      const dir = fromHeading(heading(away) + this.rng.range(-0.8, 0.8));
-      to = { pos: add(pg.pos, scale(dir, 60)), y: pg.y + 16 };
-      pg.leaving = true;
-    } else {
-      // Rather a tree some way off: a pigeon does not settle right next to the danger.
-      const far = others.filter((t) => dist(w.trees[t].pos, pg.pos) > 6);
-      pg.tree = this.rng.pick(far.length ? far : others);
-      to = w.perchSpot(w.trees[pg.tree], this.rng.range(0, Math.PI * 2));
-    }
-    pg.state = 'flying';
-    pg.from = from;
-    pg.to = to;
-    pg.flyStart = this.time;
-    pg.flyEnd = this.time + Math.max(1.2, dist(from.pos, to.pos) / PIGEON_SPEED);
-    return true;
-  }
-
-  /** Flushes every perched pigeon within r of a point (in 3D), and logs it once. */
-  private flushNear(at: Vec2, y: number, r: number, cause: Player | undefined) {
-    let n = 0;
-    for (const pg of this.pigeons) {
-      if (pg.state !== 'perched' || Math.hypot(dist(pg.pos, at), pg.y - y) > r) continue;
-      if (this.flush(pg)) n++;
-    }
-    if (n > 0) this.log('flush', `${n} pigeon${n === 1 ? '' : 's'} flew up`, 'info', cause ? [cause.id] : [], at);
-  }
-
-  /** Sprinting nearby, or walking right under their tree, flushes perched pigeons. */
-  private startlePigeons() {
-    for (const r of this.ranges) {
-      if (!r.game) continue;
-      for (const p of this.players) {
-        if (p.ghost || dist(p.pos, r.arena.center) > r.arena.radius + STARTLE_SPRINT) continue;
-        const reach = this.isRushing(p) ? STARTLE_SPRINT : len(p.vel) > 1.5 ? STARTLE_WALK : 1.2;
-        let n = 0;
-        for (const id of r.game.pigeonIds) {
-          const pg = this.pigeon(id);
-          if (pg?.state === 'perched' && dist(pg.pos, p.pos) <= reach && this.flush(pg)) n++;
-        }
-        if (n > 0) this.log('flush', `${p.name} startled ${n} pigeon${n === 1 ? '' : 's'}`, 'info', [p.id], p.pos);
-      }
+  private shotScatters(a: Arrow, gameId: number) {
+    const r = this.ranges.find((x) => x.game?.id === gameId);
+    const g = r?.game;
+    if (!r || !g || g.leaving) return;
+    const spook = this.scatter(r, this.player(a.owner), a.pos);
+    if (!spook) return;
+    const at = a.firedAt ?? this.time;
+    // (This shot too: brushing past one pigeon, it may still hit the next as it takes off.)
+    for (const b of this.arrows) {
+      if (Math.abs((b.firedAt ?? -Infinity) - at) <= VOLLEY_WINDOW + 1e-6) b.volleys = [...(b.volleys ?? []), spook];
     }
   }
 
-  /** A shot in flight: hits a pigeon it touches, and flushes those it only passes close to. */
+  /**
+   * A shot in flight: hits a pigeon it touches (in the sky only a volley shot can, as it takes off), and scatters the
+   * flock with a hit or a near miss. A shot further off leaves them be.
+   */
   private shotNearPigeons(a: Arrow): boolean {
-    for (const pg of this.pigeons) {
-      if (pg.state !== 'perched' && pg.state !== 'flying') continue;
-      if (Math.abs(wrapDX(pg.pos.x - a.pos.x)) > STARTLE_SHOT || Math.abs(wrapDZ(pg.pos.z - a.pos.z)) > STARTLE_SHOT) continue;
-      const d = Math.hypot(dist(pg.pos, a.pos), pg.y - a.y);
-      if (d <= PIGEON_HIT_RADIUS) {
-        this.hitPigeon(pg, this.player(a.owner));
+    let near: number | undefined;
+    for (const c of this.pigeons) {
+      // In the sky only a volley shot can hit it, while it takes off.
+      if (c.state !== 'perched' && c.state !== 'flying' && !(c.state === 'sky' && c.spook !== undefined && !!a.volleys?.includes(c.spook))) continue;
+      if (Math.abs(wrapDX(c.pos.x - a.pos.x)) > NEAR_MISS || Math.abs(wrapDZ(c.pos.z - a.pos.z)) > NEAR_MISS) continue;
+      const d = Math.hypot(dist(c.pos, a.pos), c.y - a.y);
+      // (Taking off, it is a little off where it sat when the stone was aimed: a volley stone close by still counts.)
+      const radius = c.state === 'sky' ? PIGEON_HIT_RADIUS * VOLLEY_REACH : PIGEON_HIT_RADIUS;
+      if (d <= radius) {
+        const gameId = c.gameId;
+        this.hitPigeon(c, this.player(a.owner));
+        this.shotScatters(a, gameId);
         return true;
       }
-      // A near miss startles it once the shot has gone past (not on its way in).
-      const passed = wrapDX(pg.pos.x - a.pos.x) * a.dir.x + wrapDZ(pg.pos.z - a.pos.z) * a.dir.z < 0;
-      if (passed && d <= STARTLE_SHOT && pg.state === 'perched') this.flushNear(pg.pos, pg.y, 0.1, this.player(a.owner));
+      if (d <= NEAR_MISS && c.state !== 'sky' && !c.leaving) near = c.gameId;
     }
+    if (near !== undefined) this.shotScatters(a, near);
     return false;
   }
 
-  private hitPigeon(pg: Pigeon, by: Player | undefined) {
-    const flying = pg.state === 'flying';
-    pg.state = 'hit';
-    pg.hitAt = this.time;
-    pg.by = by?.id ?? null;
-    const g = this.shootById(pg.gameId);
+  private hitPigeon(c: Pigeon, by: Player | undefined) {
+    const flying = c.state === 'flying';
+    c.state = 'hit';
+    c.hitAt = this.time;
+    c.by = by?.id ?? null;
+    const g = this.shootById(c.gameId);
     let bonus = '';
     if (by) {
-      const pay = flying ? this.payAt(pg.pos).flyingPigeon : this.payAt(pg.pos).pigeon;
+      const pay = flying ? this.payAt(c.pos).flyingPigeon : this.payAt(c.pos).pigeon;
       this.award(by, pay);
       by.stats.pigeons++;
       bonus = ` (+${pay})`;
@@ -3906,37 +4424,26 @@ export class Sim {
       }
     }
     if (g) g.hit++;
-    this.log('pigeon', `${by ? by.name : 'Someone'} hit a ${flying ? 'flying ' : ''}pigeon${bonus}`, 'good', by ? [by.id] : [], pg.pos, pg.y);
-    // The thud sends the pigeons nearby flying.
-    this.flushNear(pg.pos, pg.y, STARTLE_HIT, by);
+    this.log('pigeon', `${by ? by.name : 'Someone'} hit a ${flying ? 'flying ' : ''}pigeon${bonus}`, 'good', by ? [by.id] : [], c.pos, c.y);
   }
 
-  /** A borrowed catapult goes back when you leave the shoot area, or when its shoot is over. */
-  private returnCatapults() {
-    for (const p of this.players) {
-      if (p.item !== 'catapult') continue;
-      const inShoot = this.ranges.some((r) => r.game && dist(p.pos, r.arena.center) <= r.arena.radius + CATAPULT_LEASH);
-      if (inShoot) continue;
-      p.item = this.armed(p);
-      p.action = null;
-    }
-  }
-
+  /** A hunt spot: a new flock comes when it is time; a flock that is done flies off; an empty one is over. */
   private updateShoot(r: ShootSpot, dt: number) {
     const g = r.game;
-    if (!g) return;
+    if (!g) {
+      if (this.time >= r.freeAt) this.spawnFlock(r);
+      return;
+    }
     g.timeLeft -= dt;
-    const anyone = this.players.some((p) => !p.ghost && dist(p.pos, r.arena.center) <= r.arena.radius + 4);
-    g.emptyTime = anyone ? 0 : g.emptyTime + dt;
     const remaining = g.pigeonIds.some((id) => {
-      const pg = this.pigeon(id);
-      return !!pg && (pg.state === 'perched' || (pg.state === 'flying' && !pg.leaving));
+      const c = this.pigeon(id);
+      return !!c && c.state !== 'hit' && c.state !== 'fled';
     });
-    if (g.emptyTime >= ABANDON_SECONDS) this.endShoot(r, 'abandoned');
-    else if (!remaining) this.endShoot(r, 'cleared');
-    else if (g.timeLeft <= 0) this.endShoot(r, 'time');
+    if (!remaining) this.endShoot(r, g.leaving ? 'time' : 'cleared');
+    else if (!g.leaving && !this.inSky(g) && this.flockDone(g)) this.flyOff(g);
   }
 
+  /** A flock is gone (wiped out, or flown off): a new one comes to another spot, far away, a little later. */
   endShoot(r: ShootSpot, reason: EndReason) {
     const g = r.game;
     if (!g) return;
@@ -3954,36 +4461,35 @@ export class Sim {
       endedAt: this.time,
     });
     r.game = null;
-    r.freeAt = this.time + ARENA_REST_SECONDS;
+    r.freeAt = this.time + FLOCK_GAP;
     for (let i = this.pigeons.length - 1; i >= 0; i--) {
       if (this.pigeons[i].gameId === g.id) this.pigeons.splice(i, 1);
     }
-    const why = reason === 'abandoned' ? 'everyone left the area' : reason === 'cleared' ? 'no pigeons left' : "time's up";
     const best = Object.entries(g.hits).sort((a, b) => b[1] - a[1])[0];
     const top = best ? this.player(Number(best[0])) : undefined;
     this.log(
       'end',
-      `A pigeon shoot ended, ${why}: ${g.hit} hit, ${g.fled} flew off` + (top ? `. Best shot: ${top.name} (${best[1]})` : ''),
+      `${reason === 'cleared' ? 'A flock of pigeons was wiped out' : 'A flock of pigeons is gone'}: ${g.hit} hit` + (top ? `. Best shot: ${top.name} (${best[1]})` : ''),
       'info',
       Object.keys(g.hits).map(Number),
       r.arena.center,
     );
-    this.returnCatapults();
+    this.duelHands();
     this.moveRange(r);
   }
 
-  /** A shoot spot moves to another patch of trees after its shoot. */
+  /** A hunt spot moves to another patch of trees, far away, for the next flock. */
   moveRange(r: ShootSpot) {
     const from = r.arena;
+    // (The map wraps around: further than half of it across would come back closer.)
+    const far = this.world.halfSize * Math.SQRT2;
     const region = this.regionOf(from.center);
-    const next = this.findShootSite(from.center, 55, 140, r, region) ?? this.findShootSite(from.center, 30, 260, r, region);
+    const next = this.findShootSite(from.center, FLOCK_MOVE_MIN, far, r, region) ?? this.findShootSite(from.center, 40, far, r, region);
     if (!next) return;
     r.arena = next;
     for (const t of this.totems) {
       if (dist(t.pos, next.center) < next.radius * 0.6) t.pos = this.findTotemSpot(undefined, this.rng, this.regionOf(t.pos));
     }
-    const d = Math.round(dist(from.center, next.center));
-    this.log('arena', `A new pigeon shoot appeared ${d} m ${compassDir(from.center, next.center)} of the last one`, 'info', [], next.center);
   }
 
   // ---- the heists ------------------------------------------------------------
@@ -3992,13 +4498,13 @@ export class Sim {
   /** The running heist a player is taking part in (is in the area of), if any. */
   heistOf(p: Player): HeistSpot | undefined {
     if (p.ghost) return undefined;
-    return this.heists.find((h) => h.game && dist(p.pos, h.arena.center) <= h.arena.radius + HEIST_LEASH);
+    return this.heists.find((h) => h.game && within(p.pos, h.arena.center, h.arena.radius + HEIST_LEASH));
   }
 
   /** The free heist spot whose chest the player stands at, if any. */
   heistClaimable(p: Player): HeistSpot | undefined {
     if (p.ghost || p.ride) return undefined;
-    return this.heists.find((h) => !h.game && this.time >= h.freeAt && dist(p.pos, h.arena.center) <= CLAIM_RANGE);
+    return this.heists.find((h) => !h.game && this.time >= h.freeAt && within(p.pos, h.arena.center, CLAIM_RANGE));
   }
 
   nearestHeist(pos: Vec2, filter: (h: HeistSpot) => boolean = () => true): HeistSpot | undefined {
@@ -4025,10 +4531,10 @@ export class Sim {
     const bag = g.bags[p.id] ?? 0;
     const room = bag < BAG_SIZE;
     const mine = g.stashes.find((s) => s.owner === p.id);
-    const atMine = !!mine && dist(mine.pos, p.pos) <= STASH_RANGE;
+    const atMine = !!mine && within(mine.pos, p.pos, STASH_RANGE);
     // Taking loot back goes on for as long as E is held; pressed again with loot in the bag, it goes back in.
     if (atMine && room && mine.loot > 0 && p.handling?.kind === 'take' && !p.handling.done) return { kind: 'take', stash: mine };
-    const sack = room ? g.sacks.find((s) => dist(s.pos, p.pos) <= STASH_RANGE) : undefined;
+    const sack = room ? g.sacks.find((s) => within(s.pos, p.pos, STASH_RANGE)) : undefined;
     if (sack) return { kind: 'sack', sack };
     if (atMine && bag > 0) return { kind: 'add', stash: mine };
     if (room) {
@@ -4039,7 +4545,7 @@ export class Sim {
       }
       if (best) return { kind: 'rob', stash: best };
       if (atMine && mine.loot > 0) return { kind: 'take', stash: mine };
-      if (g.hoard > 0 && dist(p.pos, spot.arena.center) <= CLAIM_RANGE) return { kind: 'grab' };
+      if (g.hoard > 0 && within(p.pos, spot.arena.center, CLAIM_RANGE)) return { kind: 'grab' };
     }
     const d = dist(p.pos, spot.arena.center);
     if (bag > 0 && !mine && d >= HIDE_MIN_DIST && d <= spot.arena.radius) return { kind: 'hide' };
@@ -4178,7 +4684,7 @@ export class Sim {
       g.stashes.splice(g.stashes.indexOf(s), 1);
       this.log('emptied', `${owner.name} finds their stash empty`, 'bad', [owner.id], s.pos);
     }
-    const anyone = this.players.some((p) => !p.ghost && dist(p.pos, h.arena.center) <= far);
+    const anyone = this.players.some((p) => !p.ghost && within(p.pos, h.arena.center, far));
     g.emptyTime = anyone ? 0 : g.emptyTime + dt;
     if (g.emptyTime >= ABANDON_SECONDS) this.endHeist(h, 'abandoned');
     else if (g.timeLeft <= 0) this.endHeist(h, 'time');
@@ -4216,7 +4722,7 @@ export class Sim {
       reason,
       endedAt: this.time,
     });
-    for (const p of this.players) p.handling = dist(p.pos, h.arena.center) <= h.arena.radius + HEIST_LEASH ? null : p.handling;
+    for (const p of this.players) p.handling = within(p.pos, h.arena.center, h.arena.radius + HEIST_LEASH) ? null : p.handling;
     h.game = null;
     h.freeAt = this.time + ARENA_REST_SECONDS;
     const best = Object.entries(picks).sort((a, b) => b[1] - a[1])[0];
@@ -4263,20 +4769,33 @@ export class Sim {
     return null;
   }
 
-  /** A site for a shoot spot that keeps its distance from other game spots. */
+  /**
+   * A site for a hunt spot that keeps its distance from other game spots: of a few that would do, the one furthest
+   * from the blooms (blooms keep away from games; a flock moving on should not settle on top of one either).
+   */
   private findShootSite(near: Vec2, minDist: number, maxDist: number, self?: ShootSpot, region?: number): Arena | null {
-    for (let attempt = 0; attempt < 120; attempt++) {
+    let best: Arena | null = null;
+    let bestRoom = -Infinity;
+    let found = 0;
+    for (let attempt = 0; attempt < 240 && found < 30; attempt++) {
       const a = this.world.findShootSite(this.rng, near, minDist, maxDist, this.nextArenaId, region);
-      if (!a) return null;
+      if (!a) break;
+      if (dist(a.center, near) < minDist) continue;
       if (this.shackNear(a.center, SHACK_GAP)) continue;
       if (this.ranges.some((r) => r !== self && dist(r.arena.center, a.center) < r.arena.radius + a.radius + 15)) continue;
-      // A shoot needs trees and a keep-up field is open grass, so they barely overlap; keep the markers apart.
+      // A hunt needs trees and a keep-up field is open grass, so they barely overlap; keep the markers apart.
       if (this.fields.some((f) => dist(f.arena.center, a.center) < 15)) continue;
       if (this.heists.some((h) => dist(h.arena.center, a.center) < (h.arena.radius + a.radius) * 0.65)) continue;
-      this.nextArenaId++;
-      return a;
+      found++;
+      const room = Math.min(Infinity, ...this.blooms.map((b) => dist(bloomPos(b, this.time), a.center) - a.radius));
+      if (room > bestRoom) {
+        bestRoom = room;
+        best = a;
+      }
+      if (!this.blooms.length) break;
     }
-    return null;
+    if (best) this.nextArenaId++;
+    return best;
   }
 }
 

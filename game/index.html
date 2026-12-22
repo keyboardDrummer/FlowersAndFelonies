@@ -14,8 +14,8 @@
         <h1 id="menu-title">World of Players</h1>
         <p class="lead">
           <b>Flowers</b> bloom in patches that slowly travel over the land. They are on no map: look around, or watch where others
-          are picking. Stay in the bloom and there are always more to pick. Or find a <b>pigeon shoot</b>: borrow a catapult
-          and hit the pigeons sitting in the trees, without scaring them off. After every shoot that spot moves somewhere else. Totems are hidden around the land, for you to
+          are picking. Stay in the bloom and there are always more to pick. Or hunt <b>pigeons</b>: a hit or a near miss scatters the pigeons around it into the sky, so shoot together with others
+          and hit them as they take off. After a few minutes a flock flies off and lands somewhere else. Totems are hidden around the land, for you to
           find: red <b>devil totems</b> give a quest to hunt players, golden <b>angel totems</b>
           one to stop them. Weapons are sold at the shacks that players build. Anyone who is hit becomes a ghost until they reach a cyan <b>revival totem</b>. Your
           <b>Sixth sense</b> can show you the way.
@@ -33,6 +33,7 @@
           <label id="bots-row">AI players
             <select id="bots"><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>10</option><option>20</option><option selected>40</option><option>70</option><option>100</option></select>
           </label>
+          <label>Picture <select id="picture"></select></label>
           <label>Music volume <input id="volume" type="range" min="0" max="100" /></label>
         </div>
         <p id="roster-help" class="small"></p>
@@ -56,13 +57,13 @@
         <p id="menu-error"></p>
         <p class="small">
           <kbd>WASD</kbd> move · <kbd>Shift</kbd> sprint · <kbd>Space</kbd> jump · <kbd>C</kbd> sneak · mouse look (click to lock) · <kbd>E</kbd> start / pick / serve / totem ·
-          <kbd>F</kbd> or click: attack, sling or shield · mouse up (or <kbd>R</kbd>/<kbd>V</kbd>) aims up · <kbd>T</kbd> find a totem · <kbd>G</kbd> sense friends · <kbd>Z</kbd> build a shack · hold <kbd>Tab</kbd> map · <kbd>M</kbd> music · <kbd>N</kbd> radio · <kbd>H</kbd> manual · <kbd>P</kbd> pause
+          <kbd>F</kbd> or click: attack, sling or shield · mouse up (or <kbd>R</kbd>/<kbd>V</kbd>) aims up · <kbd>T</kbd> find a totem · <kbd>G</kbd> sense friends · <kbd>Z</kbd> build a shack · hold <kbd>Tab</kbd> map · <kbd>M</kbd> music · <kbd>N</kbd> radio · <kbd>L</kbd> picture · <kbd>H</kbd> manual · <kbd>P</kbd> pause
         </p>
         <p id="version" class="small"></p>
         <details id="playtest">
           <summary>Playtest</summary>
           <p class="small">Try one thing out in a small made-up situation, on your own.</p>
-          <p class="small"><kbd>K</kbd> in a private game or playtest turns debug mode on or off: it shows the middle and the edge of each flower bloom, also on the map.</p>
+          <p class="small"><kbd>K</kbd> in a private game or playtest turns debug mode on or off: it shows the middle and the edge of each flower bloom, where all deer are, and every pigeon, also on the map.</p>
           <div id="playtest-list"></div>
         </details>
       </div>
@@ -79,11 +80,12 @@
       <canvas id="minimap" width="180" height="180"></canvas>
       <div id="bigmap-wrap"><canvas id="bigmap"></canvas><div class="bigmap-legend"><span class="lg hunt">flower you can see</span><span class="lg shoot">pigeon shoot</span><span class="lg heist">heist</span><span class="lg keepup">keep-up field</span><span class="lg devil">devil totem</span><span class="lg angel">angel totem</span><span class="lg revive">revival totem (ghosts only)</span><span class="lg survival">survival totem</span><span class="lg judge">judge totem (ghosts only)</span><span class="lg shop">shop (ghosts only)</span><span class="lg smithy">smithy</span><span class="lg bowyer">bowyer</span><span class="lg cobbler">cobbler</span></div></div>
       <div id="meters">
-        <div class="meter"><span>Stamina (Shift)</span><div class="bar"><div id="stamina-fill"></div></div></div>
+        <div class="meter"><span id="stamina-label">Stamina (Shift)</span><div class="bar"><div id="stamina-fill"></div></div></div>
         <div class="meter"><span id="sense-label">Sixth sense</span><div class="bar"><div id="sense-fill"></div></div></div>
         <div class="meter" id="stealth"></div>
         <div class="meter" id="coins"></div>
         <div class="meter small" id="sound"></div>
+        <div class="meter small" id="fps"></div>
       </div>
       <div id="result"></div>
       <div id="shop"></div>

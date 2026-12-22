@@ -1,13 +1,13 @@
 /**
  * Storm clouds: a dark cloud that drifts over the map and strikes with lightning whatever stands under it.
  * Each bolt is marked on the ground a moment before it lands, so whoever looks out can get away. A bolt
- * kills the living (ghosts and the just revived are safe) and burns down a shack in one go: it keeps the
+ * kills the living (only ghosts are safe) and burns down a shack in one go: it keeps the
  * number of shacks in check.
  *
  * Like a bloom, a storm goes from one place to the next at a steady speed, so where it is follows from the
  * time (see stormPos): guests need no updates while it moves.
  */
-import { Vec2, add, scale, sub, wrap } from './math';
+import { Vec2, along } from './math';
 
 /** How far from its middle a storm reaches (meters): where bolts can land. */
 export const STORM_RADIUS = 20;
@@ -22,9 +22,9 @@ export const STORM_HEIGHT = 15;
 export const STRIKE_EVERY_MIN = 3;
 export const STRIKE_EVERY_MAX = 7;
 /** Seconds from the mark on the ground to the bolt. */
-export const STRIKE_WARNING = 0.8;
+export const STRIKE_WARNING = 1.2;
 /** How close to the mark a bolt kills, or burns down a shack (meters). */
-export const STRIKE_RADIUS = 2.5;
+export const STRIKE_RADIUS = 4.5;
 /** The chance a bolt is aimed at someone or a shack under the cloud, when there is any; otherwise anywhere under it. */
 export const STRIKE_AIMED = 0.7;
 
@@ -39,7 +39,7 @@ export const WET_GRIP = 2.5;
 export const STRIKE_LEAD = 1;
 
 /** Each bolt leaves a piece of glass where it lands: coins for whoever walks over it first (before the zone's multiplier). */
-export const COINS_PER_GLASS = 8;
+export const COINS_PER_GLASS = 30;
 /** Glass crumbles this long after the bolt, so it is picked up under the cloud, not behind it. */
 export const GLASS_SECONDS = 10;
 /** Walking this close to a piece of glass picks it up (meters). */
@@ -68,5 +68,5 @@ export interface Storm {
 /** The middle of a storm at a given time. */
 export function stormPos(s: Storm, t: number): Vec2 {
   const k = Math.min(1, Math.max(0, (t - s.leftAt) / Math.max(1e-6, s.arrivesAt - s.leftAt)));
-  return wrap(add(s.from, scale(sub(s.to, s.from), k)));
+  return along(s.from, s.to, k);
 }

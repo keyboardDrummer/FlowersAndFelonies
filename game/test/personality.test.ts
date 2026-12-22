@@ -1,0 +1,147 @@
+import { describe, expect, it } from 'vitest';
+import {
+  AIDirector,
+  ARM_WISH,
+  ARM_WISH_UNARMED,
+  BOT_TYPES,
+  BUILD_RESERVE,
+  BotType,
+  CAUTION,
+  DUEL_ANSWER,
+  DUEL_WISH,
+  GANG_WISH,
+  MUSHROOM_WISH,
+  PREFERENCE,
+  REVENGE_WISH,
+  STEALTHY,
+  STUN_WISH,
+  SURVIVAL_JOIN,
+  THIEF,
+  WATCHMAN,
+  botType,
+  isTeamPlayer,
+  lean,
+  weaponsLiked,
+} from '../src/sim/ai';
+import { AI_PLAYERS, botProfiles, fallbackPersonality } from '../src/sim/roster';
+import { Sim } from '../src/sim/sim';
+import { World } from '../src/sim/world';
+
+const wolf = BOT_TYPES['lone wolf'];
+const pack = BOT_TYPES['pack hunter'];
+const hermit = BOT_TYPES.hermit;
+const socialite = BOT_TYPES.socialite;
+
+describe('personalities', () => {
+  it('a behaviour runs evenly from one end of an axis to the other', () => {
+    const at = (aggression: number, teamwork: number) => ({ aggression, teamwork });
+    expect(lean(3, at(0.2, 0.9))).toBe(3);
+    expect(lean({ solo: 1, team: 3 }, at(1, 0.25))).toBeCloseTo(1.5);
+    expect(lean({ peaceful: 1, aggressive: 3 }, at(0.25, 1))).toBeCloseTo(1.5);
+    const both = { peaceful: { solo: 0, team: 1 }, aggressive: { solo: 2, team: 5 } };
+    expect([hermit, socialite, wolf, pack].map((p) => lean(both, p))).toEqual([0, 1, 2, 5]);
+    expect(lean(both, at(0.5, 0.5))).toBeCloseTo(2);
+  });
+
+  it('team players are the pack hunters and the socialites', () => {
+    for (const b of botProfiles(100)) {
+      const type = botType(b.personality);
+      expect(isTeamPlayer(b.personality)).toBe(type === 'pack hunter' || type === 'socialite');
+    }
+  });
+
+  it('the named bots have their types, and generated ones take turns', () => {
+    expect(Object.fromEntries(AI_PLAYERS.map((b) => [b.name, botType(b.personality)]))).toEqual({
+      Bram: 'pack hunter',
+      Ilse: 'lone wolf',
+      Joost: 'socialite',
+      Noor: 'hermit',
+      Fenna: 'socialite',
+      Tijs: 'lone wolf',
+    });
+    const count = (n: number, from = 0) => {
+      const c: Partial<Record<BotType, number>> = {};
+      for (const b of botProfiles(n).slice(from)) c[botType(b.personality)] = (c[botType(b.personality)] ?? 0) + 1;
+      return c;
+    };
+    expect(count(8)).toEqual({ 'lone wolf': 2, 'pack hunter': 2, hermit: 2, socialite: 2 });
+    expect(count(86, 6)).toEqual({ 'lone wolf': 20, 'pack hunter': 20, hermit: 20, socialite: 20 });
+    for (const b of botProfiles(100)) expect(b.blurb).toContain(`a ${botType(b.personality)}`);
+  });
+
+  it('every bot sits near its corner, a little different from the others, and the same every time', () => {
+    const all = botProfiles(100).map((b) => b.personality);
+    for (const p of [...all, ...Array.from({ length: 40 }, (_, i) => fallbackPersonality(i))]) {
+      const corner = BOT_TYPES[botType(p)];
+      for (const axis of ['aggression', 'teamwork'] as const) {
+        expect(Math.abs(p[axis] - corner[axis])).toBeLessThanOrEqual(0.15);
+        expect(p[axis]).toBeGreaterThanOrEqual(0);
+        expect(p[axis]).toBeLessThanOrEqual(1);
+      }
+    }
+    expect(new Set(all.map((p) => `${p.aggression}/${p.teamwork}`)).size).toBeGreaterThan(50);
+    expect(botProfiles(100).map((b) => b.personality)).toEqual(all);
+    expect(fallbackPersonality(7)).toEqual(fallbackPersonality(7));
+  });
+
+  it('the aggressive fight and take, the peaceful hide', () => {
+    for (const l of [DUEL_WISH, DUEL_ANSWER, GANG_WISH, REVENGE_WISH, ARM_WISH, ARM_WISH_UNARMED, THIEF, STUN_WISH, PREFERENCE.devil]) {
+      expect(lean(l, wolf)).toBeGreaterThan(lean(l, hermit));
+      expect(lean(l, pack)).toBeGreaterThan(lean(l, socialite));
+      expect(lean(l, wolf)).toBeGreaterThan(lean(l, socialite));
+    }
+    expect(lean(CAUTION, hermit)).toBeGreaterThan(lean(CAUTION, wolf));
+    expect(lean(CAUTION, socialite)).toBeGreaterThan(lean(CAUTION, pack));
+  });
+
+  it('team players join in, guard and build; soloists go their own way', () => {
+    for (const l of [SURVIVAL_JOIN, GANG_WISH, WATCHMAN, PREFERENCE.ball, PREFERENCE.survival, PREFERENCE.angel]) {
+      expect(lean(l, pack)).toBeGreaterThan(lean(l, wolf));
+      expect(lean(l, socialite)).toBeGreaterThan(lean(l, hermit));
+    }
+    for (const l of [STEALTHY, MUSHROOM_WISH, BUILD_RESERVE]) {
+      expect(lean(l, wolf)).toBeGreaterThan(lean(l, pack));
+      expect(lean(l, hermit)).toBeGreaterThan(lean(l, socialite));
+    }
+  });
+
+  it('each type buys its own weapons, wherever near its corner it sits', () => {
+    const liked: Record<BotType, string[]> = {
+      'lone wolf': ['axe', 'crossbow', 'spear'],
+      'pack hunter': ['longbow', 'shield'],
+      hermit: ['longbow', 'shield'],
+      socialite: ['longbow', 'shield'],
+    };
+    for (const b of botProfiles(100)) expect(weaponsLiked(b.personality).map((x) => x.weapon).sort()).toEqual(liked[botType(b.personality)]);
+  });
+
+  it('in the same games, lone wolves duel and turn devil more, and socialites play keep-up and survivals more', () => {
+    const DT = 1 / 20;
+    const n = { wolf: { duels: 0, devil: 0, ball: 0, survival: 0 }, socialite: { duels: 0, devil: 0, ball: 0, survival: 0 } };
+    // Many games, since survivals and devil quests are rare: fewer than one of each a game.
+    for (let seed = 1; seed <= 16; seed++) {
+      const sim = new Sim(new World(seed), seed + 1);
+      const ai = new AIDirector(sim, seed + 2);
+      const skills = { sight: 4, sixthSense: 4, running: 4 };
+      for (let i = 0; i < 16; i++) ai.add(sim.addPlayer({ name: `B${i}`, color: 0, skills, pos: sim.findTotemSpot() }), i % 2 ? socialite : wolf);
+      const had = new Map<number, { duel: boolean; quest?: string }>();
+      for (let t = 0; t < 400; t += DT) {
+        ai.update(DT);
+        sim.step(DT);
+        for (const { player: p, mode, personality } of ai.brains) {
+          const c = personality === wolf ? n.wolf : n.socialite;
+          const was = had.get(p.id);
+          if (p.duel && !was?.duel) c.duels++;
+          if (p.quest?.kind === 'devil' && was?.quest !== 'devil') c.devil++;
+          if (p.quest?.kind === 'survival' && was?.quest !== 'survival') c.survival++;
+          if (mode === 'ball') c.ball += DT;
+          had.set(p.id, { duel: !!p.duel, quest: p.quest?.kind });
+        }
+      }
+    }
+    expect(n.wolf.duels).toBeGreaterThan(n.socialite.duels);
+    expect(n.wolf.devil).toBeGreaterThan(n.socialite.devil);
+    expect(n.socialite.ball).toBeGreaterThan(n.wolf.ball); // (how much more varies a lot: a game of keep-up draws whoever is around)
+    expect(n.socialite.survival).toBeGreaterThan(n.wolf.survival);
+  }, 240_000);
+});

@@ -1,0 +1,158 @@
+/**
+ * Herding: herds of deer hop and graze on the land. A cooperative safe game without a totem or a clock: whoever finds
+ * a herd can play. A deer is faster than anyone and runs from whoever comes close, so nobody gets one alone.
+ *
+ * It runs for the middle of the widest gap between the players around it. From one player that is straight away; two
+ * always leave it half the world. Only when no gap is wide enough (see CORNER_GAP) is it cornered: that takes three.
+ * Then it darts about inside the circle, and bolts when that opens up. It takes a weapon to kill it: a blade, or a shot
+ * from so close that it cannot react. Everyone around gets the full pay.
+ *
+ * The other way is to shoot from afar. A deer hops aside for the shot that would hit it first, but cannot turn in
+ * mid-hop or right after it lands: one archer hardly ever hits, several shooting together may.
+ */
+import { Vec2, angleDiff, dist, dot, fromHeading, heading, sub } from './math';
+
+export type DeerState = 'graze' | 'hop' | 'flee' | 'dodge' | 'cornered' | 'dead';
+
+export interface Deer {
+  id: number;
+  /** Which herd it belongs to. */
+  herd: number;
+  pos: Vec2;
+  vel: Vec2;
+  facing: number;
+  state: DeerState;
+  /** When what it does now ends (a hop, a dodge, a mouthful of grass); when it died. */
+  until: number;
+  /** How far it ran since it was startled (meters). */
+  ran: number;
+}
+
+/** How many herds a zone has, when it does not say (see Zone.games). */
+export const HERD_COUNT = 1;
+/** Deer in a new herd. */
+export const HERD_SIZE = 5;
+/** When all deer of a herd are dead, a new herd comes this much later, where nobody is. */
+export const HERD_DELAY = 45;
+/** Coins for a killed deer, to each of the players who helped, before the zone's multiplier. */
+export const COINS_PER_DEER = 60;
+
+/** A deer runs from a player who comes this close (meters). */
+export const DEER_ALARM = 10;
+/** Once running it looks out for players this close; those also share in the pay. */
+export const DEER_AWARE = 22;
+/** Meters a second: faster than any player on foot, and than a bike. */
+export const DEER_SPEED = 14;
+/** How far it runs before it calms down. */
+export const DEER_RUN = 35;
+/** A startled deer takes along the deer of its herd this close. */
+export const DEER_STARTLE = 12;
+/** A deer finds no way out when no gap between the players around it is wider than this (radians): two always leave a gap of 180°. */
+export const CORNER_GAP = (150 / 180) * Math.PI;
+/** A cornered deer breaks out once a gap is this much wider: nearly between two players. */
+export const CORNER_SLACK = (28 / 180) * Math.PI;
+/** A cornered deer darts to where it has the most room, this fast, up to this far at a time (meters). */
+export const DART_SPEED = 5;
+export const DART_MIN = 1;
+export const DART_MAX = 2.5;
+/** Between darts it stops for at most this long (seconds), but not with someone closer than DART_PRESSED (meters). */
+export const DART_PAUSE = 0.4;
+export const DART_PRESSED = 4;
+/** How well it judges where there is room (meters): the higher, the wilder it darts. */
+export const DART_PANIC = 1;
+/** A blade reaches this much further to a deer than to a player: it is long. */
+export const DEER_LENGTH = 0.3;
+/** How long a dead deer still lies there. */
+export const DEER_GONE_SECONDS = 2;
+/** Grazing: hops of this speed, with a rest in between. */
+export const HOP_SPEED = 3;
+/** Deer graze within about this distance of the middle of their herd. */
+export const HERD_SPREAD = 4;
+
+/** A deer sees an arrow coming this long before it hits (seconds). */
+export const DODGE_NOTICE = 0.5;
+/** It cannot react to a shot that hits sooner than this (seconds): one from up to about 5 m away. */
+export const DODGE_REACT = 0.2;
+/** It hops aside for one that would pass this close (meters). */
+export const DODGE_MISS = 1.1;
+/** The hop aside: speed and seconds. */
+export const DODGE_SPEED = 6.5;
+export const DODGE_HOP = 0.25;
+/** After the hop it lands and cannot dodge again for this long. */
+export const DODGE_LAND = 0.3;
+/** How close to its middle an arrow hits, and how high. */
+export const DEER_HIT_RADIUS = 0.6;
+export const DEER_HEIGHT = 1.5;
+/** Archers whose arrow it dodged this recently share in the pay. */
+export const VOLLEY_SECONDS = 2;
+
+/** You see a deer from as far as a mushroom: twice as far as a flower. */
+export { mushroomSightRange as deerSightRange } from './mushrooms';
+
+export const alive = (d: Deer) => d.state !== 'dead';
+
+/**
+ * The widest gap between the players around a spot: how wide it is, and the way through its middle (headings).
+ * One player leaves a full circle, with its middle right opposite.
+ */
+export function widestGap(from: Vec2, players: Vec2[]): { width: number; way: number } | undefined {
+  if (!players.length) return undefined;
+  const angles = players.map((p) => heading(sub(p, from))).sort((a, b) => a - b);
+  let width = 0;
+  let way = 0;
+  angles.forEach((a, i) => {
+    const next = i + 1 < angles.length ? angles[i + 1] : angles[0] + Math.PI * 2;
+    if (next - a > width) {
+      width = next - a;
+      way = a + width / 2;
+    }
+  });
+  return { width, way: angleDiff(way, 0) };
+}
+
+/** An arrow on its way, as a deer sees it. */
+export interface Shot {
+  pos: Vec2;
+  dir: Vec2;
+  speed: number;
+}
+
+/** When a shot passes a spot (seconds from now), and how far to the side of it (along the shot's right). */
+function passing(s: Shot, at: Vec2): { t: number; side: number } {
+  const rel = sub(at, s.pos);
+  return { t: dot(rel, s.dir) / s.speed, side: rel.x * s.dir.z - rel.z * s.dir.x };
+}
+
+/** Which way a deer hops for the shots coming at it, and the shot it hops for; undefined when none will hit. */
+export function dodge<T extends Shot>(at: Vec2, shots: T[]): { way: Vec2; shot: T } | undefined {
+  let first: T | undefined;
+  let soonest = DODGE_NOTICE;
+  let side = 0;
+  for (const s of shots) {
+    const p = passing(s, at);
+    if (p.t < DODGE_REACT || p.t > soonest || Math.abs(p.side) > DODGE_MISS) continue;
+    first = s;
+    soonest = p.t;
+    side = p.side;
+  }
+  if (!first) return undefined;
+  // Square to the shot, to the side it is already on. It has no time to look where the other arrows go.
+  const right = { x: first.dir.z, z: -first.dir.x };
+  const s = side >= 0 ? 1 : -1;
+  return { way: { x: right.x * s, z: right.z * s }, shot: first };
+}
+
+/** The middle of the deer of a group around the one nearest to `near`. */
+export function herdMiddle(deer: Deer[], near: Vec2, within = 9): Vec2 | undefined {
+  let first: Deer | undefined;
+  for (const d of deer) if (!first || dist(d.pos, near) < dist(first.pos, near)) first = d;
+  if (!first) return undefined;
+  const group = deer.filter((d) => dist(d.pos, first!.pos) <= within);
+  const off = group.map((d) => sub(d.pos, first!.pos));
+  return { x: first.pos.x + off.reduce((s, o) => s + o.x, 0) / group.length, z: first.pos.z + off.reduce((s, o) => s + o.z, 0) / group.length };
+}
+
+export const headingVec = (h: number, speed: number): Vec2 => {
+  const f = fromHeading(h);
+  return { x: f.x * speed, z: f.z * speed };
+};

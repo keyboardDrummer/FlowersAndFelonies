@@ -8,6 +8,8 @@ See [CONTRIBUTING.md](CONTRIBUTING.md): pull requests that change visuals includ
 ## Design
 
 - [Game design doc](docs/game-design.md)
+- [Designer guide](designerGuide.md): what the game should be, and its zones and types of games
+- [Balance guide](balanceGuide.md): what should hold in the game, how to check it, and the formulas behind the numbers
 - [How the AIs work](docs/how-the-ais-work.md): what the AI players know and how they decide, readable without playing
 
 ## Prototypes

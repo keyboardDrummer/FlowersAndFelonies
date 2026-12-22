@@ -1,8 +1,9 @@
 import * as THREE from 'three';
-import { inViewCone, ViewConePass } from './viewCone';
+import { inViewCone, Mover, ViewConePass } from './viewCone';
 import { ZoneAir, ZoneLook, blendColor, blendLook, dotTexture, lookFor, lookOf } from './zoneLooks';
 import { StormViews } from './storm';
 import { CSS2DObject, CSS2DRenderer } from 'three/examples/jsm/renderers/CSS2DRenderer.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Rng, Vec2, angleDiff, dist, heading, nearCopy, sub, wrapDX, wrapDZ, wrapX } from '../sim/math';
 import {
   ARROW_LAUNCH_HEIGHT,
@@ -11,8 +12,6 @@ import {
   DroppedWeapon,
   BallField,
   BALL_RESERVE,
-  CATAPULT_COOLDOWN,
-  CATAPULT_DRAW,
   Flower,
   PICK_TIME,
   STILL_SECONDS,
@@ -40,11 +39,16 @@ import { COSMETICS, Outfit, SLOTS, Slot } from '../sim/cosmetics';
 import { buildCosmetic, displayModel } from './cosmetics';
 import { buildWeapon, onLeftArm, weaponDisplay } from './weapons';
 import { buildShack, shackPreview } from './shacks';
+import { Picture, Sharpness, loadPicture } from '../quality';
+import { mergeStatic } from './merge';
+import { GpuTimer } from './gpuTimer';
 import { Shack, ShackKind, seenByGhosts, shackSpec } from '../sim/shacks';
 import { bootLift, buildBoot } from './boots';
 import { Boot } from '../sim/boots';
 import { ROTTEN_MAT, buildMushroom } from './mushrooms';
 import type { Mushroom } from '../sim/mushrooms';
+import { DeerModel, buildDeer } from './deer';
+import { DEER_GONE_SECONDS, DEER_SPEED, DODGE_HOP, DODGE_LAND, alive } from '../sim/herding';
 import { BIKE_SEAT_GAP, Bike } from '../sim/bike';
 import { BikeModel, SEAT_LIFT, WHEEL_R, buildBike } from './bike';
 import { staminaMax } from '../sim/skills';
@@ -67,7 +71,9 @@ interface PlayerView {
   eyes: THREE.Mesh[];
   /** Every weapon, on the arm that holds it; only the one in hand shows. */
   gear: Map<Weapon, THREE.Object3D>;
-  catapult: THREE.Object3D;
+  slingshot: THREE.Object3D;
+  /** Little stars that circle over the head of someone stunned. */
+  stars: THREE.Group;
   /** The sack of loot on their back during a heist: the more in it, the bigger. */
   loot: THREE.Object3D;
   /** Devil horns and a tail, or an angel's halo and wings, worn during a quest. */
@@ -227,6 +233,10 @@ const TOTEM_LOOK: Record<TotemKind, { stone: number; glow: number; label: string
 const SNEAK_OPACITY = 0.45;
 /** A hidden sneaker you are looking at fades in up to this, until you have spotted them. */
 const GLIMPSE_OPACITY = 0.3;
+/** The stars over a stunned head. */
+const STAR_GEO = new THREE.OctahedronGeometry(0.07, 0);
+const STAR_MAT = new THREE.MeshBasicMaterial({ color: 0xffe14d });
+
 /** Drops of sweat around a tired head, and how often each flies off. */
 const SWEAT_DROPS = 6;
 const SWEAT_PERIOD = 1.1;
@@ -282,6 +292,7 @@ const PIGEON_LOOK = {
   wing: new THREE.SphereGeometry(0.15, 10, 6),
   tail: new THREE.BoxGeometry(0.12, 0.02, 0.16),
   eye: new THREE.SphereGeometry(0.018, 6, 4),
+  // Grey, with a green and purple sheen on the neck, and an orange beak.
   grey: new THREE.MeshLambertMaterial({ color: 0x9aa3b0 }),
   dark: new THREE.MeshLambertMaterial({ color: 0x6a7280 }),
   neck: new THREE.MeshLambertMaterial({ color: 0x5e8f7d, emissive: 0x2a2a55, emissiveIntensity: 0.4 }),
@@ -292,7 +303,13 @@ interface PigeonView {
   root: THREE.Group;
   wings: THREE.Object3D[];
   shown: number;
+  /** Debug mode: a marker over it that shows through the leaves. */
+  mark?: THREE.Mesh;
 }
+
+/** Debug mode: the pigeon markers, by what the pigeon is doing. */
+const PIGEON_MARK_GEO = new THREE.OctahedronGeometry(0.35);
+const PIGEON_MARK_COLORS = { perched: 0xffe14d, flying: 0xff9f40, sky: 0x7fd4ff, hit: 0xff4d4d, fled: 0xffffff };
 
 const ARROW_GEO = {
   shaft: new THREE.CylinderGeometry(0.02, 0.02, 0.8, 5),
@@ -418,9 +435,26 @@ interface FlowerView {
   trampled: boolean;
 }
 
+/** What all flowers share: the stem with the heart as one mesh, and the five petals as one shape, in each flower's own colour. */
+function buildFlowerParts() {
+  const stalk = new THREE.Group();
+  const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.03, 0.4, 5), lambert(0x3c8a2e));
+  stem.position.y = 0.2;
+  const center = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), lambert(0xffe066));
+  center.position.y = 0.44;
+  stalk.add(stem, center);
+  const petals = [0, 1, 2, 3, 4].map((i) => {
+    const a = (i / 5) * Math.PI * 2;
+    return new THREE.SphereGeometry(0.09, 8, 6).scale(1, 0.5, 1).translate(Math.sin(a) * 0.11, 0.42, Math.cos(a) * 0.11);
+  });
+  return { stalk: mergeStatic(stalk).children[0] as THREE.Mesh, petals: mergeGeometries(petals) };
+}
+
 /** Draws the simulation with three.js. Owns no game state. */
 export class WorldView {
   readonly renderer: THREE.WebGLRenderer;
+  readonly gpu: GpuTimer;
+  private readonly sharpness: Sharpness;
   readonly labels: CSS2DRenderer;
   /** Behind you, draws only the fixed world, like a ghost: you cannot see who or what moves there. */
   private readonly viewCone: ViewConePass;
@@ -432,6 +466,9 @@ export class WorldView {
 
   private players = new Map<number, PlayerView>();
   private flowers = new Map<number, FlowerView>();
+  /** The deer: how far each has faded in, its stride, and how far its head is down. */
+  private deerBeams: THREE.Mesh[] = [];
+  private deerViews = new Map<number, DeerModel & { shown: number; stride: number; graze: number }>();
   /** Mushrooms, with a glow above that draws the eye from afar. */
   private mushrooms = new Map<number, { root: THREE.Group; glow: THREE.Sprite; shown: number; rotten: boolean }>();
   private sun!: THREE.DirectionalLight;
@@ -459,7 +496,7 @@ export class WorldView {
   private dropViews = new Map<number, THREE.Object3D>();
   private shackViews = new Map<number, ShackView>();
   private bikeViews = new Map<number, BikeView>();
-  /** The crosshair, shown while holding a bow or a catapult. */
+  /** The crosshair, shown while holding a bow or the slingshot. */
   private crosshair: HTMLDivElement;
   private particles: { mesh: THREE.Mesh; vel: THREE.Vector3; life: number; max: number; gravity: number }[] = [];
   private rings: { mesh: THREE.Mesh; life: number; max: number }[] = [];
@@ -468,17 +505,11 @@ export class WorldView {
   /** 0 in the sun, 1 under a storm cloud: the light dims. */
   private gloom = 0;
   private senseBeam!: THREE.Mesh;
-  /** Debug mode: shows what players should not know, for now the middle and the edge of each bloom. */
+  /** Debug mode: shows what players should not know: the middle and the edge of each bloom, where all deer are, and every pigeon. */
   debug = false;
   private bloomViews: { beam: THREE.Mesh; edge: THREE.Mesh }[] = [];
   private sparkleTexture = makeSparkleTexture();
-  private flowerParts = {
-    stem: new THREE.CylinderGeometry(0.025, 0.03, 0.4, 5),
-    petal: new THREE.SphereGeometry(0.09, 8, 6),
-    center: new THREE.SphereGeometry(0.07, 8, 6),
-    stemMat: new THREE.MeshLambertMaterial({ color: 0x3c8a2e }),
-    centerMat: new THREE.MeshLambertMaterial({ color: 0xffe066 }),
-  };
+  private flowerParts = buildFlowerParts();
   private trampledMat = new THREE.MeshLambertMaterial({ color: 0x6b5b3a });
   /** Tree crowns and boulders as spheres, so the camera can avoid ending up behind one. */
   private occluders: { c: THREE.Vector3; r: number }[] = [];
@@ -494,12 +525,14 @@ export class WorldView {
     private readonly sim: Sim,
     private readonly viewer: Player,
   ) {
-    this.renderer = new THREE.WebGLRenderer({ antialias: true });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    // No antialiasing here: the picture gets it in the view cone's own buffers, and the screen only shows the result.
+    this.renderer = new THREE.WebGLRenderer({ antialias: false });
+    this.sharpness = new Sharpness(Math.min(window.devicePixelRatio, 2), window.innerWidth * window.innerHeight, loadPicture());
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     container.appendChild(this.renderer.domElement);
     this.viewCone = new ViewConePass(this.renderer);
+    this.gpu = new GpuTimer(this.renderer.getContext() as WebGL2RenderingContext);
     this.labels = new CSS2DRenderer();
     this.labels.domElement.className = 'labels';
     container.appendChild(this.labels.domElement);
@@ -520,9 +553,18 @@ export class WorldView {
     return nearCopy(p, this.focus);
   }
 
+  /** How sharp to draw from now on. */
+  setPicture(p: Picture) {
+    this.sharpness.choose(p);
+    this.resize();
+  }
+
   resize() {
     const w = window.innerWidth;
     const h = window.innerHeight;
+    this.sharpness.setMax(Math.min(window.devicePixelRatio, 2));
+    this.renderer.setPixelRatio(this.sharpness.ratio);
+    this.gpu.reset();
     this.renderer.setSize(w, h);
     this.viewCone.setSize(w, h);
     this.labels.setSize(w, h);
@@ -534,6 +576,8 @@ export class WorldView {
 
   private buildStatic(w: World) {
     const s = this.scene;
+    // update() brings everything's place up to date once a frame, not once for each time the scene is drawn.
+    s.matrixWorldAutoUpdate = false;
     const look = (this.look = w.mixed ? blendLook(w, w.spawnPoint.x) : lookOf(w.zone));
     this.viewCone.setVeil(look.veil);
     s.background = new THREE.Color(look.sky);
@@ -557,7 +601,7 @@ export class WorldView {
     const land = this.landscape;
     land.add(this.buildTerrain(w));
     land.add(this.buildWater(w));
-    for (const b of w.bridges) land.add(this.buildBridge(b));
+    for (const m of this.buildBridges(w.bridges)) land.add(m);
 
     const rng = new Rng(42);
     const rot = () => new THREE.Quaternion().setFromEuler(new THREE.Euler(0, rng.range(0, 6), 0));
@@ -833,29 +877,33 @@ export class WorldView {
     return group;
   }
 
-  private buildBridge(b: Bridge): THREE.Group {
-    const g = new THREE.Group();
-    const wood = lambert(0x8a6a42);
-    const dark = lambert(0x6b4f30);
-    const deck = new THREE.Mesh(new THREE.BoxGeometry(b.width, 0.25, b.length), wood);
-    deck.castShadow = true;
-    deck.receiveShadow = true;
-    g.add(deck);
-    for (const side of [-1, 1]) {
-      const rail = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, b.length), dark);
-      rail.position.set((side * b.width) / 2, 0.85, 0);
-      g.add(rail);
-      for (let t = -b.length / 2 + 0.3; t <= b.length / 2; t += 2) {
-        const post = new THREE.Mesh(new THREE.BoxGeometry(0.15, 1.6, 0.15), dark);
-        post.position.set((side * b.width) / 2, 0.1, t);
-        g.add(post);
+  /**
+   * All bridges, as one mesh of decks and one of rails and posts: as separate planks and posts, times the
+   * nine copies of the land, they were hundreds of draw calls each frame.
+   */
+  private buildBridges(bridges: Bridge[]): THREE.Mesh[] {
+    if (!bridges.length) return [];
+    const decks: THREE.BufferGeometry[] = [];
+    const rails: THREE.BufferGeometry[] = [];
+    for (const b of bridges) {
+      const place = compose(
+        b.center.x, (b.yA + b.yB) / 2, b.center.z,
+        new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.atan2(b.yB - b.yA, b.length), heading(b.dir), 0, 'YXZ')),
+        1, 1, 1,
+      );
+      const box = (to: THREE.BufferGeometry[], w: number, h: number, l: number, x: number, y: number, z: number) =>
+        to.push(new THREE.BoxGeometry(w, h, l).translate(x, y, z).applyMatrix4(place));
+      box(decks, b.width, 0.25, b.length, 0, 0, 0);
+      for (const side of [-1, 1]) {
+        const x = (side * b.width) / 2;
+        box(rails, 0.12, 0.12, b.length, x, 0.85, 0);
+        for (let t = -b.length / 2 + 0.3; t <= b.length / 2; t += 2) box(rails, 0.15, 1.6, 0.15, x, 0.1, t);
       }
     }
-    g.position.set(b.center.x, (b.yA + b.yB) / 2, b.center.z);
-    g.rotation.order = 'YXZ';
-    g.rotation.y = heading(b.dir);
-    g.rotation.x = -Math.atan2(b.yB - b.yA, b.length);
-    return g;
+    const deck = new THREE.Mesh(mergeGeometries(decks), lambert(0x8a6a42));
+    deck.castShadow = true;
+    deck.receiveShadow = true;
+    return [deck, new THREE.Mesh(mergeGeometries(rails), lambert(0x6b4f30))];
   }
 
   /**
@@ -946,9 +994,11 @@ export class WorldView {
       catapult.add(rubber);
       catapult.position.set(0, 0, 0.66);
       catapult.rotation.x = -0.3;
-      group.add(shadow(catapult));
+      group.add(mergeStatic(shadow(catapult)));
     }
     shadow(sway);
+    // The loot stays in pieces: it goes one by one.
+    mergeStatic(sway, sport === 'heist' ? this.hoardPiles[this.hoardPiles.length - 1] : []);
     const ring = new THREE.Mesh(
       new THREE.RingGeometry(2.2, 2.6, 48),
       new THREE.MeshBasicMaterial({ color: 0x55cc55, transparent: true, opacity: 0.7, depthWrite: false }),
@@ -998,7 +1048,7 @@ export class WorldView {
       );
       g.add(seg);
     });
-    return g;
+    return mergeStatic(g);
   }
 
   private makeBallView(): BallView {
@@ -1044,6 +1094,27 @@ export class WorldView {
       new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.45, depthWrite: false, side: THREE.DoubleSide }),
     );
     this.scene.add(m.boundary);
+  }
+
+  /** Debug mode: a thin beam on every deer, orange, or red while it is cornered. */
+  private updateDeerDebug() {
+    const deer = this.debug ? this.sim.deer.filter(alive) : [];
+    while (this.deerBeams.length < deer.length) {
+      const beam = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.12, 0.12, 40, 6, 1, true),
+        new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.55, depthWrite: false, fog: false }),
+      );
+      this.scene.add(beam);
+      this.deerBeams.push(beam);
+    }
+    this.deerBeams.forEach((beam, i) => {
+      const d = deer[i];
+      beam.visible = !!d;
+      if (!d) return;
+      const at = this.near(d.pos);
+      beam.position.set(at.x, this.sim.world.groundAt(d.pos) + 21.5, at.z);
+      (beam.material as THREE.MeshBasicMaterial).color.setHex(d.state === 'cornered' ? 0xff2020 : 0xff8c1a);
+    });
   }
 
   /** Debug mode: a beam in the middle of each bloom and a low glowing wall along its edge, following the ground. */
@@ -1212,6 +1283,8 @@ export class WorldView {
     const orbs = new THREE.Group();
     orbs.userData.mat = glowMat;
     group.add(orbs);
+    mergeStatic(spin);
+    mergeStatic(group, [spin, orbs]);
     // No label: the shape and colour tell the totems apart.
     this.scene.add(group);
     tv = { group, spin, kind: t.kind, orbs, orbCount: 0 };
@@ -1387,7 +1460,7 @@ export class WorldView {
     horns.visible = halo.visible = duelBand.visible = flame.visible = false;
     head.add(horns, halo, duelBand, flame);
 
-    // Gear: what the player carries (the shield on the left arm, the rest in the right hand), or a borrowed catapult.
+    // Gear: what the player carries (the shield on the left arm, the rest in the right hand), or the slingshot.
     const gear = new Map<Weapon, THREE.Object3D>();
     for (const w of WEAPONS) {
       const o = buildWeapon(w.id);
@@ -1395,7 +1468,7 @@ export class WorldView {
       (onLeftArm(w.id) ? armL : armR).add(o);
       gear.set(w.id, o);
     }
-    // A catapult: a forked stick with a rubber band, for the pigeon shoot.
+    // The slingshot everyone has: a forked stick with a rubber band.
     const catapult = new THREE.Group();
     const wood = lambert(0x8a5a2e);
     const handle = mesh(new THREE.CylinderGeometry(0.025, 0.03, 0.22, 6), wood, 0, 0, 0);
@@ -1432,6 +1505,17 @@ export class WorldView {
     trail.visible = false;
     root.add(trail);
     catapult.visible = false;
+    // Stunned: three little stars circle over the head.
+    const stars = new THREE.Group();
+    for (let i = 0; i < 3; i++) {
+      const star = new THREE.Mesh(STAR_GEO, STAR_MAT);
+      const a = (i / 3) * Math.PI * 2;
+      star.position.set(Math.sin(a) * 0.32, 0, Math.cos(a) * 0.32);
+      stars.add(star);
+    }
+    stars.position.y = 0.55;
+    stars.visible = false;
+    head.add(stars);
 
     body.add(legL, legR, torso, armL, armR, head);
     root.add(body);
@@ -1452,7 +1536,7 @@ export class WorldView {
     beacon.visible = false;
     root.add(beacon);
     this.scene.add(root);
-    pv = { root, body, head, armL, armR, legL, legR, label, pickBar, bob: 0, blink: 2 + rng.next() * 3, eyes, gear, catapult, loot, horns, halo, band: duelBand, flame, beacon, ghost: false, follow: 0, wasSwinging: false, swingStep: 0, trail, nocked, labelObj: obj, labelHtml: '', shadows: true, yaw: p.facing, speed: 0, creep: 0, prone: 0, shoes, tired: 0, flush, sweat, seeThrough: false, seeMats: new Map(), seeOpacity: -1, sprout, outfitKey: '', outfit: [], flappers: [], tail, wings, worn: {}, haloY: 0.62 };
+    pv = { root, body, head, armL, armR, legL, legR, label, pickBar, bob: 0, blink: 2 + rng.next() * 3, eyes, gear, slingshot: catapult, stars, loot, horns, halo, band: duelBand, flame, beacon, ghost: false, follow: 0, wasSwinging: false, swingStep: 0, trail, nocked, labelObj: obj, labelHtml: '', shadows: true, yaw: p.facing, speed: 0, creep: 0, prone: 0, shoes, tired: 0, flush, sweat, seeThrough: false, seeMats: new Map(), seeOpacity: -1, sprout, outfitKey: '', outfit: [], flappers: [], tail, wings, worn: {}, haloY: 0.62 };
     this.players.set(p.id, pv);
     return pv;
   }
@@ -1589,6 +1673,51 @@ export class WorldView {
     }
   }
 
+  /** Deer graze with their heads down, hop, leap away in long bounds, and dart about in quick hops when cornered. A dead one falls on its side, and fades from the land. */
+  private updateDeer(me: Player, dt: number, time: number) {
+    const sim = this.sim;
+    const live = new Set<number>();
+    for (const d of sim.deer) {
+      live.add(d.id);
+      let dv = this.deerViews.get(d.id);
+      if (!dv) {
+        dv = { ...buildDeer(d.id % 5 === 1), shown: 0, stride: d.id, graze: 0 };
+        dv.root.rotation.y = d.facing;
+        this.scene.add(dv.root);
+        this.deerViews.set(d.id, dv);
+      }
+      const dead = d.state === 'dead';
+      const seen = (this.debug || sim.canSeeDeer(me, d)) && !(dead && sim.time - d.until > DEER_GONE_SECONDS - 0.4);
+      dv.shown += ((seen ? 1 : 0) - dv.shown) * Math.min(1, dt * 6);
+      dv.root.visible = dv.shown > 0.01;
+      dv.root.scale.setScalar(Math.max(0.001, dv.shown));
+      const at = this.near(d.pos);
+      const speed = Math.hypot(d.vel.x, d.vel.z);
+      // A bound every 4 m at full speed, and small hops while grazing. The hop aside is a single one.
+      dv.stride += (speed > DEER_SPEED / 2 ? speed / 4 : 2) * Math.PI * dt;
+      const airborne = d.state === 'dodge' ? Math.max(0, Math.sin((Math.PI * (sim.time - (d.until - DODGE_HOP - DODGE_LAND))) / DODGE_HOP)) * (speed > 0 ? 1 : 0) : speed > 0 ? Math.abs(Math.sin(dv.stride)) : 0;
+      const height = d.state === 'flee' ? 0.8 : d.state === 'cornered' ? 0.35 : d.state === 'dodge' ? 0.5 : 0.25;
+      dv.root.position.set(at.x, sim.world.groundAt(d.pos) + airborne * height, at.z);
+      let turn = d.facing - dv.root.rotation.y;
+      turn = Math.atan2(Math.sin(turn), Math.cos(turn));
+      dv.root.rotation.y += turn * Math.min(1, dt * 12);
+      if (dead) dv.root.rotation.z += (Math.PI / 2 - dv.root.rotation.z) * Math.min(1, dt * 9);
+      dv.body.rotation.x = d.state === 'flee' ? -0.2 * Math.cos(dv.stride) * Math.sign(Math.sin(dv.stride)) : 0;
+      dv.body.position.x = d.state === 'cornered' ? 0.02 * Math.sin(time * 45 + d.id) : 0;
+      // Front legs reach forward and hind legs back in the air.
+      const reach = airborne * (d.state === 'flee' ? 1 : 0.5);
+      dv.legs.forEach((leg, i) => (leg.rotation.x = (i < 2 ? -1 : 1) * reach));
+      const down = d.state === 'graze' && Math.sin(time * 0.5 + d.id * 1.7) > -0.4 ? 1 : 0;
+      dv.graze += (down - dv.graze) * Math.min(1, dt * 4);
+      dv.neck.rotation.x = 0.45 + dv.graze * (1.75 + 0.06 * Math.sin(time * 7 + d.id));
+    }
+    for (const [id, dv] of this.deerViews) {
+      if (live.has(id)) continue;
+      this.scene.remove(dv.root);
+      this.deerViews.delete(id);
+    }
+  }
+
   private mushroomView(m: Mushroom) {
     let mv = this.mushrooms.get(m.id);
     if (mv) return mv;
@@ -1611,20 +1740,8 @@ export class WorldView {
     const ground = this.sim.world.terrainAt(f.pos.x, f.pos.z);
     const root = new THREE.Group();
     const parts = this.flowerParts;
-    const stem = new THREE.Mesh(parts.stem, parts.stemMat);
-    stem.position.y = 0.2;
     const petalMat = new THREE.MeshLambertMaterial({ color: f.color, emissive: f.color, emissiveIntensity: 0.25 });
-    root.add(stem);
-    for (let i = 0; i < 5; i++) {
-      const a = (i / 5) * Math.PI * 2;
-      const petal = new THREE.Mesh(parts.petal, petalMat);
-      petal.position.set(Math.sin(a) * 0.11, 0.42, Math.cos(a) * 0.11);
-      petal.scale.set(1, 0.5, 1);
-      root.add(petal);
-    }
-    const center = new THREE.Mesh(parts.center, parts.centerMat);
-    center.position.y = 0.44;
-    root.add(center);
+    root.add(new THREE.Mesh(parts.stalk.geometry, parts.stalk.material), new THREE.Mesh(parts.petals, petalMat));
     root.position.y = ground;
     root.scale.setScalar(0.001);
     let sparkle: THREE.Sprite | null = null;
@@ -1825,8 +1942,10 @@ export class WorldView {
             if (o instanceof THREE.Mesh) o.material = this.trampledMat;
           });
         }
+        fv.root.visible = true;
         fv.root.scale.setScalar(1);
       } else {
+        fv.root.visible = fv.shown > 0.01;
         fv.root.scale.setScalar(Math.max(0.001, fv.shown) * (f.hidden ? 0.8 : 1));
         if (!fv.trampled) fv.root.rotation.y = time * 0.6 + f.id;
       }
@@ -1843,7 +1962,9 @@ export class WorldView {
     }
 
     this.updateMushrooms(me, dt, time);
+    this.updateDeer(me, dt, time);
     this.updateBloomDebug();
+    this.updateDeerDebug();
 
     // Sixth sense beam on the sensed flower.
     const sensed = me.sense && me.sense.flowerId !== null ? sim.flower(me.sense.flowerId) : undefined;
@@ -1889,12 +2010,12 @@ export class WorldView {
       (bv.shadow.material as THREE.MeshBasicMaterial).opacity = Math.max(0.08, 0.35 - above * 0.03);
     });
 
-    // Pigeon shoot spots: blue when free, orange while a shoot runs, grey while resting.
+    // Pigeon shoots have no totem: only a faint ring on the ground where a flock is now.
     while (this.shootMarkers.length < sim.ranges.length) this.shootMarkers.push(this.buildMarker('pigeons'));
     this.shootMarkers.forEach((m, i) => {
       const r = sim.ranges[i];
-      m.group.visible = !!r;
-      if (m.boundary) m.boundary.visible = !!r;
+      m.group.visible = false;
+      if (m.boundary) m.boundary.visible = !!r?.game && !r.game.leaving;
       if (!r) return;
       this.placeMarker(m, r.arena);
       const c = this.near(r.arena.center);
@@ -1903,9 +2024,7 @@ export class WorldView {
       const color = r.game ? SHOOT_COLORS.running : sim.time < r.freeAt ? SHOOT_COLORS.resting : SHOOT_COLORS.free;
       for (const o of [m.ring, m.band, m.boundary!]) (o.material as THREE.MeshBasicMaterial).color.setHex(color);
       (m.ring.material as THREE.MeshBasicMaterial).opacity = 0.5 + 0.3 * Math.sin(time * 3);
-      (m.boundary!.material as THREE.MeshBasicMaterial).opacity = 0.3 + 0.12 * Math.sin(time * 2);
-      // The pigeon looks around now and then.
-      m.sway.rotation.y = Math.round(Math.sin(time * 0.6 + i * 1.7) * 2) * 0.5;
+      (m.boundary!.material as THREE.MeshBasicMaterial).opacity = 0.18 + 0.06 * Math.sin(time * 2);
     });
 
     this.drawHeists(time);
@@ -1919,6 +2038,7 @@ export class WorldView {
     for (const [id, v] of this.pigeonViews) {
       if (livePigeons.has(id)) continue;
       this.scene.remove(v.root);
+      if (v.mark) this.scene.remove(v.mark);
       this.pigeonViews.delete(id);
     }
 
@@ -2010,7 +2130,7 @@ export class WorldView {
     }
 
     // Storm clouds, and the light dims under one.
-    this.storms.update(sim.storms, sim.time, dt, (p) => this.near(p), (p) => w.groundAt(p));
+    this.storms.update(sim.storms, sim.time, dt, (p) => this.near(p), (p) => w.groundAt(p), (p) => w.surfaceAt(p));
     this.storms.glass(sim.glass, sim.time, time, (p) => this.near(p), (p) => w.groundAt(p));
     this.gloom += ((sim.stormOver(me.pos) ? 1 : 0) - this.gloom) * Math.min(1, dt * 0.8);
     this.sun.intensity = this.look.sunPower * (1 - 0.6 * this.gloom);
@@ -2105,26 +2225,37 @@ export class WorldView {
     for (const { air } of this.airs) air.update(dt, time, target);
     this.sun.target.position.copy(target);
 
+    this.scene.updateMatrixWorld();
+    if (this.sharpness.update(this.gpu.ms, this.gpu.samples)) this.resize();
+    this.gpu.begin();
     this.viewCone.render(this.scene, this.camera, target, this.cameraYaw, this.movers());
+    this.gpu.end();
     this.labels.render(this.scene, this.camera);
   }
 
   /** Everything that moves (players, pigeons, arrows, balls, effects): not drawn in the blind spot behind you. */
-  private movers(): THREE.Object3D[] {
-    const out: THREE.Object3D[] = [];
+  private movers(): Mover[] {
+    const out: Mover[] = [];
+    const add = (reach: number, ...objects: THREE.Object3D[]) => {
+      for (const object of objects) out.push({ object, reach });
+    };
     // Your own character always shows, also the part of it over the blind spot.
     // Nor can you miss who shares your bike, right behind you.
     const mine = this.viewer.ride?.bike;
     for (const [id, pv] of this.players) {
-      if (id !== this.viewer.id && (mine === undefined || this.sim.player(id)?.ride?.bike !== mine)) out.push(pv.root);
+      if (id !== this.viewer.id && (mine === undefined || this.sim.player(id)?.ride?.bike !== mine)) {
+        // The beacon over their head, when it is there, is high.
+        out.push({ object: pv.root, reach: 2, height: pv.beacon.visible ? 45 : 5 });
+      }
     }
-    for (const [id, bv] of this.bikeViews) if (id !== mine) out.push(bv.root);
-    for (const pv of this.pigeonViews.values()) out.push(pv.root);
-    out.push(...this.arrowViews, ...this.dropViews.values());
-    for (const b of this.ballViews) out.push(b.ball, b.shadow);
-    for (const p of this.particles) out.push(p.mesh);
-    for (const r of this.rings) out.push(r.mesh);
-    out.push(...this.storms.objects());
+    for (const [id, bv] of this.bikeViews) if (id !== mine) add(2.5, bv.root);
+    for (const pv of this.pigeonViews.values()) add(1, pv.root);
+    for (const dv of this.deerViews.values()) add(1.5, dv.root);
+    add(1, ...this.arrowViews, ...this.dropViews.values());
+    for (const b of this.ballViews) add(1, b.ball, b.shadow);
+    for (const p of this.particles) add(0.2, p.mesh);
+    for (const r of this.rings) add(Math.max(1, r.mesh.scale.x, r.mesh.scale.y), r.mesh);
+    out.push(...this.storms.movers());
     return out;
   }
 
@@ -2177,7 +2308,7 @@ export class WorldView {
     return false;
   }
 
-  /** Where the bow or catapult is aimed: from the shoulder, along the camera's heading, up by the camera's tilt. */
+  /** Where the bow or slingshot is aimed: from the shoulder, along the camera's heading, up by the camera's tilt. */
   aimRay(): { from: THREE.Vector3; dir: THREE.Vector3 } {
     const me = this.viewer;
     const el = aimElevation(this.cameraPitch);
@@ -2194,7 +2325,8 @@ export class WorldView {
     // Reloading after a shot: the crosshair dims and a ring fills up until the next shot is ready.
     const left = me.action ? 0 : me.readyAt - this.sim.time;
     // The wait after a shot (as the sim counts it): the cooldown less the draw already spent.
-    const wait = me.item === 'catapult' ? Math.max(0.2, CATAPULT_COOLDOWN - CATAPULT_DRAW) : Math.max(0.3, shotStats(me.item).cooldown - shotStats(me.item).draw);
+    const shot = shotStats(me.item);
+    const wait = Math.max(me.item === 'slingshot' ? 0.2 : 0.3, shot.cooldown - shot.draw);
     const reloading = left > 0;
     this.crosshair.classList.toggle('reloading', reloading);
     if (reloading) this.crosshair.style.setProperty('--reload', String(Math.max(0, Math.min(1, 1 - left / wait))));
@@ -2224,11 +2356,13 @@ export class WorldView {
     let pos = pg.pos;
     let y = pg.y;
     let visible = pg.state === 'hit' ? dist(me.pos, pg.pos) < 60 : sim.canSeePigeon(me, pg);
-    if (pg.state === 'flying') {
+    if (pg.state === 'flying' || pg.state === 'sky') {
       const at = pigeonAt(pg, sim.time);
       pos = at.pos;
       y = at.y;
-      v.root.rotation.set(0, heading(sub(pg.to.pos, pg.from.pos)), 0);
+      // Facing the way it flies (circling in the sky).
+      const next = pigeonAt(pg, sim.time + 0.1);
+      v.root.rotation.set(0, heading(sub(next.pos, at.pos)), 0);
       const flap = Math.sin(time * 28 + pg.id) * 0.9;
       v.wings[0].rotation.z = flap;
       v.wings[1].rotation.z = -flap;
@@ -2247,11 +2381,27 @@ export class WorldView {
       v.wings[0].rotation.z = 0.15;
       v.wings[1].rotation.z = -0.15;
     } else visible = false;
+    // Debug mode: every pigeon still around is drawn, Sight or not, with a marker over it.
+    const debugged = this.debug && pg.state !== 'fled' && (pg.state !== 'hit' || sim.time - pg.hitAt < 3);
+    if (debugged) visible = true;
     v.shown += ((visible ? 1 : 0) - v.shown) * Math.min(1, dt * 6);
     v.root.visible = v.shown > 0.01;
     const at = this.near(pos);
     v.root.position.set(at.x, y, at.z);
     v.root.scale.setScalar(Math.max(0.001, v.shown) * 1.5);
+    if (debugged && !v.mark) {
+      v.mark = new THREE.Mesh(PIGEON_MARK_GEO, new THREE.MeshBasicMaterial({ color: 0xffffff, depthTest: false, transparent: true, opacity: 0.85 }));
+      v.mark.renderOrder = 10;
+      this.scene.add(v.mark);
+    }
+    if (v.mark) {
+      v.mark.visible = debugged;
+      if (debugged) {
+        (v.mark.material as THREE.MeshBasicMaterial).color.setHex(PIGEON_MARK_COLORS[pg.state]);
+        v.mark.position.set(at.x, y + 1.1, at.z);
+        v.mark.rotation.y = time * 2;
+      }
+    }
   }
 
   private makeArrow(): THREE.Group {
@@ -2362,7 +2512,12 @@ export class WorldView {
     // A crossbow shows its bolt only once it is loaded again.
     const bolt = pv.gear.get('crossbow')?.getObjectByName('bolt');
     if (bolt) bolt.visible = p.action !== null || p.readyAt <= sim.time;
-    pv.catapult.visible = p.item === 'catapult';
+    pv.slingshot.visible = p.item === 'slingshot';
+    pv.stars.visible = sim.isStunned(p);
+    if (pv.stars.visible) {
+      pv.stars.rotation.y = sim.time * 7;
+      for (const s of pv.stars.children) s.rotation.y = -sim.time * 9;
+    }
     const a = p.action;
     const swinging = a?.kind === 'swing';
     // A spear thrusts (step 3), the great axe sweeps wide (step 4), the sword slashes (combo steps 0 to 2).
@@ -2446,7 +2601,7 @@ export class WorldView {
     }
     if (a?.kind === 'draw') {
       // Bow arm out front; the other hand pulls the string back, slowly.
-      const k = Math.min(1, (sim.time - a.start) / (p.item === 'catapult' ? CATAPULT_DRAW : shotStats(p.item).draw));
+      const k = Math.min(1, (sim.time - a.start) / shotStats(p.item).draw);
       const ease = 1 - (1 - k) * (1 - k);
       pv.armR.rotation.x = -1.55;
       pv.armR.rotation.z = -0.1;
