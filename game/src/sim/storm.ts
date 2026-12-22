@@ -7,7 +7,7 @@
  * Like a bloom, a storm goes from one place to the next at a steady speed, so where it is follows from the
  * time (see stormPos): guests need no updates while it moves.
  */
-import { Vec2, add, scale, sub, wrap } from './math';
+import { Vec2, along } from './math';
 
 /** How far from its middle a storm reaches (meters): where bolts can land. */
 export const STORM_RADIUS = 20;
@@ -68,5 +68,5 @@ export interface Storm {
 /** The middle of a storm at a given time. */
 export function stormPos(s: Storm, t: number): Vec2 {
   const k = Math.min(1, Math.max(0, (t - s.leftAt) / Math.max(1e-6, s.arrivesAt - s.leftAt)));
-  return wrap(add(s.from, scale(sub(s.to, s.from), k)));
+  return along(s.from, s.to, k);
 }
