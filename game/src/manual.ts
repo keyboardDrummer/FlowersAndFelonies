@@ -100,6 +100,7 @@ import {
 import { BAG_SIZE, HANDLING_TIME, HEIST_DURATION, HEIST_LOOT, HIDE_MIN_DIST, COINS_PER_LOOT, STASH_CHECK, STASH_SIGHT } from './sim/heist';
 import { releaseNotesHtml } from './version';
 import { GameType, ZONES } from './sim/zones';
+import { EMOTES } from './sim/emotes';
 import { COINS_PER_DEER, DEER_ALARM, DEER_AWARE, DEER_RUN, HERD_DELAY, HERD_SIZE, deerSightRange } from './sim/herding';
 import { COINS_PER_MUSHROOM, MUSHROOM_DELAY, MUSHROOM_SECONDS, mushroomSightRange } from './sim/mushrooms';
 import { BLIND_SPOT_ANGLE } from './sim/constants';
@@ -393,6 +394,8 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
       <ul>
         <li>Picked and trampled flowers grow back somewhere else in the bloom, one every ${FLOWER_REGROW_SECONDS} s. That is enough for four to five
         players. With more, you share the same flowers and each earn less, so look for a quieter bloom.</li>
+        <li>Walk into a bloom, or any other game, that is full already, and the aggressive AI players in it let you know: <b>pack hunters</b> show
+        ${EMOTES.angry}, <b>lone wolves</b> shoot their slingshot at you. They stop when you leave, or when it gets quieter.</li>
         <li>Sprinting over a flower in the open tramples it, whoever it was meant for.</li>
       </ul>
       <h4>${dot('mushroom')}Mushrooms</h4>
@@ -417,7 +420,8 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         shoot from close by or strike. Mind who stands behind the deer: arrows and blades kill your friends too, and stones stun them.</li>
         <li>From afar, shoot <b>together</b>: a deer cannot turn in mid-hop. Shoot from different sides, or one at the deer and one just to each side of it. The archers whose shots it had just dodged are paid too.</li>
         <li>When a whole herd is dead, a new one comes ${HERD_DELAY} s later, where nobody is.</li>
-        <li><b>Socialites</b>, the cooperative AI players, form teams of three to five to herd deer. If you are near their herd, they take you as part of the circle.</li>
+        <li><b>Socialites</b>, the cooperative AI players, form teams of three to five to herd deer. If you are near their herd, they take you as part of the circle.
+        One that shows you ${EMOTES.invite} asks you along: walk up to them within 20 s to join, and you get a ${EMOTES.welcome}. Just two of them will set off with you as the third.</li>
       </ul>
       <h4>${dot('shoot')}Pigeon shoot</h4>
       <ol>

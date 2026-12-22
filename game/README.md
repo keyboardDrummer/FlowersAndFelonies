@@ -184,7 +184,7 @@ Herds of five deer hop and graze on the land. There is no totem: whoever finds a
 | Killing | Any blade or bow, and the slingshot, but no shield. It cannot dodge a shot that hits within 0.2 s: from up to about 5 m. Players with slingshots who just walk in from all sides never get it with one or two, and nearly always with three or more. Missed arrows kill whoever is behind the deer |
 | From afar | It hops 1.6 m aside for the arrow or stone that would hit it first, then cannot dodge for 0.3 s. A lone archer practically never hits; three shooting together from different sides hit about 70% of the time |
 | Pay | 60 coins (×1) to every player within 22 m of the killed deer, and to archers whose arrows it dodged in the last 2 s |
-| Bots | Socialites form teams of three to five (`HerdTeam` in `src/sim/ai.ts`) |
+| Bots | Socialites form teams of three to five (`HerdTeam` in `src/sim/ai.ts`), and invite humans (see Emojis) |
 | Playtest | `Herding deer` in the Playtests menu |
 | Measuring | `TUNE=1 TUNE_ZONE=start npx vitest run test/herding.test.ts -t measure` prints what 40 bots kill and earn |
 
@@ -410,8 +410,21 @@ Bram (pack hunter) is a steady all-rounder, Ilse (lone wolf) is a fast runner, J
 and has quick reflexes, Noor (hermit) has sharp eyes and slow legs, Fenna (socialite) is a careful searcher,
 and Tijs (lone wolf) is a careless sprinter who tramples flowers. With a sword they close in and swing, with a bow
 they keep their distance and lead their shots, on an angel's quest they go after devils; with nobody to fight they
-gather flowers meanwhile. Without a quest they fight nobody, and may hide from a devil or an avenger out for them. As
+gather flowers meanwhile. Without a quest they fight nobody (but see Emojis for lone wolves), and may hide from a devil or an avenger out for them. As
 ghosts they head for a revival totem they know, sensing the way when they know none nearby, or come back for revenge (see Revenge). A lone wolf casts the finding spell for a devil totem, a pack hunter for an angel totem once there are devils, and the peaceful types now and then for any.
+
+**Emojis.** Bots show human players what they want with an emoji over their head (`src/sim/emotes.ts`), for 3 s, turned to whom they
+mean, and only when that player can see it (within 30 m, in view). Bots do not address each other this way.
+
+- 👋🦌 A socialite in a herding team invites a human within 20 m who has their hands free, at most once a minute per human.
+  Whoever then walks up to them within 20 s gets a 👍 and counts as part of the team until they are 35 m away. Two socialites
+  who are one short of a team ask a human to be the third, and give up after 20 s.
+- 😠 Pack hunters are angry at a human who walks into a place that is full already (`src/sim/manners.ts`): five others in a bloom or
+  at a pigeon shoot, six at keep-up, eight in a heist. They start after 2 s and repeat it every 8 s.
+- Lone wolves shoot a stone at that human instead, together one every 6 s at most; one that carries another weapon can only look
+  angry. It all stops when the human leaves or the place is no longer full. Someone who was there before the crowd is left in peace.
+
+The *Crowded bloom* and *Herding deer* playtests show both.
 
 The number of AI players is chosen on the start screen, up to 100. Bots prefer quiet
 places: every other player at or headed for a pigeon shoot makes it count as further away (for a team player, company there makes it count as closer, up to three others). A bloom does so for every player over
@@ -426,6 +439,7 @@ bird in flight, and it takes up to 0.8 s extra to line up the next one, so human
 - `src/sim/`: the game rules and AI, with no rendering, so they run headless in tests.
   - `sim.ts`: players, movement, picking, trampling, the flower blooms, the game spots, pigeons, totems, quests and combat.
   - `ai.ts`: bot brains and the director that runs them.
+  - `emotes.ts`, `manners.ts`: the emojis bots show, and how they treat a human who joins a crowd.
   - `cosmetics.ts`: the clothes and accessories, their prices, and cleaning up a stored wardrobe.
   - `skills.ts`: skill budget and what each rank does. Tuning numbers live here and at the top of `sim.ts`.
   - `world.ts`: the generated landscape (height map, streams, bridges, props, all tiling seamlessly around the wrap-around map) and picking places for the games and blooms.

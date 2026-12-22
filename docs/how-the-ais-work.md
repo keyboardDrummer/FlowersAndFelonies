@@ -101,6 +101,16 @@ The first six bots are hand-made characters. The rest are generated, cycling her
 | Fenna | Socialite | 5 | 5 | 2 | Careful searcher |
 | Tijs | Lone wolf | 3 | 2 | 7 | Careless, reflex 0.5, sprints over flowers |
 
+## Talking to humans
+
+Bots show human players what they want with an emoji over their head, for 3 seconds. They turn to whom they mean, and only show it when that player can see them (within 30 m, in view). They do not address each other this way.
+
+- **Socialites invite** (👋🦌). A member of a herding team asks a human within 20 m, with their hands free, to come along: at most once a minute per human. A human who then walks up to them within 20 s is welcomed (👍) and counts as part of the team until they are 35 m away. Two socialites, one short of a team, ask a human to be the third, and give up after 20 s.
+- **Pack hunters get angry** (😠) at a human who walks into a place that is full already: five others in a bloom or at a pigeon shoot, six at keep-up, eight in a heist. It starts after 2 s, so walking through is fine, and repeats every 8 s.
+- **Lone wolves shoot a stone** at that human instead, together at most one every 6 s. One that carries another weapon can only look angry.
+
+The anger stops when the human leaves or the place is no longer full. Someone who was there before the crowd, or whom a drifting bloom reaches, is left in peace. Hermits keep to themselves.
+
 ## Behaviour in each game
 
 ### Flower hunt

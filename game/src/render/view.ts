@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { EMOTES } from '../sim/emotes';
 import { inViewCone, Mover, ViewConePass } from './viewCone';
 import { ZoneAir, ZoneLook, dotTexture, lookOf } from './zoneLooks';
 import { StormViews } from './storm';
@@ -100,6 +101,9 @@ interface PlayerView {
   nocked: THREE.Object3D;
   labelObj: CSS2DObject;
   labelHtml: string;
+  /** The emoji above the name tag, and when the one shown now ends (0: none). */
+  emote: HTMLDivElement;
+  emoteUntil: number;
   /** How far into the sneaking creep (0..1) and lying flat (0..1) the drawn pose is. */
   creep: number;
   /** The two shoes: a crouched pose is lifted so they stay on the ground. */
@@ -1448,7 +1452,9 @@ export class WorldView {
     pickBar.innerHTML = '<div></div>';
     const wrap = document.createElement('div');
     wrap.className = 'label-wrap';
-    wrap.append(label, pickBar);
+    const emote = document.createElement('div');
+    emote.className = 'emote';
+    wrap.append(emote, label, pickBar);
     const obj = new CSS2DObject(wrap);
     obj.position.y = LABEL_Y;
     root.add(obj);
@@ -1457,7 +1463,7 @@ export class WorldView {
     beacon.visible = false;
     root.add(beacon);
     this.scene.add(root);
-    pv = { root, body, head, armL, armR, legL, legR, label, pickBar, bob: 0, blink: 2 + rng.next() * 3, eyes, gear, slingshot: catapult, stars, loot, horns, halo, band: duelBand, flame, beacon, ghost: false, follow: 0, wasSwinging: false, swingStep: 0, trail, nocked, labelObj: obj, labelHtml: '', shadows: true, yaw: p.facing, speed: 0, creep: 0, prone: 0, shoes, tired: 0, flush, sweat, seeThrough: false, seeMats: new Map(), seeOpacity: -1, sprout, outfitKey: '', outfit: [], flappers: [], tail, wings, worn: {}, haloY: 0.62 };
+    pv = { root, body, head, armL, armR, legL, legR, label, pickBar, bob: 0, blink: 2 + rng.next() * 3, eyes, gear, slingshot: catapult, stars, loot, horns, halo, band: duelBand, flame, beacon, ghost: false, follow: 0, wasSwinging: false, swingStep: 0, trail, nocked, labelObj: obj, labelHtml: '', emote, emoteUntil: 0, shadows: true, yaw: p.facing, speed: 0, creep: 0, prone: 0, shoes, tired: 0, flush, sweat, seeThrough: false, seeMats: new Map(), seeOpacity: -1, sprout, outfitKey: '', outfit: [], flappers: [], tail, wings, worn: {}, haloY: 0.62 };
     this.players.set(p.id, pv);
     return pv;
   }
@@ -1833,6 +1839,15 @@ export class WorldView {
         `<span class="dot" style="background:${hex(p.color)}"></span>${escapeHtml(p.name)}` +
         ` <span class="coins">◉ ${p.coins + (p === me && p.robbed && !p.robbed.noticed ? p.robbed.coins : 0)}</span>`;
       if (pv.labelHtml !== html) pv.label.innerHTML = pv.labelHtml = html;
+      const until = p.emote?.until ?? 0;
+      if (pv.emoteUntil !== until) {
+        pv.emoteUntil = until;
+        pv.emote.textContent = p.emote ? EMOTES[p.emote.kind] : '';
+        // Taken out and put back, so the pop starts anew.
+        pv.emote.classList.remove('up');
+        void pv.emote.offsetWidth;
+        pv.emote.classList.toggle('up', !!p.emote);
+      }
       // The same bar shows a ritual under way, in red: everyone can see who stands still for one.
       const ritual = !!p.ritual;
       pv.pickBar.style.display = picking || ritual || p.steal || mounting !== null ? 'block' : 'none';
