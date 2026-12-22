@@ -1126,10 +1126,12 @@ export class Hud {
       ctx.arc(x, z, 4 * k, 0, Math.PI * 2);
       ctx.fill();
     }
-    // Crows you can see.
-    ctx.fillStyle = '#e8edf3';
+    // Crows you can see (debug mode: all of them, coloured by what they do: sitting, landing, up in the sky).
+    const debugCrow: Partial<Record<string, string>> = { perched: '#ffe14d', flying: '#ff9f40', sky: '#7fd4ff' };
     for (const pg of sim.crows) {
-      if ((pg.state !== 'perched' && pg.state !== 'flying') || !sim.canSeeCrow(me, pg)) continue;
+      const live = pg.state === 'perched' || pg.state === 'flying' || pg.state === 'sky';
+      if (this.view.debug ? !live || pg.leaving : (pg.state !== 'perched' && pg.state !== 'flying') || !sim.canSeeCrow(me, pg)) continue;
+      ctx.fillStyle = this.view.debug ? debugCrow[pg.state]! : '#e8edf3';
       ctx.fillRect(tx(pg.pos.x) - 1.5 * k, tz(pg.pos.z) - 1.5 * k, 3 * k, 3 * k);
     }
     // Keep-up fields: a round post mark, and the ball when one is in the air.

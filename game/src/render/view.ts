@@ -297,7 +297,13 @@ interface CrowView {
   root: THREE.Group;
   wings: THREE.Object3D[];
   shown: number;
+  /** Debug mode: a marker over it that shows through the leaves. */
+  mark?: THREE.Mesh;
 }
+
+/** Debug mode: the crow markers, by what the crow is doing. */
+const CROW_MARK_GEO = new THREE.OctahedronGeometry(0.35);
+const CROW_MARK_COLORS = { perched: 0xffe14d, flying: 0xff9f40, sky: 0x7fd4ff, hit: 0xff4d4d, fled: 0xffffff };
 
 const ARROW_GEO = {
   shaft: new THREE.CylinderGeometry(0.02, 0.02, 0.8, 5),
@@ -469,7 +475,7 @@ export class WorldView {
   /** 0 in the sun, 1 under a storm cloud: the light dims. */
   private gloom = 0;
   private senseBeam!: THREE.Mesh;
-  /** Debug mode: shows what players should not know, for now the middle and the edge of each bloom. */
+  /** Debug mode: shows what players should not know: the middle and the edge of each bloom, and every crow. */
   debug = false;
   private bloomViews: { beam: THREE.Mesh; edge: THREE.Mesh }[] = [];
   private sparkleTexture = makeSparkleTexture();
@@ -1854,6 +1860,7 @@ export class WorldView {
     for (const [id, v] of this.crowViews) {
       if (liveCrows.has(id)) continue;
       this.scene.remove(v.root);
+      if (v.mark) this.scene.remove(v.mark);
       this.crowViews.delete(id);
     }
 
@@ -2184,11 +2191,27 @@ export class WorldView {
       v.wings[0].rotation.z = 0.15;
       v.wings[1].rotation.z = -0.15;
     } else visible = false;
+    // Debug mode: every crow still around is drawn, Sight or not, with a marker over it.
+    const debugged = this.debug && pg.state !== 'fled' && (pg.state !== 'hit' || sim.time - pg.hitAt < 3);
+    if (debugged) visible = true;
     v.shown += ((visible ? 1 : 0) - v.shown) * Math.min(1, dt * 6);
     v.root.visible = v.shown > 0.01;
     const at = this.near(pos);
     v.root.position.set(at.x, y, at.z);
     v.root.scale.setScalar(Math.max(0.001, v.shown) * 1.5);
+    if (debugged && !v.mark) {
+      v.mark = new THREE.Mesh(CROW_MARK_GEO, new THREE.MeshBasicMaterial({ color: 0xffffff, depthTest: false, transparent: true, opacity: 0.85 }));
+      v.mark.renderOrder = 10;
+      this.scene.add(v.mark);
+    }
+    if (v.mark) {
+      v.mark.visible = debugged;
+      if (debugged) {
+        (v.mark.material as THREE.MeshBasicMaterial).color.setHex(CROW_MARK_COLORS[pg.state]);
+        v.mark.position.set(at.x, y + 1.1, at.z);
+        v.mark.rotation.y = time * 2;
+      }
+    }
   }
 
   private makeArrow(): THREE.Group {
