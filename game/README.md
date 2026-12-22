@@ -28,7 +28,7 @@ repository settings with **GitHub Actions** as the source).
 
 Multiplayer is hosted in a browser, so there is no game server to run. The start screen offers two kinds of game.
 
-Both are played in a **zone** (see [Zones](#zones)): start, average or warzone. Each zone is a separate world with
+Both are played in a **zone** (see [Zones](#zones)): start, average or warzone (shown to players as **Frozen Hell**). Each zone is a separate world with
 its own public games.
 
 **Public game** (the default). Everyone who picks the same zone plays together in its public game 1, which always has 40
@@ -91,7 +91,7 @@ The three zones of the [designer guide](../designerGuide.md#zones) are separate 
 
 | | Start | Average | Warzone |
 | --- | --- | --- | --- |
-| Look | A bright spring day: blossom, petals, clouds | An autumn afternoon with falling leaves | A scorched forest at dusk: fog, embers, stakes and banners |
+| Look | A bright spring day: blossom, petals, clouds | An autumn afternoon with falling leaves | A frozen forest: fog, snow, ice crystals and rivers of lava |
 | Flower blooms / pigeon shoots / keep-up fields | 3 / 3 / 3 | 1 / 1 / 3 | 1 / 1 / 2 |
 | Devil / angel / survival totems | none | 1 / 1 / 0 | 6 / 0 / 3 |
 | Solo safe games pay (flower hunt, pigeon shoot) | ×1 | ×1.5 | ×4 |

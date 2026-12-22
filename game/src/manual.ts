@@ -223,7 +223,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>Game spots are on your map. Totems are not: they are hidden around the land, and you have to find them
         (or sense them, see <i>Quests</i>). Once found, a totem stays on your map until you come back and it has moved.</li>
         <li>After a game ends, its spot moves somewhere else.</li>
-        <li>Streams can only be crossed at bridges, and hills slow you down.</li>
+        <li>Streams, of water or lava, can only be crossed at bridges, and hills slow you down.</li>
         <li>The world has no edge: walk off one side and you come back in on the other.</li>
       </ul>
       <h4>Reading the screen</h4>
@@ -266,14 +266,14 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
       <ul>
         <li><b>Coming back</b>: a revival totem is about ${ZONES.map((z) => `${z.reviveDistance} m (${z.name})`).join(', ')} away.</li>
         <li><b>Shacks</b>: as long as no player has a shack of some kind, a neutral one stands somewhere. It goes once a player builds one.</li>
-        <li><b>Storms</b>: gray clouds drift over the land, slower than you walk: two in the start zone, one in the average zone, none in the warzone. Every few seconds a glowing
+        <li><b>Storms</b>: gray clouds drift over the land, slower than you walk: two in the start zone, one in the average zone, none in Frozen Hell. Every few seconds a glowing
         circle marks where a cloud's next bolt lands, often on someone or a shack under it: aimed at someone, it lands where they would be if they kept going.
         ${r1(STRIKE_WARNING)} s later the bolt kills whoever is still within ${r1(STRIKE_RADIUS)} m of the mark (not ghosts), and burns down a shack in one go.
         Under the cloud the ground is wet: you slide, and speed up, stop and turn ${r1(DRY_GRIP / WET_GRIP)} times slower than on dry ground.
         Only <b>sprint boots</b> keep their grip, so only they let you dart out of a circle in time. Each bolt leaves a piece of
         <b>lightning glass</b> where it lands: walk over it for ◉ ${COINS_PER_GLASS}, before it crumbles ${r1(GLASS_SECONDS)} s later.
         A <b>lightning rod</b> saves the shacks around it from one storm (see <i>Shacks</i>).</li>
-        <li><b>The land</b>: open and gentle at the start; steep, densely wooded and with few bridges in the warzone.</li>
+        <li><b>The land</b>: open and gentle at the start; steep, densely wooded and with few bridges in Frozen Hell, where the streams are lava.</li>
       </ul>`,
   },
   {
@@ -589,7 +589,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         Someone who walks is faster than a sneaker, unless you wear <b>quiet boots</b> (see <i>Skills</i>).</li>
         <li>They notice ${STEAL_NOTICE_SECONDS} s later: that they were stolen from, not by whom. Be gone by then.</li>
         <li>Nobody can steal from the same player again for ${STEAL_COOLDOWN} s. Bots do not steal.</li>
-        <li>In the warzone a thief takes twice as much.</li>
+        <li>In Frozen Hell a thief takes twice as much.</li>
       </ul>
     `,
   },
