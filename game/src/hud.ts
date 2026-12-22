@@ -32,7 +32,7 @@ import {
   BLOOM_RADIUS,
   bloomPos,
 } from './sim/sim';
-import { MUSHROOM_SECONDS } from './sim/mushrooms';
+import { MUSHROOM_PICK_TIME, MUSHROOM_SECONDS } from './sim/mushrooms';
 import { POINT_BLANK, alive } from './sim/herding';
 import { Vec2 } from './sim/math';
 import { SENSE_COST, SeekKind, seekCost, senseMax, staminaMax } from './sim/skills';
@@ -559,7 +559,7 @@ export class Hud {
     } else if (sim.mushrooms.some((m) => sim.canSeeMushroom(me, m))) {
       const m = sim.mushrooms.filter((x) => sim.canSeeMushroom(me, x)).sort((a, b) => dist(me.pos, a.pos) - dist(me.pos, b.pos))[0];
       this.status.innerHTML =
-        `<b class="mushroom">A mushroom!</b> ${Math.round(dist(me.pos, m.pos))} m away. Whoever gets there first takes it: <kbd>E</kbd> picks it at once${this.paying('competitiveSafe')}. ` +
+        `<b class="mushroom">A mushroom!</b> ${Math.round(dist(me.pos, m.pos))} m away. Hold <kbd>E</kbd> for ${MUSHROOM_PICK_TIME} s to pick it; whoever finishes first has it${this.paying('competitiveSafe')}. ` +
         `It rots in ${Math.max(0, Math.ceil(MUSHROOM_SECONDS - (sim.time - m.grewAt)))} s.`;
     } else if (sim.deer.some((d) => alive(d) && sim.canSeeDeer(me, d))) {
       const herd = sim.deer.filter((d) => alive(d) && sim.canSeeDeer(me, d));
@@ -647,8 +647,8 @@ export class Hud {
     else if (sim.shackAt(me) && !sim.servable(me))
       prompt = this.shopOpen() ? '' : sim.shopAt(me) ? 'Press <kbd>E</kbd> to open the market' : `Press <kbd>E</kbd> to see what the ${shackName(sim.shackAt(me)!.kind)} sells`;
     else if (sim.servable(me)) prompt = `Press <kbd>E</kbd> for a ball, then <kbd>Space</kbd> to jump into it${this.paying('cooperativeSafe')}`;
-    else if (sim.pickableMushroom(me)) prompt = `Press <kbd>E</kbd> to pick the mushroom: +${sim.pay.mushroom} coins`;
     else if (me.pickTarget !== null) prompt = 'Picking…';
+    else if (sim.pickableMushroom(me)) prompt = `Hold <kbd>E</kbd> for ${MUSHROOM_PICK_TIME} s to pick the mushroom: +${sim.pay.mushroom} coins`;
     else if (sim.growingFlowers().some((f) => sim.canSee(me, f) && dist(f.pos, me.pos) <= 1.6))
       prompt = 'Hold <kbd>E</kbd> to pick';
     else {
