@@ -438,7 +438,7 @@ The *Crowded bloom* and *Herding deer* playtests show both.
 
 The number of AI players is chosen on the start screen, up to 100. Bots prefer quiet
 places: every other player at or headed for a pigeon shoot makes it count as further away (for a team player, company there makes it count as closer, up to three others). A bloom does so for every player over
-five they see in it, and in one that crowded they look every 10 s for something better to do.
+four in it (themselves included), and in one that crowded they look every 10 s for something better to do.
 
 At a pigeon shoot, a bot with only its slingshot (never one with a weapon) picks a pigeon it can see that no other bot aims at, and walks (never sprints, unless it is
 careless) to a spot 8 to 13 m away with no tree trunk in the way. It waits for the pigeons to sit in a tree (only once in ten landings does it try one in flight, with a wild aim), lowers its slingshot if the flock goes up mid-draw, goes to the flock it hears (within 45 m) and waits while it circles in the sky, and holds its shot while someone stands in the line of fire. Team players (teamwork 0.5 or more: pack hunters and socialites) shoot in volleys: the first one ready calls one a second ahead, and all of them let go together. Its aim is a little off on each shot, more so at a

@@ -210,7 +210,8 @@ At 1.6 s a pick, four players already share too few flowers (each earns 67% of w
 
 Bots avoid a bloom with more than four players, themselves included (`BLOOM_COMFORT`; it was five until 2026-12-22). In full games of 40 (6 games of 8 minutes per zone), that took
 the average bloom from 3.6 to 2.5 players at the start, 7.9 to 3.7 in the average zone and 9.7 to 4.6 in the warzone.
-(That was with the slow blooms. With 1.5 m/s and a flower every 0.45 s, 3 games of 7 minutes: 2.3, 3.4 and 3.1 players per bloom.)
+(That was with the slow blooms. With the numbers of now, 3 games of 7 minutes: 1.8, 2.8 and 3.1 players per bloom, and
+17 to 20 flowers in it.)
 
 The test is `blooms.test.ts`.
 
