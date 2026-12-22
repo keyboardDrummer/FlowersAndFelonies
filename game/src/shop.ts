@@ -3,7 +3,7 @@ import { Player, Sim } from './sim/sim';
 import { HumanInput } from './input';
 import { itemThumbnails } from './render/cosmetics';
 import { FREE_TRACK, TRACKS, ownsTrack } from './sim/tracks';
-import { SHACK_SHARE, shackEarned } from './sim/shacks';
+import { shackEarned, shackShare } from './sim/shacks';
 import { escapeHtml } from './render/view';
 import { eBusyHere } from './shack';
 
@@ -98,10 +98,10 @@ export class ShopPanel {
     const builder = !shack
       ? ''
       : shack.owner === me.id
-        ? `You built this market: others spent <b>◉ ${shack.sales}</b> here, which earned you <b>◉ ${shackEarned(shack.sales)}</b> so far. `
+        ? `You built this market: others spent <b>◉ ${shack.sales}</b> here, which earned you <b>◉ ${shackEarned(shack.kind, shack.sales)}</b> so far. `
         : shack.owner < 0
           ? 'Nobody built this market, so nobody earns anything on what you buy. '
-          : `Built by <b>${escapeHtml(shack.ownerName)}</b>, who gets ${Math.round(SHACK_SHARE * 100)}% of every sale. `;
+          : `Built by <b>${escapeHtml(shack.ownerName)}</b>, who gets ${Math.round(shackShare(shack.kind) * 100)}% of every sale. `;
     const html =
       `<div class="head"><h2>Market</h2><div class="coins">◉ <b>${me.coins}</b> coins</div></div>` +
       `<p class="small">${builder}Open to the living and to ghosts.</p>` +

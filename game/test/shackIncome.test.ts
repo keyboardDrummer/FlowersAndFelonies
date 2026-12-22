@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { AIDirector } from '../src/sim/ai';
 import { populate, worldOptionsFor } from '../src/sim/roster';
-import { SHACKS, SHACK_COST, SHACK_SHARE, ShackKind, isShop } from '../src/sim/shacks';
+import { SHACKS, SHACK_COST, ShackKind, isShop, shackShare } from '../src/sim/shacks';
 import { Sim } from '../src/sim/sim';
 import { World } from '../src/sim/world';
 import { zoneOf } from '../src/sim/zones';
@@ -49,7 +49,7 @@ describe.runIf(env.SHACK_ZONE)('what shacks earn', () => {
       if (!o.minutes) continue;
       const spent = o.sales / minutes;
       const life = o.minutes / Math.max(1, o.lost);
-      const pays = (SHACK_SHARE * spent * life) / SHACK_COST;
+      const pays = (shackShare(kind) * spent * life) / SHACK_COST;
       console.log(`${env.SHACK_ZONE} ${kind}: ${spent.toFixed(0)} coins spent a minute, ${(o.minutes / minutes).toFixed(1)} standing, each lasts ${life.toFixed(1)} min: ${pays.toFixed(1)} pay`);
     }
     expect(of.get('boots')!.sales).toBeGreaterThan(0);

@@ -58,6 +58,14 @@ export const STUN_SECONDS = 0.7;
 /** After a stun, a player cannot be stunned again for this long: nobody is kept stunned. */
 export const STUN_IMMUNE = 2.0;
 
+/**
+ * A weapon (or shield) wears out this long after it is bought (seconds), or when its owner dies: strength is never for
+ * keeps, and it is what smithies and bowyers live on (see balanceGuide.md). Never in the middle of a swing or a duel.
+ */
+export const WEAPON_LIFE = 300;
+/** In the last this many seconds, a weapon is shown as nearly worn out. */
+export const WEAPON_WORN_SECONDS = 30;
+
 export const WEAPONS: WeaponSpec[] = [
   { id: 'sword', name: 'Sword', cls: 'blade', price: 10, blurb: 'The quickest strike, in a three-strike combo, up close.' },
   { id: 'bow', name: 'Bow', cls: 'bow', price: 20, blurb: 'Arrows that arc, up to 45 m.', shot: BOW_SHOT },

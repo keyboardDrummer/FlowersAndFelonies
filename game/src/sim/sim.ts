@@ -110,7 +110,7 @@ import { FREE_TRACK, track } from './tracks';
 import {
   DROPPED_SECONDS,
   GRAB_RANGE,
-  WEAPON_SURVIVAL,
+  WEAPON_LIFE, WEAPON_SURVIVAL,
   BASH_RANGE,
   BASH_DELAY,
   BLOCK_ARC,
@@ -156,15 +156,18 @@ import { COINS_PER_GLASS, DRY_GRIP, GLASS_REACH, GLASS_SECONDS, Glass, STORM_LEG
 
 export { PLAYER_RADIUS };
 export const PICK_RANGE = 1.6;
-export const PICK_TIME = 0.8;
+export const PICK_TIME = 2;
 /**
- * Flower hunt: flowers grow in blooms, areas that slowly travel over the map. Nothing marks a bloom but its
+ * Flower hunt: flowers grow in blooms, areas that travel over the map. Nothing marks a bloom but its
  * flowers, so you find one by looking around, with the Sixth sense, or by noticing where others are picking.
  */
 export const BLOOM_COUNT = 6;
 export const BLOOM_RADIUS = 20;
-/** Meters per second: after about 80 s a bloom has left the place where it was. */
-export const BLOOM_SPEED = 0.5;
+/**
+ * Meters per second. Flowers only grow on ground a bloom newly reaches, so it has to move on briskly to have enough of
+ * them, but well below walking speed, so that pickers keep up with it.
+ */
+export const BLOOM_SPEED = 1.5;
 /** Blooms repel each other: one that comes this close to another (between their middles) turns away from it, so they never overlap. */
 export const BLOOM_GAP = 2 * BLOOM_RADIUS + 5;
 /**
@@ -176,21 +179,20 @@ export const BLOOM_GAME_GAP = 5;
 /** A game only turns a bloom that has kept its course this long, so one hemmed in by games does not dither. */
 export const BLOOM_GAME_TURN_SECONDS = 20;
 /**
- * How many flowers a full bloom has, however many players are in it: a bigger crowd calls for a bigger map, not for
- * fuller blooms. A flower it leaves behind as it travels is replaced at once, a picked or trampled one grows back in time.
+ * As a bloom travels, one flower sprouts every this many seconds on the ground its front edge has just reached, and nowhere
+ * else: what is picked or trampled does not grow back. That keeps up with four to five players, however many there are;
+ * more of them share the same flowers, so each earns less (see balanceGuide.md and blooms.test.ts).
  */
-export const BLOOM_FLOWERS = 16;
-/**
- * A bloom grows back one picked or trampled flower every this many seconds, however many are gone. That keeps up with
- * four to five players; more of them share the same flowers, so each earns less (see balanceGuide.md and blooms.test.ts).
- */
-export const FLOWER_REGROW_SECONDS = 0.45;
+export const FLOWER_GROW_SECONDS = 0.9;
+/** How many flowers a bloom nobody picks in has: what sprouts in the time it takes to pass over a place. It starts with as many. */
+export const BLOOM_FLOWERS = Math.round((Math.PI * BLOOM_RADIUS) / 2 / BLOOM_SPEED / FLOWER_GROW_SECONDS);
+/** As the game starts; later every bush the front edge reaches hides a flower. */
 export const HIDDEN_FLOWER_SHARE = 0.4;
 /** How long a flower that is picked or withered, or trampled, is kept (it shrinks, or lies there flat). */
 const FLOWER_GONE_SECONDS = 1;
 const FLOWER_TRAMPLED_SECONDS = 20;
 /** Coins for every flower picked, paid to whoever picks it. */
-export const COINS_PER_FLOWER = 10;
+export const COINS_PER_FLOWER = 20;
 export const ARENA_REST_SECONDS = 3;
 
 // ---- totems, quests and combat ------------------------------------------------
@@ -678,6 +680,8 @@ export interface Player {
    * Null: nothing but the slingshot, which everyone has: they start, and come back to life, with only that.
    */
   carried: Weapon | null;
+  /** When that wears out (0: never). */
+  carriedUntil: number;
   /** The boots worn: plain shoes, or boots bought at a cobbler (worn out at bootsUntil, lost on death). */
   boots: Boot;
   /** When the bought boots wear out (sim time); 0 in plain shoes. */
@@ -770,9 +774,7 @@ export interface Bloom {
   to: Vec2;
   leftAt: number;
   arrivesAt: number;
-  /** How many of its flowers were picked or trampled and have not grown back yet. */
-  spent: number;
-  /** When the next of those grows back. */
+  /** When the next flower sprouts at its front edge. */
   growsAt: number;
 }
 
@@ -872,6 +874,8 @@ export interface DroppedWeapon {
   pos: Vec2;
   /** It is gone at this time. */
   until: number;
+  /** When the weapon wears out, also in new hands (0: never). */
+  wearsOut: number;
 }
 
 export interface Totem {
@@ -983,7 +987,8 @@ export type EventType =
   | 'robbed'
   | 'lightning'
   | 'rodSpent'
-  | 'wornOut';
+  | 'wornOut'
+  | 'weaponWorn';
 export interface SimEvent {
   /** Increases by one per event; never reused, even after old events are dropped. */
   seq: number;
@@ -1194,10 +1199,10 @@ export class Sim {
         this.bloomSite(v(0, 0), 0, world.halfSize * 1.4, (c) => apart(c) && this.gameRoom(c) >= 0) ??
         this.bloomSite(v(0, 0), 0, world.halfSize * 1.4, apart) ??
         world.findLand(this.bloomRng, v(0, 0), 0, world.halfSize);
-      const b: Bloom = { id: i + 1, from, to: from, leftAt: 0, arrivesAt: 0, spent: 0, growsAt: 0 };
+      const b: Bloom = { id: i + 1, from, to: from, leftAt: 0, arrivesAt: 0, growsAt: FLOWER_GROW_SECONDS };
       this.blooms.push(b);
       this.sendBloom(b);
-      for (let k = 0; k < BLOOM_FLOWERS; k++) this.growFlower(b);
+      for (let k = 0; k < BLOOM_FLOWERS; k++) this.growFlower(b, false);
     }
     this.mushroomRng = new Rng(seed * 15485863 + 41);
     this.mushroomCount = opts.mushrooms ?? zone.games.mushrooms ?? MUSHROOM_COUNT;
@@ -1250,6 +1255,7 @@ export class Sim {
       ghost: false,
       revengeOn: null,
       carried: null,
+      carriedUntil: 0,
       boots: 'plain',
       bootsUntil: 0,
       glide: 0,
@@ -1471,7 +1477,7 @@ export class Sim {
   /** Whether the player can buy this weapon right now: at a shack that sells it, with the coins, and not carrying one already. */
   canArm(p: Player, id: Weapon): boolean {
     const w = weaponSpec(id);
-    return !!w && this.shackAt(p)?.kind === shackFor(id) && p.carried !== id && p.coins >= w.price;
+    return !!w && this.shackAt(p)?.kind === shackFor(id) && p.coins >= w.price;
   }
 
   /** Whether the player can buy these boots right now: at a cobbler, with the coins. (The same kind again: a new pair.) */
@@ -1905,6 +1911,7 @@ export class Sim {
       p.pickProgress = 0;
     }
 
+    this.wearWeapon(p, dt);
     if (p.ride) {
       this.stepRide(p, p.ride, input, dt);
       return;
@@ -2186,14 +2193,15 @@ export class Sim {
     if (!this.canArm(p, id)) return;
     const w = weaponSpec(id)!;
     p.coins -= w.price;
-    this.carry(p, id);
+    this.carry(p, id, this.time + WEAPON_LIFE);
     this.sold(p, w.price, weaponWithArticle(id));
   }
 
   /** Gives p a weapon to carry, in hand at once unless something borrowed is. */
-  private carry(p: Player, id: Weapon) {
+  private carry(p: Player, id: Weapon, wearsOut: number) {
     const inHand = p.item === p.carried || p.item === null || p.item === 'slingshot';
     p.carried = id;
+    p.carriedUntil = wearsOut;
     if (!inHand) return;
     p.item = id;
     p.action = null;
@@ -2204,13 +2212,29 @@ export class Sim {
   private grab(p: Player, d: DroppedWeapon) {
     this.grabbing.add(p.id);
     this.dropped.splice(this.dropped.indexOf(d), 1);
-    if (p.carried) this.dropWeapon(p.carried, d.pos);
-    this.carry(p, d.weapon);
+    if (p.carried) this.dropWeapon(p, d.pos);
+    this.carry(p, d.weapon, d.wearsOut);
     this.log('grab', `${p.name} picked up ${weaponWithArticle(d.weapon)}`, 'info', [p.id], p.pos);
   }
 
-  private dropWeapon(weapon: Weapon, pos: Vec2) {
-    this.dropped.push({ id: this.nextDropId++, weapon, pos: { ...pos }, until: this.time + DROPPED_SECONDS });
+  private dropWeapon(p: Player, pos: Vec2) {
+    const until = this.time + DROPPED_SECONDS;
+    this.dropped.push({ id: this.nextDropId++, weapon: p.carried!, pos: { ...pos }, until: p.carriedUntil > 0 ? Math.min(until, p.carriedUntil) : until, wearsOut: p.carriedUntil });
+  }
+
+  /** What p carries wears out: back to the slingshot. Not in the middle of a swing, a shot or a duel. */
+  private wearWeapon(p: Player, dt: number) {
+    if (!p.carried || !(p.carriedUntil > 0)) return;
+    // Bought in a duel fought with a lent sword: it stays new until it is in hand.
+    if (p.duel && p.item !== p.carried) p.carriedUntil += dt;
+    if (this.time < p.carriedUntil || p.action || p.duel) return;
+    this.log('weaponWorn', `${p.name}'s ${weaponSpec(p.carried)!.name.toLowerCase()} wore out`, 'info', [p.id], p.pos);
+    const inHand = p.item === p.carried;
+    p.carried = null;
+    p.carriedUntil = 0;
+    if (!inHand) return;
+    p.item = this.armed(p);
+    p.combo = null;
   }
 
   /** Buys boots at a cobbler: a new pair, with a full stamina bar. They last BOOT_LIFE seconds, or until you die. */
@@ -2240,7 +2264,7 @@ export class Sim {
     const shack = this.shackAt(p);
     const owner = !shack || shack.owner === p.id ? undefined : this.player(shack.owner);
     if (!shack || !owner) return undefined;
-    const share = shackEarned(shack.sales + price) - shackEarned(shack.sales);
+    const share = shackEarned(shack.kind, shack.sales + price) - shackEarned(shack.kind, shack.sales);
     shack.sales += price;
     owner.coins += share;
     return share ? { player: owner, share } : undefined;
@@ -2327,7 +2351,6 @@ export class Sim {
     f.state = 'picked';
     f.endedAt = this.time;
     p.stats.picked++;
-    this.spend(f);
     this.award(p, this.pay.flower);
     this.log('pick', `${p.name} picked a flower (+${this.pay.flower})`, 'good', [p.id], f.pos);
   }
@@ -2342,7 +2365,6 @@ export class Sim {
         f.by = p.id;
         f.endedAt = this.time;
         p.stats.trampled++;
-        this.spend(f);
         this.log('trample', `${p.name} trampled a flower`, 'bad', [p.id], f.pos);
       }
     }
@@ -2438,6 +2460,7 @@ export class Sim {
     if (p.carried !== null) return '';
     const id: Weapon = this.rng.pick(WEAPONS.filter((w) => w.id !== 'shield')).id;
     p.carried = id;
+    p.carriedUntil = this.time + WEAPON_LIFE;
     p.item = id;
     p.action = null;
     p.combo = null;
@@ -2974,7 +2997,7 @@ export class Sim {
     q.item = null;
     q.stunnedUntil = 0;
     // The weapon is lost to them: it drops to the ground, or breaks. (Only what they carry: a lent sword goes back.)
-    if (q.carried && this.rng.next() < this.weaponSurvival) this.dropWeapon(q.carried, q.pos);
+    if (q.carried && this.rng.next() < this.weaponSurvival) this.dropWeapon(q, q.pos);
     q.carried = null;
     q.boots = 'plain';
     q.bootsUntil = 0;
@@ -3779,18 +3802,14 @@ export class Sim {
 
   // ---- the blooms ------------------------------------------------------------
 
-  /** Moves the blooms on, withers the flowers they leave behind, and grows new ones inside. */
+  /** Moves the blooms on, withers the flowers they leave behind, and grows new ones on the ground they reach. */
   private stepBlooms() {
     const { time, flowers } = this;
-    const growing = new Map<number, number>();
     for (let i = flowers.length - 1; i >= 0; i--) {
       const f = flowers[i];
       if (f.state === 'growing') {
         const b = this.blooms.find((x) => x.id === f.bloomId);
-        if (b && within(f.pos, bloomPos(b, time), BLOOM_RADIUS)) {
-          growing.set(b.id, (growing.get(b.id) ?? 0) + 1);
-          continue;
-        }
+        if (b && within(f.pos, bloomPos(b, time), BLOOM_RADIUS)) continue;
         f.state = 'withered';
         f.endedAt = time;
       } else if (time - (f.endedAt ?? 0) > (f.state === 'trampled' ? FLOWER_TRAMPLED_SECONDS : FLOWER_GONE_SECONDS)) flowers.splice(i, 1);
@@ -3804,21 +3823,9 @@ export class Sim {
       )
         this.sendBloom(b);
       // (Counting on from growsAt, not from now, keeps the pace the same at any step length.)
-      while (b.spent > 0 && time >= b.growsAt) {
-        b.spent--;
-        b.growsAt += FLOWER_REGROW_SECONDS;
-      }
-      // (Over water there may be no room for all of them: a few tries a step.)
-      for (let n = growing.get(b.id) ?? 0, tries = 0; n < BLOOM_FLOWERS - b.spent && tries < 4; tries++) if (this.growFlower(b)) n++;
+      // Where the front edge has no room (water, a boulder), nothing grows.
+      for (; time >= b.growsAt; b.growsAt += FLOWER_GROW_SECONDS) this.growFlower(b, true);
     }
-  }
-
-  /** A flower was picked or trampled: its place in the bloom stays empty until one grows back. */
-  private spend(f: Flower) {
-    const b = this.blooms.find((x) => x.id === f.bloomId);
-    if (!b) return;
-    if (b.spent === 0) b.growsAt = this.time + FLOWER_REGROW_SECONDS;
-    b.spent++;
   }
 
   // ---- storms ----------------------------------------------------------------------
@@ -4015,36 +4022,48 @@ export class Sim {
     return undefined;
   }
 
-  /** Grows one flower somewhere in a bloom, hidden in a bush or in the open, if there is room. */
-  private growFlower(b: Bloom): boolean {
+  /**
+   * Grows one flower, hidden in a bush or in the open, if there is room: on the ground the front edge of the bloom reached
+   * since the last one sprouted, or (as the game starts) anywhere in the bloom.
+   */
+  private growFlower(b: Bloom, atFront: boolean) {
     const rng = this.bloomRng;
     const c = bloomPos(b, this.time);
+    const ahead = norm(sub(b.to, b.from));
+    const step = BLOOM_SPEED * FLOWER_GROW_SECONDS;
     const others = this.growingFlowers();
     let pos: Vec2 | undefined;
     let hidden = false;
-    if (rng.next() < HIDDEN_FLOWER_SHARE) {
-      const bushes = this.world.bushesNear(c, BLOOM_RADIUS - 1).filter((x) => !others.some((f) => dist(f.pos, x.pos) < x.radius));
-      if (bushes.length) {
-        const bush = rng.pick(bushes);
-        const at = wrap(add(bush.pos, scale(fromHeading(rng.range(0, Math.PI * 2)), rng.range(0, bush.radius * 0.4))));
-        if (!this.world.blocked(at) && !this.nearInteraction(at)) {
-          pos = at;
-          hidden = true;
-        }
+    // A bush counts as reached once its middle is a meter inside.
+    const before = sub(c, scale(ahead, step));
+    const bushes = this.world
+      .bushesNear(c, BLOOM_RADIUS - 1)
+      .filter((x) => !(atFront && within(x.pos, before, BLOOM_RADIUS - 1)) && !others.some((f) => dist(f.pos, x.pos) < x.radius));
+    // (The front reaches a bush only now and then, so it hides a flower in each one it can.)
+    if (bushes.length && (atFront || rng.next() < HIDDEN_FLOWER_SHARE)) {
+      const bush = rng.pick(bushes);
+      const at = wrap(add(bush.pos, scale(fromHeading(rng.range(0, Math.PI * 2)), rng.range(0, bush.radius * 0.4))));
+      if (!this.world.blocked(at) && !this.nearInteraction(at)) {
+        pos = at;
+        hidden = true;
       }
     }
-    pos ??= this.openSpot(c, others);
-    if (!pos) return false;
+    const spot = () => {
+      if (!atFront) return add(c, scale(fromHeading(rng.range(0, Math.PI * 2)), Math.sqrt(rng.next()) * (BLOOM_RADIUS - 1)));
+      const side = rng.range(-1, 1) * (BLOOM_RADIUS - 1);
+      const front = Math.sqrt(BLOOM_RADIUS ** 2 - side ** 2) - rng.next() * step;
+      return add(c, add(scale(ahead, front), scale(v(-ahead.z, ahead.x), side)));
+    };
+    pos ??= this.openSpot(spot, others);
+    if (!pos) return;
     this.flowers.push({ id: this.nextFlowerId++, bloomId: b.id, pos, hidden, color: rng.pick(FLOWER_COLORS), state: 'growing', by: null, endedAt: null });
-    return true;
   }
 
-  /** Open ground in a bloom, if it has any (it may be crossing a stream). */
-  private openSpot(center: Vec2, flowers: Flower[]): Vec2 | undefined {
+  /** Open ground among the spots it is given, if there is any (a bloom may be crossing a stream). */
+  private openSpot(spot: () => Vec2, flowers: Flower[]): Vec2 | undefined {
     const w = this.world;
     for (let attempt = 0; attempt < 40; attempt++) {
-      const a = this.bloomRng.range(0, Math.PI * 2);
-      const p = wrap(add(center, scale(fromHeading(a), Math.sqrt(this.bloomRng.next()) * (BLOOM_RADIUS - 1))));
+      const p = wrap(spot());
       if (w.blocked(p) || w.obstaclesNear(p, 0.8).length > 0) continue;
       if (w.bushesNear(p, 2).some((b) => dist(b.pos, p) < b.radius + 0.6)) continue;
       if (flowers.some((f) => dist(f.pos, p) < 2.5) || this.nearInteraction(p)) continue;

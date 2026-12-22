@@ -2,7 +2,7 @@
 
 A playable 3D prototype of the first two sport games in the [design doc](../docs/game-design.md#sport-games):
 
-- **Flower hunt**. Flowers grow in blooms that slowly travel over the map. Nothing marks a bloom but its flowers:
+- **Flower hunt**. Flowers grow in blooms that travel over the map. Nothing marks a bloom but its flowers:
   find one, for instance by watching where others pick, and stay with it.
 - **Pigeon shoot**. A flock of pigeons sits in the trees of a large wooded area; a hit or a near miss scatters it, so hunt together and let go at the same moment
   before the timer runs out, without scaring them all off. With a melee weapon (a blade or the shield) you cannot play.
@@ -134,15 +134,15 @@ The start zone is a smaller map, 260 × 260 m instead of 320 × 320 m, with thre
 
 | Rule | In the prototype |
 | --- | --- |
-| Blooms | Flower hunt has no arena, totem or timer. Flowers grow in blooms (six on the usual map): circles of 38 m radius (as wide as a pigeon shoot) that travel at 0.5 m/s from one dry place with bushes to the next, 60 to 140 m away. They repel each other: one that comes within 81 m of another (between their middles) turns away, so they never overlap. They are not on the map and have no ring: only their flowers show where they are |
-| Flowers | A full bloom has 16 flowers, 40% of them hidden in bushes where there are any, however many players are in it. Picked and trampled flowers grow back somewhere else in the bloom, one every 0.45 s; flowers the bloom leaves behind wither and are replaced at once |
+| Blooms | Flower hunt has no arena, totem or timer. Flowers grow in blooms (six on the usual map): circles of 20 m radius that travel at 1.5 m/s from one dry place with bushes to the next, 60 to 140 m away. They repel each other: one that comes within 45 m of another (between their middles) turns away, so they never overlap. They are not on the map and have no ring: only their flowers show where they are |
+| Flowers | Flowers only grow on the ground the front edge of a bloom has just reached: one every 0.9 s, in a bush whenever the edge reaches one (about a third of them), however many players are in it. Picked and trampled flowers do not grow back, and flowers the bloom leaves behind wither. A bloom nobody picks in has about 23 flowers |
 | Watching others pays | Whoever is picking shows where a bloom is. Following them earns you flowers, and costs them little while there are at most four or five of you |
-| Crowded blooms | A bloom grows enough for four to five players. More of them share the same flowers: with bots, each earns about 230 coins a minute with 5 players, 150 with 8 and 130 with 10 (×1) |
+| Crowded blooms | A bloom grows enough for four to five players. More of them share the same flowers: with bots, each earns about 220 coins a minute with 5 players, 140 with 8 and 110 with 10 (×1) |
 | No edge of the world | The map wraps around: walk off the east edge and you come back in from the west, and the same for north and south. Hills, streams and groves continue seamlessly across, and distances, fights, arrows, bot paths and both maps all take the short way around |
 | Bloom finding ritual | B, then the last number: keep still for 3 s (6 Sixth sense), and a compass points to the middle of the nearest bloom for 10 s, following it as it moves. Anyone can do it, any time. Bots do not use it |
 | Flower finding ritual | B, then the number after Find a bloom: keep still for 3 s (5 Sixth sense); for 15 s a compass and a beam lead to the nearest flower, however far, and on to the next when it is gone. Bots do not use it |
 | Open to all | Anyone can pick, with nothing to start. Sprinting over a flower in the open tramples it |
-| Rewards | 10 coins per flower you pick |
+| Rewards | 20 coins per flower you pick, which takes 2 s |
 | No killing in sports | Picking flowers has no contact between players. Fighting happens through the quest totems instead |
 | Main skills: Sight, Sixth sense: quests, Running | 12 skill points to spend before playing. Sight sets how far you see flowers (and bush-hidden ones) and notice totems, Sixth sense the size and refill speed of the Sixth sense bar and the reach of its spells, Running sprint speed and stamina |
 | Coins visible on every player | Shown on name tags and the leaderboard |
@@ -317,15 +317,16 @@ The orbs circling a revival totem show its charges.
 | --- | --- |
 | Players build the shacks (`src/sim/shacks.ts`) | None stand on the map at the start. Z opens the building menu; a see-through shack then shows where it will stand (2.8 m in front of you), the wheel or Z turns it, F or a click builds it. It costs 400 coins, and needs fairly level, clear, dry ground, 8 m from other shacks and 4 m from totems and posts |
 | Three buildings | Smithy (orange gable roof, chimney): sword, spear, great axe, shield. Bowyer (open stand, pointed green roof): bow, longbow, crossbow. Cobbler (round hut, teal roof): boots and bikes |
-| The builder's share | 17% (`SHACK_SHARE`) of what others spend there, in coins; it adds up over sales and is paid in whole coins. Nothing for what you buy at your own |
+| The builder's share | 17% (`SHACK_SHARE`) of what others spend there, at a smithy or bowyer 75% (`WEAPON_SHARE`), in coins; it adds up over sales and is paid in whole coins. Nothing for what you buy at your own |
 | Three hits | Any blade or arrow from anyone but the builder takes one of its 3 hits; it looks worse after each (`src/render/shacks.ts`) and does not mend. A devil who brings one down gets +200: less than it costs, so building one for a friend to wreck never pays |
 | Only for the living | Ghosts do not see shacks and float through them. They are on the minimap and the Tab map as little houses (a white rim: yours) |
-| One thing at a time | What you buy takes the place of what you carry, and is yours until you die: coming back to life, you have only the slingshot. A duel's lent sword stays in hand until the duel ends, then you hold what you bought |
+| One thing at a time | What you buy takes the place of what you carry, and is yours until it wears out or you die: coming back to life, you have only the slingshot. A duel's lent sword stays in hand until the duel ends, then you hold what you bought |
 | Dropped weapons | When someone dies, the weapon they carry has a 50% chance (`WEAPON_SURVIVAL`) to drop where they fell; otherwise it breaks. Anyone alive picks it up with E, and what they carried is left in its place. It is gone after 60 s. Something lent (a duel's sword) and the slingshot never drop. Bots with only the slingshot pick up a usable weapon within 30 m, unless they are off to a pigeon shoot |
 | Prices (`src/sim/weapons.ts`) | Sword 10, bow 20, spear 50, great axe 70, longbow 45, crossbow 60, shield 50 coins |
+| Weapons wear out | 5 minutes after you buy one (`WEAPON_LIFE`) it breaks and you are back to the slingshot; not during a swing or a duel, and one bought in a duel fought with a lent sword stays new until the duel is over. The status line shows the time left. Buying the same one again gives a fresh one. A dropped weapon stays as worn as it was |
 | The shield | F raises it, holding F keeps it up. While it is up it stops blades and arrows from the front (half-angle 1.3 rad), and you move at 45% speed. Raising it into someone, or walking into them with it up (0.6 m edge to edge), knocks their weapon away: they have only the slingshot until they buy one, pick one up or die. A shield cannot take a slingshot. A shield cannot kill. Disarming a duelist ends the duel with no winner. An angel who disarms a devil is paid as for a kill (+60). A disarmed devil stops being a devil: their quest ends at once (other quests go on) |
-| Bots arm too | Once per life a bot with no quest, three times the price in coins and a shack that sells it within 60 m may buy a weapon its personality likes (lone wolves: spear, axe, crossbow; the others: longbow or shield). A disarmed bot walks to the nearest shack and buys what it can pay for. Shield bots raise it within 4 m of their target and walk into them |
-| Bots build | Until there are enough for the crowd (`PLAYERS_PER_SHACK`: a market per 40 players, a smithy and a bowyer per 14, a cobbler per 13), and not within 60 m of one of that kind. They leave the place of a lost one open for 3 minutes (`REBUILD_WAIT`), so humans slowly take over by filling the gap first. Shacks of humans count too. Where they would build within 40 m of an unused lightning rod (`ROD_CLOSE`), they build within its reach instead, or not there at all; the 60 m between shacks of a kind holds there too; they build no rods |
+| Bots arm too | Once per life a bot with no quest, three times the price in coins and a shack that sells it within 60 m may buy a weapon its personality likes (lone wolves: spear, axe, crossbow; the others: longbow or shield). A bot that was disarmed, or whose weapon wore out, walks to the nearest shack and buys what it can pay for. Shield bots raise it within 4 m of their target and walk into them |
+| Bots build | Until there are enough for the crowd (`PLAYERS_PER_SHACK`: a market per 40 players, a smithy and a bowyer per 20, a cobbler per 13), and not within 60 m of one of that kind. They leave the place of a lost one open for 3 minutes (`REBUILD_WAIT`), so humans slowly take over by filling the gap first. Shacks of humans count too. Where they would build within 40 m of an unused lightning rod (`ROD_CLOSE`), they build within its reach instead, or not there at all; the 60 m between shacks of a kind holds there too; they build no rods |
 | Bots shop | A living bot between two games, or looking for flowers without a clue, visits a market within 80 m at most every 2 minutes, and buys clothes or a song for at most a third of its coins. Ghost bots shop on the way to a revival totem |
 | Bots wreck | A devil bot goes for a shack within 60 m unless a victim is within 10 m |
 
@@ -425,7 +426,7 @@ The *Crowded bloom* and *Herding deer* playtests show both.
 
 The number of AI players is chosen on the start screen, up to 100. Bots prefer quiet
 places: every other player at or headed for a pigeon shoot makes it count as further away (for a team player, company there makes it count as closer, up to three others). A bloom does so for every player over
-five they see in it, and in one that crowded they look every 10 s for something better to do.
+four in it (themselves included), and in one that crowded they look every 10 s for something better to do.
 
 At a pigeon shoot, a bot with only its slingshot (never one with a weapon) picks a pigeon it can see that no other bot aims at, and walks (never sprints, unless it is
 careless) to a spot 8 to 13 m away with no tree trunk in the way. It waits for the pigeons to sit in a tree (only once in ten landings does it try one in flight, with a wild aim), lowers its slingshot if the flock goes up mid-draw, goes to the flock it hears (within 45 m) and waits while it circles in the sky, and holds its shot while someone stands in the line of fire. Team players (teamwork 0.5 or more: pack hunters and socialites) shoot in volleys: the first one ready calls one a second ahead, and all of them let go together. Its aim is a little off on each shot, more so at a

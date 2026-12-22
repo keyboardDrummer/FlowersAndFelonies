@@ -31,8 +31,8 @@ still to be confirmed or scrapped. Commands run in `game/`; `x.test.ts` means `n
 
 | # | Truth | From | Check | Last result |
 | --- | --- | --- | --- | --- |
-| S1 | In the start zone with 40 players, three cobblers pay their builders back and a fourth does not | decided | `npm run tune:cobblers` | Holds (2026-12-22, 16 games, without the heist game): a third gains 38 coins, a fourth loses 62. It was broken by the second storm, until the builder's share went from 10% to 17% |
-| S2 | The same goes for one market, three smithies and three bowyers: that many pay, one more does not (`PLAYERS_PER_SHACK`) | proposed | `SHACK_ZONE=start npx vitest run test/shackIncome.test.ts --reporter verbose` (or `average`, `warzone`) | **Broken** (2026-12-22, 3 games a zone): smithies and bowyers never pay (0.1 to 0.2 would). About two markets pay in the start and average zones. In the warzone nothing pays: a shack lasts 3 min there |
+| S1 | In the start zone with 40 players, three cobblers pay their builders back and a fourth does not | decided | `npm run tune:cobblers` | Holds (2026-12-22, 16 games): a third gains 65 coins, a fourth loses 40. It was broken by the second storm, until the builder's share went from 10% to 17% |
+| S2 | With 40 players in the start or average zone, one market, two smithies and two bowyers pay their builders back, and a third smithy or bowyer does not (`PLAYERS_PER_SHACK`) | decided (market: proposed) | `SHACK_ZONE=average npx vitest run test/shackIncome.test.ts --reporter verbose` (or `start`; `SEEDS=3,5,7` picks the games) | Holds at the start (2026-12-22, 16 games): 2.6 smithies and 2.7 bowyers would pay. **Borderline in the average zone**: two runs of 16 games gave 2.1 and 1.7 smithies, and 2.3 and 2.4 bowyers. **Not in the warzone**: a shack lasts under 3 min there, so none of them pays |
 | S3 | When a shack is lost, players get the chance to replace it before a bot does | decided | `shacks.test.ts` | Holds (2026-12-22): bots leave its place open for 3 min |
 | S4 | Wrecking a shack pays less than building one costs | proposed | `zones.test.ts` | Holds (2026-12-22): 200 against 400 |
 | S5 | A lightning rod is worth its price for three shacks close together, not for fewer | proposed | `TUNE=1 npx vitest run test/storm.test.ts --reporter verbose` | **Unclear**, about break-even (2026-12-22): a passing storm burns 563 to 622 coins of shacks (two measurements), a rod costs 600. Fewer than three: not measured |
@@ -44,7 +44,7 @@ still to be confirmed or scrapped. Commands run in `game/`; `x.test.ts` means `n
 | --- | --- | --- | --- | --- |
 | G1 | More risk, more reward: in the same zone, a more dangerous type of game earns more a minute | decided | none yet | Not measured |
 | G2 | The same game earns more in a more dangerous zone, also after what dying costs there | proposed | none yet | Not measured. (`zones.test.ts` checks only that the multipliers go up) |
-| G3 | A bloom supports 4 to 5 players; with more, each earns clearly less | decided | `blooms.test.ts` | Holds (2026-12-22). Earlier measurement: 228 coins a minute each with 5 players, 154 with 8. But since the heist game was removed, the average zone has too few places for 40 players: its one bloom holds 7.3 of them on average (6 games), against 2.6 before |
+| G3 | A bloom supports 4 to 5 players; with more, each earns clearly less | decided | `blooms.test.ts` | Holds (2026-12-22). Measured: 221 coins a minute each with 5 players, 140 with 8. But since the heist game was removed, the average zone has too few places for 40 players: its one bloom holds 7.0 of them on average (6 games), against 1.9 before |
 | G4 | Deer take three players to surround (alone it takes sneaking up from right behind, with a bow or a spear) | decided | `herding.test.ts` | Holds (2026-12-22) |
 | G5 | Several players have a chance to win a game: its outcome is not clear from the start | decided | none yet | Not measured |
 | G6 | Each game is what its type says: solo, cooperative or competitive (see Measuring the type of a game in `designerGuide.md`) | decided | none yet | Broken for keep-up when last measured: cooperative only for the second player |
@@ -53,7 +53,7 @@ still to be confirmed or scrapped. Commands run in `game/`; `x.test.ts` means `n
 
 | # | Truth | From | Check | Last result |
 | --- | --- | --- | --- | --- |
-| D1 | Players do not kill each other in the start zone, and often do in the warzone | decided | `zones.test.ts` | **Nearly** (2026-12-22, bots, 12 games of 3 min at the start): nobody kills on purpose, but without the heist game bots hunt deer more, and stray arrows killed 3 players (and one more in revenge). `zones.test.ts` leaves the deer out |
+| D1 | Players do not kill each other in the start zone, and often do in the warzone | decided | `zones.test.ts` | **Nearly** (2026-12-22, bots, 12 games of 3 min at the start): nobody kills on purpose, but without the heist game bots hunt deer more, and shot 4 players by accident, all in one game (none without deer). `zones.test.ts` leaves the deer out |
 | D2 | Bots attack only when the kill pays | decided | `payingKills.test.ts` | Holds (2026-12-22) |
 | D3 | A ghost walks to one or two revival totems before it is back | proposed | `revive.test.ts` | Holds (2026-12-22) with 40 bots |
 | D4 | Death costs more time the more dangerous the zone | decided | none yet | Not measured. The distance to a totem does go up: 28, 40 and 58 m |
@@ -127,7 +127,7 @@ minute.
 ## Weapons
 
 Every hit kills, unless a raised shield faces it. Prices: sword 10, bow 20, longbow 45, spear 50, shield 50,
-crossbow 60, axe 70. On death a weapon drops with chance `WEAPON_SURVIVAL` = 0.5 (it lies there for 60 s);
+crossbow 60, axe 70. A weapon wears out after `WEAPON_LIFE` = 300 s, but not during a swing or a duel. On death a weapon drops with chance `WEAPON_SURVIVAL` = 0.5 (it lies there for 60 s, and stays as worn as it was);
 otherwise it breaks.
 
 Arrows fly in a curve to the aimed distance d, clamped between 6 m and the bow's reach:
@@ -172,21 +172,45 @@ That is about 130 a minute; it has not been measured.
 
 ## Flower blooms and crowds
 
-A bloom has 16 flowers and grows back one every `FLOWER_REGROW_SECONDS` = 0.45 s, so 1 / 0.45 ≈ 2.2 a second. One
-player in a full bloom picks about 0.5 a second, so a bloom supports 2.2 / 0.5 ≈ **4.4 players**. With k players, each
-earns about 10 · 60 · min(0.5, 2.2 / k) coins a minute at ×1.
+Flowers only grow on the ground a bloom newly reaches, at its front edge. A bloom with radius R = 20 m that travels at
+v = `BLOOM_SPEED` = 1.5 m/s reaches 2 · R · v = 60 m² a second. One flower sprouts there every `FLOWER_GROW_SECONDS` =
+0.9 s, so 1 / 0.9 ≈ 1.1 a second, or one per 54 m². One player picks about 0.24 a second (`PICK_TIME` = 2 s, and the
+walk to the next), so a bloom supports 1.1 / 0.24 ≈ **4.6 players**. With k players, each earns about
+20 · 60 · min(0.24, 1.1 / k) coins a minute at ×1.
 
-Measured with bots (one bloom, 6 games of 4 minutes, the last 3 counted), coins a minute for each player at ×1:
+The speed does not change how many players a bloom supports, but how dense its flowers are. Nobody picking, a bloom
+has π · R / (2 · v · 0.9) of them: 23 at 1.5 m/s, 35 at 1 m/s, 17 at 2 m/s. Too slow, and a quiet bloom is
+a carpet of flowers; too fast, and pickers (who walk 4.2 m/s, and stand still 2 s for each flower) fall behind.
 
-| Players | 1 | 3 | 5 | 6 | 8 | 10 | 15 |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| Before (replaced at once) | 303 | 279 | 261 | 251 | 247 | 236 | 196 |
-| One every 0.4 s | 304 | 271 | 247 | 206 | 167 | 135 | 91 |
-| **One every 0.45 s** | 307 | 276 | 228 | 198 | 154 | 127 | 83 |
-| One every 0.6 s | 304 | 273 | 183 | 156 | 116 | 94 | 62 |
+Measured with bots (one bloom, 6 games of 4 minutes, the last 3 counted; 2026-12-22), coins a minute for each player at ×1:
 
-Bots avoid a bloom where they see more than five players. In full games of 40 (6 games of 8 minutes per zone), that took
+| Players | 1 | 3 | 5 | 8 | 10 | Flowers, nobody picking |
+| --- | --- | --- | --- | --- | --- | --- |
+| Before (0.5 m/s, grew back anywhere inside) | 307 | 273 | 237 | 160 | 131 | 16 |
+| 1 m/s | 346 | 331 | 256 | 158 | 129 | 71 |
+| 1.5 m/s | 309 | 297 | 241 | 154 | 127 | 48 |
+| 2 m/s | 221 | 225 | 204 | 145 | 118 | 35 |
+| 3 m/s | 95 | 74 | 79 | 66 | 61 | 24 |
+
+These speeds were measured with a flower every 0.45 s, 0.8 s to pick and 10 coins each. That gave too many flowers
+(the designer, 2026-12-22), so there are half as many now, each worth twice as much and taking longer to pick. A smaller
+bloom would not help: the same flowers on less ground stand closer together. Measured the same way, at 1.5 m/s and 20 coins:
+
+| Players | 1 | 3 | 5 | 8 | 10 | Flowers, nobody picking |
+| --- | --- | --- | --- | --- | --- | --- |
+| Every 0.9 s, 1.6 s to pick | 349 | 319 | 226 | 138 | 115 | 23 |
+| **Every 0.9 s, 2 s to pick** | 274 | 294 | 221 | 140 | 112 | 23 |
+| Every 0.9 s, 2.4 s to pick | 218 | 254 | 213 | 140 | 113 | 23 |
+| Every 1.2 s, 2.4 s to pick | 266 | 229 | 161 | 100 | 81 | 17 |
+
+At 1.6 s a pick, four players already share too few flowers (each earns 67% of what each of two does).
+
+(Still earlier, flowers that grew back at once gave 236 with 10 players: crowding cost almost nothing.)
+
+Bots avoid a bloom with more than four players, themselves included (`BLOOM_COMFORT`; it was five until 2026-12-22). In full games of 40 (6 games of 8 minutes per zone), that took
 the average bloom from 3.6 to 2.5 players at the start, 7.9 to 3.7 in the average zone and 9.7 to 4.6 in the warzone.
+(That was with the slow blooms. With the numbers of now, 3 games of 7 minutes: 1.8, 2.8 and 3.1 players per bloom, and
+17 to 20 flowers in it.)
 
 The test is `blooms.test.ts`.
 
@@ -204,8 +228,8 @@ together.
 ## Shacks and the cobbler economy
 
 - A shack costs C = `SHACK_COST` = 400.
-- Its builder gets f = `SHACK_SHARE` = 17% of what others spend there. Breaking even takes C / f ≈ 2350 coins
-  of sales.
+- Its builder gets f = `SHACK_SHARE` = 17% of what others spend there: breaking even takes C / f ≈ 2350 coins
+  of sales. At a smithy or bowyer it is `WEAPON_SHARE` = 75%, so ≈ 530 coins.
 - It takes 3 blows or arrows to bring one down. In the start zone, one lightning bolt burns it down.
 
 **How long a shack lasts in the start zone (L).** A storm has radius r = 20 m and sweeps at v = 1.6 m/s. A
@@ -244,18 +268,32 @@ Estimate, with b = 0.8 (measured), N = 40, price = 105 and `BOOT_LIFE` = 5 min: 
 Why the share, and not the storms: milder storms would burn fewer shacks, and then a lightning rod, now about
 break-even, would not be worth its price (truth S5). Dearer boots would be felt by everyone who plays. The share only changes what building pays.
 
-**The other shacks.** Coins spent a minute at all of a kind together, how long each lasts, and how many would pay
-(n* = f · R · L / C). Measured 2026-12-22, `shackIncome.test.ts`, 3 games of 30 minutes a zone, so these are rough:
+**The other shacks.** R is the coins spent a minute at all of a kind that players built, L how long one lasts, and
+n* = f · R · L / C how many would pay. Measured 2026-12-22 with `shackIncome.test.ts` (games of 30 minutes; single games
+differ a lot, so use at least 8):
 
-| | Start | Average | Warzone |
-| --- | --- | --- | --- |
-| Cobbler | 691, 15 min: 4.5 | 610, 9 min: 2.3 | 579, 3 min: 0.8 |
-| Market | 547, 7 min: 1.7 | 583, 10 min: 2.4 | 548, 3 min: 0.6 |
-| Smithy | none built by bots | 52, 8 min: 0.2 | 106, 3 min: 0.1 |
-| Bowyer | none built by bots | 36, 11 min: 0.2 | 64, 3 min: 0.1 |
+| 16 games a zone | Start: R, L | n* | Average: R, L | n* | Bots build |
+| --- | --- | --- | --- | --- | --- |
+| Cobbler | 690, 10 min | 3.0 | 611, 11 min | 2.9 | 3 |
+| Market | 504, 12 min | 2.7 | 442, 9 min | 1.6 | 1 |
+| Smithy | 130, 11 min | 2.6 | 127, 9 min | 2.1 | 2 |
+| Bowyer | 115, 12 min | 2.7 | 119, 10 min | 2.3 | 2 |
 
-Weapons are bought once a life and are cheap (10 to 70), while boots wear out every 5 minutes. (For the cobbler at the start, the
-longer S1 check is the better measurement.)
+(For the cobbler at the start, the longer S1 check is the better measurement.) A second run of 16 games in the average zone, after bots
+changed how they use lightning rods, gave: cobbler 2.9, market 2.1, smithy 1.7, bowyer 2.4. So a second smithy there about breaks even;
+if it should clearly pay, make blades slightly dearer.
+
+**How smithies and bowyers came to pay.** With a share of 17% and weapons that did not wear out, n* was 0.2 in the average zone.
+About three quarters of the players there carry a weapon, but one lasted until its owner died: about 7 minutes. Two changes did it:
+
+- Weapons wear out after 5 minutes, which more than doubled what is spent on them.
+- Their builder's share is 75%: the smith keeps most of what their weapons sell for.
+
+Prices did not change. Dearer weapons alone would have to cost some three times more, about 30% of an armed player's income,
+which would take the profit out of the dangerous games. With prices up 30% on top of the two changes, a third smithy paid too (n* 3.0 to 3.2).
+
+In the warzone L is 2 to 3 minutes, since devils are paid to bring shacks down: n* is 0.3 to 0.8 there for every kind (8 games).
+Levers for that: what a devil gets for a shack (200), and the hits it takes (3).
 
 The measurements with one storm and a share of 10%, which set the boot prices: at runner boots for 125 (10 games of 45 minutes each, 134 cobblers burned), each builder earned 26.4
 coins a minute with 3 cobblers and 21.2 with 4, with L = 20.9 min. So profit(3) ≈ +151 and profit(4) ≈ +42:
@@ -269,7 +307,7 @@ lightning burns one. It measures each builder's coins a minute and the shacks' l
 4 do not.
 
 Levers: the boot prices and `BOOT_LIFE` (R), the storm's speed, size and bolt rate (L), and
-`SHACK_SHARE` and `SHACK_COST` (but those two hold for every kind of shack).
+`SHACK_SHARE` (also for markets) and `SHACK_COST` (for every kind of shack).
 
 ## Revival totems and ghosts
 

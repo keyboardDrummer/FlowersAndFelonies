@@ -41,7 +41,7 @@ const OPEN = (() => {
 
 /** A victim facing +z, and a thief sneaking right behind them, long enough to be out of mind. */
 function setup() {
-  const sim = new Sim(world, 5, { blooms: 1, shootSpots: 0, ballFields: 0, totems: { devil: 0, angel: 0, revive: 1, survival: 0, judge: 0 } });
+  const sim = new Sim(world, 5, { blooms: 0, shootSpots: 0, ballFields: 0, totems: { devil: 0, angel: 0, revive: 1, survival: 0, judge: 0 } });
   const victim = sim.addPlayer({ name: 'Vic', color: 0, skills: build, pos: OPEN });
   const thief = sim.addPlayer({ name: 'Tess', color: 0, skills: build, isHuman: true, pos: add(OPEN, v(0, -1.2)) });
   victim.facing = thief.facing = 0;
@@ -113,7 +113,7 @@ describe('pickpocketing', () => {
   it('is not broken off by walking over a dropped weapon', () => {
     const { sim, thief } = setup();
     hold(sim, STEAL_SECONDS / 2, { [thief.id]: grab });
-    sim.dropped.push({ id: 1, weapon: 'sword', pos: { ...thief.pos }, until: sim.time + 60 });
+    sim.dropped.push({ id: 1, weapon: 'sword', pos: { ...thief.pos }, until: sim.time + 60, wearsOut: 0 });
     hold(sim, STEAL_SECONDS / 2 + 0.2, { [thief.id]: grab });
     expect(thief.coins).toBe(loot(300));
     expect(thief.carried).toBeNull();

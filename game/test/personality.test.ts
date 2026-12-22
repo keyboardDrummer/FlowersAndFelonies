@@ -158,7 +158,7 @@ describe('picking up weapons', () => {
     // E is still down from picking up the shield.
     p.input = { ...emptyInput(), interact: true };
     (sim as unknown as { grabbing: Set<number> }).grabbing.add(p.id);
-    sim.dropped.push({ id: 99, weapon: 'axe', pos: { ...p.pos }, until: 60 });
+    sim.dropped.push({ id: 99, weapon: 'axe', pos: { ...p.pos }, until: 60, wearsOut: 0 });
     for (let t = 0; t < 1 && p.carried === 'shield'; t += 1 / 30) {
       ai.update(1 / 30);
       sim.step(1 / 30);

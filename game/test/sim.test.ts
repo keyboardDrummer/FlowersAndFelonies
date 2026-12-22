@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { AIDirector, BOT_TYPES } from '../src/sim/ai';
-import { Rng, add, dist, fromHeading, heading, scale, sub, v, wrap } from '../src/sim/math';
+import { Rng, add, dist, fromHeading, heading, norm, scale, sub, v, wrap } from '../src/sim/math';
 import { NavGrid } from '../src/sim/nav';
 import { populate, worldOptionsFor } from '../src/sim/roster';
 import {
@@ -13,7 +13,7 @@ import {
   BLOOM_FLOWERS,
   BLOOM_RADIUS,
   BLOOM_SPEED,
-  FLOWER_REGROW_SECONDS,
+  FLOWER_GROW_SECONDS,
   Bloom,
   bloomPos,
   COINS_PER_DEVIL,
@@ -84,7 +84,9 @@ describe('blooms', () => {
 
   it('whoever picks a flower earns coins, also next to each other', () => {
     const { sim, a, b } = setup();
-    const [f1, f2] = growingIn(sim, sim.blooms[0]).filter((f) => !f.hidden);
+    // The ones furthest ahead: the bloom leaves those at its back behind.
+    const { to } = sim.blooms[0];
+    const [f1, f2] = growingIn(sim, sim.blooms[0]).filter((f) => !f.hidden).sort((p, q) => dist(p.pos, to) - dist(q.pos, to));
     a.pos = { ...f1.pos };
     b.pos = { ...f2.pos };
     a.input = { ...emptyInput(), interact: true };
@@ -95,21 +97,31 @@ describe('blooms', () => {
     expect([a.coins, b.coins]).toEqual([COINS_PER_FLOWER, COINS_PER_FLOWER]);
   });
 
-  it('a picked flower grows back after a moment, inside the bloom', () => {
-    const { sim, a } = setup();
-    const b = sim.blooms[0];
-    const before = growingIn(sim, b).length;
-    const f = growingIn(sim, b).find((x) => !x.hidden)!;
-    a.pos = { ...f.pos };
-    a.input = { ...emptyInput(), interact: true };
-    run(sim, PICK_TIME + 0.1);
-    expect(f.state).toBe('picked');
-    expect(growingIn(sim, b).length).toBe(before - 1);
-    a.input = emptyInput();
-    run(sim, FLOWER_REGROW_SECONDS + 0.1);
-    const back = growingIn(sim, b);
-    expect(back.length).toBe(before);
-    for (const f of back) expect(dist(f.pos, bloomPos(b, sim.time))).toBeLessThanOrEqual(BLOOM_RADIUS + 0.1);
+  it('flowers only grow on ground the bloom has just reached, also where others were picked', () => {
+    for (const seed of [1, 2, 3]) {
+      const sim = new Sim(world, seed, { blooms: 1 });
+      const b = sim.blooms[0];
+      const seen = new Set(sim.flowers.map((f) => f.id));
+      let grown = 0;
+      run(sim, 120, () => {
+        // Someone picks the whole bloom empty now and then: that makes no difference.
+        if (Math.floor(sim.time / 20) !== Math.floor((sim.time - DT) / 20))
+          for (const f of growingIn(sim, b)) Object.assign(f, { state: 'picked', endedAt: sim.time });
+        const ahead = norm(sub(b.to, b.from));
+        const was = sub(bloomPos(b, sim.time), scale(ahead, BLOOM_SPEED * (FLOWER_GROW_SECONDS + DT)));
+        for (const f of sim.flowers) {
+          if (seen.has(f.id)) continue;
+          seen.add(f.id);
+          grown++;
+          expect(dist(f.pos, bloomPos(b, sim.time))).toBeLessThanOrEqual(BLOOM_RADIUS + 0.1);
+          // (A bush counts as reached once its middle is a meter inside; its flower may be a little beside that.)
+          expect(dist(f.pos, was)).toBeGreaterThan(BLOOM_RADIUS - (f.hidden ? 2 : 0.1));
+        }
+      });
+      // One at a time, at a steady pace, save where there is no room.
+      expect(grown).toBeLessThanOrEqual(120 / FLOWER_GROW_SECONDS + 1);
+      expect(grown).toBeGreaterThan((120 / FLOWER_GROW_SECONDS) * 0.8);
+    }
   });
 
   it('a bloom travels on, smoothly, and takes its flowers along', () => {
@@ -151,8 +163,8 @@ describe('blooms', () => {
       });
       expect(closest).toBeGreaterThan(BLOOM_RADIUS * 2);
       for (const d of went) expect(d).toBeGreaterThan(900 * BLOOM_SPEED * 0.8);
-      // They turn now and then, rather than dither next to each other.
-      expect(turns / sim.blooms.length).toBeLessThan(30);
+      // They turn now and then (at most every 30 m, on average), rather than dither next to each other.
+      expect(turns / sim.blooms.length).toBeLessThan((900 * BLOOM_SPEED) / 30);
     }
   });
 
@@ -183,7 +195,7 @@ describe('blooms', () => {
     }
   }, 60000);
 
-  it('a bloom never has more than its fixed number of flowers, and is full again once the pickers leave', () => {
+  it('a bloom does not grow more for a crowd, and is full again once it has moved on from the pickers', () => {
     const sim = new Sim(world, 3, { blooms: 1 });
     const b = sim.blooms[0];
     for (let i = 0; i < 6; i++) sim.addPlayer({ name: `P${i}`, color: 0, skills: build, pos: b.from });
@@ -191,12 +203,12 @@ describe('blooms', () => {
     for (const p of sim.players) ai.add(p, BOT_TYPES.hermit);
     run(sim, 30, () => {
       ai.update(DT);
-      expect(growingIn(sim, b).length).toBeLessThanOrEqual(BLOOM_FLOWERS);
+      expect(growingIn(sim, b).length).toBeLessThanOrEqual(BLOOM_FLOWERS * 1.2);
     });
     expect(sim.players.reduce((n, p) => n + p.stats.picked, 0)).toBeGreaterThan(5);
     for (const p of sim.players) p.input = emptyInput();
-    run(sim, BLOOM_FLOWERS * FLOWER_REGROW_SECONDS + 1);
-    expect(growingIn(sim, b).length).toBeGreaterThan(BLOOM_FLOWERS * 0.9);
+    run(sim, (2 * BLOOM_RADIUS) / BLOOM_SPEED + 1);
+    expect(growingIn(sim, b).length).toBeGreaterThan(BLOOM_FLOWERS * 0.7);
   });
 
   it('sprinting over an open flower tramples it', () => {

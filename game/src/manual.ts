@@ -6,8 +6,8 @@ import { REBUILD_WAIT } from './sim/ai';
 import { BIKE_OFF_SECONDS, BIKE_ON_SECONDS, BIKE_PRICE, BIKE_SECONDS, BIKE_TOP } from './sim/bike';
 import { BOOT_LIFE, BOOT_WORN_SECONDS, PLAIN_REGEN, PLAIN_STAMINA, QUIET_COST, QUIET_REGEN, RUNNER_REGEN, SKATE_RAMP, SKATE_START, SKATE_TOP, WINDED_SPEED, bootSpec } from './sim/boots';
 import { PRICE_BASE, PRICE_OWNED_GROWTH, PRICE_TIER_GROWTH } from './sim/cosmetics';
-import { BASH_DELAY, BLOCK_COOLDOWN, BLOCK_TIME, DROPPED_SECONDS, SHIELD_SPEED, STUN_IMMUNE, STUN_SECONDS, WEAPONS, WEAPON_SURVIVAL } from './sim/weapons';
-import { COINS_PER_SHACK, ROD_COST, ROD_GAP, ROD_REACH, SHACKS, SHACK_COST, SHACK_GAP, SHACK_HP, SHACK_SHARE, shackFor } from './sim/shacks';
+import { BASH_DELAY, BLOCK_COOLDOWN, BLOCK_TIME, DROPPED_SECONDS, SHIELD_SPEED, STUN_IMMUNE, STUN_SECONDS, WEAPONS, WEAPON_LIFE, WEAPON_SURVIVAL } from './sim/weapons';
+import { COINS_PER_SHACK, ROD_COST, ROD_GAP, ROD_REACH, SHACKS, SHACK_COST, SHACK_GAP, SHACK_HP, SHACK_SHARE, WEAPON_SHARE, shackFor } from './sim/shacks';
 import {
   BALL_DISPENSE_DELAY,
   BALL_PASS_DIST,
@@ -15,7 +15,7 @@ import {
   BOW_DRAW,
   SLING_DRAW,
   FLOWER_GUIDE_SECONDS,
-  FLOWER_REGROW_SECONDS,
+  FLOWER_GROW_SECONDS,
   FLOWER_RITUAL_SECONDS,
   COMPASS_RITUAL_SECONDS,
   DEVIL_COMPASS_SECONDS,
@@ -380,17 +380,17 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
       <p>Sports are open to everyone: anyone can walk in and play, also after someone else started. Starting a game gives
       no special role or reward. Everyone carries a weapon, so a devil may still come by.</p>
       <h4>${dot('running')}Flower hunt</h4>
-      <p>Flowers grow in <b>blooms</b>: patches about ${2 * BLOOM_RADIUS} m across that slowly travel over the land (${BLOOM_SPEED} m/s). Nothing marks a
+      <p>Flowers grow in <b>blooms</b>: patches about ${2 * BLOOM_RADIUS} m across that travel over the land (${BLOOM_SPEED} m/s). Nothing marks a
       bloom, on the map or on the ground: you only see its flowers. There is nothing to start, and no time limit.</p>
       <ol>
         <li>Find a bloom. Look around, or watch the others: where someone is picking, there are flowers. No ritual finds a
         bloom, but the <b>flower finding ritual</b> (<kbd>B</kbd>, then the last number, ${SENSE_COST.flowerGuide} Sixth sense) does find a flower: keep still for
         ${FLOWER_RITUAL_SECONDS} s, and for ${FLOWER_GUIDE_SECONDS} s a compass and a beam of light lead you to the nearest flower however far away, and on to the next one when it is picked.</li>
         <li>Walk up to a flower you can see and hold <kbd>E</kbd> for ${r1(PICK_TIME)} s to pick it. Some are hidden in bushes.</li>
-        <li>Stay with the bloom. New flowers keep growing inside it, and those it leaves behind wither.</li>
+        <li>Stay with the bloom. New flowers only grow at its front, on the ground it has just reached, and those it leaves behind wither. So walk along, and look ahead.</li>
       </ol>
       <ul>
-        <li>Picked and trampled flowers grow back somewhere else in the bloom, one every ${FLOWER_REGROW_SECONDS} s. That is enough for four to five
+        <li>Picked and trampled flowers do not grow back. At the front a new one grows every ${FLOWER_GROW_SECONDS} s, which is enough for four to five
         players. With more, you share the same flowers and each earn less, so look for a quieter bloom.</li>
         <li>Walk into a bloom, or any other game, that is full already, and the aggressive AI players in it let you know: <b>pack hunters</b> show
         ${EMOTES.angry}, <b>lone wolves</b> shoot their slingshot at you, and one that carries a
@@ -613,7 +613,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>A see-through shack shows where it will stand: green when it can, red when it cannot. Turn it with the mouse wheel or
         <kbd>Z</kbd>, then place it with <kbd>F</kbd> or a click. The arrow points out of its front.</li>
         <li>AI players build too, until there are enough for the crowd. When one is lost, they leave its place open for ${REBUILD_WAIT / 60} minutes: your chance to build there first.</li>
-        <li>You get <b>${pct(SHACK_SHARE)}</b> of every sale to someone else, wherever you are, also as a ghost. It adds up: every ${Math.round(1 / SHACK_SHARE)} coins spent there pay you one.</li>
+        <li>You get <b>${pct(SHACK_SHARE)}</b> of every sale to someone else (<b>${pct(WEAPON_SHARE)}</b> at a smithy or bowyer), wherever you are, also as a ghost. Small sales add up until they pay a whole coin.</li>
       </ul>
       <h4>Bringing one down</h4>
       <ul>
@@ -635,9 +635,9 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
       <h4>Buying</h4>
       <ul>
         <li>You carry <b>one thing at a time</b>: what you buy takes the place of what you carry.</li>
-        <li>It is yours <b>until you die</b>. Coming back to life, you have only the slingshot until you buy again or pick one up.</li>
+        <li>It <b>wears out after ${WEAPON_LIFE / 60} minutes</b> (never during a swing or a duel), and is lost when you die. Buy the same one again for a fresh one. Coming back to life, you have only the slingshot until you buy again or pick one up.</li>
         <li>When someone dies, their weapon has a ${pct(WEAPON_SURVIVAL)} chance to <b>drop to the ground</b>; otherwise it breaks. Anyone alive
-        can pick it up with <kbd>E</kbd>, leaving what they carried in its place. It is gone after ${DROPPED_SECONDS} s.</li>
+        can pick it up with <kbd>E</kbd>, leaving what they carried in its place. It is gone after ${DROPPED_SECONDS} s, and is as worn as it was.</li>
         <li><b>Boots</b> are worn next to your weapon (see <i>Running</i>). They wear out after ${BOOT_LIFE / 60} minutes, and are lost when you die.</li>
       </ul>
       ${SHACKS.filter((k) => k.id === 'melee' || k.id === 'ranged')
@@ -645,7 +645,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         .join('')}
       <h4>The slingshot</h4>
       <ul>
-        <li>Everyone has one: you hold it whenever you carry nothing else. A weapon you buy or pick up takes its place, until you die.</li>
+        <li>Everyone has one: you hold it whenever you carry nothing else. A weapon you buy or pick up takes its place, until it wears out or you die.</li>
         <li>Its stones <b>kill nobody</b>, but a stone that hits someone <b>stuns</b> them for ${r1(STUN_SECONDS)} s: they cannot move, attack or pick anything.
         What they were doing breaks off: picking a flower, a ritual, a draw, a raised shield, sneaking.</li>
         <li>That is short, but enough to keep someone under a falling bolt of lightning, or in reach of a friend's blade.</li>
@@ -728,7 +728,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <tr><th>Shacks</th><th></th></tr>
         <tr><td>Build a shack</td><td class="pts">−${SHACK_COST}</td></tr>
         <tr><td>Build a lightning rod</td><td class="pts">−${ROD_COST}</td></tr>
-        <tr><td>Someone else buys at your shack</td><td class="pts">+${pct(SHACK_SHARE)} of the price</td></tr>
+        <tr><td>Someone else buys at your shack</td><td class="pts">+${pct(SHACK_SHARE)} of the price (weapons ${pct(WEAPON_SHARE)})</td></tr>
         <tr><th>Nothing</th><th></th></tr>
         <tr><td>Starting a game, serving a ball, trampling, dying, or a kill without a quest that pays for it</td><td class="pts">0</td></tr>
       </table>

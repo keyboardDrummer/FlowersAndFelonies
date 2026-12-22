@@ -267,10 +267,10 @@ export const ROD_CLOSE = 40;
 const ROD_PATIENCE = 20;
 const ROD_REST = 60;
 /**
- * One shack of a kind for this many players is enough: three cobblers for a game of 40, as many as pay their builders
- * back (see balanceGuide.md). Bots build no lightning rods.
+ * One shack of a kind for this many players is enough: three cobblers, two smithies and two bowyers for a game of 40, as many as pay
+ * their builders back (see balanceGuide.md). Bots build no lightning rods.
  */
-const PLAYERS_PER_SHACK: Record<ShackKind, number> = { melee: 14, ranged: 14, boots: 13, fun: 40, rod: Infinity };
+const PLAYERS_PER_SHACK: Record<ShackKind, number> = { melee: 20, ranged: 20, boots: 13, fun: 40, rod: Infinity };
 /** How many shacks of a kind, built by players, are enough for a game this big. */
 export const enoughShacks = (kind: ShackKind, players: number) => Math.max(1, Math.round(players / PLAYERS_PER_SHACK[kind]));
 /**
@@ -464,8 +464,8 @@ const PICKER_SEEN = 40;
 const SEARCH_COST = 55;
 /** A game with this many players (counting those on their way) is full: a bot not in it already looks for something else. */
 export const FULL = { ball: 6, shoot: 5 };
-/** A bloom grows back enough for about this many players, the bot itself included (see FLOWER_REGROW_SECONDS). */
-export const BLOOM_COMFORT = 5;
+/** A bloom grows enough for about this many players, the bot itself included (see FLOWER_GROW_SECONDS). */
+export const BLOOM_COMFORT = 4;
 /** In a bloom more crowded than that, a bot looks this often (s) whether there is something better to do. */
 const CROWDED_RETHINK = 10;
 /** At a crowded bloom or keep-up field, each player over the comfortable number counts as this many meters of walking. */
