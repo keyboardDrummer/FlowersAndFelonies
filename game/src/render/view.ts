@@ -292,6 +292,7 @@ const PIGEON_LOOK = {
   wing: new THREE.SphereGeometry(0.15, 10, 6),
   tail: new THREE.BoxGeometry(0.12, 0.02, 0.16),
   eye: new THREE.SphereGeometry(0.018, 6, 4),
+  // Grey, with a green and purple sheen on the neck, and an orange beak.
   grey: new THREE.MeshLambertMaterial({ color: 0x9aa3b0 }),
   dark: new THREE.MeshLambertMaterial({ color: 0x6a7280 }),
   neck: new THREE.MeshLambertMaterial({ color: 0x5e8f7d, emissive: 0x2a2a55, emissiveIntensity: 0.4 }),
@@ -302,7 +303,13 @@ interface PigeonView {
   root: THREE.Group;
   wings: THREE.Object3D[];
   shown: number;
+  /** Debug mode: a marker over it that shows through the leaves. */
+  mark?: THREE.Mesh;
 }
+
+/** Debug mode: the pigeon markers, by what the pigeon is doing. */
+const PIGEON_MARK_GEO = new THREE.OctahedronGeometry(0.35);
+const PIGEON_MARK_COLORS = { perched: 0xffe14d, flying: 0xff9f40, sky: 0x7fd4ff, hit: 0xff4d4d, fled: 0xffffff };
 
 const ARROW_GEO = {
   shaft: new THREE.CylinderGeometry(0.02, 0.02, 0.8, 5),
@@ -494,7 +501,7 @@ export class WorldView {
   /** 0 in the sun, 1 under a storm cloud: the light dims. */
   private gloom = 0;
   private senseBeam!: THREE.Mesh;
-  /** Debug mode: shows what players should not know: the middle and the edge of each bloom, and where all deer are. */
+  /** Debug mode: shows what players should not know: the middle and the edge of each bloom, where all deer are, and every pigeon. */
   debug = false;
   private bloomViews: { beam: THREE.Mesh; edge: THREE.Mesh }[] = [];
   private sparkleTexture = makeSparkleTexture();
@@ -1924,12 +1931,12 @@ export class WorldView {
       (bv.shadow.material as THREE.MeshBasicMaterial).opacity = Math.max(0.08, 0.35 - above * 0.03);
     });
 
-    // Pigeon shoot spots: blue when free, orange while a shoot runs, grey while resting.
+    // Pigeon shoots have no totem: only a faint ring on the ground where a flock is now.
     while (this.shootMarkers.length < sim.ranges.length) this.shootMarkers.push(this.buildMarker('pigeons'));
     this.shootMarkers.forEach((m, i) => {
       const r = sim.ranges[i];
-      m.group.visible = !!r;
-      if (m.boundary) m.boundary.visible = !!r;
+      m.group.visible = false;
+      if (m.boundary) m.boundary.visible = !!r?.game && !r.game.leaving;
       if (!r) return;
       this.placeMarker(m, r.arena);
       const c = this.near(r.arena.center);
@@ -1938,9 +1945,7 @@ export class WorldView {
       const color = r.game ? SHOOT_COLORS.running : sim.time < r.freeAt ? SHOOT_COLORS.resting : SHOOT_COLORS.free;
       for (const o of [m.ring, m.band, m.boundary!]) (o.material as THREE.MeshBasicMaterial).color.setHex(color);
       (m.ring.material as THREE.MeshBasicMaterial).opacity = 0.5 + 0.3 * Math.sin(time * 3);
-      (m.boundary!.material as THREE.MeshBasicMaterial).opacity = 0.3 + 0.12 * Math.sin(time * 2);
-      // The pigeon looks around now and then.
-      m.sway.rotation.y = Math.round(Math.sin(time * 0.6 + i * 1.7) * 2) * 0.5;
+      (m.boundary!.material as THREE.MeshBasicMaterial).opacity = 0.18 + 0.06 * Math.sin(time * 2);
     });
 
     this.drawHeists(time);
@@ -1954,6 +1959,7 @@ export class WorldView {
     for (const [id, v] of this.pigeonViews) {
       if (livePigeons.has(id)) continue;
       this.scene.remove(v.root);
+      if (v.mark) this.scene.remove(v.mark);
       this.pigeonViews.delete(id);
     }
 
@@ -2270,11 +2276,13 @@ export class WorldView {
     let pos = pg.pos;
     let y = pg.y;
     let visible = pg.state === 'hit' ? dist(me.pos, pg.pos) < 60 : sim.canSeePigeon(me, pg);
-    if (pg.state === 'flying') {
+    if (pg.state === 'flying' || pg.state === 'sky') {
       const at = pigeonAt(pg, sim.time);
       pos = at.pos;
       y = at.y;
-      v.root.rotation.set(0, heading(sub(pg.to.pos, pg.from.pos)), 0);
+      // Facing the way it flies (circling in the sky).
+      const next = pigeonAt(pg, sim.time + 0.1);
+      v.root.rotation.set(0, heading(sub(next.pos, at.pos)), 0);
       const flap = Math.sin(time * 28 + pg.id) * 0.9;
       v.wings[0].rotation.z = flap;
       v.wings[1].rotation.z = -flap;
@@ -2293,11 +2301,27 @@ export class WorldView {
       v.wings[0].rotation.z = 0.15;
       v.wings[1].rotation.z = -0.15;
     } else visible = false;
+    // Debug mode: every pigeon still around is drawn, Sight or not, with a marker over it.
+    const debugged = this.debug && pg.state !== 'fled' && (pg.state !== 'hit' || sim.time - pg.hitAt < 3);
+    if (debugged) visible = true;
     v.shown += ((visible ? 1 : 0) - v.shown) * Math.min(1, dt * 6);
     v.root.visible = v.shown > 0.01;
     const at = this.near(pos);
     v.root.position.set(at.x, y, at.z);
     v.root.scale.setScalar(Math.max(0.001, v.shown) * 1.5);
+    if (debugged && !v.mark) {
+      v.mark = new THREE.Mesh(PIGEON_MARK_GEO, new THREE.MeshBasicMaterial({ color: 0xffffff, depthTest: false, transparent: true, opacity: 0.85 }));
+      v.mark.renderOrder = 10;
+      this.scene.add(v.mark);
+    }
+    if (v.mark) {
+      v.mark.visible = debugged;
+      if (debugged) {
+        (v.mark.material as THREE.MeshBasicMaterial).color.setHex(PIGEON_MARK_COLORS[pg.state]);
+        v.mark.position.set(at.x, y + 1.1, at.z);
+        v.mark.rotation.y = time * 2;
+      }
+    }
   }
 
   private makeArrow(): THREE.Group {

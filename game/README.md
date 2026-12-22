@@ -4,10 +4,10 @@ A playable 3D prototype of the first two sport games in the [design doc](../docs
 
 - **Flower hunt**. Flowers grow in blooms that slowly travel over the map. Nothing marks a bloom but its flowers:
   find one, for instance by watching where others pick, and stay with it.
-- **Pigeon shoot**. Pigeons sit in the trees of a large wooded area; hit as many as you can with your slingshot
+- **Pigeon shoot**. A flock of pigeons sits in the trees of a large wooded area; a hit or a near miss scatters it, so hunt together and let go at the same moment
   before the timer runs out, without scaring them all off. With a melee weapon (a blade or the shield) you cannot play.
 
-After every pigeon shoot its area appears somewhere else in a generated landscape of hills, streams, bridges, boulders
+After every flock its area appears somewhere else in a generated landscape of hills, streams, bridges, boulders
 and woods.
 
 Built with [three.js](https://threejs.org/), TypeScript and Vite. It runs in the browser; there is no server.
@@ -126,7 +126,7 @@ of each kind that no player has built (in the start zone only a cobbler, so no w
 | Z | Build a shack (1/2/3): then F or click places it, the wheel or Z turns it, X cancels |
 | M | Music on or off |
 | N | Radio: the next song you own (Shift+N: the one before) |
-| K | Debug mode on or off (only in your own private game or a playtest): shows the middle and the edge of each flower bloom (and on the map also where it is headed), and every deer with a beam above it, red when it is cornered |
+| K | Debug mode on or off (only in your own private game or a playtest): shows the middle and the edge of each flower bloom (and on the map also where it is headed), every deer with a beam above it, red when it is cornered, and every pigeon, Sight or not, with a marker over it that shows through the leaves (yellow sitting, orange landing, blue up in the sky), also on the map |
 | H / P | Manual (abilities, keys, the games and scoring; also on the start screen) / pause (pause only works when playing alone) |
 
 ## How the design doc rules map to the game
@@ -162,14 +162,16 @@ of each kind that no player has built (in the start zone only a cobbler, so no w
 
 | Rule | In the prototype |
 | --- | --- |
-| Arenas | There are six shoot spots on the map, each with a pigeon totem in the middle (a big pigeon on a perch, with a slingshot leaning against it) and a blue ring, orange while a shoot runs (no light beam). They are much larger than blooms (a radius of 34 to 42 m, against 20), because you shoot from a distance, and are picked where there are enough trees. After its shoot a spot moves to another patch of trees. |
-| Starting and joining | Press E at the pigeon totem to start a 75 s shoot. Anyone with the slingshot (or a bow) just walks into a running one. With a melee weapon (a blade or the shield, which take the slingshot's place) you can neither start nor play one |
-| Pigeons | 18 pigeons sit on top of the tree crowns, up to two per tree. Sprinting within 10 m, walking within 3.5 m, a stone or arrow passing close, or a hit on a neighbour makes them fly up: usually to another tree in the area, but 30% leave for good |
-| Slingshot | Everyone holds one when they carry nothing else. Quick to draw (0.45 s, a shot a second). The stone flies in an arc and is at the height you aim for when it gets there. Stones kill nobody, but stun a player they hit for 0.7 s (`STUN_SECONDS`): no moving, attacking or picking, and whatever they were doing breaks off. Then 2 s (`STUN_IMMUNE`) before the next stun works. A raised shield stops stones. A bow can shoot pigeons too (bots play only with the slingshot) |
+| Flocks | Three flocks of pigeons at a time on the usual map (zones set their own number), each in a large wooded area: a radius of 34 to 42 m, against 20 for a bloom, because you shoot from a distance. No totem and no start: a flock lands by itself, and the area shows as a faint orange ring and on the map only while a flock is there |
+| Coming and going | A flock stays about 3 minutes (`FLOCK_STAY`, give or take a quarter), then flies off. Once it is gone, or wiped out, the next one lands 20 s later (`FLOCK_GAP`) in trees at least 120 m away (`FLOCK_MOVE_MIN`), keeping clear of blooms |
+| Pigeons | 18 pigeons sit close together on top of a few neighbouring tree crowns, up to three per tree |
+| Scatter | A stone or arrow that hits a pigeon, or passes within 1.8 m of one (`NEAR_MISS`), scatters the pigeons within 8 m of it (`SPOOK_RADIUS`; not the whole flock) into the sky for 4 s (`SKY_SECONDS`), where nothing can hit them; one that goes wider leaves them be. Then they land together in trees within 18 m (`LAND_NEAR`). Sprinting within 10 m or walking within 3.5 m of a pigeon scatters it and those within 8 m of it too |
+| Volley | Shots let go within 0.25 s (`VOLLEY_WINDOW`) of the scattering shot (that one too) still hit the pigeons that shot sent up, as they take off (they rise slowly at first; a volley stone counts within 1.8 times the usual hit radius). Alone you get at most one pigeon per scatter; a group shooting together gets one each |
+| Slingshot | Everyone holds one when they carry nothing else. Quick to draw (0.45 s, a shot a second). The stone flies in an arc and is at the height you aim for when it gets there. Stones kill nobody, but stun a player they hit for 0.7 s (`STUN_SECONDS`): no moving, attacking or picking, and whatever they were doing breaks off. Then 2 s (`STUN_IMMUNE`) before the next stun works. A raised shield stops stones. A bow can shoot pigeons too (bots hunt only with the slingshot). With a melee weapon (a blade or the shield, which take the slingshot's place) you cannot hunt |
 | Aiming | The heading is yours; look up to tilt the shot (a crosshair shows where it goes). When a pigeon is close to your line of aim, the shot goes to its height (where a flying one will be by then) |
-| Rewards | 10 coins for a pigeon in a tree, 20 for one in flight, to whoever hits it |
-| Main skills: Ranged attack, Sneaking, Sight | **Sight** sets how far away you can make out a pigeon among the leaves (14 m plus 3 m per rank; one in flight is always easy to see). There are no Ranged attack or Sneaking skills yet: aiming is up to you, and sneaking means walking slowly instead of sprinting |
-| Interference | Sprint through the trees to scare the pigeons off, or shoot them first |
+| Rewards | 10 coins for a pigeon in a tree (or taking off in a volley), 20 for one landing, to whoever hits it |
+| Main skills: Ranged attack, Sneaking, Sight | **Sight** sets how far away you can make out a pigeon among the leaves (28 m plus 6 m per rank; one in flight is always easy to see). There are no Ranged attack or Sneaking skills yet: aiming is up to you, and sneaking means walking slowly instead of sprinting |
+| Interference | Shoot first and the flock is up before the others let go; sprint through the trees to scatter it |
 
 ## Herding
 
@@ -271,7 +273,7 @@ takes 150 coins from them, so a duel is zero sum. The duel starts with a glimpse
 the opponent is. After that, the compass ritual (keep still for 2 s) shows them for only 3 s. Nobody wins when time
 runs out, or when a third player kills a duelist. Duelists wear a red headband. A duel is no quest: it runs in
 the background (`Player.duel`, next to `Player.quest`), so you can call for one during a quest, and take quests,
-join a survival or play a pigeon shoot during one (a lent sword turns back into the slingshot in a running shoot's area, and back again outside). A kill can pay
+join a survival or hunt pigeons during one (a lent sword turns back into the slingshot where a flock is, and back again outside). A kill can pay
 both the stake and a quest's reward. Bots keep it simple: in a duel they take on nothing else. Who a friends-only seeker
 accepts stays on the host and is not sent to guests. Bots call for duels now and then, answer open calls, and only
 see their opponent within 60 m: further away they use the compass ritual like a human. The numbers live in the
@@ -395,7 +397,7 @@ rules: they only know flowers and totems they have seen or sensed (they cast the
 they act only through the same input a keyboard produces.
 
 Everyone plays for themselves, and a bot never waits around: it always heads for the closest way to earn
-coins, which is flowers it saw or saw someone pick, a pigeon shoot to start or join, or a devil or
+coins, which is flowers it saw or saw someone pick, a flock of pigeons to hunt, or a devil or
 angel totem. Each bot has a personality on
 two axes from 0 to 1, `aggression` and `teamwork`, that makes its favourites count as closer (`PREFERENCE` in
 `src/sim/ai.ts`) and sets how keen it is on everything else (the `Lean` tables there: values at the ends of an axis,
@@ -412,12 +414,11 @@ gather flowers meanwhile. Without a quest they fight nobody, and may hide from a
 ghosts they head for a revival totem they know, sensing the way when they know none nearby, or come back for revenge (see Revenge). A lone wolf casts the finding spell for a devil totem, a pack hunter for an angel totem once there are devils, and the peaceful types now and then for any.
 
 The number of AI players is chosen on the start screen, up to 100. Bots prefer quiet
-places: every other player at or headed for a pigeon shoot makes it count as further away. A bloom does so for every player over
+places: every other player at or headed for a pigeon shoot makes it count as further away (for a team player, company there makes it count as closer, up to three others). A bloom does so for every player over
 five they see in it, and in one that crowded they look every 10 s for something better to do.
 
-At a pigeon shoot, a bot with only its slingshot (never one with a weapon) picks a pigeon it can see, and walks (never sprints, unless it is
-careless) to a spot 8 to 13 m away with no tree trunk in the way. It leads pigeons in flight, follows the ones that
-fly out of reach, and walks among the trees when it sees none. Its aim is a little off on each shot, more so at a
+At a pigeon shoot, a bot with only its slingshot (never one with a weapon) picks a pigeon it can see that no other bot aims at, and walks (never sprints, unless it is
+careless) to a spot 8 to 13 m away with no tree trunk in the way. It waits for the pigeons to sit in a tree (only once in ten landings does it try one in flight, with a wild aim), lowers its slingshot if the flock goes up mid-draw, goes to the flock it hears (within 45 m) and waits while it circles in the sky, and holds its shot while someone stands in the line of fire. Team players (teamwork 0.5 or more: pack hunters and socialites) shoot in volleys: the first one ready calls one a second ahead, and all of them let go together. Its aim is a little off on each shot, more so at a
 bird in flight, and it takes up to 0.8 s extra to line up the next one, so humans have a fair chance.
 
 ## Code layout
