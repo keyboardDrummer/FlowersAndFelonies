@@ -5,7 +5,7 @@ import { WorldView } from './render/view';
 import { Weapon } from './sim/weapons';
 import { Boot } from './sim/boots';
 import { BuildOrder, ShackKind } from './sim/shacks';
-import { OfferOrder } from './sim/offers';
+import { ContractOrder } from './sim/contracts';
 
 /** Turning the shack you are about to place: radians per wheel unit, and per press of Z. */
 const TURN_WHEEL = 0.0035;
@@ -22,7 +22,7 @@ export class HumanInput {
   private ritual: { kind: NonNullable<PlayerInput['ritual']>; friends?: string[] } | undefined;
   enabled = false;
   /** A shop click waiting to be sent with the next input: buy an item, or put one on or off. */
-  private shopAction: { buy?: string; wear?: string; arm?: Weapon; boots?: Boot; build?: BuildOrder; buyBike?: boolean; offer?: OfferOrder; takeOffer?: number } = {};
+  private shopAction: { buy?: string; wear?: string; arm?: Weapon; boots?: Boot; build?: BuildOrder; buyBike?: boolean; contract?: ContractOrder; takeContract?: number } = {};
   /**
    * Placing a shack: which one, how far it is turned from facing you, and whether it can stand there
    * (kept up to date by the game loop). F or a click builds it; the wheel and Z turn it.
@@ -108,14 +108,14 @@ export class HumanInput {
     this.shopAction.buyBike = true;
   }
 
-  /** Make a quest for other players. */
-  makeOffer(o: OfferOrder) {
-    this.shopAction.offer = o;
+  /** Make a contract for other players. */
+  makeContract(o: ContractOrder) {
+    this.shopAction.contract = o;
   }
 
-  /** Take another player's quest. */
-  takeOffer(id: number) {
-    this.shopAction.takeOffer = id;
+  /** Take another contract. */
+  takeContract(id: number) {
+    this.shopAction.takeContract = id;
   }
 
   /** Start placing a shack, its front toward you. */
