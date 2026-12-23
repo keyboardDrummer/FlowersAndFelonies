@@ -47,7 +47,7 @@ describe('merging the fixed pieces of a model', () => {
   });
 
   it('keeps shacks to a few meshes, with the parts the game looks for', () => {
-    for (const kind of ['melee', 'ranged', 'boots', 'fun', 'rod'] as ShackKind[]) {
+    for (const kind of ['melee', 'ranged', 'boots', 'vehicles', 'fun', 'rod', 'waypoint', 'teleporter'] as Exclude<ShackKind, 'monument'>[]) {
       for (let hp = 1; hp <= SHACK_HP; hp++) {
         const shack = buildShack(kind, hp);
         expect(meshes(shack).length, `${kind} ${hp}`).toBeLessThanOrEqual(8);

@@ -117,7 +117,7 @@ The start zone is a smaller map, 260 × 260 m instead of 320 × 320 m, with thre
 | Shift | Sprint (Running skill), costs stamina |
 | Space | Jump, about a meter high; costs a little stamina. On a keep-up field, the only way to touch a ball |
 | E (hold) | Start a shoot at its totem; get a ball at a keep-up post; take a totem's quest; revive as a ghost (or take revenge at a judge totem); pick a flower; while sneaking right behind someone, pick their pocket; open or close a shack, or a shop as a ghost |
-| X | Get on the bike next to you (or on its back, if someone drives it), or off it |
+| X | Get on the bike next to you (or on its back, if someone drives it), or up the ladder of a zeppelin; or off it |
 | F or click | Attack with what you carry, raise the shield (hold to keep it up), or sling a stone (the slingshot), toward where the camera looks |
 | Mouse up, or R / V | Look up (and down). Past level the camera stops sinking and tilts up, so you can aim up into the trees |
 | Q | Sixth sense: a light beam marks the nearest flower. On a revenge: a compass to your killer. As a ghost: sense the way to a revival totem |
@@ -125,7 +125,7 @@ The start zone is a smaller map, 260 × 260 m instead of 320 × 320 m, with thre
 | G | Sense your friends: whether they are in this game, and a compass to each of them (also T, then 4) |
 | B | Rituals (keep still): call for a duel with anyone or friends only (1/2), or during a duel sense your opponent; find the nearest devil, or the nearest bloom |
 | J | Contracts: take one that hangs here, or make one to protect or kill |
-| Z | Build a shack (1/2/3): then F or click places it, the wheel or Z turns it, X cancels |
+| Z | Build (1 to 8: shacks, a lightning rod, a waypoint, a teleporter): then F or click places it, the wheel or Z turns it, X cancels |
 | M | Music on or off |
 | N | Radio: the next song you own (Shift+N: the one before) |
 | K | Debug mode on or off (only in your own private game or a playtest): shows the middle and the edge of each flower bloom (and on the map also where it is headed), every deer with a beam above it, red when it is cornered, every mushroom with a purple beam above it, every hidden crown with a gold beam (pink while someone wears it), and every pigeon, Sight or not, with a marker over it that shows through the leaves (yellow sitting, orange landing, blue up in the sky), also on the map |
@@ -343,7 +343,7 @@ The orbs circling a revival totem show its charges.
 | Rule | Detail |
 | --- | --- |
 | Players build the shacks (`src/sim/shacks.ts`) | None stand on the map at the start. Z opens the building menu; a see-through shack then shows where it will stand (2.8 m in front of you), the wheel or Z turns it, F or a click builds it. It costs 400 coins, and needs fairly level, clear, dry ground, 8 m from other shacks and 4 m from totems and posts |
-| Three buildings | Smithy (orange gable roof, chimney): sword, spear, great axe, shield. Bowyer (open stand, pointed green roof): bow, longbow, crossbow. Cobbler (round hut, teal roof): boots and bikes |
+| Four buildings | Smithy (orange gable roof, chimney): sword, spear, great axe, shield. Bowyer (open stand, pointed green roof): bow, longbow, crossbow. Cobbler (round hut, teal roof): boots. Vehicle shop (hangar, round blue roof): bikes and zeppelins. (The market is under *Shops and clothes*) |
 | The builder's share | 17% (`SHACK_SHARE`) of what others spend there, at a smithy or bowyer 75% (`WEAPON_SHARE`), in coins; it adds up over sales and is paid in whole coins. Nothing for what you buy at your own |
 | Three hits | Any blade or arrow from anyone but the builder takes one of its 3 hits; it looks worse after each (`src/render/shacks.ts`) and does not mend. A devil who brings one down gets +200: less than it costs, so building one for a friend to wreck never pays |
 | Only for the living | Ghosts do not see shacks and float through them. They are on the minimap and the Tab map as little houses (a white rim: yours) |
@@ -355,7 +355,31 @@ The orbs circling a revival totem show its charges.
 | Bots arm too | Once per life a bot with no quest, three times the price in coins and a shack that sells it within 60 m may buy a weapon its personality likes (lone wolves: spear, axe, crossbow; the others: longbow or shield). A bot that was disarmed, or whose weapon wore out, walks to the nearest shack and buys what it can pay for. Shield bots raise it within 4 m of their target and walk into them |
 | Bots build | Until there are enough for the crowd (`PLAYERS_PER_SHACK`: a market per 40 players, a smithy and a bowyer per 20, a cobbler per 13), and not within 60 m of one of that kind. They leave the place of a lost one open for 3 minutes (`REBUILD_WAIT`), so humans slowly take over by filling the gap first. Shacks of humans count too. Where they would build within 40 m of an unused lightning rod (`ROD_CLOSE`), they build within its reach instead, or not there at all; the 60 m between shacks of a kind holds there too; they build no rods |
 | Bots shop | A living bot between two games, or looking for flowers without a clue, visits a market within 80 m at most every 2 minutes, and buys clothes or a song for at most a third of its coins. Ghost bots shop on the way to a revival totem |
-| Bots wreck | A devil bot goes for a shack within 60 m unless a victim is within 10 m |
+| Bots wreck | A devil bot goes for a shack or teleporter within 60 m unless a victim is within 10 m; it leaves waypoints alone |
+
+### Roads and teleporters
+
+Players build roads (`src/sim/roads.ts`) out of waypoints, which are buildings like the shacks:
+
+| Rule | How it works |
+| --- | --- |
+| A road is faster | 25% (`ROAD_SPEED`) for all the living, on foot and by bike, not while sneaking |
+| Price | A waypoint 30 coins, plus 1 coin per meter of road to each waypoint it is connected to (at most 60 m away, anyone's). While placing, digits turn the road to each waypoint in reach on and off |
+| Curves | A road leaves a waypoint along the closest of its four ways, so turning the waypoint shapes the curve, and bends around trees and boulders. Dense woods stop it |
+| Rivers | A road cannot cross one, unless a bridge is close to its way: then it goes over that |
+| Coming down | 3 hits on the signpost, or one bolt of lightning; its roads go with it. A devil gets +15. All waypoints under a storm together draw as many bolts as one shack, so they are no cheap lightning rods |
+| In the game state | Only the waypoints and which ones they are connected to: every browser works out the same course from those and the land |
+| Teleporters | 1500 coins each. A waypoint that is also linked to one other teleporter, at any distance: hold E on it for 1.5 s. If one falls, the other can be linked to a new one. A devil gets +200 for one |
+| Bots | They build none, and do not go out of their way for a road or use teleporters, but are faster when they happen to walk on a road |
+
+### Monuments
+
+| Rule | Detail |
+| --- | --- |
+| A statue of yourself (`src/sim/monuments.ts`) | Z, then 9: choose a size (3 to 12 m), one of 13 poses (from Rodin's Thinker to a head spin), stone, bronze, silver or gold (looks only) and a text of up to 80 characters, then place it like a shack. It shows your name, and wears what you wore |
+| Hella expensive | 500 · size² coins: 4500 for 3 m, 72000 for 12 m |
+| Hits | 10 per meter, from anyone but the builder. Lightning counts as one hit. A devil gets the +200 of a shack; bots leave monuments alone |
+| Donation box | E next to it reads it and gives coins to its builder at once, while they are in the game |
 
 ### Boots
 
@@ -385,7 +409,7 @@ numbers are the `STEAL_` constants in `src/sim/sim.ts`, and the start menu's Pla
 
 ### The bike
 
-Cobblers sell a bike for 60 coins (`src/sim/bike.ts`, `src/render/bike.ts`). It is a thing in the world, not something you carry:
+Vehicle shops sell a bike for 60 coins (`src/sim/bike.ts`, `src/render/bike.ts`). It is a thing in the world, not something you carry:
 
 | Rule | Detail |
 | --- | --- |
@@ -397,6 +421,23 @@ Cobblers sell a bike for 60 coins (`src/sim/bike.ts`, `src/render/bike.ts`). It 
 
 Riders must get off to use totems, shacks and posts or to pick flowers. Bots do not use bikes. The *Bike* playtest on the start
 menu has a bike ready, and an archer who hops on the back.
+
+### The zeppelin
+
+Vehicle shops also sell a zeppelin, for 5000 coins (`src/sim/zeppelin.ts`, `src/render/zeppelin.ts`): meant to show off with, not to earn back.
+The hull is in the buyer's colour, with their name on it, and everyone sees it on the map.
+
+| Rule | Detail |
+| --- | --- |
+| On and off | A rope ladder hangs to the ground. X within 3 m of it climbs up while the zeppelin (nearly) hangs still, X again climbs down, unless there is water below. Both take 2 s. Nobody on a survival can board: hardly anyone could reach them, and they are paid to stay alive |
+| Flying | The deck stays about 11 m above the ground, over trees, hills and water. Up to 6 m/s; slow to speed up, stop and turn |
+| Who steers | The first of the four aboard. When the pilot leaves or dies, whoever has been aboard longest. Anyone can board, whoever bought it |
+| Shooting | Everyone but the pilot, with a bow or the slingshot. Blades and shields do nothing from up there, and nothing to those up there |
+| Bringing it down | 20 arrows from anyone not aboard; lightning counts for 5, stones for nothing. It shows tears, and smokes when nearly down. It is gone 30 minutes after it was bought in any case. Those aboard drop to the ground unharmed |
+| Hitting who is aboard | The gondola's walls stop arrows; over the rail (0.9 m) they hit whoever stands there |
+
+Bots neither buy nor board one. Bots with a bow or slingshot who are after someone aboard shoot up at them; others look for someone else. The *Zeppelin*
+playtest has one overhead, friends who come aboard to shoot, and archers who shoot back.
 
 ## Shops and clothes
 
@@ -475,8 +516,8 @@ bird in flight, and it takes up to 0.8 s extra to line up the next one, so human
 - `src/friends.ts`: your friend code, your friends, and the tags the game knows players by.
 - `src/shop.ts`, `src/wardrobe.ts`: the shop's inventory panel, and saving coins and clothes in the browser.
 - `src/sim/boots.ts`: the boots, and how stamina and speed work in each.
-- `src/sim/bike.ts`, `src/render/bike.ts`: the bike's numbers and its model (the riding itself is in `sim.ts`).
-- `src/sim/weapons.ts`, `src/shack.ts`, `src/render/weapons.ts`: the weapons and shield, what a shack sells, and the weapon models; `src/sim/shacks.ts`, `src/render/shacks.ts`: the shacks players build, and their models.
+- `src/sim/bike.ts`, `src/render/bike.ts`: the bike's numbers and its model (the riding itself is in `sim.ts`); `src/sim/zeppelin.ts`, `src/render/zeppelin.ts`: the same for the zeppelin.
+- `src/sim/weapons.ts`, `src/shack.ts`, `src/render/weapons.ts`: the weapons and shield, what a shack sells, and the weapon models; `src/sim/shacks.ts`, `src/render/shacks.ts`: the shacks players build, and their models; `src/sim/monuments.ts`, `src/monument.ts`, `src/render/monuments.ts`: monuments, their window and their model.
 - `src/net.ts`: browser-hosted multiplayer over WebRTC.
 - `src/audio.ts`: generated music and sound effects (Web Audio, no audio files). Each song is a style (chords, scale, instruments, drum patterns); the music speeds up and adds drums during a hunt, and gets more urgent in the last 15 seconds of your own hunt.
 - `src/hud.ts`, `src/input.ts`, `src/main.ts`: overlay, controls and the game loop.
