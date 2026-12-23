@@ -27,14 +27,16 @@ function pressBeforeLanding(early: number): boolean {
 }
 
 describe('jumping', () => {
-  it('works without any stamina left, and costs what there is', () => {
-    for (const stamina of [0, 0.1]) {
+  it('has nothing to do with stamina: it works without any, and costs none', () => {
+    for (const stamina of [0, 1]) {
       const { p, step } = setup();
-      p.stamina = stamina;
+      const still = setup();
+      p.stamina = still.p.stamina = stamina;
       step(true);
+      still.step();
       expect(p.jumpY).toBeGreaterThan(0);
-      expect(p.stamina).toBeLessThan(0.05);
-      expect(p.exhausted).toBe(true);
+      expect(p.stamina).toBe(still.p.stamina);
+      expect(p.exhausted).toBe(still.p.exhausted);
     }
   });
 

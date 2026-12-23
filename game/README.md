@@ -115,7 +115,7 @@ The start zone is a smaller map, 260 × 260 m instead of 320 × 320 m, with thre
 | WASD | Move (arrow keys also turn the camera) |
 | Mouse | Look around: click to lock the mouse, or drag. Wheel zooms |
 | Shift | Sprint (Running skill), costs stamina |
-| Space | Jump, about a meter high; costs a little stamina, but works without any left too. On a keep-up field, the only way to touch a ball |
+| Space | Jump, about a meter high; costs no stamina. On a keep-up field, the only way to touch a ball |
 | E (hold) | Start a shoot at its totem; get a ball at a keep-up post; take a totem's quest; revive as a ghost (or take revenge at a judge totem); pick a flower; while sneaking right behind someone, pick their pocket; open or close a shack, or a shop as a ghost |
 | X | Get on the bike next to you (or on its back, if someone drives it), or up the ladder of a zeppelin; or off it |
 | F or click | Attack with what you carry, raise the shield (hold to keep it up), or sling a stone (the slingshot), toward where the camera looks |
@@ -188,7 +188,7 @@ with a beach ball on top: violet when free, magenta while balls are in the air.
 | Rule | In the prototype |
 | --- | --- |
 | Get a ball | Press E at the post. It tosses a ball up, to come down just in front of you; jump into it to serve it. The first touch pays nothing yet |
-| Jump to touch | You only touch a ball by jumping into it (Space, about a meter high, a little stamina). Standing, it falls past you. One ball per jump |
+| Jump to touch | You only touch a ball by jumping into it (Space, about a meter high). Standing, it falls past you. One ball per jump |
 | Touch | A ball you touch flies off toward where you face. On a keep-up field your character faces where the camera looks, so the mouse aims |
 | Too far to catch yourself | Every touch sends the ball about 12 m in an arc of under 2 s. Whoever touched it last cannot touch it again, so you always need someone else |
 | Bounces scatter | A bounce veers up to about 23° off where you face and flies 8 to 16 m, so the catcher has to read it and run |

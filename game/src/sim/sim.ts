@@ -537,13 +537,11 @@ export const BALL_DISPENSE_DELAY = 1.2;
 export const BALL_TOSS_DIST = 1.2;
 export const BALL_TOSS_TIME = 1.1;
 /**
- * Jumping (Space): about a meter high and 0.7 s in the air; it costs a little stamina, or what
- * is left of it: you can always jump, also when tired.
+ * Jumping (Space): about a meter high and 0.7 s in the air. It has nothing to do with stamina.
  * A higher jump also reaches a ball before someone else does.
  */
 export const JUMP_SPEED = 5.5;
 export const JUMP_GRAVITY = 16;
-export const JUMP_STAMINA = 0.35;
 /** Pressing jump this long before you land still counts: you jump again on landing (seconds). */
 export const JUMP_EARLY = 0.2;
 /** The highest a jump gets you, in meters. */
@@ -4056,8 +4054,6 @@ export class Sim {
       this.jumpAsked.delete(p.id);
       p.jumpVy = JUMP_SPEED;
       p.jumpTouched = false;
-      p.stamina = Math.max(0, p.stamina - JUMP_STAMINA);
-      if (p.stamina === 0) p.exhausted = true;
       p.pickTarget = null;
       p.pickProgress = 0;
     }
