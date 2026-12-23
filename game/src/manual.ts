@@ -8,7 +8,8 @@ import { BOOT_LIFE, BOOT_WORN_SECONDS, PLAIN_REGEN, PLAIN_STAMINA, QUIET_COST, Q
 import { PRICE_BASE, PRICE_OWNED_GROWTH, PRICE_TIER_GROWTH } from './sim/cosmetics';
 import { BASH_DELAY, BLOCK_COOLDOWN, BLOCK_TIME, DROPPED_SECONDS, SHIELD_SPEED, STUN_IMMUNE, STUN_SECONDS, WEAPONS, WEAPON_LIFE, WEAPON_SURVIVAL } from './sim/weapons';
 import { OFFERS_EACH, OFFER_MAX_MINUTES, OFFER_RANGE, MARK_RANGE } from './sim/offers';
-import { COINS_PER_SHACK, ROD_COST, ROD_GAP, ROD_REACH, SHACKS, SHACK_COST, SHACK_GAP, SHACK_HP, SHACK_SHARE, WEAPON_SHARE, shackFor } from './sim/shacks';
+import { ROAD_MAX, ROAD_METER_COST, ROAD_SPEED } from './sim/roads';
+import { COINS_PER_SHACK, COINS_PER_WAYPOINT, ROD_COST, ROD_GAP, ROD_REACH, SHACKS, SHACK_COST, SHACK_GAP, SHACK_HP, SHACK_SHARE, TELEPORTER_COST, TELEPORT_SECONDS, WAYPOINT_COST, WEAPON_SHARE, shackFor } from './sim/shacks';
 import {
   BALL_DISPENSE_DELAY,
   BALL_PASS_DIST,
@@ -298,7 +299,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <tr><td><kbd>G</kbd> (or <kbd>T</kbd>, then <kbd>4</kbd>)</td><td>Sense your friends: are they in this game, and which way.</td></tr>
         <tr><td><kbd>B</kbd>, then a number</td><td>Rituals: call for a duel with anyone or with a friend, stop looking for one,
         during a duel sense where your opponent is, or find the nearest devil or the way to a flower. Keep still while it lasts.</td></tr>
-        <tr><td><kbd>Z</kbd>, then <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>4</kbd></td><td>Build a shack: a market, a smithy, a bowyer or a cobbler. Then <kbd>F</kbd> or click places it,
+        <tr><td><kbd>Z</kbd>, then <kbd>1</kbd>–<kbd>7</kbd></td><td>Build: a market, a smithy, a bowyer, a cobbler, a lightning rod, a waypoint (for roads) or a teleporter. Then <kbd>F</kbd> or click places it,
         the mouse wheel or <kbd>Z</kbd> turns it (<kbd>Shift</kbd>+<kbd>Z</kbd>: the other way), and <kbd>X</kbd> cancels.</td></tr>
         <tr><td><kbd>J</kbd></td><td>Player quests: take one that hangs here, make one, or see how yours are going (see <i>Player quests</i>). Everything in it has a number key.</td></tr>
         <tr><td><kbd>Tab</kbd> (hold)</td><td>The whole map.</td></tr>
@@ -634,6 +635,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>${dot('bowyer')}<b>Bowyer</b> (an open stand with a pointed green roof and a target): bows and the crossbow.</li>
         <li>${dot('cobbler')}<b>Cobbler</b> (a round hut with a teal roof and a big boot): boots.</li>
         <li>${dot('rod')}<b>Lightning rod</b> (a tall iron pole with a brass point and a yellow bolt): sells nothing, but guards the buildings around it from the storm.</li>
+        <li>${dot('waypoint')}<b>Waypoint</b> (a paved circle with a signpost) and ${dot('teleporter')}<b>teleporter</b> (a dark circle with a bright obelisk): see <i>Roads</i>.</li>
       </ul>
       <h4>Building one</h4>
       <ul>
@@ -660,6 +662,25 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         The next time, the shacks are on their own again unless someone builds a new one.</li>
         <li>So it pays to build shacks of different kinds close together: one rod guards them all. Building one costs as much as one and a half shacks.</li>
         <li>Blades and arrows bring it down like a shack (${SHACK_HP} hits), and it pays a devil the same.</li>
+      </ul>
+      <h4 id="roads">Roads</h4>
+      <ul>
+        <li>Everyone alive is <b>${pct(ROAD_SPEED - 1)} faster on a road</b>, on foot and by bike, whoever built it. Not while sneaking.</li>
+        <li>Roads run between <b>waypoints</b>. A waypoint costs ${WAYPOINT_COST} coins, and each road from it to a waypoint that is there already
+        costs <b>${ROAD_METER_COST} coin${ROAD_METER_COST === 1 ? '' : 's'} a meter</b> on top, so a road twice as long costs twice as much. A road spans at most ${ROAD_MAX} m.</li>
+        <li>While you place one, every waypoint in reach shows a digit and the price of a road to it: press the digit to turn that road on or off.
+        The nearest is on to begin with. You can connect to anyone's waypoints. After placing one you go on with the next; <kbd>X</kbd> stops.</li>
+        <li>Roads <b>curve</b>. They leave a waypoint along one of its four ways, so turning it bends the road, and they bend around trees and rocks by themselves.</li>
+        <li>A road <b>cannot go through a river</b>, but it takes a bridge that is close to its way.</li>
+        <li>A waypoint is brought down like a shack: ${SHACK_HP} hits (on its signpost), or one bolt of lightning. <b>All its roads go with it.</b> It pays a devil +${COINS_PER_WAYPOINT}. A lightning rod guards it too.</li>
+      </ul>
+      <h4>Teleporters</h4>
+      <ul>
+        <li>A teleporter is a waypoint that also takes you to <b>one other teleporter</b>, however far away. One costs <b>${TELEPORTER_COST} coins</b>, and it takes two.</li>
+        <li>The second one you build is linked to your first. <kbd>0</kbd> chooses another teleporter that has no link yet, also someone else's.</li>
+        <li>Stand on it and <b>hold <kbd>E</kbd></b> for ${r1(TELEPORT_SECONDS)} s. Anyone alive can use it, for free, but not on a bike. A stone that stuns you stops it.</li>
+        <li>A column of light stands on it when it goes somewhere. If one of the two comes down, the other goes nowhere until a new one is linked to it.</li>
+        <li>It comes down like a shack, and pays a devil +${COINS_PER_SHACK}. So does lightning burn it: mind where you put it, or build a lightning rod.</li>
       </ul>
       <h4>Buying</h4>
       <ul>

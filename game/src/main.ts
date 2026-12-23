@@ -6,6 +6,8 @@ import { Manual } from './manual';
 import { versionLine } from './version';
 import { ShopPanel } from './shop';
 import { ShackPanel } from './shack';
+import { RoadPlan } from './roadPlan';
+import { isWaypoint } from './sim/shacks';
 import { OfferMenu } from './offerMenu';
 import { shotStats, weaponClass } from './sim/weapons';
 import { FREE_TRACK, ownsTrack, radioStations, track } from './sim/tracks';
@@ -395,6 +397,8 @@ function run(
   hud.onPlace = (kind) => input.place(kind);
   hud.onTurnShack = (dir) => input.turnShack(dir);
   hud.onStopPlacing = () => (input.placing = null);
+  const roadPlan = (hud.roadPlan = new RoadPlan(sim));
+  input.onBuilt = () => roadPlan.reset();
   hud.onFound = (t) => {
     music.play('found');
     view.celebrateTotem(t);
@@ -470,6 +474,7 @@ function run(
         : e.type === 'shackDown' ? (byMe && me.quest?.kind === 'devil' ? 'wreckPaid' : mine || close(e.at, 60) ? 'crash' : null)
         : e.type === 'revenge' ? (byMe ? 'quest' : mine ? 'gasp' : null)
         : e.type === 'draw' ? (byMe || close(e.at, 20) ? (e.weapon === 'longbow' ? 'drawLong' : e.weapon === 'crossbow' ? 'crank' : 'draw') : null)
+        : e.type === 'teleport' ? (byMe || close(e.at, 30) ? 'revive' : null)
         : e.type === 'revive' ? (byMe ? 'revive' : null)
         : e.type === 'serve' ? (byMe || close(e.at, 30) ? 'bounce' : null)
         : e.type === 'pass' ? (mine ? 'catch' : close(e.at, 30) ? 'bounce' : null)
@@ -544,9 +549,20 @@ function run(
     if (me.ghost) input.placing = null;
     const placing = (hud.placing = input.placing);
     if (placing) {
-      placing.problem = sim.buildProblem(me, view.cameraYaw, placing.kind);
-      view.previewShack({ kind: placing.kind, pos: sim.buildSpot(me, view.cameraYaw), turn: input.placingTurn(), ok: !placing.problem });
-    } else view.previewShack(null);
+      const pos = sim.buildSpot(me, view.cameraYaw);
+      const turn = input.placingTurn();
+      if (isWaypoint(placing.kind)) roadPlan.update(pos, turn, now / 1000);
+      else roadPlan.reset();
+      const roads = roadPlan.chosen();
+      placing.links = roads.map((r) => r.to.id);
+      placing.gate = placing.kind === 'teleporter' ? roadPlan.gate(me)?.id : undefined;
+      placing.problem = sim.buildProblem(me, view.cameraYaw, placing.kind, roads);
+      view.previewShack({ kind: placing.kind, pos, turn, ok: !placing.problem });
+    } else {
+      roadPlan.reset();
+      view.previewShack(null);
+    }
+    view.previewRoads(roadPlan);
     view.update(dt, now / 1000);
     hud.update(dt);
     shop.update();

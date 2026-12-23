@@ -33,7 +33,8 @@ import { Boot, isBoot } from './sim/boots';
 import { Deer, DEER_SPEED } from './sim/herding';
 import type { Mushroom } from './sim/mushrooms';
 import { Bike } from './sim/bike';
-import { BuildOrder, Shack, isShackKind } from './sim/shacks';
+import { BuildOrder, Shack, isShackKind, isWaypoint } from './sim/shacks';
+import { ROAD_LINKS } from './sim/roads';
 import { Offer, OfferOrder, isOfferOrder } from './sim/offers';
 import { Glass, Storm } from './sim/storm';
 import { Zone, ZoneId } from './sim/zones';
@@ -610,6 +611,13 @@ export class Host {
 const RITUAL_INPUTS: string[] = ['duel', 'compass', 'devil', 'flowerGuide', 'stop'];
 
 /** Only what belongs in an offer order. */
+const cleanBuild = ({ kind, turn, links, gate }: BuildOrder): BuildOrder => ({
+  kind,
+  turn: Number.isFinite(turn) ? turn : 0,
+  ...(kind === 'teleporter' && Number.isInteger(gate) ? { gate } : {}),
+  ...(isWaypoint(kind) && Array.isArray(links) ? { links: (links as unknown[]).filter((x): x is number => Number.isInteger(x)).slice(0, ROAD_LINKS) } : {}),
+});
+
 const cleanOffer = ({ kind, shack, target, pay, stake, minutes }: OfferOrder): OfferOrder => ({
   kind,
   ...(shack !== undefined ? { shack } : { target }),
@@ -646,7 +654,7 @@ export function sanitizeInput(prev: PlayerInput, i: PlayerInput): PlayerInput {
     ...(prev.boots || isBoot(i?.boots) ? { boots: prev.boots ?? (i.boots as Boot) } : {}),
     ...(prev.buyBike || i?.buyBike ? { buyBike: true } : {}),
     ...(prev.mount || i?.mount ? { mount: true } : {}),
-    ...(prev.build || isShackKind(i?.build?.kind) ? { build: prev.build ?? ({ kind: i.build!.kind, turn: num(i.build!.turn) } satisfies BuildOrder) } : {}),
+    ...(prev.build || isShackKind(i?.build?.kind) ? { build: prev.build ?? cleanBuild(i.build!) } : {}),
     ...(prev.offer || isOfferOrder(i?.offer) ? { offer: prev.offer ?? cleanOffer(i.offer!) } : {}),
     ...(prev.takeOffer !== undefined || typeof i?.takeOffer === 'number' ? { takeOffer: prev.takeOffer ?? i.takeOffer } : {}),
     ...(typeof i?.aim === 'number' && Number.isFinite(i.aim) ? { aim: i.aim } : {}),

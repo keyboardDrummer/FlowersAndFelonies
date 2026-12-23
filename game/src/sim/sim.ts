@@ -36,7 +36,7 @@ import {
   sub,
   v,
   within,
-  wrap,
+  wrap, wrapCoord,
   wrapDelta,
 } from './math';
 import {
@@ -141,23 +141,28 @@ import {
   BUILD_SLOPE,
   BuildOrder,
   COINS_PER_SHACK,
+  COINS_PER_WAYPOINT,
   ROD_GAP,
-  ROD_HEIGHT,
   ROD_REACH,
   SHACK_GAP,
-  SHACK_HEIGHT,
   SHACK_HP,
   SHACK_RANGE,
+  TELEPORT_SECONDS,
+  WAYPOINT_RADIUS,
   Shack,
   ShackKind,
   isShop,
+  isWaypoint,
+  shackBody,
   shackCost,
   shackEarned,
   shackFor,
+  shackHeight,
   shackRadius,
   seenByGhosts,
   shackSpec,
 } from './shacks';
+import { ROAD_SPEED, Road, RoadNet, RoadOption, roadCost, roadOptions } from './roads';
 import {
   ATTACH_RANGE,
   ATTACKER_SECONDS,
@@ -598,6 +603,12 @@ export interface PlayerInput {
   takeOffer?: number;
 }
 
+/** A waypoint's place and turn, in the hundredths that guests get: a road is worked out from them, and must run the same for everyone. */
+const waypointAt = (pos: Vec2, turn: number) => {
+  const r = (x: number) => Math.round(x * 100) / 100;
+  return { pos: { x: r(wrapCoord(pos.x)), z: r(wrapCoord(pos.z)) }, turn: r(turn) };
+};
+
 export const emptyInput = (): PlayerInput => ({
   move: v(0, 0),
   sprint: false,
@@ -686,6 +697,8 @@ export interface Player {
   /** The flower or mushroom being picked (they share one series of ids), and for how many seconds so far. */
   pickTarget: number | null;
   pickProgress: number;
+  /** Holding E on a teleporter: for how long (seconds). Below 0: just taken, and E must be let go first. */
+  warp?: number;
   /** Picking someone's pocket: whose (player id), since when, and when it succeeds. */
   steal: { victim: number; start: number; end: number } | null;
   /** The last theft from this player: when, what it took, and whether they noticed yet. Forgotten once they can be robbed again. */
@@ -999,6 +1012,7 @@ export type EventType =
   | 'bike'
   | 'bikeEnd'
   | 'build'
+  | 'teleport'
   | 'shackHit'
   | 'shackDown'
   | 'block'
@@ -1155,6 +1169,7 @@ export class Sim {
   /** The shacks players built, seen only by the living (but markets by ghosts too). They stand until someone brings them down. */
   readonly shacks: Shack[] = [];
   private nextShackId = 1;
+  private readonly roadNet: RoadNet;
   /** The quests players made for each other, taken or not (see offers.ts). */
   readonly offers: Offer[] = [];
   private nextOfferId = 1;
@@ -1227,6 +1242,7 @@ export class Sim {
       this.totems.push({ id: this.nextTotemId++, kind: 'judge', pos: this.findTotemSpot(undefined, judgeRng), readyAt: 0, charges: 1 });
     }
     this.shackRng = new Rng(seed * 6700417 + 5);
+    this.roadNet = new RoadNet(this.world);
     this.keepNeutralShacks();
     // Blooms start anywhere, with their flowers. Their own random numbers too.
     this.bloomRng = new Rng(seed * 49979687 + 29);
@@ -1533,17 +1549,19 @@ export class Sim {
 
   /**
    * Why a player facing this way cannot build this kind now, in a few words; null when they can. Shops keep SHACK_GAP
-   * apart; a lightning rod only ROD_GAP from anything, so it can stand among the shops it guards.
+   * apart; a lightning rod only ROD_GAP from anything, so it can stand among the shops it guards. A waypoint comes with
+   * these roads.
    */
-  buildProblem(p: Player, facing = p.facing, kind: ShackKind = 'melee'): string | null {
+  buildProblem(p: Player, facing = p.facing, kind: ShackKind = 'melee', roads: readonly Road[] = []): string | null {
     if (p.ghost) return 'ghosts cannot build';
     if (p.ride) return 'get off the bike first';
-    const cost = shackCost(kind);
+    const cost = shackCost(kind) + roads.reduce((sum, r) => sum + roadCost(r.length), 0);
     if (p.coins < cost) return `it costs ${cost} coins`;
     const w = this.world;
     const c = this.buildSpot(p, facing);
     if (isShop(kind) && this.shacks.some((s) => isShop(s.kind) && dist(s.pos, c) < SHACK_GAP)) return 'too close to another shack';
     if (this.shackNear(c, ROD_GAP)) return 'too close to another building';
+    if (!isWaypoint(kind) && this.roads.on(c, shackRadius(kind))) return 'a road is in the way';
     const markers = this.fields.map((h) => h.arena.center);
     // (Totems only ghosts can see do not count: that would give them away, and ghosts float through shacks.)
     const totems = this.totems.filter((t) => t.readyAt <= this.time && !ghostOnly(t.kind)).map((t) => t.pos);
@@ -1558,7 +1576,66 @@ export class Sim {
       lo = Math.min(lo, w.groundAt(q));
       hi = Math.max(hi, w.groundAt(q));
     }
-    return hi - lo > BUILD_SLOPE ? 'too steep' : null;
+    if (hi - lo > BUILD_SLOPE) return 'too steep';
+    return roads.find((r) => r.problem)?.problem ?? null;
+  }
+
+  /** The roads there are now. */
+  get roads(): RoadNet {
+    return this.roadNet.update(this.shacks);
+  }
+
+  /** The waypoints that a new one here, turned this way, could get a road to, and those roads. */
+  roadOptions(at: Vec2, turn: number): RoadOption[] {
+    return roadOptions(this.world, waypointAt(at, turn), this.shacks);
+  }
+
+  /** The teleporter this one is linked to, if any. It has one link, made when the newer of the two was built. */
+  gateOf(s: Shack): Shack | undefined {
+    return s.kind !== 'teleporter' ? undefined : this.shacks.find((x) => x.kind === 'teleporter' && (x.id === s.gate || x.gate === s.id));
+  }
+
+  /** The teleporters a new one can be linked to (not linked yet, or their other end is gone): p's own first, then the nearest. */
+  freeGates(p: Player): Shack[] {
+    return this.shacks
+      .filter((s) => s.kind === 'teleporter' && !this.gateOf(s))
+      .sort((a, b) => Number(b.owner === p.id) - Number(a.owner === p.id) || dist(a.pos, p.pos) - dist(b.pos, p.pos));
+  }
+
+  /** The teleporter a player stands on, if any. Ghosts do not see them, and riders must get off first. */
+  gateAt(p: Player): Shack | undefined {
+    return p.ghost || p.ride ? undefined : this.shacks.find((s) => s.kind === 'teleporter' && within(s.pos, p.pos, WAYPOINT_RADIUS));
+  }
+
+  /** How far along a player is in being taken to the other teleporter, 0 to 1. */
+  warpProgress(p: Player): number {
+    return Math.max(0, p.warp ?? 0) / TELEPORT_SECONDS;
+  }
+
+  /** Holding E on a linked teleporter takes you to the other one. Returns whether E does this now. */
+  private teleport(p: Player, held: boolean, dt: number): boolean {
+    const from = held && !p.action ? this.gateAt(p) : undefined;
+    const to = from && this.gateOf(from);
+    if (!from || !to) {
+      // (Once you arrive, E must be let go before it takes you back.)
+      if (!held || !((p.warp ?? 0) < 0)) p.warp = 0;
+      return false;
+    }
+    if ((p.warp ?? 0) < 0) return true;
+    p.warp = (p.warp ?? 0) + dt;
+    if (p.warp < TELEPORT_SECONDS) return true;
+    p.warp = -1;
+    p.pos = { ...to.pos };
+    p.vel = v(0, 0);
+    p.glide = 0;
+    this.log('teleport', `${p.name} left by teleporter`, 'info', [p.id], from.pos);
+    this.log('teleport', `${p.name} came out of a teleporter`, 'info', [p.id], to.pos);
+    return true;
+  }
+
+  /** How much faster (1: not) a player is for being on a road. Ghosts do not even see them. */
+  roadBoost(p: Player): number {
+    return !p.ghost && !p.sneaking && this.roads.on(p.pos) ? ROAD_SPEED : 1;
   }
 
   /** Whether any shack stands this close to a point. */
@@ -1707,9 +1784,10 @@ export class Sim {
     }
     if (best !== undefined) return best;
     for (const s of this.shacks) {
-      const d = dist(me.pos, s.pos);
+      const { pos } = shackBody(s);
+      const d = dist(me.pos, pos);
       if (s.owner === me.id || d > maxRange) continue;
-      const off = Math.abs(angleDiff(heading(sub(s.pos, me.pos)), aim));
+      const off = Math.abs(angleDiff(heading(sub(pos, me.pos)), aim));
       if (off * d < 1.2 && d < (best ?? Infinity)) best = d;
     }
     return best ?? ARROW_DEFAULT_RANGE;
@@ -1859,6 +1937,7 @@ export class Sim {
     q.ritual = null;
     q.pickTarget = null;
     q.pickProgress = 0;
+    q.warp = 0;
     q.steal = null;
     q.sprinting = false;
     q.sneaking = false;
@@ -1986,13 +2065,14 @@ export class Sim {
     const drop = input.interact && !p.steal && !this.robbing.has(p.id) && !this.grabbing.has(p.id) ? this.grabbable(p) : undefined;
     const stealing = input.interact && !drop && !totem && !field && p.pickTarget === null && this.steal(p);
     if (!stealing) p.steal = null;
+    const warping = this.teleport(p, input.interact && !drop && !totem && !field && !stealing, dt);
     if (drop) {
       this.grab(p, drop);
     } else if (totem) {
       this.useTotem(p, totem);
     } else if (field) {
       this.serve(field, p);
-    } else if (input.interact && !p.ghost && !p.ride && !stealing) {
+    } else if (input.interact && !p.ghost && !p.ride && !stealing && !warping) {
       const mushroom = this.pickableMushroom(p);
       if (mushroom) this.pickMushroom(p, mushroom, dt);
       else this.pick(p, dt);
@@ -2058,6 +2138,7 @@ export class Sim {
     if (p.action) speed *= p.action.kind === 'block' ? SHIELD_SPEED : 0.5;
     // Walking (or sprinting) backwards, against the way you face, is a little slower.
     if (moving && Math.abs(angleDiff(heading(move), p.facing)) > Math.PI / 2) speed *= BACKWARD_SPEED;
+    if (!picking) speed *= this.roadBoost(p);
     if (p.ghost) speed = WALK_SPEED * GHOST_SPEED;
     if (moving && !p.ghost) {
       // Uphill is slower, downhill a little faster.
@@ -2558,11 +2639,20 @@ export class Sim {
 
   /** Builds a shack in front of p, if they can pay for it and the ground there is clear. */
   private build(p: Player, order: BuildOrder, facing = p.facing) {
-    if (this.buildProblem(p, facing, order.kind)) return;
-    const cost = shackCost(order.kind);
+    // The teleporter to link it to may just have come down, or been linked to another.
+    const gate = order.kind === 'teleporter' && order.gate !== undefined ? this.freeGates(p).find((s) => s.id === order.gate) : undefined;
+    if (order.gate !== undefined && !gate) return;
+    const wanted = isWaypoint(order.kind) ? [...new Set(order.links)] : [];
+    const at = this.buildSpot(p, facing);
+    const roads = wanted.length ? this.roadOptions(at, order.turn).filter((r) => wanted.includes(r.to.id)) : [];
+    // (A waypoint it was to have a road to may just have come down.)
+    if (roads.length < wanted.length || this.buildProblem(p, facing, order.kind, roads)) return;
+    const cost = shackCost(order.kind) + roads.reduce((sum, r) => sum + r.cost, 0);
     p.coins -= cost;
-    const s = this.placeShack(order.kind, this.buildSpot(p, facing), order.turn, p);
-    this.log('build', `${p.name} built ${shackSpec(s.kind).article} (−${cost})`, 'good', [p.id], s.pos);
+    const s = this.placeShack(order.kind, at, order.turn, p, roads.map((r) => r.to.id));
+    if (gate) s.gate = gate.id;
+    const what = !roads.length ? '' : roads.length === 1 ? ' and a road' : ` and ${roads.length} roads`;
+    this.log('build', `${p.name} built ${shackSpec(s.kind).article}${what} (−${cost})`, 'good', [p.id], s.pos);
   }
 
   /**
@@ -2577,15 +2667,16 @@ export class Sim {
       } else if (!all.length) {
         // As far from the other shacks as a few tries allow, and not on top of anyone.
         const spots = Array.from({ length: 8 }, () => this.findTotemSpot(undefined, this.shackRng));
-        const gap = (c: Vec2) => (this.players.some((p) => dist(p.pos, c) < 6) ? 0 : Math.min(Infinity, ...this.shacks.map((s) => dist(s.pos, c))));
+        const gap = (c: Vec2) => (this.players.some((p) => dist(p.pos, c) < 6) || this.roads.on(c, 1) ? 0 : Math.min(Infinity, ...this.shacks.map((s) => dist(s.pos, c))));
         this.placeShack(kind, spots.reduce((a, b) => (gap(b) > gap(a) ? b : a)), this.shackRng.range(0, Math.PI * 2));
       }
     }
   }
 
-  /** Puts a new shack on the map, whatever stands there. */
-  placeShack(kind: ShackKind, pos: Vec2, turn: number, owner?: Player): Shack {
-    const s: Shack = { id: this.nextShackId++, kind, pos: wrap(pos), turn, hp: SHACK_HP, owner: owner?.id ?? -1, ownerName: owner?.name ?? 'Someone', sales: 0 };
+  /** Puts a new shack on the map, whatever stands there. A waypoint gets roads to the ones with these ids. */
+  placeShack(kind: ShackKind, pos: Vec2, turn: number, owner?: Player, links: number[] = []): Shack {
+    if (isWaypoint(kind)) ({ pos, turn } = waypointAt(pos, turn));
+    const s: Shack = { id: this.nextShackId++, kind, pos: wrap(pos), turn, hp: SHACK_HP, owner: owner?.id ?? -1, ownerName: owner?.name ?? 'Someone', sales: 0, ...(links.length ? { links } : {}) };
     this.shacks.push(s);
     return s;
   }
@@ -2612,8 +2703,9 @@ export class Sim {
     this.shacks.splice(this.shacks.indexOf(s), 1);
     let bonus = '';
     if (by?.quest?.kind === 'devil') {
-      this.award(by, this.pay.shack);
-      bonus = ` (+${this.pay.shack})`;
+      const pay = s.kind === 'waypoint' ? COINS_PER_WAYPOINT : this.pay.shack;
+      this.award(by, pay);
+      bonus = ` (+${pay})`;
     }
     this.log('shackDown', `${who} ${by || weapon ? 'brought' : 'burned'} down ${name}${bonus}`, 'bad', involves, s.pos, undefined, weapon);
     this.failProtection((o) => o.shack === s.id, by, s.pos);
@@ -2664,7 +2756,7 @@ export class Sim {
     const forGhosts = solidFor(true);
     const forLiving = solidFor(false);
     // A shack is solid for the living; ghosts float through it.
-    const shacks = this.shacks.map((s) => ({ pos: s.pos, radius: shackRadius(s.kind) }));
+    const shacks = this.shacks.map(shackBody);
     const pushOut = (p: Player, solids: Obstacle[]) => {
       for (const o of solids) {
         const min = o.radius + PLAYER_RADIUS;
@@ -2888,7 +2980,7 @@ export class Sim {
 
   /** Open ground this far from a spot, trying to the left of a heading first; the spot itself if there is none. */
   private freeSpotBy(pos: Vec2, r: number, facing: number): Vec2 {
-    const solid = [...this.shacks, ...this.totems].map((o) => o.pos);
+    const solid = [...this.shacks.map((s) => shackBody(s).pos), ...this.totems.map((t) => t.pos)];
     for (const turn of [0.5, -0.5, 0.75, -0.75, 0.25, -0.25, 1, 0]) {
       const c = wrap(add(pos, scale(fromHeading(facing + turn * Math.PI), r)));
       if (this.world.blocked(c) || this.world.obstaclesNear(c, PLAYER_RADIUS).length > 0) continue;
@@ -2973,7 +3065,7 @@ export class Sim {
       b.heading = angleDiff(b.heading + Math.max(-BIKE_TURN * dt, Math.min(BIKE_TURN * dt, off)), 0);
       const back = Math.abs(off) > BIKE_REVERSE_ANGLE;
       // Slower through a sharp turn; steering right back brakes before turning around.
-      target = back ? BIKE_BOARD_SPEED : BIKE_TOP * len(move) * Math.max(0.35, Math.cos(off));
+      target = back ? BIKE_BOARD_SPEED : BIKE_TOP * this.roadBoost(p) * len(move) * Math.max(0.35, Math.cos(off));
       slow = BIKE_BRAKE;
     }
     b.speed = b.speed < target ? Math.min(target, b.speed + BIKE_ACCEL * dt) : Math.max(target, b.speed - slow * dt);
@@ -3184,8 +3276,9 @@ export class Sim {
     }
     // A shack within reach takes one hit a strike. (It is too big to be inside a spear's point.)
     for (const s of [...this.shacks]) {
-      const d = dist(p.pos, s.pos);
-      if (d - shackRadius(s.kind) > range || Math.abs(angleDiff(heading(sub(s.pos, p.pos)), p.facing)) > arc) continue;
+      const { pos, radius } = shackBody(s);
+      const d = dist(p.pos, pos);
+      if (d - radius > range || Math.abs(angleDiff(heading(sub(pos, p.pos)), p.facing)) > arc) continue;
       this.hitShack(s, p, (p.item ?? 'sword') as Weapon);
     }
   }
@@ -3262,7 +3355,7 @@ export class Sim {
 
   /** An arrow below a shack's roof hits it. A stone, or the builder's own arrow, just stops there. */
   private shotHitsShack(a: Arrow, ground: number): boolean {
-    const s = this.shacks.find((x) => a.y < ground + (isShop(x.kind) ? SHACK_HEIGHT : ROD_HEIGHT) && dist(x.pos, a.pos) < shackRadius(x.kind));
+    const s = this.shacks.find((x) => a.y < ground + shackHeight(x.kind) && dist(shackBody(x).pos, a.pos) < shackRadius(x.kind));
     if (!s) return false;
     if (!a.stone) this.hitShack(s, this.player(a.owner), a.weapon ?? 'bow');
     return true;
@@ -4044,7 +4137,7 @@ export class Sim {
       return;
     }
     d.pos = to;
-    const solid = [...this.world.obstaclesNear(to, 0.5), ...this.shacks.map((s) => ({ pos: s.pos, radius: shackRadius(s.kind) }))];
+    const solid = [...this.world.obstaclesNear(to, 0.5), ...this.shacks.map(shackBody)];
     for (const o of solid) {
       const r = o.radius + 0.45;
       const off = sub(d.pos, o.pos);
@@ -4208,7 +4301,12 @@ export class Sim {
         // Mostly at someone or a shack under the cloud: the bolt lands where they will be if they keep going, so they
         // have to turn or stop to get away (which on the wet ground only sprint boots do quickly).
         const people = this.players.filter((p) => !p.ghost && within(p.pos, c, STORM_RADIUS)).map((p) => wrap(add(p.pos, scale(p.vel, STRIKE_WARNING * STRIKE_LEAD))));
-        const marks = [...people, ...this.shacks.map((x) => x.pos).filter((x) => within(x, c, STORM_RADIUS))];
+        const under = this.shacks.filter((x) => within(x.pos, c, STORM_RADIUS));
+        const waypoints = under.filter((x) => x.kind === 'waypoint');
+        const marks = [...people, ...under.filter((x) => x.kind !== 'waypoint').map((x) => x.pos)];
+        // All waypoints together count as one mark: otherwise a handful of them would keep the bolts off the shops for
+        // far less than a lightning rod costs.
+        if (waypoints.length) marks.push(rng.pick(waypoints).pos);
         let pos =
           marks.length && rng.next() < STRIKE_AIMED ? { ...marks[rng.int(0, marks.length)] } : wrap(add(c, scale(fromHeading(rng.range(0, Math.PI * 2)), STORM_RADIUS * Math.sqrt(rng.next()))));
         // A bolt that would hit a guarded building goes to its lightning rod instead: woe to whoever stands by the rod.
