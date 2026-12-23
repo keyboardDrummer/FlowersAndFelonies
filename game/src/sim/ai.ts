@@ -470,6 +470,8 @@ const PICKER_SEEN = 40;
 const SEARCH_COST = 55;
 /** A game with this many players (counting those on their way) is full: a bot not in it already looks for something else. */
 export const FULL = { crown: 8, ball: 6, shoot: 5 };
+/** Looking for the crown, a bot circles a bush at this distance. */
+const CROWN_CIRCLE = 2.6;
 /** With the crown on, a bot runs for it when someone who sees it comes this close, ... */
 const CROWN_FLEE = 9;
 /** ...and moves to a new hiding place this far away at least once the crown has glinted. */
@@ -585,7 +587,9 @@ export class BotBrain {
   private revengeRoll: { deaths: number; wants: boolean } | null = null;
   /** Play only this kind of game (a playtest). */
   only: 'hunt' | 'crown' | null = null;
-  /** With the crown on: where it hides. Without: a place it goes to look when it has no trail. And the glint it chose that after. */
+  /** Looking for the crown: the trail it follows (by when that was), where it looked, and what it looks into now, since when, circling which way. */
+  private crownHunt: { arenaId: number; since: number; looked: Vec2[]; at: Vec2 | null; from: number | null; way: number } | null = null;
+  /** With the crown on: where it hides, and the glint it chose that after. */
   private crownPlan: { arenaId: number; hideout: Vec2; glint: number; run: boolean } | null = null;
   /** Who it is after during a quest. */
   targetPlayer: number | null = null;
@@ -2876,14 +2880,73 @@ export class BotBrain {
       if (d < CROWN_REACH - 0.2) input.interact = true;
       return;
     }
-    // A trail to follow: where it was last seen, or glinted, and the hiding places around that.
-    if (this.sightings.has(wearer.id)) return this.searchFor(input, wearer.id);
-    // Nothing to go on: walk from bush to bush.
-    let plan = this.crownPlan;
-    if (plan?.arenaId !== spot.arena.id || dist(p.pos, plan.hideout) < 3) {
-      plan = this.crownPlan = { arenaId: spot.arena.id, hideout: this.crownBush(spot, 6), glint: 0, run: false };
+    this.seekCrown(input, spot, wearer.id);
+  }
+
+  /**
+   * Looks for whoever hides with the crown, always on the move: from one hiding place to the next, circling each while
+   * looking into it. Around the last glint or sighting if there was one, otherwise all over the area.
+   */
+  private seekCrown(input: PlayerInput, spot: CrownSpot, wearer: number) {
+    const { sim, player: p } = this;
+    const now = sim.time;
+    // The freshest trail. (Where they were when they took it says nothing: they ran off unseen.)
+    const seen = this.sightings.get(wearer);
+    let trail = spot.glint;
+    if (seen && seen.t > spot.hiddenAt && seen.t > (trail?.at ?? 0)) trail = { pos: seen.pos, at: seen.t };
+    const since = trail?.at ?? spot.hiddenAt;
+    let hunt = this.crownHunt;
+    if (hunt?.arenaId !== spot.arena.id || hunt.since !== since) {
+      hunt = this.crownHunt = { arenaId: spot.arena.id, since, looked: [], at: null, from: null, way: this.rng.next() < 0.5 ? 1 : -1 };
     }
-    this.moveTo(input, plan.hideout, false);
+    if (hunt.from !== null && now - hunt.from > SPOT_SECONDS + 0.4) {
+      hunt.looked.push(hunt.at!);
+      hunt.at = null;
+    }
+    if (!hunt.at) {
+      hunt.at = this.crownHaunt(spot, trail, hunt.looked);
+      hunt.from = null;
+      // Looked everywhere: once more, for they may have moved.
+      if (!hunt.at) hunt.looked = [];
+    }
+    const at = hunt.at ?? spot.arena.center;
+    const d = dist(p.pos, at);
+    if (d > CROWN_CIRCLE + 1) this.moveTo(input, at, d > 9 && p.stamina > 1.5 && !p.exhausted);
+    else {
+      const off = heading(sub(p.pos, at)) + 0.7 * hunt.way;
+      this.moveTo(input, wrap(add(at, scale(fromHeading(off), CROWN_CIRCLE))), false);
+    }
+    if (hunt.at && d < STARE_FROM) {
+      hunt.from ??= now;
+      if (d > 0.2) input.face = heading(sub(at, p.pos));
+    }
+  }
+
+  /** The next bush or tree to look behind for the crown: close by, close to the trail, and not where others look already. */
+  private crownHaunt(spot: CrownSpot, trail: { pos: Vec2; at: number } | null, looked: Vec2[]): Vec2 | null {
+    const { sim, player: p } = this;
+    const { center, radius } = spot.arena;
+    // How far they can have got since.
+    const reach = trail ? 6 + WALK_SPEED * SNEAK_SPEED * (sim.time - trail.at) : Infinity;
+    const others = sim.players.filter((q) => q !== p && !q.ghost && within(q.pos, center, radius + 5) && sim.canSeePlayer(p, q));
+    const places = [
+      ...sim.world.bushesNear(center, radius).map((b) => ({ pos: b.pos, cost: 0 })),
+      ...sim.world.treesNear(center, radius).map((t) => ({ pos: t.pos, cost: 5 })),
+    ];
+    let best: Vec2 | null = null;
+    let bestScore = Infinity;
+    for (const { pos, cost } of places) {
+      if (looked.some((l) => dist(l, pos) < 1)) continue;
+      const off = trail ? dist(trail.pos, pos) : 0;
+      const score =
+        cost + 0.7 * dist(p.pos, pos) + 0.5 * off + (off > reach ? 15 : 0) + this.rng.range(0, 8) +
+        others.reduce((n, q) => n + Math.max(0, 8 - dist(q.pos, pos)), 0);
+      if (score < bestScore) {
+        bestScore = score;
+        best = { ...pos };
+      }
+    }
+    return best;
   }
 
   /** With the crown on: runs while nobody can see it, then lies low, and moves on when the crown has given it away. */

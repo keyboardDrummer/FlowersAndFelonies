@@ -100,6 +100,8 @@ function crownTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
   const w = sim.world;
   const rng = new Rng((Math.random() * 1e9) | 0);
   const ai = new AIDirector(sim, (Math.random() * 1e9) | 0);
+  // Only this one: otherwise some of the others go and play with another crown.
+  sim.crowns.splice(1);
   // (A map without room for a crown: then around the start.)
   const { center, radius } = sim.crowns[0]?.arena ?? { center: w.spawnPoint, radius: 26 };
   // Nobody starts near it: you just outside its area, the others further off, each from their own side.

@@ -42,6 +42,8 @@ export interface CrownSpot {
   until: number | null;
   /** When the next crown comes up, somewhere else; null while there is one here. */
   nextAt: number | null;
+  /** When its wearer's head start ends or ended. */
+  hiddenAt: number;
   /** When it glints next, and pays next, while worn. */
   glintAt: number;
   payAt: number;

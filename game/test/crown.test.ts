@@ -3,7 +3,7 @@ import { Guest, makeSnapshot } from '../src/net';
 import { startPlaytest } from '../src/playtest';
 import { AIDirector } from '../src/sim/ai';
 import { CROWN_CLEAR, CROWN_CLOSE_PAY, CROWN_GAP, CROWN_GLINT_EVERY, CROWN_GLINT_SECONDS, CROWN_LEASH, CROWN_PAY_SECONDS, CROWN_STAY, CROWN_VEIL, COINS_PER_CROWN } from '../src/sim/crown';
-import { Vec2, add, dist, v } from '../src/sim/math';
+import { Vec2, add, dist, len, v } from '../src/sim/math';
 import { botProfiles } from '../src/sim/roster';
 import { PlayerInput, SPOT_SECONDS, Sim, emptyInput } from '../src/sim/sim';
 import { World } from '../src/sim/world';
@@ -205,6 +205,29 @@ describe('hidden crown', () => {
       }
     }
     expect(near).toBeLessThan(10);
+  });
+
+  it('bots go looking as soon as someone has it, and keep moving while they look', () => {
+    let still = 0;
+    let total = 0;
+    for (const seed of [1, 2, 3]) {
+      const sim = new Sim(new World(seed), seed);
+      const test = startPlaytest('crown', sim, { humanName: 'Me', humanSkills: skills, humanTag: null });
+      expect(sim.crowns).toHaveLength(1);
+      const [spot] = sim.crowns;
+      for (let t = 0; t < 60; t += DT) {
+        test.step(DT);
+        sim.step(DT);
+        if (spot.wearer === null) continue;
+        for (const p of sim.players) {
+          if (p === test.me || p.id === spot.wearer) continue;
+          total++;
+          if (len(p.vel) < 0.3) still++;
+        }
+      }
+    }
+    expect(total).toBeGreaterThan(5000);
+    expect(still / total).toBeLessThan(0.1);
   });
 
   it('has a playtest with nobody near the crown, and you the closest', () => {

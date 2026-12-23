@@ -1228,7 +1228,7 @@ export class Sim {
     for (let i = 0; i < (opts.crowns ?? zone.games.crowns ?? CROWN_SPOTS); i++) {
       // The first one is not too far from the start.
       const a = (i === 0 ? this.findCrownSite(world.spawnPoint, 40, 130) : null) ?? this.findCrownSite(v(0, 0), 0, world.halfSize * 1.4);
-      if (a) this.crowns.push({ arena: a, pos: { ...a.center }, wearer: null, until: null, nextAt: null, glintAt: 0, payAt: 0, glint: null });
+      if (a) this.crowns.push({ arena: a, pos: { ...a.center }, wearer: null, until: null, nextAt: null, hiddenAt: 0, glintAt: 0, payAt: 0, glint: null });
     }
     this.shackRng = new Rng(seed * 6700417 + 5);
     this.keepNeutralShacks();
@@ -3904,7 +3904,8 @@ export class Sim {
     c.pos = { ...p.pos };
     c.until ??= this.time + CROWN_STAY;
     c.glint = null;
-    c.glintAt = this.time + CROWN_VEIL + CROWN_GLINT_EVERY;
+    c.hiddenAt = this.time + CROWN_VEIL;
+    c.glintAt = c.hiddenAt + CROWN_GLINT_EVERY;
     c.payAt = this.time + CROWN_VEIL + CROWN_PAY_SECONDS;
     // Whoever was looking at them loses them.
     for (const q of this.players) {
