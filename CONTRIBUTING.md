@@ -28,6 +28,22 @@ The preview is rebuilt a few minutes after each push, once the tests pass, and
 removed when the pull request is closed. Pull requests from forks get no
 preview.
 
+## Adding things without getting in each other's way
+
+Several features are usually being built at once. To keep them from
+conflicting, a feature lives in files of its own, and only adds a line to a
+list elsewhere:
+
+- **A building**: `game/src/buildings/`, two files (its rules and texts, and its
+  model) and a line in `index.ts` and `models.ts`.
+- **A feature with rules of its own**: a file in `game/src/sim/rules/`, added in
+  `rules/index.ts`. Its numbers, state, id counters, what guests are sent and
+  what players can order all go in that file.
+- **Lists have one item per line**, in alphabetical order where the order does
+  not matter, so that two additions end up in different places. Add yours where
+  it belongs, not at the end. `npm run format:imports` does this for imports,
+  and a test checks it.
+
 ## Before opening a pull request
 
 In `game/`:

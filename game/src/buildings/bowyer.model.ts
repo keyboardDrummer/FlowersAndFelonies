@@ -2,12 +2,12 @@ import * as THREE from 'three';
 import { weaponDisplay } from '../render/weapons';
 import {
   BuildingModel,
-  Site,
   DARK,
-  PLANK,
-  WOOD,
   lambert,
+  PLANK,
   shade,
+  Site,
+  WOOD,
 } from './modelKit';
 
 /** An open, tall stand on four posts with a pointed green roof, bows on its rack and a target at its side. */

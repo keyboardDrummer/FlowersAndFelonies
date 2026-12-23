@@ -129,7 +129,7 @@ export function botProfiles(n: number): BotProfile[] {
 /** The options for a game with this many bots. */
 export function worldOptionsFor(_bots: number) {
   // How many games and totems there are is up to the zone (see zones.ts), whatever the crowd.
-  // Revival totems: the map's area sets how many, the crowd how many charges each has (see sim.ts).
+  // Revival totems: the map's area sets how many, the crowd how many charges each has (see rules/totems.ts).
   return {};
 }
 

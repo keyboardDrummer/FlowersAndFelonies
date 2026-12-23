@@ -1,5 +1,5 @@
 import { building } from './building';
-import { WEAPON_SHARE, weaponStock, weaponsOf } from './weaponShop';
+import { WEAPON_SHARE, weaponsOf, weaponStock } from './weaponShop';
 
 export const bowyer = building({
   id: 'ranged',

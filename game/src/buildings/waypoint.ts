@@ -1,4 +1,4 @@
-import { SHACK_HP, building, drawDot } from './building';
+import { building, drawDot, SHACK_HP } from './building';
 import { pct } from './format';
 
 /** A waypoint on its own. Its roads come on top, by the meter (see roadCost). */

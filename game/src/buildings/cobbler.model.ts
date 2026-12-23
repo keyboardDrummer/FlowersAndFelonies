@@ -2,11 +2,11 @@ import * as THREE from 'three';
 import { bootDisplay } from '../render/boots';
 import {
   BuildingModel,
-  Site,
   DARK,
   HOLE,
   PLANK,
   shade,
+  Site,
 } from './modelKit';
 
 /** A round plastered hut under a cone of teal shingles, with a round window, a bench and boots on it. */

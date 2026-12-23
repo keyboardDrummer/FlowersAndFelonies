@@ -2,13 +2,13 @@ import * as THREE from 'three';
 import { weaponDisplay } from '../render/weapons';
 import {
   BuildingModel,
-  Site,
   DARK,
+  lambert,
   PLANK,
+  shade,
+  Site,
   STONE,
   WOOD,
-  lambert,
-  shade,
 } from './modelKit';
 
 /** A closed wooden hut with a counter, an orange gable roof, a forge's chimney and an anvil. */

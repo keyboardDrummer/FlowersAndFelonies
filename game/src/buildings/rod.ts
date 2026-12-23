@@ -1,5 +1,5 @@
 import { within } from '../sim/math';
-import { SHACK_COST, SHACK_HP, building } from './building';
+import { building, SHACK_COST, SHACK_HP } from './building';
 
 /** A lightning rod costs as much as one and a half shacks. */
 export const ROD_COST = Math.round(SHACK_COST * 1.5);

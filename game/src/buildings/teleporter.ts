@@ -1,4 +1,4 @@
-import { COINS_PER_SHACK, building, drawDot } from './building';
+import { building, COINS_PER_SHACK, drawDot } from './building';
 import { escapeHtml, r1 } from './format';
 import { roadNode, roadsText } from './waypoint';
 

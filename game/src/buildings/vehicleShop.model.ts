@@ -3,11 +3,11 @@ import { buildBike } from '../render/bike';
 import { buildZeppelin } from '../render/zeppelin';
 import {
   BuildingModel,
-  Site,
-  PLANK,
-  WOOD,
   lambert,
+  PLANK,
   shade,
+  Site,
+  WOOD,
 } from './modelKit';
 
 /** A small hangar: a round blue roof from the ground up, open in front, with a bike in the doorway, tyres outside and a little zeppelin for a sign. */

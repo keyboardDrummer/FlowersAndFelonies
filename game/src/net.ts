@@ -1,49 +1,65 @@
 import Peer, { DataConnection, PeerOptions } from 'peerjs';
-import { Vec2, clampLen, dist, v, wrap, wrapDelta } from './sim/math';
+import {
+  clampLen,
+  dist,
+  v,
+  Vec2,
+  wrap,
+  wrapDelta,
+} from './sim/math';
 import {
   ARROW_GRAVITY,
   ARROW_SPEED,
-  Arrow, DroppedWeapon,
   BALL_GRAVITY,
-  BallField,
-  Bloom,
-  Flower,
+  emptyInput,
   GameResult,
   JUMP_AIR_TIME,
   JUMP_SPEED,
   JUMP_STAMINA,
-  Pigeon,
   Player,
   PlayerInput,
-  ShootSpot,
   Sim,
   SimCounters,
   SimEvent,
-  Totem,
-  emptyInput,
   stepFall,
-  isVehicleKind,
 } from './sim/sim';
 import { AIDirector, Personality } from './sim/ai';
 import { Rng } from './sim/math';
-import { PUBLIC_PLAYERS, balanceBots } from './sim/roster';
-import { SeekKind, Skills, isValidBuild } from './sim/skills';
-import { Wardrobe, sanitizeWardrobe } from './sim/cosmetics';
-import { Weapon, isWeapon } from './sim/weapons';
-import { Boot, isBoot } from './sim/boots';
-import { Deer, DEER_SPEED } from './sim/herding';
-import type { Mushroom } from './sim/mushrooms';
-import { Bike } from './sim/bike';
-import { ZEPPELIN_TOP, Zeppelin } from './sim/zeppelin';
-import { BuildOrder, Shack, isShackKind, isWaypoint } from './sim/shacks';
-import { ROAD_LINKS } from './sim/roads';
-import { Contract, ContractOrder, isContractOrder } from './sim/contracts';
-import { Glass, Storm } from './sim/storm';
+import { balanceBots, PUBLIC_PLAYERS } from './sim/roster';
+import { isValidBuild, SeekKind, Skills } from './sim/skills';
+import { sanitizeWardrobe, Wardrobe } from './sim/cosmetics';
+import { DEER_SPEED } from './sim/herding';
+import { ZEPPELIN_TOP } from './sim/zeppelin';
+import {
+  ListName,
+  LISTS,
+  OrderName,
+  ORDERS,
+} from './sim/rules';
 import { Zone, ZoneId } from './sim/zones';
-import { Frame, Reassembler, frameBytes, frames } from './wire';
-import { MAX_FRIENDS, isTag } from './friends';
-import { Delta, WireState, diff, patch, toWire } from './sync';
-import { Candidate, HostStats, SWITCH_COOLDOWN, SWITCH_FACTOR, hostScore, localStats, succession } from './quality';
+import {
+  Frame,
+  frameBytes,
+  frames,
+  Reassembler,
+} from './wire';
+import { isTag, MAX_FRIENDS } from './friends';
+import {
+  Delta,
+  diff,
+  patch,
+  toWire,
+  WireState,
+} from './sync';
+import {
+  Candidate,
+  hostScore,
+  HostStats,
+  localStats,
+  succession,
+  SWITCH_COOLDOWN,
+  SWITCH_FACTOR,
+} from './quality';
 
 const SEEK_KINDS: SeekKind[] = ['any', 'devil', 'angel', 'revive', 'survival', 'judge'];
 
@@ -165,26 +181,11 @@ interface PlayerState extends Omit<Player, 'input' | 'stats'> {
   stats: Player['stats'];
 }
 
-export interface Snapshot {
+/** The state of the game as guests get it: this, and every list in LISTS. */
+export interface Snapshot extends Pick<Sim, ListName> {
   t?: 'snap';
   time: number;
-  blooms: Bloom[];
-  fields: BallField[];
-  ranges: ShootSpot[];
-  pigeons: Pigeon[];
-  totems: Totem[];
-  shacks?: Shack[];
-  contracts?: Contract[];
-  dropped?: DroppedWeapon[];
-  arrows: Arrow[];
-  bikes?: Bike[];
-  zeppelins?: Zeppelin[];
-  storms?: Storm[];
-  glass?: Glass[];
   players: PlayerState[];
-  flowers: Flower[];
-  mushrooms?: Mushroom[];
-  deer?: Deer[];
   events: SimEvent[];
   results: GameResult[];
   counters?: SimCounters;
@@ -613,23 +614,15 @@ export class Host {
 
 const RITUAL_INPUTS: string[] = ['duel', 'compass', 'devil', 'flowerGuide', 'stop'];
 
-/** Only what belongs in a building order. */
-const cleanBuild = ({ kind, turn, links, gate }: BuildOrder): BuildOrder => ({
-  kind,
-  turn: Number.isFinite(turn) ? turn : 0,
-  ...(kind === 'teleporter' && Number.isInteger(gate) ? { gate } : {}),
-  ...(isWaypoint(kind) && Array.isArray(links) ? { links: (links as unknown[]).filter((x): x is number => Number.isInteger(x)).slice(0, ROAD_LINKS) } : {}),
-});
-
-/** Only what belongs in a contract order. */
-const cleanContract = ({ kind, shack, target, pay, stake, minutes, limit }: ContractOrder): ContractOrder => ({
-  kind,
-  ...(shack !== undefined ? { shack } : { target }),
-  pay,
-  stake,
-  minutes,
-  limit,
-});
+/** What was ordered with one press (see ORDERS): what was waiting already, or else what comes in now if it makes sense. */
+function cleanOrders(prev: PlayerInput, i: PlayerInput | undefined): Partial<PlayerInput> {
+  const out: Record<string, unknown> = {};
+  for (const [k, clean] of Object.entries(ORDERS)) {
+    const x = prev[k as OrderName] ?? clean(i?.[k as OrderName]);
+    if (x !== undefined) out[k] = x;
+  }
+  return out;
+}
 
 export function sanitizeInput(prev: PlayerInput, i: PlayerInput): PlayerInput {
   const num = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) ? x : 0);
@@ -652,16 +645,8 @@ export function sanitizeInput(prev: PlayerInput, i: PlayerInput): PlayerInput {
     ...(prev.duelFriends || (Array.isArray(i?.duelFriends) && !prev.ritual)
       ? { duelFriends: prev.duelFriends ?? (i.duelFriends as unknown[]).filter(isTag).slice(0, MAX_FRIENDS) }
       : {}),
-    buy: prev.buy ?? (typeof i?.buy === 'string' ? i.buy : undefined),
-    wear: prev.wear ?? (typeof i?.wear === 'string' ? i.wear : undefined),
     hold: !!i?.hold,
-    ...(prev.arm || isWeapon(i?.arm) ? { arm: prev.arm ?? (i.arm as Weapon) } : {}),
-    ...(prev.boots || isBoot(i?.boots) ? { boots: prev.boots ?? (i.boots as Boot) } : {}),
-    ...(prev.buyVehicle || isVehicleKind(i?.buyVehicle) ? { buyVehicle: prev.buyVehicle ?? i.buyVehicle } : {}),
-    ...(prev.mount || i?.mount ? { mount: true } : {}),
-    ...(prev.build || isShackKind(i?.build?.kind) ? { build: prev.build ?? cleanBuild(i.build!) } : {}),
-    ...(prev.contract || isContractOrder(i?.contract) ? { contract: prev.contract ?? cleanContract(i.contract!) } : {}),
-    ...(prev.takeContract !== undefined || typeof i?.takeContract === 'number' ? { takeContract: prev.takeContract ?? i.takeContract } : {}),
+    ...cleanOrders(prev, i),
     ...(typeof i?.aim === 'number' && Number.isFinite(i.aim) ? { aim: i.aim } : {}),
     ...(typeof i?.aimDist === 'number' && Number.isFinite(i.aimDist) ? { aimDist: i.aimDist } : {}),
     ...(typeof i?.aimY === 'number' && Number.isFinite(i.aimY) ? { aimY: i.aimY } : {}),
@@ -677,27 +662,14 @@ export function wireState(sim: Sim, meta: SessionMeta, ai?: AIDirector): WireSta
   return toWire({ ...snap, counters: sim.counters(), meta, bots });
 }
 
+const LIST_NAMES = Object.keys(LISTS) as ListName[];
+
 export function makeSnapshot(sim: Sim): Snapshot {
   return {
     t: 'snap',
     time: sim.time,
-    blooms: sim.blooms,
-    fields: sim.fields,
-    ranges: sim.ranges,
-    pigeons: sim.pigeons,
-    totems: sim.totems,
-    shacks: sim.shacks,
-    contracts: sim.contracts,
-    dropped: sim.dropped,
-    arrows: sim.arrows,
-    bikes: sim.bikes,
-    zeppelins: sim.zeppelins,
-    storms: sim.storms,
-    glass: sim.glass,
     players: sim.players.map(({ input: _input, ...rest }) => rest),
-    flowers: sim.flowers,
-    mushrooms: sim.mushrooms,
-    deer: sim.deer,
+    ...(Object.fromEntries(LIST_NAMES.map((k) => [k, sim[k]])) as unknown as Pick<Sim, ListName>),
     events: sim.events.slice(-20),
     results: sim.results.slice(-5),
   };
@@ -879,26 +851,17 @@ export class Guest {
   /** Copies the host's game state into the local mirror. Player objects keep their identity. */
   apply(sim: Sim, s: Snapshot) {
     sim.time = s.time;
-    sim.blooms.splice(0, sim.blooms.length, ...s.blooms.map((b) => ({ ...b })));
-    sim.fields.splice(0, sim.fields.length, ...(s.fields ?? []));
-    sim.ranges.splice(0, sim.ranges.length, ...(s.ranges ?? []));
-    sim.pigeons.splice(0, sim.pigeons.length, ...(s.pigeons ?? []));
-    sim.totems.splice(0, sim.totems.length, ...s.totems);
-    sim.shacks.splice(0, sim.shacks.length, ...(s.shacks ?? []));
-    sim.contracts.splice(0, sim.contracts.length, ...(s.contracts ?? []));
-    sim.dropped.splice(0, sim.dropped.length, ...(s.dropped ?? []));
-    sim.bikes.splice(0, sim.bikes.length, ...(s.bikes ?? []).map((b) => ({ ...b })));
+    for (const k of LIST_NAMES) {
+      if (LISTS[k] === 'glided') continue;
+      const mine = sim[k] as object[];
+      const theirs = (s[k] ?? []) as object[];
+      mine.splice(0, mine.length, ...(LISTS[k] === 'copied' ? theirs.map((x) => ({ ...x })) : theirs));
+    }
     // Copies, that glide to where the host has them.
     const drawnZeppelins = new Map(sim.zeppelins.map((z) => [z.id, z]));
     this.zeppelinTargets.clear();
     for (const z of s.zeppelins ?? []) this.zeppelinTargets.set(z.id, { pos: { ...z.pos }, y: z.y });
     sim.zeppelins.splice(0, sim.zeppelins.length, ...(s.zeppelins ?? []).map((z) => ({ ...z, pos: { ...(drawnZeppelins.get(z.id) ?? z).pos }, y: (drawnZeppelins.get(z.id) ?? z).y })));
-    sim.storms.splice(0, sim.storms.length, ...(s.storms ?? []).map((x) => ({ ...x })));
-    sim.glass.splice(0, sim.glass.length, ...(s.glass ?? []));
-    // Copies: arrows fly on between snapshots here, which must not change the received state.
-    sim.arrows.splice(0, sim.arrows.length, ...s.arrows.map((a) => ({ ...a })));
-    sim.flowers.splice(0, sim.flowers.length, ...s.flowers);
-    sim.mushrooms.splice(0, sim.mushrooms.length, ...(s.mushrooms ?? []));
     // Copies, that stay where they are drawn and glide to where the host has them.
     const drawnDeer = new Map(sim.deer.map((d) => [d.id, d.pos]));
     this.deerTargets.clear();
@@ -1055,7 +1018,17 @@ export class InputPump {
   push(i: PlayerInput, step: number) {
     const p = this.pending;
     this.pending = p
-      ? { ...i, sense: p.sense || i.sense, use: p.use || i.use, jump: p.jump || i.jump, seek: i.seek ?? p.seek, senseFriends: i.senseFriends ?? p.senseFriends, ritual: i.ritual ?? p.ritual, duelFriends: i.ritual ? i.duelFriends : p.duelFriends, buy: i.buy ?? p.buy, wear: i.wear ?? p.wear, arm: i.arm ?? p.arm, boots: i.boots ?? p.boots, build: i.build ?? p.build, contract: i.contract ?? p.contract, takeContract: i.takeContract ?? p.takeContract, buyVehicle: i.buyVehicle ?? p.buyVehicle, mount: i.mount || p.mount }
+      ? {
+          ...i,
+          sense: p.sense || i.sense,
+          use: p.use || i.use,
+          jump: p.jump || i.jump,
+          seek: i.seek ?? p.seek,
+          senseFriends: i.senseFriends ?? p.senseFriends,
+          ritual: i.ritual ?? p.ritual,
+          duelFriends: i.ritual ? i.duelFriends : p.duelFriends,
+          ...Object.fromEntries(Object.keys(ORDERS).map((k) => [k, i[k as OrderName] ?? p[k as OrderName]])),
+        }
       : i;
     this.timer -= step;
     if (this.timer <= 0) {

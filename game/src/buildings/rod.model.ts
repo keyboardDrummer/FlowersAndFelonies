@@ -2,11 +2,11 @@ import * as THREE from 'three';
 import { ROD_HEIGHT, ROD_REACH } from './rod';
 import {
   BuildingModel,
-  Site,
   DARK,
-  STONE,
   lambert,
   shade,
+  Site,
+  STONE,
 } from './modelKit';
 
 const IRON = 0x3c3f46;

@@ -2,10 +2,7 @@ import * as THREE from 'three';
 import { pavingMesh } from '../render/roads';
 import { POST_HEIGHT, WAYPOINT_RADIUS } from './waypoint';
 import { roadNodeModel } from './waypoint.model';
-import {
-  BuildingModel,
-  Site,
-} from './modelKit';
+import { BuildingModel, Site } from './modelKit';
 
 /** A teleporter's stone: a dark obelisk with bright runes, which breaks off at the second hit. A crystal turns on top. */
 function teleporter(s: Site): THREE.Object3D {

@@ -207,7 +207,7 @@ caught. They get another ball from the post while there are fewer than one per t
 a human: a human who gets to the ball or the post first simply plays it. Bots misjudge where a ball lands by up
 to about a meter and a half (less with good Sight, more when careless), and correct much of that as it comes
 down: they catch nearly every ball, but now and then one gets past them. Keep-up needs company, so bots rarely start at an empty field; a human at a field draws
-them in. The numbers live in the keep-up section at the top of `src/sim/sim.ts`.
+them in. The numbers live at the top of `src/sim/rules/keepUp.ts`.
 
 ## Totems and fights
 
@@ -232,7 +232,7 @@ kill (a later kill is a fresh one). The chance is gone when the ghost comes back
 killer leaves; losing a duel gives none, since both agreed to it. Avengers wear the red headband, like duelists.
 Bots take revenge too: a ghost bot rolls once per death whether it wants it (the aggressive most), then heads for a judge
 totem it knows or senses the way to one, and on the revenge only goes after its killer, sensing them when the trail
-goes cold. The numbers live in the "revenge" block at the top of `src/sim/sim.ts`.
+goes cold. The numbers live at the top of `src/sim/rules/revenge.ts`.
 
 ### Survival
 
@@ -253,8 +253,8 @@ away after every light-up and lies low in a bush; a bold one gathers flowers. Bo
 survivors first, and form **gangs** (`AIDirector.gangs`): bots within 100 m of where the survivors were last
 seen roll once to join (pack hunters most) until the gang outnumbers the group by one. What one member sees, the
 gang knows. The gang waits at a rally point 28 m from the survivors and attacks when it outnumbers them there
-(or after 90 s, if it at least matches them), and regroups when it is outnumbered. The numbers live in the
-"survival" block at the top of `src/sim/sim.ts` and at the top of `src/sim/ai.ts`.
+(or after 90 s, if it at least matches them), and regroups when it is outnumbered. The numbers live at the
+top of `src/sim/rules/survival.ts` and at the top of `src/sim/ai.ts`.
 
 ### Duels
 
@@ -268,8 +268,8 @@ the background (`Player.duel`, next to `Player.quest`), so you can call for one 
 join a survival or hunt pigeons during one (a lent sword turns back into the slingshot where a flock is, and back again outside). A kill can pay
 both the stake and a quest's reward. Bots keep it simple: in a duel they take on nothing else. Who a friends-only seeker
 accepts stays on the host and is not sent to guests. Bots call for duels now and then, answer open calls, and only
-see their opponent within 60 m: further away they use the compass ritual like a human. The numbers live in the
-"rituals and duels" block at the top of `src/sim/sim.ts`.
+see their opponent within 60 m: further away they use the compass ritual like a human. The numbers live at the
+top of `src/sim/rules/duels.ts`.
 
 ### Finding totems
 
@@ -293,7 +293,7 @@ their code, and sensing sends the tags of your friends. So seeing a player in a 
 you need the code they gave you. Clearing the site's data makes a new code. See `src/friends.ts`.
 
 A devil or angel totem moves somewhere else when its quest is taken and returns 15 s later. Quests end when the
-time runs out, or when you are killed; a devil's also when they are disarmed. The numbers live at the top of `src/sim/sim.ts`.
+time runs out, or when you are killed; a devil's also when they are disarmed. The numbers live at the top of `src/sim/rules/totems.ts`.
 
 ### Revival totems and their charges
 
@@ -314,7 +314,7 @@ The orbs circling a revival totem show its charges.
 
 ## Contracts players make for each other
 
-`src/sim/contracts.ts` (numbers), `sim.ts` (rules), `src/contractMenu.ts` (the J menu). They run in the background, next to a totem's quest.
+`src/sim/contracts.ts` (numbers), `src/sim/rules/contracts.ts` (rules), `src/contractMenu.ts` (the J menu). They run in the background, next to a totem's quest.
 
 | Rule | Detail |
 | --- | --- |
@@ -382,7 +382,7 @@ at least 10 and at most 50. You may walk along with them, for which you need qui
 faster than a sneaker. It breaks off when they turn around, spot you or get away, or when you let go. Only the victim has to be unaware;
 others may look on. Two seconds later the victim is told they were stolen from, but not by whom; until then their own coins
 still show the old numbers on their screen. The same player cannot be stolen from again for 60 s. Bots can be robbed but do not steal. The
-numbers are the `STEAL_` constants in `src/sim/sim.ts`, and the start menu's Playtest list has a *Pickpocketing* situation to try it in.
+numbers are the `STEAL_` constants in `src/sim/rules/pickpocketing.ts`, and the start menu's Playtest list has a *Pickpocketing* situation to try it in.
 
 ### The bike
 
@@ -480,11 +480,12 @@ bird in flight, and it takes up to 0.8 s extra to line up the next one, so human
 ## Code layout
 
 - `src/sim/`: the game rules and AI, with no rendering, so they run headless in tests.
-  - `sim.ts`: players, movement, picking, trampling, the flower blooms, the game spots, pigeons, totems, quests and combat.
+  - `sim.ts`: the game itself: its players, its clock, and the order in which everything happens.
+  - `rules/`: what can happen, one file per feature (flowers, pigeons, combat, storms, shacks and so on), with its numbers and its state. `rules/index.ts` lists them and explains how to add one.
   - `ai.ts`: bot brains and the director that runs them.
   - `emotes.ts`, `manners.ts`: the emojis bots show, and how they treat a human who joins a crowd.
   - `cosmetics.ts`: the clothes and accessories, their prices, and cleaning up a stored wardrobe.
-  - `skills.ts`: skill budget and what each rank does. Tuning numbers live here and at the top of `sim.ts`.
+  - `skills.ts`: skill budget and what each rank does. Tuning numbers live here and at the top of the files in `rules/`.
   - `world.ts`: the generated landscape (height map, streams, bridges, props, all tiling seamlessly around the wrap-around map) and picking places for the games and blooms.
   - `nav.ts`: A* path finding for AI players.
   - `roster.ts`: the AI players.
@@ -493,7 +494,7 @@ bird in flight, and it takes up to 0.8 s extra to line up the next one, so human
 - `src/friends.ts`: your friend code, your friends, and the tags the game knows players by.
 - `src/shop.ts`, `src/wardrobe.ts`: the shop's inventory panel, and saving coins and clothes in the browser.
 - `src/sim/boots.ts`: the boots, and how stamina and speed work in each.
-- `src/sim/bike.ts`, `src/render/bike.ts`: the bike's numbers and its model (the riding itself is in `sim.ts`); `src/sim/zeppelin.ts`, `src/render/zeppelin.ts`: the same for the zeppelin.
+- `src/sim/bike.ts`, `src/render/bike.ts`: the bike's numbers and its model (the riding itself is in `src/sim/rules/bikes.ts`); `src/sim/zeppelin.ts`, `src/render/zeppelin.ts`: the same for the zeppelin.
 - `src/sim/weapons.ts`, `src/shack.ts`, `src/render/weapons.ts`: the weapons and shield, what a shack sells, and the weapon models; `src/sim/shacks.ts`: what holds for every shack.
 - `src/buildings/`: every kind of building in a file of its own: its price and rules, what bots do with it, its place in the menus, on the map and in the manual, and what it sells; next to it (`.model.ts`) how it looks. To add a building, write those two files and add a line to `index.ts` and to `models.ts`.
 - `src/net.ts`: browser-hosted multiplayer over WebRTC.

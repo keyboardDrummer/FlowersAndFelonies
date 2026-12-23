@@ -40,7 +40,7 @@ export interface Zone {
   multiplier: Record<GameType, number>;
   /** Half the width of the map (it wraps around); left out: 160 m. Fewer meters, more games per walk: the land's counts below are for this size. */
   halfSize?: number;
-  /** How many of each game there are. Left out: the usual number (see sim.ts). */
+  /** How many of each game there are. Left out: the usual number (see rules). */
   games: { blooms?: number; mushrooms?: number; herds?: number; shootSpots?: number; ballFields?: number; };
   totems: { devil?: number; angel?: number; survival?: number; judge?: number };
   /** How many storm clouds drift over the map, striking with lightning (see storm.ts). Left out: none. */

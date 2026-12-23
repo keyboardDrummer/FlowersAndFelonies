@@ -7,9 +7,9 @@ import { ShackKind, shackSpec } from './index';
 import { marketModel } from './market.model';
 import {
   BuildingModel,
-  STONE,
-  Site,
   lambert,
+  Site,
+  STONE,
 } from './modelKit';
 import { rodModel } from './rod.model';
 import { smithyModel } from './smithy.model';

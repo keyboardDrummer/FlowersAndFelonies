@@ -7,12 +7,31 @@
  * What the kinds are, and everything that is different about each, is in ../buildings: here is only what holds for all.
  */
 import { ShackKind, shackSpec } from '../buildings';
-import { Vec2, add, fromHeading, scale, wrap } from './math';
+import {
+  add,
+  fromHeading,
+  scale,
+  Vec2,
+  wrap,
+} from './math';
 import { Weapon, weaponClass } from './weapons';
 
-export { NEUTRAL_KINDS, BOT_KINDS, SHACKS, isShackKind, shackSpec } from '../buildings';
+export {
+  BOT_KINDS,
+  isShackKind,
+  NEUTRAL_KINDS,
+  SHACKS,
+  shackSpec,
+} from '../buildings';
 export type { ShackKind } from '../buildings';
-export { COINS_PER_SHACK, SHACK_COST, SHACK_HEIGHT, SHACK_HP, SHACK_RADIUS, SHACK_SHARE } from '../buildings/building';
+export {
+  COINS_PER_SHACK,
+  SHACK_COST,
+  SHACK_HEIGHT,
+  SHACK_HP,
+  SHACK_RADIUS,
+  SHACK_SHARE,
+} from '../buildings/building';
 export * from '../buildings/rod';
 export * from '../buildings/teleporter';
 export * from '../buildings/waypoint';

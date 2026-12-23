@@ -1,4 +1,4 @@
-import { BOOT_LIFE, Boot, SOLD_BOOTS } from '../sim/boots';
+import { Boot, BOOT_LIFE, SOLD_BOOTS } from '../sim/boots';
 import { building } from './building';
 import { card, clock } from './format';
 

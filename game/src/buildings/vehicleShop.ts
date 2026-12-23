@@ -1,5 +1,10 @@
 import { BIKE_PRICE, BIKE_SECONDS } from '../sim/bike';
-import { ZEPPELIN_HP, ZEPPELIN_PRICE, ZEPPELIN_SEATS, ZEPPELIN_SECONDS } from '../sim/zeppelin';
+import {
+  ZEPPELIN_HP,
+  ZEPPELIN_PRICE,
+  ZEPPELIN_SEATS,
+  ZEPPELIN_SECONDS,
+} from '../sim/zeppelin';
 import { building } from './building';
 import { card } from './format';
 

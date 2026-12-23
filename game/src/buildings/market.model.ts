@@ -3,10 +3,10 @@ import { displayModel } from '../render/cosmetics';
 import { COSMETICS } from '../sim/cosmetics';
 import {
   BuildingModel,
-  Site,
   DARK,
-  WOOD,
   lambert,
+  Site,
+  WOOD,
 } from './modelKit';
 
 /** How long the counter shows one item. */

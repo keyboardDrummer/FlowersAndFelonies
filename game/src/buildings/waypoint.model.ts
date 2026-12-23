@@ -3,10 +3,10 @@ import { pavingMesh } from '../render/roads';
 import { POST_HEIGHT, WAYPOINT_RADIUS } from './waypoint';
 import {
   BuildingModel,
-  Site,
-  PLANK,
-  WOOD,
   lambert,
+  PLANK,
+  Site,
+  WOOD,
 } from './modelKit';
 
 /** What a waypoint and a teleporter have in common: a post, and on being placed its paving and the ways a road can leave. */

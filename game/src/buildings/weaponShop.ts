@@ -1,6 +1,12 @@
 /** What the smithy and the bowyer share: they both sell weapons. */
 import type { Player } from '../sim/sim';
-import { WEAPON_LIFE, WEAPONS, WeaponSpec, weaponClass, weaponSpec } from '../sim/weapons';
+import {
+  WEAPON_LIFE,
+  weaponClass,
+  WEAPONS,
+  WeaponSpec,
+  weaponSpec,
+} from '../sim/weapons';
 import type { Stock } from './building';
 import { card, clock } from './format';
 
