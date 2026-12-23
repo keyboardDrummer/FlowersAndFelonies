@@ -124,6 +124,7 @@ The start zone is a smaller map, 260 × 260 m instead of 320 × 320 m, with thre
 | T | Totem finding spell: pick any totem (cheaper) or a devil, angel or survival totem (1/2/3/5; 4 is friends), and a compass leads you to the nearest one for a while. As a ghost who can take revenge: the way to a judge totem |
 | G | Sense your friends: whether they are in this game, and a compass to each of them (also T, then 4) |
 | B | Rituals (keep still): call for a duel with anyone or friends only (1/2), or during a duel sense your opponent; find the nearest devil, or the nearest bloom |
+| J | Player quests: take one that hangs here, or make one to protect or kill |
 | Z | Build a shack (1/2/3): then F or click places it, the wheel or Z turns it, X cancels |
 | M | Music on or off |
 | N | Radio: the next song you own (Shift+N: the one before) |
@@ -310,6 +311,18 @@ Two numbers set the revival totems, each for its own goal:
   game is part of the normal tests.
 
 The orbs circling a revival totem show its charges.
+
+## Quests players make for each other
+
+`src/sim/offers.ts` (numbers), `sim.ts` (rules), `src/offerMenu.ts` (the J menu). They run in the background, next to a totem's quest.
+
+| Rule | Detail |
+| --- | --- |
+| Protect | Hangs on a building or a player within 6 m of the creator (their own building: from anywhere; or themselves). One player takes it, and is paid by the minute while it stands or lives. If it is destroyed or killed (lightning too), they pay the creator the stake, unless the creator did it |
+| Kill | The creator carries it. The target is anyone they see within 60 m, or whoever killed them last. Any number of players take it; the first to kill the target gets the reward. Q shows them the target (4 Sixth sense). The target is warned once it is taken |
+| The creator sets | The reward or the pay a minute, the stake (up to 1000 coins each) and the duration (1 to 10 minutes, from when it is made). At most 5 quests each |
+| Coins | Set aside at once: the creator's when making it, the stake when taking it. The rest comes back at the end, also when someone leaves |
+| Bots | Where there are 3 or more devil totems, a bot pays for the protection of its shops (`BOT_PROTECT`). A bot that comes back without revenge sometimes puts a reward on its killer (`BOT_BOUNTY`). Armed bots take a quest they see within 50 m if its price is worth it; a protector stays within 16 m and fights devils and whoever hits it |
 
 ## Shacks, weapons and the shield
 

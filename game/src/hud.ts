@@ -40,6 +40,7 @@ import { WorldView, escapeHtml } from './render/view';
 import { WEAPON_WORN_SECONDS, Weapon, killsDeer, weaponClass, weaponSpec, weaponWithArticle } from './sim/weapons';
 import { COINS_PER_SHACK, ROD_REACH, SHACKS, SHACK_COST, SHACK_HP, SHACK_SHARE, Shack, ShackKind, WEAPON_SHARE, isShop, seenByGhosts, shackCost, shackSpec } from './sim/shacks';
 import { Friend, friendsByTag } from './friends';
+import { offerLeft, offerTerms, offerTitle } from './offerMenu';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const hex = (c: number) => '#' + c.toString(16).padStart(6, '0');
@@ -61,6 +62,8 @@ const FOE_COLOR = '#ff4f6a';
 const SURVIVOR_COLOR = '#ff8a1f';
 /** Your friends, on the compass and the map. */
 const FRIEND_COLOR = '#5cf28a';
+/** What you protect for another player. */
+const OFFER_COLOR = '#7fd1ff';
 const SHOOT_RUNNING = '#ff9f40';
 const pigeonsLeft = (sim: Sim, g: ShootGame) =>
   g.pigeonIds.filter((id) => {
@@ -245,6 +248,13 @@ export class Hud {
     this.onPlace(kind);
   }
 
+  /** Another menu opens. */
+  closeMenus() {
+    this.setSeekMenu(false);
+    this.setBuildMenu(false);
+    this.setRitualMenu(false);
+  }
+
   private setRitualMenu(open: boolean) {
     this.ritualMenuOpen = open && !this.me.ghost;
     this.ritualMenu.style.display = this.ritualMenuOpen ? 'block' : 'none';
@@ -364,7 +374,7 @@ export class Hud {
             ? 'Sixth sense · <kbd>Q</kbd> the way back · <kbd>G</kbd> friends'
             : senseKey === 'revenge'
               ? 'Sixth sense · <kbd>Q</kbd> your killer · <kbd>T</kbd> totem · <kbd>G</kbd> friends'
-              : 'Sixth sense · <kbd>T</kbd> totem · <kbd>G</kbd> friends · <kbd>B</kbd> rituals · <kbd>Z</kbd> build';
+              : 'Sixth sense · <kbd>T</kbd> totem · <kbd>G</kbd> friends · <kbd>B</kbd> rituals · <kbd>Z</kbd> build · <kbd>J</kbd> player quests';
     }
     if (this.ritualMenuOpen) {
       if (me.ghost) this.setRitualMenu(false);
@@ -426,7 +436,7 @@ export class Hud {
     }
     // Your duel opponent or your killer, for the few seconds the compass shows them.
     for (const { foe, kind } of sim.foeCompasses(me)) {
-      const who = kind === 'revenge' ? 'Your killer' : kind === 'devil' ? 'Devil' : 'Opponent';
+      const who = kind === 'mark' ? 'Your target' : kind === 'revenge' ? 'Your killer' : kind === 'devil' ? 'Devil' : 'Opponent';
       compassRows.push(
         `<div class="seek">${arrow(foe.pos, FOE_COLOR)}<span>${who} ${escapeHtml(foe.name)}${foe.ghost ? ' · a ghost for now' : ''} · ${Math.round(dist(me.pos, foe.pos))} m</span></div>`,
       );
@@ -444,6 +454,18 @@ export class Hud {
       const n = sim.survivalGroup(lit).length;
       compassRows.push(
         `<div class="seek">${arrow(lit.pos, SURVIVOR_COLOR)}<span>Survivor ${escapeHtml(lit.name)}${n > 1 ? ` and ${n - 1} more` : ''} · +${this.sim.pay.bounty} a kill · ${Math.round(dist(me.pos, lit.pos))} m</span></div>`,
+      );
+    }
+    // The quests of other players that you took: the way to what you protect, and whom to kill (Q shows where they are).
+    for (const o of sim.offers) {
+      if (!o.takers.includes(me.id)) continue;
+      const at = o.kind === 'protect' ? sim.offerAt(o) : undefined;
+      const danger = o.kind === 'protect' && sim.players.some((q) => sim.endangers(q, o));
+      compassRows.push(
+        `<div class="seek">${at ? arrow(at, OFFER_COLOR) : ''}<span>${offerTitle(o, me)} · ${offerTerms(o)} · ${offerLeft(o, sim.time)}` +
+          (at ? ` · ${Math.round(dist(me.pos, at))} m` : o.kind === 'kill' && !me.ghost ? ` · <kbd>Q</kbd> senses them` : '') +
+          (danger ? ' · <b class="devil">in danger!</b>' : '') +
+          '</span></div>',
       );
     }
     if (me.duelSeek && !me.ritual) {
@@ -664,6 +686,11 @@ export class Hud {
       );
       if (threat) prompt = `<span class="warn">Careful: ${escapeHtml(threat.name)} has ${weaponWithArticle(threat.item as Weapon)} nearby</span>`;
     }
+    // Someone's quest within reach: J, next to what E does here.
+    if (!me.ghost && !this.placing && !me.ritual && !this.shopOpen()) {
+      const o = sim.offersNear(me)[0];
+      if (o) prompt = `${prompt ? `${prompt} · ` : ''}<kbd>J</kbd>: ${escapeHtml(o.byName)}'s quest: ${offerTitle(o, me)}, ${offerTerms(o)}`;
+    }
     // A bike: what X does, next to what E does here.
     const riding = me.ride ? sim.bike(me.ride.bike) : undefined;
     if (me.ride && riding) {
@@ -798,6 +825,11 @@ export class Hud {
       if (own && e.type === 'robbed') this.pop(`⚠ ${escapeHtml(e.text.replace(`${this.me.name} was`, 'You were'))}`, 'threat');
       if (own && e.type === 'weaponWorn') this.pop(`${escapeHtml(e.text.replace(`${this.me.name}'s`, 'Your'))}: buy a new one at a shack`);
       if (e.type === 'rodSpent' && e.involves[0] === this.me.id) this.pop(escapeHtml(e.text.replace(`${this.me.name}'s`, 'Your')));
+      // How the quests you made or took end (the first involved is who took it; for one that just ran out, who made it).
+      if ((e.type === 'offerTaken' && !own) || e.type === 'offerDone' || e.type === 'offerLost' || e.type === 'offerOver') {
+        if (e.involves.includes(this.me.id)) this.pop(`📜 ${escapeHtml(e.text)}`, own && e.type === 'offerLost' ? 'threat' : '');
+        continue;
+      }
       if ((e.type !== 'shackHit' && e.type !== 'shackDown') || e.involves.at(-1) !== this.me.id) continue;
       this.pop(`⚠ ${escapeHtml(e.text.split(' (')[0].replace(`${this.me.name}'s`, 'your'))}!`, 'threat');
     }
@@ -820,6 +852,11 @@ export class Hud {
     const lines = avengers.map(
       (q) => `⚠ <b>${escapeHtml(q.name)}</b> is out for revenge on you · ${fmt(q.quest!.until - sim.time)} · they get +${this.sim.pay.revenge} if they kill you`,
     );
+    // Someone took a quest to kill you: you learn who paid, not who is coming.
+    for (const o of sim.offers) {
+      if (o.kind === 'kill' && o.target === this.me.id && o.takers.length)
+        lines.push(`⚠ <b>${escapeHtml(o.byName)}</b> put ◉ ${o.pay} on your head · ${o.takers.length} player${o.takers.length === 1 ? ' is' : 's are'} after it · ${offerLeft(o, sim.time)}`);
+    }
     // A devil close by, seen or not: you learn that one is near, not where (B → Find a devil shows the way).
     if (sim.devilNear(this.me))
       lines.push(`⚠ <span class="devil">A devil is nearby</span> (within ${DEVIL_WARN_RANGE} m) · <kbd>B</kbd> → Find a devil shows the way`);
@@ -1110,6 +1147,20 @@ export class Hud {
         ctx.arc(x, z + 1 * k, 2.2 * k, 0, Math.PI * 2);
         ctx.fill();
       }
+    }
+
+    // Quests for the taking (a gold dot by who or what they hang on), and what you protect (a blue ring).
+    for (const o of sim.offers) {
+      const mine = o.kind === 'protect' && o.takers.includes(me.id);
+      const at = mine ? sim.offerAt(o) : sim.openOffer(me, o)?.at;
+      if (!at) continue;
+      ctx.strokeStyle = mine ? OFFER_COLOR : '#5a3a00';
+      ctx.fillStyle = '#ffd54a';
+      ctx.lineWidth = (mine ? 2 : 1) * k;
+      ctx.beginPath();
+      ctx.arc(tx(at.x) + (mine ? 0 : 5 * k), tz(at.z) - (mine ? 0 : 6 * k), (mine ? 9 : 2.8) * k, 0, Math.PI * 2);
+      if (!mine) ctx.fill();
+      ctx.stroke();
     }
 
     for (const m of sim.mushrooms) {

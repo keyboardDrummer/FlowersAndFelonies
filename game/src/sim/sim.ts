@@ -2482,7 +2482,7 @@ export class Sim {
     if (!p || due <= 0) return;
     o.paid += due;
     o.held -= due;
-    this.award(p, due);
+    p.coins += due;
   }
 
   /** Takes an offer down: the creator gets back what was not paid, and a protector the stake (or the creator does). */
@@ -2510,7 +2510,7 @@ export class Sim {
   private payMarks(by: Player, q: Player) {
     for (const o of this.offers.filter((x) => x.kind === 'kill' && x.target === q.id && x.takers.includes(by.id))) {
       this.offers.splice(this.offers.indexOf(o), 1);
-      this.award(by, o.pay);
+      by.coins += o.pay;
       this.log('offerDone', `${by.name} killed ${q.name} for ${o.byName}: +${o.pay}`, 'good', [by.id, o.by, ...o.takers.filter((id) => id !== by.id)], q.pos);
     }
   }

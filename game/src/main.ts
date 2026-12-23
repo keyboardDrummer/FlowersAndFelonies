@@ -6,6 +6,7 @@ import { Manual } from './manual';
 import { versionLine } from './version';
 import { ShopPanel } from './shop';
 import { ShackPanel } from './shack';
+import { OfferMenu } from './offerMenu';
 import { shotStats, weaponClass } from './sim/weapons';
 import { FREE_TRACK, ownsTrack, radioStations, track } from './sim/tracks';
 import { loadWardrobe, saveWardrobe } from './wardrobe';
@@ -381,6 +382,13 @@ function run(
   if (!ownsTrack(me.owned, music.track)) music.setTrack(FREE_TRACK);
   let songsOwned = me.owned.filter((id) => track(id)).length;
   const hud = new Hud(sim, me, view, () => shop.isOpen || shack.isOpen);
+  const offers = new OfferMenu(sim, me);
+  offers.onMake = (o) => input.makeOffer(o);
+  offers.onTake = (id) => input.takeOffer(id);
+  offers.onOpen = () => {
+    hud.closeMenus();
+    input.placing = null;
+  };
   hud.onSeek = (kind) => input.queueSeek(kind);
   hud.onSenseFriends = (tags) => input.queueFriendSense(tags);
   hud.onRitual = (kind, friends) => input.queueRitual(kind, friends);
@@ -476,6 +484,11 @@ function run(
         : e.type === 'robbed' ? (byMe ? 'gasp' : null)
         : e.type === 'flush' ? (close(e.at, 30) ? 'flap' : null)
         : e.type === 'wornOut' || e.type === 'weaponWorn' ? (byMe ? 'end' : null)
+        : e.type === 'offer' ? (byMe ? 'quest' : null)
+        : e.type === 'offerTaken' ? (byMe ? 'quest' : mine ? 'arm' : null)
+        : e.type === 'offerDone' ? (byMe ? 'loot' : mine ? 'end' : null)
+        : e.type === 'offerLost' ? (byMe ? 'gasp' : mine ? 'loot' : null)
+        : e.type === 'offerOver' ? (mine ? 'end' : null)
         : e.type === 'lightning' ? (close(e.at, 45) ? 'thunder' : close(e.at, 160) ? 'thunderFar' : null)
         : null;
       if (sfx) music.play(sfx);
@@ -538,6 +551,7 @@ function run(
     hud.update(dt);
     shop.update();
     shack.update();
+    offers.update();
     saveWardrobe(me, sim.setAside(me));
     sounds();
     const line = fps.frame(began, performance.now(), view.gpu.ms);

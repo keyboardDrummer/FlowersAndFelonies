@@ -52,10 +52,11 @@ import { COSMETICS } from './cosmetics';
 import { TRACKS, ownsTrack, radioStations } from './tracks';
 import { GRAB_RANGE, WEAPONS, Weapon, killsDeer, shotStats, weaponClass, weaponSpec } from './weapons';
 import { bootSpec } from './boots';
-import { BUILD_CLEAR, ROD_REACH, SHACK_COST, SHACK_GAP, SHACK_RANGE, Shack, ShackKind, shackFor, shackRadius } from './shacks';
+import { BUILD_CLEAR, ROD_REACH, SHACK_COST, SHACK_GAP, SHACK_RANGE, Shack, ShackKind, isShop, shackFor, shackRadius } from './shacks';
 import type { RitualKind } from './sim';
 import type { Mushroom } from './mushrooms';
 import { DEER_AWARE, DEER_SIGHT, Deer, alive, herdMiddle, widestGap } from './herding';
+import { OFFER_RANGE, Offer, OfferOrder, offerCost } from './offers';
 import { STORM_RADIUS, STRIKE_RADIUS, STRIKE_WARNING, stormPos } from './storm';
 
 // ---- personality ---------------------------------------------------------------
@@ -455,7 +456,37 @@ export const KEEPUP_REREAD = 0.6;
 /** How much earlier than the last possible moment a bot with sharp reflexes jumps (seconds, on top of a little chance). */
 export const KEEPUP_JUMP_MARGIN = 0.06;
 
-type Mode = 'herd' | 'mushroom' | 'hunt' | 'totem' | 'devil' | 'angel' | 'ghost' | 'range' | 'shoot' | 'ball' | 'hide' | 'survive' | 'gang' | 'arm' | 'shoe' | 'shop' | 'build';
+type Mode = 'herd' | 'mushroom' | 'hunt' | 'totem' | 'devil' | 'angel' | 'ghost' | 'range' | 'shoot' | 'ball' | 'hide' | 'survive' | 'gang' | 'arm' | 'shoe' | 'shop' | 'build' | 'offer' | 'guard' | 'mark';
+
+// ---- quests players make for each other (see offers.ts) ---------------------------
+
+/**
+ * What a bot offers whoever protects its shop, in zones with many devils: there a new shop earns its builder back only if it
+ * stands about twice as long as it does unprotected (see balanceGuide.md).
+ */
+export const BOT_PROTECT = { pay: 50, stake: 200, minutes: 3 };
+/** Bots pay for protection with at least this many devil totems around. With fewer, a shop lasts long enough: it would only cost them. */
+const PROTECT_DEVILS = 3;
+/** What a bot puts on the head of its killer, when it did not swear revenge, and the chance that it does. */
+export const BOT_BOUNTY = { pay: 150, minutes: 5 };
+export const BOUNTY_WISH: Lean = { peaceful: 0.25, aggressive: 0.1 };
+/** A bot with coins to spare makes a quest: it keeps this many. */
+const OFFER_RESERVE = 50;
+/** From this far a bot notices the sign of a quest. */
+const OFFER_SIGHT = 50;
+/** The chance that a bot likes to protect, or to kill for coins: one roll per quest. */
+export const PROTECT_WISH: Lean = { peaceful: { solo: 0.25, team: 0.6 }, aggressive: { solo: 0.4, team: 0.8 } };
+export const HITMAN_WISH: Lean = { peaceful: 0.05, aggressive: 0.7 };
+/** A bot protects only for at least this much a minute, after what it expects to lose: standing guard, it earns little else. */
+const PROTECT_WAGE = 20;
+/** How likely it thinks something it protects goes down, each minute. */
+const PROTECT_RISK = 0.15;
+/** A bounty of less is not worth its while. */
+const BOUNTY_MIN = 60;
+/** A protector stays this close to what it protects. */
+const GUARD_LEASH = 16;
+/** Where a danger was seen or heard this long ago is worth a look. */
+const GUARD_TRAIL_SECONDS = 8;
 
 /** A bot forgets where flowers were after this long: the bloom has moved on. */
 const CLUE_SECONDS = 40;
@@ -574,6 +605,16 @@ export class BotBrain {
   private foeTrail: { pos: Vec2; t: number } | null = null;
   /** Whether this ghost wants revenge on its killer: one roll per death (keyed by the death count). */
   private revengeRoll: { deaths: number; wants: boolean } | null = null;
+  /** Someone's quest it walks to, to take it, and until when it tries. */
+  private offerErrand: { offer: number; until: number } | null = null;
+  /** One roll per quest it saw the sign of: whether it cares for it. */
+  private readonly offerRolls = new Map<number, boolean>();
+  /** The life (death count) for which it decided whether to put a bounty on its killer. */
+  private bountyRolled = 0;
+  /** A quest to make this tick. */
+  private offerWanted: OfferOrder | null = null;
+  /** Whether bots make and take quests for each other (set by the director). */
+  makesOffers: () => boolean = () => true;
   /** Play only this kind of game (a playtest). */
   only: 'hunt' | null = null;
   /** Who it is after during a quest. */
@@ -673,6 +714,8 @@ export class BotBrain {
       this.maybeAnswerDuel();
       this.maybeJoinSurvival();
       this.maybeBuild();
+      this.maybeOffer();
+      this.lookForOffers();
       this.retarget = true;
     }
     this.goalTimer -= dt;
@@ -696,7 +739,7 @@ export class BotBrain {
       this.ritualWanted = null;
     }
     this.mode = this.chooseMode();
-    const fights = this.mode === 'ghost' || this.mode === 'devil' || this.mode === 'angel' || this.mode === 'survive' || this.mode === 'gang';
+    const fights = this.mode === 'ghost' || this.mode === 'devil' || this.mode === 'angel' || this.mode === 'survive' || this.mode === 'gang' || this.mode === 'guard' || this.mode === 'mark';
     if (!fights && this.takeCover(input)) this.mode = 'hide';
     const foe = this.rageTarget();
     if (foe) this.engage(input, foe);
@@ -705,6 +748,15 @@ export class BotBrain {
         break;
       case 'ghost':
         this.revive(input);
+        break;
+      case 'offer':
+        this.goTakeOffer(input);
+        break;
+      case 'guard':
+        this.guard(input);
+        break;
+      case 'mark':
+        this.pursue(input);
         break;
       case 'arm':
         this.goArm(input);
@@ -764,6 +816,10 @@ export class BotBrain {
         // It turns to whom it means, unless it has to look elsewhere for what it does.
         if (input.face === undefined && !p.action) input.face = heading(sub(to.pos, p.pos));
       }
+    }
+    if (this.offerWanted) {
+      input.offer = this.offerWanted;
+      this.offerWanted = null;
     }
     if (this.castSeek) {
       input.seek = this.castSeek;
@@ -945,6 +1001,122 @@ export class BotBrain {
     }
   }
 
+  /** What it protects for someone, if anything. */
+  get protecting(): Offer | undefined {
+    return this.sim.offers.length ? this.sim.offers.find((o) => o.kind === 'protect' && o.takers.includes(this.player.id)) : undefined;
+  }
+
+  /**
+   * Makes quests for others: to protect a shop of its own, where many devils roam; and to kill whoever killed it, now and then,
+   * if it came back without swearing revenge.
+   */
+  private maybeOffer() {
+    const { sim, player: p } = this;
+    if (p.ghost || !this.makesOffers() || !sim.hasTotem('devil')) return;
+    const order = (o: OfferOrder) => {
+      if (p.coins < offerCost(o) + OFFER_RESERVE || sim.offerProblem(p, o)) return false;
+      this.offerWanted = o;
+      return true;
+    };
+    const risky = sim.totems.filter((t) => t.kind === 'devil').length >= PROTECT_DEVILS;
+    for (const s of risky ? sim.shacks : []) {
+      if (s.owner !== p.id || !isShop(s.kind) || sim.offers.some((o) => o.shack === s.id && o.by === p.id)) continue;
+      if (order({ kind: 'protect', shack: s.id, ...BOT_PROTECT })) return;
+    }
+    if (p.stats.deaths === this.bountyRolled) return;
+    this.bountyRolled = p.stats.deaths;
+    if (p.killedBy === null || p.quest?.kind === 'revenge' || this.rng.next() >= lean(BOUNTY_WISH, this.personality)) return;
+    order({ kind: 'kill', target: p.killedBy, stake: 0, ...BOT_BOUNTY });
+  }
+
+  /** Whether a quest is worth its while, whoever made it: it judges the prices. */
+  private worthTaking(o: Offer): boolean {
+    const { sim, player: p } = this;
+    const minutes = (o.until - sim.time) / 60;
+    if (minutes < 0.5) return false;
+    if (o.kind === 'kill') return o.pay >= BOUNTY_MIN;
+    const loss = o.stake * (1 - Math.exp(-PROTECT_RISK * minutes));
+    return o.pay - loss / minutes >= PROTECT_WAGE && p.coins >= o.stake;
+  }
+
+  /** Whether it is free to take on someone's quest. */
+  private freeForOffer(): boolean {
+    const p = this.player;
+    return (
+      !p.ghost && !busy(p) && !p.ride && !this.only && !this.team && !this.gang && !this.shooting && !this.rodErrand && !this.protecting &&
+      this.goal?.kind !== 'totem' && killer(p.carried) && this.makesOffers()
+    );
+  }
+
+  /** Notices the signs of quests around it, and goes to take one it likes. */
+  private lookForOffers() {
+    const { sim, player: p } = this;
+    const e = this.offerErrand;
+    if (e) {
+      const o = sim.offers.find((x) => x.id === e.offer);
+      if (!o || sim.time > e.until || !this.freeForOffer() || !sim.openOffer(p, o) || !this.worthTaking(o)) this.offerErrand = null;
+      return;
+    }
+    if (!sim.offers.length || !this.freeForOffer()) return;
+    let best: { offer: Offer; at: Vec2 } | undefined;
+    for (const o of sim.offers) {
+      const seen = sim.openOffer(p, o);
+      if (!seen || o.target === p.id || !within(p.pos, seen.at, OFFER_SIGHT) || !this.worthTaking(o)) continue;
+      if (!this.offerRolls.has(o.id)) {
+        if (this.offerRolls.size > 50) this.offerRolls.clear();
+        this.offerRolls.set(o.id, this.rng.next() < lean(o.kind === 'kill' ? HITMAN_WISH : PROTECT_WISH, this.personality));
+      }
+      if (this.offerRolls.get(o.id) && (!best || dist(p.pos, seen.at) < dist(p.pos, best.at))) best = seen;
+    }
+    if (best) this.offerErrand = { offer: best.offer.id, until: sim.time + 10 + (2 * dist(p.pos, best.at)) / WALK_SPEED };
+  }
+
+  private goTakeOffer(input: PlayerInput) {
+    const offer = this.sim.offers.find((x) => x.id === this.offerErrand!.offer);
+    const at = offer && this.sim.offerAt(offer);
+    if (!at) return;
+    if (dist(this.player.pos, at) > OFFER_RANGE - 1) this.moveTo(input, at, false);
+    else input.takeOffer = offer.id;
+  }
+
+  /**
+   * Stands guard: fights whoever endangers what it protects, looks where it last saw or heard one, and otherwise stays
+   * close, picking the flowers that happen to grow there.
+   */
+  private guard(input: PlayerInput) {
+    const { sim, player: p } = this;
+    const o = this.protecting!;
+    const at = sim.offerAt(o);
+    if (!at) return;
+    let danger: Player | undefined;
+    let trail: Vec2 | undefined;
+    for (const q of sim.players) {
+      if (q === p || !sim.endangers(q, o)) continue;
+      const s = this.sightings.get(q.id);
+      if (sim.canSeePlayer(p, q)) {
+        if (!danger || dist(p.pos, q.pos) < dist(p.pos, danger.pos)) danger = q;
+      } else if (s && sim.time - s.t < GUARD_TRAIL_SECONDS) trail = s.pos;
+    }
+    this.targetPlayer = danger?.id ?? null;
+    if (danger) return this.engage(input, danger);
+    if (trail && dist(p.pos, trail) > 2) return this.moveTo(input, trail, p.stamina > 1);
+    if (!within(p.pos, at, GUARD_LEASH)) return this.moveTo(input, at, !within(p.pos, at, GUARD_LEASH * 2) && p.stamina > 1);
+    if ([...this.known.values()].some((f) => within(f, at, GUARD_LEASH))) return this.hunt(input);
+    const w = this.waypoint;
+    if (!w || dist(p.pos, w.pos) < 2 || sim.time > w.until || !within(w.pos, at, GUARD_LEASH)) this.waypoint = { pos: sim.world.findLand(this.rng, at, 3, GUARD_LEASH * 0.7), until: sim.time + 12 };
+    this.moveTo(input, this.waypoint!.pos, false);
+  }
+
+  /** Whether it goes after someone it is paid to kill now: it sees them, has a trail to follow, or can spare the Sixth sense to find them. */
+  private markAbout(): boolean {
+    const { sim, player: p } = this;
+    const marks = sim.marksOf(p).filter((q) => !q.ghost);
+    if (!marks.length || !killer(p.item)) return false;
+    if (marks.some((q) => within(p.pos, q.pos, DUEL_SIGHT) && sim.canSeePlayer(p, q))) return true;
+    const t = this.foeTrail;
+    return sim.foeCompasses(p).some((c) => c.kind === 'mark') || (!!t && sim.time - t.t < DUEL_TRAIL_SECONDS && dist(p.pos, t.pos) > 6) || p.senseEnergy >= senseMax(p.skills) * 0.6;
+  }
+
   private orderShack(kind: ShackKind) {
     this.buildWanted = kind;
     this.onBuild(kind);
@@ -1008,6 +1180,10 @@ export class BotBrain {
     if (this.gang && (!q || q === 'devil')) return 'gang';
     if (q === 'devil' || q === 'duel' || q === 'revenge') return 'devil';
     if (q === 'angel') return 'angel';
+    // What it promised to protect, or whom it is paid to kill, once it knows where they are.
+    if (this.protecting) return 'guard';
+    if (this.offerErrand) return 'offer';
+    if (!this.shooting && this.markAbout()) return 'mark';
     // Off to build at a lightning rod: that first, whatever game it passes or had in mind.
     if (this.rodErrand && this.freeForErrand()) return 'build';
     if (this.shooting) {
@@ -2029,11 +2205,12 @@ export class BotBrain {
   private pickVictim(): { q: Player; seen: boolean } | undefined {
     const sim = this.sim;
     const p = this.player;
+    const guarded = this.protecting;
     const cur = this.targetPlayer !== null ? sim.player(this.targetPlayer) : undefined;
     let best: { q: Player; seen: boolean } | undefined;
     let bestScore = Infinity;
     for (const q of sim.players) {
-      if (q === p || q.ghost) continue;
+      if (q === p || q.ghost || guarded?.target === q.id) continue;
       const seen = sim.canSeePlayer(p, q);
       const s = seen ? undefined : this.sightings.get(q.id);
       if (!seen && !s) continue;
@@ -2068,7 +2245,7 @@ export class BotBrain {
   /** A bot that sees a survival being gathered may go and join it. */
   private maybeJoinSurvival() {
     const p = this.player;
-    if (p.ghost || busy(p) || p.ritual || this.gang || this.shooting) return;
+    if (p.ghost || busy(p) || p.ritual || this.gang || this.shooting || this.protecting) return;
     if (this.goal?.kind === 'totem' && this.goal.totem.gatherUntil !== undefined) return;
     for (const t of this.sim.totems) {
       // The call is heard some way off, and the gathering is seen from further than a totem.
@@ -2244,7 +2421,7 @@ export class BotBrain {
   /** Whether to call for a duel now, with this chance: only when free, and not mid-hunt. */
   private wantsDuel(chance: number): boolean {
     const p = this.player;
-    if (p.ghost || busy(p) || p.duelSeek || p.ritual || this.ritualWanted || (this.mode === 'hunt' && this.known.size > 0)) return false;
+    if (p.ghost || busy(p) || this.protecting || p.duelSeek || p.ritual || this.ritualWanted || (this.mode === 'hunt' && this.known.size > 0)) return false;
     return this.rng.next() < chance;
   }
 
@@ -2267,7 +2444,9 @@ export class BotBrain {
     const sim = this.sim;
     const p = this.player;
     const revenge = p.quest?.kind === 'revenge';
-    const foe = revenge ? sim.revengeFoe(p) : sim.duelFoe(p);
+    const marks = this.mode === 'mark' ? sim.marksOf(p).filter((q) => !q.ghost).sort((a, b) => dist(p.pos, a.pos) - dist(p.pos, b.pos)) : [];
+    const mark = marks.find((q) => q.id === p.markSense?.id) ?? marks[0];
+    const foe = mark ?? (revenge ? sim.revengeFoe(p) : sim.duelFoe(p));
     if (!foe) return;
     const inSight = !foe.ghost && sim.canSeePlayer(p, foe) && within(p.pos, foe.pos, DUEL_SIGHT);
     if (inSight || sim.foeCompasses(p).some((c) => c.foe === foe)) this.foeTrail = { pos: { ...foe.pos }, t: sim.time };
@@ -2284,7 +2463,7 @@ export class BotBrain {
     }
     this.foeTrail = null;
     // Lost them: sense them again, or gather flowers until the Sixth sense allows it.
-    if (revenge && !foe.ghost && p.senseEnergy >= SENSE_COST.revenge) input.sense = true;
+    if ((revenge || mark) && !foe.ghost && p.senseEnergy >= SENSE_COST.revenge) input.sense = true;
     else if (!revenge && sim.canRitual(p, 'compass')) this.ritualWanted = 'compass';
     else this.gather(input);
   }
@@ -2325,7 +2504,7 @@ export class BotBrain {
     let best: Shack | undefined;
     for (const s of this.sim.shacks) {
       const d = dist(p.pos, s.pos);
-      if (s.owner !== p.id && d <= WRECK_RANGE && (!best || d < dist(p.pos, best.pos))) best = s;
+      if (s.owner !== p.id && this.protecting?.shack !== s.id && d <= WRECK_RANGE && (!best || d < dist(p.pos, best.pos))) best = s;
     }
     return best;
   }
@@ -2857,7 +3036,7 @@ export class BotBrain {
   /** Whether it can herd deer now: nothing else on its hands that it has to finish. */
   freeToHerd(): boolean {
     const p = this.player;
-    return botType(this.personality) === 'socialite' && !this.only && !p.ghost && !p.ride && !busy(p) && !p.ritual && !p.duelSeek && !this.shooting && !this.gang && !this.hiding;
+    return botType(this.personality) === 'socialite' && !this.only && !p.ghost && !p.ride && !busy(p) && !p.ritual && !p.duelSeek && !this.shooting && !this.gang && !this.hiding && !this.protecting;
   }
 
   /** On its way to a survival gathering, which waits for nobody: not the time to start on something else. */
@@ -3045,6 +3224,8 @@ export class AIDirector {
   readonly reviveStats = { revives: 0, trips: 0 };
   private readonly rng: Rng;
   readonly nav: NavGrid;
+  /** Whether bots make and take quests for each other (off: to measure what those do). */
+  questsOn = true;
 
   constructor(
     readonly sim: Sim,
@@ -3129,6 +3310,7 @@ export class AIDirector {
       return Math.max(0, n - (mine ? 1 : 0));
     };
     brain.shortages = () => this.shortages;
+    brain.makesOffers = () => this.questsOn;
     brain.onBuild = (kind) => {
       this.shortages = this.shortages.filter((k) => k !== kind);
     };
@@ -3187,7 +3369,7 @@ export class AIDirector {
   /** Whether a bot is free to be in a gang: alive, and with no quest but a devil's. */
   private canGang(b: BotBrain): boolean {
     const p = b.player;
-    return !p.ghost && !b.shooting && !p.ritual && !p.duel && (!p.quest || p.quest.kind === 'devil');
+    return !p.ghost && !b.shooting && !b.protecting && !p.ritual && !p.duel && (!p.quest || p.quest.kind === 'devil');
   }
 
   /**
