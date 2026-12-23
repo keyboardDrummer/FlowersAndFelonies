@@ -102,7 +102,7 @@ import { releaseNotesHtml } from './version';
 import { GameType, ZONES } from './sim/zones';
 import { EMOTES } from './sim/emotes';
 import { COINS_PER_DEER, DEER_ALARM, DEER_AWARE, DEER_BLIND, DEER_RUN, DEER_SIGHT, DEER_TOUCH, HERD_DELAY, HERD_SIZE, POINT_BLANK, POINT_BLANK_CALM, deerSightRange } from './sim/herding';
-import { COINS_PER_CROWN, CROWN_CLOSE, CROWN_CLOSE_PAY, CROWN_GLINT_EVERY, CROWN_PAY_SECONDS, CROWN_STAY, CROWN_VEIL } from './sim/crown';
+import { COINS_PER_CROWN, CROWN_CLOSE, CROWN_CLOSE_PAY, CROWN_DASH, CROWN_GLINT_EVERY, CROWN_GLINT_MIN, CROWN_LINGER, CROWN_PAY_SECONDS, CROWN_SPOT_SECONDS, CROWN_STAY, CROWN_VEIL } from './sim/crown';
 import { COINS_PER_MUSHROOM, MUSHROOM_DELAY, MUSHROOM_PICK_TIME, MUSHROOM_SECONDS, mushroomSightRange } from './sim/mushrooms';
 import { BLIND_SPOT_ANGLE } from './sim/constants';
 import { COINS_PER_GLASS, DRY_GRIP, GLASS_SECONDS, STRIKE_RADIUS, STRIKE_WARNING, WET_GRIP } from './sim/storm';
@@ -452,10 +452,10 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
       <p>One player hides with a crown, everyone else in the area looks for them. Nobody gets hurt, and you can walk in and out at any time.</p>
       <ol>
         <li>Press <kbd>E</kbd> at the crown to take it. For <b>${CROWN_VEIL} s nobody can see you</b>: run, and hide.</li>
-        <li>Then <b>sneak</b> (<kbd>C</kbd>) and keep still, best in a bush. You earn ${COINS_PER_CROWN} coins every ${CROWN_PAY_SECONDS} s for as long as someone is
-        looking for you, and ×${CROWN_CLOSE_PAY} while one of them is within ${CROWN_CLOSE} m.</li>
-        <li>Every ${CROWN_GLINT_EVERY} s the crown <b>glints</b>, and everyone sees where you are for a moment. So move on to another hiding place.</li>
-        <li>To find someone, keep looking right at where they may hide for ${SPOT_SECONDS} s. Once you see them, get close and press <kbd>E</kbd>:
+        <li>Then <b>sneak</b> (<kbd>C</kbd>) from bush to bush: with the crown you sneak as fast as you walk. You earn ${COINS_PER_CROWN} coins every ${CROWN_PAY_SECONDS} s for as long as someone is
+        looking for you, and ×${CROWN_CLOSE_PAY} while one of them is within ${CROWN_CLOSE} m. Stay in one place for more than ${CROWN_LINGER} s and it pays nothing until you move on.</li>
+        <li>After ${CROWN_GLINT_EVERY} s, and then more and more often (up to every ${CROWN_GLINT_MIN} s), the crown <b>glints</b>, and everyone sees where you are for a moment. Right after that <b>nobody sees you for ${CROWN_DASH} s</b>: dash to another place.</li>
+        <li>To find someone, keep looking right at where they may hide for ${CROWN_SPOT_SECONDS} s (sooner than for other sneakers). Once you see them, get close and press <kbd>E</kbd>:
         now <b>you</b> have the crown, and hide.</li>
       </ol>
       <ul>

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Guest, makeSnapshot } from '../src/net';
 import { startPlaytest } from '../src/playtest';
 import { AIDirector } from '../src/sim/ai';
-import { CROWN_CLEAR, CROWN_CLOSE_PAY, CROWN_GAP, CROWN_GLINT_EVERY, CROWN_GLINT_SECONDS, CROWN_LEASH, CROWN_PAY_SECONDS, CROWN_STAY, CROWN_VEIL, COINS_PER_CROWN } from '../src/sim/crown';
+import { CROWN_CLEAR, CROWN_CLOSE_PAY, CROWN_DASH, CROWN_GAP, CROWN_GLINT_EVERY, CROWN_GLINT_MIN, CROWN_GLINT_SECONDS, CROWN_LEASH, CROWN_LINGER, CROWN_PAY_SECONDS, CROWN_STAY, CROWN_VEIL, COINS_PER_CROWN } from '../src/sim/crown';
 import { Vec2, add, dist, len, v } from '../src/sim/math';
 import { botProfiles } from '../src/sim/roster';
 import { PlayerInput, SPOT_SECONDS, Sim, emptyInput } from '../src/sim/sim';
@@ -94,6 +94,44 @@ describe('hidden crown', () => {
     expect(dist(spot.glint!.pos, a.pos)).toBeLessThan(0.5);
     hold(sim, CROWN_GLINT_SECONDS, away);
     expect(sim.canSeePlayer(b, a)).toBe(false);
+  });
+
+  it('lets its wearer dash off unseen after a glint, even from someone right behind them', () => {
+    const { sim, spot, a, b } = worn();
+    hold(sim, CROWN_GLINT_EVERY, { [a.id]: { sneak: true } });
+    put(b, add(a.pos, v(-4, 0)));
+    const run = { [a.id]: { move: v(1, 0), sprint: true }, [b.id]: { face: Math.PI / 2 } };
+    hold(sim, CROWN_GLINT_SECONDS - 0.2, run);
+    expect(sim.canSeePlayer(b, a)).toBe(true);
+    hold(sim, 0.4, run);
+    expect(sim.canSeePlayer(b, a)).toBe(false);
+    hold(sim, CROWN_DASH - 0.4, run);
+    expect(sim.canSeePlayer(b, a)).toBe(false);
+    expect(spot.wearer).toBe(a.id);
+  });
+
+  it('glints more and more often', () => {
+    const { sim, a } = worn();
+    hold(sim, 60, { [a.id]: { sneak: true }, [2]: { face: -Math.PI / 2 } });
+    const at = sim.events.filter((e) => e.type === 'glint').map((e) => e.t);
+    const gaps = at.slice(1).map((t, i) => t - at[i]);
+    expect(gaps[0]).toBeLessThan(CROWN_GLINT_EVERY);
+    expect(gaps[gaps.length - 1]).toBeCloseTo(CROWN_GLINT_MIN, 0);
+  });
+
+  it('stays on while sneaking, also on the move, and stops paying who stays in one place', () => {
+    const { sim, spot, a } = worn();
+    const from = { ...a.pos };
+    hold(sim, 2, { [a.id]: { sneak: true, move: v(0, 1) } });
+    // As fast as walking.
+    expect(dist(from, a.pos)).toBeGreaterThan(7);
+    expect(spot.wearer).toBe(a.id);
+    expect(sim.crownPay(spot)).toBeGreaterThan(0);
+    hold(sim, CROWN_LINGER + 2, { [a.id]: { sneak: true } });
+    expect(spot.wearer).toBe(a.id);
+    expect(sim.crownPay(spot)).toBe(0);
+    hold(sim, 3, { [a.id]: { sneak: true, move: v(0, -1) } });
+    expect(sim.crownPay(spot)).toBeGreaterThan(0);
   });
 
   it('is taken by whoever spots its wearer and gets to them, not by someone who does not see them', () => {

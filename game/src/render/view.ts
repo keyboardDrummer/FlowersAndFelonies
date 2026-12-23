@@ -16,7 +16,6 @@ import {
   BALL_RESERVE,
   Flower,
   STILL_SECONDS,
-  SPOT_SECONDS,
   SWORD_ARC,
   SWORD_FINISHER_ARC,
   SWORD_FINISHER_RANGE,
@@ -1601,7 +1600,7 @@ export class WorldView {
       // A hidden sneaker you have been looking at, but not long enough to spot, fades in bit by bit.
       const seen = sim.canSeePlayer(me, p);
       const since = me.watching[p.id];
-      const glimpse = seen ? 1 : since !== undefined ? Math.min(1, (sim.time - since) / SPOT_SECONDS) : 0;
+      const glimpse = seen ? 1 : since !== undefined ? Math.min(1, (sim.time - since) / sim.spotSeconds(p)) : 0;
       pv.root.visible = dView < 120 && glimpse > 0;
       if (!pv.root.visible) {
         pv.labelObj.visible = false;

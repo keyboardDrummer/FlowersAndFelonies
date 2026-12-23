@@ -7,7 +7,6 @@ import {
   ANGEL_QUEST_SECONDS,
   DEVIL_QUEST_SECONDS,
   STEAL_SECONDS,
-  SPOT_SECONDS,
   STILL_SECONDS,
   GameResult,
   MAX_STREAK_MULTIPLIER,
@@ -34,7 +33,7 @@ import {
   bloomPos,
 } from './sim/sim';
 import { MUSHROOM_PICK_TIME, MUSHROOM_SECONDS } from './sim/mushrooms';
-import { CROWN_GLINT_EVERY, CROWN_PAY_SECONDS, CROWN_VEIL, CrownSpot } from './sim/crown';
+import { CROWN_GLINT_EVERY, CROWN_LINGER, CROWN_PAY_SECONDS, CROWN_SPOT_SECONDS, CROWN_VEIL, CrownSpot } from './sim/crown';
 import { DEER_SIGHT, DEER_TOUCH, POINT_BLANK, POINT_BLANK_CALM, alive, calm, deerWatches } from './sim/herding';
 import { Vec2 } from './sim/math';
 import { SENSE_COST, SeekKind, seekCost, senseMax, staminaMax } from './sim/skills';
@@ -866,18 +865,19 @@ export class Hud {
     const name = '<b class="crown">Hidden crown</b>';
     const left = c.until === null ? '' : ` · it moves on in ${fmt(c.until - sim.time)}`;
     if (me.crown) {
-      if (sim.isVeiled(me)) return `${name}${left} · nobody can see you for <b>${Math.ceil(me.crown.veilUntil - sim.time)} s</b>: run and hide!`;
+      if (sim.time < me.crown.glintUntil) return `${name}${left} · <span class="warn"><b>It glints: everyone sees you!</b></span> In a moment you vanish: get ready to dash`;
+      if (sim.isVeiled(me)) return `${name}${left} · nobody can see you for <b>${Math.ceil(me.crown.veilUntil - sim.time)} s</b>: dash to another place, then <kbd>C</kbd> to sneak`;
       const pay = sim.crownPay(c);
       return (
-        `${name}${left} · ${pay ? `<b>+${pay}</b> every ${CROWN_PAY_SECONDS} s${pay > sim.pay.crown ? ', double with someone this close!' : ''}` : '<span class="warn">nobody is looking for you: it pays nothing</span>'}` +
-        ` · it glints in ${Math.max(0, Math.ceil(c.glintAt - sim.time))} s · <kbd>C</kbd>: sneak, best in a bush` +
+        `${name}${left} · ${sim.crownLingers(c) ? `<span class="warn">you have been here for over ${CROWN_LINGER} s: move on, or it pays nothing</span>` : pay ? `<b>+${pay}</b> every ${CROWN_PAY_SECONDS} s${pay > sim.pay.crown ? ', double with someone this close!' : ''}` : '<span class="warn">nobody is looking for you: it pays nothing</span>'}` +
+        ` · it glints in ${Math.max(0, Math.ceil(c.glintAt - sim.time))} s · <kbd>C</kbd>: sneak, as fast as you walk` +
         (dist(me.pos, c.arena.center) > c.arena.radius - 3 ? ' · <span class="warn">leave the area and you lose the crown</span>' : '')
       );
     }
     if (c.wearer === null) return `${name}${left} · it lies ${this.where(c.pos)}: take it and hide. It pays while others look for you${this.paying('competitiveSafe')}`;
     const wearer = sim.player(c.wearer);
     if (wearer && sim.canSeePlayer(me, wearer)) return `${name}${left} · <b>there is ${escapeHtml(wearer.name)}</b>, ${this.where(wearer.pos)}: get to them and take it with <kbd>E</kbd>`;
-    return `${name}${left} · <b>${escapeHtml(wearer?.name ?? 'Someone')}</b> hides here with it. Keep looking right at a bush for ${SPOT_SECONDS} s to see who is in it, and watch for the glint`;
+    return `${name}${left} · <b>${escapeHtml(wearer?.name ?? 'Someone')}</b> hides here with it. Keep looking right at where they may be for ${CROWN_SPOT_SECONDS} s to see them, and watch for the glint`;
   }
 
   /** Where the nearest crown is, for the status line when nothing else is going on. */
@@ -896,7 +896,10 @@ export class Hud {
       if (this.sim.time - e.t > 3) continue;
       if (e.type === 'crown' && e.involves[0] === this.me.id) this.pop(`You have the crown: hide!<br><small>Nobody can see you for ${CROWN_VEIL} seconds</small>`);
       else if (e.type === 'crown' && e.involves[1] === this.me.id) this.pop(`${escapeHtml(this.sim.player(e.involves[0])?.name ?? 'Someone')} took your crown!`, 'threat');
-      else if (e.type === 'crownDrop' && e.involves[0] === this.me.id) this.pop('You lost the crown', 'threat');
+      else if (e.type === 'crownDrop' && e.involves[0] === this.me.id) {
+        const why = this.me.ghost ? 'you died' : this.me.ride ? 'you got on a bike' : 'you left its area, the dashed circle on the map';
+        this.pop(`You lost the crown<br><small>${why}</small>`, 'threat');
+      } else if (e.type === 'crownGone' && e.involves[0] === this.me.id) this.pop('The crown moved on<br><small>It comes up in another area soon</small>');
     }
   }
 

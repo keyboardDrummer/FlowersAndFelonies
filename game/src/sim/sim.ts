@@ -65,14 +65,20 @@ import {
   CROWN_CLEAR,
   CROWN_CLOSE,
   CROWN_CLOSE_PAY,
+  CROWN_DASH,
   CROWN_GAP,
   CROWN_GLINT_EVERY,
+  CROWN_GLINT_MIN,
   CROWN_GLINT_SECONDS,
+  CROWN_GLINT_SOONER,
   CROWN_LEASH,
+  CROWN_LINGER,
   CROWN_PAY_SECONDS,
   CROWN_REACH,
+  CROWN_ROAM,
   CROWN_SPEED,
   CROWN_SPOTS,
+  CROWN_SPOT_SECONDS,
   CROWN_STAY,
   CROWN_VEIL,
   CrownSpot,
@@ -1228,7 +1234,7 @@ export class Sim {
     for (let i = 0; i < (opts.crowns ?? zone.games.crowns ?? CROWN_SPOTS); i++) {
       // The first one is not too far from the start.
       const a = (i === 0 ? this.findCrownSite(world.spawnPoint, 40, 130) : null) ?? this.findCrownSite(v(0, 0), 0, world.halfSize * 1.4);
-      if (a) this.crowns.push({ arena: a, pos: { ...a.center }, wearer: null, until: null, nextAt: null, hiddenAt: 0, glintAt: 0, payAt: 0, glint: null });
+      if (a) this.crowns.push({ arena: a, pos: { ...a.center }, wearer: null, until: null, nextAt: null, stay: { pos: { ...a.center }, since: 0 }, hiddenAt: 0, glintAt: 0, glintNext: CROWN_GLINT_EVERY, payAt: 0, glint: null });
     }
     this.shackRng = new Rng(seed * 6700417 + 5);
     this.keepNeutralShacks();
@@ -1730,12 +1736,12 @@ export class Sim {
     if (q === viewer || q.ghost) return true;
     // Whoever just took the crown is seen by nobody; when it glints, by everybody.
     if (q.crown) {
-      if (this.time < q.crown.veilUntil) return false;
       if (this.time < q.crown.glintUntil) return true;
+      if (this.time < q.crown.veilUntil) return false;
     }
     if (q.hideWidth === null) return true;
     const since = viewer.watching[q.id];
-    if (since !== undefined && this.time - since >= SPOT_SECONDS) return true;
+    if (since !== undefined && this.time - since >= this.spotSeconds(q)) return true;
     return this.time < (viewer.spotted[q.id] ?? -Infinity);
   }
 
@@ -1753,9 +1759,14 @@ export class Sim {
     return Math.abs(rel.x * f.z - rel.z * f.x) <= q.hideWidth * sightFactor(viewer.skills);
   }
 
-  /** Whether a player just took the crown, and cannot be seen yet. */
+  /** How long someone has to keep looking right at a hidden player to see them. */
+  spotSeconds(q: Player): number {
+    return q.crown ? CROWN_SPOT_SECONDS : SPOT_SECONDS;
+  }
+
+  /** Whether a player just took the crown, or it just glinted, and nobody can see them for a moment. */
   isVeiled(p: Player): boolean {
-    return !!p.crown && this.time < p.crown.veilUntil;
+    return !!p.crown && this.time >= p.crown.glintUntil && this.time < p.crown.veilUntil;
   }
 
   /** Players who started hiding this step. */
@@ -1781,7 +1792,7 @@ export class Sim {
         const q = this.player(id);
         if (q && this.inGaze(v, q)) continue;
         // Looked away from someone spotted: they stay seen a moment longer.
-        if (q && q.hideWidth !== null && this.time - v.watching[id] >= SPOT_SECONDS) v.spotted[id] = this.time + SPOT_GRACE;
+        if (q && q.hideWidth !== null && this.time - v.watching[id] >= this.spotSeconds(q)) v.spotted[id] = this.time + SPOT_GRACE;
         delete v.watching[id];
       }
       for (const key in v.spotted) {
@@ -1797,7 +1808,7 @@ export class Sim {
         if (v === q || v.watching[q.id] !== undefined) continue;
         if (this.inGaze(v, q)) {
           // Someone already in view who starts sneaking is not lost: they were watched all along.
-          v.watching[q.id] = fresh ? this.time - SPOT_SECONDS : this.time;
+          v.watching[q.id] = fresh ? this.time - this.spotSeconds(q) : this.time;
           if (fresh) delete v.spotted[q.id];
         } else if (fresh) v.spotted[q.id] = this.time + SPOT_GRACE;
       }
@@ -2044,7 +2055,7 @@ export class Sim {
     }
     // Picking means crouching: slow walk only. Swinging and drawing slow you too, and a raised shield more.
     const picking = p.pickTarget !== null;
-    let speed = picking ? 1.2 : p.sprinting ? sprintSpeed(p.skills) : p.sneaking && !quiet ? WALK_SPEED * SNEAK_SPEED : WALK_SPEED;
+    let speed = picking ? 1.2 : p.sprinting ? sprintSpeed(p.skills) : p.sneaking && !quiet && !p.crown ? WALK_SPEED * SNEAK_SPEED : WALK_SPEED;
     if (this.isWinded(p)) speed = Math.min(speed, WALK_SPEED * WINDED_SPEED);
     if (skating) {
       // Speed builds going straight, and turning (or stopping) loses it.
@@ -2061,7 +2072,7 @@ export class Sim {
     if (p.action) speed *= p.action.kind === 'block' ? SHIELD_SPEED : 0.5;
     // Walking (or sprinting) backwards, against the way you face, is a little slower.
     if (moving && Math.abs(angleDiff(heading(move), p.facing)) > Math.PI / 2) speed *= BACKWARD_SPEED;
-    if (p.crown) speed *= CROWN_SPEED;
+    if (p.crown && !p.sneaking) speed *= CROWN_SPEED;
     if (p.ghost) speed = WALK_SPEED * GHOST_SPEED;
     if (moving && !p.ghost) {
       // Uphill is slower, downhill a little faster.
@@ -3904,8 +3915,10 @@ export class Sim {
     c.pos = { ...p.pos };
     c.until ??= this.time + CROWN_STAY;
     c.glint = null;
+    c.stay = { pos: { ...p.pos }, since: this.time + CROWN_VEIL };
     c.hiddenAt = this.time + CROWN_VEIL;
     c.glintAt = c.hiddenAt + CROWN_GLINT_EVERY;
+    c.glintNext = CROWN_GLINT_EVERY - CROWN_GLINT_SOONER;
     c.payAt = this.time + CROWN_VEIL + CROWN_PAY_SECONDS;
     // Whoever was looking at them loses them.
     for (const q of this.players) {
@@ -3932,10 +3945,13 @@ export class Sim {
         continue;
       }
       c.pos = { ...p.pos };
+      if (!within(p.pos, c.stay.pos, CROWN_ROAM)) c.stay = { pos: { ...p.pos }, since: this.time };
       if (this.time >= c.glintAt) {
         c.glint = { pos: { ...p.pos }, at: this.time };
-        c.glintAt = this.time + CROWN_GLINT_EVERY;
+        c.glintAt = this.time + c.glintNext;
+        c.glintNext = Math.max(CROWN_GLINT_MIN, c.glintNext - CROWN_GLINT_SOONER);
         p.crown!.glintUntil = this.time + CROWN_GLINT_SECONDS;
+        p.crown!.veilUntil = p.crown!.glintUntil + CROWN_DASH;
         this.log('glint', `The crown glints on ${p.name}'s head`, 'info', [p.id], p.pos);
       }
       if (this.time >= c.payAt) {
@@ -3945,10 +3961,15 @@ export class Sim {
     }
   }
 
-  /** What its wearer earns at every pay: nothing with nobody looking for them, more with someone close by. */
+  /** Whether its wearer has been in one place for too long to be paid. */
+  crownLingers(c: CrownSpot): boolean {
+    return this.time - c.stay.since > CROWN_LINGER;
+  }
+
+  /** What its wearer earns at every pay: nothing with nobody looking for them or while they sit still, more with someone close by. */
   crownPay(c: CrownSpot): number {
     const seekers = this.crownSeekers(c);
-    if (!seekers.length) return 0;
+    if (!seekers.length || this.crownLingers(c)) return 0;
     return this.pay.crown * (seekers.some((q) => within(q.pos, c.pos, CROWN_CLOSE)) ? CROWN_CLOSE_PAY : 1);
   }
 
@@ -3990,6 +4011,7 @@ export class Sim {
     }
     c.arena = best ?? this.findCrownSite(c.arena.center, 30, this.world.halfSize * 1.4, c) ?? c.arena;
     c.pos = { ...c.arena.center };
+    c.stay = { pos: { ...c.pos }, since: this.time };
     c.nextAt = null;
   }
 

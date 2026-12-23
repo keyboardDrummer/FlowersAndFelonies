@@ -144,7 +144,7 @@ Everything a game pays is **base × zone multiplier** for its type of game (`zon
 | Pigeon: perched / in flight | 10 / 20 | solo safe |
 | Keep-up catch | 10 × min(streak + 1, 3), to both the passer and the catcher | cooperative safe |
 | Deer killed | 60, to every player within 22 m and every archer whose shot it dodged in the last 2 s | cooperative safe |
-| Hidden crown | 20 every 2 s for the wearer while others look for them, double with one within 6 m. With bots, each player earns about 220 a minute with 2 players, 120 with 4 and 60 with 8 | competitive safe |
+| Hidden crown | 20 every 2 s for the wearer while others look for them, double with one within 6 m, nothing after 8 s in one place. With bots, each player earns about 270 a minute with 2 players, 120 with 4 and 60 with 8, and keeps the crown for 54, 32 and 26 s | competitive safe |
 | Mushroom | 50 to whoever finishes picking it first (5 s) | competitive safe |
 | Kill on a devil's quest | 40 | competitive dangerous |
 | Angel kills or disarms a devil | 60 | competitive dangerous |
