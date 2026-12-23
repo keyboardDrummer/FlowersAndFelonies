@@ -2,6 +2,7 @@
  * Playtests: small, made-up situations to try one thing out, started from a tucked-away part of
  * the start menu. They run as a private game on this browser only.
  */
+import { CROWN_ROOM } from './sim/crown';
 import { Rng, Vec2, add, dist, fromHeading, len, heading, norm, scale, sub } from './sim/math';
 import { BLOOM_RADIUS, Player, Sim, bloomPos, emptyInput } from './sim/sim';
 import { botProfiles } from './sim/roster';
@@ -22,6 +23,11 @@ export const PLAYTESTS: Playtest[] = [
     id: 'crouch',
     label: 'Crouching',
     help: 'A small patch with bushes and trees, where the bots sneak: creeping about, lying still, hiding in bushes. Now and then one stands up for a few seconds.',
+  },
+  {
+    id: 'crown',
+    label: 'Hidden crown',
+    help: 'A crown lies some way ahead of you, and seven AI players come for it from all around. You are the closest. Take it (E) and hide (C) while they look for you, or find whoever has it.',
   },
   {
     id: 'herding',
@@ -91,6 +97,8 @@ export interface PlaytestRun {
 
 export function startPlaytest(id: string, sim: Sim, opts: PlaytestOptions): PlaytestRun {
   switch (id) {
+    case 'crown':
+      return crownTest(sim, opts);
     case 'herding':
       return herdingTest(sim, opts);
     case 'crowded':
@@ -115,6 +123,27 @@ export function startPlaytest(id: string, sim: Sim, opts: PlaytestOptions): Play
     default:
       return crouchTest(sim, opts);
   }
+}
+
+// ---- the hidden crown -------------------------------------------------------------
+
+function crownTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
+  const w = sim.world;
+  const rng = new Rng((Math.random() * 1e9) | 0);
+  const ai = new AIDirector(sim, (Math.random() * 1e9) | 0);
+  // Only this one: otherwise some of the others go and play with another crown.
+  sim.crowns.splice(1);
+  // (A map without room for a crown: then around the start.)
+  const { center, radius } = { center: sim.crowns[0]?.known.pos ?? w.spawnPoint, radius: CROWN_ROOM };
+  // Nobody starts near it: you a short walk away, the others further off, each from their own side.
+  const start = rng.range(0, Math.PI * 2);
+  const around = (k: number, d: number) => w.findLand(rng, add(center, scale(fromHeading(start + (k / 8) * Math.PI * 2), d)), 0, 5);
+  const me = sim.addPlayer({ name: opts.humanName, color: 0xffc83d, skills: opts.humanSkills, isHuman: true, pos: around(0, radius + 4), tag: opts.humanTag ?? undefined });
+  for (const [k, b] of botProfiles(7).entries()) {
+    const p = sim.addPlayer({ name: b.name, color: b.color, skills: b.skills, pos: around(k + 1, radius + 34) });
+    ai.add(p, b.personality).only = 'crown';
+  }
+  return { me, look: heading(sub(center, me.pos)), step: (dt) => ai.update(dt) };
 }
 
 // ---- herding --------------------------------------------------------------------

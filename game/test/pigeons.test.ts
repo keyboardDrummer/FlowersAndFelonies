@@ -380,7 +380,7 @@ describe('pigeon shoot AI', () => {
 
   it('team players shoot in volleys: several pigeons come down in one scatter', () => {
     // Four team players (socialites) at one flock, with nothing else to do.
-    const sim = new Sim(world, 3, { blooms: 1, shootSpots: 1, ballFields: 0, mushrooms: 0, totems: { devil: 0, angel: 0, revive: 0 } });
+    const sim = new Sim(world, 3, { blooms: 1, shootSpots: 1, ballFields: 0, crowns: 0, mushrooms: 0, totems: { devil: 0, angel: 0, revive: 0 } });
     const ai = new AIDirector(sim, 3);
     sim.step(DT);
     const r = sim.ranges[0];
