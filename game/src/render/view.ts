@@ -37,7 +37,6 @@ import {
   pigeonAt,
   Player,
   Sim,
-  SPOT_SECONDS,
   STILL_SECONDS,
   SURVIVAL_GATHER_SECONDS,
   SURVIVAL_RANGE,
@@ -85,6 +84,8 @@ import { bootLift, buildBoot } from './boots';
 import { Boot } from '../sim/boots';
 import { buildMushroom, ROTTEN_MAT } from './mushrooms';
 import type { Mushroom } from '../sim/mushrooms';
+import { buildCrown } from './crown';
+import { CrownSpot } from '../sim/crown';
 import { buildDeer, DeerModel } from './deer';
 import {
   alive,
@@ -356,6 +357,8 @@ const SLASH_MAT = new THREE.MeshBasicMaterial({
   blending: THREE.AdditiveBlending,
 });
 /** The colours of a pigeon shoot's marker: free, running, resting. */
+/** The colour of the crowns, on the map and in debug mode. */
+export const CROWN_COLOR = 0xffc21a;
 export const SHOOT_COLORS = { free: 0x6ab7ff, running: 0xff9f40, resting: 0x999999 };
 
 /**
@@ -508,6 +511,7 @@ export class WorldView {
   /** The deer: how far each has faded in, its stride, and how far its head is down. */
   private deerBeams: THREE.Mesh[] = [];
   private mushroomBeams: THREE.Mesh[] = [];
+  private crownBeams: THREE.Mesh[] = [];
   private deerViews = new Map<number, DeerModel & { shown: number; stride: number; graze: number }>();
   /** Mushrooms, with a glow above that draws the eye from afar. */
   private mushrooms = new Map<number, { root: THREE.Group; glow: THREE.Sprite; shown: number; rotten: boolean }>();
@@ -524,6 +528,8 @@ export class WorldView {
   private arrowViews: THREE.Group[] = [];
   private pigeonViews = new Map<number, PigeonView>();
   private shootMarkers: GameMarker[] = [];
+  /** The hidden crowns: the crown itself, and a glow around it on the ground. */
+  private crownViews: { crown: THREE.Group; glow: THREE.Sprite }[] = [];
   /** Weapons on the ground, by id. */
   private dropViews = new Map<number, THREE.Object3D>();
   private shackViews = new Map<number, ShackView>();
@@ -538,7 +544,7 @@ export class WorldView {
   /** 0 in the sun, 1 under a storm cloud: the light dims. */
   private gloom = 0;
   private senseBeam!: THREE.Mesh;
-  /** Debug mode: shows what players should not know: the middle and the edge of each bloom, where all deer and mushrooms are, and every pigeon. */
+  /** Debug mode: shows what players should not know: the middle and the edge of each bloom, where all deer, mushrooms and crowns are, and every pigeon. */
   debug = false;
   private bloomViews: { beam: THREE.Mesh; edge: THREE.Mesh }[] = [];
   private sparkleTexture = makeSparkleTexture();
@@ -1004,6 +1010,19 @@ export class WorldView {
     this.placeBeams(this.mushroomBeams, growing, () => 0xb050ff);
   }
 
+  /** Debug mode: a thin beam on every crown, gold while it lies there, pink while someone wears it. */
+  private updateCrownDebug() {
+    const crowns = this.debug ? this.sim.crowns.filter((c) => this.sim.hasCrown(c)) : [];
+    this.placeBeams(this.crownBeams, crowns, (c) => (c.wearer === null ? CROWN_COLOR : 0xff3fa4));
+    // Down to the ground, and through whatever its wearer hides in.
+    for (const beam of this.crownBeams) {
+      beam.position.y -= 1.5;
+      const mat = beam.material as THREE.MeshBasicMaterial;
+      mat.depthTest = false;
+      mat.opacity = 0.8;
+    }
+  }
+
   /** Puts a thin beam on each of these, and hides the beams left over. */
   private placeBeams<T extends { pos: Vec2 }>(beams: THREE.Mesh[], on: T[], color: (t: T) => number) {
     while (beams.length < on.length) {
@@ -1456,6 +1475,59 @@ export class WorldView {
     this.players.delete(id);
   }
 
+  /** The hidden crowns: on the ground with a glow, or on the head of whoever wears it, for those who see them. */
+  private drawCrowns(time: number) {
+    const { sim } = this;
+    const w = sim.world;
+    while (this.crownViews.length < sim.crowns.length) {
+      const glow = new THREE.Sprite(
+        new THREE.SpriteMaterial({ map: this.sparkleTexture, color: 0xffd23f, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }),
+      );
+      const crown = buildCrown();
+      this.scene.add(crown, glow);
+      this.crownViews.push({ crown, glow });
+    }
+    this.crownViews.forEach(({ crown, glow }, i) => {
+      const c: CrownSpot | undefined = sim.crowns[i];
+      const here = !!c && sim.hasCrown(c);
+      crown.visible = glow.visible = false;
+      if (!here) return;
+      if (c.wearer === null) {
+        const at = this.near(c.pos);
+        const ground = w.groundAt(c.pos);
+        crown.visible = glow.visible = true;
+        crown.position.set(at.x, ground + 0.35 + 0.08 * Math.sin(time * 2), at.z);
+        crown.rotation.set(0, time, 0);
+        crown.scale.setScalar(1.6);
+        glow.position.set(at.x, ground + 0.7, at.z);
+        glow.scale.setScalar(2.2 + 0.3 * Math.sin(time * 4));
+        return;
+      }
+      // (Only for those who see the wearer: a crown floating about would give them away.)
+      const p = sim.player(c.wearer);
+      const pv = p && this.players.get(p.id);
+      if (!p || !pv?.root.visible || !sim.canSeePlayer(this.viewer, p)) {
+        // Debug mode: it does show where someone hides with it.
+        crown.visible = this.debug;
+        const at = this.near(c.pos);
+        crown.position.set(at.x, w.groundAt(c.pos) + 1.4, at.z);
+        crown.rotation.set(0, time, 0);
+        crown.scale.setScalar(1.6);
+        return;
+      }
+      crown.visible = true;
+      crown.scale.setScalar(1.15);
+      pv.head.updateWorldMatrix(true, false);
+      crown.position.set(0, Math.max(0.3, pv.haloY - 0.3), 0).applyMatrix4(pv.head.matrixWorld);
+      pv.head.getWorldQuaternion(crown.quaternion);
+      if (p.crown && sim.time < p.crown.glintUntil) {
+        glow.visible = true;
+        glow.position.copy(crown.position);
+        glow.scale.setScalar(3.5 + Math.sin(time * 20));
+      }
+    });
+  }
+
   /** Mushrooms the viewer can see grow into view; a picked one shrinks away, a rotten one goes brown and slumps. */
   private updateMushrooms(me: Player, dt: number, time: number) {
     const sim = this.sim;
@@ -1604,7 +1676,7 @@ export class WorldView {
       // A hidden sneaker you have been looking at, but not long enough to spot, fades in bit by bit.
       const seen = sim.canSeePlayer(me, p);
       const since = me.watching[p.id];
-      const glimpse = seen ? 1 : since !== undefined ? Math.min(1, (sim.time - since) / SPOT_SECONDS) : 0;
+      const glimpse = seen ? 1 : since !== undefined ? Math.min(1, (sim.time - since) / sim.spotSeconds(p)) : 0;
       pv.root.visible = dView < 120 && glimpse > 0;
       if (!pv.root.visible) {
         pv.labelObj.visible = false;
@@ -1713,7 +1785,7 @@ export class WorldView {
       for (const f of pv.flappers) f.obj.rotation.y = f.side * (0.35 + Math.sin(time * (p.ghost ? 3 : 2 + speed)) * 0.3);
       // A sneaking player is drawn see-through. Put the solid look back before a ghost
       // takes over the materials, so the ghost keeps the solid ones to return to.
-      const seeThrough = p.sneaking && !p.ghost;
+      const seeThrough = (p.sneaking || sim.isVeiled(p)) && !p.ghost;
       if (!seeThrough && pv.seeThrough) this.setSeeThrough(pv, false);
       if (p.ghost !== pv.ghost) this.setGhost(pv, p.ghost);
       if (seeThrough) this.setSeeThrough(pv, true, seen ? SNEAK_OPACITY : GLIMPSE_OPACITY * glimpse);
@@ -1798,11 +1870,13 @@ export class WorldView {
       this.flowers.delete(id);
     }
 
+    this.drawCrowns(time);
     this.updateMushrooms(me, dt, time);
     this.updateDeer(me, dt, time);
     this.updateBloomDebug();
     this.updateDeerDebug();
     this.updateMushroomDebug();
+    this.updateCrownDebug();
 
     // Sixth sense beam on the sensed flower.
     const sensed = me.sense && me.sense.flowerId !== null ? sim.flower(me.sense.flowerId) : undefined;
@@ -1922,6 +1996,8 @@ export class WorldView {
         this.burst(e.at, y + 0.3, [0xfff27a, 0xffffff, 0x9fd4ff], 30, 6, 10, 1.2);
       } else if (e.type === 'kill') this.burst(e.at, y + 0.9, [0xdff6ff, 0xffffff], 24, 2.2, -1.5);
       else if (e.type === 'disarm') this.burst(e.at, y + 1.2, [0xffd54a, 0xfff2b0, 0xdfe5ec], 30, 5, 9);
+      else if (e.type === 'glint') this.burst(e.at, y + 1.4, [0xffd23f, 0xfff2b0, 0xffffff], 40, 4, 1.5, 1.3);
+      else if (e.type === 'crown') this.burst(e.at, y + 1.2, [0xffd23f, 0xfff2b0], 24, 3, 3);
       else if (e.type === 'block') this.burst(e.at, y + 1.1, [0xfff2b0], 10, 4, 6);
       else if (e.type === 'bikeEnd') this.burst(e.at, y + 0.5, [0x1f9e8f, 0xc9d1d9, 0x2b2b33], 34, 4, 9, 1.6);
       else if (e.type === 'zeppelinHit') this.burst(e.at, e.y ?? y, [0xfff3df, 0xe6b23c, 0x4a3020], 16, 4, 7, 1.8);

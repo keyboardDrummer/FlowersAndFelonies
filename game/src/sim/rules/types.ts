@@ -1,4 +1,5 @@
 /** What a player is, does and gets told: types that all the rules share. */
+import type { Crowned } from '../crown';
 import { Donation } from '../monuments';
 import { Ride } from '../bike';
 import { Boot } from '../boots';
@@ -223,6 +224,8 @@ export interface Player {
   jumpTouched: boolean;
   /** The last sword strike of a combo, and until when the next press continues it. */
   combo: { step: number; until: number } | null;
+  /** Wearing the crown (see crown.ts). */
+  crown: Crowned | null;
   stats: { picked: number; trampled: number; kills: number; deaths: number; pigeons: number; disarms: number };
   input: PlayerInput;
 }
@@ -281,6 +284,10 @@ export type EventType =
   | 'zeppelinHit'
   | 'zeppelinDown'
   | 'build'
+  | 'crown'
+  | 'crownDrop'
+  | 'crownGone'
+  | 'glint'
   | 'donate'
   | 'teleport'
   | 'shackHit'

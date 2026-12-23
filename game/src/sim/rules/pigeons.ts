@@ -1,4 +1,5 @@
 /** The pigeon shoots. */
+import { CROWN_ROOM } from '../crown';
 import {
   add,
   dist,
@@ -610,6 +611,7 @@ export class PigeonRules extends OnSim {
       if (this.ranges.some((r) => r !== self && dist(r.arena.center, a.center) < r.arena.radius + a.radius + 15)) continue;
       // A hunt needs trees and a keep-up field is open grass, so they barely overlap; keep the markers apart.
       if (this.fields.some((f) => dist(f.arena.center, a.center) < 15)) continue;
+      if (this.crowns.some((h) => dist(h.known.pos, a.center) < (CROWN_ROOM + a.radius) * 0.65)) continue;
       found++;
       const room = Math.min(Infinity, ...this.blooms.map((b) => dist(bloomPos(b, this.time), a.center) - a.radius));
       if (room > bestRoom) {

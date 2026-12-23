@@ -10,6 +10,7 @@ import {
   FULL,
   killer,
 } from './ai';
+import { CROWN_ROOM } from './crown';
 import { dist, Vec2, within } from './math';
 import {
   BLOOM_RADIUS,
@@ -62,6 +63,7 @@ export class Manners {
     const { sim } = this;
     const places: Place[] = [];
     for (const f of sim.fields) places.push({ key: `b${f.arena.id}`, center: f.arena.center, radius: f.arena.radius + 4, full: FULL.ball });
+    for (const c of sim.crowns) if (sim.hasCrown(c)) places.push({ key: `c${c.id}`, center: c.known.pos, radius: CROWN_ROOM, full: FULL.crown });
     for (const r of sim.ranges) if (r.game) places.push({ key: `s${r.game.id}`, center: r.arena.center, radius: r.arena.radius + 4, full: FULL.shoot });
     for (const b of sim.blooms) places.push({ key: `f${b.id}`, center: bloomPos(b, sim.time), radius: BLOOM_RADIUS, full: BLOOM_COMFORT });
     return places.filter((x) => within(pos, x.center, x.radius));

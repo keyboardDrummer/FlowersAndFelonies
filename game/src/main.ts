@@ -424,7 +424,7 @@ function run(
   $('menu').style.display = 'none';
   const view = new WorldView($('app'), sim, me);
   // Start off looking at the nearest game.
-  const games = [...sim.ranges, ...sim.fields].map((g) => sub(g.arena.center, me.pos));
+  const games = [...[...sim.ranges, ...sim.fields].map((g) => g.arena.center), ...sim.crowns.map((c) => c.known.pos)].map((at) => sub(at, me.pos));
   if (games.length) view.cameraYaw = heading(games.reduce((a, b) => (len(b) < len(a) ? b : a)));
   if (typeof debug.look === 'number') view.cameraYaw = debug.look;
   const input = new HumanInput(view);
@@ -522,6 +522,10 @@ function run(
       const sfx: Sfx | null =
         e.type === 'end' ? (close(e.at, 40) || mine ? 'end' : null)
         : e.type === 'pick' ? (byMe ? 'pick' : null)
+        : e.type === 'crown' ? (byMe ? 'quest' : mine ? 'gasp' : close(e.at, 40) ? 'loot' : null)
+        : e.type === 'glint' ? (byMe || close(e.at, 40) ? 'glint' : null)
+        : e.type === 'crownDrop' ? (byMe || close(e.at, 40) ? 'drop' : null)
+        : e.type === 'crownGone' ? (close(e.at, 40) ? 'end' : null)
         : e.type === 'mushroom' ? (byMe ? 'loot' : null)
         : e.type === 'deer' ? (mine ? 'loot' : null)
         : e.type === 'glass' ? (byMe ? 'loot' : null)
@@ -589,7 +593,7 @@ function run(
     music.mood = until < Infinity
       ? until - sim.time < 10 ? 'urgent' : 'hunt'
       : g ? (g.timeLeft < 15 ? 'urgent' : 'hunt')
-      : rally || sim.growingFlowers().some((f) => sim.canSee(me, f)) || sim.mushrooms.some((m) => sim.canSeeMushroom(me, m)) ? 'hunt'
+      : me.crown || rally || sim.growingFlowers().some((f) => sim.canSee(me, f)) || sim.mushrooms.some((m) => sim.canSeeMushroom(me, m)) ? 'hunt'
       : 'calm';
     // A song you just bought goes straight on the radio.
     const songs = me.owned.filter((id) => track(id));

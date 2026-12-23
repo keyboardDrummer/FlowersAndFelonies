@@ -485,6 +485,23 @@ export class World {
     return null;
   }
 
+  /** A good spot for a hidden crown: mostly dry, not too steep, and full of bushes to hide in. */
+  findCrownSite(rng: Rng, near: Vec2, minDist: number, maxDist: number, id: number): Arena | null {
+    for (let attempt = 0; attempt < 600; attempt++) {
+      const c = wrap(add(near, scale(fromHeading(rng.range(0, Math.PI * 2)), rng.range(minDist, maxDist))));
+      const radius = rng.range(26, 30);
+      if (this.streamDistAt(c) < radius * 0.7) continue;
+      if (this.obstaclesNear(c, 3).length > 0) continue; // room for the crown
+      if (this.bushesNear(c, radius - 2).length < 14) continue;
+      if (this.obstaclesNear(c, radius).length > 110) continue; // not a dense forest
+      const around = [...Array(16).keys()].map((k) => add(c, scale(fromHeading((k / 16) * Math.PI * 2), radius * 0.7)));
+      const heights = around.map((p) => this.terrainAt(p.x, p.z));
+      if (Math.max(...heights) - Math.min(...heights) > 9) continue;
+      return { id, center: c, radius };
+    }
+    return null;
+  }
+
   /** Trees whose trunks stand within r of p, in the order they have in `trees`. */
   treesNear(p: Vec2, r: number): Tree[] {
     const out: number[] = [];

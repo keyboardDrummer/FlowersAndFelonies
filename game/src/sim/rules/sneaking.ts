@@ -1,4 +1,5 @@
 /** Sneaking, and who sees whom. */
+import { CROWN_SPOT_SECONDS } from '../crown';
 import { BLIND_SPOT_ANGLE } from '../constants';
 import {
   fromHeading,
@@ -46,9 +47,15 @@ export class SneakRules extends OnSim {
    * are always seen.
    */
   canSeePlayer(this: Sim, viewer: Player, q: Player): boolean {
-    if (q === viewer || q.ghost || q.hideWidth === null) return true;
+    if (q === viewer || q.ghost) return true;
+    // Whoever just took the crown is seen by nobody; when it glints, by everybody.
+    if (q.crown) {
+      if (this.time < q.crown.glintUntil) return true;
+      if (this.time < q.crown.veilUntil) return false;
+    }
+    if (q.hideWidth === null) return true;
     const since = viewer.watching[q.id];
-    if (since !== undefined && this.time - since >= SPOT_SECONDS) return true;
+    if (since !== undefined && this.time - since >= this.spotSeconds(q)) return true;
     return this.time < (viewer.spotted[q.id] ?? -Infinity);
   }
 
@@ -57,7 +64,7 @@ export class SneakRules extends OnSim {
    * sight, and not in the blind spot behind it. Close by, that is anywhere in view.
    */
   inGaze(this: Sim, viewer: Player, q: Player): boolean {
-    if (q.hideWidth === null) return false;
+    if (q.hideWidth === null || this.isVeiled(q)) return false;
     if (!within(q.pos, viewer.pos, SPOT_RANGE)) return false;
     const rel = sub(q.pos, viewer.pos);
     const d = len(rel);
@@ -73,6 +80,16 @@ export class SneakRules extends OnSim {
     return rel.x * f.x + rel.z * f.z >= VIEW_COS * len(rel);
   }
 
+  /** How long someone has to keep looking right at a hidden player to see them. */
+  spotSeconds(this: Sim, q: Player): number {
+    return q.crown ? CROWN_SPOT_SECONDS : SPOT_SECONDS;
+  }
+
+  /** Whether a player just took the crown, or it just glinted, and nobody can see them for a moment. */
+  isVeiled(this: Sim, p: Player): boolean {
+    return !!p.crown && this.time >= p.crown.glintUntil && this.time < p.crown.veilUntil;
+  }
+
   /** Whether q would notice an emoji over p's head: p is close by, in view, and not hidden from q. */
   canShow(this: Sim, p: Player, q: Player): boolean {
     return within(p.pos, q.pos, EMOTE_RANGE) && this.inView(q, p.pos) && this.canSeePlayer(q, p);
@@ -86,7 +103,7 @@ export class SneakRules extends OnSim {
         const q = this.player(id);
         if (q && this.inGaze(v, q)) continue;
         // Looked away from someone spotted: they stay seen a moment longer.
-        if (q && q.hideWidth !== null && this.time - v.watching[id] >= SPOT_SECONDS) v.spotted[id] = this.time + SPOT_GRACE;
+        if (q && q.hideWidth !== null && this.time - v.watching[id] >= this.spotSeconds(q)) v.spotted[id] = this.time + SPOT_GRACE;
         delete v.watching[id];
       }
       for (const key in v.spotted) {
@@ -97,12 +114,12 @@ export class SneakRules extends OnSim {
     }
     for (const q of this.players) {
       if (q.hideWidth === null) continue;
-      const fresh = this.justHid.includes(q);
+      const fresh = this.justHid.includes(q) && !this.isVeiled(q);
       for (const v of this.players) {
         if (v === q || v.watching[q.id] !== undefined) continue;
         if (this.inGaze(v, q)) {
           // Someone already in view who starts sneaking is not lost: they were watched all along.
-          v.watching[q.id] = fresh ? this.time - SPOT_SECONDS : this.time;
+          v.watching[q.id] = fresh ? this.time - this.spotSeconds(q) : this.time;
           if (fresh) delete v.spotted[q.id];
         } else if (fresh) v.spotted[q.id] = this.time + SPOT_GRACE;
       }

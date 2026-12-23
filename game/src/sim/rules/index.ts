@@ -11,6 +11,7 @@
 import { BikeRules } from './bikes';
 import { CombatRules } from './combat';
 import { ContractRules } from './contracts';
+import { CrownRules } from './crowns';
 import { DuelRules } from './duels';
 import { FlowerRules } from './flowers';
 import { HerdRules } from './herding';
@@ -35,6 +36,7 @@ import type { Sim } from '../sim';
 export * from './bikes';
 export * from './combat';
 export * from './contracts';
+export * from './crowns';
 export * from './duels';
 export * from './flowers';
 export * from './herding';
@@ -60,6 +62,7 @@ export const RULES = [
   BikeRules,
   CombatRules,
   ContractRules,
+  CrownRules,
   DuelRules,
   FlowerRules,
   HerdRules,
@@ -86,6 +89,7 @@ export interface AllRules
   extends BikeRules,
     CombatRules,
     ContractRules,
+    CrownRules,
     DuelRules,
     FlowerRules,
     HerdRules,

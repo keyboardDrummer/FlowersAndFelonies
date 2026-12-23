@@ -53,7 +53,7 @@ export class PickpocketRules extends OnSim {
   stealMark(this: Sim, p: Player): { victim: Player; problem: string | null } | undefined {
     if (p.ghost || p.ride || p.pickTarget !== null) return undefined;
     // What else E does here goes first.
-    if (this.usableTotem(p) || this.servable(p)) return undefined;
+    if (this.usableTotem(p) || this.servable(p) || this.takeableCrown(p)) return undefined;
     let best: { victim: Player; problem: string | null } | undefined;
     for (const q of this.players) {
       if (q === p || q.ghost || this.aloft(q) || !this.atPockets(p, q)) continue;

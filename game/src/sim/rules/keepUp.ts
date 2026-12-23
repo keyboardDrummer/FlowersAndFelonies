@@ -1,4 +1,5 @@
 /** Keep-up: the ball fields. */
+import { CROWN_ROOM } from '../crown';
 import { PLAYER_RADIUS } from '../constants';
 import {
   add,
@@ -293,6 +294,7 @@ export class KeepUpRules extends OnSim {
       if (wet || hi - lo > (relax ? 6 : 3.5)) continue;
       if (this.ranges.some((s) => dist(c, s.arena.center) < s.arena.radius + r + 8)) continue;
       if (this.fields.some((f) => dist(c, f.arena.center) < r * 2 + 30)) continue;
+      if (this.crowns.some((h) => dist(c, h.known.pos) < CROWN_ROOM + r)) continue;
       return { id: this.nextArenaId++, center: c, radius: r };
     }
     return null;

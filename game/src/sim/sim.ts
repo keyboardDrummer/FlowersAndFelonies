@@ -1,3 +1,4 @@
+import { COINS_PER_CROWN, CROWN_ROOM } from './crown';
 import { sanitizeWardrobe } from './cosmetics';
 import { COINS_PER_DEER } from './herding';
 import {
@@ -6,6 +7,7 @@ import {
   setWrapPeriod,
   v,
   Vec2,
+  within,
   wrap,
 } from './math';
 import { COINS_PER_MUSHROOM } from './mushrooms';
@@ -66,6 +68,7 @@ export function payIn(zone: Zone) {
     pigeon: solo(COINS_PER_PIGEON),
     flyingPigeon: solo(COINS_PER_FLYING_PIGEON),
     pass: zonePay(zone, 'cooperativeSafe', COINS_PER_PASS),
+    crown: zonePay(zone, 'competitiveSafe', COINS_PER_CROWN),
     mushroom: zonePay(zone, 'competitiveSafe', COINS_PER_MUSHROOM),
     deer: zonePay(zone, 'cooperativeSafe', COINS_PER_DEER),
     glass: zonePay(zone, 'competitiveSafe', COINS_PER_GLASS),
@@ -87,6 +90,7 @@ export interface SimOptions {
   herds?: number;
   shootSpots?: number;
   ballFields?: number;
+  crowns?: number;
   totems?: Partial<Record<TotemKind, number>>;
   storms?: number;
 }
@@ -127,6 +131,7 @@ export class Sim {
     this.setUpShoots(seed, opts);
     this.setUpFields(seed, opts);
     this.setUpTotems(seed, opts);
+    this.setUpCrowns(seed, opts);
     this.setUpShacks(seed, opts);
     this.setUpBlooms(seed, opts);
     this.setUpMushrooms(seed, opts);
@@ -163,6 +168,7 @@ export class Sim {
       devilSense: null,
       pickTarget: null,
       pickProgress: 0,
+      crown: null,
       steal: null,
       robbed: null,
       coins: wardrobe.coins,
@@ -236,7 +242,7 @@ export class Sim {
   resumeAsHost(c: Partial<SimCounters> | undefined) {
     const above = (ids: number[]) => ids.reduce((m, x) => Math.max(m, x + 1), 1);
     const games = [...this.ranges.map((r) => r.game?.id ?? 0), ...this.results.map((r) => r.gameId)];
-    const arenas = [...this.ranges, ...this.fields].map((h) => h.arena.id);
+    const arenas = [...[...this.ranges, ...this.fields].map((h) => h.arena.id), ...this.crowns.map((c) => c.id)];
     this.eventSeq = Math.max(this.eventSeq, c?.eventSeq ?? 0, ...this.events.map((e) => e.seq));
     this.nextPlayerId = Math.max(this.nextPlayerId, c?.nextPlayerId ?? 0, above(this.players.map((p) => p.id)));
     this.nextGameId = Math.max(this.nextGameId, c?.nextGameId ?? 0, above(games));
@@ -289,6 +295,7 @@ export class Sim {
     this.startlePigeons();
     this.stepBlooms();
     this.stepMushrooms();
+    this.stepCrowns();
     this.stepStorms();
     for (const r of this.ranges) this.updateShoot(r, dt);
     this.duelHands();
@@ -309,7 +316,7 @@ export class Sim {
     }
   }
 
-  /** The games of the map that blooms keep away from. */
+  /** The games of the map that blooms keep away from. (Not the crowns: those go anywhere.) */
   gameArenas(): Arena[] {
     return [...this.ranges, ...this.fields].map((g) => g.arena);
   }
@@ -321,9 +328,9 @@ export class Sim {
     return [...markers, ...totems, ...this.shacks.map((x) => x.pos)].some((m) => dist(m, p) < 4.5);
   }
 
-  /** Whether a position is in any shoot area. */
+  /** Whether a position is in any shoot area, or close to where a crown is. */
   inArena(p: Vec2) {
-    return this.ranges.some((r) => insideArena(r.arena, p));
+    return this.ranges.some((r) => insideArena(r.arena, p)) || this.crowns.some((c) => within(p, c.known.pos, CROWN_ROOM));
   }
 }
 

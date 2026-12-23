@@ -38,7 +38,7 @@ it('three good shooters who shoot together need about a minute to clear a flock 
   const times: number[] = [];
   for (const seed of [1, 2, 3, 4, 5, 6]) {
     let st = seed * 9301; const rng = () => ((st = (st * 16807) % 2147483647) / 2147483647);
-    const sim = new Sim(new World(seed), seed, { blooms: 0, shootSpots: 1, ballFields: 0, mushrooms: 0, totems: { devil: 0, angel: 0, revive: 0 } } as any);
+    const sim = new Sim(new World(seed), seed, { blooms: 0, shootSpots: 1, ballFields: 0, crowns: 0, mushrooms: 0, totems: { devil: 0, angel: 0, revive: 0 } } as any);
     sim.step(DT);
     const r = sim.ranges[0];
     const g = r.game!;
@@ -107,7 +107,7 @@ it('three good shooters who shoot together need about a minute to clear a flock 
 
 it('a flock sits spread out: a hit sends up the pigeons around it, most keep sitting, and it stays spread', () => {
   for (const seed of [1, 2, 3, 4]) {
-    const sim = new Sim(new World(seed), seed, { blooms: 0, shootSpots: 1, ballFields: 0, mushrooms: 0, totems: { devil: 0, angel: 0, revive: 0 } } as any);
+    const sim = new Sim(new World(seed), seed, { blooms: 0, shootSpots: 1, ballFields: 0, crowns: 0, mushrooms: 0, totems: { devil: 0, angel: 0, revive: 0 } } as any);
     sim.step(DT);
     const g = sim.ranges[0].game!;
     const birds = g.pigeonIds.map((id) => sim.pigeon(id)!);

@@ -1,4 +1,5 @@
 /** Moving players: walking, sprinting, jumping, bumping into things. */
+import { CROWN_SNEAK, CROWN_SPEED } from '../crown';
 import {
   bootSpec,
   PLAIN_REGEN,
@@ -138,11 +139,14 @@ export class MovementRules extends OnSim {
     if (!input.interact) this.grabbing.delete(p.id);
     if (!input.interact) this.robbing.delete(p.id);
     // A weapon on the ground goes first, but walking over one does not break off a theft under way.
-    const drop = input.interact && !p.steal && !this.robbing.has(p.id) && !this.grabbing.has(p.id) ? this.grabbable(p) : undefined;
-    const stealing = input.interact && !drop && !totem && !field && p.pickTarget === null && this.steal(p);
+    const crown = input.interact && !totem && !field ? this.takeableCrown(p) : undefined;
+    const drop = input.interact && !crown && !p.steal && !this.robbing.has(p.id) && !this.grabbing.has(p.id) ? this.grabbable(p) : undefined;
+    const stealing = input.interact && !crown && !drop && !totem && !field && p.pickTarget === null && this.steal(p);
     if (!stealing) p.steal = null;
-    const warping = this.teleport(p, input.interact && !drop && !totem && !field && !stealing, dt);
-    if (drop) {
+    const warping = this.teleport(p, input.interact && !crown && !drop && !totem && !field && !stealing, dt);
+    if (crown) {
+      this.takeCrown(p, crown);
+    } else if (drop) {
       this.grab(p, drop);
     } else if (totem) {
       this.useTotem(p, totem);
@@ -197,7 +201,7 @@ export class MovementRules extends OnSim {
     }
     // Picking means crouching: slow walk only. Swinging and drawing slow you too, and a raised shield more.
     const picking = p.pickTarget !== null;
-    let speed = picking ? 1.2 : p.sprinting ? sprintSpeed(p.skills) : p.sneaking && !quiet ? WALK_SPEED * SNEAK_SPEED : WALK_SPEED;
+    let speed = picking ? 1.2 : p.sprinting ? sprintSpeed(p.skills) : p.sneaking && !quiet && !p.crown ? WALK_SPEED * SNEAK_SPEED : WALK_SPEED;
     if (this.isWinded(p)) speed = Math.min(speed, WALK_SPEED * WINDED_SPEED);
     if (skating) {
       // Speed builds going straight, and turning (or stopping) loses it.
@@ -214,6 +218,7 @@ export class MovementRules extends OnSim {
     if (p.action) speed *= p.action.kind === 'block' ? SHIELD_SPEED : 0.5;
     // Walking (or sprinting) backwards, against the way you face, is a little slower.
     if (moving && Math.abs(angleDiff(heading(move), p.facing)) > Math.PI / 2) speed *= BACKWARD_SPEED;
+    if (p.crown) speed *= p.sneaking ? CROWN_SNEAK : CROWN_SPEED;
     if (!picking) speed *= this.roadBoost(p);
     if (p.ghost) speed = WALK_SPEED * GHOST_SPEED;
     if (moving && !p.ghost) {
