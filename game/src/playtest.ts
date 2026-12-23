@@ -47,9 +47,9 @@ export const PLAYTESTS: Playtest[] = [
     help: 'A bridge over the river, a road that starts near it, two linked teleporters, and plenty of coins. Build waypoints (Z, 6): the digits turn the road to each waypoint around on and off, turning one shapes the curve. Try to get a road over the bridge. Hold E on a teleporter to go to the other one, or build two of your own (Z, 7).',
   },
   {
-    id: 'offers',
-    label: 'Player quests',
-    help: 'A shop of your own, one of a bot that asks for protection, armed bots who take quests that pay well, and a devil who comes back every minute. J makes and takes quests: have your shop protected, protect the other one, or put a reward on someone.',
+    id: 'contracts',
+    label: 'Contracts',
+    help: 'A shop of your own, one of a bot that asks for protection, armed bots who take contracts that pay well, and a devil who comes back every minute. J makes and takes contracts: have your shop protected, protect the other one, or put a reward on someone.',
   },
   {
     id: 'pickpocket',
@@ -89,7 +89,7 @@ export function startPlaytest(id: string, sim: Sim, opts: PlaytestOptions): Play
       return shackTest(sim, opts);
     case 'roads':
       return roadTest(sim, opts);
-    case 'offers':
+    case 'contracts':
       return offersTest(sim, opts);
     case 'pickpocket':
       return pickpocketTest(sim, opts);
@@ -206,7 +206,7 @@ function roadTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
   return { me, look: heading(bridge.dir), step() {} };
 }
 
-// ---- quests of players ---------------------------------------------------------------
+// ---- contracts of players ---------------------------------------------------------------
 
 /** Your shop and a bot's, armed bots around them, and one of them turns into a devil now and then. */
 function offersTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
@@ -239,7 +239,7 @@ function offersTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
       for (const p of bots) if (!p.ghost && !p.carried) p.carried = p.item = 'sword';
       if (sim.time > next) {
         next = sim.time + 60;
-        const p = bots.find((q) => !q.ghost && !q.quest && q !== bots[0] && !sim.offers.some((o) => o.takers.includes(q.id)));
+        const p = bots.find((q) => !q.ghost && !q.quest && q !== bots[0] && !sim.contracts.some((o) => o.takers.includes(q.id)));
         if (p) p.quest = { kind: 'devil', until: sim.time + 50, count: 0 };
       }
       ai.update(dt);

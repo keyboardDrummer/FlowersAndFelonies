@@ -1,40 +1,43 @@
 import { Player, Sim } from './sim/sim';
-import { OFFERS_EACH, OFFER_MAX_MINUTES, Offer, OfferKind, OfferOrder, offerCost } from './sim/offers';
+import { CONTRACTS_EACH, CONTRACT_MAX_LIMIT, CONTRACT_MAX_MINUTES, Contract, ContractKind, ContractOrder, contractCost } from './sim/contracts';
 import { shackSpec } from './sim/shacks';
 import { dist } from './sim/math';
 import { escapeHtml } from './render/view';
 
 /** The amounts and times you can choose from. */
-const PAY: Record<OfferKind, number[]> = { kill: [25, 50, 75, 100, 150, 200, 300, 400, 500, 750, 1000], protect: [5, 10, 20, 30, 40, 50, 60, 80, 100, 150, 200] };
+const PAY: Record<ContractKind, number[]> = { kill: [25, 50, 75, 100, 150, 200, 300, 400, 500, 750, 1000], protect: [5, 10, 20, 30, 40, 50, 60, 80, 100, 150, 200] };
 const STAKE = [0, 25, 50, 100, 150, 200, 300, 400, 500, 750, 1000];
-const MINUTES = [1, 2, 3, 5, 7, OFFER_MAX_MINUTES];
+const MINUTES = [1, 2, 3, 5, 7, CONTRACT_MAX_MINUTES];
+/** How many can take it: 0 is any number. */
+const LIMIT: Record<ContractKind, number[]> = { kill: [1, 2, 3, 4, 5, 7, CONTRACT_MAX_LIMIT, 0], protect: [1, 2, 3, 4, 5, 7, CONTRACT_MAX_LIMIT] };
 
 const time = (s: number) => `${Math.floor(Math.max(0, s) / 60)}:${String(Math.floor(Math.max(0, s) % 60)).padStart(2, '0')}`;
-/** What a quest asks and pays, in a few words. */
-export const offerTerms = (o: Pick<Offer, 'kind' | 'pay' | 'stake'>) =>
+/** What a contract asks and pays, in a few words. */
+export const contractTerms = (o: Pick<Contract, 'kind' | 'pay' | 'stake'>) =>
   o.kind === 'kill' ? `◉ ${o.pay} for the kill` : `◉ ${o.pay} a minute${o.stake ? `, you pay ◉ ${o.stake} if it fails` : ''}`;
-export const offerTitle = (o: Offer, me: Player) => `${o.kind === 'kill' ? 'Kill' : 'Protect'} <b>${o.target === me.id ? 'you' : escapeHtml(o.what)}</b>`;
-export const offerLeft = (o: Offer, now: number) => time(o.until - now);
+export const contractTitle = (o: Contract, me: Player) => `${o.kind === 'kill' ? 'Kill' : 'Protect'} <b>${o.target === me.id ? 'you' : escapeHtml(o.what)}</b>`;
+export const contractLeft = (o: Contract, now: number) => time(o.until - now);
 
 interface Form {
-  kind: OfferKind;
+  kind: ContractKind;
   /** Which of the possible targets. */
   at: number;
   pay: number;
   stake: number;
   minutes: number;
+  limit: number;
 }
 
 /**
- * The quests players make for each other (J): the ones you can take here, the ones you have, and making one. Everything
+ * The contracts players make for each other (J): the ones you can take here, the ones you have, and making one. Everything
  * works with the number keys, so the mouse can stay locked.
  */
-export class OfferMenu {
-  private readonly el = document.getElementById('offer-menu')!;
+export class ContractMenu {
+  private readonly el = document.getElementById('contract-menu')!;
   private open = false;
   private form: Form | null = null;
   private html = '';
-  onMake: (o: OfferOrder) => void = () => {};
+  onMake: (o: ContractOrder) => void = () => {};
   onTake: (id: number) => void = () => {};
   /** It opens: the other menus should close. */
   onOpen: () => void = () => {};
@@ -90,16 +93,17 @@ export class OfferMenu {
       this.onTake(Number(arg));
       this.setOpen(false);
       return;
-    } else if (verb === 'new') this.form = { kind: arg as OfferKind, at: 0, pay: arg === 'kill' ? 4 : 6, stake: 5, minutes: 2 };
+    } else if (verb === 'new') this.form = { kind: arg as ContractKind, at: 0, pay: arg === 'kill' ? 4 : 6, stake: 5, minutes: 2, limit: arg === 'kill' ? LIMIT.kill.length - 1 : 0 };
     else if (verb === 'back') this.form = null;
     else if (!f) return;
     else if (verb === 'target') f.at++;
     else if (verb === 'pay') f.pay = turn(PAY[f.kind], f.pay, Number(arg));
     else if (verb === 'stake') f.stake = turn(STAKE, f.stake, Number(arg));
     else if (verb === 'minutes') f.minutes = turn(MINUTES, f.minutes, Number(arg));
+    else if (verb === 'limit') f.limit = turn(LIMIT[f.kind], f.limit, Number(arg));
     else if (verb === 'make') {
       const o = this.order(f);
-      if (!o || this.sim.offerProblem(this.me, o)) return;
+      if (!o || this.sim.contractProblem(this.me, o)) return;
       this.onMake(o);
       this.setOpen(false);
       return;
@@ -107,10 +111,10 @@ export class OfferMenu {
     this.update();
   }
 
-  /** What or whom a quest of this kind can be about right now, the likeliest first. */
-  private targets(kind: OfferKind): { name: string; on: Pick<OfferOrder, 'shack' | 'target'> }[] {
+  /** What or whom a contract of this kind can be about right now, the likeliest first. */
+  private targets(kind: ContractKind): { name: string; on: Pick<ContractOrder, 'shack' | 'target'> }[] {
     const { sim, me } = this;
-    const can = (on: Pick<OfferOrder, 'shack' | 'target'>) => !sim.offerProblem({ ...me, coins: Infinity }, { kind, ...on, pay: 1, stake: 0, minutes: 1 });
+    const can = (on: Pick<ContractOrder, 'shack' | 'target'>) => !sim.contractProblem({ ...me, coins: Infinity }, { kind, ...on, pay: 1, stake: 0, minutes: 1, limit: 1 });
     const near = <T extends { pos: Player['pos'] }>(xs: T[]) => [...xs].sort((a, b) => dist(me.pos, a.pos) - dist(me.pos, b.pos));
     const others = near(sim.players.filter((q) => q !== me && can({ target: q.id })));
     if (kind === 'kill') {
@@ -125,10 +129,10 @@ export class OfferMenu {
     ];
   }
 
-  private order(f: Form): OfferOrder | undefined {
+  private order(f: Form): ContractOrder | undefined {
     const list = this.targets(f.kind);
     const t = list[f.at % Math.max(1, list.length)];
-    return t && { kind: f.kind, ...t.on, pay: PAY[f.kind][f.pay], stake: f.kind === 'kill' ? 0 : STAKE[f.stake], minutes: MINUTES[f.minutes] };
+    return t && { kind: f.kind, ...t.on, pay: PAY[f.kind][f.pay], stake: f.kind === 'kill' ? 0 : STAKE[f.stake], minutes: MINUTES[f.minutes], limit: LIMIT[f.kind][f.limit] };
   }
 
   /** Draws it again when something changed. Call every frame. */
@@ -142,21 +146,21 @@ export class OfferMenu {
   private listHtml() {
     const { sim, me } = this;
     let n = 1;
-    const here = sim.offersNear(me).slice(0, 6).map((o) => {
+    const here = sim.contractsNear(me).slice(0, 6).map((o) => {
       const why = sim.takeProblem(me, o);
-      return `<button data-key="${n}" data-do="take:${o.id}"${why ? ' disabled' : ''}><kbd>${n++}</kbd><span class="label">${offerTitle(o, me)} for ${escapeHtml(o.byName)}<br><small>${offerTerms(o)} · ${offerLeft(o, sim.time)} left${why ? ` · ${why}` : ''}</small></span></button>`;
+      return `<button data-key="${n}" data-do="take:${o.id}"${why ? ' disabled' : ''}><kbd>${n++}</kbd><span class="label">${contractTitle(o, me)} for ${escapeHtml(o.byName)}<br><small>${contractTerms(o)} · ${contractLeft(o, sim.time)} left${o.limit ? ` · ${o.limit - o.takers.length} of ${o.limit} place${o.limit === 1 ? '' : 's'} free` : ''}${why ? ` · ${why}` : ''}</small></span></button>`;
     });
-    const mine = sim.offers.filter((o) => o.by === me.id || o.takers.includes(me.id)).map((o) => {
+    const mine = sim.contracts.filter((o) => o.by === me.id || o.takers.includes(me.id)).map((o) => {
       const state = o.by === me.id
-        ? o.takers.length ? `taken by ${escapeHtml(o.takers.map((id) => sim.player(id)?.name ?? '').join(', '))}` : 'nobody took it yet'
+        ? o.takers.length ? `taken by ${escapeHtml(o.takers.map((id) => sim.player(id)?.name ?? '').join(', '))}${o.limit > 1 ? ` (${o.takers.length}/${o.limit})` : ''}` : 'nobody took it yet'
         : `for ${escapeHtml(o.byName)}`;
-      return `<li>${offerTitle(o, me)} · ${state} · ${offerLeft(o, sim.time)}</li>`;
+      return `<li>${contractTitle(o, me)} · ${state} · ${contractLeft(o, sim.time)}</li>`;
     });
-    const full = sim.offers.filter((o) => o.by === me.id).length >= OFFERS_EACH ? ' disabled' : '';
+    const full = sim.contracts.filter((o) => o.by === me.id).length >= CONTRACTS_EACH ? ' disabled' : '';
     return (
-      '<div class="title">Player quests <small><kbd>J</kbd> closes</small></div>' +
-      (here.length ? `<p class="note">Take a quest:</p>${here.join('')}` : '<p class="note">Nobody has a quest for you here. A 📜 over a player or a building is one: walk up to it.</p>') +
-      '<p class="note">Make a quest for others:</p>' +
+      '<div class="title">Contracts <small><kbd>J</kbd> closes</small></div>' +
+      (here.length ? `<p class="note">Take a contract:</p>${here.join('')}` : '<p class="note">Nobody has a contract for you here. A 📜 over a player or a building is one: walk up to it.</p>') +
+      '<p class="note">Make a contract for others:</p>' +
       `<button data-key="${n}" data-do="new:protect"${full}><kbd>${n++}</kbd><span class="label"><span class="protect">Protect</span> a building or a player</span></button>` +
       `<button data-key="${n}" data-do="new:kill"${full}><kbd>${n}</kbd><span class="label"><span class="devil">Kill</span> a player</span></button>` +
       (mine.length ? `<p class="note">Yours:</p><ul>${mine.join('')}</ul>` : '')
@@ -167,11 +171,11 @@ export class OfferMenu {
     const { sim, me } = this;
     const list = this.targets(f.kind);
     const kill = f.kind === 'kill';
-    const title = `<div class="title">${kill ? '<span class="devil">Kill</span>' : '<span class="protect">Protect</span>'} quest <small><kbd>Esc</kbd> back</small></div>`;
+    const title = `<div class="title">${kill ? '<span class="devil">Kill</span>' : '<span class="protect">Protect</span>'} contract <small><kbd>Esc</kbd> back</small></div>`;
     if (!list.length) return `${title}<p class="note">${kill ? 'You see nobody to put a reward on. Whoever killed you last always counts.' : 'Nothing to protect.'}</p><button data-key="0" data-do="back"><kbd>0</kbd><span class="label">Back</span></button>`;
     const o = this.order(f)!;
-    const cost = offerCost(o);
-    const problem = sim.offerProblem(me, o);
+    const cost = contractCost(o);
+    const problem = sim.contractProblem(me, o);
     let n = 2;
     const dial = (what: string, label: string, value: string) =>
       `<div class="dial"><span class="label">${label}</span><button data-key="${n}" data-do="${what}:-1"><kbd>${n++}</kbd> −</button><b>${value}</b><button data-key="${n}" data-do="${what}:1">+ <kbd>${n++}</kbd></button></div>`;
@@ -181,12 +185,13 @@ export class OfferMenu {
       dial('pay', kill ? 'Reward' : 'You pay a minute', `◉ ${o.pay}`) +
       (kill ? '' : dial('stake', 'They pay if it fails', `◉ ${o.stake}`)) +
       dial('minutes', 'Lasts', `${o.minutes} min`) +
-      `<button data-key="9" data-do="make"${problem ? ' disabled' : ''}><kbd>9</kbd><span class="label">Make it</span><span class="price">◉ ${cost}</span></button>` +
+      dial('limit', 'Players at most', o.limit ? `${o.limit}` : 'any') +
+      `<button data-key="0" data-do="make"${problem ? ' disabled' : ''}><kbd>0</kbd><span class="label">Make it</span><span class="price">◉ ${cost}</span></button>` +
       (problem ? `<p class="note warn">${problem}</p>` : '') +
       `<p class="small">The coins are set aside now; what is not paid out comes back when it ends. ` +
       (kill
-        ? 'You carry the quest around: others take it from you. The first of them to kill the target gets the reward.</p>'
-        : 'The quest hangs on what it protects. One player can take it: they set aside what they pay you if it is destroyed or killed.</p>')
+        ? 'You carry the contract around: others take it from you, and keep their place until it ends. The first of them to kill the target gets the reward.</p>'
+        : 'The contract hangs on what it protects. Each player who takes it is paid, and sets aside what they pay you if it is destroyed or killed.</p>')
     );
   }
 }

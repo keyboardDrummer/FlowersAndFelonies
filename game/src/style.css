@@ -301,28 +301,28 @@ small, .small { color: #56644d; font-size: 12px; }
 #shack .item.worn { background: #fff1e6; border-color: #e0662a; }
 .shack { color: #e0662a; font-weight: bold; }
 
-/* Quests players make for each other (J), and their signs in the world. */
-#offer-menu { display: none; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); background: rgba(255,253,246,0.96); padding: 12px 16px; border-radius: 14px; width: 330px; box-shadow: 0 10px 40px rgba(0,0,0,0.3); pointer-events: auto; }
-#offer-menu .title { font-weight: bold; margin-bottom: 8px; }
-#offer-menu .title small { font-weight: normal; color: #8a7a3a; margin-left: 6px; }
-#offer-menu button { display: flex; align-items: center; gap: 10px; width: 100%; margin: 4px 0; padding: 8px 10px; border: 1px solid #e0d6b8; border-radius: 9px; background: #fff; font: inherit; cursor: pointer; text-align: left; }
-#offer-menu button:hover:not(:disabled) { background: #fff6d8; }
-#offer-menu button:disabled { opacity: 0.45; cursor: default; }
-#offer-menu .label { flex: 1; }
-#offer-menu .price { color: #8a6d00; font-weight: bold; white-space: nowrap; }
-#offer-menu .devil { color: #c62828; font-weight: bold; }
-#offer-menu .protect { color: #1a6fb0; font-weight: bold; }
-#offer-menu .note { margin: 8px 0 4px; color: #6b6b5a; }
-#offer-menu .note.warn { color: #c62828; }
-#offer-menu .small { margin: 8px 0 0; font-size: 12px; color: #6b6b5a; }
-#offer-menu ul { margin: 4px 0; padding-left: 18px; font-size: 14px; }
-#offer-menu .dial { display: flex; align-items: center; gap: 8px; margin: 6px 0; }
-#offer-menu .dial button { width: auto; margin: 0; padding: 5px 8px; gap: 5px; }
-#offer-menu .dial b { min-width: 62px; text-align: center; }
-.offer-sign { padding: 2px 8px; border-radius: 6px; font-size: 13px; font-weight: bold; white-space: nowrap; background: #f6e3b0; color: #4a3200; border: 2px solid #a87b2a; box-shadow: 0 2px 6px rgba(0,0,0,0.3); }
-.offer-sign.kill { border-color: #c62828; }
-.offer-sign.protect { border-color: #1a6fb0; }
-.offer-sign.taken { opacity: 0.6; }
+/* Contracts players make for each other (J), and their signs in the world. */
+#contract-menu { display: none; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); background: rgba(255,253,246,0.96); padding: 12px 16px; border-radius: 14px; width: 330px; box-shadow: 0 10px 40px rgba(0,0,0,0.3); pointer-events: auto; }
+#contract-menu .title { font-weight: bold; margin-bottom: 8px; }
+#contract-menu .title small { font-weight: normal; color: #8a7a3a; margin-left: 6px; }
+#contract-menu button { display: flex; align-items: center; gap: 10px; width: 100%; margin: 4px 0; padding: 8px 10px; border: 1px solid #e0d6b8; border-radius: 9px; background: #fff; font: inherit; cursor: pointer; text-align: left; }
+#contract-menu button:hover:not(:disabled) { background: #fff6d8; }
+#contract-menu button:disabled { opacity: 0.45; cursor: default; }
+#contract-menu .label { flex: 1; }
+#contract-menu .price { color: #8a6d00; font-weight: bold; white-space: nowrap; }
+#contract-menu .devil { color: #c62828; font-weight: bold; }
+#contract-menu .protect { color: #1a6fb0; font-weight: bold; }
+#contract-menu .note { margin: 8px 0 4px; color: #6b6b5a; }
+#contract-menu .note.warn { color: #c62828; }
+#contract-menu .small { margin: 8px 0 0; font-size: 12px; color: #6b6b5a; }
+#contract-menu ul { margin: 4px 0; padding-left: 18px; font-size: 14px; }
+#contract-menu .dial { display: flex; align-items: center; gap: 8px; margin: 6px 0; }
+#contract-menu .dial button { width: auto; margin: 0; padding: 5px 8px; gap: 5px; }
+#contract-menu .dial b { min-width: 62px; text-align: center; }
+.contract-sign { padding: 2px 8px; border-radius: 6px; font-size: 13px; font-weight: bold; white-space: nowrap; background: #f6e3b0; color: #4a3200; border: 2px solid #a87b2a; box-shadow: 0 2px 6px rgba(0,0,0,0.3); }
+.contract-sign.kill { border-color: #c62828; }
+.contract-sign.protect { border-color: #1a6fb0; }
+.contract-sign.taken { opacity: 0.6; }
 .road-sign { padding: 2px 8px; border-radius: 6px; font-size: 13px; font-weight: bold; white-space: nowrap; background: rgba(0,0,0,0.6); color: #ddd; border: 2px solid #888; }
 .road-sign kbd { color: #222; }
 .road-sign.wanted { border-color: #58e07a; color: #fff; }

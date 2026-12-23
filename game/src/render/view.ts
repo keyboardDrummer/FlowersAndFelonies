@@ -51,6 +51,7 @@ import { ROTTEN_MAT, buildMushroom } from './mushrooms';
 import type { Mushroom } from '../sim/mushrooms';
 import { DeerModel, buildDeer } from './deer';
 import { DEER_GONE_SECONDS, DEER_SPEED, DODGE_HOP, DODGE_LAND, DEER_SIGHT, alive, deerWatches } from '../sim/herding';
+import { contractFull } from '../sim/contracts';
 import { BIKE_SEAT_GAP, Bike } from '../sim/bike';
 import { BikeModel, SEAT_LIFT, WHEEL_R, buildBike } from './bike';
 import { staminaMax } from '../sim/skills';
@@ -155,8 +156,8 @@ interface ShackView {
 /** A fallen shack collapses in this time, and its rubble lies there this long. */
 const COLLAPSE_SECONDS = 0.45;
 const RUBBLE_SECONDS = 10;
-/** The sign of a quest is drawn from this close (meters). */
-const OFFER_SIGN_RANGE = 50;
+/** The sign of a contract is drawn from this close (meters). */
+const CONTRACT_SIGN_RANGE = 50;
 
 /** The markets' colour: a ghostly violet. */
 export const SHOP_COLOR = shackSpec('fun').color;
@@ -1787,7 +1788,7 @@ export class WorldView {
     // Shacks: only the living can see them, but for the markets.
     this.drawRoads(me);
     this.drawShacks(me, time);
-    this.drawOffers(me);
+    this.drawContracts(me);
 
     // Totems: there while ready; gone (respawning elsewhere) otherwise.
     const liveTotems = new Set<number>();
@@ -2467,31 +2468,31 @@ export class WorldView {
     }
   }
 
-  /** The signs of players' quests: over the building or player they hang on, with the terms. */
-  private readonly offerSigns = new Map<number, { obj: CSS2DObject; html: string }>();
+  /** The signs of contracts: over the building or player they hang on, with the terms. */
+  private readonly contractSigns = new Map<number, { obj: CSS2DObject; html: string }>();
 
-  private drawOffers(me: Player) {
+  private drawContracts(me: Player) {
     const { sim } = this;
-    for (const [id, s] of this.offerSigns) {
-      if (sim.offers.some((o) => o.id === id)) continue;
+    for (const [id, s] of this.contractSigns) {
+      if (sim.contracts.some((o) => o.id === id)) continue;
       this.scene.remove(s.obj);
       s.obj.element.remove();
-      this.offerSigns.delete(id);
+      this.contractSigns.delete(id);
     }
     /** How many signs hang on a thing already: they stack. */
     const stacked = new Map<string, number>();
-    for (const o of sim.offers) {
-      let s = this.offerSigns.get(o.id);
+    for (const o of sim.contracts) {
+      let s = this.contractSigns.get(o.id);
       if (!s) {
         const el = document.createElement('div');
-        el.className = 'offer-sign';
+        el.className = 'contract-sign';
         s = { obj: new CSS2DObject(el), html: '' };
-        this.offerSigns.set(o.id, s);
+        this.contractSigns.set(o.id, s);
         this.scene.add(s.obj);
       }
       const mine = !me.ghost && (o.by === me.id || (o.kind === 'protect' && o.takers.includes(me.id)));
-      const at = mine ? sim.offerAt(o) : sim.openOffer(me, o)?.at;
-      s.obj.visible = !!at && dist(at, me.pos) < OFFER_SIGN_RANGE;
+      const at = mine ? sim.contractAt(o) : sim.openContract(me, o)?.at;
+      s.obj.visible = !!at && dist(at, me.pos) < CONTRACT_SIGN_RANGE;
       if (!at || !s.obj.visible) continue;
       const on = o.shack !== undefined ? `s${o.shack}` : `p${o.kind === 'kill' ? o.by : o.target}`;
       const n = stacked.get(on) ?? 0;
@@ -2499,9 +2500,9 @@ export class WorldView {
       const p = this.near(at);
       s.obj.position.set(p.x, sim.world.groundAt(at) + (o.shack !== undefined ? 3.9 : LABEL_Y + 0.7) + n * 0.75, p.z);
       const terms = o.kind === 'kill' ? `Kill ${escapeHtml(o.what)} · ◉ ${o.pay}` : `Protect · ◉ ${o.pay}/min${o.stake ? ` · −${o.stake} if it fails` : ''}`;
-      const html = `📜 ${terms}`;
+      const html = `📜 ${terms}${o.limit > 1 ? ` · ${o.takers.length}/${o.limit}` : ''}`;
       if (html !== s.html) s.obj.element.innerHTML = s.html = html;
-      s.obj.element.className = `offer-sign ${o.kind}${o.takers.length && o.kind === 'protect' ? ' taken' : ''}`;
+      s.obj.element.className = `contract-sign ${o.kind}${contractFull(o) ? ' taken' : ''}`;
     }
   }
 
