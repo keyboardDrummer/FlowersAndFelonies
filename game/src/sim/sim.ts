@@ -184,17 +184,18 @@ import {
   ATTACH_RANGE,
   ATTACKER_SECONDS,
   MARK_RANGE,
-  OFFERS_EACH,
-  OFFER_RANGE,
-  Offer,
-  OfferOrder,
+  CONTRACTS_EACH,
+  CONTRACT_RANGE,
+  Contract,
+  ContractOrder,
   PROTECT_PAY_EVERY,
   PROTECT_RADIUS,
-  SeenOffer,
-  isOfferOrder,
-  offerCost,
-  offerEarned,
-} from './offers';
+  SeenContract,
+  isContractOrder,
+  contractCost,
+  contractEarned,
+  contractFull,
+} from './contracts';
 import { COINS_PER_GLASS, DRY_GRIP, GLASS_REACH, GLASS_SECONDS, Glass, STORM_LEG_MAX, STORM_LEG_MIN, STORM_RADIUS, STORM_SPEED, STRIKE_AIMED, STRIKE_EVERY_MAX, STRIKE_EVERY_MIN, STRIKE_LEAD, STRIKE_RADIUS, STRIKE_WARNING, Storm, WET_GRIP, stormPos } from './storm';
 
 export { PLAYER_RADIUS };
@@ -615,9 +616,9 @@ export interface PlayerInput {
   mount?: boolean;
   /** Pressed this tick: build this shack in front of you, turned this way. */
   build?: BuildOrder;
-  /** Pressed this tick: make this quest for other players (see offers.ts), or take the one with this id. */
-  offer?: OfferOrder;
-  takeOffer?: number;
+  /** Pressed this tick: make this contract for other players (see contracts.ts), or take the one with this id. */
+  contract?: ContractOrder;
+  takeContract?: number;
 }
 
 export const emptyInput = (): PlayerInput => ({
@@ -724,7 +725,7 @@ export interface Player {
   revengeOn: number | null;
   /** Whoever killed them last (player id), also once they are back: they can put a reward on them from anywhere. */
   killedBy: number | null;
-  /** On a kill quest from another player: Sixth sense points to the target until this time. */
+  /** On a kill contract from another player: Sixth sense points to the target until this time. */
   markSense: { id: number; until: number } | null;
   /**
    * What they carry now: a weapon bought at a shack, theirs until they die.
@@ -1042,11 +1043,11 @@ export type EventType =
   | 'lightning'
   | 'rodSpent'
   | 'wornOut'
-  | 'offer'
-  | 'offerTaken'
-  | 'offerDone'
-  | 'offerLost'
-  | 'offerOver'
+  | 'contract'
+  | 'contractTaken'
+  | 'contractDone'
+  | 'contractLost'
+  | 'contractOver'
   | 'weaponWorn';
 export interface SimEvent {
   /** Increases by one per event; never reused, even after old events are dropped. */
@@ -1102,7 +1103,7 @@ export interface SimCounters {
   nextGlassId?: number;
   nextVehicleId?: number;
   nextShackId: number;
-  nextOfferId?: number;
+  nextContractId?: number;
   /** Not an id, but the new host needs it too: the averaged ghost count that sets revival totem charges. */
   ghostAverage?: number;
 }
@@ -1185,9 +1186,9 @@ export class Sim {
   /** The shacks players built, seen only by the living (but markets by ghosts too). They stand until someone brings them down. */
   readonly shacks: Shack[] = [];
   private nextShackId = 1;
-  /** The quests players made for each other, taken or not (see offers.ts). */
-  readonly offers: Offer[] = [];
-  private nextOfferId = 1;
+  /** The contracts players made for each other, taken or not (see contracts.ts). */
+  readonly contracts: Contract[] = [];
+  private nextContractId = 1;
   private readonly shackRng: Rng;
   readonly arrows: Arrow[] = [];
   /** The bikes around, ridden or parked. Who is on one is kept with the players (Player.ride). */
@@ -1360,7 +1361,7 @@ export class Sim {
     const foe = this.duelFoe(p);
     if (foe) this.finishDuel(p, foe, null, `${p.name} left`);
     this.duelFriends.delete(p.id);
-    this.leaveOffers(p);
+    this.leaveContracts(p);
     this.players.splice(this.players.indexOf(p), 1);
     if (announce) this.log('leave', `${p.name} left`, 'info', []);
   }
@@ -1386,7 +1387,7 @@ export class Sim {
       nextGlassId: this.nextGlassId,
       nextVehicleId: this.nextVehicleId,
       nextShackId: this.nextShackId,
-      nextOfferId: this.nextOfferId,
+      nextContractId: this.nextContractId,
       ghostAverage: this.ghostAverage,
     };
   }
@@ -1414,7 +1415,7 @@ export class Sim {
     this.nextGlassId = Math.max(this.nextGlassId, c?.nextGlassId ?? 0, above(this.glass.map((g) => g.id)));
     this.nextVehicleId = Math.max(this.nextVehicleId, c?.nextVehicleId ?? 0, above([...this.bikes, ...this.zeppelins].map((b) => b.id)));
     this.nextShackId = Math.max(this.nextShackId, c?.nextShackId ?? 0, above(this.shacks.map((s) => s.id)));
-    this.nextOfferId = Math.max(this.nextOfferId, c?.nextOfferId ?? 0, above(this.offers.map((o) => o.id)));
+    this.nextContractId = Math.max(this.nextContractId, c?.nextContractId ?? 0, above(this.contracts.map((o) => o.id)));
     if (c?.ghostAverage !== undefined) this.ghostAverage = c.ghostAverage;
     // Who a friends-only duel seeker accepts stayed with the old host: they have to call again.
     for (const p of this.players) if (p.duelSeek?.friendsOnly && !this.duelFriends.has(p.id)) p.duelSeek = null;
@@ -1655,17 +1656,17 @@ export class Sim {
   /**
    * Whether p would gain coins by killing q: on a devil's quest anyone pays, on an
    * angel's quest a devil does, in a duel or a revenge the foe does, and a survivor
-   * pays its bounty to anyone outside its group. So does the target of a kill quest p took, and
+   * pays its bounty to anyone outside its group. So does the target of a kill contract p took, and
    * whoever endangers what p protects: that saves p's stake. Bots only attack when it does.
    */
   killPays(p: Player, q: Player): boolean {
-    return this.killRewards(p, q) || (!p.ghost && !q.ghost && p !== q && this.offers.some((o) => o.kind === 'protect' && o.takers.includes(p.id) && this.endangers(q, o)));
+    return this.killRewards(p, q) || (!p.ghost && !q.ghost && p !== q && this.contracts.some((o) => o.kind === 'protect' && o.takers.includes(p.id) && this.endangers(q, o)));
   }
 
   /** The same, leaving out what p protects. */
   private killRewards(p: Player, q: Player): boolean {
     if (p.ghost || q.ghost || p === q) return false;
-    if (this.offers.some((o) => o.kind === 'kill' && o.target === q.id && o.takers.includes(p.id))) return true;
+    if (this.contracts.some((o) => o.kind === 'kill' && o.target === q.id && o.takers.includes(p.id))) return true;
     const k = p.quest?.kind;
     if (k === 'devil') return true;
     if (k === 'angel' && q.quest?.kind === 'devil') return true;
@@ -1942,7 +1943,7 @@ export class Sim {
     this.duelHands();
     this.matchDuels();
     this.stepGatherings();
-    this.stepOffers();
+    this.stepContracts();
     this.keepNeutralShacks();
     for (let i = this.dropped.length - 1; i >= 0; i--) if (this.dropped[i].until <= this.time) this.dropped.splice(i, 1);
     for (const p of this.players) {
@@ -1960,8 +1961,8 @@ export class Sim {
       p.input.buyVehicle = undefined;
       p.input.mount = undefined;
       p.input.build = undefined;
-      p.input.offer = undefined;
-      p.input.takeOffer = undefined;
+      p.input.contract = undefined;
+      p.input.takeContract = undefined;
     }
   }
 
@@ -1989,7 +1990,7 @@ export class Sim {
     if (input.emote && !p.ghost) p.emote = { kind: input.emote, until: this.time + EMOTE_SECONDS };
 
     if (input.face !== undefined && !p.action) p.facing = input.face;
-    // Q senses the way back to life for a ghost, and the killer on a revenge or the target of a kill quest. Otherwise it does nothing: the flower finding ritual finds flowers.
+    // Q senses the way back to life for a ghost, and the killer on a revenge or the target of a kill contract. Otherwise it does nothing: the flower finding ritual finds flowers.
     if (input.sense) {
       if (p.ghost) this.castSeek(p, 'revive');
       else this.senseKiller(p);
@@ -2005,8 +2006,8 @@ export class Sim {
     if (input.buyVehicle) this.buyVehicle(p, input.buyVehicle);
     if (input.mount) this.mount(p);
     if (input.build) this.build(p, input.build, input.aim);
-    if (input.offer) this.makeOffer(p, input.offer);
-    if (input.takeOffer !== undefined) this.takeOffer(p, input.takeOffer);
+    if (input.contract) this.makeContract(p, input.contract);
+    if (input.takeContract !== undefined) this.takeContract(p, input.takeContract);
     if (input.ritual) this.startRitual(p, input.ritual, input.duelFriends);
     this.stepRitual(p, input);
 
@@ -2393,13 +2394,13 @@ export class Sim {
     return share ? { player: owner, share } : undefined;
   }
 
-  // ---- quests players make for each other (see offers.ts) ------------------------------
+  // ---- contracts players make for each other (see contracts.ts) ------------------------------
 
-  /** Why p cannot make this offer now, in a few words; null when they can. */
-  offerProblem(p: Player, o: OfferOrder): string | null {
-    if (!isOfferOrder(o)) return 'that is no quest';
-    if (p.ghost) return 'ghosts cannot make quests';
-    if (this.offers.filter((x) => x.by === p.id).length >= OFFERS_EACH) return `you have ${OFFERS_EACH} quests out already`;
+  /** Why p cannot make this contract now, in a few words; null when they can. */
+  contractProblem(p: Player, o: ContractOrder): string | null {
+    if (!isContractOrder(o)) return 'that is no contract';
+    if (p.ghost) return 'ghosts cannot make contracts';
+    if (this.contracts.filter((x) => x.by === p.id).length >= CONTRACTS_EACH) return `you have ${CONTRACTS_EACH} contracts out already`;
     if (o.kind === 'protect' && o.shack !== undefined) {
       const s = this.shacks.find((x) => x.id === o.shack);
       if (!s) return 'it is gone';
@@ -2415,174 +2416,177 @@ export class Sim {
         if (p.killedBy !== q.id && (q.ghost || !within(q.pos, p.pos, MARK_RANGE) || !this.canSeePlayer(p, q))) return 'you do not see them';
       }
     }
-    const cost = offerCost(o);
+    const cost = contractCost(o);
     return p.coins < cost ? `it takes ${cost} coins` : null;
   }
 
-  private makeOffer(p: Player, order: OfferOrder) {
-    if (this.offerProblem(p, order)) return;
-    const { kind, shack, target, pay, stake, minutes } = order;
+  private makeContract(p: Player, order: ContractOrder) {
+    if (this.contractProblem(p, order)) return;
+    const { kind, shack, target, pay, stake, minutes, limit } = order;
     const s = shack === undefined ? undefined : this.shacks.find((x) => x.id === shack)!;
     const what = !s ? this.player(target!)!.name : `${s.owner < 0 ? 'the old' : `${s.ownerName}'s`} ${shackSpec(s.kind).name.toLowerCase()}`;
-    p.coins -= offerCost(order);
-    this.offers.push({
-      id: this.nextOfferId++,
+    p.coins -= contractCost(order);
+    this.contracts.push({
+      id: this.nextContractId++,
       kind,
       ...(s ? { shack } : { target }),
       pay,
       stake: kind === 'kill' ? 0 : stake,
       minutes,
+      limit,
       by: p.id,
       byName: p.name,
       what,
       until: this.time + minutes * 60,
       takers: [],
-      since: 0,
-      paid: 0,
-      held: offerCost(order),
+      since: [],
+      paid: [],
+      held: contractCost(order),
     });
-    this.log('offer', `${p.name} made a quest: ${kind} ${what}`, 'info', [p.id], p.pos);
+    this.log('contract', `${p.name} made a contract: ${kind} ${what}`, 'info', [p.id], p.pos);
   }
 
-  /** Where an offer hangs: on its creator (a kill), or on what it protects. Undefined while the creator is a ghost. */
-  offerAt(o: Offer): Vec2 | undefined {
+  /** Where a contract hangs: on its creator (a kill), or on what it protects. Undefined while the creator is a ghost. */
+  contractAt(o: Contract): Vec2 | undefined {
     if (o.shack !== undefined) return this.shacks.find((s) => s.id === o.shack)?.pos;
     const q = this.player(o.kind === 'kill' ? o.by : o.target!);
     return q && !q.ghost ? q.pos : undefined;
   }
 
-  /** Whether p sees that an offer is there for the taking. Not what a sneaking player holds. */
-  openOffer(p: Player, o: Offer): SeenOffer | undefined {
-    if (p.ghost || o.by === p.id || o.takers.includes(p.id) || (o.kind === 'protect' && o.takers.length)) return undefined;
+  /** Whether p sees that a contract is there for the taking. Not what a sneaking player holds. */
+  openContract(p: Player, o: Contract): SeenContract | undefined {
+    if (p.ghost || o.by === p.id || o.takers.includes(p.id) || contractFull(o)) return undefined;
     const holder = o.shack !== undefined ? undefined : this.player(o.kind === 'kill' ? o.by : o.target!);
-    const at = this.offerAt(o);
-    return at && !(holder && !this.canSeePlayer(p, holder)) ? { offer: o, at } : undefined;
+    const at = this.contractAt(o);
+    return at && !(holder && !this.canSeePlayer(p, holder)) ? { contract: o, at } : undefined;
   }
 
-  /** The offers p is close enough to take, or to be told why not. */
-  offersNear(p: Player): Offer[] {
-    if (!this.offers.length) return [];
-    return this.offers.filter((o) => {
-      const s = this.openOffer(p, o);
-      return !!s && within(s.at, p.pos, OFFER_RANGE);
+  /** The contracts p is close enough to take, or to be told why not. */
+  contractsNear(p: Player): Contract[] {
+    if (!this.contracts.length) return [];
+    return this.contracts.filter((o) => {
+      const s = this.openContract(p, o);
+      return !!s && within(s.at, p.pos, CONTRACT_RANGE);
     });
   }
 
-  /** Why p cannot take this offer, in a few words; null when they can. */
-  takeProblem(p: Player, o: Offer): string | null {
-    const s = this.openOffer(p, o);
-    if (!s || !within(s.at, p.pos, OFFER_RANGE)) return 'it is not here';
+  /** Why p cannot take this contract, in a few words; null when they can. */
+  takeProblem(p: Player, o: Contract): string | null {
+    const s = this.openContract(p, o);
+    if (!s || !within(s.at, p.pos, CONTRACT_RANGE)) return 'it is not here';
     if (o.target === p.id) return 'it is about you';
     return p.coins < o.stake ? `you need ${o.stake} coins to set aside` : null;
   }
 
-  private takeOffer(p: Player, id: number) {
-    const o = this.offers.find((x) => x.id === id);
+  private takeContract(p: Player, id: number) {
+    const o = this.contracts.find((x) => x.id === id);
     if (!o || this.takeProblem(p, o)) return;
     p.coins -= o.stake;
     o.takers.push(p.id);
-    o.since = this.time;
-    this.log('offerTaken', `${p.name} took ${o.byName}'s quest: ${o.kind} ${o.what}`, 'info', [p.id, o.by], p.pos);
+    o.since.push(this.time);
+    o.paid.push(0);
+    this.log('contractTaken', `${p.name} took ${o.byName}'s contract: ${o.kind} ${o.what}`, 'info', [p.id, o.by], p.pos);
   }
 
-  /** The players p is on a kill quest for. */
+  /** The players p is on a kill contract for. */
   marksOf(p: Player): Player[] {
-    if (!this.offers.length) return [];
-    return this.offers.filter((o) => o.kind === 'kill' && o.takers.includes(p.id)).map((o) => this.player(o.target!)).filter((q): q is Player => !!q);
+    if (!this.contracts.length) return [];
+    return this.contracts.filter((o) => o.kind === 'kill' && o.takers.includes(p.id)).map((o) => this.player(o.target!)).filter((q): q is Player => !!q);
   }
 
   /**
-   * Whether q is a danger to what an offer protects: they are close to it, and would be paid for bringing it down, or
+   * Whether q is a danger to what a contract protects: they are close to it, and would be paid for bringing it down, or
    * have just been hitting it.
    */
-  endangers(q: Player, o: Offer): boolean {
+  endangers(q: Player, o: Contract): boolean {
     if (q.ghost || q.id === o.by || o.takers.includes(q.id)) return false;
     if (o.attacker?.id === q.id && o.attacker.until > this.time) return true;
-    const at = this.offerAt(o);
+    const at = this.contractAt(o);
     if (!at || !within(q.pos, at, PROTECT_RADIUS)) return false;
     if (o.shack !== undefined) return q.quest?.kind === 'devil' && this.shacks.find((s) => s.id === o.shack)?.owner !== q.id;
     const target = this.player(o.target!);
     return !!target && target !== q && this.killRewards(q, target);
   }
 
-  /** Coins of p's that are set aside for quests: theirs again if nothing has to be paid. */
+  /** Coins of p's that are set aside for contracts: theirs again if nothing has to be paid. */
   setAside(p: Player): number {
     let sum = 0;
-    for (const o of this.offers) {
+    for (const o of this.contracts) {
       if (o.by === p.id) sum += o.held;
       if (o.takers.includes(p.id)) sum += o.stake;
     }
     return sum;
   }
 
-  /** Pays a protector what is due by now. */
-  private payProtector(o: Offer) {
-    const p = this.player(o.takers[0]);
-    const due = Math.min(o.held, offerEarned(o, this.time) - o.paid);
+  /** Pays the i-th protector what is due by now. */
+  private payProtector(o: Contract, i: number) {
+    const p = this.player(o.takers[i]);
+    const due = Math.min(o.held, contractEarned(o, i, this.time) - o.paid[i]);
     if (!p || due <= 0) return;
-    o.paid += due;
+    o.paid[i] += due;
     o.held -= due;
     p.coins += due;
   }
 
-  /** Takes an offer down: the creator gets back what was not paid, and a protector the stake (or the creator does). */
-  private closeOffer(o: Offer, stakeTo: 'taker' | 'creator' = 'taker') {
-    if (o.kind === 'protect') this.payProtector(o);
-    this.offers.splice(this.offers.indexOf(o), 1);
+  /** Takes a contract down: the creator gets back what was not paid, and the protectors their stakes (or the creator does). */
+  private closeContract(o: Contract, stakeTo: 'taker' | 'creator' = 'taker') {
+    if (o.kind === 'protect') o.takers.forEach((_, i) => this.payProtector(o, i));
+    this.contracts.splice(this.contracts.indexOf(o), 1);
     const creator = this.player(o.by);
     if (creator) creator.coins += o.held;
-    if (!o.stake || !o.takers.length) return;
-    const to = stakeTo === 'creator' ? creator : this.player(o.takers[0]);
-    if (to) to.coins += o.stake;
-  }
-
-  /** What these offers protect was destroyed: the protector pays. Not when the creator did it: that would be a trick. */
-  private failProtection(which: (o: Offer) => boolean, by: Player | undefined, at: Vec2) {
-    for (const o of this.offers.filter(which)) {
-      const taker = this.player(o.takers[0]);
-      const lost = !!taker && by?.id !== o.by;
-      this.closeOffer(o, lost ? 'creator' : 'taker');
-      if (taker) this.log(lost ? 'offerLost' : 'offerOver', lost ? `${taker.name} failed to protect ${o.what}: ${o.stake} coins to ${o.byName}` : `The quest to protect ${o.what} is off`, 'bad', [taker.id, o.by], at);
+    for (const id of o.takers) {
+      const to = stakeTo === 'creator' ? creator : this.player(id);
+      if (to) to.coins += o.stake;
     }
   }
 
-  /** Someone killed q: pays the rewards on q's head that they took a quest for. */
+  /** What these contracts protect was destroyed: each protector pays. Not when the creator did it: that would be a trick. */
+  private failProtection(which: (o: Contract) => boolean, by: Player | undefined, at: Vec2) {
+    for (const o of this.contracts.filter(which)) {
+      const lost = by?.id !== o.by;
+      this.closeContract(o, lost ? 'creator' : 'taker');
+      for (const id of o.takers) {
+        const text = lost ? `${this.player(id)?.name} failed to protect ${o.what}: ${o.stake} coins to ${o.byName}` : `The contract to protect ${o.what} is off`;
+        this.log(lost ? 'contractLost' : 'contractOver', text, 'bad', [id, o.by], at);
+      }
+    }
+  }
+
+  /** Someone killed q: pays the rewards on q's head that they took a contract for. */
   private payMarks(by: Player, q: Player) {
-    for (const o of this.offers.filter((x) => x.kind === 'kill' && x.target === q.id && x.takers.includes(by.id))) {
-      this.offers.splice(this.offers.indexOf(o), 1);
+    for (const o of this.contracts.filter((x) => x.kind === 'kill' && x.target === q.id && x.takers.includes(by.id))) {
+      this.contracts.splice(this.contracts.indexOf(o), 1);
       by.coins += o.pay;
-      this.log('offerDone', `${by.name} killed ${q.name} for ${o.byName}: +${o.pay}`, 'good', [by.id, o.by, ...o.takers.filter((id) => id !== by.id)], q.pos);
+      this.log('contractDone', `${by.name} killed ${q.name} for ${o.byName}: +${o.pay}`, 'good', [by.id, o.by, ...o.takers.filter((id) => id !== by.id)], q.pos);
     }
   }
 
-  private stepOffers() {
-    for (const o of [...this.offers]) {
+  private stepContracts() {
+    for (const o of [...this.contracts]) {
       const gone = o.shack !== undefined ? !this.shacks.some((s) => s.id === o.shack) : !this.player(o.target!);
       if (this.time < o.until && !gone) {
-        if (o.takers.length && o.kind === 'protect' && offerEarned(o, this.time) - o.paid >= (o.pay * PROTECT_PAY_EVERY) / 60) this.payProtector(o);
+        if (o.kind === 'protect')
+          o.takers.forEach((_, i) => {
+            if (contractEarned(o, i, this.time) - o.paid[i] >= (o.pay * PROTECT_PAY_EVERY) / 60) this.payProtector(o, i);
+          });
         continue;
       }
-      this.closeOffer(o);
-      const done = !gone && o.kind === 'protect' && o.takers.length > 0;
-      const text = done
-        ? `${this.player(o.takers[0])?.name} protected ${o.what} for ${o.byName}: +${o.paid}`
-        : `${o.byName}'s quest is over: ${o.kind} ${o.what}`;
-      this.log(done ? 'offerDone' : 'offerOver', text, done ? 'good' : 'info', done ? [o.takers[0], o.by] : [o.by, ...o.takers]);
+      this.closeContract(o);
+      if (gone || o.kind === 'kill' || !o.takers.length) this.log('contractOver', `${o.byName}'s contract is over: ${o.kind} ${o.what}`, 'info', [o.by, ...o.takers]);
+      else o.takers.forEach((id, i) => this.log('contractDone', `${this.player(id)?.name} protected ${o.what} for ${o.byName}: +${o.paid[i]}`, 'good', [id, o.by]));
     }
   }
 
-  /** p leaves the game: their offers go, and those about them; what they protected is up for someone else again. */
-  private leaveOffers(p: Player) {
-    for (const o of [...this.offers]) {
-      if (o.by === p.id || o.target === p.id) this.closeOffer(o);
+  /** p leaves the game: their contracts go, and those about them; what they protected is up for someone else again. */
+  private leaveContracts(p: Player) {
+    for (const o of [...this.contracts]) {
+      if (o.by === p.id || o.target === p.id) this.closeContract(o);
       else if (o.takers.includes(p.id)) {
-        if (o.kind === 'protect') {
-          this.payProtector(o);
-          p.coins += o.stake;
-          // The next one is paid from when they take it. What is still set aside is enough for that.
-          o.paid = 0;
-        }
-        o.takers.splice(o.takers.indexOf(p.id), 1);
+        const i = o.takers.indexOf(p.id);
+        if (o.kind === 'protect') this.payProtector(o, i);
+        p.coins += o.stake;
+        // Whoever takes their place is paid from when they do. What is still set aside is enough for that.
+        for (const list of [o.takers, o.since, o.paid]) list.splice(i, 1);
       }
     }
   }
@@ -2637,7 +2641,7 @@ export class Sim {
     // No one and no weapon: lightning.
     const who = by?.name ?? (weapon ? 'Someone' : 'Lightning');
     const involves = by ? [by.id, s.owner] : [s.owner];
-    if (by) for (const o of this.offers) if (o.shack === s.id) o.attacker = { id: by.id, until: this.time + ATTACKER_SECONDS };
+    if (by) for (const o of this.contracts) if (o.shack === s.id) o.attacker = { id: by.id, until: this.time + ATTACKER_SECONDS };
     if (s.hp > 0) {
       this.log('shackHit', `${who} damaged ${name}`, 'bad', involves, s.pos, undefined, weapon);
       return;
@@ -3622,7 +3626,7 @@ export class Sim {
     return this.players.filter((q) => q.quest?.kind === 'revenge' && q.quest.foe === p.id && !q.ghost);
   }
 
-  /** The foes whose compass shows right now: your killer on a revenge, your opponent in a duel, the target of a kill quest. */
+  /** The foes whose compass shows right now: your killer on a revenge, your opponent in a duel, the target of a kill contract. */
   foeCompasses(p: Player): { foe: Player; kind: 'revenge' | 'duel' | 'devil' | 'mark' }[] {
     const out: { foe: Player; kind: 'revenge' | 'duel' | 'devil' | 'mark' }[] = [];
     const killer = (p.quest?.compassUntil ?? 0) > this.time ? this.revengeFoe(p) : undefined;
@@ -3666,7 +3670,7 @@ export class Sim {
   }
 
   /**
-   * On a revenge, Sixth sense points to the killer for a while, wherever they are. On a kill quest another player made,
+   * On a revenge, Sixth sense points to the killer for a while, wherever they are. On a kill contract another player made,
    * to its target (the nearest living one, if there are more).
    */
   private senseKiller(p: Player) {
