@@ -363,6 +363,9 @@ function setupInvite(host: Host) {
   panel.style.display = 'block';
 }
 
+/** What you have at all times in debug mode, whatever you spend. */
+const DEBUG_COINS = 10000;
+
 function run(
   sim: Sim,
   me: Player,
@@ -404,11 +407,13 @@ function run(
   hud.welcome();
 
   let paused = false;
+  /** A playtest, or debug mode has been on: the coins of this game, and what they bought, are not saved for other games. */
+  let cheated = !!debug.playtest;
   window.addEventListener('keydown', (e) => {
     if (e.target instanceof HTMLInputElement) return;
     // Pausing a shared game would freeze everyone, so only single player can pause.
     if (e.code === 'KeyP' && !debug.guest && !debug.session && !(debug.host as Host | undefined)?.guestCount) paused = !paused;
-    // K: debug mode. Only in your own game: it shows what players should have to find out.
+    // K: debug mode. Only in your own game: it shows what players should have to find out, and keeps you rich.
     if (e.code === 'KeyK' && !e.repeat && !debug.guest && !debug.session) view.debug = !view.debug;
     // L: how sharp the picture is, to compare while playing.
     if (e.code === 'KeyL' && !e.repeat) {
@@ -544,6 +549,10 @@ function run(
         acc -= STEP;
       }
     }
+    if (view.debug) {
+      cheated = true;
+      me.coins = DEBUG_COINS;
+    }
     // The shack being placed: whether it can stand there, shown by its see-through model.
     if (me.ghost) input.placing = null;
     const placing = (hud.placing = input.placing);
@@ -556,7 +565,7 @@ function run(
     shop.update();
     shack.update();
     contracts.update();
-    saveWardrobe(me, sim.setAside(me));
+    if (!cheated) saveWardrobe(me, sim.setAside(me));
     sounds();
     const line = fps.frame(began, performance.now(), view.gpu.ms);
     if (line) $('fps').innerHTML = `${line}<br>Picture: ${PICTURES.find((p) => p.id === loadPicture())!.name} (L)`;
