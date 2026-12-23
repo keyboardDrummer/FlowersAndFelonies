@@ -31,7 +31,7 @@ still to be confirmed or scrapped. Commands run in `game/`; `x.test.ts` means `n
 
 | # | Truth | From | Check | Last result |
 | --- | --- | --- | --- | --- |
-| S1 | In the start zone with 40 players, three cobblers pay their builders back and a fourth does not | decided | `npm run tune:cobblers` | Holds (2026-12-22, 16 games, without the heist game): a third gains 91 coins, a fourth loses 27. It was broken by the second storm, until the builder's share went from 10% to 17% |
+| S1 | In the start zone with 40 players, three cobblers pay their builders back and a fourth does not | decided | `npm run tune:cobblers` | Holds (2026-12-22, 16 games, without the heist game): a third gains 91 coins, a fourth loses 27. It was broken by the second storm, until the builder's share went from 10% to 17%. With the vehicle shop (2026-12-23, 10 games): 36 and −68, against 93 and −15 on the same seeds without it. Cobblers burned a little sooner (10.6 against 12.2 min); whether that is chance or the extra building is not known |
 | S2 | With 40 players in the start or average zone, one market, two smithies and two bowyers pay their builders back, and a third smithy or bowyer does not (`PLAYERS_PER_SHACK`) | decided (market: proposed) | `SHACK_ZONE=average npx vitest run test/shackIncome.test.ts --reporter verbose` (or `start`; `SEEDS=3,5,7` picks the games) | Holds at the start (2026-12-22, 16 games): 2.6 smithies and 2.7 bowyers would pay. **Borderline in the average zone**: two runs of 16 games gave 2.1 and 1.7 smithies, and 2.3 and 2.4 bowyers. **Not in the warzone**: a shack lasts under 3 min there, so none of them pays. Without the heist game (4 games a zone, so rougher) about the same: 2.9 smithies and 1.9 bowyers at the start, 2.4 and 2.0 in the average zone |
 | S3 | When a shack is lost, players get the chance to replace it before a bot does | decided | `shacks.test.ts` | Holds (2026-12-22): bots leave its place open for 3 min |
 | S4 | Wrecking a shack pays less than building one costs | proposed | `zones.test.ts` | Holds (2026-12-22): 200 against 400 |
@@ -63,9 +63,10 @@ still to be confirmed or scrapped. Commands run in `game/`; `x.test.ts` means `n
 
 | # | Truth | From | Check | Last result |
 | --- | --- | --- | --- | --- |
-| E1 | No strength is permanent: whatever makes you stronger wears out or is lost on death | decided | none (a rule to check by reading) | Holds (2026-12-22): boots, bikes and weapons all go. Clothes and songs stay, but are only for looks |
+| E1 | No strength is permanent: whatever makes you stronger wears out or is lost on death | decided | none (a rule to check by reading) | Holds (2026-12-22): boots, bikes, zeppelins and weapons all go. Clothes and songs stay, but are only for looks |
 | E2 | Sprint boots get you there sooner, but over a longer way no further than walking | proposed | `boots.test.ts` | Holds (2026-12-22) |
 | E3 | Under a storm cloud only sprint boots get you out of a lightning circle in time | proposed | `storm.test.ts` | Holds (2026-12-22) |
+| E5 | A zeppelin costs more than anyone earns while it lasts: it is for showing off (user) | decided | by the sums under *Zeppelin* | Holds on paper (2026-12-23) for one average player in the start zone. Not measured in the zones that pay more, nor for four aboard on devil's quests |
 | E4 | Every weapon is worth buying for someone: none is best at everything | proposed | none yet | Not measured |
 
 # Formulas
@@ -351,6 +352,28 @@ Without protection that is e · L − C, so protecting pays when it makes L enou
 
 These are transfers: coins that contracts move from one to another are not in the coins a minute.
 
+## Monuments
+
+- Cost: `MONUMENT_COST` · h² = 500 · h² for h meters (3 to 12): 4500 to 72000 coins. At the benchmark of about 400
+  coins in three minutes, that is 34 minutes to 9 hours of income (coins are kept between games). Decided: monuments are very expensive. The numbers are proposed.
+- Hits: `MONUMENT_HITS` · h = 10 · h: 30 to 120. Coins lost per hit go up with the size: 50 · h.
+- It earns nothing but donations, which only move coins between players. The devil's pay (200) stays far below the cost.
+- Not playtested.
+
+## Roads and teleporters
+
+Estimates only: nothing here was tuned with a simulation yet.
+
+**When a road pays off for its builder.** L meters of road cost L · `ROAD_METER_COST` + a waypoint (30) per piece. Walking them
+saves t = (L / `WALK_SPEED`) · (1 − 1 / `ROAD_SPEED`) = L · 0.048 s. At about 130 coins a minute (see Income) that is worth 0.10 coins
+per meter. With pieces of 40 m a road costs 1.75 coins per meter, so it pays its builder back after about **17 walks**; for everyone
+together sooner. In the start zone it burns after about as long as a shack does (L ≈ 10 to 12 min, above).
+
+**When a pair of teleporters pays off.** It costs 3000. A trip saves at most the walk across half the map, 160 m or 38 s: about 80 coins.
+So it takes about **37 trips**: something for a rich player, or for a group.
+
+**No farming.** What a devil gets stays under the price: 15 < 30 for a waypoint, 200 < 1500 for a teleporter.
+
 ## Revival totems and ghosts
 
 - **How many totems.** count = max(1, round(0.44² · A / d²)), where d is the zone's `reviveDistance`. A ghost
@@ -371,6 +394,14 @@ These are transfers: coins that contracts move from one to another are not in th
   under the cloud is wet, and only sprint boots grip there: others do not make it in time.
 - **When a rod pays.** A rod costs 600. A passing storm burns 1.4 to 1.55 of three unguarded shacks close together, worth 563 to 622 coins: about break-even.
 - Bots react after 0.15–0.6 s.
+
+## Zeppelin
+
+- Price 5000, lasts 1800 s or 20 arrows. At 400 coins in 3 minutes (what an average player earns) it takes 38 minutes to earn, and
+  it lasts 30: in that time the same player earns about 4000, and being aboard does not help with most games.
+- No survivors aboard: 10 coins every 10 s, out of reach of nearly everyone, would be 1800 coins in 30 minutes for each of four (twice that in Frozen Hell).
+- The builder of the vehicle shop gets 17% of it: 850 coins, twice what the shop cost. The buyer and the builder together still lose 4150.
+- An archer who never misses needs 20 shots: with a bow well under a minute.
 
 ## Bike
 

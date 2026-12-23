@@ -52,8 +52,9 @@ import { COSMETICS } from './cosmetics';
 import { TRACKS, ownsTrack, radioStations } from './tracks';
 import { BLOCK_ARC, GRAB_RANGE, WEAPONS, Weapon, hasShield, killsDeer, shotStats, weaponClass, weaponSpec } from './weapons';
 import { bootSpec } from './boots';
-import { BUILD_CLEAR, ROD_REACH, SHACK_COST, SHACK_GAP, SHACK_RANGE, Shack, ShackKind, isShop, shackFor, shackRadius } from './shacks';
+import { BUILD_CLEAR, ROD_REACH, SHACK_COST, SHACK_GAP, SHACK_RANGE, Shack, ShackKind, isShop, shackBody, shackFor, shackRadius } from './shacks';
 import type { RitualKind } from './sim';
+import { GONDOLA_RAIL } from './zeppelin';
 import type { Mushroom } from './mushrooms';
 import { DEER_AWARE, DEER_SIGHT, Deer, alive, herdMiddle, widestGap } from './herding';
 import { CONTRACT_RANGE, Contract, ContractOrder, contractCost } from './contracts';
@@ -272,7 +273,7 @@ const ROD_REST = 60;
  * One shack of a kind for this many players is enough: three cobblers, two smithies and two bowyers for a game of 40, as many as pay
  * their builders back (see balanceGuide.md). Bots build no lightning rods.
  */
-const PLAYERS_PER_SHACK: Record<ShackKind, number> = { melee: 20, ranged: 20, boots: 13, fun: 40, rod: Infinity };
+const PLAYERS_PER_SHACK: Record<ShackKind, number> = { melee: 20, ranged: 20, boots: 13, fun: 40, vehicles: Infinity, rod: Infinity, waypoint: Infinity, teleporter: Infinity, monument: Infinity };
 /** How many shacks of a kind, built by players, are enough for a game this big. */
 export const enoughShacks = (kind: ShackKind, players: number) => Math.max(1, Math.round(players / PLAYERS_PER_SHACK[kind]));
 /**
@@ -879,6 +880,11 @@ export class BotBrain {
   attack(h: Player) {
     this.show('angry', h);
     this.rage = { id: h.id, until: this.sim.time + RAGE_SECONDS };
+  }
+
+  /** Up in a zeppelin, where only a shot gets to them. */
+  private outOfReach(q: Player): boolean {
+    return !!this.sim.aloft(q) && weaponClass(this.player.item) !== 'bow';
   }
 
   /** Whoever it is out to kill in anger now, if it still can. */
@@ -2238,7 +2244,7 @@ export class BotBrain {
     let best: { q: Player; seen: boolean } | undefined;
     let bestScore = Infinity;
     for (const q of sim.players) {
-      if (q === p || q.ghost || guarded?.target === q.id) continue;
+      if (q === p || q.ghost || guarded?.target === q.id || this.outOfReach(q)) continue;
       const seen = sim.canSeePlayer(p, q);
       const s = seen ? undefined : this.sightings.get(q.id);
       if (!seen && !s) continue;
@@ -2524,7 +2530,8 @@ export class BotBrain {
     this.engage(input, q);
   }
 
-  /** The nearest shack a devil could bring down for the reward: not its own, and only with a weapon that does harm. */
+  /** The nearest shack a devil could bring down for the reward: not its own, no waypoint (it pays too little to bother) or monument
+   * (far too many hits for the time it has), and only with a weapon that does harm. */
   private shackToWreck(): Shack | undefined {
     const p = this.player;
     const cls = weaponClass(p.item);
@@ -2532,7 +2539,7 @@ export class BotBrain {
     let best: Shack | undefined;
     for (const s of this.sim.shacks) {
       const d = dist(p.pos, s.pos);
-      if (s.owner !== p.id && this.protecting?.shack !== s.id && d <= WRECK_RANGE && (!best || d < dist(p.pos, best.pos))) best = s;
+      if (s.kind !== 'waypoint' && !s.monument && s.owner !== p.id && this.protecting?.shack !== s.id && d <= WRECK_RANGE && (!best || d < dist(p.pos, best.pos))) best = s;
     }
     return best;
   }
@@ -2541,7 +2548,7 @@ export class BotBrain {
   private wreck(input: PlayerInput, s: Shack) {
     const p = this.player;
     const d = dist(p.pos, s.pos);
-    const reach = weaponClass(p.item) === 'bow' ? 12 : shackRadius(s.kind) + (weaponSpec(p.item)?.strike?.range ?? SWORD_RANGE) - 0.4;
+    const reach = weaponClass(p.item) === 'bow' ? 12 : shackRadius(s) + (weaponSpec(p.item)?.strike?.range ?? SWORD_RANGE) - 0.4;
     if (d > reach || !this.nav.clearLine(p.pos, s.pos)) {
       this.moveTo(input, s.pos, d > reach + 4 && p.stamina > 1);
       return;
@@ -2591,6 +2598,10 @@ export class BotBrain {
    * to gain by a kill, it backs off, unless they angered it.
    */
   private engage(input: PlayerInput, q: Player) {
+    if (this.outOfReach(q)) {
+      this.gather(input);
+      return;
+    }
     const sim = this.sim;
     const p = this.player;
     const d = dist(p.pos, q.pos);
@@ -2666,6 +2677,8 @@ export class BotBrain {
     input.face = aim;
     // The arrow arcs: aim it to come down where the target will be.
     input.aimDist = dist(p.pos, lead);
+    // Up in a zeppelin: aim over the rail. (What falls short hits the zeppelin.)
+    if (sim.aloft(q)) input.aimY = sim.footing(q) + GONDOLA_RAIL + 0.7;
     const mateInTheWay = this.mateInTheWay(q);
     if (mateInTheWay) {
       // A friend in the line of fire: step aside for a clear shot, and turn a drawn bow away from them.
@@ -2881,7 +2894,7 @@ export class BotBrain {
     let bestD = 90;
     let bestSeen = false;
     for (const q of sim.players) {
-      if (q === p || q.ghost || q.quest?.kind !== 'devil') continue;
+      if (q === p || q.ghost || q.quest?.kind !== 'devil' || this.outOfReach(q)) continue;
       const seen = sim.canSeePlayer(p, q);
       const s = this.sightings.get(q.id);
       if (!seen && (!s || sim.time - s.t > 10)) continue;
@@ -3324,7 +3337,7 @@ export class BotBrain {
     for (const o of world.obstaclesNear(p.pos, 4)) avoid(o.pos, o.radius);
     for (const spots of [ranges, fields]) for (const h of spots) if (dist(h.arena.center, p.pos) < 6) avoid(h.arena.center, 0.6);
     for (const t of totems) if (within(t.pos, p.pos, 6) && !(this.goal?.kind === 'totem' && this.goal.totem === t)) avoid(t.pos, 0.55);
-    for (const s of shacks) if (within(s.pos, p.pos, 6) && s !== this.armTarget?.shack) avoid(s.pos, shackRadius(s.kind));
+    for (const s of shacks) if (within(s.pos, p.pos, 6) && s !== this.armTarget?.shack) avoid(shackBody(s).pos, shackRadius(s));
     input.move = norm(steer);
     // Keep a sprint going a moment, so speed does not flicker between walking and running.
     if (sprint) this.sprintUntil = this.sim.time + 0.35;

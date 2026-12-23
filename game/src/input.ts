@@ -1,10 +1,11 @@
 import { v } from './sim/math';
-import { PlayerInput } from './sim/sim';
+import { PlayerInput, VehicleKind } from './sim/sim';
 import { SeekKind } from './sim/skills';
 import { WorldView } from './render/view';
 import { Weapon } from './sim/weapons';
 import { Boot } from './sim/boots';
 import { BuildOrder, ShackKind } from './sim/shacks';
+import { Donation, MonumentDesign } from './sim/monuments';
 import { ContractOrder } from './sim/contracts';
 
 /** Turning the shack you are about to place: radians per wheel unit, and per press of Z. */
@@ -22,12 +23,15 @@ export class HumanInput {
   private ritual: { kind: NonNullable<PlayerInput['ritual']>; friends?: string[] } | undefined;
   enabled = false;
   /** A shop click waiting to be sent with the next input: buy an item, or put one on or off. */
-  private shopAction: { buy?: string; wear?: string; arm?: Weapon; boots?: Boot; build?: BuildOrder; buyBike?: boolean; contract?: ContractOrder; takeContract?: number } = {};
+  private shopAction: { buy?: string; wear?: string; arm?: Weapon; boots?: Boot; build?: BuildOrder; donate?: Donation; buyVehicle?: VehicleKind; contract?: ContractOrder; takeContract?: number } = {};
   /**
    * Placing a shack: which one, how far it is turned from facing you, and whether it can stand there
-   * (kept up to date by the game loop). F or a click builds it; the wheel and Z turn it.
+   * (kept up to date by the game loop). F or a click builds it; the wheel and Z turn it. After a waypoint you go on
+   * with the next one.
    */
-  placing: { kind: ShackKind; turn: number; problem: string | null } | null = null;
+  placing: { kind: ShackKind; turn: number; problem: string | null; /** For a waypoint: where its roads go, and for a teleporter the one it is linked to. */ links?: number[]; gate?: number; monument?: MonumentDesign } | null = null;
+  /** The building being placed was just ordered. */
+  onBuilt: () => void = () => {};
   /** C toggles sneaking; sprinting ends it. */
   sneaking = false;
 
@@ -105,9 +109,9 @@ export class HumanInput {
     this.shopAction.boots = id;
   }
 
-  /** Buy a bike at a cobbler. */
-  buyBike() {
-    this.shopAction.buyBike = true;
+  /** Buy a bike or a zeppelin at a vehicle shop. */
+  buyVehicle(kind: VehicleKind) {
+    this.shopAction.buyVehicle = kind;
   }
 
   /** Make a contract for other players. */
@@ -120,9 +124,14 @@ export class HumanInput {
     this.shopAction.takeContract = id;
   }
 
-  /** Start placing a shack, its front toward you. */
-  place(kind: ShackKind) {
-    this.placing = { kind, turn: 0, problem: null };
+  /** Put coins in a monument's donation box. */
+  donate(d: Donation) {
+    this.shopAction.donate = d;
+  }
+
+  /** Start placing a shack (or the monument of this design), its front toward you. */
+  place(kind: ShackKind, monument?: MonumentDesign) {
+    this.placing = { kind, turn: 0, problem: null, ...(monument ? { monument } : {}) };
   }
 
   turnShack(dir = 1) {
@@ -183,8 +192,11 @@ export class HumanInput {
     const placing = this.placing;
     if (placing) {
       if (use && !placing.problem) {
-        this.shopAction.build = { kind: placing.kind, turn: this.placingTurn() };
+        const waypoint = placing.kind === 'waypoint';
+        this.shopAction.build = { kind: placing.kind, turn: this.placingTurn(), links: placing.links, gate: placing.gate, ...(placing.monument ? { monument: placing.monument } : {}) };
         this.placing = null;
+        if (waypoint) this.place('waypoint');
+        this.onBuilt();
       }
       use = false;
     }

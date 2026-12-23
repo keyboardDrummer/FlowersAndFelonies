@@ -1,5 +1,5 @@
 /**
- * Bikes, sold at the cobblers. A bike is a thing in the world, not something you
+ * Bikes, sold at the vehicle shop. A bike is a thing in the world, not something you
  * carry: whoever gets on it rides it, whoever bought it. It has room for a driver, who
  * cannot attack, and one passenger on the back, who can. Getting on and off takes a
  * moment, and a while after it was bought the bike falls apart, ridden or not.
@@ -41,10 +41,15 @@ export interface Bike {
   until: number;
 }
 
-/** A player on a bike, or getting on or off one. The seat is taken from the moment they start getting on. */
+/**
+ * A player on a bike or a zeppelin (see zeppelin.ts), or getting on or off one. The seat is taken from the moment they start getting on.
+ */
 export interface Ride {
-  bike: number;
+  /** The id of the bike or zeppelin: they are numbered together. */
+  vehicle: number;
   seat: Seat;
+  /** Aboard a zeppelin: which place on its deck (see PLACES). */
+  place?: number;
   phase: 'on' | 'riding' | 'off';
   /** When getting on or off started, and when it is done. */
   start: number;

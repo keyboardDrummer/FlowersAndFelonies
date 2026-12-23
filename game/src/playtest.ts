@@ -5,8 +5,10 @@
 import { Rng, Vec2, add, dist, fromHeading, len, heading, norm, scale, sub } from './sim/math';
 import { BLOOM_RADIUS, Player, Sim, bloomPos, emptyInput } from './sim/sim';
 import { botProfiles } from './sim/roster';
-import { ROD_COST, SHACKS, SHACK_COST, isShop } from './sim/shacks';
+import { ROD_COST, SHACKS, SHACK_COST, TELEPORTER_COST, isShop } from './sim/shacks';
+import { MONUMENT_MAX, monumentCost } from './sim/monuments';
 import { Skills } from './sim/skills';
+import { HULL_UP, ZEPPELIN_PRICE } from './sim/zeppelin';
 import { AIDirector, BOT_TYPES } from './sim/ai';
 import { Weapon } from './sim/weapons';
 
@@ -43,9 +45,24 @@ export const PLAYTESTS: Playtest[] = [
     help: 'A bike next to you (X gets on and off), and an archer who hops on the back when you stop near them and shoots at the others. A new bike comes when the old one falls apart.',
   },
   {
+    id: 'monument',
+    label: 'Monuments',
+    help: 'Coins enough for the biggest monument (Z, then 9), and one of each material built by others, to read, donate to (E) or hack at with your axe.',
+  },
+  {
+    id: 'zeppelin',
+    label: 'Zeppelin',
+    help: 'Your own zeppelin overhead (X climbs the ladder), and a vehicle shop with the coins for another. Three friends with bows climb aboard after you and shoot at the crowd below, where two archers shoot back at the zeppelin.',
+  },
+  {
     id: 'shacks',
     label: 'Building and wrecking shacks',
     help: 'Plenty of coins to build shacks with (Z), one of each kind built by someone else to shop at or wreck, and a devil totem close by.',
+  },
+  {
+    id: 'roads',
+    label: 'Roads and teleporters',
+    help: 'A bridge over the river, a road that starts near it, two linked teleporters, and plenty of coins. Build waypoints (Z, 7): the digits turn the road to each waypoint around on and off, turning one shapes the curve. Try to get a road over the bridge. Hold E on a teleporter to go to the other one, or build two of your own (Z, 8).',
   },
   {
     id: 'contracts',
@@ -86,10 +103,16 @@ export function startPlaytest(id: string, sim: Sim, opts: PlaytestOptions): Play
       return herdingTest(sim, opts);
     case 'crowded':
       return crowdedTest(sim, opts);
+    case 'zeppelin':
+      return zeppelinTest(sim, opts);
     case 'bike':
       return bikeTest(sim, opts);
+    case 'monument':
+      return monumentTest(sim, opts);
     case 'shacks':
       return shackTest(sim, opts);
+    case 'roads':
+      return roadTest(sim, opts);
     case 'contracts':
       return offersTest(sim, opts);
     case 'pickpocket':
@@ -221,6 +244,68 @@ function shackTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
       }
     },
   };
+}
+
+// ---- monuments --------------------------------------------------------------------
+
+/** Four monuments of others in front of you, in every material and several sizes, and the coins for the biggest of your own. */
+function monumentTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
+  const w = sim.world;
+  const rng = new Rng((Math.random() * 1e9) | 0);
+  const at = sim.findTotemSpot();
+  const me = sim.addPlayer({ name: opts.humanName, color: 0xffc83d, skills: opts.humanSkills, isHuman: true, pos: at, tag: opts.humanTag ?? undefined });
+  me.coins = monumentCost(MONUMENT_MAX) * 2;
+  me.carried = me.item = 'axe';
+  const designs = [
+    { size: 3, pose: 'thinker', finish: 'stone', text: 'I think, therefore I am rich.' },
+    { size: 4, pose: 'headspin', finish: 'bronze', text: 'Slayer of 3 devils' },
+    { size: 5, pose: 'superfly', finish: 'silver', text: '' },
+    { size: 7, pose: 'rider', finish: 'gold', text: 'Richest player of the start zone. Please help me stay that way: the box is on your right!' },
+  ] as const;
+  botProfiles(designs.length).forEach((b, i) => {
+    const owner = sim.addPlayer({ name: b.name, color: b.color, skills: b.skills, pos: w.findLand(rng, at, 25, 35) });
+    owner.outfit = [{}, { back: 'red-cape' }, { hat: 'top-hat', face: 'mustache' }, { hat: 'crown', back: 'royal-cape' }][i];
+    let spot = add(at, scale(fromHeading(-0.75 + i * 0.5), 13));
+    for (let k = 0; k < 60 && (w.blocked(spot) || w.obstaclesNear(spot, 2.5).length || sim.shackNear(spot, 7)); k++) spot = w.findLand(rng, at, 9, 20);
+    sim.placeShack('monument', spot, heading(sub(at, spot)), owner, [], { ...designs[i] });
+  });
+  return { me, look: 0, step() {} };
+}
+
+// ---- roads ------------------------------------------------------------------------
+
+/** You at a bridge, a road someone built near it, and two linked teleporters: one close by, one far away. */
+function roadTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
+  const w = sim.world;
+  const rng = new Rng((Math.random() * 1e9) | 0);
+  const bridge = rng.pick(w.bridges);
+  const at = add(bridge.center, scale(bridge.dir, -bridge.length / 2 - 6));
+  const start = w.blocked(at) ? w.findLand(rng, at, 0, 6) : at;
+  const me = sim.addPlayer({ name: opts.humanName, color: 0xffc83d, skills: opts.humanSkills, isHuman: true, pos: start, tag: opts.humanTag ?? undefined });
+  me.coins = TELEPORTER_COST * 4;
+  me.carried = me.item = 'axe';
+  const b = botProfiles(1)[0];
+  const other = sim.addPlayer({ name: b.name, color: b.color, skills: b.skills, pos: w.findLand(rng, start, 20, 30) });
+  const spot = (near: Vec2, min: number, max: number) => {
+    let c = w.findLand(rng, near, min, max);
+    for (let k = 0; k < 200 && (w.streamDistAt(c) < 6 || w.obstaclesNear(c, 2.5).length || sim.shackNear(c, 6)); k++) c = w.findLand(rng, near, min, max);
+    return c;
+  };
+  // A road of three pieces, each to a spot a road can reach.
+  let last = sim.placeShack('waypoint', spot(start, 8, 16), rng.range(0, 6), other);
+  for (let i = 0; i < 3; i++) {
+    for (let k = 0; k < 60; k++) {
+      const c = spot(last.pos, 18, 32);
+      const turn = heading(sub(c, last.pos)) + rng.range(-0.6, 0.6);
+      if (sim.roadOptions(c, turn).some((r) => r.to.id === last.id && !r.problem)) {
+        last = sim.placeShack('waypoint', c, turn, other, [last.id]);
+        break;
+      }
+    }
+  }
+  const gate = sim.placeShack('teleporter', spot(start, 6, 14), 0, other);
+  sim.placeShack('teleporter', spot(start, 90, 140), 0, other).gate = gate.id;
+  return { me, look: heading(bridge.dir), step() {} };
 }
 
 // ---- contracts of players ---------------------------------------------------------------
@@ -437,7 +522,7 @@ function bikeTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
       if (!sim.bikes.length) newBike();
       const input = (friend.input = emptyInput());
       if (friend.ghost) return;
-      const mine = me.ride?.seat === 'driver' ? sim.bike(me.ride.bike) : undefined;
+      const mine = me.ride?.seat === 'driver' ? sim.bike(me.ride.vehicle) : undefined;
       if (friend.ride) {
         // Off again when you get off; otherwise it shoots at whoever is nearest.
         if (!mine && friend.ride.phase === 'riding') input.mount = true;
@@ -458,6 +543,66 @@ function bikeTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
         const at = targets.get(q.id);
         if (!at || dist(q.pos, at) < 1 || rng.next() < 0.002) targets.set(q.id, w.findLand(rng, center, 4, BIKE_RADIUS));
         else q.input.move = scale(norm(sub(at, q.pos)), 0.6);
+      }
+    },
+  };
+}
+
+// ---- the zeppelin ----------------------------------------------------------------
+
+const ZEPPELIN_CROWD = 10;
+/** The archers in the crowd shoot at the zeppelin this often (seconds). */
+const FLAK_EVERY = 5;
+
+function zeppelinTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
+  const w = sim.world;
+  const rng = new Rng((Math.random() * 1e9) | 0);
+  const center = w.spawnPoint;
+  const me = sim.addPlayer({ name: opts.humanName, color: 0xffc83d, skills: opts.humanSkills, isHuman: true, pos: { ...center }, tag: opts.humanTag ?? undefined });
+  me.item = me.carried = 'bow';
+  me.coins = ZEPPELIN_PRICE + 1000;
+  const bots = botProfiles(3 + ZEPPELIN_CROWD).map((b, i) =>
+    sim.addPlayer({ name: b.name, color: b.color, skills: b.skills, pos: w.findLand(rng, center, i < 3 ? 3 : 15, i < 3 ? 6 : BIKE_RADIUS) }),
+  );
+  const friends = bots.slice(0, 3);
+  const crowd = bots.slice(3);
+  for (const q of [...friends, ...crowd.slice(0, 2)]) q.item = q.carried = 'bow';
+  let shopAt = w.findLand(rng, center, 5, 9);
+  for (let i = 0; i < 60 && w.obstaclesNear(shopAt, 2).length; i++) shopAt = w.findLand(rng, center, 5, 9);
+  sim.placeShack('vehicles', shopAt, heading(sub(center, shopAt)), friends[0]);
+  sim.addZeppelin(center, 0, me);
+  const targets = new Map<number, Vec2>();
+  const shoot = (p: Player, at: Vec2, y?: number) => {
+    p.input.aim = p.input.face = heading(sub(at, p.pos));
+    p.input.aimDist = dist(at, p.pos);
+    p.input.aimY = y;
+    p.input.use = true;
+  };
+  return {
+    me,
+    look: heading(sub(shopAt, center)),
+    step() {
+      const mine = sim.aloft(me);
+      for (const p of friends) {
+        p.input = emptyInput();
+        if (p.ghost) continue;
+        if (p.ride) {
+          // Down again when you go down; one who got the wheel waits for you below.
+          if (p.ride.phase === 'riding' && (sim.aloft(p) !== mine || p.ride.seat === 'driver')) p.input.mount = true;
+          const near = crowd.filter((q) => !q.ghost && dist(q.pos, p.pos) < 35).sort((a, b) => dist(a.pos, p.pos) - dist(b.pos, p.pos))[0];
+          if (near) shoot(p, near.pos);
+          continue;
+        }
+        if (mine && sim.boardableZeppelin(p)?.zeppelin === mine) p.input.mount = true;
+        else if (dist(me.pos, p.pos) > 1.8) p.input.move = norm(sub(me.pos, p.pos));
+      }
+      for (const [i, q] of crowd.entries()) {
+        q.input = emptyInput();
+        const at = targets.get(q.id);
+        if (!at || dist(q.pos, at) < 1 || rng.next() < 0.002) targets.set(q.id, w.findLand(rng, center, 4, BIKE_RADIUS));
+        else q.input.move = scale(norm(sub(at, q.pos)), 0.6);
+        // (They keep aiming until the arrow is off.)
+        if (i < 2 && mine && (q.action || (dist(mine.pos, q.pos) < 35 && (sim.time + i * 2) % FLAK_EVERY < 0.1))) shoot(q, mine.pos, mine.y + HULL_UP);
       }
     },
   };
