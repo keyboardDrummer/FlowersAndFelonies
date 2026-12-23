@@ -3,6 +3,7 @@
  * straight from the rules, so the manual stays right when they are tuned.
  */
 import { REBUILD_WAIT } from './sim/ai';
+import { ZEPPELIN_HP, ZEPPELIN_LADDER_SECONDS, ZEPPELIN_LIGHTNING, ZEPPELIN_PRICE, ZEPPELIN_SEATS, ZEPPELIN_SECONDS, ZEPPELIN_TOP } from './sim/zeppelin';
 import { BIKE_OFF_SECONDS, BIKE_ON_SECONDS, BIKE_PRICE, BIKE_SECONDS, BIKE_TOP } from './sim/bike';
 import { BOOT_LIFE, BOOT_WORN_SECONDS, PLAIN_REGEN, PLAIN_STAMINA, QUIET_COST, QUIET_REGEN, RUNNER_REGEN, SKATE_RAMP, SKATE_START, SKATE_TOP, WINDED_SPEED, bootSpec } from './sim/boots';
 import { PRICE_BASE, PRICE_OWNED_GROWTH, PRICE_TIER_GROWTH } from './sim/cosmetics';
@@ -243,7 +244,8 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>${dot('shooting')}Pigeon shoot: where a flock of pigeons is now</li>
         <li>${dot('keepup')}Keep-up field: violet post with a ball on top</li>
         <li>${dot('devil')}Devil totem ${dot('angel')}Angel totem ${dot('survival')}Survival totem ${dot('revive')}Revival totem (ghosts only) ${dot('judge')}Judge totem (ghosts only)</li>
-        <li>Shacks, as little houses: ${dot('smithy')}smithy ${dot('bowyer')}bowyer ${dot('cobbler')}cobbler (the living only) ${dot('shop')}market (with a gold coin; ghosts see it too); a white rim means you built it</li>
+        <li>Shacks, as little houses: ${dot('smithy')}smithy ${dot('bowyer')}bowyer ${dot('cobbler')}cobbler ${dot('vehicles')}vehicle shop (the living only) ${dot('shop')}market (with a gold coin; ghosts see it too); a white rim means you built it</li>
+        <li>Zeppelins, as little airships in their owner's colour, wherever they are; a white rim means it is yours</li>
         <li>${dot('monument')}Monuments, as little statues in the colour of what they are made of (the living only)</li>
         <li>An orange ring: a survivor (your own group always, others while they light up)</li>
       </ul>`,
@@ -292,7 +294,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <tr><td><kbd>Space</kbd></td><td>Jump, about ${r1(JUMP_HEIGHT)} m high. Costs a little stamina. The only way to touch a keep-up ball.</td></tr>
         <tr><td><kbd>E</kbd> (hold)</td><td>Interact: start a game at its totem or post, pick a flower, get a keep-up ball, pick a pocket while sneaking,
         take a totem's quest, come back to life at a revival totem (or for revenge at a judge totem), open a shack (a market also as a ghost), or read a monument and donate.</td></tr>
-        <tr><td><kbd>X</kbd></td><td>Get on the bike next to you (or on its back, if someone drives it), or off the one you are on.</td></tr>
+        <tr><td><kbd>X</kbd></td><td>Get on the bike next to you (or on its back, if someone drives it), or up the ladder of a zeppelin; or off the one you are on.</td></tr>
         <tr><td><kbd>F</kbd> or left click</td><td>Use what you hold, toward where you look: swing a blade, shoot a bow, raise the shield (hold to keep it up), or sling a stone.
         A click only does this while the mouse is locked.</td></tr>
         <tr><td><kbd>Q</kbd></td><td>Sixth sense: on a revenge, where your killer is; on a player's kill contract, where the target is; as a ghost, the way to a revival totem. (To find a flower, use the flower finding ritual: <kbd>B</kbd>.)</td></tr>
@@ -300,7 +302,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <tr><td><kbd>G</kbd> (or <kbd>T</kbd>, then <kbd>4</kbd>)</td><td>Sense your friends: are they in this game, and which way.</td></tr>
         <tr><td><kbd>B</kbd>, then a number</td><td>Rituals: call for a duel with anyone or with a friend, stop looking for one,
         during a duel sense where your opponent is, or find the nearest devil or the way to a flower. Keep still while it lasts.</td></tr>
-        <tr><td><kbd>Z</kbd>, then <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>4</kbd></td><td>Build a shack: a market, a smithy, a bowyer or a cobbler. (<kbd>5</kbd>: a lightning rod, <kbd>6</kbd>: a monument of yourself.) Then <kbd>F</kbd> or click places it,
+        <tr><td><kbd>Z</kbd>, then <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>4</kbd> <kbd>5</kbd> <kbd>6</kbd></td><td>Build a shack: a market, a smithy, a bowyer, a cobbler, a lightning rod or a vehicle shop. (<kbd>7</kbd>: a monument of yourself.) Then <kbd>F</kbd> or click places it,
         the mouse wheel or <kbd>Z</kbd> turns it (<kbd>Shift</kbd>+<kbd>Z</kbd>: the other way), and <kbd>X</kbd> cancels.</td></tr>
         <tr><td><kbd>J</kbd></td><td>Contracts: take one that hangs here, make one, or see how yours are going (see <i>Contracts</i>). Everything in it has a number key.</td></tr>
         <tr><td><kbd>Tab</kbd> (hold)</td><td>The whole map.</td></tr>
@@ -628,13 +630,14 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
     id: 'shacks',
     title: 'Shacks',
     html: () => `
-      <p>Shacks sell weapons, boots, clothes and songs for coins. <b>Players build them</b>. As long as no player has built one of some kind, a neutral one stands somewhere (see <i>Zones</i>).
+      <p>Shacks sell weapons, boots, vehicles, clothes and songs for coins. <b>Players build them</b>. As long as no player has built one of some kind, a neutral one stands somewhere (see <i>Zones</i>).
       Only the living can see them, on the map too, except the market, which ghosts see and use as well. Walk up to one and press <kbd>E</kbd> to see what it sells; <kbd>E</kbd> or <kbd>Esc</kbd> closes it.</p>
       <ul>
         <li>${dot('shop')}<b>Market</b> (a stall under a violet striped awning, with a gold coin): clothes and songs, for the living and for ghosts (see <i>Market</i>).</li>
         <li>${dot('smithy')}<b>Smithy</b> (an orange gable roof and a chimney): melee weapons and the shield.</li>
         <li>${dot('bowyer')}<b>Bowyer</b> (an open stand with a pointed green roof and a target): bows and the crossbow.</li>
         <li>${dot('cobbler')}<b>Cobbler</b> (a round hut with a teal roof and a big boot): boots.</li>
+        <li>${dot('vehicles')}<b>Vehicle shop</b> (a hangar with a round blue roof and a little zeppelin on top): the bike and the zeppelin.</li>
         <li>${dot('rod')}<b>Lightning rod</b> (a tall iron pole with a brass point and a yellow bolt): sells nothing, but guards the buildings around it from the storm.</li>
       </ul>
       <h4>Building one</h4>
@@ -643,7 +646,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>Shacks keep ${SHACK_GAP} m apart. A lightning rod needs only ${r1(ROD_GAP)} m from any building, so it fits between the shacks it guards.</li>
         <li>A see-through shack shows where it will stand: green when it can, red when it cannot. Turn it with the mouse wheel or
         <kbd>Z</kbd>, then place it with <kbd>F</kbd> or a click. The arrow points out of its front.</li>
-        <li>AI players build too, until there are enough for the crowd. When one is lost, they leave its place open for ${REBUILD_WAIT / 60} minutes: your chance to build there first.</li>
+        <li>AI players build too (but no vehicle shops), until there are enough for the crowd. When one is lost, they leave its place open for ${REBUILD_WAIT / 60} minutes: your chance to build there first.</li>
         <li>You get <b>${pct(SHACK_SHARE)}</b> of every sale to someone else (<b>${pct(WEAPON_SHARE)}</b> at a smithy or bowyer), wherever you are, also as a ghost. Small sales add up until they pay a whole coin.</li>
       </ul>
       <h4>Bringing one down</h4>
@@ -685,7 +688,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
       </ul>
       <h4>The bike</h4>
       <ul>
-        <li>Cobblers sell a <b>bike</b> for ◉ ${BIKE_PRICE}. It stands next to you, and <kbd>X</kbd> gets on (${r1(BIKE_ON_SECONDS)} s) and off (${r1(BIKE_OFF_SECONDS)} s).</li>
+        <li>Vehicle shops sell a <b>bike</b> for ◉ ${BIKE_PRICE}. It stands next to you, and <kbd>X</kbd> gets on (${r1(BIKE_ON_SECONDS)} s) and off (${r1(BIKE_OFF_SECONDS)} s).</li>
         <li>Steer with the keys and the camera; <kbd>S</kbd> brakes. It goes up to ${r1(BIKE_TOP)} m/s, faster than any sprint, and costs no stamina,
         but it turns in a curve, tramples flowers and scares pigeons.</li>
         <li><b>You cannot attack</b> or raise a shield while you drive, nor while getting on or off.</li>
@@ -694,6 +697,19 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>Get off and the bike stays where it is: <b>anyone can take it</b>.</li>
         <li>To use a totem, a shack or a post, or to pick a flower, get off first.</li>
         <li>It falls apart ${BIKE_SECONDS / 60} minutes after it was bought, ridden or not. It rattles for the last ten seconds.</li>
+      </ul>
+      <h4>The zeppelin</h4>
+      <ul>
+        <li>For ◉ ${ZEPPELIN_PRICE} the vehicle shop sells a <b>zeppelin</b> with your name on it. It will never earn that back: it is for showing that you can.</li>
+        <li>It floats above the treetops, over hills and water, with a rope ladder down to the ground. <kbd>X</kbd> by the ladder climbs up, and <kbd>X</kbd> climbs down again
+        where there is no water below. Both take ${ZEPPELIN_LADDER_SECONDS} s. It has to (nearly) hang still to climb up.</li>
+        <li>There is room for <b>${ZEPPELIN_SEATS}</b>. The <b>first aboard steers</b>, with the keys and the camera, at up to ${r1(ZEPPELIN_TOP)} m/s; let go of the keys and it comes to a halt.
+        When the pilot leaves, whoever has been aboard longest takes the wheel. That goes for anyone: a zeppelin left alone can be stolen.</li>
+        <li><b>The others can shoot</b> from it, with a bow or a slingshot. Blades reach nobody from up there. The pilot cannot attack.</li>
+        <li>It takes <b>${ZEPPELIN_HP} arrows</b>, from anyone not aboard; a bolt of lightning counts for ${ZEPPELIN_LIGHTNING}. Stones do it no harm. Tears show, and later smoke. It does not mend.</li>
+        <li>An arrow over the rail hits whoever stands there. When the zeppelin comes down, everyone aboard drops to the ground unharmed.</li>
+        <li>You cannot board during a survival.</li>
+        <li>It comes down ${ZEPPELIN_SECONDS / 60} minutes after it was bought, however whole it is.</li>
       </ul>
       <h4>The shield</h4>
       <ul>
@@ -713,7 +729,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
       <p>A <b>monument</b> is a statue of yourself, with your name on it. It sells nothing: it shows everyone how rich you were. Only the living see it.</p>
       <h4>Building one</h4>
       <ul>
-        <li>Press <kbd>Z</kbd>, then <kbd>6</kbd>. Choose the size, a pose (${POSES.map((p) => p.name.toLowerCase()).join(', ')}), what it is made of (${FINISHES.map((f) => f.name.toLowerCase()).join(', ')}; all but stone gleam)
+        <li>Press <kbd>Z</kbd>, then <kbd>7</kbd>. Choose the size, a pose (${POSES.map((p) => p.name.toLowerCase()).join(', ')}), what it is made of (${FINISHES.map((f) => f.name.toLowerCase()).join(', ')}; all but stone gleam)
         and a text of at most ${MONUMENT_TEXT_MAX} characters. Then place it like a shack. It needs more room the bigger it is.</li>
         <li><b>The size sets the price</b>, and twice as high costs four times as much:</li>
       </ul>

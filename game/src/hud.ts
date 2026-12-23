@@ -39,6 +39,7 @@ import { SENSE_COST, SeekKind, seekCost, senseMax, staminaMax } from './sim/skil
 import { WorldView, escapeHtml } from './render/view';
 import { WEAPON_WORN_SECONDS, Weapon, killsDeer, weaponClass, weaponSpec, weaponWithArticle } from './sim/weapons';
 import { MONUMENT_MIN, MonumentDesign, finishSpec } from './sim/monuments';
+import { ZEPPELIN_HP } from './sim/zeppelin';
 import { COINS_PER_SHACK, ROD_REACH, SHACKS, SHACK_COST, SHACK_HP, SHACK_SHARE, Shack, ShackKind, WEAPON_SHARE, seenByGhosts, shackCost, shackSpec } from './sim/shacks';
 import { Friend, friendsByTag } from './friends';
 import { contractLeft, contractTerms, contractTitle } from './contractMenu';
@@ -700,8 +701,9 @@ export class Hud {
       const o = sim.contractsNear(me).find((x) => x.target !== me.id || x.kind === 'protect');
       if (o) prompt = `${prompt ? `${prompt} · ` : ''}<kbd>J</kbd>: ${escapeHtml(o.byName)}'s contract: ${contractTitle(o, me)}, ${contractTerms(o)}`;
     }
-    // A bike: what X does, next to what E does here.
-    const riding = me.ride ? sim.bike(me.ride.bike) : undefined;
+    // A bike or a zeppelin: what X does, next to what E does here.
+    const riding = me.ride ? sim.bike(me.ride.vehicle) : undefined;
+    const ship = me.ride ? sim.zeppelin(me.ride.vehicle) : undefined;
     if (me.ride && riding) {
       const left = riding.until - sim.time;
       const lasts = `the bike lasts ${left < 10 ? `<span class="warn">${fmt(left)}</span>` : fmt(left)}`;
@@ -709,8 +711,22 @@ export class Hud {
         me.ride.phase === 'on' ? 'Getting on…'
         : me.ride.phase === 'off' ? 'Getting off…'
         : `<kbd>X</kbd> gets off · ${me.ride.seat === 'driver' ? 'you cannot attack while riding' : 'on the back you can attack'} · ${lasts}`;
+    } else if (me.ride && ship) {
+      const left = ship.until - sim.time;
+      prompt =
+        me.ride.phase === 'on' ? 'Climbing up…'
+        : me.ride.phase === 'off' ? 'Climbing down…'
+        : `${sim.canLeave(ship) ? '<kbd>X</kbd> climbs down' : '<span class="warn">water below: you cannot climb down</span>'} · ` +
+          `${me.ride.seat === 'driver' ? 'you steer, so you cannot shoot' : 'you can shoot from here'} · ` +
+          `the zeppelin lasts ${left < 60 ? `<span class="warn">${fmt(left)}</span>` : fmt(left)}, or ${ship.hp <= ZEPPELIN_HP / 3 ? `<span class="warn">${ship.hp}</span>` : ship.hp} more hit${ship.hp === 1 ? '' : 's'}`;
     } else if (!me.ritual && !this.placing && !this.shopOpen()) {
       const at = sim.boardable(me);
+      const up = at ? undefined : sim.boardableZeppelin(me);
+      if (up) {
+        const whose = up.zeppelin.owner === me.id ? 'your zeppelin' : `${escapeHtml(up.zeppelin.ownerName)}'s zeppelin`;
+        const what = up.seat === 'driver' ? `<kbd>X</kbd> climbs up to steer ${whose}` : `<kbd>X</kbd> climbs aboard ${whose}`;
+        prompt = prompt ? `${prompt} · ${what}` : what;
+      }
       if (at) {
         const owner = at.bike.owner !== me.id ? sim.player(at.bike.owner) : undefined;
         const whose = owner ? `${escapeHtml(owner.name)}'s bike` : 'the bike';
@@ -1188,6 +1204,28 @@ export class Hud {
       ctx.stroke();
     }
 
+    // Zeppelins: everyone sees them, wherever they are. Yours has a white rim.
+    for (const z of sim.zeppelins) {
+      ctx.save();
+      ctx.translate(tx(z.pos.x), tz(z.pos.z));
+      ctx.rotate(Math.atan2(Math.cos(z.heading), Math.sin(z.heading)));
+      ctx.fillStyle = hex(z.color);
+      ctx.strokeStyle = z.owner === me.id ? '#fff' : '#000';
+      ctx.lineWidth = (z.owner === me.id ? 2 : 1) * k;
+      ctx.beginPath();
+      ctx.moveTo(-6 * k, 0);
+      ctx.lineTo(-11 * k, -4 * k);
+      ctx.lineTo(-11 * k, 4 * k);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 9 * k, 4 * k, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
     for (const m of sim.mushrooms) {
       if (!(this.view.debug ? m.state === 'growing' : sim.canSeeMushroom(me, m))) continue;
       ctx.fillStyle = '#e8262c';
@@ -1297,8 +1335,9 @@ export class Hud {
 
 /** What F does with what you hold. */
 function attackHint(sim: Sim, me: Player): string {
-  if (!sim.handsFree(me)) return '<span class="warn">you cannot attack while riding: get off with <kbd>X</kbd></span>';
+  if (!sim.handsFree(me)) return `<span class="warn">you cannot attack while ${sim.zeppelin(me.ride!.vehicle) ? 'steering or on the ladder' : 'riding: get off with <kbd>X</kbd>'}</span>`;
   const cls = weaponClass(me.item);
+  if (sim.aloft(me) && cls !== 'bow') return '<span class="warn">nobody is in reach from up here: bring a bow, or the slingshot</span>';
   if (!cls) return '';
   if (me.item === 'slingshot') return '<kbd>F</kbd>/click: sling a stone (it stuns, but kills nobody: buy a weapon at a shack)';
   if (cls === 'shield') return '<kbd>F</kbd>/click: raise the shield (hold to keep it up; push it into someone to take their weapon)';

@@ -1,5 +1,5 @@
 import { v } from './sim/math';
-import { PlayerInput } from './sim/sim';
+import { PlayerInput, VehicleKind } from './sim/sim';
 import { SeekKind } from './sim/skills';
 import { WorldView } from './render/view';
 import { Weapon } from './sim/weapons';
@@ -23,7 +23,7 @@ export class HumanInput {
   private ritual: { kind: NonNullable<PlayerInput['ritual']>; friends?: string[] } | undefined;
   enabled = false;
   /** A shop click waiting to be sent with the next input: buy an item, or put one on or off. */
-  private shopAction: { buy?: string; wear?: string; arm?: Weapon; boots?: Boot; build?: BuildOrder; donate?: Donation; buyBike?: boolean; contract?: ContractOrder; takeContract?: number } = {};
+  private shopAction: { buy?: string; wear?: string; arm?: Weapon; boots?: Boot; build?: BuildOrder; donate?: Donation; buyVehicle?: VehicleKind; contract?: ContractOrder; takeContract?: number } = {};
   /**
    * Placing a shack: which one, how far it is turned from facing you, and whether it can stand there
    * (kept up to date by the game loop). F or a click builds it; the wheel and Z turn it.
@@ -104,9 +104,9 @@ export class HumanInput {
     this.shopAction.boots = id;
   }
 
-  /** Buy a bike at a cobbler. */
-  buyBike() {
-    this.shopAction.buyBike = true;
+  /** Buy a bike or a zeppelin at a vehicle shop. */
+  buyVehicle(kind: VehicleKind) {
+    this.shopAction.buyVehicle = kind;
   }
 
   /** Make a contract for other players. */

@@ -54,6 +54,7 @@ import { GRAB_RANGE, WEAPONS, Weapon, killsDeer, shotStats, weaponClass, weaponS
 import { bootSpec } from './boots';
 import { BUILD_CLEAR, ROD_REACH, SHACK_COST, SHACK_GAP, SHACK_RANGE, Shack, ShackKind, isShop, shackFor, shackRadius } from './shacks';
 import type { RitualKind } from './sim';
+import { GONDOLA_RAIL } from './zeppelin';
 import type { Mushroom } from './mushrooms';
 import { DEER_AWARE, DEER_SIGHT, Deer, alive, herdMiddle, widestGap } from './herding';
 import { CONTRACT_RANGE, Contract, ContractOrder, contractCost } from './contracts';
@@ -271,7 +272,7 @@ const ROD_REST = 60;
  * One shack of a kind for this many players is enough: three cobblers, two smithies and two bowyers for a game of 40, as many as pay
  * their builders back (see balanceGuide.md). Bots build no lightning rods.
  */
-const PLAYERS_PER_SHACK: Record<ShackKind, number> = { melee: 20, ranged: 20, boots: 13, fun: 40, rod: Infinity, monument: Infinity };
+const PLAYERS_PER_SHACK: Record<ShackKind, number> = { melee: 20, ranged: 20, boots: 13, fun: 40, vehicles: Infinity, rod: Infinity, monument: Infinity };
 /** How many shacks of a kind, built by players, are enough for a game this big. */
 export const enoughShacks = (kind: ShackKind, players: number) => Math.max(1, Math.round(players / PLAYERS_PER_SHACK[kind]));
 /**
@@ -851,6 +852,11 @@ export class BotBrain {
   attack(h: Player) {
     this.show('angry', h);
     this.rage = { id: h.id, until: this.sim.time + RAGE_SECONDS };
+  }
+
+  /** Up in a zeppelin, where only a shot gets to them. */
+  private outOfReach(q: Player): boolean {
+    return !!this.sim.aloft(q) && weaponClass(this.player.item) !== 'bow';
   }
 
   /** Whoever it is out to kill in anger now, if it still can. */
@@ -2210,7 +2216,7 @@ export class BotBrain {
     let best: { q: Player; seen: boolean } | undefined;
     let bestScore = Infinity;
     for (const q of sim.players) {
-      if (q === p || q.ghost || guarded?.target === q.id) continue;
+      if (q === p || q.ghost || guarded?.target === q.id || this.outOfReach(q)) continue;
       const seen = sim.canSeePlayer(p, q);
       const s = seen ? undefined : this.sightings.get(q.id);
       if (!seen && !s) continue;
@@ -2564,6 +2570,10 @@ export class BotBrain {
    * to gain by a kill, it backs off, unless they angered it.
    */
   private engage(input: PlayerInput, q: Player) {
+    if (this.outOfReach(q)) {
+      this.gather(input);
+      return;
+    }
     const sim = this.sim;
     const p = this.player;
     const d = dist(p.pos, q.pos);
@@ -2630,6 +2640,8 @@ export class BotBrain {
     input.face = aim;
     // The arrow arcs: aim it to come down where the target will be.
     input.aimDist = dist(p.pos, lead);
+    // Up in a zeppelin: aim over the rail. (What falls short hits the zeppelin.)
+    if (sim.aloft(q)) input.aimY = sim.footing(q) + GONDOLA_RAIL + 0.7;
     const mateInTheWay = this.mateInTheWay(q);
     if (mateInTheWay) {
       // A friend in the line of fire: step aside for a clear shot, and turn a drawn bow away from them.
@@ -2750,7 +2762,7 @@ export class BotBrain {
     let bestD = 90;
     let bestSeen = false;
     for (const q of sim.players) {
-      if (q === p || q.ghost || q.quest?.kind !== 'devil') continue;
+      if (q === p || q.ghost || q.quest?.kind !== 'devil' || this.outOfReach(q)) continue;
       const seen = sim.canSeePlayer(p, q);
       const s = this.sightings.get(q.id);
       if (!seen && (!s || sim.time - s.t > 10)) continue;

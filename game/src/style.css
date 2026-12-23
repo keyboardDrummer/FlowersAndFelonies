@@ -175,6 +175,7 @@ small, .small { color: #56644d; font-size: 12px; }
 .bigmap-legend .smithy::before { background: #e0662a; transform: none; }
 .bigmap-legend .bowyer::before { background: #1f8a4c; transform: none; }
 .bigmap-legend .cobbler::before { background: #12a5a8; transform: none; }
+.bigmap-legend .vehicles::before { background: #2f62d9; transform: none; }
 
 /* Coins, and the ghost market: a shop's inventory, open while a ghost stands at a shop stall. */
 #coins .coin, #shop .coins, #shack .coins { color: #b47d00; }
@@ -260,6 +261,7 @@ small, .small { color: #56644d; font-size: 12px; }
 .mc.smithy { background: #e0662a; }
 .mc.bowyer { background: #1f8a4c; }
 .mc.cobbler { background: #12a5a8; }
+.mc.vehicles { background: #2f62d9; }
 .mc.rod { background: #e8c23a; }
 .mc.monument { background: #e9b42c; border-radius: 0; }
 @media (max-width: 520px) {

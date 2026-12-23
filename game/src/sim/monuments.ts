@@ -5,14 +5,21 @@
  */
 import type { Outfit } from './cosmetics';
 
-export type MonumentPose = 'proud' | 'hero' | 'victory' | 'wave' | 'thinker' | 'flex';
+export type MonumentPose = 'proud' | 'hero' | 'flex' | 'thinker' | 'rider' | 'superfly' | 'headspin' | 'crane' | 'lotus' | 'rockstar' | 'disco' | 'dab' | 'pigeons';
 export const POSES: { id: MonumentPose; name: string }[] = [
   { id: 'proud', name: 'Proud' },
   { id: 'hero', name: 'Hero' },
-  { id: 'victory', name: 'Victory' },
-  { id: 'wave', name: 'Wave' },
-  { id: 'thinker', name: 'Thinker' },
   { id: 'flex', name: 'Flex' },
+  { id: 'thinker', name: 'The Thinker' },
+  { id: 'rider', name: 'Deer rider' },
+  { id: 'superfly', name: 'Up, up and away' },
+  { id: 'headspin', name: 'Head spin' },
+  { id: 'crane', name: 'Crane kick' },
+  { id: 'lotus', name: 'Levitating' },
+  { id: 'rockstar', name: 'Axe solo' },
+  { id: 'disco', name: 'Disco fever' },
+  { id: 'dab', name: 'Dab' },
+  { id: 'pigeons', name: 'Pigeon perch' },
 ];
 
 export type MonumentFinish = 'stone' | 'bronze' | 'silver' | 'gold';
