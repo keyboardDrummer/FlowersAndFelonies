@@ -35,7 +35,8 @@ import { Deer, DEER_SPEED } from './sim/herding';
 import type { Mushroom } from './sim/mushrooms';
 import { Bike } from './sim/bike';
 import { ZEPPELIN_TOP, Zeppelin } from './sim/zeppelin';
-import { BuildOrder, Shack, isShackKind } from './sim/shacks';
+import { BuildOrder, Shack, isShackKind, isWaypoint } from './sim/shacks';
+import { ROAD_LINKS } from './sim/roads';
 import { Contract, ContractOrder, isContractOrder } from './sim/contracts';
 import { Glass, Storm } from './sim/storm';
 import { Zone, ZoneId } from './sim/zones';
@@ -612,6 +613,14 @@ export class Host {
 
 const RITUAL_INPUTS: string[] = ['duel', 'compass', 'devil', 'flowerGuide', 'stop'];
 
+/** Only what belongs in a building order. */
+const cleanBuild = ({ kind, turn, links, gate }: BuildOrder): BuildOrder => ({
+  kind,
+  turn: Number.isFinite(turn) ? turn : 0,
+  ...(kind === 'teleporter' && Number.isInteger(gate) ? { gate } : {}),
+  ...(isWaypoint(kind) && Array.isArray(links) ? { links: (links as unknown[]).filter((x): x is number => Number.isInteger(x)).slice(0, ROAD_LINKS) } : {}),
+});
+
 /** Only what belongs in a contract order. */
 const cleanContract = ({ kind, shack, target, pay, stake, minutes, limit }: ContractOrder): ContractOrder => ({
   kind,
@@ -650,7 +659,7 @@ export function sanitizeInput(prev: PlayerInput, i: PlayerInput): PlayerInput {
     ...(prev.boots || isBoot(i?.boots) ? { boots: prev.boots ?? (i.boots as Boot) } : {}),
     ...(prev.buyVehicle || isVehicleKind(i?.buyVehicle) ? { buyVehicle: prev.buyVehicle ?? i.buyVehicle } : {}),
     ...(prev.mount || i?.mount ? { mount: true } : {}),
-    ...(prev.build || isShackKind(i?.build?.kind) ? { build: prev.build ?? ({ kind: i.build!.kind, turn: num(i.build!.turn) } satisfies BuildOrder) } : {}),
+    ...(prev.build || isShackKind(i?.build?.kind) ? { build: prev.build ?? cleanBuild(i.build!) } : {}),
     ...(prev.contract || isContractOrder(i?.contract) ? { contract: prev.contract ?? cleanContract(i.contract!) } : {}),
     ...(prev.takeContract !== undefined || typeof i?.takeContract === 'number' ? { takeContract: prev.takeContract ?? i.takeContract } : {}),
     ...(typeof i?.aim === 'number' && Number.isFinite(i.aim) ? { aim: i.aim } : {}),

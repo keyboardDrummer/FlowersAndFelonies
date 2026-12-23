@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Weapon } from '../sim/weapons';
-import { ROD_HEIGHT, ROD_REACH, SHACK_HP, ShackKind, shackSpec } from '../sim/shacks';
+import { POST_ANGLE, POST_DIST, POST_HEIGHT, ROD_HEIGHT, ROD_REACH, SHACK_HP, ShackKind, WAYPOINT_RADIUS, isWaypoint, shackSpec } from '../sim/shacks';
 import { bootDisplay } from './boots';
 import { mergeStatic } from './merge';
 import { weaponDisplay } from './weapons';
@@ -11,7 +11,7 @@ import { buildZeppelin } from './zeppelin';
  * The shacks as small three.js models: a smithy with a chimney, a bowyer's open lookout, a
  * cobbler's round hut, a vehicle shop's hangar and a market stall, each telling by its outline and roof colour what it sells. The front
  * (with the counter) faces +z. Every hit leaves them in a visibly worse state. A lightning rod is
- * a tall iron pole with a brass point.
+ * a tall iron pole with a brass point. A waypoint is a signpost beside a paved circle (which is drawn with the roads).
  */
 
 const mats = new Map<number, THREE.Material>();
@@ -111,13 +111,13 @@ export function buildShack(kind: ShackKind, hp: number = SHACK_HP): THREE.Group 
   const root = new THREE.Group();
   // Footings that reach into the ground, so a shack on a slope does not float.
   const base = new THREE.Mesh(
-    kind === 'boots' ? new THREE.CylinderGeometry(1.08, 1.12, 1.4, 14) : kind === 'rod' ? new THREE.CylinderGeometry(0.42, 0.5, 1.4, 8) : new THREE.BoxGeometry(2.05, 1.4, 1.9),
+    kind === 'boots' ? new THREE.CylinderGeometry(1.08, 1.12, 1.4, 14) : kind === 'rod' ? new THREE.CylinderGeometry(0.42, 0.5, 1.4, 8) : isWaypoint(kind) ? new THREE.CylinderGeometry(0.24, 0.3, 1.4, 7) : new THREE.BoxGeometry(2.05, 1.4, 1.9),
     lambert(STONE),
   );
   base.position.y = -0.63;
   base.receiveShadow = true;
   root.add(base);
-  const sign = { melee: smithy, ranged: bowyer, boots: cobbler, vehicles: hangar, fun: market, rod }[kind](s);
+  const sign = { melee: smithy, ranged: bowyer, boots: cobbler, vehicles: hangar, fun: market, rod, waypoint, teleporter }[kind](s);
   s.debris();
   s.house.position.y = 0.06;
   // It leans more with every hit.
@@ -129,10 +129,18 @@ export function buildShack(kind: ShackKind, hp: number = SHACK_HP): THREE.Group 
     if (damage === 1) sign.rotation.z = 0.35;
     const turner = new THREE.Group();
     turner.name = 'sign';
-    turner.position.y = kind === 'ranged' ? 3.75 : kind === 'rod' ? ROD_HEIGHT * 0.62 : kind === 'vehicles' ? 3.3 : 3.05;
+    turner.position.y = kind === 'ranged' ? 3.75 : kind === 'rod' ? ROD_HEIGHT * 0.62 : isWaypoint(kind) ? POST_HEIGHT : kind === 'vehicles' ? 3.3 : 3.05;
     turner.add(sign);
     mergeStatic(turner);
     root.add(turner);
+  }
+  if (isWaypoint(kind)) {
+    // All of it stands beside the paving (see shackBody).
+    for (const part of root.children) {
+      part.position.x += Math.sin(POST_ANGLE) * POST_DIST;
+      part.position.z += Math.cos(POST_ANGLE) * POST_DIST;
+    }
+    if (kind === 'teleporter') root.add(portal());
   }
   return root;
 }
@@ -270,6 +278,61 @@ function cobbler(s: Site): THREE.Object3D {
   boot.position.y = 0.6;
   sign.add(boot);
   return sign;
+}
+
+/** A waypoint's signpost: a wooden post with boards that point along its four ways. A cross in its colour turns on top. */
+function waypoint(s: Site): THREE.Object3D {
+  const d = s.damage;
+  const h = POST_HEIGHT - [0.25, 0.3, 0.9][d];
+  s.cyl(0.07, 0.09, h, 7, WOOD, 0, h / 2, 0);
+  for (let i = 0; i < 4 - [0, 1, 3][d]; i++) {
+    // The post stands between two of the ways: each board points along one.
+    const y = h - 0.25 - i * 0.24;
+    const board = new THREE.Shape([[-0.12, -0.09], [0.5, -0.09], [0.66, 0], [0.5, 0.09], [-0.12, 0.09]].map(([x, z]) => new THREE.Vector2(x, z)));
+    const m = new THREE.Mesh(new THREE.ExtrudeGeometry(board, { depth: 0.05, bevelEnabled: false }), lambert(i % 2 ? PLANK : s.color));
+    m.position.z = 0.06;
+    const arm = new THREE.Group();
+    arm.add(m);
+    s.add(arm, 0, y, 0, 0, (i * Math.PI) / 2, d === 1 && i === 2 ? -0.5 : 0);
+  }
+  const sign = new THREE.Group();
+  for (const turn of [0, Math.PI / 2]) {
+    const bar = new THREE.Mesh(new THREE.OctahedronGeometry(0.22), lambert(s.color));
+    bar.scale.set(1, 0.35, 0.35);
+    bar.rotation.y = turn;
+    sign.add(bar);
+  }
+  return sign;
+}
+
+/** A teleporter's stone: a dark obelisk with bright runes, which breaks off at the second hit. A crystal turns on top. */
+function teleporter(s: Site): THREE.Object3D {
+  const d = s.damage;
+  const h = POST_HEIGHT - [0.45, 0.45, 1.2][d];
+  s.cyl(0.13, 0.24, h, 4, 0x3a4256, 0, h / 2, 0);
+  for (let i = 0; i < [5, 3, 1][d]; i++) s.box(0.34 - i * 0.03, 0.05, 0.34 - i * 0.03, s.color, 0, 0.35 + i * 0.36, 0, 0, Math.PI / 4);
+  const sign = new THREE.Group();
+  const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.24), new THREE.MeshLambertMaterial({ color: s.color, emissive: 0x1a7fa8 }));
+  crystal.scale.y = 1.5;
+  sign.add(crystal);
+  return sign;
+}
+
+/** The light on a teleporter that is linked to another (the game shows and moves it). */
+function portal(): THREE.Object3D {
+  const light = (r: number, h: number, sides: number, opacity: number) => {
+    const m = new THREE.Mesh(
+      new THREE.CylinderGeometry(r, r, h, sides, 1, true),
+      new THREE.MeshBasicMaterial({ color: 0x3fd0ff, transparent: true, opacity, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }),
+    );
+    m.position.y = h / 2;
+    return m;
+  };
+  const g = new THREE.Group();
+  g.name = 'portal';
+  g.add(light(WAYPOINT_RADIUS * 0.95, 1.1, 20, 0.16), light(WAYPOINT_RADIUS * 0.65, 2.3, 6, 0.2));
+  g.visible = false;
+  return g;
 }
 
 /** A small hangar: a round blue roof from the ground up, open in front, with a bike in the doorway, tyres outside and a little zeppelin for a sign. */
@@ -420,7 +483,7 @@ function market(s: Site): THREE.Object3D {
   return sign;
 }
 
-const PREVIEW = {
+export const PREVIEW = {
   ok: new THREE.MeshBasicMaterial({ color: 0x58e07a, transparent: true, opacity: 0.4, depthWrite: false }),
   no: new THREE.MeshBasicMaterial({ color: 0xff4a3d, transparent: true, opacity: 0.4, depthWrite: false }),
 };
@@ -439,6 +502,19 @@ export function shackPreview(kind: ShackKind): { group: THREE.Group; paint(ok: b
     ring.rotation.x = -Math.PI / 2;
     ring.position.y = 0.35;
     group.add(ring);
+  }
+  // A waypoint shows its paving, and the other three ways a road can leave.
+  if (isWaypoint(kind)) {
+    const ring = new THREE.Mesh(new THREE.RingGeometry(WAYPOINT_RADIUS - 0.2, WAYPOINT_RADIUS, 32));
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.y = 0.2;
+    group.add(ring);
+    for (let i = 1; i < 4; i++) {
+      const way = new THREE.Group();
+      way.add(arrow.clone());
+      way.rotation.y = (i * Math.PI) / 2;
+      group.add(way);
+    }
   }
   let shown: boolean | null = null;
   return {
