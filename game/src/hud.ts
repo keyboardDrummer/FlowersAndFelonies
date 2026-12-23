@@ -1083,7 +1083,7 @@ export class Hud {
       ctx.fillStyle = this.view.debug ? debugPigeon[pg.state]! : '#e8edf3';
       ctx.fillRect(tx(pg.pos.x) - 1.5 * k, tz(pg.pos.z) - 1.5 * k, 3 * k, 3 * k);
     }
-    // Hidden crowns: the edge of the area, and a square where the crown lies or last glinted (never where its wearer is).
+    // Hidden crowns: the edge of the area, and a square where the crown lies or last glinted (never where its wearer is, except in debug mode).
     for (const c of sim.crowns) {
       if (!sim.hasCrown(c)) continue;
       const a = c.arena;
@@ -1094,9 +1094,10 @@ export class Hud {
       ctx.arc(tx(a.center.x), tz(a.center.z), a.radius * s, 0, Math.PI * 2);
       ctx.stroke();
       ctx.setLineDash([]);
-      const at = c.wearer === null ? c.pos : c.glint?.pos;
+      const known = c.wearer === null || this.view.debug;
+      const at = known ? c.pos : c.glint?.pos;
       if (!at) continue;
-      ctx.globalAlpha = c.wearer === null ? 1 : Math.max(0.2, 1 - (sim.time - c.glint!.at) / CROWN_GLINT_EVERY);
+      ctx.globalAlpha = known ? 1 : Math.max(0.2, 1 - (sim.time - c.glint!.at) / CROWN_GLINT_EVERY);
       ctx.fillStyle = CROWN;
       ctx.strokeStyle = '#000';
       ctx.lineWidth = k;

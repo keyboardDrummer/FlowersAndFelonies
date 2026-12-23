@@ -431,6 +431,7 @@ export class WorldView {
   /** The deer: how far each has faded in, its stride, and how far its head is down. */
   private deerBeams: THREE.Mesh[] = [];
   private mushroomBeams: THREE.Mesh[] = [];
+  private crownBeams: THREE.Mesh[] = [];
   private deerViews = new Map<number, DeerModel & { shown: number; stride: number; graze: number }>();
   /** Mushrooms, with a glow above that draws the eye from afar. */
   private mushrooms = new Map<number, { root: THREE.Group; glow: THREE.Sprite; shown: number; rotten: boolean }>();
@@ -462,7 +463,7 @@ export class WorldView {
   /** 0 in the sun, 1 under a storm cloud: the light dims. */
   private gloom = 0;
   private senseBeam!: THREE.Mesh;
-  /** Debug mode: shows what players should not know: the middle and the edge of each bloom, where all deer and mushrooms are, and every pigeon. */
+  /** Debug mode: shows what players should not know: the middle and the edge of each bloom, where all deer, mushrooms and crowns are, and every pigeon. */
   debug = false;
   private bloomViews: { beam: THREE.Mesh; edge: THREE.Mesh }[] = [];
   private sparkleTexture = makeSparkleTexture();
@@ -926,6 +927,19 @@ export class WorldView {
   private updateMushroomDebug() {
     const growing = this.debug ? this.sim.mushrooms.filter((m) => m.state === 'growing') : [];
     this.placeBeams(this.mushroomBeams, growing, () => 0xb050ff);
+  }
+
+  /** Debug mode: a thin beam on every crown, gold while it lies there, pink while someone wears it. */
+  private updateCrownDebug() {
+    const crowns = this.debug ? this.sim.crowns.filter((c) => this.sim.hasCrown(c)) : [];
+    this.placeBeams(this.crownBeams, crowns, (c) => (c.wearer === null ? CROWN_COLOR : 0xff3fa4));
+    // Down to the ground, and through whatever its wearer hides in.
+    for (const beam of this.crownBeams) {
+      beam.position.y -= 1.5;
+      const mat = beam.material as THREE.MeshBasicMaterial;
+      mat.depthTest = false;
+      mat.opacity = 0.8;
+    }
   }
 
   /** Puts a thin beam on each of these, and hides the beams left over. */
@@ -1419,7 +1433,15 @@ export class WorldView {
       // (Only for those who see the wearer: a crown floating about would give them away.)
       const p = sim.player(c.wearer);
       const pv = p && this.players.get(p.id);
-      if (!p || !pv?.root.visible || !sim.canSeePlayer(this.viewer, p)) return;
+      if (!p || !pv?.root.visible || !sim.canSeePlayer(this.viewer, p)) {
+        // Debug mode: it does show where someone hides with it.
+        crown.visible = this.debug;
+        const at = this.near(c.pos);
+        crown.position.set(at.x, w.groundAt(c.pos) + 1.4, at.z);
+        crown.rotation.set(0, time, 0);
+        crown.scale.setScalar(1.6);
+        return;
+      }
       crown.visible = true;
       crown.scale.setScalar(1.15);
       pv.head.updateWorldMatrix(true, false);
@@ -1768,6 +1790,7 @@ export class WorldView {
     this.updateBloomDebug();
     this.updateDeerDebug();
     this.updateMushroomDebug();
+    this.updateCrownDebug();
 
     // Sixth sense beam on the sensed flower.
     const sensed = me.sense && me.sense.flowerId !== null ? sim.flower(me.sense.flowerId) : undefined;
