@@ -2776,10 +2776,10 @@ export class BotBrain {
       return;
     }
     if (this.clue && now - this.clue.t > CLUE_SECONDS) this.clue = null;
-    // Someone picking something: that is where the flowers are.
+    // Someone picking something, not a mushroom: that is where the flowers are.
     let nearest = PICKER_SEEN;
     for (const q of sim.players) {
-      if (q === p || q.ghost || q.pickTarget === null) continue;
+      if (q === p || q.ghost || q.pickTarget === null || sim.picksMushroom(q)) continue;
       const d = dist(p.pos, q.pos);
       if (d > nearest || !sim.inView(p, q.pos) || !sim.canSeePlayer(p, q)) continue;
       nearest = d;

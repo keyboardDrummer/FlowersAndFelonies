@@ -110,7 +110,7 @@ import {
   headingVec,
   widestGap,
 } from './herding';
-import { COINS_PER_MUSHROOM, MUSHROOM_COUNT, MUSHROOM_DELAY, MUSHROOM_GONE_SECONDS, MUSHROOM_SECONDS, Mushroom, mushroomSightRange, mushroomSite } from './mushrooms';
+import { COINS_PER_MUSHROOM, MUSHROOM_COUNT, MUSHROOM_DELAY, MUSHROOM_GONE_SECONDS, MUSHROOM_PICK_TIME, MUSHROOM_SECONDS, Mushroom, mushroomSightRange, mushroomSite } from './mushrooms';
 import { Outfit, Slot, Wardrobe, cosmetic, price, sanitizeWardrobe, withArticle } from './cosmetics';
 import { FREE_TRACK, track } from './tracks';
 import {
@@ -665,6 +665,7 @@ export interface Player {
   friendSense: { ids: number[]; until: number } | null;
   /** The devil finding ritual: the devil found (null: none out right now), with a compass to them until the given time. */
   devilSense: { id: number | null; until: number } | null;
+  /** The flower or mushroom being picked (they share one series of ids), and for how many seconds so far. */
   pickTarget: number | null;
   pickProgress: number;
   /** Picking someone's pocket: whose (player id), since when, and when it succeeds. */
@@ -1038,7 +1039,6 @@ export interface SimCounters {
   eventSeq: number;
   nextPlayerId: number;
   nextFlowerId: number;
-  nextMushroomId?: number;
   nextDeerId?: number;
   nextGameId: number;
   nextArenaId: number;
@@ -1098,7 +1098,6 @@ export class Sim {
   readonly mushrooms: Mushroom[] = [];
   /** When the next mushroom may come up (one at a time, MUSHROOM_DELAY apart). */
   private nextMushroomAt = 0;
-  private nextMushroomId = 1;
   private readonly mushroomRng: Rng;
   /** How many mushrooms this game has at a time. */
   private readonly mushroomCount: number;
@@ -1139,6 +1138,7 @@ export class Sim {
   readonly events: SimEvent[] = [];
   private eventSeq = 0;
   private nextPlayerId = 1;
+  /** Mushrooms count along, so that Player.pickTarget is never ambiguous. */
   private nextFlowerId = 1;
   private nextGameId = 1;
   private nextArenaId = 1;
@@ -1309,7 +1309,6 @@ export class Sim {
       eventSeq: this.eventSeq,
       nextPlayerId: this.nextPlayerId,
       nextFlowerId: this.nextFlowerId,
-      nextMushroomId: this.nextMushroomId,
       nextDeerId: this.nextDeerId,
       nextGameId: this.nextGameId,
       nextArenaId: this.nextArenaId,
@@ -1335,8 +1334,7 @@ export class Sim {
     const arenas = [...this.ranges, ...this.fields].map((h) => h.arena.id);
     this.eventSeq = Math.max(this.eventSeq, c?.eventSeq ?? 0, ...this.events.map((e) => e.seq));
     this.nextPlayerId = Math.max(this.nextPlayerId, c?.nextPlayerId ?? 0, above(this.players.map((p) => p.id)));
-    this.nextFlowerId = Math.max(this.nextFlowerId, c?.nextFlowerId ?? 0, above(this.flowers.map((f) => f.id)));
-    this.nextMushroomId = Math.max(this.nextMushroomId, c?.nextMushroomId ?? 0, above(this.mushrooms.map((m) => m.id)));
+    this.nextFlowerId = Math.max(this.nextFlowerId, c?.nextFlowerId ?? 0, above(this.flowers.map((f) => f.id)), above(this.mushrooms.map((m) => m.id)));
     this.nextDeerId = Math.max(this.nextDeerId, c?.nextDeerId ?? 0, above(this.deer.map((d) => d.id)));
     this.nextGameId = Math.max(this.nextGameId, c?.nextGameId ?? 0, above(games));
     this.nextArenaId = Math.max(this.nextArenaId, c?.nextArenaId ?? 0, above(arenas));
@@ -1633,6 +1631,16 @@ export class Sim {
   pickableMushroom(p: Player): Mushroom | undefined {
     if (p.ghost || p.ride) return undefined;
     return this.mushrooms.find((m) => m.state === 'growing' && within(p.pos, m.pos, PICK_RANGE));
+  }
+
+  /** Whether what a player is picking is a mushroom, not a flower. */
+  picksMushroom(p: Player): boolean {
+    return p.pickTarget !== null && this.mushrooms.some((m) => m.id === p.pickTarget);
+  }
+
+  /** How far a player is with what they are picking, 0 to 1. */
+  pickFraction(p: Player): number {
+    return p.pickProgress / (this.picksMushroom(p) ? MUSHROOM_PICK_TIME : PICK_TIME);
   }
 
   /**
@@ -1937,9 +1945,8 @@ export class Sim {
     } else if (field) {
       this.serve(field, p);
     } else if (input.interact && !p.ghost && !p.ride && !stealing) {
-      // A mushroom is picked at once: whoever gets there first.
       const mushroom = this.pickableMushroom(p);
-      if (mushroom) this.pickMushroom(p, mushroom);
+      if (mushroom) this.pickMushroom(p, mushroom, dt);
       else this.pick(p, dt);
     } else {
       p.pickTarget = null;
@@ -3824,12 +3831,17 @@ export class Sim {
     const avoid = mushrooms.filter((m) => m.state === 'growing').map((m) => m.pos);
     const pos = mushroomSite(this.mushroomRng, w.halfSize, (r, c, a, b) => w.findLand(r, c, a, b), (p) => !this.nearInteraction(p) && !this.inArena(p), living, avoid);
     if (!pos) return;
-    mushrooms.push({ id: this.nextMushroomId++, pos, state: 'growing', grewAt: time, by: null, endedAt: null });
+    mushrooms.push({ id: this.nextFlowerId++, pos, state: 'growing', grewAt: time, by: null, endedAt: null });
     // The next one waits a little, so they do not all come up together.
     this.nextMushroomAt = time + MUSHROOM_DELAY;
   }
 
-  private pickMushroom(p: Player, m: Mushroom) {
+  /** Several can be at the same mushroom: whoever finishes first has it. */
+  private pickMushroom(p: Player, m: Mushroom, dt: number) {
+    if (p.pickTarget !== m.id) p.pickProgress = 0;
+    p.pickTarget = m.id;
+    p.pickProgress += dt;
+    if (p.pickProgress < MUSHROOM_PICK_TIME) return;
     m.state = 'picked';
     m.by = p.id;
     m.endedAt = this.time;

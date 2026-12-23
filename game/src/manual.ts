@@ -102,7 +102,7 @@ import { releaseNotesHtml } from './version';
 import { GameType, ZONES } from './sim/zones';
 import { EMOTES } from './sim/emotes';
 import { COINS_PER_DEER, DEER_ALARM, DEER_AWARE, DEER_BLIND, DEER_RUN, DEER_SIGHT, DEER_TOUCH, HERD_DELAY, HERD_SIZE, POINT_BLANK, POINT_BLANK_CALM, deerSightRange } from './sim/herding';
-import { COINS_PER_MUSHROOM, MUSHROOM_DELAY, MUSHROOM_SECONDS, mushroomSightRange } from './sim/mushrooms';
+import { COINS_PER_MUSHROOM, MUSHROOM_DELAY, MUSHROOM_PICK_TIME, MUSHROOM_SECONDS, mushroomSightRange } from './sim/mushrooms';
 import { BLIND_SPOT_ANGLE } from './sim/constants';
 import { COINS_PER_GLASS, DRY_GRIP, GLASS_SECONDS, STRIKE_RADIUS, STRIKE_WARNING, WET_GRIP } from './sim/storm';
 
@@ -402,7 +402,8 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
       <b>where nobody is</b>: the place furthest from every living player. Their bright caps glow, so you see them from twice as far as a
       flower, but rarely from where the crowd is.</p>
       <ul>
-        <li>Whoever gets there first takes it: <kbd>E</kbd> picks it at once. You cannot pick one from a bike.</li>
+        <li>Hold <kbd>E</kbd> for ${MUSHROOM_PICK_TIME} s to pick it, longer than a flower. Letting go, walking off or being stunned means starting over.</li>
+        <li>Several players can pick the same one: whoever finishes first has it. You cannot pick one from a bike.</li>
         <li>One that nobody picks rots after ${MUSHROOM_SECONDS} s. After a mushroom is picked or rots, the next comes up ${MUSHROOM_DELAY} s later.</li>
         <li>To find them, roam the empty parts of the land, and be fast once you see one: skates are good for that, straight across the open.</li>
         <li>AI players let most mushrooms they see be, soloists less so than team players. The others they race for, unless they are on a quest or keeping a ball up.</li>
