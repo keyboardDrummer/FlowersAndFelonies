@@ -63,9 +63,10 @@ still to be confirmed or scrapped. Commands run in `game/`; `x.test.ts` means `n
 
 | # | Truth | From | Check | Last result |
 | --- | --- | --- | --- | --- |
-| E1 | No strength is permanent: whatever makes you stronger wears out or is lost on death | decided | none (a rule to check by reading) | Holds (2026-12-22): boots, bikes and weapons all go. Clothes and songs stay, but are only for looks |
+| E1 | No strength is permanent: whatever makes you stronger wears out or is lost on death | decided | none (a rule to check by reading) | Holds (2026-12-22): boots, bikes, zeppelins and weapons all go. Clothes and songs stay, but are only for looks |
 | E2 | Sprint boots get you there sooner, but over a longer way no further than walking | proposed | `boots.test.ts` | Holds (2026-12-22) |
 | E3 | Under a storm cloud only sprint boots get you out of a lightning circle in time | proposed | `storm.test.ts` | Holds (2026-12-22) |
+| E5 | A zeppelin costs more than anyone earns while it lasts: it is for showing off (user) | decided | by the sums under *Zeppelin* | Holds on paper (2026-12-23) for one average player in the start zone. Not measured in the zones that pay more, nor for four aboard on devil's quests |
 | E4 | Every weapon is worth buying for someone: none is best at everything | proposed | none yet | Not measured |
 
 # Formulas
@@ -357,6 +358,14 @@ These are transfers: coins that players' quests move from one to another are not
   under the cloud is wet, and only sprint boots grip there: others do not make it in time.
 - **When a rod pays.** A rod costs 600. A passing storm burns 1.4 to 1.55 of three unguarded shacks close together, worth 563 to 622 coins: about break-even.
 - Bots react after 0.15–0.6 s.
+
+## Zeppelin
+
+- Price 5000, lasts 1800 s or 20 arrows. At 400 coins in 3 minutes (what an average player earns) it takes 38 minutes to earn, and
+  it lasts 30: in that time the same player earns about 4000, and being aboard does not help with most games.
+- No survivors aboard: 10 coins every 10 s, out of reach of nearly everyone, would be 1800 coins in 30 minutes for each of four (twice that in Frozen Hell).
+- The builder of the vehicle shop gets 17% of it: 850 coins, twice what the shop cost. The buyer and the builder together still lose 4150.
+- An archer who never misses needs 20 shots: with a bow well under a minute.
 
 ## Bike
 

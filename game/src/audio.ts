@@ -13,6 +13,9 @@ export type Mood = 'calm' | 'hunt' | 'urgent';
 export type Sfx =
   | 'bell'
   | 'bikeCrash'
+  | 'horn'
+  | 'puncture'
+  | 'zeppelinCrash'
   | 'pick'
   | 'trample'
   | 'end'
@@ -680,6 +683,21 @@ export class Music {
         // A bike falling apart: clattering metal.
         this.noiseHit(t, 0.3, 0.2, 'bandpass', 1800, this.sfxBus);
         [79, 74, 83, 70, 76].forEach((n, i) => tone(n, 0.03 + i * 0.07, 0.15, 'square', 0.05));
+        break;
+      case 'horn':
+        // A ship's horn, deep and proud.
+        for (const n of [41, 48, 53]) tone(n, 0, 1.1, 'sawtooth', 0.05);
+        break;
+      case 'puncture':
+        // An arrow through canvas, and air hissing out.
+        this.thunk(t, 0.3);
+        this.noiseHit(t + 0.03, 0.12, 0.6, 'highpass', 3500, this.sfxBus);
+        break;
+      case 'zeppelinCrash':
+        // The gas goes up, and then the rest comes down.
+        this.noiseHit(t, 0.5, 1.4, 'lowpass', 300, this.sfxBus);
+        this.noiseHit(t, 0.15, 1.8, 'highpass', 2500, this.sfxBus);
+        [0.9, 1.05, 1.3].forEach((d) => this.thunk(t + d, 0.45));
         break;
       case 'pick':
         tone(84, 0, 0.15);

@@ -8,6 +8,7 @@ import { ShopPanel } from './shop';
 import { ShackPanel } from './shack';
 import { OfferMenu } from './offerMenu';
 import { shotStats, weaponClass } from './sim/weapons';
+import { zeppelinOnLine } from './sim/zeppelin';
 import { FREE_TRACK, ownsTrack, radioStations, track } from './sim/tracks';
 import { loadWardrobe, saveWardrobe } from './wardrobe';
 import { addFriend, loadFriends, myFriendCode, myTag, removeFriend } from './friends';
@@ -463,6 +464,9 @@ function run(
         : e.type === 'disarm' ? (byMe && e.kind === 'good' ? 'celebrate' : mine || close(e.at, 30) ? 'disarm' : null)
         : e.type === 'bike' ? (byMe || close(e.at, 25) ? 'bell' : null)
         : e.type === 'bikeEnd' ? (mine || close(e.at, 25) ? 'bikeCrash' : null)
+        : e.type === 'zeppelin' ? (byMe || close(e.at, 40) ? 'horn' : null)
+        : e.type === 'zeppelinHit' ? (mine || close(e.at, 40) ? 'puncture' : null)
+        : e.type === 'zeppelinDown' ? (mine || close(e.at, 90) ? 'zeppelinCrash' : null)
         : e.type === 'grab' ? (byMe ? 'arm' : null)
         : e.type === 'arm' ? (byMe ? 'arm' : mine ? 'catch' : null)
         : e.type === 'build' ? (byMe || close(e.at, 40) ? 'hammer' : null)
@@ -569,6 +573,7 @@ const PIGEON_AIM_HELP = 0.12;
  * and how far it is tilted up (look up past level to aim up into the trees).
  * - A pigeon close to your line of aim: the shot arcs to be at its height when it
  *   gets there (where a flying one will be by then). The heading is still yours.
+ * - A zeppelin on your line of aim: the shot arcs to meet it there.
  * - Otherwise, looking up: the shot follows your line of aim.
  * - Otherwise: the shot is lobbed to come down at the distance of whoever (or whichever
  *   deer) is closest to your line of aim, at chest height.
@@ -597,6 +602,9 @@ function withAim(sim: Sim, me: Player, view: WorldView | null, i: PlayerInput): 
   }
   if (pigeon) return { ...i, aimDist: pigeon.d, aimY: pigeon.y };
   const el = Math.asin(dir.y);
+  // A zeppelin on the line of aim (not your own): the shot arcs to meet it there.
+  const ship = zeppelinOnLine(sim.zeppelins.filter((z) => z.id !== me.ride?.vehicle), me.pos, from.y, i.aim, el, shot.maxRange);
+  if (ship) return { ...i, aimDist: ship.d, aimY: ship.y };
   if (el > 0.12) {
     // Looking up at nothing in particular: along the line of aim.
     const d = Math.min(ARROW_DEFAULT_RANGE, 30 / Math.max(0.2, Math.tan(el)));
