@@ -28,7 +28,7 @@ repository settings with **GitHub Actions** as the source).
 
 Multiplayer is hosted in a browser, so there is no game server to run. The start screen offers two kinds of game.
 
-Both are played in a **zone** (see [Zones](#zones)): start, average or warzone. Each zone is a separate world with
+Both are played in a **zone** (see [Zones](#zones)): start, average or warzone (shown to players as **Frozen Hell**). Each zone is a separate world with
 its own public games.
 
 **Public game** (the default). Everyone who picks the same zone plays together in its public game 1, which always has 40
@@ -91,7 +91,7 @@ The three zones of the [designer guide](../designerGuide.md#zones) are separate 
 
 | | Start | Average | Warzone |
 | --- | --- | --- | --- |
-| Look | A bright spring day: blossom, petals, clouds | An autumn afternoon with falling leaves | A scorched forest at dusk: fog, embers, stakes and banners |
+| Look | A bright spring day: blossom, petals, clouds | An autumn afternoon with falling leaves | A frozen forest: fog, snow, ice crystals and rivers of lava |
 | Flower blooms / pigeon shoots / keep-up fields | 3 / 3 / 3 | 1 / 1 / 3 | 1 / 1 / 2 |
 | Devil / angel / survival totems | none | 1 / 1 / 0 | 6 / 0 / 3 |
 | Solo safe games pay (flower hunt, pigeon shoot) | ×1 | ×1.5 | ×4 |
@@ -169,10 +169,10 @@ Herds of five deer hop and graze on the land. There is no totem: whoever finds a
 
 | | |
 | --- | --- |
-| Noticing | Within 10 m a deer hears anyone who does not sneak, and sees who does, except in the 60° right behind it, until 4 m: too far for a sword (3.3 m with its lunge) or an axe (3.5 m), but not for a spear (4.8 m). It warns the herd within 12 m. A herd faces about the same way and turns every 15-30 s. Alone, a careful simulated player who sneaks up from right behind gets a deer 40% of the time with a bow, 35% with a spear and never with a sword; from anywhere else, or walking, never |
-| Running | A deer runs from any player it notices within 10 m, 35 m far at 14 m/s: faster than a sprint or a bike. It takes the middle of the widest gap between the players within 22 m |
+| Noticing | Within 10 m a deer hears anyone who does not sneak. Within 15 m it sees anyone move, sneaking or not, except in the 60° right behind it; it runs once it saw 0.6 s of movement since it last had nobody in view, so there is time to freeze when it turns. It does not see who keeps still while sneaking. At 4 m it notices anyone: too far for a sword (3.3 m with its lunge) or an axe (3.5 m), but not for a spear (4.8 m). It warns the herd within 12 m. A herd faces about the same way and turns every 8-16 s. Surrounded, deer stay until someone is within 10 m. While you sneak within 15 m, a deer that looks your way has its head up, the others have theirs down. Alone, a careful simulated player who moves only behind their backs gets a deer about 80% of the time within a minute with a bow, 25% with a spear and never with a sword; from anywhere else, or walking, never |
+| Running | A deer runs from any player it notices, 35 m far at 14 m/s: faster than a sprint or a bike. It takes the middle of the widest gap between the players within 22 m |
 | Cornered | When no gap is wider than 150° it darts about, up to 2.5 m at a time at 5 m/s, to where it has the most room. It breaks out once a gap reaches 178°. Two players always leave 180°, so this takes three |
-| Killing | Any blade or bow, but no shield. A slingshot's stone makes the herd run away from the slinger; deer do not dodge stones. An arrow from within 5 m flies right at it (when aimed within 1 m of its middle) and it cannot dodge it. Players with bows who just walk in from all sides never get it with one or two, 56% of the time with three, 84% with four, 92% with five. Missed arrows kill whoever is behind the deer |
+| Killing | Any blade or bow, but no shield. A slingshot's stone makes the herd run away from the slinger; deer do not dodge stones. A shot is lobbed to come down at the deer (or player) closest to the line of aim. An arrow from within 5 m (10 m at a deer that did not notice anyone yet) flies right at it (when aimed within 1 m of its middle) and it cannot dodge it. Players with bows who just walk in from all sides never get it with one or two, 56% of the time with three, 84% with four, 92% with five. Missed arrows kill whoever is behind the deer |
 | From afar | It hops 1.6 m aside for the arrow that would hit it first, then cannot dodge for 0.3 s. A lone archer practically never hits; three shooting together from different sides hit about 70% of the time |
 | Pay | 60 coins (×1) to every player within 22 m of the killed deer, and to archers whose arrows it dodged in the last 2 s |
 | Bots | Socialites form teams of three to five (`HerdTeam` in `src/sim/ai.ts`), with at least one who has a bow or a blade. With fewer than two such socialites a herd, one with the coins buys a bow (`armHunter`). They invite humans, whose bow or blade counts too (see Emojis) |

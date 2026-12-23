@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { EMOTES } from '../sim/emotes';
 import { inViewCone, Mover, ViewConePass } from './viewCone';
+import { Lava, ribbon } from './lava';
 import { ZoneAir, ZoneLook, dotTexture, lookOf } from './zoneLooks';
 import { StormViews } from './storm';
 import { CSS2DObject, CSS2DRenderer } from 'three/examples/jsm/renderers/CSS2DRenderer.js';
@@ -48,7 +49,7 @@ import { Boot } from '../sim/boots';
 import { ROTTEN_MAT, buildMushroom } from './mushrooms';
 import type { Mushroom } from '../sim/mushrooms';
 import { DeerModel, buildDeer } from './deer';
-import { DEER_GONE_SECONDS, DEER_SPEED, DODGE_HOP, DODGE_LAND, alive } from '../sim/herding';
+import { DEER_GONE_SECONDS, DEER_SPEED, DODGE_HOP, DODGE_LAND, DEER_SIGHT, alive, deerWatches } from '../sim/herding';
 import { BIKE_SEAT_GAP, Bike } from '../sim/bike';
 import { BikeModel, SEAT_LIFT, WHEEL_R, buildBike } from './bike';
 import { staminaMax } from '../sim/skills';
@@ -431,8 +432,9 @@ export class WorldView {
   private mushrooms = new Map<number, { root: THREE.Group; glow: THREE.Sprite; shown: number; rotten: boolean }>();
   private sun!: THREE.DirectionalLight;
   private look!: ZoneLook;
-  /** Petals, leaves or embers in the air, depending on the zone. */
+  /** Petals, leaves or snow in the air, depending on the zone. */
   private air: ZoneAir | null = null;
+  private lava: Lava | null = null;
   private fieldMarkers: GameMarker[] = [];
   /** The balls piled on each keep-up post: one goes each time the post hands one out. */
   private fieldPiles: THREE.Object3D[][] = [];
@@ -548,7 +550,8 @@ export class WorldView {
     // around, so past every edge you see the other side of the map continue seamlessly.
     const land = this.landscape;
     land.add(this.buildTerrain(w));
-    land.add(this.buildWater(w));
+    if (look.lava) land.add((this.lava = new Lava(w, look.fogNear, look.fogFar, dotTexture())).group);
+    else land.add(this.buildWater(w));
     for (const m of this.buildBridges(w.bridges)) land.add(m);
 
     const rng = new Rng(42);
@@ -571,7 +574,8 @@ export class WorldView {
     land.add(instanced(new THREE.CylinderGeometry(0.22, 0.32, 1, 7), lambert(look.trunk), trunks, true));
     const crownGeo = new THREE.IcosahedronGeometry(1, 1);
     land.add(instanced(crownGeo, lambert(0xffffff, true), blossomCrowns, true, look.blossom));
-    land.add(instanced(crownGeo, lambert(0xffffff, true), leafCrowns, true, look.leaves));
+    if (look.snow) land.add(instanced(snowCapped(crownGeo, look.leaves[0]), snowy(), leafCrowns, true, look.snow));
+    else land.add(instanced(crownGeo, lambert(0xffffff, true), leafCrowns, true, look.leaves));
 
     // Boulders.
     const boulders = w.boulders.map((b) => {
@@ -579,13 +583,16 @@ export class WorldView {
       this.occluders.push({ c: new THREE.Vector3(b.pos.x, y + b.height * 0.4, b.pos.z), r: b.radius * 0.9 });
       return compose(b.pos.x, y + b.height * 0.25, b.pos.z, rot(), b.radius, b.height, b.radius);
     });
-    land.add(instanced(new THREE.DodecahedronGeometry(1, 0), lambert(look.boulder, true), boulders, true));
+    const rockGeo = new THREE.DodecahedronGeometry(1, 0);
+    if (look.snow) land.add(instanced(snowCapped(rockGeo, look.boulder), snowy(), boulders, true, look.snow));
+    else land.add(instanced(rockGeo, lambert(look.boulder, true), boulders, true));
 
     // Bushes, where flowers hide.
     const bushes = w.bushes.map((b) =>
       compose(b.pos.x, w.terrainAt(b.pos.x, b.pos.z) + b.radius * 0.5, b.pos.z, rot(), b.radius, b.radius * 0.75, b.radius),
     );
-    land.add(instanced(new THREE.IcosahedronGeometry(1, 1), lambert(look.bush, true), bushes, true));
+    if (look.snow) land.add(instanced(snowCapped(crownGeo, look.bush), snowy(), bushes, true, look.snow));
+    else land.add(instanced(crownGeo, lambert(look.bush, true), bushes, true));
 
     // Grass tufts.
     const tufts: THREE.Matrix4[] = [];
@@ -597,7 +604,7 @@ export class WorldView {
       tufts.push(compose(x, w.terrainAt(x, z) + h / 2, z, rot(), 1, h, 1));
     }
     land.add(instanced(new THREE.ConeGeometry(0.07, 1, 4), lambert(look.tuft), tufts, false));
-    if (look.ruins) this.buildRuins(w, land);
+    if (look.crystals !== undefined) this.buildCrystals(w, land, look.crystals);
     if (look.clouds) this.buildClouds(w, land, look.clouds);
     if (look.air) {
       this.air = new ZoneAir(look.air, dotTexture());
@@ -628,34 +635,26 @@ export class WorldView {
     s.add(this.senseBeam);
   }
 
-  /** Sharpened stakes leaning out around the bigger boulders (which are solid anyway), some with a torn banner. */
-  private buildRuins(w: World, land: THREE.Group) {
+  /** Ice crystals leaning out around the bigger boulders (which are solid anyway). */
+  private buildCrystals(w: World, land: THREE.Group, color: number) {
     const rng = new Rng(43);
-    const stakes: THREE.Matrix4[] = [];
-    const banners: THREE.Matrix4[] = [];
+    const crystals: THREE.Matrix4[] = [];
     for (const b of w.boulders) {
       if (b.radius < 1.1) continue;
       const y = w.terrainAt(b.pos.x, b.pos.z);
       const turn = rng.range(0, Math.PI * 2);
-      for (let k = 0; k < 4; k++) {
-        const a = turn + (k * Math.PI) / 2 + rng.range(-0.3, 0.3);
-        const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(rng.range(0.35, 0.7), a, 0, 'YXZ'));
-        const h = rng.range(1.8, 2.8);
-        stakes.push(compose(b.pos.x + Math.sin(a) * b.radius * 0.75, y + h * 0.4, b.pos.z + Math.cos(a) * b.radius * 0.75, q, 1, h, 1));
+      for (let k = 0; k < 5; k++) {
+        const a = turn + (k * Math.PI * 2) / 5 + rng.range(-0.4, 0.4);
+        const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(rng.range(0.15, 0.5), a, 0, 'YXZ'));
+        const h = rng.range(1.4, 3.6);
+        const r = h * rng.range(0.1, 0.15);
+        crystals.push(compose(b.pos.x + Math.sin(a) * b.radius * 0.7, y + h * 0.4, b.pos.z + Math.cos(a) * b.radius * 0.7, q, r, h, r));
       }
-      if (rng.next() > 0.35) continue;
-      const pole = y + b.height * 0.6;
-      stakes.push(compose(b.pos.x, pole + 1.6, b.pos.z, new THREE.Quaternion(), 0.8, 4, 0.8));
-      const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, turn, 0));
-      banners.push(compose(b.pos.x + Math.cos(turn) * 0.5, pole + 2.6, b.pos.z - Math.sin(turn) * 0.5, q, 1, 1, 1));
     }
-    land.add(instanced(new THREE.ConeGeometry(0.09, 1, 5), lambert(0x3a2c24), stakes, true));
-    // A banner with a ragged lower edge.
-    const cloth = new THREE.Shape();
-    cloth.moveTo(-0.5, 0.6);
-    for (const [x, y] of [[0.5, 0.6], [0.5, -0.5], [0.3, -0.2], [0.12, -0.75], [-0.1, -0.3], [-0.3, -0.6], [-0.5, -0.25]]) cloth.lineTo(x, y);
-    const red = new THREE.MeshLambertMaterial({ color: 0x9c1f1f, side: THREE.DoubleSide });
-    land.add(instanced(new THREE.ShapeGeometry(cloth), red, banners, true));
+    // A six-sided column that ends in a point.
+    const shape = [[0.75, -0.5], [1, 0.15], [0, 0.5]].map(([x, h]) => new THREE.Vector2(x, h));
+    const mat = new THREE.MeshPhongMaterial({ color, emissive: color, emissiveIntensity: 0.3, specular: 0xffffff, shininess: 60, flatShading: true });
+    land.add(instanced(new THREE.LatheGeometry(shape, 6), mat, crystals, true));
   }
 
   /** Puffy clouds high over the land. */
@@ -689,6 +688,8 @@ export class WorldView {
     const rock = new THREE.Color(this.look.rock);
     const mud = new THREE.Color(this.look.mud);
     const bed = new THREE.Color(this.look.bed);
+    const glow = this.look.lava && new THREE.Color(this.look.lava.glow);
+    const ember = new THREE.Color();
     const c = new THREE.Color();
     for (let i = 0; i < pos.count; i++) {
       const x = pos.getX(i);
@@ -700,7 +701,9 @@ export class WorldView {
       const sd = w.streamDistAt({ x, z });
       c.copy(grass).lerp(y > 4 ? dry : lush, Math.min(1, Math.abs(y - 1) / 10));
       if (slope > 1.1) c.lerp(rock, Math.min(1, (slope - 1.1) * 1.2));
-      if (sd < STREAM_HALF_WIDTH + 2.5) c.lerp(sd < STREAM_HALF_WIDTH ? bed : mud, sd < STREAM_HALF_WIDTH ? 1 : 0.7);
+      if (sd < STREAM_HALF_WIDTH + (glow ? 0 : 2.5)) c.lerp(sd < STREAM_HALF_WIDTH ? bed : mud, sd < STREAM_HALF_WIDTH ? 1 : 0.7);
+      // Lava burns the snow off its banks, and lights them up.
+      if (glow && sd > STREAM_HALF_WIDTH) c.lerp(mud, Math.exp((STREAM_HALF_WIDTH - sd) / 1.6)).add(ember.copy(glow).multiplyScalar(0.5 * Math.exp((STREAM_HALF_WIDTH - sd) / 1.3)));
       colors[i * 3] = c.r;
       colors[i * 3 + 1] = c.g;
       colors[i * 3 + 2] = c.b;
@@ -722,32 +725,7 @@ export class WorldView {
       specular: this.look.waterShine,
       side: THREE.DoubleSide,
     });
-    for (const s of w.streams) {
-      const half = STREAM_HALF_WIDTH + 0.8;
-      const verts: number[] = [];
-      const idx: number[] = [];
-      for (let i = 0; i < s.points.length; i++) {
-        const a = s.points[Math.max(0, i - 1)];
-        const b = s.points[Math.min(s.points.length - 1, i + 1)];
-        const tx = b.x - a.x;
-        const tz = b.z - a.z;
-        const l = Math.hypot(tx, tz) || 1;
-        const nx = -tz / l;
-        const nz = tx / l;
-        const p = s.points[i];
-        const y = s.waterY[i];
-        verts.push(p.x + nx * half, y, p.z + nz * half, p.x - nx * half, y, p.z - nz * half);
-        if (i > 0) {
-          const k = i * 2;
-          idx.push(k - 2, k - 1, k, k - 1, k + 1, k);
-        }
-      }
-      const geo = new THREE.BufferGeometry();
-      geo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
-      geo.setIndex(idx);
-      geo.computeVertexNormals();
-      group.add(new THREE.Mesh(geo, mat));
-    }
+    for (const s of w.streams) group.add(new THREE.Mesh(ribbon(s.points, s.waterY), mat));
     return group;
   }
 
@@ -774,10 +752,10 @@ export class WorldView {
         for (let t = -b.length / 2 + 0.3; t <= b.length / 2; t += 2) box(rails, 0.15, 1.6, 0.15, x, 0.1, t);
       }
     }
-    const deck = new THREE.Mesh(mergeGeometries(decks), lambert(0x8a6a42));
+    const deck = new THREE.Mesh(mergeGeometries(decks), lambert(this.look.bridge?.deck ?? 0x8a6a42));
     deck.castShadow = true;
     deck.receiveShadow = true;
-    return [deck, new THREE.Mesh(mergeGeometries(rails), lambert(0x6b4f30))];
+    return [deck, new THREE.Mesh(mergeGeometries(rails), lambert(this.look.bridge?.rail ?? 0x6b4f30))];
   }
 
   /**
@@ -1464,7 +1442,9 @@ export class WorldView {
       // Front legs reach forward and hind legs back in the air.
       const reach = airborne * (d.state === 'flee' ? 1 : 0.5);
       dv.legs.forEach((leg, i) => (leg.rotation.x = (i < 2 ? -1 : 1) * reach));
-      const down = d.state === 'graze' && Math.sin(time * 0.5 + d.id * 1.7) > -0.4 ? 1 : 0;
+      // While you sneak up on it, its head tells whether it looks your way: up, or down in the grass.
+      const stalked = me.sneaking && !me.ghost && dist(me.pos, d.pos) <= DEER_SIGHT;
+      const down = d.state === 'graze' && (stalked ? !deerWatches(d, me) : Math.sin(time * 0.5 + d.id * 1.7) > -0.4) ? 1 : 0;
       dv.graze += (down - dv.graze) * Math.min(1, dt * 4);
       dv.neck.rotation.x = 0.45 + dv.graze * (1.75 + 0.06 * Math.sin(time * 7 + d.id));
     }
@@ -1980,6 +1960,7 @@ export class WorldView {
     const [sx, sy, sz] = this.look.sunAt;
     this.sun.position.set(target.x + sx, target.y + sy, target.z + sz);
     this.air?.update(dt, time, target);
+    this.lava?.update(time);
     this.sun.target.position.copy(target);
 
     this.scene.updateMatrixWorld();
@@ -2692,6 +2673,24 @@ export function escapeHtml(s: string) {
 
 function lambert(color: number, flat = false) {
   return new THREE.MeshLambertMaterial({ color, flatShading: flat });
+}
+
+/** For what snow lies on: its colours are in the geometry (see snowCapped). */
+const snowy = () => new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+
+/** A copy of a shape with each face that looks up white, for the snow on it, and the others in this colour. */
+function snowCapped(shape: THREE.BufferGeometry, under: number): THREE.BufferGeometry {
+  const geo = shape.index ? shape.toNonIndexed() : shape.clone();
+  const pos = geo.attributes.position;
+  const colors = new Float32Array(pos.count * 3);
+  const c = new THREE.Color();
+  for (let i = 0; i < pos.count; i += 3) {
+    const up = (pos.getY(i) + pos.getY(i + 1) + pos.getY(i + 2)) / 3;
+    c.set(up > 0.2 ? 0xffffff : under);
+    for (let k = 0; k < 3; k++) c.toArray(colors, (i + k) * 3);
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  return geo;
 }
 
 function compose(x: number, y: number, z: number, q: THREE.Quaternion, sx: number, sy: number, sz: number) {
