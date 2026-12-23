@@ -56,7 +56,12 @@ import {
 } from '../sim/world';
 import { Outfit, Slot, SLOTS } from '../sim/cosmetics';
 import { buildCosmetic } from './cosmetics';
-import { buildWeapon, onLeftArm, weaponDisplay } from './weapons';
+import {
+  buildWeapon,
+  offHand,
+  onLeftArm,
+  weaponDisplay,
+} from './weapons';
 import {
   buildBuilding,
   buildLifeless,
@@ -117,6 +122,7 @@ import { staminaMax } from '../sim/skills';
 import {
   BASH_RANGE,
   BLOCK_ARC,
+  isWeapon,
   shotStats,
   Weapon,
   weaponClass,
@@ -2498,7 +2504,7 @@ export class WorldView {
     pv.flame.visible = !p.ghost && p.quest?.kind === 'survival';
     if (pv.flame.visible) pv.flame.scale.y = 1 + Math.sin(sim.time * 9 + p.id) * 0.18;
     pv.beacon.visible = sim.isRevealed(p);
-    for (const [id, o] of pv.gear) o.visible = p.item === id;
+    for (const [id, o] of pv.gear) o.visible = p.item === id || (isWeapon(p.item) && offHand(p.item) === id);
     // A crossbow shows its bolt only once it is loaded again.
     const bolt = pv.gear.get('crossbow')?.getObjectByName('bolt');
     if (bolt) bolt.visible = p.action !== null || p.readyAt <= sim.time;
@@ -2583,7 +2589,7 @@ export class WorldView {
       pv.trail.visible = false;
     }
     if (!swinging && pv.follow <= 0) pv.armR.position.z = 0;
-    if (a?.kind === 'block' && pv.follow <= 0) {
+    if (a?.kind === 'block' && p.item === 'shield' && pv.follow <= 0) {
       // A raised shield takes the weapon of anyone it is pushed into: show how far that reaches.
       pv.trail.geometry = slashGeo(BASH_RANGE + 2 * PLAYER_RADIUS, BLOCK_ARC);
       pv.trail.visible = true;

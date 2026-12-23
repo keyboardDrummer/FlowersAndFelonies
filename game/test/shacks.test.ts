@@ -149,7 +149,7 @@ describe('what shacks sell', () => {
       sim.shacks.splice(0);
       sim.placeShack(id, add(a.pos, v(0, 2)), 0);
       const sold = WEAPONS.filter((w) => sim.canArm(a, w.id)).map((w) => w.id);
-      if (id === 'melee') expect(sold).toEqual(['sword', 'spear', 'axe', 'shield']);
+      if (id === 'melee') expect(sold).toEqual(['sword', 'spear', 'axe', 'shield', 'swordShield']);
       if (id === 'ranged') expect(sold).toEqual(['bow', 'longbow', 'crossbow']);
       if (id === 'boots') expect(sold).toEqual([]);
       expect(sim.canShoe(a, 'sprint')).toBe(id === 'boots');

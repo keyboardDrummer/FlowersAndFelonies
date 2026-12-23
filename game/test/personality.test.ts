@@ -104,8 +104,8 @@ describe('personalities', () => {
 
   it('each type buys its own weapons, wherever near its corner it sits', () => {
     const liked: Record<BotType, string[]> = {
-      'lone wolf': ['axe', 'crossbow', 'spear'],
-      'pack hunter': ['longbow', 'shield'],
+      'lone wolf': ['axe', 'crossbow', 'spear', 'swordShield'],
+      'pack hunter': ['longbow', 'shield', 'swordShield'],
       hermit: ['longbow', 'shield'],
       socialite: ['longbow', 'shield'],
     };

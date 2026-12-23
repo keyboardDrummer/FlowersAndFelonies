@@ -53,7 +53,7 @@ The corners of the two axes are the four types of bots:
 
 | | Soloist | Team player |
 | --- | --- | --- |
-| **Aggressive** | **Lone wolf**: devil quests, duels, buys a spear, great axe or crossbow | **Pack hunter**: angel quests, gangs, revenge, buys a longbow or shield |
+| **Aggressive** | **Lone wolf**: devil quests, duels, buys a spear, great axe, crossbow, or sword and shield | **Pack hunter**: angel quests, gangs, revenge, buys a longbow, shield, or sword and shield |
 | **Peaceful** | **Hermit**: flowers, mushrooms, sneaking, hides from devils, rarely buys a weapon | **Socialite**: herding deer in a team, keep-up, survivals, builds shacks, mostly stays with the slingshot |
 
 Every bot sits near a corner, at most 0.15 away on each axis, always at the same spot. All its behaviours are blends of the values at the ends, so a bot halfway would act halfway. A type forbids nothing: it makes some activities count as closer than they are. The numbers below divide the distance, so 3.2 means a devil totem 32 m away feels like 10 m to a lone wolf.
@@ -90,7 +90,7 @@ It builds where it happens to be. If that is within 40 m of a lightning rod that
 
 On top of its type, a bot has three traits:
 
-- **Reflex** (0.5 to 0.85, default 0.7): the chance to raise a shield in time against a sword swing. Against arrows it is 15% lower. Quick reflexes also mean a keep-up jump with a little more time to spare.
+- **Reflex** (0.5 to 0.85, default 0.7): the chance to raise a shield in time, against a swing or a shot. Quick reflexes also mean a keep-up jump with a little more time to spare.
 - **Careless** (about 15% of bots): sprints close to flowers and tramples some, guesses keep-up landings worse, and passes less accurately.
 - **Caution**: its own chance to hide when it spots someone armed, instead of the one its aggression gives. No bot has one set for now.
 
@@ -171,8 +171,8 @@ A bot only goes for a totem it has found. When it knows no totem it would like, 
 ### Devil bots: hunting players
 
 1. **Choose a victim.** It scores every player it can see, or saw or heard recently, by distance. A lost trail counts 8 m further, plus 1.5 m for every second since. A shield holder counts 25 m further (they can disarm), a just-revived player 30 m further, and players over 80 m away are ignored. Its current victim gets a 6 m bonus.
-2. **Sword.** It runs in and swings in range. It never swings at a raised shield facing it: it backs off and waits for the shield to drop.
-3. **Bow.** It keeps a 7 to 20 m distance with a clear line, steps sideways while drawing, and leads the target by its speed. It holds fire against a raised shield.
+2. **Blade.** It runs in and swings in range. Against someone with a bow or crossbow, a bot without a shield sneaks from 32 m, around their line of sight and toward their back, and rushes the last 4.5 m. Once they have looked at it for 1.5 seconds, or draw at it, it zigzags toward them instead, and it runs straight while they reload. After 25 seconds of sneaking it just goes for them. A gang attacking a survival group does not sneak.
+3. **Bow.** It keeps a 7 to 20 m distance with a clear line, steps sideways while drawing, and leads the target by its speed.
 4. **Nobody around.** It gathers flowers, where players will come.
 
 ### Searching for a sneaker
@@ -194,7 +194,7 @@ An unarmed bot that sees someone armed within 22 m rolls once per devil quest wh
 
 An angel bot goes after the nearest devil it can see, or saw in the last 10 seconds, within 90 m. Within 4 m it raises the shield and walks into them behind it, which disarms them on contact. A disarmed devil stops being a devil, so the angel looks for the next one. With no devil in sight it performs the devil finding ritual (at most every 20 seconds, when its Sixth sense allows): it keeps still for 3 seconds, then follows the compass to the nearest devil. With nothing to go on, it gathers flowers and keeps watch.
 
-Anyone holding a shield also defends automatically. For each sword swing aimed at it, it rolls its reflex once. On a success it raises the shield just before the blade lands. Arrows get the same treatment within 9 m.
+A bot in a fight with a shield, alone or with a sword, defends itself. For each swing or shot aimed at it, it rolls its reflex once. On a success it raises the shield 0.2 seconds after the swing or draw starts, and keeps it up until the blow or arrow has landed. If it is too late for a shot, it zigzags.
 
 ### Duel bots: one opponent
 
@@ -229,7 +229,7 @@ Bots cross the landscape with a path finder on a 1 m grid. It avoids boulders, t
 - **Short and clear: straight.** Within 8 m and with a clear line, a bot walks straight at its target. Otherwise it follows a planned path, which it replans every 5 seconds or when the target moves more than 2.5 m. It skips ahead along the path whenever it can see a later point.
 - **Dodging.** While walking, it steers around tree trunks, game totems and markers in the next 3.5 m.
 - **Getting unstuck.** If it tries to move but has moved less than 15 cm for 0.8 seconds, it steps 3 m in a random direction and then replans.
-- **Sprinting.** It sprints on long stretches when it has stamina to spare, and keeps a sprint going for at least 0.35 seconds so its speed does not flicker. It saves enough stamina for a keep-up jump. Bots start in plain shoes, with a small stamina bar. When they can pay, are not on a quest, and a cobbler is within 80 m, they walk there and buy runner boots; they do not buy other boots yet. In both, stamina comes back only while they stand still.
+- **Sprinting.** It sprints on long stretches when it has stamina to spare, and keeps a sprint going for at least 0.35 seconds so its speed does not flicker. Bots start in plain shoes, with a small stamina bar. When they can pay, are not on a quest, and a cobbler is within 80 m, they walk there and buy runner boots; they do not buy other boots yet. In both, stamina comes back only while they stand still.
 - **Storms.** When a lightning circle shows near it, a bot runs from it after a reaction of 0.15 to 0.6 seconds (fixed for each bot). The ground under the cloud is wet and only sprint boots grip there, so a bot in any other boots walks out from under the cloud. A bot in sprint boots stays and goes for lightning glass within 15 m, as long as no bolt is marked on it. Since bots do not buy boots yet, only a bot put in sprint boots (in a test, say) farms the glass.
 
 ## Where bots come from

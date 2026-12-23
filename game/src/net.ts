@@ -14,8 +14,8 @@ import {
   emptyInput,
   GameResult,
   JUMP_AIR_TIME,
+  JUMP_EARLY,
   JUMP_SPEED,
-  JUMP_STAMINA,
   Player,
   PlayerInput,
   Sim,
@@ -648,6 +648,7 @@ export function sanitizeInput(prev: PlayerInput, i: PlayerInput): PlayerInput {
       ? { duelFriends: prev.duelFriends ?? (i.duelFriends as unknown[]).filter(isTag).slice(0, MAX_FRIENDS) }
       : {}),
     hold: !!i?.hold,
+    ...(i?.block ? { block: true } : {}),
     ...cleanOrders(prev, i),
     ...(typeof i?.aim === 'number' && Number.isFinite(i.aim) ? { aim: i.aim } : {}),
     ...(typeof i?.aimDist === 'number' && Number.isFinite(i.aimDist) ? { aimDist: i.aimDist } : {}),
@@ -711,6 +712,8 @@ export class Guest {
   private hostJump = { jumpY: 0, jumpVy: 0 };
   private clock = 0;
   private ownJumpAt = -Infinity;
+  /** Until when our last press of Space still counts, as on the host (see JUMP_EARLY). */
+  private jumpAskedUntil = -Infinity;
   private lastEventSeq = 0;
   private seq = -1;
   /** The latest state from the host, as sent. */
@@ -945,11 +948,17 @@ export class Guest {
       z.y += (t.y - z.y) * k;
     }
     for (const p of sim.players) {
-      // Jumps rise and fall between snapshots. Ours starts here, if the host will let it:
-      // it ignores a jump while it still sees us in the air.
-      if (p.id === this.myId && input?.jump && !p.ghost && !p.ride && !sim.isStunned(p) && !airborne(p) && !airborne(this.hostJump) && p.stamina >= JUMP_STAMINA) {
-        p.jumpVy = JUMP_SPEED;
-        this.ownJumpAt = this.clock;
+      // Jumps rise and fall between snapshots. Ours starts here, by the same rules as on the host.
+      // The host may still have us in the air from the last jump, but it runs behind us: by the
+      // time it gets this press we have landed there too, give or take JUMP_EARLY.
+      if (p.id === this.myId) {
+        if (p.ghost || p.ride || sim.isStunned(p)) this.jumpAskedUntil = -Infinity;
+        else if (input?.jump) this.jumpAskedUntil = this.clock + JUMP_EARLY;
+        if (this.jumpAskedUntil >= this.clock && !airborne(p)) {
+          p.jumpVy = JUMP_SPEED;
+          this.ownJumpAt = this.clock;
+          this.jumpAskedUntil = -Infinity;
+        }
       }
       stepFall(p, dt);
       const t = this.targets.get(p.id);

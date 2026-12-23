@@ -43,6 +43,7 @@ import {
   SHIELD_SPEED,
   STUN_IMMUNE,
   STUN_SECONDS,
+  SWORD_SHIELD_LOWER,
   WEAPON_LIFE,
   WEAPON_SURVIVAL,
   WEAPONS,
@@ -385,12 +386,13 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <tr><td>Mouse up, <kbd>R</kbd> / <kbd>V</kbd></td><td>Look and aim up or down, for example into the trees at a pigeon shoot.</td></tr>
         <tr><td><kbd>Shift</kbd></td><td>Sprint. Uses stamina.</td></tr>
         <tr><td><kbd>C</kbd></td><td>Sneak: move slower and stay hidden. Press again, or sprint, to stop.</td></tr>
-        <tr><td><kbd>Space</kbd></td><td>Jump, about ${r1(JUMP_HEIGHT)} m high. Costs a little stamina. The only way to touch a keep-up ball.</td></tr>
+        <tr><td><kbd>Space</kbd></td><td>Jump, about ${r1(JUMP_HEIGHT)} m high. Costs no stamina. The only way to touch a keep-up ball.</td></tr>
         <tr><td><kbd>E</kbd> (hold)</td><td>Interact: start a game at its totem or post, pick a flower, take a crown, get a keep-up ball, pick a pocket while sneaking,
         take a totem's quest, come back to life at a revival totem (or for revenge at a judge totem), open a shack (a market also as a ghost), or read a monument and donate.</td></tr>
         <tr><td><kbd>X</kbd></td><td>Get on the bike next to you (or on its back, if someone drives it), or up the ladder of a zeppelin; or off the one you are on.</td></tr>
         <tr><td><kbd>F</kbd> or left click</td><td>Use what you hold, toward where you look: swing a blade, shoot a bow, raise the shield (hold to keep it up), or sling a stone.
         A click only does this while the mouse is locked.</td></tr>
+        <tr><td>Right mouse button (hold)</td><td>Hold up the shield, if you carry one. With a sword and shield, this is the only way to raise it. Works while the mouse is locked.</td></tr>
         <tr><td><kbd>Q</kbd></td><td>Sixth sense: on a revenge, where your killer is; on a player's kill contract, where the target is; as a ghost, the way to a revival totem. (To find a flower, use the flower finding ritual: <kbd>B</kbd>.)</td></tr>
         <tr><td><kbd>T</kbd>, then <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></td><td>Totem finding spell: any totem, a devil totem or an angel totem. As a ghost who can take revenge: the way to a judge totem.</td></tr>
         <tr><td><kbd>G</kbd> (or <kbd>T</kbd>, then <kbd>4</kbd>)</td><td>Sense your friends: are they in this game, and which way.</td></tr>
@@ -816,6 +818,13 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>Raise it into someone, or walk into them with it up, and once it has been up for ${r1(BASH_DELAY)} s you knock their weapon out of their hands. They have only the slingshot until
         they buy another at a shack or pick one up. A shield cannot knock away another shield.</li>
         <li>A shield cannot kill. In a duel, losing your weapon to a shield ends the duel with no winner.</li>
+      </ul>
+      <h4>The sword and shield</h4>
+      <ul>
+        <li><kbd>F</kbd> or left click swings the sword. Hold the <b>right mouse button</b> to hold up the shield.</li>
+        <li>You cannot do both at once: a swing you started is finished first, and after lowering the shield it takes ${r1(SWORD_SHIELD_LOWER)} s before you can strike.</li>
+        <li>The shield blocks and slows you like the other one, but it <b>only blocks</b>: it knocks no weapons away.</li>
+        <li>As it has a shield, no shield can knock it out of your hands.</li>
       </ul>`,
   },
   ...SHACKS.flatMap((b) => b.manual.page ?? []),

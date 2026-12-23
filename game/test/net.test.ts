@@ -83,6 +83,16 @@ describe('multiplayer snapshots', () => {
     for (let i = 0; i < 60; i++) guest.smooth(mirror, 1 / 60);
     expect(drawnMe()).toBe(0);
 
+    // Pressed again right after landing, while the host still has us in the air: drawn at once.
+    me.input = { ...emptyInput(), jump: true };
+    for (let i = 0; i < 3; i++) host.step(1 / 60);
+    send();
+    guest.smooth(mirror, 1 / 60, { ...emptyInput(), jump: true });
+    expect(drawnMe()).toBeGreaterThan(0);
+    for (let i = 0; i < 60; i++) host.step(1 / 60);
+    for (let i = 0; i < 60; i++) guest.smooth(mirror, 1 / 60);
+    expect(drawnMe()).toBe(0);
+
     // A jump only the host saw (long after ours) is drawn too.
     for (let i = 0; i < Math.ceil((JUMP_AIR_TIME + 1) * 60); i++) guest.smooth(mirror, 1 / 60);
     me.input = { ...emptyInput(), jump: true };

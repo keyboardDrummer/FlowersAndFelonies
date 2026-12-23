@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { makeSnapshot } from '../src/net';
+import { makeSnapshot, sanitizeInput } from '../src/net';
 import { AIDirector } from '../src/sim/ai';
 import { add, dist, v } from '../src/sim/math';
 import { populate } from '../src/sim/roster';
@@ -21,6 +21,7 @@ import { SHACK_RANGE, shackFor } from '../src/sim/shacks';
 import {
   BASH_DELAY,
   DROPPED_SECONDS,
+  SWORD_SHIELD_LOWER,
   Weapon,
   weaponSpec,
 } from '../src/sim/weapons';
@@ -351,6 +352,57 @@ describe('the shield', () => {
     expect(b.quest?.kind).toBe('revenge');
     expect(b.item).not.toBeNull();
     expect(b.item).not.toBe('shield');
+  });
+});
+
+describe('the sword and shield', () => {
+  it('swings on use, and raises the shield only on block', () => {
+    const { sim, a, b } = setup();
+    a.carried = a.item = 'swordShield';
+    face(a, b, 1.5);
+    press(sim, a, { use: true, hold: true, aim: 0 });
+    expect(a.action?.kind).toBe('swing');
+    // The shield waits for the swing to finish.
+    press(sim, a, { block: true, aim: 0 });
+    expect(a.action?.kind).toBe('swing');
+    wait(sim, SWORD_WINDUP + 0.1);
+    expect(b.ghost).toBe(true);
+    for (let t = 0; t < 1; t += DT) press(sim, a, { block: true, aim: 0 });
+    expect(sim.isBlocking(a)).toBe(true);
+    // No strike from behind the shield; soon after lowering it, there is.
+    press(sim, a, { block: true, use: true, aim: 0 });
+    expect(a.action?.kind).toBe('block');
+    wait(sim, SWORD_SHIELD_LOWER + 0.15);
+    press(sim, a, { use: true, aim: 0 });
+    expect(a.action?.kind).toBe('swing');
+  });
+
+  it('blocks from the front but takes no weapon, and no shield takes it', () => {
+    const { sim, a, b } = setup();
+    a.carried = a.item = 'sword';
+    b.carried = b.item = 'swordShield';
+    face(a, b, 1.2);
+    b.input = { ...emptyInput(), block: true, aim: Math.PI };
+    press(sim, a, { use: true, aim: 0 });
+    for (let t = 0; t < 1; t += DT) press(sim, b, { block: true, aim: Math.PI });
+    expect(sim.events.some((e) => e.type === 'block')).toBe(true);
+    expect(b.ghost).toBe(false);
+    expect(a.item).toBe('sword');
+    a.carried = a.item = 'shield';
+    for (let t = 0; t < 1; t += DT) press(sim, a, { block: true, aim: 0 });
+    expect(sim.isBlocking(a)).toBe(true);
+    expect(b.item).toBe('swordShield');
+  });
+
+  it('has its right mouse button reach the host', () => {
+    expect(sanitizeInput(emptyInput(), { ...emptyInput(), block: true }).block).toBe(true);
+    expect(sanitizeInput({ ...emptyInput(), block: true }, emptyInput()).block).toBeFalsy();
+  });
+
+  it('does nothing with the right button without a shield', () => {
+    const { sim, a } = setup();
+    press(sim, a, { block: true });
+    expect(a.action).toBeNull();
   });
 });
 

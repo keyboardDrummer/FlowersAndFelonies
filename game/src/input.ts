@@ -61,18 +61,20 @@ export class HumanInput {
     let dragging = false;
     canvas.addEventListener('mousedown', (e) => {
       if (!this.enabled) return;
-      // With the mouse locked, a left click attacks or raises the shield.
+      // With the mouse locked, a left click attacks or raises the shield; holding the right button always raises the shield.
       if (document.pointerLockElement === canvas) {
         if (e.button === 0) {
           this.pressed.add('Mouse0');
           this.keys.add('Mouse0');
-        }
+        } else if (e.button === 2) this.keys.add('Mouse2');
       } else dragging = true;
     });
     window.addEventListener('mouseup', (e) => {
       dragging = false;
       if (e.button === 0) this.keys.delete('Mouse0');
+      if (e.button === 2) this.keys.delete('Mouse2');
     });
+    canvas.addEventListener('contextmenu', (e) => e.preventDefault());
     document.addEventListener('mousemove', (e) => {
       if (document.pointerLockElement !== canvas && !dragging) return;
       view.cameraYaw -= e.movementX * 0.0025;
@@ -224,6 +226,7 @@ export class HumanInput {
       ...(ritual ? { ritual: ritual.kind, ...(ritual.friends ? { duelFriends: ritual.friends } : {}) } : {}),
       use,
       hold: !placing && (k('KeyF') || k('Mouse0')),
+      ...(!placing && k('Mouse2') ? { block: true } : {}),
       // Attacks and the shield go where the camera looks, and you always face that way too,
       // so S walks you backwards (to keep an eye on whoever passed you the ball).
       aim: yaw,

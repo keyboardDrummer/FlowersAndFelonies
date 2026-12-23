@@ -21,10 +21,13 @@ import {
   BLOCK_COOLDOWN,
   BLOCK_TIME,
   BOW_SHOT,
+  hasShield,
+  isSword,
   shotStats,
   SLING_SHOT,
   STUN_IMMUNE,
   STUN_SECONDS,
+  SWORD_SHIELD_LOWER,
   Weapon,
   WEAPON_SURVIVAL,
   weaponClass,
@@ -201,7 +204,28 @@ export class CombatRules extends OnSim {
     this.log('stun', `${by ? by.name : 'Someone'} stunned ${q.name} with a stone`, 'info', by ? [by.id, q.id] : [q.id], q.pos);
   }
 
+  /** The shield goes up, if the hands are free for it. A swing under way is committed, so it comes first. */
+  raiseShield(this: Sim, p: Player, input: PlayerInput) {
+    if (p.ghost || p.action || this.time < p.readyAt || !this.handsFree(p) || this.aloft(p)) return;
+    if (input.aim !== undefined) p.facing = input.aim;
+    p.pickTarget = null;
+    p.pickProgress = 0;
+    p.combo = null;
+    p.action = { kind: 'block', start: this.time, end: this.time + BLOCK_TIME };
+    p.readyAt = p.action.end + this.shieldPause(p);
+    this.log('raise', `${p.name} raises a shield`, 'info', [p.id], p.pos, undefined, 'shield');
+  }
+
+  /** How long after lowering the shield the hands are free again. */
+  shieldPause(this: Sim, p: Player): number {
+    return p.item === 'shield' ? BLOCK_COOLDOWN - BLOCK_TIME : SWORD_SHIELD_LOWER;
+  }
+
   use(this: Sim, p: Player, input: PlayerInput) {
+    if (p.item === 'shield') {
+      this.raiseShield(p, input);
+      return;
+    }
     if (p.ghost || !p.item || p.action || this.time < p.readyAt || !this.handsFree(p)) return;
     // From up in a zeppelin a blade reaches nobody.
     if (this.aloft(p) && weaponClass(p.item) !== 'bow') return;
@@ -210,7 +234,7 @@ export class CombatRules extends OnSim {
     p.pickProgress = 0;
     const t = this.time;
     const strike = weaponSpec(p.item)?.strike;
-    if (p.item === 'sword') {
+    if (isSword(p.item)) {
       const c = p.combo && t <= p.combo.until && p.combo.step < 2 ? p.combo.step + 1 : 0;
       const windup = c === 0 ? SWORD_WINDUP : c === 1 ? SWORD_COMBO_WINDUP : SWORD_FINISHER_WINDUP;
       p.action = { kind: 'swing', start: t, end: t + windup, step: c };
@@ -218,10 +242,6 @@ export class CombatRules extends OnSim {
       p.action = { kind: 'swing', start: t, end: t + strike.windup, step: 0 };
     } else if (p.item === 'slingshot') {
       p.action = { kind: 'draw', start: t, end: t + SLING_DRAW };
-    } else if (p.item === 'shield') {
-      p.action = { kind: 'block', start: t, end: t + BLOCK_TIME };
-      p.readyAt = t + BLOCK_COOLDOWN;
-      this.log('raise', `${p.name} raises a shield`, 'info', [p.id], p.pos, undefined, 'shield');
     } else {
       p.action = { kind: 'draw', start: t, end: t + shotStats(p.item).draw };
       this.log('draw', `${p.name} draws the ${weaponSpec(p.item)!.name.toLowerCase()}`, 'info', [p.id], p.pos, undefined, p.item as Weapon);
@@ -234,13 +254,13 @@ export class CombatRules extends OnSim {
     // A drawn bow and a raised shield follow the aim; a swing is committed.
     if (a.kind !== 'swing' && input.aim !== undefined) p.facing = input.aim;
     if (a.kind === 'block') {
-      if (input.hold && p.item === 'shield') {
+      if ((input.block || (input.hold && p.item === 'shield')) && hasShield(p.item)) {
         // Held: the shield stays up; the pause before raising it again starts on letting go.
         a.end = Math.max(a.end, this.time + 0.05);
-        p.readyAt = Math.max(p.readyAt, a.end + BLOCK_COOLDOWN - BLOCK_TIME);
+        p.readyAt = Math.max(p.readyAt, a.end + this.shieldPause(p));
       }
-      if (this.time >= a.end || p.item !== 'shield') p.action = null;
-      else if (this.time >= a.start + BASH_DELAY) this.shieldBash(p);
+      if (this.time >= a.end || !hasShield(p.item)) p.action = null;
+      else if (p.item === 'shield' && this.time >= a.start + BASH_DELAY) this.shieldBash(p);
       return;
     }
     if (this.time < a.end) return;
@@ -278,10 +298,10 @@ export class CombatRules extends OnSim {
     return this.isBlocking(p) && Math.abs(angleDiff(heading(sub(from, p.pos)), p.facing)) <= BLOCK_ARC;
   }
 
-  /** A raised shield pushed into someone holding a weapon takes it away from them. Another shield it cannot take, nor a slingshot. */
+  /** A raised shield pushed into someone holding a weapon takes it away from them. Another shield it cannot take (with or without a sword), nor a slingshot. */
   shieldBash(this: Sim, p: Player) {
     for (const q of this.players) {
-      if (q === p || q.ghost || !q.item || q.item === 'slingshot' || q.item === 'shield' || this.shareRide(p, q) || this.aloft(q)) continue;
+      if (q === p || q.ghost || !q.item || q.item === 'slingshot' || hasShield(q.item) || this.shareRide(p, q) || this.aloft(q)) continue;
       if (dist(p.pos, q.pos) > BASH_RANGE + 2 * PLAYER_RADIUS) continue;
       if (Math.abs(angleDiff(heading(sub(q.pos, p.pos)), p.facing)) > BLOCK_ARC) continue;
       this.disarm(q, p);

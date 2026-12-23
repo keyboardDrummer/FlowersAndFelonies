@@ -37,6 +37,8 @@ export interface PlayerInput {
   use: boolean;
   /** Held down: keep the shield raised for as long as it is held. */
   hold?: boolean;
+  /** Held down: raise the shield and keep it up (the right mouse button). The only way with a sword in the other hand. */
+  block?: boolean;
   /** Pressed this tick: jump. */
   jump?: boolean;
   /** Direction to attack or block in (radians); defaults to the facing. */

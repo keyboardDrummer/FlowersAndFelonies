@@ -33,7 +33,6 @@ import {
   JUMP_GRAVITY,
   JUMP_MIN_HEIGHT,
   JUMP_SPEED,
-  JUMP_STAMINA,
   PICK_RANGE,
   Pigeon,
   pigeonAt,
@@ -74,7 +73,9 @@ import {
 import { COSMETICS } from './cosmetics';
 import { ownsTrack, radioStations, TRACKS } from './tracks';
 import {
+  BLOCK_ARC,
   GRAB_RANGE,
+  hasShield,
   killsDeer,
   shotStats,
   Weapon,
@@ -297,13 +298,14 @@ export const ARM_WISH: Lean = { peaceful: 0.15, aggressive: 0.6 };
  * playing pigeon shoots, which take the slingshot. (On a quest to kill, it always is.)
  */
 export const ARM_WISH_UNARMED: Lean = { peaceful: 0.35, aggressive: 0.9 };
-/** What it likes to buy, and how much: lone wolves weapons for up close and the crossbow, the others the longbow or the shield. */
+/** What it likes to buy, and how much: lone wolves weapons for up close and the crossbow, the others the longbow or the shield, and the aggressive ones also the sword and shield. */
 const ARM_LIKES: Partial<Record<Weapon, Lean>> = {
   spear: { peaceful: 0, aggressive: { solo: 1, team: 0 } },
   axe: { peaceful: 0, aggressive: { solo: 1, team: 0 } },
   crossbow: { peaceful: 0, aggressive: { solo: 1, team: 0 } },
   longbow: { peaceful: 1, aggressive: { solo: 0, team: 1 } },
   shield: { peaceful: 1, aggressive: { solo: 0, team: 1 } },
+  swordShield: { peaceful: 0, aggressive: 1 },
 };
 /** It does not count as liking a weapon it likes less than this: a lone wolf with a little team spirit buys no shields. */
 const ARM_LIKES_MIN = 0.5;
@@ -471,6 +473,25 @@ const FLEE_SECONDS = 3;
 /** How long bots take to see a lightning mark under them and run (seconds): some are too slow, now and then. */
 const STRIKE_REACTION_MIN = 0.15;
 const STRIKE_REACTION_MAX = 0.6;
+// ---- tactics against bows ---
+/** With a blade and no shield, a bot starts sneaking up on someone with a bow or crossbow from this far (or from their range, if that is less). */
+export const STALK_FROM = 32;
+/** From this close it stops sneaking and rushes them: they have no time to draw. */
+const STALK_RUSH = 4.5;
+/** Someone who has kept facing it this long (seconds) has noticed it: sneaking is no use any more. */
+const STALK_NOTICED = 1.5;
+/** It sneaks up for at most this long (seconds) before it just goes for them. */
+const STALK_PATIENCE = 25;
+/** Someone who looks within this angle (radians) of a bot is looking at it. */
+const LOOKS_AT = 0.3;
+/** Running at a drawn bow it zigzags: this far off the straight line (radians), turning after this long (seconds). */
+const WEAVE_ANGLE = 0.75;
+const WEAVE_MIN = 0.3;
+const WEAVE_MAX = 0.7;
+/** How long a bot takes to see that someone draws or swings at it, and raise its shield (seconds). */
+const GUARD_REACTION = 0.2;
+/** It raises its shield for an arrow that is this close to landing (seconds). */
+const GUARD_ARROW = 0.6;
 /** A bot in sprint boots goes for lightning glass this close. */
 const GLASS_SEEK = 15;
 
@@ -765,6 +786,14 @@ export class BotBrain {
   private lastPos: Vec2;
   private detour: { pos: Vec2; until: number } | null = null;
   private strafe = 1;
+  /** Whether it fights with some thought: sneaks up on bows, zigzags, shields itself (off: to measure what that does). */
+  tactics = true;
+  /** Someone with a bow it sneaks up on: since when, and since when they have been looking at it. */
+  private stalk: { id: number; since: number; last: number; lookedAt: number | null } | null = null;
+  /** The attack it last tried to shield itself from: whose, when it last saw it coming, and whether it is in time for it. */
+  private guardRoll: { by: number; last: number; up: boolean } | null = null;
+  /** Until when it runs to this side while zigzagging. */
+  private weaveUntil = 0;
   /** Current route from the path finder. */
   path: Vec2[] | null = null;
   private pathGoal: Vec2 = v(0, 0);
@@ -1552,8 +1581,8 @@ export class BotBrain {
       const reread = Math.max(KEEPUP_REREAD, Math.min(1, this.timeLeft(b) / 1.2));
       const spot = add(b.target, scale(this.misjudge(b), reread));
       const d = dist(p.pos, spot);
-      // Sprint there, but keep enough stamina for the jump.
-      if (d > 0.25) this.moveTo(input, spot, d > 3 && p.stamina > JUMP_STAMINA + 0.4);
+      // Sprint there, but not until the bar is empty.
+      if (d > 0.25) this.moveTo(input, spot, d > 3 && p.stamina > 0.4);
       input.face = this.passAim(f, b.target, mates);
       this.timeJump(input, b);
       return;
@@ -1660,7 +1689,7 @@ export class BotBrain {
   private timeJump(input: PlayerInput, b: Ball) {
     const sim = this.sim;
     const p = this.player;
-    if (p.jumpY > 0 || p.jumpVy > 0 || p.stamina < JUMP_STAMINA || !sim.canTouch(p, b)) return;
+    if (p.jumpY > 0 || p.jumpVy > 0 || !sim.canTouch(p, b)) return;
     if (this.timeLeft(b) > 1.2) return;
     const key = BotBrain.flight(b);
     let plan = this.jumpPlan;
@@ -2706,6 +2735,7 @@ export class BotBrain {
         return;
       }
       if (d > 0.9) this.moveTo(input, q.pos, d > 6 && p.stamina > 0.5);
+      if (this.guardUp(input, q) || this.approachBow(input, q, 1, false)) return;
       if (d < 4) {
         // Up close the shield goes up and stays up, facing them, while it walks in.
         if (!sim.isBlocking(p) && sim.time >= p.readyAt) input.use = true;
@@ -2717,6 +2747,14 @@ export class BotBrain {
     }
     if (cls === 'blade') {
       const reach = weaponSpec(p.item)?.strike?.range ?? SWORD_RANGE;
+      if (hasShield(p.item)) {
+        // Behind the shield while they shoot or swing, still walking in; it strikes once that is over.
+        if (this.guardUp(input, q)) {
+          if (d > reach - 0.6) this.moveTo(input, q.pos, false);
+          return;
+        }
+      }
+      if (this.approachBow(input, q, reach, !hasShield(p.item))) return;
       const inside = weaponSpec(p.item)?.strike?.minRange ?? 0;
       // Too close for a spear's point: step back first.
       if (d < inside + 0.3) {
@@ -2764,6 +2802,101 @@ export class BotBrain {
       input.use = true;
       input.aim = aim;
     }
+  }
+
+  /** Whether q carries something that kills from afar. */
+  private hasBow(q: Player): boolean {
+    return q.item !== 'slingshot' && weaponClass(q.item) === 'bow';
+  }
+
+  /** Raise the shield, or keep it up, if q is about to hit it or an arrow is about to land. Returns whether it does. */
+  private guardUp(input: PlayerInput, q: Player): boolean {
+    const sim = this.sim;
+    const p = this.player;
+    if (!this.tactics || p.action?.kind === 'swing') return false;
+    let from: Vec2 | null = null;
+    let by = q.id;
+    for (const a of sim.arrows) {
+      if (a.owner === p.id) continue;
+      const rel = sub(p.pos, a.pos);
+      const speed = a.speed ?? ARROW_SPEED;
+      const ahead = dot(rel, a.dir);
+      if (ahead < 0 || ahead > speed * GUARD_ARROW || Math.abs(rel.x * a.dir.z - rel.z * a.dir.x) > 1) continue;
+      from = a.pos;
+      by = a.owner;
+      break;
+    }
+    const act = q.action;
+    if (!from && act && act.kind !== 'block' && sim.time - act.start >= GUARD_REACTION) {
+      const d = dist(p.pos, q.pos);
+      const range = act.kind === 'draw' ? shotStats(q.item).maxRange : (weaponSpec(q.item)?.strike?.range ?? SWORD_FINISHER_RANGE) + SWORD_LUNGE + 0.3;
+      if (d < range && Math.abs(angleDiff(heading(sub(p.pos, q.pos)), q.facing)) < (act.kind === 'draw' ? LOOKS_AT : BLOCK_ARC)) from = q.pos;
+    }
+    if (!from) return false;
+    // One roll of its reflex per attack: a draw and the arrow it lets go are the same one.
+    const r = this.guardRoll;
+    if (r?.by === by && sim.time - r.last < 0.1) r.last = sim.time;
+    else this.guardRoll = { by, last: sim.time, up: this.rng.next() < (this.personality.reflex ?? 0.7) };
+    if (!this.guardRoll!.up) return false;
+    input.block = true;
+    input.aim = input.face = heading(sub(from, p.pos));
+    return true;
+  }
+
+  /**
+   * With a blade and no shield, running straight at someone with a bow is asking to be shot. From some way off it
+   * sneaks, around their line of sight and toward their back. If they are on to it, it runs: straight while
+   * they reload, zigzagging while they can shoot. With a shield it does not sneak (`sneaks`), only the rest. Returns whether it moves this way (otherwise: just go for them).
+   */
+  private approachBow(input: PlayerInput, q: Player, reach: number, sneaks: boolean): boolean {
+    const sim = this.sim;
+    const p = this.player;
+    // (A gang attacks all at once: that is its own tactic.)
+    if (!this.tactics || !this.hasBow(q) || this.mode === 'gang') return false;
+    const d = dist(p.pos, q.pos);
+    if (d < STALK_RUSH || p.action) return false;
+    const shot = shotStats(q.item);
+    if (d > Math.min(STALK_FROM, shot.maxRange)) return false;
+    const now = sim.time;
+    let s = this.stalk;
+    // (Lost from sight for a while, or someone else: a new approach.)
+    if (!s || s.id !== q.id || now - s.last > 5) s = this.stalk = { id: q.id, since: now, last: now, lookedAt: null };
+    s.last = now;
+    const toP = heading(sub(p.pos, q.pos));
+    const off = angleDiff(toP, q.facing);
+    const looks = Math.abs(off) < LOOKS_AT && sim.canSeePlayer(q, p);
+    if (!looks) s.lookedAt = null;
+    else s.lookedAt ??= now;
+    const aims = looks && q.action?.kind === 'draw';
+    const noticed = s.lookedAt !== null && now - s.lookedAt > STALK_NOTICED;
+    const reloading = !q.action && q.readyAt > now;
+    if (reloading && (looks || !p.sneaking) && (d - reach) / sprintSpeed(p.skills) < q.readyAt - now + shot.draw) {
+      // Their next shot comes too late.
+      this.moveTo(input, q.pos, p.stamina > 0.3);
+      return true;
+    }
+    if (aims || noticed) {
+      if (!this.nav.clearLine(p.pos, q.pos)) return false;
+      if (now >= this.weaveUntil) {
+        this.strafe *= -1;
+        this.weaveUntil = now + this.rng.range(WEAVE_MIN, WEAVE_MAX);
+      }
+      this.steer(input, add(p.pos, scale(fromHeading(toP + Math.PI + WEAVE_ANGLE * this.strafe), 4)), p.stamina > 0.3);
+      return true;
+    }
+    if (!sneaks || now - s.since > STALK_PATIENCE) return false;
+    const behind = !sim.inView(q, p.pos);
+    // Behind someone who walks on, it has to keep up, and they cannot see it anyway.
+    if (behind && len(q.vel) > WALK_SPEED * SNEAK_SPEED * 0.8) return false;
+    input.sneak = true;
+    if (behind) this.moveTo(input, q.pos, false);
+    else {
+      // Around them, away from where they look, closing in on the way.
+      const side = off >= 0 ? 1 : -1;
+      const at = add(q.pos, scale(fromHeading(q.facing + side * Math.min(Math.PI, Math.abs(off) + 0.7)), Math.max(STALK_RUSH, d * 0.75)));
+      this.moveTo(input, at, false);
+    }
+    return true;
   }
 
   /**

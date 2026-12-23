@@ -84,7 +84,7 @@ export class DuelRules extends OnSim {
     const r = p.ritual;
     if (!r || this.time === r.start) return;
     const broken =
-      p.ghost || len(input.move) > 0.05 || input.use || input.jump || input.interact || !!p.action || !this.canRitualNow(p, r.kind);
+      p.ghost || len(input.move) > 0.05 || input.use || input.block || input.jump || input.interact || !!p.action || !this.canRitualNow(p, r.kind);
     if (broken) {
       p.ritual = null;
       return;
