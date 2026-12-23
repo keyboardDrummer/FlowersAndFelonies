@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Guest, makeSnapshot } from '../src/net';
 import { startPlaytest } from '../src/playtest';
 import { AIDirector } from '../src/sim/ai';
-import { CROWN_CLOSE_PAY, CROWN_GAP, CROWN_GLINT_EVERY, CROWN_GLINT_SECONDS, CROWN_LEASH, CROWN_PAY_SECONDS, CROWN_STAY, CROWN_VEIL, COINS_PER_CROWN } from '../src/sim/crown';
+import { CROWN_CLEAR, CROWN_CLOSE_PAY, CROWN_GAP, CROWN_GLINT_EVERY, CROWN_GLINT_SECONDS, CROWN_LEASH, CROWN_PAY_SECONDS, CROWN_STAY, CROWN_VEIL, COINS_PER_CROWN } from '../src/sim/crown';
 import { Vec2, add, dist, v } from '../src/sim/math';
 import { botProfiles } from '../src/sim/roster';
 import { PlayerInput, SPOT_SECONDS, Sim, emptyInput } from '../src/sim/sim';
@@ -129,9 +129,9 @@ describe('hidden crown', () => {
     const { sim, spot, a, c } = worn();
     hold(sim, CROWN_STAY, { [a.id]: { sneak: true } });
     expect(a.crown).toBeNull();
-    expect(dist(spot.arena.center, c)).toBeGreaterThan(20);
     expect(sim.hasCrown(spot)).toBe(false);
     hold(sim, CROWN_GAP + 0.1);
+    expect(dist(spot.arena.center, c)).toBeGreaterThan(20);
     expect(sim.hasCrown(spot)).toBe(true);
     expect(spot.wearer).toBeNull();
   });
@@ -176,7 +176,7 @@ describe('hidden crown', () => {
     expect(there.crowns[0].glint).not.toBeNull();
     // A guest who takes over as host goes on with the game.
     there.resumeAsHost(undefined);
-    hold(there, CROWN_STAY, { [a.id]: { sneak: true } });
+    hold(there, CROWN_STAY + CROWN_GAP, { [a.id]: { sneak: true } });
     expect(there.player(a.id)!.crown).toBeNull();
     expect(there.crowns[0].arena.id).not.toBe(spot.arena.id);
   });
@@ -186,15 +186,33 @@ describe('hidden crown', () => {
       const sim = new Sim(new World(4, undefined, z), 4);
       const clear = () => sim.crowns.every((c) => sim.totems.every((t) => dist(t.pos, c.arena.center) > c.arena.radius));
       expect(clear(), z.id).toBe(true);
-      for (const c of sim.crowns) sim['moveCrown'](c, undefined);
+      for (const c of sim.crowns) sim['placeCrown'](c);
       for (const t of sim.totems) t.pos = sim.findTotemSpot();
       expect(clear(), z.id).toBe(true);
     }
   });
 
-  it('has a playtest that starts next to a crown', () => {
+  it('comes up away from every living player, also in a full world', () => {
+    let near = 0;
+    for (const seed of [1, 2, 3]) {
+      const sim = new Sim(new World(seed), seed, only);
+      for (let k = 0; k < 12; k++) sim.addPlayer({ name: `P${k}`, color: 0, skills, pos: sim.world.findLand(sim['rng'], v(0, 0), 0, 150) });
+      for (let k = 0; k < 10; k++) {
+        sim['placeCrown'](sim.crowns[0]);
+        if (sim.players.some((p) => dist(p.pos, sim.crowns[0].pos) < CROWN_CLEAR)) near++;
+        // Even without room for all of that, never with someone in its area.
+        expect(Math.min(...sim.players.map((p) => dist(p.pos, sim.crowns[0].pos)))).toBeGreaterThan(sim.crowns[0].arena.radius);
+      }
+    }
+    expect(near).toBeLessThan(10);
+  });
+
+  it('has a playtest with nobody near the crown, and you the closest', () => {
     const sim = new Sim(world, 5, { crowns: 1 });
     const test = startPlaytest('crown', sim, { humanName: 'Me', humanSkills: skills, humanTag: null });
-    expect(dist(test.me.pos, sim.crowns[0].pos)).toBeLessThan(6);
+    const far = (p: { pos: Vec2 }) => dist(p.pos, sim.crowns[0].pos);
+    const radius = sim.crowns[0].arena.radius;
+    expect(far(test.me)).toBeGreaterThan(radius - 2);
+    for (const p of sim.players) if (p !== test.me) expect(far(p)).toBeGreaterThan(far(test.me) + 15);
   });
 });

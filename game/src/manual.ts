@@ -460,7 +460,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
       <ul>
         <li>Seen? Run: the crown makes you a little slower, but they have to get right up to you. A slingshot stone stops you for a moment.</li>
         <li>You lose the crown when you walk out of the area, get on a bike or die. It falls where you were, for anyone to take.</li>
-        <li>A crown stays about ${CROWN_STAY / 60} minutes in one area. Then a new one comes up in another.</li>
+        <li>A crown stays about ${CROWN_STAY / 60} minutes in one area. Then a new one comes up in another, away from everyone.</li>
       </ul>
       <h4>${dot('keepup')}Keep-up</h4>
       <ol>

@@ -62,6 +62,7 @@ import {
 import { BLIND_SPOT_ANGLE, PLAYER_RADIUS } from './constants';
 import {
   COINS_PER_CROWN,
+  CROWN_CLEAR,
   CROWN_CLOSE,
   CROWN_CLOSE_PAY,
   CROWN_GAP,
@@ -1227,7 +1228,7 @@ export class Sim {
     for (let i = 0; i < (opts.crowns ?? zone.games.crowns ?? CROWN_SPOTS); i++) {
       // The first one is not too far from the start.
       const a = (i === 0 ? this.findCrownSite(world.spawnPoint, 40, 130) : null) ?? this.findCrownSite(v(0, 0), 0, world.halfSize * 1.4);
-      if (a) this.crowns.push({ arena: a, pos: { ...a.center }, wearer: null, until: null, freeAt: 0, glintAt: 0, payAt: 0, glint: null });
+      if (a) this.crowns.push({ arena: a, pos: { ...a.center }, wearer: null, until: null, nextAt: null, glintAt: 0, payAt: 0, glint: null });
     }
     this.shackRng = new Rng(seed * 6700417 + 5);
     this.keepNeutralShacks();
@@ -3862,7 +3863,7 @@ export class Sim {
 
   /** Whether there is a crown in this area now. */
   hasCrown(c: CrownSpot): boolean {
-    return this.time >= c.freeAt;
+    return c.nextAt === null;
   }
 
   /** The area with a crown that a player is in, if any. */
@@ -3908,10 +3909,13 @@ export class Sim {
 
   private stepCrowns() {
     for (const c of this.crowns) {
-      if (!this.hasCrown(c)) continue;
+      if (c.nextAt !== null) {
+        if (this.time >= c.nextAt) this.placeCrown(c);
+        continue;
+      }
       const p = c.wearer === null ? undefined : this.player(c.wearer);
       if (c.until !== null && this.time >= c.until) {
-        this.moveCrown(c, p);
+        this.endCrown(c, p);
         continue;
       }
       if (c.wearer === null) continue;
@@ -3956,12 +3960,29 @@ export class Sim {
   }
 
   /** The crown is gone from this area: a new one comes up in another. */
-  private moveCrown(c: CrownSpot, p: Player | undefined) {
+  private endCrown(c: CrownSpot, p: Player | undefined) {
     if (p) p.crown = null;
     this.log('crownGone', 'The crown moved on', 'info', p ? [p.id] : [], c.pos);
-    const from = c.arena;
-    c.arena = this.findCrownSite(from.center, 55, 140, c) ?? this.findCrownSite(from.center, 30, this.world.halfSize * 1.4, c) ?? from;
-    Object.assign(c, { pos: { ...c.arena.center }, wearer: null, until: null, glint: null, freeAt: this.time + CROWN_GAP });
+    Object.assign(c, { wearer: null, until: null, glint: null, nextAt: this.time + CROWN_GAP });
+  }
+
+  /** A new crown comes up, away from everyone: nobody gets it just because they happened to stand there. */
+  private placeCrown(c: CrownSpot) {
+    const living = this.players.filter((p) => !p.ghost);
+    let best: Arena | null = null;
+    let bestRoom = -1;
+    for (let k = 0; k < 16 && bestRoom < CROWN_CLEAR; k++) {
+      const a = this.findCrownSite(c.arena.center, 55, this.world.halfSize * 1.4, c);
+      if (!a) break;
+      const room = Math.min(CROWN_CLEAR, ...living.map((p) => dist(p.pos, a.center)));
+      if (room > bestRoom) {
+        bestRoom = room;
+        best = a;
+      }
+    }
+    c.arena = best ?? this.findCrownSite(c.arena.center, 30, this.world.halfSize * 1.4, c) ?? c.arena;
+    c.pos = { ...c.arena.center };
+    c.nextAt = null;
   }
 
   /** An area for a crown: with places to hide, and apart from the other games. */

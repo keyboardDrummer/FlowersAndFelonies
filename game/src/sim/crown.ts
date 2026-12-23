@@ -29,6 +29,8 @@ export const CROWN_LEASH = 4;
 /** After it was first taken, a crown stays in an area this long; then a new one comes up in another, a little later. */
 export const CROWN_STAY = 240;
 export const CROWN_GAP = 8;
+/** A new crown comes up at least this far from every living player if it can, otherwise as far from them as it can. */
+export const CROWN_CLEAR = 50;
 
 export interface CrownSpot {
   arena: Arena;
@@ -38,8 +40,8 @@ export interface CrownSpot {
   wearer: number | null;
   /** When it goes from here; null until someone takes it for the first time. */
   until: number | null;
-  /** No crown here before this time. */
-  freeAt: number;
+  /** When the next crown comes up, somewhere else; null while there is one here. */
+  nextAt: number | null;
   /** When it glints next, and pays next, while worn. */
   glintAt: number;
   payAt: number;

@@ -24,7 +24,7 @@ export const PLAYTESTS: Playtest[] = [
   {
     id: 'crown',
     label: 'Hidden crown',
-    help: 'You stand next to a crown, with seven AI players around who are after it too. Take it (E) and hide (C) while they look for you, or find whoever has it.',
+    help: 'A crown lies some way ahead of you, and seven AI players come for it from all around. You are the closest. Take it (E) and hide (C) while they look for you, or find whoever has it.',
   },
   {
     id: 'herding',
@@ -102,9 +102,12 @@ function crownTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
   const ai = new AIDirector(sim, (Math.random() * 1e9) | 0);
   // (A map without room for a crown: then around the start.)
   const { center, radius } = sim.crowns[0]?.arena ?? { center: w.spawnPoint, radius: 26 };
-  const me = sim.addPlayer({ name: opts.humanName, color: 0xffc83d, skills: opts.humanSkills, isHuman: true, pos: w.findLand(rng, center, 2.5, 4), tag: opts.humanTag ?? undefined });
-  for (const b of botProfiles(7)) {
-    const p = sim.addPlayer({ name: b.name, color: b.color, skills: b.skills, pos: w.findLand(rng, center, radius * 0.6, radius) });
+  // Nobody starts near it: you just outside its area, the others further off, each from their own side.
+  const start = rng.range(0, Math.PI * 2);
+  const around = (k: number, d: number) => w.findLand(rng, add(center, scale(fromHeading(start + (k / 8) * Math.PI * 2), d)), 0, 5);
+  const me = sim.addPlayer({ name: opts.humanName, color: 0xffc83d, skills: opts.humanSkills, isHuman: true, pos: around(0, radius + 4), tag: opts.humanTag ?? undefined });
+  for (const [k, b] of botProfiles(7).entries()) {
+    const p = sim.addPlayer({ name: b.name, color: b.color, skills: b.skills, pos: around(k + 1, radius + 34) });
     ai.add(p, b.personality).only = 'crown';
   }
   return { me, look: heading(sub(center, me.pos)), step: (dt) => ai.update(dt) };

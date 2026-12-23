@@ -157,9 +157,9 @@ The start zone is a smaller map, 260 × 260 m instead of 320 × 320 m, with thre
 | Pay | 20 coins every 2 s while someone else is in the area, double with one of them within 6 m. Nothing during the head start |
 | Glint | Every 15 s everyone sees the wearer for 1.5 s, and the map and compass keep showing where that was |
 | Finding | The usual sneaking rules: keep looking right at a hiding place for 3 s |
-| Losing it | Walking 4 m out of the area, getting on a bike or dying drops it. After 4 minutes it moves to another area |
+| Losing it | Walking 4 m out of the area, getting on a bike or dying drops it. After 4 minutes it moves to another area, at least 50 m from every living player if there is room |
 | Bots | Know only what they see. With the crown they run from whoever sees them, and move to another bush after every glint |
-| Playtest | `Hidden crown` in the Playtests menu starts you at a crown with seven bots |
+| Playtest | `Hidden crown` in the Playtests menu starts you just outside a crown's area, with seven bots further off on all sides |
 
 ## Pigeon shoot
 
