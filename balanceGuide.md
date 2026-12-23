@@ -45,7 +45,7 @@ still to be confirmed or scrapped. Commands run in `game/`; `x.test.ts` means `n
 | --- | --- | --- | --- | --- |
 | G1 | More risk, more reward: in the same zone, a more dangerous type of game earns more a minute | decided | none yet | Not measured |
 | G2 | The same game earns more in a more dangerous zone, also after what dying costs there | proposed | none yet | Not measured. (`zones.test.ts` checks only that the multipliers go up) |
-| G3 | A bloom supports 4 to 5 players; with more, each earns clearly less | decided | `blooms.test.ts` | Holds (2026-12-22). Measured: 221 coins a minute each with 5 players, 140 with 8. In the average zone with 40 players, its one bloom holds 3.3 of them on average (6 games, bots); without the hidden crown it was 7.0 |
+| G3 | A bloom supports 4 to 5 players; with more, each earns clearly less | decided | `blooms.test.ts` | Holds (2026-12-22). Measured: 221 coins a minute each with 5 players, 140 with 8. In the average zone with 40 players, its one bloom holds 3.5 of them on average (6 games, bots); without the hidden crown it was 7.0 |
 | G4 | Deer take three players to surround (alone it takes sneaking up while they have their backs to you, with a bow or a spear) | decided | `herding.test.ts` | Holds (2026-12-22) |
 | G5 | Several players have a chance to win a game: its outcome is not clear from the start | decided | none yet | Not measured |
 | G6 | Each game is what its type says: solo, cooperative or competitive (see Measuring the type of a game in `designerGuide.md`) | decided | none yet | Broken for keep-up when last measured: cooperative only for the second player |
@@ -145,7 +145,7 @@ Everything a game pays is **base × zone multiplier** for its type of game (`zon
 | Pigeon: perched / in flight | 10 / 20 | solo safe |
 | Keep-up catch | 10 × min(streak + 1, 3), to both the passer and the catcher | cooperative safe |
 | Deer killed | 60, to every player within 22 m and every archer whose shot it dodged in the last 2 s | cooperative safe |
-| Hidden crown | 20 every 2 s for the wearer while others look for them, double with one within 6 m, nothing after 8 s in one place. With bots, each player earns about 270 a minute with 2 players, 120 with 4 and 60 with 8, and keeps the crown for 54, 32 and 26 s | competitive safe |
+| Hidden crown | 20 every 2 s for the wearer while someone else is within 45 m of them, double with one within 6 m, nothing after 8 s in one place. With bots, each player earns about 250 a minute with 2 players, 70 with 4 and 50 with 8, and keeps the crown for 58, 53 and 42 s | competitive safe |
 | Mushroom | 50 to whoever finishes picking it first (5 s) | competitive safe |
 | Kill on a devil's quest | 40 | competitive dangerous |
 | Angel kills or disarms a devil | 60 | competitive dangerous |

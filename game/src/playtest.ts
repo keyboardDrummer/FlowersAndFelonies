@@ -2,6 +2,7 @@
  * Playtests: small, made-up situations to try one thing out, started from a tucked-away part of
  * the start menu. They run as a private game on this browser only.
  */
+import { CROWN_ROOM } from './sim/crown';
 import { Rng, Vec2, add, dist, fromHeading, len, heading, norm, scale, sub } from './sim/math';
 import { BLOOM_RADIUS, Player, Sim, bloomPos, emptyInput } from './sim/sim';
 import { botProfiles } from './sim/roster';
@@ -110,8 +111,8 @@ function crownTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
   // Only this one: otherwise some of the others go and play with another crown.
   sim.crowns.splice(1);
   // (A map without room for a crown: then around the start.)
-  const { center, radius } = sim.crowns[0]?.arena ?? { center: w.spawnPoint, radius: 26 };
-  // Nobody starts near it: you just outside its area, the others further off, each from their own side.
+  const { center, radius } = { center: sim.crowns[0]?.known.pos ?? w.spawnPoint, radius: CROWN_ROOM };
+  // Nobody starts near it: you a short walk away, the others further off, each from their own side.
   const start = rng.range(0, Math.PI * 2);
   const around = (k: number, d: number) => w.findLand(rng, add(center, scale(fromHeading(start + (k / 8) * Math.PI * 2), d)), 0, 5);
   const me = sim.addPlayer({ name: opts.humanName, color: 0xffc83d, skills: opts.humanSkills, isHuman: true, pos: around(0, radius + 4), tag: opts.humanTag ?? undefined });

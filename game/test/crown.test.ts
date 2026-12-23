@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Guest, makeSnapshot } from '../src/net';
 import { startPlaytest } from '../src/playtest';
 import { AIDirector } from '../src/sim/ai';
-import { CROWN_CLEAR, CROWN_CLOSE_PAY, CROWN_DASH, CROWN_GAP, CROWN_GLINT_EVERY, CROWN_GLINT_MIN, CROWN_GLINT_SECONDS, CROWN_LEASH, CROWN_LINGER, CROWN_PAY_SECONDS, CROWN_STAY, CROWN_VEIL, COINS_PER_CROWN } from '../src/sim/crown';
+import { CROWN_CLEAR, CROWN_CLOSE_PAY, CROWN_DASH, CROWN_GAP, CROWN_GLINT_EVERY, CROWN_GLINT_MIN, CROWN_GLINT_SECONDS, CROWN_HUNT, CROWN_LINGER, CROWN_PAY_SECONDS, CROWN_ROOM, CROWN_STAY, CROWN_VEIL, COINS_PER_CROWN } from '../src/sim/crown';
 import { Vec2, add, dist, len, v } from '../src/sim/math';
 import { botProfiles } from '../src/sim/roster';
 import { PlayerInput, SPOT_SECONDS, Sim, emptyInput } from '../src/sim/sim';
@@ -18,7 +18,7 @@ const only = { blooms: 0, mushrooms: 0, herds: 0, shootSpots: 0, ballFields: 0, 
 function setup() {
   const sim = new Sim(world, 3, only);
   const spot = sim.crowns[0];
-  const c = spot.arena.center;
+  const c = { ...spot.known.pos };
   const a = sim.addPlayer({ name: 'A', color: 0, skills, isHuman: true, pos: add(c, v(1, 0)) });
   const b = sim.addPlayer({ name: 'B', color: 0, skills, isHuman: true, pos: add(c, v(-12, 0)) });
   a.facing = b.facing = 0;
@@ -76,7 +76,7 @@ describe('hidden crown', () => {
     expect(a.coins).toBe(COINS_PER_CROWN);
     put(b, add(a.pos, v(-4, 0)));
     expect(sim.crownPay(spot)).toBe(COINS_PER_CROWN * CROWN_CLOSE_PAY);
-    put(b, add(c, v(spot.arena.radius + CROWN_LEASH + 2, 0)));
+    put(b, add(c, v(CROWN_HUNT + 4, 0)));
     expect(sim.crownPay(spot)).toBe(0);
     const had = a.coins;
     hold(sim, CROWN_PAY_SECONDS * 2, { [a.id]: { sneak: true } });
@@ -123,7 +123,7 @@ describe('hidden crown', () => {
     const { sim, spot, a } = worn();
     const from = { ...a.pos };
     hold(sim, 2, { [a.id]: { sneak: true, move: v(0, 1) } });
-    // As fast as walking.
+    // Almost as fast as walking.
     expect(dist(from, a.pos)).toBeGreaterThan(7);
     expect(spot.wearer).toBe(a.id);
     expect(sim.crownPay(spot)).toBeGreaterThan(0);
@@ -150,26 +150,44 @@ describe('hidden crown', () => {
     expect(spot.wearer).toBe(b.id);
   });
 
-  it('falls inside the area when its wearer walks out, dies or leaves', () => {
-    for (const how of ['out', 'dies', 'leaves']) {
-      const { sim, spot, a, c } = worn();
-      if (how === 'out') put(a, add(c, v(spot.arena.radius + CROWN_LEASH + 1, 0)));
-      else if (how === 'dies') a.ghost = true;
+  it('falls where its wearer dies or leaves the game', () => {
+    for (const how of ['dies', 'leaves']) {
+      const { sim, spot, a } = worn();
+      const at = { ...a.pos };
+      if (how === 'dies') a.ghost = true;
       else sim.removePlayer(a.id);
       hold(sim, DT * 2);
       expect(spot.wearer, how).toBeNull();
-      expect(a.crown === null || how === 'leaves', how).toBe(true);
-      expect(dist(spot.pos, c), how).toBeLessThan(spot.arena.radius);
+      expect(dist(spot.pos, at), how).toBeLessThan(7);
+      expect(spot.known.pos, how).toEqual(spot.pos);
     }
   });
 
-  it('moves to another area after a while', () => {
+  it('can be carried anywhere: it pays wherever others are around, and shows up there when it glints', () => {
+    const { sim, spot, a, b, c } = worn();
+    const land = sim.world.findLand(sim['rng'], add(c, v(90, 60)), 0, 20);
+    put(a, land);
+    hold(sim, DT, { [a.id]: { sneak: true } });
+    expect(spot.wearer).toBe(a.id);
+    expect(sim.crownPay(spot)).toBe(0);
+    put(b, add(land, v(-20, 0)));
+    expect(sim.crownPay(spot)).toBeGreaterThan(0);
+    // Nobody knows it is here until it glints.
+    expect(dist(spot.known.pos, a.pos)).toBeGreaterThan(CROWN_HUNT);
+    expect(sim.crownNear(b)).toBeUndefined();
+    hold(sim, CROWN_GLINT_EVERY, { [a.id]: { sneak: true } });
+    expect(dist(spot.known.pos, a.pos)).toBeLessThan(1);
+    expect(sim.crownNear(b)).toBe(spot);
+  });
+
+  it('makes way for one elsewhere after a while', () => {
     const { sim, spot, a, c } = worn();
-    hold(sim, CROWN_STAY, { [a.id]: { sneak: true } });
+    // (Their head start was part of it.)
+    hold(sim, CROWN_STAY - CROWN_VEIL + 0.5, { [a.id]: { sneak: true } });
     expect(a.crown).toBeNull();
     expect(sim.hasCrown(spot)).toBe(false);
     hold(sim, CROWN_GAP + 0.1);
-    expect(dist(spot.arena.center, c)).toBeGreaterThan(20);
+    expect(dist(spot.known.pos, c)).toBeGreaterThan(20);
     expect(sim.hasCrown(spot)).toBe(true);
     expect(spot.wearer).toBeNull();
   });
@@ -179,7 +197,7 @@ describe('hidden crown', () => {
     for (const seed of [1, 2]) {
       const sim = new Sim(new World(seed), seed, only);
       const ai = new AIDirector(sim, seed);
-      for (const b of botProfiles(6)) ai.add(sim.addPlayer({ name: b.name, color: 0, skills: b.skills, pos: sim.world.findLand(sim['rng'], sim.crowns[0].arena.center, 5, 20) }), b.personality).only = 'crown';
+      for (const b of botProfiles(6)) ai.add(sim.addPlayer({ name: b.name, color: 0, skills: b.skills, pos: sim.world.findLand(sim['rng'], sim.crowns[0].known.pos, 5, 20) }), b.personality).only = 'crown';
       for (let t = 0; t < 200; t += DT) {
         ai.update(DT);
         sim.step(DT);
@@ -216,13 +234,33 @@ describe('hidden crown', () => {
     there.resumeAsHost(undefined);
     hold(there, CROWN_STAY + CROWN_GAP, { [a.id]: { sneak: true } });
     expect(there.player(a.id)!.crown).toBeNull();
-    expect(there.crowns[0].arena.id).not.toBe(spot.arena.id);
+    expect(there.crowns[0].id).not.toBe(spot.id);
   });
 
-  it('has no totems in its area, also after it or they moved', () => {
+  it('lasts for a fixed time from when it is first taken, however often it is stolen', () => {
+    const { sim, spot, a, b } = setup();
+    hold(sim, 20);
+    expect(spot.until).toBeNull();
+    hold(sim, DT, { [a.id]: { interact: true } });
+    const until = spot.until!;
+    expect(until - sim.time).toBeCloseTo(CROWN_STAY, 0);
+    for (let k = 0; k < 4; k++) {
+      hold(sim, CROWN_VEIL + 1);
+      const [from, to] = spot.wearer === a.id ? [a, b] : [b, a];
+      put(to, add(from.pos, v(-1.5, 0)));
+      hold(sim, DT, { [to.id]: { interact: true } });
+      expect(spot.wearer).toBe(to.id);
+      expect(spot.until).toBe(until);
+    }
+    hold(sim, until - sim.time + 0.1);
+    expect(sim.hasCrown(spot)).toBe(false);
+    expect(a.crown ?? b.crown).toBeNull();
+  });
+
+  it('comes up with no totems around, also after it or they moved', () => {
     for (const z of Object.values(ZONES)) {
       const sim = new Sim(new World(4, undefined, z), 4);
-      const clear = () => sim.crowns.every((c) => sim.totems.every((t) => dist(t.pos, c.arena.center) > c.arena.radius));
+      const clear = () => sim.crowns.every((c) => sim.totems.every((t) => dist(t.pos, c.known.pos) > CROWN_ROOM));
       expect(clear(), z.id).toBe(true);
       for (const c of sim.crowns) sim['placeCrown'](c);
       for (const t of sim.totems) t.pos = sim.findTotemSpot();
@@ -238,8 +276,8 @@ describe('hidden crown', () => {
       for (let k = 0; k < 10; k++) {
         sim['placeCrown'](sim.crowns[0]);
         if (sim.players.some((p) => dist(p.pos, sim.crowns[0].pos) < CROWN_CLEAR)) near++;
-        // Even without room for all of that, never with someone in its area.
-        expect(Math.min(...sim.players.map((p) => dist(p.pos, sim.crowns[0].pos)))).toBeGreaterThan(sim.crowns[0].arena.radius);
+        // Even without room for all of that, never with someone right there.
+        expect(Math.min(...sim.players.map((p) => dist(p.pos, sim.crowns[0].pos)))).toBeGreaterThan(CROWN_ROOM);
       }
     }
     expect(near).toBeLessThan(10);
@@ -272,7 +310,7 @@ describe('hidden crown', () => {
     const sim = new Sim(world, 5, { crowns: 1 });
     const test = startPlaytest('crown', sim, { humanName: 'Me', humanSkills: skills, humanTag: null });
     const far = (p: { pos: Vec2 }) => dist(p.pos, sim.crowns[0].pos);
-    const radius = sim.crowns[0].arena.radius;
+    const radius = CROWN_ROOM;
     expect(far(test.me)).toBeGreaterThan(radius - 2);
     for (const p of sim.players) if (p !== test.me) expect(far(p)).toBeGreaterThan(far(test.me) + 15);
   });

@@ -371,7 +371,7 @@ function run(
   $('menu').style.display = 'none';
   const view = new WorldView($('app'), sim, me);
   // Start off looking at the nearest game.
-  const games = [...sim.ranges, ...sim.fields, ...sim.crowns].map((g) => sub(g.arena.center, me.pos));
+  const games = [...[...sim.ranges, ...sim.fields].map((g) => g.arena.center), ...sim.crowns.map((c) => c.known.pos)].map((at) => sub(at, me.pos));
   if (games.length) view.cameraYaw = heading(games.reduce((a, b) => (len(b) < len(a) ? b : a)));
   if (typeof debug.look === 'number') view.cameraYaw = debug.look;
   const input = new HumanInput(view);

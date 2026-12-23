@@ -278,7 +278,7 @@ const SLASH_MAT = new THREE.MeshBasicMaterial({
   blending: THREE.AdditiveBlending,
 });
 /** The colours of a pigeon shoot's marker: free, running, resting. */
-/** The colour of a crown's area. */
+/** The colour of the crowns, on the map and in debug mode. */
 export const CROWN_COLOR = 0xffc21a;
 export const SHOOT_COLORS = { free: 0x6ab7ff, running: 0xff9f40, resting: 0x999999 };
 
@@ -449,8 +449,8 @@ export class WorldView {
   private arrowViews: THREE.Group[] = [];
   private pigeonViews = new Map<number, PigeonView>();
   private shootMarkers: GameMarker[] = [];
-  /** The hidden crowns: the crown itself, a glow around it on the ground, and the edge of its area. */
-  private crownViews: { crown: THREE.Group; glow: THREE.Sprite; edge: GameMarker }[] = [];
+  /** The hidden crowns: the crown itself, and a glow around it on the ground. */
+  private crownViews: { crown: THREE.Group; glow: THREE.Sprite }[] = [];
   /** Weapons on the ground, by id. */
   private dropViews = new Map<number, THREE.Object3D>();
   private shackViews = new Map<number, ShackView>();
@@ -1405,21 +1405,13 @@ export class WorldView {
       );
       const crown = buildCrown();
       this.scene.add(crown, glow);
-      const none = new THREE.Mesh();
-      this.crownViews.push({ crown, glow, edge: { group: new THREE.Group(), ring: none, band: none, sway: new THREE.Group(), boundary: null, arenaId: -1 } });
+      this.crownViews.push({ crown, glow });
     }
-    this.crownViews.forEach(({ crown, glow, edge }, i) => {
+    this.crownViews.forEach(({ crown, glow }, i) => {
       const c: CrownSpot | undefined = sim.crowns[i];
       const here = !!c && sim.hasCrown(c);
-      if (edge.boundary) edge.boundary.visible = here;
       crown.visible = glow.visible = false;
       if (!here) return;
-      this.placeMarker(edge, c.arena);
-      const mid = this.near(c.arena.center);
-      edge.boundary!.position.set(mid.x, 0, mid.z);
-      const line = edge.boundary!.material as THREE.MeshBasicMaterial;
-      line.color.setHex(CROWN_COLOR);
-      line.opacity = 0.3 + 0.1 * Math.sin(time * 2);
       if (c.wearer === null) {
         const at = this.near(c.pos);
         const ground = w.groundAt(c.pos);

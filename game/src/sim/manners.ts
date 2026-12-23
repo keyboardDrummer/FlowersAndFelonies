@@ -4,7 +4,7 @@
  * the crowd thins out. Someone who was there before the crowd is left in peace.
  */
 import { BLOOM_COMFORT, BotBrain, FULL, botType, killer } from './ai';
-import { CROWN_LEASH } from './crown';
+import { CROWN_ROOM } from './crown';
 import { Vec2, dist, within } from './math';
 import { BLOOM_RADIUS, Player, Sim, bloomPos } from './sim';
 import { shotStats } from './weapons';
@@ -52,7 +52,7 @@ export class Manners {
     const { sim } = this;
     const places: Place[] = [];
     for (const f of sim.fields) places.push({ key: `b${f.arena.id}`, center: f.arena.center, radius: f.arena.radius + 4, full: FULL.ball });
-    for (const c of sim.crowns) if (sim.hasCrown(c)) places.push({ key: `c${c.arena.id}`, center: c.arena.center, radius: c.arena.radius + CROWN_LEASH, full: FULL.crown });
+    for (const c of sim.crowns) if (sim.hasCrown(c)) places.push({ key: `c${c.id}`, center: c.known.pos, radius: CROWN_ROOM, full: FULL.crown });
     for (const r of sim.ranges) if (r.game) places.push({ key: `s${r.game.id}`, center: r.arena.center, radius: r.arena.radius + 4, full: FULL.shoot });
     for (const b of sim.blooms) places.push({ key: `f${b.id}`, center: bloomPos(b, sim.time), radius: BLOOM_RADIUS, full: BLOOM_COMFORT });
     return places.filter((x) => within(pos, x.center, x.radius));

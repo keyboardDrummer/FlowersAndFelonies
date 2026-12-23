@@ -71,11 +71,13 @@ import {
   CROWN_GLINT_MIN,
   CROWN_GLINT_SECONDS,
   CROWN_GLINT_SOONER,
-  CROWN_LEASH,
+  CROWN_HUNT,
   CROWN_LINGER,
   CROWN_PAY_SECONDS,
   CROWN_REACH,
   CROWN_ROAM,
+  CROWN_ROOM,
+  CROWN_SNEAK,
   CROWN_SPEED,
   CROWN_SPOTS,
   CROWN_SPOT_SECONDS,
@@ -1154,7 +1156,7 @@ export class Sim {
   readonly flowers: Flower[] = [];
   /** Where flowers grow. Only the host moves them; players never get to see more of them than their flowers. */
   readonly blooms: Bloom[] = [];
-  /** The areas with a crown to hide with (see crown.ts). Each moves somewhere else after a while. */
+  /** The crowns to hide with (see crown.ts). After a while, each makes way for one somewhere else. */
   readonly crowns: CrownSpot[] = [];
   private readonly crownRng: Rng;
   /** Mushrooms: a few at a time, each one coming up where nobody is (see mushrooms.ts). */
@@ -1266,7 +1268,7 @@ export class Sim {
     for (let i = 0; i < (opts.crowns ?? zone.games.crowns ?? CROWN_SPOTS); i++) {
       // The first one is not too far from the start.
       const a = (i === 0 ? this.findCrownSite(world.spawnPoint, 40, 130) : null) ?? this.findCrownSite(v(0, 0), 0, world.halfSize * 1.4);
-      if (a) this.crowns.push({ arena: a, pos: { ...a.center }, wearer: null, until: null, nextAt: null, stay: { pos: { ...a.center }, since: 0 }, hiddenAt: 0, glintAt: 0, glintNext: CROWN_GLINT_EVERY, payAt: 0, glint: null });
+      if (a) this.crowns.push({ id: a.id, known: { pos: { ...a.center }, at: 0 }, pos: { ...a.center }, wearer: null, until: null, nextAt: null, stay: { pos: { ...a.center }, since: 0 }, hiddenAt: 0, glintAt: 0, glintNext: CROWN_GLINT_EVERY, payAt: 0, glint: null });
     }
     this.shackRng = new Rng(seed * 6700417 + 5);
     this.keepNeutralShacks();
@@ -1409,7 +1411,7 @@ export class Sim {
   resumeAsHost(c: Partial<SimCounters> | undefined) {
     const above = (ids: number[]) => ids.reduce((m, x) => Math.max(m, x + 1), 1);
     const games = [...this.ranges.map((r) => r.game?.id ?? 0), ...this.results.map((r) => r.gameId)];
-    const arenas = [...this.ranges, ...this.fields, ...this.crowns].map((h) => h.arena.id);
+    const arenas = [...[...this.ranges, ...this.fields].map((h) => h.arena.id), ...this.crowns.map((c) => c.id)];
     this.eventSeq = Math.max(this.eventSeq, c?.eventSeq ?? 0, ...this.events.map((e) => e.seq));
     this.nextPlayerId = Math.max(this.nextPlayerId, c?.nextPlayerId ?? 0, above(this.players.map((p) => p.id)));
     this.nextFlowerId = Math.max(this.nextFlowerId, c?.nextFlowerId ?? 0, above(this.flowers.map((f) => f.id)), above(this.mushrooms.map((m) => m.id)));
@@ -2121,7 +2123,7 @@ export class Sim {
     if (p.action) speed *= p.action.kind === 'block' ? SHIELD_SPEED : 0.5;
     // Walking (or sprinting) backwards, against the way you face, is a little slower.
     if (moving && Math.abs(angleDiff(heading(move), p.facing)) > Math.PI / 2) speed *= BACKWARD_SPEED;
-    if (p.crown && !p.sneaking) speed *= CROWN_SPEED;
+    if (p.crown) speed *= p.sneaking ? CROWN_SNEAK : CROWN_SPEED;
     if (p.ghost) speed = WALK_SPEED * GHOST_SPEED;
     if (moving && !p.ghost) {
       // Uphill is slower, downhill a little faster.
@@ -2889,7 +2891,8 @@ export class Sim {
         ? wrap(add(near, scale(fromHeading(rng.range(0, Math.PI * 2)), rng.range(20, 60))))
         : v(rng.range(-lim, lim), rng.range(-lim, lim));
       if (w.blocked(c) || w.streamDistAt(c) < 4 || w.obstaclesNear(c, 2).length > 0) continue;
-      if ([...this.fields, ...this.crowns].some((h) => dist(c, h.arena.center) < h.arena.radius + 6)) continue;
+      if (this.fields.some((h) => dist(c, h.arena.center) < h.arena.radius + 6)) continue;
+      if (this.crowns.some((h) => dist(c, h.known.pos) < CROWN_ROOM + 6)) continue;
       if (this.ranges.some((r) => dist(c, r.arena.center) < r.arena.radius * 0.6)) continue;
       if (!relax && this.totems.some((t) => dist(c, t.pos) < 25)) continue;
       if (!relax && this.shacks.some((s) => dist(c, s.pos) < 12)) continue;
@@ -3932,7 +3935,7 @@ export class Sim {
       if (wet || hi - lo > (relax ? 6 : 3.5)) continue;
       if (this.ranges.some((s) => dist(c, s.arena.center) < s.arena.radius + r + 8)) continue;
       if (this.fields.some((f) => dist(c, f.arena.center) < r * 2 + 30)) continue;
-      if (this.crowns.some((h) => dist(c, h.arena.center) < h.arena.radius + r)) continue;
+      if (this.crowns.some((h) => dist(c, h.known.pos) < CROWN_ROOM + r)) continue;
       return { id: this.nextArenaId++, center: c, radius: r };
     }
     return null;
@@ -4142,20 +4145,24 @@ export class Sim {
   // ---- the hidden crown -------------------------------------------------------
   // (The rules in short are at the top of crown.ts.)
 
-  /** Whether there is a crown in this area now. */
+  /** Whether it is there now: between two crowns there is none for a moment. */
   hasCrown(c: CrownSpot): boolean {
     return c.nextAt === null;
   }
 
-  /** The area with a crown that a player is in, if any. */
-  crownAreaOf(p: Player): CrownSpot | undefined {
+  /** The crown a player has something to do with, if any: the one they wear, or the nearest one last known to be around here. */
+  crownNear(p: Player): CrownSpot | undefined {
     if (p.ghost) return undefined;
-    return this.crowns.find((c) => this.hasCrown(c) && within(p.pos, c.arena.center, c.arena.radius + CROWN_LEASH));
+    if (p.crown) return this.crowns.find((c) => c.wearer === p.id);
+    let best: CrownSpot | undefined;
+    for (const c of this.crowns)
+      if (this.hasCrown(c) && within(p.pos, c.known.pos, CROWN_HUNT) && (!best || dist(p.pos, c.known.pos) < dist(p.pos, best.known.pos))) best = c;
+    return best;
   }
 
-  /** Who looks for the crown: everyone alive in its area but its wearer. */
+  /** Who may be looking for the crown: everyone alive around its wearer, wherever that is. */
   crownSeekers(c: CrownSpot): Player[] {
-    return this.players.filter((p) => !p.ghost && p.id !== c.wearer && within(p.pos, c.arena.center, c.arena.radius + CROWN_LEASH));
+    return this.players.filter((p) => !p.ghost && p.id !== c.wearer && within(p.pos, c.pos, CROWN_HUNT));
   }
 
   /** The crown a player can take right now, if any: from the ground, or off the head of someone they see. */
@@ -4176,6 +4183,7 @@ export class Sim {
     p.pickProgress = 0;
     c.wearer = p.id;
     c.pos = { ...p.pos };
+    c.known = { pos: { ...p.pos }, at: this.time };
     c.until ??= this.time + CROWN_STAY;
     c.glint = null;
     c.stay = { pos: { ...p.pos }, since: this.time + CROWN_VEIL };
@@ -4203,7 +4211,7 @@ export class Sim {
         continue;
       }
       if (c.wearer === null) continue;
-      if (!p || p.ghost || p.ride || !within(p.pos, c.arena.center, c.arena.radius + CROWN_LEASH)) {
+      if (!p || p.ghost || p.ride) {
         this.dropCrown(c, p);
         continue;
       }
@@ -4211,6 +4219,7 @@ export class Sim {
       if (!within(p.pos, c.stay.pos, CROWN_ROAM)) c.stay = { pos: { ...p.pos }, since: this.time };
       if (this.time >= c.glintAt) {
         c.glint = { pos: { ...p.pos }, at: this.time };
+        c.known = c.glint;
         c.glintAt = this.time + c.glintNext;
         c.glintNext = Math.max(CROWN_GLINT_MIN, c.glintNext - CROWN_GLINT_SOONER);
         p.crown!.glintUntil = this.time + CROWN_GLINT_SECONDS;
@@ -4236,7 +4245,7 @@ export class Sim {
     return this.pay.crown * (seekers.some((q) => within(q.pos, c.pos, CROWN_CLOSE)) ? CROWN_CLOSE_PAY : 1);
   }
 
-  /** The crown falls: its wearer died, left, got on a bike or walked out of the area. */
+  /** The crown falls: its wearer died, left the game or got on a bike. */
   private dropCrown(c: CrownSpot, p: Player | undefined) {
     if (p) {
       p.crown = null;
@@ -4244,17 +4253,16 @@ export class Sim {
     }
     c.wearer = null;
     c.glint = null;
-    // Never out of reach: just inside the edge at most, and on dry land.
-    const off = sub(c.pos, c.arena.center);
-    if (len(off) > c.arena.radius - 1) c.pos = wrap(add(c.arena.center, scale(norm(off), c.arena.radius - 1)));
+    // Never out of reach: on dry land.
     if (this.world.blocked(c.pos)) c.pos = this.world.findLand(this.crownRng, c.pos, 0, 6);
+    c.known = { pos: { ...c.pos }, at: this.time };
     this.log('crownDrop', p ? `${p.name} lost the crown` : 'The crown lies on the ground', 'info', p ? [p.id] : [], c.pos);
   }
 
-  /** The crown is gone from this area: a new one comes up in another. */
+  /** This crown is gone: a new one comes up somewhere else. */
   private endCrown(c: CrownSpot, p: Player | undefined) {
     if (p) p.crown = null;
-    this.log('crownGone', 'The crown moved on', 'info', p ? [p.id] : [], c.pos);
+    this.log('crownGone', 'The crown disappeared', 'info', p ? [p.id] : [], c.pos);
     Object.assign(c, { wearer: null, until: null, glint: null, nextAt: this.time + CROWN_GAP });
   }
 
@@ -4264,7 +4272,7 @@ export class Sim {
     let best: Arena | null = null;
     let bestRoom = -1;
     for (let k = 0; k < 16 && bestRoom < CROWN_CLEAR; k++) {
-      const a = this.findCrownSite(c.arena.center, 55, this.world.halfSize * 1.4, c);
+      const a = this.findCrownSite(c.known.pos, 55, this.world.halfSize * 1.4, c);
       if (!a) break;
       const room = Math.min(CROWN_CLEAR, ...living.map((p) => dist(p.pos, a.center)));
       if (room > bestRoom) {
@@ -4272,21 +4280,23 @@ export class Sim {
         best = a;
       }
     }
-    c.arena = best ?? this.findCrownSite(c.arena.center, 30, this.world.halfSize * 1.4, c) ?? c.arena;
-    c.pos = { ...c.arena.center };
+    best ??= this.findCrownSite(c.known.pos, 30, this.world.halfSize * 1.4, c);
+    c.id = best?.id ?? this.nextArenaId++;
+    c.pos = { ...(best?.center ?? c.known.pos) };
+    c.known = { pos: { ...c.pos }, at: this.time };
     c.stay = { pos: { ...c.pos }, since: this.time };
     c.nextAt = null;
   }
 
-  /** An area for a crown: with places to hide, and apart from the other games. */
+  /** A place for a crown to come up: with places to hide around it, and apart from the other games. */
   private findCrownSite(near: Vec2, minDist: number, maxDist: number, self?: CrownSpot): Arena | null {
     for (let attempt = 0; attempt < 150; attempt++) {
       const a = this.world.findCrownSite(this.crownRng, near, minDist, maxDist, this.nextArenaId);
       if (!a) return null;
-      if (this.crowns.some((h) => h !== self && dist(h.arena.center, a.center) < h.arena.radius + a.radius + 15)) continue;
+      if (this.crowns.some((h) => h !== self && dist(h.known.pos, a.center) < 2 * CROWN_ROOM + 15)) continue;
       if (this.fields.some((h) => dist(h.arena.center, a.center) < h.arena.radius + a.radius)) continue;
       if (this.ranges.some((r) => dist(r.arena.center, a.center) < (r.arena.radius + a.radius) * 0.65)) continue;
-      // No totems among those who hide: a devil there would spoil a safe game.
+      // No totems where the game starts: a devil there would spoil a safe game.
       if (this.totems.some((t) => dist(t.pos, a.center) < a.radius + 6)) continue;
       if (this.shacks.some((t) => dist(t.pos, a.center) < 8)) continue;
       this.nextArenaId++;
@@ -4488,9 +4498,9 @@ export class Sim {
       .map(norm);
   }
 
-  /** The games of the map that blooms keep away from. */
+  /** The games of the map that blooms keep away from. (Not the crowns: those go anywhere.) */
   private gameArenas(): Arena[] {
-    return [...this.ranges, ...this.fields, ...this.crowns].map((g) => g.arena);
+    return [...this.ranges, ...this.fields].map((g) => g.arena);
   }
 
   /** How much room a bloom with its middle here keeps from the nearest game (below 0: closer than BLOOM_GAME_GAP). */
@@ -4614,9 +4624,9 @@ export class Sim {
     return [...markers, ...totems, ...this.shacks.map((x) => x.pos)].some((m) => dist(m, p) < 4.5);
   }
 
-  /** Whether a position is in any shoot or crown area. */
+  /** Whether a position is in any shoot area, or close to where a crown is. */
   inArena(p: Vec2) {
-    return this.ranges.some((r) => insideArena(r.arena, p)) || this.crowns.some((c) => insideArena(c.arena, p));
+    return this.ranges.some((r) => insideArena(r.arena, p)) || this.crowns.some((c) => within(p, c.known.pos, CROWN_ROOM));
   }
 
   // ---- the pigeon shoots --------------------------------------------------------
@@ -4999,7 +5009,7 @@ export class Sim {
       if (this.ranges.some((r) => r !== self && dist(r.arena.center, a.center) < r.arena.radius + a.radius + 15)) continue;
       // A hunt needs trees and a keep-up field is open grass, so they barely overlap; keep the markers apart.
       if (this.fields.some((f) => dist(f.arena.center, a.center) < 15)) continue;
-      if (this.crowns.some((h) => dist(h.arena.center, a.center) < (h.arena.radius + a.radius) * 0.65)) continue;
+      if (this.crowns.some((h) => dist(h.known.pos, a.center) < (CROWN_ROOM + a.radius) * 0.65)) continue;
       found++;
       const room = Math.min(Infinity, ...this.blooms.map((b) => dist(bloomPos(b, this.time), a.center) - a.radius));
       if (room > bestRoom) {

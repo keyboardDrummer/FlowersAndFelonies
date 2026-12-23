@@ -55,7 +55,7 @@ import { bootSpec } from './boots';
 import { BUILD_CLEAR, ROD_REACH, SHACK_COST, SHACK_GAP, SHACK_RANGE, Shack, ShackKind, isShop, shackFor, shackRadius } from './shacks';
 import type { RitualKind } from './sim';
 import type { Mushroom } from './mushrooms';
-import { CROWN_REACH, CROWN_SPOT_SECONDS, CrownSpot } from './crown';
+import { CROWN_HUNT, CROWN_REACH, CROWN_ROOM, CROWN_SPOT_SECONDS, CrownSpot } from './crown';
 import { DEER_AWARE, DEER_SIGHT, Deer, alive, herdMiddle, widestGap } from './herding';
 import { CONTRACT_RANGE, Contract, ContractOrder, contractCost } from './contracts';
 import { STORM_RADIUS, STRIKE_RADIUS, STRIKE_WARNING, stormPos } from './storm';
@@ -322,9 +322,9 @@ export const PREFERENCE = {
   hunt: { peaceful: { solo: 1.5, team: 1.1 }, aggressive: 1 },
   // A pigeon shoot is about aim, which the aggressive like a little more.
   shoot: { peaceful: 1.1, aggressive: 1.2 },
-  // Hiding and seeking with the crown: every player for themselves, and sneaking suits hermits. (Three times as
-  // much, and it draws so many that half as many survivals get going.)
-  crown: { peaceful: { solo: 0.5, team: 0.35 }, aggressive: { solo: 0.5, team: 0.4 } },
+  // Hiding and seeking with the crown: every player for themselves, and sneaking suits hermits.
+  // (With 0.5, it draws so many that 40% fewer join survivals.)
+  crown: { peaceful: { solo: 0.35, team: 0.25 }, aggressive: { solo: 0.35, team: 0.3 } },
   // Keep-up is team play.
   ball: { solo: 0.55, team: 1.1 },
   // Devil quests pay well, so everyone likes them a bit; lone wolves love them.
@@ -418,11 +418,11 @@ type Goal =
   | { kind: 'shoot'; spot: ShootSpot; gameId: number | null }
   | { kind: 'totem'; totem: Totem }
   | { kind: 'ball'; field: BallField }
-  | { kind: 'crown'; spot: CrownSpot; arenaId: number };
+  | { kind: 'crown'; spot: CrownSpot; id: number };
 
-/** The crowd key of a goal: f for picking flowers, s<arena id> for a shoot spot, b<arena id> for a keep-up field, c<arena id> for a hidden crown, t<id> for a totem. */
+/** The crowd key of a goal: f for picking flowers, s<arena id> for a shoot spot, b<arena id> for a keep-up field, c<id> for a hidden crown, t<id> for a totem. */
 const goalKey = (g: Goal) =>
-  g.kind === 'hunt' ? 'f' : g.kind === 'shoot' ? `s${g.spot.arena.id}` : g.kind === 'ball' ? `b${g.field.arena.id}` : g.kind === 'crown' ? `c${g.arenaId}` : `t${g.totem.id}`;
+  g.kind === 'hunt' ? 'f' : g.kind === 'shoot' ? `s${g.spot.arena.id}` : g.kind === 'ball' ? `b${g.field.arena.id}` : g.kind === 'crown' ? `c${g.id}` : `t${g.totem.id}`;
 
 /** A bot shoots pigeons from about this far: close enough to aim, far enough not to startle them. */
 const SHOOT_NEAR = 8;
@@ -503,12 +503,16 @@ const SEARCH_COST = 55;
 export const FULL = { crown: 8, ball: 6, shoot: 5 };
 /** Looking for the crown, a bot expects whoever it saw running with it to be this much further on. */
 const CROWN_AHEAD = 12;
+/** ...and runs straight to where it was seen less than this long ago. */
+const CROWN_FRESH = 6;
 /** Looking for the crown, a bot circles a bush at this distance. */
 const CROWN_CIRCLE = 2.6;
 /** With the crown on, a bot runs for it when someone who sees it comes this close, ... */
 const CROWN_FLEE = 11;
 /** ...and every next hiding place is at least this far. */
 const CROWN_MOVE = 8;
+/** ...and at most this far. */
+const CROWN_RUN = 32;
 /** A bloom grows enough for about this many players, the bot itself included (see FLOWER_GROW_SECONDS). */
 export const BLOOM_COMFORT = 4;
 /** In a bloom more crowded than that, a bot looks this often (s) whether there is something better to do. */
@@ -631,9 +635,9 @@ export class BotBrain {
   /** Play only this kind of game (a playtest). */
   only: 'hunt' | 'crown' | null = null;
   /** Looking for the crown: the trail it follows (by when that was), where it looked, and what it looks into now, since when, circling which way. */
-  private crownHunt: { arenaId: number; since: number; looked: Vec2[]; at: Vec2 | null; from: number | null; way: number } | null = null;
+  private crownHunt: { id: number; since: number; looked: Vec2[]; at: Vec2 | null; from: number | null; way: number } | null = null;
   /** With the crown on: where it goes to hide, the glint it chose that after, and when it moves on. */
-  private crownPlan: { arenaId: number; hideout: Vec2; glint: number; run: boolean; leaveAt: number | null } | null = null;
+  private crownPlan: { id: number; hideout: Vec2; glint: number; run: boolean; leaveAt: number | null } | null = null;
   /** Who it is after during a quest. */
   targetPlayer: number | null = null;
   /** The gang it hunts a survival group with (set by the director). */
@@ -1265,7 +1269,7 @@ export class BotBrain {
     if (!g) return false;
     if (g.kind === 'totem') return !busy(this.player) && this.totemPos(g.totem) !== undefined;
     if (g.kind === 'ball') return !!this.askedToPlay || this.lonely < LONELY_SECONDS;
-    if (g.kind === 'crown') return g.spot.arena.id === g.arenaId && this.sim.hasCrown(g.spot);
+    if (g.kind === 'crown') return g.spot.id === g.id && this.sim.hasCrown(g.spot);
     if (g.kind === 'shoot') {
       // Bought or picked up a weapon on the way: it plays only with the slingshot.
       if (!this.sim.ranges.includes(g.spot) || this.player.carried !== null) return false;
@@ -1291,8 +1295,8 @@ export class BotBrain {
     const cur = this.goal;
     if (this.only === 'hunt') return { kind: 'hunt', clued: this.clue !== null };
     if (this.only === 'crown') {
-      const c = sim.crowns.filter((x) => sim.hasCrown(x)).sort((a, b) => dist(p.pos, a.arena.center) - dist(p.pos, b.arena.center))[0];
-      return c ? { kind: 'crown', spot: c, arenaId: c.arena.id } : null;
+      const c = sim.crowns.filter((x) => sim.hasCrown(x)).sort((a, b) => dist(p.pos, a.known.pos) - dist(p.pos, b.known.pos))[0];
+      return c ? { kind: 'crown', spot: c, id: c.id } : null;
     }
     // Flowers: where it last saw them, or someone picking them. Without a clue it would have to go and look.
     // Every player over the comfortable number that it sees there counts as a walk: they share what the bloom grows.
@@ -1340,17 +1344,17 @@ export class BotBrain {
       for (const c of sim.crowns) {
         if (!sim.hasCrown(c)) continue;
         // It takes others to hide from: a crown draws a crowd, up to a point.
-        const here = cur?.kind === 'crown' && cur.arenaId === c.arena.id;
-        const others = this.crowd(`c${c.arena.id}`, this);
+        const here = cur?.kind === 'crown' && cur.id === c.id;
+        const others = this.crowd(`c${c.id}`, this);
         if (others >= FULL.crown && !here) continue;
-        let cost = (Math.max(0, dist(p.pos, c.arena.center) - c.arena.radius) + 5) / pref('crown');
+        let cost = (Math.max(0, dist(p.pos, c.known.pos) - CROWN_ROOM) + 5) / pref('crown');
         cost *= others === 0 ? 2 : 1 / (1 + 0.4 * Math.min(others, 5));
         cost += (CROWD_COST * Math.max(0, others - 5)) / pref('crown');
         cost *= this.whim();
         if (here) cost *= 0.8;
         if (cost < bestCost) {
           bestCost = cost;
-          best = { kind: 'crown', spot: c, arenaId: c.arena.id };
+          best = { kind: 'crown', spot: c, id: c.id };
         }
       }
       const devils = this.devilsAbout();
@@ -3051,8 +3055,6 @@ export class BotBrain {
     if (!spot) return;
     if (p.crown) return this.hideCrown(input, spot);
     const wearer = spot.wearer === null ? undefined : sim.player(spot.wearer);
-    const far = dist(p.pos, spot.arena.center) - spot.arena.radius;
-    if (far > 0) return this.moveTo(input, spot.arena.center, far > 12 && p.stamina > 2 && !p.exhausted);
     if (!wearer || sim.canSeePlayer(p, wearer)) {
       // There it is: get to it before the others do.
       const at = wearer ? wearer.pos : spot.pos;
@@ -3066,35 +3068,37 @@ export class BotBrain {
 
   /**
    * Looks for whoever hides with the crown, always on the move: from one hiding place to the next, circling each while
-   * looking into it. Around the last glint or sighting if there was one, otherwise all over the area.
+   * looking into it. Around the last glint or sighting if there was one, otherwise all around where it was taken.
    */
   private seekCrown(input: PlayerInput, spot: CrownSpot, wearer: number) {
     const { sim, player: p } = this;
     const now = sim.time;
     // The freshest trail. (Where they were when they took it says nothing: they ran off unseen.)
     const seen = this.sightings.get(wearer);
-    let trail = spot.glint;
-    if (seen && seen.t > spot.hiddenAt && seen.t > (trail?.at ?? 0)) {
+    let trail = spot.known;
+    if (seen && seen.t > spot.hiddenAt && seen.t > trail.at) {
       // Off they went, that way: look further on.
       const speed = len(seen.vel);
       trail = { pos: speed > 3 ? wrap(add(seen.pos, scale(seen.vel, CROWN_AHEAD / speed))) : seen.pos, at: seen.t };
     }
-    const since = trail?.at ?? spot.hiddenAt;
+    const since = trail.at;
+    // Still a long way off, or it was right there a moment ago: run.
+    if (dist(p.pos, trail.pos) > (now - trail.at < CROWN_FRESH ? 10 : CROWN_HUNT)) return this.moveTo(input, trail.pos, p.stamina > 2 && !p.exhausted);
     let hunt = this.crownHunt;
-    if (hunt?.arenaId !== spot.arena.id || hunt.since !== since) {
-      hunt = this.crownHunt = { arenaId: spot.arena.id, since, looked: [], at: null, from: null, way: this.rng.next() < 0.5 ? 1 : -1 };
+    if (hunt?.id !== spot.id || hunt.since !== since) {
+      hunt = this.crownHunt = { id: spot.id, since, looked: [], at: null, from: null, way: this.rng.next() < 0.5 ? 1 : -1 };
     }
     if (hunt.from !== null && now - hunt.from > CROWN_SPOT_SECONDS + 0.4) {
       hunt.looked.push(hunt.at!);
       hunt.at = null;
     }
     if (!hunt.at) {
-      hunt.at = this.crownHaunt(spot, trail, hunt.looked);
+      hunt.at = this.crownHaunt(trail, hunt.looked);
       hunt.from = null;
       // Looked everywhere: once more, for they may have moved.
       if (!hunt.at) hunt.looked = [];
     }
-    const at = hunt.at ?? spot.arena.center;
+    const at = hunt.at ?? trail.pos;
     const d = dist(p.pos, at);
     if (d > CROWN_CIRCLE + 1) this.moveTo(input, at, d > 9 && p.stamina > 1.5 && !p.exhausted);
     else {
@@ -3108,23 +3112,21 @@ export class BotBrain {
   }
 
   /** The next bush or tree to look behind for the crown: close by, close to the trail, and not where others look already. */
-  private crownHaunt(spot: CrownSpot, trail: { pos: Vec2; at: number } | null, looked: Vec2[]): Vec2 | null {
+  private crownHaunt(trail: { pos: Vec2; at: number }, looked: Vec2[]): Vec2 | null {
     const { sim, player: p } = this;
-    const { center, radius } = spot.arena;
     // How far they can have got since.
-    const reach = trail ? 6 + WALK_SPEED * 1.4 * (sim.time - trail.at) : Infinity;
-    const others = sim.players.filter((q) => q !== p && !q.ghost && within(q.pos, center, radius + 5) && sim.canSeePlayer(p, q));
+    const reach = Math.min(CROWN_HUNT, 12 + WALK_SPEED * 1.4 * (sim.time - trail.at));
+    const others = sim.players.filter((q) => q !== p && !q.ghost && within(q.pos, trail.pos, reach + 8) && sim.canSeePlayer(p, q));
     const places = [
-      ...sim.world.bushesNear(center, radius).map((b) => ({ pos: b.pos, cost: 0 })),
-      ...sim.world.treesNear(center, radius).map((t) => ({ pos: t.pos, cost: 5 })),
+      ...sim.world.bushesNear(trail.pos, reach).map((b) => ({ pos: b.pos, cost: 0 })),
+      ...sim.world.treesNear(trail.pos, reach).map((t) => ({ pos: t.pos, cost: 5 })),
     ];
     let best: Vec2 | null = null;
     let bestScore = Infinity;
     for (const { pos, cost } of places) {
       if (looked.some((l) => dist(l, pos) < 1)) continue;
-      const off = trail ? dist(trail.pos, pos) : 0;
       const score =
-        cost + 0.7 * dist(p.pos, pos) + 0.5 * off + (off > reach ? 15 : 0) + this.rng.range(0, 8) +
+        cost + 0.7 * dist(p.pos, pos) + 0.4 * dist(trail.pos, pos) + this.rng.range(0, 8) +
         others.reduce((n, q) => n + Math.max(0, 8 - dist(q.pos, pos)), 0);
       if (score < bestScore) {
         bestScore = score;
@@ -3149,10 +3151,10 @@ export class BotBrain {
     let plan = this.crownPlan;
     const there = !!plan && dist(p.pos, plan.hideout) < 0.5;
     if (there && plan!.leaveAt === null) plan!.leaveAt = now + this.rng.range(1, 4);
-    const fresh = !plan || plan.arenaId !== spot.arena.id || plan.glint !== glint;
+    const fresh = !plan || plan.id !== spot.id || plan.glint !== glint;
     if (fresh || (hunter && (!plan!.run || there)) || (!dash && plan!.leaveAt !== null && now > plan!.leaveAt)) {
       const flee = dash || !!hunter;
-      plan = this.crownPlan = { arenaId: spot.arena.id, hideout: this.crownBush(spot, flee), glint, run: flee, leaveAt: null };
+      plan = this.crownPlan = { id: spot.id, hideout: this.crownBush(spot, flee), glint, run: flee, leaveAt: null };
     } else if (!dash && !hunter) plan!.run = false;
     const d = dist(p.pos, plan!.hideout);
     // (Crouching before it can be seen again.)
@@ -3161,18 +3163,22 @@ export class BotBrain {
     if (d > 0.4) this.moveTo(input, plan!.hideout, run && p.stamina > 0.3 && !p.exhausted);
   }
 
-  /** The next bush to hide in with the crown: fleeing, as far as it can get from the others and from here; otherwise one not too far. */
+  /**
+   * The next bush to hide in with the crown, anywhere: fleeing, as far as it can get from the others and from here; otherwise
+   * one not too far. With nobody around to be paid for, back toward where they look for it.
+   */
   private crownBush(spot: CrownSpot, flee: boolean): Vec2 {
     const { sim, player: p } = this;
-    const { center, radius } = spot.arena;
-    const seen = sim.players.filter((q) => q !== p && !q.ghost && within(q.pos, center, radius + 15) && sim.canSeePlayer(p, q));
+    const seen = sim.players.filter((q) => q !== p && !q.ghost && within(q.pos, p.pos, CROWN_HUNT + 15) && sim.canSeePlayer(p, q));
+    const lonely = !sim.crownSeekers(spot).length;
     let best: Vec2 | null = null;
     let bestScore = Infinity;
-    for (const b of sim.world.bushesNear(center, radius - 1.5)) {
+    for (const b of sim.world.bushesNear(p.pos, CROWN_RUN)) {
       const d = dist(b.pos, p.pos);
       if (d < CROWN_MOVE || this.nav.isBlocked(b.pos)) continue;
       const nearest = Math.min(flee ? 40 : 15, ...seen.map((q) => dist(q.pos, b.pos)));
       let score = flee ? -1.5 * nearest - 0.7 * d + this.rng.range(0, 10) : 0.4 * d - 2 * nearest + this.rng.range(0, 15);
+      if (lonely) score += 1.5 * dist(spot.known.pos, b.pos);
       // Not right past someone.
       const way = norm(sub(b.pos, p.pos));
       for (const q of seen) {
@@ -3185,7 +3191,7 @@ export class BotBrain {
         best = { ...b.pos };
       }
     }
-    return best ?? sim.world.findLand(this.rng, center, 3, radius - 3);
+    return best ?? sim.world.findLand(this.rng, p.pos, CROWN_MOVE, CROWN_RUN);
   }
 
   // ---- mushrooms and deer -----------------------------------------------------
@@ -3480,8 +3486,8 @@ export class AIDirector {
       if (f) bump(`b${f.arena.id}`);
       const r = sim.ranges.find((x) => dist(p.pos, x.arena.center) < x.arena.radius + 6);
       if (r) bump(`s${r.arena.id}`);
-      const c = sim.crownAreaOf(p);
-      if (c) bump(`c${c.arena.id}`);
+      const c = sim.crownNear(p);
+      if (c) bump(`c${c.id}`);
     }
     this.crowdCounts = counts;
   }

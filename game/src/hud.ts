@@ -33,7 +33,7 @@ import {
   bloomPos,
 } from './sim/sim';
 import { MUSHROOM_PICK_TIME, MUSHROOM_SECONDS } from './sim/mushrooms';
-import { CROWN_GLINT_EVERY, CROWN_LINGER, CROWN_PAY_SECONDS, CROWN_SPOT_SECONDS, CROWN_VEIL, CrownSpot } from './sim/crown';
+import { CROWN_GLINT_EVERY, CROWN_HUNT, CROWN_LINGER, CROWN_PAY_SECONDS, CROWN_SPOT_SECONDS, CROWN_VEIL, CrownSpot } from './sim/crown';
 import { DEER_SIGHT, DEER_TOUCH, POINT_BLANK, POINT_BLANK_CALM, alive, calm, deerWatches } from './sim/herding';
 import { Vec2 } from './sim/math';
 import { SENSE_COST, SeekKind, seekCost, senseMax, staminaMax } from './sim/skills';
@@ -459,7 +459,7 @@ export class Hud {
       );
     }
     // Where the crown last glinted: a fresh trail for whoever looks for it.
-    const crown = sim.crownAreaOf(me);
+    const crown = sim.crownNear(me);
     if (crown?.glint && !me.crown && sim.time - crown.glint.at < CROWN_GLINT_EVERY) {
       compassRows.push(
         `<div class="seek">${arrow(crown.glint.pos, CROWN)}<span>The crown glinted here ${Math.round(sim.time - crown.glint.at)} s ago · ${Math.round(dist(me.pos, crown.glint.pos))} m</span></div>`,
@@ -896,32 +896,31 @@ export class Hud {
     if (danger) this.pop(`${title}<br><small>${danger}</small>`, 'zone');
   }
 
-  /** The status line in a crown's area: what to do, for its wearer and for whoever looks for it. */
+  /** The status line around a crown: what to do, for its wearer and for whoever looks for it. */
   private crownText(c: CrownSpot): string {
     const { sim, me } = this;
     const name = '<b class="crown">Hidden crown</b>';
-    const left = c.until === null ? '' : ` · it moves on in ${fmt(c.until - sim.time)}`;
+    const left = c.until === null ? '' : ` · <b${c.until - sim.time < 30 ? ' class="warn"' : ''}>${fmt(c.until - sim.time)}</b> until it disappears`;
     if (me.crown) {
       if (sim.time < me.crown.glintUntil) return `${name}${left} · <span class="warn"><b>It glints: everyone sees you!</b></span> In a moment you vanish: get ready to dash`;
       if (sim.isVeiled(me)) return `${name}${left} · nobody can see you for <b>${Math.ceil(me.crown.veilUntil - sim.time)} s</b>: dash to another place, then <kbd>C</kbd> to sneak`;
       const pay = sim.crownPay(c);
       return (
-        `${name}${left} · ${sim.crownLingers(c) ? `<span class="warn">you have been here for over ${CROWN_LINGER} s: move on, or it pays nothing</span>` : pay ? `<b>+${pay}</b> every ${CROWN_PAY_SECONDS} s${pay > sim.pay.crown ? ', double with someone this close!' : ''}` : '<span class="warn">nobody is looking for you: it pays nothing</span>'}` +
-        ` · it glints in ${Math.max(0, Math.ceil(c.glintAt - sim.time))} s · <kbd>C</kbd>: sneak, as fast as you walk` +
-        (dist(me.pos, c.arena.center) > c.arena.radius - 3 ? ' · <span class="warn">leave the area and you lose the crown</span>' : '')
+        `${name}${left} · ${sim.crownLingers(c) ? `<span class="warn">you have been here for over ${CROWN_LINGER} s: move on, or it pays nothing</span>` : pay ? `<b>+${pay}</b> every ${CROWN_PAY_SECONDS} s${pay > sim.pay.crown ? ', double with someone this close!' : ''}` : `<span class="warn">nobody within ${CROWN_HUNT} m: it pays nothing. Go back to where they look for you</span>`}` +
+        ` · it glints in ${Math.max(0, Math.ceil(c.glintAt - sim.time))} s · <kbd>C</kbd>: sneak, almost as fast as you walk`
       );
     }
     if (c.wearer === null) return `${name}${left} · it lies ${this.where(c.pos)}: take it and hide. It pays while others look for you${this.paying('competitiveSafe')}`;
     const wearer = sim.player(c.wearer);
     if (wearer && sim.canSeePlayer(me, wearer)) return `${name}${left} · <b>there is ${escapeHtml(wearer.name)}</b>, ${this.where(wearer.pos)}: get to them and take it with <kbd>E</kbd>`;
-    return `${name}${left} · <b>${escapeHtml(wearer?.name ?? 'Someone')}</b> hides here with it. Keep looking right at where they may be for ${CROWN_SPOT_SECONDS} s to see them, and watch for the glint`;
+    return `${name}${left} · <b>${escapeHtml(wearer?.name ?? 'Someone')}</b> hides around here with it. Keep looking right at where they may be for ${CROWN_SPOT_SECONDS} s to see them, and watch for the glint`;
   }
 
   /** Where the nearest crown is, for the status line when nothing else is going on. */
   private nearestCrownText(): string {
     const { sim, me } = this;
-    const c = sim.crowns.filter((x) => sim.hasCrown(x)).sort((a, b) => dist(me.pos, a.arena.center) - dist(me.pos, b.arena.center))[0];
-    return c ? `<span class="crown">Hidden crown</span>: ${this.where(c.arena.center)}. ` : '';
+    const c = sim.crowns.filter((x) => sim.hasCrown(x)).sort((a, b) => dist(me.pos, a.known.pos) - dist(me.pos, b.known.pos))[0];
+    return c ? `<span class="crown">Hidden crown</span>: ${c.wearer === null ? '' : 'last seen '}${this.where(c.known.pos)}. ` : '';
   }
 
   private crownSeq = 0;
@@ -934,9 +933,9 @@ export class Hud {
       if (e.type === 'crown' && e.involves[0] === this.me.id) this.pop(`You have the crown: hide!<br><small>Nobody can see you for ${CROWN_VEIL} seconds</small>`);
       else if (e.type === 'crown' && e.involves[1] === this.me.id) this.pop(`${escapeHtml(this.sim.player(e.involves[0])?.name ?? 'Someone')} took your crown!`, 'threat');
       else if (e.type === 'crownDrop' && e.involves[0] === this.me.id) {
-        const why = this.me.ghost ? 'you died' : this.me.ride ? 'you got on a bike' : 'you left its area, the dashed circle on the map';
+        const why = this.me.ghost ? 'you died' : 'you got on a bike';
         this.pop(`You lost the crown<br><small>${why}</small>`, 'threat');
-      } else if (e.type === 'crownGone' && e.involves[0] === this.me.id) this.pop('The crown moved on<br><small>It comes up in another area soon</small>');
+      } else if (e.type === 'crownGone' && e.involves[0] === this.me.id) this.pop('The crown disappeared: its time was up<br><small>Another comes up somewhere else soon</small>');
     }
   }
 
@@ -1123,21 +1122,12 @@ export class Hud {
       ctx.fillStyle = this.view.debug ? debugPigeon[pg.state]! : '#e8edf3';
       ctx.fillRect(tx(pg.pos.x) - 1.5 * k, tz(pg.pos.z) - 1.5 * k, 3 * k, 3 * k);
     }
-    // Hidden crowns: the edge of the area, and a square where the crown lies or last glinted (never where its wearer is, except in debug mode).
+    // Hidden crowns: a square where the crown lies, was taken or last glinted (never where its wearer is, except in debug mode).
     for (const c of sim.crowns) {
       if (!sim.hasCrown(c)) continue;
-      const a = c.arena;
-      ctx.strokeStyle = CROWN;
-      ctx.lineWidth = 2 * k;
-      ctx.setLineDash([2 * k, 4 * k]);
-      ctx.beginPath();
-      ctx.arc(tx(a.center.x), tz(a.center.z), a.radius * s, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.setLineDash([]);
       const known = c.wearer === null || this.view.debug;
-      const at = known ? c.pos : c.glint?.pos;
-      if (!at) continue;
-      ctx.globalAlpha = known ? 1 : Math.max(0.2, 1 - (sim.time - c.glint!.at) / CROWN_GLINT_EVERY);
+      const at = known ? c.pos : c.known.pos;
+      ctx.globalAlpha = known ? 1 : Math.max(0.2, 1 - (sim.time - c.known.at) / CROWN_GLINT_EVERY);
       ctx.fillStyle = CROWN;
       ctx.strokeStyle = '#000';
       ctx.lineWidth = k;

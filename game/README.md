@@ -153,15 +153,15 @@ The start zone is a smaller map, 260 × 260 m instead of 320 × 320 m, with thre
 
 | Topic | What it does |
 | --- | --- |
-| Idea | One player hides with a crown, the others in the area look for them. The rules and numbers are in `src/sim/crown.ts` |
+| Idea | One player hides with a crown, the others look for them, anywhere on the map. The rules and numbers are in `src/sim/crown.ts` |
 | Taking it | E at the crown, on the ground or on the head of someone you see. For 8 s nobody can see you: a head start |
-| Pay | 20 coins every 2 s while someone else is in the area, double with one of them within 6 m. Nothing during the head start |
-| Glint and dash | After 12 s, and then sooner each time (down to every 6 s), everyone sees the wearer for 1.5 s, and the map and compass keep showing where that was. Then nobody sees them for 2 s: time to dash somewhere else |
-| Moving | The wearer sneaks at walking speed. More than 8 s within 5 m of one place pays nothing until they move on |
+| Pay | 20 coins every 2 s while someone else is within 45 m of the wearer, double with one of them within 6 m. Nothing during the head start |
+| Glint and dash | After 8 s, and then sooner each time (down to every 4 s), everyone sees the wearer for 1.5 s, and the map and compass keep showing where that was. Then nobody sees them for 1.5 s: time to dash somewhere else |
+| Moving | There is no area to stay in: the wearer can go anywhere. They sneak at 90% of walking speed (others: 80%) and otherwise go at 85% of the usual speeds. More than 8 s within 5 m of one place pays nothing until they move on |
 | Finding | The usual sneaking rules, but quicker: keep looking right at where they are for 1.5 s |
-| Losing it | Walking 4 m out of the area, getting on a bike or dying drops it. After 4 minutes it moves to another area, at least 50 m from every living player if there is room |
+| Losing it | Getting on a bike or dying drops it. From when it is first taken it lasts 5 minutes, however often it is stolen. Then it disappears, and 8 s later a new one comes up elsewhere, at least 50 m from every living player if there is room |
 | Bots | Know only what they see. Seekers fan out and circle bush after bush, always moving, and run to a glint. With the crown they dash far away while unseen, run from whoever sees them, and keep slipping from bush to bush |
-| Playtest | `Hidden crown` in the Playtests menu starts you just outside a crown's area, with seven bots further off on all sides |
+| Playtest | `Hidden crown` in the Playtests menu starts you about 30 m from a crown, with seven bots further off on all sides |
 
 ## Pigeon shoot
 

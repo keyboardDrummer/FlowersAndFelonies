@@ -103,7 +103,7 @@ import { releaseNotesHtml } from './version';
 import { GameType, ZONES } from './sim/zones';
 import { EMOTES } from './sim/emotes';
 import { COINS_PER_DEER, DEER_ALARM, DEER_AWARE, DEER_BLIND, DEER_RUN, DEER_SIGHT, DEER_TOUCH, HERD_DELAY, HERD_SIZE, POINT_BLANK, POINT_BLANK_CALM, deerSightRange } from './sim/herding';
-import { COINS_PER_CROWN, CROWN_CLOSE, CROWN_CLOSE_PAY, CROWN_DASH, CROWN_GLINT_EVERY, CROWN_GLINT_MIN, CROWN_LINGER, CROWN_PAY_SECONDS, CROWN_SPOT_SECONDS, CROWN_STAY, CROWN_VEIL } from './sim/crown';
+import { COINS_PER_CROWN, CROWN_CLOSE, CROWN_CLOSE_PAY, CROWN_DASH, CROWN_GLINT_EVERY, CROWN_GLINT_MIN, CROWN_HUNT, CROWN_LINGER, CROWN_PAY_SECONDS, CROWN_SPOT_SECONDS, CROWN_STAY, CROWN_VEIL } from './sim/crown';
 import { COINS_PER_MUSHROOM, MUSHROOM_DELAY, MUSHROOM_PICK_TIME, MUSHROOM_SECONDS, mushroomSightRange } from './sim/mushrooms';
 import { BLIND_SPOT_ANGLE } from './sim/constants';
 import { COINS_PER_GLASS, DRY_GRIP, GLASS_SECONDS, STRIKE_RADIUS, STRIKE_WARNING, WET_GRIP } from './sim/storm';
@@ -241,7 +241,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>${dot('mushroom')}Mushroom: only while you can see it</li>
         <li>${dot('deer')}Deer: only while you can see them</li>
         <li>${dot('shooting')}Pigeon shoot: where a flock of pigeons is now</li>
-        <li>${dot('crown')}Hidden crown: the dashed circle is its area, the square where it lies or last glinted</li>
+        <li>${dot('crown')}Hidden crown: where it lies, or where it was taken or last glinted, fading as that gets older</li>
         <li>${dot('keepup')}Keep-up field: violet post with a ball on top</li>
         <li>${dot('devil')}Devil totem ${dot('angel')}Angel totem ${dot('survival')}Survival totem ${dot('revive')}Revival totem (ghosts only) ${dot('judge')}Judge totem (ghosts only)</li>
         <li>Shacks, as little houses: ${dot('smithy')}smithy ${dot('bowyer')}bowyer ${dot('cobbler')}cobbler (the living only) ${dot('shop')}market (with a gold coin; ghosts see it too); a white rim means you built it</li>
@@ -451,19 +451,19 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>Stones kill nobody, but a player they hit is stunned for a moment.</li>
       </ul>
       <h4>${dot('crown')}Hidden crown</h4>
-      <p>One player hides with a crown, everyone else in the area looks for them. Nobody gets hurt, and you can walk in and out at any time.</p>
+      <p>One player hides with a crown, and whoever likes looks for them. They can go anywhere on the map. Nobody gets hurt, and you can join or leave at any time.</p>
       <ol>
         <li>Press <kbd>E</kbd> at the crown to take it. For <b>${CROWN_VEIL} s nobody can see you</b>: run, and hide.</li>
-        <li>Then <b>sneak</b> (<kbd>C</kbd>) from bush to bush: with the crown you sneak as fast as you walk. You earn ${COINS_PER_CROWN} coins every ${CROWN_PAY_SECONDS} s for as long as someone is
-        looking for you, and ×${CROWN_CLOSE_PAY} while one of them is within ${CROWN_CLOSE} m. Stay in one place for more than ${CROWN_LINGER} s and it pays nothing until you move on.</li>
+        <li>Then <b>sneak</b> (<kbd>C</kbd>) from bush to bush: with the crown you sneak almost as fast as you walk. You earn ${COINS_PER_CROWN} coins every ${CROWN_PAY_SECONDS} s for as long as someone else
+        is within ${CROWN_HUNT} m, and ×${CROWN_CLOSE_PAY} while one of them is within ${CROWN_CLOSE} m. Stay in one place for more than ${CROWN_LINGER} s and it pays nothing until you move on.</li>
         <li>After ${CROWN_GLINT_EVERY} s, and then more and more often (up to every ${CROWN_GLINT_MIN} s), the crown <b>glints</b>, and everyone sees where you are for a moment. Right after that <b>nobody sees you for ${CROWN_DASH} s</b>: dash to another place.</li>
         <li>To find someone, keep looking right at where they may hide for ${CROWN_SPOT_SECONDS} s (sooner than for other sneakers). Once you see them, get close and press <kbd>E</kbd>:
         now <b>you</b> have the crown, and hide.</li>
       </ol>
       <ul>
         <li>Seen? Run: the crown makes you a little slower, but they have to get right up to you. A slingshot stone stops you for a moment.</li>
-        <li>You lose the crown when you walk out of the area, get on a bike or die. It falls where you were, for anyone to take.</li>
-        <li>A crown stays about ${CROWN_STAY / 60} minutes in one area. Then a new one comes up in another, away from everyone.</li>
+        <li>You can carry the crown anywhere. You lose it only when someone takes it, when you get on a bike or when you die: then it falls where you were, for anyone to take.</li>
+        <li>From when it is first taken, a crown lasts <b>${CROWN_STAY / 60} minutes</b>, however often it is stolen. Then it disappears, and a new one comes up somewhere else, away from everyone.</li>
       </ul>
       <h4>${dot('keepup')}Keep-up</h4>
       <ol>
@@ -759,7 +759,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <tr><td>Hit a pigeon sitting in a tree</td><td class="pts">+${COINS_PER_PIGEON}</td></tr>
         <tr><td>Hit a pigeon in flight</td><td class="pts">+${COINS_PER_FLYING_PIGEON}</td></tr>
         <tr><th>Hidden crown</th><th></th></tr>
-        <tr><td>Every ${CROWN_PAY_SECONDS} s with the crown, while someone looks for you</td><td class="pts">+${COINS_PER_CROWN}</td></tr>
+        <tr><td>Every ${CROWN_PAY_SECONDS} s with the crown, with someone else within ${CROWN_HUNT} m</td><td class="pts">+${COINS_PER_CROWN}</td></tr>
         <tr><td>The same, with one of them within ${CROWN_CLOSE} m</td><td class="pts">+${COINS_PER_CROWN * CROWN_CLOSE_PAY}</td></tr>
         <tr><th>Keep-up</th><th></th></tr>
         <tr><td>A catch, to the passer and the catcher each</td><td class="pts">+${COINS_PER_PASS}</td></tr>
