@@ -24,7 +24,7 @@ export const PLAYTESTS: Playtest[] = [
   {
     id: 'herding',
     label: 'Herding deer',
-    help: 'A herd of deer close by, and four cooperative AI players who come to surround it. Take a side of the circle, close in with them, and shoot a cornered deer from close by. Or sneak up on one from right behind. You and two of them have a bow: mind who stands behind the deer.',
+    help: 'A herd of deer close by, and four cooperative AI players who come to surround it. Take a side of the circle, close in with them, and shoot a cornered deer from close by. Or sneak up on one while the herd has its backs to you, and keep still when one looks your way. You and two of them have a bow: mind who stands behind the deer.',
   },
   {
     id: 'crowded',

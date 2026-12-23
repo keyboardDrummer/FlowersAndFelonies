@@ -33,7 +33,7 @@ import {
   bloomPos,
 } from './sim/sim';
 import { MUSHROOM_PICK_TIME, MUSHROOM_SECONDS } from './sim/mushrooms';
-import { POINT_BLANK, alive } from './sim/herding';
+import { DEER_SIGHT, DEER_TOUCH, POINT_BLANK, POINT_BLANK_CALM, alive, calm, deerWatches } from './sim/herding';
 import { Vec2 } from './sim/math';
 import { SENSE_COST, SeekKind, seekCost, senseMax, staminaMax } from './sim/skills';
 import { WorldView, escapeHtml } from './render/view';
@@ -492,6 +492,8 @@ export class Hud {
 
     // Status line: ghost, quest, game, or where to go.
     const range = sim.rangeOf(me);
+    // Sneaking up on deer: when to move and when to keep still matters most.
+    const stalking = me.sneaking && killsDeer(me.item) && sim.deer.some((d) => calm(d) && dist(me.pos, d.pos) <= DEER_SIGHT);
     const sg = range?.game;
     const q = me.quest;
     if (me.ghost) {
@@ -520,7 +522,7 @@ export class Hud {
           : q.kind === 'devil'
           ? `<b class="devil">Devil quest</b> · ${left} · ${q.count} kill${q.count === 1 ? '' : 's'} · +${this.sim.pay.kill} a kill, <b>+${COINS_PER_SHACK}</b> for bringing down a shack${this.nearestShackText((s) => s.owner !== me.id)} · ${attack}`
           : `<b class="angel">Angel quest</b> · ${left} · ${q.count} devil${q.count === 1 ? '' : 's'} killed or disarmed · +${this.sim.pay.devil} a devil (horns, a tail and a red name rim) · ${attack}`;
-    } else if (sg && range) {
+    } else if (sg && range && !stalking) {
       this.status.innerHTML =
         `<b class="shoot">Pigeon shoot</b> · ${pigeonsLeft(sim, sg)} pigeons left` +
         ` · you hit <b>${sg.hits[me.id] ?? 0}</b>` +
@@ -532,7 +534,7 @@ export class Hud {
         (sim.canShootPigeons(me)
           ? ` · <kbd>F</kbd>/click: ${me.item === 'slingshot' ? 'sling' : 'shoot'} · a hit or near miss scatters them: shoot together with others`
           : ` · <span class="warn">you cannot hunt with ${weaponWithArticle(me.carried!)}: only with the slingshot (or a bow)</span>`);
-    } else if (sim.fieldOf(me)) {
+    } else if (sim.fieldOf(me) && !stalking) {
       const f = sim.fieldOf(me)!;
       const left = `${f.reserve} ball${f.reserve === 1 ? '' : 's'} left at the post`;
       // The ball that comes down soonest, of those you may touch.
@@ -556,7 +558,7 @@ export class Hud {
           `too far to catch yourself. Every catch pays the passer and the catcher; catches in a row pay up to ×3. ${left}; ` +
           'when they are gone, the post moves.';
       }
-    } else if (sim.mushrooms.some((m) => sim.canSeeMushroom(me, m))) {
+    } else if (!stalking && sim.mushrooms.some((m) => sim.canSeeMushroom(me, m))) {
       const m = sim.mushrooms.filter((x) => sim.canSeeMushroom(me, x)).sort((a, b) => dist(me.pos, a.pos) - dist(me.pos, b.pos))[0];
       this.status.innerHTML =
         `<b class="mushroom">A mushroom!</b> ${Math.round(dist(me.pos, m.pos))} m away. Hold <kbd>E</kbd> for ${MUSHROOM_PICK_TIME} s to pick it; whoever finishes first has it${this.paying('competitiveSafe')}. ` +
@@ -564,13 +566,18 @@ export class Hud {
     } else if (sim.deer.some((d) => alive(d) && sim.canSeeDeer(me, d))) {
       const herd = sim.deer.filter((d) => alive(d) && sim.canSeeDeer(me, d));
       const near = Math.round(Math.min(...herd.map((d) => dist(me.pos, d.pos))));
+      const unaware = herd.every(calm);
       this.status.innerHTML = herd.some((d) => d.state === 'cornered')
         ? `<b class="deer">Cornered!</b> Draw the circle tight, then ${killsDeer(me.item) ? `strike a deer or shoot it from within ${POINT_BLANK} m (<kbd>F</kbd>/click)` : 'let someone with a bow or a blade kill a deer: yours cannot'}${this.paying('cooperativeSafe')}.`
         : !killsDeer(me.item)
           ? `<b class="deer">Deer!</b> ${near} m away. It takes a bow or a blade to kill one${me.item === 'slingshot' ? '; a stone only makes them run' : ''}${this.paying('cooperativeSafe')}.`
-          : near <= POINT_BLANK && weaponClass(me.item) === 'bow' && !herd.some((d) => d.state === 'flee')
+          : near < POINT_BLANK_CALM && weaponClass(me.item) === 'bow' && unaware
           ? `<b class="deer">Close enough!</b> An arrow at a deer hits from here (<kbd>F</kbd>/click)${this.paying('cooperativeSafe')}.`
-          : `<b class="deer">Deer!</b> ${near} m away. Surround them with at least three players, or sneak up (<kbd>C</kbd>) from right behind them, to within ${POINT_BLANK} m${this.paying('cooperativeSafe')}.`;
+          : unaware && me.sneaking && herd.some((d) => deerWatches(d, me))
+          ? `<b class="deer">Don't move!</b> ${near} m away, and a deer looks your way. Keep still until they all have their backs to you.`
+          : unaware && me.sneaking && near <= DEER_SIGHT
+          ? `<b class="deer">Go on!</b> ${near} m away, with their backs to you. ${weaponClass(me.item) === 'bow' ? `Shoot from within ${POINT_BLANK_CALM} m; at ${DEER_TOUCH} m they notice you` : `They notice you at ${DEER_TOUCH} m: only a spear reaches that far`}.`
+          : `<b class="deer">Deer!</b> ${near} m away. Surround them with at least three players, or sneak up (<kbd>C</kbd>): within ${DEER_SIGHT} m, move only while they have their backs to you${this.paying('cooperativeSafe')}.`;
     } else if (sim.growingFlowers().some((f) => sim.canSee(me, f))) {
       this.status.innerHTML =
         `<b>Flowers!</b> Hold <kbd>E</kbd> at one to pick it${this.paying('soloSafe')}. New ones only grow at the front of the bloom, on the ground it reaches: move along with it. Sprinting tramples them.`;
