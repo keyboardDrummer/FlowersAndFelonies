@@ -549,8 +549,9 @@ describe('AI players', () => {
     const bot = sim.addPlayer({ name: 'B', color: 0, skills: blind, pos: { ...f.pos } });
     for (let k = 0; k < 64; k++) {
       const pos = wrap(add(f.pos, scale(fromHeading((k / 64) * Math.PI * 2), 33)));
-      if (!sim.growingFlowers().some((x) => dist(x.pos, pos) < 12) && !world.blocked(pos)) bot.pos = pos;
+      if (!sim.growingFlowers().some((x) => sim.canSee({ ...bot, pos }, x)) && !world.blocked(pos)) bot.pos = pos;
     }
+    expect(sim.growingFlowers().some((x) => sim.canSee(bot, x))).toBe(false);
     const brain = ai.add(bot, BOT_TYPES.hermit);
     const look = () => {
       bot.facing = heading(sub(f.pos, bot.pos));
