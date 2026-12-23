@@ -15,7 +15,6 @@ import {
   BallField,
   BALL_RESERVE,
   Flower,
-  PICK_TIME,
   STILL_SECONDS,
   SPOT_SECONDS,
   SWORD_ARC,
@@ -1739,7 +1738,7 @@ export class WorldView {
       const ritual = !!p.ritual;
       pv.pickBar.style.display = picking || ritual || p.steal || mounting !== null ? 'block' : 'none';
       pv.pickBar.classList.toggle('ritual', ritual);
-      const done = mounting !== null ? mounting : ritual ? sim.ritualProgress(p) : p.steal ? sim.stealProgress(p) : p.pickProgress / PICK_TIME;
+      const done = mounting !== null ? mounting : ritual ? sim.ritualProgress(p) : p.steal ? sim.stealProgress(p) : sim.pickFraction(p);
       (pv.pickBar.firstChild as HTMLDivElement).style.width = `${Math.min(100, done * 100)}%`;
     }
     for (const id of [...this.players.keys()]) if (!sim.player(id)) this.removePlayer(id);

@@ -145,7 +145,7 @@ Everything a game pays is **base × zone multiplier** for its type of game (`zon
 | Keep-up catch | 10 × min(streak + 1, 3), to both the passer and the catcher | cooperative safe |
 | Deer killed | 60, to every player within 22 m and every archer whose shot it dodged in the last 2 s | cooperative safe |
 | Hidden crown | 20 every 2 s for the wearer while others look for them, double with one within 6 m. With bots, each player earns about 220 a minute with 2 players, 120 with 4 and 60 with 8 | competitive safe |
-| Mushroom | 50 to whoever gets there first | competitive safe |
+| Mushroom | 50 to whoever finishes picking it first (5 s) | competitive safe |
 | Kill on a devil's quest | 40 | competitive dangerous |
 | Angel kills or disarms a devil | 60 | competitive dangerous |
 | Revenge kill | 250 | competitive dangerous |
