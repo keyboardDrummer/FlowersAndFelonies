@@ -410,7 +410,7 @@ describe('dropped weapons', () => {
     const { sim, a } = fell(1);
     a.pos = { ...sim.dropped[0].pos };
     expect(sim.grabbable(a)).toBeDefined();
-    a.ride = { bike: 1, seat: 'passenger', phase: 'riding', start: 0, end: 0 };
+    a.ride = { vehicle: 1, seat: 'passenger', phase: 'riding', start: 0, end: 0 };
     expect(sim.grabbable(a)).toBeUndefined();
   });
 

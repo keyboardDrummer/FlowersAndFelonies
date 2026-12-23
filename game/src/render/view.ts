@@ -52,6 +52,8 @@ import { DEER_GONE_SECONDS, DEER_SPEED, DODGE_HOP, DODGE_LAND, DEER_SIGHT, alive
 import { contractFull } from '../sim/contracts';
 import { BIKE_SEAT_GAP, Bike } from '../sim/bike';
 import { BikeModel, SEAT_LIFT, WHEEL_R, buildBike } from './bike';
+import { HULL_UP, PLACES, ZEPPELIN_HEIGHT, ZEPPELIN_HP, Zeppelin, onDeck } from '../sim/zeppelin';
+import { ZeppelinModel, buildZeppelin } from './zeppelin';
 import { staminaMax } from '../sim/skills';
 import { BASH_RANGE, BLOCK_ARC, WEAPONS, Weapon, shotStats, weaponClass, weaponSpec } from '../sim/weapons';
 
@@ -129,6 +131,17 @@ interface PlayerView {
   outfit: THREE.Object3D[];
   flappers: { obj: THREE.Object3D; side: number }[];
 }
+
+/** A zeppelin as drawn; `fall` counts the seconds since it came down. */
+interface ZeppelinView extends ZeppelinModel {
+  pos: { x: number; z: number };
+  y: number;
+  yaw: number;
+  smoke: number;
+  fall: number;
+}
+/** A zeppelin shows from further than anything else: it is there to be seen. */
+const ZEPPELIN_SIGHT = 200;
 
 /** A bike as drawn: where, and its heading eased toward the simulated one. */
 interface BikeView extends BikeModel {
@@ -449,6 +462,7 @@ export class WorldView {
   private dropViews = new Map<number, THREE.Object3D>();
   private shackViews = new Map<number, ShackView>();
   private bikeViews = new Map<number, BikeView>();
+  private zeppelinViews = new Map<number, ZeppelinView>();
   /** The crosshair, shown while holding a bow or the slingshot. */
   private crosshair: HTMLDivElement;
   private particles: { mesh: THREE.Mesh; vel: THREE.Vector3; life: number; max: number; gravity: number }[] = [];
@@ -1516,6 +1530,7 @@ export class WorldView {
     this.focus = { ...me.pos };
 
     this.drawBikes(dt, time);
+    this.drawZeppelins(dt, time);
     for (const p of sim.players) {
       const pv = this.playerView(p);
       // With big crowds, skip what is far away: no model beyond 120 m, no name tag beyond 45 m, no shadow beyond 30 m.
@@ -1539,19 +1554,30 @@ export class WorldView {
       }
       // On a bike: 0 standing next to it, 1 in the saddle or on the back. The bike as drawn carries its riders.
       const ride = p.ride;
-      const bike = ride ? this.bikeViews.get(ride.bike) : undefined;
+      const bike = ride ? this.bikeViews.get(ride.vehicle) : undefined;
       const mounting = ride && ride.phase !== 'riding' ? Math.max(0, Math.min(1, (sim.time - ride.start) / Math.max(0.01, ride.end - ride.start))) : null;
-      const seated = !ride || !bike ? 0 : mounting === null ? 1 : ride.phase === 'on' ? mounting : 1 - mounting;
+      const ship = ride ? this.zeppelinViews.get(ride.vehicle) : undefined;
+      const seated = !ride || !(bike || ship) ? 0 : mounting === null ? 1 : ride.phase === 'on' ? mounting : 1 - mounting;
       const driver = ride?.seat === 'driver';
       let pos = p.pos;
       if (bike && ride!.phase !== 'on')
         pos = driver ? bike.pos : { x: bike.pos.x - Math.sin(bike.yaw) * BIKE_SEAT_GAP, z: bike.pos.z - Math.cos(bike.yaw) * BIKE_SEAT_GAP };
+      let y = w.groundAt(pos) + (p.jumpY ?? 0);
+      if (ship) {
+        // Up (or down) the ladder first, then to their place on the deck.
+        const foot = ride!.phase === 'on' ? p.pos : ship.pos;
+        const deck = onDeck({ pos: ship.pos, heading: ship.yaw }, PLACES[ride!.place ?? 0]);
+        const aboard = Math.max(0, (seated - 0.85) / 0.15);
+        pos = { x: foot.x + wrapDelta(deck.x - foot.x) * aboard, z: foot.z + wrapDelta(deck.z - foot.z) * aboard };
+        y = w.groundAt(pos) + (ship.y - w.groundAt(pos)) * Math.min(1, seated / 0.85);
+      }
       const at = this.near(pos);
-      pv.root.position.set(at.x, w.groundAt(pos) + (p.jumpY ?? 0), at.z);
+      pv.root.position.set(at.x, y, at.z);
       // Turn and change pace smoothly: AI steering adjusts many times a second, and
       // drawing every small change made heads and bodies stutter.
       pv.yaw += angleDiff(p.facing, pv.yaw) * Math.min(1, dt * (p.action ? 25 : 12));
       if (bike && driver && ride!.phase !== 'on') pv.yaw = bike.yaw;
+      if (ship && (driver || mounting !== null)) pv.yaw = ship.yaw;
       pv.root.rotation.y = pv.yaw;
       pv.speed += ((ride ? 0 : Math.hypot(p.vel.x, p.vel.z)) - pv.speed) * Math.min(1, dt * 5);
       const speed = pv.speed;
@@ -1632,9 +1658,10 @@ export class WorldView {
       } else {
         // The legs hang from the body, so crouching low and leaning forward (sneaking,
         // picking a flower) pushed the feet into the ground: lift the body until they rest on it.
-        if (!ride) pv.body.position.y += this.footLift(pv, bootLift(p.boots));
+        if (!bike) pv.body.position.y += this.footLift(pv, bootLift(p.boots));
       }
       if (bike) this.poseRider(pv, bike, driver, seated);
+      if (ship) this.poseAboard(pv, driver, mounting !== null, seated);
       pv.head.rotation.z = Math.sin(pv.bob * 0.8) * 0.06 * moving + idle;
       pv.head.rotation.x = mix(picking ? 0.3 : 0, -0.55, -1.15);
       this.poseTired(pv, p, time, dt);
@@ -1820,7 +1847,7 @@ export class WorldView {
     for (const e of sim.events) {
       if (e.seq <= this.seenEventSeq) continue;
       this.seenEventSeq = e.seq;
-      if (!e.at || dist(e.at, me.pos) > (e.type === 'lightning' ? 150 : 60)) continue;
+      if (!e.at || dist(e.at, me.pos) > (e.type === 'lightning' || e.type === 'zeppelinDown' ? 150 : 60)) continue;
       const y = w.groundAt(e.at);
       if (e.type === 'revenge') this.burst(e.at, y + 1.6, [0xff3b30, 0xff8a65, 0x2a0a0a], 40, 5, 6);
       else if (e.type === 'lightning') {
@@ -1830,6 +1857,11 @@ export class WorldView {
       else if (e.type === 'disarm') this.burst(e.at, y + 1.2, [0xffd54a, 0xfff2b0, 0xdfe5ec], 30, 5, 9);
       else if (e.type === 'block') this.burst(e.at, y + 1.1, [0xfff2b0], 10, 4, 6);
       else if (e.type === 'bikeEnd') this.burst(e.at, y + 0.5, [0x1f9e8f, 0xc9d1d9, 0x2b2b33], 34, 4, 9, 1.6);
+      else if (e.type === 'zeppelinHit') this.burst(e.at, e.y ?? y, [0xfff3df, 0xe6b23c, 0x4a3020], 16, 4, 7, 1.8);
+      else if (e.type === 'zeppelinDown') {
+        this.burst(e.at, e.y ?? y, [0xff8a1f, 0xffd54a, 0xff3b30, 0xfff3df], 110, 9, 6, 4);
+        this.burst(e.at, e.y ?? y, [0x4a4a52, 0x9a9088], 50, 5, -0.6, 6);
+      }
       else if (e.type === 'build') this.burst(e.at, y + 0.8, [0xd8c39a, 0xb07a40, 0xffffff], 40, 3.5, 4, 1.5);
       else if (e.type === 'shackHit') this.burst(e.at, y + 1.3, [0x8a5a2e, 0xb07a40, 0x4a3020], 26, 5, 10, 1.8);
       else if (e.type === 'shackDown') {
@@ -1913,6 +1945,9 @@ export class WorldView {
 
     // Third-person camera.
     const target = new THREE.Vector3(me.pos.x, w.groundAt(me.pos) + 1.4, me.pos.z);
+    // On a zeppelin's ladder or deck: where you are drawn.
+    const mine = this.players.get(me.id);
+    if (mine && me.ride && this.zeppelinViews.has(me.ride.vehicle)) target.copy(mine.root.position).y += 1.4;
     // Below a low pitch the camera stops sinking and tilts up instead, so you can look
     // (and aim) up into the trees without the camera ending up in the ground.
     const posPitch = Math.max(CAMERA_LOW_PITCH, this.cameraPitch);
@@ -1981,15 +2016,16 @@ export class WorldView {
       for (const object of objects) out.push({ object, reach });
     };
     // Your own character always shows, also the part of it over the blind spot.
-    // Nor can you miss who shares your bike, right behind you.
-    const mine = this.viewer.ride?.bike;
+    // Nor can you miss who shares your bike or zeppelin, right behind you.
+    const mine = this.viewer.ride?.vehicle;
     for (const [id, pv] of this.players) {
-      if (id !== this.viewer.id && (mine === undefined || this.sim.player(id)?.ride?.bike !== mine)) {
+      if (id !== this.viewer.id && (mine === undefined || this.sim.player(id)?.ride?.vehicle !== mine)) {
         // The beacon over their head, when it is there, is high.
         out.push({ object: pv.root, reach: 2, height: pv.beacon.visible ? 45 : 5 });
       }
     }
     for (const [id, bv] of this.bikeViews) if (id !== mine) add(2.5, bv.root);
+    for (const [id, zv] of this.zeppelinViews) if (id !== mine) add(ZEPPELIN_HEIGHT + 1, zv.root);
     for (const pv of this.pigeonViews.values()) add(1, pv.root);
     for (const dv of this.deerViews.values()) add(1.5, dv.root);
     add(1, ...this.arrowViews, ...this.dropViews.values());
@@ -2053,7 +2089,7 @@ export class WorldView {
   aimRay(): { from: THREE.Vector3; dir: THREE.Vector3 } {
     const me = this.viewer;
     const el = aimElevation(this.cameraPitch);
-    const from = new THREE.Vector3(me.pos.x, this.sim.world.groundAt(me.pos) + ARROW_LAUNCH_HEIGHT, me.pos.z);
+    const from = new THREE.Vector3(me.pos.x, this.sim.footing(me) + ARROW_LAUNCH_HEIGHT, me.pos.z);
     const dir = new THREE.Vector3(Math.sin(this.cameraYaw) * Math.cos(el), Math.sin(el), Math.cos(this.cameraYaw) * Math.cos(el));
     return { from, dir };
   }
@@ -2200,6 +2236,74 @@ export class WorldView {
     this.scene.add(bv.root);
     this.bikeViews.set(b.id, bv);
     return bv;
+  }
+
+  private drawZeppelins(dt: number, time: number) {
+    const sim = this.sim;
+    const mine = this.viewer.ride?.vehicle;
+    const live = new Set<number>();
+    for (const z of sim.zeppelins) {
+      live.add(z.id);
+      const zv = this.zeppelinView(z);
+      zv.pos = { ...z.pos };
+      zv.y = z.y + Math.sin(time * 0.7 + z.id) * 0.08;
+      zv.yaw += angleDiff(z.heading, zv.yaw) * Math.min(1, dt * 8);
+      zv.root.visible = dist(z.pos, this.viewer.pos) < ZEPPELIN_SIGHT;
+      if (!zv.root.visible) continue;
+      const at = this.near(z.pos);
+      zv.root.position.set(at.x, zv.y, at.z);
+      zv.root.rotation.set(0, zv.yaw, Math.sin(time * 0.5 + z.id) * 0.012, 'YXZ');
+      zv.ladder.scale.y = Math.max(0.1, zv.y - sim.world.groundAt(z.pos) - 0.1) / ZEPPELIN_HEIGHT;
+      for (const p of zv.propellers) p.rotation.z += dt * (2 + z.speed * 5);
+      zv.fade(z.id === mine);
+      // Every few hits another tear; nearly down, it smokes.
+      const harm = 1 - z.hp / ZEPPELIN_HP;
+      zv.tears.forEach((t, i) => (t.visible = z.id !== mine && harm * zv.tears.length > i));
+      zv.smoke -= dt;
+      if (harm > 0.65 && zv.smoke <= 0) {
+        zv.smoke = 0.35;
+        this.burst(z.pos, z.y + HULL_UP + 1.5, [0x4a4a52, 0x77727a], 3, 1.2, -1.5, 4);
+      }
+    }
+    for (const [id, zv] of this.zeppelinViews) {
+      if (live.has(id)) continue;
+      // Down it goes: nose first into the ground.
+      zv.fall += dt;
+      const ground = sim.world.groundAt(zv.pos);
+      const at = this.near(zv.pos);
+      zv.fade(false);
+      zv.ladder.visible = false;
+      zv.root.position.set(at.x, Math.max(ground - 1.5, zv.y - 3 * zv.fall * zv.fall), at.z);
+      zv.root.rotation.set(Math.min(0.5, zv.fall * 0.2), zv.yaw, Math.min(0.35, zv.fall * 0.15), 'YXZ');
+      zv.root.scale.setScalar(Math.max(0.05, Math.min(1, (4 - zv.fall) / 1.2)));
+      if (zv.fall < 4) continue;
+      this.scene.remove(zv.root);
+      zv.dispose();
+      this.zeppelinViews.delete(id);
+    }
+  }
+
+  private zeppelinView(z: Zeppelin): ZeppelinView {
+    let zv = this.zeppelinViews.get(z.id);
+    if (zv) return zv;
+    zv = { ...buildZeppelin(z.color, z.ownerName), pos: { ...z.pos }, y: z.y, yaw: z.heading, smoke: 0, fall: 0 };
+    this.scene.add(zv.root);
+    this.zeppelinViews.set(z.id, zv);
+    return zv;
+  }
+
+  /** Someone on a zeppelin's ladder (k: how far up), hand over hand; or on deck, the pilot with both hands on the wheel. */
+  private poseAboard(pv: PlayerView, driver: boolean, climbing: boolean, k: number) {
+    if (climbing) {
+      const s = Math.sin(k * 34);
+      pv.armL.rotation.x = -2.3 + s * 0.5;
+      pv.armR.rotation.x = -2.3 - s * 0.5;
+      pv.legL.rotation.x = -0.5 - s * 0.45;
+      pv.legR.rotation.x = -0.5 + s * 0.45;
+    } else if (driver) pv.armL.rotation.x = pv.armR.rotation.x = -1.25;
+    else return;
+    // The hands are full.
+    for (const o of pv.gear.values()) o.visible = false;
   }
 
   /** Sits a rider on the bike, k from standing (0) to seated (1). The driver pedals and holds the handlebars. */

@@ -22,6 +22,7 @@ import {
   Totem,
   emptyInput,
   stepFall,
+  isVehicleKind,
 } from './sim/sim';
 import { AIDirector, Personality } from './sim/ai';
 import { Rng } from './sim/math';
@@ -33,6 +34,7 @@ import { Boot, isBoot } from './sim/boots';
 import { Deer, DEER_SPEED } from './sim/herding';
 import type { Mushroom } from './sim/mushrooms';
 import { Bike } from './sim/bike';
+import { ZEPPELIN_TOP, Zeppelin } from './sim/zeppelin';
 import { BuildOrder, Shack, isShackKind } from './sim/shacks';
 import { Contract, ContractOrder, isContractOrder } from './sim/contracts';
 import { Glass, Storm } from './sim/storm';
@@ -175,6 +177,7 @@ export interface Snapshot {
   dropped?: DroppedWeapon[];
   arrows: Arrow[];
   bikes?: Bike[];
+  zeppelins?: Zeppelin[];
   storms?: Storm[];
   glass?: Glass[];
   players: PlayerState[];
@@ -645,7 +648,7 @@ export function sanitizeInput(prev: PlayerInput, i: PlayerInput): PlayerInput {
     hold: !!i?.hold,
     ...(prev.arm || isWeapon(i?.arm) ? { arm: prev.arm ?? (i.arm as Weapon) } : {}),
     ...(prev.boots || isBoot(i?.boots) ? { boots: prev.boots ?? (i.boots as Boot) } : {}),
-    ...(prev.buyBike || i?.buyBike ? { buyBike: true } : {}),
+    ...(prev.buyVehicle || isVehicleKind(i?.buyVehicle) ? { buyVehicle: prev.buyVehicle ?? i.buyVehicle } : {}),
     ...(prev.mount || i?.mount ? { mount: true } : {}),
     ...(prev.build || isShackKind(i?.build?.kind) ? { build: prev.build ?? ({ kind: i.build!.kind, turn: num(i.build!.turn) } satisfies BuildOrder) } : {}),
     ...(prev.contract || isContractOrder(i?.contract) ? { contract: prev.contract ?? cleanContract(i.contract!) } : {}),
@@ -679,6 +682,7 @@ export function makeSnapshot(sim: Sim): Snapshot {
     dropped: sim.dropped,
     arrows: sim.arrows,
     bikes: sim.bikes,
+    zeppelins: sim.zeppelins,
     storms: sim.storms,
     glass: sim.glass,
     players: sim.players.map(({ input: _input, ...rest }) => rest),
@@ -716,6 +720,7 @@ export class Guest {
   /** Where the host says each player is; drawn positions glide toward it. */
   private targets = new Map<number, Vec2>();
   private readonly deerTargets = new Map<number, Vec2>();
+  private readonly zeppelinTargets = new Map<number, { pos: Vec2; y: number }>();
   /**
    * Our own jump is drawn the moment we press Space, not a round trip later: the host's
    * copy of it (kept here) is not drawn. A jump only the host saw is taken over.
@@ -874,6 +879,11 @@ export class Guest {
     sim.contracts.splice(0, sim.contracts.length, ...(s.contracts ?? []));
     sim.dropped.splice(0, sim.dropped.length, ...(s.dropped ?? []));
     sim.bikes.splice(0, sim.bikes.length, ...(s.bikes ?? []).map((b) => ({ ...b })));
+    // Copies, that glide to where the host has them.
+    const drawnZeppelins = new Map(sim.zeppelins.map((z) => [z.id, z]));
+    this.zeppelinTargets.clear();
+    for (const z of s.zeppelins ?? []) this.zeppelinTargets.set(z.id, { pos: { ...z.pos }, y: z.y });
+    sim.zeppelins.splice(0, sim.zeppelins.length, ...(s.zeppelins ?? []).map((z) => ({ ...z, pos: { ...(drawnZeppelins.get(z.id) ?? z).pos }, y: (drawnZeppelins.get(z.id) ?? z).y })));
     sim.storms.splice(0, sim.storms.length, ...(s.storms ?? []).map((x) => ({ ...x })));
     sim.glass.splice(0, sim.glass.length, ...(s.glass ?? []));
     // Copies: arrows fly on between snapshots here, which must not change the received state.
@@ -951,6 +961,15 @@ export class Guest {
       const k = dist(d.pos, on) > DEER_SPEED ? 1 : Math.min(1, dt * 15);
       d.pos = wrap(v(d.pos.x + wrapDelta(on.x - d.pos.x) * k, d.pos.z + wrapDelta(on.z - d.pos.z) * k));
     }
+    // Zeppelins too.
+    for (const z of sim.zeppelins) {
+      const t = this.zeppelinTargets.get(z.id);
+      if (!t) continue;
+      t.pos = wrap(v(t.pos.x + Math.sin(z.heading) * z.speed * dt, t.pos.z + Math.cos(z.heading) * z.speed * dt));
+      const k = dist(z.pos, t.pos) > ZEPPELIN_TOP ? 1 : Math.min(1, dt * 10);
+      z.pos = wrap(v(z.pos.x + wrapDelta(t.pos.x - z.pos.x) * k, z.pos.z + wrapDelta(t.pos.z - z.pos.z) * k));
+      z.y += (t.y - z.y) * k;
+    }
     for (const p of sim.players) {
       // Jumps rise and fall between snapshots. Ours starts here, if the host will let it:
       // it ignores a jump while it still sees us in the air.
@@ -975,6 +994,10 @@ export class Guest {
     for (const d of sim.deer) {
       const t = this.deerTargets.get(d.id);
       if (t) d.pos = { ...t };
+    }
+    for (const z of sim.zeppelins) {
+      const t = this.zeppelinTargets.get(z.id);
+      if (t) Object.assign(z, { pos: { ...t.pos }, y: t.y });
     }
     for (const p of sim.players) {
       const t = this.targets.get(p.id);
@@ -1023,7 +1046,7 @@ export class InputPump {
   push(i: PlayerInput, step: number) {
     const p = this.pending;
     this.pending = p
-      ? { ...i, sense: p.sense || i.sense, use: p.use || i.use, jump: p.jump || i.jump, seek: i.seek ?? p.seek, senseFriends: i.senseFriends ?? p.senseFriends, ritual: i.ritual ?? p.ritual, duelFriends: i.ritual ? i.duelFriends : p.duelFriends, buy: i.buy ?? p.buy, wear: i.wear ?? p.wear, arm: i.arm ?? p.arm, boots: i.boots ?? p.boots, build: i.build ?? p.build, contract: i.contract ?? p.contract, takeContract: i.takeContract ?? p.takeContract, buyBike: i.buyBike || p.buyBike, mount: i.mount || p.mount }
+      ? { ...i, sense: p.sense || i.sense, use: p.use || i.use, jump: p.jump || i.jump, seek: i.seek ?? p.seek, senseFriends: i.senseFriends ?? p.senseFriends, ritual: i.ritual ?? p.ritual, duelFriends: i.ritual ? i.duelFriends : p.duelFriends, buy: i.buy ?? p.buy, wear: i.wear ?? p.wear, arm: i.arm ?? p.arm, boots: i.boots ?? p.boots, build: i.build ?? p.build, contract: i.contract ?? p.contract, takeContract: i.takeContract ?? p.takeContract, buyVehicle: i.buyVehicle ?? p.buyVehicle, mount: i.mount || p.mount }
       : i;
     this.timer -= step;
     if (this.timer <= 0) {
