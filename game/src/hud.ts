@@ -1469,6 +1469,7 @@ function attackHint(sim: Sim, me: Player): string {
   if (sim.aloft(me) && cls !== 'bow') return '<span class="warn">nobody is in reach from up here: bring a bow, or the slingshot</span>';
   if (!cls) return '';
   if (me.item === 'slingshot') return '<kbd>F</kbd>/click: sling a stone (it stuns, but kills nobody: buy a weapon at a shack)';
-  if (cls === 'shield') return '<kbd>F</kbd>/click: raise the shield (hold to keep it up; push it into someone to take their weapon)';
+  if (cls === 'shield') return '<kbd>F</kbd>/click (either button): raise the shield (hold to keep it up; push it into someone to take their weapon)';
+  if (me.item === 'swordShield') return '<kbd>F</kbd>/click: swing · hold right click: raise the shield';
   return `<kbd>F</kbd>/click: ${cls === 'bow' ? 'shoot' : 'swing'}`;
 }

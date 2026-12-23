@@ -668,6 +668,7 @@ export function sanitizeInput(prev: PlayerInput, i: PlayerInput): PlayerInput {
     buy: prev.buy ?? (typeof i?.buy === 'string' ? i.buy : undefined),
     wear: prev.wear ?? (typeof i?.wear === 'string' ? i.wear : undefined),
     hold: !!i?.hold,
+    ...(i?.block ? { block: true } : {}),
     ...(prev.arm || isWeapon(i?.arm) ? { arm: prev.arm ?? (i.arm as Weapon) } : {}),
     ...(prev.boots || isBoot(i?.boots) ? { boots: prev.boots ?? (i.boots as Boot) } : {}),
     ...(prev.buyVehicle || isVehicleKind(i?.buyVehicle) ? { buyVehicle: prev.buyVehicle ?? i.buyVehicle } : {}),
