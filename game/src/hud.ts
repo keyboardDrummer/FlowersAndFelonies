@@ -30,8 +30,10 @@ import {
   compassDir,
   ghostOnly,
   BLOOM_RADIUS,
+  CrowdedPlace,
   bloomPos,
 } from './sim/sim';
+import { EMOTES } from './sim/emotes';
 import { MUSHROOM_PICK_TIME, MUSHROOM_SECONDS } from './sim/mushrooms';
 import { DEER_SIGHT, DEER_TOUCH, POINT_BLANK, POINT_BLANK_CALM, alive, calm, deerWatches } from './sim/herding';
 import { Vec2 } from './sim/math';
@@ -60,6 +62,8 @@ const SEEK_CHOICES: { kind: SeekKind; key: string; label: string }[] = [
   { kind: 'angel', key: '3', label: '<span class="angel">Angel</span> totem' },
   { kind: 'survival', key: '5', label: '<span class="survival">Survival</span> totem' },
 ];
+/** The places bots get angry at you for joining. */
+const FULL_PLACE: Record<CrowdedPlace, string> = { bloom: 'a full flower bloom', shoot: 'a full pigeon shoot', ball: 'a full keep-up game' };
 /** Your duel opponent or your killer, on the compass and the map. */
 const FOE_COLOR = '#ff4f6a';
 /** Survivors, when they light up, on the compass and the map. */
@@ -538,6 +542,9 @@ export class Hud {
       const shop = this.nearestShack((s) => s.kind === 'fun');
       const killer = sim.canTakeRevenge(me) ? sim.player(me.revengeOn!) : undefined;
       this.status.innerHTML =
+        (me.unwelcome && me.killedBy !== null && me.unwelcome.hunters.includes(me.killedBy)
+          ? `${EMOTES.angry} ${escapeHtml(sim.player(me.killedBy)?.name ?? 'Someone')} killed you for joining ${FULL_PLACE[me.unwelcome.place]}.<br>`
+          : '') +
         '<b>You are a ghost.</b> Find a <span class="revive">revival totem</span> (cyan) and press <kbd>E</kbd> to come back' +
         (me.seek ? '' : me.senseEnergy >= SENSE_COST.revive ? ' · <kbd>Q</kbd> senses the way' : ' · your Sixth sense is refilling') +
         (killer
@@ -654,7 +661,7 @@ export class Hud {
     const nearQuestTotem = sim.totems.find(
       (t) => t.kind !== 'revive' && t.kind !== 'judge' && t.readyAt <= sim.time && dist(me.pos, t.pos) < 4,
     );
-    if (sim.isStunned(me)) prompt = '<span class="warn">Stunned by a stone!</span>';
+    if (sim.isStunned(me)) prompt = `<span class="warn">Stunned by a stone${me.unwelcome ? `: you joined ${FULL_PLACE[me.unwelcome.place]}` : ''}!</span>`;
     else if (this.placing)
       prompt = this.placing.problem
         ? `<span class="warn">You cannot build here: ${this.placing.problem}</span>${this.roadsCost() ? ' · digits: roads on and off' : ''} · <kbd>X</kbd> cancels`
@@ -925,6 +932,15 @@ export class Hud {
       if (o.kind === 'kill' && o.target === this.me.id && o.takers.length)
         lines.push(`⚠ <b>${escapeHtml(o.byName)}</b> put ◉ ${o.pay} on your head · ${o.takers.length} player${o.takers.length === 1 ? ' is' : 's are'} after it · ${contractLeft(o, sim.time)}`);
     }
+    // Bots that mind you joining a full place: what for, and what to do about it.
+    const angry = this.me.ghost ? null : this.me.unwelcome;
+    const hunters = (angry?.hunters ?? []).flatMap((id) => sim.player(id) ?? []);
+    if (angry)
+      lines.push(
+        hunters.length
+          ? `${EMOTES.angry} ${hunters.map((q) => `<b>${escapeHtml(q.name)}</b>`).join(' and ')} ${hunters.length === 1 ? 'is' : 'are'} out to kill you for joining ${FULL_PLACE[angry.place]}: get away!`
+          : `${EMOTES.angry} You joined ${FULL_PLACE[angry.place]}: leave, or the AI players here may attack you`,
+      );
     // A devil close by, seen or not: you learn that one is near, not where (B → Find a devil shows the way).
     if (sim.devilNear(this.me))
       lines.push(`⚠ <span class="devil">A devil is nearby</span> (within ${DEVIL_WARN_RANGE} m) · <kbd>B</kbd> → Find a devil shows the way`);

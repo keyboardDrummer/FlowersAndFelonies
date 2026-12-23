@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { EMOTES } from '../sim/emotes';
+import { EMOTES, EMOTE_TEXT } from '../sim/emotes';
 import { inViewCone, Mover, ViewConePass } from './viewCone';
 import { Lava, ribbon } from './lava';
 import { ZoneAir, ZoneLook, dotTexture, lookOf } from './zoneLooks';
@@ -1684,7 +1684,8 @@ export class WorldView {
       const until = p.emote?.until ?? 0;
       if (pv.emoteUntil !== until) {
         pv.emoteUntil = until;
-        pv.emote.textContent = p.emote ? EMOTES[p.emote.kind] : '';
+        const says = p.emote && EMOTE_TEXT[p.emote.kind];
+        pv.emote.innerHTML = p.emote ? EMOTES[p.emote.kind] + (says ? `<span>${says}</span>` : '') : '';
         // Taken out and put back, so the pop starts anew.
         pv.emote.classList.remove('up');
         void pv.emote.offsetWidth;

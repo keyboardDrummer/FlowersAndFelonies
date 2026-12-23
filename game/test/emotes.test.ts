@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { AIDirector, BLOOM_COMFORT, BOT_TYPES, BotType, INVITE_EVERY } from '../src/sim/ai';
-import { CROWD_GRACE } from '../src/sim/manners';
+import { CROWD_GRACE, WARNING_SECONDS } from '../src/sim/manners';
 import { Emote } from '../src/sim/emotes';
 import { Rng, Vec2, add, dist, fromHeading, heading, norm, scale, sub, v, wrap } from '../src/sim/math';
 import { makeSnapshot } from '../src/net';
@@ -48,6 +48,9 @@ function crowd(types: BotType[], opts: { inside?: boolean; arm?: Weapon; seconds
   const w = watch(sim, me);
   let entered = -1;
   let first = -1;
+  let told = -1;
+  let hit = -1;
+  let deathReason: typeof me.unwelcome = null;
   for (let t = 0; t < (opts.seconds ?? 30); t += DT) {
     const to = sub(middle(), me.pos);
     const d = Math.hypot(to.x, to.z);
@@ -57,9 +60,12 @@ function crowd(types: BotType[], opts: { inside?: boolean; arm?: Weapon; seconds
     sim.step(DT);
     w.look();
     if (first < 0 && w.seen.angry + w.seen.stones > 0) first = sim.time;
+    if (told < 0 && me.unwelcome) told = sim.time;
+    if (hit < 0 && (w.seen.stones || me.ghost)) hit = sim.time;
+    if (me.ghost) deathReason = me.unwelcome;
   }
   const bots = sim.players.filter((p) => p !== me);
-  return { ...w.seen, entered, first, deaths: me.stats.deaths, others: bots.reduce((n, p) => n + p.stats.deaths, 0) };
+  return { ...w.seen, entered, first, told, hit, deathReason, killedBy: me.killedBy, unwelcome: me.unwelcome, deaths: me.stats.deaths, others: bots.reduce((n, p) => n + p.stats.deaths, 0) };
 }
 const full = (t: BotType): BotType[] => Array.from({ length: BLOOM_COMFORT }, () => t);
 
@@ -73,7 +79,10 @@ describe('a human who walks into a full bloom', () => {
 
   it('gets stones from lone wolves, not all at once', () => {
     const r = crowd(full('lone wolf'));
-    expect(r.angry).toBe(0);
+    // Warned first, with the time to leave.
+    expect(r.angry).toBeGreaterThan(0);
+    expect(r.told).toBeGreaterThan(0);
+    expect(r.hit - r.told).toBeGreaterThanOrEqual(WARNING_SECONDS - 0.3);
     expect(r.stones).toBeGreaterThan(0);
     expect(r.stones).toBeLessThanOrEqual(5);
   });
@@ -88,6 +97,16 @@ describe('a human who walks into a full bloom', () => {
       expect(mean((r) => r.deaths), arm).toBeGreaterThan(0.5);
       expect(mean((r) => r.others), arm).toBeLessThanOrEqual(1.25);
     }
+  });
+
+  it('is told what the anger is about, and as a ghost what they were killed for', () => {
+    expect(crowd(full('pack hunter')).unwelcome).toEqual({ place: 'bloom', hunters: [] });
+    const killed = [1, 2, 3, 4, 5, 6, 7, 8].map((seed) => crowd(full('lone wolf'), { arm: 'axe', seed })).filter((r) => r.deaths);
+    expect(killed.length).toBeGreaterThan(0);
+    for (const r of killed) expect(r.hit - r.told).toBeGreaterThanOrEqual(WARNING_SECONDS - 0.3);
+    // (One can also walk into a swing meant for nobody.)
+    expect(killed.some((r) => r.deathReason?.place === 'bloom' && r.deathReason.hunters.includes(r.killedBy!))).toBe(true);
+    expect(crowd(full('pack hunter'), { inside: true }).told).toBe(-1);
   });
 
   it('is not killed by a lone wolf with a shield, by armed pack hunters, or when they were there first', () => {

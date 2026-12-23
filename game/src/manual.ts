@@ -104,7 +104,8 @@ import {
 
 import { releaseNotesHtml } from './version';
 import { GameType, ZONES } from './sim/zones';
-import { EMOTES } from './sim/emotes';
+import { EMOTES, EMOTE_TEXT } from './sim/emotes';
+import { WARNING_SECONDS } from './sim/manners';
 import { COINS_PER_DEER, DEER_ALARM, DEER_AWARE, DEER_BLIND, DEER_RUN, DEER_SIGHT, DEER_TOUCH, HERD_DELAY, HERD_SIZE, POINT_BLANK, POINT_BLANK_CALM, deerSightRange } from './sim/herding';
 import { COINS_PER_MUSHROOM, MUSHROOM_DELAY, MUSHROOM_PICK_TIME, MUSHROOM_SECONDS, mushroomSightRange } from './sim/mushrooms';
 import { BLIND_SPOT_ANGLE } from './sim/constants';
@@ -399,9 +400,10 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
       <ul>
         <li>Picked and trampled flowers do not grow back. At the front a new one grows every ${FLOWER_GROW_SECONDS} s, which is enough for four to five
         players. With more, you share the same flowers and each earn less, so look for a quieter bloom.</li>
-        <li>Walk into a bloom, or any other game, that is full already, and the aggressive AI players in it let you know: <b>pack hunters</b> show
-        ${EMOTES.angry}, <b>lone wolves</b> shoot their slingshot at you, and one that carries a
-        blade or a bow comes to <b>kill</b> you. They stop when you leave, or when it gets quieter.</li>
+        <li>Walk into a bloom, or any other game, that is full already, and the aggressive AI players in it let you know: they show
+        ${EMOTES.angry} <b>${EMOTE_TEXT.angry}</b>, and a red line on your screen says what it is about. <b>Pack hunters</b> leave it at that. Stay for ${WARNING_SECONDS} s more, and <b>lone wolves</b> shoot their
+        slingshot at you, and one that carries a blade or a bow comes to <b>kill</b> you. They stop when you leave, or when it gets
+        quieter, but one that is out to kill you already keeps after you for a while.</li>
         <li>Sprinting over a flower in the open tramples it, whoever it was meant for.</li>
       </ul>
       <h4>${dot('mushroom')}Mushrooms</h4>

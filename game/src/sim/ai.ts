@@ -17,6 +17,7 @@ import {
   SLING_COOLDOWN,
   SLING_DRAW,
   BLOOM_RADIUS,
+  CrowdedPlace,
   Pigeon,
   ShootGame,
   ShootSpot,
@@ -650,7 +651,7 @@ export class BotBrain {
   /** An emoji to show, to whom, and until when it turns to them. */
   private shows: { emote: Emote | null; to: number; until: number } | null = null;
   /** Someone who angered it, whom it is out to kill until then. */
-  rage: { id: number; until: number } | null = null;
+  rage: { id: number; until: number; place: CrowdedPlace } | null = null;
   /** Someone it shoots a stone at to drive them off, and whether it is drawing for that now. */
   private stoneFor: { id: number; until: number; drawing: boolean } | null = null;
   /** One roll per devil quest: whether to hide from it. */
@@ -848,10 +849,10 @@ export class BotBrain {
     );
   }
 
-  /** Has it go and kill h, with the weapon it carries. */
-  attack(h: Player) {
+  /** Has it go and kill h, who joined a full place, with the weapon it carries. */
+  attack(h: Player, place: CrowdedPlace) {
     this.show('angry', h);
-    this.rage = { id: h.id, until: this.sim.time + RAGE_SECONDS };
+    this.rage = { id: h.id, until: this.sim.time + RAGE_SECONDS, place };
   }
 
   /** Up in a zeppelin, where only a shot gets to them. */

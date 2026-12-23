@@ -479,6 +479,14 @@ export const PIGEON_HIT_RADIUS = 0.6;
 export const STARTLE_SPRINT = 10;
 /** Walking right under a tree flushes them too; standing still or creeping does not. */
 export const STARTLE_WALK = 3.5;
+/** The places that can be too full for another player. */
+export type CrowdedPlace = 'bloom' | 'shoot' | 'ball';
+/** Why bots are angry at someone: the full place they walked into, and who are out to kill them for it (player ids). */
+export interface Unwelcome {
+  place: CrowdedPlace;
+  hunters: number[];
+}
+
 /** From this far off an emoji over someone's head is noticed (name tags show up to 45 m). */
 export const EMOTE_RANGE = 30;
 /**
@@ -765,6 +773,8 @@ export interface Player {
   item: Item | null;
   /** The emoji over their head, until the given time. */
   emote: { kind: Emote; until: number } | null;
+  /** Bots are angry at them for joining a full place. Kept while they are a ghost, to tell what they were killed for. */
+  unwelcome: Unwelcome | null;
   /** Stunned by a slingshot stone until this time: they cannot move or act. 0: never stunned. */
   stunnedUntil: number;
   quest: Quest | null;
@@ -1357,6 +1367,7 @@ export class Sim {
       ride: null,
       item: 'slingshot',
       emote: null,
+      unwelcome: null,
       stunnedUntil: 0,
       quest: null,
       duel: null,
