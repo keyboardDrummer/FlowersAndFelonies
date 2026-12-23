@@ -538,7 +538,7 @@ function run(
     hud.update(dt);
     shop.update();
     shack.update();
-    saveWardrobe(me);
+    saveWardrobe(me, sim.setAside(me));
     sounds();
     const line = fps.frame(began, performance.now(), view.gpu.ms);
     if (line) $('fps').innerHTML = `${line}<br>Picture: ${PICTURES.find((p) => p.id === loadPicture())!.name} (L)`;
