@@ -154,6 +154,8 @@ interface ShackView {
 /** A fallen shack collapses in this time, and its rubble lies there this long. */
 const COLLAPSE_SECONDS = 0.45;
 const RUBBLE_SECONDS = 10;
+/** The sign of a quest is drawn from this close (meters). */
+const OFFER_SIGN_RANGE = 50;
 
 /** The markets' colour: a ghostly violet. */
 export const SHOP_COLOR = shackSpec('fun').color;
@@ -1864,6 +1866,7 @@ export class WorldView {
 
     // Shacks: only the living can see them, but for the markets.
     this.drawShacks(me, time);
+    this.drawOffers(me);
 
     // Totems: there while ready; gone (respawning elsewhere) otherwise.
     const liveTotems = new Set<number>();
@@ -2541,6 +2544,44 @@ export class WorldView {
           m.material = GHOST_MAT;
         }
       });
+    }
+  }
+
+  /** The signs of players' quests: over the building or player they hang on, with the terms. */
+  private readonly offerSigns = new Map<number, { obj: CSS2DObject; html: string }>();
+
+  private drawOffers(me: Player) {
+    const { sim } = this;
+    for (const [id, s] of this.offerSigns) {
+      if (sim.offers.some((o) => o.id === id)) continue;
+      this.scene.remove(s.obj);
+      s.obj.element.remove();
+      this.offerSigns.delete(id);
+    }
+    /** How many signs hang on a thing already: they stack. */
+    const stacked = new Map<string, number>();
+    for (const o of sim.offers) {
+      let s = this.offerSigns.get(o.id);
+      if (!s) {
+        const el = document.createElement('div');
+        el.className = 'offer-sign';
+        s = { obj: new CSS2DObject(el), html: '' };
+        this.offerSigns.set(o.id, s);
+        this.scene.add(s.obj);
+      }
+      const mine = !me.ghost && (o.by === me.id || (o.kind === 'protect' && o.takers.includes(me.id)));
+      const at = mine ? sim.offerAt(o) : sim.openOffer(me, o)?.at;
+      s.obj.visible = !!at && dist(at, me.pos) < OFFER_SIGN_RANGE;
+      if (!at || !s.obj.visible) continue;
+      const on = o.shack !== undefined ? `s${o.shack}` : `p${o.kind === 'kill' ? o.by : o.target}`;
+      const n = stacked.get(on) ?? 0;
+      stacked.set(on, n + 1);
+      const p = this.near(at);
+      s.obj.position.set(p.x, sim.world.groundAt(at) + (o.shack !== undefined ? 3.9 : LABEL_Y + 0.7) + n * 0.75, p.z);
+      const terms = o.kind === 'kill' ? `Kill ${escapeHtml(o.what)} · ◉ ${o.pay}` : `Protect · ◉ ${o.pay}/min${o.stake ? ` · −${o.stake} if it fails` : ''}`;
+      const html = `📜 ${terms}`;
+      if (html !== s.html) s.obj.element.innerHTML = s.html = html;
+      s.obj.element.className = `offer-sign ${o.kind}${o.takers.length && o.kind === 'protect' ? ' taken' : ''}`;
     }
   }
 

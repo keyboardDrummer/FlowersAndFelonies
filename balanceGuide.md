@@ -37,6 +37,7 @@ still to be confirmed or scrapped. Commands run in `game/`; `x.test.ts` means `n
 | S4 | Wrecking a shack pays less than building one costs | proposed | `zones.test.ts` | Holds (2026-12-22): 200 against 400 |
 | S5 | A lightning rod is worth its price for three shacks close together, not for fewer | proposed | `TUNE=1 npx vitest run test/storm.test.ts --reporter verbose` | **Unclear**, about break-even (2026-12-22): a passing storm burns 563 to 622 coins of shacks (two measurements), a rod costs 600. Fewer than three: not measured |
 | S6 | Bought boots are worth their price: most of the living wear them | proposed | `npm run tune:cobblers` | Holds at the start with three cobblers (2026-12-22): 85%. Other zones: not measured by a check |
+| S7 | In the warzone, a shop pays its builder back only if they have it protected (a protect quest for another player) | proposed | `JOBS=8 node scripts/quest-effects.mjs warzone` | **Yes, a little** (2026-12-23): +12 and +68 coins a shop after paying for protection (9 and 8 games), against −204 and −209 without quests (8 games each). In the average zone protection costs more than it saves |
 
 ## Games and pay
 
@@ -309,6 +310,33 @@ lightning burns one. It measures each builder's coins a minute and the shacks' l
 
 Levers: the boot prices and `BOOT_LIFE` (R), the storm's speed, size and bolt rate (L), and
 `SHACK_SHARE` (also for markets) and `SHACK_COST` (for every kind of shack).
+
+**Protecting a shop.** A quest to protect pays the protector w coins a minute, and the builder a stake K if the shop goes down. With
+e the coins a shop earns a minute, L how long one lasts and u the share of the time it is protected:
+
+profit = (e − u · w) · L + K · (chance that it was protected when it fell) − C
+
+Without protection that is e · L − C, so protecting pays when it makes L enough longer. Measured with 40 bots, games of 30 minutes (2026-12-23,
+`scripts/quest-effects.mjs`; K = 200, 3 minutes a quest):
+
+| | L | e | Paid for protection, per shop | Profit | Coins a minute, each player | Deaths a minute, each |
+| --- | --- | --- | --- | --- | --- | --- |
+| Warzone, no quests (8 games) | 2.0 min | 98 | 0 | −204 | 183 | 0.35 |
+| Warzone, w = 60 (8 games) | 5.2 min | 92 | 111 | −33 | 175 | 0.34 |
+| **Warzone, w = 50** (9 games) | 4.8 min | 101 | 68 | +12 | 174 | 0.34 |
+| Warzone, no quests, other seeds (8 games) | 2.1 min | 90 | 0 | −209 | 176 | 0.36 |
+| **Warzone, w = 50**, other seeds (8 games) | 6.2 min | 93 | 111 | +68 | 166 | 0.33 |
+| Average zone, no quests (4 games) | 8.0 min | 75 | 0 | +202 | 72 | 0.12 |
+| Average zone, w = 60 (4 games) | 11.1 min | 78 | 344 | +128 | 68 | 0.14 |
+
+- In the warzone, a protected shop lasts 7 to 9 min and one without 3 to 4; they are protected two thirds of the time.
+- In the average zone protection only costs the builder, so bots buy it only where there are three or more devil totems (`PROTECT_DEVILS`).
+- **Protecting is poorly paid**: at w = 50 a protector keeps 22 to 28 coins a minute after lost stakes, while an average player in the warzone earns
+  about 180. Bots take it anyway (`PROTECT_WAGE` = 20). A human would want more, or do it next to another game close by.
+  The builder cannot pay much more: at w = 60 the shop already loses a little.
+- Levers: w and K (`BOT_PROTECT`), what a devil gets for a shack (200), the hits it takes (3), and the builder's share.
+
+These are transfers: coins that players' quests move from one to another are not in the coins a minute.
 
 ## Revival totems and ghosts
 

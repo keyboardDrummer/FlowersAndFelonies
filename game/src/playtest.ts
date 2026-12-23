@@ -47,6 +47,11 @@ export const PLAYTESTS: Playtest[] = [
     help: 'Plenty of coins to build shacks with (Z), one of each kind built by someone else to shop at or wreck, and a devil totem close by.',
   },
   {
+    id: 'offers',
+    label: 'Player quests',
+    help: 'A shop of your own, one of a bot that asks for protection, armed bots who take quests that pay well, and a devil who comes back every minute. J makes and takes quests: have your shop protected, protect the other one, or put a reward on someone.',
+  },
+  {
     id: 'pickpocket',
     label: 'Pickpocketing',
     help: 'Bots with full pockets stroll about and stop now and then. Sneak up behind one (C) and hold E. A cobbler close by sells quiet boots, to keep up with the ones that walk.',
@@ -84,6 +89,8 @@ export function startPlaytest(id: string, sim: Sim, opts: PlaytestOptions): Play
       return bikeTest(sim, opts);
     case 'shacks':
       return shackTest(sim, opts);
+    case 'offers':
+      return offersTest(sim, opts);
     case 'pickpocket':
       return pickpocketTest(sim, opts);
     case 'storm':
@@ -180,6 +187,47 @@ function shackTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
         devil.pos = { ...home };
         devil.readyAt = 0;
       }
+    },
+  };
+}
+
+// ---- quests of players ---------------------------------------------------------------
+
+/** Your shop and a bot's, armed bots around them, and one of them turns into a devil now and then. */
+function offersTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
+  const w = sim.world;
+  const rng = new Rng((Math.random() * 1e9) | 0);
+  const ai = new AIDirector(sim, (Math.random() * 1e9) | 0);
+  const at = sim.findTotemSpot();
+  const me = sim.addPlayer({ name: opts.humanName, color: 0xffc83d, skills: opts.humanSkills, isHuman: true, pos: at, tag: opts.humanTag ?? undefined });
+  me.coins = 3000;
+  me.carried = me.item = 'sword';
+  const bots = botProfiles(6).map((b) => {
+    const p = sim.addPlayer({ name: b.name, color: b.color, skills: b.skills, pos: w.findLand(rng, at, 8, 25) });
+    p.coins = 800;
+    ai.add(p, { ...b.personality, ...BOT_TYPES['pack hunter'] });
+    return p;
+  });
+  const shop = (kind: 'melee' | 'ranged', owner: Player) => {
+    let spot = w.findLand(rng, at, 6, 14);
+    for (let k = 0; k < 60 && (w.obstaclesNear(spot, 1.5).length || sim.shackNear(spot, 9)); k++) spot = w.findLand(rng, at, 6, 18);
+    sim.placeShack(kind, spot, heading(sub(at, spot)), owner);
+    return spot;
+  };
+  const look = heading(sub(shop('ranged', bots[0]), at));
+  shop('melee', me);
+  let next = 45;
+  return {
+    me,
+    look,
+    step(dt) {
+      for (const p of bots) if (!p.ghost && !p.carried) p.carried = p.item = 'sword';
+      if (sim.time > next) {
+        next = sim.time + 60;
+        const p = bots.find((q) => !q.ghost && !q.quest && q !== bots[0] && !sim.offers.some((o) => o.takers.includes(q.id)));
+        if (p) p.quest = { kind: 'devil', until: sim.time + 50, count: 0 };
+      }
+      ai.update(dt);
     },
   };
 }

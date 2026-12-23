@@ -35,6 +35,7 @@ import type { CrownSpot } from './sim/crown';
 import type { Mushroom } from './sim/mushrooms';
 import { Bike } from './sim/bike';
 import { BuildOrder, Shack, isShackKind } from './sim/shacks';
+import { Offer, OfferOrder, isOfferOrder } from './sim/offers';
 import { Glass, Storm } from './sim/storm';
 import { Zone, ZoneId } from './sim/zones';
 import { Frame, Reassembler, frameBytes, frames } from './wire';
@@ -171,6 +172,7 @@ export interface Snapshot {
   pigeons: Pigeon[];
   totems: Totem[];
   shacks?: Shack[];
+  offers?: Offer[];
   dropped?: DroppedWeapon[];
   arrows: Arrow[];
   bikes?: Bike[];
@@ -609,6 +611,15 @@ export class Host {
 
 const RITUAL_INPUTS: string[] = ['duel', 'compass', 'devil', 'flowerGuide', 'stop'];
 
+/** Only what belongs in an offer order. */
+const cleanOffer = ({ kind, shack, target, pay, stake, minutes }: OfferOrder): OfferOrder => ({
+  kind,
+  ...(shack !== undefined ? { shack } : { target }),
+  pay,
+  stake,
+  minutes,
+});
+
 export function sanitizeInput(prev: PlayerInput, i: PlayerInput): PlayerInput {
   const num = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) ? x : 0);
   // Sense, seek, use and jump are one-shot: keep them set until the game has used them.
@@ -638,6 +649,8 @@ export function sanitizeInput(prev: PlayerInput, i: PlayerInput): PlayerInput {
     ...(prev.buyBike || i?.buyBike ? { buyBike: true } : {}),
     ...(prev.mount || i?.mount ? { mount: true } : {}),
     ...(prev.build || isShackKind(i?.build?.kind) ? { build: prev.build ?? ({ kind: i.build!.kind, turn: num(i.build!.turn) } satisfies BuildOrder) } : {}),
+    ...(prev.offer || isOfferOrder(i?.offer) ? { offer: prev.offer ?? cleanOffer(i.offer!) } : {}),
+    ...(prev.takeOffer !== undefined || typeof i?.takeOffer === 'number' ? { takeOffer: prev.takeOffer ?? i.takeOffer } : {}),
     ...(typeof i?.aim === 'number' && Number.isFinite(i.aim) ? { aim: i.aim } : {}),
     ...(typeof i?.aimDist === 'number' && Number.isFinite(i.aimDist) ? { aimDist: i.aimDist } : {}),
     ...(typeof i?.aimY === 'number' && Number.isFinite(i.aimY) ? { aimY: i.aimY } : {}),
@@ -663,6 +676,7 @@ export function makeSnapshot(sim: Sim): Snapshot {
     pigeons: sim.pigeons,
     totems: sim.totems,
     shacks: sim.shacks,
+    offers: sim.offers,
     dropped: sim.dropped,
     arrows: sim.arrows,
     bikes: sim.bikes,
@@ -859,6 +873,7 @@ export class Guest {
     sim.pigeons.splice(0, sim.pigeons.length, ...(s.pigeons ?? []));
     sim.totems.splice(0, sim.totems.length, ...s.totems);
     sim.shacks.splice(0, sim.shacks.length, ...(s.shacks ?? []));
+    sim.offers.splice(0, sim.offers.length, ...(s.offers ?? []));
     sim.dropped.splice(0, sim.dropped.length, ...(s.dropped ?? []));
     sim.bikes.splice(0, sim.bikes.length, ...(s.bikes ?? []).map((b) => ({ ...b })));
     sim.storms.splice(0, sim.storms.length, ...(s.storms ?? []).map((x) => ({ ...x })));
@@ -1011,7 +1026,7 @@ export class InputPump {
   push(i: PlayerInput, step: number) {
     const p = this.pending;
     this.pending = p
-      ? { ...i, sense: p.sense || i.sense, use: p.use || i.use, jump: p.jump || i.jump, seek: i.seek ?? p.seek, senseFriends: i.senseFriends ?? p.senseFriends, ritual: i.ritual ?? p.ritual, duelFriends: i.ritual ? i.duelFriends : p.duelFriends, buy: i.buy ?? p.buy, wear: i.wear ?? p.wear, arm: i.arm ?? p.arm, boots: i.boots ?? p.boots, build: i.build ?? p.build, buyBike: i.buyBike || p.buyBike, mount: i.mount || p.mount }
+      ? { ...i, sense: p.sense || i.sense, use: p.use || i.use, jump: p.jump || i.jump, seek: i.seek ?? p.seek, senseFriends: i.senseFriends ?? p.senseFriends, ritual: i.ritual ?? p.ritual, duelFriends: i.ritual ? i.duelFriends : p.duelFriends, buy: i.buy ?? p.buy, wear: i.wear ?? p.wear, arm: i.arm ?? p.arm, boots: i.boots ?? p.boots, build: i.build ?? p.build, offer: i.offer ?? p.offer, takeOffer: i.takeOffer ?? p.takeOffer, buyBike: i.buyBike || p.buyBike, mount: i.mount || p.mount }
       : i;
     this.timer -= step;
     if (this.timer <= 0) {
