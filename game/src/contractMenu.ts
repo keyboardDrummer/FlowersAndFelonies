@@ -1,5 +1,13 @@
 import { Player, Sim } from './sim/sim';
-import { CONTRACTS_EACH, CONTRACT_MAX_LIMIT, CONTRACT_MAX_MINUTES, Contract, ContractKind, ContractOrder, contractCost } from './sim/contracts';
+import {
+  Contract,
+  CONTRACT_MAX_LIMIT,
+  CONTRACT_MAX_MINUTES,
+  contractCost,
+  ContractKind,
+  ContractOrder,
+  CONTRACTS_EACH,
+} from './sim/contracts';
 import { shackSpec } from './sim/shacks';
 import { dist } from './sim/math';
 import { escapeHtml } from './buildings/format';

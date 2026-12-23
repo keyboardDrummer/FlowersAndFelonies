@@ -3,19 +3,19 @@ import { startPlaytest } from '../src/playtest';
 import { QUIET_REGEN } from '../src/sim/boots';
 import { add, dist, v } from '../src/sim/math';
 import {
+  emptyInput,
+  loot,
   Player,
   PlayerInput,
+  Sim,
   SNEAK_SPEED,
   STEAL_COOLDOWN,
   STEAL_MAX,
   STEAL_MIN,
   STEAL_NOTICE_SECONDS,
   STEAL_SECONDS,
-  Sim,
-  emptyInput,
-  loot,
 } from '../src/sim/sim';
-import { WALK_SPEED, staminaMax } from '../src/sim/skills';
+import { staminaMax, WALK_SPEED } from '../src/sim/skills';
 import { World } from '../src/sim/world';
 
 const world = new World(7);

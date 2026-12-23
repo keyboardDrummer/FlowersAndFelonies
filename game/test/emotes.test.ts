@@ -1,11 +1,36 @@
 import { describe, expect, it } from 'vitest';
-import { AIDirector, BLOOM_COMFORT, BOT_TYPES, BotType, INVITE_EVERY } from '../src/sim/ai';
+import {
+  AIDirector,
+  BLOOM_COMFORT,
+  BOT_TYPES,
+  BotType,
+  INVITE_EVERY,
+} from '../src/sim/ai';
 import { CROWD_GRACE } from '../src/sim/manners';
 import { Emote } from '../src/sim/emotes';
-import { Rng, Vec2, add, dist, fromHeading, heading, norm, scale, sub, v, wrap } from '../src/sim/math';
+import {
+  add,
+  dist,
+  fromHeading,
+  heading,
+  norm,
+  Rng,
+  scale,
+  sub,
+  v,
+  Vec2,
+  wrap,
+} from '../src/sim/math';
 import { makeSnapshot } from '../src/net';
 import { startPlaytest } from '../src/playtest';
-import { BLOOM_RADIUS, BLOOM_SPEED, Player, Sim, bloomPos, emptyInput } from '../src/sim/sim';
+import {
+  BLOOM_RADIUS,
+  BLOOM_SPEED,
+  bloomPos,
+  emptyInput,
+  Player,
+  Sim,
+} from '../src/sim/sim';
 import { Weapon } from '../src/sim/weapons';
 import { World } from '../src/sim/world';
 import { zoneOf } from '../src/sim/zones';

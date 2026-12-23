@@ -1,7 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import { add, dist, v } from '../src/sim/math';
-import { Player, PlayerInput, Sim, emptyInput } from '../src/sim/sim';
-import { BIKE_OFF_SECONDS, BIKE_ON_SECONDS, BIKE_PRICE, BIKE_SECONDS, BIKE_TOP } from '../src/sim/bike';
+import {
+  emptyInput,
+  Player,
+  PlayerInput,
+  Sim,
+} from '../src/sim/sim';
+import {
+  BIKE_OFF_SECONDS,
+  BIKE_ON_SECONDS,
+  BIKE_PRICE,
+  BIKE_SECONDS,
+  BIKE_TOP,
+} from '../src/sim/bike';
 import { sprintSpeed } from '../src/sim/skills';
 import { shackEarned } from '../src/sim/shacks';
 import { World } from '../src/sim/world';

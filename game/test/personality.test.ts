@@ -4,24 +4,24 @@ import {
   ARM_WISH,
   ARM_WISH_UNARMED,
   BOT_TYPES,
-  BUILD_RESERVE,
   BotType,
+  botType,
+  BUILD_RESERVE,
   CAUTION,
   DUEL_ANSWER,
   DUEL_WISH,
   GANG_WISH,
+  isTeamPlayer,
+  lean,
   MUSHROOM_WISH,
   PREFERENCE,
   REVENGE_WISH,
   STUN_WISH,
   SURVIVAL_JOIN,
-  botType,
-  isTeamPlayer,
-  lean,
   weaponsLiked,
 } from '../src/sim/ai';
 import { AI_PLAYERS, botProfiles, fallbackPersonality } from '../src/sim/roster';
-import { Sim, emptyInput } from '../src/sim/sim';
+import { emptyInput, Sim } from '../src/sim/sim';
 import { World } from '../src/sim/world';
 
 const wolf = BOT_TYPES['lone wolf'];

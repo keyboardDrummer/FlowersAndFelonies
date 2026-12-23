@@ -1,6 +1,20 @@
 import { expect, it } from 'vitest';
-import { add, dist, heading, norm, scale, sub, v } from '../src/sim/math';
-import { Pigeon, Player, Sim, emptyInput, SPOOK_RADIUS } from '../src/sim/sim';
+import {
+  add,
+  dist,
+  heading,
+  norm,
+  scale,
+  sub,
+  v,
+} from '../src/sim/math';
+import {
+  emptyInput,
+  Pigeon,
+  Player,
+  Sim,
+  SPOOK_RADIUS,
+} from '../src/sim/sim';
 import { WALK_SPEED } from '../src/sim/skills';
 import { World } from '../src/sim/world';
 const DT = 1 / 30;

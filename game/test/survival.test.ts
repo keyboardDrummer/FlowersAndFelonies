@@ -5,6 +5,9 @@ import { add, v } from '../src/sim/math';
 import { populate } from '../src/sim/roster';
 import {
   COINS_PER_KILL,
+  emptyInput,
+  Player,
+  Sim,
   SURVIVAL_BOUNTY,
   SURVIVAL_GATHER_SECONDS,
   SURVIVAL_PAY,
@@ -13,11 +16,8 @@ import {
   SURVIVAL_REVEAL_INTERVAL,
   SURVIVAL_REVEAL_SECONDS,
   SURVIVAL_SECONDS,
-  Player,
-  Sim,
   SWORD_WINDUP,
   Totem,
-  emptyInput,
 } from '../src/sim/sim';
 import { World } from '../src/sim/world';
 

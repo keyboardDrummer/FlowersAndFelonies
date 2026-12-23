@@ -1,5 +1,10 @@
-import { AIDirector, BOT_TYPES, BotType, Personality } from './ai';
-import { Rng, dist, v } from './math';
+import {
+  AIDirector,
+  BOT_TYPES,
+  BotType,
+  Personality,
+} from './ai';
+import { dist, Rng, v } from './math';
 import { Player, Sim } from './sim';
 import { Wardrobe } from './cosmetics';
 import { Skills } from './skills';

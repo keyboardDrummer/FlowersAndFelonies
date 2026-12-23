@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { mergeStatic } from '../src/render/merge';
 import { buildShack } from '../src/buildings/models';
-import { SHACKS, SHACK_HP } from '../src/sim/shacks';
+import { SHACK_HP, SHACKS } from '../src/sim/shacks';
 
 const meshes = (o: THREE.Object3D) => {
   const out: THREE.Mesh[] = [];

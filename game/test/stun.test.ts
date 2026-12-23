@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { Player, Sim, emptyInput } from '../src/sim/sim';
-import { Rng, add, dist, heading, sub, v } from '../src/sim/math';
-import { STRIKE_WARNING, stormPos } from '../src/sim/storm';
+import { emptyInput, Player, Sim } from '../src/sim/sim';
+import {
+  add,
+  dist,
+  heading,
+  Rng,
+  sub,
+  v,
+} from '../src/sim/math';
+import { stormPos, STRIKE_WARNING } from '../src/sim/storm';
 import { STUN_IMMUNE, STUN_SECONDS } from '../src/sim/weapons';
 import { World } from '../src/sim/world';
 

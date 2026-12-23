@@ -1,64 +1,125 @@
 
-import { Rng, Vec2, add, angleDiff, dist, fromHeading, heading, len, norm, scale, sub, v, within, wrap, wrapDelta } from './math';
+import {
+  add,
+  angleDiff,
+  dist,
+  fromHeading,
+  heading,
+  len,
+  norm,
+  Rng,
+  scale,
+  sub,
+  v,
+  Vec2,
+  within,
+  wrap,
+  wrapDelta,
+} from './math';
 import {
   ARROW_SPEED,
-  BALL_PASS_DIST,
-  BALL_SERVE_RANGE,
-  BALL_GRAVITY,
+  Ball,
   BALL_CATCH_HEIGHT,
+  BALL_GRAVITY,
+  BALL_PASS_DIST,
   BALL_REACH,
+  BALL_SERVE_RANGE,
   BALL_TOUCH_RADIUS,
-  JUMP_STAMINA,
-  JUMP_SPEED,
+  BallField,
+  BLOOM_RADIUS,
+  DroppedWeapon,
+  emptyInput,
+  EventType,
   JUMP_GRAVITY,
   JUMP_MIN_HEIGHT,
-  Ball,
-  BallField,
-  SLING_COOLDOWN,
-  SLING_DRAW,
-  BLOOM_RADIUS,
+  JUMP_SPEED,
+  JUMP_STAMINA,
+  PICK_RANGE,
   Pigeon,
+  pigeonAt,
+  Player,
+  PLAYER_RADIUS,
+  PlayerInput,
+  QuestKind,
   ShootGame,
   ShootSpot,
-  EventType,
-  PICK_RANGE,
-  PLAYER_RADIUS,
-  Player,
-  QuestKind,
-  PlayerInput,
+  Sim,
+  SLING_COOLDOWN,
+  SLING_DRAW,
   SNEAK_SPEED,
   SPOT_SECONDS,
+  SURVIVAL_CALL_RANGE,
+  SURVIVAL_RANGE,
   SWORD_ARC,
   SWORD_FINISHER_RANGE,
   SWORD_LUNGE,
   SWORD_RANGE,
-  Sim,
-  TOTEM_RANGE,
   Totem,
+  TOTEM_RANGE,
   TotemKind,
   TotemMemory,
-  emptyInput,
-  pigeonAt,
-  SURVIVAL_CALL_RANGE,
-  SURVIVAL_RANGE,
-  DroppedWeapon,
   VOLLEY_WINDOW,
 } from './sim';
 import { NavGrid } from './nav';
-import { EMOTE_SECONDS, Emote } from './emotes';
+import { Emote, EMOTE_SECONDS } from './emotes';
 import { Manners } from './manners';
-import { SENSE_COST, SeekKind, WALK_SPEED, seekCost, senseMax, sprintSpeed } from './skills';
+import {
+  seekCost,
+  SeekKind,
+  SENSE_COST,
+  senseMax,
+  sprintSpeed,
+  WALK_SPEED,
+} from './skills';
 import { COSMETICS } from './cosmetics';
-import { TRACKS, ownsTrack, radioStations } from './tracks';
-import { GRAB_RANGE, WEAPONS, Weapon, killsDeer, shotStats, weaponClass, weaponSpec } from './weapons';
+import { ownsTrack, radioStations, TRACKS } from './tracks';
+import {
+  GRAB_RANGE,
+  killsDeer,
+  shotStats,
+  Weapon,
+  weaponClass,
+  WEAPONS,
+  weaponSpec,
+} from './weapons';
 import { bootSpec } from './boots';
-import { BUILD_CLEAR, ROD_REACH, SHACK_COST, SHACK_GAP, SHACK_RANGE, Shack, ShackKind, isShop, shackBody, shackFor, shackRadius, shackSpec } from './shacks';
+import {
+  BUILD_CLEAR,
+  isShop,
+  ROD_REACH,
+  Shack,
+  SHACK_COST,
+  SHACK_GAP,
+  SHACK_RANGE,
+  shackBody,
+  shackFor,
+  ShackKind,
+  shackRadius,
+  shackSpec,
+} from './shacks';
 import type { RitualKind } from './sim';
 import { GONDOLA_RAIL } from './zeppelin';
 import type { Mushroom } from './mushrooms';
-import { DEER_AWARE, DEER_SIGHT, Deer, alive, herdMiddle, widestGap } from './herding';
-import { CONTRACT_RANGE, Contract, ContractOrder, contractCost } from './contracts';
-import { STORM_RADIUS, STRIKE_RADIUS, STRIKE_WARNING, stormPos } from './storm';
+import {
+  alive,
+  Deer,
+  DEER_AWARE,
+  DEER_SIGHT,
+  herdMiddle,
+  widestGap,
+} from './herding';
+import {
+  Contract,
+  CONTRACT_RANGE,
+  contractCost,
+  ContractOrder,
+} from './contracts';
+import {
+  STORM_RADIUS,
+  stormPos,
+  STRIKE_RADIUS,
+  STRIKE_WARNING,
+} from './storm';
 
 // ---- personality ---------------------------------------------------------------
 

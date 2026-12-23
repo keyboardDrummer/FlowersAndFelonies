@@ -1,11 +1,54 @@
-import { describe, expect, it, vi } from 'vitest';
-import { AIDirector, BOT_TYPES, TEAM_MIN, botType } from '../src/sim/ai';
-import { COINS_PER_DEER, DEER_ALARM, DEER_AWARE, DEER_BLIND, DEER_REACT, DEER_SIGHT, DEER_TOUCH, POINT_BLANK_CALM, deerHears, deerWatches, DEER_RUN, Deer, HERD_DELAY, HERD_SIZE, alive, widestGap } from '../src/sim/herding';
-import { Rng, add, dist, fromHeading, heading, scale, sub, v, wrap } from '../src/sim/math';
+import {
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
+import {
+  AIDirector,
+  BOT_TYPES,
+  botType,
+  TEAM_MIN,
+} from '../src/sim/ai';
+import {
+  alive,
+  COINS_PER_DEER,
+  Deer,
+  DEER_ALARM,
+  DEER_AWARE,
+  DEER_BLIND,
+  DEER_REACT,
+  DEER_RUN,
+  DEER_SIGHT,
+  DEER_TOUCH,
+  deerHears,
+  deerWatches,
+  HERD_DELAY,
+  HERD_SIZE,
+  POINT_BLANK_CALM,
+  widestGap,
+} from '../src/sim/herding';
+import {
+  add,
+  dist,
+  fromHeading,
+  heading,
+  Rng,
+  scale,
+  sub,
+  v,
+  wrap,
+} from '../src/sim/math';
 import { Guest, makeSnapshot } from '../src/net';
 import { startPlaytest } from '../src/playtest';
 import { populate, worldOptionsFor } from '../src/sim/roster';
-import { ARROW_DEFAULT_RANGE, ARROW_LAUNCH_HEIGHT, Player, Sim, emptyInput } from '../src/sim/sim';
+import {
+  ARROW_DEFAULT_RANGE,
+  ARROW_LAUNCH_HEIGHT,
+  emptyInput,
+  Player,
+  Sim,
+} from '../src/sim/sim';
 import { World } from '../src/sim/world';
 import { zoneOf } from '../src/sim/zones';
 

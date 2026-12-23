@@ -1,4 +1,9 @@
-import { Vec2, dist, v, wrapDelta } from './math';
+import {
+  dist,
+  v,
+  Vec2,
+  wrapDelta,
+} from './math';
 import { PLAYER_RADIUS } from './constants';
 import { World } from './world';
 

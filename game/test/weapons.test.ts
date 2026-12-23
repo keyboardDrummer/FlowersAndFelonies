@@ -7,18 +7,23 @@ import {
   ANGEL_QUEST_SECONDS,
   ARROW_SPEED,
   BOW_DRAW,
-  DEVIL_QUEST_SECONDS,
   COINS_PER_DEVIL,
+  DEVIL_QUEST_SECONDS,
+  emptyInput,
   Player,
+  Sim,
   SWORD_RANGE,
   SWORD_WINDUP,
-  Sim,
   Totem,
-  emptyInput,
 } from '../src/sim/sim';
 import { WALK_SPEED } from '../src/sim/skills';
 import { SHACK_RANGE, shackFor } from '../src/sim/shacks';
-import { BASH_DELAY, DROPPED_SECONDS, Weapon, weaponSpec } from '../src/sim/weapons';
+import {
+  BASH_DELAY,
+  DROPPED_SECONDS,
+  Weapon,
+  weaponSpec,
+} from '../src/sim/weapons';
 import { World } from '../src/sim/world';
 
 const world = new World(7);

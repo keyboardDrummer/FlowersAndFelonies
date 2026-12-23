@@ -2,10 +2,33 @@
  * Playtests: small, made-up situations to try one thing out, started from a tucked-away part of
  * the start menu. They run as a private game on this browser only.
  */
-import { Rng, Vec2, add, dist, fromHeading, len, heading, norm, scale, sub } from './sim/math';
-import { BLOOM_RADIUS, Player, Sim, bloomPos, emptyInput } from './sim/sim';
+import {
+  add,
+  dist,
+  fromHeading,
+  heading,
+  len,
+  norm,
+  Rng,
+  scale,
+  sub,
+  Vec2,
+} from './sim/math';
+import {
+  BLOOM_RADIUS,
+  bloomPos,
+  emptyInput,
+  Player,
+  Sim,
+} from './sim/sim';
 import { botProfiles } from './sim/roster';
-import { ROD_COST, SHACKS, SHACK_COST, TELEPORTER_COST, isShop } from './sim/shacks';
+import {
+  isShop,
+  ROD_COST,
+  SHACK_COST,
+  SHACKS,
+  TELEPORTER_COST,
+} from './sim/shacks';
 import { Skills } from './sim/skills';
 import { HULL_UP, ZEPPELIN_PRICE } from './sim/zeppelin';
 import { AIDirector, BOT_TYPES } from './sim/ai';

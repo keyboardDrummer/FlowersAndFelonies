@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { startPlaytest } from '../src/playtest';
 import { dist } from '../src/sim/math';
-import { STILL_SECONDS, Sim } from '../src/sim/sim';
+import { Sim, STILL_SECONDS } from '../src/sim/sim';
 import { World } from '../src/sim/world';
 
 const DT = 1 / 30;

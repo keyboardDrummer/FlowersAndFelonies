@@ -3,9 +3,20 @@
  * angry emoji, and a lone wolf shoots a stone at them, or kills them if it carries a weapon that can. They keep at it, now and then, until the human leaves or
  * the crowd thins out. Someone who was there before the crowd is left in peace.
  */
-import { BLOOM_COMFORT, BotBrain, FULL, botType, killer } from './ai';
-import { Vec2, dist, within } from './math';
-import { BLOOM_RADIUS, Player, Sim, bloomPos } from './sim';
+import {
+  BLOOM_COMFORT,
+  BotBrain,
+  botType,
+  FULL,
+  killer,
+} from './ai';
+import { dist, Vec2, within } from './math';
+import {
+  BLOOM_RADIUS,
+  bloomPos,
+  Player,
+  Sim,
+} from './sim';
 import { shotStats } from './weapons';
 
 /** A newcomer has this long (seconds) to walk on through before anyone minds. */

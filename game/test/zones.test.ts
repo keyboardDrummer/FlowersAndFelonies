@@ -1,10 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import { AIDirector } from '../src/sim/ai';
 import { populate, worldOptionsFor } from '../src/sim/roster';
-import { DUEL_STAKE, COINS_PER_FLOWER, COINS_PER_KILL, COINS_PER_PASS, COINS_PER_PIGEON, Sim, emptyInput } from '../src/sim/sim';
-import { SHACK_COST, COINS_PER_SHACK } from '../src/sim/shacks';
+import {
+  COINS_PER_FLOWER,
+  COINS_PER_KILL,
+  COINS_PER_PASS,
+  COINS_PER_PIGEON,
+  DUEL_STAKE,
+  emptyInput,
+  Sim,
+} from '../src/sim/sim';
+import { COINS_PER_SHACK, SHACK_COST } from '../src/sim/shacks';
 import { World } from '../src/sim/world';
-import { PLAIN, ZONES, zoneOf } from '../src/sim/zones';
+import { PLAIN, zoneOf, ZONES } from '../src/sim/zones';
 
 const skills = { sight: 4, sixthSense: 4, running: 4 };
 const game = (id: string, seed = 5) => new Sim(new World(seed, undefined, zoneOf(id)), seed + 1, worldOptionsFor(40));

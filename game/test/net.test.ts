@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { AIDirector } from '../src/sim/ai';
 import { populate } from '../src/sim/roster';
-import { JUMP_AIR_TIME, JUMP_HEIGHT, Sim, emptyInput } from '../src/sim/sim';
+import {
+  emptyInput,
+  JUMP_AIR_TIME,
+  JUMP_HEIGHT,
+  Sim,
+} from '../src/sim/sim';
 import { World } from '../src/sim/world';
 import { Guest, makeSnapshot } from '../src/net';
 

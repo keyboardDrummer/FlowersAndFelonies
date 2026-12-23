@@ -1,8 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { AIDirector, BOT_TYPES } from '../src/sim/ai';
-import { add, dist, v, wrap } from '../src/sim/math';
+import {
+  add,
+  dist,
+  v,
+  wrap,
+} from '../src/sim/math';
 import { populate, worldOptionsFor } from '../src/sim/roster';
-import { BLOOM_RADIUS, Sim, bloomPos } from '../src/sim/sim';
+import { BLOOM_RADIUS, bloomPos, Sim } from '../src/sim/sim';
 import { World } from '../src/sim/world';
 import { zoneOf } from '../src/sim/zones';
 

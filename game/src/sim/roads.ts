@@ -12,12 +12,40 @@
  * Only the waypoints are in the game's state: where a road runs follows from the two at its ends and the land, so every
  * browser works it out for itself.
  */
-import { Vec2, add, dist, dot, fromHeading, heading, len, norm, scale, sub, v, within, wrap, wrapCoord } from './math';
-import { ROAD_HALF_WIDTH, ROAD_LINKS, ROAD_MAX, WAYPOINT_RADIUS, roadCost } from '../buildings/waypoint';
-import { Shack, isWaypoint, shackBody } from './shacks';
+import {
+  add,
+  dist,
+  dot,
+  fromHeading,
+  heading,
+  len,
+  norm,
+  scale,
+  sub,
+  v,
+  Vec2,
+  within,
+  wrap,
+  wrapCoord,
+} from './math';
+import {
+  ROAD_HALF_WIDTH,
+  ROAD_LINKS,
+  ROAD_MAX,
+  roadCost,
+  WAYPOINT_RADIUS,
+} from '../buildings/waypoint';
+import { isWaypoint, Shack, shackBody } from './shacks';
 import { World } from './world';
 
-export { ROAD_HALF_WIDTH, ROAD_LINKS, ROAD_MAX, ROAD_METER_COST, ROAD_SPEED, roadCost } from '../buildings/waypoint';
+export {
+  ROAD_HALF_WIDTH,
+  ROAD_LINKS,
+  ROAD_MAX,
+  ROAD_METER_COST,
+  ROAD_SPEED,
+  roadCost,
+} from '../buildings/waypoint';
 
 /** About how far apart the points along a road are. */
 const STEP = 1.5;

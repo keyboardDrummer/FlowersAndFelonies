@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { WEAPONS, Weapon } from '../sim/weapons';
+import { Weapon, WEAPONS } from '../sim/weapons';
 import { BOOTS } from '../sim/boots';
 import { bootDisplay } from './boots';
 import { buildBike } from './bike';

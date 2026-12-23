@@ -1,49 +1,96 @@
 import type { GameType } from './sim/zones';
-import { STORM_RADIUS, STRIKE_RADIUS, stormPos } from './sim/storm';
+import { STORM_RADIUS, stormPos, STRIKE_RADIUS } from './sim/storm';
 import { BOOT_WORN_SECONDS, bootSpec } from './sim/boots';
 import { lookOf } from './render/zoneLooks';
-import { angleDiff, dist, heading, sub, wrapDelta } from './sim/math';
+import {
+  angleDiff,
+  dist,
+  heading,
+  sub,
+  wrapDelta,
+} from './sim/math';
 import {
   ANGEL_QUEST_SECONDS,
-  DEVIL_QUEST_SECONDS,
-  STEAL_SECONDS,
-  STILL_SECONDS,
-  GameResult,
-  MAX_STREAK_MULTIPLIER,
-  FLOWER_GUIDE_SECONDS,
-  FLOWER_RITUAL_SECONDS,
+  ballMultiplier,
+  BLOOM_RADIUS,
+  bloomPos,
+  compassDir,
   DEVIL_COMPASS_SECONDS,
+  DEVIL_QUEST_SECONDS,
   DEVIL_RITUAL_SECONDS,
   DEVIL_WARN_RANGE,
+  FLOWER_GUIDE_SECONDS,
+  FLOWER_RITUAL_SECONDS,
+  GameResult,
+  ghostOnly,
+  MAX_STREAK_MULTIPLIER,
+  Player,
+  PlayerInput,
   RitualKind,
+  ShootGame,
+  Sim,
+  STEAL_SECONDS,
+  STILL_SECONDS,
   SURVIVAL_GATHER_SECONDS,
   SURVIVAL_PAY_INTERVAL,
   SURVIVAL_SECONDS,
-  Player,
-  PlayerInput,
-  ShootGame,
-  Sim,
   Totem,
   TotemKind,
-  ballMultiplier,
   TotemMemory,
-  compassDir,
-  ghostOnly,
-  BLOOM_RADIUS,
-  bloomPos,
 } from './sim/sim';
 import { MUSHROOM_PICK_TIME, MUSHROOM_SECONDS } from './sim/mushrooms';
-import { DEER_SIGHT, DEER_TOUCH, POINT_BLANK, POINT_BLANK_CALM, alive, calm, deerWatches } from './sim/herding';
+import {
+  alive,
+  calm,
+  DEER_SIGHT,
+  DEER_TOUCH,
+  deerWatches,
+  POINT_BLANK,
+  POINT_BLANK_CALM,
+} from './sim/herding';
 import { Vec2 } from './sim/math';
-import { SENSE_COST, SeekKind, seekCost, senseMax, staminaMax } from './sim/skills';
+import {
+  seekCost,
+  SeekKind,
+  SENSE_COST,
+  senseMax,
+  staminaMax,
+} from './sim/skills';
 import { WorldView } from './render/view';
 import { drawHouse } from './buildings/building';
 import { escapeHtml, legendDot } from './buildings/format';
-import { WEAPON_WORN_SECONDS, Weapon, killsDeer, weaponClass, weaponSpec, weaponWithArticle } from './sim/weapons';
+import {
+  killsDeer,
+  Weapon,
+  WEAPON_WORN_SECONDS,
+  weaponClass,
+  weaponSpec,
+  weaponWithArticle,
+} from './sim/weapons';
 import { ZEPPELIN_HP } from './sim/zeppelin';
-import { ROAD_HALF_WIDTH, ROAD_MAX, ROAD_METER_COST, ROAD_SPEED } from './sim/roads';
+import {
+  ROAD_HALF_WIDTH,
+  ROAD_MAX,
+  ROAD_METER_COST,
+  ROAD_SPEED,
+} from './sim/roads';
 import { RoadPlan } from './roadPlan';
-import { COINS_PER_SHACK, ROD_REACH, SHACKS, SHACK_COST, SHACK_HP, SHACK_SHARE, Shack, ShackKind, WEAPON_SHARE, isShop, isWaypoint, seenByGhosts, shackCost, shackSpec } from './sim/shacks';
+import {
+  COINS_PER_SHACK,
+  isShop,
+  isWaypoint,
+  ROD_REACH,
+  seenByGhosts,
+  Shack,
+  SHACK_COST,
+  SHACK_HP,
+  SHACK_SHARE,
+  shackCost,
+  ShackKind,
+  SHACKS,
+  shackSpec,
+  WEAPON_SHARE,
+} from './sim/shacks';
 import { Friend, friendsByTag } from './friends';
 import { contractLeft, contractTerms, contractTitle } from './contractMenu';
 

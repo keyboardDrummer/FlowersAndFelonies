@@ -1,8 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { AIDirector } from '../src/sim/ai';
-import { COSMETICS, PRICE_BASE, cosmetic, price, sanitizeWardrobe } from '../src/sim/cosmetics';
+import {
+  cosmetic,
+  COSMETICS,
+  price,
+  PRICE_BASE,
+  sanitizeWardrobe,
+} from '../src/sim/cosmetics';
 import { populate } from '../src/sim/roster';
-import { COINS_PER_FLOWER, Sim, emptyInput } from '../src/sim/sim';
+import { COINS_PER_FLOWER, emptyInput, Sim } from '../src/sim/sim';
 import { track } from '../src/sim/tracks';
 import { World } from '../src/sim/world';
 import { SHACK_COST, shackEarned } from '../src/sim/shacks';

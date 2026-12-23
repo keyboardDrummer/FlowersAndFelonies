@@ -1,5 +1,12 @@
 import * as THREE from 'three';
-import { Vec2, add, fromHeading, scale, v, wrap } from '../sim/math';
+import {
+  add,
+  fromHeading,
+  scale,
+  v,
+  Vec2,
+  wrap,
+} from '../sim/math';
 import { ROAD_HALF_WIDTH } from '../sim/roads';
 import { WAYPOINT_RADIUS } from '../sim/shacks';
 import { World } from '../sim/world';

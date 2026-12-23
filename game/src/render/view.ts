@@ -2,63 +2,121 @@ import * as THREE from 'three';
 import { EMOTES } from '../sim/emotes';
 import { inViewCone, Mover, ViewConePass } from './viewCone';
 import { Lava, ribbon } from './lava';
-import { ZoneAir, ZoneLook, dotTexture, lookOf } from './zoneLooks';
+import {
+  dotTexture,
+  lookOf,
+  ZoneAir,
+  ZoneLook,
+} from './zoneLooks';
 import { StormViews } from './storm';
 import { CSS2DObject, CSS2DRenderer } from 'three/examples/jsm/renderers/CSS2DRenderer.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { Rng, Vec2, angleDiff, dist, heading, nearCopy, sub, wrapDelta } from '../sim/math';
 import {
+  angleDiff,
+  dist,
+  heading,
+  nearCopy,
+  Rng,
+  sub,
+  Vec2,
+  wrapDelta,
+} from '../sim/math';
+import {
+  Arrow,
   ARROW_LAUNCH_HEIGHT,
   ARROW_SPEED,
-  Arrow,
-  DroppedWeapon,
-  BallField,
   BALL_RESERVE,
+  BallField,
+  BLOOM_RADIUS,
+  bloomPos,
+  DroppedWeapon,
   Flower,
-  STILL_SECONDS,
+  ghostOnly,
+  Pigeon,
+  pigeonAt,
+  Player,
+  Sim,
   SPOT_SECONDS,
+  STILL_SECONDS,
+  SURVIVAL_GATHER_SECONDS,
+  SURVIVAL_RANGE,
   SWORD_ARC,
   SWORD_FINISHER_ARC,
   SWORD_FINISHER_RANGE,
   SWORD_RANGE,
-  SURVIVAL_GATHER_SECONDS,
-  SURVIVAL_RANGE,
-  Pigeon,
-  Player,
-  Sim,
   Totem,
   TotemKind,
-  pigeonAt,
-  ghostOnly,
-  BLOOM_RADIUS,
-  bloomPos,
 } from '../sim/sim';
 import { PLAYER_RADIUS } from '../sim/constants';
-import { Arena, Bridge, STREAM_HALF_WIDTH, World } from '../sim/world';
-import { Outfit, SLOTS, Slot } from '../sim/cosmetics';
-import { buildCosmetic} from './cosmetics';
+import {
+  Arena,
+  Bridge,
+  STREAM_HALF_WIDTH,
+  World,
+} from '../sim/world';
+import { Outfit, Slot, SLOTS } from '../sim/cosmetics';
+import { buildCosmetic } from './cosmetics';
 import { buildWeapon, onLeftArm, weaponDisplay } from './weapons';
-import { MODELS, PREVIEW, buildShack, shackPreview } from '../buildings/models';
+import {
+  buildShack,
+  MODELS,
+  PREVIEW,
+  shackPreview,
+} from '../buildings/models';
 import { escapeHtml } from '../buildings/format';
 import { roadGeometry, roadMesh } from './roads';
 import { RoadPlan } from '../roadPlan';
-import { Picture, Sharpness, loadPicture } from '../quality';
+import { loadPicture, Picture, Sharpness } from '../quality';
 import { mergeStatic } from './merge';
 import { GpuTimer } from './gpuTimer';
-import { Shack, ShackKind, seenByGhosts, shackBody, shackSpec } from '../sim/shacks';
+import {
+  seenByGhosts,
+  Shack,
+  shackBody,
+  ShackKind,
+  shackSpec,
+} from '../sim/shacks';
 import { bootLift, buildBoot } from './boots';
 import { Boot } from '../sim/boots';
-import { ROTTEN_MAT, buildMushroom } from './mushrooms';
+import { buildMushroom, ROTTEN_MAT } from './mushrooms';
 import type { Mushroom } from '../sim/mushrooms';
-import { DeerModel, buildDeer } from './deer';
-import { DEER_GONE_SECONDS, DEER_SPEED, DODGE_HOP, DODGE_LAND, DEER_SIGHT, alive, deerWatches } from '../sim/herding';
+import { buildDeer, DeerModel } from './deer';
+import {
+  alive,
+  DEER_GONE_SECONDS,
+  DEER_SIGHT,
+  DEER_SPEED,
+  deerWatches,
+  DODGE_HOP,
+  DODGE_LAND,
+} from '../sim/herding';
 import { contractFull } from '../sim/contracts';
-import { BIKE_SEAT_GAP, Bike } from '../sim/bike';
-import { BikeModel, SEAT_LIFT, WHEEL_R, buildBike } from './bike';
-import { HULL_UP, PLACES, ZEPPELIN_HEIGHT, ZEPPELIN_HP, Zeppelin, onDeck } from '../sim/zeppelin';
-import { ZeppelinModel, buildZeppelin } from './zeppelin';
+import { Bike, BIKE_SEAT_GAP } from '../sim/bike';
+import {
+  BikeModel,
+  buildBike,
+  SEAT_LIFT,
+  WHEEL_R,
+} from './bike';
+import {
+  HULL_UP,
+  onDeck,
+  PLACES,
+  Zeppelin,
+  ZEPPELIN_HEIGHT,
+  ZEPPELIN_HP,
+} from '../sim/zeppelin';
+import { buildZeppelin, ZeppelinModel } from './zeppelin';
 import { staminaMax } from '../sim/skills';
-import { BASH_RANGE, BLOCK_ARC, WEAPONS, Weapon, shotStats, weaponClass, weaponSpec } from '../sim/weapons';
+import {
+  BASH_RANGE,
+  BLOCK_ARC,
+  shotStats,
+  Weapon,
+  weaponClass,
+  WEAPONS,
+  weaponSpec,
+} from '../sim/weapons';
 
 const hex = (c: number) => '#' + c.toString(16).padStart(6, '0');
 

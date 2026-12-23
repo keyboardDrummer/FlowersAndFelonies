@@ -14,7 +14,15 @@
  * The last way is to shoot from afar. A deer hops aside for the shot that would hit it first, but cannot turn in
  * mid-hop or right after it lands: one archer hardly ever hits, several shooting together may.
  */
-import { Vec2, angleDiff, dist, dot, fromHeading, heading, sub } from './math';
+import {
+  angleDiff,
+  dist,
+  dot,
+  fromHeading,
+  heading,
+  sub,
+  Vec2,
+} from './math';
 
 export type DeerState = 'graze' | 'hop' | 'flee' | 'dodge' | 'cornered' | 'dead';
 
