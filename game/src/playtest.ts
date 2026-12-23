@@ -7,6 +7,7 @@ import { BLOOM_RADIUS, Player, Sim, bloomPos, emptyInput } from './sim/sim';
 import { botProfiles } from './sim/roster';
 import { ROD_COST, SHACKS, SHACK_COST, TELEPORTER_COST, isShop } from './sim/shacks';
 import { Skills } from './sim/skills';
+import { HULL_UP, ZEPPELIN_PRICE } from './sim/zeppelin';
 import { AIDirector, BOT_TYPES } from './sim/ai';
 
 export interface Playtest {
@@ -37,6 +38,11 @@ export const PLAYTESTS: Playtest[] = [
     help: 'A bike next to you (X gets on and off), and an archer who hops on the back when you stop near them and shoots at the others. A new bike comes when the old one falls apart.',
   },
   {
+    id: 'zeppelin',
+    label: 'Zeppelin',
+    help: 'Your own zeppelin overhead (X climbs the ladder), and a vehicle shop with the coins for another. Three friends with bows climb aboard after you and shoot at the crowd below, where two archers shoot back at the zeppelin.',
+  },
+  {
     id: 'shacks',
     label: 'Building and wrecking shacks',
     help: 'Plenty of coins to build shacks with (Z), one of each kind built by someone else to shop at or wreck, and a devil totem close by.',
@@ -44,7 +50,7 @@ export const PLAYTESTS: Playtest[] = [
   {
     id: 'roads',
     label: 'Roads and teleporters',
-    help: 'A bridge over the river, a road that starts near it, two linked teleporters, and plenty of coins. Build waypoints (Z, 6): the digits turn the road to each waypoint around on and off, turning one shapes the curve. Try to get a road over the bridge. Hold E on a teleporter to go to the other one, or build two of your own (Z, 7).',
+    help: 'A bridge over the river, a road that starts near it, two linked teleporters, and plenty of coins. Build waypoints (Z, 7): the digits turn the road to each waypoint around on and off, turning one shapes the curve. Try to get a road over the bridge. Hold E on a teleporter to go to the other one, or build two of your own (Z, 8).',
   },
   {
     id: 'contracts',
@@ -83,6 +89,8 @@ export function startPlaytest(id: string, sim: Sim, opts: PlaytestOptions): Play
       return herdingTest(sim, opts);
     case 'crowded':
       return crowdedTest(sim, opts);
+    case 'zeppelin':
+      return zeppelinTest(sim, opts);
     case 'bike':
       return bikeTest(sim, opts);
     case 'shacks':
@@ -420,7 +428,7 @@ function bikeTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
       if (!sim.bikes.length) newBike();
       const input = (friend.input = emptyInput());
       if (friend.ghost) return;
-      const mine = me.ride?.seat === 'driver' ? sim.bike(me.ride.bike) : undefined;
+      const mine = me.ride?.seat === 'driver' ? sim.bike(me.ride.vehicle) : undefined;
       if (friend.ride) {
         // Off again when you get off; otherwise it shoots at whoever is nearest.
         if (!mine && friend.ride.phase === 'riding') input.mount = true;
@@ -441,6 +449,66 @@ function bikeTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
         const at = targets.get(q.id);
         if (!at || dist(q.pos, at) < 1 || rng.next() < 0.002) targets.set(q.id, w.findLand(rng, center, 4, BIKE_RADIUS));
         else q.input.move = scale(norm(sub(at, q.pos)), 0.6);
+      }
+    },
+  };
+}
+
+// ---- the zeppelin ----------------------------------------------------------------
+
+const ZEPPELIN_CROWD = 10;
+/** The archers in the crowd shoot at the zeppelin this often (seconds). */
+const FLAK_EVERY = 5;
+
+function zeppelinTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
+  const w = sim.world;
+  const rng = new Rng((Math.random() * 1e9) | 0);
+  const center = w.spawnPoint;
+  const me = sim.addPlayer({ name: opts.humanName, color: 0xffc83d, skills: opts.humanSkills, isHuman: true, pos: { ...center }, tag: opts.humanTag ?? undefined });
+  me.item = me.carried = 'bow';
+  me.coins = ZEPPELIN_PRICE + 1000;
+  const bots = botProfiles(3 + ZEPPELIN_CROWD).map((b, i) =>
+    sim.addPlayer({ name: b.name, color: b.color, skills: b.skills, pos: w.findLand(rng, center, i < 3 ? 3 : 15, i < 3 ? 6 : BIKE_RADIUS) }),
+  );
+  const friends = bots.slice(0, 3);
+  const crowd = bots.slice(3);
+  for (const q of [...friends, ...crowd.slice(0, 2)]) q.item = q.carried = 'bow';
+  let shopAt = w.findLand(rng, center, 5, 9);
+  for (let i = 0; i < 60 && w.obstaclesNear(shopAt, 2).length; i++) shopAt = w.findLand(rng, center, 5, 9);
+  sim.placeShack('vehicles', shopAt, heading(sub(center, shopAt)), friends[0]);
+  sim.addZeppelin(center, 0, me);
+  const targets = new Map<number, Vec2>();
+  const shoot = (p: Player, at: Vec2, y?: number) => {
+    p.input.aim = p.input.face = heading(sub(at, p.pos));
+    p.input.aimDist = dist(at, p.pos);
+    p.input.aimY = y;
+    p.input.use = true;
+  };
+  return {
+    me,
+    look: heading(sub(shopAt, center)),
+    step() {
+      const mine = sim.aloft(me);
+      for (const p of friends) {
+        p.input = emptyInput();
+        if (p.ghost) continue;
+        if (p.ride) {
+          // Down again when you go down; one who got the wheel waits for you below.
+          if (p.ride.phase === 'riding' && (sim.aloft(p) !== mine || p.ride.seat === 'driver')) p.input.mount = true;
+          const near = crowd.filter((q) => !q.ghost && dist(q.pos, p.pos) < 35).sort((a, b) => dist(a.pos, p.pos) - dist(b.pos, p.pos))[0];
+          if (near) shoot(p, near.pos);
+          continue;
+        }
+        if (mine && sim.boardableZeppelin(p)?.zeppelin === mine) p.input.mount = true;
+        else if (dist(me.pos, p.pos) > 1.8) p.input.move = norm(sub(me.pos, p.pos));
+      }
+      for (const [i, q] of crowd.entries()) {
+        q.input = emptyInput();
+        const at = targets.get(q.id);
+        if (!at || dist(q.pos, at) < 1 || rng.next() < 0.002) targets.set(q.id, w.findLand(rng, center, 4, BIKE_RADIUS));
+        else q.input.move = scale(norm(sub(at, q.pos)), 0.6);
+        // (They keep aiming until the arrow is off.)
+        if (i < 2 && mine && (q.action || (dist(mine.pos, q.pos) < 35 && (sim.time + i * 2) % FLAK_EVERY < 0.1))) shoot(q, mine.pos, mine.y + HULL_UP);
       }
     },
   };

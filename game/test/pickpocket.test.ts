@@ -129,7 +129,7 @@ describe('pickpocketing', () => {
 
   it('cannot be done from a bike', () => {
     const { sim, thief } = setup();
-    thief.ride = { bike: 1, seat: 'driver', phase: 'riding', start: 0, end: 0 };
+    thief.ride = { vehicle: 1, seat: 'driver', phase: 'riding', start: 0, end: 0 };
     expect(sim.stealMark(thief)).toBeUndefined();
   });
 

@@ -1,5 +1,5 @@
 /**
- * Shacks: the buildings that sell weapons, boots and bikes, and the market with clothes and songs. None stand on the map at the start:
+ * Shacks: the buildings that sell weapons, boots and vehicles, and the market with clothes and songs. None stand on the map at the start:
  * a living player builds one, for a good deal of coins. From then on a share of every
  * sale goes to its builder. A shack takes a few hits before it comes down, and a
  * devil is richly paid for bringing one down.
@@ -11,12 +11,12 @@ import { Vec2, add, fromHeading, scale, wrap } from './math';
 import { Weapon, weaponClass } from './weapons';
 
 /**
- * What a shack sells: close-range weapons (and the shield), bows, boots and bikes, or (the market) clothes, accessories
- * and songs, just for fun. Each is a different building. A lightning rod ('rod') sells nothing: it takes the storm's
+ * What a shack sells: close-range weapons (and the shield), bows, boots, vehicles (bikes and zeppelins), or (the market)
+ * clothes, accessories and songs, just for fun. Each is a different building. A lightning rod ('rod') sells nothing: it takes the storm's
  * bolts for the buildings around it, for one storm. A 'waypoint' sells nothing either: it is where roads meet.
  * A 'teleporter' is a waypoint that also takes people to one other teleporter, however far.
  */
-export type ShackKind = 'melee' | 'ranged' | 'boots' | 'fun' | 'rod' | 'waypoint' | 'teleporter';
+export type ShackKind = 'melee' | 'ranged' | 'boots' | 'vehicles' | 'fun' | 'rod' | 'waypoint' | 'teleporter';
 
 export interface ShackSpec {
   id: ShackKind;
@@ -32,8 +32,9 @@ export const SHACKS: ShackSpec[] = [
   { id: 'fun', name: 'Market', article: 'a market', blurb: 'Clothes and songs, for the living and ghosts.', color: 0xc77dff },
   { id: 'melee', name: 'Smithy', article: 'a smithy', blurb: 'Melee weapons and the shield.', color: 0xe0662a },
   { id: 'ranged', name: 'Bowyer', article: 'a bowyer', blurb: 'Bows and the crossbow.', color: 0x1f8a4c },
-  { id: 'boots', name: 'Cobbler', article: 'a cobbler', blurb: 'Boots and bikes.', color: 0x12a5a8 },
+  { id: 'boots', name: 'Cobbler', article: 'a cobbler', blurb: 'Boots.', color: 0x12a5a8 },
   { id: 'rod', name: 'Lightning rod', article: 'a lightning rod', blurb: 'Takes the bolts for the buildings around it, for one storm.', color: 0xe8c23a },
+  { id: 'vehicles', name: 'Vehicle shop', article: 'a vehicle shop', blurb: 'Bikes, and the zeppelin for the very rich.', color: 0x2f62d9 },
   { id: 'waypoint', name: 'Waypoint', article: 'a waypoint', blurb: 'Roads run between these: everyone is faster on a road.', color: 0xd8c39a },
   { id: 'teleporter', name: 'Teleporter', article: 'a teleporter', blurb: 'A waypoint that takes anyone to the teleporter it is linked to, at once.', color: 0x3fd0ff },
 ];
