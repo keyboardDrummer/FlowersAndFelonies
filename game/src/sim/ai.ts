@@ -8,7 +8,6 @@ import {
   BALL_CATCH_HEIGHT,
   BALL_REACH,
   BALL_TOUCH_RADIUS,
-  JUMP_STAMINA,
   JUMP_SPEED,
   JUMP_GRAVITY,
   JUMP_MIN_HEIGHT,
@@ -1490,8 +1489,8 @@ export class BotBrain {
       const reread = Math.max(KEEPUP_REREAD, Math.min(1, this.timeLeft(b) / 1.2));
       const spot = add(b.target, scale(this.misjudge(b), reread));
       const d = dist(p.pos, spot);
-      // Sprint there, but keep enough stamina for the jump.
-      if (d > 0.25) this.moveTo(input, spot, d > 3 && p.stamina > JUMP_STAMINA + 0.4);
+      // Sprint there, but not until the bar is empty.
+      if (d > 0.25) this.moveTo(input, spot, d > 3 && p.stamina > 0.4);
       input.face = this.passAim(f, b.target, mates);
       this.timeJump(input, b);
       return;
@@ -1598,7 +1597,7 @@ export class BotBrain {
   private timeJump(input: PlayerInput, b: Ball) {
     const sim = this.sim;
     const p = this.player;
-    if (p.jumpY > 0 || p.jumpVy > 0 || p.stamina < JUMP_STAMINA || !sim.canTouch(p, b)) return;
+    if (p.jumpY > 0 || p.jumpVy > 0 || !sim.canTouch(p, b)) return;
     if (this.timeLeft(b) > 1.2) return;
     const key = BotBrain.flight(b);
     let plan = this.jumpPlan;

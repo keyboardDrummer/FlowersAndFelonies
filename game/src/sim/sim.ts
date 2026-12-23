@@ -563,12 +563,13 @@ export const BALL_DISPENSE_DELAY = 1.2;
 export const BALL_TOSS_DIST = 1.2;
 export const BALL_TOSS_TIME = 1.1;
 /**
- * Jumping (Space): about a meter high and 0.7 s in the air; it costs a little stamina.
+ * Jumping (Space): about a meter high and 0.7 s in the air. It has nothing to do with stamina.
  * A higher jump also reaches a ball before someone else does.
  */
 export const JUMP_SPEED = 5.5;
 export const JUMP_GRAVITY = 16;
-export const JUMP_STAMINA = 0.35;
+/** Pressing jump this long before you land still counts: you jump again on landing (seconds). */
+export const JUMP_EARLY = 0.2;
 /** The highest a jump gets you, in meters. */
 export const JUMP_HEIGHT = (JUMP_SPEED * JUMP_SPEED) / (2 * JUMP_GRAVITY);
 /** How long a jump keeps you in the air, in seconds. */
@@ -4106,12 +4107,19 @@ export class Sim {
     return this.fields.find((f) => within(p.pos, f.arena.center, f.arena.radius + 4));
   }
 
-  /** A jump: up from the ground, back down under gravity. Only from standing on the ground. */
+  /** Until when each player's press of jump still counts, for those who pressed it just before landing. */
+  private readonly jumpAsked = new Map<number, number>();
+
+  /** A jump: up from the ground, back down under gravity. Only from the ground; pressed just before landing, it starts on landing. */
   private stepJump(p: Player, input: PlayerInput, dt: number) {
-    if (input.jump && !p.ghost && !p.ride && p.jumpY === 0 && p.jumpVy === 0 && p.stamina >= JUMP_STAMINA) {
+    if (p.ghost || p.ride || this.isStunned(p)) this.jumpAsked.delete(p.id);
+    else if (input.jump) this.jumpAsked.set(p.id, this.time + JUMP_EARLY);
+    const asked = this.jumpAsked.get(p.id);
+    if (asked !== undefined && asked < this.time) this.jumpAsked.delete(p.id);
+    else if (asked !== undefined && p.jumpY === 0 && p.jumpVy === 0) {
+      this.jumpAsked.delete(p.id);
       p.jumpVy = JUMP_SPEED;
       p.jumpTouched = false;
-      p.stamina -= JUMP_STAMINA;
       p.pickTarget = null;
       p.pickProgress = 0;
     }
