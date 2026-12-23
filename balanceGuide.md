@@ -347,6 +347,20 @@ These are transfers: coins that contracts move from one to another are not in th
 - It earns nothing but donations, which only move coins between players. The devil's pay (200) stays far below the cost.
 - Not playtested.
 
+## Roads and teleporters
+
+Estimates only: nothing here was tuned with a simulation yet.
+
+**When a road pays off for its builder.** L meters of road cost L · `ROAD_METER_COST` + a waypoint (30) per piece. Walking them
+saves t = (L / `WALK_SPEED`) · (1 − 1 / `ROAD_SPEED`) = L · 0.048 s. At about 130 coins a minute (see Income) that is worth 0.10 coins
+per meter. With pieces of 40 m a road costs 1.75 coins per meter, so it pays its builder back after about **17 walks**; for everyone
+together sooner. In the start zone it burns after about as long as a shack does (L ≈ 10 to 12 min, above).
+
+**When a pair of teleporters pays off.** It costs 3000. A trip saves at most the walk across half the map, 160 m or 38 s: about 80 coins.
+So it takes about **37 trips**: something for a rich player, or for a group.
+
+**No farming.** What a devil gets stays under the price: 15 < 30 for a waypoint, 200 < 1500 for a teleporter.
+
 ## Revival totems and ghosts
 
 - **How many totems.** count = max(1, round(0.44² · A / d²)), where d is the zone's `reviveDistance`. A ghost

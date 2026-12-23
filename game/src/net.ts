@@ -35,7 +35,8 @@ import { Deer, DEER_SPEED } from './sim/herding';
 import type { Mushroom } from './sim/mushrooms';
 import { Bike } from './sim/bike';
 import { ZEPPELIN_TOP, Zeppelin } from './sim/zeppelin';
-import { BuildOrder, Shack, isShackKind } from './sim/shacks';
+import { BuildOrder, Shack, isShackKind, isWaypoint } from './sim/shacks';
+import { ROAD_LINKS } from './sim/roads';
 import { cleanDesign, isDonation } from './sim/monuments';
 import { Contract, ContractOrder, isContractOrder } from './sim/contracts';
 import { Glass, Storm } from './sim/storm';
@@ -613,6 +614,21 @@ export class Host {
 
 const RITUAL_INPUTS: string[] = ['duel', 'compass', 'devil', 'flowerGuide', 'stop'];
 
+/** Only what belongs in a building order; nothing if it is none, or its monument is not a good one. */
+function cleanBuild(b: BuildOrder | undefined): BuildOrder | undefined {
+  if (!isShackKind(b?.kind)) return undefined;
+  const { kind, turn, links, gate } = b;
+  const monument = kind === 'monument' ? cleanDesign(b.monument) : undefined;
+  if (kind === 'monument' && !monument) return undefined;
+  return {
+    kind,
+    turn: Number.isFinite(turn) ? turn : 0,
+    ...(monument ? { monument } : {}),
+    ...(kind === 'teleporter' && Number.isInteger(gate) ? { gate } : {}),
+    ...(isWaypoint(kind) && Array.isArray(links) ? { links: (links as unknown[]).filter((x): x is number => Number.isInteger(x)).slice(0, ROAD_LINKS) } : {}),
+  };
+}
+
 /** Only what belongs in a contract order. */
 const cleanContract = ({ kind, shack, target, pay, stake, minutes, limit }: ContractOrder): ContractOrder => ({
   kind,
@@ -624,13 +640,6 @@ const cleanContract = ({ kind, shack, target, pay, stake, minutes, limit }: Cont
 });
 
 /** Only what belongs in a building order; undefined when it makes no sense. */
-function cleanBuild(b: BuildOrder | undefined): BuildOrder | undefined {
-  if (!isShackKind(b?.kind)) return undefined;
-  const turn = Number.isFinite(b.turn) ? b.turn : 0;
-  if (b.kind !== 'monument') return { kind: b.kind, turn };
-  const monument = cleanDesign(b.monument);
-  return monument && { kind: b.kind, turn, monument };
-}
 
 export function sanitizeInput(prev: PlayerInput, i: PlayerInput): PlayerInput {
   const num = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) ? x : 0);

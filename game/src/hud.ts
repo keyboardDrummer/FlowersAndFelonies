@@ -40,7 +40,9 @@ import { WorldView, escapeHtml } from './render/view';
 import { WEAPON_WORN_SECONDS, Weapon, killsDeer, weaponClass, weaponSpec, weaponWithArticle } from './sim/weapons';
 import { MONUMENT_MIN, MonumentDesign, finishSpec } from './sim/monuments';
 import { ZEPPELIN_HP } from './sim/zeppelin';
-import { COINS_PER_SHACK, ROD_REACH, SHACKS, SHACK_COST, SHACK_HP, SHACK_SHARE, Shack, ShackKind, WEAPON_SHARE, seenByGhosts, shackCost, shackSpec } from './sim/shacks';
+import { ROAD_HALF_WIDTH, ROAD_MAX, ROAD_METER_COST, ROAD_SPEED } from './sim/roads';
+import { RoadPlan } from './roadPlan';
+import { COINS_PER_SHACK, ROD_REACH, SHACKS, SHACK_COST, SHACK_HP, SHACK_SHARE, Shack, ShackKind, WEAPON_SHARE, isWaypoint, seenByGhosts, shackCost, shackSpec } from './sim/shacks';
 import { Friend, friendsByTag } from './friends';
 import { contractLeft, contractTerms, contractTitle } from './contractMenu';
 
@@ -111,6 +113,8 @@ export class Hud {
   /** Open the window where you design your monument, before you place it. */
   onDesignMonument: () => void = () => {};
   onTurnShack: (dir: number) => void = () => {};
+  /** The roads the waypoint being placed would get (set by the game loop). */
+  roadPlan: RoadPlan | null = null;
   onStopPlacing: () => void = () => {};
   /** Events up to this one were looked at for news about your shacks. */
   private newsSeq = -1;
@@ -159,6 +163,9 @@ export class Hud {
       if (this.placing) {
         if (e.code === 'KeyZ') this.onTurnShack(e.shiftKey ? -1 : 1);
         if (e.code === 'KeyX' || e.code === 'Escape') this.onStopPlacing();
+        const n = /^(?:Digit|Numpad)([1-9])$/.exec(e.code)?.[1];
+        if (n && !this.seekMenuOpen && !this.ritualMenuOpen) this.roadPlan?.toggle(Number(n));
+        if ((e.code === 'Digit0' || e.code === 'Numpad0') && this.placing.kind === 'teleporter') this.roadPlan?.nextGate(this.me);
       } else if (e.code === 'KeyZ') this.setBuildMenu(!this.buildMenuOpen);
       else if (this.buildMenuOpen) {
         if (e.code === 'Escape') this.setBuildMenu(false);
@@ -241,12 +248,13 @@ export class Hud {
       SHACKS.map(
         (s, i) =>
           // Anyone may dream of a monument: its window tells how much it takes.
-          `<button data-key="${i + 1}" data-kind="${s.id}"${s.id !== 'monument' && this.me.coins < shackCost({ kind: s.id }) ? ' disabled' : ''}><kbd>${i + 1}</kbd><span class="label">${shackName(s.id)}<br><small>${s.blurb}</small></span><span class="price">${s.id === 'monument' ? `from ◉ ${shackCost({ kind: s.id, monument: { size: MONUMENT_MIN } })}` : `◉ ${shackCost({ kind: s.id })}`}</span></button>`,
+          `<button data-key="${i + 1}" data-kind="${s.id}"${s.id !== 'monument' && this.me.coins < shackCost({ kind: s.id }) ? ' disabled' : ''}><kbd>${i + 1}</kbd><span class="label">${shackName(s.id)}<br><small>${s.blurb}</small></span><span class="price">${s.id === 'monument' ? `from ◉ ${shackCost({ kind: s.id, monument: { size: MONUMENT_MIN } })}` : `◉ ${shackCost({ kind: s.id })}${isWaypoint(s.id) ? '+' : ''}`}</span></button>`,
       ).join('') +
       (short ? `<p class="note">You have ◉ ${this.me.coins}: a shack costs ◉ ${SHACK_COST}.</p>` : '') +
       `<p class="small">Of everything others buy at a shack, you get ${Math.round(SHACK_SHARE * 100)}%, at a smithy or bowyer ${Math.round(WEAPON_SHARE * 100)}%. ` +
       `${SHACK_HP} hits bring it down, and devils are paid for that. A lightning rod sells nothing: when the storm comes by, its bolts ` +
-      `go to the rod instead of the buildings within ${ROD_REACH} m. After that storm the rod is gone.</p>`;
+      `go to the rod instead of the buildings within ${ROD_REACH} m. After that storm the rod is gone. ` +
+      `A road to a waypoint within ${ROAD_MAX} m costs ◉ ${ROAD_METER_COST} a meter, and makes everyone on it ${Math.round((ROAD_SPEED - 1) * 100)}% faster. A teleporter needs a second one to go to, anywhere on the map.</p>`;
     if (html !== this.buildMenuHtml) this.buildMenu.innerHTML = this.buildMenuHtml = html;
   }
 
@@ -640,6 +648,7 @@ export class Hud {
     let prompt = '';
     const totem = sim.usableTotem(me);
     const gathering = sim.gatheringNear(me);
+    const gate = sim.gateAt(me);
     // Whose pockets you are at, once you sneak.
     const mark = me.sneaking ? sim.stealMark(me) : undefined;
     const nearQuestTotem = sim.totems.find(
@@ -648,8 +657,8 @@ export class Hud {
     if (sim.isStunned(me)) prompt = '<span class="warn">Stunned by a stone!</span>';
     else if (this.placing)
       prompt = this.placing.problem
-        ? `<span class="warn">You cannot build here: ${this.placing.problem}</span> · <kbd>X</kbd> cancels`
-        : `<kbd>F</kbd>/click: build ${shackSpec(this.placing.kind).article} here for ◉ ${shackCost(this.placing)}${this.placing.kind === 'rod' ? this.rodGuards() : ''} · mouse wheel or <kbd>Z</kbd>: turn it · <kbd>X</kbd> cancels`;
+        ? `<span class="warn">You cannot build here: ${this.placing.problem}</span>${this.roadsCost() ? ' · digits: roads on and off' : ''} · <kbd>X</kbd> cancels`
+        : `<kbd>F</kbd>/click: build ${shackSpec(this.placing.kind).article} here for ◉ ${shackCost(this.placing) + this.roadsCost()}${this.placing.kind === 'rod' ? this.rodGuards() : isWaypoint(this.placing.kind) ? this.gateText() + this.roadsText() : ''} · mouse wheel or <kbd>Z</kbd>: turn it · <kbd>X</kbd> cancels`;
     else if (me.ritual)
       prompt = `${me.ritual.kind === 'duel' ? 'Calling for a duel' : me.ritual.kind === 'devil' ? 'Sensing the nearest devil' : me.ritual.kind === 'flowerGuide' ? 'Sensing the way to a flower' : 'Sensing your opponent'}… keep still · ${Math.round(sim.ritualProgress(me) * 100)}%`;
     else if (me.steal) prompt = `Picking ${escapeHtml(sim.player(me.steal.victim)?.name ?? '')}'s pocket… stay behind them · ${Math.round(sim.stealProgress(me) * 100)}%`;
@@ -681,6 +690,11 @@ export class Hud {
       prompt = mark.problem
         ? `You cannot steal from ${escapeHtml(mark.victim.name)}: ${mark.problem}`
         : `Hold <kbd>E</kbd> to steal from ${escapeHtml(mark.victim.name)} · stay behind them for ${STEAL_SECONDS} s`;
+    else if (gate && sim.gateOf(gate))
+      prompt = sim.warpProgress(me) > 0
+        ? `Teleporting… · ${Math.round(sim.warpProgress(me) * 100)}%`
+        : `Hold <kbd>E</kbd> to go to the other teleporter, ${this.where(sim.gateOf(gate)!.pos)}`;
+    else if (gate) prompt = 'This teleporter goes nowhere yet: build a second one (<kbd>Z</kbd>) and link it to this one';
     else if (sim.shackAt(me) && !sim.servable(me))
       prompt = this.shopOpen() ? '' : sim.shopAt(me) ? 'Press <kbd>E</kbd> to open the market' : `Press <kbd>E</kbd> to see what the ${shackName(sim.shackAt(me)!.kind)} sells`;
     else if (sim.monumentAt(me) && !sim.servable(me))
@@ -805,6 +819,30 @@ export class Hud {
     const n = this.sim.shacks.filter((s) => s.kind !== 'rod' && dist(s.pos, at) <= ROD_REACH).length;
     if (!n) return ' (no building within reach yet)';
     return ` (it guards ${n === 1 ? '1 building' : `${n} buildings`} within ${ROD_REACH} m)`;
+  }
+
+  /** What the roads of the waypoint being placed cost. */
+  private roadsCost() {
+    return (this.roadPlan?.chosen() ?? []).reduce((sum, r) => sum + r.cost, 0);
+  }
+
+  /** For the building prompt: what a teleporter here would be linked to. */
+  private gateText() {
+    if (this.placing?.kind !== 'teleporter') return '';
+    const to = this.roadPlan?.gate(this.me);
+    const others = this.sim.freeGates(this.me).length;
+    if (!others) return ', the first of two: it works once a second one is linked to it';
+    const which = to ? `linked to ${to.owner === this.me.id ? 'your' : `${escapeHtml(to.ownerName)}'s`} teleporter ${this.where(to.pos)}` : 'linked to none yet';
+    return `, ${which} (<kbd>0</kbd>: ${to && others === 1 ? 'no link' : 'another'})`;
+  }
+
+  /** For the building prompt: the roads a waypoint here would get, and how to choose them. */
+  private roadsText() {
+    const plan = this.roadPlan;
+    if (!plan?.roads.length) return ` (no other waypoint within ${ROAD_MAX} m to run a road to yet)`;
+    const n = plan.chosen().length;
+    const keys = plan.roads.length === 1 ? '<kbd>1</kbd>' : `<kbd>1</kbd>–<kbd>${plan.roads.length}</kbd>`;
+    return ` with ${n === 0 ? 'no road' : n === 1 ? '1 road' : `${n} roads`} · ${keys}: roads on and off`;
   }
 
   private nearestShack(filter: (s: Shack) => boolean = () => true) {
@@ -1133,6 +1171,19 @@ export class Hud {
       ctx.stroke();
       ctx.globalAlpha = 1;
     }
+    // Roads, under the buildings.
+    if (!me.ghost) {
+      ctx.strokeStyle = '#e3cd9c';
+      ctx.lineWidth = Math.max(1.5 * k, ROAD_HALF_WIDTH * 2 * s);
+      ctx.lineJoin = 'round';
+      for (const { points } of sim.roads.roads) {
+        const x = tx(points[0].x);
+        const z = tz(points[0].z);
+        ctx.beginPath();
+        for (const p of points) ctx.lineTo(x + (p.x - points[0].x) * s, z + (p.z - points[0].z) * s);
+        ctx.stroke();
+      }
+    }
     // Shacks (for ghosts only the markets): a house in the shack's colour, with a white rim when it is yours. A market has a gold coin in it.
     // A lightning rod is a zigzag bolt, with a faint ring around what it guards.
     {
@@ -1153,6 +1204,12 @@ export class Hud {
           ctx.arc(x, z - 5.5 * k, 2.5 * k, 0, Math.PI * 2);
           ctx.stroke();
           ctx.fill();
+          continue;
+        }
+        if (isWaypoint(shack.kind)) {
+          ctx.arc(x, z, (shack.kind === 'teleporter' ? 5 : 3) * k, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
           continue;
         }
         if (shack.kind === 'rod') {

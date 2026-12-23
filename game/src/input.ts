@@ -26,9 +26,12 @@ export class HumanInput {
   private shopAction: { buy?: string; wear?: string; arm?: Weapon; boots?: Boot; build?: BuildOrder; donate?: Donation; buyVehicle?: VehicleKind; contract?: ContractOrder; takeContract?: number } = {};
   /**
    * Placing a shack: which one, how far it is turned from facing you, and whether it can stand there
-   * (kept up to date by the game loop). F or a click builds it; the wheel and Z turn it.
+   * (kept up to date by the game loop). F or a click builds it; the wheel and Z turn it. After a waypoint you go on
+   * with the next one.
    */
-  placing: { kind: ShackKind; turn: number; problem: string | null; monument?: MonumentDesign } | null = null;
+  placing: { kind: ShackKind; turn: number; problem: string | null; /** For a waypoint: where its roads go, and for a teleporter the one it is linked to. */ links?: number[]; gate?: number; monument?: MonumentDesign } | null = null;
+  /** The building being placed was just ordered. */
+  onBuilt: () => void = () => {};
   /** C toggles sneaking; sprinting ends it. */
   sneaking = false;
 
@@ -187,8 +190,11 @@ export class HumanInput {
     const placing = this.placing;
     if (placing) {
       if (use && !placing.problem) {
-        this.shopAction.build = { kind: placing.kind, turn: this.placingTurn(), ...(placing.monument ? { monument: placing.monument } : {}) };
+        const waypoint = placing.kind === 'waypoint';
+        this.shopAction.build = { kind: placing.kind, turn: this.placingTurn(), links: placing.links, gate: placing.gate, ...(placing.monument ? { monument: placing.monument } : {}) };
         this.placing = null;
+        if (waypoint) this.place('waypoint');
+        this.onBuilt();
       }
       use = false;
     }

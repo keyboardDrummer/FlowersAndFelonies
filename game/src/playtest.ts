@@ -5,7 +5,7 @@
 import { Rng, Vec2, add, dist, fromHeading, len, heading, norm, scale, sub } from './sim/math';
 import { BLOOM_RADIUS, Player, Sim, bloomPos, emptyInput } from './sim/sim';
 import { botProfiles } from './sim/roster';
-import { ROD_COST, SHACKS, SHACK_COST, isShop } from './sim/shacks';
+import { ROD_COST, SHACKS, SHACK_COST, TELEPORTER_COST, isShop } from './sim/shacks';
 import { MONUMENT_MAX, monumentCost } from './sim/monuments';
 import { Skills } from './sim/skills';
 import { HULL_UP, ZEPPELIN_PRICE } from './sim/zeppelin';
@@ -41,7 +41,7 @@ export const PLAYTESTS: Playtest[] = [
   {
     id: 'monument',
     label: 'Monuments',
-    help: 'Coins enough for the biggest monument (Z, then 7), and one of each material built by others, to read, donate to (E) or hack at with your axe.',
+    help: 'Coins enough for the biggest monument (Z, then 9), and one of each material built by others, to read, donate to (E) or hack at with your axe.',
   },
   {
     id: 'zeppelin',
@@ -52,6 +52,11 @@ export const PLAYTESTS: Playtest[] = [
     id: 'shacks',
     label: 'Building and wrecking shacks',
     help: 'Plenty of coins to build shacks with (Z), one of each kind built by someone else to shop at or wreck, and a devil totem close by.',
+  },
+  {
+    id: 'roads',
+    label: 'Roads and teleporters',
+    help: 'A bridge over the river, a road that starts near it, two linked teleporters, and plenty of coins. Build waypoints (Z, 7): the digits turn the road to each waypoint around on and off, turning one shapes the curve. Try to get a road over the bridge. Hold E on a teleporter to go to the other one, or build two of your own (Z, 8).',
   },
   {
     id: 'contracts',
@@ -98,6 +103,8 @@ export function startPlaytest(id: string, sim: Sim, opts: PlaytestOptions): Play
       return monumentTest(sim, opts);
     case 'shacks':
       return shackTest(sim, opts);
+    case 'roads':
+      return roadTest(sim, opts);
     case 'contracts':
       return offersTest(sim, opts);
     case 'pickpocket':
@@ -200,9 +207,45 @@ function monumentTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
     owner.outfit = [{}, { back: 'red-cape' }, { hat: 'top-hat', face: 'mustache' }, { hat: 'crown', back: 'royal-cape' }][i];
     let spot = add(at, scale(fromHeading(-0.75 + i * 0.5), 13));
     for (let k = 0; k < 60 && (w.blocked(spot) || w.obstaclesNear(spot, 2.5).length || sim.shackNear(spot, 7)); k++) spot = w.findLand(rng, at, 9, 20);
-    sim.placeShack('monument', spot, heading(sub(at, spot)), owner, { ...designs[i] });
+    sim.placeShack('monument', spot, heading(sub(at, spot)), owner, [], { ...designs[i] });
   });
   return { me, look: 0, step() {} };
+}
+
+// ---- roads ------------------------------------------------------------------------
+
+/** You at a bridge, a road someone built near it, and two linked teleporters: one close by, one far away. */
+function roadTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
+  const w = sim.world;
+  const rng = new Rng((Math.random() * 1e9) | 0);
+  const bridge = rng.pick(w.bridges);
+  const at = add(bridge.center, scale(bridge.dir, -bridge.length / 2 - 6));
+  const start = w.blocked(at) ? w.findLand(rng, at, 0, 6) : at;
+  const me = sim.addPlayer({ name: opts.humanName, color: 0xffc83d, skills: opts.humanSkills, isHuman: true, pos: start, tag: opts.humanTag ?? undefined });
+  me.coins = TELEPORTER_COST * 4;
+  me.carried = me.item = 'axe';
+  const b = botProfiles(1)[0];
+  const other = sim.addPlayer({ name: b.name, color: b.color, skills: b.skills, pos: w.findLand(rng, start, 20, 30) });
+  const spot = (near: Vec2, min: number, max: number) => {
+    let c = w.findLand(rng, near, min, max);
+    for (let k = 0; k < 200 && (w.streamDistAt(c) < 6 || w.obstaclesNear(c, 2.5).length || sim.shackNear(c, 6)); k++) c = w.findLand(rng, near, min, max);
+    return c;
+  };
+  // A road of three pieces, each to a spot a road can reach.
+  let last = sim.placeShack('waypoint', spot(start, 8, 16), rng.range(0, 6), other);
+  for (let i = 0; i < 3; i++) {
+    for (let k = 0; k < 60; k++) {
+      const c = spot(last.pos, 18, 32);
+      const turn = heading(sub(c, last.pos)) + rng.range(-0.6, 0.6);
+      if (sim.roadOptions(c, turn).some((r) => r.to.id === last.id && !r.problem)) {
+        last = sim.placeShack('waypoint', c, turn, other, [last.id]);
+        break;
+      }
+    }
+  }
+  const gate = sim.placeShack('teleporter', spot(start, 6, 14), 0, other);
+  sim.placeShack('teleporter', spot(start, 90, 140), 0, other).gate = gate.id;
+  return { me, look: heading(bridge.dir), step() {} };
 }
 
 // ---- contracts of players ---------------------------------------------------------------

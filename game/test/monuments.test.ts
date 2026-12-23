@@ -23,7 +23,7 @@ function setup(size = 3) {
   a.facing = 0;
   let tries = 0;
   do a.pos = sim.findTotemSpot();
-  while (sim.buildProblem(a, 0, 'monument', { size }) && ++tries < 5000);
+  while (sim.buildProblem(a, 0, 'monument', [], { size }) && ++tries < 5000);
   return { sim, a, b };
 }
 function press(sim: Sim, p: Player, input: Partial<Player['input']>) {

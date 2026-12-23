@@ -38,12 +38,14 @@ import { Arena, Bridge, STREAM_HALF_WIDTH, World } from '../sim/world';
 import { COSMETICS, Outfit, SLOTS, Slot } from '../sim/cosmetics';
 import { buildCosmetic, displayModel } from './cosmetics';
 import { buildWeapon, onLeftArm, weaponDisplay } from './weapons';
-import { buildBuilding, shackPreview } from './shacks';
-import { MonumentLook, disposeMonument, twinkle } from './monuments';
+import { PREVIEW, buildBuilding, shackPreview } from './shacks';
+import { pavingMesh, roadGeometry, roadMesh } from './roads';
+import { RoadPlan } from '../roadPlan';
 import { Picture, Sharpness, loadPicture } from '../quality';
 import { mergeStatic } from './merge';
 import { GpuTimer } from './gpuTimer';
-import { Shack, ShackKind, extraRoom, seenByGhosts, shackHeight, shackSpec } from '../sim/shacks';
+import { Shack, ShackKind, extraRoom, isWaypoint, seenByGhosts, shackBody, shackHeight, shackSpec } from '../sim/shacks';
+import { MonumentLook, disposeMonument, twinkle } from './monuments';
 import { finishSpec, monumentHp, monumentWear } from '../sim/monuments';
 import { bootLift, buildBoot } from './boots';
 import { Boot } from '../sim/boots';
@@ -1816,6 +1818,7 @@ export class WorldView {
     }
 
     // Shacks: only the living can see them, but for the markets.
+    this.drawRoads(me);
     this.drawShacks(me, time);
     this.drawContracts(me);
 
@@ -1869,6 +1872,7 @@ export class WorldView {
       }
       else if (e.type === 'build') this.burst(e.at, y + 0.8, [0xd8c39a, 0xb07a40, 0xffffff], 40, 3.5, 4, 1.5);
       else if (e.type === 'donate') this.burst(e.at, y + 1.5, [0xffcc33, 0xffe680], 24, 3, 6, 1.2);
+      else if (e.type === 'teleport') this.burst(e.at, y + 1, [0x3fd0ff, 0xb8f0ff, 0xffffff], 40, 4, -2, 1.2);
       else if (e.type === 'shackHit') this.burst(e.at, y + 1.3, this.chipsAt(e.at), 26, 5, 10, 1.8);
       else if (e.type === 'shackDown') {
         this.burst(e.at, y + 1.2, this.chipsAt(e.at, true), 80, 7, 11, 2.4);
@@ -2680,12 +2684,19 @@ export class WorldView {
         charge.visible = !!shack.spent && Math.sin(time * 31) + Math.sin(time * 17) > -0.6;
         charge.scale.setScalar(0.7 + 0.3 * Math.abs(Math.sin(time * 23)));
       }
+      // A teleporter that goes somewhere has a column of light on it.
+      const portal = group.getObjectByName('portal');
+      if (portal) {
+        portal.visible = !!this.sim.gateOf(shack);
+        portal.scale.set(1, 1 + 0.08 * Math.sin(time * 2.1), 1);
+        portal.rotation.y = time * 0.7;
+      }
       const display = group.getObjectByName('display');
       if (display) this.showOff(hv, display, time);
       // About to fall, it smokes.
       if (shack.hp <= (shack.monument ? monumentHp(shack.monument.size) * 0.1 : 1) && time - hv.smokeAt > 0.35 && dist(shack.pos, me.pos) < 60) {
         hv.smokeAt = time;
-        this.burst(shack.pos, ground + 2, [0x3a3532, 0x57504b, 0x6f6862], 2, 1.1, -0.9, 2.2);
+        this.burst(shackBody(shack).pos, ground + 2, [0x3a3532, 0x57504b, 0x6f6862], 2, 1.1, -0.9, 2.2);
       }
     }
   }
@@ -2718,6 +2729,74 @@ export class WorldView {
       if (roof) return [...WOOD_CHIPS, shackSpec(shack.kind).color];
     }
     return WOOD_CHIPS;
+  }
+
+  /** The roads and the paving of waypoints, by road and waypoint; `at` is where each starts. */
+  private readonly roadViews = new Map<string, { mesh: THREE.Mesh; at: Vec2 }>();
+  private roadsDrawn = -1;
+
+  /** Draws the roads: like the waypoints, ghosts do not see them. */
+  private drawRoads(me: Player) {
+    const { roads } = this.sim;
+    if (roads.version !== this.roadsDrawn) {
+      this.roadsDrawn = roads.version;
+      const live = new Set<string>();
+      const show = (id: string, at: Vec2, make: () => THREE.Mesh) => {
+        live.add(id);
+        if (this.roadViews.has(id)) return;
+        const mesh = make();
+        this.roadViews.set(id, { mesh, at });
+        this.scene.add(mesh);
+      };
+      for (const r of roads.roads) show(`road ${r.id}`, r.points[0], () => roadMesh(this.sim.world, r.points));
+      for (const s of this.sim.shacks) if (isWaypoint(s.kind)) show(`waypoint ${s.id}`, s.pos, () => pavingMesh(this.sim.world, s.pos, s.kind === 'teleporter'));
+      for (const [id, r] of this.roadViews) {
+        if (live.has(id)) continue;
+        this.scene.remove(r.mesh);
+        r.mesh.geometry.dispose();
+        this.roadViews.delete(id);
+      }
+    }
+    for (const r of this.roadViews.values()) {
+      r.mesh.visible = !me.ghost;
+      const p = this.near(r.at);
+      r.mesh.position.set(p.x, 0, p.z);
+    }
+  }
+
+  private planDrawn = 0;
+  private readonly plannedRoads: { obj: THREE.Object3D; at: Vec2 }[] = [];
+
+  /** Shows the roads the waypoint you are placing would get, and the digit and price at each waypoint around. */
+  previewRoads(plan: RoadPlan) {
+    if (plan.version !== this.planDrawn) {
+      this.planDrawn = plan.version;
+      for (const { obj } of this.plannedRoads) {
+        this.scene.remove(obj);
+        if (obj instanceof CSS2DObject) obj.element.remove();
+        if (obj instanceof THREE.Mesh) obj.geometry.dispose();
+      }
+      this.plannedRoads.length = 0;
+      const w = this.sim.world;
+      const show = (obj: THREE.Object3D, at: Vec2) => {
+        this.scene.add(obj);
+        this.plannedRoads.push({ obj, at });
+      };
+      for (const r of plan.roads) {
+        if (r.wanted) show(new THREE.Mesh(roadGeometry(w, r.points), r.problem ? PREVIEW.no : PREVIEW.ok), r.points[0]);
+        const el = document.createElement('div');
+        el.className = `road-sign${r.wanted ? ' wanted' : ''}${r.problem ? ' no' : ''}`;
+        el.innerHTML = `<kbd>${r.key}</kbd> ${r.problem ?? `◉ ${r.cost}`}`;
+        const label = new CSS2DObject(el);
+        label.position.y = w.groundAt(r.to.pos) + 1.6;
+        show(label, r.to.pos);
+      }
+    }
+    for (const { obj, at } of this.plannedRoads) {
+      const p = this.near(at);
+      obj.position.x = p.x;
+      obj.position.z = p.z;
+    }
   }
 
   private preview: { key: string; view: ReturnType<typeof shackPreview> } | null = null;

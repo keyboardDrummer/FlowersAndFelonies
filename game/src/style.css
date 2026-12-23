@@ -174,6 +174,8 @@ small, .small { color: #56644d; font-size: 12px; }
 .bigmap-legend .monument::before { background: #e9b42c; transform: none; }
 .bigmap-legend .smithy::before { background: #e0662a; transform: none; }
 .bigmap-legend .bowyer::before { background: #1f8a4c; transform: none; }
+.bigmap-legend .waypoint::before { background: #d8c39a; border-radius: 50%; transform: none; }
+.bigmap-legend .teleporter::before { background: #3fd0ff; border-radius: 50%; transform: none; }
 .bigmap-legend .cobbler::before { background: #12a5a8; transform: none; }
 .bigmap-legend .vehicles::before { background: #2f62d9; transform: none; }
 
@@ -264,6 +266,8 @@ small, .small { color: #56644d; font-size: 12px; }
 .mc.vehicles { background: #2f62d9; }
 .mc.rod { background: #e8c23a; }
 .mc.monument { background: #e9b42c; border-radius: 0; }
+.mc.teleporter { background: #3fd0ff; }
+.mc.waypoint { background: #d8c39a; }
 @media (max-width: 520px) {
   .manual-card header, .manual-card nav, .manual-body, .manual-card .foot { padding-left: 12px; padding-right: 12px; }
   .manual-body table.keys td:first-child { white-space: normal; }
@@ -290,7 +294,8 @@ small, .small { color: #56644d; font-size: 12px; }
 #ritual-menu .bloom { color: #d0307a; font-weight: bold; }
 #ritual-menu .duel { color: #c62828; font-weight: bold; }
 #build-menu .price { color: #8a6d00; font-weight: bold; white-space: nowrap; }
-#build-menu { width: 300px; }
+#build-menu { width: 480px; box-sizing: border-box; max-width: 96vw; max-height: 98vh; overflow-y: auto; }
+#build-menu button { padding: 5px 10px; }
 #ritual-menu .note, #build-menu .note { margin: 6px 0; color: #6b6b5a; }
 
 /* The weapon shack: iron and fire instead of the ghost market's violet. */
@@ -322,6 +327,10 @@ small, .small { color: #56644d; font-size: 12px; }
 .contract-sign.kill { border-color: #c62828; }
 .contract-sign.protect { border-color: #1a6fb0; }
 .contract-sign.taken { opacity: 0.6; }
+.road-sign { padding: 2px 8px; border-radius: 6px; font-size: 13px; font-weight: bold; white-space: nowrap; background: rgba(0,0,0,0.6); color: #ddd; border: 2px solid #888; }
+.road-sign kbd { color: #222; }
+.road-sign.wanted { border-color: #58e07a; color: #fff; }
+.road-sign.no { border-color: #ff4a3d; font-weight: normal; }
 
 /* Monuments: designing one, and reading someone's (see monument.ts). */
 #monument { display: none; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(400px, calc(100vw - 32px)); max-height: 88vh; overflow: auto; box-sizing: border-box; background: rgba(255,253,246,0.97); border: 3px solid #d9a520; border-radius: 16px; padding: 12px 18px 8px; box-shadow: 0 10px 40px rgba(90,60,0,0.35); pointer-events: auto; z-index: 20; animation: slide-in 0.2s ease-out; }
