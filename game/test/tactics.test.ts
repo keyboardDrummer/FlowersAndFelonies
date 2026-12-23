@@ -17,7 +17,7 @@ function fight(seed: number, mine: Weapon, theirs: Weapon, opts: { tactics?: boo
   sim.totems.length = sim.shacks.length = 0;
   sim.weaponSurvival = 0;
   const ai = new AIDirector(sim, seed + 1);
-  ai.questsOn = false;
+  ai.contractsOn = false;
   const spot = sim.findTotemSpot();
   const a = sim.addPlayer({ name: 'Ann', color: 0, skills, pos: spot });
   const b = sim.addPlayer({ name: 'Bea', color: 0, skills, pos: add(spot, scale(fromHeading(seed), opts.gap ?? 40)) });
@@ -70,14 +70,13 @@ describe('bots against bows', () => {
     expect(tally(10, 'sword', 'sword', { strolls: true }).sneaked).toBe(0);
   });
 
-  it('with a sword and shield, block what is shot at them and still get their strike in', () => {
-    const c = tally(20, 'swordShield', 'bow', {});
-    expect(c.blocked).toBeGreaterThan(10);
-    expect(c.sneaked).toBe(0);
-    expect(c.won).toBeGreaterThan(15);
-  });
-
-  it('with only a shield, raise it against arrows too', () => {
-    expect(tally(20, 'shield', 'bow', { seconds: 40 }).lost).toBeLessThan(8);
+  it('with a sword and shield, block some of what is shot at them, and win more often for it', () => {
+    const now = tally(40, 'swordShield', 'crossbow', {});
+    const before = tally(40, 'swordShield', 'crossbow', { tactics: false });
+    expect(now.blocked).toBeGreaterThan(20);
+    expect(now.sneaked).toBe(0);
+    expect(now.won).toBeGreaterThan(before.won);
+    // One roll of their reflex per attack: they can still be shot.
+    expect(now.lost).toBeGreaterThan(5);
   });
 });

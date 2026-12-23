@@ -7,7 +7,7 @@ import { BIKE_OFF_SECONDS, BIKE_ON_SECONDS, BIKE_PRICE, BIKE_SECONDS, BIKE_TOP }
 import { BOOT_LIFE, BOOT_WORN_SECONDS, PLAIN_REGEN, PLAIN_STAMINA, QUIET_COST, QUIET_REGEN, RUNNER_REGEN, SKATE_RAMP, SKATE_START, SKATE_TOP, WINDED_SPEED, bootSpec } from './sim/boots';
 import { PRICE_BASE, PRICE_OWNED_GROWTH, PRICE_TIER_GROWTH } from './sim/cosmetics';
 import { BASH_DELAY, BLOCK_COOLDOWN, BLOCK_TIME, DROPPED_SECONDS, SHIELD_SPEED, SWORD_SHIELD_LOWER, STUN_IMMUNE, STUN_SECONDS, WEAPONS, WEAPON_LIFE, WEAPON_SURVIVAL } from './sim/weapons';
-import { OFFERS_EACH, OFFER_MAX_MINUTES, OFFER_RANGE, MARK_RANGE } from './sim/offers';
+import { CONTRACTS_EACH, CONTRACT_MAX_LIMIT, CONTRACT_MAX_MINUTES, CONTRACT_RANGE, MARK_RANGE } from './sim/contracts';
 import { COINS_PER_SHACK, ROD_COST, ROD_GAP, ROD_REACH, SHACKS, SHACK_COST, SHACK_GAP, SHACK_HP, SHACK_SHARE, WEAPON_SHARE, shackFor } from './sim/shacks';
 import {
   BALL_DISPENSE_DELAY,
@@ -294,14 +294,14 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <tr><td><kbd>F</kbd> or left click</td><td>Use what you hold, toward where you look: swing a blade, shoot a bow, raise the shield (hold to keep it up), or sling a stone.
         A click only does this while the mouse is locked.</td></tr>
         <tr><td>Right mouse button (hold)</td><td>Hold up the shield, if you carry one. With a sword and shield, this is the only way to raise it. Works while the mouse is locked.</td></tr>
-        <tr><td><kbd>Q</kbd></td><td>Sixth sense: on a revenge, where your killer is; on a player's kill quest, where the target is; as a ghost, the way to a revival totem. (To find a flower, use the flower finding ritual: <kbd>B</kbd>.)</td></tr>
+        <tr><td><kbd>Q</kbd></td><td>Sixth sense: on a revenge, where your killer is; on a player's kill contract, where the target is; as a ghost, the way to a revival totem. (To find a flower, use the flower finding ritual: <kbd>B</kbd>.)</td></tr>
         <tr><td><kbd>T</kbd>, then <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></td><td>Totem finding spell: any totem, a devil totem or an angel totem. As a ghost who can take revenge: the way to a judge totem.</td></tr>
         <tr><td><kbd>G</kbd> (or <kbd>T</kbd>, then <kbd>4</kbd>)</td><td>Sense your friends: are they in this game, and which way.</td></tr>
         <tr><td><kbd>B</kbd>, then a number</td><td>Rituals: call for a duel with anyone or with a friend, stop looking for one,
         during a duel sense where your opponent is, or find the nearest devil or the way to a flower. Keep still while it lasts.</td></tr>
         <tr><td><kbd>Z</kbd>, then <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>4</kbd></td><td>Build a shack: a market, a smithy, a bowyer or a cobbler. Then <kbd>F</kbd> or click places it,
         the mouse wheel or <kbd>Z</kbd> turns it (<kbd>Shift</kbd>+<kbd>Z</kbd>: the other way), and <kbd>X</kbd> cancels.</td></tr>
-        <tr><td><kbd>J</kbd></td><td>Player quests: take one that hangs here, make one, or see how yours are going (see <i>Player quests</i>). Everything in it has a number key.</td></tr>
+        <tr><td><kbd>J</kbd></td><td>Contracts: take one that hangs here, make one, or see how yours are going (see <i>Contracts</i>). Everything in it has a number key.</td></tr>
         <tr><td><kbd>Tab</kbd> (hold)</td><td>The whole map.</td></tr>
         <tr><td><kbd>X</kbd></td><td>Close a game's result card.</td></tr>
         <tr><td><kbd>Esc</kbd></td><td>Close a menu, a shack or market, or this manual.</td></tr>
@@ -547,28 +547,28 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
       </ul>`,
   },
   {
-    id: 'offers',
-    title: 'Player quests',
+    id: 'contracts',
+    title: 'Contracts',
     html: () => `
-      <p>Players make quests for each other: <kbd>J</kbd>. You choose the prices and how long it lasts (up to ${OFFER_MAX_MINUTES} minutes, from the moment you make it).
-      A 📜 sign shows one that is there for the taking: walk up to within ${OFFER_RANGE} m and press <kbd>J</kbd>. It runs in the background, next to any other quest.</p>
+      <p>Players make contracts for each other: <kbd>J</kbd>. You choose the prices, how many players can take it, and how long it lasts (up to ${CONTRACT_MAX_MINUTES} minutes, from the moment you make it).
+      A 📜 sign shows one that is there for the taking: walk up to within ${CONTRACT_RANGE} m and press <kbd>J</kbd>. It runs in the background, next to a quest.</p>
       <h4>Protect</h4>
       <ul>
         <li>Hangs on a <b>building</b> or a <b>player</b>: one next to you, yourself, or your own building wherever it is.</li>
-        <li>One player can take it. They are paid by the minute for as long as it stands, or they live.</li>
-        <li>If it is destroyed or killed before the time is up, whoever protects it <b>pays the creator</b> the agreed amount. Lightning counts too. Only if the creator did it, nobody pays.</li>
+        <li>Up to as many players as you choose (1 to ${CONTRACT_MAX_LIMIT}) can take it. <b>Each</b> is paid by the minute for as long as it stands, or they live: you set aside enough for all of them.</li>
+        <li>If it is destroyed or killed before the time is up, everyone who protects it <b>pays the creator</b> the agreed amount. Lightning counts too. Only if the creator did it, nobody pays.</li>
         <li>You are told when a devil, or someone who just hit it, is close to what you protect.</li>
       </ul>
       <h4>Kill</h4>
       <ul>
-        <li>You <b>carry</b> the quest with you: others take it from you. You can put a reward on anyone you see within ${MARK_RANGE} m, and on whoever killed you last, wherever they are.</li>
-        <li>Any number of players can take it. The <b>first</b> of them to kill the target gets the reward. <kbd>Q</kbd> shows them where the target is.</li>
+        <li>You <b>carry</b> the contract with you: others take it from you. You can put a reward on anyone you see within ${MARK_RANGE} m, and on whoever killed you last, wherever they are.</li>
+        <li>You choose how many players can take it: 1 to ${CONTRACT_MAX_LIMIT}, or any number. Whoever takes it keeps their place until it ends. The <b>first</b> of them to kill the target gets the reward. <kbd>Q</kbd> shows them where the target is.</li>
         <li>The target is warned once someone has taken it.</li>
       </ul>
       <h4>Coins</h4>
       <ul>
-        <li>What you may have to pay is <b>set aside</b> right away, when you make a quest or take one to protect. What is not needed comes back at the end.</li>
-        <li>You can have ${OFFERS_EACH} quests of your own out at a time. They end when you leave the game.</li>
+        <li>What you may have to pay is <b>set aside</b> right away, when you make a contract or take one to protect. What is not needed comes back at the end.</li>
+        <li>You can have ${CONTRACTS_EACH} contracts of your own out at a time. They end when you leave the game.</li>
         <li>AI players judge your prices: too little, and none of them takes it. Where there are many devils, they pay others to protect their shops.</li>
       </ul>`,
   },

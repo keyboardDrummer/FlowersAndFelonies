@@ -53,7 +53,7 @@ The corners of the two axes are the four types of bots:
 
 | | Soloist | Team player |
 | --- | --- | --- |
-| **Aggressive** | **Lone wolf**: devil quests, duels, buys a spear, great axe or crossbow | **Pack hunter**: angel quests, gangs, revenge, buys a longbow or shield |
+| **Aggressive** | **Lone wolf**: devil quests, duels, buys a spear, great axe, crossbow, or sword and shield | **Pack hunter**: angel quests, gangs, revenge, buys a longbow, shield, or sword and shield |
 | **Peaceful** | **Hermit**: flowers, mushrooms, sneaking, hides from devils, rarely buys a weapon | **Socialite**: herding deer in a team, keep-up, survivals, builds shacks, mostly stays with the slingshot |
 
 Every bot sits near a corner, at most 0.15 away on each axis, always at the same spot. All its behaviours are blends of the values at the ends, so a bot halfway would act halfway. A type forbids nothing: it makes some activities count as closer than they are. The numbers below divide the distance, so 3.2 means a devil totem 32 m away feels like 10 m to a lone wolf.
@@ -89,7 +89,7 @@ It builds where it happens to be. If that is within 40 m of a lightning rod that
 
 On top of its type, a bot has three traits:
 
-- **Reflex** (0.5 to 0.85, default 0.7): the chance to raise a shield in time against a sword swing. Against arrows it is 15% lower. Quick reflexes also mean a keep-up jump with a little more time to spare.
+- **Reflex** (0.5 to 0.85, default 0.7): the chance to raise a shield in time, against a swing or a shot. Quick reflexes also mean a keep-up jump with a little more time to spare.
 - **Careless** (about 15% of bots): sprints close to flowers and tramples some, guesses keep-up landings worse, and passes less accurately.
 - **Caution**: its own chance to hide when it spots someone armed, instead of the one its aggression gives. No bot has one set for now.
 
@@ -170,8 +170,8 @@ A bot only goes for a totem it has found. When it knows no totem it would like, 
 ### Devil bots: hunting players
 
 1. **Choose a victim.** It scores every player it can see, or saw or heard recently, by distance. A lost trail counts 8 m further, plus 1.5 m for every second since. A shield holder counts 25 m further (they can disarm), a just-revived player 30 m further, and players over 80 m away are ignored. Its current victim gets a 6 m bonus.
-2. **Sword.** It runs in and swings in range. It never swings at a raised shield facing it: it backs off and waits for the shield to drop.
-3. **Bow.** It keeps a 7 to 20 m distance with a clear line, steps sideways while drawing, and leads the target by its speed. It holds fire against a raised shield.
+2. **Blade.** It runs in and swings in range. Against someone with a bow or crossbow, a bot without a shield sneaks from 32 m, around their line of sight and toward their back, and rushes the last 4.5 m. Once they have looked at it for 1.5 seconds, or draw at it, it zigzags toward them instead, and it runs straight while they reload. After 25 seconds of sneaking it just goes for them. A gang attacking a survival group does not sneak.
+3. **Bow.** It keeps a 7 to 20 m distance with a clear line, steps sideways while drawing, and leads the target by its speed.
 4. **Nobody around.** It gathers flowers, where players will come.
 
 ### Searching for a sneaker
@@ -193,7 +193,7 @@ An unarmed bot that sees someone armed within 22 m rolls once per devil quest wh
 
 An angel bot goes after the nearest devil it can see, or saw in the last 10 seconds, within 90 m. Within 4 m it raises the shield and walks into them behind it, which disarms them on contact. A disarmed devil stops being a devil, so the angel looks for the next one. With no devil in sight it performs the devil finding ritual (at most every 20 seconds, when its Sixth sense allows): it keeps still for 3 seconds, then follows the compass to the nearest devil. With nothing to go on, it gathers flowers and keeps watch.
 
-Anyone holding a shield also defends automatically. For each sword swing aimed at it, it rolls its reflex once. On a success it raises the shield just before the blade lands. Arrows get the same treatment within 9 m.
+A bot in a fight with a shield, alone or with a sword, defends itself. For each swing or shot aimed at it, it rolls its reflex once. On a success it raises the shield 0.2 seconds after the swing or draw starts, and keeps it up until the blow or arrow has landed. If it is too late for a shot, it zigzags.
 
 ### Duel bots: one opponent
 
@@ -204,13 +204,13 @@ A duel starts with a ritual instead of a totem: the player keeps still for 3 sec
 - **Keeping still.** During a ritual the bot stands still and does nothing else. If it spots someone armed nearby, it breaks the ritual off and carries on as usual.
 - **Fighting.** In a duel only the opponent counts. A bot fights them like a devil, with whatever it holds, when they are within 60 m and in sight. Otherwise it walks to where it last saw or sensed them, for up to 25 seconds. When that trail is cold, it keeps still for the compass ritual to sense them again, or gathers flowers until its Sixth sense allows the ritual.
 
-### Quests bots make for each other
+### Contracts bots make for each other
 
-- **Protecting shops.** Where many devils roam (3 or more devil totems: the warzone), a bot that owns a shop offers 50 coins a minute for 3 minutes to whoever protects it, against 200 coins if it goes down. It makes a new offer when one ends, as long as it has the coins.
-- **Rewards on a killer.** A bot that comes back to life without swearing revenge puts 150 coins on its killer now and then (peaceful bots 25% of the time, aggressive ones 10%).
-- **Taking a quest.** An armed bot with nothing else on its hands notices a quest within 50 m, and judges the price, also of quests humans make. Protecting must leave at least 20 coins a minute after what it expects to lose; a kill must pay at least 60. Then it rolls once per quest: team players like to protect, aggressive bots like to kill.
+- **Protecting shops.** Where many devils roam (3 or more devil totems: the warzone), a bot that owns a shop offers 50 coins a minute for 3 minutes to whoever protects it, against 200 coins if it goes down. It makes a new contract when one ends, as long as it has the coins. It wants one protector: each one more would cost it as much again.
+- **Rewards on a killer.** A bot that comes back to life without swearing revenge puts 150 coins on its killer now and then, for any number of hunters (peaceful bots 25% of the time, aggressive ones 10%).
+- **Taking a contract.** An armed bot with nothing else on its hands notices a contract within 50 m, and judges the price, also of contracts humans make. Protecting must leave at least 20 coins a minute after what it expects to lose; a kill must pay at least 60. Then it rolls once per contract: team players like to protect, aggressive bots like to kill.
 - **Standing guard.** A protector stays within 16 m, picks flowers that grow there, and fights devils that come within 35 m and anyone who just hit the building.
-- **Hunting.** On a kill quest it goes on with what it does, and goes after the target when it sees them or can spare the Sixth sense to find them.
+- **Hunting.** On a kill contract it goes on with what it does, and goes after the target when it sees them or can spare the Sixth sense to find them.
 
 ### Living bots: shopping
 

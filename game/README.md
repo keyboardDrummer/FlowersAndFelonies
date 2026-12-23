@@ -125,7 +125,7 @@ The start zone is a smaller map, 260 × 260 m instead of 320 × 320 m, with thre
 | T | Totem finding spell: pick any totem (cheaper) or a devil, angel or survival totem (1/2/3/5; 4 is friends), and a compass leads you to the nearest one for a while. As a ghost who can take revenge: the way to a judge totem |
 | G | Sense your friends: whether they are in this game, and a compass to each of them (also T, then 4) |
 | B | Rituals (keep still): call for a duel with anyone or friends only (1/2), or during a duel sense your opponent; find the nearest devil, or the nearest bloom |
-| J | Player quests: take one that hangs here, or make one to protect or kill |
+| J | Contracts: take one that hangs here, or make one to protect or kill |
 | Z | Build a shack (1/2/3): then F or click places it, the wheel or Z turns it, X cancels |
 | M | Music on or off |
 | N | Radio: the next song you own (Shift+N: the one before) |
@@ -313,17 +313,17 @@ Two numbers set the revival totems, each for its own goal:
 
 The orbs circling a revival totem show its charges.
 
-## Quests players make for each other
+## Contracts players make for each other
 
-`src/sim/offers.ts` (numbers), `sim.ts` (rules), `src/offerMenu.ts` (the J menu). They run in the background, next to a totem's quest.
+`src/sim/contracts.ts` (numbers), `sim.ts` (rules), `src/contractMenu.ts` (the J menu). They run in the background, next to a totem's quest.
 
 | Rule | Detail |
 | --- | --- |
-| Protect | Hangs on a building or a player within 6 m of the creator (their own building: from anywhere; or themselves). One player takes it, and is paid by the minute while it stands or lives. If it is destroyed or killed (lightning too), they pay the creator the stake, unless the creator did it |
-| Kill | The creator carries it. The target is anyone they see within 60 m, or whoever killed them last. Any number of players take it; the first to kill the target gets the reward. Q shows them the target (4 Sixth sense). The target is warned once it is taken |
-| The creator sets | The reward or the pay a minute, the stake (up to 1000 coins each) and the duration (1 to 10 minutes, from when it is made). At most 5 quests each |
+| Protect | Hangs on a building or a player within 6 m of the creator (their own building: from anywhere; or themselves). Whoever takes it is paid by the minute while it stands or lives. If it is destroyed or killed (lightning too), each of them pays the creator the stake, unless the creator did it |
+| Kill | The creator carries it. The target is anyone they see within 60 m, or whoever killed them last. The first of those who took it to kill the target gets the reward. Q shows them the target (4 Sixth sense). The target is warned once it is taken |
+| The creator sets | The reward or the pay a minute, the stake (up to 1000 coins each), the duration (1 to 10 minutes, from when it is made), and how many players can take it: 1 to 10, or any number for a kill. Every protector is paid in full, so the creator sets aside enough for all of them. A place comes free only when a taker leaves the game. At most 5 contracts each |
 | Coins | Set aside at once: the creator's when making it, the stake when taking it. The rest comes back at the end, also when someone leaves |
-| Bots | Where there are 3 or more devil totems, a bot pays for the protection of its shops (`BOT_PROTECT`). A bot that comes back without revenge sometimes puts a reward on its killer (`BOT_BOUNTY`). Armed bots take a quest they see within 50 m if its price is worth it; a protector stays within 16 m and fights devils and whoever hits it |
+| Bots | Where there are 3 or more devil totems, a bot pays for the protection of its shops (`BOT_PROTECT`). A bot that comes back without revenge sometimes puts a reward on its killer (`BOT_BOUNTY`). Armed bots take a contract they see within 50 m if its price is worth it; a protector stays within 16 m and fights devils and whoever hits it |
 
 ## Shacks, weapons and the shield
 
@@ -341,7 +341,7 @@ The orbs circling a revival totem show its charges.
 | The shield | F raises it, holding F keeps it up. While it is up it stops blades and arrows from the front (half-angle 1.3 rad), and you move at 45% speed. Raising it into someone, or walking into them with it up (0.6 m edge to edge), knocks their weapon away: they have only the slingshot until they buy one, pick one up or die. A shield cannot take a slingshot. A shield cannot kill. Disarming a duelist ends the duel with no winner. An angel who disarms a devil is paid as for a kill (+60). A disarmed devil stops being a devil: their quest ends at once (other quests go on) |
 | Sword and shield | One item, bought at a smithy. Left click or F swings the sword (the same combo), holding the right mouse button raises the shield (`block` in the input). It blocks and slows like the shield, but knocks no weapons away, and no shield can knock it away. After lowering it, 0.3 s (`SWORD_SHIELD_LOWER`) before the next strike |
 | Bots arm too | Once per life a bot with no quest, three times the price in coins and a shack that sells it within 60 m may buy a weapon its personality likes (lone wolves: spear, axe, crossbow; the others: longbow or shield; all aggressive ones: sword and shield). A bot that was disarmed, or whose weapon wore out, walks to the nearest shack and buys what it can pay for. Shield bots raise it within 4 m of their target and walk into them |
-| Bots think in a fight | With a blade and no shield, a bot sneaks up on someone with a bow or crossbow from 32 m (`STALK_FROM`), around their line of sight and toward their back, and rushes the last 4.5 m. Once they have looked at it for 1.5 s or draw at it, it zigzags toward them instead, and it runs straight while they reload. A gang attacking a survival group does not sneak. With a shield (alone or with a sword), a bot raises it against a drawn bow, an arrow about to land or a swing, 0.2 s after it starts |
+| Bots think in a fight | With a blade and no shield, a bot sneaks up on someone with a bow or crossbow from 32 m (`STALK_FROM`), around their line of sight and toward their back, and rushes the last 4.5 m. Once they have looked at it for 1.5 s or draw at it, it zigzags toward them instead, and it runs straight while they reload. A gang attacking a survival group does not sneak. With a shield (alone or with a sword), a bot does not sneak but raises it against a drawn bow, an arrow about to land or a swing, 0.2 s after it starts, if it is quick enough: one roll of its reflex (0.7 on average) per attack |
 | Bots build | Until there are enough for the crowd (`PLAYERS_PER_SHACK`: a market per 40 players, a smithy and a bowyer per 20, a cobbler per 13), and not within 60 m of one of that kind. They leave the place of a lost one open for 3 minutes (`REBUILD_WAIT`), so humans slowly take over by filling the gap first. Shacks of humans count too. Where they would build within 40 m of an unused lightning rod (`ROD_CLOSE`), they build within its reach instead, or not there at all; the 60 m between shacks of a kind holds there too; they build no rods |
 | Bots shop | A living bot between two games, or looking for flowers without a clue, visits a market within 80 m at most every 2 minutes, and buys clothes or a song for at most a third of its coins. Ghost bots shop on the way to a revival totem |
 | Bots wreck | A devil bot goes for a shack within 60 m unless a victim is within 10 m |

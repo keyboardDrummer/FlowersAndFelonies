@@ -56,7 +56,7 @@ import { BUILD_CLEAR, ROD_REACH, SHACK_COST, SHACK_GAP, SHACK_RANGE, Shack, Shac
 import type { RitualKind } from './sim';
 import type { Mushroom } from './mushrooms';
 import { DEER_AWARE, DEER_SIGHT, Deer, alive, herdMiddle, widestGap } from './herding';
-import { OFFER_RANGE, Offer, OfferOrder, offerCost } from './offers';
+import { CONTRACT_RANGE, Contract, ContractOrder, contractCost } from './contracts';
 import { STORM_RADIUS, STRIKE_RADIUS, STRIKE_WARNING, stormPos } from './storm';
 
 // ---- personality ---------------------------------------------------------------
@@ -476,25 +476,25 @@ export const KEEPUP_REREAD = 0.6;
 /** How much earlier than the last possible moment a bot with sharp reflexes jumps (seconds, on top of a little chance). */
 export const KEEPUP_JUMP_MARGIN = 0.06;
 
-type Mode = 'herd' | 'mushroom' | 'hunt' | 'totem' | 'devil' | 'angel' | 'ghost' | 'range' | 'shoot' | 'ball' | 'hide' | 'survive' | 'gang' | 'arm' | 'shoe' | 'shop' | 'build' | 'offer' | 'guard' | 'mark';
+type Mode = 'herd' | 'mushroom' | 'hunt' | 'totem' | 'devil' | 'angel' | 'ghost' | 'range' | 'shoot' | 'ball' | 'hide' | 'survive' | 'gang' | 'arm' | 'shoe' | 'shop' | 'build' | 'contract' | 'guard' | 'mark';
 
-// ---- quests players make for each other (see offers.ts) ---------------------------
+// ---- contracts players make for each other (see contracts.ts) ---------------------------
 
 /**
  * What a bot offers whoever protects its shop, in zones with many devils: there a new shop earns its builder back only if it
  * stands about twice as long as it does unprotected (see balanceGuide.md).
  */
-export const BOT_PROTECT = { pay: 50, stake: 200, minutes: 3 };
+export const BOT_PROTECT = { pay: 50, stake: 200, minutes: 3, limit: 1 };
 /** Bots pay for protection with at least this many devil totems around. With fewer, a shop lasts long enough: it would only cost them. */
 const PROTECT_DEVILS = 3;
 /** What a bot puts on the head of its killer, when it did not swear revenge, and the chance that it does. */
-export const BOT_BOUNTY = { pay: 150, minutes: 5 };
+export const BOT_BOUNTY = { pay: 150, minutes: 5, limit: 0 };
 export const BOUNTY_WISH: Lean = { peaceful: 0.25, aggressive: 0.1 };
-/** A bot with coins to spare makes a quest: it keeps this many. */
-const OFFER_RESERVE = 50;
-/** From this far a bot notices the sign of a quest. */
-const OFFER_SIGHT = 50;
-/** The chance that a bot likes to protect, or to kill for coins: one roll per quest. */
+/** A bot with coins to spare makes a contract: it keeps this many. */
+const CONTRACT_RESERVE = 50;
+/** From this far a bot notices the sign of a contract. */
+const CONTRACT_SIGHT = 50;
+/** The chance that a bot likes to protect, or to kill for coins: one roll per contract. */
 export const PROTECT_WISH: Lean = { peaceful: { solo: 0.25, team: 0.6 }, aggressive: { solo: 0.4, team: 0.8 } };
 export const HITMAN_WISH: Lean = { peaceful: 0.05, aggressive: 0.7 };
 /** A bot protects only for at least this much a minute, after what it expects to lose: standing guard, it earns little else. */
@@ -625,16 +625,16 @@ export class BotBrain {
   private foeTrail: { pos: Vec2; t: number } | null = null;
   /** Whether this ghost wants revenge on its killer: one roll per death (keyed by the death count). */
   private revengeRoll: { deaths: number; wants: boolean } | null = null;
-  /** Someone's quest it walks to, to take it, and until when it tries. */
-  private offerErrand: { offer: number; until: number } | null = null;
-  /** One roll per quest it saw the sign of: whether it cares for it. */
-  private readonly offerRolls = new Map<number, boolean>();
+  /** Someone's contract it walks to, to take it, and until when it tries. */
+  private contractErrand: { contract: number; until: number } | null = null;
+  /** One roll per contract it saw the sign of: whether it cares for it. */
+  private readonly contractRolls = new Map<number, boolean>();
   /** The life (death count) for which it decided whether to put a bounty on its killer. */
   private bountyRolled = 0;
-  /** A quest to make this tick. */
-  private offerWanted: OfferOrder | null = null;
-  /** Whether bots make and take quests for each other (set by the director). */
-  makesOffers: () => boolean = () => true;
+  /** A contract to make this tick. */
+  private contractWanted: ContractOrder | null = null;
+  /** Whether bots make and take contracts for each other (set by the director). */
+  makesContracts: () => boolean = () => true;
   /** Play only this kind of game (a playtest). */
   only: 'hunt' | null = null;
   /** Who it is after during a quest. */
@@ -705,6 +705,8 @@ export class BotBrain {
   tactics = true;
   /** Someone with a bow it sneaks up on: since when, and since when they have been looking at it. */
   private stalk: { id: number; since: number; last: number; lookedAt: number | null } | null = null;
+  /** The attack it last tried to shield itself from: whose, when it last saw it coming, and whether it is in time for it. */
+  private guardRoll: { by: number; last: number; up: boolean } | null = null;
   /** Until when it runs to this side while zigzagging. */
   private weaveUntil = 0;
   /** Current route from the path finder. */
@@ -740,8 +742,8 @@ export class BotBrain {
       this.maybeAnswerDuel();
       this.maybeJoinSurvival();
       this.maybeBuild();
-      this.maybeOffer();
-      this.lookForOffers();
+      this.maybeContract();
+      this.lookForContracts();
       this.retarget = true;
     }
     this.goalTimer -= dt;
@@ -775,8 +777,8 @@ export class BotBrain {
       case 'ghost':
         this.revive(input);
         break;
-      case 'offer':
-        this.goTakeOffer(input);
+      case 'contract':
+        this.goTakeContract(input);
         break;
       case 'guard':
         this.guard(input);
@@ -843,9 +845,9 @@ export class BotBrain {
         if (input.face === undefined && !p.action) input.face = heading(sub(to.pos, p.pos));
       }
     }
-    if (this.offerWanted) {
-      input.offer = this.offerWanted;
-      this.offerWanted = null;
+    if (this.contractWanted) {
+      input.contract = this.contractWanted;
+      this.contractWanted = null;
     }
     if (this.castSeek) {
       input.seek = this.castSeek;
@@ -1028,25 +1030,25 @@ export class BotBrain {
   }
 
   /** What it protects for someone, if anything. */
-  get protecting(): Offer | undefined {
-    return this.sim.offers.length ? this.sim.offers.find((o) => o.kind === 'protect' && o.takers.includes(this.player.id)) : undefined;
+  get protecting(): Contract | undefined {
+    return this.sim.contracts.length ? this.sim.contracts.find((o) => o.kind === 'protect' && o.takers.includes(this.player.id)) : undefined;
   }
 
   /**
-   * Makes quests for others: to protect a shop of its own, where many devils roam; and to kill whoever killed it, now and then,
+   * Makes contracts for others: to protect a shop of its own, where many devils roam; and to kill whoever killed it, now and then,
    * if it came back without swearing revenge.
    */
-  private maybeOffer() {
+  private maybeContract() {
     const { sim, player: p } = this;
-    if (p.ghost || !this.makesOffers() || !sim.hasTotem('devil')) return;
-    const order = (o: OfferOrder) => {
-      if (p.coins < offerCost(o) + OFFER_RESERVE || sim.offerProblem(p, o)) return false;
-      this.offerWanted = o;
+    if (p.ghost || !this.makesContracts() || !sim.hasTotem('devil')) return;
+    const order = (o: ContractOrder) => {
+      if (p.coins < contractCost(o) + CONTRACT_RESERVE || sim.contractProblem(p, o)) return false;
+      this.contractWanted = o;
       return true;
     };
     const risky = sim.totems.filter((t) => t.kind === 'devil').length >= PROTECT_DEVILS;
     for (const s of risky ? sim.shacks : []) {
-      if (s.owner !== p.id || !isShop(s.kind) || sim.offers.some((o) => o.shack === s.id && o.by === p.id)) continue;
+      if (s.owner !== p.id || !isShop(s.kind) || sim.contracts.some((o) => o.shack === s.id && o.by === p.id)) continue;
       if (order({ kind: 'protect', shack: s.id, ...BOT_PROTECT })) return;
     }
     if (p.stats.deaths === this.bountyRolled) return;
@@ -1055,8 +1057,8 @@ export class BotBrain {
     order({ kind: 'kill', target: p.killedBy, stake: 0, ...BOT_BOUNTY });
   }
 
-  /** Whether a quest is worth its while, whoever made it: it judges the prices. */
-  private worthTaking(o: Offer): boolean {
+  /** Whether a contract is worth its while, whoever made it: it judges the prices. */
+  private worthTaking(o: Contract): boolean {
     const { sim, player: p } = this;
     const minutes = (o.until - sim.time) / 60;
     if (minutes < 0.5) return false;
@@ -1065,44 +1067,44 @@ export class BotBrain {
     return o.pay - loss / minutes >= PROTECT_WAGE && p.coins >= o.stake;
   }
 
-  /** Whether it is free to take on someone's quest. */
-  private freeForOffer(): boolean {
+  /** Whether it is free to take on someone's contract. */
+  private freeForContract(): boolean {
     const p = this.player;
     return (
       !p.ghost && !busy(p) && !p.ride && !this.only && !this.team && !this.gang && !this.shooting && !this.rodErrand && !this.protecting &&
-      this.goal?.kind !== 'totem' && killer(p.carried) && this.makesOffers()
+      this.goal?.kind !== 'totem' && killer(p.carried) && this.makesContracts()
     );
   }
 
-  /** Notices the signs of quests around it, and goes to take one it likes. */
-  private lookForOffers() {
+  /** Notices the signs of contracts around it, and goes to take one it likes. */
+  private lookForContracts() {
     const { sim, player: p } = this;
-    const e = this.offerErrand;
+    const e = this.contractErrand;
     if (e) {
-      const o = sim.offers.find((x) => x.id === e.offer);
-      if (!o || sim.time > e.until || !this.freeForOffer() || !sim.openOffer(p, o) || !this.worthTaking(o)) this.offerErrand = null;
+      const o = sim.contracts.find((x) => x.id === e.contract);
+      if (!o || sim.time > e.until || !this.freeForContract() || !sim.openContract(p, o) || !this.worthTaking(o)) this.contractErrand = null;
       return;
     }
-    if (!sim.offers.length || !this.freeForOffer()) return;
-    let best: { offer: Offer; at: Vec2 } | undefined;
-    for (const o of sim.offers) {
-      const seen = sim.openOffer(p, o);
-      if (!seen || o.target === p.id || !within(p.pos, seen.at, OFFER_SIGHT) || !this.worthTaking(o)) continue;
-      if (!this.offerRolls.has(o.id)) {
-        if (this.offerRolls.size > 50) this.offerRolls.clear();
-        this.offerRolls.set(o.id, this.rng.next() < lean(o.kind === 'kill' ? HITMAN_WISH : PROTECT_WISH, this.personality));
+    if (!sim.contracts.length || !this.freeForContract()) return;
+    let best: { contract: Contract; at: Vec2 } | undefined;
+    for (const o of sim.contracts) {
+      const seen = sim.openContract(p, o);
+      if (!seen || o.target === p.id || !within(p.pos, seen.at, CONTRACT_SIGHT) || !this.worthTaking(o)) continue;
+      if (!this.contractRolls.has(o.id)) {
+        if (this.contractRolls.size > 50) this.contractRolls.clear();
+        this.contractRolls.set(o.id, this.rng.next() < lean(o.kind === 'kill' ? HITMAN_WISH : PROTECT_WISH, this.personality));
       }
-      if (this.offerRolls.get(o.id) && (!best || dist(p.pos, seen.at) < dist(p.pos, best.at))) best = seen;
+      if (this.contractRolls.get(o.id) && (!best || dist(p.pos, seen.at) < dist(p.pos, best.at))) best = seen;
     }
-    if (best) this.offerErrand = { offer: best.offer.id, until: sim.time + 10 + (2 * dist(p.pos, best.at)) / WALK_SPEED };
+    if (best) this.contractErrand = { contract: best.contract.id, until: sim.time + 10 + (2 * dist(p.pos, best.at)) / WALK_SPEED };
   }
 
-  private goTakeOffer(input: PlayerInput) {
-    const offer = this.sim.offers.find((x) => x.id === this.offerErrand!.offer);
-    const at = offer && this.sim.offerAt(offer);
+  private goTakeContract(input: PlayerInput) {
+    const contract = this.sim.contracts.find((x) => x.id === this.contractErrand!.contract);
+    const at = contract && this.sim.contractAt(contract);
     if (!at) return;
-    if (dist(this.player.pos, at) > OFFER_RANGE - 1) this.moveTo(input, at, false);
-    else input.takeOffer = offer.id;
+    if (dist(this.player.pos, at) > CONTRACT_RANGE - 1) this.moveTo(input, at, false);
+    else input.takeContract = contract.id;
   }
 
   /**
@@ -1112,7 +1114,7 @@ export class BotBrain {
   private guard(input: PlayerInput) {
     const { sim, player: p } = this;
     const o = this.protecting!;
-    const at = sim.offerAt(o);
+    const at = sim.contractAt(o);
     if (!at) return;
     let danger: Player | undefined;
     let trail: Vec2 | undefined;
@@ -1208,7 +1210,7 @@ export class BotBrain {
     if (q === 'angel') return 'angel';
     // What it promised to protect, or whom it is paid to kill, once it knows where they are.
     if (this.protecting) return 'guard';
-    if (this.offerErrand) return 'offer';
+    if (this.contractErrand) return 'contract';
     if (!this.shooting && this.markAbout()) return 'mark';
     // Off to build at a lightning rod: that first, whatever game it passes or had in mind.
     if (this.rodErrand && this.freeForErrand()) return 'build';
@@ -2611,7 +2613,7 @@ export class BotBrain {
         return;
       }
       if (d > 0.9) this.moveTo(input, q.pos, d > 6 && p.stamina > 0.5);
-      if (this.guardUp(input, q)) return;
+      if (this.guardUp(input, q) || this.approachBow(input, q, 1, false)) return;
       if (d < 4) {
         // Up close the shield goes up and stays up, facing them, while it walks in.
         if (!sim.isBlocking(p) && sim.time >= p.readyAt) input.use = true;
@@ -2629,7 +2631,8 @@ export class BotBrain {
           if (d > reach - 0.6) this.moveTo(input, q.pos, false);
           return;
         }
-      } else if (this.approachBow(input, q, reach)) return;
+      }
+      if (this.approachBow(input, q, reach, !hasShield(p.item))) return;
       const inside = weaponSpec(p.item)?.strike?.minRange ?? 0;
       // Too close for a spear's point: step back first.
       if (d < inside + 0.3) {
@@ -2688,6 +2691,7 @@ export class BotBrain {
     const p = this.player;
     if (!this.tactics || p.action?.kind === 'swing') return false;
     let from: Vec2 | null = null;
+    let by = q.id;
     for (const a of sim.arrows) {
       if (a.owner === p.id) continue;
       const rel = sub(p.pos, a.pos);
@@ -2695,6 +2699,7 @@ export class BotBrain {
       const ahead = dot(rel, a.dir);
       if (ahead < 0 || ahead > speed * GUARD_ARROW || Math.abs(rel.x * a.dir.z - rel.z * a.dir.x) > 1) continue;
       from = a.pos;
+      by = a.owner;
       break;
     }
     const act = q.action;
@@ -2704,6 +2709,11 @@ export class BotBrain {
       if (d < range && Math.abs(angleDiff(heading(sub(p.pos, q.pos)), q.facing)) < (act.kind === 'draw' ? LOOKS_AT : BLOCK_ARC)) from = q.pos;
     }
     if (!from) return false;
+    // One roll of its reflex per attack: a draw and the arrow it lets go are the same one.
+    const r = this.guardRoll;
+    if (r?.by === by && sim.time - r.last < 0.1) r.last = sim.time;
+    else this.guardRoll = { by, last: sim.time, up: this.rng.next() < (this.personality.reflex ?? 0.7) };
+    if (!this.guardRoll!.up) return false;
     input.block = true;
     input.aim = input.face = heading(sub(from, p.pos));
     return true;
@@ -2712,9 +2722,9 @@ export class BotBrain {
   /**
    * With a blade and no shield, running straight at someone with a bow is asking to be shot. From some way off it
    * sneaks, around their line of sight and toward their back. If they are on to it, it runs: straight while
-   * they reload, zigzagging while they can shoot. Returns whether it moves this way (otherwise: just go for them).
+   * they reload, zigzagging while they can shoot. With a shield it does not sneak (`sneaks`), only the rest. Returns whether it moves this way (otherwise: just go for them).
    */
-  private approachBow(input: PlayerInput, q: Player, reach: number): boolean {
+  private approachBow(input: PlayerInput, q: Player, reach: number, sneaks: boolean): boolean {
     const sim = this.sim;
     const p = this.player;
     // (A gang attacks all at once: that is its own tactic.)
@@ -2750,7 +2760,7 @@ export class BotBrain {
       this.steer(input, add(p.pos, scale(fromHeading(toP + Math.PI + WEAVE_ANGLE * this.strafe), 4)), p.stamina > 0.3);
       return true;
     }
-    if (now - s.since > STALK_PATIENCE) return false;
+    if (!sneaks || now - s.since > STALK_PATIENCE) return false;
     const behind = !sim.inView(q, p.pos);
     // Behind someone who walks on, it has to keep up, and they cannot see it anyway.
     if (behind && len(q.vel) > WALK_SPEED * SNEAK_SPEED * 0.8) return false;
@@ -3346,8 +3356,8 @@ export class AIDirector {
   readonly reviveStats = { revives: 0, trips: 0 };
   private readonly rng: Rng;
   readonly nav: NavGrid;
-  /** Whether bots make and take quests for each other (off: to measure what those do). */
-  questsOn = true;
+  /** Whether bots make and take contracts for each other (off: to measure what those do). */
+  contractsOn = true;
 
   constructor(
     readonly sim: Sim,
@@ -3432,7 +3442,7 @@ export class AIDirector {
       return Math.max(0, n - (mine ? 1 : 0));
     };
     brain.shortages = () => this.shortages;
-    brain.makesOffers = () => this.questsOn;
+    brain.makesContracts = () => this.contractsOn;
     brain.onBuild = (kind) => {
       this.shortages = this.shortages.filter((k) => k !== kind);
     };
