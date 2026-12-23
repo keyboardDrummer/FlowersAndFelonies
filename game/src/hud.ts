@@ -688,7 +688,7 @@ export class Hud {
     }
     // Someone's quest within reach: J, next to what E does here.
     if (!me.ghost && !this.placing && !me.ritual && !this.shopOpen()) {
-      const o = sim.offersNear(me)[0];
+      const o = sim.offersNear(me).find((x) => x.target !== me.id || x.kind === 'protect');
       if (o) prompt = `${prompt ? `${prompt} · ` : ''}<kbd>J</kbd>: ${escapeHtml(o.byName)}'s quest: ${offerTitle(o, me)}, ${offerTerms(o)}`;
     }
     // A bike: what X does, next to what E does here.
