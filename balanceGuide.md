@@ -128,8 +128,19 @@ minute.
 ## Weapons
 
 Every hit kills, unless a raised shield faces it. Prices: sword 10, bow 20, longbow 45, spear 50, shield 50,
-crossbow 60, axe 70. A weapon wears out after `WEAPON_LIFE` = 300 s, but not during a swing or a duel. On death a weapon drops with chance `WEAPON_SURVIVAL` = 0.5 (it lies there for 60 s, and stays as worn as it was);
+sword and shield 60, crossbow 60, axe 70. A weapon wears out after `WEAPON_LIFE` = 300 s, but not during a swing or a duel. On death a weapon drops with chance `WEAPON_SURVIVAL` = 0.5 (it lies there for 60 s, and stays as worn as it was);
 otherwise it breaks.
+
+How bots fare against an archer (bot against bot, one life each, 40 fights a pair, 2026-12-23), before and after they
+learned to sneak, zigzag and raise their shield. "Unaware" archers pick flowers until they see the bot in front of them.
+
+| Wins of | Unaware archer: before | after | Alert archer: before | after |
+| --- | --- | --- | --- | --- |
+| Sword, spear or axe | 21–23 | 26–33 | 1–6 | 1–6 |
+| Sword and shield | 21 | 39 | 1–3 | 39 |
+
+So the sword and shield beats every bow in bots' hands, for 60 coins: humans can walk around its shield (half-angle 1.3 rad)
+or shoot when it is down, bots do not. Its levers: the price, `SWORD_SHIELD_LOWER` and `SHIELD_SPEED`.
 
 Arrows fly in a curve to the aimed distance d, clamped between 6 m and the bow's reach:
 - flight time T = (d − 0.65) / speed

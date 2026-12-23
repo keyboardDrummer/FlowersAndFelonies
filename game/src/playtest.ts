@@ -8,6 +8,7 @@ import { botProfiles } from './sim/roster';
 import { ROD_COST, SHACKS, SHACK_COST, isShop } from './sim/shacks';
 import { Skills } from './sim/skills';
 import { AIDirector, BOT_TYPES } from './sim/ai';
+import { Weapon } from './sim/weapons';
 
 export interface Playtest {
   id: string;
@@ -16,6 +17,11 @@ export interface Playtest {
 }
 
 export const PLAYTESTS: Playtest[] = [
+  {
+    id: 'fight',
+    label: 'Fighting',
+    help: 'You have a crossbow, and devils come for you: one with a sword, one with a spear, one with a sword and shield. Watch your back: the first two sneak up on you. A smithy close by sells you a sword and shield of your own: left click swings, holding the right button raises the shield.',
+  },
   {
     id: 'crouch',
     label: 'Crouching',
@@ -74,6 +80,8 @@ export interface PlaytestRun {
 
 export function startPlaytest(id: string, sim: Sim, opts: PlaytestOptions): PlaytestRun {
   switch (id) {
+    case 'fight':
+      return fightTest(sim, opts);
     case 'herding':
       return herdingTest(sim, opts);
     case 'crowded':
@@ -92,6 +100,58 @@ export function startPlaytest(id: string, sim: Sim, opts: PlaytestOptions): Play
     default:
       return crouchTest(sim, opts);
   }
+}
+
+// ---- fighting --------------------------------------------------------------------
+
+/** Someone killed in the fighting playtest is back after this long (seconds). */
+const FIGHT_BACK = 5;
+
+/** You with a crossbow, and three devils with blades who are after you alone. Everyone comes back to life by themselves. */
+function fightTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
+  const w = sim.world;
+  const rng = new Rng((Math.random() * 1e9) | 0);
+  const ai = new AIDirector(sim, (Math.random() * 1e9) | 0);
+  const at = sim.findTotemSpot();
+  const me = sim.addPlayer({ name: opts.humanName, color: 0xffc83d, skills: opts.humanSkills, isHuman: true, pos: at, tag: opts.humanTag ?? undefined });
+  me.carried = me.item = 'crossbow';
+  const arms: Weapon[] = ['sword', 'spear', 'swordShield'];
+  const bots = botProfiles(arms.length).map((b, i) => {
+    const p = sim.addPlayer({ name: b.name, color: b.color, skills: b.skills, pos: w.findLand(rng, at, 40, 55) });
+    ai.add(p, { ...b.personality, ...BOT_TYPES['lone wolf'] });
+    return { p, arm: arms[i] };
+  });
+  const spot = w.findLand(rng, at, 7, 12);
+  sim.placeShack('melee', spot, heading(sub(at, spot)), me);
+  const diedAt = new Map<number, number>();
+  const back = (p: Player): boolean => {
+    if (!p.ghost) return false;
+    if (!diedAt.has(p.id)) diedAt.set(p.id, sim.time);
+    if (sim.time - diedAt.get(p.id)! < FIGHT_BACK) return false;
+    diedAt.delete(p.id);
+    p.ghost = false;
+    p.revengeOn = null;
+    p.safeUntil = sim.time + 2;
+    return true;
+  };
+  return {
+    me,
+    look: heading(sub(spot, at)),
+    step(dt) {
+      me.coins = Math.max(me.coins, 300);
+      if (back(me)) me.carried = me.item = 'crossbow';
+      for (const { p, arm } of bots) {
+        if (back(p)) p.pos = w.findLand(rng, me.pos, 40, 55);
+        if (p.ghost) continue;
+        if (p.carried !== arm) p.carried = p.item = arm;
+        // Always a devil, and always on your trail.
+        if (p.quest?.kind !== 'devil') p.quest = { kind: 'devil', until: sim.time + 1e6, count: 0 };
+        const brain = ai.brainFor(p.id)!;
+        if (!me.ghost && !brain.sightings.has(me.id)) brain.sightings.set(me.id, { pos: { ...me.pos }, vel: { x: 0, z: 0 }, t: sim.time });
+      }
+      ai.update(dt);
+    },
+  };
 }
 
 // ---- herding --------------------------------------------------------------------

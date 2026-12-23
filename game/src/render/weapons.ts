@@ -6,7 +6,8 @@ import { buildBike } from './bike';
 
 /**
  * The weapons as small three.js models, in the space of the arm that holds them
- * (view.ts): the shield goes on the left arm, everything else in the right hand.
+ * (view.ts): the shield goes on the left arm, everything else in the right hand,
+ * and a sword and shield on both.
  */
 
 const mats = new Map<number, THREE.Material>();
@@ -27,13 +28,31 @@ const WOOD = 0x7a4a22;
 const DARK_WOOD = 0x5a3a22;
 const STRING = 0xeeeeee;
 
+/** The round shield, strapped to the left arm. */
+function shieldModel(): THREE.Object3D {
+  const g = new THREE.Group();
+  const board = mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.06, 18), 0x9c6b3a);
+  const rim = mesh(new THREE.TorusGeometry(0.32, 0.025, 6, 24), 0x8a8a96);
+  rim.rotation.x = Math.PI / 2;
+  const boss = mesh(new THREE.SphereGeometry(0.08, 8, 6), 0xd8d8e0, 0, 0.04, 0);
+  g.add(board, rim, boss);
+  g.position.set(0.06, -0.24, 0.14);
+  g.rotation.x = Math.PI / 2;
+  g.rotation.z = Math.PI / 2;
+  return g;
+}
+
 /** Which arm holds it. */
 export const onLeftArm = (id: Weapon) => id === 'shield';
+/** What else it puts on the other (left) arm, if anything. */
+export const offHand = (id: Weapon): Weapon | undefined => (id === 'swordShield' ? 'shield' : undefined);
 
+/** The model for the arm that holds it (what is on the other arm: see offHand). */
 export function buildWeapon(id: Weapon): THREE.Object3D {
   const g = new THREE.Group();
   switch (id) {
-    case 'sword': {
+    case 'sword':
+    case 'swordShield': {
       g.add(
         mesh(new THREE.BoxGeometry(0.07, 0.75, 0.025), STEEL, 0, -0.62, 0.1),
         mesh(new THREE.BoxGeometry(0.28, 0.05, 0.06), 0x8a6a42, 0, -0.25, 0.1),
@@ -95,14 +114,7 @@ export function buildWeapon(id: Weapon): THREE.Object3D {
       break;
     }
     case 'shield': {
-      const board = mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.06, 18), 0x9c6b3a);
-      const rim = mesh(new THREE.TorusGeometry(0.32, 0.025, 6, 24), 0x8a8a96);
-      rim.rotation.x = Math.PI / 2;
-      const boss = mesh(new THREE.SphereGeometry(0.08, 8, 6), 0xd8d8e0, 0, 0.04, 0);
-      g.add(board, rim, boss);
-      g.position.set(0.06, -0.24, 0.14);
-      g.rotation.x = Math.PI / 2;
-      g.rotation.z = Math.PI / 2;
+      g.add(shieldModel());
       break;
     }
   }
@@ -116,9 +128,15 @@ export function weaponDisplay(id: Weapon): THREE.Object3D {
   const g = new THREE.Group();
   g.add(m);
   if (id === 'shield') m.rotation.set(Math.PI / 2, 0, 0);
+  if (offHand(id)) {
+    // The sword stands behind the shield.
+    const other = weaponDisplay(offHand(id)!);
+    other.position.set(0.12, 0.5, 0.25);
+    g.add(other);
+  }
   const box = new THREE.Box3().setFromObject(g);
   const c = box.getCenter(new THREE.Vector3());
-  m.position.sub(c);
+  for (const o of g.children) o.position.sub(c);
   return g;
 }
 
@@ -145,7 +163,7 @@ export function shackThumbnails(): Map<string, string> {
   const cam = new THREE.PerspectiveCamera(30, 1, 0.01, 50);
   const items = [
     // Lean weapons, so long ones fit and they read as 3D.
-    ...WEAPONS.map((w) => ({ id: w.id as string, m: weaponDisplay(w.id), turn: 0.6, lean: w.id === 'shield' ? 0 : 0.7 })),
+    ...WEAPONS.map((w) => ({ id: w.id as string, m: weaponDisplay(w.id), turn: 0.6, lean: w.id === 'shield' || w.id === 'swordShield' ? 0 : 0.7 })),
     ...BOOTS.map((b) => ({ id: b.id as string, m: bootDisplay(b.id), turn: 0.9, lean: 0 })),
     { id: 'bike', m: buildBike().root as THREE.Object3D, turn: 1.1, lean: 0 },
   ];
