@@ -37,6 +37,7 @@ import { Bike } from './sim/bike';
 import { ZEPPELIN_TOP, Zeppelin } from './sim/zeppelin';
 import { BuildOrder, Shack, isShackKind, isWaypoint } from './sim/shacks';
 import { ROAD_LINKS } from './sim/roads';
+import { cleanDesign, isDonation } from './sim/monuments';
 import { Contract, ContractOrder, isContractOrder } from './sim/contracts';
 import { Glass, Storm } from './sim/storm';
 import { Zone, ZoneId } from './sim/zones';
@@ -613,13 +614,20 @@ export class Host {
 
 const RITUAL_INPUTS: string[] = ['duel', 'compass', 'devil', 'flowerGuide', 'stop'];
 
-/** Only what belongs in a building order. */
-const cleanBuild = ({ kind, turn, links, gate }: BuildOrder): BuildOrder => ({
-  kind,
-  turn: Number.isFinite(turn) ? turn : 0,
-  ...(kind === 'teleporter' && Number.isInteger(gate) ? { gate } : {}),
-  ...(isWaypoint(kind) && Array.isArray(links) ? { links: (links as unknown[]).filter((x): x is number => Number.isInteger(x)).slice(0, ROAD_LINKS) } : {}),
-});
+/** Only what belongs in a building order; nothing if it is none, or its monument is not a good one. */
+function cleanBuild(b: BuildOrder | undefined): BuildOrder | undefined {
+  if (!isShackKind(b?.kind)) return undefined;
+  const { kind, turn, links, gate } = b;
+  const monument = kind === 'monument' ? cleanDesign(b.monument) : undefined;
+  if (kind === 'monument' && !monument) return undefined;
+  return {
+    kind,
+    turn: Number.isFinite(turn) ? turn : 0,
+    ...(monument ? { monument } : {}),
+    ...(kind === 'teleporter' && Number.isInteger(gate) ? { gate } : {}),
+    ...(isWaypoint(kind) && Array.isArray(links) ? { links: (links as unknown[]).filter((x): x is number => Number.isInteger(x)).slice(0, ROAD_LINKS) } : {}),
+  };
+}
 
 /** Only what belongs in a contract order. */
 const cleanContract = ({ kind, shack, target, pay, stake, minutes, limit }: ContractOrder): ContractOrder => ({
@@ -631,8 +639,11 @@ const cleanContract = ({ kind, shack, target, pay, stake, minutes, limit }: Cont
   limit,
 });
 
+/** Only what belongs in a building order; undefined when it makes no sense. */
+
 export function sanitizeInput(prev: PlayerInput, i: PlayerInput): PlayerInput {
   const num = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) ? x : 0);
+  const build = prev.build ?? cleanBuild(i?.build);
   // Sense, seek, use and jump are one-shot: keep them set until the game has used them.
   return {
     move: clampLen(v(num(i?.move?.x), num(i?.move?.z)), 1),
@@ -659,7 +670,8 @@ export function sanitizeInput(prev: PlayerInput, i: PlayerInput): PlayerInput {
     ...(prev.boots || isBoot(i?.boots) ? { boots: prev.boots ?? (i.boots as Boot) } : {}),
     ...(prev.buyVehicle || isVehicleKind(i?.buyVehicle) ? { buyVehicle: prev.buyVehicle ?? i.buyVehicle } : {}),
     ...(prev.mount || i?.mount ? { mount: true } : {}),
-    ...(prev.build || isShackKind(i?.build?.kind) ? { build: prev.build ?? cleanBuild(i.build!) } : {}),
+    ...(build ? { build } : {}),
+    ...(prev.donate || isDonation(i?.donate) ? { donate: prev.donate ?? { to: i.donate!.to, amount: i.donate!.amount } } : {}),
     ...(prev.contract || isContractOrder(i?.contract) ? { contract: prev.contract ?? cleanContract(i.contract!) } : {}),
     ...(prev.takeContract !== undefined || typeof i?.takeContract === 'number' ? { takeContract: prev.takeContract ?? i.takeContract } : {}),
     ...(typeof i?.aim === 'number' && Number.isFinite(i.aim) ? { aim: i.aim } : {}),
@@ -1055,7 +1067,7 @@ export class InputPump {
   push(i: PlayerInput, step: number) {
     const p = this.pending;
     this.pending = p
-      ? { ...i, sense: p.sense || i.sense, use: p.use || i.use, jump: p.jump || i.jump, seek: i.seek ?? p.seek, senseFriends: i.senseFriends ?? p.senseFriends, ritual: i.ritual ?? p.ritual, duelFriends: i.ritual ? i.duelFriends : p.duelFriends, buy: i.buy ?? p.buy, wear: i.wear ?? p.wear, arm: i.arm ?? p.arm, boots: i.boots ?? p.boots, build: i.build ?? p.build, contract: i.contract ?? p.contract, takeContract: i.takeContract ?? p.takeContract, buyVehicle: i.buyVehicle ?? p.buyVehicle, mount: i.mount || p.mount }
+      ? { ...i, sense: p.sense || i.sense, use: p.use || i.use, jump: p.jump || i.jump, seek: i.seek ?? p.seek, senseFriends: i.senseFriends ?? p.senseFriends, ritual: i.ritual ?? p.ritual, duelFriends: i.ritual ? i.duelFriends : p.duelFriends, buy: i.buy ?? p.buy, wear: i.wear ?? p.wear, arm: i.arm ?? p.arm, boots: i.boots ?? p.boots, build: i.build ?? p.build, donate: i.donate ?? p.donate, contract: i.contract ?? p.contract, takeContract: i.takeContract ?? p.takeContract, buyVehicle: i.buyVehicle ?? p.buyVehicle, mount: i.mount || p.mount }
       : i;
     this.timer -= step;
     if (this.timer <= 0) {

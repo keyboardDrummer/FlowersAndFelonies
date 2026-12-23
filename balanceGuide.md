@@ -339,6 +339,14 @@ Without protection that is e · L − C, so protecting pays when it makes L enou
 
 These are transfers: coins that contracts move from one to another are not in the coins a minute.
 
+## Monuments
+
+- Cost: `MONUMENT_COST` · h² = 500 · h² for h meters (3 to 12): 4500 to 72000 coins. At the benchmark of about 400
+  coins in three minutes, that is 34 minutes to 9 hours of income (coins are kept between games). Decided: monuments are very expensive. The numbers are proposed.
+- Hits: `MONUMENT_HITS` · h = 10 · h: 30 to 120. Coins lost per hit go up with the size: 50 · h.
+- It earns nothing but donations, which only move coins between players. The devil's pay (200) stays far below the cost.
+- Not playtested.
+
 ## Roads and teleporters
 
 Estimates only: nothing here was tuned with a simulation yet.

@@ -3,7 +3,7 @@ import { makeSnapshot, sanitizeInput } from '../src/net';
 import { RoadPlan } from '../src/roadPlan';
 import { startPlaytest } from '../src/playtest';
 import { toWire } from '../src/sync';
-import { Rng, Vec2, add, dist, v, wrap } from '../src/sim/math';
+import { Rng, Vec2, add, dist, scale, v, wrap } from '../src/sim/math';
 import { ROAD_MAX, ROAD_SPEED, RoadNet, planRoad, roadCost } from '../src/sim/roads';
 import { BUILD_DIST, BuildOrder, COINS_PER_WAYPOINT, Shack, TELEPORTER_COST, TELEPORT_SECONDS, WAYPOINT_COST, shackBody } from '../src/sim/shacks';
 import { Player, Sim, emptyInput } from '../src/sim/sim';
@@ -184,6 +184,23 @@ describe('roads', () => {
     build('waypoint', to, { links: [build('waypoint', from)!.id] });
     a.pos = add(add(from, v(12, 0)), v(0, -BUILD_DIST));
     expect(sim.buildProblem(a, 0, 'melee')).toBe('a road is in the way');
+  });
+
+  it('and monuments stay out of each other\'s way, by the size of the monument', () => {
+    const { sim, a, from, to, build } = setup();
+    const look = { pose: 'thinker', finish: 'stone', text: '' } as const;
+    const beside = add(scale(add(from, to), 0.5), v(0, 3.2));
+    for (const [size, problem] of [[3, null], [12, 'a building is in the way']] as const) {
+      const s = sim.placeShack('monument', beside, 0, a, [], { size, ...look });
+      expect(planRoad(world, { pos: from, turn: 0 }, { pos: to, turn: 0 }, sim.shacks).problem, `${size} m`).toBe(problem);
+      sim.shacks.splice(sim.shacks.indexOf(s), 1);
+    }
+    build('waypoint', to, { links: [build('waypoint', from)!.id] });
+    a.coins = 100000;
+    // A small one stands well off the road here; a big one reaches it.
+    a.pos = add(add(from, v(12, 0)), v(0, -7));
+    expect(sim.buildProblem(a, 0, 'monument', [], { size: 3 })).not.toBe('a road is in the way');
+    expect(sim.buildProblem(a, 0, 'monument', [], { size: 12 })).toBe('a road is in the way');
   });
 
   it('are planned to the nearest waypoint, unless you choose otherwise', () => {

@@ -38,10 +38,11 @@ import { Vec2 } from './sim/math';
 import { SENSE_COST, SeekKind, seekCost, senseMax, staminaMax } from './sim/skills';
 import { WorldView, escapeHtml } from './render/view';
 import { WEAPON_WORN_SECONDS, Weapon, killsDeer, weaponClass, weaponSpec, weaponWithArticle } from './sim/weapons';
+import { MONUMENT_MIN, MonumentDesign, finishSpec } from './sim/monuments';
 import { ZEPPELIN_HP } from './sim/zeppelin';
 import { ROAD_HALF_WIDTH, ROAD_MAX, ROAD_METER_COST, ROAD_SPEED } from './sim/roads';
 import { RoadPlan } from './roadPlan';
-import { COINS_PER_SHACK, ROD_REACH, SHACKS, SHACK_COST, SHACK_HP, SHACK_SHARE, Shack, ShackKind, WEAPON_SHARE, isShop, isWaypoint, seenByGhosts, shackCost, shackSpec } from './sim/shacks';
+import { COINS_PER_SHACK, ROD_REACH, SHACKS, SHACK_COST, SHACK_HP, SHACK_SHARE, Shack, ShackKind, WEAPON_SHARE, isWaypoint, seenByGhosts, shackCost, shackSpec } from './sim/shacks';
 import { Friend, friendsByTag } from './friends';
 import { contractLeft, contractTerms, contractTitle } from './contractMenu';
 
@@ -106,15 +107,19 @@ export class Hud {
   private buildMenuOpen = false;
   private buildMenuHtml = '';
   /** The shack you are placing, if any (set by the game loop). */
-  placing: { kind: ShackKind; problem: string | null } | null = null;
+  placing: { kind: ShackKind; problem: string | null; monument?: MonumentDesign } | null = null;
   /** Start placing a shack, turn the one being placed, or stop (wired to the input by the game loop). */
   onPlace: (kind: ShackKind) => void = () => {};
+  /** Open the window where you design your monument, before you place it. */
+  onDesignMonument: () => void = () => {};
   onTurnShack: (dir: number) => void = () => {};
   /** The roads the waypoint being placed would get (set by the game loop). */
   roadPlan: RoadPlan | null = null;
   onStopPlacing: () => void = () => {};
   /** Events up to this one were looked at for news about your shacks. */
   private newsSeq = -1;
+  /** Your monument takes many hits: you are told about them at most this often. */
+  private monumentNewsAt = -Infinity;
   private found = $('found');
   private foundTimer = 0;
   /** A warning while someone is on a revenge against you, and who they were last time we looked. */
@@ -242,7 +247,8 @@ export class Hud {
       '<div class="title">Build <small><kbd>Z</kbd> closes</small></div>' +
       SHACKS.map(
         (s, i) =>
-          `<button data-key="${i + 1}" data-kind="${s.id}"${this.me.coins < shackCost(s.id) ? ' disabled' : ''}><kbd>${i + 1}</kbd><span class="label">${shackName(s.id)}<br><small>${s.blurb}</small></span><span class="price">◉ ${shackCost(s.id)}${isWaypoint(s.id) ? '+' : ''}</span></button>`,
+          // Anyone may dream of a monument: its window tells how much it takes.
+          `<button data-key="${i + 1}" data-kind="${s.id}"${s.id !== 'monument' && this.me.coins < shackCost({ kind: s.id }) ? ' disabled' : ''}><kbd>${i + 1}</kbd><span class="label">${shackName(s.id)}<br><small>${s.blurb}</small></span><span class="price">${s.id === 'monument' ? `from ◉ ${shackCost({ kind: s.id, monument: { size: MONUMENT_MIN } })}` : `◉ ${shackCost({ kind: s.id })}${isWaypoint(s.id) ? '+' : ''}`}</span></button>`,
       ).join('') +
       (short ? `<p class="note">You have ◉ ${this.me.coins}: a shack costs ◉ ${SHACK_COST}.</p>` : '') +
       `<p class="small">Of everything others buy at a shack, you get ${Math.round(SHACK_SHARE * 100)}%, at a smithy or bowyer ${Math.round(WEAPON_SHARE * 100)}%. ` +
@@ -254,7 +260,8 @@ export class Hud {
 
   private chooseBuild(kind: ShackKind) {
     this.setBuildMenu(false);
-    this.onPlace(kind);
+    if (kind === 'monument') this.onDesignMonument();
+    else this.onPlace(kind);
   }
 
   /** Another menu opens. */
@@ -651,7 +658,7 @@ export class Hud {
     else if (this.placing)
       prompt = this.placing.problem
         ? `<span class="warn">You cannot build here: ${this.placing.problem}</span>${this.roadsCost() ? ' · digits: roads on and off' : ''} · <kbd>X</kbd> cancels`
-        : `<kbd>F</kbd>/click: build ${shackSpec(this.placing.kind).article} here for ◉ ${shackCost(this.placing.kind) + this.roadsCost()}${this.placing.kind === 'rod' ? this.rodGuards() : isWaypoint(this.placing.kind) ? this.gateText() + this.roadsText() : ''} · mouse wheel or <kbd>Z</kbd>: turn it · <kbd>X</kbd> cancels`;
+        : `<kbd>F</kbd>/click: build ${shackSpec(this.placing.kind).article} here for ◉ ${shackCost(this.placing) + this.roadsCost()}${this.placing.kind === 'rod' ? this.rodGuards() : isWaypoint(this.placing.kind) ? this.gateText() + this.roadsText() : ''} · mouse wheel or <kbd>Z</kbd>: turn it · <kbd>X</kbd> cancels`;
     else if (me.ritual)
       prompt = `${me.ritual.kind === 'duel' ? 'Calling for a duel' : me.ritual.kind === 'devil' ? 'Sensing the nearest devil' : me.ritual.kind === 'flowerGuide' ? 'Sensing the way to a flower' : 'Sensing your opponent'}… keep still · ${Math.round(sim.ritualProgress(me) * 100)}%`;
     else if (me.steal) prompt = `Picking ${escapeHtml(sim.player(me.steal.victim)?.name ?? '')}'s pocket… stay behind them · ${Math.round(sim.stealProgress(me) * 100)}%`;
@@ -690,6 +697,8 @@ export class Hud {
     else if (gate) prompt = 'This teleporter goes nowhere yet: build a second one (<kbd>Z</kbd>) and link it to this one';
     else if (sim.shackAt(me) && !sim.servable(me))
       prompt = this.shopOpen() ? '' : sim.shopAt(me) ? 'Press <kbd>E</kbd> to open the market' : `Press <kbd>E</kbd> to see what the ${shackName(sim.shackAt(me)!.kind)} sells`;
+    else if (sim.monumentAt(me) && !sim.servable(me))
+      prompt = this.shopOpen() ? '' : `Press <kbd>E</kbd> to read ${sim.monumentAt(me)!.owner === me.id ? 'your monument' : `${escapeHtml(sim.monumentAt(me)!.ownerName)}'s monument, or to donate`}`;
     else if (sim.servable(me)) prompt = `Press <kbd>E</kbd> for a ball, then <kbd>Space</kbd> to jump into it${this.paying('cooperativeSafe')}`;
     else if (me.pickTarget !== null) prompt = 'Picking…';
     else if (sim.pickableMushroom(me)) prompt = `Hold <kbd>E</kbd> for ${MUSHROOM_PICK_TIME} s to pick the mushroom: +${sim.pay.mushroom} coins`;
@@ -807,9 +816,9 @@ export class Hud {
   /** For the building prompt: how many buildings a lightning rod placed here would guard. */
   private rodGuards() {
     const at = this.sim.buildSpot(this.me, this.view.cameraYaw);
-    const n = this.sim.shacks.filter((s) => isShop(s.kind) && dist(s.pos, at) <= ROD_REACH).length;
-    if (!n) return ' (no shack within reach yet)';
-    return ` (it guards ${n === 1 ? '1 shack' : `${n} shacks`} within ${ROD_REACH} m)`;
+    const n = this.sim.shacks.filter((s) => s.kind !== 'rod' && dist(s.pos, at) <= ROD_REACH).length;
+    if (!n) return ' (no building within reach yet)';
+    return ` (it guards ${n === 1 ? '1 building' : `${n} buildings`} within ${ROD_REACH} m)`;
   }
 
   /** What the roads of the waypoint being placed cost. */
@@ -884,7 +893,12 @@ export class Hud {
         if (e.involves.includes(this.me.id)) this.pop(`📜 ${escapeHtml(e.text)}`, own && e.type === 'contractLost' ? 'threat' : '');
         continue;
       }
+      if (e.type === 'donate' && !own && e.involves.includes(this.me.id)) this.pop(`◉ ${escapeHtml(e.text.replace(`${this.me.name}'s`, 'your'))}`);
       if ((e.type !== 'shackHit' && e.type !== 'shackDown') || e.involves.at(-1) !== this.me.id) continue;
+      if (e.type === 'shackHit' && e.text.endsWith(' monument')) {
+        if (this.sim.time < this.monumentNewsAt) continue;
+        this.monumentNewsAt = this.sim.time + 8;
+      }
       this.pop(`⚠ ${escapeHtml(e.text.split(' (')[0].replace(`${this.me.name}'s`, 'your'))}!`, 'threat');
     }
     if (!primed) this.newsSeq = Math.max(0, this.newsSeq);
@@ -1181,6 +1195,17 @@ export class Hud {
         ctx.strokeStyle = shack.owner === me.id ? '#fff' : '#000';
         ctx.lineWidth = (shack.owner === me.id ? 2 : 1) * k;
         ctx.beginPath();
+        if (shack.monument) {
+          // A little statue on a plinth, in what it is made of.
+          ctx.fillStyle = hex(finishSpec(shack.monument.finish).color);
+          ctx.rect(x - 5 * k, z + 3 * k, 10 * k, 3 * k);
+          ctx.rect(x - 2 * k, z - 3 * k, 4 * k, 6 * k);
+          ctx.moveTo(x + 2.5 * k, z - 5.5 * k);
+          ctx.arc(x, z - 5.5 * k, 2.5 * k, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.fill();
+          continue;
+        }
         if (isWaypoint(shack.kind)) {
           ctx.arc(x, z, (shack.kind === 'teleporter' ? 5 : 3) * k, 0, Math.PI * 2);
           ctx.fill();
