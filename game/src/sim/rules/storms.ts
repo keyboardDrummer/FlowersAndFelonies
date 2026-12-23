@@ -135,7 +135,7 @@ export class StormRules extends OnSim {
         let pos =
           marks.length && rng.next() < STRIKE_AIMED ? { ...marks[rng.int(0, marks.length)] } : wrap(add(c, scale(fromHeading(rng.range(0, Math.PI * 2)), STORM_RADIUS * Math.sqrt(rng.next()))));
         // A bolt that would hit a guarded building goes to its lightning rod instead: woe to whoever stands by the rod.
-        const guarded = this.shacks.find((x) => within(x.pos, pos, STRIKE_RADIUS + shackRadius(x.kind)) && this.rodFor(x));
+        const guarded = this.shacks.find((x) => within(x.pos, pos, STRIKE_RADIUS + shackRadius(x)) && this.rodFor(x));
         if (guarded) pos = { ...this.rodFor(guarded)!.pos };
         s.strike = { pos, at: this.time + STRIKE_WARNING };
       }
@@ -148,7 +148,7 @@ export class StormRules extends OnSim {
     for (const p of [...this.players]) if (!p.ghost && !this.aloft(p) && within(p.pos, pos, STRIKE_RADIUS)) this.kill(p, undefined, 'lightning');
     // (It protects whoever is aboard.)
     for (const z of [...this.zeppelins]) if (within(z.pos, pos, STRIKE_RADIUS + HULL_RADIUS)) this.hitZeppelin(z, ZEPPELIN_LIGHTNING, undefined, z.y + HULL_UP);
-    for (const x of [...this.shacks]) if (within(x.pos, pos, STRIKE_RADIUS + shackRadius(x.kind))) this.hitShack(x, undefined);
+    for (const x of [...this.shacks]) if (within(x.pos, pos, STRIKE_RADIUS + shackRadius(x))) this.hitShack(x, undefined);
     if (!this.world.blocked(pos)) this.glass.push({ id: this.nextGlassId++, pos: { ...pos }, until: this.time + GLASS_SECONDS });
   }
 

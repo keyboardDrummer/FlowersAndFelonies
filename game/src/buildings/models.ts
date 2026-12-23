@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import type { MonumentLook } from '../render/monuments';
+import { extraRoom, shackHp } from '../sim/shacks';
 import { mergeStatic } from '../render/merge';
 import { bowyerModel } from './bowyer.model';
 import { SHACK_HP } from './building';
@@ -6,11 +8,13 @@ import { cobblerModel } from './cobbler.model';
 import { ShackKind, shackSpec } from './index';
 import { marketModel } from './market.model';
 import {
+  BuildingLook,
   BuildingModel,
   lambert,
   Site,
   STONE,
 } from './modelKit';
+import { monumentModel } from './monument.model';
 import { rodModel } from './rod.model';
 import { smithyModel } from './smithy.model';
 import { teleporterModel } from './teleporter.model';
@@ -25,12 +29,25 @@ export const MODELS: Record<ShackKind, BuildingModel> = {
   boots: cobblerModel,
   fun: marketModel,
   melee: smithyModel,
+  monument: monumentModel,
   ranged: bowyerModel,
   rod: rodModel,
   teleporter: teleporterModel,
   vehicles: vehicleShopModel,
   waypoint: waypointModel,
 };
+
+/** Any building in the state it is in, its front to +z. */
+export function buildBuilding(s: BuildingLook, hp = s.hp): THREE.Group {
+  return MODELS[s.kind].whole?.(s, hp) ?? buildShack(s.kind, hp);
+}
+
+/** The same for one that nothing glints on: still to be built, or fallen. */
+export function buildLifeless(s: BuildingLook, hp = s.hp): THREE.Group {
+  const group = buildBuilding(s, hp);
+  for (const name of MODELS[s.kind].lifeless ?? []) group.getObjectByName(name)?.removeFromParent();
+  return group;
+}
 
 /** A shack with this many hits left, its front to +z. The part named 'sign' turns above the roof; it is gone once the roof is. */
 export function buildShack(kind: ShackKind, hp: number = SHACK_HP): THREE.Group {
@@ -46,7 +63,7 @@ export function buildShack(kind: ShackKind, hp: number = SHACK_HP): THREE.Group 
   base.position.y = -0.63;
   base.receiveShadow = true;
   root.add(base);
-  const sign = model.build(s);
+  const sign = model.build!(s);
   s.debris();
   s.house.position.y = 0.06;
   // It leans more with every hit.
@@ -81,12 +98,13 @@ export const PREVIEW = {
 };
 
 /** A see-through shack, to show where one would be built: green when it can be, red when it cannot. */
-export function shackPreview(kind: ShackKind): { group: THREE.Group; paint(ok: boolean): void } {
-  const group = buildShack(kind);
+export function shackPreview(kind: ShackKind, monument?: MonumentLook): { group: THREE.Group; paint(ok: boolean): void } {
+  const what = { kind, monument, ownerName: '' };
+  const group = buildLifeless({ ...what, hp: shackHp(what) });
   // An arrow on the ground in front tells which side is the front.
   const arrow = new THREE.Mesh(new THREE.ConeGeometry(0.25, 0.6, 3));
   arrow.rotation.x = Math.PI / 2;
-  arrow.position.set(0, 0.2, 1.8);
+  arrow.position.set(0, 0.2, 1.8 + extraRoom(what));
   group.add(arrow);
   for (const o of MODELS[kind].preview?.(arrow) ?? []) group.add(o);
   let shown: boolean | null = null;

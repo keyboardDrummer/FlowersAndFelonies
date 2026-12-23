@@ -358,6 +358,15 @@ Players build roads (`src/sim/roads.ts`) out of waypoints, which are buildings l
 | Teleporters | 1500 coins each. A waypoint that is also linked to one other teleporter, at any distance: hold E on it for 1.5 s. If one falls, the other can be linked to a new one. A devil gets +200 for one |
 | Bots | They build none, and do not go out of their way for a road or use teleporters, but are faster when they happen to walk on a road |
 
+### Monuments
+
+| Rule | Detail |
+| --- | --- |
+| A statue of yourself (`src/sim/monuments.ts`) | Z, then 9: choose a size (3 to 12 m), one of 13 poses (from Rodin's Thinker to a head spin), stone, bronze, silver or gold (looks only) and a text of up to 80 characters, then place it like a shack. It shows your name, and wears what you wore |
+| Hella expensive | 500 · size² coins: 4500 for 3 m, 72000 for 12 m |
+| Hits | 10 per meter, from anyone but the builder. Lightning counts as one hit. A devil gets the +200 of a shack; bots leave monuments alone |
+| Donation box | E next to it reads it and gives coins to its builder at once, while they are in the game |
+
 ### Boots
 
 Cobblers sell boots, worn next to a weapon and lost on death (`src/sim/boots.ts`):
@@ -496,6 +505,7 @@ bird in flight, and it takes up to 0.8 s extra to line up the next one, so human
 - `src/sim/boots.ts`: the boots, and how stamina and speed work in each.
 - `src/sim/bike.ts`, `src/render/bike.ts`: the bike's numbers and its model (the riding itself is in `src/sim/rules/bikes.ts`); `src/sim/zeppelin.ts`, `src/render/zeppelin.ts`: the same for the zeppelin.
 - `src/sim/weapons.ts`, `src/shack.ts`, `src/render/weapons.ts`: the weapons and shield, what a shack sells, and the weapon models; `src/sim/shacks.ts`: what holds for every shack.
+- `src/sim/monuments.ts`, `src/monument.ts`, `src/render/monuments.ts`: monuments' numbers, their window and their model.
 - `src/buildings/`: every kind of building in a file of its own: its price and rules, what bots do with it, its place in the menus, on the map and in the manual, and what it sells; next to it (`.model.ts`) how it looks. To add a building, write those two files and add a line to `index.ts` and to `models.ts`.
 - `src/net.ts`: browser-hosted multiplayer over WebRTC.
 - `src/audio.ts`: generated music and sound effects (Web Audio, no audio files). Each song is a style (chords, scale, instruments, drum patterns); the music speeds up and adds drums during a hunt, and gets more urgent in the last 15 seconds of your own hunt.

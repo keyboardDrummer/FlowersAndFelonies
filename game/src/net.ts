@@ -624,6 +624,8 @@ function cleanOrders(prev: PlayerInput, i: PlayerInput | undefined): Partial<Pla
   return out;
 }
 
+/** Only what belongs in a building order; undefined when it makes no sense. */
+
 export function sanitizeInput(prev: PlayerInput, i: PlayerInput): PlayerInput {
   const num = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) ? x : 0);
   // Sense, seek, use and jump are one-shot: keep them set until the game has used them.

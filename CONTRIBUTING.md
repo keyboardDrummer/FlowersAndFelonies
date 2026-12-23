@@ -35,7 +35,7 @@ conflicting, a feature lives in files of its own, and only adds a line to a
 list elsewhere:
 
 - **A building**: `game/src/buildings/`, two files (its rules and texts, and its
-  model) and a line in `index.ts` and `models.ts`.
+  model), added to the lists in `index.ts` and `models.ts`.
 - **A feature with rules of its own**: a file in `game/src/sim/rules/`, added in
   `rules/index.ts`. Its numbers, state, id counters, what guests are sent and
   what players can order all go in that file.

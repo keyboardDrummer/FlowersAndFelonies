@@ -1,3 +1,4 @@
+import type { MonumentDesign } from './sim/monuments';
 import type { GameType } from './sim/zones';
 import { STORM_RADIUS, stormPos, STRIKE_RADIUS } from './sim/storm';
 import { BOOT_WORN_SECONDS, bootSpec } from './sim/boots';
@@ -77,8 +78,6 @@ import {
 import { RoadPlan } from './roadPlan';
 import {
   COINS_PER_SHACK,
-  isShop,
-  isWaypoint,
   ROD_REACH,
   seenByGhosts,
   Shack,
@@ -155,15 +154,19 @@ export class Hud {
   private buildMenuOpen = false;
   private buildMenuHtml = '';
   /** The shack you are placing, if any (set by the game loop). */
-  placing: { kind: ShackKind; problem: string | null } | null = null;
+  placing: { kind: ShackKind; problem: string | null; monument?: MonumentDesign } | null = null;
   /** Start placing a shack, turn the one being placed, or stop (wired to the input by the game loop). */
   onPlace: (kind: ShackKind) => void = () => {};
+  /** Open the window where you design one of this kind, before you place it. */
+  onDesign: Partial<Record<ShackKind, () => void>> = {};
   onTurnShack: (dir: number) => void = () => {};
   /** The roads the waypoint being placed would get (set by the game loop). */
   roadPlan: RoadPlan | null = null;
   onStopPlacing: () => void = () => {};
   /** Events up to this one were looked at for news about your shacks. */
   private newsSeq = -1;
+  /** Your monument takes many hits: you are told about them at most this often. */
+  private monumentNewsAt = -Infinity;
   private found = $('found');
   private foundTimer = 0;
   /** A warning while someone is on a revenge against you, and who they were last time we looked. */
@@ -293,7 +296,8 @@ export class Hud {
       '<div class="title">Build <small><kbd>Z</kbd> closes</small></div>' +
       SHACKS.map(
         (s, i) =>
-          `<button data-key="${i + 1}" data-kind="${s.id}"${this.me.coins < shackCost(s.id) ? ' disabled' : ''}><kbd>${i + 1}</kbd><span class="label">${shackName(s.id)}<br><small>${s.blurb}</small></span><span class="price">◉ ${shackCost(s.id)}${isWaypoint(s.id) ? '+' : ''}</span></button>`,
+          // One you design first says in its window how much it takes.
+          `<button data-key="${i + 1}" data-kind="${s.id}"${!s.designed && this.me.coins < s.cost ? ' disabled' : ''}><kbd>${i + 1}</kbd><span class="label">${shackName(s.id)}<br><small>${s.blurb}</small></span><span class="price">${s.designed ? 'from ' : ''}◉ ${s.cost}${s.roads ? '+' : ''}</span></button>`,
       ).join('') +
       (short ? `<p class="note">You have ◉ ${this.me.coins}: a shack costs ◉ ${SHACK_COST}.</p>` : '') +
       `<p class="small">Of everything others buy at a shack, you get ${Math.round(SHACK_SHARE * 100)}%, at a smithy or bowyer ${Math.round(WEAPON_SHARE * 100)}%. ` +
@@ -305,7 +309,8 @@ export class Hud {
 
   private chooseBuild(kind: ShackKind) {
     this.setBuildMenu(false);
-    this.onPlace(kind);
+    if (shackSpec(kind).designed) this.onDesign[kind]?.();
+    else this.onPlace(kind);
   }
 
   /** Another menu opens. */
@@ -702,7 +707,7 @@ export class Hud {
     else if (this.placing)
       prompt = this.placing.problem
         ? `<span class="warn">You cannot build here: ${this.placing.problem}</span>${this.roadsCost() ? ' · digits: roads on and off' : ''} · <kbd>X</kbd> cancels`
-        : `<kbd>F</kbd>/click: build ${shackSpec(this.placing.kind).article} here for ◉ ${shackCost(this.placing.kind) + this.roadsCost()}${this.placingText(this.placing.kind)} · mouse wheel or <kbd>Z</kbd>: turn it · <kbd>X</kbd> cancels`;
+        : `<kbd>F</kbd>/click: build ${shackSpec(this.placing.kind).article} here for ◉ ${shackCost(this.placing) + this.roadsCost()}${this.placingText(this.placing.kind)} · mouse wheel or <kbd>Z</kbd>: turn it · <kbd>X</kbd> cancels`;
     else if (me.ritual)
       prompt = `${me.ritual.kind === 'duel' ? 'Calling for a duel' : me.ritual.kind === 'devil' ? 'Sensing the nearest devil' : me.ritual.kind === 'flowerGuide' ? 'Sensing the way to a flower' : 'Sensing your opponent'}… keep still · ${Math.round(sim.ritualProgress(me) * 100)}%`;
     else if (me.steal) prompt = `Picking ${escapeHtml(sim.player(me.steal.victim)?.name ?? '')}'s pocket… stay behind them · ${Math.round(sim.stealProgress(me) * 100)}%`;
@@ -741,6 +746,8 @@ export class Hud {
     else if (gate) prompt = 'This teleporter goes nowhere yet: build a second one (<kbd>Z</kbd>) and link it to this one';
     else if (sim.shackAt(me) && !sim.servable(me))
       prompt = this.shopOpen() ? '' : sim.shopAt(me) ? 'Press <kbd>E</kbd> to open the market' : `Press <kbd>E</kbd> to see what the ${shackName(sim.shackAt(me)!.kind)} sells`;
+    else if (sim.monumentAt(me) && !sim.servable(me))
+      prompt = this.shopOpen() ? '' : `Press <kbd>E</kbd> to read ${sim.monumentAt(me)!.owner === me.id ? 'your monument' : `${escapeHtml(sim.monumentAt(me)!.ownerName)}'s monument, or to donate`}`;
     else if (sim.servable(me)) prompt = `Press <kbd>E</kbd> for a ball, then <kbd>Space</kbd> to jump into it${this.paying('cooperativeSafe')}`;
     else if (me.pickTarget !== null) prompt = 'Picking…';
     else if (sim.pickableMushroom(me)) prompt = `Hold <kbd>E</kbd> for ${MUSHROOM_PICK_TIME} s to pick the mushroom: +${sim.pay.mushroom} coins`;
@@ -863,8 +870,7 @@ export class Hud {
   /** What the kind being placed has to say about this spot. */
   private placingText(kind: ShackKind) {
     const { sim, me } = this;
-    const shops = sim.shacks.filter((s) => isShop(s.kind)).map((s) => s.pos);
-    return shackSpec(kind).placing?.({ sim, me, at: sim.buildSpot(me, this.view.cameraYaw), shops, plan: this.roadPlan ?? null, where: (p) => this.where(p) }) ?? '';
+    return shackSpec(kind).placing?.({ sim, me, at: sim.buildSpot(me, this.view.cameraYaw), plan: this.roadPlan ?? null, where: (p) => this.where(p) }) ?? '';
   }
 
   private nearestShack(filter: (s: Shack) => boolean = () => true) {
@@ -915,7 +921,12 @@ export class Hud {
         if (e.involves.includes(this.me.id)) this.pop(`📜 ${escapeHtml(e.text)}`, own && e.type === 'contractLost' ? 'threat' : '');
         continue;
       }
+      if (e.type === 'donate' && !own && e.involves.includes(this.me.id)) this.pop(`◉ ${escapeHtml(e.text.replace(`${this.me.name}'s`, 'your'))}`);
       if ((e.type !== 'shackHit' && e.type !== 'shackDown') || e.involves.at(-1) !== this.me.id) continue;
+      if (e.type === 'shackHit' && e.text.endsWith(' monument')) {
+        if (this.sim.time < this.monumentNewsAt) continue;
+        this.monumentNewsAt = this.sim.time + 8;
+      }
       this.pop(`⚠ ${escapeHtml(e.text.split(' (')[0].replace(`${this.me.name}'s`, 'your'))}!`, 'threat');
     }
     if (!primed) this.newsSeq = Math.max(0, this.newsSeq);
@@ -1209,7 +1220,7 @@ export class Hud {
       ctx.strokeStyle = shack.owner === me.id ? '#fff' : '#000';
       ctx.lineWidth = (shack.owner === me.id ? 2 : 1) * k;
       ctx.beginPath();
-      (spec.draw ?? drawHouse)({ ctx, x: tx(shack.pos.x), z: tz(shack.pos.z), k, s, spent: !!shack.spent });
+      (spec.draw ?? drawHouse)({ ctx, x: tx(shack.pos.x), z: tz(shack.pos.z), k, s, shack });
     }
 
     // Contracts for the taking (a gold dot by who or what they hang on), and what you protect (a blue ring).

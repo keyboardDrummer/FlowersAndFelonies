@@ -33,7 +33,7 @@ import {
   Vec2,
   wrap,
 } from '../math';
-import { shackBody } from '../shacks';
+import { extraRoom, shackBody } from '../shacks';
 import type { Sim } from '../sim';
 import { sprintSpeed } from '../skills';
 import { ZEPPELIN_LADDER_SECONDS, ZEPPELIN_PRICE } from '../zeppelin';
@@ -118,11 +118,11 @@ export class BikeRules extends OnSim {
 
   /** Open ground this far from a spot, trying to the left of a heading first; the spot itself if there is none. */
   freeSpotBy(this: Sim, pos: Vec2, r: number, facing: number): Vec2 {
-    const solid = [...this.shacks.map((s) => shackBody(s).pos), ...this.totems.map((t) => t.pos)];
+    const solid = [...this.shacks.map((s) => ({ pos: shackBody(s).pos, r: 1.4 + extraRoom(s) })), ...this.totems.map((t) => ({ pos: t.pos, r: 1.4 }))];
     for (const turn of [0.5, -0.5, 0.75, -0.75, 0.25, -0.25, 1, 0]) {
       const c = wrap(add(pos, scale(fromHeading(facing + turn * Math.PI), r)));
       if (this.world.blocked(c) || this.world.obstaclesNear(c, PLAYER_RADIUS).length > 0) continue;
-      if (solid.some((o) => dist(o, c) < 1.4) || this.bikes.some((b) => b.speed === 0 && dist(b.pos, c) < 0.7)) continue;
+      if (solid.some((o) => dist(o.pos, c) < o.r) || this.bikes.some((b) => b.speed === 0 && dist(b.pos, c) < 0.7)) continue;
       return c;
     }
     return { ...pos };

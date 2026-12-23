@@ -6,6 +6,8 @@
  *
  * What the kinds are, and everything that is different about each, is in ../buildings: here is only what holds for all.
  */
+import type { Monument, MonumentDesign } from './monuments';
+import { Built, Measures, SHACK_RADIUS } from '../buildings/building';
 import { ShackKind, shackSpec } from '../buildings';
 import {
   add,
@@ -61,6 +63,8 @@ export interface Shack {
   sales: number;
   /** A lightning rod only: a storm has come by. It is gone once no storm reaches it any more. */
   spent?: boolean;
+  /** A monument only: its size, looks and text. */
+  monument?: Monument;
   /** A waypoint only: the older waypoints (ids) its builder ran a road to. Those that are gone no longer count. */
   links?: number[];
   /** A teleporter only: the older one (id) it was linked to when it was built (see Sim.gateOf). */
@@ -71,14 +75,19 @@ export interface Shack {
 export interface BuildOrder {
   kind: ShackKind;
   turn: number;
+  /** For a monument: what it should be like. */
+  monument?: MonumentDesign;
   /** For a waypoint: the waypoints (ids) to run a road to. */
   links?: number[];
   /** For a teleporter: the teleporter (id) to link it to. */
   gate?: number;
 }
 
-/** Coins it takes to build this kind (a waypoint: without roads). */
-export const shackCost = (kind: ShackKind) => shackSpec(kind).cost;
+const measures = (b: Built): Measures => shackSpec(b.kind).sized?.(b) ?? shackSpec(b.kind);
+/** Hits this building takes when new. */
+export const shackHp = (b: Built) => measures(b).hp;
+/** Coins it takes to build this (a waypoint: without roads). */
+export const shackCost = (b: Built) => measures(b).cost;
 export const shackShare = (kind: ShackKind) => shackSpec(kind).share;
 /** Coins a shack has paid its builder after this many coins of sales. (The bit extra is for rounding errors.) */
 export const shackEarned = (kind: ShackKind, sales: number) => Math.floor(sales * shackShare(kind) + 1e-6);
@@ -94,11 +103,13 @@ export const ROD_GAP = 3.5;
 /** The most the ground may differ in height under a shack. */
 export const BUILD_SLOPE = 1.2;
 /** How far around its middle (or its post) a building is solid. */
-export const shackRadius = (kind: ShackKind) => shackSpec(kind).radius;
+export const shackRadius = (b: Built) => measures(b).radius;
 /** Arrows lower than this hit it. */
-export const shackHeight = (kind: ShackKind) => shackSpec(kind).height;
+export const shackHeight = (b: Built) => measures(b).height;
+/** How much further than a shack a building must stay from things, and its builder from it: monuments can be big. */
+export const extraRoom = (b: Built) => (b.monument ? Math.max(0, shackRadius(b) - SHACK_RADIUS) : 0);
 /** Where a building is solid and can be hit, and how far around that. */
-export const shackBody = (s: Pick<Shack, 'kind' | 'pos' | 'turn'>): { pos: Vec2; radius: number } => {
-  const { post, radius } = shackSpec(s.kind);
-  return { pos: post ? wrap(add(s.pos, scale(fromHeading(s.turn + post.angle), post.dist))) : s.pos, radius };
+export const shackBody = (s: Pick<Shack, 'kind' | 'pos' | 'turn' | 'monument'>): { pos: Vec2; radius: number } => {
+  const { post } = shackSpec(s.kind);
+  return { pos: post ? wrap(add(s.pos, scale(fromHeading(s.turn + post.angle), post.dist))) : s.pos, radius: shackRadius(s) };
 };

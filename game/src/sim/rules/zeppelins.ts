@@ -14,7 +14,7 @@ import {
   Vec2,
   wrap,
 } from '../math';
-import { shackRadius } from '../shacks';
+import { extraRoom, SHACK_RADIUS } from '../shacks';
 import type { Sim } from '../sim';
 import { Weapon } from '../weapons';
 import {
@@ -104,7 +104,7 @@ export class ZeppelinRules extends OnSim {
     for (let r = 0; r < 40; r += 0.7)
       for (let i = 0; i < (r ? 12 : 1); i++) {
         const c = wrap(add(pos, scale(fromHeading((i / 12) * Math.PI * 2), r)));
-        if (!this.world.blocked(c) && !this.world.obstaclesNear(c, PLAYER_RADIUS).length && !this.shackNear(c, shackRadius('vehicles') + PLAYER_RADIUS)) return c;
+        if (!this.world.blocked(c) && !this.world.obstaclesNear(c, PLAYER_RADIUS).length && !this.shacks.some((s) => dist(s.pos, c) < SHACK_RADIUS + extraRoom(s) + PLAYER_RADIUS)) return c;
       }
     return { ...pos };
   }

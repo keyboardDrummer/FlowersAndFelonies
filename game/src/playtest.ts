@@ -1,3 +1,4 @@
+import { MONUMENT_MAX, monumentCost } from './sim/monuments';
 /**
  * Playtests: small, made-up situations to try one thing out, started from a tucked-away part of
  * the start menu. They run as a private game on this browser only.
@@ -61,6 +62,11 @@ export const PLAYTESTS: Playtest[] = [
     help: 'A bike next to you (X gets on and off), and an archer who hops on the back when you stop near them and shoots at the others. A new bike comes when the old one falls apart.',
   },
   {
+    id: 'monument',
+    label: 'Monuments',
+    help: 'Coins enough for the biggest monument (Z, then 9), and one of each material built by others, to read, donate to (E) or hack at with your axe.',
+  },
+  {
     id: 'zeppelin',
     label: 'Zeppelin',
     help: 'Your own zeppelin overhead (X climbs the ladder), and a vehicle shop with the coins for another. Three friends with bows climb aboard after you and shoot at the crowd below, where two archers shoot back at the zeppelin.',
@@ -116,6 +122,8 @@ export function startPlaytest(id: string, sim: Sim, opts: PlaytestOptions): Play
       return zeppelinTest(sim, opts);
     case 'bike':
       return bikeTest(sim, opts);
+    case 'monument':
+      return monumentTest(sim, opts);
     case 'shacks':
       return shackTest(sim, opts);
     case 'roads':
@@ -199,6 +207,32 @@ function shackTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
       }
     },
   };
+}
+
+// ---- monuments --------------------------------------------------------------------
+
+/** Four monuments of others in front of you, in every material and several sizes, and the coins for the biggest of your own. */
+function monumentTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
+  const w = sim.world;
+  const rng = new Rng((Math.random() * 1e9) | 0);
+  const at = sim.findTotemSpot();
+  const me = sim.addPlayer({ name: opts.humanName, color: 0xffc83d, skills: opts.humanSkills, isHuman: true, pos: at, tag: opts.humanTag ?? undefined });
+  me.coins = monumentCost(MONUMENT_MAX) * 2;
+  me.carried = me.item = 'axe';
+  const designs = [
+    { size: 3, pose: 'thinker', finish: 'stone', text: 'I think, therefore I am rich.' },
+    { size: 4, pose: 'headspin', finish: 'bronze', text: 'Slayer of 3 devils' },
+    { size: 5, pose: 'superfly', finish: 'silver', text: '' },
+    { size: 7, pose: 'rider', finish: 'gold', text: 'Richest player of the start zone. Please help me stay that way: the box is on your right!' },
+  ] as const;
+  botProfiles(designs.length).forEach((b, i) => {
+    const owner = sim.addPlayer({ name: b.name, color: b.color, skills: b.skills, pos: w.findLand(rng, at, 25, 35) });
+    owner.outfit = [{}, { back: 'red-cape' }, { hat: 'top-hat', face: 'mustache' }, { hat: 'crown', back: 'royal-cape' }][i];
+    let spot = add(at, scale(fromHeading(-0.75 + i * 0.5), 13));
+    for (let k = 0; k < 60 && (w.blocked(spot) || w.obstaclesNear(spot, 2.5).length || sim.shackNear(spot, 7)); k++) spot = w.findLand(rng, at, 9, 20);
+    sim.placeShack('monument', spot, heading(sub(at, spot)), owner, [], { ...designs[i] });
+  });
+  return { me, look: 0, step() {} };
 }
 
 // ---- roads ------------------------------------------------------------------------

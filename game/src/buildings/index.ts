@@ -1,7 +1,8 @@
-/** All the buildings there are. A new one is a line here (and one in models.ts); see building.ts. */
+/** All the buildings there are. A new one is added here in three places, and in models.ts; see building.ts. */
 import { cobbler } from './cobbler';
 import { bowyer } from './bowyer';
 import { market } from './market';
+import { monument } from './monument';
 import { rod } from './rod';
 import { smithy } from './smithy';
 import { teleporter } from './teleporter';
@@ -9,8 +10,20 @@ import { vehicleShop } from './vehicleShop';
 import { waypoint } from './waypoint';
 import type { Building } from './building';
 
+export type ShackKind =
+  | 'boots'
+  | 'fun'
+  | 'melee'
+  | 'monument'
+  | 'ranged'
+  | 'rod'
+  | 'teleporter'
+  | 'vehicles'
+  | 'waypoint';
+export type AnyBuilding = Building;
+
 /** In the order in which neutral ones are put down and bots look for shortages. The building menu goes by their keys. */
-const ALL = [
+const ALL: AnyBuilding[] = [
   smithy,
   bowyer,
   cobbler,
@@ -19,10 +32,8 @@ const ALL = [
   rod,
   waypoint,
   teleporter,
+  monument,
 ];
-
-export type ShackKind = (typeof ALL)[number]['id'];
-export type AnyBuilding = Building<ShackKind>;
 
 /** Every building, as the building menu has them. */
 export const SHACKS: readonly AnyBuilding[] = [...ALL].sort((a, b) => a.key - b.key);

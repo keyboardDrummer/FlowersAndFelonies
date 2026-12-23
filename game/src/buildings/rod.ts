@@ -27,14 +27,14 @@ export const rod = building({
   shop: false,
   neutral: false,
   /** How many buildings one placed here would guard. */
-  placing({ shops, at }) {
-    const n = shops.filter((s) => within(s, at, ROD_REACH)).length;
-    if (!n) return ' (no shack within reach yet)';
-    return ` (it guards ${n === 1 ? '1 shack' : `${n} shacks`} within ${ROD_REACH} m)`;
+  placing({ sim, at }) {
+    const n = sim.shacks.filter((s) => s.kind !== 'rod' && within(s.pos, at, ROD_REACH)).length;
+    if (!n) return ' (no building within reach yet)';
+    return ` (it guards ${n === 1 ? '1 building' : `${n} buildings`} within ${ROD_REACH} m)`;
   },
   legend: null,
   // A zigzag bolt, with a faint ring around what it guards.
-  draw({ ctx, x, z, k, s, spent }) {
+  draw({ ctx, x, z, k, s, shack }) {
     ctx.moveTo(x + 2 * k, z - 7 * k);
     ctx.lineTo(x - 4 * k, z + 1 * k);
     ctx.lineTo(x, z + 1 * k);
@@ -44,7 +44,7 @@ export const rod = building({
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
-    ctx.globalAlpha = spent ? 0.25 : 0.5;
+    ctx.globalAlpha = shack.spent ? 0.25 : 0.5;
     ctx.strokeStyle = ctx.fillStyle;
     ctx.lineWidth = k;
     ctx.beginPath();

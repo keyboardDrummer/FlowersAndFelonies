@@ -3,10 +3,13 @@
  * and rules, what bots do with it, how the menus, the map and the manual show it, and what it sells. The file next to it
  * that ends in `.model.ts` is how it looks in 3D (apart, because the rules also run without graphics).
  *
- * A new kind of building: write those two files, and add a line to index.ts and to models.ts.
+ * A new kind of building: write those two files, and add it to the lists in index.ts and models.ts.
  */
 import type { Vec2 } from '../sim/math';
+import type { MonumentDesign } from '../sim/monuments';
+import type { Shack } from '../sim/shacks';
 import type { Player, Sim } from '../sim/sim';
+import type { ShackKind } from './index';
 import type { RoadPlan } from '../roadPlan';
 
 /** Coins it takes to build a shack. An average player earns about this in three minutes. */
@@ -29,7 +32,7 @@ export interface MapSpot {
   /** Pixels per unit of a symbol, and per meter. */
   k: number;
   s: number;
-  spent: boolean;
+  shack: Shack;
 }
 
 /** You are about to build it here: what the prompt can tell. */
@@ -37,8 +40,6 @@ export interface Placing {
   sim: Sim;
   me: Player;
   at: Vec2;
-  /** Where the buildings that sell something stand. */
-  shops: Vec2[];
   plan: RoadPlan | null;
   /** "20 m north". */
   where: (p: Vec2) => string;
@@ -52,8 +53,25 @@ export interface Stock {
   cards: string;
 }
 
-export interface Building<Id extends string = string> {
-  id: Id;
+/** What sets the cost and measures of a building: its kind, and for some its size. */
+export interface Built {
+  kind: ShackKind;
+  monument?: Pick<MonumentDesign, 'size'>;
+}
+
+/** What it costs and takes. */
+export interface Measures {
+  /** Coins it takes to build one (without its roads). */
+  cost: number;
+  /** Hits it takes when new. */
+  hp: number;
+  /** How far around its middle (or its post) it is solid. Arrows lower than its height hit it. */
+  radius: number;
+  height: number;
+}
+
+export interface Building extends Measures {
+  id: ShackKind;
   /** The digit that chooses it in the building menu (Z). */
   key: number;
   name: string;
@@ -62,15 +80,14 @@ export interface Building<Id extends string = string> {
   /** One line for the building menu. */
   blurb: string;
   color: number;
-  /** Coins it takes to build one (without its roads). */
-  cost: number;
+  /** For a kind that comes in sizes: the measures of this one (those of the kind itself are of the smallest). */
+  sized?(b: Built): Measures | undefined;
+  /** Whether you design it first, in a window of its own (see main.ts). */
+  designed: boolean;
   /** The builder's share of what others spend there. */
   share: number;
   /** What a devil gets for bringing it down, if not the usual. */
   devilPay?: number;
-  /** How far around its middle (or its post) it is solid. Arrows lower than its height hit it. */
-  radius: number;
-  height: number;
   /** Only a post beside its middle is solid: how far off, and which way from its front. */
   post?: { dist: number; angle: number };
   /** Whether it sells something: a player at it can press E, and it keeps SHACK_GAP from other shops. */
@@ -85,6 +102,10 @@ export interface Building<Id extends string = string> {
   playersPer: number;
   /** Whether a devil bot goes out of its way to bring it down. */
   botsWreck: boolean;
+  /** Whether one bolt of lightning burns it down. Otherwise it is just one more hit. */
+  burns: boolean;
+  /** What flies off when it is hit (left out: wood). */
+  chips?(s: Shack): number[];
   /** Whether all of them under a storm together draw no more bolts than one other building. */
   oneMark: boolean;
   /** Whether you go on placing the next one after building it. */
@@ -98,15 +119,23 @@ export interface Building<Id extends string = string> {
   /** Its symbol on the map (left out: a little house), and whether its dot in the legend is round. */
   draw?(m: MapSpot): void;
   round?: boolean;
-  /** The manual: how it looks and what it is for, and a section of its own if it needs one. */
-  manual: { look: string; use: string; section?: () => string };
+  /** The manual: how it looks and what it is for, and a section (or a whole page) of its own if it needs one. */
+  manual: {
+    look: string;
+    use: string;
+    section?: () => string;
+    page?: { id: string; title: string; html: () => string };
+  };
 }
 
 type Told = 'id' | 'key' | 'name' | 'article' | 'blurb' | 'color' | 'legend' | 'manual';
 
 /** A building: what is not told is as for a shack. */
-export const building = <Id extends string>(b: Pick<Building<Id>, Told> & Partial<Building<Id>>): Building<Id> => ({
+export const building = (b: Pick<Building, Told> & Partial<Building>): Building => ({
   cost: SHACK_COST,
+  hp: SHACK_HP,
+  designed: false,
+  burns: true,
   share: SHACK_SHARE,
   radius: SHACK_RADIUS,
   height: SHACK_HEIGHT,

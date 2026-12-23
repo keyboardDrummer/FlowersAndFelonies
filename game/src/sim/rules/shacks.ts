@@ -1,4 +1,5 @@
 /** Building shacks and other buildings, and bringing them down (what the kinds are is in ../../buildings). */
+import { cleanDesign, MonumentDesign } from '../monuments';
 import { PLAYER_RADIUS } from '../constants';
 import { ATTACKER_SECONDS } from '../contracts';
 import {
@@ -22,6 +23,7 @@ import {
   BUILD_DIST,
   BUILD_SLOPE,
   BuildOrder,
+  extraRoom,
   isShackKind,
   isShop,
   isWaypoint,
@@ -29,11 +31,11 @@ import {
   seenByGhosts,
   Shack,
   SHACK_GAP,
-  SHACK_HP,
   SHACK_RANGE,
   shackBody,
   shackCost,
   shackHeight,
+  shackHp,
   ShackKind,
   shackRadius,
   shackSpec,
@@ -50,14 +52,17 @@ export const waypointAt = (pos: Vec2, turn: number) => {
   const r = (x: number) => Math.round(x * 100) / 100;
   return { pos: { x: r(wrapCoord(pos.x)), z: r(wrapCoord(pos.z)) }, turn: r(turn) };
 };
-/** Only what belongs in a building order. */
+/** Only what belongs in a building order; nothing if it is none, or its monument is not a good one. */
 function cleanBuild(x: unknown): BuildOrder | undefined {
-  const order = x as BuildOrder | undefined;
-  if (!isShackKind(order?.kind)) return undefined;
-  const { kind, turn, links, gate } = order;
+  const b = x as BuildOrder | undefined;
+  if (!isShackKind(b?.kind)) return undefined;
+  const { kind, turn, links, gate } = b;
+  const monument = kind === 'monument' ? cleanDesign(b.monument) : undefined;
+  if (kind === 'monument' && !monument) return undefined;
   return {
     kind,
     turn: Number.isFinite(turn) ? turn : 0,
+    ...(monument ? { monument } : {}),
     ...(kind === 'teleporter' && Number.isInteger(gate) ? { gate } : {}),
     ...(isWaypoint(kind) && Array.isArray(links) ? { links: (links as unknown[]).filter((x): x is number => Number.isInteger(x)).slice(0, ROAD_LINKS) } : {}),
   };
@@ -102,41 +107,44 @@ export class ShackRules extends OnSim {
     return best;
   }
 
-  /** Where a player facing this way would build: a few steps in front of them. */
-  buildSpot(this: Sim, p: Player, facing = p.facing): Vec2 {
-    return wrap(add(p.pos, scale(fromHeading(facing), BUILD_DIST)));
+  /** Where a player facing this way would build: a few steps in front of them, further for a big monument. */
+  buildSpot(this: Sim, p: Player, facing = p.facing, monument?: Pick<MonumentDesign, 'size'>): Vec2 {
+    return wrap(add(p.pos, scale(fromHeading(facing), BUILD_DIST + (monument ? extraRoom({ kind: 'monument', monument }) : 0))));
   }
 
   /**
    * Why a player facing this way cannot build this kind now, in a few words; null when they can. Shops keep SHACK_GAP
-   * apart; a lightning rod only ROD_GAP from anything, so it can stand among the shops it guards. A waypoint comes with
-   * these roads.
+   * apart; a lightning rod only ROD_GAP from anything, so it can stand among the shops it guards. Around a monument that much
+   * more is needed as it is bigger than a shack. A waypoint comes with these roads.
    */
-  buildProblem(this: Sim, p: Player, facing = p.facing, kind: ShackKind = 'melee', roads: readonly Road[] = []): string | null {
+  buildProblem(this: Sim, p: Player, facing = p.facing, kind: ShackKind = 'melee', roads: readonly Road[] = [], monument?: Pick<MonumentDesign, 'size'>): string | null {
     if (p.ghost) return 'ghosts cannot build';
     if (p.ride) return 'get off first';
-    const cost = shackCost(kind) + roads.reduce((sum, r) => sum + roadCost(r.length), 0);
+    const what = { kind, monument };
+    const extra = extraRoom(what);
+    const cost = shackCost(what) + roads.reduce((sum, r) => sum + roadCost(r.length), 0);
     if (p.coins < cost) return `it costs ${cost} coins`;
     const w = this.world;
-    const c = this.buildSpot(p, facing);
+    const c = this.buildSpot(p, facing, monument);
     if (isShop(kind) && this.shacks.some((s) => isShop(s.kind) && dist(s.pos, c) < SHACK_GAP)) return 'too close to another shack';
-    if (this.shackNear(c, ROD_GAP)) return 'too close to another building';
-    if (!isWaypoint(kind) && this.roads.on(c, shackRadius(kind))) return 'a road is in the way';
+    if (this.shacks.some((s) => dist(s.pos, c) < ROD_GAP + extra + extraRoom(s))) return 'too close to another building';
+    if (!isWaypoint(kind) && this.roads.on(c, shackRadius(what))) return 'a road is in the way';
     const markers = this.fields.map((h) => h.arena.center);
     // (Totems only ghosts can see do not count: that would give them away, and ghosts float through shacks.)
     const totems = this.totems.filter((t) => t.readyAt <= this.time && !ghostOnly(t.kind)).map((t) => t.pos);
-    if ([...markers, ...totems].some((m) => dist(m, c) < SHACK_GAP / 2)) return 'too close to a totem';
-    if (w.obstaclesNear(c, BUILD_CLEAR).length > 0) return 'something is in the way';
-    if (this.players.some((q) => q !== p && !q.ghost && dist(q.pos, c) < shackRadius(kind) + PLAYER_RADIUS)) return 'someone is in the way';
+    if ([...markers, ...totems].some((m) => dist(m, c) < SHACK_GAP / 2 + extra)) return 'too close to a totem';
+    const clear = BUILD_CLEAR + extra;
+    if (w.obstaclesNear(c, clear).length > 0) return 'something is in the way';
+    if (this.players.some((q) => q !== p && !q.ghost && dist(q.pos, c) < shackRadius(what) + PLAYER_RADIUS)) return 'someone is in the way';
     let lo = w.groundAt(c);
     let hi = lo;
     for (let i = 0; i < 8; i++) {
-      const q = add(c, scale(fromHeading((i * Math.PI) / 4), BUILD_CLEAR));
+      const q = add(c, scale(fromHeading((i * Math.PI) / 4), clear));
       if (w.isWater(q)) return 'too close to the water';
       lo = Math.min(lo, w.groundAt(q));
       hi = Math.max(hi, w.groundAt(q));
     }
-    if (hi - lo > BUILD_SLOPE) return 'too steep';
+    if (hi - lo > BUILD_SLOPE + extra * 0.3) return 'too steep';
     return roads.find((r) => r.problem)?.problem ?? null;
   }
 
@@ -147,17 +155,19 @@ export class ShackRules extends OnSim {
 
   /** Builds a shack in front of p, if they can pay for it and the ground there is clear. */
   build(this: Sim, p: Player, order: BuildOrder, facing = p.facing) {
+    const monument = order.kind === 'monument' ? cleanDesign(order.monument) : undefined;
+    if (order.kind === 'monument' && !monument) return;
     // The teleporter to link it to may just have come down, or been linked to another.
     const gate = order.kind === 'teleporter' && order.gate !== undefined ? this.freeGates(p).find((s) => s.id === order.gate) : undefined;
     if (order.gate !== undefined && !gate) return;
     const wanted = isWaypoint(order.kind) ? [...new Set(order.links)] : [];
-    const at = this.buildSpot(p, facing);
+    const at = this.buildSpot(p, facing, monument);
     const roads = wanted.length ? this.roadOptions(at, order.turn).filter((r) => wanted.includes(r.to.id)) : [];
     // (A waypoint it was to have a road to may just have come down.)
-    if (roads.length < wanted.length || this.buildProblem(p, facing, order.kind, roads)) return;
-    const cost = shackCost(order.kind) + roads.reduce((sum, r) => sum + r.cost, 0);
+    if (roads.length < wanted.length || this.buildProblem(p, facing, order.kind, roads, monument)) return;
+    const cost = shackCost({ kind: order.kind, monument }) + roads.reduce((sum, r) => sum + r.cost, 0);
     p.coins -= cost;
-    const s = this.placeShack(order.kind, at, order.turn, p, roads.map((r) => r.to.id));
+    const s = this.placeShack(order.kind, at, order.turn, p, roads.map((r) => r.to.id), monument);
     if (gate) s.gate = gate.id;
     const what = !roads.length ? '' : roads.length === 1 ? ' and a road' : ` and ${roads.length} roads`;
     this.log('build', `${p.name} built ${shackSpec(s.kind).article}${what} (−${cost})`, 'good', [p.id], s.pos);
@@ -182,9 +192,10 @@ export class ShackRules extends OnSim {
   }
 
   /** Puts a new shack on the map, whatever stands there. A waypoint gets roads to the ones with these ids. */
-  placeShack(this: Sim, kind: ShackKind, pos: Vec2, turn: number, owner?: Player, links: number[] = []): Shack {
+  placeShack(this: Sim, kind: ShackKind, pos: Vec2, turn: number, owner?: Player, links: number[] = [], design?: MonumentDesign): Shack {
+    const monument = design && { ...design, outfit: { ...owner?.outfit }, donated: 0 };
     if (isWaypoint(kind)) ({ pos, turn } = waypointAt(pos, turn));
-    const s: Shack = { id: this.nextShackId++, kind, pos: wrap(pos), turn, hp: SHACK_HP, owner: owner?.id ?? -1, ownerName: owner?.name ?? 'Someone', sales: 0, ...(links.length ? { links } : {}) };
+    const s: Shack = { id: this.nextShackId++, kind, pos: wrap(pos), turn, hp: shackHp({ kind, monument }), owner: owner?.id ?? -1, ownerName: owner?.name ?? 'Someone', sales: 0, ...(links.length ? { links } : {}), ...(monument ? { monument } : {}) };
     this.shacks.push(s);
     return s;
   }
@@ -192,12 +203,12 @@ export class ShackRules extends OnSim {
   /**
    * A blow or an arrow hits a shack. At the last one it comes down, which pays a devil. Your own you cannot harm.
    * Lightning (no one, no weapon) burns it down at once: storms keep the number of shacks in check. A lightning rod,
-   * and what it guards, lightning cannot harm.
+   * and what it guards, lightning cannot harm. A monument does not burn: to it a bolt is one more hit.
    */
   hitShack(this: Sim, s: Shack, by: Player | undefined, weapon?: Weapon) {
     if (by && by.id === s.owner) return;
     if (!by && !weapon && this.rodFor(s)) return;
-    s.hp = by || weapon ? s.hp - 1 : 0;
+    s.hp = by || weapon || !shackSpec(s.kind).burns ? s.hp - 1 : 0;
     const what = shackSpec(s.kind).name.toLowerCase();
     const name = s.owner < 0 ? `an old ${what}` : `${s.ownerName}'s ${what}`;
     // No one and no weapon: lightning.
@@ -215,13 +226,13 @@ export class ShackRules extends OnSim {
       this.award(by, pay);
       bonus = ` (+${pay})`;
     }
-    this.log('shackDown', `${who} ${by || weapon ? 'brought' : 'burned'} down ${name}${bonus}`, 'bad', involves, s.pos, undefined, weapon);
+    this.log('shackDown', `${who} ${by || weapon || !shackSpec(s.kind).burns ? 'brought' : 'burned'} down ${name}${bonus}`, 'bad', involves, s.pos, undefined, weapon);
     this.failProtection((o) => o.shack === s.id, by, s.pos);
   }
 
   /** An arrow below a shack's roof hits it. A stone, or the builder's own arrow, just stops there. */
   shotHitsShack(this: Sim, a: Arrow, ground: number): boolean {
-    const s = this.shacks.find((x) => a.y < ground + shackHeight(x.kind) && dist(shackBody(x).pos, a.pos) < shackRadius(x.kind));
+    const s = this.shacks.find((x) => a.y < ground + shackHeight(x) && dist(shackBody(x).pos, a.pos) < shackRadius(x));
     if (!s) return false;
     if (!a.stone) this.hitShack(s, this.player(a.owner), a.weapon ?? 'bow');
     return true;

@@ -1,4 +1,5 @@
 /** What a player is, does and gets told: types that all the rules share. */
+import { Donation } from '../monuments';
 import { Ride } from '../bike';
 import { Boot } from '../boots';
 import { ContractOrder } from '../contracts';
@@ -71,6 +72,8 @@ export interface PlayerInput {
   mount?: boolean;
   /** Pressed this tick: build this shack in front of you, turned this way. */
   build?: BuildOrder;
+  /** Pressed this tick: put coins in the donation box of the monument next to you. */
+  donate?: Donation;
   /** Pressed this tick: make this contract for other players (see contracts.ts), or take the one with this id. */
   contract?: ContractOrder;
   takeContract?: number;
@@ -278,6 +281,7 @@ export type EventType =
   | 'zeppelinHit'
   | 'zeppelinDown'
   | 'build'
+  | 'donate'
   | 'teleport'
   | 'shackHit'
   | 'shackDown'

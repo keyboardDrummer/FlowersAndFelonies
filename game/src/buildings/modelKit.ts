@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { Vec2 } from '../sim/math';
+import type { MonumentLook } from '../render/monuments';
 import type { Shack } from '../sim/shacks';
 import type { Sim } from '../sim/sim';
 import type { World } from '../sim/world';
@@ -8,10 +9,21 @@ import { weaponDisplay } from '../render/weapons';
 
 /** Materials, and what a model is put together with. */
 
+/** What shows on a building. */
+export type BuildingLook = Pick<Shack, 'kind' | 'hp' | 'ownerName'> & { monument?: MonumentLook };
+
 /** How a building looks: see models.ts. */
 export interface BuildingModel {
-  /** Puts it together, its front (with the counter) to +z. Returns the sign that turns above the roof until the roof is gone. */
-  build(s: Site): THREE.Object3D;
+  /** Puts a shack together, its front (with the counter) to +z. Returns the sign that turns above the roof until the roof is gone. */
+  build?(s: Site): THREE.Object3D;
+  /** Or, for one that is not built up like a shack: all of it, with this many hits left. */
+  whole?(s: BuildingLook, hp: number): THREE.Group;
+  /** Which state its model shows, if that is not another one after every hit. */
+  state?(s: Shack): number;
+  /** Names of parts that one that is still to be built, or a heap of rubble, does not have. */
+  lifeless?: string[];
+  /** Lets go of what it keeps apart from its meshes. */
+  dispose?(group: THREE.Object3D): void;
   /** Its footing, which reaches 1.4 m from the ground down, so on a slope it does not float (left out: a shack's). */
   base?(): THREE.BufferGeometry;
   /** How high the sign turns (left out: above a shack's roof). */
