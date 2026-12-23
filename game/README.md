@@ -115,7 +115,7 @@ The start zone is a smaller map, 260 × 260 m instead of 320 × 320 m, with thre
 | WASD | Move (arrow keys also turn the camera) |
 | Mouse | Look around: click to lock the mouse, or drag. Wheel zooms |
 | Shift | Sprint (Running skill), costs stamina |
-| Space | Jump, about a meter high; costs a little stamina. On a keep-up field, the only way to touch a ball |
+| Space | Jump, about a meter high; costs a little stamina, but works without any left too. On a keep-up field, the only way to touch a ball |
 | E (hold) | Start a shoot at its totem; get a ball at a keep-up post; take a totem's quest; revive as a ghost (or take revenge at a judge totem); pick a flower; while sneaking right behind someone, pick their pocket; open or close a shack, or a shop as a ghost |
 | X | Get on the bike next to you (or on its back, if someone drives it), or up the ladder of a zeppelin; or off it |
 | F or click | Attack with what you carry, raise the shield (hold to keep it up), or sling a stone (the slingshot), toward where the camera looks |

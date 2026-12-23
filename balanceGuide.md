@@ -100,7 +100,7 @@ Other speeds are multipliers of W:
 - A ghost moves at ×1.5.
 - Uphill: ÷ (1 + 0.9 · rise). Downhill: × min(1.15, 1 − 0.1 · rise).
 
-A jump costs 0.35 s of stamina. It goes v² / 2g ≈ 0.95 m high and lasts 2v / g ≈ 0.69 s.
+A jump costs 0.35 s of stamina, or what is left of it: you can always jump. It goes v² / 2g ≈ 0.95 m high and lasts 2v / g ≈ 0.69 s.
 
 ## Boots
 
