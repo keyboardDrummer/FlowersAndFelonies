@@ -35,16 +35,17 @@ import {
 } from '../sim/sim';
 import { PLAYER_RADIUS } from '../sim/constants';
 import { Arena, Bridge, STREAM_HALF_WIDTH, World } from '../sim/world';
-import { COSMETICS, Outfit, SLOTS, Slot } from '../sim/cosmetics';
-import { buildCosmetic, displayModel } from './cosmetics';
+import { Outfit, SLOTS, Slot } from '../sim/cosmetics';
+import { buildCosmetic} from './cosmetics';
 import { buildWeapon, onLeftArm, weaponDisplay } from './weapons';
-import { PREVIEW, buildShack, shackPreview } from './shacks';
-import { pavingMesh, roadGeometry, roadMesh } from './roads';
+import { MODELS, PREVIEW, buildShack, shackPreview } from '../buildings/models';
+import { escapeHtml } from '../buildings/format';
+import { roadGeometry, roadMesh } from './roads';
 import { RoadPlan } from '../roadPlan';
 import { Picture, Sharpness, loadPicture } from '../quality';
 import { mergeStatic } from './merge';
 import { GpuTimer } from './gpuTimer';
-import { Shack, ShackKind, isWaypoint, seenByGhosts, shackBody, shackSpec } from '../sim/shacks';
+import { Shack, ShackKind, seenByGhosts, shackBody, shackSpec } from '../sim/shacks';
 import { bootLift, buildBoot } from './boots';
 import { Boot } from '../sim/boots';
 import { ROTTEN_MAT, buildMushroom } from './mushrooms';
@@ -162,9 +163,6 @@ interface ShackView {
   hitAt: number;
   smokeAt: number;
   fellAt: number | null;
-  /** A market shows off a different item every few seconds: which one now, and since when. */
-  showing: number;
-  shownAt: number;
 }
 /** A fallen shack collapses in this time, and its rubble lies there this long. */
 const COLLAPSE_SECONDS = 0.45;
@@ -2622,7 +2620,7 @@ export class WorldView {
         const group = buildShack(shack.kind, shack.hp);
         if (hv) this.dropShack(hv);
         this.scene.add(group);
-        hv = { group, shack, hp: shack.hp, hitAt: hv && shack.hp < hv.hp ? time : -Infinity, smokeAt: 0, fellAt: null, showing: hv?.showing ?? shack.id * 5, shownAt: 0 };
+        hv = { group, shack, hp: shack.hp, hitAt: hv && shack.hp < hv.hp ? time : -Infinity, smokeAt: 0, fellAt: null };
         this.shackViews.set(shack.id, hv);
       }
       hv.shack = shack;
@@ -2664,41 +2662,13 @@ export class WorldView {
       g.rotation.z = shake * 0.07 * Math.sin(time * 55);
       const sign = group.getObjectByName('sign');
       if (sign) sign.rotation.y = time * 1.2;
-      // A lightning rod that has had its storm crackles at its point until the storm is gone, and it with it.
-      const charge = group.getObjectByName('charge');
-      if (charge) {
-        charge.visible = !!shack.spent && Math.sin(time * 31) + Math.sin(time * 17) > -0.6;
-        charge.scale.setScalar(0.7 + 0.3 * Math.abs(Math.sin(time * 23)));
-      }
-      // A teleporter that goes somewhere has a column of light on it.
-      const portal = group.getObjectByName('portal');
-      if (portal) {
-        portal.visible = !!this.sim.gateOf(shack);
-        portal.scale.set(1, 1 + 0.08 * Math.sin(time * 2.1), 1);
-        portal.rotation.y = time * 0.7;
-      }
-      const display = group.getObjectByName('display');
-      if (display) this.showOff(hv, display, time);
+      MODELS[shack.kind].animate?.(group, shack, time, this.sim);
       // About to fall, it smokes.
       if (shack.hp <= 1 && time - hv.smokeAt > 0.35 && dist(shack.pos, me.pos) < 60) {
         hv.smokeAt = time;
         this.burst(shackBody(shack).pos, ground + 2, [0x3a3532, 0x57504b, 0x6f6862], 2, 1.1, -0.9, 2.2);
       }
     }
-  }
-
-  /** A market's counter shows off a different item every few seconds, turning slowly. */
-  private showOff(hv: ShackView, display: THREE.Object3D, time: number) {
-    if (time - hv.shownAt > 4 || hv.shownAt === 0) {
-      hv.shownAt = time;
-      hv.showing = (hv.showing + 1) % COSMETICS.length;
-      display.clear();
-      const m = displayModel(COSMETICS[hv.showing].id);
-      m.scale.setScalar(1.3);
-      display.add(m);
-    }
-    display.rotation.y = time * 0.8;
-    display.position.y = 1.7 + Math.sin(time * 2 + hv.shack.id) * 0.06;
   }
 
   private dropShack(hv: ShackView) {
@@ -2730,7 +2700,10 @@ export class WorldView {
         this.scene.add(mesh);
       };
       for (const r of roads.roads) show(`road ${r.id}`, r.points[0], () => roadMesh(this.sim.world, r.points));
-      for (const s of this.sim.shacks) if (isWaypoint(s.kind)) show(`waypoint ${s.id}`, s.pos, () => pavingMesh(this.sim.world, s.pos, s.kind === 'teleporter'));
+      for (const s of this.sim.shacks) {
+        const { ground } = MODELS[s.kind];
+        if (ground) show(`waypoint ${s.id}`, s.pos, () => ground(this.sim.world, s.pos));
+      }
       for (const [id, r] of this.roadViews) {
         if (live.has(id)) continue;
         this.scene.remove(r.mesh);
@@ -2889,10 +2862,6 @@ export class WorldView {
       }
     });
   }
-}
-
-export function escapeHtml(s: string) {
-  return s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 }
 
 function lambert(color: number, flat = false) {

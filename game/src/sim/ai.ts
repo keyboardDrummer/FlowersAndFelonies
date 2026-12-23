@@ -52,7 +52,7 @@ import { COSMETICS } from './cosmetics';
 import { TRACKS, ownsTrack, radioStations } from './tracks';
 import { GRAB_RANGE, WEAPONS, Weapon, killsDeer, shotStats, weaponClass, weaponSpec } from './weapons';
 import { bootSpec } from './boots';
-import { BUILD_CLEAR, ROD_REACH, SHACK_COST, SHACK_GAP, SHACK_RANGE, Shack, ShackKind, isShop, shackBody, shackFor, shackRadius } from './shacks';
+import { BUILD_CLEAR, ROD_REACH, SHACK_COST, SHACK_GAP, SHACK_RANGE, Shack, ShackKind, isShop, shackBody, shackFor, shackRadius, shackSpec } from './shacks';
 import type { RitualKind } from './sim';
 import { GONDOLA_RAIL } from './zeppelin';
 import type { Mushroom } from './mushrooms';
@@ -268,13 +268,8 @@ export const ROD_CLOSE = 40;
 /** It gives up after this long (seconds, on top of the walk), and then leaves the rod alone for a while. */
 const ROD_PATIENCE = 20;
 const ROD_REST = 60;
-/**
- * One shack of a kind for this many players is enough: three cobblers, two smithies and two bowyers for a game of 40, as many as pay
- * their builders back (see balanceGuide.md). Bots build no lightning rods.
- */
-const PLAYERS_PER_SHACK: Record<ShackKind, number> = { melee: 20, ranged: 20, boots: 13, fun: 40, vehicles: Infinity, rod: Infinity, waypoint: Infinity, teleporter: Infinity };
 /** How many shacks of a kind, built by players, are enough for a game this big. */
-export const enoughShacks = (kind: ShackKind, players: number) => Math.max(1, Math.round(players / PLAYERS_PER_SHACK[kind]));
+export const enoughShacks = (kind: ShackKind, players: number) => Math.max(1, Math.round(players / shackSpec(kind).playersPer));
 /**
  * Bots build up to what is enough, but are slow to replace a shack that is lost: they leave its place open for this long
  * (seconds), about what an average player needs to earn one. So humans slowly take over, by filling the gap before a bot does.
@@ -2510,7 +2505,7 @@ export class BotBrain {
     let best: Shack | undefined;
     for (const s of this.sim.shacks) {
       const d = dist(p.pos, s.pos);
-      if (s.kind !== 'waypoint' && s.owner !== p.id && this.protecting?.shack !== s.id && d <= WRECK_RANGE && (!best || d < dist(p.pos, best.pos))) best = s;
+      if (shackSpec(s.kind).botsWreck && s.owner !== p.id && this.protecting?.shack !== s.id && d <= WRECK_RANGE && (!best || d < dist(p.pos, best.pos))) best = s;
     }
     return best;
   }

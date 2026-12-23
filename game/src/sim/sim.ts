@@ -163,7 +163,6 @@ import {
   BUILD_SLOPE,
   BuildOrder,
   COINS_PER_SHACK,
-  COINS_PER_WAYPOINT,
   ROD_GAP,
   ROD_REACH,
   SHACK_GAP,
@@ -2740,7 +2739,7 @@ export class Sim {
     this.shacks.splice(this.shacks.indexOf(s), 1);
     let bonus = '';
     if (by?.quest?.kind === 'devil') {
-      const pay = s.kind === 'waypoint' ? COINS_PER_WAYPOINT : this.pay.shack;
+      const pay = shackSpec(s.kind).devilPay ?? this.pay.shack;
       this.award(by, pay);
       bonus = ` (+${pay})`;
     }
@@ -4519,10 +4518,9 @@ export class Sim {
         // have to turn or stop to get away (which on the wet ground only sprint boots do quickly).
         const people = this.players.filter((p) => !p.ghost && within(p.pos, c, STORM_RADIUS)).map((p) => wrap(add(p.pos, scale(p.vel, STRIKE_WARNING * STRIKE_LEAD))));
         const under = this.shacks.filter((x) => within(x.pos, c, STORM_RADIUS));
-        const waypoints = under.filter((x) => x.kind === 'waypoint');
-        const marks = [...people, ...under.filter((x) => x.kind !== 'waypoint').map((x) => x.pos)];
-        // All waypoints together count as one mark: otherwise a handful of them would keep the bolts off the shops for
-        // far less than a lightning rod costs.
+        const waypoints = under.filter((x) => shackSpec(x.kind).oneMark);
+        const marks = [...people, ...under.filter((x) => !shackSpec(x.kind).oneMark).map((x) => x.pos)];
+        // All waypoints together count as one mark.
         if (waypoints.length) marks.push(rng.pick(waypoints).pos);
         let pos =
           marks.length && rng.next() < STRIKE_AIMED ? { ...marks[rng.int(0, marks.length)] } : wrap(add(c, scale(fromHeading(rng.range(0, Math.PI * 2)), STORM_RADIUS * Math.sqrt(rng.next()))));

@@ -19,7 +19,8 @@ import { Guest, Host, InputPump, MAX_GUESTS, clientId, joinCode, privatePeerId, 
 import { FpsMeter, PICTURES, Picture, frameTick, loadPicture, localStats, savePicture } from './quality';
 import { PublicSession } from './session';
 import { PLAYTESTS, startPlaytest } from './playtest';
-import { WorldView, escapeHtml } from './render/view';
+import { WorldView } from './render/view';
+import { escapeHtml } from './buildings/format';
 import { AIDirector } from './sim/ai';
 import { AI_PLAYERS, populate, worldOptionsFor } from './sim/roster';
 import { Rng, len } from './sim/math';

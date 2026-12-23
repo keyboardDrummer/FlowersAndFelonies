@@ -9,8 +9,7 @@ import { BOOT_LIFE, BOOT_WORN_SECONDS, PLAIN_REGEN, PLAIN_STAMINA, QUIET_COST, Q
 import { PRICE_BASE, PRICE_OWNED_GROWTH, PRICE_TIER_GROWTH } from './sim/cosmetics';
 import { BASH_DELAY, BLOCK_COOLDOWN, BLOCK_TIME, DROPPED_SECONDS, SHIELD_SPEED, STUN_IMMUNE, STUN_SECONDS, WEAPONS, WEAPON_LIFE, WEAPON_SURVIVAL } from './sim/weapons';
 import { CONTRACTS_EACH, CONTRACT_MAX_LIMIT, CONTRACT_MAX_MINUTES, CONTRACT_RANGE, MARK_RANGE } from './sim/contracts';
-import { ROAD_MAX, ROAD_METER_COST, ROAD_SPEED } from './sim/roads';
-import { COINS_PER_SHACK, COINS_PER_WAYPOINT, ROD_COST, ROD_GAP, ROD_REACH, SHACKS, SHACK_COST, SHACK_GAP, SHACK_HP, SHACK_SHARE, TELEPORTER_COST, TELEPORT_SECONDS, WAYPOINT_COST, WEAPON_SHARE, shackFor } from './sim/shacks';
+import { COINS_PER_SHACK, ROD_COST, ROD_GAP, SHACKS, SHACK_COST, SHACK_GAP, SHACK_HP, SHACK_SHARE, WEAPON_SHARE, shackFor } from './sim/shacks';
 import {
   BALL_DISPENSE_DELAY,
   BALL_PASS_DIST,
@@ -106,12 +105,11 @@ import { GameType, ZONES } from './sim/zones';
 import { EMOTES } from './sim/emotes';
 import { COINS_PER_DEER, DEER_ALARM, DEER_AWARE, DEER_BLIND, DEER_RUN, DEER_SIGHT, DEER_TOUCH, HERD_DELAY, HERD_SIZE, POINT_BLANK, POINT_BLANK_CALM, deerSightRange } from './sim/herding';
 import { COINS_PER_MUSHROOM, MUSHROOM_DELAY, MUSHROOM_PICK_TIME, MUSHROOM_SECONDS, mushroomSightRange } from './sim/mushrooms';
+import { legendDot, pct, r1 } from './buildings/format';
 import { BLIND_SPOT_ANGLE } from './sim/constants';
 import { COINS_PER_GLASS, DRY_GRIP, GLASS_SECONDS, STRIKE_RADIUS, STRIKE_WARNING, WET_GRIP } from './sim/storm';
 
-const r1 = (n: number) => (Math.round(n * 10) / 10).toString();
 const r2 = (n: number) => (Math.round(n * 100) / 100).toString();
-const pct = (f: number) => `${Math.round(f * 100)}%`;
 const at = (rank: number): Skills => ({ sight: rank, sixthSense: rank, running: rank });
 /** A table row with a skill's effect at rank 0, 4 and the maximum rank. */
 const rankRow = (what: string, f: (s: Skills) => number, unit: string, round = r1) =>
@@ -244,7 +242,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>${dot('shooting')}Pigeon shoot: where a flock of pigeons is now</li>
         <li>${dot('keepup')}Keep-up field: violet post with a ball on top</li>
         <li>${dot('devil')}Devil totem ${dot('angel')}Angel totem ${dot('survival')}Survival totem ${dot('revive')}Revival totem (ghosts only) ${dot('judge')}Judge totem (ghosts only)</li>
-        <li>Shacks, as little houses: ${dot('smithy')}smithy ${dot('bowyer')}bowyer ${dot('cobbler')}cobbler ${dot('vehicles')}vehicle shop (the living only) ${dot('shop')}market (with a gold coin; ghosts see it too); a white rim means you built it</li>
+        <li>Shacks, as little houses (the market's has a gold coin in it), and other buildings: ${SHACKS.map((b) => `${legendDot(b)}${b.name.toLowerCase()}`).join(' ')}. Ghosts see only markets. A white rim means you built it</li>
         <li>Zeppelins, as little airships in their owner's colour, wherever they are; a white rim means it is yours</li>
         <li>An orange ring: a survivor (your own group always, others while they light up)</li>
       </ul>`,
@@ -632,13 +630,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
       <p>Shacks sell weapons, boots, vehicles, clothes and songs for coins. <b>Players build them</b>. As long as no player has built one of some kind, a neutral one stands somewhere (see <i>Zones</i>).
       Only the living can see them, on the map too, except the market, which ghosts see and use as well. Walk up to one and press <kbd>E</kbd> to see what it sells; <kbd>E</kbd> or <kbd>Esc</kbd> closes it.</p>
       <ul>
-        <li>${dot('shop')}<b>Market</b> (a stall under a violet striped awning, with a gold coin): clothes and songs, for the living and for ghosts (see <i>Market</i>).</li>
-        <li>${dot('smithy')}<b>Smithy</b> (an orange gable roof and a chimney): melee weapons and the shield.</li>
-        <li>${dot('bowyer')}<b>Bowyer</b> (an open stand with a pointed green roof and a target): bows and the crossbow.</li>
-        <li>${dot('cobbler')}<b>Cobbler</b> (a round hut with a teal roof and a big boot): boots.</li>
-        <li>${dot('vehicles')}<b>Vehicle shop</b> (a hangar with a round blue roof and a little zeppelin on top): the bike and the zeppelin.</li>
-        <li>${dot('rod')}<b>Lightning rod</b> (a tall iron pole with a brass point and a yellow bolt): sells nothing, but guards the buildings around it from the storm.</li>
-        <li>${dot('waypoint')}<b>Waypoint</b> (a paved circle with a signpost) and ${dot('teleporter')}<b>teleporter</b> (a dark circle with a bright obelisk): see <i>Roads</i>.</li>
+        ${SHACKS.map((b) => `<li>${legendDot(b)}<b>${b.name}</b> (${b.manual.look}): ${b.manual.use}.</li>`).join('')}
       </ul>
       <h4>Building one</h4>
       <ul>
@@ -657,34 +649,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>You cannot harm your own. Its builder is told when someone damages it.</li>
         <li><b>Lightning</b> from a storm burns a shack down with one bolt, whoever built it.</li>
       </ul>
-      <h4>Lightning rods</h4>
-      <ul>
-        <li>A lightning rod guards every building within <b>${ROD_REACH} m</b> of it. A bolt that would hit one of them lands on the rod instead,
-        and kills whoever stands by it. Lightning does the rod no harm.</li>
-        <li>It is good for <b>one storm</b>: once the storm comes within reach, the rod crackles at its point, and when the storm has moved on, the rod is gone.
-        The next time, the shacks are on their own again unless someone builds a new one.</li>
-        <li>So it pays to build shacks of different kinds close together: one rod guards them all. Building one costs as much as one and a half shacks.</li>
-        <li>Blades and arrows bring it down like a shack (${SHACK_HP} hits), and it pays a devil the same.</li>
-      </ul>
-      <h4 id="roads">Roads</h4>
-      <ul>
-        <li>Everyone alive is <b>${pct(ROAD_SPEED - 1)} faster on a road</b>, on foot and by bike, whoever built it. Not while sneaking.</li>
-        <li>Roads run between <b>waypoints</b>. A waypoint costs ${WAYPOINT_COST} coins, and each road from it to a waypoint that is there already
-        costs <b>${ROAD_METER_COST} coin${ROAD_METER_COST === 1 ? '' : 's'} a meter</b> on top, so a road twice as long costs twice as much. A road spans at most ${ROAD_MAX} m.</li>
-        <li>While you place one, every waypoint in reach shows a digit and the price of a road to it: press the digit to turn that road on or off.
-        The nearest is on to begin with. You can connect to anyone's waypoints. After placing one you go on with the next; <kbd>X</kbd> stops.</li>
-        <li>Roads <b>curve</b>. They leave a waypoint along one of its four ways, so turning it bends the road, and they bend around trees and rocks by themselves.</li>
-        <li>A road <b>cannot go through a river</b>, but it takes a bridge that is close to its way.</li>
-        <li>A waypoint is brought down like a shack: ${SHACK_HP} hits (on its signpost), or one bolt of lightning. <b>All its roads go with it.</b> It pays a devil +${COINS_PER_WAYPOINT}. A lightning rod guards it too.</li>
-      </ul>
-      <h4>Teleporters</h4>
-      <ul>
-        <li>A teleporter is a waypoint that also takes you to <b>one other teleporter</b>, however far away. One costs <b>${TELEPORTER_COST} coins</b>, and it takes two.</li>
-        <li>The second one you build is linked to your first. <kbd>0</kbd> chooses another teleporter that has no link yet, also someone else's.</li>
-        <li>Stand on it and <b>hold <kbd>E</kbd></b> for ${r1(TELEPORT_SECONDS)} s. Anyone alive can use it, for free, but not on a bike. A stone that stuns you stops it.</li>
-        <li>A column of light stands on it when it goes somewhere. If one of the two comes down, the other goes nowhere until a new one is linked to it.</li>
-        <li>It comes down like a shack, and pays a devil +${COINS_PER_SHACK}. So does lightning burn it: mind where you put it, or build a lightning rod.</li>
-      </ul>
+      ${SHACKS.map((b) => b.manual.section?.() ?? '').join('')}
       <h4>Buying</h4>
       <ul>
         <li>You carry <b>one thing at a time</b>: what you buy takes the place of what you carry.</li>

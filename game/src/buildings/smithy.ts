@@ -1,0 +1,19 @@
+import { building } from './building';
+import { WEAPON_SHARE, weaponStock, weaponsOf } from './weaponShop';
+
+export const smithy = building({
+  id: 'melee',
+  key: 2,
+  name: 'Smithy',
+  article: 'a smithy',
+  blurb: 'Melee weapons and the shield.',
+  color: 0xe0662a,
+  share: WEAPON_SHARE,
+  playersPer: 20,
+  stock: (me, now, pictures) => weaponStock(weaponsOf(false), me, now, pictures),
+  legend: 'smithy',
+  manual: {
+    look: 'an orange gable roof and a chimney',
+    use: 'melee weapons and the shield',
+  },
+});

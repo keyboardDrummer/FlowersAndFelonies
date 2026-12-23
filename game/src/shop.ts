@@ -4,7 +4,7 @@ import { HumanInput } from './input';
 import { itemThumbnails } from './render/cosmetics';
 import { FREE_TRACK, TRACKS, ownsTrack } from './sim/tracks';
 import { shackEarned, shackShare } from './sim/shacks';
-import { escapeHtml } from './render/view';
+import { escapeHtml } from './buildings/format';
 import { eBusyHere } from './shack';
 
 /** The radio the shop's music tab plays songs on. */
