@@ -92,11 +92,11 @@ The three zones of the [designer guide](../designerGuide.md#zones) are separate 
 | | Start | Average | Warzone |
 | --- | --- | --- | --- |
 | Look | A bright spring day: blossom, petals, clouds | An autumn afternoon with falling leaves | A frozen forest: fog, snow, ice crystals and rivers of lava |
-| Flower blooms / pigeon shoots / keep-up fields | 3 / 3 / 3 | 1 / 1 / 3 | 1 / 1 / 2 |
+| Flower blooms / pigeon shoots / keep-up fields / hidden crowns | 3 / 3 / 3 / 2 | 1 / 1 / 3 / 4 | 1 / 1 / 2 / 2 |
 | Devil / angel / survival totems | none | 1 / 1 / 0 | 6 / 0 / 3 |
 | Solo safe games pay (flower hunt, pigeon shoot) | ×1 | ×1.5 | ×4 |
 | Herds of deer | 2 | 2 | 1 |
-| Cooperative and competitive safe games pay (keep-up, herding, mushrooms) | ×1 | ×1.5 | ×3.5 |
+| Cooperative and competitive safe games pay (keep-up, herding, hidden crown, mushrooms) | ×1 | ×1.5 | ×3.5 |
 | A pickpocket takes | ×1 | ×1 | ×2 |
 | Dangerous games pay | ×1 | ×1 | ×2 |
 | Bots call for duels | no, but they answer a human | now and then | often |
@@ -106,7 +106,7 @@ The three zones of the [designer guide](../designerGuide.md#zones) are separate 
 The zone is part of the world (`World.zone`), and the host tells its guests which one it is, so everyone generates the same
 landscape. Attacks, stealing and duels work the same in every zone. A neutral shack stands somewhere
 of each kind that no player or bot has built; it goes once one is built, and comes back when the last of those is brought down.
-The start zone is a smaller map, 260 × 260 m instead of 320 × 320 m, with three blooms, three pigeon shoots and three keep-up fields.
+The start zone is a smaller map, 260 × 260 m instead of 320 × 320 m, with three blooms, three pigeon shoots, three keep-up fields and two hidden crowns.
 
 ### Controls
 
@@ -129,7 +129,7 @@ The start zone is a smaller map, 260 × 260 m instead of 320 × 320 m, with thre
 | Z | Build (1 to 8: shacks, a lightning rod, a waypoint, a teleporter): then F or click places it, the wheel or Z turns it, X cancels |
 | M | Music on or off |
 | N | Radio: the next song you own (Shift+N: the one before) |
-| K | Debug mode on or off (only in your own private game or a playtest): shows the middle and the edge of each flower bloom (and on the map also where it is headed), every deer with a beam above it, red when it is cornered, every mushroom with a purple beam above it, and every pigeon, Sight or not, with a marker over it that shows through the leaves (yellow sitting, orange landing, blue up in the sky), also on the map |
+| K | Debug mode on or off (only in your own private game or a playtest): shows the middle and the edge of each flower bloom (and on the map also where it is headed), every deer with a beam above it, red when it is cornered, every mushroom with a purple beam above it, every hidden crown with a gold beam (pink while someone wears it), and every pigeon, Sight or not, with a marker over it that shows through the leaves (yellow sitting, orange landing, blue up in the sky), also on the map |
 | H / P | Manual (abilities, keys, the games and scoring; also on the start screen) / pause (pause only works when playing alone) |
 
 ## How the design doc rules map to the game
@@ -149,6 +149,20 @@ The start zone is a smaller map, 260 × 260 m instead of 320 × 320 m, with thre
 | Main skills: Sight, Sixth sense: quests, Running | 12 skill points to spend before playing. Sight sets how far you see flowers (and bush-hidden ones) and notice totems, Sixth sense the size and refill speed of the Sixth sense bar and the reach of its spells, Running sprint speed and stamina |
 | Coins visible on every player | Shown on name tags and the leaderboard |
 | Death and the ghost walk | Anyone hit by a sword or an arrow becomes a ghost where they fell. Ghosts drift through the living, cannot pick or fight, and find their way (Sixth sense helps) to one of the revival totems (twelve on the usual map, so the nearest is about 40 m away); each has a few charges, and moves elsewhere when they run out. A revived player cannot be hit for 3 s |
+
+## Hidden crown
+
+| Topic | What it does |
+| --- | --- |
+| Idea | One player hides with a crown, the others look for them, anywhere on the map. The rules and numbers are in `src/sim/crown.ts` |
+| Taking it | E at the crown, on the ground or on the head of someone you see. For 8 s nobody can see you: a head start |
+| Pay | 20 coins every 2 s while someone else is within 45 m of the wearer, double with one of them within 6 m. Nothing during the head start |
+| Glint and dash | After 8 s, and then sooner each time (down to every 4 s), everyone sees the wearer for 1.5 s, and the map and compass keep showing where that was. Then nobody sees them for 1.5 s: time to dash somewhere else |
+| Moving | There is no area to stay in: the wearer can go anywhere. They sneak at 90% of walking speed (others: 80%) and otherwise go at 85% of the usual speeds. More than 8 s within 5 m of one place pays nothing until they move on |
+| Finding | The usual sneaking rules, but quicker: keep looking right at where they are for 1.5 s |
+| Losing it | Getting on a bike or dying drops it. From when it is first taken it lasts 5 minutes, however often it is stolen. Then it disappears, and 8 s later a new one comes up elsewhere, at least 50 m from every living player if there is room |
+| Bots | Know only what they see. Seekers fan out and circle bush after bush, always moving, and run to a glint. With the crown they dash far away while unseen, run from whoever sees them, and keep slipping from bush to bush |
+| Playtest | `Hidden crown` in the Playtests menu starts you about 30 m from a crown, with seven bots further off on all sides |
 
 ## Pigeon shoot
 
@@ -474,7 +488,7 @@ mean, and only when that player can see it (within 30 m, in view). Bots do not a
   when they walk onto the field). With a human near an empty field to ask, it finds that field worth going to. A human gets one
   invitation a minute at most, whichever game it is for.
 - 😠 Pack hunters are angry at a human who walks into a place that is full already (`src/sim/manners.ts`): five others in a bloom or
-  at a pigeon shoot, six at keep-up. They start after 2 s and repeat it every 8 s.
+  at a pigeon shoot, six at keep-up, eight at a hidden crown. They start after 2 s and repeat it every 8 s.
 - Lone wolves shoot a stone at that human instead, together one every 6 s at most; one that carries a blade or a
   bow shows 😠 and goes to kill them, though the kill pays nothing: for up to 20 s, as long as it sees them within 35 m, and
   holding back while anyone else is in the way. With a shield it only looks angry. It all stops when the human leaves or the place is no longer full. Someone who was there before the crowd is left in peace.

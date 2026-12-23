@@ -41,7 +41,7 @@ export interface Zone {
   /** Half the width of the map (it wraps around); left out: 160 m. Fewer meters, more games per walk: the land's counts below are for this size. */
   halfSize?: number;
   /** How many of each game there are. Left out: the usual number (see sim.ts). */
-  games: { blooms?: number; mushrooms?: number; herds?: number; shootSpots?: number; ballFields?: number; };
+  games: { blooms?: number; mushrooms?: number; herds?: number; shootSpots?: number; ballFields?: number; crowns?: number };
   totems: { devil?: number; angel?: number; survival?: number; judge?: number };
   /** How many storm clouds drift over the map, striking with lightning (see storm.ts). Left out: none. */
   storms?: number;
@@ -77,7 +77,7 @@ export const PLAIN: Zone = {
 
 /**
  * The numbers of games follow the shares in the designer guide. Solo safe: flower hunt and pigeon shoot. Cooperative safe:
- * keep-up and herding. Competitive safe: mushrooms. Competitive dangerous: the devil, angel and survival quests, and duels.
+ * keep-up and herding. Competitive safe: the hidden crown and mushrooms. Competitive dangerous: the devil, angel and survival quests, and duels.
  * Competitive risky is pickpocketing: it has no place of its own, so it is not counted here. (The warzone
  * has one flower hunt and one pigeon shoot: a little over its share, but fewer would leave one of them out.)
  */
@@ -86,11 +86,11 @@ export const ZONES: (Zone & { id: ZoneId })[] = [
     id: 'start',
     name: 'Start',
     title: 'Start zone',
-    blurb: 'Sunny meadows with long views, and two roaming storm clouds. Safe games: flower hunts, pigeon shoots, keep-up, herding and mushrooms.',
+    blurb: 'Sunny meadows with long views, and two roaming storm clouds. Safe games: flower hunts, pigeon shoots, keep-up, herding, hidden crowns and mushrooms.',
     danger: 'Nobody is paid to attack you; mind the lightning',
     multiplier: { soloSafe: 1, cooperativeSafe: 1, competitiveSafe: 1, competitiveRisky: 1, competitiveDangerous: 1 },
     halfSize: 130,
-    games: { blooms: 3, mushrooms: 3, herds: 2, shootSpots: 3, ballFields: 3 },
+    games: { blooms: 3, mushrooms: 3, herds: 2, shootSpots: 3, ballFields: 3, crowns: 2 },
     totems: { devil: 0, angel: 0, survival: 0, judge: 3 },
     storms: 2,
     reviveDistance: 28,
@@ -103,10 +103,10 @@ export const ZONES: (Zone & { id: ZoneId })[] = [
     id: 'average',
     name: 'Average',
     title: 'Average zone',
-    blurb: 'Autumn woods and streams, and one roaming storm cloud. Safe games that pay more. Mind your pockets, and the odd devil.',
+    blurb: 'Autumn woods and streams, and one roaming storm cloud. Safe games that pay more, hidden crowns most of all. Mind your pockets, and the odd devil.',
     danger: 'You can be robbed, now and then killed; mind the lightning',
     multiplier: { soloSafe: 1.5, cooperativeSafe: 1.5, competitiveSafe: 1.5, competitiveRisky: 1, competitiveDangerous: 1 },
-    games: { blooms: 1, mushrooms: 2, herds: 2, shootSpots: 1, ballFields: 3 },
+    games: { blooms: 1, mushrooms: 2, herds: 2, shootSpots: 1, ballFields: 3, crowns: 4 },
     totems: { devil: 1, angel: 1, survival: 0, judge: 2 },
     storms: 1,
     reviveDistance: 40,
@@ -122,7 +122,7 @@ export const ZONES: (Zone & { id: ZoneId })[] = [
     blurb: 'Snowy forest cut by rivers of lava, with few bridges. Devils and survivals everywhere; the few safe games pay a fortune.',
     danger: 'Expect to die, often',
     multiplier: { soloSafe: 4, cooperativeSafe: 3.5, competitiveSafe: 3.5, competitiveRisky: 2, competitiveDangerous: 2 },
-    games: { blooms: 1, mushrooms: 2, herds: 1, shootSpots: 1, ballFields: 2 },
+    games: { blooms: 1, mushrooms: 2, herds: 1, shootSpots: 1, ballFields: 2, crowns: 2 },
     totems: { devil: 6, angel: 0, survival: 3, judge: 1 },
     reviveDistance: 58,
     duelWish: 1,

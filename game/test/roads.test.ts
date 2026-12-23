@@ -13,7 +13,7 @@ import { World } from '../src/sim/world';
 const world = new World(7);
 const skills = { sight: 4, sixthSense: 4, running: 4 };
 const DT = 1 / 30;
-const quiet = { blooms: 0, shootSpots: 0 };
+const quiet = { blooms: 0, shootSpots: 0, crowns: 0 };
 
 function run(sim: Sim, p: Player, seconds: number, input: Partial<Player['input']>) {
   for (let t = 0; t < seconds - 1e-6; t += DT) {

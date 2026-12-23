@@ -32,6 +32,7 @@ import { Wardrobe, sanitizeWardrobe } from './sim/cosmetics';
 import { Weapon, isWeapon } from './sim/weapons';
 import { Boot, isBoot } from './sim/boots';
 import { Deer, DEER_SPEED } from './sim/herding';
+import type { CrownSpot } from './sim/crown';
 import type { Mushroom } from './sim/mushrooms';
 import { Bike } from './sim/bike';
 import { ZEPPELIN_TOP, Zeppelin } from './sim/zeppelin';
@@ -185,6 +186,7 @@ export interface Snapshot {
   players: PlayerState[];
   flowers: Flower[];
   mushrooms?: Mushroom[];
+  crowns?: CrownSpot[];
   deer?: Deer[];
   events: SimEvent[];
   results: GameResult[];
@@ -710,6 +712,7 @@ export function makeSnapshot(sim: Sim): Snapshot {
     players: sim.players.map(({ input: _input, ...rest }) => rest),
     flowers: sim.flowers,
     mushrooms: sim.mushrooms,
+    crowns: sim.crowns,
     deer: sim.deer,
     events: sim.events.slice(-20),
     results: sim.results.slice(-5),
@@ -912,6 +915,7 @@ export class Guest {
     sim.arrows.splice(0, sim.arrows.length, ...s.arrows.map((a) => ({ ...a })));
     sim.flowers.splice(0, sim.flowers.length, ...s.flowers);
     sim.mushrooms.splice(0, sim.mushrooms.length, ...(s.mushrooms ?? []));
+    sim.crowns.splice(0, sim.crowns.length, ...(s.crowns ?? []));
     // Copies, that stay where they are drawn and glide to where the host has them.
     const drawnDeer = new Map(sim.deer.map((d) => [d.id, d.pos]));
     this.deerTargets.clear();

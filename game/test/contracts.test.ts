@@ -11,7 +11,7 @@ const skills = { sight: 4, sixthSense: 4, running: 4 };
 const world = new World(7);
 
 function game() {
-  const sim = new Sim(world, 3, { blooms: 0, mushrooms: 0, herds: 0, shootSpots: 0, ballFields: 0 });
+  const sim = new Sim(world, 3, { blooms: 0, mushrooms: 0, herds: 0, shootSpots: 0, ballFields: 0, crowns: 0 });
   const at = sim.findTotemSpot();
   const add = (name: string, dx: number, coins = 1000) => {
     const p = sim.addPlayer({ name, color: 0, skills, isHuman: true, pos: { x: at.x + dx, z: at.z } });
