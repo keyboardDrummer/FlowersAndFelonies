@@ -343,6 +343,15 @@ The orbs circling a revival totem show its charges.
 | Bots shop | A living bot between two games, or looking for flowers without a clue, visits a market within 80 m at most every 2 minutes, and buys clothes or a song for at most a third of its coins. Ghost bots shop on the way to a revival totem |
 | Bots wreck | A devil bot goes for a shack within 60 m unless a victim is within 10 m |
 
+### Monuments
+
+| Rule | Detail |
+| --- | --- |
+| A statue of yourself (`src/sim/monuments.ts`) | Z, then 6: choose a size (3 to 12 m), one of six poses, stone, bronze, silver or gold (looks only) and a text of up to 80 characters, then place it like a shack. It shows your name, and wears what you wore |
+| Hella expensive | 500 · size² coins: 4500 for 3 m, 72000 for 12 m |
+| Hits | 10 per meter, from anyone but the builder. Lightning counts as one hit. A devil gets the +200 of a shack; bots leave monuments alone |
+| Donation box | E next to it reads it and gives coins to its builder at once, while they are in the game |
+
 ### Boots
 
 Cobblers sell boots, worn next to a weapon and lost on death (`src/sim/boots.ts`):
@@ -462,7 +471,7 @@ bird in flight, and it takes up to 0.8 s extra to line up the next one, so human
 - `src/shop.ts`, `src/wardrobe.ts`: the shop's inventory panel, and saving coins and clothes in the browser.
 - `src/sim/boots.ts`: the boots, and how stamina and speed work in each.
 - `src/sim/bike.ts`, `src/render/bike.ts`: the bike's numbers and its model (the riding itself is in `sim.ts`).
-- `src/sim/weapons.ts`, `src/shack.ts`, `src/render/weapons.ts`: the weapons and shield, what a shack sells, and the weapon models; `src/sim/shacks.ts`, `src/render/shacks.ts`: the shacks players build, and their models.
+- `src/sim/weapons.ts`, `src/shack.ts`, `src/render/weapons.ts`: the weapons and shield, what a shack sells, and the weapon models; `src/sim/shacks.ts`, `src/render/shacks.ts`: the shacks players build, and their models; `src/sim/monuments.ts`, `src/monument.ts`, `src/render/monuments.ts`: monuments, their window and their model.
 - `src/net.ts`: browser-hosted multiplayer over WebRTC.
 - `src/audio.ts`: generated music and sound effects (Web Audio, no audio files). Each song is a style (chords, scale, instruments, drum patterns); the music speeds up and adds drums during a hunt, and gets more urgent in the last 15 seconds of your own hunt.
 - `src/hud.ts`, `src/input.ts`, `src/main.ts`: overlay, controls and the game loop.

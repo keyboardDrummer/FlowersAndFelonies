@@ -38,11 +38,13 @@ import { Arena, Bridge, STREAM_HALF_WIDTH, World } from '../sim/world';
 import { COSMETICS, Outfit, SLOTS, Slot } from '../sim/cosmetics';
 import { buildCosmetic, displayModel } from './cosmetics';
 import { buildWeapon, onLeftArm, weaponDisplay } from './weapons';
-import { buildShack, shackPreview } from './shacks';
+import { buildBuilding, shackPreview } from './shacks';
+import { MonumentLook, disposeMonument, twinkle } from './monuments';
 import { Picture, Sharpness, loadPicture } from '../quality';
 import { mergeStatic } from './merge';
 import { GpuTimer } from './gpuTimer';
-import { Shack, ShackKind, seenByGhosts, shackSpec } from '../sim/shacks';
+import { Shack, ShackKind, extraRoom, seenByGhosts, shackHeight, shackSpec } from '../sim/shacks';
+import { finishSpec, monumentHp, monumentWear } from '../sim/monuments';
 import { bootLift, buildBoot } from './boots';
 import { Boot } from '../sim/boots';
 import { ROTTEN_MAT, buildMushroom } from './mushrooms';
@@ -142,6 +144,8 @@ interface ShackView {
   /** The shack as last seen, and the state its model shows. */
   shack: Shack;
   hp: number;
+  /** Which model it has: a shack looks worse after every hit, a monument only now and then. */
+  state: number;
   /** When it was last hit (it shakes), last puffed smoke, and when it came down (a heap of rubble for a while). */
   hitAt: number;
   smokeAt: number;
@@ -153,6 +157,7 @@ interface ShackView {
 /** A fallen shack collapses in this time, and its rubble lies there this long. */
 const COLLAPSE_SECONDS = 0.45;
 const RUBBLE_SECONDS = 10;
+const WOOD_CHIPS = [0x8a5a2e, 0xb07a40, 0x4a3020];
 /** The sign of a quest is drawn from this close (meters). */
 const OFFER_SIGN_RANGE = 50;
 
@@ -1830,9 +1835,10 @@ export class WorldView {
       else if (e.type === 'block') this.burst(e.at, y + 1.1, [0xfff2b0], 10, 4, 6);
       else if (e.type === 'bikeEnd') this.burst(e.at, y + 0.5, [0x1f9e8f, 0xc9d1d9, 0x2b2b33], 34, 4, 9, 1.6);
       else if (e.type === 'build') this.burst(e.at, y + 0.8, [0xd8c39a, 0xb07a40, 0xffffff], 40, 3.5, 4, 1.5);
-      else if (e.type === 'shackHit') this.burst(e.at, y + 1.3, [0x8a5a2e, 0xb07a40, 0x4a3020], 26, 5, 10, 1.8);
+      else if (e.type === 'donate') this.burst(e.at, y + 1.5, [0xffcc33, 0xffe680], 24, 3, 6, 1.2);
+      else if (e.type === 'shackHit') this.burst(e.at, y + 1.3, this.chipsAt(e.at), 26, 5, 10, 1.8);
       else if (e.type === 'shackDown') {
-        this.burst(e.at, y + 1.2, [0x8a5a2e, 0xb07a40, 0x4a3020, ...(this.shackColorAt(e.at) ?? [])], 80, 7, 11, 2.4);
+        this.burst(e.at, y + 1.2, this.chipsAt(e.at, true), 80, 7, 11, 2.4);
         this.burst(e.at, y + 0.5, [0x9a9088, 0xb8afa6], 40, 3, -0.4, 3);
       }
       else if (e.type === 'pass') this.burst(e.at, y + 2, [0xff5252, 0x40c4ff, 0xffd740, 0xffffff], 14, 3, 5);
@@ -2493,7 +2499,8 @@ export class WorldView {
       const n = stacked.get(on) ?? 0;
       stacked.set(on, n + 1);
       const p = this.near(at);
-      s.obj.position.set(p.x, sim.world.groundAt(at) + (o.shack !== undefined ? 3.9 : LABEL_Y + 0.7) + n * 0.75, p.z);
+      const building = o.shack !== undefined ? sim.shacks.find((x) => x.id === o.shack) : undefined;
+      s.obj.position.set(p.x, sim.world.groundAt(at) + (building ? Math.max(3.9, shackHeight(building) + 1) : LABEL_Y + 0.7) + n * 0.75, p.z);
       const terms = o.kind === 'kill' ? `Kill ${escapeHtml(o.what)} · ◉ ${o.pay}` : `Protect · ◉ ${o.pay}/min${o.stake ? ` · −${o.stake} if it fails` : ''}`;
       const html = `📜 ${terms}`;
       if (html !== s.html) s.obj.element.innerHTML = s.html = html;
@@ -2508,12 +2515,17 @@ export class WorldView {
     for (const shack of this.sim.shacks) {
       live.add(shack.id);
       let hv = this.shackViews.get(shack.id);
-      if (!hv || hv.hp !== shack.hp) {
+      const state = shack.monument ? monumentWear(shack.monument, shack.hp) : shack.hp;
+      if (hv && shack.hp !== hv.hp) {
+        if (shack.hp < hv.hp) hv.hitAt = time;
+        hv.hp = shack.hp;
+      }
+      if (!hv || hv.state !== state) {
         // New, or hit: the model of the state it is in now.
-        const group = buildShack(shack.kind, shack.hp);
+        const group = buildBuilding(shack);
         if (hv) this.dropShack(hv);
         this.scene.add(group);
-        hv = { group, shack, hp: shack.hp, hitAt: hv && shack.hp < hv.hp ? time : -Infinity, smokeAt: 0, fellAt: null, showing: hv?.showing ?? shack.id * 5, shownAt: 0 };
+        hv = { group, shack, hp: shack.hp, state, hitAt: hv?.hitAt ?? -Infinity, smokeAt: 0, fellAt: null, showing: hv?.showing ?? shack.id * 5, shownAt: 0 };
         this.shackViews.set(shack.id, hv);
       }
       hv.shack = shack;
@@ -2524,7 +2536,8 @@ export class WorldView {
         if (hv.fellAt === null) {
           // It falls apart into a heap of what it was made of.
           hv.fellAt = time;
-          const rubble = buildShack(shack.kind, 1);
+          const rubble = buildBuilding(shack, 1);
+          rubble.getObjectByName('glints')?.removeFromParent();
           this.dropShack(hv);
           this.scene.add((hv.group = rubble));
         }
@@ -2552,7 +2565,8 @@ export class WorldView {
       }
       // A blow shakes it.
       const shake = Math.max(0, 1 - (time - hv.hitAt) / 0.4);
-      g.rotation.z = shake * 0.07 * Math.sin(time * 55);
+      g.rotation.z = (shake * 0.07 * Math.sin(time * 55)) / (1 + extraRoom(shack) * 3);
+      if (shack.monument) twinkle(group, time + id * 1.7);
       const sign = group.getObjectByName('sign');
       if (sign) sign.rotation.y = time * 1.2;
       // A lightning rod that has had its storm crackles at its point until the storm is gone, and it with it.
@@ -2564,7 +2578,7 @@ export class WorldView {
       const display = group.getObjectByName('display');
       if (display) this.showOff(hv, display, time);
       // About to fall, it smokes.
-      if (shack.hp <= 1 && time - hv.smokeAt > 0.35 && dist(shack.pos, me.pos) < 60) {
+      if (shack.hp <= (shack.monument ? monumentHp(shack.monument.size) * 0.1 : 1) && time - hv.smokeAt > 0.35 && dist(shack.pos, me.pos) < 60) {
         hv.smokeAt = time;
         this.burst(shack.pos, ground + 2, [0x3a3532, 0x57504b, 0x6f6862], 2, 1.1, -0.9, 2.2);
       }
@@ -2587,27 +2601,33 @@ export class WorldView {
 
   private dropShack(hv: ShackView) {
     this.scene.remove(hv.group);
+    disposeMonument(hv.group);
     hv.group.traverse((o) => o instanceof THREE.Mesh && o.geometry.dispose());
   }
 
-  /** The roof colour of the shack that stands (or just fell) here. */
-  private shackColorAt(at: Vec2): number[] | undefined {
-    for (const hv of this.shackViews.values()) if (dist(hv.shack.pos, at) < 0.1) return [shackSpec(hv.shack.kind).color];
-    return undefined;
+  /** What flies off the building that stands (or just fell) here when it is hit: wood, or what a monument is made of. */
+  private chipsAt(at: Vec2, roof = false): number[] {
+    for (const { shack } of this.shackViews.values()) {
+      if (dist(shack.pos, at) >= 0.1) continue;
+      if (shack.monument) return [finishSpec(shack.monument.finish).color, 0x8f8d86, 0x5c5a55];
+      if (roof) return [...WOOD_CHIPS, shackSpec(shack.kind).color];
+    }
+    return WOOD_CHIPS;
   }
 
-  private preview: { kind: ShackKind; view: ReturnType<typeof shackPreview> } | null = null;
+  private preview: { key: string; view: ReturnType<typeof shackPreview> } | null = null;
 
   /** Shows where you are about to build a shack (null: you are not building). */
-  previewShack(at: { kind: ShackKind; pos: Vec2; turn: number; ok: boolean } | null) {
-    if (this.preview && this.preview.kind !== at?.kind) {
+  previewShack(at: { kind: ShackKind; pos: Vec2; turn: number; ok: boolean; monument?: MonumentLook } | null) {
+    const key = at ? JSON.stringify([at.kind, at.monument]) : '';
+    if (this.preview && this.preview.key !== key) {
       this.scene.remove(this.preview.view.group);
       this.preview.view.group.traverse((o) => o instanceof THREE.Mesh && o.geometry.dispose());
       this.preview = null;
     }
     if (!at) return;
     if (!this.preview) {
-      this.preview = { kind: at.kind, view: shackPreview(at.kind) };
+      this.preview = { key, view: shackPreview(at.kind, at.monument) };
       this.scene.add(this.preview.view.group);
     }
     const { group, paint } = this.preview.view;

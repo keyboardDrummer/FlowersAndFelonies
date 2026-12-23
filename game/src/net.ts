@@ -34,6 +34,7 @@ import { Deer, DEER_SPEED } from './sim/herding';
 import type { Mushroom } from './sim/mushrooms';
 import { Bike } from './sim/bike';
 import { BuildOrder, Shack, isShackKind } from './sim/shacks';
+import { cleanDesign, isDonation } from './sim/monuments';
 import { Offer, OfferOrder, isOfferOrder } from './sim/offers';
 import { Glass, Storm } from './sim/storm';
 import { Zone, ZoneId } from './sim/zones';
@@ -618,8 +619,18 @@ const cleanOffer = ({ kind, shack, target, pay, stake, minutes }: OfferOrder): O
   minutes,
 });
 
+/** Only what belongs in a building order; undefined when it makes no sense. */
+function cleanBuild(b: BuildOrder | undefined): BuildOrder | undefined {
+  if (!isShackKind(b?.kind)) return undefined;
+  const turn = Number.isFinite(b.turn) ? b.turn : 0;
+  if (b.kind !== 'monument') return { kind: b.kind, turn };
+  const monument = cleanDesign(b.monument);
+  return monument && { kind: b.kind, turn, monument };
+}
+
 export function sanitizeInput(prev: PlayerInput, i: PlayerInput): PlayerInput {
   const num = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) ? x : 0);
+  const build = prev.build ?? cleanBuild(i?.build);
   // Sense, seek, use and jump are one-shot: keep them set until the game has used them.
   return {
     move: clampLen(v(num(i?.move?.x), num(i?.move?.z)), 1),
@@ -646,7 +657,8 @@ export function sanitizeInput(prev: PlayerInput, i: PlayerInput): PlayerInput {
     ...(prev.boots || isBoot(i?.boots) ? { boots: prev.boots ?? (i.boots as Boot) } : {}),
     ...(prev.buyBike || i?.buyBike ? { buyBike: true } : {}),
     ...(prev.mount || i?.mount ? { mount: true } : {}),
-    ...(prev.build || isShackKind(i?.build?.kind) ? { build: prev.build ?? ({ kind: i.build!.kind, turn: num(i.build!.turn) } satisfies BuildOrder) } : {}),
+    ...(build ? { build } : {}),
+    ...(prev.donate || isDonation(i?.donate) ? { donate: prev.donate ?? { to: i.donate!.to, amount: i.donate!.amount } } : {}),
     ...(prev.offer || isOfferOrder(i?.offer) ? { offer: prev.offer ?? cleanOffer(i.offer!) } : {}),
     ...(prev.takeOffer !== undefined || typeof i?.takeOffer === 'number' ? { takeOffer: prev.takeOffer ?? i.takeOffer } : {}),
     ...(typeof i?.aim === 'number' && Number.isFinite(i.aim) ? { aim: i.aim } : {}),
@@ -1022,7 +1034,7 @@ export class InputPump {
   push(i: PlayerInput, step: number) {
     const p = this.pending;
     this.pending = p
-      ? { ...i, sense: p.sense || i.sense, use: p.use || i.use, jump: p.jump || i.jump, seek: i.seek ?? p.seek, senseFriends: i.senseFriends ?? p.senseFriends, ritual: i.ritual ?? p.ritual, duelFriends: i.ritual ? i.duelFriends : p.duelFriends, buy: i.buy ?? p.buy, wear: i.wear ?? p.wear, arm: i.arm ?? p.arm, boots: i.boots ?? p.boots, build: i.build ?? p.build, offer: i.offer ?? p.offer, takeOffer: i.takeOffer ?? p.takeOffer, buyBike: i.buyBike || p.buyBike, mount: i.mount || p.mount }
+      ? { ...i, sense: p.sense || i.sense, use: p.use || i.use, jump: p.jump || i.jump, seek: i.seek ?? p.seek, senseFriends: i.senseFriends ?? p.senseFriends, ritual: i.ritual ?? p.ritual, duelFriends: i.ritual ? i.duelFriends : p.duelFriends, buy: i.buy ?? p.buy, wear: i.wear ?? p.wear, arm: i.arm ?? p.arm, boots: i.boots ?? p.boots, build: i.build ?? p.build, donate: i.donate ?? p.donate, offer: i.offer ?? p.offer, takeOffer: i.takeOffer ?? p.takeOffer, buyBike: i.buyBike || p.buyBike, mount: i.mount || p.mount }
       : i;
     this.timer -= step;
     if (this.timer <= 0) {

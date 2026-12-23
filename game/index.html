@@ -57,7 +57,7 @@
         <p id="menu-error"></p>
         <p class="small">
           <kbd>WASD</kbd> move · <kbd>Shift</kbd> sprint · <kbd>Space</kbd> jump · <kbd>C</kbd> sneak · mouse look (click to lock) · <kbd>E</kbd> start / pick / serve / totem ·
-          <kbd>F</kbd> or click: attack, sling or shield · mouse up (or <kbd>R</kbd>/<kbd>V</kbd>) aims up · <kbd>T</kbd> find a totem · <kbd>G</kbd> sense friends · <kbd>Z</kbd> build a shack · <kbd>J</kbd> player quests · hold <kbd>Tab</kbd> map · <kbd>M</kbd> music · <kbd>N</kbd> radio · <kbd>L</kbd> picture · <kbd>H</kbd> manual · <kbd>P</kbd> pause
+          <kbd>F</kbd> or click: attack, sling or shield · mouse up (or <kbd>R</kbd>/<kbd>V</kbd>) aims up · <kbd>T</kbd> find a totem · <kbd>G</kbd> sense friends · <kbd>Z</kbd> build a shack or a monument · <kbd>J</kbd> player quests · hold <kbd>Tab</kbd> map · <kbd>M</kbd> music · <kbd>N</kbd> radio · <kbd>L</kbd> picture · <kbd>H</kbd> manual · <kbd>P</kbd> pause
         </p>
         <p id="version" class="small"></p>
         <details id="playtest">
@@ -79,7 +79,7 @@
       <div id="prompt"></div>
       <div id="board"></div>
       <canvas id="minimap" width="180" height="180"></canvas>
-      <div id="bigmap-wrap"><canvas id="bigmap"></canvas><div class="bigmap-legend"><span class="lg hunt">flower you can see</span><span class="lg shoot">pigeon shoot</span><span class="lg keepup">keep-up field</span><span class="lg devil">devil totem</span><span class="lg angel">angel totem</span><span class="lg revive">revival totem (ghosts only)</span><span class="lg survival">survival totem</span><span class="lg judge">judge totem (ghosts only)</span><span class="lg shop">shop (ghosts only)</span><span class="lg smithy">smithy</span><span class="lg bowyer">bowyer</span><span class="lg cobbler">cobbler</span></div></div>
+      <div id="bigmap-wrap"><canvas id="bigmap"></canvas><div class="bigmap-legend"><span class="lg hunt">flower you can see</span><span class="lg shoot">pigeon shoot</span><span class="lg keepup">keep-up field</span><span class="lg devil">devil totem</span><span class="lg angel">angel totem</span><span class="lg revive">revival totem (ghosts only)</span><span class="lg survival">survival totem</span><span class="lg judge">judge totem (ghosts only)</span><span class="lg shop">shop (ghosts only)</span><span class="lg smithy">smithy</span><span class="lg bowyer">bowyer</span><span class="lg cobbler">cobbler</span><span class="lg monument">monument</span></div></div>
       <div id="meters">
         <div class="meter"><span id="stamina-label">Stamina (Shift)</span><div class="bar"><div id="stamina-fill"></div></div></div>
         <div class="meter"><span id="sense-label">Sixth sense</span><div class="bar"><div id="sense-fill"></div></div></div>
@@ -91,6 +91,7 @@
       <div id="result"></div>
       <div id="shop"></div>
       <div id="shack"></div>
+      <div id="monument"></div>
       <div id="invite">
         <button id="invite-btn">Invite friends</button>
         <div id="invite-out"></div>

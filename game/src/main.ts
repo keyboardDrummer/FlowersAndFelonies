@@ -6,6 +6,7 @@ import { Manual } from './manual';
 import { versionLine } from './version';
 import { ShopPanel } from './shop';
 import { ShackPanel } from './shack';
+import { MonumentPanel } from './monument';
 import { OfferMenu } from './offerMenu';
 import { shotStats, weaponClass } from './sim/weapons';
 import { FREE_TRACK, ownsTrack, radioStations, track } from './sim/tracks';
@@ -381,7 +382,22 @@ function run(
   // The radio plays only songs you own: a remembered station you no longer own falls back to the free one.
   if (!ownsTrack(me.owned, music.track)) music.setTrack(FREE_TRACK);
   let songsOwned = me.owned.filter((id) => track(id)).length;
-  const hud = new Hud(sim, me, view, () => shop.isOpen || shack.isOpen);
+  const hud = new Hud(sim, me, view, () => shop.isOpen || shack.isOpen || monument.isOpen);
+  const monument = new MonumentPanel(sim, me, input);
+  monument.onOpen = () => {
+    hud.closeMenus();
+    input.placing = null;
+  };
+  monument.onPlace = (d) => {
+    input.place('monument', d);
+    // Back to looking around with the mouse, where the browser allows it.
+    try {
+      const r = view.canvas.requestPointerLock?.() as unknown;
+      if (r instanceof Promise) r.catch(() => {});
+    } catch {
+      /* F places it too */
+    }
+  };
   const offers = new OfferMenu(sim, me);
   offers.onMake = (o) => input.makeOffer(o);
   offers.onTake = (id) => input.takeOffer(id);
@@ -393,6 +409,7 @@ function run(
   hud.onSenseFriends = (tags) => input.queueFriendSense(tags);
   hud.onRitual = (kind, friends) => input.queueRitual(kind, friends);
   hud.onPlace = (kind) => input.place(kind);
+  hud.onDesignMonument = () => monument.openDesign();
   hud.onTurnShack = (dir) => input.turnShack(dir);
   hud.onStopPlacing = () => (input.placing = null);
   hud.onFound = (t) => {
@@ -466,6 +483,7 @@ function run(
         : e.type === 'grab' ? (byMe ? 'arm' : null)
         : e.type === 'arm' ? (byMe ? 'arm' : mine ? 'catch' : null)
         : e.type === 'build' ? (byMe || close(e.at, 40) ? 'hammer' : null)
+        : e.type === 'donate' ? (byMe ? 'arm' : mine ? 'loot' : null)
         : e.type === 'shackHit' ? (mine || close(e.at, 40) ? 'crack' : null)
         : e.type === 'shackDown' ? (byMe && me.quest?.kind === 'devil' ? 'wreckPaid' : mine || close(e.at, 60) ? 'crash' : null)
         : e.type === 'revenge' ? (byMe ? 'quest' : mine ? 'gasp' : null)
@@ -544,13 +562,15 @@ function run(
     if (me.ghost) input.placing = null;
     const placing = (hud.placing = input.placing);
     if (placing) {
-      placing.problem = sim.buildProblem(me, view.cameraYaw, placing.kind);
-      view.previewShack({ kind: placing.kind, pos: sim.buildSpot(me, view.cameraYaw), turn: input.placingTurn(), ok: !placing.problem });
+      placing.problem = sim.buildProblem(me, view.cameraYaw, placing.kind, placing.monument);
+      const monument = placing.monument && { ...placing.monument, outfit: me.outfit };
+      view.previewShack({ kind: placing.kind, monument, pos: sim.buildSpot(me, view.cameraYaw, monument), turn: input.placingTurn(), ok: !placing.problem });
     } else view.previewShack(null);
     view.update(dt, now / 1000);
     hud.update(dt);
     shop.update();
     shack.update();
+    monument.update();
     offers.update();
     saveWardrobe(me, sim.setAside(me));
     sounds();

@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import { Weapon } from '../sim/weapons';
-import { ROD_HEIGHT, ROD_REACH, SHACK_HP, ShackKind, shackSpec } from '../sim/shacks';
+import { ROD_HEIGHT, ROD_REACH, SHACK_HP, Shack, ShackKind, extraRoom, shackSpec } from '../sim/shacks';
 import { bootDisplay } from './boots';
 import { mergeStatic } from './merge';
+import { MonumentLook, buildMonument } from './monuments';
 import { weaponDisplay } from './weapons';
 
 /**
@@ -102,8 +103,13 @@ function shade(color: number, k: number) {
   return new THREE.Color(color).multiplyScalar(k).getHex();
 }
 
+/** Any building in the state it is in, its front to +z. */
+export function buildBuilding(s: Pick<Shack, 'kind' | 'hp' | 'monument' | 'ownerName'>, hp = s.hp): THREE.Group {
+  return s.kind === 'monument' ? (s.monument ? buildMonument(s.monument, s.ownerName, hp) : new THREE.Group()) : buildShack(s.kind, hp);
+}
+
 /** A shack with this many hits left, its front to +z. The part named 'sign' turns above the roof; it is gone once the roof is. */
-export function buildShack(kind: ShackKind, hp: number = SHACK_HP): THREE.Group {
+export function buildShack(kind: Exclude<ShackKind, 'monument'>, hp: number = SHACK_HP): THREE.Group {
   const damage = Math.max(0, Math.min(2, SHACK_HP - hp));
   const s = new Site(damage, shackSpec(kind).color);
   const root = new THREE.Group();
@@ -379,12 +385,13 @@ const PREVIEW = {
 };
 
 /** A see-through shack, to show where one would be built: green when it can be, red when it cannot. */
-export function shackPreview(kind: ShackKind): { group: THREE.Group; paint(ok: boolean): void } {
-  const group = buildShack(kind);
+export function shackPreview(kind: ShackKind, monument?: MonumentLook): { group: THREE.Group; paint(ok: boolean): void } {
+  const group = kind === 'monument' ? buildMonument(monument!, '') : buildShack(kind);
+  group.getObjectByName('glints')?.removeFromParent();
   // An arrow on the ground in front tells which side is the front.
   const arrow = new THREE.Mesh(new THREE.ConeGeometry(0.25, 0.6, 3));
   arrow.rotation.x = Math.PI / 2;
-  arrow.position.set(0, 0.2, 1.8);
+  arrow.position.set(0, 0.2, 1.8 + extraRoom({ kind, monument }));
   group.add(arrow);
   // A lightning rod shows how far it guards: a ring a little above the ground.
   if (kind === 'rod') {

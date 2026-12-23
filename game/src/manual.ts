@@ -8,6 +8,7 @@ import { BOOT_LIFE, BOOT_WORN_SECONDS, PLAIN_REGEN, PLAIN_STAMINA, QUIET_COST, Q
 import { PRICE_BASE, PRICE_OWNED_GROWTH, PRICE_TIER_GROWTH } from './sim/cosmetics';
 import { BASH_DELAY, BLOCK_COOLDOWN, BLOCK_TIME, DROPPED_SECONDS, SHIELD_SPEED, STUN_IMMUNE, STUN_SECONDS, WEAPONS, WEAPON_LIFE, WEAPON_SURVIVAL } from './sim/weapons';
 import { OFFERS_EACH, OFFER_MAX_MINUTES, OFFER_RANGE, MARK_RANGE } from './sim/offers';
+import { FINISHES, MONUMENT_HITS, MONUMENT_MAX, MONUMENT_MIN, MONUMENT_TEXT_MAX, POSES, monumentCost, monumentHp } from './sim/monuments';
 import { COINS_PER_SHACK, ROD_COST, ROD_GAP, ROD_REACH, SHACKS, SHACK_COST, SHACK_GAP, SHACK_HP, SHACK_SHARE, WEAPON_SHARE, shackFor } from './sim/shacks';
 import {
   BALL_DISPENSE_DELAY,
@@ -243,6 +244,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>${dot('keepup')}Keep-up field: violet post with a ball on top</li>
         <li>${dot('devil')}Devil totem ${dot('angel')}Angel totem ${dot('survival')}Survival totem ${dot('revive')}Revival totem (ghosts only) ${dot('judge')}Judge totem (ghosts only)</li>
         <li>Shacks, as little houses: ${dot('smithy')}smithy ${dot('bowyer')}bowyer ${dot('cobbler')}cobbler (the living only) ${dot('shop')}market (with a gold coin; ghosts see it too); a white rim means you built it</li>
+        <li>${dot('monument')}Monuments, as little statues in the colour of what they are made of (the living only)</li>
         <li>An orange ring: a survivor (your own group always, others while they light up)</li>
       </ul>`,
   },
@@ -289,7 +291,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <tr><td><kbd>C</kbd></td><td>Sneak: move slower and stay hidden. Press again, or sprint, to stop.</td></tr>
         <tr><td><kbd>Space</kbd></td><td>Jump, about ${r1(JUMP_HEIGHT)} m high. Costs a little stamina. The only way to touch a keep-up ball.</td></tr>
         <tr><td><kbd>E</kbd> (hold)</td><td>Interact: start a game at its totem or post, pick a flower, get a keep-up ball, pick a pocket while sneaking,
-        take a totem's quest, come back to life at a revival totem (or for revenge at a judge totem), or open a shack (a market also as a ghost).</td></tr>
+        take a totem's quest, come back to life at a revival totem (or for revenge at a judge totem), open a shack (a market also as a ghost), or read a monument and donate.</td></tr>
         <tr><td><kbd>X</kbd></td><td>Get on the bike next to you (or on its back, if someone drives it), or off the one you are on.</td></tr>
         <tr><td><kbd>F</kbd> or left click</td><td>Use what you hold, toward where you look: swing a blade, shoot a bow, raise the shield (hold to keep it up), or sling a stone.
         A click only does this while the mouse is locked.</td></tr>
@@ -298,7 +300,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <tr><td><kbd>G</kbd> (or <kbd>T</kbd>, then <kbd>4</kbd>)</td><td>Sense your friends: are they in this game, and which way.</td></tr>
         <tr><td><kbd>B</kbd>, then a number</td><td>Rituals: call for a duel with anyone or with a friend, stop looking for one,
         during a duel sense where your opponent is, or find the nearest devil or the way to a flower. Keep still while it lasts.</td></tr>
-        <tr><td><kbd>Z</kbd>, then <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>4</kbd></td><td>Build a shack: a market, a smithy, a bowyer or a cobbler. Then <kbd>F</kbd> or click places it,
+        <tr><td><kbd>Z</kbd>, then <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>4</kbd></td><td>Build a shack: a market, a smithy, a bowyer or a cobbler. (<kbd>5</kbd>: a lightning rod, <kbd>6</kbd>: a monument of yourself.) Then <kbd>F</kbd> or click places it,
         the mouse wheel or <kbd>Z</kbd> turns it (<kbd>Shift</kbd>+<kbd>Z</kbd>: the other way), and <kbd>X</kbd> cancels.</td></tr>
         <tr><td><kbd>J</kbd></td><td>Player quests: take one that hangs here, make one, or see how yours are going (see <i>Player quests</i>). Everything in it has a number key.</td></tr>
         <tr><td><kbd>Tab</kbd> (hold)</td><td>The whole map.</td></tr>
@@ -705,6 +707,32 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
       </ul>`,
   },
   {
+    id: 'monuments',
+    title: 'Monuments',
+    html: () => `
+      <p>A <b>monument</b> is a statue of yourself, with your name on it. It sells nothing: it shows everyone how rich you were. Only the living see it.</p>
+      <h4>Building one</h4>
+      <ul>
+        <li>Press <kbd>Z</kbd>, then <kbd>6</kbd>. Choose the size, a pose (${POSES.map((p) => p.name.toLowerCase()).join(', ')}), what it is made of (${FINISHES.map((f) => f.name.toLowerCase()).join(', ')}; all but stone gleam)
+        and a text of at most ${MONUMENT_TEXT_MAX} characters. Then place it like a shack. It needs more room the bigger it is.</li>
+        <li><b>The size sets the price</b>, and twice as high costs four times as much:</li>
+      </ul>
+      <table><tr><th>Height</th><th>Cost</th><th>Hits</th></tr>${[MONUMENT_MIN, 5, 8, MONUMENT_MAX].map((s) => `<tr><td>${s} m</td><td>◉ ${monumentCost(s)}</td><td>${monumentHp(s)}</td></tr>`).join('')}</table>
+      <ul>
+        <li>The statue wears what you wear when you build it. It cannot be changed afterwards.</li>
+      </ul>
+      <h4>The donation box</h4>
+      <ul>
+        <li>Walk up to someone's monument and press <kbd>E</kbd> to read it and to put coins in its box. They go to its builder at once, wherever they are. That only works while they are in the game.</li>
+      </ul>
+      <h4>Bringing one down</h4>
+      <ul>
+        <li>It takes <b>${MONUMENT_HITS} hits for every meter</b>, from any blade or arrow but its builder's. It cracks, then loses an arm, and does not mend.</li>
+        <li>Lightning does not burn it: a bolt counts as one hit. A lightning rod guards it from that too.</li>
+        <li>It pays a devil the same as a shack: +${COINS_PER_SHACK}.</li>
+      </ul>`,
+  },
+  {
     id: 'shops',
     title: 'Market',
     html: () => `
@@ -757,6 +785,8 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <tr><th>Shacks</th><th></th></tr>
         <tr><td>Build a shack</td><td class="pts">−${SHACK_COST}</td></tr>
         <tr><td>Build a lightning rod</td><td class="pts">−${ROD_COST}</td></tr>
+        <tr><td>Build a monument, small to big</td><td class="pts">−${monumentCost(MONUMENT_MIN)} to −${monumentCost(MONUMENT_MAX)}</td></tr>
+        <tr><td>Someone puts coins in your monument's donation box</td><td class="pts">what they give</td></tr>
         <tr><td>Someone else buys at your shack</td><td class="pts">+${pct(SHACK_SHARE)} of the price (weapons ${pct(WEAPON_SHARE)})</td></tr>
         <tr><th>Nothing</th><th></th></tr>
         <tr><td>Starting a game, serving a ball, trampling, dying, or a kill without a quest that pays for it</td><td class="pts">0</td></tr>

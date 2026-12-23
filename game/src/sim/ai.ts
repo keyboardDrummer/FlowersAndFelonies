@@ -271,7 +271,7 @@ const ROD_REST = 60;
  * One shack of a kind for this many players is enough: three cobblers, two smithies and two bowyers for a game of 40, as many as pay
  * their builders back (see balanceGuide.md). Bots build no lightning rods.
  */
-const PLAYERS_PER_SHACK: Record<ShackKind, number> = { melee: 20, ranged: 20, boots: 13, fun: 40, rod: Infinity };
+const PLAYERS_PER_SHACK: Record<ShackKind, number> = { melee: 20, ranged: 20, boots: 13, fun: 40, rod: Infinity, monument: Infinity };
 /** How many shacks of a kind, built by players, are enough for a game this big. */
 export const enoughShacks = (kind: ShackKind, players: number) => Math.max(1, Math.round(players / PLAYERS_PER_SHACK[kind]));
 /**
@@ -2496,7 +2496,8 @@ export class BotBrain {
     this.engage(input, q);
   }
 
-  /** The nearest shack a devil could bring down for the reward: not its own, and only with a weapon that does harm. */
+  /** The nearest shack a devil could bring down for the reward: not its own, no monument (far too many
+   * hits for the time it has), and only with a weapon that does harm. */
   private shackToWreck(): Shack | undefined {
     const p = this.player;
     const cls = weaponClass(p.item);
@@ -2504,7 +2505,7 @@ export class BotBrain {
     let best: Shack | undefined;
     for (const s of this.sim.shacks) {
       const d = dist(p.pos, s.pos);
-      if (s.owner !== p.id && this.protecting?.shack !== s.id && d <= WRECK_RANGE && (!best || d < dist(p.pos, best.pos))) best = s;
+      if (s.owner !== p.id && !s.monument && this.protecting?.shack !== s.id && d <= WRECK_RANGE && (!best || d < dist(p.pos, best.pos))) best = s;
     }
     return best;
   }
@@ -2513,7 +2514,7 @@ export class BotBrain {
   private wreck(input: PlayerInput, s: Shack) {
     const p = this.player;
     const d = dist(p.pos, s.pos);
-    const reach = weaponClass(p.item) === 'bow' ? 12 : shackRadius(s.kind) + (weaponSpec(p.item)?.strike?.range ?? SWORD_RANGE) - 0.4;
+    const reach = weaponClass(p.item) === 'bow' ? 12 : shackRadius(s) + (weaponSpec(p.item)?.strike?.range ?? SWORD_RANGE) - 0.4;
     if (d > reach || !this.nav.clearLine(p.pos, s.pos)) {
       this.moveTo(input, s.pos, d > reach + 4 && p.stamina > 1);
       return;
@@ -3192,7 +3193,7 @@ export class BotBrain {
     for (const o of world.obstaclesNear(p.pos, 4)) avoid(o.pos, o.radius);
     for (const spots of [ranges, fields]) for (const h of spots) if (dist(h.arena.center, p.pos) < 6) avoid(h.arena.center, 0.6);
     for (const t of totems) if (within(t.pos, p.pos, 6) && !(this.goal?.kind === 'totem' && this.goal.totem === t)) avoid(t.pos, 0.55);
-    for (const s of shacks) if (within(s.pos, p.pos, 6) && s !== this.armTarget?.shack) avoid(s.pos, shackRadius(s.kind));
+    for (const s of shacks) if (within(s.pos, p.pos, 6) && s !== this.armTarget?.shack) avoid(s.pos, shackRadius(s));
     input.move = norm(steer);
     // Keep a sprint going a moment, so speed does not flicker between walking and running.
     if (sprint) this.sprintUntil = this.sim.time + 0.35;

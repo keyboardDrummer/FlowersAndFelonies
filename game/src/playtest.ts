@@ -6,6 +6,7 @@ import { Rng, Vec2, add, dist, fromHeading, len, heading, norm, scale, sub } fro
 import { BLOOM_RADIUS, Player, Sim, bloomPos, emptyInput } from './sim/sim';
 import { botProfiles } from './sim/roster';
 import { ROD_COST, SHACKS, SHACK_COST, isShop } from './sim/shacks';
+import { MONUMENT_MAX, monumentCost } from './sim/monuments';
 import { Skills } from './sim/skills';
 import { AIDirector, BOT_TYPES } from './sim/ai';
 
@@ -35,6 +36,11 @@ export const PLAYTESTS: Playtest[] = [
     id: 'bike',
     label: 'Bike',
     help: 'A bike next to you (X gets on and off), and an archer who hops on the back when you stop near them and shoots at the others. A new bike comes when the old one falls apart.',
+  },
+  {
+    id: 'monument',
+    label: 'Monuments',
+    help: 'Coins enough for the biggest monument (Z, then 6), and one of each material built by others, to read, donate to (E) or hack at with your axe.',
   },
   {
     id: 'shacks',
@@ -80,6 +86,8 @@ export function startPlaytest(id: string, sim: Sim, opts: PlaytestOptions): Play
       return crowdedTest(sim, opts);
     case 'bike':
       return bikeTest(sim, opts);
+    case 'monument':
+      return monumentTest(sim, opts);
     case 'shacks':
       return shackTest(sim, opts);
     case 'offers':
@@ -161,6 +169,32 @@ function shackTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
       }
     },
   };
+}
+
+// ---- monuments --------------------------------------------------------------------
+
+/** Four monuments of others in front of you, in every material and several sizes, and the coins for the biggest of your own. */
+function monumentTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
+  const w = sim.world;
+  const rng = new Rng((Math.random() * 1e9) | 0);
+  const at = sim.findTotemSpot();
+  const me = sim.addPlayer({ name: opts.humanName, color: 0xffc83d, skills: opts.humanSkills, isHuman: true, pos: at, tag: opts.humanTag ?? undefined });
+  me.coins = monumentCost(MONUMENT_MAX) * 2;
+  me.carried = me.item = 'axe';
+  const designs = [
+    { size: 3, pose: 'wave', finish: 'stone', text: 'Small, but mine.' },
+    { size: 4, pose: 'hero', finish: 'bronze', text: 'Slayer of 3 devils' },
+    { size: 5, pose: 'flex', finish: 'silver', text: '' },
+    { size: 7, pose: 'victory', finish: 'gold', text: 'Richest player of the start zone. Please help me stay that way: the box is on your right!' },
+  ] as const;
+  botProfiles(designs.length).forEach((b, i) => {
+    const owner = sim.addPlayer({ name: b.name, color: b.color, skills: b.skills, pos: w.findLand(rng, at, 25, 35) });
+    owner.outfit = [{}, { back: 'red-cape' }, { hat: 'top-hat', face: 'mustache' }, { hat: 'crown', back: 'royal-cape' }][i];
+    let spot = add(at, scale(fromHeading(-0.75 + i * 0.5), 13));
+    for (let k = 0; k < 60 && (w.blocked(spot) || w.obstaclesNear(spot, 2.5).length || sim.shackNear(spot, 7)); k++) spot = w.findLand(rng, at, 9, 20);
+    sim.placeShack('monument', spot, heading(sub(at, spot)), owner, { ...designs[i] });
+  });
+  return { me, look: 0, step() {} };
 }
 
 // ---- quests of players ---------------------------------------------------------------

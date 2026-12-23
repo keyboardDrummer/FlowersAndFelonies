@@ -5,6 +5,7 @@ import { WorldView } from './render/view';
 import { Weapon } from './sim/weapons';
 import { Boot } from './sim/boots';
 import { BuildOrder, ShackKind } from './sim/shacks';
+import { Donation, MonumentDesign } from './sim/monuments';
 import { OfferOrder } from './sim/offers';
 
 /** Turning the shack you are about to place: radians per wheel unit, and per press of Z. */
@@ -22,12 +23,12 @@ export class HumanInput {
   private ritual: { kind: NonNullable<PlayerInput['ritual']>; friends?: string[] } | undefined;
   enabled = false;
   /** A shop click waiting to be sent with the next input: buy an item, or put one on or off. */
-  private shopAction: { buy?: string; wear?: string; arm?: Weapon; boots?: Boot; build?: BuildOrder; buyBike?: boolean; offer?: OfferOrder; takeOffer?: number } = {};
+  private shopAction: { buy?: string; wear?: string; arm?: Weapon; boots?: Boot; build?: BuildOrder; donate?: Donation; buyBike?: boolean; offer?: OfferOrder; takeOffer?: number } = {};
   /**
    * Placing a shack: which one, how far it is turned from facing you, and whether it can stand there
    * (kept up to date by the game loop). F or a click builds it; the wheel and Z turn it.
    */
-  placing: { kind: ShackKind; turn: number; problem: string | null } | null = null;
+  placing: { kind: ShackKind; turn: number; problem: string | null; monument?: MonumentDesign } | null = null;
   /** C toggles sneaking; sprinting ends it. */
   sneaking = false;
 
@@ -118,9 +119,14 @@ export class HumanInput {
     this.shopAction.takeOffer = id;
   }
 
-  /** Start placing a shack, its front toward you. */
-  place(kind: ShackKind) {
-    this.placing = { kind, turn: 0, problem: null };
+  /** Put coins in a monument's donation box. */
+  donate(d: Donation) {
+    this.shopAction.donate = d;
+  }
+
+  /** Start placing a shack (or the monument of this design), its front toward you. */
+  place(kind: ShackKind, monument?: MonumentDesign) {
+    this.placing = { kind, turn: 0, problem: null, ...(monument ? { monument } : {}) };
   }
 
   turnShack(dir = 1) {
@@ -181,7 +187,7 @@ export class HumanInput {
     const placing = this.placing;
     if (placing) {
       if (use && !placing.problem) {
-        this.shopAction.build = { kind: placing.kind, turn: this.placingTurn() };
+        this.shopAction.build = { kind: placing.kind, turn: this.placingTurn(), ...(placing.monument ? { monument: placing.monument } : {}) };
         this.placing = null;
       }
       use = false;
