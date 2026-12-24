@@ -90,6 +90,7 @@ describe('mushrooms', () => {
     sim.step(1 / 60);
     const m = sim.mushrooms[0];
     const bot = sim.players.find((p) => !p.isHuman)!;
+    bot.coins = 0; // (With its savings, it might go and build a shop instead.)
     bot.pos = { x: m.pos.x + 12, z: m.pos.z };
     for (let i = 0; i < 20 * 60 && m.state === 'growing'; i++) {
       ai.update(1 / 60);

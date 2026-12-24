@@ -34,14 +34,14 @@ still to be confirmed or scrapped. Commands run in `game/`; `x.test.ts` means `n
 | # | Truth | From | Check | Last result |
 | --- | --- | --- | --- | --- |
 | S1 | In the start zone with 40 players, three cobblers pay their builders back and a fourth does not | decided | `npm run tune:cobblers` | Holds (2026-12-24, 10 games, with storm kites, before there were three smithies and bowyers): +107 and −41. Without kites: +32 and −53. When lightning aimed at buildings: +27 and −92. Without thieves, same games: +73 and −45. Before that **borderline** (2026-12-22, 16 games, with the hidden crown): a third about breaks even (it loses 12 coins), a fourth loses 97. An earlier run, before the crown, gave +91 and −27: each cobbler earns the same as in other runs with the crown (40 a minute), but it stood only 9.6 min before it burned. It was broken by the second storm, until the builder's share went from 10% to 17%. With the vehicle shop but no crown (2026-12-23, 10 games): 36 and −68, against 93 and −15 on the same seeds without it. Cobblers burned a little sooner (10.6 against 12.2 min); whether that is chance or the extra building is not known |
-| S2 | In every zone the shops that bots build pay their builders back, whatever the kind (`playersPer` in `zones.ts`: at the start 3 cobblers, 3 smithies, 3 bowyers and 1 market; in the average zone 4, 4, 3 and 2; in Frozen Hell 4, 4, 4 and 2) | proposed (it was decided that a third smithy or bowyer does not pay; there are more now, for the sake of more villages) | `ZONE=average npm run tune:villages` (or `start`, `warzone`): the profit of a shop over its life | Without storm kites (not measured again since): holds, barely at the start and in the average zone (2026-12-24, bots, 12 to 16 games of 20 to 30 min). Start: cobbler +342, market +2208, smithy +211, bowyer +73. Average: +71, +682, +129, +45. Frozen Hell, with packs of devils: +297, +784, +195, +28 (with the war before that: +668, +2035, +1043, +284) With storm kites, but two smithies and two bowyers (2026-12-24, 8 games in the average zone, `shackIncome.test.ts`): 3.4 smithies and 2.4 bowyers would pay |
+| S2 | In every zone the shops that bots build pay their builders back, whatever the kind (`playersPer` in `zones.ts`: at the start 3 cobblers, 3 smithies, 3 bowyers and 1 market; in the average zone 4, 4, 3 and 2; in Frozen Hell 4, 4, 4 and 2) | proposed (it was decided that a third smithy or bowyer does not pay; there are more now, for the sake of more villages) | `ZONE=average npm run tune:villages` (or `start`, `warzone`): the profit of a shop over its life | With light and big storms (2026-12-24, 12 games of 20 min): holds, for a bowyer barely: see *Storms*. In the warzone it about breaks even (−7), and that was before it had five devil totems. Without storm kites: barely at the start and in the average zone (2026-12-24, bots, 12 to 16 games of 20 to 30 min). Start: cobbler +342, market +2208, smithy +211, bowyer +73. Average: +71, +682, +129, +45. Frozen Hell, with packs of devils: +297, +784, +195, +28 (with the war before that: +668, +2035, +1043, +284) With storm kites, but two smithies and two bowyers (2026-12-24, 8 games in the average zone, `shackIncome.test.ts`): 3.4 smithies and 2.4 bowyers would pay |
 | S3 | When a shack is lost, players get the chance to replace it before a bot does | decided | `shacks.test.ts` | Holds (2026-12-22): bots leave its place open for 3 min |
 | S4 | Wrecking a shack pays less than building one costs | proposed | `zones.test.ts` | Holds (2026-12-22): 200 against 400 |
-| S5 | Pulling a storm takes more than one player: a kite alone does nothing, and two sides of the same size hold each other | decided (teamwork); the rest proposed | `kites.test.ts` | Holds (2026-12-24) |
+| S5 | One player can pull a light storm, a big one takes four on the same side, and two sides of the same size hold each other | decided; the numbers behind it proposed | `kites.test.ts` | Holds (2026-12-24) |
 | S8 | No building draws lightning away from another: each under a storm runs the same risk, whatever stands around it | decided | `storm.test.ts` | Holds (2026-12-24) |
 | S6 | Bought boots are worth their price: most of the living wear them | proposed | `npm run tune:cobblers` | Holds at the start with three cobblers (2026-12-22): 85%. Other zones: not measured by a check |
-| S7 | In the warzone, a shop pays its builder back only if they have it protected (a protect contract for another player) | proposed | `JOBS=8 node scripts/contract-effects.mjs warzone` | **No longer** (2026-12-24): with villages and one devil totem every kind pays without protection (see S2), and bots no longer pay for it. Before, yes, a little (2026-12-23): +12 and +68 coins a shop after paying for protection (9 and 8 games), against −204 and −209 without contracts (8 games each). In the average zone protection costs more than it saves |
-| V1 | In the start zone there are usually three villages, spread over the map, of different owners, and no village sells nearly everything | decided (three, spread out); the rest proposed | `npm run tune:villages` | **Not yet** (2026-12-24, bots, 16 games of 30 min, without storm kites; not measured again since): three or more 28% of the time (10 to 50% per game), two or more 78%; 2.0 on average. With three, the closest two are 94 m apart (random places: 66 m, the best possible: 135 m). The best selling village sold 43%. Before (two smithies and bowyers, 75 m apart), same games: three or more 12%, two or more 65% of the time (23 to 88% per game), 1.7 on average; the best selling village sold 46%; with storm kites added to that, same games: two or more 70% of the time (31 to 98%), 1.8 on average, 52%. When lightning aimed at buildings, same games: 70% (29 to 99%). Without thieves, 8 games: 83% (63 to 100%), 2.0 on average, 109 m to the next; the best selling village sold 51%. When bots built where they happened to be: 13% of the time |
+| S7 | In the warzone, a shop pays its builder back only if they have it protected (a protect contract for another player) | proposed | `JOBS=8 node scripts/contract-effects.mjs warzone` | **No longer** (2026-12-24): with villages and one devil totem every kind pays without protection (see S2), and bots did not pay for it. Since there are five devil totems they do again; whether it is worth it was not measured again. Before, yes, a little (2026-12-23): +12 and +68 coins a shop after paying for protection (9 and 8 games), against −204 and −209 without contracts (8 games each). In the average zone protection costs more than it saves |
+| V1 | In the start zone there are usually three villages, spread over the map, of different owners, and no village sells nearly everything | decided (three, spread out); the rest proposed | `npm run tune:villages` | **Not yet** (2026-12-24, bots, 16 games of 30 min, without storm kites; with light and big storms, 12 games of 20 min: 34%, and two or more 79%): three or more 28% of the time (10 to 50% per game), two or more 78%; 2.0 on average. With three, the closest two are 94 m apart (random places: 66 m, the best possible: 135 m). The best selling village sold 43%. Before (two smithies and bowyers, 75 m apart), same games: three or more 12%, two or more 65% of the time (23 to 88% per game), 1.7 on average; the best selling village sold 46%; with storm kites added to that, same games: two or more 70% of the time (31 to 98%), 1.8 on average, 52%. When lightning aimed at buildings, same games: 70% (29 to 99%). Without thieves, 8 games: 83% (63 to 100%), 2.0 on average, 109 m to the next; the best selling village sold 51%. When bots built where they happened to be: 13% of the time |
 | V2 | There are two villages or more most of the time in every zone | decided | `ZONE=average npm run tune:villages` (or `warzone`) | Holds (2026-12-24, bots, 12 games of 20 min): 80% of the time in the average zone (3 or more: 29%), 66% in Frozen Hell with packs of devils (3 or more: 24%; 32 to 100% per game). It was 85% and 47% there when villages were at war and there was one devil totem. With bots building in villages but no more shops than before: 57% and 33% |
 | V3 | In Frozen Hell packs of devils raid villages: most packs of bots get to one, and bring shops down. Nothing schedules a raid | decided | `ZONE=warzone npm run tune:villages` | Holds (2026-12-24, bots, 12 games of 20 min): 17 packs a game of 27 min, of 2.2 devils (35% of 3 or more); 75% get where they go; 1.2 buildings lost a minute, nearly all to devils. Only 0.5 of 9.4 kills a minute are of someone of another village. The biggest village has 20 of the 29 who belong to one |
 
@@ -55,7 +55,7 @@ still to be confirmed or scrapped. Commands run in `game/`; `x.test.ts` means `n
 | G4 | Deer take three players to surround (alone it takes sneaking up while they have their backs to you, with a bow or a spear) | decided | `herding.test.ts` | Holds (2026-12-22) |
 | G5 | Several players have a chance to win a game: its outcome is not clear from the start | decided | none yet | Not measured |
 | G6 | Each game is what its type says: solo, cooperative or competitive (see Measuring the type of a game in `designerGuide.md`) | decided | none yet | Broken for keep-up when last measured: cooperative only for the second player |
-| G7 | Dangerous : risky : safe, in the time players spend, is 0 : 10 : 90 at the start, 1 : 1 : 2 in the average zone and 2 : 1 : 1 in the warzone | decided | `node scripts/activity-share.mjs start` (or `average`, `warzone`) | Holds, roughly (2026-12-24, bots, 16 games of 10 min in each zone): 0 : 10 : 90 at the start, 25 : 25 : 50 in the average zone. Warzone, with packs of devils and law totems: 54 : 18 : 28 (12 games). See *The mix of activities* |
+| G7 | Dangerous : risky : safe, in the time players spend, is 0 : 10 : 90 at the start, 1 : 1 : 2 in the average zone and 2 : 1 : 1 in the warzone | decided | `node scripts/activity-share.mjs start` (or `average`, `warzone`) | Holds, roughly (2026-12-24, bots, 16 games of 10 min in each zone): 0 : 10 : 90 at the start, 25 : 25 : 50 in the average zone. Warzone, with five devil totems and one survival: 50 : 19 : 31 (10 games of 5 min). See *The mix of activities* |
 | G8 | Beating another player makes no new coins: friends gain nothing by killing each other | decided | `zeroSum.test.ts` | Holds (2026-12-24). Before, kills in the warzone made about 2400 new coins a minute |
 
 ## Danger and death
@@ -210,7 +210,8 @@ The aim is dangerous : risky : safe = 2 : 1 : 1, in the time players spend (ghos
 | + 4 crowns instead of 2, and risky; bots pick pockets | 8 | 45% | 20% | 35% |
 | + 1 keep-up field instead of 2, and keener thieves | 8 | 50% | 21% | 29% |
 | + lower pay for safe games | 16 | 50% | 20% | 30% |
-| **+ packs of devils (2 totems instead of 6) and law totems (now)** | 12 | 54% | 18% | 28% |
+| + packs of devils (2 totems instead of 6) and law totems | 12 | 54% | 18% | 28% |
+| **+ 5 devil totems and 1 survival instead of 2 and 3 (now)** | 10 (of 5 min) | 50% | 19% | 31% |
 | Before that lower pay, also without the herd | 8 | 56% | 24% | 20% |
 
 Bots choose by distance, not by pay, so the pay does not move these shares. It would move people. What an activity leaves a player a
@@ -219,6 +220,23 @@ minute, after what others take: dangerous 99, risky 334, safe 150 (it was 111, n
 - **Safe games** went from ×4 and ×3.5 to ×3 and ×2.5. Flowers now leave 224 a minute, against 215 in the average zone. At ×2.5 it was 172: too little for the danger.
 - **Devils** keep about 590 a minute on their quest, or about 200 with the walk to the totem included. Gangs, guards and survivors earn little. Kills cannot simply pay more, since the coins come from other players.
 - **The crown** pays best of all (about 490). It draws up to 8 players each, who share it.
+
+**Devils against survivals.** Decided: in the warzone players spend twice as much time on devil quests as on survivals. Each counts with
+all it draws: the walk to the totem and the wait there, and for survivals the gangs that hunt them, for devils who defends a village.
+Measured with 40 bots (2026-12-24, games of 5 minutes, so give or take some points):
+
+| Devil / survival totems | Games | Devils : survivals | Dangerous : risky : safe |
+| --- | --- | --- | --- |
+| 2 / 3 (before) | 5 | 42 : 58 | 50 : 19 : 31 |
+| 4 / 2 | 5 | 49 : 51 | 58 : 14 : 28 |
+| 4 / 1 | 5 | 54 : 46 | 50 : 19 : 30 |
+| **5 / 1 (now)** | 10 | 68 : 32 | 50 : 19 : 31 |
+| 6 / 1 | 5 | 77 : 23 | 47 : 17 : 36 |
+
+The villages take it (5 games of 20 min each, same seeds, 2 / 3 against 5 / 1): two or more villages 52% against 55% of the time, 1.4
+buildings lost a minute in both, and every kind of shop still pays (cobbler +212 against +1161, market +1198 and +1933, smithy +142 and
++609, bowyer +12 and +306; so few games say that they pay, not how much more). Packs: 19 against 33 a game; 74% against 62% get where they go.
+With three devil totems or more, bots pay for protection of their shops again (`PROTECT_DEVILS` in `ai.ts`): guards take about 3% of all time.
 
 **At the start** (called Meadows) all risky time is bots picking pockets. `thieves` 1 gives 19% risky, 0.5 gives 13% and 0.35 (now) 10%. There
 are about 5 thefts a minute among 40 players. It was 0 : 0 : 100.
@@ -448,7 +466,7 @@ Measured with `npm run tune:villages` (2026-12-24, 8 games of 30 minutes unless 
 | ...but lay no roads (`ROADS=off`) | 62% | 6.2 (1.6) | +377 | +1715 | +564 | +588 |
 | Bots build where they are (`VILLAGES=off`) | 13% | 6.4 (5.0) | +141 | +1371 | +785 | +269 |
 
-What is in the game now, three smithies and bowyers together with storm kites, is not measured yet.
+With the light and big storms of now: see *Storms*.
 
 The last four columns are the profit of one shop over its life (11 to 16 minutes). A second market did not bring more villages, so one is still enough.
 In a new game the first village stands after 1.3 to 3.6 minutes and the second mostly after 2.4 to 8.7 (8 games; once 17).
@@ -519,20 +537,46 @@ So it takes about **37 trips**: something for a rich player, or for a group.
 
 ## Storms
 
-- Two in the start zone, one in the average zone, none in the warzone.
-- Radius 20 m, speed 1.6 m/s (below W, so you can always walk out from under it), legs of 50–130 m.
-- A bolt about every 2.6 s: marked 1.2 s before it lands, and the next one 0.6–2.2 s later. When someone is under the cloud 32% of the bolts are aimed
+- Two kinds (`STORMS` in `sim/storm.ts`; the kites they take and where they are: decided, the rest proposed). The start zone has two light ones and a big one,
+  the average zone and the warzone a big one each.
+
+| | Kites to pull it | Radius | Speed | A bolt every | Over a building for |
+| --- | --- | --- | --- | --- | --- |
+| Light | 1 | 10 m | 3 m/s | 4.2 s | 7 s |
+| Big | 4 | 25 m | 1 m/s | 2.6 s | 50 s |
+| Before that, the only kind | 2 | 20 m | 1.6 m/s | 2.6 s | 25 s |
+
+- Both are slower than W, so you can always walk out from under them. Legs of 50–130 m.
+- A bolt is marked 1.2 s before it lands, and the next one comes 0.6–2.2 s later at a big storm, 2–4 s at a light one. When someone is under the cloud 32% of the bolts are aimed
   at one of them, the others land anywhere under it. Aimed at someone, bolts come as often as when there was one every 6 s and 70% were aimed.
-- **Bolts are never aimed at a building** (decided). A building of radius 1.3 m burns when a bolt lands within 8 m of its wall: (8 + 1.3)² / 20² = 22% of the
-  bolts, each building for itself. The 8 m keeps lightning as effective as when it aimed: a cobbler on its own lasts 10.1 min (9.8 before; 13.1 with 7 m,
+- **Bolts are never aimed at a building** (decided). A building of radius 1.3 m burns when a bolt lands within 8 m of its wall: (8 + 1.3)² / 25² = 14% of the
+  bolts of a big storm over it, and most of those of a light one, each building for itself. With the one kind of before, 8 m kept lightning as effective as when it aimed: a cobbler on its own lasts 10.1 min (9.8 before; 13.1 with 7 m,
   10.9 with 9 m, but then shops in villages last only 7 to 10 min).
-- It kills within 4.5 m. From the middle you get away by moving 4.5 m in 1.2 s (3.75 m/s, more after a reaction). The ground
+- A bolt kills within 4.5 m. From the middle you get away by moving 4.5 m in 1.2 s (3.75 m/s, more after a reaction). The ground
   under the cloud is wet, and only sprint boots grip there: others do not make it in time.
-- **Kites.** Each pulls with 1 towards its flier, and the storm follows a sum of at least 1.5 (`KITE_PULL`): two people up to 83° apart, three against one, but not
-  one alone, two against one or three against two. It moves 1.6 m/s. Pulling pays nothing (decided): the reward is the buildings that are saved, 400 coins each.
-- Bots only pull storms away from their own shops, and help others with a chance of 0.9 × their teamwork. In a game of 40 bots a storm is pulled 16% of the
-  time by 3.2 of them, and 10% of the time it has kites that do not move it. Shops in villages last 15 to 17 minutes with
-  kites, 11 to 12 without. Lightning kills 2.0 players a minute, 1.5 without kites: flying one is a risk.
+- **Kites.** Each pulls with 1 towards its flier. A light storm follows a sum of 0.5: one kite, and one straight across from it holds it back. A big one follows
+  3.2: four kites up to 74° apart, five against one, but not three. Pulling pays nothing (decided): the reward is the buildings that are saved, 400 coins each.
+- Bots pull storms away from the village their shops are in, and help others with a chance of 0.9 × their teamwork: at a big storm from 120 m.
+
+Measured with `npm run tune:villages` (2026-12-24, 12 games of 20 minutes in each zone, 40 bots; before: the same games with the one kind, two in the start zone, one in the
+average zone, none in the warzone). **The warzone still had two devil totems then, not five**, so there only the difference says something:
+
+| | Start: before, now | Average: before, now | Warzone: before, now |
+| --- | --- | --- | --- |
+| Two villages or more | 82%, 79% | 79%, 80% | 58%, 55% |
+| Three or more | 39%, 34% | 37%, 38% | 12%, 7% |
+| A cobbler lasts (min), profit | 14.3 +608, 10.8 +425 | 7.6 +147, 9.7 +289 | 6.5 +253, 5.0 +153 |
+| A market | 22.8 +2925, 18.9 +2148 | 8.0 +876, 9.3 +815 | 8.1 +964, 5.8 +498 |
+| A smithy | 14.3 +507, 12.1 +455 | 8.8 +308, 8.7 +305 | 5.4 +180, 5.0 +120 |
+| A bowyer | 14.4 +161, 11.3 +128 | 6.8 −16, 7.8 +14 | 5.3 +14, 5.2 −7 |
+| Killed by lightning a minute | 1.9, 2.5 | 0.8, 1.3 | 0, 0.95 |
+| Shops burned a minute, light and big | 0.36 and 0.25 | 0.25 | 0.18 |
+| A big storm is pulled (by) | 35% of the time (6.3) | 13% (5.5) | 3% (4.6) |
+| ...has too few kites | 22% | 17% | 8% |
+
+- Shops in the start zone last some 20% less long than before. If that is too harsh: one light storm there instead of two.
+- A light storm is pulled 8% of the time, by one bot: it is gone again before most owners get there.
+- In the warzone bots seldom pull the storm.
 - Bots react after 0.15–0.6 s.
 
 ## Zeppelin
