@@ -27,6 +27,8 @@ function classOf(p: Player, b: BotBrain, riskyCrowns = false): { cls: Class; wha
   if (p.quest) return { cls: 'dangerous', what: p.quest.kind };
   if (p.duel) return { cls: 'dangerous', what: 'duel' };
   const m: string = b.mode;
+  // On the way to a totem, or waiting there for others: which one tells which game drew them.
+  if (m === 'totem' && b.goal?.kind === 'totem') return { cls: 'dangerous', what: `to ${b.goal.totem.kind}` };
   if (m === 'gang' || m === 'mark' || m === 'guard' || m === 'totem' || m === 'defend') return { cls: 'dangerous', what: m };
   if (AS_RISKY.includes(m)) return { cls: 'risky', what: m };
   if (m === 'crown' && riskyCrowns) return { cls: 'risky', what: m };

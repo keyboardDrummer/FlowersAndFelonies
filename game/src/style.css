@@ -83,6 +83,8 @@ small, .small { color: #56644d; font-size: 12px; }
 #seek-menu .friend, #ritual-menu .friend, #build-menu .friend { color: #1e9e4c; font-weight: bold; }
 #seek-menu .small, #ritual-menu .small, #build-menu .small { margin: 8px 0 0; font-size: 12px; color: #6b6b5a; }
 #prompt { position: absolute; bottom: 120px; left: 50%; transform: translateX(-50%); background: rgba(0,0,0,0.6); color: #fff; padding: 8px 16px; border-radius: 8px; display: none; }
+#host-away { display: none; position: absolute; top: 30%; left: 50%; transform: translateX(-50%); background: rgba(255,253,246,0.96); padding: 12px 20px; border-radius: 12px; box-shadow: 0 4px 16px rgba(0,0,0,0.2); text-align: center; }
+#host-away b { color: #b43c78; font-size: 18px; }
 #prompt kbd { color: #000; }
 #board { position: absolute; right: 12px; top: 12px; background: rgba(255,253,246,0.9); border-radius: 10px; padding: 8px 12px; min-width: 190px; font-size: 14px; }
 #board .title { font-weight: bold; margin-bottom: 4px; color: #b43c78; }

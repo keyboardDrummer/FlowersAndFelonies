@@ -48,6 +48,7 @@ WebRTC ([PeerJS](https://peerjs.com/)), send their input 30 times a second, and 
 it when they join, then only what changed, 20 times a second (10 with more than 30 players, fewer when the
 host's upload cannot keep up). The landscape is not sent: every browser generates it from the same seed. Up
 to 12 players fit in a private game; if its host closes the tab, the game ends.
+While the host's tab is in the background the game stands still, and the guests see that it is paused.
 
 ### Who hosts a public game
 
@@ -93,7 +94,7 @@ The three zones of the [designer guide](../designerGuide.md#zones) are separate 
 | --- | --- | --- | --- |
 | Look | A bright spring day: blossom, petals, clouds | An autumn afternoon with falling leaves | A frozen forest: fog, snow, ice crystals and rivers of lava |
 | Flower blooms / pigeon shoots / keep-up fields / hidden crowns | 3 / 3 / 3 / 2 | 1 / 1 / 3 / 4 | 1 / 1 / 1 / 4 |
-| Devil / angel / survival totems | none | 1 / 1 / 1 | 2 (for packs) / 0 / 3 |
+| Devil / angel / survival totems | none | 1 / 1 / 1 | 5 (for packs) / 0 / 1 |
 | Solo safe games pay (flower hunt, pigeon shoot) | ×1 | ×1.5 | ×3 |
 | Herds of deer | 2 | 2 | 1 |
 | Cooperative and competitive safe games pay (keep-up, herding, hidden crown, mushrooms) | ×1 | ×1.5 (the hidden crown is risky there: ×1) | ×2.5 (the hidden crown: ×2) |
@@ -265,7 +266,7 @@ people wait is seen from three times as far. A pack member gets no coins for kil
 building pays (200) is divided over the members alive.
 
 Nothing else starts raids: packs go where the people and the buildings are, and in Frozen Hell that is villages. The quest lasts
-2 minutes there instead of 1, for the walk, and there are two devil totems, each back 60 s after its pack set out. See
+2 minutes there instead of 1, for the walk, and there are five devil totems, each back 60 s after its pack set out. See
 `src/sim/rules/packs.ts`, and `src/sim/raids.ts` for where bots go.
 
 ### Survival
