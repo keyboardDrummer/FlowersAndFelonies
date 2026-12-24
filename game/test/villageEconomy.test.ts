@@ -67,6 +67,10 @@ describe.runIf(env.VILLAGES)('villages in the start zone', () => {
         add('waypoints', sim.shacks.filter((s) => s.kind === 'waypoint').length / secs);
         for (const p of sim.players) if (!p.ghost && !p.ride && sim.roads.on(p.pos)) add('onRoad', 1 / secs);
         for (const p of sim.players) if (!p.ghost && p.boots !== 'plain') add('booted', 1 / secs / 40);
+        if (vs.length >= 3) {
+          add('closest', Math.min(...vs.flatMap((v, i) => vs.slice(0, i).map((x) => dist(x.center, v.center)))));
+          add('closests');
+        }
         for (const v of vs) {
           const others = vs.filter((x) => x !== v).map((x) => dist(x.center, v.center));
           if (others.length) {

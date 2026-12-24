@@ -87,6 +87,7 @@ import {
   WEAPONS,
   weaponSpec,
 } from './weapons';
+import type { Zone } from './zones';
 import { bootSpec } from './boots';
 import {
   BUILD_CLEAR,
@@ -343,8 +344,8 @@ export const ROD_CLOSE = 40;
 /** It gives up after this long (seconds, on top of the walk), and then leaves the rod alone for a while. */
 const ROD_PATIENCE = 20;
 const ROD_REST = 60;
-/** How many shacks of a kind, built by players, are enough for a game this big. */
-export const enoughShacks = (kind: ShackKind, players: number) => Math.max(1, Math.round(players / shackSpec(kind).playersPer));
+/** How many shacks of a kind, built by players, are enough for a game this big in this zone. */
+export const enoughShacks = (kind: ShackKind, players: number, zone: Zone) => Math.max(1, Math.round(players / (zone.playersPer?.[kind] ?? shackSpec(kind).playersPer)));
 /**
  * Bots build up to what is enough, but are slow to replace a shack that is lost: they leave its place open for this long
  * (seconds), about what an average player needs to earn one. So humans slowly take over, by filling the gap before a bot does.
@@ -3790,7 +3791,7 @@ export class AIDirector {
       for (let i = count; i < c.count; i++) c.lost.push(sim.time);
       c.count = count;
       c.lost = c.lost.filter((t) => sim.time - t < REBUILD_WAIT);
-      const enough = enoughShacks(kind, sim.players.length);
+      const enough = enoughShacks(kind, sim.players.length, sim.world.zone);
       // (One that a bot is on its way to build at a lightning rod counts already.)
       const coming = this.brains.filter((b) => b.building === kind).length;
       if (count + coming + c.lost.length < enough) short.push({ kind, share: count / enough });
