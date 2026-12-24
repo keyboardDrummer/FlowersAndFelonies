@@ -5,7 +5,8 @@ import { Vec2 } from './math';
  * to hide: they earn coins for as long as others are around, looking for them, and more with someone close by.
  * Every so often the crown glints, which shows everybody where it is; right after, its wearer vanishes again for a
  * moment, to dash somewhere new. Staying in one place does not pay: it is about moving unseen. Whoever spots its wearer and gets to them takes
- * the crown, and is the next to hide. There are no rounds: anyone can walk in and out. A competitive safe game.
+ * the crown, and is the next to hide. There are no rounds: anyone can walk in and out. A competitive safe game; in a zone with
+ * `riskyCrowns` a risky one: whoever takes the crown then also takes what it paid the one they took it from.
  */
 export const CROWN_SPOTS = 3;
 /** Coins for the wearer every CROWN_PAY_SECONDS, while someone looks for them; CROWN_CLOSE_PAY times that with someone close by. */
@@ -69,6 +70,8 @@ export interface CrownSpot {
   /** How long after that the one after comes. */
   glintNext: number;
   payAt: number;
+  /** What it has paid its wearer since they took it: what they stand to lose with it, where crowns are risky. */
+  purse?: number;
   /** Where it last glinted since it was last taken, for everyone to know. */
   glint: { pos: Vec2; at: number } | null;
 }

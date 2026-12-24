@@ -1056,6 +1056,7 @@ export class Hud {
   private crownText(c: CrownSpot): string {
     const { sim, me } = this;
     const name = '<b class="crown">Hidden crown</b>';
+    const risky = sim.world.zone.riskyCrowns;
     const left = c.until === null ? '' : ` · <b${c.until - sim.time < 30 ? ' class="warn"' : ''}>${fmt(c.until - sim.time)}</b> until it disappears`;
     if (me.crown) {
       if (sim.time < me.crown.glintUntil) return `${name}${left} · <span class="warn"><b>It glints: everyone sees you!</b></span> In a moment you vanish: get ready to dash`;
@@ -1063,12 +1064,13 @@ export class Hud {
       const pay = sim.crownPay(c);
       return (
         `${name}${left} · ${sim.crownLingers(c) ? `<span class="warn">you have been here for over ${CROWN_LINGER} s: move on, or it pays nothing</span>` : pay ? `<b>+${pay}</b> every ${CROWN_PAY_SECONDS} s${pay > sim.pay.crown ? ', double with someone this close!' : ''}` : `<span class="warn">nobody within ${CROWN_HUNT} m: it pays nothing. Go back to where they look for you</span>`}` +
+        (risky ? ` · it paid you <b>◉ ${c.purse ?? 0}</b>: whoever takes it takes that too` : '') +
         ` · it glints in ${Math.max(0, Math.ceil(c.glintAt - sim.time))} s · <kbd>C</kbd>: sneak, almost as fast as you walk`
       );
     }
-    if (c.wearer === null) return `${name}${left} · it lies ${this.where(c.pos)}: take it and hide. It pays while others look for you${this.paying('competitiveSafe')}`;
+    if (c.wearer === null) return `${name}${left} · it lies ${this.where(c.pos)}: take it and hide. It pays while others look for you${risky ? ', but whoever takes it from you also takes what it paid you' : ''}${this.paying(risky ? 'competitiveRisky' : 'competitiveSafe')}`;
     const wearer = sim.player(c.wearer);
-    if (wearer && sim.canSeePlayer(me, wearer)) return `${name}${left} · <b>there is ${escapeHtml(wearer.name)}</b>, ${this.where(wearer.pos)}: get to them and take it with <kbd>E</kbd>`;
+    if (wearer && sim.canSeePlayer(me, wearer)) return `${name}${left} · <b>there is ${escapeHtml(wearer.name)}</b>, ${this.where(wearer.pos)}: get to them and take it with <kbd>E</kbd>${risky ? `, and the ◉ ${c.purse ?? 0} it paid them` : ''}`;
     return `${name}${left} · <b>${escapeHtml(wearer?.name ?? 'Someone')}</b> hides around here with it. Keep looking right at where they may be for ${CROWN_SPOT_SECONDS} s to see them, and watch for the glint`;
   }
 
@@ -1086,8 +1088,9 @@ export class Hud {
       if (e.seq <= this.crownSeq) continue;
       this.crownSeq = e.seq;
       if (this.sim.time - e.t > 3) continue;
-      if (e.type === 'crown' && e.involves[0] === this.me.id) this.pop(`You have the crown: hide!<br><small>Nobody can see you for ${CROWN_VEIL} seconds</small>`);
-      else if (e.type === 'crown' && e.involves[1] === this.me.id) this.pop(`${escapeHtml(this.sim.player(e.involves[0])?.name ?? 'Someone')} took your crown!`, 'threat');
+      const coins = e.type === 'crown' ? / and (\d+) coins$/.exec(e.text)?.[1] : undefined;
+      if (e.type === 'crown' && e.involves[0] === this.me.id) this.pop(`You have the crown${coins ? ` and ${coins} coins` : ''}: hide!<br><small>Nobody can see you for ${CROWN_VEIL} seconds</small>`);
+      else if (e.type === 'crown' && e.involves[1] === this.me.id) this.pop(`${escapeHtml(this.sim.player(e.involves[0])?.name ?? 'Someone')} took your crown${coins ? `, and ${coins} coins` : ''}!`, 'threat');
       else if (e.type === 'crownDrop' && e.involves[0] === this.me.id) {
         const why = this.me.ghost ? 'you died' : 'you got on a bike or zeppelin';
         this.pop(`You lost the crown<br><small>${why}</small>`, 'threat');

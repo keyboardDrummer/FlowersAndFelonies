@@ -9,7 +9,7 @@ import { zoneOf } from '../src/sim/zones';
  * What players do with their time in a zone, by danger, and what each kind of activity earns them: plays a game with 40
  * bots and prints one line of numbers. Too slow for every test run; scripts/activity-share.mjs plays many games:
  * node scripts/activity-share.mjs warzone 1,2,3,4
- * To try out other numbers of games: GAMES='{"crowns":4,"herds":0}' (see SimOptions). To see the shares if some games were risky: AS_RISKY=crown.
+ * To try out other numbers of games: GAMES='{"crowns":4,"herds":0}' (see SimOptions). To see the shares if some games were risky: AS_RISKY=mushroom.
  */
 const env = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env ?? {};
 const DT = 1 / 20;
@@ -21,15 +21,16 @@ const AS_RISKY = (env.AS_RISKY ?? '').split(',');
 type Class = 'dangerous' | 'risky' | 'safe' | 'errand' | 'ghost';
 
 /** What a player is doing: by what the activity itself lets them lose, not by what happens around it. */
-function classOf(p: Player, b: BotBrain): { cls: Class; what: string } {
+function classOf(p: Player, b: BotBrain, riskyCrowns = false): { cls: Class; what: string } {
   if (p.ghost) return { cls: 'ghost', what: 'ghost' };
   if (p.quest) return { cls: 'dangerous', what: p.quest.kind };
   if (p.duel) return { cls: 'dangerous', what: 'duel' };
   const m: string = b.mode;
   if (m === 'gang' || m === 'mark' || m === 'guard' || m === 'totem') return { cls: 'dangerous', what: m };
   if (AS_RISKY.includes(m)) return { cls: 'risky', what: m };
-  if (p.steal) return { cls: 'risky', what: 'steal' };
-  if (['arm', 'shoe', 'shop', 'build', 'contract', 'hide'].includes(m)) return { cls: 'errand', what: m };
+  if (m === 'crown' && riskyCrowns) return { cls: 'risky', what: m };
+  if (p.steal || m === 'steal') return { cls: 'risky', what: 'steal' };
+  if (['arm', 'shoe', 'shop', 'build', 'keep', 'contract', 'hide'].includes(m)) return { cls: 'errand', what: m };
   return { cls: 'safe', what: m === 'range' ? 'shoot' : m };
 }
 
@@ -57,7 +58,7 @@ describe.runIf(env.SHARE_ZONE)('what players do', () => {
       award(p, c);
     };
     const s = sim as unknown as Record<string, (...a: never[]) => unknown>;
-    for (const [name, as] of [['kill', 'kill'], ['hitShack', 'wreck'], ['stepSurvival', 'survival'], ['disarm', 'kill']] as const) {
+    for (const [name, as] of [['kill', 'kill'], ['hitShack', 'wreck'], ['stepSurvival', 'survival'], ['disarm', 'kill'], ['takeCrown', 'crown'], ['steal', 'pocket']] as const) {
       const f = s[name].bind(sim);
       s[name] = (...a) => {
         const was = source;
@@ -88,7 +89,7 @@ describe.runIf(env.SHARE_ZONE)('what players do', () => {
     for (let t = 0; t < WARMUP + MEASURE; t += DT) {
       on = t >= WARMUP;
       ai.update(DT);
-      for (const p of sim.players) doing.set(p.id, classOf(p, ai.brainFor(p.id)!));
+      for (const p of sim.players) doing.set(p.id, classOf(p, ai.brainFor(p.id)!, sim.world.zone.riskyCrowns));
       const devils = new Set(sim.players.filter((p) => p.quest?.kind === 'devil').map((p) => p.id));
       sim.step(DT);
       for (const e of sim.events) {

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { startPlaytest } from '../src/playtest';
+import { AIDirector, BOT_TYPES } from '../src/sim/ai';
 import { QUIET_REGEN } from '../src/sim/boots';
 import { add, dist, v } from '../src/sim/math';
 import {
@@ -17,6 +18,7 @@ import {
 } from '../src/sim/sim';
 import { staminaMax, WALK_SPEED } from '../src/sim/skills';
 import { World } from '../src/sim/world';
+import { zoneOf } from '../src/sim/zones';
 
 const world = new World(7);
 const build = { sight: 4, sixthSense: 4, running: 4 };
@@ -119,12 +121,42 @@ describe('pickpocketing', () => {
     expect(thief.carried).toBeNull();
   });
 
-  it('is never done by bots', () => {
+  it('is done by bots only when they mean to: they also hold E for other things', () => {
     const { sim, thief } = setup();
     thief.isHuman = false;
     hold(sim, STEAL_SECONDS + 1, { [thief.id]: grab });
     expect(thief.steal).toBeNull();
     expect(thief.coins).toBe(0);
+    hold(sim, STEAL_SECONDS + 0.1, { [thief.id]: { ...grab, pickpocket: true } });
+    expect(thief.coins).toBe(loot(300));
+  });
+
+  it('bots sneak up on someone from in front and rob them, but only in Frozen Hell', () => {
+    for (const zone of ['start', 'average', 'warzone'] as const) {
+      let robbed = 0;
+      for (const seed of [1, 2, 3, 4]) {
+        const sim = new Sim(new World(7, undefined, zoneOf(zone)), seed, { blooms: 0, mushrooms: 0, herds: 0, crowns: 0, storms: 0, shootSpots: 0, ballFields: 0, totems: { devil: 0, angel: 0, revive: 1, survival: 0, judge: 0 } });
+        sim.shacks.length = 0;
+        const ai = new AIDirector(sim, seed);
+        const at = sim.findTotemSpot();
+        const victim = sim.addPlayer({ name: 'Vic', color: 0, skills: build, isHuman: true, pos: at });
+        victim.coins = 300;
+        const bot = sim.addPlayer({ name: 'Bot', color: 0, skills: build, pos: add(at, v(0, 10)) });
+        ai.add(bot, BOT_TYPES['lone wolf']);
+        for (let t = 0; t < 40 && !bot.coins; t += DT) {
+          ai.update(DT);
+          victim.input = emptyInput();
+          sim.step(DT);
+        }
+        if (bot.coins) {
+          robbed++;
+          expect(bot.coins).toBe(loot(300, 2));
+          expect(victim.coins + bot.coins).toBe(300);
+        }
+      }
+      if (zone === 'warzone') expect(robbed).toBeGreaterThanOrEqual(3);
+      else expect(robbed).toBe(0);
+    }
   });
 
   it('cannot be done from a bike', () => {
