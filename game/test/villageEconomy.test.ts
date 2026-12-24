@@ -37,6 +37,16 @@ describe.runIf(env.VILLAGES)('villages in the start zone', () => {
       if (on) add('income', c);
       award(p, c);
     };
+    const kill = sim.kill.bind(sim);
+    sim.kill = (p, by, weapon) => {
+      if (on && weapon === 'lightning') add('struck');
+      kill(p, by, weapon);
+    };
+    const log = sim.log.bind(sim);
+    sim.log = (type, ...rest) => {
+      if (on && (type === 'glass' || type === 'lightning')) add(type);
+      log(type, ...rest);
+    };
     const secs = MEASURE;
     for (let t = 0, i = 0; t < WARMUP + MEASURE; t += DT, i++) {
       on = t >= WARMUP;

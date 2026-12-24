@@ -372,7 +372,7 @@ Players build roads (`src/sim/roads.ts`) out of waypoints, which are buildings l
 | Price | A waypoint 30 coins, plus 1 coin per meter of road to each waypoint it is connected to (at most 60 m away, anyone's). While placing, digits turn the road to each waypoint in reach on and off |
 | Curves | A road leaves a waypoint along the closest of its four ways, so turning the waypoint shapes the curve, and bends around trees and boulders. Dense woods stop it |
 | Rivers | A road cannot cross one, unless a bridge is close to its way: then it goes over that |
-| Coming down | 3 hits on the signpost, or one bolt of lightning; its roads go with it. A devil gets +15. All waypoints under a storm together draw as many bolts as one shack, so they are no cheap lightning rods |
+| Coming down | 3 hits on the signpost, or one bolt of lightning; its roads go with it. A devil gets +15. |
 | In the game state | Only the waypoints and which ones they are connected to: every browser works out the same course from those and the land |
 | Teleporters | 1500 coins each. A waypoint that is also linked to one other teleporter, at any distance: hold E on it for 1.5 s. If one falls, the other can be linked to a new one. A devil gets +200 for one |
 | Bots | They build none, and do not go out of their way for a road or use teleporters, but are faster when they happen to walk on a road |

@@ -1,7 +1,7 @@
 /**
  * How many villages the start zone has, and how they compete (see balanceGuide.md), over many games.
  * Usage: npm run tune:villages [-- seeds, comma separated]   (JOBS=8: games at a time; VILLAGES=off: bots build where they
- * happen to be; ROADS=off: they lay no roads; KITES=off: they fly no kites)
+ * happen to be; ROADS=off: they lay no roads)
  */
 import { spawn } from 'node:child_process';
 
@@ -44,3 +44,4 @@ for (const kind of ['boots', 'fun', 'melee', 'ranged']) {
   const earns = sum(`earned ${kind}`) / stood;
   console.log(`  ${kind}: ${(stood / minutes).toFixed(1)} standing, price ${(sum(`price ${kind}`) / 60 / stood).toFixed(2)}, ${(sum(`sales ${kind}`) / minutes).toFixed(0)} spent a minute, each lasts ${life.toFixed(1)} min and earns ${earns.toFixed(0)} a minute: profit ${(earns * life - rs[0].cost).toFixed(0)}`);
 }
+console.log(`  lightning: ${(sum('lightning') / minutes).toFixed(1)} bolts and ${(sum('struck') / minutes).toFixed(2)} deaths a minute, ${(sum('glass') / minutes).toFixed(2)} pieces of glass picked up`);

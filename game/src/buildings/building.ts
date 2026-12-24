@@ -109,8 +109,6 @@ export interface Building extends Measures {
   burns: boolean;
   /** What flies off when it is hit (left out: wood). */
   chips?(s: Shack): number[];
-  /** Whether all of them under a storm together draw no more bolts than one other building. */
-  oneMark: boolean;
   /** Whether you go on placing the next one after building it. */
   keepPlacing: boolean;
   /** More for the prompt while you place it. */
@@ -148,7 +146,6 @@ export const building = (b: Pick<Building, Told> & Partial<Building>): Building 
   neutral: true,
   playersPer: Infinity,
   botsWreck: true,
-  oneMark: false,
   keepPlacing: false,
   ...b,
 });

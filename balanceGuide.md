@@ -33,14 +33,15 @@ still to be confirmed or scrapped. Commands run in `game/`; `x.test.ts` means `n
 
 | # | Truth | From | Check | Last result |
 | --- | --- | --- | --- | --- |
-| S1 | In the start zone with 40 players, three cobblers pay their builders back and a fourth does not | decided | `npm run tune:cobblers` | Holds (2026-12-24, 10 games, now that bots pick pockets there): +27 and −92. Without thieves, same games: +73 and −45. Before that **borderline** (2026-12-22, 16 games, with the hidden crown): a third about breaks even (it loses 12 coins), a fourth loses 97. An earlier run, before the crown, gave +91 and −27: each cobbler earns the same as in other runs with the crown (40 a minute), but it stood only 9.6 min before it burned. It was broken by the second storm, until the builder's share went from 10% to 17%. With the vehicle shop but no crown (2026-12-23, 10 games): 36 and −68, against 93 and −15 on the same seeds without it. Cobblers burned a little sooner (10.6 against 12.2 min); whether that is chance or the extra building is not known |
+| S1 | In the start zone with 40 players, three cobblers pay their builders back and a fourth does not | decided | `npm run tune:cobblers` | Holds (2026-12-24, 10 games, lightning that aims at no building): +32 and −53. When it aimed at them: +27 and −92. Without thieves, same games: +73 and −45. Before that **borderline** (2026-12-22, 16 games, with the hidden crown): a third about breaks even (it loses 12 coins), a fourth loses 97. An earlier run, before the crown, gave +91 and −27: each cobbler earns the same as in other runs with the crown (40 a minute), but it stood only 9.6 min before it burned. It was broken by the second storm, until the builder's share went from 10% to 17%. With the vehicle shop but no crown (2026-12-23, 10 games): 36 and −68, against 93 and −15 on the same seeds without it. Cobblers burned a little sooner (10.6 against 12.2 min); whether that is chance or the extra building is not known |
 | S2 | With 40 players in the start or average zone, one market, two smithies and two bowyers pay their builders back, and a third smithy or bowyer does not (`playersPer` in `src/buildings`) | decided (market: proposed) | `SHACK_ZONE=average npx vitest run test/shackIncome.test.ts --reporter verbose` (or `start`; `SEEDS=3,5,7` picks the games) | Holds at the start (2026-12-22, 16 games): 2.6 smithies and 2.7 bowyers would pay. In the average zone it holds with the survival totem, risky crowns and thieves (2026-12-24, 6 games, rough): 4.0 smithies and 2.2 bowyers. Before that **borderline**: two runs of 16 games gave 2.1 and 1.7 smithies, and 2.3 and 2.4 bowyers. **Not in the warzone**: a shack lasts under 3 min there, so none of them pays. With the hidden crown (4 games a zone, so rougher) 2.8 smithies and 3.9 bowyers at the start, 1.9 and 1.3 in the average zone. With neither the heist nor the crown (4 games a zone, so rougher) about the same: 2.9 smithies and 1.9 bowyers at the start, 2.4 and 2.0 in the average zone |
 | S3 | When a shack is lost, players get the chance to replace it before a bot does | decided | `shacks.test.ts` | Holds (2026-12-22): bots leave its place open for 3 min |
 | S4 | Wrecking a shack pays less than building one costs | proposed | `zones.test.ts` | Holds (2026-12-22): 200 against 400 |
 | S5 | A lightning rod is worth its price for three shacks close together, not for fewer | proposed | `TUNE=1 npx vitest run test/storm.test.ts --reporter verbose` | **Unclear**, about break-even (2026-12-22): a passing storm burns 563 to 622 coins of shacks (two measurements), a rod costs 600. Fewer than three: not measured |
 | S6 | Bought boots are worth their price: most of the living wear them | proposed | `npm run tune:cobblers` | Holds at the start with three cobblers (2026-12-22): 85%. Other zones: not measured by a check |
 | S7 | In the warzone, a shop pays its builder back only if they have it protected (a protect contract for another player) | proposed | `JOBS=8 node scripts/contract-effects.mjs warzone` | **Yes, a little** (2026-12-23): +12 and +68 coins a shop after paying for protection (9 and 8 games), against −204 and −209 without contracts (8 games each). In the average zone protection costs more than it saves |
-| V1 | In the start zone there are two villages or more most of the time, of different owners, and no village sells nearly everything | decided (more than one village); the rest proposed | `npm run tune:villages` | Holds (2026-12-24, bots, 8 games of 30 min, now that bots pick pockets there): two or more 73% of the time (54 to 99% per game), 1.8 on average. Without thieves: 83% (63 to 100%), 2.0 on average, 109 m to the next; the best selling village sold 51%. When bots built where they happened to be: 13% of the time |
+| S8 | No building draws lightning away from another (but a lightning rod): each under a storm runs the same risk, whatever stands around it | decided | `storm.test.ts` | Holds (2026-12-24) |
+| V1 | In the start zone there are two villages or more most of the time, of different owners, and no village sells nearly everything | decided (more than one village); the rest proposed | `npm run tune:villages` | Holds (2026-12-24, bots, 16 games of 30 min, lightning that aims at no building): two or more 65% of the time (23 to 88% per game), 1.7 on average; the best selling village sold 46%. When it aimed at them, same games: 70% (29 to 99%). Without thieves, 8 games: 83% (63 to 100%), 2.0 on average, 109 m to the next; the best selling village sold 51%. When bots built where they happened to be: 13% of the time |
 
 ## Games and pay
 
@@ -298,8 +299,8 @@ together.
 - It takes 3 blows or arrows to bring one down. In the start zone, one lightning bolt burns it down.
 
 **How long a shack lasts in the start zone (L).** A storm has radius r = 20 m and sweeps at v = 1.6 m/s. A
-shack it passes over is almost always burned: it aims about 5 bolts at whatever is under it, and each kills
-within 4.5 m. So L is about the time m storms take to sweep the whole map:
+shack it passes over is usually burned: it lands some 8 bolts under it at random, and each burns down whatever stands
+within 8 m. So L is about the time m storms take to sweep the whole map:
 
 L ≈ A / (2 r v m) = 260² / (2 · 20 · 1.6 · 2) ≈ 530 s ≈ 9 min, with m = 2
 
@@ -413,15 +414,17 @@ These are transfers: coins that contracts move from one to another are not in th
   choose the place with the most customers that are not closer to another shop, and count each shop that stands there as 40% more earned
   (`COMPANY`). At 12%, more shops stood alone (2.4 against 1.3 of 7) and there were two villages only 50% of the time.
 - **Nothing stops one player from owning all the villages.** That is fine for now (decided): games at the village are to make owning one take time.
-- **Roads** help more than expected: without them (`ROADS=off`) there were two villages or more only 62% of the time. Hardly for the walking (0.14 players are on
-  a road at a time), so probably because the waypoint on the square takes some of the bolts meant for the shops: a lightning rod for 30 coins. Not tested apart.
+- **Roads** helped as long as lightning aimed at buildings (83% against 62% of the time two villages): the waypoint on the square drew bolts away from
+  the shops. Now nothing does, and only 0.13 players are on a road at a time.
 
-Measured with `npm run tune:villages` (2026-12-24, 8 games of 30 minutes, 40 bots):
+Measured with `npm run tune:villages` (2026-12-24, 8 games of 30 minutes unless it says 16, 40 bots; single games differ a lot, from 23 to 99%):
 
 | | Two villages or more | Shops (alone) | Boots | Clothes | Smithy | Bowyer |
 | --- | --- | --- | --- | --- | --- | --- |
 | Price asked, against the usual | | | 1.06 | 1.01 | 1.11 | 1.15 |
-| Bots build in villages | 83% | 6.7 (1.0) | +710 | +3946 | +1467 | +644 |
+| Now: lightning aims at no building, bots pick pockets (16 games) | 65% | 6.0 (1.4) | +406 | +2091 | +580 | +354 |
+| Lightning aims at buildings, bots pick pockets (16 games) | 70% | 6.2 (1.5) | +496 | +2439 | +565 | +450 |
+| Before both: bots build in villages | 83% | 6.7 (1.0) | +710 | +3946 | +1467 | +644 |
 | ...but lay no roads (`ROADS=off`) | 62% | 6.2 (1.6) | +377 | +1715 | +564 | +588 |
 | Bots build where they are (`VILLAGES=off`) | 13% | 6.4 (5.0) | +141 | +1371 | +785 | +269 |
 
@@ -464,8 +467,11 @@ So it takes about **37 trips**: something for a rich player, or for a group.
 
 - Two in the start zone, one in the average zone, none in the warzone.
 - Radius 20 m, speed 1.6 m/s (below W, so you can always walk out from under it), legs of 50–130 m.
-- A bolt every 3–7 s, so 5 s on average. It is marked 1.2 s before it lands, and lands on a player or shack
-  under the cloud 70% of the time.
+- A bolt about every 2.6 s: marked 1.2 s before it lands, and the next one 0.6–2.2 s later. When someone is under the cloud 32% of the bolts are aimed
+  at one of them, the others land anywhere under it. Aimed at someone, bolts come as often as when there was one every 6 s and 70% were aimed.
+- **Bolts are never aimed at a building** (decided). A building of radius 1.3 m burns when a bolt lands within 8 m of its wall: (8 + 1.3)² / 20² = 22% of the
+  bolts, each building for itself. The 8 m keeps lightning as effective as when it aimed: a cobbler on its own lasts 10.1 min (9.8 before; 13.1 with 7 m,
+  10.9 with 9 m, but then shops in villages last only 7 to 10 min).
 - It kills within 4.5 m. From the middle you get away by moving 4.5 m in 1.2 s (3.75 m/s, more after a reaction). The ground
   under the cloud is wet, and only sprint boots grip there: others do not make it in time.
 - **When a rod pays.** A rod costs 600. A passing storm burns 1.4 to 1.55 of three unguarded shacks close together, worth 563 to 622 coins: about break-even.
