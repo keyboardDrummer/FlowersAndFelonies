@@ -197,7 +197,7 @@ export class ShoppingRules extends OnSim {
     if (!shack || !owner) return undefined;
     // It adds up over sales, and is paid in whole coins. (The bit extra is for rounding errors.)
     const before = Math.floor(shack.earned + 1e-6);
-    shack.earned += ownerCut(shack.kind, list, shack.price);
+    shack.earned += ownerCut(shack.kind, list, shack.price) * this.townBoost(shack);
     const share = Math.floor(shack.earned + 1e-6) - before;
     shack.sales += priceAt(list, shack.price);
     owner.coins += share;

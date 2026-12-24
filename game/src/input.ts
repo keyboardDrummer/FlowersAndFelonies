@@ -30,7 +30,7 @@ export class HumanInput {
    * (kept up to date by the game loop). F or a click builds it; the wheel and Z turn it. After a waypoint you go on
    * with the next one.
    */
-  placing: { kind: ShackKind; turn: number; problem: string | null; /** For a waypoint: where its roads go, and for a teleporter the one it is linked to. */ links?: number[]; gate?: number; monument?: MonumentDesign } | null = null;
+  placing: { kind: ShackKind; turn: number; problem: string | null; /** For a waypoint: where its roads go, and for a teleporter the one it is linked to. */ links?: number[]; gate?: number; monument?: MonumentDesign; /** For a town square: the name of the town. */ town?: string } | null = null;
   /** The building being placed was just ordered. */
   onBuilt: () => void = () => {};
   /** C toggles sneaking; sprinting ends it. */
@@ -135,9 +135,9 @@ export class HumanInput {
     this.shopAction.donate = d;
   }
 
-  /** Start placing a shack (or the monument of this design), its front toward you. */
-  place(kind: ShackKind, monument?: MonumentDesign) {
-    this.placing = { kind, turn: 0, problem: null, ...(monument ? { monument } : {}) };
+  /** Start placing a shack (or the monument of this design, or the square of a town of this name), its front toward you. */
+  place(kind: ShackKind, { monument, town }: { monument?: MonumentDesign; town?: string } = {}) {
+    this.placing = { kind, turn: 0, problem: null, ...(monument ? { monument } : {}), ...(town ? { town } : {}) };
   }
 
   turnShack(dir = 1) {
@@ -199,7 +199,7 @@ export class HumanInput {
     if (placing) {
       if (use && !placing.problem) {
         const again = shackSpec(placing.kind).keepPlacing;
-        this.shopAction.build = { kind: placing.kind, turn: this.placingTurn(), links: placing.links, gate: placing.gate, ...(placing.monument ? { monument: placing.monument } : {}) };
+        this.shopAction.build = { kind: placing.kind, turn: this.placingTurn(), links: placing.links, gate: placing.gate, ...(placing.monument ? { monument: placing.monument } : {}), ...(placing.town ? { town: placing.town } : {}) };
         this.placing = null;
         if (again) this.place(placing.kind);
         this.onBuilt();

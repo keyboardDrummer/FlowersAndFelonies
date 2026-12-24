@@ -33,6 +33,7 @@ import { SneakRules } from './sneaking';
 import { StormRules } from './storms';
 import { SurvivalRules } from './survival';
 import { TotemRules } from './totems';
+import { TownRules } from './towns';
 import { WarRules } from './war';
 import { ZeppelinRules } from './zeppelins';
 import type { Sim } from '../sim';
@@ -62,6 +63,7 @@ export * from './sneaking';
 export * from './storms';
 export * from './survival';
 export * from './totems';
+export * from './towns';
 export * from './types';
 export * from './war';
 export * from './zeppelins';
@@ -92,6 +94,7 @@ export const RULES = [
   StormRules,
   SurvivalRules,
   TotemRules,
+  TownRules,
   WarRules,
   ZeppelinRules,
 ] as const;
@@ -123,6 +126,7 @@ export interface AllRules
     StormRules,
     SurvivalRules,
     TotemRules,
+    TownRules,
     WarRules,
     ZeppelinRules {}
 

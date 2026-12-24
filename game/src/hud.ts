@@ -174,7 +174,7 @@ export class Hud {
   private buildMenuOpen = false;
   private buildMenuHtml = '';
   /** The shack you are placing, if any (set by the game loop). */
-  placing: { kind: ShackKind; problem: string | null; monument?: MonumentDesign } | null = null;
+  placing: { kind: ShackKind; problem: string | null; monument?: MonumentDesign; town?: string } | null = null;
   /** Start placing a shack, turn the one being placed, or stop (wired to the input by the game loop). */
   onPlace: (kind: ShackKind) => void = () => {};
   /** Open the window where you design one of this kind, before you place it. */
@@ -238,7 +238,7 @@ export class Hud {
       } else if (e.code === 'KeyZ') this.setBuildMenu(!this.buildMenuOpen);
       else if (this.buildMenuOpen) {
         if (e.code === 'Escape') this.setBuildMenu(false);
-        const n = /^(?:Digit|Numpad)([1-9])$/.exec(e.code)?.[1];
+        const n = /^(?:Digit|Numpad)([0-9])$/.exec(e.code)?.[1];
         const b = n ? this.buildMenu.querySelector<HTMLButtonElement>(`button[data-key="${n}"]`) : null;
         if (b && !b.disabled) this.chooseBuild(b.dataset.kind as ShackKind);
       }
@@ -315,9 +315,9 @@ export class Hud {
     const html =
       '<div class="title">Build <small><kbd>Z</kbd> closes</small></div>' +
       SHACKS.map(
-        (s, i) =>
-          // One you design first says in its window how much it takes.
-          `<button data-key="${i + 1}" data-kind="${s.id}"${!s.designed && this.me.coins < s.cost ? ' disabled' : ''}><kbd>${i + 1}</kbd><span class="label">${shackName(s.id)}<br><small>${s.blurb}</small></span><span class="price">${s.designed ? 'from ' : ''}◉ ${s.cost}${s.roads ? '+' : ''}</span></button>`,
+        (s) =>
+          // One that comes in sizes says in its window how much it takes. The tenth has the 0.
+          `<button data-key="${s.key % 10}" data-kind="${s.id}"${!s.sized && this.me.coins < s.cost ? ' disabled' : ''}><kbd>${s.key % 10}</kbd><span class="label">${shackName(s.id)}<br><small>${s.blurb}</small></span><span class="price">${s.sized ? 'from ' : ''}◉ ${s.cost}${s.roads ? '+' : ''}</span></button>`,
       ).join('') +
       (short ? `<p class="note">You have ◉ ${this.me.coins}: a shack costs ◉ ${SHACK_COST}.</p>` : '') +
       `<p class="small">You set the prices of your shacks. At the usual ones you keep ${Math.round(SHACK_SHARE * 100)}% of what others pay, at a smithy or bowyer ${Math.round(WEAPON_SHARE * 100)}%. ` +
@@ -742,7 +742,7 @@ export class Hud {
     else if (this.placing)
       prompt = this.placing.problem
         ? `<span class="warn">You cannot build here: ${this.placing.problem}</span>${this.roadsCost() ? ' · digits: roads on and off' : ''} · <kbd>X</kbd> cancels`
-        : `<kbd>F</kbd>/click: build ${shackSpec(this.placing.kind).article} here for ◉ ${shackCost(this.placing) + this.roadsCost()}${this.placingText(this.placing.kind)} · mouse wheel or <kbd>Z</kbd>: turn it · <kbd>X</kbd> cancels`;
+        : `<kbd>F</kbd>/click: build ${this.placing.town ? `the town square of ${escapeHtml(this.placing.town)}` : shackSpec(this.placing.kind).article} here for ◉ ${shackCost(this.placing) + this.roadsCost()}${this.placingText(this.placing.kind)} · mouse wheel or <kbd>Z</kbd>: turn it · <kbd>X</kbd> cancels`;
     else if (me.ritual)
       prompt = `${me.ritual.kind === 'duel' ? 'Calling for a duel' : me.ritual.kind === 'devil' ? 'Sensing the nearest devil' : me.ritual.kind === 'flowerGuide' ? 'Sensing the way to a flower' : 'Sensing your opponent'}… keep still · ${Math.round(sim.ritualProgress(me) * 100)}%`;
     else if (me.steal) prompt = `Picking ${escapeHtml(sim.player(me.steal.victim)?.name ?? '')}'s pocket… stay behind them · ${Math.round(sim.stealProgress(me) * 100)}%`;
@@ -890,7 +890,7 @@ export class Hud {
     this.nameVillages(c, 1.8 * (size / 900));
   }
 
-  /** On the whole map, for the living: the villages by name, with how their prices compare to the usual ones; and lone shops with other prices. */
+  /** On the whole map, for the living: the towns by name, with how the prices in every village compare to the usual ones; and lone shops with other prices. */
   private nameVillages(c: HTMLCanvasElement, k: number) {
     const { sim, me } = this;
     if (me.ghost) return;
@@ -917,9 +917,12 @@ export class Hud {
     for (const v of all) {
       const top = Math.min(...v.shops.map((shop) => y(shop.pos))) - 9 * k;
       const priced = prices(v.shops, x(v.center), top);
-      const side = v.owner === me.id ? ' (yours)' : sim.world.zone.war && v.name === me.village ? ' (your village)' : '';
+      if (!v.name) continue;
+      const side = v.owner === me.id ? ' (yours)' : sim.world.zone.war && v.name === me.village ? ' (your town)' : '';
       write(v.name + side, x(v.center), top - (priced ? 9 * k : 0), 9, '#fff3c4');
     }
+    // A town of one shop, or none (yet).
+    for (const t of sim.shacks) if (t.town && !all.some((v) => v.name === t.town)) write(t.town, x(t.pos), y(t.pos) - 9 * k, 9, '#fff3c4');
     for (const shop of sim.shacks) if (isShop(shop.kind) && !all.some((v) => v.shops.includes(shop))) prices([shop], x(shop.pos), y(shop.pos) - 9 * k);
   }
 

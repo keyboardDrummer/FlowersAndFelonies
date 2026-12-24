@@ -35,6 +35,7 @@ export {
   SHACK_SHARE,
 } from '../buildings/building';
 export * from '../buildings/teleporter';
+export * from '../buildings/townSquare';
 export * from '../buildings/waypoint';
 export { WEAPON_SHARE } from '../buildings/weaponShop';
 
@@ -64,8 +65,10 @@ export interface Shack {
   earned: number;
   /** A shop only: its prices, against the usual ones (see shops.ts). */
   price: number;
-  /** A shop only: the name of the village it is part of, or was last (see Sim.nameVillage). */
+  /** A shop only: the name of the town it is in, if any (see Sim.nameTowns). */
   village?: string;
+  /** A town square only: the name its builder gave the town. */
+  town?: string;
   /** A monument only: its size, looks and text. */
   monument?: Monument;
   /** A waypoint only: the older waypoints (ids) its builder ran a road to. Those that are gone no longer count. */
@@ -84,6 +87,8 @@ export interface BuildOrder {
   links?: number[];
   /** For a teleporter: the teleporter (id) to link it to. */
   gate?: number;
+  /** For a town square: the name of the town. */
+  town?: string;
 }
 
 const measures = (b: Built): Measures => shackSpec(b.kind).sized?.(b) ?? shackSpec(b.kind);

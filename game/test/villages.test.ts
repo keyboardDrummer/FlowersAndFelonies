@@ -10,13 +10,7 @@ import {
   wrap,
 } from '../src/sim/math';
 import { populate, worldOptionsFor } from '../src/sim/roster';
-import { VILLAGE_NAMES } from '../src/sim/villageNames';
-import {
-  isShop,
-  Shack,
-  SHACK_SHARE,
-  ShackKind,
-} from '../src/sim/shacks';
+import { isShop, SHACK_SHARE, ShackKind } from '../src/sim/shacks';
 import { PRICE_MAX, priceMin, villages } from '../src/sim/shops';
 import {
   emptyInput,
@@ -102,26 +96,18 @@ describe('villages', () => {
     expect(one.center).toEqual(v(50, 40));
   });
 
-  it('have a name of their own, which stays as long as one of their shops stands', () => {
+  it('have the name of their town square, and none without one', () => {
     const { sim, a, b } = setup();
-    const lose = (x: Shack) => sim.shacks.splice(sim.shacks.indexOf(x), 1);
-    const first = sim.placeShack('boots', v(40, 40), 0, a);
-    expect(first.village).toBeUndefined();
-    const second = sim.placeShack('melee', v(50, 40), 0, a);
-    const [{ name }] = villages(sim.shacks);
-    expect(VILLAGE_NAMES).toContain(name);
-    // The first shop burns down, and someone else builds there.
-    lose(first);
-    sim.placeShack('fun', v(42, 40), 0, b);
-    sim.placeShack('ranged', v(34, 40), 0, b);
-    expect(villages(sim.shacks).map((x) => x.name)).toEqual([name]);
-    lose(second);
-    expect(villages(sim.shacks).map((x) => x.name)).toEqual([name]);
-    // Every other village is called something else.
-    for (let i = 0; i < 6; i++) for (const x of [0, 10]) sim.placeShack('boots', v(-100 + x, -100 + i * 32), 0, a);
-    const names = villages(sim.shacks).map((x) => x.name);
-    expect(names).toHaveLength(7);
-    expect(new Set(names).size).toBe(7);
+    const boots = sim.placeShack('boots', v(40, 40), 0, a);
+    sim.placeShack('melee', v(50, 40), 0, b);
+    expect(villages(sim.shacks).map((x) => x.name)).toEqual([undefined]);
+    expect(boots.village).toBeUndefined();
+    sim.placeShack('town', v(45, 46), 0, a, [], undefined, 'Annville');
+    expect(villages(sim.shacks).map((x) => x.name)).toEqual(['Annville']);
+    // Shops built later are in it too, but none out of its reach.
+    expect(sim.placeShack('fun', v(45, 54), 0, b).village).toBe('Annville');
+    expect(sim.placeShack('ranged', v(45, 68), 0, b).village).toBeUndefined();
+    expect(villages(sim.shacks)[0]).toMatchObject({ center: v(45, 46), shops: [{ kind: 'boots' }, { kind: 'melee' }, { kind: 'fun' }] });
   });
 
   it('are found across the edge of the map', () => {

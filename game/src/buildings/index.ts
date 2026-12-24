@@ -5,6 +5,7 @@ import { market } from './market';
 import { monument } from './monument';
 import { smithy } from './smithy';
 import { teleporter } from './teleporter';
+import { townSquare } from './townSquare';
 import { vehicleShop } from './vehicleShop';
 import { waypoint } from './waypoint';
 import type { Building } from './building';
@@ -16,6 +17,7 @@ export type ShackKind =
   | 'monument'
   | 'ranged'
   | 'teleporter'
+  | 'town'
   | 'vehicles'
   | 'waypoint';
 export type AnyBuilding = Building;
@@ -30,6 +32,7 @@ const ALL: AnyBuilding[] = [
   waypoint,
   teleporter,
   monument,
+  townSquare,
 ];
 
 /** Every building, as the building menu has them. */

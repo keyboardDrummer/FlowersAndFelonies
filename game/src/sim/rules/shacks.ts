@@ -44,6 +44,7 @@ import type { Sim, SimOptions } from '../sim';
 import { Weapon } from '../weapons';
 import { Arrow } from './combat';
 import { OnSim } from './onSim';
+import { cleanTownName } from '../townNames';
 import { ghostOnly } from './totems';
 import type { Player } from './types';
 
@@ -58,12 +59,14 @@ function cleanBuild(x: unknown): BuildOrder | undefined {
   if (!isShackKind(b?.kind)) return undefined;
   const { kind, turn, links, gate } = b;
   const monument = kind === 'monument' ? cleanDesign(b.monument) : undefined;
-  if (kind === 'monument' && !monument) return undefined;
+  const town = kind === 'town' ? cleanTownName(b.town) : '';
+  if ((kind === 'monument' && !monument) || (kind === 'town' && !town)) return undefined;
   return {
     kind,
     turn: Number.isFinite(turn) ? turn : 0,
     ...(monument ? { monument } : {}),
     ...(kind === 'teleporter' && Number.isInteger(gate) ? { gate } : {}),
+    ...(town ? { town } : {}),
     ...(isWaypoint(kind) && Array.isArray(links) ? { links: (links as unknown[]).filter((x): x is number => Number.isInteger(x)).slice(0, ROAD_LINKS) } : {}),
   };
 }
@@ -131,6 +134,8 @@ export class ShackRules extends OnSim {
     const w = this.world;
     const what = { kind, monument };
     const extra = extraRoom(what);
+    const tooNear = kind === 'town' ? this.townSpotProblem(c) : null;
+    if (tooNear) return tooNear;
     if (isShop(kind) && this.shacks.some((s) => isShop(s.kind) && dist(s.pos, c) < SHACK_GAP)) return 'too close to another shack';
     if (this.shacks.some((s) => dist(s.pos, c) < BUILDING_GAP + extra + extraRoom(s))) return 'too close to another building';
     if (!isWaypoint(kind) && this.roads.on(c, shackRadius(what))) return 'a road is in the way';
@@ -161,6 +166,9 @@ export class ShackRules extends OnSim {
   build(this: Sim, p: Player, order: BuildOrder, facing = p.facing) {
     const monument = order.kind === 'monument' ? cleanDesign(order.monument) : undefined;
     if (order.kind === 'monument' && !monument) return;
+    // (Someone else may just have given their town this name.)
+    const town = order.kind === 'town' ? cleanTownName(order.town) : undefined;
+    if (town !== undefined && this.townNameProblem(town)) return;
     // The teleporter to link it to may just have come down, or been linked to another.
     const gate = order.kind === 'teleporter' && order.gate !== undefined ? this.freeGates(p).find((s) => s.id === order.gate) : undefined;
     if (order.gate !== undefined && !gate) return;
@@ -171,10 +179,10 @@ export class ShackRules extends OnSim {
     if (roads.length < wanted.length || this.buildProblem(p, facing, order.kind, roads, monument)) return;
     const cost = shackCost({ kind: order.kind, monument }) + roads.reduce((sum, r) => sum + r.cost, 0);
     p.coins -= cost;
-    const s = this.placeShack(order.kind, at, order.turn, p, roads.map((r) => r.to.id), monument);
+    const s = this.placeShack(order.kind, at, order.turn, p, roads.map((r) => r.to.id), monument, town);
     if (gate) s.gate = gate.id;
     const what = !roads.length ? '' : roads.length === 1 ? ' and a road' : ` and ${roads.length} roads`;
-    this.log('build', `${p.name} built ${shackSpec(s.kind).article}${what} (−${cost})`, 'good', [p.id], s.pos);
+    this.log('build', `${p.name} ${town ? `founded ${town}: ${shackSpec(s.kind).article}` : `built ${shackSpec(s.kind).article}`}${what} (−${cost})`, 'good', [p.id], s.pos);
   }
 
   /**
@@ -195,13 +203,13 @@ export class ShackRules extends OnSim {
     }
   }
 
-  /** Puts a new shack on the map, whatever stands there. A waypoint gets roads to the ones with these ids. */
-  placeShack(this: Sim, kind: ShackKind, pos: Vec2, turn: number, owner?: Player, links: number[] = [], design?: MonumentDesign): Shack {
+  /** Puts a new shack on the map, whatever stands there. A waypoint gets roads to the ones with these ids, a town square this name. */
+  placeShack(this: Sim, kind: ShackKind, pos: Vec2, turn: number, owner?: Player, links: number[] = [], design?: MonumentDesign, town?: string): Shack {
     const monument = design && { ...design, outfit: { ...owner?.outfit }, donated: 0 };
     if (isWaypoint(kind)) ({ pos, turn } = waypointAt(pos, turn));
-    const s: Shack = { id: this.nextShackId++, kind, pos: wrap(pos), turn, hp: shackHp({ kind, monument }), owner: owner?.id ?? -1, ownerName: owner?.name ?? 'Someone', sales: 0, earned: 0, price: 1, ...(links.length ? { links } : {}), ...(monument ? { monument } : {}) };
+    const s: Shack = { id: this.nextShackId++, kind, pos: wrap(pos), turn, hp: shackHp({ kind, monument }), owner: owner?.id ?? -1, ownerName: owner?.name ?? 'Someone', sales: 0, earned: 0, price: 1, ...(links.length ? { links } : {}), ...(monument ? { monument } : {}), ...(kind === 'town' ? { town: town ?? this.freeTownName(this.shackRng.next()) } : {}) };
     this.shacks.push(s);
-    this.nameVillage(s);
+    if (isShop(kind) || kind === 'town') this.nameTowns();
     return s;
   }
 
@@ -223,6 +231,7 @@ export class ShackRules extends OnSim {
       return;
     }
     this.shacks.splice(this.shacks.indexOf(s), 1);
+    if (s.kind === 'town') this.nameTowns();
     let bonus = '';
     if (by?.quest?.kind === 'devil') {
       const pay = this.payWreck(by, s, shackSpec(s.kind).devilPay ?? this.pay.shack);

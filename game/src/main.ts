@@ -7,6 +7,7 @@ import { versionLine } from './version';
 import { ShopPanel } from './shop';
 import { ShackPanel } from './shack';
 import { MonumentPanel } from './monument';
+import { TownPanel } from './town';
 import { RoadPlan } from './roadPlan';
 import { isWaypoint } from './sim/shacks';
 import { ContractMenu } from './contractMenu';
@@ -434,14 +435,15 @@ function run(
   // The radio plays only songs you own: a remembered station you no longer own falls back to the free one.
   if (!ownsTrack(me.owned, music.track)) music.setTrack(FREE_TRACK);
   let songsOwned = me.owned.filter((id) => track(id)).length;
-  const hud = new Hud(sim, me, view, () => shop.isOpen || shack.isOpen || monument.isOpen);
+  const hud = new Hud(sim, me, view, () => shop.isOpen || shack.isOpen || monument.isOpen || town.isOpen);
   const monument = new MonumentPanel(sim, me, input);
-  monument.onOpen = () => {
+  const town = new TownPanel(sim, me);
+  monument.onOpen = town.onOpen = () => {
     hud.closeMenus();
     input.placing = null;
   };
-  monument.onPlace = (d) => {
-    input.place('monument', d);
+  const placeDesigned = (...what: Parameters<typeof input.place>) => {
+    input.place(...what);
     // Back to looking around with the mouse, where the browser allows it.
     try {
       const r = view.canvas.requestPointerLock?.() as unknown;
@@ -450,6 +452,8 @@ function run(
       /* F places it too */
     }
   };
+  monument.onPlace = (d) => placeDesigned('monument', { monument: d });
+  town.onPlace = (name) => placeDesigned('town', { town: name });
   const contracts = new ContractMenu(sim, me);
   contracts.onMake = (o) => input.makeContract(o);
   contracts.onTake = (id) => input.takeContract(id);
@@ -462,6 +466,7 @@ function run(
   hud.onRitual = (kind, friends) => input.queueRitual(kind, friends);
   hud.onPlace = (kind) => input.place(kind);
   hud.onDesign.monument = () => monument.openDesign();
+  hud.onDesign.town = () => town.show();
   hud.onTurnShack = (dir) => input.turnShack(dir);
   hud.onStopPlacing = () => (input.placing = null);
   const roadPlan = (hud.roadPlan = new RoadPlan(sim));
@@ -639,7 +644,7 @@ function run(
       const roads = roadPlan.chosen();
       placing.links = roads.map((r) => r.to.id);
       placing.gate = placing.kind === 'teleporter' ? roadPlan.gate(me)?.id : undefined;
-      placing.problem = sim.buildProblem(me, view.cameraYaw, placing.kind, roads, monument);
+      placing.problem = sim.buildProblem(me, view.cameraYaw, placing.kind, roads, monument) ?? (placing.town ? sim.townNameProblem(placing.town) : null);
       view.previewShack({ kind: placing.kind, monument, pos, turn, ok: !placing.problem });
     } else {
       roadPlan.reset();
@@ -651,6 +656,7 @@ function run(
     shop.update();
     shack.update();
     monument.update();
+    town.update();
     contracts.update();
     if (!cheated) saveWardrobe(me, sim.setAside(me));
     sounds();
