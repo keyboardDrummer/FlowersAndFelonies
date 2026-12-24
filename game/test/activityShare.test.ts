@@ -9,7 +9,8 @@ import { zoneOf } from '../src/sim/zones';
  * What players do with their time in a zone, by danger, and what each kind of activity earns them: plays a game with 40
  * bots and prints one line of numbers. Too slow for every test run; scripts/activity-share.mjs plays many games:
  * node scripts/activity-share.mjs warzone 1,2,3,4
- * To try out other numbers of games: GAMES='{"crowns":4,"herds":0}' (see SimOptions). To see the shares if some games were risky: AS_RISKY=mushroom.
+ * To try out other numbers of games: GAMES='{"crowns":4,"herds":0}' (see SimOptions); other settings of the zone:
+ * ZONE='{"thieves":0.5}'. To see the shares if some games were risky: AS_RISKY=mushroom.
  */
 const env = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env ?? {};
 const DT = 1 / 20;
@@ -37,7 +38,7 @@ function classOf(p: Player, b: BotBrain, riskyCrowns = false): { cls: Class; wha
 describe.runIf(env.SHARE_ZONE)('what players do', () => {
   it('measure', () => {
     const seed = Number(env.SEED ?? 3);
-    const sim = new Sim(new World(seed, undefined, zoneOf(env.SHARE_ZONE)), seed + 1, { ...worldOptionsFor(40), ...JSON.parse(env.GAMES ?? '{}') });
+    const sim = new Sim(new World(seed, undefined, { ...zoneOf(env.SHARE_ZONE), ...JSON.parse(env.ZONE ?? '{}') }), seed + 1, { ...worldOptionsFor(40), ...JSON.parse(env.GAMES ?? '{}') });
     const ai = new AIDirector(sim, seed + 2);
     const human = populate(sim, ai, { humanName: 'H', humanSkills: { sight: 4, sixthSense: 4, running: 4 }, bots: 40 });
     sim.removePlayer(human.id);
