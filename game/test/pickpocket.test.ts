@@ -131,7 +131,8 @@ describe('pickpocketing', () => {
     expect(thief.coins).toBe(loot(300));
   });
 
-  it('bots sneak up on someone from in front and rob them, but only in Frozen Hell', () => {
+  it('bots sneak up on someone from in front and rob them, most of all in Frozen Hell and least in the Meadows', () => {
+    const count: number[] = [];
     for (const zone of ['start', 'average', 'warzone'] as const) {
       let robbed = 0;
       for (const seed of [1, 2, 3, 4]) {
@@ -150,13 +151,16 @@ describe('pickpocketing', () => {
         }
         if (bot.coins) {
           robbed++;
-          expect(bot.coins).toBe(loot(300, 2));
+          expect(bot.coins).toBe(loot(300, zone === 'warzone' ? 2 : 1));
           expect(victim.coins + bot.coins).toBe(300);
         }
       }
-      if (zone === 'warzone') expect(robbed).toBeGreaterThanOrEqual(3);
-      else expect(robbed).toBe(0);
+      count.push(robbed);
     }
+    expect(count[2]).toBeGreaterThanOrEqual(3);
+    const keen = ['start', 'average', 'warzone'].map((id) => zoneOf(id).thieves ?? 0);
+    expect(keen[0]).toBeGreaterThan(0);
+    expect(keen).toEqual([...keen].sort((a, b) => a - b));
   });
 
   it('cannot be done from a bike', () => {

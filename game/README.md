@@ -28,7 +28,7 @@ repository settings with **GitHub Actions** as the source).
 
 Multiplayer is hosted in a browser, so there is no game server to run. The start screen offers two kinds of game.
 
-Both are played in a **zone** (see [Zones](#zones)): start, average or warzone (shown to players as **Frozen Hell**). Each zone is a separate world with
+Both are played in a **zone** (see [Zones](#zones)): start (shown to players as **Meadows**), average or warzone (**Frozen Hell**). Each zone is a separate world with
 its own public games.
 
 **Public game** (the default). Everyone who picks the same zone plays together in its public game 1, which always has 40
@@ -93,13 +93,13 @@ The three zones of the [designer guide](../designerGuide.md#zones) are separate 
 | --- | --- | --- | --- |
 | Look | A bright spring day: blossom, petals, clouds | An autumn afternoon with falling leaves | A frozen forest: fog, snow, ice crystals and rivers of lava |
 | Flower blooms / pigeon shoots / keep-up fields / hidden crowns | 3 / 3 / 3 / 2 | 1 / 1 / 3 / 4 | 1 / 1 / 1 / 4 |
-| Devil / angel / survival totems | none | 1 / 1 / 0 | 6 / 0 / 3 |
+| Devil / angel / survival totems | none | 2 / 2 / 1 | 6 / 0 / 3 |
 | Solo safe games pay (flower hunt, pigeon shoot) | ×1 | ×1.5 | ×3 |
 | Herds of deer | 2 | 2 | 1 |
-| Cooperative and competitive safe games pay (keep-up, herding, hidden crown, mushrooms) | ×1 | ×1.5 | ×2.5 (the hidden crown is risky there: ×2) |
+| Cooperative and competitive safe games pay (keep-up, herding, hidden crown, mushrooms) | ×1 | ×1.5 (the hidden crown is risky there: ×1) | ×2.5 (the hidden crown: ×2) |
 | A pickpocket takes | ×1 | ×1 | ×2 |
-| Whoever takes a crown from someone also takes what it paid them (`riskyCrowns`) | no | no | yes |
-| Bots pick pockets (`thieves`) | no | no | yes |
+| Whoever takes a crown from someone also takes what it paid them (`riskyCrowns`) | no | yes | yes |
+| Bots pick pockets (`thieves`) | a little (0.35) | sometimes (0.5) | often (1) |
 | Dangerous games pay | ×1 | ×1 | ×2 |
 | Bots call for duels | no, but they answer a human | now and then | often |
 | Nearest revival totem (on average) | 28 m | 40 m | 58 m |
@@ -409,7 +409,7 @@ Sneak up behind someone (within 1.9 m, in their 140° blind spot) who does not s
 at least 10 and at most 50. You may walk along with them, for which you need quiet boots: a walker is
 faster than a sneaker. It breaks off when they turn around, spot you or get away, or when you let go. Only the victim has to be unaware;
 others may look on. Two seconds later the victim is told they were stolen from, but not by whom; until then their own coins
-still show the old numbers on their screen. The same player cannot be stolen from again for 60 s. Bots steal only in Frozen Hell (see `STEAL_WISH` in `src/sim/ai.ts`),
+still show the old numbers on their screen. The same player cannot be stolen from again for 60 s. Bots steal in every zone, least in the start zone and most in Frozen Hell (`Zone.thieves`, and `STEAL_WISH` in `src/sim/ai.ts`),
 by the same rules. The numbers are the `STEAL_` constants in `src/sim/rules/pickpocketing.ts`, and the start menu's Playtest list has a *Pickpocketing* situation to try it in.
 
 ### The bike

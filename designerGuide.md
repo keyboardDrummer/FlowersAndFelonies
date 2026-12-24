@@ -45,8 +45,8 @@ Together with how players relate to each other, this gives five types of games:
 | --- | --- | --- |
 | Solo safe | You play for yourself, against the clock. Others can play alongside, but you do not need them | Flower hunt, pigeon shoot |
 | Cooperative safe | Everyone in the game gains by playing well together | Keep-up. Herding: deer outrun anyone they notice, but three players around them can get close enough to kill them (alone it takes sneaking up while they have their backs to you), and everyone who helped is paid |
-| Competitive safe | Players compete, and losing only costs you the win | Hidden crown: one player hides with it and is paid while the others look for them; whoever finds them is the next to hide. Mushrooms: they come up where nobody is, and whoever finishes picking one first has it |
-| Competitive risky | Players take things from each other | Pickpocketing. The hidden crown in the warzone: whoever takes the crown off your head also takes what it paid you |
+| Competitive safe | Players compete, and losing only costs you the win | Hidden crown in the start zone: one player hides with it and is paid while the others look for them; whoever finds them is the next to hide. Mushrooms: they come up where nobody is, and whoever finishes picking one first has it |
+| Competitive risky | Players take things from each other | Pickpocketing. The hidden crown outside the start zone: whoever takes the crown off your head also takes what it paid you |
 | Competitive dangerous | Players kill each other to win | Devil, angel and survival quests, duel |
 
 The type only describes the game itself, never its surroundings. Because there are no safeguards, anyone can walk into any game. A solo safe game is not actually safe in a zone that also has competitive dangerous games: someone there has a reason to kill you while you play. This is also what makes a solo game fit "Everything is multiplayer".
@@ -103,7 +103,7 @@ What this tells us:
 
 # Zones
 
-The world has three zones, which go up in both competitiveness and danger: **start**, **average** and **warzone**. The start zone offers mostly safe games, a few risky ones and no dangerous ones: new players first learn the world without being drawn into games that cost them their life. AI players attack nobody there: when annoyed they use only their slingshot, which kills nobody. Nothing forbids stealing or dueling there, but no quest invites players to kill. All numbers below are starting points to be tuned by playtesting.
+The world has three zones, which go up in both competitiveness and danger: **start** (called Meadows in the game), **average** and **warzone** (called Frozen Hell). The start zone offers mostly safe games, a few risky ones and no dangerous ones: new players first learn the world without being drawn into games that cost them their life. AI players attack nobody there: when annoyed they use only their slingshot, which kills nobody. Nothing forbids stealing or dueling there, but no quest invites players to kill. All numbers below are starting points to be tuned by playtesting.
 
 ## What players do in each zone
 
