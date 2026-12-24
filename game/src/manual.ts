@@ -160,7 +160,8 @@ import {
 
 import { releaseNotesHtml } from './version';
 import { GameType, ZONES } from './sim/zones';
-import { EMOTES } from './sim/emotes';
+import { EMOTE_TEXT, EMOTES } from './sim/emotes';
+import { WARNING_SECONDS } from './sim/manners';
 import {
   COINS_PER_DEER,
   DEER_ALARM,
@@ -363,7 +364,8 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
       </table>
       <p>This manual gives the pay at ×1. Bringing down a shack pays the same everywhere. The start zone has no devil, angel or survival totems. It is a smaller map (260 × 260 m instead of 320 × 320 m), with three blooms, three pigeon shoots, three keep-up fields, two hidden crowns and two herds of deer.</p>
       <h4>No zone is a safe zone</h4>
-      <p>Anyone can attack anyone, in every zone. What differs is whether it is worth it, and how well you can see it coming.</p>
+      <p>Anyone can attack anyone, in every zone. What differs is whether it is worth it, and how well you can see it coming.
+      In the start zone only <b>AI players</b> hold back: they kill nobody there, unless you call for a duel.</p>
       <ul>
         <li><b>Coming back</b>: a revival totem is about ${ZONES.map((z) => `${z.reviveDistance} m (${z.name})`).join(', ')} away.</li>
         <li><b>Shacks</b>: as long as no player has a shack of some kind, a neutral one stands somewhere. It goes once a player builds one.</li>
@@ -495,9 +497,11 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
       <ul>
         <li>Picked and trampled flowers do not grow back. At the front a new one grows every ${FLOWER_GROW_SECONDS} s, which is enough for four to five
         players. With more, you share the same flowers and each earn less, so look for a quieter bloom.</li>
-        <li>Walk into a bloom, or any other game, that is full already, and the aggressive AI players in it let you know: <b>pack hunters</b> show
-        ${EMOTES.angry}, <b>lone wolves</b> shoot their slingshot at you, and one that carries a
-        blade or a bow comes to <b>kill</b> you. They stop when you leave, or when it gets quieter.</li>
+        <li>Walk into a bloom, or any other game, that is full already, and the aggressive AI players in it let you know: they show
+        ${EMOTES.angry} <b>${EMOTE_TEXT.angry}</b>, and a red line on your screen says what it is about. <b>Pack hunters</b> leave it at that. Stay for ${WARNING_SECONDS} s more, and <b>lone wolves</b> shoot their
+        slingshot at you, and one that carries a blade or a bow comes to <b>kill</b> you. In the start zone they
+        do not kill you: there the slingshot is all they use, again and again while you stay. They stop when you leave, or when it gets
+        quieter, but one that is out to kill you already keeps after you for a while.</li>
         <li>Sprinting over a flower in the open tramples it, whoever it was meant for.</li>
       </ul>
       <h4>${dot('mushroom')}Mushrooms</h4>
