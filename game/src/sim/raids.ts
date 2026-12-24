@@ -69,7 +69,7 @@ interface Prey {
 }
 
 function preyIn(sim: Sim): Prey[] {
-  const all: Prey[] = villages(sim.shacks).map((v) => ({ key: v.name, center: v.center, shacks: v.shops }));
+  const all: Prey[] = villages(sim.shacks).map((v) => ({ key: v.name ?? `village ${v.id}`, center: v.center, shacks: v.shops }));
   const inVillage = new Set(all.flatMap((v) => v.shacks));
   for (const s of sim.shacks) if (shackSpec(s.kind).botsWreck && !inVillage.has(s)) all.push({ key: `#${s.id}`, center: s.pos, shacks: [s] });
   return all;

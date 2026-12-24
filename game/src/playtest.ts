@@ -94,7 +94,7 @@ export const PLAYTESTS: Playtest[] = [
   {
     id: 'village',
     label: 'Villages and prices',
-    help: 'You run a village of three shops; a rival has the same three across the field, a little cheaper. Twenty bots play around you and shop where price and walk suit them best. Open your shops (E) to change your prices, build what is missing (Z), and watch both villages on the map (Tab).',
+    help: 'You run a village of three shops; a rival has the same three across the field, a little cheaper. Twenty bots play around you and shop where price and walk suit them best. Open your shops (E) to change your prices, found a town in the middle (Z, 0), build what is missing (Z), and watch both villages on the map (Tab).',
   },
   {
     id: 'war',
@@ -344,6 +344,8 @@ function villageTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
     kinds.forEach((kind, i) => {
       sim.placeShack(kind, slot(c, i), heading(sub(c, slot(c, i))), owner).price = price;
     });
+  // The rival's is a town already; you can found your own.
+  sim.placeShack('town', there, 0, bots[0]);
   return { me, look: 0, step: (dt) => ai.update(dt) };
 }
 
@@ -354,6 +356,8 @@ function warTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
   // (A zone of its own: the plain one is shared by all playtests.)
   Object.assign(sim.world, { zone: { ...sim.world.zone, war: true } });
   const run = villageTest(sim, opts);
+  // Sides go by the names of towns.
+  sim.placeShack('town', run.me.pos, 0, run.me);
   const [ours, theirs] = [run.me, sim.players[1]].map((p) => sim.shacks.find((s) => s.owner === p.id)!.village);
   sim.players.forEach((p, i) => {
     p.village = i % 2 ? theirs : ours;

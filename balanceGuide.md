@@ -425,6 +425,17 @@ These are transfers: coins that contracts move from one to another are not in th
 - **Roads** helped as long as lightning aimed at buildings (83% against 62% of the time two villages): the waypoint on the square drew bolts away from
   the shops. Now nothing does, and only 0.13 players are on a road at a time.
 
+- **Do roads bring customers? Hardly** (2026-12-24, start zone, 12 games of 20 min). Bots do lay them: 57% of the villages have a road, and 46% of the
+  trips to a shop go to a place with one. But only 1% of the trips go along a road, which then saves 4 m, and almost nobody picks another shop for it (9% of
+  that 1%: a handful of trips). Shops sell about as much without roads (`ROADS=off`). A road counts for a customer (`shopDistance`), but it is worth too
+  little: d meters of it save 0.2 · d, less the 3 m by which it must win (`route`), so 30 m makes up for a detour of 3 m. And they lead to one
+  game, while customers come from all sides. A bot that picks a place or sets a price does not count roads at all (`takings`).
+- **Town squares** (`buildings/townSquare.ts`). The 5% is decided; the cost (200), the reach (20 m) and the distance (50 m) are proposed. A village with
+  one shop of each kind earns its owners about 330 coins a minute, so the 5% is 16: together they have the square back in 12 minutes, an owner of
+  one shop alone much later. The 5% is new coins. Bots give 94 to 99% of the villages one. Before and after, on the same seeds (12 games at the
+  start, 8 in the others, of 20 min), two villages or more: start 77% and 82% of the time, average zone 83% and 80%, Frozen Hell 59% and 56%. Three
+  or more: 26% and 34%, 36% and 45%, 17% and 6% (that last one may be chance, or villages that can no longer start within 50 m of a square).
+
 Measured with `npm run tune:villages` (2026-12-24, 8 games of 30 minutes unless it says 16, 40 bots; single games differ a lot, from 23 to 99%):
 
 | | Two villages or more | Shops (alone) | Boots | Clothes | Smithy | Bowyer |

@@ -74,8 +74,8 @@ export function roadGeometry(w: World, points: Vec2[]): THREE.BufferGeometry {
   return finish(pos, col, index);
 }
 
-/** The paved circle of a waypoint, or the dark one with bright rings of a teleporter. */
-export function pavingGeometry(w: World, at: Vec2, teleporter = false): THREE.BufferGeometry {
+/** The paved circle of a waypoint (or a town square, which is wider), or the dark one with bright rings of a teleporter. */
+export function pavingGeometry(w: World, at: Vec2, teleporter = false, radius = WAYPOINT_RADIUS): THREE.BufferGeometry {
   const pos: number[] = [0, w.groundAt(at) + LIFT * 1.4, 0];
   const [stone, joint] = teleporter ? [DARK_PAVING, RUNE] : [PAVING, JOINT];
   const col: number[] = [stone.r, stone.g, stone.b];
@@ -85,7 +85,7 @@ export function pavingGeometry(w: World, at: Vec2, teleporter = false): THREE.Bu
   const rings = [0.3, 0.38, 0.65, 0.72, 0.95, 1];
   rings.forEach((r, i) => {
     for (let k = 0; k < around; k++) {
-      const q = scale(fromHeading((k / around) * Math.PI * 2), r * WAYPOINT_RADIUS);
+      const q = scale(fromHeading((k / around) * Math.PI * 2), r * radius);
       pos.push(q.x, w.groundAt(wrap(add(at, q))) + LIFT * 1.4, q.z);
       // Rings of flagstones: light, with darker joints between them.
       c.copy(i % 2 ? joint : stone).multiplyScalar(0.85 + 0.25 * speckle(at.x + q.x, at.z + q.z));
@@ -114,4 +114,4 @@ const mesh = (geo: THREE.BufferGeometry, mat: THREE.Material) => {
   return m;
 };
 export const roadMesh = (w: World, points: Vec2[]) => mesh(roadGeometry(w, points), roadMat);
-export const pavingMesh = (w: World, at: Vec2, teleporter: boolean) => mesh(pavingGeometry(w, at, teleporter), paveMat);
+export const pavingMesh = (w: World, at: Vec2, teleporter: boolean, radius?: number) => mesh(pavingGeometry(w, at, teleporter, radius), paveMat);
