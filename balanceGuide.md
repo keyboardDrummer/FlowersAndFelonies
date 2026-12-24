@@ -41,7 +41,7 @@ still to be confirmed or scrapped. Commands run in `game/`; `x.test.ts` means `n
 | S6 | Bought boots are worth their price: most of the living wear them | proposed | `npm run tune:cobblers` | Holds at the start with three cobblers (2026-12-22): 85%. Other zones: not measured by a check |
 | S7 | In the warzone, a shop pays its builder back only if they have it protected (a protect contract for another player) | proposed | `JOBS=8 node scripts/contract-effects.mjs warzone` | **Yes, a little** (2026-12-23): +12 and +68 coins a shop after paying for protection (9 and 8 games), against −204 and −209 without contracts (8 games each). In the average zone protection costs more than it saves |
 | S8 | No building draws lightning away from another (but a lightning rod): each under a storm runs the same risk, whatever stands around it | decided | `storm.test.ts` | Holds (2026-12-24) |
-| V1 | In the start zone there are usually three villages, spread over the map, of different owners, and no village sells nearly everything | decided (three, spread out); the rest proposed | `npm run tune:villages` | **Nearly** (2026-12-24, bots, 16 games of 30 min): three or more 44% of the time (13 to 69% per game), two or more 87%; 2.4 on average. With three, the closest two are 89 m apart (random places: 66 m, the best possible: 135 m). The best selling village sold 42%. Before (two smithies and bowyers, no preference for a lone shop), same games: three or more 12%, two or more 65% of the time (23 to 88% per game), 1.7 on average; the best selling village sold 46%. When it aimed at them, same games: 70% (29 to 99%). Without thieves, 8 games: 83% (63 to 100%), 2.0 on average, 109 m to the next; the best selling village sold 51%. When bots built where they happened to be: 13% of the time |
+| V1 | In the start zone there are usually three villages, spread over the map, of different owners, and no village sells nearly everything | decided (three, spread out); the rest proposed | `npm run tune:villages` | **Not yet** (2026-12-24, bots, 16 games of 30 min): three or more 28% of the time (10 to 50% per game), two or more 78%; 2.0 on average. With three, the closest two are 94 m apart (random places: 66 m, the best possible: 135 m). The best selling village sold 43%. Before (two smithies and bowyers, 75 m apart), same games: three or more 12%, two or more 65% of the time (23 to 88% per game), 1.7 on average; the best selling village sold 46%. When it aimed at them, same games: 70% (29 to 99%). Without thieves, 8 games: 83% (63 to 100%), 2.0 on average, 109 m to the next; the best selling village sold 51%. When bots built where they happened to be: 13% of the time |
 
 ## Games and pay
 
@@ -414,9 +414,10 @@ These are transfers: coins that contracts move from one to another are not in th
   choose the place with the most customers that are not closer to another shop, and count each shop that stands there as 40% more earned
   (`COMPANY`). At 12%, more shops stood alone (2.4 against 1.3 of 7) and there were two villages only 50% of the time.
 - **Three villages.** With two smithies and two bowyers, the third place was usually a cobbler alone: the other shops went to the two bigger
-  villages. So the start zone has three of each, and a shop that stands alone counts as 2.5 times as much earned (`PAIR`). The storms are not what
-  was in the way: without them there were three villages only 33% of the time. The price: a smithy earned +580 over its life and now +281, a bowyer +354
-  and now +92 (decided: that is fine). A bot on its way gives up when someone else has built the same kind of shop close by.
+  villages. So the start zone has three of each. The storms are not what was in the way: without them there were three villages only 33% of the
+  time. The price: a smithy earned +580 over its life and now +211, a bowyer +354 and now +73 (decided: that is fine). A bot on its way gives up
+  when someone else has built the same kind of shop close by. Tried and dropped: a shop that stands alone counts as 2.5 times as much earned. That
+  gave three villages 44% of the time, but a village may well grow before the next one starts (decided).
 - **Nothing stops one player from owning all the villages.** That is fine for now (decided): games at the village are to make owning one take time.
 - **Roads** helped as long as lightning aimed at buildings (83% against 62% of the time two villages): the waypoint on the square drew bolts away from
   the shops. Now nothing does, and only 0.13 players are on a road at a time.
@@ -425,8 +426,8 @@ Measured with `npm run tune:villages` (2026-12-24, 8 games of 30 minutes unless 
 
 | | Two villages or more | Shops (alone) | Boots | Clothes | Smithy | Bowyer |
 | --- | --- | --- | --- | --- | --- | --- |
-| Price asked, against the usual | | | 1.06 | 1.00 | 1.14 | 1.13 |
-| Now: three smithies and bowyers, 95 m apart, `PAIR` (16 games) | 87% | 7.5 (1.5) | +455 | +1844 | +281 | +92 |
+| Price asked, against the usual | | | 1.06 | 1.01 | 1.15 | 1.14 |
+| Now: three smithies and bowyers, 95 m apart (16 games) | 78% | 7.3 (2.1) | +342 | +2208 | +211 | +73 |
 | Before that: two of each, 75 m apart (16 games) | 65% | 6.0 (1.4) | +406 | +2091 | +580 | +354 |
 | Lightning aims at buildings, bots pick pockets (16 games) | 70% | 6.2 (1.5) | +496 | +2439 | +565 | +450 |
 | Before both: bots build in villages | 83% | 6.7 (1.0) | +710 | +3946 | +1467 | +644 |
