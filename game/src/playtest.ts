@@ -69,7 +69,7 @@ export const PLAYTESTS: Playtest[] = [
   {
     id: 'crowded',
     label: 'Crowded bloom',
-    help: 'You stand just outside a bloom where six aggressive AI players pick flowers: it is full. Walk in, and the pack hunters show you how angry they are, while the lone wolves shoot their slingshot at you. One of them carries an axe: it comes to kill you.',
+    help: 'You stand just outside a bloom where six aggressive AI players pick flowers: it is full. Walk in, and they tell you that it is too crowded. Stay, and the lone wolves shoot their slingshot at you. One of them carries an axe: it comes to kill you.',
   },
   {
     id: 'bike',

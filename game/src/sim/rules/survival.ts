@@ -21,7 +21,10 @@ export const SURVIVAL_RANGE = 6;
 /** Every member alive is paid SURVIVAL_PAY this often. */
 export const SURVIVAL_PAY_INTERVAL = 10;
 export const SURVIVAL_PAY = 10;
-/** Killing a survivor pays this, to anyone but a member of the same group. */
+/**
+ * Whoever kills a survivor takes what the survival has paid them so far, up to this many coins, unless they are a member of the same group.
+ * So a survivor can lose what they won, but not more: otherwise hiding from everyone would cost coins on average.
+ */
 export const SURVIVAL_BOUNTY = 120;
 /** Survivors light up for everyone this often, for this long (and once at the start). */
 export const SURVIVAL_REVEAL_INTERVAL = 45;
@@ -39,6 +42,11 @@ export class SurvivalRules extends OnSim {
   survivalGroup(this: Sim, p: Player): Player[] {
     const g = p.quest?.kind === 'survival' ? p.quest.group : undefined;
     return g === undefined ? [] : this.survivors(g);
+  }
+
+  /** What killing this survivor takes from them, on top of anything else: what they won so far, up to the most it can be. */
+  bountyOn(this: Sim, q: Player): number {
+    return q.quest?.kind === 'survival' ? Math.min(this.pay.bounty, q.quest.count) : 0;
   }
 
   /** Whether everyone can see where this survivor is right now. */
@@ -81,7 +89,7 @@ export class SurvivalRules extends OnSim {
       const names = members.map((q) => q.name).join(', ');
       this.log(
         'survival',
-        `Survival! ${names} must stay alive for ${SURVIVAL_SECONDS / 60} minutes: +${this.pay.bounty} to anyone who kills one`,
+        `Survival! ${names} must stay alive for ${SURVIVAL_SECONDS / 60} minutes: whoever kills one takes what they won, up to ${this.pay.bounty}`,
         'bad',
         members.map((q) => q.id),
         t.pos,

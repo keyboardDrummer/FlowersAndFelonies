@@ -227,22 +227,22 @@ them in. The numbers live at the top of `src/sim/rules/keepUp.ts`.
 ## Totems and fights
 
 Everyone carries a weapon, a sword or a bow (every other player gets each), from the start and again after every
-revival. Anyone can kill anyone, but a kill only pays during a quest that rewards it. The sword combo is a slash from the right (raised for 0.4 s: the telegraph), a quicker backhand from the left, then an overhead finisher with more reach; each strike lunges forward. The bow takes 1 s to draw, and its arrow flies in an arc under gravity, lobbed to come down at the distance of whoever is closest to your aim. Arrows can sail over heads and stop at trees, boulders and the ground. Carrying nothing else, you hold the slingshot: it stuns, but cannot kill. Weapon shacks sell others and the shield (see below).
+revival. Anyone can kill anyone, but a kill only pays during a quest that rewards it. What it pays comes out of the victim's pocket, never more than they have (`Sim.takeCoins`): killing makes no new coins, so friends gain nothing by killing each other. The sword combo is a slash from the right (raised for 0.4 s: the telegraph), a quicker backhand from the left, then an overhead finisher with more reach; each strike lunges forward. The bow takes 1 s to draw, and its arrow flies in an arc under gravity, lobbed to come down at the distance of whoever is closest to your aim. Arrows can sail over heads and stop at trees, boulders and the ground. Carrying nothing else, you hold the slingshot: it stuns, but cannot kill. Weapon shacks sell others and the shield (see below).
 
 | Totem | What it does |
 | --- | --- |
-| Devil (red) | Press E for a 60 s quest in which every kill pays 40 coins (and a shack brought down 200). The totem gives no weapon. Devils wear little red horns |
-| Angel (gold) | Press E for a 10 minute quest in which every devil you kill or disarm pays 60 coins. The totem gives no weapon or shield. Angels wear a halo |
+| Devil (red) | Press E for a 60 s quest in which every kill steals 20% of the victim's coins, at most 100 (and a shack brought down pays 200). The totem gives no weapon. Devils wear little red horns |
+| Angel (gold) | Press E for a 10 minute quest in which every devil you kill or disarm loses up to 60 coins to you. The totem gives no weapon or shield. Angels wear a halo |
 | Survival (orange) | Press E to call for a survival: 15 s later, everyone within 6 m without a quest must stay alive for 5 minutes (see Survival) |
 | Revival (cyan) | Only ghosts see it. A ghost presses E to come back. It has a few charges (the orbs circling it) and moves elsewhere when they run out |
 | Judge (black robe, white wig, scales) | Only ghosts see it. A ghost who can take revenge comes back to life here (see Revenge). Two on the map, half the devil totems; no charges: it never runs out or moves |
 
 ### Revenge
 
-Revenge is only reachable from the ghost world. Whoever kills you, a ghost can go to a judge totem instead of a
+Revenge is only reachable from the ghost world, and there is none on a devil: hunting players is what their quest is about. Whoever else kills you, a ghost can go to a judge totem instead of a
 revival totem (T senses the way, for 8) and press E there: it comes back to life with a 5 minute revenge quest on
 its killer, with a first 8 s glimpse of where they are. After that, Q (Sixth sense, 4) shows a compass to the
-killer for 8 s. Killing the killer pays 250 coins; nobody else counts. The killer gets no revenge for that
+killer for 8 s. Killing the killer takes up to 150 coins from them; nobody else counts. The killer gets no revenge for that
 kill (a later kill is a fresh one). The chance is gone when the ghost comes back at a revival totem, or when the
 killer leaves; losing a duel gives none, since both agreed to it. Avengers wear the red headband, like duelists.
 Bots take revenge too: a ghost bot rolls once per death whether it wants it (the aggressive most), then heads for a judge
@@ -256,7 +256,7 @@ shows around the totem, it is seen from three times as far as a totem, and bots 
 the countdown runs out, everyone alive and without a quest within 6 m of the totem is in the group (nobody: it
 fizzles), and the totem moves elsewhere for 120 s. For 5 minutes every member alive earns 10 coins every 10 s
 (300 for lasting it out); dying puts you out, the others carry on. Anyone outside the group who kills a member
-gets a 120 bounty, with or without a quest (a devil gets its kill on top); killing a groupmate pays nothing.
+takes what the survival paid them so far, up to 120 coins, with or without a quest (a devil gets its kill on top); killing a groupmate pays nothing.
 Survivors carry a little orange flame, and at the start and every 45 s they light up for 6 s: a beam of light
 over them and a compass and map ring for everyone else, so they can be hunted. A survival totem is a quest totem
 for the finding spell (T, then 5).
@@ -276,7 +276,7 @@ top of `src/sim/rules/survival.ts` and at the top of `src/sim/ai.ts`.
 A duel starts with a ritual instead of a totem: press **B** and keep still for 3 s (moving, attacking or being hit
 breaks it off). Rituals cost Sixth sense, paid when you start one: 3 for the duel ritual, 4 for the compass ritual. You then look for a duel. When someone else does too, wherever they are, both of you get a sword and a
 duel of 10 minutes. **Friends only** limits the match to your friends who also look for a duel. Whoever kills the other
-takes 150 coins from them, so a duel is zero sum. The duel starts with a glimpse of where
+takes 150 coins from them (or all they have), so a duel is zero sum. The duel starts with a glimpse of where
 the opponent is. After that, the compass ritual (keep still for 2 s) shows them for only 3 s. Nobody wins when time
 runs out, or when a third player kills a duelist. Duelists wear a red headband. A duel is no quest: it runs in
 the background (`Player.duel`, next to `Player.quest`), so you can call for one during a quest, and take quests,
@@ -488,10 +488,11 @@ mean, and only when that player can see it (within 30 m, in view). Bots do not a
   when they walk onto the field). With a human near an empty field to ask, it finds that field worth going to. A human gets one
   invitation a minute at most, whichever game it is for.
 - 😠 Pack hunters are angry at a human who walks into a place that is full already (`src/sim/manners.ts`): five others in a bloom or
-  at a pigeon shoot, six at keep-up, eight at a hidden crown. They start after 2 s and repeat it every 8 s.
-- Lone wolves shoot a stone at that human instead, together one every 6 s at most; one that carries a blade or a
+  at a pigeon shoot, six at keep-up, eight at a hidden crown. They start after 2 s and repeat it every 8 s. The emoji says
+  "Too crowded here!", and a red line on the human's screen tells which full place it is about (`Player.unwelcome`), also when they look the other way.
+- Lone wolves give the same warning first. If the human is still there 3 s after it, they shoot a stone, together one every 6 s at most; one that carries a blade or a
   bow shows 😠 and goes to kill them, though the kill pays nothing: for up to 20 s, as long as it sees them within 35 m, and
-  holding back while anyone else is in the way. With a shield it only looks angry. It all stops when the human leaves or the place is no longer full. Someone who was there before the crowd is left in peace.
+  holding back while anyone else is in the way. With a shield it only looks angry, and so does an armed one in the start zone, where bots attack nobody (`Zone.botsFight`). It stops when the human leaves or the place is no longer full, except for one that is out to kill already. Whoever it kills reads as a ghost what for. Someone who was there before the crowd is left in peace.
 
 The *Crowded bloom* and *Herding deer* playtests show both.
 

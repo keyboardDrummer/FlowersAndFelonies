@@ -79,7 +79,6 @@ import {
   COINS_PER_DEVIL,
   COINS_PER_FLOWER,
   COINS_PER_FLYING_PIGEON,
-  COINS_PER_KILL,
   COINS_PER_PASS,
   COINS_PER_PIGEON,
   COMPASS_RITUAL_SECONDS,
@@ -99,6 +98,8 @@ import {
   FLOWER_GUIDE_SECONDS,
   FLOWER_RITUAL_SECONDS,
   JUMP_HEIGHT,
+  KILL_LOOT,
+  MAX_KILL_LOOT,
   MAX_STREAK_MULTIPLIER,
   NEAR_MISS,
   PICK_TIME,
@@ -160,7 +161,8 @@ import {
 
 import { releaseNotesHtml } from './version';
 import { GameType, ZONES } from './sim/zones';
-import { EMOTES } from './sim/emotes';
+import { EMOTE_TEXT, EMOTES } from './sim/emotes';
+import { WARNING_SECONDS } from './sim/manners';
 import {
   COINS_PER_DEER,
   DEER_ALARM,
@@ -363,7 +365,8 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
       </table>
       <p>This manual gives the pay at ×1. Bringing down a shack pays the same everywhere. The start zone has no devil, angel or survival totems. It is a smaller map (260 × 260 m instead of 320 × 320 m), with three blooms, three pigeon shoots, three keep-up fields, two hidden crowns and two herds of deer.</p>
       <h4>No zone is a safe zone</h4>
-      <p>Anyone can attack anyone, in every zone. What differs is whether it is worth it, and how well you can see it coming.</p>
+      <p>Anyone can attack anyone, in every zone. What differs is whether it is worth it, and how well you can see it coming.
+      In the start zone only <b>AI players</b> hold back: they kill nobody there, unless you call for a duel.</p>
       <ul>
         <li><b>Coming back</b>: a revival totem is about ${ZONES.map((z) => `${z.reviveDistance} m (${z.name})`).join(', ')} away.</li>
         <li><b>Shacks</b>: as long as no player has a shack of some kind, a neutral one stands somewhere. It goes once a player builds one.</li>
@@ -495,9 +498,11 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
       <ul>
         <li>Picked and trampled flowers do not grow back. At the front a new one grows every ${FLOWER_GROW_SECONDS} s, which is enough for four to five
         players. With more, you share the same flowers and each earn less, so look for a quieter bloom.</li>
-        <li>Walk into a bloom, or any other game, that is full already, and the aggressive AI players in it let you know: <b>pack hunters</b> show
-        ${EMOTES.angry}, <b>lone wolves</b> shoot their slingshot at you, and one that carries a
-        blade or a bow comes to <b>kill</b> you. They stop when you leave, or when it gets quieter.</li>
+        <li>Walk into a bloom, or any other game, that is full already, and the aggressive AI players in it let you know: they show
+        ${EMOTES.angry} <b>${EMOTE_TEXT.angry}</b>, and a red line on your screen says what it is about. <b>Pack hunters</b> leave it at that. Stay for ${WARNING_SECONDS} s more, and <b>lone wolves</b> shoot their
+        slingshot at you, and one that carries a blade or a bow comes to <b>kill</b> you. In the start zone they
+        do not kill you: there the slingshot is all they use, again and again while you stay. They stop when you leave, or when it gets
+        quieter, but one that is out to kill you already keeps after you for a while.</li>
         <li>Sprinting over a flower in the open tramples it, whoever it was meant for.</li>
       </ul>
       <h4>${dot('mushroom')}Mushrooms</h4>
@@ -598,11 +603,11 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
       Totems are not on your map until you have found one: you notice it when you get close enough (see <i>Sight</i>),
       or use the totem finding spell (<kbd>T</kbd>).</p>
       <h4>${dot('devil')}Devil quest: hunt players</h4>
-      <p>Hold <kbd>E</kbd> at a red devil totem: every kill pays <b>+${COINS_PER_KILL}</b> while the quest runs. Devils wear big red horns and a pointed tail, their eyes glow red and their name tag has a red rim.
+      <p>Hold <kbd>E</kbd> at a red devil totem: every kill <b>steals coins</b> from the victim while the quest runs: ${pct(STEAL_SHARE * KILL_LOOT)} of what they have, at most ${MAX_KILL_LOOT}. So hunt the rich: everyone's coins are on their name tag. Devils wear big red horns and a pointed tail, their eyes glow red and their name tag has a red rim.
         You need a weapon for that: a shield does not kill.
         Lose your weapon to a shield and you are a devil no more: the quest ends at once.</p>
       <h4>${dot('angel')}Angel quest: hunt the devils</h4>
-      <p>Hold <kbd>E</kbd> at a gold angel totem: every devil you kill, or disarm with a shield, pays <b>+${COINS_PER_DEVIL}</b> while the quest runs. Angels wear a golden halo and white wings, and their name tag has a gold rim.
+      <p>Hold <kbd>E</kbd> at a gold angel totem: every devil you kill, or disarm with a shield, loses up to <b>${COINS_PER_DEVIL}</b> coins to you while the quest runs. Angels wear a golden halo and white wings, and their name tag has a gold rim.
         Any weapon will do, and so will a shield.</p>
       <p>No devil in sight? The <b>devil finding ritual</b> (<kbd>B</kbd>, then its number, ${SENSE_COST.devil} Sixth sense): keep still for
         ${DEVIL_RITUAL_SECONDS} s, and a compass points to the nearest devil for ${DEVIL_COMPASS_SECONDS} s. Anyone can perform it, on a quest or not.
@@ -614,7 +619,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
       <ul>
         <li>The survival lasts <b>${SURVIVAL_SECONDS / 60} minutes</b>. Every ${SURVIVAL_PAY_INTERVAL} s you are alive pays <b>+${SURVIVAL_PAY}</b>:
         <b>+${(SURVIVAL_SECONDS / SURVIVAL_PAY_INTERVAL) * SURVIVAL_PAY}</b> if you make it to the end.</li>
-        <li>Anyone outside your group who kills one of you gets <b>+${SURVIVAL_BOUNTY}</b>, with or without a quest.</li>
+        <li>Anyone outside your group who kills you takes what this survival paid you so far, up to <b>${SURVIVAL_BOUNTY}</b> coins, with or without a quest.</li>
         <li>Survivors carry a little flame. At the start and every ${SURVIVAL_REVEAL_INTERVAL} s after, they <b>light up</b> for
         ${SURVIVAL_REVEAL_SECONDS} s: a beam of light over them, and a compass and map ring for everyone else. Move on after that!</li>
         <li>Dying puts you out; the others carry on. Your group is on your map, so you can stay together.</li>
@@ -630,20 +635,21 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>A duel runs in the background. Call for one during a quest, and during a duel take a devil's or angel's quest, join a
         survival, hunt flowers or hunt pigeons. Where a flock is, the lent sword turns back into your slingshot, and you get the sword back when you leave.</li>
         <li><b>Friends only</b> (<kbd>B</kbd>, then <kbd>2</kbd>): you are only matched with one of your friends who looks for a duel too.</li>
-        <li>Whoever kills the other takes <b>${DUEL_STAKE} coins</b> from them: the winner gains what the loser loses.</li>
+        <li>Whoever kills the other takes <b>${DUEL_STAKE} coins</b> from them (all they have, if that is less): the winner gains what the loser loses.</li>
         <li>At the start you get a glimpse of where your opponent is. After that, the <b>compass ritual</b> (<kbd>B</kbd>, then <kbd>1</kbd>, ${SENSE_COST.compass}):
         keep still for ${COMPASS_RITUAL_SECONDS} s, and a compass points to them for only ${DUEL_COMPASS_SECONDS} s.</li>
         <li>Nobody pays when time runs out, or when someone else kills one of you: the duel is over for both.</li>
         <li>Duelists wear a red headband. Losing a duel gives no revenge: you agreed to it.</li>
       </ul>
       <h4>${dot('judge')}Revenge: only from the ghost world</h4>
-      <p>Killed by someone? As a ghost, go to a <b>judge totem</b> instead of a revival totem and hold <kbd>E</kbd>
+      <p>Killed by someone who was not on a devil quest? As a ghost, go to a <b>judge totem</b> instead of a revival totem and hold <kbd>E</kbd>
       (<kbd>T</kbd> senses the way). A judge wears a black robe and a white wig, with the scales of justice turning above:
       only ghosts can see them, there are fewer of them than devil totems, and they never run out or move. You come back to life there with a revenge quest on your killer, for ${REVENGE_SECONDS / 60} minutes, and a weapon (any but the shield).</p>
       <ul>
         <li>You get a glimpse of where your killer is at the start; after that, <kbd>Q</kbd> (${SENSE_COST.revenge}) shows a compass to them
         for ${REVENGE_COMPASS_SECONDS} s.</li>
-        <li>Killing your killer pays <b>+${REVENGE_REWARD}</b>. Nobody else counts.</li>
+        <li>Killing your killer takes up to <b>${REVENGE_REWARD}</b> coins from them. Nobody else counts.</li>
+        <li>There is <b>no revenge on a devil</b>: killing players is what their quest is about. (You can still offer a reward for one, see <i>Contracts</i>.)</li>
         <li>Your killer is warned the moment you swear it, and sees how long your revenge has left, but not where you are.</li>
         <li>Your killer cannot take revenge back for that kill.</li>
         <li>The chance is gone once you come back to life at a revival totem, or your killer leaves the game.</li>
@@ -653,11 +659,12 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
       <p>Press <kbd>C</kbd> to sneak, and you are only seen by whoever keeps looking right at you. See <i>Sneaking</i>.</p>
       <h4>${dot('revive')}Ghosts and revival</h4>
       <ul>
-        <li>Anyone hit by a blade or an arrow becomes a <b>ghost</b> where they fell, and loses their quest. You keep
-        your coins, but lose your weapon (it may drop for others to take, see <i>Shacks</i>): you come back with only the slingshot.</li>
+        <li>Anyone hit by a blade or an arrow becomes a <b>ghost</b> where they fell, and loses their quest. You lose
+        your weapon (it may drop for others to take, see <i>Shacks</i>): you come back with only the slingshot.</li>
         <li>Ghosts float fast and drift through the living, but cannot pick, play, fight or take quests.</li>
         <li>Find a cyan revival totem (<kbd>Q</kbd> senses the way) and hold <kbd>E</kbd> to come back. Only ghosts see them. Each one moves elsewhere after use.</li>
-        <li>Or, if someone killed you, take revenge at a judge totem, which only ghosts see (see <i>Revenge</i>).</li>
+        <li>Your coins you keep, unless your killer was paid to kill you: then they take some of them. Killing never makes new coins.</li>
+        <li>Or, if someone other than a devil killed you, take revenge at a judge totem, which only ghosts see (see <i>Revenge</i>).</li>
         <li>After reviving you cannot be hit for ${REVIVE_SAFE_SECONDS} s.</li>
       </ul>`,
   },
@@ -882,14 +889,14 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <tr><td>The second catch in a row of the same ball</td><td class="pts">+${COINS_PER_PASS * 2} each</td></tr>
         <tr><td>Every catch after that (×${MAX_STREAK_MULTIPLIER} at most)</td><td class="pts">+${COINS_PER_PASS * MAX_STREAK_MULTIPLIER} each</td></tr>
         <tr><th>Quests</th><th></th></tr>
-        <tr><td>Kill a player during your devil quest</td><td class="pts">+${COINS_PER_KILL}</td></tr>
+        <tr><td>Kill a player during your devil quest (taken from them: ${pct(STEAL_SHARE * KILL_LOOT)} of their coins)</td><td class="pts">at most +${MAX_KILL_LOOT}</td></tr>
         <tr><td>Bring down someone's shack during your devil quest</td><td class="pts">+${COINS_PER_SHACK}</td></tr>
-        <tr><td>Kill or disarm a devil during your angel quest</td><td class="pts">+${COINS_PER_DEVIL}</td></tr>
-        <tr><td>Kill your killer during your revenge</td><td class="pts">+${REVENGE_REWARD}</td></tr>
+        <tr><td>Kill or disarm a devil during your angel quest (taken from them)</td><td class="pts">at most +${COINS_PER_DEVIL}</td></tr>
+        <tr><td>Kill your killer during your revenge (taken from them)</td><td class="pts">at most +${REVENGE_REWARD}</td></tr>
         <tr><td>Every ${SURVIVAL_PAY_INTERVAL} s alive during your survival</td><td class="pts">+${SURVIVAL_PAY}</td></tr>
-        <tr><td>Kill a survivor (anyone outside their group)</td><td class="pts">+${SURVIVAL_BOUNTY}</td></tr>
-        <tr><td>Win a duel (taken from the loser)</td><td class="pts">+${DUEL_STAKE}</td></tr>
-        <tr><td>Lose a duel</td><td class="pts">−${DUEL_STAKE}</td></tr>
+        <tr><td>Kill a survivor from another group (taken from what they won)</td><td class="pts">at most +${SURVIVAL_BOUNTY}</td></tr>
+        <tr><td>Win a duel (taken from the loser)</td><td class="pts">at most +${DUEL_STAKE}</td></tr>
+        <tr><td>Lose a duel</td><td class="pts">at most −${DUEL_STAKE}</td></tr>
         <tr><th>Shacks</th><th></th></tr>
         <tr><td>Build a shack</td><td class="pts">−${SHACK_COST}</td></tr>
         <tr><td>Build a lightning rod</td><td class="pts">−${ROD_COST}</td></tr>
@@ -902,8 +909,8 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
       <ul>
         <li>Points go to whoever does it, not to whoever started the game.</li>
         <li>Kills only pay while your quest of the right kind runs. Ghosts and just-revived players cannot be hit.</li>
-        <li>Revenge pays the most: you have to come back for it, and find your killer.</li>
-        <li>Dying costs time, not coins: the walk to a revival totem, and the rest of your quest. Only losing a duel, being robbed and buying things cost coins.</li>
+        <li>What you get for beating another player comes out of their pocket, never more than they have: friends earn nothing by killing each other.</li>
+        <li>Dying costs time: the walk to a revival totem, and the rest of your quest. It costs coins too if your killer was after them: a devil, an avenger, a duelist, or anyone hunting survivors.</li>
         <li>When a game you played in ends, a result card shows what you earned and who did best.</li>
       </ul>`,
   },

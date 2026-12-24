@@ -27,6 +27,7 @@ import {
   BALL_TOUCH_RADIUS,
   BallField,
   BLOOM_RADIUS,
+  CrowdedPlace,
   DroppedWeapon,
   emptyInput,
   EventType,
@@ -356,6 +357,8 @@ const SHOE_DETOUR = 80;
 /** A devil goes for a shack this close, unless someone to kill is at least this close. */
 const WRECK_RANGE = 60;
 const WRECK_IGNORE = 10;
+/** To a devil, someone with nothing to take counts as this much further away (meters), and someone with half of what it can take half that. */
+const POOR_COST = 20;
 
 /** How keen a ghost bot is to take revenge on its killer, rolled once per death. */
 export const REVENGE_WISH: Lean = { peaceful: 0.4, aggressive: 0.85 };
@@ -660,6 +663,8 @@ export class BotBrain {
   /** Totems this ghost walked to that were used up (or gone) before it got there. */
   private wastedTrips = 0;
   private wasGhost = false;
+  /** Whether it could have sworn revenge when it last died: not on a devil, or after a duel. */
+  private grudge = false;
   /** Told when this bot comes back to life: how many revival totems it walked to, the last one included (set by the director). */
   onRevived: (trips: number) => void = () => {};
   /** Whether this ghost has been shopping already (or decided not to), until it is alive again. */
@@ -758,7 +763,7 @@ export class BotBrain {
   /** An emoji to show, to whom, and until when it turns to them. */
   private shows: { emote: Emote | null; to: number; until: number } | null = null;
   /** Someone who angered it, whom it is out to kill until then. */
-  rage: { id: number; until: number } | null = null;
+  rage: { id: number; until: number; place: CrowdedPlace } | null = null;
   /** Someone it shoots a stone at to drive them off, and whether it is drawing for that now. */
   private stoneFor: { id: number; until: number; drawing: boolean } | null = null;
   /** One roll per devil quest: whether to hide from it. */
@@ -975,10 +980,15 @@ export class BotBrain {
     );
   }
 
-  /** Has it go and kill h, with the weapon it carries. */
-  attack(h: Player) {
+  /** Has it go and kill h, who joined a full place, with the weapon it carries. */
+  attack(h: Player, place: CrowdedPlace) {
     this.show('angry', h);
-    this.rage = { id: h.id, until: this.sim.time + RAGE_SECONDS };
+    this.rage = { id: h.id, until: this.sim.time + RAGE_SECONDS, place };
+  }
+
+  /** Whether it attacks q at all: not in a zone where bots do not fight, but for a duel, which both agreed to. */
+  private mayFight(q: Player): boolean {
+    return this.sim.world.zone.botsFight || this.sim.duelFoe(this.player) === q;
   }
 
   /** Up in a zeppelin, where only a shot gets to them. */
@@ -1145,7 +1155,7 @@ export class BotBrain {
 
   /**
    * Makes contracts for others: to protect a shop of its own, where many devils roam; and to kill whoever killed it, now and then,
-   * if it came back without swearing revenge.
+   * if it came back without swearing revenge. (No hard feelings when there was none to swear: a devil only did its quest.)
    */
   private maybeContract() {
     const { sim, player: p } = this;
@@ -1162,7 +1172,7 @@ export class BotBrain {
     }
     if (p.stats.deaths === this.bountyRolled) return;
     this.bountyRolled = p.stats.deaths;
-    if (p.killedBy === null || p.quest?.kind === 'revenge' || this.rng.next() >= lean(BOUNTY_WISH, this.personality)) return;
+    if (p.killedBy === null || !this.grudge || p.quest?.kind === 'revenge' || this.rng.next() >= lean(BOUNTY_WISH, this.personality)) return;
     order({ kind: 'kill', target: p.killedBy, stake: 0, ...BOT_BOUNTY });
   }
 
@@ -1176,11 +1186,11 @@ export class BotBrain {
     return o.pay - loss / minutes >= PROTECT_WAGE && p.coins >= o.stake;
   }
 
-  /** Whether it is free to take on someone's contract. */
+  /** Whether it is free to take on someone's contract, which may ask it to fight. */
   private freeForContract(): boolean {
     const p = this.player;
     return (
-      !p.ghost && !p.crown && !busy(p) && !p.ride && !this.only && !this.team && !this.gang && !this.shooting && !this.rodErrand && !this.protecting &&
+      this.sim.world.zone.botsFight && !p.ghost && !p.crown && !busy(p) && !p.ride && !this.only && !this.team && !this.gang && !this.shooting && !this.rodErrand && !this.protecting &&
       this.goal?.kind !== 'totem' && killer(p.carried) && this.makesContracts()
     );
   }
@@ -1297,6 +1307,7 @@ export class BotBrain {
     if (this.wasGhost !== p.ghost) {
       // (Coming back for revenge at a judge totem is no revival totem trip.)
       if (this.wasGhost && p.quest?.kind !== 'revenge') this.onRevived(1 + this.wastedTrips);
+      if (p.ghost) this.grudge = p.revengeOn !== null;
       this.wasGhost = p.ghost;
       this.wastedTrips = 0;
       this.headedTo = null;
@@ -2057,7 +2068,7 @@ export class BotBrain {
   private takeRevenge(input: PlayerInput): boolean {
     const sim = this.sim;
     const p = this.player;
-    if (!sim.canTakeRevenge(p)) return false;
+    if (!sim.canTakeRevenge(p) || !sim.world.zone.botsFight) return false;
     if (this.revengeRoll?.deaths !== p.stats.deaths) {
       this.revengeRoll = { deaths: p.stats.deaths, wants: this.rng.next() < lean(REVENGE_WISH, this.personality) };
     }
@@ -2373,7 +2384,7 @@ export class BotBrain {
     let best: { q: Player; seen: boolean } | undefined;
     let bestScore = Infinity;
     for (const q of sim.players) {
-      if (q === p || q.ghost || guarded?.target === q.id || this.outOfReach(q)) continue;
+      if (q === p || q.ghost || guarded?.target === q.id || this.outOfReach(q) || !sim.killPays(p, q)) continue;
       const seen = sim.canSeePlayer(p, q);
       const s = seen ? undefined : this.sightings.get(q.id);
       if (!seen && !s) continue;
@@ -2382,6 +2393,7 @@ export class BotBrain {
       if (s) score += 8 + (sim.time - s.t) * 1.5;
       if (q.quest?.kind === 'angel') score += 15; // an angel is out for devils: it fights back
       if (sim.isPrey(p, q)) score -= 30; // a survivor pays a big bounty
+      score += POOR_COST * (1 - sim.killLoot(q) / sim.pay.kill); // (everyone's coins are on their name tag)
       if (q === cur) score -= 6;
       if (sim.time < q.safeUntil) score += 30;
       if (score < bestScore) {
@@ -2736,8 +2748,8 @@ export class BotBrain {
     const d = dist(p.pos, q.pos);
     const toQ = heading(sub(q.pos, p.pos));
     const cls = weaponClass(p.item);
-    // A kill that pays nothing is not worth trying: keep away instead.
-    if (!cls || !(sim.killPays(p, q) || this.rage?.id === q.id)) {
+    // A kill that pays nothing is not worth trying, and in some zones bots do not fight: keep away instead.
+    if (!cls || !this.mayFight(q) || !(sim.killPays(p, q) || this.rage?.id === q.id)) {
       this.steer(input, add(p.pos, scale(norm(sub(p.pos, q.pos)), 4)), d < 12 && p.stamina > 0.5);
       return;
     }

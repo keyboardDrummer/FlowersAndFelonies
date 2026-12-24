@@ -5,7 +5,6 @@ import { AIDirector } from '../src/sim/ai';
 import { add, v } from '../src/sim/math';
 import { populate } from '../src/sim/roster';
 import {
-  COINS_PER_KILL,
   COMPASS_RITUAL_SECONDS,
   DEVIL_COMPASS_SECONDS,
   DEVIL_RITUAL_SECONDS,
@@ -17,6 +16,9 @@ import {
   emptyInput,
   FLOWER_GUIDE_SECONDS,
   FLOWER_RITUAL_SECONDS,
+  KILL_LOOT,
+  loot,
+  MAX_KILL_LOOT,
   Player,
   Sim,
   SLING_LEASH,
@@ -297,7 +299,11 @@ describe('a duel runs in the background', () => {
     expect(a.item).toBe('sword'); // the duel's sword stays in hand
     cutDown(sim, a, b);
     expect(b.ghost).toBe(true);
-    expect(a.coins).toBe(500 + DUEL_STAKE + COINS_PER_KILL);
+    // The stake, and then a devil's share of what is left.
+    const looted = loot(500 - DUEL_STAKE, KILL_LOOT);
+    expect(looted).toBeLessThan(MAX_KILL_LOOT);
+    expect(a.coins).toBe(500 + DUEL_STAKE + looted);
+    expect(b.coins).toBe(500 - DUEL_STAKE - looted);
     expect(a.quest?.count).toBe(1);
     expect(a.duel).toBeNull();
   });

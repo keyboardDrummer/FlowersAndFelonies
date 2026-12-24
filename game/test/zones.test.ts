@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { AIDirector } from '../src/sim/ai';
+import { AIDirector, BOT_TYPES } from '../src/sim/ai';
+import { Rng } from '../src/sim/math';
 import { populate, worldOptionsFor } from '../src/sim/roster';
 import {
   COINS_PER_FLOWER,
-  COINS_PER_KILL,
   COINS_PER_PASS,
   COINS_PER_PIGEON,
   DUEL_STAKE,
   emptyInput,
+  MAX_KILL_LOOT,
   Sim,
 } from '../src/sim/sim';
 import { COINS_PER_SHACK, SHACK_COST } from '../src/sim/shacks';
@@ -48,7 +49,7 @@ describe('zones', () => {
     expect([start.flower, average.flower, war.flower]).toEqual([1, 1.5, 4].map((m) => m * COINS_PER_FLOWER));
     expect([start.pigeon, average.pigeon, war.pigeon]).toEqual([1, 1.5, 4].map((m) => m * COINS_PER_PIGEON));
     expect([start.pass, average.pass, war.pass]).toEqual([1, 1.5, 3.5].map((m) => m * COINS_PER_PASS));
-    expect([average.kill, war.kill]).toEqual([COINS_PER_KILL, 2 * COINS_PER_KILL]);
+    expect([average.kill, war.kill]).toEqual([MAX_KILL_LOOT, 2 * MAX_KILL_LOOT]);
     expect(war.duel).toBe(2 * DUEL_STAKE);
     expect(new Sim(new World(7)).pay.flower).toBe(COINS_PER_FLOWER);
     expect(zoneOf('nonsense')).toBe(PLAIN);
@@ -90,6 +91,42 @@ describe('zones', () => {
       me.input = emptyInput();
     }
     expect(me.duel).not.toBeNull();
+  }, 60000);
+
+  it('bots take no revenge and no contracts at the start, and do elsewhere', () => {
+    const seen = (id: string) => {
+      const sim = new Sim(new World(5, undefined, zoneOf(id)), 6, { ...worldOptionsFor(40), storms: 0, herds: 0 });
+      const ai = new AIDirector(sim, 7);
+      const me = sim.addPlayer({ name: 'H', color: 0, skills, isHuman: true });
+      me.coins = 20000;
+      const bots = Array.from({ length: 24 }, (_, i) => {
+        const p = sim.addPlayer({ name: `B${i}`, color: 0, skills, pos: sim.world.findLand(new Rng(i), me.pos, 3, 12) });
+        p.carried = p.item = 'sword';
+        p.carriedUntil = sim.time + 300;
+        ai.add(p, BOT_TYPES['pack hunter']);
+        return p;
+      });
+      // Half of them were killed by the human, who also asks the others to protect them.
+      const rules = sim as unknown as { kill: (q: unknown, by: unknown, how: string) => void };
+      for (const p of bots.slice(0, 12)) rules.kill(p, me, 'sword');
+      me.input = { ...emptyInput(), contract: { kind: 'protect', target: me.id, pay: 300, stake: 0, minutes: 5, limit: 10 } };
+      sim.step(1 / 30);
+      me.input = emptyInput();
+      expect(sim.contracts.length).toBe(1);
+      let revenge = 0;
+      let taken = 0;
+      for (let t = 0; t < 60; t += 1 / 30) {
+        ai.update(1 / 30);
+        sim.step(1 / 30);
+        revenge = Math.max(revenge, bots.filter((p) => p.quest?.kind === 'revenge').length);
+        taken = Math.max(taken, ...sim.contracts.map((o) => o.takers.length));
+      }
+      return { revenge, taken };
+    };
+    expect(seen('start')).toEqual({ revenge: 0, taken: 0 });
+    const elsewhere = seen('average');
+    expect(elsewhere.revenge).toBeGreaterThan(0);
+    expect(elsewhere.taken).toBeGreaterThan(0);
   }, 60000);
 
   it('a pickpocket takes the usual at the start and on average, and twice that in the warzone', () => {

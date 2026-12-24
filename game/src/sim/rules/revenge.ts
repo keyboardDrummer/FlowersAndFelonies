@@ -15,12 +15,14 @@ import type { Player } from './types';
  * A ghost who was killed can take revenge: at a judge totem it comes back to life
  * with a revenge quest on its killer, who is the only one it earns for. Sixth sense
  * (Q) then points to the killer for a while. Killing them pays a big reward, and
- * nobody gets revenge for a revenge kill.
+ * nobody gets revenge for a revenge kill, nor on a devil: hunting players is what their quest is about, and they would soon have all
+ * their victims after them.
  * Judge totems belong to the ghost world: only ghosts see them, they are fewer than
  * devil totems (see TOTEM_COUNTS), and they have no charges: they never run out or move.
  */
 export const REVENGE_SECONDS = 300;
-export const REVENGE_REWARD = 250;
+/** What it takes from the killer, at most: as much as a duel. */
+export const REVENGE_REWARD = 150;
 /** How long the Sixth sense compass to your killer lasts. */
 export const REVENGE_COMPASS_SECONDS = 8;
 
