@@ -454,10 +454,12 @@ export class CombatRules extends OnSim {
     const duelWin = !!foe && by === foe;
     // What the victim was doing counts, so read it before the death clears it.
     const wasDevil = q.quest?.kind === 'devil';
-    const byDevil = by?.quest?.kind === 'devil';
+    // (Of its own pack: that is no part of the quest.)
+    const byDevil = by?.quest?.kind === 'devil' && !this.samePack(by, q);
     const bounty = by && this.isPrey(by, q) ? this.bountyOn(q) : 0;
     const group = q.quest?.kind === 'survival' ? q.quest.group : undefined;
     const revenged = !!by && this.revengeFoe(by) === q;
+    const justice = revenged && by.quest!.law !== undefined;
     if (foe) this.finishDuel(q, foe, duelWin ? foe : null, `${q.name} was killed by someone else`);
     this.stopSeekingDuel(q);
     q.ritual = null;
@@ -500,7 +502,7 @@ export class CombatRules extends OnSim {
     const verb = how === 'sword' ? 'cut down' : how === 'arrow' ? 'shot' : 'struck';
     this.log(
       'kill',
-      `${by ? by.name : how === 'lightning' ? 'Lightning' : 'Someone'} ${verb} ${q.name}${bonus}${revenged ? ': revenge!' : ''}. ${q.name} is a ghost now`,
+      `${by ? by.name : how === 'lightning' ? 'Lightning' : 'Someone'} ${verb} ${q.name}${bonus}${justice ? ': justice!' : revenged ? ': revenge!' : ''}. ${q.name} is a ghost now`,
       'bad',
       by ? [by.id, q.id] : [q.id],
       q.pos,

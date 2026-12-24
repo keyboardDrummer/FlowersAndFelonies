@@ -62,6 +62,8 @@ export interface Zone {
   neutralShacks: ShackKind[];
   /** Whether bots build their shops together, in villages that compete with each other (see keepers.ts). Left out: where they happen to be. */
   villages?: boolean;
+  /** Whether devils go out in packs, which makes villages raid each other (see rules/packs.ts), and players belong to one (see rules/war.ts). */
+  war?: boolean;
   /** The shacks bots build when there are too few (see playersPer in ../buildings, and REBUILD_WAIT in ai.ts). */
   botShacks: ShackKind[];
   /** One of a kind for this many players is enough there, for the kinds where that is not the usual number (playersPer in ../buildings). */
@@ -135,17 +137,20 @@ export const ZONES: (Zone & { id: ZoneId })[] = [
     botsFight: true,
     neutralShacks: NEUTRAL_KINDS,
     botShacks: BOT_KINDS,
+    villages: true,
+    // More shops than usual, for more than one village: about as many as still pay.
+    playersPer: { boots: 10, melee: 10, ranged: 13, fun: 20 },
     terrain: USUAL_LAND,
   },
   {
     id: 'warzone',
     name: 'Frozen Hell',
     title: 'Frozen Hell',
-    blurb: 'Snowy forest cut by rivers of lava, with few bridges. Devils, survivals and thieves everywhere, and crowns whose coins others can take.',
+    blurb: 'Snowy forest cut by rivers of lava, with few bridges. Packs of devils that raid villages, survivals and thieves everywhere, and crowns whose coins others can take.',
     danger: 'Expect to die, often',
     multiplier: { soloSafe: 3, cooperativeSafe: 2.5, competitiveSafe: 2.5, competitiveRisky: 2, competitiveDangerous: 2 },
     games: { blooms: 1, mushrooms: 2, herds: 1, shootSpots: 1, ballFields: 1, crowns: 4 },
-    totems: { devil: 6, angel: 0, survival: 3, judge: 1 },
+    totems: { devil: 2, angel: 0, survival: 3, judge: 1 },
     reviveDistance: 58,
     duelWish: 1,
     thieves: 1,
@@ -153,6 +158,10 @@ export const ZONES: (Zone & { id: ZoneId })[] = [
     botsFight: true,
     neutralShacks: NEUTRAL_KINDS,
     botShacks: BOT_KINDS,
+    villages: true,
+    war: true,
+    // Four of each for 40 players, and two markets: villages to raid. They pay there.
+    playersPer: { boots: 10, melee: 10, ranged: 10, fun: 20 },
     terrain: { hills: 1.3, boulders: 420, trees: 1500, grove: 0.95, open: 0.2, blossom: 0, bridgeEvery: 85 },
   },
 ];

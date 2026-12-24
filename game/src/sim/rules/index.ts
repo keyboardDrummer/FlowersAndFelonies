@@ -19,6 +19,7 @@ import { KeepUpRules } from './keepUp';
 import { MonumentRules } from './monuments';
 import { MovementRules } from './movement';
 import { MushroomRules } from './mushrooms';
+import { PackRules } from './packs';
 import { PickpocketRules } from './pickpocketing';
 import { PigeonRules } from './pigeons';
 import { RevengeRules } from './revenge';
@@ -31,6 +32,7 @@ import { SneakRules } from './sneaking';
 import { StormRules } from './storms';
 import { SurvivalRules } from './survival';
 import { TotemRules } from './totems';
+import { WarRules } from './war';
 import { ZeppelinRules } from './zeppelins';
 import type { Sim } from '../sim';
 
@@ -45,6 +47,7 @@ export * from './keepUp';
 export * from './monuments';
 export * from './movement';
 export * from './mushrooms';
+export * from './packs';
 export * from './pickpocketing';
 export * from './pigeons';
 export * from './revenge';
@@ -58,6 +61,7 @@ export * from './storms';
 export * from './survival';
 export * from './totems';
 export * from './types';
+export * from './war';
 export * from './zeppelins';
 
 export const RULES = [
@@ -72,6 +76,7 @@ export const RULES = [
   MonumentRules,
   MovementRules,
   MushroomRules,
+  PackRules,
   PickpocketRules,
   PigeonRules,
   RevengeRules,
@@ -84,6 +89,7 @@ export const RULES = [
   StormRules,
   SurvivalRules,
   TotemRules,
+  WarRules,
   ZeppelinRules,
 ] as const;
 
@@ -100,6 +106,7 @@ export interface AllRules
     MonumentRules,
     MovementRules,
     MushroomRules,
+    PackRules,
     PickpocketRules,
     PigeonRules,
     RevengeRules,
@@ -112,6 +119,7 @@ export interface AllRules
     StormRules,
     SurvivalRules,
     TotemRules,
+    WarRules,
     ZeppelinRules {}
 
 type Union<T> = T extends unknown ? keyof T : never;

@@ -15,9 +15,8 @@ import type { Sim, SimOptions } from '../sim';
 import { staminaMax, totemSightRange } from '../skills';
 import { OnSim } from './onSim';
 import { loot, STEAL_MAX } from './pickpocketing';
-import { REVENGE_COMPASS_SECONDS, REVENGE_SECONDS } from './revenge';
 import { SURVIVAL_RANGE, SURVIVAL_SECONDS } from './survival';
-import type { Player, QuestKind, TotemKind } from './types';
+import type { Player, TotemKind } from './types';
 
 export const TOTEM_RANGE = 2.5;
 /** How long a devil's quest lasts, and an angel's: an angel has to find its devils first. */
@@ -75,6 +74,8 @@ export interface Totem {
   gatherUntil?: number;
   /** Who started the gathering (player id). */
   gatherBy?: number;
+  /** A law totem: the killer it is after, who they killed (player ids), and when it goes (see revenge.ts). */
+  law?: { foe: number; victim: number; until: number };
 }
 /**
  * The totems someone has found: seen with their own eyes or reached with the finding
@@ -126,7 +127,7 @@ export class TotemRules extends OnSim {
     const { world } = this;
     const { zone } = world;
     const counts = { ...TOTEM_COUNTS, revive: reviveTotemCount(world.size * world.size, zone.reviveDistance), ...zone.totems, ...opts.totems };
-    for (const kind of ['revive', 'devil', 'angel', 'survival'] as TotemKind[]) {
+    for (const kind of ['revive', 'devil', 'angel', 'survival'] as const) {
       for (let i = 0; i < counts[kind]; i++) {
         // The first quest totems are not too far from the start.
         const near = kind === 'revive' ? undefined : world.spawnPoint;
@@ -151,8 +152,7 @@ export class TotemRules extends OnSim {
     return this.totems.find((t) => {
       if (t.readyAt > this.time || dist(p.pos, t.pos) > TOTEM_RANGE) return false;
       if (p.ghost) return t.kind === 'revive' || (t.kind === 'judge' && this.canTakeRevenge(p));
-      if (t.kind === 'survival') return !p.quest && t.gatherUntil === undefined;
-      return t.kind !== 'revive' && t.kind !== 'judge' && !p.quest;
+      return t.kind !== 'revive' && t.kind !== 'judge' && !p.quest && t.gatherUntil === undefined && (t.kind !== 'law' || this.canEnforce(p, t));
     });
   }
 
@@ -168,7 +168,7 @@ export class TotemRules extends OnSim {
   }
 
   /**
-   * Whether p would gain coins by killing q: on a devil's quest anyone with coins pays, on an
+   * Whether p would gain coins by killing q: on a devil's quest anyone with coins pays (but no one of its own pack), on an
    * angel's quest a devil does, in a duel or a revenge the foe does, and a survivor
    * pays its bounty to anyone outside its group. So does the target of a kill contract p took, and
    * whoever endangers what p protects: that saves p's stake. Bots only attack when it does.
@@ -182,7 +182,7 @@ export class TotemRules extends OnSim {
     if (p.ghost || q.ghost || p === q) return false;
     if (this.contracts.some((o) => o.kind === 'kill' && o.target === q.id && o.takers.includes(p.id))) return true;
     const k = p.quest?.kind;
-    if (k === 'devil') return this.killLoot(q) > 0;
+    if (k === 'devil' && !this.samePack(p, q)) return this.killLoot(q) > 0;
     if (k === 'angel' && q.quest?.kind === 'devil') return true;
     if (this.duelFoe(p) === q || this.revengeFoe(p) === q) return true;
     return this.isPrey(p, q) && this.bountyOn(q) > 0;
@@ -196,43 +196,49 @@ export class TotemRules extends OnSim {
   /** Whether a player notices a totem: it is there and near enough. The same rule for humans and AI. Only ghosts see revival and judge totems. */
   canSeeTotem(this: Sim, p: Player, t: Totem): boolean {
     if (ghostOnly(t.kind) && !p.ghost) return false;
-    // A survival being gathered draws the eye: it is seen from much further.
-    const range = totemSightRange(p.skills) * (t.gatherUntil !== undefined ? 3 : 1);
+    // A survival being gathered draws the eye, and so does a devil totem where others wait: it is seen from much further.
+    const range = totemSightRange(p.skills);
+    if (t.readyAt <= this.time && within(p.pos, t.pos, 3 * range) && (t.gatherUntil !== undefined || this.packWaiting(t).some((q) => q !== p))) return true;
     return t.readyAt <= this.time && within(p.pos, t.pos, range);
   }
 
   useTotem(this: Sim, p: Player, t: Totem) {
     p.seek = null;
     if (p.ghost) {
-      const killer = t.kind === 'judge' ? this.player(p.revengeOn ?? -1) : undefined;
+      const foe = this.player(p.revengeOn ?? -1);
+      const killer = t.kind === 'judge' ? foe : undefined;
       this.revive(p, t);
       if (killer) {
         // Revenge: back to life, with a quest on the killer and a first glimpse of where they are.
-        p.quest = { kind: 'revenge', until: this.time + REVENGE_SECONDS, count: 0, foe: killer.id, compassUntil: this.time + REVENGE_COMPASS_SECONDS };
-        const gift = this.giveRevengeWeapon(p);
+        const gift = this.goAfter(p, killer);
         this.log('revenge', `${p.name} swore revenge on ${killer.name} at a judge totem${gift}`, 'bad', [p.id, killer.id], t.pos);
         // No charges: the judge stays where it is, for the next ghost.
       } else {
         this.log('revive', `${p.name} came back to life at a revival totem`, 'info', [p.id], t.pos);
+        // It leaves its revenge to whoever wants to take it.
+        if (foe) this.placeLawTotem(p, foe, t.pos);
         // (A totem from an older host may have no charges: it has one.)
         t.charges = (t.charges ?? 1) - 1;
         if (t.charges <= 0) this.relocateTotem(t, REVIVE_TOTEM_RESPAWN);
       }
       return;
     }
+    if (t.kind === 'law') {
+      this.enforce(p, t);
+      return;
+    }
     if (t.kind === 'survival') {
       this.startGathering(p, t);
       return;
     }
-    const kind: QuestKind = t.kind === 'angel' ? 'angel' : 'devil';
-    p.quest = { kind, until: this.time + (kind === 'devil' ? DEVIL_QUEST_SECONDS : ANGEL_QUEST_SECONDS), count: 0 };
+    if (t.kind === 'devil') {
+      this.startPack(p, t);
+      return;
+    }
+    p.quest = { kind: 'angel', until: this.time + ANGEL_QUEST_SECONDS, count: 0 };
     p.pickTarget = null;
     p.pickProgress = 0;
-    const text =
-      kind === 'devil'
-        ? `${p.name} took the devil's quest: every kill takes coins`
-        : `${p.name} took the angel's quest: every devil killed or disarmed pays`;
-    this.log('quest', text, kind === 'devil' ? 'bad' : 'good', [p.id], t.pos);
+    this.log('quest', `${p.name} took the angel's quest: every devil killed or disarmed pays`, 'good', [p.id], t.pos);
     this.relocateTotem(t, QUEST_TOTEM_RESPAWN);
   }
 
@@ -264,7 +270,7 @@ export class TotemRules extends OnSim {
     }
     if (q.kind === 'revenge') {
       const foe = q.foe !== undefined ? this.player(q.foe) : undefined;
-      this.log('questEnd', `${p.name}'s revenge${foe ? ` on ${foe.name}` : ''} is over: ${foe ? "time's up" : 'they left'}`, 'info', [p.id]);
+      this.log('questEnd', `${p.name}'s ${q.law === undefined ? 'revenge' : 'hunt'}${foe ? ` on ${foe.name}` : ''} is over: ${foe ? "time's up" : 'they left'}`, 'info', [p.id]);
       return;
     }
     const what = q.kind === 'devil' ? `${q.count} kill${q.count === 1 ? '' : 's'}` : `${q.count} devil${q.count === 1 ? '' : 's'} killed`;

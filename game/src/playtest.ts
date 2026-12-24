@@ -97,6 +97,11 @@ export const PLAYTESTS: Playtest[] = [
     help: 'You run a village of three shops; a rival has the same three across the field, a little cheaper. Twenty bots play around you and shop where price and walk suit them best. Open your shops (E) to change your prices, build what is missing (Z), and watch both villages on the map (Tab).',
   },
   {
+    id: 'war',
+    label: 'Packs of devils',
+    help: 'You and ten bots belong to your village, ten others to the one across the field. A devil totem stands close to each. Wait at yours for others: when anyone presses E, all in the ring are a pack at once. Then raid the other village together. Killing without a pack pays nothing, and your victim may take revenge.',
+  },
+  {
     id: 'roads',
     label: 'Roads and teleporters',
     help: 'A bridge over the river, a road that starts near it, two linked teleporters, and plenty of coins. Build waypoints (Z, 7): the digits turn the road to each waypoint around on and off, turning one shapes the curve. Try to get a road over the bridge. Hold E on a teleporter to go to the other one, or build two of your own (Z, 8).',
@@ -150,6 +155,8 @@ export function startPlaytest(id: string, sim: Sim, opts: PlaytestOptions): Play
       return monumentTest(sim, opts);
     case 'village':
       return villageTest(sim, opts);
+    case 'war':
+      return warTest(sim, opts);
     case 'shacks':
       return shackTest(sim, opts);
     case 'roads':
@@ -338,6 +345,32 @@ function villageTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
       sim.placeShack(kind, slot(c, i), heading(sub(c, slot(c, i))), owner).price = price;
     });
   return { me, look: 0, step: (dt) => ai.update(dt) };
+}
+
+// ---- villages at war --------------------------------------------------------------
+
+/** The same two villages, in a zone at war: half of the bots belong to yours, half to the other, all with a weapon, and each has a devil totem close by. */
+function warTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
+  // (A zone of its own: the plain one is shared by all playtests.)
+  Object.assign(sim.world, { zone: { ...sim.world.zone, war: true } });
+  const run = villageTest(sim, opts);
+  const [ours, theirs] = [run.me, sim.players[1]].map((p) => sim.shacks.find((s) => s.owner === p.id)!.village);
+  sim.players.forEach((p, i) => {
+    p.village = i % 2 ? theirs : ours;
+    p.carried = p.item = (['sword', 'bow', 'axe', 'spear'] as const)[Math.floor(i / 2) % 4];
+    if (!p.isHuman) p.pos = sim.world.findLand(new Rng(i + 1), sim.shacks.find((s) => s.village === p.village)!.pos, 6, 18);
+  });
+  // Each village keeps its devil totem: a while after a pack set out the totem is back.
+  const homes = [ours, theirs].map((name) => sim.world.findLand(new Rng(7), sim.shacks.find((s) => s.village === name)!.pos, 16, 24));
+  const totems = sim.totems.filter((t) => t.kind === 'devil').slice(0, 2);
+  sim.totems.splice(0, sim.totems.length, ...sim.totems.filter((t) => t.kind !== 'devil' || totems.includes(t)));
+  return {
+    ...run,
+    step: (dt) => {
+      totems.forEach((t, i) => (t.pos = { ...homes[i] }));
+      run.step(dt);
+    },
+  };
 }
 
 // ---- monuments --------------------------------------------------------------------

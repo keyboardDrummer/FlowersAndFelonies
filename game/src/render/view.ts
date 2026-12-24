@@ -20,6 +20,7 @@ import {
   Rng,
   sub,
   Vec2,
+  within,
   wrapDelta,
 } from '../sim/math';
 import {
@@ -33,6 +34,7 @@ import {
   DroppedWeapon,
   Flower,
   ghostOnly,
+  PACK_RANGE,
   Pigeon,
   pigeonAt,
   Player,
@@ -276,7 +278,7 @@ interface TotemView {
   /** A revival totem's charges: one small orb each, circling the pillar. */
   orbs: THREE.Group;
   orbCount: number;
-  /** A survival totem's ring on the ground: who stands inside it when the gathering runs out is in. */
+  /** The ring on the ground at a survival totem that calls, or a devil totem you are close to: who stands inside it when it starts is in. */
   zone?: THREE.Mesh;
 }
 
@@ -317,6 +319,7 @@ const TOTEM_LOOK: Record<TotemKind, { stone: number; glow: number; label: string
   revive: { stone: 0x7fa6b8, glow: 0x5ff0ff, label: 'Revival totem' },
   survival: { stone: 0x5a4a3a, glow: 0xff8a1f, label: 'Survival totem' },
   judge: { stone: 0x262633, glow: 0xe6ecff, label: 'Judge totem' },
+  law: { stone: 0x2b4a86, glow: 0x6fa8ff, label: 'Law totem' },
 };
 
 /** How much of a sneaking player shows. */
@@ -1097,7 +1100,7 @@ export class WorldView {
     });
   }
 
-  /** Devil, angel, revival and judge totems: carved pillars. No light beam: they are there to be found. */
+  /** Devil, angel, revival, judge and law totems: carved pillars. No light beam: they are there to be found. */
   private totemView(t: Totem): TotemView {
     let tv = this.totemViews.get(t.id);
     if (tv) return tv;
@@ -1165,6 +1168,29 @@ export class WorldView {
         torch.position.set(Math.cos(a) * 1.1, 1.45, Math.sin(a) * 1.1);
         group.add(stick, torch);
       }
+    } else if (t.kind === 'law') {
+      // A constable: a tall dark helmet with a silver badge, a belt, and a blue lamp turning above.
+      const cloth = lambert(0x16233f);
+      const silver = lambert(0xdfe6ee);
+      const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.66, 0.08, 18), cloth);
+      brim.position.y = 2.6;
+      const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.5, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2), cloth);
+      helmet.scale.y = 1.4;
+      helmet.position.y = 2.6;
+      const crest = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.05, 5), silver);
+      crest.rotation.x = Math.PI / 2 - 0.25;
+      crest.position.set(0, 2.88, 0.47);
+      const badge = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.06, 5), silver);
+      badge.rotation.x = Math.PI / 2;
+      badge.position.set(0.2, 1.65, 0.45);
+      const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.53, 0.55, 0.14, 7), cloth);
+      belt.position.y = 1;
+      group.add(brim, helmet, crest, badge, belt);
+      const lamp = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, 0.32, 10), glowMat);
+      lamp.position.y = 1.15;
+      const beam = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.06, 0.06), glowMat);
+      beam.position.y = 1.15;
+      spin.add(lamp, beam);
     } else if (t.kind === 'judge') {
       // A judge, for ghosts only: a black robe, a white curled wig, a gavel, and the scales of justice turning above.
       const wigMat = lambert(0xf4f1e8);
@@ -1220,7 +1246,7 @@ export class WorldView {
     // No label: the shape and colour tell the totems apart.
     this.scene.add(group);
     tv = { group, spin, kind: t.kind, orbs, orbCount: 0 };
-    if (t.kind === 'survival') {
+    if (t.kind === 'survival' || t.kind === 'devil') {
       // The ring shows who is close enough to join while a gathering runs.
       const zone = new THREE.Mesh(
         new THREE.RingGeometry(SURVIVAL_RANGE - 0.25, SURVIVAL_RANGE, 64),
@@ -1816,7 +1842,9 @@ export class WorldView {
       for (const e of pv.eyes) e.scale.y = closed ? 0.15 : 1.2;
       const html =
         `<span class="dot" style="background:${hex(p.color)}"></span>${escapeHtml(p.name)}` +
-        ` <span class="coins">◉ ${p.coins + (p === me && p.robbed && !p.robbed.noticed ? p.robbed.coins : 0)}</span>`;
+        ` <span class="coins">◉ ${p.coins + (p === me && p.robbed && !p.robbed.noticed ? p.robbed.coins : 0)}</span>` +
+        (p.village ? ` <span class="side">${escapeHtml(p.village)}</span>` : '') +
+        (p !== me && sim.samePack(me, p) ? ' <span class="side pack">your pack</span>' : '');
       if (pv.labelHtml !== html) pv.label.innerHTML = pv.labelHtml = html;
       const until = p.emote?.until ?? 0;
       if (pv.emoteUntil !== until) {
@@ -1976,7 +2004,12 @@ export class WorldView {
       tv.spin.rotation.y = time * 1.5;
       tv.spin.position.y = 2.35 + Math.sin(time * 2 + t.id) * 0.1;
       if (t.kind === 'revive') this.updateChargeOrbs(tv, t.charges ?? 1, time);
-      if (tv.zone) {
+      if (tv.zone && t.kind === 'devil') {
+        // The more wait there, the faster.
+        const waiting = sim.packWaiting(t).length;
+        tv.zone.visible = waiting > 0 || within(me.pos, t.pos, 3 * PACK_RANGE);
+        tv.spin.rotation.y = time * (1.5 + Math.min(waiting, 4));
+      } else if (tv.zone) {
         tv.zone.visible = t.gatherUntil !== undefined;
         // Faster and faster as the start comes near.
         if (tv.zone.visible) tv.spin.rotation.y = time * (1.5 + 6 * (1 - Math.max(0, t.gatherUntil! - sim.time) / SURVIVAL_GATHER_SECONDS));

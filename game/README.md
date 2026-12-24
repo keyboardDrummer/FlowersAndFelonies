@@ -93,7 +93,7 @@ The three zones of the [designer guide](../designerGuide.md#zones) are separate 
 | --- | --- | --- | --- |
 | Look | A bright spring day: blossom, petals, clouds | An autumn afternoon with falling leaves | A frozen forest: fog, snow, ice crystals and rivers of lava |
 | Flower blooms / pigeon shoots / keep-up fields / hidden crowns | 3 / 3 / 3 / 2 | 1 / 1 / 3 / 4 | 1 / 1 / 1 / 4 |
-| Devil / angel / survival totems | none | 1 / 1 / 1 | 6 / 0 / 3 |
+| Devil / angel / survival totems | none | 1 / 1 / 1 | 2 (for packs) / 0 / 3 |
 | Solo safe games pay (flower hunt, pigeon shoot) | ×1 | ×1.5 | ×3 |
 | Herds of deer | 2 | 2 | 1 |
 | Cooperative and competitive safe games pay (keep-up, herding, hidden crown, mushrooms) | ×1 | ×1.5 (the hidden crown is risky there: ×1) | ×2.5 (the hidden crown: ×2) |
@@ -233,11 +233,12 @@ revival. Anyone can kill anyone, but a kill only pays during a quest that reward
 
 | Totem | What it does |
 | --- | --- |
-| Devil (red) | Press E for a 60 s quest in which every kill steals 20% of the victim's coins, at most 100 (and a shack brought down pays 200). The totem gives no weapon. Devils wear little red horns |
+| Devil (red) | Press E for a 60 s quest in which every kill steals 20% of the victim's coins, at most 100 (and a shack brought down pays 200). The totem gives no weapon. Devils wear little red horns. Everyone who stands at it goes along (see Packs of devils) |
 | Angel (gold) | Press E for a 10 minute quest in which every devil you kill or disarm loses up to 60 coins to you. The totem gives no weapon or shield. Angels wear a halo |
 | Survival (orange) | Press E to call for a survival: 15 s later, everyone within 6 m without a quest must stay alive for 5 minutes (see Survival) |
 | Revival (cyan) | Only ghosts see it. A ghost presses E to come back. It has a few charges (the orbs circling it) and moves elsewhere when they run out |
 | Judge (black robe, white wig, scales) | Only ghosts see it. A ghost who can take revenge comes back to life here (see Revenge). Two on the map, half the devil totems; no charges: it never runs out or moves |
+| Law (blue, a constable's helmet) | Stands for 3 minutes where someone came back who could have taken revenge. The first other player to press E gets that revenge quest (see Revenge) |
 
 ### Revenge
 
@@ -250,6 +251,21 @@ killer leaves; losing a duel gives none, since both agreed to it. Avengers wear 
 Bots take revenge too: a ghost bot rolls once per death whether it wants it (the aggressive most), then heads for a judge
 totem it knows or senses the way to one, and on the revenge only goes after its killer, sensing them when the trail
 goes cold. The numbers live at the top of `src/sim/rules/revenge.ts`.
+
+**The law.** Whoever could take revenge but comes back at a revival totem leaves it to someone else: a law totem appears there for
+3 minutes, for all the living to see. The first to take it, but not the victim or the killer, gets the same quest on the killer
+as a revenge: 5 minutes, up to 150 coins from them, the compass, and a weapon if they have none. The killer is warned who comes, and why.
+
+### Packs of devils
+
+A devil totem takes a group. The moment someone presses E, everyone within 4 m without a quest is a devil, in one pack. There is no
+countdown: anyone can press at any time, so a group only sets out together if all of them want to and wait for each other. A totem where
+people wait is seen from three times as far. A pack member gets no coins for killing another, nor for a building of one of them. What another
+building pays (200) is divided over the members alive.
+
+Nothing else starts raids: packs go where the people and the buildings are, and in Frozen Hell that is villages. The quest lasts
+2 minutes there instead of 1, for the walk, and there are two devil totems, each back 60 s after its pack set out. See
+`src/sim/rules/packs.ts`, and `src/sim/raids.ts` for where bots go.
 
 ### Survival
 

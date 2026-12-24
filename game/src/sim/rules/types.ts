@@ -22,7 +22,7 @@ export interface Unwelcome {
 }
 /** From this far off an emoji over someone's head is noticed (name tags show up to 45 m). */
 export const EMOTE_RANGE = 30;
-export type TotemKind = 'devil' | 'angel' | 'revive' | 'survival' | 'judge';
+export type TotemKind = 'devil' | 'angel' | 'revive' | 'survival' | 'judge' | 'law';
 export type Item = Weapon | 'slingshot';
 export type Sport = 'pigeons';
 export type QuestKind = 'devil' | 'angel' | 'revenge' | 'survival';
@@ -104,7 +104,7 @@ export interface Quest {
   until: number;
   /** Kills (devil), devils killed (angel) or coins earned (survival) so far. */
   count: number;
-  /** A survival's group: the same for all its members. */
+  /** A survival's group, or a pack of devils: the same for all its members. */
   group?: string;
   /** During a survival: the next payment is due at this time. */
   payAt?: number;
@@ -113,6 +113,8 @@ export interface Quest {
   revealAt?: number;
   /** The killer a revenge is on (player id). */
   foe?: number;
+  /** A revenge someone else left, taken at a law totem: whose killing it is for (player id). */
+  law?: number;
   /** During a revenge: the compass to the killer shows until this time. */
   compassUntil?: number;
 }
@@ -194,6 +196,8 @@ export interface Player {
   revengeOn: number | null;
   /** Whoever killed them last (player id), also once they are back: they can put a reward on them from anywhere. */
   killedBy: number | null;
+  /** In a zone at war: the village they belong to, by name, if any (see war.ts). */
+  village?: string;
   /** On a kill contract from another player: Sixth sense points to the target until this time. */
   markSense: { id: number; until: number } | null;
   /**
@@ -292,6 +296,8 @@ export type EventType =
   | 'flush'
   | 'buy'
   | 'arm'
+  | 'village'
+  | 'pack'
   | 'grab'
   | 'bike'
   | 'bikeEnd'
@@ -315,6 +321,7 @@ export type EventType =
   | 'duel'
   | 'duelEnd'
   | 'revenge'
+  | 'law'
   | 'gather'
   | 'survival'
   | 'reveal'

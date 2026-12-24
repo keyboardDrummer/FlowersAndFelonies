@@ -1,5 +1,5 @@
 /** Revenge on a killer, and the compasses to a foe. */
-import { dist } from '../math';
+import { dist, Vec2 } from '../math';
 import type { Sim } from '../sim';
 import { SENSE_COST } from '../skills';
 import {
@@ -9,6 +9,7 @@ import {
   weaponWithArticle,
 } from '../weapons';
 import { OnSim } from './onSim';
+import type { Totem } from './totems';
 import type { Player } from './types';
 
 /**
@@ -26,14 +27,62 @@ export const REVENGE_REWARD = 150;
 /** How long the Sixth sense compass to your killer lasts. */
 export const REVENGE_COMPASS_SECONDS = 8;
 
+/**
+ * Whoever could have taken revenge but comes back at a revival totem leaves it to others: a law totem stands there for this long
+ * (seconds). The first of the living to use it is on the same quest as the avenger would have been, as the police. It is not for
+ * the killer, nor for the victim, who had their chance.
+ */
+export const LAW_TOTEM_SECONDS = 180;
+
 export class RevengeRules extends OnSim {
+  /** The victim came back without revenge: their killer is up for whoever finds this. */
+  placeLawTotem(this: Sim, victim: Player, killer: Player, near: Vec2) {
+    const pos = this.world.findLand(this.rng, near, 2.5, 5);
+    // (Killed again meanwhile: one totem for each victim.)
+    this.dropLawTotems((t) => t.law!.victim === victim.id);
+    this.totems.push({ id: this.nextTotemId++, kind: 'law', pos, readyAt: this.time, charges: 1, law: { foe: killer.id, victim: victim.id, until: this.time + LAW_TOTEM_SECONDS } });
+    this.log('law', `${victim.name} left their revenge on ${killer.name} to the law: a law totem stands where they came back`, 'info', [victim.id, killer.id], pos);
+  }
+
+  private dropLawTotems(this: Sim, which: (t: Totem) => boolean) {
+    for (let i = this.totems.length - 1; i >= 0; i--) if (this.totems[i].kind === 'law' && which(this.totems[i])) this.totems.splice(i, 1);
+  }
+
+  /** Law totems go after a while, or when the killer leaves the game. */
+  stepLaw(this: Sim) {
+    this.dropLawTotems((t) => t.law!.until <= this.time || !this.player(t.law!.foe));
+  }
+
+  /** Whether p can take the law into their hands at this totem. */
+  canEnforce(this: Sim, p: Player, t: Totem): boolean {
+    return !!t.law && !p.ghost && p.id !== t.law.foe && p.id !== t.law.victim;
+  }
+
+  /** Someone takes the quest of a law totem: from now on they are after the killer. */
+  enforce(this: Sim, p: Player, t: Totem) {
+    const killer = this.player(t.law!.foe);
+    if (!killer) return;
+    p.pickTarget = null;
+    p.pickProgress = 0;
+    const gift = this.goAfter(p, killer, t.law!.victim);
+    this.log('revenge', `${p.name} is after ${killer.name} for killing ${this.player(t.law!.victim)?.name ?? 'someone'}${gift}`, 'bad', [p.id, killer.id], t.pos);
+    this.dropLawTotems((x) => x === t);
+  }
+
+  /** Sends p after a killer, with a first glimpse of where they are, and a weapon if they have none. Returns the log's tail. */
+  goAfter(this: Sim, p: Player, killer: Player, law?: number): string {
+    p.quest = { kind: 'revenge', until: this.time + REVENGE_SECONDS, count: 0, foe: killer.id, compassUntil: this.time + REVENGE_COMPASS_SECONDS };
+    if (law !== undefined) p.quest.law = law;
+    return this.giveRevengeWeapon(p);
+  }
+
   /** Whether a ghost can take revenge: it was killed, and its killer is still in the game. */
   canTakeRevenge(this: Sim, p: Player): boolean {
     return p.ghost && p.revengeOn !== null && !!this.player(p.revengeOn);
   }
 
   /**
-   * Someone empty-handed who swears revenge at a judge totem is given a weapon to kill with: any but the shield,
+   * Someone empty-handed who swears revenge at a judge totem, or takes a law totem's quest, is given a weapon to kill with: any but the shield,
    * at random. (Devil and angel totems give nothing: bring your own.) Returns the log's tail.
    */
   giveRevengeWeapon(this: Sim, p: Player): string {
@@ -52,7 +101,7 @@ export class RevengeRules extends OnSim {
     return p.quest?.kind === 'revenge' && p.quest.foe !== undefined ? this.player(p.quest.foe) : undefined;
   }
 
-  /** The players on a revenge against p right now: they swore it at a judge totem after p killed them. */
+  /** The players on a revenge against p right now: p killed them, or someone whose law totem they took. */
   avengersOn(this: Sim, p: Player): Player[] {
     return this.players.filter((q) => q.quest?.kind === 'revenge' && q.quest.foe === p.id && !q.ghost);
   }

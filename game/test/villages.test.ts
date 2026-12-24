@@ -1,17 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { AIDirector, enoughShacks } from '../src/sim/ai';
 import { bootSpec } from '../src/sim/boots';
-import {
-  bestLevel,
-  bestShop,
-  SQUARE,
-  squareOf,
-} from '../src/sim/keepers';
+import { bestLevel, bestShop, squareOf } from '../src/sim/keepers';
 import {
   add,
   dist,
-  fromHeading,
-  scale,
   v,
   Vec2,
   wrap,
@@ -212,38 +205,12 @@ describe('a start zone of bots', () => {
     for (const s of shops) for (const x of shops) if (s !== x && s.kind === x.kind) expect(dist(s.pos, x.pos)).toBeGreaterThan(70);
   });
 
-  it('has room for three villages: three smithies and bowyers, where other zones have two', () => {
+  it('and other zones have shops enough for several villages', () => {
     const enough = (zone: string) => (['boots', 'melee', 'ranged', 'fun'] as ShackKind[]).map((kind) => enoughShacks(kind, 40, zoneOf(zone)));
     expect(enough('start')).toEqual([3, 3, 3, 1]);
-    for (const zone of ['average', 'warzone']) expect(enough(zone)).toEqual([3, 2, 2, 1]);
-  });
-
-  it('sooner makes a village of a shop that stands alone than a bigger one of two', () => {
-    const sim = new Sim(new World(4, undefined, zoneOf('start')), 5, { ...worldOptionsFor(40), storms: 0 });
-    const ai = new AIDirector(sim, 6);
-    const owner = populate(sim, ai, { humanName: 'H', humanSkills: skills, bots: 39 });
-    sim.shacks.length = 0;
-    // Two squares with room all around, equally far from everyone.
-    const roomy = (c: Vec2) => Array.from({ length: 12 }, (_, i) => add(c, scale(fromHeading((i * Math.PI) / 6), SQUARE))).every((p) => !sim.inArena(p) && !sim.spotProblem(p, 'melee'));
-    const places = Array.from({ length: 4000 }, (_, i) => v(50 + (i % 20) * 2, Math.floor(i / 20) - 100));
-    const c = places.find((c) => roomy(c) && roomy(v(-c.x, c.z)))!;
-    expect(c).toBeDefined();
-    const [small, big] = [v(-c.x, c.z), c];
-    sim.players.forEach((p, i) => (p.pos = v(0, i * 6 - 120)));
-    for (const q of [small, big]) sim.placeShack('boots', at(q, 0, -SQUARE), 0, owner);
-    sim.placeShack('fun', at(big, 0, SQUARE), Math.PI, owner);
-    let toSmall = 0;
-    let toBig = 0;
-    for (const { keeper, player } of ai.brains) {
-      player.coins = 5000;
-      sim.time += 10;
-      keeper.look(['ranged'], 1);
-      if (!keeper.errand) continue;
-      if (dist(keeper.errand.at, small) < 12) toSmall++;
-      if (dist(keeper.errand.at, big) < 12) toBig++;
-    }
-    expect(toSmall).toBeGreaterThan(2 * toBig);
-    expect(toSmall).toBeGreaterThan(10);
+    expect(enough('average')).toEqual([4, 4, 3, 2]);
+    expect(enough('warzone')).toEqual([4, 4, 4, 2]);
+    expect(enough('plain')).toEqual([3, 2, 2, 1]);
   });
 
   it('give up on a shop when a human was first', () => {

@@ -132,8 +132,6 @@ const SITE_FAR = 32;
 const LIFE = 10;
 /** Each other shop around the square makes a place this much better: customers come by for that one too. */
 const COMPANY = 0.4;
-/** But a shop that stands alone is worth this many times as much to build next to: that makes a new village, instead of a bigger one. */
-const PAIR = 2.5;
 /** It looks around for something to build this often (seconds)... */
 const LOOK_EVERY = 6;
 /** ...and gives up after this long (on top of the walk), and then leaves it for a while. */
@@ -285,7 +283,7 @@ export class Keeper {
       const company = sim.shacks.filter((s) => isShop(s.kind) && s.owner >= 0 && within(s.pos, square, SQUARE + 3)).length;
       for (const kind of shortages) {
         if (!TRADE[kind] || this.crowded(kind, square)) continue;
-        const earns = bestLevel(sim, kind, square, me.id).earns * LIFE * (company === 1 ? PAIR : 1 + COMPANY * company) * Math.exp(rng.range(-0.2, 0.2));
+        const earns = bestLevel(sim, kind, square, me.id).earns * LIFE * (1 + COMPANY * company) * Math.exp(rng.range(-0.2, 0.2));
         const score = earns - SHACK_COST - dist(me.pos, square) * WALK_COIN;
         if (score > 0 && (!best || score > best.score)) best = { kind, square, score };
       }
