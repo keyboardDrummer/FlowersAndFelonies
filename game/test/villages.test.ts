@@ -10,7 +10,13 @@ import {
   wrap,
 } from '../src/sim/math';
 import { populate, worldOptionsFor } from '../src/sim/roster';
-import { isShop, SHACK_SHARE, ShackKind } from '../src/sim/shacks';
+import { VILLAGE_NAMES } from '../src/sim/villageNames';
+import {
+  isShop,
+  Shack,
+  SHACK_SHARE,
+  ShackKind,
+} from '../src/sim/shacks';
 import { PRICE_MAX, priceMin, villages } from '../src/sim/shops';
 import {
   emptyInput,
@@ -81,7 +87,7 @@ describe('prices', () => {
 });
 
 describe('villages', () => {
-  it('are shops of players close together, named after who has the most there', () => {
+  it('are shops of players close together, run by who has the most there', () => {
     const { sim, a, b } = setup();
     sim.placeShack('boots', v(40, 40), 0, a);
     expect(villages(sim.shacks)).toEqual([]);
@@ -92,8 +98,30 @@ describe('villages', () => {
     const [one, ...more] = villages(sim.shacks);
     expect(more).toEqual([]);
     expect(one.shops.map((s) => s.kind)).toEqual(['boots', 'melee', 'fun']);
-    expect(one.ownerName).toBe('Ben');
+    expect(one.owner).toBe(b.id);
     expect(one.center).toEqual(v(50, 40));
+  });
+
+  it('have a name of their own, which stays as long as one of their shops stands', () => {
+    const { sim, a, b } = setup();
+    const lose = (x: Shack) => sim.shacks.splice(sim.shacks.indexOf(x), 1);
+    const first = sim.placeShack('boots', v(40, 40), 0, a);
+    expect(first.village).toBeUndefined();
+    const second = sim.placeShack('melee', v(50, 40), 0, a);
+    const [{ name }] = villages(sim.shacks);
+    expect(VILLAGE_NAMES).toContain(name);
+    // The first shop burns down, and someone else builds there.
+    lose(first);
+    sim.placeShack('fun', v(42, 40), 0, b);
+    sim.placeShack('ranged', v(34, 40), 0, b);
+    expect(villages(sim.shacks).map((x) => x.name)).toEqual([name]);
+    lose(second);
+    expect(villages(sim.shacks).map((x) => x.name)).toEqual([name]);
+    // Every other village is called something else.
+    for (let i = 0; i < 6; i++) for (const x of [0, 10]) sim.placeShack('boots', v(-100 + x, -100 + i * 32), 0, a);
+    const names = villages(sim.shacks).map((x) => x.name);
+    expect(names).toHaveLength(7);
+    expect(new Set(names).size).toBe(7);
   });
 
   it('are found across the edge of the map', () => {

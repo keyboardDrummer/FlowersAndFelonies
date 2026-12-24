@@ -900,7 +900,7 @@ export class Hud {
     for (const v of all) {
       const top = Math.min(...v.shops.map((shop) => y(shop.pos))) - 9 * k;
       const priced = prices(v.shops, x(v.center), top);
-      write(v.owner === me.id ? 'Your village' : `${v.ownerName}'s village`, x(v.center), top - (priced ? 9 * k : 0), 9, '#fff3c4');
+      write(v.owner === me.id ? `${v.name} (yours)` : v.name, x(v.center), top - (priced ? 9 * k : 0), 9, '#fff3c4');
     }
     for (const shop of sim.shacks) if (isShop(shop.kind) && !all.some((v) => v.shops.includes(shop))) prices([shop], x(shop.pos), y(shop.pos) - 9 * k);
   }

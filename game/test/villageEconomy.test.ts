@@ -79,7 +79,7 @@ describe.runIf(env.VILLAGES)('villages in the start zone', () => {
       }
       had = now;
       if (env.LOG && i % 1200 === 0)
-        console.log(`${Math.round(t / 60)}: ${villages(sim.shacks).map((v) => `${v.ownerName} [${v.shops.map((s) => `${s.kind}${s.ownerName === v.ownerName ? '' : '*'} ${s.price}`).join(', ')}]`).join(' | ')} + ${n.lone ?? 0}`);
+        console.log(`${Math.round(t / 60)}: ${villages(sim.shacks).map((v) => `${v.name} [${v.shops.map((s) => `${s.kind}${s.owner === v.owner ? '' : '*'} ${s.price}`).join(', ')}]`).join(' | ')} + ${n.lone ?? 0}`);
     }
     // How much the biggest village sold, of all the villages.
     const all = [...sold.values()].sort((a, b) => b - a);

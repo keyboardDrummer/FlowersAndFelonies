@@ -768,7 +768,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li><b>You set the prices</b> of a shop you built: open it with <kbd>E</kbd> and make everything there cheaper or dearer, in steps of ${pct(PRICE_STEP)}, up to ${PRICE_MAX} times the usual prices.
         What you ask on top of what the goods cost is yours, so ${pct(0.1)} dearer boots earn you well over half more on every pair. You cannot go below what the goods cost.</li>
         <li>Customers <b>weigh the price against the walk</b>. AI players do so too: a cheap shop draws them from further away, a dear one keeps only those who are close by.</li>
-        <li>${VILLAGE_SHOPS} shops or more close together are a <b>village</b>, named after whoever has the most shops there. The map (<kbd>Tab</kbd>) shows the villages, and how dear each is.</li>
+        <li>${VILLAGE_SHOPS} shops or more close together are a <b>village</b>, with a name of its own that it keeps as long as one of its shops stands. The map (<kbd>Tab</kbd>) shows the villages, and how dear each is.</li>
         <li>Anyone can build in any village, next to a rival if they like. Shops of different kinds help each other, and a road brings people sooner.</li>
       </ul>
       <h4>Bringing one down</h4>

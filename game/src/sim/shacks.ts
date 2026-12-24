@@ -67,6 +67,8 @@ export interface Shack {
   price: number;
   /** A lightning rod only: a storm has come by. It is gone once no storm reaches it any more. */
   spent?: boolean;
+  /** A shop only: the name of the village it is part of, or was last (see Sim.nameVillage). */
+  village?: string;
   /** A monument only: its size, looks and text. */
   monument?: Monument;
   /** A waypoint only: the older waypoints (ids) its builder ran a road to. Those that are gone no longer count. */
