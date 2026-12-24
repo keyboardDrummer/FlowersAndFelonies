@@ -26,7 +26,7 @@ export const STRIKE_WARNING = 1.2;
 /** How close to the mark a bolt kills (meters). */
 export const STRIKE_RADIUS = 4.5;
 /** A building this close to the mark catches fire (meters, to its wall): further away than it kills. */
-export const BURN_RADIUS = 9;
+export const BURN_RADIUS = 8;
 /**
  * The chance a bolt is aimed at someone under the cloud, when there is anyone; otherwise it lands anywhere under it. Never at a
  * building: all of them run the same risk, whatever stands next to them, so nothing can be built to draw the bolts away.

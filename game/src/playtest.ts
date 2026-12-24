@@ -353,7 +353,7 @@ function monumentTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
     { size: 3, pose: 'thinker', finish: 'stone', text: 'I think, therefore I am rich.' },
     { size: 4, pose: 'headspin', finish: 'bronze', text: 'Slayer of 3 devils' },
     { size: 5, pose: 'superfly', finish: 'silver', text: '' },
-    { size: 7, pose: 'rider', finish: 'gold', text: 'Richest player of the start zone. Please help me stay that way: the box is on your right!' },
+    { size: 7, pose: 'rider', finish: 'gold', text: 'Richest player of the Meadows. Please help me stay that way: the box is on your right!' },
   ] as const;
   botProfiles(designs.length).forEach((b, i) => {
     const owner = sim.addPlayer({ name: b.name, color: b.color, skills: b.skills, pos: w.findLand(rng, at, 25, 35) });
