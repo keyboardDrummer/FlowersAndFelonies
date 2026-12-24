@@ -40,7 +40,8 @@ export class SenseRules extends OnSim {
   }
 
   /** Which totems a finding spell for this kind leads to. */
-  seekMatches(this: Sim, kind: SeekKind, t: Totem) {
+  seekMatches(this: Sim, p: Player, kind: SeekKind, t: Totem) {
+    if (t.kind === 'law' && !this.canEnforce(p, t)) return false;
     return kind === 'any' ? t.kind !== 'revive' && t.kind !== 'judge' : t.kind === kind;
   }
 
@@ -74,7 +75,7 @@ export class SenseRules extends OnSim {
     let best: Totem | null = null;
     let bestD = Infinity;
     for (const t of this.totems) {
-      if (t.readyAt > this.time || !this.seekMatches(s.kind, t)) continue;
+      if (t.readyAt > this.time || !this.seekMatches(p, s.kind, t)) continue;
       const d = dist(p.pos, t.pos);
       if (d < bestD) {
         best = t;

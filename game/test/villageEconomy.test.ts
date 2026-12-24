@@ -20,8 +20,9 @@ const MEASURE = Number(env.MEASURE ?? 1800);
 describe.runIf(env.VILLAGES)('villages in the start zone', () => {
   it('plays one game', () => {
     const seed = Number(env.SEED ?? 3);
-    const zone = { ...zoneOf('start') };
+    const zone = { ...zoneOf(env.ZONE ?? 'start') };
     if (env.VILLAGES === 'off') zone.villages = false;
+    Object.assign(zone, JSON.parse(env.SET ?? '{}'));
     const sim = new Sim(new World(seed, undefined, zone), seed + 1, worldOptionsFor(40));
     const ai = new AIDirector(sim, seed + 2);
     populate(sim, ai, { humanName: 'H', humanSkills: { sight: 4, sixthSense: 4, running: 4 }, bots: 39 });
@@ -48,12 +49,41 @@ describe.runIf(env.VILLAGES)('villages in the start zone', () => {
       if (on && (type === 'glass' || type === 'kite' || type === 'lightning')) add(type);
       log(type, ...rest);
     };
+    let seq = 0;
     const secs = MEASURE;
     for (let t = 0, i = 0; t < WARMUP + MEASURE; t += DT, i++) {
       on = t >= WARMUP;
       ai.update(DT);
       sim.step(DT);
+      for (const e of sim.events) {
+        if (e.seq <= seq) continue;
+        seq = e.seq;
+        if (!on || (e.type !== 'kill' && e.type !== 'shackDown')) continue;
+        add(e.type);
+        const [by, q] = e.involves.map((id) => sim.player(id));
+        // (Lightning involves only the owner.)
+        if (e.type === 'shackDown' && q !== by && e.involves.length > 1 && by?.quest?.kind === 'devil') add('devilWrecks');
+        if (e.type === 'kill' && by && by.quest?.kind === 'devil') {
+          add('devilKills');
+          if (by.village && q?.village && by.village !== q.village) add('villageKills');
+        }
+      }
       if (i % 20) continue;
+      if (on && zone.war) {
+        const living = sim.players.filter((p) => !p.ghost);
+        add('ghosts', (sim.players.length - living.length) / secs);
+        add('sided', sim.players.filter((p) => p.village).length / secs);
+        for (const b of ai.brains) if (b.mode === 'defend' && !b.player.ghost) add('defending', 1 / secs);
+        for (const b of ai.brains) if (b.raid && !b.player.ghost) add('packed', 1 / secs);
+        const sides = new Map<string, number>();
+        for (const p of sim.players) if (p.village) sides.set(p.village, (sides.get(p.village) ?? 0) + 1);
+        const sizes = [...sides.values()].sort((a, b) => b - a);
+        if (sizes.length > 1) {
+          add('big', sizes[0]);
+          add('second', sizes[1]);
+          add('sides');
+        }
+      }
       const shops = sim.shacks.filter((s) => s.owner >= 0 && isShop(s.kind));
       const now = new Map(shops.map((s) => [s.id, { sales: s.sales, earned: s.earned, kind: s.kind }]));
       if (on) {
@@ -75,6 +105,10 @@ describe.runIf(env.VILLAGES)('villages in the start zone', () => {
         add('waypoints', sim.shacks.filter((s) => s.kind === 'waypoint').length / secs);
         for (const p of sim.players) if (!p.ghost && !p.ride && sim.roads.on(p.pos)) add('onRoad', 1 / secs);
         for (const p of sim.players) if (!p.ghost && p.boots !== 'plain') add('booted', 1 / secs / 40);
+        if (vs.length >= 3) {
+          add('closest', Math.min(...vs.flatMap((v, i) => vs.slice(0, i).map((x) => dist(x.center, v.center)))));
+          add('closests');
+        }
         for (const v of vs) {
           const others = vs.filter((x) => x !== v).map((x) => dist(x.center, v.center));
           if (others.length) {
@@ -101,6 +135,8 @@ describe.runIf(env.VILLAGES)('villages in the start zone', () => {
     }
     // How much the biggest village sold, of all the villages.
     const all = [...sold.values()].sort((a, b) => b - a);
+    // (Over the whole game, warming up included.)
+    for (const [k, x] of Object.entries(ai.packs.stats)) n[`pack ${k}`] = x;
     n.top = all[0] / Math.max(1, all.reduce((a, b) => a + b, 0));
     console.log(`RESULT ${JSON.stringify({ ...n, minutes: secs / 60, cost: SHACK_COST })}`);
     expect(n.shops).toBeGreaterThan(0);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AIDirector } from '../src/sim/ai';
+import { AIDirector, enoughShacks } from '../src/sim/ai';
 import { bootSpec } from '../src/sim/boots';
 import { bestLevel, bestShop, squareOf } from '../src/sim/keepers';
 import {
@@ -202,7 +202,15 @@ describe('a start zone of bots', () => {
     expect(dist(squareOf(first), squareOf(second))).toBeLessThan(3);
     // Never two of a kind close together.
     const shops = sim.shacks.filter((s) => isShop(s.kind) && s.owner >= 0);
-    for (const s of shops) for (const x of shops) if (s !== x && s.kind === x.kind) expect(dist(s.pos, x.pos)).toBeGreaterThan(50);
+    for (const s of shops) for (const x of shops) if (s !== x && s.kind === x.kind) expect(dist(s.pos, x.pos)).toBeGreaterThan(70);
+  });
+
+  it('and other zones have shops enough for several villages', () => {
+    const enough = (zone: string) => (['boots', 'melee', 'ranged', 'fun'] as ShackKind[]).map((kind) => enoughShacks(kind, 40, zoneOf(zone)));
+    expect(enough('start')).toEqual([3, 3, 3, 1]);
+    expect(enough('average')).toEqual([4, 4, 3, 2]);
+    expect(enough('warzone')).toEqual([4, 4, 4, 2]);
+    expect(enough('plain')).toEqual([3, 2, 2, 1]);
   });
 
   it('give up on a shop when a human was first', () => {

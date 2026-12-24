@@ -97,9 +97,13 @@ import {
   FLOWER_RITUAL_SECONDS,
   JUMP_HEIGHT,
   KILL_LOOT,
+  LAW_TOTEM_SECONDS,
   MAX_KILL_LOOT,
   MAX_STREAK_MULTIPLIER,
   NEAR_MISS,
+  PACK_RANGE,
+  PACK_SECONDS,
+  PACK_TOTEM_RESPAWN,
   PICK_TIME,
   PIGEONS_PER_SHOOT,
   QUEST_TOTEM_RESPAWN,
@@ -343,7 +347,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>${dot('shooting')}Pigeon shoot: where a flock of pigeons is now</li>
         <li>${dot('crown')}Hidden crown: where it lies, or where it was taken or last glinted, fading as that gets older</li>
         <li>${dot('keepup')}Keep-up field: violet post with a ball on top</li>
-        <li>${dot('devil')}Devil totem ${dot('angel')}Angel totem ${dot('survival')}Survival totem ${dot('revive')}Revival totem (ghosts only) ${dot('judge')}Judge totem (ghosts only)</li>
+        <li>${dot('devil')}Devil totem ${dot('angel')}Angel totem ${dot('survival')}Survival totem ${dot('revive')}Revival totem (ghosts only) ${dot('judge')}Judge totem (ghosts only) ${dot('law')}Law totem</li>
         <li>Shacks, as little houses (the market's has a gold coin in it), and other buildings: ${SHACKS.map((b) => `${legendDot(b)}${b.name.toLowerCase()}`).join(' ')}. Ghosts see only markets. A white rim means you built it</li>
         <li>Zeppelins, as little airships in their owner's colour, wherever they are; a white rim means it is yours</li>
         <li>An orange ring: a survivor (your own group always, others while they light up)</li>
@@ -610,6 +614,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
       <p>Hold <kbd>E</kbd> at a red devil totem: every kill <b>steals coins</b> from the victim while the quest runs: ${pct(STEAL_SHARE * KILL_LOOT)} of what they have, at most ${MAX_KILL_LOOT}. So hunt the rich: everyone's coins are on their name tag. Devils wear big red horns and a pointed tail, their eyes glow red and their name tag has a red rim.
         You need a weapon for that: a shield does not kill.
         Lose your weapon to a shield and you are a devil no more: the quest ends at once.</p>
+      <p>Everyone who stands in its ring sets out <b>together</b>, and gets nothing for killing each other or for each other's shacks: see <a href="#war">Packs of devils</a>.</p>
       <h4>${dot('angel')}Angel quest: hunt the devils</h4>
       <p>Hold <kbd>E</kbd> at a gold angel totem: every devil you kill, or disarm with a shield, loses up to <b>${COINS_PER_DEVIL}</b> coins to you while the quest runs. Angels wear a golden halo and white wings, and their name tag has a gold rim.
         Any weapon will do, and so will a shield.</p>
@@ -658,6 +663,13 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>Your killer cannot take revenge back for that kill.</li>
         <li>The chance is gone once you come back to life at a revival totem, or your killer leaves the game.</li>
         <li>Avengers wear a red headband.</li>
+      </ul>
+      <h4 id="law">${dot('law')}The law: revenge for someone else</h4>
+      <p>Could you take revenge, but do you come back at a revival totem? Then a <b>law totem</b> appears there, a blue pillar with a constable's helmet, for ${LAW_TOTEM_SECONDS / 60} minutes. Everyone alive can see it.</p>
+      <ul>
+        <li>The first to press <kbd>E</kbd> there gets your revenge quest: ${REVENGE_SECONDS / 60} minutes to kill your killer, for up to <b>${REVENGE_REWARD}</b> of their coins. It works like a revenge, a weapon for the empty-handed included.</li>
+        <li>You cannot take it yourself, and neither can your killer.</li>
+        <li>The killer is warned who is after them, and cannot take revenge for that kill.</li>
       </ul>
       <h4>Sneaking: hide from devils</h4>
       <p>Press <kbd>C</kbd> to sneak, and you are only seen by whoever keeps looking right at you. See <i>Sneaking</i>.</p>
@@ -780,7 +792,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>Shacks keep ${SHACK_GAP} m apart.</li>
         <li>A see-through shack shows where it will stand: green when it can, red when it cannot. Turn it with the mouse wheel or
         <kbd>Z</kbd>, then place it with <kbd>F</kbd> or a click. The arrow points out of its front.</li>
-        <li>AI players build too (but no vehicle shops), until there are enough for the crowd. In the Meadows they build them together, in villages. When one is lost, they leave its place open for ${REBUILD_WAIT / 60} minutes: your chance to build there first.</li>
+        <li>AI players build too (but no vehicle shops), until there are enough for the crowd. They build them together, in villages. When one is lost, they leave its place open for ${REBUILD_WAIT / 60} minutes: your chance to build there first.</li>
         <li>At the usual prices you keep <b>${pct(SHACK_SHARE)}</b> of every sale to someone else (<b>${pct(WEAPON_SHARE)}</b> at a smithy or bowyer), wherever you are, also as a ghost. The rest pays for the goods. Small sales add up until they pay a whole coin.</li>
       </ul>
       <h4 id="prices">Prices and villages</h4>
@@ -790,6 +802,15 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>Customers <b>weigh the price against the walk</b>. AI players do so too: a cheap shop draws them from further away, a dear one keeps only those who are close by.</li>
         <li>${VILLAGE_SHOPS} shops or more close together are a <b>village</b>, with a name of its own that it keeps as long as one of its shops stands. The map (<kbd>Tab</kbd>) shows the villages, and how dear each is.</li>
         <li>Anyone can build in any village, next to a rival if they like. Shops of different kinds help each other, and a road brings people sooner.</li>
+      </ul>
+      <h4 id="war">Packs of devils</h4>
+      <p>A devil totem takes a group. In <b>Frozen Hell</b> villages are where the people and the shops are, so that is where packs go.</p>
+      <ul>
+        <li><b>Setting out</b>: the moment anyone presses <kbd>E</kbd> at a devil totem, everyone alive in its ring (${PACK_RANGE} m) who has no quest is a devil, in one pack. There is no countdown, so wait for each other before you press. From further off you can see that people wait at a totem. In Frozen Hell it lasts ${PACK_SECONDS / 60} minutes, and the totem is back somewhere else ${PACK_TOTEM_RESPAWN} s later.</li>
+        <li><b>Pay</b>: each member takes coins from whoever they kill outside the pack, like any devil. What a shack brought down pays is divided over the members alive. A shack of a member pays nothing.</li>
+        <li><b>Your pack</b> is on your map with a red ring, and has a red tag next to the name. Killing one of them pays nothing, and they may take revenge.</li>
+        <li><b>Without a pack</b> a kill pays nothing either, and gives your victim the chance of <b>revenge</b>. There is no revenge on a devil for a kill outside the pack.</li>
+        <li><b>Your village</b> is the one where you have a shop, or else where you last bought something. It is on your name tag, and forbids nothing. AI players join packs of their own village (or of someone without one), leave its shops alone, and defend it against devils.</li>
       </ul>
       <h4>Bringing one down</h4>
       <ul>
@@ -913,7 +934,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <tr><td>Kill a player during your devil quest (taken from them: ${pct(STEAL_SHARE * KILL_LOOT)} of their coins)</td><td class="pts">at most +${MAX_KILL_LOOT}</td></tr>
         <tr><td>Bring down someone's shack during your devil quest</td><td class="pts">+${COINS_PER_SHACK}</td></tr>
         <tr><td>Kill or disarm a devil during your angel quest (taken from them)</td><td class="pts">at most +${COINS_PER_DEVIL}</td></tr>
-        <tr><td>Kill your killer during your revenge (taken from them)</td><td class="pts">at most +${REVENGE_REWARD}</td></tr>
+        <tr><td>Kill your killer during your revenge, or a killer for a law totem (taken from them)</td><td class="pts">at most +${REVENGE_REWARD}</td></tr>
         <tr><td>Every ${SURVIVAL_PAY_INTERVAL} s alive during your survival</td><td class="pts">+${SURVIVAL_PAY}</td></tr>
         <tr><td>Kill a survivor from another group (taken from what they won)</td><td class="pts">at most +${SURVIVAL_BOUNTY}</td></tr>
         <tr><td>Win a duel (taken from the loser)</td><td class="pts">at most +${DUEL_STAKE}</td></tr>

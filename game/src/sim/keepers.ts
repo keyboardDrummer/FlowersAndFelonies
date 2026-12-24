@@ -121,7 +121,7 @@ export const squareOf = (s: Pick<Shack, 'pos' | 'turn'>): Vec2 => wrap(add(s.pos
 const SLOTS = 10;
 
 /** Shops of a kind keep this far apart (meters), as far as bots are concerned. */
-const SAME_KIND = 75;
+const SAME_KIND = 95;
 /** A new village needs room for at least this many shops. */
 const ROOM = 4;
 /** A founder looks at this many places, this far from the middle of a game (meters). */
@@ -142,6 +142,8 @@ const ROADS = 2;
 interface Errand {
   /** Where it will stand, and the way it faces (its front will face the bot). */
   at: Vec2;
+  /** Where the building will be. */
+  spot: Vec2;
   facing: number;
   order: BuildOrder;
   until: number;
@@ -203,7 +205,7 @@ export class Keeper {
       this.errand = this.round = null;
       return false;
     }
-    if (this.errand && (sim.time > this.errand.until || (this.building && this.enough(this.building)))) {
+    if (this.errand && (sim.time > this.errand.until || (this.building && this.late(this.building, this.errand.spot)))) {
       this.errand = null;
       this.lookAt = sim.time + PATIENCE;
     }
@@ -232,13 +234,19 @@ export class Keeper {
   /** Whether players have built enough shops of a kind: someone was first, then, if it was on its way to build one. */
   private enough(kind: ShackKind): boolean {
     const { sim } = this;
-    return sim.shacks.filter((s) => s.kind === kind && s.owner >= 0).length >= enoughShacks(kind, sim.players.length);
+    return sim.shacks.filter((s) => s.kind === kind && s.owner >= 0).length >= enoughShacks(kind, sim.players.length, sim.world.zone);
+  }
+
+  /** Whether someone else was first: there are enough shops of this kind now, or there is one close to where it would build its own. */
+  private late(kind: ShackKind, spot: Vec2): boolean {
+    // (It chose the square, and builds at the side of it.)
+    return this.enough(kind) || this.crowded(kind, spot, SAME_KIND - SQUARE);
   }
 
   /** Whether a shop of this kind here is too close to another of the same kind. */
-  private crowded(kind: ShackKind, at: Vec2): boolean {
+  private crowded(kind: ShackKind, at: Vec2, apart = SAME_KIND): boolean {
     const { sim } = this;
-    return sim.shacks.some((s) => s.kind === kind && s.owner >= 0 && within(s.pos, at, SAME_KIND));
+    return sim.shacks.some((s) => s.kind === kind && s.owner >= 0 && within(s.pos, at, apart));
   }
 
   /** The places around a square where a shop could stand. */
@@ -257,7 +265,8 @@ export class Keeper {
     // A keeper stays with the village it has.
     for (const s of mine.length ? mine : sim.shacks.filter((x) => isShop(x.kind) && x.owner >= 0)) {
       const q = squareOf(s);
-      if (!squares.some((x) => within(x, q, SQUARE))) squares.push(q);
+      // Only where there is room for one more: a full square must not keep it from building elsewhere.
+      if (!squares.some((x) => within(x, q, SQUARE)) && this.slots(q).length) squares.push(q);
     }
     if (!mine.length) {
       const games = [...sim.ranges, ...sim.fields].map((g) => g.arena);
@@ -281,8 +290,8 @@ export class Keeper {
     }
     if (!best) return;
     const { kind, square } = best;
-    const slots = this.slots(square, rng.range(0, 1));
-    if (!slots.length) return;
+    const turned = this.slots(square, rng.range(0, 1));
+    const slots = turned.length ? turned : this.slots(square);
     // Next to the shops there are already, so the square fills up from one side.
     const near = (c: Vec2) => Math.min(...sim.shacks.map((s) => dist(s.pos, c)), Infinity);
     const at = slots.reduce((a, b) => (near(b) < near(a) ? b : a));
@@ -295,7 +304,7 @@ export class Keeper {
     const { sim, me } = this;
     const facing = heading(sub(spot, front));
     const at = wrap(add(spot, scale(fromHeading(facing), -BUILD_DIST)));
-    this.errand = { at, facing, order: { ...order, turn: facing + Math.PI }, until: sim.time + PATIENCE + (1.3 * dist(me.pos, at)) / WALK_SPEED };
+    this.errand = { at, spot, facing, order: { ...order, turn: facing + Math.PI }, until: sim.time + PATIENCE + (1.3 * dist(me.pos, at)) / WALK_SPEED };
   }
 
   /** Somewhere in the middle of a square with room for a waypoint. */
