@@ -385,9 +385,9 @@ describe('a risky crown', () => {
     }
   });
 
-  it('elsewhere it stays a safe game: you keep what you earned', () => {
-    for (const zone of ['start', 'average']) {
-      const { sim, spot, a, b } = play(zone);
+  it('in the Meadows it stays a safe game: you keep what you earned', () => {
+    {
+      const { sim, spot, a, b } = play('start');
       pay(sim, spot, 2);
       const has = a.coins;
       expect(has).toBeGreaterThan(1000);

@@ -30,7 +30,7 @@ export interface Terrain {
 export interface Zone {
   id: ZoneId | 'plain';
   name: string;
-  /** What to call it in a sentence: "Start zone". */
+  /** What to call it in a sentence: "Average zone". */
   title: string;
   /** One line for the start screen. */
   blurb: string;
@@ -96,10 +96,10 @@ export const PLAIN: Zone = {
 export const ZONES: (Zone & { id: ZoneId })[] = [
   {
     id: 'start',
-    name: 'Start',
-    title: 'Start zone',
-    blurb: 'Sunny meadows with long views, and two roaming storm clouds. Safe games: flower hunts, pigeon shoots, keep-up, herding, hidden crowns and mushrooms.',
-    danger: 'AI players do not kill you here; mind the lightning',
+    name: 'Meadows',
+    title: 'Meadows',
+    blurb: 'Sunny grassland with long views, and two roaming storm clouds. Safe games: flower hunts, pigeon shoots, keep-up, herding, hidden crowns and mushrooms. Now and then someone picks a pocket.',
+    danger: 'AI players do not kill you here, but some steal; mind the lightning',
     multiplier: { soloSafe: 1, cooperativeSafe: 1, competitiveSafe: 1, competitiveRisky: 1, competitiveDangerous: 1 },
     halfSize: 130,
     games: { blooms: 3, mushrooms: 3, herds: 2, shootSpots: 3, ballFields: 3, crowns: 2 },
@@ -107,6 +107,7 @@ export const ZONES: (Zone & { id: ZoneId })[] = [
     storms: 2,
     reviveDistance: 28,
     duelWish: 0,
+    thieves: 0.35,
     botsFight: false,
     neutralShacks: NEUTRAL_KINDS,
     botShacks: BOT_KINDS,
@@ -117,14 +118,16 @@ export const ZONES: (Zone & { id: ZoneId })[] = [
     id: 'average',
     name: 'Average',
     title: 'Average zone',
-    blurb: 'Autumn woods and streams, and one roaming storm cloud. Safe games that pay more, hidden crowns most of all. Mind your pockets, and the odd devil.',
-    danger: 'You can be robbed, now and then killed; mind the lightning',
+    blurb: 'Autumn woods and streams, and one roaming storm cloud. Safe games that pay more, crowns whose coins others can take, and the odd devil, angel and survival.',
+    danger: 'You can be robbed, and killed; mind the lightning',
     multiplier: { soloSafe: 1.5, cooperativeSafe: 1.5, competitiveSafe: 1.5, competitiveRisky: 1, competitiveDangerous: 1 },
     games: { blooms: 1, mushrooms: 2, herds: 2, shootSpots: 1, ballFields: 3, crowns: 4 },
-    totems: { devil: 1, angel: 1, survival: 0, judge: 2 },
+    totems: { devil: 1, angel: 1, survival: 1, judge: 2 },
     storms: 1,
     reviveDistance: 40,
     duelWish: 0.35,
+    thieves: 0.5,
+    riskyCrowns: true,
     botsFight: true,
     neutralShacks: NEUTRAL_KINDS,
     botShacks: BOT_KINDS,

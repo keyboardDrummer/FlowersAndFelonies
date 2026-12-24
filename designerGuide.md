@@ -45,8 +45,8 @@ Together with how players relate to each other, this gives five types of games:
 | --- | --- | --- |
 | Solo safe | You play for yourself, against the clock. Others can play alongside, but you do not need them | Flower hunt, pigeon shoot |
 | Cooperative safe | Everyone in the game gains by playing well together | Keep-up. Herding: deer outrun anyone they notice, but three players around them can get close enough to kill them (alone it takes sneaking up while they have their backs to you), and everyone who helped is paid |
-| Competitive safe | Players compete, and losing only costs you the win | Hidden crown: one player hides with it and is paid while the others look for them; whoever finds them is the next to hide. Mushrooms: they come up where nobody is, and whoever finishes picking one first has it |
-| Competitive risky | Players take things from each other | Pickpocketing. The hidden crown in the warzone: whoever takes the crown off your head also takes what it paid you |
+| Competitive safe | Players compete, and losing only costs you the win | Hidden crown in the start zone: one player hides with it and is paid while the others look for them; whoever finds them is the next to hide. Mushrooms: they come up where nobody is, and whoever finishes picking one first has it |
+| Competitive risky | Players take things from each other | Pickpocketing. The hidden crown outside the start zone: whoever takes the crown off your head also takes what it paid you |
 | Competitive dangerous | Players kill each other to win | Devil, angel and survival quests, duel |
 
 The type only describes the game itself, never its surroundings. Because there are no safeguards, anyone can walk into any game. A solo safe game is not actually safe in a zone that also has competitive dangerous games: someone there has a reason to kill you while you play. This is also what makes a solo game fit "Everything is multiplayer".
@@ -103,7 +103,7 @@ What this tells us:
 
 # Zones
 
-The world has three zones, which go up in both competitiveness and danger: **start**, **average** and **warzone**. The start zone offers mostly safe games, a few risky ones and no dangerous ones: new players first learn the world without being drawn into games that cost them their life. AI players attack nobody there: when annoyed they use only their slingshot, which kills nobody. Nothing forbids stealing or dueling there, but no quest invites players to kill. All numbers below are starting points to be tuned by playtesting.
+The world has three zones, which go up in both competitiveness and danger: **start** (called Meadows in the game), **average** and **warzone** (called Frozen Hell). The start zone offers mostly safe games, a few risky ones and no dangerous ones: new players first learn the world without being drawn into games that cost them their life. AI players attack nobody there: when annoyed they use only their slingshot, which kills nobody. Nothing forbids stealing or dueling there, but no quest invites players to kill. All numbers below are starting points to be tuned by playtesting.
 
 ## What players do in each zone
 
@@ -159,7 +159,7 @@ Circumstances that create the zones:
 | --- | --- | --- | --- |
 | **Loot**: what is there to rob? | Players carry little, so attacking them pays almost nothing | Enough to be worth a robbery | Players carry a lot, so attacking pays |
 | **Arrival**: who comes here? | New players appear here | Players passing through, or looking for more | Only those who chose the long walk |
-| **Reasons to kill**: which totems are near? | None, no totem here asks you to fight | Angel totems, and a few devil totems | Devil and survival totems |
+| **Reasons to kill**: which totems are near? | None, no totem here asks you to fight | Angel totems, and a few devil and survival totems | Devil and survival totems |
 | **Weapons**: how far is a shack? | Far | A walk away | Close |
 | **Terrain**: can you see it coming? | Open meadows with long views and many ways out | Scattered woods and streams | Dense woods, ravines, and bridges that everyone must cross |
 | **Coming back**: what does death cost? | Revival and judge totems are close, so victims return quickly, and for revenge | Some walking | Revival totems are far away, so death is very annoying |
