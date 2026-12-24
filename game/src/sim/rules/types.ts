@@ -27,6 +27,8 @@ export interface PlayerInput {
   sprint: boolean;
   /** Held: start a game at a marker, take a totem's quest, revive, or pick a flower. */
   interact: boolean;
+  /** AI players only: what they hold E for is the pocket they are at (they may hold it for something else with someone in front of them). */
+  pickpocket?: boolean;
   /** Pressed this tick: use Sixth sense on the nearest flower (a ghost: on the way to a revival totem). */
   sense: boolean;
   /** Pressed this tick: cast the totem finding spell for this kind of totem. */

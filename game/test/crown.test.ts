@@ -33,7 +33,7 @@ import {
   SPOT_SECONDS,
 } from '../src/sim/sim';
 import { World } from '../src/sim/world';
-import { ZONES } from '../src/sim/zones';
+import { zoneOf, ZONES } from '../src/sim/zones';
 import { diff, patch, toWire } from '../src/sync';
 
 const DT = 1 / 30;
@@ -339,5 +339,60 @@ describe('hidden crown', () => {
     const radius = CROWN_ROOM;
     expect(far(test.me)).toBeGreaterThan(radius - 2);
     for (const p of sim.players) if (p !== test.me) expect(far(p)).toBeGreaterThan(far(test.me) + 15);
+  });
+});
+
+describe('a risky crown', () => {
+  const play = (zone: string) => {
+    const sim = new Sim(new World(7, undefined, zoneOf(zone)), 3, only);
+    const spot = sim.crowns[0];
+    const [a, b] = ['A', 'B'].map((name) => sim.addPlayer({ name, color: 0, skills, isHuman: true, pos: add(spot.pos, v(1, 0)) }));
+    a.coins = b.coins = 1000;
+    sim.takeCrown(a, spot);
+    expect(a.coins).toBe(1000); // nobody to take anything from
+    return { sim, spot, a, b };
+  };
+  /** The crown pays its wearer this often. */
+  const pay = (sim: Sim, spot: Sim['crowns'][number], times: number) => {
+    for (let i = 0; i < times; i++) {
+      spot.glintAt = Infinity;
+      spot.payAt = 0;
+      sim.stepCrowns();
+    }
+  };
+
+  it('in Frozen Hell, whoever takes it off your head takes what it paid you, and no more', () => {
+    const { sim, spot, a, b } = play('warzone');
+    pay(sim, spot, 3);
+    const won = a.coins - 1000;
+    expect(won).toBe(3 * sim.pay.crown * CROWN_CLOSE_PAY);
+    sim.takeCrown(b, spot);
+    expect([a.coins, b.coins]).toEqual([1000, 1000 + won]);
+    // What b took is theirs: only what the crown pays b is at stake now.
+    sim.takeCrown(a, spot);
+    expect([a.coins, b.coins]).toEqual([1000, 1000 + won]);
+  });
+
+  it('you keep the coins when the crown disappears or you lose it some other way', () => {
+    for (const end of ['endCrown', 'dropCrown'] as const) {
+      const { sim, spot, a, b } = play('warzone');
+      pay(sim, spot, 2);
+      const has = a.coins;
+      sim[end](spot, a);
+      if (end === 'dropCrown') sim.takeCrown(b, spot);
+      expect([a.coins, b.coins]).toEqual([has, 1000]);
+      expect(spot.purse).toBe(0);
+    }
+  });
+
+  it('elsewhere it stays a safe game: you keep what you earned', () => {
+    for (const zone of ['start', 'average']) {
+      const { sim, spot, a, b } = play(zone);
+      pay(sim, spot, 2);
+      const has = a.coins;
+      expect(has).toBeGreaterThan(1000);
+      sim.takeCrown(b, spot);
+      expect([a.coins, b.coins]).toEqual([has, 1000]);
+    }
   });
 });

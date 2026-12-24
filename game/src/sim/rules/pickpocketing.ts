@@ -79,8 +79,7 @@ export class PickpocketRules extends OnSim {
   steal(this: Sim, p: Player): boolean {
     const times = this.world.zone.multiplier.competitiveRisky;
     if (this.robbing.has(p.id)) return true;
-    // Bots do not steal; they may hold E for something else with someone right in front of them.
-    if (p.ghost || p.ride || !p.isHuman) return false;
+    if (p.ghost || p.ride || !(p.isHuman || p.input.pickpocket)) return false;
     if (!p.steal) {
       const m = this.stealMark(p);
       if (!m || m.problem) return false;

@@ -49,6 +49,10 @@ export interface Zone {
   reviveDistance: number;
   /** How keen bots are on a duel with each other there, against the usual. (A human who calls gets the usual answer.) */
   duelWish: number;
+  /** How keen bots are to pick pockets there, against the most they ever are (see STEAL_WISH in ai.ts). Left out: they do not. */
+  thieves?: number;
+  /** Whether hidden crowns are a risky game there: whoever takes a crown off someone's head also takes what it paid them (see crown.ts). */
+  riskyCrowns?: boolean;
   /** The kinds of which a neutral shack stands there while no player has built one (see Sim.keepNeutralShacks). */
   neutralShacks: ShackKind[];
   /** The shacks bots build when there are too few (see playersPer in ../buildings, and REBUILD_WAIT in ai.ts). */
@@ -77,8 +81,8 @@ export const PLAIN: Zone = {
 
 /**
  * The numbers of games follow the shares in the designer guide. Solo safe: flower hunt and pigeon shoot. Cooperative safe:
- * keep-up and herding. Competitive safe: the hidden crown and mushrooms. Competitive dangerous: the devil, angel and survival quests, and duels.
- * Competitive risky is pickpocketing: it has no place of its own, so it is not counted here. (The warzone
+ * keep-up and herding. Competitive safe: the hidden crown and mushrooms (in the warzone the crown is competitive risky). Competitive dangerous: the devil, angel and survival quests, and duels.
+ * Competitive risky is also pickpocketing: it has no place of its own, so it is not counted here. (The warzone
  * has one flower hunt and one pigeon shoot: a little over its share, but fewer would leave one of them out.)
  */
 export const ZONES: (Zone & { id: ZoneId })[] = [
@@ -119,13 +123,15 @@ export const ZONES: (Zone & { id: ZoneId })[] = [
     id: 'warzone',
     name: 'Frozen Hell',
     title: 'Frozen Hell',
-    blurb: 'Snowy forest cut by rivers of lava, with few bridges. Devils and survivals everywhere; the few safe games pay a fortune.',
+    blurb: 'Snowy forest cut by rivers of lava, with few bridges. Devils, survivals and thieves everywhere, and crowns whose coins others can take.',
     danger: 'Expect to die, often',
-    multiplier: { soloSafe: 4, cooperativeSafe: 3.5, competitiveSafe: 3.5, competitiveRisky: 2, competitiveDangerous: 2 },
-    games: { blooms: 1, mushrooms: 2, herds: 1, shootSpots: 1, ballFields: 2, crowns: 2 },
+    multiplier: { soloSafe: 3, cooperativeSafe: 2.5, competitiveSafe: 2.5, competitiveRisky: 2, competitiveDangerous: 2 },
+    games: { blooms: 1, mushrooms: 2, herds: 1, shootSpots: 1, ballFields: 1, crowns: 4 },
     totems: { devil: 6, angel: 0, survival: 3, judge: 1 },
     reviveDistance: 58,
     duelWish: 1,
+    thieves: 1,
+    riskyCrowns: true,
     neutralShacks: NEUTRAL_KINDS,
     botShacks: BOT_KINDS,
     terrain: { hills: 1.3, boulders: 420, trees: 1500, grove: 0.95, open: 0.2, blossom: 0, bridgeEvery: 85 },

@@ -46,7 +46,7 @@ Together with how players relate to each other, this gives five types of games:
 | Solo safe | You play for yourself, against the clock. Others can play alongside, but you do not need them | Flower hunt, pigeon shoot |
 | Cooperative safe | Everyone in the game gains by playing well together | Keep-up. Herding: deer outrun anyone they notice, but three players around them can get close enough to kill them (alone it takes sneaking up while they have their backs to you), and everyone who helped is paid |
 | Competitive safe | Players compete, and losing only costs you the win | Hidden crown: one player hides with it and is paid while the others look for them; whoever finds them is the next to hide. Mushrooms: they come up where nobody is, and whoever finishes picking one first has it |
-| Competitive risky | Players take things from each other | Pickpocketing |
+| Competitive risky | Players take things from each other | Pickpocketing. The hidden crown in the warzone: whoever takes the crown off your head also takes what it paid you |
 | Competitive dangerous | Players kill each other to win | Devil, angel and survival quests, duel |
 
 The type only describes the game itself, never its surroundings. Because there are no safeguards, anyone can walk into any game. A solo safe game is not actually safe in a zone that also has competitive dangerous games: someone there has a reason to kill you while you play. This is also what makes a solo game fit "Everything is multiplayer".
@@ -125,9 +125,9 @@ More risk, more reward. Every game has a base pay, which is higher for riskier t
 
 | Type | Start | Average | Warzone |
 | --- | --- | --- | --- |
-| Solo safe | ×1 | ×1.5 | ×4 |
-| Cooperative safe | ×1 | ×1.5 | ×3.5 |
-| Competitive safe | ×1 | ×1.5 | ×3.5 |
+| Solo safe | ×1 | ×1.5 | ×3 |
+| Cooperative safe | ×1 | ×1.5 | ×2.5 |
+| Competitive safe | ×1 | ×1.5 | ×2.5 |
 | Competitive risky | ×1 | ×1 | ×2 |
 | Competitive dangerous | ×1 | ×1 | ×2 |
 
