@@ -1244,6 +1244,17 @@ export class Hud {
       ctx.arc(tx(at.x), tz(at.z), STORM_RADIUS * s, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
+      // Where it is heading.
+      const go = Math.atan2(wrapDelta(st.to.z - st.from.z), wrapDelta(st.to.x - st.from.x));
+      const edge = STORM_RADIUS * s;
+      const [ax, ay] = [tx(at.x) + Math.cos(go) * (edge + 13 * k), tz(at.z) + Math.sin(go) * (edge + 13 * k)];
+      ctx.fillStyle = 'rgba(225, 232, 245, 0.95)';
+      ctx.beginPath();
+      ctx.moveTo(ax, ay);
+      ctx.lineTo(ax - Math.cos(go - 0.7) * 13 * k, ay - Math.sin(go - 0.7) * 13 * k);
+      ctx.lineTo(ax - Math.cos(go + 0.7) * 13 * k, ay - Math.sin(go + 0.7) * 13 * k);
+      ctx.closePath();
+      ctx.fill();
       if (st.strike) {
         ctx.fillStyle = '#fff27a';
         ctx.beginPath();

@@ -58,8 +58,6 @@ export const waypoint = building({
   cost: WAYPOINT_COST,
   devilPay: COINS_PER_WAYPOINT,
   botsWreck: false,
-  // Otherwise a handful of them would keep the bolts off the shops for far less than a lightning rod costs.
-  oneMark: true,
   keepPlacing: true,
   placing: ({ plan }) => roadsText(plan),
   legend: 'road waypoint',

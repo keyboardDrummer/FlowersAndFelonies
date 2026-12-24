@@ -201,6 +201,7 @@ import {
 import { legendDot, pct, r1 } from './buildings/format';
 import { BLIND_SPOT_ANGLE } from './sim/constants';
 import {
+  BURN_RADIUS,
   COINS_PER_GLASS,
   DRY_GRIP,
   GLASS_SECONDS,
@@ -371,8 +372,9 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li><b>Coming back</b>: a revival totem is about ${ZONES.map((z) => `${z.reviveDistance} m (${z.name})`).join(', ')} away.</li>
         <li><b>Shacks</b>: as long as no player has a shack of some kind, a neutral one stands somewhere. It goes once a player builds one.</li>
         <li><b>Storms</b>: gray clouds drift over the land, slower than you walk: two in the Meadows, one in the average zone, none in Frozen Hell. Every few seconds a glowing
-        circle marks where a cloud's next bolt lands, often on someone or a shack under it: aimed at someone, it lands where they would be if they kept going.
-        ${r1(STRIKE_WARNING)} s later the bolt kills whoever is still within ${r1(STRIKE_RADIUS)} m of the mark (not ghosts), and burns down a shack in one go.
+        circle marks where a cloud's next bolt lands: often anywhere under it, sometimes aimed at someone, and then it lands where they would be if they kept going.
+        It is never aimed at a building, but often enough hits one.
+        ${r1(STRIKE_WARNING)} s later the bolt kills whoever is still within ${r1(STRIKE_RADIUS)} m of the mark (not ghosts), and burns down every shack within ${r1(BURN_RADIUS)} m of it in one go.
         Under the cloud the ground is wet: you slide, and speed up, stop and turn ${r1(DRY_GRIP / WET_GRIP)} times slower than on dry ground.
         Only <b>sprint boots</b> keep their grip, so only they let you dart out of a circle in time. Each bolt leaves a piece of
         <b>lightning glass</b> where it lands: walk over it for ◉ ${COINS_PER_GLASS}, before it crumbles ${r1(GLASS_SECONDS)} s later.
@@ -779,7 +781,8 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         it smokes and is about to fall. It does not mend.</li>
         <li>During a <b>devil's quest</b>, bringing one down pays <b>+${COINS_PER_SHACK}</b>. Otherwise it pays nothing.</li>
         <li>You cannot harm your own. Its builder is told when someone damages it.</li>
-        <li><b>Lightning</b> from a storm burns a shack down with one bolt, whoever built it.</li>
+        <li><b>Lightning</b> from a storm burns a shack down with one bolt, whoever built it. No other building near it draws the bolts away, except a lightning rod.</li>
+        <li>The map shows which way each storm is heading.</li>
       </ul>
       ${SHACKS.map((b) => b.manual.section?.() ?? '').join('')}
       <h4>Buying</h4>
