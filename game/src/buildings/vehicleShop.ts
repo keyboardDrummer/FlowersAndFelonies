@@ -7,6 +7,7 @@ import {
 } from '../sim/zeppelin';
 import { building } from './building';
 import { card } from './format';
+import { SIGNS } from '../mapIcons';
 
 const VEHICLES = [
   {
@@ -50,6 +51,7 @@ export const vehicleShop = building({
     ).join(''),
   }),
   legend: 'vehicle shop',
+  sign: SIGNS.bike,
   manual: {
     look: 'a hangar with a round blue roof and a little zeppelin on top',
     use: 'the bike and the zeppelin',

@@ -1,4 +1,5 @@
 /** Small pieces of text that the buildings' menus and the manual share. */
+import { Icon, iconSvg, onTile } from '../mapIcons';
 /** A number with at most one decimal. */
 export const r1 = (n: number) => (Math.round(n * 10) / 10).toString();
 export const pct = (f: number) => `${Math.round(f * 100)}%`;
@@ -10,6 +11,6 @@ export const escapeHtml = (s: string) =>
 export const card = (c: { picture?: string; standIn: string; name: string; blurb: string; having?: string; button: string }) =>
   `<div class="item${c.having ? ' worn' : ''}">${c.picture ? `<img src="${c.picture}" alt="">` : c.standIn}<div class="name">${c.name}</div>` +
   `<div class="blurb">${c.blurb}</div>${c.having ? `<div class="blurb">${c.having}</div>` : ''}${c.button}</div>`;
-/** The dot (or little square) that stands for a building in the legends of the map. */
-export const legendDot = (b: { color: number }, cls = 'mc', text = '') => `<span class="${cls}" style="--dot: ${hex(b.color)}">${text}</span>`;
+/** The icon that a building has on the map, in a text. */
+export const buildingTag = (b: { color: number; sign: Icon }) => iconSvg(onTile(b.sign, b.color), hex(b.color));
 export const hex = (color: number) => `#${color.toString(16).padStart(6, '0')}`;

@@ -1,6 +1,7 @@
 import { Boot, BOOT_LIFE, SOLD_BOOTS } from '../sim/boots';
 import { building } from './building';
 import { card, clock } from './format';
+import { SIGNS } from '../mapIcons';
 
 const PICTURES: Record<Boot, string> = {
   plain: '👞',
@@ -36,6 +37,7 @@ export const cobbler = building({
     }).join(''),
   }),
   legend: 'cobbler',
+  sign: SIGNS.boot,
   manual: {
     look: 'a round hut with a teal roof and a big boot',
     use: 'boots',

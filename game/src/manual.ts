@@ -202,7 +202,8 @@ import {
   MUSHROOM_SECONDS,
   mushroomSightRange,
 } from './sim/mushrooms';
-import { legendDot, pct, r1 } from './buildings/format';
+import { buildingTag, pct, r1 } from './buildings/format';
+import { iconTag } from './mapIcons';
 import { BLIND_SPOT_ANGLE } from './sim/constants';
 import {
   BURN_RADIUS,
@@ -221,7 +222,6 @@ const at = (rank: number): Skills => ({ sight: rank, sixthSense: rank, running: 
 /** A table row with a skill's effect at rank 0, 4 and the maximum rank. */
 const rankRow = (what: string, f: (s: Skills) => number, unit: string, round = r1) =>
   `<tr><td>${what}</td>${[0, 4, MAX_RANK].map((r) => `<td>${round(f(at(r)))} ${unit}</td>`).join('')}</tr>`;
-const dot = (kind: string) => `<span class="mc ${kind}"></span>`;
 
 const degrees = (rad: number) => {
   const d = (rad * 180) / Math.PI;
@@ -341,16 +341,18 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li><b>Bottom left</b>: your stamina and Sixth sense bars, and your coins.</li>
         <li><b>Bottom right</b>: the minimap, north up. Hold <kbd>Tab</kbd> for the whole map.</li>
       </ul>
-      <h4>Map colours</h4>
+      <h4>On the map</h4>
       <ul class="legend">
-        <li>${dot('running')}Flowers: only the ones you can see right now, as small dots. Their blooms are not on the map</li>
-        <li>${dot('mushroom')}Mushroom: only while you can see it</li>
-        <li>${dot('deer')}Deer: only while you can see them</li>
-        <li>${dot('shooting')}Pigeon shoot: where a flock of pigeons is now</li>
-        <li>${dot('crown')}Hidden crown: where it lies, or where it was taken or last glinted, fading as that gets older</li>
-        <li>${dot('keepup')}Keep-up field: violet post with a ball on top</li>
-        <li>${dot('devil')}Devil totem ${dot('angel')}Angel totem ${dot('survival')}Survival totem ${dot('revive')}Revival totem (ghosts only) ${dot('judge')}Judge totem (ghosts only) ${dot('law')}Law totem</li>
-        <li>Shacks, as little houses (the market's has a gold coin in it), and other buildings: ${SHACKS.map((b) => `${legendDot(b)}${b.name.toLowerCase()}`).join(' ')}. Ghosts see only markets. A white rim means you built it</li>
+        <li>${iconTag('flower')}Flowers: only the ones you can see right now, in their own colours. Their blooms are not on the map</li>
+        <li>${iconTag('mushroom')}Mushroom: only while you can see it</li>
+        <li>${iconTag('deer')}Deer: only while you can see them</li>
+        <li>${iconTag('pigeon')}Pigeon shoot: where a flock of pigeons is now</li>
+        <li>${iconTag('crown')}Hidden crown: where it lies, or where it was taken or last glinted, fading as that gets older</li>
+        <li>${iconTag('ball')}Keep-up field, and the ball while it is in the air</li>
+        <li>${iconTag('devil')}Devil totem ${iconTag('angel')}Angel totem ${iconTag('survival')}Survival totem ${iconTag('revive')}Revival totem (ghosts only) ${iconTag('judge')}Judge totem (ghosts only) ${iconTag('law')}Law totem</li>
+        <li>Buildings, as tiles with a sign: ${SHACKS.map((b) => `${buildingTag(b)}${b.name.toLowerCase()}`).join(' ')}. Ghosts see only markets. A white rim means you built it</li>
+        <li>${iconTag('storm')}Storms, as big as the ground under them, with an arrow for where they are heading</li>
+        <li>${iconTag('contract')}Contract to take</li>
         <li>Zeppelins, as little airships in their owner's colour, wherever they are; a white rim means it is yours</li>
         <li>An orange ring: a survivor (your own group always, others while they light up)</li>
       </ul>`,
@@ -377,7 +379,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
       <ul>
         <li><b>Coming back</b>: a revival totem is about ${ZONES.map((z) => `${z.reviveDistance} m (${z.name})`).join(', ')} away.</li>
         <li><b>Shacks</b>: as long as no player has a shack of some kind, a neutral one stands somewhere. It goes once a player builds one.</li>
-        <li><b>Storms</b>: gray clouds drift over the land, slower than you walk. <b>Light storms</b> are small and fast, <b>big storms</b> wide and slow. The Meadows have two light ones and a big one, the average zone and Frozen Hell a big one each. Every few seconds a glowing
+        <li><b>Storms</b>: gray clouds drift over the land, slower than you walk. <b>Light storms</b> are small and fast, <b>big storms</b> wide and slow. The Meadows have two light ones and a big one, Midland and Frozen Hell a big one each. Every few seconds a glowing
         circle marks where a cloud's next bolt lands: often anywhere under it, sometimes aimed at someone, and then it lands where they would be if they kept going.
         It is never aimed at a building, but often enough hits one.
         ${r1(STRIKE_WARNING)} s later the bolt kills whoever is still within ${r1(STRIKE_RADIUS)} m of the mark (not ghosts), and burns down every shack within ${r1(BURN_RADIUS)} m of it in one go.
@@ -494,7 +496,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
     html: () => `
       <p>Sports are open to everyone: anyone can walk in and play, also after someone else started. Starting a game gives
       no special role or reward. Everyone carries a weapon, so a devil may still come by.</p>
-      <h4>${dot('running')}Flower hunt</h4>
+      <h4>${iconTag('flower')}Flower hunt</h4>
       <p>Flowers grow in <b>blooms</b>: patches about ${2 * BLOOM_RADIUS} m across that travel over the land (${BLOOM_SPEED} m/s). Nothing marks a
       bloom, on the map or on the ground: you only see its flowers. There is nothing to start, and no time limit.</p>
       <ol>
@@ -514,7 +516,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         quieter, but one that is out to kill you already keeps after you for a while.</li>
         <li>Sprinting over a flower in the open tramples it, whoever it was meant for.</li>
       </ul>
-      <h4>${dot('mushroom')}Mushrooms</h4>
+      <h4>${iconTag('mushroom')}Mushrooms</h4>
       <p>A red mushroom with white spots is worth ${COINS_PER_MUSHROOM} coins (×1). There are only a few at a time, and each one comes up
       <b>where nobody is</b>: the place furthest from every living player. Their bright caps glow, so you see them from twice as far as a
       flower, but rarely from where the crowd is.</p>
@@ -525,7 +527,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>To find them, roam the empty parts of the land, and be fast once you see one: skates are good for that, straight across the open.</li>
         <li>AI players let most mushrooms they see be, soloists less so than team players. The others they race for, unless they are on a quest or keeping a ball up.</li>
       </ul>
-      <h4>${dot('deer')}Herding</h4>
+      <h4>${iconTag('deer')}Herding</h4>
       <p>Herds of ${HERD_SIZE} deer hop and graze on the land. There is no totem and no clock: find a herd and hunt it. Every deer killed pays
       ${COINS_PER_DEER} coins (×1) to <b>each</b> player within ${DEER_AWARE} m of it, so bring friends. It takes a <b>bow or a blade</b> to kill one: a shield will not do, and a stone from your slingshot only makes the herd run, away from you.</p>
       <ul>
@@ -542,7 +544,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li><b>Socialites</b>, the cooperative AI players, form teams of three to five to herd deer, with at least one bow or blade among them. If you are near their herd, they take you as part of the circle.
         One that shows you ${EMOTES.deer} asks you along: walk up to them within 20 s to join, and you get a ${EMOTES.welcome}. Just two of them will set off with you as the third, if one of you has a bow or a blade.</li>
       </ul>
-      <h4>${dot('shoot')}Pigeon shoot</h4>
+      <h4>${iconTag('pigeon')}Pigeon shoot</h4>
       <ol>
         <li>A <b>flock of ${PIGEONS_PER_SHOOT} pigeons</b> sits on top of the tree crowns in a wooded area, <b>spread out</b> over the trees
         within ${FLOCK_SPREAD} m, a pigeon or two a tree: while the pigeons around one shot are up in the sky, shoot at others. There is no totem and
@@ -563,7 +565,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>With a <b>melee weapon</b> (a blade or the shield) you cannot hunt: it takes the slingshot's place. A bow can hit pigeons too.</li>
         <li>Stones kill nobody, but a player they hit is stunned for a moment.</li>
       </ul>
-      <h4>${dot('crown')}Hidden crown</h4>
+      <h4>${iconTag('crown')}Hidden crown</h4>
       <p>One player hides with a crown, and whoever likes looks for them. They can go anywhere on the map. Nobody gets hurt, and you can join or leave at any time.</p>
       <ol>
         <li>Press <kbd>E</kbd> at the crown to take it. For <b>${CROWN_VEIL} s nobody can see you</b>: run, and hide.</li>
@@ -579,7 +581,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>Outside the Meadows the crown is a <b>risky</b> game: whoever takes it off your head also takes <b>all it paid you</b> since you got it. Keep it until it disappears, and the coins are yours.</li>
         <li>From when it is first taken, a crown lasts <b>${CROWN_STAY / 60} minutes</b>, however often it is stolen. Then it disappears, and a new one comes up somewhere else, away from everyone.</li>
       </ul>
-      <h4>${dot('keepup')}Keep-up</h4>
+      <h4>${iconTag('ball')}Keep-up</h4>
       <ol>
         <li>Hold <kbd>E</kbd> at a keep-up post. It tosses a ball up to come down in front of you.</li>
         <li><b>Jump</b> (<kbd>Space</kbd>) into the ball to touch it. Standing, it falls past you. One ball per jump.</li>
@@ -612,19 +614,19 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
       killed (a devil's also when they are disarmed). A totem moves somewhere else when its quest is taken, and returns ${QUEST_TOTEM_RESPAWN} s later.
       Totems are not on your map until you have found one: you notice it when you get close enough (see <i>Sight</i>),
       or use the totem finding spell (<kbd>T</kbd>).</p>
-      <h4>${dot('devil')}Devil quest: hunt players</h4>
+      <h4>${iconTag('devil')}Devil quest: hunt players</h4>
       <p>Hold <kbd>E</kbd> at a red devil totem: every kill <b>steals coins</b> from the victim while the quest runs: ${pct(STEAL_SHARE * KILL_LOOT)} of what they have, at most ${MAX_KILL_LOOT}. So hunt the rich: everyone's coins are on their name tag. Devils wear big red horns and a pointed tail, their eyes glow red and their name tag has a red rim.
         You need a weapon for that: a shield does not kill.
         Lose your weapon to a shield and you are a devil no more: the quest ends at once.</p>
       <p>Everyone who stands in its ring sets out <b>together</b>, and gets nothing for killing each other or for each other's shacks: see <a href="#war">Packs of devils</a>.</p>
-      <h4>${dot('angel')}Angel quest: hunt the devils</h4>
+      <h4>${iconTag('angel')}Angel quest: hunt the devils</h4>
       <p>Hold <kbd>E</kbd> at a gold angel totem: every devil you kill, or disarm with a shield, loses up to <b>${COINS_PER_DEVIL}</b> coins to you while the quest runs. Angels wear a golden halo and white wings, and their name tag has a gold rim.
         Any weapon will do, and so will a shield.</p>
       <p>No devil in sight? The <b>devil finding ritual</b> (<kbd>B</kbd>, then its number, ${SENSE_COST.devil} Sixth sense): keep still for
         ${DEVIL_RITUAL_SECONDS} s, and a compass points to the nearest devil for ${DEVIL_COMPASS_SECONDS} s. Anyone can perform it, on a quest or not.
         Disarming a devil ends their quest: a good deed, and it is celebrated; disarming anyone else is not.
         Unless you are a devil yourself, a warning (and a gasp) tells you when a devil is within ${DEVIL_WARN_RANGE} m, even one you cannot see.</p>
-      <h4>${dot('survival')}Survival: stay alive together</h4>
+      <h4>${iconTag('survival')}Survival: stay alive together</h4>
       <p>Hold <kbd>E</kbd> at an orange survival totem to call for a survival. Everyone sees the ring around the totem, and the call is
       heard some way off. When ${SURVIVAL_GATHER_SECONDS} s are up, everyone alive within ${SURVIVAL_RANGE} m of the totem who has no quest is in the group.</p>
       <ul>
@@ -652,7 +654,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>Nobody pays when time runs out, or when someone else kills one of you: the duel is over for both.</li>
         <li>Duelists wear a red headband. Losing a duel gives no revenge: you agreed to it.</li>
       </ul>
-      <h4>${dot('judge')}Revenge: only from the ghost world</h4>
+      <h4>${iconTag('judge')}Revenge: only from the ghost world</h4>
       <p>Killed by someone who was not on a devil quest? As a ghost, go to a <b>judge totem</b> instead of a revival totem and hold <kbd>E</kbd>
       (<kbd>T</kbd> senses the way). A judge wears a black robe and a white wig, with the scales of justice turning above:
       only ghosts can see them, there are fewer of them than devil totems, and they never run out or move. You come back to life there with a revenge quest on your killer, for ${REVENGE_SECONDS / 60} minutes, and a weapon (any but the shield).</p>
@@ -666,7 +668,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>The chance is gone once you come back to life at a revival totem, or your killer leaves the game.</li>
         <li>Avengers wear a red headband.</li>
       </ul>
-      <h4 id="law">${dot('law')}The law: revenge for someone else</h4>
+      <h4 id="law">${iconTag('law')}The law: revenge for someone else</h4>
       <p>Could you take revenge, but do you come back at a revival totem? Then a <b>law totem</b> appears there, a blue pillar with a constable's helmet, for ${LAW_TOTEM_SECONDS / 60} minutes. Everyone alive can see it.</p>
       <ul>
         <li>The first to press <kbd>E</kbd> there gets your revenge quest: ${REVENGE_SECONDS / 60} minutes to kill your killer, for up to <b>${REVENGE_REWARD}</b> of their coins. It works like a revenge, a weapon for the empty-handed included.</li>
@@ -675,7 +677,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
       </ul>
       <h4>Sneaking: hide from devils</h4>
       <p>Press <kbd>C</kbd> to sneak, and you are only seen by whoever keeps looking right at you. See <i>Sneaking</i>.</p>
-      <h4>${dot('revive')}Ghosts and revival</h4>
+      <h4>${iconTag('revive')}Ghosts and revival</h4>
       <ul>
         <li>Anyone hit by a blade or an arrow becomes a <b>ghost</b> where they fell, and loses their quest. You lose
         your weapon (it may drop for others to take, see <i>Shacks</i>): you come back with only the slingshot.</li>
@@ -759,7 +761,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         Someone who walks is faster than a sneaker, unless you wear <b>quiet boots</b> (see <i>Skills</i>).</li>
         <li>They notice ${STEAL_NOTICE_SECONDS} s later: that they were stolen from, not by whom. Be gone by then.</li>
         <li>Nobody can steal from the same player again for ${STEAL_COOLDOWN} s.</li>
-        <li><b>Bots steal too</b>: a few in the Meadows, more in the average zone, and most in Frozen Hell. Someone sneaking up behind you? Turn around.</li>
+        <li><b>Bots steal too</b>: a few in the Meadows, more in Midland, and most in Frozen Hell. Someone sneaking up behind you? Turn around.</li>
         <li>In Frozen Hell a thief takes twice as much.</li>
       </ul>
     `,
@@ -787,7 +789,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
       <p>Shacks sell weapons, boots, vehicles, clothes and songs for coins. <b>Players build them</b>. As long as no player has built one of some kind, a neutral one stands somewhere (see <i>Zones</i>).
       Only the living can see them, on the map too, except the market, which ghosts see and use as well. Walk up to one and press <kbd>E</kbd> to see what it sells; <kbd>E</kbd> or <kbd>Esc</kbd> closes it.</p>
       <ul>
-        ${SHACKS.map((b) => `<li>${legendDot(b)}<b>${b.name}</b> (${b.manual.look}): ${b.manual.use}.</li>`).join('')}
+        ${SHACKS.map((b) => `<li>${buildingTag(b)}<b>${b.name}</b> (${b.manual.look}): ${b.manual.use}.</li>`).join('')}
       </ul>
       <h4>Building one</h4>
       <ul>

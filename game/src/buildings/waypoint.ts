@@ -1,5 +1,6 @@
-import { building, drawDot, SHACK_HP } from './building';
+import { building, SHACK_HP } from './building';
 import { pct } from './format';
+import { SIGNS } from '../mapIcons';
 
 /** A waypoint on its own. Its roads come on top, by the meter (see roadCost). */
 export const WAYPOINT_COST = 30;
@@ -35,7 +36,6 @@ export const roadNode = {
   shop: false,
   roads: true,
   neutral: false,
-  round: true,
 };
 
 /** For the building prompt: the roads one here would get, and how to choose them. */
@@ -61,7 +61,8 @@ export const waypoint = building({
   keepPlacing: true,
   placing: ({ plan }) => roadsText(plan),
   legend: 'road waypoint',
-  draw: drawDot(3),
+  sign: SIGNS.signpost,
+  signSize: 0.65,
   manual: {
     look: 'a paved circle with a signpost',
     use: 'see <i>Roads</i>',
