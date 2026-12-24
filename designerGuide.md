@@ -159,7 +159,7 @@ Circumstances that create the zones:
 | --- | --- | --- | --- |
 | **Loot**: what is there to rob? | Players carry little, so attacking them pays almost nothing | Enough to be worth a robbery | Players carry a lot, so attacking pays |
 | **Arrival**: who comes here? | New players appear here | Players passing through, or looking for more | Only those who chose the long walk |
-| **Reasons to kill**: which totems are near? | None, no totem here asks you to fight | Angel totems, and a few devil totems | Devil and survival totems |
+| **Reasons to kill**: which totems are near? | None, no totem here asks you to fight | Angel totems, and a few devil and survival totems | Devil and survival totems |
 | **Weapons**: how far is a shack? | Far | A walk away | Close |
 | **Terrain**: can you see it coming? | Open meadows with long views and many ways out | Scattered woods and streams | Dense woods, ravines, and bridges that everyone must cross |
 | **Coming back**: what does death cost? | Revival and judge totems are close, so victims return quickly, and for revenge | Some walking | Revival totems are far away, so death is very annoying |
