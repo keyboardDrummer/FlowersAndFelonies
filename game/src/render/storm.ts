@@ -9,20 +9,26 @@ import {
   Glass,
   Storm,
   STORM_HEIGHT,
-  STORM_RADIUS,
+  StormKind,
   stormPos,
+  STORMS,
   STRIKE_RADIUS,
   STRIKE_WARNING,
 } from '../sim/storm';
 
-const RAIN_DROPS = 900;
+/** Per square meter under the cloud. */
+const RAIN = 900 / (Math.PI * 20 * 20);
 const RAIN_SPEED = 20;
 const DROP_LENGTH = 1.1;
 const BOLT_SECONDS = 0.35;
 
 const PUFF_GEO = new THREE.IcosahedronGeometry(1, 2);
-const CLOUD_MAT = new THREE.MeshLambertMaterial({ color: 0x8b919a });
-const CLOUD_BELLY_MAT = new THREE.MeshLambertMaterial({ color: 0x737982 });
+/** Its top and its belly, how many puffs those have, and how big they are: a light storm is a small pale cloud, a big one wide and dark. */
+const cloudMat = (color: number) => new THREE.MeshLambertMaterial({ color });
+const CLOUDS: Record<StormKind, { top: THREE.Material; belly: THREE.Material; puffs: number; size: [number, number] }> = {
+  light: { top: cloudMat(0xaab0b8), belly: cloudMat(0x9299a3), puffs: 9, size: [3, 5] },
+  big: { top: cloudMat(0x7b818b), belly: cloudMat(0x60666f), puffs: 24, size: [5.5, 10] },
+};
 const RAIN_MAT = new THREE.LineBasicMaterial({ color: 0xc4d0de, transparent: true, opacity: 0.6, depthWrite: false });
 /** How far the mark of a bolt floats above the ground, so the ground does not poke through it. */
 const MARK_LIFT = 0.2;
@@ -33,6 +39,8 @@ const SHARD_GEO = new THREE.OctahedronGeometry(1, 0);
 const SHARD_MAT = new THREE.MeshLambertMaterial({ color: 0x9fe4ff, emissive: 0x2a7fa8, transparent: true, opacity: 0.85 });
 
 interface StormView {
+  /** How far the cloud reaches. */
+  radius: number;
   root: THREE.Group;
   rain: THREE.LineSegments;
   /** Each drop's place under the cloud (x, z) and how far it has fallen (0 at the cloud, 1 at the ground). */
@@ -87,7 +95,7 @@ export class StormViews {
   ) {
     for (const s of storms) {
       let sv = this.views.get(s.id);
-      if (!sv) this.views.set(s.id, (sv = this.make()));
+      if (!sv) this.views.set(s.id, (sv = this.make(s.kind)));
       const c = stormPos(s, simTime);
       const at = near(c);
       // The cloud keeps its height smoothly, over hills and dales.
@@ -211,7 +219,7 @@ export class StormViews {
   movers(): Mover[] {
     return [
       ...[...this.views.values()].flatMap((sv) => [
-        { object: sv.root, reach: STORM_RADIUS + 10, height: STORM_HEIGHT + 10 },
+        { object: sv.root, reach: sv.radius + 10, height: STORM_HEIGHT + 10 },
         { object: sv.mark, reach: STRIKE_RADIUS },
       ]),
       ...this.bolts.map((b) => ({ object: b.group, reach: 12, height: STORM_HEIGHT })),
@@ -219,31 +227,35 @@ export class StormViews {
     ];
   }
 
-  private make(): StormView {
+  private make(kind: StormKind): StormView {
+    const { radius } = STORMS[kind];
+    const cloud = CLOUDS[kind];
+    const bellies = Math.round(cloud.puffs * 0.38);
     const root = new THREE.Group();
     const rng = this.rng;
     // A wide heap of dark puffs, flat underneath.
-    for (let i = 0; i < 16; i++) {
+    for (let i = 0; i < cloud.puffs; i++) {
       const a = rng.range(0, Math.PI * 2);
-      const d = STORM_RADIUS * 0.8 * Math.sqrt(rng.next());
-      const r = rng.range(5, 9);
-      const puff = new THREE.Mesh(PUFF_GEO, i < 6 ? CLOUD_BELLY_MAT : CLOUD_MAT);
-      puff.position.set(Math.cos(a) * d, STORM_HEIGHT + (i < 6 ? 0 : rng.range(1.5, 4)), Math.sin(a) * d);
+      const d = radius * 0.8 * Math.sqrt(rng.next());
+      const r = rng.range(...cloud.size);
+      const puff = new THREE.Mesh(PUFF_GEO, i < bellies ? cloud.belly : cloud.top);
+      puff.position.set(Math.cos(a) * d, STORM_HEIGHT + (i < bellies ? 0 : rng.range(1.5, 4)), Math.sin(a) * d);
       puff.scale.set(r * 1.2, r * 0.45, r);
       // Its shadow darkens the ground under it: what you see of the cloud from below.
       puff.castShadow = true;
       root.add(puff);
     }
-    const drops = new Float32Array(RAIN_DROPS * 3);
-    for (let i = 0; i < RAIN_DROPS; i++) {
+    const count = Math.round(RAIN * Math.PI * radius * radius);
+    const drops = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) {
       const a = rng.range(0, Math.PI * 2);
-      const d = STORM_RADIUS * Math.sqrt(rng.next());
+      const d = radius * Math.sqrt(rng.next());
       drops[i * 3] = Math.cos(a) * d;
       drops[i * 3 + 1] = Math.sin(a) * d;
       drops[i * 3 + 2] = rng.next();
     }
     const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(RAIN_DROPS * 6), 3));
+    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(count * 6), 3));
     const rain = new THREE.LineSegments(geo, RAIN_MAT);
     rain.frustumCulled = false;
     root.add(rain);
@@ -257,14 +269,14 @@ export class StormViews {
     mark.renderOrder = 5;
     for (const m of mark.children) m.renderOrder = 5;
     this.scene.add(root, mark);
-    return { root, rain, drops, ground: null, mark, markAt: null };
+    return { radius, root, rain, drops, ground: null, mark, markAt: null };
   }
 
   private rain(sv: StormView, dt: number) {
     const pos = sv.rain.geometry.getAttribute('position') as THREE.BufferAttribute;
     const arr = pos.array as Float32Array;
     const fall = (RAIN_SPEED * dt) / STORM_HEIGHT;
-    for (let i = 0; i < RAIN_DROPS; i++) {
+    for (let i = 0; i < sv.drops.length / 3; i++) {
       let k = sv.drops[i * 3 + 2] + fall;
       if (k > 1) k -= 1;
       sv.drops[i * 3 + 2] = k;

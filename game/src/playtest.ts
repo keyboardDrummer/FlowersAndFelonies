@@ -118,7 +118,7 @@ export const PLAYTESTS: Playtest[] = [
   {
     id: 'storm',
     label: 'Storm kites',
-    help: 'A storm comes for your village behind you. Go up to it and press Y to fly your kite: alone you cannot move it, but bots who like to help come and fly theirs on your side, and then the storm follows. Walk ahead of it, around the village. Watch for the glowing circles where lightning lands.',
+    help: 'A big storm comes for your village behind you, and a light one from the side. Close to a storm, press Y to fly your kite. The light one follows you alone. The big one takes four kites on one side: bots who like to help come and fly theirs with you. Walk on ahead of the storm, around the village. Watch for the glowing circles where lightning lands.',
   },
 ];
 
@@ -481,7 +481,7 @@ function offersTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
 
 // ---- storm ------------------------------------------------------------------------
 
-/** Your village with a storm coming for it, and bots about: two of them fly kites on your side, and the rest may join. */
+/** Your village with a big storm coming for it and a light one from the side, and bots about who help you. */
 function stormTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
   const w = sim.world;
   const rng = new Rng((Math.random() * 1e9) | 0);
@@ -499,11 +499,12 @@ function stormTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
     const spot = add(village, scale(fromHeading((i * 2 * Math.PI) / 3), 6));
     if (!w.blocked(spot)) sim.placeShack(kind, spot, heading(sub(village, spot)), me);
   });
-  sim.addStorm(add(at, scale(fromHeading(from), 42)), village);
+  sim.addStorm('big', add(at, scale(fromHeading(from), 45)), village);
+  sim.addStorm('light', add(at, scale(fromHeading(from + Math.PI / 2), 80)), village);
   return { me, look: from, step: (dt) => ai.update(dt) };
 }
 
-const STORM_BOTS = 5;
+const STORM_BOTS = 7;
 
 // ---- pickpocketing ----------------------------------------------------------------
 

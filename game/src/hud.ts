@@ -1,6 +1,6 @@
 import type { MonumentDesign } from './sim/monuments';
 import type { GameType } from './sim/zones';
-import { STORM_RADIUS, stormPos, STRIKE_RADIUS } from './sim/storm';
+import { stormPos, STORMS, STRIKE_RADIUS } from './sim/storm';
 import { BOOT_WORN_SECONDS, bootSpec } from './sim/boots';
 import { lookOf } from './render/zoneLooks';
 import {
@@ -321,7 +321,7 @@ export class Hud {
       ).join('') +
       (short ? `<p class="note">You have ◉ ${this.me.coins}: a shack costs ◉ ${SHACK_COST}.</p>` : '') +
       `<p class="small">You set the prices of your shacks. At the usual ones you keep ${Math.round(SHACK_SHARE * 100)}% of what others pay, at a smithy or bowyer ${Math.round(WEAPON_SHARE * 100)}%. ` +
-      `${SHACK_HP} hits bring it down, and devils are paid for that. Lightning burns it down in one go: pull storms away with kites, together. ` +
+      `${SHACK_HP} hits bring it down, and devils are paid for that. Lightning burns it down in one go: pull storms away with kites. ` +
       `A road to a waypoint within ${ROAD_MAX} m costs ◉ ${ROAD_METER_COST} a meter, and makes everyone on it ${Math.round((ROAD_SPEED - 1) * 100)}% faster. A teleporter needs a second one to go to, anywhere on the map.</p>`;
     if (html !== this.buildMenuHtml) this.buildMenu.innerHTML = this.buildMenuHtml = html;
   }
@@ -1266,16 +1266,16 @@ export class Hud {
     // Storm clouds: a dark patch, and a spark where a bolt is about to land.
     for (const st of sim.storms) {
       const at = stormPos(st, sim.time);
-      ctx.fillStyle = 'rgba(80, 86, 96, 0.45)';
+      const edge = STORMS[st.kind].radius * s;
+      ctx.fillStyle = st.kind === 'big' ? 'rgba(64, 70, 80, 0.55)' : 'rgba(120, 128, 140, 0.45)';
       ctx.strokeStyle = 'rgba(200, 210, 230, 0.7)';
       ctx.lineWidth = 1.5 * k;
       ctx.beginPath();
-      ctx.arc(tx(at.x), tz(at.z), STORM_RADIUS * s, 0, Math.PI * 2);
+      ctx.arc(tx(at.x), tz(at.z), edge, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
       // Where it is heading, and the kites that pull it.
       const go = Math.atan2(wrapDelta(st.to.z - st.from.z), wrapDelta(st.to.x - st.from.x));
-      const edge = STORM_RADIUS * s;
       const [ax, ay] = [tx(at.x) + Math.cos(go) * (edge + 13 * k), tz(at.z) + Math.sin(go) * (edge + 13 * k)];
       ctx.fillStyle = 'rgba(225, 232, 245, 0.95)';
       ctx.beginPath();

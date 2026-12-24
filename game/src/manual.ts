@@ -209,7 +209,7 @@ import {
   COINS_PER_GLASS,
   DRY_GRIP,
   GLASS_SECONDS,
-  STORM_RADIUS,
+  STORMS,
   STRIKE_RADIUS,
   STRIKE_WARNING,
   WET_GRIP,
@@ -377,14 +377,14 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
       <ul>
         <li><b>Coming back</b>: a revival totem is about ${ZONES.map((z) => `${z.reviveDistance} m (${z.name})`).join(', ')} away.</li>
         <li><b>Shacks</b>: as long as no player has a shack of some kind, a neutral one stands somewhere. It goes once a player builds one.</li>
-        <li><b>Storms</b>: gray clouds drift over the land, slower than you walk: two in the Meadows, one in the average zone, none in Frozen Hell. Every few seconds a glowing
+        <li><b>Storms</b>: gray clouds drift over the land, slower than you walk. <b>Light storms</b> are small and fast, <b>big storms</b> wide and slow. The Meadows have two light ones and a big one, the average zone and Frozen Hell a big one each. Every few seconds a glowing
         circle marks where a cloud's next bolt lands: often anywhere under it, sometimes aimed at someone, and then it lands where they would be if they kept going.
         It is never aimed at a building, but often enough hits one.
         ${r1(STRIKE_WARNING)} s later the bolt kills whoever is still within ${r1(STRIKE_RADIUS)} m of the mark (not ghosts), and burns down every shack within ${r1(BURN_RADIUS)} m of it in one go.
         Under the cloud the ground is wet: you slide, and speed up, stop and turn ${r1(DRY_GRIP / WET_GRIP)} times slower than on dry ground.
         Only <b>sprint boots</b> keep their grip, so only they let you dart out of a circle in time. Each bolt leaves a piece of
         <b>lightning glass</b> where it lands: walk over it for ◉ ${COINS_PER_GLASS}, before it crumbles ${r1(GLASS_SECONDS)} s later.
-        Together you can pull a storm somewhere else: see <i>Storm kites</i>.</li>
+        You can pull a storm somewhere else: see <i>Storm kites</i>.</li>
         <li><b>The land</b>: open and gentle in the Meadows; steep, densely wooded and with few bridges in Frozen Hell, where the streams are lava.</li>
       </ul>`,
   },
@@ -768,15 +768,16 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
     id: 'kites',
     title: 'Storm kites',
     html: () => `
-      <p>A storm burns down whatever village it drifts over. <b>Together</b> you can pull it somewhere else: around your own village, or right over someone else's.</p>
+      <p>A storm burns down whatever village it drifts over. With kites you can pull it somewhere else: a light one alone, a big one only <b>together</b>. Take it around your own village, or right over someone else's.</p>
       <ul>
-        <li>Within ${KITE_REACH} m of the middle of a storm, <kbd>Y</kbd> puts up your kite. Everyone has one, and it is free. The cloud reaches ${STORM_RADIUS} m, so you can stand just outside it.</li>
-        <li>Every kite pulls the storm <b>towards whoever flies it</b>, and all pull equally hard. <b>One kite is not enough</b>: the storm only follows two or more on the same side.</li>
-        <li>Kites on opposite sides cancel each other out. Two teams can fight over where a storm goes: to win you need two more than they have. A stone from a slingshot takes a kite down.</li>
-        <li>The storm comes after you, slower than you walk. Walk ahead of it together, or you end up under the cloud. It goes on for ${KITE_LEG} m after you let go.</li>
+        <li>Under a storm, or within ${KITE_REACH} m of its edge, <kbd>Y</kbd> puts up your kite. Everyone has one, and it is free. Stand just outside the cloud: no bolt lands there.</li>
+        <li>Every kite pulls the storm <b>towards whoever flies it</b>, and all pull equally hard. How many it takes, on the same side:
+        <table><tr><th></th><th>Kites</th><th>Reaches</th><th>Speed</th></tr>${Object.values(STORMS).map((s) => `<tr><td>${s.name[0].toUpperCase()}${s.name.slice(1)}</td><td>${s.kites}</td><td>${s.radius} m</td><td>${s.speed} m/s</td></tr>`).join('')}</table></li>
+        <li>Kites on opposite sides cancel each other out. Two teams can fight over where a storm goes: to win you need ${STORMS.light.kites} more than they have at a light storm, and ${STORMS.big.kites} more at a big one. A stone from a slingshot takes a kite down.</li>
+        <li>The storm comes after you, slower than you walk. Walk on ahead of it, or you end up under the cloud. A light storm is hard on your heels. It goes on for ${KITE_LEG} m after you let go.</li>
         <li>It pays no coins: the reward is the buildings you save.</li>
-        <li>With a kite up you cannot sprint or sneak, and it comes down when you do something else with your hands, or when the storm is ${KITE_STRING} m away.</li>
-        <li>The map shows which way a storm is heading, and who has a kite up. AI players fly kites when a storm comes for their shops, and some come to help whoever flies one alone, you too.</li>
+        <li>With a kite up you cannot sprint or sneak, and it comes down when you do something else with your hands, or when the edge of the storm is ${KITE_STRING} m away.</li>
+        <li>The map shows which way a storm is heading, and who has a kite up. AI players fly kites when a storm comes for their village, and some come to help whoever needs more kites, you too.</li>
       </ul>`,
   },
   {

@@ -21,7 +21,7 @@ const skills = { sight: 4, sixthSense: 4, running: 4 };
 
 /** Two towns of two shops each, with an owner for each. */
 function setup(zone: ZoneId = 'warzone') {
-  const sim = new Sim(new World(5, undefined, zoneOf(zone)), 6, { storms: 0 });
+  const sim = new Sim(new World(5, undefined, zoneOf(zone)), 6, { storms: [] });
   sim.shacks.length = 0;
   const join = (name: string, pos: Vec2) => sim.addPlayer({ name, color: 0, skills, pos });
   const [ann, ben] = [join('Ann', v(-100, -100)), join('Ben', v(100, 100))];

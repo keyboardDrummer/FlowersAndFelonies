@@ -7,9 +7,8 @@ import { emptyInput, Sim } from '../src/sim/sim';
 import {
   BURN_RADIUS,
   GLASS_SECONDS,
-  STORM_RADIUS,
-  STORM_SPEED,
   stormPos,
+  STORMS,
   STRIKE_RADIUS,
   STRIKE_WARNING,
 } from '../src/sim/storm';
@@ -26,8 +25,8 @@ const env = (globalThis as { process?: { env: Record<string, string | undefined>
 const world = new World(7);
 
 /** A game with one storm, whose own bolts are held back: the test aims them. */
-function setup() {
-  const sim = new Sim(world, 3, { storms: 1 });
+function setup(seed = 3) {
+  const sim = new Sim(world, seed, { storms: ['big'] });
   const storm = sim.storms[0];
   storm.nextAt = Infinity;
   return { sim, storm };
@@ -39,15 +38,16 @@ const run = (sim: Sim, seconds: number) => {
 
 
 describe('storms', () => {
-  it('the start zone has two, the average zone one, the warzone none', () => {
-    expect(new Sim(new World(5, undefined, zoneOf('start')), 6).storms.length).toBe(2);
-    expect(new Sim(new World(5, undefined, zoneOf('average')), 6).storms.length).toBe(1);
-    expect(new Sim(new World(5, undefined, zoneOf('warzone')), 6).storms.length).toBe(0);
+  it('the start zone has two light ones and a big one, the others a big one', () => {
+    expect(new Sim(new World(5, undefined, zoneOf('start')), 6).storms.map((s) => s.kind)).toEqual(['light', 'light', 'big']);
+    expect(new Sim(new World(5, undefined, zoneOf('average')), 6).storms.map((s) => s.kind)).toEqual(['big']);
+    expect(new Sim(new World(5, undefined, zoneOf('warzone')), 6).storms.map((s) => s.kind)).toEqual(['big']);
     expect(new Sim(world, 6).storms.length).toBe(0);
   });
 
-  it('drifts over the map slower than walking, and keeps striking', () => {
-    const sim = new Sim(world, 4, { storms: 1 });
+  it.each(['light', 'big'] as const)('a %s one drifts over the map slower than walking, and keeps striking', (kind) => {
+    const { radius, speed, strikeEvery } = STORMS[kind];
+    const sim = new Sim(world, 4, { storms: [kind] });
     const s = sim.storms[0];
     let at = stormPos(s, sim.time);
     let bolts = 0;
@@ -55,19 +55,20 @@ describe('storms', () => {
     for (let t = 0; t < 300; t += DT) {
       sim.step(DT);
       const now = stormPos(s, sim.time);
-      expect(dist(at, now)).toBeLessThanOrEqual(STORM_SPEED * DT + 1e-6);
+      expect(dist(at, now)).toBeLessThanOrEqual(speed * DT + 1e-6);
       at = now;
       for (const e of sim.events) if (e.seq > seen && e.type === 'lightning') bolts++;
       seen = sim.events.at(-1)?.seq ?? seen;
-      if (s.strike) expect(dist(s.strike.pos, stormPos(s, sim.time))).toBeLessThanOrEqual(STORM_RADIUS + (STORM_SPEED + sprintSpeed(skills)) * STRIKE_WARNING + 0.01);
+      if (s.strike) expect(dist(s.strike.pos, stormPos(s, sim.time))).toBeLessThanOrEqual(radius + (speed + sprintSpeed(skills)) * STRIKE_WARNING + 0.01);
     }
-    expect(STORM_SPEED).toBeLessThan(WALK_SPEED);
-    expect(bolts).toBeGreaterThan(300 / 4);
-    expect(bolts).toBeLessThan(300 / 1.8);
+    expect(speed).toBeLessThan(WALK_SPEED);
+    expect(bolts).toBeGreaterThan(300 / (strikeEvery[1] + STRIKE_WARNING + 0.5));
+    expect(bolts).toBeLessThan(300 / (strikeEvery[0] + STRIKE_WARNING));
   });
 
   it('a bolt kills the living on its mark, not ghosts, and not who stepped away', () => {
-    const { sim, storm } = setup();
+    // (On level ground: uphill or past a tree, walking off takes a bit longer.)
+    const { sim, storm } = setup(4);
     const c = stormPos(storm, sim.time);
     const ann = sim.addPlayer({ name: 'Ann', color: 0, skills, isHuman: true, pos: { ...c } });
     const ben = sim.addPlayer({ name: 'Ben', color: 0, skills, isHuman: true, pos: add(c, v(1, 0)) });
@@ -103,7 +104,7 @@ describe('storms', () => {
 
   it('aims at people now and then, never at buildings: more of them around a shop do not draw the bolts away', () => {
     const count = (others: number) => {
-      const sim = new Sim(world, 8, { storms: 1 });
+      const sim = new Sim(world, 8, { storms: ['big'] });
       const storm = sim.storms[0];
       let near = 0;
       let bolts = 0;
@@ -123,7 +124,7 @@ describe('storms', () => {
     };
     const [alone, among] = [count(0), count(5)];
     // As often as its share of the ground under the cloud.
-    const share = ((BURN_RADIUS + 1.3) / STORM_RADIUS) ** 2;
+    const share = ((BURN_RADIUS + 1.3) / STORMS.big.radius) ** 2;
     expect(Math.abs(alone - share)).toBeLessThan(0.05);
     expect(Math.abs(among - alone)).toBeLessThan(0.05);
   });
@@ -150,7 +151,7 @@ describe('storms', () => {
   });
 
   it('guests get the storm', () => {
-    const sim = new Sim(world, 9, { storms: 1 });
+    const sim = new Sim(world, 9, { storms: ['big'] });
     run(sim, 30);
     const mirror = new Sim(world);
     new Guest().apply(mirror, JSON.parse(JSON.stringify(makeSnapshot(sim))));
@@ -187,7 +188,7 @@ describe('storms', () => {
     let passes = 0;
     let burned = 0;
     for (let seed = 1; seed <= 6; seed++) {
-      const sim = new Sim(new World(seed, undefined, zoneOf('start')), seed, { storms: 1 });
+      const sim = new Sim(new World(seed, undefined, zoneOf('start')), seed, { storms: ['big'] });
       sim.shacks.splice(0);
       const mid = sim.findTotemSpot();
       const storm = sim.storms[0];
@@ -196,7 +197,7 @@ describe('storms', () => {
       let near = false;
       for (let t = 0; t < 3 * 3600; t += 0.25) {
         sim.step(0.25);
-        const now = dist(stormPos(storm, sim.time), mid) <= STORM_RADIUS + 12;
+        const now = dist(stormPos(storm, sim.time), mid) <= STORMS.big.radius + 12;
         if (near && !now) {
           passes++;
           burned += cluster.filter((s) => !sim.shacks.includes(s)).length;
@@ -216,7 +217,7 @@ describe('storms', () => {
   function escapes(boots: Boot, reaction: number, under = true) {
     const { sim, storm } = setup();
     const c = stormPos(storm, sim.time);
-    const at = under ? add(c, v(3, 0)) : add(c, v(STORM_RADIUS + 8, 0));
+    const at = under ? add(c, v(3, 0)) : add(c, v(STORMS.big.radius + 8, 0));
     const p = sim.addPlayer({ name: 'Ann', color: 0, skills, isHuman: true, pos: { ...at } });
     p.safeUntil = 0;
     p.boots = boots;
@@ -245,7 +246,7 @@ describe('storms', () => {
   });
 
   it('a bolt aimed at someone walking lands ahead of them', () => {
-    const sim = new Sim(world, 3, { storms: 1 });
+    const sim = new Sim(world, 3, { storms: ['big'] });
     const storm = sim.storms[0];
     const c = stormPos(storm, sim.time);
     const p = sim.addPlayer({ name: 'Ann', color: 0, skills, isHuman: true, pos: add(c, v(0, -6)) });

@@ -6,6 +6,7 @@
  * are around and what they pay, how open the land is, and how far it is to a weapon or back to life.
  */
 import { BOT_KINDS, NEUTRAL_KINDS, ShackKind } from '../buildings';
+import type { StormKind } from './storm';
 
 export type ZoneId = 'start' | 'average' | 'warzone';
 
@@ -43,8 +44,8 @@ export interface Zone {
   /** How many of each game there are. Left out: the usual number (see rules). */
   games: { blooms?: number; mushrooms?: number; herds?: number; shootSpots?: number; ballFields?: number; crowns?: number };
   totems: { devil?: number; angel?: number; survival?: number; judge?: number };
-  /** How many storm clouds drift over the map, striking with lightning (see storm.ts). Left out: none. */
-  storms?: number;
+  /** The storm clouds that drift over the map, striking with lightning (see storm.ts). Left out: none. */
+  storms?: StormKind[];
   /** How far a ghost is from the nearest revival totem, on average (meters). */
   reviveDistance: number;
   /** How keen bots are on a duel with each other there, against the usual. (A human who calls gets the usual answer.) */
@@ -102,13 +103,13 @@ export const ZONES: (Zone & { id: ZoneId })[] = [
     id: 'start',
     name: 'Meadows',
     title: 'Meadows',
-    blurb: 'Sunny grassland with long views, and two roaming storm clouds. Safe games: flower hunts, pigeon shoots, keep-up, herding, hidden crowns and mushrooms. Now and then someone picks a pocket.',
+    blurb: 'Sunny grassland with long views, and three roaming storm clouds, two small and one big. Safe games: flower hunts, pigeon shoots, keep-up, herding, hidden crowns and mushrooms. Now and then someone picks a pocket.',
     danger: 'AI players do not kill you here, but some steal; mind the lightning',
     multiplier: { soloSafe: 1, cooperativeSafe: 1, competitiveSafe: 1, competitiveRisky: 1, competitiveDangerous: 1 },
     halfSize: 130,
     games: { blooms: 3, mushrooms: 3, herds: 2, shootSpots: 3, ballFields: 3, crowns: 2 },
     totems: { devil: 0, angel: 0, survival: 0, judge: 3 },
-    storms: 2,
+    storms: ['light', 'light', 'big'],
     reviveDistance: 28,
     duelWish: 0,
     thieves: 0.35,
@@ -124,12 +125,12 @@ export const ZONES: (Zone & { id: ZoneId })[] = [
     id: 'average',
     name: 'Average',
     title: 'Average zone',
-    blurb: 'Autumn woods and streams, and one roaming storm cloud. Safe games that pay more, crowns whose coins others can take, and the odd devil, angel and survival.',
+    blurb: 'Autumn woods and streams, and one big roaming storm cloud. Safe games that pay more, crowns whose coins others can take, and the odd devil, angel and survival.',
     danger: 'You can be robbed, and killed; mind the lightning',
     multiplier: { soloSafe: 1.5, cooperativeSafe: 1.5, competitiveSafe: 1.5, competitiveRisky: 1, competitiveDangerous: 1 },
     games: { blooms: 1, mushrooms: 2, herds: 2, shootSpots: 1, ballFields: 3, crowns: 4 },
     totems: { devil: 1, angel: 1, survival: 1, judge: 2 },
-    storms: 1,
+    storms: ['big'],
     reviveDistance: 40,
     duelWish: 0.35,
     thieves: 0.5,
@@ -151,6 +152,7 @@ export const ZONES: (Zone & { id: ZoneId })[] = [
     multiplier: { soloSafe: 3, cooperativeSafe: 2.5, competitiveSafe: 2.5, competitiveRisky: 2, competitiveDangerous: 2 },
     games: { blooms: 1, mushrooms: 2, herds: 1, shootSpots: 1, ballFields: 1, crowns: 4 },
     totems: { devil: 2, angel: 0, survival: 3, judge: 1 },
+    storms: ['big'],
     reviveDistance: 58,
     duelWish: 1,
     thieves: 1,

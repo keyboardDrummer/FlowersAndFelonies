@@ -55,7 +55,7 @@ import { zoneOf } from '../src/sim/zones';
 const node = (globalThis as { process?: { env: Record<string, string | undefined>; stdout: { write(s: string): void } } }).process;
 const env = node?.env ?? {};
 const skills = { sight: 4, sixthSense: 4, running: 4 };
-const quiet = { blooms: 0, mushrooms: 0, shootSpots: 0, ballFields: 0, crowns: 0, storms: 0, totems: { devil: 0, angel: 0, survival: 0, judge: 0 } };
+const quiet = { blooms: 0, mushrooms: 0, shootSpots: 0, ballFields: 0, crowns: 0, storms: [], totems: { devil: 0, angel: 0, survival: 0, judge: 0 } };
 const DT = 1 / 60;
 
 /** A game with one herd, reduced to one deer standing at an open, flat spot. */

@@ -39,7 +39,7 @@ import { diff, patch, toWire } from '../src/sync';
 const DT = 1 / 30;
 const world = new World(7);
 const skills = { sight: 4, sixthSense: 4, running: 4 };
-const only = { blooms: 0, mushrooms: 0, herds: 0, shootSpots: 0, ballFields: 0, crowns: 1, storms: 0, totems: { devil: 0, angel: 0, survival: 0, judge: 0 } };
+const only = { blooms: 0, mushrooms: 0, herds: 0, shootSpots: 0, ballFields: 0, crowns: 1, storms: [], totems: { devil: 0, angel: 0, survival: 0, judge: 0 } };
 
 function setup() {
   const sim = new Sim(world, 3, only);

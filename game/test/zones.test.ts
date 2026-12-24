@@ -95,7 +95,7 @@ describe('zones', () => {
 
   it('bots take no revenge and no contracts at the start, and do elsewhere', () => {
     const seen = (id: string) => {
-      const sim = new Sim(new World(5, undefined, zoneOf(id)), 6, { ...worldOptionsFor(40), storms: 0, herds: 0 });
+      const sim = new Sim(new World(5, undefined, zoneOf(id)), 6, { ...worldOptionsFor(40), storms: [], herds: 0 });
       const ai = new AIDirector(sim, 7);
       const me = sim.addPlayer({ name: 'H', color: 0, skills, isHuman: true });
       me.coins = 20000;
@@ -162,7 +162,7 @@ describe('zones', () => {
   it('bots live by their zone: nobody dies at the start, many do in the warzone', () => {
     const deaths = (id: string, seed: number) => {
       // Killed by someone on purpose, that is: lightning and stray arrows on a deer hunt aside.
-      const sim = new Sim(new World(seed, undefined, zoneOf(id)), seed + 1, { ...worldOptionsFor(40), storms: 0, herds: 0 });
+      const sim = new Sim(new World(seed, undefined, zoneOf(id)), seed + 1, { ...worldOptionsFor(40), storms: [], herds: 0 });
       const ai = new AIDirector(sim, 7);
       populate(sim, ai, { humanName: 'H', humanSkills: skills, bots: 39 });
       for (let i = 0; i < 180 * 60; i++) {
