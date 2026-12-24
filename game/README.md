@@ -48,6 +48,7 @@ WebRTC ([PeerJS](https://peerjs.com/)), send their input 30 times a second, and 
 it when they join, then only what changed, 20 times a second (10 with more than 30 players, fewer when the
 host's upload cannot keep up). The landscape is not sent: every browser generates it from the same seed. Up
 to 12 players fit in a private game; if its host closes the tab, the game ends.
+While the host's tab is in the background the game stands still, and the guests see that it is paused.
 
 ### Who hosts a public game
 
