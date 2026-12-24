@@ -1,15 +1,40 @@
+import { MONUMENT_MAX, monumentCost } from './sim/monuments';
 /**
  * Playtests: small, made-up situations to try one thing out, started from a tucked-away part of
  * the start menu. They run as a private game on this browser only.
  */
-import { Rng, Vec2, add, dist, fromHeading, len, heading, norm, scale, sub } from './sim/math';
-import { BLOOM_RADIUS, Player, Sim, bloomPos, emptyInput } from './sim/sim';
+import { CROWN_ROOM } from './sim/crown';
+import {
+  add,
+  dist,
+  fromHeading,
+  heading,
+  len,
+  norm,
+  Rng,
+  scale,
+  sub,
+  Vec2,
+} from './sim/math';
+import {
+  BLOOM_RADIUS,
+  bloomPos,
+  emptyInput,
+  Player,
+  Sim,
+} from './sim/sim';
 import { botProfiles } from './sim/roster';
-import { ROD_COST, SHACKS, SHACK_COST, TELEPORTER_COST, isShop } from './sim/shacks';
-import { MONUMENT_MAX, monumentCost } from './sim/monuments';
+import {
+  isShop,
+  ROD_COST,
+  SHACK_COST,
+  SHACKS,
+  TELEPORTER_COST,
+} from './sim/shacks';
 import { Skills } from './sim/skills';
 import { HULL_UP, ZEPPELIN_PRICE } from './sim/zeppelin';
 import { AIDirector, BOT_TYPES } from './sim/ai';
+import { Weapon } from './sim/weapons';
 
 export interface Playtest {
   id: string;
@@ -19,9 +44,19 @@ export interface Playtest {
 
 export const PLAYTESTS: Playtest[] = [
   {
+    id: 'fight',
+    label: 'Fighting',
+    help: 'You have a crossbow, and devils come for you: one with a sword, one with a spear, one with a sword and shield. Watch your back: the first two sneak up on you. A smithy close by sells you a sword and shield of your own: left click swings, holding the right button raises the shield.',
+  },
+  {
     id: 'crouch',
     label: 'Crouching',
     help: 'A small patch with bushes and trees, where the bots sneak: creeping about, lying still, hiding in bushes. Now and then one stands up for a few seconds.',
+  },
+  {
+    id: 'crown',
+    label: 'Hidden crown',
+    help: 'A crown lies some way ahead of you, and seven AI players come for it from all around. You are the closest. Take it (E) and hide (C) while they look for you, or find whoever has it.',
   },
   {
     id: 'herding',
@@ -91,6 +126,10 @@ export interface PlaytestRun {
 
 export function startPlaytest(id: string, sim: Sim, opts: PlaytestOptions): PlaytestRun {
   switch (id) {
+    case 'fight':
+      return fightTest(sim, opts);
+    case 'crown':
+      return crownTest(sim, opts);
     case 'herding':
       return herdingTest(sim, opts);
     case 'crowded':
@@ -115,6 +154,79 @@ export function startPlaytest(id: string, sim: Sim, opts: PlaytestOptions): Play
     default:
       return crouchTest(sim, opts);
   }
+}
+
+// ---- fighting --------------------------------------------------------------------
+
+/** Someone killed in the fighting playtest is back after this long (seconds). */
+const FIGHT_BACK = 5;
+
+/** You with a crossbow, and three devils with blades who are after you alone. Everyone comes back to life by themselves. */
+function fightTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
+  const w = sim.world;
+  const rng = new Rng((Math.random() * 1e9) | 0);
+  const ai = new AIDirector(sim, (Math.random() * 1e9) | 0);
+  const at = sim.findTotemSpot();
+  const me = sim.addPlayer({ name: opts.humanName, color: 0xffc83d, skills: opts.humanSkills, isHuman: true, pos: at, tag: opts.humanTag ?? undefined });
+  me.carried = me.item = 'crossbow';
+  const arms: Weapon[] = ['sword', 'spear', 'swordShield'];
+  const bots = botProfiles(arms.length).map((b, i) => {
+    const p = sim.addPlayer({ name: b.name, color: b.color, skills: b.skills, pos: w.findLand(rng, at, 40, 55) });
+    ai.add(p, { ...b.personality, ...BOT_TYPES['lone wolf'] });
+    return { p, arm: arms[i] };
+  });
+  const spot = w.findLand(rng, at, 7, 12);
+  sim.placeShack('melee', spot, heading(sub(at, spot)), me);
+  const diedAt = new Map<number, number>();
+  const back = (p: Player): boolean => {
+    if (!p.ghost) return false;
+    if (!diedAt.has(p.id)) diedAt.set(p.id, sim.time);
+    if (sim.time - diedAt.get(p.id)! < FIGHT_BACK) return false;
+    diedAt.delete(p.id);
+    p.ghost = false;
+    p.revengeOn = null;
+    p.safeUntil = sim.time + 2;
+    return true;
+  };
+  return {
+    me,
+    look: heading(sub(spot, at)),
+    step(dt) {
+      me.coins = Math.max(me.coins, 300);
+      if (back(me)) me.carried = me.item = 'crossbow';
+      for (const { p, arm } of bots) {
+        if (back(p)) p.pos = w.findLand(rng, me.pos, 40, 55);
+        if (p.ghost) continue;
+        if (p.carried !== arm) p.carried = p.item = arm;
+        // Always a devil, and always on your trail.
+        if (p.quest?.kind !== 'devil') p.quest = { kind: 'devil', until: sim.time + 1e6, count: 0 };
+        const brain = ai.brainFor(p.id)!;
+        if (!me.ghost && !brain.sightings.has(me.id)) brain.sightings.set(me.id, { pos: { ...me.pos }, vel: { x: 0, z: 0 }, t: sim.time });
+      }
+      ai.update(dt);
+    },
+  };
+}
+
+// ---- the hidden crown -------------------------------------------------------------
+
+function crownTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
+  const w = sim.world;
+  const rng = new Rng((Math.random() * 1e9) | 0);
+  const ai = new AIDirector(sim, (Math.random() * 1e9) | 0);
+  // Only this one: otherwise some of the others go and play with another crown.
+  sim.crowns.splice(1);
+  // (A map without room for a crown: then around the start.)
+  const { center, radius } = { center: sim.crowns[0]?.known.pos ?? w.spawnPoint, radius: CROWN_ROOM };
+  // Nobody starts near it: you a short walk away, the others further off, each from their own side.
+  const start = rng.range(0, Math.PI * 2);
+  const around = (k: number, d: number) => w.findLand(rng, add(center, scale(fromHeading(start + (k / 8) * Math.PI * 2), d)), 0, 5);
+  const me = sim.addPlayer({ name: opts.humanName, color: 0xffc83d, skills: opts.humanSkills, isHuman: true, pos: around(0, radius + 4), tag: opts.humanTag ?? undefined });
+  for (const [k, b] of botProfiles(7).entries()) {
+    const p = sim.addPlayer({ name: b.name, color: b.color, skills: b.skills, pos: around(k + 1, radius + 34) });
+    ai.add(p, b.personality).only = 'crown';
+  }
+  return { me, look: heading(sub(center, me.pos)), step: (dt) => ai.update(dt) };
 }
 
 // ---- herding --------------------------------------------------------------------

@@ -1,14 +1,40 @@
 import { describe, expect, it } from 'vitest';
-import { add, dist, heading, sub, v } from '../src/sim/math';
-import { Player, PlayerInput, Sim, emptyInput } from '../src/sim/sim';
+import {
+  add,
+  dist,
+  heading,
+  sub,
+  v,
+} from '../src/sim/math';
+import {
+  emptyInput,
+  Player,
+  PlayerInput,
+  Sim,
+} from '../src/sim/sim';
 import { shackEarned } from '../src/sim/shacks';
 import {
-  HULL_UP, PLACES, ZEPPELIN_HEIGHT, ZEPPELIN_HP, ZEPPELIN_LADDER_SECONDS, ZEPPELIN_LIGHTNING, ZEPPELIN_PRICE, ZEPPELIN_SECONDS, ZEPPELIN_TOP,
-  insideZeppelin, onDeck, zeppelinOnLine,
+  HULL_UP,
+  insideZeppelin,
+  onDeck,
+  PLACES,
+  ZEPPELIN_HEIGHT,
+  ZEPPELIN_HP,
+  ZEPPELIN_LADDER_SECONDS,
+  ZEPPELIN_LIGHTNING,
+  ZEPPELIN_PRICE,
+  ZEPPELIN_SECONDS,
+  ZEPPELIN_TOP,
+  zeppelinOnLine,
 } from '../src/sim/zeppelin';
 import { World } from '../src/sim/world';
 import { AIDirector } from '../src/sim/ai';
-import { Guest, InputPump, makeSnapshot, sanitizeInput } from '../src/net';
+import {
+  Guest,
+  InputPump,
+  makeSnapshot,
+  sanitizeInput,
+} from '../src/net';
 import { toWire } from '../src/sync';
 import { startPlaytest } from '../src/playtest';
 

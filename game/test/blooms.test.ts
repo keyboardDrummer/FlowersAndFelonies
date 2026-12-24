@@ -1,8 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { AIDirector, BOT_TYPES } from '../src/sim/ai';
-import { add, dist, v, wrap } from '../src/sim/math';
+import {
+  add,
+  dist,
+  v,
+  wrap,
+} from '../src/sim/math';
 import { populate, worldOptionsFor } from '../src/sim/roster';
-import { BLOOM_RADIUS, Sim, bloomPos } from '../src/sim/sim';
+import { BLOOM_RADIUS, bloomPos, Sim } from '../src/sim/sim';
 import { World } from '../src/sim/world';
 import { zoneOf } from '../src/sim/zones';
 
@@ -13,7 +18,7 @@ function perPlayer(players: number): number {
   const seeds = [1, 2, 3];
   let picked = 0;
   for (const seed of seeds) {
-    const none = { mushrooms: 0, shootSpots: 0, ballFields: 0, storms: 0 };
+    const none = { mushrooms: 0, shootSpots: 0, ballFields: 0, crowns: 0, storms: 0 };
     const sim = new Sim(new World(seed), seed, { blooms: 1, ...none, totems: { devil: 0, angel: 0, survival: 0, judge: 0, revive: 1 } });
     const ai = new AIDirector(sim, seed);
     for (let i = 0; i < players; i++) {
@@ -46,8 +51,7 @@ describe('crowded blooms', () => {
     let inBlooms = 0;
     let crowded = 0;
     for (const seed of [1, 2, 3]) {
-      // (With enough else to do: with only the zone's own games, there are too few places for 40 players.)
-      const sim = new Sim(new World(seed, undefined, zoneOf('average')), seed, { ...worldOptionsFor(40), shootSpots: 3, ballFields: 6 });
+      const sim = new Sim(new World(seed, undefined, zoneOf('average')), seed, worldOptionsFor(40));
       const ai = new AIDirector(sim, seed);
       populate(sim, ai, { humanName: 'Remy', humanSkills: { sight: 4, sixthSense: 4, running: 4 }, bots: 39 });
       for (let t = 0, i = 0; t < 300; t += 1 / 20, i++) {

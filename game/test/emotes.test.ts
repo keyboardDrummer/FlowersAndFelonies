@@ -1,17 +1,42 @@
 import { describe, expect, it } from 'vitest';
-import { AIDirector, BLOOM_COMFORT, BOT_TYPES, BotType, INVITE_EVERY } from '../src/sim/ai';
+import {
+  AIDirector,
+  BLOOM_COMFORT,
+  BOT_TYPES,
+  BotType,
+  INVITE_EVERY,
+} from '../src/sim/ai';
 import { CROWD_GRACE, WARNING_SECONDS } from '../src/sim/manners';
 import { Emote } from '../src/sim/emotes';
-import { Rng, Vec2, add, dist, fromHeading, heading, norm, scale, sub, v, wrap } from '../src/sim/math';
+import {
+  add,
+  dist,
+  fromHeading,
+  heading,
+  norm,
+  Rng,
+  scale,
+  sub,
+  v,
+  Vec2,
+  wrap,
+} from '../src/sim/math';
 import { makeSnapshot } from '../src/net';
 import { startPlaytest } from '../src/playtest';
-import { BLOOM_RADIUS, BLOOM_SPEED, Player, Sim, bloomPos, emptyInput } from '../src/sim/sim';
+import {
+  BLOOM_RADIUS,
+  BLOOM_SPEED,
+  bloomPos,
+  emptyInput,
+  Player,
+  Sim,
+} from '../src/sim/sim';
 import { Weapon } from '../src/sim/weapons';
 import { World } from '../src/sim/world';
-import { zoneOf } from '../src/sim/zones';
+import { ZoneId, zoneOf } from '../src/sim/zones';
 
 const skills = { sight: 4, sixthSense: 4, running: 4 };
-const quiet = { mushrooms: 0, shootSpots: 0, ballFields: 0, storms: 0, herds: 0, totems: { devil: 0, angel: 0, survival: 0, judge: 0 } };
+const quiet = { mushrooms: 0, shootSpots: 0, ballFields: 0, crowns: 0, storms: 0, herds: 0, totems: { devil: 0, angel: 0, survival: 0, judge: 0 } };
 const DT = 1 / 30;
 
 /** What each bot showed or did to the human: emojis by kind, and stones that stunned. */
@@ -33,9 +58,9 @@ function watch(sim: Sim, me: Player) {
 }
 
 /** A bloom with some bots picking flowers, and a human who stands in it from the start or walks in, and stays. */
-function crowd(types: BotType[], opts: { inside?: boolean; arm?: Weapon; seconds?: number; seed?: number } = {}) {
+function crowd(types: BotType[], opts: { inside?: boolean; arm?: Weapon; seconds?: number; seed?: number; zone?: ZoneId } = {}) {
   const seed = opts.seed ?? 5;
-  const sim = new Sim(new World(seed, undefined, zoneOf('start')), seed + 1, { ...quiet, blooms: 1 });
+  const sim = new Sim(new World(seed, undefined, zoneOf(opts.zone ?? 'average')), seed + 1, { ...quiet, blooms: 1 });
   const ai = new AIDirector(sim, 7);
   const rng = new Rng(8);
   const middle = () => bloomPos(sim.blooms[0], sim.time);
@@ -49,6 +74,7 @@ function crowd(types: BotType[], opts: { inside?: boolean; arm?: Weapon; seconds
   let entered = -1;
   let first = -1;
   let told = -1;
+  let reason: typeof me.unwelcome = null;
   let hit = -1;
   let deathReason: typeof me.unwelcome = null;
   for (let t = 0; t < (opts.seconds ?? 30); t += DT) {
@@ -61,11 +87,12 @@ function crowd(types: BotType[], opts: { inside?: boolean; arm?: Weapon; seconds
     w.look();
     if (first < 0 && w.seen.angry + w.seen.stones > 0) first = sim.time;
     if (told < 0 && me.unwelcome) told = sim.time;
+    reason ??= me.unwelcome;
     if (hit < 0 && (w.seen.stones || me.ghost)) hit = sim.time;
     if (me.ghost) deathReason = me.unwelcome;
   }
   const bots = sim.players.filter((p) => p !== me);
-  return { ...w.seen, entered, first, told, hit, deathReason, killedBy: me.killedBy, unwelcome: me.unwelcome, deaths: me.stats.deaths, others: bots.reduce((n, p) => n + p.stats.deaths, 0) };
+  return { ...w.seen, entered, first, told, hit, deathReason, killedBy: me.killedBy, reason, deaths: me.stats.deaths, others: bots.reduce((n, p) => n + p.stats.deaths, 0) };
 }
 const full = (t: BotType): BotType[] => Array.from({ length: BLOOM_COMFORT }, () => t);
 
@@ -100,13 +127,25 @@ describe('a human who walks into a full bloom', () => {
   });
 
   it('is told what the anger is about, and as a ghost what they were killed for', () => {
-    expect(crowd(full('pack hunter')).unwelcome).toEqual({ place: 'bloom', hunters: [] });
+    expect(crowd(full('pack hunter')).reason).toEqual({ place: 'bloom', hunters: [] });
     const killed = [1, 2, 3, 4, 5, 6, 7, 8].map((seed) => crowd(full('lone wolf'), { arm: 'axe', seed })).filter((r) => r.deaths);
     expect(killed.length).toBeGreaterThan(0);
     for (const r of killed) expect(r.hit - r.told).toBeGreaterThanOrEqual(WARNING_SECONDS - 0.3);
     // (One can also walk into a swing meant for nobody.)
     expect(killed.some((r) => r.deathReason?.place === 'bloom' && r.deathReason.hunters.includes(r.killedBy!))).toBe(true);
     expect(crowd(full('pack hunter'), { inside: true }).told).toBe(-1);
+  });
+
+  it('is not killed in the start zone: stones again and again while they stay, and only anger from those with another weapon', () => {
+    const slings = crowd(full('lone wolf'), { zone: 'start' });
+    expect(slings.stones).toBeGreaterThan(2);
+    expect(slings.deaths).toBe(0);
+    for (const arm of ['axe', 'spear', 'crossbow'] as const)
+      for (const seed of [1, 2, 3, 4]) {
+        const r = crowd(full('lone wolf'), { zone: 'start', arm, seed });
+        expect(r, `${arm} ${seed}`).toMatchObject({ stones: 0, deaths: 0, others: 0 });
+        expect(r.angry, `${arm} ${seed}`).toBeGreaterThan(0);
+      }
   });
 
   it('is not killed by a lone wolf with a shield, by armed pack hunters, or when they were there first', () => {

@@ -92,11 +92,11 @@ The three zones of the [designer guide](../designerGuide.md#zones) are separate 
 | | Start | Average | Warzone |
 | --- | --- | --- | --- |
 | Look | A bright spring day: blossom, petals, clouds | An autumn afternoon with falling leaves | A frozen forest: fog, snow, ice crystals and rivers of lava |
-| Flower blooms / pigeon shoots / keep-up fields | 3 / 3 / 3 | 1 / 1 / 3 | 1 / 1 / 2 |
+| Flower blooms / pigeon shoots / keep-up fields / hidden crowns | 3 / 3 / 3 / 2 | 1 / 1 / 3 / 4 | 1 / 1 / 2 / 2 |
 | Devil / angel / survival totems | none | 1 / 1 / 0 | 6 / 0 / 3 |
 | Solo safe games pay (flower hunt, pigeon shoot) | ×1 | ×1.5 | ×4 |
 | Herds of deer | 2 | 2 | 1 |
-| Cooperative and competitive safe games pay (keep-up, herding, mushrooms) | ×1 | ×1.5 | ×3.5 |
+| Cooperative and competitive safe games pay (keep-up, herding, hidden crown, mushrooms) | ×1 | ×1.5 | ×3.5 |
 | A pickpocket takes | ×1 | ×1 | ×2 |
 | Dangerous games pay | ×1 | ×1 | ×2 |
 | Bots call for duels | no, but they answer a human | now and then | often |
@@ -106,7 +106,7 @@ The three zones of the [designer guide](../designerGuide.md#zones) are separate 
 The zone is part of the world (`World.zone`), and the host tells its guests which one it is, so everyone generates the same
 landscape. Attacks, stealing and duels work the same in every zone. A neutral shack stands somewhere
 of each kind that no player or bot has built; it goes once one is built, and comes back when the last of those is brought down.
-The start zone is a smaller map, 260 × 260 m instead of 320 × 320 m, with three blooms, three pigeon shoots and three keep-up fields.
+The start zone is a smaller map, 260 × 260 m instead of 320 × 320 m, with three blooms, three pigeon shoots, three keep-up fields and two hidden crowns.
 
 ### Controls
 
@@ -115,10 +115,11 @@ The start zone is a smaller map, 260 × 260 m instead of 320 × 320 m, with thre
 | WASD | Move (arrow keys also turn the camera) |
 | Mouse | Look around: click to lock the mouse, or drag. Wheel zooms |
 | Shift | Sprint (Running skill), costs stamina |
-| Space | Jump, about a meter high; costs a little stamina. On a keep-up field, the only way to touch a ball |
+| Space | Jump, about a meter high; costs no stamina. On a keep-up field, the only way to touch a ball |
 | E (hold) | Start a shoot at its totem; get a ball at a keep-up post; take a totem's quest; revive as a ghost (or take revenge at a judge totem); pick a flower; while sneaking right behind someone, pick their pocket; open or close a shack, or a shop as a ghost |
 | X | Get on the bike next to you (or on its back, if someone drives it), or up the ladder of a zeppelin; or off it |
 | F or click | Attack with what you carry, raise the shield (hold to keep it up), or sling a stone (the slingshot), toward where the camera looks |
+| Right mouse button (hold) | Hold up the shield: the only way with a sword and shield |
 | Mouse up, or R / V | Look up (and down). Past level the camera stops sinking and tilts up, so you can aim up into the trees |
 | Q | Sixth sense: a light beam marks the nearest flower. On a revenge: a compass to your killer. As a ghost: sense the way to a revival totem |
 | T | Totem finding spell: pick any totem (cheaper) or a devil, angel or survival totem (1/2/3/5; 4 is friends), and a compass leads you to the nearest one for a while. As a ghost who can take revenge: the way to a judge totem |
@@ -128,7 +129,7 @@ The start zone is a smaller map, 260 × 260 m instead of 320 × 320 m, with thre
 | Z | Build (1 to 8: shacks, a lightning rod, a waypoint, a teleporter): then F or click places it, the wheel or Z turns it, X cancels |
 | M | Music on or off |
 | N | Radio: the next song you own (Shift+N: the one before) |
-| K | Debug mode on or off (only in your own private game or a playtest): shows the middle and the edge of each flower bloom (and on the map also where it is headed), every deer with a beam above it, red when it is cornered, every mushroom with a purple beam above it, and every pigeon, Sight or not, with a marker over it that shows through the leaves (yellow sitting, orange landing, blue up in the sky), also on the map |
+| K | Debug mode on or off (only in your own private game or a playtest): shows the middle and the edge of each flower bloom (and on the map also where it is headed), every deer with a beam above it, red when it is cornered, every mushroom with a purple beam above it, every hidden crown with a gold beam (pink while someone wears it), and every pigeon, Sight or not, with a marker over it that shows through the leaves (yellow sitting, orange landing, blue up in the sky), also on the map |
 | H / P | Manual (abilities, keys, the games and scoring; also on the start screen) / pause (pause only works when playing alone) |
 
 ## How the design doc rules map to the game
@@ -148,6 +149,20 @@ The start zone is a smaller map, 260 × 260 m instead of 320 × 320 m, with thre
 | Main skills: Sight, Sixth sense: quests, Running | 12 skill points to spend before playing. Sight sets how far you see flowers (and bush-hidden ones) and notice totems, Sixth sense the size and refill speed of the Sixth sense bar and the reach of its spells, Running sprint speed and stamina |
 | Coins visible on every player | Shown on name tags and the leaderboard |
 | Death and the ghost walk | Anyone hit by a sword or an arrow becomes a ghost where they fell. Ghosts drift through the living, cannot pick or fight, and find their way (Sixth sense helps) to one of the revival totems (twelve on the usual map, so the nearest is about 40 m away); each has a few charges, and moves elsewhere when they run out. A revived player cannot be hit for 3 s |
+
+## Hidden crown
+
+| Topic | What it does |
+| --- | --- |
+| Idea | One player hides with a crown, the others look for them, anywhere on the map. The rules and numbers are in `src/sim/crown.ts` |
+| Taking it | E at the crown, on the ground or on the head of someone you see. For 8 s nobody can see you: a head start |
+| Pay | 20 coins every 2 s while someone else is within 45 m of the wearer, double with one of them within 6 m. Nothing during the head start |
+| Glint and dash | After 8 s, and then sooner each time (down to every 4 s), everyone sees the wearer for 1.5 s, and the map and compass keep showing where that was. Then nobody sees them for 1.5 s: time to dash somewhere else |
+| Moving | There is no area to stay in: the wearer can go anywhere. They sneak at 90% of walking speed (others: 80%) and otherwise go at 85% of the usual speeds. More than 8 s within 5 m of one place pays nothing until they move on |
+| Finding | The usual sneaking rules, but quicker: keep looking right at where they are for 1.5 s |
+| Losing it | Getting on a bike or dying drops it. From when it is first taken it lasts 5 minutes, however often it is stolen. Then it disappears, and 8 s later a new one comes up elsewhere, at least 50 m from every living player if there is room |
+| Bots | Know only what they see. Seekers fan out and circle bush after bush, always moving, and run to a glint. With the crown they dash far away while unseen, run from whoever sees them, and keep slipping from bush to bush |
+| Playtest | `Hidden crown` in the Playtests menu starts you about 30 m from a crown, with seven bots further off on all sides |
 
 ## Pigeon shoot
 
@@ -188,7 +203,7 @@ with a beach ball on top: violet when free, magenta while balls are in the air.
 | Rule | In the prototype |
 | --- | --- |
 | Get a ball | Press E at the post. It tosses a ball up, to come down just in front of you; jump into it to serve it. The first touch pays nothing yet |
-| Jump to touch | You only touch a ball by jumping into it (Space, about a meter high, a little stamina). Standing, it falls past you. One ball per jump |
+| Jump to touch | You only touch a ball by jumping into it (Space, about a meter high). Standing, it falls past you. One ball per jump |
 | Touch | A ball you touch flies off toward where you face. On a keep-up field your character faces where the camera looks, so the mouse aims |
 | Too far to catch yourself | Every touch sends the ball about 12 m in an arc of under 2 s. Whoever touched it last cannot touch it again, so you always need someone else |
 | Bounces scatter | A bounce veers up to about 23° off where you face and flies 8 to 16 m, so the catcher has to read it and run |
@@ -207,7 +222,7 @@ caught. They get another ball from the post while there are fewer than one per t
 a human: a human who gets to the ball or the post first simply plays it. Bots misjudge where a ball lands by up
 to about a meter and a half (less with good Sight, more when careless), and correct much of that as it comes
 down: they catch nearly every ball, but now and then one gets past them. Keep-up needs company, so bots rarely start at an empty field; a human at a field draws
-them in. The numbers live in the keep-up section at the top of `src/sim/sim.ts`.
+them in. The numbers live at the top of `src/sim/rules/keepUp.ts`.
 
 ## Totems and fights
 
@@ -232,7 +247,7 @@ kill (a later kill is a fresh one). The chance is gone when the ghost comes back
 killer leaves; losing a duel gives none, since both agreed to it. Avengers wear the red headband, like duelists.
 Bots take revenge too: a ghost bot rolls once per death whether it wants it (the aggressive most), then heads for a judge
 totem it knows or senses the way to one, and on the revenge only goes after its killer, sensing them when the trail
-goes cold. The numbers live in the "revenge" block at the top of `src/sim/sim.ts`.
+goes cold. The numbers live at the top of `src/sim/rules/revenge.ts`.
 
 ### Survival
 
@@ -253,8 +268,8 @@ away after every light-up and lies low in a bush; a bold one gathers flowers. Bo
 survivors first, and form **gangs** (`AIDirector.gangs`): bots within 100 m of where the survivors were last
 seen roll once to join (pack hunters most) until the gang outnumbers the group by one. What one member sees, the
 gang knows. The gang waits at a rally point 28 m from the survivors and attacks when it outnumbers them there
-(or after 90 s, if it at least matches them), and regroups when it is outnumbered. The numbers live in the
-"survival" block at the top of `src/sim/sim.ts` and at the top of `src/sim/ai.ts`.
+(or after 90 s, if it at least matches them), and regroups when it is outnumbered. The numbers live at the
+top of `src/sim/rules/survival.ts` and at the top of `src/sim/ai.ts`.
 
 ### Duels
 
@@ -268,8 +283,8 @@ the background (`Player.duel`, next to `Player.quest`), so you can call for one 
 join a survival or hunt pigeons during one (a lent sword turns back into the slingshot where a flock is, and back again outside). A kill can pay
 both the stake and a quest's reward. Bots keep it simple: in a duel they take on nothing else. Who a friends-only seeker
 accepts stays on the host and is not sent to guests. Bots call for duels now and then, answer open calls, and only
-see their opponent within 60 m: further away they use the compass ritual like a human. The numbers live in the
-"rituals and duels" block at the top of `src/sim/sim.ts`.
+see their opponent within 60 m: further away they use the compass ritual like a human. The numbers live at the
+top of `src/sim/rules/duels.ts`.
 
 ### Finding totems
 
@@ -293,7 +308,7 @@ their code, and sensing sends the tags of your friends. So seeing a player in a 
 you need the code they gave you. Clearing the site's data makes a new code. See `src/friends.ts`.
 
 A devil or angel totem moves somewhere else when its quest is taken and returns 15 s later. Quests end when the
-time runs out, or when you are killed; a devil's also when they are disarmed. The numbers live at the top of `src/sim/sim.ts`.
+time runs out, or when you are killed; a devil's also when they are disarmed. The numbers live at the top of `src/sim/rules/totems.ts`.
 
 ### Revival totems and their charges
 
@@ -314,7 +329,7 @@ The orbs circling a revival totem show its charges.
 
 ## Contracts players make for each other
 
-`src/sim/contracts.ts` (numbers), `sim.ts` (rules), `src/contractMenu.ts` (the J menu). They run in the background, next to a totem's quest.
+`src/sim/contracts.ts` (numbers), `src/sim/rules/contracts.ts` (rules), `src/contractMenu.ts` (the J menu). They run in the background, next to a totem's quest.
 
 | Rule | Detail |
 | --- | --- |
@@ -328,18 +343,20 @@ The orbs circling a revival totem show its charges.
 
 | Rule | Detail |
 | --- | --- |
-| Players build the shacks (`src/sim/shacks.ts`) | None stand on the map at the start. Z opens the building menu; a see-through shack then shows where it will stand (2.8 m in front of you), the wheel or Z turns it, F or a click builds it. It costs 400 coins, and needs fairly level, clear, dry ground, 8 m from other shacks and 4 m from totems and posts |
-| Four buildings | Smithy (orange gable roof, chimney): sword, spear, great axe, shield. Bowyer (open stand, pointed green roof): bow, longbow, crossbow. Cobbler (round hut, teal roof): boots. Vehicle shop (hangar, round blue roof): bikes and zeppelins. (The market is under *Shops and clothes*) |
+| Players build the shacks (`src/buildings`, `src/sim/shacks.ts`) | None stand on the map at the start. Z opens the building menu; a see-through shack then shows where it will stand (2.8 m in front of you), the wheel or Z turns it, F or a click builds it. It costs 400 coins, and needs fairly level, clear, dry ground, 8 m from other shacks and 4 m from totems and posts |
+| Four buildings | Smithy (orange gable roof, chimney): sword, spear, great axe, shield, sword and shield. Bowyer (open stand, pointed green roof): bow, longbow, crossbow. Cobbler (round hut, teal roof): boots. Vehicle shop (hangar, round blue roof): bikes and zeppelins. (The market is under *Shops and clothes*) |
 | The builder's share | 17% (`SHACK_SHARE`) of what others spend there, at a smithy or bowyer 75% (`WEAPON_SHARE`), in coins; it adds up over sales and is paid in whole coins. Nothing for what you buy at your own |
-| Three hits | Any blade or arrow from anyone but the builder takes one of its 3 hits; it looks worse after each (`src/render/shacks.ts`) and does not mend. A devil who brings one down gets +200: less than it costs, so building one for a friend to wreck never pays |
+| Three hits | Any blade or arrow from anyone but the builder takes one of its 3 hits; it looks worse after each (`src/buildings/models.ts`) and does not mend. A devil who brings one down gets +200: less than it costs, so building one for a friend to wreck never pays |
 | Only for the living | Ghosts do not see shacks and float through them. They are on the minimap and the Tab map as little houses (a white rim: yours) |
 | One thing at a time | What you buy takes the place of what you carry, and is yours until it wears out or you die: coming back to life, you have only the slingshot. A duel's lent sword stays in hand until the duel ends, then you hold what you bought |
 | Dropped weapons | When someone dies, the weapon they carry has a 50% chance (`WEAPON_SURVIVAL`) to drop where they fell; otherwise it breaks. Anyone alive picks it up with E, and what they carried is left in its place. It is gone after 60 s. Something lent (a duel's sword) and the slingshot never drop. Bots with only the slingshot pick up a usable weapon within 30 m, unless they are off to a pigeon shoot |
-| Prices (`src/sim/weapons.ts`) | Sword 10, bow 20, spear 50, great axe 70, longbow 45, crossbow 60, shield 50 coins |
+| Prices (`src/sim/weapons.ts`) | Sword 10, bow 20, spear 50, great axe 70, longbow 45, crossbow 60, shield 50, sword and shield 60 coins |
 | Weapons wear out | 5 minutes after you buy one (`WEAPON_LIFE`) it breaks and you are back to the slingshot; not during a swing or a duel, and one bought in a duel fought with a lent sword stays new until the duel is over. The status line shows the time left. Buying the same one again gives a fresh one. A dropped weapon stays as worn as it was |
 | The shield | F raises it, holding F keeps it up. While it is up it stops blades and arrows from the front (half-angle 1.3 rad), and you move at 45% speed. Raising it into someone, or walking into them with it up (0.6 m edge to edge), knocks their weapon away: they have only the slingshot until they buy one, pick one up or die. A shield cannot take a slingshot. A shield cannot kill. Disarming a duelist ends the duel with no winner. An angel who disarms a devil is paid as for a kill (+60). A disarmed devil stops being a devil: their quest ends at once (other quests go on) |
-| Bots arm too | Once per life a bot with no quest, three times the price in coins and a shack that sells it within 60 m may buy a weapon its personality likes (lone wolves: spear, axe, crossbow; the others: longbow or shield). A bot that was disarmed, or whose weapon wore out, walks to the nearest shack and buys what it can pay for. Shield bots raise it within 4 m of their target and walk into them |
-| Bots build | Until there are enough for the crowd (`PLAYERS_PER_SHACK`: a market per 40 players, a smithy and a bowyer per 20, a cobbler per 13), and not within 60 m of one of that kind. They leave the place of a lost one open for 3 minutes (`REBUILD_WAIT`), so humans slowly take over by filling the gap first. Shacks of humans count too. Where they would build within 40 m of an unused lightning rod (`ROD_CLOSE`), they build within its reach instead, or not there at all; the 60 m between shacks of a kind holds there too; they build no rods |
+| Sword and shield | One item, bought at a smithy. Left click or F swings the sword (the same combo), holding the right mouse button raises the shield (`block` in the input). It blocks and slows like the shield, but knocks no weapons away, and no shield can knock it away. After lowering it, 0.3 s (`SWORD_SHIELD_LOWER`) before the next strike |
+| Bots arm too | Once per life a bot with no quest, three times the price in coins and a shack that sells it within 60 m may buy a weapon its personality likes (lone wolves: spear, axe, crossbow; the others: longbow or shield; all aggressive ones: sword and shield). A bot that was disarmed, or whose weapon wore out, walks to the nearest shack and buys what it can pay for. Shield bots raise it within 4 m of their target and walk into them |
+| Bots think in a fight | With a blade and no shield, a bot sneaks up on someone with a bow or crossbow from 32 m (`STALK_FROM`), around their line of sight and toward their back, and rushes the last 4.5 m. Once they have looked at it for 1.5 s or draw at it, it zigzags toward them instead, and it runs straight while they reload. A gang attacking a survival group does not sneak. With a shield (alone or with a sword), a bot does not sneak but raises it against a drawn bow, an arrow about to land or a swing, 0.2 s after it starts, if it is quick enough: one roll of its reflex (0.7 on average) per attack |
+| Bots build | Until there are enough for the crowd (`playersPer` in `src/buildings`: a market per 40 players, a smithy and a bowyer per 20, a cobbler per 13), and not within 60 m of one of that kind. They leave the place of a lost one open for 3 minutes (`REBUILD_WAIT`), so humans slowly take over by filling the gap first. Shacks of humans count too. Where they would build within 40 m of an unused lightning rod (`ROD_CLOSE`), they build within its reach instead, or not there at all; the 60 m between shacks of a kind holds there too; they build no rods |
 | Bots shop | A living bot between two games, or looking for flowers without a clue, visits a market within 80 m at most every 2 minutes, and buys clothes or a song for at most a third of its coins. Ghost bots shop on the way to a revival totem |
 | Bots wreck | A devil bot goes for a shack or teleporter within 60 m unless a victim is within 10 m; it leaves waypoints alone |
 
@@ -391,7 +408,7 @@ at least 10 and at most 50. You may walk along with them, for which you need qui
 faster than a sneaker. It breaks off when they turn around, spot you or get away, or when you let go. Only the victim has to be unaware;
 others may look on. Two seconds later the victim is told they were stolen from, but not by whom; until then their own coins
 still show the old numbers on their screen. The same player cannot be stolen from again for 60 s. Bots can be robbed but do not steal. The
-numbers are the `STEAL_` constants in `src/sim/sim.ts`, and the start menu's Playtest list has a *Pickpocketing* situation to try it in.
+numbers are the `STEAL_` constants in `src/sim/rules/pickpocketing.ts`, and the start menu's Playtest list has a *Pickpocketing* situation to try it in.
 
 ### The bike
 
@@ -471,11 +488,11 @@ mean, and only when that player can see it (within 30 m, in view). Bots do not a
   when they walk onto the field). With a human near an empty field to ask, it finds that field worth going to. A human gets one
   invitation a minute at most, whichever game it is for.
 - 😠 Pack hunters are angry at a human who walks into a place that is full already (`src/sim/manners.ts`): five others in a bloom or
-  at a pigeon shoot, six at keep-up. They start after 2 s and repeat it every 8 s. The emoji says "Too crowded here!", and a red line on the human's
-  screen tells which full place it is about (`Player.unwelcome`), also when they look the other way.
-- Lone wolves give the same warning first. If the human is still there 3 s after the first warning, they shoot a stone at that human instead, together one every 6 s at most; one that carries a blade or a
+  at a pigeon shoot, six at keep-up, eight at a hidden crown. They start after 2 s and repeat it every 8 s. The emoji says
+  "Too crowded here!", and a red line on the human's screen tells which full place it is about (`Player.unwelcome`), also when they look the other way.
+- Lone wolves give the same warning first. If the human is still there 3 s after it, they shoot a stone, together one every 6 s at most; one that carries a blade or a
   bow shows 😠 and goes to kill them, though the kill pays nothing: for up to 20 s, as long as it sees them within 35 m, and
-  holding back while anyone else is in the way. With a shield it only looks angry. It stops when the human leaves or the place is no longer full, except for one that is out to kill already. Whoever it kills reads as a ghost what for. Someone who was there before the crowd is left in peace.
+  holding back while anyone else is in the way. With a shield it only looks angry, and so does an armed one in the start zone, where bots attack nobody (`Zone.botsFight`). It stops when the human leaves or the place is no longer full, except for one that is out to kill already. Whoever it kills reads as a ghost what for. Someone who was there before the crowd is left in peace.
 
 The *Crowded bloom* and *Herding deer* playtests show both.
 
@@ -490,11 +507,12 @@ bird in flight, and it takes up to 0.8 s extra to line up the next one, so human
 ## Code layout
 
 - `src/sim/`: the game rules and AI, with no rendering, so they run headless in tests.
-  - `sim.ts`: players, movement, picking, trampling, the flower blooms, the game spots, pigeons, totems, quests and combat.
+  - `sim.ts`: the game itself: its players, its clock, and the order in which everything happens.
+  - `rules/`: what can happen, one file per feature (flowers, pigeons, combat, storms, shacks and so on), with its numbers and its state. `rules/index.ts` lists them and explains how to add one.
   - `ai.ts`: bot brains and the director that runs them.
   - `emotes.ts`, `manners.ts`: the emojis bots show, and how they treat a human who joins a crowd.
   - `cosmetics.ts`: the clothes and accessories, their prices, and cleaning up a stored wardrobe.
-  - `skills.ts`: skill budget and what each rank does. Tuning numbers live here and at the top of `sim.ts`.
+  - `skills.ts`: skill budget and what each rank does. Tuning numbers live here and at the top of the files in `rules/`.
   - `world.ts`: the generated landscape (height map, streams, bridges, props, all tiling seamlessly around the wrap-around map) and picking places for the games and blooms.
   - `nav.ts`: A* path finding for AI players.
   - `roster.ts`: the AI players.
@@ -503,8 +521,10 @@ bird in flight, and it takes up to 0.8 s extra to line up the next one, so human
 - `src/friends.ts`: your friend code, your friends, and the tags the game knows players by.
 - `src/shop.ts`, `src/wardrobe.ts`: the shop's inventory panel, and saving coins and clothes in the browser.
 - `src/sim/boots.ts`: the boots, and how stamina and speed work in each.
-- `src/sim/bike.ts`, `src/render/bike.ts`: the bike's numbers and its model (the riding itself is in `sim.ts`); `src/sim/zeppelin.ts`, `src/render/zeppelin.ts`: the same for the zeppelin.
-- `src/sim/weapons.ts`, `src/shack.ts`, `src/render/weapons.ts`: the weapons and shield, what a shack sells, and the weapon models; `src/sim/shacks.ts`, `src/render/shacks.ts`: the shacks players build, and their models; `src/sim/monuments.ts`, `src/monument.ts`, `src/render/monuments.ts`: monuments, their window and their model.
+- `src/sim/bike.ts`, `src/render/bike.ts`: the bike's numbers and its model (the riding itself is in `src/sim/rules/bikes.ts`); `src/sim/zeppelin.ts`, `src/render/zeppelin.ts`: the same for the zeppelin.
+- `src/sim/weapons.ts`, `src/shack.ts`, `src/render/weapons.ts`: the weapons and shield, what a shack sells, and the weapon models; `src/sim/shacks.ts`: what holds for every shack.
+- `src/sim/monuments.ts`, `src/monument.ts`, `src/render/monuments.ts`: monuments' numbers, their window and their model.
+- `src/buildings/`: every kind of building in a file of its own: its price and rules, what bots do with it, its place in the menus, on the map and in the manual, and what it sells; next to it (`.model.ts`) how it looks. To add a building, write those two files and add a line to `index.ts` and to `models.ts`.
 - `src/net.ts`: browser-hosted multiplayer over WebRTC.
 - `src/audio.ts`: generated music and sound effects (Web Audio, no audio files). Each song is a style (chords, scale, instruments, drum patterns); the music speeds up and adds drums during a hunt, and gets more urgent in the last 15 seconds of your own hunt.
 - `src/hud.ts`, `src/input.ts`, `src/main.ts`: overlay, controls and the game loop.

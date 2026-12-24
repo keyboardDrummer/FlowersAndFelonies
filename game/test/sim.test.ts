@@ -1,45 +1,56 @@
 import { describe, expect, it } from 'vitest';
 import { AIDirector, BOT_TYPES } from '../src/sim/ai';
-import { Rng, add, dist, fromHeading, heading, norm, scale, sub, v, wrap } from '../src/sim/math';
+import {
+  add,
+  dist,
+  fromHeading,
+  heading,
+  norm,
+  Rng,
+  scale,
+  sub,
+  v,
+  wrap,
+} from '../src/sim/math';
 import { NavGrid } from '../src/sim/nav';
 import { populate, worldOptionsFor } from '../src/sim/roster';
 import {
   ARROW_SPEED,
   BACKWARD_SPEED,
-  BOW_DRAW,
-  SWORD_FINISHER_RECOVER,
-  SWORD_RECOVER,
+  Ball,
+  BALL_CATCH_HEIGHT,
+  BALL_DISPENSE_DELAY,
+  BALL_FIELDS,
+  BALL_GRAVITY,
+  BALL_PASS_DIST,
+  BALL_RESERVE,
+  BALL_SCATTER_ANGLE,
+  BALL_SCATTER_DIST,
+  BALL_TOSS_DIST,
+  BallField,
+  ballMultiplier,
+  Bloom,
   BLOOM_COUNT,
   BLOOM_FLOWERS,
   BLOOM_RADIUS,
   BLOOM_SPEED,
-  FLOWER_GROW_SECONDS,
-  Bloom,
   bloomPos,
+  BOW_DRAW,
   COINS_PER_DEVIL,
-  COINS_PER_KILL,
-  DEVIL_QUEST_SECONDS,
-  SWORD_WINDUP,
-  Player,
-  Totem,
-  PICK_TIME,
   COINS_PER_FLOWER,
-  Sim,
-  emptyInput,
-  BALL_FIELDS,
-  BALL_PASS_DIST,
-  BALL_RESERVE,
-  BALL_DISPENSE_DELAY,
-  BALL_GRAVITY,
-  BALL_TOSS_DIST,
-  Ball,
-  BALL_SCATTER_ANGLE,
-  BALL_SCATTER_DIST,
-  BallField,
-  MAX_STREAK_MULTIPLIER,
+  COINS_PER_KILL,
   COINS_PER_PASS,
-  ballMultiplier,
-  BALL_CATCH_HEIGHT,
+  DEVIL_QUEST_SECONDS,
+  emptyInput,
+  FLOWER_GROW_SECONDS,
+  MAX_STREAK_MULTIPLIER,
+  PICK_TIME,
+  Player,
+  Sim,
+  SWORD_FINISHER_RECOVER,
+  SWORD_RECOVER,
+  SWORD_WINDUP,
+  Totem,
 } from '../src/sim/sim';
 import { isValidBuild } from '../src/sim/skills';
 import { World } from '../src/sim/world';
@@ -549,8 +560,9 @@ describe('AI players', () => {
     const bot = sim.addPlayer({ name: 'B', color: 0, skills: blind, pos: { ...f.pos } });
     for (let k = 0; k < 64; k++) {
       const pos = wrap(add(f.pos, scale(fromHeading((k / 64) * Math.PI * 2), 33)));
-      if (!sim.growingFlowers().some((x) => dist(x.pos, pos) < 12) && !world.blocked(pos)) bot.pos = pos;
+      if (!sim.growingFlowers().some((x) => sim.canSee({ ...bot, pos }, x)) && !world.blocked(pos)) bot.pos = pos;
     }
+    expect(sim.growingFlowers().some((x) => sim.canSee(bot, x))).toBe(false);
     const brain = ai.add(bot, BOT_TYPES.hermit);
     const look = () => {
       bot.facing = heading(sub(f.pos, bot.pos));

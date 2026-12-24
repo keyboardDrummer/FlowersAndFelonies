@@ -1,8 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import { AIDirector } from '../src/sim/ai';
 import { populate, worldOptionsFor } from '../src/sim/roster';
-import { PICK_RANGE, PICK_TIME, Sim, emptyInput } from '../src/sim/sim';
-import { COINS_PER_MUSHROOM, MUSHROOM_DELAY, MUSHROOM_PICK_TIME, MUSHROOM_SECONDS, mushroomSightRange } from '../src/sim/mushrooms';
+import {
+  emptyInput,
+  PICK_RANGE,
+  PICK_TIME,
+  Sim,
+} from '../src/sim/sim';
+import {
+  COINS_PER_MUSHROOM,
+  MUSHROOM_DELAY,
+  MUSHROOM_PICK_TIME,
+  MUSHROOM_SECONDS,
+  mushroomSightRange,
+} from '../src/sim/mushrooms';
 import { dist } from '../src/sim/math';
 import { World } from '../src/sim/world';
 import { zoneOf } from '../src/sim/zones';

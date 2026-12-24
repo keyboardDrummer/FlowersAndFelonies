@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { startPlaytest } from '../src/playtest';
 import { dist } from '../src/sim/math';
-import { STILL_SECONDS, Sim } from '../src/sim/sim';
+import { Sim, STILL_SECONDS } from '../src/sim/sim';
 import { World } from '../src/sim/world';
 
 const DT = 1 / 30;
@@ -47,5 +47,24 @@ describe('storm playtest', () => {
       over = dist(stormPos(sim.storms[0], sim.time), test.me.pos) < STORM_RADIUS;
     }
     expect(over).toBe(true);
+  });
+});
+
+describe('fighting playtest', () => {
+  it('sends devils at you, some of them sneaking, and brings everyone back to life', () => {
+    const sim = new Sim(new World(11), 5);
+    const test = startPlaytest('fight', sim, { humanName: 'Me', humanSkills: { sight: 4, sixthSense: 4, running: 4 }, humanTag: null });
+    let sneaked = false;
+    let deaths = 0;
+    let was = false;
+    for (let t = 0; t < 120; t += DT) {
+      test.step(DT);
+      sim.step(DT);
+      if (sim.players.some((p) => p !== test.me && p.sneaking)) sneaked = true;
+      if (test.me.ghost && !was) deaths++;
+      was = test.me.ghost;
+    }
+    expect(sneaked).toBe(true);
+    expect(deaths).toBeGreaterThan(1);
   });
 });

@@ -1,12 +1,43 @@
 import { describe, expect, it } from 'vitest';
 import { makeSnapshot, sanitizeInput } from '../src/net';
 import { startPlaytest } from '../src/playtest';
-import { AIDirector, BUILD_SPREAD, REBUILD_WAIT, ROD_CLOSE } from '../src/sim/ai';
-import { Rng, add, dist, fromHeading, heading, scale, sub, v } from '../src/sim/math';
+import {
+  AIDirector,
+  BUILD_SPREAD,
+  REBUILD_WAIT,
+  ROD_CLOSE,
+} from '../src/sim/ai';
+import {
+  add,
+  dist,
+  fromHeading,
+  heading,
+  Rng,
+  scale,
+  sub,
+  v,
+} from '../src/sim/math';
 import { populate, worldOptionsFor } from '../src/sim/roster';
-import { Player, Sim, TotemKind, emptyInput } from '../src/sim/sim';
-import { BUILD_DIST, ROD_REACH, COINS_PER_SHACK, SHACKS, SHACK_COST, SHACK_HP, SHACK_SHARE, Shack, ShackKind, WEAPON_SHARE, shackEarned } from '../src/sim/shacks';
-import { WEAPONS, WEAPON_LIFE, weaponSpec } from '../src/sim/weapons';
+import {
+  emptyInput,
+  Player,
+  Sim,
+  TotemKind,
+} from '../src/sim/sim';
+import {
+  BUILD_DIST,
+  COINS_PER_SHACK,
+  ROD_REACH,
+  Shack,
+  SHACK_COST,
+  SHACK_HP,
+  SHACK_SHARE,
+  shackEarned,
+  ShackKind,
+  SHACKS,
+  WEAPON_SHARE,
+} from '../src/sim/shacks';
+import { WEAPON_LIFE, WEAPONS, weaponSpec } from '../src/sim/weapons';
 import { World } from '../src/sim/world';
 import { stormPos } from '../src/sim/storm';
 import { zoneOf } from '../src/sim/zones';
@@ -118,7 +149,7 @@ describe('what shacks sell', () => {
       sim.shacks.splice(0);
       sim.placeShack(id, add(a.pos, v(0, 2)), 0);
       const sold = WEAPONS.filter((w) => sim.canArm(a, w.id)).map((w) => w.id);
-      if (id === 'melee') expect(sold).toEqual(['sword', 'spear', 'axe', 'shield']);
+      if (id === 'melee') expect(sold).toEqual(['sword', 'spear', 'axe', 'shield', 'swordShield']);
       if (id === 'ranged') expect(sold).toEqual(['bow', 'longbow', 'crossbow']);
       if (id === 'boots') expect(sold).toEqual([]);
       expect(sim.canShoe(a, 'sprint')).toBe(id === 'boots');

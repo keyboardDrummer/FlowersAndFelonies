@@ -1,8 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { add, dist, v } from '../src/sim/math';
-import { Player, Sim, emptyInput } from '../src/sim/sim';
-import { BOOT_LIFE, Boot, PLAIN_REGEN, PLAIN_STAMINA, SKATE_START, SKATE_TOP, WINDED_SPEED, bootSpec } from '../src/sim/boots';
-import { WALK_SPEED, sprintSpeed, staminaMax } from '../src/sim/skills';
+import { emptyInput, Player, Sim } from '../src/sim/sim';
+import {
+  Boot,
+  BOOT_LIFE,
+  bootSpec,
+  PLAIN_REGEN,
+  PLAIN_STAMINA,
+  SKATE_START,
+  SKATE_TOP,
+  WINDED_SPEED,
+} from '../src/sim/boots';
+import { sprintSpeed, staminaMax, WALK_SPEED } from '../src/sim/skills';
 import { World } from '../src/sim/world';
 
 const world = new World(7);

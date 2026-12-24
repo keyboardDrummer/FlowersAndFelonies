@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { AIDirector } from '../src/sim/ai';
 import { populate, worldOptionsFor } from '../src/sim/roster';
 import { Sim } from '../src/sim/sim';
-import { SHACK_SHARE, Shack } from '../src/sim/shacks';
+import { Shack, SHACK_SHARE } from '../src/sim/shacks';
 import { World } from '../src/sim/world';
 import { zoneOf } from '../src/sim/zones';
 

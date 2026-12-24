@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Flowers &amp; Felonies</title>
-    <meta name="claude:search" content="A playable 3D browser prototype of a sandbox multiplayer game. You roam a low-poly landscape of hills, streams, bridges and boulders, find the blooms of flowers that travel over the land, by watching where the cute AI players pick, and join pigeon shoots and keep-up games. Devil totems hand out a quest to hunt players, angel totems one to stop them, and players build the shacks that sell weapons, and the fallen walk as ghosts to revival totems. Generated music. Third-person view with a coins leaderboard, minimap and skill points for Sight, Sixth sense and Running." />
+    <meta name="claude:search" content="A playable 3D browser prototype of a sandbox multiplayer game. You roam a low-poly landscape of hills, streams, bridges and boulders, find the blooms of flowers that travel over the land, by watching where the cute AI players pick, and join pigeon shoots, keep-up games and the hunt for a hidden crown. Devil totems hand out a quest to hunt players, angel totems one to stop them, and players build the shacks that sell weapons, and the fallen walk as ghosts to revival totems. Generated music. Third-person view with a coins leaderboard, minimap and skill points for Sight, Sixth sense and Running." />
   </head>
   <body>
     <div id="app"></div>
@@ -63,7 +63,7 @@
         <details id="playtest">
           <summary>Playtest</summary>
           <p class="small">Try one thing out in a small made-up situation, on your own.</p>
-          <p class="small"><kbd>K</kbd> in a private game or playtest turns debug mode on or off: it shows the middle and the edge of each flower bloom, where all deer and mushrooms are, and every pigeon, also on the map. You also have 10000 coins at all times, whatever you spend. Once it has been on, the coins and clothes of that game are not saved.</p>
+          <p class="small"><kbd>K</kbd> in a private game or playtest turns debug mode on or off: it shows the middle and the edge of each flower bloom, where all deer, mushrooms and hidden crowns are, and every pigeon, also on the map. You also have 10000 coins at all times, whatever you spend. Once it has been on, the coins and clothes of that game are not saved.</p>
           <div id="playtest-list"></div>
         </details>
       </div>
@@ -79,7 +79,18 @@
       <div id="prompt"></div>
       <div id="board"></div>
       <canvas id="minimap" width="180" height="180"></canvas>
-      <div id="bigmap-wrap"><canvas id="bigmap"></canvas><div class="bigmap-legend"><span class="lg hunt">flower you can see</span><span class="lg shoot">pigeon shoot</span><span class="lg keepup">keep-up field</span><span class="lg devil">devil totem</span><span class="lg angel">angel totem</span><span class="lg revive">revival totem (ghosts only)</span><span class="lg survival">survival totem</span><span class="lg judge">judge totem (ghosts only)</span><span class="lg shop">shop (ghosts only)</span><span class="lg smithy">smithy</span><span class="lg bowyer">bowyer</span><span class="lg cobbler">cobbler</span><span class="lg vehicles">vehicle shop</span><span class="lg waypoint">road waypoint</span><span class="lg teleporter">teleporter</span><span class="lg monument">monument</span></div></div>
+      <div id="bigmap-wrap"><canvas id="bigmap"></canvas><div class="bigmap-legend">
+        <span class="lg hunt">flower you can see</span>
+        <span class="lg shoot">pigeon shoot</span>
+        <span class="lg crown">hidden crown</span>
+        <span class="lg keepup">keep-up field</span>
+        <span class="lg devil">devil totem</span>
+        <span class="lg angel">angel totem</span>
+        <span class="lg revive">revival totem (ghosts only)</span>
+        <span class="lg survival">survival totem</span>
+        <span class="lg judge">judge totem (ghosts only)</span>
+        <span id="map-buildings"></span>
+      </div></div>
       <div id="meters">
         <div class="meter"><span id="stamina-label">Stamina (Shift)</span><div class="bar"><div id="stamina-fill"></div></div></div>
         <div class="meter"><span id="sense-label">Sixth sense</span><div class="bar"><div id="sense-fill"></div></div></div>

@@ -12,21 +12,40 @@
  * Only the waypoints are in the game's state: where a road runs follows from the two at its ends and the land, so every
  * browser works it out for itself.
  */
-import { Vec2, add, dist, dot, fromHeading, heading, len, norm, scale, sub, v, within, wrap, wrapCoord } from './math';
-import { Shack, WAYPOINT_RADIUS, isWaypoint, shackBody } from './shacks';
+import {
+  add,
+  dist,
+  dot,
+  fromHeading,
+  heading,
+  len,
+  norm,
+  scale,
+  sub,
+  v,
+  Vec2,
+  within,
+  wrap,
+  wrapCoord,
+} from './math';
+import {
+  ROAD_HALF_WIDTH,
+  ROAD_LINKS,
+  ROAD_MAX,
+  roadCost,
+  WAYPOINT_RADIUS,
+} from '../buildings/waypoint';
+import { isWaypoint, Shack, shackBody } from './shacks';
 import { World } from './world';
 
-/** A road is this wide to each side of its middle (meters). */
-export const ROAD_HALF_WIDTH = 1.2;
-/** The longest road between two waypoints, as the crow flies. */
-export const ROAD_MAX = 60;
-/** Coins per meter of road. */
-export const ROAD_METER_COST = 1;
-export const roadCost = (length: number) => Math.round(length * ROAD_METER_COST);
-/** The living go this much faster on a road, on foot (not while sneaking) and by bike. */
-export const ROAD_SPEED = 1.25;
-/** The most roads a new waypoint can start with. */
-export const ROAD_LINKS = 6;
+export {
+  ROAD_HALF_WIDTH,
+  ROAD_LINKS,
+  ROAD_MAX,
+  ROAD_METER_COST,
+  ROAD_SPEED,
+  roadCost,
+} from '../buildings/waypoint';
 
 /** About how far apart the points along a road are. */
 const STEP = 1.5;

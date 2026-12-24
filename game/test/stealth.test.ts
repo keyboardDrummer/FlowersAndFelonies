@@ -1,16 +1,23 @@
 import { describe, expect, it } from 'vitest';
 import { AIDirector, BOT_TYPES } from '../src/sim/ai';
-import { Vec2, add, dist, heading, sub, v } from '../src/sim/math';
 import {
+  add,
+  dist,
+  heading,
+  sub,
+  v,
+  Vec2,
+} from '../src/sim/math';
+import {
+  emptyInput,
+  Player,
+  Sim,
   SNEAK_WIDTH_BUSH,
   SNEAK_WIDTH_MOVING,
   SNEAK_WIDTH_STILL,
   SNEAK_WIDTH_TREE,
   SPOT_GRACE,
   SPOT_SECONDS,
-  Player,
-  Sim,
-  emptyInput,
 } from '../src/sim/sim';
 import { WALK_SPEED } from '../src/sim/skills';
 import { Bush, World } from '../src/sim/world';

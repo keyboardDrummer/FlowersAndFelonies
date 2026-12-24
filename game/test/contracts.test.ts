@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { AIDirector, BOT_PROTECT, BOT_TYPES } from '../src/sim/ai';
 import { CONTRACT_MAX_COINS, ContractOrder, isContractOrder } from '../src/sim/contracts';
 import { SHACK_HP } from '../src/sim/shacks';
-import { Player, Sim, emptyInput } from '../src/sim/sim';
+import { emptyInput, Player, Sim } from '../src/sim/sim';
 import { World } from '../src/sim/world';
 import { Guest, makeSnapshot, sanitizeInput } from '../src/net';
 
@@ -11,7 +11,7 @@ const skills = { sight: 4, sixthSense: 4, running: 4 };
 const world = new World(7);
 
 function game() {
-  const sim = new Sim(world, 3, { blooms: 0, mushrooms: 0, herds: 0, shootSpots: 0, ballFields: 0 });
+  const sim = new Sim(world, 3, { blooms: 0, mushrooms: 0, herds: 0, shootSpots: 0, ballFields: 0, crowns: 0 });
   const at = sim.findTotemSpot();
   const add = (name: string, dx: number, coins = 1000) => {
     const p = sim.addPlayer({ name, color: 0, skills, isHuman: true, pos: { x: at.x + dx, z: at.z } });

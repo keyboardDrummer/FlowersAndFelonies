@@ -1,50 +1,106 @@
+import type { MonumentDesign } from './sim/monuments';
 import type { GameType } from './sim/zones';
-import { STORM_RADIUS, STRIKE_RADIUS, stormPos } from './sim/storm';
+import { STORM_RADIUS, stormPos, STRIKE_RADIUS } from './sim/storm';
 import { BOOT_WORN_SECONDS, bootSpec } from './sim/boots';
 import { lookOf } from './render/zoneLooks';
-import { angleDiff, dist, heading, sub, wrapDelta } from './sim/math';
+import {
+  angleDiff,
+  dist,
+  heading,
+  sub,
+  wrapDelta,
+} from './sim/math';
 import {
   ANGEL_QUEST_SECONDS,
-  DEVIL_QUEST_SECONDS,
-  STEAL_SECONDS,
-  STILL_SECONDS,
-  GameResult,
-  MAX_STREAK_MULTIPLIER,
-  FLOWER_GUIDE_SECONDS,
-  FLOWER_RITUAL_SECONDS,
+  ballMultiplier,
+  BLOOM_RADIUS,
+  bloomPos,
+  compassDir,
+  CrowdedPlace,
   DEVIL_COMPASS_SECONDS,
+  DEVIL_QUEST_SECONDS,
   DEVIL_RITUAL_SECONDS,
   DEVIL_WARN_RANGE,
+  FLOWER_GUIDE_SECONDS,
+  FLOWER_RITUAL_SECONDS,
+  GameResult,
+  ghostOnly,
+  MAX_STREAK_MULTIPLIER,
+  Player,
+  PlayerInput,
   RitualKind,
+  ShootGame,
+  Sim,
+  STEAL_SECONDS,
+  STILL_SECONDS,
   SURVIVAL_GATHER_SECONDS,
   SURVIVAL_PAY_INTERVAL,
   SURVIVAL_SECONDS,
-  Player,
-  PlayerInput,
-  ShootGame,
-  Sim,
   Totem,
   TotemKind,
-  ballMultiplier,
   TotemMemory,
-  compassDir,
-  ghostOnly,
-  BLOOM_RADIUS,
-  CrowdedPlace,
-  bloomPos,
 } from './sim/sim';
 import { EMOTES } from './sim/emotes';
 import { MUSHROOM_PICK_TIME, MUSHROOM_SECONDS } from './sim/mushrooms';
-import { DEER_SIGHT, DEER_TOUCH, POINT_BLANK, POINT_BLANK_CALM, alive, calm, deerWatches } from './sim/herding';
+import {
+  CROWN_GLINT_EVERY,
+  CROWN_HUNT,
+  CROWN_LINGER,
+  CROWN_PAY_SECONDS,
+  CROWN_SPOT_SECONDS,
+  CROWN_VEIL,
+  CrownSpot,
+} from './sim/crown';
+import {
+  alive,
+  calm,
+  DEER_SIGHT,
+  DEER_TOUCH,
+  deerWatches,
+  POINT_BLANK,
+  POINT_BLANK_CALM,
+} from './sim/herding';
 import { Vec2 } from './sim/math';
-import { SENSE_COST, SeekKind, seekCost, senseMax, staminaMax } from './sim/skills';
-import { WorldView, escapeHtml } from './render/view';
-import { WEAPON_WORN_SECONDS, Weapon, killsDeer, weaponClass, weaponSpec, weaponWithArticle } from './sim/weapons';
-import { MONUMENT_MIN, MonumentDesign, finishSpec } from './sim/monuments';
+import {
+  seekCost,
+  SeekKind,
+  SENSE_COST,
+  senseMax,
+  staminaMax,
+} from './sim/skills';
+import { CROWN_COLOR, WorldView } from './render/view';
+import { drawHouse } from './buildings/building';
+import { escapeHtml, legendDot } from './buildings/format';
+import {
+  killsDeer,
+  Weapon,
+  WEAPON_WORN_SECONDS,
+  weaponClass,
+  weaponSpec,
+  weaponWithArticle,
+} from './sim/weapons';
 import { ZEPPELIN_HP } from './sim/zeppelin';
-import { ROAD_HALF_WIDTH, ROAD_MAX, ROAD_METER_COST, ROAD_SPEED } from './sim/roads';
+import {
+  ROAD_HALF_WIDTH,
+  ROAD_MAX,
+  ROAD_METER_COST,
+  ROAD_SPEED,
+} from './sim/roads';
 import { RoadPlan } from './roadPlan';
-import { COINS_PER_SHACK, ROD_REACH, SHACKS, SHACK_COST, SHACK_HP, SHACK_SHARE, Shack, ShackKind, WEAPON_SHARE, isWaypoint, seenByGhosts, shackCost, shackSpec } from './sim/shacks';
+import {
+  COINS_PER_SHACK,
+  ROD_REACH,
+  seenByGhosts,
+  Shack,
+  SHACK_COST,
+  SHACK_HP,
+  SHACK_SHARE,
+  shackCost,
+  ShackKind,
+  SHACKS,
+  shackSpec,
+  WEAPON_SHARE,
+} from './sim/shacks';
 import { Friend, friendsByTag } from './friends';
 import { contractLeft, contractTerms, contractTitle } from './contractMenu';
 
@@ -63,13 +119,14 @@ const SEEK_CHOICES: { kind: SeekKind; key: string; label: string }[] = [
   { kind: 'survival', key: '5', label: '<span class="survival">Survival</span> totem' },
 ];
 /** The places bots get angry at you for joining. */
-const FULL_PLACE: Record<CrowdedPlace, string> = { bloom: 'a full flower bloom', shoot: 'a full pigeon shoot', ball: 'a full keep-up game' };
+const FULL_PLACE: Record<CrowdedPlace, string> = { bloom: 'a full flower bloom', shoot: 'a full pigeon shoot', ball: 'a full keep-up game', crown: 'a full hidden crown game' };
 /** Your duel opponent or your killer, on the compass and the map. */
 const FOE_COLOR = '#ff4f6a';
 /** Survivors, when they light up, on the compass and the map. */
 const SURVIVOR_COLOR = '#ff8a1f';
 /** Your friends, on the compass and the map. */
 const FRIEND_COLOR = '#5cf28a';
+const CROWN = hex(CROWN_COLOR);
 /** What you protect for another player. */
 const CONTRACT_COLOR = '#7fd1ff';
 const SHOOT_RUNNING = '#ff9f40';
@@ -114,8 +171,8 @@ export class Hud {
   placing: { kind: ShackKind; problem: string | null; monument?: MonumentDesign } | null = null;
   /** Start placing a shack, turn the one being placed, or stop (wired to the input by the game loop). */
   onPlace: (kind: ShackKind) => void = () => {};
-  /** Open the window where you design your monument, before you place it. */
-  onDesignMonument: () => void = () => {};
+  /** Open the window where you design one of this kind, before you place it. */
+  onDesign: Partial<Record<ShackKind, () => void>> = {};
   onTurnShack: (dir: number) => void = () => {};
   /** The roads the waypoint being placed would get (set by the game loop). */
   roadPlan: RoadPlan | null = null;
@@ -160,6 +217,8 @@ export class Hud {
     /** Whether the shop window is open (then the prompt to open it is not needed). */
     private readonly shopOpen: () => boolean = () => false,
   ) {
+    // The buildings, after what the page itself has in the map's legend.
+    $('map-buildings').innerHTML = SHACKS.map((b) => (b.legend ? legendDot(b, `lg building${b.round ? ' round' : ''}`, b.legend) : '')).join('');
     $('hud').style.display = 'block';
     window.addEventListener('keydown', (e) => {
       if (e.target instanceof HTMLInputElement) return;
@@ -251,8 +310,8 @@ export class Hud {
       '<div class="title">Build <small><kbd>Z</kbd> closes</small></div>' +
       SHACKS.map(
         (s, i) =>
-          // Anyone may dream of a monument: its window tells how much it takes.
-          `<button data-key="${i + 1}" data-kind="${s.id}"${s.id !== 'monument' && this.me.coins < shackCost({ kind: s.id }) ? ' disabled' : ''}><kbd>${i + 1}</kbd><span class="label">${shackName(s.id)}<br><small>${s.blurb}</small></span><span class="price">${s.id === 'monument' ? `from ◉ ${shackCost({ kind: s.id, monument: { size: MONUMENT_MIN } })}` : `◉ ${shackCost({ kind: s.id })}${isWaypoint(s.id) ? '+' : ''}`}</span></button>`,
+          // One you design first says in its window how much it takes.
+          `<button data-key="${i + 1}" data-kind="${s.id}"${!s.designed && this.me.coins < s.cost ? ' disabled' : ''}><kbd>${i + 1}</kbd><span class="label">${shackName(s.id)}<br><small>${s.blurb}</small></span><span class="price">${s.designed ? 'from ' : ''}◉ ${s.cost}${s.roads ? '+' : ''}</span></button>`,
       ).join('') +
       (short ? `<p class="note">You have ◉ ${this.me.coins}: a shack costs ◉ ${SHACK_COST}.</p>` : '') +
       `<p class="small">Of everything others buy at a shack, you get ${Math.round(SHACK_SHARE * 100)}%, at a smithy or bowyer ${Math.round(WEAPON_SHARE * 100)}%. ` +
@@ -264,7 +323,7 @@ export class Hud {
 
   private chooseBuild(kind: ShackKind) {
     this.setBuildMenu(false);
-    if (kind === 'monument') this.onDesignMonument();
+    if (shackSpec(kind).designed) this.onDesign[kind]?.();
     else this.onPlace(kind);
   }
 
@@ -476,6 +535,13 @@ export class Hud {
         `<div class="seek">${arrow(lit.pos, SURVIVOR_COLOR)}<span>Survivor ${escapeHtml(lit.name)}${n > 1 ? ` and ${n - 1} more` : ''} · +${this.sim.pay.bounty} a kill · ${Math.round(dist(me.pos, lit.pos))} m</span></div>`,
       );
     }
+    // Where the crown last glinted: a fresh trail for whoever looks for it.
+    const crown = sim.crownNear(me);
+    if (crown?.glint && !me.crown && sim.time - crown.glint.at < CROWN_GLINT_EVERY) {
+      compassRows.push(
+        `<div class="seek">${arrow(crown.glint.pos, CROWN)}<span>The crown glinted here ${Math.round(sim.time - crown.glint.at)} s ago · ${Math.round(dist(me.pos, crown.glint.pos))} m</span></div>`,
+      );
+    }
     // The contracts of other players that you took: the way to what you protect, and whom to kill (Q shows where they are).
     for (const o of sim.contracts) {
       if (!o.takers.includes(me.id)) continue;
@@ -530,6 +596,7 @@ export class Hud {
     this.memoryPrimed = true;
 
     this.warnOfAvengers();
+    this.crownNews();
     this.news();
 
     // Status line: ghost, quest, game, or where to go.
@@ -567,6 +634,8 @@ export class Hud {
           : q.kind === 'devil'
           ? `<b class="devil">Devil quest</b> · ${left} · ${q.count} kill${q.count === 1 ? '' : 's'} · +${this.sim.pay.kill} a kill, <b>+${COINS_PER_SHACK}</b> for bringing down a shack${this.nearestShackText((s) => s.owner !== me.id)} · ${attack}`
           : `<b class="angel">Angel quest</b> · ${left} · ${q.count} devil${q.count === 1 ? '' : 's'} killed or disarmed · +${this.sim.pay.devil} a devil (horns, a tail and a red name rim) · ${attack}`;
+    } else if (crown && (me.crown || !stalking)) {
+      this.status.innerHTML = this.crownText(crown);
     } else if (sg && range && !stalking) {
       this.status.innerHTML =
         `<b class="shoot">Pigeon shoot</b> · ${pigeonsLeft(sim, sg)} pigeons left` +
@@ -638,6 +707,7 @@ export class Hud {
         this.status.innerHTML =
           '<b>Flowers</b> bloom somewhere: see where others are picking, or <kbd>B</kbd> to find a flower. ' +
           (shoots.length ? `<span class="shoot">Pigeon shoot</span>: ${shoots[0]}. ` : '') +
+          this.nearestCrownText() +
           (rally ? `<span class="keepup">Keep-up</span>: a rally is on ${this.where(rally.arena.center)}. ` : '') +
           this.shackText() +
           'Hold <kbd>Tab</kbd> for the map.';
@@ -665,7 +735,7 @@ export class Hud {
     else if (this.placing)
       prompt = this.placing.problem
         ? `<span class="warn">You cannot build here: ${this.placing.problem}</span>${this.roadsCost() ? ' · digits: roads on and off' : ''} · <kbd>X</kbd> cancels`
-        : `<kbd>F</kbd>/click: build ${shackSpec(this.placing.kind).article} here for ◉ ${shackCost(this.placing) + this.roadsCost()}${this.placing.kind === 'rod' ? this.rodGuards() : isWaypoint(this.placing.kind) ? this.gateText() + this.roadsText() : ''} · mouse wheel or <kbd>Z</kbd>: turn it · <kbd>X</kbd> cancels`;
+        : `<kbd>F</kbd>/click: build ${shackSpec(this.placing.kind).article} here for ◉ ${shackCost(this.placing) + this.roadsCost()}${this.placingText(this.placing.kind)} · mouse wheel or <kbd>Z</kbd>: turn it · <kbd>X</kbd> cancels`;
     else if (me.ritual)
       prompt = `${me.ritual.kind === 'duel' ? 'Calling for a duel' : me.ritual.kind === 'devil' ? 'Sensing the nearest devil' : me.ritual.kind === 'flowerGuide' ? 'Sensing the way to a flower' : 'Sensing your opponent'}… keep still · ${Math.round(sim.ritualProgress(me) * 100)}%`;
     else if (me.steal) prompt = `Picking ${escapeHtml(sim.player(me.steal.victim)?.name ?? '')}'s pocket… stay behind them · ${Math.round(sim.stealProgress(me) * 100)}%`;
@@ -693,6 +763,9 @@ export class Hud {
       prompt = me.carried
         ? `Press <kbd>E</kbd> to swap your ${weaponSpec(me.carried)!.name.toLowerCase()} for the ${name} on the ground`
         : `Press <kbd>E</kbd> to pick up the ${name}`;
+    } else if (sim.takeableCrown(me)) {
+      const wearer = sim.player(sim.takeableCrown(me)!.wearer ?? -1);
+      prompt = wearer ? `Press <kbd>E</kbd> to take the crown from ${escapeHtml(wearer.name)}!` : 'Press <kbd>E</kbd> to take the crown, and hide';
     } else if (mark)
       prompt = mark.problem
         ? `You cannot steal from ${escapeHtml(mark.victim.name)}: ${mark.problem}`
@@ -820,36 +893,15 @@ export class Hud {
     return best;
   }
 
-  /** For the building prompt: how many buildings a lightning rod placed here would guard. */
-  private rodGuards() {
-    const at = this.sim.buildSpot(this.me, this.view.cameraYaw);
-    const n = this.sim.shacks.filter((s) => s.kind !== 'rod' && dist(s.pos, at) <= ROD_REACH).length;
-    if (!n) return ' (no building within reach yet)';
-    return ` (it guards ${n === 1 ? '1 building' : `${n} buildings`} within ${ROD_REACH} m)`;
-  }
-
   /** What the roads of the waypoint being placed cost. */
   private roadsCost() {
     return (this.roadPlan?.chosen() ?? []).reduce((sum, r) => sum + r.cost, 0);
   }
 
-  /** For the building prompt: what a teleporter here would be linked to. */
-  private gateText() {
-    if (this.placing?.kind !== 'teleporter') return '';
-    const to = this.roadPlan?.gate(this.me);
-    const others = this.sim.freeGates(this.me).length;
-    if (!others) return ', the first of two: it works once a second one is linked to it';
-    const which = to ? `linked to ${to.owner === this.me.id ? 'your' : `${escapeHtml(to.ownerName)}'s`} teleporter ${this.where(to.pos)}` : 'linked to none yet';
-    return `, ${which} (<kbd>0</kbd>: ${to && others === 1 ? 'no link' : 'another'})`;
-  }
-
-  /** For the building prompt: the roads a waypoint here would get, and how to choose them. */
-  private roadsText() {
-    const plan = this.roadPlan;
-    if (!plan?.roads.length) return ` (no other waypoint within ${ROAD_MAX} m to run a road to yet)`;
-    const n = plan.chosen().length;
-    const keys = plan.roads.length === 1 ? '<kbd>1</kbd>' : `<kbd>1</kbd>–<kbd>${plan.roads.length}</kbd>`;
-    return ` with ${n === 0 ? 'no road' : n === 1 ? '1 road' : `${n} roads`} · ${keys}: roads on and off`;
+  /** What the kind being placed has to say about this spot. */
+  private placingText(kind: ShackKind) {
+    const { sim, me } = this;
+    return shackSpec(kind).placing?.({ sim, me, at: sim.buildSpot(me, this.view.cameraYaw), plan: this.roadPlan ?? null, where: (p) => this.where(p) }) ?? '';
   }
 
   private nearestShack(filter: (s: Shack) => boolean = () => true) {
@@ -939,7 +991,7 @@ export class Hud {
       lines.push(
         hunters.length
           ? `${EMOTES.angry} ${hunters.map((q) => `<b>${escapeHtml(q.name)}</b>`).join(' and ')} ${hunters.length === 1 ? 'is' : 'are'} out to kill you for joining ${FULL_PLACE[angry.place]}: get away!`
-          : `${EMOTES.angry} You joined ${FULL_PLACE[angry.place]}: leave, or the AI players here may attack you`,
+          : `${EMOTES.angry} You joined ${FULL_PLACE[angry.place]}: leave, or the AI players here may ${sim.world.zone.botsFight ? 'attack you' : 'sling stones at you'}`,
       );
     // A devil close by, seen or not: you learn that one is near, not where (B → Find a devil shows the way).
     if (sim.devilNear(this.me))
@@ -962,6 +1014,49 @@ export class Hud {
   welcome() {
     const { title, danger } = this.sim.world.zone;
     if (danger) this.pop(`${title}<br><small>${danger}</small>`, 'zone');
+  }
+
+  /** The status line around a crown: what to do, for its wearer and for whoever looks for it. */
+  private crownText(c: CrownSpot): string {
+    const { sim, me } = this;
+    const name = '<b class="crown">Hidden crown</b>';
+    const left = c.until === null ? '' : ` · <b${c.until - sim.time < 30 ? ' class="warn"' : ''}>${fmt(c.until - sim.time)}</b> until it disappears`;
+    if (me.crown) {
+      if (sim.time < me.crown.glintUntil) return `${name}${left} · <span class="warn"><b>It glints: everyone sees you!</b></span> In a moment you vanish: get ready to dash`;
+      if (sim.isVeiled(me)) return `${name}${left} · nobody can see you for <b>${Math.ceil(me.crown.veilUntil - sim.time)} s</b>: dash to another place, then <kbd>C</kbd> to sneak`;
+      const pay = sim.crownPay(c);
+      return (
+        `${name}${left} · ${sim.crownLingers(c) ? `<span class="warn">you have been here for over ${CROWN_LINGER} s: move on, or it pays nothing</span>` : pay ? `<b>+${pay}</b> every ${CROWN_PAY_SECONDS} s${pay > sim.pay.crown ? ', double with someone this close!' : ''}` : `<span class="warn">nobody within ${CROWN_HUNT} m: it pays nothing. Go back to where they look for you</span>`}` +
+        ` · it glints in ${Math.max(0, Math.ceil(c.glintAt - sim.time))} s · <kbd>C</kbd>: sneak, almost as fast as you walk`
+      );
+    }
+    if (c.wearer === null) return `${name}${left} · it lies ${this.where(c.pos)}: take it and hide. It pays while others look for you${this.paying('competitiveSafe')}`;
+    const wearer = sim.player(c.wearer);
+    if (wearer && sim.canSeePlayer(me, wearer)) return `${name}${left} · <b>there is ${escapeHtml(wearer.name)}</b>, ${this.where(wearer.pos)}: get to them and take it with <kbd>E</kbd>`;
+    return `${name}${left} · <b>${escapeHtml(wearer?.name ?? 'Someone')}</b> hides around here with it. Keep looking right at where they may be for ${CROWN_SPOT_SECONDS} s to see them, and watch for the glint`;
+  }
+
+  /** Where the nearest crown is, for the status line when nothing else is going on. */
+  private nearestCrownText(): string {
+    const { sim, me } = this;
+    const c = sim.crowns.filter((x) => sim.hasCrown(x)).sort((a, b) => dist(me.pos, a.known.pos) - dist(me.pos, b.known.pos))[0];
+    return c ? `<span class="crown">Hidden crown</span>: ${c.wearer === null ? '' : 'last seen '}${this.where(c.known.pos)}. ` : '';
+  }
+
+  private crownSeq = 0;
+  /** You got the crown, or lost it: a banner. */
+  private crownNews() {
+    for (const e of this.sim.events) {
+      if (e.seq <= this.crownSeq) continue;
+      this.crownSeq = e.seq;
+      if (this.sim.time - e.t > 3) continue;
+      if (e.type === 'crown' && e.involves[0] === this.me.id) this.pop(`You have the crown: hide!<br><small>Nobody can see you for ${CROWN_VEIL} seconds</small>`);
+      else if (e.type === 'crown' && e.involves[1] === this.me.id) this.pop(`${escapeHtml(this.sim.player(e.involves[0])?.name ?? 'Someone')} took your crown!`, 'threat');
+      else if (e.type === 'crownDrop' && e.involves[0] === this.me.id) {
+        const why = this.me.ghost ? 'you died' : 'you got on a bike or zeppelin';
+        this.pop(`You lost the crown<br><small>${why}</small>`, 'threat');
+      } else if (e.type === 'crownGone' && e.involves[0] === this.me.id) this.pop('The crown disappeared: its time was up<br><small>Another comes up somewhere else soon</small>');
+    }
   }
 
   private celebrate(t: Totem) {
@@ -1147,6 +1242,19 @@ export class Hud {
       ctx.fillStyle = this.view.debug ? debugPigeon[pg.state]! : '#e8edf3';
       ctx.fillRect(tx(pg.pos.x) - 1.5 * k, tz(pg.pos.z) - 1.5 * k, 3 * k, 3 * k);
     }
+    // Hidden crowns: a square where the crown lies, was taken or last glinted (never where its wearer is, except in debug mode).
+    for (const c of sim.crowns) {
+      if (!sim.hasCrown(c)) continue;
+      const known = c.wearer === null || this.view.debug;
+      const at = known ? c.pos : c.known.pos;
+      ctx.globalAlpha = known ? 1 : Math.max(0.2, 1 - (sim.time - c.known.at) / CROWN_GLINT_EVERY);
+      ctx.fillStyle = CROWN;
+      ctx.strokeStyle = '#000';
+      ctx.lineWidth = k;
+      ctx.fillRect(tx(at.x) - 4 * k, tz(at.z) - 3 * k, 8 * k, 6 * k);
+      ctx.strokeRect(tx(at.x) - 4 * k, tz(at.z) - 3 * k, 8 * k, 6 * k);
+      ctx.globalAlpha = 1;
+    }
     // Keep-up fields: a round post mark, and the ball when one is in the air.
     for (const f of sim.fields) {
       const a = f.arena;
@@ -1200,67 +1308,15 @@ export class Hud {
         ctx.stroke();
       }
     }
-    // Shacks (for ghosts only the markets): a house in the shack's colour, with a white rim when it is yours. A market has a gold coin in it.
-    // A lightning rod is a zigzag bolt, with a faint ring around what it guards.
-    {
-      for (const shack of sim.shacks) {
-        if (me.ghost && !seenByGhosts(shack.kind)) continue;
-        const x = tx(shack.pos.x);
-        const z = tz(shack.pos.z);
-        ctx.fillStyle = hex(shackSpec(shack.kind).color);
-        ctx.strokeStyle = shack.owner === me.id ? '#fff' : '#000';
-        ctx.lineWidth = (shack.owner === me.id ? 2 : 1) * k;
-        ctx.beginPath();
-        if (shack.monument) {
-          // A little statue on a plinth, in what it is made of.
-          ctx.fillStyle = hex(finishSpec(shack.monument.finish).color);
-          ctx.rect(x - 5 * k, z + 3 * k, 10 * k, 3 * k);
-          ctx.rect(x - 2 * k, z - 3 * k, 4 * k, 6 * k);
-          ctx.moveTo(x + 2.5 * k, z - 5.5 * k);
-          ctx.arc(x, z - 5.5 * k, 2.5 * k, 0, Math.PI * 2);
-          ctx.stroke();
-          ctx.fill();
-          continue;
-        }
-        if (isWaypoint(shack.kind)) {
-          ctx.arc(x, z, (shack.kind === 'teleporter' ? 5 : 3) * k, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.stroke();
-          continue;
-        }
-        if (shack.kind === 'rod') {
-          ctx.moveTo(x + 2 * k, z - 7 * k);
-          ctx.lineTo(x - 4 * k, z + 1 * k);
-          ctx.lineTo(x, z + 1 * k);
-          ctx.lineTo(x - 2 * k, z + 7 * k);
-          ctx.lineTo(x + 4 * k, z - 1 * k);
-          ctx.lineTo(x, z - 1 * k);
-          ctx.closePath();
-          ctx.fill();
-          ctx.stroke();
-          ctx.globalAlpha = shack.spent ? 0.25 : 0.5;
-          ctx.strokeStyle = ctx.fillStyle;
-          ctx.lineWidth = k;
-          ctx.beginPath();
-          ctx.arc(x, z, ROD_REACH * s, 0, Math.PI * 2);
-          ctx.stroke();
-          ctx.globalAlpha = 1;
-          continue;
-        }
-        ctx.moveTo(x - 5 * k, z + 5 * k);
-        ctx.lineTo(x - 5 * k, z - 1 * k);
-        ctx.lineTo(x, z - 6 * k);
-        ctx.lineTo(x + 5 * k, z - 1 * k);
-        ctx.lineTo(x + 5 * k, z + 5 * k);
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
-        if (shack.kind !== 'fun') continue;
-        ctx.fillStyle = '#ffcc33';
-        ctx.beginPath();
-        ctx.arc(x, z + 1 * k, 2.2 * k, 0, Math.PI * 2);
-        ctx.fill();
-      }
+    // Buildings (for ghosts only the markets), each with the symbol of its kind, and a white rim when it is yours.
+    for (const shack of sim.shacks) {
+      if (me.ghost && !seenByGhosts(shack.kind)) continue;
+      const spec = shackSpec(shack.kind);
+      ctx.fillStyle = hex(spec.color);
+      ctx.strokeStyle = shack.owner === me.id ? '#fff' : '#000';
+      ctx.lineWidth = (shack.owner === me.id ? 2 : 1) * k;
+      ctx.beginPath();
+      (spec.draw ?? drawHouse)({ ctx, x: tx(shack.pos.x), z: tz(shack.pos.z), k, s, shack });
     }
 
     // Contracts for the taking (a gold dot by who or what they hang on), and what you protect (a blue ring).
@@ -1413,6 +1469,7 @@ function attackHint(sim: Sim, me: Player): string {
   if (sim.aloft(me) && cls !== 'bow') return '<span class="warn">nobody is in reach from up here: bring a bow, or the slingshot</span>';
   if (!cls) return '';
   if (me.item === 'slingshot') return '<kbd>F</kbd>/click: sling a stone (it stuns, but kills nobody: buy a weapon at a shack)';
-  if (cls === 'shield') return '<kbd>F</kbd>/click: raise the shield (hold to keep it up; push it into someone to take their weapon)';
+  if (cls === 'shield') return '<kbd>F</kbd>/click (either button): raise the shield (hold to keep it up; push it into someone to take their weapon)';
+  if (me.item === 'swordShield') return '<kbd>F</kbd>/click: swing · hold right click: raise the shield';
   return `<kbd>F</kbd>/click: ${cls === 'bow' ? 'shoot' : 'swing'}`;
 }

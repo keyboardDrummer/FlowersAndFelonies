@@ -1,13 +1,36 @@
 import { describe, expect, it } from 'vitest';
 import { AIDirector, botType } from '../src/sim/ai';
 import { Rng } from '../src/sim/math';
-import { PUBLIC_PLAYERS, balanceBots, populate, worldOptionsFor } from '../src/sim/roster';
-import { PlayerInput, Sim, SimCounters, emptyInput } from '../src/sim/sim';
+import {
+  balanceBots,
+  populate,
+  PUBLIC_PLAYERS,
+  worldOptionsFor,
+} from '../src/sim/roster';
+import {
+  emptyInput,
+  PlayerInput,
+  Sim,
+  SimCounters,
+} from '../src/sim/sim';
 import { World } from '../src/sim/world';
 import { ZONES } from '../src/sim/zones';
-import { BUILD_ID, Guest, InputPump, SessionMeta, Snapshot, publicPeerId, wireState } from '../src/net';
-import { Reassembler, frameBytes, frames } from '../src/wire';
-import { WireState, diff, patch, toWire } from '../src/sync';
+import {
+  BUILD_ID,
+  Guest,
+  InputPump,
+  publicPeerId,
+  SessionMeta,
+  Snapshot,
+  wireState,
+} from '../src/net';
+import { frameBytes, frames, Reassembler } from '../src/wire';
+import {
+  diff,
+  patch,
+  toWire,
+  WireState,
+} from '../src/sync';
 import { Candidate, hostScore, succession } from '../src/quality';
 import { carryOn } from '../src/session';
 

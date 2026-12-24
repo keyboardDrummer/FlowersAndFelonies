@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { MANUAL_SECTIONS } from '../src/manual';
-import { COINS_PER_DEVIL, COINS_PER_FLOWER, COINS_PER_KILL, REVENGE_REWARD, SURVIVAL_BOUNTY, SURVIVAL_PAY } from '../src/sim/sim';
+import {
+  COINS_PER_DEVIL,
+  COINS_PER_FLOWER,
+  COINS_PER_KILL,
+  REVENGE_REWARD,
+  SURVIVAL_BOUNTY,
+  SURVIVAL_PAY,
+} from '../src/sim/sim';
 
 describe('manual', () => {
   it('covers the basics, keys, skills, games and scoring', () => {

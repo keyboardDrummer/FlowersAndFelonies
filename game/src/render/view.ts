@@ -1,65 +1,134 @@
+import type { MonumentLook } from './monuments';
 import * as THREE from 'three';
-import { EMOTES, EMOTE_TEXT } from '../sim/emotes';
+import { EMOTE_TEXT, EMOTES } from '../sim/emotes';
 import { inViewCone, Mover, ViewConePass } from './viewCone';
 import { Lava, ribbon } from './lava';
-import { ZoneAir, ZoneLook, dotTexture, lookOf } from './zoneLooks';
+import {
+  dotTexture,
+  lookOf,
+  ZoneAir,
+  ZoneLook,
+} from './zoneLooks';
 import { StormViews } from './storm';
 import { CSS2DObject, CSS2DRenderer } from 'three/examples/jsm/renderers/CSS2DRenderer.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { Rng, Vec2, angleDiff, dist, heading, nearCopy, sub, wrapDelta } from '../sim/math';
 import {
+  angleDiff,
+  dist,
+  heading,
+  nearCopy,
+  Rng,
+  sub,
+  Vec2,
+  wrapDelta,
+} from '../sim/math';
+import {
+  Arrow,
   ARROW_LAUNCH_HEIGHT,
   ARROW_SPEED,
-  Arrow,
-  DroppedWeapon,
-  BallField,
   BALL_RESERVE,
+  BallField,
+  BLOOM_RADIUS,
+  bloomPos,
+  DroppedWeapon,
   Flower,
+  ghostOnly,
+  Pigeon,
+  pigeonAt,
+  Player,
+  Sim,
   STILL_SECONDS,
-  SPOT_SECONDS,
+  SURVIVAL_GATHER_SECONDS,
+  SURVIVAL_RANGE,
   SWORD_ARC,
   SWORD_FINISHER_ARC,
   SWORD_FINISHER_RANGE,
   SWORD_RANGE,
-  SURVIVAL_GATHER_SECONDS,
-  SURVIVAL_RANGE,
-  Pigeon,
-  Player,
-  Sim,
   Totem,
   TotemKind,
-  pigeonAt,
-  ghostOnly,
-  BLOOM_RADIUS,
-  bloomPos,
 } from '../sim/sim';
 import { PLAYER_RADIUS } from '../sim/constants';
-import { Arena, Bridge, STREAM_HALF_WIDTH, World } from '../sim/world';
-import { COSMETICS, Outfit, SLOTS, Slot } from '../sim/cosmetics';
-import { buildCosmetic, displayModel } from './cosmetics';
-import { buildWeapon, onLeftArm, weaponDisplay } from './weapons';
-import { PREVIEW, buildBuilding, shackPreview } from './shacks';
-import { pavingMesh, roadGeometry, roadMesh } from './roads';
+import {
+  Arena,
+  Bridge,
+  STREAM_HALF_WIDTH,
+  World,
+} from '../sim/world';
+import { Outfit, Slot, SLOTS } from '../sim/cosmetics';
+import { buildCosmetic } from './cosmetics';
+import {
+  buildWeapon,
+  offHand,
+  onLeftArm,
+  weaponDisplay,
+} from './weapons';
+import {
+  buildBuilding,
+  buildLifeless,
+  MODELS,
+  PREVIEW,
+  shackPreview,
+} from '../buildings/models';
+import { escapeHtml } from '../buildings/format';
+import { roadGeometry, roadMesh } from './roads';
 import { RoadPlan } from '../roadPlan';
-import { Picture, Sharpness, loadPicture } from '../quality';
+import { loadPicture, Picture, Sharpness } from '../quality';
 import { mergeStatic } from './merge';
 import { GpuTimer } from './gpuTimer';
-import { Shack, ShackKind, extraRoom, isWaypoint, seenByGhosts, shackBody, shackHeight, shackSpec } from '../sim/shacks';
-import { MonumentLook, disposeMonument, twinkle } from './monuments';
-import { finishSpec, monumentHp, monumentWear } from '../sim/monuments';
+import {
+  extraRoom,
+  seenByGhosts,
+  Shack,
+  shackBody,
+  shackHeight,
+  shackHp,
+  ShackKind,
+  shackSpec,
+} from '../sim/shacks';
 import { bootLift, buildBoot } from './boots';
 import { Boot } from '../sim/boots';
-import { ROTTEN_MAT, buildMushroom } from './mushrooms';
+import { buildMushroom, ROTTEN_MAT } from './mushrooms';
 import type { Mushroom } from '../sim/mushrooms';
-import { DeerModel, buildDeer } from './deer';
-import { DEER_GONE_SECONDS, DEER_SPEED, DODGE_HOP, DODGE_LAND, DEER_SIGHT, alive, deerWatches } from '../sim/herding';
+import { buildCrown } from './crown';
+import { CrownSpot } from '../sim/crown';
+import { buildDeer, DeerModel } from './deer';
+import {
+  alive,
+  DEER_GONE_SECONDS,
+  DEER_SIGHT,
+  DEER_SPEED,
+  deerWatches,
+  DODGE_HOP,
+  DODGE_LAND,
+} from '../sim/herding';
 import { contractFull } from '../sim/contracts';
-import { BIKE_SEAT_GAP, Bike } from '../sim/bike';
-import { BikeModel, SEAT_LIFT, WHEEL_R, buildBike } from './bike';
-import { HULL_UP, PLACES, ZEPPELIN_HEIGHT, ZEPPELIN_HP, Zeppelin, onDeck } from '../sim/zeppelin';
-import { ZeppelinModel, buildZeppelin } from './zeppelin';
+import { Bike, BIKE_SEAT_GAP } from '../sim/bike';
+import {
+  BikeModel,
+  buildBike,
+  SEAT_LIFT,
+  WHEEL_R,
+} from './bike';
+import {
+  HULL_UP,
+  onDeck,
+  PLACES,
+  Zeppelin,
+  ZEPPELIN_HEIGHT,
+  ZEPPELIN_HP,
+} from '../sim/zeppelin';
+import { buildZeppelin, ZeppelinModel } from './zeppelin';
 import { staminaMax } from '../sim/skills';
-import { BASH_RANGE, BLOCK_ARC, WEAPONS, Weapon, shotStats, weaponClass, weaponSpec } from '../sim/weapons';
+import {
+  BASH_RANGE,
+  BLOCK_ARC,
+  isWeapon,
+  shotStats,
+  Weapon,
+  weaponClass,
+  WEAPONS,
+  weaponSpec,
+} from '../sim/weapons';
 
 const hex = (c: number) => '#' + c.toString(16).padStart(6, '0');
 
@@ -166,9 +235,6 @@ interface ShackView {
   hitAt: number;
   smokeAt: number;
   fellAt: number | null;
-  /** A market shows off a different item every few seconds: which one now, and since when. */
-  showing: number;
-  shownAt: number;
 }
 /** A fallen shack collapses in this time, and its rubble lies there this long. */
 const COLLAPSE_SECONDS = 0.45;
@@ -297,6 +363,8 @@ const SLASH_MAT = new THREE.MeshBasicMaterial({
   blending: THREE.AdditiveBlending,
 });
 /** The colours of a pigeon shoot's marker: free, running, resting. */
+/** The colour of the crowns, on the map and in debug mode. */
+export const CROWN_COLOR = 0xffc21a;
 export const SHOOT_COLORS = { free: 0x6ab7ff, running: 0xff9f40, resting: 0x999999 };
 
 /**
@@ -449,6 +517,7 @@ export class WorldView {
   /** The deer: how far each has faded in, its stride, and how far its head is down. */
   private deerBeams: THREE.Mesh[] = [];
   private mushroomBeams: THREE.Mesh[] = [];
+  private crownBeams: THREE.Mesh[] = [];
   private deerViews = new Map<number, DeerModel & { shown: number; stride: number; graze: number }>();
   /** Mushrooms, with a glow above that draws the eye from afar. */
   private mushrooms = new Map<number, { root: THREE.Group; glow: THREE.Sprite; shown: number; rotten: boolean }>();
@@ -465,6 +534,8 @@ export class WorldView {
   private arrowViews: THREE.Group[] = [];
   private pigeonViews = new Map<number, PigeonView>();
   private shootMarkers: GameMarker[] = [];
+  /** The hidden crowns: the crown itself, and a glow around it on the ground. */
+  private crownViews: { crown: THREE.Group; glow: THREE.Sprite }[] = [];
   /** Weapons on the ground, by id. */
   private dropViews = new Map<number, THREE.Object3D>();
   private shackViews = new Map<number, ShackView>();
@@ -479,7 +550,7 @@ export class WorldView {
   /** 0 in the sun, 1 under a storm cloud: the light dims. */
   private gloom = 0;
   private senseBeam!: THREE.Mesh;
-  /** Debug mode: shows what players should not know: the middle and the edge of each bloom, where all deer and mushrooms are, and every pigeon. */
+  /** Debug mode: shows what players should not know: the middle and the edge of each bloom, where all deer, mushrooms and crowns are, and every pigeon. */
   debug = false;
   private bloomViews: { beam: THREE.Mesh; edge: THREE.Mesh }[] = [];
   private sparkleTexture = makeSparkleTexture();
@@ -945,6 +1016,19 @@ export class WorldView {
     this.placeBeams(this.mushroomBeams, growing, () => 0xb050ff);
   }
 
+  /** Debug mode: a thin beam on every crown, gold while it lies there, pink while someone wears it. */
+  private updateCrownDebug() {
+    const crowns = this.debug ? this.sim.crowns.filter((c) => this.sim.hasCrown(c)) : [];
+    this.placeBeams(this.crownBeams, crowns, (c) => (c.wearer === null ? CROWN_COLOR : 0xff3fa4));
+    // Down to the ground, and through whatever its wearer hides in.
+    for (const beam of this.crownBeams) {
+      beam.position.y -= 1.5;
+      const mat = beam.material as THREE.MeshBasicMaterial;
+      mat.depthTest = false;
+      mat.opacity = 0.8;
+    }
+  }
+
   /** Puts a thin beam on each of these, and hides the beams left over. */
   private placeBeams<T extends { pos: Vec2 }>(beams: THREE.Mesh[], on: T[], color: (t: T) => number) {
     while (beams.length < on.length) {
@@ -1397,6 +1481,59 @@ export class WorldView {
     this.players.delete(id);
   }
 
+  /** The hidden crowns: on the ground with a glow, or on the head of whoever wears it, for those who see them. */
+  private drawCrowns(time: number) {
+    const { sim } = this;
+    const w = sim.world;
+    while (this.crownViews.length < sim.crowns.length) {
+      const glow = new THREE.Sprite(
+        new THREE.SpriteMaterial({ map: this.sparkleTexture, color: 0xffd23f, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }),
+      );
+      const crown = buildCrown();
+      this.scene.add(crown, glow);
+      this.crownViews.push({ crown, glow });
+    }
+    this.crownViews.forEach(({ crown, glow }, i) => {
+      const c: CrownSpot | undefined = sim.crowns[i];
+      const here = !!c && sim.hasCrown(c);
+      crown.visible = glow.visible = false;
+      if (!here) return;
+      if (c.wearer === null) {
+        const at = this.near(c.pos);
+        const ground = w.groundAt(c.pos);
+        crown.visible = glow.visible = true;
+        crown.position.set(at.x, ground + 0.35 + 0.08 * Math.sin(time * 2), at.z);
+        crown.rotation.set(0, time, 0);
+        crown.scale.setScalar(1.6);
+        glow.position.set(at.x, ground + 0.7, at.z);
+        glow.scale.setScalar(2.2 + 0.3 * Math.sin(time * 4));
+        return;
+      }
+      // (Only for those who see the wearer: a crown floating about would give them away.)
+      const p = sim.player(c.wearer);
+      const pv = p && this.players.get(p.id);
+      if (!p || !pv?.root.visible || !sim.canSeePlayer(this.viewer, p)) {
+        // Debug mode: it does show where someone hides with it.
+        crown.visible = this.debug;
+        const at = this.near(c.pos);
+        crown.position.set(at.x, w.groundAt(c.pos) + 1.4, at.z);
+        crown.rotation.set(0, time, 0);
+        crown.scale.setScalar(1.6);
+        return;
+      }
+      crown.visible = true;
+      crown.scale.setScalar(1.15);
+      pv.head.updateWorldMatrix(true, false);
+      crown.position.set(0, Math.max(0.3, pv.haloY - 0.3), 0).applyMatrix4(pv.head.matrixWorld);
+      pv.head.getWorldQuaternion(crown.quaternion);
+      if (p.crown && sim.time < p.crown.glintUntil) {
+        glow.visible = true;
+        glow.position.copy(crown.position);
+        glow.scale.setScalar(3.5 + Math.sin(time * 20));
+      }
+    });
+  }
+
   /** Mushrooms the viewer can see grow into view; a picked one shrinks away, a rotten one goes brown and slumps. */
   private updateMushrooms(me: Player, dt: number, time: number) {
     const sim = this.sim;
@@ -1545,7 +1682,7 @@ export class WorldView {
       // A hidden sneaker you have been looking at, but not long enough to spot, fades in bit by bit.
       const seen = sim.canSeePlayer(me, p);
       const since = me.watching[p.id];
-      const glimpse = seen ? 1 : since !== undefined ? Math.min(1, (sim.time - since) / SPOT_SECONDS) : 0;
+      const glimpse = seen ? 1 : since !== undefined ? Math.min(1, (sim.time - since) / sim.spotSeconds(p)) : 0;
       pv.root.visible = dView < 120 && glimpse > 0;
       if (!pv.root.visible) {
         pv.labelObj.visible = false;
@@ -1654,7 +1791,7 @@ export class WorldView {
       for (const f of pv.flappers) f.obj.rotation.y = f.side * (0.35 + Math.sin(time * (p.ghost ? 3 : 2 + speed)) * 0.3);
       // A sneaking player is drawn see-through. Put the solid look back before a ghost
       // takes over the materials, so the ghost keeps the solid ones to return to.
-      const seeThrough = p.sneaking && !p.ghost;
+      const seeThrough = (p.sneaking || sim.isVeiled(p)) && !p.ghost;
       if (!seeThrough && pv.seeThrough) this.setSeeThrough(pv, false);
       if (p.ghost !== pv.ghost) this.setGhost(pv, p.ghost);
       if (seeThrough) this.setSeeThrough(pv, true, seen ? SNEAK_OPACITY : GLIMPSE_OPACITY * glimpse);
@@ -1740,11 +1877,13 @@ export class WorldView {
       this.flowers.delete(id);
     }
 
+    this.drawCrowns(time);
     this.updateMushrooms(me, dt, time);
     this.updateDeer(me, dt, time);
     this.updateBloomDebug();
     this.updateDeerDebug();
     this.updateMushroomDebug();
+    this.updateCrownDebug();
 
     // Sixth sense beam on the sensed flower.
     const sensed = me.sense && me.sense.flowerId !== null ? sim.flower(me.sense.flowerId) : undefined;
@@ -1864,6 +2003,8 @@ export class WorldView {
         this.burst(e.at, y + 0.3, [0xfff27a, 0xffffff, 0x9fd4ff], 30, 6, 10, 1.2);
       } else if (e.type === 'kill') this.burst(e.at, y + 0.9, [0xdff6ff, 0xffffff], 24, 2.2, -1.5);
       else if (e.type === 'disarm') this.burst(e.at, y + 1.2, [0xffd54a, 0xfff2b0, 0xdfe5ec], 30, 5, 9);
+      else if (e.type === 'glint') this.burst(e.at, y + 1.4, [0xffd23f, 0xfff2b0, 0xffffff], 40, 4, 1.5, 1.3);
+      else if (e.type === 'crown') this.burst(e.at, y + 1.2, [0xffd23f, 0xfff2b0], 24, 3, 3);
       else if (e.type === 'block') this.burst(e.at, y + 1.1, [0xfff2b0], 10, 4, 6);
       else if (e.type === 'bikeEnd') this.burst(e.at, y + 0.5, [0x1f9e8f, 0xc9d1d9, 0x2b2b33], 34, 4, 9, 1.6);
       else if (e.type === 'zeppelinHit') this.burst(e.at, e.y ?? y, [0xfff3df, 0xe6b23c, 0x4a3020], 16, 4, 7, 1.8);
@@ -2364,7 +2505,7 @@ export class WorldView {
     pv.flame.visible = !p.ghost && p.quest?.kind === 'survival';
     if (pv.flame.visible) pv.flame.scale.y = 1 + Math.sin(sim.time * 9 + p.id) * 0.18;
     pv.beacon.visible = sim.isRevealed(p);
-    for (const [id, o] of pv.gear) o.visible = p.item === id;
+    for (const [id, o] of pv.gear) o.visible = p.item === id || (isWeapon(p.item) && offHand(p.item) === id);
     // A crossbow shows its bolt only once it is loaded again.
     const bolt = pv.gear.get('crossbow')?.getObjectByName('bolt');
     if (bolt) bolt.visible = p.action !== null || p.readyAt <= sim.time;
@@ -2449,7 +2590,7 @@ export class WorldView {
       pv.trail.visible = false;
     }
     if (!swinging && pv.follow <= 0) pv.armR.position.z = 0;
-    if (a?.kind === 'block' && pv.follow <= 0) {
+    if (a?.kind === 'block' && p.item === 'shield' && pv.follow <= 0) {
       // A raised shield takes the weapon of anyone it is pushed into: show how far that reaches.
       pv.trail.geometry = slashGeo(BASH_RANGE + 2 * PLAYER_RADIUS, BLOCK_ARC);
       pv.trail.visible = true;
@@ -2625,7 +2766,7 @@ export class WorldView {
     for (const shack of this.sim.shacks) {
       live.add(shack.id);
       let hv = this.shackViews.get(shack.id);
-      const state = shack.monument ? monumentWear(shack.monument, shack.hp) : shack.hp;
+      const state = MODELS[shack.kind].state?.(shack) ?? shack.hp;
       if (hv && shack.hp !== hv.hp) {
         if (shack.hp < hv.hp) hv.hitAt = time;
         hv.hp = shack.hp;
@@ -2635,7 +2776,7 @@ export class WorldView {
         const group = buildBuilding(shack);
         if (hv) this.dropShack(hv);
         this.scene.add(group);
-        hv = { group, shack, hp: shack.hp, state, hitAt: hv?.hitAt ?? -Infinity, smokeAt: 0, fellAt: null, showing: hv?.showing ?? shack.id * 5, shownAt: 0 };
+        hv = { group, shack, hp: shack.hp, state, hitAt: hv?.hitAt ?? -Infinity, smokeAt: 0, fellAt: null };
         this.shackViews.set(shack.id, hv);
       }
       hv.shack = shack;
@@ -2646,8 +2787,7 @@ export class WorldView {
         if (hv.fellAt === null) {
           // It falls apart into a heap of what it was made of.
           hv.fellAt = time;
-          const rubble = buildBuilding(shack, 1);
-          rubble.getObjectByName('glints')?.removeFromParent();
+          const rubble = buildLifeless(shack, 1);
           this.dropShack(hv);
           this.scene.add((hv.group = rubble));
         }
@@ -2676,58 +2816,30 @@ export class WorldView {
       // A blow shakes it.
       const shake = Math.max(0, 1 - (time - hv.hitAt) / 0.4);
       g.rotation.z = (shake * 0.07 * Math.sin(time * 55)) / (1 + extraRoom(shack) * 3);
-      if (shack.monument) twinkle(group, time + id * 1.7);
       const sign = group.getObjectByName('sign');
       if (sign) sign.rotation.y = time * 1.2;
-      // A lightning rod that has had its storm crackles at its point until the storm is gone, and it with it.
-      const charge = group.getObjectByName('charge');
-      if (charge) {
-        charge.visible = !!shack.spent && Math.sin(time * 31) + Math.sin(time * 17) > -0.6;
-        charge.scale.setScalar(0.7 + 0.3 * Math.abs(Math.sin(time * 23)));
-      }
-      // A teleporter that goes somewhere has a column of light on it.
-      const portal = group.getObjectByName('portal');
-      if (portal) {
-        portal.visible = !!this.sim.gateOf(shack);
-        portal.scale.set(1, 1 + 0.08 * Math.sin(time * 2.1), 1);
-        portal.rotation.y = time * 0.7;
-      }
-      const display = group.getObjectByName('display');
-      if (display) this.showOff(hv, display, time);
+      MODELS[shack.kind].animate?.(group, shack, time, this.sim);
       // About to fall, it smokes.
-      if (shack.hp <= (shack.monument ? monumentHp(shack.monument.size) * 0.1 : 1) && time - hv.smokeAt > 0.35 && dist(shack.pos, me.pos) < 60) {
+      if (shack.hp <= Math.max(1, shackHp(shack) * 0.1) && time - hv.smokeAt > 0.35 && dist(shack.pos, me.pos) < 60) {
         hv.smokeAt = time;
         this.burst(shackBody(shack).pos, ground + 2, [0x3a3532, 0x57504b, 0x6f6862], 2, 1.1, -0.9, 2.2);
       }
     }
   }
 
-  /** A market's counter shows off a different item every few seconds, turning slowly. */
-  private showOff(hv: ShackView, display: THREE.Object3D, time: number) {
-    if (time - hv.shownAt > 4 || hv.shownAt === 0) {
-      hv.shownAt = time;
-      hv.showing = (hv.showing + 1) % COSMETICS.length;
-      display.clear();
-      const m = displayModel(COSMETICS[hv.showing].id);
-      m.scale.setScalar(1.3);
-      display.add(m);
-    }
-    display.rotation.y = time * 0.8;
-    display.position.y = 1.7 + Math.sin(time * 2 + hv.shack.id) * 0.06;
-  }
-
   private dropShack(hv: ShackView) {
     this.scene.remove(hv.group);
-    disposeMonument(hv.group);
+    MODELS[hv.shack.kind].dispose?.(hv.group);
     hv.group.traverse((o) => o instanceof THREE.Mesh && o.geometry.dispose());
   }
 
-  /** What flies off the building that stands (or just fell) here when it is hit: wood, or what a monument is made of. */
+  /** What flies off the building that stands (or just fell) here when it is hit: wood, or what else it is made of. */
   private chipsAt(at: Vec2, roof = false): number[] {
     for (const { shack } of this.shackViews.values()) {
       if (dist(shack.pos, at) >= 0.1) continue;
-      if (shack.monument) return [finishSpec(shack.monument.finish).color, 0x8f8d86, 0x5c5a55];
-      if (roof) return [...WOOD_CHIPS, shackSpec(shack.kind).color];
+      const { chips, color } = shackSpec(shack.kind);
+      if (chips) return chips(shack);
+      if (roof) return [...WOOD_CHIPS, color];
     }
     return WOOD_CHIPS;
   }
@@ -2750,7 +2862,10 @@ export class WorldView {
         this.scene.add(mesh);
       };
       for (const r of roads.roads) show(`road ${r.id}`, r.points[0], () => roadMesh(this.sim.world, r.points));
-      for (const s of this.sim.shacks) if (isWaypoint(s.kind)) show(`waypoint ${s.id}`, s.pos, () => pavingMesh(this.sim.world, s.pos, s.kind === 'teleporter'));
+      for (const s of this.sim.shacks) {
+        const { ground } = MODELS[s.kind];
+        if (ground) show(`waypoint ${s.id}`, s.pos, () => ground(this.sim.world, s.pos));
+      }
       for (const [id, r] of this.roadViews) {
         if (live.has(id)) continue;
         this.scene.remove(r.mesh);
@@ -2910,10 +3025,6 @@ export class WorldView {
       }
     });
   }
-}
-
-export function escapeHtml(s: string) {
-  return s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 }
 
 function lambert(color: number, flat = false) {

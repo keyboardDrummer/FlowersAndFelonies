@@ -4,8 +4,13 @@
  * and to get there fast once you see one (skates, a bike, a sprint). A competitive safe game: nobody gets hurt, but
  * what one player picks, the others do not.
  */
-import { Rng, Vec2, dist, v } from './math';
-import { Skills, sightRange } from './skills';
+import {
+  dist,
+  Rng,
+  v,
+  Vec2,
+} from './math';
+import { sightRange, Skills } from './skills';
 
 export type MushroomState = 'growing' | 'picked' | 'rotten';
 

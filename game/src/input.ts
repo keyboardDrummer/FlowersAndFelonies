@@ -4,6 +4,7 @@ import { SeekKind } from './sim/skills';
 import { WorldView } from './render/view';
 import { Weapon } from './sim/weapons';
 import { Boot } from './sim/boots';
+import { shackSpec } from './buildings';
 import { BuildOrder, ShackKind } from './sim/shacks';
 import { Donation, MonumentDesign } from './sim/monuments';
 import { ContractOrder } from './sim/contracts';
@@ -60,18 +61,20 @@ export class HumanInput {
     let dragging = false;
     canvas.addEventListener('mousedown', (e) => {
       if (!this.enabled) return;
-      // With the mouse locked, a left click attacks or raises the shield.
+      // With the mouse locked, a left click attacks or raises the shield; holding the right button always raises the shield.
       if (document.pointerLockElement === canvas) {
         if (e.button === 0) {
           this.pressed.add('Mouse0');
           this.keys.add('Mouse0');
-        }
+        } else if (e.button === 2) this.keys.add('Mouse2');
       } else dragging = true;
     });
     window.addEventListener('mouseup', (e) => {
       dragging = false;
       if (e.button === 0) this.keys.delete('Mouse0');
+      if (e.button === 2) this.keys.delete('Mouse2');
     });
+    canvas.addEventListener('contextmenu', (e) => e.preventDefault());
     document.addEventListener('mousemove', (e) => {
       if (document.pointerLockElement !== canvas && !dragging) return;
       view.cameraYaw -= e.movementX * 0.0025;
@@ -190,10 +193,10 @@ export class HumanInput {
     const placing = this.placing;
     if (placing) {
       if (use && !placing.problem) {
-        const waypoint = placing.kind === 'waypoint';
+        const again = shackSpec(placing.kind).keepPlacing;
         this.shopAction.build = { kind: placing.kind, turn: this.placingTurn(), links: placing.links, gate: placing.gate, ...(placing.monument ? { monument: placing.monument } : {}) };
         this.placing = null;
-        if (waypoint) this.place('waypoint');
+        if (again) this.place(placing.kind);
         this.onBuilt();
       }
       use = false;
@@ -223,6 +226,7 @@ export class HumanInput {
       ...(ritual ? { ritual: ritual.kind, ...(ritual.friends ? { duelFriends: ritual.friends } : {}) } : {}),
       use,
       hold: !placing && (k('KeyF') || k('Mouse0')),
+      ...(!placing && k('Mouse2') ? { block: true } : {}),
       // Attacks and the shield go where the camera looks, and you always face that way too,
       // so S walks you backwards (to keep an eye on whoever passed you the ball).
       aim: yaw,

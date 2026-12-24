@@ -1,0 +1,57 @@
+import { BIKE_PRICE, BIKE_SECONDS } from '../sim/bike';
+import {
+  ZEPPELIN_HP,
+  ZEPPELIN_PRICE,
+  ZEPPELIN_SEATS,
+  ZEPPELIN_SECONDS,
+} from '../sim/zeppelin';
+import { building } from './building';
+import { card } from './format';
+
+const VEHICLES = [
+  {
+    id: 'bike',
+    name: 'Bike',
+    price: BIKE_PRICE,
+    icon: '🚲',
+    blurb: `Faster than any sprint, with room for one on the back, who can attack while you cannot. Falls apart after ${BIKE_SECONDS / 60} minutes.`,
+  },
+  {
+    id: 'zeppelin',
+    name: 'Zeppelin',
+    price: ZEPPELIN_PRICE,
+    icon: '🎈',
+    blurb:
+      `Your name in the sky. Room for ${ZEPPELIN_SEATS}: the first aboard steers, the others can shoot. ` +
+      `Lasts ${ZEPPELIN_SECONDS / 60} minutes, or ${ZEPPELIN_HP} arrows. It will never earn back what it costs.`,
+  },
+];
+
+/** Bots do not build it: they do not ride. */
+export const vehicleShop = building({
+  id: 'vehicles',
+  key: 6,
+  name: 'Vehicle shop',
+  article: 'a vehicle shop',
+  blurb: 'Bikes, and the zeppelin for the very rich.',
+  color: 0x2f62d9,
+  stock: (me, _now, pictures) => ({
+    note:
+      'A bike will stand next to you, a zeppelin hang over you with its ladder down: <kbd>X</kbd> gets on and off. ' +
+      'Anyone can take either, so be quick, and mind who is around.',
+    cards: VEHICLES.map((v) =>
+      card({
+        picture: pictures.get(v.id),
+        standIn: `<span class="boot-pic">${v.icon}</span>`,
+        name: v.name,
+        blurb: v.blurb,
+        button: `<button data-vehicle="${v.id}" class="buy" ${me.coins < v.price ? 'disabled' : ''}>◉ ${v.price}</button>`,
+      }),
+    ).join(''),
+  }),
+  legend: 'vehicle shop',
+  manual: {
+    look: 'a hangar with a round blue roof and a little zeppelin on top',
+    use: 'the bike and the zeppelin',
+  },
+});

@@ -1,5 +1,5 @@
 /**
- * Contracts: what players ask of each other for coins. (The totems' quests are in sim.ts.)
+ * Contracts: what players ask of each other for coins. (The totems' quests are in rules/totems.ts.)
  *
  * - Kill: the creator carries the contract around, and puts a reward on someone's head. The first of those who took it to
  *   kill the target within the time gets the reward.

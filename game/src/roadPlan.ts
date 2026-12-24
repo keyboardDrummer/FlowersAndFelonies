@@ -1,4 +1,4 @@
-import { Vec2, angleDiff, dist } from './sim/math';
+import { angleDiff, dist, Vec2 } from './sim/math';
 import { Shack } from './sim/shacks';
 import { RoadOption } from './sim/roads';
 import { Player, Sim } from './sim/sim';

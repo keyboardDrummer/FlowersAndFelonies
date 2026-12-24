@@ -1,4 +1,4 @@
-import { Wardrobe, sanitizeWardrobe } from './sim/cosmetics';
+import { sanitizeWardrobe, Wardrobe } from './sim/cosmetics';
 import { Player } from './sim/sim';
 
 /**

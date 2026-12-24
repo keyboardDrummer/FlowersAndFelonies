@@ -1,18 +1,61 @@
-import { describe, expect, it, vi } from 'vitest';
-import { AIDirector, BOT_TYPES, TEAM_MIN, botType } from '../src/sim/ai';
-import { COINS_PER_DEER, DEER_ALARM, DEER_AWARE, DEER_BLIND, DEER_REACT, DEER_SIGHT, DEER_TOUCH, POINT_BLANK_CALM, deerHears, deerWatches, DEER_RUN, Deer, HERD_DELAY, HERD_SIZE, alive, widestGap } from '../src/sim/herding';
-import { Rng, add, dist, fromHeading, heading, scale, sub, v, wrap } from '../src/sim/math';
+import {
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
+import {
+  AIDirector,
+  BOT_TYPES,
+  botType,
+  TEAM_MIN,
+} from '../src/sim/ai';
+import {
+  alive,
+  COINS_PER_DEER,
+  Deer,
+  DEER_ALARM,
+  DEER_AWARE,
+  DEER_BLIND,
+  DEER_REACT,
+  DEER_RUN,
+  DEER_SIGHT,
+  DEER_TOUCH,
+  deerHears,
+  deerWatches,
+  HERD_DELAY,
+  HERD_SIZE,
+  POINT_BLANK_CALM,
+  widestGap,
+} from '../src/sim/herding';
+import {
+  add,
+  dist,
+  fromHeading,
+  heading,
+  Rng,
+  scale,
+  sub,
+  v,
+  wrap,
+} from '../src/sim/math';
 import { Guest, makeSnapshot } from '../src/net';
 import { startPlaytest } from '../src/playtest';
 import { populate, worldOptionsFor } from '../src/sim/roster';
-import { ARROW_DEFAULT_RANGE, ARROW_LAUNCH_HEIGHT, Player, Sim, emptyInput } from '../src/sim/sim';
+import {
+  ARROW_DEFAULT_RANGE,
+  ARROW_LAUNCH_HEIGHT,
+  emptyInput,
+  Player,
+  Sim,
+} from '../src/sim/sim';
 import { World } from '../src/sim/world';
 import { zoneOf } from '../src/sim/zones';
 
 const node = (globalThis as { process?: { env: Record<string, string | undefined>; stdout: { write(s: string): void } } }).process;
 const env = node?.env ?? {};
 const skills = { sight: 4, sixthSense: 4, running: 4 };
-const quiet = { blooms: 0, mushrooms: 0, shootSpots: 0, ballFields: 0, storms: 0, totems: { devil: 0, angel: 0, survival: 0, judge: 0 } };
+const quiet = { blooms: 0, mushrooms: 0, shootSpots: 0, ballFields: 0, crowns: 0, storms: 0, totems: { devil: 0, angel: 0, survival: 0, judge: 0 } };
 const DT = 1 / 60;
 
 /** A game with one herd, reduced to one deer standing at an open, flat spot. */

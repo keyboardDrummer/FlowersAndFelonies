@@ -1,10 +1,23 @@
 import { describe, expect, it } from 'vitest';
 import { AIDirector } from '../src/sim/ai';
 import { Guest, makeSnapshot } from '../src/net';
-import { Vec2, add, dist, v } from '../src/sim/math';
+import {
+  add,
+  dist,
+  v,
+  Vec2,
+} from '../src/sim/math';
 import { botProfiles } from '../src/sim/roster';
-import { Sim, emptyInput } from '../src/sim/sim';
-import { GLASS_SECONDS, STORM_RADIUS, STORM_SPEED, STRIKE_RADIUS, STRIKE_WARNING, Storm, stormPos } from '../src/sim/storm';
+import { emptyInput, Sim } from '../src/sim/sim';
+import {
+  GLASS_SECONDS,
+  Storm,
+  STORM_RADIUS,
+  STORM_SPEED,
+  stormPos,
+  STRIKE_RADIUS,
+  STRIKE_WARNING,
+} from '../src/sim/storm';
 import { ROD_COST, ROD_REACH, SHACK_COST } from '../src/sim/shacks';
 import { Boot } from '../src/sim/boots';
 import { sprintSpeed } from '../src/sim/skills';

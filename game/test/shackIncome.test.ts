@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { AIDirector } from '../src/sim/ai';
 import { populate, worldOptionsFor } from '../src/sim/roster';
-import { SHACKS, SHACK_COST, ShackKind, isShop, shackShare } from '../src/sim/shacks';
+import {
+  isShop,
+  SHACK_COST,
+  ShackKind,
+  SHACKS,
+  shackShare,
+} from '../src/sim/shacks';
 import { Sim } from '../src/sim/sim';
 import { World } from '../src/sim/world';
 import { zoneOf } from '../src/sim/zones';

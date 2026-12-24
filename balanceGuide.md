@@ -31,8 +31,8 @@ still to be confirmed or scrapped. Commands run in `game/`; `x.test.ts` means `n
 
 | # | Truth | From | Check | Last result |
 | --- | --- | --- | --- | --- |
-| S1 | In the start zone with 40 players, three cobblers pay their builders back and a fourth does not | decided | `npm run tune:cobblers` | Holds (2026-12-22, 16 games, without the heist game): a third gains 91 coins, a fourth loses 27. It was broken by the second storm, until the builder's share went from 10% to 17%. With the vehicle shop (2026-12-23, 10 games): 36 and −68, against 93 and −15 on the same seeds without it. Cobblers burned a little sooner (10.6 against 12.2 min); whether that is chance or the extra building is not known |
-| S2 | With 40 players in the start or average zone, one market, two smithies and two bowyers pay their builders back, and a third smithy or bowyer does not (`PLAYERS_PER_SHACK`) | decided (market: proposed) | `SHACK_ZONE=average npx vitest run test/shackIncome.test.ts --reporter verbose` (or `start`; `SEEDS=3,5,7` picks the games) | Holds at the start (2026-12-22, 16 games): 2.6 smithies and 2.7 bowyers would pay. **Borderline in the average zone**: two runs of 16 games gave 2.1 and 1.7 smithies, and 2.3 and 2.4 bowyers. **Not in the warzone**: a shack lasts under 3 min there, so none of them pays. Without the heist game (4 games a zone, so rougher) about the same: 2.9 smithies and 1.9 bowyers at the start, 2.4 and 2.0 in the average zone |
+| S1 | In the start zone with 40 players, three cobblers pay their builders back and a fourth does not | decided | `npm run tune:cobblers` | **Borderline** (2026-12-22, 16 games, with the hidden crown): a third about breaks even (it loses 12 coins), a fourth loses 97. An earlier run, before the crown, gave +91 and −27: each cobbler earns the same as in other runs with the crown (40 a minute), but it stood only 9.6 min before it burned. It was broken by the second storm, until the builder's share went from 10% to 17%. With the vehicle shop but no crown (2026-12-23, 10 games): 36 and −68, against 93 and −15 on the same seeds without it. Cobblers burned a little sooner (10.6 against 12.2 min); whether that is chance or the extra building is not known |
+| S2 | With 40 players in the start or average zone, one market, two smithies and two bowyers pay their builders back, and a third smithy or bowyer does not (`playersPer` in `src/buildings`) | decided (market: proposed) | `SHACK_ZONE=average npx vitest run test/shackIncome.test.ts --reporter verbose` (or `start`; `SEEDS=3,5,7` picks the games) | Holds at the start (2026-12-22, 16 games): 2.6 smithies and 2.7 bowyers would pay. **Borderline in the average zone**: two runs of 16 games gave 2.1 and 1.7 smithies, and 2.3 and 2.4 bowyers. **Not in the warzone**: a shack lasts under 3 min there, so none of them pays. With the hidden crown (4 games a zone, so rougher) 2.8 smithies and 3.9 bowyers at the start, 1.9 and 1.3 in the average zone. With neither the heist nor the crown (4 games a zone, so rougher) about the same: 2.9 smithies and 1.9 bowyers at the start, 2.4 and 2.0 in the average zone |
 | S3 | When a shack is lost, players get the chance to replace it before a bot does | decided | `shacks.test.ts` | Holds (2026-12-22): bots leave its place open for 3 min |
 | S4 | Wrecking a shack pays less than building one costs | proposed | `zones.test.ts` | Holds (2026-12-22): 200 against 400 |
 | S5 | A lightning rod is worth its price for three shacks close together, not for fewer | proposed | `TUNE=1 npx vitest run test/storm.test.ts --reporter verbose` | **Unclear**, about break-even (2026-12-22): a passing storm burns 563 to 622 coins of shacks (two measurements), a rod costs 600. Fewer than three: not measured |
@@ -45,7 +45,7 @@ still to be confirmed or scrapped. Commands run in `game/`; `x.test.ts` means `n
 | --- | --- | --- | --- | --- |
 | G1 | More risk, more reward: in the same zone, a more dangerous type of game earns more a minute | decided | none yet | Not measured |
 | G2 | The same game earns more in a more dangerous zone, also after what dying costs there | proposed | none yet | Not measured. (`zones.test.ts` checks only that the multipliers go up) |
-| G3 | A bloom supports 4 to 5 players; with more, each earns clearly less | decided | `blooms.test.ts` | Holds (2026-12-22). Measured: 221 coins a minute each with 5 players, 140 with 8. But since the heist game was removed, the average zone has too few places for 40 players: its one bloom holds 7.0 of them on average (6 games), against 1.9 before |
+| G3 | A bloom supports 4 to 5 players; with more, each earns clearly less | decided | `blooms.test.ts` | Holds (2026-12-22). Measured: 221 coins a minute each with 5 players, 140 with 8. In the average zone with 40 players, its one bloom holds 3.5 of them on average (6 games, bots); without the hidden crown it was 7.0 |
 | G4 | Deer take three players to surround (alone it takes sneaking up while they have their backs to you, with a bow or a spear) | decided | `herding.test.ts` | Holds (2026-12-22) |
 | G5 | Several players have a chance to win a game: its outcome is not clear from the start | decided | none yet | Not measured |
 | G6 | Each game is what its type says: solo, cooperative or competitive (see Measuring the type of a game in `designerGuide.md`) | decided | none yet | Broken for keep-up when last measured: cooperative only for the second player |
@@ -54,7 +54,7 @@ still to be confirmed or scrapped. Commands run in `game/`; `x.test.ts` means `n
 
 | # | Truth | From | Check | Last result |
 | --- | --- | --- | --- | --- |
-| D1 | Players do not kill each other in the start zone, and often do in the warzone | decided | `zones.test.ts` | **Nearly** (2026-12-22, bots, 12 games of 3 min at the start): nobody kills on purpose, but without the heist game bots hunt deer more, and shot 4 players by accident, all in one game (none without deer). `zones.test.ts` leaves the deer out |
+| D1 | Players do not kill each other in the start zone, and often do in the warzone | decided | `zones.test.ts` | **Nearly** (2026-12-22, bots, 12 games of 3 min at the start): nobody kills on purpose, but bots that hunt deer shot 1 player by accident. `zones.test.ts` leaves the deer out |
 | D2 | Bots attack only when the kill pays | decided | `payingKills.test.ts` | Holds (2026-12-22) |
 | D3 | A ghost walks to one or two revival totems before it is back | proposed | `revive.test.ts` | Holds (2026-12-22) with 40 bots |
 | D4 | Death costs more time the more dangerous the zone | decided | none yet | Not measured. The distance to a totem does go up: 28, 40 and 58 m |
@@ -100,7 +100,7 @@ Other speeds are multipliers of W:
 - A ghost moves at ×1.5.
 - Uphill: ÷ (1 + 0.9 · rise). Downhill: × min(1.15, 1 − 0.1 · rise).
 
-A jump costs 0.35 s of stamina. It goes v² / 2g ≈ 0.95 m high and lasts 2v / g ≈ 0.69 s.
+A jump costs no stamina. It goes v² / 2g ≈ 0.95 m high and lasts 2v / g ≈ 0.69 s.
 
 ## Boots
 
@@ -129,8 +129,21 @@ minute.
 ## Weapons
 
 Every hit kills, unless a raised shield faces it. Prices: sword 10, bow 20, longbow 45, spear 50, shield 50,
-crossbow 60, axe 70. A weapon wears out after `WEAPON_LIFE` = 300 s, but not during a swing or a duel. On death a weapon drops with chance `WEAPON_SURVIVAL` = 0.5 (it lies there for 60 s, and stays as worn as it was);
+sword and shield 60, crossbow 60, axe 70. A weapon wears out after `WEAPON_LIFE` = 300 s, but not during a swing or a duel. On death a weapon drops with chance `WEAPON_SURVIVAL` = 0.5 (it lies there for 60 s, and stays as worn as it was);
 otherwise it breaks.
+
+How bots fare against an archer (bot against bot, one life each, 40 fights a pair, 2026-12-23), before and after they
+learned to sneak, zigzag and raise their shield. "Unaware" archers pick flowers until they see the bot in front of them.
+
+| Wins of | Unaware archer: before | after | Alert archer: before | after |
+| --- | --- | --- | --- | --- |
+| Sword, spear or axe | 21–23 | 26–33 | 1–6 | 1–6 |
+| Sword and shield | 21 | 24–28 | 1–3 | 5–10 |
+
+An archer who knows about you and backs off while shooting beats a blade; coming unseen is what wins. Bots raise a shield in time
+with a chance of their reflex (0.7 on average) per attack: blocking every time, the sword and shield won 39 of 40, also against
+alert archers. A human who holds the shield up in time gets close to that. Its levers: the price (60),
+`SWORD_SHIELD_LOWER` and `SHIELD_SPEED`.
 
 Arrows fly in a curve to the aimed distance d, clamped between 6 m and the bow's reach:
 - flight time T = (d − 0.65) / speed
@@ -146,6 +159,7 @@ Everything a game pays is **base × zone multiplier** for its type of game (`zon
 | Pigeon: perched / in flight | 10 / 20 | solo safe |
 | Keep-up catch | 10 × min(streak + 1, 3), to both the passer and the catcher | cooperative safe |
 | Deer killed | 60, to every player within 22 m and every archer whose shot it dodged in the last 2 s | cooperative safe |
+| Hidden crown | 20 every 2 s for the wearer while someone else is within 45 m of them, double with one within 6 m, nothing after 8 s in one place. With bots, each player earns about 250 a minute with 2 players, 70 with 4 and 50 with 8, and keeps the crown for 58, 53 and 42 s | competitive safe |
 | Mushroom | 50 to whoever finishes picking it first (5 s) | competitive safe |
 | Kill on a devil's quest | 40 | competitive dangerous |
 | Angel kills or disarms a devil | 60 | competitive dangerous |
@@ -255,7 +269,7 @@ on boots. Split evenly over n cobblers, one cobbler earns its builder
 **profit(n) = f · R · L / n − C**
 
 So the number of cobblers that still pays is n* = f · R · L / C. The aim is **3 < n* < 4**: three cobblers pay,
-a fourth does not. Three for 40 players is therefore enough (`PLAYERS_PER_SHACK`). Bots build up to that number, and leave
+a fourth does not. Three for 40 players is therefore enough (`playersPer` in `src/buildings`). Bots build up to that number, and leave
 the place of a lost one open for `REBUILD_WAIT` = 3 min, about what it takes to earn a shack, so humans can be first. They buy
 runner boots as soon as they are in plain shoes, can pay and have a cobbler within 80 m.
 

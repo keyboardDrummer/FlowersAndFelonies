@@ -2,12 +2,25 @@
  * What the aggressive bots do about a human who walks into a place that is full already. First they all warn
  * them: an angry emoji that says it is too crowded, and a line on the human's screen (Player.unwelcome). Pack
  * hunters leave it at that. A lone wolf then shoots a stone at them, or kills them if it carries a weapon that
- * can. They keep at it, now and then, until the human leaves or the crowd thins out. Someone who was there
+ * can (not in the start zone: Zone.botsFight). They keep at it, now and then, until the human leaves or the crowd thins out. Someone who was there
  * before the crowd is left in peace.
  */
-import { BLOOM_COMFORT, BotBrain, FULL, botType, killer } from './ai';
-import { Vec2, dist, within } from './math';
-import { BLOOM_RADIUS, CrowdedPlace, Player, Sim, bloomPos } from './sim';
+import {
+  BLOOM_COMFORT,
+  BotBrain,
+  botType,
+  FULL,
+  killer,
+} from './ai';
+import { CROWN_ROOM } from './crown';
+import { dist, Vec2, within } from './math';
+import {
+  BLOOM_RADIUS,
+  bloomPos,
+  CrowdedPlace,
+  Player,
+  Sim,
+} from './sim';
 import { shotStats } from './weapons';
 
 /** A newcomer has this long (seconds) to walk on through before anyone minds. */
@@ -62,6 +75,7 @@ export class Manners {
     const { sim } = this;
     const places: Place[] = [];
     for (const f of sim.fields) places.push({ key: `b${f.arena.id}`, kind: 'ball', center: f.arena.center, radius: f.arena.radius + 4, full: FULL.ball });
+    for (const c of sim.crowns) if (sim.hasCrown(c)) places.push({ key: `c${c.id}`, kind: 'crown', center: c.known.pos, radius: CROWN_ROOM, full: FULL.crown });
     for (const r of sim.ranges) if (r.game) places.push({ key: `s${r.game.id}`, kind: 'shoot', center: r.arena.center, radius: r.arena.radius + 4, full: FULL.shoot });
     for (const b of sim.blooms) places.push({ key: `f${b.id}`, kind: 'bloom', center: bloomPos(b, sim.time), radius: BLOOM_RADIUS, full: BLOOM_COMFORT });
     return places.filter((x) => within(pos, x.center, x.radius));
@@ -128,8 +142,8 @@ export class Manners {
       if (next === undefined) visit.next.set(p.id, (next = sim.time + ((p.id * 0.6180339887) % 1) * REACTION_SPREAD));
       if (sim.time < next) continue;
       const wolf = botType(b.personality) === 'lone wolf';
-      // (With a shield it can do neither: it only looks angry.)
-      const attacks = wolf && (killer(p.item) || p.item === 'slingshot');
+      // (With a shield it can do neither: it only looks angry. So does one with a weapon that kills, where bots do not fight.)
+      const attacks = wolf && (p.item === 'slingshot' || (killer(p.item) && sim.world.zone.botsFight));
       const attackAt = visit.warnedAt! + WARNING_SECONDS;
       if (attacks && sim.time < attackAt) {
         if (sim.canShow(p, h)) b.show('angry', h);
