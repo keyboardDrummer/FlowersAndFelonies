@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { AIDirector } from '../src/sim/ai';
-import { dist } from '../src/sim/math';
+import { bestShop } from '../src/sim/keepers';
+import { dist, Vec2, within } from '../src/sim/math';
 import { populate, worldOptionsFor } from '../src/sim/roster';
-import { isShop, SHACK_COST } from '../src/sim/shacks';
-import { villages } from '../src/sim/shops';
+import { isShop, Shack, SHACK_COST } from '../src/sim/shacks';
+import { VILLAGE_LINK, villages } from '../src/sim/shops';
 import { Sim } from '../src/sim/sim';
 import { World } from '../src/sim/world';
 import { zoneOf } from '../src/sim/zones';
@@ -48,6 +49,27 @@ describe.runIf(env.VILLAGES)('villages in the start zone', () => {
       if (on && (type === 'glass' || type === 'lightning')) add(type);
       log(type, ...rest);
     };
+    /** Whether a road leads to a place: one of its ends is there. */
+    const roadTo = (c: Vec2) => sim.roads.roads.some((r) => within(r.from.pos, c, VILLAGE_LINK) || within(r.to.pos, c, VILLAGE_LINK));
+    /** The shop each bot is on its way to, to see when it sets out for one. */
+    const trips = new Map<number, Shack | undefined>();
+    const tripOf = (b: unknown) => {
+      const t = b as { shopTarget?: { shop: Shack } | null; armTarget?: { shack: Shack } | null; shoeTarget?: { shack: Shack } | null };
+      return t.shoeTarget?.shack ?? t.armTarget?.shack ?? t.shopTarget?.shop;
+    };
+    const trip = (from: Vec2, to: Shack) => {
+      add('trips');
+      if (roadTo(to.pos)) add('tripsToRoad');
+      const way = sim.roads.route(from, to.pos);
+      if (!way) return;
+      add('tripsByRoad');
+      add('saved', dist(from, to.pos) - way.length);
+      // Whether it would have gone to another shop of the kind without roads.
+      const net = sim.roads;
+      net.route = () => null;
+      if (bestShop(sim, from, to.kind)?.shop !== to) add('drawn');
+      delete (net as { route?: unknown }).route;
+    };
     let seq = 0;
     const secs = MEASURE;
     for (let t = 0, i = 0; t < WARMUP + MEASURE; t += DT, i++) {
@@ -66,6 +88,12 @@ describe.runIf(env.VILLAGES)('villages in the start zone', () => {
           add('devilKills');
           if (by.village && q?.village && by.village !== q.village) add('villageKills');
         }
+      }
+      for (const b of ai.brains) {
+        const to = tripOf(b);
+        if (on && to && trips.get(b.player.id) !== to && !b.player.ghost) trip(b.player.pos, to);
+        trips.set(b.player.id, to);
+        if (on && !b.player.ghost && sim.roads.on(b.player.pos)) add(to ? 'shoppersOnRoad' : 'othersOnRoad', DT / secs);
       }
       if (i % 20) continue;
       if (on && zone.war) {
@@ -90,6 +118,9 @@ describe.runIf(env.VILLAGES)('villages in the start zone', () => {
         const inVillage = new Set(vs.flatMap((v) => v.shops.map((s) => s.id)));
         add('villages', vs.length / secs);
         add(`has${Math.min(4, vs.length)}`, 1 / secs);
+        add('towns', sim.shacks.filter((x) => x.kind === 'town').length / secs);
+        add('named', vs.filter((v) => v.name).length / secs);
+        add('roadTowns', vs.filter((v) => roadTo(v.center)).length / secs);
         add('owners', new Set(vs.map((v) => v.owner)).size / secs);
         add('shops', shops.length / secs);
         add('lone', (shops.length - inVillage.size) / secs);

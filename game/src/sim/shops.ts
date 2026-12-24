@@ -9,6 +9,7 @@ import {
   Shack,
   ShackKind,
   shackShare,
+  TOWN_REACH,
 } from './shacks';
 
 /** A price is this many times the usual one at most, and goes in steps of this much. */
@@ -34,11 +35,15 @@ export const VILLAGE_LINK = 18;
 /** That many shops make a village. */
 export const VILLAGE_SHOPS = 2;
 
-/** Shops of players close together, and what else they built there. */
+/** The town square of the town a spot is in, if any. (They stand too far apart for two.) */
+export const townAt = (shacks: readonly Shack[], at: Vec2): Shack | undefined => shacks.find((s) => s.kind === 'town' && within(s.pos, at, TOWN_REACH));
+
+/** Shops of players close together: around a town square, or without one, and then it has no name. */
 export interface Village {
   /** The oldest shop in it: a village is the same one as long as that stands. */
   id: number;
-  name: string;
+  /** What the builder of its town square called it. */
+  name?: string;
   center: Vec2;
   shops: Shack[];
   /** Who has the most shops there (of those with as many, who came first). */
@@ -49,17 +54,27 @@ export interface Village {
 export function villages(shacks: readonly Shack[]): Village[] {
   const left = shacks.filter((s) => s.owner >= 0 && isShop(s.kind)).sort((a, b) => a.id - b.id);
   const found: Village[] = [];
+  const add = (shops: Shack[], square?: Shack) => {
+    if (shops.length < VILLAGE_SHOPS) return;
+    shops.sort((a, b) => a.id - b.id);
+    const count = (id: number) => shops.filter((s) => s.owner === id).length;
+    const head = shops.reduce((a, b) => (count(b.owner) > count(a.owner) ? b : a));
+    // Without a square: the shop in the middle of the others (an average of places goes wrong at the edge of the map).
+    const far = (s: Shack) => shops.reduce((sum, x) => sum + dist(s.pos, x.pos), 0);
+    const { pos } = square ?? shops.reduce((a, b) => (far(b) < far(a) ? b : a));
+    found.push({ id: shops[0].id, ...(square ? { name: square.town } : {}), center: { ...pos }, shops, owner: head.owner });
+  };
+  for (const t of shacks) {
+    if (t.kind !== 'town') continue;
+    const shops = left.filter((s) => within(s.pos, t.pos, TOWN_REACH));
+    for (const s of shops) left.splice(left.indexOf(s), 1);
+    add(shops, t);
+  }
   while (left.length) {
     const shops = [left.shift()!];
     for (let i = 0; i < shops.length; i++)
       for (let k = left.length - 1; k >= 0; k--) if (within(left[k].pos, shops[i].pos, VILLAGE_LINK)) shops.push(...left.splice(k, 1));
-    if (shops.length < VILLAGE_SHOPS) continue;
-    shops.sort((a, b) => a.id - b.id);
-    const count = (id: number) => shops.filter((s) => s.owner === id).length;
-    const head = shops.reduce((a, b) => (count(b.owner) > count(a.owner) ? b : a));
-    // The shop in the middle of the others (an average of places goes wrong at the edge of the map).
-    const far = (s: Shack) => shops.reduce((sum, x) => sum + dist(s.pos, x.pos), 0);
-    found.push({ id: shops[0].id, name: shops.find((s) => s.village)?.village ?? 'A village', center: { ...shops.reduce((a, b) => (far(b) < far(a) ? b : a)).pos }, shops, owner: head.owner });
+    add(shops);
   }
-  return found;
+  return found.sort((a, b) => a.id - b.id);
 }

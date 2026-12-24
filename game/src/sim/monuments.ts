@@ -76,10 +76,10 @@ export const monumentWear = (m: Pick<Monument, 'size'>, hp: number) => {
 };
 
 /** One line of plain text: no control characters or marks that turn text around, and not too long. */
-export const cleanText = (s: unknown): string =>
+export const cleanText = (s: unknown, max = MONUMENT_TEXT_MAX): string =>
   typeof s !== 'string'
     ? ''
-    : [...s.slice(0, 1000).replace(/[\p{Cc}\p{Zl}\p{Zp}\u202a-\u202e\u2066-\u2069]/gu, ' ').replace(/\s+/g, ' ').trim()].slice(0, MONUMENT_TEXT_MAX).join('').trim();
+    : [...s.slice(0, 1000).replace(/[\p{Cc}\p{Zl}\p{Zp}\u202a-\u202e\u2066-\u2069]/gu, ' ').replace(/\s+/g, ' ').trim()].slice(0, max).join('').trim();
 
 /** A design with only what belongs in it, or undefined when it makes no sense (it may come from another browser). */
 export function cleanDesign(x: unknown): MonumentDesign | undefined {

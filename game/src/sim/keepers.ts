@@ -6,7 +6,8 @@
  *
  * As a keeper, a bot runs the shops it built. Now and then it comes by to set each price to what earns the most from the
  * players around, given what others ask. In a zone with villages (see zones.ts) it builds its shops together: it either founds
- * a village where many customers are closer to it than to anyone else, or adds what is missing to one, and it lays roads to the games close by.
+ * a village where many customers are closer to it than to anyone else, or adds what is missing to one. A village gets
+ * a town square from it, with a name, and roads from there to the games close by.
  */
 import { type BotBrain, enoughShacks } from './ai';
 import {
@@ -27,11 +28,13 @@ import {
   BUILD_DIST,
   BuildOrder,
   isShop,
+  isWaypoint,
   Shack,
   SHACK_COST,
   SHACK_RANGE,
   ShackKind,
   shackSpec,
+  TOWN_BOOST,
   WAYPOINT_COST,
 } from './shacks';
 import {
@@ -40,6 +43,7 @@ import {
   PRICE_MAX,
   PRICE_STEP,
   priceMin,
+  townAt,
   VILLAGE_LINK,
   VILLAGE_SHOPS,
 } from './shops';
@@ -226,7 +230,7 @@ export class Keeper {
     const { sim, me } = this;
     if (this.errand || sim.time < this.lookAt) return;
     this.lookAt = sim.time + LOOK_EVERY;
-    if (this.road()) return;
+    if (this.found() || this.road()) return;
     if (!sim.world.zone.villages || me.coins < SHACK_COST * reserve) return;
     this.lookForPlace(shortages);
   }
@@ -273,17 +277,21 @@ export class Keeper {
       for (let i = 0; i < SITES && games.length; i++) {
         const g = rng.pick(games);
         const c = sim.world.findLand(rng, g.center, Math.max(SITE_NEAR, g.radius + SQUARE), SITE_FAR);
-        // Not right next to a village: there it joins, or stays away.
+        // Not right next to a village: there it joins, or stays away. And where it can have a town square of its own.
+        if (sim.townSpotProblem(c)) continue;
         if (sim.shacks.some((s) => isShop(s.kind) && s.owner >= 0 && within(s.pos, c, VILLAGE_LINK + 2 * SQUARE))) continue;
         if (this.slots(c).length >= ROOM) squares.push(c);
       }
     }
+    // A town that lost its shops has a square already.
+    if (!mine.length)
+      for (const t of sim.shacks) if (t.kind === 'town' && !squares.some((x) => within(x, t.pos, SQUARE)) && this.slots(t.pos).length) squares.push(t.pos);
     let best: { kind: ShackKind; square: Vec2; score: number } | undefined;
     for (const square of squares) {
       const company = sim.shacks.filter((s) => isShop(s.kind) && s.owner >= 0 && within(s.pos, square, SQUARE + 3)).length;
       for (const kind of shortages) {
         if (!TRADE[kind] || this.crowded(kind, square)) continue;
-        const earns = bestLevel(sim, kind, square, me.id).earns * LIFE * (1 + COMPANY * company) * Math.exp(rng.range(-0.2, 0.2));
+        const earns = bestLevel(sim, kind, square, me.id).earns * LIFE * (1 + COMPANY * company) * (townAt(sim.shacks, square) ? TOWN_BOOST : 1) * Math.exp(rng.range(-0.2, 0.2));
         const score = earns - SHACK_COST - dist(me.pos, square) * WALK_COIN;
         if (score > 0 && (!best || score > best.score)) best = { kind, square, score };
       }
@@ -307,26 +315,45 @@ export class Keeper {
     this.errand = { at, spot, facing, order: { ...order, turn: facing + Math.PI }, until: sim.time + PATIENCE + (1.3 * dist(me.pos, at)) / WALK_SPEED };
   }
 
-  /** Somewhere in the middle of a square with room for a waypoint. */
-  private inSquare(square: Vec2): Vec2 | undefined {
+  /** Somewhere in the middle of a square with room for a waypoint or town square. */
+  private inSquare(square: Vec2, kind: 'waypoint' | 'town'): Vec2 | undefined {
     const spots = [square, ...Array.from({ length: 6 }, (_, i) => wrap(add(square, scale(fromHeading((i * Math.PI) / 3), 2.2))))];
-    return spots.find((c) => !this.sim.spotProblem(c, 'waypoint'));
+    return spots.find((c) => !this.sim.spotProblem(c, kind));
   }
 
-  /** With a shop in a village and coins to spare, it lays roads from the square to the games close by. */
+  /** Its village, by the middle of its square and the shop of its own that looks out on it, if it has one and coins to spare for it. */
+  private home(): { square: Vec2; shop: Shack } | undefined {
+    const { sim, me } = this;
+    if (!sim.world.zone.villages || me.coins < SHACK_COST * 1.5) return undefined;
+    const [shop] = this.shops();
+    if (!shop) return undefined;
+    const square = squareOf(shop);
+    return sim.shacks.filter((s) => isShop(s.kind) && s.owner >= 0 && within(s.pos, square, SQUARE + 3)).length < VILLAGE_SHOPS ? undefined : { square, shop };
+  }
+
+  /** It makes its village a town: with a square, and a name. */
+  private found(): boolean {
+    const { sim, rng } = this;
+    const home = this.home();
+    if (!home || sim.townSpotProblem(home.square)) return false;
+    const spot = this.inSquare(home.square, 'town');
+    if (!spot) return false;
+    this.goBuild({ kind: 'town', turn: 0, town: sim.freeTownName(rng.next()) }, spot, home.shop.pos);
+    return true;
+  }
+
+  /** It lays roads from the square of its village to the games close by. */
   private road(): boolean {
     const { sim, me } = this;
-    if (!sim.world.zone.villages || !this.roads || me.coins < SHACK_COST * 1.5) return false;
-    const shops = this.shops();
-    if (!shops.length) return false;
-    const square = squareOf(shops[0]);
-    if (sim.shacks.filter((s) => isShop(s.kind) && s.owner >= 0 && within(s.pos, square, SQUARE + 3)).length < VILLAGE_SHOPS) return false;
-    const hub = sim.shacks.find((s) => s.kind === 'waypoint' && within(s.pos, square, SQUARE));
+    const home = this.roads ? this.home() : undefined;
+    if (!home) return false;
+    const { square, shop } = home;
+    const hub = sim.shacks.find((s) => isWaypoint(s.kind) && within(s.pos, square, SQUARE));
     if (!hub) {
       this.noRoad.clear();
-      const spot = this.inSquare(square);
+      const spot = this.inSquare(square, 'waypoint');
       if (!spot) return false;
-      this.goBuild({ kind: 'waypoint', turn: 0 }, spot, shops[0].pos);
+      this.goBuild({ kind: 'waypoint', turn: 0 }, spot, shop.pos);
       return true;
     }
     if (sim.roads.roads.filter((r) => r.from === hub || r.to === hub).length >= ROADS) return false;
@@ -338,7 +365,7 @@ export class Keeper {
       this.noRoad.add(g.id);
       const spot = wrap(add(g.center, scale(norm(sub(square, g.center)), g.radius + 1)));
       const turn = heading(sub(hub.pos, spot));
-      if (sim.shacks.some((s) => s.kind === 'waypoint' && within(s.pos, spot, 10)) || sim.spotProblem(spot, 'waypoint')) continue;
+      if (sim.shacks.some((s) => isWaypoint(s.kind) && within(s.pos, spot, 10)) || sim.spotProblem(spot, 'waypoint')) continue;
       const road = sim.roadOptions(spot, turn).find((r) => r.to === hub);
       if (!road || road.problem || me.coins < SHACK_COST + WAYPOINT_COST + road.cost) continue;
       this.goBuild({ kind: 'waypoint', turn: 0, links: [hub.id] }, spot, hub.pos);

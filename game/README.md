@@ -128,7 +128,7 @@ The start zone is a smaller map, 260 × 260 m instead of 320 × 320 m, with thre
 | G | Sense your friends: whether they are in this game, and a compass to each of them (also T, then 4) |
 | B | Rituals (keep still): call for a duel with anyone or friends only (1/2), or during a duel sense your opponent; find the nearest devil, or the nearest bloom |
 | J | Contracts: take one that hangs here, or make one to protect or kill |
-| Z | Build (1 to 8: shacks, a lightning rod, a waypoint, a teleporter): then F or click places it, the wheel or Z turns it, X cancels |
+| Z | Build (1 to 9 and 0: shacks, a lightning rod, a waypoint, a teleporter, a monument, a town square): then F or click places it, the wheel or Z turns it, X cancels |
 | M | Music on or off |
 | N | Radio: the next song you own (Shift+N: the one before) |
 | K | Debug mode on or off (only in your own private game or a playtest): shows the middle and the edge of each flower bloom (and on the map also where it is headed), every deer with a beam above it, red when it is cornered, every mushroom with a purple beam above it, every hidden crown with a gold beam (pink while someone wears it), and every pigeon, Sight or not, with a marker over it that shows through the leaves (yellow sitting, orange landing, blue up in the sky), also on the map |
@@ -391,7 +391,18 @@ Players build roads (`src/sim/roads.ts`) out of waypoints, which are buildings l
 | Coming down | 3 hits on the signpost, or one bolt of lightning; its roads go with it. A devil gets +15. |
 | In the game state | Only the waypoints and which ones they are connected to: every browser works out the same course from those and the land |
 | Teleporters | 1500 coins each. A waypoint that is also linked to one other teleporter, at any distance: hold E on it for 1.5 s. If one falls, the other can be linked to a new one. A devil gets +200 for one |
-| Bots | They build none, and do not go out of their way for a road or use teleporters, but are faster when they happen to walk on a road |
+| Bots | They lay roads from the middle of their villages to games close by, and walk along a road when that is quicker (seldom: see *Prices and villages* in `balanceGuide.md`). They do not use teleporters |
+
+### Towns
+
+| Rule | Detail |
+| --- | --- |
+| Town square | 200 coins (`src/buildings/townSquare.ts`, `src/sim/rules/towns.ts`). Whoever builds it names the town: at most 24 characters, and no two towns have the same name. That is the only way a village gets a name |
+| Profit | Every shop within 20 m earns its owner 5% more on each sale, whoever built the square. Customers pay the same |
+| Distance | Town squares keep 50 m apart |
+| Roads | It is a waypoint too: roads run to it |
+| Coming down | 3 hits, and a bolt of lightning is one of those. A devil gets 100. The name goes with it |
+| Bots | Whoever has a shop in a village of two or more, and 600 coins, builds one in the middle, with a name from a list |
 
 ### Monuments
 

@@ -19,7 +19,7 @@ import { ZoneId, zoneOf } from '../src/sim/zones';
 const DT = 1 / 20;
 const skills = { sight: 4, sixthSense: 4, running: 4 };
 
-/** Two villages of two shops each, with an owner for each. */
+/** Two towns of two shops each, with an owner for each. */
 function setup(zone: ZoneId = 'warzone') {
   const sim = new Sim(new World(5, undefined, zoneOf(zone)), 6, { storms: 0 });
   sim.shacks.length = 0;
@@ -31,6 +31,8 @@ function setup(zone: ZoneId = 'warzone') {
     sim.placeShack('boots', v(-40, 40), 0, ben),
     sim.placeShack('melee', v(-50, 40), 0, ben),
   ];
+  sim.placeShack('town', v(45, 46), 0, ann, [], undefined, 'East');
+  sim.placeShack('town', v(-45, 46), 0, ben, [], undefined, 'West');
   sim.step(DT);
   return { sim, ann, ben, join, shops, east: shops[0].village!, west: shops[2].village! };
 }
@@ -59,6 +61,7 @@ const wreck = (sim: Sim, s: Sim['shacks'][number], by: Player) => {
 describe('villages in Frozen Hell', () => {
   it('have on their side who owns a shop there, and who shops there', () => {
     const { sim, ann, ben, join, shops, east, west } = setup();
+    expect([east, west]).toEqual(['East', 'West']);
     expect([ann.village, ben.village]).toEqual([east, west]);
     const cas = join('Cas', v(0, 0));
     expect(cas.village).toBeUndefined();

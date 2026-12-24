@@ -39,6 +39,8 @@ console.log(`  two or more: ${pct(1 - mean('has0') - mean('has1'))} of the time;
 console.log(`  three or more: ${pct(mean('has3') + mean('has4'))} of the time, the closest two of them ${(sum('closest') / Math.max(1, sum('closests'))).toFixed(0)} m apart; per game ${rs.map((r) => pct((r.has3 ?? 0) + (r.has4 ?? 0))).join(' ')}`);
 console.log(`  ${mean('shops').toFixed(1)} shops, ${mean('lone').toFixed(1)} of them alone; the best selling village of a game sold ${pct(mean('top'))} of what villages sold`);
 console.log(`  ${mean('roads').toFixed(1)} roads, ${mean('waypoints').toFixed(1)} waypoints, ${mean('onRoad').toFixed(2)} players on one; ${pct(mean('booted'))} in bought boots; ${(sum('income') / minutes / 40).toFixed(0)} coins a minute each from games`);
+console.log(`  ${mean('towns').toFixed(1)} town squares; ${pct(sum('named') / Math.max(1e-9, sum('villages')))} of the villages have one`);
+console.log(`  roads: ${pct(sum('roadTowns') / Math.max(1e-9, sum('villages')))} of the villages have one leading to them; ${pct(sum('tripsToRoad') / Math.max(1, sum('trips')))} of ${(sum('trips') / minutes).toFixed(1)} trips to a shop a minute go to a place with a road, ${pct(sum('tripsByRoad') / Math.max(1, sum('trips')))} along one (saving ${(sum('saved') / Math.max(1, sum('tripsByRoad'))).toFixed(0)} m), and ${pct(sum('drawn') / Math.max(1, sum('tripsByRoad')))} of those to a shop they would not have picked without it; on a road at a time: ${mean('shoppersOnRoad').toFixed(2)} shoppers, ${mean('othersOnRoad').toFixed(2)} others`);
 for (const kind of ['boots', 'fun', 'melee', 'ranged']) {
   const stood = sum(`stood ${kind}`) / 60;
   const life = stood / Math.max(1, sum(`lost ${kind}`));
