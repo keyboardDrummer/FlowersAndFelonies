@@ -46,7 +46,7 @@ Together with how players relate to each other, this gives five types of games:
 | Solo safe | You play for yourself, against the clock. Others can play alongside, but you do not need them | Flower hunt, pigeon shoot |
 | Cooperative safe | Everyone in the game gains by playing well together | Keep-up. Herding: deer outrun anyone they notice, but three players around them can get close enough to kill them (alone it takes sneaking up while they have their backs to you), and everyone who helped is paid |
 | Competitive safe | Players compete, and losing only costs you the win | Hidden crown: one player hides with it and is paid while the others look for them; whoever finds them is the next to hide. Mushrooms: they come up where nobody is, and whoever finishes picking one first has it |
-| Competitive risky | Players take things from each other | Pickpocketing |
+| Competitive risky | Players take things from each other | Pickpocketing. The hidden crown in the warzone: whoever takes the crown off your head also takes what it paid you |
 | Competitive dangerous | Players kill each other to win | Devil, angel and survival quests, duel |
 
 The type only describes the game itself, never its surroundings. Because there are no safeguards, anyone can walk into any game. A solo safe game is not actually safe in a zone that also has competitive dangerous games: someone there has a reason to kill you while you play. This is also what makes a solo game fit "Everything is multiplayer".
@@ -103,31 +103,39 @@ What this tells us:
 
 # Zones
 
-The world has three zones, which go up in both competitiveness and danger: **start**, **average** and **warzone**. The start zone offers only safe games: new players first learn the world without being drawn into games that cost them their things or their life. AI players attack nobody there: when annoyed they use only their slingshot, which kills nobody. Nothing forbids stealing or dueling there, but no place or quest invites players to it. All numbers below are starting points to be tuned by playtesting.
+The world has three zones, which go up in both competitiveness and danger: **start**, **average** and **warzone**. The start zone offers mostly safe games, a few risky ones and no dangerous ones: new players first learn the world without being drawn into games that cost them their life. AI players attack nobody there: when annoyed they use only their slingshot, which kills nobody. Nothing forbids stealing or dueling there, but no quest invites players to kill. All numbers below are starting points to be tuned by playtesting.
 
-## Which games are in each zone
+## What players do in each zone
 
-Share of the games in a zone that are of each type:
+Decided, as shares of the time players spend playing:
+
+| | Start | Average | Warzone |
+| --- | --- | --- | --- |
+| Dangerous | 0% | 25% | 50% |
+| Risky | 10% | 25% | 25% |
+| Safe | 90% | 50% | 25% |
+
+So dangerous : risky : safe is 1 : 1 : 2 in the average zone and 2 : 1 : 1 in the warzone. Ghosts and errands such as shopping are left out. It is time and not the number of games, because pickpocketing and duels have no place on the map to count. `node scripts/activity-share.mjs start` (or `average`, `warzone`) measures it; `balanceGuide.md` has the results.
+
+A starting point for how that divides over the types of games (only the shares above are decided):
 
 | Type | Start | Average | Warzone |
 | --- | --- | --- | --- |
-| Solo safe | 40% | 15% | 5% |
-| Cooperative safe | 35% | 20% | 10% |
-| Competitive safe | 25% | 30% | 10% |
-| Competitive risky | 0% | 25% | 25% |
-| Competitive dangerous | 0% | 10% | 50% |
-
-So in the warzone, dangerous : risky : safe is 2 : 1 : 1. It is measured in the time players spend, leaving out ghosts and errands such as shopping (`node scripts/activity-share.mjs warzone`; results in `balanceGuide.md`).
+| Solo safe | 35% | 10% | 5% |
+| Cooperative safe | 30% | 15% | 10% |
+| Competitive safe | 25% | 25% | 10% |
+| Competitive risky | 10% | 25% | 25% |
+| Competitive dangerous | 0% | 25% | 50% |
 
 ## What games pay in each zone
 
-More risk, more reward. Every game has a base pay, which is higher for riskier types of games. The zone multiplies that base pay. The baseline, ×1, is the first zone in which a type of game appears: the start zone for safe games, and the average zone for risky and dangerous games. Players who steal or duel in the start zone anyway get ×1 too.
+More risk, more reward. Every game has a base pay, which is higher for riskier types of games. The zone multiplies that base pay. The baseline, ×1, is the start zone for safe games, and the average zone for risky and dangerous games. Players who steal or duel in the start zone get ×1 too.
 
 | Type | Start | Average | Warzone |
 | --- | --- | --- | --- |
-| Solo safe | ×1 | ×1.5 | ×4 |
-| Cooperative safe | ×1 | ×1.5 | ×3.5 |
-| Competitive safe | ×1 | ×1.5 | ×3.5 |
+| Solo safe | ×1 | ×1.5 | ×3 |
+| Cooperative safe | ×1 | ×1.5 | ×2.5 |
+| Competitive safe | ×1 | ×1.5 | ×2.5 |
 | Competitive risky | ×1 | ×1 | ×2 |
 | Competitive dangerous | ×1 | ×1 | ×2 |
 

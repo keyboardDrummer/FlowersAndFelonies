@@ -45,13 +45,13 @@ still to be confirmed or scrapped. Commands run in `game/`; `x.test.ts` means `n
 
 | # | Truth | From | Check | Last result |
 | --- | --- | --- | --- | --- |
-| G1 | More risk, more reward: in the same zone, a more dangerous type of game earns more a minute | decided | `node scripts/activity-share.mjs warzone` (or `average`) | **Broken in the warzone** (2026-12-24, 8 games of 10 min, bots): dangerous activities leave 111 coins a minute after what others take, safe ones 310. It was broken before kills became zero sum too (183 against 378). A devil's quest itself pays well (about 700 a minute); the walk to its totem, gangs, guarding and survivals do not |
+| G1 | More risk, more reward: in the same zone, a more dangerous type of game earns more a minute | decided | `node scripts/activity-share.mjs warzone` (or `average`) | **Broken in the warzone** (2026-12-24, 16 games of 10 min, bots): after what others take, dangerous activities leave 99 coins a minute, risky ones 334 and safe ones 150. A devil's quest itself pays well (about 590); gangs, guarding and survivals do not. See *The mix of activities in the warzone* |
 | G2 | The same game earns more in a more dangerous zone, also after what dying costs there | proposed | none yet | Not measured. (`zones.test.ts` checks only that the multipliers go up) |
 | G3 | A bloom supports 4 to 5 players; with more, each earns clearly less | decided | `blooms.test.ts` | Holds (2026-12-22). Measured: 221 coins a minute each with 5 players, 140 with 8. In the average zone with 40 players, its one bloom holds 3.5 of them on average (6 games, bots); without the hidden crown it was 7.0 |
 | G4 | Deer take three players to surround (alone it takes sneaking up while they have their backs to you, with a bow or a spear) | decided | `herding.test.ts` | Holds (2026-12-22) |
 | G5 | Several players have a chance to win a game: its outcome is not clear from the start | decided | none yet | Not measured |
 | G6 | Each game is what its type says: solo, cooperative or competitive (see Measuring the type of a game in `designerGuide.md`) | decided | none yet | Broken for keep-up when last measured: cooperative only for the second player |
-| G7 | In the warzone, players spend their time on dangerous, risky and safe activities as 2 : 1 : 1 | decided | `node scripts/activity-share.mjs warzone` | **Broken** (2026-12-24, 8 games of 10 min, bots): 49 : 0 : 51. Nothing risky is played: bots do not pickpocket. See *The mix of activities in the warzone* |
+| G7 | Dangerous : risky : safe, in the time players spend, is 0 : 10 : 90 at the start, 1 : 1 : 2 in the average zone and 2 : 1 : 1 in the warzone | decided | `node scripts/activity-share.mjs start` (or `average`, `warzone`) | **Broken at the start and in the average zone** (2026-12-24, bots, 8 games of 10 min each): 0 : 0 : 100 and 9 : 0 : 91. Holds, roughly, in the warzone: 51 : 19 : 30. See *The mix of activities in the warzone* |
 | G8 | Beating another player makes no new coins: friends gain nothing by killing each other | decided | `zeroSum.test.ts` | Holds (2026-12-24). Before, kills in the warzone made about 2400 new coins a minute |
 
 ## Danger and death
@@ -164,7 +164,7 @@ Everything a game pays is **base × zone multiplier** for its type of game (`zon
 | Pigeon: perched / in flight | 10 / 20 | solo safe |
 | Keep-up catch | 10 × min(streak + 1, 3), to both the passer and the catcher | cooperative safe |
 | Deer killed | 60, to every player within 22 m and every archer whose shot it dodged in the last 2 s | cooperative safe |
-| Hidden crown | 20 every 2 s for the wearer while someone else is within 45 m of them, double with one within 6 m, nothing after 8 s in one place. With bots, each player earns about 250 a minute with 2 players, 70 with 4 and 50 with 8, and keeps the crown for 58, 53 and 42 s | competitive safe |
+| Hidden crown | 20 every 2 s for the wearer while someone else is within 45 m of them, double with one within 6 m, nothing after 8 s in one place. With bots, each player earns about 250 a minute with 2 players, 70 with 4 and 50 with 8, and keeps the crown for 58, 53 and 42 s. In the warzone whoever takes it also takes what it paid the one before | competitive safe; in the warzone competitive risky |
 | Mushroom | 50 to whoever finishes picking it first (5 s) | competitive safe |
 | Kill on a devil's quest | from the victim: 20% of their coins, at least 20 and at most 100 (see *Theft*) | competitive dangerous |
 | Angel kills or disarms a devil | from the devil: 60 | competitive dangerous |
@@ -181,9 +181,9 @@ least 360° / *n*, so two (180°) never corner it and three (120°) can.
 
 | Multiplier | Start | Average | Warzone |
 | --- | --- | --- | --- |
-| Solo safe | 1 | 1.5 | 4 |
-| Cooperative safe | 1 | 1.5 | 3.5 |
-| Competitive safe | 1 | 1.5 | 3.5 |
+| Solo safe | 1 | 1.5 | 3 |
+| Cooperative safe | 1 | 1.5 | 2.5 |
+| Competitive safe | 1 | 1.5 | 2.5 |
 | Competitive risky | 1 | 1 | 2 |
 | Competitive dangerous | 1 | 1 | 2 |
 
@@ -196,22 +196,26 @@ That is about 130 a minute; it has not been measured.
 ## The mix of activities in the warzone
 
 The aim is dangerous : risky : safe = 2 : 1 : 1, in the time players spend (ghosts and errands left out). Measured with 40 bots
-(2026-12-24, 8 games of 10 minutes each; the shares vary by a few points between runs):
+(2026-12-24, games of 10 minutes; the shares vary by a few points between runs):
 
-| | Dangerous | Risky | Safe |
-| --- | --- | --- | --- |
-| Now | 49% | 0% | 51% |
-| If the hidden crown were risky, with 4 crowns instead of 2 | 49% | 17% | 34% |
-| The same, without the herd and with 1 keep-up field instead of 2 | 57% | 18% | 26% |
+| | Games | Dangerous | Risky | Safe |
+| --- | --- | --- | --- | --- |
+| Kills zero sum, nothing else changed | 8 | 49% | 0% | 51% |
+| + 4 crowns instead of 2, and risky; bots pick pockets | 8 | 45% | 20% | 35% |
+| + 1 keep-up field instead of 2, and keener thieves | 8 | 50% | 21% | 29% |
+| **+ lower pay for safe games (now)** | 16 | 50% | 20% | 30% |
+| Before that lower pay, also without the herd | 8 | 56% | 24% | 20% |
 
-So dangerous is right already, and half of the safe time has to become risky. Proposed, not built:
+Bots choose by distance, not by pay, so the pay does not move these shares. It would move people. What an activity leaves a player a
+minute, after what others take: dangerous 99, risky 334, safe 150 (it was 111, none and 310). So:
 
-1. **The crown becomes a risky game**: whoever takes it off your head also takes what you earned with it. With 4 crowns: about 17%.
-2. **Bots pickpocket**: about 8% of the time, so both risky and safe end up near 25%.
-3. **Pay**, for human players: bots choose by distance, humans by what pays, and now safe games pay best (truth G1). Kills cannot
-   simply pay more, since the coins come from other players. Levers: lower multipliers for safe games there (now 3.5 to 4), and a higher wage for survivors (10).
+- **Safe games** went from ×4 and ×3.5 to ×3 and ×2.5. Flowers now leave 224 a minute, against 215 in the average zone. At ×2.5 it was 172: too little for the danger.
+- **Devils** keep about 590 a minute on their quest, or about 200 with the walk to the totem included. Gangs, guards and survivors earn little. Kills cannot simply pay more, since the coins come from other players.
+- **The crown** pays best of all (about 490). It draws up to 8 players each, who share it.
 
-To try other numbers of games: `AS_RISKY=crown GAMES='{"crowns":4}' node scripts/activity-share.mjs warzone`.
+In the other two zones nothing risky is played: bots do not steal there, and rarely go for lightning glass (which this check counts as safe). The average zone also has only one devil totem and one angel totem.
+
+Levers: the numbers of games in `zones.ts`, `thieves`, `STEAL_WISH`, and the multipliers. To try other numbers of games: `GAMES='{"herds":0}' node scripts/activity-share.mjs warzone`.
 
 ## Flower blooms and crowds
 

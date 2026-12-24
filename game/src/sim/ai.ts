@@ -48,6 +48,8 @@ import {
   SLING_DRAW,
   SNEAK_SPEED,
   SPOT_SECONDS,
+  STEAL_COOLDOWN,
+  STEAL_RANGE,
   SURVIVAL_CALL_RANGE,
   SURVIVAL_RANGE,
   SWORD_ARC,
@@ -486,6 +488,19 @@ const WEAVE_MAX = 0.7;
 const GUARD_REACTION = 0.2;
 /** It raises its shield for an arrow that is this close to landing (seconds). */
 const GUARD_ARROW = 0.6;
+// ---- picking pockets ---
+/** The chance that a bot goes for a pocket it could pick, in a zone full of thieves (see Zone.thieves): a loner's trade, and most of all a lone wolf's. */
+export const STEAL_WISH: Lean = { peaceful: { solo: 0.8, team: 0.3 }, aggressive: { solo: 1, team: 0.3 } };
+/** It looks for one this often (seconds), rests this long after a try, and gives up after this long. */
+const STEAL_LOOK = 5;
+const STEAL_REST = 10;
+const STEAL_PATIENCE = 25;
+/** From this far it picks someone, and lets them go when they are further than this and the half of it again. */
+const STEAL_SIGHT = 24;
+/** Someone with less than this to take is not worth it. */
+const STEAL_WORTH = 20;
+/** It starts to sneak this far from them. */
+const STEAL_SNEAK = 14;
 /** A bot in sprint boots goes for lightning glass this close. */
 const GLASS_SEEK = 15;
 
@@ -539,7 +554,7 @@ export const KEEPUP_REREAD = 0.6;
 /** How much earlier than the last possible moment a bot with sharp reflexes jumps (seconds, on top of a little chance). */
 export const KEEPUP_JUMP_MARGIN = 0.06;
 
-type Mode = 'herd' | 'mushroom' | 'hunt' | 'totem' | 'devil' | 'angel' | 'ghost' | 'range' | 'shoot' | 'ball' | 'crown' | 'hide' | 'survive' | 'gang' | 'arm' | 'shoe' | 'shop' | 'keep' | 'kite' | 'contract' | 'guard' | 'mark';
+type Mode = 'herd' | 'mushroom' | 'steal' | 'hunt' | 'totem' | 'devil' | 'angel' | 'ghost' | 'range' | 'shoot' | 'ball' | 'crown' | 'hide' | 'survive' | 'gang' | 'arm' | 'shoe' | 'shop' | 'keep' | 'kite' | 'contract' | 'guard' | 'mark';
 
 // ---- contracts players make for each other (see contracts.ts) ---------------------------
 
@@ -911,6 +926,9 @@ export class BotBrain {
         break;
       case 'mushroom':
         this.chaseMushroom(input);
+        break;
+      case 'steal':
+        this.pickPocket(input);
         break;
       case 'hunt':
         this.hunt(input);
@@ -1285,6 +1303,7 @@ export class BotBrain {
     if (this.team) return 'herd';
     // A mushroom in sight: drop what it is doing and race for it, unless it is keeping a ball up.
     if (!this.only && !(this.goal?.kind === 'ball' && dist(p.pos, this.goal.field.arena.center) < this.goal.field.arena.radius) && this.seenMushroom()) return 'mushroom';
+    if (this.stealing()) return 'steal';
     const valid = this.goalValid();
     if (valid && this.goal?.kind === 'hunt' && this.sim.time >= this.crowdedAt && this.seenAtFlowers() >= BLOOM_COMFORT) {
       this.crowdedAt = this.sim.time + CROWDED_RETHINK;
@@ -3389,6 +3408,79 @@ export class BotBrain {
       this.mushroomRolls.set(m.id, (wants = this.rng.next() < lean(MUSHROOM_WISH, this.personality)));
     }
     return wants;
+  }
+
+  /** Whose pocket it is after, until when; and when it looks for the next one. */
+  private stealFrom: { id: number; until: number } | null = null;
+  private nextStealAt = 0;
+  /** Whom it found to be robbed already, and until when it leaves them alone. */
+  private readonly emptyPockets = new Map<number, number>();
+
+  /** Whether it is after someone's pocket: it goes on with the one it chose, or now and then chooses one. */
+  private stealing(): boolean {
+    const { sim, player: p } = this;
+    const keen = sim.world.zone.thieves ?? 0;
+    if (!keen || this.only || p.ride || this.joinsSurvival()) return false;
+    const s = this.stealFrom;
+    if (s) {
+      const q = sim.player(s.id);
+      // (If something else came up in between, that was that.)
+      if (this.mode === 'steal' && q && sim.time < s.until && !sim.robbing.has(p.id) && this.robbable(q, STEAL_SIGHT * 1.5)) return true;
+      this.stealFrom = null;
+      this.nextStealAt = sim.time + STEAL_REST;
+      return false;
+    }
+    // (Not halfway a game of keep-up: that lets the others down.)
+    if (sim.time < this.nextStealAt || (this.goal?.kind === 'ball' && within(p.pos, this.goal.field.arena.center, this.goal.field.arena.radius))) return false;
+    this.nextStealAt = sim.time + STEAL_LOOK;
+    if (this.rng.next() >= lean(STEAL_WISH, this.personality) * keen) return false;
+    // The closest who is not going anywhere: a sneaker does not keep up with a walker.
+    const marks = sim.players.filter((q) => !q.sneaking && len(q.vel) < WALK_SPEED * SNEAK_SPEED && this.robbable(q, STEAL_SIGHT));
+    if (!marks.length) return false;
+    const q = marks.reduce((a, b) => (dist(p.pos, b.pos) < dist(p.pos, a.pos) ? b : a));
+    this.stealFrom = { id: q.id, until: sim.time + STEAL_PATIENCE };
+    this.mode = 'steal';
+    // Afterwards it chooses afresh what to do: whatever it was up to would pull it back.
+    this.headsFor(this.goal, null);
+    this.goal = null;
+    return true;
+  }
+
+  /** Whether q is worth sneaking up on: in sight, this close, with coins on their name tag, and not out to kill. */
+  private robbable(q: Player, range: number): boolean {
+    const { sim, player: p } = this;
+    if (q === p || q.ghost || !within(p.pos, q.pos, range) || q.coins < STEAL_WORTH || this.outOfReach(q) || this.threat(q)) return false;
+    return (this.emptyPockets.get(q.id) ?? 0) <= sim.time && sim.canSeePlayer(p, q);
+  }
+
+  /** Sneaks around someone to their back, and holds E there for as long as it takes. */
+  private pickPocket(input: PlayerInput) {
+    const { sim, player: p } = this;
+    const q = sim.player(this.stealFrom!.id)!;
+    const d = dist(p.pos, q.pos);
+    const toP = heading(sub(p.pos, q.pos));
+    input.sneak = d < STEAL_SNEAK;
+    if (sim.atPockets(p, q)) {
+      input.face = toP + Math.PI;
+      const why = sim.stealProblem(p, q);
+      if (q.robbed) {
+        // Someone was here before: it finds nothing, and tries someone else.
+        this.emptyPockets.set(q.id, sim.time + STEAL_COOLDOWN);
+        return;
+      }
+      if (!why) input.interact = input.pickpocket = true;
+      // Close behind them, and along with them when they move.
+      if (d > STEAL_RANGE - 0.6) this.steer(input, q.pos, false);
+      return;
+    }
+    if (!sim.inView(q, p.pos)) {
+      this.moveTo(input, q.pos, false);
+      return;
+    }
+    // Around them, out of the way they look, closing in.
+    const off = angleDiff(toP, q.facing);
+    const side = off >= 0 ? 1 : -1;
+    this.moveTo(input, add(q.pos, scale(fromHeading(q.facing + side * Math.min(Math.PI, Math.abs(off) + 0.8)), Math.max(STEAL_RANGE - 0.3, Math.min(d * 0.8, 8)))), false);
   }
 
   /** Whether it uses its slingshot on q in a fight. */

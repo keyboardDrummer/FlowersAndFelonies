@@ -86,6 +86,8 @@ export class CrownRules extends OnSim {
   takeCrown(this: Sim, p: Player, c: CrownSpot) {
     const from = c.wearer === null ? undefined : this.player(c.wearer);
     if (from) from.crown = null;
+    const coins = from && this.world.zone.riskyCrowns ? this.takeCoins(from, p, c.purse ?? 0) : 0;
+    c.purse = 0;
     p.crown = { veilUntil: this.time + CROWN_VEIL, glintUntil: 0 };
     p.pickTarget = null;
     p.pickProgress = 0;
@@ -104,7 +106,7 @@ export class CrownRules extends OnSim {
       delete q.watching[p.id];
       delete q.spotted[p.id];
     }
-    this.log('crown', from ? `${p.name} took the crown from ${from.name}` : `${p.name} took the crown`, 'good', from ? [p.id, from.id] : [p.id], p.pos);
+    this.log('crown', from ? `${p.name} took the crown from ${from.name}${coins ? `, and ${coins} coins` : ''}` : `${p.name} took the crown`, 'good', from ? [p.id, from.id] : [p.id], p.pos);
   }
 
   stepCrowns(this: Sim) {
@@ -136,7 +138,9 @@ export class CrownRules extends OnSim {
       }
       if (this.time >= c.payAt) {
         c.payAt = this.time + CROWN_PAY_SECONDS;
-        this.award(p, this.crownPay(c));
+        const pay = this.crownPay(c);
+        this.award(p, pay);
+        c.purse = (c.purse ?? 0) + pay;
       }
     }
   }
@@ -160,6 +164,7 @@ export class CrownRules extends OnSim {
       c.pos = { ...p.pos };
     }
     c.wearer = null;
+    c.purse = 0; // (only taking it off someone's head takes their coins)
     c.glint = null;
     // Never out of reach: on dry land.
     if (this.world.blocked(c.pos)) c.pos = this.world.findLand(this.crownRng, c.pos, 0, 6);
@@ -171,7 +176,7 @@ export class CrownRules extends OnSim {
   endCrown(this: Sim, c: CrownSpot, p: Player | undefined) {
     if (p) p.crown = null;
     this.log('crownGone', 'The crown disappeared', 'info', p ? [p.id] : [], c.pos);
-    Object.assign(c, { wearer: null, until: null, glint: null, nextAt: this.time + CROWN_GAP });
+    Object.assign(c, { wearer: null, until: null, purse: 0, glint: null, nextAt: this.time + CROWN_GAP });
   }
 
   /** A new crown comes up, away from everyone: nobody gets it just because they happened to stand there. */

@@ -304,8 +304,8 @@ function sneakTimeline(): string {
 const GAME_TYPES: [GameType, string, string][] = [
   ['soloSafe', 'Solo, safe', 'flower hunt, pigeon shoot'],
   ['cooperativeSafe', 'Cooperative, safe', 'keep-up, herding'],
-  ['competitiveSafe', 'Competitive, safe', 'hidden crown, mushrooms'],
-  ['competitiveRisky', 'Competitive, risky', 'pickpocketing: what a thief takes'],
+  ['competitiveSafe', 'Competitive, safe', 'hidden crown (not in Frozen Hell), mushrooms'],
+  ['competitiveRisky', 'Competitive, risky', 'pickpocketing: what a thief takes; the hidden crown in Frozen Hell'],
   ['competitiveDangerous', 'Competitive, dangerous', 'devil, angel and survival quests, duels'],
 ];
 
@@ -576,6 +576,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
       <ul>
         <li>Seen? Run: the crown makes you a little slower, but they have to get right up to you. A slingshot stone stops you for a moment.</li>
         <li>You can carry the crown anywhere. You lose it only when someone takes it, when you get on a bike or zeppelin, or when you die: then it falls where you were, for anyone to take.</li>
+        <li>In <b>Frozen Hell</b> the crown is a risky game: whoever takes it off your head also takes <b>all it paid you</b> since you got it. Keep it until it disappears, and the coins are yours.</li>
         <li>From when it is first taken, a crown lasts <b>${CROWN_STAY / 60} minutes</b>, however often it is stolen. Then it disappears, and a new one comes up somewhere else, away from everyone.</li>
       </ul>
       <h4>${dot('keepup')}Keep-up</h4>
@@ -749,7 +750,8 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>You may move along with them. It fails if they turn around or spot you, if you let go, or if they get away from you.
         Someone who walks is faster than a sneaker, unless you wear <b>quiet boots</b> (see <i>Skills</i>).</li>
         <li>They notice ${STEAL_NOTICE_SECONDS} s later: that they were stolen from, not by whom. Be gone by then.</li>
-        <li>Nobody can steal from the same player again for ${STEAL_COOLDOWN} s. Bots do not steal.</li>
+        <li>Nobody can steal from the same player again for ${STEAL_COOLDOWN} s.</li>
+        <li>In Frozen Hell <b>bots steal too</b>. Someone sneaking up behind you? Turn around.</li>
         <li>In Frozen Hell a thief takes twice as much.</li>
       </ul>
     `,
