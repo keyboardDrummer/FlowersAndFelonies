@@ -34,6 +34,7 @@ function fight(seed: number, mine: Weapon, theirs: Weapon, opts: { tactics?: boo
   ai.add(b, { ...wolf, caution: 0 }).tactics = opts.tactics ?? true;
   a.carried = a.item = mine;
   b.carried = b.item = theirs;
+  b.coins = 500; // worth killing
   a.quest = { kind: 'devil', until: 1e9, count: 0 };
   const alarm = () => (b.quest = { kind: 'angel', until: 1e9, count: 0 });
   if (!opts.strolls) alarm();

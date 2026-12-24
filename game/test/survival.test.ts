@@ -4,8 +4,8 @@ import { AIDirector } from '../src/sim/ai';
 import { add, v } from '../src/sim/math';
 import { populate } from '../src/sim/roster';
 import {
-  COINS_PER_KILL,
   emptyInput,
+  MAX_KILL_LOOT,
   Player,
   Sim,
   SURVIVAL_BOUNTY,
@@ -151,10 +151,13 @@ describe('survival', () => {
     startSurvival(sim, a, b, c);
     expect(sim.isPrey(c, a)).toBe(true);
     expect(sim.isPrey(b, a)).toBe(false);
+    a.coins = 1000;
+    a.quest!.count = 5 * SURVIVAL_BOUNTY; // long enough for the full bounty
     cutDown(sim, c, a);
     expect(a.ghost).toBe(true);
     expect(a.quest).toBeNull();
     expect(c.coins).toBe(SURVIVAL_BOUNTY);
+    expect(a.coins).toBe(1000 - SURVIVAL_BOUNTY);
     expect(sim.survivalGroup(b).map((q) => q.id)).toEqual([b.id]);
     const before = b.coins;
     wait(sim, SURVIVAL_PAY_INTERVAL + 0.1);
@@ -165,8 +168,22 @@ describe('survival', () => {
     const { sim, a, b, c } = setup();
     startSurvival(sim, a, b, c);
     c.quest = { kind: 'devil', until: sim.time + 60, count: 0 };
+    b.coins = 5000;
+    b.quest!.count = SURVIVAL_BOUNTY;
     cutDown(sim, c, b);
-    expect(c.coins).toBe(SURVIVAL_BOUNTY + COINS_PER_KILL);
+    expect(c.coins).toBe(SURVIVAL_BOUNTY + MAX_KILL_LOOT);
+  });
+
+  it('a survivor loses no more than the survival paid them', () => {
+    const { sim, a, b, c } = setup();
+    startSurvival(sim, a, b, c);
+    a.coins = 1000;
+    expect(sim.killPays(c, a)).toBe(false); // nothing won yet
+    a.quest!.count = SURVIVAL_PAY;
+    expect(sim.killPays(c, a)).toBe(true);
+    cutDown(sim, c, a);
+    expect(a.coins).toBe(1000 - SURVIVAL_PAY);
+    expect(c.coins).toBe(SURVIVAL_PAY);
   });
 
   it('killing someone in your own group pays nothing', () => {
@@ -212,13 +229,17 @@ describe('survival between bots', () => {
       const ai = new AIDirector(sim, 11);
       const human = populate(sim, ai, { humanName: 'Remy', humanSkills: build, bots: 14 });
       human.pos = v(150, 150);
+      const kill = sim.kill.bind(sim);
+      sim.kill = (q, by, how, weapon) => {
+        if (by && sim.isPrey(by, q) && sim.bountyOn(q) > 0) bounties++;
+        kill(q, by, how, weapon);
+      };
       const log = sim.log.bind(sim);
       sim.log = (type, text, kind, involves, ...rest) => {
         if (type === 'survival' && text.startsWith('Survival!')) {
           started++;
           members += involves?.length ?? 0;
         }
-        if (type === 'kill' && text.includes(`(+${SURVIVAL_BOUNTY}`)) bounties++;
         log(type, text, kind, involves, ...rest);
       };
       for (let t = 0; t < 900; t += DT) {

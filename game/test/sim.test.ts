@@ -38,11 +38,11 @@ import {
   BOW_DRAW,
   COINS_PER_DEVIL,
   COINS_PER_FLOWER,
-  COINS_PER_KILL,
   COINS_PER_PASS,
   DEVIL_QUEST_SECONDS,
   emptyInput,
   FLOWER_GROW_SECONDS,
+  MAX_KILL_LOOT,
   MAX_STREAK_MULTIPLIER,
   PICK_TIME,
   Player,
@@ -312,6 +312,7 @@ describe('totems, quests and combat', () => {
 
   it('a sword swing is telegraphed, then kills: the victim becomes a ghost', () => {
     const { sim, a, b } = duel();
+    b.coins = 5000;
     giveQuest(sim, a, 'devil', 'sword');
     a.input = { ...emptyInput(), use: true, aim: 0 };
     sim.step(DT);
@@ -319,7 +320,8 @@ describe('totems, quests and combat', () => {
     expect(b.ghost).toBe(false);
     run(sim, SWORD_WINDUP + 0.05);
     expect(b.ghost).toBe(true);
-    expect(a.coins).toBe(COINS_PER_KILL);
+    expect(a.coins).toBe(MAX_KILL_LOOT);
+    expect(b.coins).toBe(5000 - MAX_KILL_LOOT);
     expect(a.quest?.count).toBe(1);
     // Ghosts cannot pick flowers or be hit again.
     expect(sim.canBeHit(b)).toBe(false);
@@ -353,6 +355,7 @@ describe('totems, quests and combat', () => {
     const d = duel(9);
     giveQuest(d.sim, d.a, 'angel', 'sword');
     giveQuest(d.sim, d.b, 'devil');
+    d.b.coins = COINS_PER_DEVIL;
     d.a.input = { ...emptyInput(), use: true, aim: 0 };
     d.sim.step(DT);
     d.a.input = emptyInput();

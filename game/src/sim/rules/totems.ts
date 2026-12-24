@@ -14,6 +14,7 @@ import {
 import type { Sim, SimOptions } from '../sim';
 import { staminaMax, totemSightRange } from '../skills';
 import { OnSim } from './onSim';
+import { loot, STEAL_MAX } from './pickpocketing';
 import { REVENGE_COMPASS_SECONDS, REVENGE_SECONDS } from './revenge';
 import { SURVIVAL_RANGE, SURVIVAL_SECONDS } from './survival';
 import type { Player, QuestKind, TotemKind } from './types';
@@ -22,9 +23,14 @@ export const TOTEM_RANGE = 2.5;
 /** How long a devil's quest lasts, and an angel's: an angel has to find its devils first. */
 export const DEVIL_QUEST_SECONDS = 60;
 export const ANGEL_QUEST_SECONDS = 600;
-/** Weapons are bought at shacks and lost on death. A devil's quest pays for every kill while it runs. */
-export const COINS_PER_KILL = 40;
-/** An angel's quest pays for killing a devil (someone on a devil's quest): fewer to find, and they fight back. */
+/**
+ * Weapons are bought at shacks and lost on death. On a devil's quest every kill takes coins from the victim: this many times what a
+ * pickpocket would take (see loot), so the rich are worth hunting and the poor are not.
+ */
+export const KILL_LOOT = 2;
+/** The most a devil's kill takes. */
+export const MAX_KILL_LOOT = KILL_LOOT * STEAL_MAX;
+/** On an angel's quest, killing or disarming a devil (someone on a devil's quest) takes this many coins from them. */
 export const COINS_PER_DEVIL = 60;
 /** A devil or angel totem returns somewhere else this long after its quest was taken. */
 export const QUEST_TOTEM_RESPAWN = 15;
@@ -155,14 +161,14 @@ export class TotemRules extends OnSim {
     return this.totems.find((t) => t.gatherUntil !== undefined && within(p.pos, t.pos, SURVIVAL_RANGE));
   }
 
-  /** Whether q is on a survival that p is not part of: killing q pays p the bounty. */
+  /** Whether q is on a survival that p is not part of: killing q pays p the bounty (see bountyOn). */
   isPrey(this: Sim, p: Player, q: Player): boolean {
     if (q.ghost || q.quest?.kind !== 'survival') return false;
     return !(p.quest?.kind === 'survival' && p.quest.group === q.quest.group);
   }
 
   /**
-   * Whether p would gain coins by killing q: on a devil's quest anyone pays, on an
+   * Whether p would gain coins by killing q: on a devil's quest anyone with coins pays, on an
    * angel's quest a devil does, in a duel or a revenge the foe does, and a survivor
    * pays its bounty to anyone outside its group. So does the target of a kill contract p took, and
    * whoever endangers what p protects: that saves p's stake. Bots only attack when it does.
@@ -176,10 +182,15 @@ export class TotemRules extends OnSim {
     if (p.ghost || q.ghost || p === q) return false;
     if (this.contracts.some((o) => o.kind === 'kill' && o.target === q.id && o.takers.includes(p.id))) return true;
     const k = p.quest?.kind;
-    if (k === 'devil') return true;
+    if (k === 'devil') return this.killLoot(q) > 0;
     if (k === 'angel' && q.quest?.kind === 'devil') return true;
     if (this.duelFoe(p) === q || this.revengeFoe(p) === q) return true;
-    return this.isPrey(p, q);
+    return this.isPrey(p, q) && this.bountyOn(q) > 0;
+  }
+
+  /** What a devil takes by killing q. */
+  killLoot(this: Sim, q: Player): number {
+    return loot(q.coins, KILL_LOOT * this.world.zone.multiplier.competitiveDangerous);
   }
 
   /** Whether a player notices a totem: it is there and near enough. The same rule for humans and AI. Only ghosts see revival and judge totems. */
@@ -219,7 +230,7 @@ export class TotemRules extends OnSim {
     p.pickProgress = 0;
     const text =
       kind === 'devil'
-        ? `${p.name} took the devil's quest: every kill pays`
+        ? `${p.name} took the devil's quest: every kill takes coins`
         : `${p.name} took the angel's quest: every devil killed or disarmed pays`;
     this.log('quest', text, kind === 'devil' ? 'bad' : 'good', [p.id], t.pos);
     this.relocateTotem(t, QUEST_TOTEM_RESPAWN);

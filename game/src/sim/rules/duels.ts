@@ -29,8 +29,8 @@ export const DEVIL_WARN_RANGE = 35;
 /** A duel lasts this long; when it runs out nobody wins. */
 export const DUEL_SECONDS = 600;
 /**
- * Whoever kills the other in a duel takes this many coins from them: the loser
- * loses what the winner gains, so a duel is zero sum. (Coins are not touched.)
+ * Whoever kills the other in a duel takes this many coins from them, or all they have if that is less: the loser
+ * loses what the winner gains, so a duel is zero sum. (Nobody goes below zero: a debt would be gone once they leave the game.)
  */
 export const DUEL_STAKE = 150;
 /** A duelist with nothing of their own holds the slingshot this far out of a running shoot's area, and the lent sword further away. */
@@ -230,9 +230,8 @@ export class DuelRules extends OnSim {
     for (const p of [a, b]) this.endDuelFor(p);
     if (winner) {
       const loser = winner === a ? b : a;
-      winner.coins += this.pay.duel;
-      loser.coins -= this.pay.duel;
-      this.log('duelEnd', `${winner.name} won the duel against ${loser.name} (+${this.pay.duel}, ${loser.name} −${this.pay.duel})`, 'good', [winner.id, loser.id], loser.pos);
+      const coins = this.takeCoins(loser, winner, this.pay.duel);
+      this.log('duelEnd', `${winner.name} won the duel against ${loser.name} (+${coins}, ${loser.name} −${coins})`, 'good', [winner.id, loser.id], loser.pos);
     } else {
       this.log('duelEnd', `The duel between ${a.name} and ${b.name} is over, ${why}: nobody wins`, 'info', [a.id, b.id]);
     }
