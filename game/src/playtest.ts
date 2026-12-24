@@ -29,7 +29,6 @@ import {
 import { botProfiles } from './sim/roster';
 import {
   isShop,
-  ROD_COST,
   SHACK_COST,
   SHACKS,
   TELEPORTER_COST,
@@ -79,7 +78,7 @@ export const PLAYTESTS: Playtest[] = [
   {
     id: 'monument',
     label: 'Monuments',
-    help: 'Coins enough for the biggest monument (Z, then 9), and one of each material built by others, to read, donate to (E) or hack at with your axe.',
+    help: 'Coins enough for the biggest monument (Z, then 8), and one of each material built by others, to read, donate to (E) or hack at with your axe.',
   },
   {
     id: 'zeppelin',
@@ -94,7 +93,7 @@ export const PLAYTESTS: Playtest[] = [
   {
     id: 'village',
     label: 'Villages and prices',
-    help: 'You run a village of three shops; a rival has the same three across the field, a little cheaper. Twenty bots play around you and shop where price and walk suit them best. Open your shops (E) to change your prices, found a town in the middle (Z, 0), build what is missing (Z), and watch both villages on the map (Tab).',
+    help: 'You run a village of three shops; a rival has the same three across the field, a little cheaper. Twenty bots play around you and shop where price and walk suit them best. Open your shops (E) to change your prices, found a town in the middle (Z, 9), build what is missing (Z), and watch both villages on the map (Tab).',
   },
   {
     id: 'war',
@@ -104,7 +103,7 @@ export const PLAYTESTS: Playtest[] = [
   {
     id: 'roads',
     label: 'Roads and teleporters',
-    help: 'A bridge over the river, a road that starts near it, two linked teleporters, and plenty of coins. Build waypoints (Z, 7): the digits turn the road to each waypoint around on and off, turning one shapes the curve. Try to get a road over the bridge. Hold E on a teleporter to go to the other one, or build two of your own (Z, 8).',
+    help: 'A bridge over the river, a road that starts near it, two linked teleporters, and plenty of coins. Build waypoints (Z, 6): the digits turn the road to each waypoint around on and off, turning one shapes the curve. Try to get a road over the bridge. Hold E on a teleporter to go to the other one, or build two of your own (Z, 7).',
   },
   {
     id: 'contracts',
@@ -118,8 +117,8 @@ export const PLAYTESTS: Playtest[] = [
   },
   {
     id: 'storm',
-    label: 'Storm',
-    help: 'A storm cloud comes over you, with a few bots strolling about, three shacks around a lightning rod and one shack on its own. Watch for the glowing circles: a bolt lands on each, and those meant for the guarded shacks go to the rod. You have the coins for a rod of your own (Z). Ghosts are safe.',
+    label: 'Storm kites',
+    help: 'A storm comes for your village behind you. Go up to it and press Y to fly your kite: alone you cannot move it, but bots who like to help come and fly theirs on your side, and then the storm follows. Walk ahead of it, around the village. Watch for the glowing circles where lightning lands.',
   },
 ];
 
@@ -482,30 +481,26 @@ function offersTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
 
 // ---- storm ------------------------------------------------------------------------
 
-/** A storm cloud on its way to you, bots walking about under it, three shacks guarded by a lightning rod and one that is not. */
+/** Your village with a storm coming for it, and bots about: two of them fly kites on your side, and the rest may join. */
 function stormTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
   const w = sim.world;
   const rng = new Rng((Math.random() * 1e9) | 0);
   const ai = new AIDirector(sim, (Math.random() * 1e9) | 0);
   const at = sim.findTotemSpot();
   const me = sim.addPlayer({ name: opts.humanName, color: 0xffc83d, skills: opts.humanSkills, isHuman: true, pos: at, tag: opts.humanTag ?? undefined });
-  const bots = botProfiles(STORM_BOTS).map((b) => {
+  for (const b of botProfiles(STORM_BOTS)) {
     const p = sim.addPlayer({ name: b.name, color: b.color, skills: b.skills, pos: w.findLand(rng, at, 4, 14) });
-    ai.add(p, b.personality);
-    return p;
-  });
-  me.coins = ROD_COST + 50;
-  // The rod a few steps off, its shacks in a ring around it; the lone shack on the far side of you.
-  const rodAt = w.findLand(rng, at, 9, 12);
-  sim.placeShack('rod', rodAt, 0, bots[0]);
+    ai.add(p, { ...b.personality, teamwork: 1 });
+  }
+  // The village lies behind you, as seen from the storm.
+  const from = rng.range(0, Math.PI * 2);
+  const village = add(at, scale(fromHeading(from), -15));
   (['melee', 'ranged', 'boots'] as const).forEach((kind, i) => {
-    const spot = add(rodAt, scale(fromHeading(heading(sub(at, rodAt)) + Math.PI / 3 + (i * 2 * Math.PI) / 3), 6));
-    if (!w.blocked(spot)) sim.placeShack(kind, spot, heading(sub(rodAt, spot)), bots[0]);
+    const spot = add(village, scale(fromHeading((i * 2 * Math.PI) / 3), 6));
+    if (!w.blocked(spot)) sim.placeShack(kind, spot, heading(sub(village, spot)), me);
   });
-  const lone = add(at, scale(norm(sub(at, rodAt)), 12));
-  if (!w.blocked(lone)) sim.placeShack('melee', lone, heading(sub(at, lone)), bots[0]);
-  sim.addStorm(add(at, scale(fromHeading(rng.range(0, Math.PI * 2)), 35)), at);
-  return { me, step: (dt) => ai.update(dt) };
+  sim.addStorm(add(at, scale(fromHeading(from), 42)), village);
+  return { me, look: from, step: (dt) => ai.update(dt) };
 }
 
 const STORM_BOTS = 5;

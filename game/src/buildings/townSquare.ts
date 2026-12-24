@@ -23,7 +23,7 @@ export const TOWER_HEIGHT = 5;
 export const townSquare = building({
   ...roadNode,
   id: 'town',
-  key: 10,
+  key: 9,
   name: 'Town square',
   article: 'a town square',
   blurb: `Name your town. Shops within ${TOWN_REACH} m earn ${pct(TOWN_BOOST - 1)} more, and roads run to it.`,

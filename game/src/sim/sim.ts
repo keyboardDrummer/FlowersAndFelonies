@@ -170,6 +170,7 @@ export class Sim {
       pickTarget: null,
       pickProgress: 0,
       crown: null,
+      kite: null,
       steal: null,
       robbed: null,
       coins: wardrobe.coins,
@@ -309,6 +310,7 @@ export class Sim {
     this.stepBlooms();
     this.stepMushrooms();
     this.stepCrowns();
+    this.stepKites();
     this.stepStorms();
     for (const r of this.ranges) this.updateShoot(r, dt);
     this.duelHands();

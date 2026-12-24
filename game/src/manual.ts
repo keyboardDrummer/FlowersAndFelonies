@@ -58,8 +58,6 @@ import {
 } from './sim/contracts';
 import {
   COINS_PER_SHACK,
-  ROD_COST,
-  ROD_GAP,
   SHACK_COST,
   SHACK_GAP,
   SHACK_HP,
@@ -211,10 +209,12 @@ import {
   COINS_PER_GLASS,
   DRY_GRIP,
   GLASS_SECONDS,
+  STORM_RADIUS,
   STRIKE_RADIUS,
   STRIKE_WARNING,
   WET_GRIP,
 } from './sim/storm';
+import { KITE_LEG, KITE_REACH, KITE_STRING } from './sim/kites';
 
 const r2 = (n: number) => (Math.round(n * 100) / 100).toString();
 const at = (rank: number): Skills => ({ sight: rank, sixthSense: rank, running: rank });
@@ -384,7 +384,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         Under the cloud the ground is wet: you slide, and speed up, stop and turn ${r1(DRY_GRIP / WET_GRIP)} times slower than on dry ground.
         Only <b>sprint boots</b> keep their grip, so only they let you dart out of a circle in time. Each bolt leaves a piece of
         <b>lightning glass</b> where it lands: walk over it for ◉ ${COINS_PER_GLASS}, before it crumbles ${r1(GLASS_SECONDS)} s later.
-        A <b>lightning rod</b> saves the shacks around it from one storm (see <i>Shacks</i>).</li>
+        Together you can pull a storm somewhere else: see <i>Storm kites</i>.</li>
         <li><b>The land</b>: open and gentle in the Meadows; steep, densely wooded and with few bridges in Frozen Hell, where the streams are lava.</li>
       </ul>`,
   },
@@ -410,8 +410,9 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <tr><td><kbd>G</kbd> (or <kbd>T</kbd>, then <kbd>4</kbd>)</td><td>Sense your friends: are they in this game, and which way.</td></tr>
         <tr><td><kbd>B</kbd>, then a number</td><td>Rituals: call for a duel with anyone or with a friend, stop looking for one,
         during a duel sense where your opponent is, or find the nearest devil or the way to a flower. Keep still while it lasts.</td></tr>
-        <tr><td><kbd>Z</kbd>, then <kbd>1</kbd>–<kbd>9</kbd> or <kbd>0</kbd></td><td>Build: a market, a smithy, a bowyer, a cobbler, a lightning rod, a vehicle shop, a waypoint (for roads), a teleporter, a monument of yourself or a town square. Then <kbd>F</kbd> or click places it,
+        <tr><td><kbd>Z</kbd>, then <kbd>1</kbd>–<kbd>9</kbd></td><td>Build: a market, a smithy, a bowyer, a cobbler, a vehicle shop, a waypoint (for roads), a teleporter, a monument of yourself or a town square. Then <kbd>F</kbd> or click places it,
         the mouse wheel or <kbd>Z</kbd> turns it (<kbd>Shift</kbd>+<kbd>Z</kbd>: the other way), and <kbd>X</kbd> cancels.</td></tr>
+        <tr><td><kbd>Y</kbd></td><td>Close to a storm: put your kite up, or take it down (see <i>Storm kites</i>).</td></tr>
         <tr><td><kbd>J</kbd></td><td>Contracts: take one that hangs here, make one, or see how yours are going (see <i>Contracts</i>). Everything in it has a number key.</td></tr>
         <tr><td><kbd>Tab</kbd> (hold)</td><td>The whole map.</td></tr>
         <tr><td><kbd>X</kbd></td><td>Close a game's result card.</td></tr>
@@ -764,6 +765,21 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
     `,
   },
   {
+    id: 'kites',
+    title: 'Storm kites',
+    html: () => `
+      <p>A storm burns down whatever village it drifts over. <b>Together</b> you can pull it somewhere else: around your own village, or right over someone else's.</p>
+      <ul>
+        <li>Within ${KITE_REACH} m of the middle of a storm, <kbd>Y</kbd> puts up your kite. Everyone has one, and it is free. The cloud reaches ${STORM_RADIUS} m, so you can stand just outside it.</li>
+        <li>Every kite pulls the storm <b>towards whoever flies it</b>, and all pull equally hard. <b>One kite is not enough</b>: the storm only follows two or more on the same side.</li>
+        <li>Kites on opposite sides cancel each other out. Two teams can fight over where a storm goes: to win you need two more than they have. A stone from a slingshot takes a kite down.</li>
+        <li>The storm comes after you, slower than you walk. Walk ahead of it together, or you end up under the cloud. It goes on for ${KITE_LEG} m after you let go.</li>
+        <li>It pays no coins: the reward is the buildings you save.</li>
+        <li>With a kite up you cannot sprint or sneak, and it comes down when you do something else with your hands, or when the storm is ${KITE_STRING} m away.</li>
+        <li>The map shows which way a storm is heading, and who has a kite up. AI players fly kites when a storm comes for their shops, and some come to help whoever flies one alone, you too.</li>
+      </ul>`,
+  },
+  {
     id: 'shacks',
     title: 'Shacks',
     html: () => `
@@ -774,8 +790,8 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
       </ul>
       <h4>Building one</h4>
       <ul>
-        <li>Press <kbd>Z</kbd> and choose. A shack costs <b>${SHACK_COST} coins</b>, a lightning rod <b>${ROD_COST}</b>.</li>
-        <li>Shacks keep ${SHACK_GAP} m apart. A lightning rod needs only ${r1(ROD_GAP)} m from any building, so it fits between the shacks it guards.</li>
+        <li>Press <kbd>Z</kbd> and choose. A shack costs <b>${SHACK_COST} coins</b>.</li>
+        <li>Shacks keep ${SHACK_GAP} m apart.</li>
         <li>A see-through shack shows where it will stand: green when it can, red when it cannot. Turn it with the mouse wheel or
         <kbd>Z</kbd>, then place it with <kbd>F</kbd> or a click. The arrow points out of its front.</li>
         <li>AI players build too (but no vehicle shops), until there are enough for the crowd. They build them together, in villages, and give those a town square. When one is lost, they leave its place open for ${REBUILD_WAIT / 60} minutes: your chance to build there first.</li>
@@ -804,7 +820,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         it smokes and is about to fall. It does not mend.</li>
         <li>During a <b>devil's quest</b>, bringing one down pays <b>+${COINS_PER_SHACK}</b>. Otherwise it pays nothing.</li>
         <li>You cannot harm your own. Its builder is told when someone damages it.</li>
-        <li><b>Lightning</b> from a storm burns a shack down with one bolt, whoever built it. No other building near it draws the bolts away, except a lightning rod.</li>
+        <li><b>Lightning</b> from a storm burns a shack down with one bolt, whoever built it. No building draws it away from another: pull the storm somewhere else, with kites (see <i>Storm kites</i>).</li>
         <li>The map shows which way each storm is heading.</li>
       </ul>
       ${SHACKS.map((b) => b.manual.section?.() ?? '').join('')}
@@ -927,7 +943,6 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <tr><td>Lose a duel</td><td class="pts">at most −${DUEL_STAKE}</td></tr>
         <tr><th>Shacks</th><th></th></tr>
         <tr><td>Build a shack</td><td class="pts">−${SHACK_COST}</td></tr>
-        <tr><td>Build a lightning rod</td><td class="pts">−${ROD_COST}</td></tr>
         <tr><td>Build a town square</td><td class="pts">−${TOWN_COST}</td></tr>
         <tr><td>Build a monument, small to big</td><td class="pts">−${monumentCost(MONUMENT_MIN)} to −${monumentCost(MONUMENT_MAX)}</td></tr>
         <tr><td>Someone puts coins in your monument's donation box</td><td class="pts">what they give</td></tr>

@@ -15,7 +15,7 @@ import { building, COINS_PER_SHACK } from './building';
 /** A statue of its builder, of the size they choose, which sets what it costs and takes (the numbers are in ../sim/monuments.ts). */
 export const monument = building({
   id: 'monument',
-  key: 9,
+  key: 8,
   name: 'Monument',
   article: 'a monument',
   blurb: 'A statue of you, as big as you can pay for, with a donation box.',
@@ -56,7 +56,7 @@ export const monument = building({
       <p>A <b>monument</b> is a statue of yourself, with your name on it. It sells nothing: it shows everyone how rich you were. Only the living see it.</p>
       <h4>Building one</h4>
       <ul>
-        <li>Press <kbd>Z</kbd>, then <kbd>9</kbd>. Choose the size, a pose (${POSES.map((p) => p.name.toLowerCase()).join(', ')}), what it is made of (${FINISHES.map((f) => f.name.toLowerCase()).join(', ')}; all but stone gleam)
+        <li>Press <kbd>Z</kbd>, then <kbd>8</kbd>. Choose the size, a pose (${POSES.map((p) => p.name.toLowerCase()).join(', ')}), what it is made of (${FINISHES.map((f) => f.name.toLowerCase()).join(', ')}; all but stone gleam)
         and a text of at most ${MONUMENT_TEXT_MAX} characters. Then place it like a shack. It needs more room the bigger it is.</li>
         <li><b>The size sets the price</b>, and twice as high costs four times as much:</li>
       </ul>
@@ -71,7 +71,7 @@ export const monument = building({
       <h4>Bringing one down</h4>
       <ul>
         <li>It takes <b>${MONUMENT_HITS} hits for every meter</b>, from any blade or arrow but its builder's. It cracks, then loses an arm, and does not mend.</li>
-        <li>Lightning does not burn it: a bolt counts as one hit. A lightning rod guards it from that too.</li>
+        <li>Lightning does not burn it: a bolt counts as one hit.</li>
         <li>It pays a devil the same as a shack: +${COINS_PER_SHACK}.</li>
       </ul>`,
     },

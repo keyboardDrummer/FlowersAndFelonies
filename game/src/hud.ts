@@ -74,6 +74,7 @@ import {
 import { CROWN_COLOR, WorldView } from './render/view';
 import { drawHouse } from './buildings/building';
 import { escapeHtml, legendDot } from './buildings/format';
+import { kiteText } from './kiting';
 import { priceText } from './shopkeeping';
 import { villages } from './sim/shops';
 import {
@@ -95,7 +96,6 @@ import { RoadPlan } from './roadPlan';
 import {
   COINS_PER_SHACK,
   isShop,
-  ROD_REACH,
   seenByGhosts,
   Shack,
   SHACK_COST,
@@ -321,8 +321,7 @@ export class Hud {
       ).join('') +
       (short ? `<p class="note">You have ◉ ${this.me.coins}: a shack costs ◉ ${SHACK_COST}.</p>` : '') +
       `<p class="small">You set the prices of your shacks. At the usual ones you keep ${Math.round(SHACK_SHARE * 100)}% of what others pay, at a smithy or bowyer ${Math.round(WEAPON_SHARE * 100)}%. ` +
-      `${SHACK_HP} hits bring it down, and devils are paid for that. A lightning rod sells nothing: when the storm comes by, its bolts ` +
-      `go to the rod instead of the buildings within ${ROD_REACH} m. After that storm the rod is gone. ` +
+      `${SHACK_HP} hits bring it down, and devils are paid for that. Lightning burns it down in one go: pull storms away with kites, together. ` +
       `A road to a waypoint within ${ROAD_MAX} m costs ◉ ${ROAD_METER_COST} a meter, and makes everyone on it ${Math.round((ROAD_SPEED - 1) * 100)}% faster. A teleporter needs a second one to go to, anywhere on the map.</p>`;
     if (html !== this.buildMenuHtml) this.buildMenu.innerHTML = this.buildMenuHtml = html;
   }
@@ -847,6 +846,9 @@ export class Hud {
         prompt = prompt ? `${prompt} · ${what}` : `${what} <small>(it lasts ${fmt(at.bike.until - sim.time)})</small>`;
       }
     }
+    // Close to a storm: what Y does. With a kite up, that is all there is to say.
+    const kite = this.placing || me.ritual || this.shopOpen() ? '' : kiteText(sim, me);
+    if (kite) prompt = me.kite !== null || !prompt ? kite : `${prompt} · ${kite}`;
     this.prompt.innerHTML = prompt;
     this.prompt.style.display = prompt ? 'block' : 'none';
 
@@ -1010,7 +1012,6 @@ export class Hud {
       // A pack of devils: you are in it, or it set out close by.
       if (e.type === 'pack' && (e.involves.includes(this.me.id) || (e.at && within(this.me.pos, e.at, PACK_NEWS_RANGE)))) this.pop(`😈 ${escapeHtml(e.text)}`, e.involves.includes(this.me.id) ? '' : 'threat');
       if (own && e.type === 'weaponWorn') this.pop(`${escapeHtml(e.text.replace(`${this.me.name}'s`, 'Your'))}: buy a new one at a shack`);
-      if (e.type === 'rodSpent' && e.involves[0] === this.me.id) this.pop(escapeHtml(e.text.replace(`${this.me.name}'s`, 'Your')));
       // How the contracts you made or took end (the first involved is who took it; for one that just ran out, who made it).
       if ((e.type === 'contractTaken' && !own) || e.type === 'contractDone' || e.type === 'contractLost' || e.type === 'contractOver') {
         if (e.involves.includes(this.me.id)) this.pop(`📜 ${escapeHtml(e.text)}`, own && e.type === 'contractLost' ? 'threat' : '');
@@ -1272,7 +1273,7 @@ export class Hud {
       ctx.arc(tx(at.x), tz(at.z), STORM_RADIUS * s, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
-      // Where it is heading.
+      // Where it is heading, and the kites that pull it.
       const go = Math.atan2(wrapDelta(st.to.z - st.from.z), wrapDelta(st.to.x - st.from.x));
       const edge = STORM_RADIUS * s;
       const [ax, ay] = [tx(at.x) + Math.cos(go) * (edge + 13 * k), tz(at.z) + Math.sin(go) * (edge + 13 * k)];
@@ -1283,6 +1284,14 @@ export class Hud {
       ctx.lineTo(ax - Math.cos(go + 0.7) * 13 * k, ay - Math.sin(go + 0.7) * 13 * k);
       ctx.closePath();
       ctx.fill();
+      for (const p of me.ghost ? [] : sim.fliers(st)) {
+        ctx.strokeStyle = hex(p.color);
+        ctx.lineWidth = 1.5 * k;
+        ctx.beginPath();
+        ctx.moveTo(tx(p.pos.x), tz(p.pos.z));
+        ctx.lineTo(tx(at.x), tz(at.z));
+        ctx.stroke();
+      }
       if (st.strike) {
         ctx.fillStyle = '#fff27a';
         ctx.beginPath();

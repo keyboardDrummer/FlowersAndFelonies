@@ -88,7 +88,7 @@ describe('villages', () => {
     sim.placeShack('melee', v(50, 40), 0, b);
     sim.placeShack('fun', v(60, 40), 0, b);
     sim.placeShack('ranged', v(-60, 40), 0, a);
-    sim.placeShack('rod', v(-55, 40), 0, a);
+    sim.placeShack('waypoint', v(-55, 40), 0, a);
     const [one, ...more] = villages(sim.shacks);
     expect(more).toEqual([]);
     expect(one.shops.map((s) => s.kind)).toEqual(['boots', 'melee', 'fun']);
