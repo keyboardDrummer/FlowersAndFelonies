@@ -285,7 +285,6 @@ export type EventType =
   | 'shoot'
   | 'kill'
   | 'kite'
-  | 'kitePull'
   | 'revive'
   | 'serve'
   | 'pass'

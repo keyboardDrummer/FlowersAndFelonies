@@ -208,13 +208,7 @@ import {
   STRIKE_WARNING,
   WET_GRIP,
 } from './sim/storm';
-import {
-  COINS_PER_KITE,
-  KITE_LEG,
-  KITE_METERS,
-  KITE_REACH,
-  KITE_STRING,
-} from './sim/kites';
+import { KITE_LEG, KITE_REACH, KITE_STRING } from './sim/kites';
 
 const r2 = (n: number) => (Math.round(n * 100) / 100).toString();
 const at = (rank: number): Skills => ({ sight: rank, sixthSense: rank, running: rank });
@@ -766,7 +760,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>Every kite pulls the storm <b>towards whoever flies it</b>, and all pull equally hard. <b>One kite is not enough</b>: the storm only follows two or more on the same side.</li>
         <li>Kites on opposite sides cancel each other out. Two teams can fight over where a storm goes: to win you need two more than they have. A stone from a slingshot takes a kite down.</li>
         <li>The storm comes after you, slower than you walk. Walk ahead of it together, or you end up under the cloud. It goes on for ${KITE_LEG} m after you let go.</li>
-        <li>Whoever helps to pull gets <b>+${COINS_PER_KITE}</b> every ${KITE_METERS} m.</li>
+        <li>It pays no coins: the reward is the buildings you save.</li>
         <li>With a kite up you cannot sprint or sneak, and it comes down when you do something else with your hands, or when the storm is ${KITE_STRING} m away.</li>
         <li>The map shows which way a storm is heading, and who has a kite up. AI players fly kites when a storm comes for their shops, and some come to help whoever flies one alone, you too.</li>
       </ul>`,
@@ -923,7 +917,6 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <tr><td>Kill a survivor from another group (taken from what they won)</td><td class="pts">at most +${SURVIVAL_BOUNTY}</td></tr>
         <tr><td>Win a duel (taken from the loser)</td><td class="pts">at most +${DUEL_STAKE}</td></tr>
         <tr><td>Lose a duel</td><td class="pts">at most −${DUEL_STAKE}</td></tr>
-        <tr><td>Help to pull a storm ${KITE_METERS} m with your kite</td><td class="pts">+${COINS_PER_KITE}</td></tr>
         <tr><th>Shacks</th><th></th></tr>
         <tr><td>Build a shack</td><td class="pts">−${SHACK_COST}</td></tr>
         <tr><td>Build a monument, small to big</td><td class="pts">−${monumentCost(MONUMENT_MIN)} to −${monumentCost(MONUMENT_MAX)}</td></tr>

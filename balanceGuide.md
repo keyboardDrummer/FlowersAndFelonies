@@ -454,7 +454,7 @@ So it takes about **37 trips**: something for a rich player, or for a group.
 - It kills within 4.5 m. From the middle you get away by moving 4.5 m in 1.2 s (3.75 m/s, more after a reaction). The ground
   under the cloud is wet, and only sprint boots grip there: others do not make it in time.
 - **Kites.** Each pulls with 1 towards its flier, and the storm follows a sum of at least 1.5 (`KITE_PULL`): two people up to 83° apart, three against one, but not
-  one alone, two against one or three against two. It moves 1.6 m/s, so pulling pays 10 coins per 6.25 s, 96 a minute, less the walk there.
+  one alone, two against one or three against two. It moves 1.6 m/s. Pulling pays nothing (decided): the reward is the buildings that are saved, 400 coins each.
 - Bots only pull storms away from their own shops, and help others with a chance of 0.9 × their teamwork. In a game of 40 bots a storm is pulled 11% of the
   time by 3.2 of them, and 10% of the time it has kites that do not move it. Lightning kills 1.95 players a minute (1.4 before): part of those fly a kite.
 - Bots react after 0.15–0.6 s.

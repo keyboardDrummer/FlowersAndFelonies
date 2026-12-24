@@ -1,8 +1,6 @@
 /** Storm kites: together, players pull a storm where they want it (the numbers are in ../kites.ts). */
 import {
-  helps,
   KITE_LEG,
-  KITE_METERS,
   KITE_REACH,
   KITE_STRING,
   Pull,
@@ -29,8 +27,6 @@ export class KiteRules extends OnSim {
     kite: (x: unknown) => (x ? true : undefined),
   };
 
-  /** How far each flier has helped to pull a storm since they were last paid (meters), by player id. */
-  private readonly kiteMeters = new Map<number, number>();
   private steeredAt = 0;
 
   /** The storm someone could fly a kite at from where they are: the closest. */
@@ -67,28 +63,18 @@ export class KiteRules extends OnSim {
     if (!s || hands || p.ghost || p.ride || p.crown || this.isStunned(p) || !within(p.pos, stormPos(s, this.time), KITE_STRING)) p.kite = null;
   }
 
-  /** Storms go where the kites pull them, and pay whoever helps. */
-  stepKites(this: Sim, dt: number) {
-    const steer = this.time >= this.steeredAt + STEER_EVERY;
-    if (steer) this.steeredAt = this.time;
+  /** Storms go where the kites pull them. */
+  stepKites(this: Sim) {
+    if (this.time < this.steeredAt + STEER_EVERY) return;
+    this.steeredAt = this.time;
     for (const s of this.storms) {
       const { sum, moves } = this.pull(s);
       if (!moves) continue;
       const c = stormPos(s, this.time);
-      if (steer) {
-        s.from = c;
-        s.to = wrap(add(c, scale(sum, KITE_LEG / len(sum))));
-        s.leftAt = this.time;
-        s.arrivesAt = this.time + KITE_LEG / STORM_SPEED;
-      }
-      for (const p of this.fliers(s)) {
-        if (!helps(c, sum, p.pos)) continue;
-        const m = (this.kiteMeters.get(p.id) ?? 0) + STORM_SPEED * dt;
-        this.kiteMeters.set(p.id, m % KITE_METERS);
-        if (m < KITE_METERS) continue;
-        this.award(p, this.pay.kite);
-        this.log('kitePull', `${p.name} helped to pull the storm (+${this.pay.kite})`, 'good', [p.id], p.pos);
-      }
+      s.from = c;
+      s.to = wrap(add(c, scale(sum, KITE_LEG / len(sum))));
+      s.leftAt = this.time;
+      s.arrivesAt = this.time + KITE_LEG / STORM_SPEED;
     }
   }
 }

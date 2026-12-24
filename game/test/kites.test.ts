@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Guest, makeSnapshot, sanitizeInput } from '../src/net';
 import { AIDirector } from '../src/sim/ai';
-import { COINS_PER_KITE, KITE_METERS, KITE_STRING } from '../src/sim/kites';
+import { KITE_STRING } from '../src/sim/kites';
 import {
   add,
   dist,
@@ -48,19 +48,18 @@ const run = (sim: Sim, seconds: number, each: () => void = () => {}) => {
 };
 
 describe('storm kites', () => {
-  it('one kite does nothing, two on the same side pull the storm, and both are paid', () => {
+  it('one kite does nothing, two on the same side pull the storm, for no coins', () => {
     const { sim, storm, c, fliers } = setup([EAST, EAST]);
     press(sim, fliers[0], { kite: true });
     expect(fliers[0].kite).toBe(storm.id);
     run(sim, 5);
     expect(dist(stormPos(storm, sim.time), c)).toBe(0);
-    expect(fliers[0].coins).toBe(0);
     press(sim, fliers[1], { kite: true });
     run(sim, 8);
     const gone = sub(stormPos(storm, sim.time), c);
-    expect(gone.x).toBeGreaterThan(KITE_METERS);
+    expect(gone.x).toBeGreaterThan(10);
     expect(Math.abs(gone.z)).toBeLessThan(3);
-    for (const p of fliers) expect(p.coins).toBe(COINS_PER_KITE);
+    for (const p of fliers) expect(p.coins).toBe(0);
   });
 
   it('kites on opposite sides cancel out, and the bigger team wins', () => {
@@ -75,9 +74,6 @@ describe('storm kites', () => {
     for (const p of fliers) press(sim, p, { kite: true });
     run(sim, 5);
     expect(stormPos(storm, sim.time).x).toBeGreaterThan(c.x + 3);
-    // Whoever pulls the other way is not paid for it.
-    run(sim, 3);
-    expect(fliers[0].coins).toBe(0);
   });
 
   it('comes down for a stone, for other work, and when the storm is too far', () => {

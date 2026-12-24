@@ -2,7 +2,7 @@
  * Storm kites: everyone has a kite, and close to a storm it can go up. Each kite pulls the storm towards whoever flies it, all
  * equally hard. A storm only follows a pull stronger than one kite can give: one kite alone does nothing, two on the same side
  * steer the storm, and kites on opposite sides cancel each other out. So it always takes a team, and two teams can fight over
- * where a storm goes: over whose village.
+ * where a storm goes: over whose village. It pays nothing: the reward is the buildings that are saved.
  */
 import {
   add,
@@ -23,11 +23,6 @@ export const KITE_STRING = KITE_REACH + 4;
 export const KITE_PULL = 1.5;
 /** The storm goes on this far the way it was last pulled (meters), before the wind takes it somewhere else. */
 export const KITE_LEG = 30;
-/** Whoever helps to pull is paid each time the storm has come this far (meters)... */
-export const KITE_METERS = 10;
-/** ...this many coins (before the zone's multiplier). */
-export const COINS_PER_KITE = 10;
-
 /** Who pulls a storm, and whether it follows. */
 export interface Pull {
   /** Everyone's pull added up: where to, and how hard. */

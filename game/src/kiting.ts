@@ -1,6 +1,6 @@
 /** What the screen says about storm kites (see sim/kites.ts). */
 import { escapeHtml } from './buildings/format';
-import { helps, KITE_METERS } from './sim/kites';
+import { helps } from './sim/kites';
 import { Player, Sim } from './sim/sim';
 import { stormPos } from './sim/storm';
 
@@ -22,7 +22,7 @@ export function kiteText(sim: Sim, me: Player): string {
   if (moves && helps(c, sum, me.pos)) {
     const mates = others.filter((p) => helps(c, sum, p.pos)).map((p) => escapeHtml(p.name));
     const list = mates.length > 2 ? `${mates.length} others` : mates.join(' and ');
-    return `<b>The storm follows you</b>${list ? ` and ${list}` : ''}: walk on ahead of it, together · +${sim.pay.kite} every ${KITE_METERS} m · ${down}`;
+    return `<b>The storm follows you</b>${list ? ` and ${list}` : ''}: walk on ahead of it, together · ${down}`;
   }
   if (moves) return `<span class="warn">The others pull harder</span>: the storm goes their way · ${down}`;
   if (others.length) return `<span class="warn">You pull different ways</span>: stand on the same side of the storm · ${down}`;

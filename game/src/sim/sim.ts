@@ -40,7 +40,6 @@ import {
 } from './rules';
 import { COINS_PER_SHACK } from './shacks';
 import { senseMax, staminaMax } from './skills';
-import { COINS_PER_KITE } from './kites';
 import { COINS_PER_GLASS } from './storm';
 import { Weapon } from './weapons';
 import { Arena, insideArena, World } from './world';
@@ -72,7 +71,6 @@ export function payIn(zone: Zone) {
     crown: zonePay(zone, zone.riskyCrowns ? 'competitiveRisky' : 'competitiveSafe', COINS_PER_CROWN),
     mushroom: zonePay(zone, 'competitiveSafe', COINS_PER_MUSHROOM),
     deer: zonePay(zone, 'cooperativeSafe', COINS_PER_DEER),
-    kite: zonePay(zone, 'cooperativeSafe', COINS_PER_KITE),
     glass: zonePay(zone, 'competitiveSafe', COINS_PER_GLASS),
     // What is taken from other players, at most (see takeCoins).
     kill: dangerous(MAX_KILL_LOOT),
@@ -312,7 +310,7 @@ export class Sim {
     this.stepBlooms();
     this.stepMushrooms();
     this.stepCrowns();
-    this.stepKites(dt);
+    this.stepKites();
     this.stepStorms();
     for (const r of this.ranges) this.updateShoot(r, dt);
     this.duelHands();

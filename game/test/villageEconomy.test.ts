@@ -45,7 +45,7 @@ describe.runIf(env.VILLAGES)('villages in the start zone', () => {
     };
     const log = sim.log.bind(sim);
     sim.log = (type, ...rest) => {
-      if (on && (type === 'glass' || type === 'kite' || type === 'kitePull' || type === 'lightning')) add(type);
+      if (on && (type === 'glass' || type === 'kite' || type === 'lightning')) add(type);
       log(type, ...rest);
     };
     const secs = MEASURE;
