@@ -2,6 +2,7 @@
  * The game manual: abilities, keys, the games and the scoring. Numbers come
  * straight from the rules, so the manual stays right when they are tuned.
  */
+import { PRICE_MAX, PRICE_STEP, VILLAGE_SHOPS } from './sim/shops';
 import { MONUMENT_MAX, MONUMENT_MIN, monumentCost } from './sim/monuments';
 import { REBUILD_WAIT } from './sim/ai';
 import {
@@ -761,8 +762,16 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>Shacks keep ${SHACK_GAP} m apart. A lightning rod needs only ${r1(ROD_GAP)} m from any building, so it fits between the shacks it guards.</li>
         <li>A see-through shack shows where it will stand: green when it can, red when it cannot. Turn it with the mouse wheel or
         <kbd>Z</kbd>, then place it with <kbd>F</kbd> or a click. The arrow points out of its front.</li>
-        <li>AI players build too (but no vehicle shops), until there are enough for the crowd. When one is lost, they leave its place open for ${REBUILD_WAIT / 60} minutes: your chance to build there first.</li>
-        <li>You get <b>${pct(SHACK_SHARE)}</b> of every sale to someone else (<b>${pct(WEAPON_SHARE)}</b> at a smithy or bowyer), wherever you are, also as a ghost. Small sales add up until they pay a whole coin.</li>
+        <li>AI players build too (but no vehicle shops), until there are enough for the crowd. In the start zone they build them together, in villages. When one is lost, they leave its place open for ${REBUILD_WAIT / 60} minutes: your chance to build there first.</li>
+        <li>At the usual prices you keep <b>${pct(SHACK_SHARE)}</b> of every sale to someone else (<b>${pct(WEAPON_SHARE)}</b> at a smithy or bowyer), wherever you are, also as a ghost. The rest pays for the goods. Small sales add up until they pay a whole coin.</li>
+      </ul>
+      <h4 id="prices">Prices and villages</h4>
+      <ul>
+        <li><b>You set the prices</b> of a shop you built: open it with <kbd>E</kbd> and make everything there cheaper or dearer, in steps of ${pct(PRICE_STEP)}, up to ${PRICE_MAX} times the usual prices.
+        What you ask on top of what the goods cost is yours, so ${pct(0.1)} dearer boots earn you well over half more on every pair. You cannot go below what the goods cost.</li>
+        <li>Customers <b>weigh the price against the walk</b>. AI players do so too: a cheap shop draws them from further away, a dear one keeps only those who are close by.</li>
+        <li>${VILLAGE_SHOPS} shops or more close together are a <b>village</b>, with a name of its own that it keeps as long as one of its shops stands. The map (<kbd>Tab</kbd>) shows the villages, and how dear each is.</li>
+        <li>Anyone can build in any village, next to a rival if they like. Shops of different kinds help each other, and a road brings people sooner.</li>
       </ul>
       <h4>Bringing one down</h4>
       <ul>
@@ -847,7 +856,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         and until someone does, a neutral one stands somewhere. Unlike the other shacks, the market is there for the <b>living and ghosts</b> alike: dying is a good time to go shopping.</li>
         <li>Walk up to one and press <kbd>E</kbd> to open it; <kbd>E</kbd> or <kbd>Esc</kbd> closes it, and so does walking away. At a
         revival totem, <kbd>E</kbd> brings you back to life instead.</li>
-        <li>Its builder gets ${pct(SHACK_SHARE)} of what others spend there, as at any shack.</li>
+        <li>Its builder sets the prices, and at the usual ones gets ${pct(SHACK_SHARE)} of what others spend there, as at any shack.</li>
         <li>A market sells hats, glasses and masks, scarves, capes, backpacks and wings, and shoes: one item per slot is worn and
         everyone sees it. They are only for looks: nothing changes how you play.</li>
         <li>Buying an item puts it on. At a market you can swap between items you own.</li>
@@ -895,7 +904,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <tr><td>Build a lightning rod</td><td class="pts">−${ROD_COST}</td></tr>
         <tr><td>Build a monument, small to big</td><td class="pts">−${monumentCost(MONUMENT_MIN)} to −${monumentCost(MONUMENT_MAX)}</td></tr>
         <tr><td>Someone puts coins in your monument's donation box</td><td class="pts">what they give</td></tr>
-        <tr><td>Someone else buys at your shack</td><td class="pts">+${pct(SHACK_SHARE)} of the price (weapons ${pct(WEAPON_SHARE)})</td></tr>
+        <tr><td>Someone else buys at your shack</td><td class="pts">+${pct(SHACK_SHARE)} of the price (weapons ${pct(WEAPON_SHARE)}), more or less if you change your prices</td></tr>
         <tr><th>Nothing</th><th></th></tr>
         <tr><td>Starting a game, serving a ball, trampling, dying, or a kill without a quest that pays for it</td><td class="pts">0</td></tr>
       </table>

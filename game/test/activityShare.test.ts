@@ -30,7 +30,7 @@ function classOf(p: Player, b: BotBrain, riskyCrowns = false): { cls: Class; wha
   if (AS_RISKY.includes(m)) return { cls: 'risky', what: m };
   if (m === 'crown' && riskyCrowns) return { cls: 'risky', what: m };
   if (p.steal || m === 'steal') return { cls: 'risky', what: 'steal' };
-  if (['arm', 'shoe', 'shop', 'build', 'contract', 'hide'].includes(m)) return { cls: 'errand', what: m };
+  if (['arm', 'shoe', 'shop', 'build', 'keep', 'contract', 'hide'].includes(m)) return { cls: 'errand', what: m };
   return { cls: 'safe', what: m === 'range' ? 'shoot' : m };
 }
 

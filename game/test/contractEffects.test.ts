@@ -1,12 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { AIDirector } from '../src/sim/ai';
 import { populate, worldOptionsFor } from '../src/sim/roster';
-import {
-  isShop,
-  SHACK_COST,
-  ShackKind,
-  shackShare,
-} from '../src/sim/shacks';
+import { isShop, SHACK_COST, ShackKind } from '../src/sim/shacks';
 import { Sim } from '../src/sim/sim';
 import { World } from '../src/sim/world';
 import { zoneOf } from '../src/sim/zones';
@@ -46,16 +41,16 @@ describe.runIf(env.CONTRACT_ZONE)('what contracts do', () => {
     const add = (k: string, x = 1) => (n[k] = (n[k] ?? 0) + x);
     /** The shops with a protector a moment ago. */
     let guarded = new Set<number>();
-    let had = new Map<number, { kind: ShackKind; sales: number }>();
+    let had = new Map<number, { kind: ShackKind; earned: number }>();
     let seq = 0;
     for (let t = 0; t < WARMUP + MEASURE; t += DT) {
       on = t >= WARMUP;
       ai.update(DT);
       sim.step(DT);
-      const now = new Map(sim.shacks.filter((s) => s.owner >= 0 && isShop(s.kind)).map((s) => [s.id, { kind: s.kind, sales: s.sales }]));
+      const now = new Map(sim.shacks.filter((s) => s.owner >= 0 && isShop(s.kind)).map((s) => [s.id, { kind: s.kind, earned: s.earned }]));
       if (on) {
         n.shackMinutes += (now.size * DT) / 60;
-        for (const [id, s] of now) n.builderShare += shackShare(s.kind) * (s.sales - (had.get(id)?.sales ?? 0));
+        for (const [id, s] of now) n.builderShare += s.earned - (had.get(id)?.earned ?? 0);
         for (const id of had.keys()) {
           if (now.has(id)) continue;
           n.lost++;

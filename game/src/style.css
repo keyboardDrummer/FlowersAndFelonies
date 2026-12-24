@@ -208,6 +208,10 @@ small, .small { color: #56644d; font-size: 12px; }
 #shop .record, #shack .record { width: 56px; height: 56px; margin: 8px; border-radius: 50%; background: radial-gradient(circle, #222 0 3px, var(--label) 4px 13px, #1b1b22 14px 15px, #2a2a33 16px 18px, #1b1b22 19px 21px, #2a2a33 22px 24px, #1b1b22 25px); box-shadow: 0 2px 6px rgba(0,0,0,0.3); }
 #shop .song.worn .record, #shack .song.worn .record { animation: spin 3s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
+#shop .pricing, #shack .pricing { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; background: #fff7e0; border: 1px solid #e8c23a; border-radius: 10px; padding: 6px 10px; font-size: 13px; }
+#shop .pricing button, #shack .pricing button { border: 0; background: #b47d00; color: #fff; font-weight: bold; padding: 3px 10px; }
+#shop .pricing button:disabled, #shack .pricing button:disabled { background: #ccc; color: #777; cursor: default; }
+#shop .pricing small, #shack .pricing small { flex-basis: 100%; color: #666; }
 #shop .blurb, #shack .blurb { font-size: 11px; color: #666; line-height: 1.25; }
 #shop .worn, #shack .worn { background: #fff; color: #7b2fb5; border: 1px solid #7b2fb5 !important; }
 

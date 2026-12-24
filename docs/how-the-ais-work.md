@@ -1,6 +1,6 @@
 # Flowers & Felonies: How the AIs work
 
-Last updated: 2026-12-21. The living version of this doc is the "How the AIs work" tab of the game design Claude Doc; this file is a snapshot. It describes the bots in `game/src/sim/ai.ts` and `game/src/sim/roster.ts`.
+Last updated: 2026-12-24. The living version of this doc is the "How the AIs work" tab of the game design Claude Doc; this file is a snapshot. It describes the bots in `game/src/sim/ai.ts` and `game/src/sim/roster.ts`.
 
 ## At a glance
 
@@ -86,7 +86,11 @@ Bots build until there are enough buildings, but are slow to replace a lost one.
 - None of that kind built by a player stands within 60 m.
 - The bot has 1.7 (soloist) to 1.1 (team player) times the cost in coins.
 
-It builds where it happens to be. If that is within 40 m of a lightning rod that no storm has used yet, it walks to the rod and builds within its reach (12 m) instead. The rod changes only the place: shacks of the same kind keep 60 m apart there too, and no bot comes from farther away for it. If it cannot build at the rod (one of the same kind is too close, no room, busy, or no spot found in 20 seconds), it does not build just outside the reach either, but waits until it is somewhere else. Bots build no lightning rods, vehicle shops, waypoints (roads) or teleporters: they do not ride bikes or zeppelins or use teleporters. They do not plan their way along roads, but are faster on one like everyone else.
+It builds where it happens to be. If that is within 40 m of a lightning rod that no storm has used yet, it walks to the rod and builds within its reach (12 m) instead. The rod changes only the place: shacks of the same kind keep 60 m apart there too, and no bot comes from farther away for it. If it cannot build at the rod (one of the same kind is too close, no room, busy, or no spot found in 20 seconds), it does not build just outside the reach either, but waits until it is somewhere else. Bots build no lightning rods, vehicle shops or teleporters: they do not ride bikes or zeppelins or use teleporters. They walk along a road when that is quicker.
+
+**In the start zone bots build villages instead** (`game/src/sim/keepers.ts`). A bot without a shop looks at places near the games and at the villages there are, and picks the shop and place that would earn the most: many players closer to it than to another shop of the kind, and preferably next to other shops. It walks there and builds around a square, with the front to the middle. A bot that has a shop only builds more in the same village. Shops of a kind stay 75 m apart. Once a village has two shops, whoever has one there and coins to spare (600) puts a waypoint on the square and lays up to two roads to games close by. The three minutes in which a lost shop's place stays open hold here too.
+
+**Prices.** Every two and a half minutes, between two games, a bot passes by its shops and sets the prices to what would earn the most from the players around, given what other shops ask: at most 10% up or down at a time (a new shop: anything). As customers, bots count a dearer shop as further away: 1 coin is 2 meters.
 
 On top of its type, a bot has three traits:
 

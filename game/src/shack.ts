@@ -2,8 +2,9 @@ import { Player, Sim, VehicleKind } from './sim/sim';
 import { HumanInput } from './input';
 import { Weapon } from './sim/weapons';
 import type { Boot } from './sim/boots';
-import { shackEarned, shackShare, shackSpec } from './sim/shacks';
-import { escapeHtml } from './buildings/format';
+import { shackSpec } from './sim/shacks';
+import { priceAt } from './sim/shops';
+import { keeperHtml } from './shopkeeping';
 import { shackThumbnails } from './render/weapons';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -40,6 +41,7 @@ export class ShackPanel {
       if (b.dataset.arm) this.input.arm(b.dataset.arm as Weapon);
       if (b.dataset.boots) this.input.shoe(b.dataset.boots as Boot);
       if (b.dataset.vehicle) this.input.buyVehicle(b.dataset.vehicle as VehicleKind);
+      if (b.dataset.price) this.input.setPrice(Number(b.dataset.price));
       this.render(true);
     });
     // Clicks in the shack must not reach the game.
@@ -75,17 +77,11 @@ export class ShackPanel {
     const shack = weaponShackAt(this.sim, me);
     if (!shack) return;
     const spec = shackSpec(shack.kind);
-    const stock = spec.stock?.(me, this.sim.time, shackThumbnails());
+    const stock = spec.stock?.(me, this.sim.time, shackThumbnails(), (list) => priceAt(list, shack.price));
     if (!stock) return;
-    const builder =
-      shack.owner === me.id
-        ? `You built this shack: others spent <b>◉ ${shack.sales}</b> here, which earned you <b>◉ ${shackEarned(shack.kind, shack.sales)}</b> so far. What you buy here yourself earns nothing.`
-        : shack.owner < 0
-          ? 'Nobody built this shack, so nobody earns anything on what you buy. It goes once a player builds one like it.'
-        : `Built by <b>${escapeHtml(shack.ownerName)}</b>, who gets ${Math.round(shackShare(shack.kind) * 100)}% of every sale.`;
     const html =
       `<div class="head"><h2 style="color:#${spec.color.toString(16).padStart(6, '0')}">${spec.name}</h2><div class="coins">◉ <b>${me.coins}</b> coins</div></div>` +
-      `<p class="small">${builder}</p>` +
+      keeperHtml(shack, me.id) +
       `<p class="small">${stock.note}</p><div class="items">${stock.cards}</div>` +
       '<p class="small">Press <kbd>E</kbd> or <kbd>Esc</kbd> to close the shack.</p>';
     if (!force && html === this.html) return;
