@@ -225,6 +225,7 @@ export class HumanInput {
       interact: k('KeyE'),
       jump: this.consume('Space'),
       ...(this.consume('KeyX') ? { mount: true } : {}),
+      ...(this.consume('KeyY') ? { kite: true } : {}),
       sense: this.consume('KeyQ'),
       ...(seek ? { seek } : {}),
       ...(senseFriends ? { senseFriends } : {}),

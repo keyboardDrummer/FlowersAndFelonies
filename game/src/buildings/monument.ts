@@ -15,7 +15,7 @@ import { building, COINS_PER_SHACK } from './building';
 /** A statue of its builder, of the size they choose, which sets what it costs and takes (the numbers are in ../sim/monuments.ts). */
 export const monument = building({
   id: 'monument',
-  key: 9,
+  key: 8,
   name: 'Monument',
   article: 'a monument',
   blurb: 'A statue of you, as big as you can pay for, with a donation box.',
@@ -71,7 +71,7 @@ export const monument = building({
       <h4>Bringing one down</h4>
       <ul>
         <li>It takes <b>${MONUMENT_HITS} hits for every meter</b>, from any blade or arrow but its builder's. It cracks, then loses an arm, and does not mend.</li>
-        <li>Lightning does not burn it: a bolt counts as one hit. A lightning rod guards it from that too.</li>
+        <li>Lightning does not burn it: a bolt counts as one hit.</li>
         <li>It pays a devil the same as a shack: +${COINS_PER_SHACK}.</li>
       </ul>`,
     },

@@ -30,7 +30,7 @@ const VEHICLES = [
 /** Bots do not build it: they do not ride. */
 export const vehicleShop = building({
   id: 'vehicles',
-  key: 6,
+  key: 5,
   name: 'Vehicle shop',
   article: 'a vehicle shop',
   blurb: 'Bikes, and the zeppelin for the very rich.',

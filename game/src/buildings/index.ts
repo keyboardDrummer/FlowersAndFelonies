@@ -3,7 +3,6 @@ import { cobbler } from './cobbler';
 import { bowyer } from './bowyer';
 import { market } from './market';
 import { monument } from './monument';
-import { rod } from './rod';
 import { smithy } from './smithy';
 import { teleporter } from './teleporter';
 import { vehicleShop } from './vehicleShop';
@@ -16,7 +15,6 @@ export type ShackKind =
   | 'melee'
   | 'monument'
   | 'ranged'
-  | 'rod'
   | 'teleporter'
   | 'vehicles'
   | 'waypoint';
@@ -29,7 +27,6 @@ const ALL: AnyBuilding[] = [
   cobbler,
   market,
   vehicleShop,
-  rod,
   waypoint,
   teleporter,
   monument,

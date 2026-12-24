@@ -16,6 +16,7 @@ import { DuelRules } from './duels';
 import { FlowerRules } from './flowers';
 import { HerdRules } from './herding';
 import { KeepUpRules } from './keepUp';
+import { KiteRules } from './kites';
 import { MonumentRules } from './monuments';
 import { MovementRules } from './movement';
 import { MushroomRules } from './mushrooms';
@@ -42,6 +43,7 @@ export * from './duels';
 export * from './flowers';
 export * from './herding';
 export * from './keepUp';
+export * from './kites';
 export * from './monuments';
 export * from './movement';
 export * from './mushrooms';
@@ -69,6 +71,7 @@ export const RULES = [
   FlowerRules,
   HerdRules,
   KeepUpRules,
+  KiteRules,
   MonumentRules,
   MovementRules,
   MushroomRules,
@@ -97,6 +100,7 @@ export interface AllRules
     FlowerRules,
     HerdRules,
     KeepUpRules,
+    KiteRules,
     MonumentRules,
     MovementRules,
     MushroomRules,

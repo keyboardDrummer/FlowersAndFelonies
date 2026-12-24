@@ -15,7 +15,6 @@ import {
   STONE,
 } from './modelKit';
 import { monumentModel } from './monument.model';
-import { rodModel } from './rod.model';
 import { smithyModel } from './smithy.model';
 import { teleporterModel } from './teleporter.model';
 import { vehicleShopModel } from './vehicleShop.model';
@@ -31,7 +30,6 @@ export const MODELS: Record<ShackKind, BuildingModel> = {
   melee: smithyModel,
   monument: monumentModel,
   ranged: bowyerModel,
-  rod: rodModel,
   teleporter: teleporterModel,
   vehicles: vehicleShopModel,
   waypoint: waypointModel,

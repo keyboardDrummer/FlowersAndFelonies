@@ -60,6 +60,7 @@ import {
   VOLLEY_WINDOW,
 } from './sim';
 import { bestShop, Keeper } from './keepers';
+import { Kiter } from './kiter';
 import { NavGrid } from './nav';
 import { Emote, EMOTE_SECONDS } from './emotes';
 import { Manners } from './manners';
@@ -88,7 +89,6 @@ import { bootSpec } from './boots';
 import {
   BUILD_CLEAR,
   isShop,
-  ROD_REACH,
   Shack,
   SHACK_COST,
   SHACK_GAP,
@@ -331,15 +331,6 @@ export const BUILD_RESERVE: Lean = { solo: 1.7, team: 1.1 };
 /** ...at most this often (seconds), and not this close to one of the same kind. */
 const BUILD_EVERY = 60;
 export const BUILD_SPREAD = 60;
-/**
- * A bot that would build within this distance (meters) of a lightning rod builds within the rod's reach instead, or not at
- * all: just outside, a shack burns next to its guard. The rod only moves what a bot would build there anyway: shacks of a
- * kind keep BUILD_SPREAD apart at a rod too, and no bot comes from farther away for it.
- */
-export const ROD_CLOSE = 40;
-/** It gives up after this long (seconds, on top of the walk), and then leaves the rod alone for a while. */
-const ROD_PATIENCE = 20;
-const ROD_REST = 60;
 /** How many shacks of a kind, built by players, are enough for a game this big. */
 export const enoughShacks = (kind: ShackKind, players: number) => Math.max(1, Math.round(players / shackSpec(kind).playersPer));
 /**
@@ -547,7 +538,7 @@ export const KEEPUP_REREAD = 0.6;
 /** How much earlier than the last possible moment a bot with sharp reflexes jumps (seconds, on top of a little chance). */
 export const KEEPUP_JUMP_MARGIN = 0.06;
 
-type Mode = 'herd' | 'mushroom' | 'hunt' | 'totem' | 'devil' | 'angel' | 'ghost' | 'range' | 'shoot' | 'ball' | 'crown' | 'hide' | 'survive' | 'gang' | 'arm' | 'shoe' | 'shop' | 'build' | 'keep' | 'contract' | 'guard' | 'mark';
+type Mode = 'herd' | 'mushroom' | 'hunt' | 'totem' | 'devil' | 'angel' | 'ghost' | 'range' | 'shoot' | 'ball' | 'crown' | 'hide' | 'survive' | 'gang' | 'arm' | 'shoe' | 'shop' | 'keep' | 'kite' | 'contract' | 'guard' | 'mark';
 
 // ---- contracts players make for each other (see contracts.ts) ---------------------------
 
@@ -682,12 +673,11 @@ export class BotBrain {
   private shoeAgainAt = 0;
   /** A shack to build this tick, and when it may think about building again. */
   private buildWanted: ShackKind | null = null;
-  /** The lightning rod it walks to, what it builds there, how many of those stood when it set off, and until when it tries. */
-  private rodErrand: { rod: Shack; kind: ShackKind; count: number; at: Vec2; until: number } | null = null;
-  private rodAgainAt = 0;
   private nextBuildAt: number;
   /** Runs the shops it built, and builds in villages. */
   readonly keeper: Keeper;
+  /** Flies kites at storms, with others. */
+  readonly kiter: Kiter;
   /** A finding spell to cast this tick. */
   private castSeek: SeekKind | null = null;
   /** Where a ghost that knows no revival totem roams meanwhile. */
@@ -819,6 +809,7 @@ export class BotBrain {
     this.nextBuildAt = sim.time + rng.range(0, BUILD_EVERY);
     this.nextShopAt = sim.time + rng.range(0, SHOP_EVERY);
     this.keeper = new Keeper(this, new Rng(player.id * 7919 + 3));
+    this.kiter = new Kiter(this, new Rng(player.id * 7907 + 5));
   }
 
   update(dt: number) {
@@ -884,14 +875,14 @@ export class BotBrain {
       case 'shoe':
         this.goShoe(input);
         break;
-      case 'build':
-        // (It builds on the way, as soon as it can: see maybeBuild.)
-        if (dist(p.pos, this.rodErrand!.at) < 1) this.rodErrand!.at = this.besideRod(this.rodErrand!.rod) ?? this.rodErrand!.at;
-        this.moveTo(input, this.rodErrand!.at, false);
-        break;
       case 'keep': {
         const to = this.keeper.work(input);
         if (to) this.moveTo(input, to, false);
+        break;
+      }
+      case 'kite': {
+        const to = this.kiter.work(input);
+        if (to) this.moveTo(input, to, dist(p.pos, to) > 20 && p.stamina > 1.5);
         break;
       }
       case 'shop':
@@ -1102,40 +1093,11 @@ export class BotBrain {
       if (!p.ghost && !p.crown && !p.duel && !p.quest && !this.shooting && this.freeForErrand()) this.keeper.look(this.shortages(), lean(BUILD_RESERVE, this.personality));
       return;
     }
-    if (sim.time < this.nextBuildAt || p.coins < SHACK_COST * lean(BUILD_RESERVE, this.personality) || p.duel || (p.quest && p.quest.kind !== 'angel') || p.ghost || p.crown || (this.shooting && !this.rodErrand)) {
-      this.rodErrand = null;
-      return;
-    }
+    if (sim.time < this.nextBuildAt || p.coins < SHACK_COST * lean(BUILD_RESERVE, this.personality) || p.duel || (p.quest && p.quest.kind !== 'angel') || p.ghost || p.crown || this.shooting) return;
     const clear = (k: ShackKind, at: Vec2) => !sim.shacks.some((s) => s.kind === k && s.owner >= 0 && dist(s.pos, at) < BUILD_SPREAD);
-    const e = this.rodErrand;
-    if (e) {
-      if (sim.time > e.until || !this.usableRod(e.rod) || this.standing(e.kind) > e.count || !this.freeForErrand()) {
-        this.rodErrand = null;
-        this.rodAgainAt = sim.time + ROD_REST;
-      } else if (within(sim.buildSpot(p), e.rod.pos, ROD_REACH - 1) && clear(e.kind, p.pos) && !sim.inArena(p.pos) && !sim.buildProblem(p, p.facing, e.kind)) {
-        this.rodErrand = null;
-        this.orderShack(e.kind);
-      }
-      return;
-    }
     const kinds = this.shortages().filter((k) => clear(k, p.pos));
     if (!kinds.length || sim.inArena(p.pos) || sim.buildProblem(p, p.facing, kinds[0])) return;
-    // It would build here. Close to a lightning rod, that becomes within its reach.
-    const spot = sim.buildSpot(p);
-    const rods = sim.shacks.filter((s) => this.usableRod(s) && within(s.pos, spot, ROD_CLOSE)).sort((a, b) => dist(a.pos, spot) - dist(b.pos, spot));
-    if (!rods.length || within(rods[0].pos, spot, ROD_REACH - 1)) {
-      this.orderShack(kinds[0]);
-      return;
-    }
-    if (sim.time < this.rodAgainAt || !this.freeForErrand()) return;
-    for (const rod of rods) {
-      const at = this.besideRod(rod);
-      const kind = at && kinds.find((k) => clear(k, at));
-      if (!at || !kind) continue;
-      this.rodErrand = { rod, kind, count: this.standing(kind), at, until: sim.time + ROD_PATIENCE + dist(p.pos, rod.pos) / WALK_SPEED };
-      this.onBuild(kind);
-      return;
-    }
+    this.orderShack(kinds[0]);
   }
 
   /** What it protects for someone, if anything. */
@@ -1180,7 +1142,7 @@ export class BotBrain {
   private freeForContract(): boolean {
     const p = this.player;
     return (
-      !p.ghost && !p.crown && !busy(p) && !p.ride && !this.only && !this.team && !this.gang && !this.shooting && !this.rodErrand && !this.protecting &&
+      !p.ghost && !p.crown && !busy(p) && !p.ride && !this.only && !this.team && !this.gang && !this.shooting && !this.protecting &&
       this.goal?.kind !== 'totem' && killer(p.carried) && this.makesContracts()
     );
   }
@@ -1260,36 +1222,16 @@ export class BotBrain {
     this.nextBuildAt = this.sim.time + BUILD_EVERY;
   }
 
-  /** What shop it is off to build, in a village or at a lightning rod, if any. */
+  /** What shop it is off to build, in a village, if any. */
   get building(): ShackKind | undefined {
-    return this.rodErrand?.kind ?? this.keeper.building;
+    return this.keeper.building;
   }
 
-  /** How many of a kind stand that players built. */
-  private standing(kind: ShackKind): number {
-    return this.sim.shacks.filter((s) => s.kind === kind && s.owner >= 0).length;
-  }
-
-  /** Whether a lightning rod is still good for a storm to come. */
-  private usableRod(r: Shack): boolean {
-    return r.kind === 'rod' && !r.spent && this.sim.storms.length > 0 && this.sim.shacks.includes(r);
-  }
-
-  /** Whether it can leave what it does for a walk to a lightning rod. */
+  /** Whether it can leave what it does for an errand. */
   private freeForErrand(): boolean {
     const g = this.goal;
-    const playsBall = !this.rodErrand && !this.keeper.errand && g?.kind === 'ball' && within(this.player.pos, g.field.arena.center, g.field.arena.radius);
+    const playsBall = !this.keeper.errand && g?.kind === 'ball' && within(this.player.pos, g.field.arena.center, g.field.arena.radius);
     return !this.only && !busy(this.player) && !this.player.crown && !this.team && !this.gang && !playsBall && g?.kind !== 'totem';
-  }
-
-  /** Somewhere around a lightning rod with room for a shack, outside any game's area; undefined when a few tries find none. */
-  private besideRod(r: Shack): Vec2 | undefined {
-    const { sim } = this;
-    for (let i = 0; i < 12; i++) {
-      const at = wrap(add(r.pos, scale(fromHeading(this.rng.range(0, Math.PI * 2)), 7)));
-      if (!sim.inArena(at) && !sim.world.isWater(at) && !sim.world.obstaclesNear(at, BUILD_CLEAR).length && !sim.shacks.some((s) => s !== r && dist(s.pos, at) < SHACK_GAP)) return at;
-    }
-    return undefined;
   }
 
   private chooseMode(): Mode {
@@ -1323,8 +1265,8 @@ export class BotBrain {
     if (this.protecting) return 'guard';
     if (this.contractErrand) return 'contract';
     if (!this.shooting && this.markAbout()) return 'mark';
-    // Off to build at a lightning rod: that first, whatever game it passes or had in mind.
-    if (this.rodErrand && this.freeForErrand()) return 'build';
+    // A storm near its shops, or someone at a storm who needs a hand.
+    if (this.kiter.wants(!this.shooting && this.freeForErrand())) return 'kite';
     if (this.keeper.busy && this.keeper.wants(!this.shooting && this.freeForErrand(), false)) return 'keep';
     if (this.shooting) {
       const g = this.goal as { spot: ShootSpot; gameId: number | null };
@@ -3687,7 +3629,7 @@ export class AIDirector {
       c.count = count;
       c.lost = c.lost.filter((t) => sim.time - t < REBUILD_WAIT);
       const enough = enoughShacks(kind, sim.players.length);
-      // (One that a bot is on its way to build at a lightning rod counts already.)
+      // (One that a bot is on its way to build counts already.)
       const coming = this.brains.filter((b) => b.building === kind).length;
       if (count + coming + c.lost.length < enough) short.push({ kind, share: count / enough });
     }

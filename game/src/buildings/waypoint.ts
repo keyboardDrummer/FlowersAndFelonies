@@ -50,7 +50,7 @@ export function roadsText(plan: { roads: unknown[]; chosen(): unknown[] } | null
 export const waypoint = building({
   ...roadNode,
   id: 'waypoint',
-  key: 7,
+  key: 6,
   name: 'Waypoint',
   article: 'a waypoint',
   blurb: 'Roads run between these: everyone is faster on a road.',
@@ -58,7 +58,7 @@ export const waypoint = building({
   cost: WAYPOINT_COST,
   devilPay: COINS_PER_WAYPOINT,
   botsWreck: false,
-  // Otherwise a handful of them would keep the bolts off the shops for far less than a lightning rod costs.
+  // Otherwise a handful of them would keep the bolts off the shops for next to nothing.
   oneMark: true,
   keepPlacing: true,
   placing: ({ plan }) => roadsText(plan),

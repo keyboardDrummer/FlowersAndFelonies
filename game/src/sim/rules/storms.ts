@@ -1,4 +1,4 @@
-/** Storms, lightning, lightning rods and lightning glass (the numbers are in ../storm.ts). */
+/** Storms, lightning and lightning glass (the numbers are in ../storm.ts). */
 import {
   add,
   dist,
@@ -9,12 +9,7 @@ import {
   within,
   wrap,
 } from '../math';
-import {
-  ROD_REACH,
-  Shack,
-  shackRadius,
-  shackSpec,
-} from '../shacks';
+import { shackRadius, shackSpec } from '../shacks';
 import type { Sim, SimOptions } from '../sim';
 import {
   Glass,
@@ -83,37 +78,8 @@ export class StormRules extends OnSim {
     return best;
   }
 
-  /** The lightning rod that guards a building (a rod guards itself), if any: the nearest. */
-  rodFor(this: Sim, x: Shack): Shack | undefined {
-    let best: Shack | undefined;
-    for (const r of this.shacks) if (r.kind === 'rod' && within(r.pos, x.pos, ROD_REACH) && (!best || dist(r.pos, x.pos) < dist(best.pos, x.pos))) best = r;
-    return best;
-  }
-
-  /** Whether a storm reaches a lightning rod or anything it guards: then the storm is coming by it. */
-  stormAtRod(this: Sim, r: Shack): boolean {
-    return this.storms.some((s) => dist(r.pos, stormPos(s, this.time)) <= STORM_RADIUS + ROD_REACH);
-  }
-
-  /**
-   * A lightning rod is good for one storm: once one comes by, it is spent, and when that storm has gone it is gone too.
-   * (Guests see a spent rod, but only the host takes it away.)
-   */
-  stepRods(this: Sim) {
-    for (const r of [...this.shacks]) {
-      if (r.kind !== 'rod') continue;
-      if (this.stormAtRod(r)) r.spent = true;
-      else if (r.spent) {
-        this.shacks.splice(this.shacks.indexOf(r), 1);
-        const name = r.owner < 0 ? 'A lightning rod' : `${r.ownerName}'s lightning rod`;
-        this.log('rodSpent', `${name} has had its storm`, 'info', [r.owner], r.pos);
-      }
-    }
-  }
-
   stepStorms(this: Sim) {
     const rng = this.stormRng;
-    this.stepRods();
     this.stepGlass();
     for (const s of this.storms) {
       if (this.time >= s.arrivesAt) this.sendStorm(s);
@@ -132,11 +98,8 @@ export class StormRules extends OnSim {
         const marks = [...people, ...under.filter((x) => !shackSpec(x.kind).oneMark).map((x) => x.pos)];
         // All waypoints together count as one mark.
         if (waypoints.length) marks.push(rng.pick(waypoints).pos);
-        let pos =
+        const pos =
           marks.length && rng.next() < STRIKE_AIMED ? { ...marks[rng.int(0, marks.length)] } : wrap(add(c, scale(fromHeading(rng.range(0, Math.PI * 2)), STORM_RADIUS * Math.sqrt(rng.next()))));
-        // A bolt that would hit a guarded building goes to its lightning rod instead: woe to whoever stands by the rod.
-        const guarded = this.shacks.find((x) => within(x.pos, pos, STRIKE_RADIUS + shackRadius(x)) && this.rodFor(x));
-        if (guarded) pos = { ...this.rodFor(guarded)!.pos };
         s.strike = { pos, at: this.time + STRIKE_WARNING };
       }
     }

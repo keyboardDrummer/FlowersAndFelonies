@@ -529,6 +529,8 @@ function run(
         : e.type === 'mushroom' ? (byMe ? 'loot' : null)
         : e.type === 'deer' ? (mine ? 'loot' : null)
         : e.type === 'glass' ? (byMe ? 'loot' : null)
+        : e.type === 'kite' ? (byMe || close(e.at, 20) ? 'raise' : null)
+        : e.type === 'kitePull' ? (byMe ? 'loot' : null)
         : e.type === 'trample' ? (byMe || near(actor) ? 'trample' : null)
         : e.type === 'quest' ? (byMe ? 'quest' : close(e.at, 40) ? 'questFar' : null)
         : e.type === 'swing' ? (byMe || close(e.at, 25) ? (e.weapon === 'spear' ? 'spear' : e.weapon === 'axe' ? 'axe' : 'swing') : null)

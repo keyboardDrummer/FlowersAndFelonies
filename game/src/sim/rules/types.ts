@@ -75,6 +75,8 @@ export interface PlayerInput {
   buyVehicle?: VehicleKind;
   /** Pressed this tick: get on the bike next to you (or up the ladder of a zeppelin), or off the one you are on. */
   mount?: boolean;
+  /** Pressed this tick, close to a storm: put your kite up, or take it down (see kites.ts). */
+  kite?: boolean;
   /** Pressed this tick: build this shack in front of you, turned this way. */
   build?: BuildOrder;
   /** Pressed this tick: put coins in the donation box of the monument next to you. */
@@ -203,6 +205,8 @@ export interface Player {
   glideDir: number;
   /** On a bike or a zeppelin, or getting on or off one. */
   ride: Ride | null;
+  /** The storm (id) they fly a kite at, if any. */
+  kite: number | null;
   /** What is in hand: what they carry, a duel's sword (lent to the empty-handed), the slingshot (carrying nothing else), or nothing (a ghost). */
   item: Item | null;
   /** The emoji over their head, until the given time. */
@@ -269,6 +273,8 @@ export type EventType =
   | 'draw'
   | 'shoot'
   | 'kill'
+  | 'kite'
+  | 'kitePull'
   | 'revive'
   | 'serve'
   | 'pass'
@@ -310,7 +316,6 @@ export type EventType =
   | 'steal'
   | 'robbed'
   | 'lightning'
-  | 'rodSpent'
   | 'wornOut'
   | 'contract'
   | 'contractTaken'
