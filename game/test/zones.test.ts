@@ -3,11 +3,11 @@ import { AIDirector } from '../src/sim/ai';
 import { populate, worldOptionsFor } from '../src/sim/roster';
 import {
   COINS_PER_FLOWER,
-  COINS_PER_KILL,
   COINS_PER_PASS,
   COINS_PER_PIGEON,
   DUEL_STAKE,
   emptyInput,
+  MAX_KILL_LOOT,
   Sim,
 } from '../src/sim/sim';
 import { COINS_PER_SHACK, SHACK_COST } from '../src/sim/shacks';
@@ -48,7 +48,7 @@ describe('zones', () => {
     expect([start.flower, average.flower, war.flower]).toEqual([1, 1.5, 4].map((m) => m * COINS_PER_FLOWER));
     expect([start.pigeon, average.pigeon, war.pigeon]).toEqual([1, 1.5, 4].map((m) => m * COINS_PER_PIGEON));
     expect([start.pass, average.pass, war.pass]).toEqual([1, 1.5, 3.5].map((m) => m * COINS_PER_PASS));
-    expect([average.kill, war.kill]).toEqual([COINS_PER_KILL, 2 * COINS_PER_KILL]);
+    expect([average.kill, war.kill]).toEqual([MAX_KILL_LOOT, 2 * MAX_KILL_LOOT]);
     expect(war.duel).toBe(2 * DUEL_STAKE);
     expect(new Sim(new World(7)).pay.flower).toBe(COINS_PER_FLOWER);
     expect(zoneOf('nonsense')).toBe(PLAIN);

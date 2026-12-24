@@ -206,6 +206,7 @@ describe('devils hunting sneakers', () => {
     const ai = new AIDirector(sim, 4);
     const prey = sim.addPlayer({ name: 'Prey', color: 0, skills: build, pos: far, isHuman: true });
     const devil = sim.addPlayer({ name: 'Devil', color: 0, skills: build, pos: add(far, v(0.01, 16)) });
+    prey.coins = 500; // worth hunting
     while (sim.world.blocked(devil.pos)) devil.pos = add(devil.pos, v(1, 0));
     arm(devil);
     const brain = ai.add(devil, BOT_TYPES['lone wolf']);
@@ -240,6 +241,7 @@ describe('devils hunting sneakers', () => {
     const ai = new AIDirector(sim, 4);
     const prey = sim.addPlayer({ name: 'Prey', color: 0, skills: build, pos: far, isHuman: true });
     const devil = sim.addPlayer({ name: 'Devil', color: 0, skills: build, pos: add(far, v(0.01, 16)) });
+    prey.coins = 500; // worth hunting
     while (sim.world.blocked(devil.pos)) devil.pos = add(devil.pos, v(1, 0));
     arm(devil);
     const brain = ai.add(devil, BOT_TYPES['lone wolf']);

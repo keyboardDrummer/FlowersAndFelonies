@@ -528,7 +528,7 @@ export class Hud {
     if (lit) {
       const n = sim.survivalGroup(lit).length;
       compassRows.push(
-        `<div class="seek">${arrow(lit.pos, SURVIVOR_COLOR)}<span>Survivor ${escapeHtml(lit.name)}${n > 1 ? ` and ${n - 1} more` : ''} · +${this.sim.pay.bounty} a kill · ${Math.round(dist(me.pos, lit.pos))} m</span></div>`,
+        `<div class="seek">${arrow(lit.pos, SURVIVOR_COLOR)}<span>Survivor ${escapeHtml(lit.name)}${n > 1 ? ` and ${n - 1} more` : ''} · up to +${this.sim.pay.bounty} a kill · ${Math.round(dist(me.pos, lit.pos))} m</span></div>`,
       );
     }
     // Where the crown last glinted: a fresh trail for whoever looks for it.
@@ -609,7 +609,7 @@ export class Hud {
         (me.seek ? '' : me.senseEnergy >= SENSE_COST.revive ? ' · <kbd>Q</kbd> senses the way' : ' · your Sixth sense is refilling') +
         (killer
           ? `<br>Or take <b class="devil">revenge</b> on ${escapeHtml(killer.name)}: come back at a <span class="judge">judge totem</span> (only ghosts see them) instead` +
-            ` and kill them for +${this.sim.pay.revenge}${me.seek ? '' : ' · <kbd>T</kbd> senses the way'}`
+            ` and kill them to take up to ${this.sim.pay.revenge} coins from them${me.seek ? '' : ' · <kbd>T</kbd> senses the way'}`
           : '') +
         (shop
           ? `<br>Of the shacks, ghosts see only the <span class="shop">markets</span> (violet on your map): clothes and songs for your coins · nearest ${Math.round(dist(me.pos, shop.pos))} m ${compassDir(me.pos, shop.pos)}`
@@ -620,13 +620,13 @@ export class Hud {
       const attack = attackHint(sim, me);
       this.status.innerHTML =
         q.kind === 'revenge'
-          ? `<b class="devil">Revenge</b> on ${killer ? escapeHtml(killer.name) : 'nobody'} · ${left} · kill them for +${this.sim.pay.revenge} · <kbd>Q</kbd>: sense them · ${attack}`
+          ? `<b class="devil">Revenge</b> on ${killer ? escapeHtml(killer.name) : 'nobody'} · ${left} · kill them to take up to ${this.sim.pay.revenge} coins from them · <kbd>Q</kbd>: sense them · ${attack}`
           : q.kind === 'survival'
           ? `<b class="survival">Survival</b> · stay alive ${left} · +${q.count} so far, +${this.sim.pay.survival} every ${SURVIVAL_PAY_INTERVAL} s` +
-            ` · ${this.groupText()} · everyone else gets +${this.sim.pay.bounty} for killing one of you · ${attack}`
+            ` · ${this.groupText()} · anyone else who kills you takes what you won, up to ${this.sim.pay.bounty} · ${attack}`
           : q.kind === 'devil'
-          ? `<b class="devil">Devil quest</b> · ${left} · ${q.count} kill${q.count === 1 ? '' : 's'} · +${this.sim.pay.kill} a kill, <b>+${COINS_PER_SHACK}</b> for bringing down a shack${this.nearestShackText((s) => s.owner !== me.id)} · ${attack}`
-          : `<b class="angel">Angel quest</b> · ${left} · ${q.count} devil${q.count === 1 ? '' : 's'} killed or disarmed · +${this.sim.pay.devil} a devil (horns, a tail and a red name rim) · ${attack}`;
+          ? `<b class="devil">Devil quest</b> · ${left} · ${q.count} kill${q.count === 1 ? '' : 's'} · a kill takes up to ${this.sim.pay.kill} of their coins, the richer the more; <b>+${COINS_PER_SHACK}</b> for bringing down a shack${this.nearestShackText((s) => s.owner !== me.id)} · ${attack}`
+          : `<b class="angel">Angel quest</b> · ${left} · ${q.count} devil${q.count === 1 ? '' : 's'} killed or disarmed · each takes up to ${this.sim.pay.devil} coins from a devil (horns, a tail and a red name rim) · ${attack}`;
     } else if (crown && (me.crown || !stalking)) {
       this.status.innerHTML = this.crownText(crown);
     } else if (sg && range && !stalking) {
@@ -711,7 +711,7 @@ export class Hud {
     if (me.duel && duelFoe) {
       this.status.innerHTML +=
         `<br><b class="devil">Duel</b> with ${escapeHtml(duelFoe.name)} · ${fmt(me.duel.until - sim.time)}` +
-        ` · kill them for +${this.sim.pay.duel} (they take it from you if they win) · <kbd>B</kbd>: sense them`;
+        ` · kill them to take ${this.sim.pay.duel} coins from them (they take it from you if they win) · <kbd>B</kbd>: sense them`;
     }
 
     // Contextual prompt.
@@ -736,19 +736,19 @@ export class Hud {
       const left = totem.charges ?? 1;
       prompt = `Press <kbd>E</kbd> to come back to life <small>(${left === 1 ? 'its last charge' : `${left} charges left`})</small>`;
     } else if (totem?.kind === 'judge')
-      prompt = `Press <kbd>E</kbd> to come back for revenge on ${escapeHtml(sim.player(me.revengeOn!)?.name ?? '')}: +${this.sim.pay.revenge} if you kill them, and a weapon to do it with`;
+      prompt = `Press <kbd>E</kbd> to come back for revenge on ${escapeHtml(sim.player(me.revengeOn!)?.name ?? '')}: kill them to take up to ${this.sim.pay.revenge} coins from them. You get a weapon to do it with`;
     else if (totem?.kind === 'devil')
-      prompt = `Press <kbd>E</kbd> for the devil's quest: ${DEVIL_QUEST_SECONDS} seconds in which every kill pays +${this.sim.pay.kill}, and a shack brought down +${COINS_PER_SHACK}${me.carried && me.carried !== 'shield' ? '' : '. <span class="warn">You have no weapon to kill with</span>'}`;
+      prompt = `Press <kbd>E</kbd> for the devil's quest: ${DEVIL_QUEST_SECONDS} seconds in which every kill takes up to ${this.sim.pay.kill} of the victim's coins, and a shack brought down +${COINS_PER_SHACK}${me.carried && me.carried !== 'shield' ? '' : '. <span class="warn">You have no weapon to kill with</span>'}`;
     else if (totem?.kind === 'survival')
       prompt =
         `Press <kbd>E</kbd> to call for a <b>survival</b>: in ${SURVIVAL_GATHER_SECONDS} s, everyone close to the totem must stay alive for ${SURVIVAL_SECONDS / 60} minutes.` +
-        ` Coins keep coming while you live, but anyone who kills one of you gets +${this.sim.pay.bounty}`;
+        ` Coins keep coming while you live, but anyone who kills you takes what you won, up to ${this.sim.pay.bounty}`;
     else if (gathering && !me.ghost)
       prompt = me.quest
         ? `A survival starts here in ${Math.ceil(gathering.gatherUntil! - sim.time)} s: finish your quest first to join`
         : `<b>Survival</b> starts in ${Math.ceil(gathering.gatherUntil! - sim.time)} s · stay close to the totem to join`;
     else if (totem?.kind === 'angel')
-      prompt = `Press <kbd>E</kbd> for the angel's quest: ${ANGEL_QUEST_SECONDS / 60} minutes in which every devil you kill or disarm pays +${this.sim.pay.devil}${me.carried ? '' : '. <span class="warn">You have only the slingshot: it stuns, but kills nobody</span>'}`;
+      prompt = `Press <kbd>E</kbd> for the angel's quest: ${ANGEL_QUEST_SECONDS / 60} minutes in which killing or disarming a devil takes up to ${this.sim.pay.devil} of their coins${me.carried ? '' : '. <span class="warn">You have only the slingshot: it stuns, but kills nobody</span>'}`;
     else if (nearQuestTotem && !me.ghost && me.quest) prompt = 'Finish your quest first';
     else if (me.ghost) prompt = sim.shopAt(me) && !this.shopOpen() ? 'Press <kbd>E</kbd> to open the market' : '';
     else if (sim.grabbable(me) && !this.shopOpen()) {
@@ -970,7 +970,7 @@ export class Hud {
       this.pop(`⚠ ${names} swore revenge on you!`, 'threat');
     }
     const lines = avengers.map(
-      (q) => `⚠ <b>${escapeHtml(q.name)}</b> is out for revenge on you · ${fmt(q.quest!.until - sim.time)} · they get +${this.sim.pay.revenge} if they kill you`,
+      (q) => `⚠ <b>${escapeHtml(q.name)}</b> is out for revenge on you · ${fmt(q.quest!.until - sim.time)} · they take up to ${this.sim.pay.revenge} coins if they kill you`,
     );
     // Someone took a contract to kill you: you learn who paid, not who is coming.
     for (const o of sim.contracts) {

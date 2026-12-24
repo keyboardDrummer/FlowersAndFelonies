@@ -354,6 +354,8 @@ const SHOE_DETOUR = 80;
 /** A devil goes for a shack this close, unless someone to kill is at least this close. */
 const WRECK_RANGE = 60;
 const WRECK_IGNORE = 10;
+/** To a devil, someone with nothing to take counts as this much further away (meters), and someone with half of what it can take half that. */
+const POOR_COST = 20;
 
 /** How keen a ghost bot is to take revenge on its killer, rolled once per death. */
 export const REVENGE_WISH: Lean = { peaceful: 0.4, aggressive: 0.85 };
@@ -658,6 +660,8 @@ export class BotBrain {
   /** Totems this ghost walked to that were used up (or gone) before it got there. */
   private wastedTrips = 0;
   private wasGhost = false;
+  /** Whether it could have sworn revenge when it last died: not on a devil, or after a duel. */
+  private grudge = false;
   /** Told when this bot comes back to life: how many revival totems it walked to, the last one included (set by the director). */
   onRevived: (trips: number) => void = () => {};
   /** Whether this ghost has been shopping already (or decided not to), until it is alive again. */
@@ -1129,7 +1133,7 @@ export class BotBrain {
 
   /**
    * Makes contracts for others: to protect a shop of its own, where many devils roam; and to kill whoever killed it, now and then,
-   * if it came back without swearing revenge.
+   * if it came back without swearing revenge. (No hard feelings when there was none to swear: a devil only did its quest.)
    */
   private maybeContract() {
     const { sim, player: p } = this;
@@ -1146,7 +1150,7 @@ export class BotBrain {
     }
     if (p.stats.deaths === this.bountyRolled) return;
     this.bountyRolled = p.stats.deaths;
-    if (p.killedBy === null || p.quest?.kind === 'revenge' || this.rng.next() >= lean(BOUNTY_WISH, this.personality)) return;
+    if (p.killedBy === null || !this.grudge || p.quest?.kind === 'revenge' || this.rng.next() >= lean(BOUNTY_WISH, this.personality)) return;
     order({ kind: 'kill', target: p.killedBy, stake: 0, ...BOT_BOUNTY });
   }
 
@@ -1281,6 +1285,7 @@ export class BotBrain {
     if (this.wasGhost !== p.ghost) {
       // (Coming back for revenge at a judge totem is no revival totem trip.)
       if (this.wasGhost && p.quest?.kind !== 'revenge') this.onRevived(1 + this.wastedTrips);
+      if (p.ghost) this.grudge = p.revengeOn !== null;
       this.wasGhost = p.ghost;
       this.wastedTrips = 0;
       this.headedTo = null;
@@ -2355,7 +2360,7 @@ export class BotBrain {
     let best: { q: Player; seen: boolean } | undefined;
     let bestScore = Infinity;
     for (const q of sim.players) {
-      if (q === p || q.ghost || guarded?.target === q.id || this.outOfReach(q)) continue;
+      if (q === p || q.ghost || guarded?.target === q.id || this.outOfReach(q) || !sim.killPays(p, q)) continue;
       const seen = sim.canSeePlayer(p, q);
       const s = seen ? undefined : this.sightings.get(q.id);
       if (!seen && !s) continue;
@@ -2364,6 +2369,7 @@ export class BotBrain {
       if (s) score += 8 + (sim.time - s.t) * 1.5;
       if (q.quest?.kind === 'angel') score += 15; // an angel is out for devils: it fights back
       if (sim.isPrey(p, q)) score -= 30; // a survivor pays a big bounty
+      score += POOR_COST * (1 - sim.killLoot(q) / sim.pay.kill); // (everyone's coins are on their name tag)
       if (q === cur) score -= 6;
       if (sim.time < q.safeUntil) score += 30;
       if (score < bestScore) {

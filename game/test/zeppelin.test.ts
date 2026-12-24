@@ -269,6 +269,7 @@ describe('the zeppelin', () => {
     bot.item = bot.carried = 'bow';
     bot.carriedUntil = 1e9;
     bot.quest = { kind: 'devil', until: sim.time + 60, count: 0 };
+    crew[0].coins = 500; // worth killing
     crew[0].input = emptyInput();
     for (let t = 0; t < 30 && !crew[0].ghost && z.hp === ZEPPELIN_HP; t += DT) {
       ai.update(DT);
