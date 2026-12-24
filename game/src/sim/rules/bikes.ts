@@ -82,7 +82,7 @@ export class BikeRules extends OnSim {
   }
 
   canBuyVehicle(this: Sim, p: Player, kind: VehicleKind): boolean {
-    return this.shackAt(p)?.kind === 'vehicles' && p.coins >= VEHICLE_PRICE[kind];
+    return this.shackAt(p)?.kind === 'vehicles' && this.openAt(p) && p.coins >= this.askedPrice(p, VEHICLE_PRICE[kind]);
   }
 
   /** The nearest bike a player can get on now, and the seat they would get: the driver's if it is free. */
@@ -104,7 +104,7 @@ export class BikeRules extends OnSim {
   /** Buys a bike or a zeppelin at a vehicle shop. It is right by the buyer (a zeppelin overhead), for whoever gets on it first. */
   buyVehicle(this: Sim, p: Player, kind: VehicleKind) {
     if (!this.canBuyVehicle(p, kind)) return;
-    p.coins -= VEHICLE_PRICE[kind];
+    p.coins -= this.askedPrice(p, VEHICLE_PRICE[kind]);
     if (kind === 'bike') this.addBike(this.freeSpotBy(p.pos, 1.3, p.facing), p.facing, p.id);
     else this.addZeppelin(p.pos, p.facing, p);
     this.sold(p, VEHICLE_PRICE[kind], `a ${kind}`);

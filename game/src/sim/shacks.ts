@@ -59,8 +59,15 @@ export interface Shack {
   /** Who built it (player id), and their name, also for when they have left. */
   owner: number;
   ownerName: string;
-  /** Coins others have spent here: the builder has been paid their share of it, in whole points (see shackEarned). */
+  /** Coins others have spent here: whatever its prices were. */
   sales: number;
+  /** What its owner has earned with it. They have been paid the whole coins of it. */
+  earned: number;
+  /** A shop only: its prices, against the usual ones (see shops.ts). */
+  price: number;
+  /** A shop only: how many goods are left on its shelves, and since when there are none. */
+  stock: number;
+  emptySince?: number;
   /** A lightning rod only: a storm has come by. It is gone once no storm reaches it any more. */
   spent?: boolean;
   /** A monument only: its size, looks and text. */
@@ -89,7 +96,7 @@ export const shackHp = (b: Built) => measures(b).hp;
 /** Coins it takes to build this (a waypoint: without roads). */
 export const shackCost = (b: Built) => measures(b).cost;
 export const shackShare = (kind: ShackKind) => shackSpec(kind).share;
-/** Coins a shack has paid its builder after this many coins of sales. (The bit extra is for rounding errors.) */
+/** Coins a shack at the usual prices has paid its builder after this many coins of sales. (The bit extra is for rounding errors.) */
 export const shackEarned = (kind: ShackKind, sales: number) => Math.floor(sales * shackShare(kind) + 1e-6);
 /** This close (to its middle), a living player can use a shack. */
 export const SHACK_RANGE = 3.5;

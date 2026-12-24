@@ -26,6 +26,7 @@ import { RoadRules } from './roads';
 import { SenseRules } from './senses';
 import { ShackRules } from './shacks';
 import { ShoppingRules } from './shopping';
+import { ShopRules } from './shops';
 import { SneakRules } from './sneaking';
 import { StormRules } from './storms';
 import { SurvivalRules } from './survival';
@@ -51,6 +52,7 @@ export * from './roads';
 export * from './senses';
 export * from './shacks';
 export * from './shopping';
+export * from './shops';
 export * from './sneaking';
 export * from './storms';
 export * from './survival';
@@ -77,6 +79,7 @@ export const RULES = [
   SenseRules,
   ShackRules,
   ShoppingRules,
+  ShopRules,
   SneakRules,
   StormRules,
   SurvivalRules,
@@ -104,6 +107,7 @@ export interface AllRules
     SenseRules,
     ShackRules,
     ShoppingRules,
+    ShopRules,
     SneakRules,
     StormRules,
     SurvivalRules,

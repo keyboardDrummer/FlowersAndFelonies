@@ -40,6 +40,7 @@ import {
   shackRadius,
   shackSpec,
 } from '../shacks';
+import { SHELF } from '../shops';
 import type { Sim, SimOptions } from '../sim';
 import { Weapon } from '../weapons';
 import { Arrow } from './combat';
@@ -120,12 +121,17 @@ export class ShackRules extends OnSim {
   buildProblem(this: Sim, p: Player, facing = p.facing, kind: ShackKind = 'melee', roads: readonly Road[] = [], monument?: Pick<MonumentDesign, 'size'>): string | null {
     if (p.ghost) return 'ghosts cannot build';
     if (p.ride) return 'get off first';
+    const cost = shackCost({ kind, monument }) + roads.reduce((sum, r) => sum + roadCost(r.length), 0);
+    if (p.coins < cost) return `it costs ${cost} coins`;
+    const c = this.buildSpot(p, facing, monument);
+    return this.spotProblem(c, kind, p, monument) ?? roads.find((r) => r.problem)?.problem ?? null;
+  }
+
+  /** Why nobody can build this kind here now, in a few words; null when the ground is clear. (p, if given, is not in the way.) */
+  spotProblem(this: Sim, c: Vec2, kind: ShackKind, p?: Player, monument?: Pick<MonumentDesign, 'size'>): string | null {
+    const w = this.world;
     const what = { kind, monument };
     const extra = extraRoom(what);
-    const cost = shackCost(what) + roads.reduce((sum, r) => sum + roadCost(r.length), 0);
-    if (p.coins < cost) return `it costs ${cost} coins`;
-    const w = this.world;
-    const c = this.buildSpot(p, facing, monument);
     if (isShop(kind) && this.shacks.some((s) => isShop(s.kind) && dist(s.pos, c) < SHACK_GAP)) return 'too close to another shack';
     if (this.shacks.some((s) => dist(s.pos, c) < ROD_GAP + extra + extraRoom(s))) return 'too close to another building';
     if (!isWaypoint(kind) && this.roads.on(c, shackRadius(what))) return 'a road is in the way';
@@ -144,8 +150,7 @@ export class ShackRules extends OnSim {
       lo = Math.min(lo, w.groundAt(q));
       hi = Math.max(hi, w.groundAt(q));
     }
-    if (hi - lo > BUILD_SLOPE + extra * 0.3) return 'too steep';
-    return roads.find((r) => r.problem)?.problem ?? null;
+    return hi - lo > BUILD_SLOPE + extra * 0.3 ? 'too steep' : null;
   }
 
   /** Whether any shack stands this close to a point. */
@@ -195,7 +200,7 @@ export class ShackRules extends OnSim {
   placeShack(this: Sim, kind: ShackKind, pos: Vec2, turn: number, owner?: Player, links: number[] = [], design?: MonumentDesign): Shack {
     const monument = design && { ...design, outfit: { ...owner?.outfit }, donated: 0 };
     if (isWaypoint(kind)) ({ pos, turn } = waypointAt(pos, turn));
-    const s: Shack = { id: this.nextShackId++, kind, pos: wrap(pos), turn, hp: shackHp({ kind, monument }), owner: owner?.id ?? -1, ownerName: owner?.name ?? 'Someone', sales: 0, ...(links.length ? { links } : {}), ...(monument ? { monument } : {}) };
+    const s: Shack = { id: this.nextShackId++, kind, pos: wrap(pos), turn, hp: shackHp({ kind, monument }), owner: owner?.id ?? -1, ownerName: owner?.name ?? 'Someone', sales: 0, earned: 0, price: 1, stock: SHELF, ...(links.length ? { links } : {}), ...(monument ? { monument } : {}) };
     this.shacks.push(s);
     return s;
   }

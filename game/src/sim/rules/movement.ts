@@ -125,6 +125,7 @@ export class MovementRules extends OnSim {
     this.stepJump(p, input, dt);
     if (input.buy) this.buy(p, input.buy);
     if (input.wear) this.wear(p, input.wear);
+    if (input.setPrice !== undefined) this.setPrice(p, input.setPrice);
     if (input.arm) this.arm(p, input.arm);
     if (input.boots) this.shoe(p, input.boots);
     if (input.buyVehicle) this.buyVehicle(p, input.buyVehicle);
