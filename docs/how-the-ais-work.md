@@ -256,6 +256,7 @@ Bots cross the landscape with a path finder on a 1 m grid. It avoids boulders, t
 
 - **Solo game.** The start screen offers up to 100 bots. They start at random places on dry land across the map. Bigger crowds get more revival totems (5, plus 1 per 8 bots). (Markets are shacks: see above for when bots build them.)
 - **Public game.** A public game always holds 40 players. Bots fill the places humans do not take: each human who joins replaces one bot, and each human who leaves brings one back.
+- **Savings.** When a new game starts, about one in five bots, picked at random (always at least one), has 700 to 1800 coins; the others have none. So some build a shop in the first minutes, and a town may follow. Bots that come in later, for a human who left, have no savings (`SAVERS` and `SAVINGS` in `game/src/sim/roster.ts`).
 - **Which bot leaves.** The one furthest from any human, preferring bots that are not in a game or on a quest.
 - **Where a new bot appears.** Of six random spots, the one furthest from any human, so nobody sees it pop up.
 - **Host changes.** The bots run on the hosting player's computer. When the host leaves and another player takes over, the bots carry on with the same personalities. A bot whose personality was lost gets a type by its player number and a reflex of 0.7.
