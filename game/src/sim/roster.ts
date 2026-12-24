@@ -5,6 +5,7 @@ import {
   Personality,
 } from './ai';
 import { dist, Rng, v } from './math';
+import { SHACK_COST } from './shacks';
 import { Player, Sim } from './sim';
 import { Wardrobe } from './cosmetics';
 import { Skills } from './skills';
@@ -149,6 +150,18 @@ export interface SetupOptions {
   humanTag?: string;
 }
 
+/** In a new game, about this part of the bots has savings (at least one of them does), so that the first shops need not wait... */
+export const SAVERS = 0.2;
+/** ...of this many coins, evenly spread: from enough for one shop to enough for two and a town square. */
+export const SAVINGS = { min: 1.75 * SHACK_COST, max: 4.5 * SHACK_COST };
+
+/** Gives a few bots, picked at random, coins to start with. (Its dice are its own: the rest of a seeded game stays the same.) */
+function handOutSavings(bots: Player[], rng: Rng) {
+  if (!bots.length) return;
+  const lucky = rng.pick(bots);
+  for (const p of bots) if (rng.next() < SAVERS || p === lucky) p.coins += Math.round(rng.range(SAVINGS.min, SAVINGS.max));
+}
+
 export function populate(sim: Sim, ai: AIDirector, opts: SetupOptions): Player {
   const sp = sim.world.spawnPoint;
   const human = sim.addPlayer({
@@ -160,13 +173,15 @@ export function populate(sim: Sim, ai: AIDirector, opts: SetupOptions): Player {
     wardrobe: opts.wardrobe,
     tag: opts.humanTag,
   });
-  botProfiles(Math.min(MAX_BOTS, opts.bots)).forEach((b, i) => {
+  const bots = botProfiles(Math.min(MAX_BOTS, opts.bots)).map((b, i) => {
     // Anywhere on dry land across the map, so the start is not crowded.
     const w = sim.world;
     const pos = w.findLand(new Rng(sim.world.seed * 31 + i + 1), v(0, 0), 0, w.halfSize * 1.4);
     const p = sim.addPlayer({ name: b.name, color: b.color, skills: b.skills, pos });
     ai.add(p, b.personality);
+    return p;
   });
+  handOutSavings(bots, new Rng(sim.world.seed * 37 + 5));
   return human;
 }
 

@@ -43,6 +43,10 @@ for (const c of CLASSES) {
   if (!t) continue;
   console.log(`  ${c}: earns ${(sum(`in.${c}`) / t).toFixed(0)}, loses ${(sum(`out.${c}`) / t).toFixed(0)} coins a minute; dies ${(sum(`died.${c}`) / t).toFixed(2)} times a minute`);
 }
+// Everything a devil or survival totem draws: the quest, the way there, and who comes to fight it.
+const devils = sum('time.devil') + sum('time.to devil') + sum('time.defend');
+const survivals = sum('time.survival') + sum('time.to survival') + sum('time.gang');
+if (devils + survivals) console.log(`  devils : survivals = ${pct(devils / (devils + survivals))} : ${pct(survivals / (devils + survivals))} (${pct(devils / playing)} and ${pct(survivals / playing)} of playing time)`);
 const per = results.reduce((a, r) => a + r.minutes, 0);
 const list = (prefix, f) => keys(prefix).sort((a, b) => sum(prefix + b) - sum(prefix + a)).map(f).join(', ');
 console.log(`  time: ${list('time.', (k) => `${k} ${(100 * sum(`time.${k}`) / all).toFixed(1)}%`)}`);
