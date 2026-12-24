@@ -7,7 +7,7 @@
  */
 
 /** Everything a player can carry and fight with. */
-export type Weapon = 'sword' | 'bow' | 'spear' | 'axe' | 'longbow' | 'crossbow' | 'shield';
+export type Weapon = 'sword' | 'bow' | 'spear' | 'axe' | 'longbow' | 'crossbow' | 'shield' | 'swordShield';
 /** How a weapon is used: swung, shot, or held up. */
 export type WeaponClass = 'blade' | 'bow' | 'shield';
 
@@ -44,7 +44,7 @@ export interface WeaponSpec {
   shot?: ShotStats;
 }
 
-/** A plain bow's arrows; the sword's numbers are in sim.ts (it has a combo of its own). */
+/** A plain bow's arrows; the sword's numbers are in rules/combat.ts (it has a combo of its own). */
 export const BOW_SHOT: ShotStats = { draw: 1.0, cooldown: 1.8, speed: 26, maxRange: 45 };
 /** The slingshot everyone holds when they carry nothing else: quick to draw, its stones fly like arrows. */
 export const SLING_SHOT: ShotStats = { draw: 0.45, cooldown: 1.0, speed: BOW_SHOT.speed, maxRange: BOW_SHOT.maxRange };
@@ -57,6 +57,14 @@ export const SLING_SHOT: ShotStats = { draw: 0.45, cooldown: 1.0, speed: BOW_SHO
 export const STUN_SECONDS = 0.7;
 /** After a stun, a player cannot be stunned again for this long: nobody is kept stunned. */
 export const STUN_IMMUNE = 2.0;
+
+/**
+ * A weapon (or shield) wears out this long after it is bought (seconds), or when its owner dies: strength is never for
+ * keeps, and it is what smithies and bowyers live on (see balanceGuide.md). Never in the middle of a swing or a duel.
+ */
+export const WEAPON_LIFE = 300;
+/** In the last this many seconds, a weapon is shown as nearly worn out. */
+export const WEAPON_WORN_SECONDS = 30;
 
 export const WEAPONS: WeaponSpec[] = [
   { id: 'sword', name: 'Sword', cls: 'blade', price: 10, blurb: 'The quickest strike, in a three-strike combo, up close.' },
@@ -100,6 +108,13 @@ export const WEAPONS: WeaponSpec[] = [
     price: 50,
     blurb: 'Hold it up to block blades and arrows from the front. Raise it into someone to take their weapon.',
   },
+  {
+    id: 'swordShield',
+    name: 'Sword and shield',
+    cls: 'blade',
+    price: 60,
+    blurb: 'Strikes like the sword, and the right mouse button holds up the shield. This one only blocks: it takes no weapons.',
+  },
 ];
 
 const BY_ID = new Map(WEAPONS.map((w) => [w.id, w]));
@@ -110,11 +125,17 @@ export const weaponClass = (item: string | null | undefined): WeaponClass | null
   item === 'slingshot' ? 'bow' : (weaponSpec(item)?.cls ?? null);
 /** The bow numbers for something that shoots arrows (or stones). */
 export const shotStats = (item: string | null | undefined): ShotStats => (item === 'slingshot' ? SLING_SHOT : (weaponSpec(item)?.shot ?? BOW_SHOT));
+/** Whether something in hand can kill a deer: a blade or a bow, but no shield, and a stone only makes it run. */
+export const killsDeer = (item: string | null | undefined): boolean => item !== 'slingshot' && (weaponClass(item) === 'blade' || weaponClass(item) === 'bow');
 /** Whether something in hand is a melee weapon (a blade or a shield): with one of those you cannot play a pigeon shoot. */
 export const isMelee = (item: string | null | undefined): boolean => {
   const c = weaponClass(item);
   return c === 'blade' || c === 'shield';
 };
+/** Whether it strikes in the sword's combo: a sword, with or without a shield. */
+export const isSword = (item: string | null | undefined): boolean => item === 'sword' || item === 'swordShield';
+/** Whether there is a shield to raise: on its own, or next to a sword. */
+export const hasShield = (item: string | null | undefined): boolean => item === 'shield' || item === 'swordShield';
 /** "a spear", "an axe". */
 export const weaponWithArticle = (id: Weapon) => {
   const n = weaponSpec(id)!.name.toLowerCase();
@@ -144,3 +165,5 @@ export const SHIELD_SPEED = 0.45;
 export const BASH_RANGE = 0.6;
 /** The shield takes weapons only once it has been up this long, so a quick blade can still beat it. */
 export const BASH_DELAY = 0.2;
+/** With a sword in the other hand: this long after lowering the shield before you can strike, or raise it again. */
+export const SWORD_SHIELD_LOWER = 0.3;

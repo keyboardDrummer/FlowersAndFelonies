@@ -1,7 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import { add, dist, v } from '../src/sim/math';
-import { Player, PlayerInput, Sim, emptyInput } from '../src/sim/sim';
-import { BIKE_OFF_SECONDS, BIKE_ON_SECONDS, BIKE_PRICE, BIKE_SECONDS, BIKE_TOP } from '../src/sim/bike';
+import {
+  emptyInput,
+  Player,
+  PlayerInput,
+  Sim,
+} from '../src/sim/sim';
+import {
+  BIKE_OFF_SECONDS,
+  BIKE_ON_SECONDS,
+  BIKE_PRICE,
+  BIKE_SECONDS,
+  BIKE_TOP,
+} from '../src/sim/bike';
 import { sprintSpeed } from '../src/sim/skills';
 import { shackEarned } from '../src/sim/shacks';
 import { World } from '../src/sim/world';
@@ -53,17 +64,17 @@ function withBike() {
 }
 
 describe('the bike', () => {
-  it('is bought at a cobbler, whose builder gets a share, and stands next to the buyer', () => {
+  it('is bought at a vehicle shop, whose builder gets a share, and stands next to the buyer', () => {
     const sim = newSim();
     const p = join(sim, 'A', add(OPEN, v(2, 0)));
     const builder = join(sim, 'B', add(OPEN, v(0, 20)));
-    sim.placeShack('boots', OPEN, 0, builder);
-    run(sim, DT, [[p, { buyBike: true }]]);
+    sim.placeShack('vehicles', OPEN, 0, builder);
+    run(sim, DT, [[p, { buyVehicle: 'bike' }]]);
     expect(sim.bikes).toHaveLength(0); // no coins
     p.coins = BIKE_PRICE + 5;
-    run(sim, DT, [[p, { buyBike: true }]]);
+    run(sim, DT, [[p, { buyVehicle: 'bike' }]]);
     expect(p.coins).toBe(5);
-    expect(builder.coins).toBe(shackEarned(BIKE_PRICE));
+    expect(builder.coins).toBe(shackEarned('vehicles', BIKE_PRICE));
     expect(sim.bikes).toHaveLength(1);
     expect(sim.boardable(p)?.seat).toBe('driver');
     getOn(sim, p);
@@ -118,7 +129,7 @@ describe('the bike', () => {
     run(sim, 1, [[a, { move: v(-1, 0) }]]);
     expect(dist(bike.pos, at)).toBe(0);
     getOn(sim, b);
-    expect(b.ride).toMatchObject({ bike: bike.id, seat: 'driver' });
+    expect(b.ride).toMatchObject({ vehicle: bike.id, seat: 'driver' });
     run(sim, 2, [[b, FORWARD]]);
     expect(dist(bike.pos, at)).toBeGreaterThan(5);
     expect(dist(bike.pos, b.pos)).toBeLessThan(0.01);
@@ -221,10 +232,10 @@ describe('the bike', () => {
     const sent: PlayerInput[] = [];
     const pump = new InputPump((i) => sent.push(i));
     pump.push(emptyInput(), DT);
-    pump.push({ ...emptyInput(), mount: true, buyBike: true }, DT);
+    pump.push({ ...emptyInput(), mount: true, buyVehicle: 'bike' }, DT);
     for (let i = 0; i < 4; i++) pump.push(emptyInput(), DT);
     expect(sent.filter((i) => i.mount)).toHaveLength(1);
-    expect(sent.filter((i) => i.buyBike)).toHaveLength(1);
+    expect(sent.filter((i) => i.buyVehicle)).toHaveLength(1);
   });
 
   it('has a playtest where an archer hops on the back and shoots', () => {

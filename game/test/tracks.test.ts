@@ -1,8 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { MUSIC_STYLES } from '../src/audio';
-import { PRICE_BASE, price, sanitizeWardrobe } from '../src/sim/cosmetics';
-import { FREE_TRACK, TRACKS, ownsTrack, radioStations, track } from '../src/sim/tracks';
-import { Sim, emptyInput } from '../src/sim/sim';
+import { price, PRICE_BASE, sanitizeWardrobe } from '../src/sim/cosmetics';
+import {
+  FREE_TRACK,
+  ownsTrack,
+  radioStations,
+  track,
+  TRACKS,
+} from '../src/sim/tracks';
+import { emptyInput, Sim } from '../src/sim/sim';
 import { World } from '../src/sim/world';
 
 const world = new World(7);

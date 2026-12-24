@@ -1,8 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import { AIDirector } from '../src/sim/ai';
 import { populate, worldOptionsFor } from '../src/sim/roster';
-import { PICK_RANGE, Sim, emptyInput } from '../src/sim/sim';
-import { COINS_PER_MUSHROOM, MUSHROOM_DELAY, MUSHROOM_SECONDS, mushroomSightRange } from '../src/sim/mushrooms';
+import {
+  emptyInput,
+  PICK_RANGE,
+  PICK_TIME,
+  Sim,
+} from '../src/sim/sim';
+import {
+  COINS_PER_MUSHROOM,
+  MUSHROOM_DELAY,
+  MUSHROOM_PICK_TIME,
+  MUSHROOM_SECONDS,
+  mushroomSightRange,
+} from '../src/sim/mushrooms';
 import { dist } from '../src/sim/math';
 import { World } from '../src/sim/world';
 import { zoneOf } from '../src/sim/zones';
@@ -27,14 +38,24 @@ describe('mushrooms', () => {
     expect(sim.mushrooms.filter((m) => m.state === 'growing').length).toBe(zoneOf('start').games.mushrooms);
   });
 
-  it('whoever gets there first picks it at once, for the zone’s pay; it rots if nobody does', () => {
+  it('holding E long enough picks it, for the zone’s pay; it rots if nobody does', () => {
     const sim = game('average');
     const me = sim.addPlayer({ name: 'A', color: 0, skills, isHuman: true });
     sim.step(1 / 60);
     const m = sim.mushrooms[0];
     me.pos = { x: m.pos.x + PICK_RANGE - 0.2, z: m.pos.z };
     me.input = { ...emptyInput(), interact: true };
+    expect(MUSHROOM_PICK_TIME).toBeGreaterThan(PICK_TIME);
+    step(sim, MUSHROOM_PICK_TIME - 0.2);
+    expect(m.state).toBe('growing');
+    expect(sim.pickFraction(me)).toBeGreaterThan(0.9);
+    // Letting go means starting over.
+    me.input = emptyInput();
     sim.step(1 / 60);
+    me.input = { ...emptyInput(), interact: true };
+    step(sim, MUSHROOM_PICK_TIME - 0.2);
+    expect([m.state, me.coins]).toEqual(['growing', 0]);
+    step(sim, 0.4);
     expect(m.state).toBe('picked');
     expect(me.coins).toBe(COINS_PER_MUSHROOM * 1.5);
 
@@ -44,10 +65,28 @@ describe('mushrooms', () => {
     expect(next.state).toBe('rotten');
   });
 
-  it('a bot that sees one races for it', () => {
+  it('two can pick the same one: whoever finishes first has it, the other gets nothing', () => {
+    const sim = game('start');
+    const [a, b] = ['A', 'B'].map((name) => sim.addPlayer({ name, color: 0, skills, isHuman: true }));
+    sim.step(1 / 60);
+    const m = sim.mushrooms[0];
+    a.pos = { x: m.pos.x + 1, z: m.pos.z };
+    b.pos = { x: m.pos.x - 1, z: m.pos.z };
+    b.input = { ...emptyInput(), interact: true };
+    step(sim, 1);
+    a.input = { ...emptyInput(), interact: true };
+    step(sim, MUSHROOM_PICK_TIME);
+    expect([m.state, m.by]).toEqual(['picked', b.id]);
+    expect(a.coins).toBe(0);
+    expect([a.pickTarget, a.pickProgress]).toEqual([null, 0]);
+  });
+
+  it('a bot that sees one and wants it races for it', () => {
     const sim = game('start', 5, { mushrooms: 1 });
     const ai = new AIDirector(sim, 3);
     populate(sim, ai, { humanName: 'H', humanSkills: skills, bots: 1 });
+    // Most bots let most mushrooms be (MUSHROOM_WISH); this one wants them all.
+    (ai.brains[0] as unknown as { wantsMushroom: () => boolean }).wantsMushroom = () => true;
     sim.step(1 / 60);
     const m = sim.mushrooms[0];
     const bot = sim.players.find((p) => !p.isHuman)!;

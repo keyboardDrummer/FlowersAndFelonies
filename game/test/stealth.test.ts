@@ -1,16 +1,23 @@
 import { describe, expect, it } from 'vitest';
 import { AIDirector, BOT_TYPES } from '../src/sim/ai';
-import { Vec2, add, dist, heading, sub, v } from '../src/sim/math';
 import {
+  add,
+  dist,
+  heading,
+  sub,
+  v,
+  Vec2,
+} from '../src/sim/math';
+import {
+  emptyInput,
+  Player,
+  Sim,
   SNEAK_WIDTH_BUSH,
   SNEAK_WIDTH_MOVING,
   SNEAK_WIDTH_STILL,
   SNEAK_WIDTH_TREE,
   SPOT_GRACE,
   SPOT_SECONDS,
-  Player,
-  Sim,
-  emptyInput,
 } from '../src/sim/sim';
 import { WALK_SPEED } from '../src/sim/skills';
 import { Bush, World } from '../src/sim/world';
@@ -199,6 +206,7 @@ describe('devils hunting sneakers', () => {
     const ai = new AIDirector(sim, 4);
     const prey = sim.addPlayer({ name: 'Prey', color: 0, skills: build, pos: far, isHuman: true });
     const devil = sim.addPlayer({ name: 'Devil', color: 0, skills: build, pos: add(far, v(0.01, 16)) });
+    prey.coins = 500; // worth hunting
     while (sim.world.blocked(devil.pos)) devil.pos = add(devil.pos, v(1, 0));
     arm(devil);
     const brain = ai.add(devil, BOT_TYPES['lone wolf']);
@@ -233,6 +241,7 @@ describe('devils hunting sneakers', () => {
     const ai = new AIDirector(sim, 4);
     const prey = sim.addPlayer({ name: 'Prey', color: 0, skills: build, pos: far, isHuman: true });
     const devil = sim.addPlayer({ name: 'Devil', color: 0, skills: build, pos: add(far, v(0.01, 16)) });
+    prey.coins = 500; // worth hunting
     while (sim.world.blocked(devil.pos)) devil.pos = add(devil.pos, v(1, 0));
     arm(devil);
     const brain = ai.add(devil, BOT_TYPES['lone wolf']);

@@ -1,61 +1,156 @@
 
-import { BAG_SIZE, HIDE_MIN_DIST, HeistGame, HeistSpot, STASH_RANGE } from './heist';
-import { Rng, Vec2, add, angleDiff, dist, fromHeading, heading, len, norm, scale, sub, v, within, wrap, wrapDX, wrapDZ } from './math';
+import {
+  add,
+  angleDiff,
+  dist,
+  fromHeading,
+  heading,
+  len,
+  norm,
+  Rng,
+  scale,
+  sub,
+  v,
+  Vec2,
+  within,
+  wrap,
+  wrapDX,
+  wrapDZ,
+} from './math';
 import {
   ARROW_SPEED,
-  BALL_PASS_DIST,
-  BALL_SERVE_RANGE,
-  BALL_GRAVITY,
+  Ball,
   BALL_CATCH_HEIGHT,
+  BALL_GRAVITY,
+  BALL_PASS_DIST,
   BALL_REACH,
+  BALL_SERVE_RANGE,
   BALL_TOUCH_RADIUS,
-  JUMP_STAMINA,
-  JUMP_SPEED,
+  BallField,
+  BLOOM_RADIUS,
+  CrowdedPlace,
+  DroppedWeapon,
+  emptyInput,
+  EventType,
   JUMP_GRAVITY,
   JUMP_MIN_HEIGHT,
-  Ball,
-  BallField,
-  SLING_COOLDOWN,
-  SLING_DRAW,
-  BLOOM_RADIUS,
-  CLAIM_RANGE,
+  JUMP_SPEED,
+  PACK_RANGE,
+  PICK_RANGE,
   Pigeon,
+  pigeonAt,
+  Player,
+  PLAYER_RADIUS,
+  PlayerInput,
+  QuestKind,
   ShootGame,
   ShootSpot,
-  EventType,
-  PICK_RANGE,
-  PLAYER_RADIUS,
-  Player,
-  QuestKind,
-  PlayerInput,
+  Sim,
+  SLING_COOLDOWN,
+  SLING_DRAW,
   SNEAK_SPEED,
   SPOT_SECONDS,
-  SWORD_ARC,
-  SWORD_FINISHER_RANGE,
-  SWORD_RANGE,
-  Sim,
-  TOTEM_RANGE,
-  Totem,
-  TotemKind,
-  TotemMemory,
-  emptyInput,
-  pigeonAt,
+  STEAL_COOLDOWN,
+  STEAL_RANGE,
   SURVIVAL_CALL_RANGE,
   SURVIVAL_RANGE,
-  DroppedWeapon,
+  SWORD_ARC,
+  SWORD_FINISHER_RANGE,
+  SWORD_LUNGE,
+  SWORD_RANGE,
+  Totem,
+  TOTEM_RANGE,
+  TotemKind,
+  TotemMemory,
   VOLLEY_WINDOW,
 } from './sim';
+import { bestShop, Keeper } from './keepers';
+import {
+  DEFEND_CHASE,
+  DEFEND_SIGHT,
+  DEFEND_WISH,
+  HOME_RANGE,
+  NEIGHBOUR_COST,
+  PACK_ENOUGH,
+  PACK_JOIN,
+  PACK_PURSE,
+  PACK_WAIT,
+  PackLead,
+  type Raid,
+  RAID_ABREAST,
+  RAID_SIGHT,
+} from './raids';
 import { NavGrid } from './nav';
-import { SENSE_COST, SeekKind, WALK_SPEED, seekCost, senseMax, sprintSpeed } from './skills';
+import { Emote, EMOTE_SECONDS } from './emotes';
+import { Manners } from './manners';
+import {
+  seekCost,
+  SeekKind,
+  SENSE_COST,
+  senseMax,
+  sprintSpeed,
+  WALK_SPEED,
+} from './skills';
 import { COSMETICS } from './cosmetics';
-import { TRACKS, ownsTrack, radioStations } from './tracks';
-import { GRAB_RANGE, WEAPONS, Weapon, shotStats, weaponClass, weaponSpec } from './weapons';
+import { ownsTrack, radioStations, TRACKS } from './tracks';
+import {
+  BLOCK_ARC,
+  GRAB_RANGE,
+  hasShield,
+  killsDeer,
+  shotStats,
+  Weapon,
+  weaponClass,
+  WEAPONS,
+  weaponSpec,
+} from './weapons';
+import type { Zone } from './zones';
 import { bootSpec } from './boots';
-import { BUILD_CLEAR, ROD_REACH, SHACK_COST, SHACK_GAP, SHACK_RANGE, Shack, ShackKind, shackFor, shackRadius } from './shacks';
+import {
+  BUILD_CLEAR,
+  isShop,
+  ROD_REACH,
+  Shack,
+  SHACK_COST,
+  SHACK_GAP,
+  SHACK_RANGE,
+  shackBody,
+  shackFor,
+  ShackKind,
+  shackRadius,
+  shackSpec,
+} from './shacks';
+import { priceAt, priceMin } from './shops';
 import type { RitualKind } from './sim';
+import { GONDOLA_RAIL } from './zeppelin';
 import type { Mushroom } from './mushrooms';
-import { DEER_ALARM, DEER_AWARE, Deer, alive, herdMiddle, widestGap } from './herding';
-import { STORM_RADIUS, STRIKE_RADIUS, STRIKE_WARNING, stormPos } from './storm';
+import {
+  CROWN_HUNT,
+  CROWN_REACH,
+  CROWN_ROOM,
+  CROWN_SPOT_SECONDS,
+  CrownSpot,
+} from './crown';
+import {
+  alive,
+  Deer,
+  DEER_AWARE,
+  DEER_SIGHT,
+  herdMiddle,
+  widestGap,
+} from './herding';
+import {
+  Contract,
+  CONTRACT_RANGE,
+  contractCost,
+  ContractOrder,
+} from './contracts';
+import {
+  STORM_RADIUS,
+  stormPos,
+  STRIKE_RADIUS,
+  STRIKE_WARNING,
+} from './storm';
 
 // ---- personality ---------------------------------------------------------------
 
@@ -94,7 +189,7 @@ type AlongTeamwork = number | { solo: number; team: number };
  * How a behaviour depends on the personality: its value at the ends of one axis, or at the four corners of both.
  * Every bot gets a value in between (see lean).
  */
-type Lean = AlongTeamwork | { peaceful: AlongTeamwork; aggressive: AlongTeamwork };
+export type Lean = AlongTeamwork | { peaceful: AlongTeamwork; aggressive: AlongTeamwork };
 
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 /** The value of a behaviour for this personality. */
@@ -148,6 +243,8 @@ export interface Gang {
 /** A herding team: no fewer than it takes to surround a deer, and no more than this. */
 export const TEAM_MIN = 3;
 const TEAM_MAX = 5;
+/** Socialites with a weapon that kills deer, for every herd (see armHunter). */
+const HUNTERS = 2;
 /** Socialites this close to each other can form a team. */
 const TEAM_RANGE = 130;
 /** Everyone this close to the meeting point: the team is complete and goes looking. Who is not there after TEAM_WAIT is left behind. */
@@ -155,12 +252,27 @@ const TEAM_NEAR = 12;
 const TEAM_WAIT = 45;
 /** A team that finds no herd, or kills nothing, for this long breaks up. */
 const TEAM_PATIENCE = 120;
+/** A lone wolf goes after someone who angered it for this long (seconds) at most, and gives up on them this far away (meters). */
+const RAGE_SECONDS = 20;
+const RAGE_RANGE = 35;
 /** After a team, a bot plays other games for this long (seconds). */
 const TEAM_REST = 60;
 /** A searching team walks side by side, this far apart (meters), to see more of the land. */
 const TEAM_ABREAST = 22;
+/** A member of a team invites a human this close (meters) to come along, and the same human at most this often (seconds). */
+const INVITE_RANGE = 20;
+/** A socialite alone at a keep-up post calls out to humans from further off, as they come to where it stands. */
+const BALL_INVITE_RANGE = 30;
+export const INVITE_EVERY = 60;
+/** They have this long (seconds) to come over. Two socialites with an invitation out wait for the answer: with the human they are three. */
+const INVITE_WAIT = 20;
+/** Whoever comes this close (meters) joins. They have left again when they are further than GUEST_LOST from the team. */
+const GUEST_NEAR = 8;
+const GUEST_LOST = 35;
+/** Two socialites this close to each other (meters) can ask a human to be the third. */
+const PAIR_RANGE = 40;
 /** The circle a team makes around a herd before it closes in: just too far off to scare it. */
-const TEAM_RING = DEER_ALARM + 6;
+const TEAM_RING = DEER_SIGHT + 4;
 /** It closes in once no gap in the circle is wider than this (radians): a little less than a deer needs. */
 const TEAM_GAP = 2.4;
 /** A bot shoots at a deer from this close (meters): too close for it to dodge. */
@@ -176,6 +288,10 @@ const TEAM_POUNCE = 5;
  */
 export interface HerdTeam {
   members: Set<number>;
+  /** Humans who took up an invitation: they count as part of the team, but go where they like. */
+  guests: Set<number>;
+  /** Humans invited: when, and how far they were from the bot that asked. */
+  invited: Map<number, { t: number; d: number }>;
   phase: 'gather' | 'search' | 'ring' | 'close';
   /** Where it gathers, or where it is searching. */
   at: Vec2;
@@ -205,13 +321,14 @@ export const ARM_WISH: Lean = { peaceful: 0.15, aggressive: 0.6 };
  * playing pigeon shoots, which take the slingshot. (On a quest to kill, it always is.)
  */
 export const ARM_WISH_UNARMED: Lean = { peaceful: 0.35, aggressive: 0.9 };
-/** What it likes to buy, and how much: lone wolves weapons for up close and the crossbow, the others the longbow or the shield. */
+/** What it likes to buy, and how much: lone wolves weapons for up close and the crossbow, the others the longbow or the shield, and the aggressive ones also the sword and shield. */
 const ARM_LIKES: Partial<Record<Weapon, Lean>> = {
   spear: { peaceful: 0, aggressive: { solo: 1, team: 0 } },
   axe: { peaceful: 0, aggressive: { solo: 1, team: 0 } },
   crossbow: { peaceful: 0, aggressive: { solo: 1, team: 0 } },
   longbow: { peaceful: 1, aggressive: { solo: 0, team: 1 } },
   shield: { peaceful: 1, aggressive: { solo: 0, team: 1 } },
+  swordShield: { peaceful: 0, aggressive: 1 },
 };
 /** It does not count as liking a weapon it likes less than this: a lone wolf with a little team spirit buys no shields. */
 const ARM_LIKES_MIN = 0.5;
@@ -234,23 +351,18 @@ export const STUN_WISH: Lean = { peaceful: 0.5, aggressive: 1 };
 export const BUILD_RESERVE: Lean = { solo: 1.7, team: 1.1 };
 /** ...at most this often (seconds), and not this close to one of the same kind. */
 const BUILD_EVERY = 60;
-const BUILD_SPREAD = 60;
+export const BUILD_SPREAD = 60;
 /**
- * A bot about to build walks to a lightning rod this close (meters) to build under its guard, unless one of the same kind
- * stands this close to the rod: a little closer than otherwise is fine, but no crowding.
+ * A bot that would build within this distance (meters) of a lightning rod builds within the rod's reach instead, or not at
+ * all: just outside, a shack burns next to its guard. The rod only moves what a bot would build there anyway: shacks of a
+ * kind keep BUILD_SPREAD apart at a rod too, and no bot comes from farther away for it.
  */
-const ROD_DETOUR = 90;
-const ROD_SPREAD = 40;
-/** It gives up after this long (seconds, on top of the walk), and then builds where it is for a while. */
+export const ROD_CLOSE = 40;
+/** It gives up after this long (seconds, on top of the walk), and then leaves the rod alone for a while. */
 const ROD_PATIENCE = 20;
 const ROD_REST = 60;
-/**
- * One shack of a kind for this many players is enough: three cobblers for a game of 40, as many as pay their builders
- * back (see balanceGuide.md). Bots build no lightning rods.
- */
-const PLAYERS_PER_SHACK: Record<ShackKind, number> = { melee: 14, ranged: 14, boots: 13, fun: 40, rod: Infinity };
-/** How many shacks of a kind, built by players, are enough for a game this big. */
-export const enoughShacks = (kind: ShackKind, players: number) => Math.max(1, Math.round(players / PLAYERS_PER_SHACK[kind]));
+/** How many shacks of a kind, built by players, are enough for a game this big in this zone. */
+export const enoughShacks = (kind: ShackKind, players: number, zone: Zone) => Math.max(1, Math.round(players / (zone.playersPer?.[kind] ?? shackSpec(kind).playersPer)));
 /**
  * Bots build up to what is enough, but are slow to replace a shack that is lost: they leave its place open for this long
  * (seconds), about what an average player needs to earn one. So humans slowly take over, by filling the gap before a bot does.
@@ -265,6 +377,8 @@ const SHOE_DETOUR = 80;
 /** A devil goes for a shack this close, unless someone to kill is at least this close. */
 const WRECK_RANGE = 60;
 const WRECK_IGNORE = 10;
+/** To a devil, someone with nothing to take counts as this much further away (meters), and someone with half of what it can take half that. */
+const POOR_COST = 20;
 
 /** How keen a ghost bot is to take revenge on its killer, rolled once per death. */
 export const REVENGE_WISH: Lean = { peaceful: 0.4, aggressive: 0.85 };
@@ -298,7 +412,9 @@ export const PREFERENCE = {
   hunt: { peaceful: { solo: 1.5, team: 1.1 }, aggressive: 1 },
   // A pigeon shoot is about aim, which the aggressive like a little more.
   shoot: { peaceful: 1.1, aggressive: 1.2 },
-  heist: { peaceful: 1.1, aggressive: { solo: 1.6, team: 1.2 } },
+  // Hiding and seeking with the crown: every player for themselves, and sneaking suits hermits.
+  // (With 0.5, it draws so many that 40% fewer join survivals.)
+  crown: { peaceful: { solo: 0.35, team: 0.25 }, aggressive: { solo: 0.35, team: 0.3 } },
   // Keep-up is team play.
   ball: { solo: 0.55, team: 1.1 },
   // Devil quests pay well, so everyone likes them a bit; lone wolves love them.
@@ -307,41 +423,15 @@ export const PREFERENCE = {
   angel: { peaceful: { solo: 0.8, team: 1.2 }, aggressive: { solo: 0.8, team: 1.8 } },
   // A survival is long and safest in numbers.
   survival: { solo: 0.6, team: 1.2 },
+  /** Going after a killer for someone else: for those who help and can fight. */
+  law: { peaceful: { solo: 0.4, team: 1 }, aggressive: { solo: 1, team: 2.4 } },
 } satisfies Record<string, Lean>;
-
-/** Chance, per heist, that a bot robs the stashes it knows of even while there is loot left in the hoard. */
-export const THIEF: Lean = { peaceful: 0.2, aggressive: { solo: 0.7, team: 0.4 } };
-/** Chance, per heist, that it stays near its own stash once the hoard is gone, instead of going out to rob. */
-export const WATCHMAN: Lean = { solo: 0.2, team: 0.55 };
-/** Chance, per heist, that it sneaks the last stretch to a stash, so nobody sees where it is (and no owner is warned). */
-export const STEALTHY: Lean = { solo: 0.7, team: 0.5 };
-/** How far off a bot makes out what someone in plain sight is doing with their loot. */
-const HIDING_SEEN = 16;
-/** It leaves a stash alone while it sees its owner this close to it. */
-const GUARD_DIST = 10;
-/** It tails someone who carries loot from this far. */
-const TAIL_DIST = 11;
-
-/** What a bot remembers during one heist. */
-interface HeistMind {
-  gameId: number;
-  thief: boolean;
-  watchman: boolean;
-  stealthy: boolean;
-  /** Where it hides its loot. */
-  hideout: Vec2 | null;
-  /** Other players' stashes it knows of, by owner: it came close, or saw them hide something. */
-  known: Map<number, Vec2>;
-  /** A bush it goes to look in. */
-  look: Vec2 | null;
-  /** When it last heard that its own stash was being robbed. */
-  robbedAt: number;
-}
 
 /** Chance that it hides from a devil it spots (and, leading a survival, that it lies low), unless its own caution is set. */
 export const CAUTION: Lean = { peaceful: 0.7, aggressive: 0.3 };
-/** Chance that it drops what it is doing for a mushroom it sees (one roll per mushroom): that is a race for yourself. */
-export const MUSHROOM_WISH: Lean = { solo: 1, team: 0.7 };
+/** Chance that it drops what it is doing for a mushroom it sees (one roll per mushroom): that is a race for yourself.
+ * Low, because many bots see each one: at 1 and 0.7, 40 bots took every mushroom within half a minute and people hardly saw any. */
+export const MUSHROOM_WISH: Lean = { solo: 0.3, team: 0.1 };
 
 /** Where a bot last saw (or heard) another player, and how they were moving. */
 interface Sighting {
@@ -394,7 +484,6 @@ const NOISE: Partial<Record<EventType, number>> = {
   pick: 8,
   trample: 12,
   flush: 25,
-  rob: 15,
 };
 /** A devil stares at a hiding place from this close. */
 const STARE_FROM = 8;
@@ -411,6 +500,38 @@ const FLEE_SECONDS = 3;
 /** How long bots take to see a lightning mark under them and run (seconds): some are too slow, now and then. */
 const STRIKE_REACTION_MIN = 0.15;
 const STRIKE_REACTION_MAX = 0.6;
+// ---- tactics against bows ---
+/** With a blade and no shield, a bot starts sneaking up on someone with a bow or crossbow from this far (or from their range, if that is less). */
+export const STALK_FROM = 32;
+/** From this close it stops sneaking and rushes them: they have no time to draw. */
+const STALK_RUSH = 4.5;
+/** Someone who has kept facing it this long (seconds) has noticed it: sneaking is no use any more. */
+const STALK_NOTICED = 1.5;
+/** It sneaks up for at most this long (seconds) before it just goes for them. */
+const STALK_PATIENCE = 25;
+/** Someone who looks within this angle (radians) of a bot is looking at it. */
+const LOOKS_AT = 0.3;
+/** Running at a drawn bow it zigzags: this far off the straight line (radians), turning after this long (seconds). */
+const WEAVE_ANGLE = 0.75;
+const WEAVE_MIN = 0.3;
+const WEAVE_MAX = 0.7;
+/** How long a bot takes to see that someone draws or swings at it, and raise its shield (seconds). */
+const GUARD_REACTION = 0.2;
+/** It raises its shield for an arrow that is this close to landing (seconds). */
+const GUARD_ARROW = 0.6;
+// ---- picking pockets ---
+/** The chance that a bot goes for a pocket it could pick, in a zone full of thieves (see Zone.thieves): a loner's trade, and most of all a lone wolf's. */
+export const STEAL_WISH: Lean = { peaceful: { solo: 0.8, team: 0.3 }, aggressive: { solo: 1, team: 0.3 } };
+/** It looks for one this often (seconds), rests this long after a try, and gives up after this long. */
+const STEAL_LOOK = 5;
+const STEAL_REST = 10;
+const STEAL_PATIENCE = 25;
+/** From this far it picks someone, and lets them go when they are further than this and the half of it again. */
+const STEAL_SIGHT = 24;
+/** Someone with less than this to take is not worth it. */
+const STEAL_WORTH = 20;
+/** It starts to sneak this far from them. */
+const STEAL_SNEAK = 14;
 /** A bot in sprint boots goes for lightning glass this close. */
 const GLASS_SEEK = 15;
 
@@ -421,11 +542,11 @@ type Goal =
   | { kind: 'shoot'; spot: ShootSpot; gameId: number | null }
   | { kind: 'totem'; totem: Totem }
   | { kind: 'ball'; field: BallField }
-  | { kind: 'heist'; spot: HeistSpot; gameId: number | null };
+  | { kind: 'crown'; spot: CrownSpot; id: number };
 
-/** The crowd key of a goal: f for picking flowers, s<arena id> for a shoot spot, l<arena id> for a heist (loot), b<arena id> for a keep-up field, t<id> for a totem. */
+/** The crowd key of a goal: f for picking flowers, s<arena id> for a shoot spot, b<arena id> for a keep-up field, c<id> for a hidden crown, t<id> for a totem. */
 const goalKey = (g: Goal) =>
-  g.kind === 'hunt' ? 'f' : g.kind === 'shoot' ? `s${g.spot.arena.id}` : g.kind === 'heist' ? `l${g.spot.arena.id}` : g.kind === 'ball' ? `b${g.field.arena.id}` : `t${g.totem.id}`;
+  g.kind === 'hunt' ? 'f' : g.kind === 'shoot' ? `s${g.spot.arena.id}` : g.kind === 'ball' ? `b${g.field.arena.id}` : g.kind === 'crown' ? `c${g.id}` : `t${g.totem.id}`;
 
 /** A bot shoots pigeons from about this far: close enough to aim, far enough not to startle them. */
 const SHOOT_NEAR = 8;
@@ -464,7 +585,37 @@ export const KEEPUP_REREAD = 0.6;
 /** How much earlier than the last possible moment a bot with sharp reflexes jumps (seconds, on top of a little chance). */
 export const KEEPUP_JUMP_MARGIN = 0.06;
 
-type Mode = 'herd' | 'mushroom' | 'hunt' | 'totem' | 'devil' | 'angel' | 'ghost' | 'range' | 'shoot' | 'ball' | 'heist' | 'hide' | 'survive' | 'gang' | 'arm' | 'shoe' | 'shop' | 'build';
+type Mode = 'herd' | 'mushroom' | 'steal' | 'hunt' | 'totem' | 'devil' | 'angel' | 'ghost' | 'range' | 'shoot' | 'ball' | 'crown' | 'hide' | 'survive' | 'gang' | 'arm' | 'shoe' | 'shop' | 'build' | 'keep' | 'contract' | 'guard' | 'mark' | 'defend';
+
+// ---- contracts players make for each other (see contracts.ts) ---------------------------
+
+/**
+ * What a bot offers whoever protects its shop, in zones with many devils: there a new shop earns its builder back only if it
+ * stands about twice as long as it does unprotected (see balanceGuide.md).
+ */
+export const BOT_PROTECT = { pay: 50, stake: 200, minutes: 3, limit: 1 };
+/** Bots pay for protection with at least this many devil totems around. With fewer, a shop lasts long enough: it would only cost them. */
+const PROTECT_DEVILS = 3;
+/** What a bot puts on the head of its killer, when it did not swear revenge, and the chance that it does. */
+export const BOT_BOUNTY = { pay: 150, minutes: 5, limit: 0 };
+export const BOUNTY_WISH: Lean = { peaceful: 0.25, aggressive: 0.1 };
+/** A bot with coins to spare makes a contract: it keeps this many. */
+const CONTRACT_RESERVE = 50;
+/** From this far a bot notices the sign of a contract. */
+const CONTRACT_SIGHT = 50;
+/** The chance that a bot likes to protect, or to kill for coins: one roll per contract. */
+export const PROTECT_WISH: Lean = { peaceful: { solo: 0.25, team: 0.6 }, aggressive: { solo: 0.4, team: 0.8 } };
+export const HITMAN_WISH: Lean = { peaceful: 0.05, aggressive: 0.7 };
+/** A bot protects only for at least this much a minute, after what it expects to lose: standing guard, it earns little else. */
+const PROTECT_WAGE = 20;
+/** How likely it thinks something it protects goes down, each minute. */
+const PROTECT_RISK = 0.15;
+/** A bounty of less is not worth its while. */
+const BOUNTY_MIN = 60;
+/** A protector stays this close to what it protects. */
+const GUARD_LEASH = 16;
+/** Where a danger was seen or heard this long ago is worth a look. */
+const GUARD_TRAIL_SECONDS = 8;
 
 /** A bot forgets where flowers were after this long: the bloom has moved on. */
 const CLUE_SECONDS = 40;
@@ -473,12 +624,24 @@ const PICKER_SEEN = 40;
 /** Looking for flowers without an idea where they are counts as a walk this long when choosing what to do. */
 const SEARCH_COST = 55;
 /** A game with this many players (counting those on their way) is full: a bot not in it already looks for something else. */
-export const FULL = { heist: 8, ball: 6, shoot: 5 };
-/** A bloom grows back enough for about this many players, the bot itself included (see FLOWER_REGROW_SECONDS). */
-const BLOOM_COMFORT = 5;
+export const FULL = { crown: 8, ball: 6, shoot: 5 };
+/** Looking for the crown, a bot expects whoever it saw running with it to be this much further on. */
+const CROWN_AHEAD = 12;
+/** ...and runs straight to where it was seen less than this long ago. */
+const CROWN_FRESH = 6;
+/** Looking for the crown, a bot circles a bush at this distance. */
+const CROWN_CIRCLE = 2.6;
+/** With the crown on, a bot runs for it when someone who sees it comes this close, ... */
+const CROWN_FLEE = 11;
+/** ...and every next hiding place is at least this far. */
+const CROWN_MOVE = 8;
+/** ...and at most this far. */
+const CROWN_RUN = 32;
+/** A bloom grows enough for about this many players, the bot itself included (see FLOWER_GROW_SECONDS). */
+export const BLOOM_COMFORT = 4;
 /** In a bloom more crowded than that, a bot looks this often (s) whether there is something better to do. */
 const CROWDED_RETHINK = 10;
-/** At a crowded bloom, heist or keep-up field, each player over the comfortable number counts as this many meters of walking. */
+/** At a crowded bloom or keep-up field, each player over the comfortable number counts as this many meters of walking. */
 const CROWD_COST = 25;
 /**
  * A bloom has no end, so a bot gets its fill of picking: every second of it makes flowers count as this much
@@ -500,6 +663,9 @@ const GOAL_WHIM = 0.6;
 function questOf(p: Player): QuestKind | 'duel' | undefined {
   return p.quest?.kind ?? (p.duel ? 'duel' : undefined);
 }
+
+/** Whether something in hand can kill: a blade or a bow, not the slingshot or a shield. */
+export const killer = killsDeer;
 
 /** Whether a bot has a quest or a duel on its hands. */
 function busy(p: Player): boolean {
@@ -532,6 +698,8 @@ export class BotBrain {
   /** Totems this ghost walked to that were used up (or gone) before it got there. */
   private wastedTrips = 0;
   private wasGhost = false;
+  /** Whether it could have sworn revenge when it last died: not on a devil, or after a duel. */
+  private grudge = false;
   /** Told when this bot comes back to life: how many revival totems it walked to, the last one included (set by the director). */
   onRevived: (trips: number) => void = () => {};
   /** Whether this ghost has been shopping already (or decided not to), until it is alive again. */
@@ -558,6 +726,8 @@ export class BotBrain {
   private rodErrand: { rod: Shack; kind: ShackKind; count: number; at: Vec2; until: number } | null = null;
   private rodAgainAt = 0;
   private nextBuildAt: number;
+  /** Runs the shops it built, and builds in villages. */
+  readonly keeper: Keeper;
   /** A finding spell to cast this tick. */
   private castSeek: SeekKind | null = null;
   /** Where a ghost that knows no revival totem roams meanwhile. */
@@ -580,19 +750,38 @@ export class BotBrain {
   private foeTrail: { pos: Vec2; t: number } | null = null;
   /** Whether this ghost wants revenge on its killer: one roll per death (keyed by the death count). */
   private revengeRoll: { deaths: number; wants: boolean } | null = null;
+  /** Someone's contract it walks to, to take it, and until when it tries. */
+  private contractErrand: { contract: number; until: number } | null = null;
+  /** One roll per contract it saw the sign of: whether it cares for it. */
+  private readonly contractRolls = new Map<number, boolean>();
+  /** The life (death count) for which it decided whether to put a bounty on its killer. */
+  private bountyRolled = 0;
+  /** A contract to make this tick. */
+  private contractWanted: ContractOrder | null = null;
+  /** Whether bots make and take contracts for each other (set by the director). */
+  makesContracts: () => boolean = () => true;
   /** Play only this kind of game (a playtest). */
-  only: 'heist' | null = null;
-  /** What it knows and means to do in the heist it is in. */
-  mind: HeistMind | null = null;
-  /** The heist it left because there was nobody left to rob or to guard against. */
-  private leftHeist = -1;
+  only: 'hunt' | 'crown' | null = null;
+  /** Looking for the crown: the trail it follows (by when that was), where it looked, and what it looks into now, since when, circling which way. */
+  private crownHunt: { id: number; since: number; looked: Vec2[]; at: Vec2 | null; from: number | null; way: number } | null = null;
+  /** With the crown on: where it goes to hide, the glint it chose that after, and when it moves on. */
+  private crownPlan: { id: number; hideout: Vec2; glint: number; run: boolean; leaveAt: number | null } | null = null;
   /** Who it is after during a quest. */
   targetPlayer: number | null = null;
   /** The gang it hunts a survival group with (set by the director). */
   gang: Gang | null = null;
+  /** The raid its pack of devils is on (set by the pack lead). */
+  raid: Raid | null = null;
+  /** A devil it chases away from its village, and until when; and whom it decided to go after, or not. */
+  private enemy: { id: number; until: number } | null = null;
+  /** The devil totem it waits at for others, since when, and when it last stood there. */
+  private waiting: { totem: number; since: number; seen: number } | null = null;
+  private readonly defendRolls = new Map<string, boolean>();
   /** The team it herds deer with (set by the director), and until when it does not join another. */
   team: HerdTeam | null = null;
   teamRestUntil = 0;
+  /** It is off to buy a bow, to hunt deer with. */
+  buysForHunt = false;
   /** A survival group's leader: where it lies low until the next time it lights up, and for which reveal. */
   private hideout: { spot: Vec2; inBush: boolean; reveal: number } | null = null;
   /** One roll per survival, for a leader: lie low between reveals (or gather flowers). */
@@ -609,6 +798,16 @@ export class BotBrain {
   /** Hiding from a threat: from whom, and the spot it sneaks to. */
   hiding: { from: number; spot: Vec2; inBush: boolean } | null = null;
   private fleeUntil = 0;
+  /** The human it asked to come play keep-up at a field: it waits there for them until then (set by the director). */
+  askedToPlay: { id: number; field: BallField; until: number } | null = null;
+  /** Whether there is a human near an empty keep-up field to ask along (set by the director). */
+  couldAsk: (f: BallField) => boolean = () => false;
+  /** An emoji to show, to whom, and until when it turns to them. */
+  private shows: { emote: Emote | null; to: number; until: number } | null = null;
+  /** Someone who angered it, whom it is out to kill until then. */
+  rage: { id: number; until: number; place: CrowdedPlace } | null = null;
+  /** Someone it shoots a stone at to drive them off, and whether it is drawing for that now. */
+  private stoneFor: { id: number; until: number; drawing: boolean } | null = null;
   /** One roll per devil quest: whether to hide from it. */
   private hideRolls = new Map<string, boolean>();
   /** One roll per mushroom seen: whether to race for it. */
@@ -638,8 +837,18 @@ export class BotBrain {
   private lastPos: Vec2;
   private detour: { pos: Vec2; until: number } | null = null;
   private strafe = 1;
+  /** Whether it fights with some thought: sneaks up on bows, zigzags, shields itself (off: to measure what that does). */
+  tactics = true;
+  /** Someone with a bow it sneaks up on: since when, and since when they have been looking at it. */
+  private stalk: { id: number; since: number; last: number; lookedAt: number | null } | null = null;
+  /** The attack it last tried to shield itself from: whose, when it last saw it coming, and whether it is in time for it. */
+  private guardRoll: { by: number; last: number; up: boolean } | null = null;
+  /** Until when it runs to this side while zigzagging. */
+  private weaveUntil = 0;
   /** Current route from the path finder. */
   path: Vec2[] | null = null;
+  /** It goes along a road, so it does not cut corners. */
+  private onRoad = false;
   private pathGoal: Vec2 = v(0, 0);
   private pathTime = -99;
 
@@ -656,6 +865,7 @@ export class BotBrain {
     this.goalTimer = 0;
     this.nextBuildAt = sim.time + rng.range(0, BUILD_EVERY);
     this.nextShopAt = sim.time + rng.range(0, SHOP_EVERY);
+    this.keeper = new Keeper(this, new Rng(player.id * 7919 + 3));
   }
 
   update(dt: number) {
@@ -671,6 +881,8 @@ export class BotBrain {
       this.maybeAnswerDuel();
       this.maybeJoinSurvival();
       this.maybeBuild();
+      this.maybeContract();
+      this.lookForContracts();
       this.retarget = true;
     }
     this.goalTimer -= dt;
@@ -694,13 +906,27 @@ export class BotBrain {
       this.ritualWanted = null;
     }
     this.mode = this.chooseMode();
-    const fights = this.mode === 'ghost' || this.mode === 'devil' || this.mode === 'angel' || this.mode === 'survive' || this.mode === 'gang';
+    const fights = this.mode === 'ghost' || this.mode === 'devil' || this.mode === 'angel' || this.mode === 'survive' || this.mode === 'gang' || this.mode === 'guard' || this.mode === 'mark' || this.mode === 'defend';
     if (!fights && this.takeCover(input)) this.mode = 'hide';
-    switch (this.mode) {
+    const foe = this.rageTarget();
+    if (foe) this.engage(input, foe);
+    else switch (this.mode) {
       case 'hide':
         break;
       case 'ghost':
         this.revive(input);
+        break;
+      case 'contract':
+        this.goTakeContract(input);
+        break;
+      case 'guard':
+        this.guard(input);
+        break;
+      case 'mark':
+        this.pursue(input);
+        break;
+      case 'defend':
+        this.defend(input);
         break;
       case 'arm':
         this.goArm(input);
@@ -713,6 +939,11 @@ export class BotBrain {
         if (dist(p.pos, this.rodErrand!.at) < 1) this.rodErrand!.at = this.besideRod(this.rodErrand!.rod) ?? this.rodErrand!.at;
         this.moveTo(input, this.rodErrand!.at, false);
         break;
+      case 'keep': {
+        const to = this.keeper.work(input);
+        if (to) this.moveTo(input, to, false);
+        break;
+      }
       case 'shop':
         this.goToMarket(input);
         break;
@@ -737,14 +968,17 @@ export class BotBrain {
       case 'mushroom':
         this.chaseMushroom(input);
         break;
+      case 'steal':
+        this.pickPocket(input);
+        break;
       case 'hunt':
         this.hunt(input);
         break;
       case 'ball':
         this.keepUp(input, dt);
         break;
-      case 'heist':
-        this.heist(input);
+      case 'crown':
+        this.playCrown(input);
         break;
       case 'range':
         this.goToRange(input);
@@ -752,6 +986,21 @@ export class BotBrain {
       case 'shoot':
         this.shoot(input);
         break;
+    }
+    this.sling(input);
+    if (this.shows) {
+      const to = this.sim.player(this.shows.to);
+      if (!to || this.sim.time > this.shows.until) this.shows = null;
+      else {
+        if (this.shows.emote) input.emote = this.shows.emote;
+        this.shows.emote = null;
+        // It turns to whom it means, unless it has to look elsewhere for what it does.
+        if (input.face === undefined && !p.action) input.face = heading(sub(to.pos, p.pos));
+      }
+    }
+    if (this.contractWanted) {
+      input.contract = this.contractWanted;
+      this.contractWanted = null;
     }
     if (this.castSeek) {
       input.seek = this.castSeek;
@@ -763,6 +1012,96 @@ export class BotBrain {
       this.buildWanted = null;
     }
     p.input = input;
+  }
+
+  /** Shows a human an emoji, and turns to them for a moment. */
+  show(emote: Emote, to: Player) {
+    this.shows = { emote, to: to.id, until: this.sim.time + EMOTE_SECONDS - 1 };
+  }
+
+  /** Whether it is the kind to mind that h joins a crowd, sees them, and has nothing more pressing to do than playing there. */
+  canScold(h: Player): boolean {
+    const p = this.player;
+    return (
+      isAggressive(this.personality) && !p.ghost && !p.ride && !busy(p) && !p.ritual && !this.gang && !this.hiding && !this.alert &&
+      ['hunt', 'ball', 'range', 'shoot', 'crown'].includes(this.mode) && this.sim.canSeePlayer(p, h)
+    );
+  }
+
+  /** Has it go and kill h, who joined a full place, with the weapon it carries. */
+  attack(h: Player, place: CrowdedPlace) {
+    this.show('angry', h);
+    this.rage = { id: h.id, until: this.sim.time + RAGE_SECONDS, place };
+  }
+
+  /** Whether it attacks q at all: not in a zone where bots do not fight, but for a duel, which both agreed to. */
+  private mayFight(q: Player): boolean {
+    return this.sim.world.zoneAt(q.pos).botsFight || this.sim.duelFoe(this.player) === q;
+  }
+
+  /** Up in a zeppelin, where only a shot gets to them. */
+  private outOfReach(q: Player): boolean {
+    return !!this.sim.aloft(q) && weaponClass(this.player.item) !== 'bow';
+  }
+
+  /** Whoever it is out to kill in anger now, if it still can. */
+  private rageTarget(): Player | undefined {
+    if (!this.rage) return undefined;
+    const { sim, player: p } = this;
+    const q = sim.player(this.rage.id);
+    const over =
+      !q || q.ghost || p.ghost || p.ride || busy(p) || this.hiding || this.alert || !killer(p.item) || sim.time > this.rage.until ||
+      !within(q.pos, p.pos, RAGE_RANGE) || !sim.canSeePlayer(p, q);
+    if (!over) return q;
+    this.rage = null;
+    return undefined;
+  }
+
+  /** Has it shoot one stone at h, if it has a clear shot. Returns whether it will. */
+  slingAt(h: Player): boolean {
+    if (this.stoneFor || !this.clearStone(h)) return false;
+    this.stoneFor = { id: h.id, until: this.sim.time + 3, drawing: false };
+    return true;
+  }
+
+  /** Nothing and nobody in the way of a stone at q. */
+  private clearStone(q: Player): boolean {
+    const p = this.player;
+    if (!this.nav.clearLine(p.pos, q.pos)) return false;
+    const to = sub(q.pos, p.pos);
+    const d = len(to);
+    const dir = norm(to);
+    return !this.sim.players.some((o) => {
+      if (o === p || o === q || o.ghost) return false;
+      const rel = sub(o.pos, p.pos);
+      const along = rel.x * dir.x + rel.z * dir.z;
+      return along > 0 && along < d && Math.abs(rel.x * dir.z - rel.z * dir.x) < 1;
+    });
+  }
+
+  /** The stone it shoots to drive someone off: it stands still to draw, and then goes on with what it was doing. */
+  private sling(input: PlayerInput) {
+    const s = this.stoneFor;
+    if (!s) return;
+    const { sim, player: p } = this;
+    const q = sim.player(s.id);
+    if (!q || q.ghost || p.item !== 'slingshot' || (s.drawing ? !p.action : sim.time > s.until || !this.canScold(q))) {
+      this.stoneFor = null;
+      return;
+    }
+    // A shot at a pigeon under way goes first.
+    if (!s.drawing && (p.action || sim.time < p.readyAt || !this.clearStone(q))) return;
+    const lead = add(q.pos, scale(q.vel, dist(p.pos, q.pos) / shotStats('slingshot').speed));
+    input.move = v(0, 0);
+    input.interact = false;
+    input.jump = false;
+    input.sneak = false;
+    input.use = !s.drawing;
+    input.holdFire = false;
+    input.aim = input.face = heading(sub(lead, p.pos));
+    input.aimDist = dist(p.pos, lead);
+    input.aimY = undefined;
+    s.drawing = true;
   }
 
   /** Runs from a lightning mark close by, once it has noticed it. Returns whether it does. */
@@ -817,37 +1156,207 @@ export class BotBrain {
   private maybeBuild() {
     const sim = this.sim;
     const p = this.player;
-    if (sim.time < this.nextBuildAt || p.coins < SHACK_COST * lean(BUILD_RESERVE, this.personality) || p.duel || (p.quest && p.quest.kind !== 'angel') || p.ghost || (this.shooting && !this.rodErrand)) {
+    if (sim.world.zoneAt(p.pos).villages) {
+      if (!p.ghost && !p.crown && !p.duel && !p.quest && !this.shooting && this.freeForErrand()) this.keeper.look(this.shortages(), lean(BUILD_RESERVE, this.personality));
+      return;
+    }
+    if (sim.time < this.nextBuildAt || p.coins < SHACK_COST * lean(BUILD_RESERVE, this.personality) || p.duel || (p.quest && p.quest.kind !== 'angel') || p.ghost || p.crown || (this.shooting && !this.rodErrand)) {
       this.rodErrand = null;
       return;
     }
+    const clear = (k: ShackKind, at: Vec2) => !sim.shacks.some((s) => s.kind === k && s.owner >= 0 && dist(s.pos, at) < BUILD_SPREAD);
     const e = this.rodErrand;
     if (e) {
       if (sim.time > e.until || !this.usableRod(e.rod) || this.standing(e.kind) > e.count || !this.freeForErrand()) {
         this.rodErrand = null;
         this.rodAgainAt = sim.time + ROD_REST;
-      } else if (within(sim.buildSpot(p), e.rod.pos, ROD_REACH - 1) && !sim.inArena(p.pos) && !sim.buildProblem(p, p.facing, e.kind)) {
+      } else if (within(sim.buildSpot(p), e.rod.pos, ROD_REACH - 1) && clear(e.kind, p.pos) && !sim.inArena(p.pos) && !sim.buildProblem(p, p.facing, e.kind)) {
         this.rodErrand = null;
         this.orderShack(e.kind);
       }
       return;
     }
-    const clear = (k: ShackKind, at: Vec2, gap: number) => !sim.shacks.some((s) => s.kind === k && s.owner >= 0 && dist(s.pos, at) < gap);
-    const short = this.shortages();
-    if (short.length && sim.time >= this.rodAgainAt && this.freeForErrand()) {
-      const rods = sim.shacks.filter((s) => this.usableRod(s) && dist(s.pos, p.pos) < ROD_DETOUR).sort((a, b) => dist(a.pos, p.pos) - dist(b.pos, p.pos));
-      for (const kind of short) {
-        const rod = rods.find((r) => clear(kind, r.pos, ROD_SPREAD));
-        const at = rod && this.besideRod(rod);
-        if (!at) continue;
-        this.rodErrand = { rod, kind, count: this.standing(kind), at, until: sim.time + ROD_PATIENCE + dist(p.pos, rod.pos) / WALK_SPEED };
-        this.onBuild(kind);
-        return;
-      }
+    const kinds = this.shortages().filter((k) => clear(k, p.pos));
+    if (!kinds.length || sim.inArena(p.pos) || sim.buildProblem(p, p.facing, kinds[0])) return;
+    // It would build here. Close to a lightning rod, that becomes within its reach.
+    const spot = sim.buildSpot(p);
+    const rods = sim.shacks.filter((s) => this.usableRod(s) && within(s.pos, spot, ROD_CLOSE)).sort((a, b) => dist(a.pos, spot) - dist(b.pos, spot));
+    if (!rods.length || within(rods[0].pos, spot, ROD_REACH - 1)) {
+      this.orderShack(kinds[0]);
+      return;
     }
-    const kind = short.find((k) => clear(k, p.pos, BUILD_SPREAD));
-    if (!kind || sim.inArena(p.pos) || sim.buildProblem(p, p.facing, kind)) return;
-    this.orderShack(kind);
+    if (sim.time < this.rodAgainAt || !this.freeForErrand()) return;
+    for (const rod of rods) {
+      const at = this.besideRod(rod);
+      const kind = at && kinds.find((k) => clear(k, at));
+      if (!at || !kind) continue;
+      this.rodErrand = { rod, kind, count: this.standing(kind), at, until: sim.time + ROD_PATIENCE + dist(p.pos, rod.pos) / WALK_SPEED };
+      this.onBuild(kind);
+      return;
+    }
+  }
+
+  /** What it protects for someone, if anything. */
+  get protecting(): Contract | undefined {
+    return this.sim.contracts.length ? this.sim.contracts.find((o) => o.kind === 'protect' && o.takers.includes(this.player.id)) : undefined;
+  }
+
+  /**
+   * Makes contracts for others: to protect a shop of its own, where many devils roam; and to kill whoever killed it, now and then,
+   * if it came back without swearing revenge. (No hard feelings when there was none to swear: a devil only did its quest.)
+   */
+  private maybeContract() {
+    const { sim, player: p } = this;
+    if (p.ghost || !this.makesContracts() || !sim.hasTotem('devil')) return;
+    const order = (o: ContractOrder) => {
+      if (p.coins < contractCost(o) + CONTRACT_RESERVE || sim.contractProblem(p, o)) return false;
+      this.contractWanted = o;
+      return true;
+    };
+    // (In a mixed world: where the shop is.)
+    const risky = (at: Vec2) => sim.totems.filter((t) => t.kind === 'devil' && sim.world.stripAt(t.pos) === sim.world.stripAt(at)).length >= PROTECT_DEVILS;
+    for (const s of sim.shacks) {
+      if (s.owner !== p.id || !risky(s.pos) || !isShop(s.kind) || sim.contracts.some((o) => o.shack === s.id && o.by === p.id)) continue;
+      if (order({ kind: 'protect', shack: s.id, ...BOT_PROTECT })) return;
+    }
+    if (p.stats.deaths === this.bountyRolled) return;
+    this.bountyRolled = p.stats.deaths;
+    if (p.killedBy === null || !this.grudge || p.quest?.kind === 'revenge' || this.rng.next() >= lean(BOUNTY_WISH, this.personality)) return;
+    order({ kind: 'kill', target: p.killedBy, stake: 0, ...BOT_BOUNTY });
+  }
+
+  /** Whether a contract is worth its while, whoever made it: it judges the prices. */
+  private worthTaking(o: Contract): boolean {
+    const { sim, player: p } = this;
+    const minutes = (o.until - sim.time) / 60;
+    if (minutes < 0.5) return false;
+    if (o.kind === 'kill') return o.pay >= BOUNTY_MIN;
+    const loss = o.stake * (1 - Math.exp(-PROTECT_RISK * minutes));
+    return o.pay - loss / minutes >= PROTECT_WAGE && p.coins >= o.stake;
+  }
+
+  /** Whether it is free to take on someone's contract, which may ask it to fight. */
+  private freeForContract(): boolean {
+    const p = this.player;
+    return (
+      this.sim.world.zoneAt(p.pos).botsFight && !p.ghost && !p.crown && !busy(p) && !p.ride && !this.only && !this.team && !this.gang && !this.shooting && !this.rodErrand && !this.protecting &&
+      this.goal?.kind !== 'totem' && killer(p.carried) && this.makesContracts()
+    );
+  }
+
+  /** Notices the signs of contracts around it, and goes to take one it likes. */
+  private lookForContracts() {
+    const { sim, player: p } = this;
+    const e = this.contractErrand;
+    if (e) {
+      const o = sim.contracts.find((x) => x.id === e.contract);
+      if (!o || sim.time > e.until || !this.freeForContract() || !sim.openContract(p, o) || !this.worthTaking(o)) this.contractErrand = null;
+      return;
+    }
+    if (!sim.contracts.length || !this.freeForContract()) return;
+    let best: { contract: Contract; at: Vec2 } | undefined;
+    for (const o of sim.contracts) {
+      const seen = sim.openContract(p, o);
+      if (!seen || o.target === p.id || !within(p.pos, seen.at, CONTRACT_SIGHT) || !this.worthTaking(o)) continue;
+      if (!this.contractRolls.has(o.id)) {
+        if (this.contractRolls.size > 50) this.contractRolls.clear();
+        this.contractRolls.set(o.id, this.rng.next() < lean(o.kind === 'kill' ? HITMAN_WISH : PROTECT_WISH, this.personality));
+      }
+      if (this.contractRolls.get(o.id) && (!best || dist(p.pos, seen.at) < dist(p.pos, best.at))) best = seen;
+    }
+    if (best) this.contractErrand = { contract: best.contract.id, until: sim.time + 10 + (2 * dist(p.pos, best.at)) / WALK_SPEED };
+  }
+
+  private goTakeContract(input: PlayerInput) {
+    const contract = this.sim.contracts.find((x) => x.id === this.contractErrand!.contract);
+    const at = contract && this.sim.contractAt(contract);
+    if (!at) return;
+    if (dist(this.player.pos, at) > CONTRACT_RANGE - 1) this.moveTo(input, at, false);
+    else input.takeContract = contract.id;
+  }
+
+  /**
+   * Stands guard: fights whoever endangers what it protects, looks where it last saw or heard one, and otherwise stays
+   * close, picking the flowers that happen to grow there.
+   */
+  private guard(input: PlayerInput) {
+    const { sim, player: p } = this;
+    const o = this.protecting!;
+    const at = sim.contractAt(o);
+    if (!at) return;
+    let danger: Player | undefined;
+    let trail: Vec2 | undefined;
+    for (const q of sim.players) {
+      if (q === p || !sim.endangers(q, o)) continue;
+      const s = this.sightings.get(q.id);
+      if (sim.canSeePlayer(p, q)) {
+        if (!danger || dist(p.pos, q.pos) < dist(p.pos, danger.pos)) danger = q;
+      } else if (s && sim.time - s.t < GUARD_TRAIL_SECONDS) trail = s.pos;
+    }
+    this.targetPlayer = danger?.id ?? null;
+    if (danger) return this.engage(input, danger);
+    if (trail && dist(p.pos, trail) > 2) return this.moveTo(input, trail, p.stamina > 1);
+    if (!within(p.pos, at, GUARD_LEASH)) return this.moveTo(input, at, !within(p.pos, at, GUARD_LEASH * 2) && p.stamina > 1);
+    if ([...this.known.values()].some((f) => within(f, at, GUARD_LEASH))) return this.hunt(input);
+    const w = this.waypoint;
+    if (!w || dist(p.pos, w.pos) < 2 || sim.time > w.until || !within(w.pos, at, GUARD_LEASH)) this.waypoint = { pos: sim.world.findLand(this.rng, at, 3, GUARD_LEASH * 0.7), until: sim.time + 12 };
+    this.moveTo(input, this.waypoint!.pos, false);
+  }
+
+  /** Whether it goes after someone it is paid to kill now: it sees them, has a trail to follow, or can spare the Sixth sense to find them. */
+  private markAbout(): boolean {
+    const { sim, player: p } = this;
+    const marks = sim.marksOf(p).filter((q) => !q.ghost);
+    if (!marks.length || !killer(p.item)) return false;
+    if (marks.some((q) => within(p.pos, q.pos, DUEL_SIGHT) && sim.canSeePlayer(p, q))) return true;
+    const t = this.foeTrail;
+    return sim.foeCompasses(p).some((c) => c.kind === 'mark') || (!!t && sim.time - t.t < DUEL_TRAIL_SECONDS && dist(p.pos, t.pos) > 6) || p.senseEnergy >= senseMax(p.skills) * 0.6;
+  }
+
+  /** Whether it defends its village now: it goes for devils it sees near it, if it is up for that (one roll for each). Nobody pays for it. */
+  private defends(): boolean {
+    const { sim, player: p } = this;
+    if (!p.village || !sim.world.zoneAt(p.pos).war || this.only || p.quest || !killer(p.item) || this.shooting || p.ride) return (this.enemy = null) !== null;
+    const foe = this.enemy && sim.player(this.enemy.id);
+    if (foe && !foe.ghost && foe.quest?.kind === 'devil' && sim.time < this.enemy!.until && (sim.canSeePlayer(p, foe) || this.sightings.has(foe.id))) return true;
+    this.enemy = null;
+    let best = DEFEND_SIGHT;
+    for (const q of sim.players) {
+      if (q === p || q.ghost || q.quest?.kind !== 'devil' || !within(p.pos, q.pos, best) || this.outOfReach(q) || sim.time < q.safeUntil || !sim.canSeePlayer(p, q)) continue;
+      if (!sim.shacks.some((s) => s.village === p.village && within(s.pos, q.pos, HOME_RANGE)) || !this.defendRoll(q)) continue;
+      best = dist(p.pos, q.pos);
+      this.enemy = { id: q.id, until: sim.time + DEFEND_CHASE };
+    }
+    return !!this.enemy;
+  }
+
+  private defendRoll(q: Player): boolean {
+    const key = `${q.id}:${q.quest!.until}`;
+    let goes = this.defendRolls.get(key);
+    if (goes === undefined) {
+      if (this.defendRolls.size > 200) this.defendRolls.clear();
+      goes = this.rng.next() < lean(DEFEND_WISH, this.personality);
+      this.defendRolls.set(key, goes);
+    }
+    return goes;
+  }
+
+  private defend(input: PlayerInput) {
+    const { sim, player: p } = this;
+    const foe = this.enemy && sim.player(this.enemy.id);
+    if (!foe) return;
+    this.targetPlayer = foe.id;
+    if (sim.canSeePlayer(p, foe)) this.engage(input, foe);
+    else if (this.sightings.has(foe.id)) this.searchFor(input, foe.id);
+  }
+
+  /** Marches with its pack on what it is after: not ahead of the others, together they are stronger. (Whoever is far behind comes later.) */
+  private march(input: PlayerInput, r: Raid) {
+    const p = this.player;
+    const ahead = dist(p.pos, r.target);
+    // (Nor does it wait for who is off to buy a weapon.)
+    if (r.members.some((m) => m !== p && m.carried && within(m.pos, p.pos, 40) && dist(m.pos, r.target) > ahead + RAID_ABREAST)) return;
+    this.moveTo(input, r.target, false);
   }
 
   private orderShack(kind: ShackKind) {
@@ -856,9 +1365,9 @@ export class BotBrain {
     this.nextBuildAt = this.sim.time + BUILD_EVERY;
   }
 
-  /** What it is off to build at a lightning rod, if anything. */
+  /** What shop it is off to build, in a village or at a lightning rod, if any. */
   get building(): ShackKind | undefined {
-    return this.rodErrand?.kind;
+    return this.rodErrand?.kind ?? this.keeper.building;
   }
 
   /** How many of a kind stand that players built (in a mixed world: in the zone it is in). */
@@ -876,8 +1385,8 @@ export class BotBrain {
   /** Whether it can leave what it does for a walk to a lightning rod. */
   private freeForErrand(): boolean {
     const g = this.goal;
-    const playsBall = !this.rodErrand && g?.kind === 'ball' && within(this.player.pos, g.field.arena.center, g.field.arena.radius);
-    return !this.only && !busy(this.player) && !this.team && !this.gang && !this.inHeist() && !playsBall && g?.kind !== 'totem';
+    const playsBall = !this.rodErrand && !this.keeper.errand && g?.kind === 'ball' && within(this.player.pos, g.field.arena.center, g.field.arena.radius);
+    return !this.only && !busy(this.player) && !this.player.crown && !this.team && !this.gang && !playsBall && g?.kind !== 'totem';
   }
 
   /** Somewhere around a lightning rod with room for a shack, outside any game's area; undefined when a few tries find none. */
@@ -895,6 +1404,7 @@ export class BotBrain {
     if (this.wasGhost !== p.ghost) {
       // (Coming back for revenge at a judge totem is no revival totem trip.)
       if (this.wasGhost && p.quest?.kind !== 'revenge') this.onRevived(1 + this.wastedTrips);
+      if (p.ghost) this.grudge = p.revengeOn !== null;
       this.wasGhost = p.ghost;
       this.wastedTrips = 0;
       this.headedTo = null;
@@ -905,6 +1415,8 @@ export class BotBrain {
       this.goal = null; // after reviving, choose afresh from where the revival happened
       return 'ghost';
     }
+    // The crown pays for as long as it keeps it: that first.
+    if (p.crown && !busy(p)) return 'crown';
     // A bot that lost its weapon to a shield, or fancies a better one, walks to a shack that sells one.
     if (this.wantsWeapon()) return 'arm';
     // In plain shoes, with the coins: off to the nearest cobbler for boots.
@@ -915,17 +1427,23 @@ export class BotBrain {
     if (this.gang && (!q || q === 'devil')) return 'gang';
     if (q === 'devil' || q === 'duel' || q === 'revenge') return 'devil';
     if (q === 'angel') return 'angel';
+    // What it promised to protect, or whom it is paid to kill, once it knows where they are.
+    if (this.protecting) return 'guard';
+    if (this.contractErrand) return 'contract';
+    if (!this.shooting && this.markAbout()) return 'mark';
+    if (this.defends()) return 'defend';
     // Off to build at a lightning rod: that first, whatever game it passes or had in mind.
     if (this.rodErrand && this.freeForErrand()) return 'build';
+    if (this.keeper.busy && this.keeper.wants(!this.shooting && this.freeForErrand(), false)) return 'keep';
     if (this.shooting) {
       const g = this.goal as { spot: ShootSpot; gameId: number | null };
       g.gameId ??= g.spot.game!.id;
       return 'shoot';
     }
     if (this.team) return 'herd';
-    // A mushroom in sight: drop what it is doing and race for it, unless it is in a heist or keeping a ball up.
-    if (!this.only && !this.inHeist() && !(this.goal?.kind === 'ball' && dist(p.pos, this.goal.field.arena.center) < this.goal.field.arena.radius) && this.seenMushroom()) return 'mushroom';
-    // (A heist is played to its end: what is in the stash only pays then.)
+    // A mushroom in sight: drop what it is doing and race for it, unless it is keeping a ball up.
+    if (!this.only && !(this.goal?.kind === 'ball' && dist(p.pos, this.goal.field.arena.center) < this.goal.field.arena.radius) && this.seenMushroom()) return 'mushroom';
+    if (this.stealing()) return 'steal';
     const valid = this.goalValid();
     if (valid && this.goal?.kind === 'hunt' && this.sim.time >= this.crowdedAt && this.seenAtFlowers() >= BLOOM_COMFORT) {
       this.crowdedAt = this.sim.time + CROWDED_RETHINK;
@@ -937,7 +1455,7 @@ export class BotBrain {
       }
     }
     let between = false;
-    if ((this.goalTimer <= 0 && !this.inHeist()) || !valid) {
+    if (this.goalTimer <= 0 || !valid) {
       this.goalTimer = GOAL_MAX_HOLD;
       const was = this.goal;
       this.goal = this.chooseGoal(true);
@@ -952,11 +1470,12 @@ export class BotBrain {
       }
     }
     if (this.wantsToShop(between)) return 'shop';
+    if (!this.only && this.keeper.wants(this.freeForErrand(), between || (this.goal?.kind === 'hunt' && !this.clue && !this.known.size))) return 'keep';
     const g = this.goal;
     if (g?.kind === 'totem') return 'totem';
     if (g?.kind === 'ball') return 'ball';
     if (g?.kind === 'shoot') return 'range';
-    if (g?.kind === 'heist') return 'heist';
+    if (g?.kind === 'crown') return 'crown';
     return 'hunt';
   }
 
@@ -974,7 +1493,8 @@ export class BotBrain {
     const g = this.goal;
     if (!g) return false;
     if (g.kind === 'totem') return !busy(this.player) && this.totemPos(g.totem) !== undefined;
-    if (g.kind === 'ball') return this.lonely < LONELY_SECONDS;
+    if (g.kind === 'ball') return !!this.askedToPlay || this.lonely < LONELY_SECONDS;
+    if (g.kind === 'crown') return g.spot.id === g.id && this.sim.hasCrown(g.spot);
     if (g.kind === 'shoot') {
       // Bought or picked up a weapon on the way: it plays only with the slingshot.
       if (!this.sim.ranges.includes(g.spot) || this.player.carried !== null) return false;
@@ -984,20 +1504,6 @@ export class BotBrain {
         return true;
       }
       return shoot?.id === g.gameId && !shoot.leaving && this.pigeonsLeft(shoot) > 0;
-    }
-    if (g.kind === 'heist') {
-      if (!this.sim.heists.includes(g.spot)) return false;
-      const heist = g.spot.game;
-      if (g.gameId === null) {
-        if (heist) g.gameId = heist.id;
-        return true;
-      }
-      if (heist?.id !== g.gameId) return false;
-      if (heist.hoard === 0 && this.inHeist() && this.aloneInHeist(heist)) {
-        this.leftHeist = heist.id; // its stash pays all the same
-        return false;
-      }
-      return true;
     }
     if (this.clue) g.clued = true;
     return !g.clued || this.clue !== null;
@@ -1012,9 +1518,10 @@ export class BotBrain {
     const p = this.player;
     const pref = (k: keyof typeof PREFERENCE) => lean(PREFERENCE[k], this.personality);
     const cur = this.goal;
-    if (this.only === 'heist') {
-      const h = sim.nearestHeist(p.pos);
-      return h ? { kind: 'heist', spot: h, gameId: h.game?.id ?? null } : null;
+    if (this.only === 'hunt') return { kind: 'hunt', clued: this.clue !== null };
+    if (this.only === 'crown') {
+      const c = sim.crowns.filter((x) => sim.hasCrown(x)).sort((a, b) => dist(p.pos, a.known.pos) - dist(p.pos, b.known.pos))[0];
+      return c ? { kind: 'crown', spot: c, id: c.id } : null;
     }
     // Flowers: where it last saw them, or someone picking them. Without a clue it would have to go and look.
     // Every player over the comfortable number that it sees there counts as a walk: they share what the bloom grows.
@@ -1029,7 +1536,7 @@ export class BotBrain {
         const others = this.crowd(`b${f.arena.id}`, this);
         if (others >= FULL.ball && !(cur?.kind === 'ball' && cur.field === f)) continue;
         let cost = (d + 5 + CROWD_COST * Math.max(0, others - 5)) / pref('ball');
-        if (others === 0 && !f.balls.length) cost *= 3;
+        if (others === 0 && !f.balls.length && !this.couldAsk(f)) cost *= 3;
         cost *= this.whim();
         if (cur?.kind === 'ball' && cur.field === f) cost *= 0.6;
         if (cost < bestCost) {
@@ -1059,24 +1566,20 @@ export class BotBrain {
       }
     }
     if (withTotems && !busy(p)) {
-      for (const h of sim.heists) {
-        const a = h.arena;
-        if (h.game && h.game.id === this.leftHeist) continue;
-        // Robbing takes others to rob: a heist draws a crowd, up to a point.
-        const others = this.crowd(`l${a.id}`, this);
-        if (others >= FULL.heist && !(cur?.kind === 'heist' && cur.spot === h)) continue;
-        let cost = (Math.max(0, dist(p.pos, a.center) - (h.game ? a.radius : 0)) + 5) / pref('heist');
-        if (h.game) {
-          if (h.game.timeLeft < 40) cost *= 3; // too late to get much
-        } else if (sim.time < h.freeAt) cost *= 1.2;
-        cost *= others === 0 ? 2 : 1 / (1 + 0.4 * Math.min(others, 6));
-        // Over seven in all, the hoard is shared by too many: every one more counts as a walk, even from close by.
-        cost += (CROWD_COST * Math.max(0, others - 6)) / pref('heist');
+      for (const c of sim.crowns) {
+        if (!sim.hasCrown(c)) continue;
+        // It takes others to hide from: a crown draws a crowd, up to a point.
+        const here = cur?.kind === 'crown' && cur.id === c.id;
+        const others = this.crowd(`c${c.id}`, this);
+        if (others >= FULL.crown && !here) continue;
+        let cost = (Math.max(0, dist(p.pos, c.known.pos) - CROWN_ROOM) + 5) / pref('crown');
+        cost *= others === 0 ? 2 : 1 / (1 + 0.4 * Math.min(others, 5));
+        cost += (CROWD_COST * Math.max(0, others - 5)) / pref('crown');
         cost *= this.whim();
-        if (cur?.kind === 'heist' && cur.spot === h) cost *= 0.8;
+        if (here) cost *= 0.8;
         if (cost < bestCost) {
           bestCost = cost;
-          best = { kind: 'heist', spot: h, gameId: h.game?.id ?? null };
+          best = { kind: 'crown', spot: c, id: c.id };
         }
       }
       const devils = this.devilsAbout();
@@ -1084,15 +1587,19 @@ export class BotBrain {
         if (t.kind === 'revive' || t.kind === 'judge') continue;
         const at = this.totemPos(t);
         if (!at) continue;
+        // (The law is for bots that fight, and not on itself or for itself.)
+        if (t.kind === 'law' && (!sim.world.zoneAt(at).botsFight || !sim.canEnforce(p, t))) continue;
         let k = pref(t.kind);
         // These quests take a weapon of your own: anything will do for an angel, a devil needs more than a shield.
-        if (!this.armedFor(t.kind)) continue;
+        // (With a pack that others wait for it can go without: see fitsPack.)
+        const gathers = this.gathers(t);
+        if (!this.armedFor(t.kind) && !gathers) continue;
         if (t.kind === 'angel' && !devils) k *= 0.6; // no devils to hunt yet
         let cost = (dist(p.pos, at) + 5) / k;
-        if (t.kind === 'survival') {
-          // A survival is better in company: a gathering under way, or others on the way, make it more attractive.
-          if (t.gatherUntil !== undefined) {
-            if (!this.canMakeGathering(t)) continue;
+        if (t.kind === 'survival' || (t.kind === 'devil' && sim.world.zoneAt(at).war)) {
+          // A survival is better in company, and so is a pack of devils: others there, or on the way, make it more attractive.
+          if (gathers) {
+            if (!this.canMakeGathering(t) || !this.fitsPack(t)) continue;
             cost *= 0.4;
           }
           cost /= 1 + 0.3 * this.crowd(`t${t.id}`, this);
@@ -1141,13 +1648,13 @@ export class BotBrain {
   /** Whether it carries what a totem's quest takes: the totem gives no weapon. */
   private armedFor(kind: Totem['kind']): boolean {
     const c = this.player.carried;
-    return kind === 'devil' ? c !== null && c !== 'shield' : kind === 'angel' ? c !== null : true;
+    return kind === 'devil' ? c !== null && c !== 'shield' : kind === 'angel' ? c !== null : kind !== 'law' || c !== 'shield';
   }
 
   private wantSeek(): SeekKind | null {
     const sim = this.sim;
     const p = this.player;
-    if (busy(p) || this.shooting || p.seek || this.known.size > 0 || this.inHeist() || !this.armedFor('angel')) return null;
+    if (busy(p) || this.shooting || p.seek || this.known.size > 0 || !this.armedFor('angel')) return null;
     const type = botType(this.personality);
     if (!sim.hasTotem('devil', 'angel', 'survival')) return null;
     let want: SeekKind =
@@ -1163,7 +1670,7 @@ export class BotBrain {
     return this.sim.players.some((q) => q !== this.player && !q.ghost && q.quest?.kind === 'devil');
   }
 
-  /** Whether q is out to kill this bot: a devil, or someone on a revenge against it. */
+  /** Whether q is out to kill this bot: a devil, or someone on a revenge against it, their own or the law's. */
   private threat(q: Player): boolean {
     if (q.ghost || !q.quest) return false;
     return q.quest.kind === 'devil' || (q.quest.kind === 'revenge' && q.quest.foe === this.player.id);
@@ -1206,8 +1713,8 @@ export class BotBrain {
       const reread = Math.max(KEEPUP_REREAD, Math.min(1, this.timeLeft(b) / 1.2));
       const spot = add(b.target, scale(this.misjudge(b), reread));
       const d = dist(p.pos, spot);
-      // Sprint there, but keep enough stamina for the jump.
-      if (d > 0.25) this.moveTo(input, spot, d > 3 && p.stamina > JUMP_STAMINA + 0.4);
+      // Sprint there, but not until the bar is empty.
+      if (d > 0.25) this.moveTo(input, spot, d > 3 && p.stamina > 0.4);
       input.face = this.passAim(f, b.target, mates);
       this.timeJump(input, b);
       return;
@@ -1314,7 +1821,7 @@ export class BotBrain {
   private timeJump(input: PlayerInput, b: Ball) {
     const sim = this.sim;
     const p = this.player;
-    if (p.jumpY > 0 || p.jumpVy > 0 || p.stamina < JUMP_STAMINA || !sim.canTouch(p, b)) return;
+    if (p.jumpY > 0 || p.jumpVy > 0 || !sim.canTouch(p, b)) return;
     if (this.timeLeft(b) > 1.2) return;
     const key = BotBrain.flight(b);
     let plan = this.jumpPlan;
@@ -1623,7 +2130,24 @@ export class BotBrain {
       return;
     }
     this.moveTo(input, at, d > 15 && this.player.stamina > 2);
-    if (d < TOTEM_RANGE - 0.3) input.interact = true;
+    if (d < TOTEM_RANGE - 0.3 && this.readyToSetOut(t)) input.interact = true;
+  }
+
+  /**
+   * Whether it uses the totem it stands at now. In a zone at war it waits at a devil totem for others, since together they are
+   * stronger: until there are enough, or it has waited long enough. (Anyone else there may be done waiting sooner.)
+   */
+  private readyToSetOut(t: Totem): boolean {
+    const { sim } = this;
+    if (t.kind !== 'devil' || !sim.world.zoneAt(t.pos).war) return true;
+    if (this.waiting?.totem !== t.id || this.waiting.seen < sim.time - 2) this.waiting = { totem: t.id, since: sim.time, seen: sim.time };
+    this.waiting.seen = sim.time;
+    return sim.packWaiting(t).length >= PACK_ENOUGH || sim.time - this.waiting.since >= PACK_WAIT;
+  }
+
+  /** Whether others are getting together at a totem: a survival was called, or someone waits at a devil totem in a zone at war. */
+  private gathers(t: Totem): boolean {
+    return t.gatherUntil !== undefined || (this.sim.world.zoneAt(t.pos).war === true && this.sim.packWaiting(t).some((q) => q !== this.player));
   }
 
   private revive(input: PlayerInput) {
@@ -1664,7 +2188,7 @@ export class BotBrain {
   private takeRevenge(input: PlayerInput): boolean {
     const sim = this.sim;
     const p = this.player;
-    if (!sim.canTakeRevenge(p)) return false;
+    if (!sim.canTakeRevenge(p) || !sim.world.zoneAt(p.pos).botsFight) return false;
     if (this.revengeRoll?.deaths !== p.stats.deaths) {
       this.revengeRoll = { deaths: p.stats.deaths, wants: this.rng.next() < lean(REVENGE_WISH, this.personality) };
     }
@@ -1716,7 +2240,7 @@ export class BotBrain {
       const revive = [...this.totems.known.values()].filter((t) => t.kind === 'revive');
       const toTotem = (from: Vec2) => Math.min(Infinity, ...revive.map((t) => dist(from, t.pos)));
       if (dist(p.pos, shop.pos) + toTotem(shop.pos) > toTotem(p.pos) + SHOP_DETOUR) return false;
-      const item = this.pickTreat(p.coins);
+      const item = this.pickTreat(p.coins, shop);
       if (!item) return false;
       this.shopTarget = { shop, item, until: sim.time + SHOP_PATIENCE };
       this.shopped = false;
@@ -1737,8 +2261,8 @@ export class BotBrain {
   private wantsToShop(between: boolean): boolean {
     const sim = this.sim;
     const p = this.player;
-    // (A heist is played to its end, and others race for a totem, or wait at it.)
-    if (this.only || busy(p) || this.inHeist() || this.goal?.kind === 'totem') {
+    // (Others race for a totem, or wait at it.)
+    if (this.only || busy(p) || this.goal?.kind === 'totem') {
       this.shopTarget = null;
       return false;
     }
@@ -1752,9 +2276,9 @@ export class BotBrain {
     if (!(between || searching) || sim.time < this.nextShopAt) return false;
     // Nothing to buy or no market near: look again in a while, not every tick.
     this.nextShopAt = sim.time + 5;
-    const shop = this.nearestMarket();
-    if (!shop || dist(p.pos, shop.pos) > SHOP_STROLL) return false;
-    const item = this.pickTreat(Math.min(p.coins * SHOP_SHARE, p.coins - bootSpec(BOT_BOOTS)!.price));
+    const shop = bestShop(sim, p.pos, 'fun', SHOP_STROLL)?.shop;
+    if (!shop) return false;
+    const item = this.pickTreat(Math.min(p.coins * SHOP_SHARE, p.coins - bootSpec(BOT_BOOTS)!.price), shop);
     if (!item) return false;
     this.shopTarget = { shop, item, until: sim.time + SHOP_PATIENCE + dist(p.pos, shop.pos) / WALK_SPEED };
     return true;
@@ -1768,9 +2292,9 @@ export class BotBrain {
   }
 
   /** Clothes or a song it does not have yet, for at most this many coins: preferably for a slot it has free, or its first song. */
-  private pickTreat(budget: number): string | undefined {
+  private pickTreat(budget: number, shop: Shack): string | undefined {
     const p = this.player;
-    const wanted = (x: { id: string }) => !ownsTrack(p.owned, x.id) && this.sim.priceFor(p, x.id) <= budget;
+    const wanted = (x: { id: string }) => !ownsTrack(p.owned, x.id) && this.sim.priceFor(p, x.id, shop) <= budget;
     const clothes = COSMETICS.filter(wanted);
     const songs = TRACKS.filter(wanted);
     const first = [...clothes.filter((c) => !p.outfit[c.slot]), ...(radioStations(p.owned).length > 1 ? [] : songs)];
@@ -1782,7 +2306,7 @@ export class BotBrain {
   private canStillShop(): boolean {
     const { shop, item, until } = this.shopTarget!;
     const p = this.player;
-    return !p.owned.includes(item) && this.sim.priceFor(p, item) <= p.coins && this.sim.time <= until && this.sim.shacks.includes(shop);
+    return !p.owned.includes(item) && this.sim.priceFor(p, item, shop) <= p.coins && this.sim.time <= until && this.sim.shacks.includes(shop);
   }
 
   /** Walk to the market and buy what it came for. */
@@ -1809,20 +2333,21 @@ export class BotBrain {
       this.armTarget = null;
       return false;
     }
-    // Shopping can wait until the heist is over: leaving would drop its loot.
-    if (this.only || (!p.quest && this.inHeist())) return false;
+    if (this.only) return false;
     // On a quest with only the slingshot, or on a quest to kill with only a shield, which cannot: it needs a weapon.
     // (An angel's shield will do: disarming a devil pays as much as killing one.)
     const killing = p.quest?.kind === 'devil' || p.quest?.kind === 'revenge';
     const unarmed = p.carried === null;
     if (!unarmed) this.armedLife = p.stats.deaths;
     // Lost its weapon to a shield (it had one this life), or on a quest, with only the slingshot: it re-arms.
-    const disarmed = (unarmed && (!!p.quest || this.armedLife === p.stats.deaths)) || (p.carried === 'shield' && killing);
+    // Sent to buy a bow to hunt deer with (see AIDirector.armHunter).
+    const hunt = this.buysForHunt && unarmed;
+    const disarmed = hunt || (unarmed && (!!p.quest || this.armedLife === p.stats.deaths)) || (p.carried === 'shield' && killing);
     // A weapon lying close by is free: better than any shack (unless it is off to a pigeon shoot, which takes the slingshot).
-    if ((disarmed || (unarmed && this.goal?.kind !== 'shoot')) && (this.dropTarget = this.nearbyDrop(killing))) return true;
+    if ((disarmed || (unarmed && this.goal?.kind !== 'shoot')) && (this.dropTarget = this.nearbyDrop(killing || hunt))) return true;
     const t = this.armTarget;
     if (t) {
-      if (p.carried === t.item || sim.time > t.until || !sim.shacks.includes(t.shack) || p.coins < weaponSpec(t.item)!.price) {
+      if (p.carried === t.item || sim.time > t.until || !sim.shacks.includes(t.shack) || p.coins < priceAt(weaponSpec(t.item)!.price, t.shack.price)) {
         this.armTarget = null;
         this.armRoll = { key: this.armKey(), wants: false };
         return false;
@@ -1830,8 +2355,8 @@ export class BotBrain {
       return true;
     }
     if (!disarmed && p.quest) return false;
-    // On its way to join a survival gathering: join first (the group needs it there in time), buy later.
-    if (!busy(p) && this.goal?.kind === 'totem' && this.goal.totem.kind === 'survival') return false;
+    // On its way to join a survival or a pack: join first (the group needs it there in time), buy later.
+    if (!busy(p) && this.goal?.kind === 'totem' && (this.goal.totem.kind === 'survival' || this.gathers(this.goal.totem))) return false;
     const key = this.armKey();
     if (this.armRoll?.key !== key) this.armRoll = { key, wants: disarmed || this.rng.next() < lean(unarmed ? ARM_WISH_UNARMED : ARM_WISH, this.personality) };
     if (!this.armRoll.wants && !disarmed) return false;
@@ -1839,19 +2364,19 @@ export class BotBrain {
     const keen = disarmed || unarmed;
     // Armed, it detours only a little for a better weapon. Unarmed with nothing to kill for, it goes a bit
     // further, and otherwise keeps playing until a shack is nearer. With a quest to kill for, it goes however far.
-    const reach = !keen ? ARM_DETOUR : killing ? Infinity : ARM_DETOUR * 2;
-    // The nearest shack of each kind within reach: what those sell is what it can choose from.
+    const reach = !keen ? ARM_DETOUR : killing || hunt ? Infinity : ARM_DETOUR * 2;
+    // The best shop of each kind within reach, for its prices and the walk: what those sell is what it can choose from.
     const near = new Map<ShackKind, Shack>();
-    for (const s of sim.shacks) {
-      const d = dist(p.pos, s.pos);
-      const cur = near.get(s.kind);
-      if (d <= reach && (!cur || d < dist(p.pos, cur.pos))) near.set(s.kind, s);
+    for (const kind of ['melee', 'ranged'] as const) {
+      const best = bestShop(sim, p.pos, kind, reach);
+      if (best) near.set(kind, best.shop);
     }
+    const cost = (w: Weapon) => priceAt(weaponSpec(w)!.price, near.get(shackFor(w))!.price);
     if (!near.has('melee') && !near.has('ranged')) return false;
-    const useful = (w: Weapon) => w !== p.carried && !(killing && w === 'shield') && near.has(shackFor(w));
-    const likes = weaponsLiked(this.personality).filter(({ weapon: w }) => useful(w) && weaponSpec(w)!.price * (keen ? 1 : ARM_RESERVE) <= p.coins);
+    const useful = (w: Weapon) => w !== p.carried && !(killing && w === 'shield') && !(hunt && weaponClass(w) !== 'bow') && near.has(shackFor(w));
+    const likes = weaponsLiked(this.personality).filter(({ weapon: w }) => useful(w) && cost(w) * (keen ? 1 : ARM_RESERVE) <= p.coins);
     // With only the slingshot and none it likes within reach: the cheapest it can pay for.
-    const cheapest = keen ? WEAPONS.filter((w) => useful(w.id) && w.price <= p.coins).sort((a, b) => a.price - b.price)[0]?.id : undefined;
+    const cheapest = keen ? WEAPONS.filter((w) => useful(w.id) && cost(w.id) <= p.coins).sort((a, b) => cost(a.id) - cost(b.id))[0]?.id : undefined;
     const item = likes.length ? this.pickLiked(likes) : cheapest;
     if (!item) {
       // Unarmed, it keeps checking: it goes as soon as it has the coins. Otherwise not again this life.
@@ -1877,19 +2402,19 @@ export class BotBrain {
     const price = bootSpec(BOT_BOOTS)!.price;
     const t = this.shoeTarget;
     if (t) {
-      if (p.boots !== 'plain' || sim.time > t.until || !sim.shacks.includes(t.shack) || p.coins < price || busy(p)) {
+      if (p.boots !== 'plain' || sim.time > t.until || !sim.shacks.includes(t.shack) || p.coins < priceAt(price, t.shack.price) || busy(p)) {
         if (p.boots === 'plain') this.shoeAgainAt = sim.time + SHOE_PATIENCE;
         this.shoeTarget = null;
         return false;
       }
       return true;
     }
-    if (p.boots !== 'plain' || p.coins < price || busy(p) || this.shooting || sim.time < this.shoeAgainAt) return false;
-    // A heist is played to its end; and on its way to a totem (a survival gathering waits for nobody), the totem first.
-    if (sim.heistOf(p)?.game || this.goal?.kind === 'totem') return false;
-    let best: Shack | undefined;
-    for (const s of sim.shacks) if (s.kind === 'boots' && (!best || dist(p.pos, s.pos) < dist(p.pos, best.pos))) best = s;
-    if (!best || dist(p.pos, best.pos) > SHOE_DETOUR) return false;
+    if (p.boots !== 'plain' || busy(p) || this.shooting || sim.time < this.shoeAgainAt) return false;
+    // On its way to a totem (a survival gathering waits for nobody), the totem first.
+    if (this.goal?.kind === 'totem') return false;
+    if (p.coins < priceAt(price, priceMin('boots'))) return false;
+    const best = bestShop(sim, p.pos, 'boots', SHOE_DETOUR, price)?.shop;
+    if (!best || p.coins < priceAt(price, best.price)) return false;
     this.shoeTarget = { shack: best, until: sim.time + SHOE_PATIENCE + dist(p.pos, best.pos) / WALK_SPEED };
     return true;
   }
@@ -1926,7 +2451,8 @@ export class BotBrain {
     if (drop) {
       const gap = dist(p.pos, drop.pos);
       if (gap > GRAB_RANGE - 0.8) this.moveTo(input, drop.pos, gap > 10 && p.stamina > 1);
-      else if (this.sim.grabbable(p)) input.interact = true;
+      // A fresh press: E still held from picking up something else picks up nothing.
+      else if (this.sim.grabbable(p)) input.interact = !p.input.interact;
       // E does something else here (a totem, a flower): leave it.
       else if (!p.action && !p.ritual) this.skipDrops.add(drop.id);
       return;
@@ -1973,11 +2499,12 @@ export class BotBrain {
   private pickVictim(): { q: Player; seen: boolean } | undefined {
     const sim = this.sim;
     const p = this.player;
+    const guarded = this.protecting;
     const cur = this.targetPlayer !== null ? sim.player(this.targetPlayer) : undefined;
     let best: { q: Player; seen: boolean } | undefined;
     let bestScore = Infinity;
     for (const q of sim.players) {
-      if (q === p || q.ghost) continue;
+      if (q === p || q.ghost || guarded?.target === q.id || this.outOfReach(q) || !sim.killPays(p, q)) continue;
       const seen = sim.canSeePlayer(p, q);
       const s = seen ? undefined : this.sightings.get(q.id);
       if (!seen && !s) continue;
@@ -1986,6 +2513,8 @@ export class BotBrain {
       if (s) score += 8 + (sim.time - s.t) * 1.5;
       if (q.quest?.kind === 'angel') score += 15; // an angel is out for devils: it fights back
       if (sim.isPrey(p, q)) score -= 30; // a survivor pays a big bounty
+      if (this.raid && p.village && q.village === p.village) score += NEIGHBOUR_COST;
+      score += POOR_COST * (1 - sim.killLoot(q) / sim.payAt(q.pos).kill); // (everyone's coins are on their name tag)
       if (q === cur) score -= 6;
       if (sim.time < q.safeUntil) score += 30;
       if (score < bestScore) {
@@ -1999,31 +2528,43 @@ export class BotBrain {
 
   // ---- survival ------------------------------------------------------------------
 
-  /** Whether the bot can get inside a gathering's ring before the survival starts. */
+  /** Whether the bot can get inside a gathering's ring before the survival starts, or while others would still wait for a pack. */
   private canMakeGathering(t: Totem): boolean {
     const p = this.player;
-    const d = Math.max(0, dist(p.pos, t.pos) - (SURVIVAL_RANGE - 2));
-    const left = t.gatherUntil! - this.sim.time - 0.5;
+    const d = Math.max(0, dist(p.pos, t.pos) - (t.kind === 'devil' ? PACK_RANGE : SURVIVAL_RANGE - 2));
+    const left = t.gatherUntil === undefined ? PACK_WAIT : t.gatherUntil - this.sim.time - 0.5;
     // In plain shoes the sprint is soon over: walking after that.
     const sprint = p.boots === 'plain' ? Math.min(left, p.stamina) : left;
     return d < (sprint * sprintSpeed(p.skills) + (left - sprint) * WALK_SPEED) * 0.85;
   }
 
-  /** A bot that sees a survival being gathered may go and join it. */
+  /** Whether it can go with who waits at a devil totem: with a weapon or the coins for one, and none of them of another village. (Any other gathering is for everyone.) */
+  private fitsPack(t: Totem): boolean {
+    if (t.kind !== 'devil') return true;
+    const home = this.player.village;
+    return (this.armedFor('devil') || this.canArm()) && (!home || this.sim.packWaiting(t).every((q) => !q.village || q.village === home));
+  }
+
+  /** Whether it can buy a weapon to kill with somewhere, with coins to spare: it does so on the way. */
+  private canArm(): boolean {
+    return this.player.coins >= PACK_PURSE && this.sim.shacks.some((s) => s.kind === 'melee' || s.kind === 'ranged');
+  }
+
+  /** A bot that sees a survival being gathered, or others waiting at a devil totem, may go and join them. */
   private maybeJoinSurvival() {
     const p = this.player;
-    if (p.ghost || busy(p) || p.ritual || this.gang || this.shooting) return;
-    if (this.goal?.kind === 'totem' && this.goal.totem.gatherUntil !== undefined) return;
+    if (p.ghost || p.crown || busy(p) || p.ritual || this.gang || this.shooting || this.protecting) return;
+    if (this.goal?.kind === 'totem' && this.gathers(this.goal.totem)) return;
     for (const t of this.sim.totems) {
-      // The call is heard some way off, and the gathering is seen from further than a totem.
-      const noticed = this.sim.canSeeTotem(p, t) || within(p.pos, t.pos, SURVIVAL_CALL_RANGE);
-      if (t.gatherUntil === undefined || !noticed || !this.canMakeGathering(t)) continue;
-      const key = `${t.id}@${t.gatherUntil}`;
+      // The call for a survival is heard some way off, and a gathering is seen from further than a totem.
+      const noticed = this.sim.canSeeTotem(p, t) || (t.kind === 'survival' && within(p.pos, t.pos, SURVIVAL_CALL_RANGE));
+      if (!this.gathers(t) || !noticed || !this.canMakeGathering(t) || !this.fitsPack(t)) continue;
+      const key = `${t.id}@${t.gatherUntil ?? t.readyAt}`;
       if (!this.joinRolls.has(key)) {
         if (this.joinRolls.size > 50) this.joinRolls.clear();
         // Mid-hunt, it is less tempting.
         const k = this.known.size ? 0.4 : 1;
-        this.joinRolls.set(key, this.rng.next() < lean(SURVIVAL_JOIN, this.personality) * k);
+        this.joinRolls.set(key, this.rng.next() < lean(t.kind === 'devil' ? PACK_JOIN : SURVIVAL_JOIN, this.personality) * k);
       }
       if (!this.joinRolls.get(key)) continue;
       this.goal = { kind: 'totem', totem: t };
@@ -2188,7 +2729,7 @@ export class BotBrain {
   /** Whether to call for a duel now, with this chance: only when free, and not mid-hunt. */
   private wantsDuel(chance: number): boolean {
     const p = this.player;
-    if (p.ghost || busy(p) || p.duelSeek || p.ritual || this.ritualWanted || (this.mode === 'hunt' && this.known.size > 0)) return false;
+    if (p.ghost || busy(p) || this.protecting || p.duelSeek || p.ritual || this.ritualWanted || (this.mode === 'hunt' && this.known.size > 0)) return false;
     return this.rng.next() < chance;
   }
 
@@ -2211,7 +2752,9 @@ export class BotBrain {
     const sim = this.sim;
     const p = this.player;
     const revenge = p.quest?.kind === 'revenge';
-    const foe = revenge ? sim.revengeFoe(p) : sim.duelFoe(p);
+    const marks = this.mode === 'mark' ? sim.marksOf(p).filter((q) => !q.ghost).sort((a, b) => dist(p.pos, a.pos) - dist(p.pos, b.pos)) : [];
+    const mark = marks.find((q) => q.id === p.markSense?.id) ?? marks[0];
+    const foe = mark ?? (revenge ? sim.revengeFoe(p) : sim.duelFoe(p));
     if (!foe) return;
     const inSight = !foe.ghost && sim.canSeePlayer(p, foe) && within(p.pos, foe.pos, DUEL_SIGHT);
     if (inSight || sim.foeCompasses(p).some((c) => c.foe === foe)) this.foeTrail = { pos: { ...foe.pos }, t: sim.time };
@@ -2228,7 +2771,7 @@ export class BotBrain {
     }
     this.foeTrail = null;
     // Lost them: sense them again, or gather flowers until the Sixth sense allows it.
-    if (revenge && !foe.ghost && p.senseEnergy >= SENSE_COST.revenge) input.sense = true;
+    if ((revenge || mark) && !foe.ghost && p.senseEnergy >= SENSE_COST.revenge) input.sense = true;
     else if (!revenge && sim.canRitual(p, 'compass')) this.ritualWanted = 'compass';
     else this.gather(input);
   }
@@ -2240,6 +2783,13 @@ export class BotBrain {
       return;
     }
     const victim = this.pickVictim();
+    const raid = p.quest?.kind === 'devil' ? this.raid : null;
+    // (Whoever is still on the way when the first of them get there goes on.)
+    if (raid && (!raid.there || (raid.on && !within(p.pos, raid.target, WRECK_RANGE))) && !(victim?.seen && within(p.pos, victim.q.pos, RAID_SIGHT))) {
+      this.search = null;
+      this.march(input, raid);
+      return;
+    }
     const shack = p.quest?.kind === 'devil' && !this.gang ? this.shackToWreck() : undefined;
     if (shack && !(victim?.seen && dist(p.pos, victim.q.pos) < WRECK_IGNORE)) {
       this.search = null;
@@ -2261,15 +2811,17 @@ export class BotBrain {
     this.engage(input, q);
   }
 
-  /** The nearest shack a devil could bring down for the reward: not its own, and only with a weapon that does harm. */
+  /** The nearest shack a devil could bring down for the reward: not its own, no waypoint (it pays too little to bother) or monument
+   * (far too many hits for the time it has), and only with a weapon that does harm. */
   private shackToWreck(): Shack | undefined {
     const p = this.player;
     const cls = weaponClass(p.item);
     if (cls !== 'blade' && !(cls === 'bow' && p.item !== 'slingshot')) return undefined;
+    const pack = this.sim.packOf(p);
     let best: Shack | undefined;
     for (const s of this.sim.shacks) {
       const d = dist(p.pos, s.pos);
-      if (s.owner !== p.id && d <= WRECK_RANGE && (!best || d < dist(p.pos, best.pos))) best = s;
+      if (shackSpec(s.kind).botsWreck && s.owner !== p.id && !(p.village && s.village === p.village) && !pack.some((q) => q.id === s.owner) && this.protecting?.shack !== s.id && d <= WRECK_RANGE && (!best || d < dist(p.pos, best.pos))) best = s;
     }
     return best;
   }
@@ -2278,7 +2830,7 @@ export class BotBrain {
   private wreck(input: PlayerInput, s: Shack) {
     const p = this.player;
     const d = dist(p.pos, s.pos);
-    const reach = weaponClass(p.item) === 'bow' ? 12 : shackRadius(s.kind) + (weaponSpec(p.item)?.strike?.range ?? SWORD_RANGE) - 0.4;
+    const reach = weaponClass(p.item) === 'bow' ? 12 : shackRadius(s) + (weaponSpec(p.item)?.strike?.range ?? SWORD_RANGE) - 0.4;
     if (d > reach || !this.nav.clearLine(p.pos, s.pos)) {
       this.moveTo(input, s.pos, d > reach + 4 && p.stamina > 1);
       return;
@@ -2295,7 +2847,8 @@ export class BotBrain {
   private mateInTheWay(q: Player | Deer): boolean {
     const sim = this.sim;
     const p = this.player;
-    const mates = p.quest?.kind === 'survival' ? sim.survivalGroup(p) : [...((this.gang ?? this.team)?.members ?? [])].map((id) => sim.player(id));
+    // In anger it means only the one who angered it: everyone else is spared.
+    const mates = this.rage ? sim.players : p.quest?.kind === 'survival' ? sim.survivalGroup(p) : this.gang ? [...this.gang.members].map((id) => sim.player(id)) : p.quest?.kind === 'devil' ? sim.packOf(p) : this.mode === 'defend' ? sim.players.filter((m) => m.village === p.village && within(m.pos, p.pos, 25)) : this.team ? sim.players.filter((m) => within(m.pos, p.pos, 25)) : []; // (hunting deer is no reason to hit anyone)
     if (!mates.length) return false;
     const toQ = heading(sub(q.pos, p.pos));
     const dq = dist(p.pos, q.pos);
@@ -2308,13 +2861,14 @@ export class BotBrain {
       if (cls === 'blade') {
         const strike = weaponSpec(p.item)?.strike;
         const reach = strike?.range ?? SWORD_FINISHER_RANGE;
-        if (d <= reach + 0.5 && Math.abs(angleDiff(heading(rel), toQ)) <= (strike?.arc ?? SWORD_ARC) + 0.2) return true;
+        const lunge = this.team ? (strike?.lunge ?? SWORD_LUNGE) + 0.5 : 0; // (and they may walk on during the swing)
+        if (d <= reach + 0.5 + lunge && Math.abs(angleDiff(heading(rel), toQ)) <= (strike?.arc ?? SWORD_ARC) + 0.2) return true;
       } else {
         const along = (rel.x * Math.sin(toQ) + rel.z * Math.cos(toQ));
         const lateral = Math.abs(rel.x * Math.cos(toQ) - rel.z * Math.sin(toQ));
         // (A shot that misses a deer flies on, into whoever is on the other side of the circle.)
-        const beyond = this.team && p.item !== 'slingshot' ? 5 : 1;
-        if (along > 0 && along < dq + beyond && lateral < (this.team ? 0.9 : 1.6)) return true;
+        const beyond = this.team && p.item !== 'slingshot' ? 12 : 1;
+        if (along > 0 && along < dq + beyond && lateral < (this.team ? 1.2 : 1.6)) return true;
       }
     }
     return false;
@@ -2323,16 +2877,20 @@ export class BotBrain {
   /**
    * Fight a player in sight: with a blade up close, with a bow from a distance, with the slingshot to stun them
    * (for someone else to kill), or with a shield held up and pushed into them to take their weapon. With nothing
-   * to gain by a kill, it backs off.
+   * to gain by a kill, it backs off, unless they angered it.
    */
   private engage(input: PlayerInput, q: Player) {
+    if (this.outOfReach(q)) {
+      this.gather(input);
+      return;
+    }
     const sim = this.sim;
     const p = this.player;
     const d = dist(p.pos, q.pos);
     const toQ = heading(sub(q.pos, p.pos));
     const cls = weaponClass(p.item);
-    // A kill that pays nothing is not worth trying: keep away instead.
-    if (!cls || !sim.killPays(p, q)) {
+    // A kill that pays nothing is not worth trying, and in some zones bots do not fight: keep away instead.
+    if (!cls || !this.mayFight(q) || !(sim.killPays(p, q) || this.rage?.id === q.id || (this.mode === 'defend' && this.enemy?.id === q.id))) {
       this.steer(input, add(p.pos, scale(norm(sub(p.pos, q.pos)), 4)), d < 12 && p.stamina > 0.5);
       return;
     }
@@ -2348,6 +2906,7 @@ export class BotBrain {
         return;
       }
       if (d > 0.9) this.moveTo(input, q.pos, d > 6 && p.stamina > 0.5);
+      if (this.guardUp(input, q) || this.approachBow(input, q, 1, false)) return;
       if (d < 4) {
         // Up close the shield goes up and stays up, facing them, while it walks in.
         if (!sim.isBlocking(p) && sim.time >= p.readyAt) input.use = true;
@@ -2359,6 +2918,14 @@ export class BotBrain {
     }
     if (cls === 'blade') {
       const reach = weaponSpec(p.item)?.strike?.range ?? SWORD_RANGE;
+      if (hasShield(p.item)) {
+        // Behind the shield while they shoot or swing, still walking in; it strikes once that is over.
+        if (this.guardUp(input, q)) {
+          if (d > reach - 0.6) this.moveTo(input, q.pos, false);
+          return;
+        }
+      }
+      if (this.approachBow(input, q, reach, !hasShield(p.item))) return;
       const inside = weaponSpec(p.item)?.strike?.minRange ?? 0;
       // Too close for a spear's point: step back first.
       if (d < inside + 0.3) {
@@ -2367,9 +2934,16 @@ export class BotBrain {
         return;
       }
       if (d > reach - 0.6) this.moveTo(input, q.pos, d > 4 && p.stamina > 0.5);
-      if (d <= reach - 0.3 && sim.time >= p.readyAt && !p.action && sim.time >= q.safeUntil && !this.mateInTheWay(q)) {
-        input.use = true;
-        input.aim = toQ;
+      if (d <= reach - 0.3 && sim.time >= p.readyAt && !p.action && sim.time >= q.safeUntil) {
+        if (!this.mateInTheWay(q)) {
+          input.use = true;
+          input.aim = toQ;
+        } else {
+          // A friend would be hit too: circle around q until they would not. (Now and then the other way, or friends circle side by side.)
+          if (this.rng.next() < 0.02) this.strafe *= -1;
+          input.move = scale(v(Math.cos(toQ), -Math.sin(toQ)), this.strafe);
+          input.face = toQ;
+        }
       }
       if (p.action) input.aim = toQ;
       return;
@@ -2392,6 +2966,8 @@ export class BotBrain {
     input.face = aim;
     // The arrow arcs: aim it to come down where the target will be.
     input.aimDist = dist(p.pos, lead);
+    // Up in a zeppelin: aim over the rail. (What falls short hits the zeppelin.)
+    if (sim.aloft(q)) input.aimY = sim.footing(q) + GONDOLA_RAIL + 0.7;
     const mateInTheWay = this.mateInTheWay(q);
     if (mateInTheWay) {
       // A friend in the line of fire: step aside for a clear shot, and turn a drawn bow away from them.
@@ -2404,6 +2980,101 @@ export class BotBrain {
       input.use = true;
       input.aim = aim;
     }
+  }
+
+  /** Whether q carries something that kills from afar. */
+  private hasBow(q: Player): boolean {
+    return q.item !== 'slingshot' && weaponClass(q.item) === 'bow';
+  }
+
+  /** Raise the shield, or keep it up, if q is about to hit it or an arrow is about to land. Returns whether it does. */
+  private guardUp(input: PlayerInput, q: Player): boolean {
+    const sim = this.sim;
+    const p = this.player;
+    if (!this.tactics || p.action?.kind === 'swing') return false;
+    let from: Vec2 | null = null;
+    let by = q.id;
+    for (const a of sim.arrows) {
+      if (a.owner === p.id) continue;
+      const rel = sub(p.pos, a.pos);
+      const speed = a.speed ?? ARROW_SPEED;
+      const ahead = dot(rel, a.dir);
+      if (ahead < 0 || ahead > speed * GUARD_ARROW || Math.abs(rel.x * a.dir.z - rel.z * a.dir.x) > 1) continue;
+      from = a.pos;
+      by = a.owner;
+      break;
+    }
+    const act = q.action;
+    if (!from && act && act.kind !== 'block' && sim.time - act.start >= GUARD_REACTION) {
+      const d = dist(p.pos, q.pos);
+      const range = act.kind === 'draw' ? shotStats(q.item).maxRange : (weaponSpec(q.item)?.strike?.range ?? SWORD_FINISHER_RANGE) + SWORD_LUNGE + 0.3;
+      if (d < range && Math.abs(angleDiff(heading(sub(p.pos, q.pos)), q.facing)) < (act.kind === 'draw' ? LOOKS_AT : BLOCK_ARC)) from = q.pos;
+    }
+    if (!from) return false;
+    // One roll of its reflex per attack: a draw and the arrow it lets go are the same one.
+    const r = this.guardRoll;
+    if (r?.by === by && sim.time - r.last < 0.1) r.last = sim.time;
+    else this.guardRoll = { by, last: sim.time, up: this.rng.next() < (this.personality.reflex ?? 0.7) };
+    if (!this.guardRoll!.up) return false;
+    input.block = true;
+    input.aim = input.face = heading(sub(from, p.pos));
+    return true;
+  }
+
+  /**
+   * With a blade and no shield, running straight at someone with a bow is asking to be shot. From some way off it
+   * sneaks, around their line of sight and toward their back. If they are on to it, it runs: straight while
+   * they reload, zigzagging while they can shoot. With a shield it does not sneak (`sneaks`), only the rest. Returns whether it moves this way (otherwise: just go for them).
+   */
+  private approachBow(input: PlayerInput, q: Player, reach: number, sneaks: boolean): boolean {
+    const sim = this.sim;
+    const p = this.player;
+    // (A gang attacks all at once: that is its own tactic.)
+    if (!this.tactics || !this.hasBow(q) || this.mode === 'gang') return false;
+    const d = dist(p.pos, q.pos);
+    if (d < STALK_RUSH || p.action) return false;
+    const shot = shotStats(q.item);
+    if (d > Math.min(STALK_FROM, shot.maxRange)) return false;
+    const now = sim.time;
+    let s = this.stalk;
+    // (Lost from sight for a while, or someone else: a new approach.)
+    if (!s || s.id !== q.id || now - s.last > 5) s = this.stalk = { id: q.id, since: now, last: now, lookedAt: null };
+    s.last = now;
+    const toP = heading(sub(p.pos, q.pos));
+    const off = angleDiff(toP, q.facing);
+    const looks = Math.abs(off) < LOOKS_AT && sim.canSeePlayer(q, p);
+    if (!looks) s.lookedAt = null;
+    else s.lookedAt ??= now;
+    const aims = looks && q.action?.kind === 'draw';
+    const noticed = s.lookedAt !== null && now - s.lookedAt > STALK_NOTICED;
+    const reloading = !q.action && q.readyAt > now;
+    if (reloading && (looks || !p.sneaking) && (d - reach) / sprintSpeed(p.skills) < q.readyAt - now + shot.draw) {
+      // Their next shot comes too late.
+      this.moveTo(input, q.pos, p.stamina > 0.3);
+      return true;
+    }
+    if (aims || noticed) {
+      if (!this.nav.clearLine(p.pos, q.pos)) return false;
+      if (now >= this.weaveUntil) {
+        this.strafe *= -1;
+        this.weaveUntil = now + this.rng.range(WEAVE_MIN, WEAVE_MAX);
+      }
+      this.steer(input, add(p.pos, scale(fromHeading(toP + Math.PI + WEAVE_ANGLE * this.strafe), 4)), p.stamina > 0.3);
+      return true;
+    }
+    if (!sneaks || now - s.since > STALK_PATIENCE) return false;
+    const behind = !sim.inView(q, p.pos);
+    // Behind someone who walks on, it has to keep up, and they cannot see it anyway.
+    if (behind && len(q.vel) > WALK_SPEED * SNEAK_SPEED * 0.8) return false;
+    input.sneak = true;
+    if (behind) this.moveTo(input, q.pos, false);
+    else {
+      // Around them, away from where they look, closing in on the way.
+      const side = off >= 0 ? 1 : -1;
+      const at = add(q.pos, scale(fromHeading(q.facing + side * Math.min(Math.PI, Math.abs(off) + 0.7)), Math.max(STALK_RUSH, d * 0.75)));
+      this.moveTo(input, at, false);
+    }
+    return true;
   }
 
   /**
@@ -2512,7 +3183,7 @@ export class BotBrain {
     let bestD = 90;
     let bestSeen = false;
     for (const q of sim.players) {
-      if (q === p || q.ghost || q.quest?.kind !== 'devil') continue;
+      if (q === p || q.ghost || q.quest?.kind !== 'devil' || this.outOfReach(q)) continue;
       const seen = sim.canSeePlayer(p, q);
       const s = this.sightings.get(q.id);
       if (!seen && (!s || sim.time - s.t > 10)) continue;
@@ -2678,7 +3349,6 @@ export class BotBrain {
     for (; i < events.length; i++) {
       const e = events[i];
       this.heardSeq = e.seq;
-      if (e.type === 'rob' && e.involves[1] === p.id && this.mind) this.mind.robbedAt = e.t;
       const range = NOISE[e.type];
       const who = e.involves[0];
       if (!range || !e.at || who === undefined || who === p.id || dist(e.at, p.pos) > range) continue;
@@ -2696,7 +3366,6 @@ export class BotBrain {
     const p = this.player;
     this.totems.update(sim, p);
     this.watchPlayers();
-    this.watchStashes();
     const now = sim.time;
     if (p.ghost) {
       this.known.clear();
@@ -2720,10 +3389,10 @@ export class BotBrain {
       return;
     }
     if (this.clue && now - this.clue.t > CLUE_SECONDS) this.clue = null;
-    // Someone picking something: that is where the flowers are.
+    // Someone picking something, not a mushroom: that is where the flowers are.
     let nearest = PICKER_SEEN;
     for (const q of sim.players) {
-      if (q === p || q.ghost || q.pickTarget === null) continue;
+      if (q === p || q.ghost || q.pickTarget === null || sim.picksMushroom(q)) continue;
       const d = dist(p.pos, q.pos);
       if (d > nearest || !sim.inView(p, q.pos) || !sim.canSeePlayer(p, q)) continue;
       nearest = d;
@@ -2763,9 +3432,156 @@ export class BotBrain {
     this.explore(input);
   }
 
-  // ---- heists ----------------------------------------------------------------
+  // ---- the hidden crown ------------------------------------------------------
 
-  /** Whether it is playing in a running heist. */
+  /** Looks for whoever hides with the crown, or hides with it. */
+  private playCrown(input: PlayerInput) {
+    const { sim, player: p } = this;
+    const spot = p.crown ? sim.crowns.find((c) => c.wearer === p.id) : this.goal?.kind === 'crown' ? this.goal.spot : undefined;
+    if (!spot) return;
+    if (p.crown) return this.hideCrown(input, spot);
+    const wearer = spot.wearer === null ? undefined : sim.player(spot.wearer);
+    if (!wearer || sim.canSeePlayer(p, wearer)) {
+      // There it is: get to it before the others do.
+      const at = wearer ? wearer.pos : spot.pos;
+      const d = dist(p.pos, at);
+      this.moveTo(input, at, d > 3 && p.stamina > 0.5 && !p.exhausted);
+      if (d < CROWN_REACH - 0.2) input.interact = true;
+      return;
+    }
+    this.seekCrown(input, spot, wearer.id);
+  }
+
+  /**
+   * Looks for whoever hides with the crown, always on the move: from one hiding place to the next, circling each while
+   * looking into it. Around the last glint or sighting if there was one, otherwise all around where it was taken.
+   */
+  private seekCrown(input: PlayerInput, spot: CrownSpot, wearer: number) {
+    const { sim, player: p } = this;
+    const now = sim.time;
+    // The freshest trail. (Where they were when they took it says nothing: they ran off unseen.)
+    const seen = this.sightings.get(wearer);
+    let trail = spot.known;
+    if (seen && seen.t > spot.hiddenAt && seen.t > trail.at) {
+      // Off they went, that way: look further on.
+      const speed = len(seen.vel);
+      trail = { pos: speed > 3 ? wrap(add(seen.pos, scale(seen.vel, CROWN_AHEAD / speed))) : seen.pos, at: seen.t };
+    }
+    const since = trail.at;
+    // Still a long way off, or it was right there a moment ago: run.
+    if (dist(p.pos, trail.pos) > (now - trail.at < CROWN_FRESH ? 10 : CROWN_HUNT)) return this.moveTo(input, trail.pos, p.stamina > 2 && !p.exhausted);
+    let hunt = this.crownHunt;
+    if (hunt?.id !== spot.id || hunt.since !== since) {
+      hunt = this.crownHunt = { id: spot.id, since, looked: [], at: null, from: null, way: this.rng.next() < 0.5 ? 1 : -1 };
+    }
+    if (hunt.from !== null && now - hunt.from > CROWN_SPOT_SECONDS + 0.4) {
+      hunt.looked.push(hunt.at!);
+      hunt.at = null;
+    }
+    if (!hunt.at) {
+      hunt.at = this.crownHaunt(trail, hunt.looked);
+      hunt.from = null;
+      // Looked everywhere: once more, for they may have moved.
+      if (!hunt.at) hunt.looked = [];
+    }
+    const at = hunt.at ?? trail.pos;
+    const d = dist(p.pos, at);
+    if (d > CROWN_CIRCLE + 1) this.moveTo(input, at, d > 9 && p.stamina > 1.5 && !p.exhausted);
+    else {
+      const off = heading(sub(p.pos, at)) + 0.7 * hunt.way;
+      this.moveTo(input, wrap(add(at, scale(fromHeading(off), CROWN_CIRCLE))), false);
+    }
+    if (hunt.at && d < STARE_FROM) {
+      hunt.from ??= now;
+      if (d > 0.2) input.face = heading(sub(at, p.pos));
+    }
+  }
+
+  /** The next bush or tree to look behind for the crown: close by, close to the trail, and not where others look already. */
+  private crownHaunt(trail: { pos: Vec2; at: number }, looked: Vec2[]): Vec2 | null {
+    const { sim, player: p } = this;
+    // How far they can have got since.
+    const reach = Math.min(CROWN_HUNT, 12 + WALK_SPEED * 1.4 * (sim.time - trail.at));
+    const others = sim.players.filter((q) => q !== p && !q.ghost && within(q.pos, trail.pos, reach + 8) && sim.canSeePlayer(p, q));
+    const places = [
+      ...sim.world.bushesNear(trail.pos, reach).map((b) => ({ pos: b.pos, cost: 0 })),
+      ...sim.world.treesNear(trail.pos, reach).map((t) => ({ pos: t.pos, cost: 5 })),
+    ];
+    let best: Vec2 | null = null;
+    let bestScore = Infinity;
+    for (const { pos, cost } of places) {
+      if (looked.some((l) => dist(l, pos) < 1)) continue;
+      const score =
+        cost + 0.7 * dist(p.pos, pos) + 0.4 * dist(trail.pos, pos) + this.rng.range(0, 8) +
+        others.reduce((n, q) => n + Math.max(0, 8 - dist(q.pos, pos)), 0);
+      if (score < bestScore) {
+        bestScore = score;
+        best = { ...pos };
+      }
+    }
+    return best;
+  }
+
+  /**
+   * With the crown on, never in one place for long: it dashes far away while nobody can see it (or the crown has just
+   * given it away anyway), and otherwise slips from bush to bush. Runs from whoever sees it and comes close.
+   */
+  private hideCrown(input: PlayerInput, spot: CrownSpot) {
+    const { sim, player: p } = this;
+    const now = sim.time;
+    const dash = now < p.crown!.veilUntil;
+    const glint = spot.glint?.at ?? 0;
+    const hunter = dash
+      ? undefined
+      : sim.players.find((q) => q !== p && !q.ghost && within(q.pos, p.pos, CROWN_FLEE) && sim.canSeePlayer(q, p) && sim.canSeePlayer(p, q));
+    let plan = this.crownPlan;
+    const there = !!plan && dist(p.pos, plan.hideout) < 0.5;
+    if (there && plan!.leaveAt === null) plan!.leaveAt = now + this.rng.range(1, 4);
+    const fresh = !plan || plan.id !== spot.id || plan.glint !== glint;
+    if (fresh || (hunter && (!plan!.run || there)) || (!dash && plan!.leaveAt !== null && now > plan!.leaveAt)) {
+      const flee = dash || !!hunter;
+      plan = this.crownPlan = { id: spot.id, hideout: this.crownBush(spot, flee), glint, run: flee, leaveAt: null };
+    } else if (!dash && !hunter) plan!.run = false;
+    const d = dist(p.pos, plan!.hideout);
+    // (Crouching before it can be seen again.)
+    const run = plan!.run && d > 1.5 && (!dash || p.crown!.veilUntil - now > 0.3);
+    input.sneak = !run;
+    if (d > 0.4) this.moveTo(input, plan!.hideout, run && p.stamina > 0.3 && !p.exhausted);
+  }
+
+  /**
+   * The next bush to hide in with the crown, anywhere: fleeing, as far as it can get from the others and from here; otherwise
+   * one not too far. With nobody around to be paid for, back toward where they look for it.
+   */
+  private crownBush(spot: CrownSpot, flee: boolean): Vec2 {
+    const { sim, player: p } = this;
+    const seen = sim.players.filter((q) => q !== p && !q.ghost && within(q.pos, p.pos, CROWN_HUNT + 15) && sim.canSeePlayer(p, q));
+    const lonely = !sim.crownSeekers(spot).length;
+    let best: Vec2 | null = null;
+    let bestScore = Infinity;
+    for (const b of sim.world.bushesNear(p.pos, CROWN_RUN)) {
+      const d = dist(b.pos, p.pos);
+      if (d < CROWN_MOVE || this.nav.isBlocked(b.pos)) continue;
+      const nearest = Math.min(flee ? 40 : 15, ...seen.map((q) => dist(q.pos, b.pos)));
+      let score = flee ? -1.5 * nearest - 0.7 * d + this.rng.range(0, 10) : 0.4 * d - 2 * nearest + this.rng.range(0, 15);
+      if (lonely) score += 1.5 * dist(spot.known.pos, b.pos);
+      // Not right past someone.
+      const way = norm(sub(b.pos, p.pos));
+      for (const q of seen) {
+        const to = sub(q.pos, p.pos);
+        const along = to.x * way.x + to.z * way.z;
+        if (along > 0 && along < d && Math.abs(to.x * way.z - to.z * way.x) < 4) score += 20;
+      }
+      if (score < bestScore) {
+        bestScore = score;
+        best = { ...b.pos };
+      }
+    }
+    return best ?? sim.world.findLand(this.rng, p.pos, CROWN_MOVE, CROWN_RUN);
+  }
+
+  // ---- mushrooms and deer -----------------------------------------------------
+
   /** The nearest mushroom it can see and cares for, if any. */
   private seenMushroom(): Mushroom | undefined {
     const p = this.player;
@@ -2781,6 +3597,79 @@ export class BotBrain {
       this.mushroomRolls.set(m.id, (wants = this.rng.next() < lean(MUSHROOM_WISH, this.personality)));
     }
     return wants;
+  }
+
+  /** Whose pocket it is after, until when; and when it looks for the next one. */
+  private stealFrom: { id: number; until: number } | null = null;
+  private nextStealAt = 0;
+  /** Whom it found to be robbed already, and until when it leaves them alone. */
+  private readonly emptyPockets = new Map<number, number>();
+
+  /** Whether it is after someone's pocket: it goes on with the one it chose, or now and then chooses one. */
+  private stealing(): boolean {
+    const { sim, player: p } = this;
+    const keen = sim.world.zoneAt(p.pos).thieves ?? 0;
+    if (!keen || this.only || p.ride || this.joinsSurvival()) return false;
+    const s = this.stealFrom;
+    if (s) {
+      const q = sim.player(s.id);
+      // (If something else came up in between, that was that.)
+      if (this.mode === 'steal' && q && sim.time < s.until && !sim.robbing.has(p.id) && this.robbable(q, STEAL_SIGHT * 1.5)) return true;
+      this.stealFrom = null;
+      this.nextStealAt = sim.time + STEAL_REST;
+      return false;
+    }
+    // (Not halfway a game of keep-up: that lets the others down.)
+    if (sim.time < this.nextStealAt || (this.goal?.kind === 'ball' && within(p.pos, this.goal.field.arena.center, this.goal.field.arena.radius))) return false;
+    this.nextStealAt = sim.time + STEAL_LOOK;
+    if (this.rng.next() >= lean(STEAL_WISH, this.personality) * keen) return false;
+    // The closest who is not going anywhere: a sneaker does not keep up with a walker.
+    const marks = sim.players.filter((q) => !q.sneaking && len(q.vel) < WALK_SPEED * SNEAK_SPEED && this.robbable(q, STEAL_SIGHT));
+    if (!marks.length) return false;
+    const q = marks.reduce((a, b) => (dist(p.pos, b.pos) < dist(p.pos, a.pos) ? b : a));
+    this.stealFrom = { id: q.id, until: sim.time + STEAL_PATIENCE };
+    this.mode = 'steal';
+    // Afterwards it chooses afresh what to do: whatever it was up to would pull it back.
+    this.headsFor(this.goal, null);
+    this.goal = null;
+    return true;
+  }
+
+  /** Whether q is worth sneaking up on: in sight, this close, with coins on their name tag, and not out to kill. */
+  private robbable(q: Player, range: number): boolean {
+    const { sim, player: p } = this;
+    if (q === p || q.ghost || !within(p.pos, q.pos, range) || q.coins < STEAL_WORTH || this.outOfReach(q) || this.threat(q)) return false;
+    return (this.emptyPockets.get(q.id) ?? 0) <= sim.time && sim.canSeePlayer(p, q);
+  }
+
+  /** Sneaks around someone to their back, and holds E there for as long as it takes. */
+  private pickPocket(input: PlayerInput) {
+    const { sim, player: p } = this;
+    const q = sim.player(this.stealFrom!.id)!;
+    const d = dist(p.pos, q.pos);
+    const toP = heading(sub(p.pos, q.pos));
+    input.sneak = d < STEAL_SNEAK;
+    if (sim.atPockets(p, q)) {
+      input.face = toP + Math.PI;
+      const why = sim.stealProblem(p, q);
+      if (q.robbed) {
+        // Someone was here before: it finds nothing, and tries someone else.
+        this.emptyPockets.set(q.id, sim.time + STEAL_COOLDOWN);
+        return;
+      }
+      if (!why) input.interact = input.pickpocket = true;
+      // Close behind them, and along with them when they move.
+      if (d > STEAL_RANGE - 0.6) this.steer(input, q.pos, false);
+      return;
+    }
+    if (!sim.inView(q, p.pos)) {
+      this.moveTo(input, q.pos, false);
+      return;
+    }
+    // Around them, out of the way they look, closing in.
+    const off = angleDiff(toP, q.facing);
+    const side = off >= 0 ? 1 : -1;
+    this.moveTo(input, add(q.pos, scale(fromHeading(q.facing + side * Math.min(Math.PI, Math.abs(off) + 0.8)), Math.max(STEAL_RANGE - 0.3, Math.min(d * 0.8, 8)))), false);
   }
 
   /** Whether it uses its slingshot on q in a fight. */
@@ -2802,7 +3691,12 @@ export class BotBrain {
   /** Whether it can herd deer now: nothing else on its hands that it has to finish. */
   freeToHerd(): boolean {
     const p = this.player;
-    return botType(this.personality) === 'socialite' && !this.only && !p.ghost && !p.ride && !busy(p) && !p.ritual && !p.duelSeek && !this.shooting && !this.gang && !this.hiding && !this.inHeist();
+    return botType(this.personality) === 'socialite' && !this.only && !p.ghost && !p.ride && !busy(p) && !p.ritual && !p.duelSeek && !this.shooting && !this.gang && !this.hiding && !this.protecting && !p.crown;
+  }
+
+  /** On its way to a survival gathering, which waits for nobody: not the time to start on something else. */
+  joinsSurvival(): boolean {
+    return this.goal?.kind === 'totem' && this.goal.totem.kind === 'survival';
   }
 
   /** Does its part in the herding team: goes where the team needs it, and uses its weapon on a deer that is close enough. */
@@ -2817,190 +3711,53 @@ export class BotBrain {
     this.attackDeer(input);
   }
 
+  /** The way closest to this one (heading) where a shot hits nobody: of all ways, the one with the most room if need be. */
+  private emptyWay(way: number): number {
+    const { sim, player: p } = this;
+    const others = sim.players.filter((q) => q !== p && !q.ghost && within(q.pos, p.pos, 20)).map((q) => ({ a: heading(sub(q.pos, p.pos)), wide: Math.atan2(1.5, dist(q.pos, p.pos)) }));
+    let best = way;
+    let bestRoom = -Infinity;
+    for (let i = 0; i < 16; i++) {
+      const a = way + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * (Math.PI / 8);
+      const room = Math.min(...others.map((o) => Math.abs(angleDiff(o.a, a)) - o.wide));
+      if (room > 0) return a;
+      if (room > bestRoom) [best, bestRoom] = [a, room];
+    }
+    return best;
+  }
+
   /** Strikes or shoots the nearest deer, once it is so close that it cannot get away, with no teammate in the way. */
   private attackDeer(input: PlayerInput) {
     const { sim, player: p } = this;
     const cls = weaponClass(p.item);
-    if (cls !== 'blade' && cls !== 'bow') return;
+    if (!killsDeer(p.item)) return;
     const strike = weaponSpec(p.item)?.strike;
     const reach = cls === 'bow' ? HERD_SHOT : (strike?.range ?? SWORD_RANGE);
     let prey: Deer | undefined;
     for (const d of sim.deer) if (alive(d) && dist(p.pos, d.pos) <= reach && (!prey || dist(p.pos, d.pos) < dist(p.pos, prey.pos))) prey = d;
-    if (!prey || (strike?.minRange && dist(p.pos, prey.pos) < strike.minRange)) return;
-    // Where it will be when the stone gets there.
+    // A drawn bow cannot be put away: with nothing to shoot, or a friend in the line, it turns out of the circle.
+    const away = this.team ? heading(sub(p.pos, prey?.pos ?? sim.players.find((q) => q !== p && !q.ghost && this.team!.members.has(q.id) && within(q.pos, p.pos, 15))?.pos ?? add(p.pos, fromHeading(p.facing + Math.PI)))) : p.facing;
+    const putAway = () => {
+      input.aim = input.face = this.emptyWay(away);
+      input.aimDist = 0; // (into the ground, close by)
+    };
+    if (!prey || (strike?.minRange && dist(p.pos, prey.pos) < strike.minRange)) {
+      if (p.action && cls === 'bow') putAway();
+      return;
+    }
+    // Where it will be when the arrow gets there.
     const lead = cls === 'bow' ? add(prey.pos, scale(prey.vel, dist(p.pos, prey.pos) / shotStats(p.item).speed)) : prey.pos;
     const aim = heading(sub(lead, p.pos)) + this.rng.range(-0.05, 0.05);
     const blocked = this.mateInTheWay(prey);
     input.face = aim;
     input.aimDist = dist(p.pos, lead);
-    // A drawn bow turns away from a teammate who steps into the line.
-    if (p.action) input.aim = blocked && cls === 'bow' ? aim + 0.9 : aim;
-    else if (!blocked && sim.time >= p.readyAt) {
+    if (p.action) {
+      if (blocked && cls === 'bow') putAway();
+      else input.aim = aim;
+    } else if (!blocked && sim.time >= p.readyAt) {
       input.use = true;
       input.aim = aim;
     }
-  }
-
-  private inHeist(): boolean {
-    const g = this.goal;
-    return g?.kind === 'heist' && !!g.spot.game && this.sim.heistOf(this.player) === g.spot;
-  }
-
-  /** Nothing left to do: its bag is empty, it knows of no loot to take, and it sees nobody else around. */
-  private aloneInHeist(g: HeistGame): boolean {
-    const sim = this.sim;
-    const p = this.player;
-    if (this.only || g.bags[p.id] || this.mind?.known.size || g.sacks.some((s) => dist(s.pos, p.pos) < 15)) return false;
-    const spot = sim.heistOf(p);
-    return !sim.players.some((q) => q !== p && sim.heistOf(q) === spot && sim.canSeePlayer(p, q));
-  }
-
-  /** Walk about near its stash, not right at it, so as not to give the place away. */
-  private patrol(input: PlayerInput, around: Vec2, mind: HeistMind) {
-    const p = this.player;
-    if (!mind.look || dist(p.pos, mind.look) < 1 || dist(mind.look, around) > 9) mind.look = this.sim.world.findLand(this.rng, around, 3, 8);
-    this.moveTo(input, mind.look, false);
-  }
-
-  /**
-   * Keeps track of others' stashes by the same rules as a human: it notices one from close by, and
-   * sees where someone hides their loot if they do so in its view. A sneaker it has not spotted
-   * gives nothing away.
-   */
-  private watchStashes() {
-    const sim = this.sim;
-    const p = this.player;
-    const spot = sim.heistOf(p);
-    const g = spot?.game;
-    if (!g) {
-      this.mind = null;
-      return;
-    }
-    if (this.mind?.gameId !== g.id) {
-      this.mind = {
-        gameId: g.id,
-        thief: this.rng.next() < lean(THIEF, this.personality),
-        watchman: this.rng.next() < lean(WATCHMAN, this.personality),
-        stealthy: this.rng.next() < lean(STEALTHY, this.personality),
-        hideout: null,
-        known: new Map(),
-        look: null,
-        robbedAt: -Infinity,
-      };
-    }
-    const known = this.mind.known;
-    for (const q of sim.players) {
-      if (q === p || q.ghost || !q.handling || q.handling.done) continue;
-      if (q.handling.kind !== 'hide' && q.handling.kind !== 'add') continue;
-      if (within(q.pos, p.pos, HIDING_SEEN) && sim.inView(p, q.pos) && sim.canSeePlayer(p, q)) known.set(q.id, { ...q.pos });
-    }
-    for (const s of g.stashes) if (s.owner !== p.id && s.loot > 0 && sim.canSeeStash(p, s)) known.set(s.owner, { ...s.pos });
-    // It stands where a stash should be, and there is nothing (left).
-    for (const [owner, pos] of known) {
-      if (dist(pos, p.pos) < 1.2 && !g.stashes.some((s) => s.owner === owner && s.loot > 0 && sim.canSeeStash(p, s))) known.delete(owner);
-    }
-  }
-
-  /** Play a heist: grab, hide, rob, and keep an eye on its own stash. */
-  private heist(input: PlayerInput) {
-    const sim = this.sim;
-    const p = this.player;
-    const goal = this.goal;
-    if (goal?.kind !== 'heist') return;
-    const spot = goal.spot;
-    const g = spot.game;
-    const c = spot.arena.center;
-    const far = dist(p.pos, c) > 20 && p.stamina > 2 && !p.exhausted;
-    if (!g) {
-      if (dist(p.pos, c) > CLAIM_RANGE - 0.6) this.moveTo(input, c, far);
-      else input.interact = true;
-      return;
-    }
-    const mind = this.mind;
-    if (!mind || mind.gameId !== g.id) {
-      this.moveTo(input, c, far);
-      return;
-    }
-    /** Go somewhere and hold E there; stealthily for the last stretch, if asked. */
-    const go = (at: Vec2, reach: number, quiet = false) => {
-      const d = dist(p.pos, at);
-      if (d > reach * 0.6) this.moveTo(input, at, d > 12 && p.stamina > 1 && !p.exhausted);
-      if (quiet && d < 12) {
-        input.sneak = true;
-        input.sprint = false;
-      }
-      // One press per job: let go of E when it is done.
-      if (d <= reach * 0.9 && !p.handling?.done) input.interact = true;
-    };
-    const bag = g.bags[p.id] ?? 0;
-    const mine = g.stashes.find((s) => s.owner === p.id);
-    const home = mine?.pos ?? (mind.hideout ??= this.pickHideout(spot));
-    const stash = () => go(home, mine ? STASH_RANGE : 1, mind.stealthy);
-
-    const hurry = g.timeLeft < dist(p.pos, home) / (WALK_SPEED * 0.75) + 5;
-    if (bag >= BAG_SIZE || (bag > 0 && hurry)) return stash();
-    const sack = g.sacks.filter((s) => dist(s.pos, p.pos) < 15).sort((a, b) => dist(a.pos, p.pos) - dist(b.pos, p.pos))[0];
-    if (sack) return go(sack.pos, STASH_RANGE);
-    // Someone is at its stash: go back and look. What fits in one bag moves somewhere else.
-    if (mine && bag === 0 && !hurry && sim.time - mind.robbedAt < 12) {
-      if (mine.seen <= BAG_SIZE) {
-        mind.hideout = null;
-        return go(mine.pos, STASH_RANGE);
-      }
-      if (dist(p.pos, mine.pos) > 9) this.moveTo(input, mine.pos, p.stamina > 1 && !p.exhausted);
-      else this.patrol(input, mine.pos, mind);
-      return;
-    }
-    // Moving house: once it started to take its loot back, take it all.
-    if (mine && bag > 0 && !mind.hideout && mine.seen > 0 && dist(p.pos, mine.pos) < 2) return go(mine.pos, STASH_RANGE);
-    let prey: Vec2 | null = null;
-    if (g.hoard === 0 || mind.thief) {
-      for (const [owner, pos] of mind.known) {
-        const o = sim.player(owner);
-        if (o && !o.ghost && dist(o.pos, pos) < GUARD_DIST && sim.canSeePlayer(p, o)) continue;
-        if (!prey || dist(pos, p.pos) < dist(prey, p.pos)) prey = pos;
-      }
-    }
-    // With the hoard still there, only a stash that is no detour.
-    if (prey && (g.hoard === 0 || dist(prey, p.pos) < 25)) return go(prey, STASH_RANGE, mind.stealthy);
-    if (g.hoard > 0) return go(c, CLAIM_RANGE);
-    if (bag > 0) return stash();
-    if (mine && mind.watchman) {
-      return this.patrol(input, mine.pos, mind);
-    }
-    // Someone with loot on their back will lead it to their stash.
-    const mark = sim.players
-      .filter((q) => q !== p && !q.ghost && (g.bags[q.id] ?? 0) > 0 && dist(q.pos, p.pos) < 40 && sim.canSeePlayer(p, q))
-      .sort((a, b) => dist(a.pos, p.pos) - dist(b.pos, p.pos))[0];
-    if (mark) {
-      input.sneak = mind.stealthy && dist(mark.pos, p.pos) < TAIL_DIST + 5;
-      if (dist(mark.pos, p.pos) > TAIL_DIST) this.moveTo(input, mark.pos, false);
-      else if (!input.sneak || len(mark.vel) < 0.3) this.patrol(input, p.pos, mind);
-      else input.face = heading(sub(mark.pos, p.pos));
-      return;
-    }
-    // Nothing to go on: look in the bushes (another one than the bush it stands at).
-    if (!mind.look || dist(p.pos, mind.look) < 2) mind.look = this.pickHideout(spot, 4);
-    this.moveTo(input, mind.look, false);
-  }
-
-  /** A bush in the heist area, away from the hoard and preferably not where others stand; at least `away` meters from the bot. */
-  private pickHideout(spot: HeistSpot, away = 0): Vec2 {
-    const sim = this.sim;
-    const p = this.player;
-    const { center, radius } = spot.arena;
-    let best: Vec2 | null = null;
-    let bestScore = Infinity;
-    for (const b of sim.world.bushesNear(center, radius - 1.5)) {
-      if (dist(b.pos, center) < HIDE_MIN_DIST + 1.5 || this.nav.isBlocked(b.pos) || dist(b.pos, p.pos) < away) continue;
-      const near = sim.players.filter((q) => q !== p && !q.ghost && dist(q.pos, b.pos) < 8).length;
-      const score = dist(p.pos, b.pos) + 6 * near + this.rng.range(0, 22);
-      if (score < bestScore) {
-        bestScore = score;
-        best = { ...b.pos };
-      }
-    }
-    return best ?? sim.world.findLand(this.rng, center, HIDE_MIN_DIST + 2, radius - 3);
   }
 
   private chooseTarget(): { id: number; pos: Vec2 } | null {
@@ -3058,12 +3815,18 @@ export class BotBrain {
     // At the end of the path, but the goal (someone moving, say) is elsewhere by now: plan again soon.
     const arrived = this.path?.length === 1 && dist(p.pos, this.path[0]) < 0.3 && t - this.pathTime > 0.5;
     if (!this.path || arrived || dist(this.pathGoal, goal) > 2.5 || t - this.pathTime > 5) {
-      this.path = this.nav.findPath(p.pos, goal) ?? [goal];
+      const road = p.ghost ? null : this.sim.roads.route(p.pos, goal);
+      this.onRoad = !!road;
+      const [on, off] = road ? [road.points[0], road.points[road.points.length - 1]] : [];
+      // Along a road it walks from point to point, but not every one of them.
+      this.path = road && on && off
+        ? [...(this.nav.findPath(p.pos, on) ?? [on]), ...road.points.filter((_, i) => i % 2 === 1), ...(this.nav.findPath(off, goal) ?? [goal])]
+        : (this.nav.findPath(p.pos, goal) ?? [goal]);
       this.pathGoal = { ...goal };
       this.pathTime = t;
     }
     const path = this.path;
-    while (path.length > 1 && (dist(p.pos, path[0]) < 1.0 || this.nav.clearLine(p.pos, path[1]))) path.shift();
+    while (path.length > 1 && (dist(p.pos, path[0]) < 1.0 || (!this.onRoad && this.nav.clearLine(p.pos, path[1])))) path.shift();
     this.steer(input, path[0], sprint);
   }
 
@@ -3086,11 +3849,11 @@ export class BotBrain {
       const away = perp > 1e-3 ? scale(lateral, -1 / perp) : v(-dir.z, dir.x);
       steer = add(steer, scale(away, ((clearance - perp) / clearance) * 2));
     };
-    const { world, ranges, fields, heists, totems, shacks } = this.sim;
+    const { world, ranges, fields, totems, shacks } = this.sim;
     for (const o of world.obstaclesNear(p.pos, 4)) avoid(o.pos, o.radius);
-    for (const spots of [ranges, fields, heists]) for (const h of spots) if (dist(h.arena.center, p.pos) < 6) avoid(h.arena.center, 0.6);
+    for (const spots of [ranges, fields]) for (const h of spots) if (dist(h.arena.center, p.pos) < 6) avoid(h.arena.center, 0.6);
     for (const t of totems) if (within(t.pos, p.pos, 6) && !(this.goal?.kind === 'totem' && this.goal.totem === t)) avoid(t.pos, 0.55);
-    for (const s of shacks) if (within(s.pos, p.pos, 6) && s !== this.armTarget?.shack) avoid(s.pos, shackRadius(s.kind));
+    for (const s of shacks) if (within(s.pos, p.pos, 6) && s !== this.armTarget?.shack) avoid(shackBody(s).pos, shackRadius(s));
     input.move = norm(steer);
     // Keep a sprint going a moment, so speed does not flicker between walking and running.
     if (sprint) this.sprintUntil = this.sim.time + 0.35;
@@ -3122,6 +3885,10 @@ export class AIDirector {
   readonly reviveStats = { revives: 0, trips: 0 };
   private readonly rng: Rng;
   readonly nav: NavGrid;
+  /** Where the packs of devils go. */
+  readonly packs = new PackLead(this);
+  /** Whether bots make and take contracts for each other (off: to measure what those do). */
+  contractsOn = true;
 
   constructor(
     readonly sim: Sim,
@@ -3129,12 +3896,15 @@ export class AIDirector {
   ) {
     this.rng = new Rng(seed);
     this.nav = new NavGrid(sim.world);
+    this.manners = new Manners(sim);
   }
 
   /** Players at or headed for each game spot and totem (t<id>), refreshed twice a second. */
   private crowdCounts = new Map<string, number>();
   private byPlayer = new Map<number, BotBrain>();
   private crowdTimer = 0;
+  private readonly manners: Manners;
+  private mannersTimer = 0;
   /** The kinds of shack bots may build now, the scarcest first. */
   /** Per strip of the world (one for a world of one zone): the kinds of shack there are too few of, the scarcest first. */
   private shortages: ShackKind[][] = [];
@@ -3160,7 +3930,7 @@ export class AIDirector {
         for (let i = count; i < c.count; i++) c.lost.push(sim.time);
         c.count = count;
         c.lost = c.lost.filter((t) => sim.time - t < REBUILD_WAIT);
-        const enough = enoughShacks(kind, crowd);
+        const enough = enoughShacks(kind, crowd, zone);
         // (One that a bot is on its way to build at a lightning rod counts already.)
         const coming = this.brains.filter((b) => b.building === kind && here(b.player.pos)).length;
         if (count + coming + c.lost.length < enough) short.push({ kind, share: count / enough });
@@ -3171,8 +3941,8 @@ export class AIDirector {
 
   private countCrowds() {
     const sim = this.sim;
-    const c = new Map<string, number>();
-    const bump = (k: string) => c.set(k, (c.get(k) ?? 0) + 1);
+    const counts = new Map<string, number>();
+    const bump = (k: string) => counts.set(k, (counts.get(k) ?? 0) + 1);
     const goalOf = new Map<number, string>();
     for (const b of this.brains) {
       const g = b.goal;
@@ -3193,10 +3963,10 @@ export class AIDirector {
       if (f) bump(`b${f.arena.id}`);
       const r = sim.ranges.find((x) => dist(p.pos, x.arena.center) < x.arena.radius + 6);
       if (r) bump(`s${r.arena.id}`);
-      const l = sim.heists.find((x) => dist(p.pos, x.arena.center) < x.arena.radius + 6);
-      if (l) bump(`l${l.arena.id}`);
+      const c = sim.crownNear(p);
+      if (c) bump(`c${c.id}`);
     }
-    this.crowdCounts = c;
+    this.crowdCounts = counts;
   }
 
   add(player: Player, personality: Personality): BotBrain {
@@ -3216,6 +3986,7 @@ export class AIDirector {
     };
     const strip = () => this.sim.world.stripAt(brain.player.pos);
     brain.shortages = () => this.shortages[strip()] ?? [];
+    brain.makesContracts = () => this.contractsOn;
     brain.onBuild = (kind) => {
       const k = strip();
       if (this.shortages[k]) this.shortages[k] = this.shortages[k].filter((x) => x !== kind);
@@ -3224,6 +3995,9 @@ export class AIDirector {
       this.reviveStats.revives++;
       this.reviveStats.trips += trips;
     };
+    brain.couldAsk = (f) =>
+      botType(personality) === 'socialite' && f.reserve > 0 &&
+      this.sim.players.some((h) => this.canAsk(player, h) && within(h.pos, f.arena.center, BALL_INVITE_RANGE) && within(h.pos, player.pos, 2 * BALL_INVITE_RANGE));
     brain.playsAt = (q, f) => {
       const g = this.byPlayer.get(q.id)?.goal;
       return g ? g.kind === 'ball' && g.field === f : within(q.pos, f.arena.center, f.arena.radius + 4);
@@ -3239,12 +4013,19 @@ export class AIDirector {
       this.crowdTimer = 0.5;
       this.countCrowds();
       this.organizeGangs();
+      this.packs.update();
       this.countShacks();
     }
     this.teamTimer -= dt;
     if (this.teamTimer <= 0) {
       this.teamTimer = 0.25;
       this.organizeTeams();
+    }
+    this.mannersTimer -= dt;
+    if (this.mannersTimer <= 0) {
+      this.mannersTimer = 0.25;
+      this.manners.update(this.brains);
+      this.findPlayers();
     }
     for (const b of this.brains) b.update(dt);
   }
@@ -3266,7 +4047,7 @@ export class AIDirector {
   /** Whether a bot is free to be in a gang: alive, and with no quest but a devil's. */
   private canGang(b: BotBrain): boolean {
     const p = b.player;
-    return !p.ghost && !b.shooting && !p.ritual && !p.duel && (!p.quest || p.quest.kind === 'devil');
+    return !p.ghost && !b.raid && !b.shooting && !b.protecting && !p.ritual && !p.duel && (!p.quest || p.quest.kind === 'devil');
   }
 
   /**
@@ -3366,42 +4147,174 @@ export class AIDirector {
   private organizeTeams() {
     const { sim, teams } = this;
     if (!sim.herdCount) return;
+    this.armHunter();
+    const hunts = (b: BotBrain | undefined) => killsDeer(b?.player.carried);
     for (let i = teams.length - 1; i >= 0; i--) {
       const t = teams[i];
       for (const id of [...t.members]) if (!this.byPlayer.get(id)?.freeToHerd()) this.leaveTeam(t, id, 10);
       const waited = sim.time - t.since;
       if (t.phase === 'gather' && waited > TEAM_WAIT) for (const id of [...t.members]) if (dist(sim.player(id)!.pos, t.at) > TEAM_NEAR) this.leaveTeam(t, id, 10);
       this.recruit(t);
-      if (t.members.size >= TEAM_MIN && (t.phase === 'gather' || waited <= TEAM_PATIENCE)) continue;
+      this.welcome(t);
+      const asking = t.phase === 'gather' && t.members.size >= TEAM_MIN - 1 && [...t.invited.values()].some((x) => sim.time - x.t < INVITE_WAIT);
+      if ((asking || (t.members.size + t.guests.size >= TEAM_MIN && this.armed(t))) && (t.phase === 'gather' || waited <= TEAM_PATIENCE)) continue;
       for (const id of [...t.members]) this.leaveTeam(t, id, waited > TEAM_PATIENCE ? TEAM_REST : 10);
       teams.splice(i, 1);
     }
-    // A new team, around the bot with the most free others close by. No more teams than herds.
+    // A new team, around the hunter with the most free others close by. No more teams than herds.
     if (teams.length < sim.herdCount) {
       const free = this.brains.filter((b) => this.canTeam(b));
-      if (free.length >= TEAM_MIN) {
+      if (free.length >= TEAM_MIN && free.some(hunts)) {
         const near = (b: BotBrain) => free.filter((o) => o !== b).map((o) => dist(o.player.pos, b.player.pos)).sort((x, y) => x - y)[TEAM_MIN - 2];
-        const first = free.reduce((a, b) => (near(b) < near(a) ? b : a));
+        const first = free.filter(hunts).reduce((a, b) => (near(b) < near(a) ? b : a));
         if (near(first) <= TEAM_RANGE) {
-          const t: HerdTeam = { members: new Set(), phase: 'gather', at: { ...first.player.pos }, since: sim.time, intel: null, searched: [], orders: new Map() };
-          this.joinTeam(t, first);
-          this.recruit(t);
-          teams.push(t);
+          this.newTeam(first);
         }
+      } else {
+        // One short, or nobody who can kill a deer: a human close by to ask may be just who they need.
+        const host = free.find((b) => {
+          const pair = free.filter((o) => dist(o.player.pos, b.player.pos) <= PAIR_RANGE);
+          return pair.length >= TEAM_MIN - 1 && sim.players.some((h) => this.canInvite(b, h) && (killsDeer(h.carried) || pair.some(hunts)));
+        });
+        if (host) this.newTeam(host);
       }
     }
-    for (const t of teams) this.leadTeam(t);
+    for (const t of teams) {
+      this.invite(t);
+      this.leadTeam(t);
+    }
+  }
+
+  private newTeam(first: BotBrain) {
+    const t: HerdTeam = { members: new Set(), guests: new Set(), invited: new Map(), phase: 'gather', at: { ...first.player.pos }, since: this.sim.time, intel: null, searched: [], orders: new Map() };
+    this.joinTeam(t, first);
+    this.recruit(t);
+    this.teams.push(t);
+  }
+
+  /** Whether someone in the team, guests included, carries a weapon that kills deer. */
+  private armed(t: HerdTeam): boolean {
+    return [...t.members, ...t.guests].some((id) => killsDeer(this.sim.player(id)?.carried));
+  }
+
+  /** When each human was last invited, by any team. */
+  private readonly invitedAt = new Map<number, number>();
+
+  /** Whether a bot could ask this human to play: it sees them, they have their hands free, and nobody asked them lately. */
+  private canAsk(p: Player, h: Player): boolean {
+    const { sim } = this;
+    return (
+      h.isHuman && h !== p && !h.ghost && !h.ride && !busy(h) &&
+      sim.time - (this.invitedAt.get(h.id) ?? -Infinity) >= INVITE_EVERY && sim.canSeePlayer(p, h)
+    );
+  }
+
+  /** Whether a bot can invite this human now: they are close enough, and see the bot. */
+  private canInvite(b: BotBrain, h: Player, range = INVITE_RANGE): boolean {
+    return this.canAsk(b.player, h) && within(b.player.pos, h.pos, range) && this.sim.canShow(b.player, h);
+  }
+
+  /** Socialites alone at a keep-up field, where it takes two to play, invite a human close by and wait for them. */
+  private findPlayers() {
+    const { sim } = this;
+    for (const b of this.brains) {
+      if (botType(b.personality) !== 'socialite') continue;
+      const p = b.player;
+      const f = !p.ghost && b.mode === 'ball' && b.goal?.kind === 'ball' ? b.goal.field : undefined;
+      const asked = b.askedToPlay;
+      if (asked) {
+        const h = sim.player(asked.id);
+        const came = !!h && !h.ghost && within(h.pos, asked.field.arena.center, asked.field.arena.radius);
+        if (came && f === asked.field) b.show('welcome', h);
+        if (!h || came || f !== asked.field || sim.time > asked.until) b.askedToPlay = null;
+        continue;
+      }
+      if (!f || f.balls.length || !f.reserve || !within(p.pos, f.arena.center, f.arena.radius)) continue;
+      if (sim.players.some((q) => q !== p && !q.ghost && b.playsAt(q, f))) continue;
+      let best: Player | undefined;
+      for (const h of sim.players) if (this.canInvite(b, h, BALL_INVITE_RANGE) && (!best || dist(h.pos, p.pos) < dist(best.pos, p.pos))) best = h;
+      if (!best) continue;
+      b.show('ball', best);
+      this.invitedAt.set(best.id, sim.time);
+      b.askedToPlay = { id: best.id, field: f, until: sim.time + INVITE_WAIT };
+    }
+  }
+
+  /** The member closest to a human nearby asks them along, as long as there is room in the team. */
+  private invite(t: HerdTeam) {
+    if (t.phase === 'close' || t.members.size + t.guests.size >= TEAM_MAX) return;
+    for (const h of this.sim.players) {
+      if (!h.isHuman || t.guests.has(h.id)) continue;
+      // Without a hunter of their own they need one, not just anyone.
+      if (!killsDeer(h.carried) && !this.armed(t)) continue;
+      const host = this.nearestMember(t, h, (b) => this.canInvite(b, h));
+      if (!host) continue;
+      host.show('deer', h);
+      this.invitedAt.set(h.id, this.sim.time);
+      t.invited.set(h.id, { t: this.sim.time, d: dist(host.player.pos, h.pos) });
+    }
+  }
+
+  /** Whoever was invited and comes over is part of the team, until they walk off. */
+  private welcome(t: HerdTeam) {
+    const { sim } = this;
+    for (const id of t.guests) {
+      const h = sim.player(id);
+      if (!h || h.ghost || busy(h) || !this.nearestMember(t, h, (b) => within(b.player.pos, h.pos, GUEST_LOST))) t.guests.delete(id);
+    }
+    for (const [id, { t: at, d: was }] of t.invited) {
+      const h = sim.player(id);
+      if (!h || h.ghost || sim.time - at > INVITE_WAIT) {
+        t.invited.delete(id);
+        continue;
+      }
+      // Time to see the invitation first; and someone who just goes on picking flowers next to them has not joined.
+      if (sim.time - at < 1.5 || h.pickTarget !== null || busy(h)) continue;
+      const host = this.nearestMember(t, h);
+      const d = host ? dist(host.player.pos, h.pos) : Infinity;
+      if (!host || d > GUEST_NEAR || (d > was - 2 && d > GUEST_NEAR / 2)) continue;
+      t.invited.delete(id);
+      t.guests.add(id);
+      host.show('welcome', h);
+    }
+  }
+
+  private nearestMember(t: HerdTeam, h: Player, ok: (b: BotBrain) => boolean = () => true): BotBrain | undefined {
+    let best: BotBrain | undefined;
+    for (const id of t.members) {
+      const b = this.byPlayer.get(id);
+      if (b && ok(b) && (!best || dist(b.player.pos, h.pos) < dist(best.player.pos, h.pos))) best = b;
+    }
+    return best;
+  }
+
+  /**
+   * Only someone with a bow or a blade can kill a deer, and socialites mostly stay with the slingshot. When there are
+   * fewer such hunters than HUNTERS a herd, one with the coins for it goes to buy a bow.
+   */
+  private armHunter() {
+    const { sim } = this;
+    let hunters = 0;
+    let first: BotBrain | undefined;
+    for (const b of this.brains) {
+      if (botType(b.personality) !== 'socialite') continue;
+      const p = b.player;
+      if (p.ghost || p.carried !== null || p.coins < weaponSpec('bow')!.price || b.joinsSurvival() || !b.freeToHerd()) b.buysForHunt = false;
+      if (b.buysForHunt || (!p.ghost && killsDeer(p.carried))) hunters++;
+      else if (!b.team && p.carried === null && p.coins >= weaponSpec('bow')!.price && !b.joinsSurvival() && b.freeToHerd() && (!first || p.coins > first.player.coins)) first = b;
+    }
+    if (first && hunters < HUNTERS * sim.herdCount && sim.shacks.some((s) => s.kind === 'ranged')) first.buysForHunt = true;
   }
 
   private canTeam(b: BotBrain): boolean {
-    return !b.team && this.sim.time >= b.teamRestUntil && b.freeToHerd();
+    return !b.team && !b.buysForHunt && !b.askedToPlay && !b.joinsSurvival() && this.sim.time >= b.teamRestUntil && b.freeToHerd();
   }
 
   private recruit(t: HerdTeam) {
-    if (t.members.size >= TEAM_MAX) return;
+    if (t.members.size + t.guests.size >= TEAM_MAX) return;
     const at = t.phase === 'gather' ? t.at : this.teamMiddle(t);
     const free = this.brains.filter((b) => this.canTeam(b) && dist(b.player.pos, at) <= TEAM_RANGE).sort((a, b) => dist(a.player.pos, at) - dist(b.player.pos, at));
-    for (const b of free.slice(0, TEAM_MAX - t.members.size)) this.joinTeam(t, b);
+    for (const b of free.slice(0, TEAM_MAX - t.members.size - t.guests.size)) this.joinTeam(t, b);
   }
 
   private joinTeam(t: HerdTeam, b: BotBrain) {
@@ -3431,7 +4344,7 @@ export class AIDirector {
     const { sim } = this;
     const team = [...t.members].map((id) => sim.player(id)!);
     if (t.phase === 'gather') {
-      if (team.every((p) => dist(p.pos, t.at) <= TEAM_NEAR) && team.length >= TEAM_MIN) {
+      if (team.every((p) => dist(p.pos, t.at) <= TEAM_NEAR) && team.length + t.guests.size >= TEAM_MIN && this.armed(t)) {
         t.phase = 'search';
         t.since = sim.time;
         t.at = this.searchSpot(t);
@@ -3489,11 +4402,11 @@ export class AIDirector {
       if (!gap || (gap.width > Math.PI && !cornered.length)) t.phase = 'ring';
     } else t.phase = gap && gap.width <= TEAM_GAP && circle.every((c) => c.d <= TEAM_RING + 4 || !t.members.has(c.p.id)) ? 'close' : 'ring';
 
-    // Around a cornered deer they draw the circle in together; once it is tight, whoever is closest pounces.
+    // Around a cornered deer they draw the circle in together; once it is tight, the closest who can kill it pounces.
     let catcher: Player | undefined;
     let prey: Deer | undefined;
     if (t.phase === 'close') {
-      for (const d of cornered) for (const p of team) if (!catcher || dist(p.pos, d.pos) < dist(catcher.pos, prey!.pos)) [catcher, prey] = [p, d];
+      for (const d of cornered) for (const p of team) if (killsDeer(p.item) && (!catcher || dist(p.pos, d.pos) < dist(catcher.pos, prey!.pos))) [catcher, prey] = [p, d];
     }
     if (prey && gap && gap.width <= Math.PI) {
       const at = prey.pos;

@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { mergeStatic } from '../src/render/merge';
-import { buildShack } from '../src/render/shacks';
-import { SHACK_HP, ShackKind } from '../src/sim/shacks';
+import { buildShack, MODELS } from '../src/buildings/models';
+import { SHACK_HP, SHACKS } from '../src/sim/shacks';
 
 const meshes = (o: THREE.Object3D) => {
   const out: THREE.Mesh[] = [];
@@ -47,7 +47,8 @@ describe('merging the fixed pieces of a model', () => {
   });
 
   it('keeps shacks to a few meshes, with the parts the game looks for', () => {
-    for (const kind of ['melee', 'ranged', 'boots', 'fun', 'rod'] as ShackKind[]) {
+    for (const { id: kind } of SHACKS) {
+      if (!MODELS[kind].build) continue;
       for (let hp = 1; hp <= SHACK_HP; hp++) {
         const shack = buildShack(kind, hp);
         expect(meshes(shack).length, `${kind} ${hp}`).toBeLessThanOrEqual(8);

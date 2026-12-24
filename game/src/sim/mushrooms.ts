@@ -1,10 +1,16 @@
 /**
- * Mushrooms: rare and valuable, and they come up where nobody is. Whoever reaches one first takes it, so it pays to
- * roam the empty parts of the map, and to get there fast once you see one (skates, a bike, a sprint). A competitive
- * safe game: nobody gets hurt, but what one player picks, the others do not.
+ * Mushrooms: rare and valuable, and they come up where nobody is. Picking one takes a while, and whoever finishes first
+ * has it, so others who saw it too can still catch up and get in the way. It pays to roam the empty parts of the map,
+ * and to get there fast once you see one (skates, a bike, a sprint). A competitive safe game: nobody gets hurt, but
+ * what one player picks, the others do not.
  */
-import { Rng, Vec2, dist, v } from './math';
-import { Skills, sightRange } from './skills';
+import {
+  dist,
+  Rng,
+  v,
+  Vec2,
+} from './math';
+import { sightRange, Skills } from './skills';
 
 export type MushroomState = 'growing' | 'picked' | 'rotten';
 
@@ -24,6 +30,8 @@ export interface Mushroom {
 export const MUSHROOM_COUNT = 2;
 /** Coins for a mushroom, before the zone's multiplier: five flowers' worth. */
 export const COINS_PER_MUSHROOM = 50;
+/** Seconds of holding E to pick one: much longer than a flower (PICK_TIME), so a rival can still come and contest it. */
+export const MUSHROOM_PICK_TIME = 5;
 /** A mushroom nobody picks rots after this long. */
 export const MUSHROOM_SECONDS = 90;
 /** After one is picked or rots, the next comes up this much later. */

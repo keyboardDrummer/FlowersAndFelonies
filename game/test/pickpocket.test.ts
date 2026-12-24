@@ -1,22 +1,24 @@
 import { describe, expect, it } from 'vitest';
 import { startPlaytest } from '../src/playtest';
+import { AIDirector, BOT_TYPES } from '../src/sim/ai';
 import { QUIET_REGEN } from '../src/sim/boots';
 import { add, dist, v } from '../src/sim/math';
 import {
+  emptyInput,
+  loot,
   Player,
   PlayerInput,
+  Sim,
   SNEAK_SPEED,
   STEAL_COOLDOWN,
   STEAL_MAX,
   STEAL_MIN,
   STEAL_NOTICE_SECONDS,
   STEAL_SECONDS,
-  Sim,
-  emptyInput,
-  loot,
 } from '../src/sim/sim';
-import { WALK_SPEED, staminaMax } from '../src/sim/skills';
+import { staminaMax, WALK_SPEED } from '../src/sim/skills';
 import { World } from '../src/sim/world';
+import { zoneOf } from '../src/sim/zones';
 
 const world = new World(7);
 const build = { sight: 4, sixthSense: 4, running: 4 };
@@ -41,7 +43,7 @@ const OPEN = (() => {
 
 /** A victim facing +z, and a thief sneaking right behind them, long enough to be out of mind. */
 function setup() {
-  const sim = new Sim(world, 5, { blooms: 1, shootSpots: 0, ballFields: 0, totems: { devil: 0, angel: 0, revive: 1, survival: 0, judge: 0 } });
+  const sim = new Sim(world, 5, { blooms: 0, shootSpots: 0, ballFields: 0, totems: { devil: 0, angel: 0, revive: 1, survival: 0, judge: 0 } });
   const victim = sim.addPlayer({ name: 'Vic', color: 0, skills: build, pos: OPEN });
   const thief = sim.addPlayer({ name: 'Tess', color: 0, skills: build, isHuman: true, pos: add(OPEN, v(0, -1.2)) });
   victim.facing = thief.facing = 0;
@@ -113,36 +115,57 @@ describe('pickpocketing', () => {
   it('is not broken off by walking over a dropped weapon', () => {
     const { sim, thief } = setup();
     hold(sim, STEAL_SECONDS / 2, { [thief.id]: grab });
-    sim.dropped.push({ id: 1, weapon: 'sword', pos: { ...thief.pos }, until: sim.time + 60 });
+    sim.dropped.push({ id: 1, weapon: 'sword', pos: { ...thief.pos }, until: sim.time + 60, wearsOut: 0 });
     hold(sim, STEAL_SECONDS / 2 + 0.2, { [thief.id]: grab });
     expect(thief.coins).toBe(loot(300));
     expect(thief.carried).toBeNull();
   });
 
-  it('goes before hiding loot in a heist, and bots never do it', () => {
+  it('is done by bots only when they mean to: they also hold E for other things', () => {
     const { sim, thief } = setup();
-    const spot = sim.heists[0];
-    spot.arena = { ...spot.arena, center: add(thief.pos, v(0, -12)), radius: 20 };
-    sim.startHeist(spot, thief);
-    spot.game!.bags[thief.id] = 2;
-    expect(sim.heistAction(thief)?.kind).toBe('hide');
     thief.isHuman = false;
-    hold(sim, 1, { [thief.id]: grab });
+    hold(sim, STEAL_SECONDS + 1, { [thief.id]: grab });
     expect(thief.steal).toBeNull();
-    spot.game!.bags[thief.id] = 2;
-    spot.game!.stashes.length = 0;
-    thief.isHuman = true;
-    hold(sim, DT, { [thief.id]: { sneak: true } });
-    hold(sim, STEAL_SECONDS + 2, { [thief.id]: grab });
+    expect(thief.coins).toBe(0);
+    hold(sim, STEAL_SECONDS + 0.1, { [thief.id]: { ...grab, pickpocket: true } });
     expect(thief.coins).toBe(loot(300));
-    // The same press does not go on to hide the loot.
-    expect(spot.game!.stashes).toEqual([]);
-    expect(spot.game!.bags[thief.id]).toBe(2);
+  });
+
+  it('bots sneak up on someone from in front and rob them, most of all in Frozen Hell and least in the Meadows', () => {
+    const count: number[] = [];
+    for (const zone of ['start', 'average', 'warzone'] as const) {
+      let robbed = 0;
+      for (const seed of [1, 2, 3, 4]) {
+        const sim = new Sim(new World(7, undefined, zoneOf(zone)), seed, { blooms: 0, mushrooms: 0, herds: 0, crowns: 0, storms: 0, shootSpots: 0, ballFields: 0, totems: { devil: 0, angel: 0, revive: 1, survival: 0, judge: 0 } });
+        sim.shacks.length = 0;
+        const ai = new AIDirector(sim, seed);
+        const at = sim.findTotemSpot();
+        const victim = sim.addPlayer({ name: 'Vic', color: 0, skills: build, isHuman: true, pos: at });
+        victim.coins = 300;
+        const bot = sim.addPlayer({ name: 'Bot', color: 0, skills: build, pos: add(at, v(0, 10)) });
+        ai.add(bot, BOT_TYPES['lone wolf']);
+        for (let t = 0; t < 40 && !bot.coins; t += DT) {
+          ai.update(DT);
+          victim.input = emptyInput();
+          sim.step(DT);
+        }
+        if (bot.coins) {
+          robbed++;
+          expect(bot.coins).toBe(loot(300, zone === 'warzone' ? 2 : 1));
+          expect(victim.coins + bot.coins).toBe(300);
+        }
+      }
+      count.push(robbed);
+    }
+    expect(count[2]).toBeGreaterThanOrEqual(3);
+    const keen = ['start', 'average', 'warzone'].map((id) => zoneOf(id).thieves ?? 0);
+    expect(keen[0]).toBeGreaterThan(0);
+    expect(keen).toEqual([...keen].sort((a, b) => a - b));
   });
 
   it('cannot be done from a bike', () => {
     const { sim, thief } = setup();
-    thief.ride = { bike: 1, seat: 'driver', phase: 'riding', start: 0, end: 0 };
+    thief.ride = { vehicle: 1, seat: 'driver', phase: 'riding', start: 0, end: 0 };
     expect(sim.stealMark(thief)).toBeUndefined();
   });
 

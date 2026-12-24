@@ -5,8 +5,6 @@ import { AIDirector } from '../src/sim/ai';
 import { add, v } from '../src/sim/math';
 import { populate } from '../src/sim/roster';
 import {
-  FLOWER_GUIDE_SECONDS,
-  FLOWER_RITUAL_SECONDS,
   COMPASS_RITUAL_SECONDS,
   DEVIL_COMPASS_SECONDS,
   DEVIL_RITUAL_SECONDS,
@@ -15,15 +13,20 @@ import {
   DUEL_RITUAL_SECONDS,
   DUEL_SECONDS,
   DUEL_STAKE,
-  SLING_LEASH,
-  COINS_PER_KILL,
+  emptyInput,
+  FLOWER_GUIDE_SECONDS,
+  FLOWER_RITUAL_SECONDS,
+  KILL_LOOT,
+  loot,
+  MAX_KILL_LOOT,
   Player,
   Sim,
+  SLING_LEASH,
   SWORD_WINDUP,
-  emptyInput,
 } from '../src/sim/sim';
 import { SENSE_COST, senseMax } from '../src/sim/skills';
 import { SHACK_RANGE } from '../src/sim/shacks';
+import { WEAPON_LIFE } from '../src/sim/weapons';
 import { World } from '../src/sim/world';
 
 const world = new World(7);
@@ -210,6 +213,8 @@ describe('duels', () => {
     expect(b.item).toBe('sword');
     wait(sim, DUEL_SECONDS + 1);
     expect(b.item).toBe('spear');
+    // It did not wear while the lent sword was in hand.
+    expect(b.carriedUntil - sim.time).toBeGreaterThan(WEAPON_LIFE - 5);
   });
 
   it('when time runs out nobody wins', () => {
@@ -294,7 +299,11 @@ describe('a duel runs in the background', () => {
     expect(a.item).toBe('sword'); // the duel's sword stays in hand
     cutDown(sim, a, b);
     expect(b.ghost).toBe(true);
-    expect(a.coins).toBe(500 + DUEL_STAKE + COINS_PER_KILL);
+    // The stake, and then a devil's share of what is left.
+    const looted = loot(500 - DUEL_STAKE, KILL_LOOT);
+    expect(looted).toBeLessThan(MAX_KILL_LOOT);
+    expect(a.coins).toBe(500 + DUEL_STAKE + looted);
+    expect(b.coins).toBe(500 - DUEL_STAKE - looted);
     expect(a.quest?.count).toBe(1);
     expect(a.duel).toBeNull();
   });

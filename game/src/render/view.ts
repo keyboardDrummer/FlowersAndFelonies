@@ -1,58 +1,142 @@
+import type { MonumentLook } from './monuments';
 import * as THREE from 'three';
+import { EMOTE_TEXT, EMOTES } from '../sim/emotes';
 import { inViewCone, Mover, ViewConePass } from './viewCone';
-import { ZoneAir, ZoneLook, blendColor, blendLook, dotTexture, lookFor, lookOf } from './zoneLooks';
+import { Lava, ribbon, streamParts } from './lava';
+import {
+  blendColor,
+  blendLook,
+  dotTexture,
+  lavaShare,
+  lookFor,
+  lookOf,
+  ZoneAir,
+  ZoneLook,
+} from './zoneLooks';
 import { StormViews } from './storm';
 import { CSS2DObject, CSS2DRenderer } from 'three/examples/jsm/renderers/CSS2DRenderer.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { Rng, Vec2, angleDiff, dist, heading, nearCopy, sub, wrapDX, wrapDZ, wrapX } from '../sim/math';
 import {
+  angleDiff,
+  dist,
+  heading,
+  nearCopy,
+  Rng,
+  sub,
+  Vec2,
+  within,
+  wrapDX,
+  wrapDZ,
+  wrapX,
+} from '../sim/math';
+import {
+  Arrow,
   ARROW_LAUNCH_HEIGHT,
   ARROW_SPEED,
-  Arrow,
-  DroppedWeapon,
-  BallField,
   BALL_RESERVE,
+  BallField,
+  BLOOM_RADIUS,
+  bloomPos,
+  DroppedWeapon,
   Flower,
-  PICK_TIME,
+  ghostOnly,
+  PACK_RANGE,
+  Pigeon,
+  pigeonAt,
+  Player,
+  Sim,
   STILL_SECONDS,
-  SPOT_SECONDS,
+  SURVIVAL_GATHER_SECONDS,
+  SURVIVAL_RANGE,
   SWORD_ARC,
   SWORD_FINISHER_ARC,
   SWORD_FINISHER_RANGE,
   SWORD_RANGE,
-  SURVIVAL_GATHER_SECONDS,
-  SURVIVAL_RANGE,
-  Pigeon,
-  Player,
-  Sim,
   Totem,
   TotemKind,
-  pigeonAt,
-  ghostOnly,
-  BLOOM_RADIUS,
-  bloomPos,
 } from '../sim/sim';
 import { PLAYER_RADIUS } from '../sim/constants';
-import { BAG_SIZE, HANDLING_TIME, HEIST_LOOT } from '../sim/heist';
-import { Arena, Bridge, STREAM_HALF_WIDTH, World } from '../sim/world';
-import { COSMETICS, Outfit, SLOTS, Slot } from '../sim/cosmetics';
-import { buildCosmetic, displayModel } from './cosmetics';
-import { buildWeapon, onLeftArm, weaponDisplay } from './weapons';
-import { buildShack, shackPreview } from './shacks';
-import { Picture, Sharpness, loadPicture } from '../quality';
+import {
+  Arena,
+  Bridge,
+  STREAM_HALF_WIDTH,
+  World,
+} from '../sim/world';
+import { Outfit, Slot, SLOTS } from '../sim/cosmetics';
+import { buildCosmetic } from './cosmetics';
+import {
+  buildWeapon,
+  offHand,
+  onLeftArm,
+  weaponDisplay,
+} from './weapons';
+import {
+  buildBuilding,
+  buildLifeless,
+  MODELS,
+  PREVIEW,
+  shackPreview,
+} from '../buildings/models';
+import { escapeHtml } from '../buildings/format';
+import { roadGeometry, roadMesh } from './roads';
+import { RoadPlan } from '../roadPlan';
+import { loadPicture, Picture, Sharpness } from '../quality';
 import { mergeStatic } from './merge';
 import { GpuTimer } from './gpuTimer';
-import { Shack, ShackKind, seenByGhosts, shackSpec } from '../sim/shacks';
+import {
+  extraRoom,
+  seenByGhosts,
+  Shack,
+  shackBody,
+  shackHeight,
+  shackHp,
+  ShackKind,
+  shackSpec,
+} from '../sim/shacks';
 import { bootLift, buildBoot } from './boots';
 import { Boot } from '../sim/boots';
-import { ROTTEN_MAT, buildMushroom } from './mushrooms';
+import { buildMushroom, ROTTEN_MAT } from './mushrooms';
 import type { Mushroom } from '../sim/mushrooms';
-import { DeerModel, buildDeer } from './deer';
-import { DEER_GONE_SECONDS, DEER_SPEED, DODGE_HOP, DODGE_LAND, alive } from '../sim/herding';
-import { BIKE_SEAT_GAP, Bike } from '../sim/bike';
-import { BikeModel, SEAT_LIFT, WHEEL_R, buildBike } from './bike';
+import { buildCrown } from './crown';
+import { CrownSpot } from '../sim/crown';
+import { buildDeer, DeerModel } from './deer';
+import {
+  alive,
+  DEER_GONE_SECONDS,
+  DEER_SIGHT,
+  DEER_SPEED,
+  deerWatches,
+  DODGE_HOP,
+  DODGE_LAND,
+} from '../sim/herding';
+import { contractFull } from '../sim/contracts';
+import { Bike, BIKE_SEAT_GAP } from '../sim/bike';
+import {
+  BikeModel,
+  buildBike,
+  SEAT_LIFT,
+  WHEEL_R,
+} from './bike';
+import {
+  HULL_UP,
+  onDeck,
+  PLACES,
+  Zeppelin,
+  ZEPPELIN_HEIGHT,
+  ZEPPELIN_HP,
+} from '../sim/zeppelin';
+import { buildZeppelin, ZeppelinModel } from './zeppelin';
 import { staminaMax } from '../sim/skills';
-import { BASH_RANGE, BLOCK_ARC, WEAPONS, Weapon, shotStats, weaponClass, weaponSpec } from '../sim/weapons';
+import {
+  BASH_RANGE,
+  BLOCK_ARC,
+  isWeapon,
+  shotStats,
+  Weapon,
+  weaponClass,
+  WEAPONS,
+  weaponSpec,
+} from '../sim/weapons';
 
 const hex = (c: number) => '#' + c.toString(16).padStart(6, '0');
 
@@ -74,8 +158,6 @@ interface PlayerView {
   slingshot: THREE.Object3D;
   /** Little stars that circle over the head of someone stunned. */
   stars: THREE.Group;
-  /** The sack of loot on their back during a heist: the more in it, the bigger. */
-  loot: THREE.Object3D;
   /** Devil horns and a tail, or an angel's halo and wings, worn during a quest. */
   horns: THREE.Object3D;
   tail: THREE.Object3D;
@@ -100,6 +182,9 @@ interface PlayerView {
   nocked: THREE.Object3D;
   labelObj: CSS2DObject;
   labelHtml: string;
+  /** The emoji above the name tag, and when the one shown now ends (0: none). */
+  emote: HTMLDivElement;
+  emoteUntil: number;
   /** How far into the sneaking creep (0..1) and lying flat (0..1) the drawn pose is. */
   creep: number;
   /** The two shoes: a crouched pose is lifted so they stay on the ground. */
@@ -128,6 +213,17 @@ interface PlayerView {
   flappers: { obj: THREE.Object3D; side: number }[];
 }
 
+/** A zeppelin as drawn; `fall` counts the seconds since it came down. */
+interface ZeppelinView extends ZeppelinModel {
+  pos: { x: number; z: number };
+  y: number;
+  yaw: number;
+  smoke: number;
+  fall: number;
+}
+/** A zeppelin shows from further than anything else: it is there to be seen. */
+const ZEPPELIN_SIGHT = 200;
+
 /** A bike as drawn: where, and its heading eased toward the simulated one. */
 interface BikeView extends BikeModel {
   pos: Vec2;
@@ -141,23 +237,25 @@ interface ShackView {
   /** The shack as last seen, and the state its model shows. */
   shack: Shack;
   hp: number;
+  /** Which model it has: a shack looks worse after every hit, a monument only now and then. */
+  state: number;
   /** When it was last hit (it shakes), last puffed smoke, and when it came down (a heap of rubble for a while). */
   hitAt: number;
   smokeAt: number;
   fellAt: number | null;
-  /** A market shows off a different item every few seconds: which one now, and since when. */
-  showing: number;
-  shownAt: number;
 }
 /** A fallen shack collapses in this time, and its rubble lies there this long. */
 const COLLAPSE_SECONDS = 0.45;
 const RUBBLE_SECONDS = 10;
+const WOOD_CHIPS = [0x8a5a2e, 0xb07a40, 0x4a3020];
+/** The sign of a contract is drawn from this close (meters). */
+const CONTRACT_SIGN_RANGE = 50;
 
 /** The markets' colour: a ghostly violet. */
 export const SHOP_COLOR = shackSpec('fun').color;
 
 /** Which sport a game totem stands for. */
-type Sport = 'pigeons' | 'heist' | 'keepup';
+type Sport = 'pigeons' | 'keepup';
 
 interface GameMarker {
   group: THREE.Group;
@@ -186,7 +284,7 @@ interface TotemView {
   /** A revival totem's charges: one small orb each, circling the pillar. */
   orbs: THREE.Group;
   orbCount: number;
-  /** A survival totem's ring on the ground: who stands inside it when the gathering runs out is in. */
+  /** The ring on the ground at a survival totem that calls, or a devil totem you are close to: who stands inside it when it starts is in. */
   zone?: THREE.Mesh;
 }
 
@@ -227,6 +325,7 @@ const TOTEM_LOOK: Record<TotemKind, { stone: number; glow: number; label: string
   revive: { stone: 0x7fa6b8, glow: 0x5ff0ff, label: 'Revival totem' },
   survival: { stone: 0x5a4a3a, glow: 0xff8a1f, label: 'Survival totem' },
   judge: { stone: 0x262633, glow: 0xe6ecff, label: 'Judge totem' },
+  law: { stone: 0x2b4a86, glow: 0x6fa8ff, label: 'Law totem' },
 };
 
 /** How much of a sneaking player shows. */
@@ -273,7 +372,8 @@ const SLASH_MAT = new THREE.MeshBasicMaterial({
   blending: THREE.AdditiveBlending,
 });
 /** The colours of a pigeon shoot's marker: free, running, resting. */
-export const HEIST_COLORS = { free: 0x2ec4b6, running: 0xffc21a, resting: 0x999999 };
+/** The colour of the crowns, on the map and in debug mode. */
+export const CROWN_COLOR = 0xffc21a;
 export const SHOOT_COLORS = { free: 0x6ab7ff, running: 0xff9f40, resting: 0x999999 };
 
 /**
@@ -358,49 +458,6 @@ function buildPigeon(): { root: THREE.Group; wings: THREE.Object3D[] } {
   return { root, wings };
 }
 
-const LOOT_GEO = {
-  coin: new THREE.CylinderGeometry(0.09, 0.09, 0.03, 12),
-  gem: new THREE.OctahedronGeometry(0.1),
-  sack: new THREE.SphereGeometry(0.2, 12, 10),
-  knot: new THREE.ConeGeometry(0.09, 0.14, 8),
-  mound: new THREE.SphereGeometry(0.5, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2),
-  tie: new THREE.TorusGeometry(0.065, 0.02, 6, 12),
-};
-const GOLD_MAT = new THREE.MeshLambertMaterial({ color: 0xffc933, emissive: 0x8a5a00, emissiveIntensity: 0.5 });
-const GEM_MATS = [0xe0345c, 0x2ea8e0, 0x3fc46b].map((c) => new THREE.MeshLambertMaterial({ color: c, emissive: c, emissiveIntensity: 0.25 }));
-const SACK_MAT = new THREE.MeshLambertMaterial({ color: 0xb98a55 });
-const ROPE_MAT = new THREE.MeshLambertMaterial({ color: 0x5e4225 });
-const DIRT_MAT = new THREE.MeshLambertMaterial({ color: 0x6b4a2c, flatShading: true });
-
-/** A piece of loot: mostly coins, a gem now and then. */
-function lootPiece(i: number): THREE.Mesh {
-  const gem = i % 4 === 3;
-  const m = new THREE.Mesh(gem ? LOOT_GEO.gem : LOOT_GEO.coin, gem ? GEM_MATS[(i >> 2) % GEM_MATS.length] : GOLD_MAT);
-  m.rotation.set(Math.sin(i * 2.3) * 0.5, i * 1.1, Math.cos(i * 1.7) * 0.5);
-  m.castShadow = true;
-  return m;
-}
-
-/** A tied-up sack of loot, standing on the ground. */
-function lootSack(): THREE.Group {
-  const g = new THREE.Group();
-  const bag = new THREE.Mesh(LOOT_GEO.sack, SACK_MAT);
-  bag.scale.set(1, 0.95, 0.9);
-  bag.position.y = 0.18;
-  const knot = new THREE.Mesh(LOOT_GEO.knot, SACK_MAT);
-  knot.position.y = 0.42;
-  knot.rotation.x = Math.PI;
-  const tie = new THREE.Mesh(LOOT_GEO.tie, ROPE_MAT);
-  tie.position.y = 0.36;
-  tie.rotation.x = Math.PI / 2;
-  const coin = new THREE.Mesh(LOOT_GEO.coin, GOLD_MAT);
-  coin.position.set(0, 0.2, 0.18);
-  coin.rotation.x = Math.PI / 2;
-  g.add(bag, knot, tie, coin);
-  g.traverse((o) => (o.castShadow = true));
-  return g;
-}
-
 const SKIN_TONES = [0xffdcc2, 0xf3c39b, 0xd99f74, 0xb57a52, 0x8a5a3c, 0xf7cfae];
 const HAIR_COLORS = [0x4a3020, 0x2b1d14, 0xc98b3c, 0xe8c66a, 0x9c4a2a, 0x3a3a46, 0xd96a5a];
 
@@ -468,17 +525,20 @@ export class WorldView {
   private flowers = new Map<number, FlowerView>();
   /** The deer: how far each has faded in, its stride, and how far its head is down. */
   private deerBeams: THREE.Mesh[] = [];
+  private mushroomBeams: THREE.Mesh[] = [];
+  private crownBeams: THREE.Mesh[] = [];
   private deerViews = new Map<number, DeerModel & { shown: number; stride: number; graze: number }>();
   /** Mushrooms, with a glow above that draws the eye from afar. */
   private mushrooms = new Map<number, { root: THREE.Group; glow: THREE.Sprite; shown: number; rotten: boolean }>();
   private sun!: THREE.DirectionalLight;
   private look!: ZoneLook;
-  /** Petals, leaves or embers in the air, depending on the zone; in a mixed world one for each look, shown by its share where you are. */
+  /** Petals, leaves or snow in the air, depending on the zone; in a mixed world one for each look, shown by its share where you are. */
   private airs: { look: ZoneLook; air: ZoneAir }[] = [];
   /** The light from sky and ground. */
   private hemi!: THREE.HemisphereLight;
   /** In a mixed world: the x the sky, fog and light were last blended for. */
   private lookX = NaN;
+  private lava: Lava | null = null;
   private fieldMarkers: GameMarker[] = [];
   /** The balls piled on each keep-up post: one goes each time the post hands one out. */
   private fieldPiles: THREE.Object3D[][] = [];
@@ -487,15 +547,13 @@ export class WorldView {
   private arrowViews: THREE.Group[] = [];
   private pigeonViews = new Map<number, PigeonView>();
   private shootMarkers: GameMarker[] = [];
-  private heistMarkers: GameMarker[] = [];
-  /** The loot in each heist's chest: one piece goes with every piece taken. */
-  private hoardPiles: THREE.Object3D[][] = [];
-  private stashViews = new Map<string, { root: THREE.Group; pieces: THREE.Object3D[]; sparkle: THREE.Sprite }>();
-  private sackViews = new Map<string, THREE.Group>();
+  /** The hidden crowns: the crown itself, and a glow around it on the ground. */
+  private crownViews: { crown: THREE.Group; glow: THREE.Sprite }[] = [];
   /** Weapons on the ground, by id. */
   private dropViews = new Map<number, THREE.Object3D>();
   private shackViews = new Map<number, ShackView>();
   private bikeViews = new Map<number, BikeView>();
+  private zeppelinViews = new Map<number, ZeppelinView>();
   /** The crosshair, shown while holding a bow or the slingshot. */
   private crosshair: HTMLDivElement;
   private particles: { mesh: THREE.Mesh; vel: THREE.Vector3; life: number; max: number; gravity: number }[] = [];
@@ -505,7 +563,7 @@ export class WorldView {
   /** 0 in the sun, 1 under a storm cloud: the light dims. */
   private gloom = 0;
   private senseBeam!: THREE.Mesh;
-  /** Debug mode: shows what players should not know: the middle and the edge of each bloom, where all deer are, and every pigeon. */
+  /** Debug mode: shows what players should not know: the middle and the edge of each bloom, where all deer, mushrooms and crowns are, and every pigeon. */
   debug = false;
   private bloomViews: { beam: THREE.Mesh; edge: THREE.Mesh }[] = [];
   private sparkleTexture = makeSparkleTexture();
@@ -600,8 +658,13 @@ export class WorldView {
     // around, so past every edge you see the other side of the map continue seamlessly.
     const land = this.landscape;
     land.add(this.buildTerrain(w));
-    land.add(this.buildWater(w));
-    for (const m of this.buildBridges(w.bridges)) land.add(m);
+    // (In a mixed world the streams are lava only in the zones that have it.)
+    const looks = w.mixed ? w.strips.map((z) => lookOf(z)) : [look];
+    const hot = looks.find((l) => l.lava);
+    if (hot) land.add((this.lava = new Lava(w, hot.fogNear, hot.fogFar, dotTexture())).group);
+    if (looks.some((l) => !l.lava)) land.add(this.buildWater(w));
+    for (const l of new Set(looks)) for (const m of this.buildBridges(w.mixed ? w.bridges.filter((b) => lookOf(w.zoneAt(b.center)) === l) : w.bridges, l)) land.add(m);
+    const snowLook = looks.find((l) => l.snow);
 
     const rng = new Rng(42);
     const rot = () => new THREE.Quaternion().setFromEuler(new THREE.Euler(0, rng.range(0, 6), 0));
@@ -613,11 +676,28 @@ export class WorldView {
     const trunkColors: number[] = [];
     const blossomColors: number[] = [];
     const leafColors: number[] = [];
+    /** Things all of one shape and, in each zone, of one colour; with snow on them where there is snow. */
+    const scatter = (geo: THREE.BufferGeometry, all: THREE.Matrix4[], things: { pos: Vec2 }[], pick: (l: ZoneLook) => number) => {
+      const bare: THREE.Matrix4[] = [];
+      const snowed: THREE.Matrix4[] = [];
+      const colors: number[] = [];
+      all.forEach((m, i) => {
+        const l = w.mixed ? lookAt(things[i].pos.x) : look;
+        if (l.snow) snowed.push(m);
+        else {
+          bare.push(m);
+          colors.push(pick(l));
+        }
+      });
+      if (bare.length) land.add(instanced(geo, lambert(tinted(pick), true), bare, true, undefined, w.mixed ? colors : undefined));
+      if (snowLook) land.add(instanced(snowCapped(geo, pick(snowLook)), snowy(), snowed, true, snowLook.snow));
+    };
 
     // Trees: blossom trees in the open, dark green ones in groves.
     const trunks: THREE.Matrix4[] = [];
     const blossomCrowns: THREE.Matrix4[] = [];
     const leafCrowns: THREE.Matrix4[] = [];
+    const snowCrowns: THREE.Matrix4[] = [];
     for (const t of w.trees) {
       const y = w.terrainAt(t.pos.x, t.pos.z) - 0.1;
       const trunkH = t.height * 0.45;
@@ -625,10 +705,11 @@ export class WorldView {
       trunks.push(compose(t.pos.x, y + trunkH / 2, t.pos.z, new THREE.Quaternion(), k, trunkH, k));
       const r = t.blossom ? t.height * 0.42 : t.height * 0.38;
       const cy = y + trunkH + r * 0.7;
-      (t.blossom ? blossomCrowns : leafCrowns).push(compose(t.pos.x, cy, t.pos.z, rot(), r, r * 0.85, r));
-      if (w.mixed) {
-        const l = lookAt(t.pos.x);
-        trunkColors.push(l.trunk);
+      const l = w.mixed ? lookAt(t.pos.x) : look;
+      const snowed = !t.blossom && !!l.snow;
+      (t.blossom ? blossomCrowns : snowed ? snowCrowns : leafCrowns).push(compose(t.pos.x, cy, t.pos.z, rot(), r, r * 0.85, r));
+      if (w.mixed) trunkColors.push(l.trunk);
+      if (w.mixed && !snowed) {
         const palette = t.blossom ? l.blossom : l.leaves;
         const list = t.blossom ? blossomColors : leafColors;
         list.push(palette[(list.length * 7 + (list.length >> 2)) % palette.length]);
@@ -638,7 +719,8 @@ export class WorldView {
     land.add(instanced(new THREE.CylinderGeometry(0.22, 0.32, 1, 7), lambert(tinted((l) => l.trunk)), trunks, true, undefined, w.mixed ? trunkColors : undefined));
     const crownGeo = new THREE.IcosahedronGeometry(1, 1);
     land.add(instanced(crownGeo, lambert(0xffffff, true), blossomCrowns, true, look.blossom, w.mixed ? blossomColors : undefined));
-    land.add(instanced(crownGeo, lambert(0xffffff, true), leafCrowns, true, look.leaves, w.mixed ? leafColors : undefined));
+    if (leafCrowns.length) land.add(instanced(crownGeo, lambert(0xffffff, true), leafCrowns, true, look.leaves, w.mixed ? leafColors : undefined));
+    if (snowLook) land.add(instanced(snowCapped(crownGeo, snowLook.leaves[0]), snowy(), snowCrowns, true, snowLook.snow));
 
     // Boulders.
     const boulders = w.boulders.map((b) => {
@@ -646,21 +728,18 @@ export class WorldView {
       this.occluders.push({ c: new THREE.Vector3(b.pos.x, y + b.height * 0.4, b.pos.z), r: b.radius * 0.9 });
       return compose(b.pos.x, y + b.height * 0.25, b.pos.z, rot(), b.radius, b.height, b.radius);
     });
-    const boulderColors = w.mixed ? w.boulders.map((b) => lookAt(b.pos.x).boulder) : undefined;
-    land.add(instanced(new THREE.DodecahedronGeometry(1, 0), lambert(tinted((l) => l.boulder), true), boulders, true, undefined, boulderColors));
+    scatter(new THREE.DodecahedronGeometry(1, 0), boulders, w.boulders, (l) => l.boulder);
 
     // Bushes, where flowers hide.
     const bushes = w.bushes.map((b) =>
       compose(b.pos.x, w.terrainAt(b.pos.x, b.pos.z) + b.radius * 0.5, b.pos.z, rot(), b.radius, b.radius * 0.75, b.radius),
     );
-    const bushColors = w.mixed ? w.bushes.map((b) => lookAt(b.pos.x).bush) : undefined;
-    land.add(instanced(new THREE.IcosahedronGeometry(1, 1), lambert(tinted((l) => l.bush), true), bushes, true, undefined, bushColors));
+    scatter(crownGeo, bushes, w.bushes, (l) => l.bush);
 
     // Grass tufts: in a mixed world, each strip as many per square meter as its zone has on a map of 320 x 320 m.
     const tufts: THREE.Matrix4[] = [];
     const tuftColors: number[] = [];
-    const strips = w.mixed ? w.strips.map((z) => lookOf(z)) : [look];
-    strips.forEach((l, k) => {
+    looks.forEach((l, k) => {
       const count = w.mixed ? Math.round((l.tufts * w.stripWidth * w.sizeZ) / (320 * 320)) : l.tufts;
       for (let i = 0; i < count; i++) {
         let x = rng.range(-w.halfX, w.halfX);
@@ -673,12 +752,13 @@ export class WorldView {
       }
     });
     land.add(instanced(new THREE.ConeGeometry(0.07, 1, 4), lambert(tinted((l) => l.tuft)), tufts, false, undefined, w.mixed ? tuftColors : undefined));
-    if (w.mixed ? strips.some((l) => l.ruins) : look.ruins) this.buildRuins(w, land);
-    strips.forEach((l, k) => {
+    const icy = looks.find((l) => l.crystals !== undefined);
+    if (icy) this.buildCrystals(w, land, icy.crystals!);
+    looks.forEach((l, k) => {
       if (l.clouds) this.buildClouds(w, land, l.clouds, w.mixed ? k : undefined);
     });
-    // Petals, leaves or embers: one for each look that has them.
-    for (const l of new Set(strips)) {
+    // Petals, leaves or snow: one for each look that has them.
+    for (const l of new Set(looks)) {
       if (!l.air) continue;
       const air = new ZoneAir(l.air, dotTexture());
       this.airs.push({ look: l, air });
@@ -730,35 +810,27 @@ export class WorldView {
     this.sun.color.set(look.sun);
   }
 
-  /** Sharpened stakes leaning out around the bigger boulders (which are solid anyway), some with a torn banner. */
-  private buildRuins(w: World, land: THREE.Group) {
+  /** Ice crystals leaning out around the bigger boulders (which are solid anyway). */
+  private buildCrystals(w: World, land: THREE.Group, color: number) {
     const rng = new Rng(43);
-    const stakes: THREE.Matrix4[] = [];
-    const banners: THREE.Matrix4[] = [];
+    const crystals: THREE.Matrix4[] = [];
     for (const b of w.boulders) {
       if (b.radius < 1.1) continue;
-      if (w.mixed && !lookOf(w.zoneAt(b.pos)).ruins) continue;
+      if (w.mixed && lookOf(w.zoneAt(b.pos)).crystals === undefined) continue;
       const y = w.terrainAt(b.pos.x, b.pos.z);
       const turn = rng.range(0, Math.PI * 2);
-      for (let k = 0; k < 4; k++) {
-        const a = turn + (k * Math.PI) / 2 + rng.range(-0.3, 0.3);
-        const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(rng.range(0.35, 0.7), a, 0, 'YXZ'));
-        const h = rng.range(1.8, 2.8);
-        stakes.push(compose(b.pos.x + Math.sin(a) * b.radius * 0.75, y + h * 0.4, b.pos.z + Math.cos(a) * b.radius * 0.75, q, 1, h, 1));
+      for (let k = 0; k < 5; k++) {
+        const a = turn + (k * Math.PI * 2) / 5 + rng.range(-0.4, 0.4);
+        const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(rng.range(0.15, 0.5), a, 0, 'YXZ'));
+        const h = rng.range(1.4, 3.6);
+        const r = h * rng.range(0.1, 0.15);
+        crystals.push(compose(b.pos.x + Math.sin(a) * b.radius * 0.7, y + h * 0.4, b.pos.z + Math.cos(a) * b.radius * 0.7, q, r, h, r));
       }
-      if (rng.next() > 0.35) continue;
-      const pole = y + b.height * 0.6;
-      stakes.push(compose(b.pos.x, pole + 1.6, b.pos.z, new THREE.Quaternion(), 0.8, 4, 0.8));
-      const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, turn, 0));
-      banners.push(compose(b.pos.x + Math.cos(turn) * 0.5, pole + 2.6, b.pos.z - Math.sin(turn) * 0.5, q, 1, 1, 1));
     }
-    land.add(instanced(new THREE.ConeGeometry(0.09, 1, 5), lambert(0x3a2c24), stakes, true));
-    // A banner with a ragged lower edge.
-    const cloth = new THREE.Shape();
-    cloth.moveTo(-0.5, 0.6);
-    for (const [x, y] of [[0.5, 0.6], [0.5, -0.5], [0.3, -0.2], [0.12, -0.75], [-0.1, -0.3], [-0.3, -0.6], [-0.5, -0.25]]) cloth.lineTo(x, y);
-    const red = new THREE.MeshLambertMaterial({ color: 0x9c1f1f, side: THREE.DoubleSide });
-    land.add(instanced(new THREE.ShapeGeometry(cloth), red, banners, true));
+    // A six-sided column that ends in a point.
+    const shape = [[0.75, -0.5], [1, 0.15], [0, 0.5]].map(([x, h]) => new THREE.Vector2(x, h));
+    const mat = new THREE.MeshPhongMaterial({ color, emissive: color, emissiveIntensity: 0.3, specular: 0xffffff, shininess: 60, flatShading: true });
+    land.add(instanced(new THREE.LatheGeometry(shape, 6), mat, crystals, true));
   }
 
   /** Puffy clouds high over the land. */
@@ -794,6 +866,10 @@ export class WorldView {
     const rock = new THREE.Color(this.look.rock);
     const mud = new THREE.Color(this.look.mud);
     const bed = new THREE.Color(this.look.bed);
+    // Lava, where there is any; near the border of a zone that has it, less.
+    const lavaGlow = (w.mixed ? w.strips.map((z) => lookOf(z)) : [this.look]).find((l) => l.lava)?.lava?.glow;
+    const glow = new THREE.Color(lavaGlow ?? 0);
+    const ember = new THREE.Color();
     const c = new THREE.Color();
     // In a mixed world the ground's colours shade from zone to zone, by x (one set for each meter across).
     const columns = new Map<number, THREE.Color[]>();
@@ -819,7 +895,10 @@ export class WorldView {
       const sd = w.streamDistAt({ x, z });
       c.copy(grass).lerp(y > 4 ? dry : lush, Math.min(1, Math.abs(y - 1) / 10));
       if (slope > 1.1) c.lerp(rock, Math.min(1, (slope - 1.1) * 1.2));
-      if (sd < STREAM_HALF_WIDTH + 2.5) c.lerp(sd < STREAM_HALF_WIDTH ? bed : mud, sd < STREAM_HALF_WIDTH ? 1 : 0.7);
+      const lava = lavaGlow === undefined ? 0 : lavaShare(w, x);
+      if (sd < STREAM_HALF_WIDTH + 2.5 * (1 - lava)) c.lerp(sd < STREAM_HALF_WIDTH ? bed : mud, sd < STREAM_HALF_WIDTH ? 1 : 0.7);
+      // Lava burns the snow off its banks, and lights them up.
+      if (lava && sd > STREAM_HALF_WIDTH) c.lerp(mud, lava * Math.exp((STREAM_HALF_WIDTH - sd) / 1.6)).add(ember.copy(glow).multiplyScalar(0.5 * lava * Math.exp((STREAM_HALF_WIDTH - sd) / 1.3)));
       colors[i * 3] = c.r;
       colors[i * 3 + 1] = c.g;
       colors[i * 3 + 2] = c.b;
@@ -843,36 +922,17 @@ export class WorldView {
       side: THREE.DoubleSide,
     });
     for (const s of w.streams) {
-      const half = STREAM_HALF_WIDTH + 0.8;
-      const verts: number[] = [];
-      const idx: number[] = [];
-      const colors: number[] = [];
-      for (let i = 0; i < s.points.length; i++) {
-        const a = s.points[Math.max(0, i - 1)];
-        const b = s.points[Math.min(s.points.length - 1, i + 1)];
-        const tx = b.x - a.x;
-        const tz = b.z - a.z;
-        const l = Math.hypot(tx, tz) || 1;
-        const nx = -tz / l;
-        const nz = tx / l;
-        const p = s.points[i];
-        const y = s.waterY[i];
-        verts.push(p.x + nx * half, y, p.z + nz * half, p.x - nx * half, y, p.z - nz * half);
+      for (const part of streamParts(w, s, false)) {
+        const geo = ribbon(part.points, part.height);
         if (w.mixed) {
-          const col = blendColor(w, p.x, (l) => l.water);
-          colors.push(col.r, col.g, col.b, col.r, col.g, col.b);
+          const colors = part.points.flatMap((p) => {
+            const col = blendColor(w, p.x, (l) => l.water);
+            return [col.r, col.g, col.b, col.r, col.g, col.b];
+          });
+          geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
         }
-        if (i > 0) {
-          const k = i * 2;
-          idx.push(k - 2, k - 1, k, k - 1, k + 1, k);
-        }
+        group.add(new THREE.Mesh(geo, mat));
       }
-      const geo = new THREE.BufferGeometry();
-      geo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
-      if (w.mixed) geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
-      geo.setIndex(idx);
-      geo.computeVertexNormals();
-      group.add(new THREE.Mesh(geo, mat));
     }
     return group;
   }
@@ -881,7 +941,7 @@ export class WorldView {
    * All bridges, as one mesh of decks and one of rails and posts: as separate planks and posts, times the
    * nine copies of the land, they were hundreds of draw calls each frame.
    */
-  private buildBridges(bridges: Bridge[]): THREE.Mesh[] {
+  private buildBridges(bridges: Bridge[], look: ZoneLook): THREE.Mesh[] {
     if (!bridges.length) return [];
     const decks: THREE.BufferGeometry[] = [];
     const rails: THREE.BufferGeometry[] = [];
@@ -900,17 +960,17 @@ export class WorldView {
         for (let t = -b.length / 2 + 0.3; t <= b.length / 2; t += 2) box(rails, 0.15, 1.6, 0.15, x, 0.1, t);
       }
     }
-    const deck = new THREE.Mesh(mergeGeometries(decks), lambert(0x8a6a42));
+    const deck = new THREE.Mesh(mergeGeometries(decks), lambert(look.bridge?.deck ?? 0x8a6a42));
     deck.castShadow = true;
     deck.receiveShadow = true;
-    return [deck, new THREE.Mesh(mergeGeometries(rails), lambert(0x6b4f30))];
+    return [deck, new THREE.Mesh(mergeGeometries(rails), lambert(look.bridge?.rail ?? 0x6b4f30))];
   }
 
   /**
    * The totem in the middle of a game's area, where you start (or join) the game: a
    * stone pedestal with what the game is about on top, so it is recognisable from
-   * afar. The pigeon shoot has a big pigeon on a perch with a catapult leaning against it,
-   * the heist a chest of loot. (A keep-up post gets its pile of balls from buildFieldMarker.)
+   * afar. The pigeon shoot has a big pigeon on a perch with a catapult leaning against it.
+   * (A keep-up post gets its pile of balls from buildFieldMarker.)
    */
   private buildMarker(sport: Sport): GameMarker {
     const group = new THREE.Group();
@@ -929,44 +989,7 @@ export class WorldView {
     const sway = new THREE.Group();
     sway.position.y = 1.0;
     const wood = lambert(0x8a5a2e);
-    if (sport === 'heist') {
-      // An open treasure chest, heaped with loot.
-      const iron = lambert(0x6e5a1e);
-      const chest = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.5, 0.85), wood);
-      chest.position.y = 0.25;
-      sway.add(chest);
-      const lid = new THREE.Group();
-      lid.position.set(0, 0.5, -0.42);
-      const top = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 1.3, 14, 1, false, 0, Math.PI), wood);
-      top.rotation.z = Math.PI / 2;
-      top.position.z = 0.42;
-      lid.add(top);
-      for (const x of [-0.45, 0.45]) {
-        const strap = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.52, 0.89), iron);
-        strap.position.set(x, 0.25, 0);
-        sway.add(strap);
-      }
-      const lock = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.2, 0.06), GOLD_MAT);
-      lock.position.set(0, 0.38, 0.45);
-      sway.add(lock, lid);
-      lid.rotation.x = -1.9;
-      const pile: THREE.Object3D[] = [];
-      for (let i = 0; i < HEIST_LOOT; i++) {
-        // Layers, narrower towards the top.
-        const full = [Math.round(HEIST_LOOT * 0.45), Math.round(HEIST_LOOT * 0.35)];
-        const layer = i < full[0] ? 0 : i < full[0] + full[1] ? 1 : 2;
-        const k = i - [0, full[0], full[0] + full[1]][layer];
-        const n = [...full, HEIST_LOOT - full[0] - full[1]][layer];
-        const a = (k / n) * Math.PI * 2 + layer;
-        const r = [1, 0.7, 0.35][layer] * (k % 2 ? 1 : 0.5);
-        const piece = lootPiece(i);
-        piece.scale.setScalar(1.35);
-        piece.position.set(Math.sin(a) * 0.5 * r, 0.53 + layer * 0.12, Math.cos(a) * 0.3 * r);
-        sway.add(piece);
-        pile.push(piece);
-      }
-      this.hoardPiles.push(pile);
-    } else if (sport === 'pigeons') {
+    if (sport === 'pigeons') {
       // A perch with a big pigeon on it...
       const post = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 1.1, 8), wood);
       post.position.y = 0.55;
@@ -997,8 +1020,7 @@ export class WorldView {
       group.add(mergeStatic(shadow(catapult)));
     }
     shadow(sway);
-    // The loot stays in pieces: it goes one by one.
-    mergeStatic(sway, sport === 'heist' ? this.hoardPiles[this.hoardPiles.length - 1] : []);
+    mergeStatic(sway);
     const ring = new THREE.Mesh(
       new THREE.RingGeometry(2.2, 2.6, 48),
       new THREE.MeshBasicMaterial({ color: 0x55cc55, transparent: true, opacity: 0.7, depthWrite: false }),
@@ -1099,21 +1121,45 @@ export class WorldView {
   /** Debug mode: a thin beam on every deer, orange, or red while it is cornered. */
   private updateDeerDebug() {
     const deer = this.debug ? this.sim.deer.filter(alive) : [];
-    while (this.deerBeams.length < deer.length) {
+    this.placeBeams(this.deerBeams, deer, (d) => (d.state === 'cornered' ? 0xff2020 : 0xff8c1a));
+  }
+
+  /** Debug mode: a thin purple beam on every mushroom that can still be picked. */
+  private updateMushroomDebug() {
+    const growing = this.debug ? this.sim.mushrooms.filter((m) => m.state === 'growing') : [];
+    this.placeBeams(this.mushroomBeams, growing, () => 0xb050ff);
+  }
+
+  /** Debug mode: a thin beam on every crown, gold while it lies there, pink while someone wears it. */
+  private updateCrownDebug() {
+    const crowns = this.debug ? this.sim.crowns.filter((c) => this.sim.hasCrown(c)) : [];
+    this.placeBeams(this.crownBeams, crowns, (c) => (c.wearer === null ? CROWN_COLOR : 0xff3fa4));
+    // Down to the ground, and through whatever its wearer hides in.
+    for (const beam of this.crownBeams) {
+      beam.position.y -= 1.5;
+      const mat = beam.material as THREE.MeshBasicMaterial;
+      mat.depthTest = false;
+      mat.opacity = 0.8;
+    }
+  }
+
+  /** Puts a thin beam on each of these, and hides the beams left over. */
+  private placeBeams<T extends { pos: Vec2 }>(beams: THREE.Mesh[], on: T[], color: (t: T) => number) {
+    while (beams.length < on.length) {
       const beam = new THREE.Mesh(
         new THREE.CylinderGeometry(0.12, 0.12, 40, 6, 1, true),
         new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.55, depthWrite: false, fog: false }),
       );
       this.scene.add(beam);
-      this.deerBeams.push(beam);
+      beams.push(beam);
     }
-    this.deerBeams.forEach((beam, i) => {
-      const d = deer[i];
-      beam.visible = !!d;
-      if (!d) return;
-      const at = this.near(d.pos);
-      beam.position.set(at.x, this.sim.world.groundAt(d.pos) + 21.5, at.z);
-      (beam.material as THREE.MeshBasicMaterial).color.setHex(d.state === 'cornered' ? 0xff2020 : 0xff8c1a);
+    beams.forEach((beam, i) => {
+      const t = on[i];
+      beam.visible = !!t;
+      if (!t) return;
+      const at = this.near(t.pos);
+      beam.position.set(at.x, this.sim.world.groundAt(t.pos) + 21.5, at.z);
+      (beam.material as THREE.MeshBasicMaterial).color.setHex(color(t));
     });
   }
 
@@ -1165,7 +1211,7 @@ export class WorldView {
     });
   }
 
-  /** Devil, angel, revival and judge totems: carved pillars. No light beam: they are there to be found. */
+  /** Devil, angel, revival, judge and law totems: carved pillars. No light beam: they are there to be found. */
   private totemView(t: Totem): TotemView {
     let tv = this.totemViews.get(t.id);
     if (tv) return tv;
@@ -1233,6 +1279,29 @@ export class WorldView {
         torch.position.set(Math.cos(a) * 1.1, 1.45, Math.sin(a) * 1.1);
         group.add(stick, torch);
       }
+    } else if (t.kind === 'law') {
+      // A constable: a tall dark helmet with a silver badge, a belt, and a blue lamp turning above.
+      const cloth = lambert(0x16233f);
+      const silver = lambert(0xdfe6ee);
+      const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.66, 0.08, 18), cloth);
+      brim.position.y = 2.6;
+      const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.5, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2), cloth);
+      helmet.scale.y = 1.4;
+      helmet.position.y = 2.6;
+      const crest = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.05, 5), silver);
+      crest.rotation.x = Math.PI / 2 - 0.25;
+      crest.position.set(0, 2.88, 0.47);
+      const badge = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.06, 5), silver);
+      badge.rotation.x = Math.PI / 2;
+      badge.position.set(0.2, 1.65, 0.45);
+      const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.53, 0.55, 0.14, 7), cloth);
+      belt.position.y = 1;
+      group.add(brim, helmet, crest, badge, belt);
+      const lamp = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, 0.32, 10), glowMat);
+      lamp.position.y = 1.15;
+      const beam = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.06, 0.06), glowMat);
+      beam.position.y = 1.15;
+      spin.add(lamp, beam);
     } else if (t.kind === 'judge') {
       // A judge, for ghosts only: a black robe, a white curled wig, a gavel, and the scales of justice turning above.
       const wigMat = lambert(0xf4f1e8);
@@ -1288,7 +1357,7 @@ export class WorldView {
     // No label: the shape and colour tell the totems apart.
     this.scene.add(group);
     tv = { group, spin, kind: t.kind, orbs, orbCount: 0 };
-    if (t.kind === 'survival') {
+    if (t.kind === 'survival' || t.kind === 'devil') {
       // The ring shows who is close enough to join while a gathering runs.
       const zone = new THREE.Mesh(
         new THREE.RingGeometry(SURVIVAL_RANGE - 0.25, SURVIVAL_RANGE, 64),
@@ -1483,11 +1552,6 @@ export class WorldView {
     catapult.position.set(0, -0.32, 0.06);
     catapult.rotation.x = Math.PI / 2;
     armR.add(catapult);
-    const loot = lootSack();
-    loot.position.set(0.08, 0.62, -0.36);
-    loot.rotation.z = 0.2;
-    loot.visible = false;
-    body.add(loot);
     // An arrow on the string while drawing; it slides back as the string is pulled.
     const nocked = new THREE.Group();
     const nShaft = mesh(ARROW_GEO.shaft, ARROW_GEO.shaftMat, 0, 0, 0, false);
@@ -1527,7 +1591,9 @@ export class WorldView {
     pickBar.innerHTML = '<div></div>';
     const wrap = document.createElement('div');
     wrap.className = 'label-wrap';
-    wrap.append(label, pickBar);
+    const emote = document.createElement('div');
+    emote.className = 'emote';
+    wrap.append(emote, label, pickBar);
     const obj = new CSS2DObject(wrap);
     obj.position.y = LABEL_Y;
     root.add(obj);
@@ -1536,7 +1602,7 @@ export class WorldView {
     beacon.visible = false;
     root.add(beacon);
     this.scene.add(root);
-    pv = { root, body, head, armL, armR, legL, legR, label, pickBar, bob: 0, blink: 2 + rng.next() * 3, eyes, gear, slingshot: catapult, stars, loot, horns, halo, band: duelBand, flame, beacon, ghost: false, follow: 0, wasSwinging: false, swingStep: 0, trail, nocked, labelObj: obj, labelHtml: '', shadows: true, yaw: p.facing, speed: 0, creep: 0, prone: 0, shoes, tired: 0, flush, sweat, seeThrough: false, seeMats: new Map(), seeOpacity: -1, sprout, outfitKey: '', outfit: [], flappers: [], tail, wings, worn: {}, haloY: 0.62 };
+    pv = { root, body, head, armL, armR, legL, legR, label, pickBar, bob: 0, blink: 2 + rng.next() * 3, eyes, gear, slingshot: catapult, stars, horns, halo, band: duelBand, flame, beacon, ghost: false, follow: 0, wasSwinging: false, swingStep: 0, trail, nocked, labelObj: obj, labelHtml: '', emote, emoteUntil: 0, shadows: true, yaw: p.facing, speed: 0, creep: 0, prone: 0, shoes, tired: 0, flush, sweat, seeThrough: false, seeMats: new Map(), seeOpacity: -1, sprout, outfitKey: '', outfit: [], flappers: [], tail, wings, worn: {}, haloY: 0.62 };
     this.players.set(p.id, pv);
     return pv;
   }
@@ -1552,91 +1618,57 @@ export class WorldView {
     this.players.delete(id);
   }
 
-  /** Heists: the treasure chest, the stashes you know of, and loot lying about. */
-  private drawHeists(time: number) {
-    const sim = this.sim;
+  /** The hidden crowns: on the ground with a glow, or on the head of whoever wears it, for those who see them. */
+  private drawCrowns(time: number) {
+    const { sim } = this;
     const w = sim.world;
-    while (this.heistMarkers.length < sim.heists.length) this.heistMarkers.push(this.buildMarker('heist'));
-    const live = new Set<string>();
-    this.heistMarkers.forEach((m, i) => {
-      const h = sim.heists[i];
-      m.group.visible = !!h;
-      if (m.boundary) m.boundary.visible = !!h;
-      if (!h) return;
-      this.placeMarker(m, h.arena);
-      const c = this.near(h.arena.center);
-      m.group.position.set(c.x, w.terrainAt(c.x, c.z), c.z);
-      m.boundary!.position.set(c.x, 0, c.z);
-      const color = h.game ? HEIST_COLORS.running : sim.time < h.freeAt ? HEIST_COLORS.resting : HEIST_COLORS.free;
-      for (const o of [m.ring, m.band, m.boundary!]) (o.material as THREE.MeshBasicMaterial).color.setHex(color);
-      (m.ring.material as THREE.MeshBasicMaterial).opacity = 0.5 + 0.3 * Math.sin(time * 3);
-      (m.boundary!.material as THREE.MeshBasicMaterial).opacity = 0.35 + 0.15 * Math.sin(time * 2);
-      const left = h.game ? h.game.hoard : HEIST_LOOT;
-      this.hoardPiles[i].forEach((piece, k) => (piece.visible = k < left));
-      if (!h.game) return;
-      for (const s of h.game.stashes) {
-        // Only the owner knows where it is, until someone comes close enough to notice.
-        if (!sim.canSeeStash(this.viewer, s)) continue;
-        const key = `${h.game.id}:${s.owner}`;
-        live.add(key);
-        let sv = this.stashViews.get(key);
-        if (!sv) {
-          const root = new THREE.Group();
-          const mound = new THREE.Mesh(LOOT_GEO.mound, DIRT_MAT);
-          mound.scale.set(1, 0.4, 1);
-          root.add(mound);
-          const pieces: THREE.Object3D[] = [];
-          for (let k = 0; k < HEIST_LOOT; k++) {
-            const a = k * 2.4;
-            const r = 0.06 + 0.33 * Math.sqrt((k % 12) / 12);
-            const piece = lootPiece(k);
-            piece.position.set(Math.sin(a) * r, 0.22 - r * 0.25 + Math.floor(k / 12) * 0.09, Math.cos(a) * r);
-            root.add(piece);
-            pieces.push(piece);
-          }
-          // Glints above it: in a bush, that is all there is to see.
-          const sparkle = new THREE.Sprite(
-            new THREE.SpriteMaterial({ map: this.sparkleTexture, color: 0xffd23f, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }),
-          );
-          sparkle.position.y = s.cover === 'bush' ? 1.9 : 0.8;
-          root.add(sparkle);
-          this.scene.add(root);
-          sv = { root, pieces, sparkle };
-          this.stashViews.set(key, sv);
-        }
-        const at = this.near(s.pos);
-        sv.root.position.set(at.x, w.groundAt(s.pos), at.z);
-        // From afar the owner sees it as they left it; a quiet theft shows once they come close.
-        const n = s.owner === this.viewer.id ? s.seen : s.loot;
-        sv.pieces.forEach((piece, k) => (piece.visible = k < n));
-        sv.sparkle.visible = n > 0;
-        sv.sparkle.scale.setScalar((s.cover === 'bush' ? 1.5 : 0.8) * (0.8 + 0.3 * Math.sin(time * 6 + s.owner)));
+    while (this.crownViews.length < sim.crowns.length) {
+      const glow = new THREE.Sprite(
+        new THREE.SpriteMaterial({ map: this.sparkleTexture, color: 0xffd23f, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }),
+      );
+      const crown = buildCrown();
+      this.scene.add(crown, glow);
+      this.crownViews.push({ crown, glow });
+    }
+    this.crownViews.forEach(({ crown, glow }, i) => {
+      const c: CrownSpot | undefined = sim.crowns[i];
+      const here = !!c && sim.hasCrown(c);
+      crown.visible = glow.visible = false;
+      if (!here) return;
+      if (c.wearer === null) {
+        const at = this.near(c.pos);
+        const ground = w.groundAt(c.pos);
+        crown.visible = glow.visible = true;
+        crown.position.set(at.x, ground + 0.35 + 0.08 * Math.sin(time * 2), at.z);
+        crown.rotation.set(0, time, 0);
+        crown.scale.setScalar(1.6);
+        glow.position.set(at.x, ground + 0.7, at.z);
+        glow.scale.setScalar(2.2 + 0.3 * Math.sin(time * 4));
+        return;
       }
-      for (const s of h.game.sacks) {
-        const key = `${h.game.id}/${s.id}`;
-        live.add(key);
-        let root = this.sackViews.get(key);
-        if (!root) {
-          root = lootSack();
-          this.scene.add(root);
-          this.sackViews.set(key, root);
-        }
-        const at = this.near(s.pos);
-        root.position.set(at.x, w.groundAt(s.pos), at.z);
-        root.scale.setScalar(1 + (0.5 * Math.min(s.loot, BAG_SIZE)) / BAG_SIZE);
+      // (Only for those who see the wearer: a crown floating about would give them away.)
+      const p = sim.player(c.wearer);
+      const pv = p && this.players.get(p.id);
+      if (!p || !pv?.root.visible || !sim.canSeePlayer(this.viewer, p)) {
+        // Debug mode: it does show where someone hides with it.
+        crown.visible = this.debug;
+        const at = this.near(c.pos);
+        crown.position.set(at.x, w.groundAt(c.pos) + 1.4, at.z);
+        crown.rotation.set(0, time, 0);
+        crown.scale.setScalar(1.6);
+        return;
+      }
+      crown.visible = true;
+      crown.scale.setScalar(1.15);
+      pv.head.updateWorldMatrix(true, false);
+      crown.position.set(0, Math.max(0.3, pv.haloY - 0.3), 0).applyMatrix4(pv.head.matrixWorld);
+      pv.head.getWorldQuaternion(crown.quaternion);
+      if (p.crown && sim.time < p.crown.glintUntil) {
+        glow.visible = true;
+        glow.position.copy(crown.position);
+        glow.scale.setScalar(3.5 + Math.sin(time * 20));
       }
     });
-    for (const [key, sv] of this.stashViews) {
-      if (live.has(key)) continue;
-      this.scene.remove(sv.root);
-      sv.sparkle.material.dispose();
-      this.stashViews.delete(key);
-    }
-    for (const [key, root] of this.sackViews) {
-      if (live.has(key)) continue;
-      this.scene.remove(root);
-      this.sackViews.delete(key);
-    }
   }
 
   /** Mushrooms the viewer can see grow into view; a picked one shrinks away, a rotten one goes brown and slumps. */
@@ -1650,7 +1682,7 @@ export class WorldView {
       const ground = sim.world.terrainAt(m.pos.x, m.pos.z);
       mv.root.position.set(mp.x, ground, mp.z);
       mv.glow.position.set(mp.x, ground + 1.2 + 0.1 * Math.sin(time * 2 + m.id), mp.z);
-      const seen = m.state === 'rotten' ? !me.ghost && dist(me.pos, m.pos) < 25 : sim.canSeeMushroom(me, m);
+      const seen = m.state === 'rotten' ? !me.ghost && dist(me.pos, m.pos) < 25 : (this.debug && m.state === 'growing') || sim.canSeeMushroom(me, m);
       mv.shown += ((seen ? 1 : 0) - mv.shown) * Math.min(1, dt * (m.state === 'picked' ? 10 : 4));
       if (m.state === 'rotten' && !mv.rotten) {
         mv.rotten = true;
@@ -1707,7 +1739,9 @@ export class WorldView {
       // Front legs reach forward and hind legs back in the air.
       const reach = airborne * (d.state === 'flee' ? 1 : 0.5);
       dv.legs.forEach((leg, i) => (leg.rotation.x = (i < 2 ? -1 : 1) * reach));
-      const down = d.state === 'graze' && Math.sin(time * 0.5 + d.id * 1.7) > -0.4 ? 1 : 0;
+      // While you sneak up on it, its head tells whether it looks your way: up, or down in the grass.
+      const stalked = me.sneaking && !me.ghost && dist(me.pos, d.pos) <= DEER_SIGHT;
+      const down = d.state === 'graze' && (stalked ? !deerWatches(d, me) : Math.sin(time * 0.5 + d.id * 1.7) > -0.4) ? 1 : 0;
       dv.graze += (down - dv.graze) * Math.min(1, dt * 4);
       dv.neck.rotation.x = 0.45 + dv.graze * (1.75 + 0.06 * Math.sin(time * 7 + d.id));
     }
@@ -1777,6 +1811,7 @@ export class WorldView {
     this.focus = { ...me.pos };
 
     this.drawBikes(dt, time);
+    this.drawZeppelins(dt, time);
     for (const p of sim.players) {
       const pv = this.playerView(p);
       // With big crowds, skip what is far away: no model beyond 120 m, no name tag beyond 45 m, no shadow beyond 30 m.
@@ -1784,7 +1819,7 @@ export class WorldView {
       // A hidden sneaker you have been looking at, but not long enough to spot, fades in bit by bit.
       const seen = sim.canSeePlayer(me, p);
       const since = me.watching[p.id];
-      const glimpse = seen ? 1 : since !== undefined ? Math.min(1, (sim.time - since) / SPOT_SECONDS) : 0;
+      const glimpse = seen ? 1 : since !== undefined ? Math.min(1, (sim.time - since) / sim.spotSeconds(p)) : 0;
       pv.root.visible = dView < 120 && glimpse > 0;
       if (!pv.root.visible) {
         pv.labelObj.visible = false;
@@ -1800,25 +1835,35 @@ export class WorldView {
       }
       // On a bike: 0 standing next to it, 1 in the saddle or on the back. The bike as drawn carries its riders.
       const ride = p.ride;
-      const bike = ride ? this.bikeViews.get(ride.bike) : undefined;
+      const bike = ride ? this.bikeViews.get(ride.vehicle) : undefined;
       const mounting = ride && ride.phase !== 'riding' ? Math.max(0, Math.min(1, (sim.time - ride.start) / Math.max(0.01, ride.end - ride.start))) : null;
-      const seated = !ride || !bike ? 0 : mounting === null ? 1 : ride.phase === 'on' ? mounting : 1 - mounting;
+      const ship = ride ? this.zeppelinViews.get(ride.vehicle) : undefined;
+      const seated = !ride || !(bike || ship) ? 0 : mounting === null ? 1 : ride.phase === 'on' ? mounting : 1 - mounting;
       const driver = ride?.seat === 'driver';
       let pos = p.pos;
       if (bike && ride!.phase !== 'on')
         pos = driver ? bike.pos : { x: bike.pos.x - Math.sin(bike.yaw) * BIKE_SEAT_GAP, z: bike.pos.z - Math.cos(bike.yaw) * BIKE_SEAT_GAP };
+      let y = w.groundAt(pos) + (p.jumpY ?? 0);
+      if (ship) {
+        // Up (or down) the ladder first, then to their place on the deck.
+        const foot = ride!.phase === 'on' ? p.pos : ship.pos;
+        const deck = onDeck({ pos: ship.pos, heading: ship.yaw }, PLACES[ride!.place ?? 0]);
+        const aboard = Math.max(0, (seated - 0.85) / 0.15);
+        pos = { x: foot.x + wrapDX(deck.x - foot.x) * aboard, z: foot.z + wrapDZ(deck.z - foot.z) * aboard };
+        y = w.groundAt(pos) + (ship.y - w.groundAt(pos)) * Math.min(1, seated / 0.85);
+      }
       const at = this.near(pos);
-      pv.root.position.set(at.x, w.groundAt(pos) + (p.jumpY ?? 0), at.z);
+      pv.root.position.set(at.x, y, at.z);
       // Turn and change pace smoothly: AI steering adjusts many times a second, and
       // drawing every small change made heads and bodies stutter.
       pv.yaw += angleDiff(p.facing, pv.yaw) * Math.min(1, dt * (p.action ? 25 : 12));
       if (bike && driver && ride!.phase !== 'on') pv.yaw = bike.yaw;
+      if (ship && (driver || mounting !== null)) pv.yaw = ship.yaw;
       pv.root.rotation.y = pv.yaw;
       pv.speed += ((ride ? 0 : Math.hypot(p.vel.x, p.vel.z)) - pv.speed) * Math.min(1, dt * 5);
       const speed = pv.speed;
       pv.bob += dt * (speed * 2.6 + 0.8);
-      const handling = p.handling && !p.handling.done ? p.handling : null;
-      const picking = p.pickTarget !== null || !!handling;
+      const picking = p.pickTarget !== null;
       const moving = Math.min(1, speed / 3);
       let swing = Math.sin(pv.bob * 1.6) * (p.sprinting ? 1.0 : 0.7) * moving;
       const idle = Math.sin(time * 2.2 + p.id) * 0.03;
@@ -1880,13 +1925,10 @@ export class WorldView {
       // Dress first: the quest looks then take off a hat or what is on the back.
       this.dress(pv, p.outfit, p.boots ?? 'runner');
       this.poseGear(p, pv, dt);
-      const bag = sim.bagOf(p);
-      pv.loot.visible = bag > 0;
-      if (bag) pv.loot.scale.setScalar(0.75 + (0.75 * bag) / BAG_SIZE);
       for (const f of pv.flappers) f.obj.rotation.y = f.side * (0.35 + Math.sin(time * (p.ghost ? 3 : 2 + speed)) * 0.3);
       // A sneaking player is drawn see-through. Put the solid look back before a ghost
       // takes over the materials, so the ghost keeps the solid ones to return to.
-      const seeThrough = p.sneaking && !p.ghost;
+      const seeThrough = (p.sneaking || sim.isVeiled(p)) && !p.ghost;
       if (!seeThrough && pv.seeThrough) this.setSeeThrough(pv, false);
       if (p.ghost !== pv.ghost) this.setGhost(pv, p.ghost);
       if (seeThrough) this.setSeeThrough(pv, true, seen ? SNEAK_OPACITY : GLIMPSE_OPACITY * glimpse);
@@ -1897,9 +1939,10 @@ export class WorldView {
       } else {
         // The legs hang from the body, so crouching low and leaning forward (sneaking,
         // picking a flower) pushed the feet into the ground: lift the body until they rest on it.
-        if (!ride) pv.body.position.y += this.footLift(pv, bootLift(p.boots));
+        if (!bike) pv.body.position.y += this.footLift(pv, bootLift(p.boots));
       }
       if (bike) this.poseRider(pv, bike, driver, seated);
+      if (ship) this.poseAboard(pv, driver, mounting !== null, seated);
       pv.head.rotation.z = Math.sin(pv.bob * 0.8) * 0.06 * moving + idle;
       pv.head.rotation.x = mix(picking ? 0.3 : 0, -0.55, -1.15);
       this.poseTired(pv, p, time, dt);
@@ -1910,13 +1953,25 @@ export class WorldView {
       for (const e of pv.eyes) e.scale.y = closed ? 0.15 : 1.2;
       const html =
         `<span class="dot" style="background:${hex(p.color)}"></span>${escapeHtml(p.name)}` +
-        ` <span class="coins">◉ ${p.coins + (p === me && p.robbed && !p.robbed.noticed ? p.robbed.coins : 0)}</span>`;
+        ` <span class="coins">◉ ${p.coins + (p === me && p.robbed && !p.robbed.noticed ? p.robbed.coins : 0)}</span>` +
+        (p.village ? ` <span class="side">${escapeHtml(p.village)}</span>` : '') +
+        (p !== me && sim.samePack(me, p) ? ' <span class="side pack">your pack</span>' : '');
       if (pv.labelHtml !== html) pv.label.innerHTML = pv.labelHtml = html;
+      const until = p.emote?.until ?? 0;
+      if (pv.emoteUntil !== until) {
+        pv.emoteUntil = until;
+        const says = p.emote && EMOTE_TEXT[p.emote.kind];
+        pv.emote.innerHTML = p.emote ? EMOTES[p.emote.kind] + (says ? `<span>${says}</span>` : '') : '';
+        // Taken out and put back, so the pop starts anew.
+        pv.emote.classList.remove('up');
+        void pv.emote.offsetWidth;
+        pv.emote.classList.toggle('up', !!p.emote);
+      }
       // The same bar shows a ritual under way, in red: everyone can see who stands still for one.
       const ritual = !!p.ritual;
       pv.pickBar.style.display = picking || ritual || p.steal || mounting !== null ? 'block' : 'none';
       pv.pickBar.classList.toggle('ritual', ritual);
-      const done = mounting !== null ? mounting : ritual ? sim.ritualProgress(p) : handling ? handling.progress / HANDLING_TIME[handling.kind] : p.steal ? sim.stealProgress(p) : p.pickProgress / PICK_TIME;
+      const done = mounting !== null ? mounting : ritual ? sim.ritualProgress(p) : p.steal ? sim.stealProgress(p) : sim.pickFraction(p);
       (pv.pickBar.firstChild as HTMLDivElement).style.width = `${Math.min(100, done * 100)}%`;
     }
     for (const id of [...this.players.keys()]) if (!sim.player(id)) this.removePlayer(id);
@@ -1961,10 +2016,13 @@ export class WorldView {
       this.flowers.delete(id);
     }
 
+    this.drawCrowns(time);
     this.updateMushrooms(me, dt, time);
     this.updateDeer(me, dt, time);
     this.updateBloomDebug();
     this.updateDeerDebug();
+    this.updateMushroomDebug();
+    this.updateCrownDebug();
 
     // Sixth sense beam on the sensed flower.
     const sensed = me.sense && me.sense.flowerId !== null ? sim.flower(me.sense.flowerId) : undefined;
@@ -1977,21 +2035,19 @@ export class WorldView {
       this.senseBeam.visible = false;
     }
 
-    // Keep-up fields: the post, the edge of the field, and the balls with their shadows (nothing marks where they come down: read the flight).
+    // Keep-up fields: the post, and the balls with their shadows. Nothing marks where they come down (read the flight),
+    // nor the edge of the field: a ball may be caught anywhere, so a line there would only look like out of bounds.
     while (this.fieldMarkers.length < sim.fields.length) this.fieldMarkers.push(this.buildFieldMarker());
     const balls = sim.fields.flatMap((f: BallField) => f.balls);
     while (this.ballViews.length < balls.length) this.ballViews.push(this.makeBallView());
     sim.fields.forEach((f: BallField, i) => {
       const m = this.fieldMarkers[i];
-      this.placeMarker(m, f.arena);
       // Drawn at the copy nearest to the camera, since the map wraps around.
       const fc = this.near(f.arena.center);
       m.group.position.set(fc.x, w.terrainAt(fc.x, fc.z), fc.z);
-      m.boundary!.position.set(fc.x, 0, fc.z);
       const color = f.balls.length ? KEEPUP_COLORS.rally : f.reserve > 0 ? KEEPUP_COLORS.free : KEEPUP_COLORS.rest;
-      for (const o of [m.ring, m.band, m.boundary!]) (o.material as THREE.MeshBasicMaterial).color.setHex(color);
+      for (const o of [m.ring, m.band]) (o.material as THREE.MeshBasicMaterial).color.setHex(color);
       (m.ring.material as THREE.MeshBasicMaterial).opacity = 0.5 + 0.3 * Math.sin(time * 3);
-      (m.boundary!.material as THREE.MeshBasicMaterial).opacity = 0.3 + 0.1 * Math.sin(time * 2);
       // What is left of the reserve, the top of the pile going first.
       this.fieldPiles[i].forEach((ball, k) => (ball.visible = k < f.reserve));
       m.sway.rotation.z = Math.sin(time * 1.6 + i) * 0.04;
@@ -2027,8 +2083,6 @@ export class WorldView {
       (m.boundary!.material as THREE.MeshBasicMaterial).opacity = 0.18 + 0.06 * Math.sin(time * 2);
     });
 
-    this.drawHeists(time);
-
     // Pigeons: up in the trees (seen only within Sight), flapping between them, or tumbling down when hit.
     const livePigeons = new Set<number>();
     for (const pg of sim.pigeons) {
@@ -2043,7 +2097,9 @@ export class WorldView {
     }
 
     // Shacks: only the living can see them, but for the markets.
+    this.drawRoads(me);
     this.drawShacks(me, time);
+    this.drawContracts(me);
 
     // Totems: there while ready; gone (respawning elsewhere) otherwise.
     const liveTotems = new Set<number>();
@@ -2059,7 +2115,12 @@ export class WorldView {
       tv.spin.rotation.y = time * 1.5;
       tv.spin.position.y = 2.35 + Math.sin(time * 2 + t.id) * 0.1;
       if (t.kind === 'revive') this.updateChargeOrbs(tv, t.charges ?? 1, time);
-      if (tv.zone) {
+      if (tv.zone && t.kind === 'devil') {
+        // The more wait there, the faster.
+        const waiting = sim.packWaiting(t).length;
+        tv.zone.visible = waiting > 0 || within(me.pos, t.pos, 3 * PACK_RANGE);
+        tv.spin.rotation.y = time * (1.5 + Math.min(waiting, 4));
+      } else if (tv.zone) {
         tv.zone.visible = t.gatherUntil !== undefined;
         // Faster and faster as the start comes near.
         if (tv.zone.visible) tv.spin.rotation.y = time * (1.5 + 6 * (1 - Math.max(0, t.gatherUntil! - sim.time) / SURVIVAL_GATHER_SECONDS));
@@ -2078,7 +2139,7 @@ export class WorldView {
     for (const e of sim.events) {
       if (e.seq <= this.seenEventSeq) continue;
       this.seenEventSeq = e.seq;
-      if (!e.at || dist(e.at, me.pos) > (e.type === 'lightning' ? 150 : 60)) continue;
+      if (!e.at || dist(e.at, me.pos) > (e.type === 'lightning' || e.type === 'zeppelinDown' ? 150 : 60)) continue;
       const y = w.groundAt(e.at);
       if (e.type === 'revenge') this.burst(e.at, y + 1.6, [0xff3b30, 0xff8a65, 0x2a0a0a], 40, 5, 6);
       else if (e.type === 'lightning') {
@@ -2086,13 +2147,21 @@ export class WorldView {
         this.burst(e.at, y + 0.3, [0xfff27a, 0xffffff, 0x9fd4ff], 30, 6, 10, 1.2);
       } else if (e.type === 'kill') this.burst(e.at, y + 0.9, [0xdff6ff, 0xffffff], 24, 2.2, -1.5);
       else if (e.type === 'disarm') this.burst(e.at, y + 1.2, [0xffd54a, 0xfff2b0, 0xdfe5ec], 30, 5, 9);
-      else if (e.type === 'rob') this.burst(e.at, y + 0.4, [0xffc933, 0xfff2b0], 8, 2.5, 7);
+      else if (e.type === 'glint') this.burst(e.at, y + 1.4, [0xffd23f, 0xfff2b0, 0xffffff], 40, 4, 1.5, 1.3);
+      else if (e.type === 'crown') this.burst(e.at, y + 1.2, [0xffd23f, 0xfff2b0], 24, 3, 3);
       else if (e.type === 'block') this.burst(e.at, y + 1.1, [0xfff2b0], 10, 4, 6);
       else if (e.type === 'bikeEnd') this.burst(e.at, y + 0.5, [0x1f9e8f, 0xc9d1d9, 0x2b2b33], 34, 4, 9, 1.6);
+      else if (e.type === 'zeppelinHit') this.burst(e.at, e.y ?? y, [0xfff3df, 0xe6b23c, 0x4a3020], 16, 4, 7, 1.8);
+      else if (e.type === 'zeppelinDown') {
+        this.burst(e.at, e.y ?? y, [0xff8a1f, 0xffd54a, 0xff3b30, 0xfff3df], 110, 9, 6, 4);
+        this.burst(e.at, e.y ?? y, [0x4a4a52, 0x9a9088], 50, 5, -0.6, 6);
+      }
       else if (e.type === 'build') this.burst(e.at, y + 0.8, [0xd8c39a, 0xb07a40, 0xffffff], 40, 3.5, 4, 1.5);
-      else if (e.type === 'shackHit') this.burst(e.at, y + 1.3, [0x8a5a2e, 0xb07a40, 0x4a3020], 26, 5, 10, 1.8);
+      else if (e.type === 'donate') this.burst(e.at, y + 1.5, [0xffcc33, 0xffe680], 24, 3, 6, 1.2);
+      else if (e.type === 'teleport') this.burst(e.at, y + 1, [0x3fd0ff, 0xb8f0ff, 0xffffff], 40, 4, -2, 1.2);
+      else if (e.type === 'shackHit') this.burst(e.at, y + 1.3, this.chipsAt(e.at), 26, 5, 10, 1.8);
       else if (e.type === 'shackDown') {
-        this.burst(e.at, y + 1.2, [0x8a5a2e, 0xb07a40, 0x4a3020, ...(this.shackColorAt(e.at) ?? [])], 80, 7, 11, 2.4);
+        this.burst(e.at, y + 1.2, this.chipsAt(e.at, true), 80, 7, 11, 2.4);
         this.burst(e.at, y + 0.5, [0x9a9088, 0xb8afa6], 40, 3, -0.4, 3);
       }
       else if (e.type === 'pass') this.burst(e.at, y + 2, [0xff5252, 0x40c4ff, 0xffd740, 0xffffff], 14, 3, 5);
@@ -2172,6 +2241,9 @@ export class WorldView {
 
     // Third-person camera.
     const target = new THREE.Vector3(me.pos.x, w.groundAt(me.pos) + 1.4, me.pos.z);
+    // On a zeppelin's ladder or deck: where you are drawn.
+    const mine = this.players.get(me.id);
+    if (mine && me.ride && this.zeppelinViews.has(me.ride.vehicle)) target.copy(mine.root.position).y += 1.4;
     // Below a low pitch the camera stops sinking and tilts up instead, so you can look
     // (and aim) up into the trees without the camera ending up in the ground.
     const posPitch = Math.max(CAMERA_LOW_PITCH, this.cameraPitch);
@@ -2223,6 +2295,7 @@ export class WorldView {
     const [sx, sy, sz] = this.look.sunAt;
     this.sun.position.set(target.x + sx, target.y + sy, target.z + sz);
     for (const { air } of this.airs) air.update(dt, time, target);
+    this.lava?.update(time);
     this.sun.target.position.copy(target);
 
     this.scene.updateMatrixWorld();
@@ -2240,15 +2313,16 @@ export class WorldView {
       for (const object of objects) out.push({ object, reach });
     };
     // Your own character always shows, also the part of it over the blind spot.
-    // Nor can you miss who shares your bike, right behind you.
-    const mine = this.viewer.ride?.bike;
+    // Nor can you miss who shares your bike or zeppelin, right behind you.
+    const mine = this.viewer.ride?.vehicle;
     for (const [id, pv] of this.players) {
-      if (id !== this.viewer.id && (mine === undefined || this.sim.player(id)?.ride?.bike !== mine)) {
+      if (id !== this.viewer.id && (mine === undefined || this.sim.player(id)?.ride?.vehicle !== mine)) {
         // The beacon over their head, when it is there, is high.
         out.push({ object: pv.root, reach: 2, height: pv.beacon.visible ? 45 : 5 });
       }
     }
     for (const [id, bv] of this.bikeViews) if (id !== mine) add(2.5, bv.root);
+    for (const [id, zv] of this.zeppelinViews) if (id !== mine) add(ZEPPELIN_HEIGHT + 1, zv.root);
     for (const pv of this.pigeonViews.values()) add(1, pv.root);
     for (const dv of this.deerViews.values()) add(1.5, dv.root);
     add(1, ...this.arrowViews, ...this.dropViews.values());
@@ -2312,7 +2386,7 @@ export class WorldView {
   aimRay(): { from: THREE.Vector3; dir: THREE.Vector3 } {
     const me = this.viewer;
     const el = aimElevation(this.cameraPitch);
-    const from = new THREE.Vector3(me.pos.x, this.sim.world.groundAt(me.pos) + ARROW_LAUNCH_HEIGHT, me.pos.z);
+    const from = new THREE.Vector3(me.pos.x, this.sim.footing(me) + ARROW_LAUNCH_HEIGHT, me.pos.z);
     const dir = new THREE.Vector3(Math.sin(this.cameraYaw) * Math.cos(el), Math.sin(el), Math.cos(this.cameraYaw) * Math.cos(el));
     return { from, dir };
   }
@@ -2461,6 +2535,74 @@ export class WorldView {
     return bv;
   }
 
+  private drawZeppelins(dt: number, time: number) {
+    const sim = this.sim;
+    const mine = this.viewer.ride?.vehicle;
+    const live = new Set<number>();
+    for (const z of sim.zeppelins) {
+      live.add(z.id);
+      const zv = this.zeppelinView(z);
+      zv.pos = { ...z.pos };
+      zv.y = z.y + Math.sin(time * 0.7 + z.id) * 0.08;
+      zv.yaw += angleDiff(z.heading, zv.yaw) * Math.min(1, dt * 8);
+      zv.root.visible = dist(z.pos, this.viewer.pos) < ZEPPELIN_SIGHT;
+      if (!zv.root.visible) continue;
+      const at = this.near(z.pos);
+      zv.root.position.set(at.x, zv.y, at.z);
+      zv.root.rotation.set(0, zv.yaw, Math.sin(time * 0.5 + z.id) * 0.012, 'YXZ');
+      zv.ladder.scale.y = Math.max(0.1, zv.y - sim.world.groundAt(z.pos) - 0.1) / ZEPPELIN_HEIGHT;
+      for (const p of zv.propellers) p.rotation.z += dt * (2 + z.speed * 5);
+      zv.fade(z.id === mine);
+      // Every few hits another tear; nearly down, it smokes.
+      const harm = 1 - z.hp / ZEPPELIN_HP;
+      zv.tears.forEach((t, i) => (t.visible = z.id !== mine && harm * zv.tears.length > i));
+      zv.smoke -= dt;
+      if (harm > 0.65 && zv.smoke <= 0) {
+        zv.smoke = 0.35;
+        this.burst(z.pos, z.y + HULL_UP + 1.5, [0x4a4a52, 0x77727a], 3, 1.2, -1.5, 4);
+      }
+    }
+    for (const [id, zv] of this.zeppelinViews) {
+      if (live.has(id)) continue;
+      // Down it goes: nose first into the ground.
+      zv.fall += dt;
+      const ground = sim.world.groundAt(zv.pos);
+      const at = this.near(zv.pos);
+      zv.fade(false);
+      zv.ladder.visible = false;
+      zv.root.position.set(at.x, Math.max(ground - 1.5, zv.y - 3 * zv.fall * zv.fall), at.z);
+      zv.root.rotation.set(Math.min(0.5, zv.fall * 0.2), zv.yaw, Math.min(0.35, zv.fall * 0.15), 'YXZ');
+      zv.root.scale.setScalar(Math.max(0.05, Math.min(1, (4 - zv.fall) / 1.2)));
+      if (zv.fall < 4) continue;
+      this.scene.remove(zv.root);
+      zv.dispose();
+      this.zeppelinViews.delete(id);
+    }
+  }
+
+  private zeppelinView(z: Zeppelin): ZeppelinView {
+    let zv = this.zeppelinViews.get(z.id);
+    if (zv) return zv;
+    zv = { ...buildZeppelin(z.color, z.ownerName), pos: { ...z.pos }, y: z.y, yaw: z.heading, smoke: 0, fall: 0 };
+    this.scene.add(zv.root);
+    this.zeppelinViews.set(z.id, zv);
+    return zv;
+  }
+
+  /** Someone on a zeppelin's ladder (k: how far up), hand over hand; or on deck, the pilot with both hands on the wheel. */
+  private poseAboard(pv: PlayerView, driver: boolean, climbing: boolean, k: number) {
+    if (climbing) {
+      const s = Math.sin(k * 34);
+      pv.armL.rotation.x = -2.3 + s * 0.5;
+      pv.armR.rotation.x = -2.3 - s * 0.5;
+      pv.legL.rotation.x = -0.5 - s * 0.45;
+      pv.legR.rotation.x = -0.5 + s * 0.45;
+    } else if (driver) pv.armL.rotation.x = pv.armR.rotation.x = -1.25;
+    else return;
+    // The hands are full.
+    for (const o of pv.gear.values()) o.visible = false;
+  }
+
   /** Sits a rider on the bike, k from standing (0) to seated (1). The driver pedals and holds the handlebars. */
   private poseRider(pv: PlayerView, bike: BikeView, driver: boolean, k: number) {
     const mix = (from: number, to: number) => from + (to - from) * k;
@@ -2508,7 +2650,7 @@ export class WorldView {
     pv.flame.visible = !p.ghost && p.quest?.kind === 'survival';
     if (pv.flame.visible) pv.flame.scale.y = 1 + Math.sin(sim.time * 9 + p.id) * 0.18;
     pv.beacon.visible = sim.isRevealed(p);
-    for (const [id, o] of pv.gear) o.visible = p.item === id;
+    for (const [id, o] of pv.gear) o.visible = p.item === id || (isWeapon(p.item) && offHand(p.item) === id);
     // A crossbow shows its bolt only once it is loaded again.
     const bolt = pv.gear.get('crossbow')?.getObjectByName('bolt');
     if (bolt) bolt.visible = p.action !== null || p.readyAt <= sim.time;
@@ -2593,7 +2735,7 @@ export class WorldView {
       pv.trail.visible = false;
     }
     if (!swinging && pv.follow <= 0) pv.armR.position.z = 0;
-    if (a?.kind === 'block' && pv.follow <= 0) {
+    if (a?.kind === 'block' && p.item === 'shield' && pv.follow <= 0) {
       // A raised shield takes the weapon of anyone it is pushed into: show how far that reaches.
       pv.trail.geometry = slashGeo(BASH_RANGE + 2 * PLAYER_RADIUS, BLOCK_ARC);
       pv.trail.visible = true;
@@ -2723,6 +2865,45 @@ export class WorldView {
     }
   }
 
+  /** The signs of contracts: over the building or player they hang on, with the terms. */
+  private readonly contractSigns = new Map<number, { obj: CSS2DObject; html: string }>();
+
+  private drawContracts(me: Player) {
+    const { sim } = this;
+    for (const [id, s] of this.contractSigns) {
+      if (sim.contracts.some((o) => o.id === id)) continue;
+      this.scene.remove(s.obj);
+      s.obj.element.remove();
+      this.contractSigns.delete(id);
+    }
+    /** How many signs hang on a thing already: they stack. */
+    const stacked = new Map<string, number>();
+    for (const o of sim.contracts) {
+      let s = this.contractSigns.get(o.id);
+      if (!s) {
+        const el = document.createElement('div');
+        el.className = 'contract-sign';
+        s = { obj: new CSS2DObject(el), html: '' };
+        this.contractSigns.set(o.id, s);
+        this.scene.add(s.obj);
+      }
+      const mine = !me.ghost && (o.by === me.id || (o.kind === 'protect' && o.takers.includes(me.id)));
+      const at = mine ? sim.contractAt(o) : sim.openContract(me, o)?.at;
+      s.obj.visible = !!at && dist(at, me.pos) < CONTRACT_SIGN_RANGE;
+      if (!at || !s.obj.visible) continue;
+      const on = o.shack !== undefined ? `s${o.shack}` : `p${o.kind === 'kill' ? o.by : o.target}`;
+      const n = stacked.get(on) ?? 0;
+      stacked.set(on, n + 1);
+      const p = this.near(at);
+      const building = o.shack !== undefined ? sim.shacks.find((x) => x.id === o.shack) : undefined;
+      s.obj.position.set(p.x, sim.world.groundAt(at) + (building ? Math.max(3.9, shackHeight(building) + 1) : LABEL_Y + 0.7) + n * 0.75, p.z);
+      const terms = o.kind === 'kill' ? `Kill ${escapeHtml(o.what)} · ◉ ${o.pay}` : `Protect · ◉ ${o.pay}/min${o.stake ? ` · −${o.stake} if it fails` : ''}`;
+      const html = `📜 ${terms}${o.limit > 1 ? ` · ${o.takers.length}/${o.limit}` : ''}`;
+      if (html !== s.html) s.obj.element.innerHTML = s.html = html;
+      s.obj.element.className = `contract-sign ${o.kind}${contractFull(o) ? ' taken' : ''}`;
+    }
+  }
+
   /** Draws the shacks in the state they are in, and the rubble of those that came down. */
   private drawShacks(me: Player, time: number) {
     const w = this.sim.world;
@@ -2730,12 +2911,17 @@ export class WorldView {
     for (const shack of this.sim.shacks) {
       live.add(shack.id);
       let hv = this.shackViews.get(shack.id);
-      if (!hv || hv.hp !== shack.hp) {
+      const state = MODELS[shack.kind].state?.(shack) ?? shack.hp;
+      if (hv && shack.hp !== hv.hp) {
+        if (shack.hp < hv.hp) hv.hitAt = time;
+        hv.hp = shack.hp;
+      }
+      if (!hv || hv.state !== state) {
         // New, or hit: the model of the state it is in now.
-        const group = buildShack(shack.kind, shack.hp);
+        const group = buildBuilding(shack);
         if (hv) this.dropShack(hv);
         this.scene.add(group);
-        hv = { group, shack, hp: shack.hp, hitAt: hv && shack.hp < hv.hp ? time : -Infinity, smokeAt: 0, fellAt: null, showing: hv?.showing ?? shack.id * 5, shownAt: 0 };
+        hv = { group, shack, hp: shack.hp, state, hitAt: hv?.hitAt ?? -Infinity, smokeAt: 0, fellAt: null };
         this.shackViews.set(shack.id, hv);
       }
       hv.shack = shack;
@@ -2746,7 +2932,7 @@ export class WorldView {
         if (hv.fellAt === null) {
           // It falls apart into a heap of what it was made of.
           hv.fellAt = time;
-          const rubble = buildShack(shack.kind, 1);
+          const rubble = buildLifeless(shack, 1);
           this.dropShack(hv);
           this.scene.add((hv.group = rubble));
         }
@@ -2774,62 +2960,119 @@ export class WorldView {
       }
       // A blow shakes it.
       const shake = Math.max(0, 1 - (time - hv.hitAt) / 0.4);
-      g.rotation.z = shake * 0.07 * Math.sin(time * 55);
+      g.rotation.z = (shake * 0.07 * Math.sin(time * 55)) / (1 + extraRoom(shack) * 3);
       const sign = group.getObjectByName('sign');
       if (sign) sign.rotation.y = time * 1.2;
-      // A lightning rod that has had its storm crackles at its point until the storm is gone, and it with it.
-      const charge = group.getObjectByName('charge');
-      if (charge) {
-        charge.visible = !!shack.spent && Math.sin(time * 31) + Math.sin(time * 17) > -0.6;
-        charge.scale.setScalar(0.7 + 0.3 * Math.abs(Math.sin(time * 23)));
-      }
-      const display = group.getObjectByName('display');
-      if (display) this.showOff(hv, display, time);
+      MODELS[shack.kind].animate?.(group, shack, time, this.sim);
       // About to fall, it smokes.
-      if (shack.hp <= 1 && time - hv.smokeAt > 0.35 && dist(shack.pos, me.pos) < 60) {
+      if (shack.hp <= Math.max(1, shackHp(shack) * 0.1) && time - hv.smokeAt > 0.35 && dist(shack.pos, me.pos) < 60) {
         hv.smokeAt = time;
-        this.burst(shack.pos, ground + 2, [0x3a3532, 0x57504b, 0x6f6862], 2, 1.1, -0.9, 2.2);
+        this.burst(shackBody(shack).pos, ground + 2, [0x3a3532, 0x57504b, 0x6f6862], 2, 1.1, -0.9, 2.2);
       }
     }
-  }
-
-  /** A market's counter shows off a different item every few seconds, turning slowly. */
-  private showOff(hv: ShackView, display: THREE.Object3D, time: number) {
-    if (time - hv.shownAt > 4 || hv.shownAt === 0) {
-      hv.shownAt = time;
-      hv.showing = (hv.showing + 1) % COSMETICS.length;
-      display.clear();
-      const m = displayModel(COSMETICS[hv.showing].id);
-      m.scale.setScalar(1.3);
-      display.add(m);
-    }
-    display.rotation.y = time * 0.8;
-    display.position.y = 1.7 + Math.sin(time * 2 + hv.shack.id) * 0.06;
   }
 
   private dropShack(hv: ShackView) {
     this.scene.remove(hv.group);
+    MODELS[hv.shack.kind].dispose?.(hv.group);
     hv.group.traverse((o) => o instanceof THREE.Mesh && o.geometry.dispose());
   }
 
-  /** The roof colour of the shack that stands (or just fell) here. */
-  private shackColorAt(at: Vec2): number[] | undefined {
-    for (const hv of this.shackViews.values()) if (dist(hv.shack.pos, at) < 0.1) return [shackSpec(hv.shack.kind).color];
-    return undefined;
+  /** What flies off the building that stands (or just fell) here when it is hit: wood, or what else it is made of. */
+  private chipsAt(at: Vec2, roof = false): number[] {
+    for (const { shack } of this.shackViews.values()) {
+      if (dist(shack.pos, at) >= 0.1) continue;
+      const { chips, color } = shackSpec(shack.kind);
+      if (chips) return chips(shack);
+      if (roof) return [...WOOD_CHIPS, color];
+    }
+    return WOOD_CHIPS;
   }
 
-  private preview: { kind: ShackKind; view: ReturnType<typeof shackPreview> } | null = null;
+  /** The roads and the paving of waypoints, by road and waypoint; `at` is where each starts. */
+  private readonly roadViews = new Map<string, { mesh: THREE.Mesh; at: Vec2 }>();
+  private roadsDrawn = -1;
+
+  /** Draws the roads: like the waypoints, ghosts do not see them. */
+  private drawRoads(me: Player) {
+    const { roads } = this.sim;
+    if (roads.version !== this.roadsDrawn) {
+      this.roadsDrawn = roads.version;
+      const live = new Set<string>();
+      const show = (id: string, at: Vec2, make: () => THREE.Mesh) => {
+        live.add(id);
+        if (this.roadViews.has(id)) return;
+        const mesh = make();
+        this.roadViews.set(id, { mesh, at });
+        this.scene.add(mesh);
+      };
+      for (const r of roads.roads) show(`road ${r.id}`, r.points[0], () => roadMesh(this.sim.world, r.points));
+      for (const s of this.sim.shacks) {
+        const { ground } = MODELS[s.kind];
+        if (ground) show(`waypoint ${s.id}`, s.pos, () => ground(this.sim.world, s.pos));
+      }
+      for (const [id, r] of this.roadViews) {
+        if (live.has(id)) continue;
+        this.scene.remove(r.mesh);
+        r.mesh.geometry.dispose();
+        this.roadViews.delete(id);
+      }
+    }
+    for (const r of this.roadViews.values()) {
+      r.mesh.visible = !me.ghost;
+      const p = this.near(r.at);
+      r.mesh.position.set(p.x, 0, p.z);
+    }
+  }
+
+  private planDrawn = 0;
+  private readonly plannedRoads: { obj: THREE.Object3D; at: Vec2 }[] = [];
+
+  /** Shows the roads the waypoint you are placing would get, and the digit and price at each waypoint around. */
+  previewRoads(plan: RoadPlan) {
+    if (plan.version !== this.planDrawn) {
+      this.planDrawn = plan.version;
+      for (const { obj } of this.plannedRoads) {
+        this.scene.remove(obj);
+        if (obj instanceof CSS2DObject) obj.element.remove();
+        if (obj instanceof THREE.Mesh) obj.geometry.dispose();
+      }
+      this.plannedRoads.length = 0;
+      const w = this.sim.world;
+      const show = (obj: THREE.Object3D, at: Vec2) => {
+        this.scene.add(obj);
+        this.plannedRoads.push({ obj, at });
+      };
+      for (const r of plan.roads) {
+        if (r.wanted) show(new THREE.Mesh(roadGeometry(w, r.points), r.problem ? PREVIEW.no : PREVIEW.ok), r.points[0]);
+        const el = document.createElement('div');
+        el.className = `road-sign${r.wanted ? ' wanted' : ''}${r.problem ? ' no' : ''}`;
+        el.innerHTML = `<kbd>${r.key}</kbd> ${r.problem ?? `◉ ${r.cost}`}`;
+        const label = new CSS2DObject(el);
+        label.position.y = w.groundAt(r.to.pos) + 1.6;
+        show(label, r.to.pos);
+      }
+    }
+    for (const { obj, at } of this.plannedRoads) {
+      const p = this.near(at);
+      obj.position.x = p.x;
+      obj.position.z = p.z;
+    }
+  }
+
+  private preview: { key: string; view: ReturnType<typeof shackPreview> } | null = null;
 
   /** Shows where you are about to build a shack (null: you are not building). */
-  previewShack(at: { kind: ShackKind; pos: Vec2; turn: number; ok: boolean } | null) {
-    if (this.preview && this.preview.kind !== at?.kind) {
+  previewShack(at: { kind: ShackKind; pos: Vec2; turn: number; ok: boolean; monument?: MonumentLook } | null) {
+    const key = at ? JSON.stringify([at.kind, at.monument]) : '';
+    if (this.preview && this.preview.key !== key) {
       this.scene.remove(this.preview.view.group);
       this.preview.view.group.traverse((o) => o instanceof THREE.Mesh && o.geometry.dispose());
       this.preview = null;
     }
     if (!at) return;
     if (!this.preview) {
-      this.preview = { kind: at.kind, view: shackPreview(at.kind) };
+      this.preview = { key, view: shackPreview(at.kind, at.monument) };
       this.scene.add(this.preview.view.group);
     }
     const { group, paint } = this.preview.view;
@@ -2929,12 +3172,26 @@ export class WorldView {
   }
 }
 
-export function escapeHtml(s: string) {
-  return s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
-}
-
 function lambert(color: number, flat = false) {
   return new THREE.MeshLambertMaterial({ color, flatShading: flat });
+}
+
+/** For what snow lies on: its colours are in the geometry (see snowCapped). */
+const snowy = () => new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+
+/** A copy of a shape with each face that looks up white, for the snow on it, and the others in this colour. */
+function snowCapped(shape: THREE.BufferGeometry, under: number): THREE.BufferGeometry {
+  const geo = shape.index ? shape.toNonIndexed() : shape.clone();
+  const pos = geo.attributes.position;
+  const colors = new Float32Array(pos.count * 3);
+  const c = new THREE.Color();
+  for (let i = 0; i < pos.count; i += 3) {
+    const up = (pos.getY(i) + pos.getY(i + 1) + pos.getY(i + 2)) / 3;
+    c.set(up > 0.2 ? 0xffffff : under);
+    for (let k = 0; k < 3; k++) c.toArray(colors, (i + k) * 3);
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  return geo;
 }
 
 function compose(x: number, y: number, z: number, q: THREE.Quaternion, sx: number, sy: number, sz: number) {

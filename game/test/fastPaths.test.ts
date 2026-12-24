@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { Rng, dist, hypot, v, within, wrapPeriodX } from '../src/sim/math';
+import {
+  dist,
+  hypot,
+  Rng,
+  v,
+  within,
+  wrapPeriodX,
+} from '../src/sim/math';
 import { Sim } from '../src/sim/sim';
 import { World } from '../src/sim/world';
 import { zoneOf } from '../src/sim/zones';

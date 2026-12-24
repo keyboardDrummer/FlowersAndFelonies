@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { BLIND_SPOT_ANGLE, blindSpotDistance, blindSpotSide, inViewCone, VIEW_CONE_BACK } from '../src/render/viewCone';
+import {
+  BLIND_SPOT_ANGLE,
+  blindSpotDistance,
+  blindSpotSide,
+  inViewCone,
+  VIEW_CONE_BACK,
+} from '../src/render/viewCone';
 
 describe('view cone', () => {
   const me = { x: 10, z: 20 };

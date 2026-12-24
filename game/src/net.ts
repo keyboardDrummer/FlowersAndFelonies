@@ -1,46 +1,66 @@
 import Peer, { DataConnection, PeerOptions } from 'peerjs';
-import { Vec2, clampLen, dist, v, wrap, wrapDX, wrapDZ } from './sim/math';
+import {
+  clampLen,
+  dist,
+  v,
+  Vec2,
+  wrap,
+  wrapDX,
+  wrapDZ,
+} from './sim/math';
 import {
   ARROW_GRAVITY,
   ARROW_SPEED,
-  Arrow, DroppedWeapon,
   BALL_GRAVITY,
-  BallField,
-  Bloom,
-  Flower,
+  emptyInput,
   GameResult,
   JUMP_AIR_TIME,
+  JUMP_EARLY,
   JUMP_SPEED,
-  JUMP_STAMINA,
-  Pigeon,
   Player,
   PlayerInput,
-  ShootSpot,
   Sim,
   SimCounters,
   SimEvent,
-  Totem,
-  emptyInput,
   stepFall,
 } from './sim/sim';
 import { AIDirector, Personality } from './sim/ai';
 import { Rng } from './sim/math';
-import { MIXED_PUBLIC_PLAYERS, PUBLIC_PLAYERS, balanceBots } from './sim/roster';
-import { HeistSpot } from './sim/heist';
-import { SeekKind, Skills, isValidBuild } from './sim/skills';
-import { Wardrobe, sanitizeWardrobe } from './sim/cosmetics';
-import { Weapon, isWeapon } from './sim/weapons';
-import { Boot, isBoot } from './sim/boots';
-import { Deer, DEER_SPEED } from './sim/herding';
-import type { Mushroom } from './sim/mushrooms';
-import { Bike } from './sim/bike';
-import { BuildOrder, Shack, isShackKind } from './sim/shacks';
-import { Glass, Storm } from './sim/storm';
+import { balanceBots, MIXED_PUBLIC_PLAYERS, PUBLIC_PLAYERS } from './sim/roster';
+import { isValidBuild, SeekKind, Skills } from './sim/skills';
+import { sanitizeWardrobe, Wardrobe } from './sim/cosmetics';
+import { DEER_SPEED } from './sim/herding';
+import { ZEPPELIN_TOP } from './sim/zeppelin';
+import {
+  ListName,
+  LISTS,
+  OrderName,
+  ORDERS,
+} from './sim/rules';
 import { WorldId, Zone } from './sim/zones';
-import { Frame, Reassembler, frameBytes, frames } from './wire';
-import { MAX_FRIENDS, isTag } from './friends';
-import { Delta, WireState, diff, patch, toWire } from './sync';
-import { Candidate, HostStats, SWITCH_COOLDOWN, SWITCH_FACTOR, hostScore, localStats, succession } from './quality';
+import {
+  Frame,
+  frameBytes,
+  frames,
+  Reassembler,
+} from './wire';
+import { isTag, MAX_FRIENDS } from './friends';
+import {
+  Delta,
+  diff,
+  patch,
+  toWire,
+  WireState,
+} from './sync';
+import {
+  Candidate,
+  hostScore,
+  HostStats,
+  localStats,
+  succession,
+  SWITCH_COOLDOWN,
+  SWITCH_FACTOR,
+} from './quality';
 
 const SEEK_KINDS: SeekKind[] = ['any', 'devil', 'angel', 'revive', 'survival', 'judge'];
 
@@ -165,25 +185,11 @@ interface PlayerState extends Omit<Player, 'input' | 'stats'> {
   stats: Player['stats'];
 }
 
-export interface Snapshot {
+/** The state of the game as guests get it: this, and every list in LISTS. */
+export interface Snapshot extends Pick<Sim, ListName> {
   t?: 'snap';
   time: number;
-  blooms: Bloom[];
-  fields: BallField[];
-  ranges: ShootSpot[];
-  heists?: HeistSpot[];
-  pigeons: Pigeon[];
-  totems: Totem[];
-  shacks?: Shack[];
-  dropped?: DroppedWeapon[];
-  arrows: Arrow[];
-  bikes?: Bike[];
-  storms?: Storm[];
-  glass?: Glass[];
   players: PlayerState[];
-  flowers: Flower[];
-  mushrooms?: Mushroom[];
-  deer?: Deer[];
   events: SimEvent[];
   results: GameResult[];
   counters?: SimCounters;
@@ -612,6 +618,18 @@ export class Host {
 
 const RITUAL_INPUTS: string[] = ['duel', 'compass', 'devil', 'flowerGuide', 'stop'];
 
+/** What was ordered with one press (see ORDERS): what was waiting already, or else what comes in now if it makes sense. */
+function cleanOrders(prev: PlayerInput, i: PlayerInput | undefined): Partial<PlayerInput> {
+  const out: Record<string, unknown> = {};
+  for (const [k, clean] of Object.entries(ORDERS)) {
+    const x = prev[k as OrderName] ?? clean(i?.[k as OrderName]);
+    if (x !== undefined) out[k] = x;
+  }
+  return out;
+}
+
+/** Only what belongs in a building order; undefined when it makes no sense. */
+
 export function sanitizeInput(prev: PlayerInput, i: PlayerInput): PlayerInput {
   const num = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) ? x : 0);
   // Sense, seek, use and jump are one-shot: keep them set until the game has used them.
@@ -633,14 +651,9 @@ export function sanitizeInput(prev: PlayerInput, i: PlayerInput): PlayerInput {
     ...(prev.duelFriends || (Array.isArray(i?.duelFriends) && !prev.ritual)
       ? { duelFriends: prev.duelFriends ?? (i.duelFriends as unknown[]).filter(isTag).slice(0, MAX_FRIENDS) }
       : {}),
-    buy: prev.buy ?? (typeof i?.buy === 'string' ? i.buy : undefined),
-    wear: prev.wear ?? (typeof i?.wear === 'string' ? i.wear : undefined),
     hold: !!i?.hold,
-    ...(prev.arm || isWeapon(i?.arm) ? { arm: prev.arm ?? (i.arm as Weapon) } : {}),
-    ...(prev.boots || isBoot(i?.boots) ? { boots: prev.boots ?? (i.boots as Boot) } : {}),
-    ...(prev.buyBike || i?.buyBike ? { buyBike: true } : {}),
-    ...(prev.mount || i?.mount ? { mount: true } : {}),
-    ...(prev.build || isShackKind(i?.build?.kind) ? { build: prev.build ?? ({ kind: i.build!.kind, turn: num(i.build!.turn) } satisfies BuildOrder) } : {}),
+    ...(i?.block ? { block: true } : {}),
+    ...cleanOrders(prev, i),
     ...(typeof i?.aim === 'number' && Number.isFinite(i.aim) ? { aim: i.aim } : {}),
     ...(typeof i?.aimDist === 'number' && Number.isFinite(i.aimDist) ? { aimDist: i.aimDist } : {}),
     ...(typeof i?.aimY === 'number' && Number.isFinite(i.aimY) ? { aimY: i.aimY } : {}),
@@ -656,26 +669,14 @@ export function wireState(sim: Sim, meta: SessionMeta, ai?: AIDirector): WireSta
   return toWire({ ...snap, counters: sim.counters(), meta, bots });
 }
 
+const LIST_NAMES = Object.keys(LISTS) as ListName[];
+
 export function makeSnapshot(sim: Sim): Snapshot {
   return {
     t: 'snap',
     time: sim.time,
-    blooms: sim.blooms,
-    fields: sim.fields,
-    ranges: sim.ranges,
-    heists: sim.heists,
-    pigeons: sim.pigeons,
-    totems: sim.totems,
-    shacks: sim.shacks,
-    dropped: sim.dropped,
-    arrows: sim.arrows,
-    bikes: sim.bikes,
-    storms: sim.storms,
-    glass: sim.glass,
     players: sim.players.map(({ input: _input, ...rest }) => rest),
-    flowers: sim.flowers,
-    mushrooms: sim.mushrooms,
-    deer: sim.deer,
+    ...(Object.fromEntries(LIST_NAMES.map((k) => [k, sim[k]])) as unknown as Pick<Sim, ListName>),
     events: sim.events.slice(-20),
     results: sim.results.slice(-5),
   };
@@ -707,6 +708,7 @@ export class Guest {
   /** Where the host says each player is; drawn positions glide toward it. */
   private targets = new Map<number, Vec2>();
   private readonly deerTargets = new Map<number, Vec2>();
+  private readonly zeppelinTargets = new Map<number, { pos: Vec2; y: number }>();
   /**
    * Our own jump is drawn the moment we press Space, not a round trip later: the host's
    * copy of it (kept here) is not drawn. A jump only the host saw is taken over.
@@ -714,6 +716,8 @@ export class Guest {
   private hostJump = { jumpY: 0, jumpVy: 0 };
   private clock = 0;
   private ownJumpAt = -Infinity;
+  /** Until when our last press of Space still counts, as on the host (see JUMP_EARLY). */
+  private jumpAskedUntil = -Infinity;
   private lastEventSeq = 0;
   private seq = -1;
   /** The latest state from the host, as sent. */
@@ -856,21 +860,17 @@ export class Guest {
   /** Copies the host's game state into the local mirror. Player objects keep their identity. */
   apply(sim: Sim, s: Snapshot) {
     sim.time = s.time;
-    sim.blooms.splice(0, sim.blooms.length, ...s.blooms.map((b) => ({ ...b })));
-    sim.fields.splice(0, sim.fields.length, ...(s.fields ?? []));
-    sim.ranges.splice(0, sim.ranges.length, ...(s.ranges ?? []));
-    sim.heists.splice(0, sim.heists.length, ...(s.heists ?? []));
-    sim.pigeons.splice(0, sim.pigeons.length, ...(s.pigeons ?? []));
-    sim.totems.splice(0, sim.totems.length, ...s.totems);
-    sim.shacks.splice(0, sim.shacks.length, ...(s.shacks ?? []));
-    sim.dropped.splice(0, sim.dropped.length, ...(s.dropped ?? []));
-    sim.bikes.splice(0, sim.bikes.length, ...(s.bikes ?? []).map((b) => ({ ...b })));
-    sim.storms.splice(0, sim.storms.length, ...(s.storms ?? []).map((x) => ({ ...x })));
-    sim.glass.splice(0, sim.glass.length, ...(s.glass ?? []));
-    // Copies: arrows fly on between snapshots here, which must not change the received state.
-    sim.arrows.splice(0, sim.arrows.length, ...s.arrows.map((a) => ({ ...a })));
-    sim.flowers.splice(0, sim.flowers.length, ...s.flowers);
-    sim.mushrooms.splice(0, sim.mushrooms.length, ...(s.mushrooms ?? []));
+    for (const k of LIST_NAMES) {
+      if (LISTS[k] === 'glided') continue;
+      const mine = sim[k] as object[];
+      const theirs = (s[k] ?? []) as object[];
+      mine.splice(0, mine.length, ...(LISTS[k] === 'copied' ? theirs.map((x) => ({ ...x })) : theirs));
+    }
+    // Copies, that glide to where the host has them.
+    const drawnZeppelins = new Map(sim.zeppelins.map((z) => [z.id, z]));
+    this.zeppelinTargets.clear();
+    for (const z of s.zeppelins ?? []) this.zeppelinTargets.set(z.id, { pos: { ...z.pos }, y: z.y });
+    sim.zeppelins.splice(0, sim.zeppelins.length, ...(s.zeppelins ?? []).map((z) => ({ ...z, pos: { ...(drawnZeppelins.get(z.id) ?? z).pos }, y: (drawnZeppelins.get(z.id) ?? z).y })));
     // Copies, that stay where they are drawn and glide to where the host has them.
     const drawnDeer = new Map(sim.deer.map((d) => [d.id, d.pos]));
     this.deerTargets.clear();
@@ -942,12 +942,27 @@ export class Guest {
       const k = dist(d.pos, on) > DEER_SPEED ? 1 : Math.min(1, dt * 15);
       d.pos = wrap(v(d.pos.x + wrapDX(on.x - d.pos.x) * k, d.pos.z + wrapDZ(on.z - d.pos.z) * k));
     }
+    // Zeppelins too.
+    for (const z of sim.zeppelins) {
+      const t = this.zeppelinTargets.get(z.id);
+      if (!t) continue;
+      t.pos = wrap(v(t.pos.x + Math.sin(z.heading) * z.speed * dt, t.pos.z + Math.cos(z.heading) * z.speed * dt));
+      const k = dist(z.pos, t.pos) > ZEPPELIN_TOP ? 1 : Math.min(1, dt * 10);
+      z.pos = wrap(v(z.pos.x + wrapDX(t.pos.x - z.pos.x) * k, z.pos.z + wrapDZ(t.pos.z - z.pos.z) * k));
+      z.y += (t.y - z.y) * k;
+    }
     for (const p of sim.players) {
-      // Jumps rise and fall between snapshots. Ours starts here, if the host will let it:
-      // it ignores a jump while it still sees us in the air.
-      if (p.id === this.myId && input?.jump && !p.ghost && !p.ride && !sim.isStunned(p) && !airborne(p) && !airborne(this.hostJump) && p.stamina >= JUMP_STAMINA) {
-        p.jumpVy = JUMP_SPEED;
-        this.ownJumpAt = this.clock;
+      // Jumps rise and fall between snapshots. Ours starts here, by the same rules as on the host.
+      // The host may still have us in the air from the last jump, but it runs behind us: by the
+      // time it gets this press we have landed there too, give or take JUMP_EARLY.
+      if (p.id === this.myId) {
+        if (p.ghost || p.ride || sim.isStunned(p)) this.jumpAskedUntil = -Infinity;
+        else if (input?.jump) this.jumpAskedUntil = this.clock + JUMP_EARLY;
+        if (this.jumpAskedUntil >= this.clock && !airborne(p)) {
+          p.jumpVy = JUMP_SPEED;
+          this.ownJumpAt = this.clock;
+          this.jumpAskedUntil = -Infinity;
+        }
       }
       stepFall(p, dt);
       const t = this.targets.get(p.id);
@@ -966,6 +981,10 @@ export class Guest {
     for (const d of sim.deer) {
       const t = this.deerTargets.get(d.id);
       if (t) d.pos = { ...t };
+    }
+    for (const z of sim.zeppelins) {
+      const t = this.zeppelinTargets.get(z.id);
+      if (t) Object.assign(z, { pos: { ...t.pos }, y: t.y });
     }
     for (const p of sim.players) {
       const t = this.targets.get(p.id);
@@ -1014,7 +1033,17 @@ export class InputPump {
   push(i: PlayerInput, step: number) {
     const p = this.pending;
     this.pending = p
-      ? { ...i, sense: p.sense || i.sense, use: p.use || i.use, jump: p.jump || i.jump, seek: i.seek ?? p.seek, senseFriends: i.senseFriends ?? p.senseFriends, ritual: i.ritual ?? p.ritual, duelFriends: i.ritual ? i.duelFriends : p.duelFriends, buy: i.buy ?? p.buy, wear: i.wear ?? p.wear, arm: i.arm ?? p.arm, boots: i.boots ?? p.boots, build: i.build ?? p.build, buyBike: i.buyBike || p.buyBike, mount: i.mount || p.mount }
+      ? {
+          ...i,
+          sense: p.sense || i.sense,
+          use: p.use || i.use,
+          jump: p.jump || i.jump,
+          seek: i.seek ?? p.seek,
+          senseFriends: i.senseFriends ?? p.senseFriends,
+          ritual: i.ritual ?? p.ritual,
+          duelFriends: i.ritual ? i.duelFriends : p.duelFriends,
+          ...Object.fromEntries(Object.keys(ORDERS).map((k) => [k, i[k as OrderName] ?? p[k as OrderName]])),
+        }
       : i;
     this.timer -= step;
     if (this.timer <= 0) {

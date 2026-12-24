@@ -6,15 +6,14 @@ import { populate } from '../src/sim/roster';
 import {
   DUEL_RITUAL_SECONDS,
   DUEL_STAKE,
-  COINS_PER_KILL,
+  emptyInput,
+  Player,
   REVENGE_COMPASS_SECONDS,
   REVENGE_REWARD,
   REVENGE_SECONDS,
-  Player,
   Sim,
   SWORD_WINDUP,
   Totem,
-  emptyInput,
 } from '../src/sim/sim';
 import { SENSE_COST, senseMax } from '../src/sim/skills';
 import { World } from '../src/sim/world';
@@ -166,9 +165,11 @@ describe('revenge', () => {
     swearRevenge(sim, a, b);
     a.carried = a.item = 'sword'; // bought again after coming back
     wait(sim, 3.1); // safe for a moment after coming back
+    b.coins = 1000;
     cutDown(sim, a, b);
     expect(b.ghost).toBe(true);
     expect(a.coins).toBe(REVENGE_REWARD);
+    expect(b.coins).toBe(1000 - REVENGE_REWARD);
     expect(a.quest).toBeNull();
     expect(b.revengeOn).toBeNull();
     expect(sim.canTakeRevenge(b)).toBe(false);
@@ -232,6 +233,7 @@ describe('revenge', () => {
     }
     expect(sim.duelFoe(a)).toBe(b);
     wait(sim, 0.4);
+    a.coins = 1000;
     cutDown(sim, b, a);
     expect(b.coins).toBe(DUEL_STAKE);
     expect(a.revengeOn).toBeNull();
@@ -287,12 +289,17 @@ describe('revenge', () => {
     expect(sim.seekTarget(a)).toBeUndefined();
   });
 
-  it('a devil kill without a revenge pays as before, and the victim may take revenge', () => {
-    const { sim, a, b } = setup();
+  it('nobody can take revenge on a devil, but they can on someone whose devil quest is over', () => {
+    const { sim, a, b, c } = setup();
     b.quest = { kind: 'devil', until: sim.time + 60, count: 0 };
     cutDown(sim, b, a);
-    expect(b.coins).toBe(COINS_PER_KILL);
-    expect(a.revengeOn).toBe(b.id);
+    expect(a.revengeOn).toBeNull();
+    expect(a.killedBy).toBe(b.id); // (they can still put a reward on them)
+    totemBy(sim, a, 'judge');
+    expect(sim.usableTotem(a)).toBeUndefined();
+    b.quest = null;
+    cutDown(sim, b, c);
+    expect(c.revengeOn).toBe(b.id);
   });
 
   it("guests see who a ghost may take revenge on, and everyone's weapon", () => {

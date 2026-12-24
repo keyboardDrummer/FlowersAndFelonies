@@ -1,8 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { AIDirector, BOT_TYPES } from '../src/sim/ai';
-import { add, dist, v, wrap } from '../src/sim/math';
+import {
+  add,
+  dist,
+  v,
+  wrap,
+} from '../src/sim/math';
 import { populate, worldOptionsFor } from '../src/sim/roster';
-import { BLOOM_RADIUS, Sim, bloomPos } from '../src/sim/sim';
+import { BLOOM_RADIUS, bloomPos, Sim } from '../src/sim/sim';
 import { World } from '../src/sim/world';
 import { zoneOf } from '../src/sim/zones';
 
@@ -13,7 +18,7 @@ function perPlayer(players: number): number {
   const seeds = [1, 2, 3];
   let picked = 0;
   for (const seed of seeds) {
-    const none = { mushrooms: 0, shootSpots: 0, ballFields: 0, heistSpots: 0, storms: 0 };
+    const none = { mushrooms: 0, shootSpots: 0, ballFields: 0, crowns: 0, storms: 0 };
     const sim = new Sim(new World(seed), seed, { blooms: 1, ...none, totems: { devil: 0, angel: 0, survival: 0, judge: 0, revive: 1 } });
     const ai = new AIDirector(sim, seed);
     for (let i = 0; i < players; i++) {

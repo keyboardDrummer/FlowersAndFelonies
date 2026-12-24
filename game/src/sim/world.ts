@@ -1,4 +1,19 @@
-import { Rng, Vec2, add, dist, fromHeading, norm, scale, setWrapPeriod, sub, v, within, wrap, wrapX, wrapZ } from './math';
+import {
+  add,
+  dist,
+  fromHeading,
+  norm,
+  Rng,
+  scale,
+  setWrapPeriod,
+  sub,
+  v,
+  Vec2,
+  within,
+  wrap,
+  wrapX,
+  wrapZ,
+} from './math';
 import { PLAIN, Terrain, Zone } from './zones';
 
 /**
@@ -241,6 +256,24 @@ export class World {
       for (const key of Object.keys(out) as (keyof Terrain)[]) out[key] += t[key] * weight;
     }
     return out;
+  }
+
+  /** Whether villages raid each other in any of the zones (see Zone.war). */
+  get war(): boolean {
+    return this.strips.some((z) => z.war);
+  }
+
+  /** The strip that a game at this spot must stay in when it moves on: in a mixed world its zone's; otherwise none. */
+  regionOf(p: Vec2): number | undefined {
+    return this.mixed ? this.stripAt(p) : undefined;
+  }
+
+  /**
+   * The zones, for giving each its own games as the game starts: `region` is the strip to keep them in (none in a world of
+   * one zone), and `home` says whether you start there.
+   */
+  get regions(): { zone: Zone; region: number | undefined; home: boolean }[] {
+    return this.strips.map((zone, k) => ({ zone, region: this.mixed ? k : undefined, home: !this.mixed || k === this.home }));
   }
 
   /** A random spot in a strip (anywhere, in a world of one zone). */
@@ -587,13 +620,13 @@ export class World {
     return null;
   }
 
-  /** A good spot for a heist: mostly dry, not too steep, and full of bushes to hide loot in. */
-  findHeistSite(rng: Rng, near: Vec2, minDist: number, maxDist: number, id: number, strip?: number): Arena | null {
+  /** A good spot for a hidden crown: mostly dry, not too steep, and full of bushes to hide in. */
+  findCrownSite(rng: Rng, near: Vec2, minDist: number, maxDist: number, id: number, strip?: number): Arena | null {
     for (let attempt = 0; attempt < 600; attempt++) {
       const c = this.pointNear(rng, near, minDist, maxDist, strip);
       const radius = rng.range(26, 30);
       if (this.streamDistAt(c) < radius * 0.7) continue;
-      if (this.obstaclesNear(c, 3).length > 0) continue; // room for the hoard
+      if (this.obstaclesNear(c, 3).length > 0) continue; // room for the crown
       if (this.bushesNear(c, radius - 2).length < 14) continue;
       if (this.obstaclesNear(c, radius).length > 110) continue; // not a dense forest
       const around = [...Array(16).keys()].map((k) => add(c, scale(fromHeading((k / 16) * Math.PI * 2), radius * 0.7)));

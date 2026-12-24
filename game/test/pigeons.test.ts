@@ -1,22 +1,28 @@
 import { describe, expect, it } from 'vitest';
 import { AIDirector } from '../src/sim/ai';
-import { Rng, dist, heading, sub, v } from '../src/sim/math';
+import {
+  dist,
+  heading,
+  Rng,
+  sub,
+  v,
+} from '../src/sim/math';
 import { populate } from '../src/sim/roster';
 import {
   COINS_PER_PIGEON,
-  PIGEONS_PER_SHOOT,
-  Pigeon,
+  emptyInput,
   FLOCK_GAP,
   FLOCK_MOVE_MIN,
   FLOCK_STAY,
-  Player,
-  SKY_SECONDS,
+  Pigeon,
+  PIGEONS_PER_SHOOT,
   PIGEONS_PER_TREE,
-  SPOOK_RADIUS,
-  SLING_DRAW,
+  Player,
   ShootSpot,
   Sim,
-  emptyInput,
+  SKY_SECONDS,
+  SLING_DRAW,
+  SPOOK_RADIUS,
 } from '../src/sim/sim';
 import { World } from '../src/sim/world';
 
@@ -380,7 +386,7 @@ describe('pigeon shoot AI', () => {
 
   it('team players shoot in volleys: several pigeons come down in one scatter', () => {
     // Four team players (socialites) at one flock, with nothing else to do.
-    const sim = new Sim(world, 3, { blooms: 1, shootSpots: 1, ballFields: 0, heistSpots: 0, mushrooms: 0, totems: { devil: 0, angel: 0, revive: 0 } });
+    const sim = new Sim(world, 3, { blooms: 1, shootSpots: 1, ballFields: 0, crowns: 0, mushrooms: 0, totems: { devil: 0, angel: 0, revive: 0 } });
     const ai = new AIDirector(sim, 3);
     sim.step(DT);
     const r = sim.ranges[0];

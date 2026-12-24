@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { AIDirector } from '../src/sim/ai';
 import { populate } from '../src/sim/roster';
-import { JUMP_AIR_TIME, JUMP_HEIGHT, Sim, emptyInput } from '../src/sim/sim';
+import {
+  emptyInput,
+  JUMP_AIR_TIME,
+  JUMP_HEIGHT,
+  Sim,
+} from '../src/sim/sim';
 import { World } from '../src/sim/world';
 import { Guest, makeSnapshot } from '../src/net';
 
@@ -75,6 +80,16 @@ describe('multiplayer snapshots', () => {
     for (let i = 0; i < 20; i++) guest.smooth(mirror, 1 / 60);
     expect(drawnMe()).toBeGreaterThan(up);
     expect(drawnMe()).toBeLessThanOrEqual(JUMP_HEIGHT + 1e-9);
+    for (let i = 0; i < 60; i++) guest.smooth(mirror, 1 / 60);
+    expect(drawnMe()).toBe(0);
+
+    // Pressed again right after landing, while the host still has us in the air: drawn at once.
+    me.input = { ...emptyInput(), jump: true };
+    for (let i = 0; i < 3; i++) host.step(1 / 60);
+    send();
+    guest.smooth(mirror, 1 / 60, { ...emptyInput(), jump: true });
+    expect(drawnMe()).toBeGreaterThan(0);
+    for (let i = 0; i < 60; i++) host.step(1 / 60);
     for (let i = 0; i < 60; i++) guest.smooth(mirror, 1 / 60);
     expect(drawnMe()).toBe(0);
 

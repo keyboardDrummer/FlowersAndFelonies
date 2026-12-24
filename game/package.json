@@ -10,7 +10,9 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "tune:revive": "TUNE=1 vitest run test/revive.test.ts -t tuning",
-    "tune:cobblers": "node scripts/tune-cobblers.mjs"
+    "tune:cobblers": "node scripts/tune-cobblers.mjs",
+    "tune:villages": "node scripts/villages.mjs",
+    "format:imports": "node scripts/format-imports.mjs"
   },
   "dependencies": {
     "peerjs": "^1.5.5",

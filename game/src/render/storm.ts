@@ -5,7 +5,15 @@
 import * as THREE from 'three';
 import type { Mover } from './viewCone';
 import { Rng, Vec2 } from '../sim/math';
-import { Glass, STORM_HEIGHT, STORM_RADIUS, STRIKE_RADIUS, STRIKE_WARNING, Storm, stormPos } from '../sim/storm';
+import {
+  Glass,
+  Storm,
+  STORM_HEIGHT,
+  STORM_RADIUS,
+  stormPos,
+  STRIKE_RADIUS,
+  STRIKE_WARNING,
+} from '../sim/storm';
 
 const RAIN_DROPS = 900;
 const RAIN_SPEED = 20;

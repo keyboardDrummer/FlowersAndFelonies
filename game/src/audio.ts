@@ -13,7 +13,9 @@ export type Mood = 'calm' | 'hunt' | 'urgent';
 export type Sfx =
   | 'bell'
   | 'bikeCrash'
-  | 'claim'
+  | 'horn'
+  | 'puncture'
+  | 'zeppelinCrash'
   | 'pick'
   | 'trample'
   | 'end'
@@ -58,8 +60,7 @@ export type Sfx =
   | 'bonk'
   | 'flap'
   | 'loot'
-  | 'stash'
-  | 'alarm'
+  | 'glint'
   | 'thunder'
   | 'thunderFar'
   | 'crackle';
@@ -684,8 +685,20 @@ export class Music {
         this.noiseHit(t, 0.3, 0.2, 'bandpass', 1800, this.sfxBus);
         [79, 74, 83, 70, 76].forEach((n, i) => tone(n, 0.03 + i * 0.07, 0.15, 'square', 0.05));
         break;
-      case 'claim':
-        [72, 76, 79, 84].forEach((n, i) => tone(n, i * 0.09, 0.35));
+      case 'horn':
+        // A ship's horn, deep and proud.
+        for (const n of [41, 48, 53]) tone(n, 0, 1.1, 'sawtooth', 0.05);
+        break;
+      case 'puncture':
+        // An arrow through canvas, and air hissing out.
+        this.thunk(t, 0.3);
+        this.noiseHit(t + 0.03, 0.12, 0.6, 'highpass', 3500, this.sfxBus);
+        break;
+      case 'zeppelinCrash':
+        // The gas goes up, and then the rest comes down.
+        this.noiseHit(t, 0.5, 1.4, 'lowpass', 300, this.sfxBus);
+        this.noiseHit(t, 0.15, 1.8, 'highpass', 2500, this.sfxBus);
+        [0.9, 1.05, 1.3].forEach((d) => this.thunk(t + d, 0.45));
         break;
       case 'pick':
         tone(84, 0, 0.15);
@@ -696,15 +709,10 @@ export class Music {
         this.ring(t, [3100, 4650, 6900], 0.05, 0.16);
         this.ring(t + 0.06, [3600, 5300], 0.04, 0.14);
         break;
-      case 'stash':
-        // Dug in: earth, and coins under it.
-        this.noiseHit(t, 0.3, 0.16, 'lowpass', 500, this.sfxBus);
-        this.noiseHit(t + 0.14, 0.22, 0.14, 'lowpass', 420, this.sfxBus);
-        this.ring(t + 0.2, [2600, 3900], 0.04, 0.25);
-        break;
-      case 'alarm':
-        // Someone is at your stash: a quick, high double ring.
-        [0, 0.14, 0.28, 0.42].forEach((at, i) => tone(i % 2 ? 83 : 88, at, 0.14, 'square', 0.07));
+      case 'glint':
+        // The crown gives its wearer away: a bright, rising chime.
+        this.ring(t, [2100, 3150, 4200], 0.05, 0.5);
+        this.ring(t + 0.12, [2800, 4200, 5600], 0.05, 0.7);
         break;
       case 'trample':
         this.noiseHit(t, 0.35, 0.18, 'lowpass', 600, this.sfxBus);

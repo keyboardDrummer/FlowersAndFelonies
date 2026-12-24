@@ -1,11 +1,30 @@
 import { describe, expect, it } from 'vitest';
 import { AIDirector } from '../src/sim/ai';
 import { Guest, makeSnapshot } from '../src/net';
-import { Vec2, add, dist, v } from '../src/sim/math';
+import {
+  add,
+  dist,
+  v,
+  Vec2,
+} from '../src/sim/math';
 import { botProfiles } from '../src/sim/roster';
-import { Sim, emptyInput } from '../src/sim/sim';
-import { GLASS_SECONDS, STORM_RADIUS, STORM_SPEED, STRIKE_RADIUS, STRIKE_WARNING, Storm, stormPos } from '../src/sim/storm';
-import { ROD_COST, ROD_REACH, SHACK_COST } from '../src/sim/shacks';
+import { emptyInput, Sim } from '../src/sim/sim';
+import {
+  BURN_RADIUS,
+  GLASS_SECONDS,
+  Storm,
+  STORM_RADIUS,
+  STORM_SPEED,
+  stormPos,
+  STRIKE_RADIUS,
+  STRIKE_WARNING,
+} from '../src/sim/storm';
+import {
+  ROD_COST,
+  ROD_REACH,
+  SHACK_COST,
+  shackRadius,
+} from '../src/sim/shacks';
 import { Boot } from '../src/sim/boots';
 import { sprintSpeed } from '../src/sim/skills';
 import { World } from '../src/sim/world';
@@ -61,8 +80,8 @@ describe('storms', () => {
       if (s.strike) expect(dist(s.strike.pos, stormPos(s, sim.time))).toBeLessThanOrEqual(STORM_RADIUS + (STORM_SPEED + sprintSpeed(skills)) * STRIKE_WARNING + 0.01);
     }
     expect(STORM_SPEED).toBeLessThan(WALK_SPEED);
-    expect(bolts).toBeGreaterThan(300 / 8);
-    expect(bolts).toBeLessThan(300 / 2.5);
+    expect(bolts).toBeGreaterThan(300 / 4);
+    expect(bolts).toBeLessThan(300 / 1.8);
   });
 
   it('a bolt kills the living on its mark, not ghosts, and not who stepped away', () => {
@@ -100,27 +119,31 @@ describe('storms', () => {
     expect(sim.events.some((e) => e.type === 'shackDown' && e.text.startsWith('Lightning burned down'))).toBe(true);
   });
 
-  it('aims at people and shacks under it', () => {
-    const sim = new Sim(world, 8, { storms: 1 });
-    const storm = sim.storms[0];
-    let aimed = 0;
-    let bolts = 0;
-    let s = sim.placeShack('boots', stormPos(storm, 0), 0);
-    for (let t = 0; t < 400; t += DT) {
-      const had = storm.strike;
-      sim.step(DT);
-      if (!had && storm.strike) {
+  it('aims at people now and then, never at buildings: more of them around a shop do not draw the bolts away', () => {
+    const count = (others: number) => {
+      const sim = new Sim(world, 8, { storms: 1 });
+      const storm = sim.storms[0];
+      let near = 0;
+      let bolts = 0;
+      for (let t = 0; t < 4000; t += 0.1) {
+        const had = storm.strike;
+        // The shop stays under the storm, 8 m from its middle, with waypoints on the other side of the cloud.
+        sim.shacks.length = 0;
+        const c = stormPos(storm, sim.time);
+        const shop = sim.placeShack('boots', add(c, v(8, 0)), 0);
+        for (let i = 0; i < others; i++) sim.placeShack('waypoint', add(c, v(-12, i * 4 - 8)), 0);
+        sim.step(0.1);
+        if (had || !storm.strike) continue;
         bolts++;
-        if (dist(storm.strike.pos, s.pos) < 0.01) aimed++;
+        if (dist(storm.strike.pos, shop.pos) < BURN_RADIUS + shackRadius(shop)) near++;
       }
-      // A fresh shack under the cloud each time one burns.
-      if (!sim.shacks.includes(s)) s = sim.placeShack('boots', stormPos(storm, sim.time), 0);
-      else if (dist(s.pos, stormPos(storm, sim.time)) > STORM_RADIUS - 3) {
-        sim.shacks.splice(sim.shacks.indexOf(s), 1);
-        s = sim.placeShack('boots', stormPos(storm, sim.time), 0);
-      }
-    }
-    expect(aimed / bolts).toBeGreaterThan(0.5);
+      return near / bolts;
+    };
+    const [alone, among] = [count(0), count(5)];
+    // As often as its share of the ground under the cloud.
+    const share = ((BURN_RADIUS + 1.3) / STORM_RADIUS) ** 2;
+    expect(Math.abs(alone - share)).toBeLessThan(0.05);
+    expect(Math.abs(among - alone)).toBeLessThan(0.05);
   });
 
   it('a lightning rod takes the bolts meant for the shacks around it, and kills whoever stands by it', () => {

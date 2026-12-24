@@ -1,4 +1,4 @@
-import { Wardrobe, sanitizeWardrobe } from './sim/cosmetics';
+import { sanitizeWardrobe, Wardrobe } from './sim/cosmetics';
 import { Player } from './sim/sim';
 
 /**
@@ -17,9 +17,9 @@ export function loadWardrobe(): Wardrobe {
 
 let lastSaved = '';
 
-/** Saves the player's coins and clothes when they changed. */
-export function saveWardrobe(p: Player) {
-  const json = JSON.stringify({ coins: p.coins, owned: p.owned, outfit: p.outfit } satisfies Wardrobe);
+/** Saves the player's coins (with those set aside for contracts: leaving the game gives them back) and clothes when they changed. */
+export function saveWardrobe(p: Player, setAside = 0) {
+  const json = JSON.stringify({ coins: p.coins + setAside, owned: p.owned, outfit: p.outfit } satisfies Wardrobe);
   if (json === lastSaved) return;
   lastSaved = json;
   try {

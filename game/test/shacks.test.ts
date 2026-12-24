@@ -1,12 +1,43 @@
 import { describe, expect, it } from 'vitest';
 import { makeSnapshot, sanitizeInput } from '../src/net';
 import { startPlaytest } from '../src/playtest';
-import { AIDirector, REBUILD_WAIT } from '../src/sim/ai';
-import { Rng, add, dist, v } from '../src/sim/math';
+import {
+  AIDirector,
+  BUILD_SPREAD,
+  REBUILD_WAIT,
+  ROD_CLOSE,
+} from '../src/sim/ai';
+import {
+  add,
+  dist,
+  fromHeading,
+  heading,
+  Rng,
+  scale,
+  sub,
+  v,
+} from '../src/sim/math';
 import { populate, worldOptionsFor } from '../src/sim/roster';
-import { Player, Sim, TotemKind, emptyInput } from '../src/sim/sim';
-import { BUILD_DIST, ROD_REACH, COINS_PER_SHACK, SHACKS, SHACK_COST, SHACK_HP, SHACK_SHARE, Shack, ShackKind, shackEarned } from '../src/sim/shacks';
-import { WEAPONS, weaponSpec } from '../src/sim/weapons';
+import {
+  emptyInput,
+  Player,
+  Sim,
+  TotemKind,
+} from '../src/sim/sim';
+import {
+  BUILD_DIST,
+  COINS_PER_SHACK,
+  ROD_REACH,
+  Shack,
+  SHACK_COST,
+  SHACK_HP,
+  SHACK_SHARE,
+  shackEarned,
+  ShackKind,
+  SHACKS,
+  WEAPON_SHARE,
+} from '../src/sim/shacks';
+import { WEAPON_LIFE, WEAPONS, weaponSpec } from '../src/sim/weapons';
 import { World } from '../src/sim/world';
 import { stormPos } from '../src/sim/storm';
 import { zoneOf } from '../src/sim/zones';
@@ -118,11 +149,51 @@ describe('what shacks sell', () => {
       sim.shacks.splice(0);
       sim.placeShack(id, add(a.pos, v(0, 2)), 0);
       const sold = WEAPONS.filter((w) => sim.canArm(a, w.id)).map((w) => w.id);
-      if (id === 'melee') expect(sold).toEqual(['sword', 'spear', 'axe', 'shield']);
+      if (id === 'melee') expect(sold).toEqual(['sword', 'spear', 'axe', 'shield', 'swordShield']);
       if (id === 'ranged') expect(sold).toEqual(['bow', 'longbow', 'crossbow']);
       if (id === 'boots') expect(sold).toEqual([]);
       expect(sim.canShoe(a, 'sprint')).toBe(id === 'boots');
     }
+  });
+
+  it('weapons wear out, but not during a swing or a duel; the same one again is a fresh one', () => {
+    const { sim, a, b } = setup();
+    a.coins = 1000;
+    sim.placeShack('melee', add(a.pos, v(0, 2)), 0);
+    press(sim, a, { arm: 'spear' });
+    expect(a.carriedUntil).toBeCloseTo(sim.time + WEAPON_LIFE, 0);
+    // Halfway, a fresh one.
+    a.carriedUntil -= WEAPON_LIFE / 2;
+    press(sim, a, { arm: 'spear' });
+    expect(a.coins).toBe(1000 - 2 * weaponSpec('spear')!.price);
+    expect(a.carriedUntil).toBeCloseTo(sim.time + WEAPON_LIFE, 0);
+    // In a duel it lasts until the duel is over.
+    a.duel = { foe: b.id, until: sim.time + 100 } as Player['duel'];
+    b.duel = { foe: a.id, until: sim.time + 100 } as Player['duel'];
+    a.carriedUntil = sim.time / 2;
+    press(sim, a, {});
+    expect(a.item).toBe('spear');
+    a.duel = b.duel = null;
+    press(sim, a, {});
+    expect(a.carried).toBeNull();
+    expect(a.item).toBe('slingshot');
+    expect(sim.events.some((e) => e.type === 'weaponWorn')).toBe(true);
+  });
+
+  it('a dropped weapon stays as worn as it was', () => {
+    const { sim, a, b } = setup();
+    a.carried = a.item = 'axe';
+    a.carriedUntil = sim.time + 40;
+    b.pos = add(a.pos, v(1, 0));
+    sim.weaponSurvival = 1;
+    (sim as unknown as { kill: (q: Player, by: Player | undefined, how: 'sword') => void }).kill(a, undefined, 'sword');
+    const d = sim.dropped[0];
+    expect(d.wearsOut).toBeCloseTo(a.carriedUntil || d.wearsOut, 5);
+    expect(d.until).toBeLessThanOrEqual(d.wearsOut);
+    b.pos = { ...d.pos };
+    press(sim, b, { interact: true });
+    expect(b.carried).toBe('axe');
+    expect(b.carriedUntil).toBe(d.wearsOut);
   });
 
   it('pays the builder a share of every sale in coins, but not of their own purchases', () => {
@@ -133,19 +204,20 @@ describe('what shacks sell', () => {
     b.pos = add(s.pos, v(2, 0));
     press(sim, b, { arm: 'axe' });
     expect(b.coins).toBe(100 - weaponSpec('axe')!.price);
-    expect(SHACK_SHARE).toBe(0.1);
-    expect(a.coins).toBe(before + 7); // an axe is 70
+    expect(a.coins).toBe(before + Math.floor(weaponSpec('axe')!.price * WEAPON_SHARE));
+    expect(a.coins).toBeGreaterThan(before);
     b.coins = 1000;
     for (let i = 0; i < 3; i++) {
       b.carried = b.item = null;
       press(sim, b, { arm: 'axe' });
     }
     expect(s.sales).toBe(4 * weaponSpec('axe')!.price);
-    const share = Math.floor(s.sales / 10);
+    const share = Math.floor(s.sales * WEAPON_SHARE);
     expect(share).toBeGreaterThan(0);
     expect(a.coins).toBe(before + share);
-    for (let k = 0; k <= 200; k++) expect(shackEarned(k * 10)).toBe(k);
-    expect(shackEarned(45)).toBe(4); // what is left over counts for the next sale
+    // Whole shares are paid in full, whatever the rounding; what is left over counts for the next sale.
+    for (let k = 0; k <= 20; k++) expect(shackEarned('boots', k * 100)).toBe(Math.round(k * 100 * SHACK_SHARE));
+    expect(shackEarned('boots', 45)).toBe(Math.floor(45 * SHACK_SHARE));
     press(sim, a, { arm: 'sword' });
     expect(a.item).toBe('sword');
     expect(a.coins).toBe(before + share - weaponSpec('sword')!.price);
@@ -222,15 +294,15 @@ describe('shack playtest', () => {
     const test = startPlaytest('shacks', sim, { humanName: 'Me', humanSkills: skills, humanTag: null });
     test.step(DT);
     sim.step(DT);
-    expect(sim.shacks.map((s) => s.kind).sort()).toEqual(['boots', 'fun', 'melee', 'ranged']);
+    expect(sim.shacks.map((s) => s.kind).sort()).toEqual(['boots', 'fun', 'melee', 'ranged', 'vehicles']);
     for (const s of sim.shacks) expect(dist(s.pos, test.me.pos)).toBeLessThan(25);
     expect(test.me.coins).toBeGreaterThanOrEqual(SHACK_COST);
     expect(sim.totems.some((t) => t.kind === 'devil' && t.readyAt <= sim.time && dist(t.pos, test.me.pos) < 12)).toBe(true);
   });
 
-  it('a bot builds at a lightning rod near it, unless one of that kind is close to the rod already', () => {
-    const start = (crowded: boolean, seed: number) => {
-      const w = new World(7, undefined, zoneOf('start'));
+  it('a bot that would build close to a lightning rod builds within its reach, but no closer to one of the same kind than elsewhere', () => {
+    const start = (crowded: boolean, seed: number, canGo = true) => {
+      const w = new World(7, undefined, { ...zoneOf('average'), villages: false });
       const sim = new Sim(w, seed, worldOptionsFor(40));
       const ai = new AIDirector(sim, 9);
       populate(sim, ai, { humanName: 'H', humanSkills: { sight: 4, sixthSense: 4, running: 4 }, bots: 1 });
@@ -242,24 +314,37 @@ describe('shack playtest', () => {
         if (rod) sim.shacks.splice(sim.shacks.indexOf(rod), 1);
         rod = sim.placeShack('rod', sim.findTotemSpot(), 0, human);
       } while (sim.inArena(rod.pos) || sim.storms.some((s) => dist(stormPos(s, 0), rod!.pos) < 90));
-      if (crowded) for (const kind of ['boots', 'fun'] as const) sim.placeShack(kind, add(rod.pos, v(0, kind === 'boots' ? 25 : -25)), 0, human);
-      bot.pos = w.findLand(new Rng(seed), rod.pos, 35, 50);
+      bot.pos = w.findLand(new Rng(seed), rod.pos, ROD_REACH + 8, 30);
+      // One of each kind beyond the rod: far enough from the bot, too close to the rod.
+      const beyond = heading(sub(rod.pos, bot.pos));
+      if (crowded) for (const [i, kind] of (['boots', 'fun', 'melee', 'ranged'] as const).entries()) sim.placeShack(kind, add(rod.pos, scale(fromHeading(beyond + (i - 1.5) * 0.2), BUILD_SPREAD - 15)), 0, human);
       bot.coins = 900;
-      // Free, and ready to build.
+      // Nothing to shop for, free, and ready to build.
+      bot.item = bot.carried = 'longbow';
+      bot.boots = 'runner';
+      bot.bootsUntil = Infinity;
       const brain = ai.brains[0];
       brain.goal = { kind: 'hunt', clued: false };
-      Object.assign(brain, { goalTimer: 60, nextBuildAt: 0 });
+      Object.assign(brain, { goalTimer: 60, nextBuildAt: 0, rodAgainAt: canGo ? 0 : Infinity });
+      // (For two players one of each is enough: here it still wants more.)
+      if (crowded) brain.shortages = () => ['boots', 'fun', 'melee', 'ranged'];
       const mine = () => sim.shacks.find((s) => s.owner === bot.id);
       for (let t = 0; t < 60 && !mine(); t += 0.05) {
         ai.update(0.05);
         sim.step(0.05);
       }
-      return { near: mine() && dist(mine()!.pos, rod.pos) <= ROD_REACH };
+      const d = mine() ? dist(mine()!.pos, rod.pos) : Infinity;
+      const twin = mine() && sim.shacks.some((s) => s !== mine() && s.owner >= 0 && s.kind === mine()!.kind && dist(s.pos, mine()!.pos) < BUILD_SPREAD - 3);
+      return { twin: !!twin, near: d <= ROD_REACH, justOutside: d > ROD_REACH && d < ROD_CLOSE - 1 };
     };
     const seeds = [1, 2, 3, 4, 5, 6];
     const near = seeds.filter((s) => start(false, s).near).length;
     expect(near).toBeGreaterThanOrEqual(5); // (now and then a storm comes first)
-    expect(seeds.filter((s) => start(true, s).near)).toEqual([]);
+    // Close to the rod but too close to others of its kind there, or not able to go there now: it does not build just outside.
+    for (const [crowded, canGo] of [[true, true], [true, false], [false, false]]) {
+      const all = seeds.map((s) => start(crowded, s, canGo));
+      expect(all.filter((r) => r.justOutside || r.twin)).toEqual([]);
+    }
   }, 60_000);
 
   it('bots build until there are enough, and leave the place of a lost shack open for humans for a while', () => {
@@ -271,14 +356,17 @@ describe('shack playtest', () => {
     const human = sim.players[0];
     const built = (kind: ShackKind) => sim.shacks.filter((s) => s.kind === kind && s.owner >= 0).length;
     const lose = (kind: ShackKind) => sim.shacks.splice(sim.shacks.findIndex((s) => s.kind === kind && s.owner >= 0 && s.owner !== human.id), 1);
-    const play = (seconds: number) => {
-      for (let t = 0; t < seconds; t += 0.05) {
+    const play = (seconds: number, done = () => false) => {
+      for (let t = 0; t < seconds && !done(); t += 0.05) {
         for (const p of sim.players) if (p !== human) p.coins = 5000; // rich from the start
         ai.update(0.05);
         sim.step(0.05);
       }
     };
-    play(150);
+    // (A bot first picks a good place, and walks there.)
+    const enough = () => built('boots') >= 3 && built('fun') >= 1;
+    play(300, enough);
+    play(30);
     expect([built('boots'), built('fun')]).toEqual([3, 1]);
     // One of each burns down: nobody replaces them for a while. A human is first with the market.
     lose('boots');
@@ -286,7 +374,9 @@ describe('shack playtest', () => {
     play(REBUILD_WAIT - 5);
     expect([built('boots'), built('fun')]).toEqual([2, 0]);
     sim.placeShack('fun', sim.findTotemSpot(), 0, human);
-    play(90);
+    play(300, enough);
+    // Once there are enough, no more come.
+    play(30);
     expect([built('boots'), built('fun')]).toEqual([3, 1]);
   }, 120_000);
 });

@@ -1,9 +1,27 @@
 import Peer from 'peerjs';
-import { Guest, Host, InputPump, JoinError, Lost, SessionMeta, Welcome, clientId, openPeer, publicPeerId, publicSize } from './net';
+import {
+  clientId,
+  Guest,
+  Host,
+  InputPump,
+  JoinError,
+  Lost,
+  openPeer,
+  publicPeerId,
+  publicSize,
+  SessionMeta,
+  Welcome,
+} from './net';
 import { AIDirector, Personality } from './sim/ai';
 import { Rng } from './sim/math';
 import { fallbackPersonality, populate, worldOptionsFor } from './sim/roster';
-import { Player, PlayerInput, Sim, SimCounters, emptyInput } from './sim/sim';
+import {
+  emptyInput,
+  Player,
+  PlayerInput,
+  Sim,
+  SimCounters,
+} from './sim/sim';
 import { Skills } from './sim/skills';
 import { Wardrobe } from './sim/cosmetics';
 import { World } from './sim/world';

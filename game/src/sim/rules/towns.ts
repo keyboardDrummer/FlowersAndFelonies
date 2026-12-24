@@ -1,0 +1,51 @@
+/** Towns: the shops around a town square, which has the name its builder gave it (its numbers are in ../../buildings/townSquare.ts). */
+import { dist, Vec2 } from '../math';
+import {
+  isShop,
+  Shack,
+  TOWN_BOOST,
+  TOWN_GAP,
+} from '../shacks';
+import { townAt } from '../shops';
+import type { Sim } from '../sim';
+import { sameName, suggestTownName } from '../townNames';
+import { OnSim } from './onSim';
+
+export class TownRules extends OnSim {
+  /** The names of the towns there are. */
+  townNames(this: Sim): string[] {
+    return this.shacks.flatMap((s) => s.town ?? []);
+  }
+
+  /** A name for a new town, for those who have none in mind. */
+  freeTownName(this: Sim, pick: number): string {
+    return suggestTownName(this.townNames(), pick);
+  }
+
+  /** Why no town square can stand here, in a few words; null when one can (as far as other towns are concerned). */
+  townSpotProblem(this: Sim, c: Vec2): string | null {
+    const near = this.shacks.find((s) => s.kind === 'town' && dist(s.pos, c) < TOWN_GAP);
+    return near ? `too close to the town square of ${near.town}` : null;
+  }
+
+  /** Why a new town cannot have this name, in a few words; null when it can. */
+  townNameProblem(this: Sim, name: string): string | null {
+    if (!name) return 'a town needs a name';
+    return this.townNames().some((n) => sameName(n, name)) ? 'there is a town of that name already' : null;
+  }
+
+  /** Tells every shop which town it is in: whenever a shop or a town square comes or goes. */
+  nameTowns(this: Sim) {
+    for (const s of this.shacks) {
+      if (!isShop(s.kind)) continue;
+      const name = s.owner >= 0 ? townAt(this.shacks, s.pos)?.town : undefined;
+      if (name) s.village = name;
+      else delete s.village;
+    }
+  }
+
+  /** How many times the usual its owner earns on a sale: a little more in a town. */
+  townBoost(this: Sim, s: Shack): number {
+    return townAt(this.shacks, s.pos) ? TOWN_BOOST : 1;
+  }
+}

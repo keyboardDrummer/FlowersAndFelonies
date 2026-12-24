@@ -1,13 +1,43 @@
+import { MONUMENT_MAX, monumentCost } from './sim/monuments';
 /**
  * Playtests: small, made-up situations to try one thing out, started from a tucked-away part of
  * the start menu. They run as a private game on this browser only.
  */
-import { Rng, Vec2, add, dist, fromHeading, len, heading, norm, scale, sub } from './sim/math';
-import { Player, Sim, emptyInput } from './sim/sim';
+import { CROWN_ROOM } from './sim/crown';
+import {
+  add,
+  along,
+  dist,
+  fromHeading,
+  heading,
+  len,
+  norm,
+  Rng,
+  scale,
+  sub,
+  Vec2,
+  wrap,
+} from './sim/math';
+import { SQUARE } from './sim/keepers';
+import {
+  BLOOM_RADIUS,
+  bloomPos,
+  emptyInput,
+  Player,
+  Sim,
+} from './sim/sim';
 import { botProfiles } from './sim/roster';
-import { ROD_COST, SHACKS, SHACK_COST, isShop } from './sim/shacks';
+import {
+  isShop,
+  ROD_COST,
+  SHACK_COST,
+  SHACKS,
+  TELEPORTER_COST,
+} from './sim/shacks';
 import { Skills } from './sim/skills';
+import { HULL_UP, ZEPPELIN_PRICE } from './sim/zeppelin';
 import { AIDirector, BOT_TYPES } from './sim/ai';
+import { Weapon } from './sim/weapons';
 
 export interface Playtest {
   id: string;
@@ -17,19 +47,29 @@ export interface Playtest {
 
 export const PLAYTESTS: Playtest[] = [
   {
+    id: 'fight',
+    label: 'Fighting',
+    help: 'You have a crossbow, and devils come for you: one with a sword, one with a spear, one with a sword and shield. Watch your back: the first two sneak up on you. A smithy close by sells you a sword and shield of your own: left click swings, holding the right button raises the shield.',
+  },
+  {
     id: 'crouch',
     label: 'Crouching',
     help: 'A small patch with bushes and trees, where the bots sneak: creeping about, lying still, hiding in bushes. Now and then one stands up for a few seconds.',
   },
   {
-    id: 'heist',
-    label: 'Heist',
-    help: 'You stand at a treasure chest with seven AI players around who only play heists: grab loot, hide it, and rob each other.',
+    id: 'crown',
+    label: 'Hidden crown',
+    help: 'A crown lies some way ahead of you, and seven AI players come for it from all around. You are the closest. Take it (E) and hide (C) while they look for you, or find whoever has it.',
   },
   {
     id: 'herding',
     label: 'Herding deer',
-    help: 'A herd of deer close by, and four cooperative AI players who come to surround it. Take a side of the circle, close in with them, and shoot a cornered deer from close by. You have a bow: mind who stands behind the deer.',
+    help: 'A herd of deer close by, and four cooperative AI players who come to surround it. Take a side of the circle, close in with them, and shoot a cornered deer from close by. Or sneak up on one while the herd has its backs to you, and keep still when one looks your way. You and two of them have a bow: mind who stands behind the deer.',
+  },
+  {
+    id: 'crowded',
+    label: 'Crowded bloom',
+    help: 'You stand just outside a bloom where six aggressive AI players pick flowers: it is full. Walk in, and they tell you that it is too crowded. Stay, and the lone wolves shoot their slingshot at you. One of them carries an axe: it comes to kill you.',
   },
   {
     id: 'bike',
@@ -37,9 +77,39 @@ export const PLAYTESTS: Playtest[] = [
     help: 'A bike next to you (X gets on and off), and an archer who hops on the back when you stop near them and shoots at the others. A new bike comes when the old one falls apart.',
   },
   {
+    id: 'monument',
+    label: 'Monuments',
+    help: 'Coins enough for the biggest monument (Z, then 9), and one of each material built by others, to read, donate to (E) or hack at with your axe.',
+  },
+  {
+    id: 'zeppelin',
+    label: 'Zeppelin',
+    help: 'Your own zeppelin overhead (X climbs the ladder), and a vehicle shop with the coins for another. Three friends with bows climb aboard after you and shoot at the crowd below, where two archers shoot back at the zeppelin.',
+  },
+  {
     id: 'shacks',
     label: 'Building and wrecking shacks',
     help: 'Plenty of coins to build shacks with (Z), one of each kind built by someone else to shop at or wreck, and a devil totem close by.',
+  },
+  {
+    id: 'village',
+    label: 'Villages and prices',
+    help: 'You run a village of three shops; a rival has the same three across the field, a little cheaper. Twenty bots play around you and shop where price and walk suit them best. Open your shops (E) to change your prices, found a town in the middle (Z, 0), build what is missing (Z), and watch both villages on the map (Tab).',
+  },
+  {
+    id: 'war',
+    label: 'Packs of devils',
+    help: 'You and ten bots belong to your village, ten others to the one across the field. A devil totem stands close to each. Wait at yours for others: when anyone presses E, all in the ring are a pack at once. Then raid the other village together. Killing without a pack pays nothing, and your victim may take revenge.',
+  },
+  {
+    id: 'roads',
+    label: 'Roads and teleporters',
+    help: 'A bridge over the river, a road that starts near it, two linked teleporters, and plenty of coins. Build waypoints (Z, 7): the digits turn the road to each waypoint around on and off, turning one shapes the curve. Try to get a road over the bridge. Hold E on a teleporter to go to the other one, or build two of your own (Z, 8).',
+  },
+  {
+    id: 'contracts',
+    label: 'Contracts',
+    help: 'A shop of your own, one of a bot that asks for protection, armed bots who take contracts that pay well, and a devil who comes back every minute. J makes and takes contracts: have your shop protected, protect the other one, or put a reward on someone.',
   },
   {
     id: 'pickpocket',
@@ -62,19 +132,37 @@ export interface PlaytestOptions {
 /** A running playtest: the human player, and what drives the bots each step. */
 export interface PlaytestRun {
   me: Player;
+  /** Which way to look at first (radians), if not at the nearest game. */
+  look?: number;
   step(dt: number): void;
 }
 
 export function startPlaytest(id: string, sim: Sim, opts: PlaytestOptions): PlaytestRun {
   switch (id) {
-    case 'heist':
-      return heistTest(sim, opts);
+    case 'fight':
+      return fightTest(sim, opts);
+    case 'crown':
+      return crownTest(sim, opts);
     case 'herding':
       return herdingTest(sim, opts);
+    case 'crowded':
+      return crowdedTest(sim, opts);
+    case 'zeppelin':
+      return zeppelinTest(sim, opts);
     case 'bike':
       return bikeTest(sim, opts);
+    case 'monument':
+      return monumentTest(sim, opts);
+    case 'village':
+      return villageTest(sim, opts);
+    case 'war':
+      return warTest(sim, opts);
     case 'shacks':
       return shackTest(sim, opts);
+    case 'roads':
+      return roadTest(sim, opts);
+    case 'contracts':
+      return offersTest(sim, opts);
     case 'pickpocket':
       return pickpocketTest(sim, opts);
     case 'storm':
@@ -85,29 +173,77 @@ export function startPlaytest(id: string, sim: Sim, opts: PlaytestOptions): Play
   }
 }
 
-// ---- heist ----------------------------------------------------------------------
+// ---- fighting --------------------------------------------------------------------
 
-const HEIST_BOTS = 7;
+/** Someone killed in the fighting playtest is back after this long (seconds). */
+const FIGHT_BACK = 5;
 
-function heistTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
+/** You with a crossbow, and three devils with blades who are after you alone. Everyone comes back to life by themselves. */
+function fightTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
   const w = sim.world;
   const rng = new Rng((Math.random() * 1e9) | 0);
   const ai = new AIDirector(sim, (Math.random() * 1e9) | 0);
-  // (A map without room for a heist: then around the start.)
-  const { center, radius } = sim.heists[0]?.arena ?? { center: w.spawnPoint, radius: 26 };
-  const me = sim.addPlayer({
-    name: opts.humanName,
-    color: 0xffc83d,
-    skills: opts.humanSkills,
-    isHuman: true,
-    pos: w.findLand(rng, center, 2, 4),
-    tag: opts.humanTag ?? undefined,
+  const at = sim.findTotemSpot();
+  const me = sim.addPlayer({ name: opts.humanName, color: 0xffc83d, skills: opts.humanSkills, isHuman: true, pos: at, tag: opts.humanTag ?? undefined });
+  me.carried = me.item = 'crossbow';
+  const arms: Weapon[] = ['sword', 'spear', 'swordShield'];
+  const bots = botProfiles(arms.length).map((b, i) => {
+    const p = sim.addPlayer({ name: b.name, color: b.color, skills: b.skills, pos: w.findLand(rng, at, 40, 55) });
+    ai.add(p, { ...b.personality, ...BOT_TYPES['lone wolf'] });
+    return { p, arm: arms[i] };
   });
-  for (const b of botProfiles(HEIST_BOTS)) {
-    const p = sim.addPlayer({ name: b.name, color: b.color, skills: b.skills, pos: w.findLand(rng, center, radius * 0.6, radius) });
-    ai.add(p, b.personality).only = 'heist';
+  const spot = w.findLand(rng, at, 7, 12);
+  sim.placeShack('melee', spot, heading(sub(at, spot)), me);
+  const diedAt = new Map<number, number>();
+  const back = (p: Player): boolean => {
+    if (!p.ghost) return false;
+    if (!diedAt.has(p.id)) diedAt.set(p.id, sim.time);
+    if (sim.time - diedAt.get(p.id)! < FIGHT_BACK) return false;
+    diedAt.delete(p.id);
+    p.ghost = false;
+    p.revengeOn = null;
+    p.safeUntil = sim.time + 2;
+    return true;
+  };
+  return {
+    me,
+    look: heading(sub(spot, at)),
+    step(dt) {
+      me.coins = Math.max(me.coins, 300);
+      if (back(me)) me.carried = me.item = 'crossbow';
+      for (const { p, arm } of bots) {
+        if (back(p)) p.pos = w.findLand(rng, me.pos, 40, 55);
+        if (p.ghost) continue;
+        if (p.carried !== arm) p.carried = p.item = arm;
+        // Always a devil, and always on your trail.
+        if (p.quest?.kind !== 'devil') p.quest = { kind: 'devil', until: sim.time + 1e6, count: 0 };
+        const brain = ai.brainFor(p.id)!;
+        if (!me.ghost && !brain.sightings.has(me.id)) brain.sightings.set(me.id, { pos: { ...me.pos }, vel: { x: 0, z: 0 }, t: sim.time });
+      }
+      ai.update(dt);
+    },
+  };
+}
+
+// ---- the hidden crown -------------------------------------------------------------
+
+function crownTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
+  const w = sim.world;
+  const rng = new Rng((Math.random() * 1e9) | 0);
+  const ai = new AIDirector(sim, (Math.random() * 1e9) | 0);
+  // Only this one: otherwise some of the others go and play with another crown.
+  sim.crowns.splice(1);
+  // (A map without room for a crown: then around the start.)
+  const { center, radius } = { center: sim.crowns[0]?.known.pos ?? w.spawnPoint, radius: CROWN_ROOM };
+  // Nobody starts near it: you a short walk away, the others further off, each from their own side.
+  const start = rng.range(0, Math.PI * 2);
+  const around = (k: number, d: number) => w.findLand(rng, add(center, scale(fromHeading(start + (k / 8) * Math.PI * 2), d)), 0, 5);
+  const me = sim.addPlayer({ name: opts.humanName, color: 0xffc83d, skills: opts.humanSkills, isHuman: true, pos: around(0, radius + 4), tag: opts.humanTag ?? undefined });
+  for (const [k, b] of botProfiles(7).entries()) {
+    const p = sim.addPlayer({ name: b.name, color: b.color, skills: b.skills, pos: around(k + 1, radius + 34) });
+    ai.add(p, b.personality).only = 'crown';
   }
-  return { me, step: (dt) => ai.update(dt) };
+  return { me, look: heading(sub(center, me.pos)), step: (dt) => ai.update(dt) };
 }
 
 // ---- herding --------------------------------------------------------------------
@@ -120,12 +256,32 @@ function herdingTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
   const at = sim.findTotemSpot();
   const me = sim.addPlayer({ name: opts.humanName, color: 0xffc83d, skills: opts.humanSkills, isHuman: true, pos: at, tag: opts.humanTag ?? undefined });
   me.item = me.carried = 'bow';
-  for (const b of botProfiles(4)) {
+  for (const [i, b] of botProfiles(4).entries()) {
     const p = sim.addPlayer({ name: b.name, color: b.color, skills: b.skills, pos: w.findLand(rng, at, 4, 10) });
+    if (i < 2) p.item = p.carried = 'bow';
     ai.add(p, { ...b.personality, ...BOT_TYPES.socialite });
   }
   sim.addHerd(1, w.findLand(rng, at, 25, 32));
   return { me, step: (dt) => ai.update(dt) };
+}
+
+// ---- a crowded bloom --------------------------------------------------------------
+
+/** A bloom full of pack hunters and lone wolves, and you at its edge. */
+function crowdedTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
+  const w = sim.world;
+  const rng = new Rng((Math.random() * 1e9) | 0);
+  const ai = new AIDirector(sim, (Math.random() * 1e9) | 0);
+  const at = sim.blooms[0] ? bloomPos(sim.blooms[0], sim.time) : w.spawnPoint;
+  const pos = w.findLand(rng, at, BLOOM_RADIUS + 4, BLOOM_RADIUS + 10);
+  const me = sim.addPlayer({ name: opts.humanName, color: 0xffc83d, skills: opts.humanSkills, isHuman: true, pos, tag: opts.humanTag ?? undefined });
+  const look = heading(sub(at, pos));
+  botProfiles(6).forEach((b, i) => {
+    const p = sim.addPlayer({ name: b.name, color: b.color, skills: b.skills, pos: w.findLand(rng, at, 2, BLOOM_RADIUS * 0.6) });
+    if (i === 5) p.item = p.carried = 'axe';
+    ai.add(p, { ...b.personality, ...BOT_TYPES[i % 2 ? 'lone wolf' : 'pack hunter'] }).only = 'hunt';
+  });
+  return { me, look, step: (dt) => ai.update(dt) };
 }
 
 // ---- shacks -----------------------------------------------------------------------
@@ -155,6 +311,172 @@ function shackTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
         devil.pos = { ...home };
         devil.readyAt = 0;
       }
+    },
+  };
+}
+
+// ---- villages ---------------------------------------------------------------------
+
+/** A village of yours and one of a rival, with bots around who shop. */
+function villageTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
+  const w = sim.world;
+  const rng = new Rng((Math.random() * 1e9) | 0);
+  const ai = new AIDirector(sim, (Math.random() * 1e9) | 0);
+  // (Nobody else's shops yet, and the neutral ones go as soon as a player has one.)
+  const kinds = ['boots', 'melee', 'fun'] as const;
+  const room = (c: Vec2) => kinds.every((_, i) => !sim.spotProblem(slot(c, i), 'melee'));
+  const slot = (c: Vec2, i: number) => wrap(add(c, scale(fromHeading(i * 1.4), SQUARE)));
+  let at = sim.findTotemSpot();
+  let there = at;
+  for (let k = 0; k < 400 && !(room(at) && room(there) && dist(at, there) > 45); k++) {
+    if (!room(at)) at = sim.findTotemSpot();
+    there = w.findLand(rng, at, 50, 70);
+  }
+  const me = sim.addPlayer({ name: opts.humanName, color: 0xffc83d, skills: opts.humanSkills, isHuman: true, pos: at, tag: opts.humanTag ?? undefined });
+  me.coins = SHACK_COST * 4;
+  const bots = botProfiles(20).map((b) => {
+    const p = sim.addPlayer({ name: b.name, color: b.color, skills: b.skills, pos: w.findLand(rng, along(at, there, 0.5), 5, 45) });
+    p.coins = Math.floor(rng.range(100, 500));
+    ai.add(p, b.personality);
+    return p;
+  });
+  for (const [c, owner, price] of [[at, me, 1], [there, bots[0], 0.95]] as const)
+    kinds.forEach((kind, i) => {
+      sim.placeShack(kind, slot(c, i), heading(sub(c, slot(c, i))), owner).price = price;
+    });
+  // The rival's is a town already; you can found your own.
+  sim.placeShack('town', there, 0, bots[0]);
+  return { me, look: 0, step: (dt) => ai.update(dt) };
+}
+
+// ---- villages at war --------------------------------------------------------------
+
+/** The same two villages, in a zone at war: half of the bots belong to yours, half to the other, all with a weapon, and each has a devil totem close by. */
+function warTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
+  // (A zone of its own: the plain one is shared by all playtests.)
+  const zone = { ...sim.world.zone, war: true };
+  Object.assign(sim.world, { zone, strips: [zone] });
+  const run = villageTest(sim, opts);
+  // Sides go by the names of towns.
+  sim.placeShack('town', run.me.pos, 0, run.me);
+  const [ours, theirs] = [run.me, sim.players[1]].map((p) => sim.shacks.find((s) => s.owner === p.id)!.village);
+  sim.players.forEach((p, i) => {
+    p.village = i % 2 ? theirs : ours;
+    p.carried = p.item = (['sword', 'bow', 'axe', 'spear'] as const)[Math.floor(i / 2) % 4];
+    if (!p.isHuman) p.pos = sim.world.findLand(new Rng(i + 1), sim.shacks.find((s) => s.village === p.village)!.pos, 6, 18);
+  });
+  // Each village keeps its devil totem: a while after a pack set out the totem is back.
+  const homes = [ours, theirs].map((name) => sim.world.findLand(new Rng(7), sim.shacks.find((s) => s.village === name)!.pos, 16, 24));
+  const totems = sim.totems.filter((t) => t.kind === 'devil').slice(0, 2);
+  sim.totems.splice(0, sim.totems.length, ...sim.totems.filter((t) => t.kind !== 'devil' || totems.includes(t)));
+  return {
+    ...run,
+    step: (dt) => {
+      totems.forEach((t, i) => (t.pos = { ...homes[i] }));
+      run.step(dt);
+    },
+  };
+}
+
+// ---- monuments --------------------------------------------------------------------
+
+/** Four monuments of others in front of you, in every material and several sizes, and the coins for the biggest of your own. */
+function monumentTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
+  const w = sim.world;
+  const rng = new Rng((Math.random() * 1e9) | 0);
+  const at = sim.findTotemSpot();
+  const me = sim.addPlayer({ name: opts.humanName, color: 0xffc83d, skills: opts.humanSkills, isHuman: true, pos: at, tag: opts.humanTag ?? undefined });
+  me.coins = monumentCost(MONUMENT_MAX) * 2;
+  me.carried = me.item = 'axe';
+  const designs = [
+    { size: 3, pose: 'thinker', finish: 'stone', text: 'I think, therefore I am rich.' },
+    { size: 4, pose: 'headspin', finish: 'bronze', text: 'Slayer of 3 devils' },
+    { size: 5, pose: 'superfly', finish: 'silver', text: '' },
+    { size: 7, pose: 'rider', finish: 'gold', text: 'Richest player of the Meadows. Please help me stay that way: the box is on your right!' },
+  ] as const;
+  botProfiles(designs.length).forEach((b, i) => {
+    const owner = sim.addPlayer({ name: b.name, color: b.color, skills: b.skills, pos: w.findLand(rng, at, 25, 35) });
+    owner.outfit = [{}, { back: 'red-cape' }, { hat: 'top-hat', face: 'mustache' }, { hat: 'crown', back: 'royal-cape' }][i];
+    let spot = add(at, scale(fromHeading(-0.75 + i * 0.5), 13));
+    for (let k = 0; k < 60 && (w.blocked(spot) || w.obstaclesNear(spot, 2.5).length || sim.shackNear(spot, 7)); k++) spot = w.findLand(rng, at, 9, 20);
+    sim.placeShack('monument', spot, heading(sub(at, spot)), owner, [], { ...designs[i] });
+  });
+  return { me, look: 0, step() {} };
+}
+
+// ---- roads ------------------------------------------------------------------------
+
+/** You at a bridge, a road someone built near it, and two linked teleporters: one close by, one far away. */
+function roadTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
+  const w = sim.world;
+  const rng = new Rng((Math.random() * 1e9) | 0);
+  const bridge = rng.pick(w.bridges);
+  const at = add(bridge.center, scale(bridge.dir, -bridge.length / 2 - 6));
+  const start = w.blocked(at) ? w.findLand(rng, at, 0, 6) : at;
+  const me = sim.addPlayer({ name: opts.humanName, color: 0xffc83d, skills: opts.humanSkills, isHuman: true, pos: start, tag: opts.humanTag ?? undefined });
+  me.coins = TELEPORTER_COST * 4;
+  me.carried = me.item = 'axe';
+  const b = botProfiles(1)[0];
+  const other = sim.addPlayer({ name: b.name, color: b.color, skills: b.skills, pos: w.findLand(rng, start, 20, 30) });
+  const spot = (near: Vec2, min: number, max: number) => {
+    let c = w.findLand(rng, near, min, max);
+    for (let k = 0; k < 200 && (w.streamDistAt(c) < 6 || w.obstaclesNear(c, 2.5).length || sim.shackNear(c, 6)); k++) c = w.findLand(rng, near, min, max);
+    return c;
+  };
+  // A road of three pieces, each to a spot a road can reach.
+  let last = sim.placeShack('waypoint', spot(start, 8, 16), rng.range(0, 6), other);
+  for (let i = 0; i < 3; i++) {
+    for (let k = 0; k < 60; k++) {
+      const c = spot(last.pos, 18, 32);
+      const turn = heading(sub(c, last.pos)) + rng.range(-0.6, 0.6);
+      if (sim.roadOptions(c, turn).some((r) => r.to.id === last.id && !r.problem)) {
+        last = sim.placeShack('waypoint', c, turn, other, [last.id]);
+        break;
+      }
+    }
+  }
+  const gate = sim.placeShack('teleporter', spot(start, 6, 14), 0, other);
+  sim.placeShack('teleporter', spot(start, 90, 140), 0, other).gate = gate.id;
+  return { me, look: heading(bridge.dir), step() {} };
+}
+
+// ---- contracts of players ---------------------------------------------------------------
+
+/** Your shop and a bot's, armed bots around them, and one of them turns into a devil now and then. */
+function offersTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
+  const w = sim.world;
+  const rng = new Rng((Math.random() * 1e9) | 0);
+  const ai = new AIDirector(sim, (Math.random() * 1e9) | 0);
+  const at = sim.findTotemSpot();
+  const me = sim.addPlayer({ name: opts.humanName, color: 0xffc83d, skills: opts.humanSkills, isHuman: true, pos: at, tag: opts.humanTag ?? undefined });
+  me.coins = 3000;
+  me.carried = me.item = 'sword';
+  const bots = botProfiles(6).map((b) => {
+    const p = sim.addPlayer({ name: b.name, color: b.color, skills: b.skills, pos: w.findLand(rng, at, 8, 25) });
+    p.coins = 800;
+    ai.add(p, { ...b.personality, ...BOT_TYPES['pack hunter'] });
+    return p;
+  });
+  const shop = (kind: 'melee' | 'ranged', owner: Player) => {
+    let spot = w.findLand(rng, at, 6, 14);
+    for (let k = 0; k < 60 && (w.obstaclesNear(spot, 1.5).length || sim.shackNear(spot, 9)); k++) spot = w.findLand(rng, at, 6, 18);
+    sim.placeShack(kind, spot, heading(sub(at, spot)), owner);
+    return spot;
+  };
+  const look = heading(sub(shop('ranged', bots[0]), at));
+  shop('melee', me);
+  let next = 45;
+  return {
+    me,
+    look,
+    step(dt) {
+      for (const p of bots) if (!p.ghost && !p.carried) p.carried = p.item = 'sword';
+      if (sim.time > next) {
+        next = sim.time + 60;
+        const p = bots.find((q) => !q.ghost && !q.quest && q !== bots[0] && !sim.contracts.some((o) => o.takers.includes(q.id)));
+        if (p) p.quest = { kind: 'devil', until: sim.time + 50, count: 0 };
+      }
+      ai.update(dt);
     },
   };
 }
@@ -332,7 +654,7 @@ function bikeTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
       if (!sim.bikes.length) newBike();
       const input = (friend.input = emptyInput());
       if (friend.ghost) return;
-      const mine = me.ride?.seat === 'driver' ? sim.bike(me.ride.bike) : undefined;
+      const mine = me.ride?.seat === 'driver' ? sim.bike(me.ride.vehicle) : undefined;
       if (friend.ride) {
         // Off again when you get off; otherwise it shoots at whoever is nearest.
         if (!mine && friend.ride.phase === 'riding') input.mount = true;
@@ -353,6 +675,66 @@ function bikeTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
         const at = targets.get(q.id);
         if (!at || dist(q.pos, at) < 1 || rng.next() < 0.002) targets.set(q.id, w.findLand(rng, center, 4, BIKE_RADIUS));
         else q.input.move = scale(norm(sub(at, q.pos)), 0.6);
+      }
+    },
+  };
+}
+
+// ---- the zeppelin ----------------------------------------------------------------
+
+const ZEPPELIN_CROWD = 10;
+/** The archers in the crowd shoot at the zeppelin this often (seconds). */
+const FLAK_EVERY = 5;
+
+function zeppelinTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
+  const w = sim.world;
+  const rng = new Rng((Math.random() * 1e9) | 0);
+  const center = w.spawnPoint;
+  const me = sim.addPlayer({ name: opts.humanName, color: 0xffc83d, skills: opts.humanSkills, isHuman: true, pos: { ...center }, tag: opts.humanTag ?? undefined });
+  me.item = me.carried = 'bow';
+  me.coins = ZEPPELIN_PRICE + 1000;
+  const bots = botProfiles(3 + ZEPPELIN_CROWD).map((b, i) =>
+    sim.addPlayer({ name: b.name, color: b.color, skills: b.skills, pos: w.findLand(rng, center, i < 3 ? 3 : 15, i < 3 ? 6 : BIKE_RADIUS) }),
+  );
+  const friends = bots.slice(0, 3);
+  const crowd = bots.slice(3);
+  for (const q of [...friends, ...crowd.slice(0, 2)]) q.item = q.carried = 'bow';
+  let shopAt = w.findLand(rng, center, 5, 9);
+  for (let i = 0; i < 60 && w.obstaclesNear(shopAt, 2).length; i++) shopAt = w.findLand(rng, center, 5, 9);
+  sim.placeShack('vehicles', shopAt, heading(sub(center, shopAt)), friends[0]);
+  sim.addZeppelin(center, 0, me);
+  const targets = new Map<number, Vec2>();
+  const shoot = (p: Player, at: Vec2, y?: number) => {
+    p.input.aim = p.input.face = heading(sub(at, p.pos));
+    p.input.aimDist = dist(at, p.pos);
+    p.input.aimY = y;
+    p.input.use = true;
+  };
+  return {
+    me,
+    look: heading(sub(shopAt, center)),
+    step() {
+      const mine = sim.aloft(me);
+      for (const p of friends) {
+        p.input = emptyInput();
+        if (p.ghost) continue;
+        if (p.ride) {
+          // Down again when you go down; one who got the wheel waits for you below.
+          if (p.ride.phase === 'riding' && (sim.aloft(p) !== mine || p.ride.seat === 'driver')) p.input.mount = true;
+          const near = crowd.filter((q) => !q.ghost && dist(q.pos, p.pos) < 35).sort((a, b) => dist(a.pos, p.pos) - dist(b.pos, p.pos))[0];
+          if (near) shoot(p, near.pos);
+          continue;
+        }
+        if (mine && sim.boardableZeppelin(p)?.zeppelin === mine) p.input.mount = true;
+        else if (dist(me.pos, p.pos) > 1.8) p.input.move = norm(sub(me.pos, p.pos));
+      }
+      for (const [i, q] of crowd.entries()) {
+        q.input = emptyInput();
+        const at = targets.get(q.id);
+        if (!at || dist(q.pos, at) < 1 || rng.next() < 0.002) targets.set(q.id, w.findLand(rng, center, 4, BIKE_RADIUS));
+        else q.input.move = scale(norm(sub(at, q.pos)), 0.6);
+        // (They keep aiming until the arrow is off.)
+        if (i < 2 && mine && (q.action || (dist(mine.pos, q.pos) < 35 && (sim.time + i * 2) % FLAK_EVERY < 0.1))) shoot(q, mine.pos, mine.y + HULL_UP);
       }
     },
   };

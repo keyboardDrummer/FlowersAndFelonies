@@ -1,10 +1,10 @@
-# World of Players: Game Design Doc
+# Flowers & Felonies: Game Design Doc
 
 Last updated: 2026-12-08. The living version of this doc is a Claude Doc; this file is a snapshot.
 
 ## Vision and pillars
 
-World of Players is a 3D sandbox MMO about player-built organization. The world is open and dangerous, power stays roughly flat, and the interesting play comes from people working together or preying on those who do.
+Flowers & Felonies is a 3D sandbox MMO about player-built organization. The world is open and dangerous, power stays roughly flat, and the interesting play comes from people working together or preying on those who do.
 
 1. **Organization is the content.** Players form something like companies, for example haulers, hunting crews and escort services. Other groups form predatory outfits (bandits, extortion rings, bounty hunters) that profit off the productive ones.
 2. **Anyone can attack anyone.** There are no PvP safeguards. Every player can still defend themselves to some degree. *How* is open; options are in the Open design questions section.
@@ -260,7 +260,7 @@ Priority is a mix of how simple the game is to build and how well it shows off t
 
 | Priority | Game | How it plays | Main skills | How others can mess with it |
 | --- | --- | --- | --- | --- |
-| 1 | Flower hunt (R) | Flowers grow in blooms that slowly travel over the map, marked by nothing but their flowers. Find a bloom, for instance by watching where others pick, and stay with it. No arena, totem or timer. | Sight, Sixth sense: quests, Running | Trample them, chase the picker off. (Following a picker costs them little up to four or five players; more share what the bloom grows) |
+| 1 | Flower hunt (R) | Flowers grow in blooms that travel over the map, marked by nothing but their flowers. New ones only grow at the front, on the ground a bloom reaches. Find a bloom, for instance by watching where others pick, and stay with it. No arena, totem or timer. | Sight, Sixth sense: quests, Running | Trample them, chase the picker off. (Following a picker costs them little up to four or five players; more share what the bloom grows) |
 | 2 | Pigeon shoot (R) | A flock of pigeons sits spread out over the trees, with no totem or timer; after a few minutes it flies off and lands elsewhere. A hit or a near miss scatters the pigeons around it into the sky for a moment, so only shots let go together with it (a volley) can still hit: players who synchronise hunt well. Played with the slingshot everyone has, whose stones only stun players for a moment. Nobody with a melee weapon can play. Needs a much larger area than a flower hunt, because you shoot from a distance. | Ranged attack, Sneaking, Sight | Shoot first and scatter the flock before the others let go, sprint through the trees, shoot at the shooter |
 | 3 | Checkpoint race | Run a marked course through checkpoints against the clock. | Running, Climbing, Jumping and landing, Endurance | Block paths, knock runners off ledges, place traps |
 | 4 | Hide and seek | One player hides in the arena; the others have a set time to find them. | Hiding, Sneaking, Sight, Hearing | Give away the hider's spot, or hunt the seekers |

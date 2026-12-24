@@ -1,5 +1,10 @@
-import { AIDirector, BOT_TYPES, BotType, Personality } from './ai';
-import { Rng, dist, v } from './math';
+import {
+  AIDirector,
+  BOT_TYPES,
+  BotType,
+  Personality,
+} from './ai';
+import { dist, Rng, v } from './math';
 import { Player, Sim } from './sim';
 import { Wardrobe } from './cosmetics';
 import { Skills } from './skills';
@@ -129,7 +134,7 @@ export function botProfiles(n: number): BotProfile[] {
 /** The options for a game with this many bots. */
 export function worldOptionsFor(_bots: number) {
   // How many games and totems there are is up to the zone (see zones.ts), whatever the crowd.
-  // Revival totems: the map's area sets how many, the crowd how many charges each has (see sim.ts).
+  // Revival totems: the map's area sets how many, the crowd how many charges each has (see rules/totems.ts).
   return {};
 }
 
@@ -208,7 +213,7 @@ export function removeBot(sim: Sim, ai: AIDirector): boolean {
   for (const p of sim.players) {
     if (p.isHuman) continue;
     const gap = Math.min(1000, ...humans.map((h) => dist(h.pos, p.pos)));
-    const busy = sim.bloomOf(p) || sim.rangeOf(p) || sim.heistOf(p) || p.quest ? 500 : 0;
+    const busy = sim.bloomOf(p) || sim.rangeOf(p) || sim.crownNear(p) || p.quest ? 500 : 0;
     if (gap - busy > bestScore) {
       bestScore = gap - busy;
       best = p;

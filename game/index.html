@@ -3,18 +3,18 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>World of Players</title>
-    <meta name="claude:search" content="A playable 3D browser prototype of a sandbox multiplayer game. You roam a low-poly landscape of hills, streams, bridges and boulders, find the blooms of flowers that travel over the land, by watching where the cute AI players pick, and start pigeon shoots, heists and keep-up games. Devil totems hand out a quest to hunt players, angel totems one to stop them, and players build the shacks that sell weapons, and the fallen walk as ghosts to revival totems. Generated music. Third-person view with a coins leaderboard, minimap and skill points for Sight, Sixth sense and Running." />
+    <title>Flowers &amp; Felonies</title>
+    <meta name="claude:search" content="A playable 3D browser prototype of a sandbox multiplayer game. You roam a low-poly landscape of hills, streams, bridges and boulders, find the blooms of flowers that travel over the land, by watching where the cute AI players pick, and join pigeon shoots, keep-up games and the hunt for a hidden crown. Devil totems hand out a quest to hunt players, angel totems one to stop them, and players build the shacks that sell weapons, and the fallen walk as ghosts to revival totems. Generated music. Third-person view with a coins leaderboard, minimap and skill points for Sight, Sixth sense and Running." />
   </head>
   <body>
     <div id="app"></div>
 
     <div id="menu">
       <div class="card">
-        <h1 id="menu-title">World of Players</h1>
+        <h1 id="menu-title">Flowers &amp; Felonies</h1>
         <p class="lead">
-          <b>Flowers</b> bloom in patches that slowly travel over the land. They are on no map: look around, or watch where others
-          are picking. Stay in the bloom and there are always more to pick. Or hunt <b>pigeons</b>: a hit or a near miss scatters the pigeons around it into the sky, so shoot together with others
+          <b>Flowers</b> bloom in patches that travel over the land. They are on no map: look around, or watch where others
+          are picking. Move along with the bloom: new ones grow at its front. Or hunt <b>pigeons</b>: a hit or a near miss scatters the pigeons around it into the sky, so shoot together with others
           and hit them as they take off. After a few minutes a flock flies off and lands somewhere else. Totems are hidden around the land, for you to
           find: red <b>devil totems</b> give a quest to hunt players, golden <b>angel totems</b>
           one to stop them. Weapons are sold at the shacks that players build. Anyone who is hit becomes a ghost until they reach a cyan <b>revival totem</b>. Your
@@ -57,13 +57,13 @@
         <p id="menu-error"></p>
         <p class="small">
           <kbd>WASD</kbd> move · <kbd>Shift</kbd> sprint · <kbd>Space</kbd> jump · <kbd>C</kbd> sneak · mouse look (click to lock) · <kbd>E</kbd> start / pick / serve / totem ·
-          <kbd>F</kbd> or click: attack, sling or shield · mouse up (or <kbd>R</kbd>/<kbd>V</kbd>) aims up · <kbd>T</kbd> find a totem · <kbd>G</kbd> sense friends · <kbd>Z</kbd> build a shack · hold <kbd>Tab</kbd> map · <kbd>M</kbd> music · <kbd>N</kbd> radio · <kbd>L</kbd> picture · <kbd>H</kbd> manual · <kbd>P</kbd> pause
+          <kbd>F</kbd> or click: attack, sling or shield · mouse up (or <kbd>R</kbd>/<kbd>V</kbd>) aims up · <kbd>T</kbd> find a totem · <kbd>G</kbd> sense friends · <kbd>Z</kbd> build a shack or a monument · <kbd>J</kbd> contracts · hold <kbd>Tab</kbd> map · <kbd>M</kbd> music · <kbd>N</kbd> radio · <kbd>L</kbd> picture · <kbd>H</kbd> manual · <kbd>P</kbd> pause
         </p>
         <p id="version" class="small"></p>
         <details id="playtest">
           <summary>Playtest</summary>
           <p class="small">Try one thing out in a small made-up situation, on your own.</p>
-          <p class="small"><kbd>K</kbd> in a private game or playtest turns debug mode on or off: it shows the middle and the edge of each flower bloom, where all deer are, and every pigeon, also on the map.</p>
+          <p class="small"><kbd>K</kbd> in a private game or playtest turns debug mode on or off: it shows the middle and the edge of each flower bloom, where all deer, mushrooms and hidden crowns are, and every pigeon, also on the map. You also have 10000 coins at all times, whatever you spend. Once it has been on, the coins and clothes of that game are not saved.</p>
           <div id="playtest-list"></div>
         </details>
       </div>
@@ -75,10 +75,23 @@
       <div id="seek-menu"></div>
       <div id="ritual-menu"></div>
       <div id="build-menu"></div>
+      <div id="contract-menu"></div>
       <div id="prompt"></div>
       <div id="board"></div>
       <canvas id="minimap" width="180" height="180"></canvas>
-      <div id="bigmap-wrap"><canvas id="bigmap"></canvas><div class="bigmap-legend"><span class="lg hunt">flower you can see</span><span class="lg shoot">pigeon shoot</span><span class="lg heist">heist</span><span class="lg keepup">keep-up field</span><span class="lg devil">devil totem</span><span class="lg angel">angel totem</span><span class="lg revive">revival totem (ghosts only)</span><span class="lg survival">survival totem</span><span class="lg judge">judge totem (ghosts only)</span><span class="lg shop">shop (ghosts only)</span><span class="lg smithy">smithy</span><span class="lg bowyer">bowyer</span><span class="lg cobbler">cobbler</span></div></div>
+      <div id="bigmap-wrap"><canvas id="bigmap"></canvas><div class="bigmap-legend">
+        <span class="lg hunt">flower you can see</span>
+        <span class="lg shoot">pigeon shoot</span>
+        <span class="lg crown">hidden crown</span>
+        <span class="lg keepup">keep-up field</span>
+        <span class="lg devil">devil totem</span>
+        <span class="lg angel">angel totem</span>
+        <span class="lg revive">revival totem (ghosts only)</span>
+        <span class="lg survival">survival totem</span>
+        <span class="lg law">law totem</span>
+        <span class="lg judge">judge totem (ghosts only)</span>
+        <span id="map-buildings"></span>
+      </div></div>
       <div id="meters">
         <div class="meter"><span id="stamina-label">Stamina (Shift)</span><div class="bar"><div id="stamina-fill"></div></div></div>
         <div class="meter"><span id="sense-label">Sixth sense</span><div class="bar"><div id="sense-fill"></div></div></div>
@@ -90,6 +103,8 @@
       <div id="result"></div>
       <div id="shop"></div>
       <div id="shack"></div>
+      <div id="monument"></div>
+      <div id="town"></div>
       <div id="invite">
         <button id="invite-btn">Invite friends</button>
         <div id="invite-out"></div>

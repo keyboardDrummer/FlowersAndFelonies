@@ -1,10 +1,13 @@
 import { v } from './sim/math';
-import { PlayerInput } from './sim/sim';
+import { PlayerInput, VehicleKind } from './sim/sim';
 import { SeekKind } from './sim/skills';
 import { WorldView } from './render/view';
 import { Weapon } from './sim/weapons';
 import { Boot } from './sim/boots';
+import { shackSpec } from './buildings';
 import { BuildOrder, ShackKind } from './sim/shacks';
+import { Donation, MonumentDesign } from './sim/monuments';
+import { ContractOrder } from './sim/contracts';
 
 /** Turning the shack you are about to place: radians per wheel unit, and per press of Z. */
 const TURN_WHEEL = 0.0035;
@@ -21,12 +24,15 @@ export class HumanInput {
   private ritual: { kind: NonNullable<PlayerInput['ritual']>; friends?: string[] } | undefined;
   enabled = false;
   /** A shop click waiting to be sent with the next input: buy an item, or put one on or off. */
-  private shopAction: { buy?: string; wear?: string; arm?: Weapon; boots?: Boot; build?: BuildOrder; buyBike?: boolean } = {};
+  private shopAction: { buy?: string; wear?: string; arm?: Weapon; setPrice?: number; boots?: Boot; build?: BuildOrder; donate?: Donation; buyVehicle?: VehicleKind; contract?: ContractOrder; takeContract?: number } = {};
   /**
    * Placing a shack: which one, how far it is turned from facing you, and whether it can stand there
-   * (kept up to date by the game loop). F or a click builds it; the wheel and Z turn it.
+   * (kept up to date by the game loop). F or a click builds it; the wheel and Z turn it. After a waypoint you go on
+   * with the next one.
    */
-  placing: { kind: ShackKind; turn: number; problem: string | null } | null = null;
+  placing: { kind: ShackKind; turn: number; problem: string | null; /** For a waypoint: where its roads go, and for a teleporter the one it is linked to. */ links?: number[]; gate?: number; monument?: MonumentDesign; /** For a town square: the name of the town. */ town?: string } | null = null;
+  /** The building being placed was just ordered. */
+  onBuilt: () => void = () => {};
   /** C toggles sneaking; sprinting ends it. */
   sneaking = false;
 
@@ -55,18 +61,20 @@ export class HumanInput {
     let dragging = false;
     canvas.addEventListener('mousedown', (e) => {
       if (!this.enabled) return;
-      // With the mouse locked, a left click attacks or raises the shield.
+      // With the mouse locked, a left click attacks or raises the shield; holding the right button always raises the shield.
       if (document.pointerLockElement === canvas) {
         if (e.button === 0) {
           this.pressed.add('Mouse0');
           this.keys.add('Mouse0');
-        }
+        } else if (e.button === 2) this.keys.add('Mouse2');
       } else dragging = true;
     });
     window.addEventListener('mouseup', (e) => {
       dragging = false;
       if (e.button === 0) this.keys.delete('Mouse0');
+      if (e.button === 2) this.keys.delete('Mouse2');
     });
+    canvas.addEventListener('contextmenu', (e) => e.preventDefault());
     document.addEventListener('mousemove', (e) => {
       if (document.pointerLockElement !== canvas && !dragging) return;
       view.cameraYaw -= e.movementX * 0.0025;
@@ -97,19 +105,39 @@ export class HumanInput {
     this.shopAction.arm = id;
   }
 
+  /** Set the prices of the shop of yours you stand at. */
+  setPrice(level: number) {
+    this.shopAction.setPrice = level;
+  }
+
   /** Buy (or put on) boots at a cobbler. */
   shoe(id: Boot) {
     this.shopAction.boots = id;
   }
 
-  /** Buy a bike at a cobbler. */
-  buyBike() {
-    this.shopAction.buyBike = true;
+  /** Buy a bike or a zeppelin at a vehicle shop. */
+  buyVehicle(kind: VehicleKind) {
+    this.shopAction.buyVehicle = kind;
   }
 
-  /** Start placing a shack, its front toward you. */
-  place(kind: ShackKind) {
-    this.placing = { kind, turn: 0, problem: null };
+  /** Make a contract for other players. */
+  makeContract(o: ContractOrder) {
+    this.shopAction.contract = o;
+  }
+
+  /** Take another contract. */
+  takeContract(id: number) {
+    this.shopAction.takeContract = id;
+  }
+
+  /** Put coins in a monument's donation box. */
+  donate(d: Donation) {
+    this.shopAction.donate = d;
+  }
+
+  /** Start placing a shack (or the monument of this design, or the square of a town of this name), its front toward you. */
+  place(kind: ShackKind, { monument, town }: { monument?: MonumentDesign; town?: string } = {}) {
+    this.placing = { kind, turn: 0, problem: null, ...(monument ? { monument } : {}), ...(town ? { town } : {}) };
   }
 
   turnShack(dir = 1) {
@@ -170,8 +198,11 @@ export class HumanInput {
     const placing = this.placing;
     if (placing) {
       if (use && !placing.problem) {
-        this.shopAction.build = { kind: placing.kind, turn: this.placingTurn() };
+        const again = shackSpec(placing.kind).keepPlacing;
+        this.shopAction.build = { kind: placing.kind, turn: this.placingTurn(), links: placing.links, gate: placing.gate, ...(placing.monument ? { monument: placing.monument } : {}), ...(placing.town ? { town: placing.town } : {}) };
         this.placing = null;
+        if (again) this.place(placing.kind);
+        this.onBuilt();
       }
       use = false;
     }
@@ -200,6 +231,7 @@ export class HumanInput {
       ...(ritual ? { ritual: ritual.kind, ...(ritual.friends ? { duelFriends: ritual.friends } : {}) } : {}),
       use,
       hold: !placing && (k('KeyF') || k('Mouse0')),
+      ...(!placing && k('Mouse2') ? { block: true } : {}),
       // Attacks and the shield go where the camera looks, and you always face that way too,
       // so S walks you backwards (to keep an eye on whoever passed you the ball).
       aim: yaw,

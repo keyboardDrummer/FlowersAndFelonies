@@ -1,7 +1,7 @@
 /**
  * What each zone looks like, so you can tell where you are by looking around: the start is a bright
- * spring day, the average zone an autumn afternoon, and the warzone a scorched forest at dusk. Only
- * colours, light and things in the air: the shape of the land is part of the rules (see sim/zones.ts).
+ * spring day, the average zone an autumn afternoon, and the warzone a frozen forest cut by
+ * rivers of lava. Only colours, light and things in the air: the shape of the land is part of the rules (see sim/zones.ts).
  */
 import * as THREE from 'three';
 import { Rng } from '../sim/math';
@@ -42,8 +42,14 @@ export interface ZoneLook {
   clouds?: number;
   /** The tint of the ghostly world behind you, close to the sky. */
   veil: number;
-  /** Sharpened stakes and torn banners around the bigger boulders. */
-  ruins?: boolean;
+  /** Snow on top of trees, bushes and boulders, in these colours: what is under it keeps its own. */
+  snow?: number[];
+  /** Ice crystals of this colour around the bigger boulders. */
+  crystals?: number;
+  /** Lava in the streams instead of water, and the colour it casts on its banks. */
+  lava?: { glow: number };
+  /** The bridges, if they are not of wood. */
+  bridge?: { deck: number; rail: number };
 }
 
 const PLAIN_LOOK: ZoneLook = {
@@ -130,34 +136,34 @@ const LOOKS: Record<Exclude<Zone['id'], 'mixed'>, ZoneLook> = {
   },
   warzone: {
     ...PLAIN_LOOK,
-    sky: 0x5b3a3a,
+    sky: 0x9db8de,
     fogNear: 30,
     fogFar: 135,
-    skyLight: 0xd8bdb8,
-    groundLight: 0x54403a,
-    skyPower: 2,
-    sun: 0xff8a5a,
-    sunPower: 2.1,
-    sunAt: [48, 26, -18],
-    grass: 0x5f5a45,
-    lush: 0x4a4a3a,
-    dry: 0x7a5a45,
-    rock: 0x4f4a4a,
-    mud: 0x3f3229,
-    bed: 0x33261f,
-    water: 0x5a2f2f,
-    waterShine: 0xff9a70,
-    trunk: 0x2a211e,
-    blossom: [0x3a3330],
-    leaves: [0x2f332b, 0x3a302b, 0x252a26, 0x4a352b],
-    bush: 0x39402c,
-    boulder: 0x57504e,
-    tuft: 0x6b5b40,
-    tufts: 7000,
-    veil: 0x6b4a48,
-    map: { land: [98, 86, 70], water: [120, 56, 52], tree: 'rgba(20,16,16,0.6)' },
-    air: { colors: [0xff7a2a, 0xffb04a, 0x8a8280], fall: -0.7, size: 0.1, count: 170, glow: true },
-    ruins: true,
+    skyLight: 0xcfe0ff,
+    groundLight: 0x8a7f98,
+    skyPower: 2.1,
+    sun: 0xffe6d2,
+    sunPower: 2.2,
+    sunAt: [48, 30, -18],
+    grass: 0xd3e0ee,
+    lush: 0xa9c8e0,
+    dry: 0xeef4fb,
+    rock: 0x5d7088,
+    mud: 0x2c262c,
+    bed: 0x2a1512,
+    trunk: 0x3b3236,
+    leaves: [0x35707a],
+    bush: 0x437c80,
+    boulder: 0x56657a,
+    tuft: 0xb9d3e6,
+    tufts: 6000,
+    veil: 0xb4c4da,
+    map: { land: [168, 187, 208], water: [240, 92, 28], tree: 'rgba(50,85,100,0.55)' },
+    air: { colors: [0xffffff, 0xe6f1ff], fall: 0.9, size: 0.09, count: 260 },
+    snow: [0xffffff, 0xeaf2fb, 0xdce8f5],
+    crystals: 0x6fd8ff,
+    lava: { glow: 0xff6a20 },
+    bridge: { deck: 0x4d4a58, rail: 0x35323f },
   },
 };
 
@@ -168,6 +174,9 @@ export const lookOf = (zone: Zone): ZoneLook => LOOKS[zone.id === 'mixed' ? 'ave
 export function looksAt(w: World, x: number): { look: ZoneLook; weight: number }[] {
   return w.mixAt(x).map(({ strip, weight }) => ({ look: lookOf(w.strips[strip]), weight }));
 }
+
+/** How much of the streams at x is lava: all or none of it, but for near a border with a zone that has none. */
+export const lavaShare = (w: World, x: number): number => looksAt(w, x).reduce((sum, m) => sum + (m.look.lava ? m.weight : 0), 0);
 
 /** One of the zones' looks at x, for a single thing there: near a border drawn by share, so the zones fade into each other. */
 export function lookFor(w: World, x: number, rng: Rng): ZoneLook {
@@ -222,11 +231,11 @@ export function mapColorsAt(w: World, x: number): { land: [number, number, numbe
   return { land: blend((l) => l.map.land), water: blend((l) => l.map.water) };
 }
 
-/** Half the size of the box around the viewer that petals, leaves or embers float in. */
+/** Half the size of the box around the viewer that petals, leaves or snow float in. */
 const AIR_BOX = 22;
 const AIR_HEIGHT = 12;
 
-/** Petals, leaves or embers floating around the viewer. They stay in a box that moves along, wrapping around its sides. */
+/** Petals, leaves or snow floating around the viewer. They stay in a box that moves along, wrapping around its sides. */
 export class ZoneAir {
   readonly points: THREE.Points;
   private readonly pos: THREE.BufferAttribute;

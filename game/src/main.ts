@@ -6,30 +6,83 @@ import { Manual } from './manual';
 import { versionLine } from './version';
 import { ShopPanel } from './shop';
 import { ShackPanel } from './shack';
+import { MonumentPanel } from './monument';
+import { TownPanel } from './town';
+import { RoadPlan } from './roadPlan';
+import { isWaypoint } from './sim/shacks';
+import { ContractMenu } from './contractMenu';
 import { shotStats, weaponClass } from './sim/weapons';
-import { FREE_TRACK, ownsTrack, radioStations, track } from './sim/tracks';
+import { zeppelinOnLine } from './sim/zeppelin';
+import {
+  FREE_TRACK,
+  ownsTrack,
+  radioStations,
+  track,
+} from './sim/tracks';
 import { loadWardrobe, saveWardrobe } from './wardrobe';
-import { addFriend, loadFriends, myFriendCode, myTag, removeFriend } from './friends';
+import {
+  addFriend,
+  loadFriends,
+  myFriendCode,
+  myTag,
+  removeFriend,
+} from './friends';
 import { HumanInput } from './input';
-import { Guest, Host, InputPump, MAX_GUESTS, clientId, joinCode, privatePeerId, publicSize } from './net';
-import { FpsMeter, PICTURES, Picture, frameTick, loadPicture, localStats, savePicture } from './quality';
+import {
+  clientId,
+  Guest,
+  Host,
+  InputPump,
+  joinCode,
+  MAX_GUESTS,
+  privatePeerId,
+  publicSize,
+} from './net';
+import {
+  FpsMeter,
+  frameTick,
+  loadPicture,
+  localStats,
+  Picture,
+  PICTURES,
+  savePicture,
+} from './quality';
 import { PublicSession } from './session';
 import { PLAYTESTS, startPlaytest } from './playtest';
-import { WorldView, escapeHtml } from './render/view';
+import { WorldView } from './render/view';
+import { escapeHtml } from './buildings/format';
 import { AIDirector } from './sim/ai';
 import { AI_PLAYERS, populate, worldOptionsFor } from './sim/roster';
-import { Rng, len } from './sim/math';
+import { len, Rng } from './sim/math';
 import {
   ARROW_DEFAULT_RANGE,
+  pigeonAt,
   Player,
   PlayerInput,
   Sim,
-  pigeonAt,
 } from './sim/sim';
-import { angleDiff, dist, heading, sub, wrapDX, wrapDZ } from './sim/math';
-import { MAX_RANK, SKILL_BUDGET, SKILL_INFO, Skills, skillTotal } from './sim/skills';
+import {
+  dist,
+  heading,
+  sub,
+  wrapDX,
+  wrapDZ,
+} from './sim/math';
+import {
+  MAX_RANK,
+  SKILL_BUDGET,
+  SKILL_INFO,
+  Skills,
+  skillTotal,
+} from './sim/skills';
 import { World } from './sim/world';
-import { WORLDS, WorldId, Zone, isWorldId, zoneOf } from './sim/zones';
+import {
+  isWorldId,
+  WorldId,
+  WORLDS,
+  Zone,
+  zoneOf,
+} from './sim/zones';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -249,7 +302,7 @@ $('playtest-list').addEventListener('click', (e) => {
     me.input = withAim(sim, me, input.view, input.read(step));
     test.step(step);
     sim.step(step);
-  }, { playtest: b.dataset.test });
+  }, { playtest: b.dataset.test, look: test.look });
 });
 
 // ---- the game --------------------------------------------------------------
@@ -361,6 +414,9 @@ function setupInvite(host: Host) {
   panel.style.display = 'block';
 }
 
+/** What you have at all times in debug mode, whatever you spend. */
+const DEBUG_COINS = 10000;
+
 function run(
   sim: Sim,
   me: Player,
@@ -370,8 +426,9 @@ function run(
   $('menu').style.display = 'none';
   const view = new WorldView($('app'), sim, me);
   // Start off looking at the nearest game.
-  const games = [...sim.ranges, ...sim.fields, ...sim.heists].map((g) => sub(g.arena.center, me.pos));
+  const games = [...[...sim.ranges, ...sim.fields].map((g) => g.arena.center), ...sim.crowns.map((c) => c.known.pos)].map((at) => sub(at, me.pos));
   if (games.length) view.cameraYaw = heading(games.reduce((a, b) => (len(b) < len(a) ? b : a)));
+  if (typeof debug.look === 'number') view.cameraYaw = debug.look;
   const input = new HumanInput(view);
   input.enabled = true;
   const shop = new ShopPanel(sim, me, input, music);
@@ -379,13 +436,42 @@ function run(
   // The radio plays only songs you own: a remembered station you no longer own falls back to the free one.
   if (!ownsTrack(me.owned, music.track)) music.setTrack(FREE_TRACK);
   let songsOwned = me.owned.filter((id) => track(id)).length;
-  const hud = new Hud(sim, me, view, () => shop.isOpen || shack.isOpen);
+  const hud = new Hud(sim, me, view, () => shop.isOpen || shack.isOpen || monument.isOpen || town.isOpen);
+  const monument = new MonumentPanel(sim, me, input);
+  const town = new TownPanel(sim, me);
+  monument.onOpen = town.onOpen = () => {
+    hud.closeMenus();
+    input.placing = null;
+  };
+  const placeDesigned = (...what: Parameters<typeof input.place>) => {
+    input.place(...what);
+    // Back to looking around with the mouse, where the browser allows it.
+    try {
+      const r = view.canvas.requestPointerLock?.() as unknown;
+      if (r instanceof Promise) r.catch(() => {});
+    } catch {
+      /* F places it too */
+    }
+  };
+  monument.onPlace = (d) => placeDesigned('monument', { monument: d });
+  town.onPlace = (name) => placeDesigned('town', { town: name });
+  const contracts = new ContractMenu(sim, me);
+  contracts.onMake = (o) => input.makeContract(o);
+  contracts.onTake = (id) => input.takeContract(id);
+  contracts.onOpen = () => {
+    hud.closeMenus();
+    input.placing = null;
+  };
   hud.onSeek = (kind) => input.queueSeek(kind);
   hud.onSenseFriends = (tags) => input.queueFriendSense(tags);
   hud.onRitual = (kind, friends) => input.queueRitual(kind, friends);
   hud.onPlace = (kind) => input.place(kind);
+  hud.onDesign.monument = () => monument.openDesign();
+  hud.onDesign.town = () => town.show();
   hud.onTurnShack = (dir) => input.turnShack(dir);
   hud.onStopPlacing = () => (input.placing = null);
+  const roadPlan = (hud.roadPlan = new RoadPlan(sim));
+  input.onBuilt = () => roadPlan.reset();
   hud.onFound = (t) => {
     music.play('found');
     view.celebrateTotem(t);
@@ -394,11 +480,13 @@ function run(
   hud.welcome();
 
   let paused = false;
+  /** A playtest, or debug mode has been on: the coins of this game, and what they bought, are not saved for other games. */
+  let cheated = !!debug.playtest;
   window.addEventListener('keydown', (e) => {
     if (e.target instanceof HTMLInputElement) return;
     // Pausing a shared game would freeze everyone, so only single player can pause.
     if (e.code === 'KeyP' && !debug.guest && !debug.session && !(debug.host as Host | undefined)?.guestCount) paused = !paused;
-    // K: debug mode. Only in your own game: it shows what players should have to find out.
+    // K: debug mode. Only in your own game: it shows what players should have to find out, and keeps you rich.
     if (e.code === 'KeyK' && !e.repeat && !debug.guest && !debug.session) view.debug = !view.debug;
     // L: how sharp the picture is, to compare while playing.
     if (e.code === 'KeyL' && !e.repeat) {
@@ -438,16 +526,15 @@ function run(
       const byMe = actor === me.id;
       const mine = e.involves.includes(me.id);
       const sfx: Sfx | null =
-        e.type === 'claim' ? (byMe || close(e.at, 60) ? 'claim' : null)
-        : e.type === 'end' ? (close(e.at, 40) || mine ? 'end' : null)
+        e.type === 'end' ? (close(e.at, 40) || mine ? 'end' : null)
         : e.type === 'pick' ? (byMe ? 'pick' : null)
+        : e.type === 'crown' ? (byMe ? 'quest' : mine ? 'gasp' : close(e.at, 40) ? 'loot' : null)
+        : e.type === 'glint' ? (byMe || close(e.at, 40) ? 'glint' : null)
+        : e.type === 'crownDrop' ? (byMe || close(e.at, 40) ? 'drop' : null)
+        : e.type === 'crownGone' ? (close(e.at, 40) ? 'end' : null)
         : e.type === 'mushroom' ? (byMe ? 'loot' : null)
         : e.type === 'deer' ? (mine ? 'loot' : null)
         : e.type === 'glass' ? (byMe ? 'loot' : null)
-        : e.type === 'loot' ? (byMe ? 'loot' : null)
-        : e.type === 'stash' ? (byMe ? 'stash' : null)
-        : e.type === 'rob' ? (e.involves[1] === me.id ? 'alarm' : byMe || close(e.at, 15) ? 'loot' : null)
-        : e.type === 'emptied' ? (byMe ? 'alarm' : null)
         : e.type === 'trample' ? (byMe || near(actor) ? 'trample' : null)
         : e.type === 'quest' ? (byMe ? 'quest' : close(e.at, 40) ? 'questFar' : null)
         : e.type === 'swing' ? (byMe || close(e.at, 25) ? (e.weapon === 'spear' ? 'spear' : e.weapon === 'axe' ? 'axe' : 'swing') : null)
@@ -459,13 +546,18 @@ function run(
         : e.type === 'disarm' ? (byMe && e.kind === 'good' ? 'celebrate' : mine || close(e.at, 30) ? 'disarm' : null)
         : e.type === 'bike' ? (byMe || close(e.at, 25) ? 'bell' : null)
         : e.type === 'bikeEnd' ? (mine || close(e.at, 25) ? 'bikeCrash' : null)
+        : e.type === 'zeppelin' ? (byMe || close(e.at, 40) ? 'horn' : null)
+        : e.type === 'zeppelinHit' ? (mine || close(e.at, 40) ? 'puncture' : null)
+        : e.type === 'zeppelinDown' ? (mine || close(e.at, 90) ? 'zeppelinCrash' : null)
         : e.type === 'grab' ? (byMe ? 'arm' : null)
         : e.type === 'arm' ? (byMe ? 'arm' : mine ? 'catch' : null)
         : e.type === 'build' ? (byMe || close(e.at, 40) ? 'hammer' : null)
+        : e.type === 'donate' ? (byMe ? 'arm' : mine ? 'loot' : null)
         : e.type === 'shackHit' ? (mine || close(e.at, 40) ? 'crack' : null)
         : e.type === 'shackDown' ? (byMe && me.quest?.kind === 'devil' ? 'wreckPaid' : mine || close(e.at, 60) ? 'crash' : null)
         : e.type === 'revenge' ? (byMe ? 'quest' : mine ? 'gasp' : null)
         : e.type === 'draw' ? (byMe || close(e.at, 20) ? (e.weapon === 'longbow' ? 'drawLong' : e.weapon === 'crossbow' ? 'crank' : 'draw') : null)
+        : e.type === 'teleport' ? (byMe || close(e.at, 30) ? 'revive' : null)
         : e.type === 'revive' ? (byMe ? 'revive' : null)
         : e.type === 'serve' ? (byMe || close(e.at, 30) ? 'bounce' : null)
         : e.type === 'pass' ? (mine ? 'catch' : close(e.at, 30) ? 'bounce' : null)
@@ -479,7 +571,12 @@ function run(
         : e.type === 'steal' ? (byMe ? 'steal' : null) // only the thief hears it
         : e.type === 'robbed' ? (byMe ? 'gasp' : null)
         : e.type === 'flush' ? (close(e.at, 30) ? 'flap' : null)
-        : e.type === 'wornOut' ? (byMe ? 'end' : null)
+        : e.type === 'wornOut' || e.type === 'weaponWorn' ? (byMe ? 'end' : null)
+        : e.type === 'contract' ? (byMe ? 'quest' : null)
+        : e.type === 'contractTaken' ? (byMe ? 'quest' : mine ? 'arm' : null)
+        : e.type === 'contractDone' ? (byMe ? 'loot' : mine ? 'end' : null)
+        : e.type === 'contractLost' ? (byMe ? 'gasp' : mine ? 'loot' : null)
+        : e.type === 'contractOver' ? (mine ? 'end' : null)
         : e.type === 'lightning' ? (close(e.at, 45) ? 'thunder' : close(e.at, 160) ? 'thunderFar' : null)
         : null;
       if (sfx) music.play(sfx);
@@ -496,13 +593,13 @@ function run(
     lastSenseUntil = me.sense ? me.sense.until : -1;
     if (me.seek && me.seek.until !== lastSeekUntil) music.play('seek');
     lastSeekUntil = me.seek ? me.seek.until : -1;
-    const g = sim.rangeOf(me)?.game ?? sim.heistOf(me)?.game;
+    const g = sim.rangeOf(me)?.game;
     const rally = sim.fieldOf(me)?.balls.length;
     const until = Math.min(me.quest?.until ?? Infinity, me.duel?.until ?? Infinity);
     music.mood = until < Infinity
       ? until - sim.time < 10 ? 'urgent' : 'hunt'
       : g ? (g.timeLeft < 15 ? 'urgent' : 'hunt')
-      : rally || sim.growingFlowers().some((f) => sim.canSee(me, f)) || sim.mushrooms.some((m) => sim.canSeeMushroom(me, m)) ? 'hunt'
+      : me.crown || rally || sim.growingFlowers().some((f) => sim.canSee(me, f)) || sim.mushrooms.some((m) => sim.canSeeMushroom(me, m)) ? 'hunt'
       : 'calm';
     // A song you just bought goes straight on the radio.
     const songs = me.owned.filter((id) => track(id));
@@ -531,18 +628,37 @@ function run(
         acc -= STEP;
       }
     }
+    if (view.debug) {
+      cheated = true;
+      me.coins = DEBUG_COINS;
+    }
     // The shack being placed: whether it can stand there, shown by its see-through model.
     if (me.ghost) input.placing = null;
     const placing = (hud.placing = input.placing);
     if (placing) {
-      placing.problem = sim.buildProblem(me, view.cameraYaw, placing.kind);
-      view.previewShack({ kind: placing.kind, pos: sim.buildSpot(me, view.cameraYaw), turn: input.placingTurn(), ok: !placing.problem });
-    } else view.previewShack(null);
+      const monument = placing.monument && { ...placing.monument, outfit: me.outfit };
+      const pos = sim.buildSpot(me, view.cameraYaw, monument);
+      const turn = input.placingTurn();
+      if (isWaypoint(placing.kind)) roadPlan.update(pos, turn, now / 1000);
+      else roadPlan.reset();
+      const roads = roadPlan.chosen();
+      placing.links = roads.map((r) => r.to.id);
+      placing.gate = placing.kind === 'teleporter' ? roadPlan.gate(me)?.id : undefined;
+      placing.problem = sim.buildProblem(me, view.cameraYaw, placing.kind, roads, monument) ?? (placing.town ? sim.townNameProblem(placing.town) : null);
+      view.previewShack({ kind: placing.kind, monument, pos, turn, ok: !placing.problem });
+    } else {
+      roadPlan.reset();
+      view.previewShack(null);
+    }
+    view.previewRoads(roadPlan);
     view.update(dt, now / 1000);
     hud.update(dt);
     shop.update();
     shack.update();
-    saveWardrobe(me);
+    monument.update();
+    town.update();
+    contracts.update();
+    if (!cheated) saveWardrobe(me, sim.setAside(me));
     sounds();
     const line = fps.frame(began, performance.now(), view.gpu.ms);
     if (line) $('fps').innerHTML = `${line}<br>Picture: ${PICTURES.find((p) => p.id === loadPicture())!.name} (L)`;
@@ -559,9 +675,10 @@ const PIGEON_AIM_HELP = 0.12;
  * and how far it is tilted up (look up past level to aim up into the trees).
  * - A pigeon close to your line of aim: the shot arcs to be at its height when it
  *   gets there (where a flying one will be by then). The heading is still yours.
+ * - A zeppelin on your line of aim: the shot arcs to meet it there.
  * - Otherwise, looking up: the shot follows your line of aim.
- * - Otherwise: the shot is lobbed to come down at the distance of whoever is closest
- *   to your line of aim, at chest height.
+ * - Otherwise: the shot is lobbed to come down at the distance of whoever (or whichever
+ *   deer) is closest to your line of aim, at chest height.
  */
 function withAim(sim: Sim, me: Player, view: WorldView | null, i: PlayerInput): PlayerInput {
   if (weaponClass(me.item) !== 'bow' || i.aim === undefined || !view) return i;
@@ -587,31 +704,13 @@ function withAim(sim: Sim, me: Player, view: WorldView | null, i: PlayerInput): 
   }
   if (pigeon) return { ...i, aimDist: pigeon.d, aimY: pigeon.y };
   const el = Math.asin(dir.y);
+  // A zeppelin on the line of aim (not your own): the shot arcs to meet it there.
+  const ship = zeppelinOnLine(sim.zeppelins.filter((z) => z.id !== me.ride?.vehicle), me.pos, from.y, i.aim, el, shot.maxRange);
+  if (ship) return { ...i, aimDist: ship.d, aimY: ship.y };
   if (el > 0.12) {
     // Looking up at nothing in particular: along the line of aim.
     const d = Math.min(ARROW_DEFAULT_RANGE, 30 / Math.max(0.2, Math.tan(el)));
     return { ...i, aimDist: d, aimY: from.y + Math.tan(el) * d };
   }
-  let best = ARROW_DEFAULT_RANGE;
-  let bestPlayerOff = 0.3;
-  for (const q of sim.players) {
-    if (q === me || q.ghost || !sim.canSeePlayer(me, q)) continue;
-    const d = dist(me.pos, q.pos);
-    if (d > shot.maxRange) continue;
-    const off = Math.abs(angleDiff(heading(sub(q.pos, me.pos)), i.aim));
-    if (off < bestPlayerOff) {
-      bestPlayerOff = off;
-      best = d;
-    }
-  }
-  if (bestPlayerOff === 0.3) {
-    // Nobody there, but a shack: shoot at that.
-    for (const s of sim.shacks) {
-      const d = dist(me.pos, s.pos);
-      if (s.owner === me.id || d > shot.maxRange) continue;
-      const off = Math.abs(angleDiff(heading(sub(s.pos, me.pos)), i.aim));
-      if (off * d < 1.2 && d < (best === ARROW_DEFAULT_RANGE ? Infinity : best)) best = d;
-    }
-  }
-  return { ...i, aimDist: best };
+  return { ...i, aimDist: sim.aimDistance(me, i.aim) };
 }

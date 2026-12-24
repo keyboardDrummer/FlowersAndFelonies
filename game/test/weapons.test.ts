@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { makeSnapshot } from '../src/net';
+import { makeSnapshot, sanitizeInput } from '../src/net';
 import { AIDirector } from '../src/sim/ai';
 import { add, dist, v } from '../src/sim/math';
 import { populate } from '../src/sim/roster';
@@ -7,18 +7,24 @@ import {
   ANGEL_QUEST_SECONDS,
   ARROW_SPEED,
   BOW_DRAW,
-  DEVIL_QUEST_SECONDS,
   COINS_PER_DEVIL,
+  DEVIL_QUEST_SECONDS,
+  emptyInput,
   Player,
+  Sim,
   SWORD_RANGE,
   SWORD_WINDUP,
-  Sim,
   Totem,
-  emptyInput,
 } from '../src/sim/sim';
 import { WALK_SPEED } from '../src/sim/skills';
 import { SHACK_RANGE, shackFor } from '../src/sim/shacks';
-import { BASH_DELAY, DROPPED_SECONDS, Weapon, weaponSpec } from '../src/sim/weapons';
+import {
+  BASH_DELAY,
+  DROPPED_SECONDS,
+  SWORD_SHIELD_LOWER,
+  Weapon,
+  weaponSpec,
+} from '../src/sim/weapons';
 import { World } from '../src/sim/world';
 
 const world = new World(7);
@@ -290,12 +296,14 @@ describe('the shield', () => {
     expect(a.quest?.kind).toBe('angel');
     expect(b.quest?.kind).toBe('devil');
     const before = a.coins;
+    b.coins = 1000;
     face(a, b, 1.2);
     a.readyAt = 0;
     press(sim, a, { use: true, hold: true, aim: 0 });
     for (let t = 0; t < BASH_DELAY + 0.05; t += DT) press(sim, a, { hold: true, aim: 0 });
     expect(b.item).toBe('slingshot');
     expect(a.coins).toBe(before + COINS_PER_DEVIL);
+    expect(b.coins).toBe(1000 - COINS_PER_DEVIL);
     expect(a.quest?.count).toBe(1);
     // A good deed: the disarmer celebrates.
     expect(sim.events.find((e) => e.type === 'disarm')?.kind).toBe('good');
@@ -346,6 +354,57 @@ describe('the shield', () => {
     expect(b.quest?.kind).toBe('revenge');
     expect(b.item).not.toBeNull();
     expect(b.item).not.toBe('shield');
+  });
+});
+
+describe('the sword and shield', () => {
+  it('swings on use, and raises the shield only on block', () => {
+    const { sim, a, b } = setup();
+    a.carried = a.item = 'swordShield';
+    face(a, b, 1.5);
+    press(sim, a, { use: true, hold: true, aim: 0 });
+    expect(a.action?.kind).toBe('swing');
+    // The shield waits for the swing to finish.
+    press(sim, a, { block: true, aim: 0 });
+    expect(a.action?.kind).toBe('swing');
+    wait(sim, SWORD_WINDUP + 0.1);
+    expect(b.ghost).toBe(true);
+    for (let t = 0; t < 1; t += DT) press(sim, a, { block: true, aim: 0 });
+    expect(sim.isBlocking(a)).toBe(true);
+    // No strike from behind the shield; soon after lowering it, there is.
+    press(sim, a, { block: true, use: true, aim: 0 });
+    expect(a.action?.kind).toBe('block');
+    wait(sim, SWORD_SHIELD_LOWER + 0.15);
+    press(sim, a, { use: true, aim: 0 });
+    expect(a.action?.kind).toBe('swing');
+  });
+
+  it('blocks from the front but takes no weapon, and no shield takes it', () => {
+    const { sim, a, b } = setup();
+    a.carried = a.item = 'sword';
+    b.carried = b.item = 'swordShield';
+    face(a, b, 1.2);
+    b.input = { ...emptyInput(), block: true, aim: Math.PI };
+    press(sim, a, { use: true, aim: 0 });
+    for (let t = 0; t < 1; t += DT) press(sim, b, { block: true, aim: Math.PI });
+    expect(sim.events.some((e) => e.type === 'block')).toBe(true);
+    expect(b.ghost).toBe(false);
+    expect(a.item).toBe('sword');
+    a.carried = a.item = 'shield';
+    for (let t = 0; t < 1; t += DT) press(sim, a, { block: true, aim: 0 });
+    expect(sim.isBlocking(a)).toBe(true);
+    expect(b.item).toBe('swordShield');
+  });
+
+  it('has its right mouse button reach the host', () => {
+    expect(sanitizeInput(emptyInput(), { ...emptyInput(), block: true }).block).toBe(true);
+    expect(sanitizeInput({ ...emptyInput(), block: true }, emptyInput()).block).toBeFalsy();
+  });
+
+  it('does nothing with the right button without a shield', () => {
+    const { sim, a } = setup();
+    press(sim, a, { block: true });
+    expect(a.action).toBeNull();
   });
 });
 
@@ -410,7 +469,7 @@ describe('dropped weapons', () => {
     const { sim, a } = fell(1);
     a.pos = { ...sim.dropped[0].pos };
     expect(sim.grabbable(a)).toBeDefined();
-    a.ride = { bike: 1, seat: 'passenger', phase: 'riding', start: 0, end: 0 };
+    a.ride = { vehicle: 1, seat: 'passenger', phase: 'riding', start: 0, end: 0 };
     expect(sim.grabbable(a)).toBeUndefined();
   });
 
@@ -429,7 +488,7 @@ describe('dropped weapons', () => {
     populate(sim, ai, { humanName: 'Remy', humanSkills: build, bots: 1 });
     const bot = sim.players.find((p) => !p.isHuman)!;
     bot.pos = { ...OPEN };
-    sim.dropped.push({ id: 1, weapon: 'spear', pos: add(OPEN, v(0, 12)), until: 60 });
+    sim.dropped.push({ id: 1, weapon: 'spear', pos: add(OPEN, v(0, 12)), until: 60, wearsOut: 0 });
     for (let t = 0; t < 15 && !bot.carried; t += DT) {
       ai.update(DT);
       sim.step(DT);

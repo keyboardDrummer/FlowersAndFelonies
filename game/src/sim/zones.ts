@@ -1,11 +1,11 @@
 /**
- * Zones: the start, average and warzone (see designerGuide.md). For now each zone is a game of its own:
+ * Zones: the start, average and warzone (see designerGuide.md), which players know as Frozen Hell. For now each zone is a game of its own:
  * there are three public games to choose from, and a private game is played in one of them.
  *
- * A zone forbids nothing: anyone can attack anyone in all of them. It sets the circumstances: which games
+ * A zone forbids players nothing: anyone can attack anyone in all of them, though bots do not in the start zone. It sets the circumstances: which games
  * are around and what they pay, how open the land is, and how far it is to a weapon or back to life.
  */
-import type { ShackKind } from './shacks';
+import { BOT_KINDS, NEUTRAL_KINDS, ShackKind } from '../buildings';
 
 export type ZoneId = 'start' | 'average' | 'warzone';
 /** What you choose on the start screen: one zone, or the mixed world that has all three. */
@@ -32,7 +32,7 @@ export interface Terrain {
 export interface Zone {
   id: WorldId | 'plain';
   name: string;
-  /** What to call it in a sentence: "Start zone". */
+  /** What to call it in a sentence: "Average zone". */
   title: string;
   /** One line for the start screen. */
   blurb: string;
@@ -42,8 +42,8 @@ export interface Zone {
   multiplier: Record<GameType, number>;
   /** Half the width of the map (it wraps around); left out: 160 m. Fewer meters, more games per walk: the land's counts below are for this size. */
   halfSize?: number;
-  /** How many of each game there are. Left out: the usual number (see sim.ts). */
-  games: { blooms?: number; mushrooms?: number; herds?: number; shootSpots?: number; ballFields?: number; heistSpots?: number };
+  /** How many of each game there are. Left out: the usual number (see rules). */
+  games: { blooms?: number; mushrooms?: number; herds?: number; shootSpots?: number; ballFields?: number; crowns?: number };
   totems: { devil?: number; angel?: number; survival?: number; judge?: number };
   /** How many storm clouds drift over the map, striking with lightning (see storm.ts). Left out: none. */
   storms?: number;
@@ -51,10 +51,25 @@ export interface Zone {
   reviveDistance: number;
   /** How keen bots are on a duel with each other there, against the usual. (A human who calls gets the usual answer.) */
   duelWish: number;
+  /** How keen bots are to pick pockets there, against the most they ever are (see STEAL_WISH in ai.ts). Left out: they do not. */
+  thieves?: number;
+  /** Whether hidden crowns are a risky game there: whoever takes a crown off someone's head also takes what it paid them (see crown.ts). */
+  riskyCrowns?: boolean;
+  /**
+   * Whether bots attack players there. Where they do not, they take no revenge and no contracts, and the angry ones
+   * use only their slingshot, which kills nobody. Humans can attack anyone, and a duel is a duel.
+   */
+  botsFight: boolean;
   /** The kinds of which a neutral shack stands there while no player has built one (see Sim.keepNeutralShacks). */
   neutralShacks: ShackKind[];
-  /** The shacks bots build when there are too few (see PLAYERS_PER_SHACK and REBUILD_WAIT in ai.ts). */
+  /** Whether bots build their shops together, in villages that compete with each other (see keepers.ts). Left out: where they happen to be. */
+  villages?: boolean;
+  /** Whether devils go out in packs, which makes villages raid each other (see rules/packs.ts), and players belong to one (see rules/war.ts). */
+  war?: boolean;
+  /** The shacks bots build when there are too few (see playersPer in ../buildings, and REBUILD_WAIT in ai.ts). */
   botShacks: ShackKind[];
+  /** One of a kind for this many players is enough there, for the kinds where that is not the usual number (playersPer in ../buildings). */
+  playersPer?: Partial<Record<ShackKind, number>>;
   terrain: Terrain;
   /**
    * A world of several zones: squares side by side from west to east, each as big as halfSize says, so that the world
@@ -78,65 +93,83 @@ export const PLAIN: Zone = {
   totems: {},
   reviveDistance: 40,
   duelWish: 1,
+  botsFight: true,
   neutralShacks: [],
-  botShacks: ['melee', 'ranged', 'boots', 'fun'],
+  botShacks: BOT_KINDS,
   terrain: USUAL_LAND,
 };
 
 /**
  * The numbers of games follow the shares in the designer guide. Solo safe: flower hunt and pigeon shoot. Cooperative safe:
- * keep-up and herding. Competitive safe: heist. Competitive dangerous: the devil, angel and survival quests, and duels.
- * Competitive risky is pickpocketing: it has no place of its own, so it is not counted here. (The warzone
+ * keep-up and herding. Competitive safe: the hidden crown and mushrooms (in the warzone the crown is competitive risky). Competitive dangerous: the devil, angel and survival quests, and duels.
+ * Competitive risky is also pickpocketing: it has no place of its own, so it is not counted here. (The warzone
  * has one flower hunt and one pigeon shoot: a little over its share, but fewer would leave one of them out.)
  */
 export const ZONES: (Zone & { id: ZoneId })[] = [
   {
     id: 'start',
-    name: 'Start',
-    title: 'Start zone',
-    blurb: 'Sunny meadows with long views, and two roaming storm clouds. Safe games: flower hunts, pigeon shoots, keep-up, herding and heists.',
-    danger: 'Nobody is paid to attack you; mind the lightning',
+    name: 'Meadows',
+    title: 'Meadows',
+    blurb: 'Sunny grassland with long views, and two roaming storm clouds. Safe games: flower hunts, pigeon shoots, keep-up, herding, hidden crowns and mushrooms. Now and then someone picks a pocket.',
+    danger: 'AI players do not kill you here, but some steal; mind the lightning',
     multiplier: { soloSafe: 1, cooperativeSafe: 1, competitiveSafe: 1, competitiveRisky: 1, competitiveDangerous: 1 },
     halfSize: 130,
-    // For now more pigeon shoots and fewer heists than the designer guide's shares (the user's choice).
-    games: { blooms: 3, mushrooms: 3, herds: 2, shootSpots: 3, ballFields: 3, heistSpots: 2 },
+    games: { blooms: 3, mushrooms: 3, herds: 2, shootSpots: 3, ballFields: 3, crowns: 2 },
     totems: { devil: 0, angel: 0, survival: 0, judge: 3 },
     storms: 2,
     reviveDistance: 28,
     duelWish: 0,
-    neutralShacks: ['boots', 'fun'],
-    botShacks: ['boots', 'fun'],
+    thieves: 0.35,
+    botsFight: false,
+    neutralShacks: NEUTRAL_KINDS,
+    botShacks: BOT_KINDS,
+    villages: true,
+    // Three of each for 40 players, like the cobblers: enough for three villages.
+    playersPer: { melee: 13, ranged: 13 },
     terrain: { hills: 0.6, boulders: 73, trees: 345, grove: 0.5, open: 0.045, blossom: 0.9, bridgeEvery: 40 },
   },
   {
     id: 'average',
     name: 'Average',
     title: 'Average zone',
-    blurb: 'Autumn woods and streams, and one roaming storm cloud. Safe games that pay more, heists most of all. Mind your pockets, and the odd devil.',
-    danger: 'You can be robbed, now and then killed; mind the lightning',
+    blurb: 'Autumn woods and streams, and one roaming storm cloud. Safe games that pay more, crowns whose coins others can take, and the odd devil, angel and survival.',
+    danger: 'You can be robbed, and killed; mind the lightning',
     multiplier: { soloSafe: 1.5, cooperativeSafe: 1.5, competitiveSafe: 1.5, competitiveRisky: 1, competitiveDangerous: 1 },
-    games: { blooms: 1, mushrooms: 2, herds: 2, shootSpots: 1, ballFields: 3, heistSpots: 5 },
-    totems: { devil: 1, angel: 1, survival: 0, judge: 2 },
+    games: { blooms: 1, mushrooms: 2, herds: 2, shootSpots: 1, ballFields: 3, crowns: 4 },
+    totems: { devil: 1, angel: 1, survival: 1, judge: 2 },
     storms: 1,
     reviveDistance: 40,
     duelWish: 0.35,
-    neutralShacks: ['melee', 'ranged', 'boots', 'fun'],
-    botShacks: ['melee', 'ranged', 'boots', 'fun'],
+    thieves: 0.5,
+    riskyCrowns: true,
+    botsFight: true,
+    neutralShacks: NEUTRAL_KINDS,
+    botShacks: BOT_KINDS,
+    villages: true,
+    // More shops than usual, for more than one village: about as many as still pay.
+    playersPer: { boots: 10, melee: 10, ranged: 13, fun: 20 },
     terrain: USUAL_LAND,
   },
   {
     id: 'warzone',
-    name: 'Warzone',
-    title: 'Warzone',
-    blurb: 'Dark, scorched forest with few bridges. Devils and survivals everywhere; the few safe games pay a fortune.',
+    name: 'Frozen Hell',
+    title: 'Frozen Hell',
+    blurb: 'Snowy forest cut by rivers of lava, with few bridges. Packs of devils that raid villages, survivals and thieves everywhere, and crowns whose coins others can take.',
     danger: 'Expect to die, often',
-    multiplier: { soloSafe: 4, cooperativeSafe: 3.5, competitiveSafe: 3.5, competitiveRisky: 2, competitiveDangerous: 2 },
-    games: { blooms: 1, mushrooms: 2, herds: 1, shootSpots: 1, ballFields: 2, heistSpots: 2 },
-    totems: { devil: 6, angel: 0, survival: 3, judge: 1 },
+    multiplier: { soloSafe: 3, cooperativeSafe: 2.5, competitiveSafe: 2.5, competitiveRisky: 2, competitiveDangerous: 2 },
+    games: { blooms: 1, mushrooms: 2, herds: 1, shootSpots: 1, ballFields: 1, crowns: 4 },
+    totems: { devil: 2, angel: 0, survival: 3, judge: 1 },
     reviveDistance: 58,
     duelWish: 1,
-    neutralShacks: ['melee', 'ranged', 'boots', 'fun'],
-    botShacks: ['melee', 'ranged', 'boots', 'fun'],
+    thieves: 1,
+    riskyCrowns: true,
+    botsFight: true,
+    neutralShacks: NEUTRAL_KINDS,
+    botShacks: BOT_KINDS,
+    villages: true,
+    war: true,
+    // Four of each for 40 players, and two markets: villages to raid. They pay there.
+    playersPer: { boots: 10, melee: 10, ranged: 10, fun: 20 },
     terrain: { hills: 1.3, boulders: 420, trees: 1500, grove: 0.95, open: 0.2, blossom: 0, bridgeEvery: 85 },
   },
 ];
@@ -155,8 +188,8 @@ export const MIXED: Zone & { id: 'mixed' } = {
   id: 'mixed',
   name: 'Mixed',
   title: 'Mixed world',
-  blurb: 'All three zones side by side, without borders: average woods on either side of the start, and the warzone beyond them.',
-  danger: 'Safe in the middle, deadly at the far side',
+  blurb: 'All three zones side by side, without borders: autumn woods on either side of the Meadows, and Frozen Hell beyond them.',
+  danger: 'Safe in the Meadows, deadly at the far side',
   // Half of each zone's square (see World: the mixed world is as many squares long east-west).
   halfSize: 160,
   games: {},

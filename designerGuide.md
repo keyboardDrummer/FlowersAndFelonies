@@ -44,12 +44,23 @@ Together with how players relate to each other, this gives five types of games:
 | Type | What it is | Examples |
 | --- | --- | --- |
 | Solo safe | You play for yourself, against the clock. Others can play alongside, but you do not need them | Flower hunt, pigeon shoot |
-| Cooperative safe | Everyone in the game gains by playing well together | Keep-up. Herding: deer outrun anyone alone, but three players around them can get close enough to kill them, and everyone who helped is paid |
-| Competitive safe | Players compete, and losing only costs you the win | Heist: hide loot and rob each other's stashes. The loot belongs to the game until it ends, so you never lose anything you had before. Mushrooms: they come up where nobody is, and whoever gets there first takes them |
-| Competitive risky | Players take things from each other | Pickpocketing |
+| Cooperative safe | Everyone in the game gains by playing well together | Keep-up. Herding: deer outrun anyone they notice, but three players around them can get close enough to kill them (alone it takes sneaking up while they have their backs to you), and everyone who helped is paid |
+| Competitive safe | Players compete, and losing only costs you the win | Hidden crown in the start zone: one player hides with it and is paid while the others look for them; whoever finds them is the next to hide. Mushrooms: they come up where nobody is, and whoever finishes picking one first has it |
+| Competitive risky | Players take things from each other | Pickpocketing. The hidden crown outside the start zone: whoever takes the crown off your head also takes what it paid you |
 | Competitive dangerous | Players kill each other to win | Devil, angel and survival quests, duel |
 
 The type only describes the game itself, never its surroundings. Because there are no safeguards, anyone can walk into any game. A solo safe game is not actually safe in a zone that also has competitive dangerous games: someone there has a reason to kill you while you play. This is also what makes a solo game fit "Everything is multiplayer".
+
+## Beating another player makes no coins
+
+Whatever a player gets for beating another player comes out of the loser's pocket, and is never more than they have. So every activity between players is zero sum, or negative sum: dying also costs a weapon, boots and time. Otherwise two friends could earn coins by killing each other without defending themselves.
+
+- **A devil steals.** Each kill takes part of the victim's coins, twice what a pickpocket would take. That makes the rich worth hunting and leaves newcomers alone.
+- **An angel, an avenger, a duelist and whoever hunts survivors** also take coins from the one they beat. A survivor loses at most what the survival paid them.
+- **No revenge on a devil.** Killing is what the quest is about, and with revenge a devil had many of its victims after it. Revenge is for the other kills.
+- **The law.** A revenge that the victim leaves is there for others to take, at a law totem where the victim came back: someone else can be the police. It pays the same, out of the killer's pocket.
+- **Raids are not scheduled.** They come from devil totems that take a group: its members gain nothing by killing each other or wrecking each other's buildings, so they do it to others, together.
+- New coins come only from games that are not about beating someone, and from staying alive in a survival. So the hunters live off the players of safe games: with too many hunters, there is little left to steal.
 
 ## Measuring the type of a game
 
@@ -84,7 +95,6 @@ Measured with AI players, with one game of its kind on the map:
 | Flower hunt | 0.78 / 0 / 0.22 | 0.44 / 0 / 0.56 | 0.43 / 0 / 0.57 |
 | Pigeon shoot | 0.74 / 0 / 0.26 | 0.85 / 0 / 0.15 | 0.43 / 0 / 0.57 |
 | Keep-up | 0.49 / 0.51 / 0 | 0.51 / 0 / 0.49 | 0.58 / 0 / 0.42 |
-| Heist | 0.32 / 0 / 0.68 | −0.47 / 0 / 1.47 | −0.61 / 0 / 1.61 |
 
 (Averages of 24 games of 8 minutes. The pigeon shoot and the larger keep-up groups vary a lot between games, so those numbers are rough.)
 
@@ -95,29 +105,39 @@ What this tells us:
 
 # Zones
 
-The world has three zones, which go up in both competitiveness and danger: **start**, **average** and **warzone**. The start zone offers only safe games: new players first learn the world without being drawn into games that cost them their things or their life. Nothing forbids stealing or dueling there, but no place or quest invites players to it. All numbers below are starting points to be tuned by playtesting.
+The world has three zones, which go up in both competitiveness and danger: **start** (called Meadows in the game), **average** and **warzone** (called Frozen Hell). The start zone offers mostly safe games, a few risky ones and no dangerous ones: new players first learn the world without being drawn into games that cost them their life. AI players attack nobody there: when annoyed they use only their slingshot, which kills nobody. Nothing forbids stealing or dueling there, but no quest invites players to kill. All numbers below are starting points to be tuned by playtesting.
 
-## Which games are in each zone
+## What players do in each zone
 
-Share of the games in a zone that are of each type:
+Decided, as shares of the time players spend playing:
+
+| | Start | Average | Warzone |
+| --- | --- | --- | --- |
+| Dangerous | 0% | 25% | 50% |
+| Risky | 10% | 25% | 25% |
+| Safe | 90% | 50% | 25% |
+
+So dangerous : risky : safe is 1 : 1 : 2 in the average zone and 2 : 1 : 1 in the warzone. Ghosts and errands such as shopping are left out. It is time and not the number of games, because pickpocketing and duels have no place on the map to count. `node scripts/activity-share.mjs start` (or `average`, `warzone`) measures it; `balanceGuide.md` has the results.
+
+A starting point for how that divides over the types of games (only the shares above are decided):
 
 | Type | Start | Average | Warzone |
 | --- | --- | --- | --- |
-| Solo safe | 40% | 15% | 5% |
-| Cooperative safe | 35% | 20% | 10% |
-| Competitive safe | 25% | 30% | 10% |
-| Competitive risky | 0% | 25% | 30% |
-| Competitive dangerous | 0% | 10% | 45% |
+| Solo safe | 35% | 10% | 5% |
+| Cooperative safe | 30% | 15% | 10% |
+| Competitive safe | 25% | 25% | 10% |
+| Competitive risky | 10% | 25% | 25% |
+| Competitive dangerous | 0% | 25% | 50% |
 
 ## What games pay in each zone
 
-More risk, more reward. Every game has a base pay, which is higher for riskier types of games. The zone multiplies that base pay. The baseline, ×1, is the first zone in which a type of game appears: the start zone for safe games, and the average zone for risky and dangerous games. Players who steal or duel in the start zone anyway get ×1 too.
+More risk, more reward. Every game has a base pay, which is higher for riskier types of games. The zone multiplies that base pay. The baseline, ×1, is the start zone for safe games, and the average zone for risky and dangerous games. Players who steal or duel in the start zone get ×1 too.
 
 | Type | Start | Average | Warzone |
 | --- | --- | --- | --- |
-| Solo safe | ×1 | ×1.5 | ×4 |
-| Cooperative safe | ×1 | ×1.5 | ×3.5 |
-| Competitive safe | ×1 | ×1.5 | ×3.5 |
+| Solo safe | ×1 | ×1.5 | ×3 |
+| Cooperative safe | ×1 | ×1.5 | ×2.5 |
+| Competitive safe | ×1 | ×1.5 | ×2.5 |
 | Competitive risky | ×1 | ×1 | ×2 |
 | Competitive dangerous | ×1 | ×1 | ×2 |
 
@@ -133,7 +153,7 @@ Until the world is large enough to hold all three zones, each zone is a server o
 
 Next to the three servers there is a fourth choice: a mixed world with all three zones. Each zone is a square of 320 × 320 m, and the four squares lie side by side: the world is 1280 m east-west and 320 m north-south. Walking north or south you stay in the same zone, all the way round. From west to east they are average, start, average and warzone. The world wraps around, so walking east out of the warzone brings you into the first average strip again: both average strips lie between the start and the warzone, and every zone leads into the next one to the west and to the east.
 
-Each strip is its zone, as if it were that zone's own server: its land, its games and totems with their counts, its neutral shacks, its storm and its pay. Games stay in their strip when they move on. A game pays what its zone pays where it happens: a kill where the victim falls, a heist where its spot is. Within about 20 m of where two zones meet, the land, its colours and the sky shade from one zone into the other, so there is no line to see.
+Each strip is its zone, as if it were that zone's own server: its land, its games and totems with their counts, its neutral shacks, its storm and its pay. Games stay in their strip when they move on. A game pays what its zone pays where it happens: a kill where the victim falls, a crown where its wearer is. The rest of a zone goes by place too: whether bots attack (where the victim is), whether a crown's coins can be taken, whether villages raid each other, and how many shops bots build. A crown may be carried into another zone, but the next one comes up in its own. Within about 20 m of where two zones meet, the land, its colours and the sky shade from one zone into the other, so there is no line to see.
 
 Each square is as big as a 320 × 320 m zone of its own (the start's own map is smaller, 260 × 260 m). At 40 players per zone that would make 160 players, but a game has at most 100, so a public mixed game is for 100.
 
@@ -149,7 +169,7 @@ Circumstances that create the zones:
 | --- | --- | --- | --- |
 | **Loot**: what is there to rob? | Players carry little, so attacking them pays almost nothing | Enough to be worth a robbery | Players carry a lot, so attacking pays |
 | **Arrival**: who comes here? | New players appear here | Players passing through, or looking for more | Only those who chose the long walk |
-| **Reasons to kill**: which totems are near? | None, no totem here asks you to fight | Angel totems, and a few devil totems | Devil and survival totems |
+| **Reasons to kill**: which totems are near? | None, no totem here asks you to fight | Angel totems, and a few devil and survival totems | Devil and survival totems |
 | **Weapons**: how far is a shack? | Far | A walk away | Close |
 | **Terrain**: can you see it coming? | Open meadows with long views and many ways out | Scattered woods and streams | Dense woods, ravines, and bridges that everyone must cross |
 | **Coming back**: what does death cost? | Revival and judge totems are close, so victims return quickly, and for revenge | Some walking | Revival totems are far away, so death is very annoying |
@@ -168,7 +188,7 @@ Good:
 - A solo safe game in the warzone stands on an open hill, visible from far away. The player needs to choose a quiet moment, hide well, or bring friends to keep watch.
 
 Open questions:
-- Players can build shacks, which brings weapons to the start zone. Is the distance to loot enough to keep that zone calm?
+- The start zone sells weapons, since hunting deer takes a bow or a blade. Is the distance to loot enough to keep that zone calm?
 - Should the multiplier follow distance from the start, or the number of recent deaths and robberies nearby? The second corrects itself when a zone is calmer or wilder than intended, but friends could raise it by killing each other on purpose.
 
 # Lifecycle
