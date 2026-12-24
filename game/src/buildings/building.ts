@@ -45,6 +45,9 @@ export interface Placing {
   where: (p: Vec2) => string;
 }
 
+/** What this shop asks for something that usually costs this much. */
+export type Asks = (list: number) => number;
+
 /** A shop's window. */
 export interface Stock {
   /** What to know about these goods. */
@@ -113,7 +116,7 @@ export interface Building extends Measures {
   /** More for the prompt while you place it. */
   placing?(p: Placing): string;
   /** What it sells, for the window E opens. (The market has a window of its own: see shop.ts.) */
-  stock?(me: Player, now: number, pictures: Map<string, string>): Stock;
+  stock?(me: Player, now: number, pictures: Map<string, string>, asks: Asks): Stock;
   /** What it is called in the map's legend; null: not in it. */
   legend: string | null;
   /** Its symbol on the map (left out: a little house), and whether its dot in the legend is round. */

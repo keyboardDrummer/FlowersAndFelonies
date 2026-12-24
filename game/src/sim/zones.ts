@@ -56,6 +56,8 @@ export interface Zone {
   botsFight: boolean;
   /** The kinds of which a neutral shack stands there while no player has built one (see Sim.keepNeutralShacks). */
   neutralShacks: ShackKind[];
+  /** Whether bots build their shops together, in villages that compete with each other (see keepers.ts). Left out: where they happen to be. */
+  villages?: boolean;
   /** The shacks bots build when there are too few (see playersPer in ../buildings, and REBUILD_WAIT in ai.ts). */
   botShacks: ShackKind[];
   terrain: Terrain;
@@ -104,6 +106,7 @@ export const ZONES: (Zone & { id: ZoneId })[] = [
     botsFight: false,
     neutralShacks: NEUTRAL_KINDS,
     botShacks: BOT_KINDS,
+    villages: true,
     terrain: { hills: 0.6, boulders: 73, trees: 345, grove: 0.5, open: 0.045, blossom: 0.9, bridgeEvery: 40 },
   },
   {

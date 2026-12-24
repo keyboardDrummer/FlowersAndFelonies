@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { AIDirector } from '../src/sim/ai';
 import { populate, worldOptionsFor } from '../src/sim/roster';
 import { Sim } from '../src/sim/sim';
-import { Shack, SHACK_SHARE } from '../src/sim/shacks';
+import { Shack } from '../src/sim/shacks';
 import { World } from '../src/sim/world';
 import { zoneOf } from '../src/sim/zones';
 
@@ -30,14 +30,17 @@ function run(cobblers: number, seed: number): Run {
   const ai = new AIDirector(sim, seed + 2);
   populate(sim, ai, { humanName: 'H', humanSkills: { sight: 4, sixthSense: 4, running: 4 }, bots: 39 });
   // Only our cobblers: the bots build none of their own here.
-  for (const b of ai.brains) (b as unknown as { nextBuildAt: number }).nextBuildAt = Infinity;
+  for (const b of ai.brains) {
+    b.shortages = () => [];
+    b.keeper.roads = false;
+  }
   const owners = ai.brains.slice(0, cobblers).map((b) => b.player);
   const place = (i: number) => {
     const s = sim.placeShack('boots', sim.findTotemSpot(), 0, owners[i]);
     return s;
   };
   const standing: Shack[] = owners.map((_, i) => place(i));
-  let sales = 0;
+  let earned = 0;
   let shackSeconds = 0;
   let burned = 0;
   let booted = 0;
@@ -61,15 +64,15 @@ function run(cobblers: number, seed: number): Run {
       // Burned down: count what it sold, and its builder builds it again somewhere else.
       if (measuring) {
         burned++;
-        sales += s.sales;
+        earned += s.earned;
       }
       standing[k] = place(k);
     });
-    if (i * DT < WARMUP) for (const s of standing) s.sales = 0;
+    if (i * DT < WARMUP) for (const s of standing) s.earned = 0;
   }
-  for (const s of standing) sales += s.sales;
+  for (const s of standing) earned += s.earned;
   return {
-    sharePerMinute: (sales * SHACK_SHARE) / (shackSeconds / 60),
+    sharePerMinute: earned / (shackSeconds / 60),
     lifeMinutes: shackSeconds / 60 / Math.max(1, burned),
     burned,
     booted: booted / Math.max(1, alive),

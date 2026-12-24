@@ -60,6 +60,7 @@ import {
   TotemMemory,
   VOLLEY_WINDOW,
 } from './sim';
+import { bestShop, Keeper } from './keepers';
 import { NavGrid } from './nav';
 import { Emote, EMOTE_SECONDS } from './emotes';
 import { Manners } from './manners';
@@ -99,6 +100,7 @@ import {
   shackRadius,
   shackSpec,
 } from './shacks';
+import { priceAt, priceMin } from './shops';
 import type { RitualKind } from './sim';
 import { GONDOLA_RAIL } from './zeppelin';
 import type { Mushroom } from './mushrooms';
@@ -548,7 +550,7 @@ export const KEEPUP_REREAD = 0.6;
 /** How much earlier than the last possible moment a bot with sharp reflexes jumps (seconds, on top of a little chance). */
 export const KEEPUP_JUMP_MARGIN = 0.06;
 
-type Mode = 'herd' | 'mushroom' | 'hunt' | 'totem' | 'devil' | 'angel' | 'ghost' | 'range' | 'shoot' | 'ball' | 'crown' | 'hide' | 'survive' | 'gang' | 'arm' | 'shoe' | 'shop' | 'build' | 'contract' | 'guard' | 'mark';
+type Mode = 'herd' | 'mushroom' | 'hunt' | 'totem' | 'devil' | 'angel' | 'ghost' | 'range' | 'shoot' | 'ball' | 'crown' | 'hide' | 'survive' | 'gang' | 'arm' | 'shoe' | 'shop' | 'build' | 'keep' | 'contract' | 'guard' | 'mark';
 
 // ---- contracts players make for each other (see contracts.ts) ---------------------------
 
@@ -689,6 +691,8 @@ export class BotBrain {
   private rodErrand: { rod: Shack; kind: ShackKind; count: number; at: Vec2; until: number } | null = null;
   private rodAgainAt = 0;
   private nextBuildAt: number;
+  /** Runs the shops it built, and builds in villages. */
+  readonly keeper: Keeper;
   /** A finding spell to cast this tick. */
   private castSeek: SeekKind | null = null;
   /** Where a ghost that knows no revival totem roams meanwhile. */
@@ -801,6 +805,8 @@ export class BotBrain {
   private weaveUntil = 0;
   /** Current route from the path finder. */
   path: Vec2[] | null = null;
+  /** It goes along a road, so it does not cut corners. */
+  private onRoad = false;
   private pathGoal: Vec2 = v(0, 0);
   private pathTime = -99;
 
@@ -817,6 +823,7 @@ export class BotBrain {
     this.goalTimer = 0;
     this.nextBuildAt = sim.time + rng.range(0, BUILD_EVERY);
     this.nextShopAt = sim.time + rng.range(0, SHOP_EVERY);
+    this.keeper = new Keeper(this, new Rng(player.id * 7919 + 3));
   }
 
   update(dt: number) {
@@ -887,6 +894,11 @@ export class BotBrain {
         if (dist(p.pos, this.rodErrand!.at) < 1) this.rodErrand!.at = this.besideRod(this.rodErrand!.rod) ?? this.rodErrand!.at;
         this.moveTo(input, this.rodErrand!.at, false);
         break;
+      case 'keep': {
+        const to = this.keeper.work(input);
+        if (to) this.moveTo(input, to, false);
+        break;
+      }
       case 'shop':
         this.goToMarket(input);
         break;
@@ -1096,6 +1108,10 @@ export class BotBrain {
   private maybeBuild() {
     const sim = this.sim;
     const p = this.player;
+    if (sim.world.zone.villages) {
+      if (!p.ghost && !p.crown && !p.duel && !p.quest && !this.shooting && this.freeForErrand()) this.keeper.look(this.shortages(), lean(BUILD_RESERVE, this.personality));
+      return;
+    }
     if (sim.time < this.nextBuildAt || p.coins < SHACK_COST * lean(BUILD_RESERVE, this.personality) || p.duel || (p.quest && p.quest.kind !== 'angel') || p.ghost || p.crown || (this.shooting && !this.rodErrand)) {
       this.rodErrand = null;
       return;
@@ -1254,9 +1270,9 @@ export class BotBrain {
     this.nextBuildAt = this.sim.time + BUILD_EVERY;
   }
 
-  /** What it is off to build at a lightning rod, if anything. */
+  /** What shop it is off to build, in a village or at a lightning rod, if any. */
   get building(): ShackKind | undefined {
-    return this.rodErrand?.kind;
+    return this.rodErrand?.kind ?? this.keeper.building;
   }
 
   /** How many of a kind stand that players built. */
@@ -1272,7 +1288,7 @@ export class BotBrain {
   /** Whether it can leave what it does for a walk to a lightning rod. */
   private freeForErrand(): boolean {
     const g = this.goal;
-    const playsBall = !this.rodErrand && g?.kind === 'ball' && within(this.player.pos, g.field.arena.center, g.field.arena.radius);
+    const playsBall = !this.rodErrand && !this.keeper.errand && g?.kind === 'ball' && within(this.player.pos, g.field.arena.center, g.field.arena.radius);
     return !this.only && !busy(this.player) && !this.player.crown && !this.team && !this.gang && !playsBall && g?.kind !== 'totem';
   }
 
@@ -1320,6 +1336,7 @@ export class BotBrain {
     if (!this.shooting && this.markAbout()) return 'mark';
     // Off to build at a lightning rod: that first, whatever game it passes or had in mind.
     if (this.rodErrand && this.freeForErrand()) return 'build';
+    if (this.keeper.busy && this.keeper.wants(!this.shooting && this.freeForErrand(), false)) return 'keep';
     if (this.shooting) {
       const g = this.goal as { spot: ShootSpot; gameId: number | null };
       g.gameId ??= g.spot.game!.id;
@@ -1354,6 +1371,7 @@ export class BotBrain {
       }
     }
     if (this.wantsToShop(between)) return 'shop';
+    if (!this.only && this.keeper.wants(this.freeForErrand(), between || (this.goal?.kind === 'hunt' && !this.clue && !this.known.size))) return 'keep';
     const g = this.goal;
     if (g?.kind === 'totem') return 'totem';
     if (g?.kind === 'ball') return 'ball';
@@ -2102,7 +2120,7 @@ export class BotBrain {
       const revive = [...this.totems.known.values()].filter((t) => t.kind === 'revive');
       const toTotem = (from: Vec2) => Math.min(Infinity, ...revive.map((t) => dist(from, t.pos)));
       if (dist(p.pos, shop.pos) + toTotem(shop.pos) > toTotem(p.pos) + SHOP_DETOUR) return false;
-      const item = this.pickTreat(p.coins);
+      const item = this.pickTreat(p.coins, shop);
       if (!item) return false;
       this.shopTarget = { shop, item, until: sim.time + SHOP_PATIENCE };
       this.shopped = false;
@@ -2138,9 +2156,9 @@ export class BotBrain {
     if (!(between || searching) || sim.time < this.nextShopAt) return false;
     // Nothing to buy or no market near: look again in a while, not every tick.
     this.nextShopAt = sim.time + 5;
-    const shop = this.nearestMarket();
-    if (!shop || dist(p.pos, shop.pos) > SHOP_STROLL) return false;
-    const item = this.pickTreat(Math.min(p.coins * SHOP_SHARE, p.coins - bootSpec(BOT_BOOTS)!.price));
+    const shop = bestShop(sim, p.pos, 'fun', SHOP_STROLL)?.shop;
+    if (!shop) return false;
+    const item = this.pickTreat(Math.min(p.coins * SHOP_SHARE, p.coins - bootSpec(BOT_BOOTS)!.price), shop);
     if (!item) return false;
     this.shopTarget = { shop, item, until: sim.time + SHOP_PATIENCE + dist(p.pos, shop.pos) / WALK_SPEED };
     return true;
@@ -2154,9 +2172,9 @@ export class BotBrain {
   }
 
   /** Clothes or a song it does not have yet, for at most this many coins: preferably for a slot it has free, or its first song. */
-  private pickTreat(budget: number): string | undefined {
+  private pickTreat(budget: number, shop: Shack): string | undefined {
     const p = this.player;
-    const wanted = (x: { id: string }) => !ownsTrack(p.owned, x.id) && this.sim.priceFor(p, x.id) <= budget;
+    const wanted = (x: { id: string }) => !ownsTrack(p.owned, x.id) && this.sim.priceFor(p, x.id, shop) <= budget;
     const clothes = COSMETICS.filter(wanted);
     const songs = TRACKS.filter(wanted);
     const first = [...clothes.filter((c) => !p.outfit[c.slot]), ...(radioStations(p.owned).length > 1 ? [] : songs)];
@@ -2168,7 +2186,7 @@ export class BotBrain {
   private canStillShop(): boolean {
     const { shop, item, until } = this.shopTarget!;
     const p = this.player;
-    return !p.owned.includes(item) && this.sim.priceFor(p, item) <= p.coins && this.sim.time <= until && this.sim.shacks.includes(shop);
+    return !p.owned.includes(item) && this.sim.priceFor(p, item, shop) <= p.coins && this.sim.time <= until && this.sim.shacks.includes(shop);
   }
 
   /** Walk to the market and buy what it came for. */
@@ -2209,7 +2227,7 @@ export class BotBrain {
     if ((disarmed || (unarmed && this.goal?.kind !== 'shoot')) && (this.dropTarget = this.nearbyDrop(killing || hunt))) return true;
     const t = this.armTarget;
     if (t) {
-      if (p.carried === t.item || sim.time > t.until || !sim.shacks.includes(t.shack) || p.coins < weaponSpec(t.item)!.price) {
+      if (p.carried === t.item || sim.time > t.until || !sim.shacks.includes(t.shack) || p.coins < priceAt(weaponSpec(t.item)!.price, t.shack.price)) {
         this.armTarget = null;
         this.armRoll = { key: this.armKey(), wants: false };
         return false;
@@ -2227,18 +2245,18 @@ export class BotBrain {
     // Armed, it detours only a little for a better weapon. Unarmed with nothing to kill for, it goes a bit
     // further, and otherwise keeps playing until a shack is nearer. With a quest to kill for, it goes however far.
     const reach = !keen ? ARM_DETOUR : killing || hunt ? Infinity : ARM_DETOUR * 2;
-    // The nearest shack of each kind within reach: what those sell is what it can choose from.
+    // The best shop of each kind within reach, for its prices and the walk: what those sell is what it can choose from.
     const near = new Map<ShackKind, Shack>();
-    for (const s of sim.shacks) {
-      const d = dist(p.pos, s.pos);
-      const cur = near.get(s.kind);
-      if (d <= reach && (!cur || d < dist(p.pos, cur.pos))) near.set(s.kind, s);
+    for (const kind of ['melee', 'ranged'] as const) {
+      const best = bestShop(sim, p.pos, kind, reach);
+      if (best) near.set(kind, best.shop);
     }
+    const cost = (w: Weapon) => priceAt(weaponSpec(w)!.price, near.get(shackFor(w))!.price);
     if (!near.has('melee') && !near.has('ranged')) return false;
     const useful = (w: Weapon) => w !== p.carried && !(killing && w === 'shield') && !(hunt && weaponClass(w) !== 'bow') && near.has(shackFor(w));
-    const likes = weaponsLiked(this.personality).filter(({ weapon: w }) => useful(w) && weaponSpec(w)!.price * (keen ? 1 : ARM_RESERVE) <= p.coins);
+    const likes = weaponsLiked(this.personality).filter(({ weapon: w }) => useful(w) && cost(w) * (keen ? 1 : ARM_RESERVE) <= p.coins);
     // With only the slingshot and none it likes within reach: the cheapest it can pay for.
-    const cheapest = keen ? WEAPONS.filter((w) => useful(w.id) && w.price <= p.coins).sort((a, b) => a.price - b.price)[0]?.id : undefined;
+    const cheapest = keen ? WEAPONS.filter((w) => useful(w.id) && cost(w.id) <= p.coins).sort((a, b) => cost(a.id) - cost(b.id))[0]?.id : undefined;
     const item = likes.length ? this.pickLiked(likes) : cheapest;
     if (!item) {
       // Unarmed, it keeps checking: it goes as soon as it has the coins. Otherwise not again this life.
@@ -2264,19 +2282,19 @@ export class BotBrain {
     const price = bootSpec(BOT_BOOTS)!.price;
     const t = this.shoeTarget;
     if (t) {
-      if (p.boots !== 'plain' || sim.time > t.until || !sim.shacks.includes(t.shack) || p.coins < price || busy(p)) {
+      if (p.boots !== 'plain' || sim.time > t.until || !sim.shacks.includes(t.shack) || p.coins < priceAt(price, t.shack.price) || busy(p)) {
         if (p.boots === 'plain') this.shoeAgainAt = sim.time + SHOE_PATIENCE;
         this.shoeTarget = null;
         return false;
       }
       return true;
     }
-    if (p.boots !== 'plain' || p.coins < price || busy(p) || this.shooting || sim.time < this.shoeAgainAt) return false;
+    if (p.boots !== 'plain' || busy(p) || this.shooting || sim.time < this.shoeAgainAt) return false;
     // On its way to a totem (a survival gathering waits for nobody), the totem first.
     if (this.goal?.kind === 'totem') return false;
-    let best: Shack | undefined;
-    for (const s of sim.shacks) if (s.kind === 'boots' && (!best || dist(p.pos, s.pos) < dist(p.pos, best.pos))) best = s;
-    if (!best || dist(p.pos, best.pos) > SHOE_DETOUR) return false;
+    if (p.coins < priceAt(price, priceMin('boots'))) return false;
+    const best = bestShop(sim, p.pos, 'boots', SHOE_DETOUR, price)?.shop;
+    if (!best || p.coins < priceAt(price, best.price)) return false;
     this.shoeTarget = { shack: best, until: sim.time + SHOE_PATIENCE + dist(p.pos, best.pos) / WALK_SPEED };
     return true;
   }
@@ -3576,12 +3594,18 @@ export class BotBrain {
     // At the end of the path, but the goal (someone moving, say) is elsewhere by now: plan again soon.
     const arrived = this.path?.length === 1 && dist(p.pos, this.path[0]) < 0.3 && t - this.pathTime > 0.5;
     if (!this.path || arrived || dist(this.pathGoal, goal) > 2.5 || t - this.pathTime > 5) {
-      this.path = this.nav.findPath(p.pos, goal) ?? [goal];
+      const road = p.ghost ? null : this.sim.roads.route(p.pos, goal);
+      this.onRoad = !!road;
+      const [on, off] = road ? [road.points[0], road.points[road.points.length - 1]] : [];
+      // Along a road it walks from point to point, but not every one of them.
+      this.path = road && on && off
+        ? [...(this.nav.findPath(p.pos, on) ?? [on]), ...road.points.filter((_, i) => i % 2 === 1), ...(this.nav.findPath(off, goal) ?? [goal])]
+        : (this.nav.findPath(p.pos, goal) ?? [goal]);
       this.pathGoal = { ...goal };
       this.pathTime = t;
     }
     const path = this.path;
-    while (path.length > 1 && (dist(p.pos, path[0]) < 1.0 || this.nav.clearLine(p.pos, path[1]))) path.shift();
+    while (path.length > 1 && (dist(p.pos, path[0]) < 1.0 || (!this.onRoad && this.nav.clearLine(p.pos, path[1])))) path.shift();
     this.steer(input, path[0], sprint);
   }
 

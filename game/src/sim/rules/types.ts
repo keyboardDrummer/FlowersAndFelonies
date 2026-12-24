@@ -74,6 +74,8 @@ export interface PlayerInput {
   wear?: string;
   /** Pressed this tick, at a shack that sells it: buy this weapon (it replaces what you carry). */
   arm?: Weapon;
+  /** Pressed this tick, at a shop of your own: ask this many times the usual prices (see shops.ts). */
+  setPrice?: number;
   /** Pressed this tick, at a cobbler: buy these boots (the same kind again: a new pair). */
   boots?: Boot;
   /** Pressed this tick, at a vehicle shop: buy a bike or a zeppelin. */

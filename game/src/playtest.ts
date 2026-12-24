@@ -6,6 +6,7 @@ import { MONUMENT_MAX, monumentCost } from './sim/monuments';
 import { CROWN_ROOM } from './sim/crown';
 import {
   add,
+  along,
   dist,
   fromHeading,
   heading,
@@ -15,7 +16,9 @@ import {
   scale,
   sub,
   Vec2,
+  wrap,
 } from './sim/math';
+import { SQUARE } from './sim/keepers';
 import {
   BLOOM_RADIUS,
   bloomPos,
@@ -89,6 +92,11 @@ export const PLAYTESTS: Playtest[] = [
     help: 'Plenty of coins to build shacks with (Z), one of each kind built by someone else to shop at or wreck, and a devil totem close by.',
   },
   {
+    id: 'village',
+    label: 'Villages and prices',
+    help: 'You run a village of three shops; a rival has the same three across the field, a little cheaper. Twenty bots play around you and shop where price and walk suit them best. Open your shops (E) to change your prices, build what is missing (Z), and watch both villages on the map (Tab).',
+  },
+  {
     id: 'roads',
     label: 'Roads and teleporters',
     help: 'A bridge over the river, a road that starts near it, two linked teleporters, and plenty of coins. Build waypoints (Z, 7): the digits turn the road to each waypoint around on and off, turning one shapes the curve. Try to get a road over the bridge. Hold E on a teleporter to go to the other one, or build two of your own (Z, 8).',
@@ -140,6 +148,8 @@ export function startPlaytest(id: string, sim: Sim, opts: PlaytestOptions): Play
       return bikeTest(sim, opts);
     case 'monument':
       return monumentTest(sim, opts);
+    case 'village':
+      return villageTest(sim, opts);
     case 'shacks':
       return shackTest(sim, opts);
     case 'roads':
@@ -296,6 +306,38 @@ function shackTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
       }
     },
   };
+}
+
+// ---- villages ---------------------------------------------------------------------
+
+/** A village of yours and one of a rival, with bots around who shop. */
+function villageTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
+  const w = sim.world;
+  const rng = new Rng((Math.random() * 1e9) | 0);
+  const ai = new AIDirector(sim, (Math.random() * 1e9) | 0);
+  // (Nobody else's shops yet, and the neutral ones go as soon as a player has one.)
+  const kinds = ['boots', 'melee', 'fun'] as const;
+  const room = (c: Vec2) => kinds.every((_, i) => !sim.spotProblem(slot(c, i), 'melee'));
+  const slot = (c: Vec2, i: number) => wrap(add(c, scale(fromHeading(i * 1.4), SQUARE)));
+  let at = sim.findTotemSpot();
+  let there = at;
+  for (let k = 0; k < 400 && !(room(at) && room(there) && dist(at, there) > 45); k++) {
+    if (!room(at)) at = sim.findTotemSpot();
+    there = w.findLand(rng, at, 50, 70);
+  }
+  const me = sim.addPlayer({ name: opts.humanName, color: 0xffc83d, skills: opts.humanSkills, isHuman: true, pos: at, tag: opts.humanTag ?? undefined });
+  me.coins = SHACK_COST * 4;
+  const bots = botProfiles(20).map((b) => {
+    const p = sim.addPlayer({ name: b.name, color: b.color, skills: b.skills, pos: w.findLand(rng, along(at, there, 0.5), 5, 45) });
+    p.coins = Math.floor(rng.range(100, 500));
+    ai.add(p, b.personality);
+    return p;
+  });
+  for (const [c, owner, price] of [[at, me, 1], [there, bots[0], 0.95]] as const)
+    kinds.forEach((kind, i) => {
+      sim.placeShack(kind, slot(c, i), heading(sub(c, slot(c, i))), owner).price = price;
+    });
+  return { me, look: 0, step: (dt) => ai.update(dt) };
 }
 
 // ---- monuments --------------------------------------------------------------------

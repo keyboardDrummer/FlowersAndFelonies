@@ -32,6 +32,7 @@ import {
   ROAD_HALF_WIDTH,
   ROAD_LINKS,
   ROAD_MAX,
+  ROAD_SPEED,
   roadCost,
   WAYPOINT_RADIUS,
 } from '../buildings/waypoint';
@@ -240,6 +241,62 @@ export class RoadNet {
       }
     }
     return this;
+  }
+
+  /**
+   * The way from a to b along the roads, if that is quicker than going straight: the points to walk to, from where it gets on a road
+   * to where it leaves the last one, and how far it is, counted in meters off the road. Rivers and trees on the way there and
+   * from there are left to whoever walks.
+   */
+  route(a: Vec2, b: Vec2): { points: Vec2[]; length: number } | null {
+    const direct = dist(a, b);
+    if (!this.roads.length || direct < 12) return null;
+    interface Stop {
+      cost: number;
+      points: Vec2[];
+    }
+    /** Per road: how far each of its points is along it, and its points closest to a and b. */
+    const lines = this.roads.map((r) => {
+      const at = [0];
+      for (let i = 1; i < r.points.length; i++) at.push(at[i - 1] + dist(r.points[i - 1], r.points[i]));
+      const nearest = (p: Vec2) => r.points.reduce((best, q, i) => (dist(q, p) < dist(r.points[best], p) ? i : best), 0);
+      return { r, at, on: nearest(a), off: nearest(b) };
+    });
+    type Line = (typeof lines)[number];
+    const ride = (l: Line, i: number, k: number) => Math.abs(l.at[i] - l.at[k]) / ROAD_SPEED;
+    const piece = (l: Line, i: number, k: number) => (i <= k ? l.r.points.slice(i, k + 1) : l.r.points.slice(k, i + 1).reverse()).map(wrap);
+    const best = new Map<number, Stop>();
+    const reach = (id: number, s: Stop) => {
+      if (s.cost < (best.get(id)?.cost ?? direct)) best.set(id, s);
+    };
+    let found: Stop = { cost: direct - 3, points: [] };
+    const arrive = (s: Stop) => {
+      if (s.cost < found.cost) found = s;
+    };
+    for (const l of lines) {
+      const walk = dist(a, l.r.points[l.on]);
+      if (walk >= direct) continue;
+      arrive({ cost: walk + ride(l, l.on, l.off) + dist(l.r.points[l.off], b), points: piece(l, l.on, l.off) });
+      reach(l.r.from.id, { cost: walk + ride(l, l.on, 0), points: piece(l, l.on, 0) });
+      reach(l.r.to.id, { cost: walk + ride(l, l.on, l.at.length - 1), points: piece(l, l.on, l.at.length - 1) });
+    }
+    const open = new Set(best.keys());
+    while (open.size) {
+      const id = [...open].reduce((x, y) => (best.get(y)!.cost < best.get(x)!.cost ? y : x));
+      open.delete(id);
+      const s = best.get(id)!;
+      for (const l of lines) {
+        const end = l.at.length - 1;
+        const i = l.r.from.id === id ? 0 : l.r.to.id === id ? end : -1;
+        if (i < 0) continue;
+        arrive({ cost: s.cost + ride(l, i, l.off) + dist(l.r.points[l.off], b), points: [...s.points, ...piece(l, i, l.off)] });
+        const other = i ? l.r.from.id : l.r.to.id;
+        const was = best.get(other);
+        reach(other, { cost: s.cost + ride(l, 0, end), points: [...s.points, ...piece(l, i, end - i)] });
+        if (best.get(other) !== was) open.add(other);
+      }
+    }
+    return found.points.length ? { points: found.points, length: found.cost } : null;
   }
 
   private cell(x: number, z: number) {

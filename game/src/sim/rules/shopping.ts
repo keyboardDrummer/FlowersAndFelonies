@@ -12,7 +12,8 @@ import {
   withArticle,
 } from '../cosmetics';
 import { dist, Vec2, within } from '../math';
-import { Shack, shackEarned, shackFor } from '../shacks';
+import { Shack, shackFor } from '../shacks';
+import { ownerCut, priceAt } from '../shops';
 import type { Sim } from '../sim';
 import { FREE_TRACK, track } from '../tracks';
 import {
@@ -48,8 +49,14 @@ export class ShoppingRules extends OnSim {
     return s?.kind === 'fun' ? s : undefined;
   }
 
-  /** What an item costs this player now: dearer with every item they already own. */
-  priceFor(this: Sim, p: Player, id: string): number {
+  /** What an item costs this player now, at the market they stand at (or this one): dearer with every item they already own. */
+  priceFor(this: Sim, p: Player, id: string, at: Shack | undefined = this.shopAt(p)): number {
+    const list = this.listPrice(p, id);
+    return Number.isFinite(list) ? priceAt(list, at?.price ?? 1) : Infinity;
+  }
+
+  /** What an item costs this player at the usual prices. */
+  listPrice(this: Sim, p: Player, id: string): number {
     const c = cosmetic(id) ?? (id === FREE_TRACK ? undefined : track(id));
     return c ? price(c, p.owned.length) : Infinity;
   }
@@ -81,24 +88,25 @@ export class ShoppingRules extends OnSim {
   /** Whether the player can buy this weapon right now: at a shack that sells it, with the coins, and not carrying one already. */
   canArm(this: Sim, p: Player, id: Weapon): boolean {
     const w = weaponSpec(id);
-    return !!w && this.shackAt(p)?.kind === shackFor(id) && p.coins >= w.price;
+    return !!w && this.shackAt(p)?.kind === shackFor(id) && p.coins >= this.askedPrice(p, w.price);
   }
 
   /** Whether the player can buy these boots right now: at a cobbler, with the coins. (The same kind again: a new pair.) */
   canShoe(this: Sim, p: Player, id: Boot): boolean {
     const b = bootSpec(id);
-    return !!b && b.price > 0 && this.shackAt(p)?.kind === 'boots' && p.coins >= b.price;
+    return !!b && b.price > 0 && this.shackAt(p)?.kind === 'boots' && p.coins >= this.askedPrice(p, b.price);
   }
 
   buy(this: Sim, p: Player, id: string) {
     if (!this.canBuy(p, id)) return;
     const cost = this.priceFor(p, id);
+    const list = this.listPrice(p, id);
     p.coins -= cost;
     p.owned.push(id);
     const c = cosmetic(id);
     if (c) p.outfit = { ...p.outfit, [c.slot]: id };
     const what = c ? withArticle(c) : `the song ${track(id)!.name}`;
-    const owner = this.payBuilder(p, cost);
+    const owner = this.payBuilder(p, list);
     const share = owner ? ` (+${owner.share} for ${owner.player.name})` : '';
     this.log('buy', `${p.name} bought ${what}${share}`, 'good', owner ? [p.id, owner.player.id] : [p.id], p.pos);
   }
@@ -111,7 +119,7 @@ export class ShoppingRules extends OnSim {
   arm(this: Sim, p: Player, id: Weapon) {
     if (!this.canArm(p, id)) return;
     const w = weaponSpec(id)!;
-    p.coins -= w.price;
+    p.coins -= this.askedPrice(p, w.price);
     this.carry(p, id, this.time + WEAPON_LIFE);
     this.sold(p, w.price, weaponWithArticle(id));
   }
@@ -160,7 +168,7 @@ export class ShoppingRules extends OnSim {
   shoe(this: Sim, p: Player, id: Boot) {
     if (!this.canShoe(p, id)) return;
     const b = bootSpec(id)!;
-    p.coins -= b.price;
+    p.coins -= this.askedPrice(p, b.price);
     if (p.boots !== id) p.glide = 0;
     p.boots = id;
     p.bootsUntil = this.time + BOOT_LIFE;
@@ -173,18 +181,24 @@ export class ShoppingRules extends OnSim {
    * p bought something at the shack they stand at: its builder gets their share in coins. (Nothing
    * for what they buy themselves: that would give back part of their own price.)
    */
-  sold(this: Sim, p: Player, price: number, what: string) {
-    const owner = this.payBuilder(p, price);
+  sold(this: Sim, p: Player, list: number, what: string) {
+    const owner = this.payBuilder(p, list);
     this.log('arm', `${p.name} bought ${what}${owner ? ` (+${owner.share} for ${owner.player.name})` : ''}`, 'info', owner ? [p.id, owner.player.id] : [p.id], p.pos);
   }
 
-  /** Pays the builder of the shack p stands at their share of what p spent there. Returns who got how much, if anyone got anything. */
-  payBuilder(this: Sim, p: Player, price: number): { player: Player; share: number } | undefined {
+  /**
+   * p bought something that usually costs this much at the shack they stand at. Pays its builder what is left of the price
+   * after the goods are paid for. Returns who got how much, if anyone got anything.
+   */
+  payBuilder(this: Sim, p: Player, list: number): { player: Player; share: number } | undefined {
     const shack = this.shackAt(p);
     const owner = !shack || shack.owner === p.id ? undefined : this.player(shack.owner);
     if (!shack || !owner) return undefined;
-    const share = shackEarned(shack.kind, shack.sales + price) - shackEarned(shack.kind, shack.sales);
-    shack.sales += price;
+    // It adds up over sales, and is paid in whole coins. (The bit extra is for rounding errors.)
+    const before = Math.floor(shack.earned + 1e-6);
+    shack.earned += ownerCut(shack.kind, list, shack.price);
+    const share = Math.floor(shack.earned + 1e-6) - before;
+    shack.sales += priceAt(list, shack.price);
     owner.coins += share;
     return share ? { player: owner, share } : undefined;
   }
