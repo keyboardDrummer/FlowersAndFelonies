@@ -8,7 +8,7 @@
  * players around, given what others ask. In a zone with villages (see zones.ts) it builds its shops together: it either founds
  * a village where many customers are closer to it than to anyone else, or adds what is missing to one, and it lays roads to the games close by.
  */
-import type { BotBrain } from './ai';
+import { type BotBrain, enoughShacks } from './ai';
 import {
   add,
   dist,
@@ -145,8 +145,6 @@ interface Errand {
   facing: number;
   order: BuildOrder;
   until: number;
-  /** How many shops of the kind stood when it set off: one more, and someone was first. */
-  count: number;
 }
 
 /** The part of a bot that runs its shops. */
@@ -205,7 +203,7 @@ export class Keeper {
       this.errand = this.round = null;
       return false;
     }
-    if (this.errand && (sim.time > this.errand.until || (this.building && this.standing(this.building) > this.errand.count))) {
+    if (this.errand && (sim.time > this.errand.until || (this.building && this.enough(this.building)))) {
       this.errand = null;
       this.lookAt = sim.time + PATIENCE;
     }
@@ -231,9 +229,10 @@ export class Keeper {
     this.lookForPlace(shortages);
   }
 
-  /** How many shops of a kind stand that players built. */
-  private standing(kind: ShackKind): number {
-    return this.sim.shacks.filter((s) => s.kind === kind && s.owner >= 0).length;
+  /** Whether players have built enough shops of a kind: someone was first, then, if it was on its way to build one. */
+  private enough(kind: ShackKind): boolean {
+    const { sim } = this;
+    return sim.shacks.filter((s) => s.kind === kind && s.owner >= 0).length >= enoughShacks(kind, sim.players.length);
   }
 
   /** Whether a shop of this kind here is too close to another of the same kind. */
@@ -296,7 +295,7 @@ export class Keeper {
     const { sim, me } = this;
     const facing = heading(sub(spot, front));
     const at = wrap(add(spot, scale(fromHeading(facing), -BUILD_DIST)));
-    this.errand = { at, facing, order: { ...order, turn: facing + Math.PI }, until: sim.time + PATIENCE + (1.3 * dist(me.pos, at)) / WALK_SPEED, count: this.standing(order.kind) };
+    this.errand = { at, facing, order: { ...order, turn: facing + Math.PI }, until: sim.time + PATIENCE + (1.3 * dist(me.pos, at)) / WALK_SPEED };
   }
 
   /** Somewhere in the middle of a square with room for a waypoint. */

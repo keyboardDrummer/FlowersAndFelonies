@@ -38,7 +38,7 @@ still to be confirmed or scrapped. Commands run in `game/`; `x.test.ts` means `n
 | S5 | A lightning rod is worth its price for three shacks close together, not for fewer | proposed | `TUNE=1 npx vitest run test/storm.test.ts --reporter verbose` | **Unclear**, about break-even (2026-12-22): a passing storm burns 563 to 622 coins of shacks (two measurements), a rod costs 600. Fewer than three: not measured |
 | S6 | Bought boots are worth their price: most of the living wear them | proposed | `npm run tune:cobblers` | Holds at the start with three cobblers (2026-12-22): 85%. Other zones: not measured by a check |
 | S7 | In the warzone, a shop pays its builder back only if they have it protected (a protect contract for another player) | proposed | `JOBS=8 node scripts/contract-effects.mjs warzone` | **Yes, a little** (2026-12-23): +12 and +68 coins a shop after paying for protection (9 and 8 games), against −204 and −209 without contracts (8 games each). In the average zone protection costs more than it saves |
-| V1 | In the start zone there are two villages or more most of the time, of different owners, and no village sells nearly everything | decided (more than one village); the rest proposed | `npm run tune:villages` | Holds (2026-12-24, bots, 8 games of 30 min): two or more 85% of the time (75 to 100% per game), 2.0 on average, 107 m to the next; the best selling village sold 47%. When bots built where they happened to be: 13% of the time |
+| V1 | In the start zone there are two villages or more most of the time, of different owners, and no village sells nearly everything | decided (more than one village); the rest proposed | `npm run tune:villages` | Holds (2026-12-24, bots, 8 games of 30 min): two or more 83% of the time (63 to 100% per game), 2.0 on average, 109 m to the next; the best selling village sold 51%. When bots built where they happened to be: 13% of the time |
 
 ## Games and pay
 
@@ -398,11 +398,11 @@ Measured with `npm run tune:villages` (2026-12-24, 8 games of 30 minutes, 40 bot
 | | Two villages or more | Shops (alone) | Boots | Clothes | Smithy | Bowyer |
 | --- | --- | --- | --- | --- | --- | --- |
 | Price asked, against the usual | | | 1.06 | 1.01 | 1.11 | 1.15 |
-| Bots build in villages | 85% | 6.6 (0.9) | +653 | +2782 | +1503 | +693 |
+| Bots build in villages | 83% | 6.7 (1.0) | +710 | +3946 | +1467 | +644 |
 | ...but lay no roads (`ROADS=off`) | 62% | 6.2 (1.6) | +377 | +1715 | +564 | +588 |
 | Bots build where they are (`VILLAGES=off`) | 13% | 6.4 (5.0) | +141 | +1371 | +785 | +269 |
 
-The last four columns are the profit of one shop over its life. Shops in villages with roads last longer (16 to 23 min; without roads 11 to 16, and 10 to 14
+The last four columns are the profit of one shop over its life. Shops in villages with roads last longer (17 to 30 min; without roads 11 to 16, and 10 to 14
 where bots build anywhere). A second market did not bring more villages (80%), so one is still enough.
 
 ## Monuments

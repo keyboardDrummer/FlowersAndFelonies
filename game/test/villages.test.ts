@@ -204,4 +204,26 @@ describe('a start zone of bots', () => {
     const shops = sim.shacks.filter((s) => isShop(s.kind) && s.owner >= 0);
     for (const s of shops) for (const x of shops) if (s !== x && s.kind === x.kind) expect(dist(s.pos, x.pos)).toBeGreaterThan(50);
   });
+
+  it('give up on a shop when a human was first', () => {
+    const sim = new Sim(new World(7, undefined, zoneOf('start')), 5, worldOptionsFor(40));
+    const ai = new AIDirector(sim, 9);
+    populate(sim, ai, { humanName: 'H', humanSkills: skills, bots: 39 });
+    sim.storms.length = 0;
+    // On its way to build the market, the only one there should be.
+    const off = () => ai.brains.find((b) => b.building === 'fun');
+    for (let t = 0; t < 200 && !off(); t += DT) {
+      for (const p of sim.players.slice(1)) p.coins = 5000;
+      ai.update(DT);
+      sim.step(DT);
+    }
+    expect(off()).toBeDefined();
+    sim.placeShack('fun', sim.findTotemSpot(), 0, sim.players[0]);
+    for (let t = 0; t < 60; t += DT) {
+      ai.update(DT);
+      sim.step(DT);
+    }
+    expect(off()).toBeUndefined();
+    expect(sim.shacks.filter((s) => s.kind === 'fun' && s.owner >= 0)).toHaveLength(1);
+  }, 60_000);
 });
