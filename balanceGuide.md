@@ -34,7 +34,7 @@ still to be confirmed or scrapped. Commands run in `game/`; `x.test.ts` means `n
 | # | Truth | From | Check | Last result |
 | --- | --- | --- | --- | --- |
 | S1 | In the start zone with 40 players, three cobblers pay their builders back and a fourth does not | decided | `npm run tune:cobblers` | Holds (2026-12-24, 10 games, lightning that aims at no building): +32 and −53. When it aimed at them: +27 and −92. Without thieves, same games: +73 and −45. Before that **borderline** (2026-12-22, 16 games, with the hidden crown): a third about breaks even (it loses 12 coins), a fourth loses 97. An earlier run, before the crown, gave +91 and −27: each cobbler earns the same as in other runs with the crown (40 a minute), but it stood only 9.6 min before it burned. It was broken by the second storm, until the builder's share went from 10% to 17%. With the vehicle shop but no crown (2026-12-23, 10 games): 36 and −68, against 93 and −15 on the same seeds without it. Cobblers burned a little sooner (10.6 against 12.2 min); whether that is chance or the extra building is not known |
-| S2 | In every zone the shops that bots build pay their builders back, whatever the kind (`playersPer` in `zones.ts`: at the start 3 cobblers, 3 smithies, 3 bowyers and 1 market; in the average zone 4, 4, 3 and 2; in Frozen Hell 4, 4, 4 and 2) | proposed (it was decided that a third smithy or bowyer does not pay; there are more now, for the sake of more villages) | `ZONE=average npm run tune:villages` (or `start`, `warzone`): the profit of a shop over its life | Holds, barely at the start and in the average zone (2026-12-24, bots, 12 to 16 games of 20 to 30 min). Start: cobbler +342, market +2208, smithy +211, bowyer +73. Average: +71, +682, +129, +45. Frozen Hell: +668, +2035, +1043, +284 |
+| S2 | In every zone the shops that bots build pay their builders back, whatever the kind (`playersPer` in `zones.ts`: at the start 3 cobblers, 3 smithies, 3 bowyers and 1 market; in the average zone 4, 4, 3 and 2; in Frozen Hell 4, 4, 4 and 2) | proposed (it was decided that a third smithy or bowyer does not pay; there are more now, for the sake of more villages) | `ZONE=average npm run tune:villages` (or `start`, `warzone`): the profit of a shop over its life | Holds, barely at the start and in the average zone (2026-12-24, bots, 12 to 16 games of 20 to 30 min). Start: cobbler +342, market +2208, smithy +211, bowyer +73. Average: +71, +682, +129, +45. Frozen Hell, with packs of devils: +297, +784, +195, +28 (with the war before that: +668, +2035, +1043, +284) |
 | S3 | When a shack is lost, players get the chance to replace it before a bot does | decided | `shacks.test.ts` | Holds (2026-12-22): bots leave its place open for 3 min |
 | S4 | Wrecking a shack pays less than building one costs | proposed | `zones.test.ts` | Holds (2026-12-22): 200 against 400 |
 | S5 | A lightning rod is worth its price for three shacks close together, not for fewer | proposed | `TUNE=1 npx vitest run test/storm.test.ts --reporter verbose` | **Unclear**, about break-even (2026-12-22): a passing storm burns 563 to 622 coins of shacks (two measurements), a rod costs 600. Fewer than three: not measured |
@@ -42,8 +42,8 @@ still to be confirmed or scrapped. Commands run in `game/`; `x.test.ts` means `n
 | S7 | In the warzone, a shop pays its builder back only if they have it protected (a protect contract for another player) | proposed | `JOBS=8 node scripts/contract-effects.mjs warzone` | **No longer** (2026-12-24): with villages and one devil totem every kind pays without protection (see S2), and bots no longer pay for it. Before, yes, a little (2026-12-23): +12 and +68 coins a shop after paying for protection (9 and 8 games), against −204 and −209 without contracts (8 games each). In the average zone protection costs more than it saves |
 | S8 | No building draws lightning away from another (but a lightning rod): each under a storm runs the same risk, whatever stands around it | decided | `storm.test.ts` | Holds (2026-12-24) |
 | V1 | In the start zone there are usually three villages, spread over the map, of different owners, and no village sells nearly everything | decided (three, spread out); the rest proposed | `npm run tune:villages` | **Not yet** (2026-12-24, bots, 16 games of 30 min): three or more 28% of the time (10 to 50% per game), two or more 78%; 2.0 on average. With three, the closest two are 94 m apart (random places: 66 m, the best possible: 135 m). The best selling village sold 43%. Before (two smithies and bowyers, 75 m apart), same games: three or more 12%, two or more 65% of the time (23 to 88% per game), 1.7 on average; the best selling village sold 46%. When it aimed at them, same games: 70% (29 to 99%). Without thieves, 8 games: 83% (63 to 100%), 2.0 on average, 109 m to the next; the best selling village sold 51%. When bots built where they happened to be: 13% of the time |
-| V2 | There are two villages or more most of the time in every zone | decided | `ZONE=average npm run tune:villages` (or `warzone`) | Holds (2026-12-24, bots, 12 games of 20 min): 80% of the time in the average zone (3 or more: 29%), 85% in Frozen Hell (3 or more: 47%). With bots building in villages but no more shops than before: 57% and 33% |
-| V3 | In Frozen Hell the villages are at war: most kills are between them, and no village has nearly everyone | decided (war); the rest proposed | `ZONE=warzone npm run tune:villages` | Holds (2026-12-24, bots, 12 games of 20 min): 14 of 20 kills a minute are of enemies. 26 of 40 players fight for a village, 14 for the biggest and 10 for the next. 10 raids a game set off, 4 get there |
+| V2 | There are two villages or more most of the time in every zone | decided | `ZONE=average npm run tune:villages` (or `warzone`) | Holds (2026-12-24, bots, 12 games of 20 min): 80% of the time in the average zone (3 or more: 29%), 66% in Frozen Hell with packs of devils (3 or more: 24%; 32 to 100% per game). It was 85% and 47% there when villages were at war and there was one devil totem. With bots building in villages but no more shops than before: 57% and 33% |
+| V3 | In Frozen Hell packs of devils raid villages: most packs of bots get to one, and bring shops down. Nothing schedules a raid | decided | `ZONE=warzone npm run tune:villages` | Holds (2026-12-24, bots, 12 games of 20 min): 17 packs a game of 27 min, of 2.2 devils (35% of 3 or more); 75% get where they go; 1.2 buildings lost a minute, nearly all to devils. Only 0.5 of 9.4 kills a minute are of someone of another village. The biggest village has 20 of the 29 who belong to one |
 
 ## Games and pay
 
@@ -55,7 +55,7 @@ still to be confirmed or scrapped. Commands run in `game/`; `x.test.ts` means `n
 | G4 | Deer take three players to surround (alone it takes sneaking up while they have their backs to you, with a bow or a spear) | decided | `herding.test.ts` | Holds (2026-12-22) |
 | G5 | Several players have a chance to win a game: its outcome is not clear from the start | decided | none yet | Not measured |
 | G6 | Each game is what its type says: solo, cooperative or competitive (see Measuring the type of a game in `designerGuide.md`) | decided | none yet | Broken for keep-up when last measured: cooperative only for the second player |
-| G7 | Dangerous : risky : safe, in the time players spend, is 0 : 10 : 90 at the start, 1 : 1 : 2 in the average zone and 2 : 1 : 1 in the warzone | decided | `node scripts/activity-share.mjs start` (or `average`, `warzone`) | Holds, roughly (2026-12-24, bots, 16 games of 10 min in each zone): 0 : 10 : 90 at the start, 25 : 25 : 50 in the average zone. Warzone: 51 : 19 : 30 (8 games). See *The mix of activities* |
+| G7 | Dangerous : risky : safe, in the time players spend, is 0 : 10 : 90 at the start, 1 : 1 : 2 in the average zone and 2 : 1 : 1 in the warzone | decided | `node scripts/activity-share.mjs start` (or `average`, `warzone`) | Holds, roughly (2026-12-24, bots, 16 games of 10 min in each zone): 0 : 10 : 90 at the start, 25 : 25 : 50 in the average zone. Warzone, with packs of devils and law totems: 54 : 18 : 28 (12 games). See *The mix of activities* |
 | G8 | Beating another player makes no new coins: friends gain nothing by killing each other | decided | `zeroSum.test.ts` | Holds (2026-12-24). Before, kills in the warzone made about 2400 new coins a minute |
 
 ## Danger and death
@@ -66,7 +66,7 @@ still to be confirmed or scrapped. Commands run in `game/`; `x.test.ts` means `n
 | D2 | Bots attack only when the kill pays | decided | `payingKills.test.ts` | Holds (2026-12-22) |
 | D3 | A ghost walks to one or two revival totems before it is back | proposed | `revive.test.ts` | Holds (2026-12-22) with 40 bots |
 | D4 | Death costs more time the more dangerous the zone | decided | none yet | Not measured. The distance to a totem does go up: 28, 40 and 58 m |
-| D5 | A devil does not have its victims after it | decided | `node scripts/activity-share.mjs warzone` | Holds (2026-12-24): someone is out for revenge on a devil 3 to 5% of its quest, against 21% when its victims could swear revenge |
+| D5 | A devil does not have its victims after it | decided | `node scripts/activity-share.mjs warzone` | Holds (2026-12-24): with law totems, someone is out for revenge on a devil 8% of its quest in the warzone and 3% in the average zone, for an earlier kill without a quest (3 to 5% before them), against 21% when its victims could swear revenge |
 
 ## Gear
 
@@ -172,7 +172,7 @@ Everything a game pays is **base × zone multiplier** for its type of game (`zon
 | Mushroom | 50 to whoever finishes picking it first (5 s) | competitive safe |
 | Kill on a devil's quest | from the victim: 20% of their coins, at least 20 and at most 100 (see *Theft*) | competitive dangerous |
 | Angel kills or disarms a devil | from the devil: 60 | competitive dangerous |
-| Revenge kill | from the killer: 150 | competitive dangerous |
+| Revenge kill, or for a law totem | from the killer: 150 | competitive dangerous |
 | Survival | 10 every 10 s per living member (300 s). Whoever kills a member takes what it paid them so far, up to 120 | competitive dangerous |
 | Duel | from the loser: 150 | competitive dangerous |
 | Lightning glass | 30 a piece, where a bolt struck | competitive safe |
@@ -209,7 +209,8 @@ The aim is dangerous : risky : safe = 2 : 1 : 1, in the time players spend (ghos
 | Kills zero sum, nothing else changed | 8 | 49% | 0% | 51% |
 | + 4 crowns instead of 2, and risky; bots pick pockets | 8 | 45% | 20% | 35% |
 | + 1 keep-up field instead of 2, and keener thieves | 8 | 50% | 21% | 29% |
-| **+ lower pay for safe games (now)** | 16 | 50% | 20% | 30% |
+| + lower pay for safe games | 16 | 50% | 20% | 30% |
+| **+ packs of devils (2 totems instead of 6) and law totems (now)** | 12 | 54% | 18% | 28% |
 | Before that lower pay, also without the herd | 8 | 56% | 24% | 20% |
 
 Bots choose by distance, not by pay, so the pay does not move these shares. It would move people. What an activity leaves a player a
@@ -439,7 +440,7 @@ Measured with `npm run tune:villages` (2026-12-24, 8 games of 30 minutes unless 
 The last four columns are the profit of one shop over its life. Shops in villages with roads last longer (17 to 30 min; without roads 11 to 16, and 10 to 14
 where bots build anywhere). A second market did not bring more villages (80%), so one is still enough.
 
-## Villages in the other zones, and their war
+## Villages in the other zones, and raids
 
 **The average zone.** With villages but the usual number of shops there were two or more only 57% of the time. Each lost shop leaves its place open
 for 3 minutes, so with one lost every 40 seconds several are always missing. Measured (8 to 12 games of 20 minutes):
@@ -452,23 +453,24 @@ for 3 minutes, so with one lost every 40 seconds several are always missing. Mea
 | 4, 4, 4, 2 | 79% | 37% | +94 | −33 |
 | **4, 4, 3, 2 (now)** | 80% | 29% | +129 | +45 |
 
-**Frozen Hell: the war** (`rules/war.ts`, and `raids.ts` for bots). You fight for the village where you have a shop, or else where you last bought.
-Killing someone of another village takes what a devil would take, out of their pocket: no new coins (G8). What it took to get there
-(8 to 12 games of 20 minutes):
+**Frozen Hell: raids** (`rules/packs.ts`, and `raids.ts` for bots). Villages were at war there at first: killing someone of another village paid, and
+bots of a village were called up for a raid every 45 seconds. That was scrapped as too artificial. Now a devil totem takes everyone who stands at it when
+someone presses E, and packs go where the most buildings are for the walk. Measured (12 games of 20 minutes, 2026-12-24):
 
-| | Two villages or more | Three or more | Biggest side, next | Kills of enemies, all (a minute) |
-| --- | --- | --- | --- | --- |
-| No war, usual shops | 33% | 6% | | |
-| War, 3 smithies and bowyers | 62% | 12% | 26, 10 | 6.6, 14.1 |
-| + room for 4 fighters a shop | 55% | 2% | 14, 10 | 3.8, 12.8 |
-| + keener bots, and 1 devil totem instead of 6 | 65% | 20% | 14, 10 | 9.3, 15.5 |
-| + 4 of each shop, 2 markets | 91% | 59% | 15, 10 | 15.3, 20.9 |
-| **+ raids that stay together, no frozen melees (now)** | 85% | 47% | 14, 10 | 13.9, 19.6 |
+| | Two villages or more | Three or more | Packs a game, size | Get there | Buildings lost a minute |
+| --- | --- | --- | --- | --- | --- |
+| War, scheduled raids, 1 devil totem | 85% | 47% | 10 raids | 4 of 10 | |
+| Packs, called with a countdown of 25 s, 2 devil totems | 63% | 18% | 16.8, 2.6 | 80% | 1.55 |
+| + law totems | 59% | 20% | 16.9, 2.3 | 79% | 1.42 |
+| **No countdown: at once, with who is there (now)** | 66% | 24% | 17.0, 2.2 | 75% | 1.20 |
 
-- **Room** (`FIGHTERS_PER_SHOP` = 4) keeps the biggest village from getting everyone: without it, it sold 80% of all, now 46%. It also makes shops worth defending.
-- **Devils** wreck shops for pay, and with six totems villages did not last. The war took over the danger: dangerous : risky : safe is 51 : 19 : 30, and was 50 : 20 : 30.
-- With fewer than three devil totems, bots no longer pay for protection of their shops (S7).
-- A shop there earns more than elsewhere, so there is room for more of them.
+- A game varies a lot (32 to 100% with two villages or more), so differences of a few points between the last three mean nothing.
+- **Raids cost villages.** Levers to get more of them: the number of devil totems and `PACK_TOTEM_RESPAWN` (60 s), what a building pays (200, shared), and `PACK_SECONDS` (120).
+- For bigger packs: `PACK_WAIT` (20 s) and `PACK_ENOUGH` (4), how long and for how many bots wait.
+- With fewer than three devil totems, bots do not pay for protection of their shops (S7).
+
+**The law** (`rules/revenge.ts`). In the warzone 1.1 law totems a minute come up; 0.9 are taken, and 0.6 of those end with the killer dead. In the average
+zone (8 games, before devil totems took groups): 0.4, 0.3 and 0.25. It pays what a revenge does (150, from the killer), so it makes no new coins.
 
 ## Monuments
 

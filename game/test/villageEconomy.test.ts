@@ -26,8 +26,6 @@ describe.runIf(env.VILLAGES)('villages in the start zone', () => {
     const sim = new Sim(new World(seed, undefined, zone), seed + 1, worldOptionsFor(40));
     const ai = new AIDirector(sim, seed + 2);
     populate(sim, ai, { humanName: 'H', humanSkills: { sight: 4, sixthSense: 4, running: 4 }, bots: 39 });
-    if (env.ROOM) sim.fightersPerShop = Number(env.ROOM);
-    if (env.RAIDS === 'off') ai.council.raiding = false;
     if (env.ROADS === 'off') for (const b of ai.brains) b.keeper.roads = false;
     const n: Record<string, number> = {};
     const add = (k: string, x = 1) => (n[k] = (n[k] ?? 0) + x);
@@ -62,15 +60,20 @@ describe.runIf(env.VILLAGES)('villages in the start zone', () => {
         if (!on || (e.type !== 'kill' && e.type !== 'shackDown')) continue;
         add(e.type);
         const [by, q] = e.involves.map((id) => sim.player(id));
-        if (e.type === 'kill' && by && q && sim.atWar(by, q)) add('warKills');
+        // (Lightning involves only the owner.)
+        if (e.type === 'shackDown' && q !== by && e.involves.length > 1 && by?.quest?.kind === 'devil') add('devilWrecks');
+        if (e.type === 'kill' && by && by.quest?.kind === 'devil') {
+          add('devilKills');
+          if (by.village && q?.village && by.village !== q.village) add('villageKills');
+        }
       }
       if (i % 20) continue;
       if (on && zone.war) {
         const living = sim.players.filter((p) => !p.ghost);
         add('ghosts', (sim.players.length - living.length) / secs);
         add('sided', sim.players.filter((p) => p.village).length / secs);
-        for (const b of ai.brains) if (b.mode === 'war' && !b.player.ghost) add('fighting', 1 / secs);
-        for (const b of ai.brains) if (b.raid && !b.player.ghost) add('raiding', 1 / secs);
+        for (const b of ai.brains) if (b.mode === 'defend' && !b.player.ghost) add('defending', 1 / secs);
+        for (const b of ai.brains) if (b.raid && !b.player.ghost) add('packed', 1 / secs);
         const sides = new Map<string, number>();
         for (const p of sim.players) if (p.village) sides.set(p.village, (sides.get(p.village) ?? 0) + 1);
         const sizes = [...sides.values()].sort((a, b) => b - a);
@@ -124,8 +127,8 @@ describe.runIf(env.VILLAGES)('villages in the start zone', () => {
     }
     // How much the biggest village sold, of all the villages.
     const all = [...sold.values()].sort((a, b) => b - a);
-    n.raids = ai.council.stats.raids;
-    n.arrived = ai.council.stats.arrived;
+    // (Over the whole game, warming up included.)
+    for (const [k, x] of Object.entries(ai.packs.stats)) n[`pack ${k}`] = x;
     n.top = all[0] / Math.max(1, all.reduce((a, b) => a + b, 0));
     console.log(`RESULT ${JSON.stringify({ ...n, minutes: secs / 60, cost: SHACK_COST })}`);
     expect(n.shops).toBeGreaterThan(0);

@@ -63,14 +63,10 @@ export class SurvivalRules extends OnSim {
     this.log('gather', `${p.name} calls for a survival: stand close to the totem to join, it starts in ${SURVIVAL_GATHER_SECONDS} s`, 'info', [p.id], t.pos);
   }
 
-  /** Starts the survivals, and the packs of devils, whose gathering ran out. */
+  /** Starts the survivals whose gathering ran out. */
   stepGatherings(this: Sim) {
     for (const t of this.totems) {
       if (t.gatherUntil === undefined || this.time < t.gatherUntil) continue;
-      if (t.kind === 'devil') {
-        this.startPack(t);
-        continue;
-      }
       const members = this.players.filter((q) => !q.ghost && !q.quest && !this.aloft(q) && within(q.pos, t.pos, SURVIVAL_RANGE));
       t.gatherUntil = undefined;
       t.gatherBy = undefined;

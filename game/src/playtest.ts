@@ -98,8 +98,8 @@ export const PLAYTESTS: Playtest[] = [
   },
   {
     id: 'war',
-    label: 'Villages at war',
-    help: 'You and ten bots fight for your village, ten others for the one across the field (their name tags are red). Killing an enemy takes some of their coins. Now and then one side gathers on its square and marches on the other: go along, or stay to defend.',
+    label: 'Packs of devils',
+    help: 'You and ten bots belong to your village, ten others to the one across the field. A devil totem stands close to each. Wait at yours for others: when anyone presses E, all in the ring are a pack at once. Then raid the other village together. Killing without a pack pays nothing, and your victim may take revenge.',
   },
   {
     id: 'roads',
@@ -349,7 +349,7 @@ function villageTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
 
 // ---- villages at war --------------------------------------------------------------
 
-/** The same two villages, but at war: half of the bots fight for yours, half for the other, all with a weapon. */
+/** The same two villages, in a zone at war: half of the bots belong to yours, half to the other, all with a weapon, and each has a devil totem close by. */
 function warTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
   // (A zone of its own: the plain one is shared by all playtests.)
   Object.assign(sim.world, { zone: { ...sim.world.zone, war: true } });
@@ -360,7 +360,17 @@ function warTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
     p.carried = p.item = (['sword', 'bow', 'axe', 'spear'] as const)[Math.floor(i / 2) % 4];
     if (!p.isHuman) p.pos = sim.world.findLand(new Rng(i + 1), sim.shacks.find((s) => s.village === p.village)!.pos, 6, 18);
   });
-  return run;
+  // Each village keeps its devil totem: a while after a pack set out the totem is back.
+  const homes = [ours, theirs].map((name) => sim.world.findLand(new Rng(7), sim.shacks.find((s) => s.village === name)!.pos, 16, 24));
+  const totems = sim.totems.filter((t) => t.kind === 'devil').slice(0, 2);
+  sim.totems.splice(0, sim.totems.length, ...sim.totems.filter((t) => t.kind !== 'devil' || totems.includes(t)));
+  return {
+    ...run,
+    step: (dt) => {
+      totems.forEach((t, i) => (t.pos = { ...homes[i] }));
+      run.step(dt);
+    },
+  };
 }
 
 // ---- monuments --------------------------------------------------------------------

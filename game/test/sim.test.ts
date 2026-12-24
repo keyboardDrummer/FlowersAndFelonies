@@ -280,6 +280,8 @@ function duel(seed = 4) {
 function giveQuest(sim: Sim, p: Player, kind: 'devil' | 'angel', weapon: Weapon = 'sword') {
   const t = sim.totems.find((x) => x.kind === kind)!;
   const keep = { ...p.pos };
+  // Away from the others: a devil totem takes everyone who stands at it.
+  p.pos = v(p.pos.x + 30, p.pos.z);
   t.pos = v(p.pos.x + 1.5, p.pos.z);
   p.input = { ...emptyInput(), interact: true };
   sim.step(DT);

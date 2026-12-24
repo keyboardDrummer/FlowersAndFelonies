@@ -34,6 +34,7 @@ import {
   JUMP_GRAVITY,
   JUMP_MIN_HEIGHT,
   JUMP_SPEED,
+  PACK_RANGE,
   PICK_RANGE,
   Pigeon,
   pigeonAt,
@@ -69,11 +70,14 @@ import {
   DEFEND_WISH,
   HOME_RANGE,
   NEIGHBOUR_COST,
+  PACK_ENOUGH,
   PACK_JOIN,
+  PACK_PURSE,
+  PACK_WAIT,
+  PackLead,
   type Raid,
   RAID_ABREAST,
   RAID_SIGHT,
-  WarCouncil,
 } from './raids';
 import { NavGrid } from './nav';
 import { Emote, EMOTE_SECONDS } from './emotes';
@@ -418,6 +422,8 @@ export const PREFERENCE = {
   angel: { peaceful: { solo: 0.8, team: 1.2 }, aggressive: { solo: 0.8, team: 1.8 } },
   // A survival is long and safest in numbers.
   survival: { solo: 0.6, team: 1.2 },
+  /** Going after a killer for someone else: for those who help and can fight. */
+  law: { peaceful: { solo: 0.4, team: 1 }, aggressive: { solo: 1, team: 2.4 } },
 } satisfies Record<string, Lean>;
 
 /** Chance that it hides from a devil it spots (and, leading a survival, that it lies low), unless its own caution is set. */
@@ -763,10 +769,12 @@ export class BotBrain {
   targetPlayer: number | null = null;
   /** The gang it hunts a survival group with (set by the director). */
   gang: Gang | null = null;
-  /** The raid its pack of devils is on (set by the war council). */
+  /** The raid its pack of devils is on (set by the pack lead). */
   raid: Raid | null = null;
   /** A devil it chases away from its village, and until when; and whom it decided to go after, or not. */
   private enemy: { id: number; until: number } | null = null;
+  /** The devil totem it waits at for others, since when, and when it last stood there. */
+  private waiting: { totem: number; since: number; seen: number } | null = null;
   private readonly defendRolls = new Map<string, boolean>();
   /** The team it herds deer with (set by the director), and until when it does not join another. */
   team: HerdTeam | null = null;
@@ -1340,11 +1348,12 @@ export class BotBrain {
     else if (this.sightings.has(foe.id)) this.searchFor(input, foe.id);
   }
 
-  /** Marches on a village with its pack: not ahead of the others, together they are stronger. (Whoever is far behind comes later.) */
+  /** Marches with its pack on what it is after: not ahead of the others, together they are stronger. (Whoever is far behind comes later.) */
   private march(input: PlayerInput, r: Raid) {
     const p = this.player;
     const ahead = dist(p.pos, r.target);
-    if (r.members.some((m) => m !== p && within(m.pos, p.pos, 40) && dist(m.pos, r.target) > ahead + RAID_ABREAST)) return;
+    // (Nor does it wait for who is off to buy a weapon.)
+    if (r.members.some((m) => m !== p && m.carried && within(m.pos, p.pos, 40) && dist(m.pos, r.target) > ahead + RAID_ABREAST)) return;
     this.moveTo(input, r.target, false);
   }
 
@@ -1574,14 +1583,18 @@ export class BotBrain {
         if (t.kind === 'revive' || t.kind === 'judge') continue;
         const at = this.totemPos(t);
         if (!at) continue;
+        // (The law is for bots that fight, and not on itself or for itself.)
+        if (t.kind === 'law' && (!sim.world.zone.botsFight || !sim.canEnforce(p, t))) continue;
         let k = pref(t.kind);
         // These quests take a weapon of your own: anything will do for an angel, a devil needs more than a shield.
-        if (!this.armedFor(t.kind)) continue;
+        // (With a pack that others wait for it can go without: see fitsPack.)
+        const gathers = this.gathers(t);
+        if (!this.armedFor(t.kind) && !gathers) continue;
         if (t.kind === 'angel' && !devils) k *= 0.6; // no devils to hunt yet
         let cost = (dist(p.pos, at) + 5) / k;
         if (t.kind === 'survival' || (t.kind === 'devil' && sim.world.zone.war)) {
-          // A survival is better in company, and so is a pack of devils: a gathering under way, or others on the way, make it more attractive.
-          if (t.gatherUntil !== undefined) {
+          // A survival is better in company, and so is a pack of devils: others there, or on the way, make it more attractive.
+          if (gathers) {
             if (!this.canMakeGathering(t) || !this.fitsPack(t)) continue;
             cost *= 0.4;
           }
@@ -1631,7 +1644,7 @@ export class BotBrain {
   /** Whether it carries what a totem's quest takes: the totem gives no weapon. */
   private armedFor(kind: Totem['kind']): boolean {
     const c = this.player.carried;
-    return kind === 'devil' ? c !== null && c !== 'shield' : kind === 'angel' ? c !== null : true;
+    return kind === 'devil' ? c !== null && c !== 'shield' : kind === 'angel' ? c !== null : kind !== 'law' || c !== 'shield';
   }
 
   private wantSeek(): SeekKind | null {
@@ -1653,7 +1666,7 @@ export class BotBrain {
     return this.sim.players.some((q) => q !== this.player && !q.ghost && q.quest?.kind === 'devil');
   }
 
-  /** Whether q is out to kill this bot: a devil, or someone on a revenge against it. */
+  /** Whether q is out to kill this bot: a devil, or someone on a revenge against it, their own or the law's. */
   private threat(q: Player): boolean {
     if (q.ghost || !q.quest) return false;
     return q.quest.kind === 'devil' || (q.quest.kind === 'revenge' && q.quest.foe === this.player.id);
@@ -2108,12 +2121,29 @@ export class BotBrain {
     const at = this.totemPos(t) ?? t.pos;
     const d = dist(this.player.pos, at);
     if (t.gatherUntil !== undefined) {
-      // A survival or a pack is being gathered: get well inside the ring and wait for it to start.
+      // A survival is being gathered: get well inside the ring and wait for it to start.
       if (d > SURVIVAL_RANGE - 2) this.moveTo(input, at, d > 10 && this.player.stamina > 1);
       return;
     }
     this.moveTo(input, at, d > 15 && this.player.stamina > 2);
-    if (d < TOTEM_RANGE - 0.3) input.interact = true;
+    if (d < TOTEM_RANGE - 0.3 && this.readyToSetOut(t)) input.interact = true;
+  }
+
+  /**
+   * Whether it uses the totem it stands at now. In a zone at war it waits at a devil totem for others, since together they are
+   * stronger: until there are enough, or it has waited long enough. (Anyone else there may be done waiting sooner.)
+   */
+  private readyToSetOut(t: Totem): boolean {
+    const { sim } = this;
+    if (t.kind !== 'devil' || !sim.world.zone.war) return true;
+    if (this.waiting?.totem !== t.id || this.waiting.seen < sim.time - 2) this.waiting = { totem: t.id, since: sim.time, seen: sim.time };
+    this.waiting.seen = sim.time;
+    return sim.packWaiting(t).length >= PACK_ENOUGH || sim.time - this.waiting.since >= PACK_WAIT;
+  }
+
+  /** Whether others are getting together at a totem: a survival was called, or someone waits at a devil totem in a zone at war. */
+  private gathers(t: Totem): boolean {
+    return t.gatherUntil !== undefined || (this.sim.world.zone.war === true && this.sim.packWaiting(t).some((q) => q !== this.player));
   }
 
   private revive(input: PlayerInput) {
@@ -2321,8 +2351,8 @@ export class BotBrain {
       return true;
     }
     if (!disarmed && p.quest) return false;
-    // On its way to join a survival gathering: join first (the group needs it there in time), buy later.
-    if (!busy(p) && this.goal?.kind === 'totem' && this.goal.totem.kind === 'survival') return false;
+    // On its way to join a survival or a pack: join first (the group needs it there in time), buy later.
+    if (!busy(p) && this.goal?.kind === 'totem' && (this.goal.totem.kind === 'survival' || this.gathers(this.goal.totem))) return false;
     const key = this.armKey();
     if (this.armRoll?.key !== key) this.armRoll = { key, wants: disarmed || this.rng.next() < lean(unarmed ? ARM_WISH_UNARMED : ARM_WISH, this.personality) };
     if (!this.armRoll.wants && !disarmed) return false;
@@ -2494,33 +2524,38 @@ export class BotBrain {
 
   // ---- survival ------------------------------------------------------------------
 
-  /** Whether the bot can get inside a gathering's ring before the survival starts. */
+  /** Whether the bot can get inside a gathering's ring before the survival starts, or while others would still wait for a pack. */
   private canMakeGathering(t: Totem): boolean {
     const p = this.player;
-    const d = Math.max(0, dist(p.pos, t.pos) - (SURVIVAL_RANGE - 2));
-    const left = t.gatherUntil! - this.sim.time - 0.5;
+    const d = Math.max(0, dist(p.pos, t.pos) - (t.kind === 'devil' ? PACK_RANGE : SURVIVAL_RANGE - 2));
+    const left = t.gatherUntil === undefined ? PACK_WAIT : t.gatherUntil - this.sim.time - 0.5;
     // In plain shoes the sprint is soon over: walking after that.
     const sprint = p.boots === 'plain' ? Math.min(left, p.stamina) : left;
     return d < (sprint * sprintSpeed(p.skills) + (left - sprint) * WALK_SPEED) * 0.85;
   }
 
-  /** Whether it can go with who calls at a devil totem: armed, and not of another village. (Any other gathering is for everyone.) */
+  /** Whether it can go with who waits at a devil totem: with a weapon or the coins for one, and none of them of another village. (Any other gathering is for everyone.) */
   private fitsPack(t: Totem): boolean {
     if (t.kind !== 'devil') return true;
-    const home = this.sim.player(t.gatherBy ?? -1)?.village;
-    return this.armedFor('devil') && (!home || !this.player.village || home === this.player.village);
+    const home = this.player.village;
+    return (this.armedFor('devil') || this.canArm()) && (!home || this.sim.packWaiting(t).every((q) => !q.village || q.village === home));
   }
 
-  /** A bot that sees a survival, or a pack of devils, being gathered may go and join it. */
+  /** Whether it can buy a weapon to kill with somewhere, with coins to spare: it does so on the way. */
+  private canArm(): boolean {
+    return this.player.coins >= PACK_PURSE && this.sim.shacks.some((s) => s.kind === 'melee' || s.kind === 'ranged');
+  }
+
+  /** A bot that sees a survival being gathered, or others waiting at a devil totem, may go and join them. */
   private maybeJoinSurvival() {
     const p = this.player;
     if (p.ghost || p.crown || busy(p) || p.ritual || this.gang || this.shooting || this.protecting) return;
-    if (this.goal?.kind === 'totem' && this.goal.totem.gatherUntil !== undefined) return;
+    if (this.goal?.kind === 'totem' && this.gathers(this.goal.totem)) return;
     for (const t of this.sim.totems) {
-      // The call is heard some way off, and the gathering is seen from further than a totem.
-      const noticed = this.sim.canSeeTotem(p, t) || within(p.pos, t.pos, t.kind === 'devil' ? PACK_CALL_RANGE : SURVIVAL_CALL_RANGE);
-      if (t.gatherUntil === undefined || !noticed || !this.canMakeGathering(t) || !this.fitsPack(t)) continue;
-      const key = `${t.id}@${t.gatherUntil}`;
+      // The call for a survival is heard some way off, and a gathering is seen from further than a totem.
+      const noticed = this.sim.canSeeTotem(p, t) || (t.kind === 'survival' && within(p.pos, t.pos, SURVIVAL_CALL_RANGE));
+      if (!this.gathers(t) || !noticed || !this.canMakeGathering(t) || !this.fitsPack(t)) continue;
+      const key = `${t.id}@${t.gatherUntil ?? t.readyAt}`;
       if (!this.joinRolls.has(key)) {
         if (this.joinRolls.size > 50) this.joinRolls.clear();
         // Mid-hunt, it is less tempting.
@@ -2745,7 +2780,8 @@ export class BotBrain {
     }
     const victim = this.pickVictim();
     const raid = p.quest?.kind === 'devil' ? this.raid : null;
-    if (raid && !raid.there && !(victim?.seen && within(p.pos, victim.q.pos, RAID_SIGHT))) {
+    // (Whoever is still on the way when the first of them get there goes on.)
+    if (raid && (!raid.there || (raid.on && !within(p.pos, raid.target, WRECK_RANGE))) && !(victim?.seen && within(p.pos, victim.q.pos, RAID_SIGHT))) {
       this.search = null;
       this.march(input, raid);
       return;
@@ -3846,7 +3882,7 @@ export class AIDirector {
   private readonly rng: Rng;
   readonly nav: NavGrid;
   /** Where the packs of devils go. */
-  readonly council = new WarCouncil(this);
+  readonly packs = new PackLead(this);
   /** Whether bots make and take contracts for each other (off: to measure what those do). */
   contractsOn = true;
 
@@ -3961,7 +3997,7 @@ export class AIDirector {
       this.crowdTimer = 0.5;
       this.countCrowds();
       this.organizeGangs();
-      this.council.update();
+      this.packs.update();
       this.countShacks();
     }
     this.teamTimer -= dt;

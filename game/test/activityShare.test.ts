@@ -27,7 +27,7 @@ function classOf(p: Player, b: BotBrain, riskyCrowns = false): { cls: Class; wha
   if (p.quest) return { cls: 'dangerous', what: p.quest.kind };
   if (p.duel) return { cls: 'dangerous', what: 'duel' };
   const m: string = b.mode;
-  if (m === 'gang' || m === 'mark' || m === 'guard' || m === 'totem' || m === 'war') return { cls: 'dangerous', what: m };
+  if (m === 'gang' || m === 'mark' || m === 'guard' || m === 'totem' || m === 'defend') return { cls: 'dangerous', what: m };
   if (AS_RISKY.includes(m)) return { cls: 'risky', what: m };
   if (m === 'crown' && riskyCrowns) return { cls: 'risky', what: m };
   if (p.steal || m === 'steal') return { cls: 'risky', what: 'steal' };
@@ -97,7 +97,9 @@ describe.runIf(env.SHARE_ZONE)('what players do', () => {
         if (e.seq <= seq) continue;
         seq = e.seq;
         if (!on) continue;
-        if (['kill', 'revenge', 'steal', 'disarm', 'shackDown', 'survival'].includes(e.type)) add(`n.${e.type}`);
+        if (['kill', 'revenge', 'law', 'steal', 'disarm', 'shackDown', 'survival'].includes(e.type)) add(`n.${e.type}`);
+        if (e.type === 'revenge' && / is after /.test(e.text)) add('n.lawTaken');
+        if (e.type === 'kill' && /: justice!/.test(e.text)) add('n.justice');
         if (e.type === 'quest') add(`n.${/devil/.test(e.text) ? 'devilQuest' : 'angelQuest'}`);
         if (e.type === 'kill') {
           const d = doing.get(e.involves[e.involves.length - 1])!;

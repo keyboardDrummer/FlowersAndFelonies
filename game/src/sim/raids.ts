@@ -1,6 +1,7 @@
 /**
- * Where bots go as a pack of devils (the rules are in rules/packs.ts): to the nearest village that is not their own, together. There
- * they do what any devil does. When it is gone, or there is nothing left to do, they go on to the next.
+ * Where bots go as a pack of devils (the rules are in rules/packs.ts): together, to where there are buildings to bring down that
+ * are not their own. That is mostly another village, or a shop by itself when that is closer. There they do what any devil does.
+ * When it is gone, they go on to the next. Nothing here starts a raid: that takes players who set out from a devil totem.
  */
 import type { AIDirector } from './ai';
 import type { Lean } from './ai';
@@ -8,16 +9,22 @@ import {
   add,
   dist,
   scale,
+  sub,
   Vec2,
   within,
   wrap,
-  wrapDelta,
 } from './math';
-import { Village, villages } from './shops';
-import type { Player } from './sim';
+import { Shack, shackSpec } from './shacks';
+import { villages } from './shops';
+import type { Player, Sim } from './sim';
 
-/** The chance that a bot answers a call for a pack (one roll for each call), if its own village or none is calling. */
+/** The chance that a bot joins those who wait at a devil totem (one roll for each time the totem comes up), if they are of its own village or none. */
 export const PACK_JOIN: Lean = { peaceful: { solo: 0.15, team: 0.45 }, aggressive: { solo: 0.7, team: 0.95 } };
+/** How long a bot waits there for others to come (seconds), and with how many it waits no longer. */
+export const PACK_WAIT = 20;
+export const PACK_ENOUGH = 4;
+/** Without a weapon it goes along only with this many coins, to buy one on the way. */
+export const PACK_PURSE = 100;
 /** How likely a bot is to go for a devil near its own village (one roll for each). */
 export const DEFEND_WISH: Lean = { peaceful: 0.5, aggressive: 1 };
 /** It goes for devils it sees within this far (meters) and this close to its village, for this long (seconds). */
@@ -32,14 +39,19 @@ export const RAID_ABREAST = 9;
 export const NEIGHBOUR_COST = 25;
 /** They are there within this far of the square (meters). */
 const RAID_NEAR = 18;
+/** A village with twice the shops is worth a walk that is longer by the first walk and this (meters). */
+const RAID_WALK = 30;
 
 export interface Raid {
-  /** The pack (see Quest.group), and the village it is after. */
+  /** The pack (see Quest.group), and what it is after (see Prey.key); empty: nothing. */
   group: string;
   on: string;
   target: Vec2;
   members: Player[];
   there: boolean;
+  /** For the statistics: whether they ever had somewhere to go, and got there. */
+  sent: boolean;
+  arrived: boolean;
 }
 
 /** The village most of them belong to, if any. */
@@ -49,13 +61,28 @@ function homeOf(members: Player[]): string | undefined {
   return [...count].sort((a, b) => b[1] - a[1])[0]?.[0];
 }
 
-export class WarCouncil {
+/** Buildings worth a raid: a village, or one that stands by itself. */
+interface Prey {
+  key: string;
+  center: Vec2;
+  shacks: Shack[];
+}
+
+function preyIn(sim: Sim): Prey[] {
+  const all: Prey[] = villages(sim.shacks).map((v) => ({ key: v.name, center: v.center, shacks: v.shops }));
+  const inVillage = new Set(all.flatMap((v) => v.shacks));
+  for (const s of sim.shacks) if (shackSpec(s.kind).botsWreck && !inVillage.has(s)) all.push({ key: `#${s.id}`, center: s.pos, shacks: [s] });
+  return all;
+}
+
+export class PackLead {
   readonly raids = new Map<string, Raid>();
-  readonly stats = { packs: 0, members: 0, raids: 0, arrived: 0 };
+  /** Packs so far, their members, those of 3 or more, those with somewhere to go, and those that got there. */
+  readonly stats = { packs: 0, members: 0, big: 0, raids: 0, arrived: 0 };
 
   constructor(private readonly director: AIDirector) {}
 
-  /** Gives every pack a village to go to, for as long as it is out. */
+  /** Every pack picks where to go, for as long as it is out. */
   update() {
     const { sim, brains } = this.director;
     if (!sim.world.zone.war) return;
@@ -65,36 +92,39 @@ export class WarCouncil {
       if (group !== undefined) packs.set(group, [...(packs.get(group) ?? []), p]);
     }
     for (const id of this.raids.keys()) if (!packs.has(id)) this.raids.delete(id);
-    const all = packs.size ? villages(sim.shacks) : [];
+    const all = packs.size ? preyIn(sim) : [];
     for (const [group, members] of packs) {
       let r = this.raids.get(group);
       if (r) r.members = members;
-      if (!r || !all.some((v) => v.name === r!.on)) {
+      if (!r || !all.some((v) => v.key === r!.on)) {
         const to = this.pick(members, all);
         if (!r) {
           this.stats.packs++;
           this.stats.members += members.length;
+          if (members.length >= 3) this.stats.big++;
         }
-        // (With no village to go to, they are devils like any other.)
-        r = { group, on: to?.name ?? '', target: to?.center ?? members[0].pos, members, there: !to };
-        if (to) this.stats.raids++;
+        if (to && !r?.sent) this.stats.raids++;
+        // (With nowhere to go, they are devils like any other.)
+        r = { group, on: to?.key ?? '', target: to?.center ?? members[0].pos, members, there: !to, sent: !!to || !!r?.sent, arrived: !!r?.arrived };
         this.raids.set(group, r);
       }
       if (!r.there && members.some((p) => within(p.pos, r!.target, RAID_NEAR))) {
         r.there = true;
-        this.stats.arrived++;
+        if (!r.arrived) this.stats.arrived++;
+        r.arrived = true;
       }
     }
     for (const b of brains) b.raid = (b.player.quest?.kind === 'devil' && !b.player.ghost && this.raids.get(b.player.quest.group ?? '')) || null;
   }
 
-  /** The nearest village that is not that of most of them, and where none of them has a shop. */
-  private pick(members: Player[], all: Village[]): Village | undefined {
+  /** The buildings with the most to divide for the walk, but not of the village of most of them, nor where any of them has one. */
+  private pick(members: Player[], all: Prey[]): Prey | undefined {
     const home = homeOf(members);
     const from = members[0].pos;
-    const middle = wrap(add(from, scale(members.reduce((a, p) => add(a, wrapDelta(from, p.pos)), { x: 0, z: 0 }), 1 / members.length)));
+    const middle = wrap(add(from, scale(members.reduce((a, p) => add(a, sub(p.pos, from)), { x: 0, z: 0 }), 1 / members.length)));
+    const worth = (v: Prey) => v.shacks.length / (RAID_WALK + dist(v.center, middle));
     return all
-      .filter((v) => v.name !== home && !v.shops.some((s) => members.some((p) => p.id === s.owner)))
-      .sort((a, b) => dist(a.center, middle) - dist(b.center, middle))[0];
+      .filter((v) => !v.shacks.some((s) => (home && s.village === home) || members.some((p) => p.id === s.owner)))
+      .sort((a, b) => worth(b) - worth(a))[0];
   }
 }

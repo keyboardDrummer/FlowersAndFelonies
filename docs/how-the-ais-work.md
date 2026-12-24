@@ -90,12 +90,14 @@ It builds where it happens to be. If that is within 40 m of a lightning rod that
 
 **In all three zones bots build villages instead** (`game/src/sim/keepers.ts`); what is above goes only for playtests. A bot without a shop looks at places near the games and at the villages there are, and picks the shop and place that would earn the most: many players closer to it than to another shop of the kind, and preferably next to other shops. It walks there and builds around a square, with the front to the middle. A bot that has a shop only builds more in the same village. Shops of a kind stay 95 m apart; a bot on its way gives up when someone was first close by. Once a village has two shops, whoever has one there and coins to spare (600) puts a waypoint on the square and lays up to two roads to games close by. The three minutes in which a lost shop's place stays open hold here too.
 
-**War in Frozen Hell** (`game/src/sim/raids.ts`). Bots fight for the village where they have a shop or last bought something, and shop at the enemy's only if their own is 60 m further. With a weapon that kills:
+**Raids in Frozen Hell** (`game/src/sim/rules/packs.ts`, and `raids.ts` for bots). Nothing schedules a raid. They come from devil totems, which take a group there: who gets coins together for killing and wrecking goes where the people and the buildings are.
 
-- **They go for an enemy they see within 40 m**: 20% of the peaceful and 95% of the aggressive ones (one roll for each enemy), or 60% and 100% when the enemy is within 45 m of their own village. They give up after 15 seconds without a fresh look.
-- **They raid.** About every 45 seconds a village calls up 4 to 10 of its bots that are free and up for it (20 to 100%, team players and aggressive ones most). Those without a weapon buy one first. They gather on the square for up to 45 seconds, march on the nearest other village, wait for whoever falls behind, and stay for a minute. On the way they only fight who comes within 20 m.
+- **They wait for each other.** Whoever presses E at a devil totem sets out at once, with all who stand there. A bot that likes devil quests goes to one it knows, with a weapon that kills, and waits there for up to 20 seconds, or until there are 4. Then it presses, alone if need be.
+- **They join.** A bot that sees others wait (from three times as far as a totem without them) rolls once whether to go there: from 15% (hermits) to 95% (pack hunters). Only if none of them is of another village, and with a weapon, or 100 coins to buy one on the way.
+- **They go together** to the buildings that are the most worth the walk: another village, or a shop by itself when that is much closer. Not to their own village, or where a member has a building. Whoever is ahead waits. On the way they only fight who comes within 15 m.
+- **They wreck.** There, a devil brings down the nearest building, unless a victim is within 10 m. When nothing is left, the pack moves on to the next place.
+- **The village defends itself.** An armed bot without a quest goes for a devil it sees within 40 m that is within 45 m of its village: 50% of the peaceful and all of the aggressive ones. They give up after 15 seconds without a fresh look.
 - **In a melee** a bot with a friend in the way walks around the enemy until it can strike.
-- A devil spares the shops of its own village.
 
 **Prices.** Every two and a half minutes, between two games, a bot passes by its shops and sets the prices to what would earn the most from the players around, given what other shops ask: at most 10% up or down at a time (a new shop: anything). As customers, bots count a dearer shop as further away: 1 coin is 2 meters.
 
@@ -224,6 +226,7 @@ In every zone, but how often differs (`Zone.thieves`): most in Frozen Hell, half
 ### Contracts bots make for each other
 
 - **Protecting shops.** Where many devils roam (3 or more devil totems: the warzone), a bot that owns a shop offers 50 coins a minute for 3 minutes to whoever protects it, against 200 coins if it goes down. It makes a new contract when one ends, as long as it has the coins. It wants one protector: each one more would cost it as much again.
+- **The law.** When someone who could take revenge comes back without it, a law totem stands there for 3 minutes. A bot that finds one may take it and hunt the killer, as if it were its own revenge: team players who like to fight most (2.4 times closer), hermits least (0.4). Not in the Meadows, where bots attack nobody.
 - **Rewards on a killer.** A bot that comes back to life without swearing revenge, though it could have (so not after a devil or a duel), puts 150 coins on its killer now and then, for any number of hunters (peaceful bots 25% of the time, aggressive ones 10%).
 - **Taking a contract.** An armed bot with nothing else on its hands notices a contract within 50 m, and judges the price, also of contracts humans make. Protecting must leave at least 20 coins a minute after what it expects to lose; a kill must pay at least 60. Then it rolls once per contract: team players like to protect, aggressive bots like to kill.
 - **Standing guard.** A protector stays within 16 m, picks flowers that grow there, and fights devils that come within 35 m and anyone who just hit the building.

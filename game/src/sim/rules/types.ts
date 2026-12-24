@@ -22,7 +22,7 @@ export interface Unwelcome {
 }
 /** From this far off an emoji over someone's head is noticed (name tags show up to 45 m). */
 export const EMOTE_RANGE = 30;
-export type TotemKind = 'devil' | 'angel' | 'revive' | 'survival' | 'judge';
+export type TotemKind = 'devil' | 'angel' | 'revive' | 'survival' | 'judge' | 'law';
 export type Item = Weapon | 'slingshot';
 export type Sport = 'pigeons';
 export type QuestKind = 'devil' | 'angel' | 'revenge' | 'survival';
@@ -113,6 +113,8 @@ export interface Quest {
   revealAt?: number;
   /** The killer a revenge is on (player id). */
   foe?: number;
+  /** A revenge someone else left, taken at a law totem: whose killing it is for (player id). */
+  law?: number;
   /** During a revenge: the compass to the killer shows until this time. */
   compassUntil?: number;
 }
@@ -319,6 +321,7 @@ export type EventType =
   | 'duel'
   | 'duelEnd'
   | 'revenge'
+  | 'law'
   | 'gather'
   | 'survival'
   | 'reveal'

@@ -314,6 +314,7 @@ export class Sim {
     this.duelHands();
     this.matchDuels();
     this.stepGatherings();
+    this.stepLaw();
     this.stepContracts();
     this.keepNeutralShacks();
     this.stepWar();

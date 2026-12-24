@@ -1,26 +1,26 @@
 /**
- * Packs of devils, in a zone at war (see `war` in ../zones.ts).
+ * Packs of devils: a devil totem takes everyone who stands at it.
  *
- * There a devil's quest is taken together, like a survival: someone calls at a devil totem, and whoever stands close to it when the
- * countdown runs out is in the pack. Its members are paid for killing anyone but each other, and they divide what they get for
- * the buildings they bring down. People and shops are found together in villages, so that is where a pack goes: nothing else
- * makes villages raid each other. Whoever kills without a pack earns nothing by it, and their victim may take revenge.
+ * The moment someone presses E there, all who stand in its ring are devils together. There is no countdown: anyone can press at any
+ * time, so a group only sets out as one if all of them want to, and wait for each other. Its members are paid for killing anyone but
+ * each other, and they divide what they get for the buildings they bring down, but for their own. People and shops are found
+ * together in villages, so that is where a pack goes: nothing else makes villages raid each other.
  */
 import { within } from '../math';
 import type { Shack } from '../shacks';
 import type { Sim } from '../sim';
 import { OnSim } from './onSim';
-import { SURVIVAL_RANGE } from './survival';
-import type { Totem } from './totems';
+import { DEVIL_QUEST_SECONDS, QUEST_TOTEM_RESPAWN, Totem } from './totems';
 import type { Player } from './types';
 
-/** How long a pack has: longer than a devil alone, since it has to walk to a village together. */
+/** Who stands this close to a devil totem when someone uses it is in the pack (meters). */
+export const PACK_RANGE = 4;
+/** How long a devil's quest lasts in a zone at war (see `war` in ../zones.ts): longer than elsewhere, for the walk to a village. */
 export const PACK_SECONDS = 120;
-/** How long they wait at the totem for whoever wants to come, and how far away their call is heard. */
-export const PACK_GATHER_SECONDS = 25;
-export const PACK_CALL_RANGE = 100;
-/** A devil totem comes back somewhere else this long after its pack set out. */
+/** A devil totem comes back somewhere else this long after its pack set out, in a zone at war. */
 export const PACK_TOTEM_RESPAWN = 60;
+/** The news that a pack set out goes this far (meters). */
+export const PACK_NEWS_RANGE = 100;
 
 export class PackRules extends OnSim {
   /** The living members of p's pack, p included; empty if p is not in one. */
@@ -33,29 +33,26 @@ export class PackRules extends OnSim {
     return p.quest?.kind === 'devil' && q.quest?.kind === 'devil' && p.quest.group !== undefined && p.quest.group === q.quest.group;
   }
 
-  /** Someone calls for a pack at a devil totem: whoever stands close when it runs out is in. */
-  callPack(this: Sim, p: Player, t: Totem) {
-    t.gatherUntil = this.time + PACK_GATHER_SECONDS;
-    t.gatherBy = p.id;
-    p.pickTarget = null;
-    p.pickProgress = 0;
-    this.log('gather', `${p.name} calls for a pack of devils: stand close to the totem to join, it sets out in ${PACK_GATHER_SECONDS} s`, 'bad', [p.id], t.pos);
+  /** Who stands at a devil totem, and would be in the pack if someone used it now. */
+  packWaiting(this: Sim, t: Totem): Player[] {
+    if (t.kind !== 'devil' || t.readyAt > this.time) return [];
+    return this.players.filter((q) => !q.ghost && !q.quest && !q.ride && within(q.pos, t.pos, PACK_RANGE));
   }
 
-  /** The countdown at a devil totem ran out: whoever is there is a devil now. */
-  startPack(this: Sim, t: Totem) {
-    const members = this.players.filter((q) => !q.ghost && !q.quest && !this.aloft(q) && within(q.pos, t.pos, SURVIVAL_RANGE));
-    t.gatherUntil = undefined;
-    t.gatherBy = undefined;
-    if (!members.length) {
-      this.log('gather', 'Nobody was at the devil totem when the pack was to set out', 'info', [], t.pos);
-      return;
-    }
+  /** p uses a devil totem: whoever stands there is a devil now. */
+  startPack(this: Sim, p: Player, t: Totem) {
+    const { war } = this.world.zone;
+    const members = [p, ...this.packWaiting(t).filter((q) => q !== p)];
     const group = `${t.id}@${this.time.toFixed(2)}`;
-    for (const q of members) q.quest = { kind: 'devil', until: this.time + PACK_SECONDS, count: 0, group };
-    const names = members.map((q) => q.name).join(', ');
-    this.log('pack', members.length > 1 ? `A pack of ${members.length} devils is out: ${names}` : `${names} is out as a devil, alone`, 'bad', members.map((q) => q.id), t.pos);
-    this.relocateTotem(t, PACK_TOTEM_RESPAWN);
+    for (const q of members) {
+      q.quest = { kind: 'devil', until: this.time + (war ? PACK_SECONDS : DEVIL_QUEST_SECONDS), count: 0, group };
+      q.pickTarget = null;
+      q.pickProgress = 0;
+      q.seek = null;
+    }
+    if (members.length > 1) this.log('pack', `A pack of ${members.length} devils is out: ${members.map((q) => q.name).join(', ')}`, 'bad', members.map((q) => q.id), t.pos);
+    else this.log('quest', `${p.name} took the devil's quest: every kill takes coins`, 'bad', [p.id], t.pos);
+    this.relocateTotem(t, war ? PACK_TOTEM_RESPAWN : QUEST_TOTEM_RESPAWN);
   }
 
   /**
