@@ -2,7 +2,7 @@
  * Zones: the start, average and warzone (see designerGuide.md), which players know as Frozen Hell. For now each zone is a game of its own:
  * there are three public games to choose from, and a private game is played in one of them.
  *
- * A zone forbids nothing: anyone can attack anyone in all of them. It sets the circumstances: which games
+ * A zone forbids players nothing: anyone can attack anyone in all of them, though bots do not in the start zone. It sets the circumstances: which games
  * are around and what they pay, how open the land is, and how far it is to a weapon or back to life.
  */
 import { BOT_KINDS, NEUTRAL_KINDS, ShackKind } from '../buildings';
@@ -49,6 +49,11 @@ export interface Zone {
   reviveDistance: number;
   /** How keen bots are on a duel with each other there, against the usual. (A human who calls gets the usual answer.) */
   duelWish: number;
+  /**
+   * Whether bots attack players there. Where they do not, they take no revenge and no contracts, and the angry ones
+   * use only their slingshot, which kills nobody. Humans can attack anyone, and a duel is a duel.
+   */
+  botsFight: boolean;
   /** The kinds of which a neutral shack stands there while no player has built one (see Sim.keepNeutralShacks). */
   neutralShacks: ShackKind[];
   /** The shacks bots build when there are too few (see playersPer in ../buildings, and REBUILD_WAIT in ai.ts). */
@@ -70,6 +75,7 @@ export const PLAIN: Zone = {
   totems: {},
   reviveDistance: 40,
   duelWish: 1,
+  botsFight: true,
   neutralShacks: [],
   botShacks: BOT_KINDS,
   terrain: USUAL_LAND,
@@ -87,7 +93,7 @@ export const ZONES: (Zone & { id: ZoneId })[] = [
     name: 'Start',
     title: 'Start zone',
     blurb: 'Sunny meadows with long views, and two roaming storm clouds. Safe games: flower hunts, pigeon shoots, keep-up, herding, hidden crowns and mushrooms.',
-    danger: 'Nobody is paid to attack you; mind the lightning',
+    danger: 'AI players do not kill you here; mind the lightning',
     multiplier: { soloSafe: 1, cooperativeSafe: 1, competitiveSafe: 1, competitiveRisky: 1, competitiveDangerous: 1 },
     halfSize: 130,
     games: { blooms: 3, mushrooms: 3, herds: 2, shootSpots: 3, ballFields: 3, crowns: 2 },
@@ -95,6 +101,7 @@ export const ZONES: (Zone & { id: ZoneId })[] = [
     storms: 2,
     reviveDistance: 28,
     duelWish: 0,
+    botsFight: false,
     neutralShacks: NEUTRAL_KINDS,
     botShacks: BOT_KINDS,
     terrain: { hills: 0.6, boulders: 73, trees: 345, grove: 0.5, open: 0.045, blossom: 0.9, bridgeEvery: 40 },
@@ -111,6 +118,7 @@ export const ZONES: (Zone & { id: ZoneId })[] = [
     storms: 1,
     reviveDistance: 40,
     duelWish: 0.35,
+    botsFight: true,
     neutralShacks: NEUTRAL_KINDS,
     botShacks: BOT_KINDS,
     terrain: USUAL_LAND,
@@ -126,6 +134,7 @@ export const ZONES: (Zone & { id: ZoneId })[] = [
     totems: { devil: 6, angel: 0, survival: 3, judge: 1 },
     reviveDistance: 58,
     duelWish: 1,
+    botsFight: true,
     neutralShacks: NEUTRAL_KINDS,
     botShacks: BOT_KINDS,
     terrain: { hills: 1.3, boulders: 420, trees: 1500, grove: 0.95, open: 0.2, blossom: 0, bridgeEvery: 85 },

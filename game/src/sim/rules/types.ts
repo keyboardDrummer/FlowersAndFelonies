@@ -13,6 +13,13 @@ import { Weapon } from '../weapons';
 import { VehicleKind } from './bikes';
 
 export type Cover = 'bush' | 'tree';
+/** The places that can be too full for another player. */
+export type CrowdedPlace = 'bloom' | 'shoot' | 'ball' | 'crown';
+/** Why bots are angry at someone: the full place they walked into, and who are out to kill them for it (player ids). */
+export interface Unwelcome {
+  place: CrowdedPlace;
+  hunters: number[];
+}
 /** From this far off an emoji over someone's head is noticed (name tags show up to 45 m). */
 export const EMOTE_RANGE = 30;
 export type TotemKind = 'devil' | 'angel' | 'revive' | 'survival' | 'judge';
@@ -205,6 +212,8 @@ export interface Player {
   item: Item | null;
   /** The emoji over their head, until the given time. */
   emote: { kind: Emote; until: number } | null;
+  /** Bots are angry at them for joining a full place. Kept while they are a ghost, to tell what they were killed for. */
+  unwelcome: Unwelcome | null;
   /** Stunned by a slingshot stone until this time: they cannot move or act. 0: never stunned. */
   stunnedUntil: number;
   quest: Quest | null;

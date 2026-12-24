@@ -103,7 +103,7 @@ What this tells us:
 
 # Zones
 
-The world has three zones, which go up in both competitiveness and danger: **start**, **average** and **warzone**. The start zone offers only safe games: new players first learn the world without being drawn into games that cost them their things or their life. Nothing forbids stealing or dueling there, but no place or quest invites players to it. All numbers below are starting points to be tuned by playtesting.
+The world has three zones, which go up in both competitiveness and danger: **start**, **average** and **warzone**. The start zone offers only safe games: new players first learn the world without being drawn into games that cost them their things or their life. AI players attack nobody there: when annoyed they use only their slingshot, which kills nobody. Nothing forbids stealing or dueling there, but no place or quest invites players to it. All numbers below are starting points to be tuned by playtesting.
 
 ## Which games are in each zone
 

@@ -188,6 +188,7 @@ export class Sim {
       ride: null,
       item: 'slingshot',
       emote: null,
+      unwelcome: null,
       stunnedUntil: 0,
       quest: null,
       duel: null,

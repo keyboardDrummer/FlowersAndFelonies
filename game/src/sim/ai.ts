@@ -27,6 +27,7 @@ import {
   BALL_TOUCH_RADIUS,
   BallField,
   BLOOM_RADIUS,
+  CrowdedPlace,
   DroppedWeapon,
   emptyInput,
   EventType,
@@ -758,7 +759,7 @@ export class BotBrain {
   /** An emoji to show, to whom, and until when it turns to them. */
   private shows: { emote: Emote | null; to: number; until: number } | null = null;
   /** Someone who angered it, whom it is out to kill until then. */
-  rage: { id: number; until: number } | null = null;
+  rage: { id: number; until: number; place: CrowdedPlace } | null = null;
   /** Someone it shoots a stone at to drive them off, and whether it is drawing for that now. */
   private stoneFor: { id: number; until: number; drawing: boolean } | null = null;
   /** One roll per devil quest: whether to hide from it. */
@@ -967,10 +968,15 @@ export class BotBrain {
     );
   }
 
-  /** Has it go and kill h, with the weapon it carries. */
-  attack(h: Player) {
+  /** Has it go and kill h, who joined a full place, with the weapon it carries. */
+  attack(h: Player, place: CrowdedPlace) {
     this.show('angry', h);
-    this.rage = { id: h.id, until: this.sim.time + RAGE_SECONDS };
+    this.rage = { id: h.id, until: this.sim.time + RAGE_SECONDS, place };
+  }
+
+  /** Whether it attacks q at all: not in a zone where bots do not fight, but for a duel, which both agreed to. */
+  private mayFight(q: Player): boolean {
+    return this.sim.world.zone.botsFight || this.sim.duelFoe(this.player) === q;
   }
 
   /** Up in a zeppelin, where only a shot gets to them. */
@@ -1164,11 +1170,11 @@ export class BotBrain {
     return o.pay - loss / minutes >= PROTECT_WAGE && p.coins >= o.stake;
   }
 
-  /** Whether it is free to take on someone's contract. */
+  /** Whether it is free to take on someone's contract, which may ask it to fight. */
   private freeForContract(): boolean {
     const p = this.player;
     return (
-      !p.ghost && !p.crown && !busy(p) && !p.ride && !this.only && !this.team && !this.gang && !this.shooting && !this.rodErrand && !this.protecting &&
+      this.sim.world.zone.botsFight && !p.ghost && !p.crown && !busy(p) && !p.ride && !this.only && !this.team && !this.gang && !this.shooting && !this.rodErrand && !this.protecting &&
       this.goal?.kind !== 'totem' && killer(p.carried) && this.makesContracts()
     );
   }
@@ -2044,7 +2050,7 @@ export class BotBrain {
   private takeRevenge(input: PlayerInput): boolean {
     const sim = this.sim;
     const p = this.player;
-    if (!sim.canTakeRevenge(p)) return false;
+    if (!sim.canTakeRevenge(p) || !sim.world.zone.botsFight) return false;
     if (this.revengeRoll?.deaths !== p.stats.deaths) {
       this.revengeRoll = { deaths: p.stats.deaths, wants: this.rng.next() < lean(REVENGE_WISH, this.personality) };
     }
@@ -2724,8 +2730,8 @@ export class BotBrain {
     const d = dist(p.pos, q.pos);
     const toQ = heading(sub(q.pos, p.pos));
     const cls = weaponClass(p.item);
-    // A kill that pays nothing is not worth trying: keep away instead.
-    if (!cls || !(sim.killPays(p, q) || this.rage?.id === q.id)) {
+    // A kill that pays nothing is not worth trying, and in some zones bots do not fight: keep away instead.
+    if (!cls || !this.mayFight(q) || !(sim.killPays(p, q) || this.rage?.id === q.id)) {
       this.steer(input, add(p.pos, scale(norm(sub(p.pos, q.pos)), 4)), d < 12 && p.stamina > 0.5);
       return;
     }
