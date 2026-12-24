@@ -13,7 +13,7 @@ import {
 } from '../cosmetics';
 import { dist, Vec2, within } from '../math';
 import { Shack, shackFor } from '../shacks';
-import { ownerCut, priceAt, soldOut } from '../shops';
+import { ownerCut, priceAt } from '../shops';
 import type { Sim } from '../sim';
 import { FREE_TRACK, track } from '../tracks';
 import {
@@ -61,15 +61,9 @@ export class ShoppingRules extends OnSim {
     return c ? price(c, p.owned.length) : Infinity;
   }
 
-  /** Whether the shop p stands at has something left to sell. */
-  openAt(this: Sim, p: Player): boolean {
-    const s = this.shackAt(p);
-    return !!s && !soldOut(s);
-  }
-
   /** Whether the player can buy an item right now. */
   canBuy(this: Sim, p: Player, id: string): boolean {
-    return !!this.shopAt(p) && this.openAt(p) && !p.owned.includes(id) && p.coins >= this.priceFor(p, id);
+    return !!this.shopAt(p) && !p.owned.includes(id) && p.coins >= this.priceFor(p, id);
   }
 
   /**
@@ -94,13 +88,13 @@ export class ShoppingRules extends OnSim {
   /** Whether the player can buy this weapon right now: at a shack that sells it, with the coins, and not carrying one already. */
   canArm(this: Sim, p: Player, id: Weapon): boolean {
     const w = weaponSpec(id);
-    return !!w && this.shackAt(p)?.kind === shackFor(id) && this.openAt(p) && p.coins >= this.askedPrice(p, w.price);
+    return !!w && this.shackAt(p)?.kind === shackFor(id) && p.coins >= this.askedPrice(p, w.price);
   }
 
   /** Whether the player can buy these boots right now: at a cobbler, with the coins. (The same kind again: a new pair.) */
   canShoe(this: Sim, p: Player, id: Boot): boolean {
     const b = bootSpec(id);
-    return !!b && b.price > 0 && this.shackAt(p)?.kind === 'boots' && this.openAt(p) && p.coins >= this.askedPrice(p, b.price);
+    return !!b && b.price > 0 && this.shackAt(p)?.kind === 'boots' && p.coins >= this.askedPrice(p, b.price);
   }
 
   buy(this: Sim, p: Player, id: string) {
@@ -198,7 +192,6 @@ export class ShoppingRules extends OnSim {
    */
   payBuilder(this: Sim, p: Player, list: number): { player: Player; share: number } | undefined {
     const shack = this.shackAt(p);
-    if (shack) this.takeStock(shack);
     const owner = !shack || shack.owner === p.id ? undefined : this.player(shack.owner);
     if (!shack || !owner) return undefined;
     // It adds up over sales, and is paid in whole coins. (The bit extra is for rounding errors.)

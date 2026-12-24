@@ -65,9 +65,6 @@ export interface Shack {
   earned: number;
   /** A shop only: its prices, against the usual ones (see shops.ts). */
   price: number;
-  /** A shop only: how many goods are left on its shelves, and since when there are none. */
-  stock: number;
-  emptySince?: number;
   /** A lightning rod only: a storm has come by. It is gone once no storm reaches it any more. */
   spent?: boolean;
   /** A monument only: its size, looks and text. */

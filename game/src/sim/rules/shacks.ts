@@ -40,7 +40,6 @@ import {
   shackRadius,
   shackSpec,
 } from '../shacks';
-import { SHELF } from '../shops';
 import type { Sim, SimOptions } from '../sim';
 import { Weapon } from '../weapons';
 import { Arrow } from './combat';
@@ -200,7 +199,7 @@ export class ShackRules extends OnSim {
   placeShack(this: Sim, kind: ShackKind, pos: Vec2, turn: number, owner?: Player, links: number[] = [], design?: MonumentDesign): Shack {
     const monument = design && { ...design, outfit: { ...owner?.outfit }, donated: 0 };
     if (isWaypoint(kind)) ({ pos, turn } = waypointAt(pos, turn));
-    const s: Shack = { id: this.nextShackId++, kind, pos: wrap(pos), turn, hp: shackHp({ kind, monument }), owner: owner?.id ?? -1, ownerName: owner?.name ?? 'Someone', sales: 0, earned: 0, price: 1, stock: SHELF, ...(links.length ? { links } : {}), ...(monument ? { monument } : {}) };
+    const s: Shack = { id: this.nextShackId++, kind, pos: wrap(pos), turn, hp: shackHp({ kind, monument }), owner: owner?.id ?? -1, ownerName: owner?.name ?? 'Someone', sales: 0, earned: 0, price: 1, ...(links.length ? { links } : {}), ...(monument ? { monument } : {}) };
     this.shacks.push(s);
     return s;
   }

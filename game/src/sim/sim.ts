@@ -93,8 +93,6 @@ export interface SimOptions {
   crowns?: number;
   totems?: Partial<Record<TotemKind, number>>;
   storms?: number;
-  /** Seconds an owner takes to put one of the goods on a shelf (0: shops never run out). */
-  restock?: number;
 }
 
 const ORDER_NAMES = Object.keys(ORDERS) as OrderName[];
@@ -135,7 +133,6 @@ export class Sim {
     this.setUpTotems(seed, opts);
     this.setUpCrowns(seed, opts);
     this.setUpShacks(seed, opts);
-    this.setUpShops(seed, opts);
     this.setUpBlooms(seed, opts);
     this.setUpMushrooms(seed, opts);
     this.setUpHerds(seed, opts);
@@ -305,7 +302,6 @@ export class Sim {
     this.matchDuels();
     this.stepGatherings();
     this.stepContracts();
-    this.stepShops(dt);
     this.keepNeutralShacks();
     for (let i = this.dropped.length - 1; i >= 0; i--) if (this.dropped[i].until <= this.time) this.dropped.splice(i, 1);
     for (const p of this.players) {

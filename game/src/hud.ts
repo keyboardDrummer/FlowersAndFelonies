@@ -69,6 +69,8 @@ import {
 import { CROWN_COLOR, WorldView } from './render/view';
 import { drawHouse } from './buildings/building';
 import { escapeHtml, legendDot } from './buildings/format';
+import { priceText } from './shopkeeping';
+import { villages } from './sim/shops';
 import {
   killsDeer,
   Weapon,
@@ -87,6 +89,7 @@ import {
 import { RoadPlan } from './roadPlan';
 import {
   COINS_PER_SHACK,
+  isShop,
   ROD_REACH,
   seenByGhosts,
   Shack,
@@ -310,7 +313,7 @@ export class Hud {
           `<button data-key="${i + 1}" data-kind="${s.id}"${!s.designed && this.me.coins < s.cost ? ' disabled' : ''}><kbd>${i + 1}</kbd><span class="label">${shackName(s.id)}<br><small>${s.blurb}</small></span><span class="price">${s.designed ? 'from ' : ''}◉ ${s.cost}${s.roads ? '+' : ''}</span></button>`,
       ).join('') +
       (short ? `<p class="note">You have ◉ ${this.me.coins}: a shack costs ◉ ${SHACK_COST}.</p>` : '') +
-      `<p class="small">Of everything others buy at a shack, you get ${Math.round(SHACK_SHARE * 100)}%, at a smithy or bowyer ${Math.round(WEAPON_SHARE * 100)}%. ` +
+      `<p class="small">You set the prices of your shacks. At the usual ones you keep ${Math.round(SHACK_SHARE * 100)}% of what others pay, at a smithy or bowyer ${Math.round(WEAPON_SHARE * 100)}%. ` +
       `${SHACK_HP} hits bring it down, and devils are paid for that. A lightning rod sells nothing: when the storm comes by, its bolts ` +
       `go to the rod instead of the buildings within ${ROD_REACH} m. After that storm the rod is gone. ` +
       `A road to a waypoint within ${ROAD_MAX} m costs ◉ ${ROAD_METER_COST} a meter, and makes everyone on it ${Math.round((ROAD_SPEED - 1) * 100)}% faster. A teleporter needs a second one to go to, anywhere on the map.</p>`;
@@ -769,7 +772,7 @@ export class Hud {
         : `Hold <kbd>E</kbd> to go to the other teleporter, ${this.where(sim.gateOf(gate)!.pos)}`;
     else if (gate) prompt = 'This teleporter goes nowhere yet: build a second one (<kbd>Z</kbd>) and link it to this one';
     else if (sim.shackAt(me) && !sim.servable(me))
-      prompt = this.shopOpen() ? '' : sim.shopAt(me) ? 'Press <kbd>E</kbd> to open the market' : `Press <kbd>E</kbd> to see what the ${shackName(sim.shackAt(me)!.kind)} sells`;
+      prompt = this.shopOpen() ? '' : sim.shopAt(me) ? 'Press <kbd>E</kbd> to open the market' : `Press <kbd>E</kbd> to see what the ${shackName(sim.shackAt(me)!.kind)} sells${sim.shackAt(me)!.price === 1 ? '' : ` <small>(${priceText(sim.shackAt(me)!.price)})</small>`}`;
     else if (sim.monumentAt(me) && !sim.servable(me))
       prompt = this.shopOpen() ? '' : `Press <kbd>E</kbd> to read ${sim.monumentAt(me)!.owner === me.id ? 'your monument' : `${escapeHtml(sim.monumentAt(me)!.ownerName)}'s monument, or to donate`}`;
     else if (sim.servable(me)) prompt = `Press <kbd>E</kbd> for a ball, then <kbd>Space</kbd> to jump into it${this.paying('cooperativeSafe')}`;
@@ -860,6 +863,39 @@ export class Hud {
     if (c.width !== size) c.width = c.height = size;
     // Centered on you: the map wraps around, so there is no fixed middle.
     this.drawMap(c, this.me.pos.x, this.me.pos.z, this.sim.world.halfSize, 1.8 * (size / 900));
+    this.nameVillages(c, 1.8 * (size / 900));
+  }
+
+  /** On the whole map, for the living: the villages by name, with how their prices compare to the usual ones; and lone shops with other prices. */
+  private nameVillages(c: HTMLCanvasElement, k: number) {
+    const { sim, me } = this;
+    if (me.ghost) return;
+    const ctx = c.getContext('2d')!;
+    const s = c.width / (sim.world.halfSize * 2);
+    const x = (p: Vec2) => c.width / 2 + wrapDelta(p.x - me.pos.x) * s;
+    const y = (p: Vec2) => c.width / 2 + wrapDelta(p.z - me.pos.z) * s;
+    ctx.textAlign = 'center';
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = 3 * k;
+    ctx.strokeStyle = 'rgba(0, 0, 0, 0.75)';
+    const write = (text: string, at: number, line: number, size: number, color: string) => {
+      ctx.font = `bold ${size * k}px system-ui, sans-serif`;
+      ctx.fillStyle = color;
+      ctx.strokeText(text, at, line);
+      ctx.fillText(text, at, line);
+    };
+    const prices = (shops: Shack[], at: number, line: number) => {
+      const off = Math.round((shops.reduce((sum, x) => sum + x.price, 0) / shops.length - 1) * 100);
+      if (off) write(`${Math.abs(off)}% ${off > 0 ? 'dearer' : 'cheaper'}`, at, line, 7, off > 0 ? '#ffb3a0' : '#a8f0a0');
+      return off !== 0;
+    };
+    const all = villages(sim.shacks);
+    for (const v of all) {
+      const top = Math.min(...v.shops.map((shop) => y(shop.pos))) - 9 * k;
+      const priced = prices(v.shops, x(v.center), top);
+      write(v.owner === me.id ? 'Your village' : `${v.ownerName}'s village`, x(v.center), top - (priced ? 9 * k : 0), 9, '#fff3c4');
+    }
+    for (const shop of sim.shacks) if (isShop(shop.kind) && !all.some((v) => v.shops.includes(shop))) prices([shop], x(shop.pos), y(shop.pos) - 9 * k);
   }
 
   /** Who else is in your survival group, and still alive. */

@@ -10,7 +10,7 @@ export const smithy = building({
   color: 0xe0662a,
   share: WEAPON_SHARE,
   playersPer: 20,
-  stock: (me, now, pictures) => weaponStock(weaponsOf(false), me, now, pictures),
+  stock: (me, now, pictures, asks) => weaponStock(weaponsOf(false), me, now, pictures, asks),
   legend: 'smithy',
   manual: {
     look: 'an orange gable roof and a chimney',

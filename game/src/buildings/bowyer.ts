@@ -10,7 +10,7 @@ export const bowyer = building({
   color: 0x1f8a4c,
   share: WEAPON_SHARE,
   playersPer: 20,
-  stock: (me, now, pictures) => weaponStock(weaponsOf(true), me, now, pictures),
+  stock: (me, now, pictures, asks) => weaponStock(weaponsOf(true), me, now, pictures, asks),
   legend: 'bowyer',
   manual: {
     look: 'an open stand with a pointed green roof and a target',

@@ -294,7 +294,6 @@ export type EventType =
   | 'glint'
   | 'donate'
   | 'teleport'
-  | 'soldOut'
   | 'shackHit'
   | 'shackDown'
   | 'block'

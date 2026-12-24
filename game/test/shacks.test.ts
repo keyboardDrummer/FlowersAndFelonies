@@ -302,7 +302,7 @@ describe('shack playtest', () => {
 
   it('a bot that would build close to a lightning rod builds within its reach, but no closer to one of the same kind than elsewhere', () => {
     const start = (crowded: boolean, seed: number, canGo = true) => {
-      const w = new World(7, undefined, zoneOf('start'));
+      const w = new World(7, undefined, zoneOf('average'));
       const sim = new Sim(w, seed, worldOptionsFor(40));
       const ai = new AIDirector(sim, 9);
       populate(sim, ai, { humanName: 'H', humanSkills: { sight: 4, sixthSense: 4, running: 4 }, bots: 1 });

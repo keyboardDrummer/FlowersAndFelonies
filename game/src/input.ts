@@ -24,7 +24,7 @@ export class HumanInput {
   private ritual: { kind: NonNullable<PlayerInput['ritual']>; friends?: string[] } | undefined;
   enabled = false;
   /** A shop click waiting to be sent with the next input: buy an item, or put one on or off. */
-  private shopAction: { buy?: string; wear?: string; arm?: Weapon; boots?: Boot; build?: BuildOrder; donate?: Donation; buyVehicle?: VehicleKind; contract?: ContractOrder; takeContract?: number } = {};
+  private shopAction: { buy?: string; wear?: string; arm?: Weapon; setPrice?: number; boots?: Boot; build?: BuildOrder; donate?: Donation; buyVehicle?: VehicleKind; contract?: ContractOrder; takeContract?: number } = {};
   /**
    * Placing a shack: which one, how far it is turned from facing you, and whether it can stand there
    * (kept up to date by the game loop). F or a click builds it; the wheel and Z turn it. After a waypoint you go on
@@ -103,6 +103,11 @@ export class HumanInput {
   /** Buy a weapon at a shack. */
   arm(id: Weapon) {
     this.shopAction.arm = id;
+  }
+
+  /** Set the prices of the shop of yours you stand at. */
+  setPrice(level: number) {
+    this.shopAction.setPrice = level;
   }
 
   /** Buy (or put on) boots at a cobbler. */

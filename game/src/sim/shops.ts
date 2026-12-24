@@ -1,7 +1,7 @@
 /**
- * Running a shop: its owner sets the prices, and has to be there to keep the shelves full. A shop that has sold out sells
- * nothing until its owner has been by. One pair of hands can fill only so many shelves, so nobody can run every shop there is, however
- * rich: that, and the walk of the customers, is what leaves room for several villages next to each other (see villages below).
+ * Running a shop: its owner sets the prices. Customers weigh a price against the walk, so shops compete with each other, and
+ * shops of different kinds do well close together: a village (see villages below). How far people care to walk leaves
+ * room for more than one of those.
  */
 import { dist, Vec2, within } from './math';
 import {
@@ -11,12 +11,6 @@ import {
   shackShare,
 } from './shacks';
 
-/** Goods on the shelves of a full shop: each sale takes one. A new shop is full. */
-export const SHELF = 12;
-/** An owner this close (meters) to their shops fills the shelves, as wide as a lightning rod's reach: a whole village... */
-export const TEND_RANGE = 12;
-/** ...one of their goods every so many seconds, in all their shops there together, the emptiest shelf first. */
-export const RESTOCK_SECONDS = 4;
 /** A price is this many times the usual one at most, and goes in steps of this much. */
 export const PRICE_MAX = 2;
 export const PRICE_STEP = 0.05;
@@ -34,9 +28,6 @@ export const cleanLevel = (kind: ShackKind, level: number) => tidy(Math.min(PRIC
 export const priceAt = (list: number, level: number) => Math.round(list * level);
 /** What the owner keeps of a sale: the price, less what the goods cost. */
 export const ownerCut = (kind: ShackKind, list: number, level: number) => Math.max(0, list * (level - goodsCost(kind)));
-
-/** Whether a shop has nothing left to sell. One that nobody built never runs out. */
-export const soldOut = (s: Shack) => s.owner >= 0 && isShop(s.kind) && s.stock <= 0;
 
 /** Shops this close to each other (meters) belong together. */
 export const VILLAGE_LINK = 18;
