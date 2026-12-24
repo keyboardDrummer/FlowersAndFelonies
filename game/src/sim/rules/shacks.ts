@@ -227,9 +227,8 @@ export class ShackRules extends OnSim {
     this.shacks.splice(this.shacks.indexOf(s), 1);
     let bonus = '';
     if (by?.quest?.kind === 'devil') {
-      const pay = shackSpec(s.kind).devilPay ?? this.pay.shack;
-      this.award(by, pay);
-      bonus = ` (+${pay})`;
+      const pay = this.payWreck(by, s, shackSpec(s.kind).devilPay ?? this.pay.shack);
+      if (pay) bonus = ` (+${pay}${this.packOf(by).length > 1 ? ' each' : ''})`;
     }
     this.log('shackDown', `${who} ${by || weapon || !shackSpec(s.kind).burns ? 'brought' : 'burned'} down ${name}${bonus}`, 'bad', involves, s.pos, undefined, weapon);
     this.failProtection((o) => o.shack === s.id, by, s.pos);

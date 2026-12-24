@@ -19,6 +19,7 @@ import { KeepUpRules } from './keepUp';
 import { MonumentRules } from './monuments';
 import { MovementRules } from './movement';
 import { MushroomRules } from './mushrooms';
+import { PackRules } from './packs';
 import { PickpocketRules } from './pickpocketing';
 import { PigeonRules } from './pigeons';
 import { RevengeRules } from './revenge';
@@ -46,6 +47,7 @@ export * from './keepUp';
 export * from './monuments';
 export * from './movement';
 export * from './mushrooms';
+export * from './packs';
 export * from './pickpocketing';
 export * from './pigeons';
 export * from './revenge';
@@ -74,6 +76,7 @@ export const RULES = [
   MonumentRules,
   MovementRules,
   MushroomRules,
+  PackRules,
   PickpocketRules,
   PigeonRules,
   RevengeRules,
@@ -103,6 +106,7 @@ export interface AllRules
     MonumentRules,
     MovementRules,
     MushroomRules,
+    PackRules,
     PickpocketRules,
     PigeonRules,
     RevengeRules,

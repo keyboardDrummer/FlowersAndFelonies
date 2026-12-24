@@ -454,7 +454,8 @@ export class CombatRules extends OnSim {
     const duelWin = !!foe && by === foe;
     // What the victim was doing counts, so read it before the death clears it.
     const wasDevil = q.quest?.kind === 'devil';
-    const byDevil = by?.quest?.kind === 'devil';
+    // (Of its own pack: that is no part of the quest.)
+    const byDevil = by?.quest?.kind === 'devil' && !this.samePack(by, q);
     const bounty = by && this.isPrey(by, q) ? this.bountyOn(q) : 0;
     const group = q.quest?.kind === 'survival' ? q.quest.group : undefined;
     const revenged = !!by && this.revengeFoe(by) === q;
@@ -495,7 +496,7 @@ export class CombatRules extends OnSim {
       const angel = by.quest?.kind === 'angel' && wasDevil;
       if (byDevil || angel) by.quest!.count++;
       // It all comes out of the victim's pocket: killing makes no new coins, or friends could kill each other for them.
-      bonus = this.rob(q, by, (revenged ? this.pay.revenge : angel ? this.pay.devil : byDevil || this.atWar(by, q) ? this.killLoot(q) : 0) + bounty);
+      bonus = this.rob(q, by, (revenged ? this.pay.revenge : byDevil ? this.killLoot(q) : angel ? this.pay.devil : 0) + bounty);
     }
     const verb = how === 'sword' ? 'cut down' : how === 'arrow' ? 'shot' : 'struck';
     this.log(

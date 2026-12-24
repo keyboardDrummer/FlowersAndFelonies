@@ -104,7 +104,7 @@ export interface Quest {
   until: number;
   /** Kills (devil), devils killed (angel) or coins earned (survival) so far. */
   count: number;
-  /** A survival's group: the same for all its members. */
+  /** A survival's group, or a pack of devils: the same for all its members. */
   group?: string;
   /** During a survival: the next payment is due at this time. */
   payAt?: number;
@@ -194,7 +194,7 @@ export interface Player {
   revengeOn: number | null;
   /** Whoever killed them last (player id), also once they are back: they can put a reward on them from anywhere. */
   killedBy: number | null;
-  /** In a zone at war: the village they fight for, by name, if any (see war.ts). */
+  /** In a zone at war: the village they belong to, by name, if any (see war.ts). */
   village?: string;
   /** On a kill contract from another player: Sixth sense points to the target until this time. */
   markSense: { id: number; until: number } | null;
@@ -295,7 +295,7 @@ export type EventType =
   | 'buy'
   | 'arm'
   | 'village'
-  | 'raid'
+  | 'pack'
   | 'grab'
   | 'bike'
   | 'bikeEnd'

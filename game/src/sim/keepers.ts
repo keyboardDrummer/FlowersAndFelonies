@@ -60,17 +60,12 @@ export const TRADE: Partial<Record<ShackKind, { list: number; reach: number; rat
 export const shopDistance = (sim: Sim, from: Vec2, s: Shack, list = TRADE[s.kind]?.list ?? 0) =>
   (sim.roads.route(from, s.pos)?.length ?? dist(from, s.pos)) + (list * (s.price - 1)) / WALK_COIN;
 
-/** A shop of a village it is at war with counts as this much further away (meters). */
-const ENEMY_WALK = 60;
-
 /** The shop of a kind that suits a customer best, and how far that is, if any is within reach. */
-export function bestShop(sim: Sim, from: Vec2, kind: ShackKind, reach = Infinity, list?: number, who?: Player): { shop: Shack; far: number } | undefined {
+export function bestShop(sim: Sim, from: Vec2, kind: ShackKind, reach = Infinity, list?: number): { shop: Shack; far: number } | undefined {
   let best: { shop: Shack; far: number } | undefined;
   for (const s of sim.shacks) {
     if (s.kind !== kind) continue;
-    // Among people who are after you is no place to shop, unless there is nothing else.
-    const hostile = !!who?.village && !!s.village && s.village !== who.village && !!sim.world.zone.war;
-    const far = shopDistance(sim, from, s, list) + (hostile ? ENEMY_WALK : 0);
+    const far = shopDistance(sim, from, s, list);
     if (far <= reach && (!best || far < best.far)) best = { shop: s, far };
   }
   return best;

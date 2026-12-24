@@ -71,7 +71,7 @@ export interface Totem {
   readyAt: number;
   /** A revival totem's uses left: it moves elsewhere when they run out. Quest totems have one use. */
   charges: number;
-  /** A survival totem whose gathering countdown runs: the survival starts at this time. */
+  /** A survival totem whose gathering countdown runs: the survival starts at this time. So does a pack of devils (see packs.ts). */
   gatherUntil?: number;
   /** Who started the gathering (player id). */
   gatherBy?: number;
@@ -151,12 +151,11 @@ export class TotemRules extends OnSim {
     return this.totems.find((t) => {
       if (t.readyAt > this.time || dist(p.pos, t.pos) > TOTEM_RANGE) return false;
       if (p.ghost) return t.kind === 'revive' || (t.kind === 'judge' && this.canTakeRevenge(p));
-      if (t.kind === 'survival') return !p.quest && t.gatherUntil === undefined;
-      return t.kind !== 'revive' && t.kind !== 'judge' && !p.quest;
+      return t.kind !== 'revive' && t.kind !== 'judge' && !p.quest && t.gatherUntil === undefined;
     });
   }
 
-  /** A survival totem whose gathering countdown runs, near enough to join, if any. */
+  /** A survival totem (or a devil totem that calls for a pack) whose gathering countdown runs, near enough to join, if any. */
   gatheringNear(this: Sim, p: Player): Totem | undefined {
     return this.totems.find((t) => t.gatherUntil !== undefined && within(p.pos, t.pos, SURVIVAL_RANGE));
   }
@@ -168,10 +167,10 @@ export class TotemRules extends OnSim {
   }
 
   /**
-   * Whether p would gain coins by killing q: on a devil's quest anyone with coins pays, on an
+   * Whether p would gain coins by killing q: on a devil's quest anyone with coins pays (but no one of its own pack), on an
    * angel's quest a devil does, in a duel or a revenge the foe does, and a survivor
    * pays its bounty to anyone outside its group. So does the target of a kill contract p took, and
-   * whoever endangers what p protects: that saves p's stake. And so does whoever fights for a village p's is at war with. Bots only attack when it does.
+   * whoever endangers what p protects: that saves p's stake. Bots only attack when it does.
    */
   killPays(this: Sim, p: Player, q: Player): boolean {
     return this.killRewards(p, q) || (!p.ghost && !q.ghost && p !== q && this.contracts.some((o) => o.kind === 'protect' && o.takers.includes(p.id) && this.endangers(q, o)));
@@ -182,10 +181,9 @@ export class TotemRules extends OnSim {
     if (p.ghost || q.ghost || p === q) return false;
     if (this.contracts.some((o) => o.kind === 'kill' && o.target === q.id && o.takers.includes(p.id))) return true;
     const k = p.quest?.kind;
-    if (k === 'devil') return this.killLoot(q) > 0;
+    if (k === 'devil' && !this.samePack(p, q)) return this.killLoot(q) > 0;
     if (k === 'angel' && q.quest?.kind === 'devil') return true;
     if (this.duelFoe(p) === q || this.revengeFoe(p) === q) return true;
-    if (this.atWar(p, q) && this.killLoot(q) > 0) return true;
     return this.isPrey(p, q) && this.bountyOn(q) > 0;
   }
 
@@ -223,6 +221,10 @@ export class TotemRules extends OnSim {
     }
     if (t.kind === 'survival') {
       this.startGathering(p, t);
+      return;
+    }
+    if (t.kind === 'devil' && this.world.zone.war) {
+      this.callPack(p, t);
       return;
     }
     const kind: QuestKind = t.kind === 'angel' ? 'angel' : 'devil';
