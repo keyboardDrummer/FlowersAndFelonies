@@ -36,6 +36,7 @@ const minutes = sum('minutes');
 const pct = (x) => `${Math.round(100 * x)}%`;
 console.log(`${rs.length} games: ${mean('villages').toFixed(1)} villages (none ${pct(mean('has0'))}, 1 ${pct(mean('has1'))}, 2 ${pct(mean('has2'))}, 3 ${pct(mean('has3'))}, 4 or more ${pct(mean('has4'))} of the time), run by ${mean('owners').toFixed(1)} owners, ${(sum('gap') / Math.max(1, sum('gaps'))).toFixed(0)} m to the next`);
 console.log(`  two or more: ${pct(1 - mean('has0') - mean('has1'))} of the time; per game ${rs.map((r) => pct(1 - (r.has0 ?? 0) - (r.has1 ?? 0))).join(' ')}`);
+console.log(`  three or more: ${pct(mean('has3') + mean('has4'))} of the time, the closest two of them ${(sum('closest') / Math.max(1, sum('closests'))).toFixed(0)} m apart; per game ${rs.map((r) => pct((r.has3 ?? 0) + (r.has4 ?? 0))).join(' ')}`);
 console.log(`  ${mean('shops').toFixed(1)} shops, ${mean('lone').toFixed(1)} of them alone; the best selling village of a game sold ${pct(mean('top'))} of what villages sold`);
 console.log(`  ${mean('roads').toFixed(1)} roads, ${mean('waypoints').toFixed(1)} waypoints, ${mean('onRoad').toFixed(2)} players on one; ${pct(mean('booted'))} in bought boots; ${(sum('income') / minutes / 40).toFixed(0)} coins a minute each from games`);
 for (const kind of ['boots', 'fun', 'melee', 'ranged']) {

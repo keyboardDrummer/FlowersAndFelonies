@@ -64,6 +64,8 @@ export interface Zone {
   villages?: boolean;
   /** The shacks bots build when there are too few (see playersPer in ../buildings, and REBUILD_WAIT in ai.ts). */
   botShacks: ShackKind[];
+  /** One of a kind for this many players is enough there, for the kinds where that is not the usual number (playersPer in ../buildings). */
+  playersPer?: Partial<Record<ShackKind, number>>;
   terrain: Terrain;
 }
 
@@ -112,6 +114,8 @@ export const ZONES: (Zone & { id: ZoneId })[] = [
     neutralShacks: NEUTRAL_KINDS,
     botShacks: BOT_KINDS,
     villages: true,
+    // Three of each for 40 players, like the cobblers: enough for three villages.
+    playersPer: { melee: 13, ranged: 13 },
     terrain: { hills: 0.6, boulders: 73, trees: 345, grove: 0.5, open: 0.045, blossom: 0.9, bridgeEvery: 40 },
   },
   {

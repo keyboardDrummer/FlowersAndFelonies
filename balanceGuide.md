@@ -34,14 +34,14 @@ still to be confirmed or scrapped. Commands run in `game/`; `x.test.ts` means `n
 | # | Truth | From | Check | Last result |
 | --- | --- | --- | --- | --- |
 | S1 | In the start zone with 40 players, three cobblers pay their builders back and a fourth does not | decided | `npm run tune:cobblers` | Holds (2026-12-24, 10 games, lightning that aims at no building): +32 and −53. When it aimed at them: +27 and −92. Without thieves, same games: +73 and −45. Before that **borderline** (2026-12-22, 16 games, with the hidden crown): a third about breaks even (it loses 12 coins), a fourth loses 97. An earlier run, before the crown, gave +91 and −27: each cobbler earns the same as in other runs with the crown (40 a minute), but it stood only 9.6 min before it burned. It was broken by the second storm, until the builder's share went from 10% to 17%. With the vehicle shop but no crown (2026-12-23, 10 games): 36 and −68, against 93 and −15 on the same seeds without it. Cobblers burned a little sooner (10.6 against 12.2 min); whether that is chance or the extra building is not known |
-| S2 | With 40 players in the start or average zone, one market, two smithies and two bowyers pay their builders back, and a third smithy or bowyer does not (`playersPer` in `src/buildings`) | decided (market: proposed) | `SHACK_ZONE=average npx vitest run test/shackIncome.test.ts --reporter verbose` (or `start`; `SEEDS=3,5,7` picks the games) | Holds at the start (2026-12-22, 16 games): 2.6 smithies and 2.7 bowyers would pay. In the average zone it holds with the survival totem, risky crowns and thieves (2026-12-24, 6 games, rough): 4.0 smithies and 2.2 bowyers. Before that **borderline**: two runs of 16 games gave 2.1 and 1.7 smithies, and 2.3 and 2.4 bowyers. **Not in the warzone**: a shack lasts under 3 min there, so none of them pays. With the hidden crown (4 games a zone, so rougher) 2.8 smithies and 3.9 bowyers at the start, 1.9 and 1.3 in the average zone. With neither the heist nor the crown (4 games a zone, so rougher) about the same: 2.9 smithies and 1.9 bowyers at the start, 2.4 and 2.0 in the average zone |
+| S2 | With 40 players in the average zone, one market, two smithies and two bowyers pay their builders back, and a third smithy or bowyer does not (`playersPer` in `src/buildings`). At the start there are three of each, for the sake of three villages, and they pay less (`playersPer` in `zones.ts`) | decided (market: proposed) | `SHACK_ZONE=average npx vitest run test/shackIncome.test.ts --reporter verbose` (or `start`; `SEEDS=3,5,7` picks the games) | Holds at the start (2026-12-22, 16 games): 2.6 smithies and 2.7 bowyers would pay. In the average zone it holds with the survival totem, risky crowns and thieves (2026-12-24, 6 games, rough): 4.0 smithies and 2.2 bowyers. Before that **borderline**: two runs of 16 games gave 2.1 and 1.7 smithies, and 2.3 and 2.4 bowyers. **Not in the warzone**: a shack lasts under 3 min there, so none of them pays. With the hidden crown (4 games a zone, so rougher) 2.8 smithies and 3.9 bowyers at the start, 1.9 and 1.3 in the average zone. With neither the heist nor the crown (4 games a zone, so rougher) about the same: 2.9 smithies and 1.9 bowyers at the start, 2.4 and 2.0 in the average zone |
 | S3 | When a shack is lost, players get the chance to replace it before a bot does | decided | `shacks.test.ts` | Holds (2026-12-22): bots leave its place open for 3 min |
 | S4 | Wrecking a shack pays less than building one costs | proposed | `zones.test.ts` | Holds (2026-12-22): 200 against 400 |
 | S5 | A lightning rod is worth its price for three shacks close together, not for fewer | proposed | `TUNE=1 npx vitest run test/storm.test.ts --reporter verbose` | **Unclear**, about break-even (2026-12-22): a passing storm burns 563 to 622 coins of shacks (two measurements), a rod costs 600. Fewer than three: not measured |
 | S6 | Bought boots are worth their price: most of the living wear them | proposed | `npm run tune:cobblers` | Holds at the start with three cobblers (2026-12-22): 85%. Other zones: not measured by a check |
 | S7 | In the warzone, a shop pays its builder back only if they have it protected (a protect contract for another player) | proposed | `JOBS=8 node scripts/contract-effects.mjs warzone` | **Yes, a little** (2026-12-23): +12 and +68 coins a shop after paying for protection (9 and 8 games), against −204 and −209 without contracts (8 games each). In the average zone protection costs more than it saves |
 | S8 | No building draws lightning away from another (but a lightning rod): each under a storm runs the same risk, whatever stands around it | decided | `storm.test.ts` | Holds (2026-12-24) |
-| V1 | In the start zone there are two villages or more most of the time, of different owners, and no village sells nearly everything | decided (more than one village); the rest proposed | `npm run tune:villages` | Holds (2026-12-24, bots, 16 games of 30 min, lightning that aims at no building): two or more 65% of the time (23 to 88% per game), 1.7 on average; the best selling village sold 46%. When it aimed at them, same games: 70% (29 to 99%). Without thieves, 8 games: 83% (63 to 100%), 2.0 on average, 109 m to the next; the best selling village sold 51%. When bots built where they happened to be: 13% of the time |
+| V1 | In the start zone there are usually three villages, spread over the map, of different owners, and no village sells nearly everything | decided (three, spread out); the rest proposed | `npm run tune:villages` | **Nearly** (2026-12-24, bots, 16 games of 30 min): three or more 44% of the time (13 to 69% per game), two or more 87%; 2.4 on average. With three, the closest two are 89 m apart (random places: 66 m, the best possible: 135 m). The best selling village sold 42%. Before (two smithies and bowyers, no preference for a lone shop), same games: three or more 12%, two or more 65% of the time (23 to 88% per game), 1.7 on average; the best selling village sold 46%. When it aimed at them, same games: 70% (29 to 99%). Without thieves, 8 games: 83% (63 to 100%), 2.0 on average, 109 m to the next; the best selling village sold 51%. When bots built where they happened to be: 13% of the time |
 
 ## Games and pay
 
@@ -342,8 +342,8 @@ differ a lot, so use at least 8):
 | --- | --- | --- | --- | --- | --- |
 | Cobbler | 690, 10 min | 3.0 | 611, 11 min | 2.9 | 3 |
 | Market | 504, 12 min | 2.7 | 442, 9 min | 1.6 | 1 |
-| Smithy | 130, 11 min | 2.6 | 127, 9 min | 2.1 | 2 |
-| Bowyer | 115, 12 min | 2.7 | 119, 10 min | 2.3 | 2 |
+| Smithy | 130, 11 min | 2.6 | 127, 9 min | 2.1 | 2 (start: now 3) |
+| Bowyer | 115, 12 min | 2.7 | 119, 10 min | 2.3 | 2 (start: now 3) |
 
 (For the cobbler at the start, the longer S1 check is the better measurement.) A second run of 16 games in the average zone, after bots
 changed how they use lightning rods, gave: cobbler 2.9, market 2.1, smithy 1.7, bowyer 2.4. So a second smithy there about breaks even;
@@ -410,9 +410,13 @@ These are transfers: coins that contracts move from one to another are not in th
   59% more for every pair sold, so it is worth it only while fewer than 37% of the customers stay away.
 - **Customers.** To a bot a shop at x times the usual price is (x − 1) · P / `WALK_COIN` meters further away, with `WALK_COIN` = 0.5 coins
   a meter (130 coins a minute at 4.2 m/s). For boots, 10% is 21 m. Bots go at most 80 m for boots or clothes.
-- **How many villages.** Bots build shops of a kind at least 75 m apart (`SAME_KIND`) and up to `playersPer`, so three cobblers are three places. Bots
+- **How many villages.** Bots build shops of a kind at least 95 m apart (`SAME_KIND`) and up to `playersPer`, so three cobblers are three places. Bots
   choose the place with the most customers that are not closer to another shop, and count each shop that stands there as 40% more earned
   (`COMPANY`). At 12%, more shops stood alone (2.4 against 1.3 of 7) and there were two villages only 50% of the time.
+- **Three villages.** With two smithies and two bowyers, the third place was usually a cobbler alone: the other shops went to the two bigger
+  villages. So the start zone has three of each, and a shop that stands alone counts as 2.5 times as much earned (`PAIR`). The storms are not what
+  was in the way: without them there were three villages only 33% of the time. The price: a smithy earned +580 over its life and now +281, a bowyer +354
+  and now +92 (decided: that is fine). A bot on its way gives up when someone else has built the same kind of shop close by.
 - **Nothing stops one player from owning all the villages.** That is fine for now (decided): games at the village are to make owning one take time.
 - **Roads** helped as long as lightning aimed at buildings (83% against 62% of the time two villages): the waypoint on the square drew bolts away from
   the shops. Now nothing does, and only 0.13 players are on a road at a time.
@@ -421,8 +425,9 @@ Measured with `npm run tune:villages` (2026-12-24, 8 games of 30 minutes unless 
 
 | | Two villages or more | Shops (alone) | Boots | Clothes | Smithy | Bowyer |
 | --- | --- | --- | --- | --- | --- | --- |
-| Price asked, against the usual | | | 1.06 | 1.01 | 1.11 | 1.15 |
-| Now: lightning aims at no building, bots pick pockets (16 games) | 65% | 6.0 (1.4) | +406 | +2091 | +580 | +354 |
+| Price asked, against the usual | | | 1.06 | 1.00 | 1.14 | 1.13 |
+| Now: three smithies and bowyers, 95 m apart, `PAIR` (16 games) | 87% | 7.5 (1.5) | +455 | +1844 | +281 | +92 |
+| Before that: two of each, 75 m apart (16 games) | 65% | 6.0 (1.4) | +406 | +2091 | +580 | +354 |
 | Lightning aims at buildings, bots pick pockets (16 games) | 70% | 6.2 (1.5) | +496 | +2439 | +565 | +450 |
 | Before both: bots build in villages | 83% | 6.7 (1.0) | +710 | +3946 | +1467 | +644 |
 | ...but lay no roads (`ROADS=off`) | 62% | 6.2 (1.6) | +377 | +1715 | +564 | +588 |
