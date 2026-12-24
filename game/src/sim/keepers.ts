@@ -145,6 +145,8 @@ interface Errand {
   facing: number;
   order: BuildOrder;
   until: number;
+  /** How many shops of the kind stood when it set off: one more, and someone was first. */
+  count: number;
 }
 
 /** The part of a bot that runs its shops. */
@@ -203,7 +205,7 @@ export class Keeper {
       this.errand = this.round = null;
       return false;
     }
-    if (this.errand && sim.time > this.errand.until) {
+    if (this.errand && (sim.time > this.errand.until || (this.building && this.standing(this.building) > this.errand.count))) {
       this.errand = null;
       this.lookAt = sim.time + PATIENCE;
     }
@@ -227,6 +229,11 @@ export class Keeper {
     if (this.road()) return;
     if (!sim.world.zone.villages || me.coins < SHACK_COST * reserve) return;
     this.lookForPlace(shortages);
+  }
+
+  /** How many shops of a kind stand that players built. */
+  private standing(kind: ShackKind): number {
+    return this.sim.shacks.filter((s) => s.kind === kind && s.owner >= 0).length;
   }
 
   /** Whether a shop of this kind here is too close to another of the same kind. */
@@ -289,7 +296,7 @@ export class Keeper {
     const { sim, me } = this;
     const facing = heading(sub(spot, front));
     const at = wrap(add(spot, scale(fromHeading(facing), -BUILD_DIST)));
-    this.errand = { at, facing, order: { ...order, turn: facing + Math.PI }, until: sim.time + PATIENCE + (1.3 * dist(me.pos, at)) / WALK_SPEED };
+    this.errand = { at, facing, order: { ...order, turn: facing + Math.PI }, until: sim.time + PATIENCE + (1.3 * dist(me.pos, at)) / WALK_SPEED, count: this.standing(order.kind) };
   }
 
   /** Somewhere in the middle of a square with room for a waypoint. */

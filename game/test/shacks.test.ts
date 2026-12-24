@@ -356,14 +356,17 @@ describe('shack playtest', () => {
     const human = sim.players[0];
     const built = (kind: ShackKind) => sim.shacks.filter((s) => s.kind === kind && s.owner >= 0).length;
     const lose = (kind: ShackKind) => sim.shacks.splice(sim.shacks.findIndex((s) => s.kind === kind && s.owner >= 0 && s.owner !== human.id), 1);
-    const play = (seconds: number) => {
-      for (let t = 0; t < seconds; t += 0.05) {
+    const play = (seconds: number, done = () => false) => {
+      for (let t = 0; t < seconds && !done(); t += 0.05) {
         for (const p of sim.players) if (p !== human) p.coins = 5000; // rich from the start
         ai.update(0.05);
         sim.step(0.05);
       }
     };
-    play(150);
+    // (A bot first picks a good place, and walks there.)
+    const enough = () => built('boots') >= 3 && built('fun') >= 1;
+    play(300, enough);
+    play(30);
     expect([built('boots'), built('fun')]).toEqual([3, 1]);
     // One of each burns down: nobody replaces them for a while. A human is first with the market.
     lose('boots');
@@ -371,7 +374,9 @@ describe('shack playtest', () => {
     play(REBUILD_WAIT - 5);
     expect([built('boots'), built('fun')]).toEqual([2, 0]);
     sim.placeShack('fun', sim.findTotemSpot(), 0, human);
-    play(90);
+    play(300, enough);
+    // Once there are enough, no more come.
+    play(30);
     expect([built('boots'), built('fun')]).toEqual([3, 1]);
   }, 120_000);
 });
