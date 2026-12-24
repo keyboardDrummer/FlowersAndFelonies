@@ -1,5 +1,5 @@
 /**
- * Zones: the start, average and warzone (see designerGuide.md), which players know as Frozen Hell. For now each zone is a game of its own:
+ * Zones: the start, average and warzone (see designerGuide.md), which players know as Meadows, Midland and Frozen Hell. For now each zone is a game of its own:
  * there are three public games to choose from, and a private game is played in one of them.
  *
  * A zone forbids players nothing: anyone can attack anyone in all of them, though bots do not in the start zone. It sets the circumstances: which games
@@ -31,7 +31,7 @@ export interface Terrain {
 export interface Zone {
   id: ZoneId | 'plain';
   name: string;
-  /** What to call it in a sentence: "Average zone". */
+  /** What to call it in a sentence: "Plain zone". */
   title: string;
   /** One line for the start screen. */
   blurb: string;
@@ -123,8 +123,8 @@ export const ZONES: (Zone & { id: ZoneId })[] = [
   },
   {
     id: 'average',
-    name: 'Average',
-    title: 'Average zone',
+    name: 'Midland',
+    title: 'Midland',
     blurb: 'Autumn woods and streams, and one big roaming storm cloud. Safe games that pay more, crowns whose coins others can take, and the odd devil, angel and survival.',
     danger: 'You can be robbed, and killed; mind the lightning',
     multiplier: { soloSafe: 1.5, cooperativeSafe: 1.5, competitiveSafe: 1.5, competitiveRisky: 1, competitiveDangerous: 1 },

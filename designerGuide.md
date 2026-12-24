@@ -105,7 +105,7 @@ What this tells us:
 
 # Zones
 
-The world has three zones, which go up in both competitiveness and danger: **start** (called Meadows in the game), **average** and **warzone** (called Frozen Hell). The start zone offers mostly safe games, a few risky ones and no dangerous ones: new players first learn the world without being drawn into games that cost them their life. AI players attack nobody there: when annoyed they use only their slingshot, which kills nobody. Nothing forbids stealing or dueling there, but no quest invites players to kill. All numbers below are starting points to be tuned by playtesting.
+The world has three zones, which go up in both competitiveness and danger: **start** (called Meadows in the game), **average** (called Midland) and **warzone** (called Frozen Hell). The start zone offers mostly safe games, a few risky ones and no dangerous ones: new players first learn the world without being drawn into games that cost them their life. AI players attack nobody there: when annoyed they use only their slingshot, which kills nobody. Nothing forbids stealing or dueling there, but no quest invites players to kill. All numbers below are starting points to be tuned by playtesting.
 
 ## What players do in each zone
 
