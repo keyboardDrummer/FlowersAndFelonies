@@ -309,8 +309,8 @@ export class CombatRules extends OnSim {
   }
 
   /**
-   * Takes away what q holds. They have only the slingshot until they buy something at a shack. A duel ends with nobody winning. An angel who disarms a devil is paid
-   * as for killing one. Only disarming a devil is a good deed (the disarmer hears a celebration); anyone else is just disarmed.
+   * Takes away what q holds. They have only the slingshot until they buy something at a shack. A duel ends with nobody winning. An angel who disarms a devil takes
+   * as much from them as for killing them. Only disarming a devil is a good deed (the disarmer hears a celebration); anyone else is just disarmed.
    * A disarmed devil is a devil no more: their quest ends. Any other quest goes on.
    */
   disarm(this: Sim, q: Player, by: Player) {
@@ -327,8 +327,7 @@ export class CombatRules extends OnSim {
     const devil = q.quest?.kind === 'devil';
     if (by.quest?.kind === 'angel' && devil) {
       by.quest.count++;
-      this.award(by, this.pay.devil);
-      bonus = ` (+${this.pay.devil})`;
+      bonus = this.rob(q, by, this.pay.devil);
     }
     this.log('disarm', `${by.name} knocked ${weaponWithArticle(lost as Weapon)} out of ${q.name}'s hands${bonus}!`, devil ? 'good' : 'info', [by.id, q.id], q.pos);
     if (devil) this.endQuest(q, 'disarmed, ');
@@ -439,6 +438,14 @@ export class CombatRules extends OnSim {
     }
   }
 
+  /** Whoever beat q takes up to this many of their coins, and q is told. Returns how to say it in the log. */
+  rob(this: Sim, q: Player, by: Player, most: number): string {
+    const coins = this.takeCoins(q, by, most);
+    if (!coins) return '';
+    this.log('robbed', `${q.name} was robbed of ${coins} coins by ${by.name}`, 'bad', [q.id], q.pos);
+    return ` (+${coins})`;
+  }
+
   kill(this: Sim, q: Player, by: Player | undefined, how: 'sword' | 'arrow' | 'lightning', weapon?: Weapon) {
     // Up in a zeppelin: they fall out of it.
     const ship = this.aloft(q);
@@ -447,7 +454,8 @@ export class CombatRules extends OnSim {
     const duelWin = !!foe && by === foe;
     // What the victim was doing counts, so read it before the death clears it.
     const wasDevil = q.quest?.kind === 'devil';
-    const bounty = by && this.isPrey(by, q) ? this.pay.bounty : 0;
+    const byDevil = by?.quest?.kind === 'devil';
+    const bounty = by && this.isPrey(by, q) ? this.bountyOn(q) : 0;
     const group = q.quest?.kind === 'survival' ? q.quest.group : undefined;
     const revenged = !!by && this.revengeFoe(by) === q;
     if (foe) this.finishDuel(q, foe, duelWin ? foe : null, `${q.name} was killed by someone else`);
@@ -479,17 +487,15 @@ export class CombatRules extends OnSim {
     q.hideWidth = null;
     q.cover = null;
     q.stats.deaths++;
-    // The victim may take revenge as a ghost; not for a duel it agreed to, and not for a revenge kill.
-    q.revengeOn = by && !duelWin && !revenged ? by.id : null;
+    // The victim may take revenge as a ghost; not for a duel it agreed to, not for a revenge kill, and not on a devil.
+    q.revengeOn = by && !duelWin && !revenged && !byDevil ? by.id : null;
     let bonus = '';
     if (by) {
       by.stats.kills++;
-      const pay = revenged ? this.pay.revenge : by.quest?.kind === 'devil' ? this.pay.kill : by.quest?.kind === 'angel' && wasDevil ? this.pay.devil : 0;
-      if (pay && !revenged) by.quest!.count++;
-      if (pay + bounty) {
-        this.award(by, pay + bounty);
-        bonus = ` (+${pay + bounty})`;
-      }
+      const angel = by.quest?.kind === 'angel' && wasDevil;
+      if (byDevil || angel) by.quest!.count++;
+      // It all comes out of the victim's pocket: killing makes no new coins, or friends could kill each other for them.
+      bonus = this.rob(q, by, (revenged ? this.pay.revenge : byDevil ? this.killLoot(q) : angel ? this.pay.devil : 0) + bounty);
     }
     const verb = how === 'sword' ? 'cut down' : how === 'arrow' ? 'shot' : 'struck';
     this.log(

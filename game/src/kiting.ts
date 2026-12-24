@@ -1,5 +1,5 @@
 /** What the screen says about storm kites (see sim/kites.ts). */
-import { escapeHtml } from './wardrobe';
+import { escapeHtml } from './buildings/format';
 import { helps, KITE_METERS } from './sim/kites';
 import { Player, Sim } from './sim/sim';
 import { stormPos } from './sim/storm';

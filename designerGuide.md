@@ -51,6 +51,15 @@ Together with how players relate to each other, this gives five types of games:
 
 The type only describes the game itself, never its surroundings. Because there are no safeguards, anyone can walk into any game. A solo safe game is not actually safe in a zone that also has competitive dangerous games: someone there has a reason to kill you while you play. This is also what makes a solo game fit "Everything is multiplayer".
 
+## Beating another player makes no coins
+
+Whatever a player gets for beating another player comes out of the loser's pocket, and is never more than they have. So every activity between players is zero sum, or negative sum: dying also costs a weapon, boots and time. Otherwise two friends could earn coins by killing each other without defending themselves.
+
+- **A devil steals.** Each kill takes part of the victim's coins, twice what a pickpocket would take. That makes the rich worth hunting and leaves newcomers alone.
+- **An angel, an avenger, a duelist and whoever hunts survivors** also take coins from the one they beat. A survivor loses at most what the survival paid them.
+- **No revenge on a devil.** Killing is what the quest is about, and with revenge a devil had many of its victims after it. Revenge is for the other kills.
+- New coins come only from games that are not about beating someone, and from staying alive in a survival. So the hunters live off the players of safe games: with too many hunters, there is little left to steal.
+
 ## Measuring the type of a game
 
 How solo, cooperative or competitive a game is, can be measured. Take a group of average players, let a strong player join them, and compare what everybody earns per minute before and after:
@@ -94,7 +103,7 @@ What this tells us:
 
 # Zones
 
-The world has three zones, which go up in both competitiveness and danger: **start**, **average** and **warzone**. The start zone offers only safe games: new players first learn the world without being drawn into games that cost them their things or their life. Nothing forbids stealing or dueling there, but no place or quest invites players to it. All numbers below are starting points to be tuned by playtesting.
+The world has three zones, which go up in both competitiveness and danger: **start**, **average** and **warzone**. The start zone offers only safe games: new players first learn the world without being drawn into games that cost them their things or their life. AI players attack nobody there: when annoyed they use only their slingshot, which kills nobody. Nothing forbids stealing or dueling there, but no place or quest invites players to it. All numbers below are starting points to be tuned by playtesting.
 
 ## Which games are in each zone
 
@@ -105,8 +114,10 @@ Share of the games in a zone that are of each type:
 | Solo safe | 40% | 15% | 5% |
 | Cooperative safe | 35% | 20% | 10% |
 | Competitive safe | 25% | 30% | 10% |
-| Competitive risky | 0% | 25% | 30% |
-| Competitive dangerous | 0% | 10% | 45% |
+| Competitive risky | 0% | 25% | 25% |
+| Competitive dangerous | 0% | 10% | 50% |
+
+So in the warzone, dangerous : risky : safe is 2 : 1 : 1. It is measured in the time players spend, leaving out ghosts and errands such as shopping (`node scripts/activity-share.mjs warzone`; results in `balanceGuide.md`).
 
 ## What games pay in each zone
 

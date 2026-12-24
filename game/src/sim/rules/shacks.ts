@@ -201,6 +201,7 @@ export class ShackRules extends OnSim {
     if (isWaypoint(kind)) ({ pos, turn } = waypointAt(pos, turn));
     const s: Shack = { id: this.nextShackId++, kind, pos: wrap(pos), turn, hp: shackHp({ kind, monument }), owner: owner?.id ?? -1, ownerName: owner?.name ?? 'Someone', sales: 0, earned: 0, price: 1, ...(links.length ? { links } : {}), ...(monument ? { monument } : {}) };
     this.shacks.push(s);
+    this.nameVillage(s);
     return s;
   }
 

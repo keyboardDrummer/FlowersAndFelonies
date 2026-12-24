@@ -1,24 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import { AIDirector } from '../src/sim/ai';
 import { Guest, makeSnapshot } from '../src/net';
-import {
-  add,
-  dist,
-  v,
-  Vec2,
-} from '../src/sim/math';
+import { add, dist, v } from '../src/sim/math';
 import { botProfiles } from '../src/sim/roster';
 import { emptyInput, Sim } from '../src/sim/sim';
 import {
+  BURN_RADIUS,
   GLASS_SECONDS,
-  Storm,
   STORM_RADIUS,
   STORM_SPEED,
   stormPos,
   STRIKE_RADIUS,
   STRIKE_WARNING,
 } from '../src/sim/storm';
-import { ROD_COST, ROD_REACH, SHACK_COST } from '../src/sim/shacks';
+import { SHACK_COST, shackRadius } from '../src/sim/shacks';
 import { Boot } from '../src/sim/boots';
 import { sprintSpeed } from '../src/sim/skills';
 import { World } from '../src/sim/world';
@@ -42,13 +37,6 @@ const run = (sim: Sim, seconds: number) => {
   for (let t = 0; t < seconds; t += DT) sim.step(DT);
 };
 
-/** Holds a storm still over a spot (or sends it there at once). */
-const park = (sim: Sim, s: Storm, at: Vec2) => {
-  s.from = { ...at };
-  s.to = { ...at };
-  s.leftAt = sim.time;
-  s.arrivesAt = Infinity;
-};
 
 describe('storms', () => {
   it('the start zone has two, the average zone one, the warzone none', () => {
@@ -74,8 +62,8 @@ describe('storms', () => {
       if (s.strike) expect(dist(s.strike.pos, stormPos(s, sim.time))).toBeLessThanOrEqual(STORM_RADIUS + (STORM_SPEED + sprintSpeed(skills)) * STRIKE_WARNING + 0.01);
     }
     expect(STORM_SPEED).toBeLessThan(WALK_SPEED);
-    expect(bolts).toBeGreaterThan(300 / 8);
-    expect(bolts).toBeLessThan(300 / 2.5);
+    expect(bolts).toBeGreaterThan(300 / 4);
+    expect(bolts).toBeLessThan(300 / 1.8);
   });
 
   it('a bolt kills the living on its mark, not ghosts, and not who stepped away', () => {
@@ -113,129 +101,31 @@ describe('storms', () => {
     expect(sim.events.some((e) => e.type === 'shackDown' && e.text.startsWith('Lightning burned down'))).toBe(true);
   });
 
-  it('aims at people and shacks under it', () => {
-    const sim = new Sim(world, 8, { storms: 1 });
-    const storm = sim.storms[0];
-    let aimed = 0;
-    let bolts = 0;
-    let s = sim.placeShack('boots', stormPos(storm, 0), 0);
-    for (let t = 0; t < 400; t += DT) {
-      const had = storm.strike;
-      sim.step(DT);
-      if (!had && storm.strike) {
+  it('aims at people now and then, never at buildings: more of them around a shop do not draw the bolts away', () => {
+    const count = (others: number) => {
+      const sim = new Sim(world, 8, { storms: 1 });
+      const storm = sim.storms[0];
+      let near = 0;
+      let bolts = 0;
+      for (let t = 0; t < 4000; t += 0.1) {
+        const had = storm.strike;
+        // The shop stays under the storm, 8 m from its middle, with waypoints on the other side of the cloud.
+        sim.shacks.length = 0;
+        const c = stormPos(storm, sim.time);
+        const shop = sim.placeShack('boots', add(c, v(8, 0)), 0);
+        for (let i = 0; i < others; i++) sim.placeShack('waypoint', add(c, v(-12, i * 4 - 8)), 0);
+        sim.step(0.1);
+        if (had || !storm.strike) continue;
         bolts++;
-        if (dist(storm.strike.pos, s.pos) < 0.01) aimed++;
+        if (dist(storm.strike.pos, shop.pos) < BURN_RADIUS + shackRadius(shop)) near++;
       }
-      // A fresh shack under the cloud each time one burns.
-      if (!sim.shacks.includes(s)) s = sim.placeShack('boots', stormPos(storm, sim.time), 0);
-      else if (dist(s.pos, stormPos(storm, sim.time)) > STORM_RADIUS - 3) {
-        sim.shacks.splice(sim.shacks.indexOf(s), 1);
-        s = sim.placeShack('boots', stormPos(storm, sim.time), 0);
-      }
-    }
-    expect(aimed / bolts).toBeGreaterThan(0.5);
-  });
-
-  it('a lightning rod takes the bolts meant for the shacks around it, and kills whoever stands by it', () => {
-    const sim = new Sim(world, 11, { storms: 1 });
-    const storm = sim.storms[0];
-    const c = stormPos(storm, sim.time);
-    park(sim, storm, c);
-    const rod = sim.placeShack('rod', add(c, v(5, 0)), 0);
-    const guarded = [sim.placeShack('melee', c, 0), sim.placeShack('ranged', add(c, v(10, 4)), 0), sim.placeShack('boots', add(c, v(5, -8)), 0)];
-    const lone = sim.placeShack('melee', add(c, v(-12, 0)), 0);
-    const ann = sim.addPlayer({ name: 'Ann', color: 0, skills, isHuman: true, pos: add(rod.pos, v(1, 0)) });
-    ann.safeUntil = 0;
-    let onRod = 0;
-    for (let t = 0; t < 120; t += DT) {
-      const had = storm.strike;
-      sim.step(DT);
-      ann.input = emptyInput();
-      if (!had && storm.strike) {
-        if (dist(storm.strike.pos, rod.pos) < 0.01) onRod++;
-        for (const g of guarded) expect(dist(storm.strike.pos, g.pos)).toBeGreaterThan(0.01);
-      }
-    }
-    expect(onRod).toBeGreaterThan(3);
-    for (const g of guarded) expect(sim.shacks).toContain(g);
-    expect(sim.shacks).toContain(rod);
-    expect(rod.spent).toBe(true);
-    // The rod does not reach the shack on its own.
-    expect(sim.shacks).not.toContain(lone);
-    expect(ann.stats.deaths).toBeGreaterThan(0);
-  });
-
-  it('a bolt that lands right by a guarded shack does it no harm', () => {
-    const { sim, storm } = setup();
-    const c = stormPos(storm, sim.time);
-    const s = sim.placeShack('melee', c, 0);
-    sim.placeShack('rod', add(c, v(ROD_REACH - 1, 0)), 0);
-    storm.strike = { pos: { ...c }, at: sim.time + 0.05 };
-    run(sim, 0.2);
-    expect(sim.shacks).toContain(s);
-  });
-
-  it('a lightning rod is good for one storm: gone once it has passed, and then the shacks burn again', () => {
-    const { sim, storm } = setup();
-    const c = stormPos(storm, sim.time);
-    const far = add(c, v(STORM_RADIUS + ROD_REACH + 30, 0));
-    park(sim, storm, far);
-    const rod = sim.placeShack('rod', c, 0);
-    const shack = sim.placeShack('boots', add(c, v(6, 0)), 0);
-    run(sim, 1);
-    // No storm near yet: the rod waits.
-    expect(rod.spent).toBeFalsy();
-    park(sim, storm, add(c, v(STORM_RADIUS + ROD_REACH - 2, 0)));
-    run(sim, 1);
-    expect(rod.spent).toBe(true);
-    expect(sim.shacks).toContain(rod);
-    park(sim, storm, far);
-    run(sim, 0.1);
-    expect(sim.shacks).not.toContain(rod);
-    expect(sim.events.some((e) => e.type === 'rodSpent')).toBe(true);
-    // The next storm burns the shack.
-    park(sim, storm, shack.pos);
-    storm.strike = { pos: { ...shack.pos }, at: sim.time + 0.05 };
-    run(sim, 0.2);
-    expect(sim.shacks).not.toContain(shack);
-  });
-
-  it('a lightning rod costs one and a half shacks, and may stand close to the shacks it guards', () => {
-    const sim = new Sim(world, 12);
-    sim.shacks.splice(0);
-    const at = sim.findTotemSpot();
-    const p = sim.addPlayer({ name: 'Bob', color: 0, skills, isHuman: true, pos: at });
-    p.coins = 10000;
-    const facing = Array.from({ length: 32 }, (_, i) => (i * Math.PI) / 16).find((f) => !sim.buildProblem(p, f, 'rod')) ?? 0;
-    expect(sim.buildProblem(p, facing, 'rod')).toBeNull();
-    expect(ROD_COST).toBe(SHACK_COST * 1.5);
-    const spot = sim.buildSpot(p, facing);
-    // A shack 5 m away: too close for another shack, not for a rod.
-    sim.placeShack('melee', add(spot, v(0, 5)), 0);
-    expect(sim.buildProblem(p, facing, 'melee')).toBe('too close to another shack');
-    expect(sim.buildProblem(p, facing, 'rod')).toBeNull();
-    p.coins = ROD_COST - 1;
-    expect(sim.buildProblem(p, facing, 'rod')).toBe(`it costs ${ROD_COST} coins`);
-    p.coins = ROD_COST + 10;
-    p.input = { ...emptyInput(), build: { kind: 'rod', turn: 0 }, aim: facing };
-    sim.step(DT);
-    expect(p.coins).toBe(10);
-    expect(sim.shacks.filter((s) => s.kind === 'rod').length).toBe(1);
-    // Nothing is sold at a rod.
-    p.pos = { ...sim.shacks.find((s) => s.kind === 'rod')!.pos };
-    p.pos.x += 1;
-    expect(sim.shackAt(p)?.kind ?? 'none').not.toBe('rod');
-  });
-
-  it('guests see a spent lightning rod', () => {
-    const sim = new Sim(world, 9, { storms: 1 });
-    const storm = sim.storms[0];
-    park(sim, storm, stormPos(storm, sim.time));
-    const rod = sim.placeShack('rod', stormPos(storm, sim.time), 0);
-    run(sim, 1);
-    const mirror = new Sim(world);
-    new Guest().apply(mirror, JSON.parse(JSON.stringify(makeSnapshot(sim))));
-    expect(mirror.shacks.find((s) => s.id === rod.id)?.spent).toBe(true);
+      return near / bolts;
+    };
+    const [alone, among] = [count(0), count(5)];
+    // As often as its share of the ground under the cloud.
+    const share = ((BURN_RADIUS + 1.3) / STORM_RADIUS) ** 2;
+    expect(Math.abs(alone - share)).toBeLessThan(0.05);
+    expect(Math.abs(among - alone)).toBeLessThan(0.05);
   });
 
   it('bots run from a mark', () => {
@@ -292,9 +182,8 @@ describe('storms', () => {
     expect(mean).toBeLessThan(90);
   }, 60000);
 
-  it('what a storm that comes by costs a cluster of three shacks without a rod', () => {
-    // Three shacks of different kinds close together, nobody around: per storm that comes within a rod's reach of
-    // their middle, how many burn. A rod pays for itself when that is worth more than it costs.
+  it('what a storm that comes by costs a cluster of three shacks', () => {
+    // Three shacks of different kinds close together, nobody around: per storm that comes close, how many burn.
     let passes = 0;
     let burned = 0;
     for (let seed = 1; seed <= 6; seed++) {
@@ -307,7 +196,7 @@ describe('storms', () => {
       let near = false;
       for (let t = 0; t < 3 * 3600; t += 0.25) {
         sim.step(0.25);
-        const now = dist(stormPos(storm, sim.time), mid) <= STORM_RADIUS + ROD_REACH;
+        const now = dist(stormPos(storm, sim.time), mid) <= STORM_RADIUS + 12;
         if (near && !now) {
           passes++;
           burned += cluster.filter((s) => !sim.shacks.includes(s)).length;
@@ -318,7 +207,7 @@ describe('storms', () => {
       }
     }
     const each = burned / Math.max(1, passes);
-    if (env.TUNE) console.log(`storm passes over a cluster of 3: ${passes}, shacks burned per pass: ${each.toFixed(2)} (${(each * SHACK_COST).toFixed(0)} coins against a rod's ${ROD_COST})`);
+    if (env.TUNE) console.log(`storm passes over a cluster of 3: ${passes}, shacks burned per pass: ${each.toFixed(2)} (${(each * SHACK_COST).toFixed(0)} coins)`);
     expect(passes).toBeGreaterThan(5);
     expect(each).toBeGreaterThan(0);
   }, 120000);

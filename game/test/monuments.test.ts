@@ -91,7 +91,7 @@ describe('building a monument', () => {
     const { sim, a } = setup(8);
     const s = build(sim, a, design({ size: 8 }))!;
     a.pos = add(s.pos, v(0, -shackRadius(s) - 3.5));
-    expect(sim.buildProblem(a, 0, 'rod')).toMatch(/building/);
+    expect(sim.buildProblem(a, 0, 'waypoint')).toMatch(/building/);
   });
 });
 

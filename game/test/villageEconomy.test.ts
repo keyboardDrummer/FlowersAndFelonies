@@ -25,6 +25,7 @@ describe.runIf(env.VILLAGES)('villages in the start zone', () => {
     const sim = new Sim(new World(seed, undefined, zone), seed + 1, worldOptionsFor(40));
     const ai = new AIDirector(sim, seed + 2);
     populate(sim, ai, { humanName: 'H', humanSkills: { sight: 4, sixthSense: 4, running: 4 }, bots: 39 });
+    if (env.KITES === 'off') for (const b of ai.brains) b.kiter.on = false;
     if (env.ROADS === 'off') for (const b of ai.brains) b.keeper.roads = false;
     const n: Record<string, number> = {};
     const add = (k: string, x = 1) => (n[k] = (n[k] ?? 0) + x);
@@ -36,6 +37,16 @@ describe.runIf(env.VILLAGES)('villages in the start zone', () => {
     sim.award = (p, c) => {
       if (on) add('income', c);
       award(p, c);
+    };
+    const kill = sim.kill.bind(sim);
+    sim.kill = (p, by, weapon) => {
+      if (on && weapon === 'lightning') add('struck');
+      kill(p, by, weapon);
+    };
+    const log = sim.log.bind(sim);
+    sim.log = (type, ...rest) => {
+      if (on && (type === 'glass' || type === 'kite' || type === 'kitePull' || type === 'lightning')) add(type);
+      log(type, ...rest);
     };
     const secs = MEASURE;
     for (let t = 0, i = 0; t < WARMUP + MEASURE; t += DT, i++) {
@@ -54,6 +65,13 @@ describe.runIf(env.VILLAGES)('villages in the start zone', () => {
         add('shops', shops.length / secs);
         add('lone', (shops.length - inVillage.size) / secs);
         add('roads', sim.roads.roads.length / secs);
+        for (const s of sim.storms) {
+          const { moves } = sim.pull(s);
+          const n = sim.fliers(s).length;
+          if (n) add(moves ? 'pulled' : 'stuck', 1 / secs / sim.storms.length);
+          if (moves) add('crew', n);
+          if (moves) add('crews');
+        }
         add('waypoints', sim.shacks.filter((s) => s.kind === 'waypoint').length / secs);
         for (const p of sim.players) if (!p.ghost && !p.ride && sim.roads.on(p.pos)) add('onRoad', 1 / secs);
         for (const p of sim.players) if (!p.ghost && p.boots !== 'plain') add('booted', 1 / secs / 40);
@@ -79,7 +97,7 @@ describe.runIf(env.VILLAGES)('villages in the start zone', () => {
       }
       had = now;
       if (env.LOG && i % 1200 === 0)
-        console.log(`${Math.round(t / 60)}: ${villages(sim.shacks).map((v) => `${v.ownerName} [${v.shops.map((s) => `${s.kind}${s.ownerName === v.ownerName ? '' : '*'} ${s.price}`).join(', ')}]`).join(' | ')} + ${n.lone ?? 0}`);
+        console.log(`${Math.round(t / 60)}: ${villages(sim.shacks).map((v) => `${v.name} [${v.shops.map((s) => `${s.kind}${s.owner === v.owner ? '' : '*'} ${s.price}`).join(', ')}]`).join(' | ')} + ${n.lone ?? 0}`);
     }
     // How much the biggest village sold, of all the villages.
     const all = [...sold.values()].sort((a, b) => b - a);

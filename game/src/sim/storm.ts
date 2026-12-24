@@ -19,14 +19,19 @@ export const STORM_LEG_MAX = 130;
 /** How high the cloud hangs over the ground (meters). */
 export const STORM_HEIGHT = 15;
 /** Seconds between one bolt and the next being aimed. */
-export const STRIKE_EVERY_MIN = 3;
-export const STRIKE_EVERY_MAX = 7;
+export const STRIKE_EVERY_MIN = 0.6;
+export const STRIKE_EVERY_MAX = 2.2;
 /** Seconds from the mark on the ground to the bolt. */
 export const STRIKE_WARNING = 1.2;
-/** How close to the mark a bolt kills, or burns down a shack (meters). */
+/** How close to the mark a bolt kills (meters). */
 export const STRIKE_RADIUS = 4.5;
-/** The chance a bolt is aimed at someone or a shack under the cloud, when there is any; otherwise anywhere under it. */
-export const STRIKE_AIMED = 0.7;
+/** A building this close to the mark catches fire (meters, to its wall): further away than it kills. */
+export const BURN_RADIUS = 9;
+/**
+ * The chance a bolt is aimed at someone under the cloud, when there is anyone; otherwise it lands anywhere under it. Never at a
+ * building: all of them run the same risk, whatever stands next to them, so nothing can be built to draw the bolts away.
+ */
+export const STRIKE_AIMED = 0.32;
 
 /**
  * Under the cloud the ground is wet: on anything but sprint boots you slide, picking up speed, stopping and turning

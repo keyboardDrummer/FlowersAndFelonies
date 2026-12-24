@@ -16,5 +16,8 @@ export const EMOTES: Record<Emote, string> = {
   angry: '😠',
 };
 
+/** What they say with it, where the emoji alone does not tell what it is about. */
+export const EMOTE_TEXT: Partial<Record<Emote, string>> = { angry: 'Too crowded here!' };
+
 /** An emoji stays up this long (seconds). */
 export const EMOTE_SECONDS = 3;

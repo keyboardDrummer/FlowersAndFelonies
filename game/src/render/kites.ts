@@ -1,13 +1,13 @@
 /** How storm kites look: a diamond with a tail in its flier's colour, high under the edge of the cloud, on a string from their hand. */
 import * as THREE from 'three';
 import { len, Vec2 } from '../sim/math';
-import { STORM_HEIGHT } from '../sim/storm';
 
 /** How high a kite flies over the ground at the storm (meters), and how far it goes from its flier to the storm's middle (0 to 1). */
-const HEIGHT = STORM_HEIGHT - 5;
-const OUT = 0.45;
+const HEIGHT = 5.5;
+const OUT = 0.75;
 const HAND = 1.7;
-const BOWS = 5;
+const SIZE = 1.25;
+const BOWS = 4;
 const STRING_POINTS = 12;
 
 const shape = (points: number[][], z = 0) => {
@@ -66,7 +66,7 @@ export class KiteViews {
       // Its face to its flier.
       kv.kite.rotation.set(-0.45, Math.atan2(-dx, -dz), -sway * 0.18, 'YXZ');
       kv.tail.forEach((bow, i) => {
-        bow.position.set(Math.sin(time * 5 - i * 0.9 + f.id) * 0.12 * (i + 1), -1.8 - i * 0.45, 0);
+        bow.position.set(Math.sin(time * 5 - i * 0.9 + f.id) * 0.12 * (i + 1), -1.7 - i * 0.36, 0);
         bow.rotation.z = Math.sin(time * 6 - i) * 0.5;
       });
       const at = kv.string.geometry.getAttribute('position') as THREE.BufferAttribute;
@@ -94,6 +94,7 @@ export class KiteViews {
     kite.add(new THREE.Mesh(LEFT, main), new THREE.Mesh(RIGHT, light));
     const tail = Array.from({ length: BOWS }, (_, i) => new THREE.Mesh(BOW, i % 2 ? main : light));
     kite.add(...tail);
+    kite.scale.setScalar(SIZE);
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(STRING_POINTS * 3), 3));
     const string = new THREE.Line(geo, STRING_MAT);

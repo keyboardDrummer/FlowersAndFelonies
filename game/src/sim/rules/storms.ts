@@ -9,9 +9,10 @@ import {
   within,
   wrap,
 } from '../math';
-import { shackRadius, shackSpec } from '../shacks';
+import { shackRadius } from '../shacks';
 import type { Sim, SimOptions } from '../sim';
 import {
+  BURN_RADIUS,
   Glass,
   GLASS_REACH,
   GLASS_SECONDS,
@@ -90,16 +91,11 @@ export class StormRules extends OnSim {
       }
       if (!s.strike && this.time >= s.nextAt) {
         const c = stormPos(s, this.time);
-        // Mostly at someone or a shack under the cloud: the bolt lands where they will be if they keep going, so they
-        // have to turn or stop to get away (which on the wet ground only sprint boots do quickly).
+        // Now and then at someone under the cloud: the bolt lands where they will be if they keep going, so they have to turn or
+        // stop to get away (which on the wet ground only sprint boots do quickly). Otherwise anywhere under it. Never at a
+        // building: those it hits by accident, each as often, whatever stands around it. So nothing can be built to draw the bolts.
         const people = this.players.filter((p) => !p.ghost && within(p.pos, c, STORM_RADIUS)).map((p) => wrap(add(p.pos, scale(p.vel, STRIKE_WARNING * STRIKE_LEAD))));
-        const under = this.shacks.filter((x) => within(x.pos, c, STORM_RADIUS));
-        const waypoints = under.filter((x) => shackSpec(x.kind).oneMark);
-        const marks = [...people, ...under.filter((x) => !shackSpec(x.kind).oneMark).map((x) => x.pos)];
-        // All waypoints together count as one mark.
-        if (waypoints.length) marks.push(rng.pick(waypoints).pos);
-        const pos =
-          marks.length && rng.next() < STRIKE_AIMED ? { ...marks[rng.int(0, marks.length)] } : wrap(add(c, scale(fromHeading(rng.range(0, Math.PI * 2)), STORM_RADIUS * Math.sqrt(rng.next()))));
+        const pos = people.length && rng.next() < STRIKE_AIMED ? { ...rng.pick(people) } : wrap(add(c, scale(fromHeading(rng.range(0, Math.PI * 2)), STORM_RADIUS * Math.sqrt(rng.next()))));
         s.strike = { pos, at: this.time + STRIKE_WARNING };
       }
     }
@@ -111,7 +107,7 @@ export class StormRules extends OnSim {
     for (const p of [...this.players]) if (!p.ghost && !this.aloft(p) && within(p.pos, pos, STRIKE_RADIUS)) this.kill(p, undefined, 'lightning');
     // (It protects whoever is aboard.)
     for (const z of [...this.zeppelins]) if (within(z.pos, pos, STRIKE_RADIUS + HULL_RADIUS)) this.hitZeppelin(z, ZEPPELIN_LIGHTNING, undefined, z.y + HULL_UP);
-    for (const x of [...this.shacks]) if (within(x.pos, pos, STRIKE_RADIUS + shackRadius(x))) this.hitShack(x, undefined);
+    for (const x of [...this.shacks]) if (within(x.pos, pos, BURN_RADIUS + shackRadius(x))) this.hitShack(x, undefined);
     if (!this.world.blocked(pos)) this.glass.push({ id: this.nextGlassId++, pos: { ...pos }, until: this.time + GLASS_SECONDS });
   }
 

@@ -38,11 +38,11 @@ export const VILLAGE_SHOPS = 2;
 export interface Village {
   /** The oldest shop in it: a village is the same one as long as that stands. */
   id: number;
+  name: string;
   center: Vec2;
   shops: Shack[];
-  /** Who has the most shops there (of those with as many, who came first), and their name. */
+  /** Who has the most shops there (of those with as many, who came first). */
   owner: number;
-  ownerName: string;
 }
 
 /** The villages there are now, the oldest first. */
@@ -59,7 +59,7 @@ export function villages(shacks: readonly Shack[]): Village[] {
     const head = shops.reduce((a, b) => (count(b.owner) > count(a.owner) ? b : a));
     // The shop in the middle of the others (an average of places goes wrong at the edge of the map).
     const far = (s: Shack) => shops.reduce((sum, x) => sum + dist(s.pos, x.pos), 0);
-    found.push({ id: shops[0].id, center: { ...shops.reduce((a, b) => (far(b) < far(a) ? b : a)).pos }, shops, owner: head.owner, ownerName: head.ownerName });
+    found.push({ id: shops[0].id, name: shops.find((s) => s.village)?.village ?? 'A village', center: { ...shops.reduce((a, b) => (far(b) < far(a) ? b : a)).pos }, shops, owner: head.owner });
   }
   return found;
 }

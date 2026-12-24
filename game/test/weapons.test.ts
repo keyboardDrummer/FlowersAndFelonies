@@ -296,12 +296,14 @@ describe('the shield', () => {
     expect(a.quest?.kind).toBe('angel');
     expect(b.quest?.kind).toBe('devil');
     const before = a.coins;
+    b.coins = 1000;
     face(a, b, 1.2);
     a.readyAt = 0;
     press(sim, a, { use: true, hold: true, aim: 0 });
     for (let t = 0; t < BASH_DELAY + 0.05; t += DT) press(sim, a, { hold: true, aim: 0 });
     expect(b.item).toBe('slingshot');
     expect(a.coins).toBe(before + COINS_PER_DEVIL);
+    expect(b.coins).toBe(1000 - COINS_PER_DEVIL);
     expect(a.quest?.count).toBe(1);
     // A good deed: the disarmer celebrates.
     expect(sim.events.find((e) => e.type === 'disarm')?.kind).toBe('good');

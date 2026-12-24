@@ -64,6 +64,8 @@ export interface Shack {
   earned: number;
   /** A shop only: its prices, against the usual ones (see shops.ts). */
   price: number;
+  /** A shop only: the name of the village it is part of, or was last (see Sim.nameVillage). */
+  village?: string;
   /** A monument only: its size, looks and text. */
   monument?: Monument;
   /** A waypoint only: the older waypoints (ids) its builder ran a road to. Those that are gone no longer count. */

@@ -125,8 +125,9 @@ The start zone is a smaller map, 260 × 260 m instead of 320 × 320 m, with thre
 | T | Totem finding spell: pick any totem (cheaper) or a devil, angel or survival totem (1/2/3/5; 4 is friends), and a compass leads you to the nearest one for a while. As a ghost who can take revenge: the way to a judge totem |
 | G | Sense your friends: whether they are in this game, and a compass to each of them (also T, then 4) |
 | B | Rituals (keep still): call for a duel with anyone or friends only (1/2), or during a duel sense your opponent; find the nearest devil, or the nearest bloom |
+| Y | Close to a storm: your kite up or down. Two or more on one side pull the storm along |
 | J | Contracts: take one that hangs here, or make one to protect or kill |
-| Z | Build (1 to 8: shacks, a lightning rod, a waypoint, a teleporter): then F or click places it, the wheel or Z turns it, X cancels |
+| Z | Build (1 to 8: shacks, a waypoint, a teleporter, a monument): then F or click places it, the wheel or Z turns it, X cancels |
 | M | Music on or off |
 | N | Radio: the next song you own (Shift+N: the one before) |
 | K | Debug mode on or off (only in your own private game or a playtest): shows the middle and the edge of each flower bloom (and on the map also where it is headed), every deer with a beam above it, red when it is cornered, every mushroom with a purple beam above it, every hidden crown with a gold beam (pink while someone wears it), and every pigeon, Sight or not, with a marker over it that shows through the leaves (yellow sitting, orange landing, blue up in the sky), also on the map |
@@ -227,22 +228,22 @@ them in. The numbers live at the top of `src/sim/rules/keepUp.ts`.
 ## Totems and fights
 
 Everyone carries a weapon, a sword or a bow (every other player gets each), from the start and again after every
-revival. Anyone can kill anyone, but a kill only pays during a quest that rewards it. The sword combo is a slash from the right (raised for 0.4 s: the telegraph), a quicker backhand from the left, then an overhead finisher with more reach; each strike lunges forward. The bow takes 1 s to draw, and its arrow flies in an arc under gravity, lobbed to come down at the distance of whoever is closest to your aim. Arrows can sail over heads and stop at trees, boulders and the ground. Carrying nothing else, you hold the slingshot: it stuns, but cannot kill. Weapon shacks sell others and the shield (see below).
+revival. Anyone can kill anyone, but a kill only pays during a quest that rewards it. What it pays comes out of the victim's pocket, never more than they have (`Sim.takeCoins`): killing makes no new coins, so friends gain nothing by killing each other. The sword combo is a slash from the right (raised for 0.4 s: the telegraph), a quicker backhand from the left, then an overhead finisher with more reach; each strike lunges forward. The bow takes 1 s to draw, and its arrow flies in an arc under gravity, lobbed to come down at the distance of whoever is closest to your aim. Arrows can sail over heads and stop at trees, boulders and the ground. Carrying nothing else, you hold the slingshot: it stuns, but cannot kill. Weapon shacks sell others and the shield (see below).
 
 | Totem | What it does |
 | --- | --- |
-| Devil (red) | Press E for a 60 s quest in which every kill pays 40 coins (and a shack brought down 200). The totem gives no weapon. Devils wear little red horns |
-| Angel (gold) | Press E for a 10 minute quest in which every devil you kill or disarm pays 60 coins. The totem gives no weapon or shield. Angels wear a halo |
+| Devil (red) | Press E for a 60 s quest in which every kill steals 20% of the victim's coins, at most 100 (and a shack brought down pays 200). The totem gives no weapon. Devils wear little red horns |
+| Angel (gold) | Press E for a 10 minute quest in which every devil you kill or disarm loses up to 60 coins to you. The totem gives no weapon or shield. Angels wear a halo |
 | Survival (orange) | Press E to call for a survival: 15 s later, everyone within 6 m without a quest must stay alive for 5 minutes (see Survival) |
 | Revival (cyan) | Only ghosts see it. A ghost presses E to come back. It has a few charges (the orbs circling it) and moves elsewhere when they run out |
 | Judge (black robe, white wig, scales) | Only ghosts see it. A ghost who can take revenge comes back to life here (see Revenge). Two on the map, half the devil totems; no charges: it never runs out or moves |
 
 ### Revenge
 
-Revenge is only reachable from the ghost world. Whoever kills you, a ghost can go to a judge totem instead of a
+Revenge is only reachable from the ghost world, and there is none on a devil: hunting players is what their quest is about. Whoever else kills you, a ghost can go to a judge totem instead of a
 revival totem (T senses the way, for 8) and press E there: it comes back to life with a 5 minute revenge quest on
 its killer, with a first 8 s glimpse of where they are. After that, Q (Sixth sense, 4) shows a compass to the
-killer for 8 s. Killing the killer pays 250 coins; nobody else counts. The killer gets no revenge for that
+killer for 8 s. Killing the killer takes up to 150 coins from them; nobody else counts. The killer gets no revenge for that
 kill (a later kill is a fresh one). The chance is gone when the ghost comes back at a revival totem, or when the
 killer leaves; losing a duel gives none, since both agreed to it. Avengers wear the red headband, like duelists.
 Bots take revenge too: a ghost bot rolls once per death whether it wants it (the aggressive most), then heads for a judge
@@ -256,7 +257,7 @@ shows around the totem, it is seen from three times as far as a totem, and bots 
 the countdown runs out, everyone alive and without a quest within 6 m of the totem is in the group (nobody: it
 fizzles), and the totem moves elsewhere for 120 s. For 5 minutes every member alive earns 10 coins every 10 s
 (300 for lasting it out); dying puts you out, the others carry on. Anyone outside the group who kills a member
-gets a 120 bounty, with or without a quest (a devil gets its kill on top); killing a groupmate pays nothing.
+takes what the survival paid them so far, up to 120 coins, with or without a quest (a devil gets its kill on top); killing a groupmate pays nothing.
 Survivors carry a little orange flame, and at the start and every 45 s they light up for 6 s: a beam of light
 over them and a compass and map ring for everyone else, so they can be hunted. A survival totem is a quest totem
 for the finding spell (T, then 5).
@@ -276,7 +277,7 @@ top of `src/sim/rules/survival.ts` and at the top of `src/sim/ai.ts`.
 A duel starts with a ritual instead of a totem: press **B** and keep still for 3 s (moving, attacking or being hit
 breaks it off). Rituals cost Sixth sense, paid when you start one: 3 for the duel ritual, 4 for the compass ritual. You then look for a duel. When someone else does too, wherever they are, both of you get a sword and a
 duel of 10 minutes. **Friends only** limits the match to your friends who also look for a duel. Whoever kills the other
-takes 150 coins from them, so a duel is zero sum. The duel starts with a glimpse of where
+takes 150 coins from them (or all they have), so a duel is zero sum. The duel starts with a glimpse of where
 the opponent is. After that, the compass ritual (keep still for 2 s) shows them for only 3 s. Nobody wins when time
 runs out, or when a third player kills a duelist. Duelists wear a red headband. A duel is no quest: it runs in
 the background (`Player.duel`, next to `Player.quest`), so you can call for one during a quest, and take quests,
@@ -356,7 +357,7 @@ The orbs circling a revival totem show its charges.
 | Sword and shield | One item, bought at a smithy. Left click or F swings the sword (the same combo), holding the right mouse button raises the shield (`block` in the input). It blocks and slows like the shield, but knocks no weapons away, and no shield can knock it away. After lowering it, 0.3 s (`SWORD_SHIELD_LOWER`) before the next strike |
 | Bots arm too | Once per life a bot with no quest, three times the price in coins and a shack that sells it within 60 m may buy a weapon its personality likes (lone wolves: spear, axe, crossbow; the others: longbow or shield; all aggressive ones: sword and shield). A bot that was disarmed, or whose weapon wore out, walks to the nearest shack and buys what it can pay for. Shield bots raise it within 4 m of their target and walk into them |
 | Bots think in a fight | With a blade and no shield, a bot sneaks up on someone with a bow or crossbow from 32 m (`STALK_FROM`), around their line of sight and toward their back, and rushes the last 4.5 m. Once they have looked at it for 1.5 s or draw at it, it zigzags toward them instead, and it runs straight while they reload. A gang attacking a survival group does not sneak. With a shield (alone or with a sword), a bot does not sneak but raises it against a drawn bow, an arrow about to land or a swing, 0.2 s after it starts, if it is quick enough: one roll of its reflex (0.7 on average) per attack |
-| Bots build | Until there are enough for the crowd (`playersPer` in `src/buildings`: a market per 40 players, a smithy and a bowyer per 20, a cobbler per 13), and not within 60 m of one of that kind. They leave the place of a lost one open for 3 minutes (`REBUILD_WAIT`), so humans slowly take over by filling the gap first. Shacks of humans count too. Where they would build within 40 m of an unused lightning rod (`ROD_CLOSE`), they build within its reach instead, or not there at all; the 60 m between shacks of a kind holds there too; they build no rods |
+| Bots build | Until there are enough for the crowd (`playersPer` in `src/buildings`: a market per 40 players, a smithy and a bowyer per 20, a cobbler per 13), and not within 60 m of one of that kind. They leave the place of a lost one open for 3 minutes (`REBUILD_WAIT`), so humans slowly take over by filling the gap first. Shacks of humans count too. In the start zone they build them together, in villages (`keepers.ts`) |
 | Bots shop | A living bot between two games, or looking for flowers without a clue, visits a market within 80 m at most every 2 minutes, and buys clothes or a song for at most a third of its coins. Ghost bots shop on the way to a revival totem |
 | Bots wreck | A devil bot goes for a shack or teleporter within 60 m unless a victim is within 10 m; it leaves waypoints alone |
 
@@ -370,7 +371,7 @@ Players build roads (`src/sim/roads.ts`) out of waypoints, which are buildings l
 | Price | A waypoint 30 coins, plus 1 coin per meter of road to each waypoint it is connected to (at most 60 m away, anyone's). While placing, digits turn the road to each waypoint in reach on and off |
 | Curves | A road leaves a waypoint along the closest of its four ways, so turning the waypoint shapes the curve, and bends around trees and boulders. Dense woods stop it |
 | Rivers | A road cannot cross one, unless a bridge is close to its way: then it goes over that |
-| Coming down | 3 hits on the signpost, or one bolt of lightning; its roads go with it. A devil gets +15. All waypoints under a storm together draw as many bolts as one shack, so they are no cheap lightning rods |
+| Coming down | 3 hits on the signpost, or one bolt of lightning; its roads go with it. A devil gets +15. |
 | In the game state | Only the waypoints and which ones they are connected to: every browser works out the same course from those and the land |
 | Teleporters | 1500 coins each. A waypoint that is also linked to one other teleporter, at any distance: hold E on it for 1.5 s. If one falls, the other can be linked to a new one. A devil gets +200 for one |
 | Bots | They build none, and do not go out of their way for a road or use teleporters, but are faster when they happen to walk on a road |
@@ -488,10 +489,11 @@ mean, and only when that player can see it (within 30 m, in view). Bots do not a
   when they walk onto the field). With a human near an empty field to ask, it finds that field worth going to. A human gets one
   invitation a minute at most, whichever game it is for.
 - 😠 Pack hunters are angry at a human who walks into a place that is full already (`src/sim/manners.ts`): five others in a bloom or
-  at a pigeon shoot, six at keep-up, eight at a hidden crown. They start after 2 s and repeat it every 8 s.
-- Lone wolves shoot a stone at that human instead, together one every 6 s at most; one that carries a blade or a
+  at a pigeon shoot, six at keep-up, eight at a hidden crown. They start after 2 s and repeat it every 8 s. The emoji says
+  "Too crowded here!", and a red line on the human's screen tells which full place it is about (`Player.unwelcome`), also when they look the other way.
+- Lone wolves give the same warning first. If the human is still there 3 s after it, they shoot a stone, together one every 6 s at most; one that carries a blade or a
   bow shows 😠 and goes to kill them, though the kill pays nothing: for up to 20 s, as long as it sees them within 35 m, and
-  holding back while anyone else is in the way. With a shield it only looks angry. It all stops when the human leaves or the place is no longer full. Someone who was there before the crowd is left in peace.
+  holding back while anyone else is in the way. With a shield it only looks angry, and so does an armed one in the start zone, where bots attack nobody (`Zone.botsFight`). It stops when the human leaves or the place is no longer full, except for one that is out to kill already. Whoever it kills reads as a ghost what for. Someone who was there before the crowd is left in peace.
 
 The *Crowded bloom* and *Herding deer* playtests show both.
 

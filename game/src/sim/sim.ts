@@ -16,7 +16,6 @@ import {
   COINS_PER_DEVIL,
   COINS_PER_FLOWER,
   COINS_PER_FLYING_PIGEON,
-  COINS_PER_KILL,
   COINS_PER_PASS,
   COINS_PER_PIGEON,
   DUEL_STAKE,
@@ -27,6 +26,7 @@ import {
   GHOST_AVERAGE_SECONDS,
   ghostOnly,
   IDS,
+  MAX_KILL_LOOT,
   NewPlayer,
   OrderName,
   ORDERS,
@@ -74,7 +74,8 @@ export function payIn(zone: Zone) {
     deer: zonePay(zone, 'cooperativeSafe', COINS_PER_DEER),
     kite: zonePay(zone, 'cooperativeSafe', COINS_PER_KITE),
     glass: zonePay(zone, 'competitiveSafe', COINS_PER_GLASS),
-    kill: dangerous(COINS_PER_KILL),
+    // What is taken from other players, at most (see takeCoins).
+    kill: dangerous(MAX_KILL_LOOT),
     devil: dangerous(COINS_PER_DEVIL),
     revenge: dangerous(REVENGE_REWARD),
     survival: dangerous(SURVIVAL_PAY),
@@ -190,6 +191,7 @@ export class Sim {
       ride: null,
       item: 'slingshot',
       emote: null,
+      unwelcome: null,
       stunnedUntil: 0,
       quest: null,
       duel: null,
@@ -257,9 +259,20 @@ export class Sim {
     for (const p of this.players) if (p.duelSeek?.friendsOnly && !this.duelFriends.has(p.id)) p.duelSeek = null;
   }
 
-  /** Pays coins. */
+  /** Pays new coins, for what a game is worth. Never for killing someone: see takeCoins. */
   award(p: Player, coins: number) {
     p.coins += coins;
+  }
+
+  /**
+   * Moves up to this many coins from one player to another, never more than there are; returns how many. Whatever a player gets for
+   * beating another goes through here, so it is zero sum: friends earn nothing by killing each other.
+   */
+  takeCoins(from: Player, to: Player, most: number): number {
+    const coins = Math.max(0, Math.min(most, from.coins));
+    from.coins -= coins;
+    to.coins += coins;
+    return coins;
   }
 
   log(type: EventType, text: string, kind: EventKind, involves: number[], at?: Vec2, y?: number, weapon?: Weapon) {

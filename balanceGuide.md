@@ -31,25 +31,28 @@ still to be confirmed or scrapped. Commands run in `game/`; `x.test.ts` means `n
 
 | # | Truth | From | Check | Last result |
 | --- | --- | --- | --- | --- |
-| S1 | In the start zone with 40 players, three cobblers pay their builders back and a fourth does not | decided | `npm run tune:cobblers` | Holds (2026-12-24, 10 games, owners set their prices): +73 and −45. Before that **borderline** (2026-12-22, 16 games, with the hidden crown): a third about breaks even (it loses 12 coins), a fourth loses 97. An earlier run, before the crown, gave +91 and −27: each cobbler earns the same as in other runs with the crown (40 a minute), but it stood only 9.6 min before it burned. It was broken by the second storm, until the builder's share went from 10% to 17%. With the vehicle shop but no crown (2026-12-23, 10 games): 36 and −68, against 93 and −15 on the same seeds without it. Cobblers burned a little sooner (10.6 against 12.2 min); whether that is chance or the extra building is not known |
-| S2 | With 40 players in the start or average zone, one market, two smithies and two bowyers pay their builders back, and a third smithy or bowyer does not (`playersPer` in `src/buildings`) | decided (market: proposed) | `SHACK_ZONE=average npx vitest run test/shackIncome.test.ts --reporter verbose` (or `start`; `SEEDS=3,5,7` picks the games) | Holds at the start (2026-12-22, 16 games): 2.6 smithies and 2.7 bowyers would pay. **Borderline in the average zone**: two runs of 16 games gave 2.1 and 1.7 smithies, and 2.3 and 2.4 bowyers. **Not in the warzone**: a shack lasts under 3 min there, so none of them pays. With the hidden crown (4 games a zone, so rougher) 2.8 smithies and 3.9 bowyers at the start, 1.9 and 1.3 in the average zone. With neither the heist nor the crown (4 games a zone, so rougher) about the same: 2.9 smithies and 1.9 bowyers at the start, 2.4 and 2.0 in the average zone |
+| S1 | In the start zone with 40 players, three cobblers pay their builders back and a fourth does not | decided | `npm run tune:cobblers` | Holds, **just** (2026-12-24, 10 games, lightning that aims at no building, and kites): +148 and −15. With the old lightning and no kites: +73 and −45. Before that **borderline** (2026-12-22, 16 games, with the hidden crown): a third about breaks even (it loses 12 coins), a fourth loses 97. An earlier run, before the crown, gave +91 and −27: each cobbler earns the same as in other runs with the crown (40 a minute), but it stood only 9.6 min before it burned. It was broken by the second storm, until the builder's share went from 10% to 17%. With the vehicle shop but no crown (2026-12-23, 10 games): 36 and −68, against 93 and −15 on the same seeds without it. Cobblers burned a little sooner (10.6 against 12.2 min); whether that is chance or the extra building is not known |
+| S2 | With 40 players in the start or average zone, one market, two smithies and two bowyers pay their builders back, and a third smithy or bowyer does not (`playersPer` in `src/buildings`) | decided (market: proposed) | `SHACK_ZONE=average npx vitest run test/shackIncome.test.ts --reporter verbose` (or `start`; `SEEDS=3,5,7` picks the games) | **Average zone, with kites and the new lightning** (2026-12-24, 8 games, very uneven): 2.3 smithies and 1.6 bowyers. Before that it held at the start (2026-12-22, 16 games): 2.6 smithies and 2.7 bowyers would pay. **Borderline in the average zone**: two runs of 16 games gave 2.1 and 1.7 smithies, and 2.3 and 2.4 bowyers. **Not in the warzone**: a shack lasts under 3 min there, so none of them pays. With the hidden crown (4 games a zone, so rougher) 2.8 smithies and 3.9 bowyers at the start, 1.9 and 1.3 in the average zone. With neither the heist nor the crown (4 games a zone, so rougher) about the same: 2.9 smithies and 1.9 bowyers at the start, 2.4 and 2.0 in the average zone |
 | S3 | When a shack is lost, players get the chance to replace it before a bot does | decided | `shacks.test.ts` | Holds (2026-12-22): bots leave its place open for 3 min |
 | S4 | Wrecking a shack pays less than building one costs | proposed | `zones.test.ts` | Holds (2026-12-22): 200 against 400 |
-| S5 | A lightning rod is worth its price for three shacks close together, not for fewer | proposed | `TUNE=1 npx vitest run test/storm.test.ts --reporter verbose` | **Unclear**, about break-even (2026-12-22): a passing storm burns 563 to 622 coins of shacks (two measurements), a rod costs 600. Fewer than three: not measured |
+| S5 | Pulling a storm takes more than one player: a kite alone does nothing, and two sides of the same size hold each other | decided (teamwork); the rest proposed | `kites.test.ts` | Holds (2026-12-24) |
+| S8 | No building draws lightning away from another: each under a storm runs the same risk, whatever stands around it | decided | `storm.test.ts` | Holds (2026-12-24) |
 | S6 | Bought boots are worth their price: most of the living wear them | proposed | `npm run tune:cobblers` | Holds at the start with three cobblers (2026-12-22): 85%. Other zones: not measured by a check |
 | S7 | In the warzone, a shop pays its builder back only if they have it protected (a protect contract for another player) | proposed | `JOBS=8 node scripts/contract-effects.mjs warzone` | **Yes, a little** (2026-12-23): +12 and +68 coins a shop after paying for protection (9 and 8 games), against −204 and −209 without contracts (8 games each). In the average zone protection costs more than it saves |
-| V1 | In the start zone there are two villages or more most of the time, of different owners, and no village sells nearly everything | decided (more than one village); the rest proposed | `npm run tune:villages` | Holds (2026-12-24, bots, 8 games of 30 min): two or more 85% of the time (75 to 100% per game), 2.0 on average, 107 m to the next; the best selling village sold 47%. When bots built where they happened to be: 13% of the time |
+| V1 | In the start zone there are two villages or more most of the time, of different owners, and no village sells nearly everything | decided (more than one village); the rest proposed | `npm run tune:villages` | Holds (2026-12-24, bots, 16 games of 30 min): two or more 66% of the time (31 to 90% per game), 1.7 on average, 104 m to the next; the best selling village sold 51%. When bots built where they happened to be: 13% of the time |
 
 ## Games and pay
 
 | # | Truth | From | Check | Last result |
 | --- | --- | --- | --- | --- |
-| G1 | More risk, more reward: in the same zone, a more dangerous type of game earns more a minute | decided | none yet | Not measured |
+| G1 | More risk, more reward: in the same zone, a more dangerous type of game earns more a minute | decided | `node scripts/activity-share.mjs warzone` (or `average`) | **Broken in the warzone** (2026-12-24, 8 games of 10 min, bots): dangerous activities leave 111 coins a minute after what others take, safe ones 310. It was broken before kills became zero sum too (183 against 378). A devil's quest itself pays well (about 700 a minute); the walk to its totem, gangs, guarding and survivals do not |
 | G2 | The same game earns more in a more dangerous zone, also after what dying costs there | proposed | none yet | Not measured. (`zones.test.ts` checks only that the multipliers go up) |
 | G3 | A bloom supports 4 to 5 players; with more, each earns clearly less | decided | `blooms.test.ts` | Holds (2026-12-22). Measured: 221 coins a minute each with 5 players, 140 with 8. In the average zone with 40 players, its one bloom holds 3.5 of them on average (6 games, bots); without the hidden crown it was 7.0 |
 | G4 | Deer take three players to surround (alone it takes sneaking up while they have their backs to you, with a bow or a spear) | decided | `herding.test.ts` | Holds (2026-12-22) |
 | G5 | Several players have a chance to win a game: its outcome is not clear from the start | decided | none yet | Not measured |
 | G6 | Each game is what its type says: solo, cooperative or competitive (see Measuring the type of a game in `designerGuide.md`) | decided | none yet | Broken for keep-up when last measured: cooperative only for the second player |
+| G7 | In the warzone, players spend their time on dangerous, risky and safe activities as 2 : 1 : 1 | decided | `node scripts/activity-share.mjs warzone` | **Broken** (2026-12-24, 8 games of 10 min, bots): 49 : 0 : 51. Nothing risky is played: bots do not pickpocket. See *The mix of activities in the warzone* |
+| G8 | Beating another player makes no new coins: friends gain nothing by killing each other | decided | `zeroSum.test.ts` | Holds (2026-12-24). Before, kills in the warzone made about 2400 new coins a minute |
 
 ## Danger and death
 
@@ -59,6 +62,7 @@ still to be confirmed or scrapped. Commands run in `game/`; `x.test.ts` means `n
 | D2 | Bots attack only when the kill pays | decided | `payingKills.test.ts` | Holds (2026-12-22) |
 | D3 | A ghost walks to one or two revival totems before it is back | proposed | `revive.test.ts` | Holds (2026-12-22) with 40 bots |
 | D4 | Death costs more time the more dangerous the zone | decided | none yet | Not measured. The distance to a totem does go up: 28, 40 and 58 m |
+| D5 | A devil does not have its victims after it | decided | `node scripts/activity-share.mjs warzone` | Holds (2026-12-24): someone is out for revenge on a devil 3 to 5% of its quest, against 21% when its victims could swear revenge |
 
 ## Gear
 
@@ -162,13 +166,15 @@ Everything a game pays is **base × zone multiplier** for its type of game (`zon
 | Deer killed | 60, to every player within 22 m and every archer whose shot it dodged in the last 2 s | cooperative safe |
 | Hidden crown | 20 every 2 s for the wearer while someone else is within 45 m of them, double with one within 6 m, nothing after 8 s in one place. With bots, each player earns about 250 a minute with 2 players, 70 with 4 and 50 with 8, and keeps the crown for 58, 53 and 42 s | competitive safe |
 | Mushroom | 50 to whoever finishes picking it first (5 s) | competitive safe |
-| Kill on a devil's quest | 40 | competitive dangerous |
-| Angel kills or disarms a devil | 60 | competitive dangerous |
-| Revenge kill | 250 | competitive dangerous |
-| Survival | 10 every 10 s per living member (300 s), and a bounty of 120 on each member | competitive dangerous |
-| Duel | ±150, zero sum | competitive dangerous |
+| Kill on a devil's quest | from the victim: 20% of their coins, at least 20 and at most 100 (see *Theft*) | competitive dangerous |
+| Angel kills or disarms a devil | from the devil: 60 | competitive dangerous |
+| Revenge kill | from the killer: 150 | competitive dangerous |
+| Survival | 10 every 10 s per living member (300 s). Whoever kills a member takes what it paid them so far, up to 120 | competitive dangerous |
+| Duel | from the loser: 150 | competitive dangerous |
 | Lightning glass | 30 a piece, where a bolt struck | competitive safe |
 | A devil brings down a shack | 200, everywhere | (not scaled) |
+
+"From" someone means zero sum: it moves coins, never more than the loser has. The multiplier counts for the 20% too: in the warzone a devil takes 40%, at most 200.
 
 Herding: a deer is cornered when the widest gap between the players within 22 m is under 150°, and breaks out again at 178°. *n* players leave a gap of at
 least 360° / *n*, so two (180°) never corner it and three (120°) can.
@@ -186,6 +192,26 @@ stays below its cost (400), or friends could build shacks for each other to wrec
 
 Rough benchmark: an average player earns about 400 coins in three minutes (from the comment on `SHACK_COST`).
 That is about 130 a minute; it has not been measured.
+
+## The mix of activities in the warzone
+
+The aim is dangerous : risky : safe = 2 : 1 : 1, in the time players spend (ghosts and errands left out). Measured with 40 bots
+(2026-12-24, 8 games of 10 minutes each; the shares vary by a few points between runs):
+
+| | Dangerous | Risky | Safe |
+| --- | --- | --- | --- |
+| Now | 49% | 0% | 51% |
+| If the hidden crown were risky, with 4 crowns instead of 2 | 49% | 17% | 34% |
+| The same, without the herd and with 1 keep-up field instead of 2 | 57% | 18% | 26% |
+
+So dangerous is right already, and half of the safe time has to become risky. Proposed, not built:
+
+1. **The crown becomes a risky game**: whoever takes it off your head also takes what you earned with it. With 4 crowns: about 17%.
+2. **Bots pickpocket**: about 8% of the time, so both risky and safe end up near 25%.
+3. **Pay**, for human players: bots choose by distance, humans by what pays, and now safe games pay best (truth G1). Kills cannot
+   simply pay more, since the coins come from other players. Levers: lower multipliers for safe games there (now 3.5 to 4), and a higher wage for survivors (10).
+
+To try other numbers of games: `AS_RISKY=crown GAMES='{"crowns":4}' node scripts/activity-share.mjs warzone`.
 
 ## Flower blooms and crowds
 
@@ -250,15 +276,15 @@ together.
 - It takes 3 blows or arrows to bring one down. In the start zone, one lightning bolt burns it down.
 
 **How long a shack lasts in the start zone (L).** A storm has radius r = 20 m and sweeps at v = 1.6 m/s. A
-shack it passes over is almost always burned: it aims about 5 bolts at whatever is under it, and each kills
-within 4.5 m. So L is about the time m storms take to sweep the whole map:
+shack it passes over is usually burned: it lands some 8 bolts under it at random, and each burns down whatever stands
+within 9 m. So L is about the time m storms take to sweep the whole map:
 
 L ≈ A / (2 r v m) = 260² / (2 · 20 · 1.6 · 2) ≈ 530 s ≈ 9 min, with m = 2
 
 Measured in a full game (`npm run tune:cobblers`, 2026-12-22): **10 to 12 min**. With one storm, as it was before, it was
 21 min (estimate: 18). With nobody around (`storm.test.ts` with `TUNE=1`) it is 12 min at the start, and 40 min in the average zone,
-which has one storm. The warzone has none: there devils bring shacks down. Lightning rods (which guard the buildings around
-them for one storm) are not in these measurements.
+which has one storm. The warzone has none: there devils bring shacks down. With kites and the
+lightning of now (2026-12-24): 12 min with `tune:cobblers`, 11 and 21 min with nobody around.
 
 **What a cobbler earns.** Everyone wants to wear boots. If a share b of the N players is in bought boots, the
 start zone spends
@@ -282,8 +308,7 @@ Estimate, with b = 0.8 (measured), N = 40, price = 105 and `BOOT_LIFE` = 5 min: 
   minutes): 40.3 coins a minute with 3 cobblers and 31.2 with 4, L ≈ 11.5 min, so **profit(3) ≈ +65 and profit(4) ≈ −40**.
   At 20% a fourth would pay too (+24, 16 other games).
 
-Why the share, and not the storms: milder storms would burn fewer shacks, and then a lightning rod, now about
-break-even, would not be worth its price (truth S5). Dearer boots would be felt by everyone who plays. The share only changes what building pays.
+Why the share, and not the storms: milder storms are less of a reason to fly kites together. Dearer boots would be felt by everyone who plays. The share only changes what building pays.
 
 **The other shacks.** R is the coins spent a minute at all of a kind that players built, L how long one lasts, and
 n* = f · R · L / C how many would pay. Measured 2026-12-22 with `shackIncome.test.ts` (games of 30 minutes; single games
@@ -365,20 +390,21 @@ These are transfers: coins that contracts move from one to another are not in th
   choose the place with the most customers that are not closer to another shop, and count each shop that stands there as 40% more earned
   (`COMPANY`). At 12%, more shops stood alone (2.4 against 1.3 of 7) and there were two villages only 50% of the time.
 - **Nothing stops one player from owning all the villages.** That is fine for now (decided): games at the village are to make owning one take time.
-- **Roads** help more than expected: without them (`ROADS=off`) there were two villages or more only 62% of the time. Hardly for the walking (0.14 players are on
-  a road at a time), so probably because the waypoint on the square takes some of the bolts meant for the shops: a lightning rod for 30 coins. Not tested apart.
+- **Roads** do not matter to how many villages there are (66% with, 62% without: chance; 0.09 players are on one at a time). They did when lightning
+  was aimed at buildings (83% and 62%): the waypoint on the square drew bolts away from the shops.
 
-Measured with `npm run tune:villages` (2026-12-24, 8 games of 30 minutes, 40 bots):
+Measured with `npm run tune:villages` (2026-12-24, games of 30 minutes, 40 bots; single games differ a lot, from 31% to 90%):
 
-| | Two villages or more | Shops (alone) | Boots | Clothes | Smithy | Bowyer |
-| --- | --- | --- | --- | --- | --- | --- |
-| Price asked, against the usual | | | 1.06 | 1.01 | 1.11 | 1.15 |
-| Bots build in villages | 85% | 6.6 (0.9) | +653 | +2782 | +1503 | +693 |
-| ...but lay no roads (`ROADS=off`) | 62% | 6.2 (1.6) | +377 | +1715 | +564 | +588 |
-| Bots build where they are (`VILLAGES=off`) | 13% | 6.4 (5.0) | +141 | +1371 | +785 | +269 |
+| | Games | Two villages or more | Shops (alone) | Boots | Clothes | Smithy | Bowyer |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Price asked, against the usual | | | | 1.05 | 1.02 | 1.14 | 1.16 |
+| Now | 16 | 66% | 6.0 (1.3) | +392 | +1450 | +950 | +406 |
+| No roads (`ROADS=off`) | 16 | 62% | 6.2 (1.3) | +470 | +1874 | +800 | +321 |
+| Lightning aimed at buildings, and no kites | 16 | 62% | 6.4 (1.6) | +478 | +1853 | +1242 | +458 |
+| The same, but bots build where they are | 8 | 13% | 6.4 (5.0) | +141 | +1371 | +785 | +269 |
 
-The last four columns are the profit of one shop over its life. Shops in villages with roads last longer (16 to 23 min; without roads 11 to 16, and 10 to 14
-where bots build anywhere). A second market did not bring more villages (80%), so one is still enough.
+The last four columns are the profit of one shop over its life (11 to 16 minutes). A second market did not bring more villages, so one is still enough.
+In a new game the first village stands after 1.3 to 3.6 minutes and the second mostly after 2.4 to 8.7 (8 games; once 17).
 
 ## Monuments
 
@@ -416,11 +442,17 @@ So it takes about **37 trips**: something for a rich player, or for a group.
 
 - Two in the start zone, one in the average zone, none in the warzone.
 - Radius 20 m, speed 1.6 m/s (below W, so you can always walk out from under it), legs of 50–130 m.
-- A bolt every 3–7 s, so 5 s on average. It is marked 1.2 s before it lands, and lands on a player or shack
-  under the cloud 70% of the time.
+- A bolt about every 2.6 s: marked 1.2 s before it lands, and the next one 0.6–2.2 s later. When someone is under the cloud 32% of the bolts are aimed
+  at one of them, the others land anywhere under it. Aimed at someone, bolts come as often as when there was one every 6 s and 70% were aimed.
+- **Bolts are never aimed at a building** (decided). A building of radius 1.3 m burns when a bolt lands within 9 m of its wall: (9 + 1.3)² / 20² = 27% of the
+  bolts, each building for itself. So a storm that comes by burns as many as before (1.56 of three close together; 1.4 to 1.75 when bolts were
+  aimed at them), but a cheap building next to a shop no longer saves it.
 - It kills within 4.5 m. From the middle you get away by moving 4.5 m in 1.2 s (3.75 m/s, more after a reaction). The ground
   under the cloud is wet, and only sprint boots grip there: others do not make it in time.
-- **When a rod pays.** A rod costs 600. A passing storm burns 1.4 to 1.55 of three unguarded shacks close together, worth 563 to 622 coins: about break-even.
+- **Kites.** Each pulls with 1 towards its flier, and the storm follows a sum of at least 1.5 (`KITE_PULL`): two people up to 83° apart, three against one, but not
+  one alone, two against one or three against two. It moves 1.6 m/s, so pulling pays 10 coins per 6.25 s, 96 a minute, less the walk there.
+- Bots only pull storms away from their own shops, and help others with a chance of 0.9 × their teamwork. In a game of 40 bots a storm is pulled 11% of the
+  time by 3.2 of them, and 10% of the time it has kites that do not move it. Lightning kills 1.95 players a minute (1.4 before): part of those fly a kite.
 - Bots react after 0.15–0.6 s.
 
 ## Zeppelin

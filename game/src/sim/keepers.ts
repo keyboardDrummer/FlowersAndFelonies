@@ -8,7 +8,7 @@
  * players around, given what others ask. In a zone with villages (see zones.ts) it builds its shops together: it either founds
  * a village where many customers are closer to it than to anyone else, or adds what is missing to one, and it lays roads to the games close by.
  */
-import type { BotBrain } from './ai';
+import { type BotBrain, enoughShacks } from './ai';
 import {
   add,
   dist,
@@ -203,7 +203,7 @@ export class Keeper {
       this.errand = this.round = null;
       return false;
     }
-    if (this.errand && sim.time > this.errand.until) {
+    if (this.errand && (sim.time > this.errand.until || (this.building && this.enough(this.building)))) {
       this.errand = null;
       this.lookAt = sim.time + PATIENCE;
     }
@@ -227,6 +227,12 @@ export class Keeper {
     if (this.road()) return;
     if (!sim.world.zone.villages || me.coins < SHACK_COST * reserve) return;
     this.lookForPlace(shortages);
+  }
+
+  /** Whether players have built enough shops of a kind: someone was first, then, if it was on its way to build one. */
+  private enough(kind: ShackKind): boolean {
+    const { sim } = this;
+    return sim.shacks.filter((s) => s.kind === kind && s.owner >= 0).length >= enoughShacks(kind, sim.players.length);
   }
 
   /** Whether a shop of this kind here is too close to another of the same kind. */

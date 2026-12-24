@@ -10,7 +10,13 @@ import {
   wrap,
 } from '../src/sim/math';
 import { populate, worldOptionsFor } from '../src/sim/roster';
-import { isShop, SHACK_SHARE, ShackKind } from '../src/sim/shacks';
+import { VILLAGE_NAMES } from '../src/sim/villageNames';
+import {
+  isShop,
+  Shack,
+  SHACK_SHARE,
+  ShackKind,
+} from '../src/sim/shacks';
 import { PRICE_MAX, priceMin, villages } from '../src/sim/shops';
 import {
   emptyInput,
@@ -81,19 +87,41 @@ describe('prices', () => {
 });
 
 describe('villages', () => {
-  it('are shops of players close together, named after who has the most there', () => {
+  it('are shops of players close together, run by who has the most there', () => {
     const { sim, a, b } = setup();
     sim.placeShack('boots', v(40, 40), 0, a);
     expect(villages(sim.shacks)).toEqual([]);
     sim.placeShack('melee', v(50, 40), 0, b);
     sim.placeShack('fun', v(60, 40), 0, b);
     sim.placeShack('ranged', v(-60, 40), 0, a);
-    sim.placeShack('rod', v(-55, 40), 0, a);
+    sim.placeShack('waypoint', v(-55, 40), 0, a);
     const [one, ...more] = villages(sim.shacks);
     expect(more).toEqual([]);
     expect(one.shops.map((s) => s.kind)).toEqual(['boots', 'melee', 'fun']);
-    expect(one.ownerName).toBe('Ben');
+    expect(one.owner).toBe(b.id);
     expect(one.center).toEqual(v(50, 40));
+  });
+
+  it('have a name of their own, which stays as long as one of their shops stands', () => {
+    const { sim, a, b } = setup();
+    const lose = (x: Shack) => sim.shacks.splice(sim.shacks.indexOf(x), 1);
+    const first = sim.placeShack('boots', v(40, 40), 0, a);
+    expect(first.village).toBeUndefined();
+    const second = sim.placeShack('melee', v(50, 40), 0, a);
+    const [{ name }] = villages(sim.shacks);
+    expect(VILLAGE_NAMES).toContain(name);
+    // The first shop burns down, and someone else builds there.
+    lose(first);
+    sim.placeShack('fun', v(42, 40), 0, b);
+    sim.placeShack('ranged', v(34, 40), 0, b);
+    expect(villages(sim.shacks).map((x) => x.name)).toEqual([name]);
+    lose(second);
+    expect(villages(sim.shacks).map((x) => x.name)).toEqual([name]);
+    // Every other village is called something else.
+    for (let i = 0; i < 6; i++) for (const x of [0, 10]) sim.placeShack('boots', v(-100 + x, -100 + i * 32), 0, a);
+    const names = villages(sim.shacks).map((x) => x.name);
+    expect(names).toHaveLength(7);
+    expect(new Set(names).size).toBe(7);
   });
 
   it('are found across the edge of the map', () => {
@@ -176,4 +204,26 @@ describe('a start zone of bots', () => {
     const shops = sim.shacks.filter((s) => isShop(s.kind) && s.owner >= 0);
     for (const s of shops) for (const x of shops) if (s !== x && s.kind === x.kind) expect(dist(s.pos, x.pos)).toBeGreaterThan(50);
   });
+
+  it('give up on a shop when a human was first', () => {
+    const sim = new Sim(new World(7, undefined, zoneOf('start')), 5, worldOptionsFor(40));
+    const ai = new AIDirector(sim, 9);
+    populate(sim, ai, { humanName: 'H', humanSkills: skills, bots: 39 });
+    sim.storms.length = 0;
+    // On its way to build the market, the only one there should be.
+    const off = () => ai.brains.find((b) => b.building === 'fun');
+    for (let t = 0; t < 200 && !off(); t += DT) {
+      for (const p of sim.players.slice(1)) p.coins = 5000;
+      ai.update(DT);
+      sim.step(DT);
+    }
+    expect(off()).toBeDefined();
+    sim.placeShack('fun', sim.findTotemSpot(), 0, sim.players[0]);
+    for (let t = 0; t < 60; t += DT) {
+      ai.update(DT);
+      sim.step(DT);
+    }
+    expect(off()).toBeUndefined();
+    expect(sim.shacks.filter((s) => s.kind === 'fun' && s.owner >= 0)).toHaveLength(1);
+  }, 60_000);
 });
