@@ -194,6 +194,8 @@ export interface Player {
   revengeOn: number | null;
   /** Whoever killed them last (player id), also once they are back: they can put a reward on them from anywhere. */
   killedBy: number | null;
+  /** In a zone at war: the village they fight for, by name, if any (see war.ts). */
+  village?: string;
   /** On a kill contract from another player: Sixth sense points to the target until this time. */
   markSense: { id: number; until: number } | null;
   /**
@@ -292,6 +294,8 @@ export type EventType =
   | 'flush'
   | 'buy'
   | 'arm'
+  | 'village'
+  | 'raid'
   | 'grab'
   | 'bike'
   | 'bikeEnd'

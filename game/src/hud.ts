@@ -900,7 +900,8 @@ export class Hud {
     for (const v of all) {
       const top = Math.min(...v.shops.map((shop) => y(shop.pos))) - 9 * k;
       const priced = prices(v.shops, x(v.center), top);
-      write(v.owner === me.id ? `${v.name} (yours)` : v.name, x(v.center), top - (priced ? 9 * k : 0), 9, '#fff3c4');
+      const side = !sim.world.zone.war || !me.village ? '' : v.name === me.village ? ' (your side)' : ' (enemy)';
+      write(v.name + (v.owner === me.id ? ' (yours)' : side), x(v.center), top - (priced ? 9 * k : 0), 9, side === ' (enemy)' ? '#ff9c8a' : '#fff3c4');
     }
     for (const shop of sim.shacks) if (isShop(shop.kind) && !all.some((v) => v.shops.includes(shop))) prices([shop], x(shop.pos), y(shop.pos) - 9 * k);
   }
@@ -968,7 +969,8 @@ export class Hud {
     const shop = this.nearestShack((s) => s.kind === 'melee' || s.kind === 'ranged');
     const where = shop ? `a ${shackName(shop.kind)} ${this.where(shop.pos)} sells weapons` : 'nobody has built a weapon shack yet';
     const build = me.coins >= SHACK_COST ? '; <kbd>Z</kbd> builds one of your own' : '';
-    return `${what}; ${where}${build}. `;
+    const side = !this.sim.world.zone.war ? '' : me.village ? `You fight for <b>${escapeHtml(me.village)}</b>. ` : 'You fight for no village yet: buy something in one. ';
+    return `${side}${what}; ${where}${build}. `;
   }
 
   /** Short banners: someone damages or brings down a shack you built, steals from you, or you stole something. */
@@ -981,6 +983,8 @@ export class Hud {
       const own = e.involves[0] === this.me.id;
       if (own && e.type === 'steal') this.pop(escapeHtml(e.text.replace(this.me.name, 'You')));
       if (own && e.type === 'robbed') this.pop(`⚠ ${escapeHtml(e.text.replace(`${this.me.name} was`, 'You were'))}`, 'threat');
+      if (own && e.type === 'village') this.pop(`⚔ ${escapeHtml(e.text.replace(`${this.me.name} fights`, 'You fight'))}`);
+      if (e.type === 'raid' && this.me.village && e.text.includes(this.me.village)) this.pop(`⚔ ${escapeHtml(e.text)}`, e.text.endsWith(this.me.village) ? 'threat' : '');
       if (own && e.type === 'weaponWorn') this.pop(`${escapeHtml(e.text.replace(`${this.me.name}'s`, 'Your'))}: buy a new one at a shack`);
       if (e.type === 'rodSpent' && e.involves[0] === this.me.id) this.pop(escapeHtml(e.text.replace(`${this.me.name}'s`, 'Your')));
       // How the contracts you made or took end (the first involved is who took it; for one that just ran out, who made it).

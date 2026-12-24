@@ -34,14 +34,16 @@ still to be confirmed or scrapped. Commands run in `game/`; `x.test.ts` means `n
 | # | Truth | From | Check | Last result |
 | --- | --- | --- | --- | --- |
 | S1 | In the start zone with 40 players, three cobblers pay their builders back and a fourth does not | decided | `npm run tune:cobblers` | Holds (2026-12-24, 10 games, lightning that aims at no building): +32 and −53. When it aimed at them: +27 and −92. Without thieves, same games: +73 and −45. Before that **borderline** (2026-12-22, 16 games, with the hidden crown): a third about breaks even (it loses 12 coins), a fourth loses 97. An earlier run, before the crown, gave +91 and −27: each cobbler earns the same as in other runs with the crown (40 a minute), but it stood only 9.6 min before it burned. It was broken by the second storm, until the builder's share went from 10% to 17%. With the vehicle shop but no crown (2026-12-23, 10 games): 36 and −68, against 93 and −15 on the same seeds without it. Cobblers burned a little sooner (10.6 against 12.2 min); whether that is chance or the extra building is not known |
-| S2 | With 40 players in the average zone, one market, two smithies and two bowyers pay their builders back, and a third smithy or bowyer does not (`playersPer` in `src/buildings`). At the start there are three of each, for the sake of three villages, and they pay less (`playersPer` in `zones.ts`) | decided (market: proposed) | `SHACK_ZONE=average npx vitest run test/shackIncome.test.ts --reporter verbose` (or `start`; `SEEDS=3,5,7` picks the games) | Holds at the start (2026-12-22, 16 games): 2.6 smithies and 2.7 bowyers would pay. In the average zone it holds with the survival totem, risky crowns and thieves (2026-12-24, 6 games, rough): 4.0 smithies and 2.2 bowyers. Before that **borderline**: two runs of 16 games gave 2.1 and 1.7 smithies, and 2.3 and 2.4 bowyers. **Not in the warzone**: a shack lasts under 3 min there, so none of them pays. With the hidden crown (4 games a zone, so rougher) 2.8 smithies and 3.9 bowyers at the start, 1.9 and 1.3 in the average zone. With neither the heist nor the crown (4 games a zone, so rougher) about the same: 2.9 smithies and 1.9 bowyers at the start, 2.4 and 2.0 in the average zone |
+| S2 | In every zone the shops that bots build pay their builders back, whatever the kind (`playersPer` in `zones.ts`: at the start 3 cobblers, 3 smithies, 3 bowyers and 1 market; in the average zone 4, 4, 3 and 2; in Frozen Hell 4, 4, 4 and 2) | proposed (it was decided that a third smithy or bowyer does not pay; there are more now, for the sake of more villages) | `ZONE=average npm run tune:villages` (or `start`, `warzone`): the profit of a shop over its life | Holds, barely at the start and in the average zone (2026-12-24, bots, 12 to 16 games of 20 to 30 min). Start: cobbler +342, market +2208, smithy +211, bowyer +73. Average: +71, +682, +129, +45. Frozen Hell: +668, +2035, +1043, +284 |
 | S3 | When a shack is lost, players get the chance to replace it before a bot does | decided | `shacks.test.ts` | Holds (2026-12-22): bots leave its place open for 3 min |
 | S4 | Wrecking a shack pays less than building one costs | proposed | `zones.test.ts` | Holds (2026-12-22): 200 against 400 |
 | S5 | A lightning rod is worth its price for three shacks close together, not for fewer | proposed | `TUNE=1 npx vitest run test/storm.test.ts --reporter verbose` | **Unclear**, about break-even (2026-12-22): a passing storm burns 563 to 622 coins of shacks (two measurements), a rod costs 600. Fewer than three: not measured |
 | S6 | Bought boots are worth their price: most of the living wear them | proposed | `npm run tune:cobblers` | Holds at the start with three cobblers (2026-12-22): 85%. Other zones: not measured by a check |
-| S7 | In the warzone, a shop pays its builder back only if they have it protected (a protect contract for another player) | proposed | `JOBS=8 node scripts/contract-effects.mjs warzone` | **Yes, a little** (2026-12-23): +12 and +68 coins a shop after paying for protection (9 and 8 games), against −204 and −209 without contracts (8 games each). In the average zone protection costs more than it saves |
+| S7 | In the warzone, a shop pays its builder back only if they have it protected (a protect contract for another player) | proposed | `JOBS=8 node scripts/contract-effects.mjs warzone` | **No longer** (2026-12-24): with villages and one devil totem every kind pays without protection (see S2), and bots no longer pay for it. Before, yes, a little (2026-12-23): +12 and +68 coins a shop after paying for protection (9 and 8 games), against −204 and −209 without contracts (8 games each). In the average zone protection costs more than it saves |
 | S8 | No building draws lightning away from another (but a lightning rod): each under a storm runs the same risk, whatever stands around it | decided | `storm.test.ts` | Holds (2026-12-24) |
 | V1 | In the start zone there are usually three villages, spread over the map, of different owners, and no village sells nearly everything | decided (three, spread out); the rest proposed | `npm run tune:villages` | **Not yet** (2026-12-24, bots, 16 games of 30 min): three or more 28% of the time (10 to 50% per game), two or more 78%; 2.0 on average. With three, the closest two are 94 m apart (random places: 66 m, the best possible: 135 m). The best selling village sold 43%. Before (two smithies and bowyers, 75 m apart), same games: three or more 12%, two or more 65% of the time (23 to 88% per game), 1.7 on average; the best selling village sold 46%. When it aimed at them, same games: 70% (29 to 99%). Without thieves, 8 games: 83% (63 to 100%), 2.0 on average, 109 m to the next; the best selling village sold 51%. When bots built where they happened to be: 13% of the time |
+| V2 | There are two villages or more most of the time in every zone | decided | `ZONE=average npm run tune:villages` (or `warzone`) | Holds (2026-12-24, bots, 12 games of 20 min): 80% of the time in the average zone (3 or more: 29%), 85% in Frozen Hell (3 or more: 47%). With bots building in villages but no more shops than before: 57% and 33% |
+| V3 | In Frozen Hell the villages are at war: most kills are between them, and no village has nearly everyone | decided (war); the rest proposed | `ZONE=warzone npm run tune:villages` | Holds (2026-12-24, bots, 12 games of 20 min): 14 of 20 kills a minute are of enemies. 26 of 40 players fight for a village, 14 for the biggest and 10 for the next. 10 raids a game set off, 4 get there |
 
 ## Games and pay
 
@@ -436,6 +438,37 @@ Measured with `npm run tune:villages` (2026-12-24, 8 games of 30 minutes unless 
 
 The last four columns are the profit of one shop over its life. Shops in villages with roads last longer (17 to 30 min; without roads 11 to 16, and 10 to 14
 where bots build anywhere). A second market did not bring more villages (80%), so one is still enough.
+
+## Villages in the other zones, and their war
+
+**The average zone.** With villages but the usual number of shops there were two or more only 57% of the time. Each lost shop leaves its place open
+for 3 minutes, so with one lost every 40 seconds several are always missing. Measured (8 to 12 games of 20 minutes):
+
+| Cobblers, smithies, bowyers, markets | Two villages or more | Three or more | Smithy | Bowyer |
+| --- | --- | --- | --- | --- |
+| 3, 2, 2, 1 | 57% | 12% | +575 | +400 |
+| 3, 3, 3, 1 | 58% | 11% | +110 | +28 |
+| 3, 3, 3, 2 | 62% | 6% | +138 | −1 |
+| 4, 4, 4, 2 | 79% | 37% | +94 | −33 |
+| **4, 4, 3, 2 (now)** | 80% | 29% | +129 | +45 |
+
+**Frozen Hell: the war** (`rules/war.ts`, and `raids.ts` for bots). You fight for the village where you have a shop, or else where you last bought.
+Killing someone of another village takes what a devil would take, out of their pocket: no new coins (G8). What it took to get there
+(8 to 12 games of 20 minutes):
+
+| | Two villages or more | Three or more | Biggest side, next | Kills of enemies, all (a minute) |
+| --- | --- | --- | --- | --- |
+| No war, usual shops | 33% | 6% | | |
+| War, 3 smithies and bowyers | 62% | 12% | 26, 10 | 6.6, 14.1 |
+| + room for 4 fighters a shop | 55% | 2% | 14, 10 | 3.8, 12.8 |
+| + keener bots, and 1 devil totem instead of 6 | 65% | 20% | 14, 10 | 9.3, 15.5 |
+| + 4 of each shop, 2 markets | 91% | 59% | 15, 10 | 15.3, 20.9 |
+| **+ raids that stay together, no frozen melees (now)** | 85% | 47% | 14, 10 | 13.9, 19.6 |
+
+- **Room** (`FIGHTERS_PER_SHOP` = 4) keeps the biggest village from getting everyone: without it, it sold 80% of all, now 46%. It also makes shops worth defending.
+- **Devils** wreck shops for pay, and with six totems villages did not last. The war took over the danger: dangerous : risky : safe is 51 : 19 : 30, and was 50 : 20 : 30.
+- With fewer than three devil totems, bots no longer pay for protection of their shops (S7).
+- A shop there earns more than elsewhere, so there is room for more of them.
 
 ## Monuments
 

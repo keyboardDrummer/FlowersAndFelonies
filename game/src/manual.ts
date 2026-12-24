@@ -4,6 +4,7 @@
  */
 import { PRICE_MAX, PRICE_STEP, VILLAGE_SHOPS } from './sim/shops';
 import { MONUMENT_MAX, MONUMENT_MIN, monumentCost } from './sim/monuments';
+import { FIGHTERS_PER_SHOP } from './sim/rules/war';
 import { REBUILD_WAIT } from './sim/ai';
 import {
   ZEPPELIN_HP,
@@ -764,7 +765,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>Shacks keep ${SHACK_GAP} m apart. A lightning rod needs only ${r1(ROD_GAP)} m from any building, so it fits between the shacks it guards.</li>
         <li>A see-through shack shows where it will stand: green when it can, red when it cannot. Turn it with the mouse wheel or
         <kbd>Z</kbd>, then place it with <kbd>F</kbd> or a click. The arrow points out of its front.</li>
-        <li>AI players build too (but no vehicle shops), until there are enough for the crowd. In the Meadows they build them together, in villages. When one is lost, they leave its place open for ${REBUILD_WAIT / 60} minutes: your chance to build there first.</li>
+        <li>AI players build too (but no vehicle shops), until there are enough for the crowd. They build them together, in villages. When one is lost, they leave its place open for ${REBUILD_WAIT / 60} minutes: your chance to build there first.</li>
         <li>At the usual prices you keep <b>${pct(SHACK_SHARE)}</b> of every sale to someone else (<b>${pct(WEAPON_SHARE)}</b> at a smithy or bowyer), wherever you are, also as a ghost. The rest pays for the goods. Small sales add up until they pay a whole coin.</li>
       </ul>
       <h4 id="prices">Prices and villages</h4>
@@ -774,6 +775,14 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>Customers <b>weigh the price against the walk</b>. AI players do so too: a cheap shop draws them from further away, a dear one keeps only those who are close by.</li>
         <li>${VILLAGE_SHOPS} shops or more close together are a <b>village</b>, with a name of its own that it keeps as long as one of its shops stands. The map (<kbd>Tab</kbd>) shows the villages, and how dear each is.</li>
         <li>Anyone can build in any village, next to a rival if they like. Shops of different kinds help each other, and a road brings people sooner.</li>
+      </ul>
+      <h4 id="war">Villages at war</h4>
+      <p>In <b>Frozen Hell</b> the villages are out to kill each other.</p>
+      <ul>
+        <li><b>Your side</b>: you fight for the village where you have a shop, or else for the one where you last bought something. Dying does not change that. When the last shop of a village is gone, nobody fights for it anymore.</li>
+        <li><b>Kills pay</b>: killing someone who fights for another village takes coins out of their pocket. Name tags show who fights for what, enemies in red.</li>
+        <li><b>Room for ${FIGHTERS_PER_SHOP} a shop</b>: a village has room for so many fighters for each of its shops. Is yours full, or does someone wreck its shops? Build more. In a full village you can still shop, but you do not join it.</li>
+        <li><b>Raids</b>: every now and then AI players of a village gather on its square and march on another. A banner tells you when your village marches, or is marched on.</li>
       </ul>
       <h4>Bringing one down</h4>
       <ul>

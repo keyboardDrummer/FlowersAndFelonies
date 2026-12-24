@@ -495,7 +495,7 @@ export class CombatRules extends OnSim {
       const angel = by.quest?.kind === 'angel' && wasDevil;
       if (byDevil || angel) by.quest!.count++;
       // It all comes out of the victim's pocket: killing makes no new coins, or friends could kill each other for them.
-      bonus = this.rob(q, by, (revenged ? this.pay.revenge : byDevil ? this.killLoot(q) : angel ? this.pay.devil : 0) + bounty);
+      bonus = this.rob(q, by, (revenged ? this.pay.revenge : angel ? this.pay.devil : byDevil || this.atWar(by, q) ? this.killLoot(q) : 0) + bounty);
     }
     const verb = how === 'sword' ? 'cut down' : how === 'arrow' ? 'shot' : 'struck';
     this.log(

@@ -121,6 +121,8 @@ small, .small { color: #56644d; font-size: 12px; }
 .player-label { background: rgba(255,253,246,0.85); padding: 1px 6px; border-radius: 8px; font-size: 12px; white-space: nowrap; }
 .player-label.me { background: rgba(255,240,200,0.95); font-weight: bold; }
 .player-label .coins { color: #b47d00; }
+.player-label .side { background: #3f7d4e; color: #fff; border-radius: 6px; padding: 0 4px; font-size: 10px; }
+.player-label .side.foe { background: #c62828; }
 .player-label .tag { background: #b43c78; color: #fff; border-radius: 6px; padding: 0 4px; font-size: 10px; }
 .pick-bar { width: 50px; height: 5px; background: rgba(0,0,0,0.3); border-radius: 3px; overflow: hidden; display: none; }
 .pick-bar > div { height: 100%; background: #ff5fa2; width: 0; }

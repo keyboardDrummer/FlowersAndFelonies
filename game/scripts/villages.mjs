@@ -45,4 +45,6 @@ for (const kind of ['boots', 'fun', 'melee', 'ranged']) {
   const earns = sum(`earned ${kind}`) / stood;
   console.log(`  ${kind}: ${(stood / minutes).toFixed(1)} standing, price ${(sum(`price ${kind}`) / 60 / stood).toFixed(2)}, ${(sum(`sales ${kind}`) / minutes).toFixed(0)} spent a minute, each lasts ${life.toFixed(1)} min and earns ${earns.toFixed(0)} a minute: profit ${(earns * life - rs[0].cost).toFixed(0)}`);
 }
+if (sum('sided'))
+  console.log(`  war: ${mean('sided').toFixed(0)} of 40 fight for a village, the biggest ${(sum('big') / Math.max(1, sum('sides'))).toFixed(0)} and the next ${(sum('second') / Math.max(1, sum('sides'))).toFixed(0)}; ${(sum('warKills') / minutes).toFixed(1)} of ${(sum('kill') / minutes).toFixed(1)} kills a minute are of enemies; ${mean('fighting').toFixed(1)} fight at a time, ${mean('raiding').toFixed(1)} on raids, of which ${mean('raids').toFixed(0)} a game set off and ${mean('arrived').toFixed(0)} got there; ${mean('ghosts').toFixed(0)} are ghosts; ${(sum('shackDown') / minutes).toFixed(2)} buildings lost a minute`);
 console.log(`  lightning: ${(sum('lightning') / minutes).toFixed(1)} bolts and ${(sum('struck') / minutes).toFixed(2)} deaths a minute, ${(sum('glass') / minutes).toFixed(2)} pieces of glass picked up`);

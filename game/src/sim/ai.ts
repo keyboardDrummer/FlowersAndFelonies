@@ -63,6 +63,17 @@ import {
   VOLLEY_WINDOW,
 } from './sim';
 import { bestShop, Keeper } from './keepers';
+import {
+  DEFEND_WISH,
+  HOME_RANGE,
+  type Raid,
+  RAID_ABREAST,
+  RAID_SIGHT,
+  SKIRMISH_WISH,
+  WAR_CHASE,
+  WAR_SIGHT,
+  WarCouncil,
+} from './raids';
 import { NavGrid } from './nav';
 import { Emote, EMOTE_SECONDS } from './emotes';
 import { Manners } from './manners';
@@ -172,7 +183,7 @@ type AlongTeamwork = number | { solo: number; team: number };
  * How a behaviour depends on the personality: its value at the ends of one axis, or at the four corners of both.
  * Every bot gets a value in between (see lean).
  */
-type Lean = AlongTeamwork | { peaceful: AlongTeamwork; aggressive: AlongTeamwork };
+export type Lean = AlongTeamwork | { peaceful: AlongTeamwork; aggressive: AlongTeamwork };
 
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 /** The value of a behaviour for this personality. */
@@ -566,7 +577,7 @@ export const KEEPUP_REREAD = 0.6;
 /** How much earlier than the last possible moment a bot with sharp reflexes jumps (seconds, on top of a little chance). */
 export const KEEPUP_JUMP_MARGIN = 0.06;
 
-type Mode = 'herd' | 'mushroom' | 'steal' | 'hunt' | 'totem' | 'devil' | 'angel' | 'ghost' | 'range' | 'shoot' | 'ball' | 'crown' | 'hide' | 'survive' | 'gang' | 'arm' | 'shoe' | 'shop' | 'build' | 'keep' | 'contract' | 'guard' | 'mark';
+type Mode = 'herd' | 'mushroom' | 'steal' | 'hunt' | 'totem' | 'devil' | 'angel' | 'ghost' | 'range' | 'shoot' | 'ball' | 'crown' | 'hide' | 'survive' | 'gang' | 'arm' | 'shoe' | 'shop' | 'build' | 'keep' | 'contract' | 'guard' | 'mark' | 'war';
 
 // ---- contracts players make for each other (see contracts.ts) ---------------------------
 
@@ -751,6 +762,11 @@ export class BotBrain {
   targetPlayer: number | null = null;
   /** The gang it hunts a survival group with (set by the director). */
   gang: Gang | null = null;
+  /** The raid on another village it is on (set by the war council). */
+  raid: Raid | null = null;
+  /** Someone of another village it is after, and until when; and whom it decided to go after, or not. */
+  private enemy: { id: number; until: number } | null = null;
+  private readonly warRolls = new Map<string, boolean>();
   /** The team it herds deer with (set by the director), and until when it does not join another. */
   team: HerdTeam | null = null;
   teamRestUntil = 0;
@@ -880,7 +896,7 @@ export class BotBrain {
       this.ritualWanted = null;
     }
     this.mode = this.chooseMode();
-    const fights = this.mode === 'ghost' || this.mode === 'devil' || this.mode === 'angel' || this.mode === 'survive' || this.mode === 'gang' || this.mode === 'guard' || this.mode === 'mark';
+    const fights = this.mode === 'ghost' || this.mode === 'devil' || this.mode === 'angel' || this.mode === 'survive' || this.mode === 'gang' || this.mode === 'guard' || this.mode === 'mark' || this.mode === 'war';
     if (!fights && this.takeCover(input)) this.mode = 'hide';
     const foe = this.rageTarget();
     if (foe) this.engage(input, foe);
@@ -898,6 +914,9 @@ export class BotBrain {
         break;
       case 'mark':
         this.pursue(input);
+        break;
+      case 'war':
+        this.war(input);
         break;
       case 'arm':
         this.goArm(input);
@@ -1209,7 +1228,7 @@ export class BotBrain {
   private freeForContract(): boolean {
     const p = this.player;
     return (
-      this.sim.world.zone.botsFight && !p.ghost && !p.crown && !busy(p) && !p.ride && !this.only && !this.team && !this.gang && !this.shooting && !this.rodErrand && !this.protecting &&
+      this.sim.world.zone.botsFight && !p.ghost && !p.crown && !busy(p) && !p.ride && !this.only && !this.team && !this.raid && !this.gang && !this.shooting && !this.rodErrand && !this.protecting &&
       this.goal?.kind !== 'totem' && killer(p.carried) && this.makesContracts()
     );
   }
@@ -1283,6 +1302,65 @@ export class BotBrain {
     return sim.foeCompasses(p).some((c) => c.kind === 'mark') || (!!t && sim.time - t.t < DUEL_TRAIL_SECONDS && dist(p.pos, t.pos) > 6) || p.senseEnergy >= senseMax(p.skills) * 0.6;
   }
 
+  /**
+   * Whether it fights for its village now: it is on a raid, or after an enemy. It goes for those it sees, sooner when they are
+   * near its own village, and if it is up for it: one roll for each.
+   */
+  private atWar(): boolean {
+    const { sim, player: p } = this;
+    if (!p.village || !sim.world.zone.war || this.only || (!killer(p.item) && !this.raid) || this.shooting || p.ride) return (this.enemy = null) !== null;
+    const foe = this.enemy && sim.player(this.enemy.id);
+    if (foe && sim.time < this.enemy!.until && sim.killPays(p, foe) && (sim.canSeePlayer(p, foe) || this.sightings.has(foe.id))) return true;
+    this.enemy = null;
+    let best = this.raid && this.raid.phase !== 'fight' ? RAID_SIGHT : WAR_SIGHT;
+    for (const q of sim.players) {
+      if (!sim.atWar(p, q) || !within(p.pos, q.pos, best) || this.outOfReach(q) || sim.time < q.safeUntil || !sim.killPays(p, q) || !sim.canSeePlayer(p, q)) continue;
+      const home = sim.shacks.some((s) => s.village === p.village && within(s.pos, q.pos, HOME_RANGE));
+      if (!this.raid && !this.warRoll(q, home)) continue;
+      best = dist(p.pos, q.pos);
+      this.enemy = { id: q.id, until: sim.time + WAR_CHASE };
+    }
+    return !!this.enemy || !!this.raid;
+  }
+
+  private warRoll(q: Player, home: boolean): boolean {
+    const key = `${q.id}:${q.stats.deaths}:${home}`;
+    let goes = this.warRolls.get(key);
+    if (goes === undefined) {
+      if (this.warRolls.size > 200) this.warRolls.clear();
+      goes = this.rng.next() < lean(home ? DEFEND_WISH : SKIRMISH_WISH, this.personality);
+      this.warRolls.set(key, goes);
+    }
+    return goes;
+  }
+
+  /** Fights the enemy it is after; on a raid without one in sight, it gathers and marches with the others. */
+  private war(input: PlayerInput) {
+    const { sim, player: p, raid: r } = this;
+    const foe = this.enemy && sim.player(this.enemy.id);
+    if (foe) {
+      this.targetPlayer = foe.id;
+      if (sim.canSeePlayer(p, foe)) this.engage(input, foe);
+      else if (this.sightings.has(foe.id)) this.searchFor(input, foe.id);
+      return;
+    }
+    if (!r) return;
+    const to = r.phase === 'gather' ? r.home : r.target;
+    if (r.phase === 'fight' || within(p.pos, to, 6)) {
+      const w = this.waypoint;
+      if (!w || within(p.pos, w.pos, 2) || sim.time > w.until || !within(w.pos, to, 16)) this.waypoint = { pos: sim.world.findLand(this.rng, to, 3, 14), until: sim.time + 8 };
+      this.moveTo(input, this.waypoint!.pos, false);
+    } else {
+      // Not ahead of the others: together they are stronger. (Those who are far behind come later, or not at all.)
+      const ahead = dist(p.pos, to);
+      const last = r.phase === 'march' && [...r.members].some((id) => {
+        const m = sim.player(id);
+        return m && within(m.pos, p.pos, 40) && dist(m.pos, to) > ahead + RAID_ABREAST;
+      });
+      if (!last) this.moveTo(input, to, false);
+    }
+  }
+
   private orderShack(kind: ShackKind) {
     this.buildWanted = kind;
     this.onBuild(kind);
@@ -1308,7 +1386,7 @@ export class BotBrain {
   private freeForErrand(): boolean {
     const g = this.goal;
     const playsBall = !this.rodErrand && !this.keeper.errand && g?.kind === 'ball' && within(this.player.pos, g.field.arena.center, g.field.arena.radius);
-    return !this.only && !busy(this.player) && !this.player.crown && !this.team && !this.gang && !playsBall && g?.kind !== 'totem';
+    return !this.only && !busy(this.player) && !this.player.crown && !this.team && !this.gang && !this.raid && !playsBall && g?.kind !== 'totem';
   }
 
   /** Somewhere around a lightning rod with room for a shack, outside any game's area; undefined when a few tries find none. */
@@ -1353,6 +1431,7 @@ export class BotBrain {
     if (this.protecting) return 'guard';
     if (this.contractErrand) return 'contract';
     if (!this.shooting && this.markAbout()) return 'mark';
+    if (this.atWar()) return 'war';
     // Off to build at a lightning rod: that first, whatever game it passes or had in mind.
     if (this.rodErrand && this.freeForErrand()) return 'build';
     if (this.keeper.busy && this.keeper.wants(!this.shooting && this.freeForErrand(), false)) return 'keep';
@@ -2176,7 +2255,7 @@ export class BotBrain {
     if (!(between || searching) || sim.time < this.nextShopAt) return false;
     // Nothing to buy or no market near: look again in a while, not every tick.
     this.nextShopAt = sim.time + 5;
-    const shop = bestShop(sim, p.pos, 'fun', SHOP_STROLL)?.shop;
+    const shop = bestShop(sim, p.pos, 'fun', SHOP_STROLL, undefined, p)?.shop;
     if (!shop) return false;
     const item = this.pickTreat(Math.min(p.coins * SHOP_SHARE, p.coins - bootSpec(BOT_BOOTS)!.price), shop);
     if (!item) return false;
@@ -2236,13 +2315,13 @@ export class BotBrain {
     if (this.only) return false;
     // On a quest with only the slingshot, or on a quest to kill with only a shield, which cannot: it needs a weapon.
     // (An angel's shield will do: disarming a devil pays as much as killing one.)
-    const killing = p.quest?.kind === 'devil' || p.quest?.kind === 'revenge';
+    const killing = !!this.raid || p.quest?.kind === 'devil' || p.quest?.kind === 'revenge';
     const unarmed = p.carried === null;
     if (!unarmed) this.armedLife = p.stats.deaths;
     // Lost its weapon to a shield (it had one this life), or on a quest, with only the slingshot: it re-arms.
     // Sent to buy a bow to hunt deer with (see AIDirector.armHunter).
     const hunt = this.buysForHunt && unarmed;
-    const disarmed = hunt || (unarmed && (!!p.quest || this.armedLife === p.stats.deaths)) || (p.carried === 'shield' && killing);
+    const disarmed = hunt || (unarmed && !!this.raid) || (unarmed && (!!p.quest || this.armedLife === p.stats.deaths)) || (p.carried === 'shield' && killing);
     // A weapon lying close by is free: better than any shack (unless it is off to a pigeon shoot, which takes the slingshot).
     if ((disarmed || (unarmed && this.goal?.kind !== 'shoot')) && (this.dropTarget = this.nearbyDrop(killing || hunt))) return true;
     const t = this.armTarget;
@@ -2268,7 +2347,7 @@ export class BotBrain {
     // The best shop of each kind within reach, for its prices and the walk: what those sell is what it can choose from.
     const near = new Map<ShackKind, Shack>();
     for (const kind of ['melee', 'ranged'] as const) {
-      const best = bestShop(sim, p.pos, kind, reach);
+      const best = bestShop(sim, p.pos, kind, reach, undefined, p);
       if (best) near.set(kind, best.shop);
     }
     const cost = (w: Weapon) => priceAt(weaponSpec(w)!.price, near.get(shackFor(w))!.price);
@@ -2313,7 +2392,7 @@ export class BotBrain {
     // On its way to a totem (a survival gathering waits for nobody), the totem first.
     if (this.goal?.kind === 'totem') return false;
     if (p.coins < priceAt(price, priceMin('boots'))) return false;
-    const best = bestShop(sim, p.pos, 'boots', SHOE_DETOUR, price)?.shop;
+    const best = bestShop(sim, p.pos, 'boots', SHOE_DETOUR, price, p)?.shop;
     if (!best || p.coins < priceAt(price, best.price)) return false;
     this.shoeTarget = { shack: best, until: sim.time + SHOE_PATIENCE + dist(p.pos, best.pos) / WALK_SPEED };
     return true;
@@ -2440,7 +2519,7 @@ export class BotBrain {
   /** A bot that sees a survival being gathered may go and join it. */
   private maybeJoinSurvival() {
     const p = this.player;
-    if (p.ghost || p.crown || busy(p) || p.ritual || this.gang || this.shooting || this.protecting) return;
+    if (p.ghost || p.crown || busy(p) || p.ritual || this.gang || this.raid || this.shooting || this.protecting) return;
     if (this.goal?.kind === 'totem' && this.goal.totem.gatherUntil !== undefined) return;
     for (const t of this.sim.totems) {
       // The call is heard some way off, and the gathering is seen from further than a totem.
@@ -2616,7 +2695,7 @@ export class BotBrain {
   /** Whether to call for a duel now, with this chance: only when free, and not mid-hunt. */
   private wantsDuel(chance: number): boolean {
     const p = this.player;
-    if (p.ghost || busy(p) || this.protecting || p.duelSeek || p.ritual || this.ritualWanted || (this.mode === 'hunt' && this.known.size > 0)) return false;
+    if (p.ghost || busy(p) || this.raid || this.protecting || p.duelSeek || p.ritual || this.ritualWanted || (this.mode === 'hunt' && this.known.size > 0)) return false;
     return this.rng.next() < chance;
   }
 
@@ -2700,7 +2779,7 @@ export class BotBrain {
     let best: Shack | undefined;
     for (const s of this.sim.shacks) {
       const d = dist(p.pos, s.pos);
-      if (shackSpec(s.kind).botsWreck && s.owner !== p.id && this.protecting?.shack !== s.id && d <= WRECK_RANGE && (!best || d < dist(p.pos, best.pos))) best = s;
+      if (shackSpec(s.kind).botsWreck && s.owner !== p.id && !(p.village && s.village === p.village && this.sim.world.zone.war) && this.protecting?.shack !== s.id && d <= WRECK_RANGE && (!best || d < dist(p.pos, best.pos))) best = s;
     }
     return best;
   }
@@ -2727,7 +2806,7 @@ export class BotBrain {
     const sim = this.sim;
     const p = this.player;
     // In anger it means only the one who angered it: everyone else is spared.
-    const mates = this.rage ? sim.players : p.quest?.kind === 'survival' ? sim.survivalGroup(p) : this.gang ? [...this.gang.members].map((id) => sim.player(id)) : this.team ? sim.players.filter((m) => within(m.pos, p.pos, 25)) : []; // (hunting deer is no reason to hit anyone)
+    const mates = this.rage ? sim.players : p.quest?.kind === 'survival' ? sim.survivalGroup(p) : this.gang ? [...this.gang.members].map((id) => sim.player(id)) : this.mode === 'war' ? sim.players.filter((m) => m.village === p.village && within(m.pos, p.pos, 25)) : this.team ? sim.players.filter((m) => within(m.pos, p.pos, 25)) : []; // (hunting deer is no reason to hit anyone)
     if (!mates.length) return false;
     const toQ = heading(sub(q.pos, p.pos));
     const dq = dist(p.pos, q.pos);
@@ -2813,9 +2892,16 @@ export class BotBrain {
         return;
       }
       if (d > reach - 0.6) this.moveTo(input, q.pos, d > 4 && p.stamina > 0.5);
-      if (d <= reach - 0.3 && sim.time >= p.readyAt && !p.action && sim.time >= q.safeUntil && !this.mateInTheWay(q)) {
-        input.use = true;
-        input.aim = toQ;
+      if (d <= reach - 0.3 && sim.time >= p.readyAt && !p.action && sim.time >= q.safeUntil) {
+        if (!this.mateInTheWay(q)) {
+          input.use = true;
+          input.aim = toQ;
+        } else {
+          // A friend would be hit too: circle around q until they would not. (Now and then the other way, or friends circle side by side.)
+          if (this.rng.next() < 0.02) this.strafe *= -1;
+          input.move = scale(v(Math.cos(toQ), -Math.sin(toQ)), this.strafe);
+          input.face = toQ;
+        }
       }
       if (p.action) input.aim = toQ;
       return;
@@ -3563,7 +3649,7 @@ export class BotBrain {
   /** Whether it can herd deer now: nothing else on its hands that it has to finish. */
   freeToHerd(): boolean {
     const p = this.player;
-    return botType(this.personality) === 'socialite' && !this.only && !p.ghost && !p.ride && !busy(p) && !p.ritual && !p.duelSeek && !this.shooting && !this.gang && !this.hiding && !this.protecting && !p.crown;
+    return botType(this.personality) === 'socialite' && !this.only && !p.ghost && !p.ride && !busy(p) && !p.ritual && !p.duelSeek && !this.shooting && !this.gang && !this.raid && !this.hiding && !this.protecting && !p.crown;
   }
 
   /** On its way to a survival gathering, which waits for nobody: not the time to start on something else. */
@@ -3757,6 +3843,8 @@ export class AIDirector {
   readonly reviveStats = { revives: 0, trips: 0 };
   private readonly rng: Rng;
   readonly nav: NavGrid;
+  /** The villages' raids on each other. */
+  readonly council = new WarCouncil(this);
   /** Whether bots make and take contracts for each other (off: to measure what those do). */
   contractsOn = true;
 
@@ -3871,6 +3959,7 @@ export class AIDirector {
       this.crowdTimer = 0.5;
       this.countCrowds();
       this.organizeGangs();
+      this.council.update();
       this.countShacks();
     }
     this.teamTimer -= dt;
@@ -3893,6 +3982,7 @@ export class AIDirector {
     if (i >= 0) this.brains.splice(i, 1);
     this.byPlayer.delete(playerId);
     for (const g of this.gangs.values()) g.members.delete(playerId);
+    for (const r of this.council.raids) r.members.delete(playerId);
     for (const t of this.teams) t.members.delete(playerId);
   }
 
@@ -3904,7 +3994,7 @@ export class AIDirector {
   /** Whether a bot is free to be in a gang: alive, and with no quest but a devil's. */
   private canGang(b: BotBrain): boolean {
     const p = b.player;
-    return !p.ghost && !b.shooting && !b.protecting && !p.ritual && !p.duel && (!p.quest || p.quest.kind === 'devil');
+    return !p.ghost && !b.raid && !b.shooting && !b.protecting && !p.ritual && !p.duel && (!p.quest || p.quest.kind === 'devil');
   }
 
   /**

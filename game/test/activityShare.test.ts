@@ -27,7 +27,7 @@ function classOf(p: Player, b: BotBrain, riskyCrowns = false): { cls: Class; wha
   if (p.quest) return { cls: 'dangerous', what: p.quest.kind };
   if (p.duel) return { cls: 'dangerous', what: 'duel' };
   const m: string = b.mode;
-  if (m === 'gang' || m === 'mark' || m === 'guard' || m === 'totem') return { cls: 'dangerous', what: m };
+  if (m === 'gang' || m === 'mark' || m === 'guard' || m === 'totem' || m === 'war') return { cls: 'dangerous', what: m };
   if (AS_RISKY.includes(m)) return { cls: 'risky', what: m };
   if (m === 'crown' && riskyCrowns) return { cls: 'risky', what: m };
   if (p.steal || m === 'steal') return { cls: 'risky', what: 'steal' };

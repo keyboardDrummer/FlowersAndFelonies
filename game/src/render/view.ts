@@ -1816,7 +1816,8 @@ export class WorldView {
       for (const e of pv.eyes) e.scale.y = closed ? 0.15 : 1.2;
       const html =
         `<span class="dot" style="background:${hex(p.color)}"></span>${escapeHtml(p.name)}` +
-        ` <span class="coins">◉ ${p.coins + (p === me && p.robbed && !p.robbed.noticed ? p.robbed.coins : 0)}</span>`;
+        ` <span class="coins">◉ ${p.coins + (p === me && p.robbed && !p.robbed.noticed ? p.robbed.coins : 0)}</span>` +
+        (p.village ? ` <span class="side${sim.atWar(me, p) ? ' foe' : ''}">${escapeHtml(p.village)}</span>` : '');
       if (pv.labelHtml !== html) pv.label.innerHTML = pv.labelHtml = html;
       const until = p.emote?.until ?? 0;
       if (pv.emoteUntil !== until) {

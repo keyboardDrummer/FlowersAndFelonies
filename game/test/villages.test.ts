@@ -205,10 +205,12 @@ describe('a start zone of bots', () => {
     for (const s of shops) for (const x of shops) if (s !== x && s.kind === x.kind) expect(dist(s.pos, x.pos)).toBeGreaterThan(70);
   });
 
-  it('has room for three villages: three smithies and bowyers, where other zones have two', () => {
+  it('and other zones have shops enough for several villages', () => {
     const enough = (zone: string) => (['boots', 'melee', 'ranged', 'fun'] as ShackKind[]).map((kind) => enoughShacks(kind, 40, zoneOf(zone)));
     expect(enough('start')).toEqual([3, 3, 3, 1]);
-    for (const zone of ['average', 'warzone']) expect(enough(zone)).toEqual([3, 2, 2, 1]);
+    expect(enough('average')).toEqual([4, 4, 3, 2]);
+    expect(enough('warzone')).toEqual([4, 4, 4, 2]);
+    expect(enough('plain')).toEqual([3, 2, 2, 1]);
   });
 
   it('give up on a shop when a human was first', () => {

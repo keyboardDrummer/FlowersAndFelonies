@@ -81,14 +81,21 @@ Every bot sits near a corner, at most 0.15 away on each axis, always at the same
 
 Bots build until there are enough buildings, but are slow to replace a lost one. A bot builds a shack (a market, cobbler, smithy or bowyer) when all of this holds:
 
-- There are too few. Enough for 40 players is one market, three cobblers, two smithies and two bowyers (in the Meadows three of each). Shacks built by humans count too.
+- There are too few. Enough for 40 players is one market, three cobblers, two smithies and two bowyers (the zones have more: up to four of each and two markets). Shacks built by humans count too.
 - A shack lost in the last 3 minutes still counts as standing. An average player earns a shack in about that time, so humans slowly take over by filling a gap before a bot does.
 - None of that kind built by a player stands within 60 m.
 - The bot has 1.7 (soloist) to 1.1 (team player) times the cost in coins.
 
 It builds where it happens to be. If that is within 40 m of a lightning rod that no storm has used yet, it walks to the rod and builds within its reach (12 m) instead. The rod changes only the place: shacks of the same kind keep 60 m apart there too, and no bot comes from farther away for it. If it cannot build at the rod (one of the same kind is too close, no room, busy, or no spot found in 20 seconds), it does not build just outside the reach either, but waits until it is somewhere else. Bots build no lightning rods, vehicle shops or teleporters: they do not ride bikes or zeppelins or use teleporters. They walk along a road when that is quicker.
 
-**In the Meadows (the start zone) bots build villages instead** (`game/src/sim/keepers.ts`). A bot without a shop looks at places near the games and at the villages there are, and picks the shop and place that would earn the most: many players closer to it than to another shop of the kind, and preferably next to other shops. It walks there and builds around a square, with the front to the middle. A bot that has a shop only builds more in the same village. Shops of a kind stay 95 m apart; a bot on its way gives up when someone was first close by. Once a village has two shops, whoever has one there and coins to spare (600) puts a waypoint on the square and lays up to two roads to games close by. The three minutes in which a lost shop's place stays open hold here too.
+**In all three zones bots build villages instead** (`game/src/sim/keepers.ts`); what is above goes only for playtests. A bot without a shop looks at places near the games and at the villages there are, and picks the shop and place that would earn the most: many players closer to it than to another shop of the kind, and preferably next to other shops. It walks there and builds around a square, with the front to the middle. A bot that has a shop only builds more in the same village. Shops of a kind stay 95 m apart; a bot on its way gives up when someone was first close by. Once a village has two shops, whoever has one there and coins to spare (600) puts a waypoint on the square and lays up to two roads to games close by. The three minutes in which a lost shop's place stays open hold here too.
+
+**War in Frozen Hell** (`game/src/sim/raids.ts`). Bots fight for the village where they have a shop or last bought something, and shop at the enemy's only if their own is 60 m further. With a weapon that kills:
+
+- **They go for an enemy they see within 40 m**: 20% of the peaceful and 95% of the aggressive ones (one roll for each enemy), or 60% and 100% when the enemy is within 45 m of their own village. They give up after 15 seconds without a fresh look.
+- **They raid.** About every 45 seconds a village calls up 4 to 10 of its bots that are free and up for it (20 to 100%, team players and aggressive ones most). Those without a weapon buy one first. They gather on the square for up to 45 seconds, march on the nearest other village, wait for whoever falls behind, and stay for a minute. On the way they only fight who comes within 20 m.
+- **In a melee** a bot with a friend in the way walks around the enemy until it can strike.
+- A devil spares the shops of its own village.
 
 **Prices.** Every two and a half minutes, between two games, a bot passes by its shops and sets the prices to what would earn the most from the players around, given what other shops ask: at most 10% up or down at a time (a new shop: anything). As customers, bots count a dearer shop as further away: 1 coin is 2 meters.
 

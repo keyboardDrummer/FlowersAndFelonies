@@ -97,6 +97,11 @@ export const PLAYTESTS: Playtest[] = [
     help: 'You run a village of three shops; a rival has the same three across the field, a little cheaper. Twenty bots play around you and shop where price and walk suit them best. Open your shops (E) to change your prices, build what is missing (Z), and watch both villages on the map (Tab).',
   },
   {
+    id: 'war',
+    label: 'Villages at war',
+    help: 'You and ten bots fight for your village, ten others for the one across the field (their name tags are red). Killing an enemy takes some of their coins. Now and then one side gathers on its square and marches on the other: go along, or stay to defend.',
+  },
+  {
     id: 'roads',
     label: 'Roads and teleporters',
     help: 'A bridge over the river, a road that starts near it, two linked teleporters, and plenty of coins. Build waypoints (Z, 7): the digits turn the road to each waypoint around on and off, turning one shapes the curve. Try to get a road over the bridge. Hold E on a teleporter to go to the other one, or build two of your own (Z, 8).',
@@ -150,6 +155,8 @@ export function startPlaytest(id: string, sim: Sim, opts: PlaytestOptions): Play
       return monumentTest(sim, opts);
     case 'village':
       return villageTest(sim, opts);
+    case 'war':
+      return warTest(sim, opts);
     case 'shacks':
       return shackTest(sim, opts);
     case 'roads':
@@ -338,6 +345,22 @@ function villageTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
       sim.placeShack(kind, slot(c, i), heading(sub(c, slot(c, i))), owner).price = price;
     });
   return { me, look: 0, step: (dt) => ai.update(dt) };
+}
+
+// ---- villages at war --------------------------------------------------------------
+
+/** The same two villages, but at war: half of the bots fight for yours, half for the other, all with a weapon. */
+function warTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
+  // (A zone of its own: the plain one is shared by all playtests.)
+  Object.assign(sim.world, { zone: { ...sim.world.zone, war: true } });
+  const run = villageTest(sim, opts);
+  const [ours, theirs] = [run.me, sim.players[1]].map((p) => sim.shacks.find((s) => s.owner === p.id)!.village);
+  sim.players.forEach((p, i) => {
+    p.village = i % 2 ? theirs : ours;
+    p.carried = p.item = (['sword', 'bow', 'axe', 'spear'] as const)[Math.floor(i / 2) % 4];
+    if (!p.isHuman) p.pos = sim.world.findLand(new Rng(i + 1), sim.shacks.find((s) => s.village === p.village)!.pos, 6, 18);
+  });
+  return run;
 }
 
 // ---- monuments --------------------------------------------------------------------
