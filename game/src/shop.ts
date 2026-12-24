@@ -1,10 +1,16 @@
-import { COSMETICS, PRICE_OWNED_GROWTH, SLOTS, SLOT_LABEL, Slot } from './sim/cosmetics';
+import {
+  COSMETICS,
+  PRICE_OWNED_GROWTH,
+  Slot,
+  SLOT_LABEL,
+  SLOTS,
+} from './sim/cosmetics';
 import { Player, Sim } from './sim/sim';
 import { HumanInput } from './input';
 import { itemThumbnails } from './render/cosmetics';
-import { FREE_TRACK, TRACKS, ownsTrack } from './sim/tracks';
+import { FREE_TRACK, ownsTrack, TRACKS } from './sim/tracks';
 import { shackEarned, shackShare } from './sim/shacks';
-import { escapeHtml } from './render/view';
+import { escapeHtml } from './buildings/format';
 import { eBusyHere } from './shack';
 
 /** The radio the shop's music tab plays songs on. */

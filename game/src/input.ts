@@ -4,6 +4,7 @@ import { SeekKind } from './sim/skills';
 import { WorldView } from './render/view';
 import { Weapon } from './sim/weapons';
 import { Boot } from './sim/boots';
+import { shackSpec } from './buildings';
 import { BuildOrder, ShackKind } from './sim/shacks';
 import { Donation, MonumentDesign } from './sim/monuments';
 import { ContractOrder } from './sim/contracts';
@@ -192,10 +193,10 @@ export class HumanInput {
     const placing = this.placing;
     if (placing) {
       if (use && !placing.problem) {
-        const waypoint = placing.kind === 'waypoint';
+        const again = shackSpec(placing.kind).keepPlacing;
         this.shopAction.build = { kind: placing.kind, turn: this.placingTurn(), links: placing.links, gate: placing.gate, ...(placing.monument ? { monument: placing.monument } : {}) };
         this.placing = null;
-        if (waypoint) this.place('waypoint');
+        if (again) this.place(placing.kind);
         this.onBuilt();
       }
       use = false;

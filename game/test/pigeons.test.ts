@@ -1,22 +1,28 @@
 import { describe, expect, it } from 'vitest';
 import { AIDirector } from '../src/sim/ai';
-import { Rng, dist, heading, sub, v } from '../src/sim/math';
+import {
+  dist,
+  heading,
+  Rng,
+  sub,
+  v,
+} from '../src/sim/math';
 import { populate } from '../src/sim/roster';
 import {
   COINS_PER_PIGEON,
-  PIGEONS_PER_SHOOT,
-  Pigeon,
+  emptyInput,
   FLOCK_GAP,
   FLOCK_MOVE_MIN,
   FLOCK_STAY,
-  Player,
-  SKY_SECONDS,
+  Pigeon,
+  PIGEONS_PER_SHOOT,
   PIGEONS_PER_TREE,
-  SPOOK_RADIUS,
-  SLING_DRAW,
+  Player,
   ShootSpot,
   Sim,
-  emptyInput,
+  SKY_SECONDS,
+  SLING_DRAW,
+  SPOOK_RADIUS,
 } from '../src/sim/sim';
 import { World } from '../src/sim/world';
 

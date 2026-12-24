@@ -1,8 +1,16 @@
 import { Player, Sim } from './sim/sim';
-import { CONTRACTS_EACH, CONTRACT_MAX_LIMIT, CONTRACT_MAX_MINUTES, Contract, ContractKind, ContractOrder, contractCost } from './sim/contracts';
+import {
+  Contract,
+  CONTRACT_MAX_LIMIT,
+  CONTRACT_MAX_MINUTES,
+  contractCost,
+  ContractKind,
+  ContractOrder,
+  CONTRACTS_EACH,
+} from './sim/contracts';
 import { shackSpec } from './sim/shacks';
 import { dist } from './sim/math';
-import { escapeHtml } from './render/view';
+import { escapeHtml } from './buildings/format';
 
 /** The amounts and times you can choose from. */
 const PAY: Record<ContractKind, number[]> = { kill: [25, 50, 75, 100, 150, 200, 300, 400, 500, 750, 1000], protect: [5, 10, 20, 30, 40, 50, 60, 80, 100, 150, 200] };

@@ -4,9 +4,25 @@ import { InputPump, makeSnapshot, sanitizeInput } from '../src/net';
 import { startPlaytest } from '../src/playtest';
 import { buildMonument, wrapWords } from '../src/render/monuments';
 import { add, dist, v } from '../src/sim/math';
-import { FINISHES, MONUMENT_MAX, MONUMENT_MIN, MONUMENT_TEXT_MAX, MonumentDesign, POSES, cleanDesign, monumentCost, monumentHp } from '../src/sim/monuments';
-import { COINS_PER_SHACK, SHACK_COST, SHACK_HP, Shack, shackRadius } from '../src/sim/shacks';
-import { Player, Sim, emptyInput } from '../src/sim/sim';
+import {
+  cleanDesign,
+  FINISHES,
+  MONUMENT_MAX,
+  MONUMENT_MIN,
+  MONUMENT_TEXT_MAX,
+  monumentCost,
+  MonumentDesign,
+  monumentHp,
+  POSES,
+} from '../src/sim/monuments';
+import {
+  COINS_PER_SHACK,
+  Shack,
+  SHACK_COST,
+  SHACK_HP,
+  shackRadius,
+} from '../src/sim/shacks';
+import { emptyInput, Player, Sim } from '../src/sim/sim';
 import { World } from '../src/sim/world';
 
 const world = new World(7);

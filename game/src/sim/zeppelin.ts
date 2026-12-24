@@ -5,7 +5,12 @@
  *
  * Who is aboard is kept with the players (Player.ride, see bike.ts): the pilot has the driver's seat.
  */
-import { Vec2, dist, fromHeading, sub } from './math';
+import {
+  dist,
+  fromHeading,
+  sub,
+  Vec2,
+} from './math';
 
 /** What an average player earns in well over half an hour: more than anyone aboard can hope to earn while it lasts. */
 export const ZEPPELIN_PRICE = 5000;

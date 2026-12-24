@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { AIDirector } from '../src/sim/ai';
-import { add, angleDiff, fromHeading, heading, scale, sub, within } from '../src/sim/math';
+import {
+  add,
+  angleDiff,
+  fromHeading,
+  heading,
+  scale,
+  sub,
+  within,
+} from '../src/sim/math';
 import { Sim } from '../src/sim/sim';
 import { Weapon } from '../src/sim/weapons';
 import { World } from '../src/sim/world';

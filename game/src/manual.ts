@@ -2,33 +2,130 @@
  * The game manual: abilities, keys, the games and the scoring. Numbers come
  * straight from the rules, so the manual stays right when they are tuned.
  */
+import { MONUMENT_MAX, MONUMENT_MIN, monumentCost } from './sim/monuments';
 import { REBUILD_WAIT } from './sim/ai';
-import { ZEPPELIN_HP, ZEPPELIN_LADDER_SECONDS, ZEPPELIN_LIGHTNING, ZEPPELIN_PRICE, ZEPPELIN_SEATS, ZEPPELIN_SECONDS, ZEPPELIN_TOP } from './sim/zeppelin';
-import { BIKE_OFF_SECONDS, BIKE_ON_SECONDS, BIKE_PRICE, BIKE_SECONDS, BIKE_TOP } from './sim/bike';
-import { BOOT_LIFE, BOOT_WORN_SECONDS, PLAIN_REGEN, PLAIN_STAMINA, QUIET_COST, QUIET_REGEN, RUNNER_REGEN, SKATE_RAMP, SKATE_START, SKATE_TOP, WINDED_SPEED, bootSpec } from './sim/boots';
-import { PRICE_BASE, PRICE_OWNED_GROWTH, PRICE_TIER_GROWTH } from './sim/cosmetics';
-import { BASH_DELAY, BLOCK_COOLDOWN, BLOCK_TIME, DROPPED_SECONDS, SHIELD_SPEED, SWORD_SHIELD_LOWER, STUN_IMMUNE, STUN_SECONDS, WEAPONS, WEAPON_LIFE, WEAPON_SURVIVAL } from './sim/weapons';
-import { FINISHES, MONUMENT_HITS, MONUMENT_MAX, MONUMENT_MIN, MONUMENT_TEXT_MAX, POSES, monumentCost, monumentHp } from './sim/monuments';
-import { CONTRACTS_EACH, CONTRACT_MAX_LIMIT, CONTRACT_MAX_MINUTES, CONTRACT_RANGE, MARK_RANGE } from './sim/contracts';
-import { ROAD_MAX, ROAD_METER_COST, ROAD_SPEED } from './sim/roads';
-import { COINS_PER_SHACK, COINS_PER_WAYPOINT, ROD_COST, ROD_GAP, ROD_REACH, SHACKS, SHACK_COST, SHACK_GAP, SHACK_HP, SHACK_SHARE, TELEPORTER_COST, TELEPORT_SECONDS, WAYPOINT_COST, WEAPON_SHARE, shackFor } from './sim/shacks';
 import {
+  ZEPPELIN_HP,
+  ZEPPELIN_LADDER_SECONDS,
+  ZEPPELIN_LIGHTNING,
+  ZEPPELIN_PRICE,
+  ZEPPELIN_SEATS,
+  ZEPPELIN_SECONDS,
+  ZEPPELIN_TOP,
+} from './sim/zeppelin';
+import {
+  BIKE_OFF_SECONDS,
+  BIKE_ON_SECONDS,
+  BIKE_PRICE,
+  BIKE_SECONDS,
+  BIKE_TOP,
+} from './sim/bike';
+import {
+  BOOT_LIFE,
+  BOOT_WORN_SECONDS,
+  bootSpec,
+  PLAIN_REGEN,
+  PLAIN_STAMINA,
+  QUIET_COST,
+  QUIET_REGEN,
+  RUNNER_REGEN,
+  SKATE_RAMP,
+  SKATE_START,
+  SKATE_TOP,
+  WINDED_SPEED,
+} from './sim/boots';
+import { PRICE_BASE, PRICE_OWNED_GROWTH, PRICE_TIER_GROWTH } from './sim/cosmetics';
+import {
+  BASH_DELAY,
+  BLOCK_COOLDOWN,
+  BLOCK_TIME,
+  DROPPED_SECONDS,
+  SHIELD_SPEED,
+  STUN_IMMUNE,
+  STUN_SECONDS,
+  SWORD_SHIELD_LOWER,
+  WEAPON_LIFE,
+  WEAPON_SURVIVAL,
+  WEAPONS,
+} from './sim/weapons';
+import {
+  CONTRACT_MAX_LIMIT,
+  CONTRACT_MAX_MINUTES,
+  CONTRACT_RANGE,
+  CONTRACTS_EACH,
+  MARK_RANGE,
+} from './sim/contracts';
+import {
+  COINS_PER_SHACK,
+  ROD_COST,
+  ROD_GAP,
+  SHACK_COST,
+  SHACK_GAP,
+  SHACK_HP,
+  SHACK_SHARE,
+  shackFor,
+  SHACKS,
+  WEAPON_SHARE,
+} from './sim/shacks';
+import {
+  ANGEL_QUEST_SECONDS,
   BALL_DISPENSE_DELAY,
   BALL_PASS_DIST,
   BALL_RESERVE,
+  BLOOM_RADIUS,
+  BLOOM_SPEED,
   BOW_DRAW,
-  SLING_DRAW,
-  FLOWER_GUIDE_SECONDS,
-  FLOWER_GROW_SECONDS,
-  FLOWER_RITUAL_SECONDS,
+  COINS_PER_DEVIL,
+  COINS_PER_FLOWER,
+  COINS_PER_FLYING_PIGEON,
+  COINS_PER_KILL,
+  COINS_PER_PASS,
+  COINS_PER_PIGEON,
   COMPASS_RITUAL_SECONDS,
   DEVIL_COMPASS_SECONDS,
+  DEVIL_QUEST_SECONDS,
   DEVIL_RITUAL_SECONDS,
   DEVIL_WARN_RANGE,
   DUEL_COMPASS_SECONDS,
   DUEL_RITUAL_SECONDS,
   DUEL_SECONDS,
   DUEL_STAKE,
+  FLOCK_GAP,
+  FLOCK_MOVE_MIN,
+  FLOCK_SPREAD,
+  FLOCK_STAY,
+  FLOWER_GROW_SECONDS,
+  FLOWER_GUIDE_SECONDS,
+  FLOWER_RITUAL_SECONDS,
+  JUMP_HEIGHT,
+  MAX_STREAK_MULTIPLIER,
+  NEAR_MISS,
+  PICK_TIME,
+  PIGEONS_PER_SHOOT,
+  QUEST_TOTEM_RESPAWN,
+  REVENGE_COMPASS_SECONDS,
+  REVENGE_REWARD,
+  REVENGE_SECONDS,
+  REVIVE_SAFE_SECONDS,
+  SKY_SECONDS,
+  SLING_DRAW,
+  SNEAK_SPEED,
+  SNEAK_WIDTH_BUSH,
+  SNEAK_WIDTH_MOVING,
+  SNEAK_WIDTH_STILL,
+  SNEAK_WIDTH_TREE,
+  SPOOK_RADIUS,
+  SPOT_GRACE,
+  SPOT_RANGE,
+  SPOT_SECONDS,
+  STARTLE_SPRINT,
+  STARTLE_WALK,
+  STEAL_COOLDOWN,
+  STEAL_MAX,
+  STEAL_MIN,
+  STEAL_NOTICE_SECONDS,
+  STEAL_SECONDS,
+  STEAL_SHARE,
   SURVIVAL_BOUNTY,
   SURVIVAL_GATHER_SECONDS,
   SURVIVAL_PAY,
@@ -37,83 +134,79 @@ import {
   SURVIVAL_REVEAL_INTERVAL,
   SURVIVAL_REVEAL_SECONDS,
   SURVIVAL_SECONDS,
-  BLOOM_RADIUS,
-  BLOOM_SPEED,
-  JUMP_HEIGHT,
-  MAX_STREAK_MULTIPLIER,
-  PICK_TIME,
-  PIGEONS_PER_SHOOT,
-  COINS_PER_DEVIL,
-  COINS_PER_FLOWER,
-  COINS_PER_FLYING_PIGEON,
-  COINS_PER_KILL,
-  COINS_PER_PASS,
-  COINS_PER_PIGEON,
-  ANGEL_QUEST_SECONDS,
-  DEVIL_QUEST_SECONDS,
-  QUEST_TOTEM_RESPAWN,
-  REVENGE_COMPASS_SECONDS,
-  REVENGE_REWARD,
-  REVENGE_SECONDS,
-  REVIVE_SAFE_SECONDS,
-  SNEAK_WIDTH_BUSH,
-  SNEAK_WIDTH_MOVING,
-  SNEAK_WIDTH_STILL,
-  SNEAK_WIDTH_TREE,
-  SPOT_GRACE,
-  SPOT_RANGE,
-  SPOT_SECONDS,
-  SNEAK_SPEED,
-  FLOCK_GAP,
-  FLOCK_MOVE_MIN,
-  FLOCK_STAY,
-  SKY_SECONDS,
-  VOLLEY_WINDOW,
-  NEAR_MISS,
-  SPOOK_RADIUS,
-  FLOCK_SPREAD,
-  STEAL_COOLDOWN,
-  STEAL_MAX,
-  STEAL_MIN,
-  STEAL_NOTICE_SECONDS,
-  STEAL_SECONDS,
-  STEAL_SHARE,
-  STARTLE_SPRINT,
-  STARTLE_WALK,
   SWORD_WINDUP,
+  VOLLEY_WINDOW,
 } from './sim/sim';
 import {
-  MAX_RANK,
-  SENSE_COST,
-  SKILL_BUDGET,
-  SEEK_ARRIVE,
-  Skills,
-  WALK_SPEED,
-  hiddenSightRange,
-  pigeonSightRange,
-  seekDuration,
   friendSenseDuration,
+  hiddenSightRange,
+  MAX_RANK,
+  pigeonSightRange,
+  SEEK_ARRIVE,
+  seekDuration,
+  SENSE_COST,
   senseMax,
   senseRegen,
   sightFactor,
   sightRange,
+  SKILL_BUDGET,
+  Skills,
   sprintSpeed,
   staminaMax,
   totemSightRange,
+  WALK_SPEED,
 } from './sim/skills';
 
 import { releaseNotesHtml } from './version';
 import { GameType, ZONES } from './sim/zones';
 import { EMOTES } from './sim/emotes';
-import { COINS_PER_DEER, DEER_ALARM, DEER_AWARE, DEER_BLIND, DEER_RUN, DEER_SIGHT, DEER_TOUCH, HERD_DELAY, HERD_SIZE, POINT_BLANK, POINT_BLANK_CALM, deerSightRange } from './sim/herding';
-import { COINS_PER_CROWN, CROWN_CLOSE, CROWN_CLOSE_PAY, CROWN_DASH, CROWN_GLINT_EVERY, CROWN_GLINT_MIN, CROWN_HUNT, CROWN_LINGER, CROWN_PAY_SECONDS, CROWN_SPOT_SECONDS, CROWN_STAY, CROWN_VEIL } from './sim/crown';
-import { COINS_PER_MUSHROOM, MUSHROOM_DELAY, MUSHROOM_PICK_TIME, MUSHROOM_SECONDS, mushroomSightRange } from './sim/mushrooms';
+import {
+  COINS_PER_DEER,
+  DEER_ALARM,
+  DEER_AWARE,
+  DEER_BLIND,
+  DEER_RUN,
+  DEER_SIGHT,
+  DEER_TOUCH,
+  deerSightRange,
+  HERD_DELAY,
+  HERD_SIZE,
+  POINT_BLANK,
+  POINT_BLANK_CALM,
+} from './sim/herding';
+import {
+  COINS_PER_CROWN,
+  CROWN_CLOSE,
+  CROWN_CLOSE_PAY,
+  CROWN_DASH,
+  CROWN_GLINT_EVERY,
+  CROWN_GLINT_MIN,
+  CROWN_HUNT,
+  CROWN_LINGER,
+  CROWN_PAY_SECONDS,
+  CROWN_SPOT_SECONDS,
+  CROWN_STAY,
+  CROWN_VEIL,
+} from './sim/crown';
+import {
+  COINS_PER_MUSHROOM,
+  MUSHROOM_DELAY,
+  MUSHROOM_PICK_TIME,
+  MUSHROOM_SECONDS,
+  mushroomSightRange,
+} from './sim/mushrooms';
+import { legendDot, pct, r1 } from './buildings/format';
 import { BLIND_SPOT_ANGLE } from './sim/constants';
-import { COINS_PER_GLASS, DRY_GRIP, GLASS_SECONDS, STRIKE_RADIUS, STRIKE_WARNING, WET_GRIP } from './sim/storm';
+import {
+  COINS_PER_GLASS,
+  DRY_GRIP,
+  GLASS_SECONDS,
+  STRIKE_RADIUS,
+  STRIKE_WARNING,
+  WET_GRIP,
+} from './sim/storm';
 
-const r1 = (n: number) => (Math.round(n * 10) / 10).toString();
 const r2 = (n: number) => (Math.round(n * 100) / 100).toString();
-const pct = (f: number) => `${Math.round(f * 100)}%`;
 const at = (rank: number): Skills => ({ sight: rank, sixthSense: rank, running: rank });
 /** A table row with a skill's effect at rank 0, 4 and the maximum rank. */
 const rankRow = (what: string, f: (s: Skills) => number, unit: string, round = r1) =>
@@ -247,9 +340,8 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>${dot('crown')}Hidden crown: where it lies, or where it was taken or last glinted, fading as that gets older</li>
         <li>${dot('keepup')}Keep-up field: violet post with a ball on top</li>
         <li>${dot('devil')}Devil totem ${dot('angel')}Angel totem ${dot('survival')}Survival totem ${dot('revive')}Revival totem (ghosts only) ${dot('judge')}Judge totem (ghosts only)</li>
-        <li>Shacks, as little houses: ${dot('smithy')}smithy ${dot('bowyer')}bowyer ${dot('cobbler')}cobbler ${dot('vehicles')}vehicle shop (the living only) ${dot('shop')}market (with a gold coin; ghosts see it too); a white rim means you built it</li>
+        <li>Shacks, as little houses (the market's has a gold coin in it), and other buildings: ${SHACKS.map((b) => `${legendDot(b)}${b.name.toLowerCase()}`).join(' ')}. Ghosts see only markets. A white rim means you built it</li>
         <li>Zeppelins, as little airships in their owner's colour, wherever they are; a white rim means it is yours</li>
-        <li>${dot('monument')}Monuments, as little statues in the colour of what they are made of (the living only)</li>
         <li>An orange ring: a survivor (your own group always, others while they light up)</li>
       </ul>`,
   },
@@ -652,13 +744,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
       <p>Shacks sell weapons, boots, vehicles, clothes and songs for coins. <b>Players build them</b>. As long as no player has built one of some kind, a neutral one stands somewhere (see <i>Zones</i>).
       Only the living can see them, on the map too, except the market, which ghosts see and use as well. Walk up to one and press <kbd>E</kbd> to see what it sells; <kbd>E</kbd> or <kbd>Esc</kbd> closes it.</p>
       <ul>
-        <li>${dot('shop')}<b>Market</b> (a stall under a violet striped awning, with a gold coin): clothes and songs, for the living and for ghosts (see <i>Market</i>).</li>
-        <li>${dot('smithy')}<b>Smithy</b> (an orange gable roof and a chimney): melee weapons and the shield.</li>
-        <li>${dot('bowyer')}<b>Bowyer</b> (an open stand with a pointed green roof and a target): bows and the crossbow.</li>
-        <li>${dot('cobbler')}<b>Cobbler</b> (a round hut with a teal roof and a big boot): boots.</li>
-        <li>${dot('vehicles')}<b>Vehicle shop</b> (a hangar with a round blue roof and a little zeppelin on top): the bike and the zeppelin.</li>
-        <li>${dot('rod')}<b>Lightning rod</b> (a tall iron pole with a brass point and a yellow bolt): sells nothing, but guards the buildings around it from the storm.</li>
-        <li>${dot('waypoint')}<b>Waypoint</b> (a paved circle with a signpost) and ${dot('teleporter')}<b>teleporter</b> (a dark circle with a bright obelisk): see <i>Roads</i>.</li>
+        ${SHACKS.map((b) => `<li>${legendDot(b)}<b>${b.name}</b> (${b.manual.look}): ${b.manual.use}.</li>`).join('')}
       </ul>
       <h4>Building one</h4>
       <ul>
@@ -677,34 +763,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>You cannot harm your own. Its builder is told when someone damages it.</li>
         <li><b>Lightning</b> from a storm burns a shack down with one bolt, whoever built it.</li>
       </ul>
-      <h4>Lightning rods</h4>
-      <ul>
-        <li>A lightning rod guards every building within <b>${ROD_REACH} m</b> of it. A bolt that would hit one of them lands on the rod instead,
-        and kills whoever stands by it. Lightning does the rod no harm.</li>
-        <li>It is good for <b>one storm</b>: once the storm comes within reach, the rod crackles at its point, and when the storm has moved on, the rod is gone.
-        The next time, the shacks are on their own again unless someone builds a new one.</li>
-        <li>So it pays to build shacks of different kinds close together: one rod guards them all. Building one costs as much as one and a half shacks.</li>
-        <li>Blades and arrows bring it down like a shack (${SHACK_HP} hits), and it pays a devil the same.</li>
-      </ul>
-      <h4 id="roads">Roads</h4>
-      <ul>
-        <li>Everyone alive is <b>${pct(ROAD_SPEED - 1)} faster on a road</b>, on foot and by bike, whoever built it. Not while sneaking.</li>
-        <li>Roads run between <b>waypoints</b>. A waypoint costs ${WAYPOINT_COST} coins, and each road from it to a waypoint that is there already
-        costs <b>${ROAD_METER_COST} coin${ROAD_METER_COST === 1 ? '' : 's'} a meter</b> on top, so a road twice as long costs twice as much. A road spans at most ${ROAD_MAX} m.</li>
-        <li>While you place one, every waypoint in reach shows a digit and the price of a road to it: press the digit to turn that road on or off.
-        The nearest is on to begin with. You can connect to anyone's waypoints. After placing one you go on with the next; <kbd>X</kbd> stops.</li>
-        <li>Roads <b>curve</b>. They leave a waypoint along one of its four ways, so turning it bends the road, and they bend around trees and rocks by themselves.</li>
-        <li>A road <b>cannot go through a river</b>, but it takes a bridge that is close to its way.</li>
-        <li>A waypoint is brought down like a shack: ${SHACK_HP} hits (on its signpost), or one bolt of lightning. <b>All its roads go with it.</b> It pays a devil +${COINS_PER_WAYPOINT}. A lightning rod guards it too.</li>
-      </ul>
-      <h4>Teleporters</h4>
-      <ul>
-        <li>A teleporter is a waypoint that also takes you to <b>one other teleporter</b>, however far away. One costs <b>${TELEPORTER_COST} coins</b>, and it takes two.</li>
-        <li>The second one you build is linked to your first. <kbd>0</kbd> chooses another teleporter that has no link yet, also someone else's.</li>
-        <li>Stand on it and <b>hold <kbd>E</kbd></b> for ${r1(TELEPORT_SECONDS)} s. Anyone alive can use it, for free, but not on a bike. A stone that stuns you stops it.</li>
-        <li>A column of light stands on it when it goes somewhere. If one of the two comes down, the other goes nowhere until a new one is linked to it.</li>
-        <li>It comes down like a shack, and pays a devil +${COINS_PER_SHACK}. So does lightning burn it: mind where you put it, or build a lightning rod.</li>
-      </ul>
+      ${SHACKS.map((b) => b.manual.section?.() ?? '').join('')}
       <h4>Buying</h4>
       <ul>
         <li>You carry <b>one thing at a time</b>: what you buy takes the place of what you carry.</li>
@@ -768,32 +827,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>As it has a shield, no shield can knock it out of your hands.</li>
       </ul>`,
   },
-  {
-    id: 'monuments',
-    title: 'Monuments',
-    html: () => `
-      <p>A <b>monument</b> is a statue of yourself, with your name on it. It sells nothing: it shows everyone how rich you were. Only the living see it.</p>
-      <h4>Building one</h4>
-      <ul>
-        <li>Press <kbd>Z</kbd>, then <kbd>9</kbd>. Choose the size, a pose (${POSES.map((p) => p.name.toLowerCase()).join(', ')}), what it is made of (${FINISHES.map((f) => f.name.toLowerCase()).join(', ')}; all but stone gleam)
-        and a text of at most ${MONUMENT_TEXT_MAX} characters. Then place it like a shack. It needs more room the bigger it is.</li>
-        <li><b>The size sets the price</b>, and twice as high costs four times as much:</li>
-      </ul>
-      <table><tr><th>Height</th><th>Cost</th><th>Hits</th></tr>${[MONUMENT_MIN, 5, 8, MONUMENT_MAX].map((s) => `<tr><td>${s} m</td><td>◉ ${monumentCost(s)}</td><td>${monumentHp(s)}</td></tr>`).join('')}</table>
-      <ul>
-        <li>The statue wears what you wear when you build it. It cannot be changed afterwards.</li>
-      </ul>
-      <h4>The donation box</h4>
-      <ul>
-        <li>Walk up to someone's monument and press <kbd>E</kbd> to read it and to put coins in its box. They go to its builder at once, wherever they are. That only works while they are in the game.</li>
-      </ul>
-      <h4>Bringing one down</h4>
-      <ul>
-        <li>It takes <b>${MONUMENT_HITS} hits for every meter</b>, from any blade or arrow but its builder's. It cracks, then loses an arm, and does not mend.</li>
-        <li>Lightning does not burn it: a bolt counts as one hit. A lightning rod guards it from that too.</li>
-        <li>It pays a devil the same as a shack: +${COINS_PER_SHACK}.</li>
-      </ul>`,
-  },
+  ...SHACKS.flatMap((b) => b.manual.page ?? []),
   {
     id: 'shops',
     title: 'Market',

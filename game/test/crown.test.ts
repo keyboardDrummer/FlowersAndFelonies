@@ -2,10 +2,36 @@ import { describe, expect, it } from 'vitest';
 import { Guest, makeSnapshot } from '../src/net';
 import { startPlaytest } from '../src/playtest';
 import { AIDirector } from '../src/sim/ai';
-import { CROWN_CLEAR, CROWN_CLOSE_PAY, CROWN_DASH, CROWN_GAP, CROWN_GLINT_EVERY, CROWN_GLINT_MIN, CROWN_GLINT_SECONDS, CROWN_HUNT, CROWN_LINGER, CROWN_PAY_SECONDS, CROWN_ROOM, CROWN_STAY, CROWN_VEIL, COINS_PER_CROWN } from '../src/sim/crown';
-import { Vec2, add, dist, len, v } from '../src/sim/math';
+import {
+  COINS_PER_CROWN,
+  CROWN_CLEAR,
+  CROWN_CLOSE_PAY,
+  CROWN_DASH,
+  CROWN_GAP,
+  CROWN_GLINT_EVERY,
+  CROWN_GLINT_MIN,
+  CROWN_GLINT_SECONDS,
+  CROWN_HUNT,
+  CROWN_LINGER,
+  CROWN_PAY_SECONDS,
+  CROWN_ROOM,
+  CROWN_STAY,
+  CROWN_VEIL,
+} from '../src/sim/crown';
+import {
+  add,
+  dist,
+  len,
+  v,
+  Vec2,
+} from '../src/sim/math';
 import { botProfiles } from '../src/sim/roster';
-import { PlayerInput, SPOT_SECONDS, Sim, emptyInput } from '../src/sim/sim';
+import {
+  emptyInput,
+  PlayerInput,
+  Sim,
+  SPOT_SECONDS,
+} from '../src/sim/sim';
 import { World } from '../src/sim/world';
 import { ZONES } from '../src/sim/zones';
 import { diff, patch, toWire } from '../src/sync';

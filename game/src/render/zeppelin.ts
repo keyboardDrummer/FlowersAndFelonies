@@ -1,5 +1,14 @@
 import * as THREE from 'three';
-import { GONDOLA_HALF, GONDOLA_RAIL, GONDOLA_UNDER, GONDOLA_WIDE, HULL_HALF, HULL_RADIUS, HULL_UP, ZEPPELIN_HEIGHT } from '../sim/zeppelin';
+import {
+  GONDOLA_HALF,
+  GONDOLA_RAIL,
+  GONDOLA_UNDER,
+  GONDOLA_WIDE,
+  HULL_HALF,
+  HULL_RADIUS,
+  HULL_UP,
+  ZEPPELIN_HEIGHT,
+} from '../sim/zeppelin';
 import { mergeStatic } from './merge';
 
 /**

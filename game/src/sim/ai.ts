@@ -1,64 +1,133 @@
 
-import { Rng, Vec2, add, angleDiff, dist, fromHeading, heading, len, norm, scale, sub, v, within, wrap, wrapDelta } from './math';
+import {
+  add,
+  angleDiff,
+  dist,
+  fromHeading,
+  heading,
+  len,
+  norm,
+  Rng,
+  scale,
+  sub,
+  v,
+  Vec2,
+  within,
+  wrap,
+  wrapDelta,
+} from './math';
 import {
   ARROW_SPEED,
-  BALL_PASS_DIST,
-  BALL_SERVE_RANGE,
-  BALL_GRAVITY,
+  Ball,
   BALL_CATCH_HEIGHT,
+  BALL_GRAVITY,
+  BALL_PASS_DIST,
   BALL_REACH,
+  BALL_SERVE_RANGE,
   BALL_TOUCH_RADIUS,
-  JUMP_SPEED,
+  BallField,
+  BLOOM_RADIUS,
+  DroppedWeapon,
+  emptyInput,
+  EventType,
   JUMP_GRAVITY,
   JUMP_MIN_HEIGHT,
-  Ball,
-  BallField,
-  SLING_COOLDOWN,
-  SLING_DRAW,
-  BLOOM_RADIUS,
+  JUMP_SPEED,
+  PICK_RANGE,
   Pigeon,
+  pigeonAt,
+  Player,
+  PLAYER_RADIUS,
+  PlayerInput,
+  QuestKind,
   ShootGame,
   ShootSpot,
-  EventType,
-  PICK_RANGE,
-  PLAYER_RADIUS,
-  Player,
-  QuestKind,
-  PlayerInput,
+  Sim,
+  SLING_COOLDOWN,
+  SLING_DRAW,
   SNEAK_SPEED,
   SPOT_SECONDS,
+  SURVIVAL_CALL_RANGE,
+  SURVIVAL_RANGE,
   SWORD_ARC,
   SWORD_FINISHER_RANGE,
   SWORD_LUNGE,
   SWORD_RANGE,
-  Sim,
-  TOTEM_RANGE,
   Totem,
+  TOTEM_RANGE,
   TotemKind,
   TotemMemory,
-  emptyInput,
-  pigeonAt,
-  SURVIVAL_CALL_RANGE,
-  SURVIVAL_RANGE,
-  DroppedWeapon,
   VOLLEY_WINDOW,
 } from './sim';
 import { NavGrid } from './nav';
-import { EMOTE_SECONDS, Emote } from './emotes';
+import { Emote, EMOTE_SECONDS } from './emotes';
 import { Manners } from './manners';
-import { SENSE_COST, SeekKind, WALK_SPEED, seekCost, senseMax, sprintSpeed } from './skills';
+import {
+  seekCost,
+  SeekKind,
+  SENSE_COST,
+  senseMax,
+  sprintSpeed,
+  WALK_SPEED,
+} from './skills';
 import { COSMETICS } from './cosmetics';
-import { TRACKS, ownsTrack, radioStations } from './tracks';
-import { BLOCK_ARC, GRAB_RANGE, WEAPONS, Weapon, hasShield, killsDeer, shotStats, weaponClass, weaponSpec } from './weapons';
+import { ownsTrack, radioStations, TRACKS } from './tracks';
+import {
+  BLOCK_ARC,
+  GRAB_RANGE,
+  hasShield,
+  killsDeer,
+  shotStats,
+  Weapon,
+  weaponClass,
+  WEAPONS,
+  weaponSpec,
+} from './weapons';
 import { bootSpec } from './boots';
-import { BUILD_CLEAR, ROD_REACH, SHACK_COST, SHACK_GAP, SHACK_RANGE, Shack, ShackKind, isShop, shackBody, shackFor, shackRadius } from './shacks';
+import {
+  BUILD_CLEAR,
+  isShop,
+  ROD_REACH,
+  Shack,
+  SHACK_COST,
+  SHACK_GAP,
+  SHACK_RANGE,
+  shackBody,
+  shackFor,
+  ShackKind,
+  shackRadius,
+  shackSpec,
+} from './shacks';
 import type { RitualKind } from './sim';
 import { GONDOLA_RAIL } from './zeppelin';
 import type { Mushroom } from './mushrooms';
-import { CROWN_HUNT, CROWN_REACH, CROWN_ROOM, CROWN_SPOT_SECONDS, CrownSpot } from './crown';
-import { DEER_AWARE, DEER_SIGHT, Deer, alive, herdMiddle, widestGap } from './herding';
-import { CONTRACT_RANGE, Contract, ContractOrder, contractCost } from './contracts';
-import { STORM_RADIUS, STRIKE_RADIUS, STRIKE_WARNING, stormPos } from './storm';
+import {
+  CROWN_HUNT,
+  CROWN_REACH,
+  CROWN_ROOM,
+  CROWN_SPOT_SECONDS,
+  CrownSpot,
+} from './crown';
+import {
+  alive,
+  Deer,
+  DEER_AWARE,
+  DEER_SIGHT,
+  herdMiddle,
+  widestGap,
+} from './herding';
+import {
+  Contract,
+  CONTRACT_RANGE,
+  contractCost,
+  ContractOrder,
+} from './contracts';
+import {
+  STORM_RADIUS,
+  stormPos,
+  STRIKE_RADIUS,
+  STRIKE_WARNING,
+} from './storm';
 
 // ---- personality ---------------------------------------------------------------
 
@@ -269,13 +338,8 @@ export const ROD_CLOSE = 40;
 /** It gives up after this long (seconds, on top of the walk), and then leaves the rod alone for a while. */
 const ROD_PATIENCE = 20;
 const ROD_REST = 60;
-/**
- * One shack of a kind for this many players is enough: three cobblers, two smithies and two bowyers for a game of 40, as many as pay
- * their builders back (see balanceGuide.md). Bots build no lightning rods.
- */
-const PLAYERS_PER_SHACK: Record<ShackKind, number> = { melee: 20, ranged: 20, boots: 13, fun: 40, vehicles: Infinity, rod: Infinity, waypoint: Infinity, teleporter: Infinity, monument: Infinity };
 /** How many shacks of a kind, built by players, are enough for a game this big. */
-export const enoughShacks = (kind: ShackKind, players: number) => Math.max(1, Math.round(players / PLAYERS_PER_SHACK[kind]));
+export const enoughShacks = (kind: ShackKind, players: number) => Math.max(1, Math.round(players / shackSpec(kind).playersPer));
 /**
  * Bots build up to what is enough, but are slow to replace a shack that is lost: they leave its place open for this long
  * (seconds), about what an average player needs to earn one. So humans slowly take over, by filling the gap before a bot does.
@@ -2586,7 +2650,7 @@ export class BotBrain {
     let best: Shack | undefined;
     for (const s of this.sim.shacks) {
       const d = dist(p.pos, s.pos);
-      if (s.kind !== 'waypoint' && !s.monument && s.owner !== p.id && this.protecting?.shack !== s.id && d <= WRECK_RANGE && (!best || d < dist(p.pos, best.pos))) best = s;
+      if (shackSpec(s.kind).botsWreck && s.owner !== p.id && this.protecting?.shack !== s.id && d <= WRECK_RANGE && (!best || d < dist(p.pos, best.pos))) best = s;
     }
     return best;
   }

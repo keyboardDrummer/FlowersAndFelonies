@@ -1,66 +1,134 @@
+import type { MonumentLook } from './monuments';
 import * as THREE from 'three';
 import { EMOTES } from '../sim/emotes';
 import { inViewCone, Mover, ViewConePass } from './viewCone';
 import { Lava, ribbon } from './lava';
-import { ZoneAir, ZoneLook, dotTexture, lookOf } from './zoneLooks';
+import {
+  dotTexture,
+  lookOf,
+  ZoneAir,
+  ZoneLook,
+} from './zoneLooks';
 import { StormViews } from './storm';
 import { CSS2DObject, CSS2DRenderer } from 'three/examples/jsm/renderers/CSS2DRenderer.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { Rng, Vec2, angleDiff, dist, heading, nearCopy, sub, wrapDelta } from '../sim/math';
 import {
+  angleDiff,
+  dist,
+  heading,
+  nearCopy,
+  Rng,
+  sub,
+  Vec2,
+  wrapDelta,
+} from '../sim/math';
+import {
+  Arrow,
   ARROW_LAUNCH_HEIGHT,
   ARROW_SPEED,
-  Arrow,
-  DroppedWeapon,
-  BallField,
   BALL_RESERVE,
+  BallField,
+  BLOOM_RADIUS,
+  bloomPos,
+  DroppedWeapon,
   Flower,
+  ghostOnly,
+  Pigeon,
+  pigeonAt,
+  Player,
+  Sim,
   STILL_SECONDS,
+  SURVIVAL_GATHER_SECONDS,
+  SURVIVAL_RANGE,
   SWORD_ARC,
   SWORD_FINISHER_ARC,
   SWORD_FINISHER_RANGE,
   SWORD_RANGE,
-  SURVIVAL_GATHER_SECONDS,
-  SURVIVAL_RANGE,
-  Pigeon,
-  Player,
-  Sim,
   Totem,
   TotemKind,
-  pigeonAt,
-  ghostOnly,
-  BLOOM_RADIUS,
-  bloomPos,
 } from '../sim/sim';
 import { PLAYER_RADIUS } from '../sim/constants';
-import { Arena, Bridge, STREAM_HALF_WIDTH, World } from '../sim/world';
-import { COSMETICS, Outfit, SLOTS, Slot } from '../sim/cosmetics';
-import { buildCosmetic, displayModel } from './cosmetics';
-import { buildWeapon, offHand, onLeftArm, weaponDisplay } from './weapons';
-import { PREVIEW, buildBuilding, shackPreview } from './shacks';
-import { pavingMesh, roadGeometry, roadMesh } from './roads';
+import {
+  Arena,
+  Bridge,
+  STREAM_HALF_WIDTH,
+  World,
+} from '../sim/world';
+import { Outfit, Slot, SLOTS } from '../sim/cosmetics';
+import { buildCosmetic } from './cosmetics';
+import {
+  buildWeapon,
+  offHand,
+  onLeftArm,
+  weaponDisplay,
+} from './weapons';
+import {
+  buildBuilding,
+  buildLifeless,
+  MODELS,
+  PREVIEW,
+  shackPreview,
+} from '../buildings/models';
+import { escapeHtml } from '../buildings/format';
+import { roadGeometry, roadMesh } from './roads';
 import { RoadPlan } from '../roadPlan';
-import { Picture, Sharpness, loadPicture } from '../quality';
+import { loadPicture, Picture, Sharpness } from '../quality';
 import { mergeStatic } from './merge';
 import { GpuTimer } from './gpuTimer';
-import { Shack, ShackKind, extraRoom, isWaypoint, seenByGhosts, shackBody, shackHeight, shackSpec } from '../sim/shacks';
-import { MonumentLook, disposeMonument, twinkle } from './monuments';
-import { finishSpec, monumentHp, monumentWear } from '../sim/monuments';
+import {
+  extraRoom,
+  seenByGhosts,
+  Shack,
+  shackBody,
+  shackHeight,
+  shackHp,
+  ShackKind,
+  shackSpec,
+} from '../sim/shacks';
 import { bootLift, buildBoot } from './boots';
 import { Boot } from '../sim/boots';
-import { ROTTEN_MAT, buildMushroom } from './mushrooms';
+import { buildMushroom, ROTTEN_MAT } from './mushrooms';
 import type { Mushroom } from '../sim/mushrooms';
 import { buildCrown } from './crown';
 import { CrownSpot } from '../sim/crown';
-import { DeerModel, buildDeer } from './deer';
-import { DEER_GONE_SECONDS, DEER_SPEED, DODGE_HOP, DODGE_LAND, DEER_SIGHT, alive, deerWatches } from '../sim/herding';
+import { buildDeer, DeerModel } from './deer';
+import {
+  alive,
+  DEER_GONE_SECONDS,
+  DEER_SIGHT,
+  DEER_SPEED,
+  deerWatches,
+  DODGE_HOP,
+  DODGE_LAND,
+} from '../sim/herding';
 import { contractFull } from '../sim/contracts';
-import { BIKE_SEAT_GAP, Bike } from '../sim/bike';
-import { BikeModel, SEAT_LIFT, WHEEL_R, buildBike } from './bike';
-import { HULL_UP, PLACES, ZEPPELIN_HEIGHT, ZEPPELIN_HP, Zeppelin, onDeck } from '../sim/zeppelin';
-import { ZeppelinModel, buildZeppelin } from './zeppelin';
+import { Bike, BIKE_SEAT_GAP } from '../sim/bike';
+import {
+  BikeModel,
+  buildBike,
+  SEAT_LIFT,
+  WHEEL_R,
+} from './bike';
+import {
+  HULL_UP,
+  onDeck,
+  PLACES,
+  Zeppelin,
+  ZEPPELIN_HEIGHT,
+  ZEPPELIN_HP,
+} from '../sim/zeppelin';
+import { buildZeppelin, ZeppelinModel } from './zeppelin';
 import { staminaMax } from '../sim/skills';
-import { BASH_RANGE, BLOCK_ARC, WEAPONS, Weapon, isWeapon, shotStats, weaponClass, weaponSpec } from '../sim/weapons';
+import {
+  BASH_RANGE,
+  BLOCK_ARC,
+  isWeapon,
+  shotStats,
+  Weapon,
+  weaponClass,
+  WEAPONS,
+  weaponSpec,
+} from '../sim/weapons';
 
 const hex = (c: number) => '#' + c.toString(16).padStart(6, '0');
 
@@ -167,9 +235,6 @@ interface ShackView {
   hitAt: number;
   smokeAt: number;
   fellAt: number | null;
-  /** A market shows off a different item every few seconds: which one now, and since when. */
-  showing: number;
-  shownAt: number;
 }
 /** A fallen shack collapses in this time, and its rubble lies there this long. */
 const COLLAPSE_SECONDS = 0.45;
@@ -2700,7 +2765,7 @@ export class WorldView {
     for (const shack of this.sim.shacks) {
       live.add(shack.id);
       let hv = this.shackViews.get(shack.id);
-      const state = shack.monument ? monumentWear(shack.monument, shack.hp) : shack.hp;
+      const state = MODELS[shack.kind].state?.(shack) ?? shack.hp;
       if (hv && shack.hp !== hv.hp) {
         if (shack.hp < hv.hp) hv.hitAt = time;
         hv.hp = shack.hp;
@@ -2710,7 +2775,7 @@ export class WorldView {
         const group = buildBuilding(shack);
         if (hv) this.dropShack(hv);
         this.scene.add(group);
-        hv = { group, shack, hp: shack.hp, state, hitAt: hv?.hitAt ?? -Infinity, smokeAt: 0, fellAt: null, showing: hv?.showing ?? shack.id * 5, shownAt: 0 };
+        hv = { group, shack, hp: shack.hp, state, hitAt: hv?.hitAt ?? -Infinity, smokeAt: 0, fellAt: null };
         this.shackViews.set(shack.id, hv);
       }
       hv.shack = shack;
@@ -2721,8 +2786,7 @@ export class WorldView {
         if (hv.fellAt === null) {
           // It falls apart into a heap of what it was made of.
           hv.fellAt = time;
-          const rubble = buildBuilding(shack, 1);
-          rubble.getObjectByName('glints')?.removeFromParent();
+          const rubble = buildLifeless(shack, 1);
           this.dropShack(hv);
           this.scene.add((hv.group = rubble));
         }
@@ -2751,58 +2815,30 @@ export class WorldView {
       // A blow shakes it.
       const shake = Math.max(0, 1 - (time - hv.hitAt) / 0.4);
       g.rotation.z = (shake * 0.07 * Math.sin(time * 55)) / (1 + extraRoom(shack) * 3);
-      if (shack.monument) twinkle(group, time + id * 1.7);
       const sign = group.getObjectByName('sign');
       if (sign) sign.rotation.y = time * 1.2;
-      // A lightning rod that has had its storm crackles at its point until the storm is gone, and it with it.
-      const charge = group.getObjectByName('charge');
-      if (charge) {
-        charge.visible = !!shack.spent && Math.sin(time * 31) + Math.sin(time * 17) > -0.6;
-        charge.scale.setScalar(0.7 + 0.3 * Math.abs(Math.sin(time * 23)));
-      }
-      // A teleporter that goes somewhere has a column of light on it.
-      const portal = group.getObjectByName('portal');
-      if (portal) {
-        portal.visible = !!this.sim.gateOf(shack);
-        portal.scale.set(1, 1 + 0.08 * Math.sin(time * 2.1), 1);
-        portal.rotation.y = time * 0.7;
-      }
-      const display = group.getObjectByName('display');
-      if (display) this.showOff(hv, display, time);
+      MODELS[shack.kind].animate?.(group, shack, time, this.sim);
       // About to fall, it smokes.
-      if (shack.hp <= (shack.monument ? monumentHp(shack.monument.size) * 0.1 : 1) && time - hv.smokeAt > 0.35 && dist(shack.pos, me.pos) < 60) {
+      if (shack.hp <= Math.max(1, shackHp(shack) * 0.1) && time - hv.smokeAt > 0.35 && dist(shack.pos, me.pos) < 60) {
         hv.smokeAt = time;
         this.burst(shackBody(shack).pos, ground + 2, [0x3a3532, 0x57504b, 0x6f6862], 2, 1.1, -0.9, 2.2);
       }
     }
   }
 
-  /** A market's counter shows off a different item every few seconds, turning slowly. */
-  private showOff(hv: ShackView, display: THREE.Object3D, time: number) {
-    if (time - hv.shownAt > 4 || hv.shownAt === 0) {
-      hv.shownAt = time;
-      hv.showing = (hv.showing + 1) % COSMETICS.length;
-      display.clear();
-      const m = displayModel(COSMETICS[hv.showing].id);
-      m.scale.setScalar(1.3);
-      display.add(m);
-    }
-    display.rotation.y = time * 0.8;
-    display.position.y = 1.7 + Math.sin(time * 2 + hv.shack.id) * 0.06;
-  }
-
   private dropShack(hv: ShackView) {
     this.scene.remove(hv.group);
-    disposeMonument(hv.group);
+    MODELS[hv.shack.kind].dispose?.(hv.group);
     hv.group.traverse((o) => o instanceof THREE.Mesh && o.geometry.dispose());
   }
 
-  /** What flies off the building that stands (or just fell) here when it is hit: wood, or what a monument is made of. */
+  /** What flies off the building that stands (or just fell) here when it is hit: wood, or what else it is made of. */
   private chipsAt(at: Vec2, roof = false): number[] {
     for (const { shack } of this.shackViews.values()) {
       if (dist(shack.pos, at) >= 0.1) continue;
-      if (shack.monument) return [finishSpec(shack.monument.finish).color, 0x8f8d86, 0x5c5a55];
-      if (roof) return [...WOOD_CHIPS, shackSpec(shack.kind).color];
+      const { chips, color } = shackSpec(shack.kind);
+      if (chips) return chips(shack);
+      if (roof) return [...WOOD_CHIPS, color];
     }
     return WOOD_CHIPS;
   }
@@ -2825,7 +2861,10 @@ export class WorldView {
         this.scene.add(mesh);
       };
       for (const r of roads.roads) show(`road ${r.id}`, r.points[0], () => roadMesh(this.sim.world, r.points));
-      for (const s of this.sim.shacks) if (isWaypoint(s.kind)) show(`waypoint ${s.id}`, s.pos, () => pavingMesh(this.sim.world, s.pos, s.kind === 'teleporter'));
+      for (const s of this.sim.shacks) {
+        const { ground } = MODELS[s.kind];
+        if (ground) show(`waypoint ${s.id}`, s.pos, () => ground(this.sim.world, s.pos));
+      }
       for (const [id, r] of this.roadViews) {
         if (live.has(id)) continue;
         this.scene.remove(r.mesh);
@@ -2985,10 +3024,6 @@ export class WorldView {
       }
     });
   }
-}
-
-export function escapeHtml(s: string) {
-  return s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 }
 
 function lambert(color: number, flat = false) {

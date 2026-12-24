@@ -44,7 +44,7 @@ export interface WeaponSpec {
   shot?: ShotStats;
 }
 
-/** A plain bow's arrows; the sword's numbers are in sim.ts (it has a combo of its own). */
+/** A plain bow's arrows; the sword's numbers are in rules/combat.ts (it has a combo of its own). */
 export const BOW_SHOT: ShotStats = { draw: 1.0, cooldown: 1.8, speed: 26, maxRange: 45 };
 /** The slingshot everyone holds when they carry nothing else: quick to draw, its stones fly like arrows. */
 export const SLING_SHOT: ShotStats = { draw: 0.45, cooldown: 1.0, speed: BOW_SHOT.speed, maxRange: BOW_SHOT.maxRange };

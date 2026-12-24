@@ -5,8 +5,7 @@ import { AIDirector } from '../src/sim/ai';
 import { add, v } from '../src/sim/math';
 import { populate } from '../src/sim/roster';
 import {
-  FLOWER_GUIDE_SECONDS,
-  FLOWER_RITUAL_SECONDS,
+  COINS_PER_KILL,
   COMPASS_RITUAL_SECONDS,
   DEVIL_COMPASS_SECONDS,
   DEVIL_RITUAL_SECONDS,
@@ -15,12 +14,13 @@ import {
   DUEL_RITUAL_SECONDS,
   DUEL_SECONDS,
   DUEL_STAKE,
-  SLING_LEASH,
-  COINS_PER_KILL,
+  emptyInput,
+  FLOWER_GUIDE_SECONDS,
+  FLOWER_RITUAL_SECONDS,
   Player,
   Sim,
+  SLING_LEASH,
   SWORD_WINDUP,
-  emptyInput,
 } from '../src/sim/sim';
 import { SENSE_COST, senseMax } from '../src/sim/skills';
 import { SHACK_RANGE } from '../src/sim/shacks';

@@ -12,29 +12,75 @@ import { isWaypoint } from './sim/shacks';
 import { ContractMenu } from './contractMenu';
 import { shotStats, weaponClass } from './sim/weapons';
 import { zeppelinOnLine } from './sim/zeppelin';
-import { FREE_TRACK, ownsTrack, radioStations, track } from './sim/tracks';
+import {
+  FREE_TRACK,
+  ownsTrack,
+  radioStations,
+  track,
+} from './sim/tracks';
 import { loadWardrobe, saveWardrobe } from './wardrobe';
-import { addFriend, loadFriends, myFriendCode, myTag, removeFriend } from './friends';
+import {
+  addFriend,
+  loadFriends,
+  myFriendCode,
+  myTag,
+  removeFriend,
+} from './friends';
 import { HumanInput } from './input';
-import { Guest, Host, InputPump, MAX_GUESTS, clientId, joinCode, privatePeerId, publicSize } from './net';
-import { FpsMeter, PICTURES, Picture, frameTick, loadPicture, localStats, savePicture } from './quality';
+import {
+  clientId,
+  Guest,
+  Host,
+  InputPump,
+  joinCode,
+  MAX_GUESTS,
+  privatePeerId,
+  publicSize,
+} from './net';
+import {
+  FpsMeter,
+  frameTick,
+  loadPicture,
+  localStats,
+  Picture,
+  PICTURES,
+  savePicture,
+} from './quality';
 import { PublicSession } from './session';
 import { PLAYTESTS, startPlaytest } from './playtest';
-import { WorldView, escapeHtml } from './render/view';
+import { WorldView } from './render/view';
+import { escapeHtml } from './buildings/format';
 import { AIDirector } from './sim/ai';
 import { AI_PLAYERS, populate, worldOptionsFor } from './sim/roster';
-import { Rng, len } from './sim/math';
+import { len, Rng } from './sim/math';
 import {
   ARROW_DEFAULT_RANGE,
+  pigeonAt,
   Player,
   PlayerInput,
   Sim,
-  pigeonAt,
 } from './sim/sim';
-import { dist, heading, sub, wrapDelta } from './sim/math';
-import { MAX_RANK, SKILL_BUDGET, SKILL_INFO, Skills, skillTotal } from './sim/skills';
+import {
+  dist,
+  heading,
+  sub,
+  wrapDelta,
+} from './sim/math';
+import {
+  MAX_RANK,
+  SKILL_BUDGET,
+  SKILL_INFO,
+  Skills,
+  skillTotal,
+} from './sim/skills';
 import { World } from './sim/world';
-import { ZONES, Zone, ZoneId, isZoneId, zoneOf } from './sim/zones';
+import {
+  isZoneId,
+  Zone,
+  ZoneId,
+  zoneOf,
+  ZONES,
+} from './sim/zones';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -415,7 +461,7 @@ function run(
   hud.onSenseFriends = (tags) => input.queueFriendSense(tags);
   hud.onRitual = (kind, friends) => input.queueRitual(kind, friends);
   hud.onPlace = (kind) => input.place(kind);
-  hud.onDesignMonument = () => monument.openDesign();
+  hud.onDesign.monument = () => monument.openDesign();
   hud.onTurnShack = (dir) => input.turnShack(dir);
   hud.onStopPlacing = () => (input.placing = null);
   const roadPlan = (hud.roadPlan = new RoadPlan(sim));

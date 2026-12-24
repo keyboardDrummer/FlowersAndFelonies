@@ -1,7 +1,19 @@
 import { Player, Sim } from './sim/sim';
 import { HumanInput } from './input';
-import { DONATIONS, FINISHES, MONUMENT_MAX, MONUMENT_MIN, MONUMENT_STEP, MONUMENT_TEXT_MAX, MonumentDesign, POSES, cleanText, monumentCost, monumentHp } from './sim/monuments';
-import { escapeHtml } from './render/view';
+import {
+  cleanText,
+  DONATIONS,
+  FINISHES,
+  MONUMENT_MAX,
+  MONUMENT_MIN,
+  MONUMENT_STEP,
+  MONUMENT_TEXT_MAX,
+  monumentCost,
+  MonumentDesign,
+  monumentHp,
+  POSES,
+} from './sim/monuments';
+import { escapeHtml } from './buildings/format';
 import { MonumentPhoto } from './render/monuments';
 import { eBusyHere } from './shack';
 

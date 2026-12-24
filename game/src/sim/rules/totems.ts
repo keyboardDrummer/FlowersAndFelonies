@@ -1,0 +1,306 @@
+/** Totems, and the quests they give. */
+import { CROWN_ROOM } from '../crown';
+import {
+  add,
+  dist,
+  fromHeading,
+  Rng,
+  scale,
+  v,
+  Vec2,
+  within,
+  wrap,
+} from '../math';
+import type { Sim, SimOptions } from '../sim';
+import { staminaMax, totemSightRange } from '../skills';
+import { OnSim } from './onSim';
+import { REVENGE_COMPASS_SECONDS, REVENGE_SECONDS } from './revenge';
+import { SURVIVAL_RANGE, SURVIVAL_SECONDS } from './survival';
+import type { Player, QuestKind, TotemKind } from './types';
+
+export const TOTEM_RANGE = 2.5;
+/** How long a devil's quest lasts, and an angel's: an angel has to find its devils first. */
+export const DEVIL_QUEST_SECONDS = 60;
+export const ANGEL_QUEST_SECONDS = 600;
+/** Weapons are bought at shacks and lost on death. A devil's quest pays for every kill while it runs. */
+export const COINS_PER_KILL = 40;
+/** An angel's quest pays for killing a devil (someone on a devil's quest): fewer to find, and they fight back. */
+export const COINS_PER_DEVIL = 60;
+/** A devil or angel totem returns somewhere else this long after its quest was taken. */
+export const QUEST_TOTEM_RESPAWN = 15;
+/** A revival totem disappears when its last charge is used and appears somewhere else after this long. */
+export const REVIVE_TOTEM_RESPAWN = 3;
+/** Devils outnumber angels: fights should be common. The revival totems are counted from the map's area (see reviveTotemCount). */
+export const TOTEM_COUNTS: Record<'devil' | 'angel' | 'survival' | 'judge', number> = { devil: 4, angel: 2, survival: 2, judge: 2 };
+/**
+ * How far, on average, a ghost is from the nearest revival totem. The map's area sets the number of revival
+ * totems: a ghost at a random spot is about 0.44 * sqrt(area / count) from the nearest one that is there
+ * (measured: on a perfect grid it would be 0.38, but a new totem takes the best of a few random spots, and
+ * some are respawning). So count = 0.44² * area / distance².
+ */
+export const REVIVE_DISTANCE = 40;
+export const reviveTotemCount = (area: number, distance = REVIVE_DISTANCE) => Math.max(1, Math.round((0.44 * 0.44 * area) / (distance * distance)));
+/**
+ * K: the charges a new revival totem gets, against the ghosts that walk to it during one ghost's walk. The ghosts
+ * on the map divided by the revival totems is about that number (Little's law), so a new totem gets
+ * ceil(K * ghosts / totems) charges, at least one. If ghosts were spread evenly, K = 1.5 would have a ghost walk
+ * to 1.5 totems on average; but the ghosts of a fight all head for the same totem at once, so it takes more.
+ * Tuned with `npm run tune:revive` (bot games of 10, 30 and 60 bots): K = 12 gave 1.4 to 1.7 totems walked to
+ * per revival, against 1.5 to 2.2 for K = 3; with revenge and everyone armed from the start, 1.3 to 1.4 (since weapons must be bought: not retuned). Retune when ghost speed, the map or the bots' choice of totem change.
+ */
+export const REVIVE_CHARGE_FACTOR = 12;
+/** The ghost count for the charges is averaged over about this long, so a big fight does not swing it. */
+export const GHOST_AVERAGE_SECONDS = 45;
+export const reviveCharges = (ghosts: number, totems: number, k = REVIVE_CHARGE_FACTOR) =>
+  Math.max(1, Math.ceil((k * ghosts) / Math.max(1, totems)));
+/** After reviving, a player cannot be hit for a moment. */
+export const REVIVE_SAFE_SECONDS = 3;
+/** The ghost world's totems: revival and judge totems. Only ghosts see them, and the living walk through them. */
+export const ghostOnly = (kind: TotemKind) => kind === 'revive' || kind === 'judge';
+export interface Totem {
+  id: number;
+  kind: TotemKind;
+  pos: Vec2;
+  /** The totem is there and usable from this time. Before that it is gone. */
+  readyAt: number;
+  /** A revival totem's uses left: it moves elsewhere when they run out. Quest totems have one use. */
+  charges: number;
+  /** A survival totem whose gathering countdown runs: the survival starts at this time. */
+  gatherUntil?: number;
+  /** Who started the gathering (player id). */
+  gatherBy?: number;
+}
+/**
+ * The totems someone has found: seen with their own eyes or reached with the finding
+ * spell. A remembered totem is forgotten when you come back and it is no longer there.
+ * The map (for humans) and the bots' choices both use this, so nobody knows more than
+ * they found.
+ */
+export class TotemMemory {
+  readonly known = new Map<number, { kind: TotemKind; pos: Vec2 }>();
+
+  /** Looks around; returns the totems found just now. */
+  update(sim: Sim, p: Player): Totem[] {
+    const found: Totem[] = [];
+    for (const t of sim.totems) {
+      if (!sim.canSeeTotem(p, t)) continue;
+      const k = this.known.get(t.id);
+      if (!k || dist(k.pos, t.pos) > 0.5) {
+        found.push(t);
+        this.known.set(t.id, { kind: t.kind, pos: { ...t.pos } });
+      }
+    }
+    const look = totemSightRange(p.skills) * 0.8;
+    for (const [id, k] of this.known) {
+      if (dist(p.pos, k.pos) > look) continue;
+      const t = sim.totems.find((x) => x.id === id);
+      if (!t || t.readyAt > sim.time || dist(t.pos, k.pos) > 0.5) this.known.delete(id);
+    }
+    return found;
+  }
+}
+
+export class TotemRules extends OnSim {
+  static readonly lists = {
+    totems: 'shared',
+  } as const;
+  static readonly ids = {
+    nextTotemId: (sim: Sim) => sim.totems.map((t) => t.id),
+  };
+
+  /** The number of ghosts, averaged over about GHOST_AVERAGE_SECONDS. */
+  ghostAverage = 0;
+  /** K for new revival totems' charges (a field, so the tuning script can try others). */
+  reviveChargeFactor = REVIVE_CHARGE_FACTOR;
+  readonly totems: Totem[] = [];
+  nextTotemId = 1;
+
+  /** The totems, as the game starts. */
+  setUpTotems(this: Sim, seed: number, opts: SimOptions) {
+    const { world } = this;
+    const { zone } = world;
+    const counts = { ...TOTEM_COUNTS, revive: reviveTotemCount(world.size * world.size, zone.reviveDistance), ...zone.totems, ...opts.totems };
+    for (const kind of ['revive', 'devil', 'angel', 'survival'] as TotemKind[]) {
+      for (let i = 0; i < counts[kind]; i++) {
+        // The first quest totems are not too far from the start.
+        const near = kind === 'revive' ? undefined : world.spawnPoint;
+        this.totems.push({ id: this.nextTotemId++, kind, pos: this.findTotemSpot(near), readyAt: 0, charges: 1 });
+      }
+    }
+    // Judge totems, for ghosts to swear revenge at, anywhere on the map. Their own random numbers too.
+    const judgeRng = new Rng(seed * 15485863 + 47);
+    for (let i = 0; i < counts.judge; i++) {
+      this.totems.push({ id: this.nextTotemId++, kind: 'judge', pos: this.findTotemSpot(undefined, judgeRng), readyAt: 0, charges: 1 });
+    }
+  }
+
+  /** Whether this game has totems of any of these kinds at all (they may be away for a moment). */
+  hasTotem(this: Sim, ...kinds: TotemKind[]): boolean {
+    return this.totems.some((t) => kinds.includes(t.kind));
+  }
+
+  /** The totem a player can use right now, if any. A ghost with a killer to pay back can use a judge totem. */
+  usableTotem(this: Sim, p: Player): Totem | undefined {
+    if (p.ride) return undefined;
+    return this.totems.find((t) => {
+      if (t.readyAt > this.time || dist(p.pos, t.pos) > TOTEM_RANGE) return false;
+      if (p.ghost) return t.kind === 'revive' || (t.kind === 'judge' && this.canTakeRevenge(p));
+      if (t.kind === 'survival') return !p.quest && t.gatherUntil === undefined;
+      return t.kind !== 'revive' && t.kind !== 'judge' && !p.quest;
+    });
+  }
+
+  /** A survival totem whose gathering countdown runs, near enough to join, if any. */
+  gatheringNear(this: Sim, p: Player): Totem | undefined {
+    return this.totems.find((t) => t.gatherUntil !== undefined && within(p.pos, t.pos, SURVIVAL_RANGE));
+  }
+
+  /** Whether q is on a survival that p is not part of: killing q pays p the bounty. */
+  isPrey(this: Sim, p: Player, q: Player): boolean {
+    if (q.ghost || q.quest?.kind !== 'survival') return false;
+    return !(p.quest?.kind === 'survival' && p.quest.group === q.quest.group);
+  }
+
+  /**
+   * Whether p would gain coins by killing q: on a devil's quest anyone pays, on an
+   * angel's quest a devil does, in a duel or a revenge the foe does, and a survivor
+   * pays its bounty to anyone outside its group. So does the target of a kill contract p took, and
+   * whoever endangers what p protects: that saves p's stake. Bots only attack when it does.
+   */
+  killPays(this: Sim, p: Player, q: Player): boolean {
+    return this.killRewards(p, q) || (!p.ghost && !q.ghost && p !== q && this.contracts.some((o) => o.kind === 'protect' && o.takers.includes(p.id) && this.endangers(q, o)));
+  }
+
+  /** The same, leaving out what p protects. */
+  killRewards(this: Sim, p: Player, q: Player): boolean {
+    if (p.ghost || q.ghost || p === q) return false;
+    if (this.contracts.some((o) => o.kind === 'kill' && o.target === q.id && o.takers.includes(p.id))) return true;
+    const k = p.quest?.kind;
+    if (k === 'devil') return true;
+    if (k === 'angel' && q.quest?.kind === 'devil') return true;
+    if (this.duelFoe(p) === q || this.revengeFoe(p) === q) return true;
+    return this.isPrey(p, q);
+  }
+
+  /** Whether a player notices a totem: it is there and near enough. The same rule for humans and AI. Only ghosts see revival and judge totems. */
+  canSeeTotem(this: Sim, p: Player, t: Totem): boolean {
+    if (ghostOnly(t.kind) && !p.ghost) return false;
+    // A survival being gathered draws the eye: it is seen from much further.
+    const range = totemSightRange(p.skills) * (t.gatherUntil !== undefined ? 3 : 1);
+    return t.readyAt <= this.time && within(p.pos, t.pos, range);
+  }
+
+  useTotem(this: Sim, p: Player, t: Totem) {
+    p.seek = null;
+    if (p.ghost) {
+      const killer = t.kind === 'judge' ? this.player(p.revengeOn ?? -1) : undefined;
+      this.revive(p, t);
+      if (killer) {
+        // Revenge: back to life, with a quest on the killer and a first glimpse of where they are.
+        p.quest = { kind: 'revenge', until: this.time + REVENGE_SECONDS, count: 0, foe: killer.id, compassUntil: this.time + REVENGE_COMPASS_SECONDS };
+        const gift = this.giveRevengeWeapon(p);
+        this.log('revenge', `${p.name} swore revenge on ${killer.name} at a judge totem${gift}`, 'bad', [p.id, killer.id], t.pos);
+        // No charges: the judge stays where it is, for the next ghost.
+      } else {
+        this.log('revive', `${p.name} came back to life at a revival totem`, 'info', [p.id], t.pos);
+        // (A totem from an older host may have no charges: it has one.)
+        t.charges = (t.charges ?? 1) - 1;
+        if (t.charges <= 0) this.relocateTotem(t, REVIVE_TOTEM_RESPAWN);
+      }
+      return;
+    }
+    if (t.kind === 'survival') {
+      this.startGathering(p, t);
+      return;
+    }
+    const kind: QuestKind = t.kind === 'angel' ? 'angel' : 'devil';
+    p.quest = { kind, until: this.time + (kind === 'devil' ? DEVIL_QUEST_SECONDS : ANGEL_QUEST_SECONDS), count: 0 };
+    p.pickTarget = null;
+    p.pickProgress = 0;
+    const text =
+      kind === 'devil'
+        ? `${p.name} took the devil's quest: every kill pays`
+        : `${p.name} took the angel's quest: every devil killed or disarmed pays`;
+    this.log('quest', text, kind === 'devil' ? 'bad' : 'good', [p.id], t.pos);
+    this.relocateTotem(t, QUEST_TOTEM_RESPAWN);
+  }
+
+  /** A ghost comes back to life next to a totem with only the slingshot: a weapon must be bought again. Its chance of revenge is over. */
+  revive(this: Sim, p: Player, t: Totem) {
+    p.ghost = false;
+    p.revengeOn = null;
+    p.carried = null;
+    p.item = 'slingshot';
+    p.stunnedUntil = 0;
+    p.action = null;
+    p.combo = null;
+    p.readyAt = this.time + 0.3;
+    p.pos = wrap(add(t.pos, scale(fromHeading(p.facing), -1.2)));
+    if (this.world.blocked(p.pos)) p.pos = this.world.findLand(this.rng, t.pos, 1, 2.5);
+    p.safeUntil = this.time + REVIVE_SAFE_SECONDS;
+    p.stamina = staminaMax(p.skills);
+    p.exhausted = false;
+  }
+
+  /** Ends p's quest; `why` goes before the tally in the log of a devil's or angel's quest. */
+  endQuest(this: Sim, p: Player, why = '') {
+    const q = p.quest!;
+    if (q.kind === 'survival') this.stepSurvival(p); // the last payment falls due at the very end
+    p.quest = null;
+    if (q.kind === 'survival') {
+      this.log('questEnd', `${p.name} survived! ${SURVIVAL_SECONDS / 60} minutes, +${q.count} in all`, 'good', [p.id]);
+      return;
+    }
+    if (q.kind === 'revenge') {
+      const foe = q.foe !== undefined ? this.player(q.foe) : undefined;
+      this.log('questEnd', `${p.name}'s revenge${foe ? ` on ${foe.name}` : ''} is over: ${foe ? "time's up" : 'they left'}`, 'info', [p.id]);
+      return;
+    }
+    const what = q.kind === 'devil' ? `${q.count} kill${q.count === 1 ? '' : 's'}` : `${q.count} devil${q.count === 1 ? '' : 's'} killed`;
+    this.log('questEnd', `${p.name}'s ${q.kind} quest is over: ${why}${what}`, 'info', [p.id]);
+  }
+
+  relocateTotem(this: Sim, t: Totem, after: number) {
+    if (t.kind === 'revive') {
+      // Keep revival totems spread out, so a ghost anywhere has one within reach:
+      // of a few candidate spots, take the one furthest from the other revival totems.
+      let best = t.pos;
+      let bestGap = -1;
+      for (let i = 0; i < 12; i++) {
+        const c = this.findTotemSpot();
+        const gap = Math.min(...this.totems.filter((o) => o !== t && o.kind === 'revive').map((o) => dist(o.pos, c)), Infinity);
+        if (gap > bestGap) {
+          bestGap = gap;
+          best = c;
+        }
+      }
+      t.pos = best;
+      const count = this.totems.filter((o) => o.kind === 'revive').length;
+      t.charges = reviveCharges(this.ghostAverage, count, this.reviveChargeFactor);
+    } else {
+      t.pos = this.findTotemSpot();
+      t.charges = 1;
+    }
+    t.readyAt = this.time + after;
+  }
+
+  /** Somewhere on dry, open land, away from game areas and other totems. */
+  findTotemSpot(this: Sim, near?: Vec2, rng: Rng = this.rng): Vec2 {
+    const w = this.world;
+    const lim = w.halfSize;
+    for (let attempt = 0; attempt < 600; attempt++) {
+      const relax = attempt > 400;
+      const c = near
+        ? wrap(add(near, scale(fromHeading(rng.range(0, Math.PI * 2)), rng.range(20, 60))))
+        : v(rng.range(-lim, lim), rng.range(-lim, lim));
+      if (w.blocked(c) || w.streamDistAt(c) < 4 || w.obstaclesNear(c, 2).length > 0) continue;
+      if (this.fields.some((h) => dist(c, h.arena.center) < h.arena.radius + 6)) continue;
+      if (this.crowns.some((h) => dist(c, h.known.pos) < CROWN_ROOM + 6)) continue;
+      if (this.ranges.some((r) => dist(c, r.arena.center) < r.arena.radius * 0.6)) continue;
+      if (!relax && this.totems.some((t) => dist(c, t.pos) < 25)) continue;
+      if (!relax && this.shacks.some((s) => dist(c, s.pos) < 12)) continue;
+      return c;
+    }
+    return w.findLand(this.rng, w.spawnPoint, 6, 20);
+  }
+}

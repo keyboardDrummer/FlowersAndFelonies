@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { AIDirector, BOT_PROTECT, BOT_TYPES } from '../src/sim/ai';
 import { CONTRACT_MAX_COINS, ContractOrder, isContractOrder } from '../src/sim/contracts';
 import { SHACK_HP } from '../src/sim/shacks';
-import { Player, Sim, emptyInput } from '../src/sim/sim';
+import { emptyInput, Player, Sim } from '../src/sim/sim';
 import { World } from '../src/sim/world';
 import { Guest, makeSnapshot, sanitizeInput } from '../src/net';
 

@@ -1,6 +1,12 @@
 import * as THREE from 'three';
 import { Outfit, SLOTS } from '../sim/cosmetics';
-import { MonumentDesign, MonumentPose, finishSpec, monumentHp, monumentWear } from '../sim/monuments';
+import {
+  finishSpec,
+  MonumentDesign,
+  monumentHp,
+  MonumentPose,
+  monumentWear,
+} from '../sim/monuments';
 import { buildCosmetic } from './cosmetics';
 import { buildDeer } from './deer';
 import { mergeStatic } from './merge';

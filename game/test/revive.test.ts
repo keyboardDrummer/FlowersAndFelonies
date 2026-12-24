@@ -1,8 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { AIDirector } from '../src/sim/ai';
-import { Rng, dist, v } from '../src/sim/math';
+import { dist, Rng, v } from '../src/sim/math';
 import { populate } from '../src/sim/roster';
-import { REVIVE_DISTANCE, Sim, reviveCharges, reviveTotemCount } from '../src/sim/sim';
+import {
+  REVIVE_DISTANCE,
+  reviveCharges,
+  reviveTotemCount,
+  Sim,
+} from '../src/sim/sim';
 import { World } from '../src/sim/world';
 
 const build = { sight: 4, sixthSense: 4, running: 4 };

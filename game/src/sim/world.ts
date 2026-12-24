@@ -1,4 +1,18 @@
-import { Rng, Vec2, add, dist, fromHeading, norm, scale, setWrapPeriod, sub, v, within, wrap, wrapCoord } from './math';
+import {
+  add,
+  dist,
+  fromHeading,
+  norm,
+  Rng,
+  scale,
+  setWrapPeriod,
+  sub,
+  v,
+  Vec2,
+  within,
+  wrap,
+  wrapCoord,
+} from './math';
 import { PLAIN, Zone } from './zones';
 
 /**

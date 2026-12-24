@@ -5,7 +5,7 @@
  * A zone forbids nothing: anyone can attack anyone in all of them. It sets the circumstances: which games
  * are around and what they pay, how open the land is, and how far it is to a weapon or back to life.
  */
-import type { ShackKind } from './shacks';
+import { BOT_KINDS, NEUTRAL_KINDS, ShackKind } from '../buildings';
 
 export type ZoneId = 'start' | 'average' | 'warzone';
 
@@ -40,7 +40,7 @@ export interface Zone {
   multiplier: Record<GameType, number>;
   /** Half the width of the map (it wraps around); left out: 160 m. Fewer meters, more games per walk: the land's counts below are for this size. */
   halfSize?: number;
-  /** How many of each game there are. Left out: the usual number (see sim.ts). */
+  /** How many of each game there are. Left out: the usual number (see rules). */
   games: { blooms?: number; mushrooms?: number; herds?: number; shootSpots?: number; ballFields?: number; crowns?: number };
   totems: { devil?: number; angel?: number; survival?: number; judge?: number };
   /** How many storm clouds drift over the map, striking with lightning (see storm.ts). Left out: none. */
@@ -51,7 +51,7 @@ export interface Zone {
   duelWish: number;
   /** The kinds of which a neutral shack stands there while no player has built one (see Sim.keepNeutralShacks). */
   neutralShacks: ShackKind[];
-  /** The shacks bots build when there are too few (see PLAYERS_PER_SHACK and REBUILD_WAIT in ai.ts). */
+  /** The shacks bots build when there are too few (see playersPer in ../buildings, and REBUILD_WAIT in ai.ts). */
   botShacks: ShackKind[];
   terrain: Terrain;
 }
@@ -71,7 +71,7 @@ export const PLAIN: Zone = {
   reviveDistance: 40,
   duelWish: 1,
   neutralShacks: [],
-  botShacks: ['melee', 'ranged', 'boots', 'fun'],
+  botShacks: BOT_KINDS,
   terrain: USUAL_LAND,
 };
 
@@ -95,8 +95,8 @@ export const ZONES: (Zone & { id: ZoneId })[] = [
     storms: 2,
     reviveDistance: 28,
     duelWish: 0,
-    neutralShacks: ['melee', 'ranged', 'boots', 'fun', 'vehicles'],
-    botShacks: ['melee', 'ranged', 'boots', 'fun'],
+    neutralShacks: NEUTRAL_KINDS,
+    botShacks: BOT_KINDS,
     terrain: { hills: 0.6, boulders: 73, trees: 345, grove: 0.5, open: 0.045, blossom: 0.9, bridgeEvery: 40 },
   },
   {
@@ -111,8 +111,8 @@ export const ZONES: (Zone & { id: ZoneId })[] = [
     storms: 1,
     reviveDistance: 40,
     duelWish: 0.35,
-    neutralShacks: ['melee', 'ranged', 'boots', 'fun', 'vehicles'],
-    botShacks: ['melee', 'ranged', 'boots', 'fun'],
+    neutralShacks: NEUTRAL_KINDS,
+    botShacks: BOT_KINDS,
     terrain: USUAL_LAND,
   },
   {
@@ -126,8 +126,8 @@ export const ZONES: (Zone & { id: ZoneId })[] = [
     totems: { devil: 6, angel: 0, survival: 3, judge: 1 },
     reviveDistance: 58,
     duelWish: 1,
-    neutralShacks: ['melee', 'ranged', 'boots', 'fun', 'vehicles'],
-    botShacks: ['melee', 'ranged', 'boots', 'fun'],
+    neutralShacks: NEUTRAL_KINDS,
+    botShacks: BOT_KINDS,
     terrain: { hills: 1.3, boulders: 420, trees: 1500, grove: 0.95, open: 0.2, blossom: 0, bridgeEvery: 85 },
   },
 ];

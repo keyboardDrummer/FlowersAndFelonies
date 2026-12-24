@@ -4,17 +4,17 @@ import { AIDirector } from '../src/sim/ai';
 import { add, dist, v } from '../src/sim/math';
 import { populate } from '../src/sim/roster';
 import {
+  COINS_PER_KILL,
   DUEL_RITUAL_SECONDS,
   DUEL_STAKE,
-  COINS_PER_KILL,
+  emptyInput,
+  Player,
   REVENGE_COMPASS_SECONDS,
   REVENGE_REWARD,
   REVENGE_SECONDS,
-  Player,
   Sim,
   SWORD_WINDUP,
   Totem,
-  emptyInput,
 } from '../src/sim/sim';
 import { SENSE_COST, senseMax } from '../src/sim/skills';
 import { World } from '../src/sim/world';

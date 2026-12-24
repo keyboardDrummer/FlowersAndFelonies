@@ -3,10 +3,33 @@ import { makeSnapshot, sanitizeInput } from '../src/net';
 import { RoadPlan } from '../src/roadPlan';
 import { startPlaytest } from '../src/playtest';
 import { toWire } from '../src/sync';
-import { Rng, Vec2, add, dist, scale, v, wrap } from '../src/sim/math';
-import { ROAD_MAX, ROAD_SPEED, RoadNet, planRoad, roadCost } from '../src/sim/roads';
-import { BUILD_DIST, BuildOrder, COINS_PER_WAYPOINT, Shack, TELEPORTER_COST, TELEPORT_SECONDS, WAYPOINT_COST, shackBody } from '../src/sim/shacks';
-import { Player, Sim, emptyInput } from '../src/sim/sim';
+import {
+  add,
+  dist,
+  Rng,
+  scale,
+  v,
+  Vec2,
+  wrap,
+} from '../src/sim/math';
+import {
+  planRoad,
+  ROAD_MAX,
+  ROAD_SPEED,
+  roadCost,
+  RoadNet,
+} from '../src/sim/roads';
+import {
+  BUILD_DIST,
+  BuildOrder,
+  COINS_PER_WAYPOINT,
+  Shack,
+  shackBody,
+  TELEPORT_SECONDS,
+  TELEPORTER_COST,
+  WAYPOINT_COST,
+} from '../src/sim/shacks';
+import { emptyInput, Player, Sim } from '../src/sim/sim';
 import { WALK_SPEED } from '../src/sim/skills';
 import { World } from '../src/sim/world';
 

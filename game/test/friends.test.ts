@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { friendTag, isTag, parseFriendCode } from '../src/friends';
 import { Guest, makeSnapshot } from '../src/net';
 import { add, v } from '../src/sim/math';
-import { Player, Sim, emptyInput } from '../src/sim/sim';
-import { SENSE_COST, friendSenseDuration, senseMax } from '../src/sim/skills';
+import { emptyInput, Player, Sim } from '../src/sim/sim';
+import { friendSenseDuration, SENSE_COST, senseMax } from '../src/sim/skills';
 import { World } from '../src/sim/world';
 
 const world = new World(7);

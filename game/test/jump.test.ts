@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { JUMP_AIR_TIME, JUMP_EARLY, Sim, emptyInput } from '../src/sim/sim';
+import {
+  emptyInput,
+  JUMP_AIR_TIME,
+  JUMP_EARLY,
+  Sim,
+} from '../src/sim/sim';
 import { World } from '../src/sim/world';
 
 const DT = 1 / 60;
