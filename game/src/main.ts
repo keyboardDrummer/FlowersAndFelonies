@@ -652,6 +652,7 @@ function run(
     view.previewRoads(roadPlan);
     view.update(dt, now / 1000);
     hud.update(dt);
+    $('host-away').style.display = ((debug.session as PublicSession | undefined)?.guest ?? (debug.guest as Guest | undefined))?.hostAway ? 'block' : 'none';
     shop.update();
     shack.update();
     monument.update();
