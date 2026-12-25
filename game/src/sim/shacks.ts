@@ -73,6 +73,12 @@ export interface Shack {
   monument?: Monument;
   /** A waypoint only: the older waypoints (ids) its builder ran a road to. Those that are gone no longer count. */
   links?: number[];
+  /** A waypoint only: coins players put in it for its upkeep that are not used yet, by player (id). Each has at least one. */
+  upkeep?: { id: number; name: string; coins: number }[];
+  /** A waypoint only: when it uses the next coin, or falls apart if there is none. */
+  upkeepAt?: number;
+  /** A waypoint only: its upkeep has nearly run out, and those it concerns were told. */
+  upkeepLow?: boolean;
   /** A teleporter only: the older one (id) it was linked to when it was built (see Sim.gateOf). */
   gate?: number;
 }

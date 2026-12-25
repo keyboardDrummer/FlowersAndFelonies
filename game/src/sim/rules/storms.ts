@@ -9,7 +9,12 @@ import {
   within,
   wrap,
 } from '../math';
-import { ROD_REACH, Shack, shackRadius } from '../shacks';
+import {
+  ROD_REACH,
+  Shack,
+  shackRadius,
+  shackSpec,
+} from '../shacks';
 import type { Sim, SimOptions } from '../sim';
 import {
   BURN_RADIUS,
@@ -126,7 +131,7 @@ export class StormRules extends OnSim {
         const people = this.players.filter((p) => !p.ghost && within(p.pos, c, STORM_RADIUS)).map((p) => wrap(add(p.pos, scale(p.vel, STRIKE_WARNING * STRIKE_LEAD))));
         let pos = people.length && rng.next() < STRIKE_AIMED ? { ...rng.pick(people) } : wrap(add(c, scale(fromHeading(rng.range(0, Math.PI * 2)), STORM_RADIUS * Math.sqrt(rng.next()))));
         // A bolt that would hit a guarded building goes to its lightning rod instead: woe to whoever stands by the rod.
-        const guarded = this.shacks.find((x) => within(x.pos, pos, BURN_RADIUS + shackRadius(x)) && this.rodFor(x));
+        const guarded = this.shacks.find((x) => !shackSpec(x.kind).stormproof && within(x.pos, pos, BURN_RADIUS + shackRadius(x)) && this.rodFor(x));
         if (guarded) pos = { ...this.rodFor(guarded)!.pos };
         s.strike = { pos, at: this.time + STRIKE_WARNING };
       }

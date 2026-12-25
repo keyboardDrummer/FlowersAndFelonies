@@ -104,7 +104,7 @@ export const PLAYTESTS: Playtest[] = [
   {
     id: 'roads',
     label: 'Roads and teleporters',
-    help: 'A bridge over the river, a road that starts near it, two linked teleporters, and plenty of coins. Build waypoints (Z, 7): the digits turn the road to each waypoint around on and off, turning one shapes the curve. Try to get a road over the bridge. Hold E on a teleporter to go to the other one, or build two of your own (Z, 8).',
+    help: 'A bridge over the river, a road that starts near it, two linked teleporters, and plenty of coins. Build waypoints (Z, 7): the digits turn the road to each waypoint around on and off, turning one shapes the curve. Try to get a road over the bridge. Press E on a waypoint to pay for its upkeep; the ones there have some of their owner in them, but one runs out soon. Hold E on a teleporter to go to the other one, or build two of your own (Z, 8).',
   },
   {
     id: 'contracts',
@@ -430,6 +430,9 @@ function roadTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
       }
     }
   }
+  // Paid for by their owner, but the last one runs out while you watch.
+  for (const s of sim.shacks) if (s.upkeepAt !== undefined && s !== last) s.upkeep = [{ id: other.id, name: other.name, coins: 100 }];
+  last.upkeepAt = sim.time + 90;
   const gate = sim.placeShack('teleporter', spot(start, 6, 14), 0, other);
   sim.placeShack('teleporter', spot(start, 90, 140), 0, other).gate = gate.id;
   return { me, look: heading(bridge.dir), step() {} };

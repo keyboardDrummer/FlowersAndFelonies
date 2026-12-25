@@ -88,6 +88,8 @@ export interface PlayerInput {
   build?: BuildOrder;
   /** Pressed this tick: put coins in the donation box of the monument next to you. */
   donate?: Donation;
+  /** Pressed this tick: put coins in the waypoint you stand at, for its upkeep. */
+  payUpkeep?: Donation;
   /** Pressed this tick: make this contract for other players (see contracts.ts), or take the one with this id. */
   contract?: ContractOrder;
   takeContract?: number;
@@ -310,6 +312,10 @@ export type EventType =
   | 'crownGone'
   | 'glint'
   | 'donate'
+  | 'upkeep'
+  | 'upkeepBack'
+  | 'upkeepLow'
+  | 'upkeepOut'
   | 'teleport'
   | 'shackHit'
   | 'shackDown'

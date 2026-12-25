@@ -107,6 +107,10 @@ export interface Building extends Measures {
   botsWreck: boolean;
   /** Whether one bolt of lightning burns it down. Otherwise it is just one more hit. */
   burns: boolean;
+  /** Whether lightning does it no harm at all. */
+  stormproof: boolean;
+  /** Whether it falls apart when nobody pays for its upkeep (see sim/rules/waypoints.ts). */
+  upkeep: boolean;
   /** What flies off when it is hit (left out: wood). */
   chips?(s: Shack): number[];
   /** Whether you go on placing the next one after building it. */
@@ -137,6 +141,8 @@ export const building = (b: Pick<Building, Told> & Partial<Building>): Building 
   hp: SHACK_HP,
   designed: false,
   burns: true,
+  stormproof: false,
+  upkeep: false,
   share: SHACK_SHARE,
   radius: SHACK_RADIUS,
   height: SHACK_HEIGHT,

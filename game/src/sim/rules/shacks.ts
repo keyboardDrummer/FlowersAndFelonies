@@ -39,6 +39,7 @@ import {
   ShackKind,
   shackRadius,
   shackSpec,
+  UPKEEP_FREE,
 } from '../shacks';
 import type { Sim, SimOptions } from '../sim';
 import { Weapon } from '../weapons';
@@ -201,6 +202,7 @@ export class ShackRules extends OnSim {
     if (isWaypoint(kind)) ({ pos, turn } = waypointAt(pos, turn));
     const s: Shack = { id: this.nextShackId++, kind, pos: wrap(pos), turn, hp: shackHp({ kind, monument }), owner: owner?.id ?? -1, ownerName: owner?.name ?? 'Someone', sales: 0, earned: 0, price: 1, ...(links.length ? { links } : {}), ...(monument ? { monument } : {}) };
     this.shacks.push(s);
+    if (shackSpec(kind).upkeep) s.upkeepAt = this.time + UPKEEP_FREE;
     this.nameVillage(s);
     return s;
   }
@@ -208,11 +210,11 @@ export class ShackRules extends OnSim {
   /**
    * A blow or an arrow hits a shack. At the last one it comes down, which pays a devil. Your own you cannot harm.
    * Lightning (no one, no weapon) burns it down at once: storms keep the number of shacks in check. A lightning rod,
-   * and what it guards, lightning cannot harm. A monument does not burn: to it a bolt is one more hit.
+   * what it guards, and waypoints, lightning cannot harm. A monument does not burn: to it a bolt is one more hit.
    */
   hitShack(this: Sim, s: Shack, by: Player | undefined, weapon?: Weapon) {
     if (by && by.id === s.owner) return;
-    if (!by && !weapon && this.rodFor(s)) return;
+    if (!by && !weapon && (shackSpec(s.kind).stormproof || this.rodFor(s))) return;
     s.hp = by || weapon || !shackSpec(s.kind).burns ? s.hp - 1 : 0;
     const what = shackSpec(s.kind).name.toLowerCase();
     const name = s.owner < 0 ? `an old ${what}` : `${s.ownerName}'s ${what}`;
@@ -231,6 +233,7 @@ export class ShackRules extends OnSim {
       if (pay) bonus = ` (+${pay}${this.packOf(by).length > 1 ? ' each' : ''})`;
     }
     this.log('shackDown', `${who} ${by || weapon || !shackSpec(s.kind).burns ? 'brought' : 'burned'} down ${name}${bonus}`, 'bad', involves, s.pos, undefined, weapon);
+    this.returnUpkeep(s);
     this.failProtection((o) => o.shack === s.id, by, s.pos);
   }
 

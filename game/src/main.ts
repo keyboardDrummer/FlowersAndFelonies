@@ -7,6 +7,7 @@ import { versionLine } from './version';
 import { ShopPanel } from './shop';
 import { ShackPanel } from './shack';
 import { MonumentPanel } from './monument';
+import { WaypointPanel } from './waypoint';
 import { RoadPlan } from './roadPlan';
 import { isWaypoint } from './sim/shacks';
 import { ContractMenu } from './contractMenu';
@@ -434,7 +435,8 @@ function run(
   // The radio plays only songs you own: a remembered station you no longer own falls back to the free one.
   if (!ownsTrack(me.owned, music.track)) music.setTrack(FREE_TRACK);
   let songsOwned = me.owned.filter((id) => track(id)).length;
-  const hud = new Hud(sim, me, view, () => shop.isOpen || shack.isOpen || monument.isOpen);
+  const hud = new Hud(sim, me, view, () => shop.isOpen || shack.isOpen || monument.isOpen || waypoint.isOpen);
+  const waypoint = new WaypointPanel(sim, me, input);
   const monument = new MonumentPanel(sim, me, input);
   monument.onOpen = () => {
     hud.closeMenus();
@@ -547,6 +549,10 @@ function run(
         : e.type === 'arm' ? (byMe ? 'arm' : mine ? 'catch' : null)
         : e.type === 'build' ? (byMe || close(e.at, 40) ? 'hammer' : null)
         : e.type === 'donate' ? (byMe ? 'arm' : mine ? 'loot' : null)
+        : e.type === 'upkeep' ? (byMe ? 'arm' : null)
+        : e.type === 'upkeepBack' ? (byMe ? 'loot' : null)
+        : e.type === 'upkeepLow' ? (mine ? 'end' : null)
+        : e.type === 'upkeepOut' ? (mine || close(e.at, 60) ? 'crash' : null)
         : e.type === 'shackHit' ? (mine || close(e.at, 40) ? 'crack' : null)
         : e.type === 'shackDown' ? (byMe && me.quest?.kind === 'devil' ? 'wreckPaid' : mine || close(e.at, 60) ? 'crash' : null)
         : e.type === 'revenge' ? (byMe ? 'quest' : mine ? 'gasp' : null)
@@ -649,6 +655,7 @@ function run(
     hud.update(dt);
     shop.update();
     shack.update();
+    waypoint.update();
     monument.update();
     contracts.update();
     if (!cheated) saveWardrobe(me, sim.setAside(me));

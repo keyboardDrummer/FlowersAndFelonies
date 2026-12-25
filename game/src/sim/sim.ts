@@ -138,6 +138,7 @@ export class Sim {
     this.setUpMushrooms(seed, opts);
     this.setUpHerds(seed, opts);
     this.setUpStorms(seed, opts);
+    this.setUpUpkeep(seed);
   }
 
   addPlayer(p: NewPlayer): Player {
@@ -216,6 +217,7 @@ export class Sim {
     if (foe) this.finishDuel(p, foe, null, `${p.name} left`);
     this.duelFriends.delete(p.id);
     this.leaveContracts(p);
+    this.leaveUpkeep(p);
     this.players.splice(this.players.indexOf(p), 1);
     if (announce) this.log('leave', `${p.name} left`, 'info', []);
   }
@@ -310,6 +312,7 @@ export class Sim {
     this.stepMushrooms();
     this.stepCrowns();
     this.stepStorms();
+    this.stepUpkeep();
     for (const r of this.ranges) this.updateShoot(r, dt);
     this.duelHands();
     this.matchDuels();
