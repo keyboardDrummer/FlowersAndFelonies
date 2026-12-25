@@ -114,16 +114,18 @@ export class FlowerRules extends OnSim {
     const { world } = this;
     // Blooms start anywhere, with their flowers. Their own random numbers too.
     this.bloomRng = new Rng(seed * 49979687 + 29);
-    for (let i = 0; i < (opts.blooms ?? world.zone.games.blooms ?? BLOOM_COUNT); i++) {
-      const apart = (c: Vec2) => this.blooms.every((b) => dist(b.from, c) >= BLOOM_GAP);
-      const from =
-        this.bloomSite(v(0, 0), 0, world.halfSize * 1.4, (c) => apart(c) && this.gameRoom(c) >= 0) ??
-        this.bloomSite(v(0, 0), 0, world.halfSize * 1.4, apart) ??
-        world.findLand(this.bloomRng, v(0, 0), 0, world.halfSize);
-      const b: Bloom = { id: i + 1, from, to: from, leftAt: 0, arrivesAt: 0, growsAt: FLOWER_GROW_SECONDS };
-      this.blooms.push(b);
-      this.sendBloom(b);
-      for (let k = 0; k < BLOOM_FLOWERS; k++) this.growFlower(b, false);
+    for (const { zone, region } of world.regions) {
+      for (let i = 0; i < (opts.blooms ?? zone.games.blooms ?? BLOOM_COUNT); i++) {
+        const apart = (c: Vec2) => this.blooms.every((b) => dist(b.from, c) >= BLOOM_GAP);
+        const from =
+          this.bloomSite(v(0, 0), 0, world.halfSize * 1.4, (c) => apart(c) && this.gameRoom(c) >= 0, region) ??
+          this.bloomSite(v(0, 0), 0, world.halfSize * 1.4, apart, region) ??
+          world.findLand(this.bloomRng, v(0, 0), 0, world.halfSize, region);
+        const b: Bloom = { id: this.blooms.length + 1, from, to: from, leftAt: 0, arrivesAt: 0, growsAt: FLOWER_GROW_SECONDS };
+        this.blooms.push(b);
+        this.sendBloom(b);
+        for (let k = 0; k < BLOOM_FLOWERS; k++) this.growFlower(b, false);
+      }
     }
   }
 
@@ -191,8 +193,9 @@ export class FlowerRules extends OnSim {
     f.state = 'picked';
     f.endedAt = this.time;
     p.stats.picked++;
-    this.award(p, this.pay.flower);
-    this.log('pick', `${p.name} picked a flower (+${this.pay.flower})`, 'good', [p.id], f.pos);
+    const pay = this.payAt(f.pos).flower;
+    this.award(p, pay);
+    this.log('pick', `${p.name} picked a flower (+${pay})`, 'good', [p.id], f.pos);
   }
 
   trample(this: Sim) {
@@ -268,10 +271,11 @@ export class FlowerRules extends OnSim {
 
   /**
    * Sends a bloom from where it is to its next place: away from blooms and games close by, not where another bloom
-   * is headed, and of a few such places the one whose way there passes the fewest games.
+   * is headed, and of a few such places the one whose way there passes the fewest games. In a mixed world it stays in its zone.
    */
   sendBloom(this: Sim, b: Bloom) {
     const from = bloomPos(b, this.time);
+    const region = this.world.regionOf(from);
     const blooms = this.bloomsNear(b);
     const near = [...blooms, ...this.gamesNear(b)];
     const others = this.blooms.filter((o) => o !== b);
@@ -281,7 +285,7 @@ export class FlowerRules extends OnSim {
       let pick: Vec2 | undefined;
       let worst = Infinity;
       for (let i = 0; i < 8 && worst > 0; i++) {
-        const c = this.bloomSite(from, minDist, 140, ok);
+        const c = this.bloomSite(from, minDist, 140, ok, region);
         if (!c) break;
         const crowd = this.tripCrowding(from, c);
         if (crowd < worst) [pick, worst] = [c, crowd];
@@ -301,9 +305,9 @@ export class FlowerRules extends OnSim {
   }
 
   /** A good place for a bloom that also passes this test, if one is found. */
-  bloomSite(this: Sim, near: Vec2, minDist: number, maxDist: number, ok: (c: Vec2) => boolean): Vec2 | undefined {
+  bloomSite(this: Sim, near: Vec2, minDist: number, maxDist: number, ok: (c: Vec2) => boolean, region?: number): Vec2 | undefined {
     for (let attempt = 0; attempt < 40; attempt++) {
-      const a = this.world.findArenaSite(this.bloomRng, near, minDist, maxDist, 0);
+      const a = this.world.findArenaSite(this.bloomRng, near, minDist, maxDist, 0, region);
       if (!a) return undefined;
       if (ok(a.center)) return a.center;
     }

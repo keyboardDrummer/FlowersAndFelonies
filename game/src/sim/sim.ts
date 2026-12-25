@@ -107,8 +107,10 @@ export interface Sim extends AllRules {}
  */
 export class Sim {
   time = 0;
-  /** What everything pays here (see payIn). */
+  /** What everything pays where you start (see payIn): in a world of one zone, everywhere. Use payAt for what happens somewhere. */
   readonly pay: ReturnType<typeof payIn>;
+  /** What everything pays in each strip's zone (see World.strips). */
+  private readonly pays: ReturnType<typeof payIn>[];
   readonly players: Player[] = [];
   readonly results: GameResult[] = [];
   readonly events: SimEvent[] = [];
@@ -125,9 +127,10 @@ export class Sim {
   ) {
     for (const R of RULES) new R(this);
     // Another world, of another size, may have been made since this one.
-    setWrapPeriod(world.size);
+    setWrapPeriod(world.sizeX, world.sizeZ);
     this.rng = new Rng(seed);
-    this.pay = payIn(world.zone);
+    this.pays = world.strips.map(payIn);
+    this.pay = this.payAt(world.spawnPoint);
     // In this order: what comes later keeps away from what is there already.
     this.setUpShoots(seed, opts);
     this.setUpFields(seed, opts);
@@ -139,6 +142,11 @@ export class Sim {
     this.setUpHerds(seed, opts);
     this.setUpStorms(seed, opts);
     this.setUpUpkeep(seed);
+  }
+
+  /** What everything pays at a spot: what its zone pays (see payIn). */
+  payAt(p: Vec2): ReturnType<typeof payIn> {
+    return this.pays[this.world.stripAt(p)];
   }
 
   addPlayer(p: NewPlayer): Player {

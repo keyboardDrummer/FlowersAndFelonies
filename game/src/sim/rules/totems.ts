@@ -6,7 +6,6 @@ import {
   fromHeading,
   Rng,
   scale,
-  v,
   Vec2,
   within,
   wrap,
@@ -17,6 +16,7 @@ import { OnSim } from './onSim';
 import { loot, STEAL_MAX } from './pickpocketing';
 import { SURVIVAL_RANGE, SURVIVAL_SECONDS } from './survival';
 import type { Player, TotemKind } from './types';
+import type { Zone } from '../zones';
 
 export const TOTEM_RANGE = 2.5;
 /** How long a devil's quest lasts, and an angel's: an angel has to find its devils first. */
@@ -125,19 +125,23 @@ export class TotemRules extends OnSim {
   /** The totems, as the game starts. */
   setUpTotems(this: Sim, seed: number, opts: SimOptions) {
     const { world } = this;
-    const { zone } = world;
-    const counts = { ...TOTEM_COUNTS, revive: reviveTotemCount(world.size * world.size, zone.reviveDistance), ...zone.totems, ...opts.totems };
+    const stripArea = world.stripWidth * world.sizeZ;
+    const countsIn = (zone: Zone) => ({ ...TOTEM_COUNTS, revive: reviveTotemCount(stripArea, zone.reviveDistance), ...zone.totems, ...opts.totems });
     for (const kind of ['revive', 'devil', 'angel', 'survival'] as const) {
-      for (let i = 0; i < counts[kind]; i++) {
-        // The first quest totems are not too far from the start.
-        const near = kind === 'revive' ? undefined : world.spawnPoint;
-        this.totems.push({ id: this.nextTotemId++, kind, pos: this.findTotemSpot(near), readyAt: 0, charges: 1 });
+      for (const { zone, region, home } of world.regions) {
+        for (let i = 0; i < countsIn(zone)[kind]; i++) {
+          // The first quest totems are not too far from the start (in a mixed world, those of the zone you start in).
+          const near = kind === 'revive' || !home ? undefined : world.spawnPoint;
+          this.totems.push({ id: this.nextTotemId++, kind, pos: this.findTotemSpot(near, this.rng, region), readyAt: 0, charges: 1 });
+        }
       }
     }
     // Judge totems, for ghosts to swear revenge at, anywhere on the map. Their own random numbers too.
     const judgeRng = new Rng(seed * 15485863 + 47);
-    for (let i = 0; i < counts.judge; i++) {
-      this.totems.push({ id: this.nextTotemId++, kind: 'judge', pos: this.findTotemSpot(undefined, judgeRng), readyAt: 0, charges: 1 });
+    for (const { zone, region } of world.regions) {
+      for (let i = 0; i < countsIn(zone).judge; i++) {
+        this.totems.push({ id: this.nextTotemId++, kind: 'judge', pos: this.findTotemSpot(undefined, judgeRng, region), readyAt: 0, charges: 1 });
+      }
     }
   }
 
@@ -190,7 +194,7 @@ export class TotemRules extends OnSim {
 
   /** What a devil takes by killing q. */
   killLoot(this: Sim, q: Player): number {
-    return loot(q.coins, KILL_LOOT * this.world.zone.multiplier.competitiveDangerous);
+    return loot(q.coins, KILL_LOOT * this.world.zoneAt(q.pos).multiplier.competitiveDangerous);
   }
 
   /** Whether a player notices a totem: it is there and near enough. The same rule for humans and AI. Only ghosts see revival and judge totems. */
@@ -277,14 +281,16 @@ export class TotemRules extends OnSim {
     this.log('questEnd', `${p.name}'s ${q.kind} quest is over: ${why}${what}`, 'info', [p.id]);
   }
 
+  /** It moves somewhere else (in a mixed world: in the same zone), and is there after this long. */
   relocateTotem(this: Sim, t: Totem, after: number) {
+    const region = this.world.regionOf(t.pos);
     if (t.kind === 'revive') {
       // Keep revival totems spread out, so a ghost anywhere has one within reach:
       // of a few candidate spots, take the one furthest from the other revival totems.
       let best = t.pos;
       let bestGap = -1;
       for (let i = 0; i < 12; i++) {
-        const c = this.findTotemSpot();
+        const c = this.findTotemSpot(undefined, this.rng, region);
         const gap = Math.min(...this.totems.filter((o) => o !== t && o.kind === 'revive').map((o) => dist(o.pos, c)), Infinity);
         if (gap > bestGap) {
           bestGap = gap;
@@ -295,21 +301,18 @@ export class TotemRules extends OnSim {
       const count = this.totems.filter((o) => o.kind === 'revive').length;
       t.charges = reviveCharges(this.ghostAverage, count, this.reviveChargeFactor);
     } else {
-      t.pos = this.findTotemSpot();
+      t.pos = this.findTotemSpot(undefined, this.rng, region);
       t.charges = 1;
     }
     t.readyAt = this.time + after;
   }
 
-  /** Somewhere on dry, open land, away from game areas and other totems. */
-  findTotemSpot(this: Sim, near?: Vec2, rng: Rng = this.rng): Vec2 {
+  /** Somewhere on dry, open land, away from game areas and other totems; with a region, in that strip of a mixed world. */
+  findTotemSpot(this: Sim, near?: Vec2, rng: Rng = this.rng, region?: number): Vec2 {
     const w = this.world;
-    const lim = w.halfSize;
     for (let attempt = 0; attempt < 600; attempt++) {
       const relax = attempt > 400;
-      const c = near
-        ? wrap(add(near, scale(fromHeading(rng.range(0, Math.PI * 2)), rng.range(20, 60))))
-        : v(rng.range(-lim, lim), rng.range(-lim, lim));
+      const c = near ? w.pointNear(rng, near, 20, 60, region) : w.pointIn(rng, region);
       if (w.blocked(c) || w.streamDistAt(c) < 4 || w.obstaclesNear(c, 2).length > 0) continue;
       if (this.fields.some((h) => dist(c, h.arena.center) < h.arena.radius + 6)) continue;
       if (this.crowns.some((h) => dist(c, h.known.pos) < CROWN_ROOM + 6)) continue;
@@ -318,6 +321,6 @@ export class TotemRules extends OnSim {
       if (!relax && this.shacks.some((s) => dist(c, s.pos) < 12)) continue;
       return c;
     }
-    return w.findLand(this.rng, w.spawnPoint, 6, 20);
+    return region === undefined ? w.findLand(this.rng, w.spawnPoint, 6, 20) : w.findLand(this.rng, w.pointIn(this.rng, region), 0, 20, region);
   }
 }

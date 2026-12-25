@@ -2,9 +2,13 @@ import type { MonumentLook } from './monuments';
 import * as THREE from 'three';
 import { EMOTE_TEXT, EMOTES } from '../sim/emotes';
 import { inViewCone, Mover, ViewConePass } from './viewCone';
-import { Lava, ribbon } from './lava';
+import { Lava, ribbon, streamParts } from './lava';
 import {
+  blendColor,
+  blendLook,
   dotTexture,
+  lavaShare,
+  lookFor,
   lookOf,
   ZoneAir,
   ZoneLook,
@@ -23,7 +27,9 @@ import {
   sub,
   Vec2,
   within,
-  wrapDelta,
+  wrapDX,
+  wrapDZ,
+  wrapX,
 } from '../sim/math';
 import {
   Arrow,
@@ -528,8 +534,12 @@ export class WorldView {
   private mushrooms = new Map<number, { root: THREE.Group; glow: THREE.Sprite; shown: number; rotten: boolean }>();
   private sun!: THREE.DirectionalLight;
   private look!: ZoneLook;
-  /** Petals, leaves or snow in the air, depending on the zone. */
-  private air: ZoneAir | null = null;
+  /** Petals, leaves or snow in the air, depending on the zone; in a mixed world one for each look, shown by its share where you are. */
+  private airs: { look: ZoneLook; air: ZoneAir }[] = [];
+  /** The light from sky and ground. */
+  private hemi!: THREE.HemisphereLight;
+  /** In a mixed world: the x the sky, fog and light were last blended for. */
+  private lookX = NaN;
   private lava: Lava | null = null;
   private fieldMarkers: GameMarker[] = [];
   /** The balls piled on each keep-up post: one goes each time the post hands one out. */
@@ -629,12 +639,13 @@ export class WorldView {
     const s = this.scene;
     // update() brings everything's place up to date once a frame, not once for each time the scene is drawn.
     s.matrixWorldAutoUpdate = false;
-    const look = (this.look = lookOf(w.zone));
+    const look = (this.look = w.mixed ? blendLook(w, w.spawnPoint.x) : lookOf(w.zone));
     this.viewCone.setVeil(look.veil);
     s.background = new THREE.Color(look.sky);
     s.fog = new THREE.Fog(look.sky, look.fogNear, look.fogFar);
 
-    s.add(new THREE.HemisphereLight(look.skyLight, look.groundLight, look.skyPower));
+    this.hemi = new THREE.HemisphereLight(look.skyLight, look.groundLight, look.skyPower);
+    s.add(this.hemi);
     this.sun = new THREE.DirectionalLight(look.sun, look.sunPower);
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(2048, 2048);
@@ -651,17 +662,46 @@ export class WorldView {
     // around, so past every edge you see the other side of the map continue seamlessly.
     const land = this.landscape;
     land.add(this.buildTerrain(w));
-    if (look.lava) land.add((this.lava = new Lava(w, look.fogNear, look.fogFar, dotTexture())).group);
-    else land.add(this.buildWater(w));
-    for (const m of this.buildBridges(w.bridges)) land.add(m);
+    // (In a mixed world the streams are lava only in the zones that have it.)
+    const looks = w.mixed ? w.strips.map((z) => lookOf(z)) : [look];
+    const hot = looks.find((l) => l.lava);
+    if (hot) land.add((this.lava = new Lava(w, hot.fogNear, hot.fogFar, dotTexture())).group);
+    if (looks.some((l) => !l.lava)) land.add(this.buildWater(w));
+    for (const l of new Set(looks)) for (const m of this.buildBridges(w.mixed ? w.bridges.filter((b) => lookOf(w.zoneAt(b.center)) === l) : w.bridges, l)) land.add(m);
+    const snowLook = looks.find((l) => l.snow);
 
     const rng = new Rng(42);
     const rot = () => new THREE.Quaternion().setFromEuler(new THREE.Euler(0, rng.range(0, 6), 0));
+    // In a mixed world each thing takes the colours of its zone (near a border, of one of the two, by chance).
+    // Its own random numbers, so a world of one zone looks as it always did.
+    const zoneRng = new Rng(45);
+    const lookAt = (x: number) => lookFor(w, x, zoneRng);
+    const tinted = (pick: (l: ZoneLook) => number) => (w.mixed ? 0xffffff : pick(look));
+    const trunkColors: number[] = [];
+    const blossomColors: number[] = [];
+    const leafColors: number[] = [];
+    /** Things all of one shape and, in each zone, of one colour; with snow on them where there is snow. */
+    const scatter = (geo: THREE.BufferGeometry, all: THREE.Matrix4[], things: { pos: Vec2 }[], pick: (l: ZoneLook) => number) => {
+      const bare: THREE.Matrix4[] = [];
+      const snowed: THREE.Matrix4[] = [];
+      const colors: number[] = [];
+      all.forEach((m, i) => {
+        const l = w.mixed ? lookAt(things[i].pos.x) : look;
+        if (l.snow) snowed.push(m);
+        else {
+          bare.push(m);
+          colors.push(pick(l));
+        }
+      });
+      if (bare.length) land.add(instanced(geo, lambert(tinted(pick), true), bare, true, undefined, w.mixed ? colors : undefined));
+      if (snowLook) land.add(instanced(snowCapped(geo, pick(snowLook)), snowy(), snowed, true, snowLook.snow));
+    };
 
     // Trees: blossom trees in the open, dark green ones in groves.
     const trunks: THREE.Matrix4[] = [];
     const blossomCrowns: THREE.Matrix4[] = [];
     const leafCrowns: THREE.Matrix4[] = [];
+    const snowCrowns: THREE.Matrix4[] = [];
     for (const t of w.trees) {
       const y = w.terrainAt(t.pos.x, t.pos.z) - 0.1;
       const trunkH = t.height * 0.45;
@@ -669,14 +709,22 @@ export class WorldView {
       trunks.push(compose(t.pos.x, y + trunkH / 2, t.pos.z, new THREE.Quaternion(), k, trunkH, k));
       const r = t.blossom ? t.height * 0.42 : t.height * 0.38;
       const cy = y + trunkH + r * 0.7;
-      (t.blossom ? blossomCrowns : leafCrowns).push(compose(t.pos.x, cy, t.pos.z, rot(), r, r * 0.85, r));
+      const l = w.mixed ? lookAt(t.pos.x) : look;
+      const snowed = !t.blossom && !!l.snow;
+      (t.blossom ? blossomCrowns : snowed ? snowCrowns : leafCrowns).push(compose(t.pos.x, cy, t.pos.z, rot(), r, r * 0.85, r));
+      if (w.mixed) trunkColors.push(l.trunk);
+      if (w.mixed && !snowed) {
+        const palette = t.blossom ? l.blossom : l.leaves;
+        const list = t.blossom ? blossomColors : leafColors;
+        list.push(palette[(list.length * 7 + (list.length >> 2)) % palette.length]);
+      }
       this.occluders.push({ c: new THREE.Vector3(t.pos.x, cy, t.pos.z), r: r * 0.95 });
     }
-    land.add(instanced(new THREE.CylinderGeometry(0.22, 0.32, 1, 7), lambert(look.trunk), trunks, true));
+    land.add(instanced(new THREE.CylinderGeometry(0.22, 0.32, 1, 7), lambert(tinted((l) => l.trunk)), trunks, true, undefined, w.mixed ? trunkColors : undefined));
     const crownGeo = new THREE.IcosahedronGeometry(1, 1);
-    land.add(instanced(crownGeo, lambert(0xffffff, true), blossomCrowns, true, look.blossom));
-    if (look.snow) land.add(instanced(snowCapped(crownGeo, look.leaves[0]), snowy(), leafCrowns, true, look.snow));
-    else land.add(instanced(crownGeo, lambert(0xffffff, true), leafCrowns, true, look.leaves));
+    land.add(instanced(crownGeo, lambert(0xffffff, true), blossomCrowns, true, look.blossom, w.mixed ? blossomColors : undefined));
+    if (leafCrowns.length) land.add(instanced(crownGeo, lambert(0xffffff, true), leafCrowns, true, look.leaves, w.mixed ? leafColors : undefined));
+    if (snowLook) land.add(instanced(snowCapped(crownGeo, snowLook.leaves[0]), snowy(), snowCrowns, true, snowLook.snow));
 
     // Boulders.
     const boulders = w.boulders.map((b) => {
@@ -684,39 +732,47 @@ export class WorldView {
       this.occluders.push({ c: new THREE.Vector3(b.pos.x, y + b.height * 0.4, b.pos.z), r: b.radius * 0.9 });
       return compose(b.pos.x, y + b.height * 0.25, b.pos.z, rot(), b.radius, b.height, b.radius);
     });
-    const rockGeo = new THREE.DodecahedronGeometry(1, 0);
-    if (look.snow) land.add(instanced(snowCapped(rockGeo, look.boulder), snowy(), boulders, true, look.snow));
-    else land.add(instanced(rockGeo, lambert(look.boulder, true), boulders, true));
+    scatter(new THREE.DodecahedronGeometry(1, 0), boulders, w.boulders, (l) => l.boulder);
 
     // Bushes, where flowers hide.
     const bushes = w.bushes.map((b) =>
       compose(b.pos.x, w.terrainAt(b.pos.x, b.pos.z) + b.radius * 0.5, b.pos.z, rot(), b.radius, b.radius * 0.75, b.radius),
     );
-    if (look.snow) land.add(instanced(snowCapped(crownGeo, look.bush), snowy(), bushes, true, look.snow));
-    else land.add(instanced(crownGeo, lambert(look.bush, true), bushes, true));
+    scatter(crownGeo, bushes, w.bushes, (l) => l.bush);
 
-    // Grass tufts.
+    // Grass tufts: in a mixed world, each strip as many per square meter as its zone has on a map of 320 x 320 m.
     const tufts: THREE.Matrix4[] = [];
-    for (let i = 0; i < look.tufts; i++) {
-      const x = rng.range(-w.halfSize, w.halfSize);
-      const z = rng.range(-w.halfSize, w.halfSize);
-      if (w.isWater({ x, z })) continue;
-      const h = rng.range(0.15, 0.35);
-      tufts.push(compose(x, w.terrainAt(x, z) + h / 2, z, rot(), 1, h, 1));
-    }
-    land.add(instanced(new THREE.ConeGeometry(0.07, 1, 4), lambert(look.tuft), tufts, false));
-    if (look.crystals !== undefined) this.buildCrystals(w, land, look.crystals);
-    if (look.clouds) this.buildClouds(w, land, look.clouds);
-    if (look.air) {
-      this.air = new ZoneAir(look.air, dotTexture());
-      s.add(this.air.points);
+    const tuftColors: number[] = [];
+    looks.forEach((l, k) => {
+      const count = w.mixed ? Math.round((l.tufts * w.stripWidth * w.sizeZ) / (320 * 320)) : l.tufts;
+      for (let i = 0; i < count; i++) {
+        let x = rng.range(-w.halfX, w.halfX);
+        const z = rng.range(-w.halfZ, w.halfZ);
+        if (w.mixed) x = wrapX(k * w.stripWidth + x * (w.stripWidth / w.sizeX));
+        if (w.isWater({ x, z })) continue;
+        const h = rng.range(0.15, 0.35);
+        tufts.push(compose(x, w.terrainAt(x, z) + h / 2, z, rot(), 1, h, 1));
+        if (w.mixed) tuftColors.push(lookAt(x).tuft);
+      }
+    });
+    land.add(instanced(new THREE.ConeGeometry(0.07, 1, 4), lambert(tinted((l) => l.tuft)), tufts, false, undefined, w.mixed ? tuftColors : undefined));
+    const icy = looks.find((l) => l.crystals !== undefined);
+    if (icy) this.buildCrystals(w, land, icy.crystals!);
+    looks.forEach((l, k) => {
+      if (l.clouds) this.buildClouds(w, land, l.clouds, w.mixed ? k : undefined);
+    });
+    // Petals, leaves or snow: one for each look that has them.
+    for (const l of new Set(looks)) {
+      if (!l.air) continue;
+      const air = new ZoneAir(l.air, dotTexture());
+      this.airs.push({ look: l, air });
+      s.add(air.points);
     }
 
-    const L = w.size;
     for (let i = -1; i <= 1; i++) {
       for (let j = -1; j <= 1; j++) {
         const copy = i === 0 && j === 0 ? land : land.clone();
-        copy.position.set(i * L, 0, j * L);
+        copy.position.set(i * w.sizeX, 0, j * w.sizeZ);
         s.add(copy);
       }
     }
@@ -736,12 +792,35 @@ export class WorldView {
     s.add(this.senseBeam);
   }
 
+  /** In a mixed world: the sky, fog and light of the zones where you are, shading from one into the next as you walk. */
+  private blendLookAt(w: World, x: number) {
+    for (const { look, air } of this.airs) {
+      const share = w.mixAt(x).reduce((sum, m) => sum + (lookOf(w.strips[m.strip]) === look ? m.weight : 0), 0);
+      air.points.visible = share > 0.02;
+      (air.points.material as THREE.PointsMaterial).opacity = 0.9 * share;
+    }
+    if (Math.abs(x - this.lookX) < 0.5) return;
+    this.lookX = x;
+    const look = (this.look = blendLook(w, x));
+    this.viewCone.setVeil(look.veil);
+    (this.scene.background as THREE.Color).set(look.sky);
+    const fog = this.scene.fog as THREE.Fog;
+    fog.color.set(look.sky);
+    fog.near = look.fogNear;
+    fog.far = look.fogFar;
+    this.hemi.color.set(look.skyLight);
+    this.hemi.groundColor.set(look.groundLight);
+    this.hemi.intensity = look.skyPower;
+    this.sun.color.set(look.sun);
+  }
+
   /** Ice crystals leaning out around the bigger boulders (which are solid anyway). */
   private buildCrystals(w: World, land: THREE.Group, color: number) {
     const rng = new Rng(43);
     const crystals: THREE.Matrix4[] = [];
     for (const b of w.boulders) {
       if (b.radius < 1.1) continue;
+      if (w.mixed && lookOf(w.zoneAt(b.pos)).crystals === undefined) continue;
       const y = w.terrainAt(b.pos.x, b.pos.z);
       const turn = rng.range(0, Math.PI * 2);
       for (let k = 0; k < 5; k++) {
@@ -759,12 +838,15 @@ export class WorldView {
   }
 
   /** Puffy clouds high over the land. */
-  private buildClouds(w: World, land: THREE.Group, n: number) {
-    const rng = new Rng(44);
+  private buildClouds(w: World, land: THREE.Group, n: number, strip?: number) {
+    const rng = new Rng(44 + (strip ?? 0));
     const puffs: THREE.Matrix4[] = [];
+    // Over a strip of a mixed world: as many over it as over that zone's own map, for the area.
+    if (strip !== undefined) n = Math.round((n * w.stripWidth * w.sizeZ) / (260 * 260));
     for (let i = 0; i < n; i++) {
-      const x = rng.range(-w.halfSize, w.halfSize);
-      const z = rng.range(-w.halfSize, w.halfSize);
+      let x = rng.range(-w.halfX, w.halfX);
+      if (strip !== undefined) x = wrapX(strip * w.stripWidth + x * ((w.stripWidth - 20) / w.sizeX));
+      const z = rng.range(-w.halfZ, w.halfZ);
       const y = rng.range(48, 66);
       for (let k = 0; k < 4; k++) {
         const r = rng.range(4, 8);
@@ -778,8 +860,7 @@ export class WorldView {
   }
 
   private buildTerrain(w: World): THREE.Mesh {
-    const size = w.halfSize * 2;
-    const geo = new THREE.PlaneGeometry(size, size, size, size); // one vertex per meter
+    const geo = new THREE.PlaneGeometry(w.sizeX, w.sizeZ, w.sizeX, w.sizeZ); // one vertex per meter
     geo.rotateX(-Math.PI / 2);
     const pos = geo.attributes.position as THREE.BufferAttribute;
     const colors = new Float32Array(pos.count * 3);
@@ -789,22 +870,39 @@ export class WorldView {
     const rock = new THREE.Color(this.look.rock);
     const mud = new THREE.Color(this.look.mud);
     const bed = new THREE.Color(this.look.bed);
-    const glow = this.look.lava && new THREE.Color(this.look.lava.glow);
+    // Lava, where there is any; near the border of a zone that has it, less.
+    const lavaGlow = (w.mixed ? w.strips.map((z) => lookOf(z)) : [this.look]).find((l) => l.lava)?.lava?.glow;
+    const glow = new THREE.Color(lavaGlow ?? 0);
     const ember = new THREE.Color();
     const c = new THREE.Color();
+    // In a mixed world the ground's colours shade from zone to zone, by x (one set for each meter across).
+    const columns = new Map<number, THREE.Color[]>();
+    const columnAt = (x: number) => {
+      const key = Math.round(x);
+      let cols = columns.get(key);
+      if (!cols) {
+        cols = [(l: ZoneLook) => l.grass, (l: ZoneLook) => l.lush, (l: ZoneLook) => l.dry, (l: ZoneLook) => l.rock, (l: ZoneLook) => l.mud, (l: ZoneLook) => l.bed].map((pick) =>
+          blendColor(w, key, pick),
+        );
+        columns.set(key, cols);
+      }
+      return cols;
+    };
     for (let i = 0; i < pos.count; i++) {
       const x = pos.getX(i);
       const z = pos.getZ(i);
       const y = w.terrainAt(x, z);
       pos.setY(i, y);
+      if (w.mixed) [grass, lush, dry, rock, mud, bed].forEach((col, k) => col.copy(columnAt(x)[k]));
       const slope =
         Math.abs(w.terrainAt(x + 1, z) - w.terrainAt(x - 1, z)) + Math.abs(w.terrainAt(x, z + 1) - w.terrainAt(x, z - 1));
       const sd = w.streamDistAt({ x, z });
       c.copy(grass).lerp(y > 4 ? dry : lush, Math.min(1, Math.abs(y - 1) / 10));
       if (slope > 1.1) c.lerp(rock, Math.min(1, (slope - 1.1) * 1.2));
-      if (sd < STREAM_HALF_WIDTH + (glow ? 0 : 2.5)) c.lerp(sd < STREAM_HALF_WIDTH ? bed : mud, sd < STREAM_HALF_WIDTH ? 1 : 0.7);
+      const lava = lavaGlow === undefined ? 0 : lavaShare(w, x);
+      if (sd < STREAM_HALF_WIDTH + 2.5 * (1 - lava)) c.lerp(sd < STREAM_HALF_WIDTH ? bed : mud, sd < STREAM_HALF_WIDTH ? 1 : 0.7);
       // Lava burns the snow off its banks, and lights them up.
-      if (glow && sd > STREAM_HALF_WIDTH) c.lerp(mud, Math.exp((STREAM_HALF_WIDTH - sd) / 1.6)).add(ember.copy(glow).multiplyScalar(0.5 * Math.exp((STREAM_HALF_WIDTH - sd) / 1.3)));
+      if (lava && sd > STREAM_HALF_WIDTH) c.lerp(mud, lava * Math.exp((STREAM_HALF_WIDTH - sd) / 1.6)).add(ember.copy(glow).multiplyScalar(0.5 * lava * Math.exp((STREAM_HALF_WIDTH - sd) / 1.3)));
       colors[i * 3] = c.r;
       colors[i * 3 + 1] = c.g;
       colors[i * 3 + 2] = c.b;
@@ -819,14 +917,27 @@ export class WorldView {
   private buildWater(w: World): THREE.Group {
     const group = new THREE.Group();
     const mat = new THREE.MeshPhongMaterial({
-      color: this.look.water,
+      color: w.mixed ? 0xffffff : this.look.water,
+      vertexColors: w.mixed,
       transparent: true,
       opacity: 0.82,
       shininess: 90,
       specular: this.look.waterShine,
       side: THREE.DoubleSide,
     });
-    for (const s of w.streams) group.add(new THREE.Mesh(ribbon(s.points, s.waterY), mat));
+    for (const s of w.streams) {
+      for (const part of streamParts(w, s, false)) {
+        const geo = ribbon(part.points, part.height);
+        if (w.mixed) {
+          const colors = part.points.flatMap((p) => {
+            const col = blendColor(w, p.x, (l) => l.water);
+            return [col.r, col.g, col.b, col.r, col.g, col.b];
+          });
+          geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+        }
+        group.add(new THREE.Mesh(geo, mat));
+      }
+    }
     return group;
   }
 
@@ -834,7 +945,7 @@ export class WorldView {
    * All bridges, as one mesh of decks and one of rails and posts: as separate planks and posts, times the
    * nine copies of the land, they were hundreds of draw calls each frame.
    */
-  private buildBridges(bridges: Bridge[]): THREE.Mesh[] {
+  private buildBridges(bridges: Bridge[], look: ZoneLook): THREE.Mesh[] {
     if (!bridges.length) return [];
     const decks: THREE.BufferGeometry[] = [];
     const rails: THREE.BufferGeometry[] = [];
@@ -853,10 +964,10 @@ export class WorldView {
         for (let t = -b.length / 2 + 0.3; t <= b.length / 2; t += 2) box(rails, 0.15, 1.6, 0.15, x, 0.1, t);
       }
     }
-    const deck = new THREE.Mesh(mergeGeometries(decks), lambert(this.look.bridge?.deck ?? 0x8a6a42));
+    const deck = new THREE.Mesh(mergeGeometries(decks), lambert(look.bridge?.deck ?? 0x8a6a42));
     deck.castShadow = true;
     deck.receiveShadow = true;
-    return [deck, new THREE.Mesh(mergeGeometries(rails), lambert(this.look.bridge?.rail ?? 0x6b4f30))];
+    return [deck, new THREE.Mesh(mergeGeometries(rails), lambert(look.bridge?.rail ?? 0x6b4f30))];
   }
 
   /**
@@ -1698,8 +1809,8 @@ export class WorldView {
     const w = sim.world;
     const me = this.viewer;
     // Crossing an edge of the map moves you to the other side: carry what lingers along.
-    const jx = me.pos.x - this.focus.x - wrapDelta(me.pos.x - this.focus.x);
-    const jz = me.pos.z - this.focus.z - wrapDelta(me.pos.z - this.focus.z);
+    const jx = me.pos.x - this.focus.x - wrapDX(me.pos.x - this.focus.x);
+    const jz = me.pos.z - this.focus.z - wrapDZ(me.pos.z - this.focus.z);
     if (jx || jz) for (const q of this.particles) q.mesh.position.add(new THREE.Vector3(jx, 0, jz));
     this.focus = { ...me.pos };
 
@@ -1742,7 +1853,7 @@ export class WorldView {
         const foot = ride!.phase === 'on' ? p.pos : ship.pos;
         const deck = onDeck({ pos: ship.pos, heading: ship.yaw }, PLACES[ride!.place ?? 0]);
         const aboard = Math.max(0, (seated - 0.85) / 0.15);
-        pos = { x: foot.x + wrapDelta(deck.x - foot.x) * aboard, z: foot.z + wrapDelta(deck.z - foot.z) * aboard };
+        pos = { x: foot.x + wrapDX(deck.x - foot.x) * aboard, z: foot.z + wrapDZ(deck.z - foot.z) * aboard };
         y = w.groundAt(pos) + (ship.y - w.groundAt(pos)) * Math.min(1, seated / 0.85);
       }
       const at = this.near(pos);
@@ -2101,7 +2212,7 @@ export class WorldView {
         return sim.fliers(s).map((p) => {
           const hand = this.near(p.pos);
           // The copy of the storm on this side of the flier.
-          const storm = { x: hand.x + wrapDelta(c.x - p.pos.x), z: hand.z + wrapDelta(c.z - p.pos.z) };
+          const storm = { x: hand.x + wrapDX(c.x - p.pos.x), z: hand.z + wrapDZ(c.z - p.pos.z) };
           return { id: p.id, color: p.color, hand, handY: w.groundAt(p.pos), storm, groundY: w.groundAt(c), pulls: moves };
         });
       }),
@@ -2166,8 +2277,8 @@ export class WorldView {
     let t = 1;
     for (const { c, r } of this.occluders) {
       // Tree crowns and boulders are stored once: use the copy nearest the player.
-      const ox = wrapDelta(c.x - target.x);
-      const oz = wrapDelta(c.z - target.z);
+      const ox = wrapDX(c.x - target.x);
+      const oz = wrapDZ(c.z - target.z);
       if (Math.abs(ox) > L + r || Math.abs(oz) > L + r) continue;
       const oc = new THREE.Vector3(-ox, target.y - c.y, -oz);
       const b = oc.dot(dir);
@@ -2198,9 +2309,10 @@ export class WorldView {
     }
 
     // Shadows follow the player.
+    if (w.mixed) this.blendLookAt(w, target.x);
     const [sx, sy, sz] = this.look.sunAt;
     this.sun.position.set(target.x + sx, target.y + sy, target.z + sz);
-    this.air?.update(dt, time, target);
+    for (const { air } of this.airs) air.update(dt, time, target);
     this.lava?.update(time);
     this.sun.target.position.copy(target);
 
@@ -2270,8 +2382,8 @@ export class WorldView {
     if (len < 1e-3) return false;
     d.divideScalar(len);
     for (const { c, r } of this.occluders) {
-      const ox = wrapDelta(c.x - from.x);
-      const oz = wrapDelta(c.z - from.z);
+      const ox = wrapDX(c.x - from.x);
+      const oz = wrapDZ(c.z - from.z);
       if (Math.abs(ox) > len + r || Math.abs(oz) > len + r) continue;
       // Closest point of the segment to the sphere's centre.
       const oy = c.y - from.y;
@@ -3104,11 +3216,12 @@ function compose(x: number, y: number, z: number, q: THREE.Quaternion, sx: numbe
   return new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), q, new THREE.Vector3(sx, sy, sz));
 }
 
-function instanced(geo: THREE.BufferGeometry, mat: THREE.Material, matrices: THREE.Matrix4[], shadows: boolean, colors?: number[]) {
+function instanced(geo: THREE.BufferGeometry, mat: THREE.Material, matrices: THREE.Matrix4[], shadows: boolean, colors?: number[], each?: number[]) {
   const mesh = new THREE.InstancedMesh(geo, mat, Math.max(1, matrices.length));
   matrices.forEach((m, i) => mesh.setMatrixAt(i, m));
-  // Each in one of the colours, mixed as by chance but the same for everyone.
-  if (colors) matrices.forEach((_, i) => mesh.setColorAt(i, new THREE.Color(colors[(i * 7 + (i >> 2)) % colors.length])));
+  // Each its own colour; or each in one of the colours, mixed as by chance but the same for everyone.
+  if (each) matrices.forEach((_, i) => mesh.setColorAt(i, new THREE.Color(each[i])));
+  else if (colors) matrices.forEach((_, i) => mesh.setColorAt(i, new THREE.Color(colors[(i * 7 + (i >> 2)) % colors.length])));
   mesh.count = matrices.length;
   mesh.castShadow = shadows;
   mesh.receiveShadow = true;

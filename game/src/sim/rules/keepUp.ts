@@ -107,10 +107,12 @@ export class KeepUpRules extends OnSim {
     const { world } = this;
     // Keep-up fields draw from their own random numbers, so shoots and totems come out as without them.
     const fieldRng = new Rng(seed * 7919 + 17);
-    for (let i = 0; i < (opts.ballFields ?? world.zone.games.ballFields ?? BALL_FIELDS); i++) {
-      // The first field is not too far from the start.
-      const a = this.findFieldSite(fieldRng, i === 0 ? world.spawnPoint : undefined);
-      if (a) this.fields.push({ arena: a, balls: [], reserve: BALL_RESERVE, freeAt: 0 });
+    for (const { zone, region, home } of world.regions) {
+      for (let i = 0; i < (opts.ballFields ?? zone.games.ballFields ?? BALL_FIELDS); i++) {
+        // The first field is not too far from the start.
+        const a = this.findFieldSite(fieldRng, home && i === 0 ? world.spawnPoint : undefined, region);
+        if (a) this.fields.push({ arena: a, balls: [], reserve: BALL_RESERVE, freeAt: 0 });
+      }
     }
   }
 
@@ -184,7 +186,7 @@ export class KeepUpRules extends OnSim {
     for (const b of [...f.balls]) this.stepBall(f, b, dt);
     // An empty post moves somewhere else, with a full reserve.
     if (f.reserve <= 0 && f.balls.length === 0) {
-      const a = this.findFieldSite(this.rng);
+      const a = this.findFieldSite(this.rng, undefined, this.world.regionOf(f.arena.center));
       if (!a) return;
       const from = f.arena.center;
       f.arena = a;
@@ -232,7 +234,7 @@ export class KeepUpRules extends OnSim {
     }
     const passer = this.player(b.lastTouch);
     const mult = ballMultiplier(b.streak);
-    const pts = this.pay.pass * mult;
+    const pts = this.payAt(b.pos).pass * mult;
     b.streak++;
     p.coins += pts;
     b.earned[p.id] = (b.earned[p.id] ?? 0) + pts;
@@ -266,7 +268,7 @@ export class KeepUpRules extends OnSim {
   }
 
   /** Open, dry and fairly flat ground with no trees near the post, away from other fields. */
-  findFieldSite(this: Sim, rng: Rng, near?: Vec2): Arena | null {
+  findFieldSite(this: Sim, rng: Rng, near?: Vec2, region?: number): Arena | null {
     const w = this.world;
     const r = BALL_FIELD_RADIUS;
     const lim = w.halfSize - r - 8;
@@ -274,9 +276,12 @@ export class KeepUpRules extends OnSim {
       const relax = attempt > 1000;
       const c =
         near && attempt < 500
-          ? wrap(add(near, scale(fromHeading(rng.range(0, Math.PI * 2)), rng.range(25, 70))))
-          : v(rng.range(-lim, lim), rng.range(-lim, lim));
-      if (Math.abs(c.x) > lim || Math.abs(c.z) > lim) continue;
+          ? w.pointNear(rng, near, 25, 70, region)
+          : region === undefined
+            ? v(rng.range(-lim, lim), rng.range(-lim, lim))
+            : w.pointIn(rng, region);
+      // (Kept off the edge of a world of one zone, as it always was; a mixed world runs on past it.)
+      if (region === undefined && (Math.abs(c.x) > lim || Math.abs(c.z) > lim)) continue;
       if (w.blocked(c) || w.streamDistAt(c) < r * 0.6 || this.shackNear(c, SHACK_GAP)) continue;
       if (w.obstaclesNear(c, relax ? 3 : 6).length > 0) continue;
       // A field is open grass: few bushes to run around.

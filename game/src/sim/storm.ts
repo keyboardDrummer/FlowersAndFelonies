@@ -84,6 +84,8 @@ export interface Storm {
   nextAt: number;
   /** The coming bolt: where it lands, and when. Marked on the ground until then. */
   strike: { pos: Vec2; at: number } | null;
+  /** In a mixed world: the strip of its zone, where the wind takes it back to when kites pulled it out. */
+  strip?: number;
 }
 
 /** The middle of a storm at a given time. */

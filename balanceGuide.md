@@ -22,6 +22,12 @@ checks too, since one number often moves several truths.
 
 The start zone is called Meadows in the game, and the warzone Frozen Hell.
 
+**Zones before the mixed world.** Balance each zone in its own world (start, average and warzone) first, and the mixed
+world only after that. The mixed world puts the three zones side by side, so in it the zones affect each other: players
+and bots walk from one zone into the next, and a game's pay depends on the zone it is in. Balancing it first would mix up
+a zone's own numbers with what its neighbours do to it. Once each zone holds its truths on its own, what still breaks in
+the mixed world comes from the zones meeting, and is balanced there.
+
 Bots are the players in these checks. They show what the numbers do, not whether it is fun, and humans may play better.
 
 # Truths
@@ -88,6 +94,9 @@ These give a first estimate, a value to start from. Each section names the test 
   does not grow with the crowd: more players should mean a bigger map, not fuller games.
 - The map wraps around: its area is A = (2 · `halfSize`)². Start zone: 260 m × 260 m. Average and warzone:
   320 m × 320 m.
+- The mixed world has the three zones side by side, each a square of 320 m × 320 m: average, start, average, warzone,
+  1280 m east-west and 320 m north-south. Each square has its zone's games, as in that zone's own world. A public mixed
+  game has 100 players (`MIXED_PUBLIC_PLAYERS`): 160 would match 40 per zone, but a game has at most 100.
 
 ## Movement and stamina
 

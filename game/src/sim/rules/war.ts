@@ -19,15 +19,15 @@ export class WarRules extends OnSim {
 
   /** p did something at this shop: from now on they belong to its village, if it is in one and they have no shop elsewhere. */
   sideWith(this: Sim, p: Player, s: Shack | undefined) {
-    if (!this.world.zone.war || !s?.village || s.owner < 0 || p.village === s.village) return;
-    if (s.owner !== p.id && this.shacks.some((x) => x.owner === p.id && x.village && isShop(x.kind))) return;
+    if (!s?.village || !this.world.zoneAt(s.pos).war || s.owner < 0 || p.village === s.village) return;
+    if (s.owner !== p.id && this.shacks.some((x) => x.owner === p.id && x.village && isShop(x.kind) && this.world.zoneAt(x.pos).war)) return;
     p.village = s.village;
     this.log('village', `${p.name} belongs to ${s.village} now`, 'info', [p.id], p.pos);
   }
 
   /** Nobody belongs to villages that are gone, and whoever owns a shop in one belongs to it. */
   stepWar(this: Sim) {
-    if (!this.world.zone.war || this.time < this.warCheckAt) return;
+    if (!this.world.war || this.time < this.warCheckAt) return;
     this.warCheckAt = this.time + WAR_CHECK;
     const standing = new Set(this.shacks.map((s) => s.village));
     for (const p of this.players) if (p.village && !standing.has(p.village)) p.village = undefined;

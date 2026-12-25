@@ -143,7 +143,7 @@ export class Manners {
       if (sim.time < next) continue;
       const wolf = botType(b.personality) === 'lone wolf';
       // (With a shield it can do neither: it only looks angry. So does one with a weapon that kills, where bots do not fight.)
-      const attacks = wolf && (p.item === 'slingshot' || (killer(p.item) && sim.world.zone.botsFight));
+      const attacks = wolf && (p.item === 'slingshot' || (killer(p.item) && sim.world.zoneAt(h.pos).botsFight));
       const attackAt = visit.warnedAt! + WARNING_SECONDS;
       if (attacks && sim.time < attackAt) {
         if (sim.canShow(p, h)) b.show('angry', h);

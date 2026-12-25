@@ -10,7 +10,8 @@ import {
   scale,
   Vec2,
   wrap,
-  wrapCoord,
+  wrapX,
+  wrapZ,
 } from '../math';
 import {
   Road,
@@ -53,7 +54,7 @@ import type { Player } from './types';
 /** A waypoint's place and turn, in the hundredths that guests get: a road is worked out from them, and must run the same for everyone. */
 export const waypointAt = (pos: Vec2, turn: number) => {
   const r = (x: number) => Math.round(x * 100) / 100;
-  return { pos: { x: r(wrapCoord(pos.x)), z: r(wrapCoord(pos.z)) }, turn: r(turn) };
+  return { pos: { x: r(wrapX(pos.x)), z: r(wrapZ(pos.z)) }, turn: r(turn) };
 };
 /** Only what belongs in a building order; nothing if it is none, or its monument is not a good one. */
 function cleanBuild(x: unknown): BuildOrder | undefined {
@@ -189,18 +190,21 @@ export class ShackRules extends OnSim {
 
   /**
    * Of each of the zone's neutral kinds of shack that no player has standing, there is one neutral one, so it can always be found
-   * somewhere. It goes once a player builds one, and a new one appears when the last of those is gone.
+   * somewhere. It goes once a player builds one, and a new one appears when the last of those is gone. In a mixed world this goes
+   * for each zone by itself.
    */
   keepNeutralShacks(this: Sim) {
-    for (const kind of this.world.zone.neutralShacks) {
-      const all = this.shacks.filter((s) => s.kind === kind);
-      if (all.some((s) => s.owner >= 0)) {
-        for (const s of all) if (s.owner < 0) this.shacks.splice(this.shacks.indexOf(s), 1);
-      } else if (!all.length) {
-        // As far from the other shacks as a few tries allow, and not on top of anyone.
-        const spots = Array.from({ length: 8 }, () => this.findTotemSpot(undefined, this.shackRng));
-        const gap = (c: Vec2) => (this.players.some((p) => dist(p.pos, c) < 6) || this.roads.on(c, 1) ? 0 : Math.min(Infinity, ...this.shacks.map((s) => dist(s.pos, c))));
-        this.placeShack(kind, spots.reduce((a, b) => (gap(b) > gap(a) ? b : a)), this.shackRng.range(0, Math.PI * 2));
+    for (const { zone, region } of this.world.regions) {
+      for (const kind of zone.neutralShacks) {
+        const all = this.shacks.filter((s) => s.kind === kind && this.world.regionOf(s.pos) === region);
+        if (all.some((s) => s.owner >= 0)) {
+          for (const s of all) if (s.owner < 0) this.shacks.splice(this.shacks.indexOf(s), 1);
+        } else if (!all.length) {
+          // As far from the other shacks as a few tries allow, and not on top of anyone.
+          const spots = Array.from({ length: 8 }, () => this.findTotemSpot(undefined, this.shackRng, region));
+          const gap = (c: Vec2) => (this.players.some((p) => dist(p.pos, c) < 6) || this.roads.on(c, 1) ? 0 : Math.min(Infinity, ...this.shacks.map((s) => dist(s.pos, c))));
+          this.placeShack(kind, spots.reduce((a, b) => (gap(b) > gap(a) ? b : a)), this.shackRng.range(0, Math.PI * 2));
+        }
       }
     }
   }
@@ -239,7 +243,7 @@ export class ShackRules extends OnSim {
     if (s.kind === 'town') this.nameTowns();
     let bonus = '';
     if (by?.quest?.kind === 'devil') {
-      const pay = this.payWreck(by, s, shackSpec(s.kind).devilPay ?? this.pay.shack);
+      const pay = this.payWreck(by, s, shackSpec(s.kind).devilPay ?? this.payAt(s.pos).shack);
       if (pay) bonus = ` (+${pay}${this.packOf(by).length > 1 ? ' each' : ''})`;
     }
     this.log('shackDown', `${who} ${by || weapon ? 'brought' : 'burned'} down ${name}${bonus}`, 'bad', involves, s.pos, undefined, weapon);

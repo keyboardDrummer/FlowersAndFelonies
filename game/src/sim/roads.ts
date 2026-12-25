@@ -26,7 +26,8 @@ import {
   Vec2,
   within,
   wrap,
-  wrapCoord,
+  wrapX,
+  wrapZ,
 } from './math';
 import {
   ROAD_HALF_WIDTH,
@@ -300,7 +301,7 @@ export class RoadNet {
   }
 
   private cell(x: number, z: number) {
-    return `${Math.floor(wrapCoord(x) / CELL)},${Math.floor(wrapCoord(z) / CELL)}`;
+    return `${Math.floor(wrapX(x) / CELL)},${Math.floor(wrapZ(z) / CELL)}`;
   }
 
   /** Puts a piece in every square within a square's reach of it. */

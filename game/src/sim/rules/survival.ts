@@ -46,7 +46,7 @@ export class SurvivalRules extends OnSim {
 
   /** What killing this survivor takes from them, on top of anything else: what they won so far, up to the most it can be. */
   bountyOn(this: Sim, q: Player): number {
-    return q.quest?.kind === 'survival' ? Math.min(this.pay.bounty, q.quest.count) : 0;
+    return q.quest?.kind === 'survival' ? Math.min(this.payAt(q.pos).bounty, q.quest.count) : 0;
   }
 
   /** Whether everyone can see where this survivor is right now. */
@@ -89,7 +89,7 @@ export class SurvivalRules extends OnSim {
       const names = members.map((q) => q.name).join(', ');
       this.log(
         'survival',
-        `Survival! ${names} must stay alive for ${SURVIVAL_SECONDS / 60} minutes: whoever kills one takes what they won, up to ${this.pay.bounty}`,
+        `Survival! ${names} must stay alive for ${SURVIVAL_SECONDS / 60} minutes: whoever kills one takes what they won, up to ${this.payAt(t.pos).bounty}`,
         'bad',
         members.map((q) => q.id),
         t.pos,
@@ -103,8 +103,9 @@ export class SurvivalRules extends OnSim {
     const q = p.quest!;
     if (q.payAt !== undefined && this.time >= q.payAt) {
       q.payAt += SURVIVAL_PAY_INTERVAL;
-      q.count += this.pay.survival;
-      this.award(p, this.pay.survival);
+      const pay = this.payAt(p.pos).survival;
+      q.count += pay;
+      this.award(p, pay);
     }
     if (q.revealAt !== undefined && this.time >= q.revealAt) {
       q.revealAt += SURVIVAL_REVEAL_INTERVAL;

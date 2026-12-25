@@ -365,7 +365,8 @@ function villageTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
 /** The same two villages, in a zone at war: half of the bots belong to yours, half to the other, all with a weapon, and each has a devil totem close by. */
 function warTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
   // (A zone of its own: the plain one is shared by all playtests.)
-  Object.assign(sim.world, { zone: { ...sim.world.zone, war: true } });
+  const zone = { ...sim.world.zone, war: true };
+  Object.assign(sim.world, { zone, strips: [zone] });
   const run = villageTest(sim, opts);
   // Sides go by the names of towns.
   sim.placeShack('town', run.me.pos, 0, run.me);

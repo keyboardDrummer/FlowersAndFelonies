@@ -14,7 +14,8 @@ import {
   Vec2,
   within,
   wrap,
-  wrapDelta,
+  wrapDX,
+  wrapDZ,
 } from './math';
 import {
   ARROW_SPEED,
@@ -1024,7 +1025,7 @@ export class BotBrain {
 
   /** Whether it attacks q at all: not in a zone where bots do not fight, but for a duel, which both agreed to. */
   private mayFight(q: Player): boolean {
-    return this.sim.world.zone.botsFight || this.sim.duelFoe(this.player) === q;
+    return this.sim.world.zoneAt(q.pos).botsFight || this.sim.duelFoe(this.player) === q;
   }
 
   /** Up in a zeppelin, where only a shot gets to them. */
@@ -1144,7 +1145,7 @@ export class BotBrain {
   private maybeBuild() {
     const sim = this.sim;
     const p = this.player;
-    if (sim.world.zone.villages) {
+    if (sim.world.zoneAt(p.pos).villages) {
       if (!p.ghost && !p.crown && !p.duel && !p.quest && !this.shooting && this.freeForErrand()) this.keeper.look(this.shortages(), lean(BUILD_RESERVE, this.personality));
       return;
     }
@@ -1172,9 +1173,10 @@ export class BotBrain {
       this.contractWanted = o;
       return true;
     };
-    const risky = sim.totems.filter((t) => t.kind === 'devil').length >= PROTECT_DEVILS;
-    for (const s of risky ? sim.shacks : []) {
-      if (s.owner !== p.id || !isShop(s.kind) || sim.contracts.some((o) => o.shack === s.id && o.by === p.id)) continue;
+    // (In a mixed world: where the shop is.)
+    const risky = (at: Vec2) => sim.totems.filter((t) => t.kind === 'devil' && sim.world.stripAt(t.pos) === sim.world.stripAt(at)).length >= PROTECT_DEVILS;
+    for (const s of sim.shacks) {
+      if (s.owner !== p.id || !risky(s.pos) || !isShop(s.kind) || sim.contracts.some((o) => o.shack === s.id && o.by === p.id)) continue;
       if (order({ kind: 'protect', shack: s.id, ...BOT_PROTECT })) return;
     }
     if (p.stats.deaths === this.bountyRolled) return;
@@ -1197,7 +1199,7 @@ export class BotBrain {
   private freeForContract(): boolean {
     const p = this.player;
     return (
-      this.sim.world.zone.botsFight && !p.ghost && !p.crown && !busy(p) && !p.ride && !this.only && !this.team && !this.gang && !this.shooting && !this.protecting &&
+      this.sim.world.zoneAt(p.pos).botsFight && !p.ghost && !p.crown && !busy(p) && !p.ride && !this.only && !this.team && !this.gang && !this.shooting && !this.protecting &&
       this.goal?.kind !== 'totem' && killer(p.carried) && this.makesContracts()
     );
   }
@@ -1274,7 +1276,7 @@ export class BotBrain {
   /** Whether it defends its village now: it goes for devils it sees near it, if it is up for that (one roll for each). Nobody pays for it. */
   private defends(): boolean {
     const { sim, player: p } = this;
-    if (!p.village || !sim.world.zone.war || this.only || p.quest || !killer(p.item) || this.shooting || p.ride) return (this.enemy = null) !== null;
+    if (!p.village || !sim.world.zoneAt(p.pos).war || this.only || p.quest || !killer(p.item) || this.shooting || p.ride) return (this.enemy = null) !== null;
     const foe = this.enemy && sim.player(this.enemy.id);
     if (foe && !foe.ghost && foe.quest?.kind === 'devil' && sim.time < this.enemy!.until && (sim.canSeePlayer(p, foe) || this.sightings.has(foe.id))) return true;
     this.enemy = null;
@@ -1397,7 +1399,7 @@ export class BotBrain {
       this.goal = this.chooseGoal(true);
       this.headsFor(was, this.goal);
       between = !was || !this.goal || goalKey(was) !== goalKey(this.goal);
-      if (!this.only && this.wantsDuel(lean(DUEL_WISH, this.personality) * this.sim.world.zone.duelWish)) this.ritualWanted = 'duel';
+      if (!this.only && this.wantsDuel(lean(DUEL_WISH, this.personality) * this.sim.world.zoneAt(this.player.pos).duelWish)) this.ritualWanted = 'duel';
       const want = this.only ? null : this.wantSeek();
       if (want) {
         // Choose again once the spell shows the way.
@@ -1524,7 +1526,7 @@ export class BotBrain {
         const at = this.totemPos(t);
         if (!at) continue;
         // (The law is for bots that fight, and not on itself or for itself.)
-        if (t.kind === 'law' && (!sim.world.zone.botsFight || !sim.canEnforce(p, t))) continue;
+        if (t.kind === 'law' && (!sim.world.zoneAt(at).botsFight || !sim.canEnforce(p, t))) continue;
         let k = pref(t.kind);
         // These quests take a weapon of your own: anything will do for an angel, a devil needs more than a shield.
         // (With a pack that others wait for it can go without: see fitsPack.)
@@ -1532,7 +1534,7 @@ export class BotBrain {
         if (!this.armedFor(t.kind) && !gathers) continue;
         if (t.kind === 'angel' && !devils) k *= 0.6; // no devils to hunt yet
         let cost = (dist(p.pos, at) + 5) / k;
-        if (t.kind === 'survival' || (t.kind === 'devil' && sim.world.zone.war)) {
+        if (t.kind === 'survival' || (t.kind === 'devil' && sim.world.zoneAt(at).war)) {
           // A survival is better in company, and so is a pack of devils: others there, or on the way, make it more attractive.
           if (gathers) {
             if (!this.canMakeGathering(t) || !this.fitsPack(t)) continue;
@@ -2075,7 +2077,7 @@ export class BotBrain {
    */
   private readyToSetOut(t: Totem): boolean {
     const { sim } = this;
-    if (t.kind !== 'devil' || !sim.world.zone.war) return true;
+    if (t.kind !== 'devil' || !sim.world.zoneAt(t.pos).war) return true;
     if (this.waiting?.totem !== t.id || this.waiting.seen < sim.time - 2) this.waiting = { totem: t.id, since: sim.time, seen: sim.time };
     this.waiting.seen = sim.time;
     return sim.packWaiting(t).length >= PACK_ENOUGH || sim.time - this.waiting.since >= PACK_WAIT;
@@ -2083,7 +2085,7 @@ export class BotBrain {
 
   /** Whether others are getting together at a totem: a survival was called, or someone waits at a devil totem in a zone at war. */
   private gathers(t: Totem): boolean {
-    return t.gatherUntil !== undefined || (this.sim.world.zone.war === true && this.sim.packWaiting(t).some((q) => q !== this.player));
+    return t.gatherUntil !== undefined || (this.sim.world.zoneAt(t.pos).war === true && this.sim.packWaiting(t).some((q) => q !== this.player));
   }
 
   private revive(input: PlayerInput) {
@@ -2124,7 +2126,7 @@ export class BotBrain {
   private takeRevenge(input: PlayerInput): boolean {
     const sim = this.sim;
     const p = this.player;
-    if (!sim.canTakeRevenge(p) || !sim.world.zone.botsFight) return false;
+    if (!sim.canTakeRevenge(p) || !sim.world.zoneAt(p.pos).botsFight) return false;
     if (this.revengeRoll?.deaths !== p.stats.deaths) {
       this.revengeRoll = { deaths: p.stats.deaths, wants: this.rng.next() < lean(REVENGE_WISH, this.personality) };
     }
@@ -2450,7 +2452,7 @@ export class BotBrain {
       if (q.quest?.kind === 'angel') score += 15; // an angel is out for devils: it fights back
       if (sim.isPrey(p, q)) score -= 30; // a survivor pays a big bounty
       if (this.raid && p.village && q.village === p.village) score += NEIGHBOUR_COST;
-      score += POOR_COST * (1 - sim.killLoot(q) / sim.pay.kill); // (everyone's coins are on their name tag)
+      score += POOR_COST * (1 - sim.killLoot(q) / sim.payAt(q.pos).kill); // (everyone's coins are on their name tag)
       if (q === cur) score -= 6;
       if (sim.time < q.safeUntil) score += 30;
       if (score < bestScore) {
@@ -2675,7 +2677,7 @@ export class BotBrain {
     const callers = this.sim.players.filter((q) => q !== p && q.duelSeek && !q.duelSeek.friendsOnly);
     if (!callers.length) return;
     // A human who calls gets an answer in any zone.
-    const wish = callers.some((q) => q.isHuman) ? 1 : this.sim.world.zone.duelWish;
+    const wish = callers.some((q) => q.isHuman) ? 1 : this.sim.world.zoneAt(p.pos).duelWish;
     if (this.wantsDuel(lean(DUEL_ANSWER, this.personality) * wish)) this.ritualWanted = 'duel';
   }
 
@@ -3544,7 +3546,7 @@ export class BotBrain {
   /** Whether it is after someone's pocket: it goes on with the one it chose, or now and then chooses one. */
   private stealing(): boolean {
     const { sim, player: p } = this;
-    const keen = sim.world.zone.thieves ?? 0;
+    const keen = sim.world.zoneAt(p.pos).thieves ?? 0;
     if (!keen || this.only || p.ride || this.joinsSurvival()) return false;
     const s = this.stealFrom;
     if (s) {
@@ -3699,7 +3701,7 @@ export class BotBrain {
   private chooseTarget(): { id: number; pos: Vec2 } | null {
     const sim = this.sim;
     const p = this.player;
-    const near = sim.players.filter((o) => o !== p && !o.ghost && Math.abs(wrapDelta(o.pos.x - p.pos.x)) < 30 && Math.abs(wrapDelta(o.pos.z - p.pos.z)) < 30);
+    const near = sim.players.filter((o) => o !== p && !o.ghost && Math.abs(wrapDX(o.pos.x - p.pos.x)) < 30 && Math.abs(wrapDZ(o.pos.z - p.pos.z)) < 30);
     let best: { id: number; pos: Vec2 } | null = null;
     let bestScore = Infinity;
     for (const [id, pos] of this.known) {
@@ -3842,27 +3844,37 @@ export class AIDirector {
   private readonly manners: Manners;
   private mannersTimer = 0;
   /** The kinds of shack bots may build now, the scarcest first. */
-  private shortages: ShackKind[] = [];
-  /** Per kind of shack: how many built by players stood at the last count, and when the ones lost lately went. */
-  private readonly shackCounts = new Map<ShackKind, { count: number; lost: number[] }>();
+  /** Per strip of the world (one for a world of one zone): the kinds of shack there are too few of, the scarcest first. */
+  private shortages: ShackKind[][] = [];
+  /** Per strip and kind of shack: how many built by players stood at the last count, and when the ones lost lately went. */
+  private readonly shackCounts = new Map<string, { count: number; lost: number[] }>();
 
-  /** Finds the kinds of shack there are too few of. All that players built count, whether human or bot. */
+  /**
+   * Finds the kinds of shack there are too few of. All that players built count, whether human or bot. In a mixed world each
+   * zone's strip counts on its own: its zone's kinds, for the players in it.
+   */
   private countShacks() {
     const sim = this.sim;
-    const short: { kind: ShackKind; share: number }[] = [];
-    for (const kind of sim.world.zone.botShacks) {
-      const count = sim.shacks.filter((s) => s.kind === kind && s.owner >= 0).length;
-      const c = this.shackCounts.get(kind) ?? { count, lost: [] };
-      this.shackCounts.set(kind, c);
-      for (let i = count; i < c.count; i++) c.lost.push(sim.time);
-      c.count = count;
-      c.lost = c.lost.filter((t) => sim.time - t < REBUILD_WAIT);
-      const enough = enoughShacks(kind, sim.players.length, sim.world.zone);
-      // (One that a bot is on its way to build counts already.)
-      const coming = this.brains.filter((b) => b.building === kind).length;
-      if (count + coming + c.lost.length < enough) short.push({ kind, share: count / enough });
-    }
-    this.shortages = short.sort((a, b) => a.share - b.share).map((k) => k.kind);
+    const w = sim.world;
+    this.shortages = w.strips.map((zone, k) => {
+      const here = (q: Vec2) => w.stripAt(q) === k;
+      const crowd = w.mixed ? sim.players.filter((q) => here(q.pos)).length : sim.players.length;
+      const short: { kind: ShackKind; share: number }[] = [];
+      for (const kind of zone.botShacks) {
+        const count = sim.shacks.filter((s) => s.kind === kind && s.owner >= 0 && here(s.pos)).length;
+        const key = `${k}:${kind}`;
+        const c = this.shackCounts.get(key) ?? { count, lost: [] };
+        this.shackCounts.set(key, c);
+        for (let i = count; i < c.count; i++) c.lost.push(sim.time);
+        c.count = count;
+        c.lost = c.lost.filter((t) => sim.time - t < REBUILD_WAIT);
+        const enough = enoughShacks(kind, crowd, zone);
+        // (One that a bot is on its way to build counts already.)
+        const coming = this.brains.filter((b) => b.building === kind && here(b.player.pos)).length;
+        if (count + coming + c.lost.length < enough) short.push({ kind, share: count / enough });
+      }
+      return short.sort((a, b) => a.share - b.share).map((x) => x.kind);
+    });
   }
 
   private countCrowds() {
@@ -3910,10 +3922,12 @@ export class AIDirector {
         : g && goalKey(g) === key;
       return Math.max(0, n - (mine ? 1 : 0));
     };
-    brain.shortages = () => this.shortages;
+    const strip = () => this.sim.world.stripAt(brain.player.pos);
+    brain.shortages = () => this.shortages[strip()] ?? [];
     brain.makesContracts = () => this.contractsOn;
     brain.onBuild = (kind) => {
-      this.shortages = this.shortages.filter((k) => k !== kind);
+      const k = strip();
+      if (this.shortages[k]) this.shortages[k] = this.shortages[k].filter((x) => x !== kind);
     };
     brain.onRevived = (trips) => {
       this.reviveStats.revives++;

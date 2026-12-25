@@ -49,14 +49,22 @@ export class StormRules extends OnSim {
   /** The storm clouds, as the game starts. */
   setUpStorms(this: Sim, seed: number, opts: SimOptions) {
     const { world } = this;
-    // Storms start anywhere but near the start. Their own random numbers too.
+    // Storms start anywhere but near the start (in a mixed world: in their own zone). Their own random numbers too.
     this.stormRng = new Rng(seed * 86028121 + 13);
-    for (const kind of opts.storms ?? world.zone.storms ?? []) this.addStorm(kind, world.findLand(this.stormRng, world.spawnPoint, STORMS[kind].radius + 40, world.halfSize));
+    for (const { zone, region } of world.regions) {
+      for (const kind of opts.storms ?? zone.storms ?? []) {
+        const at =
+          region === undefined
+            ? world.findLand(this.stormRng, world.spawnPoint, STORMS[kind].radius + 40, world.halfSize)
+            : world.findLand(this.stormRng, world.pointIn(this.stormRng, region), 0, 10, region);
+        this.addStorm(kind, at);
+      }
+    }
   }
 
   /** A new storm here; it heads for `to`, if given, and wanders off from there. */
   addStorm(this: Sim, kind: StormKind, at: Vec2, to?: Vec2): Storm {
-    const s: Storm = { id: this.storms.length + 1, kind, from: { ...at }, to: { ...at }, leftAt: this.time, arrivesAt: this.time, nextAt: this.time + this.stormRng.range(...STORMS[kind].strikeEvery), strike: null };
+    const s: Storm = { id: this.storms.length + 1, kind, from: { ...at }, to: { ...at }, leftAt: this.time, arrivesAt: this.time, nextAt: this.time + this.stormRng.range(...STORMS[kind].strikeEvery), strike: null, strip: this.world.regionOf(at) };
     this.storms.push(s);
     if (to) {
       s.to = wrap(to);
@@ -122,16 +130,17 @@ export class StormRules extends OnSim {
       const p = this.players.find((q) => !q.ghost && !q.ride && within(q.pos, g.pos, GLASS_REACH));
       if (!p) continue;
       glass.splice(i, 1);
-      this.award(p, this.pay.glass);
-      this.log('glass', `${p.name} picked up lightning glass (+${this.pay.glass})`, 'good', [p.id], g.pos);
+      const pay = this.payAt(g.pos).glass;
+      this.award(p, pay);
+      this.log('glass', `${p.name} picked up lightning glass (+${pay})`, 'good', [p.id], g.pos);
     }
   }
 
-  /** Sends a storm from where it is to somewhere else, anywhere on the map. */
+  /** Sends a storm from where it is to somewhere else, anywhere on the map (in a mixed world: in its own zone, also when kites pulled it out of there). */
   sendStorm(this: Sim, s: Storm) {
     const rng = this.stormRng;
     const from = stormPos(s, this.time);
-    s.to = wrap(add(from, scale(fromHeading(rng.range(0, Math.PI * 2)), rng.range(STORM_LEG_MIN, STORM_LEG_MAX))));
+    s.to = this.world.pointNear(rng, from, STORM_LEG_MIN, STORM_LEG_MAX, s.strip);
     s.from = from;
     s.leftAt = this.time;
     s.arrivesAt = this.time + dist(s.from, s.to) / STORMS[s.kind].speed;

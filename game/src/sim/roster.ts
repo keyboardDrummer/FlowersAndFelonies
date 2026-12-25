@@ -187,6 +187,11 @@ export function populate(sim: Sim, ai: AIDirector, opts: SetupOptions): Player {
 
 /** Players in a public game, humans and AI together: AI players fill the places humans do not take. */
 export const PUBLIC_PLAYERS = 40;
+/**
+ * Players in a public game of the mixed world. Its four strips would take 4 x PUBLIC_PLAYERS, as many per square meter
+ * as a zone's own world; but 100 is as many as a game has AI players for (MAX_BOTS), and the host's browser runs them all.
+ */
+export const MIXED_PUBLIC_PLAYERS = Math.min(4 * PUBLIC_PLAYERS, MAX_BOTS);
 
 /** A bot's personality when the host that made it is gone and nobody remembers it. */
 export function fallbackPersonality(playerId: number): Personality {

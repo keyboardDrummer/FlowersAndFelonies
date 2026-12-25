@@ -85,14 +85,16 @@ export class PackLead {
   /** Every pack picks where to go, for as long as it is out. */
   update() {
     const { sim, brains } = this.director;
-    if (!sim.world.zone.war) return;
+    const w = sim.world;
+    if (!w.war) return;
     const packs = new Map<string, Player[]>();
     for (const p of sim.players) {
       const group = p.quest?.kind === 'devil' && !p.ghost ? p.quest.group : undefined;
-      if (group !== undefined) packs.set(group, [...(packs.get(group) ?? []), p]);
+      // (In a mixed world only the packs from where villages are at war, and only on villages there.)
+      if (group !== undefined && (packs.has(group) || this.raids.has(group) || w.zoneAt(p.pos).war)) packs.set(group, [...(packs.get(group) ?? []), p]);
     }
     for (const id of this.raids.keys()) if (!packs.has(id)) this.raids.delete(id);
-    const all = packs.size ? preyIn(sim) : [];
+    const all = packs.size ? preyIn(sim).filter((v) => w.zoneAt(v.center).war) : [];
     for (const [group, members] of packs) {
       let r = this.raids.get(group);
       if (r) r.members = members;

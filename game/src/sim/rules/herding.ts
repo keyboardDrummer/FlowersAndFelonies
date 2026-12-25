@@ -88,11 +88,14 @@ export class HerdRules extends OnSim {
   herdRng!: Rng;
   /** How many herds this game has. */
   herdCount!: number;
+  /** The strip of the world each herd belongs to, by herd number less one: in a mixed world it comes back in its own zone. */
+  herdStrips!: number[];
 
   /** How many herds this game has. */
   setUpHerds(this: Sim, seed: number, opts: SimOptions) {
     this.herdRng = new Rng(seed * 122949823 + 53);
-    this.herdCount = opts.herds ?? this.world.zone.games.herds ?? HERD_COUNT;
+    this.herdStrips = this.world.strips.flatMap((zone, k) => Array.from({ length: opts.herds ?? zone.games.herds ?? HERD_COUNT }, () => k));
+    this.herdCount = this.herdStrips.length;
   }
 
   /** Whether a player sees a deer: the living do, from as far as a mushroom. */
@@ -154,7 +157,8 @@ export class HerdRules extends OnSim {
     const rng = this.herdRng;
     const living = this.players.filter((p) => !p.ghost).map((p) => p.pos);
     const others = this.deer.filter(alive).map((d) => d.pos);
-    const c = at ?? mushroomSite(rng, w.halfSize, (r, c, a, b) => w.findLand(r, c, a, b), (p) => !this.nearInteraction(p) && !this.inArena(p), living, others);
+    const region = w.mixed ? this.herdStrips[herd - 1] : undefined;
+    const c = at ?? mushroomSite(rng, w.halfSize, (r, c, a, b) => w.findLand(r, c, a, b, region), (p) => !this.nearInteraction(p) && !this.inArena(p), living, others);
     if (!c) return;
     this.herdBackAt.delete(herd);
     for (let i = 0; i < HERD_SIZE; i++) {
@@ -321,8 +325,9 @@ export class HerdRules extends OnSim {
     d.until = this.time;
     by.pickTarget = null;
     by.pickProgress = 0;
-    for (const p of helpers) this.award(p, this.pay.deer);
+    const pay = this.payAt(d.pos).deer;
+    for (const p of helpers) this.award(p, pay);
     const others = helpers.length - 1;
-    this.log('deer', `${by.name} killed a deer${others ? ` with ${others} other${others === 1 ? '' : 's'}` : ''} (+${this.pay.deer} each)`, 'good', [by.id, ...helpers.filter((p) => p !== by).map((p) => p.id)], d.pos);
+    this.log('deer', `${by.name} killed a deer${others ? ` with ${others} other${others === 1 ? '' : 's'}` : ''} (+${pay} each)`, 'good', [by.id, ...helpers.filter((p) => p !== by).map((p) => p.id)], d.pos);
   }
 }

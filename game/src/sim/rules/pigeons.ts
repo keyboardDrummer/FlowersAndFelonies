@@ -12,7 +12,8 @@ import {
   Vec2,
   within,
   wrap,
-  wrapDelta,
+  wrapDX,
+  wrapDZ,
 } from '../math';
 import { SHACK_GAP } from '../shacks';
 import type { Sim, SimOptions } from '../sim';
@@ -104,7 +105,7 @@ export function pigeonAt(pg: Pigeon, t: number): Perch {
     const circle = wrap(add(pg.to.pos, v(Math.sin(a) * (6 + (pg.id % 5)), Math.cos(a) * (6 + (pg.id % 5)))));
     const along = pg.drift ? scale(pg.drift, Math.min(t - pg.flyStart, SKY_RISE) * (1 - e)) : v(0, 0);
     return {
-      pos: wrap(add(add(pg.from.pos, along), scale(v(wrapDelta(circle.x - pg.from.pos.x), wrapDelta(circle.z - pg.from.pos.z)), e))),
+      pos: wrap(add(add(pg.from.pos, along), scale(v(wrapDX(circle.x - pg.from.pos.x), wrapDZ(circle.z - pg.from.pos.z)), e))),
       y: pg.from.y + (pg.to.y + (pg.id % 4) - pg.from.y) * e,
     };
   }
@@ -161,10 +162,13 @@ export class PigeonRules extends OnSim {
   setUpShoots(this: Sim, _seed: number, opts: SimOptions) {
     const { world } = this;
     // The first pigeon shoot is not far from the start; the others anywhere.
-    const shoots = opts.shootSpots ?? world.zone.games.shootSpots ?? SHOOT_SPOTS;
-    for (let i = 0; i < shoots; i++) {
-      const a = (i === 0 ? this.findShootSite(world.spawnPoint, 40, 130) : null) ?? this.findShootSite(v(0, 0), 0, world.halfSize * 1.4);
-      if (a) this.ranges.push({ arena: a, game: null, freeAt: 0 });
+    for (const { zone, region, home } of world.regions) {
+      const shoots = opts.shootSpots ?? zone.games.shootSpots ?? SHOOT_SPOTS;
+      for (let i = 0; i < shoots; i++) {
+        const a =
+          (home && i === 0 ? this.findShootSite(world.spawnPoint, 40, 130, undefined, region) : null) ?? this.findShootSite(v(0, 0), 0, world.halfSize * 1.4, undefined, region);
+        if (a) this.ranges.push({ arena: a, game: null, freeAt: 0 });
+      }
     }
   }
 
@@ -343,7 +347,7 @@ export class PigeonRules extends OnSim {
       n++;
       if (c.state === 'flying') {
         const next = pigeonAt(c, this.time + 0.05).pos;
-        c.drift = v(wrapDelta(next.x - here.pos.x) / 0.05, wrapDelta(next.z - here.pos.z) / 0.05);
+        c.drift = v(wrapDX(next.x - here.pos.x) / 0.05, wrapDZ(next.z - here.pos.z) / 0.05);
       } else c.drift = undefined;
       c.state = 'sky';
       c.spook = spook;
@@ -494,7 +498,7 @@ export class PigeonRules extends OnSim {
     for (const c of this.pigeons) {
       // In the sky only a volley shot can hit it, while it takes off.
       if (c.state !== 'perched' && c.state !== 'flying' && !(c.state === 'sky' && c.spook !== undefined && !!a.volleys?.includes(c.spook))) continue;
-      if (Math.abs(wrapDelta(c.pos.x - a.pos.x)) > NEAR_MISS || Math.abs(wrapDelta(c.pos.z - a.pos.z)) > NEAR_MISS) continue;
+      if (Math.abs(wrapDX(c.pos.x - a.pos.x)) > NEAR_MISS || Math.abs(wrapDZ(c.pos.z - a.pos.z)) > NEAR_MISS) continue;
       const d = Math.hypot(dist(c.pos, a.pos), c.y - a.y);
       // (Taking off, it is a little off where it sat when the stone was aimed: a volley stone close by still counts.)
       const radius = c.state === 'sky' ? PIGEON_HIT_RADIUS * VOLLEY_REACH : PIGEON_HIT_RADIUS;
@@ -518,7 +522,7 @@ export class PigeonRules extends OnSim {
     const g = this.shootById(c.gameId);
     let bonus = '';
     if (by) {
-      const pay = flying ? this.pay.flyingPigeon : this.pay.pigeon;
+      const pay = this.payAt(c.pos)[flying ? 'flyingPigeon' : 'pigeon'];
       this.award(by, pay);
       by.stats.pigeons++;
       bonus = ` (+${pay})`;
@@ -582,16 +586,17 @@ export class PigeonRules extends OnSim {
     this.moveRange(r);
   }
 
-  /** A hunt spot moves to another patch of trees, far away, for the next flock. */
+  /** A hunt spot moves to another patch of trees, far away (in a mixed world: in its own zone), for the next flock. */
   moveRange(this: Sim, r: ShootSpot) {
     const from = r.arena;
     // (The map wraps around: further than half of it across would come back closer.)
     const far = this.world.halfSize * Math.SQRT2;
-    const next = this.findShootSite(from.center, FLOCK_MOVE_MIN, far, r) ?? this.findShootSite(from.center, 40, far, r);
+    const region = this.world.regionOf(from.center);
+    const next = this.findShootSite(from.center, FLOCK_MOVE_MIN, far, r, region) ?? this.findShootSite(from.center, 40, far, r, region);
     if (!next) return;
     r.arena = next;
     for (const t of this.totems) {
-      if (dist(t.pos, next.center) < next.radius * 0.6) t.pos = this.findTotemSpot();
+      if (dist(t.pos, next.center) < next.radius * 0.6) t.pos = this.findTotemSpot(undefined, this.rng, this.world.regionOf(t.pos));
     }
   }
 
@@ -599,12 +604,12 @@ export class PigeonRules extends OnSim {
    * A site for a hunt spot that keeps its distance from other game spots: of a few that would do, the one furthest
    * from the blooms (blooms keep away from games; a flock moving on should not settle on top of one either).
    */
-  findShootSite(this: Sim, near: Vec2, minDist: number, maxDist: number, self?: ShootSpot): Arena | null {
+  findShootSite(this: Sim, near: Vec2, minDist: number, maxDist: number, self?: ShootSpot, region?: number): Arena | null {
     let best: Arena | null = null;
     let bestRoom = -Infinity;
     let found = 0;
     for (let attempt = 0; attempt < 240 && found < 30; attempt++) {
-      const a = this.world.findShootSite(this.rng, near, minDist, maxDist, this.nextArenaId);
+      const a = this.world.findShootSite(this.rng, near, minDist, maxDist, this.nextArenaId, region);
       if (!a) break;
       if (dist(a.center, near) < minDist) continue;
       if (this.shackNear(a.center, SHACK_GAP)) continue;

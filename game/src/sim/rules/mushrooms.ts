@@ -1,5 +1,10 @@
 /** Mushrooms (the numbers are in ../mushrooms.ts). */
-import { dist, Rng, within } from '../math';
+import {
+  dist,
+  Rng,
+  Vec2,
+  within,
+} from '../math';
 import {
   Mushroom,
   MUSHROOM_COUNT,
@@ -22,16 +27,16 @@ export class MushroomRules extends OnSim {
 
   /** Mushrooms: a few at a time, each one coming up where nobody is (see mushrooms.ts). */
   readonly mushrooms: Mushroom[] = [];
-  /** When the next mushroom may come up (one at a time, MUSHROOM_DELAY apart). */
-  nextMushroomAt = 0;
+  /** When the next mushroom may come up in each strip of the world (one at a time, MUSHROOM_DELAY apart). */
+  readonly nextMushroomAt: number[] = [];
   mushroomRng!: Rng;
-  /** How many mushrooms this game has at a time. */
-  mushroomCount!: number;
+  /** How many mushrooms this game has at a time, in each strip of the world (one for a world of one zone). */
+  mushroomCounts!: number[];
 
   /** How many mushrooms this game has. */
   setUpMushrooms(this: Sim, seed: number, opts: SimOptions) {
     this.mushroomRng = new Rng(seed * 15485863 + 41);
-    this.mushroomCount = opts.mushrooms ?? this.world.zone.games.mushrooms ?? MUSHROOM_COUNT;
+    this.mushroomCounts = this.world.strips.map((zone) => opts.mushrooms ?? zone.games.mushrooms ?? MUSHROOM_COUNT);
   }
 
   /** Whether a player sees a mushroom: the living do, from further than a flower. */
@@ -58,18 +63,29 @@ export class MushroomRules extends OnSim {
       if (m.state === 'growing' && time - m.grewAt >= MUSHROOM_SECONDS) {
         m.state = 'rotten';
         m.endedAt = time;
-        this.nextMushroomAt = Math.max(this.nextMushroomAt, time + MUSHROOM_DELAY);
+        this.delayMushrooms(m.pos);
       } else if (m.state !== 'growing' && time - (m.endedAt ?? 0) > MUSHROOM_GONE_SECONDS) mushrooms.splice(i, 1);
     }
-    if (time < this.nextMushroomAt || mushrooms.filter((m) => m.state === 'growing').length >= this.mushroomCount) return;
     const w = this.world;
+    // The strip that misses the most of its mushrooms and may have one. Each waits on its own, as in its zone's own world.
+    const growing = mushrooms.filter((m) => m.state === 'growing');
+    const missing = this.mushroomCounts.map((n, k) => (time < (this.nextMushroomAt[k] ?? 0) ? 0 : n - growing.filter((m) => w.stripAt(m.pos) === k).length));
+    const strip = missing.indexOf(Math.max(...missing));
+    if (missing[strip] <= 0) return;
+    const region = w.mixed ? strip : undefined;
     const living = this.players.filter((p) => !p.ghost).map((p) => p.pos);
-    const avoid = mushrooms.filter((m) => m.state === 'growing').map((m) => m.pos);
-    const pos = mushroomSite(this.mushroomRng, w.halfSize, (r, c, a, b) => w.findLand(r, c, a, b), (p) => !this.nearInteraction(p) && !this.inArena(p), living, avoid);
+    const avoid = growing.map((m) => m.pos);
+    const pos = mushroomSite(this.mushroomRng, w.halfSize, (r, c, a, b) => w.findLand(r, c, a, b, region), (p) => !this.nearInteraction(p) && !this.inArena(p), living, avoid);
     if (!pos) return;
     mushrooms.push({ id: this.nextFlowerId++, pos, state: 'growing', grewAt: time, by: null, endedAt: null });
     // The next one waits a little, so they do not all come up together.
-    this.nextMushroomAt = time + MUSHROOM_DELAY;
+    this.nextMushroomAt[strip] = time + MUSHROOM_DELAY;
+  }
+
+  /** A mushroom here is gone: the next one in its strip waits a while. */
+  delayMushrooms(this: Sim, at: Vec2) {
+    const k = this.world.stripAt(at);
+    this.nextMushroomAt[k] = Math.max(this.nextMushroomAt[k] ?? 0, this.time + MUSHROOM_DELAY);
   }
 
   /** Several can be at the same mushroom: whoever finishes first has it. */
@@ -83,8 +99,9 @@ export class MushroomRules extends OnSim {
     m.endedAt = this.time;
     p.pickTarget = null;
     p.pickProgress = 0;
-    this.nextMushroomAt = Math.max(this.nextMushroomAt, this.time + MUSHROOM_DELAY);
-    this.award(p, this.pay.mushroom);
-    this.log('mushroom', `${p.name} found a mushroom (+${this.pay.mushroom})`, 'good', [p.id], m.pos);
+    this.delayMushrooms(m.pos);
+    const pay = this.payAt(m.pos).mushroom;
+    this.award(p, pay);
+    this.log('mushroom', `${p.name} found a mushroom (+${pay})`, 'good', [p.id], m.pos);
   }
 }

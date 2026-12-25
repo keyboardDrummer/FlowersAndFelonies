@@ -5,7 +5,8 @@ import {
   v,
   Vec2,
   wrap,
-  wrapDelta,
+  wrapDX,
+  wrapDZ,
 } from './sim/math';
 import {
   ARROW_GRAVITY,
@@ -25,7 +26,7 @@ import {
 } from './sim/sim';
 import { AIDirector, Personality } from './sim/ai';
 import { Rng } from './sim/math';
-import { balanceBots, PUBLIC_PLAYERS } from './sim/roster';
+import { balanceBots, MIXED_PUBLIC_PLAYERS, PUBLIC_PLAYERS } from './sim/roster';
 import { isValidBuild, SeekKind, Skills } from './sim/skills';
 import { sanitizeWardrobe, Wardrobe } from './sim/cosmetics';
 import { DEER_SPEED } from './sim/herding';
@@ -36,7 +37,7 @@ import {
   OrderName,
   ORDERS,
 } from './sim/rules';
-import { Zone, ZoneId } from './sim/zones';
+import { WorldId, Zone } from './sim/zones';
 import {
   Frame,
   frameBytes,
@@ -99,14 +100,17 @@ export const privatePeerId = (code: string) => ID_PREFIX + code;
  * Players in a public game: PUBLIC_PLAYERS, or ?publicSize=N in the page URL (for trying things out
  * with few browsers; such games are separate from the normal ones).
  */
-export function publicSize(): number {
+export function publicSize(world?: WorldId): number {
   const n = Number(new URLSearchParams(location.search).get('publicSize'));
-  return Number.isInteger(n) && n >= 2 && n <= 100 ? n : PUBLIC_PLAYERS;
+  return Number.isInteger(n) && n >= 2 && n <= 100 ? n : usualPublicSize(world);
 }
 
+/** Players in a public game of this world, unless the page URL says otherwise: more in the bigger mixed world. */
+export const usualPublicSize = (world?: WorldId) => (world === 'mixed' ? MIXED_PUBLIC_PLAYERS : PUBLIC_PLAYERS);
+
 /** Public game n (1, 2, ...) of a zone, in this build. Every zone has public games of its own. */
-export function publicPeerId(zone: ZoneId, n: number, size = PUBLIC_PLAYERS) {
-  return `${ID_PREFIX}pub-${BUILD_ID.replace(/[^a-z0-9]/gi, '')}-${zone}-${size === PUBLIC_PLAYERS ? '' : `s${size}-`}${n}`;
+export function publicPeerId(zone: WorldId, n: number, size = usualPublicSize(zone)) {
+  return `${ID_PREFIX}pub-${BUILD_ID.replace(/[^a-z0-9]/gi, '')}-${zone}-${size === usualPublicSize(zone) ? '' : `s${size}-`}${n}`;
 }
 
 /** Identifies this browser tab in a game, also across a reload and a host switch. */
@@ -953,7 +957,7 @@ export class Guest {
       const on = wrap(v(t.x + d.vel.x * dt, t.z + d.vel.z * dt));
       this.deerTargets.set(d.id, on);
       const k = dist(d.pos, on) > DEER_SPEED ? 1 : Math.min(1, dt * 15);
-      d.pos = wrap(v(d.pos.x + wrapDelta(on.x - d.pos.x) * k, d.pos.z + wrapDelta(on.z - d.pos.z) * k));
+      d.pos = wrap(v(d.pos.x + wrapDX(on.x - d.pos.x) * k, d.pos.z + wrapDZ(on.z - d.pos.z) * k));
     }
     // Zeppelins too.
     for (const z of sim.zeppelins) {
@@ -961,7 +965,7 @@ export class Guest {
       if (!t) continue;
       t.pos = wrap(v(t.pos.x + Math.sin(z.heading) * z.speed * dt, t.pos.z + Math.cos(z.heading) * z.speed * dt));
       const k = dist(z.pos, t.pos) > ZEPPELIN_TOP ? 1 : Math.min(1, dt * 10);
-      z.pos = wrap(v(z.pos.x + wrapDelta(t.pos.x - z.pos.x) * k, z.pos.z + wrapDelta(t.pos.z - z.pos.z) * k));
+      z.pos = wrap(v(z.pos.x + wrapDX(t.pos.x - z.pos.x) * k, z.pos.z + wrapDZ(t.pos.z - z.pos.z) * k));
       z.y += (t.y - z.y) * k;
     }
     for (const p of sim.players) {
@@ -984,7 +988,7 @@ export class Guest {
       else {
         const k = Math.min(1, dt * 15);
         // The short way, also across the edge of the wrap-around map.
-        p.pos = wrap(v(p.pos.x + wrapDelta(t.x - p.pos.x) * k, p.pos.z + wrapDelta(t.z - p.pos.z) * k));
+        p.pos = wrap(v(p.pos.x + wrapDX(t.x - p.pos.x) * k, p.pos.z + wrapDZ(t.z - p.pos.z) * k));
       }
     }
   }
