@@ -136,7 +136,7 @@ describe('pickpocketing', () => {
     for (const zone of ['start', 'average', 'warzone'] as const) {
       let robbed = 0;
       for (const seed of [1, 2, 3, 4]) {
-        const sim = new Sim(new World(7, undefined, zoneOf(zone)), seed, { blooms: 0, mushrooms: 0, herds: 0, crowns: 0, storms: 0, shootSpots: 0, ballFields: 0, totems: { devil: 0, angel: 0, revive: 1, survival: 0, judge: 0 } });
+        const sim = new Sim(new World(7, undefined, zoneOf(zone)), seed, { blooms: 0, mushrooms: 0, herds: 0, crowns: 0, storms: [], shootSpots: 0, ballFields: 0, totems: { devil: 0, angel: 0, revive: 1, survival: 0, judge: 0 } });
         sim.shacks.length = 0;
         const ai = new AIDirector(sim, seed);
         const at = sim.findTotemSpot();

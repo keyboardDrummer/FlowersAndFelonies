@@ -34,7 +34,6 @@ export {
   SHACK_RADIUS,
   SHACK_SHARE,
 } from '../buildings/building';
-export * from '../buildings/rod';
 export * from '../buildings/teleporter';
 export * from '../buildings/townSquare';
 export * from '../buildings/waypoint';
@@ -66,8 +65,6 @@ export interface Shack {
   earned: number;
   /** A shop only: its prices, against the usual ones (see shops.ts). */
   price: number;
-  /** A lightning rod only: a storm has come by. It is gone once no storm reaches it any more. */
-  spent?: boolean;
   /** A shop only: the name of the town it is in, if any (see Sim.nameTowns). */
   village?: string;
   /** A town square only: the name its builder gave the town. */
@@ -109,8 +106,8 @@ export const BUILD_DIST = 2.8;
 export const BUILD_CLEAR = 1.3;
 /** Shacks keep this far apart, and this far from totems, posts and game markers. */
 export const SHACK_GAP = 8;
-/** A building that sells nothing keeps this far from any other: a lightning rod may stand right between the shops it guards. */
-export const ROD_GAP = 3.5;
+/** A building that sells nothing keeps this far from any other: a waypoint may stand right between the shops of a village. */
+export const BUILDING_GAP = 3.5;
 /** The most the ground may differ in height under a shack. */
 export const BUILD_SLOPE = 1.2;
 /** How far around its middle (or its post) a building is solid. */

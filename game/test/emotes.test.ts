@@ -36,7 +36,7 @@ import { World } from '../src/sim/world';
 import { ZoneId, zoneOf } from '../src/sim/zones';
 
 const skills = { sight: 4, sixthSense: 4, running: 4 };
-const quiet = { mushrooms: 0, shootSpots: 0, ballFields: 0, crowns: 0, storms: 0, herds: 0, totems: { devil: 0, angel: 0, survival: 0, judge: 0 } };
+const quiet = { mushrooms: 0, shootSpots: 0, ballFields: 0, crowns: 0, storms: [], herds: 0, totems: { devil: 0, angel: 0, survival: 0, judge: 0 } };
 const DT = 1 / 30;
 
 /** What each bot showed or did to the human: emojis by kind, and stones that stunned. */

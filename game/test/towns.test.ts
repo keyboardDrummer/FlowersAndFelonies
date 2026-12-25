@@ -31,7 +31,7 @@ const world = new World(7);
 
 /** Ann, with room for a town square in front of her (toward +z), and Bea far away. */
 function setup() {
-  const sim = new Sim(world, 5, { storms: 0 });
+  const sim = new Sim(world, 5, { storms: [] });
   sim.shacks.length = 0;
   const a = sim.addPlayer({ name: 'Ann', color: 0, skills, isHuman: true });
   const b = sim.addPlayer({ name: 'Bea', color: 0, skills, isHuman: true, pos: v(150, 150) });

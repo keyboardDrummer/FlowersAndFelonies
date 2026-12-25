@@ -7,7 +7,7 @@ import { World } from '../src/sim/world';
 
 describe('the circle where lightning will strike', () => {
   const world = new World(7);
-  const sim = new Sim(world, 3, { storms: 1 });
+  const sim = new Sim(world, 3, { storms: ['big'] });
   const storm = sim.storms[0];
   const scene = new THREE.Scene();
   const views = new StormViews(scene);

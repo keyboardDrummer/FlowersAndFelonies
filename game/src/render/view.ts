@@ -13,6 +13,8 @@ import {
   ZoneAir,
   ZoneLook,
 } from './zoneLooks';
+import { KiteViews } from './kites';
+import { stormPos } from '../sim/storm';
 import { StormViews } from './storm';
 import { CSS2DObject, CSS2DRenderer } from 'three/examples/jsm/renderers/CSS2DRenderer.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -560,6 +562,7 @@ export class WorldView {
   private rings: { mesh: THREE.Mesh; life: number; max: number }[] = [];
   private seenEventSeq = 0;
   private storms!: StormViews;
+  private kites!: KiteViews;
   /** 0 in the sun, 1 under a storm cloud: the light dims. */
   private gloom = 0;
   private senseBeam!: THREE.Mesh;
@@ -653,6 +656,7 @@ export class WorldView {
     this.sun.shadow.bias = -0.0005;
     s.add(this.sun, this.sun.target);
     this.storms = new StormViews(s);
+    this.kites = new KiteViews(s);
 
     // The landscape is built once and drawn as a 3 x 3 grid of copies: the map wraps
     // around, so past every edge you see the other side of the map continue seamlessly.
@@ -1921,6 +1925,7 @@ export class WorldView {
       pv.armR.rotation.x = mix(picking ? -1.2 - Math.sin(time * 14) * 0.2 : swing * 0.9, -1.45 + reach, -2.6);
       // Picking a pocket: one hand reaches out and fumbles.
       if (p.steal) pv.armR.rotation.x = -2.2 + Math.sin(time * 9) * 0.15;
+      if (p.kite !== null) pv.armR.rotation.x = pv.armL.rotation.x = -2.5 + Math.sin(time * 3 + p.id) * 0.12;
       pv.head.rotation.y = mix(0, peek, peek * 0.3);
       // Dress first: the quest looks then take off a hat or what is on the back.
       this.dress(pv, p.outfit, p.boots ?? 'runner');
@@ -2200,6 +2205,19 @@ export class WorldView {
 
     // Storm clouds, and the light dims under one.
     this.storms.update(sim.storms, sim.time, dt, (p) => this.near(p), (p) => w.groundAt(p), (p) => w.surfaceAt(p));
+    this.kites.update(
+      sim.storms.flatMap((s) => {
+        const c = stormPos(s, sim.time);
+        const { moves } = sim.pull(s);
+        return sim.fliers(s).map((p) => {
+          const hand = this.near(p.pos);
+          // The copy of the storm on this side of the flier.
+          const storm = { x: hand.x + wrapDX(c.x - p.pos.x), z: hand.z + wrapDZ(c.z - p.pos.z) };
+          return { id: p.id, color: p.color, hand, handY: w.groundAt(p.pos), storm, groundY: w.groundAt(c), pulls: moves };
+        });
+      }),
+      time, dt,
+    );
     this.storms.glass(sim.glass, sim.time, time, (p) => this.near(p), (p) => w.groundAt(p));
     this.gloom += ((sim.stormOver(me.pos) ? 1 : 0) - this.gloom) * Math.min(1, dt * 0.8);
     this.sun.intensity = this.look.sunPower * (1 - 0.6 * this.gloom);

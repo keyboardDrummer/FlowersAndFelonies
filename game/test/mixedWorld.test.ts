@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { COINS_PER_FLOWER, Sim } from '../src/sim/sim';
 import { World, ZONE_BLEND } from '../src/sim/world';
 import { v } from '../src/sim/math';
+import { stormPos } from '../src/sim/storm';
 import { DEVIL_QUEST_SECONDS, PACK_SECONDS } from '../src/sim/rules';
 import {
   MIXED,
@@ -69,7 +70,7 @@ describe('the mixed world', () => {
     expect(revive[0]).toBeGreaterThan(revive[1]);
     expect(revive[1]).toBeGreaterThan(revive[2]);
     // Each zone's storms.
-    expect(perStrip(sim.world, sim.storms.map((s) => s.from))).toEqual(strips.map((z) => z.storms ?? 0));
+    strips.forEach((z, k) => expect(sim.storms.filter((s) => sim.world.stripAt(s.from) === k).map((s) => s.kind)).toEqual(z.storms));
     // Neutral shacks: in each strip those of its zone.
     const shacks = (k: number) => sim.shacks.filter((s) => sim.world.stripAt(s.pos) === k).map((s) => s.kind).sort();
     strips.forEach((z, k) => expect(shacks(k)).toEqual([...z.neutralShacks].sort()));
@@ -97,6 +98,22 @@ describe('the mixed world', () => {
     // Mushrooms: each strip has its zone's number.
     expect(perStrip(sim.world, sim.mushrooms.filter((m) => m.state === 'growing').map((m) => m.pos))).toEqual([ZONES[0], ZONES[1], ZONES[2], ZONES[1]].map((z) => z.games.mushrooms));
   }, 60000);
+
+  it('lets kites pull a storm into another zone, and the wind takes it back', () => {
+    const sim = new Sim(mixed(), 8);
+    sim.storms.length = 0;
+    const storm = sim.addStorm('light', v(155, 0), v(150, 0));
+    const p = sim.addPlayer({ name: 'P', color: 0, skills: { sight: 4, sixthSense: 4, running: 4 }, pos: v(168, 0) });
+    p.kite = storm.id;
+    sim.time += 1;
+    sim.stepKites();
+    expect(sim.world.stripAt(storm.to)).toBe(1);
+    p.kite = null;
+    sim.time = storm.arrivesAt;
+    expect(sim.world.stripAt(stormPos(storm, sim.time))).toBe(1);
+    sim.sendStorm(storm);
+    expect(sim.world.stripAt(storm.to)).toBe(0);
+  });
 
   it('pays what the zone pays where it happens', () => {
     const sim = new Sim(mixed(), 6);

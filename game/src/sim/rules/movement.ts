@@ -122,6 +122,7 @@ export class MovementRules extends OnSim {
     if (input.senseFriends) this.senseFriends(p, input.senseFriends);
     if (input.block && hasShield(p.item)) this.raiseShield(p, input);
     if (input.use) this.use(p, input);
+    this.stepKite(p, input);
     this.stepJump(p, input, dt);
     if (input.buy) this.buy(p, input.buy);
     if (input.wear) this.wear(p, input.wear);
@@ -184,9 +185,9 @@ export class MovementRules extends OnSim {
     const max = staminaCap(p);
     p.stamina = Math.min(p.stamina, max);
     if (p.exhausted && p.stamina >= Math.min(1, max)) p.exhausted = false;
-    p.sneaking = !!input.sneak && !p.ghost;
+    p.sneaking = !!input.sneak && !p.ghost && p.kite === null;
     const skating = p.boots === 'skates' && !p.ghost;
-    p.sprinting = input.sprint && !skating && !p.sneaking && moving && !p.exhausted && p.stamina > 0 && !p.ghost;
+    p.sprinting = input.sprint && !skating && p.kite === null && !p.sneaking && moving && !p.exhausted && p.stamina > 0 && !p.ghost;
     // Quiet boots: sneaking goes at walking speed, for as long as the stamina lasts.
     const quiet = p.boots === 'quiet' && p.sneaking && moving && !p.exhausted && p.stamina > 0 && p.pickTarget === null;
     if (p.sprinting || quiet) {

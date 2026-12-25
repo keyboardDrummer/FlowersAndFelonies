@@ -23,12 +23,12 @@ import {
   BUILD_CLEAR,
   BUILD_DIST,
   BUILD_SLOPE,
+  BUILDING_GAP,
   BuildOrder,
   extraRoom,
   isShackKind,
   isShop,
   isWaypoint,
-  ROD_GAP,
   seenByGhosts,
   Shack,
   SHACK_GAP,
@@ -96,7 +96,7 @@ export class ShackRules extends OnSim {
   }
 
   /**
-   * The nearest shack a player stands at, if any (lightning rods sell nothing). Ghosts see only the markets (see
+   * The nearest shack a player stands at, if any (some buildings sell nothing). Ghosts see only the markets (see
    * seenByGhosts); riders must get off first.
    */
   shackAt(this: Sim, p: Player): Shack | undefined {
@@ -118,7 +118,7 @@ export class ShackRules extends OnSim {
 
   /**
    * Why a player facing this way cannot build this kind now, in a few words; null when they can. Shops keep SHACK_GAP
-   * apart; a lightning rod only ROD_GAP from anything, so it can stand among the shops it guards. Around a monument that much
+   * apart; anything else only BUILDING_GAP, so a waypoint can stand among the shops of a village. Around a monument that much
    * more is needed as it is bigger than a shack. A waypoint comes with these roads.
    */
   buildProblem(this: Sim, p: Player, facing = p.facing, kind: ShackKind = 'melee', roads: readonly Road[] = [], monument?: Pick<MonumentDesign, 'size'>): string | null {
@@ -138,7 +138,7 @@ export class ShackRules extends OnSim {
     const tooNear = kind === 'town' ? this.townSpotProblem(c) : null;
     if (tooNear) return tooNear;
     if (isShop(kind) && this.shacks.some((s) => isShop(s.kind) && dist(s.pos, c) < SHACK_GAP)) return 'too close to another shack';
-    if (this.shacks.some((s) => dist(s.pos, c) < ROD_GAP + extra + extraRoom(s))) return 'too close to another building';
+    if (this.shacks.some((s) => dist(s.pos, c) < BUILDING_GAP + extra + extraRoom(s))) return 'too close to another building';
     if (!isWaypoint(kind) && this.roads.on(c, shackRadius(what))) return 'a road is in the way';
     const markers = this.fields.map((h) => h.arena.center);
     // (Totems only ghosts can see do not count: that would give them away, and ghosts float through shacks.)
@@ -219,12 +219,10 @@ export class ShackRules extends OnSim {
 
   /**
    * A blow or an arrow hits a shack. At the last one it comes down, which pays a devil. Your own you cannot harm.
-   * Lightning (no one, no weapon) burns it down at once: storms keep the number of shacks in check. A lightning rod,
-   * and what it guards, lightning cannot harm. A monument does not burn: to it a bolt is one more hit.
+   * Lightning (no one, no weapon) burns it down at once: storms keep the number of shacks in check. A monument does not burn: to it a bolt is one more hit.
    */
   hitShack(this: Sim, s: Shack, by: Player | undefined, weapon?: Weapon) {
     if (by && by.id === s.owner) return;
-    if (!by && !weapon && this.rodFor(s)) return;
     s.hp = by || weapon || !shackSpec(s.kind).burns ? s.hp - 1 : 0;
     const what = shackSpec(s.kind).name.toLowerCase();
     const name = s.owner < 0 ? `an old ${what}` : `${s.ownerName}'s ${what}`;

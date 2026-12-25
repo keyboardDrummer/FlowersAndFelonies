@@ -1,5 +1,6 @@
-import { building, drawDot, SHACK_HP } from './building';
+import { building, SHACK_HP } from './building';
 import { pct } from './format';
+import { SIGNS } from '../mapIcons';
 
 /** A waypoint on its own. Its roads come on top, by the meter (see roadCost). */
 export const WAYPOINT_COST = 30;
@@ -35,7 +36,6 @@ export const roadNode = {
   shop: false,
   roads: true,
   neutral: false,
-  round: true,
 };
 
 /** For the building prompt: the roads one here would get, and how to choose them. */
@@ -50,7 +50,7 @@ export function roadsText(plan: { roads: unknown[]; chosen(): unknown[] } | null
 export const waypoint = building({
   ...roadNode,
   id: 'waypoint',
-  key: 7,
+  key: 6,
   name: 'Waypoint',
   article: 'a waypoint',
   blurb: 'Roads run between these: everyone is faster on a road.',
@@ -61,7 +61,8 @@ export const waypoint = building({
   keepPlacing: true,
   placing: ({ plan }) => roadsText(plan),
   legend: 'road waypoint',
-  draw: drawDot(3),
+  sign: SIGNS.signpost,
+  signSize: 0.65,
   manual: {
     look: 'a paved circle with a signpost',
     use: 'see <i>Roads</i>',
@@ -75,7 +76,7 @@ export const waypoint = building({
       The nearest is on to begin with. You can connect to anyone's waypoints. After placing one you go on with the next; <kbd>X</kbd> stops.</li>
       <li>Roads <b>curve</b>. They leave a waypoint along one of its four ways, so turning it bends the road, and they bend around trees and rocks by themselves.</li>
       <li>A road <b>cannot go through a river</b>, but it takes a bridge that is close to its way.</li>
-      <li>A waypoint is brought down like a shack: ${SHACK_HP} hits (on its signpost), or one bolt of lightning. <b>All its roads go with it.</b> It pays a devil +${COINS_PER_WAYPOINT}. A lightning rod guards it too.</li>
+      <li>A waypoint is brought down like a shack: ${SHACK_HP} hits (on its signpost), or one bolt of lightning. <b>All its roads go with it.</b> It pays a devil +${COINS_PER_WAYPOINT}.</li>
     </ul>
     `,
   },

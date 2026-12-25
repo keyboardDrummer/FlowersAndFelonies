@@ -1,6 +1,6 @@
 import type { MonumentDesign } from './sim/monuments';
 import type { GameType } from './sim/zones';
-import { STORM_RADIUS, stormPos, STRIKE_RADIUS } from './sim/storm';
+import { stormPos, STORMS, STRIKE_RADIUS } from './sim/storm';
 import { BOOT_WORN_SECONDS, bootSpec } from './sim/boots';
 import { lookOf, mapColorsAt } from './render/zoneLooks';
 import {
@@ -73,8 +73,16 @@ import {
   staminaMax,
 } from './sim/skills';
 import { CROWN_COLOR, WorldView } from './render/view';
-import { drawHouse } from './buildings/building';
-import { escapeHtml, legendDot } from './buildings/format';
+import { buildingTag, escapeHtml } from './buildings/format';
+import { kiteText } from './kiting';
+import {
+  drawIcon,
+  ICON_COLORS,
+  IconId,
+  ICONS,
+  iconTag,
+  onTile,
+} from './mapIcons';
 import { priceText } from './shopkeeping';
 import { villages } from './sim/shops';
 import {
@@ -96,7 +104,6 @@ import { RoadPlan } from './roadPlan';
 import {
   COINS_PER_SHACK,
   isShop,
-  ROD_REACH,
   seenByGhosts,
   Shack,
   SHACK_COST,
@@ -113,7 +120,7 @@ import { contractLeft, contractTerms, contractTitle } from './contractMenu';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const hex = (c: number) => '#' + c.toString(16).padStart(6, '0');
-const TOTEM_COLORS: Record<TotemKind, string> = { devil: '#ff3b30', angel: '#ffd54a', revive: '#5ff0ff', survival: '#ff8a1f', judge: '#e6ecff', law: '#4d8dff' };
+const TOTEM_COLORS: Record<TotemKind, string> = ICON_COLORS;
 const KEEPUP_COLORS = { free: '#b388ff', rally: '#ff4fd8', rest: '#bbbbbb' };
 /** A shack's name in its own colour. */
 const shackName = (kind: ShackKind) => `<span class="shack" style="color:${hex(shackSpec(kind).color)}">${shackSpec(kind).name.toLowerCase()}</span>`;
@@ -134,9 +141,11 @@ const SURVIVOR_COLOR = '#ff8a1f';
 /** Your friends, on the compass and the map. */
 const FRIEND_COLOR = '#5cf28a';
 const CROWN = hex(CROWN_COLOR);
+/** How wide the small map is on the screen (pixels, as in style.css). */
+const MINIMAP_SIZE = 180;
 /** What you protect for another player. */
 const CONTRACT_COLOR = '#7fd1ff';
-const SHOOT_RUNNING = '#ff9f40';
+const SHOOT_RUNNING = ICON_COLORS.pigeon;
 const pigeonsLeft = (sim: Sim, g: ShootGame) =>
   g.pigeonIds.filter((id) => {
     const pg = sim.pigeon(id);
@@ -146,6 +155,24 @@ const fmt = (s: number) => {
   const t = Math.max(0, Math.ceil(s));
   return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
 };
+
+/** What the legend of the whole map has, before the buildings. */
+const MAP_LEGEND: [IconId, string][] = [
+  ['flower', 'flower you can see'],
+  ['pigeon', 'pigeon shoot'],
+  ['crown', 'hidden crown'],
+  ['ball', 'keep-up field'],
+  ['mushroom', 'mushroom you can see'],
+  ['deer', 'deer you can see'],
+  ['storm', 'storm'],
+  ['contract', 'contract to take'],
+  ['devil', 'devil totem'],
+  ['angel', 'angel totem'],
+  ['survival', 'survival totem'],
+  ['law', 'law totem'],
+  ['revive', 'revival totem (ghosts only)'],
+  ['judge', 'judge totem (ghosts only)'],
+];
 
 /** The HTML overlay: arena status, prompts, meters, leaderboard and minimap. */
 export class Hud {
@@ -224,8 +251,10 @@ export class Hud {
     /** Whether the shop window is open (then the prompt to open it is not needed). */
     private readonly shopOpen: () => boolean = () => false,
   ) {
-    // The buildings, after what the page itself has in the map's legend.
-    $('map-buildings').innerHTML = SHACKS.map((b) => (b.legend ? legendDot(b, `lg building${b.round ? ' round' : ''}`, b.legend) : '')).join('');
+    $('map-legend').innerHTML = [
+      ...MAP_LEGEND.map(([id, text]) => iconTag(id) + text),
+      ...SHACKS.filter((b) => b.legend).map((b) => buildingTag(b) + b.legend),
+    ].map((x) => `<span>${x}</span>`).join('');
     $('hud').style.display = 'block';
     window.addEventListener('keydown', (e) => {
       if (e.target instanceof HTMLInputElement) return;
@@ -322,8 +351,7 @@ export class Hud {
       ).join('') +
       (short ? `<p class="note">You have ◉ ${this.me.coins}: a shack costs ◉ ${SHACK_COST}.</p>` : '') +
       `<p class="small">You set the prices of your shacks. At the usual ones you keep ${Math.round(SHACK_SHARE * 100)}% of what others pay, at a smithy or bowyer ${Math.round(WEAPON_SHARE * 100)}%. ` +
-      `${SHACK_HP} hits bring it down, and devils are paid for that. A lightning rod sells nothing: when the storm comes by, its bolts ` +
-      `go to the rod instead of the buildings within ${ROD_REACH} m. After that storm the rod is gone. ` +
+      `${SHACK_HP} hits bring it down, and devils are paid for that. Lightning burns it down in one go: pull storms away with kites. ` +
       `A road to a waypoint within ${ROAD_MAX} m costs ◉ ${ROAD_METER_COST} a meter, and makes everyone on it ${Math.round((ROAD_SPEED - 1) * 100)}% faster. A teleporter needs a second one to go to, anywhere on the map.</p>`;
     if (html !== this.buildMenuHtml) this.buildMenu.innerHTML = this.buildMenuHtml = html;
   }
@@ -849,6 +877,9 @@ export class Hud {
         prompt = prompt ? `${prompt} · ${what}` : `${what} <small>(it lasts ${fmt(at.bike.until - sim.time)})</small>`;
       }
     }
+    // Close to a storm: what Y does. With a kite up, that is all there is to say.
+    const kite = this.placing || me.ritual || this.shopOpen() ? '' : kiteText(sim, me);
+    if (kite) prompt = me.kite !== null || !prompt ? kite : `${prompt} · ${kite}`;
     this.prompt.innerHTML = prompt;
     this.prompt.style.display = prompt ? 'block' : 'none';
 
@@ -1013,7 +1044,6 @@ export class Hud {
       // A pack of devils: you are in it, or it set out close by.
       if (e.type === 'pack' && (e.involves.includes(this.me.id) || (e.at && within(this.me.pos, e.at, PACK_NEWS_RANGE)))) this.pop(`😈 ${escapeHtml(e.text)}`, e.involves.includes(this.me.id) ? '' : 'threat');
       if (own && e.type === 'weaponWorn') this.pop(`${escapeHtml(e.text.replace(`${this.me.name}'s`, 'Your'))}: buy a new one at a shack`);
-      if (e.type === 'rodSpent' && e.involves[0] === this.me.id) this.pop(escapeHtml(e.text.replace(`${this.me.name}'s`, 'Your')));
       // How the contracts you made or took end (the first involved is who took it; for one that just ran out, who made it).
       if ((e.type === 'contractTaken' && !own) || e.type === 'contractDone' || e.type === 'contractLost' || e.type === 'contractOver') {
         if (e.involves.includes(this.me.id)) this.pop(`📜 ${escapeHtml(e.text)}`, own && e.type === 'contractLost' ? 'threat' : '');
@@ -1245,12 +1275,16 @@ export class Hud {
   private drawMinimap() {
     const me = this.me;
     const range = 70; // meters from the center of the map to its edge
-    this.drawMap(this.minimap, me.pos.x, me.pos.z, range, 1);
+    // As sharp as the screen is.
+    const k = Math.min(2, window.devicePixelRatio || 1);
+    const wide = Math.round(MINIMAP_SIZE * k);
+    if (this.minimap.width !== wide) this.minimap.width = this.minimap.height = wide;
+    this.drawMap(this.minimap, me.pos.x, me.pos.z, range, k);
     const ctx = this.minimap.getContext('2d')!;
     const size = this.minimap.width;
     const cx = me.pos.x;
     const cz = me.pos.z;
-    this.drawGoalPointer(ctx, size, cx, cz, range);
+    this.drawGoalPointer(ctx, size, cx, cz, range, k);
   }
 
   /** Terrain, game spots, totems, flowers you can see and players, around (cx, cz). Marks are scaled by k. */
@@ -1285,24 +1319,21 @@ export class Hud {
       ctx.arc(tx(a.center.x), tz(a.center.z), a.radius * s, 0, Math.PI * 2);
       ctx.stroke();
       ctx.setLineDash([]);
-      ctx.fillStyle = col;
-      ctx.beginPath();
-      ctx.arc(tx(a.center.x), tz(a.center.z), 3.5 * k, 0, Math.PI * 2);
-      ctx.fill();
+      drawIcon(ctx, ICONS.pigeon, tx(a.center.x), tz(a.center.z), 0.95 * k, col);
     }
     // Storm clouds: a dark patch, and a spark where a bolt is about to land.
     for (const st of sim.storms) {
       const at = stormPos(st, sim.time);
-      ctx.fillStyle = 'rgba(80, 86, 96, 0.45)';
+      const edge = STORMS[st.kind].radius * s;
+      ctx.fillStyle = st.kind === 'big' ? 'rgba(64, 70, 80, 0.55)' : 'rgba(120, 128, 140, 0.45)';
       ctx.strokeStyle = 'rgba(200, 210, 230, 0.7)';
       ctx.lineWidth = 1.5 * k;
       ctx.beginPath();
-      ctx.arc(tx(at.x), tz(at.z), STORM_RADIUS * s, 0, Math.PI * 2);
+      ctx.arc(tx(at.x), tz(at.z), edge, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
-      // Where it is heading.
+      // Where it is heading, and the kites that pull it.
       const go = Math.atan2(wrapDZ(st.to.z - st.from.z), wrapDX(st.to.x - st.from.x));
-      const edge = STORM_RADIUS * s;
       const [ax, ay] = [tx(at.x) + Math.cos(go) * (edge + 13 * k), tz(at.z) + Math.sin(go) * (edge + 13 * k)];
       ctx.fillStyle = 'rgba(225, 232, 245, 0.95)';
       ctx.beginPath();
@@ -1311,6 +1342,15 @@ export class Hud {
       ctx.lineTo(ax - Math.cos(go + 0.7) * 13 * k, ay - Math.sin(go + 0.7) * 13 * k);
       ctx.closePath();
       ctx.fill();
+      for (const p of me.ghost ? [] : sim.fliers(st)) {
+        ctx.strokeStyle = hex(p.color);
+        ctx.lineWidth = 1.5 * k;
+        ctx.beginPath();
+        ctx.moveTo(tx(p.pos.x), tz(p.pos.z));
+        ctx.lineTo(tx(at.x), tz(at.z));
+        ctx.stroke();
+      }
+      drawIcon(ctx, ICONS.storm, tx(at.x), tz(at.z), (st.kind === 'big' ? 1.4 : 0.9) * k, ICON_COLORS.storm);
       if (st.strike) {
         ctx.fillStyle = '#fff27a';
         ctx.beginPath();
@@ -1345,23 +1385,18 @@ export class Hud {
     for (const pg of sim.pigeons) {
       const live = pg.state === 'perched' || pg.state === 'flying' || pg.state === 'sky';
       if (this.view.debug ? !live || pg.leaving : (pg.state !== 'perched' && pg.state !== 'flying') || !sim.canSeePigeon(me, pg)) continue;
-      ctx.fillStyle = this.view.debug ? debugPigeon[pg.state]! : '#e8edf3';
-      ctx.fillRect(tx(pg.pos.x) - 1.5 * k, tz(pg.pos.z) - 1.5 * k, 3 * k, 3 * k);
+      drawIcon(ctx, ICONS.pigeon, tx(pg.pos.x), tz(pg.pos.z), 0.5 * k, this.view.debug ? debugPigeon[pg.state]! : '#e8edf3');
     }
-    // Hidden crowns: a square where the crown lies, was taken or last glinted (never where its wearer is, except in debug mode).
+    // Hidden crowns: where the crown lies, was taken or last glinted (never where its wearer is, except in debug mode).
     for (const c of sim.crowns) {
       if (!sim.hasCrown(c)) continue;
       const known = c.wearer === null || this.view.debug;
       const at = known ? c.pos : c.known.pos;
       ctx.globalAlpha = known ? 1 : Math.max(0.2, 1 - (sim.time - c.known.at) / CROWN_GLINT_EVERY);
-      ctx.fillStyle = CROWN;
-      ctx.strokeStyle = '#000';
-      ctx.lineWidth = k;
-      ctx.fillRect(tx(at.x) - 4 * k, tz(at.z) - 3 * k, 8 * k, 6 * k);
-      ctx.strokeRect(tx(at.x) - 4 * k, tz(at.z) - 3 * k, 8 * k, 6 * k);
+      drawIcon(ctx, ICONS.crown, tx(at.x), tz(at.z), 0.95 * k, CROWN);
       ctx.globalAlpha = 1;
     }
-    // Keep-up fields: a round post mark, and the ball when one is in the air.
+    // Keep-up fields, and the ball when one is in the air.
     for (const f of sim.fields) {
       const a = f.arena;
       const col = f.balls.length ? KEEPUP_COLORS.rally : f.reserve > 0 ? KEEPUP_COLORS.free : KEEPUP_COLORS.rest;
@@ -1370,35 +1405,23 @@ export class Hud {
       ctx.beginPath();
       ctx.arc(tx(a.center.x), tz(a.center.z), a.radius * s, 0, Math.PI * 2);
       ctx.stroke();
-      ctx.fillStyle = col;
-      ctx.beginPath();
-      ctx.arc(tx(a.center.x), tz(a.center.z), 3.5 * k, 0, Math.PI * 2);
-      ctx.fill();
+      drawIcon(ctx, ICONS.ball, tx(a.center.x), tz(a.center.z), 0.85 * k, col);
       for (const b of f.balls) {
         ctx.fillStyle = '#fff';
         ctx.strokeStyle = KEEPUP_COLORS.rally;
+        ctx.lineWidth = 2 * k;
         ctx.beginPath();
         ctx.arc(tx(b.pos.x), tz(b.pos.z), 3 * k, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
       }
     }
-    // The totems you found, as small diamonds: where you last saw them (fainter when out of sight).
+    // The totems you found: where you last saw them (fainter when out of sight).
     for (const [id, t] of this.memory.known) {
       if (ghostOnly(t.kind) && !me.ghost) continue; // the ghost world's: the living do not see them
       const live = sim.totems.find((x) => x.id === id);
       ctx.globalAlpha = live && sim.canSeeTotem(me, live) ? 1 : 0.6;
-      ctx.fillStyle = TOTEM_COLORS[t.kind];
-      ctx.strokeStyle = '#000';
-      ctx.lineWidth = k;
-      ctx.beginPath();
-      ctx.moveTo(tx(t.pos.x), tz(t.pos.z) - 5 * k);
-      ctx.lineTo(tx(t.pos.x) + 4 * k, tz(t.pos.z));
-      ctx.lineTo(tx(t.pos.x), tz(t.pos.z) + 5 * k);
-      ctx.lineTo(tx(t.pos.x) - 4 * k, tz(t.pos.z));
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
+      drawIcon(ctx, ICONS[t.kind], tx(t.pos.x), tz(t.pos.z), 0.95 * k, TOTEM_COLORS[t.kind]);
       ctx.globalAlpha = 1;
     }
     // Roads, under the buildings.
@@ -1414,28 +1437,28 @@ export class Hud {
         ctx.stroke();
       }
     }
-    // Buildings (for ghosts only the markets), each with the symbol of its kind, and a white rim when it is yours.
+    // Buildings (for ghosts only the markets), each with the sign of its kind, and a white rim when it is yours.
     for (const shack of sim.shacks) {
       if (me.ghost && !seenByGhosts(shack.kind)) continue;
       const spec = shackSpec(shack.kind);
-      ctx.fillStyle = hex(spec.color);
-      ctx.strokeStyle = shack.owner === me.id ? '#fff' : '#000';
-      ctx.lineWidth = (shack.owner === me.id ? 2 : 1) * k;
-      ctx.beginPath();
-      (spec.draw ?? drawHouse)({ ctx, x: tx(shack.pos.x), z: tz(shack.pos.z), k, s, shack });
+      const color = spec.signColor?.(shack) ?? spec.color;
+      const mine = shack.owner === me.id;
+      drawIcon(ctx, onTile(spec.sign, color), tx(shack.pos.x), tz(shack.pos.z), spec.signSize * k, hex(color), mine ? '#fff' : '#000', mine ? 2 : 1);
     }
 
-    // Contracts for the taking (a gold dot by who or what they hang on), and what you protect (a blue ring).
+    // Contracts for the taking (a little sheet by who or what they hang on), and what you protect (a blue ring).
     for (const o of sim.contracts) {
       const mine = o.kind === 'protect' && o.takers.includes(me.id);
       const at = mine ? sim.contractAt(o) : sim.openContract(me, o)?.at;
       if (!at) continue;
-      ctx.strokeStyle = mine ? CONTRACT_COLOR : '#5a3a00';
-      ctx.fillStyle = '#ffd54a';
-      ctx.lineWidth = (mine ? 2 : 1) * k;
+      if (!mine) {
+        drawIcon(ctx, ICONS.contract, tx(at.x) + 7 * k, tz(at.z) - 7 * k, 0.65 * k, ICON_COLORS.contract);
+        continue;
+      }
+      ctx.strokeStyle = CONTRACT_COLOR;
+      ctx.lineWidth = 2 * k;
       ctx.beginPath();
-      ctx.arc(tx(at.x) + (mine ? 0 : 5 * k), tz(at.z) - (mine ? 0 : 6 * k), (mine ? 9 : 2.8) * k, 0, Math.PI * 2);
-      if (!mine) ctx.fill();
+      ctx.arc(tx(at.x), tz(at.z), 9 * k, 0, Math.PI * 2);
       ctx.stroke();
     }
 
@@ -1463,30 +1486,15 @@ export class Hud {
 
     for (const m of sim.mushrooms) {
       if (!(this.view.debug ? m.state === 'growing' : sim.canSeeMushroom(me, m))) continue;
-      ctx.fillStyle = '#e8262c';
-      ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = 1.2 * k;
-      ctx.beginPath();
-      ctx.arc(tx(m.pos.x), tz(m.pos.z), 4 * k, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
+      drawIcon(ctx, ICONS.mushroom, tx(m.pos.x), tz(m.pos.z), 0.8 * k, ICON_COLORS.mushroom);
     }
     for (const d of sim.deer) {
       if (!alive(d) || !(this.view.debug || sim.canSeeDeer(me, d))) continue;
-      ctx.fillStyle = '#a8672f';
-      ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = 0.8 * k;
-      ctx.beginPath();
-      ctx.arc(tx(d.pos.x), tz(d.pos.z), 2.8 * k, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
+      drawIcon(ctx, ICONS.deer, tx(d.pos.x), tz(d.pos.z), 0.75 * k, ICON_COLORS.deer);
     }
     for (const f of sim.growingFlowers()) {
       if (!sim.canSee(me, f)) continue;
-      ctx.fillStyle = hex(f.color);
-      ctx.beginPath();
-      ctx.arc(tx(f.pos.x), tz(f.pos.z), 2.5 * k, 0, Math.PI * 2);
-      ctx.fill();
+      drawIcon(ctx, ICONS.flower, tx(f.pos.x), tz(f.pos.z), 0.6 * k, hex(f.color));
     }
     for (const p of sim.players) {
       if (!sim.canSeePlayer(me, p)) continue; // sneakers out of sight are not on the map either
@@ -1535,7 +1543,7 @@ export class Hud {
     ctx.stroke();
   }
 
-  private drawGoalPointer(ctx: CanvasRenderingContext2D, size: number, cx: number, cz: number, range: number) {
+  private drawGoalPointer(ctx: CanvasRenderingContext2D, size: number, cx: number, cz: number, range: number, k: number) {
     const sim = this.sim;
     const me = this.me;
 
@@ -1549,11 +1557,13 @@ export class Hud {
     const dz = goal ? wrapDZ(goal.z - cz) : 0;
     const d = Math.hypot(dx, dz);
     if (goal && d > range - 4) {
-      const ex = size / 2 + (dx / d) * (size / 2 - 10);
-      const ez = size / 2 + (dz / d) * (size / 2 - 10);
+      const ex = size / 2 + (dx / d) * (size / 2 - 10 * k);
+      const ez = size / 2 + (dz / d) * (size / 2 - 10 * k);
       ctx.save();
       ctx.translate(ex, ez);
       ctx.rotate(Math.atan2(dz, dx));
+      ctx.scale(k, k);
+      ctx.lineWidth = 1;
       ctx.fillStyle = goalColor;
       ctx.strokeStyle = '#000';
       ctx.beginPath();

@@ -164,6 +164,8 @@ type HostMessage =
   /** What changed in broadcast s. */
   | { t: 'd'; s: number; w: Delta }
   | { t: 'ping'; at: number }
+  /** The host's tab went into the background, which stops the game, or came back. */
+  | { t: 'away'; away: boolean }
   /** The host stops; this guest (client id) takes over. */
   | { t: 'handoff'; to: string };
 
@@ -382,12 +384,20 @@ export class Host {
     p.on('error', (err) => console.warn('host:', err.type, err.message));
     this.timers.push(window.setInterval(() => this.broadcast(), 1000 / SNAPSHOT_HZ));
     this.timers.push(window.setInterval(() => this.checkIn(), 2000));
+    document.addEventListener('visibilitychange', this.tellAway);
     if (this.opts.crowd && this.opts.ai) balanceBots(this.sim, this.opts.ai, this.opts.crowd, this.rng);
     this.onChange();
     return inviteLink(this.code);
   }
 
+  /** Tells the guests whether this tab is hidden: then the game stands still. */
+  private readonly tellAway = () => {
+    const fs = frames({ t: 'away', away: document.hidden } satisfies HostMessage);
+    for (const [conn, c] of this.conns) if (c.client !== undefined) send(conn, fs);
+  };
+
   stop() {
+    document.removeEventListener('visibilitychange', this.tellAway);
     for (const t of this.timers) clearInterval(t);
     this.timers = [];
     this.peer?.destroy();
@@ -510,6 +520,7 @@ export class Host {
     reply({ t: 'welcome', worldSeed: this.sim.world.seed, zone: this.sim.world.zone.id, id: p.id });
     if (!this.prev) this.prev = this.wire();
     reply({ t: 'f', s: this.seq, w: this.prev });
+    if (document.hidden) reply({ t: 'away', away: true });
     this.onChange();
   }
 
@@ -608,6 +619,7 @@ export class Host {
     this.meta.succession = [to, ...this.meta.succession.filter((c) => c !== to)];
     const fs = frames({ t: 'handoff', to } satisfies HostMessage);
     for (const [conn, c] of this.conns) if (c.client) send(conn, fs);
+    document.removeEventListener('visibilitychange', this.tellAway);
     for (const t of this.timers) clearInterval(t);
     this.timers = [];
     // Give the messages a moment to go out before the game id is freed for the new host.
@@ -724,6 +736,8 @@ export class Guest {
   mirror: WireState | null = null;
   sim: Sim | null = null;
   myId = -1;
+  /** The host's tab is in the background: the game stands still until it is back. */
+  hostAway = false;
   onLost: (lost: Lost) => void = () => {};
 
   /** @param watch Treat a host that is silent for 5 seconds as gone (public games). */
@@ -834,6 +848,7 @@ export class Guest {
       this.seq = msg.s;
       this.applyMirror();
     } else if (msg.t === 'ping') this.send({ t: 'pong', at: msg.at, stats: localStats() });
+    else if (msg.t === 'away') this.hostAway = msg.away;
     else if (msg.t === 'handoff') this.lose({ why: 'handoff', to: msg.to });
   }
 
@@ -918,6 +933,8 @@ export class Guest {
    * @param input What we pressed this step: a jump is drawn at once.
    */
   smooth(sim: Sim, dt: number, input?: PlayerInput) {
+    // Nothing moves on the host either.
+    if (this.hostAway) return;
     this.clock += dt;
     // The clock runs on between snapshots, so pigeons fly smoothly (the next snapshot resets it).
     sim.time += dt;
@@ -996,6 +1013,7 @@ export class Guest {
   disconnect() {
     if (this.watchdog !== null) clearInterval(this.watchdog);
     this.watchdog = null;
+    this.hostAway = false;
     this.attempt++;
     this.failAttempt = null;
     const c = this.conn;

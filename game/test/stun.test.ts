@@ -24,7 +24,7 @@ function run(sim: Sim, seconds: number, each?: () => void) {
 }
 
 function setup(storms = 0) {
-  const sim = new Sim(world, 3, { blooms: 0, storms });
+  const sim = new Sim(world, 3, { blooms: 0, storms: storms ? ['big'] : [] });
   for (const s of sim.storms) s.nextAt = Infinity;
   const at = storms ? stormPos(sim.storms[0], sim.time) : sim.world.findLand(new Rng(1), v(0, 0), 0, 50);
   const a = sim.addPlayer({ name: 'Ann', color: 0, skills, isHuman: true, pos: add(at, v(0, -8)) });

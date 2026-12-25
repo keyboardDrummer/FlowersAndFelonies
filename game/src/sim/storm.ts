@@ -9,18 +9,33 @@
  */
 import { along, Vec2 } from './math';
 
-/** How far from its middle a storm reaches (meters): where bolts can land. */
-export const STORM_RADIUS = 20;
-/** Meters a second: slower than walking, so you can always get out from under it. */
-export const STORM_SPEED = 1.6;
+export type StormKind = 'light' | 'big';
+
+export interface StormSpec {
+  /** How players call it. */
+  name: string;
+  /** How far from its middle it reaches (meters): where bolts can land. */
+  radius: number;
+  /** Meters a second: slower than walking, so you can always get out from under it. */
+  speed: number;
+  /** Seconds between one bolt landing and the next being aimed: at least, and at most. */
+  strikeEvery: [number, number];
+  /** How many kites on the same side it takes to pull it along... */
+  kites: number;
+  /** ...and how hard they must pull for that, all together. One kite pulls with 1, and those that stand apart a bit less together. */
+  pull: number;
+}
+
+/** A light storm is small and fast, and follows a single kite. A big one is slow, and stays over a village for long: that takes a team. */
+export const STORMS: Record<StormKind, StormSpec> = {
+  light: { name: 'light storm', radius: 10, speed: 3, strikeEvery: [2, 4], kites: 1, pull: 0.5 },
+  big: { name: 'big storm', radius: 25, speed: 1, strikeEvery: [0.6, 2.2], kites: 4, pull: 3.2 },
+};
 /** How far a storm goes before it turns (meters). */
 export const STORM_LEG_MIN = 50;
 export const STORM_LEG_MAX = 130;
 /** How high the cloud hangs over the ground (meters). */
 export const STORM_HEIGHT = 15;
-/** Seconds between one bolt and the next being aimed. */
-export const STRIKE_EVERY_MIN = 0.6;
-export const STRIKE_EVERY_MAX = 2.2;
 /** Seconds from the mark on the ground to the bolt. */
 export const STRIKE_WARNING = 1.2;
 /** How close to the mark a bolt kills (meters). */
@@ -60,6 +75,7 @@ export interface Glass {
 
 export interface Storm {
   id: number;
+  kind: StormKind;
   from: Vec2;
   to: Vec2;
   leftAt: number;
@@ -68,6 +84,8 @@ export interface Storm {
   nextAt: number;
   /** The coming bolt: where it lands, and when. Marked on the ground until then. */
   strike: { pos: Vec2; at: number } | null;
+  /** In a mixed world: the strip of its zone, where the wind takes it back to when kites pulled it out. */
+  strip?: number;
 }
 
 /** The middle of a storm at a given time. */

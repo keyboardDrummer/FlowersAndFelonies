@@ -1,4 +1,4 @@
-/** Storms, lightning, lightning rods and lightning glass (the numbers are in ../storm.ts). */
+/** Storms, lightning and lightning glass (the numbers are in ../storm.ts). */
 import {
   add,
   dist,
@@ -9,7 +9,7 @@ import {
   within,
   wrap,
 } from '../math';
-import { ROD_REACH, Shack, shackRadius } from '../shacks';
+import { shackRadius } from '../shacks';
 import type { Sim, SimOptions } from '../sim';
 import {
   BURN_RADIUS,
@@ -19,12 +19,10 @@ import {
   Storm,
   STORM_LEG_MAX,
   STORM_LEG_MIN,
-  STORM_RADIUS,
-  STORM_SPEED,
+  StormKind,
   stormPos,
+  STORMS,
   STRIKE_AIMED,
-  STRIKE_EVERY_MAX,
-  STRIKE_EVERY_MIN,
   STRIKE_LEAD,
   STRIKE_RADIUS,
   STRIKE_WARNING,
@@ -54,30 +52,30 @@ export class StormRules extends OnSim {
     // Storms start anywhere but near the start (in a mixed world: in their own zone). Their own random numbers too.
     this.stormRng = new Rng(seed * 86028121 + 13);
     for (const { zone, region } of world.regions) {
-      for (let i = 0; i < (opts.storms ?? zone.storms ?? 0); i++) {
+      for (const kind of opts.storms ?? zone.storms ?? []) {
         const at =
           region === undefined
-            ? world.findLand(this.stormRng, world.spawnPoint, STORM_RADIUS + 40, world.halfSize)
+            ? world.findLand(this.stormRng, world.spawnPoint, STORMS[kind].radius + 40, world.halfSize)
             : world.findLand(this.stormRng, world.pointIn(this.stormRng, region), 0, 10, region);
-        this.addStorm(at);
+        this.addStorm(kind, at);
       }
     }
   }
 
   /** A new storm here; it heads for `to`, if given, and wanders off from there. */
-  addStorm(this: Sim, at: Vec2, to?: Vec2): Storm {
-    const s: Storm = { id: this.storms.length + 1, from: { ...at }, to: { ...at }, leftAt: this.time, arrivesAt: this.time, nextAt: this.time + this.stormRng.range(STRIKE_EVERY_MIN, STRIKE_EVERY_MAX), strike: null };
+  addStorm(this: Sim, kind: StormKind, at: Vec2, to?: Vec2): Storm {
+    const s: Storm = { id: this.storms.length + 1, kind, from: { ...at }, to: { ...at }, leftAt: this.time, arrivesAt: this.time, nextAt: this.time + this.stormRng.range(...STORMS[kind].strikeEvery), strike: null, strip: this.world.regionOf(at) };
     this.storms.push(s);
     if (to) {
       s.to = wrap(to);
-      s.arrivesAt = this.time + dist(s.from, s.to) / STORM_SPEED;
+      s.arrivesAt = this.time + dist(s.from, s.to) / STORMS[kind].speed;
     } else this.sendStorm(s);
     return s;
   }
 
   /** Under which storm a spot is, if any. */
   stormOver(this: Sim, pos: Vec2): Storm | undefined {
-    return this.storms.find((s) => within(pos, stormPos(s, this.time), STORM_RADIUS));
+    return this.storms.find((s) => within(pos, stormPos(s, this.time), STORMS[s.kind].radius));
   }
 
   /** The bolt about to land closest to a spot, if one lands within this distance of it. */
@@ -87,55 +85,24 @@ export class StormRules extends OnSim {
     return best;
   }
 
-  /** The lightning rod that guards a building (a rod guards itself), if any: the nearest. */
-  rodFor(this: Sim, x: Shack): Shack | undefined {
-    let best: Shack | undefined;
-    for (const r of this.shacks) if (r.kind === 'rod' && within(r.pos, x.pos, ROD_REACH) && (!best || dist(r.pos, x.pos) < dist(best.pos, x.pos))) best = r;
-    return best;
-  }
-
-  /** Whether a storm reaches a lightning rod or anything it guards: then the storm is coming by it. */
-  stormAtRod(this: Sim, r: Shack): boolean {
-    return this.storms.some((s) => dist(r.pos, stormPos(s, this.time)) <= STORM_RADIUS + ROD_REACH);
-  }
-
-  /**
-   * A lightning rod is good for one storm: once one comes by, it is spent, and when that storm has gone it is gone too.
-   * (Guests see a spent rod, but only the host takes it away.)
-   */
-  stepRods(this: Sim) {
-    for (const r of [...this.shacks]) {
-      if (r.kind !== 'rod') continue;
-      if (this.stormAtRod(r)) r.spent = true;
-      else if (r.spent) {
-        this.shacks.splice(this.shacks.indexOf(r), 1);
-        const name = r.owner < 0 ? 'A lightning rod' : `${r.ownerName}'s lightning rod`;
-        this.log('rodSpent', `${name} has had its storm`, 'info', [r.owner], r.pos);
-      }
-    }
-  }
-
   stepStorms(this: Sim) {
     const rng = this.stormRng;
-    this.stepRods();
     this.stepGlass();
     for (const s of this.storms) {
+      const { radius, strikeEvery } = STORMS[s.kind];
       if (this.time >= s.arrivesAt) this.sendStorm(s);
       if (s.strike && this.time >= s.strike.at) {
         this.lightning(s.strike.pos);
         s.strike = null;
-        s.nextAt = this.time + rng.range(STRIKE_EVERY_MIN, STRIKE_EVERY_MAX);
+        s.nextAt = this.time + rng.range(...strikeEvery);
       }
       if (!s.strike && this.time >= s.nextAt) {
         const c = stormPos(s, this.time);
         // Now and then at someone under the cloud: the bolt lands where they will be if they keep going, so they have to turn or
         // stop to get away (which on the wet ground only sprint boots do quickly). Otherwise anywhere under it. Never at a
         // building: those it hits by accident, each as often, whatever stands around it. So nothing can be built to draw the bolts.
-        const people = this.players.filter((p) => !p.ghost && within(p.pos, c, STORM_RADIUS)).map((p) => wrap(add(p.pos, scale(p.vel, STRIKE_WARNING * STRIKE_LEAD))));
-        let pos = people.length && rng.next() < STRIKE_AIMED ? { ...rng.pick(people) } : wrap(add(c, scale(fromHeading(rng.range(0, Math.PI * 2)), STORM_RADIUS * Math.sqrt(rng.next()))));
-        // A bolt that would hit a guarded building goes to its lightning rod instead: woe to whoever stands by the rod.
-        const guarded = this.shacks.find((x) => within(x.pos, pos, BURN_RADIUS + shackRadius(x)) && this.rodFor(x));
-        if (guarded) pos = { ...this.rodFor(guarded)!.pos };
+        const people = this.players.filter((p) => !p.ghost && within(p.pos, c, radius)).map((p) => wrap(add(p.pos, scale(p.vel, STRIKE_WARNING * STRIKE_LEAD))));
+        const pos = people.length && rng.next() < STRIKE_AIMED ? { ...rng.pick(people) } : wrap(add(c, scale(fromHeading(rng.range(0, Math.PI * 2)), radius * Math.sqrt(rng.next()))));
         s.strike = { pos, at: this.time + STRIKE_WARNING };
       }
     }
@@ -169,13 +136,13 @@ export class StormRules extends OnSim {
     }
   }
 
-  /** Sends a storm from where it is to somewhere else, anywhere on the map (in a mixed world: in its own zone, and so is the straight way there). */
+  /** Sends a storm from where it is to somewhere else, anywhere on the map (in a mixed world: in its own zone, also when kites pulled it out of there). */
   sendStorm(this: Sim, s: Storm) {
     const rng = this.stormRng;
     const from = stormPos(s, this.time);
-    s.to = this.world.pointNear(rng, from, STORM_LEG_MIN, STORM_LEG_MAX, this.world.regionOf(from));
+    s.to = this.world.pointNear(rng, from, STORM_LEG_MIN, STORM_LEG_MAX, s.strip);
     s.from = from;
     s.leftAt = this.time;
-    s.arrivesAt = this.time + dist(s.from, s.to) / STORM_SPEED;
+    s.arrivesAt = this.time + dist(s.from, s.to) / STORMS[s.kind].speed;
   }
 }

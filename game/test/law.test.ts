@@ -24,7 +24,7 @@ const lawTotems = (sim: Sim) => sim.totems.filter((t) => t.kind === 'law');
 
 /** Bea killed Ann, on no quest (or on this one), and Ann comes back at a revival totem, or at another kind. Cy stands by. */
 function setup(kind: Totem['kind'] = 'revive', quest: Player['quest'] = null) {
-  const sim = new Sim(world, 5, { storms: 0 });
+  const sim = new Sim(world, 5, { storms: [] });
   const join = (name: string, x: number) => sim.addPlayer({ name, color: 0, skills, isHuman: true, pos: add(world.spawnPoint, v(x, 0)) });
   const [ann, bea, cy] = [join('Ann', 0), join('Bea', 60), join('Cy', -60)];
   for (const p of [ann, bea, cy]) p.coins = 1000;

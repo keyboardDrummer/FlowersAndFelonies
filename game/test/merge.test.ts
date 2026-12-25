@@ -53,7 +53,6 @@ describe('merging the fixed pieces of a model', () => {
         const shack = buildShack(kind, hp);
         expect(meshes(shack).length, `${kind} ${hp}`).toBeLessThanOrEqual(8);
         expect(!!shack.getObjectByName('sign'), `${kind} ${hp}`).toBe(hp > 1);
-        expect(!!shack.getObjectByName('charge')).toBe(kind === 'rod');
         if (kind === 'fun') expect(!!shack.getObjectByName('display')).toBe(hp > 1);
       }
     }

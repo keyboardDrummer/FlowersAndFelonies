@@ -535,6 +535,7 @@ function run(
         : e.type === 'mushroom' ? (byMe ? 'loot' : null)
         : e.type === 'deer' ? (mine ? 'loot' : null)
         : e.type === 'glass' ? (byMe ? 'loot' : null)
+        : e.type === 'kite' ? (byMe || close(e.at, 20) ? 'raise' : null)
         : e.type === 'trample' ? (byMe || near(actor) ? 'trample' : null)
         : e.type === 'quest' ? (byMe ? 'quest' : close(e.at, 40) ? 'questFar' : null)
         : e.type === 'swing' ? (byMe || close(e.at, 25) ? (e.weapon === 'spear' ? 'spear' : e.weapon === 'axe' ? 'axe' : 'swing') : null)
@@ -653,6 +654,7 @@ function run(
     view.previewRoads(roadPlan);
     view.update(dt, now / 1000);
     hud.update(dt);
+    $('host-away').style.display = ((debug.session as PublicSession | undefined)?.guest ?? (debug.guest as Guest | undefined))?.hostAway ? 'block' : 'none';
     shop.update();
     shack.update();
     monument.update();

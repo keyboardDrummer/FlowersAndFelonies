@@ -25,7 +25,7 @@ const DT = 1 / 20;
 const skills = { sight: 4, sixthSense: 4, running: 4 };
 
 function setup() {
-  const sim = new Sim(new World(5, undefined, zoneOf('start')), 6, { storms: 0 });
+  const sim = new Sim(new World(5, undefined, zoneOf('start')), 6, { storms: [] });
   sim.shacks.length = 0;
   const [a, b, c] = ['Ann', 'Ben', 'Cas'].map((name, i) => sim.addPlayer({ name, color: 0, skills, isHuman: true, pos: v(i * 5, 0) }));
   return { sim, a, b, c };
@@ -88,7 +88,7 @@ describe('villages', () => {
     sim.placeShack('melee', v(50, 40), 0, b);
     sim.placeShack('fun', v(60, 40), 0, b);
     sim.placeShack('ranged', v(-60, 40), 0, a);
-    sim.placeShack('rod', v(-55, 40), 0, a);
+    sim.placeShack('waypoint', v(-55, 40), 0, a);
     const [one, ...more] = villages(sim.shacks);
     expect(more).toEqual([]);
     expect(one.shops.map((s) => s.kind)).toEqual(['boots', 'melee', 'fun']);

@@ -40,7 +40,7 @@ import {
 } from './rules';
 import { COINS_PER_SHACK } from './shacks';
 import { senseMax, staminaMax } from './skills';
-import { COINS_PER_GLASS } from './storm';
+import { COINS_PER_GLASS, StormKind } from './storm';
 import { Weapon } from './weapons';
 import { Arena, insideArena, World } from './world';
 import { Zone, zonePay } from './zones';
@@ -93,7 +93,7 @@ export interface SimOptions {
   ballFields?: number;
   crowns?: number;
   totems?: Partial<Record<TotemKind, number>>;
-  storms?: number;
+  storms?: StormKind[];
 }
 
 const ORDER_NAMES = Object.keys(ORDERS) as OrderName[];
@@ -178,6 +178,7 @@ export class Sim {
       pickTarget: null,
       pickProgress: 0,
       crown: null,
+      kite: null,
       steal: null,
       robbed: null,
       coins: wardrobe.coins,
@@ -317,6 +318,7 @@ export class Sim {
     this.stepBlooms();
     this.stepMushrooms();
     this.stepCrowns();
+    this.stepKites();
     this.stepStorms();
     for (const r of this.ranges) this.updateShoot(r, dt);
     this.duelHands();

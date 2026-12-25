@@ -1,8 +1,9 @@
 import { within } from '../sim/math';
 import { isShop } from '../sim/shacks';
-import { building, drawDot } from './building';
+import { building } from './building';
 import { pct } from './format';
 import { roadNode, roadsText } from './waypoint';
+import { SIGNS } from '../mapIcons';
 
 /** Half a shack. Its roads come on top, by the meter (see roadCost). */
 export const TOWN_COST = 200;
@@ -23,7 +24,7 @@ export const TOWER_HEIGHT = 5;
 export const townSquare = building({
   ...roadNode,
   id: 'town',
-  key: 10,
+  key: 9,
   name: 'Town square',
   article: 'a town square',
   blurb: `Name your town. Shops within ${TOWN_REACH} m earn ${pct(TOWN_BOOST - 1)} more, and roads run to it.`,
@@ -43,12 +44,7 @@ export const townSquare = building({
     return ` (${n ? `${n === 1 ? '1 shop' : `${n} shops`} within ${TOWN_REACH} m` : 'no shop within reach yet'})${roadsText(plan)}`;
   },
   legend: 'town square',
-  // A paved circle with a square in it.
-  draw(m) {
-    drawDot(5.5)(m);
-    m.ctx.fillStyle = '#fff3c4';
-    m.ctx.fillRect(m.x - 2 * m.k, m.z - 2 * m.k, 4 * m.k, 4 * m.k);
-  },
+  sign: SIGNS.tower,
   manual: {
     look: 'a wide paved circle with a clock tower that bears the name of the town',
     use: 'see <i>Town squares</i>',

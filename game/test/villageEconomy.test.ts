@@ -27,6 +27,7 @@ describe.runIf(env.VILLAGES)('villages in the start zone', () => {
     const sim = new Sim(new World(seed, undefined, zone), seed + 1, worldOptionsFor(40));
     const ai = new AIDirector(sim, seed + 2);
     populate(sim, ai, { humanName: 'H', humanSkills: { sight: 4, sixthSense: 4, running: 4 }, bots: 39 });
+    if (env.KITES === 'off') for (const b of ai.brains) b.kiter.on = false;
     if (env.ROADS === 'off') for (const b of ai.brains) b.keeper.roads = false;
     const n: Record<string, number> = {};
     const add = (k: string, x = 1) => (n[k] = (n[k] ?? 0) + x);
@@ -44,9 +45,22 @@ describe.runIf(env.VILLAGES)('villages in the start zone', () => {
       if (on && weapon === 'lightning') add('struck');
       kill(p, by, weapon);
     };
+    // Which storm burns down how many shops.
+    let bolt: string | undefined;
+    const lightning = sim.lightning.bind(sim);
+    sim.lightning = (pos) => {
+      bolt = sim.storms.find((s) => s.strike?.pos === pos)?.kind;
+      lightning(pos);
+      bolt = undefined;
+    };
+    const hitShack = sim.hitShack.bind(sim);
+    sim.hitShack = (s, ...rest) => {
+      hitShack(s, ...rest);
+      if (on && bolt && isShop(s.kind) && s.owner >= 0 && !sim.shacks.includes(s)) add(`burned ${bolt}`);
+    };
     const log = sim.log.bind(sim);
     sim.log = (type, ...rest) => {
-      if (on && (type === 'glass' || type === 'lightning')) add(type);
+      if (on && (type === 'glass' || type === 'kite' || type === 'lightning')) add(type);
       log(type, ...rest);
     };
     /** Whether a road leads to a place: one of its ends is there. */
@@ -125,6 +139,14 @@ describe.runIf(env.VILLAGES)('villages in the start zone', () => {
         add('shops', shops.length / secs);
         add('lone', (shops.length - inVillage.size) / secs);
         add('roads', sim.roads.roads.length / secs);
+        for (const s of sim.storms) {
+          const { moves } = sim.pull(s);
+          const n = sim.fliers(s).length;
+          const each = sim.storms.filter((x) => x.kind === s.kind).length;
+          if (n) add(`${moves ? 'pulled' : 'stuck'} ${s.kind}`, 1 / secs / each);
+          if (moves) add(`crew ${s.kind}`, n);
+          if (moves) add(`crews ${s.kind}`);
+        }
         add('waypoints', sim.shacks.filter((s) => s.kind === 'waypoint').length / secs);
         for (const p of sim.players) if (!p.ghost && !p.ride && sim.roads.on(p.pos)) add('onRoad', 1 / secs);
         for (const p of sim.players) if (!p.ghost && p.boots !== 'plain') add('booted', 1 / secs / 40);
