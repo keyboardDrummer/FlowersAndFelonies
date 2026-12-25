@@ -1,5 +1,6 @@
 import { building } from './building';
 import { WEAPON_SHARE, weaponsOf, weaponStock } from './weaponShop';
+import { SIGNS } from '../mapIcons';
 
 export const smithy = building({
   id: 'melee',
@@ -12,6 +13,7 @@ export const smithy = building({
   playersPer: 20,
   stock: (me, now, pictures, asks) => weaponStock(weaponsOf(false), me, now, pictures, asks),
   legend: 'smithy',
+  sign: SIGNS.sword,
   manual: {
     look: 'an orange gable roof and a chimney',
     use: 'melee weapons and the shield',

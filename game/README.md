@@ -28,7 +28,7 @@ repository settings with **GitHub Actions** as the source).
 
 Multiplayer is hosted in a browser, so there is no game server to run. The start screen offers two kinds of game.
 
-Both are played in a **zone** (see [Zones](#zones)): start (shown to players as **Meadows**), average or warzone (**Frozen Hell**). Each zone is a separate world with
+Both are played in a **zone** (see [Zones](#zones)): start (shown to players as **Meadows**), average (**Midland**) or warzone (**Frozen Hell**). Each zone is a separate world with
 its own public games.
 
 **Public game** (the default). Everyone who picks the same zone plays together in its public game 1, which always has 40
