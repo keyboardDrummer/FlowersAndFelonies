@@ -518,7 +518,15 @@ Estimates only: nothing here was tuned with a simulation yet.
 **When a road pays off for its builder.** L meters of road cost L · `ROAD_METER_COST` + a waypoint (30) per piece. Walking them
 saves t = (L / `WALK_SPEED`) · (1 − 1 / `ROAD_SPEED`) = L · 0.048 s. At about 130 coins a minute (see Income) that is worth 0.10 coins
 per meter. With pieces of 40 m a road costs 1.75 coins per meter, so it pays its builder back after about **17 walks**; for everyone
-together sooner. In the start zone it burns after about as long as a shack does (L ≈ 10 to 12 min, above).
+together sooner.
+
+**Upkeep.** Storms no longer burn waypoints (decided); they need upkeep instead (decided), at `UPKEEP_EVERY` = 1 coin every 20 s after the first
+5 minutes (`UPKEEP_FREE`). The numbers are proposed. That is 3 coins a minute, or 30 in 10 minutes: what a waypoint costs, in about the time
+it used to stand before it burned. It is 2% of the income of an average player (130 a minute), and pays off when a piece of 40 m is walked about every 80 s,
+by anyone (a walk saves some 4 coins).
+
+- The coins paid ahead are safe from devils and thieves, also for a rich player who wants to hide them. Only someone else can bring the waypoint down to
+  get them out, or whoever paid by leaving the game.
 
 **When a pair of teleporters pays off.** It costs 3000. A trip saves at most the walk across half the map, 160 m or 38 s: about 80 coins.
 So it takes about **37 trips**: something for a rich player, or for a group.
