@@ -34,8 +34,6 @@ import {
   SHACK_RANGE,
   ShackKind,
   shackSpec,
-  SHOP_UPKEEP,
-  SHOP_UPKEEP_EVERY,
   TOWN_BOOST,
   UPKEEP_REACH,
   WAYPOINT_COST,
@@ -309,8 +307,8 @@ export class Keeper {
       for (const kind of shortages) {
         if (!TRADE[kind] || this.crowded(kind, square)) continue;
         const earns = bestLevel(sim, kind, square, me.id).earns * LIFE * (1 + COMPANY * company) * (townAt(sim.shacks, square) ? TOWN_BOOST : 1) * Math.exp(rng.range(-0.2, 0.2));
-        const upkeep = (SHOP_UPKEEP * 60 * LIFE) / SHOP_UPKEEP_EVERY;
-        const score = earns - upkeep - SHACK_COST - dist(me.pos, square) * WALK_COIN;
+        // (Not the upkeep: what it expects to earn is on the low side, and in Frozen Hell bots then build too little for two villages.)
+        const score = earns - SHACK_COST - dist(me.pos, square) * WALK_COIN;
         if (score > 0 && (!best || score > best.score)) best = { kind, square, score };
       }
     }

@@ -99,7 +99,7 @@ It builds where it happens to be. Bots build no vehicle shops or teleporters: th
 - **The village defends itself.** An armed bot without a quest goes for a devil it sees within 40 m that is within 45 m of its village: 50% of the peaceful and all of the aggressive ones. They give up after 15 seconds without a fresh look.
 - **In a melee** a bot with a friend in the way walks around the enemy until it can strike.
 
-**Prices.** Every two and a half minutes, between two games, a bot passes by its shops and sets the prices to what would earn the most from the players around, given what other shops ask: at most 10% up or down at a time (a new shop: anything). As customers, bots count a dearer shop as further away: 1 coin is 2 meters. The 8 coins a minute of upkeep for each of their shops go from their pocket by themselves; a bot counts them when it decides whether to build, and then does not think about them.
+**Prices.** Every two and a half minutes, between two games, a bot passes by its shops and sets the prices to what would earn the most from the players around, given what other shops ask: at most 10% up or down at a time (a new shop: anything). As customers, bots count a dearer shop as further away: 1 coin is 2 meters. The 8 coins a minute of upkeep for each of their shops go from their pocket by themselves; bots do not think about them, also not when they decide whether to build.
 
 On top of its type, a bot has three traits:
 
