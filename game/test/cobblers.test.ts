@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { AIDirector } from '../src/sim/ai';
 import { populate, worldOptionsFor } from '../src/sim/roster';
 import { Sim } from '../src/sim/sim';
-import { Shack } from '../src/sim/shacks';
+import { Shack, SHOP_UPKEEP, SHOP_UPKEEP_EVERY } from '../src/sim/shacks';
 import { World } from '../src/sim/world';
 import { zoneOf } from '../src/sim/zones';
 
@@ -86,7 +86,7 @@ function run(cobblers: number, seed: number): Run {
 describe.runIf(env.COBBLERS)('cobbler economy in the start zone', () => {
   it('plays one game', () => {
     const r = run(Number(env.COBBLERS), Number(env.SEED ?? 3));
-    console.log(`RESULT ${JSON.stringify(r)}`);
+    console.log(`RESULT ${JSON.stringify({ ...r, upkeep: (SHOP_UPKEEP * 60) / SHOP_UPKEEP_EVERY })}`);
     expect(r.sharePerMinute).toBeGreaterThan(0);
   }, 600_000);
 });
