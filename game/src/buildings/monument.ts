@@ -11,6 +11,7 @@ import {
   POSES,
 } from '../sim/monuments';
 import { building, COINS_PER_SHACK } from './building';
+import { SIGNS } from '../mapIcons';
 
 /** A statue of its builder, of the size they choose, which sets what it costs and takes (the numbers are in ../sim/monuments.ts). */
 export const monument = building({
@@ -36,16 +37,9 @@ export const monument = building({
   burns: false,
   chips: ({ monument: m }) => [m ? finishSpec(m.finish).color : 0xa9a79f, 0x8f8d86, 0x5c5a55],
   legend: 'monument',
-  // A little statue on a plinth, in what it is made of.
-  draw({ ctx, x, z, k, shack }) {
-    if (shack.monument) ctx.fillStyle = `#${finishSpec(shack.monument.finish).color.toString(16).padStart(6, '0')}`;
-    ctx.rect(x - 5 * k, z + 3 * k, 10 * k, 3 * k);
-    ctx.rect(x - 2 * k, z - 3 * k, 4 * k, 6 * k);
-    ctx.moveTo(x + 2.5 * k, z - 5.5 * k);
-    ctx.arc(x, z - 5.5 * k, 2.5 * k, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.fill();
-  },
+  sign: SIGNS.statue,
+  // In what it is made of.
+  signColor: ({ monument: m }) => finishSpec(m?.finish ?? 'stone').color,
   manual: {
     look: 'a statue on a plinth, with a donation box',
     use: 'see <i>Monuments</i>',

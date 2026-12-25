@@ -14,7 +14,7 @@ import {
 } from '../src/sim/math';
 import { botProfiles } from '../src/sim/roster';
 import { emptyInput, Player, Sim } from '../src/sim/sim';
-import { STORM_RADIUS, stormPos } from '../src/sim/storm';
+import { StormKind, stormPos, STORMS } from '../src/sim/storm';
 import { World } from '../src/sim/world';
 
 const skills = { sight: 4, sixthSense: 4, running: 4 };
@@ -22,17 +22,17 @@ const DT = 1 / 20;
 const world = new World(7);
 const EAST = v(1, 0);
 const WEST = v(-1, 0);
-const none = { blooms: 0, mushrooms: 0, herds: 0, shootSpots: 0, ballFields: 0, crowns: 0, storms: 1, totems: { devil: 0, angel: 0, survival: 0 } };
+const none = { blooms: 0, mushrooms: 0, herds: 0, shootSpots: 0, ballFields: 0, crowns: 0, totems: { devil: 0, angel: 0, survival: 0 } };
 
 /** A storm that stands still and does not strike, and someone just outside it on each of these sides. */
-function setup(sides: Vec2[]) {
-  const sim = new Sim(world, 3, none);
+function setup(sides: Vec2[], kind: StormKind = 'big') {
+  const sim = new Sim(world, 3, { ...none, storms: [kind] });
   const storm = sim.storms[0];
   storm.nextAt = Infinity;
   storm.from = storm.to = stormPos(storm, sim.time);
   storm.arrivesAt = Infinity;
   const c = { ...storm.from };
-  const fliers = sides.map((d, i) => sim.addPlayer({ name: `P${i}`, color: 0, skills, isHuman: true, pos: add(c, add(scale(d, STORM_RADIUS + 3), v(0, i * 1.5))) }));
+  const fliers = sides.map((d, i) => sim.addPlayer({ name: `P${i}`, color: 0, skills, isHuman: true, pos: add(c, add(scale(d, STORMS[kind].radius + 3), v(0, i * 1.5))) }));
   return { sim, storm, c, fliers };
 }
 const press = (sim: Sim, p: Player, input: object) => {
@@ -48,29 +48,45 @@ const run = (sim: Sim, seconds: number, each: () => void = () => {}) => {
 };
 
 describe('storm kites', () => {
-  it('one kite does nothing, two on the same side pull the storm, for no coins', () => {
-    const { sim, storm, c, fliers } = setup([EAST, EAST]);
+  it('one kite pulls a light storm, and one on the other side stops that', () => {
+    const { sim, storm, c, fliers } = setup([EAST, WEST], 'light');
     press(sim, fliers[0], { kite: true });
+    run(sim, 3);
+    expect(sub(stormPos(storm, sim.time), c).x).toBeGreaterThan(6);
+    const even = setup([EAST, WEST, EAST], 'light');
+    // (Straight across from each other.)
+    even.fliers[1].pos.z = even.fliers[0].pos.z = even.c.z;
+    for (const p of even.fliers.slice(0, 2)) p.kite = even.storm.id;
+    run(even.sim, 3);
+    expect(dist(stormPos(even.storm, even.sim.time), even.c)).toBe(0);
+    press(even.sim, even.fliers[2], { kite: true });
+    run(even.sim, 2);
+    expect(stormPos(even.storm, even.sim.time).x).toBeGreaterThan(even.c.x + 3);
+  });
+
+  it('three kites do nothing to a big storm, four on the same side pull it, for no coins', () => {
+    const { sim, storm, c, fliers } = setup([EAST, EAST, EAST, EAST]);
+    for (const p of fliers.slice(0, 3)) press(sim, p, { kite: true });
     expect(fliers[0].kite).toBe(storm.id);
     run(sim, 5);
     expect(dist(stormPos(storm, sim.time), c)).toBe(0);
-    press(sim, fliers[1], { kite: true });
-    run(sim, 8);
+    press(sim, fliers[3], { kite: true });
+    run(sim, 12);
     const gone = sub(stormPos(storm, sim.time), c);
     expect(gone.x).toBeGreaterThan(10);
-    expect(Math.abs(gone.z)).toBeLessThan(3);
+    expect(Math.abs(gone.z)).toBeLessThan(4);
     for (const p of fliers) expect(p.coins).toBe(0);
   });
 
   it('kites on opposite sides cancel out, and the bigger team wins', () => {
-    const even = setup([EAST, EAST, WEST, WEST]);
+    const even = setup([EAST, EAST, EAST, EAST, WEST, WEST, WEST, WEST]);
     for (const p of even.fliers) press(even.sim, p, { kite: true });
     const at = stormPos(even.storm, even.sim.time);
     even.storm.from = even.storm.to = at;
     even.storm.arrivesAt = Infinity;
     run(even.sim, 5);
     expect(dist(stormPos(even.storm, even.sim.time), at)).toBeLessThan(1);
-    const { sim, storm, c, fliers } = setup([WEST, EAST, EAST, EAST]);
+    const { sim, storm, c, fliers } = setup([WEST, EAST, EAST, EAST, EAST, EAST]);
     for (const p of fliers) press(sim, p, { kite: true });
     run(sim, 5);
     expect(stormPos(storm, sim.time).x).toBeGreaterThan(c.x + 3);
@@ -90,7 +106,7 @@ describe('storm kites', () => {
     run(sim, 2);
     press(sim, p, { kite: true });
     expect(p.kite).not.toBeNull();
-    p.pos = add(c, scale(EAST, KITE_STRING + 1));
+    p.pos = add(c, scale(EAST, STORMS.big.radius + KITE_STRING + 1));
     run(sim, 0.1);
     expect(p.kite).toBeNull();
     // Too far to put one up as well.
@@ -119,12 +135,12 @@ describe('bots and kites', () => {
     return { ai, bots };
   };
 
-  it('come to help someone who flies a kite alone, on the same side', () => {
+  it('come to help someone with too few kites, on the same side', () => {
     const { sim, storm, c, fliers } = setup([EAST]);
-    const { ai } = crowd(sim, add(c, v(STORM_RADIUS + 15, 8)), 4);
+    const { ai } = crowd(sim, add(c, v(STORMS.big.radius + 15, 8)), 7);
     press(sim, fliers[0], { kite: true });
     let pulled = false;
-    run(sim, 25, () => {
+    run(sim, 40, () => {
       ai.update(DT);
       pulled ||= sim.pull(storm).moves;
     });
@@ -132,23 +148,24 @@ describe('bots and kites', () => {
     expect(stormPos(storm, sim.time).x).toBeGreaterThan(c.x);
   });
 
-  it('pull a storm away from their shop, but not without help', () => {
-    const play = (others: number) => {
-      const { sim, storm, c } = setup([]);
+  it('pull a light storm away from their shop on their own, and a big one with help', () => {
+    const play = (others: number, kind: StormKind) => {
+      const { sim, storm, c } = setup([], kind);
       const shop = add(c, scale(fromHeading(heading(WEST)), 60));
       const { ai, bots } = crowd(sim, add(shop, v(15, 5)), 1 + others);
       sim.placeShack('boots', shop, 0, bots[0]);
       storm.to = shop;
       storm.leftAt = sim.time;
-      storm.arrivesAt = sim.time + 60 / 1.6;
+      storm.arrivesAt = sim.time + 60 / STORMS[kind].speed;
       let closest = Infinity;
-      run(sim, 36, () => {
+      run(sim, 58 / STORMS[kind].speed, () => {
         ai.update(DT);
         closest = Math.min(closest, dist(stormPos(storm, sim.time), shop));
       });
       return closest;
     };
-    expect(play(0)).toBeLessThan(5);
-    expect(play(4)).toBeGreaterThan(10);
+    expect(play(0, 'light')).toBeGreaterThan(10);
+    expect(play(0, 'big')).toBeLessThan(5);
+    expect(play(7, 'big')).toBeGreaterThan(15);
   });
 });

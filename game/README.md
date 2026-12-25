@@ -28,7 +28,7 @@ repository settings with **GitHub Actions** as the source).
 
 Multiplayer is hosted in a browser, so there is no game server to run. The start screen offers two kinds of game.
 
-Both are played in a **zone** (see [Zones](#zones)): start (shown to players as **Meadows**), average or warzone (**Frozen Hell**). Each zone is a separate world with
+Both are played in a **zone** (see [Zones](#zones)): start (shown to players as **Meadows**), average (**Midland**) or warzone (**Frozen Hell**). Each zone is a separate world with
 its own public games.
 
 **Public game** (the default). Everyone who picks the same zone plays together in its public game 1, which always has 40
@@ -128,7 +128,7 @@ The start zone is a smaller map, 260 × 260 m instead of 320 × 320 m, with thre
 | T | Totem finding spell: pick any totem (cheaper) or a devil, angel or survival totem (1/2/3/5; 4 is friends), and a compass leads you to the nearest one for a while. As a ghost who can take revenge: the way to a judge totem |
 | G | Sense your friends: whether they are in this game, and a compass to each of them (also T, then 4) |
 | B | Rituals (keep still): call for a duel with anyone or friends only (1/2), or during a duel sense your opponent; find the nearest devil, or the nearest bloom |
-| Y | Close to a storm: your kite up or down. Two or more on one side pull the storm along |
+| Y | Close to a storm: your kite up or down. One pulls a light storm along, a big storm takes four on one side |
 | J | Contracts: take one that hangs here, or make one to protect or kill |
 | Z | Build (1 to 9: shacks, a waypoint, a teleporter, a monument, a town square): then F or click places it, the wheel or Z turns it, X cancels |
 | M | Music on or off |

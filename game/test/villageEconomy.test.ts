@@ -45,6 +45,19 @@ describe.runIf(env.VILLAGES)('villages in the start zone', () => {
       if (on && weapon === 'lightning') add('struck');
       kill(p, by, weapon);
     };
+    // Which storm burns down how many shops.
+    let bolt: string | undefined;
+    const lightning = sim.lightning.bind(sim);
+    sim.lightning = (pos) => {
+      bolt = sim.storms.find((s) => s.strike?.pos === pos)?.kind;
+      lightning(pos);
+      bolt = undefined;
+    };
+    const hitShack = sim.hitShack.bind(sim);
+    sim.hitShack = (s, ...rest) => {
+      hitShack(s, ...rest);
+      if (on && bolt && isShop(s.kind) && s.owner >= 0 && !sim.shacks.includes(s)) add(`burned ${bolt}`);
+    };
     const log = sim.log.bind(sim);
     sim.log = (type, ...rest) => {
       if (on && (type === 'glass' || type === 'kite' || type === 'lightning')) add(type);
@@ -129,9 +142,10 @@ describe.runIf(env.VILLAGES)('villages in the start zone', () => {
         for (const s of sim.storms) {
           const { moves } = sim.pull(s);
           const n = sim.fliers(s).length;
-          if (n) add(moves ? 'pulled' : 'stuck', 1 / secs / sim.storms.length);
-          if (moves) add('crew', n);
-          if (moves) add('crews');
+          const each = sim.storms.filter((x) => x.kind === s.kind).length;
+          if (n) add(`${moves ? 'pulled' : 'stuck'} ${s.kind}`, 1 / secs / each);
+          if (moves) add(`crew ${s.kind}`, n);
+          if (moves) add(`crews ${s.kind}`);
         }
         add('waypoints', sim.shacks.filter((s) => s.kind === 'waypoint').length / secs);
         for (const p of sim.players) if (!p.ghost && !p.ride && sim.roads.on(p.pos)) add('onRoad', 1 / secs);

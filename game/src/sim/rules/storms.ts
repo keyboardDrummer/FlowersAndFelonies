@@ -19,12 +19,10 @@ import {
   Storm,
   STORM_LEG_MAX,
   STORM_LEG_MIN,
-  STORM_RADIUS,
-  STORM_SPEED,
+  StormKind,
   stormPos,
+  STORMS,
   STRIKE_AIMED,
-  STRIKE_EVERY_MAX,
-  STRIKE_EVERY_MIN,
   STRIKE_LEAD,
   STRIKE_RADIUS,
   STRIKE_WARNING,
@@ -53,23 +51,23 @@ export class StormRules extends OnSim {
     const { world } = this;
     // Storms start anywhere but near the start. Their own random numbers too.
     this.stormRng = new Rng(seed * 86028121 + 13);
-    for (let i = 0; i < (opts.storms ?? world.zone.storms ?? 0); i++) this.addStorm(world.findLand(this.stormRng, world.spawnPoint, STORM_RADIUS + 40, world.halfSize));
+    for (const kind of opts.storms ?? world.zone.storms ?? []) this.addStorm(kind, world.findLand(this.stormRng, world.spawnPoint, STORMS[kind].radius + 40, world.halfSize));
   }
 
   /** A new storm here; it heads for `to`, if given, and wanders off from there. */
-  addStorm(this: Sim, at: Vec2, to?: Vec2): Storm {
-    const s: Storm = { id: this.storms.length + 1, from: { ...at }, to: { ...at }, leftAt: this.time, arrivesAt: this.time, nextAt: this.time + this.stormRng.range(STRIKE_EVERY_MIN, STRIKE_EVERY_MAX), strike: null };
+  addStorm(this: Sim, kind: StormKind, at: Vec2, to?: Vec2): Storm {
+    const s: Storm = { id: this.storms.length + 1, kind, from: { ...at }, to: { ...at }, leftAt: this.time, arrivesAt: this.time, nextAt: this.time + this.stormRng.range(...STORMS[kind].strikeEvery), strike: null };
     this.storms.push(s);
     if (to) {
       s.to = wrap(to);
-      s.arrivesAt = this.time + dist(s.from, s.to) / STORM_SPEED;
+      s.arrivesAt = this.time + dist(s.from, s.to) / STORMS[kind].speed;
     } else this.sendStorm(s);
     return s;
   }
 
   /** Under which storm a spot is, if any. */
   stormOver(this: Sim, pos: Vec2): Storm | undefined {
-    return this.storms.find((s) => within(pos, stormPos(s, this.time), STORM_RADIUS));
+    return this.storms.find((s) => within(pos, stormPos(s, this.time), STORMS[s.kind].radius));
   }
 
   /** The bolt about to land closest to a spot, if one lands within this distance of it. */
@@ -83,19 +81,20 @@ export class StormRules extends OnSim {
     const rng = this.stormRng;
     this.stepGlass();
     for (const s of this.storms) {
+      const { radius, strikeEvery } = STORMS[s.kind];
       if (this.time >= s.arrivesAt) this.sendStorm(s);
       if (s.strike && this.time >= s.strike.at) {
         this.lightning(s.strike.pos);
         s.strike = null;
-        s.nextAt = this.time + rng.range(STRIKE_EVERY_MIN, STRIKE_EVERY_MAX);
+        s.nextAt = this.time + rng.range(...strikeEvery);
       }
       if (!s.strike && this.time >= s.nextAt) {
         const c = stormPos(s, this.time);
         // Now and then at someone under the cloud: the bolt lands where they will be if they keep going, so they have to turn or
         // stop to get away (which on the wet ground only sprint boots do quickly). Otherwise anywhere under it. Never at a
         // building: those it hits by accident, each as often, whatever stands around it. So nothing can be built to draw the bolts.
-        const people = this.players.filter((p) => !p.ghost && within(p.pos, c, STORM_RADIUS)).map((p) => wrap(add(p.pos, scale(p.vel, STRIKE_WARNING * STRIKE_LEAD))));
-        const pos = people.length && rng.next() < STRIKE_AIMED ? { ...rng.pick(people) } : wrap(add(c, scale(fromHeading(rng.range(0, Math.PI * 2)), STORM_RADIUS * Math.sqrt(rng.next()))));
+        const people = this.players.filter((p) => !p.ghost && within(p.pos, c, radius)).map((p) => wrap(add(p.pos, scale(p.vel, STRIKE_WARNING * STRIKE_LEAD))));
+        const pos = people.length && rng.next() < STRIKE_AIMED ? { ...rng.pick(people) } : wrap(add(c, scale(fromHeading(rng.range(0, Math.PI * 2)), radius * Math.sqrt(rng.next()))));
         s.strike = { pos, at: this.time + STRIKE_WARNING };
       }
     }
@@ -135,6 +134,6 @@ export class StormRules extends OnSim {
     s.to = wrap(add(from, scale(fromHeading(rng.range(0, Math.PI * 2)), rng.range(STORM_LEG_MIN, STORM_LEG_MAX))));
     s.from = from;
     s.leftAt = this.time;
-    s.arrivesAt = this.time + dist(s.from, s.to) / STORM_SPEED;
+    s.arrivesAt = this.time + dist(s.from, s.to) / STORMS[s.kind].speed;
   }
 }

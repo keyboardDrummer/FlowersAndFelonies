@@ -143,8 +143,8 @@ import {
   ContractOrder,
 } from './contracts';
 import {
-  STORM_RADIUS,
   stormPos,
+  STORMS,
   STRIKE_RADIUS,
   STRIKE_WARNING,
 } from './storm';
@@ -1133,7 +1133,7 @@ export class BotBrain {
     const c = stormPos(storm, sim.time);
     const away = sub(p.pos, c);
     const dir = len(away) > 0.1 ? norm(away) : fromHeading(p.facing);
-    this.steer(input, add(c, scale(dir, STORM_RADIUS + 4)), false);
+    this.steer(input, add(c, scale(dir, STORMS[storm.kind].radius + 4)), false);
     return true;
   }
 

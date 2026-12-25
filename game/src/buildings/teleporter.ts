@@ -1,6 +1,7 @@
-import { building, COINS_PER_SHACK, drawDot } from './building';
+import { building, COINS_PER_SHACK } from './building';
 import { escapeHtml, r1 } from './format';
 import { roadNode, roadsText } from './waypoint';
+import { SIGNS } from '../mapIcons';
 
 /** One teleporter (it takes two): very expensive. An average player earns about this in eleven minutes. */
 export const TELEPORTER_COST = 1500;
@@ -26,7 +27,7 @@ export const teleporter = building({
     return `, ${which} (<kbd>0</kbd>: ${to && others === 1 ? 'no link' : 'another'})${roadsText(plan)}`;
   },
   legend: 'teleporter',
-  draw: drawDot(5),
+  sign: SIGNS.portal,
   manual: {
     look: 'a dark circle with a bright obelisk',
     use: 'see <i>Teleporters</i>',

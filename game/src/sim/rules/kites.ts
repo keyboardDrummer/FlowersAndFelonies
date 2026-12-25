@@ -1,8 +1,8 @@
 /** Storm kites: together, players pull a storm where they want it (the numbers are in ../kites.ts). */
 import {
   KITE_LEG,
-  KITE_REACH,
   KITE_STRING,
+  kiteReach,
   Pull,
   pullOf,
 } from '../kites';
@@ -15,7 +15,7 @@ import {
   wrap,
 } from '../math';
 import type { Sim } from '../sim';
-import { Storm, STORM_SPEED, stormPos } from '../storm';
+import { Storm, stormPos, STORMS } from '../storm';
 import { OnSim } from './onSim';
 import type { Player, PlayerInput } from './types';
 
@@ -34,7 +34,7 @@ export class KiteRules extends OnSim {
     if (p.ghost || p.ride || p.crown) return undefined;
     let best: Storm | undefined;
     const d = (s: Storm) => dist(p.pos, stormPos(s, this.time));
-    for (const s of this.storms) if (d(s) <= KITE_REACH && (!best || d(s) < d(best))) best = s;
+    for (const s of this.storms) if (d(s) <= kiteReach(s) && (!best || d(s) < d(best))) best = s;
     return best;
   }
 
@@ -45,7 +45,7 @@ export class KiteRules extends OnSim {
 
   /** What the kites at a storm do to it. */
   pull(this: Sim, s: Storm): Pull {
-    return pullOf(stormPos(s, this.time), this.fliers(s).map((p) => p.pos));
+    return pullOf(stormPos(s, this.time), this.fliers(s).map((p) => p.pos), STORMS[s.kind].pull);
   }
 
   /** Puts a kite up, or takes it down: also as soon as they do something else with their hands, are hit, or the storm is too far. */
@@ -60,7 +60,7 @@ export class KiteRules extends OnSim {
     }
     const s = this.storms.find((x) => x.id === p.kite);
     const hands = input.kite || input.interact || input.use || input.block || !!p.action || !!p.ritual;
-    if (!s || hands || p.ghost || p.ride || p.crown || this.isStunned(p) || !within(p.pos, stormPos(s, this.time), KITE_STRING)) p.kite = null;
+    if (!s || hands || p.ghost || p.ride || p.crown || this.isStunned(p) || !within(p.pos, stormPos(s, this.time), STORMS[s.kind].radius + KITE_STRING)) p.kite = null;
   }
 
   /** Storms go where the kites pull them. */
@@ -74,7 +74,7 @@ export class KiteRules extends OnSim {
       s.from = c;
       s.to = wrap(add(c, scale(sum, KITE_LEG / len(sum))));
       s.leftAt = this.time;
-      s.arrivesAt = this.time + KITE_LEG / STORM_SPEED;
+      s.arrivesAt = this.time + KITE_LEG / STORMS[s.kind].speed;
     }
   }
 }
