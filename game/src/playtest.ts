@@ -31,6 +31,8 @@ import {
   isShop,
   SHACK_COST,
   SHACKS,
+  SHOP_UPKEEP,
+  SHOP_UPKEEP_EVERY,
   TELEPORTER_COST,
 } from './sim/shacks';
 import { Skills } from './sim/skills';
@@ -137,6 +139,16 @@ export interface PlaytestRun {
 }
 
 export function startPlaytest(id: string, sim: Sim, opts: PlaytestOptions): PlaytestRun {
+  const run = setUp(id, sim, opts);
+  // Whoever has a shop here can pay its upkeep for an hour.
+  for (const s of sim.shacks) {
+    const owner = isShop(s.kind) ? sim.player(s.owner) : undefined;
+    if (owner) owner.coins = Math.max(owner.coins, (SHOP_UPKEEP * 3600) / SHOP_UPKEEP_EVERY);
+  }
+  return run;
+}
+
+function setUp(id: string, sim: Sim, opts: PlaytestOptions): PlaytestRun {
   switch (id) {
     case 'fight':
       return fightTest(sim, opts);
