@@ -9,6 +9,8 @@ import { BOT_KINDS, NEUTRAL_KINDS, ShackKind } from '../buildings';
 import type { StormKind } from './storm';
 
 export type ZoneId = 'start' | 'average' | 'warzone';
+/** What you choose on the start screen: one zone, or the mixed world that has all three. */
+export type WorldId = ZoneId | 'mixed';
 
 /** The types of games, from the designer guide. */
 export type GameType = 'soloSafe' | 'cooperativeSafe' | 'competitiveSafe' | 'competitiveRisky' | 'competitiveDangerous';
@@ -29,7 +31,7 @@ export interface Terrain {
 }
 
 export interface Zone {
-  id: ZoneId | 'plain';
+  id: WorldId | 'plain';
   name: string;
   /** What to call it in a sentence: "Plain zone". */
   title: string;
@@ -70,6 +72,12 @@ export interface Zone {
   /** One of a kind for this many players is enough there, for the kinds where that is not the usual number (playersPer in ../buildings). */
   playersPer?: Partial<Record<ShackKind, number>>;
   terrain: Terrain;
+  /**
+   * A world of several zones: squares side by side from west to east, each as big as halfSize says, so that the world
+   * is one square north-south (each zone runs all the way round that way) and as many squares long east-west. The first is centered on the start (x = 0); east of the last comes the first again.
+   * Each strip is its zone: the land, the games and their pay, and what bots do there. Left out: one zone everywhere.
+   */
+  strips?: Zone[];
 }
 
 const USUAL_LAND: Terrain = { hills: 1, boulders: 260, trees: 900, grove: 0.9, open: 0.06, blossom: 0.7, bridgeEvery: 50 };
@@ -168,8 +176,36 @@ export const ZONES: (Zone & { id: ZoneId })[] = [
   },
 ];
 
+const [START, AVERAGE, WARZONE] = ZONES;
+
+/**
+ * All three zones in one world: four squares of 320 x 320 m side by side, 1280 m east-west and 320 m north-south. From
+ * west to east: average, start, average, warzone, and past the warzone the first average again; walking north or south
+ * you stay in the same zone, all the way round. So the two average zones lie between the start and the warzone, and you
+ * can walk from any zone into the next one. Each square has that zone's games, as if it were that zone's own game (the
+ * start's land spread over the bigger area at the same density); the bigger map is for four times the players.
+ */
+export const MIXED: Zone & { id: 'mixed' } = {
+  ...AVERAGE,
+  id: 'mixed',
+  name: 'Mixed',
+  title: 'Mixed world',
+  blurb: 'All three zones side by side, without borders: autumn woods on either side of the Meadows, and Frozen Hell beyond them.',
+  danger: 'Safe in the Meadows, deadly at the far side',
+  // Half of each zone's square (see World: the mixed world is as many squares long east-west).
+  halfSize: 160,
+  games: {},
+  totems: {},
+  neutralShacks: [],
+  strips: [START, AVERAGE, WARZONE, AVERAGE],
+};
+
+/** The worlds to choose from on the start screen: each zone on its own, and the mixed world. */
+export const WORLDS: (Zone & { id: WorldId })[] = [...ZONES, MIXED];
+
 export const isZoneId = (x: unknown): x is ZoneId => ZONES.some((z) => z.id === x);
-/** The zone with this id; the plain one for anything else. */
-export const zoneOf = (id: unknown): Zone => ZONES.find((z) => z.id === id) ?? PLAIN;
+export const isWorldId = (x: unknown): x is WorldId => WORLDS.some((z) => z.id === x);
+/** The zone or world with this id; the plain one for anything else. */
+export const zoneOf = (id: unknown): Zone => WORLDS.find((z) => z.id === id) ?? PLAIN;
 /** What a game of this type pays in a zone, for this base pay. */
 export const zonePay = (zone: Zone, type: GameType, base: number) => Math.round(base * zone.multiplier[type]);

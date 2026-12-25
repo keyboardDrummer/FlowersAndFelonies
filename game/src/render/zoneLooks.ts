@@ -5,6 +5,7 @@
  */
 import * as THREE from 'three';
 import { Rng } from '../sim/math';
+import type { World } from '../sim/world';
 import type { Zone } from '../sim/zones';
 
 export interface ZoneLook {
@@ -80,7 +81,7 @@ const PLAIN_LOOK: ZoneLook = {
   map: { land: [110, 165, 75], water: [63, 143, 208], tree: 'rgba(30,70,30,0.5)' },
 };
 
-const LOOKS: Record<Zone['id'], ZoneLook> = {
+const LOOKS: Record<Exclude<Zone['id'], 'mixed'>, ZoneLook> = {
   plain: PLAIN_LOOK,
   start: {
     ...PLAIN_LOOK,
@@ -166,7 +167,69 @@ const LOOKS: Record<Zone['id'], ZoneLook> = {
   },
 };
 
-export const lookOf = (zone: Zone): ZoneLook => LOOKS[zone.id];
+/** A zone's look. (A mixed world has the looks of its strips: see looksAt; on its own it looks average.) */
+export const lookOf = (zone: Zone): ZoneLook => LOOKS[zone.id === 'mixed' ? 'average' : zone.id];
+
+/** The looks of the zones at this x, with their shares: near a border, of both (see World.mixAt). */
+export function looksAt(w: World, x: number): { look: ZoneLook; weight: number }[] {
+  return w.mixAt(x).map(({ strip, weight }) => ({ look: lookOf(w.strips[strip]), weight }));
+}
+
+/** How much of the streams at x is lava: all or none of it, but for near a border with a zone that has none. */
+export const lavaShare = (w: World, x: number): number => looksAt(w, x).reduce((sum, m) => sum + (m.look.lava ? m.weight : 0), 0);
+
+/** One of the zones' looks at x, for a single thing there: near a border drawn by share, so the zones fade into each other. */
+export function lookFor(w: World, x: number, rng: Rng): ZoneLook {
+  const mix = looksAt(w, x);
+  let r = rng.next();
+  for (const m of mix) if ((r -= m.weight) <= 0) return m.look;
+  return mix[mix.length - 1].look;
+}
+
+/** A colour of the looks at x, blended by their shares. */
+export function blendColor(w: World, x: number, pick: (l: ZoneLook) => number, out = new THREE.Color()): THREE.Color {
+  const mix = looksAt(w, x);
+  if (mix.length === 1) return out.set(pick(mix[0].look));
+  const c = new THREE.Color();
+  out.setRGB(0, 0, 0);
+  for (const { look, weight } of mix) {
+    c.set(pick(look));
+    out.r += c.r * weight;
+    out.g += c.g * weight;
+    out.b += c.b * weight;
+  }
+  return out;
+}
+
+/** The sky, fog and light for someone at x: the looks there blended (lists and flags from the larger share). */
+export function blendLook(w: World, x: number): ZoneLook {
+  const mix = looksAt(w, x);
+  const main = mix.reduce((a, b) => (b.weight > a.weight ? b : a)).look;
+  if (mix.length === 1) return main;
+  const num = (pick: (l: ZoneLook) => number) => mix.reduce((sum, m) => sum + pick(m.look) * m.weight, 0);
+  const col = (pick: (l: ZoneLook) => number) => blendColor(w, x, pick).getHex();
+  return {
+    ...main,
+    sky: col((l) => l.sky),
+    fogNear: num((l) => l.fogNear),
+    fogFar: num((l) => l.fogFar),
+    skyLight: col((l) => l.skyLight),
+    groundLight: col((l) => l.groundLight),
+    skyPower: num((l) => l.skyPower),
+    sun: col((l) => l.sun),
+    sunPower: num((l) => l.sunPower),
+    sunAt: [0, 1, 2].map((i) => num((l) => l.sunAt[i])) as [number, number, number],
+    veil: col((l) => l.veil),
+  };
+}
+
+/** Land and water on the map at x, blended like the land. */
+export function mapColorsAt(w: World, x: number): { land: [number, number, number]; water: [number, number, number] } {
+  const mix = looksAt(w, x);
+  const blend = (pick: (l: ZoneLook) => [number, number, number]) =>
+    [0, 1, 2].map((i) => mix.reduce((sum, m) => sum + pick(m.look)[i] * m.weight, 0)) as [number, number, number];
+  return { land: blend((l) => l.map.land), water: blend((l) => l.map.water) };
+}
 
 /** Half the size of the box around the viewer that petals, leaves or snow float in. */
 const AIR_BOX = 22;

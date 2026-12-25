@@ -54,7 +54,7 @@ function play(seed: number, bots: number, seconds: number, k?: number): Outcome 
 describe('revival totems', () => {
   it('the map area sets how many: about one per (REVIVE_DISTANCE / 0.44)² of map', () => {
     const w = new World(7);
-    const n = reviveTotemCount(w.size * w.size);
+    const n = reviveTotemCount(w.sizeX * w.sizeZ);
     expect(n).toBe(12);
     const sim = new Sim(w, 3);
     expect(sim.totems.filter((t) => t.kind === 'revive')).toHaveLength(n);

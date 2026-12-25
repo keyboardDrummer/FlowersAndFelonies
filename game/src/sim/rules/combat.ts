@@ -327,7 +327,7 @@ export class CombatRules extends OnSim {
     const devil = q.quest?.kind === 'devil';
     if (by.quest?.kind === 'angel' && devil) {
       by.quest.count++;
-      bonus = this.rob(q, by, this.pay.devil);
+      bonus = this.rob(q, by, this.payAt(q.pos).devil);
     }
     this.log('disarm', `${by.name} knocked ${weaponWithArticle(lost as Weapon)} out of ${q.name}'s hands${bonus}!`, devil ? 'good' : 'info', [by.id, q.id], q.pos);
     if (devil) this.endQuest(q, 'disarmed, ');
@@ -497,7 +497,9 @@ export class CombatRules extends OnSim {
       const angel = by.quest?.kind === 'angel' && wasDevil;
       if (byDevil || angel) by.quest!.count++;
       // It all comes out of the victim's pocket: killing makes no new coins, or friends could kill each other for them.
-      bonus = this.rob(q, by, (revenged ? this.pay.revenge : byDevil ? this.killLoot(q) : angel ? this.pay.devil : 0) + bounty);
+      // What it takes depends on where the victim falls.
+      const here = this.payAt(q.pos);
+      bonus = this.rob(q, by, (revenged ? here.revenge : byDevil ? this.killLoot(q) : angel ? here.devil : 0) + bounty);
     }
     const verb = how === 'sword' ? 'cut down' : how === 'arrow' ? 'shot' : 'struck';
     this.log(

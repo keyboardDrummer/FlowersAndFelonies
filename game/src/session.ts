@@ -25,7 +25,7 @@ import {
 import { Skills } from './sim/skills';
 import { Wardrobe } from './sim/cosmetics';
 import { World } from './sim/world';
-import { ZoneId, zoneOf } from './sim/zones';
+import { WorldId, zoneOf } from './sim/zones';
 
 /**
  * Public games: every zone has its own. Everyone who picks the same zone plays in the same game, its public game 1, until it has
@@ -70,7 +70,7 @@ export class PublicSession {
   ai: AIDirector | null = null;
   guest: Guest;
   /** Players in the game, humans and AI. */
-  readonly size = publicSize();
+  readonly size: number;
   /** Shown while the game moves to another host. */
   notice = '';
   private readonly pump: InputPump;
@@ -82,8 +82,9 @@ export class PublicSession {
 
   private constructor(
     private readonly player: PublicPlayer,
-    readonly zone: ZoneId,
+    readonly zone: WorldId,
   ) {
+    this.size = publicSize(zone);
     this.guest = this.newGuest();
     this.pump = new InputPump((i) => this.guest.sendInput(i));
   }
@@ -97,7 +98,7 @@ export class PublicSession {
   }
 
   /** Finds a public game with room and joins it, or starts one. */
-  static async join(player: PublicPlayer, zone: ZoneId, progress: (text: string) => void = () => {}): Promise<PublicSession> {
+  static async join(player: PublicPlayer, zone: WorldId, progress: (text: string) => void = () => {}): Promise<PublicSession> {
     const s = new PublicSession(player, zone);
     for (let n = 1; n <= MAX_PUBLIC_GAMES; n++) {
       s.n = n;

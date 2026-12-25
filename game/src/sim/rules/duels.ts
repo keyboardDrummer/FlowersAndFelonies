@@ -169,7 +169,7 @@ export class DuelRules extends OnSim {
         p.readyAt = this.time + 0.3;
       }
     }
-    this.log('duel', `${a.name} and ${b.name} meet in a duel: ${this.pay.duel} coins at stake`, 'bad', [a.id, b.id]);
+    this.log('duel', `${a.name} and ${b.name} meet in a duel: ${this.payAt(a.pos).duel} coins at stake`, 'bad', [a.id, b.id]);
   }
 
   /** A player's duel opponent, if they are in a duel and the opponent is still in it too. */
@@ -230,7 +230,7 @@ export class DuelRules extends OnSim {
     for (const p of [a, b]) this.endDuelFor(p);
     if (winner) {
       const loser = winner === a ? b : a;
-      const coins = this.takeCoins(loser, winner, this.pay.duel);
+      const coins = this.takeCoins(loser, winner, this.payAt(loser.pos).duel);
       this.log('duelEnd', `${winner.name} won the duel against ${loser.name} (+${coins}, ${loser.name} −${coins})`, 'good', [winner.id, loser.id], loser.pos);
     } else {
       this.log('duelEnd', `The duel between ${a.name} and ${b.name} is over, ${why}: nobody wins`, 'info', [a.id, b.id]);

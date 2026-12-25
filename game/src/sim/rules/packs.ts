@@ -41,7 +41,7 @@ export class PackRules extends OnSim {
 
   /** p uses a devil totem: whoever stands there is a devil now. */
   startPack(this: Sim, p: Player, t: Totem) {
-    const { war } = this.world.zone;
+    const { war } = this.world.zoneAt(t.pos);
     const members = [p, ...this.packWaiting(t).filter((q) => q !== p)];
     const group = `${t.id}@${this.time.toFixed(2)}`;
     for (const q of members) {

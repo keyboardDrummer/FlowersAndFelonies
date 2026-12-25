@@ -65,7 +65,8 @@ import {
   dist,
   heading,
   sub,
-  wrapDelta,
+  wrapDX,
+  wrapDZ,
 } from './sim/math';
 import {
   MAX_RANK,
@@ -76,11 +77,11 @@ import {
 } from './sim/skills';
 import { World } from './sim/world';
 import {
-  isZoneId,
+  isWorldId,
+  WorldId,
+  WORLDS,
   Zone,
-  ZoneId,
   zoneOf,
-  ZONES,
 } from './sim/zones';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -124,14 +125,14 @@ try {
 }
 
 // Which zone to play in: each is a game of its own, public and private alike.
-let zone: ZoneId = 'start';
+let zone: WorldId = 'start';
 try {
   const kept = localStorage.getItem('wop-zone');
-  if (isZoneId(kept)) zone = kept;
+  if (isWorldId(kept)) zone = kept;
 } catch {
   // No storage: the start zone.
 }
-$('zones').innerHTML = ZONES.map(
+$('zones').innerHTML = WORLDS.map(
   (z) =>
     `<label class="zone ${z.id}"><input type="radio" name="zone" value="${z.id}" /><b>${z.name}</b><span>${z.blurb}</span><em>${z.danger}</em></label>`,
 ).join('');
@@ -145,7 +146,7 @@ const renderRoster = () => {
   if (code) return;
   $('start').textContent = `${mode === 'public' ? 'Join the public game' : 'Play'} · ${zoneOf(zone).title}`;
   $('roster-help').innerHTML = mode === 'public'
-    ? `Play with everyone who picks the public game of the <b>${zoneOf(zone).title}</b>: up to ${publicSize()} players, with AI players in the places nobody takes. When it is full you go to the next public game of this zone.`
+    ? `Play with everyone who picks the public game of the <b>${zoneOf(zone).title}</b>: up to ${publicSize(zone)} players, with AI players in the places nobody takes. When it is full you go to the next public game of this zone.`
     : !n
     ? 'Just you in the landscape.'
     : n <= AI_PLAYERS.length
@@ -165,7 +166,7 @@ $('mode-row').addEventListener('change', (e) => {
 
 $('zones').addEventListener('change', (e) => {
   const id = (e.target as HTMLInputElement).value;
-  if (isZoneId(id)) zone = id;
+  if (isWorldId(id)) zone = id;
   try {
     localStorage.setItem('wop-zone', zone);
   } catch {
@@ -694,7 +695,7 @@ function withAim(sim: Sim, me: Player, view: WorldView | null, i: PlayerInput): 
     let at = pigeonAt(pg, release);
     at = pigeonAt(pg, release + dist(me.pos, at.pos) / shot.speed);
     // The short way, also across the edge of the wrap-around map.
-    const to = new THREE.Vector3(wrapDelta(at.pos.x - from.x), at.y - from.y, wrapDelta(at.pos.z - from.z));
+    const to = new THREE.Vector3(wrapDX(at.pos.x - from.x), at.y - from.y, wrapDZ(at.pos.z - from.z));
     const d = Math.hypot(to.x, to.z);
     if (d > shot.maxRange) continue;
     const off = to.angleTo(dir);

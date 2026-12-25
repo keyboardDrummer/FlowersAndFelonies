@@ -46,10 +46,12 @@ export class CrownRules extends OnSim {
     const { world } = this;
     // Crowns go where there is still room. Their own random numbers too.
     this.crownRng = new Rng(seed * 32452843 + 61);
-    for (let i = 0; i < (opts.crowns ?? world.zone.games.crowns ?? CROWN_SPOTS); i++) {
-      // The first one is not too far from the start.
-      const a = (i === 0 ? this.findCrownSite(world.spawnPoint, 40, 130) : null) ?? this.findCrownSite(v(0, 0), 0, world.halfSize * 1.4);
-      if (a) this.crowns.push({ id: a.id, known: { pos: { ...a.center }, at: 0 }, pos: { ...a.center }, wearer: null, until: null, nextAt: null, stay: { pos: { ...a.center }, since: 0 }, hiddenAt: 0, glintAt: 0, glintNext: CROWN_GLINT_EVERY, payAt: 0, glint: null });
+    for (const { zone, region, home } of world.regions) {
+      for (let i = 0; i < (opts.crowns ?? zone.games.crowns ?? CROWN_SPOTS); i++) {
+        // The first one is not too far from the start.
+        const a = (home && i === 0 ? this.findCrownSite(world.spawnPoint, 40, 130, undefined, region) : null) ?? this.findCrownSite(v(0, 0), 0, world.halfSize * 1.4, undefined, region);
+        if (a) this.crowns.push({ id: a.id, ...(region === undefined ? {} : { strip: region }), known: { pos: { ...a.center }, at: 0 }, pos: { ...a.center }, wearer: null, until: null, nextAt: null, stay: { pos: { ...a.center }, since: 0 }, hiddenAt: 0, glintAt: 0, glintNext: CROWN_GLINT_EVERY, payAt: 0, glint: null });
+      }
     }
   }
 
@@ -86,7 +88,7 @@ export class CrownRules extends OnSim {
   takeCrown(this: Sim, p: Player, c: CrownSpot) {
     const from = c.wearer === null ? undefined : this.player(c.wearer);
     if (from) from.crown = null;
-    const coins = from && this.world.zone.riskyCrowns ? this.takeCoins(from, p, c.purse ?? 0) : 0;
+    const coins = from && this.world.zoneAt(p.pos).riskyCrowns ? this.takeCoins(from, p, c.purse ?? 0) : 0;
     c.purse = 0;
     p.crown = { veilUntil: this.time + CROWN_VEIL, glintUntil: 0 };
     p.pickTarget = null;
@@ -154,7 +156,7 @@ export class CrownRules extends OnSim {
   crownPay(this: Sim, c: CrownSpot): number {
     const seekers = this.crownSeekers(c);
     if (!seekers.length || this.crownLingers(c)) return 0;
-    return this.pay.crown * (seekers.some((q) => within(q.pos, c.pos, CROWN_CLOSE)) ? CROWN_CLOSE_PAY : 1);
+    return this.payAt(c.pos).crown * (seekers.some((q) => within(q.pos, c.pos, CROWN_CLOSE)) ? CROWN_CLOSE_PAY : 1);
   }
 
   /** The crown falls: its wearer died, left the game or got on a bike. */
@@ -185,7 +187,7 @@ export class CrownRules extends OnSim {
     let best: Arena | null = null;
     let bestRoom = -1;
     for (let k = 0; k < 16 && bestRoom < CROWN_CLEAR; k++) {
-      const a = this.findCrownSite(c.known.pos, 55, this.world.halfSize * 1.4, c);
+      const a = this.findCrownSite(c.known.pos, 55, this.world.halfSize * 1.4, c, c.strip);
       if (!a) break;
       const room = Math.min(CROWN_CLEAR, ...living.map((p) => dist(p.pos, a.center)));
       if (room > bestRoom) {
@@ -193,7 +195,7 @@ export class CrownRules extends OnSim {
         best = a;
       }
     }
-    best ??= this.findCrownSite(c.known.pos, 30, this.world.halfSize * 1.4, c);
+    best ??= this.findCrownSite(c.known.pos, 30, this.world.halfSize * 1.4, c, c.strip);
     c.id = best?.id ?? this.nextArenaId++;
     c.pos = { ...(best?.center ?? c.known.pos) };
     c.known = { pos: { ...c.pos }, at: this.time };
@@ -202,9 +204,9 @@ export class CrownRules extends OnSim {
   }
 
   /** A place for a crown to come up: with places to hide around it, and apart from the other games. */
-  findCrownSite(this: Sim, near: Vec2, minDist: number, maxDist: number, self?: CrownSpot): Arena | null {
+  findCrownSite(this: Sim, near: Vec2, minDist: number, maxDist: number, self?: CrownSpot, region?: number): Arena | null {
     for (let attempt = 0; attempt < 150; attempt++) {
-      const a = this.world.findCrownSite(this.crownRng, near, minDist, maxDist, this.nextArenaId);
+      const a = this.world.findCrownSite(this.crownRng, near, minDist, maxDist, this.nextArenaId, region);
       if (!a) return null;
       if (this.crowns.some((h) => h !== self && dist(h.known.pos, a.center) < 2 * CROWN_ROOM + 15)) continue;
       if (this.fields.some((h) => dist(h.arena.center, a.center) < h.arena.radius + a.radius)) continue;

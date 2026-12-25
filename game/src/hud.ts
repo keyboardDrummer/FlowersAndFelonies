@@ -2,14 +2,15 @@ import type { MonumentDesign } from './sim/monuments';
 import type { GameType } from './sim/zones';
 import { stormPos, STORMS, STRIKE_RADIUS } from './sim/storm';
 import { BOOT_WORN_SECONDS, bootSpec } from './sim/boots';
-import { lookOf } from './render/zoneLooks';
+import { lookOf, mapColorsAt } from './render/zoneLooks';
 import {
   angleDiff,
   dist,
   heading,
   sub,
   within,
-  wrapDelta,
+  wrapDX,
+  wrapDZ,
 } from './sim/math';
 import {
   ANGEL_QUEST_SECONDS,
@@ -411,7 +412,7 @@ export class Hud {
       body =
         button('1', 'duel', '<span class="duel">Duel</span> anyone', short('duel'), SENSE_COST.duel) +
         button('2', 'duelFriends', '<span class="duel">Duel</span> a friend <small>(friends only)</small>', short('duel'), SENSE_COST.duel) +
-        `<p class="small">Keep still for a moment to call for a duel (rituals cost Sixth sense). When someone else calls too, you fight with the weapon you carry (a sword is lent if you have none): whoever kills the other takes ${this.sim.pay.duel} coins from them. ` +
+        `<p class="small">Keep still for a moment to call for a duel (rituals cost Sixth sense). When someone else calls too, you fight with the weapon you carry (a sword is lent if you have none): whoever kills the other takes ${this.here.duel} coins from them. ` +
         `The duel runs in the background: quests, flowers and pigeon shoots go on meanwhile.</p>` +
         find(3);
     }
@@ -458,6 +459,7 @@ export class Hud {
   update(dt: number) {
     const sim = this.sim;
     const me = this.me;
+    this.announceZone();
     // Meters every frame.
     this.stamina.style.width = `${(me.stamina / staminaMax(me.skills)) * 100}%`;
     this.stamina.classList.toggle('exhausted', me.exhausted);
@@ -566,7 +568,7 @@ export class Hud {
     if (lit) {
       const n = sim.survivalGroup(lit).length;
       compassRows.push(
-        `<div class="seek">${arrow(lit.pos, SURVIVOR_COLOR)}<span>Survivor ${escapeHtml(lit.name)}${n > 1 ? ` and ${n - 1} more` : ''} · up to +${this.sim.pay.bounty} a kill · ${Math.round(dist(me.pos, lit.pos))} m</span></div>`,
+        `<div class="seek">${arrow(lit.pos, SURVIVOR_COLOR)}<span>Survivor ${escapeHtml(lit.name)}${n > 1 ? ` and ${n - 1} more` : ''} · up to +${this.here.bounty} a kill · ${Math.round(dist(me.pos, lit.pos))} m</span></div>`,
       );
     }
     // Where the crown last glinted: a fresh trail for whoever looks for it.
@@ -650,7 +652,7 @@ export class Hud {
         (me.seek ? '' : me.senseEnergy >= SENSE_COST.revive ? ' · <kbd>Q</kbd> senses the way' : ' · your Sixth sense is refilling') +
         (killer
           ? `<br>Or take <b class="devil">revenge</b> on ${escapeHtml(killer.name)}: come back at a <span class="judge">judge totem</span> (only ghosts see them) instead` +
-            ` and kill them to take up to ${this.sim.pay.revenge} coins from them${me.seek ? '' : ' · <kbd>T</kbd> senses the way'}`
+            ` and kill them to take up to ${this.here.revenge} coins from them${me.seek ? '' : ' · <kbd>T</kbd> senses the way'}`
           : '') +
         (shop
           ? `<br>Of the shacks, ghosts see only the <span class="shop">markets</span> (violet on your map): clothes and songs for your coins · nearest ${Math.round(dist(me.pos, shop.pos))} m ${compassDir(me.pos, shop.pos)}`
@@ -662,13 +664,13 @@ export class Hud {
       const pack = sim.packOf(me);
       this.status.innerHTML =
         q.kind === 'revenge'
-          ? `${q.law === undefined ? '<b class="devil">Revenge</b> on' : `<b class="law">The law</b> (for ${escapeHtml(sim.player(q.law)?.name ?? 'someone')}): you are after`} ${killer ? escapeHtml(killer.name) : 'nobody'} · ${left} · kill them to take up to ${this.sim.pay.revenge} coins from them · <kbd>Q</kbd>: sense them · ${attack}`
+          ? `${q.law === undefined ? '<b class="devil">Revenge</b> on' : `<b class="law">The law</b> (for ${escapeHtml(sim.player(q.law)?.name ?? 'someone')}): you are after`} ${killer ? escapeHtml(killer.name) : 'nobody'} · ${left} · kill them to take up to ${this.here.revenge} coins from them · <kbd>Q</kbd>: sense them · ${attack}`
           : q.kind === 'survival'
-          ? `<b class="survival">Survival</b> · stay alive ${left} · +${q.count} so far, +${this.sim.pay.survival} every ${SURVIVAL_PAY_INTERVAL} s` +
-            ` · ${this.groupText()} · anyone else who kills you takes what you won, up to ${this.sim.pay.bounty} · ${attack}`
+          ? `<b class="survival">Survival</b> · stay alive ${left} · +${q.count} so far, +${this.here.survival} every ${SURVIVAL_PAY_INTERVAL} s` +
+            ` · ${this.groupText()} · anyone else who kills you takes what you won, up to ${this.here.bounty} · ${attack}`
           : q.kind === 'devil'
-          ? `<b class="devil">${pack.length > 1 ? 'Pack of devils' : 'Devil quest'}</b> · ${left}${pack.length > 1 ? ` · ${this.groupText()}` : ''} · ${q.count} kill${q.count === 1 ? '' : 's'} · a kill takes up to ${this.sim.pay.kill} of their coins, the richer the more; <b>+${COINS_PER_SHACK}</b> for bringing down a shack${pack.length > 1 ? ', shared by the pack' : ''}${this.nearestShackText((s) => !pack.some((m) => m.id === s.owner) && s.owner !== me.id)} · ${attack}`
-          : `<b class="angel">Angel quest</b> · ${left} · ${q.count} devil${q.count === 1 ? '' : 's'} killed or disarmed · each takes up to ${this.sim.pay.devil} coins from a devil (horns, a tail and a red name rim) · ${attack}`;
+          ? `<b class="devil">${pack.length > 1 ? 'Pack of devils' : 'Devil quest'}</b> · ${left}${pack.length > 1 ? ` · ${this.groupText()}` : ''} · ${q.count} kill${q.count === 1 ? '' : 's'} · a kill takes up to ${this.here.kill} of their coins, the richer the more; <b>+${COINS_PER_SHACK}</b> for bringing down a shack${pack.length > 1 ? ', shared by the pack' : ''}${this.nearestShackText((s) => !pack.some((m) => m.id === s.owner) && s.owner !== me.id)} · ${attack}`
+          : `<b class="angel">Angel quest</b> · ${left} · ${q.count} devil${q.count === 1 ? '' : 's'} killed or disarmed · each takes up to ${this.here.devil} coins from a devil (horns, a tail and a red name rim) · ${attack}`;
     } else if (crown && (me.crown || !stalking)) {
       this.status.innerHTML = this.crownText(crown);
     } else if (sg && range && !stalking) {
@@ -695,7 +697,7 @@ export class Hud {
           `<b class="keepup">Keep-up</b> · ${n} ball${n === 1 ? '' : 's'} in the air · ${left}` +
           (b.lastTouch < 0
             ? ' · a fresh ball: <b>jump</b> into it to serve it where you look'
-            : ` · ${b.streak} catch${b.streak === 1 ? '' : 'es'} in a row, next <b>+${mult * this.sim.pay.pass}</b>` +
+            : ` · ${b.streak} catch${b.streak === 1 ? '' : 'es'} in a row, next <b>+${mult * this.here.pass}</b>` +
               ` for the passer and the catcher${mult === MAX_STREAK_MULTIPLIER ? ' (max)' : ''}` +
               ' · read where it comes down and <b>jump</b> into it; one ball per jump');
       } else if (f.balls.length) {
@@ -753,7 +755,7 @@ export class Hud {
     if (me.duel && duelFoe) {
       this.status.innerHTML +=
         `<br><b class="devil">Duel</b> with ${escapeHtml(duelFoe.name)} · ${fmt(me.duel.until - sim.time)}` +
-        ` · kill them to take ${this.sim.pay.duel} coins from them (they take it from you if they win) · <kbd>B</kbd>: sense them`;
+        ` · kill them to take ${this.here.duel} coins from them (they take it from you if they win) · <kbd>B</kbd>: sense them`;
     }
 
     // Contextual prompt.
@@ -779,29 +781,29 @@ export class Hud {
       const left = totem.charges ?? 1;
       prompt = `Press <kbd>E</kbd> to come back to life <small>(${left === 1 ? 'its last charge' : `${left} charges left`})</small>`;
     } else if (totem?.kind === 'judge')
-      prompt = `Press <kbd>E</kbd> to come back for revenge on ${escapeHtml(sim.player(me.revengeOn!)?.name ?? '')}: kill them to take up to ${this.sim.pay.revenge} coins from them. You get a weapon to do it with`;
+      prompt = `Press <kbd>E</kbd> to come back for revenge on ${escapeHtml(sim.player(me.revengeOn!)?.name ?? '')}: kill them to take up to ${this.here.revenge} coins from them. You get a weapon to do it with`;
     else if (totem?.kind === 'devil') {
       const others = sim.packWaiting(totem).filter((q) => q !== me);
       const who = others.length ? `you, ${others.map((q) => escapeHtml(q.name)).join(' and ')} set out as a <b class="devil">pack of devils</b> at once` : `you are a <b class="devil">devil</b> at once, on your own. Or wait here for others`;
       prompt =
-        `Press <kbd>E</kbd> and ${who}: for ${sim.world.zone.war ? PACK_SECONDS : DEVIL_QUEST_SECONDS} seconds, killing anyone${others.length ? ' else' : ''} takes up to ${this.sim.pay.kill} of their coins,` +
+        `Press <kbd>E</kbd> and ${who}: for ${sim.world.zoneAt(totem.pos).war ? PACK_SECONDS : DEVIL_QUEST_SECONDS} seconds, killing anyone${others.length ? ' else' : ''} takes up to ${this.here.kill} of their coins,` +
         ` and a shack brought down pays +${COINS_PER_SHACK}${others.length ? ' to share' : ''}${noWeapon}`;
     } else if (nearQuestTotem?.kind === 'devil' && !me.quest && !me.ghost && sim.packWaiting(nearQuestTotem).includes(me))
       prompt = `You are in the ring: when anyone presses <kbd>E</kbd> at the totem, you are a <b class="devil">devil</b> with them. Step out if you do not want that`;
     else if (totem?.kind === 'survival')
       prompt =
         `Press <kbd>E</kbd> to call for a <b>survival</b>: in ${SURVIVAL_GATHER_SECONDS} s, everyone close to the totem must stay alive for ${SURVIVAL_SECONDS / 60} minutes.` +
-        ` Coins keep coming while you live, but anyone who kills you takes what you won, up to ${this.sim.pay.bounty}`;
+        ` Coins keep coming while you live, but anyone who kills you takes what you won, up to ${this.here.bounty}`;
     else if (gathering && !me.ghost)
       prompt = me.quest
         ? `A survival starts here in ${Math.ceil(gathering.gatherUntil! - sim.time)} s: finish your quest first to join`
         : `<b>Survival</b> starts in ${Math.ceil(gathering.gatherUntil! - sim.time)} s · stay close to the totem to join`;
     else if (totem?.kind === 'law')
-      prompt = `Press <kbd>E</kbd> to be the <b class="law">law</b>: hunt ${escapeHtml(sim.player(totem.law!.foe)?.name ?? '')} for killing ${escapeHtml(sim.player(totem.law!.victim)?.name ?? 'someone')}, and take up to ${this.sim.pay.revenge} of their coins${me.carried === 'shield' ? '. <span class="warn">A shield does not kill</span>' : me.carried ? '' : '. You get a weapon to do it with'}`;
+      prompt = `Press <kbd>E</kbd> to be the <b class="law">law</b>: hunt ${escapeHtml(sim.player(totem.law!.foe)?.name ?? '')} for killing ${escapeHtml(sim.player(totem.law!.victim)?.name ?? 'someone')}, and take up to ${this.here.revenge} of their coins${me.carried === 'shield' ? '. <span class="warn">A shield does not kill</span>' : me.carried ? '' : '. You get a weapon to do it with'}`;
     else if (nearQuestTotem?.law && !me.quest && !me.ghost)
       prompt = nearQuestTotem.law.foe === me.id ? 'A <b class="law">law totem</b>: whoever takes it hunts you' : 'Your <b class="law">law totem</b>: someone else can go after your killer here';
     else if (totem?.kind === 'angel')
-      prompt = `Press <kbd>E</kbd> for the angel's quest: ${ANGEL_QUEST_SECONDS / 60} minutes in which killing or disarming a devil takes up to ${this.sim.pay.devil} of their coins${me.carried ? '' : '. <span class="warn">You have only the slingshot: it stuns, but kills nobody</span>'}`;
+      prompt = `Press <kbd>E</kbd> for the angel's quest: ${ANGEL_QUEST_SECONDS / 60} minutes in which killing or disarming a devil takes up to ${this.here.devil} of their coins${me.carried ? '' : '. <span class="warn">You have only the slingshot: it stuns, but kills nobody</span>'}`;
     else if (nearQuestTotem && !me.ghost && me.quest) prompt = 'Finish your quest first';
     else if (me.ghost) prompt = sim.shopAt(me) && !this.shopOpen() ? 'Press <kbd>E</kbd> to open the market' : '';
     else if (sim.grabbable(me) && !this.shopOpen()) {
@@ -827,7 +829,7 @@ export class Hud {
       prompt = this.shopOpen() ? '' : `Press <kbd>E</kbd> to read ${sim.monumentAt(me)!.owner === me.id ? 'your monument' : `${escapeHtml(sim.monumentAt(me)!.ownerName)}'s monument, or to donate`}`;
     else if (sim.servable(me)) prompt = `Press <kbd>E</kbd> for a ball, then <kbd>Space</kbd> to jump into it${this.paying('cooperativeSafe')}`;
     else if (me.pickTarget !== null) prompt = 'Picking…';
-    else if (sim.pickableMushroom(me)) prompt = `Hold <kbd>E</kbd> for ${MUSHROOM_PICK_TIME} s to pick the mushroom: +${sim.pay.mushroom} coins`;
+    else if (sim.pickableMushroom(me)) prompt = `Hold <kbd>E</kbd> for ${MUSHROOM_PICK_TIME} s to pick the mushroom: +${this.here.mushroom} coins`;
     else if (sim.growingFlowers().some((f) => sim.canSee(me, f) && dist(f.pos, me.pos) <= 1.6))
       prompt = 'Hold <kbd>E</kbd> to pick';
     else {
@@ -914,8 +916,9 @@ export class Hud {
     const c = this.bigMap;
     const size = Math.floor(Math.min(window.innerWidth, window.innerHeight) * 0.9 * Math.min(2, window.devicePixelRatio || 1));
     if (c.width !== size) c.width = c.height = size;
-    // Centered on you: the map wraps around, so there is no fixed middle.
-    this.drawMap(c, this.me.pos.x, this.me.pos.z, this.sim.world.halfSize, 1.8 * (size / 900));
+    // Centered on you: the map wraps around, so there is no fixed middle. It is a square as high as the world, so nothing
+    // shows twice: a whole world of one zone, and of a mixed world (longer east-west) as much as one zone's square.
+    this.drawMap(c, this.me.pos.x, this.me.pos.z, this.sim.world.halfZ, 1.8 * (size / 900));
     this.nameVillages(c, 1.8 * (size / 900));
   }
 
@@ -924,9 +927,9 @@ export class Hud {
     const { sim, me } = this;
     if (me.ghost) return;
     const ctx = c.getContext('2d')!;
-    const s = c.width / (sim.world.halfSize * 2);
-    const x = (p: Vec2) => c.width / 2 + wrapDelta(p.x - me.pos.x) * s;
-    const y = (p: Vec2) => c.width / 2 + wrapDelta(p.z - me.pos.z) * s;
+    const s = c.width / (sim.world.halfZ * 2);
+    const x = (p: Vec2) => c.width / 2 + wrapDX(p.x - me.pos.x) * s;
+    const y = (p: Vec2) => c.width / 2 + wrapDZ(p.z - me.pos.z) * s;
     ctx.textAlign = 'center';
     ctx.lineJoin = 'round';
     ctx.lineWidth = 3 * k;
@@ -947,7 +950,7 @@ export class Hud {
       const top = Math.min(...v.shops.map((shop) => y(shop.pos))) - 9 * k;
       const priced = prices(v.shops, x(v.center), top);
       if (!v.name) continue;
-      const side = v.owner === me.id ? ' (yours)' : sim.world.zone.war && v.name === me.village ? ' (your town)' : '';
+      const side = v.owner === me.id ? ' (yours)' : sim.world.zoneAt(v.center).war && v.name === me.village ? ' (your town)' : '';
       write(v.name + side, x(v.center), top - (priced ? 9 * k : 0), 9, '#fff3c4');
     }
     // A town of one shop, or none (yet).
@@ -1022,7 +1025,7 @@ export class Hud {
     const shop = this.nearestShack((s) => s.kind === 'melee' || s.kind === 'ranged');
     const where = shop ? `a ${shackName(shop.kind)} ${this.where(shop.pos)} sells weapons` : 'nobody has built a weapon shack yet';
     const build = me.coins >= SHACK_COST ? '; <kbd>Z</kbd> builds one of your own' : '';
-    const side = !this.sim.world.zone.war ? '' : me.village ? `You belong to <b>${escapeHtml(me.village)}</b>. ` : '';
+    const side = !this.sim.world.war ? '' : me.village ? `You belong to <b>${escapeHtml(me.village)}</b>. ` : '';
     return `${side}${what}; ${where}${build}. `;
   }
 
@@ -1071,7 +1074,7 @@ export class Hud {
       this.pop(`⚠ ${names} ${fresh.every((q) => q.quest!.law === undefined) ? 'swore revenge on you' : `${fresh.length === 1 ? 'is' : 'are'} after you`}!`, 'threat');
     }
     const lines = avengers.map(
-      (q) => `⚠ <b>${escapeHtml(q.name)}</b> ${q.quest!.law === undefined ? 'is out for revenge on you' : `is after you for killing ${escapeHtml(sim.player(q.quest!.law)?.name ?? 'someone')}`} · ${fmt(q.quest!.until - sim.time)} · they take up to ${this.sim.pay.revenge} coins if they kill you`,
+      (q) => `⚠ <b>${escapeHtml(q.name)}</b> ${q.quest!.law === undefined ? 'is out for revenge on you' : `is after you for killing ${escapeHtml(sim.player(q.quest!.law)?.name ?? 'someone')}`} · ${fmt(q.quest!.until - sim.time)} · they take up to ${this.here.revenge} coins if they kill you`,
     );
     // Someone took a contract to kill you: you learn who paid, not who is coming.
     for (const o of sim.contracts) {
@@ -1085,7 +1088,7 @@ export class Hud {
       lines.push(
         hunters.length
           ? `${EMOTES.angry} ${hunters.map((q) => `<b>${escapeHtml(q.name)}</b>`).join(' and ')} ${hunters.length === 1 ? 'is' : 'are'} out to kill you for joining ${FULL_PLACE[angry.place]}: get away!`
-          : `${EMOTES.angry} You joined ${FULL_PLACE[angry.place]}: leave, or the AI players here may ${sim.world.zone.botsFight ? 'attack you' : 'sling stones at you'}`,
+          : `${EMOTES.angry} You joined ${FULL_PLACE[angry.place]}: leave, or the AI players here may ${sim.world.zoneAt(this.me.pos).botsFight ? 'attack you' : 'sling stones at you'}`,
       );
     // A devil close by, seen or not: you learn that one is near, not where (B → Find a devil shows the way).
     if (sim.devilNear(this.me))
@@ -1100,28 +1103,49 @@ export class Hud {
 
   /** What the zone does to a type of game's pay, for the prompt to start one; nothing at base pay. */
   private paying(type: GameType) {
-    const m = this.sim.world.zone.multiplier[type];
+    const m = this.sim.world.zoneAt(this.me.pos).multiplier[type];
     return m === 1 ? '' : ` · pays <b>×${m}</b> in this zone`;
   }
 
   /** Which zone you are in, as a banner when you arrive. */
   welcome() {
-    const { title, danger } = this.sim.world.zone;
+    const { title, danger } = this.sim.world.zoneAt(this.me.pos);
+    this.zoneShown = this.sim.world.stripAt(this.me.pos);
     if (danger) this.pop(`${title}<br><small>${danger}</small>`, 'zone');
+  }
+
+  /** What everything pays where you are (see Sim.payAt). */
+  private get here() {
+    return this.sim.payAt(this.me.pos);
+  }
+
+  /** The strip whose zone was last announced. */
+  private zoneShown = -1;
+  /** In a mixed world: announces a zone once you are well inside it, so walking along a border does not keep popping it up. */
+  private announceZone() {
+    const w = this.sim.world;
+    if (!w.mixed || this.zoneShown < 0) return;
+    const mix = w.mixAt(this.me.pos.x);
+    if (mix.length > 1) return;
+    if (mix[0].strip === this.zoneShown) return;
+    const was = w.strips[this.zoneShown];
+    this.zoneShown = mix[0].strip;
+    // Two strips of the same zone (the two average ones) are no news.
+    if (w.strips[this.zoneShown].id !== was.id) this.welcome();
   }
 
   /** The status line around a crown: what to do, for its wearer and for whoever looks for it. */
   private crownText(c: CrownSpot): string {
     const { sim, me } = this;
     const name = '<b class="crown">Hidden crown</b>';
-    const risky = sim.world.zone.riskyCrowns;
+    const risky = sim.world.zoneAt(me.pos).riskyCrowns;
     const left = c.until === null ? '' : ` · <b${c.until - sim.time < 30 ? ' class="warn"' : ''}>${fmt(c.until - sim.time)}</b> until it disappears`;
     if (me.crown) {
       if (sim.time < me.crown.glintUntil) return `${name}${left} · <span class="warn"><b>It glints: everyone sees you!</b></span> In a moment you vanish: get ready to dash`;
       if (sim.isVeiled(me)) return `${name}${left} · nobody can see you for <b>${Math.ceil(me.crown.veilUntil - sim.time)} s</b>: dash to another place, then <kbd>C</kbd> to sneak`;
       const pay = sim.crownPay(c);
       return (
-        `${name}${left} · ${sim.crownLingers(c) ? `<span class="warn">you have been here for over ${CROWN_LINGER} s: move on, or it pays nothing</span>` : pay ? `<b>+${pay}</b> every ${CROWN_PAY_SECONDS} s${pay > sim.pay.crown ? ', double with someone this close!' : ''}` : `<span class="warn">nobody within ${CROWN_HUNT} m: it pays nothing. Go back to where they look for you</span>`}` +
+        `${name}${left} · ${sim.crownLingers(c) ? `<span class="warn">you have been here for over ${CROWN_LINGER} s: move on, or it pays nothing</span>` : pay ? `<b>+${pay}</b> every ${CROWN_PAY_SECONDS} s${pay > this.here.crown ? ', double with someone this close!' : ''}` : `<span class="warn">nobody within ${CROWN_HUNT} m: it pays nothing. Go back to where they look for you</span>`}` +
         (risky ? ` · it paid you <b>◉ ${c.purse ?? 0}</b>: whoever takes it takes that too` : '') +
         ` · it glints in ${Math.max(0, Math.ceil(c.glintAt - sim.time))} s · <kbd>C</kbd>: sneak, almost as fast as you walk`
       );
@@ -1188,7 +1212,7 @@ export class Hud {
       '<button class="close" title="Close (X)">×</button>' +
       `<h2>Pigeon shoot over</h2><p class="why">${reason}</p>` +
       `<p>You hit <b>${mine}</b> of ${r.picked}${r.trampled ? ` (${r.trampled} flew off)` : ''} · <span class="big">+${r.earned?.[this.me.id] ?? 0}</span></p>` +
-      `<p class="small">${this.sim.pay.pigeon} coins for a pigeon in a tree, ${this.sim.pay.flyingPigeon} for one in flight.</p>` +
+      `<p class="small">${this.here.pigeon} coins for a pigeon in a tree, ${this.here.flyingPigeon} for one in flight.</p>` +
       (ranking ? `<ol class="ranking">${ranking}</ol>` : '');
     this.result.style.display = 'block';
     this.result.querySelector('.close')!.addEventListener('click', () => this.closeResult());
@@ -1205,38 +1229,42 @@ export class Hud {
   private terrain(): HTMLCanvasElement {
     if (this.terrainImage) return this.terrainImage;
     const w = this.sim.world;
-    const n = w.halfSize * 2;
-    const { map } = lookOf(w.zone);
+    const map = lookOf(w.zone);
     const c = document.createElement('canvas');
-    c.width = c.height = n;
+    c.width = w.sizeX;
+    c.height = w.sizeZ;
     const ctx = c.getContext('2d')!;
-    const img = ctx.createImageData(n, n);
-    for (let j = 0; j < n; j++) {
-      for (let i = 0; i < n; i++) {
-        const x = i - w.halfSize;
-        const z = j - w.halfSize;
-        const k = (j * n + i) * 4;
+    const img = ctx.createImageData(w.sizeX, w.sizeZ);
+    for (let j = 0; j < w.sizeZ; j++) {
+      for (let i = 0; i < w.sizeX; i++) {
+        const x = i - w.halfX;
+        const z = j - w.halfZ;
+        const k = (j * w.sizeX + i) * 4;
+        const colors = w.mixed ? mapColorsAt(w, x) : map.map;
         if (w.isWater({ x, z })) {
-          img.data.set([...map.water, 255], k);
+          img.data.set([...colors.water, 255], k);
           continue;
         }
         const h = w.terrainAt(x, z);
         const shade = w.terrainAt(x - 1, z - 1) - h; // light from the north-west
         const l = Math.max(0.6, Math.min(1.3, 1 + h * 0.02 + shade * 0.25));
-        img.data.set([map.land[0] * l, map.land[1] * l, map.land[2] * l, 255], k);
+        img.data.set([colors.land[0] * l, colors.land[1] * l, colors.land[2] * l, 255], k);
       }
     }
     ctx.putImageData(img, 0, 0);
-    ctx.fillStyle = map.tree;
-    for (const t of w.trees) ctx.fillRect(t.pos.x + w.halfSize - 1, t.pos.z + w.halfSize - 1, 2, 2);
+    ctx.fillStyle = map.map.tree;
+    for (const t of w.trees) {
+      if (w.mixed) ctx.fillStyle = lookOf(w.zoneAt(t.pos)).map.tree;
+      ctx.fillRect(t.pos.x + w.halfX - 1, t.pos.z + w.halfZ - 1, 2, 2);
+    }
     ctx.fillStyle = '#9a8f80';
-    for (const b of w.boulders) ctx.fillRect(b.pos.x + w.halfSize - b.radius, b.pos.z + w.halfSize - b.radius, b.radius * 2, b.radius * 2);
+    for (const b of w.boulders) ctx.fillRect(b.pos.x + w.halfX - b.radius, b.pos.z + w.halfZ - b.radius, b.radius * 2, b.radius * 2);
     ctx.strokeStyle = '#8a6a42';
     ctx.lineWidth = 3;
     for (const b of w.bridges) {
       ctx.beginPath();
-      ctx.moveTo(b.center.x - (b.dir.x * b.length) / 2 + w.halfSize, b.center.z - (b.dir.z * b.length) / 2 + w.halfSize);
-      ctx.lineTo(b.center.x + (b.dir.x * b.length) / 2 + w.halfSize, b.center.z + (b.dir.z * b.length) / 2 + w.halfSize);
+      ctx.moveTo(b.center.x - (b.dir.x * b.length) / 2 + w.halfX, b.center.z - (b.dir.z * b.length) / 2 + w.halfZ);
+      ctx.lineTo(b.center.x + (b.dir.x * b.length) / 2 + w.halfX, b.center.z + (b.dir.z * b.length) / 2 + w.halfZ);
       ctx.stroke();
     }
     this.terrainImage = c;
@@ -1268,14 +1296,14 @@ export class Hud {
     const size = c.width;
     const s = size / (range * 2);
     // The short way from the center, also across the edges of the wrap-around map.
-    const tx = (x: number) => size / 2 + wrapDelta(x - cx) * s;
-    const tz = (z: number) => size / 2 + wrapDelta(z - cz) * s;
+    const tx = (x: number) => size / 2 + wrapDX(x - cx) * s;
+    const tz = (z: number) => size / 2 + wrapDZ(z - cz) * s;
     ctx.clearRect(0, 0, size, size);
     ctx.fillStyle = '#1d2a16';
     ctx.fillRect(0, 0, size, size);
     // The terrain image repeats in every direction, like the map itself.
     const pattern = ctx.createPattern(this.terrain(), 'repeat')!;
-    pattern.setTransform(new DOMMatrix().translateSelf(size / 2 - (cx + w.halfSize) * s, size / 2 - (cz + w.halfSize) * s).scaleSelf(s, s));
+    pattern.setTransform(new DOMMatrix().translateSelf(size / 2 - (cx + w.halfX) * s, size / 2 - (cz + w.halfZ) * s).scaleSelf(s, s));
     ctx.fillStyle = pattern;
     ctx.fillRect(0, 0, size, size);
 
@@ -1305,7 +1333,7 @@ export class Hud {
       ctx.fill();
       ctx.stroke();
       // Where it is heading, and the kites that pull it.
-      const go = Math.atan2(wrapDelta(st.to.z - st.from.z), wrapDelta(st.to.x - st.from.x));
+      const go = Math.atan2(wrapDZ(st.to.z - st.from.z), wrapDX(st.to.x - st.from.x));
       const [ax, ay] = [tx(at.x) + Math.cos(go) * (edge + 13 * k), tz(at.z) + Math.sin(go) * (edge + 13 * k)];
       ctx.fillStyle = 'rgba(225, 232, 245, 0.95)';
       ctx.beginPath();
@@ -1346,7 +1374,7 @@ export class Hud {
       ctx.beginPath();
       ctx.arc(x, z, BLOOM_RADIUS * s, 0, Math.PI * 2);
       ctx.moveTo(x, z);
-      ctx.lineTo(x + wrapDelta(b.to.x - at.x) * s, z + wrapDelta(b.to.z - at.z) * s);
+      ctx.lineTo(x + wrapDX(b.to.x - at.x) * s, z + wrapDZ(b.to.z - at.z) * s);
       ctx.stroke();
       ctx.beginPath();
       ctx.arc(x, z, 4 * k, 0, Math.PI * 2);
@@ -1525,8 +1553,8 @@ export class Hud {
     const goalFoe = sim.foeCompass(me);
     const goal = goalFoe ? goalFoe.pos : goalTotem?.pos;
     const goalColor = goalFoe ? FOE_COLOR : goalTotem ? TOTEM_COLORS[goalTotem.kind] : '';
-    const dx = goal ? wrapDelta(goal.x - cx) : 0;
-    const dz = goal ? wrapDelta(goal.z - cz) : 0;
+    const dx = goal ? wrapDX(goal.x - cx) : 0;
+    const dz = goal ? wrapDZ(goal.z - cz) : 0;
     const d = Math.hypot(dx, dz);
     if (goal && d > range - 4) {
       const ex = size / 2 + (dx / d) * (size / 2 - 10 * k);

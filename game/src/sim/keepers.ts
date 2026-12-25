@@ -231,20 +231,23 @@ export class Keeper {
     if (this.errand || sim.time < this.lookAt) return;
     this.lookAt = sim.time + LOOK_EVERY;
     if (this.found() || this.road()) return;
-    if (!sim.world.zone.villages || me.coins < SHACK_COST * reserve) return;
+    if (!sim.world.zoneAt(me.pos).villages || me.coins < SHACK_COST * reserve) return;
     this.lookForPlace(shortages);
   }
 
-  /** Whether players have built enough shops of a kind: someone was first, then, if it was on its way to build one. */
-  private enough(kind: ShackKind): boolean {
+  /** Whether players have built enough shops of a kind (in a mixed world: in the zone of this spot): someone was first, then, if it was on its way to build one. */
+  private enough(kind: ShackKind, spot: Vec2): boolean {
     const { sim } = this;
-    return sim.shacks.filter((s) => s.kind === kind && s.owner >= 0).length >= enoughShacks(kind, sim.players.length, sim.world.zone);
+    const w = sim.world;
+    const strip = w.stripAt(spot);
+    const here = (x: { pos: Vec2 }) => w.stripAt(x.pos) === strip;
+    return sim.shacks.filter((s) => s.kind === kind && s.owner >= 0 && here(s)).length >= enoughShacks(kind, sim.players.filter(here).length, w.zoneAt(spot));
   }
 
   /** Whether someone else was first: there are enough shops of this kind now, or there is one close to where it would build its own. */
   private late(kind: ShackKind, spot: Vec2): boolean {
     // (It chose the square, and builds at the side of it.)
-    return this.enough(kind) || this.crowded(kind, spot, SAME_KIND - SQUARE);
+    return this.enough(kind, spot) || this.crowded(kind, spot, SAME_KIND - SQUARE);
   }
 
   /** Whether a shop of this kind here is too close to another of the same kind. */
@@ -287,7 +290,10 @@ export class Keeper {
     if (!mine.length)
       for (const t of sim.shacks) if (t.kind === 'town' && !squares.some((x) => within(x, t.pos, SQUARE)) && this.slots(t.pos).length) squares.push(t.pos);
     let best: { kind: ShackKind; square: Vec2; score: number } | undefined;
+    const strip = sim.world.stripAt(me.pos);
     for (const square of squares) {
+      // (What there are too few of is counted per zone: this is about the one it is in.)
+      if (sim.world.stripAt(square) !== strip) continue;
       const company = sim.shacks.filter((s) => isShop(s.kind) && s.owner >= 0 && within(s.pos, square, SQUARE + 3)).length;
       for (const kind of shortages) {
         if (!TRADE[kind] || this.crowded(kind, square)) continue;
@@ -324,9 +330,9 @@ export class Keeper {
   /** Its village, by the middle of its square and the shop of its own that looks out on it, if it has one and coins to spare for it. */
   private home(): { square: Vec2; shop: Shack } | undefined {
     const { sim, me } = this;
-    if (!sim.world.zone.villages || me.coins < SHACK_COST * 1.5) return undefined;
+    if (me.coins < SHACK_COST * 1.5) return undefined;
     const [shop] = this.shops();
-    if (!shop) return undefined;
+    if (!shop || !sim.world.zoneAt(shop.pos).villages) return undefined;
     const square = squareOf(shop);
     return sim.shacks.filter((s) => isShop(s.kind) && s.owner >= 0 && within(s.pos, square, SQUARE + 3)).length < VILLAGE_SHOPS ? undefined : { square, shop };
   }

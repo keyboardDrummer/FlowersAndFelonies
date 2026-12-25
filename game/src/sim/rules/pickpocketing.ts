@@ -77,7 +77,7 @@ export class PickpocketRules extends OnSim {
 
   /** E is held: goes on picking a pocket, or starts. False when there is none to pick. */
   steal(this: Sim, p: Player): boolean {
-    const times = this.world.zone.multiplier.competitiveRisky;
+    const times = this.world.zoneAt(p.pos).multiplier.competitiveRisky;
     if (this.robbing.has(p.id)) return true;
     if (p.ghost || p.ride || !(p.isHuman || p.input.pickpocket)) return false;
     if (!p.steal) {

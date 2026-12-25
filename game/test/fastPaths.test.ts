@@ -5,7 +5,7 @@ import {
   Rng,
   v,
   within,
-  wrapPeriod,
+  wrapPeriodX,
 } from '../src/sim/math';
 import { Sim } from '../src/sim/sim';
 import { World } from '../src/sim/world';
@@ -45,8 +45,8 @@ describe('shortcuts', () => {
   it('a game wraps around its own map, also when another world was made in between', () => {
     const world = new World(7);
     const small = new World(5, undefined, zoneOf('start'));
-    expect(small.size).not.toBe(world.size);
+    expect(small.sizeX).not.toBe(world.sizeX);
     new Sim(world, 3);
-    expect(wrapPeriod()).toBe(world.size);
+    expect(wrapPeriodX()).toBe(world.sizeX);
   });
 });

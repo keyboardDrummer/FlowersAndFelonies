@@ -4,7 +4,8 @@
  */
 import * as THREE from 'three';
 import { Rng } from '../sim/math';
-import { STREAM_HALF_WIDTH, World } from '../sim/world';
+import { Stream, STREAM_HALF_WIDTH, World } from '../sim/world';
+import { lavaShare } from './zoneLooks';
 
 /** How far to the side of a stream's course its surface is drawn: a little into the banks. */
 export const SURFACE_HALF_WIDTH = STREAM_HALF_WIDTH + 0.8;
@@ -19,16 +20,24 @@ export class Lava {
   constructor(w: World, fogNear: number, fogFar: number, dot: THREE.Texture) {
     const mat = this.surface();
     for (const s of w.streams) {
-      const geo = ribbon(s.points, s.waterY);
+      const last = s.points.length - 1;
+      const eastWest = Math.abs(s.points[last].x - s.points[0].x) > Math.abs(s.points[last].z - s.points[0].z);
       // The noise fits a whole number of times (an even one: it is also drawn at half the size) along the river, so its ends meet.
-      const repeats = 2 * Math.round(w.size / NOISE_LENGTH / 2);
-      const uv: number[] = [];
-      for (let i = 0; i < s.points.length; i++) {
-        const along = (i / (s.points.length - 1)) * repeats;
-        uv.push(0, along, (2 * SURFACE_HALF_WIDTH) / NOISE_LENGTH, along);
+      const repeats = 2 * Math.round((eastWest ? w.sizeX : w.sizeZ) / NOISE_LENGTH / 2);
+      for (const part of streamParts(w, s, true)) {
+        const geo = ribbon(part.points, part.height);
+        const uv: number[] = [];
+        const hotness: number[] = [];
+        part.points.forEach((p, i) => {
+          const along = ((part.from + i) / last) * repeats;
+          uv.push(0, along, (2 * SURFACE_HALF_WIDTH) / NOISE_LENGTH, along);
+          const share = lavaShare(w, p.x);
+          hotness.push(share, share);
+        });
+        geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+        geo.setAttribute('share', new THREE.Float32BufferAttribute(hotness, 1));
+        this.group.add(new THREE.Mesh(geo, mat));
       }
-      geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-      this.group.add(new THREE.Mesh(geo, mat));
     }
     this.group.add(this.sparks(w, fogNear, fogFar, dot));
   }
@@ -51,9 +60,12 @@ export class Lava {
       side: THREE.DoubleSide,
       vertexShader: /* glsl */ `
         #include <fog_pars_vertex>
+        attribute float share;
         varying vec2 vUv;
+        varying float vShare;
         void main() {
           vUv = uv;
+          vShare = share;
           vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
           gl_Position = projectionMatrix * mvPosition;
           #include <fog_vertex>
@@ -66,6 +78,7 @@ export class Lava {
         uniform vec3 hot;
         uniform vec3 core;
         varying vec2 vUv;
+        varying float vShare;
         void main() {
           float across = abs(vUv.x / ${((2 * SURFACE_HALF_WIDTH) / NOISE_LENGTH).toFixed(5)} - 0.5) * 2.0;
           // The middle of the river flows faster than its sides.
@@ -75,6 +88,8 @@ export class Lava {
           float heat = slow * 0.5 + swirl * 0.38 + texture2D(noise, vUv * 5.0 + flow * 5.0 + swirl * 0.3).r * 0.12;
           // It cools along the banks, and breathes a little.
           heat += 0.04 * sin(time * 0.8 + slow * 12.0) - 0.16 * across * across * across;
+          // Where a zone with water begins, it has cooled to a crust.
+          heat -= (1.0 - vShare) * 0.5;
           vec3 col = mix(crust, hot, smoothstep(0.38, 0.47, heat));
           col = mix(col, core, smoothstep(0.5, 0.66, heat));
           gl_FragColor = vec4(col, 1.0);
@@ -93,6 +108,7 @@ export class Lava {
     const palette = [0xff7a2a, 0xffb04a, 0xff5a1a].map((c) => new THREE.Color(c));
     for (const s of w.streams) {
       s.points.forEach((p, i) => {
+        if (lavaShare(w, p.x) < 0.75) return;
         for (let k = 0; k < SPARKS_PER_POINT; k++) {
           at.push(p.x + rng.range(-2.2, 2.2), s.waterY[i], p.z + rng.range(-2.2, 2.2));
           palette[rng.int(0, palette.length)].toArray(colors, colors.length);
@@ -134,6 +150,21 @@ export class Lava {
     };
     return new THREE.Points(geo, mat);
   }
+}
+
+/** The stretches of a stream that are lava, or those that are water; `from` is where each starts along it. In a world of one zone: all of it or nothing. */
+export function streamParts(w: World, s: Stream, lava: boolean): { from: number; points: Stream['points']; height: number[] }[] {
+  const parts: { from: number; points: Stream['points']; height: number[] }[] = [];
+  const is = s.points.map((p) => lavaShare(w, p.x) >= 0.5 === lava);
+  for (let i = 0; i < is.length; i++) {
+    if (!is[i]) continue;
+    const from = i;
+    while (i + 1 < is.length && is[i + 1]) i++;
+    // (One point further, to where the next stretch starts.)
+    const to = Math.min(i + 2, is.length);
+    parts.push({ from, points: s.points.slice(from, to), height: s.waterY.slice(from, to) });
+  }
+  return parts;
 }
 
 /** A strip along a stream's course, at the height of its surface. */

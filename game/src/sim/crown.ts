@@ -51,6 +51,8 @@ export const CROWN_CLEAR = 50;
 export interface CrownSpot {
   /** Another number for every new crown. */
   id: number;
+  /** In a mixed world: the strip of the zone it belongs to. Its next one comes up there too, wherever it was carried (see World.strips). */
+  strip?: number;
   /** Where everybody knows it is, or was: where it lies, was taken, or last glinted; and when that was. */
   known: { pos: Vec2; at: number };
   /** Where the crown is: on the ground, or wherever its wearer is. */
