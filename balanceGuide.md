@@ -39,7 +39,7 @@ still to be confirmed or scrapped. Commands run in `game/`; `x.test.ts` means `n
 
 | # | Truth | From | Check | Last result |
 | --- | --- | --- | --- | --- |
-| S1 | In the start zone with 40 players, three cobblers pay their builders back and a fourth does not | decided | `npm run tune:cobblers` | **Broken by upkeep** (2026-12-25, 10 games): −54 and −157, with 8 coins a minute of upkeep and a life of 9.7 min. The same games without the upkeep taken off: +24 and −79. See *Upkeep of shops* for what would mend it. Before upkeep: held (2026-12-24, 10 games, with storm kites, before there were three smithies and bowyers): +107 and −41. Without kites: +32 and −53. When lightning aimed at buildings: +27 and −92. Without thieves, same games: +73 and −45. Before that **borderline** (2026-12-22, 16 games, with the hidden crown): a third about breaks even (it loses 12 coins), a fourth loses 97. An earlier run, before the crown, gave +91 and −27: each cobbler earns the same as in other runs with the crown (40 a minute), but it stood only 9.6 min before it burned. It was broken by the second storm, until the builder's share went from 10% to 17%. With the vehicle shop but no crown (2026-12-23, 10 games): 36 and −68, against 93 and −15 on the same seeds without it. Cobblers burned a little sooner (10.6 against 12.2 min); whether that is chance or the extra building is not known |
+| S1 | In the start zone with 40 players, three cobblers in good spots pay their builders back and a fourth does not | decided | `npm run tune:villages` (real play), `npm run tune:cobblers` (always 3 or 4 of them) | With upkeep (2026-12-26): **holds in real play** for three: +386 each when bots build up to three (12 games of 20 min). With up to four they still make +198, but then only 2.8 stand on average; by estimate four that all stand about break even (−10). **Not in `tune:cobblers`**, which is stricter: −62 to −73 with three, −165 to −177 with four (20 games each). See *Upkeep of shops*. Before upkeep, at random places: held (2026-12-24, 10 games, with storm kites, before there were three smithies and bowyers): +107 and −41. Without kites: +32 and −53. When lightning aimed at buildings: +27 and −92. Without thieves, same games: +73 and −45. Before that **borderline** (2026-12-22, 16 games, with the hidden crown): a third about breaks even (it loses 12 coins), a fourth loses 97. An earlier run, before the crown, gave +91 and −27: each cobbler earns the same as in other runs with the crown (40 a minute), but it stood only 9.6 min before it burned. It was broken by the second storm, until the builder's share went from 10% to 17%. With the vehicle shop but no crown (2026-12-23, 10 games): 36 and −68, against 93 and −15 on the same seeds without it. Cobblers burned a little sooner (10.6 against 12.2 min); whether that is chance or the extra building is not known |
 | S2 | In every zone the shops that bots build pay their builders back, whatever the kind (`playersPer` in `zones.ts`: at the start 3 cobblers, 3 smithies, 3 bowyers and 1 market; in the average zone 4, 4, 3 and 2; in Frozen Hell 4, 4, 4 and 2) | proposed (it was decided that a third smithy or bowyer does not pay; there are more now, for the sake of more villages) | `ZONE=average npm run tune:villages` (or `start`, `warzone`): the profit of a shop over its life | With upkeep (2026-12-25, 12 games of 20 min a zone): holds at the start (a bowyer barely: +50) and in Frozen Hell (bowyer +144). **Broken in the average zone for the bowyer**: −96; the other kinds pay there. See *Upkeep of shops*. Before upkeep, with light and big storms (2026-12-24, 12 games of 20 min): holds, for a bowyer barely: see *Storms*. In the warzone it about breaks even (−7), and that was before it had five devil totems. Without storm kites: barely at the start and in the average zone (2026-12-24, bots, 12 to 16 games of 20 to 30 min). Start: cobbler +342, market +2208, smithy +211, bowyer +73. Average: +71, +682, +129, +45. Frozen Hell, with packs of devils: +297, +784, +195, +28 (with the war before that: +668, +2035, +1043, +284) With storm kites, but two smithies and two bowyers (2026-12-24, 8 games in the average zone, `shackIncome.test.ts`): 3.4 smithies and 2.4 bowyers would pay |
 | S3 | When a shack is lost, players get the chance to replace it before a bot does | decided | `shacks.test.ts` | Holds (2026-12-22): bots leave its place open for 3 min |
 | S4 | Wrecking a shack pays less than building one costs | proposed | `zones.test.ts` | Holds (2026-12-22): 200 against 400 |
@@ -351,7 +351,7 @@ on boots. Split evenly over n cobblers, one cobbler earns its builder
 
 **profit(n) = (f · R / n − u) · L − C**
 
-So the number of cobblers that still pays is n* = f · R · L / (C + u · L). The numbers below are from before upkeep, so with u = 0; with it, n* is under 3 (see *Upkeep of shops*). The aim is **3 < n* < 4**: three cobblers pay,
+So the number of cobblers that still pays is n* = f · R · L / (C + u · L). The numbers below are from before upkeep, so with u = 0; for what it does, see *Upkeep of shops*. The aim is **3 < n* < 4**: three cobblers pay,
 a fourth does not. Three for 40 players is therefore enough (`playersPer` in `src/buildings`). Bots build up to that number, and leave
 the place of a lost one open for `REBUILD_WAIT` = 3 min, about what it takes to earn a shack, so humans can be first. They buy
 runner boots as soon as they are in plain shoes, can pay and have a cobbler within 80 m.
@@ -401,7 +401,7 @@ That puts n* at about 3.5.
 
 The test is `npm run tune:cobblers` (`scripts/tune-cobblers.mjs`, which plays `cobblers.test.ts` games five at a
 time, in about 1.5 minutes). It plays the start zone with 40 bots and 3, then 4, cobblers that are rebuilt whenever
-lightning burns one. It measures each builder's coins a minute and the shacks' life, and checks that 3 pay and
+lightning burns one, in good spots: of 10 places near games the one with the most customers, as bots choose. It measures each builder's coins a minute and the shacks' life, and checks that 3 pay and
 4 do not.
 
 Levers: the boot prices and `BOOT_LIFE` (R), the storm's speed, size and bolt rate (L), and
@@ -412,9 +412,12 @@ upkeep, it is flat (it does not rise with time or with the number of shops), and
 falls apart after `SHOP_GRACE` = 60 s. Neutral shops pay nothing; the shops of someone who left the game fall apart (proposed).
 
 - **What it costs.** Over the 11 minutes or so a shop lasts in the start zone that is some 90 coins on top of the 400 it costs to build.
-- **A third cobbler no longer pays** (S1; `npm run tune:cobblers`, 2026-12-25, 10 games each with 3 and 4 cobblers, 289 burned). They earn 43.7 and 33.1 coins a minute and last L = 9.7 min, so
-  profit(3) = (43.7 − 8) · 9.7 − 400 ≈ −54 and profit(4) ≈ −157. Without upkeep it would be +24 and −79. Estimates of what mends it: a builder's share of 20% instead of 17% gives +21 and −100;
-  or an upkeep of at most 2 coins a minute. (In that check cobblers stand at random places and ask the usual price. Bots that pick their place and price do better: +386, below.)
+- **Three cobblers still pay in real play** (S1; Meadows, 12 games of 20 minutes, 2026-12-26). When bots build up to 3, 2.2 stand on average and earn 76 coins a minute for 11.5 minutes: +386. Up to 4:
+  2.8 stand and earn 62 for 11.1 minutes: +198. Together they earn some 170 a minute however many there are, so with n that all stand, profit(n) ≈ (170 / n − 8) · 11.3 − 400: about +150 for three
+  and −10 for four (an estimate).
+- **In `tune:cobblers` they do not**: −62 to −73 with three and −165 to −177 with four (20 games each). Without the upkeep that would be about +10 and −95. The spot is not the reason: at random places
+  it was −54 and −157. That check is stricter than the game: a burned cobbler is back at once, so there are always 3 or 4; they ask hardly more than the usual price (1.02 times against 1.05; at 5% dearer
+  an owner keeps 29% more of a sale); they are in no town (5% more); and they last 9 minutes instead of 11.
 - **A bowyer in Midland no longer pays**: −96 over 6 minutes, of which 48 is upkeep. So on these numbers it would fall short without upkeep too.
 - **It does not bring shops down.** Only 0 to 0.008 shops a minute fall apart for it. In the start zone without storms there were 10 shops and none ever fell apart: a bowyer, the shop
   that earns least, still makes 27 coins a minute.

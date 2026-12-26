@@ -130,9 +130,9 @@ const SAME_KIND = 95;
 /** A new village needs room for at least this many shops. */
 const ROOM = 4;
 /** A founder looks at this many places, this far from the middle of a game (meters). */
-const SITES = 10;
-const SITE_NEAR = 16;
-const SITE_FAR = 32;
+export const SITES = 10;
+export const SITE_NEAR = 16;
+export const SITE_FAR = 32;
 /** How long a keeper expects a shop to stand (minutes). */
 const LIFE = 10;
 /** Each other shop around the square makes a place this much better: customers come by for that one too. */
