@@ -75,7 +75,7 @@ export const waypoint = building({
       <li>While you place one, every waypoint in reach shows a digit and the price of a road to it: press the digit to turn that road on or off.
       The nearest is on to begin with. You can connect to anyone's waypoints. After placing one you go on with the next; <kbd>X</kbd> stops.</li>
       <li>Roads <b>curve</b>. They leave a waypoint along one of its four ways, so turning it bends the road, and they bend around trees and rocks by themselves.</li>
-      <li>A road <b>cannot go through a river</b>, but it takes a bridge that is close to its way.</li>
+      <li>A road <b>cannot go through a river or canyon</b>, but it takes a bridge that is close to its way.</li>
       <li>A waypoint is brought down like a shack: ${SHACK_HP} hits (on its signpost), or one bolt of lightning. <b>All its roads go with it.</b> It pays a devil +${COINS_PER_WAYPOINT}.</li>
     </ul>
     `,
