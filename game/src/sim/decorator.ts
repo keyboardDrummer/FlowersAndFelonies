@@ -42,12 +42,23 @@ export interface Piece {
 }
 
 const RED = 0;
+const ORANGE = 1;
+const YELLOW = 2;
+const BLUE = 4;
 const PINK = 6;
 const WHITE = 7;
 const TURN = Math.PI * 2;
 const round = (r: number, a: number): Vec2 => v(Math.sin(a) * r, Math.cos(a) * r);
 /** Facing the middle. */
 const inward = (at: Vec2) => heading(v(-at.x, -at.z));
+
+/** Adds n pieces at the same distance from each other on a circle around c; `shift` turns it by that part of a step. */
+function ring(out: Piece[], n: number, r: number, piece: (at: Vec2, i: number) => Omit<Piece, 'at'>, c = v(0, 0), shift = 0) {
+  for (let i = 0; i < n; i++) {
+    const at = round(r, ((i + shift) / n) * TURN);
+    out.push({ ...piece(at, i), at: add(c, at) });
+  }
+}
 
 /** A spot in a composition once that is turned. */
 const turned = (at: Vec2, turn: number): Vec2 => v(at.x * Math.cos(turn) + at.z * Math.sin(turn), at.z * Math.cos(turn) - at.x * Math.sin(turn));
@@ -131,6 +142,112 @@ export const COMPOSITIONS: Record<string, (colors: [number, number], rng: Rng) =
       const at = round(4.2, ((i + 0.5) / 8) * TURN);
       out.push({ kind: 'flag', color: i % 2 ? a : b, at, turn: heading(at) });
     }
+    return out;
+  },
+  /** The sun: a fountain in a ring of flowers, with long and short rays of painted stones. */
+  sun(_colors, rng) {
+    const out: Piece[] = [{ kind: rng.pick(['fountain', 'birdbath'] as const), color: YELLOW, at: v(0, 0), turn: 0 }];
+    ring(out, 8, 1.8, (at) => ({ kind: 'planter', color: YELLOW, turn: inward(at) }));
+    ring(out, 8, 2.8, (at) => ({ kind: 'stone', color: ORANGE, turn: heading(at) }));
+    ring(out, 4, 3.6, (at) => ({ kind: 'stone', color: ORANGE, turn: heading(at) }));
+    return out;
+  },
+  /** A star of painted stones, with a light at each of its points. */
+  star([a, b]) {
+    const out: Piece[] = [{ kind: 'lantern', color: b, at: v(0, 0), turn: 0 }];
+    const corner = (i: number) => round(i % 2 ? 1.5 : 3.6, (i / 10) * TURN);
+    for (let i = 0; i < 10; i++) {
+      const at = corner(i);
+      out.push({ kind: i % 2 ? 'stone' : 'lantern', color: i % 2 ? a : b, at, turn: heading(at) });
+      out.push({ kind: 'stone', color: a, at: scale(add(at, corner(i + 1)), 0.5), turn: heading(at) });
+    }
+    return out;
+  },
+  /** A rainbow of flower boxes, with a gnome where it ends. */
+  rainbow() {
+    const out: Piece[] = [{ kind: 'gnome', color: YELLOW, at: v(0, 0), turn: 0 }];
+    for (const [n, r, color] of [[5, 1.6, BLUE], [7, 2.6, YELLOW], [9, 3.6, RED]]) {
+      for (let i = 0; i < n; i++) {
+        const at = round(r, (i / (n - 1) - 0.5) * Math.PI);
+        out.push({ kind: 'planter', color, at, turn: inward(at) });
+      }
+    }
+    return out;
+  },
+  /** A smiling face, with a gnome for a nose. */
+  smile([a, b]) {
+    const out: Piece[] = [{ kind: 'gnome', color: RED, at: v(0, 0), turn: 0 }];
+    for (const x of [-1.1, 1.1]) out.push({ kind: 'lantern', color: b, at: v(x, 1), turn: 0 });
+    for (let i = 0; i < 5; i++) out.push({ kind: 'stone', color: RED, at: round(1.6, Math.PI + (i - 2) * 0.5), turn: 0 });
+    ring(out, 14, 2.9, (at) => ({ kind: 'planter', color: a === RED ? YELLOW : a, turn: inward(at) }));
+    return out;
+  },
+  /** The sign of peace: artists harm nobody. */
+  peace([a, b]) {
+    const out: Piece[] = [{ kind: 'lantern', color: b, at: v(0, 0), turn: 0 }];
+    for (const r of [1.05, 2.05]) {
+      for (const angle of [0, Math.PI - 0.8, Math.PI, Math.PI + 0.8]) out.push({ kind: 'stone', color: b, at: round(r, angle), turn: angle });
+    }
+    ring(out, 14, 3.1, (at) => ({ kind: 'planter', color: a, turn: inward(at) }));
+    return out;
+  },
+  /** A butterfly: four wings of flowers on a body of stones. */
+  butterfly([a, b]) {
+    const out: Piece[] = [-0.9, 0, 0.9].map((z) => ({ kind: 'stone', color: WHITE, at: v(0, z), turn: 0 }));
+    for (const side of [-1, 1]) {
+      for (const [n, r, x, z, color] of [[6, 1.3, 2, 1.2, a], [4, 0.9, 1.6, -1.9, b]]) {
+        ring(out, n, r, (at) => ({ kind: 'planter', color, turn: inward(at) }), v(side * x, z));
+      }
+    }
+    return out;
+  },
+  /** A sundial: a flag in a ring of twelve hours, every third of them a clipped bush. */
+  sundial([a, b]) {
+    const out: Piece[] = [{ kind: 'flag', color: a, at: v(0, 0), turn: 0 }];
+    ring(out, 12, 3.2, (at, i) => ({ kind: i % 3 ? 'stone' : 'topiary', color: i % 3 ? b : a, turn: inward(at) }));
+    return out;
+  },
+  /** Gnomes marching through an arch behind their leader, between flags. */
+  parade([a, b], rng) {
+    const out: Piece[] = [{ kind: 'arch', color: a, at: v(0, 0), turn: 0 }];
+    out.push({ kind: rng.pick(['snowman', 'scarecrow'] as const), color: b, at: v(0, 5.5), turn: 0 });
+    for (let i = 0; i < 7; i++) out.push({ kind: 'gnome', color: i % 2 ? a : b, at: v(0, -5.2 + i * 1.5), turn: 0 });
+    for (const x of [-2, 2]) for (const z of [-3.4, 0, 3.4]) out.push({ kind: 'flag', color: z ? b : a, at: v(x, z), turn: 0 });
+    return out;
+  },
+  /** Rows of flowers, with a scarecrow in the middle and a gnome at both ends. */
+  patch([a, b]) {
+    const out: Piece[] = [{ kind: 'scarecrow', color: b, at: v(0, 0), turn: 0 }];
+    for (const z of [-1.5, 0, 1.5]) {
+      for (let i = -2; i <= 2; i++) if (i || z) out.push({ kind: 'planter', color: z ? a : b, at: v(i * 1.3, z), turn: 0 });
+    }
+    for (const x of [-3.9, 3.9]) out.push({ kind: 'gnome', color: a, at: v(x, 0), turn: 0 });
+    return out;
+  },
+  /** Snowmen dancing in a circle, with lights around them. */
+  dance([a, b]) {
+    const out: Piece[] = [{ kind: 'flag', color: WHITE, at: v(0, 0), turn: 0 }];
+    ring(out, 7, 2.6, (at, i) => ({ kind: 'snowman', color: i % 2 ? a : b, turn: inward(at) }));
+    ring(out, 7, 4.3, (at) => ({ kind: 'lantern', color: a, turn: inward(at) }), v(0, 0), 0.5);
+    return out;
+  },
+  /** Two rows of pinwheels in a wave, around a flag that shows the wind. */
+  breeze([a, b]) {
+    const out: Piece[] = [{ kind: 'flag', color: WHITE, at: v(0, 0), turn: 0 }];
+    for (const side of [-1, 1]) {
+      for (let i = 0; i < 8; i++) {
+        const x = (i - 3.5) * 1.25;
+        out.push({ kind: 'pinwheel', color: side > 0 ? a : b, at: v(x, side * 1.6 + Math.sin(x * 1.1) * 0.7), turn: 0 });
+      }
+    }
+    return out;
+  },
+  /** Benches around a birdbath, with gnomes for company and flowers around it all. */
+  picnic([a, b]) {
+    const out: Piece[] = [{ kind: 'birdbath', color: a, at: v(0, 0), turn: 0 }];
+    ring(out, 4, 2.2, (at) => ({ kind: 'bench', color: a, turn: inward(at) }));
+    ring(out, 4, 2.7, (at) => ({ kind: 'gnome', color: b, turn: inward(at) }), v(0, 0), 0.5);
+    ring(out, 8, 4.1, (at) => ({ kind: 'planter', color: b, turn: inward(at) }), v(0, 0), 0.5);
     return out;
   },
 };

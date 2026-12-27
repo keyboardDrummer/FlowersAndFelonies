@@ -6,6 +6,7 @@ import { PRICE_MAX, PRICE_STEP, VILLAGE_SHOPS } from './sim/shops';
 import { MONUMENT_MAX, MONUMENT_MIN, monumentCost } from './sim/monuments';
 import { REBUILD_WAIT } from './sim/ai';
 import { DECOR_COLORS, DECOR_MAX, DECORATIONS } from './sim/decorations';
+import { COMPOSITIONS } from './sim/decorator';
 import {
   ZEPPELIN_HP,
   ZEPPELIN_LADDER_SECONDS,
@@ -1000,7 +1001,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>They are in nobody's way: whoever builds a shack or a road where one stands, builds right over it.</li>
       </ul>
       <h4>Artists</h4>
-      <p>Some AI players are <b>artists</b>: peaceful loners who spend their coins on gardens, lanes, spirals of painted stones and parliaments of gnomes. Each has a style of its own.</p>`,
+      <p>Some AI players are <b>artists</b>: peaceful loners who spend their coins on gardens, rainbows, butterflies, dancing snowmen, parliaments of gnomes and more: there are ${Object.keys(COMPOSITIONS).length} things they can make. Each has a style of its own, with a few favourites.</p>`,
   },
   {
     id: 'shops',
