@@ -22,15 +22,25 @@ const n1 = (x: number) => Math.round(x * 10) / 10;
 
 /** The games, totems and other things to find. */
 export const ICONS = {
-  crown: [
-    { d: 'M-6.5 5.5V-3.5L-3.2 0L0 -6L3.2 0L6.5 -3.5V5.5Z' },
-    { d: 'M-6.5 2.8H6.5', color: '#8a5a00', line: 1.1, inner: true },
+  // Hide and seek: someone peeks out of a bush.
+  hide: [
+    { d: circle(-4.6, 2.4, 3) + circle(4.6, 2.4, 3) + circle(-3.6, -1.8, 3) + circle(3.6, -1.8, 3) + circle(0, -4, 3.2) + circle(0, 1.6, 4.4) },
+    { d: circle(-2.5, 0.4, 2.2) + circle(2.5, 0.4, 2.2), color: LIGHT, inner: true },
+    { d: circle(-1.9, 0.7, 1.1) + circle(3.1, 0.7, 1.1), color: DARK, inner: true },
   ],
   flower: [
     { d: around(5, (a) => circle(n1(3.7 * Math.cos(a)), n1(3.7 * Math.sin(a)), 2.9)) },
     { d: circle(0, 0, 2.2), color: '#ffe14d', inner: true },
   ],
+  // Golf, and where you start: a ball on a tee. The finish is the flag.
   golf: [
+    { d: circle(0, 0, 7.4) },
+    { d: 'M-2.6 3H2.6L0.9 4.4V6.6H-0.9V4.4Z', color: DARK, inner: true },
+    { d: circle(0, -1.4, 4.7), color: DARK, inner: true },
+    { d: circle(0, -1.4, 3.9), color: LIGHT, inner: true },
+    { d: circle(-1.5, -2.3, 0.6) + circle(0.9, -3, 0.6) + circle(0, -0.6, 0.6) + circle(2.1, -1, 0.6), color: '#7d8996', inner: true },
+  ],
+  golfFlag: [
     { d: 'M-3 7V-7', line: 1.5 },
     { d: 'M-3 -7L6.4 -3.8L-3 -0.6Z', color: '#ff5b4f' },
     { d: 'M-6.4 6.6H1.6', line: 1.5 },
@@ -99,7 +109,7 @@ export type IconId = keyof typeof ICONS;
 
 /** Their usual colours. */
 export const ICON_COLORS: Record<IconId, string> = {
-  crown: '#ffc21a', flower: '#ff5fa2', pigeon: '#ff9f40', golf: '#9be34b', ball: '#b388ff', mushroom: '#e8262c', deer: '#a8672f', crate: '#d9a05b', storm: '#e6ebf2', contract: '#ffe9b0',
+  hide: '#3fae49', flower: '#ff5fa2', pigeon: '#ff9f40', golf: '#9be34b', golfFlag: '#e8edf3', ball: '#b388ff', mushroom: '#e8262c', deer: '#a8672f', crate: '#d9a05b', storm: '#e6ebf2', contract: '#ffe9b0',
   devil: '#ff3b30', angel: '#ffd54a', revive: '#5ff0ff', survival: '#ff8a1f', judge: '#e6ecff', law: '#4d8dff',
 };
 /** One of these in a text. */

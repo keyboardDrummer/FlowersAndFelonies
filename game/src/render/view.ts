@@ -578,7 +578,7 @@ export class WorldView {
   private arrowViews: THREE.Group[] = [];
   private pigeonViews = new Map<number, PigeonView>();
   private shootMarkers: GameMarker[] = [];
-  /** The hidden crowns: the crown itself, and a glow around it on the ground. */
+  /** The crowns of hide and seek: the crown itself, and a glow around it on the ground. */
   private crownViews: { crown: THREE.Group; glow: THREE.Sprite }[] = [];
   private golf!: GolfViews;
   /** The golf shot you are holding back, as it would go now (see golfing.ts). */
@@ -1696,7 +1696,7 @@ export class WorldView {
     this.players.delete(id);
   }
 
-  /** The hidden crowns: on the ground with a glow, or on the head of whoever wears it, for those who see them. */
+  /** The crowns of hide and seek: on the ground with a glow, or on the head of whoever wears it, for those who see them. */
   private drawCrowns(time: number) {
     const { sim } = this;
     const w = sim.world;

@@ -1,7 +1,7 @@
 import { Vec2 } from './math';
 
 /**
- * Hidden crown: a crown lies somewhere with plenty of bushes and trees. Whoever takes it vanishes for a moment, and then has
+ * Hide and seek: a crown lies somewhere with plenty of bushes and trees. Whoever takes it vanishes for a moment, and then has
  * to hide: they earn coins for as long as others are around, looking for them, and more with someone close by.
  * Every so often the crown glints, which shows everybody where it is; right after, its wearer vanishes again for a
  * moment, to dash somewhere new. Staying in one place does not pay: it is about moving unseen. Whoever spots its wearer and gets to them takes

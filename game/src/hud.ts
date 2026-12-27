@@ -158,7 +158,7 @@ const SEEK_CHOICES: { kind: SeekKind; key: string; label: string }[] = [
   { kind: 'survival', key: '5', label: '<span class="survival">Survival</span> totem' },
 ];
 /** The places bots get angry at you for joining. */
-const FULL_PLACE: Record<CrowdedPlace, string> = { bloom: 'a full flower bloom', shoot: 'a full pigeon shoot', ball: 'a full keep-up game', crown: 'a full hidden crown game' };
+const FULL_PLACE: Record<CrowdedPlace, string> = { bloom: 'a full flower bloom', shoot: 'a full pigeon shoot', ball: 'a full keep-up game', crown: 'a full game of hide and seek' };
 /** Your duel opponent or your killer, on the compass and the map. */
 const FOE_COLOR = '#ff4f6a';
 /** Survivors, when they light up, on the compass and the map. */
@@ -187,9 +187,10 @@ const fmt = (s: number) => {
 const MAP_LEGEND: [IconId, string][] = [
   ['flower', 'flower you can see'],
   ['pigeon', 'pigeon shoot'],
-  ['crown', 'hidden crown'],
+  ['hide', 'hide and seek'],
   ['ball', 'keep-up field'],
-  ['golf', 'golf: the flag, its tee and your ball'],
+  ['golf', 'golf: the start'],
+  ['golfFlag', 'golf: the finish'],
   ['mushroom', 'mushroom you can see'],
   ['deer', 'deer you can see'],
   ['crate', 'crates of goods to trade'],
@@ -1253,7 +1254,7 @@ export class Hud {
   /** The status line around a crown: what to do, for its wearer and for whoever looks for it. */
   private crownText(c: CrownSpot): string {
     const { sim, me } = this;
-    const name = '<b class="crown">Hidden crown</b>';
+    const name = '<b class="crown">Hide and seek</b>';
     const risky = sim.world.zoneAt(me.pos).riskyCrowns;
     const left = c.until === null ? '' : ` · <b${c.until - sim.time < 30 ? ' class="warn"' : ''}>${fmt(c.until - sim.time)}</b> until it disappears`;
     if (me.crown) {
@@ -1266,17 +1267,17 @@ export class Hud {
         ` · it glints in ${Math.max(0, Math.ceil(c.glintAt - sim.time))} s · <kbd>C</kbd>: sneak, almost as fast as you walk`
       );
     }
-    if (c.wearer === null) return `${name}${left} · it lies ${this.where(c.pos)}: take it and hide. It pays while others look for you${risky ? ', but whoever takes it from you also takes what it paid you' : ''}${this.paying(risky ? 'competitiveRisky' : 'competitiveSafe')}`;
+    if (c.wearer === null) return `${name}${left} · the crown lies ${this.where(c.pos)}: take it and hide. It pays while others look for you${risky ? ', but whoever takes it from you also takes what it paid you' : ''}${this.paying(risky ? 'competitiveRisky' : 'competitiveSafe')}`;
     const wearer = sim.player(c.wearer);
     if (wearer && sim.canSeePlayer(me, wearer)) return `${name}${left} · <b>there is ${escapeHtml(wearer.name)}</b>, ${this.where(wearer.pos)}: get to them and take it with <kbd>E</kbd>${risky ? `, and the ◉ ${c.purse ?? 0} it paid them` : ''}`;
-    return `${name}${left} · <b>${escapeHtml(wearer?.name ?? 'Someone')}</b> hides around here with it. Keep looking right at where they may be for ${CROWN_SPOT_SECONDS} s to see them, and watch for the glint`;
+    return `${name}${left} · <b>${escapeHtml(wearer?.name ?? 'Someone')}</b> hides around here with the crown. Keep looking right at where they may be for ${CROWN_SPOT_SECONDS} s to see them, and watch for the glint`;
   }
 
   /** Where the nearest crown is, for the status line when nothing else is going on. */
   private nearestCrownText(): string {
     const { sim, me } = this;
     const c = sim.crowns.filter((x) => sim.hasCrown(x)).sort((a, b) => dist(me.pos, a.known.pos) - dist(me.pos, b.known.pos))[0];
-    return c ? `<span class="crown">Hidden crown</span>: ${c.wearer === null ? '' : 'last seen '}${this.where(c.known.pos)}. ` : '';
+    return c ? `<span class="crown">Hide and seek</span>: the crown ${c.wearer === null ? 'is ' : 'was last seen '}${this.where(c.known.pos)}. ` : '';
   }
 
   private golfSeq = 0;
@@ -1529,17 +1530,17 @@ export class Hud {
       if (this.view.debug ? !live || pg.leaving : (pg.state !== 'perched' && pg.state !== 'flying') || !sim.canSeePigeon(me, pg)) continue;
       drawIcon(ctx, ICONS.pigeon, tx(pg.pos.x), tz(pg.pos.z), 0.5 * k, this.view.debug ? debugPigeon[pg.state]! : '#e8edf3');
     }
-    // Hidden crowns: where the crown lies, was taken or last glinted (never where its wearer is, except in debug mode).
+    // Hide and seek: where the crown lies, was taken or last glinted (never where its wearer is, except in debug mode).
     for (const c of sim.crowns) {
       if (!sim.hasCrown(c)) continue;
       const known = c.wearer === null || this.view.debug;
       const at = known ? c.pos : c.known.pos;
       ctx.globalAlpha = known ? 1 : Math.max(0.2, 1 - (sim.time - c.known.at) / CROWN_GLINT_EVERY);
-      drawIcon(ctx, ICONS.crown, tx(at.x), tz(at.z), 0.95 * k, CROWN);
+      drawIcon(ctx, ICONS.hide, tx(at.x), tz(at.z), 0.95 * k, ICON_COLORS.hide);
       ctx.globalAlpha = 1;
     }
-    // Golf: the flag, a line to it from its tee, and your own ball.
-    for (const { tee, flag, ball } of golfOnMap(sim, me)) {
+    // Golf: the start (faded once you can no longer join), a line from there to a smaller flag, and your own ball.
+    for (const { tee, flag, ball, open } of golfOnMap(sim, me)) {
       const [x, z] = [tx(flag.x), tz(flag.z)];
       const [a, b] = [x + wrapDX(tee.x - flag.x) * s, z + wrapDZ(tee.z - flag.z) * s];
       ctx.strokeStyle = ctx.fillStyle = ICON_COLORS.golf;
@@ -1551,12 +1552,13 @@ export class Hud {
       ctx.stroke();
       ctx.setLineDash([]);
       // (The line can cross the edge of the map: the tee is drawn at that end of it, and where the map has it.)
-      for (const [u, w] of [[a, b], [tx(tee.x), tz(tee.z)]]) {
-        ctx.beginPath();
-        ctx.arc(u, w, 4 * k, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      drawIcon(ctx, ICONS.golf, x, z, 0.95 * k, ICON_COLORS.golf);
+      drawIcon(ctx, ICONS.golfFlag, x, z, 0.65 * k, ICON_COLORS.golfFlag);
+      const ends = [[a, b]];
+      const [u, w] = [tx(tee.x), tz(tee.z)];
+      if (Math.hypot(u - a, w - b) > 1) ends.push([u, w]);
+      ctx.globalAlpha = open ? 1 : 0.45;
+      for (const [p, q] of ends) drawIcon(ctx, ICONS.golf, p, q, 1.15 * k, ICON_COLORS.golf);
+      ctx.globalAlpha = 1;
       if (!ball) continue;
       ctx.fillStyle = '#fff';
       ctx.strokeStyle = '#000';
