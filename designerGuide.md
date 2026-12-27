@@ -138,6 +138,19 @@ A starting point for how that divides over the types of games (only the shares a
 | Competitive risky | 10% | 25% | 25% |
 | Competitive dangerous | 0% | 25% | 50% |
 
+## The bone curse
+
+Decided: an infection game, only in the warzone, that works like a pyramid scheme. A skeleton touches someone, who pays it a fixed price and becomes a skeleton too. So one catch wins the price back, and from the second on they profit: good for those caught early, bad for those caught late. That gives skeletons a reason to catch, and people a reason to run, or to join when they think it is early.
+
+The point is that **nobody knows how late it is**:
+
+- The first skeleton ("skeleton zero") is a computer player, and nobody is told when it rises. Even the first one caught does not know that they are the first.
+- All skeletons look alike and have no name. There is no count, no clock and no news.
+- The scoreboard leaves out the coins the curse took and gave until it is over. (The number of players and bots leaves out skeleton zero.)
+- Like any pyramid scheme, it lasts as long as there are new people: every catch keeps it going, and it ends when nobody has been caught for a while (how long is random). Most outbreaks reach nearly everyone, and that is fine (decided). Then everyone is themselves again, and the whole pyramid is shown: who caught whom, and who made a profit.
+
+A weapon only puts a skeleton down for a while: it brings the one who hit it no coins, and the skeleton keeps what it has (decided). Otherwise someone could catch three people and still lose, which weakens the pyramid and makes it less tempting to join early. Defending yourself is reason enough to fight: it saves your coins. The curse makes no new coins. Skeletons have no weapons: their own would tell them apart, and show which one is skeleton zero. The numbers are in `balanceGuide.md`.
+
 ## What games pay in each zone
 
 More risk, more reward. Every game has a base pay, which is higher for riskier types of games. The zone multiplies that base pay. The baseline, ×1, is the start zone for safe games, and the average zone for risky and dangerous games. Players who steal or duel in the start zone get ×1 too.

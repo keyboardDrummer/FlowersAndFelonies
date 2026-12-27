@@ -434,7 +434,7 @@ export class GolfRules extends OnSim {
 
   /** The tee where a player can take a ball now, if any. Not once a ball is in: that hole is as good as over. */
   teeFor(this: Sim, p: Player): GolfCourse | undefined {
-    if (p.ghost || p.ride || p.action) return undefined;
+    if (p.ghost || p.bones || p.ride || p.action) return undefined;
     return this.golfCourses.find((c) => within(p.pos, c.tee, GOLF_TEE_REACH) && c.endsAt === null && !this.golfBalls.some((b) => b.owner === p.id && b.course === c.id));
   }
 
@@ -548,7 +548,7 @@ export class GolfRules extends OnSim {
 
   /** The ball a player can swing at right now, if any: their own, lying still within reach. (Before tee-off you can swing back already.) */
   hittableBall(this: Sim, p: Player): GolfBall | undefined {
-    if (p.ghost || p.ride || p.kite !== null || p.crate !== null || this.isStunned(p) || !this.golfBalls.length) return undefined;
+    if (p.ghost || p.bones || p.ride || p.kite !== null || p.crate !== null || this.isStunned(p) || !this.golfBalls.length) return undefined;
     return this.golfBalls.find((b) => b.owner === p.id && b.state === 'still' && within(b.pos, p.pos, GOLF_REACH));
   }
 

@@ -163,25 +163,32 @@ export class Trader {
     return !!pick && this.take(pick.crate);
   }
 
+  /** Puts its crate down to have its hands free. It comes back for it, if that still lies there. */
+  putDown(input: PlayerInput) {
+    if (this.me.crate !== null) this.rolls.set(this.me.crate, true);
+    this.press(input);
+  }
+
+  /** A fresh press each time: E still held from before does nothing. */
+  private press(input: PlayerInput): null {
+    input.interact = input.haul = !this.me.input.interact;
+    return null;
+  }
+
   /** Fetches the crate, or brings it to a town. Returns where it wants to walk to, if anywhere. */
   work(input: PlayerInput): Vec2 | null {
     const { sim, me } = this;
     const crate = sim.crateOf(me);
-    // A fresh press each time: E still held from before does nothing.
-    const press = () => {
-      input.interact = input.haul = !me.input.interact;
-      return null;
-    };
     if (crate) {
       this.job = null;
       if (!this.to || !sim.shacks.includes(this.to) || this.to.id === crate.from) this.to = this.best(crate)?.town ?? null;
       // Nowhere to go with it, or a duel or a quest that needs both hands: down it goes.
-      return !this.to || me.quest || me.duel ? press() : this.to.pos;
+      return !this.to || me.quest || me.duel ? this.press(input) : this.to.pos;
     }
     this.to = null;
     const c = this.job?.crate;
     if (!c) return null;
     if (dist(me.pos, c.pos) > CRATE_REACH - 0.5) return c.pos;
-    return press();
+    return this.press(input);
   }
 }

@@ -56,7 +56,9 @@ function setup(zone = 'start') {
   return { sim, ann, bea, home, away };
 }
 function twoSpots(sim: Sim): [Vec2, Vec2] {
-  const open = (p: Vec2) => !sim.world.obstaclesNear(p, 9).length && sim.world.streamDistAt(p) > 12;
+  // (Frozen Hell is a dense forest.)
+  const room = sim.world.zone.id === 'warzone' ? 4 : 9;
+  const open = (p: Vec2) => !sim.world.obstaclesNear(p, room).length && sim.world.streamDistAt(p) > 12;
   for (let i = 0; i < 20000; i++) {
     const a = sim.findTotemSpot();
     const b = sim.findTotemSpot();
@@ -208,6 +210,24 @@ describe('crates of goods', () => {
     expect(me.coins).toBeGreaterThan(0);
   });
 
+  it('are lost to the bone curse: a skeleton carries nothing, takes no crate and sells none', () => {
+    const { sim, ann, away } = setup('warzone');
+    // (The first skeleton is there, but keeps still.)
+    const curse = sim.curses[0];
+    const zero = sim.raiseZero(curse, { ...away.pos })!;
+    const c = pickUp(sim, ann);
+    run(sim, 3);
+    zero.pos = add(ann.pos, v(0.5, 0));
+    run(sim, 0.2);
+    expect(ann.bones).not.toBe(null);
+    expect([ann.crate, c.carrier]).toEqual([null, null]);
+    run(sim, 3);
+    ann.pos = { ...c.pos };
+    run(sim, 0.2, [[ann, { interact: true }]]);
+    expect(sim.takeableCrate(ann)).toBe(undefined);
+    expect(ann.crate).toBe(null);
+  });
+
   it('a kill of someone with a crate pays, even if they have no coins', () => {
     const { sim, ann, bea } = setup('average');
     expect(sim.killPays(bea, ann)).toBe(false);
@@ -253,6 +273,22 @@ describe('bots and crates', () => {
     run(sim, 0.2, [[p, { interact: true, haul: true }]]);
     expect(p.crate).not.toBe(null);
     expect(dist(p.pos, home.pos)).toBeLessThan(6);
+  });
+
+  it('put a crate down when a skeleton comes', () => {
+    const { sim, ann, bea, away } = setup('warzone');
+    sim.removePlayer(bea.id);
+    run(sim, CRATE_EVERY + 1);
+    const ai = new AIDirector(sim, 3);
+    const p = bot(sim, 'hermit', add(ann.pos, v(0, 10)), ai).player;
+    sim.takeCrate(p, sim.crates[0]);
+    play(sim, ai, 1, () => false);
+    expect(p.crate).not.toBe(null);
+    const zero = sim.raiseZero(sim.curses[0], add(p.pos, v(8, 0)))!;
+    zero.bones!.downUntil = 0;
+    play(sim, ai, 3, () => p.crate === null);
+    expect([p.crate, p.bones]).toEqual([null, null]);
+    expect(dist(p.pos, away.pos)).toBeGreaterThan(5); // it did not sell it
   });
 
   it('rob someone with a crate where bots fight, but not in the Meadows', () => {

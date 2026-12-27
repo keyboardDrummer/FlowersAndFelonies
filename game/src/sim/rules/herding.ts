@@ -318,7 +318,7 @@ export class HerdRules extends OnSim {
   killDeer(this: Sim, by: Player, d: Deer) {
     const shots = this.volleys.get(d.id);
     const helpers = this.players.filter(
-      (p) => !p.ghost && (p === by || dist(p.pos, d.pos) <= DEER_AWARE || this.time - (shots?.get(p.id) ?? -Infinity) <= VOLLEY_SECONDS),
+      (p) => !p.ghost && !p.bones && (p === by || dist(p.pos, d.pos) <= DEER_AWARE || this.time - (shots?.get(p.id) ?? -Infinity) <= VOLLEY_SECONDS),
     );
     d.state = 'dead';
     d.vel = v(0, 0);

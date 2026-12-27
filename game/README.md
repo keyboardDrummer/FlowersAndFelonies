@@ -437,7 +437,7 @@ Players build roads (`src/sim/roads.ts`) out of waypoints, which are buildings l
 | Pay | 60 coins for every 100 m between the two town squares, as the crow flies, times what risky games pay in the zone where it is sold (Frozen Hell ×2). For whoever brings it, whoever carried it before |
 | Selling | Walk to within 4.5 m of the middle of any other town square |
 | Carrying | On the head, with both hands: no sprinting, skating, fighting, kites, crown or riding. A road does make you faster. E takes a crate and puts it down |
-| Robbing | A stun or death makes you drop it. On the ground anyone can take it for 60 s. It makes no new coins: the same crate pays someone else |
+| Robbing | A stun, death or a skeleton that catches you makes you drop it. On the ground anyone can take it for 60 s. It makes no new coins: the same crate pays someone else |
 | A square that comes down | Its crates lie there for the taking |
 | Bots | Between two games, peaceful bots (50%) and aggressive ones (20%) fetch a crate from a town within 80 m if it pays (`src/sim/trader.ts`). Outside the Meadows, aggressive bots with a weapon go after someone with a crate (30 to 45%, one roll per crate) |
 

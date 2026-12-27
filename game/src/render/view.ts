@@ -120,6 +120,7 @@ import {
   shackSpec,
 } from '../sim/shacks';
 import { bootLift, buildBoot } from './boots';
+import { buildSkeleton, poseSkeleton, SkeletonView } from './skeleton';
 import { Boot } from '../sim/boots';
 import { buildMushroom, ROTTEN_MAT } from './mushrooms';
 import type { Mushroom } from '../sim/mushrooms';
@@ -227,6 +228,8 @@ interface PlayerView {
   /** How opaque the see-through copies are now. */
   seeOpacity: number;
   prone: number;
+  /** The skeleton shown instead of the body under the bone curse, made the first time. */
+  skeleton?: SkeletonView;
   /** Drawn heading and speed, eased toward the simulated ones. */
   yaw: number;
   speed: number;
@@ -1900,13 +1903,15 @@ export class WorldView {
         pv.labelObj.visible = false;
         continue;
       }
-      pv.labelObj.visible = (p === me || dView < 45) && seen;
+      // (No name tag gives away who a skeleton is.)
+      pv.labelObj.visible = (p === me || (dView < 45 && !p.bones)) && seen;
       const shadows = dView < 30;
       if (shadows !== pv.shadows) {
         pv.shadows = shadows;
         pv.body.traverse((o) => {
           if (o instanceof THREE.Mesh && o.material !== GHOST_MAT && o !== pv.trail) o.castShadow = shadows && !pv.seeThrough;
         });
+        pv.skeleton?.body.traverse((o) => (o.castShadow = shadows));
       }
       // On a bike: 0 standing next to it, 1 in the saddle or on the back. The bike as drawn carries its riders.
       const ride = p.ride;
@@ -2024,6 +2029,7 @@ export class WorldView {
       pv.head.rotation.z = Math.sin(pv.bob * 0.8) * 0.06 * moving + idle;
       pv.head.rotation.x = mix(picking ? 0.3 : 0, -0.55, -1.15);
       this.poseTired(pv, p, time, dt);
+      this.showBones(p, pv, seen, speed, time, dt);
       // Blink now and then.
       pv.blink -= dt;
       const closed = pv.blink < 0.12;
@@ -2031,7 +2037,7 @@ export class WorldView {
       for (const e of pv.eyes) e.scale.y = closed ? 0.15 : 1.2;
       const html =
         `<span class="dot" style="background:${hex(p.color)}"></span>${escapeHtml(p.name)}` +
-        ` <span class="coins">◉ ${p.coins + (p === me && p.robbed && !p.robbed.noticed ? p.robbed.coins : 0)}</span>` +
+        ` <span class="coins">◉ ${(p === me ? p.coins : sim.shownCoins(p)) + (p === me && p.robbed && !p.robbed.noticed ? p.robbed.coins : 0)}</span>` +
         (p.village ? ` <span class="side">${escapeHtml(p.village)}</span>` : '') +
         (p !== me && sim.samePack(me, p) ? ' <span class="side pack">your pack</span>' : '');
       if (pv.labelHtml !== html) pv.label.innerHTML = pv.labelHtml = html;
@@ -3271,6 +3277,25 @@ export class WorldView {
       const size = Math.min(1, at * 6, (1 - at) * 4);
       m.scale.set(size, size * 1.5, size);
     });
+  }
+
+  /** Under the bone curse a skeleton takes the place of the body, and moves along with it. */
+  private showBones(p: Player, pv: PlayerView, seen: boolean, speed: number, time: number, dt: number) {
+    const on = !!p.bones;
+    if (on === pv.body.visible) {
+      pv.body.visible = !on;
+      if (on && !pv.skeleton) {
+        pv.skeleton = buildSkeleton();
+        pv.skeleton.body.traverse((o) => (o.castShadow = pv.shadows));
+        pv.root.add(pv.skeleton.body);
+      }
+      if (on) pv.skeleton!.fallen = 1;
+      // The stars of someone stunned circle over the head that shows.
+      (on ? pv.skeleton! : pv).head.add(pv.stars);
+    }
+    if (!pv.skeleton) return;
+    pv.skeleton.body.visible = on && seen;
+    if (on) poseSkeleton(pv.skeleton, pv, this.sim.isDown(p), speed, time, dt);
   }
 
   /** How far the body must go up for the lowest shoe to rest on the ground, or on this much wheel. */

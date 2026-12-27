@@ -1,4 +1,5 @@
 /** What a player is, does and gets told: types that all the rules share. */
+import type { Bones } from './bones';
 import type { Crowned } from '../crown';
 import type { DecorOrder } from '../decorations';
 import { Donation } from '../monuments';
@@ -264,6 +265,8 @@ export interface Player {
   combo: { step: number; until: number } | null;
   /** Wearing the crown (see crown.ts). */
   crown: Crowned | null;
+  /** A skeleton, under the bone curse (see bones.ts). */
+  bones: Bones | null;
   stats: { picked: number; trampled: number; kills: number; deaths: number; pigeons: number; disarms: number };
   input: PlayerInput;
 }
@@ -325,6 +328,8 @@ export type EventType =
   | 'zeppelinHit'
   | 'zeppelinDown'
   | 'build'
+  | 'catch'
+  | 'caught'
   | 'decor'
   | 'decorDown'
   | 'crate'
@@ -352,6 +357,8 @@ export type EventType =
   | 'shackHit'
   | 'shackDown'
   | 'block'
+  | 'smash'
+  | 'thaw'
   | 'raise'
   | 'stick'
   | 'disarm'
