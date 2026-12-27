@@ -115,7 +115,7 @@ export const PLAYTESTS: Playtest[] = [
     id: 'bones',
     zone: 'warzone',
     label: 'The bone curse',
-    help: 'Frozen Hell, with twenty bots, some of them armed, and skeleton zero already on its way. Its touch costs you coins and makes you a skeleton too: then catch others to win that back. Or smash skeletons with your sword and take what is in their ribs. When the curse thaws you see who caught whom, and a new one starts soon after.',
+    help: 'Frozen Hell, with twenty bots, some of them armed, and skeleton zero already on its way. Its touch costs you coins and makes you a skeleton too: then catch others to win that back. Your sword puts a skeleton down for a while. When the curse thaws you see who caught whom, and a new one starts soon after.',
   },
   {
     id: 'roads',

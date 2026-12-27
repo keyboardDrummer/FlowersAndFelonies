@@ -6,9 +6,9 @@
  * who is caught late. But nobody can tell early from late: all skeletons look alike, zero included, none has a name, and there is
  * no count, no clock and no news. Everything that would give it away is hidden: see `shownCoins`, `isZero` and `headcount`.
  *
- * What a skeleton takes stays in its ribs. Someone with a weapon who smashes it has all of that; the skeleton gets up again a little
- * later. Some time after the first catch, nobody knows when, the curse thaws: everyone keeps what is in their ribs and has their
- * weapon and boots back, and the whole pyramid is shown.
+ * What a skeleton takes stays in its ribs. A weapon smashes a skeleton: it lies in a heap for a while, and keeps its coins. Some time after
+ * the first catch, nobody knows when, the curse thaws: everyone keeps what is in their ribs and has their weapon and boots back, and
+ * the whole pyramid is shown.
  */
 import { PLAYER_RADIUS } from '../constants';
 import {
@@ -78,10 +78,9 @@ export interface BoneLink {
   /** Who caught them, by place in the pyramid (null: skeleton zero). */
   by: number | null;
   paid: number;
-  /** How many they caught, what that brought them, and how much of it was smashed out of them. */
+  /** How many they caught, and what that brought them. */
   caught: number;
   took: number;
-  smashed: number;
 }
 
 export interface Curse {
@@ -101,12 +100,10 @@ export interface Pyramid {
   id: number;
   at: number;
   chain: BoneLink[];
-  /** What those who smashed skeletons took, by name. */
-  smashers: { id: number; name: string; coins: number }[];
 }
 
 /** What someone made of it: what they kept, less the price they paid. */
-export const boneProfit = (l: BoneLink) => l.took - l.smashed - l.paid;
+export const boneProfit = (l: BoneLink) => l.took - l.paid;
 
 export class BoneRules extends OnSim {
   static readonly lists = {
@@ -144,9 +141,9 @@ export class BoneRules extends OnSim {
     return this.players.filter((p) => !this.isZero(p));
   }
 
-  /** The coins others see someone have: what the curse took or gave them shows only when it is over. */
+  /** The coins others see someone have: what the curse took shows only when it is over. */
   shownCoins(this: Sim, p: Player): number {
-    return Math.max(0, p.coins + (p.bones?.paid ?? 0) - (p.boneLoot ?? 0));
+    return p.coins + (p.bones?.paid ?? 0);
   }
 
   /** Lying in a heap of bones: they cannot do or catch anything, and nothing can happen to them. */
@@ -248,7 +245,7 @@ export class BoneRules extends OnSim {
       dazedUntil: 0,
       gear: { weapon: p.carried, weaponLeft: left(p.carriedUntil), boots: p.boots, bootsLeft: left(p.bootsUntil) },
     };
-    c.chain.push({ id: p.id, name: p.name, by, paid, caught: 0, took: 0, smashed: 0 });
+    c.chain.push({ id: p.id, name: p.name, by, paid, caught: 0, took: 0 });
     this.fallApart(p);
     Object.assign(p, { item: null, carried: null, carriedUntil: 0, boots: 'plain', bootsUntil: 0, quest: null, duel: null, emote: null, unwelcome: null, seek: null, sense: null });
   }
@@ -261,20 +258,11 @@ export class BoneRules extends OnSim {
     });
   }
 
-  /** A weapon (or lightning, by nobody) hits a skeleton: whoever did it has what is in its ribs, and it gets up again later. */
+  /** A weapon (or lightning, by nobody) hits a skeleton: it falls apart, and gets up again later. It keeps what is in its ribs. */
   smash(this: Sim, s: Player, by: Player | undefined) {
-    const b = s.bones!;
-    b.downUntil = this.time + BONE_SMASHED;
+    s.bones!.downUntil = this.time + BONE_SMASHED;
     this.fallApart(s);
     this.log('smash', 'A skeleton falls apart', 'info', by ? [by.id, s.id] : [s.id], s.pos);
-    if (!by || by.bones || !b.ribs) return;
-    by.coins += b.ribs;
-    by.boneLoot = (by.boneLoot ?? 0) + b.ribs;
-    const c = this.curses.find((x) => x.id === b.curse);
-    if (c) c.chain[b.nth].smashed += b.ribs;
-    this.log('ribs', `+${b.ribs} coins out of its ribs`, 'good', [by.id], s.pos);
-    this.log('ribsLost', `Someone took the ${b.ribs} coins out of your ribs`, 'bad', [s.id], s.pos);
-    b.ribs = 0;
   }
 
   /** The curse is over: everyone is who they were, with what is in their ribs, and all is told. */
@@ -295,12 +283,10 @@ export class BoneRules extends OnSim {
     }
     // Zero that caught nobody goes as it came: unnoticed.
     if (c.chain.length > 1) {
-      const smashers = this.players.filter((p) => p.boneLoot).map((p) => ({ id: p.id, name: p.name, coins: p.boneLoot! }));
-      this.pyramids.push({ id: c.id, at: this.time, chain: c.chain, smashers: smashers.sort((a, b) => b.coins - a.coins) });
+      this.pyramids.push({ id: c.id, at: this.time, chain: c.chain });
       if (this.pyramids.length > 3) this.pyramids.splice(0, this.pyramids.length - 3);
-      this.log('thaw', 'The bone curse has thawed', 'good', [...new Set([...c.chain.slice(1).map((l) => l.id), ...smashers.map((s) => s.id)])]);
+      this.log('thaw', 'The bone curse has thawed', 'good', c.chain.slice(1).map((l) => l.id));
     }
-    for (const p of this.players) if (p.boneLoot) p.boneLoot = 0;
     Object.assign(c, { id: this.nextCurseId++, riseAt: this.time + this.boneRng.range(BONE_GAP.min, BONE_GAP.max), thawAt: null, chain: [] });
   }
 

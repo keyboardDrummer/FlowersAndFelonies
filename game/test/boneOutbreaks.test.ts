@@ -32,7 +32,8 @@ describe.runIf(env.BONES)('outbreaks of the bone curse', () => {
     let seq = 0;
     let quiet = 0;
     let done = 0;
-    let coinsBefore = 0;
+    /** How many of those caught had a weapon, and with and without one alive when the skeleton rose. */
+    let [armedCaught, armed, unarmed] = [0, 0, 0];
     while (done + quiet < OUTBREAKS && sim.time < WARMUP + OUTBREAKS * 700) {
       const was = c.riseAt === null;
       const willing = new Set(ai.brains.filter((b) => !b.player.bones && b.bones.joining).map((b) => b.player.id));
@@ -41,13 +42,17 @@ describe.runIf(env.BONES)('outbreaks of the bone curse', () => {
       for (const e of sim.events) {
         if (e.seq <= seq) continue;
         seq = e.seq;
+        if (e.type === 'caught' && sim.player(e.involves[0])?.bones?.gear.weapon) armedCaught++;
         if (e.type === 'smash') smashes++;
         if (e.type === 'block' && /skeleton/.test(e.text)) shields++;
         if (e.type === 'caught' && willing.has(e.involves[0])) joined++;
       }
       if (!was && c.riseAt === null) {
         [curve, joined, first, smashes, shields] = [[], 0, 0, 0, 0];
-        coinsBefore = sim.headcount().reduce((a, p) => a + p.coins, 0);
+        const up = sim.headcount().filter((p) => !p.ghost);
+        armedCaught = 0;
+        armed = up.filter((p) => p.carried).length;
+        unarmed = up.length - armed;
       }
       if (c.riseAt === null && c.thawAt !== null) {
         first ||= sim.time - c.since;
@@ -60,8 +65,8 @@ describe.runIf(env.BONES)('outbreaks of the bone curse', () => {
           const caught = x.chain.slice(1);
           out.push({
             caught: caught.length, first, lasted: sim.time - c.since - first || 0, curve, joined, smashes, shields,
-            nets: caught.map(boneProfit), paid: caught.map((l) => l.paid), took: x.chain.map((l) => l.took), smashed: x.chain.map((l) => l.smashed), catches: x.chain.map((l) => l.caught),
-            living: sim.headcount().filter((p) => !p.ghost).length, smashers: x.smashers.length, coinsBefore,
+            nets: caught.map(boneProfit), paid: caught.map((l) => l.paid), took: x.chain.map((l) => l.took), catches: x.chain.map((l) => l.caught),
+            living: sim.headcount().filter((p) => !p.ghost).length, armedCaught, armed, unarmed,
           });
         } else quiet++;
         c.riseAt = sim.time + 150;

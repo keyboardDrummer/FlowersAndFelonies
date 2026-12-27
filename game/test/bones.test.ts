@@ -95,7 +95,7 @@ describe('the bone curse', () => {
     expect([a.coins, z.bones!.ribs]).toEqual([0, 30]);
   });
 
-  it('gives whoever smashes a skeleton what is in its ribs; it gets up again, empty', () => {
+  it('falls apart when a weapon hits it, and gets up again with all its coins', () => {
     const { sim, add, bystander, zero, meet, step } = game();
     const [a, b] = [add(0, 0), add(0, 6)];
     bystander();
@@ -104,8 +104,8 @@ describe('the bone curse', () => {
     meet(z, a);
     sim.kill(z, b, 'sword', 'sword');
     expect(z.ghost).toBe(false);
-    expect(b.coins).toBe(500 + BONE_PRICE);
-    expect(z.bones!.ribs).toBe(0);
+    expect(b.coins).toBe(500);
+    expect(z.bones!.ribs).toBe(BONE_PRICE);
     // In a heap: it catches nobody and cannot be hit.
     expect(sim.canBeHit(z)).toBe(false);
     meet(z, b);
@@ -255,6 +255,6 @@ describe('the bone curse', () => {
     ai.update(1 / 20);
     expect(sim.players).toHaveLength(25);
     expect(ai.brains).toHaveLength(24);
-    expect(sim.players.every((p) => !p.bones && !p.boneLoot)).toBe(true);
+    expect(sim.players.every((p) => !p.bones)).toBe(true);
   });
 });

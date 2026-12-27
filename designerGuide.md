@@ -140,7 +140,7 @@ The point is that **nobody knows how late it is**:
 - The scoreboard leaves out the coins the curse took and gave until it is over. (The number of players and bots leaves out skeleton zero.)
 - It ends at a random moment. Then everyone is themselves again, and the whole pyramid is shown: who caught whom, and who made a profit.
 
-People with a weapon can smash a skeleton and take what is in its ribs, without knowing beforehand whether there is anything. That is their way to earn from it, and it makes a skeleton that is ahead careful. It makes no new coins. The numbers are in `balanceGuide.md`.
+A weapon only puts a skeleton down for a while: it brings the one who hit it no coins, and the skeleton keeps what it has (decided). Otherwise someone could catch three people and still lose, which weakens the pyramid and makes it less tempting to join early. Defending yourself is reason enough to fight: it saves your coins. The curse makes no new coins. Skeletons have no weapons: their own would tell them apart, and show which one is skeleton zero. The numbers are in `balanceGuide.md`.
 
 ## What games pay in each zone
 

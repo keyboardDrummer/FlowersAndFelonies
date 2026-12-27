@@ -607,8 +607,6 @@ function run(
         : e.type === 'smash' ? (byMe || close(e.at, 30) ? 'bones' : null)
         : e.type === 'caught' ? (byMe ? 'gasp' : close(e.at, 30) ? 'bones' : null)
         : e.type === 'catch' ? (byMe ? 'loot' : null)
-        : e.type === 'ribs' ? (byMe ? 'loot' : null)
-        : e.type === 'ribsLost' ? (byMe ? 'end' : null)
         : e.type === 'thaw' ? (mine ? 'celebrate' : null)
         : e.type === 'lightning' ? (close(e.at, 45) ? 'thunder' : close(e.at, 160) ? 'thunderFar' : null)
         : null;

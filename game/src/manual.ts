@@ -716,11 +716,11 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
       <ul>
         <li>Touch people: each pays you ${BONE_PRICE}. One wins your own price back, and from the second on you <b>profit</b>. The coins stay in your ribs until the curse is over.</li>
         <li>You have only your bare hands, and always go ${BONE_SPEED} m/s: faster than a walk, slower than a sprint. You never tire. You can still sneak.</li>
-        <li>Whoever hits you with a weapon takes <b>all that is in your ribs</b>. You get up again after ${BONE_SMASHED} s and can go on.</li>
+        <li>Whoever hits you with a weapon puts you down for ${BONE_SMASHED} s. You keep your coins, and can go on after that.</li>
       </ul>
       <h4>If you meet one</h4>
       <ul>
-        <li>Hit it with a weapon: what is in its ribs is yours, if there is anything. A slingshot only stops it for a moment, and a raised shield keeps its hands off you.</li>
+        <li>Hit it with a weapon: that puts it down for ${BONE_SMASHED} s. It brings you no coins. A slingshot only stops it for a moment, and a raised shield keeps its hands off you.</li>
         <li>Or sprint away. On a bike it can still touch you; aboard a zeppelin it cannot.</li>
         <li>Or let it catch you, if you think it is early. Those who are caught first have the best chance to profit, those who are caught last hardly any.</li>
       </ul>

@@ -939,7 +939,7 @@ export class Hud {
     if (this.shownPyramid === null) this.shownPyramid = last?.id ?? 0;
     else if (last && last.id > this.shownPyramid) {
       this.shownPyramid = last.id;
-      if (last.chain.some((l) => l.id === me.id) || last.smashers.some((x) => x.id === me.id) || sim.world.zoneAt(me.pos).cursed) this.showCard(pyramidCard(last, me), 40, 'wide');
+      if (last.chain.some((l) => l.id === me.id) || sim.world.zoneAt(me.pos).cursed) this.showCard(pyramidCard(last, me), 40, 'wide');
     }
 
     // Result card for games the player took part in.
@@ -1086,8 +1086,7 @@ export class Hud {
       if (!primed) continue;
       const own = e.involves[0] === this.me.id;
       if (own && e.type === 'caught') this.pop(`☠ ${e.text}<br><small>Catch one to win it back, two to profit</small>`, 'threat');
-      if (own && (e.type === 'catch' || e.type === 'ribs')) this.pop(`☠ ${e.text}`);
-      if (own && e.type === 'ribsLost') this.pop(`☠ ${e.text}`, 'threat');
+      if (own && e.type === 'catch') this.pop(`☠ ${e.text}`);
       if (own && e.type === 'steal') this.pop(escapeHtml(e.text.replace(this.me.name, 'You')));
       if (own && e.type === 'robbed') this.pop(`⚠ ${escapeHtml(e.text.replace(`${this.me.name} was`, 'You were'))}`, 'threat');
       if (own && e.type === 'law') this.pop('⚖ You left your revenge to the law<br><small>Someone else can go after your killer at the law totem here</small>');

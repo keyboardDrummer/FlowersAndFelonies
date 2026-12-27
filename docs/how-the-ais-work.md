@@ -227,8 +227,8 @@ A duel starts with a ritual instead of a totem: the player keeps still for 3 sec
 
 In Frozen Hell a skeleton rises now and then (`rules/bones.ts`), and whoever it touches is one too. How bots play it is in `boneBot.ts`. Skeleton zero is played by the same code as any other skeleton, so nobody can tell it apart.
 
-- **As a skeleton** a bot goes after the nearest person it sees. Someone who faces it with a weapon counts as further away, and someone who holds a shield up to it much further. With 200 coins or more in its ribs, a careful bot stays away from anyone armed. With nobody in sight it wanders from one shop or game to the next.
-- **With a weapon** a bot fights a skeleton that comes close, and aggressive bots go after one from further away. With more than three around it runs.
+- **As a skeleton** a bot goes after the nearest person it sees. Someone who faces it with a weapon counts as further away, and someone who holds a shield up to it much further. With nobody in sight it wanders from one shop or game to the next.
+- **With a weapon** a bot fights a skeleton that comes close, but does not go after one, since that pays nothing. With a blade it stands ready and swings early, because the skeleton covers some meters during the wind-up. It misjudges that a little each time, so sometimes it is caught. With more than three around it runs.
 - **Without one** it sprints away, slings a stone if there is only one skeleton and still some way off, or holds up its shield.
 - **Letting itself be caught**: a few bots, mostly aggressive ones, let the skeleton come if they think it is early. They judge that only by what they saw: never more than one skeleton together, and the first of them less than 25 seconds ago. So they can be wrong, as players can.
 

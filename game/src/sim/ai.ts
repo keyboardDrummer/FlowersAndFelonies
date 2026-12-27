@@ -1060,7 +1060,11 @@ export class BotBrain {
     if (!move) return false;
     this.ritualWanted = null;
     this.stoneFor = null;
-    if (move.do === 'fight') this.engage(input, move.foe);
+    if (move.do === 'fight' && weaponClass(p.item) === 'blade') {
+      // It comes by itself: stand ready, facing it, and swing in time.
+      input.face = input.aim = heading(sub(move.foe.pos, p.pos));
+      input.use = !this.mateInTheWay(move.foe) && this.bones.swings(move.foe);
+    } else if (move.do === 'fight') this.engage(input, move.foe);
     else if (move.do === 'join') {
       input.face = heading(sub(move.foe.pos, p.pos));
       if (dist(p.pos, move.foe.pos) < 6) this.steer(input, move.foe.pos, false);

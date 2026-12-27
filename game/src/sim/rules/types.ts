@@ -257,8 +257,6 @@ export interface Player {
   crown: Crowned | null;
   /** A skeleton, under the bone curse (see bones.ts). */
   bones: Bones | null;
-  /** What they smashed out of skeletons since the curse began: not shown to others until it is over. */
-  boneLoot?: number;
   stats: { picked: number; trampled: number; kills: number; deaths: number; pigeons: number; disarms: number };
   input: PlayerInput;
 }
@@ -337,8 +335,6 @@ export type EventType =
   | 'shackHit'
   | 'shackDown'
   | 'block'
-  | 'ribs'
-  | 'ribsLost'
   | 'smash'
   | 'thaw'
   | 'raise'

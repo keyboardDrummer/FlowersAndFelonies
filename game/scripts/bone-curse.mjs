@@ -39,6 +39,7 @@ for (const [lo, hi] of [[1, 3], [4, 7], [8, 12], [13, 99]]) {
   const xs = at(lo, hi);
   if (xs.length) console.log(`  caught ${lo} to ${hi === 99 ? 'last' : hi}: profit ${pct(xs.filter((n) => n > 0).length, xs.length)}, average ${f(avg(xs))}`);
 }
-const sum = (k) => all.reduce((a, o) => a + o[k].reduce((x, y) => x + y, 0), 0);
-console.log(`  smashed out again: ${pct(sum('smashed'), sum('took'))} of the coins; ${f(avg(all.map((o) => o.smashes)))} smashes, ${f(avg(all.map((o) => o.shields)))} stopped by a shield; ${avg(all.map((o) => o.joined)).toFixed(1)} let themselves be caught; ${avg(all.map((o) => o.smashers)).toFixed(1)} left with coins from smashing`);
+const mean = (k) => avg(all.map((o) => o[k]));
+console.log(`  ${f(mean('smashes'))} smashes, ${f(mean('shields'))} touches stopped by a shield; ${mean('joined').toFixed(1)} let themselves be caught`);
+console.log(`  with a weapon: ${f(mean('armed'))} at the start, ${f(mean('armedCaught'))} of them or later ones caught; without: ${f(mean('unarmed'))} and ${f(mean('caught') - mean('armedCaught'))}`);
 console.log(`  zero takes ${f(avg(all.map((o) => o.took[0])))} coins`);
