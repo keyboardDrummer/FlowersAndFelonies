@@ -16,7 +16,7 @@ import { World } from '../src/sim/world';
 const DT = 1 / 30;
 const world = new World(7);
 const skills = { sight: 4, sixthSense: 4, running: 4 };
-const wolf = { aggression: 1, teamwork: 0 };
+const wolf = { aggression: 1, teamwork: 0, creativity: 0 };
 
 /** A devil bot with one weapon goes for a victim with another, `gap` meters away. The victim fights back:
  * from the start, or only once it has had the bot in front of it for half a second (`strolls`: until then it picks flowers), like a human. */

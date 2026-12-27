@@ -265,7 +265,7 @@ describe('the zeppelin', () => {
     climb(sim, crew[0]);
     const bot = sim.addPlayer({ name: 'Bot', color: 0, skills: build, pos: add(OPEN, v(16, 0)) });
     const ai = new AIDirector(sim, 3);
-    ai.add(bot, { aggression: 0.8, teamwork: 0.2 });
+    ai.add(bot, { aggression: 0.8, teamwork: 0.2, creativity: 0 });
     bot.item = bot.carried = 'bow';
     bot.carriedUntil = 1e9;
     bot.quest = { kind: 'devil', until: sim.time + 60, count: 0 };
