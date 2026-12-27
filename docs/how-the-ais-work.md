@@ -262,7 +262,7 @@ A living bot goes to the market when it is a little idle: it has just picked ano
 
 A creative bot (creativity 0.5 or more) spends coins on decorations, which only change how the land looks (`game/src/sim/decorator.ts`).
 
-1. **Style.** Each artist has three favourite compositions out of six (a garden around a fountain, a lane between two flower arches, a spiral of painted stones, a heart of flower boxes, a parliament of gnomes, a fair with flags and pinwheels) and three favourite colours. They stay the same for the whole game.
+1. **Style.** Each artist has three favourite compositions out of eighteen (a garden around a fountain, a lane between two flower arches, a spiral of painted stones, a heart of flower boxes, a parliament of gnomes, a fair with flags and pinwheels, a sun, a star, a rainbow, a smiling face, a peace sign, a butterfly, a sundial, a parade of gnomes, a flower patch with a scarecrow, dancing snowmen, waves of pinwheels, a picnic) and three favourite colours. They stay the same for the whole game.
 2. **When.** Every 8 seconds, if it has 160 coins or more and is between two things (from 250 coins on: whenever it is free, so not on a quest, in a duel or in a game). It keeps 40 coins.
 3. **Where.** It tries 8 places near itself, the keep-up fields and the shops within 70 m, and takes one where at least 80% of the pieces fit, away from other decorations.
 4. **How.** It walks from piece to piece, the middle first, then the closest each time, and looks at each for 0.7 s. If it runs out of coins it earns some and comes back, for at most 10 minutes.
