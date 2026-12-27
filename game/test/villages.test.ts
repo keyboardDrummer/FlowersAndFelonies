@@ -1,16 +1,29 @@
 import { describe, expect, it } from 'vitest';
-import { AIDirector, enoughShacks } from '../src/sim/ai';
+import { AIDirector, type BotBrain, enoughShacks } from '../src/sim/ai';
 import { bootSpec } from '../src/sim/boots';
-import { bestLevel, bestShop, squareOf } from '../src/sim/keepers';
+import {
+  bestLevel,
+  bestShop,
+  Keeper,
+  SQUARE,
+  squareOf,
+} from '../src/sim/keepers';
 import {
   add,
   dist,
+  Rng,
+  sub,
   v,
   Vec2,
   wrap,
 } from '../src/sim/math';
 import { populate, worldOptionsFor } from '../src/sim/roster';
-import { isShop, SHACK_SHARE, ShackKind } from '../src/sim/shacks';
+import {
+  isShop,
+  Shack,
+  SHACK_SHARE,
+  ShackKind,
+} from '../src/sim/shacks';
 import { PRICE_MAX, priceMin, villages } from '../src/sim/shops';
 import {
   emptyInput,
@@ -168,6 +181,69 @@ describe('roads', () => {
     expect(dist(way.points[0], from)).toBeLessThan(1);
     expect(dist(way.points.at(-1)!, to)).toBeLessThan(1);
     expect(sim.roads.route(from, at(from, 60, 0))).toBeNull();
+  });
+});
+
+describe('towns', () => {
+  /** Two towns of two shops each, this far apart, and the keepers of the shops, who only look after those. */
+  function towns(apart: number) {
+    const world = new World(4, undefined, zoneOf('start'));
+    const sim = new Sim(world, 5, { ...worldOptionsFor(40), storms: [] });
+    const clear = (c: Vec2) => !sim.spotProblem(c, 'town') && [-1, 1].every((k) => !sim.spotProblem(at(c, k * SQUARE, 0), 'melee'));
+    let square: Vec2 | undefined;
+    for (let x = -120; x < 120 && !square; x += 5) for (let z = -120; z < 120 && !square; z += 5) if (clear(v(x, z)) && clear(at(v(x, z), apart, 0))) square = v(x, z);
+    const owners = ['Ann', 'Bea'].map((name) => sim.addPlayer({ name, color: 0, skills }));
+    const squares = [square!, at(square!, apart, 0)];
+    const hubs = squares.map((c, i) => {
+      const hub = sim.placeShack('town', c, 0, owners[i]);
+      sim.placeShack('boots', at(c, -SQUARE, 0), Math.PI / 2, owners[i]);
+      sim.placeShack('melee', at(c, SQUARE, 0), -Math.PI / 2, owners[i]);
+      return hub;
+    });
+    const keepers = owners.map((player, i) => new Keeper({ sim, player } as BotBrain, new Rng(i + 1)));
+    const play = (seconds: number) => {
+      for (let t = 0; t < seconds; t += DT) {
+        for (const k of keepers) {
+          const me = owners[keepers.indexOf(k)];
+          me.input = emptyInput();
+          k.look([], 1e9);
+          const to = k.wants(true, false) ? k.work(me.input) : null;
+          if (to) me.pos = { ...to };
+        }
+        sim.step(DT);
+      }
+    };
+    return { sim, hubs, owners, play };
+  }
+
+  it('get roads that spread out like mold, furthest towards the other town, until they are joined', () => {
+    const { sim, hubs, owners, play } = towns(110);
+    // Only Ann has coins to spare.
+    [owners[0].coins, owners[1].coins] = [9000, 550];
+    expect(sim.roads.joined(hubs[0].id).has(hubs[1].id)).toBe(false);
+    play(400);
+    const joined = sim.roads.joined(hubs[0].id);
+    expect(joined.has(hubs[1].id)).toBe(true);
+    // One network with branches and a good many ends, that stops at some point.
+    const points = sim.shacks.filter((s) => joined.has(s.id));
+    expect(points.length).toBeGreaterThan(12);
+    expect(points.length).toBeLessThan(40);
+    const roads = (s: Shack) => sim.roads.roads.filter((r) => r.from === s || r.to === s).length;
+    expect(points.filter((s) => roads(s) === 1).length).toBeGreaterThan(4);
+    expect(points.some((s) => roads(s) > 2)).toBe(true);
+    // On all sides of the town, but further to the side of the other one.
+    const reach = (x: number, z: number) => Math.max(...points.map((s) => sub(s.pos, hubs[0].pos)).map((d) => d.x * x + d.z * z));
+    for (const [x, z] of [[-1, 0], [0, 1], [0, -1]]) {
+      expect(reach(x, z)).toBeGreaterThan(20);
+      expect(reach(1, 0)).toBeGreaterThan(reach(x, z) + 20);
+    }
+  });
+
+  it('are not joined by keepers who need their coins', () => {
+    const { sim, hubs, owners, play } = towns(110);
+    for (const p of owners) p.coins = 500;
+    play(60);
+    expect(sim.roads.joined(hubs[0].id).size).toBe(1);
   });
 });
 
