@@ -102,7 +102,6 @@ describe('zones', () => {
       const bots = Array.from({ length: 24 }, (_, i) => {
         const p = sim.addPlayer({ name: `B${i}`, color: 0, skills, pos: sim.world.findLand(new Rng(i), me.pos, 3, 12) });
         p.carried = p.item = 'sword';
-        p.carriedUntil = sim.time + 300;
         ai.add(p, BOT_TYPES['pack hunter']);
         return p;
       });

@@ -128,6 +128,9 @@ export class MovementRules extends OnSim {
     if (input.wear) this.wear(p, input.wear);
     if (input.setPrice !== undefined) this.setPrice(p, input.setPrice);
     if (input.arm) this.arm(p, input.arm);
+    if (input.swap) this.swapWeapon(p);
+    if (input.buyTrap) this.buyTrap(p);
+    if (input.layTrap) this.layTrap(p);
     if (input.boots) this.shoe(p, input.boots);
     if (input.buyVehicle) this.buyVehicle(p, input.buyVehicle);
     if (input.mount) this.mount(p);
@@ -167,7 +170,6 @@ export class MovementRules extends OnSim {
       p.pickProgress = 0;
     }
 
-    this.wearWeapon(p, dt);
     if (p.ride) {
       this.stepRide(p, p.ride, input, dt);
       return;

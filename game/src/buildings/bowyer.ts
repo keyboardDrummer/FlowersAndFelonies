@@ -11,7 +11,7 @@ export const bowyer = building({
   color: 0x1f8a4c,
   share: WEAPON_SHARE,
   playersPer: 20,
-  stock: (me, now, pictures, asks) => weaponStock(weaponsOf(true), me, now, pictures, asks),
+  stock: (me, _now, pictures, asks) => weaponStock(weaponsOf(true), me, pictures, asks),
   legend: 'bowyer',
   sign: SIGNS.bow,
   manual: {

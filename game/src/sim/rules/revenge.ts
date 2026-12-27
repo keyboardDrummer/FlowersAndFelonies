@@ -2,12 +2,7 @@
 import { dist, Vec2 } from '../math';
 import type { Sim } from '../sim';
 import { SENSE_COST } from '../skills';
-import {
-  Weapon,
-  WEAPON_LIFE,
-  WEAPONS,
-  weaponWithArticle,
-} from '../weapons';
+import { WEAPONS, weaponWithArticle } from '../weapons';
 import { OnSim } from './onSim';
 import type { Totem } from './totems';
 import type { Player } from './types';
@@ -86,10 +81,10 @@ export class RevengeRules extends OnSim {
    * at random. (Devil and angel totems give nothing: bring your own.) Returns the log's tail.
    */
   giveRevengeWeapon(this: Sim, p: Player): string {
-    if (p.carried !== null) return '';
-    const id: Weapon = this.rng.pick(WEAPONS.filter((w) => w.id !== 'shield')).id;
+    if (p.carried !== null || p.spare) return '';
+    const { id, uses } = this.rng.pick(WEAPONS.filter((w) => w.id !== 'shield'));
     p.carried = id;
-    p.carriedUntil = this.time + WEAPON_LIFE;
+    p.carriedUses = uses;
     p.item = id;
     p.action = null;
     p.combo = null;

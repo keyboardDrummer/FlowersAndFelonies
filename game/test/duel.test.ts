@@ -26,7 +26,7 @@ import {
 } from '../src/sim/sim';
 import { SENSE_COST, senseMax } from '../src/sim/skills';
 import { SHACK_RANGE } from '../src/sim/shacks';
-import { WEAPON_LIFE } from '../src/sim/weapons';
+import { weaponSpec } from '../src/sim/weapons';
 import { World } from '../src/sim/world';
 
 const world = new World(7);
@@ -214,7 +214,7 @@ describe('duels', () => {
     wait(sim, DUEL_SECONDS + 1);
     expect(b.item).toBe('spear');
     // It did not wear while the lent sword was in hand.
-    expect(b.carriedUntil - sim.time).toBeGreaterThan(WEAPON_LIFE - 5);
+    expect(b.carriedUses).toBe(weaponSpec('spear')!.uses);
   });
 
   it('when time runs out nobody wins', () => {

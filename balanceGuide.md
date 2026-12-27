@@ -40,7 +40,7 @@ still to be confirmed or scrapped. Commands run in `game/`; `x.test.ts` means `n
 | # | Truth | From | Check | Last result |
 | --- | --- | --- | --- | --- |
 | S1 | In the start zone with 40 players, three cobblers in good spots pay their builders back and a fourth does not | decided | `npm run tune:villages` (real play), `npm run tune:cobblers` (always 3 or 4 of them) | With upkeep (2026-12-26): **holds in real play** for three: +386 each when bots build up to three (12 games of 20 min). With up to four they still make +198, but then only 2.8 stand on average; by estimate four that all stand about break even (−10). **Not in `tune:cobblers`**, which is stricter: −62 to −73 with three, −165 to −177 with four (20 games each). See *Upkeep of shops*. Before upkeep, at random places: held (2026-12-24, 10 games, with storm kites, before there were three smithies and bowyers): +107 and −41. Without kites: +32 and −53. When lightning aimed at buildings: +27 and −92. Without thieves, same games: +73 and −45. Before that **borderline** (2026-12-22, 16 games, with the hidden crown): a third about breaks even (it loses 12 coins), a fourth loses 97. An earlier run, before the crown, gave +91 and −27: each cobbler earns the same as in other runs with the crown (40 a minute), but it stood only 9.6 min before it burned. It was broken by the second storm, until the builder's share went from 10% to 17%. With the vehicle shop but no crown (2026-12-23, 10 games): 36 and −68, against 93 and −15 on the same seeds without it. Cobblers burned a little sooner (10.6 against 12.2 min); whether that is chance or the extra building is not known |
-| S2 | In every zone the shops that bots build pay their builders back, whatever the kind (`playersPer` in `zones.ts`: at the start 3 cobblers, 3 smithies, 3 bowyers and 1 market; in the average zone 4, 4, 3 and 2; in Frozen Hell 4, 4, 4 and 2) | proposed (it was decided that a third smithy or bowyer does not pay; there are more now, for the sake of more villages) | `ZONE=average npm run tune:villages` (or `start`, `warzone`): the profit of a shop over its life | With upkeep (2026-12-25, 12 games of 20 min a zone): holds at the start (a bowyer barely: +50) and in Frozen Hell (bowyer +144). **Broken in the average zone for the bowyer**: −96; the other kinds pay there. See *Upkeep of shops*. Before upkeep, with light and big storms (2026-12-24, 12 games of 20 min): holds, for a bowyer barely: see *Storms*. In the warzone it about breaks even (−7), and that was before it had five devil totems. Without storm kites: barely at the start and in the average zone (2026-12-24, bots, 12 to 16 games of 20 to 30 min). Start: cobbler +342, market +2208, smithy +211, bowyer +73. Average: +71, +682, +129, +45. Frozen Hell, with packs of devils: +297, +784, +195, +28 (with the war before that: +668, +2035, +1043, +284) With storm kites, but two smithies and two bowyers (2026-12-24, 8 games in the average zone, `shackIncome.test.ts`): 3.4 smithies and 2.4 bowyers would pay |
+| S2 | In every zone the shops that bots build pay their builders back, whatever the kind (`playersPer` in `zones.ts`: at the start 3 cobblers, 3 smithies, 3 bowyers and 1 market; in the average zone 4, 4, 3 and 2; in Frozen Hell 4, 4, 4 and 2) | proposed (it was decided that a third smithy or bowyer does not pay; there are more now, for the sake of more villages) | `ZONE=average npm run tune:villages` (or `start`, `warzone`): the profit of a shop over its life | **Broken for weapon shops** since weapons wear out by use instead of time (2026-12-27, 6 games of 20 min a zone): at the start a smithy makes −309 and a bowyer −310, in the average zone +10 and −267; in Frozen Hell both pay (+420 and +151). Cobblers and markets pay everywhere. See *Weapons that wear out by use*. Before that, with upkeep (2026-12-25, 12 games of 20 min a zone): holds at the start (a bowyer barely: +50) and in Frozen Hell (bowyer +144). **Broken in the average zone for the bowyer**: −96; the other kinds pay there. See *Upkeep of shops*. Before upkeep, with light and big storms (2026-12-24, 12 games of 20 min): holds, for a bowyer barely: see *Storms*. In the warzone it about breaks even (−7), and that was before it had five devil totems. Without storm kites: barely at the start and in the average zone (2026-12-24, bots, 12 to 16 games of 20 to 30 min). Start: cobbler +342, market +2208, smithy +211, bowyer +73. Average: +71, +682, +129, +45. Frozen Hell, with packs of devils: +297, +784, +195, +28 (with the war before that: +668, +2035, +1043, +284) With storm kites, but two smithies and two bowyers (2026-12-24, 8 games in the average zone, `shackIncome.test.ts`): 3.4 smithies and 2.4 bowyers would pay |
 | S3 | When a shack is lost, players get the chance to replace it before a bot does | decided | `shacks.test.ts` | Holds (2026-12-22): bots leave its place open for 3 min |
 | S4 | Wrecking a shack pays less than building one costs | proposed | `zones.test.ts` | Holds (2026-12-22): 200 against 400 |
 | S5 | One player can pull a light storm, a big one takes four on the same side, and two sides of the same size hold each other | decided; the numbers behind it proposed | `kites.test.ts` | Holds (2026-12-24) |
@@ -81,6 +81,8 @@ still to be confirmed or scrapped. Commands run in `game/`; `x.test.ts` means `n
 | # | Truth | From | Check | Last result |
 | --- | --- | --- | --- | --- |
 | E1 | No strength is permanent: whatever makes you stronger wears out or is lost on death | decided | none (a rule to check by reading) | Holds (2026-12-22): boots, bikes, zeppelins and weapons all go. Clothes and songs stay, but are only for looks |
+| E6 | Weapons wear out by being used, not over time | decided | `inventory.test.ts` | Holds (2026-12-27) |
+| E7 | A trap holds someone for several seconds, and kills nobody by itself | decided; its numbers proposed | `inventory.test.ts` | Holds (2026-12-27) |
 | E2 | Sprint boots get you there sooner, but over a longer way no further than walking | proposed | `boots.test.ts` | Holds (2026-12-22) |
 | E3 | Under a storm cloud only sprint boots get you out of a lightning circle in time | proposed | `storm.test.ts` | Holds (2026-12-22) |
 | E5 | A zeppelin costs more than anyone earns while it lasts: it is for showing off (user) | decided | by the sums under *Zeppelin* | Holds on paper (2026-12-23) for one average player in the start zone. Not measured in the zones that pay more, nor for four aboard on devil's quests |
@@ -149,7 +151,8 @@ minute.
 ## Weapons
 
 Every hit kills, unless a raised shield faces it. Prices: sword 10, bow 20, longbow 45, spear 50, shield 50,
-sword and shield 60, crossbow 60, axe 70. A weapon wears out after `WEAPON_LIFE` = 300 s, but not during a swing or a duel. On death a weapon drops with chance `WEAPON_SURVIVAL` = 0.5 (it lies there for 60 s, and stays as worn as it was);
+sword and shield 60, crossbow 60, axe 70. A player carries two. A weapon breaks after a number of uses (`uses`): a swing or a shot, hit or miss, and for a shield
+what it stops or takes. Sword 15, bow 10, spear 8, axe 8, longbow 8, crossbow 6, shield 4, sword and shield 15: few, since every hit kills. On death each weapon drops with chance `WEAPON_SURVIVAL` = 0.5 (it lies there for 60 s, and stays as worn as it was);
 otherwise it breaks.
 
 How bots fare against an archer (bot against bot, one life each, 40 fights a pair, 2026-12-23), before and after they
@@ -168,6 +171,30 @@ alert archers. A human who holds the shield up in time gets close to that. Its l
 Arrows fly in a curve to the aimed distance d, clamped between 6 m and the bow's reach:
 - flight time T = (d − 0.65) / speed
 - upward speed = (target height − launch height + ½ g T²) / T
+
+**Weapons that wear out by use** (2026-12-27). Decided: weapons wear out by use, not over time; the numbers of uses are proposed. Bots use a weapon seldom. Before the change (40 bots, games of 20 minutes),
+per minute that they carried one:
+
+| | Meadows | Midland |
+| --- | --- | --- |
+| Blades | 0 | 0.3 to 1.7 |
+| Longbow | 0.4 to 0.7 (deer) | 0.6 |
+| Crossbow | 0 | 0.7 |
+| Shield | 0 | 0.1 to 0.4 |
+
+So the 5 minutes a weapon used to last were 2 or 3 uses. With 4 to 15 uses, weapons mostly last until their owner dies, and in the Meadows, where nobody fights, blades never break. That takes away most of
+what weapon shops there live on. Profit of a shop over its life, after upkeep (`npm run tune:villages`; before: 12 games of 20 minutes, after: 6):
+
+| | Smithy before | after | Bowyer before | after |
+| --- | --- | --- | --- | --- |
+| Meadows | +261 | **−309** | +50 | **−310** |
+| Midland | +128 | +10 | −96 | **−267** |
+| Frozen Hell | +260 | +420 | +144 | +151 |
+
+A second weapon and traps make up for it only where people fight. The number of villages did not clearly change: two or more 60%, 87% and 57% of the time (before 70%, 74% and 54%). Levers: fewer weapon shops where
+nobody fights (`playersPer` in `zones.ts`), something else for them to sell there, or fewer uses, which does nothing for blades in the Meadows.
+
+**Traps** (`rules/traps.ts`): 30 coins, 4 s stuck, seen from 5 m plus 0.5 m a rank in Sight; all proposed.
 
 ## Income
 
@@ -381,7 +408,7 @@ differ a lot, so use at least 8):
 changed how they use lightning rods, gave: cobbler 2.9, market 2.1, smithy 1.7, bowyer 2.4. So a second smithy there about breaks even;
 if it should clearly pay, make blades slightly dearer.
 
-**How smithies and bowyers came to pay.** With a share of 17% and weapons that did not wear out, n* was 0.2 in the average zone.
+**How smithies and bowyers came to pay** (before weapons wore out by use: see *Weapons that wear out by use*). With a share of 17% and weapons that did not wear out, n* was 0.2 in the average zone.
 About three quarters of the players there carry a weapon, but one lasted until its owner died: about 7 minutes. Two changes did it:
 
 - Weapons wear out after 5 minutes, which more than doubled what is spent on them.

@@ -85,8 +85,8 @@ export interface DroppedWeapon {
   pos: Vec2;
   /** It is gone at this time. */
   until: number;
-  /** When the weapon wears out, also in new hands (0: never). */
-  wearsOut: number;
+  /** How often it can still be used, also in new hands (0: it does not wear). */
+  uses: number;
 }
 export interface Arrow {
   id: number;
@@ -171,23 +171,30 @@ export class CombatRules extends OnSim {
     return !p.ghost && this.time >= p.safeUntil;
   }
 
-  /** Whether a slingshot stone has a player stunned right now. */
+  /** Whether a slingshot stone or a trap has a player stunned right now. */
   isStunned(this: Sim, p: Player): boolean {
     return !p.ghost && this.time < p.stunnedUntil;
   }
 
-  /** Whether a stone would stun them: not again until a while after the last stun. */
+  /** Whether a stone or a trap would stun them: not again until a while after the last stun. */
   canBeStunned(this: Sim, p: Player): boolean {
     return this.canBeHit(p) && (p.stunnedUntil === 0 || this.time >= p.stunnedUntil + STUN_IMMUNE);
   }
 
-  /**
-   * A slingshot stone hits q: for a moment they cannot move or act. Whatever they were doing breaks off:
-   * a swing, a draw or a raised shield, picking, a ritual, a theft, sneaking. It kills nobody.
-   */
+  /** A slingshot stone hits q: for a moment they cannot move or act. It kills nobody. */
   stun(this: Sim, q: Player, by: Player | undefined) {
     if (!this.canBeStunned(q)) return;
-    q.stunnedUntil = this.time + STUN_SECONDS;
+    this.holdStill(q, STUN_SECONDS);
+    q.trapped = false;
+    this.log('stun', `${by ? by.name : 'Someone'} stunned ${q.name} with a stone`, 'info', by ? [by.id, q.id] : [q.id], q.pos);
+  }
+
+  /**
+   * q cannot move or act for this long (seconds). Whatever they were doing breaks off:
+   * a swing, a draw or a raised shield, picking, a ritual, a theft, sneaking.
+   */
+  holdStill(this: Sim, q: Player, seconds: number) {
+    q.stunnedUntil = this.time + seconds;
     q.action = null;
     q.combo = null;
     q.ritual = null;
@@ -201,7 +208,6 @@ export class CombatRules extends OnSim {
     q.cover = null;
     q.glide = 0;
     if (!q.ride) q.vel = v(0, 0);
-    this.log('stun', `${by ? by.name : 'Someone'} stunned ${q.name} with a stone`, 'info', by ? [by.id, q.id] : [q.id], q.pos);
   }
 
   /** The shield goes up, if the hands are free for it. A swing under way is committed, so it comes first. */
@@ -271,6 +277,7 @@ export class CombatRules extends OnSim {
       if (!p.ride) this.moveBy(p, scale(fromHeading(p.facing), strike.lunge));
       this.log('swing', `${p.name} swings ${weaponWithArticle(p.item as Weapon)}`, 'info', [p.id], p.pos, undefined, p.item as Weapon);
       this.strike(p, 0, strike);
+      this.useUp(p);
     } else if (a.kind === 'swing') {
       const step = a.step ?? 0;
       p.readyAt = this.time + (step === 2 ? SWORD_FINISHER_RECOVER : SWORD_RECOVER);
@@ -279,6 +286,7 @@ export class CombatRules extends OnSim {
       if (!p.ride) this.moveBy(p, scale(fromHeading(p.facing), SWORD_LUNGE));
       this.log('swing', `${p.name} swings a sword`, 'info', [p.id], p.pos, undefined, 'sword');
       this.strike(p, step);
+      this.useUp(p);
     } else if (p.item === 'slingshot') {
       if (input.holdFire) {
         p.readyAt = this.time + 0.2;
@@ -290,6 +298,7 @@ export class CombatRules extends OnSim {
       const shot = shotStats(p.item);
       p.readyAt = this.time + Math.max(0.3, shot.cooldown - shot.draw);
       this.shoot(p, input.aimDist, input.aimY);
+      this.useUp(p);
     }
   }
 
@@ -305,11 +314,13 @@ export class CombatRules extends OnSim {
       if (dist(p.pos, q.pos) > BASH_RANGE + 2 * PLAYER_RADIUS) continue;
       if (Math.abs(angleDiff(heading(sub(q.pos, p.pos)), p.facing)) > BLOCK_ARC) continue;
       this.disarm(q, p);
+      this.useUp(p);
+      if (p.item !== 'shield') return; // it broke
     }
   }
 
   /**
-   * Takes away what q holds. They have only the slingshot until they buy something at a shack. A duel ends with nobody winning. An angel who disarms a devil takes
+   * Takes away what q holds. They are left with the slingshot, until they take the weapon on their back in hand, if they have one, or buy something at a shack. A duel ends with nobody winning. An angel who disarms a devil takes
    * as much from them as for killing them. Only disarming a devil is a good deed (the disarmer hears a celebration); anyone else is just disarmed.
    * A disarmed devil is a devil no more: their quest ends. Any other quest goes on.
    */
@@ -318,6 +329,7 @@ export class CombatRules extends OnSim {
     const foe = this.duelFoe(q);
     if (foe) this.finishDuel(q, foe, null, `${q.name} was disarmed`);
     q.carried = null;
+    q.carriedUses = 0;
     q.item = 'slingshot';
     q.action = null;
     q.combo = null;
@@ -375,6 +387,7 @@ export class CombatRules extends OnSim {
       if (d > range || d < (stats?.minRange ?? 0) || Math.abs(angleDiff(heading(sub(q.pos, p.pos)), p.facing)) > arc) continue;
       if (this.shieldFaces(q, p.pos)) {
         this.log('block', `${q.name} blocked ${p.name}'s ${weaponSpec(p.item)?.name.toLowerCase() ?? 'blow'}`, 'good', [q.id, p.id], q.pos, undefined, (p.item ?? 'sword') as Weapon);
+        this.useUp(q);
         continue;
       }
       this.kill(q, p, 'sword', (p.item ?? 'sword') as Weapon);
@@ -427,6 +440,7 @@ export class CombatRules extends OnSim {
             if (a.y < feet || a.y > feet + PLAYER_HEIGHT) continue; // over their head
             if (this.shieldFaces(q, sub(a.pos, a.dir))) {
               this.log('block', `${q.name} blocked ${a.stone ? 'a stone' : 'an arrow'}${shooter ? ` from ${shooter.name}` : ''}`, 'good', [q.id, a.owner], q.pos, undefined, a.stone ? undefined : (a.weapon ?? 'bow'));
+              if (!a.stone) this.useUp(q);
             } else if (a.stone) this.stun(q, shooter);
             else this.kill(q, shooter, 'arrow', a.weapon ?? 'bow');
             gone = true;
@@ -468,9 +482,16 @@ export class CombatRules extends OnSim {
     q.markSense = null;
     q.item = null;
     q.stunnedUntil = 0;
-    // The weapon is lost to them: it drops to the ground, or breaks. (Only what they carry: a lent sword goes back.)
-    if (q.carried && this.rng.next() < this.weaponSurvival) this.dropWeapon(q, q.pos);
-    q.carried = null;
+    // Their weapons are lost to them: each drops to the ground, or breaks. (Only what they carry: a lent sword goes back.) So is their trap.
+    if (q.carried && this.rng.next() < this.weaponSurvival) this.dropWeapon(q.carried, q.carriedUses, q.pos);
+    if (q.spare && this.rng.next() < this.weaponSurvival) {
+      // (Next to the other one, unless that is in the water.)
+      const beside = add(q.pos, scale(fromHeading(q.facing + Math.PI / 2), 0.8));
+      this.dropWeapon(q.spare.weapon, q.spare.uses, this.world.blocked(beside) ? q.pos : beside);
+    }
+    q.carried = q.spare = null;
+    q.carriedUses = 0;
+    q.trap = false;
     q.boots = 'plain';
     q.bootsUntil = 0;
     q.glide = 0;

@@ -190,7 +190,9 @@ export class Sim {
       killedBy: null,
       markSense: null,
       carried: null,
-      carriedUntil: 0,
+      carriedUses: 0,
+      spare: null,
+      trap: false,
       boots: 'plain',
       bootsUntil: 0,
       glide: 0,
@@ -200,6 +202,7 @@ export class Sim {
       emote: null,
       unwelcome: null,
       stunnedUntil: 0,
+      trapped: false,
       quest: null,
       duel: null,
       ritual: null,
@@ -314,6 +317,7 @@ export class Sim {
     // The map wraps around: whoever walked off one edge comes back in at the other.
     for (const p of this.players) p.pos = wrap(p.pos);
     for (const a of this.arrows) a.pos = wrap(a.pos);
+    this.stepTraps();
     this.updateGaze();
     this.trample();
     this.startlePigeons();

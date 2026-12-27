@@ -250,7 +250,9 @@ export class TotemRules extends OnSim {
   revive(this: Sim, p: Player, t: Totem) {
     p.ghost = false;
     p.revengeOn = null;
-    p.carried = null;
+    p.carried = p.spare = null;
+    p.carriedUses = 0;
+    p.trap = false;
     p.item = 'slingshot';
     p.stunnedUntil = 0;
     p.action = null;

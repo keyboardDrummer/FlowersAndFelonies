@@ -22,7 +22,7 @@ import {
   SHACKS,
   WEAPON_SHARE,
 } from '../src/sim/shacks';
-import { WEAPON_LIFE, WEAPONS, weaponSpec } from '../src/sim/weapons';
+import { WEAPONS, weaponSpec } from '../src/sim/weapons';
 import { World } from '../src/sim/world';
 import { zoneOf } from '../src/sim/zones';
 
@@ -138,46 +138,6 @@ describe('what shacks sell', () => {
       if (id === 'boots') expect(sold).toEqual([]);
       expect(sim.canShoe(a, 'sprint')).toBe(id === 'boots');
     }
-  });
-
-  it('weapons wear out, but not during a swing or a duel; the same one again is a fresh one', () => {
-    const { sim, a, b } = setup();
-    a.coins = 1000;
-    sim.placeShack('melee', add(a.pos, v(0, 2)), 0);
-    press(sim, a, { arm: 'spear' });
-    expect(a.carriedUntil).toBeCloseTo(sim.time + WEAPON_LIFE, 0);
-    // Halfway, a fresh one.
-    a.carriedUntil -= WEAPON_LIFE / 2;
-    press(sim, a, { arm: 'spear' });
-    expect(a.coins).toBe(1000 - 2 * weaponSpec('spear')!.price);
-    expect(a.carriedUntil).toBeCloseTo(sim.time + WEAPON_LIFE, 0);
-    // In a duel it lasts until the duel is over.
-    a.duel = { foe: b.id, until: sim.time + 100 } as Player['duel'];
-    b.duel = { foe: a.id, until: sim.time + 100 } as Player['duel'];
-    a.carriedUntil = sim.time / 2;
-    press(sim, a, {});
-    expect(a.item).toBe('spear');
-    a.duel = b.duel = null;
-    press(sim, a, {});
-    expect(a.carried).toBeNull();
-    expect(a.item).toBe('slingshot');
-    expect(sim.events.some((e) => e.type === 'weaponWorn')).toBe(true);
-  });
-
-  it('a dropped weapon stays as worn as it was', () => {
-    const { sim, a, b } = setup();
-    a.carried = a.item = 'axe';
-    a.carriedUntil = sim.time + 40;
-    b.pos = add(a.pos, v(1, 0));
-    sim.weaponSurvival = 1;
-    (sim as unknown as { kill: (q: Player, by: Player | undefined, how: 'sword') => void }).kill(a, undefined, 'sword');
-    const d = sim.dropped[0];
-    expect(d.wearsOut).toBeCloseTo(a.carriedUntil || d.wearsOut, 5);
-    expect(d.until).toBeLessThanOrEqual(d.wearsOut);
-    b.pos = { ...d.pos };
-    press(sim, b, { interact: true });
-    expect(b.carried).toBe('axe');
-    expect(b.carriedUntil).toBe(d.wearsOut);
   });
 
   it('pays the builder a share of every sale in coins, but not of their own purchases', () => {
