@@ -52,6 +52,7 @@ still to be confirmed or scrapped. Commands run in `game/`; `x.test.ts` means `n
 | V1 | In the start zone there are usually three villages, spread over the map, of different owners, and no village sells nearly everything | decided (three, spread out); the rest proposed | `npm run tune:villages` | **Not yet.** With upkeep (2026-12-25, 12 games of 20 min): three or more 25% of the time (0 to 56% per game), two or more 70% (36 to 100%), 1.9 on average; with three, the closest two are 104 m apart; the best selling village sold 58%. Before upkeep: **not yet** (2026-12-24, bots, 16 games of 30 min, without storm kites; with light and big storms, 12 games of 20 min: 34%, and two or more 79%): three or more 28% of the time (10 to 50% per game), two or more 78%; 2.0 on average. With three, the closest two are 94 m apart (random places: 66 m, the best possible: 135 m). The best selling village sold 43%. Before (two smithies and bowyers, 75 m apart), same games: three or more 12%, two or more 65% of the time (23 to 88% per game), 1.7 on average; the best selling village sold 46%; with storm kites added to that, same games: two or more 70% of the time (31 to 98%), 1.8 on average, 52%. When lightning aimed at buildings, same games: 70% (29 to 99%). Without thieves, 8 games: 83% (63 to 100%), 2.0 on average, 109 m to the next; the best selling village sold 51%. When bots built where they happened to be: 13% of the time |
 | V2 | There are two villages or more most of the time in every zone | decided | `ZONE=average npm run tune:villages` (or `warzone`) | With upkeep (2026-12-25, bots, 12 games of 20 min): holds, in Frozen Hell barely. 70% of the time at the start, 74% in the average zone (3 or more: 35%), 54% in Frozen Hell (3 or more: 4%; 13 to 83% per game); 12 other games there, before the mixed world was merged, gave 64%. Before upkeep: held (2026-12-24, bots, 12 games of 20 min): 80% of the time in the average zone (3 or more: 29%), 66% in Frozen Hell with packs of devils (3 or more: 24%; 32 to 100% per game). It was 85% and 47% there when villages were at war and there was one devil totem. With bots building in villages but no more shops than before: 57% and 33% |
 | V3 | In Frozen Hell packs of devils raid villages: most packs of bots get to one, and bring shops down. Nothing schedules a raid | decided | `ZONE=warzone npm run tune:villages` | Holds (2026-12-24, bots, 12 games of 20 min): 17 packs a game of 27 min, of 2.2 devils (35% of 3 or more); 75% get where they go; 1.2 buildings lost a minute, nearly all to devils. Only 0.5 of 9.4 kills a minute are of someone of another village. The biggest village has 20 of the 29 who belong to one |
+| D1 | Decorations change no game mechanics: they pay nobody, protect nobody and wall nobody in, and one hit breaks them | decided; the numbers proposed | `decorations.test.ts`; `DECOR=off npm run tune:villages` against the same seeds without it | Holds (2026-12-27): the tests pass, and in the start zone (8 games of 15 min measured, bots) players earn 81 coins a minute with artists decorating and 78 without. Shops: 7.4 against 7.1, and every kind pays its builder back both ways. Two villages or more: 84% of the time against 59%, but games differ far more than that (15 to 100%), so this says nothing about decorations |
 
 ## Games and pay
 
@@ -559,6 +560,15 @@ zone (8 games, before devil totems took groups): 0.4, 0.3 and 0.25. It pays what
 - Hits: `MONUMENT_HITS` · h = 10 · h: 30 to 120. Coins lost per hit go up with the size: 50 · h.
 - It earns nothing but donations, which only move coins between players. The devil's pay (200) stays far below the cost.
 - Not playtested.
+
+## Decorations
+
+- Cost: 5 (a painted stone) to 60 coins (a fountain); no upkeep, no refund, no pay. A composition of an artist costs
+  about 100 to 350 coins, so 40 pieces are some 500 coins: about four minutes of income at the benchmark.
+- At most 40 of one player and 600 in all stand (`DECOR_MAX`, `DECOR_TOTAL`).
+- Solid ones leave 2 · `PLAYER_RADIUS` + 0.1 m between them and everything else solid, so there is always a way through.
+- Half of the generated hermits are artists: 5 of 40 bots. They play like hermits, so the mix of activities stays.
+- All numbers are proposed. Not playtested.
 
 ## Roads and teleporters
 

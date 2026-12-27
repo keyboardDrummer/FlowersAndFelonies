@@ -1,5 +1,6 @@
 /** What a player is, does and gets told: types that all the rules share. */
 import type { Crowned } from '../crown';
+import type { DecorOrder } from '../decorations';
 import { Donation } from '../monuments';
 import { Ride } from '../bike';
 import { Boot } from '../boots';
@@ -88,6 +89,8 @@ export interface PlayerInput {
   kite?: boolean;
   /** Pressed this tick: build this shack in front of you, turned this way. */
   build?: BuildOrder;
+  /** Pressed this tick: put this decoration down close by. */
+  decorate?: DecorOrder;
   /** Pressed this tick: put coins in the donation box of the monument next to you. */
   donate?: Donation;
   /** Pressed this tick: put coins in the waypoint you stand at, for its upkeep. */
@@ -312,6 +315,8 @@ export type EventType =
   | 'zeppelinHit'
   | 'zeppelinDown'
   | 'build'
+  | 'decor'
+  | 'decorDown'
   | 'crown'
   | 'crownDrop'
   | 'crownGone'

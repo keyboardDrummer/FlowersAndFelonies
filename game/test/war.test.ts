@@ -177,7 +177,7 @@ describe('a pack of devils', () => {
       p.village = east;
       p.carried = p.item = 'sword';
       p.coins = 90;
-      ai.add(p, { aggression: 0.95, teamwork: 0.95 });
+      ai.add(p, { aggression: 0.95, teamwork: 0.95, creativity: 0 });
       return p;
     });
     bots[0].pos = wrap(add(t.pos, v(1.5, 0)));
@@ -216,7 +216,7 @@ describe('a pack of devils', () => {
       pack(group, p);
       p.carried = p.item = 'sword';
       p.coins = 90; // (Not enough for boots: nobody goes shopping.)
-      ai.add(p, { aggression: 1, teamwork: 0.2 });
+      ai.add(p, { aggression: 1, teamwork: 0.2, creativity: 0 });
       return p;
     });
     const left = () => ['a', 'b'].map((g) => fighters.filter((p, i) => groups[i] === g && !p.ghost).length);

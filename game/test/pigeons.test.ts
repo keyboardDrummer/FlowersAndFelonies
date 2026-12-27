@@ -305,7 +305,7 @@ describe('pigeon shoot AI', () => {
     const pg = perched(sim, r)[0];
     r.game!.pigeonIds = [pg.id];
     standNear(sim, b, pg, 10);
-    const brain = new AIDirector(sim, 4).add(b, { aggression: 0, teamwork: 0 });
+    const brain = new AIDirector(sim, 4).add(b, { aggression: 0, teamwork: 0, creativity: 0 });
     brain.goal = { kind: 'shoot', spot: r, gameId: r.game!.id };
     // Someone stands right behind the pigeon, seen from the bot, and stays there.
     const d = sub(pg.pos, b.pos);
@@ -392,7 +392,7 @@ describe('pigeon shoot AI', () => {
     const r = sim.ranges[0];
     for (let i = 0; i < 4; i++) {
       const p = sim.addPlayer({ name: `G${i}`, color: 0, skills: build, pos: sim.world.findLand(new Rng(i), r.arena.center, 3, 15) });
-      const brain = ai.add(p, { aggression: 0, teamwork: 1 }) as unknown as { goal: unknown; goalTimer: number };
+      const brain = ai.add(p, { aggression: 0, teamwork: 1, creativity: 0 }) as unknown as { goal: unknown; goalTimer: number };
       // Set on hunting this flock (choosing it is not what this is about).
       brain.goal = { kind: 'shoot', spot: r, gameId: null };
       brain.goalTimer = 1e9;
