@@ -238,6 +238,9 @@ export class RoadNet {
   version = 0;
   /** The ids of the waypoints these roads are for. */
   private ids: number[] = [];
+  /** How many buildings there were at the last look, and the id of the last one. */
+  private seen = 0;
+  private last: number | undefined;
   /** Pieces of road (and waypoints: from and to are the same), by the square they are in. */
   private readonly cells = new Map<string, { a: Vec2; b: Vec2; r: number }[]>();
 
@@ -245,7 +248,11 @@ export class RoadNet {
 
   /** Brings the roads up to date with the buildings there are now. Quick when no waypoint came or went. */
   update(shacks: readonly Shack[]): this {
-    // (This is asked many times a step: no lists or texts just to see that nothing changed.)
+    // This is asked many times a step. New buildings get a higher id and go at the end, so as many of them with the same last one are the same ones.
+    const last = shacks.at(-1)?.id;
+    if (shacks.length === this.seen && last === this.last) return this;
+    this.seen = shacks.length;
+    this.last = last;
     let n = 0;
     let same = true;
     for (const s of shacks) if (isWaypoint(s.kind) && s.id !== this.ids[n++]) same = false;
@@ -283,9 +290,13 @@ export class RoadNet {
   route(a: Vec2, b: Vec2): { points: Vec2[]; length: number } | null {
     const direct = dist(a, b);
     if (!this.roads.length || direct < 12) return null;
+    /** A way to somewhere: over which piece of which road, after which way before that. */
     interface Stop {
       cost: number;
-      points: Vec2[];
+      line: Line;
+      i: number;
+      k: number;
+      before?: Stop;
     }
     /** Per road: how far each of its points is along it, and its points closest to a and b. */
     // (Only roads that can be on a way that is quicker: even all by road, the way over any point of it is too long for the others.)
@@ -296,20 +307,27 @@ export class RoadNet {
     type Line = (typeof lines)[number];
     const ride = (l: Line, i: number, k: number) => Math.abs(l.at[i] - l.at[k]) / ROAD_SPEED;
     const piece = (l: Line, i: number, k: number) => (i <= k ? l.r.points.slice(i, k + 1) : l.r.points.slice(k, i + 1).reverse()).map(wrap);
+    /** At least this much further from a waypoint to b. */
+    const rest = (s: Shack) => dist(s.pos, b) / ROAD_SPEED;
     const best = new Map<number, Stop>();
-    const reach = (id: number, s: Stop) => {
-      if (s.cost < (best.get(id)?.cost ?? direct)) best.set(id, s);
+    let found: Stop | undefined;
+    let least = direct - 3;
+    const reach = (to: Shack, cost: number, line: Line, i: number, k: number, before?: Stop) => {
+      if (cost >= (best.get(to.id)?.cost ?? direct) || cost + rest(to) > least + 1e-6) return false;
+      best.set(to.id, { cost, line, i, k, before });
+      return true;
     };
-    let found: Stop = { cost: direct - 3, points: [] };
-    const arrive = (s: Stop) => {
-      if (s.cost < found.cost) found = s;
+    const arrive = (cost: number, line: Line, i: number, k: number, before?: Stop) => {
+      if (cost >= least) return;
+      least = cost;
+      found = { cost, line, i, k, before };
     };
     for (const l of lines) {
       const walk = dist(a, l.r.points[l.on]);
       if (walk >= direct) continue;
-      arrive({ cost: walk + ride(l, l.on, l.off) + dist(l.r.points[l.off], b), points: piece(l, l.on, l.off) });
-      reach(l.r.from.id, { cost: walk + ride(l, l.on, 0), points: piece(l, l.on, 0) });
-      reach(l.r.to.id, { cost: walk + ride(l, l.on, l.at.length - 1), points: piece(l, l.on, l.at.length - 1) });
+      arrive(walk + ride(l, l.on, l.off) + dist(l.r.points[l.off], b), l, l.on, l.off);
+      reach(l.r.from, walk + ride(l, l.on, 0), l, l.on, 0);
+      reach(l.r.to, walk + ride(l, l.on, l.at.length - 1), l, l.on, l.at.length - 1);
     }
     const open = new Set(best.keys());
     while (open.size) {
@@ -320,14 +338,15 @@ export class RoadNet {
         const end = l.at.length - 1;
         const i = l.r.from.id === id ? 0 : l.r.to.id === id ? end : -1;
         if (i < 0) continue;
-        arrive({ cost: s.cost + ride(l, i, l.off) + dist(l.r.points[l.off], b), points: [...s.points, ...piece(l, i, l.off)] });
-        const other = i ? l.r.from.id : l.r.to.id;
-        const was = best.get(other);
-        reach(other, { cost: s.cost + ride(l, 0, end), points: [...s.points, ...piece(l, i, end - i)] });
-        if (best.get(other) !== was) open.add(other);
+        arrive(s.cost + ride(l, i, l.off) + dist(l.r.points[l.off], b), l, i, l.off, s);
+        const other = i ? l.r.from : l.r.to;
+        if (reach(other, s.cost + ride(l, 0, end), l, i, end - i, s)) open.add(other.id);
       }
     }
-    return found.points.length ? { points: found.points, length: found.cost } : null;
+    if (!found) return null;
+    const pieces: Vec2[][] = [];
+    for (let s: Stop | undefined = found; s; s = s.before) pieces.unshift(piece(s.line, s.i, s.k));
+    return { points: pieces.flat(), length: least };
   }
 
   /** The waypoints you can get to along roads from this one, itself included, by id. */

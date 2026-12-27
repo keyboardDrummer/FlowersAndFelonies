@@ -497,18 +497,18 @@ These are transfers: coins that contracts move from one to another are not in th
   that 1%: a handful of trips). Shops sell about as much without roads (`ROADS=off`). A road counts for a customer (`shopDistance`), but it is worth too
   little: d meters of it save 0.2 · d, less the 3 m by which it must win (`route`), so 30 m makes up for a detour of 3 m. And they lead to one
   game, while customers come from all sides. A bot that picks a place or sets a price does not count roads at all (`takings`).
-- **Towns joined by road** (2026-12-27, decided that the map should be connected by roads; how is proposed). Bots now join their town to the nearest one
-  that it has no road to (`link` in `sim/keepers.ts`), before they lay roads to games. Games of 20 min, before and after, on the same seeds:
+- **Roads like mold** (2026-12-27; decided that roads spread out from the villages like mold, with extra spread and branches towards other villages; the
+  distances are proposed: `GROW_...` in `sim/keepers.ts`). Games of 20 min, before (roads only to games) and after, on the same seeds:
 
-  | | Games | Some towns joined | All joined | Meters of road | Players on a road | Trips along a road | Three villages |
-  | --- | --- | --- | --- | --- | --- | --- | --- |
-  | Meadows | 24 | 0 → 93% | 0 → 79% | 47 → 367 | 0.2 → 1.1 | 1 → 6% | 45 → 46% |
-  | Midland | 8 | 0 → 90% | 0 → 69% | 30 → 385 | 0.1 → 1.3 | 0 → 6% | 50 → 54% |
-  | Frozen Hell | 8 | 0 → 50% | 0 → 43% | 5 → 125 | 0.1 → 0.8 | 0 → 2% | 6 → 9% |
+  | | Games | Some towns joined | All joined | Meters of road | Players on a road | Trips along a road | Three villages | A market's profit |
+  | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+  | Meadows | 24 | 0 → 93% | 0 → 82% | 47 → 1134 | 0.2 → 2.6 | 1 → 9% | 45 → 52% | +1067 → +581 |
+  | Midland | 8 | 0 → 83% | 0 → 62% | 30 → 1076 | 0.1 → 2.2 | 0 → 6% | 50 → 51% | +684 → +423 |
+  | Frozen Hell | 8 | 0 → 50% | 0 → 44% | 5 → 422 | 0.1 → 1.7 | 0 → 4% | 6 → 4% | +1478 → +1284 |
 
-  (Joined: of the time that there are two villages or more.) The number of villages is the same within the noise, and every kind of shop still pays. The roads
-  themselves do not pay their builders back: with 1.1 players on them they save far less than they cost, and only 0.5% of the trips go to another shop
-  because of one. Bots lay them for the look and use of the map, from coins they can spare (from 400 on top of the price).
+  (Joined: of the time that there are two villages or more.) The differences in villages are within the noise. All kinds of shop still pay, but markets earn
+  less: bots buy songs and clothes with what they have to spare, and that now goes to roads too. The roads do not pay their builders back, and hardly
+  bring customers (at most 0.9% of the trips go to another shop because of one). They are there for the look and use of the map.
 
 - **Town squares** (`buildings/townSquare.ts`). The 5% is decided; the cost (200), the reach (20 m) and the distance (50 m) are proposed. A village with
   one shop of each kind earns its owners about 330 coins a minute, so the 5% is 16: together they have the square back in 12 minutes, an owner of
