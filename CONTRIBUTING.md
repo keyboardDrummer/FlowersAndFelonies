@@ -22,11 +22,17 @@ see the change without running it:
 ## Try a pull request
 
 Each open pull request from a branch in this repository gets a playable preview
-at `https://keyboarddrummer.github.io/worldOfPlayers/pr/<number>/`. A comment
-with the link is added to the pull request when the first preview is published.
-The preview is rebuilt a few minutes after each push, once the tests pass, and
-removed when the pull request is closed. Pull requests from forks get no
-preview.
+at `https://keyboarddrummer.github.io/FlowersAndFelonies/pr/<number>/`. A
+comment on the pull request has the link, and says which commit the preview
+shows. The preview is rebuilt a few minutes after each push, once the tests
+pass. The **Preview** check of the pull request says whether that is done:
+
+- yellow: not updated yet, the preview still shows an earlier push;
+- green: it shows the last push (*Details* opens it);
+- red: it will not be updated, because the tests or the build failed.
+
+The preview is removed when the pull request is closed. Pull requests from forks
+get none.
 
 ## Adding things without getting in each other's way
 
