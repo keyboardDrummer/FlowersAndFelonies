@@ -98,7 +98,7 @@ The three zones of the [designer guide](../designerGuide.md#zones) are separate 
 | Devil / angel / survival totems | none | 1 / 1 / 1 | 5 (for packs) / 0 / 1 |
 | Solo safe games pay (flower hunt, pigeon shoot) | ×1 | ×1.5 | ×3 |
 | Herds of deer | 2 | 2 | 1 |
-| Cooperative and competitive safe games pay (keep-up, herding, hidden crown, runner, mushrooms) | ×1 | ×1.5 (the hidden crown is risky there: ×1) | ×2.5 (the hidden crown: ×2) |
+| Cooperative and competitive safe games pay (keep-up, herding, hidden crown, mushrooms) | ×1 | ×1.5 (the hidden crown is risky there: ×1) | ×2.5 (the hidden crown: ×2) |
 | A pickpocket takes | ×1 | ×1 | ×2 |
 | Whoever takes a crown from someone also takes what it paid them (`riskyCrowns`) | no | yes | yes |
 | Bots pick pockets (`thieves`) | a little (0.35) | sometimes (0.5) | often (1) |
@@ -173,17 +173,19 @@ The start zone is a smaller map, 260 × 260 m instead of 320 × 320 m, with thre
 
 | Topic | What it does |
 | --- | --- |
-| Idea | One player is faster than everyone and is paid for staying free; the others have to work together to catch them. No arena. The rules and numbers are in `src/sim/rules/runners.ts` |
-| Start | E at the swift shoes on the ground. Nobody can catch the runner in the first 5 s |
-| Speed | 25% faster, walking and sprinting. The runner starts with the stamina they had; from then on the whole bar can fill, whatever their boots, slowly (0.15 s of sprint per second) but also while walking. The shoes go over any boots. No sneaking: a light over the runner shows everyone where they are |
-| The pot | 10 coins every 2 s with someone alive and on foot within 25 m, double with one within 8 m; nothing after 4 s within 4 m of one place. It is paid out at the end, so nobody loses coins they had |
-| Catching | One touch (1.4 m between their middles). The runner keeps half the pot; everyone within 15 m of the catch shares the rest |
-| Winning | Free for 90 s after the head start: the whole pot |
-| Other ends | Dying, or getting on a bike or zeppelin: half the pot, the rest is gone. New shoes come up elsewhere 15 s later, at least 20 m from every living player if there is room |
-| Stones | Stun the runner like anyone (0.7 s, and then not for 2 s), but not in the head start. Whoever slung it cannot make the catch for 2 s: alone, a bot with a slingshot would catch the runner in half of the runs, and it should take teamwork |
-| Riders | Cannot catch the runner |
-| Why 25% | On open land *n* players leave a runner no way out as long as the runner is at most 1 / sin(π / *n*) times as fast: 1.15 for three, 1.41 for four. With bots, one chaser catches the runner in 0 to 4% of the runs, two in 35 to 43%, three in 33 to 48%, four in 40 to 68% and five in 72 to 84% (four maps over the three zones, 25 to 40 runs each; two only in the start zone) |
-| Bots | `src/sim/runnerBot.ts`. In the shoes: the way with the most room, close enough to someone for the double pay. After a runner: the nearest one drives them, the others spread around them, and all close in once no wide way out is left. With a slingshot in hand they sling at the runner from up to 16 m, on the run, but only when someone else is closer to the runner and within 8 m, to use the stun; the nearest one goes for the catch. Humans count as part of the circle |
+| Idea | One player is faster than everyone and is paid for staying free; up to four others have to work together to catch them. No arena. The rules and numbers are in `src/sim/rules/runners.ts` |
+| Start | E at the swift shoes puts up a stake of 500 coins (1000 in the warzone). The runner waits there, and everyone within 80 m is asked for 10 s whether they want to chase (U). The first four have a place. It starts with four, or after 10 s with at least two; otherwise the stake comes back |
+| Head start | The chasers stand still for 5 s, and nobody can catch or stun the runner. If they could move, they would just come along |
+| Late chasers | While a place is free, anyone within 80 m can take it, up to 15 s before the end. Dying, riding or falling 100 m behind gives up a place |
+| Speed | The runner is 25% faster, walking and sprinting. No sneaking for them: a light shows everyone where they are |
+| Stamina | Boots do not count in a run, and do not wear out. Everyone starts with a full bar (its length is their stamina skill), which comes back by 0.15 s of sprint per second, also while walking. Sprinting in the swift shoes costs half: otherwise one chaser with a longer bar only has to wait until the runner is tired |
+| Pay | 10 coins every 2 s with a chaser within 25 m, double with one within 8 m; nothing after 4 s within 4 m of one place. Paid right away: new coins |
+| Catching | One touch (1.4 m between their middles) by a chaser. The chasers share the stake equally, wherever they are; the runner keeps what they earned. So a catch always pays the same, and a longer run loses the runner less |
+| Winning | Free for 90 s after the head start: the stake comes back |
+| Other ends | Dying, leaving, or getting on a bike or zeppelin counts as caught, unless no chaser is left. New shoes come up elsewhere 15 s later, at least 20 m from every living player if there is room |
+| Stones | Only those of chasers stun the runner (0.7 s, and then not for 2 s). Whoever slung it cannot make the catch for 2 s: it should take teamwork |
+| How often caught | Bots, 30 runs per number on each of three maps in the start zone: one chaser 7 to 13%, two 20 to 43%, three 67 to 83%, four 63 to 80% |
+| Bots | `src/sim/runnerBot.ts`. They answer the question after 3 to 7 s, so humans go first, and become the runner with 1.2 times the stake. In the shoes: the way with the most room, given how fast each chaser can come now, close enough for the pay. After a runner: the nearest one drives them, the others spread around them, and all close in once no wide way out is left. With a slingshot in hand they sling from up to 16 m, on the run, but only when someone else is closer to the runner and within 8 m, to use the stun |
 | Playtest | `Runner` in the Playtests menu: the shoes a few steps ahead of you, and five bots around |
 
 ## Pigeon shoot

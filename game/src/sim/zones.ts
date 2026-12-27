@@ -107,8 +107,8 @@ export const PLAIN: Zone = {
 
 /**
  * The numbers of games follow the shares in the designer guide. Solo safe: flower hunt and pigeon shoot. Cooperative safe:
- * keep-up and herding. Competitive safe: the hidden crown, the runner and mushrooms (in the warzone the crown is competitive risky). Competitive dangerous: the devil, angel and survival quests, and duels.
- * Competitive risky is also pickpocketing: it has no place of its own, so it is not counted here. (The warzone
+ * keep-up and herding. Competitive safe: the hidden crown and mushrooms (in the warzone the crown is competitive risky). Competitive dangerous: the devil, angel and survival quests, and duels.
+ * Competitive risky: the runner, and pickpocketing, which has no place of its own, so it is not counted here. (The warzone
  * has one flower hunt and one pigeon shoot: a little over its share, but fewer would leave one of them out.)
  */
 export const ZONES: (Zone & { id: ZoneId })[] = [

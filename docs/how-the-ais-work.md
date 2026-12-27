@@ -13,7 +13,7 @@ The AI players (bots) in the prototype play by exactly the same rules as a human
 - **Thinking rate.** A bot looks around and reconsiders about 5 times a second. It steers every frame. Thinking is spread out, so 100 bots never all plan in the same frame.
 - **Imperfect.** Bots misjudge where a ball lands, aim with a small random error, and get one dice roll per incoming attack to raise a shield in time.
 
-One director runs every bot. Twice a second it counts how many players are at or heading for each place, and a bot that picks a new place is counted at once, so bots choosing at the same moment do not all flock to one spot. A game is full at 8 players for a hidden crown, 7 for a runner, 6 for a keep-up field and 5 for a pigeon shoot: a bot not already in it looks for something else. Before that, each player over five at a keep-up field counts as 25 m of extra walking.
+One director runs every bot. Twice a second it counts how many players are at or heading for each place, and a bot that picks a new place is counted at once, so bots choosing at the same moment do not all flock to one spot. A game is full at 8 players for a hidden crown, 6 for a keep-up field and 5 for a pigeon shoot: a bot not already in it looks for something else. Before that, each player over five at a keep-up field counts as 25 m of extra walking.
 
 ## Choosing what to do
 
@@ -67,7 +67,7 @@ Every bot sits near a corner, at most 0.15 away on each axis, always at the same
 | Flower hunt | 1 | 1 | 1.5 | 1.1 |
 | Pigeon shoot | 1.2 | 1.2 | 1.1 | 1.1 |
 | Hidden crown | 0.35 | 0.3 | 0.35 | 0.25 |
-| Runner | 0.45 | 0.7 | 0.45 | 0.7 |
+| Being the runner | 1.8 | 1.3 | 1.2 | 0.9 |
 | Keep-up | 0.55 | 1.1 | 0.55 | 1.1 |
 | Devil totem | 3.2 | 2 | 1.2 | 1.2 |
 | Angel totem | 0.8 | 1.8 | 0.8 | 1.2 |
@@ -181,10 +181,12 @@ A team that kills nothing for two minutes breaks up, and its members play other 
 
 ### Runner
 
-- **In the swift shoes** it takes the way with the most room, looking 15 m ahead, but stays close enough to someone for the double pay.
-- **After a runner** the nearest bot drives them, and the others spread evenly around them, 12 m off. Once no way out is wider than 2.4 radians they all close in. Humans within 25 m count as part of the circle.
+- **In the swift shoes** it takes the way with the most room, looking 15 m ahead, but stays close enough to be paid. It reckons with how fast each chaser can come: a tired one only walks.
+- **Becoming one.** It takes the shoes with 1.2 times the stake in its purse, within 120 m, with at least four others around to ask.
+- **Asked to chase**, a bot on no other business says yes 70% (solitary) to 100% (social) of the time, after 3 to 7 seconds, so that humans go first.
+- **After a runner** the nearest bot drives them, and the others spread evenly around them, 12 m off. Once no way out is wider than 2.4 radians they all close in. Human chasers count as part of the circle.
 - **Stones.** Everyone but the nearest one slings at the runner, from up to 16 m and while walking, when someone closer to the runner is within 8 m to use the stun. It aims at where the runner will be, up to 0.1 radians off, and not with someone in the way. Whoever stops the runner cannot make the catch for 2 s, so a bot alone never slings.
-- It does not leave a chase for errands.
+- With a place it does not leave the run for anything else.
 
 ## Devils, angels and ghosts
 
