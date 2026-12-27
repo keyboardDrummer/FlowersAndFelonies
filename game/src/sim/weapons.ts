@@ -68,7 +68,7 @@ export const WEAPON_WORN_SECONDS = 30;
 
 export const WEAPONS: WeaponSpec[] = [
   { id: 'sword', name: 'Sword', cls: 'blade', price: 10, blurb: 'The quickest strike, in a three-strike combo, up close.' },
-  { id: 'bow', name: 'Bow', cls: 'bow', price: 20, blurb: 'Arrows that arc, up to 45 m.', shot: BOW_SHOT },
+  { id: 'bow', name: 'Bow', cls: 'bow', price: 25, blurb: 'Arrows that arc, up to 45 m.', shot: BOW_SHOT },
   {
     id: 'spear',
     name: 'Spear',
@@ -89,7 +89,7 @@ export const WEAPONS: WeaponSpec[] = [
     id: 'longbow',
     name: 'Longbow',
     cls: 'bow',
-    price: 45,
+    price: 55,
     blurb: 'A long draw, but fast arrows that fly up to 70 m.',
     shot: { draw: 1.5, cooldown: 2.4, speed: 34, maxRange: 70 },
   },
@@ -97,7 +97,7 @@ export const WEAPONS: WeaponSpec[] = [
     id: 'crossbow',
     name: 'Crossbow',
     cls: 'bow',
-    price: 60,
+    price: 75,
     blurb: 'A short draw and a fast, flat bolt; very slow to reload.',
     shot: { draw: 0.65, cooldown: 4.0, speed: 42, maxRange: 35 },
   },

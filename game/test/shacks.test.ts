@@ -285,7 +285,7 @@ describe('shack playtest', () => {
   });
 
   it('bots build until there are enough, and leave the place of a lost shack open for humans for a while', () => {
-    // 40 players in the start zone: three cobblers and one market are enough.
+    // 40 players in the start zone: three cobblers and two markets are enough.
     const sim = new Sim(new World(7, undefined, zoneOf('start')), 5, worldOptionsFor(40));
     const ai = new AIDirector(sim, 9);
     populate(sim, ai, { humanName: 'H', humanSkills: { sight: 4, sixthSense: 4, running: 4 }, bots: 39 });
@@ -301,19 +301,19 @@ describe('shack playtest', () => {
       }
     };
     // (A bot first picks a good place, and walks there.)
-    const enough = () => built('boots') >= 3 && built('fun') >= 1;
+    const enough = () => built('boots') >= 3 && built('fun') >= 2;
     play(300, enough);
     play(30);
-    expect([built('boots'), built('fun')]).toEqual([3, 1]);
+    expect([built('boots'), built('fun')]).toEqual([3, 2]);
     // One of each burns down: nobody replaces them for a while. A human is first with the market.
     lose('boots');
     lose('fun');
     play(REBUILD_WAIT - 5);
-    expect([built('boots'), built('fun')]).toEqual([2, 0]);
+    expect([built('boots'), built('fun')]).toEqual([2, 1]);
     sim.placeShack('fun', sim.findTotemSpot(), 0, human);
     play(300, enough);
     // Once there are enough, no more come.
     play(30);
-    expect([built('boots'), built('fun')]).toEqual([3, 1]);
+    expect([built('boots'), built('fun')]).toEqual([3, 2]);
   }, 120_000);
 });
