@@ -592,7 +592,9 @@ describe('AI players', () => {
       const seen: Record<string, number> = {};
       const log = sim.log.bind(sim);
       sim.log = (type, ...rest) => {
-        seen[type] = (seen[type] ?? 0) + 1;
+        // (Taking a law totem is logged as a revenge too, but whoever does was alive already.)
+        const as = type === 'revenge' && / is after /.test(rest[0]) ? 'lawTaken' : type;
+        seen[as] = (seen[as] ?? 0) + 1;
         log(type, ...rest);
       };
       // How long each bot has been standing idle (not moving, picking, fighting or hiding).
