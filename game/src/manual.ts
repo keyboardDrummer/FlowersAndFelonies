@@ -857,7 +857,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>The storm comes after you, slower than you walk. Walk on ahead of it, or you end up under the cloud. A light storm is hard on your heels. It goes on for ${KITE_LEG} m after you let go.</li>
         <li>It pays no coins: the reward is the buildings you save.</li>
         <li>With a kite up you cannot sprint or sneak, and it comes down when you do something else with your hands, or when the edge of the storm is ${KITE_STRING} m away.</li>
-        <li>The map shows which way a storm is heading, and who has a kite up. AI players fly kites when a storm comes for their village, and some come to help whoever needs more kites, you too.</li>
+        <li>The map shows which way a storm is heading, and who has a kite up. AI players fly kites when a storm comes for their village, and some come when you or someone else needs more kites. They always pull the storm away from the village nearest to it, so stand on that side if you want their help.</li>
       </ul>`,
   },
   {
