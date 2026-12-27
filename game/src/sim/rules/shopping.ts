@@ -11,17 +11,15 @@ import {
   Slot,
   withArticle,
 } from '../cosmetics';
-import { dist, Vec2, within } from '../math';
+import { dist, within } from '../math';
 import { Shack, shackFor } from '../shacks';
 import { ownerCut, priceAt } from '../shops';
 import type { Sim } from '../sim';
 import { FREE_TRACK, track } from '../tracks';
 import {
-  DROPPED_SECONDS,
   GRAB_RANGE,
   isWeapon,
   Weapon,
-  WEAPON_LIFE,
   weaponSpec,
   weaponWithArticle,
 } from '../weapons';
@@ -67,8 +65,8 @@ export class ShoppingRules extends OnSim {
   }
 
   /**
-   * The weapon on the ground that E picks up right now, if any: the nearest in reach that is not what
-   * they carry already. Totems, markers, ball posts and flowers go first; riders must get off.
+   * The weapon on the ground that E picks up right now, if any: the nearest in reach of a kind that
+   * they do not have already. Totems, markers, ball posts and flowers go first; riders must get off.
    */
   grabbable(this: Sim, p: Player): DroppedWeapon | undefined {
     if (p.ghost || p.ride || p.action || p.ritual || p.pickTarget !== null) return undefined;
@@ -76,7 +74,7 @@ export class ShoppingRules extends OnSim {
     let bestD = GRAB_RANGE;
     for (const d of this.dropped) {
       const gap = dist(p.pos, d.pos);
-      if (gap > bestD || d.weapon === p.carried || d.until <= this.time) continue;
+      if (gap > bestD || this.hasWeapon(p, d.weapon) || d.until <= this.time) continue;
       best = d;
       bestD = gap;
     }
@@ -85,7 +83,7 @@ export class ShoppingRules extends OnSim {
     return best;
   }
 
-  /** Whether the player can buy this weapon right now: at a shack that sells it, with the coins, and not carrying one already. */
+  /** Whether the player can buy this weapon right now: at a shack that sells it, with the coins. (One they have already: a new one.) */
   canArm(this: Sim, p: Player, id: Weapon): boolean {
     const w = weaponSpec(id);
     return !!w && this.shackAt(p)?.kind === shackFor(id) && p.coins >= this.askedPrice(p, w.price);
@@ -112,56 +110,25 @@ export class ShoppingRules extends OnSim {
   }
 
   /**
-   * Buys a weapon at a shack that sells it. You carry one thing: it takes the place of what you
-   * carry, and it is yours until you die. The sword lent to someone empty-handed for a duel
-   * stays in hand until the duel is over.
+   * Buys a weapon at a shack that sells it, new: it comes to hand, and what was there goes on your back (see carry). It is yours until it breaks or
+   * you die. The sword lent to someone empty-handed for a duel stays in hand until the duel is over.
    */
   arm(this: Sim, p: Player, id: Weapon) {
     if (!this.canArm(p, id)) return;
     const w = weaponSpec(id)!;
     p.coins -= this.askedPrice(p, w.price);
-    this.carry(p, id, this.time + WEAPON_LIFE);
+    this.carry(p, id, w.uses);
     this.sold(p, w.price, weaponWithArticle(id));
   }
 
-  /** Gives p a weapon to carry, in hand at once unless something borrowed is. */
-  carry(this: Sim, p: Player, id: Weapon, wearsOut: number) {
-    const inHand = p.item === p.carried || p.item === null || p.item === 'slingshot';
-    p.carried = id;
-    p.carriedUntil = wearsOut;
-    if (!inHand) return;
-    p.item = id;
-    p.action = null;
-    p.combo = null;
-  }
-
-  /** Picks a weapon up from the ground. What they carried is left in its place. */
+  /** Picks a weapon up from the ground. Someone with two leaves the one in hand in its place. */
   grab(this: Sim, p: Player, d: DroppedWeapon) {
     this.grabbing.add(p.id);
     this.dropped.splice(this.dropped.indexOf(d), 1);
-    if (p.carried) this.dropWeapon(p, d.pos);
-    this.carry(p, d.weapon, d.wearsOut);
+    const left = this.makesRoom(p, d.weapon);
+    if (left) this.dropWeapon(left, p.carriedUses, d.pos);
+    this.carry(p, d.weapon, d.uses);
     this.log('grab', `${p.name} picked up ${weaponWithArticle(d.weapon)}`, 'info', [p.id], p.pos);
-  }
-
-  dropWeapon(this: Sim, p: Player, pos: Vec2) {
-    const until = this.time + DROPPED_SECONDS;
-    this.dropped.push({ id: this.nextDropId++, weapon: p.carried!, pos: { ...pos }, until: p.carriedUntil > 0 ? Math.min(until, p.carriedUntil) : until, wearsOut: p.carriedUntil });
-  }
-
-  /** What p carries wears out: back to the slingshot. Not in the middle of a swing, a shot or a duel. */
-  wearWeapon(this: Sim, p: Player, dt: number) {
-    if (!p.carried || !(p.carriedUntil > 0)) return;
-    // Bought in a duel fought with a lent sword: it stays new until it is in hand.
-    if (p.duel && p.item !== p.carried) p.carriedUntil += dt;
-    if (this.time < p.carriedUntil || p.action || p.duel) return;
-    this.log('weaponWorn', `${p.name}'s ${weaponSpec(p.carried)!.name.toLowerCase()} wore out`, 'info', [p.id], p.pos);
-    const inHand = p.item === p.carried;
-    p.carried = null;
-    p.carriedUntil = 0;
-    if (!inHand) return;
-    p.item = this.armed(p);
-    p.combo = null;
   }
 
   /** Buys boots at a cobbler: a new pair, with a full stamina bar. They last BOOT_LIFE seconds, or until you die. */

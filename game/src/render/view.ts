@@ -87,9 +87,11 @@ import {
 import { Outfit, Slot, SLOTS } from '../sim/cosmetics';
 import { buildCosmetic } from './cosmetics';
 import {
+  buildSlingshot,
   buildWeapon,
   offHand,
   onLeftArm,
+  slungWeapon,
   weaponDisplay,
 } from './weapons';
 import {
@@ -118,6 +120,7 @@ import {
 import { bootLift, buildBoot } from './boots';
 import { Boot } from '../sim/boots';
 import { buildMushroom, ROTTEN_MAT } from './mushrooms';
+import { TrapViews } from './traps';
 import type { Mushroom } from '../sim/mushrooms';
 import { buildCrown } from './crown';
 import { CrownSpot } from '../sim/crown';
@@ -177,6 +180,9 @@ interface PlayerView {
   eyes: THREE.Mesh[];
   /** Every weapon, on the arm that holds it; only the one in hand shows. */
   gear: Map<Weapon, THREE.Object3D>;
+  /** The weapon on their back, and which one it is. */
+  back: THREE.Group;
+  backId: Weapon | null;
   slingshot: THREE.Object3D;
   /** Little stars that circle over the head of someone stunned. */
   stars: THREE.Group;
@@ -574,6 +580,7 @@ export class WorldView {
   private crownViews: { crown: THREE.Group; glow: THREE.Sprite }[] = [];
   /** Weapons on the ground, by id. */
   private dropViews = new Map<number, THREE.Object3D>();
+  private trapViews!: TrapViews;
   private shackViews = new Map<number, ShackView>();
   private bikeViews = new Map<number, BikeView>();
   private zeppelinViews = new Map<number, ZeppelinView>();
@@ -678,6 +685,7 @@ export class WorldView {
     s.add(this.sun, this.sun.target);
     this.storms = new StormViews(s);
     this.kites = new KiteViews(s);
+    this.trapViews = new TrapViews(s);
 
     // The landscape is built once and drawn as a 3 x 3 grid of copies: the map wraps
     // around, so past every edge you see the other side of the map continue seamlessly.
@@ -1598,18 +1606,11 @@ export class WorldView {
       (onLeftArm(w.id) ? armL : armR).add(o);
       gear.set(w.id, o);
     }
-    // The slingshot everyone has: a forked stick with a rubber band.
-    const catapult = new THREE.Group();
-    const wood = lambert(0x8a5a2e);
-    const handle = mesh(new THREE.CylinderGeometry(0.025, 0.03, 0.22, 6), wood, 0, 0, 0);
-    catapult.add(handle);
-    for (const side of [-1, 1]) {
-      const prong = mesh(new THREE.CylinderGeometry(0.02, 0.022, 0.16, 6), wood, 0.05 * side, 0.17, 0);
-      prong.rotation.z = -0.4 * side;
-      catapult.add(prong);
-    }
-    const band = mesh(new THREE.BoxGeometry(0.16, 0.012, 0.012), lambert(0xc0392b), 0, 0.24, 0, false);
-    catapult.add(band);
+    const back = new THREE.Group();
+    back.position.set(0, 0.72, -0.3);
+    body.add(back);
+    // The slingshot everyone has.
+    const catapult = buildSlingshot();
     catapult.position.set(0, -0.32, 0.06);
     catapult.rotation.x = Math.PI / 2;
     armR.add(catapult);
@@ -1663,7 +1664,7 @@ export class WorldView {
     beacon.visible = false;
     root.add(beacon);
     this.scene.add(root);
-    pv = { root, body, head, armL, armR, legL, legR, label, pickBar, bob: 0, blink: 2 + rng.next() * 3, eyes, gear, slingshot: catapult, stars, horns, halo, band: duelBand, flame, beacon, ghost: false, follow: 0, wasSwinging: false, swingStep: 0, trail, nocked, labelObj: obj, labelHtml: '', emote, emoteUntil: 0, shadows: true, yaw: p.facing, speed: 0, creep: 0, prone: 0, shoes, tired: 0, flush, sweat, seeThrough: false, seeMats: new Map(), seeOpacity: -1, sprout, outfitKey: '', outfit: [], flappers: [], tail, wings, worn: {}, haloY: 0.62 };
+    pv = { root, body, head, armL, armR, legL, legR, label, pickBar, bob: 0, blink: 2 + rng.next() * 3, eyes, gear, slingshot: catapult, stars, horns, halo, band: duelBand, flame, beacon, ghost: false, follow: 0, wasSwinging: false, swingStep: 0, trail, nocked, labelObj: obj, labelHtml: '', emote, emoteUntil: 0, shadows: true, yaw: p.facing, speed: 0, creep: 0, prone: 0, shoes, tired: 0, flush, sweat, seeThrough: false, seeMats: new Map(), seeOpacity: -1, back, backId: null, sprout, outfitKey: '', outfit: [], flappers: [], tail, wings, worn: {}, haloY: 0.62 };
     this.players.set(p.id, pv);
     return pv;
   }
@@ -2279,6 +2280,12 @@ export class WorldView {
     this.gloom += ((sim.stormOver(me.pos) ? 1 : 0) - this.gloom) * Math.min(1, dt * 0.8);
     this.sun.intensity = this.look.sunPower * (1 - 0.6 * this.gloom);
 
+    // Traps you can see, and those that hold someone.
+    this.trapViews.update([
+      ...sim.traps.filter((t) => sim.seesTrap(me, t)).map((t) => ({ key: `${t.id}`, at: this.near(t.pos), y: w.groundAt(t.pos), own: t.owner === me.id, shut: false })),
+      ...sim.players.filter((p) => p.trapped && sim.isStunned(p)).map((p) => ({ key: `p${p.id}`, at: this.near(p.pos), y: w.groundAt(p.pos), own: false, shut: true })),
+    ]);
+
     // Weapons on the ground.
     for (const d of sim.dropped) {
       let g = this.dropViews.get(d.id);
@@ -2727,6 +2734,16 @@ export class WorldView {
     if (pv.flame.visible) pv.flame.scale.y = 1 + Math.sin(sim.time * 9 + p.id) * 0.18;
     pv.beacon.visible = sim.isRevealed(p);
     for (const [id, o] of pv.gear) o.visible = p.item === id || (isWeapon(p.item) && offHand(p.item) === id);
+    // The second weapon, slung across the back.
+    const slung = p.ghost ? null : (p.spare?.weapon ?? null);
+    if (slung !== pv.backId) {
+      pv.backId = slung;
+      pv.back.traverse((o) => {
+        if (o instanceof THREE.Mesh) o.geometry.dispose();
+      });
+      pv.back.clear();
+      if (slung) pv.back.add(slungWeapon(slung));
+    }
     // A crossbow shows its bolt only once it is loaded again.
     const bolt = pv.gear.get('crossbow')?.getObjectByName('bolt');
     if (bolt) bolt.visible = p.action !== null || p.readyAt <= sim.time;

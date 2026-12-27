@@ -38,7 +38,7 @@ import {
 import { Skills } from './sim/skills';
 import { HULL_UP, ZEPPELIN_PRICE } from './sim/zeppelin';
 import { AIDirector, BOT_TYPES } from './sim/ai';
-import { Weapon } from './sim/weapons';
+import { Weapon, weaponSpec } from './sim/weapons';
 
 export interface Playtest {
   id: string;
@@ -51,6 +51,11 @@ export const PLAYTESTS: Playtest[] = [
     id: 'fight',
     label: 'Fighting',
     help: 'You have a crossbow, and devils come for you: one with a sword, one with a spear, one with a sword and shield. Watch your back: the first two sneak up on you. A smithy close by sells you a sword and shield of your own: left click swings, holding the right button raises the shield.',
+  },
+  {
+    id: 'traps',
+    label: 'Two weapons and traps',
+    help: 'You have a sword in hand and a longbow on your back (1 swaps them), and a new trap whenever you laid one (2). Two devils with blades come for you, and there are three traps of someone else around you. Shoot the devils from far off, or lead them into a trap: they walk around the ones they notice. Watch your weapons wear out, and buy new ones at the smithy close by.',
   },
   {
     id: 'crouch',
@@ -152,6 +157,8 @@ function setUp(id: string, sim: Sim, opts: PlaytestOptions): PlaytestRun {
   switch (id) {
     case 'fight':
       return fightTest(sim, opts);
+    case 'traps':
+      return fightTest(sim, opts, true);
     case 'crown':
       return crownTest(sim, opts);
     case 'herding':
@@ -189,22 +196,33 @@ function setUp(id: string, sim: Sim, opts: PlaytestOptions): PlaytestRun {
 /** Someone killed in the fighting playtest is back after this long (seconds). */
 const FIGHT_BACK = 5;
 
-/** You with a crossbow, and three devils with blades who are after you alone. Everyone comes back to life by themselves. */
-function fightTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
+/** You with a crossbow (or with two weapons and traps), and devils with blades who are after you alone. Everyone comes back to life by themselves. */
+function fightTest(sim: Sim, opts: PlaytestOptions, traps = false): PlaytestRun {
   const w = sim.world;
   const rng = new Rng((Math.random() * 1e9) | 0);
   const ai = new AIDirector(sim, (Math.random() * 1e9) | 0);
   const at = sim.findTotemSpot();
   const me = sim.addPlayer({ name: opts.humanName, color: 0xffc83d, skills: opts.humanSkills, isHuman: true, pos: at, tag: opts.humanTag ?? undefined });
-  me.carried = me.item = 'crossbow';
-  const arms: Weapon[] = ['sword', 'spear', 'swordShield'];
+  const equip = () => {
+    me.carried = me.item = traps ? 'sword' : 'crossbow';
+    if (!traps) return;
+    me.carriedUses = weaponSpec('sword')!.uses;
+    me.spare = { weapon: 'longbow', uses: weaponSpec('longbow')!.uses, readyAt: 0 };
+  };
+  equip();
+  const arms: Weapon[] = traps ? ['axe', 'spear'] : ['sword', 'spear', 'swordShield'];
   const bots = botProfiles(arms.length).map((b, i) => {
     const p = sim.addPlayer({ name: b.name, color: b.color, skills: b.skills, pos: w.findLand(rng, at, 40, 55) });
     ai.add(p, { ...b.personality, ...BOT_TYPES['lone wolf'] });
     return { p, arm: arms[i] };
   });
   const spot = w.findLand(rng, at, 7, 12);
-  sim.placeShack('melee', spot, heading(sub(at, spot)), me);
+  // (Too sturdy for the devils to bring down.)
+  sim.placeShack('melee', spot, heading(sub(at, spot)), me).hp = 1e6;
+  // Someone else's traps (nobody's by name), around where you start.
+  if (traps)
+    for (let i = 0; i < 3; i++)
+      sim.traps.push({ id: sim.nextTrapId++, owner: -1, pos: w.findLand(rng, add(at, scale(fromHeading((i * Math.PI * 2) / 3 + 0.5), 6)), 0, 2), armedAt: 0, until: Infinity });
   const diedAt = new Map<number, number>();
   const back = (p: Player): boolean => {
     if (!p.ghost) return false;
@@ -221,7 +239,8 @@ function fightTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
     look: heading(sub(spot, at)),
     step(dt) {
       me.coins = Math.max(me.coins, 300);
-      if (back(me)) me.carried = me.item = 'crossbow';
+      if (back(me)) equip();
+      if (traps && !me.ghost) me.trap = true;
       for (const { p, arm } of bots) {
         if (back(p)) p.pos = w.findLand(rng, me.pos, 40, 55);
         if (p.ghost) continue;

@@ -62,10 +62,12 @@ import {
   TOTEM_RANGE,
   TotemKind,
   TotemMemory,
+  TRAP_RADIUS,
   VOLLEY_WINDOW,
 } from './sim';
 import { bestShop, Keeper } from './keepers';
 import { Kiter } from './kiter';
+import { Trapper } from './trapper';
 import {
   DEFEND_CHASE,
   DEFEND_SIGHT,
@@ -357,6 +359,9 @@ export const enoughShacks = (kind: ShackKind, players: number, zone: Zone) => Ma
  * (seconds), about what an average player needs to earn one. So humans slowly take over, by filling the gap before a bot does.
  */
 export const REBUILD_WAIT = 180;
+/** With both a bow and a blade, a bot takes the bow for someone further off than this (meters), and the blade for someone closer than this. */
+const BOW_FROM = 12;
+const BLADE_FROM = 5;
 /** The boots bots buy. */
 const BOT_BOOTS = 'runner';
 /** Seconds it tries to reach a cobbler (on top of the walk) before giving up for a while. */
@@ -655,6 +660,8 @@ function questOf(p: Player): QuestKind | 'duel' | undefined {
 
 /** Whether something in hand can kill: a blade or a bow, not the slingshot or a shield. */
 export const killer = killsDeer;
+/** Whether they have a weapon to kill with, in hand or on their back. */
+const armedToKill = (p: Player | undefined) => killer(p?.carried) || killer(p?.spare?.weapon);
 
 /** Whether a bot has a quest or a duel on its hands. */
 function busy(p: Player): boolean {
@@ -716,6 +723,7 @@ export class BotBrain {
   readonly keeper: Keeper;
   /** Flies kites at storms, with others. */
   readonly kiter: Kiter;
+  readonly trapper: Trapper;
   /** A finding spell to cast this tick. */
   private castSeek: SeekKind | null = null;
   /** Where a ghost that knows no revival totem roams meanwhile. */
@@ -855,6 +863,7 @@ export class BotBrain {
     this.nextShopAt = sim.time + rng.range(0, SHOP_EVERY);
     this.keeper = new Keeper(this, new Rng(player.id * 7919 + 3));
     this.kiter = new Kiter(this, new Rng(player.id * 7907 + 5));
+    this.trapper = new Trapper(this, new Rng(player.id * 6997 + 3));
   }
 
   update(dt: number) {
@@ -1000,7 +1009,31 @@ export class BotBrain {
       input.build = { kind: this.buildWanted, turn: p.facing + Math.PI };
       this.buildWanted = null;
     }
+    this.holdWeapon(input);
+    this.trapper.work(input, this.mode === 'guard' || this.mode === 'crown');
     p.input = input;
+  }
+
+  /** It keeps something to kill with in hand, and a shield on its own on its back: that is also what is left after it is disarmed. */
+  private holdWeapon(input: PlayerInput) {
+    const p = this.player;
+    if (!p.spare || p.action || killer(p.carried) || (p.carried && !killer(p.spare.weapon))) return;
+    input.swap = true;
+  }
+
+  /** With a bow and a blade: the bow for someone far off, the blade for up close. Returns whether it swaps them now. */
+  private swapFor(input: PlayerInput, q: Player): boolean {
+    const { sim, player: p } = this;
+    const other = p.spare;
+    if (!other || p.action || !killer(other.weapon) || !killer(p.item) || other.readyAt > sim.time + 1) return false;
+    const has = weaponClass(p.item) === 'bow';
+    if (has === (weaponClass(other.weapon) === 'bow')) return false;
+    const d = dist(p.pos, q.pos);
+    const bow = sim.aloft(q) || d > BOW_FROM ? true : d < BLADE_FROM ? false : has;
+    if (bow === has) return false;
+    input.swap = true;
+    input.face = heading(sub(q.pos, p.pos));
+    return true;
   }
 
   /** Shows a human an emoji, and turns to them for a moment. */
@@ -1030,7 +1063,7 @@ export class BotBrain {
 
   /** Up in a zeppelin, where only a shot gets to them. */
   private outOfReach(q: Player): boolean {
-    return !!this.sim.aloft(q) && weaponClass(this.player.item) !== 'bow';
+    return !!this.sim.aloft(q) && weaponClass(this.player.item) !== 'bow' && weaponClass(this.player.spare?.weapon) !== 'bow';
   }
 
   /** Whoever it is out to kill in anger now, if it still can. */
@@ -1200,7 +1233,7 @@ export class BotBrain {
     const p = this.player;
     return (
       this.sim.world.zoneAt(p.pos).botsFight && !p.ghost && !p.crown && !busy(p) && !p.ride && !this.only && !this.team && !this.gang && !this.shooting && !this.protecting &&
-      this.goal?.kind !== 'totem' && killer(p.carried) && this.makesContracts()
+      this.goal?.kind !== 'totem' && armedToKill(p) && this.makesContracts()
     );
   }
 
@@ -1585,8 +1618,9 @@ export class BotBrain {
    */
   /** Whether it carries what a totem's quest takes: the totem gives no weapon. */
   private armedFor(kind: Totem['kind']): boolean {
-    const c = this.player.carried;
-    return kind === 'devil' ? c !== null && c !== 'shield' : kind === 'angel' ? c !== null : kind !== 'law' || c !== 'shield';
+    const { carried, spare } = this.player;
+    const kills = armedToKill(this.player);
+    return kind === 'devil' ? kills : kind === 'angel' ? !!(carried || spare) : kind !== 'law' || kills || !(carried || spare);
   }
 
   private wantSeek(): SeekKind | null {
@@ -2255,13 +2289,13 @@ export class BotBrain {
   }
 
   private armKey() {
-    return `${this.player.stats.deaths}/${this.player.carried}`;
+    return `${this.player.stats.deaths}/${this.player.carried}/${this.player.spare?.weapon ?? ''}`;
   }
 
   /**
    * Whether to go to a shack for a weapon now. An unarmed bot (everyone starts so) goes to buy anything it can pay for;
-   * otherwise, once per life, a bot with no quest and coins to spare may go for a weapon it likes
-   * if a shack is not far.
+   * otherwise, once per life, a bot with no quest and coins to spare may go for a second weapon it likes
+   * if a shack is not far: one of another kind than what it has.
    */
   private wantsWeapon(): boolean {
     const sim = this.sim;
@@ -2275,24 +2309,24 @@ export class BotBrain {
     // On a quest with only the slingshot, or on a quest to kill with only a shield, which cannot: it needs a weapon.
     // (An angel's shield will do: disarming a devil pays as much as killing one.)
     const killing = p.quest?.kind === 'devil' || p.quest?.kind === 'revenge';
-    const unarmed = p.carried === null;
+    const unarmed = p.carried === null && !p.spare;
     if (!unarmed) this.armedLife = p.stats.deaths;
     // Lost its weapon to a shield (it had one this life), or on a quest, with only the slingshot: it re-arms.
     // Sent to buy a bow to hunt deer with (see AIDirector.armHunter).
     const hunt = this.buysForHunt && unarmed;
-    const disarmed = hunt || (unarmed && (!!p.quest || this.armedLife === p.stats.deaths)) || (p.carried === 'shield' && killing);
+    const disarmed = hunt || (unarmed && (!!p.quest || this.armedLife === p.stats.deaths)) || (killing && !armedToKill(p));
     // A weapon lying close by is free: better than any shack (unless it is off to a pigeon shoot, which takes the slingshot).
     if ((disarmed || (unarmed && this.goal?.kind !== 'shoot')) && (this.dropTarget = this.nearbyDrop(killing || hunt))) return true;
     const t = this.armTarget;
     if (t) {
-      if (p.carried === t.item || sim.time > t.until || !sim.shacks.includes(t.shack) || p.coins < priceAt(weaponSpec(t.item)!.price, t.shack.price)) {
+      if (sim.hasWeapon(p, t.item) || sim.time > t.until || !sim.shacks.includes(t.shack) || p.coins < priceAt(weaponSpec(t.item)!.price, t.shack.price)) {
         this.armTarget = null;
         this.armRoll = { key: this.armKey(), wants: false };
         return false;
       }
       return true;
     }
-    if (!disarmed && p.quest) return false;
+    if (!disarmed && (p.quest || p.spare)) return false;
     // On its way to join a survival or a pack: join first (the group needs it there in time), buy later.
     if (!busy(p) && this.goal?.kind === 'totem' && (this.goal.totem.kind === 'survival' || this.gathers(this.goal.totem))) return false;
     const key = this.armKey();
@@ -2311,7 +2345,7 @@ export class BotBrain {
     }
     const cost = (w: Weapon) => priceAt(weaponSpec(w)!.price, near.get(shackFor(w))!.price);
     if (!near.has('melee') && !near.has('ranged')) return false;
-    const useful = (w: Weapon) => w !== p.carried && !(killing && w === 'shield') && !(hunt && weaponClass(w) !== 'bow') && near.has(shackFor(w));
+    const useful = (w: Weapon) => !sim.hasWeapon(p, w) && (disarmed || weaponClass(w) !== weaponClass(p.carried)) && !(killing && w === 'shield') && !(hunt && weaponClass(w) !== 'bow') && near.has(shackFor(w));
     const likes = weaponsLiked(this.personality).filter(({ weapon: w }) => useful(w) && cost(w) * (keen ? 1 : ARM_RESERVE) <= p.coins);
     // With only the slingshot and none it likes within reach: the cheapest it can pay for.
     const cheapest = keen ? WEAPONS.filter((w) => useful(w.id) && cost(w.id) <= p.coins).sort((a, b) => cost(a.id) - cost(b.id))[0]?.id : undefined;
@@ -2374,7 +2408,7 @@ export class BotBrain {
     let bestD = DROP_SIGHT;
     for (const d of sim.dropped) {
       const gap = dist(p.pos, d.pos);
-      if (gap > bestD || this.skipDrops.has(d.id) || (killing && d.weapon === 'shield')) continue;
+      if (gap > bestD || sim.hasWeapon(p, d.weapon) || this.skipDrops.has(d.id) || (killing && d.weapon === 'shield')) continue;
       if (d.until - sim.time < gap / WALK_SPEED) continue;
       best = d;
       bestD = gap;
@@ -2398,7 +2432,10 @@ export class BotBrain {
     const { shack, item } = this.armTarget!;
     const d = dist(p.pos, shack.pos);
     if (d > SHACK_RANGE - 0.8) this.moveTo(input, shack.pos, p.carried === null && d > 10 && p.stamina > 1);
-    else input.arm = item;
+    else {
+      input.arm = item;
+      if (shack.kind === 'melee' && this.trapper.buys(priceAt(weaponSpec(item)!.price, shack.price))) input.buyTrap = true;
+    }
   }
 
   /** A ghost changed where it is going: was the totem it walked to still there? */
@@ -2832,6 +2869,7 @@ export class BotBrain {
       this.steer(input, add(p.pos, scale(norm(sub(p.pos, q.pos)), 4)), d < 12 && p.stamina > 0.5);
       return;
     }
+    if (this.swapFor(input, q)) return;
     if (cls === 'shield') {
       // Shield against shield, or a gang's shield against an unarmed survivor: neither can do anything, so gather flowers rather than stand there.
       if (q.item === 'shield' || (q.item === 'slingshot' && this.mode === 'gang')) {
@@ -3792,6 +3830,7 @@ export class BotBrain {
     for (const spots of [ranges, fields]) for (const h of spots) if (dist(h.arena.center, p.pos) < 6) avoid(h.arena.center, 0.6);
     for (const t of totems) if (within(t.pos, p.pos, 6) && !(this.goal?.kind === 'totem' && this.goal.totem === t)) avoid(t.pos, 0.55);
     for (const s of shacks) if (within(s.pos, p.pos, 6) && s !== this.armTarget?.shack) avoid(shackBody(s).pos, shackRadius(s));
+    for (const t of this.sim.traps) if (within(t.pos, p.pos, 5) && this.trapper.avoids(t)) avoid(t.pos, TRAP_RADIUS);
     input.move = norm(steer);
     // Keep a sprint going a moment, so speed does not flicker between walking and running.
     if (sprint) this.sprintUntil = this.sim.time + 0.35;
@@ -4086,7 +4125,7 @@ export class AIDirector {
     const { sim, teams } = this;
     if (!sim.herdCount) return;
     this.armHunter();
-    const hunts = (b: BotBrain | undefined) => killsDeer(b?.player.carried);
+    const hunts = (b: BotBrain | undefined) => armedToKill(b?.player);
     for (let i = teams.length - 1; i >= 0; i--) {
       const t = teams[i];
       for (const id of [...t.members]) if (!this.byPlayer.get(id)?.freeToHerd()) this.leaveTeam(t, id, 10);
@@ -4112,7 +4151,7 @@ export class AIDirector {
         // One short, or nobody who can kill a deer: a human close by to ask may be just who they need.
         const host = free.find((b) => {
           const pair = free.filter((o) => dist(o.player.pos, b.player.pos) <= PAIR_RANGE);
-          return pair.length >= TEAM_MIN - 1 && sim.players.some((h) => this.canInvite(b, h) && (killsDeer(h.carried) || pair.some(hunts)));
+          return pair.length >= TEAM_MIN - 1 && sim.players.some((h) => this.canInvite(b, h) && (armedToKill(h) || pair.some(hunts)));
         });
         if (host) this.newTeam(host);
       }
@@ -4132,7 +4171,7 @@ export class AIDirector {
 
   /** Whether someone in the team, guests included, carries a weapon that kills deer. */
   private armed(t: HerdTeam): boolean {
-    return [...t.members, ...t.guests].some((id) => killsDeer(this.sim.player(id)?.carried));
+    return [...t.members, ...t.guests].some((id) => armedToKill(this.sim.player(id)));
   }
 
   /** When each human was last invited, by any team. */
@@ -4184,7 +4223,7 @@ export class AIDirector {
     for (const h of this.sim.players) {
       if (!h.isHuman || t.guests.has(h.id)) continue;
       // Without a hunter of their own they need one, not just anyone.
-      if (!killsDeer(h.carried) && !this.armed(t)) continue;
+      if (!armedToKill(h) && !this.armed(t)) continue;
       const host = this.nearestMember(t, h, (b) => this.canInvite(b, h));
       if (!host) continue;
       host.show('deer', h);
@@ -4238,7 +4277,7 @@ export class AIDirector {
       if (botType(b.personality) !== 'socialite') continue;
       const p = b.player;
       if (p.ghost || p.carried !== null || p.coins < weaponSpec('bow')!.price || b.joinsSurvival() || !b.freeToHerd()) b.buysForHunt = false;
-      if (b.buysForHunt || (!p.ghost && killsDeer(p.carried))) hunters++;
+      if (b.buysForHunt || (!p.ghost && armedToKill(p))) hunters++;
       else if (!b.team && p.carried === null && p.coins >= weaponSpec('bow')!.price && !b.joinsSurvival() && b.freeToHerd() && (!first || p.coins > first.player.coins)) first = b;
     }
     if (first && hunters < HUNTERS * sim.herdCount && sim.shacks.some((s) => s.kind === 'ranged')) first.buysForHunt = true;

@@ -44,8 +44,8 @@ import {
   SHIELD_SPEED,
   STUN_IMMUNE,
   STUN_SECONDS,
+  SWITCH_SECONDS,
   SWORD_SHIELD_LOWER,
-  WEAPON_LIFE,
   WEAPON_SURVIVAL,
   WEAPONS,
 } from './sim/weapons';
@@ -207,6 +207,7 @@ import {
   mushroomSightRange,
 } from './sim/mushrooms';
 import { buildingTag, pct, r1 } from './buildings/format';
+import { usesText } from './buildings/weaponShop';
 import { iconTag } from './mapIcons';
 import { BLIND_SPOT_ANGLE } from './sim/constants';
 import {
@@ -219,6 +220,13 @@ import {
   STRIKE_WARNING,
   WET_GRIP,
 } from './sim/storm';
+import {
+  TRAP_ARMING,
+  TRAP_LIFE,
+  TRAP_PRICE,
+  TRAP_STUN,
+  TRAPS_LAID,
+} from './sim/rules/traps';
 import { KITE_LEG, KITE_REACH, KITE_STRING } from './sim/kites';
 
 const r2 = (n: number) => (Math.round(n * 100) / 100).toString();
@@ -343,6 +351,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li><b>Top middle</b>: what you are doing, the time left, and where to go next.</li>
         <li><b>Top right</b>: the leaderboard, by coins.</li>
         <li><b>Bottom left</b>: your stamina and Sixth sense bars, and your coins.</li>
+        <li><b>Bottom middle</b>: the weapon in your hand, the one on your back and your trap, with how often each can still be used.</li>
         <li><b>Bottom right</b>: the minimap, north up. Hold <kbd>Tab</kbd> for the whole map.</li>
       </ul>
       <h4>On the map</h4>
@@ -418,6 +427,8 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <tr><td><kbd>F</kbd> or left click</td><td>Use what you hold, toward where you look: swing a blade, shoot a bow, raise the shield (hold to keep it up), or sling a stone.
         A click only does this while the mouse is locked.</td></tr>
         <tr><td>Right mouse button (hold)</td><td>Hold up the shield, if you carry one. With a sword and shield, this is the only way to raise it. Works while the mouse is locked.</td></tr>
+        <tr><td><kbd>1</kbd></td><td>Take the weapon on your back in hand, and the other way round.</td></tr>
+        <tr><td><kbd>2</kbd></td><td>Lay your trap where you stand (see <i>Shacks</i>).</td></tr>
         <tr><td><kbd>Q</kbd></td><td>Sixth sense: on a revenge, where your killer is; on a player's kill contract, where the target is; as a ghost, the way to a revival totem. (To find a flower, use the flower finding ritual: <kbd>B</kbd>.)</td></tr>
         <tr><td><kbd>T</kbd>, then <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></td><td>Totem finding spell: any totem, a devil totem or an angel totem. As a ghost who can take revenge: the way to a judge totem.</td></tr>
         <tr><td><kbd>G</kbd> (or <kbd>T</kbd>, then <kbd>4</kbd>)</td><td>Sense your friends: are they in this game, and which way.</td></tr>
@@ -841,18 +852,30 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
       ${SHACKS.map((b) => b.manual.section?.() ?? '').join('')}
       <h4>Buying</h4>
       <ul>
-        <li>You carry <b>one thing at a time</b>: what you buy takes the place of what you carry.</li>
-        <li>It <b>wears out after ${WEAPON_LIFE / 60} minutes</b> (never during a swing or a duel), and is lost when you die. Buy the same one again for a fresh one. Coming back to life, you have only the slingshot until you buy again or pick one up.</li>
-        <li>When someone dies, their weapon has a ${pct(WEAPON_SURVIVAL)} chance to <b>drop to the ground</b>; otherwise it breaks. Anyone alive
-        can pick it up with <kbd>E</kbd>, leaving what they carried in its place. It is gone after ${DROPPED_SECONDS} s, and is as worn as it was.</li>
+        <li>You carry <b>two weapons</b>: one in hand, and one on your back, where everyone can see it. <kbd>1</kbd> swaps them, which takes ${r1(SWITCH_SECONDS)} s.
+        What you buy comes to hand; with two already, it takes the place of the one in your hand. The bottom of the screen shows what you have.</li>
+        <li>A weapon <b>breaks after a number of uses</b>, not after a while: every swing or shot is one, hit or miss, and for a shield everything it stops or takes. Then the one on your back comes to hand.
+        Buy the same one again for a fresh one.</li>
+        <li>You lose both when you die. Coming back to life, you have only the slingshot until you buy again or pick one up.</li>
+        <li>When someone dies, each of their weapons has a ${pct(WEAPON_SURVIVAL)} chance to <b>drop to the ground</b>; otherwise it breaks. Anyone alive
+        can pick it up with <kbd>E</kbd>; with two already, you leave the one in your hand in its place. It is gone after ${DROPPED_SECONDS} s, and is as worn as it was.</li>
+        <li>Someone who <b>disarms</b> you with a shield takes only what is in your hand. Press <kbd>1</kbd> to take the other in hand.</li>
         <li><b>Boots</b> are worn next to your weapon (see <i>Running</i>). They wear out after ${BOOT_LIFE / 60} minutes, and are lost when you die.</li>
       </ul>
       ${SHACKS.filter((k) => k.id === 'melee' || k.id === 'ranged')
-        .map((k) => `<h4>${k.name}</h4><table>${WEAPONS.filter((w) => shackFor(w.id) === k.id).map((w) => `<tr><td><b>${w.name}</b> · ◉ ${w.price}</td><td>${w.blurb}</td></tr>`).join('')}</table>`)
+        .map((k) => `<h4>${k.name}</h4><table>${WEAPONS.filter((w) => shackFor(w.id) === k.id).map((w) => `<tr><td><b>${w.name}</b> · ◉ ${w.price}</td><td>${w.blurb} Lasts ${usesText(w, w.uses)}.</td></tr>`).join('')}</table>`)
         .join('')}
+      <h4>Traps</h4>
+      <ul>
+        <li>A smithy sells them, for ◉ ${TRAP_PRICE}. You carry one, next to your weapons, and lose it when you die. <kbd>2</kbd> lays it where you stand.</li>
+        <li>Whoever else steps into it is <b>stuck for ${TRAP_STUN} s</b>: they cannot move, attack or pick anything. It kills nobody by itself, and pays nothing. It works once.</li>
+        <li>It works from ${r1(TRAP_ARMING)} s after you laid it, for ${TRAP_LIFE / 60} minutes. You can have ${TRAPS_LAID} lying around; with one more, the oldest is gone.</li>
+        <li>You walk over your own, which have a blue plate. Friends can step into them. Others see a trap only from close by, further with more <b>Sight</b>: walk around it, or <b>jump</b> over it.</li>
+        <li>Someone who was stunned less than ${r1(STUN_IMMUNE)} s ago does not set it off, nor does a ghost or someone on a bike.</li>
+      </ul>
       <h4>The slingshot</h4>
       <ul>
-        <li>Everyone has one: you hold it whenever you carry nothing else. A weapon you buy or pick up takes its place, until it wears out or you die.</li>
+        <li>Everyone has one: you hold it whenever you carry nothing else. A weapon you buy or pick up takes its place, until it breaks or you die.</li>
         <li>Its stones <b>kill nobody</b>, but a stone that hits someone <b>stuns</b> them for ${r1(STUN_SECONDS)} s: they cannot move, attack or pick anything.
         What they were doing breaks off: picking a flower, a ritual, a draw, a raised shield, sneaking.</li>
         <li>That is short, but enough to keep someone under a falling bolt of lightning, or in reach of a friend's blade.</li>

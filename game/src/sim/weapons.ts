@@ -1,8 +1,8 @@
 /**
  * Weapons. Everyone starts with a slingshot: its stones kill nobody, but stun for a moment.
  * At a shack that a player built (see shacks.ts) a living player buys a real weapon for coins.
- * It takes the place of what they carry (you carry one thing at a time) and stays until they die.
- * Then it either breaks or drops to the ground, for anyone alive to pick up. Coming back to life,
+ * They carry two at most, one in hand and one on their back, until those are used up or they die.
+ * Then each either breaks or drops to the ground, for anyone alive to pick up. Coming back to life,
  * they have the slingshot again.
  */
 
@@ -38,6 +38,11 @@ export interface WeaponSpec {
   cls: WeaponClass;
   /** Coins at a shack. */
   price: number;
+  /**
+   * How often it can be used before it breaks: swings and shots, hit or miss, and for a shield what it stops or takes. Strength is
+   * never for keeps, and it is what smithies and bowyers live on (see balanceGuide.md).
+   */
+  uses: number;
   /** One line for the shack. */
   blurb: string;
   strike?: StrikeStats;
@@ -58,22 +63,20 @@ export const STUN_SECONDS = 0.7;
 /** After a stun, a player cannot be stunned again for this long: nobody is kept stunned. */
 export const STUN_IMMUNE = 2.0;
 
-/**
- * A weapon (or shield) wears out this long after it is bought (seconds), or when its owner dies: strength is never for
- * keeps, and it is what smithies and bowyers live on (see balanceGuide.md). Never in the middle of a swing or a duel.
- */
-export const WEAPON_LIFE = 300;
-/** In the last this many seconds, a weapon is shown as nearly worn out. */
-export const WEAPON_WORN_SECONDS = 30;
+/** With this part of its uses left or less, a weapon is shown as nearly worn out. */
+export const WEAPON_WORN = 0.2;
+/** Taking the weapon on your back in hand takes this long (seconds) before you can use it. */
+export const SWITCH_SECONDS = 0.5;
 
 export const WEAPONS: WeaponSpec[] = [
-  { id: 'sword', name: 'Sword', cls: 'blade', price: 10, blurb: 'The quickest strike, in a three-strike combo, up close.' },
-  { id: 'bow', name: 'Bow', cls: 'bow', price: 20, blurb: 'Arrows that arc, up to 45 m.', shot: BOW_SHOT },
+  { id: 'sword', name: 'Sword', cls: 'blade', price: 10, uses: 15, blurb: 'The quickest strike, in a three-strike combo, up close.' },
+  { id: 'bow', name: 'Bow', cls: 'bow', price: 20, uses: 10, blurb: 'Arrows that arc, up to 45 m.', shot: BOW_SHOT },
   {
     id: 'spear',
     name: 'Spear',
     cls: 'blade',
     price: 50,
+    uses: 8,
     blurb: 'A long, narrow thrust: hit them before they reach you, but useless once they are inside the point.',
     strike: { windup: 0.55, range: 3.6, arc: 0.4, lunge: 0.9, recover: 0.55, minRange: 1.5 },
   },
@@ -82,6 +85,7 @@ export const WEAPONS: WeaponSpec[] = [
     name: 'Great axe',
     cls: 'blade',
     price: 70,
+    uses: 8,
     blurb: 'A slow, wide sweep that cuts down everyone around you.',
     strike: { windup: 0.5, range: 2.8, arc: 1.9, lunge: 0.4, recover: 0.9 },
   },
@@ -90,6 +94,7 @@ export const WEAPONS: WeaponSpec[] = [
     name: 'Longbow',
     cls: 'bow',
     price: 45,
+    uses: 8,
     blurb: 'A long draw, but fast arrows that fly up to 70 m.',
     shot: { draw: 1.5, cooldown: 2.4, speed: 34, maxRange: 70 },
   },
@@ -98,6 +103,7 @@ export const WEAPONS: WeaponSpec[] = [
     name: 'Crossbow',
     cls: 'bow',
     price: 60,
+    uses: 6,
     blurb: 'A short draw and a fast, flat bolt; very slow to reload.',
     shot: { draw: 0.65, cooldown: 4.0, speed: 42, maxRange: 35 },
   },
@@ -106,6 +112,7 @@ export const WEAPONS: WeaponSpec[] = [
     name: 'Shield',
     cls: 'shield',
     price: 50,
+    uses: 4,
     blurb: 'Hold it up to block blades and arrows from the front. Raise it into someone to take their weapon.',
   },
   {
@@ -113,6 +120,7 @@ export const WEAPONS: WeaponSpec[] = [
     name: 'Sword and shield',
     cls: 'blade',
     price: 60,
+    uses: 15,
     blurb: 'Strikes like the sword, and the right mouse button holds up the shield. This one only blocks: it takes no weapons.',
   },
 ];

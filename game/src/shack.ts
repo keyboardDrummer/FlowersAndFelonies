@@ -39,6 +39,7 @@ export class ShackPanel {
       const b = (e.target as HTMLElement).closest('button');
       if (!b || b.disabled) return;
       if (b.dataset.arm) this.input.arm(b.dataset.arm as Weapon);
+      if (b.dataset.trap) this.input.buyTrap();
       if (b.dataset.boots) this.input.shoe(b.dataset.boots as Boot);
       if (b.dataset.vehicle) this.input.buyVehicle(b.dataset.vehicle as VehicleKind);
       if (b.dataset.price) this.input.setPrice(Number(b.dataset.price));

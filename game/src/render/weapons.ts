@@ -3,6 +3,7 @@ import { Weapon, WEAPONS } from '../sim/weapons';
 import { BOOTS } from '../sim/boots';
 import { bootDisplay } from './boots';
 import { buildBike } from './bike';
+import { buildTrap } from './traps';
 import { buildZeppelin } from './zeppelin';
 
 /**
@@ -122,6 +123,34 @@ export function buildWeapon(id: Weapon): THREE.Object3D {
   return g;
 }
 
+/** The slingshot everyone has: a forked stick with a rubber band. */
+export function buildSlingshot(): THREE.Group {
+  const g = new THREE.Group();
+  g.add(mesh(new THREE.CylinderGeometry(0.025, 0.03, 0.22, 6), 0x8a5a2e));
+  for (const side of [-1, 1]) {
+    const prong = mesh(new THREE.CylinderGeometry(0.02, 0.022, 0.16, 6), 0x8a5a2e, 0.05 * side, 0.17, 0);
+    prong.rotation.z = -0.4 * side;
+    g.add(prong);
+  }
+  g.add(mesh(new THREE.BoxGeometry(0.16, 0.012, 0.012), 0xc0392b, 0, 0.24, 0, false));
+  return g;
+}
+
+/** A weapon slung across someone's back: flat against it, at a slant. */
+export function slungWeapon(id: Weapon): THREE.Object3D {
+  const lying = new THREE.Group();
+  lying.add(weaponDisplay(id));
+  // Its broad side to the back.
+  const size = new THREE.Box3().setFromObject(lying).getSize(new THREE.Vector3());
+  if (size.x < size.z) lying.rotation.y = Math.PI / 2;
+  const g = new THREE.Group();
+  g.add(lying);
+  g.rotation.z = id === 'shield' ? 0 : 0.6;
+  // (A spear would drag over the ground.)
+  g.scale.setScalar(Math.min(1, 1.35 / Math.max(size.x, size.y, size.z)));
+  return g;
+}
+
 /** A weapon on its own, upright and centred around the origin, for the shack's rack and its pictures. */
 export function weaponDisplay(id: Weapon): THREE.Object3D {
   const m = buildWeapon(id);
@@ -150,7 +179,7 @@ function zeppelinPicture(): THREE.Object3D {
 
 let thumbs: Map<string, string> | null = null;
 
-/** A small picture of every weapon and pair of boots, and of the bike and the zeppelin, for the shacks, drawn once with a little offscreen renderer. */
+/** A small picture of every weapon and pair of boots, the slingshot, the trap, the bike and the zeppelin, for the shacks, drawn once with a little offscreen renderer. */
 export function shackThumbnails(): Map<string, string> {
   if (thumbs) return thumbs;
   thumbs = new Map();
@@ -173,6 +202,8 @@ export function shackThumbnails(): Map<string, string> {
     // Lean weapons, so long ones fit and they read as 3D.
     ...WEAPONS.map((w) => ({ id: w.id as string, m: weaponDisplay(w.id), turn: 0.6, lean: w.id === 'shield' || w.id === 'swordShield' ? 0 : 0.7 })),
     ...BOOTS.map((b) => ({ id: b.id as string, m: bootDisplay(b.id), turn: 0.9, lean: 0 })),
+    { id: 'slingshot', m: buildSlingshot() as THREE.Object3D, turn: 0.5, lean: 0.3 },
+    { id: 'trap', m: buildTrap(false, 0.45) as THREE.Object3D, turn: 0.5, lean: 0 },
     { id: 'bike', m: buildBike().root as THREE.Object3D, turn: 1.1, lean: 0 },
     { id: 'zeppelin', m: zeppelinPicture(), turn: 0.9, lean: 0 },
   ];

@@ -75,9 +75,14 @@ Every bot sits near a corner, at most 0.15 away on each axis, always at the same
 | joins a gang against survivors | 45% | 70% | 10% | 30% |
 | takes revenge when killed (never on a devil) | 85% | 85% | 40% | 40% |
 | buys a weapon when it has only the slingshot (per life) | 90% | 90% | 35% | 35% |
-| buys a better weapon (per life) | 60% | 60% | 15% | 15% |
+| buys a second weapon, of another kind (per life) | 60% | 60% | 15% | 15% |
+| takes a trap along when it buys a weapon at a smithy | 70% | 35% | 25% | 25% |
 | races for a mushroom it sees | 30% | 10% | 30% | 10% |
 | uses its slingshot in a fight (per opponent) | 100% | 100% | 50% | 50% |
+
+**Two weapons.** A bot with both a bow and a blade takes the bow in hand for someone more than 12 m away and the blade within 5 m. It keeps something that kills in hand and a shield on its own on its back. Disarmed, it takes what is on its back in hand.
+
+**Traps.** A bot lays its trap when someone comes to kill it, 5 to 16 m away and with nobody else around who might step in, or where it guards a shop or hides with the crown. It walks around the traps it notices: one roll of its reflex (70% on average) for each one it sees. In the Meadows bots lay no traps.
 
 Bots build until there are enough buildings, but are slow to replace a lost one. A bot builds a shack (a market, cobbler, smithy or bowyer) when all of this holds:
 
@@ -176,7 +181,7 @@ A team that kills nothing for two minutes breaks up, and its members play other 
 
 ## Devils, angels and ghosts
 
-A devil totem's quest gives a sword or a bow for hunting players. An angel totem's quest gives a shield for disarming them. Anyone hit by a weapon becomes a ghost until they reach a revival totem.
+Devil and angel totems give no weapon: bring your own. Anyone hit by a weapon becomes a ghost until they reach a revival totem.
 
 ### Finding totems
 

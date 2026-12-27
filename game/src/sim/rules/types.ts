@@ -11,6 +11,7 @@ import { BuildOrder } from '../shacks';
 import { SeekKind, Skills } from '../skills';
 import { Weapon } from '../weapons';
 import { VehicleKind } from './bikes';
+import type { SpareWeapon } from './inventory';
 
 export type Cover = 'bush' | 'tree';
 /** The places that can be too full for another player. */
@@ -74,8 +75,14 @@ export interface PlayerInput {
   buy?: string;
   /** Pressed this tick, at a shop: put on this item you own, or take it off if you wear it. */
   wear?: string;
-  /** Pressed this tick, at a shack that sells it: buy this weapon (it replaces what you carry). */
+  /** Pressed this tick, at a shack that sells it: buy this weapon (with two others, it replaces the one in hand). */
   arm?: Weapon;
+  /** Pressed this tick: take the weapon on your back in hand, and the other way round. */
+  swap?: boolean;
+  /** Pressed this tick, at a smithy: buy a trap. */
+  buyTrap?: boolean;
+  /** Pressed this tick: lay the trap you carry where you stand (see traps.ts). */
+  layTrap?: boolean;
   /** Pressed this tick, at a shop of your own: ask this many times the usual prices (see shops.ts). */
   setPrice?: number;
   /** Pressed this tick, at a cobbler: buy these boots (the same kind again: a new pair). */
@@ -205,12 +212,16 @@ export interface Player {
   /** On a kill contract from another player: Sixth sense points to the target until this time. */
   markSense: { id: number; until: number } | null;
   /**
-   * What they carry now: a weapon bought at a shack, theirs until they die.
+   * The weapon they carry to hand: bought at a shack, theirs until it breaks or they die.
    * Null: nothing but the slingshot, which everyone has: they start, and come back to life, with only that.
    */
   carried: Weapon | null;
-  /** When that wears out (0: never). */
-  carriedUntil: number;
+  /** How often that can still be used before it breaks (0: it does not wear). */
+  carriedUses: number;
+  /** A second weapon, on their back. */
+  spare: SpareWeapon | null;
+  /** Whether they carry a trap to lay. */
+  trap: boolean;
   /** The boots worn: plain shoes, or boots bought at a cobbler (worn out at bootsUntil, lost on death). */
   boots: Boot;
   /** When the bought boots wear out (sim time); 0 in plain shoes. */
@@ -228,8 +239,10 @@ export interface Player {
   emote: { kind: Emote; until: number } | null;
   /** Bots are angry at them for joining a full place. Kept while they are a ghost, to tell what they were killed for. */
   unwelcome: Unwelcome | null;
-  /** Stunned by a slingshot stone until this time: they cannot move or act. 0: never stunned. */
+  /** Stunned by a slingshot stone or a trap until this time: they cannot move or act. 0: never stunned. */
   stunnedUntil: number;
+  /** Whether it was a trap that stunned them last. */
+  trapped: boolean;
   quest: Quest | null;
   /** A duel going on, next to any quest. */
   duel: Duel | null;
@@ -297,6 +310,9 @@ export type EventType =
   | 'drop'
   | 'sling'
   | 'stun'
+  | 'swap'
+  | 'trapLaid'
+  | 'trapped'
   | 'pigeon'
   | 'flock'
   | 'flockGone'

@@ -29,6 +29,7 @@ import {
   removeFriend,
 } from './friends';
 import { HumanInput } from './input';
+import { InventoryBar } from './inventoryBar';
 import {
   clientId,
   Guest,
@@ -472,6 +473,9 @@ function run(
   hud.onDesign.town = () => town.show();
   hud.onTurnShack = (dir) => input.turnShack(dir);
   hud.onStopPlacing = () => (input.placing = null);
+  const bag = new InventoryBar(sim, me, () => hud.menuOpen || !!input.placing || contracts.isOpen || monument.isOpen || town.isOpen);
+  bag.onSwap = () => input.swap();
+  bag.onLayTrap = () => input.layTrap();
   const roadPlan = (hud.roadPlan = new RoadPlan(sim));
   input.onBuilt = () => roadPlan.reset();
   hud.onFound = (t) => {
@@ -574,6 +578,9 @@ function run(
         : e.type === 'duelEnd' ? (byMe && e.kind === 'good' ? 'celebrate' : mine ? 'end' : null)
         : e.type === 'sling' ? (byMe || close(e.at, 20) ? 'sling' : null)
         : e.type === 'stun' ? (mine || close(e.at, 25) ? 'bonk' : null)
+        : e.type === 'swap' ? (byMe ? 'arm' : null)
+        : e.type === 'trapLaid' ? (byMe || close(e.at, 10) ? 'crank' : null)
+        : e.type === 'trapped' ? (mine || close(e.at, 40) ? 'snap' : null)
         : e.type === 'pigeon' ? (byMe ? 'pigeonHit' : close(e.at, 30) ? 'thud' : null)
         : e.type === 'steal' ? (byMe ? 'steal' : null) // only the thief hears it
         : e.type === 'robbed' ? (byMe ? 'gasp' : null)
@@ -667,6 +674,7 @@ function run(
     monument.update();
     town.update();
     contracts.update();
+    bag.update();
     if (!cheated) saveWardrobe(me, sim.setAside(me));
     sounds();
     const line = fps.frame(began, performance.now(), view.gpu.ms);

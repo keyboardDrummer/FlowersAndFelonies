@@ -450,6 +450,8 @@ describe('dropped weapons', () => {
   it('are picked up with E, swapping once per press', () => {
     const { sim, a } = fell(1);
     a.pos = { ...sim.dropped[0].pos };
+    // (With something on their back too, they have to leave what is in hand.)
+    a.spare = { weapon: 'axe', uses: 0, readyAt: 0 };
     for (let i = 0; i < 10; i++) press(sim, a, { interact: true });
     expect(a.carried).toBe('bow');
     expect(a.item).toBe('bow');
@@ -462,6 +464,7 @@ describe('dropped weapons', () => {
     wait(sim, 0.1);
     press(sim, a, { interact: true });
     expect(a.item).toBe('bow');
+    expect(a.spare?.weapon).toBe('axe');
     expect(sim.dropped).toEqual([]);
   });
 
@@ -488,7 +491,7 @@ describe('dropped weapons', () => {
     populate(sim, ai, { humanName: 'Remy', humanSkills: build, bots: 1 });
     const bot = sim.players.find((p) => !p.isHuman)!;
     bot.pos = { ...OPEN };
-    sim.dropped.push({ id: 1, weapon: 'spear', pos: add(OPEN, v(0, 12)), until: 60, wearsOut: 0 });
+    sim.dropped.push({ id: 1, weapon: 'spear', pos: add(OPEN, v(0, 12)), until: 60, uses: 0 });
     for (let t = 0; t < 15 && !bot.carried; t += DT) {
       ai.update(DT);
       sim.step(DT);

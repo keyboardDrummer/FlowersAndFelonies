@@ -89,7 +89,6 @@ import { upkeepPrompt } from './waypoint';
 import {
   killsDeer,
   Weapon,
-  WEAPON_WORN_SECONDS,
   weaponClass,
   weaponSpec,
   weaponWithArticle,
@@ -365,6 +364,10 @@ export class Hud {
   }
 
   /** Another menu opens. */
+  get menuOpen() {
+    return this.seekMenuOpen || this.buildMenuOpen || this.ritualMenuOpen;
+  }
+
   closeMenus() {
     this.setSeekMenu(false);
     this.setBuildMenu(false);
@@ -686,7 +689,7 @@ export class Hud {
             : '') +
         (sim.canShootPigeons(me)
           ? ` · <kbd>F</kbd>/click: ${me.item === 'slingshot' ? 'sling' : 'shoot'} · a hit or near miss scatters them: shoot together with others`
-          : ` · <span class="warn">you cannot hunt with ${weaponWithArticle(me.carried!)}: only with the slingshot (or a bow)</span>`);
+          : ` · <span class="warn">you cannot hunt with ${weaponWithArticle(me.carried!)}: only with the slingshot (or a bow)${me.spare && weaponClass(me.spare.weapon) === 'bow' ? ': <kbd>1</kbd> takes yours' : ''}</span>`);
     } else if (sim.fieldOf(me) && !stalking) {
       const f = sim.fieldOf(me)!;
       const left = `${f.reserve} ball${f.reserve === 1 ? '' : 's'} left at the post`;
@@ -771,7 +774,9 @@ export class Hud {
     const nearQuestTotem = sim.totems.find(
       (t) => t.kind !== 'revive' && t.kind !== 'judge' && t.readyAt <= sim.time && dist(me.pos, t.pos) < 4,
     );
-    if (sim.isStunned(me)) prompt = `<span class="warn">Stunned by a stone${me.unwelcome ? `: you joined ${FULL_PLACE[me.unwelcome.place]}` : ''}!</span>`;
+    if (sim.isStunned(me)) prompt = me.trapped
+      ? `<span class="warn">You stepped into a trap! Stuck for ${Math.ceil(me.stunnedUntil - sim.time)} s</span>`
+      : `<span class="warn">Stunned by a stone${me.unwelcome ? `: you joined ${FULL_PLACE[me.unwelcome.place]}` : ''}!</span>`;
     else if (this.placing)
       prompt = this.placing.problem
         ? `<span class="warn">You cannot build here: ${this.placing.problem}</span>${this.roadsCost() ? ' · digits: roads on and off' : ''} · <kbd>X</kbd> cancels`
@@ -809,9 +814,11 @@ export class Hud {
     else if (nearQuestTotem && !me.ghost && me.quest) prompt = 'Finish your quest first';
     else if (me.ghost) prompt = sim.shopAt(me) && !this.shopOpen() ? 'Press <kbd>E</kbd> to open the market' : '';
     else if (sim.grabbable(me) && !this.shopOpen()) {
-      const name = weaponSpec(sim.grabbable(me)!.weapon)!.name.toLowerCase();
-      prompt = me.carried
-        ? `Press <kbd>E</kbd> to swap your ${weaponSpec(me.carried)!.name.toLowerCase()} for the ${name} on the ground`
+      const { weapon } = sim.grabbable(me)!;
+      const name = weaponSpec(weapon)!.name.toLowerCase();
+      const left = sim.makesRoom(me, weapon);
+      prompt = left
+        ? `Press <kbd>E</kbd> to swap your ${weaponSpec(left)!.name.toLowerCase()} for the ${name} on the ground`
         : `Press <kbd>E</kbd> to pick up the ${name}`;
     } else if (sim.takeableCrown(me)) {
       const wearer = sim.player(sim.takeableCrown(me)!.wearer ?? -1);
@@ -840,7 +847,10 @@ export class Hud {
       const threat = sim.players.find(
         (o) => o !== me && !o.ghost && weaponSpec(o.item) && dist(o.pos, me.pos) < 18 && sim.canSeePlayer(me, o),
       );
-      if (threat) prompt = `<span class="warn">Careful: ${escapeHtml(threat.name)} has ${weaponWithArticle(threat.item as Weapon)} nearby</span>`;
+      const trap = sim.traps.some((t) => t.owner !== me.id && dist(t.pos, me.pos) < 6 && sim.seesTrap(me, t));
+      if (me.spare && !me.carried) prompt = `Press <kbd>1</kbd> to take your ${weaponSpec(me.spare.weapon)!.name.toLowerCase()} in hand`;
+      else if (trap) prompt = '<span class="warn">Careful: a trap lies close by. Walk around it, or jump over it</span>';
+      else if (threat) prompt = `<span class="warn">Careful: ${escapeHtml(threat.name)} has ${weaponWithArticle(threat.item as Weapon)} nearby</span>`;
     }
     // Someone's contract within reach: J, next to what E does here.
     if (!me.ghost && !this.placing && !me.ritual && !this.shopOpen()) {
@@ -1023,9 +1033,8 @@ export class Hud {
   /** What you carry, and where to buy something else, for the status line when nothing else is going on. */
   private shackText() {
     const me = this.me;
-    const left = Math.max(0, me.carriedUntil - this.sim.time);
-    const wears = me.carriedUntil > 0 ? ` <small class="${left < WEAPON_WORN_SECONDS ? 'warn' : ''}">(wears out in ${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')})</small>` : '';
-    const what = me.carried ? `You carry ${weaponWithArticle(me.carried)}${wears}` : 'You carry only your slingshot';
+    const have = [me.carried, me.spare?.weapon].flatMap((w) => (w ? [weaponWithArticle(w)] : []));
+    const what = have.length ? `You carry ${have.join(' and ')}` : 'You carry only your slingshot';
     const shop = this.nearestShack((s) => s.kind === 'melee' || s.kind === 'ranged');
     const where = shop ? `a ${shackName(shop.kind)} ${this.where(shop.pos)} sells weapons` : 'nobody has built a weapon shack yet';
     const build = me.coins >= SHACK_COST ? '; <kbd>Z</kbd> builds one of your own' : '';
@@ -1047,7 +1056,8 @@ export class Hud {
       if (own && e.type === 'village') this.pop(`⚔ ${escapeHtml(e.text.replace(`${this.me.name} belongs`, 'You belong'))}`);
       // A pack of devils: you are in it, or it set out close by.
       if (e.type === 'pack' && (e.involves.includes(this.me.id) || (e.at && within(this.me.pos, e.at, PACK_NEWS_RANGE)))) this.pop(`😈 ${escapeHtml(e.text)}`, e.involves.includes(this.me.id) ? '' : 'threat');
-      if (own && e.type === 'weaponWorn') this.pop(`${escapeHtml(e.text.replace(`${this.me.name}'s`, 'Your'))}: buy a new one at a shack`);
+      if (own && e.type === 'weaponWorn') this.pop(`${escapeHtml(e.text.replace(`${this.me.name}'s`, 'Your'))}: ${this.me.carried ? `you take your ${weaponSpec(this.me.carried)!.name.toLowerCase()} in hand` : 'buy a new one at a shack'}`);
+      if (e.type === 'trapped' && !own && e.involves.includes(this.me.id)) this.pop(`🪤 ${escapeHtml(e.text.replace(`${this.me.name}'s`, 'your'))}, ${this.where(e.at!)}`);
       if ((e.type === 'upkeepLow' || e.type === 'upkeepOut') && e.involves.includes(this.me.id)) this.pop(`⚠ ${escapeHtml(e.text.replace(`${this.me.name}'s`, e.text.startsWith(this.me.name) ? 'Your' : 'your'))}!`, 'threat');
       if (own && e.type === 'upkeepBack') this.pop(`◉ ${escapeHtml(e.text.replace(this.me.name, 'You'))}`);
       // How the contracts you made or took end (the first involved is who took it; for one that just ran out, who made it).

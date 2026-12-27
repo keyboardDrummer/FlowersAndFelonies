@@ -625,7 +625,8 @@ describe('AI players', () => {
             );
           // (Or waiting for the human they just invited to hunt deer with them.)
           const invited = mode === 'herd' && brain?.team?.phase === 'gather' && brain.team.invited.size > 0;
-          const waiting = staring || flockUp || invited || mode === 'ball' || mode === 'survive' || (mode === 'totem' && !!sim.gatheringNear(p));
+          // (Or stuck in a trap.)
+          const waiting = sim.isStunned(p) || staring || flockUp || invited || mode === 'ball' || mode === 'survive' || (mode === 'totem' && !!sim.gatheringNear(p));
           const still = Math.hypot(p.vel.x, p.vel.z) < 0.3 && p.pickTarget === null && !p.action && !waiting && !p.sneaking && !p.ritual;
           const t = still ? (idle.get(p.id) ?? 0) + DT : 0;
           idle.set(p.id, t);
