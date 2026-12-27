@@ -169,3 +169,55 @@ describe('bots and kites', () => {
     expect(play(7, 'big')).toBeGreaterThan(15);
   });
 });
+
+describe('bots and the village nearest to a storm', () => {
+  const shopsAt = (sim: Sim, owner: Player, at: Vec2) => {
+    for (const [i, kind] of (['boots', 'melee', 'fun'] as const).entries()) sim.placeShack(kind, add(at, scale(fromHeading((i * 2 * Math.PI) / 3), 5)), 0, owner);
+  };
+  const team = (sim: Sim, at: Vec2, n: number) => {
+    const ai = new AIDirector(sim, 5);
+    const bots = botProfiles(n).map((b, i) => {
+      const p = sim.addPlayer({ name: b.name, color: b.color, skills: b.skills, pos: add(at, v(i * 2, 0)) });
+      ai.add(p, { ...b.personality, teamwork: 1 });
+      return p;
+    });
+    return { ai, bots };
+  };
+  const closestTo = (sim: Sim, storm: Sim['storms'][number], at: Vec2, seconds: number, ai: AIDirector) => {
+    let closest = Infinity;
+    run(sim, seconds, () => {
+      ai.update(DT);
+      closest = Math.min(closest, dist(stormPos(storm, sim.time), at));
+    });
+    return closest;
+  };
+
+  it('helpers pull away from it, whoever owns it, also when who they came for pulls towards it', () => {
+    const { sim, storm, c, fliers } = setup([EAST]);
+    const stranger = sim.addPlayer({ name: 'S', color: 0, skills, isHuman: true, pos: add(c, v(0, 150)) });
+    const village = add(c, scale(EAST, 50));
+    shopsAt(sim, stranger, village);
+    const { ai } = team(sim, add(c, v(-10, STORMS.big.radius + 12)), 8);
+    press(sim, fliers[0], { kite: true });
+    expect(closestTo(sim, storm, village, 60, ai)).toBeGreaterThan(48);
+    expect(dist(stormPos(storm, sim.time), village)).toBeGreaterThan(55);
+  });
+
+  it('owners do not pull it over the village behind them', () => {
+    const { sim, storm, c } = setup([]);
+    const stranger = sim.addPlayer({ name: 'S', color: 0, skills, isHuman: true, pos: add(c, v(0, 150)) });
+    const mine = add(c, scale(EAST, 45));
+    const theirs = add(c, scale(WEST, 60));
+    const { ai, bots } = team(sim, add(c, v(20, STORMS.big.radius + 12)), 8);
+    shopsAt(sim, bots[0], mine);
+    shopsAt(sim, stranger, theirs);
+    storm.to = mine;
+    storm.leftAt = sim.time;
+    storm.arrivesAt = sim.time + 45 / STORMS.big.speed;
+    const start = stormPos(storm, sim.time);
+    expect(closestTo(sim, storm, theirs, 90, ai)).toBeGreaterThan(STORMS.big.radius + 5);
+    // (They did pull it.)
+    expect(dist(stormPos(storm, sim.time), start)).toBeGreaterThan(10);
+    expect(dist(stormPos(storm, sim.time), mine)).toBeGreaterThan(STORMS.big.radius + 5);
+  });
+});
