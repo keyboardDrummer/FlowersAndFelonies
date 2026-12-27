@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { AIDirector } from '../src/sim/ai';
 import { populate, worldOptionsFor } from '../src/sim/roster';
-import { boneProfit, Sim } from '../src/sim/sim';
+import { BONE_THAW, boneProfit, Sim } from '../src/sim/sim';
 import { World } from '../src/sim/world';
 import { zoneOf } from '../src/sim/zones';
 
@@ -17,6 +17,8 @@ const OUTBREAKS = Number(env.OUTBREAKS ?? 2);
 describe.runIf(env.BONES)('outbreaks of the bone curse', () => {
   it('measure', () => {
     const seed = Number(env.SEED ?? 1);
+    // To try another end: THAW=40,60
+    if (env.THAW) [BONE_THAW.min, BONE_THAW.max] = env.THAW.split(',').map(Number);
     const sim = new Sim(new World(seed, undefined, zoneOf('warzone')), seed + 1, worldOptionsFor(40));
     const ai = new AIDirector(sim, seed + 2);
     const human = populate(sim, ai, { humanName: 'H', humanSkills: { sight: 4, sixthSense: 4, running: 4 }, bots: 40 });

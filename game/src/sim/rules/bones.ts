@@ -6,8 +6,8 @@
  * who is caught late. But nobody can tell early from late: all skeletons look alike, zero included, none has a name, and there is
  * no count, no clock and no news. Everything that would give it away is hidden: see `shownCoins`, `isZero` and `headcount`.
  *
- * What a skeleton takes stays in its ribs. A weapon smashes a skeleton: it lies in a heap for a while, and keeps its coins. Some time after
- * the first catch, nobody knows when, the curse thaws: everyone keeps what is in their ribs and has their weapon and boots back, and
+ * What a skeleton takes stays in its ribs. A weapon smashes a skeleton: it lies in a heap for a while, and keeps its coins. Like any
+ * pyramid scheme it lasts as long as there are new people: when nobody has been caught for a while, the curse thaws: everyone keeps what is in their ribs and has their weapon and boots back, and
  * the whole pyramid is shown.
  */
 import { PLAYER_RADIUS } from '../constants';
@@ -36,12 +36,12 @@ export const BONE_TOUCH = 2 * PLAYER_RADIUS + 0.35;
 export const BONE_SPEED = 5.5;
 /** Someone just caught gets up as a skeleton after this long, and a smashed one after this long (seconds). */
 export const BONE_RISE = 2;
-export const BONE_SMASHED = 10;
+export const BONE_SMASHED = 6;
 /** A shield that stops a touch pushes the skeleton back this far (meters), and it cannot catch for this long (seconds). */
 export const BONE_SHOVE = 1.6;
 export const BONE_DAZE = 1;
-/** The curse thaws this long after the first catch: at random, so nobody knows how late it is. */
-export const BONE_THAW = { min: 120, max: 180 };
+/** The curse thaws once nobody has been caught for this long: every catch keeps it going. At random, so nobody knows when it ends. */
+export const BONE_THAW = { min: 30, max: 45 };
 /** Skeleton zero gives up if it has caught nobody for this long. */
 export const BONE_PATIENCE = 240;
 /** When the first skeleton zero of a game rises, and the next one after a thaw (seconds, at random). */
@@ -90,7 +90,7 @@ export interface Curse {
   /** When the next skeleton zero rises; null while one is about. */
   riseAt: number | null;
   since: number;
-  /** When it thaws; null until the first catch. */
+  /** When it thaws, unless someone is caught before that; null until the first catch. */
   thawAt: number | null;
   chain: BoneLink[];
 }
@@ -224,7 +224,7 @@ export class BoneRules extends OnSim {
     by.caught++;
     by.took += paid;
     this.becomeSkeleton(c, q, s.bones!.nth, paid);
-    c.thawAt ??= this.time + this.boneRng.range(BONE_THAW.min, BONE_THAW.max);
+    c.thawAt = Math.max(c.thawAt ?? 0, this.time + this.boneRng.range(BONE_THAW.min, BONE_THAW.max));
     // (These go to everyone in the game: they name nobody, and say nothing of how many there are.)
     this.log('caught', `A skeleton caught you: you paid ${paid} coins`, 'bad', [q.id], q.pos);
     this.log('catch', `You caught someone: +${paid} coins in your ribs`, 'good', [s.id]);

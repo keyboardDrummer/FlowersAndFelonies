@@ -27,7 +27,7 @@ export function bonesText(sim: Sim, me: Player): string {
   const down = sim.isDown(me) ? ` · <span class="warn">you lie in pieces for ${clock(Math.ceil(b.downUntil - sim.time))}</span>` : '';
   return (
     `<b class="bones">You are a skeleton</b>${down} · you paid ${b.paid}, and have <b>${b.ribs}</b> in your ribs: ${how}` +
-    `<br>Touch people: each pays you ${BONE_PRICE}. A weapon puts you down for ${BONE_SMASHED} s, but your coins stay in your ribs. When it thaws, some time soon, you have your weapon and boots back.`
+    `<br>Touch people: each pays you ${BONE_PRICE}. A weapon puts you down for ${BONE_SMASHED} s, but your coins stay in your ribs. When nobody has been caught for a while it thaws, and you have your weapon and boots back.`
   );
 }
 

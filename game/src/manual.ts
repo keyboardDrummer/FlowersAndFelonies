@@ -727,7 +727,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
       <h4>What nobody knows</h4>
       <ul>
         <li>How many skeletons there are, and who they are: they all look the same. The first of all is <b>skeleton zero</b>, a computer player, and you cannot tell it from the others either.</li>
-        <li>When it ends: the curse thaws somewhere between ${BONE_THAW.min / 60} and ${BONE_THAW.max / 60} minutes after the first catch. Then everyone is themselves again, with their weapon and boots, and the whole pyramid is shown.</li>
+        <li>When it ends. Every catch keeps the curse going; it thaws once nobody has been caught for ${BONE_THAW.min} to ${BONE_THAW.max} s, or when nobody is left to catch. Then everyone is themselves again, with their weapon and boots, and the whole pyramid is shown.</li>
         <li>Until then the coins it took and gave do not show on the scoreboard.</li>
       </ul>`,
   },

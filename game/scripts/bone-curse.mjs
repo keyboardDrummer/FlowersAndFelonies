@@ -1,6 +1,7 @@
 /**
  * How outbreaks of the bone curse go in Frozen Hell with 40 bots, over many games (see balanceGuide.md).
- * Usage: node scripts/bone-curse.mjs [seeds, comma separated]   (JOBS=6: games at a time; OUTBREAKS=2: how many a game)
+ * Usage: node scripts/bone-curse.mjs [seeds, comma separated]   (JOBS=6: games at a time; OUTBREAKS=2: how many a game;
+ * THAW=40,60: how long without a catch until it thaws)
  */
 import { spawn } from 'node:child_process';
 

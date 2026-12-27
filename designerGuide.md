@@ -138,7 +138,7 @@ The point is that **nobody knows how late it is**:
 - The first skeleton ("skeleton zero") is a computer player, and nobody is told when it rises. Even the first one caught does not know that they are the first.
 - All skeletons look alike and have no name. There is no count, no clock and no news.
 - The scoreboard leaves out the coins the curse took and gave until it is over. (The number of players and bots leaves out skeleton zero.)
-- It ends at a random moment. Then everyone is themselves again, and the whole pyramid is shown: who caught whom, and who made a profit.
+- Like any pyramid scheme, it lasts as long as there are new people: every catch keeps it going, and it ends when nobody has been caught for a while (how long is random). Most outbreaks reach nearly everyone, and that is fine (decided). Then everyone is themselves again, and the whole pyramid is shown: who caught whom, and who made a profit.
 
 A weapon only puts a skeleton down for a while: it brings the one who hit it no coins, and the skeleton keeps what it has (decided). Otherwise someone could catch three people and still lose, which weakens the pyramid and makes it less tempting to join early. Defending yourself is reason enough to fight: it saves your coins. The curse makes no new coins. Skeletons have no weapons: their own would tell them apart, and show which one is skeleton zero. The numbers are in `balanceGuide.md`.
 

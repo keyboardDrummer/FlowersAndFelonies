@@ -64,9 +64,9 @@ still to be confirmed or scrapped. Commands run in `game/`; `x.test.ts` means `n
 | G4 | Deer take three players to surround (alone it takes sneaking up while they have their backs to you, with a bow or a spear) | decided | `herding.test.ts` | Holds (2026-12-22) |
 | G5 | Several players have a chance to win a game: its outcome is not clear from the start | decided | none yet | Not measured |
 | G6 | Each game is what its type says: solo, cooperative or competitive (see Measuring the type of a game in `designerGuide.md`) | decided | none yet | Broken for keep-up when last measured: cooperative only for the second player |
-| G7 | Dangerous : risky : safe, in the time players spend, is 0 : 10 : 90 at the start, 1 : 1 : 2 in the average zone and 2 : 1 : 1 in the warzone | decided | `node scripts/activity-share.mjs start` (or `average`, `warzone`) | Holds, roughly (2026-12-24, bots, 16 games of 10 min in each zone): 0 : 10 : 90 at the start, 25 : 25 : 50 in the average zone. Warzone, with five devil totems and one survival: 50 : 19 : 31 (10 games of 5 min); with the bone curse 53 : 18 : 29, without it 49 : 18 : 33 (2026-12-27, 8 games of 10 min each). See *The mix of activities* |
+| G7 | Dangerous : risky : safe, in the time players spend, is 0 : 10 : 90 at the start, 1 : 1 : 2 in the average zone and 2 : 1 : 1 in the warzone | decided | `node scripts/activity-share.mjs start` (or `average`, `warzone`) | Holds, roughly (2026-12-24, bots, 16 games of 10 min in each zone): 0 : 10 : 90 at the start, 25 : 25 : 50 in the average zone. Warzone, with five devil totems and one survival: 50 : 19 : 31 (10 games of 5 min); with the bone curse 58 : 15 : 27, somewhat too dangerous, without it 49 : 18 : 33 (2026-12-27, 8 games of 10 min each). See *The mix of activities* |
 | G8 | Beating another player makes no new coins: friends gain nothing by killing each other | decided | `zeroSum.test.ts` | Holds (2026-12-24). Before, kills in the warzone made about 2400 new coins a minute |
-| G9 | In the bone curse, those caught early profit and those caught late lose, and most of those caught lose | decided | `node scripts/bone-curse.mjs 1,2,3,4,5,6,7,8` | Holds (2026-12-27, bots, 16 outbreaks): caught 1st to 3rd +100 coins on average, 4th to 7th +34, 8th to 12th −13, later −68. 24% profit, 18% break even, 58% lose. See *The bone curse* |
+| G9 | In the bone curse, those caught early profit and those caught late lose, and most of those caught lose | decided | `node scripts/bone-curse.mjs 1,2,3,4,5,6,7,8` | Holds (2026-12-27, bots, 12 outbreaks): caught 1st to 3rd +186 coins on average, 4th to 7th +77, 8th to 12th +49, later −56. 24% profit, 23% break even, 53% lose. See *The bone curse* |
 
 ## Danger and death
 
@@ -225,7 +225,7 @@ The aim is dangerous : risky : safe = 2 : 1 : 1, in the time players spend (ghos
 | + lower pay for safe games | 16 | 50% | 20% | 30% |
 | + packs of devils (2 totems instead of 6) and law totems | 12 | 54% | 18% | 28% |
 | **+ 5 devil totems and 1 survival instead of 2 and 3 (now)** | 10 (of 5 min) | 50% | 19% | 31% |
-| + the bone curse (2026-12-27) | 8 | 53% | 18% | 29% |
+| + the bone curse (2026-12-27) | 8 | 58% | 15% | 27% |
 | The same 8 games without it | 8 | 49% | 18% | 33% |
 | Before that lower pay, also without the herd | 8 | 56% | 24% | 20% |
 
@@ -592,42 +592,53 @@ zone (8 games, before devil totems took groups): 0.4, 0.3 and 0.25. It pays what
 
 In Frozen Hell (`rules/bones.ts`; bots: `boneBot.ts`). Decided: the pyramid, hidden numbers, a price that is all for the catcher, no new coins. The numbers are proposed.
 
-- Price P = 100 (`BONE_PRICE`). Someone caught who catches k others keeps k · P − P: even at k = 1, profit from k = 2. A weapon takes nothing from them (decided), it only puts them down for 10 s (`BONE_SMASHED`).
+- Price P = 100 (`BONE_PRICE`). Someone caught who catches k others keeps k · P − P: even at k = 1, profit from k = 2. A weapon takes nothing from them (decided), it only puts them down for 6 s (`BONE_SMASHED`; decided, it was 10).
 - What all skeletons take is exactly what the caught pay. Part of it goes to skeleton zero, so on average the caught lose.
 - Pace: a skeleton goes 5.5 m/s (`BONE_SPEED`), between a walk (4.2) and a sprint (6.2 and up). If each catches one every T seconds, n(t) grows as e^(t/T) until few are left.
-- It thaws 2 to 3 minutes after the first catch (`BONE_THAW`), and the next one comes 6 to 10 minutes later (`BONE_GAP`): about one in 11 minutes, 7% of all time as a skeleton.
+- It thaws once nobody has been caught for 30 to 45 s (`BONE_THAW`): decided that every catch keeps it going, and that most outbreaks may succeed. Everyone is caught once at most, so it cannot go on for ever. The next one comes 6 to 10 minutes later (`BONE_GAP`).
 
-Measured with 40 bots (2026-12-27, 16 outbreaks in 8 games):
+Measured with 40 bots (2026-12-27, 12 outbreaks in 6 games; `node scripts/bone-curse.mjs 1,2,3,4,5,6`):
 
 | | |
 | --- | --- |
-| First catch after zero rises | 50 s (12 to 131) |
-| Caught after 0, 30, 60, 90, 120 s and at the thaw | 1, 2, 6, 11, 18, 20 |
-| Caught in all | 24 (9 to 39) |
-| Profit, even, lose | 24%, 18%, 58%; −18 coins on average |
-| Smashes, and touches stopped by a shield | 30 and 81 |
-| Caught with and without a weapon | 11 and 13 (19 and 17 players have one, or not, when zero rises) |
-| Skeleton zero takes | 424 coins |
+| First catch after zero rises | 54 s (12 to 183) |
+| Caught after 0, 30, 60 ... s | 1, 4, 9, 14, 23, 27, 32, 34, 35 |
+| Over, after the first catch | 199 s (52 to 279) |
+| Caught in all | 36 (2 to 40) |
+| Profit, even, lose | 24%, 23%, 53%; −9 coins on average |
+| Smashes, and touches stopped by a shield | 39 and 235 |
+| Skeleton zero takes | 334 coins |
 | Bots that let themselves be caught | 0.3 an outbreak |
+
+How long without a catch until it thaws (`THAW=45,60 node scripts/bone-curse.mjs ...`). An outbreak either dies out early or reaches nearly everyone:
+
+| Seconds | Outbreaks | Caught | Lasts | Of the first three, profit |
+| --- | --- | --- | --- | --- |
+| 15 to 25 | 16 | 14 (1 to 40) | 82 s | 37% |
+| 20 to 35 | 16 | 34 (2 to 40) | 189 s | 68% |
+| **30 to 45 (now)** | 12 | 36 (2 to 40) | 199 s | 83% |
+| 45 to 60 | 12 | 39 (38 to 40) | 246 s | 83% |
+| 60 to 90 | 12 | 40 (38 to 40) | 265 s | 89% |
 
 How hard it is to defend: one bot against skeletons that start 14 to 18 m away; how often it is caught within 40 s (25 fights each):
 
 | In hand | 1 skeleton | 2 | 3 |
 | --- | --- | --- | --- |
-| Slingshot | 96% | 100% | 100% |
-| Sword | 4% | 32% | 84% |
-| Sword and shield | 4% | 36% | 88% |
-| Great axe | 8% | 64% | 96% |
-| Spear | 16% | 72% | 96% |
-| Bow | 16% | 32% | 92% |
+| Slingshot | 100% | 100% | 100% |
+| Sword | 8% | 68% | 96% |
+| Sword and shield | 4% | 68% | 96% |
+| Great axe | 12% | 76% | 96% |
+| Spear | 44% | 88% | 96% |
+| Bow | 32% | 60% | 92% |
 | Shield | 0% | 48% | 52% |
 
-So one skeleton is no match for someone armed, and three are more than a match. A skeleton comes 1.65 m closer during a sword's wind-up, so a sword has to
+(`BONE_DEFENCE=1 npx vitest run test/boneDefence.test.ts --reporter verbose`. With 10 s on the ground instead of 6, a sword was caught 4%, 32% and 84% of the time.)
+
+So one skeleton is mostly no match for someone armed, and three are more than a match. A skeleton comes 1.65 m closer during a sword's wind-up, so a sword has to
 start with it 3 to 4.7 m away. If all skeletons had the same bone sword (2.3 m, 0.3 s), it would change next to nothing: they touch you before the swing lands.
 
-
 - Not playtested. Whether people let themselves be caught is the open question: bots hardly do.
-- Levers: `BONE_THAW` (longer: more late losers), `BONE_SPEED` (pace), `BONE_SMASHED` (shorter: harder to defend), `JOIN_WISH` for bots.
+- Levers: `BONE_THAW` (longer: fewer outbreaks die out), `BONE_GAP` (longer: Frozen Hell less dangerous; 14% of the time measured was spent as a skeleton), `BONE_SPEED` (pace), `BONE_SMASHED` (shorter: harder to defend), `JOIN_WISH` for bots.
 
 ## Monuments
 

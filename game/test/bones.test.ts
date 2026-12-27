@@ -159,7 +159,7 @@ describe('the bone curse', () => {
     expect(a.carried).toBeNull();
   });
 
-  it('thaws some time after the first catch: gear and ribs come back, and the pyramid is told', () => {
+  it('thaws some time after the last catch: gear and ribs come back, and the pyramid is told', () => {
     const { sim, c, add, zero, meet, step } = game();
     const [a, b, d] = [add(0, 0), add(8, 0), add(-60, 60)];
     a.carried = a.item = 'axe';
@@ -185,6 +185,26 @@ describe('the bone curse', () => {
     expect(chain.map((l) => l.by)).toEqual([null, 0, 1]);
     expect(chain.map(boneProfit)).toEqual([100, 0, -100]);
     expect(c.riseAt).toBeGreaterThan(sim.time + 300);
+  });
+
+  it('goes on as long as people are caught, and thaws when that stops', () => {
+    const { sim, c, add, bystander, zero, meet, step } = game();
+    const [a, b] = [add(0, 0), add(8, 0)];
+    bystander();
+    const z = zero(-6, 0);
+    meet(z, a);
+    for (const p of [z, a]) p.pos = v(p.pos.x + 70, p.pos.z + 70);
+    step(BONE_THAW.min - 5);
+    const first = c.thawAt!;
+    meet(z, b);
+    // Another catch puts the end off, and never brings it closer.
+    expect(c.thawAt!).toBeGreaterThanOrEqual(Math.max(first, sim.time + BONE_THAW.min - 1));
+    for (const p of [z, a, b]) p.pos = v(p.pos.x + 70, p.pos.z + 70);
+    step(c.thawAt! - sim.time - 1);
+    expect(b.bones).not.toBeNull();
+    step(1.5);
+    expect(b.bones).toBeNull();
+    expect(sim.pyramids).toHaveLength(1);
   });
 
   it('ends unnoticed when nobody is caught', () => {
@@ -248,6 +268,8 @@ describe('the bone curse', () => {
       ai.update(1 / 20);
       sim.step(1 / 20);
       most = Math.max(most, c.chain.length);
+      // (Some outbreaks die out after a catch or two: not this one.)
+      if (c.thawAt !== null && most < 5) c.thawAt = Math.max(c.thawAt, sim.time + 30);
       if (Math.abs(t - 40) < 0.01) balanceBots(sim, ai, 25, new Rng(1));
     }
     expect(most).toBeGreaterThan(3);
