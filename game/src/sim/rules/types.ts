@@ -223,6 +223,8 @@ export interface Player {
   glideDir: number;
   /** On a bike or a zeppelin, or getting on or off one. */
   ride: Ride | null;
+  /** The crate (id) they carry to another town, if any: it takes both hands (see crates.ts). */
+  crate: number | null;
   /** The storm (id) they fly a kite at, if any. */
   kite: number | null;
   /** What is in hand: what they carry, a duel's sword (lent to the empty-handed), the slingshot (carrying nothing else), or nothing (a ghost). */
@@ -317,6 +319,9 @@ export type EventType =
   | 'build'
   | 'decor'
   | 'decorDown'
+  | 'crate'
+  | 'crateDrop'
+  | 'crateSold'
   | 'crown'
   | 'crownDrop'
   | 'crownGone'
