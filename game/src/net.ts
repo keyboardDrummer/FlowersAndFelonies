@@ -19,6 +19,7 @@ import {
   JUMP_SPEED,
   Player,
   PlayerInput,
+  rollBall,
   Sim,
   SimCounters,
   SimEvent,
@@ -943,6 +944,12 @@ export class Guest {
       b.pos = wrap(v(b.pos.x + b.vel.x * dt, b.pos.z + b.vel.z * dt));
       b.y += b.vy * dt;
       b.vy -= BALL_GRAVITY * dt;
+    }
+    // Golf balls too, by the same rules as on the host: what one bumps into there comes with the next snapshot.
+    for (const b of sim.golfBalls) {
+      const c = b.state === 'moving' ? sim.courseOf(b) : undefined;
+      // (Whether it is in the hole or gone is for the host to say.)
+      if (c && rollBall(sim.world, b, dt, c.flag).end) b.state = 'still';
     }
     // Arrows fly on between snapshots.
     for (const a of sim.arrows) {

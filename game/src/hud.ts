@@ -74,6 +74,15 @@ import {
 } from './sim/skills';
 import { CROWN_COLOR, WorldView } from './render/view';
 import { buildingTag, escapeHtml } from './buildings/format';
+import {
+  golfBanner,
+  golfNear,
+  golfOnMap,
+  golfPrompt,
+  golfStatus,
+  golfWays,
+  PowerBar,
+} from './golfing';
 import { kiteText } from './kiting';
 import {
   drawIcon,
@@ -164,6 +173,7 @@ const MAP_LEGEND: [IconId, string][] = [
   ['pigeon', 'pigeon shoot'],
   ['crown', 'hidden crown'],
   ['ball', 'keep-up field'],
+  ['golf', 'golf: the flag, its tee and your ball'],
   ['mushroom', 'mushroom you can see'],
   ['deer', 'deer you can see'],
   ['storm', 'storm'],
@@ -239,6 +249,7 @@ export class Hud {
   private board = $('board');
   private result = $('result');
   private minimap = $<HTMLCanvasElement>('minimap');
+  private power = new PowerBar();
   private bigMap = $<HTMLCanvasElement>('bigmap');
   private bigMapOpen = false;
   private shownResults = 0;
@@ -592,6 +603,7 @@ export class Hud {
           '</span></div>',
       );
     }
+    for (const way of golfWays(sim, me)) compassRows.push(`<div class="seek">${arrow(way.pos, way.color)}<span>${way.text}</span></div>`);
     if (me.duelSeek && !me.ritual) {
       compassRows.push(`<div class="none">Looking for a duel${me.duelSeek.friendsOnly ? ' with a friend' : ''}… <kbd>B</kbd> to stop</div>`);
     }
@@ -624,6 +636,8 @@ export class Hud {
     const compassHtml = compassRows.join('');
     if (this.compassHtml !== compassHtml) this.compass.innerHTML = this.compassHtml = compassHtml;
 
+    this.power.show(this.view.golfShot);
+
     this.slowTimer -= dt;
     if (this.slowTimer > 0) return;
     this.slowTimer = 0.1;
@@ -635,6 +649,7 @@ export class Hud {
 
     this.warnOfAvengers();
     this.crownNews();
+    this.golfNews();
     this.news();
 
     // Status line: ghost, quest, game, or where to go.
@@ -642,6 +657,7 @@ export class Hud {
     // Sneaking up on deer: when to move and when to keep still matters most.
     const stalking = me.sneaking && killsDeer(me.item) && sim.deer.some((d) => calm(d) && dist(me.pos, d.pos) <= DEER_SIGHT);
     const sg = range?.game;
+    const golf = me.ghost ? undefined : golfNear(sim, me);
     const q = me.quest;
     if (me.ghost) {
       const shop = this.nearestShack((s) => s.kind === 'fun');
@@ -675,6 +691,8 @@ export class Hud {
           : `<b class="angel">Angel quest</b> · ${left} · ${q.count} devil${q.count === 1 ? '' : 's'} killed or disarmed · each takes up to ${this.here.devil} coins from a devil (horns, a tail and a red name rim) · ${attack}`;
     } else if (crown && (me.crown || !stalking)) {
       this.status.innerHTML = this.crownText(crown);
+    } else if (golf && !stalking) {
+      this.status.innerHTML = golfStatus(sim, me, golf, (id, own) => (id === me.id ? 'you' : escapeHtml(sim.player(id)?.name ?? own)));
     } else if (sg && range && !stalking) {
       this.status.innerHTML =
         `<b class="shoot">Pigeon shoot</b> · ${pigeonsLeft(sim, sg)} pigeons left` +
@@ -747,6 +765,7 @@ export class Hud {
           '<b>Flowers</b> bloom somewhere: see where others are picking, or <kbd>B</kbd> to find a flower. ' +
           (shoots.length ? `<span class="shoot">Pigeon shoot</span>: ${shoots[0]}. ` : '') +
           this.nearestCrownText() +
+          this.nearestTeeText() +
           (rally ? `<span class="keepup">Keep-up</span>: a rally is on ${this.where(rally.arena.center)}. ` : '') +
           this.shackText() +
           'Hold <kbd>Tab</kbd> for the map.';
@@ -808,6 +827,7 @@ export class Hud {
       prompt = `Press <kbd>E</kbd> for the angel's quest: ${ANGEL_QUEST_SECONDS / 60} minutes in which killing or disarming a devil takes up to ${this.here.devil} of their coins${me.carried ? '' : '. <span class="warn">You have only the slingshot: it stuns, but kills nobody</span>'}`;
     else if (nearQuestTotem && !me.ghost && me.quest) prompt = 'Finish your quest first';
     else if (me.ghost) prompt = sim.shopAt(me) && !this.shopOpen() ? 'Press <kbd>E</kbd> to open the market' : '';
+    else if (!this.shopOpen() && golfPrompt(sim, me, this.view.golfShot)) prompt = golfPrompt(sim, me, this.view.golfShot);
     else if (sim.grabbable(me) && !this.shopOpen()) {
       const name = weaponSpec(sim.grabbable(me)!.weapon)!.name.toLowerCase();
       prompt = me.carried
@@ -1169,6 +1189,23 @@ export class Hud {
     return c ? `<span class="crown">Hidden crown</span>: ${c.wearer === null ? '' : 'last seen '}${this.where(c.known.pos)}. ` : '';
   }
 
+  private golfSeq = 0;
+  /** What happened in the hole of golf you play: a banner. */
+  private golfNews() {
+    for (const e of this.sim.events) {
+      if (e.seq <= this.golfSeq) continue;
+      this.golfSeq = e.seq;
+      const news = this.sim.time - e.t > 3 ? null : golfBanner(this.sim, this.me, e);
+      if (news) this.pop(news.html, news.bad ? 'threat' : '');
+    }
+  }
+
+  /** Where the nearest tee is, for the status line when nothing else is going on. */
+  private nearestTeeText(): string {
+    const c = this.sim.golfCourses.filter((x) => x.endsAt === null).sort((a, b) => dist(this.me.pos, a.tee) - dist(this.me.pos, b.tee))[0];
+    return c ? `<span class="golf">Golf</span>: a tee ${this.where(c.tee)}. ` : '';
+  }
+
   private crownSeq = 0;
   /** You got the crown, or lost it: a banner. */
   private crownNews() {
@@ -1401,6 +1438,33 @@ export class Hud {
       ctx.globalAlpha = known ? 1 : Math.max(0.2, 1 - (sim.time - c.known.at) / CROWN_GLINT_EVERY);
       drawIcon(ctx, ICONS.crown, tx(at.x), tz(at.z), 0.95 * k, CROWN);
       ctx.globalAlpha = 1;
+    }
+    // Golf: the flag, a line to it from its tee, and your own ball.
+    for (const { tee, flag, ball } of golfOnMap(sim, me)) {
+      const [x, z] = [tx(flag.x), tz(flag.z)];
+      const [a, b] = [x + wrapDX(tee.x - flag.x) * s, z + wrapDZ(tee.z - flag.z) * s];
+      ctx.strokeStyle = ctx.fillStyle = ICON_COLORS.golf;
+      ctx.lineWidth = 1.5 * k;
+      ctx.setLineDash([4 * k, 4 * k]);
+      ctx.beginPath();
+      ctx.moveTo(a, b);
+      ctx.lineTo(x, z);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      // (The line can cross the edge of the map: the tee is drawn at that end of it, and where the map has it.)
+      for (const [u, w] of [[a, b], [tx(tee.x), tz(tee.z)]]) {
+        ctx.beginPath();
+        ctx.arc(u, w, 4 * k, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      drawIcon(ctx, ICONS.golf, x, z, 0.95 * k, ICON_COLORS.golf);
+      if (!ball) continue;
+      ctx.fillStyle = '#fff';
+      ctx.strokeStyle = '#000';
+      ctx.beginPath();
+      ctx.arc(tx(ball.x), tz(ball.z), 3.2 * k, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
     }
     // Keep-up fields, and the ball when one is in the air.
     for (const f of sim.fields) {

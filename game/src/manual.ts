@@ -101,6 +101,14 @@ import {
   FLOWER_GROW_SECONDS,
   FLOWER_GUIDE_SECONDS,
   FLOWER_RITUAL_SECONDS,
+  GOLF_COUNTDOWN,
+  GOLF_GIVE_UP,
+  GOLF_HOLES,
+  GOLF_LAST_CALL,
+  GOLF_LOST_SECONDS,
+  GOLF_MAX,
+  GOLF_MIN,
+  GOLF_PAY,
   JUMP_HEIGHT,
   KILL_LOOT,
   LAW_TOTEM_SECONDS,
@@ -308,7 +316,7 @@ function sneakTimeline(): string {
 const GAME_TYPES: [GameType, string, string][] = [
   ['soloSafe', 'Solo, safe', 'flower hunt, pigeon shoot'],
   ['cooperativeSafe', 'Cooperative, safe', 'keep-up, herding'],
-  ['competitiveSafe', 'Competitive, safe', 'mushrooms; the hidden crown in the Meadows'],
+  ['competitiveSafe', 'Competitive, safe', 'golf, mushrooms; the hidden crown in the Meadows'],
   ['competitiveRisky', 'Competitive, risky', 'pickpocketing: what a thief takes; the hidden crown outside the Meadows'],
   ['competitiveDangerous', 'Competitive, dangerous', 'devil, angel and survival quests, duels'],
 ];
@@ -319,7 +327,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
     title: 'Basics',
     html: () => `
       <p>Flowers &amp; Felonies is one big landscape full of small games that everyone plays at the same time. You walk from
-      game to game: <b>flower hunts</b>, <b>pigeon shoots</b>, <b>hidden crowns</b> and <b>keep-up fields</b>, chase <b>mushrooms</b>, herd <b>deer</b>, plus <b>totems</b> that hand out
+      game to game: <b>flower hunts</b>, <b>pigeon shoots</b>, <b>hidden crowns</b>, <b>golf</b> and <b>keep-up fields</b>, chase <b>mushrooms</b>, herd <b>deer</b>, plus <b>totems</b> that hand out
       quests to fight or to stop fights. AI players play by the same rules as you and fill the free places.
       They only attack when a kill pays them coins: on a devil's or angel's quest, in a duel or a revenge, or for a survivor's bounty. One exception: an armed lone wolf kills you when you crowd it (see <i>Flower hunt</i>).</p>
       <p>There are no teams: everyone plays for themselves. Your goal is to earn <b>coins</b> (◉). They are your score: they show on your
@@ -352,6 +360,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>${iconTag('deer')}Deer: only while you can see them</li>
         <li>${iconTag('pigeon')}Pigeon shoot: where a flock of pigeons is now</li>
         <li>${iconTag('crown')}Hidden crown: where it lies, or where it was taken or last glinted, fading as that gets older</li>
+        <li>${iconTag('golf')}Golf: the flag, with a line to it from its tee (the green dot), and your own ball (white)</li>
         <li>${iconTag('ball')}Keep-up field, and the ball while it is in the air</li>
         <li>${iconTag('devil')}Devil totem ${iconTag('angel')}Angel totem ${iconTag('survival')}Survival totem ${iconTag('revive')}Revival totem (ghosts only) ${iconTag('judge')}Judge totem (ghosts only) ${iconTag('law')}Law totem</li>
         <li>Buildings, as tiles with a sign: ${SHACKS.map((b) => `${buildingTag(b)}${b.name.toLowerCase()}`).join(' ')}. Ghosts see only markets. A white rim means you built it</li>
@@ -412,10 +421,10 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <tr><td><kbd>Shift</kbd></td><td>Sprint. Uses stamina.</td></tr>
         <tr><td><kbd>C</kbd></td><td>Sneak: move slower and stay hidden. Press again, or sprint, to stop.</td></tr>
         <tr><td><kbd>Space</kbd></td><td>Jump, about ${r1(JUMP_HEIGHT)} m high. Costs no stamina. The only way to touch a keep-up ball.</td></tr>
-        <tr><td><kbd>E</kbd> (hold)</td><td>Interact: start a game at its totem or post, pick a flower, take a crown, get a keep-up ball, pick a pocket while sneaking,
+        <tr><td><kbd>E</kbd> (hold)</td><td>Interact: start a game at its totem or post, pick a flower, take a crown, get a golf ball or a keep-up ball, pick a pocket while sneaking,
         take a totem's quest, come back to life at a revival totem (or for revenge at a judge totem), open a shack (a market also as a ghost), read a monument and donate, or pay for a waypoint's upkeep.</td></tr>
         <tr><td><kbd>X</kbd></td><td>Get on the bike next to you (or on its back, if someone drives it), or up the ladder of a zeppelin; or off the one you are on.</td></tr>
-        <tr><td><kbd>F</kbd> or left click</td><td>Use what you hold, toward where you look: swing a blade, shoot a bow, raise the shield (hold to keep it up), or sling a stone.
+        <tr><td><kbd>F</kbd> or left click</td><td>Use what you hold, toward where you look: swing a blade, shoot a bow, raise the shield (hold to keep it up), or sling a stone. At your golf ball: hold to swing back, let go to hit.
         A click only does this while the mouse is locked.</td></tr>
         <tr><td>Right mouse button (hold)</td><td>Hold up the shield, if you carry one. With a sword and shield, this is the only way to raise it. Works while the mouse is locked.</td></tr>
         <tr><td><kbd>Q</kbd></td><td>Sixth sense: on a revenge, where your killer is; on a player's kill contract, where the target is; as a ghost, the way to a revival totem. (To find a flower, use the flower finding ritual: <kbd>B</kbd>.)</td></tr>
@@ -591,6 +600,22 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>You can carry the crown anywhere. You lose it only when someone takes it, when you get on a bike or zeppelin, or when you die: then it falls where you were, for anyone to take.</li>
         <li>Outside the Meadows the crown is a <b>risky</b> game: whoever takes it off your head also takes <b>all it paid you</b> since you got it. Keep it until it disappears, and the coins are yours.</li>
         <li>From when it is first taken, a crown lasts <b>${CROWN_STAY / 60} minutes</b>, however often it is stolen. Then it disappears, and a new one comes up somewhere else, away from everyone.</li>
+      </ul>
+      <h4>${iconTag('golf')}Golf</h4>
+      <p>Everyone hits their own ball at the same time, towards the same flag. <b>First in the hole wins</b>: strokes do not count. There are no lawns: hills, streams, trees and boulders are the course.</p>
+      <ol>
+        <li>Find a <b>tee</b>: a post with a big white ball, under a green light. Press <kbd>E</kbd> for a ball. The first one to do so starts a countdown of ${GOLF_COUNTDOWN} s, so that others can come. Then everyone tees off at once.</li>
+        <li>The <b>flag</b> stands ${GOLF_MIN} to ${GOLF_MAX} m away, under a tall red light. An arrow at the top of the screen points to it, and one to your ball.</li>
+        <li>At your ball, turn to where you want to hit it. <b>Hold</b> <kbd>F</kbd> or the left mouse button to swing back: the bar shows how hard you will hit, and dots show where the ball will fly. <b>Let go</b> to hit. Hold on for longer and the power goes down again; the right mouse button stops the swing.</li>
+        <li>Look <b>up</b> for a higher ball, over trees and streams. Look <b>down</b> at your ball to <b>putt</b>: it rolls over the ground. Close to the hole the ground helps it in.</li>
+        <li>Once the first ball is in, the others have ${GOLF_LAST_CALL} s to finish. First wins ${GOLF_PAY[0]} coins, second ${GOLF_PAY[1]}, third ${GOLF_PAY[2]} and everyone after them ${GOLF_PAY[3]}.</li>
+        <li>The flag is then the next tee, and a new flag goes up. After ${GOLF_HOLES} holes the tee moves somewhere else. Join or leave at any hole.</li>
+      </ol>
+      <ul>
+        <li>In the water, the lava or a canyon your ball is gone. After ${GOLF_LOST_SECONDS} s it lies where you hit it from.</li>
+        <li>Late? You can still tee off until the first ball is in.</li>
+        <li>Get in the way: hit others' balls away with yours, stand in front of them, or stun someone in mid-swing with the slingshot.</li>
+        <li>Nobody else can hit your ball with a club. Leave it alone for ${GOLF_GIVE_UP} s and it is taken away.</li>
       </ul>
       <h4>${iconTag('ball')}Keep-up</h4>
       <ol>
@@ -943,6 +968,10 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <tr><th>Hidden crown</th><th></th></tr>
         <tr><td>Every ${CROWN_PAY_SECONDS} s with the crown, with someone else within ${CROWN_HUNT} m</td><td class="pts">+${COINS_PER_CROWN}</td></tr>
         <tr><td>The same, with one of them within ${CROWN_CLOSE} m</td><td class="pts">+${COINS_PER_CROWN * CROWN_CLOSE_PAY}</td></tr>
+        <tr><th>Golf</th><th></th></tr>
+        <tr><td>First in the hole</td><td class="pts">+${GOLF_PAY[0]}</td></tr>
+        <tr><td>Second, third</td><td class="pts">+${GOLF_PAY[1]}, +${GOLF_PAY[2]}</td></tr>
+        <tr><td>In the hole after that, before time is up</td><td class="pts">+${GOLF_PAY[3]}</td></tr>
         <tr><th>Keep-up</th><th></th></tr>
         <tr><td>A catch, to the passer and the catcher each</td><td class="pts">+${COINS_PER_PASS}</td></tr>
         <tr><td>The second catch in a row of the same ball</td><td class="pts">+${COINS_PER_PASS * 2} each</td></tr>

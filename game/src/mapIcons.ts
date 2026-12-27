@@ -30,6 +30,11 @@ export const ICONS = {
     { d: around(5, (a) => circle(n1(3.7 * Math.cos(a)), n1(3.7 * Math.sin(a)), 2.9)) },
     { d: circle(0, 0, 2.2), color: '#ffe14d', inner: true },
   ],
+  golf: [
+    { d: 'M-3 7V-7', line: 1.5 },
+    { d: 'M-3 -7L6.4 -3.8L-3 -0.6Z', color: '#ff5b4f' },
+    { d: 'M-6.4 6.6H1.6', line: 1.5 },
+  ],
   pigeon: [
     { d: 'M-0.8 3.5V6.8M1.6 3.5V6.8', line: 1.2 },
     { d: 'M-7.6 -2.6L-5.6 -3.8A2.5 2.5 0 0 1 -1.2 -3C0 -1.4 3 -1.4 7.6 -2L4 2C2.4 5 -3 5.2 -4.8 1.6C-5.4 0.4 -5.7 -0.6 -5.6 -1.8Z' },
@@ -90,7 +95,7 @@ export type IconId = keyof typeof ICONS;
 
 /** Their usual colours. */
 export const ICON_COLORS: Record<IconId, string> = {
-  crown: '#ffc21a', flower: '#ff5fa2', pigeon: '#ff9f40', ball: '#b388ff', mushroom: '#e8262c', deer: '#a8672f', storm: '#e6ebf2', contract: '#ffe9b0',
+  crown: '#ffc21a', flower: '#ff5fa2', pigeon: '#ff9f40', golf: '#9be34b', ball: '#b388ff', mushroom: '#e8262c', deer: '#a8672f', storm: '#e6ebf2', contract: '#ffe9b0',
   devil: '#ff3b30', angel: '#ffd54a', revive: '#5ff0ff', survival: '#ff8a1f', judge: '#e6ecff', law: '#4d8dff',
 };
 /** One of these in a text. */
