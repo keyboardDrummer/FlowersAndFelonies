@@ -593,7 +593,7 @@ zone (8 games, before devil totems took groups): 0.4, 0.3 and 0.25. It pays what
 In Frozen Hell (`rules/bones.ts`; bots: `boneBot.ts`). Decided: the pyramid, hidden numbers, a price that is all for the catcher, no new coins. The numbers are proposed.
 
 - Price P = 100 (`BONE_PRICE`). Someone caught who catches k others keeps k · P − P, less what is smashed out of them: even at k = 1, profit from k = 2.
-- Every catch needs someone to be caught, so all skeletons together, zero included, take exactly what all pay: whoever is caught has less than nothing on average, by what zero and the smashers keep.
+- What all skeletons take is exactly what the caught pay. Part of it goes to skeleton zero and to those who smash skeletons, so on average the caught lose.
 - Pace: a skeleton goes 5.5 m/s (`BONE_SPEED`), between a walk (4.2) and a sprint (6.2 and up). If each catches one every T seconds, n(t) grows as e^(t/T) until few are left.
 - It thaws 2 to 3 minutes after the first catch (`BONE_THAW`), and the next one comes 6 to 10 minutes later (`BONE_GAP`): about one in 11 minutes, 7% of all time as a skeleton.
 
@@ -606,7 +606,7 @@ Measured with 40 bots (2026-12-27, 16 outbreaks in 8 games):
 | Caught in all | 27 (10 to 40) |
 | Profit, even, lose | 17%, 18%, 65%; −39 coins on average |
 | Smashed out of ribs again | 39% of the coins, in 30 smashes, by 5 or 6 players |
-| Skeleton zero keeps or loses to smashers | 356 coins taken |
+| Skeleton zero takes | 356 coins |
 | Bots that let themselves be caught | 0.2 an outbreak |
 
 - Not playtested. Whether people let themselves be caught is the open question: bots hardly do.

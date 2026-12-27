@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { AIDirector } from '../src/sim/ai';
-import { makeSnapshot } from '../src/net';
+import { Guest, makeSnapshot } from '../src/net';
 import { balanceBots, populate } from '../src/sim/roster';
 import { Rng, v, Vec2 } from '../src/sim/math';
 import {
@@ -211,6 +211,30 @@ describe('the bone curse', () => {
     const told = makeSnapshot(sim).events.map((e) => e.text).join('\n');
     expect(told).toMatch(/skeleton/i);
     expect(told).not.toMatch(/P1|P2|zero/i);
+  });
+
+  it('goes on when a guest takes over as the host, and ends with everything given back', () => {
+    const { sim, c, add, bystander, zero, meet } = game();
+    const a = add(0, 0);
+    a.carried = a.item = 'axe';
+    bystander();
+    meet(zero(-6, 0), a);
+    const there = new Sim(new World(3, undefined, zoneOf('warzone')), 99);
+    new Guest().apply(there, JSON.parse(JSON.stringify(makeSnapshot(sim))));
+    there.resumeAsHost(undefined);
+    expect(there.curses).toEqual(sim.curses);
+    const ai = new AIDirector(there, 3);
+    for (const p of there.players) if (p.id !== a.id) ai.add(p, { aggression: 0.5, teamwork: 0.5, creativity: 0 });
+    ai.update(DT);
+    // Zero is played by one brain, not two.
+    expect(ai.brains).toHaveLength(there.players.length - 1);
+    there.curses[0].thawAt = there.time;
+    there.step(DT);
+    ai.update(DT);
+    expect(there.players.map((p) => p.name)).toEqual(['P1', 'P2']);
+    expect(there.player(a.id)).toMatchObject({ bones: null, item: 'axe', coins: 500 - BONE_PRICE });
+    expect(there.curses[0].id).toBeGreaterThan(c.id);
+    expect(there.pyramids).toHaveLength(1);
   });
 
   it('is played by bots, zero included, and leaves the number of bots as it is', () => {
