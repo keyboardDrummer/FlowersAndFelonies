@@ -183,6 +183,7 @@ Everything a game pays is **base × zone multiplier** for its type of game (`zon
 | Deer killed | 60, to every player within 22 m and every archer whose shot it dodged in the last 2 s | cooperative safe |
 | Hidden crown | 20 every 2 s for the wearer while someone else is within 45 m of them, double with one within 6 m, nothing after 8 s in one place. With bots, each player earns about 250 a minute with 2 players, 70 with 4 and 50 with 8, and keeps the crown for 58, 53 and 42 s. Outside the start zone whoever takes it also takes what it paid the one before | competitive safe at the start; competitive risky elsewhere |
 | Mushroom | 50 to whoever finishes picking it first (5 s) | competitive safe |
+| Golf | 200, 120, 80, then 40 for each next one in the hole before time is up. A hole takes about 1.5 minutes with bots (countdown 15 s, first ball in after 50 s, last call 30 s), so 6 players share up to 520 a hole: about 55 a minute each. In a full game a bot earns about 70 a minute of golf at the start and in the average zone, the walk to the tee included | competitive safe |
 | Kill on a devil's quest | from the victim: 20% of their coins, at least 20 and at most 100 (see *Theft*) | competitive dangerous |
 | Angel kills or disarms a devil | from the devil: 60 | competitive dangerous |
 | Revenge kill, or for a law totem | from the killer: 150 | competitive dangerous |
@@ -637,6 +638,8 @@ Measured with bots (`npm run tune:villages` with `MEASURE=600`, 2026-12-27; game
   do nothing at the start.
 - Against the same seeds with `CRATES=off`, the differences in villages, in the profit of shops and in income (72 and 74 coins a minute each at the start, 67 and 68 in the average
   zone, 81 and 84 in Frozen Hell) are within the noise.
+- All of this is from before golf was merged. With golf (3 games of 10 min each): 1.7 crates sold a minute at the start and 1.5 in the average zone, 30% of those by someone who took it
+  later. In those few games a smithy at the start (−30) and a bowyer in the average zone (−81) did not pay their builders back: to be measured again, with and without crates.
 - With the walk to the crate, carrying earns bots 101 coins a minute at the start, 91 in the average zone and 164 in Frozen Hell.
 - **Roads** still do not pay their builders back from this. Bots do not build them for the trade either. That is what carts are for, later: they need a complete road.
 - **The mix of activities** stays (`activity-share.mjs`, 6 games of 10 min): 0 : 6 : 94 at the start, 25 : 26 : 49 in the average zone (21 : 23 : 55 without crates) and

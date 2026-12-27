@@ -65,6 +65,7 @@ import {
   DroppedWeapon,
   Flower,
   ghostOnly,
+  GolfShot,
   PACK_RANGE,
   Pigeon,
   pigeonAt,
@@ -123,6 +124,7 @@ import { Boot } from '../sim/boots';
 import { buildMushroom, ROTTEN_MAT } from './mushrooms';
 import type { Mushroom } from '../sim/mushrooms';
 import { buildCrown } from './crown';
+import { GolfViews } from './golf';
 import { CrownSpot } from '../sim/crown';
 import { buildDeer, DeerModel } from './deer';
 import {
@@ -575,6 +577,9 @@ export class WorldView {
   private shootMarkers: GameMarker[] = [];
   /** The hidden crowns: the crown itself, and a glow around it on the ground. */
   private crownViews: { crown: THREE.Group; glow: THREE.Sprite }[] = [];
+  private golf!: GolfViews;
+  /** The golf shot you are holding back, as it would go now (see golfing.ts). */
+  golfShot: GolfShot | null = null;
   /** Weapons on the ground, by id. */
   private dropViews = new Map<number, THREE.Object3D>();
   private shackViews = new Map<number, ShackView>();
@@ -624,6 +629,7 @@ export class WorldView {
     this.labels.domElement.className = 'labels';
     container.appendChild(this.labels.domElement);
     this.buildStatic(sim.world);
+    this.golf = new GolfViews(this.scene);
     this.decor = new DecorView(this.scene, (p) => sim.world.terrainAt(p.x, p.z), (p) => this.near(p));
     this.crosshair = document.createElement('div');
     this.crosshair.className = 'crosshair';
@@ -1677,6 +1683,7 @@ export class WorldView {
 
   /** Removes a player's model, for example when a multiplayer guest leaves. */
   removePlayer(id: number) {
+    this.golf.forget(id);
     const pv = this.players.get(id);
     if (!pv) return;
     pv.root.traverse((o) => {
@@ -2142,6 +2149,9 @@ export class WorldView {
       (bv.shadow.material as THREE.MeshBasicMaterial).opacity = Math.max(0.08, 0.35 - above * 0.03);
     });
 
+    this.golf.drawCourses(sim, me, (p) => this.near(p), this.camera, time);
+    this.golf.update(sim, me, this.golfShot, (p) => this.near(p), this.camera, time);
+
     // Pigeon shoots have no totem: only a faint ring on the ground where a flock is now.
     while (this.shootMarkers.length < sim.ranges.length) this.shootMarkers.push(this.buildMarker('pigeons'));
     this.shootMarkers.forEach((m, i) => {
@@ -2224,6 +2234,9 @@ export class WorldView {
         this.burst(e.at, y + 0.3, [0xfff27a, 0xffffff, 0x9fd4ff], 30, 6, 10, 1.2);
       } else if (e.type === 'kill') this.burst(e.at, y + 0.9, [0xdff6ff, 0xffffff], 24, 2.2, -1.5);
       else if (e.type === 'disarm') this.burst(e.at, y + 1.2, [0xffd54a, 0xfff2b0, 0xdfe5ec], 30, 5, 9);
+      else if (e.type === 'golfIn') this.burst(e.at, y + 0.6, [0x9be34b, 0xffe14d, 0xff5b4f, 0xffffff], 70, 6, 6, 2);
+      else if (e.type === 'golfHit' && e.text.endsWith('hard')) this.burst(e.at, y + 0.1, [0x7fae4a, 0xc9b27a, 0xffffff], 14, 3, 9);
+      else if (e.type === 'golfLost') this.burst(e.at, (e.y ?? y) + 0.2, this.sim.world.zoneAt(e.at).id === 'warzone' ? [0xff8a1f, 0xffd54a, 0xff3b30] : [0xffffff, 0xd9eef7, 0x8ec9e6], 34, 3.5, 9, 1);
       else if (e.type === 'glint') this.burst(e.at, y + 1.4, [0xffd23f, 0xfff2b0, 0xffffff], 40, 4, 1.5, 1.3);
       else if (e.type === 'crown') this.burst(e.at, y + 1.2, [0xffd23f, 0xfff2b0], 24, 3, 3);
       else if (e.type === 'block') this.burst(e.at, y + 1.1, [0xfff2b0], 10, 4, 6);
@@ -2367,6 +2380,7 @@ export class WorldView {
     if (this.camera.position.y < camGround) this.camera.position.y = camGround;
     this.camera.lookAt(target);
     if (lookUp > 0) this.camera.rotateX(lookUp);
+    this.watchGolfBall(dt);
     this.placeCrosshair();
 
     // Name tags do not show through tree crowns and boulders, so they cannot give away who is hiding behind one,
@@ -2419,6 +2433,7 @@ export class WorldView {
     add(1, ...this.arrowViews, ...this.dropViews.values());
     for (const b of this.ballViews) add(1, b.ball, b.shadow);
     add(0.5, ...this.crates.carried(this.viewer.id));
+    add(1, ...this.golf.movers(this.viewer, this.sim));
     for (const p of this.particles) add(0.2, p.mesh);
     for (const r of this.rings) add(Math.max(1, r.mesh.scale.x, r.mesh.scale.y), r.mesh);
     out.push(...this.storms.movers());
@@ -2483,9 +2498,26 @@ export class WorldView {
     return { from, dir };
   }
 
+  /** How far the camera tilts up after the golf ball you hit (radians). Where you aim does not change. */
+  private golfTilt = 0;
+  private watchGolfBall(dt: number) {
+    const me = this.viewer;
+    const b = this.sim.golfBallOf(me);
+    let want = 0;
+    if (b?.state === 'moving' && b.hitBy === me.id && this.sim.time - b.hitAt < 6) {
+      this.camera.updateMatrixWorld();
+      const at = this.near(b.pos);
+      const seen = new THREE.Vector3(at.x, b.y, at.z).applyMatrix4(this.camera.matrixWorldInverse);
+      // It may fly up to three quarters of the way to the top of the screen before the camera follows.
+      if (seen.z < -1) want = Math.min(0.8, Math.max(0, Math.atan2(seen.y, -seen.z) - ((this.camera.fov * Math.PI) / 360) * 0.6));
+    }
+    this.golfTilt += (want - this.golfTilt) * Math.min(1, dt * (want > this.golfTilt ? 9 : 3));
+    if (this.golfTilt > 0.002) this.camera.rotateX(this.golfTilt);
+  }
+
   private placeCrosshair() {
     const me = this.viewer;
-    const show = !me.ghost && me.crate === null && weaponClass(me.item) === 'bow' && this.sim.handsFree(me);
+    const show = !me.ghost && me.crate === null && weaponClass(me.item) === 'bow' && this.sim.handsFree(me) && !this.sim.hittableBall(me);
     this.crosshair.style.display = show ? 'block' : 'none';
     if (!show) return;
     // Reloading after a shot: the crosshair dims and a ring fills up until the next shot is ready.
@@ -2861,6 +2893,10 @@ export class WorldView {
       pv.armL.rotation.z = -0.5;
     } else {
       pv.armL.rotation.z = 0.35;
+    }
+    if (this.golf.pose(sim, p, pv)) {
+      for (const o of pv.gear.values()) o.visible = false;
+      pv.slingshot.visible = false;
     }
   }
 

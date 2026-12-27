@@ -65,6 +65,11 @@ export const PLAYTESTS: Playtest[] = [
     help: 'A crown lies some way ahead of you, and seven AI players come for it from all around. You are the closest. Take it (E) and hide (C) while they look for you, or find whoever has it.',
   },
   {
+    id: 'golf',
+    label: 'Golf',
+    help: 'You stand at a tee, and five AI players are on their way. Press E for a ball: 15 seconds later everyone tees off towards the red flag. At your ball, hold the attack button to swing back and let go to hit. Look up for a higher ball, down at the ball to putt. Play on to the next hole, which starts at the flag.',
+  },
+  {
     id: 'herding',
     label: 'Herding deer',
     help: 'A herd of deer close by, and four cooperative AI players who come to surround it. Take a side of the circle, close in with them, and shoot a cornered deer from close by. Or sneak up on one while the herd has its backs to you, and keep still when one looks your way. You and two of them have a bow: mind who stands behind the deer.',
@@ -166,6 +171,8 @@ function setUp(id: string, sim: Sim, opts: PlaytestOptions): PlaytestRun {
       return fightTest(sim, opts);
     case 'crown':
       return crownTest(sim, opts);
+    case 'golf':
+      return golfTest(sim, opts);
     case 'herding':
       return herdingTest(sim, opts);
     case 'crowded':
@@ -271,6 +278,27 @@ function crownTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
     ai.add(p, b.personality).only = 'crown';
   }
   return { me, look: heading(sub(center, me.pos)), step: (dt) => ai.update(dt) };
+}
+
+// ---- golf -------------------------------------------------------------------------
+
+function golfTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
+  const w = sim.world;
+  const rng = new Rng((Math.random() * 1e9) | 0);
+  const ai = new AIDirector(sim, (Math.random() * 1e9) | 0);
+  // (The world of a playtest has no golf of its own.)
+  if (!sim.golfCourses.length) sim.setUpGolf((Math.random() * 1e9) | 0, { golf: 1 });
+  const course = sim.golfCourses[0];
+  const tee = course?.tee ?? w.spawnPoint;
+  const flag = course?.flag ?? add(tee, { x: 0, z: 100 });
+  // You stand at the tee, on the side away from the flag; the others come from a little further back.
+  const back = heading(sub(tee, flag));
+  const me = sim.addPlayer({ name: opts.humanName, color: 0xffc83d, skills: opts.humanSkills, isHuman: true, pos: w.findLand(rng, add(tee, scale(fromHeading(back), 4)), 0, 2), tag: opts.humanTag ?? undefined });
+  for (const b of botProfiles(5)) {
+    const p = sim.addPlayer({ name: b.name, color: b.color, skills: b.skills, pos: w.findLand(rng, add(tee, scale(fromHeading(back), 24)), 0, 12) });
+    ai.add(p, b.personality).only = 'golf';
+  }
+  return { me, look: heading(sub(flag, me.pos)), step: (dt) => ai.update(dt) };
 }
 
 // ---- herding --------------------------------------------------------------------

@@ -122,6 +122,7 @@ export class MovementRules extends OnSim {
     if (input.senseFriends) this.senseFriends(p, input.senseFriends);
     if (input.block && hasShield(p.item)) this.raiseShield(p, input);
     if (input.use) this.use(p, input);
+    this.stepSwing(p, input, dt);
     this.stepKite(p, input);
     this.stepJump(p, input, dt);
     if (input.buy) this.buy(p, input.buy);
@@ -154,14 +155,17 @@ export class MovementRules extends OnSim {
     const interact = input.interact && p.crate === null && !this.unloading.has(p.id);
     const totem = interact ? this.usableTotem(p) : undefined;
     const field = interact && !totem ? this.servable(p) : undefined;
+    const tee = interact && !totem && !field ? this.teeFor(p) : undefined;
     if (!input.interact) this.robbing.delete(p.id);
     // A weapon on the ground goes first, but walking over one does not break off a theft under way.
-    const crown = interact && !totem && !field ? this.takeableCrown(p) : undefined;
-    const drop = interact && !crown && !p.steal && !this.robbing.has(p.id) && !this.grabbing.has(p.id) ? this.grabbable(p) : undefined;
-    const stealing = interact && !crown && !drop && !totem && !field && p.pickTarget === null && this.steal(p);
+    const crown = interact && !totem && !field && !tee ? this.takeableCrown(p) : undefined;
+    const drop = interact && !tee && !crown && !p.steal && !this.robbing.has(p.id) && !this.grabbing.has(p.id) ? this.grabbable(p) : undefined;
+    const stealing = interact && !tee && !crown && !drop && !totem && !field && p.pickTarget === null && this.steal(p);
     if (!stealing) p.steal = null;
-    const warping = this.teleport(p, interact && !crown && !drop && !totem && !field && !stealing, dt);
-    if (crown) {
+    const warping = this.teleport(p, interact && !tee && !crown && !drop && !totem && !field && !stealing, dt);
+    if (tee) {
+      this.takeGolfBall(p, tee);
+    } else if (crown) {
       this.takeCrown(p, crown);
     } else if (drop) {
       this.grab(p, drop);
@@ -234,7 +238,7 @@ export class MovementRules extends OnSim {
       }
       if (!picking && !p.sneaking) speed = WALK_SPEED * (SKATE_START + (SKATE_TOP - SKATE_START) * p.glide);
     }
-    if (p.action) speed *= p.action.kind === 'block' ? SHIELD_SPEED : 0.5;
+    if (p.action) speed *= p.action.kind === 'block' ? SHIELD_SPEED : p.action.kind === 'golf' ? 0 : 0.5;
     // Walking (or sprinting) backwards, against the way you face, is a little slower.
     if (moving && Math.abs(angleDiff(heading(move), p.facing)) > Math.PI / 2) speed *= BACKWARD_SPEED;
     if (p.crown) speed *= p.sneaking ? CROWN_SNEAK : CROWN_SPEED;

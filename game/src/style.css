@@ -156,6 +156,7 @@ small, .small { color: #56644d; font-size: 12px; }
 #status .judge { color: #4a4f6a; font-weight: bold; }
 #status .law, #found .law { color: #2a62cf; font-weight: bold; }
 #status .keepup { color: #c2189e; }
+#status .golf { color: #3f7d12; font-weight: bold; }
 #status .crown { color: #a87400; font-weight: bold; }
 #status .mushroom { color: #d4161c; }
 #status .crate { color: #96602a; font-weight: bold; }
@@ -365,6 +366,14 @@ small, .small { color: #56644d; font-size: 12px; }
 #town .buy { background: #a03a28; border-color: #a03a28; color: #fff; font-weight: bold; }
 #town .buy:disabled { background: #ccc; border-color: #ccc; color: #777; cursor: default; }
 
+/* Golf: how far you swung back. */
+.golf-power {
+  display: none; position: fixed; left: calc(50% + 90px); top: calc(50% - 20px); width: 14px; height: 130px;
+  border: 2px solid #fff; border-radius: 9px; background: rgba(0, 0, 0, 0.45); overflow: hidden; pointer-events: none;
+}
+.golf-sign { background: rgba(255,253,246,0.92); border: 2px solid #3f7d12; border-radius: 8px; padding: 2px 8px; font-size: 13px; color: #2a2118; white-space: nowrap; }
+.golf-sign.finish { border-color: #d8433a; }
+.golf-power i { position: absolute; left: 0; right: 0; bottom: 0; }
 /* Decorations: which one to put down, and in which colour (see decor.ts). */
 #build-menu .decor { color: #c2459a; font-weight: bold; }
 .swatch { display: inline-block; width: 14px; height: 14px; border-radius: 50%; vertical-align: -2px; border: 1px solid rgba(0,0,0,0.35); }

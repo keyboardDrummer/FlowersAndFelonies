@@ -26,6 +26,7 @@ import {
   GameResult,
   GHOST_AVERAGE_SECONDS,
   ghostOnly,
+  GOLF_PAY,
   IDS,
   MAX_KILL_LOOT,
   NewPlayer,
@@ -72,6 +73,7 @@ export function payIn(zone: Zone) {
     crown: zonePay(zone, zone.riskyCrowns ? 'competitiveRisky' : 'competitiveSafe', COINS_PER_CROWN),
     // For every CRATE_DISTANCE it was brought.
     crate: zonePay(zone, 'competitiveRisky', COINS_PER_CRATE),
+    golf: GOLF_PAY.map((pay) => zonePay(zone, 'competitiveSafe', pay)),
     mushroom: zonePay(zone, 'competitiveSafe', COINS_PER_MUSHROOM),
     deer: zonePay(zone, 'cooperativeSafe', COINS_PER_DEER),
     glass: zonePay(zone, 'competitiveSafe', COINS_PER_GLASS),
@@ -95,6 +97,7 @@ export interface SimOptions {
   shootSpots?: number;
   ballFields?: number;
   crowns?: number;
+  golf?: number;
   totems?: Partial<Record<TotemKind, number>>;
   storms?: StormKind[];
 }
@@ -145,6 +148,7 @@ export class Sim {
     this.setUpHerds(seed, opts);
     this.setUpStorms(seed, opts);
     this.setUpUpkeep(seed);
+    this.setUpGolf(seed, opts);
   }
 
   /** What everything pays at a spot: what its zone pays (see payIn). */
@@ -313,6 +317,7 @@ export class Sim {
     this.stepHerds(dt);
     this.stepArrows(dt);
     for (const f of this.fields) this.stepField(f, dt);
+    this.stepGolf(dt);
     this.resolveCollisions();
     this.stepBikes(dt);
     this.stepZeppelins(dt);
@@ -359,7 +364,7 @@ export class Sim {
 
   /** Whether E does something else here: no flowers grow right at a totem, a game's marker or a shack. */
   nearInteraction(p: Vec2): boolean {
-    const markers = this.fields.map((h) => h.arena.center);
+    const markers = [...this.fields.map((h) => h.arena.center), ...this.golfCourses.flatMap((c) => [c.tee, c.flag])];
     const totems = this.totems.filter((t) => !ghostOnly(t.kind)).map((t) => t.pos);
     return [...markers, ...totems, ...this.shacks.map((x) => x.pos)].some((m) => dist(m, p) < 4.5);
   }
