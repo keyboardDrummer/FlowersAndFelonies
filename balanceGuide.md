@@ -40,7 +40,7 @@ still to be confirmed or scrapped. Commands run in `game/`; `x.test.ts` means `n
 | # | Truth | From | Check | Last result |
 | --- | --- | --- | --- | --- |
 | S1 | In the start zone with 40 players, three cobblers in good spots pay their builders back and a fourth does not | decided | `npm run tune:villages` (real play), `npm run tune:cobblers` (always 3 or 4 of them) | With upkeep (2026-12-26): **holds in real play** for three: +386 each when bots build up to three (12 games of 20 min). With up to four they still make +198, but then only 2.8 stand on average; by estimate four that all stand about break even (−10). **Not in `tune:cobblers`**, which is stricter: −62 to −73 with three, −165 to −177 with four (20 games each). See *Upkeep of shops*. Before upkeep, at random places: held (2026-12-24, 10 games, with storm kites, before there were three smithies and bowyers): +107 and −41. Without kites: +32 and −53. When lightning aimed at buildings: +27 and −92. Without thieves, same games: +73 and −45. Before that **borderline** (2026-12-22, 16 games, with the hidden crown): a third about breaks even (it loses 12 coins), a fourth loses 97. An earlier run, before the crown, gave +91 and −27: each cobbler earns the same as in other runs with the crown (40 a minute), but it stood only 9.6 min before it burned. It was broken by the second storm, until the builder's share went from 10% to 17%. With the vehicle shop but no crown (2026-12-23, 10 games): 36 and −68, against 93 and −15 on the same seeds without it. Cobblers burned a little sooner (10.6 against 12.2 min); whether that is chance or the extra building is not known |
-| S2 | In every zone the shops that bots build pay their builders back, whatever the kind (`playersPer` in `zones.ts`: at the start 3 cobblers, 3 smithies, 3 bowyers and 1 market; in the average zone 4, 4, 3 and 2; in Frozen Hell 4, 4, 4 and 2) | proposed (it was decided that a third smithy or bowyer does not pay; there are more now, for the sake of more villages) | `ZONE=average npm run tune:villages` (or `start`, `warzone`): the profit of a shop over its life | With upkeep (2026-12-25, 12 games of 20 min a zone): holds at the start (a bowyer barely: +50) and in Frozen Hell (bowyer +144). **Broken in the average zone for the bowyer**: −96; the other kinds pay there. See *Upkeep of shops*. Before upkeep, with light and big storms (2026-12-24, 12 games of 20 min): holds, for a bowyer barely: see *Storms*. In the warzone it about breaks even (−7), and that was before it had five devil totems. Without storm kites: barely at the start and in the average zone (2026-12-24, bots, 12 to 16 games of 20 to 30 min). Start: cobbler +342, market +2208, smithy +211, bowyer +73. Average: +71, +682, +129, +45. Frozen Hell, with packs of devils: +297, +784, +195, +28 (with the war before that: +668, +2035, +1043, +284) With storm kites, but two smithies and two bowyers (2026-12-24, 8 games in the average zone, `shackIncome.test.ts`): 3.4 smithies and 2.4 bowyers would pay |
+| S2 | In every zone the shops that bots build pay their builders back, whatever the kind (`playersPer` in `zones.ts`: at the start 3 cobblers, 3 smithies, 3 bowyers and 2 markets; in the average zone 4, 4, 3 and 2; in Frozen Hell 4, 4, 4 and 2) | proposed (it was decided that a third smithy or bowyer does not pay; there are more now, for the sake of more villages) | `ZONE=average npm run tune:villages` (or `start`, `warzone`): the profit of a shop over its life | Holds (2026-12-27, dearer bows, 24 to 72 games of 20 min a zone): a bowyer, which earns least, makes +205 at the start, +77 in the average zone (90% sure: +39 to +118) and +269 in Frozen Hell. See *Two markets and dearer bows*. Before that, with upkeep (2026-12-25, 12 games a zone): +50, **−96** and +144. Before upkeep, with light and big storms (2026-12-24, 12 games of 20 min): holds, for a bowyer barely: see *Storms*. In the warzone it about breaks even (−7), and that was before it had five devil totems. Without storm kites: barely at the start and in the average zone (2026-12-24, bots, 12 to 16 games of 20 to 30 min). Start: cobbler +342, market +2208, smithy +211, bowyer +73. Average: +71, +682, +129, +45. Frozen Hell, with packs of devils: +297, +784, +195, +28 (with the war before that: +668, +2035, +1043, +284) With storm kites, but two smithies and two bowyers (2026-12-24, 8 games in the average zone, `shackIncome.test.ts`): 3.4 smithies and 2.4 bowyers would pay |
 | S3 | When a shack is lost, players get the chance to replace it before a bot does | decided | `shacks.test.ts` | Holds (2026-12-22): bots leave its place open for 3 min |
 | S4 | Wrecking a shack pays less than building one costs | proposed | `zones.test.ts` | Holds (2026-12-22): 200 against 400 |
 | S5 | One player can pull a light storm, a big one takes four on the same side, and two sides of the same size hold each other | decided; the numbers behind it proposed | `kites.test.ts` | Holds (2026-12-24) |
@@ -49,8 +49,8 @@ still to be confirmed or scrapped. Commands run in `game/`; `x.test.ts` means `n
 | S10 | A shop that storms are pulled away from stands for as long as its upkeep is paid (unless someone wrecks it) | decided | `upkeep.test.ts`; `SET='{"storms":[]}' npm run tune:villages` | Holds (2026-12-25): without storms in the start zone, none of 10 shops fell apart |
 | S6 | Bought boots are worth their price: most of the living wear them | proposed | `npm run tune:cobblers` | Holds at the start with three cobblers (2026-12-22): 85%. Other zones: not measured by a check |
 | S7 | In the warzone, a shop pays its builder back only if they have it protected (a protect contract for another player) | proposed | `JOBS=8 node scripts/contract-effects.mjs warzone` | **No longer** (2026-12-24): with villages and one devil totem every kind pays without protection (see S2), and bots did not pay for it. Since there are five devil totems they do again; whether it is worth it was not measured again. Before, yes, a little (2026-12-23): +12 and +68 coins a shop after paying for protection (9 and 8 games), against −204 and −209 without contracts (8 games each). In the average zone protection costs more than it saves |
-| V1 | In the start zone there are usually three villages, spread over the map, of different owners, and no village sells nearly everything | decided (three, spread out); the rest proposed | `npm run tune:villages` | **Not yet.** With upkeep (2026-12-25, 12 games of 20 min): three or more 25% of the time (0 to 56% per game), two or more 70% (36 to 100%), 1.9 on average; with three, the closest two are 104 m apart; the best selling village sold 58%. Before upkeep: **not yet** (2026-12-24, bots, 16 games of 30 min, without storm kites; with light and big storms, 12 games of 20 min: 34%, and two or more 79%): three or more 28% of the time (10 to 50% per game), two or more 78%; 2.0 on average. With three, the closest two are 94 m apart (random places: 66 m, the best possible: 135 m). The best selling village sold 43%. Before (two smithies and bowyers, 75 m apart), same games: three or more 12%, two or more 65% of the time (23 to 88% per game), 1.7 on average; the best selling village sold 46%; with storm kites added to that, same games: two or more 70% of the time (31 to 98%), 1.8 on average, 52%. When lightning aimed at buildings, same games: 70% (29 to 99%). Without thieves, 8 games: 83% (63 to 100%), 2.0 on average, 109 m to the next; the best selling village sold 51%. When bots built where they happened to be: 13% of the time |
-| V2 | There are two villages or more most of the time in every zone | decided | `ZONE=average npm run tune:villages` (or `warzone`) | With upkeep (2026-12-25, bots, 12 games of 20 min): holds, in Frozen Hell barely. 70% of the time at the start, 74% in the average zone (3 or more: 35%), 54% in Frozen Hell (3 or more: 4%; 13 to 83% per game); 12 other games there, before the mixed world was merged, gave 64%. Before upkeep: held (2026-12-24, bots, 12 games of 20 min): 80% of the time in the average zone (3 or more: 29%), 66% in Frozen Hell with packs of devils (3 or more: 24%; 32 to 100% per game). It was 85% and 47% there when villages were at war and there was one devil totem. With bots building in villages but no more shops than before: 57% and 33% |
+| V1 | In the start zone there are usually three villages, spread over the map, of different owners, and no village sells nearly everything | decided (three, spread out); the rest proposed | `npm run tune:villages` | **Half the time** (2026-12-27, 48 games of 20 min): three or more 49% ± 4, two or more 88%, 2.4 on average; the best selling village sold 45%. See *Two markets and dearer bows*. Before that, **not yet**. With upkeep (2026-12-25, 12 games of 20 min): three or more 25% of the time (0 to 56% per game), two or more 70% (36 to 100%), 1.9 on average; with three, the closest two are 104 m apart; the best selling village sold 58%. Before upkeep: **not yet** (2026-12-24, bots, 16 games of 30 min, without storm kites; with light and big storms, 12 games of 20 min: 34%, and two or more 79%): three or more 28% of the time (10 to 50% per game), two or more 78%; 2.0 on average. With three, the closest two are 94 m apart (random places: 66 m, the best possible: 135 m). The best selling village sold 43%. Before (two smithies and bowyers, 75 m apart), same games: three or more 12%, two or more 65% of the time (23 to 88% per game), 1.7 on average; the best selling village sold 46%; with storm kites added to that, same games: two or more 70% of the time (31 to 98%), 1.8 on average, 52%. When lightning aimed at buildings, same games: 70% (29 to 99%). Without thieves, 8 games: 83% (63 to 100%), 2.0 on average, 109 m to the next; the best selling village sold 51%. When bots built where they happened to be: 13% of the time |
+| V2 | There are two villages or more most of the time in every zone | decided | `ZONE=average npm run tune:villages` (or `warzone`) | Holds (2026-12-27, bots, 24 to 48 games of 20 min): 88% of the time at the start, 85% in the average zone (3 or more: 49%), 62% in Frozen Hell (3 or more: 14%). With upkeep (2026-12-25, bots, 12 games of 20 min): held, in Frozen Hell barely. 70% of the time at the start, 74% in the average zone (3 or more: 35%), 54% in Frozen Hell (3 or more: 4%; 13 to 83% per game); 12 other games there, before the mixed world was merged, gave 64%. Before upkeep: held (2026-12-24, bots, 12 games of 20 min): 80% of the time in the average zone (3 or more: 29%), 66% in Frozen Hell with packs of devils (3 or more: 24%; 32 to 100% per game). It was 85% and 47% there when villages were at war and there was one devil totem. With bots building in villages but no more shops than before: 57% and 33% |
 | V3 | In Frozen Hell packs of devils raid villages: most packs of bots get to one, and bring shops down. Nothing schedules a raid | decided | `ZONE=warzone npm run tune:villages` | Holds (2026-12-24, bots, 12 games of 20 min): 17 packs a game of 27 min, of 2.2 devils (35% of 3 or more); 75% get where they go; 1.2 buildings lost a minute, nearly all to devils. Only 0.5 of 9.4 kills a minute are of someone of another village. The biggest village has 20 of the 29 who belong to one |
 | D1 | Decorations change no game mechanics: they pay nobody, protect nobody and wall nobody in, and one hit breaks them | decided; the numbers proposed | `decorations.test.ts`; `DECOR=off npm run tune:villages` against the same seeds without it | Holds (2026-12-27): the tests pass, and in the start zone (8 games of 15 min measured, bots) players earn 81 coins a minute with artists decorating and 78 without. Shops: 7.4 against 7.1, and every kind pays its builder back both ways. Two villages or more: 84% of the time against 59%, but games differ far more than that (15 to 100%), so this says nothing about decorations |
 
@@ -149,8 +149,8 @@ minute.
 
 ## Weapons
 
-Every hit kills, unless a raised shield faces it. Prices: sword 10, bow 20, longbow 45, spear 50, shield 50,
-sword and shield 60, crossbow 60, axe 70. A weapon wears out after `WEAPON_LIFE` = 300 s, but not during a swing or a duel. On death a weapon drops with chance `WEAPON_SURVIVAL` = 0.5 (it lies there for 60 s, and stays as worn as it was);
+Every hit kills, unless a raised shield faces it. Prices: sword 10, bow 25, spear 50, shield 50, longbow 55,
+sword and shield 60, axe 70, crossbow 75. A weapon wears out after `WEAPON_LIFE` = 300 s, but not during a swing or a duel. On death a weapon drops with chance `WEAPON_SURVIVAL` = 0.5 (it lies there for 60 s, and stays as worn as it was);
 otherwise it breaks.
 
 How bots fare against an archer (bot against bot, one life each, 40 fights a pair, 2026-12-23), before and after they
@@ -411,7 +411,7 @@ Levers: the boot prices and `BOOT_LIFE` (R), the storm's speed, size and bolt ra
 
 **Upkeep of shops** (`rules/shops.ts`; 2026-12-25). The owner of a shop pays `SHOP_UPKEEP` = 8 coins a minute for it, straight from their pocket. Decided: shops have
 upkeep, it is flat (it does not rise with time or with the number of shops), and it comes from the owner's pocket. The 8 is proposed. An owner who cannot pay is warned, and the shop
-falls apart after `SHOP_GRACE` = 60 s. Neutral shops pay nothing; the shops of someone who left the game fall apart (proposed).
+falls apart after `SHOP_GRACE` = 60 s. Neutral shops pay nothing; the shops of someone who left the game fall apart (decided).
 
 - **What it costs.** Over the 11 minutes or so a shop lasts in the start zone that is some 90 coins on top of the 400 it costs to build.
 - **Three cobblers still pay in real play** (S1; Meadows, 12 games of 20 minutes, 2026-12-26). When bots build up to 3, 2.2 stand on average and earn 76 coins a minute for 11.5 minutes: +386. Up to 4:
@@ -420,7 +420,7 @@ falls apart after `SHOP_GRACE` = 60 s. Neutral shops pay nothing; the shops of s
 - **In `tune:cobblers` they do not**: −62 to −73 with three and −165 to −177 with four (20 games each). Without the upkeep that would be about +10 and −95. The spot is not the reason: at random places
   it was −54 and −157. That check is stricter than the game: a burned cobbler is back at once, so there are always 3 or 4; they ask hardly more than the usual price (1.02 times against 1.05; at 5% dearer
   an owner keeps 29% more of a sale); they are in no town (5% more); and they last 9 minutes instead of 11.
-- **A bowyer in Midland no longer pays**: −96 over 6 minutes, of which 48 is upkeep. So on these numbers it would fall short without upkeep too.
+- **A bowyer in Midland no longer paid**: −96 over 6 minutes, of which 48 is upkeep. Bows are dearer since (see *Two markets and dearer bows*).
 - **It does not bring shops down.** Only 0 to 0.008 shops a minute fall apart for it. In the start zone without storms there were 10 shops and none ever fell apart: a bowyer, the shop
   that earns least, still makes 27 coins a minute.
   That is as intended (decided): storms wander over the whole zone, so every shop gets its turn unless players pull them away with kites, and a shop they keep safe may stand for as
@@ -482,8 +482,8 @@ These are transfers: coins that contracts move from one to another are not in th
 - **Customers.** To a bot a shop at x times the usual price is (x − 1) · P / `WALK_COIN` meters further away, with `WALK_COIN` = 0.5 coins
   a meter (130 coins a minute at 4.2 m/s). For boots, 10% is 21 m. Bots go at most 80 m for boots or clothes.
 - **How many villages.** Bots build shops of a kind at least 95 m apart (`SAME_KIND`) and up to `playersPer`, so three cobblers are three places. Bots
-  choose the place with the most customers that are not closer to another shop, and count each shop that stands there as 40% more earned
-  (`COMPANY`). At 12%, more shops stood alone (2.4 against 1.3 of 7) and there were two villages only 50% of the time.
+  choose the place with the most customers that are not closer to another shop, and expect `COMPANY` = 3 times as much
+  where other shops stand, however many. Until 2026-12-27 each shop there counted as 40% more, so the biggest village drew every next one.
 - **Three villages.** With two smithies and two bowyers, the third place was usually a cobbler alone: the other shops went to the two bigger
   villages. So the start zone has three of each. The storms are not what was in the way: without them there were three villages only 33% of the
   time. The price: a smithy earned +580 over its life and now +211, a bowyer +354 and now +73 (decided: that is fine). A bot on its way gives up
@@ -519,8 +519,40 @@ Measured with `npm run tune:villages` (2026-12-24, 8 games of 30 minutes unless 
 
 With the light and big storms of now: see *Storms*.
 
-The last four columns are the profit of one shop over its life (11 to 16 minutes). A second market did not bring more villages, so one is still enough.
+The last four columns are the profit of one shop over its life (11 to 16 minutes). A second market did not bring more villages then; now it does (below).
 In a new game the first village stands after 1.3 to 3.6 minutes and the second mostly after 2.4 to 8.7 (8 games; once 17).
+
+**Two markets and dearer bows** (2026-12-27). There were shops in three places or more 95% of the time in the Meadows, but often only one in a place, which is no village. Three changes:
+
+- `COMPANY`: a place with shops counts the same whether there is one or four. That is no preference for a shop alone (decided: a village may grow before a new one starts); it only
+  takes away the lead of the biggest village.
+- A second market in the Meadows (`playersPer`). One earned +1500 to +2400 over its life; two earn +1244 each.
+- Bows for 25, 55 and 75 coins (were 20, 45 and 60), for the bowyers in Midland. Bots buy a cheaper one or go without more often, so 23% dearer gives a bowyer only 10% more: 66 coins a
+  minute against 60.
+
+Tried in the Meadows (24 games of 20 minutes each, seeds 1 to 24; the first line 1 to 24 before the desert, and 25 to 48):
+
+| | Two villages or more | Three or more |
+| --- | --- | --- |
+| Before | 78%, 80% | 30%, 32% |
+| Company counts once, 1.8 times as much | 84% | 39% |
+| ...and a fourth cobbler (which should not pay: S1) | 85% | 46% |
+| ...and a second market | 88% | 42% |
+| ...and a second market, and an empty town square counts as company | 84% | 39% |
+| Company counts 3 times, dearer bows | 88% | 40% |
+| **...and a second market (now)** | 88% | 53% |
+| **The same, on seeds 25 to 48** | 88% | 45% |
+
+On the same new seeds (25 to 48), before and after:
+
+| | Two villages or more | Three or more | Cobbler | Market | Smithy | Bowyer |
+| --- | --- | --- | --- | --- | --- | --- |
+| Meadows | 80%, 88% | 32%, 45% | +288, +398 | +1942, +952 | +267, +309 | +60, +169 |
+| Midland | 80%, 83% | 40%, 48% | +133, +89 | +799, +821 | +85, +167 | +17, +23 |
+| Frozen Hell | 58%, 62% | 13%, 14% | +449, +478 | +1025, +1018 | +296, +211 | +195, +269 |
+
+What keeps it from more in the Meadows is mostly that lost shops leave their place open for 3 minutes (`REBUILD_WAIT`, decided): of the 11 shops there should be, 8 stand. With 1 minute there would
+be three or more 66% of the time, and two or more 97% (seeds 25 to 48, with decorations).
 
 ## Villages in the other zones, and raids
 
