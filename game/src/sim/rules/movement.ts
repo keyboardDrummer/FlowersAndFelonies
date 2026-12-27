@@ -45,6 +45,7 @@ import {
 import { DRY_GRIP, WET_GRIP } from '../storm';
 import { SHIELD_SPEED } from '../weapons';
 import { Obstacle } from '../world';
+import { BONE_SPEED } from './bones';
 import { OnSim } from './onSim';
 import { RUN_COST, RUN_REGEN, RUN_SPEED } from './runners';
 import { SNEAK_SPEED } from './sneaking';
@@ -101,7 +102,7 @@ export class MovementRules extends OnSim {
     if (p.devilSense && p.devilSense.until <= this.time) p.devilSense = null;
 
     // Stunned: no moving, no acting, nothing picked; only what was under way runs on (a fall, a bike rolling, a zeppelin drifting).
-    const input = this.isStunned(p) ? emptyInput() : p.input;
+    const input = this.isStunned(p) ? emptyInput() : p.bones ? this.boneInput(p) : p.input;
 
     if (p.duel) this.stepDuel(p);
     if (p.quest && this.time >= p.quest.until) this.endQuest(p);
@@ -220,6 +221,7 @@ export class MovementRules extends OnSim {
     // Picking means crouching: slow walk only. Swinging and drawing slow you too, and a raised shield more.
     const picking = p.pickTarget !== null;
     let speed = picking ? 1.2 : p.sprinting ? sprintSpeed(p.skills) : p.sneaking && !quiet && !p.crown ? WALK_SPEED * SNEAK_SPEED : WALK_SPEED;
+    if (p.bones && !p.sneaking) speed = BONE_SPEED;
     if (this.isWinded(p)) speed = Math.min(speed, WALK_SPEED * WINDED_SPEED);
     if (skating) {
       // Speed builds going straight, and turning (or stopping) loses it.
@@ -296,7 +298,7 @@ export class MovementRules extends OnSim {
       this.bumpDecor(p);
     }
     // Ghosts pass through the living.
-    const solid = this.players.filter((p) => !p.ghost && !this.aloft(p));
+    const solid = this.players.filter((p) => !p.ghost && !this.isDown(p) && !this.aloft(p));
     for (let i = 0; i < solid.length; i++) {
       for (let j = i + 1; j < solid.length; j++) {
         const a = solid[i];

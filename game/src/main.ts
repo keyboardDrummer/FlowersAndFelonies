@@ -302,7 +302,8 @@ $('playtest-list').addEventListener('click', (e) => {
   if (!b) return;
   const name = ($<HTMLInputElement>('name').value.trim() || 'Remy').slice(0, 16);
   music.start();
-  const sim = new Sim(new World((Math.random() * 1e9) | 0), (Math.random() * 1e9) | 0, worldOptionsFor(0));
+  const { zone } = PLAYTESTS.find((t) => t.id === b.dataset.test)!;
+  const sim = new Sim(new World((Math.random() * 1e9) | 0, undefined, zone ? zoneOf(zone) : undefined), (Math.random() * 1e9) | 0, worldOptionsFor(0));
   const test = startPlaytest(b.dataset.test!, sim, { humanName: name, humanSkills: { ...build }, humanTag: myTag() });
   const me = test.me;
   run(sim, me, (input, step) => {
@@ -618,6 +619,10 @@ function run(
         : e.type === 'contractDone' ? (byMe ? 'loot' : mine ? 'end' : null)
         : e.type === 'contractLost' ? (byMe ? 'gasp' : mine ? 'loot' : null)
         : e.type === 'contractOver' ? (mine ? 'end' : null)
+        : e.type === 'smash' ? (byMe || close(e.at, 30) ? 'bones' : null)
+        : e.type === 'caught' ? (byMe ? 'gasp' : close(e.at, 30) ? 'bones' : null)
+        : e.type === 'catch' ? (byMe ? 'loot' : null)
+        : e.type === 'thaw' ? (mine ? 'celebrate' : null)
         : e.type === 'lightning' ? (close(e.at, 45) ? 'thunder' : close(e.at, 160) ? 'thunderFar' : null)
         : null;
       if (sfx) music.play(sfx);

@@ -127,13 +127,13 @@ export class RunnerBot {
       const runner = sim.player(r.runner ?? -1);
       const off = runner ? sub(runner.pos, me.pos) : undefined;
       const away = !!runner && !!off && len(off) > GIVE_UP && off.x * runner.vel.x + off.z * runner.vel.z > 0 && !this.cutOff(runner);
-      if (!runner || me.ghost || me.ride || r.id !== this.mind?.id || away) {
+      if (!runner || me.ghost || me.bones || me.ride || r.id !== this.mind?.id || away) {
         this.chasing = undefined;
         this.restUntil = sim.time + REST;
       } else after.get(r)!.set(me.id, sim.time);
       return;
     }
-    if (!free || me.ghost || me.ride || sim.time < this.restUntil) return;
+    if (!free || me.ghost || me.bones || me.ride || sim.time < this.restUntil) return;
     const near = sim.runNear(me);
     if (!near || near.runner === me.id || sim.time < near.startsAt || !within(me.pos, near.pos, NOTICE)) return;
     if (this.mind?.id !== near.id) this.mind = { id: near.id, yes: this.brain.only === 'run' || rng.next() < CHASE_WISH };
@@ -188,7 +188,7 @@ export class RunnerBot {
       // Nobody after it: that earns nothing. Off to where the others are.
       this.way = null;
       let near: Player | undefined;
-      for (const q of sim.players) if (q !== me && !q.ghost && !q.ride && (!near || dist(q.pos, me.pos) < dist(near.pos, me.pos))) near = q;
+      for (const q of sim.players) if (q !== me && !q.ghost && !q.bones && !q.ride && (!near || dist(q.pos, me.pos) < dist(near.pos, me.pos))) near = q;
       return near && !within(near.pos, me.pos, TEASE) ? { to: near.pos, sprint: false } : null;
     }
     if (this.way === null || sim.time >= this.thinkAt) {

@@ -198,7 +198,7 @@ are in `src/sim/rules/golf.ts`, the bots in `src/sim/golfer.ts`, the keys and te
 | Pay | 10 coins every 2 s with someone alive and on foot within 25 m, double with one within 8 m; nothing after 4 s within 4 m of one place. Paid right away: new coins |
 | Catching | One touch (1.4 m between their middles) by anyone alive and on foot. They have the whole stake; the runner keeps what they earned. So a catch always pays the same, and a longer run loses the runner less |
 | Winning | Free for 90 s after the head start: the stake comes back |
-| Other ends | Dying, leaving, or getting on a bike or zeppelin: whoever is closest, within 25 m, has the stake. With nobody there it comes back. New shoes come up elsewhere 15 s later, at least 20 m from every living player if there is room |
+| Other ends | Dying, leaving, becoming a skeleton, or getting on a bike or zeppelin: whoever is closest, within 25 m, has the stake. With nobody there it comes back. New shoes come up elsewhere 15 s later, at least 20 m from every living player if there is room |
 | Stones | Stun the runner like anyone (0.7 s, and then not for 2 s) |
 | Why everyone | With a fixed group of chasers it was over once they were all behind the runner. Now whoever the runner comes across next can cut them off, and keeping clear of everyone pays nothing |
 | How often caught | Bots, full games with 40 on four maps of the start zone: 13 of 20 runs, after 60 s on average. With half of them in bought boots 13 of 21: following the runner is no use, so boots matter little |

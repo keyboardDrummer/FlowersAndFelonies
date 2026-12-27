@@ -51,6 +51,12 @@ import {
   WEAPONS,
 } from './sim/weapons';
 import {
+  BONE_PRICE,
+  BONE_SMASHED,
+  BONE_SPEED,
+  BONE_THAW,
+} from './sim/rules/bones';
+import {
   CONTRACT_MAX_LIMIT,
   CONTRACT_MAX_MINUTES,
   CONTRACT_RANGE,
@@ -643,7 +649,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li><b>Catching them</b>: anyone alive and on foot can, at any moment. Running behind them never works. Be where they are going, close them in with others, or stop them for ${r1(STUN_SECONDS)} s with a <b>slingshot stone</b>.</li>
         <li><b>Running</b>: getting away from those behind you is not enough. Mind who is ahead.</li>
         <li>A light over the runner shows everyone where they are, so they cannot hide or sneak.</li>
-        <li>If the runner dies, leaves or rides off, whoever is closest, within ${RUN_NEAR} m, has the stake. New shoes come up somewhere else ${RUN_GAP} s after a run.</li>
+        <li>If the runner dies, leaves, rides off or becomes a skeleton, whoever is closest, within ${RUN_NEAR} m, has the stake. New shoes come up somewhere else ${RUN_GAP} s after a run.</li>
       </ul>
       <h4>${iconTag('ball')}Keep-up</h4>
       <ol>
@@ -750,6 +756,31 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>Your coins you keep, unless your killer was paid to kill you: then they take some of them. Killing never makes new coins.</li>
         <li>Or, if someone other than a devil killed you, take revenge at a judge totem, which only ghosts see (see <i>Revenge</i>).</li>
         <li>After reviving you cannot be hit for ${REVIVE_SAFE_SECONDS} s.</li>
+      </ul>`,
+  },
+  {
+    id: 'bones',
+    title: 'The bone curse',
+    html: () => `
+      <p>Only in ${ZONES.filter((z) => z.cursed).map((z) => z.name).join(' and ')}. Now and then a skeleton rises somewhere, and nobody is told. Whoever it touches pays it
+      <b>${BONE_PRICE} coins</b> (or all they have, if that is less) and becomes a skeleton too: a pyramid scheme.</p>
+      <h4>As a skeleton</h4>
+      <ul>
+        <li>Touch people: each pays you ${BONE_PRICE}. One wins your own price back, and from the second on you <b>profit</b>. The coins stay in your ribs until the curse is over.</li>
+        <li>You have only your bare hands, and always go ${BONE_SPEED} m/s: faster than a walk, slower than a sprint. You never tire. You can still sneak.</li>
+        <li>Whoever hits you with a weapon puts you down for ${BONE_SMASHED} s. You keep your coins, and can go on after that.</li>
+      </ul>
+      <h4>If you meet one</h4>
+      <ul>
+        <li>Hit it with a weapon: that puts it down for ${BONE_SMASHED} s. It brings you no coins. A slingshot only stops it for a moment, and a raised shield keeps its hands off you.</li>
+        <li>Or sprint away. On a bike it can still touch you; aboard a zeppelin it cannot.</li>
+        <li>Or let it catch you, if you think it is early. Those who are caught first have the best chance to profit, those who are caught last hardly any.</li>
+      </ul>
+      <h4>What nobody knows</h4>
+      <ul>
+        <li>How many skeletons there are, and who they are: they all look the same. The first of all is <b>skeleton zero</b>, a computer player, and you cannot tell it from the others either.</li>
+        <li>When it ends. Every catch keeps the curse going; it thaws once nobody has been caught for ${BONE_THAW.min} to ${BONE_THAW.max} s, or when nobody is left to catch. Then everyone is themselves again, with their weapon and boots, and the whole pyramid is shown.</li>
+        <li>Until then the coins it took and gave do not show on the scoreboard.</li>
       </ul>`,
   },
   {

@@ -287,7 +287,7 @@ export class Keeper {
     const w = sim.world;
     const strip = w.stripAt(spot);
     const here = (x: { pos: Vec2 }) => w.stripAt(x.pos) === strip;
-    return sim.shacks.filter((s) => s.kind === kind && s.owner >= 0 && here(s)).length >= enoughShacks(kind, sim.players.filter(here).length, w.zoneAt(spot));
+    return sim.shacks.filter((s) => s.kind === kind && s.owner >= 0 && here(s)).length >= enoughShacks(kind, sim.headcount().filter(here).length, w.zoneAt(spot));
   }
 
   /** Whether someone else was first: there are enough shops of this kind now, or there is one close to where it would build its own. */

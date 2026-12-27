@@ -212,6 +212,19 @@ describe('the runner', () => {
     expect(a.coins).toBe(1000 - RUN_STAKE);
   });
 
+  it('a skeleton cannot catch the runner, and a runner who becomes one loses the shoes', () => {
+    const { sim, run, a, b, c } = running();
+    b.bones = { downUntil: 0 } as never;
+    put(b, add(a.pos, v(1, 0)));
+    expect(sim.touching(run)).toBe(undefined);
+    expect(sim.runNear(b)).toBe(undefined);
+    a.bones = { downUntil: 0 } as never;
+    sim.stepRuns(DT);
+    expect(a.run).toBe(null);
+    expect(run.runner).toBe(null);
+    expect([b.coins, c.coins]).toEqual([0, RUN_STAKE]);
+  });
+
   it('guests get the run', () => {
     const { sim, run, a } = running();
     const there = new Sim(world, 3, only);

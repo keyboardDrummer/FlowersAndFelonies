@@ -65,10 +65,11 @@ export class ContractRules extends OnSim {
       if (!q) return 'they are gone';
       if (o.kind === 'protect') {
         if (q.ghost) return 'they are a ghost';
+        if (q.bones) return 'they are not to be found';
         if (q !== p && !(within(q.pos, p.pos, ATTACH_RANGE) && this.canSeePlayer(p, q))) return 'stand next to them';
       } else {
         if (q === p) return 'that is you';
-        if (p.killedBy !== q.id && (q.ghost || !within(q.pos, p.pos, MARK_RANGE) || !this.canSeePlayer(p, q))) return 'you do not see them';
+        if (p.killedBy !== q.id && (q.ghost || q.bones || !within(q.pos, p.pos, MARK_RANGE) || !this.canSeePlayer(p, q))) return 'you do not see them';
       }
     }
     const cost = contractCost(o);
@@ -113,6 +114,8 @@ export class ContractRules extends OnSim {
     if (p.ghost || o.by === p.id || o.takers.includes(p.id) || contractFull(o)) return undefined;
     const holder = o.shack !== undefined ? undefined : this.player(o.kind === 'kill' ? o.by : o.target!);
     const at = this.contractAt(o);
+    // (On a skeleton it would tell who that is.)
+    if (holder?.bones) return undefined;
     return at && !(holder && !this.canSeePlayer(p, holder)) ? { contract: o, at } : undefined;
   }
 

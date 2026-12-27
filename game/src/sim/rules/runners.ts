@@ -105,16 +105,16 @@ export class RunnerRules extends OnSim {
 
   /** The run a player has something to do with, if any: their own, or the nearest one going on around here. */
   runNear(this: Sim, p: Player): RunSpot | undefined {
-    if (p.ghost) return undefined;
+    if (p.ghost || p.bones) return undefined;
     if (p.run) return this.runOf(p);
     let best: RunSpot | undefined;
     for (const r of this.runs) if (r.runner !== null && within(p.pos, r.pos, RUN_SEEN) && (!best || dist(p.pos, r.pos) < dist(p.pos, best.pos))) best = r;
     return best;
   }
 
-  /** Who could catch the runner, within this many meters: everyone alive and on their feet. */
+  /** Who could catch the runner, within this many meters: everyone alive and on their feet. (Skeletons have a game of their own.) */
   chasers(this: Sim, r: RunSpot, range: number): Player[] {
-    return this.players.filter((p) => !p.ghost && !p.ride && p.id !== r.runner && within(p.pos, r.pos, range));
+    return this.players.filter((p) => !p.ghost && !p.bones && !p.ride && p.id !== r.runner && within(p.pos, r.pos, range));
   }
 
   /** What it takes to put these shoes on. */
@@ -130,7 +130,7 @@ export class RunnerRules extends OnSim {
 
   /** The shoes within a player's reach, whether they have the coins or not. */
   shoesHere(this: Sim, p: Player): RunSpot | undefined {
-    if (p.ghost || p.ride || p.crown || p.run || p.action) return undefined;
+    if (p.ghost || p.bones || p.ride || p.crown || p.run || p.action) return undefined;
     return this.runs.find((r) => r.nextAt === null && r.runner === null && within(p.pos, r.pos, RUN_REACH));
   }
 
@@ -162,7 +162,7 @@ export class RunnerRules extends OnSim {
       }
       if (r.runner === null) continue;
       const p = this.player(r.runner);
-      if (!p || p.ghost || p.ride) {
+      if (!p || p.ghost || p.bones || p.ride) {
         this.loseShoes(r, p);
         continue;
       }
@@ -230,7 +230,7 @@ export class RunnerRules extends OnSim {
     this.endRun(r, p);
   }
 
-  /** The runner died, left, or got on a bike or a zeppelin. That is no way out: whoever was closest has the stake. With nobody near they get it back. */
+  /** The runner died, left, was turned into a skeleton, or got on a bike or a zeppelin. That is no way out: whoever was closest has the stake. With nobody near they get it back. */
   loseShoes(this: Sim, r: RunSpot, p: Player | undefined) {
     const by = this.closestTo(r, RUN_NEAR, (q) => q !== p);
     if (by) this.payStake(r, p, by);

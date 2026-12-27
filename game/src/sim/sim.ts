@@ -102,6 +102,8 @@ export interface SimOptions {
   runs?: number;
   totems?: Partial<Record<TotemKind, number>>;
   storms?: StormKind[];
+  /** False: no bone curse, whatever the zone. */
+  curse?: false;
 }
 
 const ORDER_NAMES = Object.keys(ORDERS) as OrderName[];
@@ -150,6 +152,7 @@ export class Sim {
     this.setUpHerds(seed, opts);
     this.setUpStorms(seed, opts);
     this.setUpUpkeep(seed);
+    this.setUpCurses(seed, opts);
     this.setUpGolf(seed, opts);
     this.setUpRuns(seed, opts);
   }
@@ -189,6 +192,7 @@ export class Sim {
       pickTarget: null,
       pickProgress: 0,
       crown: null,
+      bones: null,
       run: null,
       kite: null,
       steal: null,
@@ -346,6 +350,7 @@ export class Sim {
     this.keepNeutralShacks();
     this.stepDecor();
     this.stepWar();
+    this.stepCurses();
     for (let i = this.dropped.length - 1; i >= 0; i--) if (this.dropped[i].until <= this.time) this.dropped.splice(i, 1);
     for (const p of this.players) {
       p.input.ritual = undefined;

@@ -183,7 +183,9 @@ export class TotemRules extends OnSim {
 
   /** The same, leaving out what p protects. */
   killRewards(this: Sim, p: Player, q: Player): boolean {
-    if (p.ghost || q.ghost || p === q) return false;
+    if (p.ghost || q.ghost || p === q || p.bones) return false;
+    // It brings no coins, but keeps a skeleton off you for a while.
+    if (q.bones) return !this.isDown(q);
     if (this.contracts.some((o) => o.kind === 'kill' && o.target === q.id && o.takers.includes(p.id))) return true;
     const k = p.quest?.kind;
     if (k === 'devil' && !this.samePack(p, q)) return this.killLoot(q) > 0;

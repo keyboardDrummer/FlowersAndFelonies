@@ -74,6 +74,8 @@ export interface Zone {
   botShacks: ShackKind[];
   /** One of a kind for this many players is enough there, for the kinds where that is not the usual number (playersPer in ../buildings). */
   playersPer?: Partial<Record<ShackKind, number>>;
+  /** Whether the bone curse breaks out there now and then (see rules/bones.ts). */
+  cursed?: boolean;
   terrain: Terrain;
   /** What the streams are there. Left out: water. */
   streams?: StreamKind;
@@ -161,7 +163,7 @@ export const ZONES: (Zone & { id: ZoneId })[] = [
     id: 'warzone',
     name: 'Frozen Hell',
     title: 'Frozen Hell',
-    blurb: 'Snowy forest cut by rivers of lava, with few bridges. Packs of devils that raid villages, thieves everywhere, the odd survival, and crowns whose coins others can take.',
+    blurb: 'Snowy forest cut by rivers of lava, with few bridges. Packs of devils that raid villages, thieves everywhere, the odd survival, crowns whose coins others can take, and now and then a curse that turns people into skeletons.',
     danger: 'Expect to die, often',
     multiplier: { soloSafe: 3, cooperativeSafe: 2.5, competitiveSafe: 2.5, competitiveRisky: 2, competitiveDangerous: 2 },
     games: { blooms: 1, mushrooms: 2, herds: 1, shootSpots: 1, ballFields: 1, crowns: 4, golf: 1, runs: 1 },
@@ -176,6 +178,7 @@ export const ZONES: (Zone & { id: ZoneId })[] = [
     botShacks: BOT_KINDS,
     villages: true,
     war: true,
+    cursed: true,
     // Four of each for 40 players, and two markets: villages to raid. They pay there.
     playersPer: { boots: 10, melee: 10, ranged: 10, fun: 20 },
     terrain: { hills: 1.3, boulders: 420, trees: 1500, grove: 0.95, open: 0.2, blossom: 0, bridgeEvery: 85 },

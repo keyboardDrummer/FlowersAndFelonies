@@ -24,6 +24,7 @@ type Class = 'dangerous' | 'risky' | 'safe' | 'errand' | 'ghost';
 /** What a player is doing: by what the activity itself lets them lose, not by what happens around it. */
 function classOf(p: Player, b: BotBrain, riskyCrowns = false): { cls: Class; what: string } {
   if (p.ghost) return { cls: 'ghost', what: 'ghost' };
+  if (p.bones) return { cls: 'dangerous', what: 'bones' };
   if (p.quest) return { cls: 'dangerous', what: p.quest.kind };
   if (p.duel) return { cls: 'dangerous', what: 'duel' };
   const m: string = b.mode;
@@ -93,7 +94,7 @@ describe.runIf(env.SHARE_ZONE)('what players do', () => {
     for (let t = 0; t < WARMUP + MEASURE; t += DT) {
       on = t >= WARMUP;
       ai.update(DT);
-      for (const p of sim.players) doing.set(p.id, classOf(p, ai.brainFor(p.id)!, sim.world.zone.riskyCrowns));
+      for (const p of sim.headcount()) doing.set(p.id, classOf(p, ai.brainFor(p.id)!, sim.world.zone.riskyCrowns));
       const devils = new Set(sim.players.filter((p) => p.quest?.kind === 'devil').map((p) => p.id));
       sim.step(DT);
       for (const e of sim.events) {
