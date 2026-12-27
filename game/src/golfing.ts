@@ -79,15 +79,15 @@ export function golfStatus(sim: Sim, me: Player, c: GolfCourse, name: (id: numbe
   const left = (t: number) => Math.max(0, Math.ceil(t - sim.time));
   if (c.phase === 'open') {
     const last = c.last && sim.time - c.last.at < 20 && c.last.finished.length ? ` · last hole: ${c.last.finished.slice(0, 3).map((f, i) => `${place(i)} ${name(f.player, f.name)} in ${strokes(f.strokes)}`).join(', ')}` : '';
-    return `${head} · the flag is ${Math.round(dist(c.tee, c.flag))} m from this tee: first in the hole wins ◉ ${pays[0]}${last}`;
+    return `${head} · the flag is ${Math.round(dist(c.tee, c.flag))} m from this tee: first in the hole wins ◉&nbsp;${pays[0]}${last}`;
   }
   if (c.phase === 'countdown') return `${head} · tee-off in <b>${left(c.startAt)} s</b>${ball ? ' · turn to the light at the flag, and get ready' : ''}`;
   const ends = c.endsAt === null ? '' : ` · <b class="warn">${left(c.endsAt)} s</b> left`;
   if (mine) return `${head}${ends} · you were <b>${place(c.finished.indexOf(mine))}</b>, in ${strokes(mine.strokes)}: <b>+${mine.pay}</b> · the next hole starts at this flag`;
   const next = pays[Math.min(c.finished.length, pays.length - 1)];
   if (!ball) return `${head}${ends} · ${c.endsAt === null ? 'they teed off already, but you can still join' : 'the next hole starts at its flag'}`;
-  const state = ball.state === 'lost' ? '<span class="warn">your ball is gone: it comes back where you hit it from</span>' : ball.strokes ? `${strokes(ball.strokes)} so far` : 'your ball lies at the tee';
-  return `${head}${ends} · ${state} · ${c.finished.length ? `${c.finished.length} in already` : 'nobody is in yet'}: next one in wins <b>◉ ${next}</b>`;
+  const state = ball.state === 'lost' ? '<span class="warn">your ball is gone: it comes back where you hit it from</span>' : ball.strokes ? `${strokes(ball.strokes)} so far` : sim.time - c.startAt < 4 ? '<b>Tee off!</b>' : 'your ball lies at the tee';
+  return `${head}${ends} · ${state} · ${c.finished.length ? `${c.finished.length} in already` : 'nobody is in yet'}: next one in wins <b>◉&nbsp;${next}</b>`;
 }
 
 /** What E or the attack button does for a golfer here, if anything. */
@@ -98,7 +98,7 @@ export function golfPrompt(sim: Sim, me: Player, shot: GolfShot | null): string 
   if (!ball) return '';
   const early = sim.courseOf(ball)?.phase === 'countdown' ? 'Wait for the tee-off. Then hold' : 'Hold';
   return shot
-    ? `${clubFor(shot.loft)} · let go of <kbd>F</kbd>/click to hit · right click: no`
+    ? `${clubFor(shot.loft)} · let go of <kbd>F</kbd>/click to hit · right click: stop`
     : `${early} <kbd>F</kbd>/click to swing back, let go to hit · look up for a higher ball, down at it to putt`;
 }
 
@@ -115,7 +115,6 @@ export function golfWays(sim: Sim, me: Player): { pos: Vec2; color: string; text
 /** A banner for what just happened in golf, or null. */
 export function golfBanner(sim: Sim, me: Player, e: { type: string; text: string; involves: number[] }): { html: string; bad?: boolean } | null {
   const mine = e.involves[0] === me.id;
-  if (e.type === 'golfStart' && e.involves.includes(me.id)) return { html: 'Tee off!<br><small>First in the hole wins</small>' };
   if (e.type === 'golfLost' && mine) return { html: 'Your ball is gone<br><small>It comes back where you hit it from</small>', bad: true };
   if (e.type === 'golfOut' && mine) return { html: 'Your golf ball was taken away<br><small>You left it alone for too long</small>', bad: true };
   if (e.type !== 'golfIn') return null;
