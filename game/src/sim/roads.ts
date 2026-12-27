@@ -205,6 +205,9 @@ export interface BuiltRoad extends Road {
   to: Shack;
   /** How far along the road each of its points is. */
   at: number[];
+  /** All of it is within `radius` of this point. */
+  middle: Vec2;
+  radius: number;
 }
 
 /** How far along a road each of its points is. */
@@ -262,7 +265,8 @@ export class RoadNet {
         let road = old.get(name);
         if (!road) {
           const plan = planRoad(this.world, from, to);
-          road = { ...plan, id: name, from, to, at: along(plan.points) };
+          const middle = wrap(plan.points[plan.points.length >> 1]);
+          road = { ...plan, id: name, from, to, at: along(plan.points), middle, radius: Math.max(...plan.points.map((p) => dist(p, middle))) };
         }
         this.roads.push(road);
         for (let i = 1; i < road.points.length; i++) this.addPiece(road.points[i - 1], road.points[i], ROAD_HALF_WIDTH);
@@ -284,7 +288,11 @@ export class RoadNet {
       points: Vec2[];
     }
     /** Per road: how far each of its points is along it, and its points closest to a and b. */
-    const lines = this.roads.map((r) => ({ r, at: r.at, on: nearest(r.points, a), off: nearest(r.points, b) }));
+    // (Only roads that can be on a way that is quicker: even all by road, the way over any point of it is too long for the others.)
+    const most = (direct - 3) * ROAD_SPEED;
+    const close = this.roads.filter((r) => dist(a, r.middle) + dist(b, r.middle) - 2 * r.radius < most);
+    if (!close.length) return null;
+    const lines = close.map((r) => ({ r, at: r.at, on: nearest(r.points, a), off: nearest(r.points, b) }));
     type Line = (typeof lines)[number];
     const ride = (l: Line, i: number, k: number) => Math.abs(l.at[i] - l.at[k]) / ROAD_SPEED;
     const piece = (l: Line, i: number, k: number) => (i <= k ? l.r.points.slice(i, k + 1) : l.r.points.slice(k, i + 1).reverse()).map(wrap);

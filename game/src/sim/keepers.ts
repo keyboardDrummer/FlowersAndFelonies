@@ -7,7 +7,8 @@
  * As a keeper, a bot runs the shops it built. Now and then it comes by to set each price to what earns the most from the
  * players around, given what others ask. In a zone with villages (see zones.ts) it builds its shops together: it either founds
  * a village where many customers are closer to it than to anyone else, or adds what is missing to one. A village gets
- * a town square from it, with a name, and roads from there: first to the other towns, and then to the games close by.
+ * a town square from it, with a name, and roads from there: to games close by, and then a
+ * network that spreads out like mold, furthest towards the other towns.
  */
 import { type BotBrain, enoughShacks } from './ai';
 import {
@@ -23,7 +24,7 @@ import {
   within,
   wrap,
 } from './math';
-import { ROAD_MAX } from './roads';
+import { ROAD_MAX, type RoadOption } from './roads';
 import {
   BUILD_DIST,
   BuildOrder,
@@ -146,7 +147,22 @@ const LOOK_EVERY = 6;
 /** ...and gives up after this long (on top of the walk), and then leaves it for a while. */
 const PATIENCE = 20;
 /** With this many roads from its square, it lays none to games any more. */
-const ROADS = 4;
+const ROADS = 2;
+/**
+ * The roads of a town spread out like mold: from any waypoint it has, to open ground this far from it (at least and at most, in
+ * meters) and at least so far from every other waypoint. What is closest to the square comes first, so it grows as a circle...
+ */
+const GROW_STEP = [22, 34];
+const GROW_GAP = 20;
+/** ...but each meter closer to another town counts for this much less, so it reaches further that way, with more branches... */
+const GROW_PULL = 0.5;
+/** ...until it is this far from the square, counted like that. */
+const GROW_RADIUS = 45;
+/** Where it comes this close to the roads of another town, the two are joined. */
+const GROW_JOIN = 45;
+/** So many spots it thinks of at a time, and for so many of the best it works out where the road would run. */
+const GROW_TRIES = 40;
+const GROW_PLANS = 4;
 /** Towns link up over a gap of at most this much (meters), with a waypoint about every so many meters: a bit less than a road can span. */
 const LINK_MAX = 180;
 const LINK_STEP = 50;
@@ -172,6 +188,8 @@ interface Errand {
   until: number;
   /** For a waypoint on the way to another town: the two waypoints it is to join. */
   joins?: [number, number];
+  /** For a waypoint that makes the network bigger: not when another is this close by now (meters). */
+  gap?: number;
 }
 
 /** The part of a bot that runs its shops. */
@@ -258,7 +276,7 @@ export class Keeper {
     if (this.errand || this.chore || sim.time < this.lookAt) return;
     if (this.upkeep()) return;
     this.lookAt = sim.time + LOOK_EVERY;
-    if (this.found() || this.link() || this.road()) return;
+    if (this.found() || this.road() || this.grow() || this.link()) return;
     if (!sim.world.zoneAt(me.pos).villages || me.coins < SHACK_COST * reserve) return;
     this.lookForPlace(shortages);
   }
@@ -383,10 +401,59 @@ export class Keeper {
   }
 
   /** Whether someone else was first with the link this errand is for: the two are joined, or a new waypoint stands about there. */
-  private linked({ joins, spot }: Errand): boolean {
+  private linked({ joins, gap, spot }: Errand): boolean {
     const { sim } = this;
+    if (gap) return sim.shacks.some((s) => isWaypoint(s.kind) && within(s.pos, spot, gap));
     if (!joins) return false;
     return sim.roads.joined(joins[0]).has(joins[1]) || sim.shacks.some((s) => isWaypoint(s.kind) && !joins.includes(s.id) && within(s.pos, spot, LINK_GAIN));
+  }
+
+  /** The other towns that still have a shop, close enough to join. */
+  private otherTowns(square: Vec2): Vec2[] {
+    const { shacks } = this.sim;
+    return shacks
+      .filter((t) => t.kind === 'town' && !within(t.pos, square, SQUARE) && within(t.pos, square, LINK_MAX) && shacks.some((s) => isShop(s.kind) && s.owner >= 0 && within(s.pos, t.pos, TOWN_REACH)))
+      .map((t) => t.pos);
+  }
+
+  /** It adds a waypoint to the roads of its town, somewhere at their edge (see GROW_STEP). */
+  private grow(): boolean {
+    const { sim, me, rng } = this;
+    const home = this.roads ? this.home() : undefined;
+    const hub = home && this.hub(home.square);
+    if (!hub || me.coins < SHACK_COST + WAYPOINT_COST + GROW_STEP[0]) return false;
+    const points = sim.shacks.filter((s) => isWaypoint(s.kind));
+    const joined = sim.roads.joined(hub.id);
+    const towns = this.otherTowns(hub.pos);
+    const far = (c: Vec2) => dist(c, hub.pos) - GROW_PULL * Math.max(0, ...towns.map((t) => dist(hub.pos, t) - dist(c, t)));
+    // (Not from the far side of a town it is joined to: that is for the keepers there.)
+    const mine = points.filter((s) => joined.has(s.id) && far(s.pos) < GROW_RADIUS);
+    if (!mine.length) return false;
+    const spots: { spot: Vec2; far: number }[] = [];
+    for (let i = 0; i < GROW_TRIES; i++) {
+      const spot = wrap(add(rng.pick(mine).pos, scale(fromHeading(rng.range(0, 2 * Math.PI)), rng.range(GROW_STEP[0], GROW_STEP[1]))));
+      const f = far(spot);
+      if (f < GROW_RADIUS && !points.some((s) => within(s.pos, spot, GROW_GAP))) spots.push({ spot, far: f });
+    }
+    spots.sort((a, b) => a.far - b.far);
+    let plans = 0;
+    for (const { spot } of spots) {
+      if (sim.spotProblem(spot, 'waypoint')) continue;
+      if (++plans > GROW_PLANS) return false;
+      const from = mine.reduce((a, b) => (dist(b.pos, spot) < dist(a.pos, spot) ? b : a));
+      // Branches do not cross.
+      const free = (r: RoadOption) => !r.problem && !r.points.some((p) => dist(p, spot) > 4 && dist(p, r.to.pos) > 6 && sim.roads.on(wrap(p)));
+      const roads = sim.roadOptions(spot, heading(sub(from.pos, spot))).filter(free);
+      const back = roads.find((r) => joined.has(r.to.id) && within(r.to.pos, spot, GROW_STEP[1] + 6));
+      if (!back) continue;
+      const on = roads.find((r) => !joined.has(r.to.id) && within(r.to.pos, spot, GROW_JOIN));
+      const cost = back.cost + (on?.cost ?? 0);
+      if (me.coins < SHACK_COST + WAYPOINT_COST + cost) continue;
+      this.goBuild({ kind: 'waypoint', turn: 0, links: on ? [back.to.id, on.to.id] : [back.to.id] }, spot, back.to.pos);
+      this.errand!.gap = GROW_GAP * 0.8;
+      return true;
+    }
+    return false;
   }
 
   /**
