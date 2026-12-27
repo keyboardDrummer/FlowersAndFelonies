@@ -1,6 +1,6 @@
 /**
- * How bots play the runner (see rules/runners.ts). In the swift shoes a bot stays just out of reach: close enough for the pot to
- * grow, and never where it can be shut in. Bots after a runner work together: the nearest one drives them, the others go around
+ * How bots play the runner (see rules/runners.ts). In the swift shoes a bot stays just out of reach: close enough to be
+ * paid, and never where it can be shut in. Bots after a runner work together: the nearest one drives them, the others go around
  * to where no one is yet, and once there is no wide way out left they all close in at once. Those further off sling stones at the runner for the nearest one to use. Humans who join in count as part of
  * the circle.
  */

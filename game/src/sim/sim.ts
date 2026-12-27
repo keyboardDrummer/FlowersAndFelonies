@@ -34,6 +34,7 @@ import {
   Player,
   REVENGE_REWARD,
   RULES,
+  RUN_STAKE,
   SimEvent,
   SURVIVAL_BOUNTY,
   SURVIVAL_PAY,
@@ -71,7 +72,8 @@ export function payIn(zone: Zone) {
     pass: zonePay(zone, 'cooperativeSafe', COINS_PER_PASS),
     crown: zonePay(zone, zone.riskyCrowns ? 'competitiveRisky' : 'competitiveSafe', COINS_PER_CROWN),
     mushroom: zonePay(zone, 'competitiveSafe', COINS_PER_MUSHROOM),
-    run: zonePay(zone, 'competitiveSafe', COINS_PER_RUN),
+    run: zonePay(zone, 'competitiveRisky', COINS_PER_RUN),
+    runStake: zonePay(zone, 'competitiveRisky', RUN_STAKE),
     deer: zonePay(zone, 'cooperativeSafe', COINS_PER_DEER),
     glass: zonePay(zone, 'competitiveSafe', COINS_PER_GLASS),
     // What is taken from other players, at most (see takeCoins).

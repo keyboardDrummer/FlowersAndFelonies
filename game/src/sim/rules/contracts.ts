@@ -18,6 +18,7 @@ import { Vec2, within } from '../math';
 import { shackSpec } from '../shacks';
 import type { Sim } from '../sim';
 import { OnSim } from './onSim';
+import { RUN_SHARE } from './runners';
 import type { Player } from './types';
 
 /** Only what belongs in a contract order. */
@@ -162,9 +163,11 @@ export class ContractRules extends OnSim {
     return !!target && target !== q && this.killRewards(q, target);
   }
 
-  /** Coins of p's that are set aside for contracts, and for the upkeep of waypoints: theirs again if nothing has to be paid. */
+  /** Coins of p's that are set aside for contracts, for the upkeep of waypoints, and as a runner's stake while nobody is around to have it: theirs again if nothing has to be paid. */
   setAside(this: Sim, p: Player): number {
     let sum = this.upkeepOf(p);
+    const run = this.runOf(p);
+    if (run && !this.chasers(run, RUN_SHARE).length) sum += run.stake;
     for (const o of this.contracts) {
       if (o.by === p.id) sum += o.held;
       if (o.takers.includes(p.id)) sum += o.stake;

@@ -20,12 +20,12 @@ import {
   RUN_CLOSE_PAY,
   RUN_GAP,
   RUN_HEAD_START,
-  RUN_KEEP,
   RUN_LINGER,
   RUN_NEAR,
   RUN_SECONDS,
   RUN_SHARE,
   RUN_SPEED,
+  RUN_STAKE,
   Sim,
 } from '../src/sim/sim';
 import { staminaMax } from '../src/sim/skills';
@@ -44,6 +44,7 @@ function setup(seed = 3) {
   const at = { ...run.pos };
   const join = (name: string, d: Vec2) => sim.addPlayer({ name, color: 0, skills, isHuman: true, pos: add(at, d) });
   const a = join('A', v(1, 0));
+  a.coins = 1000;
   const b = join('B', v(-12, 0));
   return { sim, run, at, a, b, join };
 }
@@ -112,7 +113,7 @@ describe('the runner', () => {
     expect(sim.events.some((e) => e.type === 'runCaught' && e.involves[0] === b.id && e.involves[1] === a.id)).toBe(true);
   });
 
-  it('the pot grows only with someone after them, faster up close, and not while they stand still', () => {
+  it('it takes a stake, and pays only with someone after them, more up close, and not while they stand still', () => {
     const { sim, run, a, b } = running();
     const from = { ...a.pos };
     const pays = (d: number) => {
@@ -123,40 +124,65 @@ describe('the runner', () => {
     expect(pays(RUN_NEAR + 5)).toBe(0);
     expect(pays(RUN_NEAR - 5)).toBe(sim.pay.run);
     expect(pays(RUN_CLOSE - 2)).toBe(sim.pay.run * RUN_CLOSE_PAY);
-    const before = run.pot;
+    expect(run.stake).toBe(RUN_STAKE);
+    expect(a.coins).toBe(1000 - RUN_STAKE + run.earned);
+    const before = run.earned;
     run.payAt = sim.time + DT;
     hold(sim, 2 * DT);
-    expect(run.pot).toBe(before + sim.pay.run * RUN_CLOSE_PAY);
-    // Not theirs yet.
-    expect(a.coins).toBe(0);
+    expect(run.earned).toBe(before + sim.pay.run * RUN_CLOSE_PAY);
+    expect(a.coins).toBe(1000 - RUN_STAKE + run.earned);
     hold(sim, RUN_LINGER);
     expect(sim.runPay(run)).toBe(0);
   });
 
-  it('caught, they keep half, and everyone close by shares the rest: no coins are made or lost by the catch', () => {
-    const { sim, run, a, b, join } = running();
-    const c = join('C', v(0, 0));
-    const far = join('Far', v(0, 0));
-    run.pot = 301;
-    put(c, add(a.pos, v(0, RUN_SHARE - 2)));
-    put(far, add(a.pos, v(0, RUN_SHARE + 5)));
-    put(b, add(a.pos, v(1, 0)));
-    hold(sim, DT);
-    expect(a.run).toBe(null);
-    expect(b.coins).toBe(c.coins);
-    expect(b.coins).toBe(Math.floor((301 * (1 - RUN_KEEP)) / 2));
-    expect(far.coins).toBe(0);
-    expect(a.coins + b.coins + c.coins).toBe(301);
+  it('caught, they keep what they earned, and everyone close by shares the stake: always as much, and no coins are made', () => {
+    for (const earned of [0, 700]) {
+      const { sim, run, a, b, join } = running();
+      const c = join('C', v(0, 0));
+      const d = join('D', v(0, 0));
+      const far = join('Far', v(0, 0));
+      a.coins = 1000 - RUN_STAKE + earned;
+      run.earned = earned;
+      put(c, add(a.pos, v(0, RUN_SHARE - 2)));
+      put(d, add(a.pos, v(0, 2 - RUN_SHARE)));
+      put(far, add(a.pos, v(0, RUN_SHARE + 5)));
+      put(b, add(a.pos, v(1, 0)));
+      hold(sim, DT);
+      expect(a.run).toBe(null);
+      expect(a.coins).toBe(1000 - RUN_STAKE + earned);
+      expect(c.coins).toBe(Math.floor(RUN_STAKE / 3));
+      expect(d.coins).toBe(c.coins);
+      expect(b.coins + c.coins + d.coins).toBe(RUN_STAKE);
+      expect(far.coins).toBe(0);
+      expect(run.stake).toBe(0);
+    }
   });
 
-  it('whoever stays free until the end gets it all, and new shoes come up elsewhere', () => {
+  it('without the coins for the stake nobody can put them on, and it does not make them poorer when the game is saved', () => {
+    const { sim, run, a, b } = setup();
+    a.coins = RUN_STAKE - 1;
+    hold(sim, DT, { [a.id]: { interact: true } });
+    expect(run.runner).toBe(null);
+    a.coins = RUN_STAKE;
+    hold(sim, DT, { [a.id]: { interact: true } });
+    expect(run.runner).toBe(a.id);
+    put(b, add(a.pos, v(RUN_SHARE + 5, 0)));
+    expect(a.coins + sim.setAside(a)).toBe(RUN_STAKE);
+    // Quitting is no way out while others are around.
+    put(b, add(a.pos, v(4, 0)));
+    expect(sim.setAside(a)).toBe(0);
+    sim.removePlayer(a.id);
+    hold(sim, DT);
+    expect(b.coins).toBe(RUN_STAKE);
+  });
+
+  it('whoever stays free until the end gets the stake back, and new shoes come up elsewhere', () => {
     const { sim, run, a, b, at } = running();
     // (B stands too far off to add to it.)
     put(b, sim.world.findLand(sim.rng, a.pos, RUN_NEAR + 10, RUN_NEAR + 30));
-    run.pot = 500;
     const id = run.id;
     hold(sim, RUN_SECONDS + 1);
-    expect(a.coins).toBe(500);
+    expect(a.coins).toBe(1000);
     expect(a.run).toBe(null);
     hold(sim, RUN_GAP + 0.5);
     expect(run.nextAt).toBe(null);
@@ -209,19 +235,21 @@ describe('the runner', () => {
     expect(slung(2)).toBeGreaterThan(0);
   });
 
-  it('a rider cannot catch them, and dying or riding ends it with half the pot', () => {
+  it('a rider cannot catch them, and dying ends it: whoever is around has the stake, or they get it back', () => {
     const s = running();
     s.b.ride = { vehicle: 1, seat: 'driver', phase: 'riding' } as unknown as Player['ride'];
     put(s.b, add(s.a.pos, v(1, 0)));
     expect(s.sim.touching(s.run)).toBe(undefined);
     s.b.ride = null;
-    put(s.b, add(s.a.pos, v(20, 0)));
-    s.run.pot = 200;
-    s.sim.kill(s.a, s.b, 'arrow');
-    hold(s.sim, DT);
-    expect(s.a.run).toBe(null);
-    expect(s.a.coins).toBe(200 * RUN_KEEP);
-    expect(s.b.coins).toBe(0);
+    for (const [d, has] of [[RUN_SHARE + 5, 0], [RUN_SHARE - 5, RUN_STAKE]] as const) {
+      const { sim, a, b } = running();
+      put(b, add(a.pos, v(d, 0)));
+      sim.kill(a, undefined, 'lightning');
+      hold(sim, DT);
+      expect(a.run).toBe(null);
+      expect(b.coins).toBe(has);
+      expect(a.coins).toBe(1000 - has);
+    }
   });
 
   it('a runner who leaves the game takes the shoes along, and new ones come', () => {
@@ -236,10 +264,10 @@ describe('the runner', () => {
     const there = new Sim(world, 3, only);
     const guest = new Guest();
     const wire = toWire({ ...makeSnapshot(sim) });
-    run.pot = 40;
+    run.earned = 40;
     patch(wire, diff(wire, toWire({ ...makeSnapshot(sim) })));
     guest.apply(there, wire as never);
-    expect(there.runs[0]).toMatchObject({ runner: a.id, pot: 40 });
+    expect(there.runs[0]).toMatchObject({ runner: a.id, earned: 40, stake: RUN_STAKE });
     expect(there.player(a.id)!.run).toBe(true);
   });
 
@@ -252,6 +280,7 @@ describe('the runner', () => {
       const ai = new AIDirector(sim, seed);
       botProfiles(6).forEach((b, i) => {
         const p = sim.addPlayer({ name: b.name, color: b.color, skills: b.skills, pos: world.findLand(sim.rng, add(sim.runs[0].pos, scale(fromHeading(i), 25)), 0, 4) });
+        p.coins = 2000;
         ai.add(p, b.personality).only = 'run';
       });
       for (let t = 0; t < 110; t += DT) {

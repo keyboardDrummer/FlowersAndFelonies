@@ -67,7 +67,7 @@ export const PLAYTESTS: Playtest[] = [
   {
     id: 'runner',
     label: 'Runner',
-    help: 'Swift shoes lie just ahead of you, and five AI players stand around. Press E to put the shoes on: you are faster than all of them, and the pot grows while they are after you. Stay free for a minute and a half and it is all yours. Or let someone else take them, and help to close every way out.',
+    help: 'Swift shoes lie just ahead of you, and five AI players stand around. Press E to put the shoes on: you stake 400 coins, are faster than all of them, and earn while they are after you. Stay free for a minute and a half and you get the stake back; caught, it is theirs. Or let someone else take them, and help to close every way out.',
   },
   {
     id: 'herding',
@@ -287,8 +287,10 @@ function runnerTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
   const me = sim.addPlayer({ name: opts.humanName, color: 0xffc83d, skills: opts.humanSkills, isHuman: true, pos: around(0, 7), tag: opts.humanTag ?? undefined });
   for (const [k, b] of botProfiles(5).entries()) {
     const p = sim.addPlayer({ name: b.name, color: b.color, skills: b.skills, pos: around(k + 1, 36) });
+    p.coins = 2000;
     ai.add(p, b.personality).only = 'run';
   }
+  me.coins = 2000;
   return { me, look: heading(sub(center, me.pos)), step: (dt) => ai.update(dt) };
 }
 

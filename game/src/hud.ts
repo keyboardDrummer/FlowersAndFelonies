@@ -41,7 +41,6 @@ import {
   PlayerInput,
   RitualKind,
   RUN_CLOSE,
-  RUN_KEEP,
   RUN_LINGER,
   RUN_NEAR,
   RUN_PAY_SECONDS,
@@ -614,7 +613,7 @@ export class Hud {
     const run = sim.runNear(me);
     const runner = run && !me.run ? sim.player(run.runner!) : undefined;
     if (runner)
-      compassRows.push(`<div class="seek">${arrow(runner.pos, ICON_COLORS.shoes)}<span>${escapeHtml(runner.name)} runs in the swift shoes · ◉ ${run!.pot} · ${Math.round(dist(me.pos, runner.pos))} m</span></div>`);
+      compassRows.push(`<div class="seek">${arrow(runner.pos, ICON_COLORS.shoes)}<span>${escapeHtml(runner.name)} runs in the swift shoes · ◉ ${run!.stake} · ${Math.round(dist(me.pos, runner.pos))} m</span></div>`);
     // The contracts of other players that you took: the way to what you protect, and whom to kill (Q shows where they are).
     for (const o of sim.contracts) {
       if (!o.takers.includes(me.id)) continue;
@@ -863,8 +862,13 @@ export class Hud {
     } else if (sim.takeableCrown(me)) {
       const wearer = sim.player(sim.takeableCrown(me)!.wearer ?? -1);
       prompt = wearer ? `Press <kbd>E</kbd> to take the crown from ${escapeHtml(wearer.name)}!` : 'Press <kbd>E</kbd> to take the crown, and hide';
-    } else if (sim.takeableShoes(me)) prompt = 'Press <kbd>E</kbd> to put on the <b>swift shoes</b>, and run: everyone will be after you';
-    else if (mark)
+    } else if (sim.shoesHere(me)) {
+      const stake = sim.runStake(sim.shoesHere(me)!);
+      prompt =
+        me.coins < stake
+          ? `The <b>swift shoes</b> take a stake of ◉ ${stake}: you have ◉ ${me.coins}`
+          : `Press <kbd>E</kbd> to stake <b>◉ ${stake}</b> and run in the <b>swift shoes</b>: you earn while others are after you, and whoever catches you gets the stake`;
+    } else if (mark)
       prompt = mark.problem
         ? `You cannot steal from ${escapeHtml(mark.victim.name)}: ${mark.problem}`
         : `Hold <kbd>E</kbd> to steal from ${escapeHtml(mark.victim.name)} · stay behind them for ${STEAL_SECONDS} s`;
@@ -1238,33 +1242,35 @@ export class Hud {
 
   /** How long a run still lasts, and what is at stake. */
   private runStakes(r: RunSpot): string {
-    return `<b class="run">Runner</b> · <b>${fmt(r.until - this.sim.time)}</b> left · <b>◉ ${r.pot}</b> in the pot`;
+    return `<b class="run">Runner</b> · <b>${fmt(r.until - this.sim.time)}</b> left · <b>◉ ${r.stake}</b> at stake`;
   }
 
   private runnerText(r: RunSpot): string {
     const { sim } = this;
-    if (sim.time < r.startsAt) return `<b class="run">Run!</b> Nobody can catch you for <b>${Math.ceil(r.startsAt - sim.time)} s</b>. You are faster than all of them: stay free for ${RUN_SECONDS} s and the pot is yours`;
+    if (sim.time < r.startsAt)
+      return `<b class="run">Run!</b> Nobody can catch you for <b>${Math.ceil(r.startsAt - sim.time)} s</b>. You are faster than all of them: stay free for ${RUN_SECONDS} s and you get your stake of <b>◉ ${r.stake}</b> back`;
     const pay = sim.runPay(r);
     const after = sim.chasers(r, RUN_NEAR).length;
+    const net = r.earned - r.stake;
     return (
-      `${this.runStakes(r)} · ` +
+      `${this.runStakes(r)} · earned <b>◉ ${r.earned}</b>: caught now, you ${net < 0 ? `lose <b>◉ ${-net}</b>` : `still gain <b>◉ ${net}</b>`} in all · ` +
       (sim.runLingers(r)
-        ? `<span class="warn">you have been here for over ${RUN_LINGER} s: move on, or the pot does not grow</span>`
+        ? `<span class="warn">you have been here for over ${RUN_LINGER} s: move on, or you earn nothing</span>`
         : pay
           ? `<b>+${pay}</b> every ${RUN_PAY_SECONDS} s${pay > this.here.run ? ', double with someone this close!' : `, double with someone within ${RUN_CLOSE} m`} · ${after} within ${RUN_NEAR} m`
-          : `<span class="warn">nobody within ${RUN_NEAR} m: the pot does not grow. Go and tease someone</span>`) +
-      ` · one touch and you keep only ${Math.round(RUN_KEEP * 100)}%`
+          : `<span class="warn">nobody within ${RUN_NEAR} m: you earn nothing. Go and tease someone</span>`)
     );
   }
 
   private chaserText(r: RunSpot, runner: Player): string {
     const { sim, me } = this;
-    if (sim.time < r.startsAt) return `<b class="run">Runner</b> · ${escapeHtml(runner.name)} put on the swift shoes, and has a head start of ${Math.ceil(r.startsAt - sim.time)} s: spread out!`;
-    const helps = within(me.pos, runner.pos, RUN_SHARE);
+    if (sim.time < r.startsAt)
+      return `<b class="run">Runner</b> · ${escapeHtml(runner.name)} put on the swift shoes, and has a head start of ${Math.ceil(r.startsAt - sim.time)} s: spread out! <b>◉ ${r.stake}</b> for whoever is around when they are caught`;
+    const near = sim.chasers(r, RUN_SHARE);
     if (r.stone?.by === me.id && sim.time < r.stone.until) return `${this.runStakes(r)} · <b>You hit ${escapeHtml(runner.name)}!</b> Someone else has to catch them now: you cannot for a moment`;
     return (
       `${this.runStakes(r)} · ${escapeHtml(runner.name)} is faster than you: do not run behind them, <b>cut them off together</b>, and stop them with a stone for someone close by. One touch is enough` +
-      ` · everyone within ${RUN_SHARE} m of the catch shares ${Math.round((1 - RUN_KEEP) * 100)}%${helps ? ' <b>(you are)</b>' : ''}`
+      (near.includes(me) ? ` · caught now, <b>◉ ${Math.floor(r.stake / near.length)}</b> for you` : ` · everyone within ${RUN_SHARE} m of the catch shares the stake`)
     );
   }
 
@@ -1286,11 +1292,11 @@ export class Hud {
       const name = (i: number) => escapeHtml(sim.player(e.involves[i])?.name ?? 'Someone');
       if (e.type === 'run' && e.involves[0] === me.id) this.pop(`Run!<br><small>Stay out of everyone's hands for ${RUN_SECONDS} seconds</small>`);
       else if (e.type === 'runWon' && e.involves[0] === me.id) this.pop(`You outran everyone: ◉ ${/\+(\d+)/.exec(e.text)?.[1] ?? 0}!`);
-      else if (e.type === 'runLost' && e.involves[0] === me.id) this.pop('You lost the swift shoes<br><small>You keep half of the pot</small>', 'threat');
+      else if (e.type === 'runLost' && e.involves[0] === me.id) this.pop(`You lost the swift shoes${/stake/.test(e.text) ? '<br><small>Whoever was around has your stake</small>' : ''}`, 'threat');
       else if (e.type === 'runCaught' && e.involves.includes(me.id)) {
-        const [, kept, each] = /keeps (\d+): (\d+) coins/.exec(e.text) ?? [];
-        if (e.involves[1] === me.id) this.pop(`${name(0)} caught you<br><small>You keep ◉ ${kept}</small>`, 'threat');
-        else this.pop(`${e.involves[0] === me.id ? 'You' : name(0)} caught ${name(1)}${+each > 0 ? `: ◉ ${each} for you!` : ': the pot was still empty'}`);
+        const [earned, lost, each] = (/earned (\d+) and lost (\d+): (\d+) coins/.exec(e.text) ?? []).slice(1).map(Number);
+        if (e.involves[1] === me.id) this.pop(`${name(0)} caught you<br><small>Earned ◉ ${earned}, lost your stake of ◉ ${lost}: ${earned < lost ? '−' : '+'}${Math.abs(earned - lost)}</small>`, 'threat');
+        else this.pop(`${e.involves[0] === me.id ? 'You' : name(0)} caught ${name(1)}: ◉ ${each} for you!`);
       }
     }
   }

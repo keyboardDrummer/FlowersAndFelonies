@@ -631,6 +631,8 @@ const PICKER_SEEN = 40;
 const SEARCH_COST = 55;
 /** A game with this many players (counting those on their way) is full: a bot not in it already looks for something else. */
 export const FULL = { crown: 8, ball: 6, shoot: 5 };
+/** A bot puts on the swift shoes with this many times the stake in its purse: losing it should not leave it with nothing. */
+const RUN_NERVE = 1.5;
 /** The same for a run: the runner and those after them. (Nobody is scolded for joining: the more, the sooner they are caught.) */
 export const RUN_FULL = 7;
 /** Looking for the crown, a bot expects whoever it saw running with it to be this much further on. */
@@ -1570,6 +1572,8 @@ export class BotBrain {
       for (const r of sim.runs) {
         if (r.nextAt !== null || !within(p.pos, r.pos, RUN_JOINS)) continue;
         const here = cur?.kind === 'run' && cur.id === r.id;
+        // Shoes nobody wears yet: only with coins to spare for the stake.
+        if (r.runner === null && p.coins < RUN_NERVE * sim.runStake(r)) continue;
         const others = this.crowd(`w${r.id}`, this);
         if (others >= RUN_FULL && !here) continue;
         // The light on them shows from afar. A lone chaser never catches anyone: the more there are already, the better, up to a point.
