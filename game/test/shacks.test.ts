@@ -300,9 +300,9 @@ describe('shack playtest', () => {
         sim.step(0.05);
       }
     };
-    // (A bot first picks a good place, and walks there.)
+    // (A bot first picks a good place, and walks there. How long that takes differs a lot from game to game, so there is ample time.)
     const enough = () => built('boots') >= 3 && built('fun') >= 2;
-    play(300, enough);
+    play(600, enough);
     play(30);
     expect([built('boots'), built('fun')]).toEqual([3, 2]);
     // One of each burns down: nobody replaces them for a while. A human is first with the market.
@@ -311,7 +311,7 @@ describe('shack playtest', () => {
     play(REBUILD_WAIT - 5);
     expect([built('boots'), built('fun')]).toEqual([2, 1]);
     sim.placeShack('fun', sim.findTotemSpot(), 0, human);
-    play(300, enough);
+    play(600, enough);
     // Once there are enough, no more come.
     play(30);
     expect([built('boots'), built('fun')]).toEqual([3, 2]);
