@@ -1293,12 +1293,16 @@ export class Hud {
     this.drawGoalPointer(ctx, size, cx, cz, range, k);
   }
 
-  /** Terrain, game spots, totems, flowers you can see and players, around (cx, cz). Marks are scaled by k. */
+  /**
+   * Terrain, game spots, totems, flowers you can see and yourself, around (cx, cz). Marks are scaled by k. Where other players are
+   * is not on the map, whatever you know about them: only in debug mode.
+   */
   private drawMap(c: HTMLCanvasElement, cx: number, cz: number, range: number, k: number) {
     const ctx = c.getContext('2d')!;
     const sim = this.sim;
     const w = sim.world;
     const me = this.me;
+    const debug = this.view.debug;
     const size = c.width;
     const s = size / (range * 2);
     // The short way from the center, also across the edges of the wrap-around map.
@@ -1349,6 +1353,7 @@ export class Hud {
       ctx.closePath();
       ctx.fill();
       for (const p of me.ghost ? [] : sim.fliers(st)) {
+        if (p !== me && !debug) continue;
         ctx.strokeStyle = hex(p.color);
         ctx.lineWidth = 1.5 * k;
         ctx.beginPath();
@@ -1456,7 +1461,8 @@ export class Hud {
     for (const o of sim.contracts) {
       const mine = o.kind === 'protect' && o.takers.includes(me.id);
       const at = mine ? sim.contractAt(o) : sim.openContract(me, o)?.at;
-      if (!at) continue;
+      // (Not one that hangs on a player: that would show where they are.)
+      if (!at || (o.shack === undefined && !debug)) continue;
       if (!mine) {
         drawIcon(ctx, ICONS.contract, tx(at.x) + 7 * k, tz(at.z) - 7 * k, 0.65 * k, ICON_COLORS.contract);
         continue;
@@ -1503,7 +1509,7 @@ export class Hud {
       drawIcon(ctx, ICONS.flower, tx(f.pos.x), tz(f.pos.z), 0.6 * k, hex(f.color));
     }
     for (const p of sim.players) {
-      if (!sim.canSeePlayer(me, p)) continue; // sneakers out of sight are not on the map either
+      if (p !== me && !debug) continue;
       ctx.globalAlpha = p.ghost ? 0.4 : p.hideWidth !== null ? 0.6 : 1;
       ctx.fillStyle = hex(p.color);
       ctx.strokeStyle = p.id === me.id ? '#000' : 'rgba(0,0,0,0.4)';
@@ -1514,8 +1520,8 @@ export class Hud {
       ctx.stroke();
       ctx.globalAlpha = 1;
     }
-    // Your duel opponent or your killer while the compass shows them.
-    for (const { foe } of sim.foeCompasses(me)) {
+    // Debug mode: who matters to you gets a ring. Your duel opponent or your killer while the compass shows them.
+    for (const { foe } of debug ? sim.foeCompasses(me) : []) {
       ctx.strokeStyle = FOE_COLOR;
       ctx.lineWidth = 2 * k;
       ctx.beginPath();
@@ -1525,7 +1531,7 @@ export class Hud {
     // Your own survival group or pack of devils always, other survivors while they are lit up. An orange ring, or a red one.
     const mates = this.mates();
     for (const q of sim.players) {
-      if (q === me || !(mates.includes(q) || sim.isRevealed(q))) continue;
+      if (!debug || q === me || !(mates.includes(q) || sim.isRevealed(q))) continue;
       ctx.strokeStyle = q.quest?.kind === 'devil' ? TOTEM_COLORS.devil : SURVIVOR_COLOR;
       ctx.lineWidth = 2 * k;
       ctx.beginPath();
@@ -1533,7 +1539,7 @@ export class Hud {
       ctx.stroke();
     }
     // Friends you sensed, as a green ring, also when they are out of sight.
-    for (const q of sim.sensedFriends(me)) {
+    for (const q of debug ? sim.sensedFriends(me) : []) {
       ctx.strokeStyle = FRIEND_COLOR;
       ctx.lineWidth = 2 * k;
       ctx.beginPath();
@@ -1553,10 +1559,10 @@ export class Hud {
     const sim = this.sim;
     const me = this.me;
 
-    // Point from the edge to what matters off the map: the totem your Sixth sense leads to, or who the compass points at.
+    // Point from the edge to what matters off the map: the totem your Sixth sense leads to (or, in debug mode, who the compass points at).
     const sought = me.seek ? sim.seekTarget(me) : undefined;
     const goalTotem = sought && sought.readyAt <= sim.time ? sought : undefined;
-    const goalFoe = sim.foeCompass(me);
+    const goalFoe = this.view.debug ? sim.foeCompass(me) : undefined;
     const goal = goalFoe ? goalFoe.pos : goalTotem?.pos;
     const goalColor = goalFoe ? FOE_COLOR : goalTotem ? TOTEM_COLORS[goalTotem.kind] : '';
     const dx = goal ? wrapDX(goal.x - cx) : 0;

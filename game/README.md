@@ -133,7 +133,7 @@ The start zone is a smaller map, 260 × 260 m instead of 320 × 320 m, with thre
 | Z | Build (1 to 9: shacks, a waypoint, a teleporter, a monument, a town square): then F or click places it, the wheel or Z turns it, X cancels |
 | M | Music on or off |
 | N | Radio: the next song you own (Shift+N: the one before) |
-| K | Debug mode on or off (only in your own private game or a playtest): shows the middle and the edge of each flower bloom (and on the map also where it is headed), every deer with a beam above it, red when it is cornered, every mushroom with a purple beam above it, every hidden crown with a gold beam (pink while someone wears it), and every pigeon, Sight or not, with a marker over it that shows through the leaves (yellow sitting, orange landing, blue up in the sky), also on the map |
+| K | Debug mode on or off (only in your own private game or a playtest): shows the middle and the edge of each flower bloom (and on the map also where it is headed), every deer with a beam above it, red when it is cornered, every mushroom with a purple beam above it, every hidden crown with a gold beam (pink while someone wears it), and every pigeon, Sight or not, with a marker over it that shows through the leaves (yellow sitting, orange landing, blue up in the sky), also on the map. Only in debug mode the maps show the other players too |
 | H / P | Manual (abilities, keys, the games and scoring; also on the start screen) / pause (pause only works when playing alone) |
 
 ## How the design doc rules map to the game
@@ -316,7 +316,7 @@ Sixth sense is a bar, like stamina (8 plus 1 per rank, refilling 0.3 plus 0.05 p
 (Q) costs 5. The totem finding spell (T) costs 5 for any quest totem or 8 for a devil or angel totem, and shows a
 compass to the nearest one for 30 s plus 3 s per rank; it ends when you are within 8 m, and moves on to the next
 one if someone takes yours first. A ghost senses the way to a revival totem for 4. Sensing your friends (G) costs 3
-and shows a compass to each friend in the game, and a ring around them on the map, for 20 s plus 2 s per rank. The
+and shows a compass to each friend in the game for 20 s plus 2 s per rank. The
 numbers live in `src/sim/skills.ts`.
 
 ### Friends
