@@ -9,12 +9,16 @@ import { SHACK_COST } from './shacks';
 import { Player, Sim } from './sim';
 import { Wardrobe } from './cosmetics';
 import { Skills } from './skills';
+import type { World } from './world';
+import { isZoneId, type Zone, type ZoneId } from './zones';
 
 export interface BotProfile {
   name: string;
   color: number;
   skills: Skills;
   personality: Personality;
+  /** The zone it likes best: it is only in games there, and in the mixed world. Left out: a bot for a world that is no zone in particular (playtests). */
+  favorite?: ZoneId;
   blurb: string;
 }
 
@@ -39,6 +43,7 @@ export const AI_PLAYERS: BotProfile[] = [
     color: 0x3f7fd9,
     skills: { sight: 5, sixthSense: 2, running: 5 },
     personality: near('pack hunter', 1, { reflex: 0.75 }),
+    favorite: 'average',
     blurb: 'a pack hunter: a steady all-rounder who hunts devils and joins gangs',
   },
   {
@@ -46,6 +51,7 @@ export const AI_PLAYERS: BotProfile[] = [
     color: 0xd9433f,
     skills: { sight: 2, sixthSense: 2, running: 8 },
     personality: near('lone wolf', 2),
+    favorite: 'warzone',
     blurb: 'a lone wolf: very fast, and fond of devil totems',
   },
   {
@@ -53,6 +59,7 @@ export const AI_PLAYERS: BotProfile[] = [
     color: 0x9b59b6,
     skills: { sight: 3, sixthSense: 7, running: 2 },
     personality: near('socialite', 3, { reflex: 0.85 }),
+    favorite: 'start',
     blurb: 'a socialite: a sixth-sense specialist with quick reflexes, always up for keep-up',
   },
   {
@@ -60,6 +67,7 @@ export const AI_PLAYERS: BotProfile[] = [
     color: 0xe68a00,
     skills: { sight: 7, sixthSense: 3, running: 2 },
     personality: near('hermit', 4),
+    favorite: 'start',
     blurb: 'a hermit: sharp eyes, slow legs, gathers flowers alone and hides from devils',
   },
   {
@@ -67,6 +75,7 @@ export const AI_PLAYERS: BotProfile[] = [
     color: 0x2bb673,
     skills: { sight: 5, sixthSense: 5, running: 2 },
     personality: near('socialite', 5),
+    favorite: 'average',
     blurb: 'a socialite: a careful searcher who likes company',
   },
   {
@@ -74,6 +83,7 @@ export const AI_PLAYERS: BotProfile[] = [
     color: 0x1fa5a5,
     skills: { sight: 3, sixthSense: 2, running: 7 },
     personality: near('lone wolf', 6, { careless: true, reflex: 0.5 }),
+    favorite: 'warzone',
     blurb: 'a lone wolf: fast and careless, sprints over flowers',
   },
 ];
@@ -89,12 +99,34 @@ const EXTRA_NAMES = [
   'Gerrit', 'Hugo', 'Ilja', 'Jet', 'Koen', 'Lieke', 'Mees', 'Noah', 'Otto', 'Puck', 'Rik', 'Sara', 'Thijmen', 'Ula',
   'Victor', 'Wendy', 'Yfke', 'Zara', 'Abel', 'Britt', 'Cor', 'Dana', 'Esmee', 'Fleur', 'Gwen', 'Henk', 'Ivo', 'Julia',
   'Kas', 'Luuk', 'Merel', 'Nout', 'Olivia', 'Pepijn', 'Ravi', 'Saar', 'Tim', 'Vos',
+  'Alba', 'Boaz', 'Coos', 'Dieke', 'Edo', 'Fien', 'Goof', 'Hebe', 'Ize', 'Joep', 'Karlijn', 'Lars-Jan', 'Mare', 'Nena',
+  'Okke', 'Pippa', 'Roel', 'Sanne', 'Tygo', 'Umar', 'Veerle', 'Willem', 'Yara-Lou', 'Ziva', 'Arie', 'Bodil', 'Cleo', 'Douwe',
+  'Eline', 'Floris', 'Gitte', 'Huub', 'Imke', 'Jip', 'Koos', 'Linde', 'Milan', 'Nele', 'Odin', 'Polle', 'Renske', 'Stijn',
+  'Tara', 'Uma', 'Viggo', 'Wiebe', 'Yelle', 'Zita', 'Anton', 'Bibi', 'Casper', 'Dunya', 'Evert', 'Frida', 'Gerda', 'Hein',
+  'Ilona', 'Jorre', 'Kato', 'Loek', 'Marit', 'Nanne', 'Ottilie', 'Peer', 'Rens', 'Suze', 'Tobias', 'Veda', 'Wolf', 'Zus',
 ];
 /**
  * Generated bots take turns. In this order the first eight bots, the named six included, are two of each, but that one of the hermits
  * is an artist. Every other hermit is: artists play like hermits, so the games stay in balance whatever they make.
  */
 const TYPE_CYCLE: BotType[] = ['artist', 'pack hunter', 'lone wolf', 'socialite', 'hermit', 'pack hunter', 'lone wolf', 'socialite'];
+
+/**
+ * The bots that favor each zone take turns like this, the named ones first: peaceful bots like the Meadows best and aggressive ones
+ * Frozen Hell, but every zone has some of either, for the games that take them (socialites herd deer, say). Midland is as mixed as
+ * TYPE_CYCLE, and so is the mixed world, whose four squares are one Meadows, one Frozen Hell and two Midlands.
+ */
+export const ZONE_TYPES: Record<ZoneId, BotType[]> = {
+  start: ['socialite', 'hermit', 'artist', 'pack hunter', 'socialite', 'lone wolf', 'artist', 'socialite'],
+  average: ['pack hunter', 'socialite', 'lone wolf', 'artist', 'pack hunter', 'lone wolf', 'socialite', 'hermit'],
+  warzone: ['lone wolf', 'lone wolf', 'pack hunter', 'socialite', 'pack hunter', 'lone wolf', 'hermit', 'pack hunter'],
+};
+/** Which of the generated bots (see extraBot) favor each zone: this one, and every so many further on. No bot is in two of them. */
+const ZONE_BOTS: Record<ZoneId, { first: number; step: number }> = {
+  start: { first: 0, step: 4 },
+  average: { first: 1, step: 2 },
+  warzone: { first: 2, step: 4 },
+};
 
 /** HSL (0..1 each) to a 0xRRGGBB colour. */
 function hsl(h: number, s: number, l: number): number {
@@ -107,9 +139,8 @@ function hsl(h: number, s: number, l: number): number {
 }
 
 /** AI players beyond the named six: varied names, colours, types and skill builds. */
-function extraBot(i: number): BotProfile {
+function extraBot(i: number, type = TYPE_CYCLE[i % TYPE_CYCLE.length], favorite?: ZoneId): BotProfile {
   const rng = new Rng(1000 + i * 7);
-  const type = TYPE_CYCLE[i % TYPE_CYCLE.length];
   // A valid build of 12 points, leaning toward what the type needs.
   const skills: Skills = { sight: 2, sixthSense: 2, running: 2 };
   const lean: (keyof Skills)[] = BOT_TYPES[type].aggression < 0.5 ? ['sight', 'sixthSense'] : ['running'];
@@ -124,16 +155,39 @@ function extraBot(i: number): BotProfile {
     color,
     skills,
     personality: near(type, 2000 + i * 7, { careless: rng.next() < 0.15, reflex: 0.5 + rng.next() * 0.35 }),
+    favorite,
     blurb: `${type === 'artist' ? 'an' : 'a'} ${type}`,
   };
 }
 
-/** The first n AI players: the named six, then generated ones. */
-export function botProfiles(n: number): BotProfile[] {
+/** The k-th of the bots that favor a zone, always the same one: the named ones first, then generated ones. */
+function zoneBot(zone: ZoneId, k: number): BotProfile {
+  const named = AI_PLAYERS.filter((b) => b.favorite === zone);
+  if (k < named.length) return named[k];
+  const { first, step } = ZONE_BOTS[zone];
+  return extraBot(first + step * (k - named.length), ZONE_TYPES[zone][k % ZONE_TYPES[zone].length], zone);
+}
+
+/**
+ * The first n AI players for a zone: those that favor it. In a mixed world each of its squares brings its own in turn, so bot i belongs
+ * in strip i % strips. Without a zone (playtests): the named six, then generated ones of every type.
+ */
+export function botProfiles(n: number, zone?: Zone): BotProfile[] {
+  const squares = (zone?.strips ?? [zone]).map((z) => z?.id).filter(isZoneId);
+  if (squares.length) {
+    const count = { start: 0, average: 0, warzone: 0 };
+    return Array.from({ length: n }, (_, i) => {
+      const id = squares[i % squares.length];
+      return zoneBot(id, count[id]++);
+    });
+  }
   const out = AI_PLAYERS.slice(0, n);
   for (let i = 0; out.length < n; i++) out.push(extraBot(i));
   return out;
 }
+
+/** How many AI players a private game gets when you ask for n: so many for each zone in it, so a mixed world has more, up to MAX_BOTS. */
+export const botsIn = (n: number, zone: Zone) => Math.min(MAX_BOTS, n * (zone.strips?.length ?? 1));
 
 /** The options for a game with this many bots. */
 export function worldOptionsFor(_bots: number) {
@@ -145,7 +199,7 @@ export function worldOptionsFor(_bots: number) {
 export interface SetupOptions {
   humanName: string;
   humanSkills: Skills;
-  /** How many AI players: the named six first, then generated ones. */
+  /** How many AI players (see botProfiles). */
   bots: number;
   /** The human's coins and clothes from earlier games. */
   wardrobe?: Wardrobe;
@@ -165,6 +219,10 @@ function handOutSavings(bots: Player[], rng: Rng) {
   for (const p of bots) if (rng.next() < SAVERS || p === lucky) p.coins += Math.round(rng.range(SAVINGS.min, SAVINGS.max));
 }
 
+/** Somewhere on dry land: in this strip of a mixed world, otherwise anywhere. */
+const landFor = (w: World, rng: Rng, strip: number) =>
+  w.mixed ? w.findLand(rng, v(strip * w.stripWidth, 0), 0, w.stripWidth * 0.7, strip) : w.findLand(rng, v(0, 0), 0, w.halfSize * 1.4);
+
 export function populate(sim: Sim, ai: AIDirector, opts: SetupOptions): Player {
   const sp = sim.world.spawnPoint;
   const human = sim.addPlayer({
@@ -176,10 +234,10 @@ export function populate(sim: Sim, ai: AIDirector, opts: SetupOptions): Player {
     wardrobe: opts.wardrobe,
     tag: opts.humanTag,
   });
-  const bots = botProfiles(Math.min(MAX_BOTS, opts.bots)).map((b, i) => {
-    // Anywhere on dry land across the map, so the start is not crowded.
-    const w = sim.world;
-    const pos = w.findLand(new Rng(sim.world.seed * 31 + i + 1), v(0, 0), 0, w.halfSize * 1.4);
+  const w = sim.world;
+  const bots = botProfiles(Math.min(MAX_BOTS, opts.bots), w.zone).map((b, i) => {
+    // Anywhere on dry land across the map, so the start is not crowded; in a mixed world, in its favorite zone.
+    const pos = landFor(w, new Rng(w.seed * 31 + i + 1), i % w.strips.length);
     const p = sim.addPlayer({ name: b.name, color: b.color, skills: b.skills, pos });
     ai.add(p, b.personality);
     return p;
@@ -201,17 +259,19 @@ export function fallbackPersonality(playerId: number): Personality {
   return near(TYPE_CYCLE[playerId % TYPE_CYCLE.length], 3000 + playerId, { reflex: 0.7 });
 }
 
-/** Adds one AI player (one whose name is not in the game yet), away from the humans. */
+/** Adds one AI player (one that favors a zone here, and is not in the game yet), away from the humans. */
 export function addBot(sim: Sim, ai: AIDirector, rng: Rng): Player {
   const taken = new Set(sim.players.map((p) => p.name));
-  const profile = botProfiles(MAX_BOTS + sim.players.length).find((b) => !taken.has(b.name))!;
+  const profile = botProfiles(MAX_BOTS + sim.players.length, sim.world.zone).find((b) => !taken.has(b.name))!;
   const w = sim.world;
   const humans = sim.players.filter((p) => p.isHuman);
-  let pos = w.findLand(rng, v(0, 0), 0, w.halfSize * 1.4);
+  const strips = w.strips.flatMap((z, k) => (z.id === profile.favorite ? [k] : []));
+  const strip = w.mixed ? rng.pick(strips) : 0;
+  let pos = landFor(w, rng, strip);
   // Of a few spots, the one furthest from any human, so nobody sees it appear.
   let bestGap = -1;
   for (let k = 0; k < 6; k++) {
-    const c = w.findLand(rng, v(0, 0), 0, w.halfSize * 1.4);
+    const c = landFor(w, rng, strip);
     const gap = Math.min(Infinity, ...humans.map((h) => dist(h.pos, c)));
     if (gap > bestGap) {
       bestGap = gap;

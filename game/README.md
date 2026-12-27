@@ -562,7 +562,12 @@ mean, and only when that player can see it (within 30 m, in view). Bots do not a
 
 The *Crowded bloom* and *Herding deer* playtests show both.
 
-The number of AI players is chosen on the start screen, up to 100. Bots prefer quiet
+Every bot has a **favorite zone** (`favorite` in `src/sim/roster.ts`). A game in one zone has only bots that favor it: mostly
+peaceful ones in the Meadows, mostly aggressive ones in Frozen Hell, and a bit of everything in Midland (`ZONE_TYPES`). The mixed world has
+the bots of all its squares, and each starts in its favorite zone; from there it goes where it likes.
+
+The number of AI players is chosen on the start screen, up to 100. In the mixed world it is that many for each of the four squares, with
+at most 100 in all. Bots prefer quiet
 places: every other player at or headed for a pigeon shoot makes it count as further away (for a team player, company there makes it count as closer, up to three others). A bloom does so for every player over
 four in it (themselves included), and in one that crowded they look every 10 s for something better to do.
 
