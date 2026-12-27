@@ -429,6 +429,18 @@ Players build roads (`src/sim/roads.ts`) out of waypoints, which are buildings l
 | Coming down | 3 hits; lightning does it no harm. It has no upkeep. A devil gets 100. The name goes with it |
 | Bots | Whoever has a shop in a village of two or more, and 600 coins, builds one in the middle, with a name from a list |
 
+### Trade
+
+| Rule | Detail |
+| --- | --- |
+| Crates of goods | A town with at least two shops puts one out on its square every 60 s, up to 5, while there is another town (`src/sim/crates.ts`, `src/sim/rules/crates.ts`). What is in it only tells which town it is from |
+| Pay | 60 coins for every 100 m between the two town squares, as the crow flies, times what risky games pay in the zone where it is sold (Frozen Hell ×2). For whoever brings it, whoever carried it before |
+| Selling | Walk to within 4.5 m of the middle of any other town square |
+| Carrying | On the head, with both hands: no sprinting, skating, fighting, kites, crown or riding. A road does make you faster. E takes a crate and puts it down |
+| Robbing | A stun, death or a skeleton that catches you makes you drop it. On the ground anyone can take it for 60 s. It makes no new coins: the same crate pays someone else |
+| A square that comes down | Its crates lie there for the taking |
+| Bots | Between two games, peaceful bots (50%) and aggressive ones (20%) fetch a crate from a town within 80 m if it pays (`src/sim/trader.ts`). Outside the Meadows, aggressive bots with a weapon go after someone with a crate (30 to 45%, one roll per crate) |
+
 ### Monuments
 
 | Rule | Detail |

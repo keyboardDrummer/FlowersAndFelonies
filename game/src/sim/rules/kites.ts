@@ -31,7 +31,7 @@ export class KiteRules extends OnSim {
 
   /** The storm someone could fly a kite at from where they are: the closest. */
   kiteStorm(this: Sim, p: Player): Storm | undefined {
-    if (p.ghost || p.ride || p.crown) return undefined;
+    if (p.ghost || p.ride || p.crown || p.crate !== null) return undefined;
     let best: Storm | undefined;
     const d = (s: Storm) => dist(p.pos, stormPos(s, this.time));
     for (const s of this.storms) if (d(s) <= kiteReach(s) && (!best || d(s) < d(best))) best = s;

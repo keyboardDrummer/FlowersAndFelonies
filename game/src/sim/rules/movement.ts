@@ -143,17 +143,27 @@ export class MovementRules extends OnSim {
     this.stepRitual(p, input);
 
     // Interact: revive or take a quest at a totem, start a shoot, pick a pocket, otherwise pick a flower.
-    const totem = input.interact ? this.usableTotem(p) : undefined;
-    const field = input.interact && !totem ? this.servable(p) : undefined;
-    const tee = input.interact && !totem && !field ? this.teeFor(p) : undefined;
+    // With a crate in their hands all E does is put it down; and a crate within reach goes first.
     if (!input.interact) this.grabbing.delete(p.id);
+    const crate = input.interact && (p.isHuman || input.haul) && !p.steal && !this.grabbing.has(p.id) && !this.robbing.has(p.id) ? this.takeableCrate(p) : undefined;
+    if (crate) this.takeCrate(p, crate);
+    else if (input.interact && p.crate !== null && !this.grabbing.has(p.id)) {
+      this.dropCrate(p, false);
+      this.grabbing.add(p.id);
+      this.unloading.add(p.id);
+    }
+    if (!input.interact) this.unloading.delete(p.id);
+    const interact = input.interact && p.crate === null && !this.unloading.has(p.id);
+    const totem = interact ? this.usableTotem(p) : undefined;
+    const field = interact && !totem ? this.servable(p) : undefined;
+    const tee = interact && !totem && !field ? this.teeFor(p) : undefined;
     if (!input.interact) this.robbing.delete(p.id);
     // A weapon on the ground goes first, but walking over one does not break off a theft under way.
-    const crown = input.interact && !totem && !field && !tee ? this.takeableCrown(p) : undefined;
-    const drop = input.interact && !tee && !crown && !p.steal && !this.robbing.has(p.id) && !this.grabbing.has(p.id) ? this.grabbable(p) : undefined;
-    const stealing = input.interact && !tee && !crown && !drop && !totem && !field && p.pickTarget === null && this.steal(p);
+    const crown = interact && !totem && !field && !tee ? this.takeableCrown(p) : undefined;
+    const drop = interact && !tee && !crown && !p.steal && !this.robbing.has(p.id) && !this.grabbing.has(p.id) ? this.grabbable(p) : undefined;
+    const stealing = interact && !tee && !crown && !drop && !totem && !field && p.pickTarget === null && this.steal(p);
     if (!stealing) p.steal = null;
-    const warping = this.teleport(p, input.interact && !tee && !crown && !drop && !totem && !field && !stealing, dt);
+    const warping = this.teleport(p, interact && !tee && !crown && !drop && !totem && !field && !stealing, dt);
     if (tee) {
       this.takeGolfBall(p, tee);
     } else if (crown) {
@@ -164,7 +174,7 @@ export class MovementRules extends OnSim {
       this.useTotem(p, totem);
     } else if (field) {
       this.serve(field, p);
-    } else if (input.interact && !p.ghost && !p.ride && !stealing && !warping) {
+    } else if (interact && !p.ghost && !p.ride && !stealing && !warping) {
       const mushroom = this.pickableMushroom(p);
       if (mushroom) this.pickMushroom(p, mushroom, dt);
       else this.pick(p, dt);
@@ -193,8 +203,10 @@ export class MovementRules extends OnSim {
     p.stamina = Math.min(p.stamina, max);
     if (p.exhausted && p.stamina >= Math.min(1, max)) p.exhausted = false;
     p.sneaking = !!input.sneak && !p.ghost && p.kite === null;
-    const skating = p.boots === 'skates' && !p.ghost;
-    p.sprinting = input.sprint && !skating && p.kite === null && !p.sneaking && moving && !p.exhausted && p.stamina > 0 && !p.ghost;
+    // (A crate is too heavy to run or skate with.)
+    const loaded = p.crate !== null;
+    const skating = p.boots === 'skates' && !p.ghost && !loaded;
+    p.sprinting = input.sprint && !skating && !loaded && p.kite === null && !p.sneaking && moving && !p.exhausted && p.stamina > 0 && !p.ghost;
     // Quiet boots: sneaking goes at walking speed, for as long as the stamina lasts.
     const quiet = p.boots === 'quiet' && p.sneaking && moving && !p.exhausted && p.stamina > 0 && p.pickTarget === null;
     if (p.sprinting || quiet) {

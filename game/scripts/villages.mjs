@@ -1,7 +1,8 @@
 /**
  * How many villages the start zone has, and how they compete (see balanceGuide.md), over many games.
  * Usage: npm run tune:villages [-- seeds, comma separated]   (JOBS=8: games at a time; VILLAGES=off: bots build where they
- * happen to be; ROADS=off: they lay no roads; DECOR=off: artists do not decorate)
+ * happen to be; ROADS=off: they lay no roads; DECOR=off: artists do not decorate;
+ * CRATES=off: towns put out no crates; MEASURE=600: seconds measured, instead of 1800)
  */
 import { spawn } from 'node:child_process';
 
@@ -52,4 +53,6 @@ if (sum('sided'))
 console.log(`  lightning: ${(sum('lightning') / minutes).toFixed(1)} bolts and ${(sum('struck') / minutes).toFixed(2)} deaths a minute, ${(sum('glass') / minutes).toFixed(2)} pieces of glass picked up; ${(sum('kite') / minutes).toFixed(2)} kites go up a minute`);
 for (const kind of ['light', 'big'])
   console.log(`  ${kind} storms: burn ${(sum(`burned ${kind}`) / minutes).toFixed(2)} shops a minute, are pulled ${pct(mean(`pulled ${kind}`))} of the time by ${(sum(`crew ${kind}`) / Math.max(1, sum(`crews ${kind}`))).toFixed(1)}, and have kites that do not move them ${pct(mean(`stuck ${kind}`))}; every 10 minutes they come over ${((10 * sum(`pulled over ${kind}`)) / minutes).toFixed(1)} shops while pulled and ${((10 * sum(`blown over ${kind}`)) / minutes).toFixed(1)} on the wind`);
+if (sum('cratesTaken'))
+  console.log(`  crates: ${(sum('cratesTaken') / minutes).toFixed(2)} leave a square a minute and ${(sum('cratesSold') / minutes).toFixed(2)} are sold, for ${(sum('crateCoins') / Math.max(1, sum('cratesSold'))).toFixed(0)} coins each; ${(sum('cratesLost') / minutes).toFixed(2)} are lost a minute and ${(sum('cratesDown') / minutes).toFixed(2)} put down, ${pct(sum('cratesRobbed') / Math.max(1, sum('cratesSold')))} are sold by someone who took it later; a crate is ${(sum('crateSeconds') / Math.max(1, sum('cratesSold'))).toFixed(0)} s under way; ${mean('cratesWaiting').toFixed(1)} wait; ${mean('carriers').toFixed(2)} players carry one at a time, ${pct(sum('carriersOnRoad') / Math.max(1e-9, sum('carriers')))} of that on a road, for ${(sum('crateCoins') / minutes / Math.max(1e-9, mean('carriers'))).toFixed(0)} coins a minute each; ${mean('bandits').toFixed(2)} are out to rob one`);
 console.log(`  upkeep: ${(sum('shopsOut') / minutes).toFixed(3)} shops and ${(sum('waypointsOut') / minutes).toFixed(2)} waypoints fall apart a minute`);

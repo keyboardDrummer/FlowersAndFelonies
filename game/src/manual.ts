@@ -80,6 +80,14 @@ import {
   WEAPON_SHARE,
 } from './sim/shacks';
 import {
+  COINS_PER_CRATE,
+  CRATE_DISTANCE,
+  CRATE_EVERY,
+  CRATE_LIES,
+  CRATE_SHOPS,
+  CRATE_STACK,
+} from './sim/crates';
+import {
   ANGEL_QUEST_SECONDS,
   BALL_DISPENSE_DELAY,
   BALL_PASS_DIST,
@@ -324,7 +332,7 @@ const GAME_TYPES: [GameType, string, string][] = [
   ['soloSafe', 'Solo, safe', 'flower hunt, pigeon shoot'],
   ['cooperativeSafe', 'Cooperative, safe', 'keep-up, herding'],
   ['competitiveSafe', 'Competitive, safe', 'golf, mushrooms; the hidden crown in the Meadows'],
-  ['competitiveRisky', 'Competitive, risky', 'pickpocketing: what a thief takes; the hidden crown outside the Meadows'],
+  ['competitiveRisky', 'Competitive, risky', 'pickpocketing: what a thief takes; bringing crates of goods to another town; the hidden crown outside the Meadows'],
   ['competitiveDangerous', 'Competitive, dangerous', 'devil, angel and survival quests, duels'],
 ];
 
@@ -365,6 +373,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>${iconTag('flower')}Flowers: only the ones you can see right now, in their own colours. Their blooms are not on the map</li>
         <li>${iconTag('mushroom')}Mushroom: only while you can see it</li>
         <li>${iconTag('deer')}Deer: only while you can see them</li>
+        <li>${iconTag('crate')}Crates of goods: at the towns that have some to trade, and any that lies on the ground close to you</li>
         <li>${iconTag('pigeon')}Pigeon shoot: where a flock of pigeons is now</li>
         <li>${iconTag('crown')}Hidden crown: where it lies, or where it was taken or last glinted, fading as that gets older</li>
         <li>${iconTag('golf')}Golf: the flag, with a line to it from its tee (the green dot), and your own ball (white)</li>
@@ -428,7 +437,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <tr><td><kbd>Shift</kbd></td><td>Sprint. Uses stamina.</td></tr>
         <tr><td><kbd>C</kbd></td><td>Sneak: move slower and stay hidden. Press again, or sprint, to stop.</td></tr>
         <tr><td><kbd>Space</kbd></td><td>Jump, about ${r1(JUMP_HEIGHT)} m high. Costs no stamina. The only way to touch a keep-up ball.</td></tr>
-        <tr><td><kbd>E</kbd> (hold)</td><td>Interact: start a game at its totem or post, pick a flower, take a crown, get a golf ball or a keep-up ball, pick a pocket while sneaking,
+        <tr><td><kbd>E</kbd> (hold)</td><td>Interact: start a game at its totem or post, pick a flower, take a crown, take a crate of goods or put it down, get a golf ball or a keep-up ball, pick a pocket while sneaking,
         take a totem's quest, come back to life at a revival totem (or for revenge at a judge totem), open a shack (a market also as a ghost), read a monument and donate, or pay for a waypoint's upkeep.</td></tr>
         <tr><td><kbd>X</kbd></td><td>Get on the bike next to you (or on its back, if someone drives it), or up the ladder of a zeppelin; or off the one you are on.</td></tr>
         <tr><td><kbd>F</kbd> or left click</td><td>Use what you hold, toward where you look: swing a blade, shoot a bow, raise the shield (hold to keep it up), or sling a stone. At your golf ball: hold to swing back, let go to hit.
@@ -877,6 +886,17 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>${VILLAGE_SHOPS} shops or more close together are a <b>village</b>. With a <b>town square</b> it gets a name, which whoever builds the square chooses, and its shops earn ${pct(TOWN_BOOST - 1)} more (see <i>Town squares</i>). The map (<kbd>Tab</kbd>) shows the towns, and how dear each village is.</li>
         <li>Anyone can build in any village, next to a rival if they like. Shops of different kinds help each other, and a road brings people sooner.</li>
       </ul>
+      <h4 id="trade">${iconTag('crate')}Trade</h4>
+      <p>Every town makes something of its own, such as cheese or garden gnomes, and other towns pay for it. Bring a crate from the square of one town to the square of
+      another, and you are paid <b>${COINS_PER_CRATE} coins for every ${CRATE_DISTANCE} m</b> between them (×1; it goes by the zone where you sell it).</p>
+      <ul>
+        <li>A town with at least ${CRATE_SHOPS} shops puts out a crate every ${CRATE_EVERY} s, up to ${CRATE_STACK}, as long as there is another town. Take one with <kbd>E</kbd>: they are for everyone.</li>
+        <li>Walk onto the square of any other town, and the crate is sold. The line at the top tells what each town pays.</li>
+        <li>It takes <b>both hands</b>, and it is heavy: you cannot sprint, skate, fight, fly a kite or ride with it. A <b>road</b> does help. <kbd>E</kbd> puts it down.</li>
+        <li><b>Anyone can rob you.</b> A stone that stuns you, or a blow that kills you, makes you drop it, and so does a skeleton that catches you. Then it is there for whoever takes it first, and whoever brings it to a town is paid, not you. So bring a friend with a weapon.</li>
+        <li>A crate on the ground is gone after ${CRATE_LIES} s. When a town square comes down, its crates lie there for the taking.</li>
+        <li>AI players trade too, the peaceful ones most. Outside the Meadows, the aggressive ones rob and kill for a crate; in the Meadows they leave you alone.</li>
+      </ul>
       <h4 id="war">Packs of devils</h4>
       <p>A devil totem takes a group. In <b>Frozen Hell</b> villages are where the people and the shops are, so that is where packs go.</p>
       <ul>
@@ -1014,6 +1034,8 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <tr><td>Pick a flower</td><td class="pts">+${COINS_PER_FLOWER}</td></tr>
         <tr><th>Mushrooms</th><th></th></tr>
         <tr><td>Pick a mushroom</td><td class="pts">+${COINS_PER_MUSHROOM}</td></tr>
+        <tr><th>Trade</th><th></th></tr>
+        <tr><td>Bring a crate of goods to a town ${CRATE_DISTANCE} m away (further pays more)</td><td class="pts">+${COINS_PER_CRATE}</td></tr>
         <tr><th>Herding</th><th></th></tr>
         <tr><td>A deer killed, to everyone around it each</td><td class="pts">+${COINS_PER_DEER}</td></tr>
         <tr><th>Pigeon shoot</th><th></th></tr>
