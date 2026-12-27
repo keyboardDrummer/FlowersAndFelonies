@@ -418,7 +418,7 @@ Players build roads (`src/sim/roads.ts`) out of waypoints, which are buildings l
 | Unused upkeep | Goes back to those who paid when the waypoint comes down, and to a player who leaves the game (the waypoint loses it). Teleporters have no upkeep |
 | In the game state | Only the waypoints and which ones they are connected to: every browser works out the same course from those and the land |
 | Teleporters | 1500 coins each. A waypoint that is also linked to one other teleporter, at any distance: hold E on it for 1.5 s. If one falls, the other can be linked to a new one. A devil gets +200 for one |
-| Bots | They lay roads from the middle of their villages to games close by, and walk along a road when that is quicker (seldom: see *Prices and villages* in `balanceGuide.md`). They put 30 coins at a time in their waypoints when less than 3 minutes are left. They do not use teleporters |
+| Bots | They lay roads from the middle of their villages: to games close by, and then a network that spreads out like mold, furthest towards the other towns, until the towns are joined. They walk along a road when that is quicker (seldom: see *Prices and villages* in `balanceGuide.md`). They put 30 coins at a time in their waypoints, and in those joined to their village, when less than 3 minutes are left. They do not use teleporters |
 
 ### Towns
 

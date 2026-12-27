@@ -5,6 +5,7 @@ import { dist, Vec2, within } from '../src/sim/math';
 import { populate, worldOptionsFor } from '../src/sim/roster';
 import {
   isShop,
+  isWaypoint,
   Shack,
   SHACK_COST,
   SHOP_UPKEEP,
@@ -147,6 +148,15 @@ describe.runIf(env.VILLAGES)('villages in the start zone', () => {
         add('shops', shops.length / secs);
         add('lone', (shops.length - inVillage.size) / secs);
         add('roads', sim.roads.roads.length / secs);
+        add('roadMeters', sim.roads.roads.reduce((sum, r) => sum + r.length, 0) / secs);
+        // Which villages have a road to each other: by the waypoint in the middle of each, how many of the others can be reached.
+        if (vs.length >= 2) {
+          const hubs = vs.map((v) => sim.shacks.find((s) => isWaypoint(s.kind) && within(s.pos, v.center, 8)));
+          const groups = hubs.map((h) => (h ? hubs.filter((x) => x && sim.roads.joined(h.id).has(x.id)).length : 1));
+          add('several', 1 / secs);
+          if (Math.max(...groups) >= 2) add('someJoined', 1 / secs);
+          if (Math.max(...groups) === vs.length) add('allJoined', 1 / secs);
+        }
         for (const s of sim.storms) {
           const { moves } = sim.pull(s);
           const n = sim.fliers(s).length;
