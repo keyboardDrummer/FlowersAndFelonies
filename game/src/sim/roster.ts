@@ -229,7 +229,7 @@ export function removeBot(sim: Sim, ai: AIDirector): boolean {
   let best: Player | undefined;
   let bestScore = -Infinity;
   for (const p of sim.players) {
-    if (p.isHuman) continue;
+    if (p.isHuman || sim.isZero(p)) continue;
     const gap = Math.min(1000, ...humans.map((h) => dist(h.pos, p.pos)));
     const busy = sim.bloomOf(p) || sim.rangeOf(p) || sim.crownNear(p) || p.quest ? 500 : 0;
     if (gap - busy > bestScore) {
@@ -246,7 +246,7 @@ export function removeBot(sim: Sim, ai: AIDirector): boolean {
 /** Keeps a public game at `crowd` players: one AI player less for every human. */
 export function balanceBots(sim: Sim, ai: AIDirector, crowd: number, rng: Rng) {
   const humans = sim.players.filter((p) => p.isHuman).length;
-  let bots = sim.players.length - humans;
+  let bots = sim.headcount().length - humans;
   const want = Math.max(0, crowd - humans);
   while (bots > want && removeBot(sim, ai)) bots--;
   for (; bots < want; bots++) addBot(sim, ai, rng);

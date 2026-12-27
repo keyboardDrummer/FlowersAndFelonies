@@ -58,6 +58,7 @@ export type Sfx =
   | 'pigeonHit'
   | 'thud'
   | 'bonk'
+  | 'bones'
   | 'flap'
   | 'loot'
   | 'glint'
@@ -830,6 +831,11 @@ export class Music {
         // An arrow landing in the ground or a tree.
         this.thunk(t, 0.18);
         this.quiver(t + 0.02, 0.04);
+        break;
+      case 'bones':
+        // A heap of dry bones: a clatter of short, hollow knocks that dies down.
+        this.noiseHit(t, 0.25, 0.08, 'bandpass', 1400, this.sfxBus);
+        [84, 79, 86, 77, 82, 75, 80, 72].forEach((n, i) => tone(n, 0.03 + i * 0.055 + (i % 3) * 0.012, 0.07, 'triangle', 0.13 - i * 0.012));
         break;
       case 'kill':
         this.noiseHit(t, 0.3, 0.2, 'lowpass', 500, this.sfxBus);

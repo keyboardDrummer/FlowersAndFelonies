@@ -81,6 +81,12 @@ import {
 } from './sim/skills';
 import { CROWN_COLOR, WorldView } from './render/view';
 import { buildingTag, escapeHtml } from './buildings/format';
+import {
+  BONE_COLOR,
+  bonesText,
+  bonesWarning,
+  pyramidCard,
+} from './bones';
 import { kiteText } from './kiting';
 import {
   drawIcon,
@@ -662,7 +668,8 @@ export class Hud {
     const stalking = me.sneaking && killsDeer(me.item) && sim.deer.some((d) => calm(d) && dist(me.pos, d.pos) <= DEER_SIGHT);
     const sg = range?.game;
     const q = me.quest;
-    if (me.ghost) {
+    if (me.bones) this.status.innerHTML = bonesText(sim, me);
+    else if (me.ghost) {
       const shop = this.nearestShack((s) => s.kind === 'fun');
       const killer = sim.canTakeRevenge(me) ? sim.player(me.revengeOn!) : undefined;
       this.status.innerHTML =
@@ -909,19 +916,31 @@ export class Hud {
     // Close to a storm: what Y does. With a kite up, that is all there is to say.
     const kite = this.placing || me.ritual || this.shopOpen() ? '' : kiteText(sim, me);
     if (kite) prompt = me.kite !== null || !prompt ? kite : `${prompt} · ${kite}`;
+    // A skeleton can do none of all that.
+    if (me.bones) prompt = '';
     this.prompt.innerHTML = prompt;
     this.prompt.style.display = prompt ? 'block' : 'none';
 
     // Leaderboard: the top 8, plus your own place if you are further down.
-    const rows = [...sim.players].sort((a, b) => b.coins - a.coins);
+    // (What the bone curse takes and gives shows only when it is over; skeleton zero is not a player.)
+    const has = (p: Player) => (p === me ? p.coins : sim.shownCoins(p));
+    const rows = sim.headcount().sort((a, b) => has(b) - has(a));
     const row = (p: Player, i: number) =>
-      `<div class="row${p.id === me.id ? ' me' : ''}"><span>${i + 1}.</span><span class="dot" style="background:${hex(p.color)}"></span><span class="name">${escapeHtml(p.name)}</span><span class="val">◉ ${p.coins + (p === me ? (unnoticed?.coins ?? 0) : 0)}</span></div>`;
+      `<div class="row${p.id === me.id ? ' me' : ''}"><span>${i + 1}.</span><span class="dot" style="background:${hex(p.color)}"></span><span class="name">${escapeHtml(p.name)}</span><span class="val">◉ ${has(p) + (p === me ? (unnoticed?.coins ?? 0) : 0)}</span></div>`;
     const myPlace = rows.indexOf(me);
     const html =
       `<div class="title">Coins${rows.length > 8 ? ` <small>(${rows.length} players)</small>` : ''}</div>` +
       rows.slice(0, 8).map(row).join('') +
       (myPlace >= 8 ? '<div class="row gap">…</div>' + row(me, myPlace) : '');
     if (this.boardHtml !== html) this.board.innerHTML = this.boardHtml = html;
+
+    // The whole pyramid, when the bone curse is over: for whoever had a part in it or is where it went about.
+    const last = sim.pyramids[sim.pyramids.length - 1];
+    if (this.shownPyramid === null) this.shownPyramid = last?.id ?? 0;
+    else if (last && last.id > this.shownPyramid) {
+      this.shownPyramid = last.id;
+      if (last.chain.some((l) => l.id === me.id) || last.smashers.some((x) => x.id === me.id) || sim.world.zoneAt(me.pos).cursed) this.showCard(pyramidCard(last, me), 40, 'wide');
+    }
 
     // Result card for games the player took part in.
     while (this.shownResults < sim.results.length) {
@@ -1066,6 +1085,9 @@ export class Hud {
       this.newsSeq = e.seq;
       if (!primed) continue;
       const own = e.involves[0] === this.me.id;
+      if (own && e.type === 'caught') this.pop(`☠ ${e.text}<br><small>Catch one to win it back, two to profit</small>`, 'threat');
+      if (own && (e.type === 'catch' || e.type === 'ribs')) this.pop(`☠ ${e.text}`);
+      if (own && e.type === 'ribsLost') this.pop(`☠ ${e.text}`, 'threat');
       if (own && e.type === 'steal') this.pop(escapeHtml(e.text.replace(this.me.name, 'You')));
       if (own && e.type === 'robbed') this.pop(`⚠ ${escapeHtml(e.text.replace(`${this.me.name} was`, 'You were'))}`, 'threat');
       if (own && e.type === 'law') this.pop('⚖ You left your revenge to the law<br><small>Someone else can go after your killer at the law totem here</small>');
@@ -1104,6 +1126,7 @@ export class Hud {
       const names = fresh.map((q) => `<b>${escapeHtml(q.name)}</b>`).join(' and ');
       this.pop(`⚠ ${names} ${fresh.every((q) => q.quest!.law === undefined) ? 'swore revenge on you' : `${fresh.length === 1 ? 'is' : 'are'} after you`}!`, 'threat');
     }
+    const bones = bonesWarning(sim, this.me);
     const lines = avengers.map(
       (q) => `⚠ <b>${escapeHtml(q.name)}</b> ${q.quest!.law === undefined ? 'is out for revenge on you' : `is after you for killing ${escapeHtml(sim.player(q.quest!.law)?.name ?? 'someone')}`} · ${fmt(q.quest!.until - sim.time)} · they take up to ${this.here.revenge} coins if they kill you`,
     );
@@ -1124,6 +1147,7 @@ export class Hud {
     // A devil close by, seen or not: you learn that one is near, not where (B → Find a devil shows the way).
     if (sim.devilNear(this.me))
       lines.push(`⚠ <span class="devil">A devil is nearby</span> (within ${DEVIL_WARN_RANGE} m) · <kbd>B</kbd> → Find a devil shows the way`);
+    if (bones) lines.unshift(bones);
     const html = lines.join('<br>');
     if (html !== this.threatHtml) {
       this.threatHtml = html;
@@ -1228,6 +1252,8 @@ export class Hud {
     this.foundTimer = window.setTimeout(() => (this.found.style.display = 'none'), 2600);
   }
 
+  private shownPyramid: number | null = null;
+
   private showResult(r: GameResult) {
     const reason = r.reason === 'cleared' ? 'No pigeons left.' : "Time's up.";
     const mine = r.picks[this.me.id] ?? 0;
@@ -1239,16 +1265,23 @@ export class Hud {
         return `<li>${escapeHtml(p ? p.name : 'Someone')}: ${n}</li>`;
       })
       .join('');
-    this.result.innerHTML =
+    this.showCard(
       '<button class="close" title="Close (X)">×</button>' +
       `<h2>Pigeon shoot over</h2><p class="why">${reason}</p>` +
       `<p>You hit <b>${mine}</b> of ${r.picked}${r.trampled ? ` (${r.trampled} flew off)` : ''} · <span class="big">+${r.earned?.[this.me.id] ?? 0}</span></p>` +
       `<p class="small">${this.here.pigeon} coins for a pigeon in a tree, ${this.here.flyingPigeon} for one in flight.</p>` +
-      (ranking ? `<ol class="ranking">${ranking}</ol>` : '');
+      (ranking ? `<ol class="ranking">${ranking}</ol>` : ''),
+    );
+  }
+
+  /** A card in the corner, for this many seconds. */
+  private showCard(html: string, seconds = 10, style = '') {
+    this.result.innerHTML = html;
+    this.result.className = style;
     this.result.style.display = 'block';
     this.result.querySelector('.close')!.addEventListener('click', () => this.closeResult());
     clearTimeout(this.resultTimer);
-    this.resultTimer = window.setTimeout(() => this.closeResult(), 10000);
+    this.resultTimer = window.setTimeout(() => this.closeResult(), seconds * 1000);
   }
 
   closeResult() {
@@ -1530,7 +1563,7 @@ export class Hud {
     for (const p of sim.players) {
       if (!sim.canSeePlayer(me, p)) continue; // sneakers out of sight are not on the map either
       ctx.globalAlpha = p.ghost ? 0.4 : p.hideWidth !== null ? 0.6 : 1;
-      ctx.fillStyle = hex(p.color);
+      ctx.fillStyle = hex(p.bones ? BONE_COLOR : p.color);
       ctx.strokeStyle = p.id === me.id ? '#000' : 'rgba(0,0,0,0.4)';
       ctx.lineWidth = (p.id === me.id ? 2 : 1) * k;
       ctx.beginPath();

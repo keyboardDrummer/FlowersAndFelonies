@@ -51,6 +51,12 @@ import {
   WEAPONS,
 } from './sim/weapons';
 import {
+  BONE_PRICE,
+  BONE_SMASHED,
+  BONE_SPEED,
+  BONE_THAW,
+} from './sim/rules/bones';
+import {
   CONTRACT_MAX_LIMIT,
   CONTRACT_MAX_MINUTES,
   CONTRACT_RANGE,
@@ -698,6 +704,31 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>Your coins you keep, unless your killer was paid to kill you: then they take some of them. Killing never makes new coins.</li>
         <li>Or, if someone other than a devil killed you, take revenge at a judge totem, which only ghosts see (see <i>Revenge</i>).</li>
         <li>After reviving you cannot be hit for ${REVIVE_SAFE_SECONDS} s.</li>
+      </ul>`,
+  },
+  {
+    id: 'bones',
+    title: 'The bone curse',
+    html: () => `
+      <p>Only in ${ZONES.filter((z) => z.cursed).map((z) => z.name).join(' and ')}. Now and then a skeleton rises somewhere, and nobody is told. Whoever it touches pays it
+      <b>${BONE_PRICE} coins</b> (or all they have, if that is less) and becomes a skeleton too: a pyramid scheme.</p>
+      <h4>As a skeleton</h4>
+      <ul>
+        <li>Touch people: each pays you ${BONE_PRICE}. One wins your own price back, and from the second on you <b>profit</b>. The coins stay in your ribs until the curse is over.</li>
+        <li>You have only your bare hands, and always go ${BONE_SPEED} m/s: faster than a walk, slower than a sprint. You never tire. You can still sneak.</li>
+        <li>Whoever hits you with a weapon takes <b>all that is in your ribs</b>. You get up again after ${BONE_SMASHED} s and can go on.</li>
+      </ul>
+      <h4>If you meet one</h4>
+      <ul>
+        <li>Hit it with a weapon: what is in its ribs is yours, if there is anything. A slingshot only stops it for a moment, and a raised shield keeps its hands off you.</li>
+        <li>Or sprint away. On a bike it can still touch you; aboard a zeppelin it cannot.</li>
+        <li>Or let it catch you, if you think it is early. Those who are caught first have the best chance to profit, those who are caught last hardly any.</li>
+      </ul>
+      <h4>What nobody knows</h4>
+      <ul>
+        <li>How many skeletons there are, and who they are: they all look the same. The first of all is <b>skeleton zero</b>, a computer player, and you cannot tell it from the others either.</li>
+        <li>When it ends: the curse thaws somewhere between ${BONE_THAW.min / 60} and ${BONE_THAW.max / 60} minutes after the first catch. Then everyone is themselves again, with their weapon and boots, and the whole pyramid is shown.</li>
+        <li>Until then the coins it took and gave do not show on the scoreboard.</li>
       </ul>`,
   },
   {

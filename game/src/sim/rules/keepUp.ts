@@ -132,7 +132,7 @@ export class KeepUpRules extends OnSim {
 
   /** Whether a player may touch the ball now: alive, and not the one who touched it last. */
   canTouch(this: Sim, p: Player, b: Ball): boolean {
-    return !p.ghost && p.id !== b.lastTouch;
+    return !p.ghost && !p.bones && p.id !== b.lastTouch;
   }
 
   /**

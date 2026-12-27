@@ -74,6 +74,8 @@ export interface Zone {
   botShacks: ShackKind[];
   /** One of a kind for this many players is enough there, for the kinds where that is not the usual number (playersPer in ../buildings). */
   playersPer?: Partial<Record<ShackKind, number>>;
+  /** Whether the bone curse breaks out there now and then (see rules/bones.ts). */
+  cursed?: boolean;
   terrain: Terrain;
   /** What the streams are there. Left out: water. */
   streams?: StreamKind;
@@ -176,6 +178,7 @@ export const ZONES: (Zone & { id: ZoneId })[] = [
     botShacks: BOT_KINDS,
     villages: true,
     war: true,
+    cursed: true,
     // Four of each for 40 players, and two markets: villages to raid. They pay there.
     playersPer: { boots: 10, melee: 10, ranged: 10, fun: 20 },
     terrain: { hills: 1.3, boulders: 420, trees: 1500, grove: 0.95, open: 0.2, blossom: 0, bridgeEvery: 85 },

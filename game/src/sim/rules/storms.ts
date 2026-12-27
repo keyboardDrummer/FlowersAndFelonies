@@ -127,7 +127,7 @@ export class StormRules extends OnSim {
         glass.splice(i, 1);
         continue;
       }
-      const p = this.players.find((q) => !q.ghost && !q.ride && within(q.pos, g.pos, GLASS_REACH));
+      const p = this.players.find((q) => !q.ghost && !q.bones && !q.ride && within(q.pos, g.pos, GLASS_REACH));
       if (!p) continue;
       glass.splice(i, 1);
       const pay = this.payAt(g.pos).glass;

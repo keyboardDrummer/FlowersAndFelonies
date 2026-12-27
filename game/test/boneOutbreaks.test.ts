@@ -1,0 +1,73 @@
+import { describe, expect, it } from 'vitest';
+import { AIDirector } from '../src/sim/ai';
+import { populate, worldOptionsFor } from '../src/sim/roster';
+import { boneProfit, Sim } from '../src/sim/sim';
+import { World } from '../src/sim/world';
+import { zoneOf } from '../src/sim/zones';
+
+/**
+ * How outbreaks of the bone curse go in Frozen Hell with 40 bots: plays a game until some of them are over, and prints one line of numbers.
+ * Too slow for every test run; scripts/bone-curse.mjs plays many games (node scripts/bone-curse.mjs 1,2,3,4).
+ */
+const env = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env ?? {};
+const DT = 1 / 20;
+const WARMUP = 240;
+const OUTBREAKS = Number(env.OUTBREAKS ?? 2);
+
+describe.runIf(env.BONES)('outbreaks of the bone curse', () => {
+  it('measure', () => {
+    const seed = Number(env.SEED ?? 1);
+    const sim = new Sim(new World(seed, undefined, zoneOf('warzone')), seed + 1, worldOptionsFor(40));
+    const ai = new AIDirector(sim, seed + 2);
+    const human = populate(sim, ai, { humanName: 'H', humanSkills: { sight: 4, sixthSense: 4, running: 4 }, bots: 40 });
+    sim.removePlayer(human.id);
+    const c = sim.curses[0];
+    c.riseAt = WARMUP;
+    const out: object[] = [];
+    let curve: number[] = [];
+    let joined = 0;
+    let first = 0;
+    let smashes = 0;
+    let shields = 0;
+    let seq = 0;
+    let quiet = 0;
+    let done = 0;
+    let coinsBefore = 0;
+    while (done + quiet < OUTBREAKS && sim.time < WARMUP + OUTBREAKS * 700) {
+      const was = c.riseAt === null;
+      const willing = new Set(ai.brains.filter((b) => !b.player.bones && b.bones.joining).map((b) => b.player.id));
+      ai.update(DT);
+      sim.step(DT);
+      for (const e of sim.events) {
+        if (e.seq <= seq) continue;
+        seq = e.seq;
+        if (e.type === 'smash') smashes++;
+        if (e.type === 'block' && /skeleton/.test(e.text)) shields++;
+        if (e.type === 'caught' && willing.has(e.involves[0])) joined++;
+      }
+      if (!was && c.riseAt === null) {
+        [curve, joined, first, smashes, shields] = [[], 0, 0, 0, 0];
+        coinsBefore = sim.headcount().reduce((a, p) => a + p.coins, 0);
+      }
+      if (c.riseAt === null && c.thawAt !== null) {
+        first ||= sim.time - c.since;
+        if (sim.time - c.since - first >= curve.length * 30) curve.push(c.chain.length - 1);
+      }
+      if (was && c.riseAt !== null) {
+        const x = sim.pyramids[sim.pyramids.length - 1];
+        if (x && x.at === sim.time) {
+          done++;
+          const caught = x.chain.slice(1);
+          out.push({
+            caught: caught.length, first, lasted: sim.time - c.since - first || 0, curve, joined, smashes, shields,
+            nets: caught.map(boneProfit), paid: caught.map((l) => l.paid), took: x.chain.map((l) => l.took), smashed: x.chain.map((l) => l.smashed), catches: x.chain.map((l) => l.caught),
+            living: sim.headcount().filter((p) => !p.ghost).length, smashers: x.smashers.length, coinsBefore,
+          });
+        } else quiet++;
+        c.riseAt = sim.time + 150;
+      }
+    }
+    console.log(`RESULT ${JSON.stringify({ seed, quiet, out })}`);
+    expect(done + quiet).toBeGreaterThan(0);
+  }, 600_000);
+});

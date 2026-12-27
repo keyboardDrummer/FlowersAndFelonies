@@ -62,7 +62,7 @@ export class CrownRules extends OnSim {
 
   /** The crown a player has something to do with, if any: the one they wear, or the nearest one last known to be around here. */
   crownNear(this: Sim, p: Player): CrownSpot | undefined {
-    if (p.ghost) return undefined;
+    if (p.ghost || p.bones) return undefined;
     if (p.crown) return this.crowns.find((c) => c.wearer === p.id);
     let best: CrownSpot | undefined;
     for (const c of this.crowns)
@@ -72,7 +72,7 @@ export class CrownRules extends OnSim {
 
   /** Who may be looking for the crown: everyone alive around its wearer, wherever that is. */
   crownSeekers(this: Sim, c: CrownSpot): Player[] {
-    return this.players.filter((p) => !p.ghost && p.id !== c.wearer && within(p.pos, c.pos, CROWN_HUNT));
+    return this.players.filter((p) => !p.ghost && !p.bones && p.id !== c.wearer && within(p.pos, c.pos, CROWN_HUNT));
   }
 
   /** The crown a player can take right now, if any: from the ground, or off the head of someone they see. */
@@ -123,7 +123,7 @@ export class CrownRules extends OnSim {
         continue;
       }
       if (c.wearer === null) continue;
-      if (!p || p.ghost || p.ride) {
+      if (!p || p.ghost || p.bones || p.ride) {
         this.dropCrown(c, p);
         continue;
       }
