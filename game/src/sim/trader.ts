@@ -3,7 +3,12 @@
  * another one, if that pays about as well as playing. And where bots fight, the aggressive ones rob whoever carries one, and
  * those who come across a crate on the ground may take it.
  */
-import { type BotBrain, killer, lean, type Lean } from './ai';
+import {
+  type BotBrain,
+  killer,
+  lean,
+  type Lean,
+} from './ai';
 import { Crate, CRATE_DOOR, CRATE_REACH } from './crates';
 import { dist, Rng, within } from './math';
 import type { Vec2 } from './math';
@@ -14,7 +19,7 @@ import { WALK_SPEED } from './skills';
 /** The chance that it goes for a crate when it picks something new to do and one is worth it. Trading is for peaceful bots. */
 export const TRADE_WISH: Lean = { peaceful: 0.5, aggressive: 0.2 };
 /** The chance that it robs someone it sees with a crate (one roll per crate), where bots fight. A loner needs to share with nobody. */
-export const BANDIT_WISH: Lean = { peaceful: 0.03, aggressive: { solo: 0.7, team: 0.5 } };
+export const BANDIT_WISH: Lean = { peaceful: 0.03, aggressive: { solo: 0.45, team: 0.3 } };
 /** It thinks about it this often (seconds). */
 const LOOK_EVERY = 1;
 /** It fetches a crate from a square at most this far (meters), brings it at most this far, and picks up one from the ground from this far. */
@@ -164,7 +169,7 @@ export class Trader {
     const crate = sim.crateOf(me);
     // A fresh press each time: E still held from before does nothing.
     const press = () => {
-      input.interact = !me.input.interact;
+      input.interact = input.haul = !me.input.interact;
       return null;
     };
     if (crate) {

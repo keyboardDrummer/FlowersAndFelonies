@@ -37,6 +37,8 @@ export interface PlayerInput {
   interact: boolean;
   /** AI players only: what they hold E for is the pocket they are at (they may hold it for something else with someone in front of them). */
   pickpocket?: boolean;
+  /** AI players only: what they hold E for is the crate they are at. */
+  haul?: boolean;
   /** Pressed this tick: use Sixth sense on the nearest flower (a ghost: on the way to a revival totem). */
   sense: boolean;
   /** Pressed this tick: cast the totem finding spell for this kind of totem. */

@@ -94,7 +94,7 @@ export class CrateRules extends OnSim {
   }
 
   /** A town puts out another crate, if it has the shops for it, room on the stack, and somewhere to send it. */
-  private makeCrate(this: Sim, t: Shack, towns: Shack[]) {
+  makeCrate(this: Sim, t: Shack, towns: Shack[]) {
     const waiting = this.crates.filter((c) => c.from === t.id && c.slot !== null);
     if (waiting.length >= CRATE_STACK || towns.length < 2) return;
     if (this.shacks.filter((s) => s.owner >= 0 && isShop(s.kind) && within(s.pos, t.pos, TOWN_REACH)).length < CRATE_SHOPS) return;

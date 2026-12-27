@@ -2,17 +2,28 @@ import { describe, expect, it } from 'vitest';
 import { AIDirector, BOT_TYPES } from '../src/sim/ai';
 import {
   COINS_PER_CRATE,
+  Crate,
   CRATE_DISTANCE,
   CRATE_EVERY,
   CRATE_LIES,
   CRATE_STACK,
-  Crate,
   GOODS,
   goodsOf,
 } from '../src/sim/crates';
-import { add, dist, v, Vec2, wrap } from '../src/sim/math';
+import {
+  add,
+  dist,
+  v,
+  Vec2,
+  wrap,
+} from '../src/sim/math';
 import { Shack, ShackKind } from '../src/sim/shacks';
-import { emptyInput, Player, PlayerInput, Sim } from '../src/sim/sim';
+import {
+  emptyInput,
+  Player,
+  PlayerInput,
+  Sim,
+} from '../src/sim/sim';
 import { WALK_SPEED } from '../src/sim/skills';
 import { World } from '../src/sim/world';
 import { zoneOf } from '../src/sim/zones';
@@ -208,6 +219,19 @@ describe('bots and crates', () => {
     play(sim, ai, 240, () => (sold = sim.events.filter((e) => e.type === 'crateSold').length) > 0);
     expect(sold).toBeGreaterThan(0);
     expect(brains.some((b) => b.player.coins > 0)).toBe(true);
+  });
+
+  it('do not take a crate when they press E for something else', () => {
+    const { sim, home } = setup();
+    run(sim, CRATE_EVERY + 1);
+    const p = sim.addPlayer({ name: 'Bot', color: 0, skills });
+    p.pos = { ...sim.crates[0].pos };
+    run(sim, 0.2, [[p, { interact: true }]]);
+    expect(p.crate).toBe(null);
+    run(sim, 0.1);
+    run(sim, 0.2, [[p, { interact: true, haul: true }]]);
+    expect(p.crate).not.toBe(null);
+    expect(dist(p.pos, home.pos)).toBeLessThan(6);
   });
 
   it('rob someone with a crate where bots fight, but not in the Meadows', () => {

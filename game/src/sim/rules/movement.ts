@@ -143,7 +143,7 @@ export class MovementRules extends OnSim {
     // Interact: revive or take a quest at a totem, start a shoot, pick a pocket, otherwise pick a flower.
     // With a crate in their hands all E does is put it down; and a crate within reach goes first.
     if (!input.interact) this.grabbing.delete(p.id);
-    const crate = input.interact && !p.steal && !this.grabbing.has(p.id) && !this.robbing.has(p.id) ? this.takeableCrate(p) : undefined;
+    const crate = input.interact && (p.isHuman || input.haul) && !p.steal && !this.grabbing.has(p.id) && !this.robbing.has(p.id) ? this.takeableCrate(p) : undefined;
     if (crate) this.takeCrate(p, crate);
     else if (input.interact && p.crate !== null && !this.grabbing.has(p.id)) {
       this.dropCrate(p, false);

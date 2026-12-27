@@ -3,7 +3,14 @@
  * one to the square of another town is paid there, more for a longer way: also when someone else carried it first. So a crate is
  * worth protecting, and worth robbing, and robbing one makes no new coins: it only changes who is paid (see rules/crates.ts).
  */
-import { dist, fromHeading, scale, add, Vec2, wrap } from './math';
+import {
+  add,
+  dist,
+  fromHeading,
+  scale,
+  Vec2,
+  wrap,
+} from './math';
 import type { Shack } from './shacks';
 
 export interface Crate {
