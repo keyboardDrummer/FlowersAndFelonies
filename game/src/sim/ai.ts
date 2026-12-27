@@ -553,7 +553,7 @@ type Goal =
   /** The hole is the one it went for: it may stay for the next. */
   | { kind: 'golf'; course: GolfCourse; hole: number };
 
-/** The crowd key of a goal: f for picking flowers, s<arena id> for a shoot spot, b<arena id> for a keep-up field, c<id> for a hidden crown, g<id> for a golf course, t<id> for a totem. */
+/** The crowd key of a goal: f for picking flowers, s<arena id> for a shoot spot, b<arena id> for a keep-up field, c<id> for a game of hide and seek, g<id> for a golf course, t<id> for a totem. */
 const goalKey = (g: Goal) =>
   g.kind === 'hunt' ? 'f' : g.kind === 'shoot' ? `s${g.spot.arena.id}` : g.kind === 'ball' ? `b${g.field.arena.id}` : g.kind === 'crown' ? `c${g.id}` : g.kind === 'golf' ? `g${g.course.id}` : `t${g.totem.id}`;
 
@@ -3521,7 +3521,7 @@ export class BotBrain {
     this.explore(input);
   }
 
-  // ---- the hidden crown ------------------------------------------------------
+  // ---- hide and seek ---------------------------------------------------------
 
   /** Looks for whoever hides with the crown, or hides with it. */
   private playCrown(input: PlayerInput) {

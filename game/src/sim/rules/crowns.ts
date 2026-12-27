@@ -1,4 +1,4 @@
-/** The hidden crown: one hides with it, the others look for them (the rules in short, and the numbers, are in ../crown.ts). */
+/** Hide and seek: one hides with a crown, the others look for them (the rules in short, and the numbers, are in ../crown.ts). */
 import {
   CROWN_CLEAR,
   CROWN_CLOSE,

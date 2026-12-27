@@ -63,7 +63,7 @@ export const PLAYTESTS: Playtest[] = [
   },
   {
     id: 'crown',
-    label: 'Hidden crown',
+    label: 'Hide and seek',
     help: 'A crown lies some way ahead of you, and seven AI players come for it from all around. You are the closest. Take it (E) and hide (C) while they look for you, or find whoever has it.',
   },
   {
@@ -269,7 +269,7 @@ function fightTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
   };
 }
 
-// ---- the hidden crown -------------------------------------------------------------
+// ---- hide and seek ----------------------------------------------------------------
 
 function crownTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
   const w = sim.world;
