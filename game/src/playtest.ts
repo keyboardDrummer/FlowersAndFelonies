@@ -46,6 +46,8 @@ export interface Playtest {
   id: string;
   label: string;
   help: string;
+  /** The zone it is in (its id), if not the plain one. */
+  zone?: string;
 }
 
 export const PLAYTESTS: Playtest[] = [
@@ -115,6 +117,12 @@ export const PLAYTESTS: Playtest[] = [
     help: 'You and ten bots belong to your village, ten others to the one across the field. A devil totem stands close to each. Wait at yours for others: when anyone presses E, all in the ring are a pack at once. Then raid the other village together. Killing without a pack pays nothing, and your victim may take revenge.',
   },
   {
+    id: 'bones',
+    zone: 'warzone',
+    label: 'The bone curse',
+    help: 'Frozen Hell, with twenty bots, some of them armed, and skeleton zero already on its way. Its touch costs you coins and makes you a skeleton too: then catch others to win that back. Your sword puts a skeleton down for a while. When the curse thaws you see who caught whom, and a new one starts soon after.',
+  },
+  {
     id: 'roads',
     label: 'Roads and teleporters',
     help: 'A bridge over the river, a road that starts near it, two linked teleporters, and plenty of coins. Build waypoints (Z, 6): the digits turn the road to each waypoint around on and off, turning one shapes the curve. Try to get a road over the bridge. Press E on a waypoint to pay for its upkeep; the ones there have some of their owner in them, but one runs out soon. Hold E on a teleporter to go to the other one, or build two of your own (Z, 7).',
@@ -182,6 +190,8 @@ function setUp(id: string, sim: Sim, opts: PlaytestOptions): PlaytestRun {
       return decorTest(sim, opts);
     case 'village':
       return villageTest(sim, opts);
+    case 'bones':
+      return boneTest(sim, opts);
     case 'war':
       return warTest(sim, opts);
     case 'shacks':
@@ -422,6 +432,39 @@ function warTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
     step: (dt) => {
       totems.forEach((t, i) => (t.pos = { ...homes[i] }));
       run.step(dt);
+    },
+  };
+}
+
+// ---- the bone curse ----------------------------------------------------------------
+
+/** The next curse in the playtest starts this long after a thaw (seconds). */
+const CURSE_AGAIN = 25;
+
+/** You with a sword among twenty bots, half of them armed, where the bone curse breaks out at once, over and over. */
+function boneTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
+  const w = sim.world;
+  const seed = (Math.random() * 1e9) | 0;
+  const rng = new Rng(seed);
+  const at = sim.findTotemSpot();
+  const me = sim.addPlayer({ name: opts.humanName, color: 0xffc83d, skills: opts.humanSkills, isHuman: true, pos: at, tag: opts.humanTag ?? undefined });
+  me.coins = 500;
+  me.carried = me.item = 'sword';
+  const ai = new AIDirector(sim, seed);
+  botProfiles(20).forEach((b, i) => {
+    const p = sim.addPlayer({ name: b.name, color: b.color, skills: b.skills, pos: w.findLand(rng, at, 10, 50) });
+    p.coins = 200 + rng.int(0, 400);
+    if (i % 2) p.carried = p.item = (['sword', 'bow', 'axe', 'shield'] as const)[(i >> 1) % 4];
+    ai.add(p, b.personality);
+  });
+  const c = sim.curses[0];
+  const start = () => sim.raiseZero(c, w.findLand(rng, me.pos, 28, 40));
+  start();
+  return {
+    me,
+    step(dt) {
+      if (c.riseAt !== null) c.riseAt = Math.min(c.riseAt, sim.time + CURSE_AGAIN);
+      ai.update(dt);
     },
   };
 }

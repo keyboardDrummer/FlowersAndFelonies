@@ -65,6 +65,7 @@ import {
   TotemMemory,
   VOLLEY_WINDOW,
 } from './sim';
+import { BoneBot } from './boneBot';
 import { Decorator } from './decorator';
 import { decorSpec } from './decorations';
 import { bestShop, Keeper } from './keepers';
@@ -737,6 +738,8 @@ export class BotBrain {
   readonly golfer: Golfer;
   /** Decorates, if it is creative. */
   readonly decorator: Decorator;
+  /** Plays the bone curse, as a skeleton or as someone who sees one. */
+  readonly bones: BoneBot;
   /** A finding spell to cast this tick. */
   private castSeek: SeekKind | null = null;
   /** Where a ghost that knows no revival totem roams meanwhile. */
@@ -878,6 +881,7 @@ export class BotBrain {
     this.kiter = new Kiter(this, new Rng(player.id * 7907 + 5));
     this.golfer = new Golfer(this, new Rng(player.id * 7883 + 11));
     this.decorator = new Decorator(this, new Rng(player.id * 7901 + 7));
+    this.bones = new BoneBot(this, new Rng(player.id * 7873 + 13));
   }
 
   update(dt: number) {
@@ -886,9 +890,14 @@ export class BotBrain {
     this.buildWanted = null; // (left over if something came up: by now another bot may have built it)
 
     this.thinkTimer -= dt;
+    if (p.bones) {
+      this.haunt(input);
+      return;
+    }
     if (this.thinkTimer <= 0) {
       this.thinkTimer = THINK_INTERVAL;
       this.perceive();
+      this.bones.look();
       this.checkStuck();
       this.maybeAnswerDuel();
       this.maybeJoinSurvival();
@@ -900,6 +909,10 @@ export class BotBrain {
     this.goalTimer -= dt;
     // A bolt is about to land here: get away first, whatever else it was doing.
     if (this.dodgeLightning(input) || this.stormHabit(input)) {
+      p.input = input;
+      return;
+    }
+    if (this.minds(input)) {
       p.input = input;
       return;
     }
@@ -1036,6 +1049,50 @@ export class BotBrain {
       this.buildWanted = null;
     }
     p.input = input;
+  }
+
+  /** Under the bone curse: it goes after people, whatever it was doing before. */
+  private haunt(input: PlayerInput) {
+    const p = this.player;
+    if (this.thinkTimer <= 0) {
+      this.thinkTimer = THINK_INTERVAL;
+      this.checkStuck();
+    }
+    if (this.goal) {
+      this.headsFor(this.goal, null);
+      this.goal = null;
+    }
+    this.rage = this.stoneFor = this.hiding = this.shows = this.alert = null;
+    const to = this.bones.haunt(input);
+    if (to) this.moveTo(input, to, false);
+    p.input = input;
+  }
+
+  /** A skeleton close by: fight it, keep it off or run, or let it come. Returns whether it does something about it. */
+  private minds(input: PlayerInput): boolean {
+    const p = this.player;
+    const move = p.ghost ? null : this.bones.react();
+    if (!move) return false;
+    this.ritualWanted = null;
+    this.stoneFor = null;
+    if (move.do === 'fight' && weaponClass(p.item) === 'blade') {
+      // It comes by itself: stand ready, facing it, and swing in time.
+      input.face = input.aim = heading(sub(move.foe.pos, p.pos));
+      input.use = !this.mateInTheWay(move.foe) && this.bones.swings(move.foe);
+    } else if (move.do === 'fight') this.engage(input, move.foe);
+    else if (move.do === 'join') {
+      input.face = heading(sub(move.foe.pos, p.pos));
+      if (dist(p.pos, move.foe.pos) < 6) this.steer(input, move.foe.pos, false);
+    } else {
+      this.steer(input, move.to, p.stamina > 0.3);
+      if (move.do === 'shield') {
+        input.block = true;
+        input.hold = true;
+        input.use = p.item === 'shield' && !p.action && this.sim.time >= p.readyAt;
+        input.aim = input.face = heading(sub(move.foe.pos, p.pos));
+      }
+    }
+    return true;
   }
 
   /** Shows a human an emoji, and turns to them for a moment. */
@@ -2857,7 +2914,7 @@ export class BotBrain {
     const sim = this.sim;
     const p = this.player;
     // In anger it means only the one who angered it: everyone else is spared.
-    const mates = this.rage ? sim.players : p.quest?.kind === 'survival' ? sim.survivalGroup(p) : this.gang ? [...this.gang.members].map((id) => sim.player(id)) : p.quest?.kind === 'devil' ? sim.packOf(p) : this.mode === 'defend' ? sim.players.filter((m) => m.village === p.village && within(m.pos, p.pos, 25)) : this.team ? sim.players.filter((m) => within(m.pos, p.pos, 25)) : []; // (hunting deer is no reason to hit anyone)
+    const mates = 'bones' in q && q.bones ? sim.players.filter((m) => !m.bones && within(m.pos, p.pos, 40)) : this.rage ? sim.players : p.quest?.kind === 'survival' ? sim.survivalGroup(p) : this.gang ? [...this.gang.members].map((id) => sim.player(id)) : p.quest?.kind === 'devil' ? sim.packOf(p) : this.mode === 'defend' ? sim.players.filter((m) => m.village === p.village && within(m.pos, p.pos, 25)) : this.team ? sim.players.filter((m) => within(m.pos, p.pos, 25)) : []; // (hunting deer is no reason to hit anyone)
     if (!mates.length) return false;
     const toQ = heading(sub(q.pos, p.pos));
     const dq = dist(p.pos, q.pos);
@@ -3700,7 +3757,7 @@ export class BotBrain {
   /** Whether it can herd deer now: nothing else on its hands that it has to finish. */
   freeToHerd(): boolean {
     const p = this.player;
-    return botType(this.personality) === 'socialite' && !this.only && !p.ghost && !p.ride && !busy(p) && !p.ritual && !p.duelSeek && !this.shooting && !this.golfing && !this.gang && !this.hiding && !this.protecting && !p.crown;
+    return botType(this.personality) === 'socialite' && !this.only && !p.ghost && !p.bones && !p.ride && !busy(p) && !p.ritual && !p.duelSeek && !this.shooting && !this.golfing && !this.gang && !this.hiding && !this.protecting && !p.crown;
   }
 
   /** On its way to a survival gathering, which waits for nobody: not the time to start on something else. */
@@ -3930,7 +3987,7 @@ export class AIDirector {
     const w = sim.world;
     this.shortages = w.strips.map((zone, k) => {
       const here = (q: Vec2) => w.stripAt(q) === k;
-      const crowd = w.mixed ? sim.players.filter((q) => here(q.pos)).length : sim.players.length;
+      const crowd = w.mixed ? sim.headcount().filter((q) => here(q.pos)).length : sim.headcount().length;
       const short: { kind: ShackKind; share: number }[] = [];
       for (const kind of zone.botShacks) {
         const count = sim.shacks.filter((s) => s.kind === kind && s.owner >= 0 && here(s.pos)).length;
@@ -4018,6 +4075,7 @@ export class AIDirector {
   }
 
   update(dt: number) {
+    this.playZero();
     this.crowdTimer -= dt;
     if (this.crowdTimer <= 0) {
       this.crowdTimer = 0.5;
@@ -4040,6 +4098,21 @@ export class AIDirector {
     for (const b of this.brains) b.update(dt);
   }
 
+  /** Skeleton zero comes and goes by itself (see rules/bones.ts): it is played while it is there, like any bot that is a skeleton. */
+  private playZero() {
+    const { sim } = this;
+    if (!sim.curses.length) return;
+    for (const b of [...this.brains]) if (this.zeros.has(b.player.id) && sim.player(b.player.id) !== b.player) {
+      this.zeros.delete(b.player.id);
+      this.remove(b.player.id);
+    }
+    for (const p of sim.players) if (sim.isZero(p) && !this.zeros.has(p.id)) {
+      this.zeros.add(p.id);
+      if (!this.byPlayer.has(p.id)) this.add(p, { ...BOT_TYPES['pack hunter'] });
+    }
+  }
+  private readonly zeros = new Set<number>();
+
   /** Stop playing a bot (its player is about to leave the game). */
   remove(playerId: number) {
     const i = this.brains.findIndex((b) => b.player.id === playerId);
@@ -4057,7 +4130,7 @@ export class AIDirector {
   /** Whether a bot is free to be in a gang: alive, and with no quest but a devil's. */
   private canGang(b: BotBrain): boolean {
     const p = b.player;
-    return !p.ghost && !b.raid && !b.shooting && !b.protecting && !p.ritual && !p.duel && (!p.quest || p.quest.kind === 'devil');
+    return !p.ghost && !p.bones && !b.raid && !b.shooting && !b.protecting && !p.ritual && !p.duel && (!p.quest || p.quest.kind === 'devil');
   }
 
   /**
@@ -4214,7 +4287,7 @@ export class AIDirector {
   private canAsk(p: Player, h: Player): boolean {
     const { sim } = this;
     return (
-      h.isHuman && h !== p && !h.ghost && !h.ride && !busy(h) &&
+      h.isHuman && h !== p && !h.ghost && !h.bones && !h.ride && !busy(h) &&
       sim.time - (this.invitedAt.get(h.id) ?? -Infinity) >= INVITE_EVERY && sim.canSeePlayer(p, h)
     );
   }

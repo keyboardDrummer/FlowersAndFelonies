@@ -9,6 +9,7 @@
  * A new feature: write its file and add it in the three places below. What it does every tick goes in Sim.step.
  */
 import { BikeRules } from './bikes';
+import { BoneRules } from './bones';
 import { CombatRules } from './combat';
 import { ContractRules } from './contracts';
 import { CrownRules } from './crowns';
@@ -42,6 +43,7 @@ import { ZeppelinRules } from './zeppelins';
 import type { Sim } from '../sim';
 
 export * from './bikes';
+export * from './bones';
 export * from './combat';
 export * from './contracts';
 export * from './crowns';
@@ -76,6 +78,7 @@ export * from './zeppelins';
 
 export const RULES = [
   BikeRules,
+  BoneRules,
   CombatRules,
   ContractRules,
   CrownRules,
@@ -111,6 +114,7 @@ export const RULES = [
 /** Everything the features add to Sim. */
 export interface AllRules
   extends BikeRules,
+    BoneRules,
     CombatRules,
     ContractRules,
     CrownRules,

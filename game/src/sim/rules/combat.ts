@@ -174,7 +174,7 @@ export class CombatRules extends OnSim {
   }
 
   canBeHit(this: Sim, p: Player): boolean {
-    return !p.ghost && this.time >= p.safeUntil;
+    return !p.ghost && !this.isDown(p) && this.time >= p.safeUntil;
   }
 
   /** Whether a slingshot stone has a player stunned right now. */
@@ -462,6 +462,10 @@ export class CombatRules extends OnSim {
   }
 
   kill(this: Sim, q: Player, by: Player | undefined, how: 'sword' | 'arrow' | 'lightning', weapon?: Weapon) {
+    if (q.bones) {
+      this.smash(q, by);
+      return;
+    }
     // Up in a zeppelin: they fall out of it.
     const ship = this.aloft(q);
     if (ship) this.comeDown(q, ship);
