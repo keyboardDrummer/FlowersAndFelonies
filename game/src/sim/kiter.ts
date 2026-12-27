@@ -1,7 +1,7 @@
 /**
- * How bots fly kites (see kites.ts). A bot with a shop in a village that a storm is heading for tries to pull it away from there,
- * and bots around come to help whoever stands there with a kite and needs more of them, human or bot, on the same side. They
- * never aim a storm at someone else's shops.
+ * How bots fly kites (see kites.ts). A bot with a shop in a village that a storm is heading for goes there, and bots around come
+ * to help whoever has a kite up and needs more of them, human or bot. All of them do the same there, whoever owns the shops:
+ * they pull the storm away from the village nearest to it, and around any other behind that (see `wayOut`).
  */
 import type { BotBrain } from './ai';
 import { helps, KITE_LEG, kiteReach } from './kites';
@@ -19,7 +19,7 @@ import {
   wrap,
 } from './math';
 import { isShop, Shack } from './shacks';
-import { VILLAGE_LINK } from './shops';
+import { VILLAGE_LINK, villages } from './shops';
 import type { Player, PlayerInput, Sim } from './sim';
 import {
   Storm,
@@ -38,6 +38,14 @@ const THREAT = 4;
 /** ...if it is there within this long (seconds): a team needs longer to come together. It is pulled until it passes this much further away (meters). */
 const THREAT_SOON: Record<StormKind, number> = { light: 60, big: 90 };
 const CLEAR = 15;
+/** It looks this often which way the storm must go now (seconds). */
+const AIM_EVERY = 1;
+/** Ways this far to either side of straight away from the nearest village still lead away from it (radians). */
+const AWAY = (75 * Math.PI) / 180;
+/** A way is as good as one this much closer to other shops (meters): when it leads straight away from the nearest village, instead of past it... */
+const STRAIGHT = 15;
+/** ...and for each kite that pulls that way already, so that a team does not change its mind all the time. */
+const ALONG = 4;
 /** With this many kites on one side nobody else is needed, as long as the storm follows: for a team, one more than it takes. */
 const CREW: Record<StormKind, number> = { light: 1, big: 5 };
 /** The chance a bot goes to help, times its teamwork: decided once for each time a kite goes up. */
@@ -54,6 +62,8 @@ interface Job {
   storm: Storm;
   /** Which way the storm must go (radians). */
   way: number;
+  /** When it looks again which way that is. */
+  aimAt: number;
   /** Whose kite it came for, if it only helps. */
   mate?: number;
   /** It gives up at this time if the storm does not follow by then; and at this time in any case. */
@@ -110,20 +120,34 @@ export class Kiter {
     return false;
   }
 
-  /** The way to pull a storm: away from its shops, the shorter walk first, and along with who is pulling already. */
-  private wayOut(s: Storm): number {
-    const { sim, me } = this;
+  /**
+   * The way to pull a storm: away from the village nearest to it (a shop on its own counts as one), and of the ways that lead away
+   * from there, one that stays clear of all other shops. It has nothing to do with who asks, so everyone at a storm pulls the
+   * same way. Undefined when there are no shops.
+   */
+  private wayOut(s: Storm): number | undefined {
+    const { sim } = this;
     const c = stormPos(s, sim.time);
-    const shops = this.shops();
-    const mates = sim.fliers(s).filter((p) => p !== me);
-    let best = 0;
+    const shops = sim.shacks.filter((x) => x.owner >= 0 && isShop(x.kind));
+    if (!shops.length) return undefined;
+    const nearest = shops.reduce((a, b) => (dist(b.pos, c) < dist(a.pos, c) ? b : a));
+    const village = villages(sim.shacks).find((x) => x.shops.includes(nearest));
+    const others = shops.filter((x) => x !== nearest && !village?.shops.includes(x));
+    const away = heading(sub(c, village?.center ?? nearest.pos));
+    const fliers = sim.fliers(s);
+    const room = STORMS[s.kind].radius + CLEAR;
+    let best = away;
     let most = -Infinity;
-    for (let i = 0; i < 12; i++) {
-      const way = (i * Math.PI) / 6;
-      const to = wrap(add(c, scale(fromHeading(way), KITE_LEG * 1.5)));
-      const stand = wrap(add(c, scale(fromHeading(way), standAt(s))));
-      const score =
-        Math.min(60, ...shops.map((x) => dist(x.pos, to))) - 0.5 * dist(me.pos, stand) + (sim.world.isWater(stand) ? -20 : 0) + 15 * mates.filter((p) => helps(c, fromHeading(way), p.pos)).length;
+    for (let i = -5; i <= 5; i++) {
+      const way = away + (i / 5) * AWAY;
+      const dir = fromHeading(way);
+      // How close it comes to other shops on the way: also when it goes on after the last kite is down.
+      let clear = room;
+      for (const far of [0.5, 1, 1.5]) {
+        const to = wrap(add(c, scale(dir, KITE_LEG * far)));
+        for (const x of others) clear = Math.min(clear, dist(x.pos, to));
+      }
+      const score = clear + STRAIGHT * Math.cos(way - away) + ALONG * fliers.filter((p) => helps(c, dir, p.pos)).length;
       if (score > most) [best, most] = [way, score];
     }
     return best;
@@ -132,7 +156,7 @@ export class Kiter {
   private start(storm: Storm, way: number, mate?: number) {
     const { sim, me } = this;
     const walk = (1.5 * dist(me.pos, stormPos(storm, sim.time))) / 4 + 5;
-    this.job = { storm, way, mate, patience: sim.time + walk + ALONE[storm.kind], until: sim.time + walk + TIRED };
+    this.job = { storm, way, aimAt: sim.time + AIM_EVERY, mate, patience: sim.time + walk + ALONE[storm.kind], until: sim.time + walk + TIRED };
   }
 
   /** Whether it is off to a storm with its kite, or should be. `free`: whether it can leave what it is doing. */
@@ -157,21 +181,20 @@ export class Kiter {
     for (const s of sim.storms) {
       const c = stormPos(s, sim.time);
       if (within(me.pos, c, OWNER_COMES) && this.threatens(s)) {
-        this.start(s, this.wayOut(s));
+        this.start(s, this.wayOut(s)!);
         return true;
       }
       if (!within(me.pos, c, HELPER_COMES[s.kind])) continue;
       const { moves } = sim.pull(s);
       for (const p of sim.fliers(s)) {
         if (this.asked.has(p.id)) continue;
-        const side = sub(p.pos, c);
+        // It helps to get the storm away from the nearest village, also when that is not where the other one pulls it.
+        const way = this.wayOut(s) ?? heading(sub(p.pos, c));
+        const side = fromHeading(way);
         if (sim.fliers(s).filter((q) => helps(c, side, q.pos)).length >= CREW[s.kind] + (moves ? 0 : 1)) continue;
         this.asked.add(p.id);
         if (this.rng.next() >= HELPFUL * this.brain.personality.teamwork) continue;
-        // (Not if that brings the storm to a shop of its own.)
-        const to = wrap(add(p.pos, scale(fromHeading(heading(side)), KITE_LEG)));
-        if (this.shops().some((x) => within(x.pos, to, STORMS[s.kind].radius + THREAT + 10))) continue;
-        this.start(s, heading(side), p.id);
+        this.start(s, way, p.id);
         return true;
       }
     }
@@ -184,13 +207,18 @@ export class Kiter {
     if (!job) return null;
     const c = stormPos(job.storm, sim.time);
     const stand = standAt(job.storm);
-    // A helper stays on the side of whom it helps.
-    const mate = job.mate === undefined ? undefined : sim.player(job.mate);
-    if (mate) job.way = heading(sub(mate.pos, c));
+    if (sim.time >= job.aimAt) {
+      job.aimAt = sim.time + AIM_EVERY;
+      // (Without any shops it stays on the side of whom it helps.)
+      const mate = job.mate === undefined ? undefined : sim.player(job.mate);
+      job.way = this.wayOut(job.storm) ?? (mate ? heading(sub(mate.pos, c)) : job.way);
+    }
     const from = sub(me.pos, c);
     const turn = angleDiff(job.way, heading(from));
     const d = dist(me.pos, c);
     if (me.kite === null && Math.abs(turn) < 0.6 && d < kiteReach(job.storm) - 1) input.kite = true;
+    // On the wrong side by now: its kite comes down until it is around the storm.
+    if (me.kite !== null && Math.abs(turn) > Math.PI / 2) input.kite = true;
     // Not everyone in the same spot: a little to its own side.
     const own = job.way + (((me.id * 0.6180339887) % 1) - 0.5) * 0.5;
     if (Math.abs(turn) > 0.8 && d < stand + 15) {
