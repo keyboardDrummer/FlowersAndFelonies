@@ -223,6 +223,15 @@ A duel starts with a ritual instead of a totem: the player keeps still for 3 sec
 - **Keeping still.** During a ritual the bot stands still and does nothing else. If it spots someone armed nearby, it breaks the ritual off and carries on as usual.
 - **Fighting.** In a duel only the opponent counts. A bot fights them like a devil, with whatever it holds, when they are within 60 m and in sight. Otherwise it walks to where it last saw or sensed them, for up to 25 seconds. When that trail is cold, it keeps still for the compass ritual to sense them again, or gathers flowers until its Sixth sense allows the ritual.
 
+### The bone curse: skeletons and those who meet them
+
+In Frozen Hell a skeleton rises now and then (`rules/bones.ts`), and whoever it touches is one too. How bots play it is in `boneBot.ts`. Skeleton zero is played by the same code as any other skeleton, so nobody can tell it apart.
+
+- **As a skeleton** a bot goes after the nearest person it sees. Someone who faces it with a weapon counts as further away, and someone who holds a shield up to it much further. With 200 coins or more in its ribs, a careful bot stays away from anyone armed. With nobody in sight it wanders from one shop or game to the next.
+- **With a weapon** a bot fights a skeleton that comes close, and aggressive bots go after one from further away. With more than three around it runs.
+- **Without one** it sprints away, slings a stone if there is only one skeleton and still some way off, or holds up its shield.
+- **Letting itself be caught**: a few bots, mostly aggressive ones, let the skeleton come if they think it is early. They judge that only by what they saw: never more than one skeleton together, and the first of them less than 25 seconds ago. So they can be wrong, as players can.
+
 ### Thieves: someone else's pocket
 
 In every zone, but how often differs (`Zone.thieves`): most in Frozen Hell, half as often in Midland (the average zone), and about a third as often in the Meadows. A free bot that is not playing keep-up or on its way to a survival looks every 5 seconds for a pocket to pick within 24 m: the closest player who stands still or moves slowly, does not sneak, is no threat, and has at least 20 coins. Then it rolls whether it wants to. In Frozen Hell lone wolves always do, hermits 80% of the time, pack hunters and socialites 30%; elsewhere those chances are lower by the zone's share. It walks up, sneaks the last 14 m around them to their blind spot, and holds E for 2 seconds. It gives up after 25 seconds, or when it finds they were robbed just before, and then leaves pockets alone for 10 seconds.

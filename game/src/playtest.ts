@@ -46,6 +46,8 @@ export interface Playtest {
   id: string;
   label: string;
   help: string;
+  /** The zone it is in (its id), if not the plain one. */
+  zone?: string;
 }
 
 export const PLAYTESTS: Playtest[] = [
@@ -111,6 +113,7 @@ export const PLAYTESTS: Playtest[] = [
   },
   {
     id: 'bones',
+    zone: 'warzone',
     label: 'The bone curse',
     help: 'Frozen Hell, with twenty bots, some of them armed, and skeleton zero already on its way. Its touch costs you coins and makes you a skeleton too: then catch others to win that back. Or smash skeletons with your sword and take what is in their ribs. When the curse thaws you see who caught whom, and a new one starts soon after.',
   },
@@ -413,8 +416,6 @@ const CURSE_AGAIN = 25;
 /** You with a sword among twenty bots, half of them armed, where the bone curse breaks out at once, over and over. */
 function boneTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
   const w = sim.world;
-  const zone = { ...w.zone, cursed: true };
-  Object.assign(w, { zone, strips: [zone] });
   const seed = (Math.random() * 1e9) | 0;
   const rng = new Rng(seed);
   const at = sim.findTotemSpot();
@@ -428,7 +429,6 @@ function boneTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
     if (i % 2) p.carried = p.item = (['sword', 'bow', 'axe', 'shield'] as const)[(i >> 1) % 4];
     ai.add(p, b.personality);
   });
-  if (!sim.curses.length) sim.setUpCurses(seed, {});
   const c = sim.curses[0];
   const start = () => sim.raiseZero(c, w.findLand(rng, me.pos, 28, 40));
   start();

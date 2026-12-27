@@ -129,6 +129,19 @@ A starting point for how that divides over the types of games (only the shares a
 | Competitive risky | 10% | 25% | 25% |
 | Competitive dangerous | 0% | 25% | 50% |
 
+## The bone curse
+
+Decided: an infection game, only in the warzone, that works like a pyramid scheme. A skeleton touches someone, who pays it a fixed price and becomes a skeleton too. So one catch wins the price back, and from the second on they profit: good for those caught early, bad for those caught late. That gives skeletons a reason to catch, and people a reason to run, or to join when they think it is early.
+
+The point is that **nobody knows how late it is**:
+
+- The first skeleton ("skeleton zero") is a computer player, and nobody is told when it rises. Even the first one caught does not know that they are the first.
+- All skeletons look alike and have no name. There is no count, no clock and no news.
+- The scoreboard leaves out the coins the curse took and gave until it is over. (The number of players and bots leaves out skeleton zero.)
+- It ends at a random moment. Then everyone is themselves again, and the whole pyramid is shown: who caught whom, and who made a profit.
+
+People with a weapon can smash a skeleton and take what is in its ribs, without knowing beforehand whether there is anything. That is their way to earn from it, and it makes a skeleton that is ahead careful. It makes no new coins. The numbers are in `balanceGuide.md`.
+
 ## What games pay in each zone
 
 More risk, more reward. Every game has a base pay, which is higher for riskier types of games. The zone multiplies that base pay. The baseline, ×1, is the start zone for safe games, and the average zone for risky and dangerous games. Players who steal or duel in the start zone get ×1 too.

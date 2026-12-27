@@ -163,7 +163,7 @@ export const ZONES: (Zone & { id: ZoneId })[] = [
     id: 'warzone',
     name: 'Frozen Hell',
     title: 'Frozen Hell',
-    blurb: 'Snowy forest cut by rivers of lava, with few bridges. Packs of devils that raid villages, thieves everywhere, the odd survival, and crowns whose coins others can take.',
+    blurb: 'Snowy forest cut by rivers of lava, with few bridges. Packs of devils that raid villages, thieves everywhere, the odd survival, crowns whose coins others can take, and now and then a curse that turns people into skeletons.',
     danger: 'Expect to die, often',
     multiplier: { soloSafe: 3, cooperativeSafe: 2.5, competitiveSafe: 2.5, competitiveRisky: 2, competitiveDangerous: 2 },
     games: { blooms: 1, mushrooms: 2, herds: 1, shootSpots: 1, ballFields: 1, crowns: 4 },

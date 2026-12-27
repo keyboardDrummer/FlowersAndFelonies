@@ -21,6 +21,8 @@ import { hasShield, killsDeer as kills, weaponClass } from './weapons';
 const HUNT_RANGE = 60;
 /** ...and someone looking at it with a weapon in hand counts as this much further away. */
 const ARMED_COST = 12;
+/** ...and someone who holds a shield up to it as this much: it does not keep running into that. */
+const SHIELD_COST = 30;
 /** With this much in its ribs, a careful skeleton keeps this far from anyone armed. */
 const RICH = 2 * BONE_PRICE;
 const RICH_KEEPS = 14;
@@ -125,7 +127,7 @@ export class BoneBot {
     for (const q of people) {
       const d = dist(p.pos, q.pos);
       const faces = Math.cos(heading(sub(p.pos, q.pos)) - q.facing) > 0.5;
-      const cost = d + (armed(q) && faces ? ARMED_COST : 0) - (q.id === this.target ? 5 : 0) - (q.pickTarget !== null ? 4 : 0);
+      const cost = d + (armed(q) && faces ? ARMED_COST : 0) + (sim.shieldFaces(q, p.pos) ? SHIELD_COST : 0) - (q.id === this.target ? 5 : 0) - (q.pickTarget !== null ? 4 : 0);
       if (cost < least) {
         least = cost;
         best = q;

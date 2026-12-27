@@ -64,8 +64,9 @@ still to be confirmed or scrapped. Commands run in `game/`; `x.test.ts` means `n
 | G4 | Deer take three players to surround (alone it takes sneaking up while they have their backs to you, with a bow or a spear) | decided | `herding.test.ts` | Holds (2026-12-22) |
 | G5 | Several players have a chance to win a game: its outcome is not clear from the start | decided | none yet | Not measured |
 | G6 | Each game is what its type says: solo, cooperative or competitive (see Measuring the type of a game in `designerGuide.md`) | decided | none yet | Broken for keep-up when last measured: cooperative only for the second player |
-| G7 | Dangerous : risky : safe, in the time players spend, is 0 : 10 : 90 at the start, 1 : 1 : 2 in the average zone and 2 : 1 : 1 in the warzone | decided | `node scripts/activity-share.mjs start` (or `average`, `warzone`) | Holds, roughly (2026-12-24, bots, 16 games of 10 min in each zone): 0 : 10 : 90 at the start, 25 : 25 : 50 in the average zone. Warzone, with five devil totems and one survival: 50 : 19 : 31 (10 games of 5 min). See *The mix of activities* |
+| G7 | Dangerous : risky : safe, in the time players spend, is 0 : 10 : 90 at the start, 1 : 1 : 2 in the average zone and 2 : 1 : 1 in the warzone | decided | `node scripts/activity-share.mjs start` (or `average`, `warzone`) | Holds, roughly (2026-12-24, bots, 16 games of 10 min in each zone): 0 : 10 : 90 at the start, 25 : 25 : 50 in the average zone. Warzone, with five devil totems and one survival: 50 : 19 : 31 (10 games of 5 min); with the bone curse 53 : 18 : 29, without it 49 : 18 : 33 (2026-12-27, 8 games of 10 min each). See *The mix of activities* |
 | G8 | Beating another player makes no new coins: friends gain nothing by killing each other | decided | `zeroSum.test.ts` | Holds (2026-12-24). Before, kills in the warzone made about 2400 new coins a minute |
+| G9 | In the bone curse, those caught early profit and those caught late lose, and most of those caught lose | decided | `node scripts/bone-curse.mjs 1,2,3,4,5,6,7,8` | Holds (2026-12-27, bots, 16 outbreaks): caught 1st to 3rd +46 coins on average, 4th to 7th −6, 8th to 12th −35, later −66. 17% profit, 18% break even, 65% lose. See *The bone curse* |
 
 ## Danger and death
 
@@ -224,6 +225,8 @@ The aim is dangerous : risky : safe = 2 : 1 : 1, in the time players spend (ghos
 | + lower pay for safe games | 16 | 50% | 20% | 30% |
 | + packs of devils (2 totems instead of 6) and law totems | 12 | 54% | 18% | 28% |
 | **+ 5 devil totems and 1 survival instead of 2 and 3 (now)** | 10 (of 5 min) | 50% | 19% | 31% |
+| + the bone curse (2026-12-27) | 8 | 53% | 18% | 29% |
+| The same 8 games without it | 8 | 49% | 18% | 33% |
 | Before that lower pay, also without the herd | 8 | 56% | 24% | 20% |
 
 Bots choose by distance, not by pay, so the pay does not move these shares. It would move people. What an activity leaves a player a
@@ -552,6 +555,30 @@ someone presses E, and packs go where the most buildings are for the walk. Measu
 
 **The law** (`rules/revenge.ts`). In the warzone 1.1 law totems a minute come up; 0.9 are taken, and 0.6 of those end with the killer dead. In the average
 zone (8 games, before devil totems took groups): 0.4, 0.3 and 0.25. It pays what a revenge does (150, from the killer), so it makes no new coins.
+
+## The bone curse
+
+In Frozen Hell (`rules/bones.ts`; bots: `boneBot.ts`). Decided: the pyramid, hidden numbers, a price that is all for the catcher, no new coins. The numbers are proposed.
+
+- Price P = 100 (`BONE_PRICE`). Someone caught who catches k others keeps k · P − P, less what is smashed out of them: even at k = 1, profit from k = 2.
+- Every catch needs someone to be caught, so all skeletons together, zero included, take exactly what all pay: whoever is caught has less than nothing on average, by what zero and the smashers keep.
+- Pace: a skeleton goes 5.5 m/s (`BONE_SPEED`), between a walk (4.2) and a sprint (6.2 and up). If each catches one every T seconds, n(t) grows as e^(t/T) until few are left.
+- It thaws 2 to 3 minutes after the first catch (`BONE_THAW`), and the next one comes 6 to 10 minutes later (`BONE_GAP`): about one in 11 minutes, 7% of all time as a skeleton.
+
+Measured with 40 bots (2026-12-27, 16 outbreaks in 8 games):
+
+| | |
+| --- | --- |
+| First catch after zero rises | 44 s (7 to 126) |
+| Caught after 0, 30, 60, 90, 120 s and at the thaw | 1, 3, 7, 13, 21, 24 |
+| Caught in all | 27 (10 to 40) |
+| Profit, even, lose | 17%, 18%, 65%; −39 coins on average |
+| Smashed out of ribs again | 39% of the coins, in 30 smashes, by 5 or 6 players |
+| Skeleton zero keeps or loses to smashers | 356 coins taken |
+| Bots that let themselves be caught | 0.2 an outbreak |
+
+- Not playtested. Whether people let themselves be caught is the open question: bots hardly do.
+- Levers: `BONE_THAW` (longer: more late losers), `BONE_SPEED` (pace), `BONE_SMASHED` (how much a smash costs), `JOIN_WISH` for bots.
 
 ## Monuments
 

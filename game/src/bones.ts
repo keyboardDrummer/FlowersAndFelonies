@@ -34,7 +34,7 @@ export function bonesText(sim: Sim, me: Player): string {
 export function bonesWarning(sim: Sim, me: Player): string {
   if (me.ghost || me.bones || !sim.skeletonNear(me, WARN_RANGE)) return '';
   const hit = killsDeer(me.item) ? 'hit it, and what is in its ribs is yours' : me.item === 'slingshot' ? 'a stone stops it for a moment' : 'hold your shield up to it';
-  return `☠ <span class="bones">A skeleton!</span> Its touch costs you ${BONE_PRICE} coins and makes you one too, and then you profit if you catch two others yourself · sprint, or ${hit}`;
+  return `☠ <span class="bones">A skeleton!</span> Its touch costs you ${BONE_PRICE} coins and makes you one too (then catch two to profit) · sprint away, or ${hit}`;
 }
 
 /** The card with the whole pyramid, when the curse is over. */
