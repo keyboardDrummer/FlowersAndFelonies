@@ -38,6 +38,38 @@ jobs:
       - run: npm test
       - run: npm run build
 
+  # The "Preview" line among the checks of a pull request says whether its preview
+  # shows the last push: yellow until that is published, then green with a link
+  # (see the preview-links job), or red when it will not come.
+  preview-status:
+    if: >-
+      github.event_name == 'pull_request' && github.event.action != 'closed'
+      && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      statuses: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          gh api "repos/${GITHUB_REPOSITORY}/statuses/${SHA}" -f context=Preview -f state=pending \
+            -f description="Not updated yet: still shows an earlier push, if any"
+
+  preview-held:
+    needs: [test, preview-status]
+    if: always() && needs.preview-status.result == 'success' && needs.test.result != 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      statuses: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          gh api "repos/${GITHUB_REPOSITORY}/statuses/${SHA}" -f context=Preview -f state=failure \
+            -f description="Not updated: the tests did not pass"
+
   # Only main may deploy to GitHub Pages, so a pull request asks main to
   # republish the site. The site includes a preview of every open pull request
   # (see the site job). Closing a pull request republishes it without that one.
@@ -67,6 +99,7 @@ jobs:
       cancel-in-progress: true
     outputs:
       prs: ${{ steps.build.outputs.prs }}
+      failed: ${{ steps.build.outputs.failed }}
     steps:
       - uses: actions/setup-node@v4
         with:
@@ -86,16 +119,20 @@ jobs:
           }
           build main site
           gh api "repos/${GITHUB_REPOSITORY}/pulls?state=open&per_page=100" \
-            --jq ".[] | select(.head.repo.full_name == \"${GITHUB_REPOSITORY}\") | \"\(.number) \(.head.ref)\"" > prs.txt
+            --jq ".[] | select(.head.repo.full_name == \"${GITHUB_REPOSITORY}\") | \"\(.number) \(.head.sha) \(.head.ref)\"" > prs.txt
+          # Which commit each preview shows (or could not show), as <number>:<commit>.
           built=""
-          while read -r number ref; do
+          failed=""
+          while read -r number sha ref; do
             if build "$ref" "site/pr/$number"; then
-              built="$built $number"
+              built="$built $number:$(git -C src rev-parse HEAD)"
             else
               echo "::warning::Could not build a preview of pull request #$number"
+              failed="$failed $number:$sha"
             fi
           done < prs.txt
           echo "prs=${built# }" >> "$GITHUB_OUTPUT"
+          echo "failed=${failed# }" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
@@ -119,28 +156,48 @@ jobs:
       - id: deployment
         uses: actions/deploy-pages@v4
 
-  # Puts the preview link on each pull request, once.
+  # Says on each pull request which commit its preview shows: in a comment with
+  # the link, and as the "Preview" check of that commit.
   preview-links:
     needs: [site, deploy]
-    if: needs.site.outputs.prs != ''
+    if: needs.site.outputs.prs != '' || needs.site.outputs.failed != ''
     runs-on: ubuntu-latest
     permissions:
       pull-requests: write
       issues: write
+      statuses: write
     steps:
       - env:
           GH_TOKEN: ${{ github.token }}
           PRS: ${{ needs.site.outputs.prs }}
+          FAILED: ${{ needs.site.outputs.failed }}
           URL: ${{ needs.deploy.outputs.url }}
         run: |
           set -euo pipefail
-          for number in $PRS; do
-            marker="<!-- pr-preview -->"
-            if gh api "repos/${GITHUB_REPOSITORY}/issues/${number}/comments?per_page=100" --jq '.[].body' | grep -qF "$marker"; then
-              continue
-            fi
-            gh pr comment "$number" --repo "$GITHUB_REPOSITORY" --body "🎮 **Try this pull request:** ${URL}pr/${number}/
+          api="repos/${GITHUB_REPOSITORY}"
+          marker="<!-- pr-preview -->"
+          for pr in $FAILED; do
+            gh api "$api/statuses/${pr#*:}" -f context=Preview -f state=failure \
+              -f description="Not updated: the preview could not be built" > /dev/null
+          done
+          for pr in $PRS; do
+            number=${pr%%:*}
+            sha=${pr#*:}
+            old=$(gh api "$api/issues/${number}/comments?per_page=100" \
+              --jq "[.[] | select(.body | contains(\"$marker\"))][0] // empty | \"\(.id) \(.body | contains(\"$sha\"))\"")
+            # Every publication includes every pull request: most did not change.
+            if [ "${old#* }" = true ]; then continue; fi
+            # (With the commit in the link, a browser does not show an older page it kept.)
+            link="${URL}pr/${number}/?v=${sha:0:7}"
+            body="🎮 **Try this pull request:** ${link}
 
-          The preview is rebuilt a few minutes after each push, and removed when the pull request is closed.
+          This preview shows commit ${sha}, published $(date -u '+%Y-%m-%d %H:%M') UTC. After a push it takes some minutes to update: the **Preview** check below is yellow until then. It is removed when the pull request is closed.
           ${marker}"
+            if [ -n "$old" ]; then
+              gh api -X PATCH "$api/issues/comments/${old%% *}" -f body="$body" > /dev/null
+            else
+              gh pr comment "$number" --repo "$GITHUB_REPOSITORY" --body "$body"
+            fi
+            gh api "$api/statuses/${sha}" -f context=Preview -f state=success \
+              -f description="Up to date: shows this push" -f target_url="$link" > /dev/null
           done
