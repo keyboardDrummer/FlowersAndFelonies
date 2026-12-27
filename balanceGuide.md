@@ -504,7 +504,7 @@ These are transfers: coins that contracts move from one to another are not in th
   little: d meters of it save 0.2 · d, less the 3 m by which it must win (`route`), so 30 m makes up for a detour of 3 m. And they lead to one
   game, while customers come from all sides. A bot that picks a place or sets a price does not count roads at all (`takings`).
 - **Roads like mold** (2026-12-27; decided that roads spread out from the villages like mold, with extra spread and branches towards other villages; the
-  distances are proposed: `GROW_...` in `sim/keepers.ts`). Games of 20 min, before (roads only to games) and after, on the same seeds:
+  distances were proposed; replaced by the web below). Games of 20 min, before (roads only to games) and after, on the same seeds:
 
   | | Games | Some towns joined | All joined | Meters of road | Players on a road | Trips along a road | Three villages | A market's profit |
   | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -515,6 +515,16 @@ These are transfers: coins that contracts move from one to another are not in th
   (Joined: of the time that there are two villages or more.) The differences in villages are within the noise. All kinds of shop still pay, but markets earn
   less: bots buy songs and clothes with what they have to spare, and that now goes to roads too. The roads do not pay their builders back, and hardly
   bring customers (at most 0.9% of the trips go to another shop because of one). They are there for the look and use of the map.
+- **Roads like a web** (2026-12-28; decided that mold does not look like normal roads, and that they should look like a web and be a little more
+  spaced out; the distances are proposed: `WEB_...` in `sim/keepers.ts`). Each new waypoint gets a road to all its neighbors, not to one. Start zone, 8 games
+  of 20 min on the same seeds:
+
+  | | Some towns joined | All joined | Roads | Waypoints | Meters of road | Players on a road | Trips along a road | Three villages or more | Waypoints fallen apart a minute |
+  | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+  | Mold | 89% | 73% | 44 | 43 | 1111 | 2.7 | 9% | 67% | 0.69 |
+  | Web | 92% | 81% | 25 | 18 | 869 | 2.1 | 7% | 63% | 0.16 |
+
+  The differences in towns joined and villages are within the noise. All kinds of shop still pay.
 
 - **Town squares** (`buildings/townSquare.ts`). The 5% is decided; the cost (200), the reach (20 m) and the distance (50 m) are proposed. A village with
   one shop of each kind earns its owners about 330 coins a minute, so the 5% is 16: together they have the square back in 12 minutes, an owner of

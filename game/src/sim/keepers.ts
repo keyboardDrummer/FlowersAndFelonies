@@ -7,13 +7,15 @@
  * As a keeper, a bot runs the shops it built. Now and then it comes by to set each price to what earns the most from the
  * players around, given what others ask. In a zone with villages (see zones.ts) it builds its shops together: it either founds
  * a village where many customers are closer to it than to anyone else, or adds what is missing to one. A village gets
- * a town square from it, with a name, and roads from there: to games close by, and then a
- * network that spreads out like mold, furthest towards the other towns.
+ * a town square from it, with a name, and roads from there: to games close by, and then a web of them around it, that
+ * reaches furthest towards the other towns.
  */
 import { type BotBrain, enoughShacks } from './ai';
 import {
   add,
+  angleDiff,
   dist,
+  dot,
   fromHeading,
   heading,
   norm,
@@ -149,20 +151,30 @@ const PATIENCE = 20;
 /** With this many roads from its square, it lays none to games any more. */
 const ROADS = 2;
 /**
- * The roads of a town spread out like mold: from any waypoint it has, to open ground this far from it (at least and at most, in
- * meters) and at least so far from every other waypoint. What is closest to the square comes first, so it grows as a circle...
+ * The roads of a town make a web: a new waypoint comes on open ground this far from one it has (at least and at most, in
+ * meters) and at least so far from every other, and gets a road to each neighbor, so that roads go around and not only out.
+ * What is closest to the square comes first, so it grows as a circle...
  */
-const GROW_STEP = [22, 34];
-const GROW_GAP = 20;
-/** ...but each meter closer to another town counts for this much less, so it reaches further that way, with more branches... */
-const GROW_PULL = 0.5;
+const WEB_STEP = [34, 48];
+const WEB_GAP = 32;
+/** ...but each meter closer to another town counts for this much less, so it reaches further that way... */
+const WEB_PULL = 0.5;
 /** ...until it is this far from the square, counted like that. */
-const GROW_RADIUS = 45;
-/** Where it comes this close to the roads of another town, the two are joined. */
-const GROW_JOIN = 45;
-/** So many spots it thinks of at a time, and for so many of the best it works out where the road would run. */
-const GROW_TRIES = 40;
-const GROW_PLANS = 4;
+const WEB_RADIUS = 60;
+/** Further out than this a waypoint must close a loop: it needs two roads. Closer by, later ones will tie it in. */
+const WEB_LOOSE = 48;
+/** Each road that a spot can get makes up for this much distance (meters). */
+const WEB_TIE = 12;
+/** Its threads are at most this long as the crow flies (meters), and at most this many times as long by road. */
+const WEB_THREAD = 54;
+const WEB_DETOUR = 1.3;
+/** Two roads from a waypoint are at least this far apart (radians): no two run side by side. */
+const WEB_ANGLE = 0.8;
+/** A new waypoint gets at most this many roads. */
+const WEB_LINKS = 4;
+/** So many spots it thinks of at a time, and for so many of the best it works out where the roads would run. */
+const WEB_TRIES = 60;
+const WEB_PLANS = 4;
 /** Towns link up over a gap of at most this much (meters), with a waypoint about every so many meters: a bit less than a road can span. */
 const LINK_MAX = 180;
 const LINK_STEP = 50;
@@ -276,7 +288,7 @@ export class Keeper {
     if (this.errand || this.chore || sim.time < this.lookAt) return;
     if (this.upkeep()) return;
     this.lookAt = sim.time + LOOK_EVERY;
-    if (this.found() || this.road() || this.grow() || this.link()) return;
+    if (this.found() || this.road() || this.weave() || this.link()) return;
     if (!sim.world.zoneAt(me.pos).villages || me.coins < SHACK_COST * reserve) return;
     this.lookForPlace(shortages);
   }
@@ -416,44 +428,76 @@ export class Keeper {
       .map((t) => t.pos);
   }
 
-  /** It adds a waypoint to the roads of its town, somewhere at their edge (see GROW_STEP). */
-  private grow(): boolean {
+  /** It adds a waypoint to the web of roads around its town (see WEB_STEP). */
+  private weave(): boolean {
     const { sim, me, rng } = this;
     const home = this.roads ? this.home() : undefined;
     const hub = home && this.hub(home.square);
-    if (!hub || me.coins < SHACK_COST + WAYPOINT_COST + GROW_STEP[0]) return false;
+    if (!hub || me.coins < SHACK_COST + WAYPOINT_COST + WEB_STEP[0]) return false;
     const points = sim.shacks.filter((s) => isWaypoint(s.kind));
     const joined = sim.roads.joined(hub.id);
     const towns = this.otherTowns(hub.pos);
-    const far = (c: Vec2) => dist(c, hub.pos) - GROW_PULL * Math.max(0, ...towns.map((t) => dist(hub.pos, t) - dist(c, t)));
+    const far = (c: Vec2) => dist(c, hub.pos) - WEB_PULL * Math.max(0, ...towns.map((t) => dist(hub.pos, t) - dist(c, t)));
     // (Not from the far side of a town it is joined to: that is for the keepers there.)
-    const mine = points.filter((s) => joined.has(s.id) && far(s.pos) < GROW_RADIUS);
+    const mine = points.filter((s) => joined.has(s.id) && far(s.pos) < WEB_RADIUS);
     if (!mine.length) return false;
-    const spots: { spot: Vec2; far: number }[] = [];
-    for (let i = 0; i < GROW_TRIES; i++) {
-      const spot = wrap(add(rng.pick(mine).pos, scale(fromHeading(rng.range(0, 2 * Math.PI)), rng.range(GROW_STEP[0], GROW_STEP[1]))));
+    const least = (f: number) => (f < WEB_LOOSE ? 1 : 2);
+    const spots: { spot: Vec2; far: number; to: Shack[] }[] = [];
+    for (let i = 0; i < WEB_TRIES; i++) {
+      const spot = wrap(add(rng.pick(mine).pos, scale(fromHeading(rng.range(0, 2 * Math.PI)), rng.range(WEB_STEP[0], WEB_STEP[1]))));
       const f = far(spot);
-      if (f < GROW_RADIUS && !points.some((s) => within(s.pos, spot, GROW_GAP))) spots.push({ spot, far: f });
+      if (f >= WEB_RADIUS || points.some((s) => within(s.pos, spot, WEB_GAP))) continue;
+      const to = this.neighbors(spot, points);
+      if (to.length >= least(f) && to.some((s) => joined.has(s.id))) spots.push({ spot, far: f, to });
     }
-    spots.sort((a, b) => a.far - b.far);
+    const worth = (x: { far: number; to: Shack[] }) => x.to.length * WEB_TIE - x.far;
+    spots.sort((a, b) => worth(b) - worth(a));
+    let best: { spot: Vec2; roads: RoadOption[] } | undefined;
     let plans = 0;
-    for (const { spot } of spots) {
+    for (const { spot, far: f, to } of spots) {
       if (sim.spotProblem(spot, 'waypoint')) continue;
-      if (++plans > GROW_PLANS) return false;
-      const from = mine.reduce((a, b) => (dist(b.pos, spot) < dist(a.pos, spot) ? b : a));
-      // Branches do not cross.
-      const free = (r: RoadOption) => !r.problem && !r.points.some((p) => dist(p, spot) > 4 && dist(p, r.to.pos) > 6 && sim.roads.on(wrap(p)));
-      const roads = sim.roadOptions(spot, heading(sub(from.pos, spot))).filter(free);
-      const back = roads.find((r) => joined.has(r.to.id) && within(r.to.pos, spot, GROW_STEP[1] + 6));
-      if (!back) continue;
-      const on = roads.find((r) => !joined.has(r.to.id) && within(r.to.pos, spot, GROW_JOIN));
-      const cost = back.cost + (on?.cost ?? 0);
-      if (me.coins < SHACK_COST + WAYPOINT_COST + cost) continue;
-      this.goBuild({ kind: 'waypoint', turn: 0, links: on ? [back.to.id, on.to.id] : [back.to.id] }, spot, back.to.pos);
-      this.errand!.gap = GROW_GAP * 0.8;
-      return true;
+      if (++plans > WEB_PLANS) break;
+      const roads = this.threads(spot, this.closest(mine, spot), to);
+      if (roads.length < least(f) || !roads.some((r) => joined.has(r.to.id)) || roads.length <= (best?.roads.length ?? 0)) continue;
+      best = { spot, roads };
+      // It closes a loop: good enough. Otherwise it may have to do with a road that ends there, for now.
+      if (roads.length > 1) break;
     }
-    return false;
+    if (!best) return false;
+    const { spot, roads } = best;
+    if (me.coins < SHACK_COST + WAYPOINT_COST + roads.reduce((sum, r) => sum + r.cost, 0)) return false;
+    this.goBuild({ kind: 'waypoint', turn: 0, links: roads.map((r) => r.to.id) }, spot, this.closest(mine, spot).pos);
+    this.errand!.gap = WEB_GAP * 0.8;
+    return true;
+  }
+
+  private closest(points: Shack[], spot: Vec2): Shack {
+    return points.reduce((a, b) => (dist(b.pos, spot) < dist(a.pos, spot) ? b : a));
+  }
+
+  /** The waypoints that one here gets a road to in the web, if the land allows it: the closest on each side. */
+  private neighbors(spot: Vec2, points: Shack[]): Shack[] {
+    const { roads } = this.sim.roads;
+    const apart = (a: Vec2, b: Vec2) => Math.abs(angleDiff(heading(a), heading(b))) >= WEB_ANGLE;
+    const found: Shack[] = [];
+    for (const to of points.filter((s) => within(s.pos, spot, WEB_THREAD)).sort((a, b) => dist(a.pos, spot) - dist(b.pos, spot))) {
+      if (found.length === WEB_LINKS) break;
+      // Not when another waypoint is in the circle between the two.
+      if (points.some((s) => s !== to && dot(sub(s.pos, spot), sub(s.pos, to.pos)) < 0)) continue;
+      if (found.some((s) => !apart(sub(s.pos, spot), sub(to.pos, spot)))) continue;
+      const others = roads.flatMap((r) => (r.from === to ? [r.to] : r.to === to ? [r.from] : []));
+      if (others.every((s) => apart(sub(s.pos, to.pos), sub(spot, to.pos)))) found.push(to);
+    }
+    return found;
+  }
+
+  /** The roads from here to these neighbors that can be built, without a long detour and without crossing a road or running along one. */
+  private threads(spot: Vec2, front: Shack, to: Shack[]): RoadOption[] {
+    const { sim } = this;
+    return sim
+      .roadOptions(spot, heading(sub(front.pos, spot)))
+      .filter((r) => to.includes(r.to) && !r.problem && r.length <= WEB_DETOUR * dist(r.to.pos, spot))
+      .filter((r) => !r.points.some((p) => dist(p, spot) > 4 && dist(p, r.to.pos) > 10 && sim.roads.on(wrap(p), 1)));
   }
 
   /**
