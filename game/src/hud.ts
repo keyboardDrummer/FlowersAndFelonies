@@ -7,6 +7,7 @@ import {
   decorSpec,
 } from './sim/decorations';
 import type { GameType } from './sim/zones';
+import { Crate, CRATE_LIES, crateName } from './sim/crates';
 import { stormPos, STORMS, STRIKE_RADIUS } from './sim/storm';
 import { BOOT_WORN_SECONDS, bootSpec } from './sim/boots';
 import { lookOf, mapColorsAt } from './render/zoneLooks';
@@ -169,6 +170,8 @@ const CROWN = hex(CROWN_COLOR);
 const MINIMAP_SIZE = 180;
 /** What you protect for another player. */
 const CONTRACT_COLOR = '#7fd1ff';
+/** A crate on the ground is on the map from this close (meters). */
+const CRATE_SEEN = 40;
 const SHOOT_RUNNING = ICON_COLORS.pigeon;
 const pigeonsLeft = (sim: Sim, g: ShootGame) =>
   g.pigeonIds.filter((id) => {
@@ -189,6 +192,7 @@ const MAP_LEGEND: [IconId, string][] = [
   ['golf', 'golf: the flag, its tee and your ball'],
   ['mushroom', 'mushroom you can see'],
   ['deer', 'deer you can see'],
+  ['crate', 'crates of goods to trade'],
   ['storm', 'storm'],
   ['contract', 'contract to take'],
   ['devil', 'devil totem'],
@@ -715,6 +719,8 @@ export class Hud {
           : q.kind === 'devil'
           ? `<b class="devil">${pack.length > 1 ? 'Pack of devils' : 'Devil quest'}</b> · ${left}${pack.length > 1 ? ` · ${this.groupText()}` : ''} · ${q.count} kill${q.count === 1 ? '' : 's'} · a kill takes up to ${this.here.kill} of their coins, the richer the more; <b>+${COINS_PER_SHACK}</b> for bringing down a shack${pack.length > 1 ? ', shared by the pack' : ''}${this.nearestShackText((s) => !pack.some((m) => m.id === s.owner) && s.owner !== me.id)} · ${attack}`
           : `<b class="angel">Angel quest</b> · ${left} · ${q.count} devil${q.count === 1 ? '' : 's'} killed or disarmed · each takes up to ${this.here.devil} coins from a devil (horns, a tail and a red name rim) · ${attack}`;
+    } else if (sim.crateOf(me)) {
+      this.status.innerHTML = this.crateText();
     } else if (crown && (me.crown || !stalking)) {
       this.status.innerHTML = this.crownText(crown);
     } else if (golf && !stalking) {
@@ -793,6 +799,7 @@ export class Hud {
           this.nearestCrownText() +
           this.nearestTeeText() +
           (rally ? `<span class="keepup">Keep-up</span>: a rally is on ${this.where(rally.arena.center)}. ` : '') +
+          this.tradeText() +
           this.shackText() +
           'Hold <kbd>Tab</kbd> for the map.';
       }
@@ -830,7 +837,12 @@ export class Hud {
     } else if (me.ritual)
       prompt = `${me.ritual.kind === 'duel' ? 'Calling for a duel' : me.ritual.kind === 'devil' ? 'Sensing the nearest devil' : me.ritual.kind === 'flowerGuide' ? 'Sensing the way to a flower' : 'Sensing your opponent'}… keep still · ${Math.round(sim.ritualProgress(me) * 100)}%`;
     else if (me.steal) prompt = `Picking ${escapeHtml(sim.player(me.steal.victim)?.name ?? '')}'s pocket… stay behind them · ${Math.round(sim.stealProgress(me) * 100)}%`;
-    else if (totem?.kind === 'revive') {
+    else if (me.crate !== null) prompt = '<kbd>E</kbd> puts the crate down · you cannot sprint or fight with it';
+    else if (sim.takeableCrate(me) && !this.shopOpen()) {
+      const c = sim.takeableCrate(me)!;
+      const [best] = this.buyers(c);
+      prompt = `Press <kbd>E</kbd> to take a ${escapeHtml(crateName(c))}${best ? `: <b>+${best.pay}</b> in ${escapeHtml(best.name)}, ${this.where(best.pos)}` : ''}`;
+    } else if (totem?.kind === 'revive') {
       const left = totem.charges ?? 1;
       prompt = `Press <kbd>E</kbd> to come back to life <small>(${left === 1 ? 'its last charge' : `${left} charges left`})</small>`;
     } else if (totem?.kind === 'judge')
@@ -1040,6 +1052,34 @@ export class Hud {
     return `${Math.round(dist(this.me.pos, c))} m ${compassDir(this.me.pos, c)}`;
   }
 
+  /** The towns that buy this crate, those that pay the most first. */
+  private buyers(c: Crate) {
+    return this.sim
+      .crateBuyers(c)
+      .map((t) => ({ name: t.town ?? '', pos: t.pos, pay: this.sim.cratePay(c, t.pos) }))
+      .sort((a, b) => b.pay - a.pay);
+  }
+
+  /** What you carry to another town, and where to. */
+  private crateText() {
+    const c = this.sim.crateOf(this.me)!;
+    const all = this.buyers(c);
+    const to = all.slice(0, 3).map((t) => `<b>+${t.pay}</b> in ${escapeHtml(t.name)}, ${this.where(t.pos)}`);
+    return (
+      `<b class="crate">${escapeHtml(c.town)} ${c.goods}</b> · ` +
+      (to.length ? `bring it to the square of another town: ${to.join(' · ')}. ` : '<span class="warn">there is no other town to bring it to now</span>. ') +
+      'You walk faster on a road. Whoever hits you makes you drop it, and is paid if they bring it.'
+    );
+  }
+
+  /** The nearest town with crates to bring somewhere, for the status line when nothing else is going on. */
+  private tradeText() {
+    const { sim, me } = this;
+    const waiting = sim.crates.filter((c) => c.slot !== null).sort((a, b) => dist(me.pos, a.pos) - dist(me.pos, b.pos))[0];
+    const best = waiting && this.buyers(waiting)[0];
+    return best ? `<span class="crate">Trade</span>: ${escapeHtml(waiting.town)} ${waiting.goods}, ${this.where(waiting.pos)}, is worth ${best.pay} in ${escapeHtml(best.name)}. ` : '';
+  }
+
   private nearestField(withBall: boolean) {
     let best;
     let bestD = Infinity;
@@ -1113,6 +1153,8 @@ export class Hud {
       if (own && e.type === 'village') this.pop(`⚔ ${escapeHtml(e.text.replace(`${this.me.name} belongs`, 'You belong'))}`);
       // A pack of devils: you are in it, or it set out close by.
       if (e.type === 'pack' && (e.involves.includes(this.me.id) || (e.at && within(this.me.pos, e.at, PACK_NEWS_RANGE)))) this.pop(`😈 ${escapeHtml(e.text)}`, e.involves.includes(this.me.id) ? '' : 'threat');
+      if (own && e.type === 'crateSold') this.pop(`◉ ${escapeHtml(e.text.replace(this.me.name, 'You'))}`);
+      if (own && e.type === 'crateDrop' && e.kind === 'bad') this.pop(`⚠ ${escapeHtml(e.text.replace(this.me.name, 'You'))}!<br><small>It lies there for ${CRATE_LIES} s, for whoever takes it first</small>`, 'threat');
       if (own && e.type === 'weaponWorn') this.pop(`${escapeHtml(e.text.replace(`${this.me.name}'s`, 'Your'))}: buy a new one at a shack`);
       if ((e.type === 'upkeepLow' || e.type === 'upkeepOut') && e.involves.includes(this.me.id)) this.pop(`⚠ ${escapeHtml(e.text.replace(`${this.me.name}'s`, e.text.startsWith(this.me.name) ? 'Your' : 'your'))}!`, 'threat');
       if (own && e.type === 'upkeepBack') this.pop(`◉ ${escapeHtml(e.text.replace(this.me.name, 'You'))}`);
@@ -1573,6 +1615,18 @@ export class Hud {
       drawIcon(ctx, onTile(spec.sign, color), tx(shack.pos.x), tz(shack.pos.z), spec.signSize * k, hex(color), mine ? '#fff' : '#000', mine ? 2 : 1);
     }
 
+    // Crates that wait on a square, and those that lie about close by. (Never who carries one.)
+    if (!me.ghost) {
+      const squares = new Set<number>();
+      for (const c of sim.crates) {
+        if (c.carrier !== null || (c.slot === null ? !within(me.pos, c.pos, CRATE_SEEN) : squares.has(c.from))) continue;
+        const aside = c.slot === null ? 0 : 7 * k;
+        if (c.slot !== null) squares.add(c.from);
+        const at = c.slot === null ? c.pos : c.made;
+        drawIcon(ctx, ICONS.crate, tx(at.x) - aside, tz(at.z) - aside, 0.6 * k, ICON_COLORS.crate);
+      }
+    }
+
     // Contracts for the taking (a little sheet by who or what they hang on), and what you protect (a blue ring).
     for (const o of sim.contracts) {
       const mine = o.kind === 'protect' && o.takers.includes(me.id);
@@ -1707,6 +1761,7 @@ export class Hud {
 
 /** What F does with what you hold. */
 function attackHint(sim: Sim, me: Player): string {
+  if (me.crate !== null) return '<span class="warn">you cannot attack with a crate in your hands: put it down with <kbd>E</kbd></span>';
   if (!sim.handsFree(me)) return `<span class="warn">you cannot attack while ${sim.zeppelin(me.ride!.vehicle) ? 'steering or on the ladder' : 'riding: get off with <kbd>X</kbd>'}</span>`;
   const cls = weaponClass(me.item);
   if (sim.aloft(me) && cls !== 'bow') return '<span class="warn">nobody is in reach from up here: bring a bow, or the slingshot</span>';

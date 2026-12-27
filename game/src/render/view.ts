@@ -35,6 +35,7 @@ import {
   ZoneAir,
   ZoneLook,
 } from './zoneLooks';
+import { CrateViews } from './crates';
 import { KiteViews } from './kites';
 import { stormPos } from '../sim/storm';
 import { StormViews } from './storm';
@@ -594,6 +595,7 @@ export class WorldView {
   private seenEventSeq = 0;
   private storms!: StormViews;
   private kites!: KiteViews;
+  private crates!: CrateViews;
   /** 0 in the sun, 1 under a storm cloud: the light dims. */
   private gloom = 0;
   private senseBeam!: THREE.Mesh;
@@ -691,6 +693,7 @@ export class WorldView {
     s.add(this.sun, this.sun.target);
     this.storms = new StormViews(s);
     this.kites = new KiteViews(s);
+    this.crates = new CrateViews(s);
 
     // The landscape is built once and drawn as a 3 x 3 grid of copies: the map wraps
     // around, so past every edge you see the other side of the map continue seamlessly.
@@ -1998,6 +2001,8 @@ export class WorldView {
       pv.armR.rotation.x = mix(picking ? -1.2 - Math.sin(time * 14) * 0.2 : swing * 0.9, -1.45 + reach, -2.6);
       // Picking a pocket: one hand reaches out and fumbles.
       if (p.steal) pv.armR.rotation.x = -2.2 + Math.sin(time * 9) * 0.15;
+      // A crate on the head, held with both hands: it shows from behind too, and to whoever is after it.
+      if (p.crate !== null) pv.armR.rotation.x = pv.armL.rotation.x = -2.95;
       if (p.kite !== null) pv.armR.rotation.x = pv.armL.rotation.x = -2.5 + Math.sin(time * 3 + p.id) * 0.12;
       pv.head.rotation.y = mix(0, peek, peek * 0.3);
       // Dress first: the quest looks then take off a hat or what is on the back.
@@ -2097,6 +2102,11 @@ export class WorldView {
 
     this.drawCrowns(time);
     this.updateMushrooms(me, dt, time);
+    this.crates.update(sim.crates, sim.time, time, (p) => this.near(p), (p) => w.groundAt(p), (id) => {
+      const p = sim.player(id);
+      const pv = this.players.get(id);
+      return p && pv?.root.visible && (p === me || sim.canSeePlayer(me, p)) ? { on: pv.body, top: HEAD_Y + pv.haloY - 0.14 } : undefined;
+    });
     this.updateDeer(me, dt, time);
     this.updateBloomDebug();
     this.updateDeerDebug();
@@ -2428,6 +2438,7 @@ export class WorldView {
     for (const dv of this.deerViews.values()) add(1.5, dv.root);
     add(1, ...this.arrowViews, ...this.dropViews.values());
     for (const b of this.ballViews) add(1, b.ball, b.shadow);
+    add(0.5, ...this.crates.carried(this.viewer.id));
     add(1, ...this.golf.movers(this.viewer, this.sim));
     for (const p of this.particles) add(0.2, p.mesh);
     for (const r of this.rings) add(Math.max(1, r.mesh.scale.x, r.mesh.scale.y), r.mesh);
@@ -2512,7 +2523,7 @@ export class WorldView {
 
   private placeCrosshair() {
     const me = this.viewer;
-    const show = !me.ghost && weaponClass(me.item) === 'bow' && this.sim.handsFree(me) && !this.sim.hittableBall(me);
+    const show = !me.ghost && me.crate === null && weaponClass(me.item) === 'bow' && this.sim.handsFree(me) && !this.sim.hittableBall(me);
     this.crosshair.style.display = show ? 'block' : 'none';
     if (!show) return;
     // Reloading after a shot: the crosshair dims and a ring fills up until the next shot is ready.
@@ -2756,8 +2767,8 @@ export class WorldView {
     if (!p.ghost) for (const e of pv.eyes) e.material = devil ? QUEST_LOOK.devilEyeMat : EYE_MAT;
     pv.label.classList.toggle('devil', devil);
     pv.label.classList.toggle('angel', angel);
-    // The name tag floats over the halo, not in front of it.
-    pv.labelObj.position.y = angel ? Math.max(LABEL_Y, HEAD_Y + pv.haloY + 0.4) : LABEL_Y;
+    // The name tag floats over the halo or a crate, not in front of it.
+    pv.labelObj.position.y = p.crate !== null ? HEAD_Y + pv.haloY + 0.75 : angel ? Math.max(LABEL_Y, HEAD_Y + pv.haloY + 0.4) : LABEL_Y;
     if (devil) pv.tail.rotation.y = Math.sin(sim.time * 3 + p.id) * 0.5;
     if (angel) {
       pv.halo.position.y = pv.haloY + Math.sin(sim.time * 2 + p.id) * 0.03;
@@ -2769,11 +2780,13 @@ export class WorldView {
     pv.flame.visible = !p.ghost && p.quest?.kind === 'survival';
     if (pv.flame.visible) pv.flame.scale.y = 1 + Math.sin(sim.time * 9 + p.id) * 0.18;
     pv.beacon.visible = sim.isRevealed(p);
-    for (const [id, o] of pv.gear) o.visible = p.item === id || (isWeapon(p.item) && offHand(p.item) === id);
+    // (With a crate in the hands, nothing else is.)
+    const free = p.crate === null;
+    for (const [id, o] of pv.gear) o.visible = free && (p.item === id || (isWeapon(p.item) && offHand(p.item) === id));
     // A crossbow shows its bolt only once it is loaded again.
     const bolt = pv.gear.get('crossbow')?.getObjectByName('bolt');
     if (bolt) bolt.visible = p.action !== null || p.readyAt <= sim.time;
-    pv.slingshot.visible = p.item === 'slingshot';
+    pv.slingshot.visible = free && p.item === 'slingshot';
     pv.stars.visible = sim.isStunned(p);
     if (pv.stars.visible) {
       pv.stars.rotation.y = sim.time * 7;

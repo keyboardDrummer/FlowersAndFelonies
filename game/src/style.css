@@ -169,6 +169,7 @@ small, .small { color: #56644d; font-size: 12px; }
 #status .golf { color: #3f7d12; font-weight: bold; }
 #status .crown { color: #a87400; font-weight: bold; }
 #status .mushroom { color: #d4161c; }
+#status .crate { color: #96602a; font-weight: bold; }
 #status .deer { color: #8a4f1d; }
 #status .shoot { color: #d9731a; }
 #prompt small { color: #d8d8c8; }

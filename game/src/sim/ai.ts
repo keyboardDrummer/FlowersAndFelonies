@@ -71,6 +71,7 @@ import { decorSpec } from './decorations';
 import { bestShop, Keeper } from './keepers';
 import { Golfer } from './golfer';
 import { Kiter } from './kiter';
+import { Trader } from './trader';
 import {
   DEFEND_CHASE,
   DEFEND_SIGHT,
@@ -593,7 +594,7 @@ export const KEEPUP_REREAD = 0.6;
 /** How much earlier than the last possible moment a bot with sharp reflexes jumps (seconds, on top of a little chance). */
 export const KEEPUP_JUMP_MARGIN = 0.06;
 
-type Mode = 'herd' | 'mushroom' | 'steal' | 'hunt' | 'totem' | 'devil' | 'angel' | 'ghost' | 'range' | 'shoot' | 'ball' | 'crown' | 'golf' | 'hide' | 'survive' | 'gang' | 'arm' | 'shoe' | 'shop' | 'keep' | 'kite' | 'decorate' | 'contract' | 'guard' | 'mark' | 'defend';
+type Mode = 'herd' | 'mushroom' | 'steal' | 'hunt' | 'totem' | 'devil' | 'angel' | 'ghost' | 'range' | 'shoot' | 'ball' | 'crown' | 'golf' | 'hide' | 'survive' | 'gang' | 'arm' | 'shoe' | 'shop' | 'keep' | 'kite' | 'decorate' | 'contract' | 'guard' | 'mark' | 'defend' | 'carry' | 'bandit';
 
 // ---- contracts players make for each other (see contracts.ts) ---------------------------
 
@@ -735,6 +736,8 @@ export class BotBrain {
   readonly keeper: Keeper;
   /** Flies kites at storms, with others. */
   readonly kiter: Kiter;
+  /** Brings crates of goods from town to town, and robs those who do. */
+  readonly trader: Trader;
   readonly golfer: Golfer;
   /** Decorates, if it is creative. */
   readonly decorator: Decorator;
@@ -879,6 +882,7 @@ export class BotBrain {
     this.nextShopAt = sim.time + rng.range(0, SHOP_EVERY);
     this.keeper = new Keeper(this, new Rng(player.id * 7919 + 3));
     this.kiter = new Kiter(this, new Rng(player.id * 7907 + 5));
+    this.trader = new Trader(this, new Rng(player.id * 7877 + 9));
     this.golfer = new Golfer(this, new Rng(player.id * 7883 + 11));
     this.decorator = new Decorator(this, new Rng(player.id * 7901 + 7));
     this.bones = new BoneBot(this, new Rng(player.id * 7873 + 13));
@@ -931,10 +935,10 @@ export class BotBrain {
       this.ritualWanted = null;
     }
     this.mode = this.chooseMode();
-    const fights = this.mode === 'ghost' || this.mode === 'devil' || this.mode === 'angel' || this.mode === 'survive' || this.mode === 'gang' || this.mode === 'guard' || this.mode === 'mark' || this.mode === 'defend';
+    const fights = this.mode === 'ghost' || this.mode === 'devil' || this.mode === 'angel' || this.mode === 'survive' || this.mode === 'gang' || this.mode === 'guard' || this.mode === 'mark' || this.mode === 'defend' || this.mode === 'bandit';
     if (!fights && this.takeCover(input)) this.mode = 'hide';
     const foe = this.rageTarget();
-    if (foe) this.engage(input, foe);
+    if (foe && p.crate === null) this.engage(input, foe);
     else switch (this.mode) {
       case 'hide':
         break;
@@ -974,6 +978,14 @@ export class BotBrain {
         if (to) this.moveTo(input, to, dist(p.pos, to) > 20 && p.stamina > 1.5);
         break;
       }
+      case 'carry': {
+        const to = this.trader.work(input);
+        if (to) this.moveTo(input, to, p.crate === null && dist(p.pos, to) > 15 && p.stamina > 1.5);
+        break;
+      }
+      case 'bandit':
+        this.engage(input, this.trader.mark!);
+        break;
       case 'shop':
         this.goToMarket(input);
         break;
@@ -1075,6 +1087,11 @@ export class BotBrain {
     if (!move) return false;
     this.ritualWanted = null;
     this.stoneFor = null;
+    // A crate is in the way of all of that: down with it, for now.
+    if (p.crate !== null) {
+      this.trader.putDown(input);
+      return true;
+    }
     if (move.do === 'fight' && weaponClass(p.item) === 'blade') {
       // It comes by itself: stand ready, facing it, and swing in time.
       input.face = input.aim = heading(sub(move.foe.pos, p.pos));
@@ -1116,7 +1133,7 @@ export class BotBrain {
   }
 
   /** Whether it attacks q at all: not in a zone where bots do not fight, but for a duel, which both agreed to. */
-  private mayFight(q: Player): boolean {
+  mayFight(q: Player): boolean {
     return this.sim.world.zoneAt(q.pos).botsFight || this.sim.duelFoe(this.player) === q;
   }
 
@@ -1447,6 +1464,8 @@ export class BotBrain {
     }
     // The crown pays for as long as it keeps it: that first.
     if (p.crown && !busy(p)) return 'crown';
+    // A crate in its hands: it has to get rid of that before it can do anything else.
+    if (p.crate !== null) return 'carry';
     // Halfway a hole of golf: it plays on until its ball is in.
     if (this.golfing) return 'golf';
     // A bot that lost its weapon to a shield, or fancies a better one, walks to a shack that sells one.
@@ -1464,6 +1483,9 @@ export class BotBrain {
     if (this.contractErrand) return 'contract';
     if (!this.shooting && this.markAbout()) return 'mark';
     if (this.defends()) return 'defend';
+    // Someone with a crate it wants, or a crate that lies there.
+    if (this.trader.robs(!this.shooting && this.freeForErrand())) return 'bandit';
+    if (this.trader.wants(!this.shooting && this.freeForErrand(), false)) return 'carry';
     // A storm near its shops, or someone at a storm who needs a hand.
     if (this.kiter.wants(!this.shooting && this.freeForErrand())) return 'kite';
     if (this.keeper.busy && this.keeper.wants(!this.shooting && this.freeForErrand(), false)) return 'keep';
@@ -1503,6 +1525,7 @@ export class BotBrain {
       }
     }
     if (this.wantsToShop(between)) return 'shop';
+    if (this.trader.wants(this.freeForErrand(), between)) return 'carry';
     if (!this.only && this.keeper.wants(this.freeForErrand(), between || (this.goal?.kind === 'hunt' && !this.clue && !this.known.size))) return 'keep';
     if (!this.only && this.decorator.wants(this.freeForErrand(), between || (this.goal?.kind === 'hunt' && !this.clue && !this.known.size))) return 'decorate';
     const g = this.goal;
@@ -3757,7 +3780,7 @@ export class BotBrain {
   /** Whether it can herd deer now: nothing else on its hands that it has to finish. */
   freeToHerd(): boolean {
     const p = this.player;
-    return botType(this.personality) === 'socialite' && !this.only && !p.ghost && !p.bones && !p.ride && !busy(p) && !p.ritual && !p.duelSeek && !this.shooting && !this.golfing && !this.gang && !this.hiding && !this.protecting && !p.crown;
+    return botType(this.personality) === 'socialite' && !this.only && !p.ghost && !p.bones && !p.ride && !busy(p) && !p.ritual && !p.duelSeek && !this.shooting && !this.golfing && !this.gang && !this.hiding && !this.protecting && !p.crown && p.crate === null && !this.trader.job;
   }
 
   /** On its way to a survival gathering, which waits for nobody: not the time to start on something else. */

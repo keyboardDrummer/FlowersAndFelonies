@@ -39,6 +39,8 @@ export interface PlayerInput {
   interact: boolean;
   /** AI players only: what they hold E for is the pocket they are at (they may hold it for something else with someone in front of them). */
   pickpocket?: boolean;
+  /** AI players only: what they hold E for is the crate they are at. */
+  haul?: boolean;
   /** Pressed this tick: use Sixth sense on the nearest flower (a ghost: on the way to a revival totem). */
   sense: boolean;
   /** Pressed this tick: cast the totem finding spell for this kind of totem. */
@@ -230,6 +232,8 @@ export interface Player {
   glideDir: number;
   /** On a bike or a zeppelin, or getting on or off one. */
   ride: Ride | null;
+  /** The crate (id) they carry to another town, if any: it takes both hands (see crates.ts). */
+  crate: number | null;
   /** The storm (id) they fly a kite at, if any. */
   kite: number | null;
   /** What is in hand: what they carry, a duel's sword (lent to the empty-handed), the slingshot (carrying nothing else), or nothing (a ghost). */
@@ -328,6 +332,9 @@ export type EventType =
   | 'caught'
   | 'decor'
   | 'decorDown'
+  | 'crate'
+  | 'crateDrop'
+  | 'crateSold'
   | 'crown'
   | 'crownDrop'
   | 'crownGone'
