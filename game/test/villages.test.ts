@@ -1,10 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { AIDirector, enoughShacks } from '../src/sim/ai';
+import { AIDirector, type BotBrain, enoughShacks } from '../src/sim/ai';
 import { bootSpec } from '../src/sim/boots';
-import { bestLevel, bestShop, squareOf } from '../src/sim/keepers';
+import {
+  bestLevel,
+  bestShop,
+  Keeper,
+  SQUARE,
+  squareOf,
+} from '../src/sim/keepers';
 import {
   add,
   dist,
+  Rng,
   v,
   Vec2,
   wrap,
@@ -168,6 +175,56 @@ describe('roads', () => {
     expect(dist(way.points[0], from)).toBeLessThan(1);
     expect(dist(way.points.at(-1)!, to)).toBeLessThan(1);
     expect(sim.roads.route(from, at(from, 60, 0))).toBeNull();
+  });
+});
+
+describe('towns', () => {
+  /** Two towns of two shops each, this far apart, and the keepers of the shops, who only look after those. */
+  function towns(apart: number) {
+    const world = new World(4, undefined, zoneOf('start'));
+    const sim = new Sim(world, 5, { ...worldOptionsFor(40), storms: [] });
+    const clear = (c: Vec2) => !sim.spotProblem(c, 'town') && [-1, 1].every((k) => !sim.spotProblem(at(c, k * SQUARE, 0), 'melee'));
+    let square: Vec2 | undefined;
+    for (let x = -120; x < 120 && !square; x += 5) for (let z = -120; z < 120 && !square; z += 5) if (clear(v(x, z)) && clear(at(v(x, z), apart, 0))) square = v(x, z);
+    const owners = ['Ann', 'Bea'].map((name) => sim.addPlayer({ name, color: 0, skills }));
+    const squares = [square!, at(square!, apart, 0)];
+    const hubs = squares.map((c, i) => {
+      const hub = sim.placeShack('town', c, 0, owners[i]);
+      sim.placeShack('boots', at(c, -SQUARE, 0), Math.PI / 2, owners[i]);
+      sim.placeShack('melee', at(c, SQUARE, 0), -Math.PI / 2, owners[i]);
+      return hub;
+    });
+    const keepers = owners.map((player, i) => new Keeper({ sim, player } as BotBrain, new Rng(i + 1)));
+    const play = (seconds: number) => {
+      for (let t = 0; t < seconds; t += DT) {
+        for (const k of keepers) {
+          const me = owners[keepers.indexOf(k)];
+          me.input = emptyInput();
+          k.look([], 1e9);
+          const to = k.wants(true, false) ? k.work(me.input) : null;
+          if (to) me.pos = { ...to };
+        }
+        sim.step(DT);
+      }
+    };
+    return { sim, hubs, owners, play };
+  }
+
+  it('are joined by a road that the keepers of both lay, over several waypoints', () => {
+    const { sim, hubs, owners, play } = towns(110);
+    for (const p of owners) p.coins = 5000;
+    expect(sim.roads.joined(hubs[0].id).has(hubs[1].id)).toBe(false);
+    play(90);
+    expect(sim.roads.joined(hubs[0].id).has(hubs[1].id)).toBe(true);
+    // No more waypoints than it takes: a road spans 60 m. (Others lead to games.)
+    expect(sim.shacks.filter((s) => s.kind === 'waypoint').length).toBeLessThanOrEqual(8);
+  });
+
+  it('are not joined by keepers who need their coins', () => {
+    const { sim, hubs, owners, play } = towns(110);
+    for (const p of owners) p.coins = 500;
+    play(60);
+    expect(sim.roads.joined(hubs[0].id).size).toBe(1);
   });
 });
 

@@ -7,7 +7,7 @@
  * As a keeper, a bot runs the shops it built. Now and then it comes by to set each price to what earns the most from the
  * players around, given what others ask. In a zone with villages (see zones.ts) it builds its shops together: it either founds
  * a village where many customers are closer to it than to anyone else, or adds what is missing to one. A village gets
- * a town square from it, with a name, and roads from there to the games close by.
+ * a town square from it, with a name, and roads from there: first to the other towns, and then to the games close by.
  */
 import { type BotBrain, enoughShacks } from './ai';
 import {
@@ -35,6 +35,7 @@ import {
   ShackKind,
   shackSpec,
   TOWN_BOOST,
+  TOWN_REACH,
   UPKEEP_REACH,
   WAYPOINT_COST,
 } from './shacks';
@@ -144,11 +145,22 @@ const COMPANY = 3;
 const LOOK_EVERY = 6;
 /** ...and gives up after this long (on top of the walk), and then leaves it for a while. */
 const PATIENCE = 20;
-/** The most roads it lays from its square. */
-const ROADS = 2;
+/** With this many roads from its square, it lays none to games any more. */
+const ROADS = 4;
+/** Towns link up over a gap of at most this much (meters), with a waypoint about every so many meters: a bit less than a road can span. */
+const LINK_MAX = 180;
+const LINK_STEP = 50;
+/** The ways around whatever is on a straight line to the other town, to the left and right (radians). */
+const LINK_TURNS = [0, 0.25, -0.25, 0.5, -0.5, 0.8, -0.8];
+/** Each waypoint must bring the towns at least this much closer. */
+const LINK_GAIN = 12;
+/** Where no road can go, it tries again after this long (seconds): trees stay, but buildings come and go. */
+const LINK_RETRY = 180;
 /** It pays for the upkeep of its waypoints when they have less than this left (seconds), this many coins at a time. */
 const UPKEEP_LOW = 180;
 const UPKEEP_PAY = 30;
+/** It also pays for the waypoints of others that are joined to its square, at most this far from there. */
+const UPKEEP_FAR = 70;
 
 interface Errand {
   /** Where it will stand, and the way it faces (its front will face the bot). */
@@ -158,6 +170,8 @@ interface Errand {
   facing: number;
   order: BuildOrder;
   until: number;
+  /** For a waypoint on the way to another town: the two waypoints it is to join. */
+  joins?: [number, number];
 }
 
 /** The part of a bot that runs its shops. */
@@ -174,6 +188,8 @@ export class Keeper {
   private readonly pricedAt = new Map<number, number>();
   /** Games no road could be laid to, by arena id. */
   private readonly noRoad = new Set<number>();
+  /** Pairs of waypoints with no way between them, and until when it does not look for one again. */
+  private readonly noLink = new Map<string, number>();
   constructor(
     private readonly brain: BotBrain,
     private readonly rng: Rng,
@@ -218,7 +234,7 @@ export class Keeper {
       this.errand = this.chore = this.round = null;
       return false;
     }
-    if (this.errand && (sim.time > this.errand.until || (this.building && this.late(this.building, this.errand.spot)))) {
+    if (this.errand && (sim.time > this.errand.until || (this.building && this.late(this.building, this.errand.spot)) || this.linked(this.errand))) {
       this.errand = null;
       this.lookAt = sim.time + PATIENCE;
     }
@@ -242,7 +258,7 @@ export class Keeper {
     if (this.errand || this.chore || sim.time < this.lookAt) return;
     if (this.upkeep()) return;
     this.lookAt = sim.time + LOOK_EVERY;
-    if (this.found() || this.road()) return;
+    if (this.found() || this.link() || this.road()) return;
     if (!sim.world.zoneAt(me.pos).villages || me.coins < SHACK_COST * reserve) return;
     this.lookForPlace(shortages);
   }
@@ -361,13 +377,87 @@ export class Keeper {
     return true;
   }
 
+  /** The waypoint or town square in the middle of a square, where its roads start. */
+  private hub(square: Vec2): Shack | undefined {
+    return this.sim.shacks.find((s) => isWaypoint(s.kind) && within(s.pos, square, SQUARE));
+  }
+
+  /** Whether someone else was first with the link this errand is for: the two are joined, or a new waypoint stands about there. */
+  private linked({ joins, spot }: Errand): boolean {
+    const { sim } = this;
+    if (!joins) return false;
+    return sim.roads.joined(joins[0]).has(joins[1]) || sim.shacks.some((s) => isWaypoint(s.kind) && !joins.includes(s.id) && within(s.pos, spot, LINK_GAIN));
+  }
+
+  /**
+   * It joins its town to the nearest one that it has no road to, one waypoint at a time, from wherever the roads of the two are closest.
+   * The keepers there do the same from their side, and so in the end all towns are joined.
+   */
+  private link(): boolean {
+    const { sim, me } = this;
+    const home = this.roads ? this.home() : undefined;
+    const hub = home && this.hub(home.square);
+    if (!hub) return false;
+    const points = sim.shacks.filter((s) => isWaypoint(s.kind));
+    const joined = sim.roads.joined(hub.id);
+    const mine = points.filter((s) => joined.has(s.id));
+    // (Not to a town that lost its shops.)
+    const lives = (t: Shack) => sim.shacks.some((s) => isShop(s.kind) && s.owner >= 0 && within(s.pos, t.pos, TOWN_REACH));
+    let best: { a: Shack; b: Shack; far: number } | undefined;
+    for (const town of points) {
+      if (town.kind !== 'town' || joined.has(town.id) || !lives(town)) continue;
+      const theirs = sim.roads.joined(town.id);
+      for (const b of points) {
+        if (!theirs.has(b.id)) continue;
+        for (const a of mine) {
+          const far = dist(a.pos, b.pos);
+          if (far < (best?.far ?? LINK_MAX) && (this.noLink.get(`${a.id}-${b.id}`) ?? 0) <= sim.time) best = { a, b, far };
+        }
+      }
+    }
+    if (!best) return false;
+    const { a, b } = best;
+    const step = this.linkStep(a, b);
+    if (!step) {
+      this.noLink.set(`${a.id}-${b.id}`, sim.time + LINK_RETRY);
+      return false;
+    }
+    if (me.coins < SHACK_COST + WAYPOINT_COST + step.cost) return false;
+    this.goBuild({ kind: 'waypoint', turn: 0, links: step.links }, step.spot, a.pos);
+    this.errand!.joins = [a.id, b.id];
+    return true;
+  }
+
+  /** Where the next waypoint on the way from a to b can stand, the furthest along that a road can reach, and the roads it gets: also to b, if that is close enough. */
+  private linkStep(a: Shack, b: Shack): { spot: Vec2; links: number[]; cost: number } | undefined {
+    const { sim } = this;
+    const way = sub(b.pos, a.pos);
+    const far = dist(a.pos, b.pos);
+    // Halfway if two roads will do.
+    const steps = far < 2 * LINK_STEP ? [far / 2, far * 0.4, far * 0.6] : [LINK_STEP, LINK_STEP * 0.8, LINK_STEP * 0.6];
+    const spots = steps.flatMap((d) => LINK_TURNS.map((t) => wrap(add(a.pos, scale(fromHeading(heading(way) + t), d)))));
+    // Rivers can be crossed only at a bridge: just past one is a good place too.
+    for (const br of sim.world.bridges) for (const k of [1, -1]) spots.push(wrap(add(br.center, scale(br.dir, k * (br.length / 2 + 4)))));
+    const left = (c: Vec2) => dist(c, b.pos);
+    const good = spots.filter((c) => within(c, a.pos, ROAD_MAX) && left(c) < far - Math.min(LINK_GAIN, far / 4)).sort((c, d) => left(c) + 0.5 * dist(c, a.pos) - left(d) - 0.5 * dist(d, a.pos));
+    for (const spot of good) {
+      if (sim.spotProblem(spot, 'waypoint')) continue;
+      const roads = sim.roadOptions(spot, heading(sub(a.pos, spot))).filter((r) => !r.problem);
+      const back = roads.find((r) => r.to === a);
+      if (!back) continue;
+      const on = roads.find((r) => r.to === b);
+      return { spot, links: on ? [a.id, b.id] : [a.id], cost: back.cost + (on?.cost ?? 0) };
+    }
+    return undefined;
+  }
+
   /** It lays roads from the square of its village to the games close by. */
   private road(): boolean {
     const { sim, me } = this;
     const home = this.roads ? this.home() : undefined;
     if (!home) return false;
     const { square, shop } = home;
-    const hub = sim.shacks.find((s) => isWaypoint(s.kind) && within(s.pos, square, SQUARE));
+    const hub = this.hub(square);
     if (!hub) {
       this.noRoad.clear();
       const spot = this.inSquare(square, 'waypoint');
@@ -395,14 +485,17 @@ export class Keeper {
   /** Whether it lays roads (off: to measure what those do). */
   roads = true;
 
-  /** As long as it has a shop, it keeps up the waypoints it built, and the one on its square, whoever built that. */
+  /** As long as it has a shop, it keeps up the waypoints it built, and whoever built them, the one on its square and those close by that are joined to it. */
   private upkeep(): boolean {
     const { sim, me } = this;
     if (!this.roads || me.coins < UPKEEP_PAY * 2) return false;
     const shops = this.shops();
     if (!shops.length) return false;
     const square = squareOf(shops[0]);
-    const low = sim.shacks.filter((s) => s.upkeepAt !== undefined && (s.owner === me.id || within(s.pos, square, SQUARE)) && sim.upkeepLeft(s) < UPKEEP_LOW);
+    const hub = this.hub(square);
+    const joined = hub && sim.roads.joined(hub.id);
+    const ours = (s: Shack) => s.owner === me.id || within(s.pos, square, SQUARE) || (!!joined?.has(s.id) && within(s.pos, square, UPKEEP_FAR));
+    const low = sim.shacks.filter((s) => s.upkeepAt !== undefined && sim.upkeepLeft(s) < UPKEEP_LOW && ours(s));
     if (!low.length) return false;
     const waypoint = low.reduce((a, b) => (dist(b.pos, me.pos) < dist(a.pos, me.pos) ? b : a));
     this.lookAt = sim.time + LOOK_EVERY;

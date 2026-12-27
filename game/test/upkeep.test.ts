@@ -200,6 +200,27 @@ describe('the upkeep of waypoints', () => {
     expect(paid).toBeLessThanOrEqual((1200 - UPKEEP_FREE) / UPKEEP_EVERY + 45);
   });
 
+  it('is paid by bots for the waypoints of others too, if those are joined to their square', () => {
+    const { sim, w, ann, bea } = setup();
+    sim.placeShack('melee', add(w.pos, v(0, -SQUARE)), 0, ann);
+    // Of someone else: one with a road to the square, and one without.
+    const far = [v(40, 0), v(-40, 0)].map((d) => add(w.pos, d));
+    const joined = sim.placeShack('waypoint', far[0], 0, bea, [w.id]);
+    const apart = sim.placeShack('waypoint', far[1], 0, bea);
+    const keeper = new Keeper({ sim, player: ann } as BotBrain, new Rng(1));
+    for (let t = 0; t < UPKEEP_FREE + 100; t += DT) {
+      ann.input = emptyInput();
+      keeper.look([], 1e9);
+      if (keeper.wants(true, false)) {
+        const to = keeper.work(ann.input);
+        if (to) ann.pos = { ...to };
+      }
+      sim.step(DT);
+    }
+    expect(sim.shacks).toContain(joined);
+    expect(sim.shacks).not.toContain(apart);
+  });
+
   it('does not touch the other random numbers of a game', () => {
     const { sim, w, ann } = setup();
     pay(sim, ann, w, 5);

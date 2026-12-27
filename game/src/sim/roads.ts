@@ -300,6 +300,17 @@ export class RoadNet {
     return found.points.length ? { points: found.points, length: found.cost } : null;
   }
 
+  /** The waypoints you can get to along roads from this one, itself included, by id. */
+  joined(id: number): Set<number> {
+    const found = new Set([id]);
+    for (const at of found)
+      for (const r of this.roads) {
+        if (r.from.id === at) found.add(r.to.id);
+        else if (r.to.id === at) found.add(r.from.id);
+      }
+    return found;
+  }
+
   private cell(x: number, z: number) {
     return `${Math.floor(wrapX(x) / CELL)},${Math.floor(wrapZ(z) / CELL)}`;
   }
