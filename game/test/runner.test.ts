@@ -225,6 +225,24 @@ describe('the runner', () => {
     expect([b.coins, c.coins]).toEqual([0, RUN_STAKE]);
   });
 
+  it('a runner takes no crates, and with a crate in their hands nobody takes the shoes', () => {
+    const { sim, run, at, a, b } = setup();
+    const crate = { id: 1, town: 'Mumbleby', goods: 'cheese', from: 1, made: { ...at }, pos: { ...at }, slot: null, carrier: null, until: 1e9 };
+    sim.crates.push(crate);
+    put(b, add(at, v(0.5, 0)));
+    expect(sim.takeableCrate(b)).toBe(crate);
+    b.run = true;
+    expect(sim.takeableCrate(b)).toBe(undefined);
+    b.run = null;
+    sim.takeCrate(a, crate);
+    hold(sim, DT);
+    // E puts the crate down.
+    hold(sim, 3 * DT, { [a.id]: { interact: true } });
+    expect(a.crate).toBe(null);
+    expect(run.runner).toBe(null);
+    expect(a.coins).toBe(1000);
+  });
+
   it('guests get the run', () => {
     const { sim, run, a } = running();
     const there = new Sim(world, 3, only);

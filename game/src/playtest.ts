@@ -38,7 +38,7 @@ import {
 } from './sim/shacks';
 import { Skills } from './sim/skills';
 import { HULL_UP, ZEPPELIN_PRICE } from './sim/zeppelin';
-import { AIDirector, BOT_TYPES } from './sim/ai';
+import { AIDirector, BOT_TYPES, botType } from './sim/ai';
 import { DECOR_COLORS, DECORATIONS } from './sim/decorations';
 import { Weapon } from './sim/weapons';
 
@@ -115,6 +115,11 @@ export const PLAYTESTS: Playtest[] = [
     id: 'village',
     label: 'Villages and prices',
     help: 'You run a village of three shops; a rival has the same three across the field, a little cheaper. Twenty bots play around you and shop where price and walk suit them best. Open your shops (E) to change your prices, found a town in the middle (Z, 9), build what is missing (Z), and watch both villages on the map (Tab).',
+  },
+  {
+    id: 'trade',
+    label: 'Trading crates',
+    help: 'Two towns with crates of goods on their squares, a road between them, and bots around who trade and rob. Take a crate (E) from the square next to you and bring it to the other town: the line at the top says what it pays. A bandit with an axe waits along the way. Your slingshot makes anyone with a crate drop it.',
   },
   {
     id: 'war',
@@ -197,6 +202,8 @@ function setUp(id: string, sim: Sim, opts: PlaytestOptions): PlaytestRun {
       return decorTest(sim, opts);
     case 'village':
       return villageTest(sim, opts);
+    case 'trade':
+      return tradeTest(sim, opts);
     case 'bones':
       return boneTest(sim, opts);
     case 'war':
@@ -436,6 +443,26 @@ function villageTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
   // The rival's is a town already; you can found your own.
   sim.placeShack('town', there, 0, bots[0]);
   return { me, look: 0, step: (dt) => ai.update(dt) };
+}
+
+// ---- trade ------------------------------------------------------------------------
+
+/** The same two villages, both a town with crates ready, joined by a road if the land allows, and a bandit halfway. */
+function tradeTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
+  const run = villageTest(sim, opts);
+  const { me } = run;
+  const there = sim.shacks.find((s) => s.kind === 'town')!;
+  // (Turned so that a road fits, if there is a way.)
+  const turns = Array.from({ length: 16 }, (_, i) => (i * Math.PI) / 8);
+  const turn = turns.find((t) => sim.roadOptions(me.pos, t).some((r) => r.to === there && !r.problem));
+  const here = sim.placeShack('town', me.pos, turn ?? 0, me, turn === undefined ? [] : [there.id]);
+  for (const t of [here, there]) for (let i = 0; i < 3; i++) sim.makeCrate(t, [here, there]);
+  const wolf = botProfiles(20).findIndex((b) => botType(b.personality) === 'lone wolf');
+  const bandit = sim.players[Math.max(1, wolf) + 1];
+  bandit.pos = sim.world.findLand(new Rng(3), along(here.pos, there.pos, 0.6), 3, 10);
+  bandit.carried = bandit.item = 'axe';
+  me.pos = add(here.pos, v(0, 4));
+  return { ...run, look: heading(sub(there.pos, me.pos)) };
 }
 
 // ---- villages at war --------------------------------------------------------------

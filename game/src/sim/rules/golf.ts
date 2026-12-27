@@ -548,7 +548,7 @@ export class GolfRules extends OnSim {
 
   /** The ball a player can swing at right now, if any: their own, lying still within reach. (Before tee-off you can swing back already.) */
   hittableBall(this: Sim, p: Player): GolfBall | undefined {
-    if (p.ghost || p.bones || p.ride || p.kite !== null || this.isStunned(p) || !this.golfBalls.length) return undefined;
+    if (p.ghost || p.bones || p.ride || p.kite !== null || p.crate !== null || this.isStunned(p) || !this.golfBalls.length) return undefined;
     return this.golfBalls.find((b) => b.owner === p.id && b.state === 'still' && within(b.pos, p.pos, GOLF_REACH));
   }
 

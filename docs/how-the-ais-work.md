@@ -83,7 +83,11 @@ Every bot sits near a corner, at most 0.15 away on each axis, always at the same
 | buys a weapon when it has only the slingshot (per life) | 90% | 90% | 35% | 35% |
 | buys a better weapon (per life) | 60% | 60% | 15% | 15% |
 | races for a mushroom it sees | 30% | 10% | 30% | 10% |
+| brings a crate of goods to another town, when it picks something new to do and one close by pays | 20% | 20% | 50% | 50% |
+| robs someone it sees with a crate (per crate; never in the Meadows, and only with a weapon) | 45% | 30% | 3% | 3% |
 | uses its slingshot in a fight (per opponent) | 100% | 100% | 50% | 50% |
+
+With a crate on its head a bot walks to the town that pays best for the time it takes, along a road when that is quicker. It cannot fight then: it hides from a devil like anyone, and puts the crate down for a duel (`game/src/sim/trader.ts`). A crate on the ground was lost by someone: bots that would rob for it take it, but not in the Meadows.
 
 Bots build until there are enough buildings, but are slow to replace a lost one. A bot builds a shack (a market, cobbler, smithy or bowyer) when all of this holds:
 

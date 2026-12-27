@@ -12,6 +12,7 @@ import { BikeRules } from './bikes';
 import { BoneRules } from './bones';
 import { CombatRules } from './combat';
 import { ContractRules } from './contracts';
+import { CrateRules } from './crates';
 import { CrownRules } from './crowns';
 import { DecorRules } from './decorations';
 import { DuelRules } from './duels';
@@ -47,6 +48,7 @@ export * from './bikes';
 export * from './bones';
 export * from './combat';
 export * from './contracts';
+export * from './crates';
 export * from './crowns';
 export * from './decorations';
 export * from './duels';
@@ -83,6 +85,7 @@ export const RULES = [
   BoneRules,
   CombatRules,
   ContractRules,
+  CrateRules,
   CrownRules,
   DecorRules,
   DuelRules,
@@ -120,6 +123,7 @@ export interface AllRules
     BoneRules,
     CombatRules,
     ContractRules,
+    CrateRules,
     CrownRules,
     DecorRules,
     DuelRules,

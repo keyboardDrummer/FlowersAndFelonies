@@ -76,8 +76,9 @@ export class BikeRules extends OnSim {
     return !!p.ride && p.ride.vehicle === q.ride?.vehicle;
   }
 
-  /** Whether a player's hands are free to attack: not while driving a bike or steering a zeppelin, nor while getting on or off one. */
+  /** Whether a player's hands are free to attack: not while driving a bike or steering a zeppelin, nor while getting on or off one, nor with a crate in them. */
   handsFree(this: Sim, p: Player): boolean {
+    if (p.crate !== null) return false;
     return !p.ride || (p.ride.seat === 'passenger' && p.ride.phase === 'riding');
   }
 

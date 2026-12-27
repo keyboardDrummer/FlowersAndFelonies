@@ -1,3 +1,4 @@
+import { COINS_PER_CRATE } from './crates';
 import { COINS_PER_CROWN, CROWN_ROOM } from './crown';
 import { sanitizeWardrobe } from './cosmetics';
 import { COINS_PER_DEER } from './herding';
@@ -72,6 +73,8 @@ export function payIn(zone: Zone) {
     flyingPigeon: solo(COINS_PER_FLYING_PIGEON),
     pass: zonePay(zone, 'cooperativeSafe', COINS_PER_PASS),
     crown: zonePay(zone, zone.riskyCrowns ? 'competitiveRisky' : 'competitiveSafe', COINS_PER_CROWN),
+    // For every CRATE_DISTANCE it was brought.
+    crate: zonePay(zone, 'competitiveRisky', COINS_PER_CRATE),
     golf: GOLF_PAY.map((pay) => zonePay(zone, 'competitiveSafe', pay)),
     mushroom: zonePay(zone, 'competitiveSafe', COINS_PER_MUSHROOM),
     run: zonePay(zone, 'competitiveRisky', COINS_PER_RUN),
@@ -192,6 +195,7 @@ export class Sim {
       pickTarget: null,
       pickProgress: 0,
       crown: null,
+      crate: null,
       bones: null,
       run: null,
       kite: null,
@@ -242,6 +246,7 @@ export class Sim {
     this.duelFriends.delete(p.id);
     this.leaveContracts(p);
     this.leaveUpkeep(p);
+    this.dropCrate(p, true);
     this.players.splice(this.players.indexOf(p), 1);
     if (announce) this.log('leave', `${p.name} left`, 'info', []);
   }
@@ -336,6 +341,7 @@ export class Sim {
     this.stepBlooms();
     this.stepMushrooms();
     this.stepCrowns();
+    this.stepCrates();
     this.stepRuns(dt);
     this.stepKites();
     this.stepStorms();
