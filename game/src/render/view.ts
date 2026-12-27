@@ -2139,7 +2139,7 @@ export class WorldView {
       (bv.shadow.material as THREE.MeshBasicMaterial).opacity = Math.max(0.08, 0.35 - above * 0.03);
     });
 
-    this.golf.drawCourses(sim, me.ghost, (p) => this.near(p), this.camera, time);
+    this.golf.drawCourses(sim, me, (p) => this.near(p), this.camera, time);
     this.golf.update(sim, me, this.golfShot, (p) => this.near(p), this.camera, time);
 
     // Pigeon shoots have no totem: only a faint ring on the ground where a flock is now.

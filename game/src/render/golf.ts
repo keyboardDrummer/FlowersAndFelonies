@@ -1,5 +1,7 @@
 /** Golf: the tees and flags, the balls with their trails, the club and how it is swung, and the dots that show where you aim. */
 import * as THREE from 'three';
+import { CSS2DObject } from 'three/examples/jsm/renderers/CSS2DRenderer.js';
+import { golfSigns } from '../golfing';
 import { dist, Vec2 } from '../sim/math';
 import {
   GOLF_BALL_RADIUS,
@@ -124,6 +126,8 @@ const stripeGeo = new THREE.TorusGeometry(GOLF_BALL_RADIUS * 0.97, 0.022, 6, 18)
 const whiteMat = lambert(0xffffff, 0.35);
 const shadowGeo = new THREE.CircleGeometry(GOLF_BALL_RADIUS * 1.1, 16).rotateX(-Math.PI / 2);
 const TRAIL = 22;
+/** The signs over the tee and the flag show from this close (meters). */
+const SIGN_SEEN = 40;
 
 interface BallView {
   root: THREE.Group;
@@ -140,6 +144,7 @@ export class GolfViews {
   private readonly balls = new Map<number, BallView>();
   private readonly flags = new Map<number, ReturnType<typeof buildFlag>>();
   private readonly tees = new Map<number, ReturnType<typeof buildTee>>();
+  private readonly signs = new Map<string, CSS2DObject>();
   private readonly dots: THREE.InstancedMesh;
   private readonly landing: THREE.Mesh;
 
@@ -296,8 +301,22 @@ export class GolfViews {
     });
   }
 
+  /** A sign over a tee or a flag, once you are close enough to wonder which one it is. */
+  private sign(key: string, over: THREE.Object3D, height: number, html: string, far: number) {
+    let s = this.signs.get(key);
+    if (!s) {
+      const el = document.createElement('div');
+      el.className = `golf-sign ${key.startsWith('tee') ? 'start' : 'finish'}`;
+      this.signs.set(key, (s = new CSS2DObject(el)));
+      s.position.y = height;
+      over.add(s);
+    }
+    s.visible = far < SIGN_SEEN;
+    if (s.visible && s.element.innerHTML !== html) s.element.innerHTML = html;
+  }
+
   /** The tees and flags. (Ghosts do not play, but they do see them.) */
-  drawCourses(sim: Sim, ghost: boolean, near: (p: Vec2) => Vec2, camera: THREE.Camera, time: number) {
+  drawCourses(sim: Sim, me: Player, near: (p: Vec2) => Vec2, camera: THREE.Camera, time: number) {
     const y = (p: Vec2) => sim.world.groundAt(p);
     this.drawFlags(sim.golfCourses.map((c) => ({ id: c.id, at: near(c.flag), y: y(c.flag) })), camera, time);
     for (const c of sim.golfCourses) {
@@ -310,13 +329,20 @@ export class GolfViews {
       t.root.position.set(at.x, y(c.tee), at.z);
       const d = Math.hypot(camera.position.x - at.x, camera.position.z - at.z);
       // The light at the tee shows where the next hole starts: only while you can still join.
-      t.light.visible = !ghost && c.endsAt === null;
+      t.light.visible = !me.ghost && c.endsAt === null;
       t.light.scale.set(1 + d / 14, 1, 1 + d / 14);
       t.sign.rotation.y = Math.atan2(camera.position.x - at.x, camera.position.z - at.z);
+      const signs = golfSigns(sim, me, c);
+      this.sign(`tee${c.id}`, t.root, 2.9, signs.tee, dist(me.pos, c.tee));
+      this.sign(`flag${c.id}`, this.flags.get(c.id)!.root, 3.2, signs.flag, dist(me.pos, c.flag));
       t.ball.position.y = 1.95 + Math.sin(time * 2) * 0.06;
     }
     for (const [id, t] of this.tees) {
       if (sim.golfCourses.some((c) => c.id === id)) continue;
+      for (const key of [`tee${id}`, `flag${id}`]) {
+        this.signs.get(key)?.element.remove();
+        this.signs.delete(key);
+      }
       this.scene.remove(t.root);
       this.tees.delete(id);
     }

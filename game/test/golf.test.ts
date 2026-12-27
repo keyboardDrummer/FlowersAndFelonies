@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { Guest, makeSnapshot, sanitizeInput } from '../src/net';
+import {
+  golfNear,
+  golfPrompt,
+  golfSigns,
+  golfStatus,
+  golfWays,
+} from '../src/golfing';
 import { startPlaytest } from '../src/playtest';
 import { AIDirector } from '../src/sim/ai';
 import {
@@ -274,6 +281,35 @@ describe('golf: a hole', () => {
   });
 });
 
+describe('golf: what the screen says', () => {
+  it('tells someone at the flag that it is the finish, and the way to the start', () => {
+    const { sim, course, ps: [a, b] } = setup();
+    const says = () => golfStatus(sim, b, course, (_, name) => name);
+    b.pos = add(course.flag, v(2, 0));
+    for (const seconds of [0, GOLF_COUNTDOWN + 1]) {
+      joinAll(sim, [a]);
+      step(sim, seconds);
+      expect(golfNear(sim, b)).toBe(course);
+      expect(says()).toContain('this flag is the finish');
+      expect(says()).not.toContain('tee-off in');
+      expect(golfWays(sim, b)).toMatchObject([{ pos: course.tee }]);
+      expect(golfPrompt(sim, b, null)).toBe('');
+    }
+    expect(golfSigns(sim, b, course)).toMatchObject({ tee: expect.stringContaining('start'), flag: expect.stringContaining('finish') });
+  });
+
+  it('tells someone at the start that they need a ball, until they have one', () => {
+    const { sim, course, ps: [a, b] } = setup();
+    joinAll(sim, [a]);
+    const says = () => golfStatus(sim, b, course, (_, name) => name);
+    expect(says()).toContain('you have no ball yet');
+    expect(golfPrompt(sim, b, null)).toContain('for a golf ball');
+    joinAll(sim, [b]);
+    expect(says()).not.toContain('you have no ball yet');
+    expect(golfSigns(sim, b, course).tee).not.toContain('for a ball');
+  });
+});
+
 describe('golf: getting in the way', () => {
   it('a ball that hits another sends it off', () => {
     const { sim, ps: [a, b] } = started();
@@ -365,6 +401,35 @@ describe('golf: bots', () => {
     const mean = strokes.reduce((a, b) => a + b, 0) / strokes.length;
     expect(mean).toBeGreaterThan(2.5);
     expect(mean).toBeLessThan(9);
+  });
+
+  it('nobody is angry at golfers who cross a full place of another game', () => {
+    /** I walk into a keep-up field where nine bots are, some of us with a golf ball; whether that makes me unwelcome. */
+    const walkIn = (golfers: 'none' | 'me' | 'bots') => {
+      const sim = new Sim(world, 3, { ...only, ballFields: 1 });
+      const ai = new AIDirector(sim, 1);
+      const center = sim.fields[0].arena.center;
+      const me = sim.addPlayer({ name: 'Me', color: 0, skills, isHuman: true, pos: add(center, v(40, 0)) });
+      const bots = botProfiles(9).map((b) => {
+        const p = sim.addPlayer({ name: b.name, color: 0, skills: b.skills, pos: add(center, v(2, 0)) });
+        ai.add(p, b.personality);
+        return p;
+      });
+      for (const p of golfers === 'me' ? [me] : golfers === 'bots' ? bots : []) sim.takeGolfBall(p, sim.golfCourses[0]);
+      let unwelcome = false;
+      for (let t = 0; t < 8; t += DT) {
+        bots.forEach((p, i) => (p.pos = add(center, scale(fromHeading(i), 3))));
+        me.pos = add(center, v(Math.max(4, 40 - t * 20), 0));
+        me.input = emptyInput();
+        ai.update(DT);
+        sim.step(DT);
+        unwelcome ||= !!me.unwelcome;
+      }
+      return unwelcome;
+    };
+    expect(walkIn('none')).toBe(true);
+    expect(walkIn('me')).toBe(false);
+    expect(walkIn('bots')).toBe(false);
   });
 
   it('has a playtest where you stand at the tee and the others come', () => {

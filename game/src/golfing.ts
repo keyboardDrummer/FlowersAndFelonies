@@ -70,6 +70,16 @@ export function golfNear(sim: Sim, me: Player): GolfCourse | undefined {
   return (ball && sim.courseOf(ball)) ?? sim.golfCourses.find((c) => within(me.pos, c.tee, 12) || within(me.pos, c.flag, 12));
 }
 
+/** Where the next hole starts, once this one is over. */
+const nextStart = (c: GolfCourse, here: boolean) => (c.hole < GOLF_HOLES ? `the next hole starts at ${here ? 'this' : 'its'} flag` : 'after this one the start moves somewhere else');
+
+/** The signs over the tee and the flag: without them it is easy to wait at the wrong one. */
+export function golfSigns(sim: Sim, me: Player, c: GolfCourse): { tee: string; flag: string } {
+  const joins = !me.ghost && c.endsAt === null && sim.golfBallOf(me)?.course !== c.id;
+  const starts = c.phase === 'countdown' ? ` · tee-off in ${Math.max(0, Math.ceil(c.startAt - sim.time))} s` : '';
+  return { tee: `<b>Golf: start</b>${joins ? ' · <kbd>E</kbd> for a ball' : ''}${starts}`, flag: '<b>Golf: finish</b>' };
+}
+
 /** The status line of a hole. */
 export function golfStatus(sim: Sim, me: Player, c: GolfCourse, name: (id: number, own: string) => string): string {
   const head = `<b class="golf">Golf</b> · hole ${c.hole} of ${GOLF_HOLES}`;
@@ -77,15 +87,19 @@ export function golfStatus(sim: Sim, me: Player, c: GolfCourse, name: (id: numbe
   const ball = sim.golfBallOf(me);
   const mine = c.finished.find((f) => f.player === me.id);
   const left = (t: number) => Math.max(0, Math.ceil(t - sim.time));
+  // At the flag without a ball: this is not where you join.
+  if (!ball && !mine && c.endsAt === null && !within(me.pos, c.tee, 12)) {
+    return `${head} · <b>this flag is the finish</b>. To play, get a ball at the start, ${Math.round(dist(me.pos, c.tee))} m from here: follow the arrow to the green light${c.phase === 'play' ? '. They teed off already, but you can still join' : ''}`;
+  }
   if (c.phase === 'open') {
     const last = c.last && sim.time - c.last.at < 20 && c.last.finished.length ? ` · last hole: ${c.last.finished.slice(0, 3).map((f, i) => `${place(i)} ${name(f.player, f.name)} in ${strokes(f.strokes)}`).join(', ')}` : '';
     return `${head} · the flag is ${Math.round(dist(c.tee, c.flag))} m from this tee: first in the hole wins ◉&nbsp;${pays[0]}${last}`;
   }
-  if (c.phase === 'countdown') return `${head} · tee-off in <b>${left(c.startAt)} s</b>${ball ? ' · turn to the light at the flag, and get ready' : ''}`;
+  if (c.phase === 'countdown') return `${head} · tee-off in <b>${left(c.startAt)} s</b>${ball ? ' · turn to the red light at the flag, and get ready' : ' · <b class="warn">you have no ball yet</b>: press <kbd>E</kbd> at the post with the big white ball'}`;
   const ends = c.endsAt === null ? '' : ` · <b class="warn">${left(c.endsAt)} s</b> left`;
-  if (mine) return `${head}${ends} · you were <b>${place(c.finished.indexOf(mine))}</b>, in ${strokes(mine.strokes)}: <b>+${mine.pay}</b> · the next hole starts at this flag`;
+  if (mine) return `${head}${ends} · you were <b>${place(c.finished.indexOf(mine))}</b>, in ${strokes(mine.strokes)}: <b>+${mine.pay}</b> · ${nextStart(c, within(me.pos, c.flag, 12))}`;
   const next = pays[Math.min(c.finished.length, pays.length - 1)];
-  if (!ball) return `${head}${ends} · ${c.endsAt === null ? 'they teed off already, but you can still join' : 'the next hole starts at its flag'}`;
+  if (!ball) return `${head}${ends} · ${c.endsAt === null ? 'they teed off already, but you can still join: press <kbd>E</kbd> at the post with the big white ball' : nextStart(c, within(me.pos, c.flag, 12))}`;
   const state = ball.state === 'lost' ? '<span class="warn">your ball is gone: it comes back where you hit it from</span>' : ball.strokes ? `${strokes(ball.strokes)} so far` : sim.time - c.startAt < 4 ? '<b>Tee off!</b>' : 'your ball lies at the tee';
   return `${head}${ends} · ${state} · ${c.finished.length ? `${c.finished.length} in already` : 'nobody is in yet'}: next one in wins <b>◉&nbsp;${next}</b>`;
 }
@@ -102,11 +116,16 @@ export function golfPrompt(sim: Sim, me: Player, shot: GolfShot | null): string 
     : `${early} <kbd>F</kbd>/click to swing back, let go to hit · look up for a higher ball, down at it to putt`;
 }
 
-/** The ways to your ball and to the flag, for the compass. */
+/** The ways to your ball and to the flag, or to the start when you are at a hole without a ball, for the compass. */
 export function golfWays(sim: Sim, me: Player): { pos: Vec2; color: string; text: string }[] {
   const ball = sim.golfBallOf(me);
   const c = ball && sim.courseOf(ball);
-  if (!c || me.ghost) return [];
+  if (me.ghost) return [];
+  if (!c) {
+    const near = golfNear(sim, me);
+    if (!near || near.endsAt !== null || sim.teeFor(me) === near) return [];
+    return [{ pos: near.tee, color: GOLF_CSS, text: `Start: get a ball here · ${Math.round(dist(me.pos, near.tee))} m` }];
+  }
   const ways = [{ pos: c.flag, color: '#ff5b4f', text: `Flag · ${Math.round(dist(ball.state === 'still' ? ball.pos : me.pos, c.flag))} m${ball.state === 'still' ? ' from your ball' : ''}` }];
   if ((ball.state === 'still' || ball.state === 'moving') && !within(me.pos, ball.pos, 3)) ways.unshift({ pos: ball.pos, color: GOLF_CSS, text: `Your ball · ${Math.round(dist(me.pos, ball.pos))} m` });
   return ways;

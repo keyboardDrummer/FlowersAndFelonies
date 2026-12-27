@@ -605,7 +605,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
       <h4>${iconTag('golf')}Golf</h4>
       <p>Everyone hits their own ball at the same time, towards the same flag. <b>First in the hole wins</b>: strokes do not count. There are no lawns: hills, streams, trees and boulders are the course.</p>
       <ol>
-        <li>Find a <b>tee</b>: a post with a big white ball, under a green light. Press <kbd>E</kbd> for a ball. The first one to do so starts a countdown of ${GOLF_COUNTDOWN} s, so that others can come. Then everyone tees off at once.</li>
+        <li>Go to the <b>start</b>, the tee: a post with a big white ball, under a <b>green</b> light. (The flag under the <b>red</b> light is the finish: you cannot join there.) Press <kbd>E</kbd> for a ball. The first one to do so starts a countdown of ${GOLF_COUNTDOWN} s, so that others can come. Then everyone tees off at once.</li>
         <li>The <b>flag</b> stands ${GOLF_MIN} to ${GOLF_MAX} m away, under a tall red light. An arrow at the top of the screen points to it, and one to your ball.</li>
         <li>At your ball, turn to where you want to hit it. <b>Hold</b> <kbd>F</kbd> or the left mouse button to swing back: the bar shows how hard you will hit, and dots show where the ball will fly. <b>Let go</b> to hit. Hold on for longer and the power goes down again; the right mouse button stops the swing.</li>
         <li>Look <b>up</b> for a higher ball, over trees and streams. Look <b>down</b> at your ball to <b>putt</b>: it rolls over the ground. Close to the hole the ground helps it in.</li>

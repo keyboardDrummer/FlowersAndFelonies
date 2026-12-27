@@ -1228,7 +1228,7 @@ export class Hud {
   /** Where the nearest tee is, for the status line when nothing else is going on. */
   private nearestTeeText(): string {
     const c = this.sim.golfCourses.filter((x) => x.endsAt === null).sort((a, b) => dist(this.me.pos, a.tee) - dist(this.me.pos, b.tee))[0];
-    return c ? `<span class="golf">Golf</span>: a tee ${this.where(c.tee)}. ` : '';
+    return c ? `<span class="golf">Golf</span>: a start ${this.where(c.tee)}. ` : '';
   }
 
   private crownSeq = 0;
