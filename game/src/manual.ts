@@ -223,15 +223,20 @@ import {
 import { KITE_LEG, KITE_REACH, KITE_STRING } from './sim/kites';
 import {
   COINS_PER_RUN,
+  RUN_ASK,
+  RUN_CALL_SECONDS,
   RUN_CLOSE,
   RUN_CLOSE_PAY,
+  RUN_COST,
   RUN_GAP,
   RUN_HEAD_START,
   RUN_LINGER,
+  RUN_LOST,
+  RUN_MIN_CHASERS,
   RUN_NEAR,
   RUN_PAY_SECONDS,
+  RUN_PLACES,
   RUN_SECONDS,
-  RUN_SHARE,
   RUN_SPEED,
   RUN_STAKE,
   RUN_STONE_WAIT,
@@ -442,6 +447,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         during a duel sense where your opponent is, or find the nearest devil or the way to a flower. Keep still while it lasts.</td></tr>
         <tr><td><kbd>Z</kbd>, then <kbd>1</kbd>–<kbd>9</kbd></td><td>Build: a market, a smithy, a bowyer, a cobbler, a vehicle shop, a waypoint (for roads), a teleporter, a monument of yourself or a town square; <kbd>0</kbd> for decorations. Then <kbd>F</kbd> or click places it,
         the mouse wheel or <kbd>Z</kbd> turns it (<kbd>Shift</kbd>+<kbd>Z</kbd>: the other way), and <kbd>X</kbd> cancels.</td></tr>
+        <tr><td><kbd>U</kbd></td><td>Chase a runner, when you are asked to (see <i>Runner</i>).</td></tr>
         <tr><td><kbd>Y</kbd></td><td>Close to a storm: put your kite up, or take it down (see <i>Storm kites</i>).</td></tr>
         <tr><td><kbd>J</kbd></td><td>Contracts: take one that hangs here, make one, or see how yours are going (see <i>Contracts</i>). Everything in it has a number key.</td></tr>
         <tr><td><kbd>Tab</kbd> (hold)</td><td>The whole map.</td></tr>
@@ -610,20 +616,21 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>From when it is first taken, a crown lasts <b>${CROWN_STAY / 60} minutes</b>, however often it is stolen. Then it disappears, and a new one comes up somewhere else, away from everyone.</li>
       </ul>
       <h4>${iconTag('shoes')}Runner</h4>
-      <p>One player is faster than everyone, and the others have to work together to catch them. It happens anywhere on the map, and you can join or leave at any time.</p>
+      <p>One player is faster than everyone, and up to ${RUN_PLACES} others have to work together to catch them. It happens anywhere on the map.</p>
       <ol>
-        <li>Press <kbd>E</kbd> at the <b>swift shoes</b> to put them on. It takes a <b>stake of ${RUN_STAKE} coins</b>. You walk and sprint <b>${pct(RUN_SPEED - 1)} faster</b> than usual, and for ${RUN_HEAD_START} s nobody can catch you.</li>
-        <li>With someone within ${RUN_NEAR} m after you, you <b>earn ${COINS_PER_RUN} coins</b> every ${RUN_PAY_SECONDS} s, and ×${RUN_CLOSE_PAY} with someone within ${RUN_CLOSE} m. Far away from everyone, or more than ${RUN_LINGER} s in one place, you earn nothing.</li>
-        <li>Stay free for <b>${RUN_SECONDS} s</b> and you get your stake back.</li>
-        <li>One touch and you are caught: everyone within ${RUN_SHARE} m of the catch shares your stake, whoever made the touch. You keep what you earned, so the longer you lasted, the less you lose.</li>
+        <li>Press <kbd>E</kbd> at the <b>swift shoes</b> to become the runner. It takes a <b>stake of ${RUN_STAKE} coins</b>.</li>
+        <li>Everyone within ${RUN_ASK} m is asked for ${RUN_CALL_SECONDS} s. <kbd>U</kbd> says yes: the first ${RUN_PLACES} are the <b>chasers</b>. With fewer than ${RUN_MIN_CHASERS} there is no run, and the runner gets the stake back.</li>
+        <li><b>Head start</b>: the chasers stand still for ${RUN_HEAD_START} s while the runner gets away.</li>
+        <li>The runner is <b>${pct(RUN_SPEED - 1)} faster</b> than usual, and <b>earns ${COINS_PER_RUN} coins</b> every ${RUN_PAY_SECONDS} s with a chaser within ${RUN_NEAR} m, ×${RUN_CLOSE_PAY} with one within ${RUN_CLOSE} m. More than ${RUN_LINGER} s in one place earns nothing.</li>
+        <li>Free for <b>${RUN_SECONDS} s</b>, the runner gets the stake back. One touch, and the chasers <b>share the stake equally</b>, wherever they are and whoever made the touch. The runner keeps what they earned: the longer they lasted, the less they lose.</li>
       </ol>
       <ul>
+        <li><b>Boots do not count</b> in a run, and do not wear out: everyone starts with a full stamina bar (its length is your stamina skill), and it comes back at the same rate, also while walking. Sprinting in the swift shoes takes only ${pct(RUN_COST)} of the usual stamina.</li>
+        <li>Only the chasers can catch or stop the runner. While a place is free, whoever is within ${RUN_ASK} m can still take it.</li>
+        <li><b>Chasing</b>: running behind them never works. Spread out around them, and close in when there is no way out left. Rivers help.</li>
+        <li>A <b>slingshot stone</b> stops the runner for ${r1(STUN_SECONDS)} s. Whoever slung it cannot make the catch for the next ${RUN_STONE_WAIT} s, so do it when another chaser is close to them.</li>
         <li>A light over the runner shows everyone where they are, so they cannot hide or sneak.</li>
-        <li><b>Catching</b>: running behind them never works. Spread out around them, and close in when there is no way out left. Rivers help.</li>
-        <li><b>Running</b>: you still get tired. Your sprint comes back slowly, also while you walk. Watch what is behind you!</li>
-        <li>A <b>slingshot stone</b> stops the runner for ${r1(STUN_SECONDS)} s, but not during the head start. Whoever slung it cannot make the catch for the next ${RUN_STONE_WAIT} s, so do it when someone else is close to them.</li>
-        <li>Nobody can catch the runner from a bike.</li>
-        <li>If the runner dies, or gets on a bike or a zeppelin, everyone within ${RUN_SHARE} m shares the stake too. New shoes come up somewhere else ${RUN_GAP} s after a run.</li>
+        <li>A chaser who dies, rides off or is more than ${RUN_LOST} m behind loses the place. If the runner dies or rides off, the chasers have the stake. New shoes come up somewhere else ${RUN_GAP} s after a run.</li>
       </ul>
       <h4>${iconTag('ball')}Keep-up</h4>
       <ol>
@@ -999,9 +1006,9 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <tr><td>Every ${CROWN_PAY_SECONDS} s with the crown, with someone else within ${CROWN_HUNT} m</td><td class="pts">+${COINS_PER_CROWN}</td></tr>
         <tr><td>The same, with one of them within ${CROWN_CLOSE} m</td><td class="pts">+${COINS_PER_CROWN * CROWN_CLOSE_PAY}</td></tr>
         <tr><th>Runner</th><th></th></tr>
-        <tr><td>The runner, every ${RUN_PAY_SECONDS} s with someone within ${RUN_NEAR} m</td><td class="pts">+${COINS_PER_RUN}</td></tr>
+        <tr><td>The runner, every ${RUN_PAY_SECONDS} s with a chaser within ${RUN_NEAR} m</td><td class="pts">+${COINS_PER_RUN}</td></tr>
         <tr><td>The same, with one of them within ${RUN_CLOSE} m</td><td class="pts">+${COINS_PER_RUN * RUN_CLOSE_PAY}</td></tr>
-        <tr><td>Everyone around when the runner is caught: they share the runner's stake</td><td class="pts">${RUN_STAKE}</td></tr>
+        <tr><td>The chasers, when they catch the runner: they share the runner's stake</td><td class="pts">${RUN_STAKE}</td></tr>
         <tr><th>Keep-up</th><th></th></tr>
         <tr><td>A catch, to the passer and the catcher each</td><td class="pts">+${COINS_PER_PASS}</td></tr>
         <tr><td>The second catch in a row of the same ball</td><td class="pts">+${COINS_PER_PASS * 2} each</td></tr>

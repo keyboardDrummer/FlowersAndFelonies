@@ -62,6 +62,7 @@ import {
   pigeonAt,
   Player,
   PlayerInput,
+  RUN_ASK,
   Sim,
 } from './sim/sim';
 import {
@@ -551,7 +552,10 @@ function run(
         : e.type === 'glint' ? (byMe || close(e.at, 40) ? 'glint' : null)
         : e.type === 'crownDrop' ? (byMe || close(e.at, 40) ? 'drop' : null)
         : e.type === 'crownGone' ? (close(e.at, 40) ? 'end' : null)
-        : e.type === 'run' ? (byMe ? 'quest' : close(e.at, 40) ? 'horn' : null)
+        : e.type === 'runCall' ? (byMe ? 'quest' : close(e.at, RUN_ASK) && !me.ghost ? 'horn' : null)
+        : e.type === 'runJoin' ? (mine ? 'found' : null)
+        : e.type === 'run' ? (mine ? 'horn' : null)
+        : e.type === 'runOff' ? (mine ? 'drop' : null)
         : e.type === 'runCaught' ? (e.involves[1] === me.id ? 'gasp' : mine ? 'loot' : close(e.at, 40) ? 'end' : null)
         : e.type === 'runWon' ? (byMe ? 'loot' : close(e.at, 40) ? 'end' : null)
         : e.type === 'runLost' ? (byMe || close(e.at, 40) ? 'drop' : null)

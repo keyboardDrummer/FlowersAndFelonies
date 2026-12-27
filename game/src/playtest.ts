@@ -67,7 +67,7 @@ export const PLAYTESTS: Playtest[] = [
   {
     id: 'runner',
     label: 'Runner',
-    help: 'Swift shoes lie just ahead of you, and five AI players stand around. Press E to put the shoes on: you stake 400 coins, are faster than all of them, and earn while they are after you. Stay free for a minute and a half and you get the stake back; caught, it is theirs. Or let someone else take them, and help to close every way out.',
+    help: 'Swift shoes lie just ahead of you, and five AI players stand around. Press E to put up 500 coins and be the runner: the first four who want to chase you stand still for 5 seconds, and then come after you. You are faster, and earn while they are near. Stay free for a minute and a half and you get the stake back; caught, it is theirs. Or wait until one of them runs, and press U to chase.',
   },
   {
     id: 'herding',

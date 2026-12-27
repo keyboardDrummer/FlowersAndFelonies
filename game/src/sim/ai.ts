@@ -68,8 +68,8 @@ import { Decorator } from './decorator';
 import { decorSpec } from './decorations';
 import { bestShop, Keeper } from './keepers';
 import { Kiter } from './kiter';
-import { RUN_NEAR, RunSpot } from './rules/runners';
-import { RUN_JOINS, RunnerBot } from './runnerBot';
+import { RUN_ASK, RUN_PLACES, RunSpot } from './rules/runners';
+import { RunnerBot } from './runnerBot';
 import {
   DEFEND_CHASE,
   DEFEND_SIGHT,
@@ -418,8 +418,8 @@ export const PREFERENCE = {
   // Hiding and seeking with the crown: every player for themselves, and sneaking suits hermits.
   // (With 0.5, it draws so many that 40% fewer join survivals.)
   crown: { peaceful: { solo: 0.35, team: 0.25 }, aggressive: { solo: 0.35, team: 0.3 } },
-  // Running away is for loners, but most of the time it is catching a runner together.
-  run: { solo: 0.45, team: 0.7 },
+  // Being the runner is a risk, and for loners. (Who chases: see CHASE_WISH.)
+  run: { peaceful: { solo: 1.2, team: 0.9 }, aggressive: { solo: 1.8, team: 1.3 } },
   // Keep-up is team play.
   ball: { solo: 0.55, team: 1.1 },
   // Devil quests pay well, so everyone likes them a bit; lone wolves love them.
@@ -632,9 +632,9 @@ const SEARCH_COST = 55;
 /** A game with this many players (counting those on their way) is full: a bot not in it already looks for something else. */
 export const FULL = { crown: 8, ball: 6, shoot: 5 };
 /** A bot puts on the swift shoes with this many times the stake in its purse: losing it should not leave it with nothing. */
-const RUN_NERVE = 1.5;
-/** The same for a run: the runner and those after them. (Nobody is scolded for joining: the more, the sooner they are caught.) */
-export const RUN_FULL = 7;
+const RUN_NERVE = 1.2;
+/** It walks up to this far to swift shoes (meters). */
+const RUN_WALK = 120;
 /** Looking for the crown, a bot expects whoever it saw running with it to be this much further on. */
 const CROWN_AHEAD = 12;
 /** ...and runs straight to where it was seen less than this long ago. */
@@ -1002,7 +1002,7 @@ export class BotBrain {
         this.playCrown(input);
         break;
       case 'run': {
-        const go = this.runnerBot.work(input, this.goal?.kind === 'run' ? this.goal.spot : undefined);
+        const go = this.runnerBot.work(input, this.sim.runWith(p) ?? (this.goal?.kind === 'run' ? this.goal.spot : undefined));
         if (go) this.moveTo(input, go.to, go.sprint);
         break;
       }
@@ -1014,6 +1014,7 @@ export class BotBrain {
         break;
     }
     this.sling(input);
+    this.runnerBot.answer(input, this.only === 'run' || (this.freeForErrand() && !this.shooting && !this.protecting));
     if (this.shows) {
       const to = this.sim.player(this.shows.to);
       if (!to || this.sim.time > this.shows.until) this.shows = null;
@@ -1371,9 +1372,7 @@ export class BotBrain {
   private freeForErrand(): boolean {
     const g = this.goal;
     const playsBall = !this.keeper.errand && g?.kind === 'ball' && within(this.player.pos, g.field.arena.center, g.field.arena.radius);
-    // Close to a runner the others count on it to keep its place around them.
-    const chases = !this.keeper.errand && g?.kind === 'run' && g.spot.runner !== null && within(this.player.pos, g.spot.pos, RUN_NEAR);
-    return !this.only && !busy(this.player) && !this.player.crown && !this.player.run && !this.team && !this.gang && !playsBall && !chases && g?.kind !== 'totem';
+    return !this.only && !busy(this.player) && !this.player.crown && !this.sim.runWith(this.player) && !this.team && !this.gang && !playsBall && g?.kind !== 'totem';
   }
 
   private chooseMode(): Mode {
@@ -1394,8 +1393,8 @@ export class BotBrain {
     }
     // The crown pays for as long as it keeps it: that first.
     if (p.crown && !busy(p)) return 'crown';
-    // In the swift shoes there is no time for anything else.
-    if (p.run && !busy(p)) return 'run';
+    // In the swift shoes, or with a place among the chasers, there is no time for anything else.
+    if (this.sim.runWith(p) && !busy(p)) return 'run';
     // A bot that lost its weapon to a shield, or fancies a better one, walks to a shack that sells one.
     if (this.wantsWeapon()) return 'arm';
     // In plain shoes, with the coins: off to the nearest cobbler for boots.
@@ -1477,7 +1476,7 @@ export class BotBrain {
     if (g.kind === 'totem') return !busy(this.player) && this.totemPos(g.totem) !== undefined;
     if (g.kind === 'ball') return !!this.askedToPlay || this.lonely < LONELY_SECONDS;
     if (g.kind === 'crown') return g.spot.id === g.id && this.sim.hasCrown(g.spot);
-    if (g.kind === 'run') return g.spot.id === g.id && g.spot.nextAt === null;
+    if (g.kind === 'run') return g.spot.id === g.id && g.spot.nextAt === null && g.spot.runner === null;
     if (g.kind === 'shoot') {
       // Bought or picked up a weapon on the way: it plays only with the slingshot.
       if (!this.sim.ranges.includes(g.spot) || this.player.carried !== null) return false;
@@ -1570,16 +1569,13 @@ export class BotBrain {
         }
       }
       for (const r of sim.runs) {
-        if (r.nextAt !== null || !within(p.pos, r.pos, RUN_JOINS)) continue;
+        // Swift shoes that nobody wants yet: with coins to spare for the stake, and enough others around to ask.
+        if (r.nextAt !== null || r.runner !== null || !within(p.pos, r.pos, RUN_WALK) || p.coins < RUN_NERVE * sim.runStake(r)) continue;
         const here = cur?.kind === 'run' && cur.id === r.id;
-        // Shoes nobody wears yet: only with coins to spare for the stake.
-        if (r.runner === null && p.coins < RUN_NERVE * sim.runStake(r)) continue;
-        const others = this.crowd(`w${r.id}`, this);
-        if (others >= RUN_FULL && !here) continue;
-        // The light on them shows from afar. A lone chaser never catches anyone: the more there are already, the better, up to a point.
-        let cost = (dist(p.pos, r.pos) + 5) / pref('run') / (1 + 0.35 * Math.min(others, 4));
+        if (!here && (this.crowd(`w${r.id}`, this) || sim.players.filter((q) => q !== p && !q.ghost && within(q.pos, r.pos, RUN_ASK)).length < RUN_PLACES)) continue;
+        let cost = (dist(p.pos, r.pos) + 5) / pref('run');
         cost *= this.whim();
-        if (here) cost *= 0.6;
+        if (here) cost *= 0.35;
         if (cost < bestCost) {
           bestCost = cost;
           best = { kind: 'run', spot: r, id: r.id };
@@ -3969,8 +3965,6 @@ export class AIDirector {
       if (r) bump(`s${r.arena.id}`);
       const c = sim.crownNear(p);
       if (c) bump(`c${c.id}`);
-      const w = sim.runNear(p);
-      if (w && within(p.pos, w.pos, RUN_NEAR)) bump(`w${w.id}`);
     }
     this.crowdCounts = counts;
   }

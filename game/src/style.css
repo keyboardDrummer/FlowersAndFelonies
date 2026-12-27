@@ -89,6 +89,10 @@ small, .small { color: #56644d; font-size: 12px; }
 #host-away { display: none; position: absolute; top: 30%; left: 50%; transform: translateX(-50%); background: rgba(255,253,246,0.96); padding: 12px 20px; border-radius: 12px; box-shadow: 0 4px 16px rgba(0,0,0,0.2); text-align: center; }
 #host-away b { color: #b43c78; font-size: 18px; }
 #prompt kbd { color: #000; }
+#ask { position: absolute; bottom: 176px; left: 50%; transform: translateX(-50%); background: rgba(8,78,68,0.92); color: #fff; padding: 10px 20px; border-radius: 10px; font-size: 18px; text-align: center; display: none; box-shadow: 0 3px 12px rgba(0,0,0,0.3); }
+#ask kbd { color: #000; }
+#ask .run { color: #6ff0d8; }
+#ask small { color: #cfeee8; }
 #board { position: absolute; right: 12px; top: 12px; background: rgba(255,253,246,0.9); border-radius: 10px; padding: 8px 12px; min-width: 190px; font-size: 14px; }
 #board .title { font-weight: bold; margin-bottom: 4px; color: #b43c78; }
 #board .row { display: flex; gap: 6px; align-items: center; }

@@ -72,7 +72,9 @@ export class RunnerView {
     this.views.forEach(({ shoes, light }, i) => {
       const r: RunSpot | undefined = runs[i];
       const here = !!r && r.nextAt === null;
-      shoes.visible = here && r.runner === null;
+      // While a runner waits for chasers the shoes still lie there, under a tall light.
+      const worn = here && r.runner !== null && r.callUntil === null;
+      shoes.visible = here && !worn;
       light.visible = here;
       if (!here) return;
       const { at, y } = spot(r);
@@ -80,7 +82,7 @@ export class RunnerView {
       shoes.rotation.y = time * 0.9;
       light.geometry = r.runner === null ? small : tall;
       light.position.set(at.x, y, at.z);
-      (light.material as THREE.MeshBasicMaterial).opacity = r.runner === me ? 0.08 : (r.runner === null ? 0.45 : 0.6) + 0.08 * Math.sin(time * 5);
+      (light.material as THREE.MeshBasicMaterial).opacity = worn && r.runner === me ? 0.08 : (r.runner === null ? 0.45 : 0.6) + 0.08 * Math.sin(time * 5);
     });
   }
 }

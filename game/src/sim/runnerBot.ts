@@ -1,10 +1,10 @@
 /**
  * How bots play the runner (see rules/runners.ts). In the swift shoes a bot stays just out of reach: close enough to be
  * paid, and never where it can be shut in. Bots after a runner work together: the nearest one drives them, the others go around
- * to where no one is yet, and once there is no wide way out left they all close in at once. Those further off sling stones at the runner for the nearest one to use. Humans who join in count as part of
- * the circle.
+ * to where no one is yet, and once there is no wide way out left they all close in at once. Those further off sling stones at the runner for the nearest one to use. Humans count as part of the circle.
  */
-import type { BotBrain } from './ai';
+import type { BotBrain, Lean } from './ai';
+import { lean } from './ai';
 import { widestGap } from './herding';
 import {
   add,
@@ -23,14 +23,13 @@ import {
 import { NavGrid } from './nav';
 import {
   RUN_CLOSE,
-  RUN_HUNT,
   RUN_NEAR,
   RUN_REACH,
   RUN_SPEED,
   RunSpot,
 } from './rules/runners';
 import type { Player, PlayerInput, Sim } from './sim';
-import { WALK_SPEED } from './skills';
+import { sprintSpeed, WALK_SPEED } from './skills';
 import { SLING_SHOT } from './weapons';
 
 /** The runner thinks this often (seconds), about this many ways to go, looking this far along each (meters). */
@@ -38,12 +37,14 @@ const THINK = 0.3;
 const WAYS = 24;
 const LOOK = 15;
 const LOOK_STEP = 1.5;
-/** It expects chasers to come at it this fast (m/s): between a walk and a sprint. */
-const FOE_SPEED = 5.2;
-/** With this much room (meters) it feels at ease, and rather stays close to someone: that pays double. It takes that risk, or nobody would ever catch it. */
-const AT_EASE = 3;
+/** Someone with less sprint left than this (seconds) is as good as walking. */
+const SPENT = 0.4;
+/** With this much room (meters) it feels at ease, and rather stays close to someone: that pays double. Less makes it reckless, and then it is always caught. */
+const AT_EASE = 5;
 /** It sprints with someone this close, or with less room than this ahead. */
-const SPRINT_FROM = 6;
+const SPRINT_FROM = 9;
+/** It rather does not let anyone come closer than this. */
+const KEEP_OFF = 9;
 const SPRINT_ROOM = 2;
 /** With nobody after it, it goes looking for others up to here from them. */
 const TEASE = 14;
@@ -58,8 +59,6 @@ const FAR = 28;
 const POUNCE = 7;
 /** Around the runner rather than through it: at most this much of the circle at a time (radians). */
 const TURN = 0.9;
-/** A human this close to the runner is part of the circle. */
-const HUMAN_IN = 25;
 
 /**
  * A chaser with a slingshot in hand slings at the runner from this close (meters), on the run, when someone else is closer to
@@ -76,8 +75,13 @@ const IN_WAY_BEYOND = 4;
 /** This close to a stopped runner they all go for them. */
 const GRAB = 9;
 
-/** The bots after each runner now, by when they last said so: they all know who else is. */
-const after = new WeakMap<RunSpot, Map<number, number>>();
+/** A bot answers the call for chasers after so long (seconds, from, to): humans get to read it first. */
+const ANSWER = [3, 7] as const;
+/** How likely it says yes. */
+export const CHASE_WISH: Lean = { solo: 0.7, team: 1 };
+
+/** How fast someone can go now: a sprint, or a walk when they are tired. */
+const paceOf = (p: Player) => (p.stamina > SPENT && !p.exhausted ? sprintSpeed(p.skills) : WALK_SPEED);
 
 export class RunnerBot {
   private way: number | null = null;
@@ -86,6 +90,8 @@ export class RunnerBot {
   /** How far off this stone is aimed, while it draws, and when it slings again at the earliest. */
   private aimOff: number | null = null;
   private slingAt = 0;
+  /** The run it was asked for last, whether it wants to chase, and when it says so. */
+  private asked: { id: number; yes: boolean; at: number } | null = null;
   constructor(
     private readonly brain: BotBrain,
     private readonly nav: NavGrid,
@@ -99,9 +105,19 @@ export class RunnerBot {
     return this.brain.player;
   }
 
+  /** Someone nearby wants to run: it chases or not. `free`: whether it can leave what it does. */
+  answer(input: PlayerInput, free: boolean) {
+    const { sim, me, rng } = this;
+    const r = sim.runToJoin(me);
+    if (!r) return;
+    if (this.asked?.id !== r.id) this.asked = { id: r.id, yes: this.brain.only === 'run' || rng.next() < lean(CHASE_WISH, this.brain.personality), at: sim.time + rng.range(...ANSWER) };
+    if (this.asked.yes && free && sim.time >= this.asked.at) input.chase = true;
+  }
+
   /** Plays the runner's game. Returns where it wants to walk to, if it needs to find its way there, and whether to sprint. */
   work(input: PlayerInput, spot: RunSpot | undefined): { to: Vec2; sprint: boolean } | null {
     const { sim, me } = this;
+    if (sim.heldBack(me)) return null;
     const own = sim.runOf(me);
     if (own) return this.run(input, own);
     if (!spot || spot.nextAt !== null) return null;
@@ -110,6 +126,9 @@ export class RunnerBot {
       if (within(me.pos, spot.pos, RUN_REACH - 0.2)) input.interact = true;
       return { to: spot.pos, sprint: within(me.pos, spot.pos, 12) && me.stamina > 0.3 };
     }
+    // Only who has a place can do anything; before the start they come closer.
+    if (me.chases !== spot.id) return null;
+    if (spot.callUntil !== null) return within(me.pos, spot.pos, RING) ? null : { to: spot.pos, sprint: false };
     this.sling(input, spot);
     return this.chase(spot);
   }
@@ -130,7 +149,8 @@ export class RunnerBot {
       this.thinkAt = sim.time + THINK;
       this.think(foes);
     }
-    const close = foes.some((q) => within(q.pos, me.pos, SPRINT_FROM));
+    // Someone close who sprints: walking away is too slow. (From whoever walks it can walk away.)
+    const close = foes.some((q) => within(q.pos, me.pos, q.sprinting ? SPRINT_FROM : SPRINT_FROM / 2));
     input.move = fromHeading(this.way!);
     input.sprint = (close || this.room < SPRINT_ROOM) && me.stamina > 0 && !me.exhausted;
     return null;
@@ -139,7 +159,8 @@ export class RunnerBot {
   /** The way with the most room: how much further off every chaser still is than they could have come, all along it. */
   private think(foes: Player[]) {
     const { me, nav } = this;
-    const speed = WALK_SPEED * RUN_SPEED;
+    const speed = RUN_SPEED * paceOf(me);
+    const theirs = foes.map(paceOf);
     let best = -Infinity;
     const was = this.way ?? me.facing;
     for (let k = 0; k < WAYS; k++) {
@@ -153,17 +174,17 @@ export class RunnerBot {
         if (nav.isBlocked(at)) break;
         free = d;
         nearest = Infinity;
-        for (const q of foes) {
-          const far = dist(q.pos, at);
+        for (let i = 0; i < foes.length; i++) {
+          const far = dist(foes[i].pos, at);
           nearest = Math.min(nearest, far);
-          room = Math.min(room, far - (FOE_SPEED * d) / speed);
+          room = Math.min(room, far - (theirs[i] * d) / speed);
         }
       }
       if (free === 0) continue;
       const score =
         Math.min(room, AT_EASE) - // (a dead end is worse the shorter it is)
         0.7 * (LOOK - free) -
-        0.35 * Math.max(0, nearest - (RUN_CLOSE - 1)) +
+        0.35 * Math.max(0, nearest - KEEP_OFF) +
         0.8 * Math.cos(way - was);
       if (score > best) {
         best = score;
@@ -217,9 +238,6 @@ export class RunnerBot {
     const { sim, me } = this;
     const runner = sim.player(spot.runner!);
     if (!runner) return null;
-    let team = after.get(spot);
-    if (!team) after.set(spot, (team = new Map()));
-    team.set(me.id, sim.time);
     const d = dist(me.pos, runner.pos);
     const fresh = me.stamina > 0.2 && !me.exhausted;
     // Where the runner will be, not where they are.
@@ -227,9 +245,7 @@ export class RunnerBot {
     if (sim.isStunned(runner) && d < GRAB) return { to: runner.pos, sprint: fresh };
     if (d > FAR) return { to: lead(2), sprint: false };
 
-    const circle = sim.players.filter(
-      (q) => q !== runner && !q.ghost && !q.ride && (q.isHuman ? within(q.pos, runner.pos, HUMAN_IN) : sim.time - (team.get(q.id) ?? -9) < 0.5 && within(q.pos, runner.pos, FAR)),
-    );
+    const circle = sim.chasers(spot, FAR);
     const focus = lead(Math.min(1, d / 12));
     const gap = widestGap(runner.pos, circle.map((q) => q.pos));
     const nearest = circle.every((q) => q === me || dist(q.pos, runner.pos) >= d);
@@ -248,6 +264,3 @@ export class RunnerBot {
     return { to: wrap(add(focus, scale(fromHeading(around[i].a + by), r))), sprint: false };
   }
 }
-
-/** How far from a run a bot still thinks of joining it (meters). */
-export const RUN_JOINS = 2 * RUN_HUNT;

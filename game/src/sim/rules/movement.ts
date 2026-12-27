@@ -46,7 +46,7 @@ import { DRY_GRIP, WET_GRIP } from '../storm';
 import { SHIELD_SPEED } from '../weapons';
 import { Obstacle } from '../world';
 import { OnSim } from './onSim';
-import { RUN_REGEN, RUN_SPEED } from './runners';
+import { RUN_COST, RUN_REGEN, RUN_SPEED } from './runners';
 import { SNEAK_SPEED } from './sneaking';
 import { ghostOnly } from './totems';
 import { emptyInput, Player, PlayerInput } from './types';
@@ -77,13 +77,15 @@ export function stepFall(p: { jumpY: number; jumpVy: number; ghost: boolean }, d
     p.jumpVy = 0;
   }
 }
-/** How much stamina a player can have: their bar, less in plain shoes (ghosts and whoever runs in the swift shoes have it all). */
-export const staminaCap = (p: Pick<Player, 'skills' | 'boots' | 'ghost' | 'run'>) => staminaMax(p.skills) * (p.ghost || p.run ? 1 : staminaShare(p.boots));
+/** Whether they are in a run (see runners.ts): then their boots do not count. */
+const races = (p: Pick<Player, 'run' | 'chases'>) => !!p.run || p.chases !== null;
+/** How much stamina a player can have: their bar, less in plain shoes (ghosts and everyone in a run have it all). */
+export const staminaCap = (p: Pick<Player, 'skills' | 'boots' | 'ghost' | 'run' | 'chases'>) => staminaMax(p.skills) * (p.ghost || races(p) ? 1 : staminaShare(p.boots));
 
 export class MovementRules extends OnSim {
   /** Slowed by sprint boots: since the last sprint, until the stamina bar is full again. */
   isWinded(this: Sim, p: Player): boolean {
-    return p.boots === 'sprint' && !p.ghost && !p.run && !p.sprinting && p.stamina < staminaCap(p);
+    return p.boots === 'sprint' && !p.ghost && !races(p) && !p.sprinting && p.stamina < staminaCap(p);
   }
 
   /** Going faster than a walk, sprinting, on skates or driving a bike: it tramples flowers and scares pigeons. */
@@ -101,7 +103,8 @@ export class MovementRules extends OnSim {
     if (p.devilSense && p.devilSense.until <= this.time) p.devilSense = null;
 
     // Stunned: no moving, no acting, nothing picked; only what was under way runs on (a fall, a bike rolling, a zeppelin drifting).
-    const input = this.isStunned(p) ? emptyInput() : p.input;
+    // Waiting for a run to begin: they can look around, and that is all.
+    const input = this.isStunned(p) ? emptyInput() : this.heldBack(p) ? { ...emptyInput(), face: p.input.face, emote: p.input.emote } : p.input;
 
     if (p.duel) this.stepDuel(p);
     if (p.quest && this.time >= p.quest.until) this.endQuest(p);
@@ -138,6 +141,7 @@ export class MovementRules extends OnSim {
     if (input.payUpkeep) this.payUpkeep(p, input.payUpkeep);
     if (input.contract) this.makeContract(p, input.contract);
     if (input.takeContract !== undefined) this.takeContract(p, input.takeContract);
+    if (input.chase) this.joinRun(p);
     if (input.ritual) this.startRitual(p, input.ritual, input.duelFriends);
     this.stepRitual(p, input);
 
@@ -192,17 +196,17 @@ export class MovementRules extends OnSim {
     p.stamina = Math.min(p.stamina, max);
     if (p.exhausted && p.stamina >= Math.min(1, max)) p.exhausted = false;
     p.sneaking = !!input.sneak && !p.ghost && p.kite === null && !p.run;
-    const skating = p.boots === 'skates' && !p.ghost && !p.run;
+    const skating = p.boots === 'skates' && !p.ghost && !races(p);
     p.sprinting = input.sprint && !skating && p.kite === null && !p.sneaking && moving && !p.exhausted && p.stamina > 0 && !p.ghost;
     // Quiet boots: sneaking goes at walking speed, for as long as the stamina lasts.
-    const quiet = p.boots === 'quiet' && p.sneaking && moving && !p.exhausted && p.stamina > 0 && p.pickTarget === null;
+    const quiet = p.boots === 'quiet' && !races(p) && p.sneaking && moving && !p.exhausted && p.stamina > 0 && p.pickTarget === null;
     if (p.sprinting || quiet) {
-      p.stamina = Math.max(0, p.stamina - dt * (quiet ? QUIET_COST : 1));
+      p.stamina = Math.max(0, p.stamina - dt * (quiet ? QUIET_COST : p.run ? RUN_COST : 1));
       if (p.stamina === 0) p.exhausted = true;
     } else if (p.ghost) {
       p.stamina = Math.min(max, p.stamina + STAMINA_REGEN * dt);
-    } else if (p.run) {
-      // The swift shoes are worn over any boots: they alone say how it comes back.
+    } else if (races(p)) {
+      // The same for all of them, whatever their boots.
       p.stamina = Math.min(max, p.stamina + RUN_REGEN * dt);
     } else if (p.boots === 'sprint') {
       // Refills while moving too, but you are slow until it is full (see isWinded).

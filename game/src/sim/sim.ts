@@ -186,6 +186,7 @@ export class Sim {
       pickProgress: 0,
       crown: null,
       run: null,
+      chases: null,
       kite: null,
       steal: null,
       robbed: null,
@@ -327,7 +328,7 @@ export class Sim {
     this.stepBlooms();
     this.stepMushrooms();
     this.stepCrowns();
-    this.stepRuns();
+    this.stepRuns(dt);
     this.stepKites();
     this.stepStorms();
     this.stepUpkeep();

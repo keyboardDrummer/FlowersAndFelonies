@@ -185,7 +185,7 @@ export class CombatRules extends OnSim {
 
   /** Whether a stone would stun them: not again until a while after the last stun, and not during a runner's head start. */
   canBeStunned(this: Sim, p: Player): boolean {
-    const run = this.runOf(p);
+    const run = p.run && this.runOf(p);
     if (run && this.time < run.startsAt) return false;
     return this.canBeHit(p) && (p.stunnedUntil === 0 || this.time >= p.stunnedUntil + STUN_IMMUNE);
   }
@@ -195,9 +195,10 @@ export class CombatRules extends OnSim {
    * a swing, a draw or a raised shield, picking, a ritual, a theft, sneaking. It kills nobody.
    */
   stun(this: Sim, q: Player, by: Player | undefined) {
-    if (!this.canBeStunned(q)) return;
+    // (A run is between the runner and the chasers: others cannot stop them.)
+    if (!this.canBeStunned(q) || (q.run && by?.chases !== this.runOf(q)?.id)) return;
     q.stunnedUntil = this.time + STUN_SECONDS;
-    const run = by && this.runOf(q);
+    const run = by && q.run && this.runOf(q);
     if (run) run.stone = { by: by.id, until: this.time + RUN_STONE_WAIT };
     q.action = null;
     q.combo = null;

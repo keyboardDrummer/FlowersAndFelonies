@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Guest, makeSnapshot } from '../src/net';
+import { Guest, makeSnapshot, sanitizeInput } from '../src/net';
 import { startPlaytest } from '../src/playtest';
 import { AIDirector, BOT_TYPES } from '../src/sim/ai';
 import {
@@ -16,14 +16,17 @@ import {
   emptyInput,
   Player,
   PlayerInput,
+  RUN_ASK,
+  RUN_CALL_SECONDS,
   RUN_CLOSE,
   RUN_CLOSE_PAY,
   RUN_GAP,
   RUN_HEAD_START,
   RUN_LINGER,
+  RUN_LOST,
   RUN_NEAR,
+  RUN_PLACES,
   RUN_SECONDS,
-  RUN_SHARE,
   RUN_SPEED,
   RUN_STAKE,
   Sim,
@@ -46,7 +49,8 @@ function setup(seed = 3) {
   const a = join('A', v(1, 0));
   a.coins = 1000;
   const b = join('B', v(-12, 0));
-  return { sim, run, at, a, b, join };
+  const c = join('C', v(0, -12));
+  return { sim, run, at, a, b, c, join };
 }
 
 function hold(sim: Sim, seconds: number, inputs: Record<number, Partial<PlayerInput>> = {}) {
@@ -56,11 +60,14 @@ function hold(sim: Sim, seconds: number, inputs: Record<number, Partial<PlayerIn
   }
 }
 
-/** A runs in the shoes, and their head start is over. */
+/** A runs in the shoes with B and C after them, and the head start is over. */
 function running(seed?: number) {
   const s = setup(seed);
   hold(s.sim, DT, { [s.a.id]: { interact: true } });
-  hold(s.sim, RUN_HEAD_START);
+  hold(s.sim, DT, { [s.b.id]: { chase: true }, [s.c.id]: { chase: true } });
+  hold(s.sim, RUN_CALL_SECONDS);
+  hold(s.sim, RUN_HEAD_START + 2 * DT);
+  expect(s.a.run).toBe(true);
   return s;
 }
 
@@ -79,42 +86,95 @@ describe('the runner', () => {
     }
   });
 
-  it('E puts the shoes on: that player is faster, walking and sprinting, and cannot sneak', () => {
-    const { sim, run, a, b } = setup();
+  it('E puts up the stake and asks everyone around; the first few to say yes chase, and it starts as soon as there are enough', () => {
+    const { sim, run, at, a, b, c, join } = setup();
+    const more = [0, 1, 2].map((i) => join(`D${i}`, v(6, i)));
+    const far = join('Far', v(0, 0));
+    put(far, sim.world.findLand(sim.rng, at, RUN_ASK + 10, RUN_ASK + 30));
+    expect(sim.runToJoin(b)).toBe(undefined);
     hold(sim, DT, { [a.id]: { interact: true } });
     expect(run.runner).toBe(a.id);
+    expect(a.run).toBe(null);
+    expect(a.coins).toBe(1000 - RUN_STAKE);
+    expect(sim.runToJoin(b)).toBe(run);
+    expect(sim.runToJoin(a)).toBe(undefined);
+    expect(sim.runToJoin(far)).toBe(undefined);
+    hold(sim, 1, { [b.id]: { chase: true }, [c.id]: { chase: true } });
+    expect(sim.chasers(run)).toEqual([b, c]);
+    expect(run.callUntil).not.toBe(null);
+    hold(sim, 2 * DT, Object.fromEntries(more.map((p) => [p.id, { chase: true }])));
+    expect(sim.chasers(run).length).toBe(RUN_PLACES);
+    expect(run.callUntil).toBe(null);
     expect(a.run).toBe(true);
-    expect(a.stamina).toBeLessThanOrEqual(staminaMax(skills));
-    const open = sim.world.findLand(sim.rng, run.pos, 0, 10);
-    for (const sprint of [false, true]) {
-      put(a, open);
-      put(b, open);
-      a.stamina = b.stamina = 1;
-      // (One at a time: they would push each other.)
-      hold(sim, 0.5, { [a.id]: { move: v(1, 0), sprint } });
-      const fast = len(a.vel);
-      put(a, add(open, v(0, 20)));
-      hold(sim, 0.5, { [b.id]: { move: v(1, 0), sprint } });
-      expect(fast / len(b.vel)).toBeCloseTo(RUN_SPEED, 1);
-    }
-    hold(sim, DT, { [a.id]: { sneak: true } });
-    expect(a.sneaking).toBe(false);
   });
 
-  it('nobody can catch them during the head start; after it one touch is enough', () => {
+  it('with too few chasers there is no run, and the stake comes back', () => {
     const { sim, run, a, b } = setup();
     hold(sim, DT, { [a.id]: { interact: true } });
+    hold(sim, RUN_CALL_SECONDS + 2 * DT, { [b.id]: { chase: true } });
+    expect(a.coins).toBe(1000);
+    expect(run.runner).toBe(null);
+    expect(b.chases).toBe(null);
+    expect(run.nextAt).not.toBe(null);
+  });
+
+  it('the runner waits while others are asked, and the chasers stand still during the head start', () => {
+    const { sim, run, a, b, c } = setup();
+    hold(sim, DT, { [a.id]: { interact: true } });
+    const from = { ...a.pos };
+    const go = { move: v(1, 0), sprint: true };
+    hold(sim, DT, { [b.id]: { chase: true }, [c.id]: { chase: true } });
+    hold(sim, RUN_CALL_SECONDS - 0.5, { [a.id]: go });
+    expect(dist(a.pos, from)).toBeLessThan(0.1);
+    while (run.callUntil !== null) hold(sim, DT);
+    const wait = { ...b.pos };
+    hold(sim, RUN_HEAD_START - 0.2, { [a.id]: go, [b.id]: { move: v(1, 0), sprint: true, jump: true } });
+    expect(dist(b.pos, wait)).toBeLessThan(0.1);
+    expect(dist(a.pos, from)).toBeGreaterThan(15);
+    hold(sim, 1.2, { [b.id]: go });
+    expect(dist(b.pos, wait)).toBeGreaterThan(3);
+  });
+
+  it('in a run boots do not count or wear out: all have the same stamina, and only the runner is faster', () => {
+    const speeds = (['plain', 'runner', 'sprint', 'skates', 'quiet'] as const).map((boots) => {
+      const s = setup();
+      s.b.boots = boots;
+      s.b.bootsUntil = 100;
+      s.b.stamina = 0;
+      hold(s.sim, DT, { [s.a.id]: { interact: true } });
+      hold(s.sim, DT, { [s.b.id]: { chase: true }, [s.c.id]: { chase: true } });
+      hold(s.sim, RUN_CALL_SECONDS + RUN_HEAD_START + 2 * DT);
+      expect(s.b.stamina).toBe(staminaMax(skills));
+      if (boots !== 'plain') expect(s.b.bootsUntil - s.sim.time).toBeGreaterThan(99);
+      const go = { move: v(0, 1), sprint: true };
+      for (const p of [s.a, s.b]) put(p, v(0, 0));
+      put(s.a, add(s.at, v(0, 0)));
+      put(s.b, add(s.at, v(-30, 0)));
+      hold(s.sim, 0.5, { [s.a.id]: go, [s.b.id]: go });
+      expect(len(s.a.vel) / len(s.b.vel)).toBeGreaterThan(RUN_SPEED * 0.8);
+      return s.b.stamina;
+    });
+    for (const x of speeds) expect(x).toBeCloseTo(speeds[0]);
+  });
+
+  it('one touch of a chaser is enough; of anyone else it is nothing', () => {
+    const { sim, run, a, b, join } = running();
+    const other = join('Other', v(0, 0));
+    put(other, add(a.pos, v(0, 1)));
+    hold(sim, DT);
+    expect(run.runner).toBe(a.id);
+    put(other, add(a.pos, v(0, 40)));
     put(b, add(a.pos, v(1, 0)));
-    hold(sim, RUN_HEAD_START - 0.5);
-    expect(a.run).toBe(true);
-    hold(sim, 1);
-    expect(a.run).toBe(null);
-    expect(run.nextAt).toBeGreaterThan(sim.time);
+    hold(sim, DT);
+    expect(run.runner).toBe(null);
     expect(sim.events.some((e) => e.type === 'runCaught' && e.involves[0] === b.id && e.involves[1] === a.id)).toBe(true);
   });
 
-  it('it takes a stake, and pays only with someone after them, more up close, and not while they stand still', () => {
-    const { sim, run, a, b } = running();
+  it('it pays only with a chaser near, more up close, and not while they stand still', () => {
+    const { sim, run, a, b, c, join } = running();
+    put(c, add(a.pos, v(0, RUN_NEAR + 20)));
+    const other = join('Other', v(0, 0));
+    put(other, add(a.pos, v(0, 5)));
     const from = { ...a.pos };
     const pays = (d: number) => {
       put(b, add(a.pos, v(-d, 0)));
@@ -124,8 +184,6 @@ describe('the runner', () => {
     expect(pays(RUN_NEAR + 5)).toBe(0);
     expect(pays(RUN_NEAR - 5)).toBe(sim.pay.run);
     expect(pays(RUN_CLOSE - 2)).toBe(sim.pay.run * RUN_CLOSE_PAY);
-    expect(run.stake).toBe(RUN_STAKE);
-    expect(a.coins).toBe(1000 - RUN_STAKE + run.earned);
     const before = run.earned;
     run.payAt = sim.time + DT;
     hold(sim, 2 * DT);
@@ -135,51 +193,60 @@ describe('the runner', () => {
     expect(sim.runPay(run)).toBe(0);
   });
 
-  it('caught, they keep what they earned, and everyone close by shares the stake: always as much, and no coins are made', () => {
+  it('caught, they keep what they earned, and the chasers share the stake wherever they are: always as much, and no coins are made', () => {
     for (const earned of [0, 700]) {
-      const { sim, run, a, b, join } = running();
-      const c = join('C', v(0, 0));
-      const d = join('D', v(0, 0));
-      const far = join('Far', v(0, 0));
+      const { sim, run, a, b, c, join } = running();
+      const other = join('Other', v(0, 0));
       a.coins = 1000 - RUN_STAKE + earned;
       run.earned = earned;
-      put(c, add(a.pos, v(0, RUN_SHARE - 2)));
-      put(d, add(a.pos, v(0, 2 - RUN_SHARE)));
-      put(far, add(a.pos, v(0, RUN_SHARE + 5)));
+      put(other, add(a.pos, v(0, 5)));
+      put(c, add(a.pos, v(0, RUN_LOST - 30)));
       put(b, add(a.pos, v(1, 0)));
       hold(sim, DT);
-      expect(a.run).toBe(null);
       expect(a.coins).toBe(1000 - RUN_STAKE + earned);
-      expect(c.coins).toBe(Math.floor(RUN_STAKE / 3));
-      expect(d.coins).toBe(c.coins);
-      expect(b.coins + c.coins + d.coins).toBe(RUN_STAKE);
-      expect(far.coins).toBe(0);
-      expect(run.stake).toBe(0);
+      expect([b.coins, c.coins, other.coins]).toEqual([RUN_STAKE / 2, RUN_STAKE / 2, 0]);
+      expect([a.run, b.chases, c.chases]).toEqual([null, null, null]);
     }
   });
 
-  it('without the coins for the stake nobody can put them on, and it does not make them poorer when the game is saved', () => {
-    const { sim, run, a, b } = setup();
+  it('who dies or falls far behind loses the place, and someone else can take it', () => {
+    const { sim, run, a, b, c, join } = running();
+    const late = join('Late', v(0, 0));
+    put(late, add(a.pos, v(0, 30)));
+    sim.kill(b, undefined, 'lightning');
+    put(c, sim.world.findLand(sim.rng, a.pos, RUN_LOST + 5, RUN_LOST + 30));
+    hold(sim, DT);
+    expect(sim.chasers(run)).toEqual([]);
+    expect(run.runner).toBe(a.id);
+    hold(sim, DT, { [late.id]: { chase: true } });
+    expect(sim.chasers(run)).toEqual([late]);
+    expect(sim.heldBack(late)).toBe(false);
+  });
+
+  it('without the coins for the stake nobody can run, and it is saved unless chasers can still win it', () => {
+    const { sim, run, a, b, c } = setup();
     a.coins = RUN_STAKE - 1;
     hold(sim, DT, { [a.id]: { interact: true } });
     expect(run.runner).toBe(null);
     a.coins = RUN_STAKE;
     hold(sim, DT, { [a.id]: { interact: true } });
     expect(run.runner).toBe(a.id);
-    put(b, add(a.pos, v(RUN_SHARE + 5, 0)));
     expect(a.coins + sim.setAside(a)).toBe(RUN_STAKE);
-    // Quitting is no way out while others are around.
-    put(b, add(a.pos, v(4, 0)));
+    hold(sim, DT, { [b.id]: { chase: true }, [c.id]: { chase: true } });
+    hold(sim, RUN_CALL_SECONDS + DT);
+    expect(a.run).toBe(true);
+    // Quitting is no way out.
     expect(sim.setAside(a)).toBe(0);
     sim.removePlayer(a.id);
     hold(sim, DT);
-    expect(b.coins).toBe(RUN_STAKE);
+    expect(b.coins + c.coins).toBe(RUN_STAKE);
+    expect(run.nextAt).toBeGreaterThan(sim.time);
   });
 
   it('whoever stays free until the end gets the stake back, and new shoes come up elsewhere', () => {
-    const { sim, run, a, b, at } = running();
-    // (B stands too far off to add to it.)
-    put(b, sim.world.findLand(sim.rng, a.pos, RUN_NEAR + 10, RUN_NEAR + 30));
+    const { sim, run, a, b, c, at } = running();
+    // (Too far off to add to it.)
+    for (const p of [b, c]) put(p, sim.world.findLand(sim.rng, a.pos, RUN_NEAR + 10, RUN_NEAR + 30));
     const id = run.id;
     hold(sim, RUN_SECONDS + 1);
     expect(a.coins).toBe(1000);
@@ -191,19 +258,16 @@ describe('the runner', () => {
     expect(dist(run.pos, at)).toBeGreaterThan(20);
   });
 
-  it('a stone stops them, but not in the head start, and whoever slung it leaves the catch to someone else', () => {
-    const early = setup();
-    early.sim.takeShoes(early.a, early.run);
-    early.sim.stun(early.a, early.b);
-    expect(early.sim.isStunned(early.a)).toBe(false);
-
-    const { sim, run, a, b, join } = running();
-    hold(sim, DT);
+  it('a stone of a chaser stops them, but whoever slung it leaves the catch to someone else', () => {
+    const { sim, run, a, b, c, join } = running();
+    const other = join('Other', v(0, 0));
+    put(other, add(a.pos, v(0, 8)));
+    sim.stun(a, other);
+    expect(sim.isStunned(a)).toBe(false);
     put(b, add(a.pos, v(1, 0)));
     sim.stun(a, b);
     expect(sim.isStunned(a)).toBe(true);
     expect(sim.touching(run)).toBe(undefined);
-    const c = join('C', v(0, 0));
     put(c, add(a.pos, v(0, 1.2)));
     expect(sim.touching(run)).toBe(c);
     // After a while the slinger can again.
@@ -212,55 +276,17 @@ describe('the runner', () => {
     expect(sim.touching(run)).toBe(b);
   });
 
-  it('bots sling at the runner for whoever is closer, never the only one', () => {
-    const slung = (others: number) => {
-      const { sim, run, at, a, b } = setup();
-      sim.takeShoes(a, run);
-      run.startsAt = 0;
-      run.until = Infinity;
-      sim.catchRunner = () => {}; // so that it goes on
-      put(b, add(at, v(-90, 0)));
-      const ai = new AIDirector(sim, 5);
-      botProfiles(1 + others).forEach((x, i) => {
-        const p = sim.addPlayer({ name: x.name, color: 0, skills, pos: add(at, i ? v(9, i) : v(-5, 0)) });
-        ai.add(p, x.personality).only = 'run';
-      });
-      for (let t = 0; t < 15; t += DT) {
-        ai.update(DT);
-        sim.step(DT);
-      }
-      return sim.events.filter((e) => e.type === 'sling').length;
-    };
-    expect(slung(0)).toBe(0);
-    expect(slung(2)).toBeGreaterThan(0);
-  });
-
-  it('a rider cannot catch them, and dying ends it: whoever is around has the stake, or they get it back', () => {
-    const s = running();
-    s.b.ride = { vehicle: 1, seat: 'driver', phase: 'riding' } as unknown as Player['ride'];
-    put(s.b, add(s.a.pos, v(1, 0)));
-    expect(s.sim.touching(s.run)).toBe(undefined);
-    s.b.ride = null;
-    for (const [d, has] of [[RUN_SHARE + 5, 0], [RUN_SHARE - 5, RUN_STAKE]] as const) {
-      const { sim, a, b } = running();
-      put(b, add(a.pos, v(d, 0)));
-      sim.kill(a, undefined, 'lightning');
-      hold(sim, DT);
-      expect(a.run).toBe(null);
-      expect(b.coins).toBe(has);
-      expect(a.coins).toBe(1000 - has);
-    }
-  });
-
-  it('a runner who leaves the game takes the shoes along, and new ones come', () => {
-    const { sim, run, a } = running();
-    sim.removePlayer(a.id);
+  it('dying ends it: the chasers have the stake', () => {
+    const { sim, a, b, c } = running();
+    sim.kill(a, undefined, 'lightning');
     hold(sim, DT);
-    expect(run.nextAt).toBeGreaterThan(sim.time);
+    expect(a.run).toBe(null);
+    expect(b.coins + c.coins).toBe(RUN_STAKE);
+    expect(a.coins).toBe(1000 - RUN_STAKE);
   });
 
-  it('guests get the run, and who runs', () => {
-    const { sim, run, a } = running();
+  it('guests get the run, and can ask for a place', () => {
+    const { sim, run, a, b } = running();
     const there = new Sim(world, 3, only);
     const guest = new Guest();
     const wire = toWire({ ...makeSnapshot(sim) });
@@ -268,12 +294,15 @@ describe('the runner', () => {
     patch(wire, diff(wire, toWire({ ...makeSnapshot(sim) })));
     guest.apply(there, wire as never);
     expect(there.runs[0]).toMatchObject({ runner: a.id, earned: 40, stake: RUN_STAKE });
-    expect(there.player(a.id)!.run).toBe(true);
+    expect(there.chasers(there.runs[0]).map((p) => p.id)).toContain(b.id);
+    expect(sanitizeInput(emptyInput(), { ...emptyInput(), chase: true }).chase).toBe(true);
+    expect(sanitizeInput(emptyInput(), { ...emptyInput(), chase: 'x' as never }).chase).toBe(undefined);
   });
 
-  it('bots put on the shoes, and catch a runner together', () => {
-    let taken = 0;
+  it('bots run, answer the call, and catch a runner together', () => {
+    let runs = 0;
     let caught = 0;
+    let slung = 0;
     for (const seed of [11, 12, 13]) {
       const { sim } = setup(seed);
       sim.players.splice(0);
@@ -283,35 +312,35 @@ describe('the runner', () => {
         p.coins = 2000;
         ai.add(p, b.personality).only = 'run';
       });
-      for (let t = 0; t < 110; t += DT) {
+      for (let t = 0; t < 130; t += DT) {
         ai.update(DT);
         sim.step(DT);
       }
-      taken += sim.events.filter((e) => e.type === 'run').length;
+      runs += sim.events.filter((e) => e.type === 'run').length;
       caught += sim.events.filter((e) => e.type === 'runCaught').length;
+      slung += sim.events.filter((e) => e.type === 'sling').length;
     }
-    expect(taken).toBeGreaterThanOrEqual(3);
+    expect(runs).toBeGreaterThanOrEqual(3);
     expect(caught).toBeGreaterThan(0);
+    expect(slung).toBeGreaterThan(0);
   });
 
-  it('an artist after a runner does not leave to decorate, however rich', () => {
-    const { sim, run, at, a, b } = setup();
-    sim.takeShoes(a, run);
-    run.startsAt = Infinity; // nobody can catch them, so the chase lasts
-    run.until = Infinity;
-    b.pos = add(at, v(-90, 0));
+  it('a bot with a place does not leave to decorate, however rich', () => {
+    const { sim, run, at, a, b, c } = setup();
     const ai = new AIDirector(sim, 5);
-    const artist = sim.addPlayer({ name: 'C', color: 0, skills, pos: add(at, v(0, 8)) });
+    const artist = sim.addPlayer({ name: 'D', color: 0, skills, pos: add(at, v(0, 8)) });
     artist.coins = 3000;
     ai.add(artist, { ...botProfiles(1)[0].personality, ...BOT_TYPES.artist });
-    const modes = new Set<string>();
+    sim.takeShoes(a, run);
+    for (const p of [b, c, artist]) p.chases = run.id;
+    sim.startRun(run, a);
+    run.startsAt = sim.time;
+    sim.touching = () => undefined; // so that it lasts
     for (let t = 0; t < 40; t += DT) {
       ai.update(DT);
       sim.step(DT);
-      modes.add(ai.brainFor(artist.id)!.mode);
+      expect(ai.brainFor(artist.id)!.mode).toBe('run');
     }
-    expect(modes).toContain('run');
-    expect(modes).not.toContain('decorate');
     expect(sim.decorCount(artist)).toBe(0);
   });
 

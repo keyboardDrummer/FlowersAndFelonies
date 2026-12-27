@@ -2091,7 +2091,7 @@ export class WorldView {
       this.viewer.id,
       (r) => {
         // Over the runner as they are drawn (which is smoother than where they are), otherwise over the shoes.
-        const root = r.runner === null ? undefined : this.players.get(r.runner)?.root;
+        const root = r.runner === null || r.callUntil !== null ? undefined : this.players.get(r.runner)?.root;
         return root?.visible ? { at: root.position, y: root.position.y } : { at: this.near(r.pos), y: w.groundAt(r.pos) };
       },
       time,
