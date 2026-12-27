@@ -234,6 +234,7 @@ import {
   RUN_SECONDS,
   RUN_SHARE,
   RUN_SPEED,
+  RUN_STONE_WAIT,
 } from './sim/rules/runners';
 
 const r2 = (n: number) => (Math.round(n * 100) / 100).toString();
@@ -620,7 +621,8 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>A light over the runner shows everyone where they are, so they cannot hide or sneak.</li>
         <li><b>Catching</b>: running behind them never works. Spread out around them, and close in when there is no way out left. Rivers help.</li>
         <li><b>Running</b>: you still get tired. Your sprint comes back slowly, also while you walk. Watch what is behind you!</li>
-        <li>A slingshot stone does not stop the runner, and nobody can catch them from a bike.</li>
+        <li>A <b>slingshot stone</b> stops the runner for ${r1(STUN_SECONDS)} s, but not during the head start. Whoever slung it cannot make the catch for the next ${RUN_STONE_WAIT} s, so do it when someone else is close to them.</li>
+        <li>Nobody can catch the runner from a bike.</li>
         <li>If the runner dies, or gets on a bike or a zeppelin, they keep ${pct(RUN_KEEP)} and the rest is gone. New shoes come up somewhere else ${RUN_GAP} s after a run.</li>
       </ul>
       <h4>${iconTag('ball')}Keep-up</h4>

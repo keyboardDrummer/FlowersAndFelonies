@@ -179,6 +179,13 @@ Only socialites herd deer, and never alone. The director brings them together, l
 
 A team that kills nothing for two minutes breaks up, and its members play other games for a minute. A team that drops below three recruits, or breaks up. Bots do not shoot at deer from afar, and do not sneak up on them alone.
 
+### Runner
+
+- **In the swift shoes** it takes the way with the most room, looking 15 m ahead, but stays close enough to someone for the double pay.
+- **After a runner** the nearest bot drives them, and the others spread evenly around them, 12 m off. Once no way out is wider than 2.4 radians they all close in. Humans within 25 m count as part of the circle.
+- **Stones.** Everyone but the nearest one slings at the runner, from up to 16 m and while walking, when someone closer to the runner is within 8 m to use the stun. It aims at where the runner will be, up to 0.1 radians off, and not with someone in the way. Whoever stops the runner cannot make the catch for 2 s, so a bot alone never slings.
+- It does not leave a chase for errands.
+
 ## Devils, angels and ghosts
 
 A devil totem's quest gives a sword or a bow for hunting players. An angel totem's quest gives a shield for disarming them. Anyone hit by a weapon becomes a ghost until they reach a revival totem.

@@ -878,7 +878,7 @@ export class BotBrain {
     this.nextShopAt = sim.time + rng.range(0, SHOP_EVERY);
     this.keeper = new Keeper(this, new Rng(player.id * 7919 + 3));
     this.kiter = new Kiter(this, new Rng(player.id * 7907 + 5));
-    this.runnerBot = new RunnerBot(this, nav);
+    this.runnerBot = new RunnerBot(this, nav, new Rng(player.id * 7883 + 11));
     this.decorator = new Decorator(this, new Rng(player.id * 7901 + 7));
   }
 

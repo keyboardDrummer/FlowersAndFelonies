@@ -35,6 +35,11 @@ export const RUN_CLOSE = 8;
 /** The pot does not grow while they have been within RUN_ROAM meters of one place for longer than RUN_LINGER seconds. */
 export const RUN_LINGER = 4;
 export const RUN_ROAM = 4;
+/**
+ * A stone stops the runner for a moment, like anyone. But whoever slung it cannot make the catch for this long after (seconds), so
+ * that someone else has to: alone with a slingshot, catching a runner would be easy.
+ */
+export const RUN_STONE_WAIT = 2;
 /** This close (from middle to middle) is a touch. */
 export const RUN_TOUCH = 1.4;
 /** What a caught runner keeps of the pot. */
@@ -66,6 +71,8 @@ export interface RunSpot {
   payAt: number;
   /** Where the runner has been hanging around, since when. */
   stay: { pos: Vec2; since: number };
+  /** Who stopped them with a stone last, and until when that player cannot catch them. */
+  stone: { by: number; until: number } | null;
   /** When the next shoes come up somewhere else; null while there are some here. */
   nextAt: number | null;
 }
@@ -91,7 +98,7 @@ export class RunnerRules extends OnSim {
       for (let i = 0; i < (opts.runs ?? zone.games.runs ?? 0); i++) {
         // The first ones are not too far from the start.
         const pos = home && i === 0 ? this.findShoeSpot(world.spawnPoint, 30, 90, region) : this.findShoeSpot(v(0, 0), 0, world.halfSize * 1.4, region);
-        this.runs.push({ id: this.nextRunId++, ...(region === undefined ? {} : { strip: region }), pos, runner: null, startsAt: 0, until: 0, pot: 0, payAt: 0, stay: { pos, since: 0 }, nextAt: null });
+        this.runs.push({ id: this.nextRunId++, ...(region === undefined ? {} : { strip: region }), pos, runner: null, startsAt: 0, until: 0, pot: 0, payAt: 0, stay: { pos, since: 0 }, stone: null, nextAt: null });
       }
   }
 
@@ -130,6 +137,7 @@ export class RunnerRules extends OnSim {
     r.until = r.startsAt + RUN_SECONDS;
     r.payAt = r.startsAt + RUN_PAY_SECONDS;
     r.pot = 0;
+    r.stone = null;
     r.pos = { ...p.pos };
     r.stay = { pos: { ...p.pos }, since: r.startsAt };
     this.log('run', `${p.name} runs in the swift shoes`, 'good', [p.id], p.pos);
@@ -167,10 +175,15 @@ export class RunnerRules extends OnSim {
     }
   }
 
+  /** Whether q can catch the runner now: not while stunned, and not right after stopping them with a stone. */
+  canCatch(this: Sim, r: RunSpot, q: Player): boolean {
+    return !this.isStunned(q) && !(r.stone && r.stone.by === q.id && this.time < r.stone.until);
+  }
+
   /** Who touches the runner, if anyone: the closest. */
   touching(this: Sim, r: RunSpot): Player | undefined {
     let best: Player | undefined;
-    for (const q of this.chasers(r, RUN_TOUCH)) if (!this.isStunned(q) && (!best || dist(q.pos, r.pos) < dist(best.pos, r.pos))) best = q;
+    for (const q of this.chasers(r, RUN_TOUCH)) if (this.canCatch(r, q) && (!best || dist(q.pos, r.pos) < dist(best.pos, r.pos))) best = q;
     return best;
   }
 

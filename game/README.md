@@ -180,9 +180,10 @@ The start zone is a smaller map, 260 × 260 m instead of 320 × 320 m, with thre
 | Catching | One touch (1.4 m between their middles). The runner keeps half the pot; everyone within 15 m of the catch shares the rest |
 | Winning | Free for 90 s after the head start: the whole pot |
 | Other ends | Dying, or getting on a bike or zeppelin: half the pot, the rest is gone. New shoes come up elsewhere 15 s later, at least 20 m from every living player if there is room |
-| Not on their own | A slingshot stone does not stop the runner, and a rider cannot catch them |
-| Why 25% | On open land *n* players leave a runner no way out as long as the runner is at most 1 / sin(π / *n*) times as fast: 1.15 for three, 1.41 for four. With bots, one chaser catches the runner in 0 to 6% of the runs, three in 6 to 44%, four in 0 to 31% and five in 38 to 69% (two maps per zone, 16 runs each) |
-| Bots | `src/sim/runnerBot.ts`. In the shoes: the way with the most room, close enough to someone for the double pay. After a runner: the nearest one drives them, the others spread around them, and all close in once no wide way out is left. Humans count as part of the circle |
+| Stones | Stun the runner like anyone (0.7 s, and then not for 2 s), but not in the head start. Whoever slung it cannot make the catch for 2 s: alone, a bot with a slingshot would catch the runner in half of the runs, and it should take teamwork |
+| Riders | Cannot catch the runner |
+| Why 25% | On open land *n* players leave a runner no way out as long as the runner is at most 1 / sin(π / *n*) times as fast: 1.15 for three, 1.41 for four. With bots, one chaser catches the runner in 0 to 4% of the runs, two in 35 to 43%, three in 33 to 48%, four in 40 to 68% and five in 72 to 84% (four maps over the three zones, 25 to 40 runs each; two only in the start zone) |
+| Bots | `src/sim/runnerBot.ts`. In the shoes: the way with the most room, close enough to someone for the double pay. After a runner: the nearest one drives them, the others spread around them, and all close in once no wide way out is left. With a slingshot in hand they sling at the runner from up to 16 m, on the run, but only when someone else is closer to the runner and within 8 m, to use the stun; the nearest one goes for the catch. Humans count as part of the circle |
 | Playtest | `Runner` in the Playtests menu: the shoes a few steps ahead of you, and five bots around |
 
 ## Pigeon shoot

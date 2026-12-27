@@ -14,6 +14,7 @@ import {
   Vec2,
 } from '../math';
 import { shackBody } from '../shacks';
+import { RUN_STONE_WAIT } from './runners';
 import type { Sim } from '../sim';
 import {
   BASH_DELAY,
@@ -182,9 +183,11 @@ export class CombatRules extends OnSim {
     return !p.ghost && this.time < p.stunnedUntil;
   }
 
-  /** Whether a stone would stun them: not again until a while after the last stun, and never in the swift shoes (one stone would be enough to catch them). */
+  /** Whether a stone would stun them: not again until a while after the last stun, and not during a runner's head start. */
   canBeStunned(this: Sim, p: Player): boolean {
-    return this.canBeHit(p) && !p.run && (p.stunnedUntil === 0 || this.time >= p.stunnedUntil + STUN_IMMUNE);
+    const run = this.runOf(p);
+    if (run && this.time < run.startsAt) return false;
+    return this.canBeHit(p) && (p.stunnedUntil === 0 || this.time >= p.stunnedUntil + STUN_IMMUNE);
   }
 
   /**
@@ -194,6 +197,8 @@ export class CombatRules extends OnSim {
   stun(this: Sim, q: Player, by: Player | undefined) {
     if (!this.canBeStunned(q)) return;
     q.stunnedUntil = this.time + STUN_SECONDS;
+    const run = by && this.runOf(q);
+    if (run) run.stone = { by: by.id, until: this.time + RUN_STONE_WAIT };
     q.action = null;
     q.combo = null;
     q.ritual = null;

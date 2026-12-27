@@ -1261,8 +1261,9 @@ export class Hud {
     const { sim, me } = this;
     if (sim.time < r.startsAt) return `<b class="run">Runner</b> · ${escapeHtml(runner.name)} put on the swift shoes, and has a head start of ${Math.ceil(r.startsAt - sim.time)} s: spread out!`;
     const helps = within(me.pos, runner.pos, RUN_SHARE);
+    if (r.stone?.by === me.id && sim.time < r.stone.until) return `${this.runStakes(r)} · <b>You hit ${escapeHtml(runner.name)}!</b> Someone else has to catch them now: you cannot for a moment`;
     return (
-      `${this.runStakes(r)} · ${escapeHtml(runner.name)} is faster than you: do not run behind them, <b>cut them off together</b>. One touch is enough` +
+      `${this.runStakes(r)} · ${escapeHtml(runner.name)} is faster than you: do not run behind them, <b>cut them off together</b>, and stop them with a stone for someone close by. One touch is enough` +
       ` · everyone within ${RUN_SHARE} m of the catch shares ${Math.round((1 - RUN_KEEP) * 100)}%${helps ? ' <b>(you are)</b>' : ''}`
     );
   }

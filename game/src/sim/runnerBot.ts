@@ -1,7 +1,7 @@
 /**
  * How bots play the runner (see rules/runners.ts). In the swift shoes a bot stays just out of reach: close enough for the pot to
  * grow, and never where it can be shut in. Bots after a runner work together: the nearest one drives them, the others go around
- * to where no one is yet, and once there is no wide way out left they all close in at once. Humans who join in count as part of
+ * to where no one is yet, and once there is no wide way out left they all close in at once. Those further off sling stones at the runner for the nearest one to use. Humans who join in count as part of
  * the circle.
  */
 import type { BotBrain } from './ai';
@@ -12,6 +12,8 @@ import {
   dist,
   fromHeading,
   heading,
+  len,
+  Rng,
   scale,
   sub,
   Vec2,
@@ -29,6 +31,7 @@ import {
 } from './rules/runners';
 import type { Player, PlayerInput, Sim } from './sim';
 import { WALK_SPEED } from './skills';
+import { SLING_SHOT } from './weapons';
 
 /** The runner thinks this often (seconds), about this many ways to go, looking this far along each (meters). */
 const THINK = 0.3;
@@ -58,6 +61,21 @@ const TURN = 0.9;
 /** A human this close to the runner is part of the circle. */
 const HUMAN_IN = 25;
 
+/**
+ * A chaser with a slingshot in hand slings at the runner from this close (meters), on the run, when someone else is closer to
+ * them, and close enough to use the moment it wins (who slings cannot catch them right after). So the nearest one never slings, but
+ * goes for the catch. Stones with nobody near only waste the time in which the runner cannot be stopped again. It aims this far off to the side at most (radians), and takes up to this long to line up the next one.
+ */
+const SLING_FAR = 16;
+const SLING_USE = 8;
+const SLING_ERROR = 0.1;
+const SLING_PAUSE = 0.3;
+/** Someone this close to the line of the stone, up to this far beyond the runner, is in the way (meters). */
+const IN_WAY = 1;
+const IN_WAY_BEYOND = 4;
+/** This close to a stopped runner they all go for them. */
+const GRAB = 9;
+
 /** The bots after each runner now, by when they last said so: they all know who else is. */
 const after = new WeakMap<RunSpot, Map<number, number>>();
 
@@ -65,9 +83,13 @@ export class RunnerBot {
   private way: number | null = null;
   private room = 0;
   private thinkAt = 0;
+  /** How far off this stone is aimed, while it draws, and when it slings again at the earliest. */
+  private aimOff: number | null = null;
+  private slingAt = 0;
   constructor(
     private readonly brain: BotBrain,
     private readonly nav: NavGrid,
+    private readonly rng: Rng,
   ) {}
 
   private get sim(): Sim {
@@ -88,6 +110,7 @@ export class RunnerBot {
       if (within(me.pos, spot.pos, RUN_REACH - 0.2)) input.interact = true;
       return { to: spot.pos, sprint: within(me.pos, spot.pos, 12) && me.stamina > 0.3 };
     }
+    this.sling(input, spot);
     return this.chase(spot);
   }
 
@@ -154,6 +177,42 @@ export class RunnerBot {
 
   // ---- after the runner -----------------------------------------------------
 
+  /** A stone at the runner, if it would stop them, someone can use that, and nobody is in the way. It keeps walking. */
+  private sling(input: PlayerInput, spot: RunSpot) {
+    const { sim, me } = this;
+    const runner = sim.player(spot.runner!);
+    if (!me.action) {
+      this.aimOff = null;
+      if (!runner || me.item !== 'slingshot' || sim.time < Math.max(me.readyAt, this.slingAt) || !sim.canBeStunned(runner)) return;
+      if (!within(me.pos, runner.pos, SLING_FAR) || !sim.chasers(spot, Math.min(SLING_USE, dist(me.pos, runner.pos))).some((q) => q !== me && sim.canCatch(spot, q)) || !this.clearLine(runner)) return;
+      this.slingAt = sim.time + SLING_SHOT.draw + SLING_SHOT.cooldown + this.rng.range(0, SLING_PAUSE);
+      this.aimOff = this.rng.range(-SLING_ERROR, SLING_ERROR);
+      input.use = true;
+    }
+    if (this.aimOff === null || !runner) return;
+    // At where they will be when it gets there, as long as it draws.
+    const flies = dist(me.pos, runner.pos) / SLING_SHOT.speed + (me.action ? Math.max(0, me.action.end - sim.time) : SLING_SHOT.draw);
+    const at = sub(add(runner.pos, scale(runner.vel, flies)), me.pos);
+    input.aim = heading(at) + this.aimOff;
+    input.aimDist = len(at);
+    input.holdFire = false;
+  }
+
+  /** No tree and nobody else in the line of a stone at q, or just behind them. */
+  private clearLine(q: Player): boolean {
+    const { sim, me } = this;
+    if (!this.nav.clearLine(me.pos, q.pos)) return false;
+    const to = sub(q.pos, me.pos);
+    const d = len(to);
+    if (d < 0.1) return true;
+    return !sim.players.some((o) => {
+      if (o === me || o === q || o.ghost) return false;
+      const rel = sub(o.pos, me.pos);
+      const along = (rel.x * to.x + rel.z * to.z) / d;
+      return along > 0 && along < d + IN_WAY_BEYOND && Math.abs(rel.x * to.z - rel.z * to.x) / d < IN_WAY;
+    });
+  }
+
   private chase(spot: RunSpot): { to: Vec2; sprint: boolean } | null {
     const { sim, me } = this;
     const runner = sim.player(spot.runner!);
@@ -165,6 +224,7 @@ export class RunnerBot {
     const fresh = me.stamina > 0.2 && !me.exhausted;
     // Where the runner will be, not where they are.
     const lead = (by: number) => wrap(add(runner.pos, scale(runner.vel, by)));
+    if (sim.isStunned(runner) && d < GRAB) return { to: runner.pos, sprint: fresh };
     if (d > FAR) return { to: lead(2), sprint: false };
 
     const circle = sim.players.filter(

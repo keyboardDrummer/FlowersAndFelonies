@@ -165,10 +165,52 @@ describe('the runner', () => {
     expect(dist(run.pos, at)).toBeGreaterThan(20);
   });
 
-  it('a stone does not stop them, a rider cannot catch them, and dying or riding ends it with half the pot', () => {
+  it('a stone stops them, but not in the head start, and whoever slung it leaves the catch to someone else', () => {
+    const early = setup();
+    early.sim.takeShoes(early.a, early.run);
+    early.sim.stun(early.a, early.b);
+    expect(early.sim.isStunned(early.a)).toBe(false);
+
+    const { sim, run, a, b, join } = running();
+    hold(sim, DT);
+    put(b, add(a.pos, v(1, 0)));
+    sim.stun(a, b);
+    expect(sim.isStunned(a)).toBe(true);
+    expect(sim.touching(run)).toBe(undefined);
+    const c = join('C', v(0, 0));
+    put(c, add(a.pos, v(0, 1.2)));
+    expect(sim.touching(run)).toBe(c);
+    // After a while the slinger can again.
+    put(c, add(a.pos, v(0, 20)));
+    run.stone!.until = sim.time;
+    expect(sim.touching(run)).toBe(b);
+  });
+
+  it('bots sling at the runner for whoever is closer, never the only one', () => {
+    const slung = (others: number) => {
+      const { sim, run, at, a, b } = setup();
+      sim.takeShoes(a, run);
+      run.startsAt = 0;
+      run.until = Infinity;
+      sim.catchRunner = () => {}; // so that it goes on
+      put(b, add(at, v(-90, 0)));
+      const ai = new AIDirector(sim, 5);
+      botProfiles(1 + others).forEach((x, i) => {
+        const p = sim.addPlayer({ name: x.name, color: 0, skills, pos: add(at, i ? v(9, i) : v(-5, 0)) });
+        ai.add(p, x.personality).only = 'run';
+      });
+      for (let t = 0; t < 15; t += DT) {
+        ai.update(DT);
+        sim.step(DT);
+      }
+      return sim.events.filter((e) => e.type === 'sling').length;
+    };
+    expect(slung(0)).toBe(0);
+    expect(slung(2)).toBeGreaterThan(0);
+  });
+
+  it('a rider cannot catch them, and dying or riding ends it with half the pot', () => {
     const s = running();
-    s.sim.stun(s.a, s.b);
-    expect(s.sim.isStunned(s.a)).toBe(false);
     s.b.ride = { vehicle: 1, seat: 'driver', phase: 'riding' } as unknown as Player['ride'];
     put(s.b, add(s.a.pos, v(1, 0)));
     expect(s.sim.touching(s.run)).toBe(undefined);
