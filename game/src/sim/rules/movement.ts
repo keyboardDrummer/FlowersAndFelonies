@@ -133,6 +133,7 @@ export class MovementRules extends OnSim {
     if (input.buyVehicle) this.buyVehicle(p, input.buyVehicle);
     if (input.mount) this.mount(p);
     if (input.build) this.build(p, input.build, input.aim);
+    if (input.decorate) this.decorate(p, input.decorate);
     if (input.donate) this.donate(p, input.donate);
     if (input.payUpkeep) this.payUpkeep(p, input.payUpkeep);
     if (input.contract) this.makeContract(p, input.contract);
@@ -282,7 +283,9 @@ export class MovementRules extends OnSim {
       pushOut(p, this.world.obstaclesNear(p.pos, PLAYER_RADIUS));
       pushOut(p, markers);
       pushOut(p, p.ghost ? forGhosts : forLiving);
-      if (!p.ghost) pushOut(p, shacks);
+      if (p.ghost) continue;
+      pushOut(p, shacks);
+      this.bumpDecor(p);
     }
     // Ghosts pass through the living.
     const solid = this.players.filter((p) => !p.ghost && !this.aloft(p));

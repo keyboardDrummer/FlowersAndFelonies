@@ -312,6 +312,14 @@ describe('golf: getting in the way', () => {
     expect(dist(mine.pos, from)).toBeLessThan(dist(free.path[free.path.length - 1].pos, from));
   });
 
+  it('nobody can build on a tee or a flag', () => {
+    const { sim, course } = setup();
+    for (const at of [course.tee, course.flag]) {
+      expect(sim.spotProblem(add(at, v(1, 0)), 'melee')).toBe('a golf hole is here');
+      expect(sim.decorSpotProblem('gnome', add(at, v(1, 0)))).toBe('a golf hole is here');
+    }
+  });
+
   it('nobody can hit the ball of someone else', () => {
     const { sim, ps: [a, b] } = started();
     const theirs = ball(sim, b);

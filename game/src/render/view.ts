@@ -1,6 +1,8 @@
 import type { MonumentLook } from './monuments';
 import * as THREE from 'three';
+import type { DecorOrder } from '../sim/decorations';
 import { EMOTE_TEXT, EMOTES } from '../sim/emotes';
+import { decorChips, decorModel, DecorView } from './decorations';
 import { inViewCone, Mover, ViewConePass } from './viewCone';
 import {
   cutCanyons,
@@ -606,6 +608,7 @@ export class WorldView {
    */
   private focus: Vec2 = { x: 0, z: 0 };
   private landscape = new THREE.Group();
+  private readonly decor: DecorView;
 
   constructor(
     container: HTMLElement,
@@ -625,6 +628,7 @@ export class WorldView {
     container.appendChild(this.labels.domElement);
     this.buildStatic(sim.world);
     this.golf = new GolfViews(this.scene);
+    this.decor = new DecorView(this.scene, (p) => sim.world.terrainAt(p.x, p.z), (p) => this.near(p));
     this.crosshair = document.createElement('div');
     this.crosshair.className = 'crosshair';
     container.appendChild(this.crosshair);
@@ -2172,6 +2176,7 @@ export class WorldView {
     this.drawRoads(me);
     this.drawShacks(me, time);
     this.drawContracts(me);
+    for (const d of this.decor.update(sim.decorations, this.focus, time)) if (dist(d.pos, me.pos) < 60) this.burst(d.pos, w.terrainAt(d.pos.x, d.pos.z) + 0.6, decorChips(d), 16, 3.5, 9, 1.3);
 
     // Totems: there while ready; gone (respawning elsewhere) otherwise.
     const liveTotems = new Set<number>();
@@ -3189,6 +3194,43 @@ export class WorldView {
     }
     const { group, paint } = this.preview.view;
     paint(at.ok);
+    const p = this.near(at.pos);
+    group.position.set(p.x, this.sim.world.terrainAt(at.pos.x, at.pos.z), p.z);
+    group.rotation.y = at.turn;
+  }
+
+  private decorPreview: { key: string; group: THREE.Group; model: THREE.Group; ring: THREE.Mesh } | null = null;
+
+  /** Shows the decoration you are about to put down (null: none): as it will look, or red where it cannot stand. */
+  previewDecor(at: (DecorOrder & { ok: boolean }) | null) {
+    const key = at ? `${at.kind}/${at.color}/${at.ok}` : '';
+    if (this.decorPreview && this.decorPreview.key !== key) {
+      this.scene.remove(this.decorPreview.group);
+      this.decorPreview.ring.geometry.dispose();
+      for (const m of this.decorPreview.model.children) (m as THREE.InstancedMesh).dispose();
+      this.decorPreview = null;
+    }
+    if (!at) return;
+    if (!this.decorPreview) {
+      const group = new THREE.Group();
+      const model = decorModel(at.kind, at.color);
+      if (!at.ok)
+        for (const m of model.children as THREE.InstancedMesh[]) {
+          m.material = PREVIEW.no;
+          m.instanceColor = null;
+        }
+      // The arrow points out of its front.
+      const ring = new THREE.Mesh(new THREE.RingGeometry(0.62, 0.7, 32), at.ok ? PREVIEW.ok : PREVIEW.no);
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.y = 0.08;
+      const arrow = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.35, 3), ring.material);
+      arrow.rotation.x = Math.PI / 2;
+      arrow.position.set(0, 0.12, 0.95);
+      group.add(model, ring, arrow);
+      this.scene.add(group);
+      this.decorPreview = { key, group, model, ring };
+    }
+    const { group } = this.decorPreview;
     const p = this.near(at.pos);
     group.position.set(p.x, this.sim.world.terrainAt(at.pos.x, at.pos.z), p.z);
     group.rotation.y = at.turn;

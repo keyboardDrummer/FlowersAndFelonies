@@ -683,7 +683,7 @@ export class World {
  * Things that stay where they are, in buckets of BUCKET metres, to find those close to a spot quickly.
  * Buckets wrap around with the map: a bucket index is taken modulo the number across, east-west or north-south.
  */
-class Buckets<T> {
+export class Buckets<T> {
   private readonly buckets = new Map<number, T[]>();
   /** What is in each block of buckets asked for so far, always in the same order. */
   private readonly blocks = new Map<number, T[]>();

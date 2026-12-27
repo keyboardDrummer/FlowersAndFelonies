@@ -679,7 +679,19 @@ export function wireState(sim: Sim, meta: SessionMeta, ai?: AIDirector): WireSta
   const bots: Record<number, Personality> = {};
   for (const b of ai?.brains ?? []) bots[b.player.id] = b.personality;
   const { t: _t, ...snap } = makeSnapshot(sim);
-  return toWire({ ...snap, counters: sim.counters(), meta, bots });
+  const still = LIST_NAMES.filter((k) => LISTS[k] === 'still');
+  for (const k of still) delete (snap as Partial<typeof snap>)[k];
+  const state = toWire({ ...snap, counters: sim.counters(), meta, bots });
+  for (const k of still) state[k] = (sim[k] as object[]).map(wireOnce);
+  return state;
+}
+
+/** Things that never change, as they are sent: made once each. */
+const wired = new WeakMap<object, WireState>();
+function wireOnce(x: object): WireState {
+  let w = wired.get(x);
+  if (!w) wired.set(x, (w = toWire(x)));
+  return w;
 }
 
 const LIST_NAMES = Object.keys(LISTS) as ListName[];

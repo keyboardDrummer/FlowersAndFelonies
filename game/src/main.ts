@@ -6,6 +6,7 @@ import { Manual } from './manual';
 import { versionLine } from './version';
 import { ShopPanel } from './shop';
 import { ShackPanel } from './shack';
+import { DecorPanel } from './decor';
 import { MonumentPanel } from './monument';
 import { TownPanel } from './town';
 import { WaypointPanel } from './waypoint';
@@ -54,6 +55,7 @@ import { PLAYTESTS, startPlaytest } from './playtest';
 import { WorldView } from './render/view';
 import { escapeHtml } from './buildings/format';
 import { AIDirector } from './sim/ai';
+import { DECOR_DIST, decorSpec } from './sim/decorations';
 import { AI_PLAYERS, populate, worldOptionsFor } from './sim/roster';
 import { len, Rng } from './sim/math';
 import {
@@ -64,8 +66,11 @@ import {
   Sim,
 } from './sim/sim';
 import {
+  add,
   dist,
+  fromHeading,
   heading,
+  scale,
   sub,
   wrapDX,
   wrapDZ,
@@ -153,7 +158,7 @@ const renderRoster = () => {
     ? 'Just you in the landscape.'
     : n <= AI_PLAYERS.length
       ? 'Everyone plays for themselves. ' + AI_PLAYERS.slice(0, n).map((r) => `<b>${r.name}</b>: ${r.blurb}`).join('; ') + '.'
-      : `Everyone plays for themselves: ${n} AI lone wolves, pack hunters, hermits and socialites. Big crowds get revival totems with more charges.`;
+      : `Everyone plays for themselves: ${n} AI lone wolves, pack hunters, hermits, socialites and artists. Big crowds get revival totems with more charges.`;
 };
 $('bots').addEventListener('change', renderRoster);
 $('mode-row').addEventListener('change', (e) => {
@@ -441,16 +446,16 @@ function run(
   // The radio plays only songs you own: a remembered station you no longer own falls back to the free one.
   if (!ownsTrack(me.owned, music.track)) music.setTrack(FREE_TRACK);
   let songsOwned = me.owned.filter((id) => track(id)).length;
-  const hud = new Hud(sim, me, view, () => shop.isOpen || shack.isOpen || monument.isOpen || town.isOpen || waypoint.isOpen);
+  const hud = new Hud(sim, me, view, () => shop.isOpen || shack.isOpen || monument.isOpen || town.isOpen || waypoint.isOpen || decor.isOpen);
   const waypoint = new WaypointPanel(sim, me, input);
   const monument = new MonumentPanel(sim, me, input);
   const town = new TownPanel(sim, me);
-  monument.onOpen = town.onOpen = () => {
+  const decor = new DecorPanel(sim, me);
+  monument.onOpen = town.onOpen = decor.onOpen = () => {
     hud.closeMenus();
-    input.placing = null;
+    input.stopPlacing();
   };
-  const placeDesigned = (...what: Parameters<typeof input.place>) => {
-    input.place(...what);
+  const lookAround = () => {
     // Back to looking around with the mouse, where the browser allows it.
     try {
       const r = view.canvas.requestPointerLock?.() as unknown;
@@ -459,6 +464,14 @@ function run(
       /* F places it too */
     }
   };
+  const placeDesigned = (...what: Parameters<typeof input.place>) => {
+    input.place(...what);
+    lookAround();
+  };
+  decor.onChoose = (kind, color) => {
+    input.decorate(kind, color);
+    lookAround();
+  };
   monument.onPlace = (d) => placeDesigned('monument', { monument: d });
   town.onPlace = (name) => placeDesigned('town', { town: name });
   const contracts = new ContractMenu(sim, me);
@@ -466,7 +479,7 @@ function run(
   contracts.onTake = (id) => input.takeContract(id);
   contracts.onOpen = () => {
     hud.closeMenus();
-    input.placing = null;
+    input.stopPlacing();
   };
   hud.onSeek = (kind) => input.queueSeek(kind);
   hud.onSenseFriends = (tags) => input.queueFriendSense(tags);
@@ -475,7 +488,11 @@ function run(
   hud.onDesign.monument = () => monument.openDesign();
   hud.onDesign.town = () => town.show();
   hud.onTurnShack = (dir) => input.turnShack(dir);
-  hud.onStopPlacing = () => (input.placing = null);
+  hud.onStopPlacing = () => input.stopPlacing();
+  hud.onDecorate = () => decor.show();
+  hud.onDecorColor = (color) => {
+    if (input.decorating) input.decorating.color = decor.color = color;
+  };
   const roadPlan = (hud.roadPlan = new RoadPlan(sim));
   input.onBuilt = () => roadPlan.reset();
   hud.onFound = (t) => {
@@ -566,6 +583,8 @@ function run(
         : e.type === 'grab' ? (byMe ? 'arm' : null)
         : e.type === 'arm' ? (byMe ? 'arm' : mine ? 'catch' : null)
         : e.type === 'build' ? (byMe || close(e.at, 40) ? 'hammer' : null)
+        : e.type === 'decor' ? (byMe || close(e.at, 25) ? 'stick' : null)
+        : e.type === 'decorDown' ? (byMe || close(e.at, 35) ? 'crack' : null)
         : e.type === 'donate' ? (byMe ? 'arm' : mine ? 'loot' : null)
         : e.type === 'upkeep' ? (byMe ? 'arm' : null)
         : e.type === 'upkeepBack' ? (byMe ? 'loot' : null)
@@ -650,7 +669,7 @@ function run(
       me.coins = DEBUG_COINS;
     }
     // The shack being placed: whether it can stand there, shown by its see-through model.
-    if (me.ghost) input.placing = null;
+    if (me.ghost) input.stopPlacing();
     const placing = (hud.placing = input.placing);
     if (placing) {
       const monument = placing.monument && { ...placing.monument, outfit: me.outfit };
@@ -667,6 +686,12 @@ function run(
       roadPlan.reset();
       view.previewShack(null);
     }
+    const decorating = (hud.decorating = input.decorating);
+    if (decorating) {
+      decorating.at = add(me.pos, scale(fromHeading(view.cameraYaw), DECOR_DIST + decorSpec(decorating.kind).radius));
+      decorating.problem = sim.decorProblem(me, decorating.kind, decorating.at);
+    }
+    view.previewDecor(decorating && { kind: decorating.kind, color: decorating.color, pos: decorating.at, turn: input.placingTurn(), ok: !decorating.problem });
     view.previewRoads(roadPlan);
     view.update(dt, now / 1000);
     hud.update(dt);
@@ -676,6 +701,7 @@ function run(
     waypoint.update();
     monument.update();
     town.update();
+    decor.update();
     contracts.update();
     if (!cheated) saveWardrobe(me, sim.setAside(me));
     sounds();

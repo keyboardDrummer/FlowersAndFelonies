@@ -44,17 +44,21 @@ The cost makes a bot go for what earns coins closest by. Its personality makes f
 
 ## Personality
 
-Every bot has a personality on two axes, each a number from 0 to 1:
+Every bot has a personality on three axes, each a number from 0 to 1:
 
 - **Aggression**, from peaceful to aggressive: how much it likes fighting and taking. It drives devil quests, duels, revenge, gangs, buying weapons (and which), and stunning people with the slingshot in a fight. Peaceful bots hide from devils more.
 - **Teamwork**, from soloist to team player: how much it likes playing with others, and for them. It drives keep-up, survivals, gangs, angel quests, pigeon volleys (team players shoot together at a flock, and like company there), and building shacks (a team player builds with fewer coins in hand). Soloists prefer flowers and race for a mushroom they see more often.
 
-The corners of the two axes are the four types of bots:
+- **Creativity**, from plain to creative: whether it decorates (see Artists: decorating). It changes nothing else.
+
+The corners of the first two axes are the four plain types of bots:
 
 | | Soloist | Team player |
 | --- | --- | --- |
 | **Aggressive** | **Lone wolf**: devil quests, duels, buys a spear, great axe, crossbow, or sword and shield | **Pack hunter**: angel quests, gangs, revenge, buys a longbow, shield, or sword and shield |
 | **Peaceful** | **Hermit**: flowers, mushrooms, sneaking, hides from devils, rarely buys a weapon | **Socialite**: herding deer in a team, keep-up, survivals, builds shacks, mostly stays with the slingshot |
+
+Not every corner has a type. The only creative one is the **Artist**, solitary and peaceful: a hermit in all it does, that decorates as well. In the tables below, an artist is a hermit.
 
 Every bot sits near a corner, at most 0.15 away on each axis, always at the same spot. All its behaviours are blends of the values at the ends, so a bot halfway would act halfway. A type forbids nothing: it makes some activities count as closer than they are. The numbers below divide the distance, so 3.2 means a devil totem 32 m away feels like 10 m to a lone wolf.
 
@@ -108,7 +112,7 @@ On top of its type, a bot has three traits:
 - **Careless** (about 15% of bots): sprints close to flowers and tramples some, guesses keep-up landings worse, and passes less accurately.
 - **Caution**: its own chance to hide when it spots someone armed, instead of the one its aggression gives. No bot has one set for now.
 
-The first six bots are hand-made characters. The rest are generated, cycling hermit, pack hunter, lone wolf, socialite, with a skill build that leans toward what the type needs: hermits and socialites toward Sight and Sixth sense, lone wolves and pack hunters toward Running.
+The first six bots are hand-made characters. The rest are generated, cycling artist, pack hunter, lone wolf, socialite, hermit, pack hunter, lone wolf, socialite (so half of the generated hermits are artists, and the other types are as common as before), with a skill build that leans toward what the type needs: hermits, artists and socialites toward Sight and Sixth sense, lone wolves and pack hunters toward Running.
 
 | Bot | Type | Sight | Sixth sense | Running | Character |
 | --- | --- | --- | --- | --- | --- |
@@ -244,6 +248,17 @@ In every zone, but how often differs (`Zone.thieves`): most in Frozen Hell, half
 ### Living bots: shopping
 
 A living bot goes to the market when it is a little idle: it has just picked another game to play, or it is looking for flowers and knows of none. The market must be within 80 m. It buys random clothes or a song it does not own, for at most a third of its coins, and keeps enough for boots. It prefers an empty clothing slot or its first song. After a visit it does not go again for 2 minutes. It does not go while on a quest, in a duel or on its way to a totem.
+
+### Artists: decorating
+
+A creative bot (creativity 0.5 or more) spends coins on decorations, which only change how the land looks (`game/src/sim/decorator.ts`).
+
+1. **Style.** Each artist has three favourite compositions out of six (a garden around a fountain, a lane between two flower arches, a spiral of painted stones, a heart of flower boxes, a parliament of gnomes, a fair with flags and pinwheels) and three favourite colours. They stay the same for the whole game.
+2. **When.** Every 8 seconds, if it has 160 coins or more and is between two things (from 250 coins on: whenever it is free, so not on a quest, in a duel or in a game). It keeps 40 coins.
+3. **Where.** It tries 8 places near itself, the keep-up fields and the shops within 70 m, and takes one where at least 80% of the pieces fit, away from other decorations.
+4. **How.** It walks from piece to piece, the middle first, then the closest each time, and looks at each for 0.7 s. If it runs out of coins it earns some and comes back, for at most 10 minutes.
+
+It stops at 40 pieces standing. It does not mend what others break, but makes something new once there is room.
 
 ### Ghost bots: shopping and reviving
 

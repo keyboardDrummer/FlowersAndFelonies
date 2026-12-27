@@ -5,6 +5,7 @@
 import { PRICE_MAX, PRICE_STEP, VILLAGE_SHOPS } from './sim/shops';
 import { MONUMENT_MAX, MONUMENT_MIN, monumentCost } from './sim/monuments';
 import { REBUILD_WAIT } from './sim/ai';
+import { DECOR_COLORS, DECOR_MAX, DECORATIONS } from './sim/decorations';
 import {
   ZEPPELIN_HP,
   ZEPPELIN_LADDER_SECONDS,
@@ -432,7 +433,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <tr><td><kbd>G</kbd> (or <kbd>T</kbd>, then <kbd>4</kbd>)</td><td>Sense your friends: are they in this game, and which way.</td></tr>
         <tr><td><kbd>B</kbd>, then a number</td><td>Rituals: call for a duel with anyone or with a friend, stop looking for one,
         during a duel sense where your opponent is, or find the nearest devil or the way to a flower. Keep still while it lasts.</td></tr>
-        <tr><td><kbd>Z</kbd>, then <kbd>1</kbd>–<kbd>9</kbd></td><td>Build: a market, a smithy, a bowyer, a cobbler, a vehicle shop, a waypoint (for roads), a teleporter, a monument of yourself or a town square. Then <kbd>F</kbd> or click places it,
+        <tr><td><kbd>Z</kbd>, then <kbd>1</kbd>–<kbd>9</kbd></td><td>Build: a market, a smithy, a bowyer, a cobbler, a vehicle shop, a waypoint (for roads), a teleporter, a monument of yourself or a town square; <kbd>0</kbd> for decorations. Then <kbd>F</kbd> or click places it,
         the mouse wheel or <kbd>Z</kbd> turns it (<kbd>Shift</kbd>+<kbd>Z</kbd>: the other way), and <kbd>X</kbd> cancels.</td></tr>
         <tr><td><kbd>Y</kbd></td><td>Close to a storm: put your kite up, or take it down (see <i>Storm kites</i>).</td></tr>
         <tr><td><kbd>J</kbd></td><td>Contracts: take one that hangs here, make one, or see how yours are going (see <i>Contracts</i>). Everything in it has a number key.</td></tr>
@@ -929,6 +930,28 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
   },
   ...SHACKS.flatMap((b) => b.manual.page ?? []),
   {
+    id: 'decorations',
+    title: 'Decorations',
+    html: () => `
+      <p>Decorations make the place prettier, and that is all they do: they sell nothing, pay nothing and protect nobody. Everyone sees them, ghosts too.</p>
+      <h4>Putting them down</h4>
+      <ul>
+        <li>Press <kbd>Z</kbd>, then <kbd>0</kbd>. Choose a colour and what to put down.</li>
+        <li><kbd>F</kbd> or a click puts one down in front of you, and you go on with the next, until <kbd>X</kbd>. The mouse wheel or <kbd>Z</kbd> turns it, and <kbd>1</kbd>–<kbd>${DECOR_COLORS.length}</kbd> change the colour.</li>
+        <li>You can have ${DECOR_MAX} standing at a time. They have no upkeep.</li>
+        <li>They do not fit on a road, against a building or a totem, or on a keep-up field. Solid ones always leave room to walk between them, so nobody can be walled in.</li>
+      </ul>
+      <table><tr><th></th><th>Cost</th><th>Your colour is</th><th></th></tr>${DECORATIONS.map((d) => `<tr><td><b>${d.name}</b></td><td>◉ ${d.cost}</td><td>${d.dyed}</td><td>${d.radius ? 'solid' : 'you walk through it'}</td></tr>`).join('')}</table>
+      <h4>Breaking them</h4>
+      <ul>
+        <li><b>One hit of anything</b> breaks one: a blade, an arrow, a stone, or a bike that rides into it. That goes for your own too. It pays nothing, not even a devil.</li>
+        <li>They are no cover: arrows and stones fly on through them. Lightning leaves them alone.</li>
+        <li>They are in nobody's way: whoever builds a shack or a road where one stands, builds right over it.</li>
+      </ul>
+      <h4>Artists</h4>
+      <p>Some AI players are <b>artists</b>: peaceful loners who spend their coins on gardens, lanes, spirals of painted stones and parliaments of gnomes. Each has a style of its own.</p>`,
+  },
+  {
     id: 'shops',
     title: 'Market',
     html: () => `
@@ -989,6 +1012,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <tr><td>Build a shack</td><td class="pts">−${SHACK_COST}</td></tr>
         <tr><td>Build a town square</td><td class="pts">−${TOWN_COST}</td></tr>
         <tr><td>Build a monument, small to big</td><td class="pts">−${monumentCost(MONUMENT_MIN)} to −${monumentCost(MONUMENT_MAX)}</td></tr>
+        <tr><td>Put down a decoration</td><td class="pts">−${Math.min(...DECORATIONS.map((d) => d.cost))} to −${Math.max(...DECORATIONS.map((d) => d.cost))}</td></tr>
         <tr><td>Upkeep of each shop you built</td><td class="pts">−${SHOP_UPKEEP} a minute</td></tr>
         <tr><td>Upkeep of a waypoint, after the first ${UPKEEP_FREE / 60} minutes (paid ahead by anyone; what is not used comes back)</td><td class="pts">−1 every ${UPKEEP_EVERY} s</td></tr>
         <tr><td>Someone puts coins in your monument's donation box</td><td class="pts">what they give</td></tr>

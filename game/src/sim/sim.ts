@@ -336,6 +336,7 @@ export class Sim {
     this.stepLaw();
     this.stepContracts();
     this.keepNeutralShacks();
+    this.stepDecor();
     this.stepWar();
     for (let i = this.dropped.length - 1; i >= 0; i--) if (this.dropped[i].until <= this.time) this.dropped.splice(i, 1);
     for (const p of this.players) {

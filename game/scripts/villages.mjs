@@ -1,7 +1,7 @@
 /**
  * How many villages the start zone has, and how they compete (see balanceGuide.md), over many games.
  * Usage: npm run tune:villages [-- seeds, comma separated]   (JOBS=8: games at a time; VILLAGES=off: bots build where they
- * happen to be; ROADS=off: they lay no roads)
+ * happen to be; ROADS=off: they lay no roads; DECOR=off: artists do not decorate)
  */
 import { spawn } from 'node:child_process';
 

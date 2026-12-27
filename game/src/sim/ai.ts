@@ -65,6 +65,8 @@ import {
   TotemMemory,
   VOLLEY_WINDOW,
 } from './sim';
+import { Decorator } from './decorator';
+import { decorSpec } from './decorations';
 import { bestShop, Keeper } from './keepers';
 import { Golfer } from './golfer';
 import { Kiter } from './kiter';
@@ -159,6 +161,8 @@ export interface Personality {
   aggression: number;
   /** 0 (soloist) .. 1 (team player): how much it likes playing with others, and for them. */
   teamwork: number;
+  /** 0 (plain) .. 1 (creative): how much it likes making things pretty (see decorator.ts). It says nothing about how it plays. */
+  creativity: number;
   /** Sprints even close to flowers, so it tramples some. */
   careless?: boolean;
   /** 0..1: how quick its reactions are (keep-up jumps). */
@@ -167,35 +171,41 @@ export interface Personality {
   caution?: number;
 }
 
-/** Whether a bot plays with others: a pack hunter or a socialite, not a lone wolf or a hermit. */
+/** Whether a bot plays with others: a pack hunter or a socialite, not a lone wolf, a hermit or an artist. */
 export const isTeamPlayer = (p: Personality): boolean => p.teamwork >= 0.5;
 const isAggressive = (p: Personality): boolean => p.aggression >= 0.5;
+export const isCreative = (p: Personality): boolean => p.creativity >= 0.5;
 
-/** The four types of bots: the corners of the two axes. Every bot sits near one of them. */
-export type BotType = 'lone wolf' | 'pack hunter' | 'hermit' | 'socialite';
-export const BOT_TYPES: Record<BotType, { aggression: number; teamwork: number }> = {
-  'lone wolf': { aggression: 1, teamwork: 0 },
-  'pack hunter': { aggression: 1, teamwork: 1 },
-  hermit: { aggression: 0, teamwork: 0 },
-  socialite: { aggression: 0, teamwork: 1 },
+/**
+ * The types of bots: corners of the three axes. Every bot sits near one of them. Not every corner has a type: the only creative
+ * one is the artist, a hermit who decorates.
+ */
+export type BotType = 'lone wolf' | 'pack hunter' | 'hermit' | 'socialite' | 'artist';
+export const BOT_TYPES: Record<BotType, Pick<Personality, 'aggression' | 'teamwork' | 'creativity'>> = {
+  'lone wolf': { aggression: 1, teamwork: 0, creativity: 0 },
+  'pack hunter': { aggression: 1, teamwork: 1, creativity: 0 },
+  hermit: { aggression: 0, teamwork: 0, creativity: 0 },
+  socialite: { aggression: 0, teamwork: 1, creativity: 0 },
+  artist: { aggression: 0, teamwork: 0, creativity: 1 },
 };
 /** The type a bot is closest to. */
 export const botType = (p: Personality): BotType =>
-  isAggressive(p) ? (isTeamPlayer(p) ? 'pack hunter' : 'lone wolf') : isTeamPlayer(p) ? 'socialite' : 'hermit';
+  isAggressive(p) ? (isTeamPlayer(p) ? 'pack hunter' : 'lone wolf') : isTeamPlayer(p) ? 'socialite' : isCreative(p) ? 'artist' : 'hermit';
 
 /** A number at both ends of the teamwork axis, or the same for both. */
 type AlongTeamwork = number | { solo: number; team: number };
 /**
- * How a behaviour depends on the personality: its value at the ends of one axis, or at the four corners of both.
+ * How a behaviour depends on the personality: its value at the ends of one axis, or at the four corners of aggression and teamwork.
  * Every bot gets a value in between (see lean).
  */
-export type Lean = AlongTeamwork | { peaceful: AlongTeamwork; aggressive: AlongTeamwork };
+export type Lean = AlongTeamwork | { peaceful: AlongTeamwork; aggressive: AlongTeamwork } | { plain: number; creative: number };
 
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 /** The value of a behaviour for this personality. */
 export function lean(l: Lean, p: Personality): number {
   if (typeof l === 'number') return l;
   if ('solo' in l) return mix(l.solo, l.team, p.teamwork);
+  if ('plain' in l) return mix(l.plain, l.creative, p.creativity);
   return mix(lean(l.peaceful, p), lean(l.aggressive, p), p.aggression);
 }
 
@@ -359,6 +369,8 @@ export const enoughShacks = (kind: ShackKind, players: number, zone: Zone) => Ma
  * (seconds), about what an average player needs to earn one. So humans slowly take over, by filling the gap before a bot does.
  */
 export const REBUILD_WAIT = 180;
+/** How many decorations a bot likes to have standing. (Those who are not creative put down none: see Decorator.) */
+export const DECOR_WISH: Lean = { plain: 0, creative: 40 };
 /** The boots bots buy. */
 const BOT_BOOTS = 'runner';
 /** Seconds it tries to reach a cobbler (on top of the walk) before giving up for a while. */
@@ -580,7 +592,7 @@ export const KEEPUP_REREAD = 0.6;
 /** How much earlier than the last possible moment a bot with sharp reflexes jumps (seconds, on top of a little chance). */
 export const KEEPUP_JUMP_MARGIN = 0.06;
 
-type Mode = 'herd' | 'mushroom' | 'steal' | 'hunt' | 'totem' | 'devil' | 'angel' | 'ghost' | 'range' | 'shoot' | 'ball' | 'crown' | 'golf' | 'hide' | 'survive' | 'gang' | 'arm' | 'shoe' | 'shop' | 'keep' | 'kite' | 'contract' | 'guard' | 'mark' | 'defend';
+type Mode = 'herd' | 'mushroom' | 'steal' | 'hunt' | 'totem' | 'devil' | 'angel' | 'ghost' | 'range' | 'shoot' | 'ball' | 'crown' | 'golf' | 'hide' | 'survive' | 'gang' | 'arm' | 'shoe' | 'shop' | 'keep' | 'kite' | 'decorate' | 'contract' | 'guard' | 'mark' | 'defend';
 
 // ---- contracts players make for each other (see contracts.ts) ---------------------------
 
@@ -723,6 +735,8 @@ export class BotBrain {
   /** Flies kites at storms, with others. */
   readonly kiter: Kiter;
   readonly golfer: Golfer;
+  /** Decorates, if it is creative. */
+  readonly decorator: Decorator;
   /** A finding spell to cast this tick. */
   private castSeek: SeekKind | null = null;
   /** Where a ghost that knows no revival totem roams meanwhile. */
@@ -862,7 +876,8 @@ export class BotBrain {
     this.nextShopAt = sim.time + rng.range(0, SHOP_EVERY);
     this.keeper = new Keeper(this, new Rng(player.id * 7919 + 3));
     this.kiter = new Kiter(this, new Rng(player.id * 7907 + 5));
-    this.golfer = new Golfer(this, new Rng(player.id * 7901 + 7));
+    this.golfer = new Golfer(this, new Rng(player.id * 7883 + 11));
+    this.decorator = new Decorator(this, new Rng(player.id * 7901 + 7));
   }
 
   update(dt: number) {
@@ -933,6 +948,11 @@ export class BotBrain {
         break;
       case 'keep': {
         const to = this.keeper.work(input);
+        if (to) this.moveTo(input, to, false);
+        break;
+      }
+      case 'decorate': {
+        const to = this.decorator.work(input);
         if (to) this.moveTo(input, to, false);
         break;
       }
@@ -1390,6 +1410,7 @@ export class BotBrain {
     // A storm near its shops, or someone at a storm who needs a hand.
     if (this.kiter.wants(!this.shooting && this.freeForErrand())) return 'kite';
     if (this.keeper.busy && this.keeper.wants(!this.shooting && this.freeForErrand(), false)) return 'keep';
+    if (this.decorator.busy && this.decorator.wants(!this.shooting && this.freeForErrand(), false)) return 'decorate';
     if (this.shooting) {
       const g = this.goal as { spot: ShootSpot; gameId: number | null };
       g.gameId ??= g.spot.game!.id;
@@ -1426,6 +1447,7 @@ export class BotBrain {
     }
     if (this.wantsToShop(between)) return 'shop';
     if (!this.only && this.keeper.wants(this.freeForErrand(), between || (this.goal?.kind === 'hunt' && !this.clue && !this.known.size))) return 'keep';
+    if (!this.only && this.decorator.wants(this.freeForErrand(), between || (this.goal?.kind === 'hunt' && !this.clue && !this.known.size))) return 'decorate';
     const g = this.goal;
     if (g?.kind === 'totem') return 'totem';
     if (g?.kind === 'ball') return 'ball';
@@ -3841,6 +3863,7 @@ export class BotBrain {
     for (const spots of [ranges, fields]) for (const h of spots) if (dist(h.arena.center, p.pos) < 6) avoid(h.arena.center, 0.6);
     for (const t of totems) if (within(t.pos, p.pos, 6) && !(this.goal?.kind === 'totem' && this.goal.totem === t)) avoid(t.pos, 0.55);
     for (const s of shacks) if (within(s.pos, p.pos, 6) && s !== this.armTarget?.shack) avoid(shackBody(s).pos, shackRadius(s));
+    for (const d of this.sim.decorNear(p.pos, 4.5)) if (decorSpec(d.kind).radius) avoid(d.pos, decorSpec(d.kind).radius);
     input.move = norm(steer);
     // Keep a sprint going a moment, so speed does not flicker between walking and running.
     if (sprint) this.sprintUntil = this.sim.time + 0.35;

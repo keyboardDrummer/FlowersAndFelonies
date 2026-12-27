@@ -18,6 +18,7 @@ import {
   wrap,
 } from '../math';
 import { shackBody } from '../shacks';
+import { decorSpec } from '../decorations';
 import type { Sim, SimOptions } from '../sim';
 import { Obstacle, STREAM_HALF_WIDTH, World } from '../world';
 import { OnSim } from './onSim';
@@ -186,7 +187,7 @@ function topOf(w: World, o: Obstacle): number {
     // As they are drawn: the biggest rocks of the desert carry a pillar.
     tops.set(w, (map = new Map([...w.trees.map((t) => [t.pos, t.height * 0.7] as const), ...w.boulders.map((b) => [b.pos, b.radius >= 1.8 && w.zoneAt(b.pos).streams === 'canyon' ? b.height * 0.7 + 3 : b.height * 1.2] as const)])));
   }
-  return map.get(o.pos) ?? 4;
+  return (o as { height?: number }).height ?? map.get(o.pos) ?? 4;
 }
 
 /** What happened to a ball in one step of its way, for sounds and for the rules. */
@@ -380,9 +381,14 @@ export class GolfRules extends OnSim {
       if (Math.abs(w.terrainAt(q.x, q.z) - h) > 0.75) return false;
     }
     return (
-      !this.shacks.some((s) => within(s.pos, p, 9)) && !this.totems.some((t) => within(t.pos, p, 7)) && !this.fields.some((f) => within(f.arena.center, p, f.arena.radius + 3)) &&
+      !this.shacks.some((s) => within(s.pos, p, 9)) && !this.decorNear(p, 4).length && !this.totems.some((t) => within(t.pos, p, 7)) && !this.fields.some((f) => within(f.arena.center, p, f.arena.radius + 3)) &&
       !this.golfCourses.some((c) => within(c.tee, p, 12) || within(c.flag, p, 12))
     );
+  }
+
+  /** Whether a tee or a flag stands within this many meters: nobody can build there. */
+  golfHere(this: Sim, p: Vec2, room: number): boolean {
+    return this.golfCourses.some((c) => within(c.tee, p, room) || within(c.flag, p, room));
   }
 
   /** A spot for a flag, GOLF_MIN to GOLF_MAX meters from the tee: null if there is none. */
@@ -599,6 +605,10 @@ export class GolfRules extends OnSim {
     const out = this.shacks.filter((s) => within(s.pos, near, 12)).map(shackBody);
     for (const f of this.fields) if (within(f.arena.center, near, 5)) out.push({ pos: f.arena.center, radius: 0.4 });
     for (const t of this.totems) if (within(t.pos, near, 5)) out.push({ pos: t.pos, radius: 0.5 });
+    for (const d of this.decorNear(near, 5)) {
+      const { radius, height } = decorSpec(d.kind);
+      if (radius) out.push({ pos: d.pos, radius, height } as Obstacle);
+    }
     return out;
   }
 
