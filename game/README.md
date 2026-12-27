@@ -173,20 +173,19 @@ The start zone is a smaller map, 260 × 260 m instead of 320 × 320 m, with thre
 
 | Topic | What it does |
 | --- | --- |
-| Idea | One player is faster than everyone and is paid for staying free; up to four others have to work together to catch them. No arena. The rules and numbers are in `src/sim/rules/runners.ts` |
-| Start | E at the swift shoes puts up a stake of 500 coins (1000 in the warzone). The runner waits there, and everyone within 80 m is asked for 10 s whether they want to chase (U). The first four have a place. It starts with four, or after 10 s with at least two; otherwise the stake comes back |
-| Head start | The chasers stand still for 5 s, and nobody can catch or stun the runner. If they could move, they would just come along |
-| Late chasers | While a place is free, anyone within 80 m can take it, up to 15 s before the end. Dying, riding or falling 100 m behind gives up a place |
+| Idea | One player is faster than everyone and is paid for staying free; everyone else can catch them, and whoever does has the prize. No arena, and nobody signs up. The rules and numbers are in `src/sim/rules/runners.ts` |
+| Start | E at the swift shoes puts up a stake of 500 coins (1000 in the warzone), and off they go. Nobody can catch or stun the runner in the first 5 s |
 | Speed | The runner is 25% faster, walking and sprinting. No sneaking for them: a light shows everyone where they are |
-| Stamina | Boots do not count in a run, and do not wear out. Everyone starts with a full bar (its length is their stamina skill), which comes back by 0.15 s of sprint per second, also while walking. Sprinting in the swift shoes costs half: otherwise one chaser with a longer bar only has to wait until the runner is tired |
-| Pay | 10 coins every 2 s with a chaser within 25 m, double with one within 8 m; nothing after 4 s within 4 m of one place. Paid right away: new coins |
-| Catching | One touch (1.4 m between their middles) by a chaser. The chasers share the stake equally, wherever they are; the runner keeps what they earned. So a catch always pays the same, and a longer run loses the runner less |
+| Stamina | Whatever their boots, the runner starts with a full bar (its length is their stamina skill). It comes back by 0.15 s of sprint per second, also while walking, and sprinting costs half: otherwise one player with a longer bar only has to wait until the runner is tired. Everyone else has the stamina of their own boots |
+| Pay | 10 coins every 2 s with someone alive and on foot within 25 m, double with one within 8 m; nothing after 4 s within 4 m of one place. Paid right away: new coins |
+| Catching | One touch (1.4 m between their middles) by anyone alive and on foot. They have the whole stake; the runner keeps what they earned. So a catch always pays the same, and a longer run loses the runner less |
 | Winning | Free for 90 s after the head start: the stake comes back |
-| Other ends | Dying, leaving, or getting on a bike or zeppelin counts as caught, unless no chaser is left. New shoes come up elsewhere 15 s later, at least 20 m from every living player if there is room |
-| Stones | Only those of chasers stun the runner (0.7 s, and then not for 2 s). Whoever slung it cannot make the catch for 2 s: it should take teamwork |
-| How often caught | Bots, 30 runs per number on each of three maps in the start zone: one chaser 7 to 13%, two 20 to 43%, three 67 to 83%, four 63 to 80% |
-| Bots | `src/sim/runnerBot.ts`. They answer the question after 3 to 7 s, so humans go first, and become the runner with 1.2 times the stake. In the shoes: the way with the most room, given how fast each chaser can come now, close enough for the pay. After a runner: the nearest one drives them, the others spread around them, and all close in once no wide way out is left. With a slingshot in hand they sling from up to 16 m, on the run, but only when someone else is closer to the runner and within 8 m, to use the stun |
-| Playtest | `Runner` in the Playtests menu: the shoes a few steps ahead of you, and five bots around |
+| Other ends | Dying, leaving, or getting on a bike or zeppelin: whoever is closest, within 25 m, has the stake. With nobody there it comes back. New shoes come up elsewhere 15 s later, at least 20 m from every living player if there is room |
+| Stones | Stun the runner like anyone (0.7 s, and then not for 2 s) |
+| Why everyone | With a fixed group of chasers it was over once they were all behind the runner. Now whoever the runner comes across next can cut them off, and keeping clear of everyone pays nothing |
+| How often caught | Bots, full games with 40 on four maps of the start zone: 13 of 20 runs, after 60 s on average. With half of them in bought boots 13 of 21: following the runner is no use, so boots matter little |
+| Bots | `src/sim/runnerBot.ts`. In the shoes: the way with the most room, given how fast each of the others can come, close enough for the pay. The rest see a runner from 60 m, and 85% of those who are free go after them, five at a time at most. They go to where the runner will be before the runner is there, sling from 3 to 16 m, spread out around a runner close by whom they cannot cut off, and give up once the runner is 18 m past them |
+| Playtest | `Runner` in the Playtests menu: the shoes a few steps ahead of you, five bots around, and fifteen further off who play as usual until a runner comes by |
 
 ## Pigeon shoot
 

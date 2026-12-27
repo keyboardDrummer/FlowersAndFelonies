@@ -183,10 +183,10 @@ A team that kills nothing for two minutes breaks up, and its members play other 
 
 - **In the swift shoes** it takes the way with the most room, looking 15 m ahead, but stays close enough to be paid. It reckons with how fast each chaser can come: a tired one only walks.
 - **Becoming one.** It takes the shoes with 1.2 times the stake in its purse, within 120 m, with at least four others around to ask.
-- **Asked to chase**, a bot on no other business says yes 70% (solitary) to 100% (social) of the time, after 3 to 7 seconds, so that humans go first.
-- **After a runner** the nearest bot drives them, and the others spread evenly around them, 12 m off. Once no way out is wider than 2.4 radians they all close in. Human chasers count as part of the circle.
-- **Stones.** Everyone but the nearest one slings at the runner, from up to 16 m and while walking, when someone closer to the runner is within 8 m to use the stun. It aims at where the runner will be, up to 0.1 radians off, and not with someone in the way. Whoever stops the runner cannot make the catch for 2 s, so a bot alone never slings.
-- With a place it does not leave the run for anything else.
+- **After a runner.** A bot sees one from 60 m. If it is free, it goes after them 85% of the time, unless five bots do already: the prize is for one. It looks up to 6 seconds ahead for a place where it can be before the runner, and goes there. Close to a runner it cannot cut off, it spreads out with the others, evenly around them, 12 m off; once no way out is wider than 2.4 radians they all close in.
+- **Giving up.** Once the runner is 18 m past it and getting away, it lets them go, and does not look at runners for 3 seconds. Running behind them never works.
+- **Stones.** It slings at the runner from 3 to 16 m, while walking, with a clear line. It aims at where the runner will be, up to 0.1 radians off.
+- While it is after a runner it does not leave for errands.
 
 ## Devils, angels and ghosts
 
