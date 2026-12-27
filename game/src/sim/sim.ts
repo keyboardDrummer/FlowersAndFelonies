@@ -186,7 +186,6 @@ export class Sim {
       pickProgress: 0,
       crown: null,
       run: null,
-      chases: null,
       kite: null,
       steal: null,
       robbed: null,

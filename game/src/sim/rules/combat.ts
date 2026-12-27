@@ -14,7 +14,6 @@ import {
   Vec2,
 } from '../math';
 import { shackBody } from '../shacks';
-import { RUN_STONE_WAIT } from './runners';
 import type { Sim } from '../sim';
 import {
   BASH_DELAY,
@@ -195,11 +194,8 @@ export class CombatRules extends OnSim {
    * a swing, a draw or a raised shield, picking, a ritual, a theft, sneaking. It kills nobody.
    */
   stun(this: Sim, q: Player, by: Player | undefined) {
-    // (A run is between the runner and the chasers: others cannot stop them.)
-    if (!this.canBeStunned(q) || (q.run && by?.chases !== this.runOf(q)?.id)) return;
+    if (!this.canBeStunned(q)) return;
     q.stunnedUntil = this.time + STUN_SECONDS;
-    const run = by && q.run && this.runOf(q);
-    if (run) run.stone = { by: by.id, until: this.time + RUN_STONE_WAIT };
     q.action = null;
     q.combo = null;
     q.ritual = null;

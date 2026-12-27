@@ -98,8 +98,6 @@ export interface PlayerInput {
   /** Pressed this tick: make this contract for other players (see contracts.ts), or take the one with this id. */
   contract?: ContractOrder;
   takeContract?: number;
-  /** Pressed this tick: take a place among the chasers of the runner close by. */
-  chase?: boolean;
 }
 export const emptyInput = (): PlayerInput => ({
   move: v(0, 0),
@@ -258,8 +256,6 @@ export interface Player {
   crown: Crowned | null;
   /** Wearing the swift shoes: faster than everyone, and everyone is after them (see runners.ts). */
   run: true | null;
-  /** The run they have a place in as a chaser (see RunSpot.id). */
-  chases: number | null;
   stats: { picked: number; trampled: number; kills: number; deaths: number; pigeons: number; disarms: number };
   input: PlayerInput;
 }
@@ -348,9 +344,6 @@ export type EventType =
   | 'survival'
   | 'reveal'
   | 'run'
-  | 'runCall'
-  | 'runJoin'
-  | 'runOff'
   | 'runCaught'
   | 'runLost'
   | 'runWon'

@@ -67,7 +67,7 @@ export const PLAYTESTS: Playtest[] = [
   {
     id: 'runner',
     label: 'Runner',
-    help: 'Swift shoes lie just ahead of you, and five AI players stand around. Press E to put up 500 coins and be the runner: the first four who want to chase you stand still for 5 seconds, and then come after you. You are faster, and earn while they are near. Stay free for a minute and a half and you get the stake back; caught, it is theirs. Or wait until one of them runs, and press U to chase.',
+    help: 'Swift shoes lie just ahead of you, five AI players stand around, and fifteen more go about their business further off. Press E to put up 500 coins and run. You are faster than all of them and earn while others are near, but anyone can catch you, also whoever you come across next: one touch, and your stake is theirs. Stay free for a minute and a half and you get it back. Or wait until one of them runs, and catch them.',
   },
   {
     id: 'herding',
@@ -275,7 +275,7 @@ function crownTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
 
 // ---- the runner -----------------------------------------------------------------
 
-/** Swift shoes a few steps ahead of you, and five bots around them who play nothing else. They give you some time to take the shoes. */
+/** Swift shoes a few steps ahead of you, five bots around them who play nothing else, and others further off who play as usual until a runner comes by. */
 function runnerTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
   const w = sim.world;
   const rng = new Rng((Math.random() * 1e9) | 0);
@@ -285,10 +285,13 @@ function runnerTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
   const start = rng.range(0, Math.PI * 2);
   const around = (k: number, d: number) => w.findLand(rng, add(center, scale(fromHeading(start + (k / 6) * Math.PI * 2), d)), 0, 4);
   const me = sim.addPlayer({ name: opts.humanName, color: 0xffc83d, skills: opts.humanSkills, isHuman: true, pos: around(0, 7), tag: opts.humanTag ?? undefined });
-  for (const [k, b] of botProfiles(5).entries()) {
-    const p = sim.addPlayer({ name: b.name, color: b.color, skills: b.skills, pos: around(k + 1, 36) });
+  for (const [k, b] of botProfiles(20).entries()) {
+    const near = k < 5;
+    const p = sim.addPlayer({ name: b.name, color: b.color, skills: b.skills, pos: near ? around(k + 1, 36) : w.findLand(rng, center, 50, 140) });
+    const brain = ai.add(p, b.personality);
+    if (!near) continue;
     p.coins = 2000;
-    ai.add(p, b.personality).only = 'run';
+    brain.only = 'run';
   }
   me.coins = 2000;
   return { me, look: heading(sub(center, me.pos)), step: (dt) => ai.update(dt) };
