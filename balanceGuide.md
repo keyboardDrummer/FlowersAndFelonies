@@ -183,6 +183,7 @@ Everything a game pays is **base × zone multiplier** for its type of game (`zon
 | Deer killed | 60, to every player within 22 m and every archer whose shot it dodged in the last 2 s | cooperative safe |
 | Hidden crown | 20 every 2 s for the wearer while someone else is within 45 m of them, double with one within 6 m, nothing after 8 s in one place. With bots, each player earns about 250 a minute with 2 players, 70 with 4 and 50 with 8, and keeps the crown for 58, 53 and 42 s. Outside the start zone whoever takes it also takes what it paid the one before | competitive safe at the start; competitive risky elsewhere |
 | Mushroom | 50 to whoever finishes picking it first (5 s) | competitive safe |
+| Golf | 200, 120, 80, then 40 for each next one in the hole before time is up. A hole takes about 1.5 minutes with bots (countdown 15 s, first ball in after 50 s, last call 30 s), so 6 players share up to 520 a hole: about 55 a minute each. In a full game a bot earns about 70 a minute of golf at the start and in the average zone, the walk to the tee included | competitive safe |
 | Kill on a devil's quest | from the victim: 20% of their coins, at least 20 and at most 100 (see *Theft*) | competitive dangerous |
 | Angel kills or disarms a devil | from the devil: 60 | competitive dangerous |
 | Revenge kill, or for a law totem | from the killer: 150 | competitive dangerous |
@@ -500,6 +501,19 @@ These are transfers: coins that contracts move from one to another are not in th
   that 1%: a handful of trips). Shops sell about as much without roads (`ROADS=off`). A road counts for a customer (`shopDistance`), but it is worth too
   little: d meters of it save 0.2 · d, less the 3 m by which it must win (`route`), so 30 m makes up for a detour of 3 m. And they lead to one
   game, while customers come from all sides. A bot that picks a place or sets a price does not count roads at all (`takings`).
+- **Roads like mold** (2026-12-27; decided that roads spread out from the villages like mold, with extra spread and branches towards other villages; the
+  distances are proposed: `GROW_...` in `sim/keepers.ts`). Games of 20 min, before (roads only to games) and after, on the same seeds:
+
+  | | Games | Some towns joined | All joined | Meters of road | Players on a road | Trips along a road | Three villages | A market's profit |
+  | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+  | Meadows | 24 | 0 → 93% | 0 → 82% | 47 → 1134 | 0.2 → 2.6 | 1 → 9% | 45 → 52% | +1067 → +581 |
+  | Midland | 8 | 0 → 83% | 0 → 62% | 30 → 1076 | 0.1 → 2.2 | 0 → 6% | 50 → 51% | +684 → +423 |
+  | Frozen Hell | 8 | 0 → 50% | 0 → 44% | 5 → 422 | 0.1 → 1.7 | 0 → 4% | 6 → 4% | +1478 → +1284 |
+
+  (Joined: of the time that there are two villages or more.) The differences in villages are within the noise. All kinds of shop still pay, but markets earn
+  less: bots buy songs and clothes with what they have to spare, and that now goes to roads too. The roads do not pay their builders back, and hardly
+  bring customers (at most 0.9% of the trips go to another shop because of one). They are there for the look and use of the map.
+
 - **Town squares** (`buildings/townSquare.ts`). The 5% is decided; the cost (200), the reach (20 m) and the distance (50 m) are proposed. A village with
   one shop of each kind earns its owners about 330 coins a minute, so the 5% is 16: together they have the square back in 12 minutes, an owner of
   one shop alone much later. The 5% is new coins. Bots give 94 to 99% of the villages one. Before and after, on the same seeds (12 games at the

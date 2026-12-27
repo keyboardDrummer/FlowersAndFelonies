@@ -62,6 +62,13 @@ export type Sfx =
   | 'flap'
   | 'loot'
   | 'glint'
+  | 'golfBounce'
+  | 'golfClack'
+  | 'golfDrive'
+  | 'golfIn'
+  | 'golfStart'
+  | 'golfTap'
+  | 'splash'
   | 'thunder'
   | 'thunderFar'
   | 'crackle';
@@ -714,6 +721,47 @@ export class Music {
         // The crown gives its wearer away: a bright, rising chime.
         this.ring(t, [2100, 3150, 4200], 0.05, 0.5);
         this.ring(t + 0.12, [2800, 4200, 5600], 0.05, 0.7);
+        break;
+      case 'golfDrive':
+        // A full swing: the club cuts the air, a bright crack, and a deep thump under it.
+        this.noiseHit(t, 0.16, 0.16, 'bandpass', 1500, this.sfxBus);
+        this.noiseHit(t, 0.5, 0.025, 'highpass', 3200, this.sfxBus);
+        this.ring(t, [2350, 3900], 0.09, 0.09);
+        this.thunk(t, 0.4);
+        tone(45, 0, 0.16, 'sine', 0.3);
+        break;
+      case 'golfIn':
+        // The ball rattles down into the cup, and a little fanfare.
+        this.ring(t, [1500, 2300], 0.09, 0.05);
+        this.ring(t + 0.09, [1350, 2100], 0.08, 0.05);
+        this.ring(t + 0.16, [1250, 1900], 0.07, 0.08);
+        this.ring(t + 0.3, [784, 1568], 0.08, 0.3);
+        this.ring(t + 0.42, [988, 1976], 0.08, 0.3);
+        this.ring(t + 0.54, [1175, 2350], 0.1, 0.6);
+        break;
+      case 'golfStart':
+        // Two short whistles and a long one.
+        this.ring(t, [1760, 1775], 0.07, 0.12);
+        this.ring(t + 0.2, [1760, 1775], 0.07, 0.12);
+        this.ring(t + 0.4, [2350, 2370], 0.09, 0.45);
+        break;
+      case 'splash':
+        this.noiseHit(t, 0.35, 0.3, 'bandpass', 900, this.sfxBus);
+        this.noiseHit(t + 0.05, 0.2, 0.4, 'highpass', 2500, this.sfxBus);
+        break;
+      case 'golfTap':
+        this.noiseHit(t, 0.2, 0.02, 'highpass', 2600, this.sfxBus);
+        this.ring(t, [1900, 3100], 0.05, 0.06);
+        this.thunk(t, 0.18);
+        break;
+      case 'golfBounce':
+        this.noiseHit(t, 0.16, 0.05, 'lowpass', 800, this.sfxBus);
+        this.thunk(t, 0.1);
+        break;
+      case 'golfClack':
+        // Ball on ball.
+        this.ring(t, [2700, 4300, 5900], 0.1, 0.07);
+        this.noiseHit(t, 0.2, 0.015, 'highpass', 4000, this.sfxBus);
         break;
       case 'trample':
         this.noiseHit(t, 0.35, 0.18, 'lowpass', 600, this.sfxBus);

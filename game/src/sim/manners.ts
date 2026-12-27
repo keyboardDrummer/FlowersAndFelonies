@@ -97,7 +97,8 @@ export class Manners {
   }
 
   private watch(h: Player, brains: BotBrain[]) {
-    const places = h.ghost ? [] : this.placesAt(h.pos);
+    // (Golf crosses the places of other games: a golfer does not join those.)
+    const places = h.ghost || this.sim.golfBallOf(h) ? [] : this.placesAt(h.pos);
     const visits = this.visits.get(h.id) ?? new Map<string, Visit>();
     this.visits.set(h.id, visits);
     for (const key of visits.keys()) if (!places.some((x) => x.key === key)) visits.delete(key);
@@ -115,7 +116,7 @@ export class Manners {
 
   private visit(h: Player, place: Place, visits: Map<string, Visit>, brains: BotBrain[]) {
     const { sim } = this;
-    const others = sim.players.filter((q) => q !== h && !q.ghost && within(q.pos, place.center, place.radius)).length;
+    const others = sim.players.filter((q) => q !== h && !q.ghost && !sim.golfBallOf(q) && within(q.pos, place.center, place.radius)).length;
     let visit = visits.get(place.key);
     if (!visit) {
       // A game that starts around someone, or a bloom that drifts over them, is not something they walked into.
@@ -129,7 +130,7 @@ export class Manners {
     if (!visit.intruding || others < place.full || sim.time < visit.since + CROWD_GRACE) return;
 
     const upset = brains
-      .filter((b) => b.canScold(h) && within(b.player.pos, place.center, place.radius) && dist(b.player.pos, h.pos) <= ANGRY_RANGE)
+      .filter((b) => b.mode !== 'golf' && b.canScold(h) && within(b.player.pos, place.center, place.radius) && dist(b.player.pos, h.pos) <= ANGRY_RANGE)
       .sort((a, b) => dist(a.player.pos, h.pos) - dist(b.player.pos, h.pos));
     if (upset.length) {
       visit.unwelcomeUntil = sim.time + UNWELCOME_SECONDS;

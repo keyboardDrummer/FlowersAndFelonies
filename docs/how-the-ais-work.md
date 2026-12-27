@@ -13,7 +13,7 @@ The AI players (bots) in the prototype play by exactly the same rules as a human
 - **Thinking rate.** A bot looks around and reconsiders about 5 times a second. It steers every frame. Thinking is spread out, so 100 bots never all plan in the same frame.
 - **Imperfect.** Bots misjudge where a ball lands, aim with a small random error, and get one dice roll per incoming attack to raise a shield in time.
 
-One director runs every bot. Twice a second it counts how many players are at or heading for each place, and a bot that picks a new place is counted at once, so bots choosing at the same moment do not all flock to one spot. A game is full at 8 players for a hidden crown, 6 for a keep-up field and 5 for a pigeon shoot: a bot not already in it looks for something else. Before that, each player over five at a keep-up field counts as 25 m of extra walking.
+One director runs every bot. Twice a second it counts how many players are at or heading for each place, and a bot that picks a new place is counted at once, so bots choosing at the same moment do not all flock to one spot. A game is full at 8 players for a hidden crown or golf, 6 for a keep-up field and 5 for a pigeon shoot: a bot not already in it looks for something else. Before that, each player over five at a keep-up field counts as 25 m of extra walking.
 
 ## Choosing what to do
 
@@ -67,6 +67,7 @@ Every bot sits near a corner, at most 0.15 away on each axis, always at the same
 | Flower hunt | 1 | 1 | 1.5 | 1.1 |
 | Pigeon shoot | 1.2 | 1.2 | 1.1 | 1.1 |
 | Hidden crown | 0.35 | 0.3 | 0.35 | 0.25 |
+| Golf | 1.5 | 1.5 | 1.3 | 1.3 |
 | Keep-up | 0.55 | 1.1 | 0.55 | 1.1 |
 | Devil totem | 3.2 | 2 | 1.2 | 1.2 |
 | Angel totem | 0.8 | 1.8 | 0.8 | 1.2 |
@@ -92,7 +93,7 @@ Bots build until there are enough buildings, but are slow to replace a lost one.
 
 It builds where it happens to be. Bots build no vehicle shops or teleporters: they do not ride bikes or zeppelins or use teleporters. They walk along a road when that is quicker.
 
-**In all three zones bots build villages instead** (`game/src/sim/keepers.ts`); what is above goes only for playtests. A bot without a shop looks at places near the games and at the villages there are, and picks the shop and place that would earn the most: many players closer to it than to another shop of the kind, and preferably next to other shops: there it expects three times as much, whether one shop stands there or four, so a shop alone gets company as easily as a big village. It walks there and builds around a square, with the front to the middle. A bot that has a shop only builds more in the same village. Shops of a kind stay 95 m apart; a bot on its way gives up when someone was first close by. Once a village has two shops, whoever has one there and coins to spare (600) founds a town: it puts a town square in the middle, with a name from a list, and lays up to two roads from there to games close by. (Within 50 m of another town square it puts down a waypoint instead, and the village has no name.) New villages start at least 50 m from any town square, or around one that has lost its shops. As long as it has a shop, it keeps up the waypoints it built and the one on its square: with less than 3 minutes of upkeep left, it walks there and pays 30 coins (10 minutes). The three minutes in which a lost shop's place stays open hold here too.
+**In all three zones bots build villages instead** (`game/src/sim/keepers.ts`); what is above goes only for playtests. A bot without a shop looks at places near the games and at the villages there are, and picks the shop and place that would earn the most: many players closer to it than to another shop of the kind, and preferably next to other shops: there it expects three times as much, whether one shop stands there or four, so a shop alone gets company as easily as a big village. It walks there and builds around a square, with the front to the middle. A bot that has a shop only builds more in the same village. Shops of a kind stay 95 m apart; a bot on its way gives up when someone was first close by. Once a village has two shops, whoever has one there and coins to spare (600) founds a town: it puts a town square in the middle, with a name from a list, and lays roads from there. First up to two to games close by. Then **the roads spread out like mold**: one waypoint at a time, 22 to 34 m from any that the town already has and at least 20 m from all others, without crossing a road. What is closest to the square comes first, so the network grows as a circle, up to 45 m. A meter closer to another town counts for only half, so to that side it reaches up to twice as far, with more branches. Where it comes within 45 m of the roads of another town, the two are joined. The keepers of the other town do the same from their side. If there is nowhere left to grow and a town within 180 m is still not joined, it lays a line of waypoints there, about 50 m apart, around what is in the way and over bridges. (Within 50 m of another town square it puts down a waypoint instead, and the village has no name.) New villages start at least 50 m from any town square, or around one that has lost its shops. As long as it has a shop, it keeps up the waypoints it built, the one on its square, and those of others within 70 m that are joined to its square by road: with less than 3 minutes of upkeep left, it walks there and pays 30 coins (10 minutes). The three minutes in which a lost shop's place stays open hold here too.
 
 **Raids in Frozen Hell** (`game/src/sim/rules/packs.ts`, and `raids.ts` for bots). Nothing schedules a raid. They come from devil totems, which take a group there: who gets coins together for killing and wrecking goes where the people and the buildings are.
 
@@ -166,6 +167,14 @@ Keep-up needs company. An empty field with no ball counts as three times further
 - **Passing.** It faces a teammate about one pass away from where it will catch, with a small error.
 - **Serving.** The bot nearest the post with no ball to chase fetches a new one, until there is one ball for every two players.
 - **Without a ball.** It stands about a pass away from where the nearest ball will be caught, or waits on a ring around the post.
+
+### Golf
+
+- **Joining.** A bot goes to a tee it can still reach in time. At a tee where nobody took a ball yet it waits up to 25 s for others who are on their way, since the first ball starts the countdown. After a hole it stays for the next one four times out of five.
+- **Choosing a shot.** At its ball it tries out up to 45 shots in its head, with the same ball physics as the real one: three heights, a few powers and directions, and putts close to the hole. It picks the one that ends closest to the flag, and stays out of the water.
+- **Missing.** Then it swings, but not quite as it meant to. Every bot has its own golf skill. The best is off by about 3.5° and 9% of the power, the worst by about 10° and 25% (standard deviations), so a bot chips past the hole and hits trees like anyone.
+- **Taking its time.** It lines up for 1.5 to 4.5 s, and runs to its ball after each hit.
+- **Sabotage.** An aggressive bot that has nothing to hit right now may sling a stone at someone it sees swing within 15 m: up to 30% of the time. This also happens in the Meadows, where a stone is all bots use.
 
 ### Herding
 
