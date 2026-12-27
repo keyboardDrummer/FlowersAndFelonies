@@ -193,7 +193,7 @@ describe('a start zone of bots', () => {
 
   it('and other zones have shops enough for several villages', () => {
     const enough = (zone: string) => (['boots', 'melee', 'ranged', 'fun'] as ShackKind[]).map((kind) => enoughShacks(kind, 40, zoneOf(zone)));
-    expect(enough('start')).toEqual([3, 3, 3, 1]);
+    expect(enough('start')).toEqual([3, 3, 3, 2]);
     expect(enough('average')).toEqual([4, 4, 3, 2]);
     expect(enough('warzone')).toEqual([4, 4, 4, 2]);
     expect(enough('plain')).toEqual([3, 2, 2, 1]);
@@ -204,7 +204,7 @@ describe('a start zone of bots', () => {
     const ai = new AIDirector(sim, 9);
     populate(sim, ai, { humanName: 'H', humanSkills: skills, bots: 39 });
     sim.storms.length = 0;
-    // On its way to build the market, the only one there should be.
+    // On its way to build a market, of the two there should be.
     const off = () => ai.brains.find((b) => b.building === 'fun');
     for (let t = 0; t < 200 && !off(); t += DT) {
       for (const p of sim.players.slice(1)) p.coins = 5000;
@@ -212,12 +212,12 @@ describe('a start zone of bots', () => {
       sim.step(DT);
     }
     expect(off()).toBeDefined();
-    sim.placeShack('fun', sim.findTotemSpot(), 0, sim.players[0]);
+    while (sim.shacks.filter((s) => s.kind === 'fun' && s.owner >= 0).length < 2) sim.placeShack('fun', sim.findTotemSpot(), 0, sim.players[0]);
     for (let t = 0; t < 60; t += DT) {
       ai.update(DT);
       sim.step(DT);
     }
     expect(off()).toBeUndefined();
-    expect(sim.shacks.filter((s) => s.kind === 'fun' && s.owner >= 0)).toHaveLength(1);
+    expect(sim.shacks.filter((s) => s.kind === 'fun' && s.owner >= 0)).toHaveLength(2);
   }, 60_000);
 });

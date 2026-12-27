@@ -135,8 +135,11 @@ export const SITE_NEAR = 16;
 export const SITE_FAR = 32;
 /** How long a keeper expects a shop to stand (minutes). */
 const LIFE = 10;
-/** Each other shop around the square makes a place this much better: customers come by for that one too. */
-const COMPANY = 0.4;
+/**
+ * A place where other shops stand is this many times as good: customers come by for those too, and it makes a village. However many
+ * there are: if each counted, the biggest village would draw every next shop, and small ones would stay a shop alone.
+ */
+const COMPANY = 3;
 /** It looks around for something to build this often (seconds)... */
 const LOOK_EVERY = 6;
 /** ...and gives up after this long (on top of the walk), and then leaves it for a while. */
@@ -303,10 +306,10 @@ export class Keeper {
     for (const square of squares) {
       // (What there are too few of is counted per zone: this is about the one it is in.)
       if (sim.world.stripAt(square) !== strip) continue;
-      const company = sim.shacks.filter((s) => isShop(s.kind) && s.owner >= 0 && within(s.pos, square, SQUARE + 3)).length;
+      const company = sim.shacks.some((s) => isShop(s.kind) && s.owner >= 0 && within(s.pos, square, SQUARE + 3));
       for (const kind of shortages) {
         if (!TRADE[kind] || this.crowded(kind, square)) continue;
-        const earns = bestLevel(sim, kind, square, me.id).earns * LIFE * (1 + COMPANY * company) * (townAt(sim.shacks, square) ? TOWN_BOOST : 1) * Math.exp(rng.range(-0.2, 0.2));
+        const earns = bestLevel(sim, kind, square, me.id).earns * LIFE * (company ? COMPANY : 1) * (townAt(sim.shacks, square) ? TOWN_BOOST : 1) * Math.exp(rng.range(-0.2, 0.2));
         // (Not the upkeep: what it expects to earn is on the low side, and in Frozen Hell bots then build too little for two villages.)
         const score = earns - SHACK_COST - dist(me.pos, square) * WALK_COIN;
         if (score > 0 && (!best || score > best.score)) best = { kind, square, score };

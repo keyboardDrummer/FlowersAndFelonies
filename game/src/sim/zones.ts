@@ -132,8 +132,8 @@ export const ZONES: (Zone & { id: ZoneId })[] = [
     neutralShacks: NEUTRAL_KINDS,
     botShacks: BOT_KINDS,
     villages: true,
-    // Three of each for 40 players, like the cobblers: enough for three villages.
-    playersPer: { melee: 13, ranged: 13 },
+    // Three of each for 40 players, like the cobblers, and two markets: enough for three villages.
+    playersPer: { melee: 13, ranged: 13, fun: 20 },
     terrain: { hills: 0.6, boulders: 73, trees: 345, grove: 0.5, open: 0.045, blossom: 0.9, bridgeEvery: 40 },
   },
   {

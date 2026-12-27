@@ -592,7 +592,9 @@ describe('AI players', () => {
       const seen: Record<string, number> = {};
       const log = sim.log.bind(sim);
       sim.log = (type, ...rest) => {
-        seen[type] = (seen[type] ?? 0) + 1;
+        // (Someone who takes a law totem is after a killer too, but was no ghost.)
+        const what = type === 'revenge' && rest[0].includes('swore revenge') ? 'sworn' : type;
+        seen[what] = (seen[what] ?? 0) + 1;
         log(type, ...rest);
       };
       // How long each bot has been standing idle (not moving, picking, fighting or hiding).
@@ -641,9 +643,9 @@ describe('AI players', () => {
       total.quest += seen.quest ?? 0;
       total.kill += seen.kill ?? 0;
       total.picked += bots.reduce((n, p) => n + p.stats.picked, 0);
-      // Every ghost came back, at a revival totem or for revenge at a devil totem, except those still on the way.
+      // Every ghost came back, at a revival totem or for revenge at a judge totem, except those still on the way.
       const ghosts = sim.players.filter((p) => p.ghost).length;
-      expect((seen.revive ?? 0) + (seen.revenge ?? 0)).toBe((seen.kill ?? 0) - ghosts);
+      expect((seen.revive ?? 0) + (seen.sworn ?? 0)).toBe((seen.kill ?? 0) - ghosts);
       // (60 s was right at the edge: some seeds already took 59.9 s before bots started hiding.)
       expect(longestGhost).toBeLessThan(75);
     }
