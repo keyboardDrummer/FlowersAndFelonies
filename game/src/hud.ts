@@ -1,4 +1,11 @@
 import type { MonumentDesign } from './sim/monuments';
+import {
+  DECOR_COLORS,
+  DECOR_MAX,
+  DECORATIONS,
+  DecorKind,
+  decorSpec,
+} from './sim/decorations';
 import type { GameType } from './sim/zones';
 import { stormPos, STORMS, STRIKE_RADIUS } from './sim/storm';
 import { BOOT_WORN_SECONDS, bootSpec } from './sim/boots';
@@ -209,6 +216,11 @@ export class Hud {
   onPlace: (kind: ShackKind) => void = () => {};
   /** Open the window where you design one of this kind, before you place it. */
   onDesign: Partial<Record<ShackKind, () => void>> = {};
+  /** The decoration you are putting down, if any (set by the game loop). */
+  decorating: { kind: DecorKind; color: number; problem: string | null } | null = null;
+  /** Open the window with decorations, or change the colour of the one you are putting down (wired by the game loop). */
+  onDecorate: () => void = () => {};
+  onDecorColor: (color: number) => void = () => {};
   onTurnShack: (dir: number) => void = () => {};
   /** The roads the waypoint being placed would get (set by the game loop). */
   roadPlan: RoadPlan | null = null;
@@ -267,12 +279,17 @@ export class Hud {
         const n = /^(?:Digit|Numpad)([1-9])$/.exec(e.code)?.[1];
         if (n && !this.seekMenuOpen && !this.ritualMenuOpen) this.roadPlan?.toggle(Number(n));
         if ((e.code === 'Digit0' || e.code === 'Numpad0') && this.placing.kind === 'teleporter') this.roadPlan?.nextGate(this.me);
+      } else if (this.decorating) {
+        if (e.code === 'KeyZ') this.onTurnShack(e.shiftKey ? -1 : 1);
+        if (e.code === 'KeyX' || e.code === 'Escape') this.onStopPlacing();
+        const n = Number(/^(?:Digit|Numpad)([1-9])$/.exec(e.code)?.[1]);
+        if (DECOR_COLORS[n - 1] && !this.seekMenuOpen && !this.ritualMenuOpen) this.onDecorColor(n - 1);
       } else if (e.code === 'KeyZ') this.setBuildMenu(!this.buildMenuOpen);
       else if (this.buildMenuOpen) {
         if (e.code === 'Escape') this.setBuildMenu(false);
         const n = /^(?:Digit|Numpad)([0-9])$/.exec(e.code)?.[1];
         const b = n ? this.buildMenu.querySelector<HTMLButtonElement>(`button[data-key="${n}"]`) : null;
-        if (b && !b.disabled) this.chooseBuild(b.dataset.kind as ShackKind);
+        if (b && !b.disabled) this.chooseBuild(b.dataset.kind as ShackKind | 'decor');
       }
       if (e.code === 'KeyT') {
         this.setRitualMenu(false);
@@ -309,7 +326,7 @@ export class Hud {
     window.addEventListener('blur', () => this.setBigMap(false));
     this.buildMenu.addEventListener('click', (e) => {
       const b = (e.target as HTMLElement).closest('button');
-      if (b && !b.disabled) this.chooseBuild(b.dataset.kind as ShackKind);
+      if (b && !b.disabled) this.chooseBuild(b.dataset.kind as ShackKind | 'decor');
     });
     this.seekMenu.innerHTML =
       '<div class="title">Find a totem <small>Sixth sense</small></div>' +
@@ -348,9 +365,10 @@ export class Hud {
       '<div class="title">Build <small><kbd>Z</kbd> closes</small></div>' +
       SHACKS.map(
         (s) =>
-          // One that comes in sizes says in its window how much it takes. The tenth has the 0.
-          `<button data-key="${s.key % 10}" data-kind="${s.id}"${!s.sized && this.me.coins < s.cost ? ' disabled' : ''}><kbd>${s.key % 10}</kbd><span class="label">${shackName(s.id)}<br><small>${s.blurb}</small></span><span class="price">${s.sized ? 'from ' : ''}◉ ${s.cost}${s.roads ? '+' : ''}</span></button>`,
+          // One that comes in sizes says in its window how much it takes.
+          `<button data-key="${s.key}" data-kind="${s.id}"${!s.sized && this.me.coins < s.cost ? ' disabled' : ''}><kbd>${s.key}</kbd><span class="label">${shackName(s.id)}<br><small>${s.blurb}</small></span><span class="price">${s.sized ? 'from ' : ''}◉ ${s.cost}${s.roads ? '+' : ''}</span></button>`,
       ).join('') +
+      `<button data-key="0" data-kind="decor"${this.me.coins < DECORATIONS[0].cost ? ' disabled' : ''}><kbd>0</kbd><span class="label"><span class="decor">decorations</span><br><small>Flowers, lanterns, gnomes and more. Just for looks.</small></span><span class="price">from ◉ ${DECORATIONS[0].cost}</span></button>` +
       (short ? `<p class="note">You have ◉ ${this.me.coins}: a shack costs ◉ ${SHACK_COST}.</p>` : '') +
       `<p class="small">You set the prices of your shacks. At the usual ones you keep ${Math.round(SHACK_SHARE * 100)}% of what others pay, at a smithy or bowyer ${Math.round(WEAPON_SHARE * 100)}%. ` +
       `${SHACK_HP} hits bring it down, and devils are paid for that. Lightning burns it down in one go: pull storms away with kites. Its upkeep is ◉ ${SHOP_UPKEEP} a minute, from your coins: when you cannot pay, it falls apart. ` +
@@ -358,8 +376,9 @@ export class Hud {
     if (html !== this.buildMenuHtml) this.buildMenu.innerHTML = this.buildMenuHtml = html;
   }
 
-  private chooseBuild(kind: ShackKind) {
+  private chooseBuild(kind: ShackKind | 'decor') {
     this.setBuildMenu(false);
+    if (kind === 'decor') return this.onDecorate();
     if (shackSpec(kind).designed) this.onDesign[kind]?.();
     else this.onPlace(kind);
   }
@@ -776,7 +795,13 @@ export class Hud {
       prompt = this.placing.problem
         ? `<span class="warn">You cannot build here: ${this.placing.problem}</span>${this.roadsCost() ? ' · digits: roads on and off' : ''} · <kbd>X</kbd> cancels`
         : `<kbd>F</kbd>/click: build ${this.placing.town ? `the town square of ${escapeHtml(this.placing.town)}` : shackSpec(this.placing.kind).article} here for ◉ ${shackCost(this.placing) + this.roadsCost()}${this.placingText(this.placing.kind)} · mouse wheel or <kbd>Z</kbd>: turn it · <kbd>X</kbd> cancels`;
-    else if (me.ritual)
+    else if (this.decorating) {
+      const { kind, color, problem } = this.decorating;
+      const dye = DECOR_COLORS[color];
+      prompt =
+        (problem ? `<span class="warn">You cannot put it here: ${problem}</span>` : `<kbd>F</kbd>/click: put down ${decorSpec(kind).article} for ◉ ${decorSpec(kind).cost} <small>(${sim.decorCount(me)} of ${DECOR_MAX} standing)</small>`) +
+        ` · <kbd>1</kbd>–<kbd>${DECOR_COLORS.length}</kbd>: colour <span class="swatch" style="background:${hex(dye.color)}"></span> · mouse wheel or <kbd>Z</kbd>: turn it · <kbd>X</kbd>: done`;
+    } else if (me.ritual)
       prompt = `${me.ritual.kind === 'duel' ? 'Calling for a duel' : me.ritual.kind === 'devil' ? 'Sensing the nearest devil' : me.ritual.kind === 'flowerGuide' ? 'Sensing the way to a flower' : 'Sensing your opponent'}… keep still · ${Math.round(sim.ritualProgress(me) * 100)}%`;
     else if (me.steal) prompt = `Picking ${escapeHtml(sim.player(me.steal.victim)?.name ?? '')}'s pocket… stay behind them · ${Math.round(sim.stealProgress(me) * 100)}%`;
     else if (totem?.kind === 'revive') {

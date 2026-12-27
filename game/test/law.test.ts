@@ -104,7 +104,7 @@ describe('a law totem', () => {
     sim.totems.splice(0, sim.totems.length, t);
     cy.isHuman = false;
     cy.pos = add(t.pos, v(8, 0));
-    ai.add(cy, { aggression: 0.95, teamwork: 0.95 });
+    ai.add(cy, { aggression: 0.95, teamwork: 0.95, creativity: 0 });
     bea.pos = add(t.pos, v(-25, 0));
     let took = false;
     for (let s = 0; s < 120 && !bea.ghost; s += DT) {

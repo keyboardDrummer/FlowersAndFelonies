@@ -22,11 +22,11 @@ export interface BotProfile {
 const PERSONALITY_SPREAD = 0.15;
 
 /** A personality near a type's corner. The seed is the bot's own, so it is the same every game. */
-function near(type: BotType, seed: number, traits: Omit<Personality, 'aggression' | 'teamwork'> = {}): Personality {
+function near(type: BotType, seed: number, traits: Omit<Personality, keyof (typeof BOT_TYPES)[BotType]> = {}): Personality {
   const rng = new Rng(seed);
   const about = (x: number) => Math.min(1, Math.max(0, x + rng.range(-PERSONALITY_SPREAD, PERSONALITY_SPREAD)));
   const corner = BOT_TYPES[type];
-  return { aggression: about(corner.aggression), teamwork: about(corner.teamwork), ...traits };
+  return { aggression: about(corner.aggression), teamwork: about(corner.teamwork), creativity: about(corner.creativity), ...traits };
 }
 
 /**
@@ -90,8 +90,11 @@ const EXTRA_NAMES = [
   'Victor', 'Wendy', 'Yfke', 'Zara', 'Abel', 'Britt', 'Cor', 'Dana', 'Esmee', 'Fleur', 'Gwen', 'Henk', 'Ivo', 'Julia',
   'Kas', 'Luuk', 'Merel', 'Nout', 'Olivia', 'Pepijn', 'Ravi', 'Saar', 'Tim', 'Vos',
 ];
-/** Generated bots take turns. In this order the first eight bots, the named six included, are two of each. */
-const TYPE_CYCLE: BotType[] = ['hermit', 'pack hunter', 'lone wolf', 'socialite'];
+/**
+ * Generated bots take turns. In this order the first eight bots, the named six included, are two of each, but that one of the hermits
+ * is an artist. Every other hermit is: artists play like hermits, so the games stay in balance whatever they make.
+ */
+const TYPE_CYCLE: BotType[] = ['artist', 'pack hunter', 'lone wolf', 'socialite', 'hermit', 'pack hunter', 'lone wolf', 'socialite'];
 
 /** HSL (0..1 each) to a 0xRRGGBB colour. */
 function hsl(h: number, s: number, l: number): number {
@@ -121,7 +124,7 @@ function extraBot(i: number): BotProfile {
     color,
     skills,
     personality: near(type, 2000 + i * 7, { careless: rng.next() < 0.15, reflex: 0.5 + rng.next() * 0.35 }),
-    blurb: `a ${type}`,
+    blurb: `${type === 'artist' ? 'an' : 'a'} ${type}`,
   };
 }
 

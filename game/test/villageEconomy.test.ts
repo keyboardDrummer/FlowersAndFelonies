@@ -34,6 +34,7 @@ describe.runIf(env.VILLAGES)('villages in the start zone', () => {
     const ai = new AIDirector(sim, seed + 2);
     populate(sim, ai, { humanName: 'H', humanSkills: { sight: 4, sixthSense: 4, running: 4 }, bots: 39 });
     if (env.KITES === 'off') for (const b of ai.brains) b.kiter.on = false;
+    if (env.DECOR === 'off') for (const b of ai.brains) b.decorator.on = false;
     if (env.ROADS === 'off') for (const b of ai.brains) b.keeper.roads = false;
     const n: Record<string, number> = {};
     const add = (k: string, x = 1) => (n[k] = (n[k] ?? 0) + x);

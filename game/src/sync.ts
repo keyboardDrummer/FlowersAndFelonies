@@ -134,6 +134,7 @@ function diffList(a: Entity[], b: Entity[]): ListDelta | null {
       added.push(k);
       return;
     }
+    if (p === x) return; // (A thing that never changes: see `still` in sim/rules/index.ts.)
     const f = diffObj(p, x);
     if (f) (d.u ??= []).push([k, f, 0]);
   });
