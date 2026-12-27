@@ -47,7 +47,7 @@ export interface Zone {
   /** Half the width of the map (it wraps around); left out: 160 m. Fewer meters, more games per walk: the land's counts below are for this size. */
   halfSize?: number;
   /** How many of each game there are. Left out: the usual number (see rules). */
-  games: { blooms?: number; mushrooms?: number; herds?: number; shootSpots?: number; ballFields?: number; crowns?: number };
+  games: { blooms?: number; mushrooms?: number; herds?: number; shootSpots?: number; ballFields?: number; crowns?: number; golf?: number };
   totems: { devil?: number; angel?: number; survival?: number; judge?: number };
   /** The storm clouds that drift over the map, striking with lightning (see storm.ts). Left out: none. */
   storms?: StormKind[];
@@ -107,7 +107,7 @@ export const PLAIN: Zone = {
 
 /**
  * The numbers of games follow the shares in the designer guide. Solo safe: flower hunt and pigeon shoot. Cooperative safe:
- * keep-up and herding. Competitive safe: the hidden crown and mushrooms (in the warzone the crown is competitive risky). Competitive dangerous: the devil, angel and survival quests, and duels.
+ * keep-up and herding. Competitive safe: golf, the hidden crown and mushrooms (in the warzone the crown is competitive risky). Competitive dangerous: the devil, angel and survival quests, and duels.
  * Competitive risky is also pickpocketing: it has no place of its own, so it is not counted here. (The warzone
  * has one flower hunt and one pigeon shoot: a little over its share, but fewer would leave one of them out.)
  */
@@ -116,11 +116,11 @@ export const ZONES: (Zone & { id: ZoneId })[] = [
     id: 'start',
     name: 'Meadows',
     title: 'Meadows',
-    blurb: 'Sunny grassland with long views, and three roaming storm clouds, two small and one big. Safe games: flower hunts, pigeon shoots, keep-up, herding, hidden crowns and mushrooms. Now and then someone picks a pocket.',
+    blurb: 'Sunny grassland with long views, and three roaming storm clouds, two small and one big. Safe games: flower hunts, pigeon shoots, keep-up, herding, golf, hidden crowns and mushrooms. Now and then someone picks a pocket.',
     danger: 'AI players do not kill you here, but some steal; mind the lightning',
     multiplier: { soloSafe: 1, cooperativeSafe: 1, competitiveSafe: 1, competitiveRisky: 1, competitiveDangerous: 1 },
     halfSize: 130,
-    games: { blooms: 3, mushrooms: 3, herds: 2, shootSpots: 3, ballFields: 3, crowns: 2 },
+    games: { blooms: 3, mushrooms: 3, herds: 2, shootSpots: 3, ballFields: 3, crowns: 2, golf: 1 },
     totems: { devil: 0, angel: 0, survival: 0, judge: 3 },
     storms: ['light', 'light', 'big'],
     reviveDistance: 28,
@@ -141,7 +141,7 @@ export const ZONES: (Zone & { id: ZoneId })[] = [
     blurb: 'Desert cut by deep canyons, with green oases, and one big roaming storm cloud. Safe games that pay more, crowns whose coins others can take, and the odd devil, angel and survival.',
     danger: 'You can be robbed, and killed; mind the lightning',
     multiplier: { soloSafe: 1.5, cooperativeSafe: 1.5, competitiveSafe: 1.5, competitiveRisky: 1, competitiveDangerous: 1 },
-    games: { blooms: 1, mushrooms: 2, herds: 2, shootSpots: 1, ballFields: 3, crowns: 4 },
+    games: { blooms: 1, mushrooms: 2, herds: 2, shootSpots: 1, ballFields: 3, crowns: 4, golf: 1 },
     totems: { devil: 1, angel: 1, survival: 1, judge: 2 },
     storms: ['big'],
     reviveDistance: 40,
@@ -164,7 +164,7 @@ export const ZONES: (Zone & { id: ZoneId })[] = [
     blurb: 'Snowy forest cut by rivers of lava, with few bridges. Packs of devils that raid villages, thieves everywhere, the odd survival, and crowns whose coins others can take.',
     danger: 'Expect to die, often',
     multiplier: { soloSafe: 3, cooperativeSafe: 2.5, competitiveSafe: 2.5, competitiveRisky: 2, competitiveDangerous: 2 },
-    games: { blooms: 1, mushrooms: 2, herds: 1, shootSpots: 1, ballFields: 1, crowns: 4 },
+    games: { blooms: 1, mushrooms: 2, herds: 1, shootSpots: 1, ballFields: 1, crowns: 4, golf: 1 },
     totems: { devil: 5, angel: 0, survival: 1, judge: 1 },
     storms: ['big'],
     reviveDistance: 58,

@@ -145,6 +145,7 @@ export class ShackRules extends OnSim {
     const markers = this.fields.map((h) => h.arena.center);
     // (Totems only ghosts can see do not count: that would give them away, and ghosts float through shacks.)
     const totems = this.totems.filter((t) => t.readyAt <= this.time && !ghostOnly(t.kind)).map((t) => t.pos);
+    if (this.golfHere(c, shackRadius(what) + 3)) return 'a golf hole is here';
     if ([...markers, ...totems].some((m) => dist(m, c) < SHACK_GAP / 2 + extra)) return 'too close to a totem';
     const clear = BUILD_CLEAR + extra;
     if (w.obstaclesNear(c, clear).length > 0) return 'something is in the way';

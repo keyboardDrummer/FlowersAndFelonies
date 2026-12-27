@@ -89,6 +89,7 @@ export class DecorRules extends OnSim {
     // Solid ones leave room to walk past, so nobody can be walled in or out with them.
     const room = radius ? radius + PASSAGE : 0.1;
     if (this.fields.some((f) => within(f.arena.center, c, f.arena.radius))) return 'a game is played here';
+    if (this.golfHere(c, radius + 3)) return 'a golf hole is here';
     const blocked = this.decorBlocked(c, room);
     if (blocked) return blocked;
     for (const d of this.decorNear(c, 3)) {

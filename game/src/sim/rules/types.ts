@@ -12,6 +12,7 @@ import { BuildOrder } from '../shacks';
 import { SeekKind, Skills } from '../skills';
 import { Weapon } from '../weapons';
 import { VehicleKind } from './bikes';
+import type { GolfShot } from './golf';
 
 export type Cover = 'bush' | 'tree';
 /** The places that can be too full for another player. */
@@ -87,6 +88,9 @@ export interface PlayerInput {
   mount?: boolean;
   /** Pressed this tick, close to a storm: put your kite up, or take it down (see kites.ts). */
   kite?: boolean;
+  /** Holding back a golf swing at your ball: how hard and how high by now; and letting go (see golf.ts). */
+  golfCharge?: Omit<GolfShot, 'aim'>;
+  golfHit?: GolfShot;
   /** Pressed this tick: build this shack in front of you, turned this way. */
   build?: BuildOrder;
   /** Pressed this tick: put this decoration down close by. */
@@ -137,11 +141,13 @@ export interface Duel {
   compassUntil: number;
 }
 export interface Action {
-  kind: 'swing' | 'draw' | 'block';
+  kind: 'swing' | 'draw' | 'block' | 'golf';
   start: number;
   end: number;
-  /** For a swing: 0 slash from the right, 1 backhand from the left, 2 overhead finisher. */
+  /** For a swing: 0 slash from the right, 1 backhand from the left, 2 overhead finisher. At golf: 1 once the ball is hit. */
   step?: number;
+  /** At golf: how hard the swing is by now, 0 to 1. */
+  power?: number;
 }
 export interface Player {
   id: number;
@@ -321,6 +327,15 @@ export type EventType =
   | 'crownDrop'
   | 'crownGone'
   | 'glint'
+  | 'golfBounce'
+  | 'golfClack'
+  | 'golfEnd'
+  | 'golfHit'
+  | 'golfIn'
+  | 'golfLost'
+  | 'golfOut'
+  | 'golfStart'
+  | 'golfTee'
   | 'donate'
   | 'upkeep'
   | 'upkeepBack'
