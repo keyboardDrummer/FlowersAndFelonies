@@ -31,13 +31,14 @@ const socialite = BOT_TYPES.socialite;
 
 describe('personalities', () => {
   it('a behaviour runs evenly from one end of an axis to the other', () => {
-    const at = (aggression: number, teamwork: number) => ({ aggression, teamwork });
+    const at = (aggression: number, teamwork: number, creativity = 0) => ({ aggression, teamwork, creativity });
     expect(lean(3, at(0.2, 0.9))).toBe(3);
     expect(lean({ solo: 1, team: 3 }, at(1, 0.25))).toBeCloseTo(1.5);
     expect(lean({ peaceful: 1, aggressive: 3 }, at(0.25, 1))).toBeCloseTo(1.5);
     const both = { peaceful: { solo: 0, team: 1 }, aggressive: { solo: 2, team: 5 } };
     expect([hermit, socialite, wolf, pack].map((p) => lean(both, p))).toEqual([0, 1, 2, 5]);
     expect(lean(both, at(0.5, 0.5))).toBeCloseTo(2);
+    expect(lean({ plain: 0, creative: 40 }, at(1, 1, 0.25))).toBeCloseTo(10);
   });
 
   it('team players are the pack hunters and the socialites', () => {
@@ -61,16 +62,16 @@ describe('personalities', () => {
       for (const b of botProfiles(n).slice(from)) c[botType(b.personality)] = (c[botType(b.personality)] ?? 0) + 1;
       return c;
     };
-    expect(count(8)).toEqual({ 'lone wolf': 2, 'pack hunter': 2, hermit: 2, socialite: 2 });
-    expect(count(86, 6)).toEqual({ 'lone wolf': 20, 'pack hunter': 20, hermit: 20, socialite: 20 });
-    for (const b of botProfiles(100)) expect(b.blurb).toContain(`a ${botType(b.personality)}`);
+    expect(count(8)).toEqual({ 'lone wolf': 2, 'pack hunter': 2, hermit: 1, artist: 1, socialite: 2 });
+    expect(count(86, 6)).toEqual({ 'lone wolf': 20, 'pack hunter': 20, hermit: 10, artist: 10, socialite: 20 });
+    for (const b of botProfiles(100)) expect(b.blurb).toMatch(new RegExp(`^an? ${botType(b.personality)}`));
   });
 
   it('every bot sits near its corner, a little different from the others, and the same every time', () => {
     const all = botProfiles(100).map((b) => b.personality);
     for (const p of [...all, ...Array.from({ length: 40 }, (_, i) => fallbackPersonality(i))]) {
       const corner = BOT_TYPES[botType(p)];
-      for (const axis of ['aggression', 'teamwork'] as const) {
+      for (const axis of ['aggression', 'teamwork', 'creativity'] as const) {
         expect(Math.abs(p[axis] - corner[axis])).toBeLessThanOrEqual(0.15);
         expect(p[axis]).toBeGreaterThanOrEqual(0);
         expect(p[axis]).toBeLessThanOrEqual(1);
@@ -107,6 +108,7 @@ describe('personalities', () => {
       'lone wolf': ['axe', 'crossbow', 'spear', 'swordShield'],
       'pack hunter': ['longbow', 'shield', 'swordShield'],
       hermit: ['longbow', 'shield'],
+      artist: ['longbow', 'shield'],
       socialite: ['longbow', 'shield'],
     };
     for (const b of botProfiles(100)) expect(weaponsLiked(b.personality).map((x) => x.weapon).sort()).toEqual(liked[botType(b.personality)]);

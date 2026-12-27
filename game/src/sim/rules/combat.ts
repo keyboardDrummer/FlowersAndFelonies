@@ -1,5 +1,6 @@
 /** Weapons in use, stuns, dying, and weapons on the ground. */
 import { PLAYER_RADIUS } from '../constants';
+import { decorWidth } from '../decorations';
 import { alive, DEER_HEIGHT, DEER_LENGTH } from '../herding';
 import {
   add,
@@ -163,6 +164,11 @@ export class CombatRules extends OnSim {
       if (s.owner === me.id || d > maxRange) continue;
       const off = Math.abs(angleDiff(heading(sub(pos, me.pos)), aim));
       if (off * d < 1.2 && d < (best ?? Infinity)) best = d;
+    }
+    if (best !== undefined) return best;
+    for (const x of this.decorNear(me.pos, maxRange)) {
+      const d = dist(me.pos, x.pos);
+      if (Math.abs(angleDiff(heading(sub(x.pos, me.pos)), aim)) * d < 0.7 && d < (best ?? Infinity)) best = d;
     }
     return best ?? ARROW_DEFAULT_RANGE;
   }
@@ -392,6 +398,10 @@ export class CombatRules extends OnSim {
       if (d - radius > range || Math.abs(angleDiff(heading(sub(pos, p.pos)), p.facing)) > arc) continue;
       this.hitShack(s, p, (p.item ?? 'sword') as Weapon);
     }
+    for (const x of this.decorNear(p.pos, range + 1.2)) {
+      if (dist(p.pos, x.pos) - decorWidth(x.kind) > range || Math.abs(angleDiff(heading(sub(x.pos, p.pos)), p.facing)) > arc) continue;
+      this.breakDecor(x, p, (p.item ?? 'sword') as Weapon);
+    }
   }
 
   stepArrows(this: Sim, dt: number) {
@@ -408,6 +418,7 @@ export class CombatRules extends OnSim {
         a.vy -= ARROW_GRAVITY * h;
         a.traveled += speed * h;
         const ground = this.world.groundAt(a.pos);
+        this.shotBreaksDecor(a, ground);
         if (a.traveled > (a.maxRange ?? ARROW_MAX_RANGE) * 1.6) gone = true;
         else if (a.y < ground || (a.y < ground + 4 && this.world.obstaclesNear(a.pos, 0.1).some((o) => dist(o.pos, a.pos) < o.radius))) {
           // Stuck in the ground or a tree.

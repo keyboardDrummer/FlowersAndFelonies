@@ -15,6 +15,7 @@ import {
   Rng,
   scale,
   sub,
+  v,
   Vec2,
   wrap,
 } from './sim/math';
@@ -38,6 +39,7 @@ import {
 import { Skills } from './sim/skills';
 import { HULL_UP, ZEPPELIN_PRICE } from './sim/zeppelin';
 import { AIDirector, BOT_TYPES } from './sim/ai';
+import { DECOR_COLORS, DECORATIONS } from './sim/decorations';
 import { Weapon } from './sim/weapons';
 
 export interface Playtest {
@@ -86,6 +88,11 @@ export const PLAYTESTS: Playtest[] = [
     id: 'monument',
     label: 'Monuments',
     help: 'Coins enough for the biggest monument (Z, then 8), and one of each material built by others, to read, donate to (E) or hack at with your axe.',
+  },
+  {
+    id: 'decor',
+    label: 'Decorations',
+    help: 'One of every decoration in front of you, coins for plenty of your own (Z, then 0), and three artists with full purses who decorate the land around you, each in their own style. Break what you like: one stone will do.',
   },
   {
     id: 'zeppelin',
@@ -171,6 +178,8 @@ function setUp(id: string, sim: Sim, opts: PlaytestOptions): PlaytestRun {
       return bikeTest(sim, opts);
     case 'monument':
       return monumentTest(sim, opts);
+    case 'decor':
+      return decorTest(sim, opts);
     case 'village':
       return villageTest(sim, opts);
     case 'war':
@@ -439,6 +448,29 @@ function monumentTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
     sim.placeShack('monument', spot, heading(sub(at, spot)), owner, [], { ...designs[i] });
   });
   return { me, look: 0, step() {} };
+}
+
+// ---- decorations ------------------------------------------------------------------
+
+/** One of every decoration in rows in front of you, and three artists at work. */
+function decorTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
+  const w = sim.world;
+  const seed = (Math.random() * 1e9) | 0;
+  const rng = new Rng(seed);
+  const at = sim.findTotemSpot();
+  const me = sim.addPlayer({ name: opts.humanName, color: 0xffc83d, skills: opts.humanSkills, isHuman: true, pos: at, tag: opts.humanTag ?? undefined });
+  me.coins = 3000;
+  DECORATIONS.forEach(({ id }, i) => {
+    const pos = add(at, v((i % 5) * 2.4 - 4.8, 5 + Math.floor(i / 5) * 2.6));
+    if (!sim.decorSpotProblem(id, pos)) sim.placeDecor({ kind: id, color: i % DECOR_COLORS.length, pos, turn: Math.PI });
+  });
+  const ai = new AIDirector(sim, seed);
+  for (const b of botProfiles(3)) {
+    const p = sim.addPlayer({ name: b.name, color: b.color, skills: b.skills, pos: w.findLand(rng, at, 8, 14) });
+    p.coins = 1500;
+    ai.add(p, { ...b.personality, ...BOT_TYPES.artist });
+  }
+  return { me, look: 0, step: (dt) => ai.update(dt) };
 }
 
 // ---- roads ------------------------------------------------------------------------

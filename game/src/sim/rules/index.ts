@@ -12,6 +12,7 @@ import { BikeRules } from './bikes';
 import { CombatRules } from './combat';
 import { ContractRules } from './contracts';
 import { CrownRules } from './crowns';
+import { DecorRules } from './decorations';
 import { DuelRules } from './duels';
 import { FlowerRules } from './flowers';
 import { HerdRules } from './herding';
@@ -44,6 +45,7 @@ export * from './bikes';
 export * from './combat';
 export * from './contracts';
 export * from './crowns';
+export * from './decorations';
 export * from './duels';
 export * from './flowers';
 export * from './herding';
@@ -77,6 +79,7 @@ export const RULES = [
   CombatRules,
   ContractRules,
   CrownRules,
+  DecorRules,
   DuelRules,
   FlowerRules,
   HerdRules,
@@ -111,6 +114,7 @@ export interface AllRules
     CombatRules,
     ContractRules,
     CrownRules,
+    DecorRules,
     DuelRules,
     FlowerRules,
     HerdRules,
@@ -149,9 +153,10 @@ const all = <V>(what: 'lists' | 'ids' | 'orders') => Object.assign({}, ...RULES.
 
 /**
  * How a guest takes over each list: `shared` as received, `copied` when the guest moves the things on between updates (which
- * must not change what it received), `glided` when it also smooths where they are (see Guest in net.ts).
+ * must not change what it received), `glided` when it also smooths where they are (see Guest in net.ts). `still` is for things that never change while they exist: as
+ * `shared`, but the host makes each ready to send only once.
  */
-export const LISTS = all<'shared' | 'copied' | 'glided'>('lists') as Record<ListName, 'shared' | 'copied' | 'glided'>;
+export const LISTS = all<'shared' | 'copied' | 'glided' | 'still'>('lists') as Record<ListName, 'shared' | 'copied' | 'glided' | 'still'>;
 export const IDS = all<(sim: Sim) => number[]>('ids');
 /** Cleans up one order from a guest: undefined if it makes no sense. */
 export const ORDERS = all<(x: unknown) => unknown>('orders') as Record<OrderName, (x: unknown) => unknown>;

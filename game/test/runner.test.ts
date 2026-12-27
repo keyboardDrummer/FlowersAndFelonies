@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Guest, makeSnapshot } from '../src/net';
 import { startPlaytest } from '../src/playtest';
-import { AIDirector } from '../src/sim/ai';
+import { AIDirector, BOT_TYPES } from '../src/sim/ai';
 import {
   add,
   dist,
@@ -221,6 +221,27 @@ describe('the runner', () => {
     }
     expect(taken).toBeGreaterThanOrEqual(3);
     expect(caught).toBeGreaterThan(0);
+  });
+
+  it('an artist after a runner does not leave to decorate, however rich', () => {
+    const { sim, run, at, a, b } = setup();
+    sim.takeShoes(a, run);
+    run.startsAt = Infinity; // nobody can catch them, so the chase lasts
+    run.until = Infinity;
+    b.pos = add(at, v(-90, 0));
+    const ai = new AIDirector(sim, 5);
+    const artist = sim.addPlayer({ name: 'C', color: 0, skills, pos: add(at, v(0, 8)) });
+    artist.coins = 3000;
+    ai.add(artist, { ...botProfiles(1)[0].personality, ...BOT_TYPES.artist });
+    const modes = new Set<string>();
+    for (let t = 0; t < 40; t += DT) {
+      ai.update(DT);
+      sim.step(DT);
+      modes.add(ai.brainFor(artist.id)!.mode);
+    }
+    expect(modes).toContain('run');
+    expect(modes).not.toContain('decorate');
+    expect(sim.decorCount(artist)).toBe(0);
   });
 
   it('has a playtest', () => {
