@@ -15,6 +15,7 @@ import { CrownRules } from './crowns';
 import { DecorRules } from './decorations';
 import { DuelRules } from './duels';
 import { FlowerRules } from './flowers';
+import { GolfRules } from './golf';
 import { HerdRules } from './herding';
 import { KeepUpRules } from './keepUp';
 import { KiteRules } from './kites';
@@ -48,6 +49,7 @@ export * from './crowns';
 export * from './decorations';
 export * from './duels';
 export * from './flowers';
+export * from './golf';
 export * from './herding';
 export * from './keepUp';
 export * from './kites';
@@ -82,6 +84,7 @@ export const RULES = [
   DecorRules,
   DuelRules,
   FlowerRules,
+  GolfRules,
   HerdRules,
   KeepUpRules,
   KiteRules,
@@ -117,6 +120,7 @@ export interface AllRules
     DecorRules,
     DuelRules,
     FlowerRules,
+    GolfRules,
     HerdRules,
     KeepUpRules,
     KiteRules,

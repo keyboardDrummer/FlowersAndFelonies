@@ -93,12 +93,12 @@ The three zones of the [designer guide](../designerGuide.md#zones) are separate 
 | | Start | Average | Warzone |
 | --- | --- | --- | --- |
 | Look | A bright spring day: blossom, petals, clouds | A desert cut by deep canyons, with green oases of acacias and palms, cacti and pillars of red rock | A frozen forest: fog, snow, ice crystals and rivers of lava |
-| Flower blooms / pigeon shoots / keep-up fields / hidden crowns | 3 / 3 / 3 / 2 | 1 / 1 / 3 / 4 | 1 / 1 / 1 / 4 |
+| Flower blooms / pigeon shoots / keep-up fields / hidden crowns / golf courses | 3 / 3 / 3 / 2 / 1 | 1 / 1 / 3 / 4 / 1 | 1 / 1 / 1 / 4 / 1 |
 | Swift shoes (runner) | 1 | 1 | 1 |
 | Devil / angel / survival totems | none | 1 / 1 / 1 | 5 (for packs) / 0 / 1 |
 | Solo safe games pay (flower hunt, pigeon shoot) | ×1 | ×1.5 | ×3 |
 | Herds of deer | 2 | 2 | 1 |
-| Cooperative and competitive safe games pay (keep-up, herding, hidden crown, mushrooms) | ×1 | ×1.5 (the hidden crown is risky there: ×1) | ×2.5 (the hidden crown: ×2) |
+| Cooperative and competitive safe games pay (keep-up, herding, golf, hidden crown, mushrooms) | ×1 | ×1.5 (the hidden crown is risky there: ×1) | ×2.5 (the hidden crown: ×2) |
 | A pickpocket takes | ×1 | ×1 | ×2 |
 | Whoever takes a crown from someone also takes what it paid them (`riskyCrowns`) | no | yes | yes |
 | Bots pick pockets (`thieves`) | a little (0.35) | sometimes (0.5) | often (1) |
@@ -110,7 +110,7 @@ The three zones of the [designer guide](../designerGuide.md#zones) are separate 
 The zone is part of the world (`World.zone`), and the host tells its guests which one it is, so everyone generates the same
 landscape. Attacks, stealing and duels work the same in every zone. A neutral shack stands somewhere
 of each kind that no player or bot has built; it goes once one is built, and comes back when the last of those is brought down.
-The start zone is a smaller map, 260 × 260 m instead of 320 × 320 m, with three blooms, three pigeon shoots, three keep-up fields and two hidden crowns.
+The start zone is a smaller map, 260 × 260 m instead of 320 × 320 m, with three blooms, three pigeon shoots, three keep-up fields, two hidden crowns and a golf course.
 
 ### Controls
 
@@ -168,6 +168,24 @@ The start zone is a smaller map, 260 × 260 m instead of 320 × 320 m, with thre
 | Losing it | Getting on a bike or dying drops it. From when it is first taken it lasts 5 minutes, however often it is stolen. Then it disappears, and 8 s later a new one comes up elsewhere, at least 50 m from every living player if there is room |
 | Bots | Know only what they see. Seekers fan out and circle bush after bush, always moving, and run to a glint. With the crown they dash far away while unseen, run from whoever sees them, and keep slipping from bush to bush |
 | Playtest | `Hidden crown` in the Playtests menu starts you about 30 m from a crown, with seven bots further off on all sides |
+
+## Golf
+
+Cross-country golf: everyone hits their own ball at the same time towards the same flag, and the first in the hole wins. The rules and numbers
+are in `src/sim/rules/golf.ts`, the bots in `src/sim/golfer.ts`, the keys and texts in `src/golfing.ts` and the looks in `src/render/golf.ts`.
+
+| Topic | What it does |
+| --- | --- |
+| Course | One in each zone: a tee and a flag 100 to 150 m apart, on dry, flat and open ground. Both have a light that is seen from afar |
+| Joining | E at the tee gives you a ball, next to the others and as far from the flag. The first one starts a countdown of 15 s; then everyone tees off. Latecomers can until the first ball is in |
+| Swinging | At your ball, hold F or the left mouse button to swing back (full power after 1.1 s, then down again) and let go to hit. The camera sets the direction and the height; tilted down at the ball it is a putt. A full shot flies about 34 m and ends about 50 m on |
+| The ball | Bounces, rolls, slows down in grass and leaves, and comes off trees, boulders, buildings and players. In water, lava or a canyon it is gone, and after 3 s it lies where it was hit from. Within about a meter of the hole a slow ball drops in |
+| Sabotage | Balls knock each other away. A stone from the slingshot breaks off a swing. Players in the way stop a ball |
+| Pay | 200, 120 and 80 coins for the first three, and 40 for everyone else who finishes: fixed amounts, whatever the number of players (competitive safe, so times the zone's pay). Nobody loses coins |
+| The end | 30 s after the first ball is in, or when all of them are. A hole nobody finishes ends after 4 minutes. A ball that is not hit for 75 s is taken away |
+| Moving on | The flag is the next tee, with a new flag 100 to 150 m on. After 3 holes, a hole nobody finishes, or 2 minutes without anyone at the tee, it moves at least 80 m away |
+| Map and screen | The map shows the flag, its tee and your own ball, never the balls of others: those would show where they are. Arrows point to your ball and the flag |
+| Playtest | `Golf` in the Playtests menu starts you at a tee, with five bots on their way |
 
 ## Runner
 

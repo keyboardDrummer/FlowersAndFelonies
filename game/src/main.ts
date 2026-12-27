@@ -29,6 +29,7 @@ import {
   myTag,
   removeFriend,
 } from './friends';
+import { Swing } from './golfing';
 import { HumanInput } from './input';
 import {
   clientId,
@@ -420,6 +421,9 @@ function setupInvite(host: Host) {
   panel.style.display = 'block';
 }
 
+/** Seconds in one step of the game. */
+const STEP = 1 / 60;
+
 /** What you have at all times in debug mode, whatever you spend. */
 const DEBUG_COINS = 10000;
 
@@ -549,6 +553,13 @@ function run(
         : e.type === 'pick' ? (byMe ? 'pick' : null)
         : e.type === 'crown' ? (byMe ? 'quest' : mine ? 'gasp' : close(e.at, 40) ? 'loot' : null)
         : e.type === 'glint' ? (byMe || close(e.at, 40) ? 'glint' : null)
+        : e.type === 'golfHit' ? (byMe || close(e.at, 35) ? (e.text.endsWith('hard') ? 'golfDrive' : 'golfTap') : null)
+        : e.type === 'golfTee' ? (byMe ? 'pick' : null)
+        : e.type === 'golfStart' ? (mine ? 'golfStart' : null)
+        : e.type === 'golfIn' ? (byMe || close(e.at, 40) || sim.golfBallOf(me) ? (byMe ? 'golfIn' : 'end') : null)
+        : e.type === 'golfLost' ? (byMe || close(e.at, 30) ? 'splash' : null)
+        : e.type === 'golfClack' ? (mine || close(e.at, 30) ? 'golfClack' : null)
+        : e.type === 'golfBounce' ? (close(e.at, 25) ? 'golfBounce' : null)
         : e.type === 'crownDrop' ? (byMe || close(e.at, 40) ? 'drop' : null)
         : e.type === 'crownGone' ? (close(e.at, 40) ? 'end' : null)
         : e.type === 'run' ? (byMe ? 'quest' : close(e.at, 40) ? 'horn' : null)
@@ -643,7 +654,6 @@ function run(
   // Exposed for debugging in the browser console.
   (window as unknown as { game: unknown }).game = { sim, me, view, music, stats: localStats, ...debug };
 
-  const STEP = 1 / 60;
   let acc = 0;
   let last = performance.now();
   const fps = new FpsMeter();
@@ -707,6 +717,8 @@ function run(
   requestAnimationFrame(frame);
 }
 
+const swing = new Swing();
+
 /** How close (in radians) a pigeon must be to your line of aim for the shot to go to its height. */
 const PIGEON_AIM_HELP = 0.12;
 
@@ -721,6 +733,9 @@ const PIGEON_AIM_HELP = 0.12;
  *   deer) is closest to your line of aim, at chest height.
  */
 function withAim(sim: Sim, me: Player, view: WorldView | null, i: PlayerInput): PlayerInput {
+  i = swing.apply(sim, me, view, i, STEP);
+  if (view) view.golfShot = swing.shot;
+  if (i.golfCharge) return i;
   if (weaponClass(me.item) !== 'bow' || i.aim === undefined || !view) return i;
   const { from, dir } = view.aimRay();
   const shot = shotStats(me.item);

@@ -123,6 +123,7 @@ export class MovementRules extends OnSim {
     if (input.senseFriends) this.senseFriends(p, input.senseFriends);
     if (input.block && hasShield(p.item)) this.raiseShield(p, input);
     if (input.use) this.use(p, input);
+    this.stepSwing(p, input, dt);
     this.stepKite(p, input);
     this.stepJump(p, input, dt);
     if (input.buy) this.buy(p, input.buy);
@@ -144,16 +145,19 @@ export class MovementRules extends OnSim {
     // Interact: revive or take a quest at a totem, start a shoot, pick a pocket, otherwise pick a flower.
     const totem = input.interact ? this.usableTotem(p) : undefined;
     const field = input.interact && !totem ? this.servable(p) : undefined;
+    const tee = input.interact && !totem && !field ? this.teeFor(p) : undefined;
     if (!input.interact) this.grabbing.delete(p.id);
     if (!input.interact) this.robbing.delete(p.id);
     // A weapon on the ground goes first, but walking over one does not break off a theft under way.
-    const crown = input.interact && !totem && !field ? this.takeableCrown(p) : undefined;
-    const shoes = input.interact && !totem && !field && !crown ? this.takeableShoes(p) : undefined;
-    const drop = input.interact && !crown && !shoes && !p.steal && !this.robbing.has(p.id) && !this.grabbing.has(p.id) ? this.grabbable(p) : undefined;
-    const stealing = input.interact && !crown && !shoes && !drop && !totem && !field && p.pickTarget === null && this.steal(p);
+    const crown = input.interact && !totem && !field && !tee ? this.takeableCrown(p) : undefined;
+    const shoes = input.interact && !totem && !field && !tee && !crown ? this.takeableShoes(p) : undefined;
+    const drop = input.interact && !tee && !crown && !shoes && !p.steal && !this.robbing.has(p.id) && !this.grabbing.has(p.id) ? this.grabbable(p) : undefined;
+    const stealing = input.interact && !tee && !crown && !shoes && !drop && !totem && !field && p.pickTarget === null && this.steal(p);
     if (!stealing) p.steal = null;
-    const warping = this.teleport(p, input.interact && !crown && !shoes && !drop && !totem && !field && !stealing, dt);
-    if (crown) {
+    const warping = this.teleport(p, input.interact && !tee && !crown && !shoes && !drop && !totem && !field && !stealing, dt);
+    if (tee) {
+      this.takeGolfBall(p, tee);
+    } else if (crown) {
       this.takeCrown(p, crown);
     } else if (shoes) {
       this.takeShoes(p, shoes);
@@ -229,7 +233,7 @@ export class MovementRules extends OnSim {
       }
       if (!picking && !p.sneaking) speed = WALK_SPEED * (SKATE_START + (SKATE_TOP - SKATE_START) * p.glide);
     }
-    if (p.action) speed *= p.action.kind === 'block' ? SHIELD_SPEED : 0.5;
+    if (p.action) speed *= p.action.kind === 'block' ? SHIELD_SPEED : p.action.kind === 'golf' ? 0 : 0.5;
     // Walking (or sprinting) backwards, against the way you face, is a little slower.
     if (moving && Math.abs(angleDiff(heading(move), p.facing)) > Math.PI / 2) speed *= BACKWARD_SPEED;
     if (p.crown) speed *= p.sneaking ? CROWN_SNEAK : CROWN_SPEED;

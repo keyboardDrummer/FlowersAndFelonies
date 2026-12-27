@@ -261,6 +261,10 @@ export class CombatRules extends OnSim {
     if (!a) return;
     // A drawn bow and a raised shield follow the aim; a swing is committed.
     if (a.kind !== 'swing' && input.aim !== undefined) p.facing = input.aim;
+    if (a.kind === 'golf') {
+      if (this.time >= a.end) p.action = null;
+      return;
+    }
     if (a.kind === 'block') {
       if ((input.block || (input.hold && p.item === 'shield')) && hasShield(p.item)) {
         // Held: the shield stays up; the pause before raising it again starts on letting go.

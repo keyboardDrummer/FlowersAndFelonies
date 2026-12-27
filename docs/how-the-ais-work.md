@@ -13,7 +13,7 @@ The AI players (bots) in the prototype play by exactly the same rules as a human
 - **Thinking rate.** A bot looks around and reconsiders about 5 times a second. It steers every frame. Thinking is spread out, so 100 bots never all plan in the same frame.
 - **Imperfect.** Bots misjudge where a ball lands, aim with a small random error, and get one dice roll per incoming attack to raise a shield in time.
 
-One director runs every bot. Twice a second it counts how many players are at or heading for each place, and a bot that picks a new place is counted at once, so bots choosing at the same moment do not all flock to one spot. A game is full at 8 players for a hidden crown, 6 for a keep-up field and 5 for a pigeon shoot: a bot not already in it looks for something else. Before that, each player over five at a keep-up field counts as 25 m of extra walking.
+One director runs every bot. Twice a second it counts how many players are at or heading for each place, and a bot that picks a new place is counted at once, so bots choosing at the same moment do not all flock to one spot. A game is full at 8 players for a hidden crown or golf, 6 for a keep-up field and 5 for a pigeon shoot: a bot not already in it looks for something else. Before that, each player over five at a keep-up field counts as 25 m of extra walking.
 
 ## Choosing what to do
 
@@ -67,6 +67,7 @@ Every bot sits near a corner, at most 0.15 away on each axis, always at the same
 | Flower hunt | 1 | 1 | 1.5 | 1.1 |
 | Pigeon shoot | 1.2 | 1.2 | 1.1 | 1.1 |
 | Hidden crown | 0.35 | 0.3 | 0.35 | 0.25 |
+| Golf | 1.5 | 1.5 | 1.3 | 1.3 |
 | Being the runner | 1.8 | 1.3 | 1.2 | 0.9 |
 | Keep-up | 0.55 | 1.1 | 0.55 | 1.1 |
 | Devil totem | 3.2 | 2 | 1.2 | 1.2 |
@@ -167,6 +168,14 @@ Keep-up needs company. An empty field with no ball counts as three times further
 - **Passing.** It faces a teammate about one pass away from where it will catch, with a small error.
 - **Serving.** The bot nearest the post with no ball to chase fetches a new one, until there is one ball for every two players.
 - **Without a ball.** It stands about a pass away from where the nearest ball will be caught, or waits on a ring around the post.
+
+### Golf
+
+- **Joining.** A bot goes to a tee it can still reach in time. At a tee where nobody took a ball yet it waits up to 25 s for others who are on their way, since the first ball starts the countdown. After a hole it stays for the next one four times out of five.
+- **Choosing a shot.** At its ball it tries out up to 45 shots in its head, with the same ball physics as the real one: three heights, a few powers and directions, and putts close to the hole. It picks the one that ends closest to the flag, and stays out of the water.
+- **Missing.** Then it swings, but not quite as it meant to. Every bot has its own golf skill. The best is off by about 3.5° and 9% of the power, the worst by about 10° and 25% (standard deviations), so a bot chips past the hole and hits trees like anyone.
+- **Taking its time.** It lines up for 1.5 to 4.5 s, and runs to its ball after each hit.
+- **Sabotage.** An aggressive bot that has nothing to hit right now may sling a stone at someone it sees swing within 15 m: up to 30% of the time. This also happens in the Meadows, where a stone is all bots use.
 
 ### Herding
 
