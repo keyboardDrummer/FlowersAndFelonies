@@ -203,6 +203,26 @@ export interface BuiltRoad extends Road {
   id: string;
   from: Shack;
   to: Shack;
+  /** How far along the road each of its points is. */
+  at: number[];
+}
+
+/** How far along a road each of its points is. */
+function along(points: Vec2[]): number[] {
+  const at = [0];
+  for (let i = 1; i < points.length; i++) at.push(at[i - 1] + dist(points[i - 1], points[i]));
+  return at;
+}
+
+/** The point of a road that is closest to p (the first, if there are more), by its place in the list. */
+function nearest(points: Vec2[], p: Vec2): number {
+  let best = 0;
+  let least = Infinity;
+  for (let i = 0; i < points.length; i++) {
+    const d = dist(points[i], p);
+    if (d < least) [best, least] = [i, d];
+  }
+  return best;
 }
 
 /** Side of the squares that roads are sorted into, to find what is close to a spot quickly. */
@@ -213,7 +233,8 @@ export class RoadNet {
   readonly roads: BuiltRoad[] = [];
   /** Goes up whenever a waypoint or road comes or goes. */
   version = 0;
-  private key = '';
+  /** The ids of the waypoints these roads are for. */
+  private ids: number[] = [];
   /** Pieces of road (and waypoints: from and to are the same), by the square they are in. */
   private readonly cells = new Map<string, { a: Vec2; b: Vec2; r: number }[]>();
 
@@ -221,10 +242,12 @@ export class RoadNet {
 
   /** Brings the roads up to date with the buildings there are now. Quick when no waypoint came or went. */
   update(shacks: readonly Shack[]): this {
-    let key = '';
-    for (const s of shacks) if (isWaypoint(s.kind)) key += `${s.id},`;
-    if (key === this.key) return this;
-    this.key = key;
+    // (This is asked many times a step: no lists or texts just to see that nothing changed.)
+    let n = 0;
+    let same = true;
+    for (const s of shacks) if (isWaypoint(s.kind) && s.id !== this.ids[n++]) same = false;
+    if (same && n === this.ids.length) return this;
+    this.ids = shacks.filter((s) => isWaypoint(s.kind)).map((s) => s.id);
     this.version++;
     const old = new Map(this.roads.map((r) => [r.id, r]));
     const points = new Map(shacks.filter((s) => isWaypoint(s.kind)).map((s) => [s.id, s]));
@@ -236,7 +259,11 @@ export class RoadNet {
         const to = points.get(id);
         if (!to) continue;
         const name = `${from.id}-${id}`;
-        const road = old.get(name) ?? { ...planRoad(this.world, from, to), id: name, from, to };
+        let road = old.get(name);
+        if (!road) {
+          const plan = planRoad(this.world, from, to);
+          road = { ...plan, id: name, from, to, at: along(plan.points) };
+        }
         this.roads.push(road);
         for (let i = 1; i < road.points.length; i++) this.addPiece(road.points[i - 1], road.points[i], ROAD_HALF_WIDTH);
       }
@@ -257,12 +284,7 @@ export class RoadNet {
       points: Vec2[];
     }
     /** Per road: how far each of its points is along it, and its points closest to a and b. */
-    const lines = this.roads.map((r) => {
-      const at = [0];
-      for (let i = 1; i < r.points.length; i++) at.push(at[i - 1] + dist(r.points[i - 1], r.points[i]));
-      const nearest = (p: Vec2) => r.points.reduce((best, q, i) => (dist(q, p) < dist(r.points[best], p) ? i : best), 0);
-      return { r, at, on: nearest(a), off: nearest(b) };
-    });
+    const lines = this.roads.map((r) => ({ r, at: r.at, on: nearest(r.points, a), off: nearest(r.points, b) }));
     type Line = (typeof lines)[number];
     const ride = (l: Line, i: number, k: number) => Math.abs(l.at[i] - l.at[k]) / ROAD_SPEED;
     const piece = (l: Line, i: number, k: number) => (i <= k ? l.r.points.slice(i, k + 1) : l.r.points.slice(k, i + 1).reverse()).map(wrap);
