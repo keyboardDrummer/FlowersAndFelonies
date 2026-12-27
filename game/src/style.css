@@ -55,6 +55,7 @@ small, .small { color: #56644d; font-size: 12px; }
 #found .devil { color: #c62828; }
 #found.threat { background: rgba(110,12,12,0.94); color: #fff; }
 #found.threat b { color: #ffd2c8; }
+#found.threat small { color: #ffd2c8; }
 #threat { display: none; background: rgba(110,12,12,0.9); color: #fff; padding: 5px 14px; border-radius: 10px; font-size: 14px; box-shadow: 0 2px 8px rgba(0,0,0,0.2); }
 #threat b, #threat .devil { color: #ffd2c8; font-weight: bold; }
 #seek-menu button[hidden] { display: none; }
@@ -157,6 +158,7 @@ small, .small { color: #56644d; font-size: 12px; }
 #status .law, #found .law { color: #2a62cf; font-weight: bold; }
 #status .keepup { color: #c2189e; }
 #status .crown { color: #a87400; font-weight: bold; }
+#status .run { color: #0b7d6b; font-weight: bold; }
 #status .mushroom { color: #d4161c; }
 #status .deer { color: #8a4f1d; }
 #status .shoot { color: #d9731a; }

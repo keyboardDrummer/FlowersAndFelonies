@@ -33,6 +33,14 @@ import {
   Player,
   PlayerInput,
   RitualKind,
+  RUN_CLOSE,
+  RUN_KEEP,
+  RUN_LINGER,
+  RUN_NEAR,
+  RUN_PAY_SECONDS,
+  RUN_SECONDS,
+  RUN_SHARE,
+  RunSpot,
   ShootGame,
   Sim,
   STEAL_SECONDS,
@@ -163,6 +171,7 @@ const MAP_LEGEND: [IconId, string][] = [
   ['flower', 'flower you can see'],
   ['pigeon', 'pigeon shoot'],
   ['crown', 'hidden crown'],
+  ['shoes', 'swift shoes: be the runner'],
   ['ball', 'keep-up field'],
   ['mushroom', 'mushroom you can see'],
   ['deer', 'deer you can see'],
@@ -470,6 +479,8 @@ export class Hud {
     const left = Math.max(0, me.bootsUntil - sim.time);
     const bootsText = me.ghost
       ? 'Stamina (Shift)'
+      : me.run
+      ? 'Stamina (Shift) · swift shoes: comes back while you walk'
       : me.boots === 'plain'
         ? 'Stamina (Shift) · plain shoes: boots at a cobbler'
         : `Stamina (Shift) · ${bootSpec(me.boots)!.name.toLowerCase()} ${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}`;
@@ -580,6 +591,11 @@ export class Hud {
         `<div class="seek">${arrow(crown.glint.pos, CROWN)}<span>The crown glinted here ${Math.round(sim.time - crown.glint.at)} s ago · ${Math.round(dist(me.pos, crown.glint.pos))} m</span></div>`,
       );
     }
+    // The runner: the light shows them from afar, and this says which way and how far.
+    const run = sim.runNear(me);
+    const runner = run && !me.run ? sim.player(run.runner!) : undefined;
+    if (runner)
+      compassRows.push(`<div class="seek">${arrow(runner.pos, ICON_COLORS.shoes)}<span>${escapeHtml(runner.name)} runs in the swift shoes · ◉ ${run!.pot} · ${Math.round(dist(me.pos, runner.pos))} m</span></div>`);
     // The contracts of other players that you took: the way to what you protect, and whom to kill (Q shows where they are).
     for (const o of sim.contracts) {
       if (!o.takers.includes(me.id)) continue;
@@ -635,6 +651,7 @@ export class Hud {
 
     this.warnOfAvengers();
     this.crownNews();
+    this.runNews();
     this.news();
 
     // Status line: ghost, quest, game, or where to go.
@@ -673,6 +690,10 @@ export class Hud {
           : q.kind === 'devil'
           ? `<b class="devil">${pack.length > 1 ? 'Pack of devils' : 'Devil quest'}</b> · ${left}${pack.length > 1 ? ` · ${this.groupText()}` : ''} · ${q.count} kill${q.count === 1 ? '' : 's'} · a kill takes up to ${this.here.kill} of their coins, the richer the more; <b>+${COINS_PER_SHACK}</b> for bringing down a shack${pack.length > 1 ? ', shared by the pack' : ''}${this.nearestShackText((s) => !pack.some((m) => m.id === s.owner) && s.owner !== me.id)} · ${attack}`
           : `<b class="angel">Angel quest</b> · ${left} · ${q.count} devil${q.count === 1 ? '' : 's'} killed or disarmed · each takes up to ${this.here.devil} coins from a devil (horns, a tail and a red name rim) · ${attack}`;
+    } else if (run && me.run) {
+      this.status.innerHTML = this.runnerText(run);
+    } else if (run && runner && within(me.pos, runner.pos, RUN_NEAR) && !me.crown && !stalking) {
+      this.status.innerHTML = this.chaserText(run, runner);
     } else if (crown && (me.crown || !stalking)) {
       this.status.innerHTML = this.crownText(crown);
     } else if (sg && range && !stalking) {
@@ -747,6 +768,7 @@ export class Hud {
           '<b>Flowers</b> bloom somewhere: see where others are picking, or <kbd>B</kbd> to find a flower. ' +
           (shoots.length ? `<span class="shoot">Pigeon shoot</span>: ${shoots[0]}. ` : '') +
           this.nearestCrownText() +
+          this.nearestShoesText() +
           (rally ? `<span class="keepup">Keep-up</span>: a rally is on ${this.where(rally.arena.center)}. ` : '') +
           this.shackText() +
           'Hold <kbd>Tab</kbd> for the map.';
@@ -816,7 +838,8 @@ export class Hud {
     } else if (sim.takeableCrown(me)) {
       const wearer = sim.player(sim.takeableCrown(me)!.wearer ?? -1);
       prompt = wearer ? `Press <kbd>E</kbd> to take the crown from ${escapeHtml(wearer.name)}!` : 'Press <kbd>E</kbd> to take the crown, and hide';
-    } else if (mark)
+    } else if (sim.takeableShoes(me)) prompt = 'Press <kbd>E</kbd> to put on the <b>swift shoes</b>, and run: everyone will be after you';
+    else if (mark)
       prompt = mark.problem
         ? `You cannot steal from ${escapeHtml(mark.victim.name)}: ${mark.problem}`
         : `Hold <kbd>E</kbd> to steal from ${escapeHtml(mark.victim.name)} · stay behind them for ${STEAL_SECONDS} s`;
@@ -1186,6 +1209,66 @@ export class Hud {
     }
   }
 
+  // ---- the runner (see sim/rules/runners.ts) ----------------------------------
+
+  /** How long a run still lasts, and what is at stake. */
+  private runStakes(r: RunSpot): string {
+    return `<b class="run">Runner</b> · <b>${fmt(r.until - this.sim.time)}</b> left · <b>◉ ${r.pot}</b> in the pot`;
+  }
+
+  private runnerText(r: RunSpot): string {
+    const { sim } = this;
+    if (sim.time < r.startsAt) return `<b class="run">Run!</b> Nobody can catch you for <b>${Math.ceil(r.startsAt - sim.time)} s</b>. You are faster than all of them: stay free for ${RUN_SECONDS} s and the pot is yours`;
+    const pay = sim.runPay(r);
+    const after = sim.chasers(r, RUN_NEAR).length;
+    return (
+      `${this.runStakes(r)} · ` +
+      (sim.runLingers(r)
+        ? `<span class="warn">you have been here for over ${RUN_LINGER} s: move on, or the pot does not grow</span>`
+        : pay
+          ? `<b>+${pay}</b> every ${RUN_PAY_SECONDS} s${pay > this.here.run ? ', double with someone this close!' : `, double with someone within ${RUN_CLOSE} m`} · ${after} within ${RUN_NEAR} m`
+          : `<span class="warn">nobody within ${RUN_NEAR} m: the pot does not grow. Go and tease someone</span>`) +
+      ` · one touch and you keep only ${Math.round(RUN_KEEP * 100)}%`
+    );
+  }
+
+  private chaserText(r: RunSpot, runner: Player): string {
+    const { sim, me } = this;
+    if (sim.time < r.startsAt) return `<b class="run">Runner</b> · ${escapeHtml(runner.name)} put on the swift shoes, and has a head start of ${Math.ceil(r.startsAt - sim.time)} s: spread out!`;
+    const helps = within(me.pos, runner.pos, RUN_SHARE);
+    return (
+      `${this.runStakes(r)} · ${escapeHtml(runner.name)} is faster than you: do not run behind them, <b>cut them off together</b>. One touch is enough` +
+      ` · everyone within ${RUN_SHARE} m of the catch shares ${Math.round((1 - RUN_KEEP) * 100)}%${helps ? ' <b>(you are)</b>' : ''}`
+    );
+  }
+
+  /** Where the nearest shoes lie, for the status line when nothing else is going on. */
+  private nearestShoesText(): string {
+    const { sim, me } = this;
+    const r = sim.runs.filter((x) => x.nextAt === null && x.runner === null).sort((a, b) => dist(me.pos, a.pos) - dist(me.pos, b.pos))[0];
+    return r ? `<span class="run">Swift shoes</span>: ${this.where(r.pos)}. ` : '';
+  }
+
+  private runSeq = 0;
+  /** How a run you had to do with ended: a banner. */
+  private runNews() {
+    const { sim, me } = this;
+    for (const e of sim.events) {
+      if (e.seq <= this.runSeq) continue;
+      this.runSeq = e.seq;
+      if (sim.time - e.t > 3) continue;
+      const name = (i: number) => escapeHtml(sim.player(e.involves[i])?.name ?? 'Someone');
+      if (e.type === 'run' && e.involves[0] === me.id) this.pop(`Run!<br><small>Stay out of everyone's hands for ${RUN_SECONDS} seconds</small>`);
+      else if (e.type === 'runWon' && e.involves[0] === me.id) this.pop(`You outran everyone: ◉ ${/\+(\d+)/.exec(e.text)?.[1] ?? 0}!`);
+      else if (e.type === 'runLost' && e.involves[0] === me.id) this.pop('You lost the swift shoes<br><small>You keep half of the pot</small>', 'threat');
+      else if (e.type === 'runCaught' && e.involves.includes(me.id)) {
+        const [, kept, each] = /keeps (\d+): (\d+) coins/.exec(e.text) ?? [];
+        if (e.involves[1] === me.id) this.pop(`${name(0)} caught you<br><small>You keep ◉ ${kept}</small>`, 'threat');
+        else this.pop(`${e.involves[0] === me.id ? 'You' : name(0)} caught ${name(1)}${+each > 0 ? `: ◉ ${each} for you!` : ': the pot was still empty'}`);
+      }
+    }
+  }
+
   private celebrate(t: Totem) {
     // No banner: the sound and sparkles are enough.
     this.onFound(t);
@@ -1407,6 +1490,8 @@ export class Hud {
       drawIcon(ctx, ICONS.crown, tx(at.x), tz(at.z), 0.95 * k, CROWN);
       ctx.globalAlpha = 1;
     }
+    // The swift shoes, while nobody runs in them.
+    for (const run of sim.runs) if (run.nextAt === null && (run.runner === null || debug)) drawIcon(ctx, ICONS.shoes, tx(run.pos.x), tz(run.pos.z), 0.9 * k, ICON_COLORS.shoes);
     // Keep-up fields, and the ball when one is in the air.
     for (const f of sim.fields) {
       const a = f.arena;

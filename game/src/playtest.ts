@@ -63,6 +63,11 @@ export const PLAYTESTS: Playtest[] = [
     help: 'A crown lies some way ahead of you, and seven AI players come for it from all around. You are the closest. Take it (E) and hide (C) while they look for you, or find whoever has it.',
   },
   {
+    id: 'runner',
+    label: 'Runner',
+    help: 'Swift shoes lie just ahead of you, and five AI players stand around. Press E to put the shoes on: you are faster than all of them, and the pot grows while they are after you. Stay free for a minute and a half and it is all yours. Or let someone else take them, and help to close every way out.',
+  },
+  {
     id: 'herding',
     label: 'Herding deer',
     help: 'A herd of deer close by, and four cooperative AI players who come to surround it. Take a side of the circle, close in with them, and shoot a cornered deer from close by. Or sneak up on one while the herd has its backs to you, and keep still when one looks your way. You and two of them have a bow: mind who stands behind the deer.',
@@ -154,6 +159,8 @@ function setUp(id: string, sim: Sim, opts: PlaytestOptions): PlaytestRun {
       return fightTest(sim, opts);
     case 'crown':
       return crownTest(sim, opts);
+    case 'runner':
+      return runnerTest(sim, opts);
     case 'herding':
       return herdingTest(sim, opts);
     case 'crowded':
@@ -253,6 +260,25 @@ function crownTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
   for (const [k, b] of botProfiles(7).entries()) {
     const p = sim.addPlayer({ name: b.name, color: b.color, skills: b.skills, pos: around(k + 1, radius + 34) });
     ai.add(p, b.personality).only = 'crown';
+  }
+  return { me, look: heading(sub(center, me.pos)), step: (dt) => ai.update(dt) };
+}
+
+// ---- the runner -----------------------------------------------------------------
+
+/** Swift shoes a few steps ahead of you, and five bots around them who play nothing else. They give you some time to take the shoes. */
+function runnerTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
+  const w = sim.world;
+  const rng = new Rng((Math.random() * 1e9) | 0);
+  const ai = new AIDirector(sim, (Math.random() * 1e9) | 0);
+  if (!sim.runs.length) sim.setUpRuns((Math.random() * 1e9) | 0, { runs: 1 });
+  const center = sim.runs[0].pos;
+  const start = rng.range(0, Math.PI * 2);
+  const around = (k: number, d: number) => w.findLand(rng, add(center, scale(fromHeading(start + (k / 6) * Math.PI * 2), d)), 0, 4);
+  const me = sim.addPlayer({ name: opts.humanName, color: 0xffc83d, skills: opts.humanSkills, isHuman: true, pos: around(0, 7), tag: opts.humanTag ?? undefined });
+  for (const [k, b] of botProfiles(5).entries()) {
+    const p = sim.addPlayer({ name: b.name, color: b.color, skills: b.skills, pos: around(k + 1, 36) });
+    ai.add(p, b.personality).only = 'run';
   }
   return { me, look: heading(sub(center, me.pos)), step: (dt) => ai.update(dt) };
 }

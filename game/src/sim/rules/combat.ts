@@ -176,9 +176,9 @@ export class CombatRules extends OnSim {
     return !p.ghost && this.time < p.stunnedUntil;
   }
 
-  /** Whether a stone would stun them: not again until a while after the last stun. */
+  /** Whether a stone would stun them: not again until a while after the last stun, and never in the swift shoes (one stone would be enough to catch them). */
   canBeStunned(this: Sim, p: Player): boolean {
-    return this.canBeHit(p) && (p.stunnedUntil === 0 || this.time >= p.stunnedUntil + STUN_IMMUNE);
+    return this.canBeHit(p) && !p.run && (p.stunnedUntil === 0 || this.time >= p.stunnedUntil + STUN_IMMUNE);
   }
 
   /**

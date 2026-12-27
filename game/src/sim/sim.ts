@@ -18,6 +18,7 @@ import {
   COINS_PER_FLYING_PIGEON,
   COINS_PER_PASS,
   COINS_PER_PIGEON,
+  COINS_PER_RUN,
   DUEL_STAKE,
   emptyInput,
   EventKind,
@@ -70,6 +71,7 @@ export function payIn(zone: Zone) {
     pass: zonePay(zone, 'cooperativeSafe', COINS_PER_PASS),
     crown: zonePay(zone, zone.riskyCrowns ? 'competitiveRisky' : 'competitiveSafe', COINS_PER_CROWN),
     mushroom: zonePay(zone, 'competitiveSafe', COINS_PER_MUSHROOM),
+    run: zonePay(zone, 'competitiveSafe', COINS_PER_RUN),
     deer: zonePay(zone, 'cooperativeSafe', COINS_PER_DEER),
     glass: zonePay(zone, 'competitiveSafe', COINS_PER_GLASS),
     // What is taken from other players, at most (see takeCoins).
@@ -92,6 +94,7 @@ export interface SimOptions {
   shootSpots?: number;
   ballFields?: number;
   crowns?: number;
+  runs?: number;
   totems?: Partial<Record<TotemKind, number>>;
   storms?: StormKind[];
 }
@@ -142,6 +145,7 @@ export class Sim {
     this.setUpHerds(seed, opts);
     this.setUpStorms(seed, opts);
     this.setUpUpkeep(seed);
+    this.setUpRuns(seed, opts);
   }
 
   /** What everything pays at a spot: what its zone pays (see payIn). */
@@ -179,6 +183,7 @@ export class Sim {
       pickTarget: null,
       pickProgress: 0,
       crown: null,
+      run: null,
       kite: null,
       steal: null,
       robbed: null,
@@ -320,6 +325,7 @@ export class Sim {
     this.stepBlooms();
     this.stepMushrooms();
     this.stepCrowns();
+    this.stepRuns();
     this.stepKites();
     this.stepStorms();
     this.stepUpkeep();

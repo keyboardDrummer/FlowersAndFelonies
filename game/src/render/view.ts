@@ -120,6 +120,7 @@ import { Boot } from '../sim/boots';
 import { buildMushroom, ROTTEN_MAT } from './mushrooms';
 import type { Mushroom } from '../sim/mushrooms';
 import { buildCrown } from './crown';
+import { buildSwiftShoe, RunnerView } from './runner';
 import { CrownSpot } from '../sim/crown';
 import { buildDeer, DeerModel } from './deer';
 import {
@@ -570,6 +571,8 @@ export class WorldView {
   private arrowViews: THREE.Group[] = [];
   private pigeonViews = new Map<number, PigeonView>();
   private shootMarkers: GameMarker[] = [];
+  /** The swift shoes, and the light over whoever runs in them. */
+  private readonly runner = new RunnerView(this.scene);
   /** The hidden crowns: the crown itself, and a glow around it on the ground. */
   private crownViews: { crown: THREE.Group; glow: THREE.Sprite }[] = [];
   /** Weapons on the ground, by id. */
@@ -1985,7 +1988,7 @@ export class WorldView {
       if (p.kite !== null) pv.armR.rotation.x = pv.armL.rotation.x = -2.5 + Math.sin(time * 3 + p.id) * 0.12;
       pv.head.rotation.y = mix(0, peek, peek * 0.3);
       // Dress first: the quest looks then take off a hat or what is on the back.
-      this.dress(pv, p.outfit, p.boots ?? 'runner');
+      this.dress(pv, p.outfit, p.boots ?? 'runner', !!p.run);
       this.poseGear(p, pv, dt);
       for (const f of pv.flappers) f.obj.rotation.y = f.side * (0.35 + Math.sin(time * (p.ghost ? 3 : 2 + speed)) * 0.3);
       // A sneaking player is drawn see-through. Put the solid look back before a ghost
@@ -2079,6 +2082,16 @@ export class WorldView {
     }
 
     this.drawCrowns(time);
+    this.runner.update(
+      sim.runs,
+      this.viewer.id,
+      (r) => {
+        // Over the runner as they are drawn (which is smoother than where they are), otherwise over the shoes.
+        const root = r.runner === null ? undefined : this.players.get(r.runner)?.root;
+        return root?.visible ? { at: root.position, y: root.position.y } : { at: this.near(r.pos), y: w.groundAt(r.pos) };
+      },
+      time,
+    );
     this.updateMushrooms(me, dt, time);
     this.updateDeer(me, dt, time);
     this.updateBloomDebug();
@@ -2211,6 +2224,8 @@ export class WorldView {
       else if (e.type === 'disarm') this.burst(e.at, y + 1.2, [0xffd54a, 0xfff2b0, 0xdfe5ec], 30, 5, 9);
       else if (e.type === 'glint') this.burst(e.at, y + 1.4, [0xffd23f, 0xfff2b0, 0xffffff], 40, 4, 1.5, 1.3);
       else if (e.type === 'crown') this.burst(e.at, y + 1.2, [0xffd23f, 0xfff2b0], 24, 3, 3);
+      else if (e.type === 'run' || e.type === 'runWon') this.burst(e.at, y + 0.6, [0x1fe0c0, 0xffffff], e.type === 'run' ? 24 : 60, 4, 4, 1.2);
+      else if (e.type === 'runCaught') this.burst(e.at, y + 1.2, [0x1fe0c0, 0xffd23f, 0xffffff], 40, 5, 7, 1.2);
       else if (e.type === 'block') this.burst(e.at, y + 1.1, [0xfff2b0], 10, 4, 6);
       else if (e.type === 'bikeEnd') this.burst(e.at, y + 0.5, [0x1f9e8f, 0xc9d1d9, 0x2b2b33], 34, 4, 9, 1.6);
       else if (e.type === 'zeppelinHit') this.burst(e.at, e.y ?? y, [0xfff3df, 0xe6b23c, 0x4a3020], 16, 4, 7, 1.8);
@@ -2895,8 +2910,8 @@ export class WorldView {
   }
 
   /** Puts the player's clothes and boots on the model when they changed. */
-  private dress(pv: PlayerView, outfit: Outfit, boots: Boot) {
-    const key = [boots, ...SLOTS.map((s) => outfit[s] ?? '')].join('|');
+  private dress(pv: PlayerView, outfit: Outfit, boots: Boot, runs: boolean) {
+    const key = [boots, runs, ...SLOTS.map((s) => outfit[s] ?? '')].join('|');
     if (key === pv.outfitKey) return;
     pv.outfitKey = key;
     for (const o of pv.outfit) o.removeFromParent();
@@ -2925,6 +2940,10 @@ export class WorldView {
       const boot = buildBoot(boots, side, !!outfit.feet);
       leg.add(boot);
       pv.outfit.push(boot);
+      if (!runs) continue;
+      const swift = buildSwiftShoe(side);
+      leg.add(swift);
+      pv.outfit.push(swift);
     }
     // A hat hides the sprout, and a halo floats over the hat.
     pv.sprout.visible = !outfit.hat;

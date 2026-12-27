@@ -251,6 +251,8 @@ export interface Player {
   combo: { step: number; until: number } | null;
   /** Wearing the crown (see crown.ts). */
   crown: Crowned | null;
+  /** Wearing the swift shoes: faster than everyone, and everyone is after them (see runners.ts). */
+  run: true | null;
   stats: { picked: number; trampled: number; kills: number; deaths: number; pigeons: number; disarms: number };
   input: PlayerInput;
 }
@@ -336,6 +338,10 @@ export type EventType =
   | 'gather'
   | 'survival'
   | 'reveal'
+  | 'run'
+  | 'runCaught'
+  | 'runLost'
+  | 'runWon'
   | 'steal'
   | 'robbed'
   | 'lightning'

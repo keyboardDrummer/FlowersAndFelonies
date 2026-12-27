@@ -180,6 +180,7 @@ Everything a game pays is **base × zone multiplier** for its type of game (`zon
 | Keep-up catch | 10 × min(streak + 1, 3), to both the passer and the catcher | cooperative safe |
 | Deer killed | 60, to every player within 22 m and every archer whose shot it dodged in the last 2 s | cooperative safe |
 | Hidden crown | 20 every 2 s for the wearer while someone else is within 45 m of them, double with one within 6 m, nothing after 8 s in one place. With bots, each player earns about 250 a minute with 2 players, 70 with 4 and 50 with 8, and keeps the crown for 58, 53 and 42 s. Outside the start zone whoever takes it also takes what it paid the one before | competitive safe at the start; competitive risky elsewhere |
+| Runner | into a pot: 10 every 2 s while someone is within 25 m of the runner, double with one within 8 m, for 90 s. All of it for a runner who stays free; caught, they keep half and everyone within 15 m shares the rest. With bots who play nothing else a pot is about 870 with one after them, 640 with four and 490 with five (start zone, 2026-12-27): with the time between runs that is some 240 a minute each for 2 players and 75 for 5, about what the hidden crown pays | competitive safe |
 | Mushroom | 50 to whoever finishes picking it first (5 s) | competitive safe |
 | Kill on a devil's quest | from the victim: 20% of their coins, at least 20 and at most 100 (see *Theft*) | competitive dangerous |
 | Angel kills or disarms a devil | from the devil: 60 | competitive dangerous |

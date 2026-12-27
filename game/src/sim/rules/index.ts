@@ -25,6 +25,7 @@ import { PickpocketRules } from './pickpocketing';
 import { PigeonRules } from './pigeons';
 import { RevengeRules } from './revenge';
 import { RoadRules } from './roads';
+import { RunnerRules } from './runners';
 import { SenseRules } from './senses';
 import { ShackRules } from './shacks';
 import { ShoppingRules } from './shopping';
@@ -56,6 +57,7 @@ export * from './pickpocketing';
 export * from './pigeons';
 export * from './revenge';
 export * from './roads';
+export * from './runners';
 export * from './senses';
 export * from './shacks';
 export * from './shopping';
@@ -88,6 +90,7 @@ export const RULES = [
   PigeonRules,
   RevengeRules,
   RoadRules,
+  RunnerRules,
   SenseRules,
   ShackRules,
   ShoppingRules,
@@ -121,6 +124,7 @@ export interface AllRules
     PigeonRules,
     RevengeRules,
     RoadRules,
+    RunnerRules,
     SenseRules,
     ShackRules,
     ShoppingRules,

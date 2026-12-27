@@ -220,6 +220,20 @@ import {
   WET_GRIP,
 } from './sim/storm';
 import { KITE_LEG, KITE_REACH, KITE_STRING } from './sim/kites';
+import {
+  COINS_PER_RUN,
+  RUN_CLOSE,
+  RUN_CLOSE_PAY,
+  RUN_GAP,
+  RUN_HEAD_START,
+  RUN_KEEP,
+  RUN_LINGER,
+  RUN_NEAR,
+  RUN_PAY_SECONDS,
+  RUN_SECONDS,
+  RUN_SHARE,
+  RUN_SPEED,
+} from './sim/rules/runners';
 
 const r2 = (n: number) => (Math.round(n * 100) / 100).toString();
 const at = (rank: number): Skills => ({ sight: rank, sixthSense: rank, running: rank });
@@ -308,7 +322,7 @@ function sneakTimeline(): string {
 const GAME_TYPES: [GameType, string, string][] = [
   ['soloSafe', 'Solo, safe', 'flower hunt, pigeon shoot'],
   ['cooperativeSafe', 'Cooperative, safe', 'keep-up, herding'],
-  ['competitiveSafe', 'Competitive, safe', 'mushrooms; the hidden crown in the Meadows'],
+  ['competitiveSafe', 'Competitive, safe', 'the runner; mushrooms; the hidden crown in the Meadows'],
   ['competitiveRisky', 'Competitive, risky', 'pickpocketing: what a thief takes; the hidden crown outside the Meadows'],
   ['competitiveDangerous', 'Competitive, dangerous', 'devil, angel and survival quests, duels'],
 ];
@@ -319,7 +333,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
     title: 'Basics',
     html: () => `
       <p>Flowers &amp; Felonies is one big landscape full of small games that everyone plays at the same time. You walk from
-      game to game: <b>flower hunts</b>, <b>pigeon shoots</b>, <b>hidden crowns</b> and <b>keep-up fields</b>, chase <b>mushrooms</b>, herd <b>deer</b>, plus <b>totems</b> that hand out
+      game to game: <b>flower hunts</b>, <b>pigeon shoots</b>, <b>hidden crowns</b>, <b>runners</b> to catch and <b>keep-up fields</b>, chase <b>mushrooms</b>, herd <b>deer</b>, plus <b>totems</b> that hand out
       quests to fight or to stop fights. AI players play by the same rules as you and fill the free places.
       They only attack when a kill pays them coins: on a devil's or angel's quest, in a duel or a revenge, or for a survivor's bounty. One exception: an armed lone wolf kills you when you crowd it (see <i>Flower hunt</i>).</p>
       <p>There are no teams: everyone plays for themselves. Your goal is to earn <b>coins</b> (◉). They are your score: they show on your
@@ -352,6 +366,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>${iconTag('deer')}Deer: only while you can see them</li>
         <li>${iconTag('pigeon')}Pigeon shoot: where a flock of pigeons is now</li>
         <li>${iconTag('crown')}Hidden crown: where it lies, or where it was taken or last glinted, fading as that gets older</li>
+        <li>${iconTag('shoes')}Swift shoes, while nobody runs in them</li>
         <li>${iconTag('ball')}Keep-up field, and the ball while it is in the air</li>
         <li>${iconTag('devil')}Devil totem ${iconTag('angel')}Angel totem ${iconTag('survival')}Survival totem ${iconTag('revive')}Revival totem (ghosts only) ${iconTag('judge')}Judge totem (ghosts only) ${iconTag('law')}Law totem</li>
         <li>Buildings, as tiles with a sign: ${SHACKS.map((b) => `${buildingTag(b)}${b.name.toLowerCase()}`).join(' ')}. Ghosts see only markets. A white rim means you built it</li>
@@ -383,7 +398,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
             `<tr><td>${label} <small>(${games})</small></td>${ZONES.map((z) => `<td>×${z.multiplier[type]}</td>`).join('')}</tr>`,
         ).join('')}
       </table>
-      <p>This manual gives the pay at ×1. Bringing down a shack pays the same everywhere. The Meadows have no devil, angel or survival totems. They are a smaller map (260 × 260 m instead of 320 × 320 m), with three blooms, three pigeon shoots, three keep-up fields, two hidden crowns and two herds of deer.</p>
+      <p>This manual gives the pay at ×1. Bringing down a shack pays the same everywhere. The Meadows have no devil, angel or survival totems. They are a smaller map (260 × 260 m instead of 320 × 320 m), with three blooms, three pigeon shoots, three keep-up fields, two hidden crowns, one pair of swift shoes and two herds of deer.</p>
       <h4>No zone is a safe zone</h4>
       <p>Anyone can attack anyone, in every zone. What differs is whether it is worth it, and how well you can see it coming.
       In the Meadows only <b>AI players</b> hold back: they kill nobody there, unless you call for a duel.</p>
@@ -591,6 +606,21 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>You can carry the crown anywhere. You lose it only when someone takes it, when you get on a bike or zeppelin, or when you die: then it falls where you were, for anyone to take.</li>
         <li>Outside the Meadows the crown is a <b>risky</b> game: whoever takes it off your head also takes <b>all it paid you</b> since you got it. Keep it until it disappears, and the coins are yours.</li>
         <li>From when it is first taken, a crown lasts <b>${CROWN_STAY / 60} minutes</b>, however often it is stolen. Then it disappears, and a new one comes up somewhere else, away from everyone.</li>
+      </ul>
+      <h4>${iconTag('shoes')}Runner</h4>
+      <p>One player is faster than everyone, and the others have to work together to catch them. It happens anywhere on the map, and you can join or leave at any time.</p>
+      <ol>
+        <li>Press <kbd>E</kbd> at the <b>swift shoes</b> to put them on. You walk and sprint <b>${pct(RUN_SPEED - 1)} faster</b> than usual, and for ${RUN_HEAD_START} s nobody can catch you.</li>
+        <li>With someone within ${RUN_NEAR} m after you, ${COINS_PER_RUN} coins go into <b>the pot</b> every ${RUN_PAY_SECONDS} s, and ×${RUN_CLOSE_PAY} with someone within ${RUN_CLOSE} m. Far away from everyone, or more than ${RUN_LINGER} s in one place, it does not grow.</li>
+        <li>Stay free for <b>${RUN_SECONDS} s</b> and the whole pot is yours.</li>
+        <li>One touch and you are caught: you keep ${pct(RUN_KEEP)}, and everyone within ${RUN_SHARE} m of the catch shares the rest, whoever made the touch.</li>
+      </ol>
+      <ul>
+        <li>A light over the runner shows everyone where they are, so they cannot hide or sneak.</li>
+        <li><b>Catching</b>: running behind them never works. Spread out around them, and close in when there is no way out left. Rivers help.</li>
+        <li><b>Running</b>: you still get tired. Your sprint comes back slowly, also while you walk. Watch what is behind you!</li>
+        <li>A slingshot stone does not stop the runner, and nobody can catch them from a bike.</li>
+        <li>If the runner dies, or gets on a bike or a zeppelin, they keep ${pct(RUN_KEEP)} and the rest is gone. New shoes come up somewhere else ${RUN_GAP} s after a run.</li>
       </ul>
       <h4>${iconTag('ball')}Keep-up</h4>
       <ol>
@@ -943,6 +973,11 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <tr><th>Hidden crown</th><th></th></tr>
         <tr><td>Every ${CROWN_PAY_SECONDS} s with the crown, with someone else within ${CROWN_HUNT} m</td><td class="pts">+${COINS_PER_CROWN}</td></tr>
         <tr><td>The same, with one of them within ${CROWN_CLOSE} m</td><td class="pts">+${COINS_PER_CROWN * CROWN_CLOSE_PAY}</td></tr>
+        <tr><th>Runner</th><th></th></tr>
+        <tr><td>Into the pot every ${RUN_PAY_SECONDS} s, with someone within ${RUN_NEAR} m after the runner</td><td class="pts">+${COINS_PER_RUN}</td></tr>
+        <tr><td>The same, with one of them within ${RUN_CLOSE} m</td><td class="pts">+${COINS_PER_RUN * RUN_CLOSE_PAY}</td></tr>
+        <tr><td>The runner stays free</td><td class="pts">the whole pot</td></tr>
+        <tr><td>The runner is caught: for them, and shared by everyone around</td><td class="pts">half each</td></tr>
         <tr><th>Keep-up</th><th></th></tr>
         <tr><td>A catch, to the passer and the catcher each</td><td class="pts">+${COINS_PER_PASS}</td></tr>
         <tr><td>The second catch in a row of the same ball</td><td class="pts">+${COINS_PER_PASS * 2} each</td></tr>

@@ -77,6 +77,11 @@ export const ICONS = {
     { d: 'M-5.2 -0.2L-0.2 -5.2', color: DARK, line: 0.9, inner: true },
     { d: 'M-7 6.4H0', line: 2 },
   ],
+  shoes: [
+    { d: 'M-3.4 -5.4H1.2V-1C2.4 0.8 6.8 0.6 6.8 3.4V4.6H-3.4Z' },
+    { d: 'M-3.4 5.6H6.8', color: LIGHT, line: 1.4, inner: true },
+    { d: 'M-7.6 -3H-4.8M-8 0H-4.8M-7.6 3H-4.8', line: 1.1 },
+  ],
   storm: [
     { d: 'M-4.4 1.6A3.2 3.2 0 0 1 -4.2 -4.4A4.6 4.6 0 0 1 4 -4.8A3.3 3.3 0 0 1 4.6 1.6Z', color: '#e6ebf2' },
     { d: 'M0.8 0L-2.6 4.2H-0.4L-1.4 7.8L2.8 3H0.6L2 0Z', color: '#ffe14d' },
@@ -90,7 +95,7 @@ export type IconId = keyof typeof ICONS;
 
 /** Their usual colours. */
 export const ICON_COLORS: Record<IconId, string> = {
-  crown: '#ffc21a', flower: '#ff5fa2', pigeon: '#ff9f40', ball: '#b388ff', mushroom: '#e8262c', deer: '#a8672f', storm: '#e6ebf2', contract: '#ffe9b0',
+  crown: '#ffc21a', flower: '#ff5fa2', pigeon: '#ff9f40', ball: '#b388ff', mushroom: '#e8262c', deer: '#a8672f', shoes: '#1fe0c0', storm: '#e6ebf2', contract: '#ffe9b0',
   devil: '#ff3b30', angel: '#ffd54a', revive: '#5ff0ff', survival: '#ff8a1f', judge: '#e6ecff', law: '#4d8dff',
 };
 /** One of these in a text. */

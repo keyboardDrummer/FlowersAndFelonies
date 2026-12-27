@@ -534,6 +534,10 @@ function run(
         : e.type === 'glint' ? (byMe || close(e.at, 40) ? 'glint' : null)
         : e.type === 'crownDrop' ? (byMe || close(e.at, 40) ? 'drop' : null)
         : e.type === 'crownGone' ? (close(e.at, 40) ? 'end' : null)
+        : e.type === 'run' ? (byMe ? 'quest' : close(e.at, 40) ? 'horn' : null)
+        : e.type === 'runCaught' ? (e.involves[1] === me.id ? 'gasp' : mine ? 'loot' : close(e.at, 40) ? 'end' : null)
+        : e.type === 'runWon' ? (byMe ? 'loot' : close(e.at, 40) ? 'end' : null)
+        : e.type === 'runLost' ? (byMe || close(e.at, 40) ? 'drop' : null)
         : e.type === 'mushroom' ? (byMe ? 'loot' : null)
         : e.type === 'deer' ? (mine ? 'loot' : null)
         : e.type === 'glass' ? (byMe ? 'loot' : null)
@@ -606,6 +610,7 @@ function run(
     music.mood = until < Infinity
       ? until - sim.time < 10 ? 'urgent' : 'hunt'
       : g ? (g.timeLeft < 15 ? 'urgent' : 'hunt')
+      : me.run ? 'urgent'
       : me.crown || rally || sim.growingFlowers().some((f) => sim.canSee(me, f)) || sim.mushrooms.some((m) => sim.canSeeMushroom(me, m)) ? 'hunt'
       : 'calm';
     // A song you just bought goes straight on the radio.

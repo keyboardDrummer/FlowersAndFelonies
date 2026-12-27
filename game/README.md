@@ -94,10 +94,11 @@ The three zones of the [designer guide](../designerGuide.md#zones) are separate 
 | --- | --- | --- | --- |
 | Look | A bright spring day: blossom, petals, clouds | A desert cut by deep canyons, with green oases of acacias and palms, cacti and pillars of red rock | A frozen forest: fog, snow, ice crystals and rivers of lava |
 | Flower blooms / pigeon shoots / keep-up fields / hidden crowns | 3 / 3 / 3 / 2 | 1 / 1 / 3 / 4 | 1 / 1 / 1 / 4 |
+| Swift shoes (runner) | 1 | 1 | 1 |
 | Devil / angel / survival totems | none | 1 / 1 / 1 | 5 (for packs) / 0 / 1 |
 | Solo safe games pay (flower hunt, pigeon shoot) | ×1 | ×1.5 | ×3 |
 | Herds of deer | 2 | 2 | 1 |
-| Cooperative and competitive safe games pay (keep-up, herding, hidden crown, mushrooms) | ×1 | ×1.5 (the hidden crown is risky there: ×1) | ×2.5 (the hidden crown: ×2) |
+| Cooperative and competitive safe games pay (keep-up, herding, hidden crown, runner, mushrooms) | ×1 | ×1.5 (the hidden crown is risky there: ×1) | ×2.5 (the hidden crown: ×2) |
 | A pickpocket takes | ×1 | ×1 | ×2 |
 | Whoever takes a crown from someone also takes what it paid them (`riskyCrowns`) | no | yes | yes |
 | Bots pick pockets (`thieves`) | a little (0.35) | sometimes (0.5) | often (1) |
@@ -167,6 +168,22 @@ The start zone is a smaller map, 260 × 260 m instead of 320 × 320 m, with thre
 | Losing it | Getting on a bike or dying drops it. From when it is first taken it lasts 5 minutes, however often it is stolen. Then it disappears, and 8 s later a new one comes up elsewhere, at least 50 m from every living player if there is room |
 | Bots | Know only what they see. Seekers fan out and circle bush after bush, always moving, and run to a glint. With the crown they dash far away while unseen, run from whoever sees them, and keep slipping from bush to bush |
 | Playtest | `Hidden crown` in the Playtests menu starts you about 30 m from a crown, with seven bots further off on all sides |
+
+## Runner
+
+| Topic | What it does |
+| --- | --- |
+| Idea | One player is faster than everyone and is paid for staying free; the others have to work together to catch them. No arena. The rules and numbers are in `src/sim/rules/runners.ts` |
+| Start | E at the swift shoes on the ground. Nobody can catch the runner in the first 5 s |
+| Speed | 25% faster, walking and sprinting. The runner starts with the stamina they had; from then on the whole bar can fill, whatever their boots, slowly (0.15 s of sprint per second) but also while walking. The shoes go over any boots. No sneaking: a light over the runner shows everyone where they are |
+| The pot | 10 coins every 2 s with someone alive and on foot within 25 m, double with one within 8 m; nothing after 4 s within 4 m of one place. It is paid out at the end, so nobody loses coins they had |
+| Catching | One touch (1.4 m between their middles). The runner keeps half the pot; everyone within 15 m of the catch shares the rest |
+| Winning | Free for 90 s after the head start: the whole pot |
+| Other ends | Dying, or getting on a bike or zeppelin: half the pot, the rest is gone. New shoes come up elsewhere 15 s later, at least 20 m from every living player if there is room |
+| Not on their own | A slingshot stone does not stop the runner, and a rider cannot catch them |
+| Why 25% | On open land *n* players leave a runner no way out as long as the runner is at most 1 / sin(π / *n*) times as fast: 1.15 for three, 1.41 for four. With bots, one chaser catches the runner in 0 to 6% of the runs, three in 6 to 44%, four in 0 to 31% and five in 38 to 69% (two maps per zone, 16 runs each) |
+| Bots | `src/sim/runnerBot.ts`. In the shoes: the way with the most room, close enough to someone for the double pay. After a runner: the nearest one drives them, the others spread around them, and all close in once no wide way out is left. Humans count as part of the circle |
+| Playtest | `Runner` in the Playtests menu: the shoes a few steps ahead of you, and five bots around |
 
 ## Pigeon shoot
 
