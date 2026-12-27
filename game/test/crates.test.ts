@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { Guest, makeSnapshot } from '../src/net';
 import { AIDirector, BOT_TYPES } from '../src/sim/ai';
 import {
   COINS_PER_CRATE,
@@ -185,6 +186,26 @@ describe('crates of goods', () => {
     ann.pos = { ...waiting.pos };
     run(sim, 0.1, [[ann, { interact: true }]]);
     expect(ann.crate).not.toBe(null);
+  });
+
+  it('reach the other players of a multiplayer game, and go on when another browser takes over as host', () => {
+    const { sim, ann, away } = setup();
+    const c = pickUp(sim, ann);
+    run(sim, CRATE_EVERY);
+    const mirror = new Sim(sim.world, 9, quiet);
+    new Guest().apply(mirror, JSON.parse(JSON.stringify(makeSnapshot(sim))));
+    expect(mirror.crates).toEqual(sim.crates);
+    const me = mirror.player(ann.id)!;
+    expect(mirror.crateOf(me)!.id).toBe(c.id);
+    expect(mirror.handsFree(me)).toBe(false);
+    mirror.resumeAsHost(sim.counters());
+    const ids = new Set(mirror.crates.map((x) => x.id));
+    run(mirror, CRATE_EVERY * 2 + 1);
+    expect(mirror.crates.length).toBeGreaterThan(ids.size);
+    expect(new Set(mirror.crates.map((x) => x.id)).size).toBe(mirror.crates.length);
+    me.pos = { ...away.pos };
+    run(mirror, 0.1);
+    expect(me.coins).toBeGreaterThan(0);
   });
 
   it('a kill of someone with a crate pays, even if they have no coins', () => {

@@ -52,6 +52,7 @@ still to be confirmed or scrapped. Commands run in `game/`; `x.test.ts` means `n
 | V1 | In the start zone there are usually three villages, spread over the map, of different owners, and no village sells nearly everything | decided (three, spread out); the rest proposed | `npm run tune:villages` | **Half the time** (2026-12-27, 48 games of 20 min): three or more 49% ± 4, two or more 88%, 2.4 on average; the best selling village sold 45%. See *Two markets and dearer bows*. Before that, **not yet**. With upkeep (2026-12-25, 12 games of 20 min): three or more 25% of the time (0 to 56% per game), two or more 70% (36 to 100%), 1.9 on average; with three, the closest two are 104 m apart; the best selling village sold 58%. Before upkeep: **not yet** (2026-12-24, bots, 16 games of 30 min, without storm kites; with light and big storms, 12 games of 20 min: 34%, and two or more 79%): three or more 28% of the time (10 to 50% per game), two or more 78%; 2.0 on average. With three, the closest two are 94 m apart (random places: 66 m, the best possible: 135 m). The best selling village sold 43%. Before (two smithies and bowyers, 75 m apart), same games: three or more 12%, two or more 65% of the time (23 to 88% per game), 1.7 on average; the best selling village sold 46%; with storm kites added to that, same games: two or more 70% of the time (31 to 98%), 1.8 on average, 52%. When lightning aimed at buildings, same games: 70% (29 to 99%). Without thieves, 8 games: 83% (63 to 100%), 2.0 on average, 109 m to the next; the best selling village sold 51%. When bots built where they happened to be: 13% of the time |
 | V2 | There are two villages or more most of the time in every zone | decided | `ZONE=average npm run tune:villages` (or `warzone`) | Holds (2026-12-27, bots, 24 to 48 games of 20 min): 88% of the time at the start, 85% in the average zone (3 or more: 49%), 62% in Frozen Hell (3 or more: 14%). With upkeep (2026-12-25, bots, 12 games of 20 min): held, in Frozen Hell barely. 70% of the time at the start, 74% in the average zone (3 or more: 35%), 54% in Frozen Hell (3 or more: 4%; 13 to 83% per game); 12 other games there, before the mixed world was merged, gave 64%. Before upkeep: held (2026-12-24, bots, 12 games of 20 min): 80% of the time in the average zone (3 or more: 29%), 66% in Frozen Hell with packs of devils (3 or more: 24%; 32 to 100% per game). It was 85% and 47% there when villages were at war and there was one devil totem. With bots building in villages but no more shops than before: 57% and 33% |
 | V3 | In Frozen Hell packs of devils raid villages: most packs of bots get to one, and bring shops down. Nothing schedules a raid | decided | `ZONE=warzone npm run tune:villages` | Holds (2026-12-24, bots, 12 games of 20 min): 17 packs a game of 27 min, of 2.2 devils (35% of 3 or more); 75% get where they go; 1.2 buildings lost a minute, nearly all to devils. Only 0.5 of 9.4 kills a minute are of someone of another village. The biggest village has 20 of the 29 who belong to one |
+| T1 | Crates of goods go from town to town in every zone, and shops, villages and incomes stay as they were | goods and robbing decided; the numbers proposed | `npm run tune:villages`, against `CRATES=off` on the same seeds (and `ZONE=average`, `warzone`) | Holds (2026-12-27, bots, 6 to 8 games of 10 min): 1.8 crates sold a minute at the start, 1.1 in the average zone, 0.4 in Frozen Hell. See *Trade* |
 | D1 | Decorations change no game mechanics: they pay nobody, protect nobody and wall nobody in, and one hit breaks them | decided; the numbers proposed | `decorations.test.ts`; `DECOR=off npm run tune:villages` against the same seeds without it | Holds (2026-12-27): the tests pass, and in the start zone (8 games of 15 min measured, bots) players earn 81 coins a minute with artists decorating and 78 without. Shops: 7.4 against 7.1, and every kind pays its builder back both ways. Two villages or more: 84% of the time against 59%, but games differ far more than that (15 to 100%), so this says nothing about decorations |
 
 ## Games and pay
@@ -614,6 +615,33 @@ zone (8 games, before devil totems took groups): 0.4, 0.3 and 0.25. It pays what
 - Solid ones leave 2 · `PLAYER_RADIUS` + 0.1 m between them and everything else solid, so there is always a way through.
 - Half of the generated hermits are artists: 5 of 40 bots. They play like hermits, so the mix of activities stays.
 - All numbers are proposed. Not playtested.
+
+## Trade
+
+A crate pays `COINS_PER_CRATE` = 60 for every 100 m between the two town squares, times what risky games pay where it is sold. Walking 100 m
+takes 24 s, worth 52 coins at 130 a minute, and the walk to the crate comes on top: so carrying pays about as well as playing, and better if you were
+going that way. A town makes a crate a minute, so all crates together are worth about 60 · towns coins a minute: what one or two players earn.
+
+Measured with bots (`npm run tune:villages` with `MEASURE=600`, 2026-12-27; games of 10 min after 7 min of warming up):
+
+| | Start | Average zone | Frozen Hell |
+| --- | --- | --- | --- |
+| Games | 6 | 8 | 6 |
+| Crates sold a minute | 1.8 | 1.1 | 0.4 |
+| Coins for each | 69 | 76 | 165 |
+| Lost on the way, a minute | 0.1 | 0.8 | 0.2 |
+| Sold by someone who took it later | 0% | 39% | 23% |
+| Of the time with a crate, on a road | 30% | 21% | 26% |
+
+- Only the average zone was measured with the numbers as they are now. The other two were measured with keener bandits (70% and 50% instead of 45% and 30%), who
+  do nothing at the start.
+- Against the same seeds with `CRATES=off`, the differences in villages, in the profit of shops and in income (72 and 74 coins a minute each at the start, 67 and 68 in the average
+  zone, 81 and 84 in Frozen Hell) are within the noise.
+- With the walk to the crate, carrying earns bots 101 coins a minute at the start, 91 in the average zone and 164 in Frozen Hell.
+- **Roads** still do not pay their builders back from this. Bots do not build them for the trade either. That is what carts are for, later: they need a complete road.
+- **The mix of activities** stays (`activity-share.mjs`, 6 games of 10 min): 0 : 6 : 94 at the start, 25 : 26 : 49 in the average zone (21 : 23 : 55 without crates) and
+  50 : 19 : 31 in Frozen Hell. Carrying counts as risky where bots fight and as safe at the start; it takes 1 to 3% of the time.
+- **The mixed world** was not measured. A crate can go up to some 660 m there, for about 400 coins, or 800 in Frozen Hell. Bots go no further than 260 m.
 
 ## Roads and teleporters
 
