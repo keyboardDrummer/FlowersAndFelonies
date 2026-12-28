@@ -631,7 +631,7 @@ export class Hud {
       const at = o.kind === 'protect' ? sim.contractAt(o) : undefined;
       const danger = o.kind === 'protect' && sim.players.some((q) => sim.endangers(q, o));
       compassRows.push(
-        `<div class="seek">${at ? arrow(at, CONTRACT_COLOR) : ''}<span>${contractTitle(o, me)} · ${contractTerms(o)} · ${contractLeft(o, sim.time)}` +
+        `<div class="seek">${at ? arrow(at, CONTRACT_COLOR) : ''}<span>${contractTitle(o, me)} · ${contractTerms(o, me)} · ${contractLeft(o, sim.time)}` +
           (at ? ` · ${Math.round(dist(me.pos, at))} m` : o.kind === 'kill' && !me.ghost ? ` · <kbd>Q</kbd> senses them` : '') +
           (danger ? ' · <b class="devil">in danger!</b>' : '') +
           '</span></div>',
@@ -914,7 +914,7 @@ export class Hud {
     // Someone's contract within reach: J, next to what E does here.
     if (!me.ghost && !this.placing && !me.ritual && !this.shopOpen()) {
       const o = sim.contractsNear(me).find((x) => x.target !== me.id || x.kind === 'protect');
-      if (o) prompt = `${prompt ? `${prompt} · ` : ''}<kbd>J</kbd>: ${escapeHtml(o.byName)}'s contract: ${contractTitle(o, me)}, ${contractTerms(o)}`;
+      if (o) prompt = `${prompt ? `${prompt} · ` : ''}<kbd>J</kbd>: ${escapeHtml(o.byName)}'s contract: ${contractTitle(o, me)}, ${contractTerms(o, me)}`;
     }
     // A bike or a zeppelin: what X does, next to what E does here.
     const riding = me.ride ? sim.bike(me.ride.vehicle) : undefined;

@@ -773,7 +773,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
       <h4>Protect</h4>
       <ul>
         <li>Hangs on a <b>building</b> or a <b>player</b>: one next to you, yourself, or your own building wherever it is.</li>
-        <li>Up to as many players as you choose (1 to ${CONTRACT_MAX_LIMIT}) can take it. <b>Each</b> is paid by the minute for as long as it stands, or they live: you set aside enough for all of them.</li>
+        <li>Up to as many players as you choose (1 to ${CONTRACT_MAX_LIMIT}) can take it. They are paid by the minute for as long as it stands, or they live, and <b>share</b> the pay equally: alone you get all of it, and with every place taken you get the least. The menu shows that minimum before you take it.</li>
         <li>If it is destroyed or killed before the time is up, everyone who protects it <b>pays the creator</b> the agreed amount. Lightning counts too. Only if the creator did it, nobody pays.</li>
         <li>You are told when a devil, or someone who just hit it, is close to what you protect.</li>
       </ul>

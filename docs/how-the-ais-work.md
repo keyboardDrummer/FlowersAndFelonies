@@ -251,10 +251,10 @@ In every zone, but how often differs (`Zone.thieves`): most in Frozen Hell, half
 
 ### Contracts bots make for each other
 
-- **Protecting shops.** Where many devils roam (3 or more devil totems: the warzone), a bot that owns a shop offers 50 coins a minute for 3 minutes to whoever protects it, against 200 coins if it goes down. It makes a new contract when one ends, as long as it has the coins. It wants one protector: each one more would cost it as much again.
+- **Protecting shops.** Where many devils roam (3 or more devil totems: the warzone), a bot that owns a shop offers 50 coins a minute for 3 minutes to whoever protects it, against 200 coins if it goes down. It makes a new contract when one ends, as long as it has the coins. It wants one protector: more would share the same pay, and find it too little.
 - **The law.** When someone who could take revenge comes back without it, a law totem stands there for 3 minutes. A bot that finds one may take it and hunt the killer, as if it were its own revenge: team players who like to fight most (2.4 times closer), hermits least (0.4). Not in the Meadows, where bots attack nobody.
 - **Rewards on a killer.** A bot that comes back to life without swearing revenge, though it could have (so not after a devil or a duel), puts 150 coins on its killer now and then, for any number of hunters (peaceful bots 25% of the time, aggressive ones 10%).
-- **Taking a contract.** An armed bot with nothing else on its hands notices a contract within 50 m, and judges the price, also of contracts humans make. Protecting must leave at least 20 coins a minute after what it expects to lose; a kill must pay at least 60. Then it rolls once per contract: team players like to protect, aggressive bots like to kill.
+- **Taking a contract.** An armed bot with nothing else on its hands notices a contract within 50 m, and judges the price, also of contracts humans make. Protecting must leave at least 20 coins a minute after what it expects to lose, even with every place taken (protectors share the pay); a kill must pay at least 60. Then it rolls once per contract: team players like to protect, aggressive bots like to kill.
 - **Standing guard.** A protector stays within 16 m, picks flowers that grow there, and fights devils that come within 35 m and anyone who just hit the building.
 - **Hunting.** On a kill contract it goes on with what it does, and goes after the target when it sees them or can spare the Sixth sense to find them.
 

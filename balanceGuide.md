@@ -513,7 +513,7 @@ e the coins a shop earns a minute, L how long one lasts and u the share of the t
 
 profit = (e − u · w) · L + K · (chance that it was protected when it fell) − C
 
-That is for one protector, as bots want it. With n of them (the creator sets how many can take it) w and K both count n times.
+That is for one protector, as bots want it. With n of them (the creator sets how many can take it) they share w, so each gets w / n, and K counts n times.
 Without protection that is e · L − C, so protecting pays when it makes L enough longer. Measured with 40 bots, games of 30 minutes (2026-12-23,
 `scripts/contract-effects.mjs`; K = 200, 3 minutes a contract):
 

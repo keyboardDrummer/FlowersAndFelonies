@@ -372,9 +372,9 @@ The orbs circling a revival totem show its charges.
 
 | Rule | Detail |
 | --- | --- |
-| Protect | Hangs on a building or a player within 6 m of the creator (their own building: from anywhere; or themselves). Whoever takes it is paid by the minute while it stands or lives. If it is destroyed or killed (lightning too), each of them pays the creator the stake, unless the creator did it |
+| Protect | Hangs on a building or a player within 6 m of the creator (their own building: from anywhere; or themselves). It pays by the minute while it stands or lives, shared equally by whoever has it at that moment: one protector alone gets all of it. If it is destroyed or killed (lightning too), each of them pays the creator the stake, unless the creator did it |
 | Kill | The creator carries it. The target is anyone they see within 60 m, or whoever killed them last. The first of those who took it to kill the target gets the reward. Q shows them the target (4 Sixth sense). The target is warned once it is taken |
-| The creator sets | The reward or the pay a minute, the stake (up to 1000 coins each), the duration (1 to 10 minutes, from when it is made), and how many players can take it: 1 to 10, or any number for a kill. Every protector is paid in full, so the creator sets aside enough for all of them. A place comes free only when a taker leaves the game. At most 5 contracts each |
+| The creator sets | The reward or the pay a minute, the stake (up to 1000 coins each), the duration (1 to 10 minutes, from when it is made), and how many players can take it: 1 to 10, or any number for a kill. Protectors share the pay, so the limit sets the least each of them gets (pay ÷ limit, shown before you take it), and the creator sets aside the same whatever the limit. A place comes free only when a taker leaves the game. At most 5 contracts each |
 | Coins | Set aside at once: the creator's when making it, the stake when taking it. The rest comes back at the end, also when someone leaves |
 | Bots | Where there are 3 or more devil totems, a bot pays for the protection of its shops (`BOT_PROTECT`). A bot that comes back without revenge sometimes puts a reward on its killer (`BOT_BOUNTY`). Armed bots take a contract they see within 50 m if its price is worth it; a protector stays within 16 m and fights devils and whoever hits it |
 

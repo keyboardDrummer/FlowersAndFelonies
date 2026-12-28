@@ -3064,7 +3064,7 @@ export class WorldView {
       const p = this.near(at);
       const building = o.shack !== undefined ? sim.shacks.find((x) => x.id === o.shack) : undefined;
       s.obj.position.set(p.x, sim.world.groundAt(at) + (building ? Math.max(3.9, shackHeight(building) + 1) : LABEL_Y + 0.7) + n * 0.75, p.z);
-      const terms = o.kind === 'kill' ? `Kill ${escapeHtml(o.what)} · ◉ ${o.pay}` : `Protect · ◉ ${o.pay}/min${o.stake ? ` · −${o.stake} if it fails` : ''}`;
+      const terms = o.kind === 'kill' ? `Kill ${escapeHtml(o.what)} · ◉ ${o.pay}` : `Protect · ◉ ${o.pay}/min${o.limit > 1 ? ' shared' : ''}${o.stake ? ` · −${o.stake} if it fails` : ''}`;
       const html = `📜 ${terms}${o.limit > 1 ? ` · ${o.takers.length}/${o.limit}` : ''}`;
       if (html !== s.html) s.obj.element.innerHTML = s.html = html;
       s.obj.element.className = `contract-sign ${o.kind}${contractFull(o) ? ' taken' : ''}`;
