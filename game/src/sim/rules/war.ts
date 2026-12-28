@@ -2,7 +2,7 @@
  * Whose side everyone is on, in a zone where villages raid each other (see `war` in ../zones.ts, and packs.ts for the raids).
  *
  * You belong to the village where you have a shop, and otherwise to the one where you last bought something, until no shop of it
- * stands anymore: dying does not change it. It is on your name tag and forbids nothing, but bots go on raids with their neighbours,
+ * stands anymore: dying does not change it. It forbids nothing, but bots go on raids with their neighbours,
  * spare their own village and defend it.
  */
 import { isShop, Shack } from '../shacks';
