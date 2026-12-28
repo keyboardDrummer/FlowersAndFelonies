@@ -129,10 +129,10 @@ The start zone is a smaller map, 260 × 260 m instead of 320 × 320 m, with thre
 | B | Rituals (keep still): call for a duel with anyone or friends only (1/2), or during a duel sense your opponent; find the nearest devil, or the nearest bloom |
 | Y | Close to a storm: your kite up or down. One pulls a light storm along, a big storm takes four on one side |
 | J | Contracts: take one that hangs here, or make one to protect or kill |
-| Z | Build (1 to 9: shacks, a waypoint, a teleporter, a monument, a town square): then F or click places it, the wheel or Z turns it, X cancels |
+| Z | Build (1 to 9: shacks, a waypoint, a teleporter, a monument, a town square; 0: decorations; -: a crystal ball): then F or click places it, the wheel or Z turns it, X cancels |
 | M | Music on or off |
 | N | Radio: the next station (Shift+N: the next song on this station) |
-| K | Debug mode on or off (only in your own private game or a playtest): shows the middle and the edge of each flower bloom (and on the map also where it is headed), every deer with a beam above it, red when it is cornered, every mushroom with a purple beam above it, every coin magnet with a red beam (pink while someone wears it), and every pigeon, Sight or not, with a marker over it that shows through the leaves (yellow sitting, orange landing, blue up in the sky), also on the map |
+| K | Debug mode on or off (only in your own private game or a playtest): shows the middle and the edge of each flower bloom (and on the map also where it is headed), every deer with a beam above it, red when it is cornered, every mushroom with a purple beam above it, every coin magnet with a red beam (pink while someone wears it), and every pigeon, Sight or not, with a marker over it that shows through the leaves (yellow sitting, orange landing, blue up in the sky), also on the map. Holding Tab then shows a map of everything, whether you are dead or alive |
 | H / P | Manual (abilities, keys, the games and scoring; also on the start screen) / pause (pause only works when playing alone) |
 
 ## How the design doc rules map to the game
@@ -386,9 +386,9 @@ The orbs circling a revival totem show its charges.
 | Four buildings | Smithy (orange gable roof, chimney): sword, spear, great axe, shield, sword and shield. Bowyer (open stand, pointed green roof): bow, longbow, crossbow. Cobbler (round hut, teal roof): boots. Vehicle shop (hangar, round blue roof): bikes and zeppelins. (The market is under *Shops and clothes*) |
 | The builder's share | 17% (`SHACK_SHARE`) of what others spend there, at a smithy or bowyer 75% (`WEAPON_SHARE`), in coins; it adds up over sales and is paid in whole coins. Nothing for what you buy at your own |
 | Shop upkeep | The owner pays 8 coins a minute (`SHOP_UPKEEP`) for each shop, straight from their pocket, wherever they are, also as a ghost. When they cannot, they are warned, and it falls apart 60 s later (`SHOP_GRACE`) unless they have the coins by then; so does the shop of someone who left. Neutral shops have none. The rules are in `src/sim/rules/shops.ts` |
-| Lightning | Burns down shops only. Waypoints, teleporters, town squares and monuments it does no harm |
+| Lightning | Burns down shops only. Waypoints, teleporters, town squares, crystal balls and monuments it does no harm |
 | Three hits | Any blade or arrow from anyone but the builder takes one of its 3 hits; it looks worse after each (`src/buildings/models.ts`) and does not mend. A devil who brings one down gets +200: less than it costs, so building one for a friend to wreck never pays |
-| Only for the living | Ghosts do not see shacks and float through them. They are on the minimap and the Tab map as little houses (a white rim: yours) |
+| Only for the living | Ghosts do not see shacks and float through them. They are on the minimap and the whole map (in a crystal ball) as little houses (a white rim: yours) |
 | One thing at a time | What you buy takes the place of what you carry, and is yours until it wears out or you die: coming back to life, you have only the slingshot. A duel's lent sword stays in hand until the duel ends, then you hold what you bought |
 | Dropped weapons | When someone dies, the weapon they carry has a 50% chance (`WEAPON_SURVIVAL`) to drop where they fell; otherwise it breaks. Anyone alive picks it up with E, and what they carried is left in its place. It is gone after 60 s. Something lent (a duel's sword) and the slingshot never drop. Bots with only the slingshot pick up a usable weapon within 30 m, unless they are off to a pigeon shoot |
 | Prices (`src/sim/weapons.ts`) | Sword 10, bow 25, spear 50, great axe 70, longbow 55, crossbow 75, shield 50, sword and shield 60 coins |
@@ -441,6 +441,15 @@ Players build roads (`src/sim/roads.ts`) out of waypoints, which are buildings l
 | Robbing | A stun, death or a skeleton that catches you makes you drop it. On the ground anyone can take it for 60 s. It makes no new coins: the same crate pays someone else |
 | A square that comes down | Its crates lie there for the taking |
 | Bots | Between two games, peaceful bots (50%) and aggressive ones (20%) fetch a crate from a town within 80 m if it pays (`src/sim/trader.ts`). Outside the Meadows, aggressive bots with a weapon go after someone with a crate (30 to 45%, one roll per crate) |
+
+### Crystal balls
+
+| Rule | Detail |
+| --- | --- |
+| The whole map | Only in a crystal ball (`src/buildings/crystalBall.ts`, `src/sim/rules/crystalBalls.ts`): E at one, pay, and you see it until you stop or walk away. It shows only what you could see on the minimap there. (Tab shows a map of everything, but only in debug mode) |
+| Cost | 200 coins, no upkeep, and lightning does it no harm. 3 hits bring it down; a devil gets +75 |
+| The price of a look | The owner sets it: 0 to 100 coins, 5 at first. They get all of it, and look for free. If they left the game it is free |
+| Bots | They put one at their towns, for 2 coins a look (`BOT_BALL_FEE`). They do not pay for a look themselves |
 
 ### Monuments
 
@@ -516,7 +525,7 @@ playtest has one overhead, friends who come aboard to shoot, and archers who sho
 | Rule | In the prototype |
 | --- | --- |
 | Coins | One resource: coins are the score (name tags, leaderboard) and what you spend, so buying anything lowers your score. There is no separate Prestige |
-| Shops only for the dead | Four violet market stalls (more with big crowds) stand on the map, but only ghosts can see them, on the minimap and the Tab map too. Walk up to one and press E to open its inventory; E or Esc closes it, and so does walking away. The mouse is freed so you can click |
+| Shops only for the dead | Four violet market stalls (more with big crowds) stand on the map, but only ghosts can see them, on the minimap too. Walk up to one and press E to open its inventory; E or Esc closes it, and so does walking away. The mouse is freed so you can click |
 | Only for looks | 28 items in five slots: hats, faces (glasses, masks, a mustache), necks, backs (capes, a backpack, wings) and feet. One item per slot is worn, everyone sees it, and nothing changes how you play. Buying an item puts it on; at a shop you can swap between what you own |
 | Prices grow exponentially | 25 coins for a ★ item, doubling with every ★ up to 1600 for ★★★★★★★ (`PRICE_BASE`, `PRICE_TIER_GROWTH`), and every item you own makes the next one 20% dearer (`PRICE_OWNED_GROWTH`, in `src/sim/cosmetics.ts`) |
 | Radio stations | The radio has five stations (`src/sim/tracks.ts`): Meadow FM, Harbour Radio, Arcade 8-Bit, Café Siesta and Night Owl. Each has one free song, and the shop's ♪ Music tab sells three more for each, from ★ to ★★★★★★, priced like clothes and counting as owned items. A song you buy starts playing and joins its station, which plays the songs you have for it in turn, about a minute and a half each. During play, N switches the station and Shift+N skips to its next song. The radio is yours alone: it is not sent to other players, and the song is remembered in the browser. Each song keeps the three moods (calm, hunt, urgent) |
@@ -594,6 +603,7 @@ bird in flight, and it takes up to 0.8 s extra to line up the next one, so human
 - `src/sim/bike.ts`, `src/render/bike.ts`: the bike's numbers and its model (the riding itself is in `src/sim/rules/bikes.ts`); `src/sim/zeppelin.ts`, `src/render/zeppelin.ts`: the same for the zeppelin.
 - `src/sim/weapons.ts`, `src/shack.ts`, `src/render/weapons.ts`: the weapons and shield, what a shack sells, and the weapon models; `src/sim/shacks.ts`: what holds for every shack.
 - `src/sim/monuments.ts`, `src/monument.ts`, `src/render/monuments.ts`: monuments' numbers, their window and their model.
+- `src/sim/rules/crystalBalls.ts`, `src/crystalBall.ts`: looking into crystal balls, and their window.
 - `src/sim/rules/waypoints.ts`, `src/waypoint.ts`: the upkeep of waypoints, and its window.
 - `src/buildings/`: every kind of building in a file of its own: its price and rules, what bots do with it, its place in the menus, on the map and in the manual, and what it sells; next to it (`.model.ts`) how it looks. To add a building, write those two files and add a line to `index.ts` and to `models.ts`.
 - `src/net.ts`: browser-hosted multiplayer over WebRTC.

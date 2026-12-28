@@ -723,6 +723,13 @@ start with it 3 to 4.7 m away. If all skeletons had the same bone sword (2.3 m, 
 - Not playtested. Whether people let themselves be caught is the open question: bots hardly do.
 - Levers: `BONE_THAW` (longer: fewer outbreaks die out), `BONE_GAP` (longer: Frozen Hell less dangerous; 14% of the time measured was spent as a skeleton), `BONE_SPEED` (pace), `BONE_SMASHED` (shorter: harder to defend), `JOIN_WISH` for bots.
 
+## Crystal balls
+
+- Cost 200, no upkeep; a look costs 0 to 100 coins, 5 at first. That the owner sets the price and gets all of it, and that bots ask little, is decided. The numbers are proposed.
+- The price only moves coins between players (no `TOWN_BOOST`: that would make new coins out of friends paying each other). The devil's pay (75) stays below the cost.
+- Bots do not pay for a look, so one earns only from other people: it is a service to the town, not an investment. A bot spends 200 on one per town.
+- Not measured, and not playtested.
+
 ## Monuments
 
 - Cost: `MONUMENT_COST` · h² = 500 · h² for h meters (3 to 12): 4500 to 72000 coins. At the benchmark of about 400
