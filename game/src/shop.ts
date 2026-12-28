@@ -8,13 +8,21 @@ import {
 import { Player, Sim } from './sim/sim';
 import { HumanInput } from './input';
 import { itemThumbnails } from './render/cosmetics';
-import { FREE_TRACK, ownsTrack, TRACKS } from './sim/tracks';
+import {
+  isFree,
+  ownsTrack,
+  STATIONS,
+  stationSongs,
+  Track,
+  TRACKS,
+} from './sim/tracks';
 import { keeperHtml } from './shopkeeping';
 import { eBusyHere } from './shack';
 
 /** The radio the shop's music tab plays songs on. */
 export interface Radio {
   readonly track: string;
+  readonly station: string;
   setTrack(id: string): void;
 }
 
@@ -107,17 +115,26 @@ export class ShopPanel {
       '<p class="small">Open to the living and to ghosts.</p>' +
       `<p class="small">Clothes, accessories and songs are only for fun, and what you spend comes off your score. Prices double with each ★, and every item you own makes the next one ${Math.round((PRICE_OWNED_GROWTH - 1) * 100)}% dearer. You own ${me.owned.length}.</p>` +
       `<div class="tabs">${tabs}</div><div class="items">${cards}</div>` +
-      (this.tab === 'music' ? '<p class="small">Songs you own play on your radio: press <kbd>N</kbd> during play to switch the station. Only you hear your radio.</p>' : '') +
+      (this.tab === 'music' ? '<p class="small">A song you buy joins its radio station, which plays all the songs you have for it in turn. During play, <kbd>N</kbd> switches the station and <kbd>Shift</kbd>+<kbd>N</kbd> skips to its next song. Only you hear your radio.</p>' : '') +
       '<p class="small">Press <kbd>E</kbd> or <kbd>Esc</kbd> to close the market.</p>';
     if (!force && html === this.html) return;
     this.html = html;
     this.el.innerHTML = html;
   }
 
-  /** The music tab: a record per song, to buy or to put on the radio. */
+  /** The music tab: the radio stations, each with its songs. */
   private songCards(): string {
+    return STATIONS.map((s) => {
+      const songs = TRACKS.filter((t) => t.station === s.id);
+      const on = this.radio.station === s.id;
+      return `<div class="radio-station${on ? ' on' : ''}" style="--station:${hex(s.color)}"><b>📻 ${s.name}</b> <span>${s.blurb}</span> <small>${on ? 'on now · ' : ''}${stationSongs(this.me.owned, s.id).length} of ${songs.length} songs</small></div>${this.records(songs)}`;
+    }).join('');
+  }
+
+  /** A record per song, to buy or to put on the radio. */
+  private records(songs: Track[]): string {
     const me = this.me;
-    return TRACKS.map((t) => {
+    return songs.map((t) => {
       const owned = ownsTrack(me.owned, t.id);
       const playing = this.radio.track === t.id;
       const cost = this.sim.priceFor(me, t.id);
@@ -125,7 +142,7 @@ export class ShopPanel {
       const action = owned
         ? `<button data-play="${t.id}" class="${playing ? 'worn' : 'wear'}" ${playing ? 'disabled' : ''}>${playing ? '♪ Playing' : 'Play'}</button>`
         : `<button data-buy="${t.id}" class="buy" ${me.coins < cost ? 'disabled' : ''}>◉ ${cost}</button>`;
-      const tier = t.id === FREE_TRACK ? 'free' : '★'.repeat(t.tier + 1);
+      const tier = isFree(t.id) ? 'free' : '★'.repeat(t.tier + 1);
       return `<div class="item song${playing ? ' worn' : owned ? ' owned' : ''}">${img}<div class="name">${t.name}</div><div class="blurb">${t.blurb}</div><div class="tier">${tier}</div>${action}</div>`;
     }).join('');
   }

@@ -20,9 +20,12 @@ import {
   dot,
   fromHeading,
   heading,
+  Rng,
   sub,
+  v,
   Vec2,
 } from './math';
+import { sightRange, Skills } from './skills';
 
 export type DeerState = 'graze' | 'hop' | 'flee' | 'dodge' | 'cornered' | 'dead';
 
@@ -121,8 +124,8 @@ export const DEER_HEIGHT = 1.5;
 /** Archers whose arrow it dodged this recently share in the pay. */
 export const VOLLEY_SECONDS = 2;
 
-/** You see a deer from as far as a mushroom: twice as far as a flower. */
-export { mushroomSightRange as deerSightRange } from './mushrooms';
+/** You see a deer from twice as far as a flower. */
+export const deerSightRange = (s: Skills) => 2 * sightRange(s);
 
 export const alive = (d: Deer) => d.state !== 'dead';
 /** Whether it did not notice anyone: it grazes, or hops about. */
@@ -205,3 +208,32 @@ export const headingVec = (h: number, speed: number): Vec2 => {
   const f = fromHeading(h);
   return { x: f.x * speed, z: f.z * speed };
 };
+
+/** How many random places are tried, to find the one furthest from everyone. */
+const HERD_TRIES = 60;
+
+/**
+ * Where a new herd comes: of some random dry places, the one furthest from the nearest living player and from
+ * the places in the way (the other herds). Undefined: no place found.
+ */
+export function herdSite(
+  rng: Rng,
+  halfSize: number,
+  land: (rng: Rng, c: Vec2, rMin: number, rMax: number) => Vec2,
+  ok: (p: Vec2) => boolean,
+  players: Vec2[],
+  avoid: Vec2[],
+): Vec2 | undefined {
+  let best: Vec2 | undefined;
+  let bestD = -1;
+  for (let i = 0; i < HERD_TRIES; i++) {
+    const p = land(rng, v(0, 0), 0, halfSize * 1.42);
+    if (!ok(p)) continue;
+    const d = Math.min(Infinity, ...players.map((q) => dist(p, q)), ...avoid.map((q) => dist(p, q) * 2));
+    if (d > bestD) {
+      best = p;
+      bestD = d;
+    }
+  }
+  return best;
+}

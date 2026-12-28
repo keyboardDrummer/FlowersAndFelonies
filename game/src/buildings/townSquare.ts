@@ -49,7 +49,7 @@ export const townSquare = building({
     section: () => `
     <h4 id="towns">Town squares</h4>
     <ul>
-      <li>A town square costs <b>${TOWN_COST} coins</b>. Whoever builds it <b>names the town</b>: that name is on its clock tower and on the map (<kbd>Tab</kbd>). No two towns have the same name.</li>
+      <li>A town square costs <b>${TOWN_COST} coins</b>. Whoever builds it <b>names the town</b>: that name is on its clock tower and on the whole map (see <i>Crystal balls</i>). No two towns have the same name.</li>
       <li>Every shop within <b>${TOWN_REACH} m</b> of it earns its owner <b>${pct(TOWN_BOOST - 1)} more</b> on every sale, whoever built the square. Customers pay the same.</li>
       <li>Town squares keep at least <b>${TOWN_GAP} m</b> apart.</li>
       <li>It is a waypoint too: roads run to it just the same (see <i>Roads</i>).</li>

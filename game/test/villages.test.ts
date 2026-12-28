@@ -216,7 +216,7 @@ describe('towns', () => {
     return { sim, hubs, owners, play };
   }
 
-  it('get roads that spread out like mold, furthest towards the other town, until they are joined', () => {
+  it('get a web of roads, furthest towards the other town, until they are joined', () => {
     const { sim, hubs, owners, play } = towns(110);
     // Only Ann has coins to spare.
     [owners[0].coins, owners[1].coins] = [9000, 550];
@@ -224,12 +224,13 @@ describe('towns', () => {
     play(400);
     const joined = sim.roads.joined(hubs[0].id);
     expect(joined.has(hubs[1].id)).toBe(true);
-    // One network with branches and a good many ends, that stops at some point.
+    // One web, that stops at some point: roads go around, so there are more of them than it takes to join all, and few end somewhere.
     const points = sim.shacks.filter((s) => joined.has(s.id));
-    expect(points.length).toBeGreaterThan(12);
-    expect(points.length).toBeLessThan(40);
+    expect(points.length).toBeGreaterThan(8);
+    expect(points.length).toBeLessThan(30);
     const roads = (s: Shack) => sim.roads.roads.filter((r) => r.from === s || r.to === s).length;
-    expect(points.filter((s) => roads(s) === 1).length).toBeGreaterThan(4);
+    expect(sim.roads.roads.length).toBeGreaterThan(points.length + 2);
+    expect(points.filter((s) => roads(s) === 1).length).toBeLessThan(points.length / 3);
     expect(points.some((s) => roads(s) > 2)).toBe(true);
     // On all sides of the town, but further to the side of the other one.
     const reach = (x: number, z: number) => Math.max(...points.map((s) => sub(s.pos, hubs[0].pos)).map((d) => d.x * x + d.z * z));

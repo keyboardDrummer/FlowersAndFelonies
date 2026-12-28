@@ -63,7 +63,7 @@ describe('the favorite zone of a bot', () => {
     const [start, average, warzone] = ZONES.map((z) => types(botProfiles(40, z)));
     expect(start).toEqual({ 'lone wolf': 5, 'pack hunter': 5, hermit: 5, socialite: 15, artist: 10 });
     expect(average).toEqual({ 'lone wolf': 10, 'pack hunter': 10, hermit: 5, socialite: 10, artist: 5 });
-    expect(warzone).toEqual({ 'lone wolf': 15, 'pack hunter': 15, hermit: 5, socialite: 5, artist: 0 });
+    expect(warzone).toEqual({ 'lone wolf': 13, 'pack hunter': 13, hermit: 5, socialite: 6, artist: 3 });
   });
 
   it('the mixed world has the bots of every zone, and more of them, each starting in its favorite', () => {

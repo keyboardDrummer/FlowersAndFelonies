@@ -119,7 +119,10 @@ const TYPE_CYCLE: BotType[] = ['artist', 'pack hunter', 'lone wolf', 'socialite'
 export const ZONE_TYPES: Record<ZoneId, BotType[]> = {
   start: ['socialite', 'hermit', 'artist', 'pack hunter', 'socialite', 'lone wolf', 'artist', 'socialite'],
   average: ['pack hunter', 'socialite', 'lone wolf', 'artist', 'pack hunter', 'lone wolf', 'socialite', 'hermit'],
-  warzone: ['lone wolf', 'lone wolf', 'pack hunter', 'socialite', 'pack hunter', 'lone wolf', 'hermit', 'pack hunter'],
+  warzone: [
+    'lone wolf', 'lone wolf', 'pack hunter', 'socialite', 'pack hunter', 'hermit', 'lone wolf', 'pack hunter', 'socialite', 'artist',
+    'lone wolf', 'pack hunter', 'hermit', 'pack hunter', 'lone wolf',
+  ],
 };
 /** Which of the generated bots (see extraBot) favor each zone: this one, and every so many further on. No bot is in two of them. */
 const ZONE_BOTS: Record<ZoneId, { first: number; step: number }> = {

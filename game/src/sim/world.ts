@@ -630,7 +630,7 @@ export class World {
     return null;
   }
 
-  /** A good spot for a hidden crown: mostly dry, not too steep, and full of bushes to hide in. */
+  /** A good spot for the coin magnet of telekleptomania: mostly dry, not too steep, and full of bushes to hide in. */
   findCrownSite(rng: Rng, near: Vec2, minDist: number, maxDist: number, id: number, strip?: number): Arena | null {
     for (let attempt = 0; attempt < 600; attempt++) {
       const c = this.pointNear(rng, near, minDist, maxDist, strip);

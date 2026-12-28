@@ -182,7 +182,9 @@ small, .small { color: #56644d; font-size: 12px; }
 #prompt .warn { color: #ffb4a8; }
 #prompt .law { color: #9cc0ff; }
 #bigmap-wrap { display: none; position: absolute; inset: 0; z-index: 30; background: rgba(8, 14, 6, 0.72); flex-direction: column; align-items: center; justify-content: center; gap: 10px; pointer-events: none; }
-#bigmap { width: min(90vw, 90vh); height: min(90vw, 90vh); max-height: calc(100vh - 50px); max-width: calc(100vh - 50px); border-radius: 14px; border: 2px solid rgba(255,255,255,0.75); }
+#bigmap { width: min(90vw, 90vh); height: min(90vw, 90vh); max-height: calc(100vh - 140px); max-width: calc(100vh - 140px); border-radius: 14px; border: 2px solid rgba(255,255,255,0.75); }
+#map-note { color: #fff; text-shadow: 0 1px 2px #000; }
+#map-note kbd { color: #333; text-shadow: none; }
 #map-legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 16px; padding: 0 16px; font-size: 13px; color: #fff; text-shadow: 0 1px 2px #000; }
 /* The icons of the map in a text (see mapIcons.ts). */
 .map-icon { width: 20px; height: 20px; margin-right: 5px; vertical-align: -5px; }
@@ -216,6 +218,10 @@ small, .small { color: #56644d; font-size: 12px; }
 #shop .wear, #shack .wear { background: #7b2fb5; color: #fff; }
 #shop .record, #shack .record { width: 56px; height: 56px; margin: 8px; border-radius: 50%; background: radial-gradient(circle, #222 0 3px, var(--label) 4px 13px, #1b1b22 14px 15px, #2a2a33 16px 18px, #1b1b22 19px 21px, #2a2a33 22px 24px, #1b1b22 25px); box-shadow: 0 2px 6px rgba(0,0,0,0.3); }
 #shop .song.worn .record, #shack .song.worn .record { animation: spin 3s linear infinite; }
+#shop .radio-station { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; margin-top: 6px; padding: 4px 10px; border-left: 5px solid var(--station); border-radius: 6px; background: #f6f1fa; font-size: 13px; }
+#shop .radio-station.on { background: #efe1ff; }
+#shop .radio-station span { color: #666; }
+#shop .radio-station small { margin-left: auto; color: #7b2fb5; }
 @keyframes spin { to { transform: rotate(360deg); } }
 #shop .pricing, #shack .pricing { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; background: #fff7e0; border: 1px solid #e8c23a; border-radius: 10px; padding: 6px 10px; font-size: 13px; }
 #shop .pricing button, #shack .pricing button { border: 0; background: #b47d00; color: #fff; font-weight: bold; padding: 3px 10px; }
@@ -284,9 +290,19 @@ small, .small { color: #56644d; font-size: 12px; }
 #ritual-menu .bloom { color: #d0307a; font-weight: bold; }
 #ritual-menu .duel { color: #c62828; font-weight: bold; }
 #build-menu .price { color: #8a6d00; font-weight: bold; white-space: nowrap; }
-#build-menu { width: 480px; box-sizing: border-box; max-width: 96vw; max-height: 98vh; overflow-y: auto; }
-#build-menu button { padding: 5px 10px; }
-#ritual-menu .note, #build-menu .note { margin: 6px 0; color: #6b6b5a; }
+#build-menu { width: 580px; box-sizing: border-box; max-width: 96vw; max-height: 98vh; overflow-y: auto; }
+#build-menu .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+#build-menu button { height: 100%; margin: 0; padding: 8px; gap: 8px; }
+/* The cell around it is what you point at, also when you cannot pay for it. */
+#build-menu button:disabled { pointer-events: none; }
+#build-menu .map-icon { flex: none; width: 32px; height: 32px; margin: 0; }
+#build-menu .label { line-height: 1.25; }
+#build-menu .price { display: block; font-size: 13px; }
+#build-menu .about { min-height: 2.8em; line-height: 1.4; margin: 10px 0 0; }
+#build-menu .warn { color: #c62828; }
+@media (max-width: 600px) { #build-menu .grid { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 380px) { #build-menu .grid { grid-template-columns: 1fr; } }
+#ritual-menu .note { margin: 6px 0; color: #6b6b5a; }
 
 /* A waypoint's upkeep (see waypoint.ts). */
 #waypoint { display: none; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(480px, calc(100vw - 32px)); max-height: 88vh; overflow: auto; box-sizing: border-box; background: rgba(255,253,246,0.97); border: 3px solid #b08d57; border-radius: 16px; padding: 12px 18px 8px; box-shadow: 0 10px 40px rgba(90,60,0,0.35); pointer-events: auto; z-index: 20; animation: slide-in 0.2s ease-out; }
@@ -301,6 +317,18 @@ small, .small { color: #56644d; font-size: 12px; }
 #waypoint button { flex: 1; font: inherit; font-weight: bold; white-space: nowrap; cursor: pointer; padding: 5px 4px; border: 1px solid #b47d00; border-radius: 8px; background: #b47d00; color: #fff; }
 #waypoint button small { display: block; font-weight: normal; font-size: 11px; color: #fff; }
 #waypoint button:disabled { background: #ccc; border-color: #ccc; color: #777; cursor: default; }
+
+/* A crystal ball: a look at the map, and its price. */
+#crystal { display: none; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(400px, calc(100vw - 32px)); max-height: 88vh; overflow: auto; box-sizing: border-box; background: rgba(255,253,246,0.97); border: 3px solid #4b2a8c; border-radius: 16px; padding: 12px 18px 8px; box-shadow: 0 10px 40px rgba(50,20,90,0.35); pointer-events: auto; z-index: 20; animation: slide-in 0.2s ease-out; }
+#crystal .head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+#crystal h2 { margin: 0; color: #4b2a8c; font-size: 20px; overflow-wrap: anywhere; }
+#crystal .coins { color: #b47d00; font-size: 16px; white-space: nowrap; }
+#crystal p { margin: 8px 0; }
+#crystal .small { font-size: 12px; color: #6b6b5a; }
+#crystal .row { display: flex; gap: 6px; }
+#crystal button { flex: 1; font: inherit; font-weight: bold; white-space: nowrap; cursor: pointer; padding: 6px 4px; border: 1px solid #4b2a8c; border-radius: 8px; background: #fff; color: #4b2a8c; }
+#crystal .buy { background: #4b2a8c; color: #fff; }
+#crystal button:disabled { background: #ccc; border-color: #ccc; color: #777; cursor: default; }
 
 /* The weapon shack: iron and fire instead of the ghost market's violet. */
 #shack { border-color: #e0662a; box-shadow: 0 10px 40px rgba(90,30,0,0.35); }

@@ -69,6 +69,7 @@ import { BoneBot } from './boneBot';
 import { Decorator } from './decorator';
 import { decorSpec } from './decorations';
 import { bestShop, Keeper } from './keepers';
+import { Forager } from './forager';
 import { Golfer } from './golfer';
 import { Kiter } from './kiter';
 import { Trader } from './trader';
@@ -99,7 +100,12 @@ import {
   WALK_SPEED,
 } from './skills';
 import { COSMETICS } from './cosmetics';
-import { ownsTrack, radioStations, TRACKS } from './tracks';
+import {
+  ownsTrack,
+  STATIONS,
+  track,
+  TRACKS,
+} from './tracks';
 import {
   BLOCK_ARC,
   GRAB_RANGE,
@@ -127,12 +133,12 @@ import {
 import { priceAt, priceMin } from './shops';
 import type { RitualKind } from './sim';
 import { GONDOLA_RAIL } from './zeppelin';
-import type { Mushroom } from './mushrooms';
 import {
   CROWN_HUNT,
   CROWN_REACH,
   CROWN_ROOM,
   CROWN_SPOT_SECONDS,
+  CROWN_STEAL_RANGE,
   CrownSpot,
 } from './crown';
 import {
@@ -148,6 +154,7 @@ import {
   CONTRACT_RANGE,
   contractCost,
   ContractOrder,
+  protectShare,
 } from './contracts';
 import {
   stormPos,
@@ -215,39 +222,40 @@ export function lean(l: Lean, p: Personality): number {
 export const DUEL_WISH: Lean = { peaceful: 0.02, aggressive: { solo: 0.1, team: 0.05 } };
 /** The chance per think (5 a second) that a bot answers someone else's open call for a duel. */
 export const DUEL_ANSWER: Lean = { peaceful: 0.003, aggressive: { solo: 0.015, team: 0.008 } };
-/** The chance a bot that sees a survival being gathered goes to join it (one roll per gathering). */
+/** The chance a bot that sees nobles being gathered goes to join it (one roll per gathering). */
 export const SURVIVAL_JOIN: Lean = { solo: 0.45, team: 0.8 };
-/** The chance a free bot joins a gang to hunt a survival group (one roll per group). */
+/** The chance a free bot joins a gang to hunt a group of nobles (one roll per group). */
 export const GANG_WISH: Lean = { peaceful: { solo: 0.1, team: 0.3 }, aggressive: { solo: 0.45, team: 0.7 } };
-/** Gangs recruit bots this close to where the survivors were last known to be. */
+/** Gangs recruit bots this close to where the nobles were last known to be. */
 const GANG_RECRUIT_RANGE = 100;
-/** A gang gathers this far from the survivors, out of their sight, until it outnumbers them. */
+/** A gang gathers this far from the nobles, out of their sight, until it outnumbers them. */
 const GANG_RALLY_DIST = 28;
 /** Members this close to the rally point count as there. */
 const GANG_RALLY_NEAR = 14;
-/** A gang that has waited this long attacks if it at least matches the survivors' numbers. */
+/** A gang that has waited this long attacks if it at least matches the nobles' numbers. */
 const GANG_PATIENCE = 90;
 /** What a gang knows about a group goes cold after this long. */
 const GANG_INTEL_SECONDS = 40;
-/** A survivor runs from anyone who comes this close: it gains nothing by fighting. */
+/** A noble runs from anyone who comes this close: it gains nothing by fighting. */
 const SURVIVOR_FLEE = 12;
 /** Followers keep this close to their group's leader. */
 const SURVIVOR_FOLLOW = 3.5;
-/** After lighting up, a survival group's leader moves this far to a new hideout. */
-const SURVIVOR_MOVE = 45;
+/** With fewer taxpayers than this around, the leader of a group of nobles heads for the nearest village, up to this far from it. */
+const NOBLE_CROWD = 4;
+const NOBLE_KEEP = 40;
 
 /**
- * Bots band together to hunt a survival group: a gang gathers at a rally point near
- * where the survivors were last seen, and attacks once it outnumbers them (or has
+ * Bots band together to hunt a group of nobles: a gang gathers at a rally point near
+ * where the nobles were last seen, and attacks once it outnumbers them (or has
  * waited long enough to at least match them). What one member sees, all know.
  */
 export interface Gang {
   group: string;
   members: Set<number>;
-  /** Where the survivors were last seen, by any member or when they lit up. */
+  /** Where the nobles were last seen, by any member or when they lit up. */
   intel: { pos: Vec2; t: number } | null;
   rally: Vec2 | null;
-  /** Where the survivors were when the rally point was chosen. */
+  /** Where the nobles were when the rally point was chosen. */
   rallyFor: Vec2 | null;
   attacking: boolean;
   since: number;
@@ -422,7 +430,7 @@ export const PREFERENCE = {
   // A pigeon shoot is about aim, which the aggressive like a little more.
   shoot: { peaceful: 1.1, aggressive: 1.2 },
   // Hiding and seeking with the crown: every player for themselves, and sneaking suits hermits.
-  // (With 0.5, it draws so many that 40% fewer join survivals.)
+  // (With 0.5, it draws so many that 40% fewer seek nobility.)
   crown: { peaceful: { solo: 0.35, team: 0.25 }, aggressive: { solo: 0.35, team: 0.3 } },
   // Golf is a race that takes a good aim, and everyone plays for themselves in company.
   golf: { peaceful: 1.3, aggressive: 1.5 },
@@ -432,17 +440,17 @@ export const PREFERENCE = {
   devil: { peaceful: 1.2, aggressive: { solo: 3.2, team: 2 } },
   // An angel protects others.
   angel: { peaceful: { solo: 0.8, team: 1.2 }, aggressive: { solo: 0.8, team: 1.8 } },
-  // A survival is long and safest in numbers.
+  // Nobility is long and safest in numbers.
   survival: { solo: 0.6, team: 1.2 },
   /** Going after a killer for someone else: for those who help and can fight. */
   law: { peaceful: { solo: 0.4, team: 1 }, aggressive: { solo: 1, team: 2.4 } },
 } satisfies Record<string, Lean>;
 
-/** Chance that it hides from a devil it spots (and, leading a survival, that it lies low), unless its own caution is set. */
+/** Chance that it hides from a devil it spots unless its own caution is set. */
 export const CAUTION: Lean = { peaceful: 0.7, aggressive: 0.3 };
-/** Chance that it drops what it is doing for a mushroom it sees (one roll per mushroom): that is a race for yourself.
- * Low, because many bots see each one: at 1 and 0.7, 40 bots took every mushroom within half a minute and people hardly saw any. */
-export const MUSHROOM_WISH: Lean = { solo: 0.3, team: 0.1 };
+/** Chance that it cares for a mushroom it sees (one roll per mushroom, see forager.ts): that is a game for yourself.
+ * Not too high, because many bots pass by each one, and people should find some too. */
+export const MUSHROOM_WISH: Lean = { solo: 0.4, team: 0.15 };
 
 /** Where a bot last saw (or heard) another player, and how they were moving. */
 interface Sighting {
@@ -557,7 +565,7 @@ type Goal =
   /** The hole is the one it went for: it may stay for the next. */
   | { kind: 'golf'; course: GolfCourse; hole: number };
 
-/** The crowd key of a goal: f for picking flowers, s<arena id> for a shoot spot, b<arena id> for a keep-up field, c<id> for a hidden crown, g<id> for a golf course, t<id> for a totem. */
+/** The crowd key of a goal: f for picking flowers, s<arena id> for a shoot spot, b<arena id> for a keep-up field, c<id> for a coin magnet, g<id> for a golf course, t<id> for a totem. */
 const goalKey = (g: Goal) =>
   g.kind === 'hunt' ? 'f' : g.kind === 'shoot' ? `s${g.spot.arena.id}` : g.kind === 'ball' ? `b${g.field.arena.id}` : g.kind === 'crown' ? `c${g.id}` : g.kind === 'golf' ? `g${g.course.id}` : `t${g.totem.id}`;
 
@@ -646,6 +654,8 @@ const CROWN_FRESH = 6;
 const CROWN_CIRCLE = 2.6;
 /** With the crown on, a bot runs for it when someone who sees it comes this close, ... */
 const CROWN_FLEE = 11;
+/** ... and otherwise hides about this far from someone with coins. */
+const CROWN_PREY = 6;
 /** ...and every next hiding place is at least this far. */
 const CROWN_MOVE = 8;
 /** ...and at most this far. */
@@ -740,6 +750,8 @@ export class BotBrain {
   private nextBuildAt: number;
   /** Runs the shops it built, and builds in villages. */
   readonly keeper: Keeper;
+  /** Remembers the mushrooms it found, and picks them when they are ripe. */
+  readonly forager: Forager;
   /** Flies kites at storms, with others. */
   readonly kiter: Kiter;
   /** Brings crates of goods from town to town, and robs those who do. */
@@ -789,7 +801,7 @@ export class BotBrain {
   private crownPlan: { id: number; hideout: Vec2; glint: number; run: boolean; leaveAt: number | null } | null = null;
   /** Who it is after during a quest. */
   targetPlayer: number | null = null;
-  /** The gang it hunts a survival group with (set by the director). */
+  /** The gang it hunts a group of nobles with (set by the director). */
   gang: Gang | null = null;
   /** The raid its pack of devils is on (set by the pack lead). */
   raid: Raid | null = null;
@@ -803,10 +815,6 @@ export class BotBrain {
   teamRestUntil = 0;
   /** It is off to buy a bow, to hunt deer with. */
   buysForHunt = false;
-  /** A survival group's leader: where it lies low until the next time it lights up, and for which reveal. */
-  private hideout: { spot: Vec2; inBush: boolean; reveal: number } | null = null;
-  /** One roll per survival, for a leader: lie low between reveals (or gather flowers). */
-  private lieLow = new Map<string, boolean>();
   /** One roll per gathering seen: whether to join it. */
   private joinRolls = new Map<string, boolean>();
   /** Where it last saw or heard each other player (forgotten when the trail goes cold). */
@@ -831,8 +839,6 @@ export class BotBrain {
   private stoneFor: { id: number; until: number; drawing: boolean } | null = null;
   /** One roll per devil quest: whether to hide from it. */
   private hideRolls = new Map<string, boolean>();
-  /** One roll per mushroom seen: whether to race for it. */
-  private mushroomRolls = new Map<number, boolean>();
   /** One roll per opponent: whether it stuns them when it has only the slingshot. */
   private stunRoll: { id: number; wants: boolean } | null = null;
   /** The pigeon it is after during a shoot, and where it stands to shoot it. */
@@ -887,6 +893,7 @@ export class BotBrain {
     this.nextBuildAt = sim.time + rng.range(0, BUILD_EVERY);
     this.nextShopAt = sim.time + rng.range(0, SHOP_EVERY);
     this.keeper = new Keeper(this, new Rng(player.id * 7919 + 3));
+    this.forager = new Forager(this, new Rng(player.id * 6151 + 11), lean(MUSHROOM_WISH, this.personality));
     this.kiter = new Kiter(this, new Rng(player.id * 7907 + 5));
     this.trader = new Trader(this, new Rng(player.id * 7877 + 9));
     this.golfer = new Golfer(this, new Rng(player.id * 7883 + 11));
@@ -908,6 +915,7 @@ export class BotBrain {
       this.thinkTimer = THINK_INTERVAL;
       this.perceive();
       this.bones.look();
+      this.forager.look();
       this.checkStuck();
       this.maybeAnswerDuel();
       this.maybeJoinSurvival();
@@ -1300,14 +1308,14 @@ export class BotBrain {
     order({ kind: 'kill', target: p.killedBy, stake: 0, ...BOT_BOUNTY });
   }
 
-  /** Whether a contract is worth its while, whoever made it: it judges the prices. */
+  /** Whether a contract is worth its while, whoever made it: it judges the prices. To protect, by the least it gets: with every place taken. */
   private worthTaking(o: Contract): boolean {
     const { sim, player: p } = this;
     const minutes = (o.until - sim.time) / 60;
     if (minutes < 0.5) return false;
     if (o.kind === 'kill') return o.pay >= BOUNTY_MIN;
     const loss = o.stake * (1 - Math.exp(-PROTECT_RISK * minutes));
-    return o.pay - loss / minutes >= PROTECT_WAGE && p.coins >= o.stake;
+    return protectShare(o, o.limit) - loss / minutes >= PROTECT_WAGE && p.coins >= o.stake;
   }
 
   /** Whether it is free to take on someone's contract, which may ask it to fight. */
@@ -1468,7 +1476,7 @@ export class BotBrain {
       this.goal = null; // after reviving, choose afresh from where the revival happened
       return 'ghost';
     }
-    // The crown pays for as long as it keeps it: that first.
+    // The coin magnet steals for as long as it keeps it: that first.
     if (p.crown && !busy(p)) return 'crown';
     // A crate in its hands: it has to get rid of that before it can do anything else.
     if (p.crate !== null) return 'carry';
@@ -1502,8 +1510,8 @@ export class BotBrain {
       return 'shoot';
     }
     if (this.team) return 'herd';
-    // A mushroom in sight: drop what it is doing and race for it, unless it is keeping a ball up.
-    if (!this.only && !(this.goal?.kind === 'ball' && dist(p.pos, this.goal.field.arena.center) < this.goal.field.arena.radius) && this.seenMushroom()) return 'mushroom';
+    // A mushroom it found is about ripe: drop what it is doing and pick it, unless it is keeping a ball up.
+    if (!this.only && !(this.goal?.kind === 'ball' && dist(p.pos, this.goal.field.arena.center) < this.goal.field.arena.radius) && this.forager.wants()) return 'mushroom';
     if (this.stealing()) return 'steal';
     const valid = this.goalValid();
     if (valid && this.goal?.kind === 'hunt' && this.sim.time >= this.crowdedAt && this.seenAtFlowers() >= BLOOM_COMFORT) {
@@ -1698,7 +1706,7 @@ export class BotBrain {
         if (t.kind === 'angel' && !devils) k *= 0.6; // no devils to hunt yet
         let cost = (dist(p.pos, at) + 5) / k;
         if (t.kind === 'survival' || (t.kind === 'devil' && sim.world.zoneAt(at).war)) {
-          // A survival is better in company, and so is a pack of devils: others there, or on the way, make it more attractive.
+          // Nobility is better in company, and so is a pack of devils: others there, or on the way, make it more attractive.
           if (gathers) {
             if (!this.canMakeGathering(t) || !this.fitsPack(t)) continue;
             cost *= 0.4;
@@ -2226,7 +2234,7 @@ export class BotBrain {
     const at = this.totemPos(t) ?? t.pos;
     const d = dist(this.player.pos, at);
     if (t.gatherUntil !== undefined) {
-      // A survival is being gathered: get well inside the ring and wait for it to start.
+      // Nobles are being gathered: get well inside the ring and wait for it to start.
       if (d > SURVIVAL_RANGE - 2) this.moveTo(input, at, d > 10 && this.player.stamina > 1);
       return;
     }
@@ -2246,7 +2254,7 @@ export class BotBrain {
     return sim.packWaiting(t).length >= PACK_ENOUGH || sim.time - this.waiting.since >= PACK_WAIT;
   }
 
-  /** Whether others are getting together at a totem: a survival was called, or someone waits at a devil totem in a zone at war. */
+  /** Whether others are getting together at a totem: someone seeks nobility, or someone waits at a devil totem in a zone at war. */
   private gathers(t: Totem): boolean {
     return t.gatherUntil !== undefined || (this.sim.world.zoneAt(t.pos).war === true && this.sim.packWaiting(t).some((q) => q !== this.player));
   }
@@ -2397,8 +2405,9 @@ export class BotBrain {
     const p = this.player;
     const wanted = (x: { id: string }) => !ownsTrack(p.owned, x.id) && this.sim.priceFor(p, x.id, shop) <= budget;
     const clothes = COSMETICS.filter(wanted);
-    const songs = TRACKS.filter(wanted);
-    const first = [...clothes.filter((c) => !p.outfit[c.slot]), ...(radioStations(p.owned).length > 1 ? [] : songs)];
+    // One song per station at most, so that the many songs do not keep it from dressing up.
+    const songs = STATIONS.flatMap((s) => TRACKS.find((t) => t.station === s.id && wanted(t)) ?? []);
+    const first = [...clothes.filter((c) => !p.outfit[c.slot]), ...(p.owned.some((id) => track(id)) ? [] : songs)];
     const pool = first.length ? first : [...clothes, ...songs];
     return pool.length ? this.rng.pick(pool).id : undefined;
   }
@@ -2456,7 +2465,7 @@ export class BotBrain {
       return true;
     }
     if (!disarmed && p.quest) return false;
-    // On its way to join a survival or a pack: join first (the group needs it there in time), buy later.
+    // On its way to join nobles or a pack: join first (the group needs it there in time), buy later.
     if (!busy(p) && this.goal?.kind === 'totem' && (this.goal.totem.kind === 'survival' || this.gathers(this.goal.totem))) return false;
     const key = this.armKey();
     if (this.armRoll?.key !== key) this.armRoll = { key, wants: disarmed || this.rng.next() < lean(unarmed ? ARM_WISH_UNARMED : ARM_WISH, this.personality) };
@@ -2511,7 +2520,7 @@ export class BotBrain {
       return true;
     }
     if (p.boots !== 'plain' || busy(p) || this.shooting || sim.time < this.shoeAgainAt) return false;
-    // On its way to a totem (a survival gathering waits for nobody), the totem first.
+    // On its way to a totem (a gathering for nobility waits for nobody), the totem first.
     if (this.goal?.kind === 'totem') return false;
     if (p.coins < priceAt(price, priceMin('boots'))) return false;
     const best = bestShop(sim, p.pos, 'boots', SHOE_DETOUR, price)?.shop;
@@ -2614,7 +2623,7 @@ export class BotBrain {
       if (score > 80) continue;
       if (s) score += 8 + (sim.time - s.t) * 1.5;
       if (q.quest?.kind === 'angel') score += 15; // an angel is out for devils: it fights back
-      if (sim.isPrey(p, q)) score -= 30; // a survivor pays a big bounty
+      if (sim.isPrey(p, q)) score -= 30; // a noble has a big bounty on them
       if (this.raid && p.village && q.village === p.village) score += NEIGHBOUR_COST;
       score += POOR_COST * (1 - sim.killLoot(q) / sim.payAt(q.pos).kill); // (everyone's coins are on their name tag)
       if (q === cur) score -= 6;
@@ -2628,9 +2637,9 @@ export class BotBrain {
     return best;
   }
 
-  // ---- survival ------------------------------------------------------------------
+  // ---- nobility ------------------------------------------------------------------
 
-  /** Whether the bot can get inside a gathering's ring before the survival starts, or while others would still wait for a pack. */
+  /** Whether the bot can get inside a gathering's ring before nobility starts, or while others would still wait for a pack. */
   private canMakeGathering(t: Totem): boolean {
     const p = this.player;
     const d = Math.max(0, dist(p.pos, t.pos) - (t.kind === 'devil' ? PACK_RANGE : SURVIVAL_RANGE - 2));
@@ -2652,13 +2661,13 @@ export class BotBrain {
     return this.player.coins >= PACK_PURSE && this.sim.shacks.some((s) => s.kind === 'melee' || s.kind === 'ranged');
   }
 
-  /** A bot that sees a survival being gathered, or others waiting at a devil totem, may go and join them. */
+  /** A bot that sees nobles being gathered, or others waiting at a devil totem, may go and join them. */
   private maybeJoinSurvival() {
     const p = this.player;
     if (p.ghost || p.crown || busy(p) || p.ritual || this.gang || this.shooting || this.golfing || this.protecting) return;
     if (this.goal?.kind === 'totem' && this.gathers(this.goal.totem)) return;
     for (const t of this.sim.totems) {
-      // The call for a survival is heard some way off, and a gathering is seen from further than a totem.
+      // The call for nobility is heard some way off, and a gathering is seen from further than a totem.
       const noticed = this.sim.canSeeTotem(p, t) || (t.kind === 'survival' && within(p.pos, t.pos, SURVIVAL_CALL_RANGE));
       if (!this.gathers(t) || !this.atHome(t.pos) || !noticed || !this.canMakeGathering(t) || !this.fitsPack(t)) continue;
       const key = `${t.id}@${t.gatherUntil ?? t.readyAt}`;
@@ -2676,8 +2685,8 @@ export class BotBrain {
   }
 
   /**
-   * On a survival: stick together and stay alive. The group follows one leader (a human
-   * member if there is one) who gathers flowers. A survivor gains nothing by killing,
+   * As a noble: stick together, close to people who pay taxes, and stay alive. The group follows one leader (a human
+   * member if there is one) who gathers flowers. A noble gains nothing by killing,
    * so it does not fight: it runs from anyone who comes close, and when a bigger band
    * of hunters shows up, the leader runs from it.
    */
@@ -2742,48 +2751,32 @@ export class BotBrain {
     if (leader === p) {
       if (hunters > group.length) {
         // Outnumbered: get away from them, with the group in tow.
-        this.hideout = null;
         this.steer(input, add(p.pos, scale(norm(away), 8)), p.stamina > 1.5);
         return;
       }
-      const q = p.quest!;
-      if (!this.lieLow.has(q.group!)) {
-        if (this.lieLow.size > 20) this.lieLow.clear();
-        this.lieLow.set(q.group!, this.rng.next() < (this.caution));
+      // Taxes need people: with few around, off to the nearest village, but not into it. Otherwise gather flowers here.
+      if (sim.taxpayers(group).length < NOBLE_CROWD) {
+        const shop = sim.shacks.filter((s) => isShop(s.kind)).sort((a, b) => dist(a.pos, p.pos) - dist(b.pos, p.pos))[0];
+        if (shop && dist(shop.pos, p.pos) > NOBLE_KEEP) {
+          this.moveTo(input, shop.pos, false);
+          return;
+        }
       }
-      if (!this.lieLow.get(q.group!)) {
-        this.gather(input);
-        return;
-      }
-      // Everyone saw where we lit up: move well away from it, then lie low until the next time.
-      const reveal = q.revealAt ?? 0;
-      if (!this.hideout || this.hideout.reveal !== reveal) {
-        const dir = fromHeading(this.rng.range(0, Math.PI * 2));
-        const far = sim.world.findLand(this.rng, wrap(add(p.pos, scale(dir, SURVIVOR_MOVE))), 0, 6);
-        const bush = sim.world.bushesNear(far, 12).find((b) => !this.nav.isBlocked(b.pos));
-        this.hideout = bush ? { spot: { ...bush.pos }, inBush: true, reveal } : { spot: far, inBush: false, reveal };
-      }
-      const d = dist(p.pos, this.hideout.spot);
-      if (d > 1) {
-        this.moveTo(input, this.hideout.spot, d > 8 && p.stamina > 1.5);
-        if (d < 10) input.sneak = true;
-      } else input.sneak = true;
+      this.gather(input);
       return;
     }
     const d = dist(p.pos, leader.pos);
     // Flowers near the leader: pick them, never far from them.
-    if (!leader.sneaking && d < 15 && [...this.known.values()].some((f) => dist(f, leader.pos) < 12)) {
+    if (d < 15 && [...this.known.values()].some((f) => dist(f, leader.pos) < 12)) {
       this.hunt(input);
       return;
     }
     if (d > SURVIVOR_FOLLOW) this.moveTo(input, leader.pos, d > 10 && p.stamina > 1);
     else if (input.move.x === 0 && input.move.z === 0) input.face = leader.facing;
-    // Lie low with the leader.
-    if (leader.sneaking && d < SURVIVOR_FOLLOW * 3) input.sneak = true;
   }
 
   /**
-   * In a gang against a survival group: wait at the rally point until the gang is big
+   * In a gang against a group of nobles: wait at the rally point until the gang is big
    * enough, then attack together. Survivors who come close are fought anyway.
    */
   private huntSurvivors(input: PlayerInput) {
@@ -2943,7 +2936,7 @@ export class BotBrain {
   }
 
   /**
-   * Whether a fellow survivor or gang member would be hit by attacking q: within a
+   * Whether a fellow noble or gang member would be hit by attacking q: within a
    * sword's reach and arc, or close to the arrow's line before q. Bots hold back then.
    */
   private mateInTheWay(q: Player | Deer): boolean {
@@ -2997,7 +2990,7 @@ export class BotBrain {
       return;
     }
     if (cls === 'shield') {
-      // Shield against shield, or a gang's shield against an unarmed survivor: neither can do anything, so gather flowers rather than stand there.
+      // Shield against shield, or a gang's shield against an unarmed noble: neither can do anything, so gather flowers rather than stand there.
       if (q.item === 'shield' || (q.item === 'slingshot' && this.mode === 'gang')) {
         this.gather(input);
         return;
@@ -3534,7 +3527,7 @@ export class BotBrain {
     this.explore(input);
   }
 
-  // ---- the hidden crown ------------------------------------------------------
+  // ---- telekleptomania -------------------------------------------------------
 
   /** Looks for whoever hides with the crown, or hides with it. */
   private playCrown(input: PlayerInput) {
@@ -3653,7 +3646,7 @@ export class BotBrain {
 
   /**
    * The next bush to hide in with the crown, anywhere: fleeing, as far as it can get from the others and from here; otherwise
-   * one not too far. With nobody around to be paid for, back toward where they look for it.
+   * one not too far and close to someone with coins. With nobody around to steal from, back toward where they look for it.
    */
   private crownBush(spot: CrownSpot, flee: boolean): Vec2 {
     const { sim, player: p } = this;
@@ -3665,7 +3658,9 @@ export class BotBrain {
       const d = dist(b.pos, p.pos);
       if (d < CROWN_MOVE || this.nav.isBlocked(b.pos)) continue;
       const nearest = Math.min(flee ? 40 : 15, ...seen.map((q) => dist(q.pos, b.pos)));
-      let score = flee ? -1.5 * nearest - 0.7 * d + this.rng.range(0, 10) : 0.4 * d - 2 * nearest + this.rng.range(0, 15);
+      // Unseen, it creeps up on someone: close enough to empty their pockets, not so close that they bump into it.
+      const prey = Math.min(CROWN_STEAL_RANGE + 10, ...seen.filter((q) => q.coins > 0).map((q) => dist(q.pos, b.pos)));
+      let score = flee ? -1.5 * nearest - 0.7 * d + this.rng.range(0, 10) : 0.4 * d + 2 * Math.abs(prey - CROWN_PREY) + this.rng.range(0, 15);
       if (lonely) score += 1.5 * dist(spot.known.pos, b.pos);
       // Not right past someone.
       const way = norm(sub(b.pos, p.pos));
@@ -3684,23 +3679,6 @@ export class BotBrain {
 
   // ---- mushrooms and deer -----------------------------------------------------
 
-  /** The nearest mushroom it can see and cares for, if any. */
-  private seenMushroom(): Mushroom | undefined {
-    const p = this.player;
-    let best: Mushroom | undefined;
-    for (const m of this.sim.mushrooms) if (this.sim.canSeeMushroom(p, m) && this.wantsMushroom(m) && (!best || dist(p.pos, m.pos) < dist(p.pos, best.pos))) best = m;
-    return best;
-  }
-
-  private wantsMushroom(m: Mushroom): boolean {
-    let wants = this.mushroomRolls.get(m.id);
-    if (wants === undefined) {
-      if (this.mushroomRolls.size > 50) this.mushroomRolls.clear();
-      this.mushroomRolls.set(m.id, (wants = this.rng.next() < lean(MUSHROOM_WISH, this.personality)));
-    }
-    return wants;
-  }
-
   /** Whose pocket it is after, until when; and when it looks for the next one. */
   private stealFrom: { id: number; until: number } | null = null;
   private nextStealAt = 0;
@@ -3716,7 +3694,9 @@ export class BotBrain {
     if (s) {
       const q = sim.player(s.id);
       // (If something else came up in between, that was that.)
-      if (this.mode === 'steal' && q && sim.time < s.until && !sim.robbing.has(p.id) && this.robbable(q, STEAL_SIGHT * 1.5)) return true;
+      // Caught in the act: it leaves them alone for a good while.
+      if (q && sim.caughtStealing(p, q)) this.emptyPockets.set(q.id, sim.time + STEAL_COOLDOWN);
+      else if (this.mode === 'steal' && q && sim.time < s.until && !sim.robbing.has(p.id) && this.robbable(q, STEAL_SIGHT * 1.5)) return true;
       this.stealFrom = null;
       this.nextStealAt = sim.time + STEAL_REST;
       return false;
@@ -3780,10 +3760,10 @@ export class BotBrain {
     return this.stunRoll.wants;
   }
 
-  /** Runs to the mushroom it sees, sprinting while it can, and picks it. */
+  /** Goes to the mushroom it is off to pick, sprinting while it can, and picks it. */
   private chaseMushroom(input: PlayerInput) {
     const p = this.player;
-    const m = this.seenMushroom();
+    const m = this.forager.going;
     if (!m) return;
     const d = dist(p.pos, m.pos);
     if (d > PICK_RANGE - 0.4) this.moveTo(input, m.pos, d > 3 && p.stamina > 0.5 && !p.exhausted);
@@ -3796,7 +3776,7 @@ export class BotBrain {
     return botType(this.personality) === 'socialite' && !this.only && !p.ghost && !p.bones && !p.ride && !busy(p) && !p.ritual && !p.duelSeek && !this.shooting && !this.golfing && !this.gang && !this.hiding && !this.protecting && !p.crown && p.crate === null && !this.trader.job;
   }
 
-  /** On its way to a survival gathering, which waits for nobody: not the time to start on something else. */
+  /** On its way to a gathering for nobility, which waits for nobody: not the time to start on something else. */
   joinsSurvival(): boolean {
     return this.goal?.kind === 'totem' && this.goal.totem.kind === 'survival';
   }
@@ -4160,7 +4140,7 @@ export class AIDirector {
     for (const t of this.teams) t.members.delete(playerId);
   }
 
-  /** The gangs hunting survival groups, by group. */
+  /** The gangs hunting groups of nobles, by group. */
   readonly gangs = new Map<string, Gang>();
   /** Which bots rolled to join a gang against which group: one roll each. */
   private gangRolls = new Map<string, boolean>();
@@ -4172,9 +4152,9 @@ export class AIDirector {
   }
 
   /**
-   * Bands bots together against each survival group: shares what members see,
+   * Bands bots together against each group of nobles: shares what members see,
    * recruits until the gang outnumbers the group, chooses a rally point out of the
-   * survivors' sight, and says when to attack.
+   * nobles' sight, and says when to attack.
    */
   private organizeGangs() {
     const sim = this.sim;
@@ -4206,7 +4186,7 @@ export class AIDirector {
           if (b?.gang === g) b.gang = null;
         }
       }
-      // What the gang knows: survivors lit up for all, or seen by a member.
+      // What the gang knows: where nobles are, which all can see, or seen by a member.
       for (const q of prey) {
         const at = sim.isRevealed(q) ? { pos: { ...q.pos }, t: sim.time } : undefined;
         let best = at;
@@ -4239,7 +4219,7 @@ export class AIDirector {
           b.gang = g;
         }
       }
-      // The rally point: some way from the survivors, on the side where the gang comes from.
+      // The rally point: some way from the nobles, on the side where the gang comes from.
       const members = [...g.members].map((m) => this.byPlayer.get(m)!.player);
       if (!members.length) continue;
       if (!g.rally || !g.rallyFor || dist(g.rallyFor, g.intel.pos) > 8) {
