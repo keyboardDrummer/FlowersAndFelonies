@@ -57,7 +57,7 @@ export interface Zone {
   duelWish: number;
   /** How keen bots are to pick pockets there, against the most they ever are (see STEAL_WISH in ai.ts). Left out: they do not. */
   thieves?: number;
-  /** Whether hidden crowns are a risky game there: whoever takes a crown off someone's head also takes what it paid them (see crown.ts). */
+  /** Whether hide and seek is a risky game there: whoever takes a crown off someone's head also takes what it paid them (see crown.ts). */
   riskyCrowns?: boolean;
   /**
    * Whether bots attack players there. Where they do not, they take no revenge and no contracts, and the angry ones
@@ -109,7 +109,7 @@ export const PLAIN: Zone = {
 
 /**
  * The numbers of games follow the shares in the designer guide. Solo safe: flower hunt and pigeon shoot. Cooperative safe:
- * keep-up and herding. Competitive safe: golf, the hidden crown and mushrooms (in the warzone the crown is competitive risky). Competitive dangerous: the devil, angel and survival quests, and duels.
+ * keep-up and herding. Competitive safe: golf, hide and seek, and mushrooms (in the warzone the crown is competitive risky). Competitive dangerous: the devil, angel and survival quests, and duels.
  * Competitive risky is also pickpocketing: it has no place of its own, so it is not counted here. (The warzone
  * has one flower hunt and one pigeon shoot: a little over its share, but fewer would leave one of them out.)
  */
@@ -118,7 +118,7 @@ export const ZONES: (Zone & { id: ZoneId })[] = [
     id: 'start',
     name: 'Meadows',
     title: 'Meadows',
-    blurb: 'Sunny grassland with long views, and three roaming storm clouds, two small and one big. Safe games: flower hunts, pigeon shoots, keep-up, herding, golf, hidden crowns and mushrooms. Now and then someone picks a pocket.',
+    blurb: 'Sunny grassland with long views, and three roaming storm clouds, two small and one big. Safe games: flower hunts, pigeon shoots, keep-up, herding, golf, hide and seek, and mushrooms. Now and then someone picks a pocket.',
     danger: 'AI players do not kill you here, but some steal; mind the lightning',
     multiplier: { soloSafe: 1, cooperativeSafe: 1, competitiveSafe: 1, competitiveRisky: 1, competitiveDangerous: 1 },
     halfSize: 130,

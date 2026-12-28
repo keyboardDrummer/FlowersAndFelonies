@@ -165,10 +165,10 @@ export class PowerBar {
   }
 }
 
-/** Where golf is on the map: the tee, the flag (joined by a line) and your own ball. Nobody else's: those would show where they are. */
-export function golfOnMap(sim: Sim, me: Player): { tee: Vec2; flag: Vec2; ball: Vec2 | null }[] {
+/** Where golf is on the map: the tee (and whether you can still join there), the flag (joined by a line) and your own ball. Nobody else's: those would show where they are. */
+export function golfOnMap(sim: Sim, me: Player): { tee: Vec2; flag: Vec2; ball: Vec2 | null; open: boolean }[] {
   return sim.golfCourses.map((c) => {
     const b = sim.golfBalls.find((x) => x.owner === me.id && x.course === c.id && (x.state === 'still' || x.state === 'moving'));
-    return { tee: c.tee, flag: c.flag, ball: b?.pos ?? null };
+    return { tee: c.tee, flag: c.flag, ball: b?.pos ?? null, open: c.endsAt === null };
   });
 }

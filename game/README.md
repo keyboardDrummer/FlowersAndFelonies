@@ -93,11 +93,11 @@ The three zones of the [designer guide](../designerGuide.md#zones) are separate 
 | | Start | Average | Warzone |
 | --- | --- | --- | --- |
 | Look | A bright spring day: blossom, petals, clouds | A desert cut by deep canyons, with green oases of acacias and palms, cacti and pillars of red rock | A frozen forest: fog, snow, ice crystals and rivers of lava |
-| Flower blooms / pigeon shoots / keep-up fields / hidden crowns / golf courses | 3 / 3 / 3 / 2 / 1 | 1 / 1 / 3 / 4 / 1 | 1 / 1 / 1 / 4 / 1 |
+| Flower blooms / pigeon shoots / keep-up fields / games of hide and seek / golf courses | 3 / 3 / 3 / 2 / 1 | 1 / 1 / 3 / 4 / 1 | 1 / 1 / 1 / 4 / 1 |
 | Devil / angel / survival totems | none | 1 / 1 / 1 | 5 (for packs) / 0 / 1 |
 | Solo safe games pay (flower hunt, pigeon shoot) | ×1 | ×1.5 | ×3 |
 | Herds of deer | 2 | 2 | 1 |
-| Cooperative and competitive safe games pay (keep-up, herding, golf, hidden crown, mushrooms) | ×1 | ×1.5 (the hidden crown is risky there: ×1) | ×2.5 (the hidden crown: ×2) |
+| Cooperative and competitive safe games pay (keep-up, herding, golf, hide and seek, mushrooms) | ×1 | ×1.5 (hide and seek is risky there: ×1) | ×2.5 (hide and seek: ×2) |
 | A pickpocket takes | ×1 | ×1 | ×2 |
 | Whoever takes a crown from someone also takes what it paid them (`riskyCrowns`) | no | yes | yes |
 | Bots pick pockets (`thieves`) | a little (0.35) | sometimes (0.5) | often (1) |
@@ -109,7 +109,7 @@ The three zones of the [designer guide](../designerGuide.md#zones) are separate 
 The zone is part of the world (`World.zone`), and the host tells its guests which one it is, so everyone generates the same
 landscape. Attacks, stealing and duels work the same in every zone. A neutral shack stands somewhere
 of each kind that no player or bot has built; it goes once one is built, and comes back when the last of those is brought down.
-The start zone is a smaller map, 260 × 260 m instead of 320 × 320 m, with three blooms, three pigeon shoots, three keep-up fields, two hidden crowns and a golf course.
+The start zone is a smaller map, 260 × 260 m instead of 320 × 320 m, with three blooms, three pigeon shoots, three keep-up fields, two games of hide and seek and a golf course.
 
 ### Controls
 
@@ -133,7 +133,7 @@ The start zone is a smaller map, 260 × 260 m instead of 320 × 320 m, with thre
 | Z | Build (1 to 9: shacks, a waypoint, a teleporter, a monument, a town square): then F or click places it, the wheel or Z turns it, X cancels |
 | M | Music on or off |
 | N | Radio: the next song you own (Shift+N: the one before) |
-| K | Debug mode on or off (only in your own private game or a playtest): shows the middle and the edge of each flower bloom (and on the map also where it is headed), every deer with a beam above it, red when it is cornered, every mushroom with a purple beam above it, every hidden crown with a gold beam (pink while someone wears it), and every pigeon, Sight or not, with a marker over it that shows through the leaves (yellow sitting, orange landing, blue up in the sky), also on the map |
+| K | Debug mode on or off (only in your own private game or a playtest): shows the middle and the edge of each flower bloom (and on the map also where it is headed), every deer with a beam above it, red when it is cornered, every mushroom with a purple beam above it, every crown of hide and seek with a gold beam (pink while someone wears it), and every pigeon, Sight or not, with a marker over it that shows through the leaves (yellow sitting, orange landing, blue up in the sky), also on the map |
 | H / P | Manual (abilities, keys, the games and scoring; also on the start screen) / pause (pause only works when playing alone) |
 
 ## How the design doc rules map to the game
@@ -154,7 +154,7 @@ The start zone is a smaller map, 260 × 260 m instead of 320 × 320 m, with thre
 | Coins visible on every player | Shown on name tags and the leaderboard |
 | Death and the ghost walk | Anyone hit by a sword or an arrow becomes a ghost where they fell. Ghosts drift through the living, cannot pick or fight, and find their way (Sixth sense helps) to one of the revival totems (twelve on the usual map, so the nearest is about 40 m away); each has a few charges, and moves elsewhere when they run out. A revived player cannot be hit for 3 s |
 
-## Hidden crown
+## Hide and seek
 
 | Topic | What it does |
 | --- | --- |
@@ -166,7 +166,7 @@ The start zone is a smaller map, 260 × 260 m instead of 320 × 320 m, with thre
 | Finding | The usual sneaking rules, but quicker: keep looking right at where they are for 1.5 s |
 | Losing it | Getting on a bike or dying drops it. From when it is first taken it lasts 5 minutes, however often it is stolen. Then it disappears, and 8 s later a new one comes up elsewhere, at least 50 m from every living player if there is room |
 | Bots | Know only what they see. Seekers fan out and circle bush after bush, always moving, and run to a glint. With the crown they dash far away while unseen, run from whoever sees them, and keep slipping from bush to bush |
-| Playtest | `Hidden crown` in the Playtests menu starts you about 30 m from a crown, with seven bots further off on all sides |
+| Playtest | `Hide and seek` in the Playtests menu starts you about 30 m from a crown, with seven bots further off on all sides |
 
 ## Golf
 
@@ -175,7 +175,7 @@ are in `src/sim/rules/golf.ts`, the bots in `src/sim/golfer.ts`, the keys and te
 
 | Topic | What it does |
 | --- | --- |
-| Course | One in each zone: a tee and a flag 100 to 150 m apart, on dry, flat and open ground. Both have a light that is seen from afar |
+| Course | One in each zone: a tee and a flag 100 to 150 m apart, on dry, flat and open ground. Both have a light that is seen from afar: the tee's stands out until you have a ball, then the flag's does |
 | Joining | E at the tee gives you a ball, next to the others and as far from the flag. The first one starts a countdown of 15 s; then everyone tees off. Latecomers can until the first ball is in |
 | Swinging | At your ball, hold F or the left mouse button to swing back (full power after 1.1 s, then down again) and let go to hit. The camera sets the direction and the height; tilted down at the ball it is a putt. A full shot flies about 34 m and ends about 50 m on |
 | The ball | Bounces, rolls, slows down in grass and leaves, and comes off trees, boulders, buildings and players. In water, lava or a canyon it is gone, and after 3 s it lies where it was hit from. Within about a meter of the hole a slow ball drops in |
@@ -183,7 +183,7 @@ are in `src/sim/rules/golf.ts`, the bots in `src/sim/golfer.ts`, the keys and te
 | Pay | 200, 120 and 80 coins for the first three, and 40 for everyone else who finishes: fixed amounts, whatever the number of players (competitive safe, so times the zone's pay). Nobody loses coins |
 | The end | 30 s after the first ball is in, or when all of them are. A hole nobody finishes ends after 4 minutes. A ball that is not hit for 75 s is taken away |
 | Moving on | The flag is the next tee, with a new flag 100 to 150 m on. After 3 holes, a hole nobody finishes, or 2 minutes without anyone at the tee, it moves at least 80 m away |
-| Map and screen | The map shows the flag, its tee and your own ball, never the balls of others: those would show where they are. Arrows point to your ball and the flag |
+| Map and screen | The map shows the start (a big ball on a tee, faded once you can no longer join), the finish (a smaller flag) and your own ball, never the balls of others: those would show where they are. Arrows point to your ball and the flag |
 | Playtest | `Golf` in the Playtests menu starts you at a tee, with five bots on their way |
 
 ## Pigeon shoot
@@ -416,7 +416,7 @@ Players build roads (`src/sim/roads.ts`) out of waypoints, which are buildings l
 | Unused upkeep | Goes back to those who paid when the waypoint comes down, and to a player who leaves the game (the waypoint loses it). Teleporters have no upkeep |
 | In the game state | Only the waypoints and which ones they are connected to: every browser works out the same course from those and the land |
 | Teleporters | 1500 coins each. A waypoint that is also linked to one other teleporter, at any distance: hold E on it for 1.5 s. If one falls, the other can be linked to a new one. A devil gets +200 for one |
-| Bots | They lay roads from the middle of their villages: to games close by, and then a network that spreads out like mold, furthest towards the other towns, until the towns are joined. They walk along a road when that is quicker (seldom: see *Prices and villages* in `balanceGuide.md`). They put 30 coins at a time in their waypoints, and in those joined to their village, when less than 3 minutes are left. They do not use teleporters |
+| Bots | They lay roads from the middle of their villages: to games close by, and then a web of roads around the village, that reaches furthest towards the other towns, until the towns are joined. They walk along a road when that is quicker (seldom: see *Prices and villages* in `balanceGuide.md`). They put 30 coins at a time in their waypoints, and in those joined to their village, when less than 3 minutes are left. They do not use teleporters |
 
 ### Towns
 
@@ -554,7 +554,7 @@ mean, and only when that player can see it (within 30 m, in view). Bots do not a
   when they walk onto the field). With a human near an empty field to ask, it finds that field worth going to. A human gets one
   invitation a minute at most, whichever game it is for.
 - 😠 Pack hunters are angry at a human who walks into a place that is full already (`src/sim/manners.ts`): five others in a bloom or
-  at a pigeon shoot, six at keep-up, eight at a hidden crown. They start after 2 s and repeat it every 8 s. The emoji says
+  at a pigeon shoot, six at keep-up, eight at hide and seek. They start after 2 s and repeat it every 8 s. The emoji says
   "Too crowded here!", and a red line on the human's screen tells which full place it is about (`Player.unwelcome`), also when they look the other way.
 - Lone wolves give the same warning first. If the human is still there 3 s after it, they shoot a stone, together one every 6 s at most; one that carries a blade or a
   bow shows 😠 and goes to kill them, though the kill pays nothing: for up to 20 s, as long as it sees them within 35 m, and
