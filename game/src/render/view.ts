@@ -2038,7 +2038,6 @@ export class WorldView {
       const html =
         `<span class="dot" style="background:${hex(p.color)}"></span>${escapeHtml(p.name)}` +
         ` <span class="coins">◉ ${(p === me ? p.coins : sim.shownCoins(p)) + (p === me && p.robbed && !p.robbed.noticed ? p.robbed.coins : 0)}</span>` +
-        (p.village ? ` <span class="side">${escapeHtml(p.village)}</span>` : '') +
         (p !== me && sim.samePack(me, p) ? ' <span class="side pack">your pack</span>' : '');
       if (pv.labelHtml !== html) pv.label.innerHTML = pv.labelHtml = html;
       const until = p.emote?.until ?? 0;
