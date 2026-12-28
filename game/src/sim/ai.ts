@@ -149,6 +149,7 @@ import {
   CONTRACT_RANGE,
   contractCost,
   ContractOrder,
+  protectShare,
 } from './contracts';
 import {
   stormPos,
@@ -1294,14 +1295,14 @@ export class BotBrain {
     order({ kind: 'kill', target: p.killedBy, stake: 0, ...BOT_BOUNTY });
   }
 
-  /** Whether a contract is worth its while, whoever made it: it judges the prices. */
+  /** Whether a contract is worth its while, whoever made it: it judges the prices. To protect, by the least it gets: with every place taken. */
   private worthTaking(o: Contract): boolean {
     const { sim, player: p } = this;
     const minutes = (o.until - sim.time) / 60;
     if (minutes < 0.5) return false;
     if (o.kind === 'kill') return o.pay >= BOUNTY_MIN;
     const loss = o.stake * (1 - Math.exp(-PROTECT_RISK * minutes));
-    return o.pay - loss / minutes >= PROTECT_WAGE && p.coins >= o.stake;
+    return protectShare(o, o.limit) - loss / minutes >= PROTECT_WAGE && p.coins >= o.stake;
   }
 
   /** Whether it is free to take on someone's contract, which may ask it to fight. */
