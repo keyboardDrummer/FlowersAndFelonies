@@ -48,6 +48,7 @@ import {
   SURVIVAL_GATHER_SECONDS,
   SURVIVAL_PAY_INTERVAL,
   SURVIVAL_SECONDS,
+  SURVIVAL_TAX_RANGE,
   Totem,
   TotemKind,
   TotemMemory,
@@ -149,20 +150,20 @@ const TOTEM_COLORS: Record<TotemKind, string> = ICON_COLORS;
 const KEEPUP_COLORS = { free: '#b388ff', rally: '#ff4fd8', rest: '#bbbbbb' };
 /** A shack's name in its own colour. */
 const shackName = (kind: ShackKind) => `<span class="shack" style="color:${hex(shackSpec(kind).color)}">${shackSpec(kind).name.toLowerCase()}</span>`;
-const TOTEM_NAMES: Record<TotemKind, string> = { devil: 'devil totem', angel: 'angel totem', revive: 'revival totem', survival: 'survival totem', judge: 'judge totem', law: 'law totem' };
+const TOTEM_NAMES: Record<TotemKind, string> = { devil: 'devil totem', angel: 'angel totem', revive: 'revival totem', survival: 'nobility totem', judge: 'judge totem', law: 'law totem' };
 /** The choices on the totem finding screen, with their key. */
 const SEEK_CHOICES: { kind: SeekKind; key: string; label: string }[] = [
   { kind: 'any', key: '1', label: 'Any totem' },
   { kind: 'devil', key: '2', label: '<span class="devil">Devil</span> totem' },
   { kind: 'angel', key: '3', label: '<span class="angel">Angel</span> totem' },
-  { kind: 'survival', key: '5', label: '<span class="survival">Survival</span> totem' },
+  { kind: 'survival', key: '5', label: '<span class="survival">Nobility</span> totem' },
 ];
 /** The places bots get angry at you for joining. */
 const FULL_PLACE: Record<CrowdedPlace, string> = { bloom: 'a full flower bloom', shoot: 'a full pigeon shoot', ball: 'a full keep-up game', crown: 'a full game of telekleptomania' };
 /** Your duel opponent or your killer, on the compass and the map. */
 const FOE_COLOR = '#ff4f6a';
-/** Survivors, when they light up, on the compass and the map. */
-const SURVIVOR_COLOR = '#ff8a1f';
+/** Nobles, on the compass and the map. */
+const NOBLE_COLOR = '#ff8a1f';
 /** Your friends, on the compass and the map. */
 const FRIEND_COLOR = '#5cf28a';
 const CROWN = hex(CROWN_COLOR);
@@ -198,7 +199,7 @@ const MAP_LEGEND: [IconId, string][] = [
   ['contract', 'contract to take'],
   ['devil', 'devil totem'],
   ['angel', 'angel totem'],
-  ['survival', 'survival totem'],
+  ['survival', 'nobility totem'],
   ['law', 'law totem'],
   ['revive', 'revival totem (ghosts only)'],
   ['judge', 'judge totem (ghosts only)'],
@@ -602,7 +603,7 @@ export class Hud {
     if (me.devilSense && !sim.sensedDevil(me)) {
       compassRows.push(`<div class="none">${me.devilSense.id === null ? 'Sensing… no devil is out right now' : 'The devil you sensed is a devil no more'}</div>`);
     }
-    // Survivors light up now and then for everyone: the nearest one you could hunt.
+    // Everyone always sees where the nobles are: the nearest one you could kill, and what you pay them.
     let lit: Player | undefined;
     for (const q of sim.players) {
       if (q === me || !sim.isRevealed(q) || !sim.isPrey(me, q)) continue;
@@ -610,8 +611,9 @@ export class Hud {
     }
     if (lit) {
       const n = sim.survivalGroup(lit).length;
+      const tax = sim.taxOn(me);
       compassRows.push(
-        `<div class="seek">${arrow(lit.pos, SURVIVOR_COLOR)}<span>Survivor ${escapeHtml(lit.name)}${n > 1 ? ` and ${n - 1} more` : ''} · up to +${this.here.bounty} a kill · ${Math.round(dist(me.pos, lit.pos))} m</span></div>`,
+        `<div class="seek">${arrow(lit.pos, NOBLE_COLOR)}<span>${tax ? `<b class="devil">−${tax} ◉</b> every ${SURVIVAL_PAY_INTERVAL} s: taxes to` : 'Noble'} ${escapeHtml(lit.name)}${n > 1 ? ` +${n - 1}` : ''} · a kill: +${sim.bountyOn(lit)} · ${Math.round(dist(me.pos, lit.pos))} m</span></div>`,
       );
     }
     const robbed = this.magnetText();
@@ -717,8 +719,8 @@ export class Hud {
         q.kind === 'revenge'
           ? `${q.law === undefined ? '<b class="devil">Revenge</b> on' : `<b class="law">The law</b> (for ${escapeHtml(sim.player(q.law)?.name ?? 'someone')}): you are after`} ${killer ? escapeHtml(killer.name) : 'nobody'} · ${left} · kill them to take up to ${this.here.revenge} coins from them · <kbd>Q</kbd>: sense them · ${attack}`
           : q.kind === 'survival'
-          ? `<b class="survival">Survival</b> · stay alive ${left} · +${q.count} so far, +${this.here.survival} every ${SURVIVAL_PAY_INTERVAL} s` +
-            ` · ${this.groupText()} · anyone else who kills you takes what you won, up to ${this.here.bounty} · ${attack}`
+          ? `<b class="survival">Nobility</b> · stay alive ${left} · +${q.count} so far · ${this.taxText()}` +
+            ` · ${this.groupText()} · everyone sees where you are, and whoever kills you takes <b>twice</b> what you collected (${sim.bountyOn(me)} now) · ${attack}`
           : q.kind === 'devil'
           ? `<b class="devil">${pack.length > 1 ? 'Pack of devils' : 'Devil quest'}</b> · ${left}${pack.length > 1 ? ` · ${this.groupText()}` : ''} · ${q.count} kill${q.count === 1 ? '' : 's'} · a kill takes up to ${this.here.kill} of their coins, the richer the more; <b>+${COINS_PER_SHACK}</b> for bringing down a shack${pack.length > 1 ? ', shared by the pack' : ''}${this.nearestShackText((s) => !pack.some((m) => m.id === s.owner) && s.owner !== me.id)} · ${attack}`
           : `<b class="angel">Angel quest</b> · ${left} · ${q.count} devil${q.count === 1 ? '' : 's'} killed or disarmed · each takes up to ${this.here.devil} coins from a devil (horns, a tail and a red name rim) · ${attack}`;
@@ -860,12 +862,12 @@ export class Hud {
       prompt = `You are in the ring: when anyone presses <kbd>E</kbd> at the totem, you are a <b class="devil">devil</b> with them. Step out if you do not want that`;
     else if (totem?.kind === 'survival')
       prompt =
-        `Press <kbd>E</kbd> to call for a <b>survival</b>: in ${SURVIVAL_GATHER_SECONDS} s, everyone close to the totem must stay alive for ${SURVIVAL_SECONDS / 60} minutes.` +
-        ` Coins keep coming while you live, but anyone who kills you takes what you won, up to ${this.here.bounty}`;
+        `Press <kbd>E</kbd> to seek <b>nobility</b>: in ${SURVIVAL_GATHER_SECONDS} s, everyone close to the totem is a noble, for ${SURVIVAL_SECONDS / 60} minutes.` +
+        ` Everyone within ${SURVIVAL_TAX_RANGE} m of you pays taxes, but you cannot sneak, everyone sees where you are, and whoever kills you takes twice what you collected`;
     else if (gathering && !me.ghost)
       prompt = me.quest
-        ? `A survival starts here in ${Math.ceil(gathering.gatherUntil! - sim.time)} s: finish your quest first to join`
-        : `<b>Survival</b> starts in ${Math.ceil(gathering.gatherUntil! - sim.time)} s · stay close to the totem to join`;
+        ? `Nobility starts here in ${Math.ceil(gathering.gatherUntil! - sim.time)} s: finish your quest first to join`
+        : `<b>Nobility</b> starts in ${Math.ceil(gathering.gatherUntil! - sim.time)} s · stay close to the totem to join`;
     else if (totem?.kind === 'law')
       prompt = `Press <kbd>E</kbd> to be the <b class="law">law</b>: hunt ${escapeHtml(sim.player(totem.law!.foe)?.name ?? '')} for killing ${escapeHtml(sim.player(totem.law!.victim)?.name ?? 'someone')}, and take up to ${this.here.revenge} of their coins${me.carried === 'shield' ? '. <span class="warn">A shield does not kill</span>' : me.carried ? '' : '. You get a weapon to do it with'}`;
     else if (nearQuestTotem?.law && !me.quest && !me.ghost)
@@ -1041,7 +1043,7 @@ export class Hud {
     for (const shop of sim.shacks) if (isShop(shop.kind) && !all.some((v) => v.shops.includes(shop))) prices([shop], x(shop.pos), y(shop.pos) - 9 * k);
   }
 
-  /** Those who are in it with you: your survival group or your pack of devils, still alive, without you. */
+  /** Those who are in it with you: your fellow nobles or your pack of devils, still alive, without you. */
   private mates(): Player[] {
     return [...this.sim.survivalGroup(this.me), ...this.sim.packOf(this.me)].filter((q) => q !== this.me);
   }
@@ -1273,6 +1275,16 @@ export class Hud {
     const wearer = sim.player(c.wearer);
     if (wearer && sim.canSeePlayer(me, wearer)) return `${name}${left} · <b>there is the thief, ${escapeHtml(wearer.name)}</b>, ${this.where(wearer.pos)}: get to them and take the magnet with <kbd>E</kbd>, and their loot of ${loot}`;
     return `${name}${left} · <b>${escapeHtml(wearer?.name ?? 'Someone')}</b> sneaks around here with the magnet and ${loot} of loot. The faster your coins go, the closer they are. Keep looking right at where they may be for ${CROWN_SPOT_SECONDS} s to see them, and watch for the glint`;
+  }
+
+  /** For a noble: how many pay taxes, and what is your share of it. */
+  private taxText(): string {
+    const { sim, me } = this;
+    const nobles = sim.survivalGroup(me);
+    const payers = sim.taxpayers(nobles);
+    if (!payers.length) return `<span class="warn">nobody within ${SURVIVAL_TAX_RANGE} m to tax: go where people are</span>`;
+    const total = payers.reduce((sum, p) => sum + Math.min(p.coins, this.here.survival), 0);
+    return `${payers.length} ${payers.length === 1 ? 'person pays' : 'people pay'} you <b>+${Math.round(total / nobles.length)}</b> every ${SURVIVAL_PAY_INTERVAL} s`;
   }
 
   /** What a coin magnet close by takes from you right now: a warning, that also says how close the thief is. */
@@ -1711,11 +1723,11 @@ export class Hud {
       ctx.arc(tx(foe.pos.x), tz(foe.pos.z), 6 * k, 0, Math.PI * 2);
       ctx.stroke();
     }
-    // Your own survival group or pack of devils always, other survivors while they are lit up. An orange ring, or a red one.
+    // Nobles always, and your own pack of devils. An orange ring, or a red one.
     const mates = this.mates();
     for (const q of sim.players) {
       if (q === me || !(mates.includes(q) || sim.isRevealed(q))) continue;
-      ctx.strokeStyle = q.quest?.kind === 'devil' ? TOTEM_COLORS.devil : SURVIVOR_COLOR;
+      ctx.strokeStyle = q.quest?.kind === 'devil' ? TOTEM_COLORS.devil : NOBLE_COLOR;
       ctx.lineWidth = 2 * k;
       ctx.beginPath();
       ctx.arc(tx(q.pos.x), tz(q.pos.z), 6 * k, 0, Math.PI * 2);

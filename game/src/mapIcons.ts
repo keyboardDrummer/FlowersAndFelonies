@@ -79,8 +79,8 @@ export const ICONS = {
     { d: 'M0 -2.4V3M-2.7 0.3H2.7', color: DARK, line: 1.7, inner: true },
   ],
   survival: [
-    { d: 'M0 -7L6 -4.8C6.2 1 4.4 4.8 0 7C-4.4 4.8 -6.2 1 -6 -4.8Z' },
-    { d: 'M0 -4.8V4.6M-4 -1H4', color: DARK, line: 1.3, inner: true },
+    { d: 'M-7 -4.6L-3.4 -0.6L0 -6.6L3.4 -0.6L7 -4.6L5.6 5.4H-5.6Z' },
+    { d: 'M-4.6 3H4.6', color: DARK, line: 1.4, inner: true },
   ],
   law: [
     { d: `M${Array.from({ length: 10 }, (_, i) => [i % 2 ? 3.1 : 7.4, (i * Math.PI) / 5 - Math.PI / 2]).map(([r, a]) => `${n1(r * Math.cos(a))} ${n1(r * Math.sin(a) + 0.5)}`).join('L')}Z` },

@@ -94,7 +94,7 @@ The three zones of the [designer guide](../designerGuide.md#zones) are separate 
 | --- | --- | --- | --- |
 | Look | A bright spring day: blossom, petals, clouds | A desert cut by deep canyons, with green oases of acacias and palms, cacti and pillars of red rock | A frozen forest: fog, snow, ice crystals and rivers of lava |
 | Flower blooms / pigeon shoots / keep-up fields / coin magnets (telekleptomania) / golf courses | 3 / 3 / 3 / 1 / 1 | 1 / 1 / 3 / 4 / 1 | 1 / 1 / 1 / 4 / 1 |
-| Devil / angel / survival totems | none | 1 / 1 / 1 | 5 (for packs) / 0 / 1 |
+| Devil / angel / nobility totems | none | 1 / 1 / 1 | 5 (for packs) / 0 / 1 |
 | Solo safe games pay (flower hunt, pigeon shoot) | ×1 | ×1.5 | ×3 |
 | Herds of deer | 2 | 2 | 1 |
 | Cooperative and competitive safe games pay (keep-up, herding, golf, mushrooms) | ×1 | ×1.5 | ×2.5 |
@@ -124,7 +124,7 @@ The start zone is a smaller map, 260 × 260 m instead of 320 × 320 m, with thre
 | Right mouse button (hold) | Hold up the shield: the only way with a sword and shield |
 | Mouse up, or R / V | Look up (and down). Past level the camera stops sinking and tilts up, so you can aim up into the trees |
 | Q | Sixth sense: a light beam marks the nearest flower. On a revenge: a compass to your killer. As a ghost: sense the way to a revival totem |
-| T | Totem finding spell: pick any totem (cheaper) or a devil, angel or survival totem (1/2/3/5; 4 is friends), and a compass leads you to the nearest one for a while. As a ghost who can take revenge: the way to a judge totem |
+| T | Totem finding spell: pick any totem (cheaper) or a devil, angel or nobility totem (1/2/3/5; 4 is friends), and a compass leads you to the nearest one for a while. As a ghost who can take revenge: the way to a judge totem |
 | G | Sense your friends: whether they are in this game, and a compass to each of them (also T, then 4) |
 | B | Rituals (keep still): call for a duel with anyone or friends only (1/2), or during a duel sense your opponent; find the nearest devil, or the nearest bloom |
 | Y | Close to a storm: your kite up or down. One pulls a light storm along, a big storm takes four on one side |
@@ -256,7 +256,7 @@ revival. Anyone can kill anyone, but a kill only pays during a quest that reward
 | --- | --- |
 | Devil (red) | Press E for a 60 s quest in which every kill steals 20% of the victim's coins, at most 100 (and a shack brought down pays 200). The totem gives no weapon. Devils wear little red horns. Everyone who stands at it goes along (see Packs of devils) |
 | Angel (gold) | Press E for a 10 minute quest in which every devil you kill or disarm loses up to 60 coins to you. The totem gives no weapon or shield. Angels wear a halo |
-| Survival (orange) | Press E to call for a survival: 15 s later, everyone within 6 m without a quest must stay alive for 5 minutes (see Survival) |
+| Nobility (orange) | Press E to seek nobility: 15 s later, everyone within 6 m without a quest is a noble for 5 minutes (see Nobility) |
 | Revival (cyan) | Only ghosts see it. A ghost presses E to come back. It has a few charges (the orbs circling it) and moves elsewhere when they run out |
 | Judge (black robe, white wig, scales) | Only ghosts see it. A ghost who can take revenge comes back to life here (see Revenge). Two on the map, half the devil totems; no charges: it never runs out or moves |
 | Law (blue, a constable's helmet) | Stands for 3 minutes where someone came back who could have taken revenge. The first other player to press E gets that revenge quest (see Revenge) |
@@ -288,25 +288,25 @@ Nothing else starts raids: packs go where the people and the buildings are, and 
 2 minutes there instead of 1, for the walk, and there are five devil totems, each back 60 s after its pack set out. See
 `src/sim/rules/packs.ts`, and `src/sim/raids.ts` for where bots go.
 
-### Survival
+### Nobility
 
-A survival is a quest for a group. Someone presses E at a survival totem, which starts a 15 s gathering: a ring
+Nobility (it was the survival quest) is a quest for a group. Someone presses E at a nobility totem, which starts a 15 s gathering: a ring
 shows around the totem, it is seen from three times as far as a totem, and bots within 70 m hear the call. When
-the countdown runs out, everyone alive and without a quest within 6 m of the totem is in the group (nobody: it
-fizzles), and the totem moves elsewhere for 120 s. For 5 minutes every member alive earns 40 coins every 10 s
-(1200 for lasting it out); dying puts you out, the others carry on. Anyone outside the group who kills a member
-takes what the survival paid them so far, up to 240 coins, with or without a quest (a devil gets its kill on top); killing a groupmate pays nothing.
-Survivors carry a little orange flame, and at the start and every 45 s they light up for 6 s: a beam of light
-over them and a compass and map ring for everyone else, so they can be hunted. A survival totem is a quest totem
+the countdown runs out, everyone alive and without a quest within 6 m of the totem is a noble (nobody: it
+fizzles), and the totem moves elsewhere for 120 s. For 5 minutes, every 5 s, everyone within 70 m of a noble pays the group up to
+10 coins (more in dangerous zones), once however many nobles are close, and the nobles share it equally. No new coins are made: with nobody around, nobles earn nothing.
+The dead, skeletons, other zones and passengers of a zeppelin pay nothing.
+Nobles wear a crown and cannot sneak, and everyone always sees where they are: a beam of light stands over them, and they are on everyone's
+compass and map. Whoever pays is told so. Dying puts a noble out, the others carry on. Anyone outside the group who kills a noble takes twice what the taxes brought that noble
+so far, or all they have if that is less, with or without a quest (a devil gets its kill on top); killing a fellow noble pays nothing. A nobility totem is a quest totem
 for the finding spell (T, then 5).
 
-Bots join a gathering they notice (team players most), and on a survival they stick together: a human member leads
-if there is one, otherwise one bot; the others follow and fight off anyone within 12 m, holding back attacks
-when a groupmate is in the line of fire and getting out of their groupmates' way. A cautious leader moves 45 m
-away after every light-up and lies low in a bush; a bold one gathers flowers. Bots outside the group put
-survivors first, and form **gangs** (`AIDirector.gangs`): bots within 100 m of where the survivors were last
-seen roll once to join (pack hunters most) until the gang outnumbers the group by one. What one member sees, the
-gang knows. The gang waits at a rally point 28 m from the survivors and attacks when it outnumbers them there
+Bots join a gathering they notice (team players most), and as nobles they stick together: a human noble leads
+if there is one, otherwise one bot; the others follow, run from anyone within 12 m, and get out of their fellows' line of fire.
+With fewer than 4 people around to tax, the leader heads for the nearest village, up to 40 m from it; otherwise it gathers flowers.
+Bots outside the group put nobles first, and form **gangs** (`AIDirector.gangs`): bots within 100 m of the nobles
+roll once to join (pack hunters most) until the gang outnumbers the group by one.
+The gang waits at a rally point 28 m from the nobles and attacks when it outnumbers them there
 (or after 90 s, if it at least matches them), and regroups when it is outnumbered. The numbers live at the
 top of `src/sim/rules/survival.ts` and at the top of `src/sim/ai.ts`.
 
@@ -319,7 +319,7 @@ takes 150 coins from them (or all they have), so a duel is zero sum. The duel st
 the opponent is. After that, the compass ritual (keep still for 2 s) shows them for only 3 s. Nobody wins when time
 runs out, or when a third player kills a duelist. Duelists wear a red headband. A duel is no quest: it runs in
 the background (`Player.duel`, next to `Player.quest`), so you can call for one during a quest, and take quests,
-join a survival or hunt pigeons during one (a lent sword turns back into the slingshot where a flock is, and back again outside). A kill can pay
+join nobles or hunt pigeons during one (a lent sword turns back into the slingshot where a flock is, and back again outside). A kill can pay
 both the stake and a quest's reward. Bots keep it simple: in a duel they take on nothing else. Who a friends-only seeker
 accepts stays on the host and is not sent to guests. Bots call for duels now and then, answer open calls, and only
 see their opponent within 60 m: further away they use the compass ritual like a human. The numbers live at the
@@ -396,7 +396,7 @@ The orbs circling a revival totem show its charges.
 | The shield | F raises it, holding F keeps it up. While it is up it stops blades and arrows from the front (half-angle 1.3 rad), and you move at 45% speed. Raising it into someone, or walking into them with it up (0.6 m edge to edge), knocks their weapon away: they have only the slingshot until they buy one, pick one up or die. A shield cannot take a slingshot. A shield cannot kill. Disarming a duelist ends the duel with no winner. An angel who disarms a devil is paid as for a kill (+60). A disarmed devil stops being a devil: their quest ends at once (other quests go on) |
 | Sword and shield | One item, bought at a smithy. Left click or F swings the sword (the same combo), holding the right mouse button raises the shield (`block` in the input). It blocks and slows like the shield, but knocks no weapons away, and no shield can knock it away. After lowering it, 0.3 s (`SWORD_SHIELD_LOWER`) before the next strike |
 | Bots arm too | Once per life a bot with no quest, three times the price in coins and a shack that sells it within 60 m may buy a weapon its personality likes (lone wolves: spear, axe, crossbow; the others: longbow or shield; all aggressive ones: sword and shield). A bot that was disarmed, or whose weapon wore out, walks to the nearest shack and buys what it can pay for. Shield bots raise it within 4 m of their target and walk into them |
-| Bots think in a fight | With a blade and no shield, a bot sneaks up on someone with a bow or crossbow from 32 m (`STALK_FROM`), around their line of sight and toward their back, and rushes the last 4.5 m. Once they have looked at it for 1.5 s or draw at it, it zigzags toward them instead, and it runs straight while they reload. A gang attacking a survival group does not sneak. With a shield (alone or with a sword), a bot does not sneak but raises it against a drawn bow, an arrow about to land or a swing, 0.2 s after it starts, if it is quick enough: one roll of its reflex (0.7 on average) per attack |
+| Bots think in a fight | With a blade and no shield, a bot sneaks up on someone with a bow or crossbow from 32 m (`STALK_FROM`), around their line of sight and toward their back, and rushes the last 4.5 m. Once they have looked at it for 1.5 s or draw at it, it zigzags toward them instead, and it runs straight while they reload. A gang attacking nobles does not sneak. With a shield (alone or with a sword), a bot does not sneak but raises it against a drawn bow, an arrow about to land or a swing, 0.2 s after it starts, if it is quick enough: one roll of its reflex (0.7 on average) per attack |
 | Bots build | Until there are enough for the crowd (`playersPer` in `src/buildings`: a market per 40 players, a smithy and a bowyer per 20, a cobbler per 13), and not within 60 m of one of that kind. They leave the place of a lost one open for 3 minutes (`REBUILD_WAIT`), so humans slowly take over by filling the gap first. Shacks of humans count too. In the start zone they build them together, in villages (`keepers.ts`) |
 | Bots shop | A living bot between two games, or looking for flowers without a clue, visits a market within 80 m at most every 2 minutes, and buys clothes or a song for at most a third of its coins. Ghost bots shop on the way to a revival totem |
 | Bots wreck | A devil bot goes for a shack or teleporter within 60 m unless a victim is within 10 m; it leaves waypoints alone |
@@ -499,7 +499,7 @@ The hull is in the buyer's colour, with their name on it, and everyone sees it o
 
 | Rule | Detail |
 | --- | --- |
-| On and off | A rope ladder hangs to the ground. X within 3 m of it climbs up while the zeppelin (nearly) hangs still, X again climbs down, unless there is water below. Both take 2 s. Nobody on a survival can board: hardly anyone could reach them, and they are paid to stay alive |
+| On and off | A rope ladder hangs to the ground. X within 3 m of it climbs up while the zeppelin (nearly) hangs still, X again climbs down, unless there is water below. Both take 2 s. Nobles cannot board: hardly anyone could reach them, and they live off the people below |
 | Flying | The deck stays about 11 m above the ground, over trees, hills and water. Up to 6 m/s; slow to speed up, stop and turn |
 | Who steers | The first of the four aboard. When the pilot leaves or dies, whoever has been aboard longest. Anyone can board, whoever bought it |
 | Shooting | Everyone but the pilot, with a bow or the slingshot. Blades and shields do nothing from up there, and nothing to those up there |

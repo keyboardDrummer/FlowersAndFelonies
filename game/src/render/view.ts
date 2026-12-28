@@ -124,6 +124,7 @@ import { buildSkeleton, poseSkeleton, SkeletonView } from './skeleton';
 import { Boot } from '../sim/boots';
 import { buildMushroom, ROTTEN_MAT } from './mushrooms';
 import type { Mushroom } from '../sim/mushrooms';
+import { buildCrown } from './crown';
 import { buildMagnet } from './magnet';
 import { GolfViews } from './golf';
 import { CROWN_PAY_SECONDS, CrownSpot } from '../sim/crown';
@@ -197,8 +198,8 @@ interface PlayerView {
   haloY: number;
   /** A red headband with a trailing ribbon, worn during a duel or a revenge. */
   band: THREE.Object3D;
-  /** A little flame over a survivor's head, and the tall beam of light while survivors light up for everyone. */
-  flame: THREE.Object3D;
+  /** A noble's crown, and the tall beam of light over them: everyone can see where they are. */
+  crown: THREE.Object3D;
   beacon: THREE.Object3D;
   ghost: boolean;
   /** Time left on the follow-through after a sword strike. */
@@ -314,7 +315,7 @@ interface TotemView {
   /** A revival totem's charges: one small orb each, circling the pillar. */
   orbs: THREE.Group;
   orbCount: number;
-  /** The ring on the ground at a survival totem that calls, or a devil totem you are close to: who stands inside it when it starts is in. */
+  /** The ring on the ground at a nobility totem that calls, or a devil totem you are close to: who stands inside it when it starts is in. */
   zone?: THREE.Mesh;
 }
 
@@ -343,8 +344,6 @@ const QUEST_LOOK = {
   band: new THREE.TorusGeometry(0.385, 0.05, 8, 32),
   ribbon: new THREE.BoxGeometry(0.06, 0.32, 0.02),
   bandMat: new THREE.MeshLambertMaterial({ color: 0xe8243c, emissive: 0x4a0610 }),
-  flame: new THREE.ConeGeometry(0.12, 0.34, 8),
-  flameMat: new THREE.MeshBasicMaterial({ color: 0xff8a1f }),
   beacon: new THREE.CylinderGeometry(0.22, 0.22, 40, 10, 1, true),
   beaconMat: new THREE.MeshBasicMaterial({ color: 0xff8a1f, transparent: true, opacity: 0.35, depthWrite: false, side: THREE.DoubleSide }),
 };
@@ -353,7 +352,7 @@ const TOTEM_LOOK: Record<TotemKind, { stone: number; glow: number; label: string
   devil: { stone: 0x7a2a2a, glow: 0xff3b30, label: 'Devil totem' },
   angel: { stone: 0xf2efe6, glow: 0xffd54a, label: 'Angel totem' },
   revive: { stone: 0x7fa6b8, glow: 0x5ff0ff, label: 'Revival totem' },
-  survival: { stone: 0x5a4a3a, glow: 0xff8a1f, label: 'Survival totem' },
+  survival: { stone: 0x5a4a3a, glow: 0xff8a1f, label: 'Nobility totem' },
   judge: { stone: 0x262633, glow: 0xe6ecff, label: 'Judge totem' },
   law: { stone: 0x2b4a86, glow: 0x6fa8ff, label: 'Law totem' },
 };
@@ -1345,10 +1344,11 @@ export class WorldView {
       shield.position.set(0, 1.2, 0.5);
       group.add(shield);
     } else if (t.kind === 'survival') {
-      // A flame on top, and four torches around the pillar: stand together here.
-      const fire = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.8, 10), glowMat);
-      fire.position.y = 0.45;
-      spin.add(fire);
+      // A big crown on top, and four torches around the pillar: stand together here.
+      const crown = buildCrown();
+      crown.scale.setScalar(1.8);
+      crown.position.y = 0.1;
+      spin.add(crown);
       for (let i = 0; i < 4; i++) {
         const a = (i / 4) * Math.PI * 2;
         const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 1.3, 6), lambert(0x5a3a1e));
@@ -1602,10 +1602,12 @@ export class WorldView {
       ribbon.rotation.x = -0.3;
       duelBand.add(ribbon);
     }
-    // A survivor carries a small flame over its head.
-    const flame = mesh(QUEST_LOOK.flame, QUEST_LOOK.flameMat, 0, 0.78, 0, false);
-    horns.visible = halo.visible = duelBand.visible = flame.visible = false;
-    head.add(horns, halo, duelBand, flame);
+    // A noble wears a crown.
+    const crown = buildCrown();
+    crown.scale.setScalar(1.25);
+    crown.position.set(0, 0.3, 0);
+    horns.visible = halo.visible = duelBand.visible = crown.visible = false;
+    head.add(horns, halo, duelBand, crown);
 
     // Gear: what the player carries (the shield on the left arm, the rest in the right hand), or the slingshot.
     const gear = new Map<Weapon, THREE.Object3D>();
@@ -1676,11 +1678,11 @@ export class WorldView {
     obj.position.y = LABEL_Y;
     root.add(obj);
     const beacon = new THREE.Mesh(QUEST_LOOK.beacon, QUEST_LOOK.beaconMat);
-    beacon.position.y = 20;
+    beacon.position.y = 22.6; // from just above the crown
     beacon.visible = false;
     root.add(beacon);
     this.scene.add(root);
-    pv = { root, body, head, armL, armR, legL, legR, label, pickBar, bob: 0, blink: 2 + rng.next() * 3, eyes, gear, slingshot: catapult, stars, horns, halo, band: duelBand, flame, beacon, ghost: false, follow: 0, wasSwinging: false, swingStep: 0, trail, nocked, labelObj: obj, labelHtml: '', emote, emoteUntil: 0, shadows: true, yaw: p.facing, speed: 0, creep: 0, prone: 0, shoes, tired: 0, flush, sweat, seeThrough: false, seeMats: new Map(), seeOpacity: -1, sprout, outfitKey: '', outfit: [], flappers: [], tail, wings, worn: {}, haloY: 0.62 };
+    pv = { root, body, head, armL, armR, legL, legR, label, pickBar, bob: 0, blink: 2 + rng.next() * 3, eyes, gear, slingshot: catapult, stars, horns, halo, band: duelBand, crown, beacon, ghost: false, follow: 0, wasSwinging: false, swingStep: 0, trail, nocked, labelObj: obj, labelHtml: '', emote, emoteUntil: 0, shadows: true, yaw: p.facing, speed: 0, creep: 0, prone: 0, shoes, tired: 0, flush, sweat, seeThrough: false, seeMats: new Map(), seeOpacity: -1, sprout, outfitKey: '', outfit: [], flappers: [], tail, wings, worn: {}, haloY: 0.62 };
     this.players.set(p.id, pv);
     return pv;
   }
@@ -2779,9 +2781,9 @@ export class WorldView {
       pv.wings[1].rotation.y = -flap;
     }
     pv.band.visible = !p.ghost && (!!p.duel || p.quest?.kind === 'revenge');
-    pv.flame.visible = !p.ghost && p.quest?.kind === 'survival';
-    if (pv.flame.visible) pv.flame.scale.y = 1 + Math.sin(sim.time * 9 + p.id) * 0.18;
-    pv.beacon.visible = sim.isRevealed(p);
+    pv.crown.visible = !p.ghost && p.quest?.kind === 'survival';
+    // (Your own would only be in the way.)
+    pv.beacon.visible = p !== this.viewer && sim.isRevealed(p);
     // (With a crate in the hands, nothing else is.)
     const free = p.crate === null;
     for (const [id, o] of pv.gear) o.visible = free && (p.item === id || (isWeapon(p.item) && offHand(p.item) === id));

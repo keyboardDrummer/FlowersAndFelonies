@@ -233,6 +233,8 @@ Every quest puts something worth taking onto the map. That gives productive play
 
 ### Survival quest (stay alive) (R)
 
+*Built as nobility: see `designerGuide.md`. Staying alive pays no new coins there, since friends could then simply leave each other alone.*
+
 A player gets the quest to stay alive for a set time, for example 2 hours. Taking it makes them a target: other players can earn Prestige by killing them before the timer ends.
 
 - It pairs naturally with the evasion skills (Running, Hiding, Sneaking), so even weak players can win it.

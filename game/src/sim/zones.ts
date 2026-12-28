@@ -107,7 +107,7 @@ export const PLAIN: Zone = {
 
 /**
  * The numbers of games follow the shares in the designer guide. Solo safe: flower hunt and pigeon shoot. Cooperative safe:
- * keep-up and herding. Competitive safe: golf and mushrooms. Competitive risky: telekleptomania (the crowns). Competitive dangerous: the devil, angel and survival quests, and duels.
+ * keep-up and herding. Competitive safe: golf and mushrooms. Competitive risky: telekleptomania (the crowns). Competitive dangerous: the devil, angel and nobility quests, and duels.
  * Competitive risky is also pickpocketing: it has no place of its own, so it is not counted here. (The warzone
  * has one flower hunt and one pigeon shoot: a little over its share, but fewer would leave one of them out.)
  */
@@ -138,7 +138,7 @@ export const ZONES: (Zone & { id: ZoneId })[] = [
     id: 'average',
     name: 'Midland',
     title: 'Midland',
-    blurb: 'Desert cut by deep canyons, with green oases, and one big roaming storm cloud. Safe games that pay more, thieves with coin magnets, and the odd devil, angel and survival.',
+    blurb: 'Desert cut by deep canyons, with green oases, and one big roaming storm cloud. Safe games that pay more, thieves with coin magnets, and the odd devil, angel and noble.',
     danger: 'You can be robbed, and killed; mind the lightning',
     multiplier: { soloSafe: 1.5, cooperativeSafe: 1.5, competitiveSafe: 1.5, competitiveRisky: 1, competitiveDangerous: 1 },
     games: { blooms: 1, mushrooms: 2, herds: 2, shootSpots: 1, ballFields: 3, crowns: 4, golf: 1 },
@@ -160,7 +160,7 @@ export const ZONES: (Zone & { id: ZoneId })[] = [
     id: 'warzone',
     name: 'Frozen Hell',
     title: 'Frozen Hell',
-    blurb: 'Snowy forest cut by rivers of lava, with few bridges. Packs of devils that raid villages, thieves and coin magnets everywhere, the odd survival, and now and then a curse that turns people into skeletons.',
+    blurb: 'Snowy forest cut by rivers of lava, with few bridges. Packs of devils that raid villages, thieves and coin magnets everywhere, the odd nobles who tax everyone around, and now and then a curse that turns people into skeletons.',
     danger: 'Expect to die, often',
     multiplier: { soloSafe: 3, cooperativeSafe: 2.5, competitiveSafe: 2.5, competitiveRisky: 2, competitiveDangerous: 2 },
     games: { blooms: 1, mushrooms: 2, herds: 1, shootSpots: 1, ballFields: 1, crowns: 4, golf: 1 },

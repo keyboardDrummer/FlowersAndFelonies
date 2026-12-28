@@ -165,9 +165,8 @@ import {
   SURVIVAL_PAY,
   SURVIVAL_PAY_INTERVAL,
   SURVIVAL_RANGE,
-  SURVIVAL_REVEAL_INTERVAL,
-  SURVIVAL_REVEAL_SECONDS,
   SURVIVAL_SECONDS,
+  SURVIVAL_TAX_RANGE,
   SWORD_WINDUP,
   VOLLEY_WINDOW,
 } from './sim/sim';
@@ -332,7 +331,7 @@ const GAME_TYPES: [GameType, string, string][] = [
   ['cooperativeSafe', 'Cooperative, safe', 'keep-up, herding'],
   ['competitiveSafe', 'Competitive, safe', 'golf, mushrooms'],
   ['competitiveRisky', 'Competitive, risky', 'pickpocketing: what a thief takes; bringing crates of goods to another town; telekleptomania: what the coin magnet steals'],
-  ['competitiveDangerous', 'Competitive, dangerous', 'devil, angel and survival quests, duels'],
+  ['competitiveDangerous', 'Competitive, dangerous', 'devil, angel and nobility quests, duels'],
 ];
 
 export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[] = [
@@ -343,7 +342,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
       <p>Flowers &amp; Felonies is one big landscape full of small games that everyone plays at the same time. You walk from
       game to game: <b>flower hunts</b>, <b>pigeon shoots</b>, <b>telekleptomania</b>, <b>golf</b> and <b>keep-up fields</b>, chase <b>mushrooms</b>, herd <b>deer</b>, plus <b>totems</b> that hand out
       quests to fight or to stop fights. AI players play by the same rules as you and fill the free places.
-      They only attack when a kill pays them coins: on a devil's or angel's quest, in a duel or a revenge, or for a survivor's bounty. One exception: an armed lone wolf kills you when you crowd it (see <i>Flower hunt</i>).</p>
+      They only attack when a kill pays them coins: on a devil's or angel's quest, in a duel or a revenge, or for a noble's bounty. One exception: an armed lone wolf kills you when you crowd it (see <i>Flower hunt</i>).</p>
       <p>There are no teams: everyone plays for themselves. Your goal is to earn <b>coins</b> (◉). They are your score: they show on your
       name tag and on the leaderboard, and whatever you buy comes off them.</p>
       <h4>Public or private</h4>
@@ -377,12 +376,12 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>${iconTag('magnet')}Telekleptomania: where the coin magnet lies, or where it was taken or last glinted, fading as that gets older</li>
         <li>${iconTag('golf')}Golf: the start, where you get a ball (faded once you can no longer join), with a line to the finish ${iconTag('golfFlag')}, and your own ball (a white dot)</li>
         <li>${iconTag('ball')}Keep-up field, and the ball while it is in the air</li>
-        <li>${iconTag('devil')}Devil totem ${iconTag('angel')}Angel totem ${iconTag('survival')}Survival totem ${iconTag('revive')}Revival totem (ghosts only) ${iconTag('judge')}Judge totem (ghosts only) ${iconTag('law')}Law totem</li>
+        <li>${iconTag('devil')}Devil totem ${iconTag('angel')}Angel totem ${iconTag('survival')}Nobility totem ${iconTag('revive')}Revival totem (ghosts only) ${iconTag('judge')}Judge totem (ghosts only) ${iconTag('law')}Law totem</li>
         <li>Buildings, as tiles with a sign: ${SHACKS.map((b) => `${buildingTag(b)}${b.name.toLowerCase()}`).join(' ')}. Ghosts see only markets. A white rim means you built it</li>
         <li>${iconTag('storm')}Storms, as big as the ground under them, with an arrow for where they are heading</li>
         <li>${iconTag('contract')}Contract to take</li>
         <li>Zeppelins, as little airships in their owner's colour, wherever they are; a white rim means it is yours</li>
-        <li>An orange ring: a survivor (your own group always, others while they light up)</li>
+        <li>An orange ring: a noble</li>
       </ul>`,
   },
   {
@@ -407,7 +406,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
             `<tr><td>${label} <small>(${games})</small></td>${ZONES.map((z) => `<td>×${z.multiplier[type]}</td>`).join('')}</tr>`,
         ).join('')}
       </table>
-      <p>This manual gives the pay at ×1. Bringing down a shack pays the same everywhere. The Meadows have no devil, angel or survival totems. They are a smaller map (260 × 260 m instead of 320 × 320 m), with three blooms, three pigeon shoots, three keep-up fields, one game of telekleptomania and two herds of deer.</p>
+      <p>This manual gives the pay at ×1. Bringing down a shack pays the same everywhere. The Meadows have no devil, angel or nobility totems. They are a smaller map (260 × 260 m instead of 320 × 320 m), with three blooms, three pigeon shoots, three keep-up fields, one game of telekleptomania and two herds of deer.</p>
       <h4>No zone is a safe zone</h4>
       <p>Anyone can attack anyone, in every zone. What differs is whether it is worth it, and how well you can see it coming.
       In the Meadows only <b>AI players</b> hold back: they kill nobody there, unless you call for a duel.</p>
@@ -493,7 +492,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
       <p>A bar, like stamina, that refills over time. Each use costs some of it:</p>
       <ul>
         <li><kbd>B</kbd> <b>Find a flower</b> (${SENSE_COST.flowerGuide}): the flower finding ritual, see the flower hunt.</li>
-        <li><kbd>T</kbd> <b>Find a totem</b>: any quest totem (${SENSE_COST.any}), or a devil, angel or survival totem (${SENSE_COST.kind}, keys <kbd>2</kbd>, <kbd>3</kbd> and <kbd>5</kbd>). A compass leads to the
+        <li><kbd>T</kbd> <b>Find a totem</b>: any quest totem (${SENSE_COST.any}), or a devil, angel or nobility totem (${SENSE_COST.kind}, keys <kbd>2</kbd>, <kbd>3</kbd> and <kbd>5</kbd>). A compass leads to the
         nearest one; it ends when you are within ${SEEK_ARRIVE} m, and moves on to the next if someone takes yours first.</li>
         <li><b>As a ghost</b>, <kbd>Q</kbd> senses the way to a revival totem (${SENSE_COST.revive}). If you can take revenge, <kbd>T</kbd>
         senses the way to a judge totem (${SENSE_COST.kind}).</li>
@@ -677,17 +676,16 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         ${DEVIL_RITUAL_SECONDS} s, and a compass points to the nearest devil for ${DEVIL_COMPASS_SECONDS} s. Anyone can perform it, on a quest or not.
         Disarming a devil ends their quest: a good deed, and it is celebrated; disarming anyone else is not.
         Unless you are a devil yourself, a warning (and a gasp) tells you when a devil is within ${DEVIL_WARN_RANGE} m, even one you cannot see.</p>
-      <h4>${iconTag('survival')}Survival: stay alive together</h4>
-      <p>Hold <kbd>E</kbd> at an orange survival totem to call for a survival. Everyone sees the ring around the totem, and the call is
-      heard some way off. When ${SURVIVAL_GATHER_SECONDS} s are up, everyone alive within ${SURVIVAL_RANGE} m of the totem who has no quest is in the group.</p>
+      <h4>${iconTag('survival')}Nobility: live off the others, together</h4>
+      <p>Hold <kbd>E</kbd> at an orange nobility totem to seek nobility. Everyone sees the ring around the totem, and the call is
+      heard some way off. When ${SURVIVAL_GATHER_SECONDS} s are up, everyone alive within ${SURVIVAL_RANGE} m of the totem who has no quest is a noble.</p>
       <ul>
-        <li>The survival lasts <b>${SURVIVAL_SECONDS / 60} minutes</b>. Every ${SURVIVAL_PAY_INTERVAL} s you are alive pays <b>+${SURVIVAL_PAY}</b>:
-        <b>+${(SURVIVAL_SECONDS / SURVIVAL_PAY_INTERVAL) * SURVIVAL_PAY}</b> if you make it to the end.</li>
-        <li>Anyone outside your group who kills you takes what this survival paid you so far, up to <b>${SURVIVAL_BOUNTY}</b> coins, with or without a quest.</li>
-        <li>Survivors carry a little flame. At the start and every ${SURVIVAL_REVEAL_INTERVAL} s after, they <b>light up</b> for
-        ${SURVIVAL_REVEAL_SECONDS} s: a beam of light over them, and a compass and map ring for everyone else. Move on after that!</li>
-        <li>Dying puts you out; the others carry on. Your group is on your map, so you can stay together.</li>
-        <li>Watch out for gangs: other players band together and wait until they outnumber you before they strike.</li>
+        <li>You are nobles for <b>${SURVIVAL_SECONDS / 60} minutes</b>. Every ${SURVIVAL_PAY_INTERVAL} s, everyone within ${SURVIVAL_TAX_RANGE} m of one of you pays
+        <b>up to ${SURVIVAL_PAY}</b> coins of taxes, and you share them equally. So stay where the people are: with nobody around, you earn nothing.</li>
+        <li>Nobles wear a crown and <b>cannot sneak</b>. A beam of light stands over them, and everyone always has them on the compass and the map.</li>
+        <li>Anyone outside your group who kills you takes <b>${SURVIVAL_BOUNTY} times</b> what the taxes brought you so far (or all you have, if that is less), with or without a quest.</li>
+        <li>Dying puts you out; the others carry on, and share with one fewer.</li>
+        <li>Tired of paying? Walk away from the nobles, or start a revolution: others band together and strike once they outnumber them.</li>
       </ul>
       <h4>Duel: one opponent, high stakes</h4>
       <p>A duel needs no totem: it starts with a <b>ritual</b>. Rituals draw on your Sixth sense, like its spells: the cost is paid
@@ -957,7 +955,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li><b>The others can shoot</b> from it, with a bow or a slingshot. Blades reach nobody from up there. The pilot cannot attack.</li>
         <li>It takes <b>${ZEPPELIN_HP} arrows</b>, from anyone not aboard; a bolt of lightning counts for ${ZEPPELIN_LIGHTNING}. Stones do it no harm. Tears show, and later smoke. It does not mend.</li>
         <li>An arrow over the rail hits whoever stands there. When the zeppelin comes down, everyone aboard drops to the ground unharmed.</li>
-        <li>You cannot board during a survival.</li>
+        <li>You cannot board as a noble.</li>
         <li>It comes down ${ZEPPELIN_SECONDS / 60} minutes after it was bought, however whole it is.</li>
       </ul>
       <h4>The shield</h4>
@@ -1056,8 +1054,8 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <tr><td>Bring down someone's shack during your devil quest</td><td class="pts">+${COINS_PER_SHACK}</td></tr>
         <tr><td>Kill or disarm a devil during your angel quest (taken from them)</td><td class="pts">at most +${COINS_PER_DEVIL}</td></tr>
         <tr><td>Kill your killer during your revenge, or a killer for a law totem (taken from them)</td><td class="pts">at most +${REVENGE_REWARD}</td></tr>
-        <tr><td>Every ${SURVIVAL_PAY_INTERVAL} s alive during your survival</td><td class="pts">+${SURVIVAL_PAY}</td></tr>
-        <tr><td>Kill a survivor from another group (taken from what they won)</td><td class="pts">at most +${SURVIVAL_BOUNTY}</td></tr>
+        <tr><td>Every ${SURVIVAL_PAY_INTERVAL} s as a noble, from everyone within ${SURVIVAL_TAX_RANGE} m, shared by the nobles</td><td class="pts">at most +${SURVIVAL_PAY}</td></tr>
+        <tr><td>Kill a noble from another group (out of their pocket)</td><td class="pts">${SURVIVAL_BOUNTY} × their taxes</td></tr>
         <tr><td>Win a duel (taken from the loser)</td><td class="pts">at most +${DUEL_STAKE}</td></tr>
         <tr><td>Lose a duel</td><td class="pts">at most −${DUEL_STAKE}</td></tr>
         <tr><th>Shacks</th><th></th></tr>
@@ -1076,7 +1074,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>Points go to whoever does it, not to whoever started the game.</li>
         <li>Kills only pay while your quest of the right kind runs. Ghosts and just-revived players cannot be hit.</li>
         <li>What you get for beating another player comes out of their pocket, never more than they have: friends earn nothing by killing each other.</li>
-        <li>Dying costs time: the walk to a revival totem, and the rest of your quest. It costs coins too if your killer was after them: a devil, an avenger, a duelist, or anyone hunting survivors.</li>
+        <li>Dying costs time: the walk to a revival totem, and the rest of your quest. It costs coins too if your killer was after them: a devil, an avenger, a duelist, or anyone hunting nobles.</li>
         <li>When a game you played in ends, a result card shows what you earned and who did best.</li>
       </ul>`,
   },

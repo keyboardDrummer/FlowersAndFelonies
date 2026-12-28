@@ -13,9 +13,8 @@ import {
   SURVIVAL_PAY,
   SURVIVAL_PAY_INTERVAL,
   SURVIVAL_RANGE,
-  SURVIVAL_REVEAL_INTERVAL,
-  SURVIVAL_REVEAL_SECONDS,
   SURVIVAL_SECONDS,
+  SURVIVAL_TAX_RANGE,
   SWORD_WINDUP,
   Totem,
 } from '../src/sim/sim';
@@ -66,7 +65,7 @@ function survivalTotemBy(sim: Sim, p: Player): Totem {
   return t;
 }
 
-/** a calls for a survival; b stands in the ring, c just outside it. Returns the totem. */
+/** a seeks nobility; b stands in the ring, c just outside it. Returns the totem. */
 function startSurvival(sim: Sim, a: Player, b: Player, c: Player) {
   const t = survivalTotemBy(sim, a);
   b.pos = add(t.pos, v(0, SURVIVAL_RANGE - 1));
@@ -76,8 +75,8 @@ function startSurvival(sim: Sim, a: Player, b: Player, c: Player) {
   return t;
 }
 
-describe('survival', () => {
-  it('there are survival totems', () => {
+describe('nobility', () => {
+  it('there are nobility totems', () => {
     const { sim } = setup();
     expect(sim.totems.filter((t) => t.kind === 'survival').length).toBeGreaterThanOrEqual(1);
   });
@@ -131,34 +130,63 @@ describe('survival', () => {
     expect(sim.usableTotem(a)).toBeUndefined(); // too far
   });
 
-  it('pays the survivors while they live, and lasts five minutes', () => {
-    const { sim, a, b, c } = setup();
+  it('taxes everyone close by, shared equally, and lasts five minutes', () => {
+    const { sim, a, b, c, d } = setup();
     startSurvival(sim, a, b, c);
-    wait(sim, SURVIVAL_PAY_INTERVAL * 3 + 0.1);
-    expect(a.coins).toBe(SURVIVAL_PAY * 3);
-    expect(b.coins).toBe(SURVIVAL_PAY * 3);
-    expect(c.coins).toBe(0);
-    expect(SURVIVAL_SECONDS).toBe(300);
+    d.pos = add(a.pos, v(SURVIVAL_TAX_RANGE - 5, 0));
+    c.coins = d.coins = 1000;
+    wait(sim, SURVIVAL_PAY_INTERVAL);
+    expect([a.coins, b.coins]).toEqual([SURVIVAL_PAY, SURVIVAL_PAY]); // two pay, two share
+    expect([c.coins, d.coins]).toEqual([1000 - SURVIVAL_PAY, 1000 - SURVIVAL_PAY]);
+    expect(a.quest!.count).toBe(SURVIVAL_PAY);
     wait(sim, SURVIVAL_SECONDS);
     expect(a.quest).toBeNull();
-    const paid = (SURVIVAL_SECONDS / SURVIVAL_PAY_INTERVAL) * SURVIVAL_PAY;
-    expect(a.coins).toBe(paid);
-    expect(a.coins).toBe(paid);
+    const turns = Math.min(SURVIVAL_SECONDS / SURVIVAL_PAY_INTERVAL, 1000 / SURVIVAL_PAY);
+    expect(a.coins).toBe(turns * SURVIVAL_PAY);
+    expect(a.coins + b.coins + c.coins + d.coins).toBe(2000);
   });
 
-  it('pays a big bounty to whoever kills a survivor, and the dead survivor is out', () => {
+  it('nobody pays from too far away, as a ghost, or more than they have', () => {
+    const { sim, a, b, c, d } = setup();
+    startSurvival(sim, a, b, c);
+    d.pos = add(a.pos, v(SURVIVAL_TAX_RANGE + 15, 0));
+    d.coins = 1000;
+    c.coins = 3;
+    expect(sim.taxOn(d)).toBe(0);
+    expect(sim.taxOn(c)).toBe(3);
+    expect(sim.taxOn(a)).toBe(0);
+    wait(sim, SURVIVAL_PAY_INTERVAL);
+    expect([c.coins, d.coins]).toEqual([0, 1000]);
+    expect([a.coins, b.coins].sort()).toEqual([1, 2]);
+    c.coins = 100;
+    c.ghost = true;
+    wait(sim, SURVIVAL_PAY_INTERVAL);
+    expect(c.coins).toBe(100);
+  });
+
+  it('nobles alone earn nothing: they do not tax each other', () => {
+    const { sim, a, b, c } = setup();
+    startSurvival(sim, a, b, c);
+    a.coins = b.coins = 50;
+    c.pos = add(a.pos, v(100, 0));
+    wait(sim, SURVIVAL_PAY_INTERVAL * 3);
+    expect([a.coins, b.coins]).toEqual([50, 50]);
+  });
+
+  it('whoever kills a noble takes a big bounty, and the dead noble is out', () => {
     const { sim, a, b, c } = setup();
     startSurvival(sim, a, b, c);
     expect(sim.isPrey(c, a)).toBe(true);
     expect(sim.isPrey(b, a)).toBe(false);
     a.coins = 1000;
-    a.quest!.count = 5 * SURVIVAL_BOUNTY; // long enough for the full bounty
+    a.quest!.count = 300;
     cutDown(sim, c, a);
     expect(a.ghost).toBe(true);
     expect(a.quest).toBeNull();
-    expect(c.coins).toBe(SURVIVAL_BOUNTY);
-    expect(a.coins).toBe(1000 - SURVIVAL_BOUNTY);
+    expect(c.coins).toBe(600);
+    expect(a.coins).toBe(400);
     expect(sim.survivalGroup(b).map((q) => q.id)).toEqual([b.id]);
+    // The other one carries on, and has the taxes to itself.
     const before = b.coins;
     wait(sim, SURVIVAL_PAY_INTERVAL + 0.1);
     expect(b.coins).toBe(before + SURVIVAL_PAY);
@@ -169,21 +197,21 @@ describe('survival', () => {
     startSurvival(sim, a, b, c);
     c.quest = { kind: 'devil', until: sim.time + 60, count: 0 };
     b.coins = 5000;
-    b.quest!.count = SURVIVAL_BOUNTY;
+    b.quest!.count = 100;
     cutDown(sim, c, b);
-    expect(c.coins).toBe(SURVIVAL_BOUNTY + MAX_KILL_LOOT);
+    expect(c.coins).toBe(SURVIVAL_BOUNTY * 100 + MAX_KILL_LOOT);
   });
 
-  it('a survivor loses no more than the survival paid them', () => {
+  it('a killed noble loses twice what the taxes brought them, or all they have', () => {
     const { sim, a, b, c } = setup();
     startSurvival(sim, a, b, c);
-    a.coins = 1000;
+    a.coins = 50;
     expect(sim.killPays(c, a)).toBe(false); // nothing won yet
-    a.quest!.count = SURVIVAL_PAY;
+    a.quest!.count = 30;
     expect(sim.killPays(c, a)).toBe(true);
     cutDown(sim, c, a);
-    expect(a.coins).toBe(1000 - SURVIVAL_PAY);
-    expect(c.coins).toBe(SURVIVAL_PAY);
+    expect(a.coins).toBe(0);
+    expect(c.coins).toBe(50);
   });
 
   it('killing someone in your own group pays nothing', () => {
@@ -195,17 +223,19 @@ describe('survival', () => {
     expect(a.coins).toBe(before);
   });
 
-  it('survivors light up for everyone at the start and now and then', () => {
+  it('nobles cannot sneak or hide, and everyone always sees where they are', () => {
     const { sim, a, b, c } = setup();
     startSurvival(sim, a, b, c);
+    for (let i = 0; i < 60; i++) press(sim, a, { sneak: true });
+    expect(a.sneaking).toBe(false);
+    a.hideWidth = 0.1; // even in a bush
+    expect(sim.canSeePlayer(c, a)).toBe(true);
     expect(sim.isRevealed(a)).toBe(true);
-    wait(sim, SURVIVAL_REVEAL_SECONDS + 0.1);
-    expect(sim.isRevealed(a)).toBe(false);
-    wait(sim, SURVIVAL_REVEAL_INTERVAL - SURVIVAL_REVEAL_SECONDS);
+    wait(sim, 60);
     expect(sim.isRevealed(a)).toBe(true);
   });
 
-  it('guests see the gathering and the survival', () => {
+  it('guests see the gathering and the nobles', () => {
     const { sim, a, b, c } = setup();
     const t = survivalTotemBy(sim, a);
     press(sim, a, { interact: true });
@@ -218,8 +248,8 @@ describe('survival', () => {
   });
 });
 
-describe('survival between bots', () => {
-  it('bots join survivals, gang up on survivors and kill some', { timeout: 160000 }, () => {
+describe('nobility between bots', () => {
+  it('bots seek nobility, gang up on nobles and kill some', { timeout: 160000 }, () => {
     let started = 0;
     let members = 0;
     let bounties = 0;
@@ -236,7 +266,7 @@ describe('survival between bots', () => {
       };
       const log = sim.log.bind(sim);
       sim.log = (type, text, kind, involves, ...rest) => {
-        if (type === 'survival' && text.startsWith('Survival!')) {
+        if (type === 'survival' && text.startsWith('Nobility!')) {
           started++;
           members += involves?.length ?? 0;
         }
@@ -255,7 +285,7 @@ describe('survival between bots', () => {
         for (const g of ai.gangs.values()) ganged = Math.max(ganged, g.members.size);
       }
     }
-    console.log(`survivals ${started} (${members} survivors), biggest gang ${ganged}, bounties ${bounties}`);
+    console.log(`nobility ${started} times (${members} nobles), biggest gang ${ganged}, bounties ${bounties}`);
     expect(started).toBeGreaterThanOrEqual(1);
     expect(members).toBeGreaterThan(started); // groups, not only lone survivors
     expect(ganged).toBeGreaterThanOrEqual(2);

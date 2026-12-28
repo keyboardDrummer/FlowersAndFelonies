@@ -116,15 +116,12 @@ export const emptyInput = (): PlayerInput => ({
 export interface Quest {
   kind: QuestKind;
   until: number;
-  /** Kills (devil), devils killed (angel) or coins earned (survival) so far. */
+  /** Kills (devil), devils killed (angel) or taxes collected (nobility: 'survival') so far. */
   count: number;
-  /** A survival's group, or a pack of devils: the same for all its members. */
+  /** A group of nobles, or a pack of devils: the same for all its members. */
   group?: string;
-  /** During a survival: the next payment is due at this time. */
+  /** A noble: the next taxes are due at this time. */
   payAt?: number;
-  /** During a survival: everyone can see where this survivor is until this time; the next time that happens. */
-  revealUntil?: number;
-  revealAt?: number;
   /** The killer a revenge is on (player id). */
   foe?: number;
   /** A revenge someone else left, taken at a law totem: whose killing it is for (player id). */
@@ -369,7 +366,6 @@ export type EventType =
   | 'law'
   | 'gather'
   | 'survival'
-  | 'reveal'
   | 'steal'
   | 'robbed'
   | 'lightning'

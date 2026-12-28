@@ -36,7 +36,6 @@ import {
   REVENGE_REWARD,
   RULES,
   SimEvent,
-  SURVIVAL_BOUNTY,
   SURVIVAL_PAY,
   TotemKind,
 } from './rules';
@@ -82,7 +81,6 @@ export function payIn(zone: Zone) {
     devil: dangerous(COINS_PER_DEVIL),
     revenge: dangerous(REVENGE_REWARD),
     survival: dangerous(SURVIVAL_PAY),
-    bounty: dangerous(SURVIVAL_BOUNTY),
     duel: dangerous(DUEL_STAKE),
     // The same everywhere: it must stay below what a shack costs, or friends could build shacks for each other to wreck.
     shack: COINS_PER_SHACK,
