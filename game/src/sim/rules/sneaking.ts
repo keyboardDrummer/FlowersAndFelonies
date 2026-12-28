@@ -47,7 +47,8 @@ export class SneakRules extends OnSim {
    * are always seen.
    */
   canSeePlayer(this: Sim, viewer: Player, q: Player): boolean {
-    if (q === viewer || q.ghost) return true;
+    // Nobles are always seen.
+    if (q === viewer || q.ghost || this.isRevealed(q)) return true;
     // Whoever just took the crown is seen by nobody; when it glints, by everybody.
     if (q.crown) {
       if (this.time < q.crown.glintUntil) return true;
@@ -87,7 +88,7 @@ export class SneakRules extends OnSim {
 
   /** Whether a player just took the crown, or it just glinted, and nobody can see them for a moment. */
   isVeiled(this: Sim, p: Player): boolean {
-    return !!p.crown && this.time >= p.crown.glintUntil && this.time < p.crown.veilUntil;
+    return !!p.crown && !this.isRevealed(p) && this.time >= p.crown.glintUntil && this.time < p.crown.veilUntil;
   }
 
   /** Whether q would notice an emoji over p's head: p is close by, in view, and not hidden from q. */

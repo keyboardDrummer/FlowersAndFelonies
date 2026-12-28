@@ -535,7 +535,7 @@ export class CombatRules extends OnSim {
     this.failProtection((o) => o.kind === 'protect' && o.target === q.id, by, q.pos);
     if (group !== undefined) {
       const left = this.survivors(group).length;
-      this.log('survival', left ? `${left} survivor${left === 1 ? '' : 's'} left in ${q.name}'s group` : `${q.name}'s survival group is wiped out`, 'info', [q.id], q.pos);
+      this.log('survival', left ? `${left} noble${left === 1 ? '' : 's'} left of ${q.name}'s group` : `Revolution! No nobles are left of ${q.name}'s group`, 'info', [q.id], q.pos);
     }
   }
 }

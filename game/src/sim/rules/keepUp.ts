@@ -53,7 +53,7 @@ export const BALL_SERVE_RANGE = 2.4;
  * Every catch pays the passer and the catcher alike. Consecutive catches multiply it,
  * capped so long rallies by good players do not run away with coins.
  */
-export const COINS_PER_PASS = 10;
+export const COINS_PER_PASS = 4;
 export const MAX_STREAK_MULTIPLIER = 3;
 /** Balls a post holds. When they are all used up, the post moves somewhere else. */
 export const BALL_RESERVE = 12;
@@ -236,10 +236,10 @@ export class KeepUpRules extends OnSim {
     const mult = ballMultiplier(b.streak);
     const pts = this.payAt(b.pos).pass * mult;
     b.streak++;
-    p.coins += pts;
+    this.award(p, pts);
     b.earned[p.id] = (b.earned[p.id] ?? 0) + pts;
     if (passer) {
-      passer.coins += pts;
+      this.award(passer, pts);
       b.earned[passer.id] = (b.earned[passer.id] ?? 0) + pts;
     }
     const x = mult > 1 ? ` ×${mult}` : '';

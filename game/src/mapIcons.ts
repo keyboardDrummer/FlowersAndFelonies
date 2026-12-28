@@ -22,11 +22,11 @@ const n1 = (x: number) => Math.round(x * 10) / 10;
 
 /** The games, totems and other things to find. */
 export const ICONS = {
-  // Hide and seek: someone peeks out of a bush.
-  hide: [
-    { d: circle(-4.6, 2.4, 3) + circle(4.6, 2.4, 3) + circle(-3.6, -1.8, 3) + circle(3.6, -1.8, 3) + circle(0, -4, 3.2) + circle(0, 1.6, 4.4) },
-    { d: circle(-2.5, 0.4, 2.2) + circle(2.5, 0.4, 2.2), color: LIGHT, inner: true },
-    { d: circle(-1.9, 0.7, 1.1) + circle(3.1, 0.7, 1.1), color: DARK, inner: true },
+  // Telekleptomania: a horseshoe magnet that pulls in a coin.
+  magnet: [
+    { d: 'M-4.6 -2.5V1.2A4.6 4.6 0 0 0 4.6 1.2V-2.5', line: 4 },
+    { d: 'M-6.6 -6.2H-2.6V-2.8H-6.6ZM2.6 -6.2H6.6V-2.8H2.6Z', color: LIGHT },
+    { d: circle(0, -4.4, 2), color: '#ffd23f', inner: true },
   ],
   flower: [
     { d: around(5, (a) => circle(n1(3.7 * Math.cos(a)), n1(3.7 * Math.sin(a)), 2.9)) },
@@ -79,8 +79,8 @@ export const ICONS = {
     { d: 'M0 -2.4V3M-2.7 0.3H2.7', color: DARK, line: 1.7, inner: true },
   ],
   survival: [
-    { d: 'M0 -7L6 -4.8C6.2 1 4.4 4.8 0 7C-4.4 4.8 -6.2 1 -6 -4.8Z' },
-    { d: 'M0 -4.8V4.6M-4 -1H4', color: DARK, line: 1.3, inner: true },
+    { d: 'M-7 -4.6L-3.4 -0.6L0 -6.6L3.4 -0.6L7 -4.6L5.6 5.4H-5.6Z' },
+    { d: 'M-4.6 3H4.6', color: DARK, line: 1.4, inner: true },
   ],
   law: [
     { d: `M${Array.from({ length: 10 }, (_, i) => [i % 2 ? 3.1 : 7.4, (i * Math.PI) / 5 - Math.PI / 2]).map(([r, a]) => `${n1(r * Math.cos(a))} ${n1(r * Math.sin(a) + 0.5)}`).join('L')}Z` },
@@ -109,7 +109,7 @@ export type IconId = keyof typeof ICONS;
 
 /** Their usual colours. */
 export const ICON_COLORS: Record<IconId, string> = {
-  hide: '#3fae49', flower: '#ff5fa2', pigeon: '#ff9f40', golf: '#9be34b', golfFlag: '#e8edf3', ball: '#b388ff', mushroom: '#e8262c', deer: '#a8672f', crate: '#d9a05b', storm: '#e6ebf2', contract: '#ffe9b0',
+  magnet: '#ff3b3f', flower: '#ff5fa2', pigeon: '#ff9f40', golf: '#9be34b', golfFlag: '#e8edf3', ball: '#b388ff', mushroom: '#e8262c', deer: '#a8672f', crate: '#d9a05b', storm: '#e6ebf2', contract: '#ffe9b0',
   devil: '#ff3b30', angel: '#ffd54a', revive: '#5ff0ff', survival: '#ff8a1f', judge: '#e6ecff', law: '#4d8dff',
 };
 /** One of these in a text. */

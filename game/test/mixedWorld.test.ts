@@ -123,7 +123,7 @@ describe('the mixed world', () => {
     expect(sim.pay.flower).toBe(COINS_PER_FLOWER);
   });
 
-  it('has each zone\'s own rules in its strip: villages at war, risky crowns', () => {
+  it('has each zone\'s own rules in its strip: villages at war', () => {
     const sim = new Sim(mixed(), 6);
     const skills = { sight: 4, sixthSense: 4, running: 4 };
     const player = (x: number) => sim.addPlayer({ name: `P${x}`, color: 0, skills, pos: v(x, 0) });
@@ -136,8 +136,8 @@ describe('the mixed world', () => {
       expect(p.quest!.until - sim.time).toBeCloseTo(seconds);
       expect(sim.world.stripAt(totem.pos)).toBe(strip);
     }
-    // Taking a crown takes its coins too, but not in the Meadows.
-    for (const [x, coins] of [[0, 0], [640, 25]]) {
+    // Taking a coin magnet takes the loot too, in every zone.
+    for (const [x, coins] of [[0, 25], [640, 25]]) {
       const [a, b] = [player(x), player(x + 1)];
       a.coins = b.coins = 100;
       const crown = sim.crowns.find((c) => c.wearer === null)!;

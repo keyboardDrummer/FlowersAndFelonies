@@ -13,7 +13,7 @@ The AI players (bots) in the prototype play by exactly the same rules as a human
 - **Thinking rate.** A bot looks around and reconsiders about 5 times a second. It steers every frame. Thinking is spread out, so 100 bots never all plan in the same frame.
 - **Imperfect.** Bots misjudge where a ball lands, aim with a small random error, and get one dice roll per incoming attack to raise a shield in time.
 
-One director runs every bot. Twice a second it counts how many players are at or heading for each place, and a bot that picks a new place is counted at once, so bots choosing at the same moment do not all flock to one spot. A game is full at 8 players for hide and seek or golf, 6 for a keep-up field and 5 for a pigeon shoot: a bot not already in it looks for something else. Before that, each player over five at a keep-up field counts as 25 m of extra walking.
+One director runs every bot. Twice a second it counts how many players are at or heading for each place, and a bot that picks a new place is counted at once, so bots choosing at the same moment do not all flock to one spot. A game is full at 8 players for telekleptomania or golf, 6 for a keep-up field and 5 for a pigeon shoot: a bot not already in it looks for something else. Before that, each player over five at a keep-up field counts as 25 m of extra walking.
 
 ## Choosing what to do
 
@@ -47,7 +47,7 @@ The cost makes a bot go for what earns coins closest by. Its personality makes f
 Every bot has a personality on three axes, each a number from 0 to 1:
 
 - **Aggression**, from peaceful to aggressive: how much it likes fighting and taking. It drives devil quests, duels, revenge, gangs, buying weapons (and which), and stunning people with the slingshot in a fight. Peaceful bots hide from devils more.
-- **Teamwork**, from soloist to team player: how much it likes playing with others, and for them. It drives keep-up, survivals, gangs, angel quests, pigeon volleys (team players shoot together at a flock, and like company there), and building shacks (a team player builds with fewer coins in hand). Soloists prefer flowers and race for a mushroom they see more often.
+- **Teamwork**, from soloist to team player: how much it likes playing with others, and for them. It drives keep-up, nobility, gangs, angel quests, pigeon volleys (team players shoot together at a flock, and like company there), and building shacks (a team player builds with fewer coins in hand). Soloists prefer flowers and race for a mushroom they see more often.
 
 - **Creativity**, from plain to creative: whether it decorates (see Artists: decorating). It changes nothing else.
 
@@ -56,7 +56,7 @@ The corners of the first two axes are the four plain types of bots:
 | | Soloist | Team player |
 | --- | --- | --- |
 | **Aggressive** | **Lone wolf**: devil quests, duels, buys a spear, great axe, crossbow, or sword and shield | **Pack hunter**: angel quests, gangs, revenge, buys a longbow, shield, or sword and shield |
-| **Peaceful** | **Hermit**: flowers, mushrooms, sneaking, hides from devils, rarely buys a weapon | **Socialite**: herding deer in a team, keep-up, survivals, builds shacks, mostly stays with the slingshot |
+| **Peaceful** | **Hermit**: flowers, mushrooms, sneaking, hides from devils, rarely buys a weapon | **Socialite**: herding deer in a team, keep-up, nobility, builds shacks, mostly stays with the slingshot |
 
 Not every corner has a type. The only creative one is the **Artist**, solitary and peaceful: a hermit in all it does, that decorates as well. In the tables below, an artist is a hermit.
 
@@ -66,18 +66,18 @@ Every bot sits near a corner, at most 0.15 away on each axis, always at the same
 | --- | --- | --- | --- | --- |
 | Flower hunt | 1 | 1 | 1.5 | 1.1 |
 | Pigeon shoot | 1.2 | 1.2 | 1.1 | 1.1 |
-| Hide and seek | 0.35 | 0.3 | 0.35 | 0.25 |
+| Telekleptomania | 0.35 | 0.3 | 0.35 | 0.25 |
 | Golf | 1.5 | 1.5 | 1.3 | 1.3 |
 | Keep-up | 0.55 | 1.1 | 0.55 | 1.1 |
 | Devil totem | 3.2 | 2 | 1.2 | 1.2 |
 | Angel totem | 0.8 | 1.8 | 0.8 | 1.2 |
-| Survival totem | 0.6 | 1.2 | 0.6 | 1.2 |
+| Nobility totem | 0.6 | 1.2 | 0.6 | 1.2 |
 
 | Chance that it... | Lone wolf | Pack hunter | Hermit | Socialite |
 | --- | --- | --- | --- | --- |
 | hides from a devil it spots | 30% | 30% | 70% | 70% |
-| joins a survival being gathered | 45% | 80% | 45% | 80% |
-| joins a gang against survivors | 45% | 70% | 10% | 30% |
+| joins nobles being gathered | 45% | 80% | 45% | 80% |
+| joins a gang against nobles | 45% | 70% | 10% | 30% |
 | takes revenge when killed (never on a devil) | 85% | 85% | 40% | 40% |
 | buys a weapon when it has only the slingshot (per life) | 90% | 90% | 35% | 35% |
 | buys a better weapon (per life) | 60% | 60% | 15% | 15% |
@@ -133,7 +133,7 @@ Bots show human players what they want with an emoji over their head, for 3 seco
 
 - **Socialites invite** (👋🦌). A member of a herding team asks a human within 20 m, with their hands free, to come along: at most once a minute per human. A human who then walks up to them within 20 s is welcomed (👍) and counts as part of the team until they are 35 m away. Two socialites, one short of a team, ask a human to be the third, and give up after 20 s. If none of them has a bow or a blade, they only ask a human who does.
 - **Socialites look for someone to play keep-up with** (👋🏐). One alone at a post, where it takes two to play, invites a human within 30 m and waits 20 s for them instead of giving up after 8 s. With a human near an empty field to ask, that field does not count as three times further away for it. A human gets at most one invitation a minute, whichever game it is for.
-- **Pack hunters get angry** (😠) at a human who walks into a place that is full already: five others in a bloom or at a pigeon shoot, six at keep-up, eight at hide and seek. It starts after 2 s, so walking through is fine, and repeats every 8 s. The emoji says "Too crowded here!", and a red line on the human's screen tells which full place it is about.
+- **Pack hunters get angry** (😠) at a human who walks into a place that is full already: five others in a bloom or at a pigeon shoot, six at keep-up, eight at telekleptomania. It starts after 2 s, so walking through is fine, and repeats every 8 s. The emoji says "Too crowded here!", and a red line on the human's screen tells which full place it is about.
 - **Lone wolves warn first**, the same way. If the human is still there 3 s after the first warning, they **shoot a stone** at them, together at most one every 6 s. One that carries a blade or a bow shows 😠 and goes to **kill** them instead, although that pays nothing: for up to 20 s, as long as it sees them within 35 m, and holding back while anyone else is in the way. With a shield it only looks angry.
 - **In the Meadows bots attack nobody**, though some pick pockets. The slingshot is all that angry lone wolves use there; one that carries another weapon only looks angry. Bots take no revenge there and no contracts to kill or protect. They do fight a duel that a human calls.
 
@@ -182,7 +182,7 @@ Keep-up needs company. An empty field with no ball counts as three times further
 
 ### Herding
 
-Only socialites herd deer, and never alone. The director brings them together, like a gang that hunts survivors:
+Only socialites herd deer, and never alone. The director brings them together, like a gang that hunts nobles:
 
 1. **Form a team.** When at least three socialites with nothing on their hands are within 130 m of one of them, they form a team of three to five. At least one of them must have a bow or a blade, since a slingshot kills no deer. When too few socialites have one (two for every herd), one with the coins goes to buy a bow first. There are never more teams than herds. They gather first; who is not there after 45 seconds is left behind.
 2. **Search.** They walk side by side, 22 m apart, to a place they have not searched yet, until one of them sees deer. What one sees, all know.
@@ -202,7 +202,7 @@ A bot only goes for a totem it has found. When it knows no totem it would like, 
 ### Devil bots: hunting players
 
 1. **Choose a victim.** It scores every player it can see, or saw or heard recently, by distance. A lost trail counts 8 m further, plus 1.5 m for every second since. A shield holder counts 25 m further (they can disarm), a just-revived player 30 m further, and players over 80 m away are ignored. Its current victim gets a 6 m bonus.
-2. **Blade.** It runs in and swings in range. Against someone with a bow or crossbow, a bot without a shield sneaks from 32 m, around their line of sight and toward their back, and rushes the last 4.5 m. Once they have looked at it for 1.5 seconds, or draw at it, it zigzags toward them instead, and it runs straight while they reload. After 25 seconds of sneaking it just goes for them. A gang attacking a survival group does not sneak.
+2. **Blade.** It runs in and swings in range. Against someone with a bow or crossbow, a bot without a shield sneaks from 32 m, around their line of sight and toward their back, and rushes the last 4.5 m. Once they have looked at it for 1.5 seconds, or draw at it, it zigzags toward them instead, and it runs straight while they reload. After 25 seconds of sneaking it just goes for them. A gang attacking nobles does not sneak.
 3. **Bow.** It keeps a 7 to 20 m distance with a clear line, steps sideways while drawing, and leads the target by its speed.
 4. **Nobody around.** It gathers flowers, where players will come.
 
@@ -247,7 +247,7 @@ In Frozen Hell a skeleton rises now and then (`rules/bones.ts`), and whoever it 
 
 ### Thieves: someone else's pocket
 
-In every zone, but how often differs (`Zone.thieves`): most in Frozen Hell, half as often in Midland (the average zone), and about a third as often in the Meadows. A free bot that is not playing keep-up or on its way to a survival looks every 5 seconds for a pocket to pick within 24 m: the closest player who stands still or moves slowly, does not sneak, is no threat, and has at least 20 coins. Then it rolls whether it wants to. In Frozen Hell lone wolves always do, hermits 80% of the time, pack hunters and socialites 30%; elsewhere those chances are lower by the zone's share. It walks up, sneaks the last 14 m around them to their blind spot, and holds E for 2 seconds. It gives up after 25 seconds, or when it finds they were robbed just before, and then leaves pockets alone for 10 seconds.
+In every zone, but how often differs (`Zone.thieves`): most in Frozen Hell, half as often in Midland (the average zone), and about a third as often in the Meadows. A free bot that is not playing keep-up or on its way to nobility looks every 5 seconds for a pocket to pick within 24 m: the closest player who stands still or moves slowly, does not sneak, is no threat, and has at least 20 coins. Then it rolls whether it wants to. In Frozen Hell lone wolves always do, hermits 80% of the time, pack hunters and socialites 30%; elsewhere those chances are lower by the zone's share. It walks up, sneaks the last 14 m around them to their blind spot, and holds E for 2 seconds. It gives up after 25 seconds, or when it finds they were robbed just before, and then leaves pockets alone for 10 seconds.
 
 ### Contracts bots make for each other
 
