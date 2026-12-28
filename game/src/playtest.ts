@@ -63,8 +63,8 @@ export const PLAYTESTS: Playtest[] = [
   },
   {
     id: 'crown',
-    label: 'Hide and seek',
-    help: 'A crown lies some way ahead of you, and seven AI players come for it from all around. You are the closest. Take it (E) and hide (C) while they look for you, or find whoever has it.',
+    label: 'Telekleptomania',
+    help: 'A coin magnet lies some way ahead of you, and seven AI players with full pockets come for it from all around. You are the closest. Put it on (E) and sneak (C) around them to steal their coins, or catch whoever has it.',
   },
   {
     id: 'golf',
@@ -269,7 +269,7 @@ function fightTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
   };
 }
 
-// ---- hide and seek ----------------------------------------------------------------
+// ---- telekleptomania --------------------------------------------------------------
 
 function crownTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
   const w = sim.world;
@@ -285,6 +285,7 @@ function crownTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
   const me = sim.addPlayer({ name: opts.humanName, color: 0xffc83d, skills: opts.humanSkills, isHuman: true, pos: around(0, radius + 4), tag: opts.humanTag ?? undefined });
   for (const [k, b] of botProfiles(7).entries()) {
     const p = sim.addPlayer({ name: b.name, color: b.color, skills: b.skills, pos: around(k + 1, radius + 34) });
+    p.coins = 500; // (something to steal)
     ai.add(p, b.personality).only = 'crown';
   }
   return { me, look: heading(sub(center, me.pos)), step: (dt) => ai.update(dt) };

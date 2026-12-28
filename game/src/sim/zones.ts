@@ -57,8 +57,6 @@ export interface Zone {
   duelWish: number;
   /** How keen bots are to pick pockets there, against the most they ever are (see STEAL_WISH in ai.ts). Left out: they do not. */
   thieves?: number;
-  /** Whether hide and seek is a risky game there: whoever takes a crown off someone's head also takes what it paid them (see crown.ts). */
-  riskyCrowns?: boolean;
   /**
    * Whether bots attack players there. Where they do not, they take no revenge and no contracts, and the angry ones
    * use only their slingshot, which kills nobody. Humans can attack anyone, and a duel is a duel.
@@ -109,7 +107,7 @@ export const PLAIN: Zone = {
 
 /**
  * The numbers of games follow the shares in the designer guide. Solo safe: flower hunt and pigeon shoot. Cooperative safe:
- * keep-up and herding. Competitive safe: golf, hide and seek, and mushrooms (in the warzone the crown is competitive risky). Competitive dangerous: the devil, angel and survival quests, and duels.
+ * keep-up and herding. Competitive safe: golf and mushrooms. Competitive risky: telekleptomania (the crowns). Competitive dangerous: the devil, angel and nobility quests, and duels.
  * Competitive risky is also pickpocketing: it has no place of its own, so it is not counted here. (The warzone
  * has one flower hunt and one pigeon shoot: a little over its share, but fewer would leave one of them out.)
  */
@@ -118,11 +116,11 @@ export const ZONES: (Zone & { id: ZoneId })[] = [
     id: 'start',
     name: 'Meadows',
     title: 'Meadows',
-    blurb: 'Sunny grassland with long views, and three roaming storm clouds, two small and one big. Safe games: flower hunts, pigeon shoots, keep-up, herding, golf, hide and seek, and mushrooms. Now and then someone picks a pocket.',
+    blurb: 'Sunny grassland with long views, and three roaming storm clouds, two small and one big. Safe games: flower hunts, pigeon shoots, keep-up, herding, golf and mushrooms. Now and then someone picks a pocket, and someone with a coin magnet pulls the coins right out of them.',
     danger: 'AI players do not kill you here, but some steal; mind the lightning',
     multiplier: { soloSafe: 1, cooperativeSafe: 1, competitiveSafe: 1, competitiveRisky: 1, competitiveDangerous: 1 },
     halfSize: 130,
-    games: { blooms: 3, mushrooms: 5, herds: 2, shootSpots: 3, ballFields: 3, crowns: 2, golf: 1 },
+    games: { blooms: 3, mushrooms: 5, herds: 2, shootSpots: 3, ballFields: 3, crowns: 1, golf: 1 },
     totems: { devil: 0, angel: 0, survival: 0, judge: 3 },
     storms: ['light', 'light', 'big'],
     reviveDistance: 28,
@@ -140,7 +138,7 @@ export const ZONES: (Zone & { id: ZoneId })[] = [
     id: 'average',
     name: 'Midland',
     title: 'Midland',
-    blurb: 'Desert cut by deep canyons, with green oases, and one big roaming storm cloud. Safe games that pay more, crowns whose coins others can take, and the odd devil, angel and survival.',
+    blurb: 'Desert cut by deep canyons, with green oases, and one big roaming storm cloud. Safe games that pay more, thieves with coin magnets, and the odd devil, angel and noble.',
     danger: 'You can be robbed, and killed; mind the lightning',
     multiplier: { soloSafe: 1.5, cooperativeSafe: 1.5, competitiveSafe: 1.5, competitiveRisky: 1, competitiveDangerous: 1 },
     games: { blooms: 1, mushrooms: 5, herds: 2, shootSpots: 1, ballFields: 3, crowns: 4, golf: 1 },
@@ -149,7 +147,6 @@ export const ZONES: (Zone & { id: ZoneId })[] = [
     reviveDistance: 40,
     duelWish: 0.35,
     thieves: 0.5,
-    riskyCrowns: true,
     botsFight: true,
     neutralShacks: NEUTRAL_KINDS,
     botShacks: BOT_KINDS,
@@ -163,7 +160,7 @@ export const ZONES: (Zone & { id: ZoneId })[] = [
     id: 'warzone',
     name: 'Frozen Hell',
     title: 'Frozen Hell',
-    blurb: 'Snowy forest cut by rivers of lava, with few bridges. Packs of devils that raid villages, thieves everywhere, the odd survival, crowns whose coins others can take, and now and then a curse that turns people into skeletons.',
+    blurb: 'Snowy forest cut by rivers of lava, with few bridges. Packs of devils that raid villages, thieves and coin magnets everywhere, the odd nobles who tax everyone around, and now and then a curse that turns people into skeletons.',
     danger: 'Expect to die, often',
     multiplier: { soloSafe: 3, cooperativeSafe: 2.5, competitiveSafe: 2.5, competitiveRisky: 2, competitiveDangerous: 2 },
     games: { blooms: 1, mushrooms: 5, herds: 1, shootSpots: 1, ballFields: 1, crowns: 4, golf: 1 },
@@ -172,7 +169,6 @@ export const ZONES: (Zone & { id: ZoneId })[] = [
     reviveDistance: 58,
     duelWish: 1,
     thieves: 1,
-    riskyCrowns: true,
     botsFight: true,
     neutralShacks: NEUTRAL_KINDS,
     botShacks: BOT_KINDS,
