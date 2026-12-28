@@ -107,6 +107,7 @@ import {
   ICONS,
   iconTag,
   onTile,
+  SIGNS,
 } from './mapIcons';
 import { priceText } from './shopkeeping';
 import { villages } from './sim/shops';
@@ -121,12 +122,7 @@ import {
   weaponWithArticle,
 } from './sim/weapons';
 import { ZEPPELIN_HP } from './sim/zeppelin';
-import {
-  ROAD_HALF_WIDTH,
-  ROAD_MAX,
-  ROAD_METER_COST,
-  ROAD_SPEED,
-} from './sim/roads';
+import { ROAD_HALF_WIDTH } from './sim/roads';
 import { RoadPlan } from './roadPlan';
 import {
   COINS_PER_SHACK,
@@ -134,14 +130,10 @@ import {
   seenByGhosts,
   Shack,
   SHACK_COST,
-  SHACK_HP,
-  SHACK_SHARE,
   shackCost,
   ShackKind,
   SHACKS,
   shackSpec,
-  SHOP_UPKEEP,
-  WEAPON_SHARE,
 } from './sim/shacks';
 import { Friend, friendsByTag } from './friends';
 import { contractLeft, contractTerms, contractTitle } from './contractMenu';
@@ -152,6 +144,9 @@ const TOTEM_COLORS: Record<TotemKind, string> = ICON_COLORS;
 const KEEPUP_COLORS = { free: '#b388ff', rally: '#ff4fd8', rest: '#bbbbbb' };
 /** A shack's name in its own colour. */
 const shackName = (kind: ShackKind) => `<span class="shack" style="color:${hex(shackSpec(kind).color)}">${shackSpec(kind).name.toLowerCase()}</span>`;
+/** What the building menu has. */
+type BuildChoice = ShackKind | 'decor';
+const DECOR_TILE = 0xc2459a;
 const TOTEM_NAMES: Record<TotemKind, string> = { devil: 'devil totem', angel: 'angel totem', revive: 'revival totem', survival: 'nobility totem', judge: 'judge totem', law: 'law totem' };
 /** The choices on the totem finding screen, with their key. */
 const SEEK_CHOICES: { kind: SeekKind; key: string; label: string }[] = [
@@ -234,6 +229,8 @@ export class Hud {
   private buildMenu = $('build-menu');
   private buildMenuOpen = false;
   private buildMenuHtml = '';
+  /** The choice in the building menu that you point at. */
+  private buildAbout: BuildChoice | null = null;
   /** The shack you are placing, if any (set by the game loop). */
   placing: { kind: ShackKind; problem: string | null; monument?: MonumentDesign; town?: string } | null = null;
   /** Start placing a shack, turn the one being placed, or stop (wired to the input by the game loop). */
@@ -315,7 +312,7 @@ export class Hud {
         if (e.code === 'Escape') this.setBuildMenu(false);
         const n = e.code === 'Minus' || e.code === 'NumpadSubtract' ? '-' : /^(?:Digit|Numpad)([0-9])$/.exec(e.code)?.[1];
         const b = n ? this.buildMenu.querySelector<HTMLButtonElement>(`button[data-key="${n}"]`) : null;
-        if (b && !b.disabled) this.chooseBuild(b.dataset.kind as ShackKind | 'decor');
+        if (b && !b.disabled) this.chooseBuild(b.dataset.kind as BuildChoice);
       }
       if (e.code === 'KeyT') {
         this.setRitualMenu(false);
@@ -350,9 +347,16 @@ export class Hud {
       if (e.code === 'Tab') this.tabHeld = false;
     });
     window.addEventListener('blur', () => (this.tabHeld = false));
+    this.buildMenu.addEventListener('mouseover', (e) => {
+      const about = (e.target as HTMLElement).closest<HTMLElement>('.cell')?.dataset.about as BuildChoice | undefined;
+      // (Between two cells the text stays: no flicker on the way from one to the next.)
+      if (!about || about === this.buildAbout) return;
+      this.buildAbout = about;
+      this.drawBuildAbout();
+    });
     this.buildMenu.addEventListener('click', (e) => {
       const b = (e.target as HTMLElement).closest('button');
-      if (b && !b.disabled) this.chooseBuild(b.dataset.kind as ShackKind | 'decor');
+      if (b && !b.disabled) this.chooseBuild(b.dataset.kind as BuildChoice);
     });
     this.seekMenu.innerHTML =
       '<div class="title">Find a totem <small>Sixth sense</small></div>' +
@@ -381,30 +385,42 @@ export class Hud {
     if (!this.buildMenuOpen) return;
     this.setSeekMenu(false);
     this.setRitualMenu(false);
+    this.buildAbout = null;
     this.drawBuildMenu();
   }
 
   /** The building menu (Z): which shack to build, for how much. */
   private drawBuildMenu() {
-    const short = this.me.coins < SHACK_COST;
-    // (0 is for the decorations; the key after it for the tenth.)
-    const key = (s: AnyBuilding) => (s.key < 10 ? `${s.key}` : '-');
+    const { coins } = this.me;
+    const cell = (key: string, kind: BuildChoice, icon: string, name: string, cost: number, price: string) =>
+      `<div class="cell" data-about="${kind}"><button data-key="${key}" data-kind="${kind}"${coins < cost ? ' disabled' : ''}><kbd>${key}</kbd>${icon}<span class="label">${name}<span class="price">${price}</span></span></button></div>`;
     // One that comes in sizes says in its window how much it takes.
-    const button = (s: AnyBuilding) =>
-      `<button data-key="${key(s)}" data-kind="${s.id}"${!s.sized && this.me.coins < s.cost ? ' disabled' : ''}><kbd>${key(s)}</kbd><span class="label">${shackName(s.id)}<br><small>${s.blurb}</small></span><span class="price">${s.sized ? 'from ' : ''}◉ ${s.cost}${s.roads ? '+' : ''}</span></button>`;
+    const building = (s: AnyBuilding) =>
+      cell(s.key < 10 ? `${s.key}` : '-', s.id, buildingTag(s), shackName(s.id), s.sized ? 0 : s.cost, `${s.sized ? 'from ' : ''}◉ ${s.cost}${s.roads ? '+' : ''}`);
     const html =
-      '<div class="title">Build <small><kbd>Z</kbd> closes</small></div>' +
-      SHACKS.filter((s) => s.key < 10).map(button).join('') +
-      `<button data-key="0" data-kind="decor"${this.me.coins < DECORATIONS[0].cost ? ' disabled' : ''}><kbd>0</kbd><span class="label"><span class="decor">decorations</span><br><small>Flowers, lanterns, gnomes and more. Just for looks.</small></span><span class="price">from ◉ ${DECORATIONS[0].cost}</span></button>` +
-      SHACKS.filter((s) => s.key >= 10).map(button).join('') +
-      (short ? `<p class="note">You have ◉ ${this.me.coins}: a shack costs ◉ ${SHACK_COST}.</p>` : '') +
-      `<p class="small">You set the prices of your shacks. At the usual ones you keep ${Math.round(SHACK_SHARE * 100)}% of what others pay, at a smithy or bowyer ${Math.round(WEAPON_SHARE * 100)}%. ` +
-      `${SHACK_HP} hits bring it down, and devils are paid for that. Lightning burns it down in one go: pull storms away with kites. Its upkeep is ◉ ${SHOP_UPKEEP} a minute, from your coins: when you cannot pay, it falls apart. ` +
-      `A road to a waypoint within ${ROAD_MAX} m costs ◉ ${ROAD_METER_COST} a meter, and makes everyone on it ${Math.round((ROAD_SPEED - 1) * 100)}% faster. A teleporter needs a second one to go to, anywhere on the map.</p>`;
+      '<div class="title">Build <small><kbd>Z</kbd> closes</small></div><div class="grid">' +
+      // (0 is for the decorations; the key after it for the tenth building.)
+      SHACKS.filter((s) => s.key < 10).map(building).join('') +
+      cell('0', 'decor', buildingTag({ sign: SIGNS.plant, color: DECOR_TILE }), '<span class="decor">decorations</span>', DECORATIONS[0].cost, `from ◉ ${DECORATIONS[0].cost}`) +
+      SHACKS.filter((s) => s.key >= 10).map(building).join('') +
+      '</div><p class="about"></p><p class="small">More about prices, upkeep, storms and roads: <kbd>H</kbd>, under <i>Shacks</i>.</p>';
     if (html !== this.buildMenuHtml) this.buildMenu.innerHTML = this.buildMenuHtml = html;
+    this.drawBuildAbout();
   }
 
-  private chooseBuild(kind: ShackKind | 'decor') {
+  /** Under the building menu: what the building you point at is for. */
+  private drawBuildAbout() {
+    const kind = this.buildAbout;
+    const el = this.buildMenu.querySelector('.about');
+    if (!el) return;
+    const spec = kind && kind !== 'decor' ? shackSpec(kind) : null;
+    const short = (spec ? spec.cost : kind ? DECORATIONS[0].cost : 0) - this.me.coins;
+    el.innerHTML = !kind
+      ? 'Point at one to see what it is for.'
+      : (spec ? spec.blurb : 'Flowers, lanterns, gnomes and more. Just for looks.') + (short > 0 ? ` <span class="warn">You are ◉ ${short} short.</span>` : '');
+  }
+
+  private chooseBuild(kind: BuildChoice) {
     this.setBuildMenu(false);
     if (kind === 'decor') return this.onDecorate();
     if (shackSpec(kind).designed) this.onDesign[kind]?.();
