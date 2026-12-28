@@ -613,6 +613,8 @@ function run(
         : e.type === 'stun' ? (mine || close(e.at, 25) ? 'bonk' : null)
         : e.type === 'pigeon' ? (byMe ? 'pigeonHit' : close(e.at, 30) ? 'thud' : null)
         : e.type === 'steal' ? (byMe ? 'steal' : null) // only the thief hears it
+        : e.type === 'stealAlert' ? (byMe ? 'rustle' : null) // only the victim does
+        : e.type === 'stealCaught' ? (byMe ? 'catch' : mine ? 'gasp' : null)
         : e.type === 'robbed' ? (byMe ? 'gasp' : null)
         : e.type === 'flush' ? (close(e.at, 30) ? 'flap' : null)
         : e.type === 'wornOut' || e.type === 'weaponWorn' ? (byMe ? 'end' : null)

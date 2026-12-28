@@ -36,7 +36,6 @@ import {
   REVENGE_REWARD,
   RULES,
   SimEvent,
-  SURVIVAL_BOUNTY,
   SURVIVAL_PAY,
   TotemKind,
 } from './rules';
@@ -70,7 +69,7 @@ export function payIn(zone: Zone) {
     pigeon: solo(COINS_PER_PIGEON),
     flyingPigeon: solo(COINS_PER_FLYING_PIGEON),
     pass: zonePay(zone, 'cooperativeSafe', COINS_PER_PASS),
-    crown: zonePay(zone, zone.riskyCrowns ? 'competitiveRisky' : 'competitiveSafe', COINS_PER_CROWN),
+    crown: zonePay(zone, 'competitiveRisky', COINS_PER_CROWN),
     // For every CRATE_DISTANCE it was brought.
     crate: zonePay(zone, 'competitiveRisky', COINS_PER_CRATE),
     golf: GOLF_PAY.map((pay) => zonePay(zone, 'competitiveSafe', pay)),
@@ -82,7 +81,6 @@ export function payIn(zone: Zone) {
     devil: dangerous(COINS_PER_DEVIL),
     revenge: dangerous(REVENGE_REWARD),
     survival: dangerous(SURVIVAL_PAY),
-    bounty: dangerous(SURVIVAL_BOUNTY),
     duel: dangerous(DUEL_STAKE),
     // The same everywhere: it must stay below what a shack costs, or friends could build shacks for each other to wreck.
     shack: COINS_PER_SHACK,

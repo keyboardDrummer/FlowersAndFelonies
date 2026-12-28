@@ -49,6 +49,7 @@ import {
   SURVIVAL_GATHER_SECONDS,
   SURVIVAL_PAY_INTERVAL,
   SURVIVAL_SECONDS,
+  SURVIVAL_TAX_RANGE,
   Totem,
   TotemKind,
   TotemMemory,
@@ -57,10 +58,10 @@ import { EMOTES } from './sim/emotes';
 import { MUSHROOM_PICK_TIME, MUSHROOM_SECONDS } from './sim/mushrooms';
 import {
   CROWN_GLINT_EVERY,
-  CROWN_HUNT,
   CROWN_LINGER,
   CROWN_PAY_SECONDS,
   CROWN_SPOT_SECONDS,
+  CROWN_STEAL_RANGE,
   CROWN_VEIL,
   CrownSpot,
 } from './sim/crown';
@@ -151,20 +152,20 @@ const TOTEM_COLORS: Record<TotemKind, string> = ICON_COLORS;
 const KEEPUP_COLORS = { free: '#b388ff', rally: '#ff4fd8', rest: '#bbbbbb' };
 /** A shack's name in its own colour. */
 const shackName = (kind: ShackKind) => `<span class="shack" style="color:${hex(shackSpec(kind).color)}">${shackSpec(kind).name.toLowerCase()}</span>`;
-const TOTEM_NAMES: Record<TotemKind, string> = { devil: 'devil totem', angel: 'angel totem', revive: 'revival totem', survival: 'survival totem', judge: 'judge totem', law: 'law totem' };
+const TOTEM_NAMES: Record<TotemKind, string> = { devil: 'devil totem', angel: 'angel totem', revive: 'revival totem', survival: 'nobility totem', judge: 'judge totem', law: 'law totem' };
 /** The choices on the totem finding screen, with their key. */
 const SEEK_CHOICES: { kind: SeekKind; key: string; label: string }[] = [
   { kind: 'any', key: '1', label: 'Any totem' },
   { kind: 'devil', key: '2', label: '<span class="devil">Devil</span> totem' },
   { kind: 'angel', key: '3', label: '<span class="angel">Angel</span> totem' },
-  { kind: 'survival', key: '5', label: '<span class="survival">Survival</span> totem' },
+  { kind: 'survival', key: '5', label: '<span class="survival">Nobility</span> totem' },
 ];
 /** The places bots get angry at you for joining. */
-const FULL_PLACE: Record<CrowdedPlace, string> = { bloom: 'a full flower bloom', shoot: 'a full pigeon shoot', ball: 'a full keep-up game', crown: 'a full game of hide and seek' };
+const FULL_PLACE: Record<CrowdedPlace, string> = { bloom: 'a full flower bloom', shoot: 'a full pigeon shoot', ball: 'a full keep-up game', crown: 'a full game of telekleptomania' };
 /** Your duel opponent or your killer, on the compass and the map. */
 const FOE_COLOR = '#ff4f6a';
-/** Survivors, when they light up, on the compass and the map. */
-const SURVIVOR_COLOR = '#ff8a1f';
+/** Nobles, on the compass and the map. */
+const NOBLE_COLOR = '#ff8a1f';
 /** Your friends, on the compass and the map. */
 const FRIEND_COLOR = '#5cf28a';
 const CROWN = hex(CROWN_COLOR);
@@ -189,7 +190,7 @@ const fmt = (s: number) => {
 const MAP_LEGEND: [IconId, string][] = [
   ['flower', 'flower you can see'],
   ['pigeon', 'pigeon shoot'],
-  ['hide', 'hide and seek'],
+  ['magnet', 'telekleptomania: a coin magnet'],
   ['ball', 'keep-up field'],
   ['golf', 'golf: the start'],
   ['golfFlag', 'golf: the finish'],
@@ -200,7 +201,7 @@ const MAP_LEGEND: [IconId, string][] = [
   ['contract', 'contract to take'],
   ['devil', 'devil totem'],
   ['angel', 'angel totem'],
-  ['survival', 'survival totem'],
+  ['survival', 'nobility totem'],
   ['law', 'law totem'],
   ['revive', 'revival totem (ghosts only)'],
   ['judge', 'judge totem (ghosts only)'],
@@ -607,7 +608,7 @@ export class Hud {
     if (me.devilSense && !sim.sensedDevil(me)) {
       compassRows.push(`<div class="none">${me.devilSense.id === null ? 'Sensing… no devil is out right now' : 'The devil you sensed is a devil no more'}</div>`);
     }
-    // Survivors light up now and then for everyone: the nearest one you could hunt.
+    // Everyone always sees where the nobles are: the nearest one you could kill, and what you pay them.
     let lit: Player | undefined;
     for (const q of sim.players) {
       if (q === me || !sim.isRevealed(q) || !sim.isPrey(me, q)) continue;
@@ -615,15 +616,18 @@ export class Hud {
     }
     if (lit) {
       const n = sim.survivalGroup(lit).length;
+      const tax = sim.taxOn(me);
       compassRows.push(
-        `<div class="seek">${arrow(lit.pos, SURVIVOR_COLOR)}<span>Survivor ${escapeHtml(lit.name)}${n > 1 ? ` and ${n - 1} more` : ''} · up to +${this.here.bounty} a kill · ${Math.round(dist(me.pos, lit.pos))} m</span></div>`,
+        `<div class="seek">${arrow(lit.pos, NOBLE_COLOR)}<span>${tax ? `<b class="devil">−${tax} ◉</b> every ${SURVIVAL_PAY_INTERVAL} s: taxes to` : 'Noble'} ${escapeHtml(lit.name)}${n > 1 ? ` +${n - 1}` : ''} · a kill: +${sim.bountyOn(lit)} · ${Math.round(dist(me.pos, lit.pos))} m</span></div>`,
       );
     }
-    // Where the crown last glinted: a fresh trail for whoever looks for it.
+    const robbed = this.magnetText();
+    if (robbed) compassRows.push(`<div class="seek">${robbed}</div>`);
+    // Where the coin magnet last glinted: a fresh trail for whoever looks for it.
     const crown = sim.crownNear(me);
     if (crown?.glint && !me.crown && sim.time - crown.glint.at < CROWN_GLINT_EVERY) {
       compassRows.push(
-        `<div class="seek">${arrow(crown.glint.pos, CROWN)}<span>The crown glinted here ${Math.round(sim.time - crown.glint.at)} s ago · ${Math.round(dist(me.pos, crown.glint.pos))} m</span></div>`,
+        `<div class="seek">${arrow(crown.glint.pos, CROWN)}<span>The coin magnet glinted here ${Math.round(sim.time - crown.glint.at)} s ago · ${Math.round(dist(me.pos, crown.glint.pos))} m</span></div>`,
       );
     }
     // The contracts of other players that you took: the way to what you protect, and whom to kill (Q shows where they are).
@@ -720,8 +724,8 @@ export class Hud {
         q.kind === 'revenge'
           ? `${q.law === undefined ? '<b class="devil">Revenge</b> on' : `<b class="law">The law</b> (for ${escapeHtml(sim.player(q.law)?.name ?? 'someone')}): you are after`} ${killer ? escapeHtml(killer.name) : 'nobody'} · ${left} · kill them to take up to ${this.here.revenge} coins from them · <kbd>Q</kbd>: sense them · ${attack}`
           : q.kind === 'survival'
-          ? `<b class="survival">Survival</b> · stay alive ${left} · +${q.count} so far, +${this.here.survival} every ${SURVIVAL_PAY_INTERVAL} s` +
-            ` · ${this.groupText()} · anyone else who kills you takes what you won, up to ${this.here.bounty} · ${attack}`
+          ? `<b class="survival">Nobility</b> · stay alive ${left} · +${q.count} so far · ${this.taxText()}` +
+            ` · ${this.groupText()} · everyone sees where you are, and whoever kills you takes <b>twice</b> what you collected (${sim.bountyOn(me)} now) · ${attack}`
           : q.kind === 'devil'
           ? `<b class="devil">${pack.length > 1 ? 'Pack of devils' : 'Devil quest'}</b> · ${left}${pack.length > 1 ? ` · ${this.groupText()}` : ''} · ${q.count} kill${q.count === 1 ? '' : 's'} · a kill takes up to ${this.here.kill} of their coins, the richer the more; <b>+${COINS_PER_SHACK}</b> for bringing down a shack${pack.length > 1 ? ', shared by the pack' : ''}${this.nearestShackText((s) => !pack.some((m) => m.id === s.owner) && s.owner !== me.id)} · ${attack}`
           : `<b class="angel">Angel quest</b> · ${left} · ${q.count} devil${q.count === 1 ? '' : 's'} killed or disarmed · each takes up to ${this.here.devil} coins from a devil (horns, a tail and a red name rim) · ${attack}`;
@@ -842,7 +846,7 @@ export class Hud {
         ` · <kbd>1</kbd>–<kbd>${DECOR_COLORS.length}</kbd>: colour <span class="swatch" style="background:${hex(dye.color)}"></span> · mouse wheel or <kbd>Z</kbd>: turn it · <kbd>X</kbd>: done`;
     } else if (me.ritual)
       prompt = `${me.ritual.kind === 'duel' ? 'Calling for a duel' : me.ritual.kind === 'devil' ? 'Sensing the nearest devil' : me.ritual.kind === 'flowerGuide' ? 'Sensing the way to a flower' : 'Sensing your opponent'}… keep still · ${Math.round(sim.ritualProgress(me) * 100)}%`;
-    else if (me.steal) prompt = `Picking ${escapeHtml(sim.player(me.steal.victim)?.name ?? '')}'s pocket… stay behind them · ${Math.round(sim.stealProgress(me) * 100)}%`;
+    else if (me.steal) prompt = `Picking ${escapeHtml(sim.player(me.steal.victim)?.name ?? '')}'s pocket… ${sim.feelsThief(sim.player(me.steal.victim) ?? me) ? '<span class="warn">they feel something!</span>' : 'stay behind them'} · ${Math.round(sim.stealProgress(me) * 100)}%`;
     else if (me.crate !== null) prompt = '<kbd>E</kbd> puts the crate down · you cannot sprint or fight with it';
     else if (sim.takeableCrate(me) && !this.shopOpen()) {
       const c = sim.takeableCrate(me)!;
@@ -863,12 +867,12 @@ export class Hud {
       prompt = `You are in the ring: when anyone presses <kbd>E</kbd> at the totem, you are a <b class="devil">devil</b> with them. Step out if you do not want that`;
     else if (totem?.kind === 'survival')
       prompt =
-        `Press <kbd>E</kbd> to call for a <b>survival</b>: in ${SURVIVAL_GATHER_SECONDS} s, everyone close to the totem must stay alive for ${SURVIVAL_SECONDS / 60} minutes.` +
-        ` Coins keep coming while you live, but anyone who kills you takes what you won, up to ${this.here.bounty}`;
+        `Press <kbd>E</kbd> to seek <b>nobility</b>: in ${SURVIVAL_GATHER_SECONDS} s, everyone close to the totem is a noble, for ${SURVIVAL_SECONDS / 60} minutes.` +
+        ` Everyone within ${SURVIVAL_TAX_RANGE} m of you pays taxes, but you cannot sneak, everyone sees where you are, and whoever kills you takes twice what you collected`;
     else if (gathering && !me.ghost)
       prompt = me.quest
-        ? `A survival starts here in ${Math.ceil(gathering.gatherUntil! - sim.time)} s: finish your quest first to join`
-        : `<b>Survival</b> starts in ${Math.ceil(gathering.gatherUntil! - sim.time)} s · stay close to the totem to join`;
+        ? `Nobility starts here in ${Math.ceil(gathering.gatherUntil! - sim.time)} s: finish your quest first to join`
+        : `<b>Nobility</b> starts in ${Math.ceil(gathering.gatherUntil! - sim.time)} s · stay close to the totem to join`;
     else if (totem?.kind === 'law')
       prompt = `Press <kbd>E</kbd> to be the <b class="law">law</b>: hunt ${escapeHtml(sim.player(totem.law!.foe)?.name ?? '')} for killing ${escapeHtml(sim.player(totem.law!.victim)?.name ?? 'someone')}, and take up to ${this.here.revenge} of their coins${me.carried === 'shield' ? '. <span class="warn">A shield does not kill</span>' : me.carried ? '' : '. You get a weapon to do it with'}`;
     else if (nearQuestTotem?.law && !me.quest && !me.ghost)
@@ -885,7 +889,7 @@ export class Hud {
         : `Press <kbd>E</kbd> to pick up the ${name}`;
     } else if (sim.takeableCrown(me)) {
       const wearer = sim.player(sim.takeableCrown(me)!.wearer ?? -1);
-      prompt = wearer ? `Press <kbd>E</kbd> to take the crown from ${escapeHtml(wearer.name)}!` : 'Press <kbd>E</kbd> to take the crown, and hide';
+      prompt = wearer ? `Press <kbd>E</kbd> to take the coin magnet from ${escapeHtml(wearer.name)}!` : 'Press <kbd>E</kbd> to put on the coin magnet, and steal';
     } else if (mark)
       prompt = mark.problem
         ? `You cannot steal from ${escapeHtml(mark.victim.name)}: ${mark.problem}`
@@ -1047,7 +1051,7 @@ export class Hud {
     for (const shop of sim.shacks) if (isShop(shop.kind) && !all.some((v) => v.shops.includes(shop))) prices([shop], x(shop.pos), y(shop.pos) - 9 * k);
   }
 
-  /** Those who are in it with you: your survival group or your pack of devils, still alive, without you. */
+  /** Those who are in it with you: your fellow nobles or your pack of devils, still alive, without you. */
   private mates(): Player[] {
     return [...this.sim.survivalGroup(this.me), ...this.sim.packOf(this.me)].filter((q) => q !== this.me);
   }
@@ -1157,6 +1161,8 @@ export class Hud {
       if (own && e.type === 'caught') this.pop(`☠ ${e.text}<br><small>Catch one to win it back, two to profit</small>`, 'threat');
       if (own && e.type === 'catch') this.pop(`☠ ${e.text}`);
       if (own && e.type === 'steal') this.pop(escapeHtml(e.text.replace(this.me.name, 'You')));
+      if (own && e.type === 'stealAlert') this.pop('⚠ Someone is at your pockets!<br><small>Turn around!</small>', 'threat');
+      if (e.type === 'stealCaught' && e.involves.includes(this.me.id)) this.pop(escapeHtml(own ? e.text.replace(this.me.name, 'You') : `${this.sim.player(e.involves[0])?.name ?? 'Someone'} turned around and caught you!`), own ? '' : 'threat');
       if (own && e.type === 'robbed') this.pop(`⚠ ${escapeHtml(e.text.replace(`${this.me.name} was`, 'You were'))}`, 'threat');
       if (own && e.type === 'law') this.pop('⚖ You left your revenge to the law<br><small>Someone else can go after your killer at the law totem here</small>');
       if (own && e.type === 'village') this.pop(`⚔ ${escapeHtml(e.text.replace(`${this.me.name} belongs`, 'You belong'))}`);
@@ -1217,6 +1223,7 @@ export class Hud {
     // A devil close by, seen or not: you learn that one is near, not where (B → Find a devil shows the way).
     if (sim.devilNear(this.me))
       lines.push(`⚠ <span class="devil">A devil is nearby</span> (within ${DEVIL_WARN_RANGE} m) · <kbd>B</kbd> → Find a devil shows the way`);
+    if (sim.feelsThief(this.me)) lines.unshift('⚠ <b>Someone is at your pockets</b>: turn around!');
     if (bones) lines.unshift(bones);
     const html = lines.join('<br>');
     if (html !== this.threatHtml) {
@@ -1259,33 +1266,53 @@ export class Hud {
     if (w.strips[this.zoneShown].id !== was.id) this.welcome();
   }
 
-  /** The status line around a crown: what to do, for its wearer and for whoever looks for it. */
+  /** The status line around a coin magnet: what to do, for the thief who wears it and for whoever is after them. */
   private crownText(c: CrownSpot): string {
     const { sim, me } = this;
-    const name = '<b class="crown">Hide and seek</b>';
-    const risky = sim.world.zoneAt(me.pos).riskyCrowns;
+    const name = '<b class="crown">Telekleptomania</b>';
     const left = c.until === null ? '' : ` · <b${c.until - sim.time < 30 ? ' class="warn"' : ''}>${fmt(c.until - sim.time)}</b> until it disappears`;
+    const loot = `<b>◉ ${c.purse ?? 0}</b>`;
     if (me.crown) {
-      if (sim.time < me.crown.glintUntil) return `${name}${left} · <span class="warn"><b>It glints: everyone sees you!</b></span> In a moment you vanish: get ready to dash`;
+      if (sim.time < me.crown.glintUntil) return `${name}${left} · <span class="warn"><b>The magnet glints: everyone sees you!</b></span> In a moment you vanish: get ready to dash`;
       if (sim.isVeiled(me)) return `${name}${left} · nobody can see you for <b>${Math.ceil(me.crown.veilUntil - sim.time)} s</b>: dash to another place, then <kbd>C</kbd> to sneak`;
       const pay = sim.crownPay(c);
       return (
-        `${name}${left} · ${sim.crownLingers(c) ? `<span class="warn">you have been here for over ${CROWN_LINGER} s: move on, or it pays nothing</span>` : pay ? `<b>+${pay}</b> every ${CROWN_PAY_SECONDS} s${pay > this.here.crown ? ', double with someone this close!' : ''}` : `<span class="warn">nobody within ${CROWN_HUNT} m: it pays nothing. Go back to where they look for you</span>`}` +
-        (risky ? ` · it paid you <b>◉ ${c.purse ?? 0}</b>: whoever takes it takes that too` : '') +
+        `${name}${left} · ${sim.crownLingers(c) ? `<span class="warn">you have been here for over ${CROWN_LINGER} s: move on, or it steals nothing</span>` : pay ? `stealing <b>◉ ${pay}</b> every ${CROWN_PAY_SECONDS} s: get closer for more` : `<span class="warn">nobody with coins within ${CROWN_STEAL_RANGE} m: sneak up on someone</span>`}` +
+        ` · loot ${loot}: whoever takes the magnet takes that too` +
         ` · it glints in ${Math.max(0, Math.ceil(c.glintAt - sim.time))} s · <kbd>C</kbd>: sneak, almost as fast as you walk`
       );
     }
-    if (c.wearer === null) return `${name}${left} · the crown lies ${this.where(c.pos)}: take it and hide. It pays while others look for you${risky ? ', but whoever takes it from you also takes what it paid you' : ''}${this.paying(risky ? 'competitiveRisky' : 'competitiveSafe')}`;
+    if (c.wearer === null) return `${name}${left} · a coin magnet lies ${this.where(c.pos)}: put it on, and coins fly to you out of the pockets of everyone within ${CROWN_STEAL_RANGE} m. But whoever takes it from you takes all you stole${this.paying('competitiveRisky')}`;
     const wearer = sim.player(c.wearer);
-    if (wearer && sim.canSeePlayer(me, wearer)) return `${name}${left} · <b>there is ${escapeHtml(wearer.name)}</b>, ${this.where(wearer.pos)}: get to them and take it with <kbd>E</kbd>${risky ? `, and the ◉ ${c.purse ?? 0} it paid them` : ''}`;
-    return `${name}${left} · <b>${escapeHtml(wearer?.name ?? 'Someone')}</b> hides around here with the crown. Keep looking right at where they may be for ${CROWN_SPOT_SECONDS} s to see them, and watch for the glint`;
+    if (wearer && sim.canSeePlayer(me, wearer)) return `${name}${left} · <b>there is the thief, ${escapeHtml(wearer.name)}</b>, ${this.where(wearer.pos)}: get to them and take the magnet with <kbd>E</kbd>, and their loot of ${loot}`;
+    return `${name}${left} · <b>${escapeHtml(wearer?.name ?? 'Someone')}</b> sneaks around here with the magnet and ${loot} of loot. The faster your coins go, the closer they are. Keep looking right at where they may be for ${CROWN_SPOT_SECONDS} s to see them, and watch for the glint`;
   }
 
-  /** Where the nearest crown is, for the status line when nothing else is going on. */
+  /** For a noble: how many pay taxes, and what is your share of it. */
+  private taxText(): string {
+    const { sim, me } = this;
+    const nobles = sim.survivalGroup(me);
+    const payers = sim.taxpayers(nobles);
+    if (!payers.length) return `<span class="warn">nobody within ${SURVIVAL_TAX_RANGE} m to tax: go where people are</span>`;
+    const total = payers.reduce((sum, p) => sum + Math.min(p.coins, this.here.survival), 0);
+    return `${payers.length} ${payers.length === 1 ? 'person pays' : 'people pay'} you <b>+${Math.round(total / nobles.length)}</b> every ${SURVIVAL_PAY_INTERVAL} s`;
+  }
+
+  /** What a coin magnet close by takes from you right now: a warning, that also says how close the thief is. */
+  private magnetText(): string {
+    const { sim, me } = this;
+    let take = 0;
+    for (const c of sim.crowns) if (sim.hasCrown(c)) take = Math.max(take, sim.crownTake(c, me));
+    if (!take) return '';
+    const near = take / this.here.crown;
+    return `<span class="warn"><b>−${take} ◉</b> every ${CROWN_PAY_SECONDS} s: coin magnet ${near > 0.7 ? '<b>right next to you</b>' : near > 0.4 ? 'close by' : 'somewhere around'}!</span>`;
+  }
+
+  /** Where the nearest coin magnet is, for the status line when nothing else is going on. */
   private nearestCrownText(): string {
     const { sim, me } = this;
     const c = sim.crowns.filter((x) => sim.hasCrown(x)).sort((a, b) => dist(me.pos, a.known.pos) - dist(me.pos, b.known.pos))[0];
-    return c ? `<span class="crown">Hide and seek</span>: the crown ${c.wearer === null ? 'is ' : 'was last seen '}${this.where(c.known.pos)}. ` : '';
+    return c ? `<span class="crown">Telekleptomania</span>: a coin magnet ${c.wearer === null ? 'is ' : 'was last seen '}${this.where(c.known.pos)}. ` : '';
   }
 
   private golfSeq = 0;
@@ -1306,19 +1333,19 @@ export class Hud {
   }
 
   private crownSeq = 0;
-  /** You got the crown, or lost it: a banner. */
+  /** You got the coin magnet, or lost it: a banner. */
   private crownNews() {
     for (const e of this.sim.events) {
       if (e.seq <= this.crownSeq) continue;
       this.crownSeq = e.seq;
       if (this.sim.time - e.t > 3) continue;
       const coins = e.type === 'crown' ? / and (\d+) coins$/.exec(e.text)?.[1] : undefined;
-      if (e.type === 'crown' && e.involves[0] === this.me.id) this.pop(`You have the crown${coins ? ` and ${coins} coins` : ''}: hide!<br><small>Nobody can see you for ${CROWN_VEIL} seconds</small>`);
-      else if (e.type === 'crown' && e.involves[1] === this.me.id) this.pop(`${escapeHtml(this.sim.player(e.involves[0])?.name ?? 'Someone')} took your crown${coins ? `, and ${coins} coins` : ''}!`, 'threat');
+      if (e.type === 'crown' && e.involves[0] === this.me.id) this.pop(`You have the coin magnet${coins ? ` and ${coins} coins` : ''}: go and steal!<br><small>Nobody can see you for ${CROWN_VEIL} seconds</small>`);
+      else if (e.type === 'crown' && e.involves[1] === this.me.id) this.pop(`${escapeHtml(this.sim.player(e.involves[0])?.name ?? 'Someone')} took your coin magnet${coins ? `, and ${coins} coins` : ''}!`, 'threat');
       else if (e.type === 'crownDrop' && e.involves[0] === this.me.id) {
         const why = this.me.ghost ? 'you died' : 'you got on a bike or zeppelin';
-        this.pop(`You lost the crown<br><small>${why}</small>`, 'threat');
-      } else if (e.type === 'crownGone' && e.involves[0] === this.me.id) this.pop('The crown disappeared: its time was up<br><small>Another comes up somewhere else soon</small>');
+        this.pop(`You lost the coin magnet<br><small>${why}</small>`, 'threat');
+      } else if (e.type === 'crownGone' && e.involves[0] === this.me.id) this.pop('The coin magnet disappeared: its time was up. You keep your loot<br><small>Another comes up somewhere else soon</small>');
     }
   }
 
@@ -1538,13 +1565,13 @@ export class Hud {
       if (this.view.debug ? !live || pg.leaving : (pg.state !== 'perched' && pg.state !== 'flying') || !sim.canSeePigeon(me, pg)) continue;
       drawIcon(ctx, ICONS.pigeon, tx(pg.pos.x), tz(pg.pos.z), 0.5 * k, this.view.debug ? debugPigeon[pg.state]! : '#e8edf3');
     }
-    // Hide and seek: where the crown lies, was taken or last glinted (never where its wearer is, except in debug mode).
+    // Telekleptomania: where the coin magnet lies, was taken or last glinted (never where its wearer is, except in debug mode).
     for (const c of sim.crowns) {
       if (!sim.hasCrown(c)) continue;
       const known = c.wearer === null || this.view.debug;
       const at = known ? c.pos : c.known.pos;
       ctx.globalAlpha = known ? 1 : Math.max(0.2, 1 - (sim.time - c.known.at) / CROWN_GLINT_EVERY);
-      drawIcon(ctx, ICONS.hide, tx(at.x), tz(at.z), 0.95 * k, ICON_COLORS.hide);
+      drawIcon(ctx, ICONS.magnet, tx(at.x), tz(at.z), 0.95 * k, ICON_COLORS.magnet);
       ctx.globalAlpha = 1;
     }
     // Golf: the start (faded once you can no longer join), a line from there to a smaller flag, and your own ball.
@@ -1709,11 +1736,11 @@ export class Hud {
       ctx.arc(tx(foe.pos.x), tz(foe.pos.z), 6 * k, 0, Math.PI * 2);
       ctx.stroke();
     }
-    // Your own survival group or pack of devils always, other survivors while they are lit up. An orange ring, or a red one.
+    // Nobles always, and your own pack of devils. An orange ring, or a red one.
     const mates = this.mates();
     for (const q of sim.players) {
       if (q === me || !(mates.includes(q) || sim.isRevealed(q))) continue;
-      ctx.strokeStyle = q.quest?.kind === 'devil' ? TOTEM_COLORS.devil : SURVIVOR_COLOR;
+      ctx.strokeStyle = q.quest?.kind === 'devil' ? TOTEM_COLORS.devil : NOBLE_COLOR;
       ctx.lineWidth = 2 * k;
       ctx.beginPath();
       ctx.arc(tx(q.pos.x), tz(q.pos.z), 6 * k, 0, Math.PI * 2);

@@ -206,7 +206,7 @@ export class MovementRules extends OnSim {
     const max = staminaCap(p);
     p.stamina = Math.min(p.stamina, max);
     if (p.exhausted && p.stamina >= Math.min(1, max)) p.exhausted = false;
-    p.sneaking = !!input.sneak && !p.ghost && p.kite === null;
+    p.sneaking = !!input.sneak && !p.ghost && p.kite === null && p.quest?.kind !== 'survival'; // (nobles do not sneak)
     // (A crate is too heavy to run or skate with.)
     const loaded = p.crate !== null;
     const skating = p.boots === 'skates' && !p.ghost && !loaded;

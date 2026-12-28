@@ -26,8 +26,8 @@ const WAYS: Record<string, (sim: Sim, a: Player, b: Player) => void> = {
   'a devil kills': (sim, a) => (a.quest = quest(sim, 'devil')),
   'an angel kills a devil': (sim, a, b) => ((a.quest = quest(sim, 'angel')), (b.quest = quest(sim, 'devil'))),
   revenge: (sim, a, b) => (a.quest = quest(sim, 'revenge', { foe: b.id })),
-  'a survivor killed': (sim, _a, b) => (b.quest = quest(sim, 'survival', { group: 'g', count: 500 })),
-  'a devil kills a survivor': (sim, a, b) => ((a.quest = quest(sim, 'devil')), (b.quest = quest(sim, 'survival', { group: 'g', count: 500 }))),
+  'a noble killed': (sim, _a, b) => (b.quest = quest(sim, 'survival', { group: 'g', count: 500 })),
+  'a devil kills a noble': (sim, a, b) => ((a.quest = quest(sim, 'devil')), (b.quest = quest(sim, 'survival', { group: 'g', count: 500 }))),
   'a duel': (sim, a, b) => {
     for (const [p, q] of [[a, b], [b, a]]) p.duel = { foe: q.id, until: sim.time + 60, compassUntil: 0 };
   },
