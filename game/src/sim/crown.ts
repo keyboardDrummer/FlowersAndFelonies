@@ -10,7 +10,7 @@ import { Vec2 } from './math';
  */
 export const CROWN_SPOTS = 3;
 /** Coins for the wearer every CROWN_PAY_SECONDS, while someone looks for them; CROWN_CLOSE_PAY times that with someone close by. */
-export const COINS_PER_CROWN = 20;
+export const COINS_PER_CROWN = 12;
 export const CROWN_PAY_SECONDS = 2;
 export const CROWN_CLOSE_PAY = 2;
 /** Someone who looks for the crown is close by within this many meters of its wearer. */

@@ -20,12 +20,12 @@ export const SURVIVAL_CALL_RANGE = 70;
 export const SURVIVAL_RANGE = 6;
 /** Every member alive is paid SURVIVAL_PAY this often. */
 export const SURVIVAL_PAY_INTERVAL = 10;
-export const SURVIVAL_PAY = 10;
+export const SURVIVAL_PAY = 40;
 /**
  * Whoever kills a survivor takes what the survival has paid them so far, up to this many coins, unless they are a member of the same group.
  * So a survivor can lose what they won, but not more: otherwise hiding from everyone would cost coins on average.
  */
-export const SURVIVAL_BOUNTY = 120;
+export const SURVIVAL_BOUNTY = 240;
 /** Survivors light up for everyone this often, for this long (and once at the start). */
 export const SURVIVAL_REVEAL_INTERVAL = 45;
 export const SURVIVAL_REVEAL_SECONDS = 6;

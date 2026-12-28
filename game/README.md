@@ -160,7 +160,7 @@ The start zone is a smaller map, 260 × 260 m instead of 320 × 320 m, with thre
 | --- | --- |
 | Idea | One player hides with a crown, the others look for them, anywhere on the map. The rules and numbers are in `src/sim/crown.ts` |
 | Taking it | E at the crown, on the ground or on the head of someone you see. For 8 s nobody can see you: a head start |
-| Pay | 20 coins every 2 s while someone else is within 45 m of the wearer, double with one of them within 6 m. Nothing during the head start |
+| Pay | 12 coins every 2 s while someone else is within 45 m of the wearer, double with one of them within 6 m. Nothing during the head start |
 | Glint and dash | After 8 s, and then sooner each time (down to every 4 s), everyone sees the wearer for 1.5 s, and the map and compass keep showing where that was. Then nobody sees them for 1.5 s: time to dash somewhere else |
 | Moving | There is no area to stay in: the wearer can go anywhere. They sneak at 90% of walking speed (others: 80%) and otherwise go at 85% of the usual speeds. More than 8 s within 5 m of one place pays nothing until they move on |
 | Finding | The usual sneaking rules, but quicker: keep looking right at where they are for 1.5 s |
@@ -229,7 +229,7 @@ with a beach ball on top: violet when free, magenta while balls are in the air.
 | Touch | A ball you touch flies off toward where you face. On a keep-up field your character faces where the camera looks, so the mouse aims |
 | Too far to catch yourself | Every touch sends the ball about 12 m in an arc of under 2 s. Whoever touched it last cannot touch it again, so you always need someone else |
 | Bounces scatter | A bounce veers up to about 23° off where you face and flies 8 to 16 m, so the catcher has to read it and run |
-| Catch | Pays the passer and the catcher the same: 10 coins each, ×2 for the second catch in a row, then ×3 at most. Each ball keeps its own streak |
+| Catch | Pays the passer and the catcher the same: 4 coins each, ×2 for the second catch in a row, then ×3 at most. Each ball keeps its own streak |
 | Several balls | The post hands out a ball every 1.2 s, so a crowd can keep several up at once. Two players can manage one, maybe two |
 | Reserve | A post holds 12 balls. A ball that touches the ground is gone. When the last one is down, the post moves somewhere else, with a fresh 12 |
 | Arenas stay open | Anyone except the last toucher may catch, including passers-by, and a devil can cut the catcher down |
@@ -292,9 +292,9 @@ Nothing else starts raids: packs go where the people and the buildings are, and 
 A survival is a quest for a group. Someone presses E at a survival totem, which starts a 15 s gathering: a ring
 shows around the totem, it is seen from three times as far as a totem, and bots within 70 m hear the call. When
 the countdown runs out, everyone alive and without a quest within 6 m of the totem is in the group (nobody: it
-fizzles), and the totem moves elsewhere for 120 s. For 5 minutes every member alive earns 10 coins every 10 s
-(300 for lasting it out); dying puts you out, the others carry on. Anyone outside the group who kills a member
-takes what the survival paid them so far, up to 120 coins, with or without a quest (a devil gets its kill on top); killing a groupmate pays nothing.
+fizzles), and the totem moves elsewhere for 120 s. For 5 minutes every member alive earns 40 coins every 10 s
+(1200 for lasting it out); dying puts you out, the others carry on. Anyone outside the group who kills a member
+takes what the survival paid them so far, up to 240 coins, with or without a quest (a devil gets its kill on top); killing a groupmate pays nothing.
 Survivors carry a little orange flame, and at the start and every 45 s they light up for 6 s: a beam of light
 over them and a compass and map ring for everyone else, so they can be hunted. A survival totem is a quest totem
 for the finding spell (T, then 5).
