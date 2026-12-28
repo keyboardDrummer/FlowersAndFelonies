@@ -44,8 +44,10 @@ export interface Zone {
   danger: string;
   /** What each type of game pays, against its base pay. */
   multiplier: Record<GameType, number>;
-  /** Half the width of the map (it wraps around); left out: 160 m. Fewer meters, more games per walk: the land's counts below are for this size. */
+  /** Half the width of the map (it wraps around); left out: 160 m, which all zones are, so that each is the same as its square of the mixed world. The land's counts below are for this size. */
   halfSize?: number;
+  /** Players in a public game there, humans and AI together, and in its square of the mixed world. Left out: 40 (PUBLIC_PLAYERS). */
+  players?: number;
   /** How many of each game there are. Left out: the usual number (see rules). */
   games: { blooms?: number; mushrooms?: number; herds?: number; shootSpots?: number; ballFields?: number; crowns?: number; golf?: number };
   totems: { devil?: number; angel?: number; survival?: number; judge?: number };
@@ -121,7 +123,6 @@ export const ZONES: (Zone & { id: ZoneId })[] = [
     blurb: 'Sunny grassland with long views, and three roaming storm clouds, two small and one big. Safe games: flower hunts, pigeon shoots, keep-up, herding, golf, hidden crowns and mushrooms. Now and then someone picks a pocket.',
     danger: 'AI players do not kill you here, but some steal; mind the lightning',
     multiplier: { soloSafe: 1, cooperativeSafe: 1, competitiveSafe: 1, competitiveRisky: 1, competitiveDangerous: 1 },
-    halfSize: 130,
     games: { blooms: 3, mushrooms: 3, herds: 2, shootSpots: 3, ballFields: 3, crowns: 2, golf: 1 },
     totems: { devil: 0, angel: 0, survival: 0, judge: 3 },
     storms: ['light', 'light', 'big'],
@@ -134,7 +135,7 @@ export const ZONES: (Zone & { id: ZoneId })[] = [
     villages: true,
     // Three of each for 40 players, like the cobblers, and two markets: enough for three villages.
     playersPer: { melee: 13, ranged: 13, fun: 20 },
-    terrain: { hills: 0.6, boulders: 73, trees: 345, grove: 0.5, open: 0.045, blossom: 0.9, bridgeEvery: 40 },
+    terrain: { hills: 0.6, boulders: 111, trees: 523, grove: 0.5, open: 0.045, blossom: 0.9, bridgeEvery: 40 },
   },
   {
     id: 'average',
@@ -192,8 +193,8 @@ const [START, AVERAGE, WARZONE] = ZONES;
  * All three zones in one world: four squares of 320 x 320 m side by side, 1280 m east-west and 320 m north-south. From
  * west to east: average, start, average, warzone, and past the warzone the first average again; walking north or south
  * you stay in the same zone, all the way round. So the two average zones lie between the start and the warzone, and you
- * can walk from any zone into the next one. Each square has that zone's games, as if it were that zone's own game (the
- * start's land spread over the bigger area at the same density); the bigger map is for four times the players.
+ * can walk from any zone into the next one. Each square is the same as
+ * that zone's own game: as big, with the same land, games and number of players, and with bots that favor it and stay there.
  */
 export const MIXED: Zone & { id: 'mixed' } = {
   ...AVERAGE,

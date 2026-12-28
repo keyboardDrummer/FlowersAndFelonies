@@ -354,7 +354,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li><b>Private game</b>: alone, with as many AI players as you like, or with friends: click <b>Invite friends</b>
         (bottom right) and send them the link.</li>
         <li>Every AI player has a <b>favorite zone</b>, and plays only there and in the mixed world. The peaceful ones mostly like the Meadows,
-        the aggressive ones Frozen Hell, and Midland has some of all. The mixed world has the AI players of every zone, so more of them.</li>
+        the aggressive ones Frozen Hell, and Midland has some of all. The mixed world has the AI players of every zone, so more of them, and they mostly stay in their own square.</li>
       </ul>
       <h4>Finding your way</h4>
       <ul>
@@ -411,7 +411,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
             `<tr><td>${label} <small>(${games})</small></td>${ZONES.map((z) => `<td>×${z.multiplier[type]}</td>`).join('')}</tr>`,
         ).join('')}
       </table>
-      <p>This manual gives the pay at ×1. Bringing down a shack pays the same everywhere. The Meadows have no devil, angel or survival totems. They are a smaller map (260 × 260 m instead of 320 × 320 m), with three blooms, three pigeon shoots, three keep-up fields, two hidden crowns and two herds of deer.</p>
+      <p>This manual gives the pay at ×1. Bringing down a shack pays the same everywhere. The Meadows have no devil, angel or survival totems. They have three blooms, three pigeon shoots, three keep-up fields, two hidden crowns and two herds of deer.</p>
       <h4>No zone is a safe zone</h4>
       <p>Anyone can attack anyone, in every zone. What differs is whether it is worth it, and how well you can see it coming.
       In the Meadows only <b>AI players</b> hold back: they kill nobody there, unless you call for a duel.</p>

@@ -109,7 +109,7 @@ The three zones of the [designer guide](../designerGuide.md#zones) are separate 
 The zone is part of the world (`World.zone`), and the host tells its guests which one it is, so everyone generates the same
 landscape. Attacks, stealing and duels work the same in every zone. A neutral shack stands somewhere
 of each kind that no player or bot has built; it goes once one is built, and comes back when the last of those is brought down.
-The start zone is a smaller map, 260 × 260 m instead of 320 × 320 m, with three blooms, three pigeon shoots, three keep-up fields, two hidden crowns and a golf course.
+All zones are 320 × 320 m, alone and as a square of the mixed world. The start zone has three blooms, three pigeon shoots, three keep-up fields, two hidden crowns and a golf course.
 
 ### Controls
 
@@ -564,10 +564,11 @@ The *Crowded bloom* and *Herding deer* playtests show both.
 
 Every bot has a **favorite zone** (`favorite` in `src/sim/roster.ts`). A game in one zone has only bots that favor it: mostly
 peaceful ones in the Meadows, mostly aggressive ones in Frozen Hell, and a bit of everything in Midland (`ZONE_TYPES`). The mixed world has
-the bots of all its squares, and each starts in its favorite zone; from there it goes where it likes.
+the bots of all its squares. Each starts in its favorite zone and looks for games and flowers only in that square (`BotBrain.home`), though a chase, a shop
+or a duel may take it across a border.
 
 The number of AI players is chosen on the start screen, up to 100. In the mixed world it is that many for each of the four squares, with
-at most 100 in all. Bots prefer quiet
+at most 160 in all. A public game has 40 players a zone (`Zone.players` for another number), so 160 in the mixed world. Bots prefer quiet
 places: every other player at or headed for a pigeon shoot makes it count as further away (for a team player, company there makes it count as closer, up to three others). A bloom does so for every player over
 four in it (themselves included), and in one that crowded they look every 10 s for something better to do.
 
