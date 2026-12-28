@@ -10,6 +10,7 @@ import {
   emptyInput,
   MAX_KILL_LOOT,
   Sim,
+  STEAL_SECONDS,
 } from '../src/sim/sim';
 import { COINS_PER_SHACK, SHACK_COST } from '../src/sim/shacks';
 import { World } from '../src/sim/world';
@@ -136,7 +137,7 @@ describe('zones', () => {
       const victim = sim.addPlayer({ name: 'V', color: 0, skills, isHuman: true, pos: { x: thief.pos.x, z: thief.pos.z + 1.2 } });
       thief.facing = victim.facing = 0;
       victim.coins = 300;
-      for (let i = 0; i < 270; i++) {
+      for (let i = 0; i < 120 + (STEAL_SECONDS + 0.5) * 60; i++) {
         // Out of the victim's mind first, then the theft.
         thief.input = { ...emptyInput(), interact: i > 120, sneak: true };
         sim.step(1 / 60);

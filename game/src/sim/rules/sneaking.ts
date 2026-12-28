@@ -103,7 +103,7 @@ export class SneakRules extends OnSim {
         const q = this.player(id);
         if (q && this.inGaze(v, q)) continue;
         // Looked away from someone spotted: they stay seen a moment longer.
-        if (q && q.hideWidth !== null && this.time - v.watching[id] >= this.spotSeconds(q)) v.spotted[id] = this.time + SPOT_GRACE;
+        if (q && q.hideWidth !== null && this.time - v.watching[id] >= this.spotSeconds(q)) v.spotted[id] = Math.max(v.spotted[id] ?? 0, this.time + SPOT_GRACE);
         delete v.watching[id];
       }
       for (const key in v.spotted) {

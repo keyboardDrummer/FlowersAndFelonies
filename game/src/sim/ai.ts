@@ -3703,7 +3703,9 @@ export class BotBrain {
     if (s) {
       const q = sim.player(s.id);
       // (If something else came up in between, that was that.)
-      if (this.mode === 'steal' && q && sim.time < s.until && !sim.robbing.has(p.id) && this.robbable(q, STEAL_SIGHT * 1.5)) return true;
+      // Caught in the act: it leaves them alone for a good while.
+      if (q && sim.caughtStealing(p, q)) this.emptyPockets.set(q.id, sim.time + STEAL_COOLDOWN);
+      else if (this.mode === 'steal' && q && sim.time < s.until && !sim.robbing.has(p.id) && this.robbable(q, STEAL_SIGHT * 1.5)) return true;
       this.stealFrom = null;
       this.nextStealAt = sim.time + STEAL_REST;
       return false;

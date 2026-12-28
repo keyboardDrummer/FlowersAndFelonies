@@ -837,7 +837,7 @@ export class Hud {
         ` · <kbd>1</kbd>–<kbd>${DECOR_COLORS.length}</kbd>: colour <span class="swatch" style="background:${hex(dye.color)}"></span> · mouse wheel or <kbd>Z</kbd>: turn it · <kbd>X</kbd>: done`;
     } else if (me.ritual)
       prompt = `${me.ritual.kind === 'duel' ? 'Calling for a duel' : me.ritual.kind === 'devil' ? 'Sensing the nearest devil' : me.ritual.kind === 'flowerGuide' ? 'Sensing the way to a flower' : 'Sensing your opponent'}… keep still · ${Math.round(sim.ritualProgress(me) * 100)}%`;
-    else if (me.steal) prompt = `Picking ${escapeHtml(sim.player(me.steal.victim)?.name ?? '')}'s pocket… stay behind them · ${Math.round(sim.stealProgress(me) * 100)}%`;
+    else if (me.steal) prompt = `Picking ${escapeHtml(sim.player(me.steal.victim)?.name ?? '')}'s pocket… ${sim.feelsThief(sim.player(me.steal.victim) ?? me) ? '<span class="warn">they feel something!</span>' : 'stay behind them'} · ${Math.round(sim.stealProgress(me) * 100)}%`;
     else if (me.crate !== null) prompt = '<kbd>E</kbd> puts the crate down · you cannot sprint or fight with it';
     else if (sim.takeableCrate(me) && !this.shopOpen()) {
       const c = sim.takeableCrate(me)!;
@@ -1149,6 +1149,8 @@ export class Hud {
       if (own && e.type === 'caught') this.pop(`☠ ${e.text}<br><small>Catch one to win it back, two to profit</small>`, 'threat');
       if (own && e.type === 'catch') this.pop(`☠ ${e.text}`);
       if (own && e.type === 'steal') this.pop(escapeHtml(e.text.replace(this.me.name, 'You')));
+      if (own && e.type === 'stealAlert') this.pop('⚠ Someone is at your pockets!<br><small>Turn around!</small>', 'threat');
+      if (e.type === 'stealCaught' && e.involves.includes(this.me.id)) this.pop(escapeHtml(own ? e.text.replace(this.me.name, 'You') : `${this.sim.player(e.involves[0])?.name ?? 'Someone'} turned around and caught you!`), own ? '' : 'threat');
       if (own && e.type === 'robbed') this.pop(`⚠ ${escapeHtml(e.text.replace(`${this.me.name} was`, 'You were'))}`, 'threat');
       if (own && e.type === 'law') this.pop('⚖ You left your revenge to the law<br><small>Someone else can go after your killer at the law totem here</small>');
       if (own && e.type === 'village') this.pop(`⚔ ${escapeHtml(e.text.replace(`${this.me.name} belongs`, 'You belong'))}`);
@@ -1209,6 +1211,7 @@ export class Hud {
     // A devil close by, seen or not: you learn that one is near, not where (B → Find a devil shows the way).
     if (sim.devilNear(this.me))
       lines.push(`⚠ <span class="devil">A devil is nearby</span> (within ${DEVIL_WARN_RANGE} m) · <kbd>B</kbd> → Find a devil shows the way`);
+    if (sim.feelsThief(this.me)) lines.unshift('⚠ <b>Someone is at your pockets</b>: turn around!');
     if (bones) lines.unshift(bones);
     const html = lines.join('<br>');
     if (html !== this.threatHtml) {
