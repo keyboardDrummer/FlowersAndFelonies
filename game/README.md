@@ -470,10 +470,12 @@ Bots play in runner boots.
 
 ### Pickpocketing
 
-Sneak up behind someone (within 1.9 m, in their 140° blind spot) who does not see you, and hold E for 2 s: you take 10% of their coins,
+Sneak up behind someone (within 1.9 m, in their 140° blind spot) who does not see you, and hold E for 2.5 s: you take 10% of their coins,
 at least 10 and at most 50. You may walk along with them, for which you need quiet boots: a walker is
 faster than a sneaker. It breaks off when they turn around, spot you or get away, or when you let go. Only the victim has to be unaware;
-others may look on. Two seconds later the victim is told they were stolen from, but not by whom; until then their own coins
+others may look on. For the last 1.5 s the victim is warned (a banner, a warning line and a sound) that someone is at their pockets, but not who. If they turn around
+in time they catch the thief, whom they then see for 10 s, sneaking or not, and who cannot try them again meanwhile. The window is short on purpose: it takes attention, so
+stealing mostly works on people who are away or busy in a menu. Bots do not react to the warning. Two seconds after a theft the victim is told they were stolen from, but not by whom; until then their own coins
 still show the old numbers on their screen. The same player cannot be stolen from again for 60 s. Bots steal in every zone, least in the start zone and most in Frozen Hell (`Zone.thieves`, and `STEAL_WISH` in `src/sim/ai.ts`),
 by the same rules. The numbers are the `STEAL_` constants in `src/sim/rules/pickpocketing.ts`, and the start menu's Playtest list has a *Pickpocketing* situation to try it in.
 

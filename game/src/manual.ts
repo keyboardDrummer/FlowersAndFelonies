@@ -154,6 +154,8 @@ import {
   SPOT_SECONDS,
   STARTLE_SPRINT,
   STARTLE_WALK,
+  STEAL_ALERT_SECONDS,
+  STEAL_CAUGHT_SECONDS,
   STEAL_COOLDOWN,
   STEAL_MAX,
   STEAL_MIN,
@@ -833,7 +835,9 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         at least ${STEAL_MIN} and at most ${STEAL_MAX}, if they have it.</li>
         <li>You may move along with them. It fails if they turn around or spot you, if you let go, or if they get away from you.
         Someone who walks is faster than a sneaker, unless you wear <b>quiet boots</b> (see <i>Skills</i>).</li>
-        <li>They notice ${STEAL_NOTICE_SECONDS} s later: that they were stolen from, not by whom. Be gone by then.</li>
+        <li>For the last ${STEAL_ALERT_SECONDS} s they are <b>warned</b> that someone is at their pockets. If they turn around in time, you get nothing, and they see you for ${STEAL_CAUGHT_SECONDS} s, even while you sneak.
+        So pick someone who is away, or busy in a menu. And when <i>you</i> get that warning: turn around at once!</li>
+        <li>If it works, they notice ${STEAL_NOTICE_SECONDS} s later: that they were stolen from, not by whom. Be gone by then.</li>
         <li>Nobody can steal from the same player again for ${STEAL_COOLDOWN} s.</li>
         <li><b>Bots steal too</b>: a few in the Meadows, more in Midland, and most in Frozen Hell. Someone sneaking up behind you? Turn around.</li>
         <li>In Frozen Hell a thief takes twice as much.</li>
