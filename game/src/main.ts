@@ -16,9 +16,10 @@ import { ContractMenu } from './contractMenu';
 import { shotStats, weaponClass } from './sim/weapons';
 import { zeppelinOnLine } from './sim/zeppelin';
 import {
-  FREE_TRACK,
   ownsTrack,
-  radioStations,
+  station,
+  STATIONS,
+  stationSongs,
   track,
 } from './sim/tracks';
 import { loadWardrobe, saveWardrobe } from './wardrobe';
@@ -444,8 +445,9 @@ function run(
   input.enabled = true;
   const shop = new ShopPanel(sim, me, input, music);
   const shack = new ShackPanel(sim, me, input);
-  // The radio plays only songs you own: a remembered station you no longer own falls back to the free one.
-  if (!ownsTrack(me.owned, music.track)) music.setTrack(FREE_TRACK);
+  // The radio plays only songs you own: from a remembered one you no longer own it goes to another on that station.
+  music.owned = me.owned;
+  if (!ownsTrack(me.owned, music.track)) music.setStation(music.station);
   let songsOwned = me.owned.filter((id) => track(id)).length;
   const hud = new Hud(sim, me, view, () => shop.isOpen || shack.isOpen || monument.isOpen || town.isOpen || waypoint.isOpen || decor.isOpen);
   const waypoint = new WaypointPanel(sim, me, input);
@@ -519,12 +521,10 @@ function run(
       view.setPicture(next.id);
     }
     if (e.code === 'KeyM') music.setMuted(!music.muted);
-    // N: the next song on the radio (Shift+N: the one before).
+    // N: the next radio station (Shift+N: the next song on this one).
     if (e.code === 'KeyN' && !e.repeat) {
-      const stations = radioStations(me.owned);
-      const at = stations.findIndex((t) => t.id === music.track);
-      const next = stations[(at + (e.shiftKey ? -1 : 1) + stations.length) % stations.length];
-      music.setTrack(next.id);
+      if (e.shiftKey) music.skip();
+      else music.setStation(STATIONS[(STATIONS.findIndex((s) => s.id === music.station) + 1) % STATIONS.length].id);
       if (music.muted) music.setMuted(false);
     }
   });
@@ -648,11 +648,13 @@ function run(
       : g ? (g.timeLeft < 15 ? 'urgent' : 'hunt')
       : me.crown || rally || sim.growingFlowers().some((f) => sim.canSee(me, f)) || sim.mushrooms.some((m) => sim.canSeeMushroom(me, m)) ? 'hunt'
       : 'calm';
-    // A song you just bought goes straight on the radio.
+    // A song you just bought goes straight on the radio, which tunes in to its station.
+    music.owned = me.owned;
     const songs = me.owned.filter((id) => track(id));
     if (songs.length > songsOwned) music.setTrack(songs[songs.length - 1]);
     songsOwned = songs.length;
-    const sound = `📻 <span class="station">${track(music.track)?.name ?? ''}</span> (N) · ${music.muted ? 'Music off (M)' : 'Music on (M)'}`;
+    const skip = stationSongs(me.owned, music.station).length > 1 ? ' (Shift+N)' : '';
+    const sound = `📻 <span class="station">${station(music.station).name}</span> (N) · ♪ ${track(music.track)?.name ?? ''}${skip} · ${music.muted ? 'Music off (M)' : 'Music on (M)'}`;
     if (sound !== soundHtml) $('sound').innerHTML = soundHtml = sound;
   };
 
