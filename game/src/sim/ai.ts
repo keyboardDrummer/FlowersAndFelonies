@@ -99,7 +99,12 @@ import {
   WALK_SPEED,
 } from './skills';
 import { COSMETICS } from './cosmetics';
-import { ownsTrack, radioStations, TRACKS } from './tracks';
+import {
+  ownsTrack,
+  STATIONS,
+  track,
+  TRACKS,
+} from './tracks';
 import {
   BLOCK_ARC,
   GRAB_RANGE,
@@ -2386,8 +2391,9 @@ export class BotBrain {
     const p = this.player;
     const wanted = (x: { id: string }) => !ownsTrack(p.owned, x.id) && this.sim.priceFor(p, x.id, shop) <= budget;
     const clothes = COSMETICS.filter(wanted);
-    const songs = TRACKS.filter(wanted);
-    const first = [...clothes.filter((c) => !p.outfit[c.slot]), ...(radioStations(p.owned).length > 1 ? [] : songs)];
+    // One song per station at most, so that the many songs do not keep it from dressing up.
+    const songs = STATIONS.flatMap((s) => TRACKS.find((t) => t.station === s.id && wanted(t)) ?? []);
+    const first = [...clothes.filter((c) => !p.outfit[c.slot]), ...(p.owned.some((id) => track(id)) ? [] : songs)];
     const pool = first.length ? first : [...clothes, ...songs];
     return pool.length ? this.rng.pick(pool).id : undefined;
   }

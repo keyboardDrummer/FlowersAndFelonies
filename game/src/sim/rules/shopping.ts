@@ -15,7 +15,7 @@ import { dist, Vec2, within } from '../math';
 import { Shack, shackFor } from '../shacks';
 import { ownerCut, priceAt } from '../shops';
 import type { Sim } from '../sim';
-import { FREE_TRACK, track } from '../tracks';
+import { isFree, track } from '../tracks';
 import {
   DROPPED_SECONDS,
   GRAB_RANGE,
@@ -57,7 +57,7 @@ export class ShoppingRules extends OnSim {
 
   /** What an item costs this player at the usual prices. */
   listPrice(this: Sim, p: Player, id: string): number {
-    const c = cosmetic(id) ?? (id === FREE_TRACK ? undefined : track(id));
+    const c = cosmetic(id) ?? (isFree(id) ? undefined : track(id));
     return c ? price(c, p.owned.length) : Infinity;
   }
 

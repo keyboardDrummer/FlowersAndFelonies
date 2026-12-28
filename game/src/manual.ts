@@ -242,6 +242,7 @@ import {
   STRIKE_WARNING,
   WET_GRIP,
 } from './sim/storm';
+import { STATIONS } from './sim/tracks';
 import { KITE_LEG, KITE_REACH, KITE_STRING } from './sim/kites';
 
 const r2 = (n: number) => (Math.round(n * 100) / 100).toString();
@@ -456,7 +457,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <tr><td><kbd>X</kbd></td><td>Close a game's result card.</td></tr>
         <tr><td><kbd>Esc</kbd></td><td>Close a menu, a shack or market, or this manual.</td></tr>
         <tr><td><kbd>M</kbd></td><td>Music on or off.</td></tr>
-        <tr><td><kbd>N</kbd></td><td>Radio: the next song you own (<kbd>Shift</kbd>+<kbd>N</kbd>: the one before). Buy more at a market.</td></tr>
+        <tr><td><kbd>N</kbd></td><td>Radio: the next station (<kbd>Shift</kbd>+<kbd>N</kbd>: the next song on this station). Buy more songs at a market.</td></tr>
         <tr><td><kbd>L</kbd></td><td>How sharp the picture is: automatic (as sharp as your graphics card keeps up with), sharp, normal or fast. Less sharp runs smoother on big screens.</td></tr>
         <tr><td><kbd>H</kbd></td><td>Open or close this manual.</td></tr>
         <tr><td><kbd>P</kbd></td><td>Pause, only when you play alone: a shared game cannot be paused.</td></tr>
@@ -1019,9 +1020,11 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>Buying an item puts it on. At a market you can swap between items you own.</li>
         <li>A ★ item costs ${PRICE_BASE} coins and the price grows ×${PRICE_TIER_GROWTH} with every ★. Every item you own makes the next
         one ${pct(PRICE_OWNED_GROWTH - 1)} dearer.</li>
-        <li>The <b>♪ Music</b> tab sells songs for the background music: a waltz, a sea shanty, chiptune, bossa nova and a ghost
-        choir. They are priced like clothes. A song you buy starts playing; press <kbd>N</kbd> during play to switch your radio
-        between the songs you own (<kbd>Shift</kbd>+<kbd>N</kbd> goes back). Only you hear your radio.</li>
+        <li>The <b>♪ Music</b> tab sells songs for your radio. It has ${STATIONS.length} stations: ${STATIONS.map((s) => `<b>${s.name}</b>`).join(', ')}.
+        Each has one song from the start, and a song you buy joins its station, which plays all the songs you have for it in
+        turn. Songs are priced like clothes.</li>
+        <li>A song you buy starts playing. During play, <kbd>N</kbd> switches the station and <kbd>Shift</kbd>+<kbd>N</kbd> skips
+        to its next song. Only you hear your radio.</li>
         <li>Your coins, clothes and songs are kept in this browser for your next game.</li>
       </ul>`,
   },
