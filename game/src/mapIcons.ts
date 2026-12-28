@@ -122,6 +122,7 @@ export const SIGNS = {
   bow: [{ d: 'M-2.4 -5.8C5.6 -5 5.6 5 -2.4 5.8', line: 1.7 }, { d: 'M-2.4 -5.8V5.8', line: 0.7 }, { d: 'M-5.6 0H4', line: 1.2 }, { d: 'M6.4 0L3 -2.1V2.1Z' }],
   boot: [{ d: 'M-3.6 -5.6H1.4V-0.4C2.2 0.8 5.8 0.8 5.8 3.2V5H-3.6Z' }],
   bike: [{ d: circle(-3.5, 2, 2.6) + circle(3.5, 2, 2.6), line: 1.2 }, { d: 'M-3.5 2L-1.6 -2H2.2L0 2H-3.5M0 2L-2 -3.4M3.5 2L1.8 -3.6H3.6M-3.2 -3.6H-1', line: 1 }],
+  orb: [{ d: circle(0, -1.6, 4.4) }, { d: 'M-3.2 4H3.2L4.6 6.4H-4.6Z' }],
   signpost: [{ d: 'M0 -6V6.2', line: 1.6 }, { d: 'M-4 -5.2H3L5.4 -3.4L3 -1.6H-4Z' }],
   portal: [{ d: circle(0, 0, 5.2), line: 1.5 }, { d: 'M0 -2.8A2.8 2.8 0 1 1 -2.8 0', line: 1.3 }, { d: circle(0, 0, 1) }],
   // (The clock is a hole: its circle goes round the other way.)

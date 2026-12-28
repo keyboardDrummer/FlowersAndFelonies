@@ -29,6 +29,7 @@ import {
 } from './sim/sim';
 import { botProfiles } from './sim/roster';
 import {
+  BOT_BALL_FEE,
   isShop,
   SHACK_COST,
   SHACKS,
@@ -92,6 +93,11 @@ export const PLAYTESTS: Playtest[] = [
     help: 'Coins enough for the biggest monument (Z, then 8), and one of each material built by others, to read, donate to (E) or hack at with your axe.',
   },
   {
+    id: 'crystal',
+    label: 'Crystal ball',
+    help: 'Your own crystal ball on one side and someone else\'s on the other. Press E at one: pay for a look at the whole map, or set the price of your own. Build more with Z, then -. Its owner gets the whole price. In debug mode (K), holding Tab shows a map of everything.',
+  },
+  {
     id: 'decor',
     label: 'Decorations',
     help: 'One of every decoration in front of you, coins for plenty of your own (Z, then 0), and three artists with full purses who decorate the land around you, each in their own style. Break what you like: one stone will do.',
@@ -109,7 +115,7 @@ export const PLAYTESTS: Playtest[] = [
   {
     id: 'village',
     label: 'Villages and prices',
-    help: 'You run a village of three shops; a rival has the same three across the field, a little cheaper. Twenty bots play around you and shop where price and walk suit them best. Open your shops (E) to change your prices, found a town in the middle (Z, 9), build what is missing (Z), and watch both villages on the map (Tab).',
+    help: 'You run a village of three shops; a rival has the same three across the field, a little cheaper. Twenty bots play around you and shop where price and walk suit them best. Open your shops (E) to change your prices, found a town in the middle (Z, 9), build what is missing (Z), and watch both villages on the whole map: build a crystal ball (Z, -) and look into it.',
   },
   {
     id: 'trade',
@@ -191,6 +197,8 @@ function setUp(id: string, sim: Sim, opts: PlaytestOptions): PlaytestRun {
       return bikeTest(sim, opts);
     case 'monument':
       return monumentTest(sim, opts);
+    case 'crystal':
+      return crystalTest(sim, opts);
     case 'decor':
       return decorTest(sim, opts);
     case 'village':
@@ -518,6 +526,25 @@ function monumentTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
     let spot = add(at, scale(fromHeading(-0.75 + i * 0.5), 13));
     for (let k = 0; k < 60 && (w.blocked(spot) || w.obstaclesNear(spot, 2.5).length || sim.shackNear(spot, 7)); k++) spot = w.findLand(rng, at, 9, 20);
     sim.placeShack('monument', spot, heading(sub(at, spot)), owner, [], { ...designs[i] });
+  });
+  return { me, look: 0, step() {} };
+}
+
+// ---- crystal balls ----------------------------------------------------------------
+
+/** A ball of your own and one of a bot, on either side of you. */
+function crystalTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
+  const rng = new Rng((Math.random() * 1e9) | 0);
+  const at = sim.findTotemSpot();
+  const me = sim.addPlayer({ name: opts.humanName, color: 0xffc83d, skills: opts.humanSkills, isHuman: true, pos: at, tag: opts.humanTag ?? undefined });
+  me.coins = 1000;
+  const [b] = botProfiles(1);
+  const bot = sim.addPlayer({ name: b.name, color: b.color, skills: b.skills, pos: sim.world.findLand(rng, at, 8, 12) });
+  [me, bot].forEach((owner, i) => {
+    let spot = add(at, scale(fromHeading(i ? 0.6 : -0.6), 6));
+    for (let k = 0; k < 60 && sim.spotProblem(spot, 'crystal'); k++) spot = sim.world.findLand(rng, at, 5, 14);
+    const ball = sim.placeShack('crystal', spot, heading(sub(at, spot)), owner);
+    if (owner === bot) ball.fee = BOT_BALL_FEE;
   });
   return { me, look: 0, step() {} };
 }

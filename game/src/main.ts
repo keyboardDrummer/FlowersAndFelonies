@@ -7,6 +7,7 @@ import { versionLine } from './version';
 import { ShopPanel } from './shop';
 import { ShackPanel } from './shack';
 import { DecorPanel } from './decor';
+import { CrystalBallPanel } from './crystalBall';
 import { MonumentPanel } from './monument';
 import { TownPanel } from './town';
 import { WaypointPanel } from './waypoint';
@@ -447,7 +448,8 @@ function run(
   // The radio plays only songs you own: a remembered station you no longer own falls back to the free one.
   if (!ownsTrack(me.owned, music.track)) music.setTrack(FREE_TRACK);
   let songsOwned = me.owned.filter((id) => track(id)).length;
-  const hud = new Hud(sim, me, view, () => shop.isOpen || shack.isOpen || monument.isOpen || town.isOpen || waypoint.isOpen || decor.isOpen);
+  const hud = new Hud(sim, me, view, () => shop.isOpen || shack.isOpen || monument.isOpen || town.isOpen || waypoint.isOpen || decor.isOpen || crystal.isOpen);
+  const crystal = new CrystalBallPanel(sim, me, input);
   const waypoint = new WaypointPanel(sim, me, input);
   const monument = new MonumentPanel(sim, me, input);
   const town = new TownPanel(sim, me);
@@ -590,6 +592,7 @@ function run(
         : e.type === 'decor' ? (byMe || close(e.at, 25) ? 'stick' : null)
         : e.type === 'decorDown' ? (byMe || close(e.at, 35) ? 'crack' : null)
         : e.type === 'donate' ? (byMe ? 'arm' : mine ? 'loot' : null)
+        : e.type === 'scry' ? (byMe ? 'sense' : mine ? 'loot' : null)
         : e.type === 'upkeep' ? (byMe ? 'arm' : null)
         : e.type === 'upkeepBack' ? (byMe ? 'loot' : null)
         : e.type === 'upkeepLow' ? (mine ? 'end' : null)
@@ -707,6 +710,7 @@ function run(
     shop.update();
     shack.update();
     waypoint.update();
+    crystal.update();
     monument.update();
     town.update();
     decor.update();

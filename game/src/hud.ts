@@ -1,3 +1,4 @@
+import type { AnyBuilding } from './buildings';
 import type { MonumentDesign } from './sim/monuments';
 import {
   DECOR_COLORS,
@@ -108,6 +109,7 @@ import {
 } from './mapIcons';
 import { priceText } from './shopkeeping';
 import { villages } from './sim/shops';
+import { ballPrompt } from './crystalBall';
 import { upkeepPrompt } from './waypoint';
 import {
   killsDeer,
@@ -275,6 +277,7 @@ export class Hud {
   private power = new PowerBar();
   private bigMap = $<HTMLCanvasElement>('bigmap');
   private bigMapOpen = false;
+  private tabHeld = false;
   private shownResults = 0;
   private slowTimer = 0;
   private resultTimer = 0;
@@ -309,7 +312,7 @@ export class Hud {
       } else if (e.code === 'KeyZ') this.setBuildMenu(!this.buildMenuOpen);
       else if (this.buildMenuOpen) {
         if (e.code === 'Escape') this.setBuildMenu(false);
-        const n = /^(?:Digit|Numpad)([0-9])$/.exec(e.code)?.[1];
+        const n = e.code === 'Minus' || e.code === 'NumpadSubtract' ? '-' : /^(?:Digit|Numpad)([0-9])$/.exec(e.code)?.[1];
         const b = n ? this.buildMenu.querySelector<HTMLButtonElement>(`button[data-key="${n}"]`) : null;
         if (b && !b.disabled) this.chooseBuild(b.dataset.kind as ShackKind | 'decor');
       }
@@ -338,14 +341,14 @@ export class Hud {
         if (b && !b.disabled) b.click();
       }
       if (e.code === 'Tab') {
-        e.preventDefault(); // hold Tab for the whole map; the browser would move focus
-        this.setBigMap(true);
+        e.preventDefault(); // in debug mode: hold Tab for a map of everything; the browser would move focus
+        this.tabHeld = true;
       }
     });
     window.addEventListener('keyup', (e) => {
-      if (e.code === 'Tab') this.setBigMap(false);
+      if (e.code === 'Tab') this.tabHeld = false;
     });
-    window.addEventListener('blur', () => this.setBigMap(false));
+    window.addEventListener('blur', () => (this.tabHeld = false));
     this.buildMenu.addEventListener('click', (e) => {
       const b = (e.target as HTMLElement).closest('button');
       if (b && !b.disabled) this.chooseBuild(b.dataset.kind as ShackKind | 'decor');
@@ -383,14 +386,16 @@ export class Hud {
   /** The building menu (Z): which shack to build, for how much. */
   private drawBuildMenu() {
     const short = this.me.coins < SHACK_COST;
+    // (0 is for the decorations; the key after it for the tenth.)
+    const key = (s: AnyBuilding) => (s.key < 10 ? `${s.key}` : '-');
+    // One that comes in sizes says in its window how much it takes.
+    const button = (s: AnyBuilding) =>
+      `<button data-key="${key(s)}" data-kind="${s.id}"${!s.sized && this.me.coins < s.cost ? ' disabled' : ''}><kbd>${key(s)}</kbd><span class="label">${shackName(s.id)}<br><small>${s.blurb}</small></span><span class="price">${s.sized ? 'from ' : ''}◉ ${s.cost}${s.roads ? '+' : ''}</span></button>`;
     const html =
       '<div class="title">Build <small><kbd>Z</kbd> closes</small></div>' +
-      SHACKS.map(
-        (s) =>
-          // One that comes in sizes says in its window how much it takes.
-          `<button data-key="${s.key}" data-kind="${s.id}"${!s.sized && this.me.coins < s.cost ? ' disabled' : ''}><kbd>${s.key}</kbd><span class="label">${shackName(s.id)}<br><small>${s.blurb}</small></span><span class="price">${s.sized ? 'from ' : ''}◉ ${s.cost}${s.roads ? '+' : ''}</span></button>`,
-      ).join('') +
+      SHACKS.filter((s) => s.key < 10).map(button).join('') +
       `<button data-key="0" data-kind="decor"${this.me.coins < DECORATIONS[0].cost ? ' disabled' : ''}><kbd>0</kbd><span class="label"><span class="decor">decorations</span><br><small>Flowers, lanterns, gnomes and more. Just for looks.</small></span><span class="price">from ◉ ${DECORATIONS[0].cost}</span></button>` +
+      SHACKS.filter((s) => s.key >= 10).map(button).join('') +
       (short ? `<p class="note">You have ◉ ${this.me.coins}: a shack costs ◉ ${SHACK_COST}.</p>` : '') +
       `<p class="small">You set the prices of your shacks. At the usual ones you keep ${Math.round(SHACK_SHARE * 100)}% of what others pay, at a smithy or bowyer ${Math.round(WEAPON_SHARE * 100)}%. ` +
       `${SHACK_HP} hits bring it down, and devils are paid for that. Lightning burns it down in one go: pull storms away with kites. Its upkeep is ◉ ${SHOP_UPKEEP} a minute, from your coins: when you cannot pay, it falls apart. ` +
@@ -802,7 +807,7 @@ export class Hud {
           (rally ? `<span class="keepup">Keep-up</span>: a rally is on ${this.where(rally.arena.center)}. ` : '') +
           this.tradeText() +
           this.shackText() +
-          'Hold <kbd>Tab</kbd> for the map.';
+          (this.view.debug ? 'Hold <kbd>Tab</kbd> for the map of everything.' : '');
       }
     }
     // A duel runs in the background: its own line, under whatever else you are doing.
@@ -894,6 +899,7 @@ export class Hud {
       prompt = this.shopOpen() ? '' : sim.shopAt(me) ? 'Press <kbd>E</kbd> to open the market' : `Press <kbd>E</kbd> to see what the ${shackName(sim.shackAt(me)!.kind)} sells${sim.shackAt(me)!.price === 1 ? '' : ` <small>(${priceText(sim.shackAt(me)!.price)})</small>`}`;
     else if (sim.monumentAt(me) && !sim.servable(me))
       prompt = this.shopOpen() ? '' : `Press <kbd>E</kbd> to read ${sim.monumentAt(me)!.owner === me.id ? 'your monument' : `${escapeHtml(sim.monumentAt(me)!.ownerName)}'s monument, or to donate`}`;
+    else if (sim.ballAt(me) && !sim.servable(me)) prompt = this.shopOpen() || me.scrying !== undefined ? '' : ballPrompt(sim, sim.ballAt(me)!, me);
     else if (sim.waypointBy(me) && !sim.servable(me))
       prompt = this.shopOpen() ? '' : upkeepPrompt(sim, sim.waypointBy(me)!, me);
     else if (sim.servable(me)) prompt = `Press <kbd>E</kbd> for a ball, then <kbd>Space</kbd> to jump into it${this.paying('cooperativeSafe')}`;
@@ -982,6 +988,8 @@ export class Hud {
     }
 
     this.drawMinimap();
+    // The whole map: in a crystal ball, or with Tab in debug mode.
+    this.setBigMap(me.scrying !== undefined || (this.tabHeld && this.view.debug));
     if (this.bigMapOpen) this.drawBigMap();
   }
 
@@ -989,7 +997,7 @@ export class Hud {
     if (open === this.bigMapOpen) return;
     this.bigMapOpen = open;
     $('bigmap-wrap').style.display = open ? 'flex' : 'none';
-    if (open) this.drawBigMap();
+    $('map-note').innerHTML = this.me.scrying !== undefined ? 'You look into the crystal ball: <kbd>E</kbd>, <kbd>Esc</kbd> or walking away ends it' : 'Debug mode: everything there is';
   }
 
   /** The whole map, north up, sized to fill the screen. */
@@ -999,14 +1007,14 @@ export class Hud {
     if (c.width !== size) c.width = c.height = size;
     // Centered on you: the map wraps around, so there is no fixed middle. It is a square as high as the world, so nothing
     // shows twice: a whole world of one zone, and of a mixed world (longer east-west) as much as one zone's square.
-    this.drawMap(c, this.me.pos.x, this.me.pos.z, this.sim.world.halfZ, 1.8 * (size / 900));
+    this.drawMap(c, this.me.pos.x, this.me.pos.z, this.sim.world.halfZ, 1.8 * (size / 900), this.view.debug);
     this.nameVillages(c, 1.8 * (size / 900));
   }
 
-  /** On the whole map, for the living: the towns by name, with how the prices in every village compare to the usual ones; and lone shops with other prices. */
+  /** On the whole map, for the living (and in debug mode): the towns by name, with how the prices in every village compare to the usual ones; and lone shops with other prices. */
   private nameVillages(c: HTMLCanvasElement, k: number) {
     const { sim, me } = this;
-    if (me.ghost) return;
+    if (me.ghost && !this.view.debug) return;
     const ctx = c.getContext('2d')!;
     const s = c.width / (sim.world.halfZ * 2);
     const x = (p: Vec2) => c.width / 2 + wrapDX(p.x - me.pos.x) * s;
@@ -1430,8 +1438,8 @@ export class Hud {
     this.drawGoalPointer(ctx, size, cx, cz, range, k);
   }
 
-  /** Terrain, game spots, totems, flowers you can see and players, around (cx, cz). Marks are scaled by k. */
-  private drawMap(c: HTMLCanvasElement, cx: number, cz: number, range: number, k: number) {
+  /** Terrain, game spots, totems, flowers you can see and players, around (cx, cz). Marks are scaled by k. `all`: also what you cannot see, or could not as a ghost or alive. */
+  private drawMap(c: HTMLCanvasElement, cx: number, cz: number, range: number, k: number, all = false) {
     const ctx = c.getContext('2d')!;
     const sim = this.sim;
     const w = sim.world;
@@ -1485,7 +1493,7 @@ export class Hud {
       ctx.lineTo(ax - Math.cos(go + 0.7) * 13 * k, ay - Math.sin(go + 0.7) * 13 * k);
       ctx.closePath();
       ctx.fill();
-      for (const p of me.ghost ? [] : sim.fliers(st)) {
+      for (const p of me.ghost && !all ? [] : sim.fliers(st)) {
         ctx.strokeStyle = hex(p.color);
         ctx.lineWidth = 1.5 * k;
         ctx.beginPath();
@@ -1503,7 +1511,7 @@ export class Hud {
     }
     // Lightning glass, for the taking.
     ctx.fillStyle = '#9fe4ff';
-    for (const g of me.ghost ? [] : sim.glass) {
+    for (const g of me.ghost && !all ? [] : sim.glass) {
       ctx.beginPath();
       ctx.arc(tx(g.pos.x), tz(g.pos.z), 1.8 * k, 0, Math.PI * 2);
       ctx.fill();
@@ -1588,15 +1596,16 @@ export class Hud {
       }
     }
     // The totems you found: where you last saw them (fainter when out of sight).
-    for (const [id, t] of this.memory.known) {
-      if (ghostOnly(t.kind) && !me.ghost) continue; // the ghost world's: the living do not see them
+    const totems = all ? sim.totems.filter((t) => t.readyAt <= sim.time).map((t) => [t.id, t] as const) : this.memory.known;
+    for (const [id, t] of totems) {
+      if (ghostOnly(t.kind) && !me.ghost && !all) continue; // the ghost world's: the living do not see them
       const live = sim.totems.find((x) => x.id === id);
-      ctx.globalAlpha = live && sim.canSeeTotem(me, live) ? 1 : 0.6;
+      ctx.globalAlpha = all || (live && sim.canSeeTotem(me, live)) ? 1 : 0.6;
       drawIcon(ctx, ICONS[t.kind], tx(t.pos.x), tz(t.pos.z), 0.95 * k, TOTEM_COLORS[t.kind]);
       ctx.globalAlpha = 1;
     }
     // Roads, under the buildings.
-    if (!me.ghost) {
+    if (!me.ghost || all) {
       ctx.strokeStyle = '#e3cd9c';
       ctx.lineWidth = Math.max(1.5 * k, ROAD_HALF_WIDTH * 2 * s);
       ctx.lineJoin = 'round';
@@ -1610,21 +1619,22 @@ export class Hud {
     }
     // Buildings (for ghosts only the markets), each with the sign of its kind, and a white rim when it is yours.
     for (const shack of sim.shacks) {
-      if (me.ghost && !seenByGhosts(shack.kind)) continue;
+      if (me.ghost && !all && !seenByGhosts(shack.kind)) continue;
       const spec = shackSpec(shack.kind);
       const color = spec.signColor?.(shack) ?? spec.color;
       const mine = shack.owner === me.id;
       drawIcon(ctx, onTile(spec.sign, color), tx(shack.pos.x), tz(shack.pos.z), spec.signSize * k, hex(color), mine ? '#fff' : '#000', mine ? 2 : 1);
     }
 
-    // Crates that wait on a square, and those that lie about close by. (Never who carries one.)
-    if (!me.ghost) {
+    // Crates that wait on a square, and those that lie about close by. (Never who carries one, unless all is shown.)
+    if (!me.ghost || all) {
       const squares = new Set<number>();
       for (const c of sim.crates) {
-        if (c.carrier !== null || (c.slot === null ? !within(me.pos, c.pos, CRATE_SEEN) : squares.has(c.from))) continue;
+        if (c.slot === null ? !all && (c.carrier !== null || !within(me.pos, c.pos, CRATE_SEEN)) : squares.has(c.from)) continue;
         const aside = c.slot === null ? 0 : 7 * k;
         if (c.slot !== null) squares.add(c.from);
-        const at = c.slot === null ? c.pos : c.made;
+        const carrier = c.carrier === null ? undefined : sim.player(c.carrier);
+        const at = c.slot === null ? (carrier?.pos ?? c.pos) : c.made;
         drawIcon(ctx, ICONS.crate, tx(at.x) - aside, tz(at.z) - aside, 0.6 * k, ICON_COLORS.crate);
       }
     }
@@ -1632,7 +1642,7 @@ export class Hud {
     // Contracts for the taking (a little sheet by who or what they hang on), and what you protect (a blue ring).
     for (const o of sim.contracts) {
       const mine = o.kind === 'protect' && o.takers.includes(me.id);
-      const at = mine ? sim.contractAt(o) : sim.openContract(me, o)?.at;
+      const at = mine || all ? sim.contractAt(o) : sim.openContract(me, o)?.at;
       if (!at) continue;
       if (!mine) {
         drawIcon(ctx, ICONS.contract, tx(at.x) + 7 * k, tz(at.z) - 7 * k, 0.65 * k, ICON_COLORS.contract);
@@ -1676,11 +1686,11 @@ export class Hud {
       drawIcon(ctx, ICONS.deer, tx(d.pos.x), tz(d.pos.z), 0.75 * k, ICON_COLORS.deer);
     }
     for (const f of sim.growingFlowers()) {
-      if (!sim.canSee(me, f)) continue;
+      if (!all && !sim.canSee(me, f)) continue;
       drawIcon(ctx, ICONS.flower, tx(f.pos.x), tz(f.pos.z), 0.6 * k, hex(f.color));
     }
     for (const p of sim.players) {
-      if (!sim.canSeePlayer(me, p)) continue; // sneakers out of sight are not on the map either
+      if (!all && !sim.canSeePlayer(me, p)) continue; // sneakers out of sight are not on the map either
       ctx.globalAlpha = p.ghost ? 0.4 : p.hideWidth !== null ? 0.6 : 1;
       ctx.fillStyle = hex(p.bones ? BONE_COLOR : p.color);
       ctx.strokeStyle = p.id === me.id ? '#000' : 'rgba(0,0,0,0.4)';
