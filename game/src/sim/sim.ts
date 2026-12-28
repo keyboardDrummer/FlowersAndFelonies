@@ -11,7 +11,6 @@ import {
   within,
   wrap,
 } from './math';
-import { COINS_PER_MUSHROOM } from './mushrooms';
 import {
   AllRules,
   COINS_PER_DEVIL,
@@ -73,7 +72,6 @@ export function payIn(zone: Zone) {
     // For every CRATE_DISTANCE it was brought.
     crate: zonePay(zone, 'competitiveRisky', COINS_PER_CRATE),
     golf: GOLF_PAY.map((pay) => zonePay(zone, 'competitiveSafe', pay)),
-    mushroom: zonePay(zone, 'competitiveSafe', COINS_PER_MUSHROOM),
     deer: zonePay(zone, 'cooperativeSafe', COINS_PER_DEER),
     glass: zonePay(zone, 'competitiveSafe', COINS_PER_GLASS),
     // What is taken from other players, at most (see takeCoins).

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { contractTerms, shareText } from '../src/contractMenu';
 import { AIDirector, BOT_PROTECT, BOT_TYPES } from '../src/sim/ai';
 import { CONTRACT_MAX_COINS, ContractOrder, isContractOrder } from '../src/sim/contracts';
 import { SHACK_HP, SHOP_UPKEEP } from '../src/sim/shacks';
@@ -171,13 +172,14 @@ describe('kill contracts', () => {
 });
 
 describe('a limit on the players', () => {
-  it('several protectors are each paid from when they took it, and nobody more can take it', () => {
+  it('several protectors share the pay from when they took it, and nobody more can take it', () => {
     const { sim, at, add, run, send } = game();
     const [a, b, c, d] = [add('A', 0), add('B', 3), add('C', -3), add('D', 2)];
     const shack = sim.placeShack('melee', { x: at.x, z: at.z + 4 }, 0, a);
     send(a, { contract: protect({ shack: shack.id }, { limit: 2 }) });
     const [contract] = sim.contracts;
-    expect(a.coins).toBe(1000 - 240);
+    // It costs the same however many can take it.
+    expect(a.coins).toBe(1000 - 120);
     send(b, { takeContract: contract.id });
     run(60);
     send(c, { takeContract: contract.id });
@@ -186,9 +188,11 @@ describe('a limit on the players', () => {
     expect(d.coins).toBe(1000);
     run(65);
     expect(sim.contracts).toEqual([]);
-    expect(b.coins).toBeGreaterThanOrEqual(1119);
-    expect(c.coins).toBeGreaterThanOrEqual(1059);
-    expect(c.coins).toBeLessThanOrEqual(1060);
+    // A minute alone for all of the pay, and a minute for half of it.
+    expect(b.coins).toBeGreaterThanOrEqual(1088);
+    expect(b.coins).toBeLessThanOrEqual(1090);
+    expect(c.coins).toBeGreaterThanOrEqual(1028);
+    expect(c.coins).toBeLessThanOrEqual(1030);
     expect(total(sim)).toBe(4000 - 2 * SHOP_UPKEEP);
   });
 
@@ -202,15 +206,29 @@ describe('a limit on the players', () => {
     send(c, { takeContract: contract.id });
     run(30);
     sim.removePlayer(b.id);
-    expect(b.coins).toBe(1030);
+    expect(b.coins).toBe(1015);
+    // Alone for a while: all of the pay.
+    run(10);
     send(d, { takeContract: contract.id });
     expect(contract.takers).toEqual([c.id, d.id]);
     run(10);
     for (let i = 0; i < SHACK_HP; i++) rules.hitShack(shack, e, 'sword');
-    expect(c.coins).toBe(1000 - 100 + 40);
-    expect(d.coins).toBe(1000 - 100 + 10);
-    expect(a.coins).toBe(1000 + 200 - 30 - 40 - 10);
+    expect(c.coins).toBe(1000 - 100 + 15 + 10 + 5);
+    expect(d.coins).toBe(1000 - 100 + 5);
+    expect(a.coins).toBe(1000 + 200 - 15 - 30 - 5);
     expect(sim.events.filter((x) => x.type === 'contractLost').length).toBe(2);
+  });
+
+  it('tells what a protector gets at least, and what they get now', () => {
+    const { add } = game();
+    const [a, b] = [add('A', 0), add('B', 3)];
+    const o = { ...protect({ shack: 1 }, { limit: 3, stake: 0 }), takers: [b.id] };
+    expect(contractTerms(o, a)).toBe('◉ 60 a minute, shared: at least ◉ 20 for you');
+    expect(contractTerms(o, b)).toBe('◉ 60 a minute now, at least ◉ 20');
+    expect(contractTerms({ ...o, takers: [b.id, 98, 99] }, b)).toBe('◉ 20 a minute now');
+    expect(contractTerms({ ...o, limit: 1 }, a)).toBe('◉ 60 a minute');
+    // (Rounded down.)
+    expect(shareText({ pay: 20 }, 3)).toBe('6.6');
   });
 
   it('a kill can be for a few hunters only', () => {

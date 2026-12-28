@@ -1,16 +1,21 @@
 import * as THREE from 'three';
 
-/** A mushroom's model, standing on its own origin: a white stalk under a bright red cap with white spots, about knee-high. */
+/** A mushroom's model, standing on its own origin: a stalk under a spotted cap, in the colours of the forest floor, so that it does not stand out. */
 const stalk = new THREE.CylinderGeometry(0.1, 0.14, 0.45, 10);
 const cap = new THREE.SphereGeometry(0.36, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2);
 const under = new THREE.CircleGeometry(0.36, 16);
 const spot = new THREE.SphereGeometry(0.055, 8, 6);
-const stalkMat = new THREE.MeshLambertMaterial({ color: 0xf4efe4 });
-const capMat = new THREE.MeshLambertMaterial({ color: 0xe8262c, emissive: 0xe8262c, emissiveIntensity: 0.35 });
-const underMat = new THREE.MeshLambertMaterial({ color: 0xe9dcc2, side: THREE.DoubleSide });
-const spotMat = new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 0.3 });
-/** What a rotten one turns into. */
-export const ROTTEN_MAT = new THREE.MeshLambertMaterial({ color: 0x5a4630 });
+/** The colours of one that just came up, of one about to burst, and of one that did. */
+const YOUNG = { stalk: new THREE.Color(0x8f8464), cap: new THREE.Color(0x6e6a3c), under: new THREE.Color(0x857a5a), spot: new THREE.Color(0x8c8658) };
+const RIPE = { stalk: new THREE.Color(0xcbbd9a), cap: new THREE.Color(0x9a3f22), under: new THREE.Color(0xb9a883), spot: new THREE.Color(0xd9c9a0) };
+const BURST = new THREE.Color(0x4a3a28);
+type Part = keyof typeof YOUNG;
+
+export interface MushroomModel {
+  root: THREE.Group;
+  /** Each mushroom has its own materials: how ripe it is and how well you see it differ. */
+  mats: Record<Part, THREE.MeshLambertMaterial>;
+}
 
 /** Spots on the cap: (angle around, angle down from the top). */
 const SPOTS: [number, number][] = [
@@ -25,23 +30,35 @@ const SPOTS: [number, number][] = [
   [5.9, 1.25],
 ];
 
-export function buildMushroom(): THREE.Group {
+/** Colours a mushroom: how ripe it is (0 to 1, or burst), and how clearly it shows (0 to 1). */
+export function paintMushroom({ mats }: MushroomModel, ripe: number | 'burst', opacity: number) {
+  for (const part of Object.keys(mats) as Part[]) {
+    const mat = mats[part];
+    if (ripe === 'burst') mat.color.copy(BURST);
+    else mat.color.lerpColors(YOUNG[part], RIPE[part], ripe);
+    mat.opacity = opacity;
+  }
+}
+
+export function buildMushroom(): MushroomModel {
+  const material = (side: THREE.Side = THREE.FrontSide) => new THREE.MeshLambertMaterial({ transparent: true, side });
+  const mats = { stalk: material(), cap: material(), under: material(THREE.DoubleSide), spot: material() };
   const g = new THREE.Group();
-  const s = new THREE.Mesh(stalk, stalkMat);
+  const s = new THREE.Mesh(stalk, mats.stalk);
   s.position.y = 0.225;
-  const c = new THREE.Mesh(cap, capMat);
+  const c = new THREE.Mesh(cap, mats.cap);
   c.position.y = 0.42;
   c.scale.y = 0.75;
-  const u = new THREE.Mesh(under, underMat);
+  const u = new THREE.Mesh(under, mats.under);
   u.rotation.x = Math.PI / 2;
   u.position.y = 0.42;
   g.add(s, c, u);
   for (const [a, d] of SPOTS) {
-    const m = new THREE.Mesh(spot, spotMat);
+    const m = new THREE.Mesh(spot, mats.spot);
     m.position.set(Math.sin(a) * Math.sin(d) * 0.36, 0.42 + Math.cos(d) * 0.36 * 0.75, Math.cos(a) * Math.sin(d) * 0.36);
     m.scale.y = 0.5;
     m.lookAt(m.position.x * 2, 0.42 + (m.position.y - 0.42) * 2, m.position.z * 2);
     g.add(m);
   }
-  return g;
+  return { root: g, mats };
 }

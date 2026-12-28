@@ -47,7 +47,7 @@ The cost makes a bot go for what earns coins closest by. Its personality makes f
 Every bot has a personality on three axes, each a number from 0 to 1:
 
 - **Aggression**, from peaceful to aggressive: how much it likes fighting and taking. It drives devil quests, duels, revenge, gangs, buying weapons (and which), and stunning people with the slingshot in a fight. Peaceful bots hide from devils more.
-- **Teamwork**, from soloist to team player: how much it likes playing with others, and for them. It drives keep-up, nobility, gangs, angel quests, pigeon volleys (team players shoot together at a flock, and like company there), and building shacks (a team player builds with fewer coins in hand). Soloists prefer flowers and race for a mushroom they see more often.
+- **Teamwork**, from soloist to team player: how much it likes playing with others, and for them. It drives keep-up, nobility, gangs, angel quests, pigeon volleys (team players shoot together at a flock, and like company there), and building shacks (a team player builds with fewer coins in hand). Soloists prefer flowers and gather mushrooms more often.
 
 - **Creativity**, from plain to creative: whether it decorates (see Artists: decorating). It changes nothing else.
 
@@ -81,7 +81,7 @@ Every bot sits near a corner, at most 0.15 away on each axis, always at the same
 | takes revenge when killed (never on a devil) | 85% | 85% | 40% | 40% |
 | buys a weapon when it has only the slingshot (per life) | 90% | 90% | 35% | 35% |
 | buys a better weapon (per life) | 60% | 60% | 15% | 15% |
-| races for a mushroom it sees | 30% | 10% | 30% | 10% |
+| cares for a mushroom it sees, and comes back when it thinks it is ripe enough | 40% | 15% | 40% | 15% |
 | brings a crate of goods to another town, when it picks something new to do and one close by pays | 20% | 20% | 50% | 50% |
 | robs someone it sees with a crate (per crate; never in the Meadows, and only with a weapon) | 45% | 30% | 3% | 3% |
 | uses its slingshot in a fight (per opponent) | 100% | 100% | 50% | 50% |
@@ -251,16 +251,16 @@ In every zone, but how often differs (`Zone.thieves`): most in Frozen Hell, half
 
 ### Contracts bots make for each other
 
-- **Protecting shops.** Where many devils roam (3 or more devil totems: the warzone), a bot that owns a shop offers 50 coins a minute for 3 minutes to whoever protects it, against 200 coins if it goes down. It makes a new contract when one ends, as long as it has the coins. It wants one protector: each one more would cost it as much again.
+- **Protecting shops.** Where many devils roam (3 or more devil totems: the warzone), a bot that owns a shop offers 50 coins a minute for 3 minutes to whoever protects it, against 200 coins if it goes down. It makes a new contract when one ends, as long as it has the coins. It wants one protector: more would share the same pay, and find it too little.
 - **The law.** When someone who could take revenge comes back without it, a law totem stands there for 3 minutes. A bot that finds one may take it and hunt the killer, as if it were its own revenge: team players who like to fight most (2.4 times closer), hermits least (0.4). Not in the Meadows, where bots attack nobody.
 - **Rewards on a killer.** A bot that comes back to life without swearing revenge, though it could have (so not after a devil or a duel), puts 150 coins on its killer now and then, for any number of hunters (peaceful bots 25% of the time, aggressive ones 10%).
-- **Taking a contract.** An armed bot with nothing else on its hands notices a contract within 50 m, and judges the price, also of contracts humans make. Protecting must leave at least 20 coins a minute after what it expects to lose; a kill must pay at least 60. Then it rolls once per contract: team players like to protect, aggressive bots like to kill.
+- **Taking a contract.** An armed bot with nothing else on its hands notices a contract within 50 m, and judges the price, also of contracts humans make. Protecting must leave at least 20 coins a minute after what it expects to lose, even with every place taken (protectors share the pay); a kill must pay at least 60. Then it rolls once per contract: team players like to protect, aggressive bots like to kill.
 - **Standing guard.** A protector stays within 16 m, picks flowers that grow there, and fights devils that come within 35 m and anyone who just hit the building.
 - **Hunting.** On a kill contract it goes on with what it does, and goes after the target when it sees them or can spare the Sixth sense to find them.
 
 ### Living bots: shopping
 
-A living bot goes to the market when it is a little idle: it has just picked another game to play, or it is looking for flowers and knows of none. The market must be within 80 m. It buys random clothes or a song it does not own, for at most a third of its coins, and keeps enough for boots. It prefers an empty clothing slot or its first song. After a visit it does not go again for 2 minutes. It does not go while on a quest, in a duel or on its way to a totem.
+A living bot goes to the market when it is a little idle: it has just picked another game to play, or it is looking for flowers and knows of none. The market must be within 80 m. It buys random clothes or a song it does not own, for at most a third of its coins, and keeps enough for boots. It prefers an empty clothing slot or its first song. Of each radio station it considers only the cheapest song it does not have, so that the many songs do not crowd out clothes. After a visit it does not go again for 2 minutes. It does not go while on a quest, in a duel or on its way to a totem.
 
 ### Artists: decorating
 

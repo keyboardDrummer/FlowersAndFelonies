@@ -3,8 +3,9 @@
  *
  * - Kill: the creator carries the contract around, and puts a reward on someone's head. The first of those who took it to
  *   kill the target within the time gets the reward.
- * - Protect: the contract is attached to a building or a player. Whoever takes it is paid over time for as long as it
- *   stands (or they live). If it is destroyed (or they are killed) within the time, each of them pays the creator.
+ * - Protect: the contract is attached to a building or a player. It pays over time for as long as it stands (or they live),
+ *   shared equally by whoever has it at that moment: alone, you get all of it. If it is destroyed (or they are killed) within
+ *   the time, each of them pays the creator.
  *
  * The creator sets the prices, how many players can take it, and the duration, which runs from the moment the contract is
  * made. All coins that may have to be paid are set aside at once, the creator's on making the contract and the taker's on
@@ -21,12 +22,12 @@ export interface ContractOrder {
   shack?: number;
   /** The player to protect or kill. */
   target?: number;
-  /** Kill: the reward. Protect: coins a minute. */
+  /** Kill: the reward. Protect: coins a minute, for all protectors together. */
   pay: number;
   /** Protect: what the taker pays the creator if it goes wrong. */
   stake: number;
   minutes: number;
-  /** How many players can have it at a time; 0: any number (only for a kill). Protect: each of them is paid, and each has a stake in it. */
+  /** How many players can have it at a time; 0: any number (only for a kill). Protect: they share the pay, so this sets the least each gets; and each has a stake in it. */
   limit: number;
 }
 
@@ -38,10 +39,12 @@ export interface Contract extends ContractOrder {
   /** What or who it is about, in words: "Ilse's smithy", "Bram". */
   what: string;
   until: number;
-  /** Who took it (player ids); and for each of them, when, and the coins they were paid since (protect). */
+  /** Who took it (player ids); and for each of them, what `share` was then, and the coins they were paid since (protect). */
   takers: number[];
-  since: number[];
+  from: number[];
   paid: number[];
+  /** Protect: the coins one protector would have earned by the time `at`, had they been there all along. Brought up to date when their number changes. */
+  share: { coins: number; at: number };
   /** The creator's coins still set aside for it. */
   held: number;
   /** Protect: whoever last harmed the building, and until when the taker is out to stop them. */
@@ -68,10 +71,15 @@ export const PROTECT_RADIUS = 35;
 /** Who harmed a protected building is remembered this long. */
 export const ATTACKER_SECONDS = 20;
 
-/** What the creator sets aside when making a contract: enough to pay everyone who can take it. */
-export const contractCost = (o: Pick<ContractOrder, 'kind' | 'pay' | 'minutes' | 'limit'>) => (o.kind === 'kill' ? o.pay : o.pay * o.minutes * o.limit);
+/** What the creator sets aside when making a contract: all it can pay, however many take it. */
+export const contractCost = (o: Pick<ContractOrder, 'kind' | 'pay' | 'minutes'>) => (o.kind === 'kill' ? o.pay : o.pay * o.minutes);
+/** Coins a minute for each of n protectors. */
+export const protectShare = (o: Pick<ContractOrder, 'pay'>, n: number) => o.pay / Math.max(1, n);
+/** What one protector would have earned by time t, had they been there all along (see Contract.share). */
+export const shareAt = (o: Contract, t: number) =>
+  o.share.coins + (o.takers.length ? (protectShare(o, o.takers.length) * Math.max(0, Math.min(t, o.until) - o.share.at)) / 60 : 0);
 /** What its i-th protector earned until time t, in whole coins. */
-export const contractEarned = (o: Contract, i: number, t: number) => Math.floor((o.pay * Math.max(0, Math.min(t, o.until) - o.since[i])) / 60 + 1e-6);
+export const contractEarned = (o: Contract, i: number, t: number) => Math.floor(shareAt(o, t) - o.from[i] + 1e-6);
 /** Whether nobody else can take it for now. */
 export const contractFull = (o: Contract) => o.limit > 0 && o.takers.length >= o.limit;
 

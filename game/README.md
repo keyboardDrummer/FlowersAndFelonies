@@ -131,7 +131,7 @@ The start zone is a smaller map, 260 × 260 m instead of 320 × 320 m, with thre
 | J | Contracts: take one that hangs here, or make one to protect or kill |
 | Z | Build (1 to 9: shacks, a waypoint, a teleporter, a monument, a town square; 0: decorations; -: a crystal ball): then F or click places it, the wheel or Z turns it, X cancels |
 | M | Music on or off |
-| N | Radio: the next song you own (Shift+N: the one before) |
+| N | Radio: the next station (Shift+N: the next song on this station) |
 | K | Debug mode on or off (only in your own private game or a playtest): shows the middle and the edge of each flower bloom (and on the map also where it is headed), every deer with a beam above it, red when it is cornered, every mushroom with a purple beam above it, every coin magnet with a red beam (pink while someone wears it), and every pigeon, Sight or not, with a marker over it that shows through the leaves (yellow sitting, orange landing, blue up in the sky), also on the map. Holding Tab then shows a map of everything, whether you are dead or alive |
 | H / P | Manual (abilities, keys, the games and scoring; also on the start screen) / pause (pause only works when playing alone) |
 
@@ -372,9 +372,9 @@ The orbs circling a revival totem show its charges.
 
 | Rule | Detail |
 | --- | --- |
-| Protect | Hangs on a building or a player within 6 m of the creator (their own building: from anywhere; or themselves). Whoever takes it is paid by the minute while it stands or lives. If it is destroyed or killed (lightning too), each of them pays the creator the stake, unless the creator did it |
+| Protect | Hangs on a building or a player within 6 m of the creator (their own building: from anywhere; or themselves). It pays by the minute while it stands or lives, shared equally by whoever has it at that moment: one protector alone gets all of it. If it is destroyed or killed (lightning too), each of them pays the creator the stake, unless the creator did it |
 | Kill | The creator carries it. The target is anyone they see within 60 m, or whoever killed them last. The first of those who took it to kill the target gets the reward. Q shows them the target (4 Sixth sense). The target is warned once it is taken |
-| The creator sets | The reward or the pay a minute, the stake (up to 1000 coins each), the duration (1 to 10 minutes, from when it is made), and how many players can take it: 1 to 10, or any number for a kill. Every protector is paid in full, so the creator sets aside enough for all of them. A place comes free only when a taker leaves the game. At most 5 contracts each |
+| The creator sets | The reward or the pay a minute, the stake (up to 1000 coins each), the duration (1 to 10 minutes, from when it is made), and how many players can take it: 1 to 10, or any number for a kill. Protectors share the pay, so the limit sets the least each of them gets (pay ÷ limit, shown before you take it), and the creator sets aside the same whatever the limit. A place comes free only when a taker leaves the game. At most 5 contracts each |
 | Coins | Set aside at once: the creator's when making it, the stake when taking it. The rest comes back at the end, also when someone leaves |
 | Bots | Where there are 3 or more devil totems, a bot pays for the protection of its shops (`BOT_PROTECT`). A bot that comes back without revenge sometimes puts a reward on its killer (`BOT_BOUNTY`). Armed bots take a contract they see within 50 m if its price is worth it; a protector stays within 16 m and fights devils and whoever hits it |
 
@@ -528,7 +528,7 @@ playtest has one overhead, friends who come aboard to shoot, and archers who sho
 | Shops only for the dead | Four violet market stalls (more with big crowds) stand on the map, but only ghosts can see them, on the minimap too. Walk up to one and press E to open its inventory; E or Esc closes it, and so does walking away. The mouse is freed so you can click |
 | Only for looks | 28 items in five slots: hats, faces (glasses, masks, a mustache), necks, backs (capes, a backpack, wings) and feet. One item per slot is worn, everyone sees it, and nothing changes how you play. Buying an item puts it on; at a shop you can swap between what you own |
 | Prices grow exponentially | 25 coins for a ★ item, doubling with every ★ up to 1600 for ★★★★★★★ (`PRICE_BASE`, `PRICE_TIER_GROWTH`), and every item you own makes the next one 20% dearer (`PRICE_OWNED_GROWTH`, in `src/sim/cosmetics.ts`) |
-| Songs for the radio | The shop's ♪ Music tab sells five more background songs (`src/sim/tracks.ts`): Moonlit waltz ★★, Sea shanty ★★★, Pixel march ★★★★, Lazy bossa ★★★★★ and Ghost choir ★★★★★★, priced like clothes and counting as owned items. The Meadow song is free. A song you buy starts playing, and N switches your radio between the songs you own during play. The radio is yours alone: it is not sent to other players, and the station is remembered in the browser. Each song keeps the three moods (calm, hunt, urgent) |
+| Radio stations | The radio has five stations (`src/sim/tracks.ts`): Meadow FM, Harbour Radio, Arcade 8-Bit, Café Siesta and Night Owl. Each has one free song, and the shop's ♪ Music tab sells three more for each, from ★ to ★★★★★★, priced like clothes and counting as owned items. A song you buy starts playing and joins its station, which plays the songs you have for it in turn, about a minute and a half each. During play, N switches the station and Shift+N skips to its next song. The radio is yours alone: it is not sent to other players, and the song is remembered in the browser. Each song keeps the three moods (calm, hunt, urgent) |
 | Kept between games | Your coins, clothes and songs are saved in the browser (`localStorage`), and a guest brings theirs to a friend's game. There is no server, so this is trusted, not checked |
 | Bots shop too | A ghost bot with coins to spare and a shop roughly on its way back (at most 30 m out of its way) buys something it does not have, preferably for a free slot, before it walks to a revival totem |
 
@@ -607,7 +607,7 @@ bird in flight, and it takes up to 0.8 s extra to line up the next one, so human
 - `src/sim/rules/waypoints.ts`, `src/waypoint.ts`: the upkeep of waypoints, and its window.
 - `src/buildings/`: every kind of building in a file of its own: its price and rules, what bots do with it, its place in the menus, on the map and in the manual, and what it sells; next to it (`.model.ts`) how it looks. To add a building, write those two files and add a line to `index.ts` and to `models.ts`.
 - `src/net.ts`: browser-hosted multiplayer over WebRTC.
-- `src/audio.ts`: generated music and sound effects (Web Audio, no audio files). Each song is a style (chords, scale, instruments, drum patterns); the music speeds up and adds drums during a hunt, and gets more urgent in the last 15 seconds of your own hunt.
+- `src/audio.ts`: generated music and sound effects (Web Audio, no audio files). Each song is a style (chords, scale, instruments, drum patterns) in `src/songs.ts`; the music speeds up and adds drums during a hunt, and gets more urgent in the last 15 seconds of your own hunt.
 - `src/hud.ts`, `src/input.ts`, `src/main.ts`: overlay, controls and the game loop.
 - `test/sim.test.ts`, `test/pigeons.test.ts`, `test/shop.test.ts`: rule tests and headless AI games (`npm test`).
 

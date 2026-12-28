@@ -55,7 +55,12 @@ import {
   TotemMemory,
 } from './sim/sim';
 import { EMOTES } from './sim/emotes';
-import { MUSHROOM_PICK_TIME, MUSHROOM_SECONDS } from './sim/mushrooms';
+import {
+  burstsIn,
+  MUSHROOM_PICK_TIME,
+  MUSHROOM_SECONDS,
+  MUSHROOM_TREMBLE,
+} from './sim/mushrooms';
 import {
   CROWN_GLINT_EVERY,
   CROWN_LINGER,
@@ -189,7 +194,7 @@ const MAP_LEGEND: [IconId, string][] = [
   ['ball', 'keep-up field'],
   ['golf', 'golf: the start'],
   ['golfFlag', 'golf: the finish'],
-  ['mushroom', 'mushroom you can see'],
+  ['mushroom', 'mushroom close to you'],
   ['deer', 'deer you can see'],
   ['crate', 'crates of goods to trade'],
   ['storm', 'storm'],
@@ -652,7 +657,7 @@ export class Hud {
       const at = o.kind === 'protect' ? sim.contractAt(o) : undefined;
       const danger = o.kind === 'protect' && sim.players.some((q) => sim.endangers(q, o));
       compassRows.push(
-        `<div class="seek">${at ? arrow(at, CONTRACT_COLOR) : ''}<span>${contractTitle(o, me)} · ${contractTerms(o)} · ${contractLeft(o, sim.time)}` +
+        `<div class="seek">${at ? arrow(at, CONTRACT_COLOR) : ''}<span>${contractTitle(o, me)} · ${contractTerms(o, me)} · ${contractLeft(o, sim.time)}` +
           (at ? ` · ${Math.round(dist(me.pos, at))} m` : o.kind === 'kill' && !me.ghost ? ` · <kbd>Q</kbd> senses them` : '') +
           (danger ? ' · <b class="devil">in danger!</b>' : '') +
           '</span></div>',
@@ -787,11 +792,13 @@ export class Hud {
           `too far to catch yourself. Every catch pays the passer and the catcher; catches in a row pay up to ×3. ${left}; ` +
           'when they are gone, the post moves.';
       }
-    } else if (!stalking && sim.mushrooms.some((m) => sim.canSeeMushroom(me, m))) {
-      const m = sim.mushrooms.filter((x) => sim.canSeeMushroom(me, x)).sort((a, b) => dist(me.pos, a.pos) - dist(me.pos, b.pos))[0];
+    } else if (!stalking && sim.mushrooms.some((m) => sim.noticesMushroom(me, m))) {
+      const m = sim.mushrooms.filter((x) => sim.noticesMushroom(me, x)).sort((a, b) => dist(me.pos, a.pos) - dist(me.pos, b.pos))[0];
+      const left = burstsIn(m, sim.time);
       this.status.innerHTML =
-        `<b class="mushroom">A mushroom!</b> ${Math.round(dist(me.pos, m.pos))} m away. Hold <kbd>E</kbd> for ${MUSHROOM_PICK_TIME} s to pick it; whoever finishes first has it${this.paying('competitiveSafe')}. ` +
-        `It rots in ${Math.max(0, Math.ceil(MUSHROOM_SECONDS - (sim.time - m.grewAt)))} s.`;
+        `<b class="mushroom">A mushroom!</b> Worth <b>${sim.mushroomPay(m)}</b> now, and more and more as it ripens, up to ${sim.mushroomPay(m, m.grewAt + MUSHROOM_SECONDS)}. ` +
+        `It bursts in <b${left < MUSHROOM_TREMBLE ? ' class="warn"' : ''}>${Math.ceil(left)} s</b>, and then it is worth nothing. ` +
+        (left < MUSHROOM_PICK_TIME && me.pickTarget !== m.id ? 'Too late to pick it.' : `Picking it takes ${MUSHROOM_PICK_TIME} s (hold <kbd>E</kbd>); whoever finishes first has it.`);
     } else if (sim.deer.some((d) => alive(d) && sim.canSeeDeer(me, d))) {
       const herd = sim.deer.filter((d) => alive(d) && sim.canSeeDeer(me, d));
       const near = Math.round(Math.min(...herd.map((d) => dist(me.pos, d.pos))));
@@ -924,7 +931,7 @@ export class Hud {
       prompt = this.shopOpen() ? '' : upkeepPrompt(sim, sim.waypointBy(me)!, me);
     else if (sim.servable(me)) prompt = `Press <kbd>E</kbd> for a ball, then <kbd>Space</kbd> to jump into it${this.paying('cooperativeSafe')}`;
     else if (me.pickTarget !== null) prompt = 'Picking…';
-    else if (sim.pickableMushroom(me)) prompt = `Hold <kbd>E</kbd> for ${MUSHROOM_PICK_TIME} s to pick the mushroom: +${this.here.mushroom} coins`;
+    else if (sim.pickableMushroom(me)) prompt = `Hold <kbd>E</kbd> for ${MUSHROOM_PICK_TIME} s to pick the mushroom: +${this.pickedMushroomPay()} coins`;
     else if (sim.growingFlowers().some((f) => sim.canSee(me, f) && dist(f.pos, me.pos) <= 1.6))
       prompt = 'Hold <kbd>E</kbd> to pick';
     else {
@@ -936,7 +943,7 @@ export class Hud {
     // Someone's contract within reach: J, next to what E does here.
     if (!me.ghost && !this.placing && !me.ritual && !this.shopOpen()) {
       const o = sim.contractsNear(me).find((x) => x.target !== me.id || x.kind === 'protect');
-      if (o) prompt = `${prompt ? `${prompt} · ` : ''}<kbd>J</kbd>: ${escapeHtml(o.byName)}'s contract: ${contractTitle(o, me)}, ${contractTerms(o)}`;
+      if (o) prompt = `${prompt ? `${prompt} · ` : ''}<kbd>J</kbd>: ${escapeHtml(o.byName)}'s contract: ${contractTitle(o, me)}, ${contractTerms(o, me)}`;
     }
     // A bike or a zeppelin: what X does, next to what E does here.
     const riding = me.ride ? sim.bike(me.ride.vehicle) : undefined;
@@ -1260,6 +1267,12 @@ export class Hud {
     const { title, danger } = this.sim.world.zoneAt(this.me.pos);
     this.zoneShown = this.sim.world.stripAt(this.me.pos);
     if (danger) this.pop(`${title}<br><small>${danger}</small>`, 'zone');
+  }
+
+  /** What the mushroom within reach pays if you start picking it now. */
+  private pickedMushroomPay(): number {
+    const m = this.sim.pickableMushroom(this.me);
+    return m ? this.sim.mushroomPay(m, this.sim.time + MUSHROOM_PICK_TIME) : 0;
   }
 
   /** What everything pays where you are (see Sim.payAt). */
@@ -1721,7 +1734,7 @@ export class Hud {
     }
 
     for (const m of sim.mushrooms) {
-      if (!(this.view.debug ? m.state === 'growing' : sim.canSeeMushroom(me, m))) continue;
+      if (!(this.view.debug ? m.state === 'growing' : sim.noticesMushroom(me, m))) continue;
       drawIcon(ctx, ICONS.mushroom, tx(m.pos.x), tz(m.pos.z), 0.8 * k, ICON_COLORS.mushroom);
     }
     for (const d of sim.deer) {
