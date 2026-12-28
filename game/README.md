@@ -93,13 +93,12 @@ The three zones of the [designer guide](../designerGuide.md#zones) are separate 
 | | Start | Average | Warzone |
 | --- | --- | --- | --- |
 | Look | A bright spring day: blossom, petals, clouds | A desert cut by deep canyons, with green oases of acacias and palms, cacti and pillars of red rock | A frozen forest: fog, snow, ice crystals and rivers of lava |
-| Flower blooms / pigeon shoots / keep-up fields / games of hide and seek / golf courses | 3 / 3 / 3 / 2 / 1 | 1 / 1 / 3 / 4 / 1 | 1 / 1 / 1 / 4 / 1 |
+| Flower blooms / pigeon shoots / keep-up fields / coin magnets (telekleptomania) / golf courses | 3 / 3 / 3 / 1 / 1 | 1 / 1 / 3 / 4 / 1 | 1 / 1 / 1 / 4 / 1 |
 | Devil / angel / survival totems | none | 1 / 1 / 1 | 5 (for packs) / 0 / 1 |
 | Solo safe games pay (flower hunt, pigeon shoot) | ×1 | ×1.5 | ×3 |
 | Herds of deer | 2 | 2 | 1 |
-| Cooperative and competitive safe games pay (keep-up, herding, golf, hide and seek, mushrooms) | ×1 | ×1.5 (hide and seek is risky there: ×1) | ×2.5 (hide and seek: ×2) |
-| A pickpocket takes | ×1 | ×1 | ×2 |
-| Whoever takes a crown from someone also takes what it paid them (`riskyCrowns`) | no | yes | yes |
+| Cooperative and competitive safe games pay (keep-up, herding, golf, mushrooms) | ×1 | ×1.5 | ×2.5 |
+| A pickpocket and a coin magnet take | ×1 | ×1 | ×2 |
 | Bots pick pockets (`thieves`) | a little (0.35) | sometimes (0.5) | often (1) |
 | Dangerous games pay | ×1 | ×1 | ×2 |
 | Bots call for duels | no, but they answer a human | now and then | often |
@@ -109,7 +108,7 @@ The three zones of the [designer guide](../designerGuide.md#zones) are separate 
 The zone is part of the world (`World.zone`), and the host tells its guests which one it is, so everyone generates the same
 landscape. Attacks, stealing and duels work the same in every zone. A neutral shack stands somewhere
 of each kind that no player or bot has built; it goes once one is built, and comes back when the last of those is brought down.
-The start zone is a smaller map, 260 × 260 m instead of 320 × 320 m, with three blooms, three pigeon shoots, three keep-up fields, two games of hide and seek and a golf course.
+The start zone is a smaller map, 260 × 260 m instead of 320 × 320 m, with three blooms, three pigeon shoots, three keep-up fields, one coin magnet and a golf course.
 
 ### Controls
 
@@ -133,7 +132,7 @@ The start zone is a smaller map, 260 × 260 m instead of 320 × 320 m, with thre
 | Z | Build (1 to 9: shacks, a waypoint, a teleporter, a monument, a town square): then F or click places it, the wheel or Z turns it, X cancels |
 | M | Music on or off |
 | N | Radio: the next song you own (Shift+N: the one before) |
-| K | Debug mode on or off (only in your own private game or a playtest): shows the middle and the edge of each flower bloom (and on the map also where it is headed), every deer with a beam above it, red when it is cornered, every mushroom with a purple beam above it, every crown of hide and seek with a gold beam (pink while someone wears it), and every pigeon, Sight or not, with a marker over it that shows through the leaves (yellow sitting, orange landing, blue up in the sky), also on the map |
+| K | Debug mode on or off (only in your own private game or a playtest): shows the middle and the edge of each flower bloom (and on the map also where it is headed), every deer with a beam above it, red when it is cornered, every mushroom with a purple beam above it, every coin magnet with a red beam (pink while someone wears it), and every pigeon, Sight or not, with a marker over it that shows through the leaves (yellow sitting, orange landing, blue up in the sky), also on the map |
 | H / P | Manual (abilities, keys, the games and scoring; also on the start screen) / pause (pause only works when playing alone) |
 
 ## How the design doc rules map to the game
@@ -154,19 +153,21 @@ The start zone is a smaller map, 260 × 260 m instead of 320 × 320 m, with thre
 | Coins visible on every player | Shown on name tags and the leaderboard |
 | Death and the ghost walk | Anyone hit by a sword or an arrow becomes a ghost where they fell. Ghosts drift through the living, cannot pick or fight, and find their way (Sixth sense helps) to one of the revival totems (twelve on the usual map, so the nearest is about 40 m away); each has a few charges, and moves elsewhere when they run out. A revived player cannot be hit for 3 s |
 
-## Hide and seek
+## Telekleptomania
 
 | Topic | What it does |
 | --- | --- |
-| Idea | One player hides with a crown, the others look for them, anywhere on the map. The rules and numbers are in `src/sim/crown.ts` |
-| Taking it | E at the crown, on the ground or on the head of someone you see. For 8 s nobody can see you: a head start |
-| Pay | 12 coins every 2 s while someone else is within 45 m of the wearer, double with one of them within 6 m. Nothing during the head start |
+| Idea | One player sneaks around with a coin magnet on their head, which pulls the coins out of everyone's pockets from a distance. The others try to catch them, anywhere on the map. The rules and numbers are in `src/sim/crown.ts` (the code still calls the magnet a crown) |
+| Taking it | E at the magnet, on the ground or on the head of someone you see. For 8 s nobody can see you: a head start |
+| Stealing | Every 2 s it takes coins from everyone alive within 20 m, more the closer they are: up to 20 each (`COINS_PER_CROWN`, times what risky games pay in the zone) from right beside them, evenly down to nothing at 20 m, and never more than they have. Bystanders too. It makes no new coins. Nothing during the head start |
+| Being robbed | Coins fly out of your pockets, and a warning says how fast: that tells how close the thief is. Who sees the thief sees the coins fly to them; for others they just go up |
+| Loot | Whoever takes the magnet off the thief's head also takes all they stole with it, in every zone. If the magnet disappears or falls, the thief keeps the loot |
 | Glint and dash | After 8 s, and then sooner each time (down to every 4 s), everyone sees the wearer for 1.5 s, and the map and compass keep showing where that was. Then nobody sees them for 1.5 s: time to dash somewhere else |
-| Moving | There is no area to stay in: the wearer can go anywhere. They sneak at 90% of walking speed (others: 80%) and otherwise go at 85% of the usual speeds. More than 8 s within 5 m of one place pays nothing until they move on |
+| Moving | There is no area to stay in: the wearer can go anywhere. They sneak at 90% of walking speed (others: 80%) and otherwise go at 85% of the usual speeds. More than 8 s within 5 m of one place steals nothing until they move on |
 | Finding | The usual sneaking rules, but quicker: keep looking right at where they are for 1.5 s |
 | Losing it | Getting on a bike or dying drops it. From when it is first taken it lasts 5 minutes, however often it is stolen. Then it disappears, and 8 s later a new one comes up elsewhere, at least 50 m from every living player if there is room |
-| Bots | Know only what they see. Seekers fan out and circle bush after bush, always moving, and run to a glint. With the crown they dash far away while unseen, run from whoever sees them, and keep slipping from bush to bush |
-| Playtest | `Hide and seek` in the Playtests menu starts you about 30 m from a crown, with seven bots further off on all sides |
+| Bots | Know only what they see. Seekers fan out and circle bush after bush, always moving, and run to a glint. With the magnet they dash far away while unseen, run from whoever sees them, and otherwise slip from bush to bush, to about 6 m from someone with coins |
+| Playtest | `Telekleptomania` in the Playtests menu starts you about 30 m from a coin magnet, with seven bots with 500 coins each further off on all sides |
 
 ## Golf
 
@@ -436,7 +437,7 @@ Players build roads (`src/sim/roads.ts`) out of waypoints, which are buildings l
 | Crates of goods | A town with at least two shops puts one out on its square every 60 s, up to 5, while there is another town (`src/sim/crates.ts`, `src/sim/rules/crates.ts`). What is in it only tells which town it is from |
 | Pay | 60 coins for every 100 m between the two town squares, as the crow flies, times what risky games pay in the zone where it is sold (Frozen Hell ×2). For whoever brings it, whoever carried it before |
 | Selling | Walk to within 4.5 m of the middle of any other town square |
-| Carrying | On the head, with both hands: no sprinting, skating, fighting, kites, crown or riding. A road does make you faster. E takes a crate and puts it down |
+| Carrying | On the head, with both hands: no sprinting, skating, fighting, kites, coin magnet or riding. A road does make you faster. E takes a crate and puts it down |
 | Robbing | A stun, death or a skeleton that catches you makes you drop it. On the ground anyone can take it for 60 s. It makes no new coins: the same crate pays someone else |
 | A square that comes down | Its crates lie there for the taking |
 | Bots | Between two games, peaceful bots (50%) and aggressive ones (20%) fetch a crate from a town within 80 m if it pays (`src/sim/trader.ts`). Outside the Meadows, aggressive bots with a weapon go after someone with a crate (30 to 45%, one roll per crate) |
@@ -554,7 +555,7 @@ mean, and only when that player can see it (within 30 m, in view). Bots do not a
   when they walk onto the field). With a human near an empty field to ask, it finds that field worth going to. A human gets one
   invitation a minute at most, whichever game it is for.
 - 😠 Pack hunters are angry at a human who walks into a place that is full already (`src/sim/manners.ts`): five others in a bloom or
-  at a pigeon shoot, six at keep-up, eight at hide and seek. They start after 2 s and repeat it every 8 s. The emoji says
+  at a pigeon shoot, six at keep-up, eight at telekleptomania. They start after 2 s and repeat it every 8 s. The emoji says
   "Too crowded here!", and a red line on the human's screen tells which full place it is about (`Player.unwelcome`), also when they look the other way.
 - Lone wolves give the same warning first. If the human is still there 3 s after it, they shoot a stone, together one every 6 s at most; one that carries a blade or a
   bow shows 😠 and goes to kill them, though the kill pays nothing: for up to 20 s, as long as it sees them within 35 m, and

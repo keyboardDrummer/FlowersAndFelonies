@@ -124,9 +124,9 @@ import { buildSkeleton, poseSkeleton, SkeletonView } from './skeleton';
 import { Boot } from '../sim/boots';
 import { buildMushroom, ROTTEN_MAT } from './mushrooms';
 import type { Mushroom } from '../sim/mushrooms';
-import { buildCrown } from './crown';
+import { buildMagnet } from './magnet';
 import { GolfViews } from './golf';
-import { CrownSpot } from '../sim/crown';
+import { CROWN_PAY_SECONDS, CrownSpot } from '../sim/crown';
 import { buildDeer, DeerModel } from './deer';
 import {
   alive,
@@ -371,6 +371,7 @@ const SWEAT_DROPS = 6;
 const SWEAT_PERIOD = 1.1;
 const FOOT_MATRIX = new THREE.Matrix4();
 const GHOST_MAT = new THREE.MeshBasicMaterial({ color: 0xdff6ff, transparent: true, opacity: 0.6, depthWrite: false });
+const COIN_GEO = new THREE.CylinderGeometry(0.1, 0.1, 0.025, 12);
 const PARTICLE_GEO = new THREE.BoxGeometry(0.09, 0.09, 0.02);
 const FOUND_RING_GEO = new THREE.RingGeometry(0.85, 1, 48);
 /**
@@ -402,8 +403,8 @@ const SLASH_MAT = new THREE.MeshBasicMaterial({
   blending: THREE.AdditiveBlending,
 });
 /** The colours of a pigeon shoot's marker: free, running, resting. */
-/** The colour of the crowns, on the map and in debug mode. */
-export const CROWN_COLOR = 0xffc21a;
+/** The colour of the coin magnets, on the map and in debug mode. */
+export const CROWN_COLOR = 0xff4a42;
 export const SHOOT_COLORS = { free: 0x6ab7ff, running: 0xff9f40, resting: 0x999999 };
 
 /**
@@ -578,7 +579,7 @@ export class WorldView {
   private arrowViews: THREE.Group[] = [];
   private pigeonViews = new Map<number, PigeonView>();
   private shootMarkers: GameMarker[] = [];
-  /** The crowns of hide and seek: the crown itself, and a glow around it on the ground. */
+  /** The coin magnets of telekleptomania (`crowns` in the rules): the magnet itself, and a glow around it on the ground. */
   private crownViews: { crown: THREE.Group; glow: THREE.Sprite }[] = [];
   private golf!: GolfViews;
   /** The golf shot you are holding back, as it would go now (see golfing.ts). */
@@ -599,7 +600,7 @@ export class WorldView {
   /** 0 in the sun, 1 under a storm cloud: the light dims. */
   private gloom = 0;
   private senseBeam!: THREE.Mesh;
-  /** Debug mode: shows what players should not know: the middle and the edge of each bloom, where all deer, mushrooms and crowns are, and every pigeon. */
+  /** Debug mode: shows what players should not know: the middle and the edge of each bloom, where all deer, mushrooms and coin magnets are, and every pigeon. */
   debug = false;
   private bloomViews: { beam: THREE.Mesh; edge: THREE.Mesh }[] = [];
   private sparkleTexture = makeSparkleTexture();
@@ -1207,7 +1208,7 @@ export class WorldView {
     this.placeBeams(this.mushroomBeams, growing, () => 0xb050ff);
   }
 
-  /** Debug mode: a thin beam on every crown, gold while it lies there, pink while someone wears it. */
+  /** Debug mode: a thin beam on every coin magnet, red while it lies there, pink while someone wears it. */
   private updateCrownDebug() {
     const crowns = this.debug ? this.sim.crowns.filter((c) => this.sim.hasCrown(c)) : [];
     this.placeBeams(this.crownBeams, crowns, (c) => (c.wearer === null ? CROWN_COLOR : 0xff3fa4));
@@ -1696,15 +1697,15 @@ export class WorldView {
     this.players.delete(id);
   }
 
-  /** The crowns of hide and seek: on the ground with a glow, or on the head of whoever wears it, for those who see them. */
-  private drawCrowns(time: number) {
+  /** The coin magnets of telekleptomania: on the ground with a glow, or on the head of whoever wears it, for those who see them. */
+  private drawCrowns(time: number, dt: number) {
     const { sim } = this;
     const w = sim.world;
     while (this.crownViews.length < sim.crowns.length) {
       const glow = new THREE.Sprite(
         new THREE.SpriteMaterial({ map: this.sparkleTexture, color: 0xffd23f, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }),
       );
-      const crown = buildCrown();
+      const crown = buildMagnet();
       this.scene.add(crown, glow);
       this.crownViews.push({ crown, glow });
     }
@@ -1713,6 +1714,7 @@ export class WorldView {
       const here = !!c && sim.hasCrown(c);
       crown.visible = glow.visible = false;
       if (!here) return;
+      this.stolenCoins(c, dt);
       if (c.wearer === null) {
         const at = this.near(c.pos);
         const ground = w.groundAt(c.pos);
@@ -1724,7 +1726,7 @@ export class WorldView {
         glow.scale.setScalar(2.2 + 0.3 * Math.sin(time * 4));
         return;
       }
-      // (Only for those who see the wearer: a crown floating about would give them away.)
+      // (Only for those who see the wearer: a magnet floating about would give them away.)
       const p = sim.player(c.wearer);
       const pv = p && this.players.get(p.id);
       if (!p || !pv?.root.visible || !sim.canSeePlayer(this.viewer, p)) {
@@ -2100,7 +2102,7 @@ export class WorldView {
       this.flowers.delete(id);
     }
 
-    this.drawCrowns(time);
+    this.drawCrowns(time, dt);
     this.updateMushrooms(me, dt, time);
     this.crates.update(sim.crates, sim.time, time, (p) => this.near(p), (p) => w.groundAt(p), (id) => {
       const p = sim.player(id);
@@ -2937,6 +2939,34 @@ export class WorldView {
       const max = 0.9 + Math.random() * 0.6;
       this.scene.add(mesh);
       this.particles.push({ mesh, vel, life: max, max, gravity });
+    }
+  }
+
+  /**
+   * Coins that fly out of the pockets of whoever a coin magnet robs, more of them the faster it goes. For whoever sees the thief (or is
+   * the thief) they fly to the magnet; for others they only go up and vanish, which does not tell where it is.
+   */
+  private stolenCoins(c: CrownSpot, dt: number) {
+    const { sim } = this;
+    const thief = c.wearer === null ? undefined : sim.player(c.wearer);
+    if (!thief) return;
+    const seen = thief === this.viewer || sim.canSeePlayer(this.viewer, thief);
+    for (const q of sim.players) {
+      const take = sim.crownTake(c, q);
+      // (About one coin drawn for every three taken.)
+      if (!take || Math.random() > (dt * take) / (3 * CROWN_PAY_SECONDS)) continue;
+      if (q !== this.viewer && !sim.canSeePlayer(this.viewer, q)) continue;
+      const from = this.near(q.pos);
+      const mesh = new THREE.Mesh(COIN_GEO, new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, depthWrite: false }));
+      mesh.position.set(from.x, sim.world.groundAt(q.pos) + 1.1, from.z);
+      const max = 0.9;
+      const vel = new THREE.Vector3((Math.random() - 0.5) * 0.8, 2.2, (Math.random() - 0.5) * 0.8);
+      if (seen) {
+        const way = sub(thief.pos, q.pos);
+        vel.set(way.x / max, (sim.world.groundAt(thief.pos) - sim.world.groundAt(q.pos) + 1) / max, way.z / max);
+      }
+      this.scene.add(mesh);
+      this.particles.push({ mesh, vel, life: max, max, gravity: 0 });
     }
   }
 

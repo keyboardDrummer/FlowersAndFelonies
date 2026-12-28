@@ -211,16 +211,14 @@ import {
 } from './sim/herding';
 import {
   COINS_PER_CROWN,
-  CROWN_CLOSE,
-  CROWN_CLOSE_PAY,
   CROWN_DASH,
   CROWN_GLINT_EVERY,
   CROWN_GLINT_MIN,
-  CROWN_HUNT,
   CROWN_LINGER,
   CROWN_PAY_SECONDS,
   CROWN_SPOT_SECONDS,
   CROWN_STAY,
+  CROWN_STEAL_RANGE,
   CROWN_VEIL,
 } from './sim/crown';
 import {
@@ -332,8 +330,8 @@ function sneakTimeline(): string {
 const GAME_TYPES: [GameType, string, string][] = [
   ['soloSafe', 'Solo, safe', 'flower hunt, pigeon shoot'],
   ['cooperativeSafe', 'Cooperative, safe', 'keep-up, herding'],
-  ['competitiveSafe', 'Competitive, safe', 'golf, mushrooms; hide and seek in the Meadows'],
-  ['competitiveRisky', 'Competitive, risky', 'pickpocketing: what a thief takes; bringing crates of goods to another town; hide and seek outside the Meadows'],
+  ['competitiveSafe', 'Competitive, safe', 'golf, mushrooms'],
+  ['competitiveRisky', 'Competitive, risky', 'pickpocketing: what a thief takes; bringing crates of goods to another town; telekleptomania: what the coin magnet steals'],
   ['competitiveDangerous', 'Competitive, dangerous', 'devil, angel and survival quests, duels'],
 ];
 
@@ -343,7 +341,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
     title: 'Basics',
     html: () => `
       <p>Flowers &amp; Felonies is one big landscape full of small games that everyone plays at the same time. You walk from
-      game to game: <b>flower hunts</b>, <b>pigeon shoots</b>, <b>hide and seek</b>, <b>golf</b> and <b>keep-up fields</b>, chase <b>mushrooms</b>, herd <b>deer</b>, plus <b>totems</b> that hand out
+      game to game: <b>flower hunts</b>, <b>pigeon shoots</b>, <b>telekleptomania</b>, <b>golf</b> and <b>keep-up fields</b>, chase <b>mushrooms</b>, herd <b>deer</b>, plus <b>totems</b> that hand out
       quests to fight or to stop fights. AI players play by the same rules as you and fill the free places.
       They only attack when a kill pays them coins: on a devil's or angel's quest, in a duel or a revenge, or for a survivor's bounty. One exception: an armed lone wolf kills you when you crowd it (see <i>Flower hunt</i>).</p>
       <p>There are no teams: everyone plays for themselves. Your goal is to earn <b>coins</b> (◉). They are your score: they show on your
@@ -376,7 +374,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>${iconTag('deer')}Deer: only while you can see them</li>
         <li>${iconTag('crate')}Crates of goods: at the towns that have some to trade, and any that lies on the ground close to you</li>
         <li>${iconTag('pigeon')}Pigeon shoot: where a flock of pigeons is now</li>
-        <li>${iconTag('hide')}Hide and seek: where the crown lies, or where it was taken or last glinted, fading as that gets older</li>
+        <li>${iconTag('magnet')}Telekleptomania: where the coin magnet lies, or where it was taken or last glinted, fading as that gets older</li>
         <li>${iconTag('golf')}Golf: the start, where you get a ball (faded once you can no longer join), with a line to the finish ${iconTag('golfFlag')}, and your own ball (a white dot)</li>
         <li>${iconTag('ball')}Keep-up field, and the ball while it is in the air</li>
         <li>${iconTag('devil')}Devil totem ${iconTag('angel')}Angel totem ${iconTag('survival')}Survival totem ${iconTag('revive')}Revival totem (ghosts only) ${iconTag('judge')}Judge totem (ghosts only) ${iconTag('law')}Law totem</li>
@@ -400,7 +398,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
       again. Walking north or south you stay in the same zone: it runs all the way round. You start in the middle of the Meadows. Each square is its zone: its land, its games and what they pay, its
       totems and its neutral shacks, as if it were that zone's own world; the games stay in their square when they move on. There are no
       borders: within about 20 m of where two zones meet, the land, its colours and the sky shade from one into the other. A game pays what
-      its zone pays where it happens: a kill where the victim falls, a crown where its wearer is.</p>
+      its zone pays where it happens: a kill where the victim falls, a coin magnet where its wearer is.</p>
       <h4>What games pay</h4>
       <table class="ranks-table">
         <tr><th></th>${ZONES.map((z) => `<th>${z.name}</th>`).join('')}</tr>
@@ -409,7 +407,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
             `<tr><td>${label} <small>(${games})</small></td>${ZONES.map((z) => `<td>×${z.multiplier[type]}</td>`).join('')}</tr>`,
         ).join('')}
       </table>
-      <p>This manual gives the pay at ×1. Bringing down a shack pays the same everywhere. The Meadows have no devil, angel or survival totems. They are a smaller map (260 × 260 m instead of 320 × 320 m), with three blooms, three pigeon shoots, three keep-up fields, two games of hide and seek and two herds of deer.</p>
+      <p>This manual gives the pay at ×1. Bringing down a shack pays the same everywhere. The Meadows have no devil, angel or survival totems. They are a smaller map (260 × 260 m instead of 320 × 320 m), with three blooms, three pigeon shoots, three keep-up fields, one game of telekleptomania and two herds of deer.</p>
       <h4>No zone is a safe zone</h4>
       <p>Anyone can attack anyone, in every zone. What differs is whether it is worth it, and how well you can see it coming.
       In the Meadows only <b>AI players</b> hold back: they kill nobody there, unless you call for a duel.</p>
@@ -438,7 +436,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <tr><td><kbd>Shift</kbd></td><td>Sprint. Uses stamina.</td></tr>
         <tr><td><kbd>C</kbd></td><td>Sneak: move slower and stay hidden. Press again, or sprint, to stop.</td></tr>
         <tr><td><kbd>Space</kbd></td><td>Jump, about ${r1(JUMP_HEIGHT)} m high. Costs no stamina. The only way to touch a keep-up ball.</td></tr>
-        <tr><td><kbd>E</kbd> (hold)</td><td>Interact: start a game at its totem or post, pick a flower, take a crown, take a crate of goods or put it down, get a golf ball or a keep-up ball, pick a pocket while sneaking,
+        <tr><td><kbd>E</kbd> (hold)</td><td>Interact: start a game at its totem or post, pick a flower, put on a coin magnet, take a crate of goods or put it down, get a golf ball or a keep-up ball, pick a pocket while sneaking,
         take a totem's quest, come back to life at a revival totem (or for revenge at a judge totem), open a shack (a market also as a ghost), read a monument and donate, or pay for a waypoint's upkeep.</td></tr>
         <tr><td><kbd>X</kbd></td><td>Get on the bike next to you (or on its back, if someone drives it), or up the ladder of a zeppelin; or off the one you are on.</td></tr>
         <tr><td><kbd>F</kbd> or left click</td><td>Use what you hold, toward where you look: swing a blade, shoot a bow, raise the shield (hold to keep it up), or sling a stone. At your golf ball: hold to swing back, let go to hit.
@@ -602,21 +600,21 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>With a <b>melee weapon</b> (a blade or the shield) you cannot hunt: it takes the slingshot's place. A bow can hit pigeons too.</li>
         <li>Stones kill nobody, but a player they hit is stunned for a moment.</li>
       </ul>
-      <h4>${iconTag('hide')}Hide and seek</h4>
-      <p>One player hides with a crown, and whoever likes looks for them. They can go anywhere on the map. Nobody gets hurt, and you can join or leave at any time.</p>
+      <h4>${iconTag('magnet')}Telekleptomania</h4>
+      <p>One player is the <b>telekleptomaniac</b>: they sneak around with a coin magnet, which pulls the coins out of everyone's pockets from a distance. The others try to catch them. It goes anywhere on the map. Nobody gets hurt, and you can join or leave at any time.</p>
       <ol>
-        <li>Press <kbd>E</kbd> at the crown to take it. For <b>${CROWN_VEIL} s nobody can see you</b>: run, and hide.</li>
-        <li>Then <b>sneak</b> (<kbd>C</kbd>) from bush to bush: with the crown you sneak almost as fast as you walk. You earn ${COINS_PER_CROWN} coins every ${CROWN_PAY_SECONDS} s for as long as someone else
-        is within ${CROWN_HUNT} m, and ×${CROWN_CLOSE_PAY} while one of them is within ${CROWN_CLOSE} m. Stay in one place for more than ${CROWN_LINGER} s and it pays nothing until you move on.</li>
-        <li>After ${CROWN_GLINT_EVERY} s, and then more and more often (up to every ${CROWN_GLINT_MIN} s), the crown <b>glints</b>, and everyone sees where you are for a moment. Right after that <b>nobody sees you for ${CROWN_DASH} s</b>: dash to another place.</li>
-        <li>To find someone, keep looking right at where they may hide for ${CROWN_SPOT_SECONDS} s (sooner than for other sneakers). Once you see them, get close and press <kbd>E</kbd>:
-        now <b>you</b> have the crown, and hide.</li>
+        <li>Press <kbd>E</kbd> at a coin magnet to put it on. For <b>${CROWN_VEIL} s nobody can see you</b>, and it steals nothing yet: run.</li>
+        <li>Then <b>sneak</b> (<kbd>C</kbd>) up on people: with the magnet you sneak almost as fast as you walk. Every ${CROWN_PAY_SECONDS} s it takes coins from <b>everyone within ${CROWN_STEAL_RANGE} m</b>, and more the closer they are:
+        up to ${COINS_PER_CROWN} each from right beside them, never more than they have. Stay in one place for more than ${CROWN_LINGER} s and it steals nothing until you move on.</li>
+        <li>After ${CROWN_GLINT_EVERY} s, and then more and more often (up to every ${CROWN_GLINT_MIN} s), the magnet <b>glints</b>, and everyone sees where you are for a moment. Right after that <b>nobody sees you for ${CROWN_DASH} s</b>: dash to another place.</li>
+        <li>Do your coins fly away? The faster they go, the closer the thief is. Keep looking right at where they may be for ${CROWN_SPOT_SECONDS} s to see them (sooner than for other sneakers). Then get close and press <kbd>E</kbd>:
+        <b>you</b> have the magnet now, and <b>all they stole with it</b>.</li>
       </ol>
       <ul>
-        <li>Seen? Run: the crown makes you a little slower, but they have to get right up to you. A slingshot stone stops you for a moment.</li>
-        <li>You can carry the crown anywhere. You lose it only when someone takes it, when you get on a bike or zeppelin, or when you die: then it falls where you were, for anyone to take.</li>
-        <li>Outside the Meadows this is a <b>risky</b> game: whoever takes it off your head also takes <b>all it paid you</b> since you got it. Keep it until it disappears, and the coins are yours.</li>
-        <li>From when it is first taken, a crown lasts <b>${CROWN_STAY / 60} minutes</b>, however often it is stolen. Then it disappears, and a new one comes up somewhere else, away from everyone.</li>
+        <li>Seen? Run: the magnet makes you a little slower, but they have to get right up to you. A slingshot stone stops you for a moment.</li>
+        <li>You lose the magnet only when someone takes it, when you get on a bike or zeppelin, or when you die: then it falls where you were, for anyone to take. Only who takes it off your head gets your loot.</li>
+        <li>It robs everybody around, also those who only pick flowers. Walk away, or catch the thief.</li>
+        <li>From when it is first taken, a magnet lasts <b>${CROWN_STAY / 60} minutes</b>, however often it changes hands. Then it disappears, and its last wearer keeps the loot. A new one comes up somewhere else, away from everyone.</li>
       </ul>
       <h4>${iconTag('golf')}Golf</h4>
       <p>Everyone hits their own ball at the same time, towards the same flag. <b>First in the hole wins</b>: strokes do not count. There are no lawns: hills, streams, trees and boulders are the course.</p>
@@ -1042,9 +1040,9 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <tr><th>Pigeon shoot</th><th></th></tr>
         <tr><td>Hit a pigeon sitting in a tree</td><td class="pts">+${COINS_PER_PIGEON}</td></tr>
         <tr><td>Hit a pigeon in flight</td><td class="pts">+${COINS_PER_FLYING_PIGEON}</td></tr>
-        <tr><th>Hide and seek</th><th></th></tr>
-        <tr><td>Every ${CROWN_PAY_SECONDS} s with the crown, with someone else within ${CROWN_HUNT} m</td><td class="pts">+${COINS_PER_CROWN}</td></tr>
-        <tr><td>The same, with one of them within ${CROWN_CLOSE} m</td><td class="pts">+${COINS_PER_CROWN * CROWN_CLOSE_PAY}</td></tr>
+        <tr><th>Telekleptomania</th><th></th></tr>
+        <tr><td>Every ${CROWN_PAY_SECONDS} s with the coin magnet, from each player within ${CROWN_STEAL_RANGE} m: more the closer they are</td><td class="pts">at most +${COINS_PER_CROWN}</td></tr>
+        <tr><td>Take the coin magnet off someone's head</td><td class="pts">all they stole with it</td></tr>
         <tr><th>Golf</th><th></th></tr>
         <tr><td>First in the hole</td><td class="pts">+${GOLF_PAY[0]}</td></tr>
         <tr><td>Second, third</td><td class="pts">+${GOLF_PAY[1]}, +${GOLF_PAY[2]}</td></tr>

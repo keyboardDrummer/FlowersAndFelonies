@@ -70,7 +70,7 @@ export function payIn(zone: Zone) {
     pigeon: solo(COINS_PER_PIGEON),
     flyingPigeon: solo(COINS_PER_FLYING_PIGEON),
     pass: zonePay(zone, 'cooperativeSafe', COINS_PER_PASS),
-    crown: zonePay(zone, zone.riskyCrowns ? 'competitiveRisky' : 'competitiveSafe', COINS_PER_CROWN),
+    crown: zonePay(zone, 'competitiveRisky', COINS_PER_CROWN),
     // For every CRATE_DISTANCE it was brought.
     crate: zonePay(zone, 'competitiveRisky', COINS_PER_CRATE),
     golf: GOLF_PAY.map((pay) => zonePay(zone, 'competitiveSafe', pay)),

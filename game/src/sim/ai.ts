@@ -133,6 +133,7 @@ import {
   CROWN_REACH,
   CROWN_ROOM,
   CROWN_SPOT_SECONDS,
+  CROWN_STEAL_RANGE,
   CrownSpot,
 } from './crown';
 import {
@@ -553,7 +554,7 @@ type Goal =
   /** The hole is the one it went for: it may stay for the next. */
   | { kind: 'golf'; course: GolfCourse; hole: number };
 
-/** The crowd key of a goal: f for picking flowers, s<arena id> for a shoot spot, b<arena id> for a keep-up field, c<id> for a game of hide and seek, g<id> for a golf course, t<id> for a totem. */
+/** The crowd key of a goal: f for picking flowers, s<arena id> for a shoot spot, b<arena id> for a keep-up field, c<id> for a coin magnet, g<id> for a golf course, t<id> for a totem. */
 const goalKey = (g: Goal) =>
   g.kind === 'hunt' ? 'f' : g.kind === 'shoot' ? `s${g.spot.arena.id}` : g.kind === 'ball' ? `b${g.field.arena.id}` : g.kind === 'crown' ? `c${g.id}` : g.kind === 'golf' ? `g${g.course.id}` : `t${g.totem.id}`;
 
@@ -642,6 +643,8 @@ const CROWN_FRESH = 6;
 const CROWN_CIRCLE = 2.6;
 /** With the crown on, a bot runs for it when someone who sees it comes this close, ... */
 const CROWN_FLEE = 11;
+/** ... and otherwise hides about this far from someone with coins. */
+const CROWN_PREY = 6;
 /** ...and every next hiding place is at least this far. */
 const CROWN_MOVE = 8;
 /** ...and at most this far. */
@@ -1462,7 +1465,7 @@ export class BotBrain {
       this.goal = null; // after reviving, choose afresh from where the revival happened
       return 'ghost';
     }
-    // The crown pays for as long as it keeps it: that first.
+    // The coin magnet steals for as long as it keeps it: that first.
     if (p.crown && !busy(p)) return 'crown';
     // A crate in its hands: it has to get rid of that before it can do anything else.
     if (p.crate !== null) return 'carry';
@@ -3521,7 +3524,7 @@ export class BotBrain {
     this.explore(input);
   }
 
-  // ---- hide and seek ---------------------------------------------------------
+  // ---- telekleptomania -------------------------------------------------------
 
   /** Looks for whoever hides with the crown, or hides with it. */
   private playCrown(input: PlayerInput) {
@@ -3640,7 +3643,7 @@ export class BotBrain {
 
   /**
    * The next bush to hide in with the crown, anywhere: fleeing, as far as it can get from the others and from here; otherwise
-   * one not too far. With nobody around to be paid for, back toward where they look for it.
+   * one not too far and close to someone with coins. With nobody around to steal from, back toward where they look for it.
    */
   private crownBush(spot: CrownSpot, flee: boolean): Vec2 {
     const { sim, player: p } = this;
@@ -3652,7 +3655,9 @@ export class BotBrain {
       const d = dist(b.pos, p.pos);
       if (d < CROWN_MOVE || this.nav.isBlocked(b.pos)) continue;
       const nearest = Math.min(flee ? 40 : 15, ...seen.map((q) => dist(q.pos, b.pos)));
-      let score = flee ? -1.5 * nearest - 0.7 * d + this.rng.range(0, 10) : 0.4 * d - 2 * nearest + this.rng.range(0, 15);
+      // Unseen, it creeps up on someone: close enough to empty their pockets, not so close that they bump into it.
+      const prey = Math.min(CROWN_STEAL_RANGE + 10, ...seen.filter((q) => q.coins > 0).map((q) => dist(q.pos, b.pos)));
+      let score = flee ? -1.5 * nearest - 0.7 * d + this.rng.range(0, 10) : 0.4 * d + 2 * Math.abs(prey - CROWN_PREY) + this.rng.range(0, 15);
       if (lonely) score += 1.5 * dist(spot.known.pos, b.pos);
       // Not right past someone.
       const way = norm(sub(b.pos, p.pos));
