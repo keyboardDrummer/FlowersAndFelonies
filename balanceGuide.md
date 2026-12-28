@@ -67,7 +67,7 @@ still to be confirmed or scrapped. Commands run in `game/`; `x.test.ts` means `n
 | G5 | Several players have a chance to win a game: its outcome is not clear from the start | decided | none yet | Not measured |
 | G6 | Each game is what its type says: solo, cooperative or competitive (see Measuring the type of a game in `designerGuide.md`) | decided | none yet | Broken for keep-up when last measured: cooperative only for the second player |
 | G7 | Dangerous : risky : safe, in the time players spend, is 0 : 10 : 90 at the start, 1 : 1 : 2 in the average zone and 2 : 1 : 1 in the warzone | decided | `node scripts/activity-share.mjs start` (or `average`, `warzone`) | Dangerous is short in the average zone (2026-12-28, 12 games of 10 min, without the bone curse): 0 : 7 : 93 at the start, 18 : 24 : 58 in the average zone, 49 : 17 : 35 in Frozen Hell. The pay did not cause it: 18 : 23 : 59 before it changed. Before that: Holds, roughly (2026-12-24, bots, 16 games of 10 min in each zone): 0 : 10 : 90 at the start, 25 : 25 : 50 in the average zone. Warzone, with five devil totems and one survival: 50 : 19 : 31 (10 games of 5 min); with the bone curse 58 : 15 : 27, somewhat too dangerous, without it 49 : 18 : 33 (2026-12-27, 8 games of 10 min each). See *The mix of activities* |
-| G8 | Beating another player makes no new coins: friends gain nothing by killing each other | decided | `zeroSum.test.ts` | Holds (2026-12-24). Before, kills in the warzone made about 2400 new coins a minute |
+| G8 | Competitive elements are zero sum, so that there is no foul play: beating another player makes no new coins, and friends gain nothing by losing to each other on purpose | decided | `zeroSum.test.ts` | Holds (2026-12-24). Before, kills in the warzone made about 2400 new coins a minute |
 | G9 | In the bone curse, those caught early profit and those caught late lose, and most of those caught lose | decided | `node scripts/bone-curse.mjs 1,2,3,4,5,6,7,8` | Holds (2026-12-27, bots, 12 outbreaks): caught 1st to 3rd +186 coins on average, 4th to 7th +77, 8th to 12th +49, later −56. 24% profit, 23% break even, 53% lose. See *The bone curse* |
 
 ## Danger and death
@@ -302,6 +302,15 @@ By game, before and now:
 - **New coins** went from 5100 to 3520 a minute in the average zone and from 4870 to 3980 at the start; Frozen Hell stayed the same. Markets feel it most (S2).
 - **Still open:** walking to a devil totem, guarding and revenge earn little and count as dangerous, which keeps that average down. Survival pays every
   living member however many there are, so a big group of people could make a lot of new coins. Not playtested.
+
+**Competitive pay must be zero sum** (decided, 2026-12-28; the rule is in `designerGuide.md`, the truth is G8). To make a competitive game pay better, raise
+what the winner takes from the loser, never what the game adds on top. New coins may only be paid for something that beating a willing friend does
+not bring closer. `zeroSum.test.ts` checks the kills, disarming and duels; add every new way to beat someone to it. Not strictly zero sum today, and still to be decided:
+
+- **The hidden crown** pays its wearer new coins while someone else is near, so a friend who only stands there is enough. (What a thief takes along with it is zero sum.)
+- **Golf** pays its prizes in new coins, also to a winner whose friends let them win.
+- **A survival** pays new coins for staying alive, also to friends whom nobody hunts. (The bounty on them is zero sum.)
+- **Wrecking a building** pays a devil 200 new coins. It stays below what a shop costs, so friends lose by building shops for each other to wreck.
 
 Levers: the numbers of games in `zones.ts`, `thieves`, `STEAL_WISH`, and the multipliers. To try other numbers of games: `GAMES='{"herds":0}' node scripts/activity-share.mjs warzone`.
 

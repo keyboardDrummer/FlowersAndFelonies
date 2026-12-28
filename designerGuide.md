@@ -53,6 +53,10 @@ The type only describes the game itself, never its surroundings. Because there a
 
 ## Beating another player makes no coins
 
+**Rule (decided, 2026-12-28): competitive elements must be zero sum, so that there is no foul play.** What one player wins from another, the other loses.
+If winning made new coins, players could team up and lose to each other on purpose. Ask of every new competitive element: what do two friends
+earn together if one lets the other win? It must be nothing.
+
 Whatever a player gets for beating another player comes out of the loser's pocket, and is never more than they have. So every activity between players is zero sum, or negative sum: dying also costs a weapon, boots and time. Otherwise two friends could earn coins by killing each other without defending themselves.
 
 - **A devil steals.** Each kill takes part of the victim's coins, twice what a pickpocket would take. That makes the rich worth hunting and leaves newcomers alone.
