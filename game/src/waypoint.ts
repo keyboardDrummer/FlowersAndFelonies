@@ -51,7 +51,7 @@ export class WaypointPanel {
 
   /** The waypoint E is about here: a shop or monument within reach goes first. */
   private here() {
-    return this.sim.shackAt(this.me) || this.sim.monumentAt(this.me) ? undefined : this.sim.waypointBy(this.me);
+    return this.sim.shackAt(this.me) || this.sim.monumentAt(this.me) || this.sim.ballAt(this.me) ? undefined : this.sim.waypointBy(this.me);
   }
 
   private setOpen(open: boolean) {

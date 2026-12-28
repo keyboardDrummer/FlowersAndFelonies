@@ -270,10 +270,10 @@ export class TotemRules extends OnSim {
   /** Ends p's quest; `why` goes before the tally in the log of a devil's or angel's quest. */
   endQuest(this: Sim, p: Player, why = '') {
     const q = p.quest!;
-    if (q.kind === 'survival') this.stepSurvival(p); // the last payment falls due at the very end
+    if (q.kind === 'survival') this.stepSurvival(p); // the last taxes fall due at the very end
     p.quest = null;
     if (q.kind === 'survival') {
-      this.log('questEnd', `${p.name} survived! ${SURVIVAL_SECONDS / 60} minutes, +${q.count} in all`, 'good', [p.id]);
+      this.log('questEnd', `${p.name} retires from the nobility after ${SURVIVAL_SECONDS / 60} minutes: +${q.count} in all`, 'good', [p.id]);
       return;
     }
     if (q.kind === 'revenge') {

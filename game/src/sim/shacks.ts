@@ -37,6 +37,7 @@ export {
   SHOP_UPKEEP,
   SHOP_UPKEEP_EVERY,
 } from '../buildings/building';
+export * from '../buildings/crystalBall';
 export * from '../buildings/teleporter';
 export * from '../buildings/townSquare';
 export * from '../buildings/waypoint';
@@ -68,6 +69,8 @@ export interface Shack {
   earned: number;
   /** A shop only: its prices, against the usual ones (see shops.ts). */
   price: number;
+  /** A crystal ball only: what a look into it costs (coins), once its owner set that. */
+  fee?: number;
   /** A shop only: when its owner pays its next upkeep. */
   dueAt?: number;
   /** A shop only: its owner could not pay its upkeep, and it falls apart then if they still cannot. */
@@ -100,6 +103,8 @@ export interface BuildOrder {
   links?: number[];
   /** For a teleporter: the teleporter (id) to link it to. */
   gate?: number;
+  /** For a crystal ball: what a look costs, if not the usual. */
+  fee?: number;
   /** For a town square: the name of the town. */
   town?: string;
 }

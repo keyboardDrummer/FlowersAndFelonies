@@ -65,6 +65,7 @@ import {
   MARK_RANGE,
 } from './sim/contracts';
 import {
+  BALL_COST,
   COINS_PER_SHACK,
   SHACK_COST,
   SHACK_GAP,
@@ -154,6 +155,8 @@ import {
   SPOT_SECONDS,
   STARTLE_SPRINT,
   STARTLE_WALK,
+  STEAL_ALERT_SECONDS,
+  STEAL_CAUGHT_SECONDS,
   STEAL_COOLDOWN,
   STEAL_MAX,
   STEAL_MIN,
@@ -165,9 +168,8 @@ import {
   SURVIVAL_PAY,
   SURVIVAL_PAY_INTERVAL,
   SURVIVAL_RANGE,
-  SURVIVAL_REVEAL_INTERVAL,
-  SURVIVAL_REVEAL_SECONDS,
   SURVIVAL_SECONDS,
+  SURVIVAL_TAX_RANGE,
   SWORD_WINDUP,
   VOLLEY_WINDOW,
 } from './sim/sim';
@@ -211,23 +213,24 @@ import {
 } from './sim/herding';
 import {
   COINS_PER_CROWN,
-  CROWN_CLOSE,
-  CROWN_CLOSE_PAY,
   CROWN_DASH,
   CROWN_GLINT_EVERY,
   CROWN_GLINT_MIN,
-  CROWN_HUNT,
   CROWN_LINGER,
   CROWN_PAY_SECONDS,
   CROWN_SPOT_SECONDS,
   CROWN_STAY,
+  CROWN_STEAL_RANGE,
   CROWN_VEIL,
 } from './sim/crown';
 import {
-  COINS_PER_MUSHROOM,
+  MUSHROOM_COINS_MAX,
+  MUSHROOM_COINS_MIN,
   MUSHROOM_DELAY,
   MUSHROOM_PICK_TIME,
   MUSHROOM_SECONDS,
+  mushroomCoins,
+  mushroomNoticeRange,
   mushroomSightRange,
 } from './sim/mushrooms';
 import { buildingTag, pct, r1 } from './buildings/format';
@@ -243,6 +246,7 @@ import {
   STRIKE_WARNING,
   WET_GRIP,
 } from './sim/storm';
+import { STATIONS } from './sim/tracks';
 import { KITE_LEG, KITE_REACH, KITE_STRING } from './sim/kites';
 
 const r2 = (n: number) => (Math.round(n * 100) / 100).toString();
@@ -332,9 +336,9 @@ function sneakTimeline(): string {
 const GAME_TYPES: [GameType, string, string][] = [
   ['soloSafe', 'Solo, safe', 'flower hunt, pigeon shoot'],
   ['cooperativeSafe', 'Cooperative, safe', 'keep-up, herding'],
-  ['competitiveSafe', 'Competitive, safe', 'golf, mushrooms; the hidden crown in the Meadows'],
-  ['competitiveRisky', 'Competitive, risky', 'pickpocketing: what a thief takes; bringing crates of goods to another town; the hidden crown outside the Meadows'],
-  ['competitiveDangerous', 'Competitive, dangerous', 'devil, angel and survival quests, duels'],
+  ['competitiveSafe', 'Competitive, safe', 'golf, mushrooms'],
+  ['competitiveRisky', 'Competitive, risky', 'pickpocketing: what a thief takes; bringing crates of goods to another town; telekleptomania: what the coin magnet steals'],
+  ['competitiveDangerous', 'Competitive, dangerous', 'devil, angel and nobility quests, duels'],
 ];
 
 export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[] = [
@@ -343,9 +347,9 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
     title: 'Basics',
     html: () => `
       <p>Flowers &amp; Felonies is one big landscape full of small games that everyone plays at the same time. You walk from
-      game to game: <b>flower hunts</b>, <b>pigeon shoots</b>, <b>hidden crowns</b>, <b>golf</b> and <b>keep-up fields</b>, chase <b>mushrooms</b>, herd <b>deer</b>, plus <b>totems</b> that hand out
+      game to game: <b>flower hunts</b>, <b>pigeon shoots</b>, <b>telekleptomania</b>, <b>golf</b> and <b>keep-up fields</b>, search the woods for <b>mushrooms</b>, herd <b>deer</b>, plus <b>totems</b> that hand out
       quests to fight or to stop fights. AI players play by the same rules as you and fill the free places.
-      They only attack when a kill pays them coins: on a devil's or angel's quest, in a duel or a revenge, or for a survivor's bounty. One exception: an armed lone wolf kills you when you crowd it (see <i>Flower hunt</i>).</p>
+      They only attack when a kill pays them coins: on a devil's or angel's quest, in a duel or a revenge, or for a noble's bounty. One exception: an armed lone wolf kills you when you crowd it (see <i>Flower hunt</i>).</p>
       <p>There are no teams: everyone plays for themselves. Your goal is to earn <b>coins</b> (◉). They are your score: they show on your
       name tag and on the leaderboard, and whatever you buy comes off them.</p>
       <h4>Public or private</h4>
@@ -369,24 +373,24 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li><b>Top middle</b>: what you are doing, the time left, and where to go next.</li>
         <li><b>Top right</b>: the leaderboard, by coins.</li>
         <li><b>Bottom left</b>: your stamina and Sixth sense bars, and your coins.</li>
-        <li><b>Bottom right</b>: the minimap, north up. Hold <kbd>Tab</kbd> for the whole map.</li>
+        <li><b>Bottom right</b>: the minimap, north up. For the whole map, look into a <b>crystal ball</b> (see <i>Shacks</i>).</li>
       </ul>
       <h4>On the map</h4>
       <ul class="legend">
         <li>${iconTag('flower')}Flowers: only the ones you can see right now, in their own colours. Their blooms are not on the map</li>
-        <li>${iconTag('mushroom')}Mushroom: only while you can see it</li>
+        <li>${iconTag('mushroom')}Mushroom: only while you are close to it. Remember where it grows</li>
         <li>${iconTag('deer')}Deer: only while you can see them</li>
         <li>${iconTag('crate')}Crates of goods: at the towns that have some to trade, and any that lies on the ground close to you</li>
         <li>${iconTag('pigeon')}Pigeon shoot: where a flock of pigeons is now</li>
-        <li>${iconTag('crown')}Hidden crown: where it lies, or where it was taken or last glinted, fading as that gets older</li>
-        <li>${iconTag('golf')}Golf: the flag, with a line to it from its tee (the green dot), and your own ball (white)</li>
+        <li>${iconTag('magnet')}Telekleptomania: where the coin magnet lies, or where it was taken or last glinted, fading as that gets older</li>
+        <li>${iconTag('golf')}Golf: the start, where you get a ball (faded once you can no longer join), with a line to the finish ${iconTag('golfFlag')}, and your own ball (a white dot)</li>
         <li>${iconTag('ball')}Keep-up field, and the ball while it is in the air</li>
-        <li>${iconTag('devil')}Devil totem ${iconTag('angel')}Angel totem ${iconTag('survival')}Survival totem ${iconTag('revive')}Revival totem (ghosts only) ${iconTag('judge')}Judge totem (ghosts only) ${iconTag('law')}Law totem</li>
+        <li>${iconTag('devil')}Devil totem ${iconTag('angel')}Angel totem ${iconTag('survival')}Nobility totem ${iconTag('revive')}Revival totem (ghosts only) ${iconTag('judge')}Judge totem (ghosts only) ${iconTag('law')}Law totem</li>
         <li>Buildings, as tiles with a sign: ${SHACKS.map((b) => `${buildingTag(b)}${b.name.toLowerCase()}`).join(' ')}. Ghosts see only markets. A white rim means you built it</li>
         <li>${iconTag('storm')}Storms, as big as the ground under them, with an arrow for where they are heading</li>
         <li>${iconTag('contract')}Contract to take</li>
         <li>Zeppelins, as little airships in their owner's colour, wherever they are; a white rim means it is yours</li>
-        <li>An orange ring: a survivor (your own group always, others while they light up)</li>
+        <li>An orange ring: a noble</li>
       </ul>`,
   },
   {
@@ -402,7 +406,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
       again. Walking north or south you stay in the same zone: it runs all the way round. You start in the middle of the Meadows. Each square is its zone: its land, its games and what they pay, its
       totems and its neutral shacks, as if it were that zone's own world; the games stay in their square when they move on. There are no
       borders: within about 20 m of where two zones meet, the land, its colours and the sky shade from one into the other. A game pays what
-      its zone pays where it happens: a kill where the victim falls, a crown where its wearer is.</p>
+      its zone pays where it happens: a kill where the victim falls, a coin magnet where its wearer is.</p>
       <h4>What games pay</h4>
       <table class="ranks-table">
         <tr><th></th>${ZONES.map((z) => `<th>${z.name}</th>`).join('')}</tr>
@@ -411,7 +415,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
             `<tr><td>${label} <small>(${games})</small></td>${ZONES.map((z) => `<td>×${z.multiplier[type]}</td>`).join('')}</tr>`,
         ).join('')}
       </table>
-      <p>This manual gives the pay at ×1. Bringing down a shack pays the same everywhere. The Meadows have no devil, angel or survival totems. They are a smaller map (260 × 260 m instead of 320 × 320 m), with three blooms, three pigeon shoots, three keep-up fields, two hidden crowns and two herds of deer.</p>
+      <p>This manual gives the pay at ×1. Bringing down a shack pays the same everywhere. The Meadows have no devil, angel or nobility totems. They are a smaller map (260 × 260 m instead of 320 × 320 m), with three blooms, three pigeon shoots, three keep-up fields, one game of telekleptomania and two herds of deer.</p>
       <h4>No zone is a safe zone</h4>
       <p>Anyone can attack anyone, in every zone. What differs is whether it is worth it, and how well you can see it coming.
       In the Meadows only <b>AI players</b> hold back: they kill nobody there, unless you call for a duel.</p>
@@ -440,8 +444,8 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <tr><td><kbd>Shift</kbd></td><td>Sprint. Uses stamina.</td></tr>
         <tr><td><kbd>C</kbd></td><td>Sneak: move slower and stay hidden. Press again, or sprint, to stop.</td></tr>
         <tr><td><kbd>Space</kbd></td><td>Jump, about ${r1(JUMP_HEIGHT)} m high. Costs no stamina. The only way to touch a keep-up ball.</td></tr>
-        <tr><td><kbd>E</kbd> (hold)</td><td>Interact: start a game at its totem or post, pick a flower, take a crown, take a crate of goods or put it down, get a golf ball or a keep-up ball, pick a pocket while sneaking,
-        take a totem's quest, come back to life at a revival totem (or for revenge at a judge totem), open a shack (a market also as a ghost), read a monument and donate, or pay for a waypoint's upkeep.</td></tr>
+        <tr><td><kbd>E</kbd> (hold)</td><td>Interact: start a game at its totem or post, pick a flower, put on a coin magnet, take a crate of goods or put it down, get a golf ball or a keep-up ball, pick a pocket while sneaking,
+        take a totem's quest, come back to life at a revival totem (or for revenge at a judge totem), open a shack (a market also as a ghost), read a monument and donate, look into a crystal ball, or pay for a waypoint's upkeep.</td></tr>
         <tr><td><kbd>X</kbd></td><td>Get on the bike next to you (or on its back, if someone drives it), or up the ladder of a zeppelin; or off the one you are on.</td></tr>
         <tr><td><kbd>F</kbd> or left click</td><td>Use what you hold, toward where you look: swing a blade, shoot a bow, raise the shield (hold to keep it up), or sling a stone. At your golf ball: hold to swing back, let go to hit.
         A click only does this while the mouse is locked.</td></tr>
@@ -451,15 +455,14 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <tr><td><kbd>G</kbd> (or <kbd>T</kbd>, then <kbd>4</kbd>)</td><td>Sense your friends: are they in this game, and which way.</td></tr>
         <tr><td><kbd>B</kbd>, then a number</td><td>Rituals: call for a duel with anyone or with a friend, stop looking for one,
         during a duel sense where your opponent is, or find the nearest devil or the way to a flower. Keep still while it lasts.</td></tr>
-        <tr><td><kbd>Z</kbd>, then <kbd>1</kbd>–<kbd>9</kbd></td><td>Build: a market, a smithy, a bowyer, a cobbler, a vehicle shop, a waypoint (for roads), a teleporter, a monument of yourself or a town square; <kbd>0</kbd> for decorations. Then <kbd>F</kbd> or click places it,
+        <tr><td><kbd>Z</kbd>, then <kbd>1</kbd>–<kbd>9</kbd></td><td>Build: a market, a smithy, a bowyer, a cobbler, a vehicle shop, a waypoint (for roads), a teleporter, a monument of yourself or a town square; <kbd>0</kbd> for decorations and <kbd>-</kbd> for a crystal ball. Then <kbd>F</kbd> or click places it,
         the mouse wheel or <kbd>Z</kbd> turns it (<kbd>Shift</kbd>+<kbd>Z</kbd>: the other way), and <kbd>X</kbd> cancels.</td></tr>
         <tr><td><kbd>Y</kbd></td><td>Close to a storm: put your kite up, or take it down (see <i>Storm kites</i>).</td></tr>
         <tr><td><kbd>J</kbd></td><td>Contracts: take one that hangs here, make one, or see how yours are going (see <i>Contracts</i>). Everything in it has a number key.</td></tr>
-        <tr><td><kbd>Tab</kbd> (hold)</td><td>The whole map.</td></tr>
         <tr><td><kbd>X</kbd></td><td>Close a game's result card.</td></tr>
         <tr><td><kbd>Esc</kbd></td><td>Close a menu, a shack or market, or this manual.</td></tr>
         <tr><td><kbd>M</kbd></td><td>Music on or off.</td></tr>
-        <tr><td><kbd>N</kbd></td><td>Radio: the next song you own (<kbd>Shift</kbd>+<kbd>N</kbd>: the one before). Buy more at a market.</td></tr>
+        <tr><td><kbd>N</kbd></td><td>Radio: the next station (<kbd>Shift</kbd>+<kbd>N</kbd>: the next song on this station). Buy more songs at a market.</td></tr>
         <tr><td><kbd>L</kbd></td><td>How sharp the picture is: automatic (as sharp as your graphics card keeps up with), sharp, normal or fast. Less sharp runs smoother on big screens.</td></tr>
         <tr><td><kbd>H</kbd></td><td>Open or close this manual.</td></tr>
         <tr><td><kbd>P</kbd></td><td>Pause, only when you play alone: a shared game cannot be paused.</td></tr>
@@ -475,7 +478,8 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <tr><th></th><th>Rank 0</th><th>Rank 4</th><th>Rank ${MAX_RANK}</th></tr>
         <tr><th colspan="4" class="skill-name">Sight</th></tr>
         ${rankRow('See flowers in the open', sightRange, 'm')}
-        ${rankRow('See mushrooms', mushroomSightRange, 'm')}
+        ${rankRow('Spot mushrooms, faintly', mushroomSightRange, 'm')}
+        ${rankRow('See mushrooms clearly', mushroomNoticeRange, 'm')}
         ${rankRow('See deer', deerSightRange, 'm')}
         ${rankRow('See flowers hidden in bushes', hiddenSightRange, 'm')}
         ${rankRow('Make out a pigeon among the leaves', pigeonSightRange, 'm')}
@@ -497,7 +501,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
       <p>A bar, like stamina, that refills over time. Each use costs some of it:</p>
       <ul>
         <li><kbd>B</kbd> <b>Find a flower</b> (${SENSE_COST.flowerGuide}): the flower finding ritual, see the flower hunt.</li>
-        <li><kbd>T</kbd> <b>Find a totem</b>: any quest totem (${SENSE_COST.any}), or a devil, angel or survival totem (${SENSE_COST.kind}, keys <kbd>2</kbd>, <kbd>3</kbd> and <kbd>5</kbd>). A compass leads to the
+        <li><kbd>T</kbd> <b>Find a totem</b>: any quest totem (${SENSE_COST.any}), or a devil, angel or nobility totem (${SENSE_COST.kind}, keys <kbd>2</kbd>, <kbd>3</kbd> and <kbd>5</kbd>). A compass leads to the
         nearest one; it ends when you are within ${SEEK_ARRIVE} m, and moves on to the next if someone takes yours first.</li>
         <li><b>As a ghost</b>, <kbd>Q</kbd> senses the way to a revival totem (${SENSE_COST.revive}). If you can take revenge, <kbd>T</kbd>
         senses the way to a judge totem (${SENSE_COST.kind}).</li>
@@ -556,15 +560,16 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>Sprinting over a flower in the open tramples it, whoever it was meant for.</li>
       </ul>
       <h4>${iconTag('mushroom')}Mushrooms</h4>
-      <p>A red mushroom with white spots is worth ${COINS_PER_MUSHROOM} coins (×1). There are only a few at a time, and each one comes up
-      <b>where nobody is</b>: the place furthest from every living player. Their bright caps glow, so you see them from twice as far as a
-      flower, but rarely from where the crowd is.</p>
+      <p>Mushrooms grow <b>close to trees</b>, and they are hard to spot: brown and green, and from afar only a faint shape. Find one, and
+      then pick it at just the right time. It swells and reddens as it ripens: from ${MUSHROOM_COINS_MIN} coins (×1) when it comes up to ${MUSHROOM_COINS_MAX} after
+      ${MUSHROOM_SECONDS} s. Then it <b>bursts</b>, and is worth nothing.</p>
       <ul>
-        <li>Hold <kbd>E</kbd> for ${MUSHROOM_PICK_TIME} s to pick it, longer than a flower. Letting go, walking off or being stunned means starting over.</li>
+        <li>Most of its worth comes at the end: halfway it is worth ${Math.round(mushroomCoins(0.5))}, at three quarters ${Math.round(mushroomCoins(0.75))}. Once you are close, the screen tells what it is worth and when it bursts. In its last seconds it trembles.</li>
+        <li>Hold <kbd>E</kbd> for ${MUSHROOM_PICK_TIME} s to pick it, so start in time. What it is worth when you finish is what you get. Letting go, walking off or being stunned means starting over.</li>
         <li>Several players can pick the same one: whoever finishes first has it. You cannot pick one from a bike.</li>
-        <li>One that nobody picks rots after ${MUSHROOM_SECONDS} s. After a mushroom is picked or rots, the next comes up ${MUSHROOM_DELAY} s later.</li>
-        <li>To find them, roam the empty parts of the land, and be fast once you see one: skates are good for that, straight across the open.</li>
-        <li>AI players let most mushrooms they see be, soloists less so than team players. The others they race for, unless they are on a quest or keeping a ball up.</li>
+        <li>So stay and guard it, or leave, remember the place, and come back in time. Someone who hangs around a tree may well give it away.</li>
+        <li>After a mushroom is picked or bursts, another comes up elsewhere ${MUSHROOM_DELAY} s later, never where someone would see it appear.</li>
+        <li>AI players let many mushrooms be, team players more than soloists. The others they remember, and they come back when they think it is ripe enough: some early, some at the last moment. With someone else close to it, they pick it right away.</li>
       </ul>
       <h4>${iconTag('deer')}Herding</h4>
       <p>Herds of ${HERD_SIZE} deer hop and graze on the land. There is no totem and no clock: find a herd and hunt it. Every deer killed pays
@@ -604,27 +609,27 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>With a <b>melee weapon</b> (a blade or the shield) you cannot hunt: it takes the slingshot's place. A bow can hit pigeons too.</li>
         <li>Stones kill nobody, but a player they hit is stunned for a moment.</li>
       </ul>
-      <h4>${iconTag('crown')}Hidden crown</h4>
-      <p>One player hides with a crown, and whoever likes looks for them. They can go anywhere on the map. Nobody gets hurt, and you can join or leave at any time.</p>
+      <h4>${iconTag('magnet')}Telekleptomania</h4>
+      <p>One player is the <b>telekleptomaniac</b>: they sneak around with a coin magnet, which pulls the coins out of everyone's pockets from a distance. The others try to catch them. It goes anywhere on the map. Nobody gets hurt, and you can join or leave at any time.</p>
       <ol>
-        <li>Press <kbd>E</kbd> at the crown to take it. For <b>${CROWN_VEIL} s nobody can see you</b>: run, and hide.</li>
-        <li>Then <b>sneak</b> (<kbd>C</kbd>) from bush to bush: with the crown you sneak almost as fast as you walk. You earn ${COINS_PER_CROWN} coins every ${CROWN_PAY_SECONDS} s for as long as someone else
-        is within ${CROWN_HUNT} m, and ×${CROWN_CLOSE_PAY} while one of them is within ${CROWN_CLOSE} m. Stay in one place for more than ${CROWN_LINGER} s and it pays nothing until you move on.</li>
-        <li>After ${CROWN_GLINT_EVERY} s, and then more and more often (up to every ${CROWN_GLINT_MIN} s), the crown <b>glints</b>, and everyone sees where you are for a moment. Right after that <b>nobody sees you for ${CROWN_DASH} s</b>: dash to another place.</li>
-        <li>To find someone, keep looking right at where they may hide for ${CROWN_SPOT_SECONDS} s (sooner than for other sneakers). Once you see them, get close and press <kbd>E</kbd>:
-        now <b>you</b> have the crown, and hide.</li>
+        <li>Press <kbd>E</kbd> at a coin magnet to put it on. For <b>${CROWN_VEIL} s nobody can see you</b>, and it steals nothing yet: run.</li>
+        <li>Then <b>sneak</b> (<kbd>C</kbd>) up on people: with the magnet you sneak almost as fast as you walk. Every ${CROWN_PAY_SECONDS} s it takes coins from <b>everyone within ${CROWN_STEAL_RANGE} m</b>, and more the closer they are:
+        up to ${COINS_PER_CROWN} each from right beside them, never more than they have. Stay in one place for more than ${CROWN_LINGER} s and it steals nothing until you move on.</li>
+        <li>After ${CROWN_GLINT_EVERY} s, and then more and more often (up to every ${CROWN_GLINT_MIN} s), the magnet <b>glints</b>, and everyone sees where you are for a moment. Right after that <b>nobody sees you for ${CROWN_DASH} s</b>: dash to another place.</li>
+        <li>Do your coins fly away? The faster they go, the closer the thief is. Keep looking right at where they may be for ${CROWN_SPOT_SECONDS} s to see them (sooner than for other sneakers). Then get close and press <kbd>E</kbd>:
+        <b>you</b> have the magnet now, and <b>all they stole with it</b>.</li>
       </ol>
       <ul>
-        <li>Seen? Run: the crown makes you a little slower, but they have to get right up to you. A slingshot stone stops you for a moment.</li>
-        <li>You can carry the crown anywhere. You lose it only when someone takes it, when you get on a bike or zeppelin, or when you die: then it falls where you were, for anyone to take.</li>
-        <li>Outside the Meadows the crown is a <b>risky</b> game: whoever takes it off your head also takes <b>all it paid you</b> since you got it. Keep it until it disappears, and the coins are yours.</li>
-        <li>From when it is first taken, a crown lasts <b>${CROWN_STAY / 60} minutes</b>, however often it is stolen. Then it disappears, and a new one comes up somewhere else, away from everyone.</li>
+        <li>Seen? Run: the magnet makes you a little slower, but they have to get right up to you. A slingshot stone stops you for a moment.</li>
+        <li>You lose the magnet only when someone takes it, when you get on a bike or zeppelin, or when you die: then it falls where you were, for anyone to take. Only who takes it off your head gets your loot.</li>
+        <li>It robs everybody around, also those who only pick flowers. Walk away, or catch the thief.</li>
+        <li>From when it is first taken, a magnet lasts <b>${CROWN_STAY / 60} minutes</b>, however often it changes hands. Then it disappears, and its last wearer keeps the loot. A new one comes up somewhere else, away from everyone.</li>
       </ul>
       <h4>${iconTag('golf')}Golf</h4>
       <p>Everyone hits their own ball at the same time, towards the same flag. <b>First in the hole wins</b>: strokes do not count. There are no lawns: hills, streams, trees and boulders are the course.</p>
       <ol>
-        <li>Go to the <b>start</b>, the tee: a post with a big white ball, under a <b>green</b> light. (The flag under the <b>red</b> light is the finish: you cannot join there.) Press <kbd>E</kbd> for a ball. The first one to do so starts a countdown of ${GOLF_COUNTDOWN} s, so that others can come. Then everyone tees off at once.</li>
-        <li>The <b>flag</b> stands ${GOLF_MIN} to ${GOLF_MAX} m away, under a tall red light. An arrow at the top of the screen points to it, and one to your ball.</li>
+        <li>Go to the <b>start</b>, the tee: a post with a big white ball in a green ring, under a bright <b>green</b> light. (The flag under the <b>red</b> light is the finish: you cannot join there.) Press <kbd>E</kbd> for a ball. The first one to do so starts a countdown of ${GOLF_COUNTDOWN} s, so that others can come. Then everyone tees off at once.</li>
+        <li>The <b>flag</b> stands ${GOLF_MIN} to ${GOLF_MAX} m away, under a tall red light, which brightens once you have a ball. An arrow at the top of the screen points to it, and one to your ball.</li>
         <li>At your ball, turn to where you want to hit it. <b>Hold</b> <kbd>F</kbd> or the left mouse button to swing back: the bar shows how hard you will hit, and dots show where the ball will fly. <b>Let go</b> to hit. Hold on for longer and the power goes down again; the right mouse button stops the swing.</li>
         <li>Look <b>up</b> for a higher ball, over trees and streams. Look <b>down</b> at your ball to <b>putt</b>: it rolls over the ground. Close to the hole the ground helps it in.</li>
         <li>Once the first ball is in, the others have ${GOLF_LAST_CALL} s to finish. First wins ${GOLF_PAY[0]} coins, second ${GOLF_PAY[1]}, third ${GOLF_PAY[2]} and everyone after them ${GOLF_PAY[3]}.</li>
@@ -681,17 +686,16 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         ${DEVIL_RITUAL_SECONDS} s, and a compass points to the nearest devil for ${DEVIL_COMPASS_SECONDS} s. Anyone can perform it, on a quest or not.
         Disarming a devil ends their quest: a good deed, and it is celebrated; disarming anyone else is not.
         Unless you are a devil yourself, a warning (and a gasp) tells you when a devil is within ${DEVIL_WARN_RANGE} m, even one you cannot see.</p>
-      <h4>${iconTag('survival')}Survival: stay alive together</h4>
-      <p>Hold <kbd>E</kbd> at an orange survival totem to call for a survival. Everyone sees the ring around the totem, and the call is
-      heard some way off. When ${SURVIVAL_GATHER_SECONDS} s are up, everyone alive within ${SURVIVAL_RANGE} m of the totem who has no quest is in the group.</p>
+      <h4>${iconTag('survival')}Nobility: live off the others, together</h4>
+      <p>Hold <kbd>E</kbd> at an orange nobility totem to seek nobility. Everyone sees the ring around the totem, and the call is
+      heard some way off. When ${SURVIVAL_GATHER_SECONDS} s are up, everyone alive within ${SURVIVAL_RANGE} m of the totem who has no quest is a noble.</p>
       <ul>
-        <li>The survival lasts <b>${SURVIVAL_SECONDS / 60} minutes</b>. Every ${SURVIVAL_PAY_INTERVAL} s you are alive pays <b>+${SURVIVAL_PAY}</b>:
-        <b>+${(SURVIVAL_SECONDS / SURVIVAL_PAY_INTERVAL) * SURVIVAL_PAY}</b> if you make it to the end.</li>
-        <li>Anyone outside your group who kills you takes what this survival paid you so far, up to <b>${SURVIVAL_BOUNTY}</b> coins, with or without a quest.</li>
-        <li>Survivors carry a little flame. At the start and every ${SURVIVAL_REVEAL_INTERVAL} s after, they <b>light up</b> for
-        ${SURVIVAL_REVEAL_SECONDS} s: a beam of light over them, and a compass and map ring for everyone else. Move on after that!</li>
-        <li>Dying puts you out; the others carry on. Your group is on your map, so you can stay together.</li>
-        <li>Watch out for gangs: other players band together and wait until they outnumber you before they strike.</li>
+        <li>You are nobles for <b>${SURVIVAL_SECONDS / 60} minutes</b>. Every ${SURVIVAL_PAY_INTERVAL} s, everyone within ${SURVIVAL_TAX_RANGE} m of one of you pays
+        <b>up to ${SURVIVAL_PAY}</b> coins of taxes, and you share them equally. So stay where the people are: with nobody around, you earn nothing.</li>
+        <li>Nobles wear a crown and <b>cannot sneak</b>. A beam of light stands over them, and everyone always has them on the compass and the map.</li>
+        <li>Anyone outside your group who kills you takes <b>${SURVIVAL_BOUNTY} times</b> what the taxes brought you so far (or all you have, if that is less), with or without a quest.</li>
+        <li>Dying puts you out; the others carry on, and share with one fewer.</li>
+        <li>Tired of paying? Walk away from the nobles, or start a revolution: others band together and strike once they outnumber them.</li>
       </ul>
       <h4>Duel: one opponent, high stakes</h4>
       <p>A duel needs no totem: it starts with a <b>ritual</b>. Rituals draw on your Sixth sense, like its spells: the cost is paid
@@ -777,7 +781,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
       <h4>Protect</h4>
       <ul>
         <li>Hangs on a <b>building</b> or a <b>player</b>: one next to you, yourself, or your own building wherever it is.</li>
-        <li>Up to as many players as you choose (1 to ${CONTRACT_MAX_LIMIT}) can take it. <b>Each</b> is paid by the minute for as long as it stands, or they live: you set aside enough for all of them.</li>
+        <li>Up to as many players as you choose (1 to ${CONTRACT_MAX_LIMIT}) can take it. They are paid by the minute for as long as it stands, or they live, and <b>share</b> the pay equally: alone you get all of it, and with every place taken you get the least. The menu shows that minimum before you take it.</li>
         <li>If it is destroyed or killed before the time is up, everyone who protects it <b>pays the creator</b> the agreed amount. Lightning counts too. Only if the creator did it, nobody pays.</li>
         <li>You are told when a devil, or someone who just hit it, is close to what you protect.</li>
       </ul>
@@ -839,7 +843,9 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         at least ${STEAL_MIN} and at most ${STEAL_MAX}, if they have it.</li>
         <li>You may move along with them. It fails if they turn around or spot you, if you let go, or if they get away from you.
         Someone who walks is faster than a sneaker, unless you wear <b>quiet boots</b> (see <i>Skills</i>).</li>
-        <li>They notice ${STEAL_NOTICE_SECONDS} s later: that they were stolen from, not by whom. Be gone by then.</li>
+        <li>For the last ${STEAL_ALERT_SECONDS} s they are <b>warned</b> that someone is at their pockets. If they turn around in time, you get nothing, and they see you for ${STEAL_CAUGHT_SECONDS} s, even while you sneak.
+        So pick someone who is away, or busy in a menu. And when <i>you</i> get that warning: turn around at once!</li>
+        <li>If it works, they notice ${STEAL_NOTICE_SECONDS} s later: that they were stolen from, not by whom. Be gone by then.</li>
         <li>Nobody can steal from the same player again for ${STEAL_COOLDOWN} s.</li>
         <li><b>Bots steal too</b>: a few in the Meadows, more in Midland, and most in Frozen Hell. Someone sneaking up behind you? Turn around.</li>
         <li>In Frozen Hell a thief takes twice as much.</li>
@@ -877,7 +883,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>Shacks keep ${SHACK_GAP} m apart.</li>
         <li>A see-through shack shows where it will stand: green when it can, red when it cannot. Turn it with the mouse wheel or
         <kbd>Z</kbd>, then place it with <kbd>F</kbd> or a click. The arrow points out of its front.</li>
-        <li>AI players build too (but no vehicle shops), until there are enough for the crowd. They build them together, in villages, and give those a town square. When one is lost, they leave its place open for ${REBUILD_WAIT / 60} minutes: your chance to build there first.</li>
+        <li>AI players build too (but no vehicle shops), until there are enough for the crowd. They build them together, in villages, and give those a town square and a crystal ball. When one is lost, they leave its place open for ${REBUILD_WAIT / 60} minutes: your chance to build there first.</li>
         <li>At the usual prices you keep <b>${pct(SHACK_SHARE)}</b> of every sale to someone else (<b>${pct(WEAPON_SHARE)}</b> at a smithy or bowyer), wherever you are, also as a ghost. The rest pays for the goods. Small sales add up until they pay a whole coin.</li>
         <li>A shop has <b>upkeep</b>: <b>${SHOP_UPKEEP} coins a minute</b>, straight from your pocket, wherever you are, also as a ghost. When you cannot pay you get a warning, and ${SHOP_GRACE} s later it falls apart, unless you have the coins by then. So does the shop of someone who left the game. Neutral shops have no upkeep.</li>
       </ul>
@@ -886,7 +892,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li><b>You set the prices</b> of a shop you built: open it with <kbd>E</kbd> and make everything there cheaper or dearer, in steps of ${pct(PRICE_STEP)}, up to ${PRICE_MAX} times the usual prices.
         What you ask on top of what the goods cost is yours, so ${pct(0.1)} dearer boots earn you well over half more on every pair. You cannot go below what the goods cost.</li>
         <li>Customers <b>weigh the price against the walk</b>. AI players do so too: a cheap shop draws them from further away, a dear one keeps only those who are close by.</li>
-        <li>${VILLAGE_SHOPS} shops or more close together are a <b>village</b>. With a <b>town square</b> it gets a name, which whoever builds the square chooses, and its shops earn ${pct(TOWN_BOOST - 1)} more (see <i>Town squares</i>). The map (<kbd>Tab</kbd>) shows the towns, and how dear each village is.</li>
+        <li>${VILLAGE_SHOPS} shops or more close together are a <b>village</b>. With a <b>town square</b> it gets a name, which whoever builds the square chooses, and its shops earn ${pct(TOWN_BOOST - 1)} more (see <i>Town squares</i>). The whole map, in a crystal ball, shows the towns, and how dear each village is.</li>
         <li>Anyone can build in any village, next to a rival if they like. Shops of different kinds help each other, and a road brings people sooner.</li>
       </ul>
       <h4 id="trade">${iconTag('crate')}Trade</h4>
@@ -907,7 +913,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li><b>Pay</b>: each member takes coins from whoever they kill outside the pack, like any devil. What a shack brought down pays is divided over the members alive. A shack of a member pays nothing.</li>
         <li><b>Your pack</b> is on your map with a red ring, and has a red tag next to the name. Killing one of them pays nothing, and they may take revenge.</li>
         <li><b>Without a pack</b> a kill pays nothing either, and gives your victim the chance of <b>revenge</b>. There is no revenge on a devil for a kill outside the pack.</li>
-        <li><b>Your town</b> is the one where you have a shop, or else where you last bought something (a village without a town square does not count). It is on your name tag, and forbids nothing. AI players join packs of their own town (or of someone without one), leave its shops alone, and defend it against devils.</li>
+        <li><b>Your town</b> is the one where you have a shop, or else where you last bought something (a village without a town square does not count). It forbids nothing. AI players join packs of their own town (or of someone without one), leave its shops alone, and defend it against devils.</li>
       </ul>
       <h4>Bringing one down</h4>
       <ul>
@@ -915,7 +921,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         it smokes and is about to fall. It does not mend.</li>
         <li>During a <b>devil's quest</b>, bringing one down pays <b>+${COINS_PER_SHACK}</b>. Otherwise it pays nothing.</li>
         <li>You cannot harm your own. Its builder is told when someone damages it.</li>
-        <li><b>Lightning</b> from a storm burns a shop down with one bolt, whoever built it. Waypoints, teleporters, town squares and monuments it does no harm. No building draws it away from another: pull the storm somewhere else, with kites (see <i>Storm kites</i>).</li>
+        <li><b>Lightning</b> from a storm burns a shop down with one bolt, whoever built it. Waypoints, teleporters, town squares, crystal balls and monuments it does no harm. No building draws it away from another: pull the storm somewhere else, with kites (see <i>Storm kites</i>).</li>
         <li>The map shows which way each storm is heading.</li>
       </ul>
       ${SHACKS.map((b) => b.manual.section?.() ?? '').join('')}
@@ -961,7 +967,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li><b>The others can shoot</b> from it, with a bow or a slingshot. Blades reach nobody from up there. The pilot cannot attack.</li>
         <li>It takes <b>${ZEPPELIN_HP} arrows</b>, from anyone not aboard; a bolt of lightning counts for ${ZEPPELIN_LIGHTNING}. Stones do it no harm. Tears show, and later smoke. It does not mend.</li>
         <li>An arrow over the rail hits whoever stands there. When the zeppelin comes down, everyone aboard drops to the ground unharmed.</li>
-        <li>You cannot board during a survival.</li>
+        <li>You cannot board as a noble.</li>
         <li>It comes down ${ZEPPELIN_SECONDS / 60} minutes after it was bought, however whole it is.</li>
       </ul>
       <h4>The shield</h4>
@@ -1021,9 +1027,11 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>Buying an item puts it on. At a market you can swap between items you own.</li>
         <li>A ★ item costs ${PRICE_BASE} coins and the price grows ×${PRICE_TIER_GROWTH} with every ★. Every item you own makes the next
         one ${pct(PRICE_OWNED_GROWTH - 1)} dearer.</li>
-        <li>The <b>♪ Music</b> tab sells songs for the background music: a waltz, a sea shanty, chiptune, bossa nova and a ghost
-        choir. They are priced like clothes. A song you buy starts playing; press <kbd>N</kbd> during play to switch your radio
-        between the songs you own (<kbd>Shift</kbd>+<kbd>N</kbd> goes back). Only you hear your radio.</li>
+        <li>The <b>♪ Music</b> tab sells songs for your radio. It has ${STATIONS.length} stations: ${STATIONS.map((s) => `<b>${s.name}</b>`).join(', ')}.
+        Each has one song from the start, and a song you buy joins its station, which plays all the songs you have for it in
+        turn. Songs are priced like clothes.</li>
+        <li>A song you buy starts playing. During play, <kbd>N</kbd> switches the station and <kbd>Shift</kbd>+<kbd>N</kbd> skips
+        to its next song. Only you hear your radio.</li>
         <li>Your coins, clothes and songs are kept in this browser for your next game.</li>
       </ul>`,
   },
@@ -1036,7 +1044,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <tr><th>Flower hunt</th><th></th></tr>
         <tr><td>Pick a flower</td><td class="pts">+${COINS_PER_FLOWER}</td></tr>
         <tr><th>Mushrooms</th><th></th></tr>
-        <tr><td>Pick a mushroom</td><td class="pts">+${COINS_PER_MUSHROOM}</td></tr>
+        <tr><td>Pick a mushroom</td><td class="pts">+${MUSHROOM_COINS_MIN} to ${MUSHROOM_COINS_MAX}, the riper the more</td></tr>
         <tr><th>Trade</th><th></th></tr>
         <tr><td>Bring a crate of goods to a town ${CRATE_DISTANCE} m away (further pays more)</td><td class="pts">+${COINS_PER_CRATE}</td></tr>
         <tr><th>Herding</th><th></th></tr>
@@ -1044,9 +1052,9 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <tr><th>Pigeon shoot</th><th></th></tr>
         <tr><td>Hit a pigeon sitting in a tree</td><td class="pts">+${COINS_PER_PIGEON}</td></tr>
         <tr><td>Hit a pigeon in flight</td><td class="pts">+${COINS_PER_FLYING_PIGEON}</td></tr>
-        <tr><th>Hidden crown</th><th></th></tr>
-        <tr><td>Every ${CROWN_PAY_SECONDS} s with the crown, with someone else within ${CROWN_HUNT} m</td><td class="pts">+${COINS_PER_CROWN}</td></tr>
-        <tr><td>The same, with one of them within ${CROWN_CLOSE} m</td><td class="pts">+${COINS_PER_CROWN * CROWN_CLOSE_PAY}</td></tr>
+        <tr><th>Telekleptomania</th><th></th></tr>
+        <tr><td>Every ${CROWN_PAY_SECONDS} s with the coin magnet, from each player within ${CROWN_STEAL_RANGE} m: more the closer they are</td><td class="pts">at most +${COINS_PER_CROWN}</td></tr>
+        <tr><td>Take the coin magnet off someone's head</td><td class="pts">all they stole with it</td></tr>
         <tr><th>Golf</th><th></th></tr>
         <tr><td>First in the hole</td><td class="pts">+${GOLF_PAY[0]}</td></tr>
         <tr><td>Second, third</td><td class="pts">+${GOLF_PAY[1]}, +${GOLF_PAY[2]}</td></tr>
@@ -1060,13 +1068,15 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <tr><td>Bring down someone's shack during your devil quest</td><td class="pts">+${COINS_PER_SHACK}</td></tr>
         <tr><td>Kill or disarm a devil during your angel quest (taken from them)</td><td class="pts">at most +${COINS_PER_DEVIL}</td></tr>
         <tr><td>Kill your killer during your revenge, or a killer for a law totem (taken from them)</td><td class="pts">at most +${REVENGE_REWARD}</td></tr>
-        <tr><td>Every ${SURVIVAL_PAY_INTERVAL} s alive during your survival</td><td class="pts">+${SURVIVAL_PAY}</td></tr>
-        <tr><td>Kill a survivor from another group (taken from what they won)</td><td class="pts">at most +${SURVIVAL_BOUNTY}</td></tr>
+        <tr><td>Every ${SURVIVAL_PAY_INTERVAL} s as a noble, from everyone within ${SURVIVAL_TAX_RANGE} m, shared by the nobles</td><td class="pts">at most +${SURVIVAL_PAY}</td></tr>
+        <tr><td>Kill a noble from another group (out of their pocket)</td><td class="pts">${SURVIVAL_BOUNTY} × their taxes</td></tr>
         <tr><td>Win a duel (taken from the loser)</td><td class="pts">at most +${DUEL_STAKE}</td></tr>
         <tr><td>Lose a duel</td><td class="pts">at most −${DUEL_STAKE}</td></tr>
         <tr><th>Shacks</th><th></th></tr>
         <tr><td>Build a shack</td><td class="pts">−${SHACK_COST}</td></tr>
         <tr><td>Build a town square</td><td class="pts">−${TOWN_COST}</td></tr>
+        <tr><td>Build a crystal ball</td><td class="pts">−${BALL_COST}</td></tr>
+        <tr><td>Someone else looks into your crystal ball</td><td class="pts">the price you set</td></tr>
         <tr><td>Build a monument, small to big</td><td class="pts">−${monumentCost(MONUMENT_MIN)} to −${monumentCost(MONUMENT_MAX)}</td></tr>
         <tr><td>Put down a decoration</td><td class="pts">−${Math.min(...DECORATIONS.map((d) => d.cost))} to −${Math.max(...DECORATIONS.map((d) => d.cost))}</td></tr>
         <tr><td>Upkeep of each shop you built</td><td class="pts">−${SHOP_UPKEEP} a minute</td></tr>
@@ -1080,7 +1090,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>Points go to whoever does it, not to whoever started the game.</li>
         <li>Kills only pay while your quest of the right kind runs. Ghosts and just-revived players cannot be hit.</li>
         <li>What you get for beating another player comes out of their pocket, never more than they have: friends earn nothing by killing each other.</li>
-        <li>Dying costs time: the walk to a revival totem, and the rest of your quest. It costs coins too if your killer was after them: a devil, an avenger, a duelist, or anyone hunting survivors.</li>
+        <li>Dying costs time: the walk to a revival totem, and the rest of your quest. It costs coins too if your killer was after them: a devil, an avenger, a duelist, or anyone hunting nobles.</li>
         <li>When a game you played in ends, a result card shows what you earned and who did best.</li>
       </ul>`,
   },

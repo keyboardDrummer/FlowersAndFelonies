@@ -1,4 +1,4 @@
-import { FREE_TRACK, TRACKS } from './tracks';
+import { isFree, TRACKS } from './tracks';
 
 /**
  * Clothing and accessories. They are only for looks: nothing here changes how a
@@ -69,7 +69,7 @@ export function withArticle(c: Cosmetic): string {
 
 const BY_ID = new Map(COSMETICS.map((c) => [c.id, c]));
 /** Anything a shop sells: clothes and songs. */
-const SOLD = new Set<string>([...COSMETICS.map((c) => c.id), ...TRACKS.filter((t) => t.id !== FREE_TRACK).map((t) => t.id)]);
+const SOLD = new Set<string>([...COSMETICS.map((c) => c.id), ...TRACKS.filter((t) => !isFree(t.id)).map((t) => t.id)]);
 export const cosmetic = (id: string): Cosmetic | undefined => BY_ID.get(id);
 
 /** The cheapest tier costs this many coins. */

@@ -7,6 +7,7 @@ import { versionLine } from './version';
 import { ShopPanel } from './shop';
 import { ShackPanel } from './shack';
 import { DecorPanel } from './decor';
+import { CrystalBallPanel } from './crystalBall';
 import { MonumentPanel } from './monument';
 import { TownPanel } from './town';
 import { WaypointPanel } from './waypoint';
@@ -16,9 +17,10 @@ import { ContractMenu } from './contractMenu';
 import { shotStats, weaponClass } from './sim/weapons';
 import { zeppelinOnLine } from './sim/zeppelin';
 import {
-  FREE_TRACK,
   ownsTrack,
-  radioStations,
+  station,
+  STATIONS,
+  stationSongs,
   track,
 } from './sim/tracks';
 import { loadWardrobe, saveWardrobe } from './wardrobe';
@@ -450,10 +452,12 @@ function run(
   input.enabled = true;
   const shop = new ShopPanel(sim, me, input, music);
   const shack = new ShackPanel(sim, me, input);
-  // The radio plays only songs you own: a remembered station you no longer own falls back to the free one.
-  if (!ownsTrack(me.owned, music.track)) music.setTrack(FREE_TRACK);
+  // The radio plays only songs you own: from a remembered one you no longer own it goes to another on that station.
+  music.owned = me.owned;
+  if (!ownsTrack(me.owned, music.track)) music.setStation(music.station);
   let songsOwned = me.owned.filter((id) => track(id)).length;
-  const hud = new Hud(sim, me, view, () => shop.isOpen || shack.isOpen || monument.isOpen || town.isOpen || waypoint.isOpen || decor.isOpen);
+  const hud = new Hud(sim, me, view, () => shop.isOpen || shack.isOpen || monument.isOpen || town.isOpen || waypoint.isOpen || decor.isOpen || crystal.isOpen);
+  const crystal = new CrystalBallPanel(sim, me, input);
   const waypoint = new WaypointPanel(sim, me, input);
   const monument = new MonumentPanel(sim, me, input);
   const town = new TownPanel(sim, me);
@@ -525,12 +529,10 @@ function run(
       view.setPicture(next.id);
     }
     if (e.code === 'KeyM') music.setMuted(!music.muted);
-    // N: the next song on the radio (Shift+N: the one before).
+    // N: the next radio station (Shift+N: the next song on this one).
     if (e.code === 'KeyN' && !e.repeat) {
-      const stations = radioStations(me.owned);
-      const at = stations.findIndex((t) => t.id === music.track);
-      const next = stations[(at + (e.shiftKey ? -1 : 1) + stations.length) % stations.length];
-      music.setTrack(next.id);
+      if (e.shiftKey) music.skip();
+      else music.setStation(STATIONS[(STATIONS.findIndex((s) => s.id === music.station) + 1) % STATIONS.length].id);
       if (music.muted) music.setMuted(false);
     }
   });
@@ -573,6 +575,7 @@ function run(
         : e.type === 'crateDrop' ? (byMe && e.kind === 'bad' ? 'gasp' : close(e.at, 25) ? 'thud' : null)
         : e.type === 'crateSold' ? (byMe ? 'loot' : null)
         : e.type === 'mushroom' ? (byMe ? 'loot' : null)
+        : e.type === 'mushroomBurst' ? (mine ? 'gasp' : close(e.at, 40) ? 'thud' : null)
         : e.type === 'deer' ? (mine ? 'loot' : null)
         : e.type === 'glass' ? (byMe ? 'loot' : null)
         : e.type === 'kite' ? (byMe || close(e.at, 20) ? 'raise' : null)
@@ -596,6 +599,7 @@ function run(
         : e.type === 'decor' ? (byMe || close(e.at, 25) ? 'stick' : null)
         : e.type === 'decorDown' ? (byMe || close(e.at, 35) ? 'crack' : null)
         : e.type === 'donate' ? (byMe ? 'arm' : mine ? 'loot' : null)
+        : e.type === 'scry' ? (byMe ? 'sense' : mine ? 'loot' : null)
         : e.type === 'upkeep' ? (byMe ? 'arm' : null)
         : e.type === 'upkeepBack' ? (byMe ? 'loot' : null)
         : e.type === 'upkeepLow' ? (mine ? 'end' : null)
@@ -616,6 +620,8 @@ function run(
         : e.type === 'stun' ? (mine || close(e.at, 25) ? 'bonk' : null)
         : e.type === 'pigeon' ? (byMe ? 'pigeonHit' : close(e.at, 30) ? 'thud' : null)
         : e.type === 'steal' ? (byMe ? 'steal' : null) // only the thief hears it
+        : e.type === 'stealAlert' ? (byMe ? 'rustle' : null) // only the victim does
+        : e.type === 'stealCaught' ? (byMe ? 'catch' : mine ? 'gasp' : null)
         : e.type === 'robbed' ? (byMe ? 'gasp' : null)
         : e.type === 'flush' ? (close(e.at, 30) ? 'flap' : null)
         : e.type === 'wornOut' || e.type === 'weaponWorn' ? (byMe ? 'end' : null)
@@ -650,13 +656,15 @@ function run(
     music.mood = until < Infinity
       ? until - sim.time < 10 ? 'urgent' : 'hunt'
       : g ? (g.timeLeft < 15 ? 'urgent' : 'hunt')
-      : me.crown || rally || sim.growingFlowers().some((f) => sim.canSee(me, f)) || sim.mushrooms.some((m) => sim.canSeeMushroom(me, m)) ? 'hunt'
+      : me.crown || rally || sim.growingFlowers().some((f) => sim.canSee(me, f)) || sim.mushrooms.some((m) => sim.noticesMushroom(me, m)) ? 'hunt'
       : 'calm';
-    // A song you just bought goes straight on the radio.
+    // A song you just bought goes straight on the radio, which tunes in to its station.
+    music.owned = me.owned;
     const songs = me.owned.filter((id) => track(id));
     if (songs.length > songsOwned) music.setTrack(songs[songs.length - 1]);
     songsOwned = songs.length;
-    const sound = `📻 <span class="station">${track(music.track)?.name ?? ''}</span> (N) · ${music.muted ? 'Music off (M)' : 'Music on (M)'}`;
+    const skip = stationSongs(me.owned, music.station).length > 1 ? ' (Shift+N)' : '';
+    const sound = `📻 <span class="station">${station(music.station).name}</span> (N) · ♪ ${track(music.track)?.name ?? ''}${skip} · ${music.muted ? 'Music off (M)' : 'Music on (M)'}`;
     if (sound !== soundHtml) $('sound').innerHTML = soundHtml = sound;
   };
 
@@ -713,6 +721,7 @@ function run(
     shop.update();
     shack.update();
     waypoint.update();
+    crystal.update();
     monument.update();
     town.update();
     decor.update();

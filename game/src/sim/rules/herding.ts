@@ -39,6 +39,7 @@ import {
   HERD_TURN,
   HERD_WAY_MAX,
   HERD_WAY_MIN,
+  herdSite,
   HOP_SPEED,
   POINT_BLANK_AIM,
   sureHit,
@@ -61,7 +62,6 @@ import {
   within,
   wrap,
 } from '../math';
-import { mushroomSite } from '../mushrooms';
 import { shackBody } from '../shacks';
 import type { Sim, SimOptions } from '../sim';
 import { Arrow, ARROW_GRAVITY, ARROW_SPEED } from './combat';
@@ -98,7 +98,7 @@ export class HerdRules extends OnSim {
     this.herdCount = this.herdStrips.length;
   }
 
-  /** Whether a player sees a deer: the living do, from as far as a mushroom. */
+  /** Whether a player sees a deer: the living do, from further than a flower. */
   canSeeDeer(this: Sim, p: Player, d: Deer): boolean {
     return !p.ghost && dist(p.pos, d.pos) <= deerSightRange(p.skills);
   }
@@ -158,7 +158,7 @@ export class HerdRules extends OnSim {
     const living = this.players.filter((p) => !p.ghost).map((p) => p.pos);
     const others = this.deer.filter(alive).map((d) => d.pos);
     const region = w.mixed ? this.herdStrips[herd - 1] : undefined;
-    const c = at ?? mushroomSite(rng, w.halfSize, (r, c, a, b) => w.findLand(r, c, a, b, region), (p) => !this.nearInteraction(p) && !this.inArena(p), living, others);
+    const c = at ?? herdSite(rng, w.halfSize, (r, c, a, b) => w.findLand(r, c, a, b, region), (p) => !this.nearInteraction(p) && !this.inArena(p), living, others);
     if (!c) return;
     this.herdBackAt.delete(herd);
     for (let i = 0; i < HERD_SIZE; i++) {

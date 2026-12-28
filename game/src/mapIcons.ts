@@ -22,15 +22,25 @@ const n1 = (x: number) => Math.round(x * 10) / 10;
 
 /** The games, totems and other things to find. */
 export const ICONS = {
-  crown: [
-    { d: 'M-6.5 5.5V-3.5L-3.2 0L0 -6L3.2 0L6.5 -3.5V5.5Z' },
-    { d: 'M-6.5 2.8H6.5', color: '#8a5a00', line: 1.1, inner: true },
+  // Telekleptomania: a horseshoe magnet that pulls in a coin.
+  magnet: [
+    { d: 'M-4.6 -2.5V1.2A4.6 4.6 0 0 0 4.6 1.2V-2.5', line: 4 },
+    { d: 'M-6.6 -6.2H-2.6V-2.8H-6.6ZM2.6 -6.2H6.6V-2.8H2.6Z', color: LIGHT },
+    { d: circle(0, -4.4, 2), color: '#ffd23f', inner: true },
   ],
   flower: [
     { d: around(5, (a) => circle(n1(3.7 * Math.cos(a)), n1(3.7 * Math.sin(a)), 2.9)) },
     { d: circle(0, 0, 2.2), color: '#ffe14d', inner: true },
   ],
+  // Golf, and where you start: a ball on a tee. The finish is the flag.
   golf: [
+    { d: circle(0, 0, 7.4) },
+    { d: 'M-2.6 3H2.6L0.9 4.4V6.6H-0.9V4.4Z', color: DARK, inner: true },
+    { d: circle(0, -1.4, 4.7), color: DARK, inner: true },
+    { d: circle(0, -1.4, 3.9), color: LIGHT, inner: true },
+    { d: circle(-1.5, -2.3, 0.6) + circle(0.9, -3, 0.6) + circle(0, -0.6, 0.6) + circle(2.1, -1, 0.6), color: '#7d8996', inner: true },
+  ],
+  golfFlag: [
     { d: 'M-3 7V-7', line: 1.5 },
     { d: 'M-3 -7L6.4 -3.8L-3 -0.6Z', color: '#ff5b4f' },
     { d: 'M-6.4 6.6H1.6', line: 1.5 },
@@ -69,8 +79,8 @@ export const ICONS = {
     { d: 'M0 -2.4V3M-2.7 0.3H2.7', color: DARK, line: 1.7, inner: true },
   ],
   survival: [
-    { d: 'M0 -7L6 -4.8C6.2 1 4.4 4.8 0 7C-4.4 4.8 -6.2 1 -6 -4.8Z' },
-    { d: 'M0 -4.8V4.6M-4 -1H4', color: DARK, line: 1.3, inner: true },
+    { d: 'M-7 -4.6L-3.4 -0.6L0 -6.6L3.4 -0.6L7 -4.6L5.6 5.4H-5.6Z' },
+    { d: 'M-4.6 3H4.6', color: DARK, line: 1.4, inner: true },
   ],
   law: [
     { d: `M${Array.from({ length: 10 }, (_, i) => [i % 2 ? 3.1 : 7.4, (i * Math.PI) / 5 - Math.PI / 2]).map(([r, a]) => `${n1(r * Math.cos(a))} ${n1(r * Math.sin(a) + 0.5)}`).join('L')}Z` },
@@ -99,7 +109,7 @@ export type IconId = keyof typeof ICONS;
 
 /** Their usual colours. */
 export const ICON_COLORS: Record<IconId, string> = {
-  crown: '#ffc21a', flower: '#ff5fa2', pigeon: '#ff9f40', golf: '#9be34b', ball: '#b388ff', mushroom: '#e8262c', deer: '#a8672f', crate: '#d9a05b', storm: '#e6ebf2', contract: '#ffe9b0',
+  magnet: '#ff3b3f', flower: '#ff5fa2', pigeon: '#ff9f40', golf: '#9be34b', golfFlag: '#e8edf3', ball: '#b388ff', mushroom: '#e8262c', deer: '#a8672f', crate: '#d9a05b', storm: '#e6ebf2', contract: '#ffe9b0',
   devil: '#ff3b30', angel: '#ffd54a', revive: '#5ff0ff', survival: '#ff8a1f', judge: '#e6ecff', law: '#4d8dff',
 };
 /** One of these in a text. */
@@ -112,7 +122,10 @@ export const SIGNS = {
   bow: [{ d: 'M-2.4 -5.8C5.6 -5 5.6 5 -2.4 5.8', line: 1.7 }, { d: 'M-2.4 -5.8V5.8', line: 0.7 }, { d: 'M-5.6 0H4', line: 1.2 }, { d: 'M6.4 0L3 -2.1V2.1Z' }],
   boot: [{ d: 'M-3.6 -5.6H1.4V-0.4C2.2 0.8 5.8 0.8 5.8 3.2V5H-3.6Z' }],
   bike: [{ d: circle(-3.5, 2, 2.6) + circle(3.5, 2, 2.6), line: 1.2 }, { d: 'M-3.5 2L-1.6 -2H2.2L0 2H-3.5M0 2L-2 -3.4M3.5 2L1.8 -3.6H3.6M-3.2 -3.6H-1', line: 1 }],
+  orb: [{ d: circle(0, -1.6, 4.4) }, { d: 'M-3.2 4H3.2L4.6 6.4H-4.6Z' }],
   signpost: [{ d: 'M0 -6V6.2', line: 1.6 }, { d: 'M-4 -5.2H3L5.4 -3.4L3 -1.6H-4Z' }],
+  // Not on the map: the decorations in the building menu.
+  plant: [{ d: 'M-3.6 1.6H3.6L2.6 6.2H-2.6Z' }, { d: 'M0 1.6V-1', line: 1.2 }, { d: around(5, (a) => circle(n1(2.1 * Math.cos(a)), n1(2.1 * Math.sin(a) - 3), 1.6)) }],
   portal: [{ d: circle(0, 0, 5.2), line: 1.5 }, { d: 'M0 -2.8A2.8 2.8 0 1 1 -2.8 0', line: 1.3 }, { d: circle(0, 0, 1) }],
   // (The clock is a hole: its circle goes round the other way.)
   tower: [{ d: `M0 -6.6L4 -3.4H-4ZM-3.1 -2.8H3.1V6H-3.1Z${circle(0, 0.2, 2.1)}` }, { d: 'M0 -1V0.2H1', line: 0.8 }],
