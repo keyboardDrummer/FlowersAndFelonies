@@ -567,6 +567,7 @@ function run(
         : e.type === 'crateDrop' ? (byMe && e.kind === 'bad' ? 'gasp' : close(e.at, 25) ? 'thud' : null)
         : e.type === 'crateSold' ? (byMe ? 'loot' : null)
         : e.type === 'mushroom' ? (byMe ? 'loot' : null)
+        : e.type === 'mushroomBurst' ? (mine ? 'gasp' : close(e.at, 40) ? 'thud' : null)
         : e.type === 'deer' ? (mine ? 'loot' : null)
         : e.type === 'glass' ? (byMe ? 'loot' : null)
         : e.type === 'kite' ? (byMe || close(e.at, 20) ? 'raise' : null)
@@ -646,7 +647,7 @@ function run(
     music.mood = until < Infinity
       ? until - sim.time < 10 ? 'urgent' : 'hunt'
       : g ? (g.timeLeft < 15 ? 'urgent' : 'hunt')
-      : me.crown || rally || sim.growingFlowers().some((f) => sim.canSee(me, f)) || sim.mushrooms.some((m) => sim.canSeeMushroom(me, m)) ? 'hunt'
+      : me.crown || rally || sim.growingFlowers().some((f) => sim.canSee(me, f)) || sim.mushrooms.some((m) => sim.noticesMushroom(me, m)) ? 'hunt'
       : 'calm';
     // A song you just bought goes straight on the radio, which tunes in to its station.
     music.owned = me.owned;

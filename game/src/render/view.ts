@@ -122,8 +122,15 @@ import {
 import { bootLift, buildBoot } from './boots';
 import { buildSkeleton, poseSkeleton, SkeletonView } from './skeleton';
 import { Boot } from '../sim/boots';
-import { buildMushroom, ROTTEN_MAT } from './mushrooms';
-import type { Mushroom } from '../sim/mushrooms';
+import { buildMushroom, MushroomModel, paintMushroom } from './mushrooms';
+import {
+  burstsIn,
+  Mushroom,
+  MUSHROOM_TREMBLE,
+  mushroomNoticeRange,
+  mushroomSightRange,
+  ripeness,
+} from '../sim/mushrooms';
 import { buildCrown } from './crown';
 import { buildMagnet } from './magnet';
 import { GolfViews } from './golf';
@@ -370,6 +377,10 @@ const SWEAT_DROPS = 6;
 const SWEAT_PERIOD = 1.1;
 const FOOT_MATRIX = new THREE.Matrix4();
 const GHOST_MAT = new THREE.MeshBasicMaterial({ color: 0xdff6ff, transparent: true, opacity: 0.6, depthWrite: false });
+/** How solid a mushroom at the edge of your sight looks (0 to 1). */
+const MUSHROOM_FAINT = 0.15;
+/** From how far away you see the spores of one that bursts (meters). */
+const MUSHROOM_PUFF_RANGE = 40;
 const COIN_GEO = new THREE.CylinderGeometry(0.1, 0.1, 0.025, 12);
 const PARTICLE_GEO = new THREE.BoxGeometry(0.09, 0.09, 0.02);
 const FOUND_RING_GEO = new THREE.RingGeometry(0.85, 1, 48);
@@ -558,8 +569,8 @@ export class WorldView {
   private mushroomBeams: THREE.Mesh[] = [];
   private crownBeams: THREE.Mesh[] = [];
   private deerViews = new Map<number, DeerModel & { shown: number; stride: number; graze: number }>();
-  /** Mushrooms, with a glow above that draws the eye from afar. */
-  private mushrooms = new Map<number, { root: THREE.Group; glow: THREE.Sprite; shown: number; rotten: boolean }>();
+  /** Mushrooms, and how far each has faded in. */
+  private mushrooms = new Map<number, MushroomModel & { shown: number }>();
   private sun!: THREE.DirectionalLight;
   private look!: ZoneLook;
   /** Petals, leaves or snow in the air, depending on the zone; in a mixed world one for each look, shown by its share where you are. */
@@ -1753,36 +1764,40 @@ export class WorldView {
     });
   }
 
-  /** Mushrooms the viewer can see grow into view; a picked one shrinks away, a rotten one goes brown and slumps. */
+  /**
+   * Mushrooms blend in: from afar you see one only faintly, and clearly once you are close. They swell and redden as they
+   * ripen, and tremble before they burst. A picked one shrinks away, and of a burst one only tatters are left.
+   */
   private updateMushrooms(me: Player, dt: number, time: number) {
-    const sim = this.sim;
+    const { sim } = this;
     const live = new Set<number>();
+    const far = mushroomSightRange(me.skills);
+    const near = mushroomNoticeRange(me.skills);
     for (const m of sim.mushrooms) {
       live.add(m.id);
       const mv = this.mushroomView(m);
+      const { root } = mv;
       const mp = this.near(m.pos);
-      const ground = sim.world.terrainAt(m.pos.x, m.pos.z);
-      mv.root.position.set(mp.x, ground, mp.z);
-      mv.glow.position.set(mp.x, ground + 1.2 + 0.1 * Math.sin(time * 2 + m.id), mp.z);
-      const seen = m.state === 'rotten' ? !me.ghost && dist(me.pos, m.pos) < 25 : (this.debug && m.state === 'growing') || sim.canSeeMushroom(me, m);
+      const d = dist(me.pos, m.pos);
+      const seen = this.debug ? m.state !== 'picked' : m.state === 'burst' ? !me.ghost && d < far : sim.canSeeMushroom(me, m);
       mv.shown += ((seen ? 1 : 0) - mv.shown) * Math.min(1, dt * (m.state === 'picked' ? 10 : 4));
-      if (m.state === 'rotten' && !mv.rotten) {
-        mv.rotten = true;
-        mv.root.traverse((o) => {
-          if (o instanceof THREE.Mesh) o.material = ROTTEN_MAT;
-        });
-        mv.root.scale.y = 0.45;
-        mv.root.rotation.z = 0.35;
-      }
-      if (!mv.rotten) mv.root.scale.setScalar(Math.max(0.001, mv.shown * 1.25));
-      else mv.root.scale.set(1.25, 0.55, 1.25);
-      mv.root.visible = mv.shown > 0.01;
-      const glow = m.state === 'growing' ? mv.shown * (0.9 + 0.25 * Math.sin(time * 4 + m.id)) : 0;
-      mv.glow.scale.setScalar(Math.max(0.001, glow * 2.2));
+      root.visible = mv.shown > 0.01;
+      if (!root.visible) continue;
+      const ripe = ripeness(m, m.endedAt ?? sim.time);
+      const clear = this.debug ? 1 : MUSHROOM_FAINT + (1 - MUSHROOM_FAINT) * Math.min(1, Math.max(0, (far - d) / (far - near)));
+      paintMushroom(mv, m.state === 'burst' ? 'burst' : ripe, clear * (m.state === 'picked' ? 1 : mv.shown));
+      const size = 0.6 + 1.2 * ripe;
+      const left = burstsIn(m, sim.time);
+      const shake = m.state === 'growing' && left < MUSHROOM_TREMBLE ? 1 - left / MUSHROOM_TREMBLE : 0;
+      root.position.set(mp.x, sim.world.terrainAt(m.pos.x, m.pos.z), mp.z);
+      root.rotation.z = m.state === 'burst' ? 0.35 : 0.12 * shake * Math.sin(time * 38 + m.id);
+      if (m.state === 'burst') root.scale.set(size, size * 0.25, size);
+      else root.scale.setScalar(Math.max(0.001, size * (1 + 0.08 * shake * Math.sin(time * 14)) * (m.state === 'picked' ? mv.shown : 1)));
     }
     for (const [id, mv] of this.mushrooms) {
       if (live.has(id)) continue;
-      this.scene.remove(mv.root, mv.glow);
+      this.scene.remove(mv.root);
+      for (const mat of Object.values(mv.mats)) mat.dispose();
       this.mushrooms.delete(id);
     }
   }
@@ -1837,15 +1852,9 @@ export class WorldView {
   private mushroomView(m: Mushroom) {
     let mv = this.mushrooms.get(m.id);
     if (mv) return mv;
-    const root = buildMushroom();
-    root.rotation.y = m.id * 2.4;
-    root.scale.setScalar(0.001);
-    const glow = new THREE.Sprite(
-      new THREE.SpriteMaterial({ map: this.sparkleTexture, color: 0xff5040, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }),
-    );
-    glow.scale.setScalar(0.001);
-    this.scene.add(root, glow);
-    mv = { root, glow, shown: 0, rotten: false };
+    mv = { ...buildMushroom(), shown: 0 };
+    mv.root.rotation.y = m.id * 2.4;
+    this.scene.add(mv.root);
     this.mushrooms.set(m.id, mv);
     return mv;
   }
@@ -2246,7 +2255,9 @@ export class WorldView {
       else if (e.type === 'golfIn') this.burst(e.at, y + 0.6, [0x9be34b, 0xffe14d, 0xff5b4f, 0xffffff], 70, 6, 6, 2);
       else if (e.type === 'golfHit' && e.text.endsWith('hard')) this.burst(e.at, y + 0.1, [0x7fae4a, 0xc9b27a, 0xffffff], 14, 3, 9);
       else if (e.type === 'golfLost') this.burst(e.at, (e.y ?? y) + 0.2, this.sim.world.zoneAt(e.at).id === 'warzone' ? [0xff8a1f, 0xffd54a, 0xff3b30] : [0xffffff, 0xd9eef7, 0x8ec9e6], 34, 3.5, 9, 1);
-      else if (e.type === 'glint') this.burst(e.at, y + 1.4, [0xffd23f, 0xfff2b0, 0xffffff], 40, 4, 1.5, 1.3);
+      else if (e.type === 'mushroomBurst') {
+        if (dist(e.at, me.pos) < MUSHROOM_PUFF_RANGE) this.burst(e.at, y + 0.6, [0x8a7a4a, 0xb9a870, 0x5f5534], 50, 2.2, -0.3, 2.2);
+      } else if (e.type === 'glint') this.burst(e.at, y + 1.4, [0xffd23f, 0xfff2b0, 0xffffff], 40, 4, 1.5, 1.3);
       else if (e.type === 'crown') this.burst(e.at, y + 1.2, [0xffd23f, 0xfff2b0], 24, 3, 3);
       else if (e.type === 'block') this.burst(e.at, y + 1.1, [0xfff2b0], 10, 4, 6);
       else if (e.type === 'bikeEnd') this.burst(e.at, y + 0.5, [0x1f9e8f, 0xc9d1d9, 0x2b2b33], 34, 4, 9, 1.6);

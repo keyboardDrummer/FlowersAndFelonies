@@ -184,7 +184,7 @@ Everything a game pays is **base × zone multiplier** for its type of game (`zon
 | Keep-up catch | 4 × min(streak + 1, 3), to both the passer and the catcher | cooperative safe |
 | Deer killed | 60, to every player within 22 m and every archer whose shot it dodged in the last 2 s | cooperative safe |
 | Telekleptomania | from everyone within 20 m of the thief with the coin magnet, every 2 s: up to 20 each, less the further away they are, nothing after 8 s in one place. Whoever takes the magnet takes all it stole | competitive risky |
-| Mushroom | 50 to whoever finishes picking it first (5 s) | competitive safe |
+| Mushroom | 20 + 230 · ripe², where ripe goes from 0 to 1 in 120 s (78 halfway, 149 at three quarters, 250 at the end), to whoever finishes picking it first (5 s). After that it bursts: nothing | competitive safe |
 | Golf | 200, 120, 80, then 40 for each next one in the hole before time is up. A hole takes about 1.5 minutes with bots (countdown 15 s, first ball in after 50 s, last call 30 s), so 6 players share up to 520 a hole: about 55 a minute each. In a full game a bot earns about 70 a minute of golf at the start and in the average zone, the walk to the tee included | competitive safe |
 | Kill on a devil's quest | from the victim: 20% of their coins, at least 20 and at most 100 (see *Theft*) | competitive dangerous |
 | Angel kills or disarms a devil | from the devil: 60 | competitive dangerous |
