@@ -69,6 +69,7 @@ import { BoneBot } from './boneBot';
 import { Decorator } from './decorator';
 import { decorSpec } from './decorations';
 import { bestShop, Keeper } from './keepers';
+import { Forager } from './forager';
 import { Golfer } from './golfer';
 import { Kiter } from './kiter';
 import { Trader } from './trader';
@@ -127,7 +128,6 @@ import {
 import { priceAt, priceMin } from './shops';
 import type { RitualKind } from './sim';
 import { GONDOLA_RAIL } from './zeppelin';
-import type { Mushroom } from './mushrooms';
 import {
   CROWN_HUNT,
   CROWN_REACH,
@@ -436,9 +436,9 @@ export const PREFERENCE = {
 
 /** Chance that it hides from a devil it spots (and, leading a survival, that it lies low), unless its own caution is set. */
 export const CAUTION: Lean = { peaceful: 0.7, aggressive: 0.3 };
-/** Chance that it drops what it is doing for a mushroom it sees (one roll per mushroom): that is a race for yourself.
- * Low, because many bots see each one: at 1 and 0.7, 40 bots took every mushroom within half a minute and people hardly saw any. */
-export const MUSHROOM_WISH: Lean = { solo: 0.3, team: 0.1 };
+/** Chance that it cares for a mushroom it sees (one roll per mushroom, see forager.ts): that is a game for yourself.
+ * Not too high, because many bots pass by each one, and people should find some too. */
+export const MUSHROOM_WISH: Lean = { solo: 0.4, team: 0.15 };
 
 /** Where a bot last saw (or heard) another player, and how they were moving. */
 interface Sighting {
@@ -734,6 +734,8 @@ export class BotBrain {
   private nextBuildAt: number;
   /** Runs the shops it built, and builds in villages. */
   readonly keeper: Keeper;
+  /** Remembers the mushrooms it found, and picks them when they are ripe. */
+  readonly forager: Forager;
   /** Flies kites at storms, with others. */
   readonly kiter: Kiter;
   /** Brings crates of goods from town to town, and robs those who do. */
@@ -825,8 +827,6 @@ export class BotBrain {
   private stoneFor: { id: number; until: number; drawing: boolean } | null = null;
   /** One roll per devil quest: whether to hide from it. */
   private hideRolls = new Map<string, boolean>();
-  /** One roll per mushroom seen: whether to race for it. */
-  private mushroomRolls = new Map<number, boolean>();
   /** One roll per opponent: whether it stuns them when it has only the slingshot. */
   private stunRoll: { id: number; wants: boolean } | null = null;
   /** The pigeon it is after during a shoot, and where it stands to shoot it. */
@@ -881,6 +881,7 @@ export class BotBrain {
     this.nextBuildAt = sim.time + rng.range(0, BUILD_EVERY);
     this.nextShopAt = sim.time + rng.range(0, SHOP_EVERY);
     this.keeper = new Keeper(this, new Rng(player.id * 7919 + 3));
+    this.forager = new Forager(this, new Rng(player.id * 6151 + 11), lean(MUSHROOM_WISH, this.personality));
     this.kiter = new Kiter(this, new Rng(player.id * 7907 + 5));
     this.trader = new Trader(this, new Rng(player.id * 7877 + 9));
     this.golfer = new Golfer(this, new Rng(player.id * 7883 + 11));
@@ -902,6 +903,7 @@ export class BotBrain {
       this.thinkTimer = THINK_INTERVAL;
       this.perceive();
       this.bones.look();
+      this.forager.look();
       this.checkStuck();
       this.maybeAnswerDuel();
       this.maybeJoinSurvival();
@@ -1496,8 +1498,8 @@ export class BotBrain {
       return 'shoot';
     }
     if (this.team) return 'herd';
-    // A mushroom in sight: drop what it is doing and race for it, unless it is keeping a ball up.
-    if (!this.only && !(this.goal?.kind === 'ball' && dist(p.pos, this.goal.field.arena.center) < this.goal.field.arena.radius) && this.seenMushroom()) return 'mushroom';
+    // A mushroom it found is about ripe: drop what it is doing and pick it, unless it is keeping a ball up.
+    if (!this.only && !(this.goal?.kind === 'ball' && dist(p.pos, this.goal.field.arena.center) < this.goal.field.arena.radius) && this.forager.wants()) return 'mushroom';
     if (this.stealing()) return 'steal';
     const valid = this.goalValid();
     if (valid && this.goal?.kind === 'hunt' && this.sim.time >= this.crowdedAt && this.seenAtFlowers() >= BLOOM_COMFORT) {
@@ -3671,23 +3673,6 @@ export class BotBrain {
 
   // ---- mushrooms and deer -----------------------------------------------------
 
-  /** The nearest mushroom it can see and cares for, if any. */
-  private seenMushroom(): Mushroom | undefined {
-    const p = this.player;
-    let best: Mushroom | undefined;
-    for (const m of this.sim.mushrooms) if (this.sim.canSeeMushroom(p, m) && this.wantsMushroom(m) && (!best || dist(p.pos, m.pos) < dist(p.pos, best.pos))) best = m;
-    return best;
-  }
-
-  private wantsMushroom(m: Mushroom): boolean {
-    let wants = this.mushroomRolls.get(m.id);
-    if (wants === undefined) {
-      if (this.mushroomRolls.size > 50) this.mushroomRolls.clear();
-      this.mushroomRolls.set(m.id, (wants = this.rng.next() < lean(MUSHROOM_WISH, this.personality)));
-    }
-    return wants;
-  }
-
   /** Whose pocket it is after, until when; and when it looks for the next one. */
   private stealFrom: { id: number; until: number } | null = null;
   private nextStealAt = 0;
@@ -3767,10 +3752,10 @@ export class BotBrain {
     return this.stunRoll.wants;
   }
 
-  /** Runs to the mushroom it sees, sprinting while it can, and picks it. */
+  /** Goes to the mushroom it is off to pick, sprinting while it can, and picks it. */
   private chaseMushroom(input: PlayerInput) {
     const p = this.player;
-    const m = this.seenMushroom();
+    const m = this.forager.going;
     if (!m) return;
     const d = dist(p.pos, m.pos);
     if (d > PICK_RANGE - 0.4) this.moveTo(input, m.pos, d > 3 && p.stamina > 0.5 && !p.exhausted);

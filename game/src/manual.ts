@@ -224,10 +224,13 @@ import {
   CROWN_VEIL,
 } from './sim/crown';
 import {
-  COINS_PER_MUSHROOM,
+  MUSHROOM_COINS_MAX,
+  MUSHROOM_COINS_MIN,
   MUSHROOM_DELAY,
   MUSHROOM_PICK_TIME,
   MUSHROOM_SECONDS,
+  mushroomCoins,
+  mushroomNoticeRange,
   mushroomSightRange,
 } from './sim/mushrooms';
 import { buildingTag, pct, r1 } from './buildings/format';
@@ -343,7 +346,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
     title: 'Basics',
     html: () => `
       <p>Flowers &amp; Felonies is one big landscape full of small games that everyone plays at the same time. You walk from
-      game to game: <b>flower hunts</b>, <b>pigeon shoots</b>, <b>hide and seek</b>, <b>golf</b> and <b>keep-up fields</b>, chase <b>mushrooms</b>, herd <b>deer</b>, plus <b>totems</b> that hand out
+      game to game: <b>flower hunts</b>, <b>pigeon shoots</b>, <b>hide and seek</b>, <b>golf</b> and <b>keep-up fields</b>, search the woods for <b>mushrooms</b>, herd <b>deer</b>, plus <b>totems</b> that hand out
       quests to fight or to stop fights. AI players play by the same rules as you and fill the free places.
       They only attack when a kill pays them coins: on a devil's or angel's quest, in a duel or a revenge, or for a survivor's bounty. One exception: an armed lone wolf kills you when you crowd it (see <i>Flower hunt</i>).</p>
       <p>There are no teams: everyone plays for themselves. Your goal is to earn <b>coins</b> (◉). They are your score: they show on your
@@ -372,7 +375,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
       <h4>On the map</h4>
       <ul class="legend">
         <li>${iconTag('flower')}Flowers: only the ones you can see right now, in their own colours. Their blooms are not on the map</li>
-        <li>${iconTag('mushroom')}Mushroom: only while you can see it</li>
+        <li>${iconTag('mushroom')}Mushroom: only while you are close to it. Remember where it grows</li>
         <li>${iconTag('deer')}Deer: only while you can see them</li>
         <li>${iconTag('crate')}Crates of goods: at the towns that have some to trade, and any that lies on the ground close to you</li>
         <li>${iconTag('pigeon')}Pigeon shoot: where a flock of pigeons is now</li>
@@ -473,7 +476,8 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <tr><th></th><th>Rank 0</th><th>Rank 4</th><th>Rank ${MAX_RANK}</th></tr>
         <tr><th colspan="4" class="skill-name">Sight</th></tr>
         ${rankRow('See flowers in the open', sightRange, 'm')}
-        ${rankRow('See mushrooms', mushroomSightRange, 'm')}
+        ${rankRow('Spot mushrooms, faintly', mushroomSightRange, 'm')}
+        ${rankRow('See mushrooms clearly', mushroomNoticeRange, 'm')}
         ${rankRow('See deer', deerSightRange, 'm')}
         ${rankRow('See flowers hidden in bushes', hiddenSightRange, 'm')}
         ${rankRow('Make out a pigeon among the leaves', pigeonSightRange, 'm')}
@@ -554,15 +558,16 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>Sprinting over a flower in the open tramples it, whoever it was meant for.</li>
       </ul>
       <h4>${iconTag('mushroom')}Mushrooms</h4>
-      <p>A red mushroom with white spots is worth ${COINS_PER_MUSHROOM} coins (×1). There are only a few at a time, and each one comes up
-      <b>where nobody is</b>: the place furthest from every living player. Their bright caps glow, so you see them from twice as far as a
-      flower, but rarely from where the crowd is.</p>
+      <p>Mushrooms grow <b>close to trees</b>, and they are hard to spot: brown and green, and from afar only a faint shape. Find one, and
+      then pick it at just the right time. It swells and reddens as it ripens: from ${MUSHROOM_COINS_MIN} coins (×1) when it comes up to ${MUSHROOM_COINS_MAX} after
+      ${MUSHROOM_SECONDS} s. Then it <b>bursts</b>, and is worth nothing.</p>
       <ul>
-        <li>Hold <kbd>E</kbd> for ${MUSHROOM_PICK_TIME} s to pick it, longer than a flower. Letting go, walking off or being stunned means starting over.</li>
+        <li>Most of its worth comes at the end: halfway it is worth ${Math.round(mushroomCoins(0.5))}, at three quarters ${Math.round(mushroomCoins(0.75))}. Once you are close, the screen tells what it is worth and when it bursts. In its last seconds it trembles.</li>
+        <li>Hold <kbd>E</kbd> for ${MUSHROOM_PICK_TIME} s to pick it, so start in time. What it is worth when you finish is what you get. Letting go, walking off or being stunned means starting over.</li>
         <li>Several players can pick the same one: whoever finishes first has it. You cannot pick one from a bike.</li>
-        <li>One that nobody picks rots after ${MUSHROOM_SECONDS} s. After a mushroom is picked or rots, the next comes up ${MUSHROOM_DELAY} s later.</li>
-        <li>To find them, roam the empty parts of the land, and be fast once you see one: skates are good for that, straight across the open.</li>
-        <li>AI players let most mushrooms they see be, soloists less so than team players. The others they race for, unless they are on a quest or keeping a ball up.</li>
+        <li>So stay and guard it, or leave, remember the place, and come back in time. Someone who hangs around a tree may well give it away.</li>
+        <li>After a mushroom is picked or bursts, another comes up elsewhere ${MUSHROOM_DELAY} s later, never where someone would see it appear.</li>
+        <li>AI players let many mushrooms be, team players more than soloists. The others they remember, and they come back when they think it is ripe enough: some early, some at the last moment. With someone else close to it, they pick it right away.</li>
       </ul>
       <h4>${iconTag('deer')}Herding</h4>
       <p>Herds of ${HERD_SIZE} deer hop and graze on the land. There is no totem and no clock: find a herd and hunt it. Every deer killed pays
@@ -1034,7 +1039,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <tr><th>Flower hunt</th><th></th></tr>
         <tr><td>Pick a flower</td><td class="pts">+${COINS_PER_FLOWER}</td></tr>
         <tr><th>Mushrooms</th><th></th></tr>
-        <tr><td>Pick a mushroom</td><td class="pts">+${COINS_PER_MUSHROOM}</td></tr>
+        <tr><td>Pick a mushroom</td><td class="pts">+${MUSHROOM_COINS_MIN} to ${MUSHROOM_COINS_MAX}, the riper the more</td></tr>
         <tr><th>Trade</th><th></th></tr>
         <tr><td>Bring a crate of goods to a town ${CRATE_DISTANCE} m away (further pays more)</td><td class="pts">+${COINS_PER_CRATE}</td></tr>
         <tr><th>Herding</th><th></th></tr>

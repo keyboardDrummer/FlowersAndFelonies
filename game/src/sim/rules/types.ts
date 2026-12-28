@@ -293,6 +293,7 @@ export type EventType =
   | 'post'
   | 'pick'
   | 'mushroom'
+  | 'mushroomBurst'
   | 'deer'
   | 'glass'
   | 'trample'
