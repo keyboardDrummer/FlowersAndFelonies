@@ -1,3 +1,4 @@
+import { Lookout } from './lookout';
 import './style.css';
 import * as THREE from 'three';
 import { Music, Sfx } from './audio';
@@ -12,7 +13,7 @@ import { MonumentPanel } from './monument';
 import { TownPanel } from './town';
 import { WaypointPanel } from './waypoint';
 import { RoadPlan } from './roadPlan';
-import { isWaypoint } from './sim/shacks';
+import { HORN_RANGE, isWaypoint } from './sim/shacks';
 import { ContractMenu } from './contractMenu';
 import { shotStats, weaponClass } from './sim/weapons';
 import { zeppelinOnLine } from './sim/zeppelin';
@@ -737,6 +738,7 @@ function run(
 }
 
 const swing = new Swing();
+const lookout = new Lookout();
 
 /** How close (in radians) a pigeon must be to your line of aim for the shot to go to its height. */
 const PIGEON_AIM_HELP = 0.12;

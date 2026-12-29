@@ -121,6 +121,7 @@ import {
 import type { Zone } from './zones';
 import { bootSpec } from './boots';
 import {
+  HORN_RANGE,
   isShop,
   Shack,
   SHACK_COST,

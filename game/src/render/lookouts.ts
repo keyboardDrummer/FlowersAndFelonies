@@ -1,9 +1,44 @@
 /** Flares over what lookouts warned about, and the glint of binoculars that point at you. */
 import * as THREE from 'three';
 import type { Vec2 } from '../sim/math';
-import { dist } from '../sim/math';
+import { dist, wrapDX, wrapDZ } from '../sim/math';
+import { SPY_HALF } from '../sim/shacks';
 import type { Sim } from '../sim/sim';
 import type { Player } from '../sim/rules';
+
+/** The two round pictures: how big, and how far from the middle, against the height of the screen. */
+const LENS_R = 0.4;
+const LENS_X = 0.27;
+/** The camera's field of view (degrees, up and down) with which the lenses show SPY_HALF to either side. */
+export const SPY_FOV = (2 * Math.atan((Math.tan(SPY_HALF) * 0.5) / (LENS_R + LENS_X)) * 180) / Math.PI;
+
+/** The dark around the lenses, with a small mark in the middle. */
+export function makeLenses(): HTMLDivElement {
+  const el = document.createElement('div');
+  el.className = 'lenses';
+  const lens = (x: number, r: number, fill: string) => `<circle cx="${x * 100}" cy="0" r="${r * 100}" fill="${fill}"/>`;
+  const both = (r: number, fill: string) => lens(-LENS_X, r, fill) + lens(LENS_X, r, fill);
+  el.innerHTML = `<svg viewBox="-50 -50 100 100"><defs><mask id="lens-holes"><rect x="-500" y="-60" width="1000" height="120" fill="#fff"/>${both(LENS_R, '#000')}</mask></defs>
+    <rect x="-500" y="-60" width="1000" height="120" fill="#07080a" mask="url(#lens-holes)"/>
+    <path d="M-3 0H-1M1 0H3M0 -3V-1M0 1V3" stroke="#fff" stroke-opacity="0.75" stroke-width="0.3" fill="none"/></svg>`;
+  return el;
+}
+
+/** Binoculars held to the eyes of a character, looking along +z from the middle of its head. */
+export function buildBinoculars(): THREE.Object3D {
+  const g = new THREE.Group();
+  const dark = new THREE.MeshLambertMaterial({ color: 0x24262b });
+  const glass = new THREE.MeshBasicMaterial({ color: 0xbfe4ff });
+  for (const x of [-0.1, 0.1]) {
+    const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.07, 0.26, 12), dark);
+    tube.rotation.x = Math.PI / 2;
+    tube.position.set(x, 0, 0.42);
+    const lens = new THREE.Mesh(new THREE.CircleGeometry(0.08, 12), glass);
+    lens.position.set(x, 0, 0.552);
+    g.add(tube, lens);
+  }
+  return g;
+}
 
 const FLARE_COLOR = 0xff3524;
 /** It climbs to this height, this fast (seconds). */
@@ -38,7 +73,9 @@ export class LookoutViews {
       fv.star.position.y = FLARE_HEIGHT * (1 - (1 - up) ** 2);
       fv.star.scale.setScalar((1 + 0.18 * Math.sin(time * 17)) * Math.max(0.2, fade));
       fv.beam.scale.y = Math.max(0.01, fv.star.position.y);
-      (fv.beam.material as THREE.MeshBasicMaterial).opacity = (0.4 + 0.08 * Math.sin(time * 11)) * fade;
+      // (Right next to it the beam would fill the screen.)
+      const far = Math.max(0.12, Math.min(1, (dist(me.pos, f.pos) - 6) / 24));
+      (fv.beam.material as THREE.MeshBasicMaterial).opacity = (0.4 + 0.08 * Math.sin(time * 11)) * fade * far;
     }
     for (const [id, fv] of this.flares) {
       if (sim.flares.some((f) => f.id === id)) continue;
@@ -58,9 +95,11 @@ export class LookoutViews {
       g.visible = !!p;
       if (!p) return;
       const at = this.near(p.pos);
-      g.position.set(at.x, sim.footing(p) + 1.6, at.z);
+      // Just in front of the lenses, or the head would hide it.
+      const d = dist(p.pos, me.pos);
+      g.position.set(at.x + (wrapDX(me.pos.x - p.pos.x) / d) * 1.2, sim.footing(p) + 1.5, at.z + (wrapDZ(me.pos.z - p.pos.z) / d) * 1.2);
       // About as big on the screen from any distance.
-      g.scale.setScalar(dist(p.pos, me.pos) * (0.035 + 0.015 * Math.abs(Math.sin(time * 5))) + 0.4);
+      g.scale.setScalar(d * (0.06 + 0.04 * Math.abs(Math.sin(time * 5))) + 0.4);
     });
   }
 
@@ -78,8 +117,9 @@ export class LookoutViews {
     const c = document.createElement('canvas');
     c.width = c.height = 64;
     const x = c.getContext('2d')!;
-    const glow = x.createRadialGradient(32, 32, 0, 32, 32, 14);
+    const glow = x.createRadialGradient(32, 32, 0, 32, 32, 18);
     glow.addColorStop(0, '#ffffff');
+    glow.addColorStop(0.35, '#ffffff');
     glow.addColorStop(1, 'rgba(255, 255, 255, 0)');
     x.fillStyle = glow;
     x.fillRect(0, 0, 64, 64);
@@ -90,8 +130,8 @@ export class LookoutViews {
       x.rotate(turn);
       x.beginPath();
       x.moveTo(-31, 0);
-      x.quadraticCurveTo(0, -3, 31, 0);
-      x.quadraticCurveTo(0, 3, -31, 0);
+      x.quadraticCurveTo(0, -7, 31, 0);
+      x.quadraticCurveTo(0, 7, -31, 0);
       x.fill();
       x.restore();
     }

@@ -15,7 +15,7 @@ const DECK = 1.25;
 const FEET = 1.05;
 const RAIL = 0.9;
 
-/** A deck on four legs that stand a bit wider at the foot, with a ladder up one side, a rail, a small roof, and binoculars on a post. */
+/** A deck on four legs that stand a bit wider at the foot, with a ladder up one side, a rail and a small roof. */
 function tower(s: Site): THREE.Object3D {
   const d = s.damage;
   const beam = (a: THREE.Vector3, b: THREE.Vector3, r: number, color: number) => {
@@ -50,7 +50,9 @@ function tower(s: Site): THREE.Object3D {
     if (d > 1 && y > 2 && y < 3) continue;
     s.box(0.56, 0.05, 0.05, DARK, 0, y, FEET + 0.45 - (0.25 * y) / TOWER_DECK);
   }
-  s.add(new THREE.Mesh(new THREE.ConeGeometry(DECK * 1.5, 0.9, 4), lambert(s.color)), 0, TOWER_DECK + 2.7, 0, 0, Math.PI / 4, d * 0.05);
+  const roof = new THREE.Mesh(new THREE.ConeGeometry(DECK * 1.5, 0.9, 4), lambert(s.color));
+  roof.name = 'roof';
+  s.add(roof, 0, TOWER_DECK + 2.7, 0, 0, Math.PI / 4, d * 0.05);
   const sign = new THREE.Group();
   const pennant = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.7, 3), lambert(0xe0483a));
   pennant.rotation.z = -Math.PI / 2;
@@ -65,6 +67,8 @@ export const watchtowerModel: BuildingModel = {
   build: tower,
   base: () => new THREE.BoxGeometry(FEET * 2.3, 1.4, FEET * 2.3),
   signY: TOWER_DECK + 3.1,
+  // Not drawn for whoever stands under it (see WorldView.drawShacks): the camera is above it.
+  loose: ['roof'],
   // Anything this tall that leans as far as a shack would no longer stand under its deck.
   lean: 0.1,
   // While you place it: from where it can be climbed.
