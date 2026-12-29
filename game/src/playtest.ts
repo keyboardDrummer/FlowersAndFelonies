@@ -93,6 +93,11 @@ export const PLAYTESTS: Playtest[] = [
     help: 'Coins enough for the biggest monument (Z, then 8), and one of each material built by others, to read, donate to (E) or hack at with your axe.',
   },
   {
+    id: 'town',
+    label: 'Town chat',
+    help: 'You stand at a town square and belong to no town yet. Press E to see who does, and to join. Then Enter talks to everyone in the town. AI players do not answer; invite a friend for that.',
+  },
+  {
     id: 'watchtower',
     label: 'Watchtower',
     help: 'Your village and the one across the field are at war, and you have a watchtower. Climb it (X), take up the binoculars (E) and look around with the mouse. Blow the horn (F or click) when you see devils coming: a flare rises where you look, and armed bots of your village may go there. Build another one with Z, then =.',
@@ -202,6 +207,8 @@ function setUp(id: string, sim: Sim, opts: PlaytestOptions): PlaytestRun {
       return bikeTest(sim, opts);
     case 'monument':
       return monumentTest(sim, opts);
+    case 'town':
+      return townTest(sim, opts);
     case 'watchtower':
       return watchtowerTest(sim, opts);
     case 'crystal':
@@ -477,6 +484,18 @@ function warTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
       run.step(dt);
     },
   };
+}
+
+// ---- towns ------------------------------------------------------------------------
+
+/** The villages at war, and you at the square of the nearest, still in no town. */
+function townTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
+  const run = warTest(sim, opts);
+  const { me } = run;
+  const square = sim.shacks.filter((s) => s.kind === 'town').sort((a, b) => dist(a.pos, me.pos) - dist(b.pos, me.pos))[0];
+  me.village = undefined;
+  me.pos = add(square.pos, v(-1.5, -1.5));
+  return run;
 }
 
 // ---- watchtowers ------------------------------------------------------------------

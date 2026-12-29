@@ -25,7 +25,7 @@ export class HumanInput {
   private ritual: { kind: NonNullable<PlayerInput['ritual']>; friends?: string[] } | undefined;
   enabled = false;
   /** A shop click waiting to be sent with the next input: buy an item, or put one on or off. */
-  private shopAction: { buy?: string; wear?: string; arm?: Weapon; setPrice?: number; scry?: ScryOrder; stopScry?: true; setFee?: number; boots?: Boot; build?: BuildOrder; decorate?: DecorOrder; donate?: Donation; payUpkeep?: Donation; buyVehicle?: VehicleKind; contract?: ContractOrder; takeContract?: number } = {};
+  private shopAction: { buy?: string; wear?: string; arm?: Weapon; setPrice?: number; scry?: ScryOrder; stopScry?: true; setFee?: number; say?: string; joinTown?: number; boots?: Boot; build?: BuildOrder; decorate?: DecorOrder; donate?: Donation; payUpkeep?: Donation; buyVehicle?: VehicleKind; contract?: ContractOrder; takeContract?: number } = {};
   /**
    * Placing a shack: which one, how far it is turned from facing you, and whether it can stand there
    * (kept up to date by the game loop). F or a click builds it; the wheel and Z turn it. After a waypoint you go on
@@ -123,6 +123,19 @@ export class HumanInput {
   }
 
   /** Pay for a look into the crystal ball you stand at, or stop looking. */
+  say(text: string) {
+    this.shopAction.say = text;
+  }
+
+  joinTown(square: number) {
+    this.shopAction.joinTown = square;
+  }
+
+  /** No key counts as held down anymore. */
+  letGo() {
+    this.keys.clear();
+  }
+
   scry(o: ScryOrder) {
     this.shopAction.scry = o;
   }

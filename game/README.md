@@ -153,6 +153,7 @@ All zones are 320 × 320 m, alone and as a square of the mixed world. The start 
 | G | Sense your friends: whether they are in this game, and a compass to each of them (also T, then 4) |
 | B | Rituals (keep still): call for a duel with anyone or friends only (1/2), or during a duel sense your opponent; find the nearest devil, or the nearest bloom |
 | Y | Close to a storm: your kite up or down. One pulls a light storm along, a big storm takes four on one side |
+| Enter | Talk to everyone in your town |
 | J | Contracts: take one that hangs here, or make one to protect or kill |
 | Z | Build (1 to 9: shacks, a waypoint, a teleporter, a monument, a town square; 0: decorations; -: a crystal ball; =: a watchtower): then F or click places it, the wheel or Z turns it, X cancels |
 | M | Music on or off |
@@ -450,6 +451,10 @@ Players build roads (`src/sim/roads.ts`) out of waypoints, which are buildings l
 | --- | --- |
 | Town square | 200 coins (`src/buildings/townSquare.ts`, `src/sim/rules/towns.ts`). Whoever builds it names the town: at most 24 characters, and no two towns have the same name. That is the only way a village gets a name |
 | Profit | Every shop within 20 m earns its owner 5% more on each sale, whoever built the square. Customers pay the same |
+| Belonging | People join a town with E at its square (within 3.5 m) and leave it there too, in every zone; one town at a time, for free, until the square comes down. Whoever founds a town is in it. Bots belong to where they shop, in Frozen Hell only (`src/sim/rules/townsfolk.ts`, `src/townHall.ts`; for bots `src/sim/rules/war.ts`) |
+| Town chat | Enter: a line of at most 120 characters to everyone in your town, wherever they are, also as a ghost (`src/chat.ts`). It fades after 12 s; while you type the last 10 stay. The last 30 of each town are kept. One line per half second. Muting someone works on your own screen, for as long as the game lasts. The lines go to every browser in the game, which shows only those of your town: not a place for secrets |
+| Horn | The horn of a watchtower within 45 m of the square puts one line in the chat: how far and which way from the square to look |
+| Name tags | "your town" stands behind the name of whoever is in your town |
 | Distance | Town squares keep 50 m apart |
 | Roads | It is a waypoint too: roads run to it |
 | Coming down | 3 hits; lightning does it no harm. It has no upkeep. A devil gets 100. The name goes with it |
@@ -646,6 +651,7 @@ bird in flight, and it takes up to 0.8 s extra to line up the next one, so human
 - `src/sim/weapons.ts`, `src/shack.ts`, `src/render/weapons.ts`: the weapons and shield, what a shack sells, and the weapon models; `src/sim/shacks.ts`: what holds for every shack.
 - `src/sim/monuments.ts`, `src/monument.ts`, `src/render/monuments.ts`: monuments' numbers, their window and their model.
 - `src/sim/rules/crystalBalls.ts`, `src/crystalBall.ts`: looking into crystal balls, and their window.
+- `src/sim/rules/townsfolk.ts`, `src/townHall.ts`, `src/chat.ts`: who belongs to a town, the window at its square, and the town chat.
 - `src/sim/rules/lookouts.ts`, `src/lookout.ts`, `src/render/lookouts.ts`: watchtowers: who is on one, the binoculars, the horn and its flares.
 - `src/sim/rules/waypoints.ts`, `src/waypoint.ts`: the upkeep of waypoints, and its window.
 - `src/buildings/`: every kind of building in a file of its own: its price and rules, what bots do with it, its place in the menus, on the map and in the manual, and what it sells; next to it (`.model.ts`) how it looks. To add a building, write those two files and add a line to `index.ts` and to `models.ts`.

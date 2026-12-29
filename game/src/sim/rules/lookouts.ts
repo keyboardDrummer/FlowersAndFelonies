@@ -127,6 +127,7 @@ export class LookoutRules extends OnSim {
     if (!this.spies(p, at) || this.hornWait(s) > 0) return;
     this.flares.push({ id: this.nextFlareId++, pos: wrap(at), tower: s.id, from: { ...s.pos }, at: this.time, until: this.time + FLARE_SECONDS });
     this.log('horn', `${p.name} blew the horn of the watchtower`, 'bad', [p.id], s.pos);
+    this.hornNews(p, s.pos, at);
   }
 
   /** Whether a player has this spot in their binoculars. (What stands in between does not count.) */
