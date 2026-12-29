@@ -370,7 +370,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
       </ul>
       <h4>Reading the screen</h4>
       <ul>
-        <li><b>Top middle</b>: what you are doing, the time left, and where to go next.</li>
+        <li><b>Top middle</b>: what is going on around you, in one line: what it is, what to do, and the time left. <kbd>H</kbd> opens this manual at the part about it.</li>
         <li><b>Top right</b>: the leaderboard, by coins.</li>
         <li><b>Bottom left</b>: your stamina and Sixth sense bars, and your coins.</li>
         <li><b>Bottom right</b>: the minimap, north up. For the whole map, look into a <b>crystal ball</b> (see <i>Shacks</i>).</li>
@@ -464,7 +464,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <tr><td><kbd>M</kbd></td><td>Music on or off.</td></tr>
         <tr><td><kbd>N</kbd></td><td>Radio: the next station (<kbd>Shift</kbd>+<kbd>N</kbd>: the next song on this station). Buy more songs at a market.</td></tr>
         <tr><td><kbd>L</kbd></td><td>How sharp the picture is: automatic (as sharp as your graphics card keeps up with), sharp, normal or fast. Less sharp runs smoother on big screens.</td></tr>
-        <tr><td><kbd>H</kbd></td><td>Open or close this manual.</td></tr>
+        <tr><td><kbd>H</kbd></td><td>Open or close this manual. It opens at whatever the line at the top is about.</td></tr>
         <tr><td><kbd>P</kbd></td><td>Pause, only when you play alone: a shared game cannot be paused.</td></tr>
       </table>`,
   },
@@ -539,7 +539,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
     html: () => `
       <p>Sports are open to everyone: anyone can walk in and play, also after someone else started. Starting a game gives
       no special role or reward. Everyone carries a weapon, so a devil may still come by.</p>
-      <h4>${iconTag('flower')}Flower hunt</h4>
+      <h4 data-at="flowers">${iconTag('flower')}Flower hunt</h4>
       <p>Flowers grow in <b>blooms</b>: patches about ${2 * BLOOM_RADIUS} m across that travel over the land (${BLOOM_SPEED} m/s). Nothing marks a
       bloom, on the map or on the ground: you only see its flowers. There is nothing to start, and no time limit.</p>
       <ol>
@@ -559,7 +559,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         quieter, but one that is out to kill you already keeps after you for a while.</li>
         <li>Sprinting over a flower in the open tramples it, whoever it was meant for.</li>
       </ul>
-      <h4>${iconTag('mushroom')}Mushrooms</h4>
+      <h4 data-at="mushrooms">${iconTag('mushroom')}Mushrooms</h4>
       <p>Mushrooms grow <b>close to trees</b>, and they are hard to spot: brown and green, and from afar only a faint shape. Find one, and
       then pick it at just the right time. It swells and reddens as it ripens: from ${MUSHROOM_COINS_MIN} coins (×1) when it comes up to ${MUSHROOM_COINS_MAX} after
       ${MUSHROOM_SECONDS} s. Then it <b>bursts</b>, and is worth nothing.</p>
@@ -571,7 +571,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>After a mushroom is picked or bursts, another comes up elsewhere ${MUSHROOM_DELAY} s later, never where someone would see it appear.</li>
         <li>AI players let many mushrooms be, team players more than soloists. The others they remember, and they come back when they think it is ripe enough: some early, some at the last moment. With someone else close to it, they pick it right away.</li>
       </ul>
-      <h4>${iconTag('deer')}Herding</h4>
+      <h4 data-at="deer">${iconTag('deer')}Herding</h4>
       <p>Herds of ${HERD_SIZE} deer hop and graze on the land. There is no totem and no clock: find a herd and hunt it. Every deer killed pays
       ${COINS_PER_DEER} coins (×1) to <b>each</b> player within ${DEER_AWARE} m of it, so bring friends. It takes a <b>bow or a blade</b> to kill one: a shield will not do, and a stone from your slingshot only makes the herd run, away from you.</p>
       <ul>
@@ -588,7 +588,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li><b>Socialites</b>, the cooperative AI players, form teams of three to five to herd deer, with at least one bow or blade among them. If you are near their herd, they take you as part of the circle.
         One that shows you ${EMOTES.deer} asks you along: walk up to them within 20 s to join, and you get a ${EMOTES.welcome}. Just two of them will set off with you as the third, if one of you has a bow or a blade.</li>
       </ul>
-      <h4>${iconTag('pigeon')}Pigeon shoot</h4>
+      <h4 data-at="pigeons">${iconTag('pigeon')}Pigeon shoot</h4>
       <ol>
         <li>A <b>flock of ${PIGEONS_PER_SHOOT} pigeons</b> sits on top of the tree crowns in a wooded area, <b>spread out</b> over the trees
         within ${FLOCK_SPREAD} m, a pigeon or two a tree: while the pigeons around one shot are up in the sky, shoot at others. There is no totem and
@@ -609,7 +609,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>With a <b>melee weapon</b> (a blade or the shield) you cannot hunt: it takes the slingshot's place. A bow can hit pigeons too.</li>
         <li>Stones kill nobody, but a player they hit is stunned for a moment.</li>
       </ul>
-      <h4>${iconTag('magnet')}Telekleptomania</h4>
+      <h4 data-at="magnet">${iconTag('magnet')}Telekleptomania</h4>
       <p>One player is the <b>telekleptomaniac</b>: they sneak around with a coin magnet, which pulls the coins out of everyone's pockets from a distance. The others try to catch them. It goes anywhere on the map. Nobody gets hurt, and you can join or leave at any time.</p>
       <ol>
         <li>Press <kbd>E</kbd> at a coin magnet to put it on. For <b>${CROWN_VEIL} s nobody can see you</b>, and it steals nothing yet: run.</li>
@@ -625,7 +625,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>It robs everybody around, also those who only pick flowers. Walk away, or catch the thief.</li>
         <li>From when it is first taken, a magnet lasts <b>${CROWN_STAY / 60} minutes</b>, however often it changes hands. Then it disappears, and its last wearer keeps the loot. A new one comes up somewhere else, away from everyone.</li>
       </ul>
-      <h4>${iconTag('golf')}Golf</h4>
+      <h4 data-at="golf">${iconTag('golf')}Golf</h4>
       <p>Everyone hits their own ball at the same time, towards the same flag. <b>First in the hole wins</b>: strokes do not count. There are no lawns: hills, streams, trees and boulders are the course.</p>
       <ol>
         <li>Go to the <b>start</b>, the tee: a post with a big white ball in a green ring, under a bright <b>green</b> light. (The flag under the <b>red</b> light is the finish: you cannot join there.) Press <kbd>E</kbd> for a ball. The first one to do so starts a countdown of ${GOLF_COUNTDOWN} s, so that others can come. Then everyone tees off at once.</li>
@@ -641,7 +641,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>Get in the way: hit others' balls away with yours, stand in front of them, or stun someone in mid-swing with the slingshot.</li>
         <li>Nobody else can hit your ball with a club. Leave it alone for ${GOLF_GIVE_UP} s and it is taken away.</li>
       </ul>
-      <h4>${iconTag('ball')}Keep-up</h4>
+      <h4 data-at="keepup">${iconTag('ball')}Keep-up</h4>
       <ol>
         <li>Hold <kbd>E</kbd> at a keep-up post. It tosses a ball up to come down in front of you.</li>
         <li><b>Jump</b> (<kbd>Space</kbd>) into the ball to touch it. Standing, it falls past you. One ball per jump.</li>
@@ -674,19 +674,19 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
       killed (a devil's also when they are disarmed). A totem moves somewhere else when its quest is taken, and returns ${QUEST_TOTEM_RESPAWN} s later.
       Totems are not on your map until you have found one: you notice it when you get close enough (see <i>Sight</i>),
       or use the totem finding spell (<kbd>T</kbd>).</p>
-      <h4>${iconTag('devil')}Devil quest: hunt players</h4>
+      <h4 data-at="devil">${iconTag('devil')}Devil quest: hunt players</h4>
       <p>Hold <kbd>E</kbd> at a red devil totem: every kill <b>steals coins</b> from the victim while the quest runs: ${pct(STEAL_SHARE * KILL_LOOT)} of what they have, at most ${MAX_KILL_LOOT}. So hunt the rich: everyone's coins are on their name tag. Devils wear big red horns and a pointed tail, their eyes glow red and their name tag has a red rim.
         You need a weapon for that: a shield does not kill.
         Lose your weapon to a shield and you are a devil no more: the quest ends at once.</p>
       <p>Everyone who stands in its ring sets out <b>together</b>, and gets nothing for killing each other or for each other's shacks: see <a href="#war">Packs of devils</a>.</p>
-      <h4>${iconTag('angel')}Angel quest: hunt the devils</h4>
+      <h4 data-at="angel">${iconTag('angel')}Angel quest: hunt the devils</h4>
       <p>Hold <kbd>E</kbd> at a gold angel totem: every devil you kill, or disarm with a shield, loses up to <b>${COINS_PER_DEVIL}</b> coins to you while the quest runs. Angels wear a golden halo and white wings, and their name tag has a gold rim.
         Any weapon will do, and so will a shield.</p>
       <p>No devil in sight? The <b>devil finding ritual</b> (<kbd>B</kbd>, then its number, ${SENSE_COST.devil} Sixth sense): keep still for
         ${DEVIL_RITUAL_SECONDS} s, and a compass points to the nearest devil for ${DEVIL_COMPASS_SECONDS} s. Anyone can perform it, on a quest or not.
         Disarming a devil ends their quest: a good deed, and it is celebrated; disarming anyone else is not.
         Unless you are a devil yourself, a warning (and a gasp) tells you when a devil is within ${DEVIL_WARN_RANGE} m, even one you cannot see.</p>
-      <h4>${iconTag('survival')}Nobility: live off the others, together</h4>
+      <h4 data-at="nobility">${iconTag('survival')}Nobility: live off the others, together</h4>
       <p>Hold <kbd>E</kbd> at an orange nobility totem to seek nobility. Everyone sees the ring around the totem, and the call is
       heard some way off. When ${SURVIVAL_GATHER_SECONDS} s are up, everyone alive within ${SURVIVAL_RANGE} m of the totem who has no quest is a noble.</p>
       <ul>
@@ -713,7 +713,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>Nobody pays when time runs out, or when someone else kills one of you: the duel is over for both.</li>
         <li>Duelists wear a red headband. Losing a duel gives no revenge: you agreed to it.</li>
       </ul>
-      <h4>${iconTag('judge')}Revenge: only from the ghost world</h4>
+      <h4 data-at="revenge">${iconTag('judge')}Revenge: only from the ghost world</h4>
       <p>Killed by someone who was not on a devil quest? As a ghost, go to a <b>judge totem</b> instead of a revival totem and hold <kbd>E</kbd>
       (<kbd>T</kbd> senses the way). A judge wears a black robe and a white wig, with the scales of justice turning above:
       only ghosts can see them, there are fewer of them than devil totems, and they never run out or move. You come back to life there with a revenge quest on your killer, for ${REVENGE_SECONDS / 60} minutes, and a weapon (any but the shield).</p>
@@ -727,7 +727,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>The chance is gone once you come back to life at a revival totem, or your killer leaves the game.</li>
         <li>Avengers wear a red headband.</li>
       </ul>
-      <h4 id="law">${iconTag('law')}The law: revenge for someone else</h4>
+      <h4 id="law" data-at="law">${iconTag('law')}The law: revenge for someone else</h4>
       <p>Could you take revenge, but do you come back at a revival totem? Then a <b>law totem</b> appears there, a blue pillar with a constable's helmet, for ${LAW_TOTEM_SECONDS / 60} minutes. Everyone alive can see it.</p>
       <ul>
         <li>The first to press <kbd>E</kbd> there gets your revenge quest: ${REVENGE_SECONDS / 60} minutes to kill your killer, for up to <b>${REVENGE_REWARD}</b> of their coins. It works like a revenge, a weapon for the empty-handed included.</li>
@@ -736,7 +736,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
       </ul>
       <h4>Sneaking: hide from devils</h4>
       <p>Press <kbd>C</kbd> to sneak, and you are only seen by whoever keeps looking right at you. See <i>Sneaking</i>.</p>
-      <h4>${iconTag('revive')}Ghosts and revival</h4>
+      <h4 data-at="ghosts">${iconTag('revive')}Ghosts and revival</h4>
       <ul>
         <li>Anyone hit by a blade or an arrow becomes a <b>ghost</b> where they fell, and loses their quest. You lose
         your weapon (it may drop for others to take, see <i>Shacks</i>): you come back with only the slingshot.</li>
@@ -837,7 +837,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>Devils remember where they last saw or heard you and come looking. They stop and stare at the bushes and trees
         around that spot, starting in the direction you were going.</li>
       </ul>
-      <h4>Picking pockets</h4>
+      <h4 data-at="pockets">Picking pockets</h4>
       <ul>
         <li>Sneak up right behind someone who does not see you, and <b>hold <kbd>E</kbd></b> for ${STEAL_SECONDS} s. You take ${pct(STEAL_SHARE)} of their coins:
         at least ${STEAL_MIN} and at most ${STEAL_MAX}, if they have it.</li>
@@ -895,12 +895,12 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>${VILLAGE_SHOPS} shops or more close together are a <b>village</b>. With a <b>town square</b> it gets a name, which whoever builds the square chooses, and its shops earn ${pct(TOWN_BOOST - 1)} more (see <i>Town squares</i>). The whole map, in a crystal ball, shows the towns, and how dear each village is.</li>
         <li>Anyone can build in any village, next to a rival if they like. Shops of different kinds help each other, and a road brings people sooner.</li>
       </ul>
-      <h4 id="trade">${iconTag('crate')}Trade</h4>
+      <h4 id="trade" data-at="trade">${iconTag('crate')}Trade</h4>
       <p>Every town makes something of its own, such as cheese or garden gnomes, and other towns pay for it. Bring a crate from the square of one town to the square of
       another, and you are paid <b>${COINS_PER_CRATE} coins for every ${CRATE_DISTANCE} m</b> between them (×1; it goes by the zone where you sell it).</p>
       <ul>
         <li>A town with at least ${CRATE_SHOPS} shops puts out a crate every ${CRATE_EVERY} s, up to ${CRATE_STACK}, as long as there is another town. Take one with <kbd>E</kbd>: they are for everyone.</li>
-        <li>Walk onto the square of any other town, and the crate is sold. The line at the top tells what each town pays.</li>
+        <li>Walk onto the square of any other town, and the crate is sold. The line at the top tells which town pays the most, and which way it is.</li>
         <li>It takes <b>both hands</b>, and it is heavy: you cannot sprint, skate, fight, fly a kite or ride with it. A <b>road</b> does help. <kbd>E</kbd> puts it down.</li>
         <li><b>Anyone can rob you.</b> A stone that stuns you, or a blow that kills you, makes you drop it, and so does a skeleton that catches you. Then it is there for whoever takes it first, and whoever brings it to a town is paid, not you. So bring a friend with a weapon.</li>
         <li>A crate on the ground is gone after ${CRATE_LIES} s. When a town square comes down, its crates lie there for the taking.</li>
@@ -1101,9 +1101,17 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
   },
 ];
 
+/** A place in the manual: a page, and a heading on it (its data-at). */
+export interface ManualPlace {
+  page: string;
+  at?: string;
+}
+
 /** Builds the manual into its overlay and wires the tabs, close button and keys. */
 export class Manual {
   private el = document.getElementById('manual')!;
+  /** Where H opens it: at what is going on in the game (set by the game loop). Without that, where you left it. */
+  about: () => ManualPlace | null = () => null;
 
   constructor() {
     const nav = MANUAL_SECTIONS.map((s) => `<button data-tab="${s.id}">${s.title}</button>`).join('');
@@ -1146,12 +1154,20 @@ export class Manual {
     this.el.classList.add('open');
   }
 
+  /** Opens it at a place. */
+  openAt({ page, at }: ManualPlace) {
+    this.open(page);
+    if (at) this.el.querySelector(`[data-page="${page}"] [data-at="${at}"]`)?.scrollIntoView();
+  }
+
   close() {
     this.el.classList.remove('open');
   }
 
   toggle() {
-    if (this.isOpen) this.close();
+    if (this.isOpen) return this.close();
+    const place = this.about();
+    if (place) this.openAt(place);
     else this.open();
   }
 }

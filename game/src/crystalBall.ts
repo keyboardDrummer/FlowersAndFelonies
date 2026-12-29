@@ -8,9 +8,7 @@ const price = (coins: number) => (coins ? `◉&nbsp;${coins}` : 'free');
 
 /** What the prompt says at a crystal ball. */
 export const ballPrompt = (sim: Sim, s: Shack, me: Player) =>
-  s.owner === me.id
-    ? `Press <kbd>E</kbd> to look into your crystal ball, or to set its price <small>(${price(feeOf(s))})</small>`
-    : `Press <kbd>E</kbd> for ${s.owner < 0 ? 'the' : `${escapeHtml(s.ownerName)}'s`} crystal ball: a look at the whole map <small>(${price(sim.scryCost(me, s))})</small>`;
+  `<kbd>E</kbd>: see the whole map in ${s.owner === me.id ? 'your' : 'the'} crystal ball <small>(${price(s.owner === me.id ? feeOf(s) : sim.scryCost(me, s))})</small>`;
 
 /**
  * A crystal ball: E at one opens this window, where you pay for a look, or set the price if it is yours. The map itself is
