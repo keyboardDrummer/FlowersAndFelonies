@@ -119,6 +119,7 @@ The three zones of the [designer guide](../designerGuide.md#zones) are separate 
 | --- | --- | --- | --- |
 | Look | A bright spring day: blossom, petals, clouds | A desert cut by deep canyons, with green oases of acacias and palms, cacti and pillars of red rock | A frozen forest: fog, snow, ice crystals and rivers of lava |
 | Flower blooms / pigeon shoots / keep-up fields / coin magnets (telekleptomania) / golf courses | 3 / 3 / 3 / 1 / 1 | 1 / 1 / 3 / 4 / 1 | 1 / 1 / 1 / 4 / 1 |
+| Swift shoes (runner) | 1 | 1 | 1 |
 | Devil / angel / nobility totems | none | 1 / 1 / 1 | 5 (for packs) / 0 / 1 |
 | Solo safe games pay (flower hunt, pigeon shoot) | ×1 | ×1.5 | ×3 |
 | Herds of deer | 2 | 2 | 1 |
@@ -154,7 +155,7 @@ All zones are 320 × 320 m, alone and as a square of the mixed world. The start 
 | B | Rituals (keep still): call for a duel with anyone or friends only (1/2), or during a duel sense your opponent; find the nearest devil, or the nearest bloom |
 | Y | Close to a storm: your kite up or down. One pulls a light storm along, a big storm takes four on one side |
 | J | Contracts: take one that hangs here, or make one to protect or kill |
-| Z | Build (1 to 9: shacks, a waypoint, a teleporter, a monument, a town square; 0: decorations; -: a crystal ball): then F or click places it, the wheel or Z turns it, X cancels |
+| Z | Build (1 to 9: shacks, a waypoint, a teleporter, a monument, a town square; 0: decorations; -: a crystal ball; =: a watchtower): then F or click places it, the wheel or Z turns it, X cancels |
 | M | Music on or off |
 | N | Radio: the next station (Shift+N: the next song on this station) |
 | K | Debug mode on or off (only in your own private game or a playtest): shows the middle and the edge of each flower bloom (and on the map also where it is headed), every deer with a beam above it, red when it is cornered, every mushroom with a purple beam above it, every coin magnet with a red beam (pink while someone wears it), and every pigeon, Sight or not, with a marker over it that shows through the leaves (yellow sitting, orange landing, blue up in the sky), also on the map. Only in debug mode the maps show the other players too, and holding Tab shows a map of everything, whether you are dead or alive |
@@ -211,6 +212,24 @@ are in `src/sim/rules/golf.ts`, the bots in `src/sim/golfer.ts`, the keys and te
 | Moving on | The flag is the next tee, with a new flag 100 to 150 m on. After 3 holes, a hole nobody finishes, or 2 minutes without anyone at the tee, it moves at least 80 m away |
 | Map and screen | The map shows the start (a big ball on a tee, faded once you can no longer join), the finish (a smaller flag) and your own ball, never the balls of others: those would show where they are. Arrows point to your ball and the flag |
 | Playtest | `Golf` in the Playtests menu starts you at a tee, with five bots on their way |
+
+## Runner
+
+| Topic | What it does |
+| --- | --- |
+| Idea | One player is faster than everyone and is paid for staying free; everyone else can catch them, and whoever does has the prize. No arena, and nobody signs up. The rules and numbers are in `src/sim/rules/runners.ts` |
+| Start | E at the swift shoes puts up a stake of 500 coins (1000 in the warzone), and off they go. Nobody can catch or stun the runner in the first 5 s |
+| Speed | The runner is 25% faster, walking and sprinting. No sneaking for them: a light shows everyone where they are |
+| Stamina | Whatever their boots, the runner starts with a full bar (its length is their stamina skill). It comes back by 0.15 s of sprint per second, also while walking, and sprinting costs half: otherwise one player with a longer bar only has to wait until the runner is tired. Everyone else has the stamina of their own boots |
+| Pay | 10 coins every 2 s with someone alive and on foot within 25 m, double with one within 8 m; nothing after 4 s within 4 m of one place. Paid right away: new coins |
+| Catching | One touch (1.4 m between their middles) by anyone alive and on foot. They have the whole stake; the runner keeps what they earned. So a catch always pays the same, and a longer run loses the runner less |
+| Winning | Free for 90 s after the head start: the stake comes back |
+| Other ends | Dying, leaving, becoming a skeleton, or getting on a bike or zeppelin: whoever is closest, within 25 m, has the stake. With nobody there it comes back. New shoes come up elsewhere 15 s later, at least 20 m from every living player if there is room |
+| Stones | Stun the runner like anyone (0.7 s, and then not for 2 s) |
+| Why everyone | With a fixed group of chasers it was over once they were all behind the runner. Now whoever the runner comes across next can cut them off, and keeping clear of everyone pays nothing |
+| How often caught | Bots, full games with 40 on four maps of the start zone: 13 of 20 runs, after 60 s on average. With half of them in bought boots 13 of 21: following the runner is no use, so boots matter little |
+| Bots | `src/sim/runnerBot.ts`. In the shoes: the way with the most room, given how fast each of the others can come, close enough for the pay. The rest see a runner from 60 m, and 85% of those who are free go after them, five at a time at most. They go to where the runner will be before the runner is there, sling from 3 to 16 m, spread out around a runner close by whom they cannot cut off, and give up once the runner is 18 m past them |
+| Playtest | `Runner` in the Playtests menu: the shoes a few steps ahead of you, five bots around, and fifteen further off who play as usual until a runner comes by |
 
 ## Pigeon shoot
 
@@ -411,7 +430,7 @@ The orbs circling a revival totem show its charges.
 | Four buildings | Smithy (orange gable roof, chimney): sword, spear, great axe, shield, sword and shield. Bowyer (open stand, pointed green roof): bow, longbow, crossbow. Cobbler (round hut, teal roof): boots. Vehicle shop (hangar, round blue roof): bikes and zeppelins. (The market is under *Shops and clothes*) |
 | The builder's share | 17% (`SHACK_SHARE`) of what others spend there, at a smithy or bowyer 75% (`WEAPON_SHARE`), in coins; it adds up over sales and is paid in whole coins. Nothing for what you buy at your own |
 | Shop upkeep | The owner pays 8 coins a minute (`SHOP_UPKEEP`) for each shop, straight from their pocket, wherever they are, also as a ghost. When they cannot, they are warned, and it falls apart 60 s later (`SHOP_GRACE`) unless they have the coins by then; so does the shop of someone who left. Neutral shops have none. The rules are in `src/sim/rules/shops.ts` |
-| Lightning | Burns down shops only. Waypoints, teleporters, town squares, crystal balls and monuments it does no harm |
+| Lightning | Burns down shops only. Waypoints, teleporters, town squares, crystal balls, watchtowers and monuments it does no harm |
 | Three hits | Any blade or arrow from anyone but the builder takes one of its 3 hits; it looks worse after each (`src/buildings/models.ts`) and does not mend. A devil who brings one down gets +200: less than it costs, so building one for a friend to wreck never pays |
 | Only for the living | Ghosts do not see shacks and float through them. They are on the minimap and the whole map (in a crystal ball) as little houses (a white rim: yours) |
 | One thing at a time | What you buy takes the place of what you carry, and is yours until it wears out or you die: coming back to life, you have only the slingshot. A duel's lent sword stays in hand until the duel ends, then you hold what you bought |
@@ -475,6 +494,17 @@ Players build roads (`src/sim/roads.ts`) out of waypoints, which are buildings l
 | Cost | 200 coins, no upkeep, and lightning does it no harm. 3 hits bring it down; a devil gets +75 |
 | The price of a look | The owner sets it: 0 to 100 coins, 5 at first. They get all of it, and look for free. If they left the game it is free |
 | Bots | They put one at their towns, for 2 coins a look (`BOT_BALL_FEE`). They do not pay for a look themselves |
+
+### Watchtowers
+
+| Rule | Detail |
+| --- | --- |
+| The tower | 300 coins, no upkeep, and lightning does it no harm (`src/buildings/watchtower.ts`, `src/sim/rules/lookouts.ts`). Its deck is 11 m up, over the trees, with room for 2. X climbs up and down, 2 s each, for anyone but nobles. 3 hits bring it down: who is on it drops to the ground unharmed, and a devil gets +100 |
+| Binoculars | E on the deck. They reach 150 m, also through haze, but show only about 20° at a time. Flowers, deer, pigeons, mushrooms and totems in them are seen too. Sneaking players still cannot be spotted from further than 60 m |
+| The horn | F or click with the binoculars up: heard 170 m around, and a red flare stands for 25 s over the spot looked at. Everyone sees the flare. Every 15 s for each tower. Maps do not show it |
+| The glint | Whoever is in the binoculars sees them glint |
+| Fighting | The deck is a place to shoot from. Blades do not reach it from below, only from someone else on it. A slingshot stone makes a lookout drop the binoculars |
+| Bots | They do not build or climb towers. When the horn is blown by their village in Frozen Hell, armed bots without a quest within hearing may go to the flare: as likely as they are to defend the village |
 
 ### Monuments
 
@@ -635,6 +665,7 @@ bird in flight, and it takes up to 0.8 s extra to line up the next one, so human
 - `src/sim/weapons.ts`, `src/shack.ts`, `src/render/weapons.ts`: the weapons and shield, what a shack sells, and the weapon models; `src/sim/shacks.ts`: what holds for every shack.
 - `src/sim/monuments.ts`, `src/monument.ts`, `src/render/monuments.ts`: monuments' numbers, their window and their model.
 - `src/sim/rules/crystalBalls.ts`, `src/crystalBall.ts`: looking into crystal balls, and their window.
+- `src/sim/rules/lookouts.ts`, `src/lookout.ts`, `src/render/lookouts.ts`: watchtowers: who is on one, the binoculars, the horn and its flares.
 - `src/sim/rules/waypoints.ts`, `src/waypoint.ts`: the upkeep of waypoints, and its window.
 - `src/buildings/`: every kind of building in a file of its own: its price and rules, what bots do with it, its place in the menus, on the map and in the manual, and what it sells; next to it (`.model.ts`) how it looks. To add a building, write those two files and add a line to `index.ts` and to `models.ts`.
 - `src/net.ts`: browser-hosted multiplayer over WebRTC.

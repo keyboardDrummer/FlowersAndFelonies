@@ -18,6 +18,7 @@ import {
   COINS_PER_FLYING_PIGEON,
   COINS_PER_PASS,
   COINS_PER_PIGEON,
+  COINS_PER_RUN,
   DUEL_STAKE,
   emptyInput,
   EventKind,
@@ -34,6 +35,7 @@ import {
   Player,
   REVENGE_REWARD,
   RULES,
+  RUN_STAKE,
   SimEvent,
   SURVIVAL_PAY,
   TotemKind,
@@ -72,6 +74,8 @@ export function payIn(zone: Zone) {
     // For every CRATE_DISTANCE it was brought.
     crate: zonePay(zone, 'competitiveRisky', COINS_PER_CRATE),
     golf: GOLF_PAY.map((pay) => zonePay(zone, 'competitiveSafe', pay)),
+    run: zonePay(zone, 'competitiveRisky', COINS_PER_RUN),
+    runStake: zonePay(zone, 'competitiveRisky', RUN_STAKE),
     deer: zonePay(zone, 'cooperativeSafe', COINS_PER_DEER),
     glass: zonePay(zone, 'competitiveSafe', COINS_PER_GLASS),
     // What is taken from other players, at most (see takeCoins).
@@ -94,6 +98,7 @@ export interface SimOptions {
   ballFields?: number;
   crowns?: number;
   golf?: number;
+  runs?: number;
   totems?: Partial<Record<TotemKind, number>>;
   storms?: StormKind[];
   /** False: no bone curse, whatever the zone. */
@@ -151,6 +156,7 @@ export class Sim {
     this.setUpUpkeep(seed);
     this.setUpCurses(seed, opts);
     this.setUpGolf(seed, opts);
+    this.setUpRuns(seed, opts);
   }
 
   /** What everything pays at a spot: what its zone pays (see payIn). */
@@ -196,6 +202,7 @@ export class Sim {
       crown: null,
       crate: null,
       bones: null,
+      run: null,
       kite: null,
       steal: null,
       robbed: null,
@@ -241,6 +248,8 @@ export class Sim {
     this.duelFriends.delete(p.id);
     this.leaveContracts(p);
     this.dropCrate(p, true);
+    const run = this.runOf(p);
+    if (run) this.loseShoes(run, p);
   }
 
   removePlayer(id: number, announce = true) {
@@ -343,6 +352,7 @@ export class Sim {
     this.stepMushrooms();
     this.stepCrowns();
     this.stepCrates();
+    this.stepRuns(dt);
     this.stepKites();
     this.stepStorms();
     this.stepUpkeep();
@@ -356,6 +366,7 @@ export class Sim {
     this.keepNeutralShacks();
     this.stepDecor();
     this.stepWar();
+    this.stepFlares();
     this.stepCurses();
     for (let i = this.dropped.length - 1; i >= 0; i--) if (this.dropped[i].until <= this.time) this.dropped.splice(i, 1);
     for (const p of this.players) {

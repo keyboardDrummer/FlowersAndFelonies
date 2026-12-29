@@ -32,6 +32,7 @@ function classOf(p: Player, b: BotBrain, botsFight = false): { cls: Class; what:
   if (m === 'totem' && b.goal?.kind === 'totem') return { cls: 'dangerous', what: `to ${b.goal.totem.kind}` };
   if (m === 'gang' || m === 'mark' || m === 'guard' || m === 'totem' || m === 'defend') return { cls: 'dangerous', what: m };
   if (AS_RISKY.includes(m)) return { cls: 'risky', what: m };
+  if (m === 'run') return { cls: 'risky', what: p.run ? 'being the runner' : m };
   if (m === 'crown') return { cls: 'risky', what: m };
   // (Where bots fight, others kill and rob for a crate.)
   if (m === 'bandit') return { cls: 'dangerous', what: m };
@@ -66,7 +67,7 @@ describe.runIf(env.SHARE_ZONE)('what players do', () => {
       award(p, c);
     };
     const s = sim as unknown as Record<string, (...a: never[]) => unknown>;
-    for (const [name, as] of [['kill', 'kill'], ['hitShack', 'wreck'], ['stepSurvival', 'survival'], ['disarm', 'kill'], ['takeCrown', 'crown'], ['steal', 'pocket']] as const) {
+    for (const [name, as] of [['kill', 'kill'], ['hitShack', 'wreck'], ['stepSurvival', 'survival'], ['disarm', 'kill'], ['takeCrown', 'crown'], ['catchRunner', 'run'], ['steal', 'pocket']] as const) {
       const f = s[name].bind(sim);
       s[name] = (...a) => {
         const was = source;

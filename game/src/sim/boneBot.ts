@@ -106,7 +106,7 @@ export class BoneBot {
     const armed = kills(p.item);
     if (this.joining) return d < MINDS ? { do: 'join', foe } : null;
     const near = up.filter((q) => within(p.pos, q.pos, MINDS));
-    if (armed && near.length <= TOO_MANY && !p.crown) {
+    if (armed && near.length <= TOO_MANY && !p.crown && !p.run) {
       const reach = weaponClass(p.item) === 'bow' ? MINDS : MINDS / 2;
       return d < reach ? { do: 'fight', foe } : null;
     }

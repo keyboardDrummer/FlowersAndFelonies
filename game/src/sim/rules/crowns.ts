@@ -76,7 +76,7 @@ export class CrownRules extends OnSim {
 
   /** The crown a player can take right now, if any: from the ground, or off the head of someone they see. */
   takeableCrown(this: Sim, p: Player): CrownSpot | undefined {
-    if (p.ghost || p.ride || p.crown || p.action) return undefined;
+    if (p.ghost || p.ride || p.crown || p.run || p.action) return undefined;
     return this.crowns.find((c) => {
       if (!this.hasCrown(c) || !within(p.pos, c.pos, CROWN_REACH)) return false;
       const wearer = c.wearer === null ? undefined : this.player(c.wearer);

@@ -26,6 +26,7 @@ import { GolfRules } from './golf';
 import { HerdRules } from './herding';
 import { KeepUpRules } from './keepUp';
 import { KiteRules } from './kites';
+import { LookoutRules } from './lookouts';
 import { MemberRules } from './members';
 import { MonumentRules } from './monuments';
 import { MovementRules } from './movement';
@@ -35,6 +36,7 @@ import { PickpocketRules } from './pickpocketing';
 import { PigeonRules } from './pigeons';
 import { RevengeRules } from './revenge';
 import { RoadRules } from './roads';
+import { RunnerRules } from './runners';
 import { SenseRules } from './senses';
 import { ShackRules } from './shacks';
 import { ShoppingRules } from './shopping';
@@ -63,6 +65,7 @@ export * from './golf';
 export * from './herding';
 export * from './keepUp';
 export * from './kites';
+export * from './lookouts';
 export * from './members';
 export * from './monuments';
 export * from './movement';
@@ -72,6 +75,7 @@ export * from './pickpocketing';
 export * from './pigeons';
 export * from './revenge';
 export * from './roads';
+export * from './runners';
 export * from './senses';
 export * from './shacks';
 export * from './shopping';
@@ -101,6 +105,7 @@ export const RULES = [
   HerdRules,
   KeepUpRules,
   KiteRules,
+  LookoutRules,
   MemberRules,
   MonumentRules,
   MovementRules,
@@ -110,6 +115,7 @@ export const RULES = [
   PigeonRules,
   RevengeRules,
   RoadRules,
+  RunnerRules,
   SenseRules,
   ShackRules,
   ShoppingRules,
@@ -140,6 +146,7 @@ export interface AllRules
     HerdRules,
     KeepUpRules,
     KiteRules,
+    LookoutRules,
     MemberRules,
     MonumentRules,
     MovementRules,
@@ -149,6 +156,7 @@ export interface AllRules
     PigeonRules,
     RevengeRules,
     RoadRules,
+    RunnerRules,
     SenseRules,
     ShackRules,
     ShoppingRules,

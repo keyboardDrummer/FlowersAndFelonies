@@ -189,8 +189,10 @@ export class CombatRules extends OnSim {
     return !p.ghost && this.time < p.stunnedUntil;
   }
 
-  /** Whether a stone would stun them: not again until a while after the last stun. */
+  /** Whether a stone would stun them: not again until a while after the last stun, and not during a runner's head start. */
   canBeStunned(this: Sim, p: Player): boolean {
+    const run = p.run && this.runOf(p);
+    if (run && this.time < run.startsAt) return false;
     return this.canBeHit(p) && (p.stunnedUntil === 0 || this.time >= p.stunnedUntil + STUN_IMMUNE);
   }
 
@@ -208,6 +210,7 @@ export class CombatRules extends OnSim {
     q.pickProgress = 0;
     q.warp = 0;
     q.steal = null;
+    if (q.ride?.spying) q.ride = { ...q.ride, spying: false };
     q.sprinting = false;
     q.sneaking = false;
     q.hideWidth = null;
@@ -240,8 +243,8 @@ export class CombatRules extends OnSim {
       return;
     }
     if (p.ghost || !p.item || p.action || this.time < p.readyAt || !this.handsFree(p)) return;
-    // From up in a zeppelin a blade reaches nobody.
-    if (this.aloft(p) && weaponClass(p.item) !== 'bow') return;
+    // From up in a zeppelin a blade reaches nobody; on a watchtower only who else is up there.
+    if (this.aloft(p) && weaponClass(p.item) !== 'bow' && !this.onLookout(p)) return;
     if (input.aim !== undefined) p.facing = input.aim;
     p.pickTarget = null;
     p.pickProgress = 0;
@@ -387,7 +390,9 @@ export class CombatRules extends OnSim {
     const range = stats?.range ?? (step === 2 ? SWORD_FINISHER_RANGE : SWORD_RANGE);
     const arc = stats?.arc ?? (step === 2 ? SWORD_FINISHER_ARC : SWORD_ARC);
     for (const q of this.players) {
-      if (q === p || !this.canBeHit(q) || this.shareRide(p, q) || this.aloft(q)) continue;
+      if (q === p || !this.canBeHit(q)) continue;
+      const deck = this.shareRide(p, q) && this.onLookout(p) && this.onLookout(q);
+      if (!deck && (this.shareRide(p, q) || this.aloft(q) || this.aloft(p))) continue;
       const d = dist(p.pos, q.pos);
       if (d > range || d < (stats?.minRange ?? 0) || Math.abs(angleDiff(heading(sub(q.pos, p.pos)), p.facing)) > arc) continue;
       if (this.shieldFaces(q, p.pos)) {
@@ -396,6 +401,7 @@ export class CombatRules extends OnSim {
       }
       this.kill(q, p, 'sword', (p.item ?? 'sword') as Weapon);
     }
+    if (this.aloft(p)) return;
     for (const x of this.deer) {
       if (!alive(x)) continue;
       const d = dist(p.pos, x.pos);

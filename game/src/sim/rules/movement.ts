@@ -47,6 +47,7 @@ import { SHIELD_SPEED } from '../weapons';
 import { Obstacle } from '../world';
 import { BONE_SPEED } from './bones';
 import { OnSim } from './onSim';
+import { RUN_COST, RUN_REGEN, RUN_SPEED } from './runners';
 import { SNEAK_SPEED } from './sneaking';
 import { ghostOnly } from './totems';
 import { emptyInput, Player, PlayerInput } from './types';
@@ -77,13 +78,13 @@ export function stepFall(p: { jumpY: number; jumpVy: number; ghost: boolean }, d
     p.jumpVy = 0;
   }
 }
-/** How much stamina a player can have: their bar, less in plain shoes (ghosts have it all). */
-export const staminaCap = (p: Pick<Player, 'skills' | 'boots' | 'ghost'>) => staminaMax(p.skills) * (p.ghost ? 1 : staminaShare(p.boots));
+/** How much stamina a player can have: their bar, less in plain shoes (ghosts and whoever runs in the swift shoes have it all). */
+export const staminaCap = (p: Pick<Player, 'skills' | 'boots' | 'ghost' | 'run'>) => staminaMax(p.skills) * (p.ghost || p.run ? 1 : staminaShare(p.boots));
 
 export class MovementRules extends OnSim {
   /** Slowed by sprint boots: since the last sprint, until the stamina bar is full again. */
   isWinded(this: Sim, p: Player): boolean {
-    return p.boots === 'sprint' && !p.ghost && !p.sprinting && p.stamina < staminaCap(p);
+    return p.boots === 'sprint' && !p.ghost && !p.run && !p.sprinting && p.stamina < staminaCap(p);
   }
 
   /** Going faster than a walk, sprinting, on skates or driving a bike: it tramples flowers and scares pigeons. */
@@ -164,14 +165,17 @@ export class MovementRules extends OnSim {
     if (!input.interact) this.robbing.delete(p.id);
     // A weapon on the ground goes first, but walking over one does not break off a theft under way.
     const crown = interact && !totem && !field && !tee ? this.takeableCrown(p) : undefined;
-    const drop = interact && !tee && !crown && !p.steal && !this.robbing.has(p.id) && !this.grabbing.has(p.id) ? this.grabbable(p) : undefined;
-    const stealing = interact && !tee && !crown && !drop && !totem && !field && p.pickTarget === null && this.steal(p);
+    const shoes = interact && !totem && !field && !tee && !crown ? this.takeableShoes(p) : undefined;
+    const drop = interact && !tee && !crown && !shoes && !p.steal && !this.robbing.has(p.id) && !this.grabbing.has(p.id) ? this.grabbable(p) : undefined;
+    const stealing = interact && !tee && !crown && !shoes && !drop && !totem && !field && p.pickTarget === null && this.steal(p);
     if (!stealing) p.steal = null;
-    const warping = this.teleport(p, interact && !tee && !crown && !drop && !totem && !field && !stealing, dt);
+    const warping = this.teleport(p, interact && !tee && !crown && !shoes && !drop && !totem && !field && !stealing, dt);
     if (tee) {
       this.takeGolfBall(p, tee);
     } else if (crown) {
       this.takeCrown(p, crown);
+    } else if (shoes) {
+      this.takeShoes(p, shoes);
     } else if (drop) {
       this.grab(p, drop);
     } else if (totem) {
@@ -206,18 +210,21 @@ export class MovementRules extends OnSim {
     const max = staminaCap(p);
     p.stamina = Math.min(p.stamina, max);
     if (p.exhausted && p.stamina >= Math.min(1, max)) p.exhausted = false;
-    p.sneaking = !!input.sneak && !p.ghost && p.kite === null && p.quest?.kind !== 'survival'; // (nobles do not sneak)
+    p.sneaking = !!input.sneak && !p.ghost && p.kite === null && !p.run && p.quest?.kind !== 'survival'; // (nobles do not sneak)
     // (A crate is too heavy to run or skate with.)
     const loaded = p.crate !== null;
-    const skating = p.boots === 'skates' && !p.ghost && !loaded;
+    const skating = p.boots === 'skates' && !p.ghost && !p.run && !loaded;
     p.sprinting = input.sprint && !skating && !loaded && p.kite === null && !p.sneaking && moving && !p.exhausted && p.stamina > 0 && !p.ghost;
     // Quiet boots: sneaking goes at walking speed, for as long as the stamina lasts.
     const quiet = p.boots === 'quiet' && p.sneaking && moving && !p.exhausted && p.stamina > 0 && p.pickTarget === null;
     if (p.sprinting || quiet) {
-      p.stamina = Math.max(0, p.stamina - dt * (quiet ? QUIET_COST : 1));
+      p.stamina = Math.max(0, p.stamina - dt * (quiet ? QUIET_COST : p.run ? RUN_COST : 1));
       if (p.stamina === 0) p.exhausted = true;
     } else if (p.ghost) {
       p.stamina = Math.min(max, p.stamina + STAMINA_REGEN * dt);
+    } else if (p.run) {
+      // The swift shoes are worn over any boots: they alone say how it comes back.
+      p.stamina = Math.min(max, p.stamina + RUN_REGEN * dt);
     } else if (p.boots === 'sprint') {
       // Refills while moving too, but you are slow until it is full (see isWinded).
       p.stamina = Math.min(max, p.stamina + sprintBootRegen(sprintSpeed(p.skills)) * dt);
@@ -248,6 +255,7 @@ export class MovementRules extends OnSim {
     // Walking (or sprinting) backwards, against the way you face, is a little slower.
     if (moving && Math.abs(angleDiff(heading(move), p.facing)) > Math.PI / 2) speed *= BACKWARD_SPEED;
     if (p.crown) speed *= p.sneaking ? CROWN_SNEAK : CROWN_SPEED;
+    if (p.run) speed *= RUN_SPEED;
     if (!picking) speed *= this.roadBoost(p);
     if (p.ghost) speed = WALK_SPEED * GHOST_SPEED;
     if (moving && !p.ghost) {

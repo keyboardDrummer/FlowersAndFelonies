@@ -153,7 +153,7 @@ export class FlowerRules extends OnSim {
     if (f.state !== 'growing' || p.ghost) return false;
     if (p.sense && p.sense.flowerId === f.id && p.sense.until > this.time) return true;
     const range = f.hidden ? hiddenSightRange(p.skills) : sightRange(p.skills);
-    return within(p.pos, f.pos, range);
+    return within(p.pos, f.pos, range) || (!f.hidden && this.spies(p, f.pos));
   }
 
   /** The nearest growing flower, however far, if there is one. */

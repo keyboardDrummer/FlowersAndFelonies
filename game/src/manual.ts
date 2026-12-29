@@ -79,6 +79,7 @@ import {
   TOWN_COST,
   UPKEEP_EVERY,
   UPKEEP_FREE,
+  WATCHTOWER_COST,
   WEAPON_SHARE,
 } from './sim/shacks';
 import {
@@ -248,6 +249,20 @@ import {
 } from './sim/storm';
 import { STATIONS } from './sim/tracks';
 import { KITE_LEG, KITE_REACH, KITE_STRING } from './sim/kites';
+import {
+  COINS_PER_RUN,
+  RUN_CLOSE,
+  RUN_CLOSE_PAY,
+  RUN_COST,
+  RUN_GAP,
+  RUN_HEAD_START,
+  RUN_LINGER,
+  RUN_NEAR,
+  RUN_PAY_SECONDS,
+  RUN_SECONDS,
+  RUN_SPEED,
+  RUN_STAKE,
+} from './sim/rules/runners';
 
 const r2 = (n: number) => (Math.round(n * 100) / 100).toString();
 const at = (rank: number): Skills => ({ sight: rank, sixthSense: rank, running: rank });
@@ -337,7 +352,7 @@ const GAME_TYPES: [GameType, string, string][] = [
   ['soloSafe', 'Solo, safe', 'flower hunt, pigeon shoot'],
   ['cooperativeSafe', 'Cooperative, safe', 'keep-up, herding'],
   ['competitiveSafe', 'Competitive, safe', 'golf, mushrooms'],
-  ['competitiveRisky', 'Competitive, risky', 'pickpocketing: what a thief takes; bringing crates of goods to another town; telekleptomania: what the coin magnet steals'],
+  ['competitiveRisky', 'Competitive, risky', 'the runner; pickpocketing: what a thief takes; bringing crates of goods to another town; telekleptomania: what the coin magnet steals'],
   ['competitiveDangerous', 'Competitive, dangerous', 'devil, angel and nobility quests, duels'],
 ];
 
@@ -347,7 +362,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
     title: 'Basics',
     html: () => `
       <p>Flowers &amp; Felonies is one big landscape full of small games that everyone plays at the same time. You walk from
-      game to game: <b>flower hunts</b>, <b>pigeon shoots</b>, <b>telekleptomania</b>, <b>golf</b> and <b>keep-up fields</b>, search the woods for <b>mushrooms</b>, herd <b>deer</b>, plus <b>totems</b> that hand out
+      game to game: <b>flower hunts</b>, <b>pigeon shoots</b>, <b>telekleptomania</b>, <b>runners</b> to catch, <b>golf</b> and <b>keep-up fields</b>, search the woods for <b>mushrooms</b>, herd <b>deer</b>, plus <b>totems</b> that hand out
       quests to fight or to stop fights. AI players play by the same rules as you and fill the free places.
       They only attack when a kill pays them coins: on a devil's or angel's quest, in a duel or a revenge, or for a noble's bounty. One exception: an armed lone wolf kills you when you crowd it (see <i>Flower hunt</i>).</p>
       <p>There are no teams: everyone plays for themselves. Your goal is to earn <b>coins</b> (◉). They are your score: they show on your
@@ -389,6 +404,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>${iconTag('pigeon')}Pigeon shoot: where a flock of pigeons is now</li>
         <li>${iconTag('magnet')}Telekleptomania: where the coin magnet lies, or where it was taken or last glinted, fading as that gets older</li>
         <li>${iconTag('golf')}Golf: the start, where you get a ball (faded once you can no longer join), with a line to the finish ${iconTag('golfFlag')}, and your own ball (a white dot)</li>
+        <li>${iconTag('shoes')}Swift shoes, while nobody runs in them</li>
         <li>${iconTag('ball')}Keep-up field, and the ball while it is in the air</li>
         <li>${iconTag('devil')}Devil totem ${iconTag('angel')}Angel totem ${iconTag('survival')}Nobility totem ${iconTag('revive')}Revival totem (ghosts only) ${iconTag('judge')}Judge totem (ghosts only) ${iconTag('law')}Law totem</li>
         <li>Buildings, as tiles with a sign: ${SHACKS.map((b) => `${buildingTag(b)}${b.name.toLowerCase()}`).join(' ')}. Ghosts see only markets. A white rim means you built it</li>
@@ -460,7 +476,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <tr><td><kbd>G</kbd> (or <kbd>T</kbd>, then <kbd>4</kbd>)</td><td>Sense your friends: are they in this game, and which way.</td></tr>
         <tr><td><kbd>B</kbd>, then a number</td><td>Rituals: call for a duel with anyone or with a friend, stop looking for one,
         during a duel sense where your opponent is, or find the nearest devil or the way to a flower. Keep still while it lasts.</td></tr>
-        <tr><td><kbd>Z</kbd>, then <kbd>1</kbd>–<kbd>9</kbd></td><td>Build: a market, a smithy, a bowyer, a cobbler, a vehicle shop, a waypoint (for roads), a teleporter, a monument of yourself or a town square; <kbd>0</kbd> for decorations and <kbd>-</kbd> for a crystal ball. Then <kbd>F</kbd> or click places it,
+        <tr><td><kbd>Z</kbd>, then <kbd>1</kbd>–<kbd>9</kbd></td><td>Build: a market, a smithy, a bowyer, a cobbler, a vehicle shop, a waypoint (for roads), a teleporter, a monument of yourself or a town square; <kbd>0</kbd> for decorations, <kbd>-</kbd> for a crystal ball and <kbd>=</kbd> for a watchtower. Then <kbd>F</kbd> or click places it,
         the mouse wheel or <kbd>Z</kbd> turns it (<kbd>Shift</kbd>+<kbd>Z</kbd>: the other way), and <kbd>X</kbd> cancels.</td></tr>
         <tr><td><kbd>Y</kbd></td><td>Close to a storm: put your kite up, or take it down (see <i>Storm kites</i>).</td></tr>
         <tr><td><kbd>J</kbd></td><td>Contracts: take one that hangs here, make one, or see how yours are going (see <i>Contracts</i>). Everything in it has a number key.</td></tr>
@@ -645,6 +661,18 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>Late? You can still tee off until the first ball is in.</li>
         <li>Get in the way: hit others' balls away with yours, stand in front of them, or stun someone in mid-swing with the slingshot.</li>
         <li>Nobody else can hit your ball with a club. Leave it alone for ${GOLF_GIVE_UP} s and it is taken away.</li>
+      </ul>
+      <h4 data-at="runner">${iconTag('shoes')}Runner</h4>
+      <p>One player is faster than everyone, and everyone else can catch them. It happens anywhere on the map.</p>
+      <ul>
+        <li>Press <kbd>E</kbd> at the <b>swift shoes</b> to become the runner. It takes a <b>stake of ${RUN_STAKE} coins</b>. Nobody can catch or stop you in the first ${RUN_HEAD_START} s.</li>
+        <li>The runner is <b>${pct(RUN_SPEED - 1)} faster</b> than usual. Whatever their boots, they start with a full stamina bar, it comes back while walking too, and sprinting takes only ${pct(RUN_COST)} of the usual stamina.</li>
+        <li>The runner <b>earns ${COINS_PER_RUN} coins</b> every ${RUN_PAY_SECONDS} s with someone within ${RUN_NEAR} m, ×${RUN_CLOSE_PAY} with someone within ${RUN_CLOSE} m. More than ${RUN_LINGER} s in one place earns nothing.</li>
+        <li><b>One touch</b> ends it. Whoever made it gets the <b>whole stake</b>. The runner keeps what they earned: the longer they lasted, the less they lose. Free for <b>${RUN_SECONDS} s</b>, they get the stake back.</li>
+        <li><b>Catching them</b>: anyone alive and on foot can, at any moment. Running behind them never works. Be where they are going, close them in with others, or stop them for ${r1(STUN_SECONDS)} s with a <b>slingshot stone</b>.</li>
+        <li><b>Running</b>: getting away from those behind you is not enough. Mind who is ahead.</li>
+        <li>A light over the runner shows everyone where they are, so they cannot hide or sneak.</li>
+        <li>If the runner dies, leaves, rides off or becomes a skeleton, whoever is closest, within ${RUN_NEAR} m, has the stake. New shoes come up somewhere else ${RUN_GAP} s after a run.</li>
       </ul>
       <h4 data-at="keepup">${iconTag('ball')}Keep-up</h4>
       <ol>
@@ -926,7 +954,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         it smokes and is about to fall. It does not mend.</li>
         <li>During a <b>devil's quest</b>, bringing one down pays <b>+${COINS_PER_SHACK}</b>. Otherwise it pays nothing.</li>
         <li>You cannot harm your own. Its builder is told when someone damages it.</li>
-        <li><b>Lightning</b> from a storm burns a shop down with one bolt, whoever built it. Waypoints, teleporters, town squares, crystal balls and monuments it does no harm. No building draws it away from another: pull the storm somewhere else, with kites (see <i>Storm kites</i>).</li>
+        <li><b>Lightning</b> from a storm burns a shop down with one bolt, whoever built it. Waypoints, teleporters, town squares, crystal balls, watchtowers and monuments it does no harm. No building draws it away from another: pull the storm somewhere else, with kites (see <i>Storm kites</i>).</li>
         <li>The map shows which way each storm is heading.</li>
       </ul>
       ${SHACKS.map((b) => b.manual.section?.() ?? '').join('')}
@@ -1064,6 +1092,10 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <tr><td>First in the hole</td><td class="pts">+${GOLF_PAY[0]}</td></tr>
         <tr><td>Second, third</td><td class="pts">+${GOLF_PAY[1]}, +${GOLF_PAY[2]}</td></tr>
         <tr><td>In the hole after that, before time is up</td><td class="pts">+${GOLF_PAY[3]}</td></tr>
+        <tr><th>Runner</th><th></th></tr>
+        <tr><td>The runner, every ${RUN_PAY_SECONDS} s with someone within ${RUN_NEAR} m</td><td class="pts">+${COINS_PER_RUN}</td></tr>
+        <tr><td>The same, with one of them within ${RUN_CLOSE} m</td><td class="pts">+${COINS_PER_RUN * RUN_CLOSE_PAY}</td></tr>
+        <tr><td>Whoever catches the runner: the runner's stake</td><td class="pts">${RUN_STAKE}</td></tr>
         <tr><th>Keep-up</th><th></th></tr>
         <tr><td>A catch, to the passer and the catcher each</td><td class="pts">+${COINS_PER_PASS}</td></tr>
         <tr><td>The second catch in a row of the same ball</td><td class="pts">+${COINS_PER_PASS * 2} each</td></tr>
@@ -1080,6 +1112,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <tr><th>Shacks</th><th></th></tr>
         <tr><td>Build a shack</td><td class="pts">−${SHACK_COST}</td></tr>
         <tr><td>Build a town square</td><td class="pts">−${TOWN_COST}</td></tr>
+        <tr><td>Build a watchtower</td><td class="pts">−${WATCHTOWER_COST}</td></tr>
         <tr><td>Build a crystal ball</td><td class="pts">−${BALL_COST}</td></tr>
         <tr><td>Someone else looks into your crystal ball</td><td class="pts">the price you set</td></tr>
         <tr><td>Build a monument, small to big</td><td class="pts">−${monumentCost(MONUMENT_MIN)} to −${monumentCost(MONUMENT_MAX)}</td></tr>

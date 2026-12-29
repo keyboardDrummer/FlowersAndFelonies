@@ -85,6 +85,7 @@ Every bot sits near a corner, at most 0.15 away on each axis, always at the same
 | Pigeon shoot | 1.2 | 1.2 | 1.1 | 1.1 |
 | Telekleptomania | 0.35 | 0.3 | 0.35 | 0.25 |
 | Golf | 1.5 | 1.5 | 1.3 | 1.3 |
+| Being the runner | 1.8 | 1.3 | 1.2 | 0.9 |
 | Keep-up | 0.55 | 1.1 | 0.55 | 1.1 |
 | Devil totem | 3.2 | 2 | 1.2 | 1.2 |
 | Angel totem | 0.8 | 1.8 | 0.8 | 1.2 |
@@ -124,6 +125,7 @@ It builds where it happens to be. Bots build no vehicle shops or teleporters: th
 - **They go together** to the buildings that are the most worth the walk: another village, or a shop by itself when that is much closer. Not to their own village, or where a member has a building. Whoever is ahead waits. On the way they only fight who comes within 15 m.
 - **They wreck.** There, a devil brings down the nearest building, unless a victim is within 10 m. When nothing is left, the pack moves on to the next place.
 - **The village defends itself.** An armed bot without a quest goes for a devil it sees within 40 m that is within 45 m of its village: 50% of the peaceful and all of the aggressive ones. They give up after 15 seconds without a fresh look.
+- **It answers the horn.** When someone blows the horn of a watchtower within 45 m of a shop of its village, such a bot that hears it (170 m) goes to the flare, with the same chance, until it is within 10 m or the flare goes out after 25 seconds. A devil it sees on the way comes first. Bots do not build or climb watchtowers themselves.
 - **In a melee** a bot with a friend in the way walks around the enemy until it can strike.
 
 **Prices.** Every two and a half minutes, between two games, a bot passes by its shops and sets the prices to what would earn the most from the players around, given what other shops ask: at most 10% up or down at a time (a new shop: anything). As customers, bots count a dearer shop as further away: 1 coin is 2 meters. The 8 coins a minute of upkeep for each of their shops go from their pocket by themselves; bots do not think about them, also not when they decide whether to build.
@@ -236,6 +238,15 @@ Only socialites herd deer, and never alone. The director brings them together, l
 4. **Close in.** When no gap in the circle is wider than about 140°, they all walk in at once. Around a cornered deer they draw the circle in together, evenly spread; once everyone is within 5 m the nearest one with a bow or a blade pounces. Each uses its bow or blade on a deer within 4.5 m (or a blade's reach), too close for it to dodge, but not with anyone in the way. One with a shield or a slingshot only holds the circle. When the herd breaks out, they make a new circle.
 
 A team that kills nothing for two minutes breaks up, and its members play other games for a minute. A team that drops below three recruits, or breaks up. Bots do not shoot at deer from afar, and do not sneak up on them alone.
+
+### Runner
+
+- **In the swift shoes** it takes the way with the most room, looking 15 m ahead, but stays close enough to be paid. It reckons with how fast each chaser can come: a tired one only walks.
+- **Becoming one.** It takes the shoes with 1.2 times the stake in its purse, within 120 m, with at least four others around to ask.
+- **After a runner.** A bot sees one from 60 m. If it is free, it goes after them 85% of the time, unless five bots do already: the prize is for one. It looks up to 6 seconds ahead for a place where it can be before the runner, and goes there. Close to a runner it cannot cut off, it spreads out with the others, evenly around them, 12 m off; once no way out is wider than 2.4 radians they all close in.
+- **Giving up.** Once the runner is 18 m past it and getting away, it lets them go, and does not look at runners for 3 seconds. Running behind them never works.
+- **Stones.** It slings at the runner from 3 to 16 m, while walking, with a clear line. It aims at where the runner will be, up to 0.1 radians off.
+- While it is after a runner it does not leave for errands.
 
 ## Devils, angels and ghosts
 

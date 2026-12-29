@@ -73,6 +73,11 @@ export const PLAYTESTS: Playtest[] = [
     help: 'You stand at a tee, and five AI players are on their way. Press E for a ball: 15 seconds later everyone tees off towards the red flag. At your ball, hold the attack button to swing back and let go to hit. Look up for a higher ball, down at the ball to putt. Play on to the next hole, which starts at the flag.',
   },
   {
+    id: 'runner',
+    label: 'Runner',
+    help: 'Swift shoes lie just ahead of you, five AI players stand around, and fifteen more go about their business further off. Press E to put up 500 coins and run. You are faster than all of them and earn while others are near, but anyone can catch you, also whoever you come across next: one touch, and your stake is theirs. Stay free for a minute and a half and you get it back. Or wait until one of them runs, and catch them.',
+  },
+  {
     id: 'herding',
     label: 'Herding deer',
     help: 'A herd of deer close by, and four cooperative AI players who come to surround it. Take a side of the circle, close in with them, and shoot a cornered deer from close by. Or sneak up on one while the herd has its backs to you, and keep still when one looks your way. You and two of them have a bow: mind who stands behind the deer.',
@@ -91,6 +96,11 @@ export const PLAYTESTS: Playtest[] = [
     id: 'monument',
     label: 'Monuments',
     help: 'Coins enough for the biggest monument (Z, then 8), and one of each material built by others, to read, donate to (E) or hack at with your axe.',
+  },
+  {
+    id: 'watchtower',
+    label: 'Watchtower',
+    help: 'Your village and the one across the field are at war, and you have a watchtower. Climb it (X), take up the binoculars (E) and look around with the mouse. Blow the horn (F or click) when you see devils coming: a flare rises where you look, and armed bots of your village may go there. Build another one with Z, then =.',
   },
   {
     id: 'crystal',
@@ -187,6 +197,8 @@ function setUp(id: string, sim: Sim, opts: PlaytestOptions): PlaytestRun {
       return crownTest(sim, opts);
     case 'golf':
       return golfTest(sim, opts);
+    case 'runner':
+      return runnerTest(sim, opts);
     case 'herding':
       return herdingTest(sim, opts);
     case 'crowded':
@@ -197,6 +209,8 @@ function setUp(id: string, sim: Sim, opts: PlaytestOptions): PlaytestRun {
       return bikeTest(sim, opts);
     case 'monument':
       return monumentTest(sim, opts);
+    case 'watchtower':
+      return watchtowerTest(sim, opts);
     case 'crystal':
       return crystalTest(sim, opts);
     case 'decor':
@@ -318,6 +332,30 @@ function golfTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
     ai.add(p, b.personality).only = 'golf';
   }
   return { me, look: heading(sub(flag, me.pos)), step: (dt) => ai.update(dt) };
+}
+
+// ---- the runner -----------------------------------------------------------------
+
+/** Swift shoes a few steps ahead of you, five bots around them who play nothing else, and others further off who play as usual until a runner comes by. */
+function runnerTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
+  const w = sim.world;
+  const rng = new Rng((Math.random() * 1e9) | 0);
+  const ai = new AIDirector(sim, (Math.random() * 1e9) | 0);
+  if (!sim.runs.length) sim.setUpRuns((Math.random() * 1e9) | 0, { runs: 1 });
+  const center = sim.runs[0].pos;
+  const start = rng.range(0, Math.PI * 2);
+  const around = (k: number, d: number) => w.findLand(rng, add(center, scale(fromHeading(start + (k / 6) * Math.PI * 2), d)), 0, 4);
+  const me = sim.addPlayer({ name: opts.humanName, color: 0xffc83d, skills: opts.humanSkills, isHuman: true, pos: around(0, 7), tag: opts.humanTag ?? undefined });
+  for (const [k, b] of botProfiles(20).entries()) {
+    const near = k < 5;
+    const p = sim.addPlayer({ name: b.name, color: b.color, skills: b.skills, pos: near ? around(k + 1, 36) : w.findLand(rng, center, 50, 140) });
+    const brain = ai.add(p, b.personality);
+    if (!near) continue;
+    p.coins = 2000;
+    brain.only = 'run';
+  }
+  me.coins = 2000;
+  return { me, look: heading(sub(center, me.pos)), step: (dt) => ai.update(dt) };
 }
 
 // ---- herding --------------------------------------------------------------------
@@ -470,6 +508,21 @@ function warTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
       run.step(dt);
     },
   };
+}
+
+// ---- watchtowers ------------------------------------------------------------------
+
+/** The villages at war, with a watchtower by yours, and you at its foot. */
+function watchtowerTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
+  const run = warTest(sim, opts);
+  const { me } = run;
+  const rng = new Rng(5);
+  let spot = me.pos;
+  for (let k = 0; k < 200 && sim.spotProblem(spot, 'watchtower'); k++) spot = sim.world.findLand(rng, me.pos, 9, 18);
+  const tower = sim.placeShack('watchtower', spot, heading(sub(me.pos, spot)), me);
+  me.pos = add(tower.pos, scale(fromHeading(tower.turn), 2.3));
+  me.coins = Math.max(me.coins, 2000);
+  return run;
 }
 
 // ---- the bone curse ----------------------------------------------------------------

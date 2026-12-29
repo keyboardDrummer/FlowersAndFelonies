@@ -46,6 +46,7 @@ const OVER = [
   'ride',
   'ritual',
   'robbed',
+  'run',
   'seek',
   'sense',
   'sneaking',

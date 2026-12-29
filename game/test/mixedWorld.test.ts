@@ -73,6 +73,7 @@ describe('the mixed world', () => {
     expect(perStrip(sim.world, sim.ranges.map((r) => r.arena.center))).toEqual(counts('shootSpots'));
     expect(perStrip(sim.world, sim.fields.map((r) => r.arena.center))).toEqual(counts('ballFields'));
     expect(perStrip(sim.world, sim.crowns.map((c) => c.pos))).toEqual(counts('crowns'));
+    expect(perStrip(sim.world, sim.runs.map((r) => r.pos))).toEqual(counts('runs'));
     expect(perStrip(sim.world, sim.blooms.map((b) => b.from))).toEqual(counts('blooms'));
     for (const kind of ['devil', 'angel', 'survival', 'judge'] as const)
       expect(perStrip(sim.world, sim.totems.filter((t) => t.kind === kind).map((t) => t.pos))).toEqual(strips.map((z) => z.totems[kind]));

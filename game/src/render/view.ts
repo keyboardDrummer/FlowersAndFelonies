@@ -1,3 +1,10 @@
+import { towerRide } from '../sim/rules/lookouts';
+import {
+  buildBinoculars,
+  LookoutViews,
+  makeLenses,
+  SPY_FOV,
+} from './lookouts';
 import type { MonumentLook } from './monuments';
 import * as THREE from 'three';
 import type { DecorOrder } from '../sim/decorations';
@@ -42,14 +49,18 @@ import { StormViews } from './storm';
 import { CSS2DObject, CSS2DRenderer } from 'three/examples/jsm/renderers/CSS2DRenderer.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {
+  add,
   angleDiff,
   dist,
+  fromHeading,
   heading,
   nearCopy,
   Rng,
+  scale,
   sub,
   Vec2,
   within,
+  wrap,
   wrapDX,
   wrapDZ,
   wrapX,
@@ -118,6 +129,9 @@ import {
   shackHp,
   ShackKind,
   shackSpec,
+  SPY_RANGE,
+  TOWER_DECK,
+  TOWER_PLACES,
 } from '../sim/shacks';
 import { bootLift, buildBoot } from './boots';
 import { buildSkeleton, poseSkeleton, SkeletonView } from './skeleton';
@@ -134,6 +148,7 @@ import {
 import { buildCrown } from './crown';
 import { buildMagnet } from './magnet';
 import { GolfViews } from './golf';
+import { buildSwiftShoe, RunnerView } from './runner';
 import { CROWN_PAY_SECONDS, CrownSpot } from '../sim/crown';
 import { buildDeer, DeerModel } from './deer';
 import {
@@ -236,6 +251,8 @@ interface PlayerView {
   /** How opaque the see-through copies are now. */
   seeOpacity: number;
   prone: number;
+  /** Held to the eyes on a watchtower, made the first time. */
+  binoculars?: THREE.Object3D;
   /** The skeleton shown instead of the body under the bone curse, made the first time. */
   skeleton?: SkeletonView;
   /** Drawn heading and speed, eased toward the simulated ones. */
@@ -259,6 +276,8 @@ interface ZeppelinView extends ZeppelinModel {
   smoke: number;
   fall: number;
 }
+/** The haze starts and ends this far off through binoculars (meters), wherever it is thicker without. */
+const SPY_FOG = [110, 300];
 /** A zeppelin shows from further than anything else: it is there to be seen. */
 const ZEPPELIN_SIGHT = 200;
 
@@ -589,6 +608,8 @@ export class WorldView {
   private arrowViews: THREE.Group[] = [];
   private pigeonViews = new Map<number, PigeonView>();
   private shootMarkers: GameMarker[] = [];
+  /** The swift shoes, and the light over whoever runs in them. */
+  private readonly runner = new RunnerView(this.scene);
   /** The coin magnets of telekleptomania (`crowns` in the rules): the magnet itself, and a glow around it on the ground. */
   private crownViews: { crown: THREE.Group; glow: THREE.Sprite }[] = [];
   private golf!: GolfViews;
@@ -601,6 +622,9 @@ export class WorldView {
   private zeppelinViews = new Map<number, ZeppelinView>();
   /** The crosshair, shown while holding a bow or the slingshot. */
   private crosshair: HTMLDivElement;
+  private readonly lookouts: LookoutViews;
+  /** The dark around what you see through binoculars. */
+  private readonly lenses: HTMLDivElement;
   private particles: { mesh: THREE.Mesh; vel: THREE.Vector3; life: number; max: number; gravity: number }[] = [];
   private rings: { mesh: THREE.Mesh; life: number; max: number }[] = [];
   private seenEventSeq = 0;
@@ -644,10 +668,13 @@ export class WorldView {
     container.appendChild(this.labels.domElement);
     this.buildStatic(sim.world);
     this.golf = new GolfViews(this.scene);
+    this.lookouts = new LookoutViews(this.scene, (p) => this.near(p));
     this.decor = new DecorView(this.scene, (p) => sim.world.terrainAt(p.x, p.z), (p) => this.near(p));
     this.crosshair = document.createElement('div');
     this.crosshair.className = 'crosshair';
     container.appendChild(this.crosshair);
+    this.lenses = makeLenses();
+    container.appendChild(this.lenses);
     this.resize();
     window.addEventListener('resize', () => this.resize());
   }
@@ -1911,13 +1938,13 @@ export class WorldView {
       const seen = sim.canSeePlayer(me, p);
       const since = me.watching[p.id];
       const glimpse = seen ? 1 : since !== undefined ? Math.min(1, (sim.time - since) / sim.spotSeconds(p)) : 0;
-      pv.root.visible = dView < 120 && glimpse > 0;
+      pv.root.visible = dView < (this.spying ? SPY_RANGE : 120) && glimpse > 0 && !(p === me && this.spying);
       if (!pv.root.visible) {
         pv.labelObj.visible = false;
         continue;
       }
       // (No name tag gives away who a skeleton is.)
-      pv.labelObj.visible = (p === me || (dView < 45 && !p.bones)) && seen;
+      pv.labelObj.visible = (p === me ? !this.spying : dView < 45 && !p.bones) && seen;
       const shadows = dView < 30;
       if (shadows !== pv.shadows) {
         pv.shadows = shadows;
@@ -1931,7 +1958,8 @@ export class WorldView {
       const bike = ride ? this.bikeViews.get(ride.vehicle) : undefined;
       const mounting = ride && ride.phase !== 'riding' ? Math.max(0, Math.min(1, (sim.time - ride.start) / Math.max(0.01, ride.end - ride.start))) : null;
       const ship = ride ? this.zeppelinViews.get(ride.vehicle) : undefined;
-      const seated = !ride || !(bike || ship) ? 0 : mounting === null ? 1 : ride.phase === 'on' ? mounting : 1 - mounting;
+      const tower = ride && ride.vehicle < 0 ? sim.towerOf(p) : undefined;
+      const seated = !ride || !(bike || ship || tower) ? 0 : mounting === null ? 1 : ride.phase === 'on' ? mounting : 1 - mounting;
       const driver = ride?.seat === 'driver';
       let pos = p.pos;
       if (bike && ride!.phase !== 'on')
@@ -1945,6 +1973,16 @@ export class WorldView {
         pos = { x: foot.x + wrapDX(deck.x - foot.x) * aboard, z: foot.z + wrapDZ(deck.z - foot.z) * aboard };
         y = w.groundAt(pos) + (ship.y - w.groundAt(pos)) * Math.min(1, seated / 0.85);
       }
+      if (tower) {
+        // To the foot of the ladder, up it, and onto the deck.
+        const foot = add(tower.pos, scale(fromHeading(tower.turn), 1.75));
+        const deck = add(tower.pos, TOWER_PLACES[ride!.place ?? 0]);
+        const start = ride!.phase === 'on' ? p.pos : foot;
+        const to = Math.min(1, seated / 0.1);
+        const aboard = Math.max(0, (seated - 0.85) / 0.15);
+        pos = { x: start.x + wrapDX(foot.x - start.x) * to + wrapDX(deck.x - foot.x) * aboard, z: start.z + wrapDZ(foot.z - start.z) * to + wrapDZ(deck.z - foot.z) * aboard };
+        y = w.groundAt(tower.pos) + TOWER_DECK * Math.max(0, Math.min(1, (seated - 0.1) / 0.75));
+      }
       const at = this.near(pos);
       pv.root.position.set(at.x, y, at.z);
       // Turn and change pace smoothly: AI steering adjusts many times a second, and
@@ -1952,6 +1990,7 @@ export class WorldView {
       pv.yaw += angleDiff(p.facing, pv.yaw) * Math.min(1, dt * (p.action ? 25 : 12));
       if (bike && driver && ride!.phase !== 'on') pv.yaw = bike.yaw;
       if (ship && (driver || mounting !== null)) pv.yaw = ship.yaw;
+      if (tower && mounting !== null) pv.yaw = tower.turn + Math.PI;
       pv.root.rotation.y = pv.yaw;
       pv.speed += ((ride ? 0 : Math.hypot(p.vel.x, p.vel.z)) - pv.speed) * Math.min(1, dt * 5);
       const speed = pv.speed;
@@ -2019,7 +2058,7 @@ export class WorldView {
       if (p.kite !== null) pv.armR.rotation.x = pv.armL.rotation.x = -2.5 + Math.sin(time * 3 + p.id) * 0.12;
       pv.head.rotation.y = mix(0, peek, peek * 0.3);
       // Dress first: the quest looks then take off a hat or what is on the back.
-      this.dress(pv, p.outfit, p.boots ?? 'runner');
+      this.dress(pv, p.outfit, p.boots ?? 'runner', !!p.run);
       this.poseGear(p, pv, dt);
       for (const f of pv.flappers) f.obj.rotation.y = f.side * (0.35 + Math.sin(time * (p.ghost ? 3 : 2 + speed)) * 0.3);
       // A sneaking player is drawn see-through. Put the solid look back before a ghost
@@ -2038,7 +2077,8 @@ export class WorldView {
         if (!bike) pv.body.position.y += this.footLift(pv, bootLift(p.boots));
       }
       if (bike) this.poseRider(pv, bike, driver, seated);
-      if (ship) this.poseAboard(pv, driver, mounting !== null, seated);
+      if (ship || tower) this.poseAboard(pv, driver, mounting !== null, seated);
+      this.poseSpying(pv, !!ride?.spying);
       pv.head.rotation.z = Math.sin(pv.bob * 0.8) * 0.06 * moving + idle;
       pv.head.rotation.x = mix(picking ? 0.3 : 0, -0.55, -1.15);
       this.poseTired(pv, p, time, dt);
@@ -2113,6 +2153,16 @@ export class WorldView {
     }
 
     this.drawCrowns(time, dt);
+    this.runner.update(
+      sim.runs,
+      this.viewer.id,
+      (r) => {
+        // Over the runner as they are drawn (which is smoother than where they are), otherwise over the shoes.
+        const root = r.runner === null ? undefined : this.players.get(r.runner)?.root;
+        return root?.visible ? { at: root.position, y: root.position.y } : { at: this.near(r.pos), y: w.groundAt(r.pos) };
+      },
+      time,
+    );
     this.updateMushrooms(me, dt, time);
     this.crates.update(sim.crates, sim.time, time, (p) => this.near(p), (p) => w.groundAt(p), (id) => {
       const p = sim.player(id);
@@ -2168,6 +2218,7 @@ export class WorldView {
     });
 
     this.golf.drawCourses(sim, me, (p) => this.near(p), this.camera, time);
+    this.lookouts.update(sim, me, time);
     this.golf.update(sim, me, this.golfShot, (p) => this.near(p), this.camera, time);
 
     // Pigeon shoots have no totem: only a faint ring on the ground where a flock is now.
@@ -2259,6 +2310,8 @@ export class WorldView {
         if (dist(e.at, me.pos) < MUSHROOM_PUFF_RANGE) this.burst(e.at, y + 0.6, [0x8a7a4a, 0xb9a870, 0x5f5534], 50, 2.2, -0.3, 2.2);
       } else if (e.type === 'glint') this.burst(e.at, y + 1.4, [0xffd23f, 0xfff2b0, 0xffffff], 40, 4, 1.5, 1.3);
       else if (e.type === 'crown') this.burst(e.at, y + 1.2, [0xffd23f, 0xfff2b0], 24, 3, 3);
+      else if (e.type === 'run' || e.type === 'runWon') this.burst(e.at, y + 0.6, [0x1fe0c0, 0xffffff], e.type === 'run' ? 24 : 60, 4, 4, 1.2);
+      else if (e.type === 'runCaught') this.burst(e.at, y + 1.2, [0x1fe0c0, 0xffd23f, 0xffffff], 40, 5, 7, 1.2);
       else if (e.type === 'block') this.burst(e.at, y + 1.1, [0xfff2b0], 10, 4, 6);
       else if (e.type === 'bikeEnd') this.burst(e.at, y + 0.5, [0x1f9e8f, 0xc9d1d9, 0x2b2b33], 34, 4, 9, 1.6);
       else if (e.type === 'zeppelinHit') this.burst(e.at, e.y ?? y, [0xfff3df, 0xe6b23c, 0x4a3020], 16, 4, 7, 1.8);
@@ -2366,7 +2419,7 @@ export class WorldView {
     const target = new THREE.Vector3(me.pos.x, w.groundAt(me.pos) + 1.4, me.pos.z);
     // On a zeppelin's ladder or deck: where you are drawn.
     const mine = this.players.get(me.id);
-    if (mine && me.ride && this.zeppelinViews.has(me.ride.vehicle)) target.copy(mine.root.position).y += 1.4;
+    if (mine && me.ride && (me.ride.vehicle < 0 || this.zeppelinViews.has(me.ride.vehicle))) target.copy(mine.root.position).y += 1.4;
     // Below a low pitch the camera stops sinking and tilts up instead, so you can look
     // (and aim) up into the trees without the camera ending up in the ground.
     const posPitch = Math.max(CAMERA_LOW_PITCH, this.cameraPitch);
@@ -2400,6 +2453,7 @@ export class WorldView {
     if (this.camera.position.y < camGround) this.camera.position.y = camGround;
     this.camera.lookAt(target);
     if (lookUp > 0) this.camera.rotateX(lookUp);
+    this.lookThroughBinoculars();
     this.watchGolfBall(dt);
     this.placeCrosshair();
 
@@ -2416,6 +2470,9 @@ export class WorldView {
 
     // Shadows follow the player.
     if (w.mixed) this.blendLookAt(w, target.x);
+    const fog = this.scene.fog as THREE.Fog;
+    fog.near = this.spying ? Math.max(SPY_FOG[0], this.look.fogNear) : this.look.fogNear;
+    fog.far = this.spying ? Math.max(SPY_FOG[1], this.look.fogFar) : this.look.fogFar;
     const [sx, sy, sz] = this.look.sunAt;
     this.sun.position.set(target.x + sx, target.y + sy, target.z + sz);
     for (const { air } of this.airs) air.update(dt, time, target);
@@ -2538,7 +2595,7 @@ export class WorldView {
   private placeCrosshair() {
     const me = this.viewer;
     const show = !me.ghost && me.crate === null && weaponClass(me.item) === 'bow' && this.sim.handsFree(me) && !this.sim.hittableBall(me);
-    this.crosshair.style.display = show ? 'block' : 'none';
+    this.crosshair.style.display = show && !this.spying ? 'block' : 'none';
     if (!show) return;
     // Reloading after a shot: the crosshair dims and a ring fills up until the next shot is ready.
     const left = me.action ? 0 : me.readyAt - this.sim.time;
@@ -2649,7 +2706,7 @@ export class WorldView {
       const to = driver && driver.ride!.phase !== 'on' ? driver.pos : b.pos;
       bv.pos = { ...to };
       bv.yaw += angleDiff(b.heading, bv.yaw) * Math.min(1, dt * 14);
-      bv.root.visible = dist(to, this.viewer.pos) < 120;
+      bv.root.visible = dist(to, this.viewer.pos) < (this.spying ? SPY_RANGE : 120);
       if (!bv.root.visible) continue;
       const at = this.near(to);
       const f = { x: Math.sin(bv.yaw) * 0.5, z: Math.cos(bv.yaw) * 0.5 };
@@ -2733,7 +2790,66 @@ export class WorldView {
     return zv;
   }
 
-  /** Someone on a zeppelin's ladder (k: how far up), hand over hand; or on deck, the pilot with both hands on the wheel. */
+  /** Whether you look through the binoculars of a watchtower. */
+  get spying(): boolean {
+    return !!this.viewer.ride?.spying;
+  }
+
+  /** Where you look from on a watchtower, and which way. */
+  private spyRay(): { from: THREE.Vector3; dir: THREE.Vector3 } | undefined {
+    const tower = this.spying ? this.sim.towerOf(this.viewer) : undefined;
+    if (!tower) return undefined;
+    const el = Math.max(-1.1, Math.min(0.5, AIM_LEVEL_PITCH - this.cameraPitch));
+    const at = this.near(tower.pos);
+    return {
+      from: new THREE.Vector3(at.x, this.sim.towerDeck(tower) + 1.6, at.z),
+      dir: new THREE.Vector3(Math.sin(this.cameraYaw) * Math.cos(el), Math.sin(el), Math.cos(this.cameraYaw) * Math.cos(el)),
+    };
+  }
+
+  /** The spot on the ground in the middle of the binoculars, if it is close enough to warn about. */
+  spyTarget(): Vec2 | undefined {
+    const ray = this.spyRay();
+    if (!ray) return undefined;
+    const at = ray.from.clone();
+    const flat = Math.hypot(ray.dir.x, ray.dir.z);
+    for (let d = 1; d * flat < SPY_RANGE - 1; d += 0.5) {
+      at.copy(ray.from).addScaledVector(ray.dir, d);
+      if (at.y <= this.sim.world.groundAt(wrap(at))) return wrap(at);
+    }
+    return undefined;
+  }
+
+  /** The camera at your eyes, much closer in on everything, and the dark around the lenses. */
+  private lookThroughBinoculars() {
+    const ray = this.spyRay();
+    const fov = ray ? SPY_FOV : 60;
+    if (this.camera.fov !== fov) {
+      this.camera.fov = fov;
+      // Nothing of the tower itself gets in the way.
+      this.camera.near = ray ? 2.3 : 0.1;
+      this.camera.updateProjectionMatrix();
+      this.lenses.style.display = ray ? 'block' : 'none';
+    }
+    if (!ray) return;
+    this.camera.position.copy(ray.from);
+    this.camera.lookAt(ray.from.clone().add(ray.dir));
+  }
+
+  /** Both hands hold the binoculars to the eyes. */
+  private poseSpying(pv: PlayerView, on: boolean) {
+    if (!pv.binoculars) {
+      if (!on) return;
+      pv.binoculars = buildBinoculars();
+      pv.head.add(pv.binoculars);
+    }
+    pv.binoculars.visible = on;
+    if (!on) return;
+    pv.armL.rotation.x = pv.armR.rotation.x = -2.2;
+    for (const o of pv.gear.values()) o.visible = false;
+  }
+
+  /** Someone on a zeppelin's or a tower's ladder (k: how far up), hand over hand; or on deck, the pilot with both hands on the wheel. */
   private poseAboard(pv: PlayerView, driver: boolean, climbing: boolean, k: number) {
     if (climbing) {
       const s = Math.sin(k * 34);
@@ -2997,8 +3113,8 @@ export class WorldView {
   }
 
   /** Puts the player's clothes and boots on the model when they changed. */
-  private dress(pv: PlayerView, outfit: Outfit, boots: Boot) {
-    const key = [boots, ...SLOTS.map((s) => outfit[s] ?? '')].join('|');
+  private dress(pv: PlayerView, outfit: Outfit, boots: Boot, runs: boolean) {
+    const key = [boots, runs, ...SLOTS.map((s) => outfit[s] ?? '')].join('|');
     if (key === pv.outfitKey) return;
     pv.outfitKey = key;
     for (const o of pv.outfit) o.removeFromParent();
@@ -3027,6 +3143,10 @@ export class WorldView {
       const boot = buildBoot(boots, side, !!outfit.feet);
       leg.add(boot);
       pv.outfit.push(boot);
+      if (!runs) continue;
+      const swift = buildSwiftShoe(side);
+      leg.add(swift);
+      pv.outfit.push(swift);
     }
     // A hat hides the sprout, and a halo floats over the hat.
     pv.sprout.visible = !outfit.hat;
@@ -3142,6 +3262,10 @@ export class WorldView {
       const sign = group.getObjectByName('sign');
       if (sign) sign.rotation.y = time * 1.2;
       MODELS[shack.kind].animate?.(group, shack, time, this.sim);
+      // The roof over your own head would hide you from the camera.
+      const roof = shack.kind === 'watchtower' ? group.getObjectByName('roof') : undefined;
+      if (roof) roof.visible = me.ride?.vehicle !== towerRide(shack);
+      if (roof && sign) sign.visible = roof.visible;
       // About to fall, it smokes.
       if (shack.hp <= Math.max(1, shackHp(shack) * 0.1) && time - hv.smokeAt > 0.35 && dist(shack.pos, me.pos) < 60) {
         hv.smokeAt = time;

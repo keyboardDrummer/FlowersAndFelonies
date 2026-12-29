@@ -73,11 +73,14 @@ import { Forager } from './forager';
 import { Golfer } from './golfer';
 import { Kiter } from './kiter';
 import { Trader } from './trader';
+import { RunSpot } from './rules/runners';
+import { RunnerBot } from './runnerBot';
 import {
   DEFEND_CHASE,
   DEFEND_SIGHT,
   DEFEND_WISH,
   HOME_RANGE,
+  HORN_CLOSE,
   NEIGHBOUR_COST,
   PACK_ENOUGH,
   PACK_JOIN,
@@ -120,6 +123,7 @@ import {
 import type { Zone } from './zones';
 import { bootSpec } from './boots';
 import {
+  HORN_RANGE,
   isShop,
   Shack,
   SHACK_COST,
@@ -434,6 +438,8 @@ export const PREFERENCE = {
   crown: { peaceful: { solo: 0.35, team: 0.25 }, aggressive: { solo: 0.35, team: 0.3 } },
   // Golf is a race that takes a good aim, and everyone plays for themselves in company.
   golf: { peaceful: 1.3, aggressive: 1.5 },
+  // Being the runner is a risk, and for loners. (Who goes after one: see runnerBot.ts.)
+  run: { peaceful: { solo: 1.2, team: 0.9 }, aggressive: { solo: 1.8, team: 1.3 } },
   // Keep-up is team play.
   ball: { solo: 0.55, team: 1.1 },
   // Devil quests pay well, so everyone likes them a bit; lone wolves love them.
@@ -563,11 +569,12 @@ type Goal =
   | { kind: 'ball'; field: BallField }
   | { kind: 'crown'; spot: CrownSpot; id: number }
   /** The hole is the one it went for: it may stay for the next. */
-  | { kind: 'golf'; course: GolfCourse; hole: number };
+  | { kind: 'golf'; course: GolfCourse; hole: number }
+  | { kind: 'run'; spot: RunSpot; id: number };
 
-/** The crowd key of a goal: f for picking flowers, s<arena id> for a shoot spot, b<arena id> for a keep-up field, c<id> for a coin magnet, g<id> for a golf course, t<id> for a totem. */
+/** The crowd key of a goal: f for picking flowers, s<arena id> for a shoot spot, b<arena id> for a keep-up field, c<id> for a coin magnet, g<id> for a golf course, w<id> for a runner, t<id> for a totem. */
 const goalKey = (g: Goal) =>
-  g.kind === 'hunt' ? 'f' : g.kind === 'shoot' ? `s${g.spot.arena.id}` : g.kind === 'ball' ? `b${g.field.arena.id}` : g.kind === 'crown' ? `c${g.id}` : g.kind === 'golf' ? `g${g.course.id}` : `t${g.totem.id}`;
+  g.kind === 'hunt' ? 'f' : g.kind === 'shoot' ? `s${g.spot.arena.id}` : g.kind === 'ball' ? `b${g.field.arena.id}` : g.kind === 'crown' ? `c${g.id}` : g.kind === 'golf' ? `g${g.course.id}` : g.kind === 'run' ? `w${g.id}` : `t${g.totem.id}`;
 
 /** A bot shoots pigeons from about this far: close enough to aim, far enough not to startle them. */
 const SHOOT_NEAR = 8;
@@ -606,7 +613,7 @@ export const KEEPUP_REREAD = 0.6;
 /** How much earlier than the last possible moment a bot with sharp reflexes jumps (seconds, on top of a little chance). */
 export const KEEPUP_JUMP_MARGIN = 0.06;
 
-type Mode = 'herd' | 'mushroom' | 'steal' | 'hunt' | 'totem' | 'devil' | 'angel' | 'ghost' | 'range' | 'shoot' | 'ball' | 'crown' | 'golf' | 'hide' | 'survive' | 'gang' | 'arm' | 'shoe' | 'shop' | 'keep' | 'kite' | 'decorate' | 'contract' | 'guard' | 'mark' | 'defend' | 'carry' | 'bandit';
+type Mode = 'herd' | 'mushroom' | 'steal' | 'hunt' | 'totem' | 'devil' | 'angel' | 'ghost' | 'range' | 'shoot' | 'ball' | 'crown' | 'golf' | 'run' | 'hide' | 'survive' | 'gang' | 'arm' | 'shoe' | 'shop' | 'keep' | 'kite' | 'decorate' | 'contract' | 'guard' | 'mark' | 'defend' | 'carry' | 'bandit';
 
 // ---- contracts players make for each other (see contracts.ts) ---------------------------
 
@@ -646,6 +653,13 @@ const PICKER_SEEN = 40;
 const SEARCH_COST = 55;
 /** A game with this many players (counting those on their way) is full: a bot not in it already looks for something else. */
 export const FULL = { crown: 8, golf: 8, ball: 6, shoot: 5 };
+/** A bot puts on the swift shoes with this many times the stake in its purse: losing it should not leave it with nothing. */
+const RUN_NERVE = 1.2;
+/** It walks up to this far to swift shoes (meters). */
+const RUN_WALK = 120;
+/** ...with at least so many others within this many meters of them: running from nobody pays nothing. */
+const RUN_COMPANY = 4;
+const RUN_CROWD = 80;
 /** Looking for the crown, a bot expects whoever it saw running with it to be this much further on. */
 const CROWN_AHEAD = 12;
 /** ...and runs straight to where it was seen less than this long ago. */
@@ -757,6 +771,8 @@ export class BotBrain {
   /** Brings crates of goods from town to town, and robs those who do. */
   readonly trader: Trader;
   readonly golfer: Golfer;
+  /** Plays the runner, or goes after them. */
+  private readonly runnerBot: RunnerBot;
   /** Decorates, if it is creative. */
   readonly decorator: Decorator;
   /** Plays the bone curse, as a skeleton or as someone who sees one. */
@@ -794,7 +810,7 @@ export class BotBrain {
   /** Whether bots make and take contracts for each other (set by the director). */
   makesContracts: () => boolean = () => true;
   /** Play only this kind of game (a playtest). */
-  only: 'hunt' | 'crown' | 'golf' | null = null;
+  only: 'hunt' | 'crown' | 'golf' | 'run' | null = null;
   /** Looking for the crown: the trail it follows (by when that was), where it looked, and what it looks into now, since when, circling which way. */
   private crownHunt: { id: number; since: number; looked: Vec2[]; at: Vec2 | null; from: number | null; way: number } | null = null;
   /** With the crown on: where it goes to hide, the glint it chose that after, and when it moves on. */
@@ -897,6 +913,7 @@ export class BotBrain {
     this.kiter = new Kiter(this, new Rng(player.id * 7907 + 5));
     this.trader = new Trader(this, new Rng(player.id * 7877 + 9));
     this.golfer = new Golfer(this, new Rng(player.id * 7883 + 11));
+    this.runnerBot = new RunnerBot(this, nav, new Rng(player.id * 7879 + 13));
     this.decorator = new Decorator(this, new Rng(player.id * 7901 + 7));
     this.bones = new BoneBot(this, new Rng(player.id * 7873 + 13));
   }
@@ -1043,6 +1060,11 @@ export class BotBrain {
         if (to) this.moveTo(input, to, dist(p.pos, to) > 6 && p.stamina > 1);
         break;
       }
+      case 'run': {
+        const go = this.runnerBot.work(input, this.sim.runOf(p) ?? this.runnerBot.chasing ?? (this.goal?.kind === 'run' ? this.goal.spot : undefined));
+        if (go) this.moveTo(input, go.to, go.sprint);
+        break;
+      }
       case 'range':
         this.goToRange(input);
         break;
@@ -1051,6 +1073,7 @@ export class BotBrain {
         break;
     }
     this.sling(input);
+    this.runnerBot.look(this.only === 'run' || (this.freeForErrand() && !this.shooting && !this.golfing && !this.protecting && !p.quest && !p.ritual && p.crate === null && !this.trader.job));
     if (this.shows) {
       const to = this.sim.player(this.shows.to);
       if (!to || this.sim.time > this.shows.until) this.shows = null;
@@ -1272,7 +1295,7 @@ export class BotBrain {
       if (!p.ghost && !p.crown && !p.duel && !p.quest && !this.shooting && this.freeForErrand()) this.keeper.look(this.shortages(), lean(BUILD_RESERVE, this.personality));
       return;
     }
-    if (sim.time < this.nextBuildAt || p.coins < SHACK_COST * lean(BUILD_RESERVE, this.personality) || p.duel || (p.quest && p.quest.kind !== 'angel') || p.ghost || p.crown || this.shooting) return;
+    if (sim.time < this.nextBuildAt || p.coins < SHACK_COST * lean(BUILD_RESERVE, this.personality) || p.duel || (p.quest && p.quest.kind !== 'angel') || p.ghost || p.crown || p.run || this.shooting) return;
     const clear = (k: ShackKind, at: Vec2) => !sim.shacks.some((s) => s.kind === k && s.owner >= 0 && dist(s.pos, at) < BUILD_SPREAD);
     const kinds = this.shortages().filter((k) => clear(k, p.pos));
     if (!kinds.length || sim.inArena(p.pos) || sim.buildProblem(p, p.facing, kinds[0])) return;
@@ -1322,7 +1345,7 @@ export class BotBrain {
   private freeForContract(): boolean {
     const p = this.player;
     return (
-      this.sim.world.zoneAt(p.pos).botsFight && !p.ghost && !p.crown && !busy(p) && !p.ride && !this.only && !this.team && !this.gang && !this.shooting && !this.protecting &&
+      this.sim.world.zoneAt(p.pos).botsFight && !p.ghost && !p.crown && !p.run && !busy(p) && !p.ride && !this.only && !this.team && !this.gang && !this.shooting && !this.protecting &&
       this.goal?.kind !== 'totem' && killer(p.carried) && this.makesContracts()
     );
   }
@@ -1406,15 +1429,24 @@ export class BotBrain {
     let best = DEFEND_SIGHT;
     for (const q of sim.players) {
       if (q === p || q.ghost || q.quest?.kind !== 'devil' || !within(p.pos, q.pos, best) || this.outOfReach(q) || sim.time < q.safeUntil || !sim.canSeePlayer(p, q)) continue;
-      if (!sim.shacks.some((s) => s.village === p.village && within(s.pos, q.pos, HOME_RANGE)) || !this.defendRoll(q)) continue;
+      if (!sim.shacks.some((s) => s.village === p.village && within(s.pos, q.pos, HOME_RANGE)) || !this.defendRoll(`${q.id}:${q.quest.until}`)) continue;
       best = dist(p.pos, q.pos);
       this.enemy = { id: q.id, until: sim.time + DEFEND_CHASE };
     }
-    return !!this.enemy;
+    return !!this.enemy || !!this.warning();
   }
 
-  private defendRoll(q: Player): boolean {
-    const key = `${q.id}:${q.quest!.until}`;
+  /** The flare it goes to look at: its village was warned from a watchtower close by, and it heard the horn. */
+  private warning(): Vec2 | undefined {
+    const { sim, player: p } = this;
+    return sim.flares.find(
+      (f) =>
+        within(p.pos, f.from, HORN_RANGE) && !within(p.pos, f.pos, HORN_CLOSE) && sim.shacks.some((s) => s.village === p.village && within(s.pos, f.from, HOME_RANGE)) &&
+        this.defendRoll(`horn ${f.id}`),
+    )?.pos;
+  }
+
+  private defendRoll(key: string): boolean {
     let goes = this.defendRolls.get(key);
     if (goes === undefined) {
       if (this.defendRolls.size > 200) this.defendRolls.clear();
@@ -1427,6 +1459,8 @@ export class BotBrain {
   private defend(input: PlayerInput) {
     const { sim, player: p } = this;
     const foe = this.enemy && sim.player(this.enemy.id);
+    const warned = foe ? undefined : this.warning();
+    if (warned) this.moveTo(input, warned, p.stamina > 0.3);
     if (!foe) return;
     this.targetPlayer = foe.id;
     if (sim.canSeePlayer(p, foe)) this.engage(input, foe);
@@ -1457,7 +1491,7 @@ export class BotBrain {
   private freeForErrand(): boolean {
     const g = this.goal;
     const playsBall = !this.keeper.errand && g?.kind === 'ball' && within(this.player.pos, g.field.arena.center, g.field.arena.radius);
-    return !this.only && !busy(this.player) && !this.player.crown && !this.team && !this.gang && !playsBall && g?.kind !== 'totem';
+    return !this.only && !busy(this.player) && !this.player.crown && !this.player.run && !this.runnerBot.chasing && !this.team && !this.gang && !playsBall && g?.kind !== 'totem';
   }
 
   private chooseMode(): Mode {
@@ -1480,6 +1514,8 @@ export class BotBrain {
     if (p.crown && !busy(p)) return 'crown';
     // A crate in its hands: it has to get rid of that before it can do anything else.
     if (p.crate !== null) return 'carry';
+    // In the swift shoes, or after a runner, there is no time for anything else.
+    if ((p.run || this.runnerBot.chasing) && !busy(p)) return 'run';
     // Halfway a hole of golf: it plays on until its ball is in.
     if (this.golfing) return 'golf';
     // A bot that lost its weapon to a shield, or fancies a better one, walks to a shack that sells one.
@@ -1548,6 +1584,7 @@ export class BotBrain {
     if (g?.kind === 'shoot') return 'range';
     if (g?.kind === 'crown') return 'crown';
     if (g?.kind === 'golf') return 'golf';
+    if (g?.kind === 'run') return 'run';
     return 'hunt';
   }
 
@@ -1578,6 +1615,7 @@ export class BotBrain {
       g.hole = g.course.hole;
       return goesOn;
     }
+    if (g.kind === 'run') return g.spot.id === g.id && g.spot.nextAt === null && g.spot.runner === null;
     if (g.kind === 'shoot') {
       // Bought or picked up a weapon on the way: it plays only with the slingshot.
       if (!this.sim.ranges.includes(g.spot) || this.player.carried !== null) return false;
@@ -1614,6 +1652,10 @@ export class BotBrain {
     if (this.only === 'golf') {
       const c = sim.golfCourses.filter((x) => this.golfer.canJoin(x)).sort((a, b) => dist(p.pos, a.tee) - dist(p.pos, b.tee))[0] ?? sim.golfCourses[0];
       return c ? { kind: 'golf', course: c, hole: c.hole } : null;
+    }
+    if (this.only === 'run') {
+      const r = sim.runs.find((x) => x.nextAt === null);
+      return r ? { kind: 'run', spot: r, id: r.id } : null;
     }
     // Flowers: where it last saw them, or someone picking them. Without a clue it would have to go and look.
     // Every player over the comfortable number that it sees there counts as a walk: they share what the bloom grows.
@@ -1689,6 +1731,19 @@ export class BotBrain {
         if (cost < bestCost) {
           bestCost = cost;
           best = { kind: 'golf', course: c, hole: c.hole };
+        }
+      }
+      for (const r of sim.runs) {
+        // Swift shoes that nobody wants yet: with coins to spare for the stake, and enough others around to run from.
+        if (r.nextAt !== null || r.runner !== null || !within(p.pos, r.pos, RUN_WALK) || p.coins < RUN_NERVE * sim.runStake(r)) continue;
+        const here = cur?.kind === 'run' && cur.id === r.id;
+        if (!here && (this.crowd(`w${r.id}`, this) || sim.players.filter((q) => q !== p && !q.ghost && within(q.pos, r.pos, RUN_CROWD)).length < RUN_COMPANY)) continue;
+        let cost = (dist(p.pos, r.pos) + 5) / pref('run');
+        cost *= this.whim();
+        if (here) cost *= 0.35;
+        if (cost < bestCost) {
+          bestCost = cost;
+          best = { kind: 'run', spot: r, id: r.id };
         }
       }
       const devils = this.devilsAbout();
@@ -2664,7 +2719,7 @@ export class BotBrain {
   /** A bot that sees nobles being gathered, or others waiting at a devil totem, may go and join them. */
   private maybeJoinSurvival() {
     const p = this.player;
-    if (p.ghost || p.crown || busy(p) || p.ritual || this.gang || this.shooting || this.golfing || this.protecting) return;
+    if (p.ghost || p.crown || p.run || busy(p) || p.ritual || this.gang || this.shooting || this.golfing || this.protecting) return;
     if (this.goal?.kind === 'totem' && this.gathers(this.goal.totem)) return;
     for (const t of this.sim.totems) {
       // The call for nobility is heard some way off, and a gathering is seen from further than a totem.
@@ -3773,7 +3828,7 @@ export class BotBrain {
   /** Whether it can herd deer now: nothing else on its hands that it has to finish. */
   freeToHerd(): boolean {
     const p = this.player;
-    return botType(this.personality) === 'socialite' && !this.only && !p.ghost && !p.bones && !p.ride && !busy(p) && !p.ritual && !p.duelSeek && !this.shooting && !this.golfing && !this.gang && !this.hiding && !this.protecting && !p.crown && p.crate === null && !this.trader.job;
+    return botType(this.personality) === 'socialite' && !this.only && !p.ghost && !p.bones && !p.ride && !busy(p) && !p.ritual && !p.duelSeek && !this.shooting && !this.golfing && !this.gang && !this.hiding && !this.protecting && !p.crown && !p.run && p.crate === null && !this.trader.job;
   }
 
   /** On its way to a gathering for nobility, which waits for nobody: not the time to start on something else. */

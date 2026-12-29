@@ -1,3 +1,4 @@
+import { Lookout } from './lookout';
 import './style.css';
 import * as THREE from 'three';
 import { Music, Sfx } from './audio';
@@ -12,7 +13,7 @@ import { MonumentPanel } from './monument';
 import { TownPanel } from './town';
 import { WaypointPanel } from './waypoint';
 import { RoadPlan } from './roadPlan';
-import { isWaypoint } from './sim/shacks';
+import { HORN_RANGE, isWaypoint } from './sim/shacks';
 import { ContractMenu } from './contractMenu';
 import { shotStats, weaponClass } from './sim/weapons';
 import { zeppelinOnLine } from './sim/zeppelin';
@@ -638,6 +639,10 @@ function run(
         : e.type === 'crate' ? (byMe ? 'arm' : null)
         : e.type === 'crateDrop' ? (byMe && e.kind === 'bad' ? 'gasp' : close(e.at, 25) ? 'thud' : null)
         : e.type === 'crateSold' ? (byMe ? 'loot' : null)
+        : e.type === 'run' ? (byMe ? 'quest' : close(e.at, 40) ? 'horn' : null)
+        : e.type === 'runCaught' ? (e.involves[1] === me.id ? 'gasp' : mine ? 'loot' : close(e.at, 40) ? 'end' : null)
+        : e.type === 'runWon' ? (byMe ? 'loot' : close(e.at, 40) ? 'end' : null)
+        : e.type === 'runLost' ? (byMe || close(e.at, 40) ? 'drop' : null)
         : e.type === 'mushroom' ? (byMe ? 'loot' : null)
         : e.type === 'mushroomBurst' ? (mine ? 'gasp' : close(e.at, 40) ? 'thud' : null)
         : e.type === 'deer' ? (mine ? 'loot' : null)
@@ -663,6 +668,7 @@ function run(
         : e.type === 'decor' ? (byMe || close(e.at, 25) ? 'stick' : null)
         : e.type === 'decorDown' ? (byMe || close(e.at, 35) ? 'crack' : null)
         : e.type === 'donate' ? (byMe ? 'arm' : mine ? 'loot' : null)
+        : e.type === 'horn' ? (close(e.at, HORN_RANGE) ? 'warHorn' : null)
         : e.type === 'scry' ? (byMe ? 'sense' : mine ? 'loot' : null)
         : e.type === 'upkeep' ? (byMe ? 'arm' : null)
         : e.type === 'upkeepBack' ? (byMe ? 'loot' : null)
@@ -720,6 +726,7 @@ function run(
     music.mood = until < Infinity
       ? until - sim.time < 10 ? 'urgent' : 'hunt'
       : g ? (g.timeLeft < 15 ? 'urgent' : 'hunt')
+      : me.run ? 'urgent'
       : me.crown || rally || sim.growingFlowers().some((f) => sim.canSee(me, f)) || sim.mushrooms.some((m) => sim.noticesMushroom(me, m)) ? 'hunt'
       : 'calm';
     // A song you just bought goes straight on the radio, which tunes in to its station.
@@ -800,6 +807,7 @@ function run(
 }
 
 const swing = new Swing();
+const lookout = new Lookout();
 
 /** How close (in radians) a pigeon must be to your line of aim for the shot to go to its height. */
 const PIGEON_AIM_HELP = 0.12;
@@ -815,6 +823,7 @@ const PIGEON_AIM_HELP = 0.12;
  *   deer) is closest to your line of aim, at chest height.
  */
 function withAim(sim: Sim, me: Player, view: WorldView | null, i: PlayerInput): PlayerInput {
+  i = lookout.apply(sim, me, view, i);
   i = swing.apply(sim, me, view, i, STEP);
   if (view) view.golfShot = swing.shot;
   if (i.golfCharge) return i;

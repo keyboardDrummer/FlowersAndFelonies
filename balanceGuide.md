@@ -183,6 +183,7 @@ Everything a game pays is **base × zone multiplier** for its type of game (`zon
 | Pigeon: perched / in flight | 10 / 20 | solo safe |
 | Keep-up catch | 4 × min(streak + 1, 3), to both the passer and the catcher | cooperative safe |
 | Deer killed | 60, to every player within 22 m and every archer whose shot it dodged in the last 2 s | cooperative safe |
+| Runner | the runner: 10 every 2 s while someone is within 25 m, double within 8 m, for 90 s. Whoever catches them: the runner's stake of 500. With bots in full games of the start zone (20 runs on four maps, 2026-12-27) a run takes 60 s and earns the runner 540, and 65% are caught: some +215 a run. About two bots are after the runner at a time, so a catch is worth some 160 a minute to each of them, but only one of them has it | competitive risky |
 | Telekleptomania | from everyone within 20 m of the thief with the coin magnet, every 2 s: up to 20 each, less the further away they are, nothing after 8 s in one place. Whoever takes the magnet takes all it stole | competitive risky |
 | Mushroom | 20 + 230 · ripe², where ripe goes from 0 to 1 in 120 s (78 halfway, 149 at three quarters, 250 at the end), to whoever finishes picking it first (5 s). After that it bursts: nothing | competitive safe |
 | Golf | 200, 120, 80, then 40 for each next one in the hole before time is up. A hole takes about 1.5 minutes with bots (countdown 15 s, first ball in after 50 s, last call 30 s), so 6 players share up to 520 a hole: about 55 a minute each. In a full game a bot earns about 70 a minute of golf at the start and in the average zone, the walk to the tee included | competitive safe |
@@ -791,6 +792,14 @@ start with it 3 to 4.7 m away. If all skeletons had the same bone sword (2.3 m, 
 - The price only moves coins between players (no `TOWN_BOOST`: that would make new coins out of friends paying each other). The devil's pay (75) stays below the cost.
 - Bots do not pay for a look, so one earns only from other people: it is a service to the town, not an investment. A bot spends 200 on one per town.
 - Not measured, and not playtested.
+
+## Watchtowers
+
+- Cost 300 (one and a half crystal balls), no upkeep. It earns nothing: what it gives is time to get ready for a raid, and a view of blooms and deer. The devil's pay (100) stays below the cost. All numbers are proposed.
+- Warning time: a pack that walks covers the 150 m of the binoculars (`SPY_RANGE`) in about half a minute; without a tower, bots of the village see a devil at 40 m.
+- Against it: a narrow view (`SPY_HALF`, 10° to either side), sneaking (unseen beyond 60 m), the glint, and that a flare marks where the raid was, not where it is.
+- Trees get in the way. Measured from 30 random spots in each zone, the share of the ground a lookout can see at 60, 90, 120 and 145 m: Meadows 65, 62, 53, 44%; Midland 70, 58, 49, 43%; Frozen Hell 32, 19, 17, 10%. So in Frozen Hell a raid shows only now and then between the trees. A higher deck (`TOWER_DECK`) helps little: 20 m instead of 11 m makes that 48, 33, 26, 22%.
+- Bots do not use it, so it changes nothing in games of only bots. Not playtested.
 
 ## Monuments
 

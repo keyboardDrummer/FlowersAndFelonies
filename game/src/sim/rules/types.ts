@@ -88,6 +88,9 @@ export interface PlayerInput {
   scry?: ScryOrder;
   stopScry?: true;
   setFee?: number;
+  /** On a watchtower: look through the binoculars, or put them away; and blow the horn about this spot. */
+  spy?: boolean;
+  horn?: Vec2;
   /** Pressed this tick, at a cobbler: buy these boots (the same kind again: a new pair). */
   boots?: Boot;
   /** Pressed this tick, at a vehicle shop: buy a bike or a zeppelin. */
@@ -271,6 +274,8 @@ export interface Player {
   crown: Crowned | null;
   /** A skeleton, under the bone curse (see bones.ts). */
   bones: Bones | null;
+  /** Wearing the swift shoes: faster than everyone, and everyone is after them (see runners.ts). */
+  run: true | null;
   stats: { picked: number; trampled: number; kills: number; deaths: number; pigeons: number; disarms: number };
   input: PlayerInput;
 }
@@ -354,6 +359,7 @@ export type EventType =
   | 'golfStart'
   | 'golfTee'
   | 'donate'
+  | 'horn'
   | 'scry'
   | 'upkeep'
   | 'upkeepBack'
@@ -375,6 +381,10 @@ export type EventType =
   | 'law'
   | 'gather'
   | 'survival'
+  | 'run'
+  | 'runCaught'
+  | 'runLost'
+  | 'runWon'
   | 'steal'
   | 'stealAlert'
   | 'stealCaught'

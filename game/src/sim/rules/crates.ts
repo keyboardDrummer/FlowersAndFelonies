@@ -56,7 +56,7 @@ export class CrateRules extends OnSim {
 
   /** The crate p can take right now: of a stack, one from the top. */
   takeableCrate(this: Sim, p: Player): Crate | undefined {
-    if (!this.crates.length || p.ghost || p.bones || p.ride || p.crown || p.action || p.crate !== null || this.isStunned(p)) return undefined;
+    if (!this.crates.length || p.ghost || p.bones || p.ride || p.crown || p.run || p.action || p.crate !== null || this.isStunned(p)) return undefined;
     let best: Crate | undefined;
     for (const c of this.crates)
       if (c.carrier === null && within(p.pos, c.pos, CRATE_REACH) && (!best || (c.slot ?? -1) > (best.slot ?? -1))) best = c;

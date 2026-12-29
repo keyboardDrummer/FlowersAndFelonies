@@ -186,7 +186,7 @@ export function parseSave(text: string): WorldSave {
  * What belongs together: if a save lacks part of it, or something in it, all of it stays as in a new game. `own` is what players
  * made or have: that is never thrown away, only what no longer exists (see MENDS).
  */
-const GROUPS: Record<ListName, 'own' | 'arenas' | 'curses' | 'deer' | 'flowers' | 'golf' | 'loose' | 'storms' | 'totems'> = {
+const GROUPS: Record<ListName, 'own' | 'arenas' | 'curses' | 'deer' | 'flowers' | 'golf' | 'loose' | 'runs' | 'storms' | 'totems'> = {
   absent: 'own',
   arrows: 'loose',
   bikes: 'own',
@@ -199,6 +199,7 @@ const GROUPS: Record<ListName, 'own' | 'arenas' | 'curses' | 'deer' | 'flowers' 
   deer: 'deer',
   dropped: 'own',
   fields: 'arenas',
+  flares: 'loose',
   flowers: 'flowers',
   glass: 'loose',
   golfBalls: 'golf',
@@ -207,6 +208,7 @@ const GROUPS: Record<ListName, 'own' | 'arenas' | 'curses' | 'deer' | 'flowers' 
   pigeons: 'arenas',
   pyramids: 'own',
   ranges: 'arenas',
+  runs: 'runs',
   shacks: 'own',
   storms: 'storms',
   totems: 'totems',
@@ -214,7 +216,7 @@ const GROUPS: Record<ListName, 'own' | 'arenas' | 'curses' | 'deer' | 'flowers' 
 };
 type Group = (typeof GROUPS)[ListName];
 /** These do not depend on what the landscape is like. */
-const ANYWHERE: Group[] = ['own', 'curses', 'storms'];
+const ANYWHERE: Group[] = ['own', 'curses', 'runs', 'storms'];
 const LIST_NAMES = Object.keys(LISTS) as ListName[];
 
 export interface OpenWorld {
@@ -357,13 +359,14 @@ function tidy(sim: Sim, newLand: boolean) {
     }
     if (p.crown && !sim.crowns.some((c) => c.wearer === p.id)) p.crown = null;
     if (p.crate !== null && !sim.crates.some((c) => c.id === p.crate && c.carrier === p.id)) p.crate = null;
-    if (p.ride && !sim.bike(p.ride.vehicle) && !sim.zeppelin(p.ride.vehicle)) p.ride = null;
+    if (p.run && !sim.runOf(p)) p.run = null;
+    if (p.ride && !sim.bike(p.ride.vehicle) && !sim.zeppelin(p.ride.vehicle) && !sim.towerOf(p)) p.ride = null;
   }
   if (!newLand) return;
   // The map may have another size, too.
   for (const s of sim.shacks) s.pos = wrap(s.pos);
   for (const x of [...sim.dropped, ...sim.crates, ...sim.zeppelins]) x.pos = wrap(x.pos);
-  for (const b of sim.bikes) b.pos = sim.openGround(wrap(b.pos));
+  for (const x of [...sim.bikes, ...sim.runs]) x.pos = sim.openGround(wrap(x.pos));
   for (const p of sim.players) p.pos = p.ride ? wrap(p.pos) : sim.openGround(wrap(p.pos));
   for (const s of sim.storms) Object.assign(s, { from: wrap(s.from), to: wrap(s.to) });
 }

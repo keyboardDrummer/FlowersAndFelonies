@@ -215,6 +215,7 @@ export class PigeonRules extends OnSim {
    */
   canSeePigeon(this: Sim, p: Player, pg: Pigeon): boolean {
     if (p.ghost || pg.state === 'fled') return false;
+    if (this.spies(p, pg.pos)) return true;
     const d = dist(p.pos, pg.pos);
     return pg.state === 'perched' ? d <= pigeonSightRange(p.skills) : d <= 70;
   }

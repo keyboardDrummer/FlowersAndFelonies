@@ -1,5 +1,6 @@
 import type { AnyBuilding } from './buildings';
 import type { MonumentDesign } from './sim/monuments';
+import { lookoutPrompt } from './lookout';
 import {
   DECOR_COLORS,
   DECOR_MAX,
@@ -37,6 +38,7 @@ import {
   Player,
   PlayerInput,
   RitualKind,
+  RUN_SECONDS,
   Sim,
   STILL_SECONDS,
   Totem,
@@ -142,6 +144,7 @@ const MAP_LEGEND: [IconId, string][] = [
   ['flower', 'flower you can see'],
   ['pigeon', 'pigeon shoot'],
   ['magnet', 'telekleptomania: a coin magnet'],
+  ['shoes', 'swift shoes: be the runner'],
   ['ball', 'keep-up field'],
   ['golf', 'golf: the start'],
   ['golfFlag', 'golf: the finish'],
@@ -269,7 +272,7 @@ export class Hud {
       } else if (e.code === 'KeyZ') this.setBuildMenu(!this.buildMenuOpen);
       else if (this.buildMenuOpen) {
         if (e.code === 'Escape') this.setBuildMenu(false);
-        const n = e.code === 'Minus' || e.code === 'NumpadSubtract' ? '-' : /^(?:Digit|Numpad)([0-9])$/.exec(e.code)?.[1];
+        const n = e.code === 'Minus' || e.code === 'NumpadSubtract' ? '-' : e.code === 'Equal' || e.code === 'NumpadAdd' ? '=' : /^(?:Digit|Numpad)([0-9])$/.exec(e.code)?.[1];
         const b = n ? this.buildMenu.querySelector<HTMLButtonElement>(`button[data-key="${n}"]`) : null;
         if (b && !b.disabled) this.chooseBuild(b.dataset.kind as BuildChoice);
       }
@@ -355,7 +358,7 @@ export class Hud {
       `<div class="cell" data-about="${kind}"><button data-key="${key}" data-kind="${kind}"${coins < cost ? ' disabled' : ''}><kbd>${key}</kbd>${icon}<span class="label">${name}<span class="price">${price}</span></span></button></div>`;
     // One that comes in sizes says in its window how much it takes.
     const building = (s: AnyBuilding) =>
-      cell(s.key < 10 ? `${s.key}` : '-', s.id, buildingTag(s), shackName(s.id), s.sized ? 0 : s.cost, `${s.sized ? 'from ' : ''}◉ ${s.cost}${s.roads ? '+' : ''}`);
+      cell(s.key < 10 ? `${s.key}` : s.key === 10 ? '-' : '=', s.id, buildingTag(s), shackName(s.id), s.sized ? 0 : s.cost, `${s.sized ? 'from ' : ''}◉ ${s.cost}${s.roads ? '+' : ''}`);
     const html =
       '<div class="title">Build <small><kbd>Z</kbd> closes</small></div><div class="grid">' +
       // (0 is for the decorations; the key after it for the tenth building.)
@@ -492,6 +495,8 @@ export class Hud {
     const left = Math.max(0, me.bootsUntil - sim.time);
     const bootsText = me.ghost
       ? 'Stamina (Shift)'
+      : me.run
+      ? 'Stamina (Shift) · swift shoes: comes back while you walk'
       : me.boots === 'plain'
         ? 'Stamina (Shift) · plain shoes: boots at a cobbler'
         : `Stamina (Shift) · ${bootSpec(me.boots)!.name.toLowerCase()} ${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}`;
@@ -605,6 +610,11 @@ export class Hud {
         `<div class="seek">${arrow(crown.glint.pos, CROWN)}<span>The magnet glinted here ${Math.round(sim.time - crown.glint.at)} s ago · ${Math.round(dist(me.pos, crown.glint.pos))} m</span></div>`,
       );
     }
+    // The runner: the light shows them from afar, and this says which way and how far.
+    const run = sim.runNear(me);
+    const runner = run && !me.run ? sim.player(run.runner!) : undefined;
+    if (runner)
+      compassRows.push(`<div class="seek">${arrow(runner.pos, ICON_COLORS.shoes)}<span>${escapeHtml(runner.name)} runs in the swift shoes · ◉ ${run!.stake} · ${Math.round(dist(me.pos, runner.pos))} m</span></div>`);
     // The contracts of other players that you took: the way to what you protect, and whom to kill (Q shows where they are).
     for (const o of sim.contracts) {
       if (!o.takers.includes(me.id)) continue;
@@ -664,6 +674,7 @@ export class Hud {
     this.warnOfAvengers();
     this.crownNews();
     this.golfNews();
+    this.runNews();
     this.news();
 
     // Status line: what is going on, in one line (see statusLine.ts).
@@ -737,6 +748,9 @@ export class Hud {
     } else if (sim.takeableCrown(me)) {
       const wearer = sim.player(sim.takeableCrown(me)!.wearer ?? -1);
       prompt = wearer ? `<kbd>E</kbd>: take the coin magnet from ${escapeHtml(wearer.name)}!` : '<kbd>E</kbd>: put on the coin magnet, and steal';
+    } else if (sim.shoesHere(me)) {
+      const stake = sim.runStake(sim.shoesHere(me)!);
+      prompt = me.coins < stake ? `<span class="warn">The swift shoes take a stake of ◉ ${stake}</span>` : `<kbd>E</kbd>: stake <b>◉ ${stake}</b> and run in the <b>swift shoes</b>`;
     } else if (mark)
       prompt = mark.problem
         ? `You cannot steal from ${escapeHtml(mark.victim.name)}: ${mark.problem}`
@@ -777,7 +791,10 @@ export class Hud {
     // A bike or a zeppelin: what X does, next to what E does here.
     const riding = me.ride ? sim.bike(me.ride.vehicle) : undefined;
     const ship = me.ride ? sim.zeppelin(me.ride.vehicle) : undefined;
-    if (me.ride && riding) {
+    if (me.ride && me.ride.vehicle < 0) {
+      prompt = lookoutPrompt(sim, me, this.view.spyTarget());
+      this.more = { page: 'shacks', at: 'watchtowers' };
+    } else if (me.ride && riding) {
       const left = riding.until - sim.time;
       const lasts = `${left < 10 ? `<span class="warn">${fmt(left)}</span>` : fmt(left)} left`;
       prompt =
@@ -794,6 +811,7 @@ export class Hud {
     } else if (!me.ritual && !this.placing && !this.shopOpen()) {
       const at = sim.boardable(me);
       const up = at ? undefined : sim.boardableZeppelin(me);
+      if (!at && !up && sim.climbable(me)) prompt = `${prompt ? `${prompt} · ` : ''}<kbd>X</kbd>: climb the watchtower`;
       if (up) {
         const whose = up.zeppelin.owner === me.id ? 'your zeppelin' : `${escapeHtml(up.zeppelin.ownerName)}'s zeppelin`;
         const what = up.seat === 'driver' ? `<kbd>X</kbd>: steer ${whose}` : `<kbd>X</kbd>: climb aboard ${whose}`;
@@ -1078,6 +1096,28 @@ export class Hud {
     }
   }
 
+  // ---- the runner (see sim/rules/runners.ts) ----------------------------------
+
+  private runSeq = 0;
+  /** How a run you had to do with ended: a banner. */
+  private runNews() {
+    const { sim, me } = this;
+    for (const e of sim.events) {
+      if (e.seq <= this.runSeq) continue;
+      this.runSeq = e.seq;
+      if (sim.time - e.t > 3) continue;
+      const name = (i: number) => escapeHtml(sim.player(e.involves[i])?.name ?? 'Someone');
+      if (e.type === 'run' && e.involves[0] === me.id) this.pop(`Run!<br><small>Stay out of everyone's hands for ${RUN_SECONDS} seconds</small>`);
+      else if (e.type === 'runWon' && e.involves[0] === me.id) this.pop(`You outran everyone: ◉ ${/\+(\d+)/.exec(e.text)?.[1] ?? 0}!`);
+      else if (e.type === 'runLost' && e.involves[0] === me.id) this.pop(`You lost the swift shoes${/stake/.test(e.text) ? '<br><small>Whoever was closest has your stake</small>' : ''}`, 'threat');
+      else if (e.type === 'runCaught' && e.involves.includes(me.id)) {
+        const [earned, lost] = (/earned (\d+) and lost (\d+)/.exec(e.text) ?? []).slice(1).map(Number);
+        if (e.involves[1] === me.id) this.pop(`${name(0)} caught you<br><small>Earned ◉ ${earned}, lost your stake of ◉ ${lost}: ${earned < lost ? '−' : '+'}${Math.abs(earned - lost)}</small>`, 'threat');
+        else this.pop(`You caught ${name(1)}: ◉ ${lost} for you!`);
+      }
+    }
+  }
+
   private celebrate(t: Totem) {
     // No banner: the sound and sparkles are enough.
     this.onFound(t);
@@ -1337,6 +1377,8 @@ export class Hud {
       ctx.fill();
       ctx.stroke();
     }
+    // The swift shoes, while nobody runs in them.
+    for (const run of sim.runs) if (run.nextAt === null && (run.runner === null || debug)) drawIcon(ctx, ICONS.shoes, tx(run.pos.x), tz(run.pos.z), 0.9 * k, ICON_COLORS.shoes);
     // Keep-up fields, and the ball when one is in the air.
     for (const f of sim.fields) {
       const a = f.arena;

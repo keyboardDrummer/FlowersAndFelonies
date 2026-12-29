@@ -57,6 +57,7 @@ small, .small { color: #56644d; font-size: 12px; }
 #found .devil { color: #c62828; }
 #found.threat { background: rgba(110,12,12,0.94); color: #fff; }
 #found.threat b { color: #ffd2c8; }
+#found.threat small { color: #ffd2c8; }
 #threat { display: none; background: rgba(110,12,12,0.9); color: #fff; padding: 5px 14px; border-radius: 10px; font-size: 14px; box-shadow: 0 2px 8px rgba(0,0,0,0.2); }
 #threat b, #threat .devil { color: #ffd2c8; font-weight: bold; }
 #seek-menu button[hidden] { display: none; }
@@ -170,6 +171,7 @@ small, .small { color: #56644d; font-size: 12px; }
 #status .keepup { color: #c2189e; }
 #status .golf { color: #3f7d12; font-weight: bold; }
 #status .crown { color: #a87400; font-weight: bold; }
+#status .run { color: #0b7d6b; font-weight: bold; }
 #status .mushroom { color: #d4161c; }
 #status .crate { color: #96602a; font-weight: bold; }
 #status .deer { color: #8a4f1d; }
@@ -183,6 +185,9 @@ small, .small { color: #56644d; font-size: 12px; }
 .crosshair::after { content: ''; position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px 0 0 -2px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 1px rgba(0,0,0,0.4); }
 #prompt .warn { color: #ffb4a8; }
 #prompt .law { color: #9cc0ff; }
+/* The dark around the picture through the binoculars of a watchtower. */
+.lenses { display: none; position: fixed; inset: 0; pointer-events: none; z-index: 4; overflow: hidden; }
+.lenses svg { width: 100%; height: 100%; overflow: visible; }
 #bigmap-wrap { display: none; position: absolute; inset: 0; z-index: 30; background: rgba(8, 14, 6, 0.72); flex-direction: column; align-items: center; justify-content: center; gap: 10px; pointer-events: none; }
 #bigmap { width: min(90vw, 90vh); height: min(90vw, 90vh); max-height: calc(100vh - 140px); max-width: calc(100vh - 140px); border-radius: 14px; border: 2px solid rgba(255,255,255,0.75); }
 #map-note { color: #fff; text-shadow: 0 1px 2px #000; }

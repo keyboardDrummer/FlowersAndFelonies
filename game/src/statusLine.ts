@@ -25,6 +25,8 @@ import {
   ballMultiplier,
   compassDir,
   Player,
+  RUN_NEAR,
+  RunSpot,
   ShootGame,
   Sim,
 } from './sim/sim';
@@ -82,6 +84,10 @@ function activity(sim: Sim, me: Player): StatusLine {
   if (crate) return crateLine(sim, me, crate);
   // Sneaking up on deer: when to move and when to keep still matters more than what else is around.
   const stalking = me.sneaking && killsDeer(me.item) && sim.deer.some((d) => calm(d) && dist(me.pos, d.pos) <= DEER_SIGHT);
+  const run = sim.runNear(me);
+  if (run && me.run) return runnerLine(sim, run);
+  const runner = run ? sim.player(run.runner!) : undefined;
+  if (run && runner && !me.crown && !stalking && !sim.golfBallOf(me) && dist(me.pos, runner.pos) < RUN_NEAR) return chaserLine(sim, me, run, runner);
   const crown = sim.crownNear(me);
   if (crown && (me.crown || !stalking)) return crownLine(sim, me, crown);
   if (stalking) return deerLine(sim, me) ?? idleLine(sim, me);
@@ -145,6 +151,25 @@ function crateLine(sim: Sim, me: Player, c: Crate): StatusLine {
     `<b class="crate">${escapeHtml(c.town)} ${c.goods}</b>`,
     best ? `bring it to ${escapeHtml(best.name)}, ${whereFrom(me, best.pos)}: <b>+${best.pay}</b>` : warn('no other town to bring it to now'),
   );
+}
+
+/** For whoever runs in the swift shoes: how it pays now, and how they stand if they are caught. */
+function runnerLine(sim: Sim, r: RunSpot): StatusLine {
+  const say = (...parts: string[]) => line('sports', 'runner', ...parts);
+  if (sim.time < r.startsAt) return say('<b class="run">Run!</b>', `nobody can catch you for <b>${Math.ceil(r.startsAt - sim.time)} s</b>`);
+  const net = r.earned - r.stake;
+  const pay = sim.runPay(r);
+  return say(
+    `<b class="run">Runner</b> ${until(sim, r.until)}`,
+    sim.runLingers(r) ? warn('move on, or you earn nothing') : pay ? `<b>+${pay}</b>: stay close to others` : warn('nobody near: go and tease someone'),
+    `caught now: <b>${net < 0 ? '−' : '+'}${Math.abs(net)}</b>`,
+  );
+}
+
+function chaserLine(sim: Sim, me: Player, r: RunSpot, runner: Player): StatusLine {
+  const head = `<b class="run">Runner</b> ${escapeHtml(runner.name)}`;
+  if (sim.time < r.startsAt) return line('sports', 'runner', head, `can be caught in ${Math.ceil(r.startsAt - sim.time)} s`, `<b>◉ ${r.stake}</b>`);
+  return line('sports', 'runner', head, `touch them for <b>◉ ${r.stake}</b>: cut them off`, whereFrom(me, runner.pos));
 }
 
 /** Around a coin magnet: for the thief who wears it, and for whoever is after them. */
@@ -224,6 +249,7 @@ function idleLine(sim: Sim, me: Player): StatusLine {
   const places: { name: string; at: Vec2 }[] = [];
   for (const r of sim.ranges) if (r.game && !r.game.leaving) places.push({ name: '<span class="shoot">pigeon shoot</span>', at: r.arena.center });
   for (const c of sim.crowns) if (sim.hasCrown(c)) places.push({ name: '<span class="crown">telekleptomania</span>', at: c.known.pos });
+  for (const r of sim.runs) if (r.nextAt === null && r.runner === null) places.push({ name: '<span class="run">swift shoes</span>', at: r.pos });
   for (const c of sim.golfCourses) if (c.endsAt === null) places.push({ name: '<span class="golf">golf</span>', at: c.tee });
   for (const f of sim.fields) places.push({ name: '<span class="keepup">keep-up</span>', at: f.arena.center });
   for (const c of sim.crates) if (c.slot !== null && sim.crateBuyers(c).length) places.push({ name: '<span class="crate">crates to trade</span>', at: c.pos });

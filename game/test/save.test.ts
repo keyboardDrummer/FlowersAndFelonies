@@ -62,7 +62,7 @@ describe('a saved world', () => {
   it('keeps what only the host knows: each field of the game is sent, counted, kept, or known not to matter', () => {
     const { sim } = game('mixed', 0);
     const fine: Record<string, string> = {
-      boneRng: 'dice', bloomRng: 'dice', crownRng: 'dice', golfRng: 'dice', herdRng: 'dice', mushroomRng: 'dice', rng: 'dice', shackRng: 'dice', stormRng: 'dice', upkeepRng: 'dice',
+      boneRng: 'dice', bloomRng: 'dice', crownRng: 'dice', golfRng: 'dice', herdRng: 'dice', mushroomRng: 'dice', rng: 'dice', runRng: 'dice', shackRng: 'dice', stormRng: 'dice', upkeepRng: 'dice',
       crateEvery: 'for tests', reviveChargeFactor: 'for tests', weaponSurvival: 'for tests',
       herdCount: 'from the zone', herdStrips: 'from the zone', mushroomCounts: 'from the zone', pay: 'from the zone', pays: 'from the zone', world: 'from the seed',
       decorGrid: 'worked out', decorSweep: 'worked out', roadNet: 'worked out',
@@ -91,6 +91,31 @@ describe('a saved world', () => {
     play(w, dueAt! - w.sim.time + 1);
     expect(w.me.coins).toBe(before - SHOP_UPKEEP);
     expect(w.sim.shacks).toContain(s);
+  });
+
+  it('keeps who is up on a watchtower there, and the flares', () => {
+    const g = town();
+    const tower = g.sim.placeShack('watchtower', g.sim.world.findLand(g.sim.rng, g.me.pos, 20, 40), 0, g.me);
+    g.me.pos = { ...tower.pos };
+    g.me.ride = { vehicle: -tower.id, seat: 'passenger', place: 0, phase: 'riding', start: 0, end: 0 };
+    g.sim.flares.push({ id: 1, pos: { ...g.me.pos }, tower: tower.id, from: { ...tower.pos }, at: g.sim.time, until: g.sim.time + 20 });
+    const w = again(save(g));
+    expect(w.sim.onLookout(w.me)).toBe(true);
+    expect(w.sim.towerOf(w.me)?.id).toBe(tower.id);
+    expect(w.sim.flares).toEqual(g.sim.flares);
+  });
+
+  it('keeps a run going, and brings the shoes to a world from before there were any', () => {
+    const g = town();
+    const run = g.sim.runs[0];
+    g.me.coins += 1000;
+    g.sim.takeShoes(g.me, run);
+    const w = again(save(g));
+    expect(w.sim.runOf(w.me)).toEqual(run);
+    const s = save(g);
+    delete s.state.runs;
+    const old = again(s);
+    expect([old.sim.runs.length, old.me.run]).toEqual([g.sim.runs.length, null]);
   });
 
   it('never gives an id twice', () => {

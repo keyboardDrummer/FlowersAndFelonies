@@ -96,6 +96,11 @@ export const ICONS = {
     { d: 'M-6 -5H6V5.6H-6Z' },
     { d: 'M-6 -1.6H6M-6 2.2H6M-5 4.8L5 -4.2', color: DARK, line: 1, inner: true },
   ],
+  shoes: [
+    { d: 'M-3.4 -5.4H1.2V-1C2.4 0.8 6.8 0.6 6.8 3.4V4.6H-3.4Z' },
+    { d: 'M-3.4 5.6H6.8', color: LIGHT, line: 1.4, inner: true },
+    { d: 'M-7.6 -3H-4.8M-8 0H-4.8M-7.6 3H-4.8', line: 1.1 },
+  ],
   storm: [
     { d: 'M-4.4 1.6A3.2 3.2 0 0 1 -4.2 -4.4A4.6 4.6 0 0 1 4 -4.8A3.3 3.3 0 0 1 4.6 1.6Z', color: '#e6ebf2' },
     { d: 'M0.8 0L-2.6 4.2H-0.4L-1.4 7.8L2.8 3H0.6L2 0Z', color: '#ffe14d' },
@@ -109,7 +114,7 @@ export type IconId = keyof typeof ICONS;
 
 /** Their usual colours. */
 export const ICON_COLORS: Record<IconId, string> = {
-  magnet: '#ff3b3f', flower: '#ff5fa2', pigeon: '#ff9f40', golf: '#9be34b', golfFlag: '#e8edf3', ball: '#b388ff', mushroom: '#e8262c', deer: '#a8672f', crate: '#d9a05b', storm: '#e6ebf2', contract: '#ffe9b0',
+  magnet: '#ff3b3f', flower: '#ff5fa2', pigeon: '#ff9f40', golf: '#9be34b', golfFlag: '#e8edf3', ball: '#b388ff', mushroom: '#e8262c', deer: '#a8672f', shoes: '#1fe0c0', crate: '#d9a05b', storm: '#e6ebf2', contract: '#ffe9b0',
   devil: '#ff3b30', angel: '#ffd54a', revive: '#5ff0ff', survival: '#ff8a1f', judge: '#e6ecff', law: '#4d8dff',
 };
 /** One of these in a text. */
@@ -123,6 +128,9 @@ export const SIGNS = {
   boot: [{ d: 'M-3.6 -5.6H1.4V-0.4C2.2 0.8 5.8 0.8 5.8 3.2V5H-3.6Z' }],
   bike: [{ d: circle(-3.5, 2, 2.6) + circle(3.5, 2, 2.6), line: 1.2 }, { d: 'M-3.5 2L-1.6 -2H2.2L0 2H-3.5M0 2L-2 -3.4M3.5 2L1.8 -3.6H3.6M-3.2 -3.6H-1', line: 1 }],
   orb: [{ d: circle(0, -1.6, 4.4) }, { d: 'M-3.2 4H3.2L4.6 6.4H-4.6Z' }],
+  binoculars: [
+    { d: 'M-4.9 -5H-1.6L-0.9 -1V1H0.9V-1L1.6 -5H4.9L6.6 2.4V5.2H1V2.6H-1V5.2H-6.6V2.4Z' },
+  ],
   signpost: [{ d: 'M0 -6V6.2', line: 1.6 }, { d: 'M-4 -5.2H3L5.4 -3.4L3 -1.6H-4Z' }],
   // Not on the map: the decorations in the building menu.
   plant: [{ d: 'M-3.6 1.6H3.6L2.6 6.2H-2.6Z' }, { d: 'M0 1.6V-1', line: 1.2 }, { d: around(5, (a) => circle(n1(2.1 * Math.cos(a)), n1(2.1 * Math.sin(a) - 3), 1.6)) }],
