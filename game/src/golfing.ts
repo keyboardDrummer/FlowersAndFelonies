@@ -4,7 +4,6 @@ import type { WorldView } from './render/view';
 import { dist, Vec2, within } from './sim/math';
 import {
   chargeAt,
-  GOLF_COUNTDOWN,
   GOLF_HOLES,
   GOLF_LAST_CALL,
   GOLF_LOFT_MAX,
@@ -70,9 +69,6 @@ export function golfNear(sim: Sim, me: Player): GolfCourse | undefined {
   return (ball && sim.courseOf(ball)) ?? sim.golfCourses.find((c) => within(me.pos, c.tee, 12) || within(me.pos, c.flag, 12));
 }
 
-/** Where the next hole starts, once this one is over. */
-const nextStart = (c: GolfCourse, here: boolean) => (c.hole < GOLF_HOLES ? `the next hole starts at ${here ? 'this' : 'its'} flag` : 'after this one the start moves somewhere else');
-
 /** The signs over the tee and the flag: without them it is easy to wait at the wrong one. */
 export function golfSigns(sim: Sim, me: Player, c: GolfCourse): { tee: string; flag: string } {
   const joins = !me.ghost && c.endsAt === null && sim.golfBallOf(me)?.course !== c.id;
@@ -81,39 +77,32 @@ export function golfSigns(sim: Sim, me: Player, c: GolfCourse): { tee: string; f
 }
 
 /** The status line of a hole. */
-export function golfStatus(sim: Sim, me: Player, c: GolfCourse, name: (id: number, own: string) => string): string {
-  const head = `<b class="golf">Golf</b> · hole ${c.hole} of ${GOLF_HOLES}`;
+export function golfStatus(sim: Sim, me: Player, c: GolfCourse): string {
+  const say = (...parts: (string | false)[]) => [`<b class="golf">Golf</b> hole ${c.hole} of ${GOLF_HOLES}`, ...parts].filter(Boolean).join(' · ');
   const pays = sim.payAt(c.flag).golf;
   const ball = sim.golfBallOf(me);
   const mine = c.finished.find((f) => f.player === me.id);
   const left = (t: number) => Math.max(0, Math.ceil(t - sim.time));
   // At the flag without a ball: this is not where you join.
-  if (!ball && !mine && c.endsAt === null && !within(me.pos, c.tee, 12)) {
-    return `${head} · <b>this flag is the finish</b>. To play, get a ball at the start, ${Math.round(dist(me.pos, c.tee))} m from here: follow the arrow to the green light${c.phase === 'play' ? '. They teed off already, but you can still join' : ''}`;
-  }
-  if (c.phase === 'open') {
-    const last = c.last && sim.time - c.last.at < 20 && c.last.finished.length ? ` · last hole: ${c.last.finished.slice(0, 3).map((f, i) => `${place(i)} ${name(f.player, f.name)} in ${strokes(f.strokes)}`).join(', ')}` : '';
-    return `${head} · the flag is ${Math.round(dist(c.tee, c.flag))} m from this tee: first in the hole wins ◉&nbsp;${pays[0]}${last}`;
-  }
-  if (c.phase === 'countdown') return `${head} · tee-off in <b>${left(c.startAt)} s</b>${ball ? ' · turn to the red light at the flag, and get ready' : ' · <b class="warn">you have no ball yet</b>: press <kbd>E</kbd> at the post with the big white ball'}`;
-  const ends = c.endsAt === null ? '' : ` · <b class="warn">${left(c.endsAt)} s</b> left`;
-  if (mine) return `${head}${ends} · you were <b>${place(c.finished.indexOf(mine))}</b>, in ${strokes(mine.strokes)}: <b>+${mine.pay}</b> · ${nextStart(c, within(me.pos, c.flag, 12))}`;
-  const next = pays[Math.min(c.finished.length, pays.length - 1)];
-  if (!ball) return `${head}${ends} · ${c.endsAt === null ? 'they teed off already, but you can still join: press <kbd>E</kbd> at the post with the big white ball' : nextStart(c, within(me.pos, c.flag, 12))}`;
-  const state = ball.state === 'lost' ? '<span class="warn">your ball is gone: it comes back where you hit it from</span>' : ball.strokes ? `${strokes(ball.strokes)} so far` : sim.time - c.startAt < 4 ? '<b>Tee off!</b>' : 'your ball lies at the tee';
-  return `${head}${ends} · ${state} · ${c.finished.length ? `${c.finished.length} in already` : 'nobody is in yet'}: next one in wins <b>◉&nbsp;${next}</b>`;
+  if (!ball && !mine && c.endsAt === null && !within(me.pos, c.tee, 12)) return say(`<b>this is the finish</b>: get a ball at the start, ${Math.round(dist(me.pos, c.tee))} m away`);
+  if (c.phase === 'open') return say(`flag at ${Math.round(dist(c.tee, c.flag))} m`, `first in the hole wins <b>◉&nbsp;${pays[0]}</b>`);
+  if (c.phase === 'countdown') return say(`tee-off in <b>${left(c.startAt)} s</b>`, ball ? 'turn to the red light' : '<b class="warn">get a ball first</b>: <kbd>E</kbd> at the post');
+  const ends = c.endsAt !== null && `<b class="warn">${left(c.endsAt)} s</b> left`;
+  if (mine) return say(`you were <b>${place(c.finished.indexOf(mine))}</b>: <b>+${mine.pay}</b>`, ends);
+  if (!ball) return say(ends || 'you can still join: <kbd>E</kbd> at the post');
+  const next = `next one in wins <b>◉&nbsp;${pays[Math.min(c.finished.length, pays.length - 1)]}</b>`;
+  return say(ends, ball.state === 'lost' ? '<span class="warn">your ball is gone: it comes back</span>' : 'hit your ball to the flag', next);
 }
 
 /** What E or the attack button does for a golfer here, if anything. */
 export function golfPrompt(sim: Sim, me: Player, shot: GolfShot | null): string {
   const tee = sim.teeFor(me);
-  if (tee) return `Press <kbd>E</kbd> for a golf ball${tee.phase === 'open' ? `: tee-off is ${GOLF_COUNTDOWN} s later, for everyone who has one` : tee.phase === 'play' ? ': they teed off already' : ''}`;
+  if (tee) return '<kbd>E</kbd>: get a golf ball';
   const ball = sim.hittableBall(me);
   if (!ball) return '';
-  const early = sim.courseOf(ball)?.phase === 'countdown' ? 'Wait for the tee-off. Then hold' : 'Hold';
   return shot
-    ? `${clubFor(shot.loft)} · let go of <kbd>F</kbd>/click to hit · right click: stop`
-    : `${early} <kbd>F</kbd>/click to swing back, let go to hit · look up for a higher ball, down at it to putt`;
+    ? `${clubFor(shot.loft)} · let go to hit · right click: stop`
+    : 'Hold <kbd>F</kbd>/click to swing, let go to hit · look up: higher · look down: putt';
 }
 
 /** The ways to your ball and to the flag, or to the start when you are at a hole without a ball, for the compass. */

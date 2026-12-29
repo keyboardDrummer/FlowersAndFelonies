@@ -7,6 +7,7 @@ import {
   dist,
   fromHeading,
   heading,
+  isPos,
   len,
   scale,
   sub,
@@ -43,6 +44,13 @@ export class ZeppelinRules extends OnSim {
   static readonly lists = {
     zeppelins: 'glided',
   } as const;
+
+  static readonly mends = {
+    zeppelins: (x: Partial<Zeppelin>, sim: Sim): Zeppelin | undefined =>
+      isPos(x.pos)
+        ? { owner: -1, ownerName: 'Someone', color: 0xffffff, y: sim.world.groundAt(x.pos) + ZEPPELIN_HEIGHT, heading: 0, speed: 0, hp: ZEPPELIN_HP, until: sim.time + ZEPPELIN_SECONDS, ...(x as Pick<Zeppelin, 'id' | 'pos'>) }
+        : undefined,
+  };
 
   /** The zeppelins in the air. Who is aboard is kept with the players (Player.ride). */
   readonly zeppelins: Zeppelin[] = [];

@@ -98,6 +98,8 @@ export interface SimOptions {
   storms?: StormKind[];
   /** False: no bone curse, whatever the zone. */
   curse?: false;
+  /** What time it is as the game starts, for a saved world that goes on. Left out: 0. */
+  time?: number;
 }
 
 const ORDER_NAMES = Object.keys(ORDERS) as OrderName[];
@@ -132,6 +134,7 @@ export class Sim {
     for (const R of RULES) new R(this);
     // Another world, of another size, may have been made since this one.
     setWrapPeriod(world.sizeX, world.sizeZ);
+    this.time = opts.time ?? 0;
     this.rng = new Rng(seed);
     this.pays = world.strips.map(payIn);
     this.pay = this.payAt(world.spawnPoint);
@@ -156,9 +159,15 @@ export class Sim {
   }
 
   addPlayer(p: NewPlayer): Player {
+    const player = this.newPlayer(this.nextPlayerId++, p);
+    this.players.push(player);
+    return player;
+  }
+
+  /** What a player is as they enter the game. */
+  newPlayer(id: number, p: NewPlayer): Player {
     const wardrobe = sanitizeWardrobe(p.wardrobe);
-    const id = this.nextPlayerId++;
-    const player: Player = {
+    return {
       id,
       name: p.name,
       color: p.color,
@@ -222,20 +231,23 @@ export class Sim {
       stats: { picked: 0, trampled: 0, kills: 0, deaths: 0, pigeons: 0, disarms: 0 },
       input: emptyInput(),
     };
-    this.players.push(player);
-    return player;
   }
 
   /** A player leaves (for example a multiplayer guest disconnects). */
-  removePlayer(id: number, announce = true) {
-    const p = this.player(id);
-    if (!p) return;
+  /** Ends what p does with others, because they leave. */
+  settle(p: Player) {
     const foe = this.duelFoe(p);
     if (foe) this.finishDuel(p, foe, null, `${p.name} left`);
     this.duelFriends.delete(p.id);
     this.leaveContracts(p);
-    this.leaveUpkeep(p);
     this.dropCrate(p, true);
+  }
+
+  removePlayer(id: number, announce = true) {
+    const p = this.player(id);
+    if (!p) return;
+    this.settle(p);
+    this.leaveUpkeep(p);
     this.players.splice(this.players.indexOf(p), 1);
     if (announce) this.log('leave', `${p.name} left`, 'info', []);
   }

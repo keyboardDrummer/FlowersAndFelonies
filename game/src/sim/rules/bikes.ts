@@ -26,6 +26,7 @@ import {
   dist,
   fromHeading,
   heading,
+  isPos,
   len,
   scale,
   sub,
@@ -53,6 +54,9 @@ export class BikeRules extends OnSim {
   } as const;
   static readonly ids = {
     nextVehicleId: (sim: Sim) => [...sim.bikes, ...sim.zeppelins].map((b) => b.id),
+  };
+  static readonly mends = {
+    bikes: (x: Partial<Bike>, sim: Sim): Bike | undefined => (isPos(x.pos) ? { owner: -1, heading: 0, speed: 0, until: sim.time + BIKE_SECONDS, ...(x as Pick<Bike, 'id' | 'pos'>) } : undefined),
   };
   static readonly orders = {
     buyVehicle: (x: unknown) => (isVehicleKind(x) ? x : undefined),

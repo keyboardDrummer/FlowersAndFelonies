@@ -43,7 +43,7 @@ export const watchtower = building({
     look: 'a deck on four high legs with a ladder, under a small roof',
     use: 'see <i>Watchtowers</i>',
     section: () => `
-    <h4 id="watchtowers">Watchtowers</h4>
+    <h4 id="watchtowers" data-at="watchtowers">Watchtowers</h4>
     <ul>
       <li>A watchtower costs <b>${WATCHTOWER_COST} coins</b> and stands higher than the trees. <kbd>X</kbd> at its foot climbs up, whoever built it, and <kbd>X</kbd> again climbs down. Both take ${TOWER_LADDER_SECONDS} s. There is room for ${TOWER_PLACES.length}. Nobles cannot climb it.</li>
       <li>Up there <kbd>E</kbd> looks through the <b>binoculars</b>: up to ${SPY_RANGE} m, also through haze, but only a narrow part at a time. While you look one way, someone may come from the other.</li>

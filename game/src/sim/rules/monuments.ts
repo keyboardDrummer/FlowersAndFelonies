@@ -27,7 +27,7 @@ export class MonumentRules extends OnSim {
   /** Why p cannot donate to this monument, in a few words; null when they can. */
   donateProblem(this: Sim, p: Player, s: Shack, amount = 1): string | null {
     if (s.owner === p.id) return 'it is your own';
-    if (!this.player(s.owner)) return `${s.ownerName} has left the game`;
+    if (!this.belongs(s.owner)) return `${s.ownerName} has left the game`;
     return p.coins < amount ? 'you do not have the coins' : null;
   }
 
@@ -36,7 +36,7 @@ export class MonumentRules extends OnSim {
     const s = this.monumentAt(p);
     if (!isDonation(d) || !s?.monument || s.id !== d.to || this.donateProblem(p, s, d.amount)) return;
     p.coins -= d.amount;
-    this.player(s.owner)!.coins += d.amount;
+    this.account(s.owner)!.coins += d.amount;
     s.monument.donated += d.amount;
     this.log('donate', `${p.name} donated ${d.amount} coins to ${s.ownerName}'s monument`, 'good', [p.id, s.owner], s.pos);
   }

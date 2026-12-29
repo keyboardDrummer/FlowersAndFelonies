@@ -5,8 +5,9 @@ html, body { margin: 0; height: 100%; overflow: hidden; font-family: system-ui, 
 kbd { background: #fff; border: 1px solid #aaa; border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; font-size: 0.85em; font-family: inherit; }
 small, .small { color: #56644d; font-size: 12px; }
 
-#menu { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: linear-gradient(#a9d6f5, #86bb55); overflow: auto; padding: 20px; }
-#menu .card { background: #fffdf6; border-radius: 14px; padding: 24px 28px; max-width: 560px; width: 100%; box-shadow: 0 10px 40px rgba(0,0,0,0.2); }
+#menu { position: fixed; inset: 0; display: flex; background: linear-gradient(#a9d6f5, #86bb55); overflow: auto; padding: 20px; }
+/* (Centered by its margin: that way the top of a card higher than the window can still be scrolled to.) */
+#menu .card { margin: auto; box-sizing: border-box; background: #fffdf6; border-radius: 14px; padding: 24px 28px; max-width: 616px; width: 100%; box-shadow: 0 10px 40px rgba(0,0,0,0.2); }
 #menu h1 { margin: 0 0 6px; color: #b43c78; }
 #menu .lead { line-height: 1.45; }
 #menu label { display: inline-flex; gap: 8px; align-items: center; margin-right: 18px; }
@@ -40,8 +41,9 @@ small, .small { color: #56644d; font-size: 12px; }
 
 #hud { display: none; position: fixed; inset: 0; pointer-events: none; z-index: 10; }
 #top { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 6px; }
-#status { background: rgba(255,253,246,0.92); padding: 8px 16px; border-radius: 10px; font-size: 15px; max-width: min(50vw, 640px); width: max-content; text-align: center; box-shadow: 0 2px 8px rgba(0,0,0,0.15); }
+#status { background: rgba(255,253,246,0.92); padding: 5px 14px; border-radius: 10px; font-size: 14px; max-width: min(50vw, 640px); width: max-content; text-align: center; box-shadow: 0 2px 8px rgba(0,0,0,0.15); }
 #status .warn { color: #c0392b; }
+#status .more { margin-left: 8px; opacity: 0.6; white-space: nowrap; }
 #compass { background: rgba(40,30,0,0.6); color: #ffe9a8; padding: 4px 12px; border-radius: 16px; display: none; font-weight: bold; }
 #compass .arrow { display: inline-block; margin-right: 8px; }
 #compass .none { font-weight: normal; }
@@ -289,6 +291,31 @@ small, .small { color: #56644d; font-size: 12px; }
 #friend-list li { display: flex; gap: 8px; align-items: center; padding: 3px 0; }
 #friend-list li small { color: #8a8a7a; flex: 1; }
 #friend-list li button { font-size: 12px; }
+#worlds { margin: 12px 0 4px; border: 1px solid #e0d6b8; border-radius: 10px; padding: 6px 12px; }
+#worlds h3 { margin: 4px 0 6px; }
+#worlds p { margin: 6px 0; }
+#worlds.none { display: none; border: 0; padding: 0; }
+#menu.known label:has(#name), #menu.known .skills { display: none; }
+#menu.private #worlds.none { display: block; }
+#worlds.none h3, #worlds.none #world-list { display: none; }
+#world-list { list-style: none; padding: 0; margin: 0; }
+#world-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 6px 0; border-top: 1px solid #efe7cf; }
+#world-list li:first-child { border-top: 0; }
+#world-list .about { flex: 1 1 220px; line-height: 1.35; }
+#world-list .about span { color: #6a6a5a; font-size: 13px; margin-left: 4px; }
+#world-list .about small { color: #8a8a7a; }
+#world-list .do { display: flex; gap: 6px; }
+#world-list .why { flex: 1 1 100%; color: #c0392b; font-size: 13px; }
+#worlds button { font: inherit; font-size: 12px; border: 1px solid #cbbf98; border-radius: 6px; background: #fff; padding: 3px 8px; cursor: pointer; }
+#worlds button[data-do=open] { background: #b43c78; border-color: #b43c78; color: #fff; }
+#world-error { color: #c0392b; min-height: 0; }
+#world { display: none; margin-top: 6px; }
+#world #world-save { width: 100%; background: #fff; color: #b43c78; border: 1px solid #b43c78; }
+#world-form { display: flex; gap: 6px; }
+#world-form[hidden] { display: none; }
+#world-form input { flex: 1; min-width: 0; font: inherit; padding: 4px 6px; border: 1px solid #bbb; border-radius: 6px; }
+#world-status .warn { color: #c0392b; }
+#world-note { color: #8a5a00; cursor: pointer; }
 
 #ritual-menu .bloom { color: #d0307a; font-weight: bold; }
 #ritual-menu .duel { color: #c62828; font-weight: bold; }

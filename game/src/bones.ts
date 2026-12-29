@@ -2,7 +2,6 @@
 import { clock, escapeHtml } from './buildings/format';
 import {
   BONE_PRICE,
-  BONE_SMASHED,
   BoneLink,
   boneProfit,
   Player,
@@ -22,20 +21,15 @@ const signed = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '±0');
 /** The status line of a skeleton. */
 export function bonesText(sim: Sim, me: Player): string {
   const b = me.bones!;
-  const now = b.ribs - b.paid;
-  const how = now < 0 ? `catch someone to win it back` : now === 0 ? 'you are even: catch one more to profit' : `you are ahead by ${now}, and each one more is profit`;
-  const down = sim.isDown(me) ? ` · <span class="warn">you lie in pieces for ${clock(Math.ceil(b.downUntil - sim.time))}</span>` : '';
-  return (
-    `<b class="bones">You are a skeleton</b>${down} · you paid ${b.paid}, and have <b>${b.ribs}</b> in your ribs: ${how}` +
-    `<br>Touch people: each pays you ${BONE_PRICE}. A weapon puts you down for ${BONE_SMASHED} s, but your coins stay in your ribs. When nobody has been caught for a while it thaws, and you have your weapon and boots back.`
-  );
+  const what = sim.isDown(me) ? `<span class="warn">in pieces for ${clock(Math.ceil(b.downUntil - sim.time))}</span>` : `touch people: <b>+${BONE_PRICE}</b> each`;
+  return `<b class="bones">Skeleton</b> · ${what} · you are at <b>${signed(b.ribs - b.paid)}</b>`;
 }
 
 /** The warning for someone who sees a skeleton close by; empty if they do not. */
 export function bonesWarning(sim: Sim, me: Player): string {
   if (me.ghost || me.bones || !sim.skeletonNear(me, WARN_RANGE)) return '';
-  const hit = killsDeer(me.item) ? `hit it: that puts it down for ${BONE_SMASHED} s` : me.item === 'slingshot' ? 'a stone stops it for a moment' : 'hold your shield up to it';
-  return `☠ <span class="bones">A skeleton!</span> Its touch costs you ${BONE_PRICE} coins and makes you one too (then catch two to profit) · sprint away, or ${hit}`;
+  const hit = killsDeer(me.item) ? 'hit it' : me.item === 'slingshot' ? 'sling a stone' : 'raise your shield';
+  return `☠ <span class="bones">Skeleton!</span> Its touch costs ${BONE_PRICE} coins · sprint away, or ${hit}`;
 }
 
 /** The card with the whole pyramid, when the curse is over. */

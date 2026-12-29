@@ -8,6 +8,7 @@ import {
   dist,
   fromHeading,
   heading,
+  isPos,
   scale,
   sub,
   v,
@@ -24,6 +25,7 @@ import {
   BOW_SHOT,
   hasShield,
   isSword,
+  isWeapon,
   shotStats,
   SLING_SHOT,
   STUN_IMMUNE,
@@ -121,6 +123,11 @@ export class CombatRules extends OnSim {
   static readonly ids = {
     nextArrowId: (sim: Sim) => sim.arrows.map((a) => a.id),
     nextDropId: (sim: Sim) => sim.dropped.map((d) => d.id),
+  };
+
+  static readonly mends = {
+    dropped: (x: Partial<DroppedWeapon>): DroppedWeapon | undefined => (isWeapon(x.weapon) && isPos(x.pos) ? { until: 0, wearsOut: 0, ...(x as Pick<DroppedWeapon, 'id' | 'weapon' | 'pos'>) } : undefined),
+    arrows: (x: Partial<Arrow>) => (isPos(x.pos) && (x.weapon === undefined || isWeapon(x.weapon)) ? x : undefined),
   };
 
   /** The chance that a weapon drops when its carrier dies (a field, so tests can fix it). */

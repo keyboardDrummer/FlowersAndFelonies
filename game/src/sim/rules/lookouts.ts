@@ -8,6 +8,7 @@ import {
   angleDiff,
   dist,
   heading,
+  isPos,
   sub,
   v,
   Vec2,
@@ -47,6 +48,9 @@ export class LookoutRules extends OnSim {
   static readonly lists = {
     flares: 'shared',
   } as const;
+  static readonly mends = {
+    flares: (x: Partial<Flare>): Flare | undefined => (isPos(x.pos) && isPos(x.from) && [x.id, x.tower, x.at, x.until].every(Number.isFinite) ? (x as Flare) : undefined),
+  };
   static readonly ids = {
     nextFlareId: (sim: Sim) => sim.flares.map((f) => f.id),
   };

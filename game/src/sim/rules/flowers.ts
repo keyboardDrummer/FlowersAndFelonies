@@ -121,7 +121,7 @@ export class FlowerRules extends OnSim {
           this.bloomSite(v(0, 0), 0, world.halfSize * 1.4, (c) => apart(c) && this.gameRoom(c) >= 0, region) ??
           this.bloomSite(v(0, 0), 0, world.halfSize * 1.4, apart, region) ??
           world.findLand(this.bloomRng, v(0, 0), 0, world.halfSize, region);
-        const b: Bloom = { id: this.blooms.length + 1, from, to: from, leftAt: 0, arrivesAt: 0, growsAt: FLOWER_GROW_SECONDS };
+        const b: Bloom = { id: this.blooms.length + 1, from, to: from, leftAt: this.time, arrivesAt: this.time, growsAt: this.time + FLOWER_GROW_SECONDS };
         this.blooms.push(b);
         this.sendBloom(b);
         for (let k = 0; k < BLOOM_FLOWERS; k++) this.growFlower(b, false);

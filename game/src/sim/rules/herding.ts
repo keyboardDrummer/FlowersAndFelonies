@@ -76,6 +76,8 @@ export class HerdRules extends OnSim {
     nextDeerId: (sim: Sim) => sim.deer.map((d) => d.id),
   };
 
+  static readonly kept = ['herdBackAt'];
+
   /** The deer of all herds (see herding.ts). */
   readonly deer: Deer[] = [];
   /** When each herd that was killed comes back somewhere else, by herd number. */

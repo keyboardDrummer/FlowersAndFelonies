@@ -23,9 +23,9 @@ export class Lookout {
 export function lookoutPrompt(sim: Sim, me: Player, target: Vec2 | undefined): string {
   if (me.ride!.phase === 'on') return 'Climbing up…';
   if (me.ride!.phase === 'off') return 'Climbing down…';
-  if (!me.ride!.spying) return '<kbd>E</kbd> looks through the binoculars · <kbd>X</kbd> climbs down';
+  if (!me.ride!.spying) return '<kbd>E</kbd>: binoculars · <kbd>X</kbd>: climb down';
   const tower = sim.towerOf(me);
   const wait = tower ? Math.ceil(sim.hornWait(tower)) : 0;
-  const horn = wait ? `the horn again in ${wait} s` : target ? '<kbd>F</kbd>/click blows the horn and marks this spot' : 'look at the ground to mark a spot';
-  return `${horn} · <kbd>E</kbd> puts the binoculars away`;
+  const horn = `<kbd>F</kbd>: blow the horn, flare here${wait ? ` <small>(in ${wait} s)</small>` : target ? '' : ' <small>(too far)</small>'}`;
+  return `${horn} · <kbd>E</kbd>: put away`;
 }
