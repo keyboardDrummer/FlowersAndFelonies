@@ -214,6 +214,7 @@ const GROUPS: Record<ListName, 'own' | 'arenas' | 'chats' | 'curses' | 'deer' | 
   shacks: 'own',
   storms: 'storms',
   totems: 'totems',
+  walls: 'own',
   zeppelins: 'own',
 };
 type Group = (typeof GROUPS)[ListName];
@@ -366,6 +367,7 @@ function tidy(sim: Sim, newLand: boolean) {
   if (!newLand) return;
   // The map may have another size, too.
   for (const s of sim.shacks) s.pos = wrap(s.pos);
+  for (const w of sim.walls) Object.assign(w, { a: wrap(w.a), b: wrap(w.b), center: wrap(w.center) });
   for (const x of [...sim.dropped, ...sim.crates, ...sim.zeppelins]) x.pos = wrap(x.pos);
   for (const b of sim.bikes) b.pos = sim.openGround(wrap(b.pos));
   for (const p of sim.players) p.pos = p.ride ? wrap(p.pos) : sim.openGround(wrap(p.pos));

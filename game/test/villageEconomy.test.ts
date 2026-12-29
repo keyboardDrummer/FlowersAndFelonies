@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { AIDirector } from '../src/sim/ai';
 import { bestShop } from '../src/sim/keepers';
-import { dist, Vec2, within } from '../src/sim/math';
+import {
+  angleDiff,
+  dist,
+  heading,
+  sub,
+  Vec2,
+  within,
+} from '../src/sim/math';
 import { populate, worldOptionsFor } from '../src/sim/roster';
 import {
   isShop,
@@ -10,11 +17,13 @@ import {
   SHACK_COST,
   SHOP_UPKEEP,
   SHOP_UPKEEP_EVERY,
+  TOWN_REACH,
 } from '../src/sim/shacks';
 import { VILLAGE_LINK, villages } from '../src/sim/shops';
 import type { Crate } from '../src/sim/crates';
 import { Player, Sim } from '../src/sim/sim';
 import { stormPos, STORMS } from '../src/sim/storm';
+import { WALL_TOTAL, wallMiddle } from '../src/sim/walls';
 import { World } from '../src/sim/world';
 import { zoneOf } from '../src/sim/zones';
 
@@ -40,6 +49,26 @@ describe.runIf(env.VILLAGES)('villages in the start zone', () => {
     if (env.DECOR === 'off') for (const b of ai.brains) b.decorator.on = false;
     if (env.CRATES === 'off') sim.crateEvery = Infinity;
     if (env.ROADS === 'off') for (const b of ai.brains) b.keeper.roads = false;
+    if (env.WALLS === 'off') ai.masons.on = false;
+    const ringed = env.WALLS === 'open' || env.WALLS === 'closed';
+    // Every town with a shop walled in at once, for free, to see what walls do to a game.
+    const wallUp = () => {
+      for (const t of sim.shacks) {
+        if (t.kind !== 'town' || !sim.shacks.some((s) => isShop(s.kind) && s.owner >= 0 && within(s.pos, t.pos, TOWN_REACH))) continue;
+        for (const o of sim.ringGaps(t)) {
+          if (sim.walls.length >= WALL_TOTAL) return;
+          const middle = wallMiddle(o);
+          // (Not through a game or a building; and nobody stands in the way.)
+          if ([...sim.fields, ...sim.ranges].some((g) => within(middle, g.arena.center, g.arena.radius + 2.5)) || sim.shackNear(middle, 4)) continue;
+          // A gate where a road goes through, and otherwise one in every third of the ring.
+          const way = heading(sub(middle, t.pos));
+          const near = sim.walls.some((w) => w.gate && within(w.center, t.pos, 1) && Math.abs(angleDiff(way, heading(sub(wallMiddle(w), t.pos)))) < 2);
+          const gate = o.gate || !near || sim.wallNet.wouldTrap(o);
+          sim.placeWall({ a: o.a, b: o.b, ...(gate ? { gate } : {}) }, t.pos, sim.player(t.owner));
+        }
+      }
+      if (env.WALLS === 'closed') for (const w of sim.walls) if (w.gate) w.open = false;
+    };
     const n: Record<string, number> = {};
     const add = (k: string, x = 1) => (n[k] = (n[k] ?? 0) + x);
     /** What each village sold, by the id of its oldest shop. */
@@ -94,7 +123,7 @@ describe.runIf(env.VILLAGES)('villages in the start zone', () => {
         add('cratesSold');
         add('crateCoins', coins);
       }
-      if (on && (type === 'glass' || type === 'kite' || type === 'lightning' || type === 'upkeepLow')) add(type);
+      if (on && (type === 'glass' || type === 'kite' || type === 'lightning' || type === 'upkeepLow' || type === 'wallDown')) add(type);
       log(type, ...rest);
     };
     /** Whether a road leads to a place: one of its ends is there. */
@@ -136,8 +165,11 @@ describe.runIf(env.VILLAGES)('villages in the start zone', () => {
     const secs = MEASURE;
     for (let t = 0, i = 0; t < WARMUP + MEASURE; t += DT, i++) {
       on = t >= WARMUP;
+      if (ringed && t >= WARMUP / 2 && i % 600 === 0) wallUp();
+      const began = performance.now();
       ai.update(DT);
       sim.step(DT);
+      if (on) add('ms', performance.now() - began);
       for (const e of sim.events) {
         if (e.seq <= seq) continue;
         seq = e.seq;
@@ -160,6 +192,15 @@ describe.runIf(env.VILLAGES)('villages in the start zone', () => {
       }
       if (i % 20) continue;
       watchStorms();
+      if (on && (ringed || zone.war)) {
+        add('walls', sim.walls.length / secs);
+        add('gates', sim.walls.filter((w) => w.gate).length / secs);
+        for (const t of sim.shacks) if (t.kind === 'town') {
+          add(sim.walledIn(t.pos) ? 'closedRings' : 'openRings', 1 / secs);
+          if (!ai.masons.alarm(t)) continue;
+          for (const w of sim.walls) if (w.gate && within(w.center, t.pos, 1)) add(w.open ? 'alarmOpen' : 'alarmShut', 1 / secs);
+        }
+      }
       if (on && zone.war) {
         const living = sim.players.filter((p) => !p.ghost);
         add('ghosts', (sim.players.length - living.length) / secs);

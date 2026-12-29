@@ -16,6 +16,7 @@ import {
 } from '../math';
 import { shackBody } from '../shacks';
 import type { Sim } from '../sim';
+import { closestOn } from '../walls';
 import {
   BASH_DELAY,
   BASH_RANGE,
@@ -173,6 +174,8 @@ export class CombatRules extends OnSim {
       if (off * d < 1.2 && d < (best ?? Infinity)) best = d;
     }
     if (best !== undefined) return best;
+    const wall = this.walls.length ? this.wallNet.between(me.pos, add(me.pos, scale(fromHeading(aim), maxRange))) : undefined;
+    if (wall && wall.owner !== me.id) return dist(me.pos, closestOn(wall, me.pos));
     for (const x of this.decorNear(me.pos, maxRange)) {
       const d = dist(me.pos, x.pos);
       if (Math.abs(angleDiff(heading(sub(x.pos, me.pos)), aim)) * d < 0.7 && d < (best ?? Infinity)) best = d;
@@ -321,7 +324,7 @@ export class CombatRules extends OnSim {
     for (const q of this.players) {
       if (q === p || q.ghost || !q.item || q.item === 'slingshot' || hasShield(q.item) || this.shareRide(p, q) || this.aloft(q)) continue;
       if (dist(p.pos, q.pos) > BASH_RANGE + 2 * PLAYER_RADIUS) continue;
-      if (Math.abs(angleDiff(heading(sub(q.pos, p.pos)), p.facing)) > BLOCK_ARC) continue;
+      if (Math.abs(angleDiff(heading(sub(q.pos, p.pos)), p.facing)) > BLOCK_ARC || this.wallBetween(p.pos, q.pos)) continue;
       this.disarm(q, p);
     }
   }
@@ -392,7 +395,7 @@ export class CombatRules extends OnSim {
       const deck = this.shareRide(p, q) && this.onLookout(p) && this.onLookout(q);
       if (!deck && (this.shareRide(p, q) || this.aloft(q) || this.aloft(p))) continue;
       const d = dist(p.pos, q.pos);
-      if (d > range || d < (stats?.minRange ?? 0) || Math.abs(angleDiff(heading(sub(q.pos, p.pos)), p.facing)) > arc) continue;
+      if (d > range || d < (stats?.minRange ?? 0) || Math.abs(angleDiff(heading(sub(q.pos, p.pos)), p.facing)) > arc || this.wallBetween(p.pos, q.pos)) continue;
       if (this.shieldFaces(q, p.pos)) {
         this.log('block', `${q.name} blocked ${p.name}'s ${weaponSpec(p.item)?.name.toLowerCase() ?? 'blow'}`, 'good', [q.id, p.id], q.pos, undefined, (p.item ?? 'sword') as Weapon);
         continue;
@@ -403,16 +406,17 @@ export class CombatRules extends OnSim {
     for (const x of this.deer) {
       if (!alive(x)) continue;
       const d = dist(p.pos, x.pos);
-      if (d - DEER_LENGTH > range || d < (stats?.minRange ?? 0) || Math.abs(angleDiff(heading(sub(x.pos, p.pos)), p.facing)) > arc) continue;
+      if (d - DEER_LENGTH > range || d < (stats?.minRange ?? 0) || Math.abs(angleDiff(heading(sub(x.pos, p.pos)), p.facing)) > arc || this.wallBetween(p.pos, x.pos)) continue;
       this.killDeer(p, x);
     }
     // A shack within reach takes one hit a strike. (It is too big to be inside a spear's point.)
     for (const s of [...this.shacks]) {
       const { pos, radius } = shackBody(s);
       const d = dist(p.pos, pos);
-      if (d - radius > range || Math.abs(angleDiff(heading(sub(pos, p.pos)), p.facing)) > arc) continue;
+      if (d - radius > range || Math.abs(angleDiff(heading(sub(pos, p.pos)), p.facing)) > arc || this.wallBetween(p.pos, pos)) continue;
       this.hitShack(s, p, (p.item ?? 'sword') as Weapon);
     }
+    this.strikeWall(p, range, arc, (p.item ?? 'sword') as Weapon);
     for (const x of this.decorNear(p.pos, range + 1.2)) {
       if (dist(p.pos, x.pos) - decorWidth(x.kind) > range || Math.abs(angleDiff(heading(sub(x.pos, p.pos)), p.facing)) > arc) continue;
       this.breakDecor(x, p, (p.item ?? 'sword') as Weapon);
@@ -428,6 +432,7 @@ export class CombatRules extends OnSim {
       const h = dt / n;
       for (let s = 0; s < n && !gone; s++) {
         const speed = a.speed ?? ARROW_SPEED;
+        const from = a.pos;
         a.pos = add(a.pos, scale(a.dir, speed * h));
         a.y += a.vy * h - 0.5 * ARROW_GRAVITY * h * h;
         a.vy -= ARROW_GRAVITY * h;
@@ -440,6 +445,7 @@ export class CombatRules extends OnSim {
           gone = true;
           if (!a.stone) this.log('stick', 'An arrow lands', 'info', [a.owner], a.pos, Math.max(a.y, ground), a.weapon);
         }
+        else if (this.shotHitsWall(a, from)) gone = true;
         else if (this.shotHitsShack(a, ground)) gone = true;
         else if (this.shotHitsZeppelin(a)) gone = true;
         else if (this.shotNearPigeons(a)) gone = true;

@@ -35,6 +35,7 @@ import {
   wrap,
 } from '../math';
 import { extraRoom, shackBody, TOWER_LADDER_SECONDS } from '../shacks';
+import { WALL_HALF } from '../walls';
 import type { Sim } from '../sim';
 import { sprintSpeed } from '../skills';
 import { ZEPPELIN_LADDER_SECONDS, ZEPPELIN_PRICE } from '../zeppelin';
@@ -98,7 +99,7 @@ export class BikeRules extends OnSim {
     let bestD = BIKE_REACH;
     for (const bike of this.bikes) {
       const d = dist(p.pos, bike.pos);
-      if (d > bestD || bike.speed > BIKE_BOARD_SPEED) continue;
+      if (d > bestD || bike.speed > BIKE_BOARD_SPEED || this.wallBetween(p.pos, bike.pos)) continue;
       const seat = !this.rider(bike, 'driver') ? 'driver' : !this.rider(bike, 'passenger') ? 'passenger' : null;
       if (!seat) continue;
       best = { bike, seat };
@@ -127,7 +128,7 @@ export class BikeRules extends OnSim {
     const solid = [...this.shacks.map((s) => ({ pos: shackBody(s).pos, r: 1.4 + extraRoom(s) })), ...this.totems.map((t) => ({ pos: t.pos, r: 1.4 }))];
     for (const turn of [0.5, -0.5, 0.75, -0.75, 0.25, -0.25, 1, 0]) {
       const c = wrap(add(pos, scale(fromHeading(facing + turn * Math.PI), r)));
-      if (this.world.blocked(c) || this.world.obstaclesNear(c, PLAYER_RADIUS).length > 0) continue;
+      if (this.world.blocked(c) || this.world.obstaclesNear(c, PLAYER_RADIUS).length > 0 || this.wallNear(c, PLAYER_RADIUS + WALL_HALF) || this.wallBetween(pos, c)) continue;
       if (solid.some((o) => dist(o.pos, c) < o.r) || this.bikes.some((b) => b.speed === 0 && dist(b.pos, c) < 0.7)) continue;
       return c;
     }

@@ -157,7 +157,7 @@ All zones are 320 × 320 m, alone and as a square of the mixed world. The start 
 | U | Your guild: who is in it, join one that is around, found one, or leave |
 | O | As captain: plant a banner in front of you, and call everyone in your guild to it |
 | J | Contracts: take one that hangs here, or make one to protect or kill |
-| Z | Build (1 to 9: shacks, a waypoint, a teleporter, a monument, a town square; 0: decorations; -: a crystal ball; =: a watchtower): then F or click places it, the wheel or Z turns it, X cancels |
+| Z | Build (1 to 9: shacks, a waypoint, a teleporter, a monument, a town square; 0: decorations; -: a crystal ball; =: a watchtower; O: town walls): then F or click places it, the wheel or Z turns it, X cancels |
 | M | Music on or off |
 | N | Radio: the next station (Shift+N: the next song on this station) |
 | K | Debug mode on or off (only in your own private game or a playtest): shows the middle and the edge of each flower bloom (and on the map also where it is headed), every deer with a beam above it, red when it is cornered, every mushroom with a purple beam above it, every coin magnet with a red beam (pink while someone wears it), and every pigeon, Sight or not, with a marker over it that shows through the leaves (yellow sitting, orange landing, blue up in the sky), also on the map. Only in debug mode the maps show the other players too, and holding Tab shows a map of everything, whether you are dead or alive |
@@ -473,6 +473,25 @@ Players build roads (`src/sim/roads.ts`) out of waypoints, which are buildings l
 | Roads | It is a waypoint too: roads run to it |
 | Coming down | 3 hits; lightning does it no harm. It has no upkeep. A devil gets 100. The name goes with it |
 | Bots | Whoever has a shop in a village of two or more, and 600 coins, builds one in the middle, with a name from a list |
+
+### Town walls
+
+| Rule | Detail |
+| --- | --- |
+| Pieces | Walls are built in pieces of at most 4.8 m that snap together (`src/sim/walls.ts`, `src/sim/rules/walls.ts`), in a ring 22 m around a town square, or elsewhere from 20.4 to 36 m from it. Z, then O: hold F or the mouse button and walk (`src/wallTool.ts`) |
+| Cost | 40 coins for a piece of wall, 150 for a gate: about 1,600 for a ring with two gates. Upkeep: 1 coin a piece every 270 s, about 8 a minute for a ring. Unpaid, a piece falls apart after 60 s |
+| Whose | Each piece has its own builder, so several players can build one ring. The builder, and the owner of the square, can take a piece down or turn a gate. While a gate of the town is closed, only its people build there |
+| Gates | A new one is open for everyone. Closed, it opens by itself for the people of the town (whoever has the square, a shop or a piece of wall there, and in Frozen Hell whoever sides with the town) and for anyone inside. A road through the ring gets a gate |
+| Nobody gets stuck | A piece that would close land off without a gate cannot be placed. Whoever ends up in a nook between walls and rocks (by coming back to life there, say) is put next to it |
+| What they stop | The living, bikes, deer, golf balls, blades, theft, and arrows below their top (3 m). Not ghosts, zeppelins, storms or blooms |
+| Roads and crates | Roads go through a gate or cannot be built (`planPast` in `src/sim/roads.ts`); the waypoint remembers the gate, so the road stays the same when walls come and go. Crates go through gates too |
+| Golf, deer, totems | A ball that stops in a town closed to its owner is lost, as in water. Deer that get shut in are gone, and their herd comes back elsewhere. New totems, mushrooms, golf holes and hunt spots never appear inside walls |
+| Breaking | One attacker with a sword needs about 21 s for a gate and 41 s for a wall (great axe 39 and 80 s, bow 51 and 103 s). It pays nothing, and lightning does them no harm |
+| Route finding | The walls lie as a layer over the path finder's grid, and `WallNet` knows which parts of the land they close off, so that nobody searches for a way that is not there |
+| Bots | They go through gates that open for them, and do something else when a town is closed. Devils break the gate when a shop behind it is their target. |
+| Bots that build | Only in Frozen Hell (`src/sim/mason.ts`): around a town with three shops or more that stood for 5 minutes without a player working on its walls. They leave the gates open, and close them while devils from elsewhere are near |
+
+The *Town walls* playtest has a town with a gap to close, customers, and a devil after its shops.
 
 ### Trade
 

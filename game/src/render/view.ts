@@ -9,6 +9,8 @@ import {
 import type { MonumentLook } from './monuments';
 import * as THREE from 'three';
 import type { DecorOrder } from '../sim/decorations';
+import { crossing, WALL_HEIGHT, WallOrder } from '../sim/walls';
+import { WallView } from './walls';
 import { EMOTE_TEXT, EMOTES } from '../sim/emotes';
 import { decorChips, decorModel, DecorView } from './decorations';
 import { inViewCone, Mover, ViewConePass } from './viewCone';
@@ -648,6 +650,7 @@ export class WorldView {
   private focus: Vec2 = { x: 0, z: 0 };
   private landscape = new THREE.Group();
   private readonly decor: DecorView;
+  private readonly walls: WallView;
 
   constructor(
     container: HTMLElement,
@@ -670,6 +673,7 @@ export class WorldView {
     this.lookouts = new LookoutViews(this.scene, (p) => this.near(p));
     this.banners = new BannerViews(this.scene, (p) => this.near(p));
     this.decor = new DecorView(this.scene, (p) => sim.world.terrainAt(p.x, p.z), (p) => this.near(p));
+    this.walls = new WallView(this.scene, (p) => sim.world.terrainAt(p.x, p.z), (p) => this.near(p), (p) => sim.world.zoneAt(p).id);
     this.crosshair = document.createElement('div');
     this.crosshair.className = 'crosshair';
     container.appendChild(this.crosshair);
@@ -2248,6 +2252,8 @@ export class WorldView {
     this.drawContracts(me);
     for (const d of this.decor.update(sim.decorations, this.focus, time)) if (dist(d.pos, me.pos) < 60) this.burst(d.pos, w.terrainAt(d.pos.x, d.pos.z) + 0.6, decorChips(d), 16, 3.5, 9, 1.3);
 
+    this.walls.update(sim.walls, this.focus, time);
+
     // Totems: there while ready; gone (respawning elsewhere) otherwise.
     const liveTotems = new Set<number>();
     for (const t of sim.totems) {
@@ -2288,7 +2294,9 @@ export class WorldView {
       this.seenEventSeq = e.seq;
       if (!e.at || dist(e.at, me.pos) > (e.type === 'lightning' || e.type === 'zeppelinDown' ? 150 : 60)) continue;
       const y = w.groundAt(e.at);
-      if (e.type === 'revenge') this.burst(e.at, y + 1.6, [0xff3b30, 0xff8a65, 0x2a0a0a], 40, 5, 6);
+      if (e.type === 'wallDown') this.burst(e.at, y + 1.4, [0xb4ada0, 0x8d8578, 0x6e675c], 50, 4, 9, 1.5);
+      else if (e.type === 'wallHit') this.burst(e.at, y + 1.2, [0xb4ada0, 0x8d8578], 8, 2.5, 9, 0.8);
+      else if (e.type === 'revenge') this.burst(e.at, y + 1.6, [0xff3b30, 0xff8a65, 0x2a0a0a], 40, 5, 6);
       else if (e.type === 'lightning') {
         this.storms.strike(this.near(e.at), y);
         this.burst(e.at, y + 0.3, [0xfff27a, 0xffffff, 0x9fd4ff], 30, 6, 10, 1.2);
@@ -2441,6 +2449,7 @@ export class WorldView {
     const camGround = w.terrainAt(this.camera.position.x, this.camera.position.z) + 0.6;
     if (this.camera.position.y < camGround) this.camera.position.y = camGround;
     this.camera.lookAt(target);
+    this.walls.seeThrough = this.wallsBefore(target);
     if (lookUp > 0) this.camera.rotateX(lookUp);
     this.lookThroughBinoculars();
     this.watchGolfBall(dt);
@@ -2528,6 +2537,28 @@ export class WorldView {
     g.userData.glint = glint;
     this.scene.add(g);
     return g;
+  }
+
+  /** The pieces of town wall between the camera and you, by id: unless it looks over the top, they are drawn see-through. */
+  private wallsBefore(target: THREE.Vector3): Set<number> {
+    const found = new Set<number>();
+    const { sim, camera } = this;
+    if (!sim.walls.length) return found;
+    const d = { x: camera.position.x - target.x, z: camera.position.z - target.z };
+    const far = Math.hypot(d.x, d.z);
+    if (far < 0.01) return found;
+    const near = sim.wallNet.near({ x: target.x + d.x / 2, z: target.z + d.z / 2 }, far / 2 + 2);
+    // (A bit to both sides too, for all of you.)
+    for (const aside of [-1.3, 0, 1.3]) {
+      const p = { x: target.x - (d.z / far) * aside, z: target.z + (d.x / far) * aside };
+      for (const x of near) {
+        const t = crossing(x, p, { x: p.x + d.x, z: p.z + d.z });
+        if (t === null) continue;
+        const top = sim.world.terrainAt(p.x + d.x * t, p.z + d.z * t) + WALL_HEIGHT + 0.6;
+        if (target.y - 1 + (camera.position.y - target.y + 1) * t < top) found.add(x.id);
+      }
+    }
+    return found;
   }
 
   /** Whether a tree crown or boulder stands between two points, using the copy of each nearest the first point. */
@@ -3367,6 +3398,17 @@ export class WorldView {
     const p = this.near(at.pos);
     group.position.set(p.x, this.sim.world.terrainAt(at.pos.x, at.pos.z), p.z);
     group.rotation.y = at.turn;
+  }
+
+  private wallPreview: { key: string; model: THREE.Group } | null = null;
+
+  /** Shows the piece of town wall you are about to build (null: none), red where it cannot stand. */
+  previewWall(at: { order: WallOrder; ok: boolean } | null) {
+    const key = at ? JSON.stringify(at) : '';
+    if (this.wallPreview?.key === key) return;
+    if (this.wallPreview) this.scene.remove(this.wallPreview.model);
+    this.wallPreview = at && { key, model: this.walls.model(at.order, at.ok) };
+    if (this.wallPreview) this.scene.add(this.wallPreview.model);
   }
 
   private decorPreview: { key: string; group: THREE.Group; model: THREE.Group; ring: THREE.Mesh } | null = null;

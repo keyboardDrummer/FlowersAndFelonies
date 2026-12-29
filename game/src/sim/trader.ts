@@ -120,6 +120,7 @@ export class Trader {
     const walk = me.crate === c.id ? 0 : dist(me.pos, c.pos);
     let best: { town: Shack; rate: number } | undefined;
     for (const town of sim.crateBuyers(c)) {
+      if (!sim.canGetTo(me, town.pos)) continue;
       const way = Math.max(1, dist(me.crate === c.id ? me.pos : c.pos, town.pos) - CRATE_DOOR);
       if (way > HAUL) continue;
       const rate = sim.cratePay(c, town.pos) / ((walk + way * 1.15) / WALK_SPEED);
@@ -152,11 +153,11 @@ export class Trader {
     this.lookAt = sim.time + LOOK_EVERY;
     // One on the ground was lost or taken from someone: where bots do not fight they leave that to them.
     for (const c of sim.crates)
-      if (c.carrier === null && c.slot === null && within(c.pos, me.pos, LOOSE) && sim.world.zoneAt(c.pos).botsFight && !this.claimed(c) && this.greed(c) && this.best(c)) return this.take(c);
+      if (c.carrier === null && c.slot === null && within(c.pos, me.pos, LOOSE) && sim.canGetTo(me, c.pos) && sim.world.zoneAt(c.pos).botsFight && !this.claimed(c) && this.greed(c) && this.best(c)) return this.take(c);
     if (!between || this.rng.next() >= lean(TRADE_WISH, this.brain.personality)) return false;
     let pick: { crate: Crate; rate: number } | undefined;
     for (const c of sim.crates) {
-      if (c.carrier !== null || c.slot === null || !within(c.pos, me.pos, FETCH) || this.claimed(c)) continue;
+      if (c.carrier !== null || c.slot === null || !within(c.pos, me.pos, FETCH) || !sim.canGetTo(me, c.pos) || this.claimed(c)) continue;
       const b = this.best(c);
       if (b && b.rate * 60 >= WAGE * sim.world.zoneAt(b.town.pos).multiplier.competitiveRisky && (!pick || b.rate > pick.rate)) pick = { crate: c, rate: b.rate };
     }

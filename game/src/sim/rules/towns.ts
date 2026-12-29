@@ -1,14 +1,16 @@
 /** Towns: the shops around a town square, which has the name its builder gave it (its numbers are in ../../buildings/townSquare.ts). */
-import { dist, Vec2 } from '../math';
+import { dist, Vec2, within } from '../math';
 import {
   isShop,
   Shack,
   TOWN_BOOST,
   TOWN_GAP,
+  TOWN_REACH,
 } from '../shacks';
 import { townAt } from '../shops';
 import type { Sim } from '../sim';
 import { sameName, suggestTownName } from '../townNames';
+import { WALL_NEAR } from '../walls';
 import { OnSim } from './onSim';
 
 export class TownRules extends OnSim {
@@ -25,7 +27,8 @@ export class TownRules extends OnSim {
   /** Why no town square can stand here, in a few words; null when one can (as far as other towns are concerned). */
   townSpotProblem(this: Sim, c: Vec2): string | null {
     const near = this.shacks.find((s) => s.kind === 'town' && dist(s.pos, c) < TOWN_GAP);
-    return near ? `too close to the town square of ${near.town}` : null;
+    if (near) return `too close to the town square of ${near.town}`;
+    return this.wallNet.near(c, WALL_NEAR).some((w) => !within(w.center, c, TOWN_REACH)) ? 'too close to the walls of another town' : null;
   }
 
   /** Why a new town cannot have this name, in a few words; null when it can. */

@@ -55,6 +55,9 @@ still to be confirmed or scrapped. Commands run in `game/`; `x.test.ts` means `n
 | V3 | In Frozen Hell packs of devils raid villages: most packs of bots get to one, and bring shops down. Nothing schedules a raid | decided | `ZONE=warzone npm run tune:villages` | Holds (2026-12-24, bots, 12 games of 20 min): 17 packs a game of 27 min, of 2.2 devils (35% of 3 or more); 75% get where they go; 1.2 buildings lost a minute, nearly all to devils. Only 0.5 of 9.4 kills a minute are of someone of another village. The biggest village has 20 of the 29 who belong to one |
 | T1 | Crates of goods go from town to town in every zone, and shops, villages and incomes stay as they were | goods and robbing decided; the numbers proposed | `npm run tune:villages`, against `CRATES=off` on the same seeds (and `ZONE=average`, `warzone`) | Holds (2026-12-27, bots, 6 to 8 games of 10 min): 1.8 crates sold a minute at the start, 1.1 in the average zone, 0.4 in Frozen Hell. See *Trade* |
 | D1 | Decorations change no game mechanics: they pay nobody, protect nobody and wall nobody in, and one hit breaks them | decided; the numbers proposed | `decorations.test.ts`; `DECOR=off npm run tune:villages` against the same seeds without it | Holds (2026-12-27): the tests pass, and in the start zone (8 games of 15 min measured, bots) players earn 81 coins a minute with artists decorating and 78 without. Shops: 7.4 against 7.1, and every kind pays its builder back both ways. Two villages or more: 84% of the time against 59%, but games differ far more than that (15 to 100%), so this says nothing about decorations |
+| W1 | Nobody is safe behind walls, but a lone attacker needs long enough for the town to notice; the gate is the weakest spot | decided; the numbers proposed | `walls.test.ts` | Holds (2026-12-29): with a sword 21 s for a gate and 41 s for a wall. See *Town walls* |
+| W2 | Walls shut nobody in, and customers get in as long as the gate is open | decided | `walls.test.ts`; `WALLS=open npm run tune:villages` | Holds (2026-12-29) |
+| W3 | With walls around every town and open gates, towns, shops and incomes stay about as they were | decided | `WALLS=open npm run tune:villages` against the same seeds without it (and `ZONE=average`, `warzone`) | **Nearly** (2026-12-29, bots): towns and shops do; players earn 10 to 14% less from games in the Meadows and Midland, and fewer towns are joined by road. See *Town walls* |
 
 ## Games and pay
 
@@ -816,6 +819,48 @@ start with it 3 to 4.7 m away. If all skeletons had the same bone sword (2.3 m, 
 - Solid ones leave 2 · `PLAYER_RADIUS` + 0.1 m between them and everything else solid, so there is always a way through.
 - Half of the generated hermits are artists: 5 of 40 bots. They play like hermits, so the mix of activities stays.
 - All numbers are proposed. Not playtested.
+
+## Town walls
+
+All numbers are proposed (2026-12-29). Not playtested.
+
+- **Cost.** A ring stands `WALL_RING` = 22 m from the square: about 34 pieces. Wall 40, gate 150 coins, so with two gates 32 · 40 + 2 · 150 ≈ 1,600: at the benchmark of about 130 coins a
+  minute that is 12 minutes for one player and 3 for four together. The amounts do not depend on how many players there are.
+- **Upkeep.** 1 coin a piece every 270 s: 34 / 4.5 ≈ 8 coins a minute for a ring, as much as one shop.
+- **Breaking.** `WALL_HP` = 56 and `GATE_HP` = 28; how much a strike does depends on the weapon. Seconds for one attacker, measured in the game:
+
+  | | Sword (also with a shield) | Great axe | Spear | Bow | Longbow | Crossbow | Slingshot, shield alone |
+  | --- | --- | --- | --- | --- | --- | --- | --- |
+  | Gate | 21 | 39 | 31 | 51 | 68 | 110 | never |
+  | Wall | 41 | 80 | 63 | 103 | 137 | more than 200 | never |
+
+  Several attackers share that: four swords are through a gate in about 5 s. It pays nothing.
+
+**Before and after.** Full games with bots, 15 minutes measured, 40 players, with a ring around *every* town that has room for one (`WALLS=open`; bots do not build them there themselves):
+
+| | Meadows, none | Meadows, walls | Midland, none | Midland, walls |
+| --- | --- | --- | --- | --- |
+| Games | 8 | 8 | 16 | 16 |
+| Villages | 2.9 | 2.8 | 2.3 | 2.4 |
+| Shops | 9.7 | 8.9 | 7.6 | 7.6 |
+| Coins a minute from games, each | 90 | 81 | 72 | 62 |
+| Some towns joined by road, of the time | 90% | 76% | 69% | 47% |
+| Crates sold a minute | 2.0 | 2.1 | 1.3 | 1.4 |
+| Living in bought boots | 76% | 75% | 58% | 53% |
+| Profit of a cobbler, market, smithy, bowyer | 1315, 1291, 608, 577 | 615, 694, 643, 240 | 236, 350, 227, 190 | 344, 216, 331, 175 |
+| Shops burnt a minute | 0.28 | 0.43 | 0.09 | 0.16 |
+
+- Every kind of shop still pays its builder back. In the Meadows shops last shorter, as more of them burn: who is behind a wall gets to a storm later. (Bots count 15 s more for that.)
+- **Frozen Hell** (8 games each; without walls, open gates, closed gates): 1.0, 1.2 and 1.3 villages, 3.5, 3.9 and 4.3 shops, and 46, 43 and 47 coins a minute. Shops last longer behind walls
+  (a cobbler 5.4, 9.0 and 8.2 minutes) and fewer buildings are lost to devils (1.36, 1.11 and 1.18 a minute). Games differ a lot there, so this is a hint, no proof.
+- **Bots that build** (only in Frozen Hell; `sim/mason.ts`; 16 games against 16 with `WALLS=off`): 1.2 and 1.1 villages, 3.9 and 3.7 shops, 45 and 46 coins a minute, and every kind of shop pays its builder
+  back both ways. 0.3 of 1.5 town squares are walled in at a time: most towns there have too few shops, or do not last the 5 minutes that bots leave to players (`PLAYERS_FIRST`). Bots start from
+  `WALL_SHOPS` = 3 shops and keep 250 coins each. With 100, six times as many shops fell apart unpaid as without walls (0.20 a minute against 0.03); now it is 0.09.
+- **Closing the gates in time** works 29% of the time that devils are near: only a gate's builder and the owner of the square can, and they are seldom close by. Someone of the town is, about twice in three times.
+- **Closed gates** cost a town its customers, which is up to its owner: in the Meadows (6 games) shops earned about half, and 43% wore bought boots.
+- A gate may stand by a tree since these games. That makes more rings and roads possible, and was not measured apart.
+- **Computing** (one game at a time): with walls around every town 12 to 14% more in Frozen Hell and 23 to 24% more in the Meadows (0.7 to 0.85 s for a minute of play), and in the mixed world with
+  160 players 3 to 12% more. The longest step took 30 ms. Without walls the simulation is as fast as it was, and games are the same to the last bit.
 
 ## Trade
 

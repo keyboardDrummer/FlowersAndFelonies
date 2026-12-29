@@ -89,7 +89,7 @@ export class LookoutRules extends OnSim {
     // (As for zeppelins: a noble would be out of reach of nearly everyone up there, and be paid for it.)
     if (p.ghost || p.bones || p.ride || p.jumpY > 0 || p.quest?.kind === 'survival') return undefined;
     for (const tower of this.shacks) {
-      if (tower.kind !== 'watchtower' || !within(p.pos, tower.pos, TOWER_REACH)) continue;
+      if (tower.kind !== 'watchtower' || !within(p.pos, tower.pos, TOWER_REACH) || this.wallBetween(p.pos, tower.pos)) continue;
       const place = TOWER_PLACES.findIndex((_, i) => !this.players.some((q) => q.ride?.vehicle === towerRide(tower) && q.ride.place === i));
       if (place >= 0) return { tower, place };
     }

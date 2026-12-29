@@ -613,7 +613,7 @@ export class PigeonRules extends OnSim {
       const a = this.world.findShootSite(this.rng, near, minDist, maxDist, this.nextArenaId, region);
       if (!a) break;
       if (dist(a.center, near) < minDist) continue;
-      if (this.shackNear(a.center, SHACK_GAP)) continue;
+      if (this.shackNear(a.center, SHACK_GAP) || this.wallNear(a.center, a.radius + 1) || this.walledIn(a.center)) continue;
       if (this.ranges.some((r) => r !== self && dist(r.arena.center, a.center) < r.arena.radius + a.radius + 15)) continue;
       // A hunt needs trees and a keep-up field is open grass, so they barely overlap; keep the markers apart.
       if (this.fields.some((f) => dist(f.arena.center, a.center) < 15)) continue;

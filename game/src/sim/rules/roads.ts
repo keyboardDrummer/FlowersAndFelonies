@@ -27,7 +27,7 @@ export class RoadRules extends OnSim {
 
   /** The waypoints that a new one here, turned this way, could get a road to, and those roads. */
   roadOptions(this: Sim, at: Vec2, turn: number): RoadOption[] {
-    return roadOptions(this.world, waypointAt(at, turn), this.shacks);
+    return roadOptions(this.world, waypointAt(at, turn), this.shacks, this.wallNet);
   }
 
   /** The teleporter this one is linked to, if any. It has one link, made when the newer of the two was built. */

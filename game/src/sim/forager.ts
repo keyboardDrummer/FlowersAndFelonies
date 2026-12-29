@@ -74,12 +74,13 @@ export class Forager {
   /** Whether it is time to go and pick a mushroom. Once it goes, it goes on until it has it or it is gone: if it is there a little early, it does not wait. */
   wants(): boolean {
     const { sim, me } = this;
+    if (this.going && !sim.canGetTo(me, this.going.pos)) this.going = null;
     if (this.going) return true;
     let best = COMES_BACK;
     for (const { mushroom: m, pickAt } of this.finds) {
       const d = dist(me.pos, m.pos);
       const takes = d / PACE + MUSHROOM_PICK_TIME;
-      if (d >= best || takes > burstsIn(m, sim.time)) continue;
+      if (d >= best || !sim.canGetTo(me, m.pos) || takes > burstsIn(m, sim.time)) continue;
       if (sim.time + takes < pickAt && !this.contested(m)) continue;
       this.going = m;
       best = d;
