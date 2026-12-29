@@ -7,6 +7,7 @@ import { MONUMENT_MAX, MONUMENT_MIN, monumentCost } from './sim/monuments';
 import { REBUILD_WAIT } from './sim/ai';
 import { DECOR_COLORS, DECOR_MAX, DECORATIONS } from './sim/decorations';
 import { COMPOSITIONS } from './sim/decorator';
+import { PLAYERS_FIRST } from './sim/mason';
 import {
   GATE_COST,
   WALL_COST,
@@ -1030,6 +1031,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
       <ul>
         <li>With a sword, one attacker needs about 20 s for a gate and 40 s for a piece of wall. Every weapon but the slingshot and the shield does harm. It pays nothing.</li>
         <li>Lightning does walls no harm.</li>
+        <li>In Frozen Hell AI players wall in their towns too, if nobody else did for ${PLAYERS_FIRST / 60} minutes. They leave the gates open, until a devil comes.</li>
       </ul>`,
   },
   {

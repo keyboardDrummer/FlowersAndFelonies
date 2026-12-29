@@ -33,8 +33,8 @@ export const WALL_SHOPS = 3;
 export const PLAYERS_FIRST = 300;
 /** Without a road, a ring still gets a gate wherever there is none within this angle (radians): that makes three. */
 const GATE_EVERY = 1.6;
-/** A bot keeps this many coins for itself. */
-const KEEPS = 100;
+/** A bot keeps this many coins for itself: for the upkeep of its shops, and a weapon or boots. */
+const KEEPS = 250;
 /** The director looks this often (seconds). */
 const LOOK_EVERY = 5;
 const TRY_EVERY = 30;
@@ -47,7 +47,7 @@ const QUIET = 20;
 const CLAIM = 1;
 /** It comes to build from this far, and to a gate from this far (meters). */
 const COMES = 80;
-const GATE_COMES = 40;
+const GATE_COMES = 80;
 
 /** A town that gets walls. */
 interface Site {
@@ -178,6 +178,18 @@ export class Mason {
     this.piece?.site.taken.delete(this.me.id);
     this.piece = null;
     this.restUntil = Math.max(this.restUntil, this.sim.time + rest);
+  }
+
+  /** Whether it is on its way to close a gate. */
+  get hurries(): boolean {
+    return !!this.gate?.open;
+  }
+
+  /** Whether it has a gate to close, as devils are near: that comes before weapons, boots and errands. */
+  closes(): boolean {
+    if (!this.lead.alarms.size || !this.sim.walls.length || this.me.ride) return false;
+    this.gate = this.gateToTurn();
+    return !!this.gate?.open;
   }
 
   /** Whether it has a gate to turn, or a piece to build. `free`: whether it can leave what it is doing. */

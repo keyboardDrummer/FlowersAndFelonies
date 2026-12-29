@@ -145,6 +145,8 @@ describe('bots that build walls', () => {
     const [id] = [...site.taken.keys()];
     const gone = people.find((p) => p.id === id)!;
     sim.player(id)!.ghost = true;
+    // (The other one is at home.)
+    people.find((p) => p !== gone)!.pos = wrap(add(site, v(0, 13)));
     run(420, () => !sim.ringGaps(town).some((o) => !sim.wallSpotProblem(o)));
     expect(gone.ghost).toBe(true);
     expect(closed(sim)).toBe(true);

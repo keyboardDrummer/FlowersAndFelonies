@@ -1005,7 +1005,7 @@ export class BotBrain {
       }
       case 'wall': {
         const to = this.mason.work(input);
-        if (to) this.moveTo(input, to, dist(p.pos, to) > 15 && p.stamina > 1.5);
+        if (to) this.moveTo(input, to, dist(p.pos, to) > 15 && p.stamina > (this.mason.hurries ? 0.3 : 1.5));
         break;
       }
       case 'carry': {
@@ -1509,6 +1509,8 @@ export class BotBrain {
     if (p.crate !== null) return 'carry';
     // Halfway a hole of golf: it plays on until its ball is in.
     if (this.golfing) return 'golf';
+    // Devils near its town, and a gate that it can close.
+    if (!busy(p) && !this.only && this.mason.closes()) return 'wall';
     // A bot that lost its weapon to a shield, or fancies a better one, walks to a shack that sells one.
     if (this.wantsWeapon()) return 'arm';
     // In plain shoes, with the coins: off to the nearest cobbler for boots.
