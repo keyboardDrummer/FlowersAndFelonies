@@ -139,10 +139,9 @@ describe('bots that build walls', () => {
   });
 
   it('leave a piece to others when they die on their way to it', () => {
-    const { sim, ai, town, run, people } = setup({ bots: 2 });
+    const { sim, ai, town, run, people } = setup({ bots: 2, coins: 6000 });
     run(PLAYERS_FIRST + 200, () => (ai.masons.sites.get(town.id)?.taken.size ?? 0) > 0);
-    const site = ai.masons.sites.get(town.id)!;
-    const [id] = [...site.taken.keys()];
+    const [id] = [...ai.masons.sites.get(town.id)!.taken.keys()];
     const gone = people.find((p) => p.id === id)!;
     sim.player(id)!.ghost = true;
     // (The other one is at home.)
