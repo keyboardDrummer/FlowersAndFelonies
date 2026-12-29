@@ -11,10 +11,10 @@ const SHOWN_TYPING = 10;
 export const muted = new Set<number>();
 
 /**
- * What people in your town say. Enter opens the line to type in, Enter again sends it and Esc leaves it. Nothing shows while
+ * What people in your guild say. Enter opens the line to type in, Enter again sends it and Esc leaves it. Nothing shows while
  * nobody says anything.
  */
-export class TownChat {
+export class GuildChat {
   private readonly el = document.getElementById('chat')!;
   private readonly lines: HTMLElement;
   private readonly box: HTMLInputElement;
@@ -31,7 +31,7 @@ export class TownChat {
     private readonly me: Player,
     private readonly input: HumanInput,
   ) {
-    this.el.innerHTML = `<div class="lines"></div><div class="say"><div class="to"></div><input type="text" maxlength="${CHAT_MAX}" autocomplete="off" aria-label="Say something to your town"></div>`;
+    this.el.innerHTML = `<div class="lines"></div><div class="say"><div class="to"></div><input type="text" maxlength="${CHAT_MAX}" autocomplete="off" aria-label="Say something to your guild"></div>`;
     this.lines = this.el.querySelector('.lines')!;
     this.form = this.el.querySelector('.say')!;
     this.head = this.el.querySelector('.to')!;
@@ -59,7 +59,7 @@ export class TownChat {
     this.open = open;
     this.box.value = '';
     this.update();
-    if (open && this.me.village) {
+    if (open && this.sim.guildOf(this.me)) {
       // Keys that were held down when it opened would never come up.
       this.input.letGo();
       this.box.focus();
@@ -69,8 +69,8 @@ export class TownChat {
   /** Call every frame. */
   update() {
     const { sim, me } = this;
-    const town = me.village;
-    const mine = town ? sim.chats.filter((c) => c.town === town && !muted.has(c.by)) : [];
+    const guild = sim.guildOf(me);
+    const mine = guild ? sim.chats.filter((c) => c.guild === guild.id && !muted.has(c.by)) : [];
     if (mine.some((c) => c.id > this.heard && c.by !== me.id)) this.onLine();
     this.heard = Math.max(this.heard, ...sim.chats.map((c) => c.id));
     const shown = this.open ? mine.slice(-SHOWN_TYPING) : mine.filter((c) => sim.time - c.at < SHOWN_SECONDS).slice(-SHOWN);
@@ -79,10 +79,10 @@ export class TownChat {
       const name = `<i class="dot" style="background:${p ? hex(p.color) : '#ddd'}"></i><b>${escapeHtml(c.name)}</b>`;
       return c.deed ? `<div class="deed">${name} ${escapeHtml(c.text)}</div>` : `<div>${name}: ${escapeHtml(c.text)}</div>`;
     };
-    const html = this.open && !town ? '<div class="deed">You are in no town yet. Press <kbd>E</kbd> at a town square to join one, and talk to its people here.</div>' : shown.map(line).join('');
+    const html = this.open && !guild ? '<div class="deed">You are in no guild yet. <kbd>U</kbd>: join or found one, and talk to its people here.</div>' : shown.map(line).join('');
     if (html !== this.html) this.lines.innerHTML = this.html = html;
-    this.form.style.display = this.open && town ? 'block' : 'none';
-    if (this.open && town) this.head.textContent = `To everyone in ${town} · Enter sends, Esc closes`;
-    this.el.style.display = html || (this.open && town) ? 'block' : 'none';
+    this.form.style.display = this.open && guild ? 'block' : 'none';
+    if (this.open && guild) this.head.textContent = `To everyone in ${guild.name} · Enter sends`;
+    this.el.style.display = html || (this.open && guild) ? 'block' : 'none';
   }
 }

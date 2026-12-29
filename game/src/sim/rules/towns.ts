@@ -42,7 +42,6 @@ export class TownRules extends OnSim {
       if (name) s.village = name;
       else delete s.village;
     }
-    this.forgetTowns();
   }
 
   /** How many times the usual its owner earns on a sale: a little more in a town. */

@@ -101,8 +101,8 @@ export class MemberRules extends OnSim {
     p.pos = this.openGround(p.pos);
     p.safeUntil = this.time + BACK_SAFE_SECONDS;
     this.players.push(p);
-    // (Their town may have come down.)
-    this.forgetTowns();
+    // (Their guild may be no more.)
+    this.tendGuilds();
     return p;
   }
 

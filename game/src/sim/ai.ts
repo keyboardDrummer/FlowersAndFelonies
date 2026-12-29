@@ -1,4 +1,4 @@
-import { RALLY_NEAR, RALLY_RANGE, TownCaptains } from './captaincy';
+import { GuildCaptains, RALLY_NEAR, RALLY_RANGE } from './captaincy';
 
 import {
   add,
@@ -1416,10 +1416,10 @@ export class BotBrain {
     return !!this.enemy || !!this.rallying() || !!this.warning();
   }
 
-  /** The banner it goes to: the captain of its town called, not too far away. */
+  /** The banner it goes to: the captain of its guild called, not too far away. */
   private rallying(): Vec2 | undefined {
     const { sim, player: p } = this;
-    const b = sim.bannerOf(p.village);
+    const b = sim.bannerOf(p);
     return b && within(p.pos, b.pos, RALLY_RANGE) && this.defendRoll(`banner ${b.id}`) ? b.pos : undefined;
   }
 
@@ -3996,8 +3996,8 @@ export class AIDirector {
   readonly nav: NavGrid;
   /** Where the packs of devils go. */
   readonly packs = new PackLead(this);
-  /** AI players that lead their town. */
-  readonly captains: TownCaptains;
+  /** AI players that lead their guild. */
+  readonly captains: GuildCaptains;
   /** Whether bots make and take contracts for each other (off: to measure what those do). */
   contractsOn = true;
 
@@ -4008,7 +4008,7 @@ export class AIDirector {
     this.rng = new Rng(seed);
     this.nav = new NavGrid(sim.world);
     this.manners = new Manners(sim);
-    this.captains = new TownCaptains(this, seed);
+    this.captains = new GuildCaptains(this, seed);
   }
 
   /** Players at or headed for each game spot and totem (t<id>), refreshed twice a second. */

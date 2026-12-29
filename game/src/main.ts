@@ -10,9 +10,9 @@ import { ShackPanel } from './shack';
 import { DecorPanel } from './decor';
 import { CrystalBallPanel } from './crystalBall';
 import { MonumentPanel } from './monument';
-import { TownChat } from './chat';
+import { GuildChat } from './chat';
 import { TownPanel } from './town';
-import { TownHall } from './townHall';
+import { GuildPanel } from './guildPanel';
 import { WaypointPanel } from './waypoint';
 import { RoadPlan } from './roadPlan';
 import { HORN_RANGE, isWaypoint } from './sim/shacks';
@@ -522,14 +522,18 @@ function run(
   music.owned = me.owned;
   if (!ownsTrack(me.owned, music.track)) music.setStation(music.station);
   let songsOwned = me.owned.filter((id) => track(id)).length;
-  const hud = new Hud(sim, me, view, () => shop.isOpen || shack.isOpen || monument.isOpen || town.isOpen || waypoint.isOpen || decor.isOpen || crystal.isOpen || hall.isOpen);
+  const hud = new Hud(sim, me, view, () => shop.isOpen || shack.isOpen || monument.isOpen || town.isOpen || waypoint.isOpen || decor.isOpen || crystal.isOpen || guild.isOpen);
   manual.about = () => hud.more;
   const crystal = new CrystalBallPanel(sim, me, input);
   const waypoint = new WaypointPanel(sim, me, input);
   const monument = new MonumentPanel(sim, me, input);
   const town = new TownPanel(sim, me);
-  const hall = new TownHall(sim, me, input);
-  const chat = new TownChat(sim, me, input);
+  const guild = new GuildPanel(sim, me, input, () => shop.isOpen || shack.isOpen || monument.isOpen || town.isOpen || waypoint.isOpen || decor.isOpen || crystal.isOpen);
+  guild.onOpen = () => {
+    hud.closeMenus();
+    input.stopPlacing();
+  };
+  const chat = new GuildChat(sim, me, input);
   chat.onLine = () => music.play('chat');
   const decor = new DecorPanel(sim, me);
   monument.onOpen = town.onOpen = decor.onOpen = () => {
@@ -795,7 +799,7 @@ function run(
     crystal.update();
     monument.update();
     town.update();
-    hall.update();
+    guild.update();
     chat.update();
     decor.update();
     contracts.update();

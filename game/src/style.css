@@ -139,7 +139,7 @@ small, .small { color: #56644d; font-size: 12px; }
 .player-label .coins { color: #b47d00; }
 .player-label .side { background: #3f7d4e; color: #fff; border-radius: 6px; padding: 0 4px; font-size: 10px; }
 .player-label .side.pack { background: #c62828; }
-.player-label .side.town { background: #a03a28; }
+.player-label .side.guild { background: #a03a28; }
 .player-label .tag { background: #b43c78; color: #fff; border-radius: 6px; padding: 0 4px; font-size: 10px; }
 .pick-bar { width: 50px; height: 5px; background: rgba(0,0,0,0.3); border-radius: 3px; overflow: hidden; display: none; }
 .pick-bar > div { height: 100%; background: #ff5fa2; width: 0; }
@@ -421,7 +421,7 @@ small, .small { color: #56644d; font-size: 12px; }
 #monument .dot.shiny { background-image: linear-gradient(135deg, transparent 30%, rgba(255,255,255,0.9) 45%, transparent 60%); }
 @media (max-width: 560px) { #monument .cols { flex-direction: column; align-items: center; } #monument .choices { width: 100%; } }
 /* Naming a town (see town.ts). */
-/* What your town says: above the meters, and only while there is something to read. */
+/* What your guild says: above the meters, and only while there is something to read. */
 #chat { display: none; position: absolute; left: 0; bottom: calc(100% + 8px); width: min(340px, 60vw); pointer-events: auto; color: #fff; font-size: 14px; }
 #chat .lines > div { width: fit-content; max-width: 100%; box-sizing: border-box; background: rgba(0,0,0,0.6); padding: 3px 10px; margin-top: 3px; border-radius: 8px; overflow-wrap: anywhere; }
 #chat .deed { color: #ffe9a8; font-style: italic; }
@@ -430,17 +430,20 @@ small, .small { color: #56644d; font-size: 12px; }
 #chat .say { margin-top: 6px; background: rgba(0,0,0,0.75); padding: 6px 8px 8px; border-radius: 8px; }
 #chat .to { font-size: 12px; opacity: 0.8; margin-bottom: 4px; }
 #chat input { width: 100%; box-sizing: border-box; padding: 5px 8px; font: inherit; border: 0; border-radius: 6px; }
-#town-hall { display: none; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(380px, calc(100vw - 32px)); max-height: 88vh; overflow: auto; box-sizing: border-box; background: rgba(255,253,246,0.97); padding: 14px 18px; border-radius: 14px; pointer-events: auto; box-shadow: 0 8px 30px rgba(0,0,0,0.3); }
-#town-hall h2 { margin: 0; color: #a03a28; font-size: 20px; overflow-wrap: anywhere; }
-#town-hall p { margin: 8px 0; }
-#town-hall .small { font-size: 12px; color: #6b6b5a; }
-#town-hall ul { list-style: none; margin: 0; padding: 0; max-height: 40vh; overflow: auto; columns: 2; column-gap: 14px; }
-#town-hall li { break-inside: avoid; padding: 2px 0; }
-#town-hall i { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 50%; }
-#town-hall button { font: inherit; cursor: pointer; padding: 5px 10px; border: 1px solid #e0d6b8; border-radius: 8px; background: #fff; }
-#town-hall li button { padding: 0 6px; font-size: 12px; }
-#town-hall .row { margin-top: 8px; }
-#town-hall .buy { background: #a03a28; border-color: #a03a28; color: #fff; font-weight: bold; }
+#guild { display: none; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(380px, calc(100vw - 32px)); max-height: 88vh; overflow: auto; box-sizing: border-box; background: rgba(255,253,246,0.97); padding: 14px 18px; border-radius: 14px; pointer-events: auto; box-shadow: 0 8px 30px rgba(0,0,0,0.3); }
+#guild h2 { margin: 0; color: #a03a28; font-size: 20px; overflow-wrap: anywhere; }
+#guild p { margin: 8px 0; }
+#guild .small { font-size: 12px; color: #6b6b5a; }
+#guild ul { list-style: none; margin: 0; padding: 0; max-height: 40vh; overflow: auto; columns: 2; column-gap: 14px; }
+#guild li { break-inside: avoid; padding: 2px 0; }
+#guild i { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 50%; }
+#guild input { flex: 1; min-width: 0; padding: 6px 8px; font: inherit; border: 1px solid #e0d6b8; border-radius: 8px; }
+#guild .warn { color: #c62828; min-height: 1.2em; font-size: 13px; }
+#guild button { font: inherit; cursor: pointer; padding: 5px 10px; border: 1px solid #e0d6b8; border-radius: 8px; background: #fff; }
+#guild li button { padding: 0 6px; font-size: 12px; }
+#guild .row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+#guild h3 { margin: 12px 0 4px; font-size: 15px; }
+#guild .buy { background: #a03a28; border-color: #a03a28; color: #fff; font-weight: bold; }
 #town { display: none; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(420px, calc(100vw - 32px)); max-height: 88vh; overflow: auto; box-sizing: border-box; background: rgba(255,253,246,0.97); border: 3px solid #c8503c; border-radius: 16px; padding: 12px 18px 14px; box-shadow: 0 10px 40px rgba(90,60,0,0.35); pointer-events: auto; z-index: 20; animation: slide-in 0.2s ease-out; }
 #town .head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
 #town h2 { margin: 0; color: #a03a28; font-size: 20px; }

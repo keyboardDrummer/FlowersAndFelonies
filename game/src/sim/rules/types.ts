@@ -1,4 +1,5 @@
 /** What a player is, does and gets told: types that all the rules share. */
+import type { GuildOrder } from './guilds';
 import type { Bones } from './bones';
 import type { Crowned } from '../crown';
 import type { DecorOrder } from '../decorations';
@@ -88,10 +89,10 @@ export interface PlayerInput {
   scry?: ScryOrder;
   stopScry?: true;
   setFee?: number;
-  /** Say this to the town; and join the town of this square (id), or leave the town (0). */
+  /** Say this to the guild; and found, join or leave one (see guilds.ts). */
   say?: string;
-  joinTown?: number;
-  /** Become captain of the town, or stop; and as captain, call everyone here. */
+  guild?: GuildOrder;
+  /** Become captain of the guild, or stop; and as captain, call everyone here. */
   captain?: boolean;
   rally?: true;
   /** On a watchtower: look through the binoculars, or put them away; and blow the horn about this spot. */
@@ -225,6 +226,8 @@ export interface Player {
   killedBy: number | null;
   /** In a zone at war: the village they belong to, by name, if any (see war.ts). */
   village?: string;
+  /** The guild they belong to (id), if any. */
+  guild?: number;
   /** On a kill contract from another player: Sixth sense points to the target until this time. */
   markSense: { id: number; until: number } | null;
   /**

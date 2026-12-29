@@ -67,7 +67,7 @@ describe('a saved world', () => {
       herdCount: 'from the zone', herdStrips: 'from the zone', mushroomCounts: 'from the zone', pay: 'from the zone', pays: 'from the zone', world: 'from the seed',
       decorGrid: 'worked out', decorSweep: 'worked out', roadNet: 'worked out',
       duelFriends: 'the call has to be made again', grabbing: 'a key held down', jumpAsked: 'a key held down', robbing: 'a key held down', unloading: 'a key held down',
-      herdWays: 'for a moment', justHid: 'for a moment', steeredAt: 'for a moment', volleys: 'for a moment', warCheckAt: 'for a moment',
+      herdWays: 'for a moment', justHid: 'for a moment', steeredAt: 'for a moment', volleys: 'for a moment', guildCheckAt: 'for a moment', warCheckAt: 'for a moment',
       membersAway: 'saved', players: 'saved', results: 'saved', time: 'saved', events: 'not told again',
     };
     const known = new Set([...Object.keys(LISTS), ...Object.keys(IDS), ...Object.keys(sim.counters()), ...KEPT, ...Object.keys(fine)]);

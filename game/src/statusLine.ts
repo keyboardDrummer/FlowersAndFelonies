@@ -80,12 +80,12 @@ function activity(sim: Sim, me: Player): StatusLine {
   if (me.quest) return questLine(sim, me);
   const crate = sim.crateOf(me);
   if (crate) return crateLine(sim, me, crate);
-  const banner = sim.bannerOf(me.village);
+  const banner = sim.bannerOf(me);
   if (banner) {
     const here = within(me.pos, banner.pos, 8);
     const left = until(sim, banner.until);
-    if (banner.by === me.id) return line('shacks', 'captain', `<b class="devil">Your banner</b> ${left}`, here ? 'the town gathers here' : `the town gathers there, ${whereFrom(me, banner.pos)}`);
-    const caller = escapeHtml(sim.player(banner.by)?.name ?? 'Your town');
+    if (banner.by === me.id) return line('shacks', 'captain', `<b class="devil">Your banner</b> ${left}`, here ? 'the guild gathers here' : `the guild gathers there, ${whereFrom(me, banner.pos)}`);
+    const caller = escapeHtml(sim.player(banner.by)?.name ?? 'Your guild');
     return line('shacks', 'captain', `<b class="devil">${caller} calls</b> ${left}`, here ? 'stand together at the banner' : `come to the banner, ${whereFrom(me, banner.pos)}`);
   }
   // Sneaking up on deer: when to move and when to keep still matters more than what else is around.
