@@ -131,7 +131,7 @@ export const PLAYTESTS: Playtest[] = [
   {
     id: 'walls',
     label: 'Town walls',
-    help: 'Your town has walls and a gate, but for a gap in front of you. To close it, press Z, then =, point at the gap and hold F or the mouse button while you walk along it. Bots come in through the gate to shop. After a minute a devil with a sword comes for your shops: press E at your gate to close it to strangers, and he has to break it first.',
+    help: 'Your town has walls and a gate, but for a gap in front of you. To close it, press Z, then O, point at the gap and hold F or the mouse button while you walk along it. Bots come in through the gate to shop. After a minute a devil with a sword comes for your shops: press E at your gate to close it to strangers, and it has to break the gate first.',
   },
   {
     id: 'war',
