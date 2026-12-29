@@ -21,6 +21,13 @@
           <b>Sixth sense</b> can show you the way.
           Ghosts can also visit the violet <b>shops</b>, invisible to the living, to spend the coins they earned on clothes and songs for their radio.
         </p>
+        <section id="worlds" class="none">
+          <h3>Your worlds</h3>
+          <ul id="world-list"></ul>
+          <p class="small"><button id="world-load" type="button">Load a world from a file</button> <span id="world-safe"></span></p>
+          <p id="world-error" class="small"></p>
+          <input id="world-file" type="file" accept=".json,application/json" hidden />
+        </section>
         <div class="row" id="mode-row">
           <label><input type="radio" name="mode" value="public" /> Public game</label>
           <label><input type="radio" name="mode" value="private" /> Private game <small>(alone, or invite friends)</small></label>
@@ -101,6 +108,12 @@
         <button id="invite-btn">Invite friends</button>
         <div id="invite-out"></div>
         <div id="invite-status" class="small"></div>
+        <div id="world">
+          <button id="world-save" type="button" title="Keep this world, and play on in it another day">Save this world</button>
+          <form id="world-form" hidden><input id="world-name" aria-label="Name of the world" autocomplete="off" /><button type="submit">Save</button></form>
+          <div id="world-status" class="small"></div>
+          <div id="world-note" class="small" title="Click to hide this"></div>
+        </div>
       </div>
     </div>
     <div id="manual"></div>

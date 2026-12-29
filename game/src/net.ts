@@ -291,6 +291,8 @@ export interface HostOptions {
   migrate?: boolean;
   /** Carrying on a game another host ran. */
   resume?: SessionMeta;
+  /** Its invite code, for a world that had one already. Default: a new one. */
+  code?: string;
   selfStats?: () => HostStats;
 }
 
@@ -308,7 +310,7 @@ interface Conn {
 }
 
 export class Host {
-  readonly code = randomCode();
+  readonly code: string;
   private peer: Peer | null = null;
   private conns = new Map<DataConnection, Conn>();
   /** Humans who are expected back (they dropped out, or the game just changed host), with when to give up. */
@@ -337,6 +339,7 @@ export class Host {
     private readonly sim: Sim,
     private readonly opts: HostOptions,
   ) {
+    this.code = opts.code ?? randomCode();
     const r = opts.resume;
     this.meta = {
       host: opts.clientId,

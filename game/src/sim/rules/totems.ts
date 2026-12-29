@@ -62,6 +62,8 @@ export const reviveCharges = (ghosts: number, totems: number, k = REVIVE_CHARGE_
 export const REVIVE_SAFE_SECONDS = 3;
 /** The ghost world's totems: revival and judge totems. Only ghosts see them, and the living walk through them. */
 export const ghostOnly = (kind: TotemKind) => kind === 'revive' || kind === 'judge';
+const TOTEM_KINDS: Record<TotemKind, true> = { devil: true, angel: true, revive: true, survival: true, judge: true, law: true };
+export const isTotemKind = (x: unknown): x is TotemKind => typeof x === 'string' && Object.hasOwn(TOTEM_KINDS, x);
 export interface Totem {
   id: number;
   kind: TotemKind;
@@ -113,6 +115,10 @@ export class TotemRules extends OnSim {
   } as const;
   static readonly ids = {
     nextTotemId: (sim: Sim) => sim.totems.map((t) => t.id),
+  };
+
+  static readonly mends = {
+    totems: (x: Partial<Totem>) => (x.kind && isTotemKind(x.kind) ? x : undefined),
   };
 
   /** The number of ghosts, averaged over about GHOST_AVERAGE_SECONDS. */

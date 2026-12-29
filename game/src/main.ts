@@ -53,6 +53,9 @@ import {
   savePicture,
 } from './quality';
 import { PublicSession } from './session';
+import { OwnGame, WorldKeeper } from './keeper';
+import { OpenWorld } from './save';
+import { WorldList, WorldPanel } from './worlds';
 import { PLAYTESTS, startPlaytest } from './playtest';
 import { WorldView } from './render/view';
 import { escapeHtml } from './buildings/format';
@@ -157,6 +160,7 @@ const renderRoster = () => {
   for (const r of document.querySelectorAll<HTMLInputElement>('input[name=mode]')) r.checked = r.value === mode;
   for (const r of document.querySelectorAll<HTMLInputElement>('input[name=zone]')) r.checked = r.value === zone;
   $('menu').dataset.zone = code ? '' : zone;
+  $('menu').classList.toggle('private', mode === 'private' && !code);
   $('bots-row').style.display = mode === 'public' || code ? 'none' : '';
   if (code) return;
   $('start').textContent = `${mode === 'public' ? 'Join the public game' : 'Play'} · ${zoneOf(zone).title}`;
@@ -301,6 +305,14 @@ $('start').addEventListener('click', async () => {
   }
 });
 
+// Worlds saved in this browser. (Who opened a friend's link is here for that one.)
+if (!code) {
+  new WorldList((keeper, world) => {
+    music.start();
+    playLocal(world, { keeper, note: openNote(world) });
+  });
+}
+
 // Playtests: tucked away under the version line.
 $('playtest-list').innerHTML = PLAYTESTS.map(
   (t) => `<button type="button" data-test="${t.id}"><b>${escapeHtml(t.label)}</b><br><small>${escapeHtml(t.help)}</small></button>`,
@@ -323,24 +335,38 @@ $('playtest-list').addEventListener('click', (e) => {
 
 // ---- the game --------------------------------------------------------------
 
-/** Single player, and the host of a multiplayer game. */
+/** A new game of your own: single player, and the host of a multiplayer game. */
 function startLocal(opts: Parameters<typeof populate>[2]) {
   const sim = new Sim(new World((Math.random() * 1e9) | 0, undefined, zoneOf(zone)), (Math.random() * 1e9) | 0, worldOptionsFor(opts.bots));
   const ai = new AIDirector(sim, (Math.random() * 1e9) | 0);
-  const me = populate(sim, ai, opts);
+  playLocal({ sim, ai, me: populate(sim, ai, opts) });
+}
+
+/** What to tell a host whose world did not come out of its save quite as it went in. */
+function openNote({ newLand, afresh }: OpenWorld): string {
+  if (newLand) return 'An update of the game changed the landscape of this world. What was built is where it was, but the games and totems are in other places.';
+  return afresh.length ? 'The game was updated: some games in this world start afresh.' : '';
+}
+
+/** Plays a private game, new or saved. */
+function playLocal(game: OwnGame, saved?: { keeper: WorldKeeper; note: string }) {
+  const { sim, ai, me } = game;
   const host = new Host(sim, {
     clientId: clientId(),
     selfId: me.id,
     maxHumans: MAX_GUESTS + 1,
+    code: saved?.keeper.card.code,
     spawnNear: () => sim.world.findLand(new Rng((Math.random() * 1e9) | 0), me.pos, 2, 6),
   });
   window.addEventListener('pagehide', () => host.stop());
   setupInvite(host);
+  const world = new WorldPanel(game, host.code);
+  if (saved) world.keep(saved.keeper, saved.note);
   run(sim, me, (input, step) => {
     me.input = withAim(sim, me, input.view, input.read(step));
     ai.update(step);
     sim.step(step);
-  }, { ai, host });
+  }, { ai, host, world });
 }
 
 /** A guest draws the host's game and sends its input. */
@@ -514,7 +540,7 @@ function run(
   hud.welcome();
 
   let paused = false;
-  /** A playtest, or debug mode has been on: the coins of this game, and what they bought, are not saved for other games. */
+  /** (In a saved world they are not either: what you have there stays there.) A playtest, or debug mode has been on: the coins of this game, and what they bought, are not saved for other games. */
   let cheated = !!debug.playtest;
   window.addEventListener('keydown', (e) => {
     if (e.target instanceof HTMLInputElement) return;
@@ -726,7 +752,7 @@ function run(
     town.update();
     decor.update();
     contracts.update();
-    if (!cheated) saveWardrobe(me, sim.setAside(me));
+    if (!cheated && !(debug.world as WorldPanel | undefined)?.keeper) saveWardrobe(me, sim.setAside(me));
     sounds();
     const line = fps.frame(began, performance.now(), view.gpu.ms);
     if (line) $('fps').innerHTML = `${line}<br>Picture: ${PICTURES.find((p) => p.id === loadPicture())!.name} (L)`;

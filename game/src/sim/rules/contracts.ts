@@ -43,6 +43,12 @@ export class ContractRules extends OnSim {
   static readonly ids = {
     nextContractId: (sim: Sim) => sim.contracts.map((o) => o.id),
   };
+  static readonly mends = {
+    contracts: (x: Partial<Contract>, sim: Sim): Contract | undefined =>
+      isContractOrder(x)
+        ? { by: -1, byName: 'Someone', what: '', until: sim.time, takers: [], from: [], paid: [], share: { coins: 0, at: sim.time }, held: 0, ...(x as ContractOrder & Pick<Contract, 'id'>) }
+        : undefined,
+  };
   static readonly orders = {
     contract: cleanContract,
     takeContract: (x: unknown) => (typeof x === 'number' ? x : undefined),
