@@ -11,6 +11,7 @@ import {
 } from '../src/sim/math';
 import { populate, worldOptionsFor } from '../src/sim/roster';
 import {
+  blowTo,
   HOVEL_COST,
   HOVEL_SAVES,
   HOVEL_UPKEEP,
@@ -142,8 +143,8 @@ describe.runIf(env.VILLAGES)('villages in the start zone', () => {
     const hitShack = sim.hitShack.bind(sim);
     sim.hitShack = (s, ...rest) => {
       const [by] = rest;
-      // (TOUGH=8: shops in a town take that many hits, to see what it does.)
-      if (env.TOUGH && by && isShop(s.kind) && s.village) s.hp += 1 - SHACK_HP / Number(env.TOUGH);
+      // (HITS=3: shops in a town take that many hits, to see what it does. Bots that choose what to wreck do not know.)
+      if (env.HITS && by && isShop(s.kind) && s.village) s.hp += blowTo(s) - SHACK_HP / Number(env.HITS);
       hitShack(s, ...rest);
       const raid = by?.quest?.kind === 'devil' ? raids.get(`${by.quest.group} ${s.village ?? s.town}`) : undefined;
       if (raid && !sim.shacks.includes(s)) raid.lost[s.kind] = (raid.lost[s.kind] ?? 0) + 1;

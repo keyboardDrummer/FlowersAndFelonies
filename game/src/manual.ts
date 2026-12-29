@@ -90,6 +90,7 @@ import {
   SHOP_UPKEEP,
   TOWN_BOOST,
   TOWN_COST,
+  TOWN_SHOP_HITS,
   UPKEEP_EVERY,
   UPKEEP_FREE,
   WATCHTOWER_COST,
@@ -940,8 +941,8 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
       </ul>
       <h4>Bringing one down</h4>
       <ul>
-        <li>A shack takes <b>${SHACK_HP} hits</b>, from any blade or arrow. After the first, planks are missing and it leans; after the second
-        it smokes and is about to fall. It does not mend.</li>
+        <li>A shack takes <b>${SHACK_HP} hits</b>, from any blade or arrow, and a shop in a town <b>${TOWN_SHOP_HITS}</b>. First planks are missing and it leans; when it
+        smokes, it is about to fall. It does not mend.</li>
         <li>During a <b>devil's quest</b>, bringing one down pays <b>+${COINS_PER_SHACK}</b>. Otherwise it pays nothing.</li>
         <li>You cannot harm your own. Its builder is told when someone damages it.</li>
         <li><b>Lightning</b> from a storm burns a shop down with one bolt, whoever built it. Waypoints, teleporters, town squares, crystal balls, watchtowers, revival totems, hovels and monuments it does no harm. No building draws it away from another: pull the storm somewhere else, with kites (see <i>Storm kites</i>).</li>

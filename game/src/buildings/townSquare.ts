@@ -1,6 +1,6 @@
 import { within } from '../sim/math';
 import { isShop } from '../sim/shacks';
-import { building } from './building';
+import { building, SHACK_HP, TOWN_SHOP_HITS } from './building';
 import { pct } from './format';
 import { roadNode, roadsText } from './waypoint';
 import { SIGNS } from '../mapIcons';
@@ -51,10 +51,10 @@ export const townSquare = building({
     <ul>
       <li>A town square costs <b>${TOWN_COST} coins</b>. Whoever builds it <b>names the town</b>: that name is on its clock tower and on the whole map (see <i>Crystal balls</i>). No two towns have the same name.</li>
       <li>The town belongs to the <b>guild</b> of whoever builds it, if they are in one (see <i>Guilds</i>).</li>
-      <li>Every shop within <b>${TOWN_REACH} m</b> of it earns its owner <b>${pct(TOWN_BOOST - 1)} more</b> on every sale, whoever built the square. Customers pay the same.</li>
+      <li>Every shop within <b>${TOWN_REACH} m</b> of it earns its owner <b>${pct(TOWN_BOOST - 1)} more</b> on every sale, whoever built the square. Customers pay the same. It also takes ${TOWN_SHOP_HITS} hits instead of ${SHACK_HP} to bring one down; lightning still burns it with one bolt.</li>
       <li>Town squares keep at least <b>${TOWN_GAP} m</b> apart.</li>
       <li>It is a waypoint too: roads run to it just the same (see <i>Roads</i>).</li>
-      <li>It comes down like a shack, and pays a devil +${COINS_PER_TOWN}. Lightning does it no harm. The name goes with it.</li>
+      <li>The square itself comes down with ${SHACK_HP} hits, and pays a devil +${COINS_PER_TOWN}. Lightning does it no harm. The name goes with it.</li>
     </ul>
     <h4 id="guilds" data-at="guilds">Guilds</h4>
     <ul>

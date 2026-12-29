@@ -125,6 +125,7 @@ import type { Zone } from './zones';
 import { closestOn, wallMiddle, WallPiece } from './walls';
 import { bootSpec } from './boots';
 import {
+  hitsLeft,
   HORN_RANGE,
   isShop,
   REVIVER_REACH,
@@ -2975,7 +2976,7 @@ export class BotBrain {
     const pack = this.sim.packOf(p);
     let best: Shack | undefined;
     // (Behind a closed gate takes longer.)
-    const far = (s: Shack) => dist(p.pos, s.pos) + s.hp * HIT_COST + (this.sim.canGetTo(p, s.pos) ? 0 : BREAK_IN_COST);
+    const far = (s: Shack) => dist(p.pos, s.pos) + hitsLeft(s) * HIT_COST + (this.sim.canGetTo(p, s.pos) ? 0 : BREAK_IN_COST);
     for (const s of this.sim.shacks) {
       const d = dist(p.pos, s.pos);
       if (shackSpec(s.kind).botsWreck && s.owner !== p.id && !(p.village && s.village === p.village) && !pack.some((q) => q.id === s.owner) && this.protecting?.shack !== s.id && d <= range && (!best || far(s) < far(best))) best = s;

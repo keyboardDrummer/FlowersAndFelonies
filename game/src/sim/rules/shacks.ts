@@ -22,6 +22,7 @@ import {
   RoadNet,
 } from '../roads';
 import {
+  blowTo,
   BUILD_CLEAR,
   BUILD_DIST,
   BUILD_SLOPE,
@@ -267,7 +268,7 @@ export class ShackRules extends OnSim {
   hitShack(this: Sim, s: Shack, by: Player | undefined, weapon?: Weapon) {
     if (by && by.id === s.owner) return;
     if (!by && !weapon && !isShop(s.kind)) return;
-    s.hp = by || weapon ? s.hp - 1 : 0;
+    s.hp = by || weapon ? s.hp - blowTo(s) : 0;
     const what = shackSpec(s.kind).name.toLowerCase();
     const name = s.owner < 0 ? `an old ${what}` : `${s.ownerName}'s ${what}`;
     // No one and no weapon: lightning.

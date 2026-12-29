@@ -2,7 +2,7 @@
  * How many villages the start zone has, and how they compete (see balanceGuide.md), over many games.
  * Usage: npm run tune:villages [-- seeds, comma separated]   (JOBS=8: games at a time; VILLAGES=off: bots build where they
  * happen to be; ROADS=off: they lay no roads; DECOR=off: artists do not decorate;
- * CRATES=off: towns put out no crates; WALLS=open: every town gets a ring of walls with its gates open, WALLS=closed: with the gates closed to strangers, WALLS=off: bots build none in Frozen Hell either; HOVELS=off: they build no hovels; TOUGH=8: shops in a town take 8 hits; MEASURE=600: seconds measured, instead of 1800)
+ * CRATES=off: towns put out no crates; WALLS=open: every town gets a ring of walls with its gates open, WALLS=closed: with the gates closed to strangers, WALLS=off: bots build none in Frozen Hell either; HOVELS=off: they build no hovels; HITS=3: shops in a town take that many hits; MEASURE=600: seconds measured, instead of 1800)
  */
 import { spawn } from 'node:child_process';
 

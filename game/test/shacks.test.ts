@@ -13,6 +13,7 @@ import {
 import {
   BUILD_DIST,
   COINS_PER_SHACK,
+  hitsLeft,
   Shack,
   SHACK_COST,
   SHACK_HP,
@@ -20,6 +21,7 @@ import {
   shackEarned,
   ShackKind,
   SHACKS,
+  TOWN_SHOP_HITS,
   WEAPON_SHARE,
 } from '../src/sim/shacks';
 import { WEAPON_LIFE, WEAPONS, weaponSpec } from '../src/sim/weapons';
@@ -230,6 +232,25 @@ describe('bringing shacks down', () => {
     expect(sim.shacks).not.toContain(s);
     expect(b.coins).toBe(before + COINS_PER_SHACK);
     expect(sim.events.find((e) => e.type === 'shackDown')?.involves).toEqual([b.id, a.id]);
+  });
+
+  it('takes more hits in a town, and looks worse as it goes', () => {
+    const { sim, a, b } = setup();
+    const s = sim.placeShack('ranged', v(5, 5), 0, a);
+    const t = sim.placeShack('town', v(5, 12), 0, a, [], undefined, 'Annville');
+    expect(hitsLeft(s)).toBe(TOWN_SHOP_HITS);
+    expect(hitsLeft(t)).toBe(SHACK_HP);
+    const looks = Array.from({ length: TOWN_SHOP_HITS }, () => {
+      const look = Math.ceil(s.hp);
+      sim.hitShack(s, b, 'axe');
+      return look;
+    });
+    expect(looks).toEqual([3, 3, 3, 2, 2, 2, 1, 1]);
+    expect(sim.shacks).toEqual([t]);
+    // Lightning still takes one bolt.
+    const other = sim.placeShack('ranged', v(5, 5), 0, a);
+    sim.hitShack(other, undefined);
+    expect(sim.shacks).toEqual([t]);
   });
 
   it('pays nothing without a devil quest, and less than it costs with one', () => {

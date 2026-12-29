@@ -7,7 +7,13 @@
  * What the kinds are, and everything that is different about each, is in ../buildings: here is only what holds for all.
  */
 import type { Monument, MonumentDesign } from './monuments';
-import { Built, Measures, SHACK_RADIUS } from '../buildings/building';
+import {
+  Built,
+  Measures,
+  SHACK_HP,
+  SHACK_RADIUS,
+  TOWN_SHOP_HITS,
+} from '../buildings/building';
 import { ShackKind, shackSpec } from '../buildings';
 import {
   add,
@@ -36,6 +42,7 @@ export {
   SHOP_GRACE,
   SHOP_UPKEEP,
   SHOP_UPKEEP_EVERY,
+  TOWN_SHOP_HITS,
 } from '../buildings/building';
 import type { ReviverFor } from '../buildings/revivalTotem';
 export * from '../buildings/crystalBall';
@@ -132,6 +139,10 @@ export interface BuildOrder {
 const measures = (b: Built): Measures => shackSpec(b.kind).sized?.(b) ?? shackSpec(b.kind);
 /** Hits this building takes when new. */
 export const shackHp = (b: Built) => measures(b).hp;
+/** What one blow or arrow takes off its hp: less in a town, so a shop there looks the same when it is as close to coming down. */
+export const blowTo = (s: Pick<Shack, 'kind' | 'village'>) => (isShop(s.kind) && s.village ? SHACK_HP / TOWN_SHOP_HITS : 1);
+/** How many more hits bring it down. */
+export const hitsLeft = (s: Pick<Shack, 'kind' | 'village' | 'hp'>) => Math.ceil(s.hp / blowTo(s));
 /** Coins it takes to build this (a waypoint: without roads). */
 export const shackCost = (b: Built) => measures(b).cost;
 export const shackShare = (kind: ShackKind) => shackSpec(kind).share;

@@ -3221,7 +3221,7 @@ export class WorldView {
     for (const shack of this.sim.shacks) {
       live.add(shack.id);
       let hv = this.shackViews.get(shack.id);
-      const state = MODELS[shack.kind].state?.(shack) ?? shack.hp;
+      const state = MODELS[shack.kind].state?.(shack) ?? Math.ceil(shack.hp);
       if (hv && shack.hp !== hv.hp) {
         if (shack.hp < hv.hp) hv.hitAt = time;
         hv.hp = shack.hp;

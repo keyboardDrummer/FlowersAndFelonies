@@ -22,6 +22,8 @@ export const SHACK_RADIUS = 0.9;
 export const SHACK_HEIGHT = 2.6;
 /** Hits a shack takes: at the last one it comes down. */
 export const SHACK_HP = 3;
+/** Hits a shop takes in a town, where neighbors helped to build it: with a normal raid there is time for a few hovels and perhaps a shop. */
+export const TOWN_SHOP_HITS = 8;
 /** A shop's upkeep: its owner pays this many coins, this often (seconds), wherever they are. */
 export const SHOP_UPKEEP = 8;
 export const SHOP_UPKEEP_EVERY = 60;
