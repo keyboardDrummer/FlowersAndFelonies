@@ -615,6 +615,7 @@ bird in flight, and it takes up to 0.8 s extra to line up the next one, so human
 - `src/net.ts`: browser-hosted multiplayer over WebRTC.
 - `src/audio.ts`: generated music and sound effects (Web Audio, no audio files). Each song is a style (chords, scale, instruments, drum patterns) in `src/songs.ts`; the music speeds up and adds drums during a hunt, and gets more urgent in the last 15 seconds of your own hunt.
 - `src/hud.ts`, `src/input.ts`, `src/main.ts`: overlay, controls and the game loop.
+- `src/statusLine.ts`: the line at the top of the screen. One short line, always the same in the same situation, and where the manual (H) tells more.
 - `test/sim.test.ts`, `test/pigeons.test.ts`, `test/shop.test.ts`: rule tests and headless AI games (`npm test`).
 
 ## Not in this prototype
