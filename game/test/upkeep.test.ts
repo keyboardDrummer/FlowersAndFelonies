@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { BotBrain } from '../src/sim/ai';
+import type { AIDirector, BotBrain } from '../src/sim/ai';
+import { HovelLead } from '../src/sim/hovels';
 import { Keeper, SQUARE } from '../src/sim/keepers';
 import { makeSnapshot, sanitizeInput } from '../src/net';
 import { diff, patch, toWire } from '../src/sync';
@@ -180,7 +181,7 @@ describe('the upkeep of waypoints', () => {
     const { sim, w, ann } = setup();
     // Its shop looks out on the waypoint.
     sim.placeShack('melee', add(w.pos, v(0, -SQUARE)), 0, ann);
-    const keeper = new Keeper({ sim, player: ann } as BotBrain, new Rng(1));
+    const keeper = new Keeper({ sim, player: ann, hovelLead: () => new HovelLead({ sim } as AIDirector) } as BotBrain, new Rng(1));
     ann.pos = add(w.pos, v(4, -4));
     let paid = 0;
     for (let t = 0; t < 1200; t += DT) {
@@ -207,7 +208,7 @@ describe('the upkeep of waypoints', () => {
     const far = [v(40, 0), v(-40, 0)].map((d) => add(w.pos, d));
     const joined = sim.placeShack('waypoint', far[0], 0, bea, [w.id]);
     const apart = sim.placeShack('waypoint', far[1], 0, bea);
-    const keeper = new Keeper({ sim, player: ann } as BotBrain, new Rng(1));
+    const keeper = new Keeper({ sim, player: ann, hovelLead: () => new HovelLead({ sim } as AIDirector) } as BotBrain, new Rng(1));
     for (let t = 0; t < UPKEEP_FREE + 100; t += DT) {
       ann.input = emptyInput();
       keeper.look([], 1e9);

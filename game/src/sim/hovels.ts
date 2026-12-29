@@ -24,7 +24,7 @@ import {
 import type { Player, Sim } from './sim';
 
 /** A town does well with this many shops. */
-export const HOVEL_SHOPS = 3;
+export const HOVEL_SHOPS = 2;
 /** Its place for a hovel stays open to players this long (seconds): since it does well, and since each hovel that it lost. */
 export const HOVEL_WAIT = 180;
 /** A bot keeps this many coins for itself. */

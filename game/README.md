@@ -493,7 +493,7 @@ Players build roads (`src/sim/roads.ts`) out of waypoints, which are buildings l
 | Where | 25 to 34 m from the nearest town square, and 12 m from other hovels: outside the usual ring of walls (22 m), but a town can pay for a wider one (up to 36 m) |
 | Coming down | One hit; lightning does it no harm. A devil gets 40 |
 | Without a town square | It does nothing, until there is a new one close enough |
-| Bots | For a town with three shops or more, after leaving the place open for 3 minutes, also that of each hovel that was lost (`src/sim/hovels.ts`) |
+| Bots | For a town with two shops or more, after leaving the place open for 3 minutes, also that of each hovel that was lost (`src/sim/hovels.ts`) |
 
 Nothing forbids or prevents that a raid takes the shops too. But hovels stand on the way, come down with one blow, and devils pick what costs them the
 least time. The *Hovels and a raid* playtest shows it.

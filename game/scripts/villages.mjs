@@ -57,10 +57,11 @@ if (sum('hovels')) {
   const life = stood / Math.max(1, sum('hovelsWrecked') + sum('hovelsOut'));
   console.log(`  hovels: ${mean('hovels').toFixed(1)} standing, ${mean('hovelsInTown').toFixed(1)} of them by a town, for ${mean('goodTowns').toFixed(1)} towns of 3 shops or more; ${(sum('hovelsWrecked') / minutes).toFixed(3)} wrecked and ${(sum('hovelsOut') / minutes).toFixed(3)} fallen apart a minute; each lasts ${life.toFixed(1)} min and earns the shops of its town ${gain.toFixed(1)} a minute: profit after upkeep ${((gain - rs[0].hovelUpkeep) * life - rs[0].hovelCost).toFixed(0)}, paid back in ${(rs[0].hovelCost / (gain - rs[0].hovelUpkeep)).toFixed(0)} min`);
 }
-for (const [k, what] of [['raids', 'all'], ['small', '1 or 2 devils'], ['big', '3 or more']]) {
+for (const [k, what] of [['raids', 'all'], ['small', '1 or 2 devils'], ['big', '3 or more'], ['hoveled', 'with hovels'], ['bare', 'without']]) {
   const n = sum(`${k} n`);
   if (n) console.log(`  raids on towns (${what}): ${n}, on ${(sum(`${k} shops`) / n).toFixed(1)} shops and ${(sum(`${k} hovels`) / n).toFixed(1)} hovels, took ${(sum(`${k} lost hovels`) / n).toFixed(2)} hovels, ${(sum(`${k} lost shops`) / n).toFixed(2)} shops and ${(sum(`${k} lost squares`) / n).toFixed(2)} squares each, nothing ${pct(sum(`${k} nothing`) / n)} of the time; after it ${pct(sum(`${k} stands`) / n)} still had a shop and ${pct(sum(`${k} village`) / n)} two or more`);
 }
+if (sum('devilWrecks')) console.log(`  devils bring down in 10 minutes: ${['hovel', 'townShop', 'town', 'otherShop', 'neutral', 'other'].map((k) => `${((10 * sum(`devils ${k}`)) / minutes).toFixed(2)} ${{ hovel: 'hovels', townShop: 'shops in a town', town: 'town squares', otherShop: 'other shops of players', neutral: 'neutral shops', other: 'other buildings' }[k]}`).join(', ')}`);
 console.log(`  players hold ${mean('coins').toFixed(0)} coins on average`);
 console.log(`  lightning: ${(sum('lightning') / minutes).toFixed(1)} bolts and ${(sum('struck') / minutes).toFixed(2)} deaths a minute, ${(sum('glass') / minutes).toFixed(2)} pieces of glass picked up; ${(sum('kite') / minutes).toFixed(2)} kites go up a minute`);
 for (const kind of ['light', 'big'])

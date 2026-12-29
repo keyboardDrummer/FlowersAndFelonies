@@ -115,19 +115,18 @@ describe.runIf(env.VILLAGES)('villages in the start zone', () => {
       lightning(pos);
       bolt = undefined;
     };
-    /** The packs that got to a town, by group: what it had then, and what they brought down of it. */
-    const raids = new Map<string, { town: string; shops: number; hovels: number; size: number; lost: Partial<Record<string, number>> }>();
+    /** The packs that got to a town, by group and town: what it had then, and what they brought down of it until their quest was over. */
+    const raids = new Map<string, { group: string; town: string; shops: number; hovels: number; size: number; lost: Partial<Record<string, number>> }>();
     const shopsOf = (town: string) => sim.shacks.filter((s) => isShop(s.kind) && s.village === town).length;
     const watchRaids = () => {
-      for (const [group, r] of ai.packs.raids) if (r.there && r.on && !raids.has(group) && shopsOf(r.on)) raids.set(group, { town: r.on, shops: shopsOf(r.on), hovels: sim.hovelsOf(r.on).length, size: r.members.length, lost: {} });
-      for (const [group, r] of raids) {
-        if (ai.packs.raids.get(group)?.on === r.town) continue;
-        raids.delete(group);
+      for (const [group, r] of ai.packs.raids) if (r.there && r.on && !raids.has(`${group} ${r.on}`) && shopsOf(r.on)) raids.set(`${group} ${r.on}`, { group, town: r.on, shops: shopsOf(r.on), hovels: sim.hovelsOf(r.on).length, size: r.members.length, lost: {} });
+      for (const [key, r] of raids) {
+        if (ai.packs.raids.has(r.group)) continue;
+        raids.delete(key);
         if (!on) continue;
         const { hovel = 0, town = 0, ...others } = r.lost;
         const shops = Object.values(others).reduce((a: number, b) => a + (b ?? 0), 0);
-        const big = r.size >= 3 ? 'big' : 'small';
-        for (const k of ['raids', big]) {
+        for (const k of ['raids', r.size >= 3 ? 'big' : 'small', r.hovels ? 'hoveled' : 'bare']) {
           add(`${k} n`);
           add(`${k} shops`, r.shops);
           add(`${k} hovels`, r.hovels);
@@ -146,9 +145,10 @@ describe.runIf(env.VILLAGES)('villages in the start zone', () => {
       // (TOUGH=8: shops in a town take that many hits, to see what it does.)
       if (env.TOUGH && by && isShop(s.kind) && s.village) s.hp += 1 - SHACK_HP / Number(env.TOUGH);
       hitShack(s, ...rest);
-      const raid = by?.quest?.kind === 'devil' ? raids.get(by.quest.group ?? '') : undefined;
-      if (raid && s.village === raid.town && !sim.shacks.includes(s)) raid.lost[s.kind] = (raid.lost[s.kind] ?? 0) + 1;
+      const raid = by?.quest?.kind === 'devil' ? raids.get(`${by.quest.group} ${s.village ?? s.town}`) : undefined;
+      if (raid && !sim.shacks.includes(s)) raid.lost[s.kind] = (raid.lost[s.kind] ?? 0) + 1;
       if (on && s.kind === 'hovel' && !sim.shacks.includes(s)) add('hovelsWrecked');
+      if (on && by?.quest?.kind === 'devil' && !sim.shacks.includes(s)) add(`devils ${s.kind === 'hovel' || s.kind === 'town' ? s.kind : isShop(s.kind) ? (s.owner < 0 ? 'neutral' : s.village ? 'townShop' : 'otherShop') : 'other'}`);
       if (on && bolt && isShop(s.kind) && s.owner >= 0 && !sim.shacks.includes(s)) add(`burned ${bolt}`);
     };
     const log = sim.log.bind(sim);

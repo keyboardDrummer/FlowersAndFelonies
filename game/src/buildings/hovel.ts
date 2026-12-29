@@ -24,7 +24,7 @@ export const hovel = building({
   key: 13,
   name: 'Hovel',
   article: 'a hovel',
-  blurb: `On the outskirts of a town: every shop there keeps ${pct(HOVEL_SAVES)} more of each sale. ${HOVELS_COUNT} count, one hit wrecks one.`,
+  blurb: `For the outskirts of a town: each of its shops keeps ${pct(HOVEL_SAVES)} of the price more. ${HOVELS_COUNT} count, and one hit wrecks one.`,
   color: 0xb99a55,
   cost: HOVEL_COST,
   devilPay: COINS_PER_HOVEL,
