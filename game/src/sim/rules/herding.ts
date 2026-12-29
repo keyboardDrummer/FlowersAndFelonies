@@ -63,6 +63,7 @@ import {
   wrap,
 } from '../math';
 import { shackBody } from '../shacks';
+import { WALL_HALF } from '../walls';
 import type { Sim, SimOptions } from '../sim';
 import { Arrow, ARROW_GRAVITY, ARROW_SPEED } from './combat';
 import { OnSim } from './onSim';
@@ -158,7 +159,7 @@ export class HerdRules extends OnSim {
     const living = this.players.filter((p) => !p.ghost).map((p) => p.pos);
     const others = this.deer.filter(alive).map((d) => d.pos);
     const region = w.mixed ? this.herdStrips[herd - 1] : undefined;
-    const c = at ?? herdSite(rng, w.halfSize, (r, c, a, b) => w.findLand(r, c, a, b, region), (p) => !this.nearInteraction(p) && !this.inArena(p), living, others);
+    const c = at ?? herdSite(rng, w.halfSize, (r, c, a, b) => w.findLand(r, c, a, b, region), (p) => !this.nearInteraction(p) && !this.inArena(p) && !this.walledIn(p), living, others);
     if (!c) return;
     this.herdBackAt.delete(herd);
     for (let i = 0; i < HERD_SIZE; i++) {
@@ -302,7 +303,7 @@ export class HerdRules extends OnSim {
       this.calm(d);
       return;
     }
-    d.pos = to;
+    d.pos = this.alongWalls(d.pos, to, 0.45 + WALL_HALF);
     const solid = [...this.world.obstaclesNear(to, 0.5), ...this.shacks.map(shackBody)];
     for (const o of solid) {
       const r = o.radius + 0.45;

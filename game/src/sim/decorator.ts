@@ -355,6 +355,7 @@ export class Decorator {
     let best: { orders: DecorOrder[]; score: number } | undefined;
     for (let i = 0; i < SITES; i++) {
       const c = sim.world.findLand(rng, rng.pick(crowds), 7, SITE_FAR);
+      if (!sim.canGetTo(me, c)) continue;
       const turn = rng.range(0, TURN);
       const orders = pieces
         .map(({ kind, color, at, turn: t }) => ({

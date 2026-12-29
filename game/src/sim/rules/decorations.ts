@@ -26,6 +26,7 @@ import {
 } from '../math';
 import { isWaypoint, shackBody, WAYPOINT_RADIUS } from '../shacks';
 import type { Sim } from '../sim';
+import { WALL_HALF } from '../walls';
 import { Weapon } from '../weapons';
 import { Buckets } from '../world';
 import { Arrow } from './combat';
@@ -77,6 +78,7 @@ export class DecorRules extends OnSim {
       if (within(body.pos, c, body.radius + radius + 0.1) || (isWaypoint(s.kind) && within(s.pos, c, WAYPOINT_RADIUS + radius))) return 'too close to a building';
     }
     if (roads.on(c, radius)) return 'a road is in the way';
+    if (this.wallNear(c, radius + WALL_HALF)) return 'too close to a wall';
     // (Totems only ghosts can see do not count: that would give them away.)
     if (this.totems.some((t) => t.readyAt <= this.time && !ghostOnly(t.kind) && within(t.pos, c, 0.6 + radius))) return 'too close to a totem';
     return null;

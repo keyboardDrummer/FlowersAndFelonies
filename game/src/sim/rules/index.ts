@@ -39,6 +39,7 @@ import { StormRules } from './storms';
 import { SurvivalRules } from './survival';
 import { TotemRules } from './totems';
 import { TownRules } from './towns';
+import { WallRules } from './walls';
 import { WarRules } from './war';
 import { WaypointRules } from './waypoints';
 import { ZeppelinRules } from './zeppelins';
@@ -76,6 +77,7 @@ export * from './survival';
 export * from './totems';
 export * from './towns';
 export * from './types';
+export * from './walls';
 export * from './war';
 export * from './waypoints';
 export * from './zeppelins';
@@ -112,6 +114,7 @@ export const RULES = [
   SurvivalRules,
   TotemRules,
   TownRules,
+  WallRules,
   WarRules,
   WaypointRules,
   ZeppelinRules,
@@ -150,6 +153,7 @@ export interface AllRules
     SurvivalRules,
     TotemRules,
     TownRules,
+    WallRules,
     WarRules,
     WaypointRules,
     ZeppelinRules {}

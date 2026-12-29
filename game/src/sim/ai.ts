@@ -118,6 +118,7 @@ import {
   weaponSpec,
 } from './weapons';
 import type { Zone } from './zones';
+import { closestOn, wallMiddle, WallPiece } from './walls';
 import { bootSpec } from './boots';
 import {
   isShop,
@@ -394,6 +395,8 @@ const SHOE_DETOUR = 80;
 /** A devil goes for a shack this close, unless someone to kill is at least this close. */
 const WRECK_RANGE = 60;
 const WRECK_IGNORE = 10;
+/** To a devil a shop behind a closed gate counts as this much further away (meters): about as long as the gate takes to break. */
+const BREAK_IN_COST = 60;
 /** To a devil, someone with nothing to take counts as this much further away (meters), and someone with half of what it can take half that. */
 const POOR_COST = 20;
 
@@ -1153,7 +1156,7 @@ export class BotBrain {
 
   /** Up in a zeppelin, where only a shot gets to them. */
   private outOfReach(q: Player): boolean {
-    return !!this.sim.aloft(q) && weaponClass(this.player.item) !== 'bow';
+    return (!!this.sim.aloft(q) && weaponClass(this.player.item) !== 'bow') || !this.sim.canGetTo(this.player, q.pos);
   }
 
   /** Whoever it is out to kill in anger now, if it still can. */
@@ -1179,7 +1182,7 @@ export class BotBrain {
   /** Nothing and nobody in the way of a stone at q. */
   private clearStone(q: Player): boolean {
     const p = this.player;
-    if (!this.nav.clearLine(p.pos, q.pos)) return false;
+    if (!this.nav.clearLine(p.pos, q.pos, this.sim.closedGates())) return false;
     const to = sub(q.pos, p.pos);
     const d = len(to);
     const dir = norm(to);
@@ -1592,9 +1595,9 @@ export class BotBrain {
     return !g.clued || this.clue !== null;
   }
 
-  /** Whether a spot is in the part of the world it plays in: its own square of a mixed world, anywhere otherwise. */
+  /** Whether a spot is in the part of the world it plays in (its own square of a mixed world, anywhere otherwise), and not in a town that is closed to it. */
   private atHome(at: Vec2): boolean {
-    return this.home === undefined || this.sim.world.stripAt(at) === this.home;
+    return (this.home === undefined || this.sim.world.stripAt(at) === this.home) && this.sim.canGetTo(this.player, at);
   }
 
   /**
@@ -2385,7 +2388,7 @@ export class BotBrain {
     if (!(between || searching) || sim.time < this.nextShopAt) return false;
     // Nothing to buy or no market near: look again in a while, not every tick.
     this.nextShopAt = sim.time + 5;
-    const shop = bestShop(sim, p.pos, 'fun', SHOP_STROLL)?.shop;
+    const shop = bestShop(sim, p.pos, 'fun', SHOP_STROLL, undefined, p)?.shop;
     if (!shop) return false;
     const item = this.pickTreat(Math.min(p.coins * SHOP_SHARE, p.coins - bootSpec(BOT_BOOTS)!.price), shop);
     if (!item) return false;
@@ -2478,7 +2481,7 @@ export class BotBrain {
     // The best shop of each kind within reach, for its prices and the walk: what those sell is what it can choose from.
     const near = new Map<ShackKind, Shack>();
     for (const kind of ['melee', 'ranged'] as const) {
-      const best = bestShop(sim, p.pos, kind, reach);
+      const best = bestShop(sim, p.pos, kind, reach, undefined, p);
       if (best) near.set(kind, best.shop);
     }
     const cost = (w: Weapon) => priceAt(weaponSpec(w)!.price, near.get(shackFor(w))!.price);
@@ -2523,7 +2526,7 @@ export class BotBrain {
     // On its way to a totem (a gathering for nobility waits for nobody), the totem first.
     if (this.goal?.kind === 'totem') return false;
     if (p.coins < priceAt(price, priceMin('boots'))) return false;
-    const best = bestShop(sim, p.pos, 'boots', SHOE_DETOUR, price)?.shop;
+    const best = bestShop(sim, p.pos, 'boots', SHOE_DETOUR, price, p)?.shop;
     if (!best || p.coins < priceAt(price, best.price)) return false;
     this.shoeTarget = { shack: best, until: sim.time + SHOE_PATIENCE + dist(p.pos, best.pos) / WALK_SPEED };
     return true;
@@ -2914,9 +2917,11 @@ export class BotBrain {
     if (cls !== 'blade' && !(cls === 'bow' && p.item !== 'slingshot')) return undefined;
     const pack = this.sim.packOf(p);
     let best: Shack | undefined;
+    // (Behind a closed gate takes longer.)
+    const far = (s: Shack) => dist(p.pos, s.pos) + (this.sim.canGetTo(p, s.pos) ? 0 : BREAK_IN_COST);
     for (const s of this.sim.shacks) {
       const d = dist(p.pos, s.pos);
-      if (shackSpec(s.kind).botsWreck && s.owner !== p.id && !(p.village && s.village === p.village) && !pack.some((q) => q.id === s.owner) && this.protecting?.shack !== s.id && d <= WRECK_RANGE && (!best || d < dist(p.pos, best.pos))) best = s;
+      if (shackSpec(s.kind).botsWreck && s.owner !== p.id && !(p.village && s.village === p.village) && !pack.some((q) => q.id === s.owner) && this.protecting?.shack !== s.id && d <= WRECK_RANGE && (!best || far(s) < far(best))) best = s;
     }
     return best;
   }
@@ -2926,7 +2931,7 @@ export class BotBrain {
     const p = this.player;
     const d = dist(p.pos, s.pos);
     const reach = weaponClass(p.item) === 'bow' ? 12 : shackRadius(s) + (weaponSpec(p.item)?.strike?.range ?? SWORD_RANGE) - 0.4;
-    if (d > reach || !this.nav.clearLine(p.pos, s.pos)) {
+    if (d > reach || !this.nav.clearLine(p.pos, s.pos, this.sim.closedGates())) {
       this.moveTo(input, s.pos, d > reach + 4 && p.stamina > 1);
       return;
     }
@@ -3046,7 +3051,7 @@ export class BotBrain {
     // Bow: keep a good distance with a clear shot (a longbow further, a crossbow closer).
     const shot = shotStats(p.item);
     const far = shot.maxRange * 0.45;
-    const clear = this.nav.clearLine(p.pos, q.pos);
+    const clear = this.nav.clearLine(p.pos, q.pos, this.sim.closedGates());
     if (d > far || !clear) this.moveTo(input, q.pos, d > far + 10 && p.stamina > 1);
     else if (d < 7) this.steer(input, add(p.pos, scale(norm(sub(p.pos, q.pos)), 3)), true);
     else {
@@ -3149,7 +3154,7 @@ export class BotBrain {
       return true;
     }
     if (aims || noticed) {
-      if (!this.nav.clearLine(p.pos, q.pos)) return false;
+      if (!this.nav.clearLine(p.pos, q.pos, this.sim.closedGates())) return false;
       if (now >= this.weaveUntil) {
         this.strafe *= -1;
         this.weaveUntil = now + this.rng.range(WEAVE_MIN, WEAVE_MAX);
@@ -3867,11 +3872,14 @@ export class BotBrain {
   private explore(input: PlayerInput) {
     const sim = this.sim;
     const p = this.player;
+    if (this.clue && !sim.canGetTo(p, this.clue.pos)) this.clue = null;
     const near = this.clue?.pos;
     const w = this.waypoint;
+    if (w && !sim.canGetTo(p, w.pos)) this.waypoint = null;
     if (w && (dist(p.pos, w.pos) < 2.5 || sim.time > w.until || (near && dist(w.pos, near) > BLOOM_RADIUS))) this.waypoint = null;
     if (!this.waypoint) {
       const pos = near ? sim.world.findLand(this.rng, near, 0, BLOOM_RADIUS * 0.8, this.home) : sim.world.findLand(this.rng, p.pos, 35, 75, this.home);
+      if (!sim.canGetTo(p, pos)) return; // (It thinks of another in a moment.)
       this.waypoint = { pos, until: sim.time + 25 };
     }
     const to = this.waypoint.pos;
@@ -3880,15 +3888,54 @@ export class BotBrain {
 
   // ---- movement ------------------------------------------------------------
 
+  /** A town is closed to it: a devil breaks the gate, anyone else thinks of something else to do. */
+  private shutOut(input: PlayerInput, goal: Vec2) {
+    const p = this.player;
+    const cls = weaponClass(p.item);
+    const gate = p.quest?.kind === 'devil' && (cls === 'blade' || (cls === 'bow' && p.item !== 'slingshot')) ? this.sim.gateBefore(p, goal) : undefined;
+    if (gate) {
+      this.breakGate(input, gate);
+      return;
+    }
+    this.goal = this.armTarget = this.shoeTarget = this.shopTarget = null;
+    this.keeper.drop();
+    this.path = null;
+    this.explore(input);
+  }
+
+  /** Walk up to a gate and hit it until it comes down. */
+  private breakGate(input: PlayerInput, g: WallPiece) {
+    const p = this.player;
+    const at = closestOn(g, p.pos);
+    const d = dist(p.pos, at);
+    const reach = weaponClass(p.item) === 'bow' ? 10 : (weaponSpec(p.item)?.strike?.range ?? SWORD_RANGE) - 0.3;
+    const least = weaponSpec(p.item)?.strike?.minRange ?? 0;
+    if (d > reach || this.sim.wallNet.between(p.pos, add(p.pos, scale(sub(at, p.pos), 0.9)))) {
+      // To the outside of its middle.
+      const m = wallMiddle(g);
+      const out = norm(v(g.a.z - g.b.z, g.b.x - g.a.x));
+      this.moveTo(input, wrap(add(m, scale(out, Math.max(1.4, least + 0.5)))), d > 12 && p.stamina > 1);
+      return;
+    }
+    input.aim = input.face = heading(sub(at, p.pos));
+    input.aimDist = d;
+    input.use = !p.action && this.sim.time >= p.readyAt;
+  }
+
   /** Walk toward a goal: straight when the way is clear, otherwise along a planned path. */
   private moveTo(input: PlayerInput, goal: Vec2, sprint: boolean) {
     const p = this.player;
+    if (!this.sim.canGetTo(p, goal)) {
+      this.shutOut(input, goal);
+      return;
+    }
+    const shut = this.sim.shutFor(p);
     if (this.detour && this.detour.until > this.sim.time) {
       this.steer(input, this.detour.pos, sprint);
       return;
     }
     const near = dist(p.pos, goal) < 8;
-    if (near && this.nav.clearLine(p.pos, goal)) {
+    if (near && this.nav.clearLine(p.pos, goal, shut)) {
       this.path = null;
       this.steer(input, goal, sprint);
       return;
@@ -3897,18 +3944,19 @@ export class BotBrain {
     // At the end of the path, but the goal (someone moving, say) is elsewhere by now: plan again soon.
     const arrived = this.path?.length === 1 && dist(p.pos, this.path[0]) < 0.3 && t - this.pathTime > 0.5;
     if (!this.path || arrived || dist(this.pathGoal, goal) > 2.5 || t - this.pathTime > 5) {
-      const road = p.ghost ? null : this.sim.roads.route(p.pos, goal);
+      let road = p.ghost ? null : this.sim.roads.route(p.pos, goal);
+      if (road && this.sim.shutOnWay(p, road.points)) road = null;
       this.onRoad = !!road;
       const [on, off] = road ? [road.points[0], road.points[road.points.length - 1]] : [];
       // Along a road it walks from point to point, but not every one of them.
       this.path = road && on && off
-        ? [...(this.nav.findPath(p.pos, on) ?? [on]), ...road.points.filter((_, i) => i % 2 === 1), ...(this.nav.findPath(off, goal) ?? [goal])]
-        : (this.nav.findPath(p.pos, goal) ?? [goal]);
+        ? [...(this.nav.findPath(p.pos, on, shut) ?? [on]), ...road.points.filter((_, i) => i % 2 === 1), ...(this.nav.findPath(off, goal, shut) ?? [goal])]
+        : (this.nav.findPath(p.pos, goal, shut) ?? [goal]);
       this.pathGoal = { ...goal };
       this.pathTime = t;
     }
     const path = this.path;
-    while (path.length > 1 && (dist(p.pos, path[0]) < 1.0 || (!this.onRoad && this.nav.clearLine(p.pos, path[1])))) path.shift();
+    while (path.length > 1 && (dist(p.pos, path[0]) < 1.0 || (!this.onRoad && this.nav.clearLine(p.pos, path[1], shut)))) path.shift();
     this.steer(input, path[0], sprint);
   }
 
@@ -3978,7 +4026,7 @@ export class AIDirector {
     seed = 99,
   ) {
     this.rng = new Rng(seed);
-    this.nav = new NavGrid(sim.world);
+    this.nav = new NavGrid(sim.world, () => sim.wallNet);
     this.manners = new Manners(sim);
   }
 

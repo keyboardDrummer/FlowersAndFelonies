@@ -100,7 +100,8 @@ export class MushroomRules extends OnSim {
       !w.obstaclesNear(p, 0.4).length &&
       !w.bushesNear(p, 3).some((b) => dist(b.pos, p) < b.radius + 0.3) &&
       !this.nearInteraction(p) &&
-      !this.inArena(p);
+      !this.inArena(p) &&
+      !this.walledIn(p);
     const pos = mushroomSite(this.mushroomRng, trees, ok, avoid, MUSHROOM_ROOM);
     if (!pos) {
       this.nextMushroomAt[strip] = time + MUSHROOM_DELAY;

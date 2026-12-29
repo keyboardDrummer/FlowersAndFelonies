@@ -321,6 +321,8 @@ export class TotemRules extends OnSim {
       if (this.fields.some((h) => dist(c, h.arena.center) < h.arena.radius + 6)) continue;
       if (this.crowns.some((h) => dist(c, h.known.pos) < CROWN_ROOM + 6)) continue;
       if (this.ranges.some((r) => dist(c, r.arena.center) < r.arena.radius * 0.6)) continue;
+      // (Not where walls are around it either: whoever comes back to life there would be past them.)
+      if (this.wallNear(c, 4) || this.walledIn(c)) continue;
       if (!relax && this.totems.some((t) => dist(c, t.pos) < 25)) continue;
       if (!relax && this.shacks.some((s) => dist(c, s.pos) < 12)) continue;
       return c;

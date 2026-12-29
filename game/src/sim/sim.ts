@@ -343,6 +343,7 @@ export class Sim {
     this.stepContracts();
     this.keepNeutralShacks();
     this.stepDecor();
+    this.stepWalls();
     this.stepWar();
     this.stepCurses();
     for (let i = this.dropped.length - 1; i >= 0; i--) if (this.dropped[i].until <= this.time) this.dropped.splice(i, 1);
@@ -363,11 +364,11 @@ export class Sim {
     return [...this.ranges, ...this.fields].map((g) => g.arena);
   }
 
-  /** Whether E does something else here: no flowers grow right at a totem, a game's marker or a shack. */
+  /** Whether E does something else here: no flowers grow right at a totem, a game's marker, a shack or a wall. */
   nearInteraction(p: Vec2): boolean {
     const markers = [...this.fields.map((h) => h.arena.center), ...this.golfCourses.flatMap((c) => [c.tee, c.flag])];
     const totems = this.totems.filter((t) => !ghostOnly(t.kind)).map((t) => t.pos);
-    return [...markers, ...totems, ...this.shacks.map((x) => x.pos)].some((m) => dist(m, p) < 4.5);
+    return [...markers, ...totems, ...this.shacks.map((x) => x.pos)].some((m) => dist(m, p) < 4.5) || this.wallNear(p, 1.5);
   }
 
   /** Whether a position is in any shoot area, or close to where a crown is. */

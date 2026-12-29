@@ -135,6 +135,9 @@ export class MovementRules extends OnSim {
     if (input.mount) this.mount(p);
     if (input.build) this.build(p, input.build, input.aim);
     if (input.decorate) this.decorate(p, input.decorate);
+    if (input.wall) this.buildWall(p, input.wall);
+    if (input.unwall !== undefined) this.takeDownWall(p, input.unwall);
+    if (input.turnGate !== undefined) this.turnGate(p, input.turnGate);
     this.stepScry(p);
     if (input.scry) this.scry(p, input.scry);
     if (input.stopScry) delete p.scrying;
@@ -323,6 +326,7 @@ export class MovementRules extends OnSim {
         if (!this.world.blocked(nb)) b.pos = nb;
       }
     }
+    this.stopAtWalls();
   }
 
   /** Until when each player's press of jump still counts, for those who pressed it just before landing. */
