@@ -19,7 +19,7 @@ import {
   POINT_BLANK,
   POINT_BLANK_CALM,
 } from './sim/herding';
-import { dist, Vec2 } from './sim/math';
+import { dist, Vec2, within } from './sim/math';
 import { burstsIn, MUSHROOM_PICK_TIME, MUSHROOM_TREMBLE } from './sim/mushrooms';
 import {
   ballMultiplier,
@@ -80,6 +80,14 @@ function activity(sim: Sim, me: Player): StatusLine {
   if (me.quest) return questLine(sim, me);
   const crate = sim.crateOf(me);
   if (crate) return crateLine(sim, me, crate);
+  const banner = sim.bannerOf(me.village);
+  if (banner) {
+    const here = within(me.pos, banner.pos, 8);
+    const left = until(sim, banner.until);
+    if (banner.by === me.id) return line('shacks', 'captain', `<b class="devil">Your banner</b> ${left}`, here ? 'the town gathers here' : `the town gathers there, ${whereFrom(me, banner.pos)}`);
+    const caller = escapeHtml(sim.player(banner.by)?.name ?? 'Your town');
+    return line('shacks', 'captain', `<b class="devil">${caller} calls</b> ${left}`, here ? 'stand together at the banner' : `come to the banner, ${whereFrom(me, banner.pos)}`);
+  }
   // Sneaking up on deer: when to move and when to keep still matters more than what else is around.
   const stalking = me.sneaking && killsDeer(me.item) && sim.deer.some((d) => calm(d) && dist(me.pos, d.pos) <= DEER_SIGHT);
   const crown = sim.crownNear(me);

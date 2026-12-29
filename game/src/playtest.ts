@@ -98,6 +98,11 @@ export const PLAYTESTS: Playtest[] = [
     help: 'You stand at a town square and belong to no town yet. Press E to see who does, and to join. Then Enter talks to everyone in the town. AI players do not answer; invite a friend for that.',
   },
   {
+    id: 'captain',
+    label: 'Captain',
+    help: 'You are the captain of your town, at war with the one across the field. Press O to plant a banner where you stand: armed AI players of your town come and wait there. Take them wherever you want to fight. At the town square (E) you can stop as captain.',
+  },
+  {
     id: 'watchtower',
     label: 'Watchtower',
     help: 'Your village and the one across the field are at war, and you have a watchtower. Climb it (X), take up the binoculars (E) and look around with the mouse. Blow the horn (F or click) when you see devils coming: a flare rises where you look, and armed bots of your village may go there. Build another one with Z, then =.',
@@ -209,6 +214,8 @@ function setUp(id: string, sim: Sim, opts: PlaytestOptions): PlaytestRun {
       return monumentTest(sim, opts);
     case 'town':
       return townTest(sim, opts);
+    case 'captain':
+      return captainTest(sim, opts);
     case 'watchtower':
       return watchtowerTest(sim, opts);
     case 'crystal':
@@ -495,6 +502,14 @@ function townTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
   const square = sim.shacks.filter((s) => s.kind === 'town').sort((a, b) => dist(a.pos, me.pos) - dist(b.pos, me.pos))[0];
   me.village = undefined;
   me.pos = add(square.pos, v(-1.5, -1.5));
+  return run;
+}
+
+/** The villages at war, and you the captain of yours. */
+function captainTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
+  const run = warTest(sim, opts);
+  sim.forgetTowns();
+  sim.lead(run.me, true);
   return run;
 }
 

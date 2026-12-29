@@ -44,6 +44,7 @@ import { SneakRules } from './sneaking';
 import { StormRules } from './storms';
 import { SurvivalRules } from './survival';
 import { TotemRules } from './totems';
+import { CaptainRules } from './captains';
 import { TownRules } from './towns';
 import { TownsfolkRules } from './townsfolk';
 import { WarRules } from './war';
@@ -83,6 +84,7 @@ export * from './sneaking';
 export * from './storms';
 export * from './survival';
 export * from './totems';
+export * from './captains';
 export * from './towns';
 export * from './townsfolk';
 export * from './types';
@@ -93,6 +95,7 @@ export * from './zeppelins';
 export const RULES = [
   BikeRules,
   BoneRules,
+  CaptainRules,
   CombatRules,
   ContractRules,
   CrateRules,
@@ -134,6 +137,7 @@ export const RULES = [
 export interface AllRules
   extends BikeRules,
     BoneRules,
+    CaptainRules,
     CombatRules,
     ContractRules,
     CrateRules,

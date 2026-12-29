@@ -90,9 +90,9 @@ export class TownsfolkRules extends OnSim {
   }
 
   /** The horn of a watchtower by a town: its people hear where to look, wherever they are. */
-  hornNews(this: Sim, p: Player, tower: Vec2, at: Vec2) {
+  hornNews(this: Sim, p: Player, tower: Vec2, at: Vec2, seen = 0) {
     const near = this.shacks.filter((s) => s.kind === 'town' && within(s.pos, tower, TOWN_WATCH_RANGE)).sort((a, b) => dist(a.pos, tower) - dist(b.pos, tower))[0];
-    if (near?.town) this.tellTown(p, `blew the horn: look ${Math.round(dist(near.pos, at) / 10) * 10} m ${compassDir(near.pos, at)} of the square`, near.town);
+    if (near?.town) this.tellTown(p, `blew the horn: ${seen ? `about ${seen} devil${seen === 1 ? '' : 's'}` : 'look'} ${Math.round(dist(near.pos, at) / 10) * 10} m ${compassDir(near.pos, at)} of the square`, near.town);
   }
 
   /** Nobody belongs to a town whose square is gone, and what was said there is forgotten. */
@@ -101,6 +101,7 @@ export class TownsfolkRules extends OnSim {
     // (In a playtest or test a village may have a name without a square.)
     for (const s of this.shacks) if (s.village) standing.add(s.village);
     for (const p of this.players) if (p.isHuman && p.village && !standing.has(p.village)) p.village = undefined;
+    this.countTowns(standing);
     if (this.chats.some((c) => !standing.has(c.town))) this.chats = this.chats.filter((c) => standing.has(c.town));
   }
 }

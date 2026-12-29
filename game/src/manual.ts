@@ -465,6 +465,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         the mouse wheel or <kbd>Z</kbd> turns it (<kbd>Shift</kbd>+<kbd>Z</kbd>: the other way), and <kbd>X</kbd> cancels.</td></tr>
         <tr><td><kbd>Y</kbd></td><td>Close to a storm: put your kite up, or take it down (see <i>Storm kites</i>).</td></tr>
         <tr><td><kbd>Enter</kbd></td><td>Talk to your town (see <i>Town squares</i>). <kbd>Enter</kbd> again sends it, <kbd>Esc</kbd> closes.</td></tr>
+        <tr><td><kbd>O</kbd></td><td>As captain of your town: call everyone to a banner where you stand (see <i>Town squares</i>)</td></tr>
         <tr><td><kbd>J</kbd></td><td>Contracts: take one that hangs here, make one, or see how yours are going (see <i>Contracts</i>). Everything in it has a number key.</td></tr>
         <tr><td><kbd>X</kbd></td><td>Close a game's result card.</td></tr>
         <tr><td><kbd>Esc</kbd></td><td>Close a menu, a shack or market, or this manual.</td></tr>

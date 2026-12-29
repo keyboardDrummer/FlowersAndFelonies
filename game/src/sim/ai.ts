@@ -1,3 +1,4 @@
+import { RALLY_NEAR, RALLY_RANGE, TownCaptains } from './captaincy';
 
 import {
   add,
@@ -1412,7 +1413,14 @@ export class BotBrain {
       best = dist(p.pos, q.pos);
       this.enemy = { id: q.id, until: sim.time + DEFEND_CHASE };
     }
-    return !!this.enemy || !!this.warning();
+    return !!this.enemy || !!this.rallying() || !!this.warning();
+  }
+
+  /** The banner it goes to: the captain of its town called, not too far away. */
+  private rallying(): Vec2 | undefined {
+    const { sim, player: p } = this;
+    const b = sim.bannerOf(p.village);
+    return b && within(p.pos, b.pos, RALLY_RANGE) && this.defendRoll(`banner ${b.id}`) ? b.pos : undefined;
   }
 
   /** The flare it goes to look at: its village was warned from a watchtower close by, and it heard the horn. */
@@ -1438,8 +1446,13 @@ export class BotBrain {
   private defend(input: PlayerInput) {
     const { sim, player: p } = this;
     const foe = this.enemy && sim.player(this.enemy.id);
-    const warned = foe ? undefined : this.warning();
-    if (warned) this.moveTo(input, warned, p.stamina > 0.3);
+    const banner = foe ? undefined : this.rallying();
+    const goal = foe ? undefined : (banner ?? this.warning());
+    // At the banner it waits for the others, each on a side of its own.
+    const side = banner && add(banner, scale(fromHeading(p.id * 2.4), RALLY_NEAR - 1.5));
+    const spot = side && !sim.world.blocked(side) ? side : banner;
+    if (spot && within(p.pos, spot, 1)) return;
+    if (goal) this.moveTo(input, spot ?? goal, p.stamina > 0.3 && !(banner && within(p.pos, banner, RALLY_NEAR)));
     if (!foe) return;
     this.targetPlayer = foe.id;
     if (sim.canSeePlayer(p, foe)) this.engage(input, foe);
@@ -3983,6 +3996,8 @@ export class AIDirector {
   readonly nav: NavGrid;
   /** Where the packs of devils go. */
   readonly packs = new PackLead(this);
+  /** AI players that lead their town. */
+  readonly captains: TownCaptains;
   /** Whether bots make and take contracts for each other (off: to measure what those do). */
   contractsOn = true;
 
@@ -3993,6 +4008,7 @@ export class AIDirector {
     this.rng = new Rng(seed);
     this.nav = new NavGrid(sim.world);
     this.manners = new Manners(sim);
+    this.captains = new TownCaptains(this, seed);
   }
 
   /** Players at or headed for each game spot and totem (t<id>), refreshed twice a second. */
@@ -4113,6 +4129,7 @@ export class AIDirector {
       this.countCrowds();
       this.organizeGangs();
       this.packs.update();
+      this.captains.update();
       this.countShacks();
     }
     this.teamTimer -= dt;

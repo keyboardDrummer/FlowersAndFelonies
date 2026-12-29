@@ -15,6 +15,8 @@ export const TOWN_REACH = 20;
 export const TOWN_GAP = 50;
 /** The owner of a shop in a town earns this many times as much on every sale. Customers pay the same. */
 export const TOWN_BOOST = 1.05;
+/** How long the banner of a captain stands (seconds): see sim/rules/captains.ts. */
+export const BANNER_SECONDS = 45;
 /** Its clock tower stands beside the middle, clear of the roads that meet there. */
 export const TOWER_DIST = 2.4;
 export const TOWER_RADIUS = 0.5;
@@ -53,6 +55,7 @@ export const townSquare = building({
       <li>Every shop within <b>${TOWN_REACH} m</b> of it earns its owner <b>${pct(TOWN_BOOST - 1)} more</b> on every sale, whoever built the square. Customers pay the same.</li>
       <li><kbd>E</kbd> at a town square shows who belongs to the town. There you <b>join</b> it, or leave it: you are in one town at a time, and whoever founds one is in it. It costs nothing, and lasts as long as the square stands.</li>
       <li><kbd>Enter</kbd> <b>talks to your town</b>: everyone in it reads that, wherever they are, and nobody else does. When someone blows the horn of a watchtower close by, the town reads where to look. You can mute people at the square.</li>
+      <li data-at="captain">A town can have a <b>captain</b>: become it at the square, if no other player is. <kbd>O</kbd> plants a <b>banner</b> where you stand, for ${BANNER_SECONDS} s: everyone in the town reads where it is, and in Frozen Hell armed AI players of the town come and wait there. Without a player as captain an AI player may stand in; it gives way as soon as you want it.</li>
       <li>Town squares keep at least <b>${TOWN_GAP} m</b> apart.</li>
       <li>It is a waypoint too: roads run to it just the same (see <i>Roads</i>).</li>
       <li>It comes down like a shack, and pays a devil +${COINS_PER_TOWN}. Lightning does it no harm. The name goes with it.</li>

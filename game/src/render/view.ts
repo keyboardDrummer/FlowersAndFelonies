@@ -1,3 +1,4 @@
+import { BannerViews } from './banners';
 import { towerRide } from '../sim/rules/lookouts';
 import {
   buildBinoculars,
@@ -620,6 +621,7 @@ export class WorldView {
   /** The crosshair, shown while holding a bow or the slingshot. */
   private crosshair: HTMLDivElement;
   private readonly lookouts: LookoutViews;
+  private readonly banners: BannerViews;
   /** The dark around what you see through binoculars. */
   private readonly lenses: HTMLDivElement;
   private particles: { mesh: THREE.Mesh; vel: THREE.Vector3; life: number; max: number; gravity: number }[] = [];
@@ -666,6 +668,7 @@ export class WorldView {
     this.buildStatic(sim.world);
     this.golf = new GolfViews(this.scene);
     this.lookouts = new LookoutViews(this.scene, (p) => this.near(p));
+    this.banners = new BannerViews(this.scene, (p) => this.near(p));
     this.decor = new DecorView(this.scene, (p) => sim.world.terrainAt(p.x, p.z), (p) => this.near(p));
     this.crosshair = document.createElement('div');
     this.crosshair.className = 'crosshair';
@@ -2088,7 +2091,7 @@ export class WorldView {
       const html =
         `<span class="dot" style="background:${hex(p.color)}"></span>${escapeHtml(p.name)}` +
         ` <span class="coins">◉ ${(p === me ? p.coins : sim.shownCoins(p)) + (p === me && p.robbed && !p.robbed.noticed ? p.robbed.coins : 0)}</span>` +
-        (p !== me && sim.samePack(me, p) ? ' <span class="side pack">your pack</span>' : p !== me && me.village && p.village === me.village ? ' <span class="side town">your town</span>' : '');
+        (p !== me && sim.samePack(me, p) ? ' <span class="side pack">your pack</span>' : p !== me && me.village && p.village === me.village ? (sim.isCaptain(p) ? ' <span class="side town">your captain</span>' : ' <span class="side town">your town</span>') : '');
       if (pv.labelHtml !== html) pv.label.innerHTML = pv.labelHtml = html;
       const until = p.emote?.until ?? 0;
       if (pv.emoteUntil !== until) {
@@ -2206,6 +2209,7 @@ export class WorldView {
 
     this.golf.drawCourses(sim, me, (p) => this.near(p), this.camera, time);
     this.lookouts.update(sim, me, time);
+    this.banners.update(sim, time);
     this.golf.update(sim, me, this.golfShot, (p) => this.near(p), this.camera, time);
 
     // Pigeon shoots have no totem: only a faint ring on the ground where a flock is now.

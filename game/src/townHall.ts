@@ -29,6 +29,7 @@ export class TownHall {
     this.el.addEventListener('click', (e) => {
       const b = (e.target as HTMLElement).closest('button');
       if (b?.dataset.join) this.input.joinTown(Number(b.dataset.join));
+      if (b?.dataset.lead) this.input.lead(b.dataset.lead === '1');
       const id = Number(b?.dataset.mute);
       if (b?.dataset.mute && !muted.delete(id)) muted.add(id);
       this.update();
@@ -61,13 +62,14 @@ export class TownHall {
     if (!s?.town) return this.setOpen(false);
     const folk = sim.townsfolk(s.town).sort((a, b) => Number(b.isHuman) - Number(a.isHuman) || a.name.localeCompare(b.name));
     const inIt = me.village === s.town;
+    const captain = sim.captainOf(s.town);
     const row = (p: Player) =>
-      `<li><i style="background:${hex(p.color)}"></i>${escapeHtml(p.name)}${p === me ? ' (you)' : ''}${p.isHuman && p !== me ? ` <button data-mute="${p.id}">${muted.has(p.id) ? 'Hear again' : 'Mute'}</button>` : ''}</li>`;
+      `<li><i style="background:${hex(p.color)}"></i>${escapeHtml(p.name)}${p === me ? ' (you)' : ''}${p === captain ? ' <b>captain</b>' : ''}${p.isHuman && p !== me ? ` <button data-mute="${p.id}">${muted.has(p.id) ? 'Hear again' : 'Mute'}</button>` : ''}</li>`;
     const html =
       `<h2>${escapeHtml(s.town)}</h2>` +
       (folk.length ? `<p>${folk.length === 1 ? '1 person belongs' : `${folk.length} people belong`} here:</p><ul>${folk.map(row).join('')}</ul>` : '<p>Nobody belongs here yet.</p>') +
-      `<div class="row">${inIt ? '<button data-join="0">Leave the town</button>' : `<button data-join="${s.id}" class="buy">Join ${escapeHtml(s.town)}</button>`}</div>` +
-      `<p class="small">${!inIt && me.village ? `You leave ${escapeHtml(me.village)} then. ` : ''}<kbd>Enter</kbd> talks to everyone in your town, wherever they are. <kbd>E</kbd> or <kbd>Esc</kbd> closes.</p>`;
+      `<div class="row">${inIt ? '<button data-join="0">Leave the town</button>' : `<button data-join="${s.id}" class="buy">Join ${escapeHtml(s.town)}</button>`}${!inIt ? '' : captain === me ? ' <button data-lead="0">Stop as captain</button>' : sim.canLead(me) ? ' <button data-lead="1" class="buy">Be the captain</button>' : ''}</div>` +
+      `<p class="small">${captain === me ? '<kbd>O</kbd> plants a banner where you stand, and calls everyone in town to it. ' : ''}${!inIt && me.village ? `You leave ${escapeHtml(me.village)} then. ` : ''}<kbd>Enter</kbd> talks to everyone in your town, wherever they are. <kbd>E</kbd> or <kbd>Esc</kbd> closes.</p>`;
     if (html !== this.html) this.el.innerHTML = this.html = html;
   }
 }

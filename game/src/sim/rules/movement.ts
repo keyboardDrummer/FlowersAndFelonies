@@ -23,6 +23,7 @@ import {
   angleDiff,
   clampLen,
   dist,
+  fromHeading,
   heading,
   len,
   norm,
@@ -139,6 +140,8 @@ export class MovementRules extends OnSim {
     if (input.scry) this.scry(p, input.scry);
     if (input.stopScry) delete p.scrying;
     if (input.say) this.say(p, input.say);
+    if (input.captain !== undefined && (!input.captain || this.squareAt(p))) this.lead(p, input.captain);
+    if (input.rally) this.callTown(p, add(p.pos, scale(fromHeading(p.facing), 1.2)));
     if (input.joinTown !== undefined) this.joinTown(p, input.joinTown);
     if (input.setFee !== undefined) this.setFee(p, input.setFee);
     if (input.donate) this.donate(p, input.donate);

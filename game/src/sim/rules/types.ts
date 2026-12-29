@@ -91,6 +91,9 @@ export interface PlayerInput {
   /** Say this to the town; and join the town of this square (id), or leave the town (0). */
   say?: string;
   joinTown?: number;
+  /** Become captain of the town, or stop; and as captain, call everyone here. */
+  captain?: boolean;
+  rally?: true;
   /** On a watchtower: look through the binoculars, or put them away; and blow the horn about this spot. */
   spy?: boolean;
   horn?: Vec2;
