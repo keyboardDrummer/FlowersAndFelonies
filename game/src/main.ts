@@ -58,7 +58,13 @@ import { WorldView } from './render/view';
 import { escapeHtml } from './buildings/format';
 import { AIDirector } from './sim/ai';
 import { DECOR_DIST, decorSpec } from './sim/decorations';
-import { AI_PLAYERS, populate, worldOptionsFor } from './sim/roster';
+import {
+  AI_PLAYERS,
+  botProfiles,
+  botsIn,
+  populate,
+  worldOptionsFor,
+} from './sim/roster';
 import { len, Rng } from './sim/math';
 import {
   ARROW_DEFAULT_RANGE,
@@ -147,7 +153,7 @@ $('zones').innerHTML = WORLDS.map(
 ).join('');
 
 const renderRoster = () => {
-  const n = Number($<HTMLSelectElement>('bots').value);
+  const n = botsIn(Number($<HTMLSelectElement>('bots').value), zoneOf(zone));
   for (const r of document.querySelectorAll<HTMLInputElement>('input[name=mode]')) r.checked = r.value === mode;
   for (const r of document.querySelectorAll<HTMLInputElement>('input[name=zone]')) r.checked = r.value === zone;
   $('menu').dataset.zone = code ? '' : zone;
@@ -159,8 +165,8 @@ const renderRoster = () => {
     : !n
     ? 'Just you in the landscape.'
     : n <= AI_PLAYERS.length
-      ? 'Everyone plays for themselves. ' + AI_PLAYERS.slice(0, n).map((r) => `<b>${r.name}</b>: ${r.blurb}`).join('; ') + '.'
-      : `Everyone plays for themselves: ${n} AI lone wolves, pack hunters, hermits, socialites and artists. Big crowds get revival totems with more charges.`;
+      ? 'Everyone plays for themselves. ' + botProfiles(n, zoneOf(zone)).map((r) => `<b>${r.name}</b>: ${r.blurb}`).join('; ') + '.'
+      : `Everyone plays for themselves: ${n} AI players${zoneOf(zone).strips ? ', from every zone' : ' whose favorite zone this is'}. Big crowds get revival totems with more charges.`;
 };
 $('bots').addEventListener('change', renderRoster);
 $('mode-row').addEventListener('change', (e) => {
@@ -265,7 +271,7 @@ $('start').addEventListener('click', async () => {
   music.start(); // inside the click, so browsers allow audio
   const btn = $<HTMLButtonElement>('start');
   if (!code && mode === 'private') {
-    startLocal({ humanName: name, humanSkills: { ...build }, bots: Number($<HTMLSelectElement>('bots').value), wardrobe: loadWardrobe(), humanTag: myTag() });
+    startLocal({ humanName: name, humanSkills: { ...build }, bots: botsIn(Number($<HTMLSelectElement>('bots').value), zoneOf(zone)), wardrobe: loadWardrobe(), humanTag: myTag() });
     return;
   }
   const label = btn.textContent;

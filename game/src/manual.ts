@@ -357,6 +357,8 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li><b>Public game</b>: everyone who picks it plays together, with AI players filling the places humans do not take.</li>
         <li><b>Private game</b>: alone, with as many AI players as you like, or with friends: click <b>Invite friends</b>
         (bottom right) and send them the link.</li>
+        <li>Every AI player has a <b>favorite zone</b>, and plays only there and in the mixed world. The peaceful ones mostly like the Meadows,
+        the aggressive ones Frozen Hell, and Midland has some of all. The mixed world has the AI players of every zone, so more of them.</li>
       </ul>
       <h4>Finding your way</h4>
       <ul>
