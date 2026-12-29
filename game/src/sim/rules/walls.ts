@@ -321,7 +321,8 @@ export class WallRules extends OnSim {
     if (wet === along.length || (o.gate && wet)) return `the ${w.streamKindAt(middle.x)} is in the way`;
     const height = along.filter((q) => !w.isWater(q)).map((q) => w.terrainAt(q.x, q.z));
     if (Math.max(...height) - Math.min(...height) > SLOPE) return 'too steep';
-    if (o.gate && along.some((q) => w.obstaclesNear(q, ROOM + 0.3).length)) return 'a tree or a rock is in the way of a gate';
+    // (Only the middle has to be free, wide enough to walk through: a tree may stand against its posts. Otherwise a road close by a tree would keep a ring open for good.)
+    if (o.gate && along.slice(3, 6).some((q) => w.obstaclesNear(q, PLAYER_RADIUS + 0.3).length)) return 'a tree or a rock is in the way of a gate';
     if ((o.gate ? [o.a, o.b] : along).some((q) => this.roads.on(q, ROAD_EDGE))) return o.gate ? 'a gate goes in the middle of the road' : 'a road is in the way: that takes a gate';
     return null;
   }

@@ -235,6 +235,36 @@ describe('going through', () => {
   });
 });
 
+describe('a gate by a tree', () => {
+  it('fits when there is room to walk through its middle, and people can', () => {
+    const w = new World(3);
+    let tried = 0;
+    for (let x = -140; x < 140 && tried < 12; x += 9) {
+      const sim = new Sim(w, 5, { storms: [], keepUps: 0, pigeonShoots: 0, blooms: 0 } as never);
+      for (const list of [sim.shacks, sim.fields, sim.ranges, sim.crowns, sim.golfCourses, sim.totems] as unknown[][]) list.length = 0;
+      const c = w.findLand(sim.rng, v(x, x / 2), 0, 30);
+      const ann = sim.addPlayer({ name: 'Ann', color: 0, skills, pos: c });
+      const town = sim.placeShack('town', c, 0, ann);
+      for (const o of sim.ringGaps(town)) {
+        const m = wallMiddle(o);
+        const beside = [o.a, o.b].some((q) => w.obstaclesNear(q, 0.6).length > 0);
+        if (!beside || sim.wallSpotProblem({ ...o, gate: true })) continue;
+        const out = scale(sub(m, c), 1 / dist(m, c));
+        const g = sim.placeWall({ ...o, gate: true }, c, ann);
+        const [p, q] = [wrap(add(m, scale(out, -1.2))), wrap(add(m, scale(out, 1.2)))];
+        if (![p, q].some((s) => w.blocked(s) || w.obstaclesNear(s, 0.5).length)) {
+          tried++;
+          ann.pos = p;
+          walk(sim, ann, q, 3);
+          expect(dist(ann.pos, q)).toBeLessThan(0.6);
+        }
+        sim.walls.splice(sim.walls.indexOf(g), 1);
+      }
+    }
+    expect(tried).toBeGreaterThan(5);
+  });
+});
+
 describe('breaking walls', () => {
   it('works with every blade, whose lunge stops at the wall and hurts nobody behind it', () => {
     for (const weapon of ['sword', 'axe', 'spear', 'swordShield'] as const) {
