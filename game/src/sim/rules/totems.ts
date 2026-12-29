@@ -257,7 +257,7 @@ export class TotemRules extends OnSim {
   }
 
   /** A ghost comes back to life next to a totem with only the slingshot: a weapon must be bought again. Its chance of revenge is over. */
-  revive(this: Sim, p: Player, t: Totem) {
+  revive(this: Sim, p: Player, t: Pick<Totem, 'pos'>) {
     p.ghost = false;
     p.revengeOn = null;
     p.carried = null;

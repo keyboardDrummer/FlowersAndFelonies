@@ -4,6 +4,7 @@ import { bowyer } from './bowyer';
 import { crystalBall } from './crystalBall';
 import { market } from './market';
 import { monument } from './monument';
+import { revivalTotem } from './revivalTotem';
 import { smithy } from './smithy';
 import { teleporter } from './teleporter';
 import { townSquare } from './townSquare';
@@ -19,6 +20,7 @@ export type ShackKind =
   | 'melee'
   | 'monument'
   | 'ranged'
+  | 'reviver'
   | 'teleporter'
   | 'town'
   | 'vehicles'
@@ -39,6 +41,7 @@ const ALL: AnyBuilding[] = [
   townSquare,
   crystalBall,
   watchtower,
+  revivalTotem,
 ];
 
 /** Every building, as the building menu has them. */

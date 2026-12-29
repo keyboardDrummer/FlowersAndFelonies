@@ -5,6 +5,7 @@ import { mergeStatic } from '../render/merge';
 import { bowyerModel } from './bowyer.model';
 import { SHACK_HP } from './building';
 import { cobblerModel } from './cobbler.model';
+import { revivalTotemModel } from './revivalTotem.model';
 import { crystalBallModel } from './crystalBall.model';
 import { ShackKind, shackSpec } from './index';
 import { marketModel } from './market.model';
@@ -30,6 +31,7 @@ import { waypointModel } from './waypoint.model';
 export const MODELS: Record<ShackKind, BuildingModel> = {
   boots: cobblerModel,
   crystal: crystalBallModel,
+  reviver: revivalTotemModel,
   fun: marketModel,
   melee: smithyModel,
   monument: monumentModel,

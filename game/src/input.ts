@@ -1,3 +1,4 @@
+import type { ComeBackOrder, ReviverOrder } from './sim/sim';
 import type { GuildOrder } from './sim/sim';
 import { v } from './sim/math';
 import { PlayerInput, ScryOrder, VehicleKind } from './sim/sim';
@@ -27,7 +28,7 @@ export class HumanInput {
   private ritual: { kind: NonNullable<PlayerInput['ritual']>; friends?: string[] } | undefined;
   enabled = false;
   /** A shop click waiting to be sent with the next input: buy an item, or put one on or off. */
-  private shopAction: { buy?: string; wear?: string; arm?: Weapon; setPrice?: number; scry?: ScryOrder; stopScry?: true; setFee?: number; say?: string; guild?: GuildOrder; boots?: Boot; build?: BuildOrder; decorate?: DecorOrder; donate?: Donation; payUpkeep?: Donation; buyVehicle?: VehicleKind; contract?: ContractOrder; takeContract?: number } = {};
+  private shopAction: { buy?: string; wear?: string; arm?: Weapon; setPrice?: number; scry?: ScryOrder; stopScry?: true; setFee?: number; say?: string; guild?: GuildOrder; comeBack?: ComeBackOrder; setReviver?: ReviverOrder; boots?: Boot; build?: BuildOrder; decorate?: DecorOrder; donate?: Donation; payUpkeep?: Donation; buyVehicle?: VehicleKind; contract?: ContractOrder; takeContract?: number } = {};
   /**
    * Placing a shack: which one, how far it is turned from facing you, and whether it can stand there
    * (kept up to date by the game loop). F or a click builds it; the wheel and Z turn it. After a waypoint you go on
@@ -135,6 +136,14 @@ export class HumanInput {
 
   guild(o: GuildOrder) {
     this.shopAction.guild = o;
+  }
+
+  comeBack(o: ComeBackOrder) {
+    this.shopAction.comeBack = o;
+  }
+
+  setReviver(o: ReviverOrder) {
+    this.shopAction.setReviver = { ...this.shopAction.setReviver, ...o };
   }
 
   /** No key counts as held down anymore. */
