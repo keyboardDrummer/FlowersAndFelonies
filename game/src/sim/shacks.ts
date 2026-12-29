@@ -37,7 +37,9 @@ export {
   SHOP_UPKEEP,
   SHOP_UPKEEP_EVERY,
 } from '../buildings/building';
+import type { ReviverFor } from '../buildings/revivalTotem';
 export * from '../buildings/crystalBall';
+export * from '../buildings/revivalTotem';
 export * from '../buildings/teleporter';
 export * from '../buildings/townSquare';
 export * from '../buildings/watchtower';
@@ -70,7 +72,7 @@ export interface Shack {
   earned: number;
   /** A shop only: its prices, against the usual ones (see shops.ts). */
   price: number;
-  /** A crystal ball only: what a look into it costs (coins), once its owner set that. */
+  /** A crystal ball or revival totem only: what a look into it, or coming back at it, costs (coins), once its owner set that. */
   fee?: number;
   /** A shop only: when its owner pays its next upkeep. */
   dueAt?: number;
@@ -80,7 +82,11 @@ export interface Shack {
   village?: string;
   /** A town square only: the name its builder gave the town. */
   town?: string;
-  /** A town square only: the guild that owns the town (id), if any (see rules/guilds.ts). */
+  /** A revival totem only: who may use it (left out: everyone), the lives it has left (left out: all), and when it gets the next (see rules/revivers.ts). */
+  whom?: ReviverFor;
+  lives?: number;
+  lifeAt?: number;
+  /** A town square: the guild that owns the town (id), if any (see rules/guilds.ts). A revival totem: the guild of its owner. */
   guild?: number;
   /** A monument only: its size, looks and text. */
   monument?: Monument;

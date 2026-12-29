@@ -67,6 +67,7 @@ import {
 import {
   BALL_COST,
   COINS_PER_SHACK,
+  REVIVER_COST,
   SHACK_COST,
   SHACK_GAP,
   SHACK_HP,
@@ -461,7 +462,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <tr><td><kbd>G</kbd> (or <kbd>T</kbd>, then <kbd>4</kbd>)</td><td>Sense your friends: are they in this game, and which way.</td></tr>
         <tr><td><kbd>B</kbd>, then a number</td><td>Rituals: call for a duel with anyone or with a friend, stop looking for one,
         during a duel sense where your opponent is, or find the nearest devil or the way to a flower. Keep still while it lasts.</td></tr>
-        <tr><td><kbd>Z</kbd>, then <kbd>1</kbd>–<kbd>9</kbd></td><td>Build: a market, a smithy, a bowyer, a cobbler, a vehicle shop, a waypoint (for roads), a teleporter, a monument of yourself or a town square; <kbd>0</kbd> for decorations, <kbd>-</kbd> for a crystal ball and <kbd>=</kbd> for a watchtower. Then <kbd>F</kbd> or click places it,
+        <tr><td><kbd>Z</kbd>, then <kbd>1</kbd>–<kbd>9</kbd></td><td>Build: a market, a smithy, a bowyer, a cobbler, a vehicle shop, a waypoint (for roads), a teleporter, a monument of yourself or a town square; <kbd>0</kbd> for decorations, <kbd>-</kbd> for a crystal ball, <kbd>=</kbd> for a watchtower and <kbd>R</kbd> for a revival totem. Then <kbd>F</kbd> or click places it,
         the mouse wheel or <kbd>Z</kbd> turns it (<kbd>Shift</kbd>+<kbd>Z</kbd>: the other way), and <kbd>X</kbd> cancels.</td></tr>
         <tr><td><kbd>Y</kbd></td><td>Close to a storm: put your kite up, or take it down (see <i>Storm kites</i>).</td></tr>
         <tr><td><kbd>Enter</kbd></td><td>Talk to your guild (see <i>Guilds</i>). <kbd>Enter</kbd> again sends it, <kbd>Esc</kbd> closes.</td></tr>
@@ -751,6 +752,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         your weapon (it may drop for others to take, see <i>Shacks</i>): you come back with only the slingshot.</li>
         <li>Ghosts float fast and drift through the living, but cannot pick, play, fight or take quests.</li>
         <li>Find a cyan revival totem (<kbd>Q</kbd> senses the way) and hold <kbd>E</kbd> to come back. Only ghosts see them. Each one moves elsewhere after use.</li>
+        <li>Players build revival totems too: see <i>Revival totems of players</i>, under <i>Shacks</i>.</li>
         <li>Your coins you keep, unless your killer was paid to kill you: then they take some of them. Killing never makes new coins.</li>
         <li>Or, if someone other than a devil killed you, take revenge at a judge totem, which only ghosts see (see <i>Revenge</i>).</li>
         <li>After reviving you cannot be hit for ${REVIVE_SAFE_SECONDS} s.</li>
@@ -930,7 +932,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         it smokes and is about to fall. It does not mend.</li>
         <li>During a <b>devil's quest</b>, bringing one down pays <b>+${COINS_PER_SHACK}</b>. Otherwise it pays nothing.</li>
         <li>You cannot harm your own. Its builder is told when someone damages it.</li>
-        <li><b>Lightning</b> from a storm burns a shop down with one bolt, whoever built it. Waypoints, teleporters, town squares, crystal balls, watchtowers and monuments it does no harm. No building draws it away from another: pull the storm somewhere else, with kites (see <i>Storm kites</i>).</li>
+        <li><b>Lightning</b> from a storm burns a shop down with one bolt, whoever built it. Waypoints, teleporters, town squares, crystal balls, watchtowers, revival totems and monuments it does no harm. No building draws it away from another: pull the storm somewhere else, with kites (see <i>Storm kites</i>).</li>
         <li>The map shows which way each storm is heading.</li>
       </ul>
       ${SHACKS.map((b) => b.manual.section?.() ?? '').join('')}
@@ -1085,6 +1087,8 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <tr><td>Build a shack</td><td class="pts">−${SHACK_COST}</td></tr>
         <tr><td>Build a town square</td><td class="pts">−${TOWN_COST}</td></tr>
         <tr><td>Build a watchtower</td><td class="pts">−${WATCHTOWER_COST}</td></tr>
+        <tr><td>Build a revival totem</td><td class="pts">−${REVIVER_COST}</td></tr>
+        <tr><td>Someone else comes back to life at your revival totem</td><td class="pts">the price you set</td></tr>
         <tr><td>Build a crystal ball</td><td class="pts">−${BALL_COST}</td></tr>
         <tr><td>Someone else looks into your crystal ball</td><td class="pts">the price you set</td></tr>
         <tr><td>Build a monument, small to big</td><td class="pts">−${monumentCost(MONUMENT_MIN)} to −${monumentCost(MONUMENT_MAX)}</td></tr>

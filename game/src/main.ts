@@ -1,3 +1,4 @@
+import { ReviverPanel } from './reviverPanel';
 import { Lookout } from './lookout';
 import './style.css';
 import * as THREE from 'three';
@@ -522,13 +523,14 @@ function run(
   music.owned = me.owned;
   if (!ownsTrack(me.owned, music.track)) music.setStation(music.station);
   let songsOwned = me.owned.filter((id) => track(id)).length;
-  const hud = new Hud(sim, me, view, () => shop.isOpen || shack.isOpen || monument.isOpen || town.isOpen || waypoint.isOpen || decor.isOpen || crystal.isOpen || guild.isOpen);
+  const hud = new Hud(sim, me, view, () => shop.isOpen || shack.isOpen || monument.isOpen || town.isOpen || waypoint.isOpen || decor.isOpen || crystal.isOpen || reviver.isOpen || guild.isOpen);
   manual.about = () => hud.more;
   const crystal = new CrystalBallPanel(sim, me, input);
+  const reviver = new ReviverPanel(sim, me, input);
   const waypoint = new WaypointPanel(sim, me, input);
   const monument = new MonumentPanel(sim, me, input);
   const town = new TownPanel(sim, me);
-  const guild = new GuildPanel(sim, me, input, () => shop.isOpen || shack.isOpen || monument.isOpen || town.isOpen || waypoint.isOpen || decor.isOpen || crystal.isOpen);
+  const guild = new GuildPanel(sim, me, input, () => shop.isOpen || shack.isOpen || monument.isOpen || town.isOpen || waypoint.isOpen || decor.isOpen || crystal.isOpen || reviver.isOpen);
   guild.onOpen = () => {
     hud.closeMenus();
     input.stopPlacing();
@@ -797,6 +799,7 @@ function run(
     shack.update();
     waypoint.update();
     crystal.update();
+    reviver.update();
     monument.update();
     town.update();
     guild.update();

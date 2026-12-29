@@ -1,3 +1,4 @@
+import { reviverPrompt } from './reviverPanel';
 import { squarePrompt } from './guildPanel';
 import type { AnyBuilding } from './buildings';
 import type { MonumentDesign } from './sim/monuments';
@@ -271,7 +272,7 @@ export class Hud {
       } else if (e.code === 'KeyZ') this.setBuildMenu(!this.buildMenuOpen);
       else if (this.buildMenuOpen) {
         if (e.code === 'Escape') this.setBuildMenu(false);
-        const n = e.code === 'Minus' || e.code === 'NumpadSubtract' ? '-' : e.code === 'Equal' || e.code === 'NumpadAdd' ? '=' : /^(?:Digit|Numpad)([0-9])$/.exec(e.code)?.[1];
+        const n = e.code === 'Minus' || e.code === 'NumpadSubtract' ? '-' : e.code === 'Equal' || e.code === 'NumpadAdd' ? '=' : e.code === 'KeyR' ? 'R' : /^(?:Digit|Numpad)([0-9])$/.exec(e.code)?.[1];
         const b = n ? this.buildMenu.querySelector<HTMLButtonElement>(`button[data-key="${n}"]`) : null;
         if (b && !b.disabled) this.chooseBuild(b.dataset.kind as BuildChoice);
       }
@@ -357,7 +358,7 @@ export class Hud {
       `<div class="cell" data-about="${kind}"><button data-key="${key}" data-kind="${kind}"${coins < cost ? ' disabled' : ''}><kbd>${key}</kbd>${icon}<span class="label">${name}<span class="price">${price}</span></span></button></div>`;
     // One that comes in sizes says in its window how much it takes.
     const building = (s: AnyBuilding) =>
-      cell(s.key < 10 ? `${s.key}` : s.key === 10 ? '-' : '=', s.id, buildingTag(s), shackName(s.id), s.sized ? 0 : s.cost, `${s.sized ? 'from ' : ''}◉ ${s.cost}${s.roads ? '+' : ''}`);
+      cell(s.key < 10 ? `${s.key}` : ['-', '=', 'R'][s.key - 10], s.id, buildingTag(s), shackName(s.id), s.sized ? 0 : s.cost, `${s.sized ? 'from ' : ''}◉ ${s.cost}${s.roads ? '+' : ''}`);
     const html =
       '<div class="title">Build <small><kbd>Z</kbd> closes</small></div><div class="grid">' +
       // (0 is for the decorations; the key after it for the tenth building.)
@@ -729,7 +730,7 @@ export class Hud {
     else if (totem?.kind === 'angel')
       prompt = `<kbd>E</kbd>: become an <b class="angel">angel</b> for ${fmt(ANGEL_QUEST_SECONDS)} · kill or disarm devils${me.carried ? '' : ' · <span class="warn">you have no weapon</span>'}`;
     else if (nearQuestTotem && !me.ghost && me.quest) prompt = 'Finish your quest first';
-    else if (me.ghost) prompt = sim.shopAt(me) && !this.shopOpen() ? '<kbd>E</kbd>: open the market' : '';
+    else if (me.ghost) prompt = sim.shopAt(me) && !this.shopOpen() ? '<kbd>E</kbd>: open the market' : reviverPrompt(sim, me);
     else if (!this.shopOpen() && golfPrompt(sim, me, this.view.golfShot)) prompt = golfPrompt(sim, me, this.view.golfShot);
     else if (sim.grabbable(me) && !this.shopOpen()) {
       const name = weaponSpec(sim.grabbable(me)!.weapon)!.name.toLowerCase();
@@ -756,6 +757,7 @@ export class Hud {
     else if (sim.waypointBy(me) && !sim.servable(me))
       prompt = this.shopOpen() ? '' : upkeepPrompt(sim, sim.waypointBy(me)!, me);
     else if (squarePrompt(sim, me) && !sim.servable(me)) prompt = this.shopOpen() ? '' : squarePrompt(sim, me);
+    else if (reviverPrompt(sim, me) && !sim.servable(me)) prompt = this.shopOpen() ? '' : reviverPrompt(sim, me);
     else if (sim.servable(me)) prompt = '<kbd>E</kbd>: get a ball · <kbd>Space</kbd>: jump into it';
     else if (me.pickTarget !== null) prompt = 'Picking…';
     else if (sim.pickableMushroom(me)) prompt = `Hold <kbd>E</kbd> for ${MUSHROOM_PICK_TIME} s: pick the mushroom, <b>+${this.pickedMushroomPay()}</b>`;

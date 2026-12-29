@@ -34,6 +34,7 @@ import { MushroomRules } from './mushrooms';
 import { PackRules } from './packs';
 import { PickpocketRules } from './pickpocketing';
 import { PigeonRules } from './pigeons';
+import { ReviverRules } from './revivers';
 import { RevengeRules } from './revenge';
 import { RoadRules } from './roads';
 import { SenseRules } from './senses';
@@ -75,6 +76,7 @@ export * from './packs';
 export * from './pickpocketing';
 export * from './pigeons';
 export * from './revenge';
+export * from './revivers';
 export * from './roads';
 export * from './senses';
 export * from './shacks';
@@ -118,6 +120,7 @@ export const RULES = [
   PickpocketRules,
   PigeonRules,
   RevengeRules,
+  ReviverRules,
   RoadRules,
   SenseRules,
   ShackRules,
@@ -160,6 +163,7 @@ export interface AllRules
     PickpocketRules,
     PigeonRules,
     RevengeRules,
+    ReviverRules,
     RoadRules,
     SenseRules,
     ShackRules,

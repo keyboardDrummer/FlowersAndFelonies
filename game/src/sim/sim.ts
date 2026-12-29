@@ -359,6 +359,7 @@ export class Sim {
     this.stepFlares();
     this.stepGuilds();
     this.stepCaptains();
+    this.stepRevivers();
     this.stepCurses();
     for (let i = this.dropped.length - 1; i >= 0; i--) if (this.dropped[i].until <= this.time) this.dropped.splice(i, 1);
     for (const p of this.players) {

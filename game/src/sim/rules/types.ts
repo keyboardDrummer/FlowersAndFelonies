@@ -1,5 +1,6 @@
 /** What a player is, does and gets told: types that all the rules share. */
 import type { GuildOrder } from './guilds';
+import type { ComeBackOrder, ReviverOrder } from './revivers';
 import type { Bones } from './bones';
 import type { Crowned } from '../crown';
 import type { DecorOrder } from '../decorations';
@@ -92,6 +93,9 @@ export interface PlayerInput {
   /** Say this to the guild; and found, join or leave one (see guilds.ts). */
   say?: string;
   guild?: GuildOrder;
+  /** As a ghost at a revival totem that a player built: come back to life; and at your own: who may use it, for how much. */
+  comeBack?: ComeBackOrder;
+  setReviver?: ReviverOrder;
   /** Become captain of the guild, or stop; and as captain, call everyone here. */
   captain?: boolean;
   rally?: true;

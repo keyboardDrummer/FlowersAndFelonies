@@ -357,6 +357,7 @@ It stops at 40 pieces standing. It does not mend what others break, but makes so
 - **Shopping.** Once per death, a ghost with coins goes to the nearest market (a shack, neutral or player-built) if the detour on the way to a revival totem is at most 30 m. It buys a random affordable item (clothes or a song) it does not own, preferring an empty clothing slot or its first song, and gives up after 20 seconds.
 - **Revenge.** It may go to a judge totem instead (see Revenge: after the killer).
 - **Reviving.** It picks a known revival totem at random, weighted toward near ones (1 / distance²) and away from totems other ghosts already head for. If it knows none, or only ones over 40 m away, it senses the way with Q. Meanwhile it roams 30 to 60 m at a time.
+- **Totems that players built.** Within 80 m it goes to one instead if it may use it and has the coins, when that is a shorter walk than to the nearest one it knows in the wild; each coin it costs counts as 2 m. Bots do not build them.
 
 ## Moving around the world
 
