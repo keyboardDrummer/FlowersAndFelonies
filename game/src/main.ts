@@ -1,3 +1,4 @@
+import { Lookout } from './lookout';
 import './style.css';
 import * as THREE from 'three';
 import { Music, Sfx } from './audio';
@@ -12,7 +13,7 @@ import { MonumentPanel } from './monument';
 import { TownPanel } from './town';
 import { WaypointPanel } from './waypoint';
 import { RoadPlan } from './roadPlan';
-import { isWaypoint } from './sim/shacks';
+import { HORN_RANGE, isWaypoint } from './sim/shacks';
 import { ContractMenu } from './contractMenu';
 import { shotStats, weaponClass } from './sim/weapons';
 import { zeppelinOnLine } from './sim/zeppelin';
@@ -36,9 +37,11 @@ import { HumanInput } from './input';
 import {
   clientId,
   Guest,
+  homeLink,
   Host,
   InputPump,
   joinCode,
+  JoinError,
   MAX_GUESTS,
   privatePeerId,
   publicSize,
@@ -53,6 +56,11 @@ import {
   savePicture,
 } from './quality';
 import { PublicSession } from './session';
+import { OwnGame, WorldKeeper } from './keeper';
+import { OpenWorld } from './save';
+import { WorldList, WorldPanel } from './worlds';
+import { keepPass, passFor } from './secrets';
+import { storedWorlds } from './worldStore';
 import { PLAYTESTS, startPlaytest } from './playtest';
 import { WallTool } from './wallTool';
 import { WorldView } from './render/view';
@@ -158,6 +166,7 @@ const renderRoster = () => {
   for (const r of document.querySelectorAll<HTMLInputElement>('input[name=mode]')) r.checked = r.value === mode;
   for (const r of document.querySelectorAll<HTMLInputElement>('input[name=zone]')) r.checked = r.value === zone;
   $('menu').dataset.zone = code ? '' : zone;
+  $('menu').classList.toggle('private', mode === 'private' && !code);
   $('bots-row').style.display = mode === 'public' || code ? 'none' : '';
   if (code) return;
   $('start').textContent = `${mode === 'public' ? 'Join the public game' : 'Play'} · ${zoneOf(zone).title}`;
@@ -211,6 +220,15 @@ if (code) {
   $('start').textContent = 'Join game';
   $<HTMLInputElement>('name').value = '';
   $<HTMLInputElement>('name').placeholder = 'Your name';
+}
+/** A friend's saved world that we have played in: we go on as who we were. */
+const pass = code ? passFor(code) : undefined;
+if (pass) {
+  $('menu-title').textContent = `Back to “${pass.world}”`;
+  $('roster-help').textContent = 'You go on where you left, with all you had.';
+  $('start').textContent = `Play on as ${pass.name}`;
+  $('menu').classList.add('known');
+  $<HTMLInputElement>('name').value = pass.name;
 }
 renderRoster();
 
@@ -291,16 +309,26 @@ $('start').addEventListener('click', async () => {
     return;
   }
   const guest = new Guest();
+  guest.onSecret = (secret, world) => keepPass(code, { secret, world, name });
   try {
-    const w = await guest.join(privatePeerId(code), { name, skills: { ...build }, wardrobe: loadWardrobe(), client: clientId(), tag: myTag() });
+    const w = await guest.join(privatePeerId(code), { secret: pass?.secret, name, skills: { ...build }, wardrobe: loadWardrobe(), client: clientId(), tag: myTag() });
     startGuest(guest, w.worldSeed, zoneOf(w.zone), w.id);
   } catch (err) {
     guest.leave();
     btn.disabled = false;
-    btn.textContent = 'Join game';
-    $('menu-error').textContent = (err as Error).message;
+    btn.textContent = 'Try again';
+    if ((err as JoinError).kind === 'unavailable') await tellClosed(code);
+    else $('menu-error').textContent = (err as Error).message;
   }
 });
+
+// Worlds saved in this browser. (Who opened a friend's link is here for that one.)
+if (!code) {
+  new WorldList((keeper, world) => {
+    music.start();
+    playLocal(world, { keeper, note: openNote(world) });
+  });
+}
 
 // Playtests: tucked away under the version line.
 $('playtest-list').innerHTML = PLAYTESTS.map(
@@ -324,24 +352,49 @@ $('playtest-list').addEventListener('click', (e) => {
 
 // ---- the game --------------------------------------------------------------
 
-/** Single player, and the host of a multiplayer game. */
+/** Says that nobody has the world behind this invite link open now. */
+async function tellClosed(code: string) {
+  const own = (await storedWorlds().catch(() => [])).find((w) => w.code === code);
+  $('menu-error').innerHTML = own
+    ? `“${escapeHtml(own.name)}” is your own world: <a href="${escapeHtml(homeLink())}">open it on the start screen</a>.`
+    : `${pass ? `“${escapeHtml(pass.world)}”` : 'This world'} is not open right now. Ask the friend who hosts it to open it, and try again.`;
+}
+
+/** A new game of your own: single player, and the host of a multiplayer game. */
 function startLocal(opts: Parameters<typeof populate>[2]) {
   const sim = new Sim(new World((Math.random() * 1e9) | 0, undefined, zoneOf(zone)), (Math.random() * 1e9) | 0, worldOptionsFor(opts.bots));
   const ai = new AIDirector(sim, (Math.random() * 1e9) | 0);
-  const me = populate(sim, ai, opts);
+  playLocal({ sim, ai, me: populate(sim, ai, opts) });
+}
+
+/** What to tell a host whose world did not come out of its save quite as it went in. */
+function openNote({ newLand, afresh }: OpenWorld): string {
+  if (newLand) return 'An update of the game changed the landscape of this world. What was built is where it was, but the games and totems are in other places.';
+  return afresh.length ? 'The game was updated: some games in this world start afresh.' : '';
+}
+
+/** Plays a private game, new or saved. */
+function playLocal(game: OwnGame, saved?: { keeper: WorldKeeper; note: string }) {
+  const { sim, ai, me } = game;
   const host = new Host(sim, {
     clientId: clientId(),
     selfId: me.id,
     maxHumans: MAX_GUESTS + 1,
+    code: saved?.keeper.card.code,
     spawnNear: () => sim.world.findLand(new Rng((Math.random() * 1e9) | 0), me.pos, 2, 6),
   });
   window.addEventListener('pagehide', () => host.stop());
-  setupInvite(host);
+  const world = new WorldPanel(game, host.code, (keeper) => {
+    host.keepFor(keeper);
+    if (host.status === 'open') keeper.card.shared = true;
+  });
+  setupInvite(host, () => world.keeper && (world.keeper.card.shared = true), saved?.keeper.card.shared);
+  if (saved) world.keep(saved.keeper, saved.note);
   run(sim, me, (input, step) => {
     me.input = withAim(sim, me, input.view, input.read(step));
     ai.update(step);
     sim.step(step);
-  }, { ai, host });
+  }, { ai, host, world });
 }
 
 /** A guest draws the host's game and sends its input. */
@@ -358,8 +411,9 @@ function startGuest(guest: Guest, worldSeed: number, zone: Zone, id: number) {
     }
     $('invite').style.display = 'none';
     guest.onLost = (lost) => {
-      const why = lost.why === 'silent' ? 'The host stopped answering.' : 'The host left the game.';
-      $('result').innerHTML = `<h2>Disconnected</h2><p>${escapeHtml(why)}</p><p class="hint">Reload the page to play on your own.</p>`;
+      const why = lost.why === 'elsewhere' ? 'You are playing here in another tab now.' : lost.why === 'silent' ? 'The host stopped answering.' : 'The host left the game.';
+      const next = guest.world ? `“${guest.world}” is saved, and so is all you have in it. Reload the page to go back once its host is there.` : 'Reload the page to play on your own.';
+      $('result').innerHTML = `<h2>Disconnected</h2><p>${escapeHtml(why)}</p>${lost.why === 'elsewhere' ? '' : `<p class="hint">${escapeHtml(next)}</p>`}`;
       $('result').style.display = 'block';
     };
     const pump = new InputPump((i) => guest.sendInput(i));
@@ -391,7 +445,8 @@ function startPublic(session: PublicSession) {
   });
 }
 
-function setupInvite(host: Host) {
+/** @param open A saved world that friends were invited to: its link works again right away. */
+function setupInvite(host: Host, onOpen: () => void, open = false) {
   const panel = $('invite');
   const btn = $<HTMLButtonElement>('invite-btn');
   const out = $('invite-out');
@@ -415,19 +470,28 @@ function setupInvite(host: Host) {
           : '';
   };
   host.onChange = () => render();
-  btn.addEventListener('click', async () => {
+  const start = async (tries: number) => {
     btn.disabled = true;
     btn.textContent = 'Starting…';
     try {
       const link = await host.start();
       btn.style.display = 'none';
       render(link);
-    } catch {
+      onOpen();
+    } catch (err) {
+      // Its link is still taken for a moment when it was closed just now, or lost its connection.
+      if (tries > 1 && (err as { type?: string }).type === 'unavailable-id') {
+        $('invite-status').textContent = 'Opening it for your friends…';
+        setTimeout(() => void start(tries - 1), 4000);
+        return;
+      }
       btn.disabled = false;
       btn.textContent = 'Invite friends';
       render();
     }
-  });
+  };
+  btn.addEventListener('click', () => void start(open ? 20 : 1));
+  if (open) void start(20);
   panel.style.display = 'block';
 }
 
@@ -459,6 +523,7 @@ function run(
   if (!ownsTrack(me.owned, music.track)) music.setStation(music.station);
   let songsOwned = me.owned.filter((id) => track(id)).length;
   const hud = new Hud(sim, me, view, () => shop.isOpen || shack.isOpen || monument.isOpen || town.isOpen || waypoint.isOpen || decor.isOpen || crystal.isOpen);
+  manual.about = () => hud.more;
   const crystal = new CrystalBallPanel(sim, me, input);
   const waypoint = new WaypointPanel(sim, me, input);
   const monument = new MonumentPanel(sim, me, input);
@@ -521,7 +586,7 @@ function run(
   hud.welcome();
 
   let paused = false;
-  /** A playtest, or debug mode has been on: the coins of this game, and what they bought, are not saved for other games. */
+  /** (In a saved world they are not either: what you have there stays there.) A playtest, or debug mode has been on: the coins of this game, and what they bought, are not saved for other games. */
   let cheated = !!debug.playtest;
   window.addEventListener('keydown', (e) => {
     if (e.target instanceof HTMLInputElement) return;
@@ -606,6 +671,7 @@ function run(
         : e.type === 'decor' ? (byMe || close(e.at, 25) ? 'stick' : null)
         : e.type === 'decorDown' ? (byMe || close(e.at, 35) ? 'crack' : null)
         : e.type === 'donate' ? (byMe ? 'arm' : mine ? 'loot' : null)
+        : e.type === 'horn' ? (close(e.at, HORN_RANGE) ? 'warHorn' : null)
         : e.type === 'scry' ? (byMe ? 'sense' : mine ? 'loot' : null)
         : e.type === 'upkeep' ? (byMe ? 'arm' : null)
         : e.type === 'upkeepBack' ? (byMe ? 'loot' : null)
@@ -739,7 +805,7 @@ function run(
     town.update();
     decor.update();
     contracts.update();
-    if (!cheated) saveWardrobe(me, sim.setAside(me));
+    if (!cheated && !(debug.world as WorldPanel | undefined)?.keeper && !(debug.guest as Guest | undefined)?.world) saveWardrobe(me, sim.setAside(me));
     sounds();
     const line = fps.frame(began, performance.now(), view.gpu.ms);
     if (line) $('fps').innerHTML = `${line}<br>Picture: ${PICTURES.find((p) => p.id === loadPicture())!.name} (L)`;
@@ -749,6 +815,7 @@ function run(
 }
 
 const swing = new Swing();
+const lookout = new Lookout();
 
 /** How close (in radians) a pigeon must be to your line of aim for the shot to go to its height. */
 const PIGEON_AIM_HELP = 0.12;
@@ -764,6 +831,7 @@ const PIGEON_AIM_HELP = 0.12;
  *   deer) is closest to your line of aim, at chest height.
  */
 function withAim(sim: Sim, me: Player, view: WorldView | null, i: PlayerInput): PlayerInput {
+  i = lookout.apply(sim, me, view, i);
   i = swing.apply(sim, me, view, i, STEP);
   if (view) view.golfShot = swing.shot;
   if (i.golfCharge) return i;

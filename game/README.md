@@ -47,8 +47,33 @@ The host's browser runs the game, including the AI players. Guests connect to th
 WebRTC ([PeerJS](https://peerjs.com/)), send their input 30 times a second, and receive the game state: all of
 it when they join, then only what changed, 20 times a second (10 with more than 30 players, fewer when the
 host's upload cannot keep up). The landscape is not sent: every browser generates it from the same seed. Up
-to 12 players fit in a private game; if its host closes the tab, the game ends.
+to 12 players fit in a private game; if its host closes the tab, the game ends, unless it is a saved world.
 While the host's tab is in the background the game stands still, and the guests see that it is paused.
+
+### Saved worlds
+
+The host of a private game can click **Save this world** and give it a name. From then on it saves itself, every 15
+seconds and when the tab closes, and the start screen lists it under **Your worlds**. It stands still while nobody hosts it.
+
+- A save (`src/save.ts`) holds the state that guests are sent, with the numbers in full, the id counters, the bots'
+  personalities, and the fields that the rules list in `kept`. The landscape comes from the seed.
+- It survives updates of the game. Opening one starts a new game in the same landscape and puts the save over it: what the save
+  lacks stays as in the new game, and what no longer exists is left out (`mends` in the rules). If the generator now
+  makes another landscape, the games, totems and flowers start afresh, what players built stays where it is, and
+  everyone is put on dry land. A save from another version is played for a moment on the side first.
+- Every format there ever was has an example in `test/saves`, which must always load. **If you change what a save holds**: something
+  new with a sensible default needs nothing; anything else needs a `mends`, or a new `SAVE_FORMAT` with a step in `UPDATES`.
+- Worlds are kept in the browser, in IndexedDB (`src/worldStore.ts`): 70 to 130 kB each, 320 kB for the mixed world. A closing tab has no
+  time for that, so it leaves its last state in localStorage, which is moved to IndexedDB the next time. The save that a world was last
+  opened from is kept too, and one that cannot be opened is never overwritten. Only one tab can have a world open. Browsers can clear all this (Safari after a week without a visit), so the game asks them not to,
+  and a world can be downloaded as a file and loaded on another computer. Previews of pull requests have worlds of their own.
+- Coins and clothes stay in their world: from the first save on, they do not go to your other games, and whoever joins later starts with 0 coins.
+- The invite link stays the same. Once friends were invited, the world opens for them by itself whenever its host continues it.
+- Friends come back as the same players. The host gives each a random secret for that world (`src/secrets.ts`), sent to nobody else; their browser
+  keeps it, and the save has only a hash. The client id and the friend tag prove nothing, as all guests see them.
+- A member who is not there (`src/sim/rules/members.ts`) is out of the game, but the host keeps them as they were. What they did with others (a duel, contracts,
+  goods they carried, a quest) ends as for anyone who leaves. Their buildings stay; upkeep comes out of their coins, and what their shops earn goes to them. Use
+  `account(id)` for whoever pays or earns, and `belongs(id)` to ask whether an owner is still around; `player(id)` is only for who is there.
 
 ### Who hosts a public game
 
@@ -129,7 +154,7 @@ All zones are 320 × 320 m, alone and as a square of the mixed world. The start 
 | B | Rituals (keep still): call for a duel with anyone or friends only (1/2), or during a duel sense your opponent; find the nearest devil, or the nearest bloom |
 | Y | Close to a storm: your kite up or down. One pulls a light storm along, a big storm takes four on one side |
 | J | Contracts: take one that hangs here, or make one to protect or kill |
-| Z | Build (1 to 9: shacks, a waypoint, a teleporter, a monument, a town square; 0: decorations; -: a crystal ball; =: town walls): then F or click places it, the wheel or Z turns it, X cancels |
+| Z | Build (1 to 9: shacks, a waypoint, a teleporter, a monument, a town square; 0: decorations; -: a crystal ball; =: a watchtower; O: town walls): then F or click places it, the wheel or Z turns it, X cancels |
 | M | Music on or off |
 | N | Radio: the next station (Shift+N: the next song on this station) |
 | K | Debug mode on or off (only in your own private game or a playtest): shows the middle and the edge of each flower bloom (and on the map also where it is headed), every deer with a beam above it, red when it is cornered, every mushroom with a purple beam above it, every coin magnet with a red beam (pink while someone wears it), and every pigeon, Sight or not, with a marker over it that shows through the leaves (yellow sitting, orange landing, blue up in the sky), also on the map. Only in debug mode the maps show the other players too, and holding Tab shows a map of everything, whether you are dead or alive |
@@ -386,7 +411,7 @@ The orbs circling a revival totem show its charges.
 | Four buildings | Smithy (orange gable roof, chimney): sword, spear, great axe, shield, sword and shield. Bowyer (open stand, pointed green roof): bow, longbow, crossbow. Cobbler (round hut, teal roof): boots. Vehicle shop (hangar, round blue roof): bikes and zeppelins. (The market is under *Shops and clothes*) |
 | The builder's share | 17% (`SHACK_SHARE`) of what others spend there, at a smithy or bowyer 75% (`WEAPON_SHARE`), in coins; it adds up over sales and is paid in whole coins. Nothing for what you buy at your own |
 | Shop upkeep | The owner pays 8 coins a minute (`SHOP_UPKEEP`) for each shop, straight from their pocket, wherever they are, also as a ghost. When they cannot, they are warned, and it falls apart 60 s later (`SHOP_GRACE`) unless they have the coins by then; so does the shop of someone who left. Neutral shops have none. The rules are in `src/sim/rules/shops.ts` |
-| Lightning | Burns down shops only. Waypoints, teleporters, town squares, crystal balls and monuments it does no harm |
+| Lightning | Burns down shops only. Waypoints, teleporters, town squares, crystal balls, watchtowers and monuments it does no harm |
 | Three hits | Any blade or arrow from anyone but the builder takes one of its 3 hits; it looks worse after each (`src/buildings/models.ts`) and does not mend. A devil who brings one down gets +200: less than it costs, so building one for a friend to wreck never pays |
 | Only for the living | Ghosts do not see shacks and float through them. They are on the minimap and the whole map (in a crystal ball) as little houses (a white rim: yours) |
 | One thing at a time | What you buy takes the place of what you carry, and is yours until it wears out or you die: coming back to life, you have only the slingshot. A duel's lent sword stays in hand until the duel ends, then you hold what you bought |
@@ -434,7 +459,7 @@ Players build roads (`src/sim/roads.ts`) out of waypoints, which are buildings l
 
 | Rule | Detail |
 | --- | --- |
-| Pieces | Walls are built in pieces of at most 4.8 m that snap together (`src/sim/walls.ts`, `src/sim/rules/walls.ts`), in a ring 22 m around a town square, or elsewhere from 20.4 to 36 m from it. Z, then = : hold F or the mouse button and walk (`src/wallTool.ts`) |
+| Pieces | Walls are built in pieces of at most 4.8 m that snap together (`src/sim/walls.ts`, `src/sim/rules/walls.ts`), in a ring 22 m around a town square, or elsewhere from 20.4 to 36 m from it. Z, then O: hold F or the mouse button and walk (`src/wallTool.ts`) |
 | Cost | 40 coins for a piece of wall, 150 for a gate: about 1,600 for a ring with two gates. Upkeep: 1 coin a piece every 270 s, about 8 a minute for a ring. Unpaid, a piece falls apart after 60 s |
 | Whose | Each piece has its own builder, so several players can build one ring. The builder, and the owner of the square, can take a piece down or turn a gate. While a gate of the town is closed, only its people build there |
 | Gates | A new one is open for everyone. Closed, it opens by itself for the people of the town (whoever has the square, a shop or a piece of wall there, and in Frozen Hell whoever sides with the town) and for anyone inside. A road through the ring gets a gate |
@@ -468,6 +493,17 @@ The *Town walls* playtest has a town with a gap to close, customers, and a devil
 | Cost | 200 coins, no upkeep, and lightning does it no harm. 3 hits bring it down; a devil gets +75 |
 | The price of a look | The owner sets it: 0 to 100 coins, 5 at first. They get all of it, and look for free. If they left the game it is free |
 | Bots | They put one at their towns, for 2 coins a look (`BOT_BALL_FEE`). They do not pay for a look themselves |
+
+### Watchtowers
+
+| Rule | Detail |
+| --- | --- |
+| The tower | 300 coins, no upkeep, and lightning does it no harm (`src/buildings/watchtower.ts`, `src/sim/rules/lookouts.ts`). Its deck is 11 m up, over the trees, with room for 2. X climbs up and down, 2 s each, for anyone but nobles. 3 hits bring it down: who is on it drops to the ground unharmed, and a devil gets +100 |
+| Binoculars | E on the deck. They reach 150 m, also through haze, but show only about 20° at a time. Flowers, deer, pigeons, mushrooms and totems in them are seen too. Sneaking players still cannot be spotted from further than 60 m |
+| The horn | F or click with the binoculars up: heard 170 m around, and a red flare stands for 25 s over the spot looked at. Everyone sees the flare. Every 15 s for each tower. Maps do not show it |
+| The glint | Whoever is in the binoculars sees them glint |
+| Fighting | The deck is a place to shoot from. Blades do not reach it from below, only from someone else on it. A slingshot stone makes a lookout drop the binoculars |
+| Bots | They do not build or climb towers. When the horn is blown by their village in Frozen Hell, armed bots without a quest within hearing may go to the flare: as likely as they are to defend the village |
 
 ### Monuments
 
@@ -628,11 +664,14 @@ bird in flight, and it takes up to 0.8 s extra to line up the next one, so human
 - `src/sim/weapons.ts`, `src/shack.ts`, `src/render/weapons.ts`: the weapons and shield, what a shack sells, and the weapon models; `src/sim/shacks.ts`: what holds for every shack.
 - `src/sim/monuments.ts`, `src/monument.ts`, `src/render/monuments.ts`: monuments' numbers, their window and their model.
 - `src/sim/rules/crystalBalls.ts`, `src/crystalBall.ts`: looking into crystal balls, and their window.
+- `src/sim/rules/lookouts.ts`, `src/lookout.ts`, `src/render/lookouts.ts`: watchtowers: who is on one, the binoculars, the horn and its flares.
 - `src/sim/rules/waypoints.ts`, `src/waypoint.ts`: the upkeep of waypoints, and its window.
 - `src/buildings/`: every kind of building in a file of its own: its price and rules, what bots do with it, its place in the menus, on the map and in the manual, and what it sells; next to it (`.model.ts`) how it looks. To add a building, write those two files and add a line to `index.ts` and to `models.ts`.
 - `src/net.ts`: browser-hosted multiplayer over WebRTC.
+- `src/save.ts`, `src/worldStore.ts`, `src/keeper.ts`, `src/worlds.ts`, `src/secrets.ts`: saved worlds: what is in a save, where it is kept, when it is written, what you see of it, and how friends are known again.
 - `src/audio.ts`: generated music and sound effects (Web Audio, no audio files). Each song is a style (chords, scale, instruments, drum patterns) in `src/songs.ts`; the music speeds up and adds drums during a hunt, and gets more urgent in the last 15 seconds of your own hunt.
 - `src/hud.ts`, `src/input.ts`, `src/main.ts`: overlay, controls and the game loop.
+- `src/statusLine.ts`: the line at the top of the screen. One short line, always the same in the same situation, and where the manual (H) tells more.
 - `test/sim.test.ts`, `test/pigeons.test.ts`, `test/shop.test.ts`: rule tests and headless AI games (`npm test`).
 
 ## Not in this prototype

@@ -6,6 +6,7 @@ import {
   angleDiff,
   dist,
   heading,
+  isPos,
   scale,
   sub,
   Vec2,
@@ -81,6 +82,10 @@ export class WallRules extends OnSim {
   } as const;
   static readonly ids = {
     nextWallId: (sim: Sim) => sim.walls.map((w) => w.id),
+  };
+  static readonly mends = {
+    walls: (x: Partial<WallPiece>, sim: Sim): WallPiece | undefined =>
+      isPos(x.a) && isPos(x.b) && isPos(x.center) ? { hp: wallHp(x.gate), owner: -1, ownerName: 'Someone', dueAt: sim.time + WALL_UPKEEP_EVERY, ...(x as Pick<WallPiece, 'id' | 'a' | 'b' | 'center'>) } : undefined,
   };
   static readonly orders = {
     wall: cleanWall,
@@ -489,7 +494,8 @@ export class WallRules extends OnSim {
     const lost = new Map<number, Vec2>();
     for (const w of [...this.walls]) {
       if (this.time < w.dueAt || w.owner < 0) continue;
-      const owner = this.player(w.owner);
+      // (Of a member of a saved world also while they are away, as for shops.)
+      const owner = this.account(w.owner);
       if (owner && owner.coins >= 1) {
         owner.coins--;
         w.dueAt = this.time + WALL_UPKEEP_EVERY;

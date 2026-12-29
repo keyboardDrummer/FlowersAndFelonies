@@ -2,10 +2,12 @@
 import { cleanDesign, MonumentDesign } from '../monuments';
 import { PLAYER_RADIUS } from '../constants';
 import { ATTACKER_SECONDS } from '../contracts';
+import { sanitizeWardrobe } from '../cosmetics';
 import {
   add,
   dist,
   fromHeading,
+  isPos,
   Rng,
   scale,
   Vec2,
@@ -76,12 +78,33 @@ function cleanBuild(x: unknown): BuildOrder | undefined {
   };
 }
 
+/** A building from a saved world, with a value for all that every building has; nothing if its kind is no more, or its monument is not a good one. */
+function mendShack(x: Partial<Shack>, sim: Sim): Shack | undefined {
+  if (!isShackKind(x.kind) || !isPos(x.pos)) return undefined;
+  const { kind } = x;
+  const design = kind === 'monument' ? cleanDesign(x.monument) : undefined;
+  if (kind === 'monument' && !design) return undefined;
+  const monument = design && { ...design, outfit: sanitizeWardrobe({ owned: Object.values(x.monument!.outfit ?? {}), outfit: x.monument!.outfit }).outfit, donated: x.monument!.donated ?? 0 };
+  const hp = shackHp({ kind, monument });
+  const s: Shack = { turn: 0, hp, owner: -1, ownerName: 'Someone', sales: 0, earned: 0, price: 1, ...(x as Pick<Shack, 'id' | 'kind' | 'pos'>), ...(monument ? { monument } : {}) };
+  s.hp = Math.min(s.hp, hp);
+  if (kind === 'town') s.town = cleanTownName(x.town) || sim.freeTownName(x.id! % 1);
+  // Upkeep that the kind did not have yet starts now, and one it has no more ends.
+  if (isShop(kind)) s.dueAt ??= sim.time + SHOP_UPKEEP_EVERY;
+  if (shackSpec(kind).upkeep) s.upkeepAt ??= sim.time + UPKEEP_FREE;
+  else delete s.upkeepAt;
+  return s;
+}
+
 export class ShackRules extends OnSim {
   static readonly lists = {
     shacks: 'shared',
   } as const;
   static readonly ids = {
     nextShackId: (sim: Sim) => sim.shacks.map((s) => s.id),
+  };
+  static readonly mends = {
+    shacks: mendShack,
   };
   static readonly orders = {
     build: cleanBuild,

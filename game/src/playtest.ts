@@ -94,6 +94,11 @@ export const PLAYTESTS: Playtest[] = [
     help: 'Coins enough for the biggest monument (Z, then 8), and one of each material built by others, to read, donate to (E) or hack at with your axe.',
   },
   {
+    id: 'watchtower',
+    label: 'Watchtower',
+    help: 'Your village and the one across the field are at war, and you have a watchtower. Climb it (X), take up the binoculars (E) and look around with the mouse. Blow the horn (F or click) when you see devils coming: a flare rises where you look, and armed bots of your village may go there. Build another one with Z, then =.',
+  },
+  {
     id: 'crystal',
     label: 'Crystal ball',
     help: 'Your own crystal ball on one side and someone else\'s on the other. Press E at one: pay for a look at the whole map, or set the price of your own. Build more with Z, then -. Its owner gets the whole price. In debug mode (K), holding Tab shows a map of everything.',
@@ -203,6 +208,8 @@ function setUp(id: string, sim: Sim, opts: PlaytestOptions): PlaytestRun {
       return bikeTest(sim, opts);
     case 'monument':
       return monumentTest(sim, opts);
+    case 'watchtower':
+      return watchtowerTest(sim, opts);
     case 'crystal':
       return crystalTest(sim, opts);
     case 'decor':
@@ -554,6 +561,21 @@ function warTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
       run.step(dt);
     },
   };
+}
+
+// ---- watchtowers ------------------------------------------------------------------
+
+/** The villages at war, with a watchtower by yours, and you at its foot. */
+function watchtowerTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
+  const run = warTest(sim, opts);
+  const { me } = run;
+  const rng = new Rng(5);
+  let spot = me.pos;
+  for (let k = 0; k < 200 && sim.spotProblem(spot, 'watchtower'); k++) spot = sim.world.findLand(rng, me.pos, 9, 18);
+  const tower = sim.placeShack('watchtower', spot, heading(sub(me.pos, spot)), me);
+  me.pos = add(tower.pos, scale(fromHeading(tower.turn), 2.3));
+  me.coins = Math.max(me.coins, 2000);
+  return run;
 }
 
 // ---- the bone curse ----------------------------------------------------------------

@@ -193,7 +193,7 @@ export class ShoppingRules extends OnSim {
   payBuilder(this: Sim, p: Player, list: number): { player: Player; share: number } | undefined {
     const shack = this.shackAt(p);
     this.sideWith(p, shack);
-    const owner = !shack || shack.owner === p.id ? undefined : this.player(shack.owner);
+    const owner = !shack || shack.owner === p.id ? undefined : this.account(shack.owner);
     if (!shack || !owner) return undefined;
     // It adds up over sales, and is paid in whole coins. (The bit extra is for rounding errors.)
     const before = Math.floor(shack.earned + 1e-6);

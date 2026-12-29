@@ -48,6 +48,12 @@ export class DecorRules extends OnSim {
   static readonly ids = {
     nextDecorId: (sim: Sim) => sim.decorations.map((d) => d.id),
   };
+  static readonly mends = {
+    decorations: (x: Partial<Decoration>): Decoration | undefined => {
+      const d = cleanDecor(x);
+      return d && { id: x.id!, ...d, owner: x.owner ?? -1 };
+    },
+  };
   static readonly orders = {
     decorate: cleanDecor,
   };
@@ -142,7 +148,7 @@ export class DecorRules extends OnSim {
     const d: Decoration = { id: this.nextDecorId++, kind: o.kind, color: o.color, pos: wrap(o.pos), turn: o.turn, owner: owner?.id ?? -1 };
     this.decorations.push(d);
     if (this.decorations.length > DECOR_TOTAL) {
-      const left = this.decorations.findIndex((x) => !this.player(x.owner));
+      const left = this.decorations.findIndex((x) => !this.belongs(x.owner));
       this.decorations.splice(Math.max(0, left), 1);
     }
     return d;

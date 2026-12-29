@@ -77,6 +77,8 @@ export class HerdRules extends OnSim {
     nextDeerId: (sim: Sim) => sim.deer.map((d) => d.id),
   };
 
+  static readonly kept = ['herdBackAt'];
+
   /** The deer of all herds (see herding.ts). */
   readonly deer: Deer[] = [];
   /** When each herd that was killed comes back somewhere else, by herd number. */
@@ -101,7 +103,7 @@ export class HerdRules extends OnSim {
 
   /** Whether a player sees a deer: the living do, from further than a flower. */
   canSeeDeer(this: Sim, p: Player, d: Deer): boolean {
-    return !p.ghost && dist(p.pos, d.pos) <= deerSightRange(p.skills);
+    return !p.ghost && (dist(p.pos, d.pos) <= deerSightRange(p.skills) || this.spies(p, d.pos));
   }
 
   /** The deer an arrow from right by it goes for: the one nearest to the line of the shot. */

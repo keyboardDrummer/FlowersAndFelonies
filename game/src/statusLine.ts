@@ -1,0 +1,241 @@
+/**
+ * The line at the top of the screen: what this is, the one thing to do, and a number or two.
+ *
+ * It is meant to be read at a glance, so it stays one short line (test/statusLine.test.ts checks that), and the same
+ * situation always gives the same line. Why, how far exactly and the exceptions are in the manual: every line names the
+ * part of it that tells more, and H opens it there.
+ */
+import { bonesText } from './bones';
+import { clock, escapeHtml } from './buildings/format';
+import { golfNear, golfStatus } from './golfing';
+import type { ManualPlace } from './manual';
+import { Crate } from './sim/crates';
+import { CrownSpot } from './sim/crown';
+import {
+  alive,
+  calm,
+  DEER_SIGHT,
+  deerWatches,
+  POINT_BLANK,
+  POINT_BLANK_CALM,
+} from './sim/herding';
+import { dist, Vec2 } from './sim/math';
+import { burstsIn, MUSHROOM_PICK_TIME, MUSHROOM_TREMBLE } from './sim/mushrooms';
+import {
+  ballMultiplier,
+  compassDir,
+  Player,
+  ShootGame,
+  Sim,
+} from './sim/sim';
+import {
+  killsDeer,
+  WEAPON_WORN_SECONDS,
+  weaponClass,
+  weaponSpec,
+} from './sim/weapons';
+
+export interface StatusLine {
+  html: string;
+  /** Where the manual tells more. */
+  more: ManualPlace;
+}
+
+const line = (page: string, at: string | undefined, ...parts: (string | false | undefined)[]): StatusLine => ({
+  html: parts.filter(Boolean).join(' · '),
+  more: { page, at },
+});
+const warn = (text: string) => `<span class="warn">${text}</span>`;
+const until = (sim: Sim, t: number) => clock(Math.max(0, Math.ceil(t - sim.time)));
+const meters = (me: Player, at: Vec2) => Math.round(dist(me.pos, at));
+
+/** How far something is, and which way. */
+export const whereFrom = (me: Player, at: Vec2) => `${meters(me, at)} m ${compassDir(me.pos, at)}`;
+
+/** The towns that buy this crate, those that pay the most first. */
+export const crateBuyers = (sim: Sim, c: Crate) =>
+  sim
+    .crateBuyers(c)
+    .map((t) => ({ name: t.town ?? '', pos: t.pos, pay: sim.cratePay(c, t.pos) }))
+    .sort((a, b) => b.pay - a.pay);
+
+const pigeonsLeft = (sim: Sim, g: ShootGame) =>
+  g.pigeonIds.filter((id) => {
+    const pg = sim.pigeon(id);
+    return !!pg && (pg.state === 'perched' || pg.state === 'sky' || (pg.state === 'flying' && !pg.leaving));
+  }).length;
+
+/** What the line at the top says now. */
+export function statusLine(sim: Sim, me: Player): StatusLine {
+  const s = activity(sim, me);
+  // A duel goes on in the background, whatever else you are doing.
+  const foe = me.duel && !me.ghost ? sim.duelFoe(me) : undefined;
+  if (me.duel && foe) s.html += ` · <b class="devil">Duel</b>: ${escapeHtml(foe.name)} ${until(sim, me.duel.until)}`;
+  return s;
+}
+
+function activity(sim: Sim, me: Player): StatusLine {
+  if (me.bones) return line('bones', undefined, bonesText(sim, me));
+  if (me.ghost) return ghostLine(sim, me);
+  if (me.quest) return questLine(sim, me);
+  const crate = sim.crateOf(me);
+  if (crate) return crateLine(sim, me, crate);
+  // Sneaking up on deer: when to move and when to keep still matters more than what else is around.
+  const stalking = me.sneaking && killsDeer(me.item) && sim.deer.some((d) => calm(d) && dist(me.pos, d.pos) <= DEER_SIGHT);
+  const crown = sim.crownNear(me);
+  if (crown && (me.crown || !stalking)) return crownLine(sim, me, crown);
+  if (stalking) return deerLine(sim, me) ?? idleLine(sim, me);
+  const golf = golfNear(sim, me);
+  if (golf) return line('sports', 'golf', golfStatus(sim, me, golf));
+  const shoot = sim.rangeOf(me)?.game;
+  if (shoot) return pigeonLine(sim, me, shoot);
+  return keepUpLine(sim, me) ?? mushroomLine(sim, me) ?? deerLine(sim, me) ?? flowerLine(sim, me) ?? idleLine(sim, me);
+}
+
+function ghostLine(sim: Sim, me: Player): StatusLine {
+  const killer = sim.canTakeRevenge(me) ? sim.player(me.revengeOn!) : undefined;
+  return line(
+    'quests',
+    'ghosts',
+    '<b>Ghost</b>',
+    'find a cyan <span class="revive">revival totem</span>, <kbd>Q</kbd> shows the way',
+    killer && `<kbd>T</kbd>: <b class="devil">revenge</b> on ${escapeHtml(killer.name)}`,
+  );
+}
+
+function questLine(sim: Sim, me: Player): StatusLine {
+  const q = me.quest!;
+  const left = until(sim, q.until);
+  // What stops you from doing what it is about.
+  const cannot =
+    me.crate !== null ? warn('put the crate down first: <kbd>E</kbd>')
+    : !sim.handsFree(me) ? warn('you cannot attack from here')
+    : !me.carried ? warn('you need a weapon: buy one at a shop')
+    : undefined;
+  // A shield takes weapons, but does not kill.
+  const cannotKill = cannot ?? (me.carried === 'shield' ? warn('a shield does not kill: you need a weapon') : undefined);
+  if (q.kind === 'revenge') {
+    const foe = sim.revengeFoe(me);
+    const name = foe ? escapeHtml(foe.name) : 'nobody';
+    const law = q.law !== undefined;
+    return line(
+      'quests',
+      law ? 'law' : 'revenge',
+      `${law ? `<b class="law">The law</b>: hunt ${name}` : `<b class="devil">Revenge</b> on ${name}`} ${left}`,
+      cannotKill ?? `kill them for up to ${sim.payAt(me.pos).revenge} coins`,
+      '<kbd>Q</kbd> shows the way',
+    );
+  }
+  if (q.kind === 'survival') {
+    const payers = sim.taxpayers(sim.survivalGroup(me)).length;
+    return line('quests', 'nobility', `<b class="survival">Nobility</b> ${left}`, payers ? 'stay near people: they pay you' : warn('nobody near to pay you: go where people are'), `<b>+${q.count}</b> so far`);
+  }
+  if (q.kind === 'devil') {
+    const pack = sim.packOf(me).length > 1;
+    return line('quests', 'devil', `<b class="devil">${pack ? 'Pack of devils' : 'Devil'}</b> ${left}`, cannotKill ?? 'kill players for their coins', `${q.count} kill${q.count === 1 ? '' : 's'}`);
+  }
+  return line('quests', 'angel', `<b class="angel">Angel</b> ${left}`, cannot ?? 'kill or disarm devils, with red horns', `${q.count} so far`);
+}
+
+function crateLine(sim: Sim, me: Player, c: Crate): StatusLine {
+  const [best] = crateBuyers(sim, c);
+  return line(
+    'shacks',
+    'trade',
+    `<b class="crate">${escapeHtml(c.town)} ${c.goods}</b>`,
+    best ? `bring it to ${escapeHtml(best.name)}, ${whereFrom(me, best.pos)}: <b>+${best.pay}</b>` : warn('no other town to bring it to now'),
+  );
+}
+
+/** Around a coin magnet: for the thief who wears it, and for whoever is after them. */
+function crownLine(sim: Sim, me: Player, c: CrownSpot): StatusLine {
+  const say = (...parts: string[]) => line('sports', 'magnet', `<b class="crown">Telekleptomania</b>${c.until === null ? '' : ` ${until(sim, c.until)}`}`, ...parts);
+  const loot = `loot <b>◉ ${c.purse ?? 0}</b>`;
+  if (me.crown) {
+    if (sim.time < me.crown.glintUntil) return say(warn('everyone sees you! Get ready to dash'));
+    if (sim.isVeiled(me)) return say(`nobody sees you for <b>${Math.ceil(me.crown.veilUntil - sim.time)} s</b>: dash away`);
+    const what = sim.crownLingers(c) ? warn('it stopped stealing: move on') : sim.crownPay(c) ? 'stealing: stay close to people' : warn('sneak closer to people');
+    return say(what, loot, `glints in ${Math.max(0, Math.ceil(c.glintAt - sim.time))} s`);
+  }
+  if (c.wearer === null) return say(`put on the coin magnet, ${whereFrom(me, c.pos)}, and steal coins`);
+  const thief = sim.player(c.wearer);
+  const name = escapeHtml(thief?.name ?? 'someone');
+  if (thief && sim.canSeePlayer(me, thief)) return say(`<b>there is ${name}!</b> Take the magnet: <kbd>E</kbd>`, loot);
+  return say(`${name} sneaks around here: look for them`, loot);
+}
+
+function pigeonLine(sim: Sim, me: Player, g: ShootGame): StatusLine {
+  const what =
+    g.leaving ? warn('the flock flies off')
+    : !sim.canShootPigeons(me) ? warn('you need the slingshot or a bow')
+    : sim.inSky(g) ? warn('wait for them to land')
+    : 'shoot together with others';
+  return line('sports', 'pigeons', `<b class="shoot">Pigeons</b> ${pigeonsLeft(sim, g)} left`, `you <b>${g.hits[me.id] ?? 0}</b>`, what);
+}
+
+function keepUpLine(sim: Sim, me: Player): StatusLine | null {
+  const f = sim.fieldOf(me);
+  if (!f) return null;
+  const say = (...parts: string[]) => line('sports', 'keepup', '<b class="keepup">Keep-up</b>', ...parts);
+  // The ball that comes down soonest, of those you may touch.
+  const b = f.balls.filter((x) => x.lastTouch !== me.id).sort((x, y) => dist(x.pos, x.target) - dist(y.pos, y.target))[0];
+  if (b) return say('<b>jump</b> into the ball', b.lastTouch < 0 ? 'the first catch pays' : `next <b>+${ballMultiplier(b.streak) * sim.payAt(me.pos).pass}</b>`);
+  if (f.balls.length) return say(warn('someone else has to catch it now'));
+  return say('get a ball at the post, and <b>jump</b> into it', `${f.reserve} left`);
+}
+
+function mushroomLine(sim: Sim, me: Player): StatusLine | null {
+  const m = sim.mushrooms.filter((x) => sim.noticesMushroom(me, x)).sort((a, b) => dist(me.pos, a.pos) - dist(me.pos, b.pos))[0];
+  if (!m) return null;
+  const left = burstsIn(m, sim.time);
+  const bursts = `bursts in ${Math.ceil(left)} s`;
+  return line(
+    'sports',
+    'mushrooms',
+    `<b class="mushroom">Mushroom</b> worth <b>${sim.mushroomPay(m)}</b>, rising`,
+    left < MUSHROOM_TREMBLE ? warn(bursts) : bursts,
+    left < MUSHROOM_PICK_TIME && me.pickTarget !== m.id && warn('too late to pick it'),
+  );
+}
+
+function deerLine(sim: Sim, me: Player): StatusLine | null {
+  const herd = sim.deer.filter((d) => alive(d) && sim.canSeeDeer(me, d));
+  if (!herd.length) return null;
+  const say = (...parts: string[]) => line('sports', 'deer', ...parts);
+  const near = Math.round(Math.min(...herd.map((d) => dist(me.pos, d.pos))));
+  const armed = killsDeer(me.item);
+  const bow = weaponClass(me.item) === 'bow';
+  const unaware = herd.every(calm);
+  if (herd.some((d) => d.state === 'cornered')) return say('<b class="deer">Cornered!</b>', armed ? `strike a deer, or shoot from within ${POINT_BLANK} m` : 'keep the circle tight, for someone with a bow or blade');
+  if (!armed) return say(`<b class="deer">Deer</b> ${near} m`, 'you need a bow or a blade');
+  if (near < POINT_BLANK_CALM && bow && unaware) return say(`<b class="deer">Deer</b> ${near} m`, '<b>close enough: shoot!</b>');
+  if (unaware && me.sneaking && herd.some((d) => deerWatches(d, me))) return say(`<b class="deer">Don't move!</b> A deer looks your way`);
+  if (unaware && me.sneaking && near <= DEER_SIGHT) return say(`<b class="deer">Go on!</b> They have their backs to you`, `${near} m`);
+  return say(`<b class="deer">Deer</b> ${near} m`, 'surround them with 3, or sneak up: <kbd>C</kbd>');
+}
+
+function flowerLine(sim: Sim, me: Player): StatusLine | null {
+  if (!sim.growingFlowers().some((f) => sim.canSee(me, f))) return null;
+  return line('sports', 'flowers', '<b>Flowers</b>', 'hold <kbd>E</kbd> to pick, and follow the bloom');
+}
+
+/** Nothing going on: the nearest thing to do, and how to find flowers (which are on no map). */
+function idleLine(sim: Sim, me: Player): StatusLine {
+  const places: { name: string; at: Vec2 }[] = [];
+  for (const r of sim.ranges) if (r.game && !r.game.leaving) places.push({ name: '<span class="shoot">pigeon shoot</span>', at: r.arena.center });
+  for (const c of sim.crowns) if (sim.hasCrown(c)) places.push({ name: '<span class="crown">telekleptomania</span>', at: c.known.pos });
+  for (const c of sim.golfCourses) if (c.endsAt === null) places.push({ name: '<span class="golf">golf</span>', at: c.tee });
+  for (const f of sim.fields) places.push({ name: '<span class="keepup">keep-up</span>', at: f.arena.center });
+  for (const c of sim.crates) if (c.slot !== null && sim.crateBuyers(c).length) places.push({ name: '<span class="crate">crates to trade</span>', at: c.pos });
+  const near = places.sort((a, b) => dist(me.pos, a.at) - dist(me.pos, b.at))[0];
+  // (By tens of meters: a number that changes with every step draws the eye for nothing.)
+  const far = near && `${Math.max(10, Math.round(meters(me, near.at) / 10) * 10)} m ${compassDir(me.pos, near.at)}`;
+  const wears = me.carried && me.carriedUntil > 0 ? me.carriedUntil - sim.time : Infinity;
+  return line(
+    'basics',
+    undefined,
+    near && `<b>Nearest</b>: ${near.name}, ${far}`,
+    '<kbd>B</kbd> finds <b>flowers</b>',
+    wears < WEAPON_WORN_SECONDS && warn(`your ${weaponSpec(me.carried!)!.name.toLowerCase()} wears out in ${clock(Math.max(0, Math.ceil(wears)))}`),
+  );
+}

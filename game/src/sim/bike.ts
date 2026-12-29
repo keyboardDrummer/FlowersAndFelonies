@@ -42,15 +42,17 @@ export interface Bike {
 }
 
 /**
- * A player on a bike or a zeppelin (see zeppelin.ts), or getting on or off one. The seat is taken from the moment they start getting on.
+ * A player on a bike or a zeppelin (see zeppelin.ts), or up on a watchtower (see rules/lookouts.ts), or getting on or off one. The seat is taken from the moment they start getting on.
  */
 export interface Ride {
-  /** The id of the bike or zeppelin: they are numbered together. */
+  /** The id of the bike or zeppelin: they are numbered together. For a watchtower see towerRide. */
   vehicle: number;
   seat: Seat;
-  /** Aboard a zeppelin: which place on its deck (see PLACES). */
+  /** Aboard a zeppelin or on a watchtower: which place on its deck (see PLACES and TOWER_PLACES). */
   place?: number;
   phase: 'on' | 'riding' | 'off';
+  /** On a watchtower: looking through the binoculars. */
+  spying?: boolean;
   /** When getting on or off started, and when it is done. */
   start: number;
   end: number;

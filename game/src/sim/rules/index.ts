@@ -4,7 +4,11 @@
  * The class can also say, in static fields,
  * - `lists`: which of its fields guests are sent;
  * - `ids`: its id counters, and which ids are in use, for whoever takes over as host;
- * - `orders`: what a player can ask for with one press (fields of PlayerInput), and how to clean up what a guest sends.
+ * - `orders`: what a player can ask for with one press (fields of PlayerInput), and how to clean up what a guest sends;
+ * - `kept`: fields that guests are not sent, but that a saved world keeps (numbers, arrays, or Maps of plain values);
+ * - `mends`: how to put a thing from one of its lists in order when it comes out of a saved world, which may be months
+ *   older than the game: with a value for whatever it lacks, or undefined to leave it out (a kind that no longer exists).
+ *   Whatever refers to a kind of something needs one.
  *
  * A new feature: write its file and add it in the three places below. What it does every tick goes in Sim.step.
  */
@@ -22,6 +26,8 @@ import { GolfRules } from './golf';
 import { HerdRules } from './herding';
 import { KeepUpRules } from './keepUp';
 import { KiteRules } from './kites';
+import { LookoutRules } from './lookouts';
+import { MemberRules } from './members';
 import { MonumentRules } from './monuments';
 import { MovementRules } from './movement';
 import { MushroomRules } from './mushrooms';
@@ -59,6 +65,8 @@ export * from './golf';
 export * from './herding';
 export * from './keepUp';
 export * from './kites';
+export * from './lookouts';
+export * from './members';
 export * from './monuments';
 export * from './movement';
 export * from './mushrooms';
@@ -97,6 +105,8 @@ export const RULES = [
   HerdRules,
   KeepUpRules,
   KiteRules,
+  LookoutRules,
+  MemberRules,
   MonumentRules,
   MovementRules,
   MushroomRules,
@@ -136,6 +146,8 @@ export interface AllRules
     HerdRules,
     KeepUpRules,
     KiteRules,
+    LookoutRules,
+    MemberRules,
     MonumentRules,
     MovementRules,
     MushroomRules,
@@ -165,7 +177,7 @@ type Statics<K extends string> = Rules extends infer R ? (R extends Record<K, in
 export type ListName = Union<Statics<'lists'>>;
 export type OrderName = Union<Statics<'orders'>>;
 
-const all = <V>(what: 'lists' | 'ids' | 'orders') => Object.assign({}, ...RULES.map((r) => (r as unknown as Record<string, object>)[what] ?? {})) as Record<string, V>;
+const all = <V>(what: 'lists' | 'ids' | 'orders' | 'mends') => Object.assign({}, ...RULES.map((r) => (r as unknown as Record<string, object>)[what] ?? {})) as Record<string, V>;
 
 /**
  * How a guest takes over each list: `shared` as received, `copied` when the guest moves the things on between updates (which
@@ -176,3 +188,6 @@ export const LISTS = all<'shared' | 'copied' | 'glided' | 'still'>('lists') as R
 export const IDS = all<(sim: Sim) => number[]>('ids');
 /** Cleans up one order from a guest: undefined if it makes no sense. */
 export const ORDERS = all<(x: unknown) => unknown>('orders') as Record<OrderName, (x: unknown) => unknown>;
+/** Fields of Sim that only the host has, and that a saved world keeps (see save.ts). */
+export const KEPT: readonly string[] = RULES.flatMap((r) => (r as { kept?: readonly string[] }).kept ?? []);
+export const MENDS = all<(x: object, sim: Sim) => object | undefined>('mends') as Partial<Record<ListName, (x: object, sim: Sim) => object | undefined>>;

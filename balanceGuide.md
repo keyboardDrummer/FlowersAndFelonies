@@ -792,6 +792,14 @@ start with it 3 to 4.7 m away. If all skeletons had the same bone sword (2.3 m, 
 - Bots do not pay for a look, so one earns only from other people: it is a service to the town, not an investment. A bot spends 200 on one per town.
 - Not measured, and not playtested.
 
+## Watchtowers
+
+- Cost 300 (one and a half crystal balls), no upkeep. It earns nothing: what it gives is time to get ready for a raid, and a view of blooms and deer. The devil's pay (100) stays below the cost. All numbers are proposed.
+- Warning time: a pack that walks covers the 150 m of the binoculars (`SPY_RANGE`) in about half a minute; without a tower, bots of the village see a devil at 40 m.
+- Against it: a narrow view (`SPY_HALF`, 10° to either side), sneaking (unseen beyond 60 m), the glint, and that a flare marks where the raid was, not where it is.
+- Trees get in the way. Measured from 30 random spots in each zone, the share of the ground a lookout can see at 60, 90, 120 and 145 m: Meadows 65, 62, 53, 44%; Midland 70, 58, 49, 43%; Frozen Hell 32, 19, 17, 10%. So in Frozen Hell a raid shows only now and then between the trees. A higher deck (`TOWER_DECK`) helps little: 20 m instead of 11 m makes that 48, 33, 26, 22%.
+- Bots do not use it, so it changes nothing in games of only bots. Not playtested.
+
 ## Monuments
 
 - Cost: `MONUMENT_COST` · h² = 500 · h² for h meters (3 to 12): 4500 to 72000 coins. At the benchmark of about 400

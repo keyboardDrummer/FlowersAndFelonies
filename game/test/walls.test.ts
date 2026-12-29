@@ -462,6 +462,17 @@ describe('what crosses a town', () => {
     expect(end).toBe('still');
   });
 
+  it('nobody climbs a watchtower through a wall, or comes down on the other side', () => {
+    const { sim, ann, bob, town } = setup();
+    ring(sim, town, ann);
+    const tower = sim.placeShack('watchtower', at(1, WALL_RING - 2), 0, ann);
+    bob.pos = at(1, WALL_RING + 0.7);
+    expect(sim.climbable(bob)).toBeUndefined();
+    bob.pos = at(1, WALL_RING - 4);
+    expect(sim.climbable(bob)?.tower).toBe(tower);
+    expect(inside(sim.landing(tower.pos))).toBe(true);
+  });
+
   it('new totems never appear inside', () => {
     const { sim, ann, town } = setup();
     ring(sim, town, ann);

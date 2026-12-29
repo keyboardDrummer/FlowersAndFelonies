@@ -39,6 +39,10 @@ export class StormRules extends OnSim {
     nextGlassId: (sim: Sim) => sim.glass.map((g) => g.id),
   };
 
+  static readonly mends = {
+    storms: (x: Partial<Storm>) => (x.kind && Object.hasOwn(STORMS, x.kind) ? x : undefined),
+  };
+
   /** Glass left by lightning, until it crumbles or someone walks over it. */
   readonly glass: Glass[] = [];
   nextGlassId = 1;

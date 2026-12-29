@@ -8,6 +8,7 @@ import {
   dist,
   fromHeading,
   heading,
+  isPos,
   scale,
   sub,
   v,
@@ -25,6 +26,7 @@ import {
   BOW_SHOT,
   hasShield,
   isSword,
+  isWeapon,
   shotStats,
   SLING_SHOT,
   STUN_IMMUNE,
@@ -124,6 +126,11 @@ export class CombatRules extends OnSim {
     nextDropId: (sim: Sim) => sim.dropped.map((d) => d.id),
   };
 
+  static readonly mends = {
+    dropped: (x: Partial<DroppedWeapon>): DroppedWeapon | undefined => (isWeapon(x.weapon) && isPos(x.pos) ? { until: 0, wearsOut: 0, ...(x as Pick<DroppedWeapon, 'id' | 'weapon' | 'pos'>) } : undefined),
+    arrows: (x: Partial<Arrow>) => (isPos(x.pos) && (x.weapon === undefined || isWeapon(x.weapon)) ? x : undefined),
+  };
+
   /** The chance that a weapon drops when its carrier dies (a field, so tests can fix it). */
   weaponSurvival = WEAPON_SURVIVAL;
   /** Weapons lying on the ground. */
@@ -204,6 +211,7 @@ export class CombatRules extends OnSim {
     q.pickProgress = 0;
     q.warp = 0;
     q.steal = null;
+    if (q.ride?.spying) q.ride = { ...q.ride, spying: false };
     q.sprinting = false;
     q.sneaking = false;
     q.hideWidth = null;
@@ -236,8 +244,8 @@ export class CombatRules extends OnSim {
       return;
     }
     if (p.ghost || !p.item || p.action || this.time < p.readyAt || !this.handsFree(p)) return;
-    // From up in a zeppelin a blade reaches nobody.
-    if (this.aloft(p) && weaponClass(p.item) !== 'bow') return;
+    // From up in a zeppelin a blade reaches nobody; on a watchtower only who else is up there.
+    if (this.aloft(p) && weaponClass(p.item) !== 'bow' && !this.onLookout(p)) return;
     if (input.aim !== undefined) p.facing = input.aim;
     p.pickTarget = null;
     p.pickProgress = 0;
@@ -383,7 +391,9 @@ export class CombatRules extends OnSim {
     const range = stats?.range ?? (step === 2 ? SWORD_FINISHER_RANGE : SWORD_RANGE);
     const arc = stats?.arc ?? (step === 2 ? SWORD_FINISHER_ARC : SWORD_ARC);
     for (const q of this.players) {
-      if (q === p || !this.canBeHit(q) || this.shareRide(p, q) || this.aloft(q)) continue;
+      if (q === p || !this.canBeHit(q)) continue;
+      const deck = this.shareRide(p, q) && this.onLookout(p) && this.onLookout(q);
+      if (!deck && (this.shareRide(p, q) || this.aloft(q) || this.aloft(p))) continue;
       const d = dist(p.pos, q.pos);
       if (d > range || d < (stats?.minRange ?? 0) || Math.abs(angleDiff(heading(sub(q.pos, p.pos)), p.facing)) > arc || this.wallBetween(p.pos, q.pos)) continue;
       if (this.shieldFaces(q, p.pos)) {
@@ -392,6 +402,7 @@ export class CombatRules extends OnSim {
       }
       this.kill(q, p, 'sword', (p.item ?? 'sword') as Weapon);
     }
+    if (this.aloft(p)) return;
     for (const x of this.deer) {
       if (!alive(x)) continue;
       const d = dist(p.pos, x.pos);

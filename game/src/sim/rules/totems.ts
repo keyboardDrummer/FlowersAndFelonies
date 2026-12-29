@@ -62,6 +62,8 @@ export const reviveCharges = (ghosts: number, totems: number, k = REVIVE_CHARGE_
 export const REVIVE_SAFE_SECONDS = 3;
 /** The ghost world's totems: revival and judge totems. Only ghosts see them, and the living walk through them. */
 export const ghostOnly = (kind: TotemKind) => kind === 'revive' || kind === 'judge';
+const TOTEM_KINDS: Record<TotemKind, true> = { devil: true, angel: true, revive: true, survival: true, judge: true, law: true };
+export const isTotemKind = (x: unknown): x is TotemKind => typeof x === 'string' && Object.hasOwn(TOTEM_KINDS, x);
 export interface Totem {
   id: number;
   kind: TotemKind;
@@ -113,6 +115,10 @@ export class TotemRules extends OnSim {
   } as const;
   static readonly ids = {
     nextTotemId: (sim: Sim) => sim.totems.map((t) => t.id),
+  };
+
+  static readonly mends = {
+    totems: (x: Partial<Totem>) => (x.kind && isTotemKind(x.kind) ? x : undefined),
   };
 
   /** The number of ghosts, averaged over about GHOST_AVERAGE_SECONDS. */
@@ -207,7 +213,7 @@ export class TotemRules extends OnSim {
     // A survival being gathered draws the eye, and so does a devil totem where others wait: it is seen from much further.
     const range = totemSightRange(p.skills);
     if (t.readyAt <= this.time && within(p.pos, t.pos, 3 * range) && (t.gatherUntil !== undefined || this.packWaiting(t).some((q) => q !== p))) return true;
-    return t.readyAt <= this.time && within(p.pos, t.pos, range);
+    return t.readyAt <= this.time && (within(p.pos, t.pos, range) || this.spies(p, t.pos));
   }
 
   useTotem(this: Sim, p: Player, t: Totem) {

@@ -33,6 +33,8 @@ export class MushroomRules extends OnSim {
     mushrooms: 'shared',
   } as const;
 
+  static readonly kept = ['nextMushroomAt'];
+
   /** Mushrooms: a few at a time, each one close to a tree (see mushrooms.ts). */
   readonly mushrooms: Mushroom[] = [];
   /** When the next mushroom may come up in each strip of the world (one at a time, MUSHROOM_DELAY apart). */
@@ -49,7 +51,7 @@ export class MushroomRules extends OnSim {
 
   /** Whether a player sees a mushroom: the living do, from less far than a flower. (Faintly at first: see noticesMushroom.) */
   canSeeMushroom(this: Sim, p: Player, m: Mushroom): boolean {
-    return m.state === 'growing' && !p.ghost && dist(p.pos, m.pos) <= mushroomSightRange(p.skills);
+    return m.state === 'growing' && !p.ghost && (dist(p.pos, m.pos) <= mushroomSightRange(p.skills) || this.spies(p, m.pos));
   }
 
   /** Whether a mushroom is so close to a player that the screen and the map tell about it. Further off, they have to spot it themselves. */

@@ -9,10 +9,16 @@ import {
   CRATE_STACK,
   crateName,
   crateWorth,
+  GOODS,
   goodsOf,
   slotPos,
 } from '../crates';
-import { dist, Vec2, within } from '../math';
+import {
+  dist,
+  isPos,
+  Vec2,
+  within,
+} from '../math';
 import { isShop, Shack, TOWN_REACH } from '../shacks';
 import type { Sim } from '../sim';
 import { OnSim } from './onSim';
@@ -24,6 +30,14 @@ export class CrateRules extends OnSim {
   } as const;
   static readonly ids = {
     nextCrateId: (sim: Sim) => sim.crates.map((c) => c.id),
+  };
+
+  static readonly kept = ['nextCrateAt'];
+  static readonly mends = {
+    crates: (x: Partial<Crate>): Crate | undefined =>
+      isPos(x.pos) && GOODS.includes(x.goods as (typeof GOODS)[number]) && x.from !== undefined
+        ? { town: '', made: x.pos, slot: null, carrier: null, until: 0, ...(x as Pick<Crate, 'id' | 'goods' | 'from' | 'pos'>) }
+        : undefined,
   };
 
   readonly crates: Crate[] = [];

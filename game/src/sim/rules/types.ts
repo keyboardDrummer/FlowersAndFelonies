@@ -89,6 +89,9 @@ export interface PlayerInput {
   scry?: ScryOrder;
   stopScry?: true;
   setFee?: number;
+  /** On a watchtower: look through the binoculars, or put them away; and blow the horn about this spot. */
+  spy?: boolean;
+  horn?: Vec2;
   /** Pressed this tick, at a cobbler: buy these boots (the same kind again: a new pair). */
   boots?: Boot;
   /** Pressed this tick, at a vehicle shop: buy a bike or a zeppelin. */
@@ -359,6 +362,7 @@ export type EventType =
   | 'golfStart'
   | 'golfTee'
   | 'donate'
+  | 'horn'
   | 'scry'
   | 'upkeep'
   | 'upkeepBack'

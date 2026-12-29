@@ -31,6 +31,8 @@ export const DEFEND_WISH: Lean = { peaceful: 0.5, aggressive: 1 };
 export const DEFEND_SIGHT = 40;
 export const DEFEND_CHASE = 15;
 export const HOME_RANGE = 45;
+/** Whoever comes when the horn of a watchtower by their village is blown goes on until this close to the flare (meters). */
+export const HORN_CLOSE = 10;
 /** On its way a pack leaves people alone that are further than this (meters), so that they get there together... */
 export const RAID_SIGHT = 15;
 /** ...and whoever is this far ahead of the last of them (meters) waits. */

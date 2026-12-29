@@ -85,9 +85,11 @@ export class HumanInput {
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
     document.addEventListener('mousemove', (e) => {
       if (document.pointerLockElement !== canvas && !dragging) return;
-      view.cameraYaw -= e.movementX * 0.0025;
+      // Through binoculars everything is far closer, so the view turns that much slower.
+      const turn = view.spying ? 0.25 : 1;
+      view.cameraYaw -= e.movementX * 0.0025 * turn;
       // Past level the camera tilts up (negative pitch), to look and aim up into the trees.
-      view.cameraPitch = Math.max(-0.95, Math.min(1.3, view.cameraPitch + e.movementY * 0.002));
+      view.cameraPitch = Math.max(-0.95, Math.min(1.3, view.cameraPitch + e.movementY * 0.002 * turn));
     });
     canvas.addEventListener(
       'wheel',
@@ -224,8 +226,9 @@ export class HumanInput {
     return had;
   }
 
-  read(dt: number): PlayerInput {
+  read(frame: number): PlayerInput {
     const k = (c: string) => this.keys.has(c);
+    const dt = this.view.spying ? frame * 0.25 : frame;
     // Arrow keys turn the camera for players without a mouse.
     if (k('ArrowLeft')) this.view.cameraYaw += dt * 2;
     if (k('ArrowRight')) this.view.cameraYaw -= dt * 2;
