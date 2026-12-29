@@ -265,6 +265,8 @@ export const TEAM_MIN = 3;
 const TEAM_MAX = 5;
 /** Socialites with a weapon that kills deer, for every herd (see armHunter). */
 const HUNTERS = 2;
+/** In a mixed world a devil or an angel goes after someone in another square only when they are this close (meters). */
+const BORDER_CHASE = 15;
 /** Socialites this close to each other can form a team. */
 const TEAM_RANGE = 130;
 /** Everyone this close to the meeting point: the team is complete and goes looking. Who is not there after TEAM_WAIT is left behind. */
@@ -307,6 +309,8 @@ const TEAM_POUNCE = 5;
  * herd counts as part of the circle: the bots take the other sides.
  */
 export interface HerdTeam {
+  /** The strip of the world it herds in: that of its members. */
+  strip: number;
   members: Set<number>;
   /** Humans who took up an invitation: they count as part of the team, but go where they like. */
   guests: Set<number>;
@@ -701,6 +705,8 @@ export class BotBrain {
   private fill = 0;
   /** Where it last saw flowers, or someone picking them (forgotten when it gets old). */
   clue: { pos: Vec2; t: number } | null = null;
+  /** The strip of a mixed world it looks for games and flowers in. Undefined in a world of one zone. */
+  home: number | undefined;
   /** Where it is headed for coins. */
   goal: Goal | null = null;
   private goalTimer = 0;
@@ -1586,6 +1592,11 @@ export class BotBrain {
     return !g.clued || this.clue !== null;
   }
 
+  /** Whether a spot is in the part of the world it plays in: its own square of a mixed world, anywhere otherwise. */
+  private atHome(at: Vec2): boolean {
+    return this.home === undefined || this.sim.world.stripAt(at) === this.home;
+  }
+
   /**
    * The closest way to earn coins, with the bot's favourite counting as closer.
    * Each choice is a little whimsical, so bots do not all flock to the same place.
@@ -1611,6 +1622,7 @@ export class BotBrain {
     if (cur?.kind === 'hunt') bestCost *= 0.8;
     if (withTotems) {
       for (const f of sim.fields) {
+        if (!this.atHome(f.arena.center)) continue;
         const d = Math.max(0, dist(p.pos, f.arena.center) - f.arena.radius);
         // Keep-up needs company: an empty field is only worth it when others come too. Too many is no fun either:
         // every player over five counts as a walk, so a crowd spreads out even from inside it.
@@ -1631,7 +1643,7 @@ export class BotBrain {
       for (const r of sim.ranges) {
         const a = r.arena;
         // Only where a flock is now (and is not flying off).
-        if (!r.game || r.game.leaving) continue;
+        if (!r.game || r.game.leaving || !this.atHome(a.center)) continue;
         let cost = (Math.max(0, dist(p.pos, a.center) - a.radius) + 5) / pref('shoot');
         if (this.pigeonsLeft(r.game) <= 3) cost *= 2; // nearly gone
         const others = this.crowd(`s${a.id}`, this);
@@ -1648,7 +1660,7 @@ export class BotBrain {
     }
     if (withTotems && !busy(p)) {
       for (const c of sim.crowns) {
-        if (!sim.hasCrown(c)) continue;
+        if (!sim.hasCrown(c) || !this.atHome(c.known.pos)) continue;
         // It takes others to hide from: a crown draws a crowd, up to a point.
         const here = cur?.kind === 'crown' && cur.id === c.id;
         const others = this.crowd(`c${c.id}`, this);
@@ -1664,7 +1676,7 @@ export class BotBrain {
         }
       }
       for (const c of sim.golfCourses) {
-        if (!this.golfer.canJoin(c)) continue;
+        if (!this.golfer.canJoin(c) || !this.atHome(c.tee)) continue;
         const here = cur?.kind === 'golf' && cur.course === c;
         const others = this.crowd(`g${c.id}`, this);
         if (others >= FULL.golf && !here) continue;
@@ -1683,7 +1695,7 @@ export class BotBrain {
       for (const t of sim.totems) {
         if (t.kind === 'revive' || t.kind === 'judge') continue;
         const at = this.totemPos(t);
-        if (!at) continue;
+        if (!at || !this.atHome(at)) continue;
         // (The law is for bots that fight, and not on itself or for itself.)
         if (t.kind === 'law' && (!sim.world.zoneAt(at).botsFight || !sim.canEnforce(p, t))) continue;
         let k = pref(t.kind);
@@ -2267,7 +2279,7 @@ export class BotBrain {
     if (!p.seek && p.senseEnergy >= SENSE_COST.revive && (!at || dist(p.pos, at) > 40)) input.sense = true;
     if (!t || !at) {
       // Roam meanwhile.
-      if (!this.roam || dist(p.pos, this.roam) < 4) this.roam = sim.world.findLand(this.rng, p.pos, 30, 60);
+      if (!this.roam || dist(p.pos, this.roam) < 4) this.roam = sim.world.findLand(this.rng, p.pos, 30, 60, this.home);
       this.moveTo(input, this.roam, false);
       return;
     }
@@ -2603,6 +2615,7 @@ export class BotBrain {
     let bestScore = Infinity;
     for (const q of sim.players) {
       if (q === p || q.ghost || guarded?.target === q.id || this.outOfReach(q) || !sim.killPays(p, q)) continue;
+      if (!this.atHome(q.pos) && !within(q.pos, p.pos, BORDER_CHASE)) continue;
       const seen = sim.canSeePlayer(p, q);
       const s = seen ? undefined : this.sightings.get(q.id);
       if (!seen && !s) continue;
@@ -2656,7 +2669,7 @@ export class BotBrain {
     for (const t of this.sim.totems) {
       // The call for nobility is heard some way off, and a gathering is seen from further than a totem.
       const noticed = this.sim.canSeeTotem(p, t) || (t.kind === 'survival' && within(p.pos, t.pos, SURVIVAL_CALL_RANGE));
-      if (!this.gathers(t) || !noticed || !this.canMakeGathering(t) || !this.fitsPack(t)) continue;
+      if (!this.gathers(t) || !this.atHome(t.pos) || !noticed || !this.canMakeGathering(t) || !this.fitsPack(t)) continue;
       const key = `${t.id}@${t.gatherUntil ?? t.readyAt}`;
       if (!this.joinRolls.has(key)) {
         if (this.joinRolls.size > 50) this.joinRolls.clear();
@@ -3457,7 +3470,7 @@ export class BotBrain {
     let seen = 0;
     let off = v(0, 0);
     for (const f of sim.growingFlowers()) {
-      if (!sim.canSee(p, f)) continue;
+      if (!sim.canSee(p, f) || !this.atHome(f.pos)) continue;
       this.known.set(f.id, { ...f.pos });
       off = add(off, sub(f.pos, p.pos));
       seen++;
@@ -3476,7 +3489,7 @@ export class BotBrain {
     for (const q of sim.players) {
       if (q === p || q.ghost || q.pickTarget === null || sim.picksMushroom(q)) continue;
       const d = dist(p.pos, q.pos);
-      if (d > nearest || !sim.inView(p, q.pos) || !sim.canSeePlayer(p, q)) continue;
+      if (d > nearest || !this.atHome(q.pos) || !sim.inView(p, q.pos) || !sim.canSeePlayer(p, q)) continue;
       nearest = d;
       this.clue = { pos: { ...q.pos }, t: now };
     }
@@ -3661,7 +3674,7 @@ export class BotBrain {
         best = { ...b.pos };
       }
     }
-    return best ?? sim.world.findLand(this.rng, p.pos, CROWN_MOVE, CROWN_RUN);
+    return best ?? sim.world.findLand(this.rng, p.pos, CROWN_MOVE, CROWN_RUN, this.home);
   }
 
   // ---- mushrooms and deer -----------------------------------------------------
@@ -3858,7 +3871,7 @@ export class BotBrain {
     const w = this.waypoint;
     if (w && (dist(p.pos, w.pos) < 2.5 || sim.time > w.until || (near && dist(w.pos, near) > BLOOM_RADIUS))) this.waypoint = null;
     if (!this.waypoint) {
-      const pos = near ? sim.world.findLand(this.rng, near, 0, BLOOM_RADIUS * 0.8) : sim.world.findLand(this.rng, p.pos, 35, 75);
+      const pos = near ? sim.world.findLand(this.rng, near, 0, BLOOM_RADIUS * 0.8, this.home) : sim.world.findLand(this.rng, p.pos, 35, 75, this.home);
       this.waypoint = { pos, until: sim.time + 25 };
     }
     const to = this.waypoint.pos;
@@ -4072,6 +4085,8 @@ export class AIDirector {
       const g = this.byPlayer.get(q.id)?.goal;
       return g ? g.kind === 'ball' && g.field === f : within(q.pos, f.arena.center, f.arena.radius + 4);
     };
+    // In a mixed world it stays in the square it starts in, its favorite zone: also when another host takes over.
+    if (this.sim.world.mixed) brain.home = strip();
     this.brains.push(brain);
     this.byPlayer.set(player.id, brain);
     return brain;
@@ -4233,7 +4248,7 @@ export class AIDirector {
   private organizeTeams() {
     const { sim, teams } = this;
     if (!sim.herdCount) return;
-    this.armHunter();
+    sim.world.strips.forEach((_, k) => this.armHunter(k));
     const hunts = (b: BotBrain | undefined) => killsDeer(b?.player.carried);
     for (let i = teams.length - 1; i >= 0; i--) {
       const t = teams[i];
@@ -4247,9 +4262,10 @@ export class AIDirector {
       for (const id of [...t.members]) this.leaveTeam(t, id, waited > TEAM_PATIENCE ? TEAM_REST : 10);
       teams.splice(i, 1);
     }
-    // A new team, around the hunter with the most free others close by. No more teams than herds.
-    if (teams.length < sim.herdCount) {
-      const free = this.brains.filter((b) => this.canTeam(b));
+    // A new team, around the hunter with the most free others close by. No more teams than herds, in each strip.
+    sim.world.strips.forEach((_, k) => {
+      if (teams.filter((t) => t.strip === k).length >= this.herdsIn(k)) return;
+      const free = this.brains.filter((b) => this.canTeam(b) && (b.home ?? 0) === k);
       if (free.length >= TEAM_MIN && free.some(hunts)) {
         const near = (b: BotBrain) => free.filter((o) => o !== b).map((o) => dist(o.player.pos, b.player.pos)).sort((x, y) => x - y)[TEAM_MIN - 2];
         const first = free.filter(hunts).reduce((a, b) => (near(b) < near(a) ? b : a));
@@ -4264,15 +4280,20 @@ export class AIDirector {
         });
         if (host) this.newTeam(host);
       }
-    }
+    });
     for (const t of teams) {
       this.invite(t);
       this.leadTeam(t);
     }
   }
 
+  /** How many herds live in this strip of the world. */
+  private herdsIn(strip: number): number {
+    return this.sim.herdStrips.filter((k) => k === strip).length;
+  }
+
   private newTeam(first: BotBrain) {
-    const t: HerdTeam = { members: new Set(), guests: new Set(), invited: new Map(), phase: 'gather', at: { ...first.player.pos }, since: this.sim.time, intel: null, searched: [], orders: new Map() };
+    const t: HerdTeam = { strip: first.home ?? 0, members: new Set(), guests: new Set(), invited: new Map(), phase: 'gather', at: { ...first.player.pos }, since: this.sim.time, intel: null, searched: [], orders: new Map() };
     this.joinTeam(t, first);
     this.recruit(t);
     this.teams.push(t);
@@ -4376,20 +4397,20 @@ export class AIDirector {
 
   /**
    * Only someone with a bow or a blade can kill a deer, and socialites mostly stay with the slingshot. When there are
-   * fewer such hunters than HUNTERS a herd, one with the coins for it goes to buy a bow.
+   * fewer such hunters than HUNTERS a herd in a strip of the world, one there with the coins for it goes to buy a bow.
    */
-  private armHunter() {
+  private armHunter(strip: number) {
     const { sim } = this;
     let hunters = 0;
     let first: BotBrain | undefined;
     for (const b of this.brains) {
-      if (botType(b.personality) !== 'socialite') continue;
+      if (botType(b.personality) !== 'socialite' || (b.home ?? 0) !== strip) continue;
       const p = b.player;
       if (p.ghost || p.carried !== null || p.coins < weaponSpec('bow')!.price || b.joinsSurvival() || !b.freeToHerd()) b.buysForHunt = false;
       if (b.buysForHunt || (!p.ghost && killsDeer(p.carried))) hunters++;
       else if (!b.team && p.carried === null && p.coins >= weaponSpec('bow')!.price && !b.joinsSurvival() && b.freeToHerd() && (!first || p.coins > first.player.coins)) first = b;
     }
-    if (first && hunters < HUNTERS * sim.herdCount && sim.shacks.some((s) => s.kind === 'ranged')) first.buysForHunt = true;
+    if (first && hunters < HUNTERS * this.herdsIn(strip) && sim.shacks.some((s) => s.kind === 'ranged')) first.buysForHunt = true;
   }
 
   private canTeam(b: BotBrain): boolean {
@@ -4399,7 +4420,7 @@ export class AIDirector {
   private recruit(t: HerdTeam) {
     if (t.members.size + t.guests.size >= TEAM_MAX) return;
     const at = t.phase === 'gather' ? t.at : this.teamMiddle(t);
-    const free = this.brains.filter((b) => this.canTeam(b) && dist(b.player.pos, at) <= TEAM_RANGE).sort((a, b) => dist(a.player.pos, at) - dist(b.player.pos, at));
+    const free = this.brains.filter((b) => this.canTeam(b) && (b.home ?? 0) === t.strip && dist(b.player.pos, at) <= TEAM_RANGE).sort((a, b) => dist(a.player.pos, at) - dist(b.player.pos, at));
     for (const b of free.slice(0, TEAM_MAX - t.members.size - t.guests.size)) this.joinTeam(t, b);
   }
 
@@ -4441,7 +4462,7 @@ export class AIDirector {
     // A kill gives the team new heart.
     for (const d of sim.deer) if (!alive(d) && d.herd === t.intel?.herd) t.since = Math.max(t.since, d.until);
     // The deer any member sees; a team stays with the herd it is after.
-    const seen = sim.deer.filter((d) => alive(d) && team.some((p) => sim.canSeeDeer(p, d)));
+    const seen = sim.deer.filter((d) => alive(d) && sim.world.stripAt(d.pos) === t.strip && team.some((p) => sim.canSeeDeer(p, d)));
     const middle = this.teamMiddle(t);
     let target = seen.filter((d) => d.herd === t.intel?.herd);
     if (!target.length && seen.length) {
@@ -4535,7 +4556,7 @@ export class AIDirector {
     let best = middle;
     let bestD = -1;
     for (let i = 0; i < 8; i++) {
-      const c = this.sim.world.findLand(this.teamRng, middle, 50, 90);
+      const c = this.sim.world.findLand(this.teamRng, middle, 50, 90, t.strip);
       const d = Math.min(...t.searched.map((s) => dist(s, c)));
       if (d > bestD) [best, bestD] = [c, d];
     }

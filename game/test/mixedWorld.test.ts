@@ -19,7 +19,7 @@ const step = (sim: Sim, seconds: number) => {
 const perStrip = (w: World, spots: { x: number; z: number }[]) => [0, 1, 2, 3].map((k) => spots.filter((p) => w.stripAt(p) === k).length);
 
 describe('the mixed world', () => {
-  const w = mixed();
+  let w = mixed();
 
   it('is on the start screen, next to the three zones', () => {
     expect(WORLDS.map((z) => z.id)).toEqual(['start', 'average', 'warzone', 'mixed']);
@@ -38,6 +38,17 @@ describe('the mixed world', () => {
     // Along north-south, the same zone all the way round.
     for (const z of [-159, -100, 0, 150, 159, 400]) expect(w.zoneAt(v(0, z)).id).toBe('start');
     expect(w.zoneAt(w.spawnPoint).id).toBe('start');
+  });
+
+  it('has squares that are the same as the zones on their own: as big, and as wooded', () => {
+    // (Making a world sets the size of the map for all of them, so the mixed one comes last.)
+    const own = MIXED.strips!.map((z) => new World(5, undefined, z)).map((o) => ({ size: [o.sizeX, o.sizeZ], trees: o.trees.length }));
+    w = mixed();
+    const trees = perStrip(w, w.trees.map((t) => t.pos));
+    own.forEach((o, k) => {
+      expect(o.size).toEqual([w.stripWidth, w.sizeZ]);
+      expect(Math.abs(trees[k] / o.trees - 1)).toBeLessThan(0.15);
+    });
   });
 
   it('has no hard borders: the land shades from one zone into the next', () => {

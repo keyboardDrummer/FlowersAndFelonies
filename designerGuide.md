@@ -198,7 +198,7 @@ Next to the three servers there is a fourth choice: a mixed world with all three
 
 Each strip is its zone, as if it were that zone's own server: its land, its games and totems with their counts, its neutral shacks, its storms and its pay. Games stay in their strip when they move on. A game pays what its zone pays where it happens: a kill where the victim falls, a coin magnet where its wearer is. The rest of a zone goes by place too: whether bots attack (where the victim is), whether a crown's coins can be taken, whether villages raid each other, and how many shops bots build. A crown may be carried into another zone, but the next one comes up in its own. Players can pull a storm into another zone with kites; when they let go, the wind takes it back to its own. Within about 20 m of where two zones meet, the land, its colours and the sky shade from one zone into the other, so there is no line to see.
 
-Each square is as big as a 320 × 320 m zone of its own (the start's own map is smaller, 260 × 260 m). At 40 players per zone that would make 160 players, but a game has at most 100, so a public mixed game is for 100.
+Each square is the same as that zone's own world: as big (every zone is 320 × 320 m), with the same land and games, and with as many players. Zones may differ in how many players they have; now it is 40 in each, so a public mixed game is for 160. The AI players of a square are the ones that favor its zone, and they mostly stay there.
 
 ## Creating zones without borders
 

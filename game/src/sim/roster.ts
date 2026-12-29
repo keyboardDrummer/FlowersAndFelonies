@@ -172,25 +172,38 @@ function zoneBot(zone: ZoneId, k: number): BotProfile {
 }
 
 /**
- * The first n AI players for a zone: those that favor it. In a mixed world each of its squares brings its own in turn, so bot i belongs
- * in strip i % strips. Without a zone (playtests): the named six, then generated ones of every type.
+ * The first n AI players for a zone, and the strip each belongs in: those that favor it. In a mixed world each of its squares brings
+ * its own, in turn or in proportion to its players. Without a zone (playtests): the named six, then generated ones of every type.
  */
-export function botProfiles(n: number, zone?: Zone): BotProfile[] {
-  const squares = (zone?.strips ?? [zone]).map((z) => z?.id).filter(isZoneId);
+function lineUp(n: number, zone?: Zone): { profile: BotProfile; strip: number }[] {
+  const squares = (zone?.strips ?? [zone]).flatMap((z) => (z && isZoneId(z.id) ? [{ id: z.id, players: playersIn(z), placed: 0 }] : []));
   if (squares.length) {
     const count = { start: 0, average: 0, warzone: 0 };
-    return Array.from({ length: n }, (_, i) => {
-      const id = squares[i % squares.length];
-      return zoneBot(id, count[id]++);
+    return Array.from({ length: n }, () => {
+      const fullness = squares.map((s) => (s.placed + 1) / s.players);
+      const strip = fullness.indexOf(Math.min(...fullness));
+      const { id } = squares[strip];
+      squares[strip].placed++;
+      return { profile: zoneBot(id, count[id]++), strip };
     });
   }
   const out = AI_PLAYERS.slice(0, n);
   for (let i = 0; out.length < n; i++) out.push(extraBot(i));
-  return out;
+  return out.map((profile) => ({ profile, strip: 0 }));
 }
 
-/** How many AI players a private game gets when you ask for n: so many for each zone in it, so a mixed world has more, up to MAX_BOTS. */
-export const botsIn = (n: number, zone: Zone) => Math.min(MAX_BOTS, n * (zone.strips?.length ?? 1));
+/** The first n AI players for a zone (see lineUp). */
+export const botProfiles = (n: number, zone?: Zone): BotProfile[] => lineUp(n, zone).map((x) => x.profile);
+
+/** Players in a public game, humans and AI together: AI players fill the places humans do not take. */
+export const PUBLIC_PLAYERS = 40;
+/** That number for a zone, or for the mixed world: there each square has as many as its zone's own game. */
+export const playersIn = (zone: Zone): number => zone.strips?.reduce((n, z) => n + playersIn(z), 0) ?? zone.players ?? PUBLIC_PLAYERS;
+/** The most AI players in a private game: the start screen's most, and in the mixed world as many as a public game has. */
+const mostBots = (zone: Zone) => Math.max(MAX_BOTS, playersIn(zone));
+
+/** How many AI players a private game gets when you ask for n: so many for each square of the mixed world, up to mostBots. */
+export const botsIn = (n: number, zone: Zone) => Math.min(mostBots(zone), n * (zone.strips?.length ?? 1));
 
 /** The options for a game with this many bots. */
 export function worldOptionsFor(_bots: number) {
@@ -238,9 +251,9 @@ export function populate(sim: Sim, ai: AIDirector, opts: SetupOptions): Player {
     tag: opts.humanTag,
   });
   const w = sim.world;
-  const bots = botProfiles(Math.min(MAX_BOTS, opts.bots), w.zone).map((b, i) => {
+  const bots = lineUp(Math.min(mostBots(w.zone), opts.bots), w.zone).map(({ profile: b, strip }, i) => {
     // Anywhere on dry land across the map, so the start is not crowded; in a mixed world, in its favorite zone.
-    const pos = landFor(w, new Rng(w.seed * 31 + i + 1), i % w.strips.length);
+    const pos = landFor(w, new Rng(w.seed * 31 + i + 1), strip);
     const p = sim.addPlayer({ name: b.name, color: b.color, skills: b.skills, pos });
     ai.add(p, b.personality);
     return p;
@@ -249,27 +262,27 @@ export function populate(sim: Sim, ai: AIDirector, opts: SetupOptions): Player {
   return human;
 }
 
-/** Players in a public game, humans and AI together: AI players fill the places humans do not take. */
-export const PUBLIC_PLAYERS = 40;
-/**
- * Players in a public game of the mixed world. Its four strips would take 4 x PUBLIC_PLAYERS, as many per square meter
- * as a zone's own world; but 100 is as many as a game has AI players for (MAX_BOTS), and the host's browser runs them all.
- */
-export const MIXED_PUBLIC_PLAYERS = Math.min(4 * PUBLIC_PLAYERS, MAX_BOTS);
-
 /** A bot's personality when the host that made it is gone and nobody remembers it. */
 export function fallbackPersonality(playerId: number): Personality {
   return near(TYPE_CYCLE[playerId % TYPE_CYCLE.length], 3000 + playerId, { reflex: 0.7 });
 }
 
-/** Adds one AI player (one that favors a zone here, and is not in the game yet), away from the humans. */
+/** How full each strip of the world is, against the players its zone has: 1 is just right. */
+function fullness(sim: Sim): number[] {
+  const w = sim.world;
+  const count = w.strips.map(() => 0);
+  for (const p of sim.headcount()) count[w.stripAt(p.pos)]++;
+  return w.strips.map((z, k) => count[k] / playersIn(z));
+}
+
+/** Adds one AI player that is not in the game yet, away from the humans; in a mixed world to the emptiest square, one that favors it. */
 export function addBot(sim: Sim, ai: AIDirector, rng: Rng): Player {
   const taken = new Set(sim.players.map((p) => p.name));
-  const profile = botProfiles(MAX_BOTS + sim.players.length, sim.world.zone).find((b) => !taken.has(b.name))!;
   const w = sim.world;
+  const full = fullness(sim);
+  const strip = full.indexOf(Math.min(...full));
+  const profile = botProfiles(sim.players.length + 1, w.strips[strip]).find((b) => !taken.has(b.name))!;
   const humans = sim.players.filter((p) => p.isHuman);
-  const strips = w.strips.flatMap((z, k) => (z.id === profile.favorite ? [k] : []));
-  const strip = w.mixed ? rng.pick(strips) : 0;
   let pos = landFor(w, rng, strip);
   // Of a few spots, the one furthest from any human, so nobody sees it appear.
   let bestGap = -1;
@@ -286,17 +299,19 @@ export function addBot(sim: Sim, ai: AIDirector, rng: Rng): Player {
   return p;
 }
 
-/** Removes the AI player furthest from any human (preferring one not in a game), to make room for a human. */
+/** Removes the AI player furthest from any human (preferring one not in a game, and in a mixed world one from the fullest square), to make room for a human. */
 export function removeBot(sim: Sim, ai: AIDirector): boolean {
   const humans = sim.players.filter((p) => p.isHuman);
+  const full = fullness(sim);
   let best: Player | undefined;
   let bestScore = -Infinity;
   for (const p of sim.players) {
     if (p.isHuman || sim.isZero(p)) continue;
     const gap = Math.min(1000, ...humans.map((h) => dist(h.pos, p.pos)));
     const busy = sim.bloomOf(p) || sim.rangeOf(p) || sim.crownNear(p) || p.quest ? 500 : 0;
-    if (gap - busy > bestScore) {
-      bestScore = gap - busy;
+    const score = gap - busy + 10000 * full[sim.world.stripAt(p.pos)];
+    if (score > bestScore) {
+      bestScore = score;
       best = p;
     }
   }
