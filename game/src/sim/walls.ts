@@ -296,12 +296,28 @@ export class WallNet {
 
   /** Whether another piece here would shut people in: a part of the land with no gate to get out by. */
   wouldTrap(o: WallOrder): boolean {
+    // It can only close something off when it touches something in two places.
+    const n = Math.max(1, Math.ceil(dist(o.a, o.b)));
+    let touches = 0;
+    for (let i = 0; i <= n; i++) if (this.touches(add(o.a, scale(sub(o.b, o.a), i / n)))) touches++;
+    if (touches < 2) return false;
     const key = `${this.version}/${o.a.x},${o.a.z},${o.b.x},${o.b.z},${o.gate ?? ''}`;
     if (this.tried?.key !== key) {
       const all = [...this.walls, { ...o, id: 1e9 }];
       this.tried = { key, trap: this.divide(this.lay(all), all).trap };
     }
     return this.tried.trap;
+  }
+
+  private touches(p: Vec2): boolean {
+    if (this.near(p, 2.5).length) return true;
+    for (let dz = -2; dz <= 2; dz++) for (let dx = -2; dx <= 2; dx++) if (landBlocks(this.world)[this.cell(p.x + dx, p.z + dz)]) return true;
+    return false;
+  }
+
+  private cell(x: number, z: number): number {
+    const { sizeX: nx, sizeZ: nz, halfX, halfZ } = this.world;
+    return ((((Math.round(z) + halfZ) % nz) + nz) % nz) * nx + ((((Math.round(x) + halfX) % nx) + nx) % nx);
   }
 
   private divide(band: Int32Array, walls: readonly (Line & { id: number; gate?: true })[]): Regions {
@@ -399,8 +415,7 @@ export class WallNet {
 
   /** Whether one can stand on the cell at p. */
   walkable(p: Vec2): boolean {
-    const { sizeX: nx, sizeZ: nz, halfX, halfZ } = this.world;
-    const c = ((((Math.round(p.z) + halfZ) % nz) + nz) % nz) * nx + ((((Math.round(p.x) + halfX) % nx) + nx) % nx);
+    const c = this.cell(p.x, p.z);
     return !landBlocks(this.world)[c] && !this.cells?.[c];
   }
 
@@ -410,12 +425,11 @@ export class WallNet {
   }
 
   /**
-   * Where someone at p can walk to, who can open these gates: the parts, and the gates that stay shut for them. Anyone can
+   * Where someone in this part (see regionAt) can walk to, who can open these gates: the parts, and the gates that stay shut for them. Anyone can
    * go out through any gate. (Where a ring is not closed, out and in are the same part: then they walk around instead.)
    */
-  reach(p: Vec2, opens: (gate: WallPiece) => boolean): { parts: Set<number>; shut: Set<number> } {
+  reach(from: number, opens: (gate: WallPiece) => boolean): { parts: Set<number>; shut: Set<number> } {
     const regions = this.regions;
-    const from = regions ? this.regionAt(p) : 0;
     const parts = new Set([from]);
     const gates = this.walls.filter((w) => w.gate);
     const shut = new Set(gates.filter((g) => !opens(g)).map((g) => g.id));

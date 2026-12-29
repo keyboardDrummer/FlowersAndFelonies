@@ -125,6 +125,7 @@ export const SIGNS = {
   orb: [{ d: circle(0, -1.6, 4.4) }, { d: 'M-3.2 4H3.2L4.6 6.4H-4.6Z' }],
   signpost: [{ d: 'M0 -6V6.2', line: 1.6 }, { d: 'M-4 -5.2H3L5.4 -3.4L3 -1.6H-4Z' }],
   // Not on the map: the decorations in the building menu.
+  wall: [{ d: 'M-6 -3.6H-3.4V-1.6H-1.3V-3.6H1.3V-1.6H3.4V-3.6H6V5.6H1.9V2.6A1.9 1.9 0 0 0 -1.9 2.6V5.6H-6Z' }],
   plant: [{ d: 'M-3.6 1.6H3.6L2.6 6.2H-2.6Z' }, { d: 'M0 1.6V-1', line: 1.2 }, { d: around(5, (a) => circle(n1(2.1 * Math.cos(a)), n1(2.1 * Math.sin(a) - 3), 1.6)) }],
   portal: [{ d: circle(0, 0, 5.2), line: 1.5 }, { d: 'M0 -2.8A2.8 2.8 0 1 1 -2.8 0', line: 1.3 }, { d: circle(0, 0, 1) }],
   // (The clock is a hole: its circle goes round the other way.)

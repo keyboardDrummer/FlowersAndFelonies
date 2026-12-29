@@ -54,6 +54,7 @@ import {
 } from './quality';
 import { PublicSession } from './session';
 import { PLAYTESTS, startPlaytest } from './playtest';
+import { WallTool } from './wallTool';
 import { WorldView } from './render/view';
 import { escapeHtml } from './buildings/format';
 import { AIDirector } from './sim/ai';
@@ -450,6 +451,7 @@ function run(
   if (typeof debug.look === 'number') view.cameraYaw = debug.look;
   const input = new HumanInput(view);
   input.enabled = true;
+  const walls = (input.walls = new WallTool(sim, me));
   const shop = new ShopPanel(sim, me, input, music);
   const shack = new ShackPanel(sim, me, input);
   // The radio plays only songs you own: from a remembered one you no longer own it goes to another on that station.
@@ -501,6 +503,11 @@ function run(
   hud.onTurnShack = (dir) => input.turnShack(dir);
   hud.onStopPlacing = () => input.stopPlacing();
   hud.onDecorate = () => decor.show();
+  hud.walls = walls;
+  hud.onWalls = () => {
+    input.buildWalls();
+    lookAround();
+  };
   hud.onDecorColor = (color) => {
     if (input.decorating) input.decorating.color = decor.color = color;
   };
@@ -604,6 +611,9 @@ function run(
         : e.type === 'upkeepBack' ? (byMe ? 'loot' : null)
         : e.type === 'upkeepLow' ? (mine ? 'end' : null)
         : e.type === 'upkeepOut' ? (mine || close(e.at, 60) ? 'crash' : null)
+        : e.type === 'wallHit' ? (mine || close(e.at, 40) ? 'crack' : null)
+        : e.type === 'wallDown' ? (mine || close(e.at, 60) ? 'crash' : null)
+        : e.type === 'gate' ? (byMe || close(e.at, 25) ? 'stick' : null)
         : e.type === 'shackHit' ? (mine || close(e.at, 40) ? 'crack' : null)
         : e.type === 'shackDown' ? (byMe && me.quest?.kind === 'devil' ? 'wreckPaid' : mine || close(e.at, 60) ? 'crash' : null)
         : e.type === 'revenge' ? (byMe ? 'quest' : mine ? 'gasp' : null)
@@ -714,9 +724,12 @@ function run(
       decorating.problem = sim.decorProblem(me, decorating.kind, decorating.at);
     }
     view.previewDecor(decorating && { kind: decorating.kind, color: decorating.color, pos: decorating.at, turn: input.placingTurn(), ok: !decorating.problem });
+    walls.update(view.cameraYaw);
+    view.previewWall(walls.plan?.order ? { order: walls.plan.order, ok: !walls.plan.problem } : null);
     view.previewRoads(roadPlan);
     view.update(dt, now / 1000);
     hud.update(dt);
+    input.gate = hud.gate;
     $('host-away').style.display = ((debug.session as PublicSession | undefined)?.guest ?? (debug.guest as Guest | undefined))?.hostAway ? 'block' : 'none';
     shop.update();
     shack.update();

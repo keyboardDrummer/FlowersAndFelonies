@@ -8,6 +8,8 @@ import {
   decorSpec,
 } from './sim/decorations';
 import type { GameType } from './sim/zones';
+import { GATE_COST, WALL_COST } from './sim/walls';
+import type { WallTool } from './wallTool';
 import { Crate, CRATE_LIES, crateName } from './sim/crates';
 import { stormPos, STORMS, STRIKE_RADIUS } from './sim/storm';
 import { BOOT_WORN_SECONDS, bootSpec } from './sim/boots';
@@ -150,8 +152,9 @@ const KEEPUP_COLORS = { free: '#b388ff', rally: '#ff4fd8', rest: '#bbbbbb' };
 /** A shack's name in its own colour. */
 const shackName = (kind: ShackKind) => `<span class="shack" style="color:${hex(shackSpec(kind).color)}">${shackSpec(kind).name.toLowerCase()}</span>`;
 /** What the building menu has. */
-type BuildChoice = ShackKind | 'decor';
+type BuildChoice = ShackKind | 'decor' | 'walls';
 const DECOR_TILE = 0xc2459a;
+const WALL_TILE = 0x7d776b;
 const TOTEM_NAMES: Record<TotemKind, string> = { devil: 'devil totem', angel: 'angel totem', revive: 'revival totem', survival: 'nobility totem', judge: 'judge totem', law: 'law totem' };
 /** The choices on the totem finding screen, with their key. */
 const SEEK_CHOICES: { kind: SeekKind; key: string; label: string }[] = [
@@ -236,6 +239,11 @@ export class Hud {
   private buildMenuHtml = '';
   /** The choice in the building menu that you point at. */
   private buildAbout: BuildChoice | null = null;
+  /** Building town walls (see wallTool.ts). */
+  walls: WallTool | null = null;
+  onWalls: () => void = () => {};
+  /** The gate that E leaves open or closes now (by id), if that is what the prompt says. */
+  gate: number | null = null;
   /** The shack you are placing, if any (set by the game loop). */
   placing: { kind: ShackKind; problem: string | null; monument?: MonumentDesign; town?: string } | null = null;
   /** Start placing a shack, turn the one being placed, or stop (wired to the input by the game loop). */
@@ -312,10 +320,13 @@ export class Hud {
         if (e.code === 'KeyX' || e.code === 'Escape') this.onStopPlacing();
         const n = Number(/^(?:Digit|Numpad)([1-9])$/.exec(e.code)?.[1]);
         if (DECOR_COLORS[n - 1] && !this.seekMenuOpen && !this.ritualMenuOpen) this.onDecorColor(n - 1);
+      } else if (this.walls?.on) {
+        if (e.code === 'KeyZ') this.walls.gate = !this.walls.gate;
+        if (e.code === 'KeyX' || e.code === 'Escape') this.onStopPlacing();
       } else if (e.code === 'KeyZ') this.setBuildMenu(!this.buildMenuOpen);
       else if (this.buildMenuOpen) {
         if (e.code === 'Escape') this.setBuildMenu(false);
-        const n = e.code === 'Minus' || e.code === 'NumpadSubtract' ? '-' : /^(?:Digit|Numpad)([0-9])$/.exec(e.code)?.[1];
+        const n = e.code === 'Minus' || e.code === 'NumpadSubtract' ? '-' : e.code === 'Equal' || e.code === 'NumpadAdd' ? '=' : /^(?:Digit|Numpad)([0-9])$/.exec(e.code)?.[1];
         const b = n ? this.buildMenu.querySelector<HTMLButtonElement>(`button[data-key="${n}"]`) : null;
         if (b && !b.disabled) this.chooseBuild(b.dataset.kind as BuildChoice);
       }
@@ -408,6 +419,7 @@ export class Hud {
       SHACKS.filter((s) => s.key < 10).map(building).join('') +
       cell('0', 'decor', buildingTag({ sign: SIGNS.plant, color: DECOR_TILE }), '<span class="decor">decorations</span>', DECORATIONS[0].cost, `from ◉ ${DECORATIONS[0].cost}`) +
       SHACKS.filter((s) => s.key >= 10).map(building).join('') +
+      cell('=', 'walls', buildingTag({ sign: SIGNS.wall, color: WALL_TILE }), 'town walls', WALL_COST, `◉ ${WALL_COST} a piece`) +
       '</div><p class="about"></p><p class="small">More about prices, upkeep, storms and roads: <kbd>H</kbd>, under <i>Shacks</i>.</p>';
     if (html !== this.buildMenuHtml) this.buildMenu.innerHTML = this.buildMenuHtml = html;
     this.drawBuildAbout();
@@ -418,16 +430,17 @@ export class Hud {
     const kind = this.buildAbout;
     const el = this.buildMenu.querySelector('.about');
     if (!el) return;
-    const spec = kind && kind !== 'decor' ? shackSpec(kind) : null;
-    const short = (spec ? spec.cost : kind ? DECORATIONS[0].cost : 0) - this.me.coins;
+    const spec = kind && kind !== 'decor' && kind !== 'walls' ? shackSpec(kind) : null;
+    const short = (spec ? spec.cost : kind === 'walls' ? WALL_COST : kind ? DECORATIONS[0].cost : 0) - this.me.coins;
     el.innerHTML = !kind
       ? 'Point at one to see what it is for.'
-      : (spec ? spec.blurb : 'Flowers, lanterns, gnomes and more. Just for looks.') + (short > 0 ? ` <span class="warn">You are ◉ ${short} short.</span>` : '');
+      : (spec ? spec.blurb : kind === 'walls' ? `Around a town square, by yourself or together: keeps raiders out for a while. A gate is ◉ ${GATE_COST}.` : 'Flowers, lanterns, gnomes and more. Just for looks.') + (short > 0 ? ` <span class="warn">You are ◉ ${short} short.</span>` : '');
   }
 
   private chooseBuild(kind: BuildChoice) {
     this.setBuildMenu(false);
     if (kind === 'decor') return this.onDecorate();
+    if (kind === 'walls') return this.onWalls();
     if (shackSpec(kind).designed) this.onDesign[kind]?.();
     else this.onPlace(kind);
   }
@@ -847,6 +860,8 @@ export class Hud {
 
     // Contextual prompt.
     let prompt = '';
+    this.gate = null;
+    const townGate = sim.gateBy(me);
     const totem = sim.usableTotem(me);
     const gathering = sim.gatheringNear(me);
     const noWeapon = me.carried && me.carried !== 'shield' ? '' : '. <span class="warn">You have no weapon to kill with</span>';
@@ -861,6 +876,7 @@ export class Hud {
       prompt = this.placing.problem
         ? `<span class="warn">You cannot build here: ${this.placing.problem}</span>${this.roadsCost() ? ' · digits: roads on and off' : ''} · <kbd>X</kbd> cancels`
         : `<kbd>F</kbd>/click: build ${this.placing.town ? `the town square of ${escapeHtml(this.placing.town)}` : shackSpec(this.placing.kind).article} here for ◉ ${shackCost(this.placing) + this.roadsCost()}${this.placingText(this.placing.kind)} · mouse wheel or <kbd>Z</kbd>: turn it · <kbd>X</kbd> cancels`;
+    else if (this.walls?.on) prompt = this.walls.prompt();
     else if (this.decorating) {
       const { kind, color, problem } = this.decorating;
       const dye = DECOR_COLORS[color];
@@ -931,6 +947,10 @@ export class Hud {
       prompt = this.shopOpen() ? '' : upkeepPrompt(sim, sim.waypointBy(me)!, me);
     else if (sim.servable(me)) prompt = `Press <kbd>E</kbd> for a ball, then <kbd>Space</kbd> to jump into it${this.paying('cooperativeSafe')}`;
     else if (me.pickTarget !== null) prompt = 'Picking…';
+    else if (townGate && sim.gateToTurn(me)) {
+      this.gate = townGate.id;
+      prompt = townGate.open ? 'This gate is open for everyone · <kbd>E</kbd>: only for people of the town' : 'This gate opens for people of the town · <kbd>E</kbd>: leave it open for everyone';
+    } else if (townGate && !townGate.open && !townGate.ajar) prompt = `<span class="warn">Closed: this gate opens for people of ${escapeHtml(sim.squareAt(townGate.center)?.town ?? 'the town')}</span>`;
     else if (sim.pickableMushroom(me)) prompt = `Hold <kbd>E</kbd> for ${MUSHROOM_PICK_TIME} s to pick the mushroom: +${this.pickedMushroomPay()} coins`;
     else if (sim.growingFlowers().some((f) => sim.canSee(me, f) && dist(f.pos, me.pos) <= 1.6))
       prompt = 'Hold <kbd>E</kbd> to pick';
@@ -941,7 +961,7 @@ export class Hud {
       if (threat) prompt = `<span class="warn">Careful: ${escapeHtml(threat.name)} has ${weaponWithArticle(threat.item as Weapon)} nearby</span>`;
     }
     // Someone's contract within reach: J, next to what E does here.
-    if (!me.ghost && !this.placing && !me.ritual && !this.shopOpen()) {
+    if (!me.ghost && !this.placing && !this.walls?.on && !me.ritual && !this.shopOpen()) {
       const o = sim.contractsNear(me).find((x) => x.target !== me.id || x.kind === 'protect');
       if (o) prompt = `${prompt ? `${prompt} · ` : ''}<kbd>J</kbd>: ${escapeHtml(o.byName)}'s contract: ${contractTitle(o, me)}, ${contractTerms(o, me)}`;
     }
@@ -963,7 +983,7 @@ export class Hud {
         : `${sim.canLeave(ship) ? '<kbd>X</kbd> climbs down' : `<span class="warn">${sim.world.streamKindAt(ship.pos.x)} below: you cannot climb down</span>`} · ` +
           `${me.ride.seat === 'driver' ? 'you steer, so you cannot shoot' : 'you can shoot from here'} · ` +
           `the zeppelin lasts ${left < 60 ? `<span class="warn">${fmt(left)}</span>` : fmt(left)}, or ${ship.hp <= ZEPPELIN_HP / 3 ? `<span class="warn">${ship.hp}</span>` : ship.hp} more hit${ship.hp === 1 ? '' : 's'}`;
-    } else if (!me.ritual && !this.placing && !this.shopOpen()) {
+    } else if (!me.ritual && !this.placing && !this.walls?.on && !this.shopOpen()) {
       const at = sim.boardable(me);
       const up = at ? undefined : sim.boardableZeppelin(me);
       if (up) {
@@ -980,7 +1000,7 @@ export class Hud {
       }
     }
     // Close to a storm: what Y does. With a kite up, that is all there is to say.
-    const kite = this.placing || me.ritual || this.shopOpen() ? '' : kiteText(sim, me);
+    const kite = this.placing || this.walls?.on || me.ritual || this.shopOpen() ? '' : kiteText(sim, me);
     if (kite) prompt = me.kite !== null || !prompt ? kite : `${prompt} · ${kite}`;
     // A skeleton can do none of all that.
     if (me.bones) prompt = '';
@@ -1678,6 +1698,22 @@ export class Hud {
         for (const p of points) ctx.lineTo(x + (p.x - points[0].x) * s, z + (p.z - points[0].z) * s);
         ctx.stroke();
       }
+    }
+    // Town walls, with the gates in the colour of their banner.
+    if (!me.ghost || all) {
+      ctx.lineCap = 'round';
+      for (const w of sim.walls) {
+        const x = tx(w.a.x);
+        const z = tz(w.a.z);
+        const d = sub(w.b, w.a);
+        ctx.strokeStyle = !w.gate ? '#4a453d' : w.open ? '#5fd457' : '#ff6a4f';
+        ctx.lineWidth = Math.max(1.6 * k, 0.8 * s);
+        ctx.beginPath();
+        ctx.moveTo(x, z);
+        ctx.lineTo(x + d.x * s, z + d.z * s);
+        ctx.stroke();
+      }
+      ctx.lineCap = 'butt';
     }
     // Buildings (for ghosts only the markets), each with the sign of its kind, and a white rim when it is yours.
     for (const shack of sim.shacks) {

@@ -63,6 +63,8 @@ const ROOM = WALL_HALF + PLAYER_RADIUS;
 const ROAD_EDGE = -0.5;
 /** How often it looks whether someone is shut in (seconds). */
 const STUCK_CHECK = 0.5;
+/** For so long (seconds) it goes by what it worked out about where someone can walk to. */
+const WAY_KEPT = 0.5;
 /** Someone who moved further than this in one step did not walk (meters). */
 const LEAP = 2.5;
 
@@ -94,8 +96,8 @@ export class WallRules extends OnSim {
   private net: WallNet | null = null;
   /** Where the living were at the end of the last step, by id: walls keep them on the side they were on. */
   private readonly wallFrom = new Map<number, Vec2>();
-  /** Where everyone can walk to, as worked out at this time. */
-  private readonly ways = new Map<number, { at: number; version: number; parts: Set<number>; shut: Set<number> }>();
+  /** Where everyone can walk to, as worked out for the part of the land they were in. */
+  private readonly ways = new Map<number, { part: number; until: number; version: number; parts: Set<number>; shut: Set<number> }>();
   private stuckCheckAt = 0;
   private herdsCheckedFor = 0;
   private crossings: { key: string; at: number[] } | null = null;
@@ -136,9 +138,11 @@ export class WallRules extends OnSim {
   /** The parts of the land a player can walk to, and the gates that stay shut for them. */
   private wayOf(this: Sim, p: Player) {
     const net = this.wallNet;
+    const part = net.regionAt(p.pos);
     let way = this.ways.get(p.id);
-    if (way?.at !== this.time || way.version !== net.version) {
-      way = { at: this.time, version: net.version, ...net.reach(p.pos, (g) => this.gateOpensFor(p, g)) };
+    // (Whom a gate opens for changes now and then: with a shop built, or when its owner turns it.)
+    if (!way || way.part !== part || way.version !== net.version || this.time >= way.until) {
+      way = { part, until: this.time + WAY_KEPT, version: net.version, ...net.reach(part, (g) => this.gateOpensFor(p, g)) };
       this.ways.set(p.id, way);
     }
     return way;
@@ -232,21 +236,28 @@ export class WallRules extends OnSim {
 
   /** What p would build pointing at a spot: the piece of the ring there, or one that goes on from the end of a wall. */
   wallPlan(this: Sim, p: Player, at: Vec2, gate: boolean): WallPlan {
-    const [there] = this.wallNet.near(at, 1).sort((x, y) => wallDist(x, at) - wallDist(y, at));
-    if (there) return { order: null, problem: null, there };
+    const near = this.wallNet.near(at, 1).sort((x, y) => wallDist(x, at) - wallDist(y, at))[0];
+    const there = near && this.walls.find((w) => w.id === near.id);
     let square: Shack | undefined;
     for (const s of this.shacks) if (s.kind === 'town' && (!square || dist(s.pos, at) < dist(square.pos, at))) square = s;
-    if (!square || !within(square.pos, at, WALL_FAR + 2)) return { order: null, problem: 'walls go around a town square' };
+    if (!square || !within(square.pos, at, WALL_FAR + 2)) return { order: null, problem: 'walls go around a town square', there };
     const gaps = this.ringGaps(square);
     let order: WallOrder | undefined;
-    if (Math.abs(dist(at, square.pos) - WALL_RING) < 2.5) {
-      for (const o of gaps) if (wallDist(o, at) < 2.7 && (!order || wallDist(o, at) < wallDist(order, at))) order = o;
-      if (order && this.fits(order)) order = undefined; // (Something is in the way there: go around it.)
+    if (Math.abs(dist(at, square.pos) - WALL_RING) < 5) {
+      // (Of those within reach that fit, the closest: so walking along the ring closes it.)
+      for (const o of gaps.filter((x) => wallDist(x, at) < 5.5).sort((x, y) => wallDist(x, at) - wallDist(y, at)))
+        if (!this.fits(o)) {
+          order = o;
+          break;
+        }
     }
     if (!order) {
       const ends = looseEnds(this.walls, at, WALL_MAX + 2);
       const from = ends.sort((x, y) => dist(x, at) - dist(y, at))[0];
-      if (!from) return { order: gaps.find((o) => wallDist(o, at) < 2.7) ?? null, problem: 'point at the ring around the town, or at the end of a wall' };
+      if (!from) {
+        const blocked = gaps.find((o) => wallDist(o, at) < 2.7);
+        return { order: blocked ?? null, problem: (blocked && this.fits(blocked)) ?? 'point at the ring around the town, or at the end of a wall', there };
+      }
       const to = [...ends, ...gaps.flatMap((o) => [o.a, o.b])].filter((e) => within(e, at, 1.6) && dist(e, from) >= WALL_MIN && dist(e, from) <= WALL_MAX).sort((x, y) => dist(x, at) - dist(y, at))[0];
       const way = sub(at, from);
       order = { a: from, b: to ?? tidySpot(add(from, scale(way, Math.max(1.5, Math.min(WALL_LENGTH, dist(at, from))) / Math.max(0.01, dist(at, from))))) };
@@ -254,7 +265,7 @@ export class WallRules extends OnSim {
     order = { ...facingTown(order, square.pos), ...(gate || order.gate ? { gate: true as const } : {}) };
     // The piece that closes a ring without a gate is one.
     if (!order.gate && !this.fits(order) && this.wallNet.wouldTrap(order)) order = { ...order, gate: true };
-    return { order, problem: this.wallProblem(p, order) };
+    return { order, problem: this.wallProblem(p, order), there };
   }
 
   /** Why p cannot build this now, in a few words; null when they can. */
@@ -341,10 +352,19 @@ export class WallRules extends OnSim {
     this.log('wallDown', `${p.name} took down ${w.gate ? 'a gate' : 'a piece of wall'}`, 'info', [p.id], wallMiddle(w));
   }
 
+  /** The gate p stands at, if any. */
+  gateBy(this: Sim, p: Player): WallPiece | undefined {
+    if (p.ghost || !this.walls.length) return undefined;
+    const g = this.wallNet.near(p.pos, GATE_NOTICE).filter((w) => w.gate).sort((x, y) => wallDist(x, p.pos) - wallDist(y, p.pos))[0];
+    // (Of a guest, the pieces are new objects whenever something about them changed.)
+    return g && this.walls.find((w) => w.id === g.id);
+  }
+
   /** The gate at hand that p decides about, if any. */
   gateToTurn(this: Sim, p: Player): WallPiece | undefined {
     if (p.ghost || p.ride || !this.walls.length) return undefined;
-    return this.wallNet.near(p.pos, GATE_NOTICE).filter((w) => w.gate && this.decidesOn(p, w)).sort((x, y) => wallDist(x, p.pos) - wallDist(y, p.pos))[0];
+    const g = this.gateBy(p);
+    return g && this.decidesOn(p, g) ? g : undefined;
   }
 
   /** Leaves a gate open for everyone, or only for the people of the town. */
@@ -352,6 +372,7 @@ export class WallRules extends OnSim {
     const g = this.gateToTurn(p);
     if (!g || g.id !== id) return;
     g.open = !g.open;
+    this.ways.clear();
     this.log('gate', `${p.name} ${g.open ? 'left a gate open for everyone' : 'closed a gate to strangers'}`, 'info', [p.id], wallMiddle(g));
   }
 
