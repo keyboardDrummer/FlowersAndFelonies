@@ -124,7 +124,7 @@ It builds where it happens to be. Bots build no vehicle shops or teleporters: th
 - **They go together** to the buildings that are the most worth the walk: another village, or a shop by itself when that is much closer. Not to their own village, or where a member has a building. Whoever is ahead waits. On the way they only fight who comes within 15 m.
 - **They wreck.** There, a devil brings down the nearest building, unless a victim is within 10 m. When nothing is left, the pack moves on to the next place.
 - **The village defends itself.** An armed bot without a quest goes for a devil it sees within 40 m that is within 45 m of its village: 50% of the peaceful and all of the aggressive ones. They give up after 15 seconds without a fresh look.
-- **Its village** is the one where it has a shop, or else where it last bought something. People choose theirs at a town square. Bots do not talk in the town chat.
+- **Its village** is the one where it has a shop, or else where it last bought something. In Frozen Hell bots are in the guild that owns that village's town. A bot that builds a town makes a guild of it, if none owns it yet. Bots do not join other guilds, and do not talk in the guild chat.
 - **It answers the horn.** When someone blows the horn of a watchtower within 45 m of a shop of its village, such a bot that hears it (170 m) goes to the flare, with the same chance, until it is within 10 m or the flare goes out after 25 seconds. A devil it sees on the way comes first. Bots do not build or climb watchtowers themselves.
 - **In a melee** a bot with a friend in the way walks around the enemy until it can strike.
 

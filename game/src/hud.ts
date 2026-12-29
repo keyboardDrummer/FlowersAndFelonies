@@ -1,4 +1,4 @@
-import { squarePrompt } from './townHall';
+import { squarePrompt } from './guildPanel';
 import type { AnyBuilding } from './buildings';
 import type { MonumentDesign } from './sim/monuments';
 import { lookoutPrompt } from './lookout';

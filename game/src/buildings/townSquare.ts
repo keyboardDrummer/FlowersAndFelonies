@@ -50,12 +50,17 @@ export const townSquare = building({
     <h4 id="towns" data-at="towns">Town squares</h4>
     <ul>
       <li>A town square costs <b>${TOWN_COST} coins</b>. Whoever builds it <b>names the town</b>: that name is on its clock tower and on the whole map (see <i>Crystal balls</i>). No two towns have the same name.</li>
+      <li>The town belongs to the <b>guild</b> of whoever builds it, if they are in one (see <i>Guilds</i>).</li>
       <li>Every shop within <b>${TOWN_REACH} m</b> of it earns its owner <b>${pct(TOWN_BOOST - 1)} more</b> on every sale, whoever built the square. Customers pay the same.</li>
-      <li><kbd>E</kbd> at a town square shows who belongs to the town. There you <b>join</b> it, or leave it: you are in one town at a time, and whoever founds one is in it. It costs nothing, and lasts as long as the square stands.</li>
-      <li><kbd>Enter</kbd> <b>talks to your town</b>: everyone in it reads that, wherever they are, and nobody else does. When someone blows the horn of a watchtower close by, the town reads where to look. You can mute people at the square.</li>
       <li>Town squares keep at least <b>${TOWN_GAP} m</b> apart.</li>
       <li>It is a waypoint too: roads run to it just the same (see <i>Roads</i>).</li>
       <li>It comes down like a shack, and pays a devil +${COINS_PER_TOWN}. Lightning does it no harm. The name goes with it.</li>
+    </ul>
+    <h4 id="guilds" data-at="guilds">Guilds</h4>
+    <ul>
+      <li>A <b>guild</b> is a group of people with a name. <kbd>U</kbd> shows yours. <b>Found</b> one anywhere, for free, or <b>join</b> one: go to someone in it, or to the square of a town it owns (<kbd>E</kbd>). You are in one guild at a time.</li>
+      <li>A guild can own towns, and does not need one: it goes on when its last town comes down, and ends when it has neither members nor towns. If you built a town before you found a guild, the guild gets it.</li>
+      <li><kbd>Enter</kbd> <b>talks to your guild</b>: everyone in it reads that, wherever they are. When someone blows the horn of a watchtower close to a town, the guild that owns the town reads where to look. You can mute people with <kbd>U</kbd>.</li>
     </ul>
     `,
   },

@@ -210,9 +210,9 @@ export class ShackRules extends OnSim {
     p.coins -= cost;
     const s = this.placeShack(order.kind, at, order.turn, p, roads.map((r) => r.to.id), monument, town);
     if (gate) s.gate = gate.id;
-    if (s.town && p.isHuman && !p.village) {
-      p.village = s.town;
-      this.tellTown(p, 'founded the town', s.town);
+    if (s.town && this.guildOf(p)) {
+      s.guild = p.guild;
+      this.tellGuild(p, `founded ${s.town}, a town of the guild`, p.guild!);
     }
     if (s.kind === 'crystal' && order.fee !== undefined) s.fee = cleanFee(order.fee);
     const what = !roads.length ? '' : roads.length === 1 ? ' and a road' : ` and ${roads.length} roads`;

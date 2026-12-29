@@ -45,7 +45,7 @@ import { StormRules } from './storms';
 import { SurvivalRules } from './survival';
 import { TotemRules } from './totems';
 import { TownRules } from './towns';
-import { TownsfolkRules } from './townsfolk';
+import { GuildRules } from './guilds';
 import { WarRules } from './war';
 import { WaypointRules } from './waypoints';
 import { ZeppelinRules } from './zeppelins';
@@ -84,7 +84,7 @@ export * from './storms';
 export * from './survival';
 export * from './totems';
 export * from './towns';
-export * from './townsfolk';
+export * from './guilds';
 export * from './types';
 export * from './war';
 export * from './waypoints';
@@ -102,6 +102,7 @@ export const RULES = [
   DuelRules,
   FlowerRules,
   GolfRules,
+  GuildRules,
   HerdRules,
   KeepUpRules,
   KiteRules,
@@ -124,7 +125,6 @@ export const RULES = [
   SurvivalRules,
   TotemRules,
   TownRules,
-  TownsfolkRules,
   WarRules,
   WaypointRules,
   ZeppelinRules,
@@ -143,6 +143,7 @@ export interface AllRules
     DuelRules,
     FlowerRules,
     GolfRules,
+    GuildRules,
     HerdRules,
     KeepUpRules,
     KiteRules,
@@ -165,7 +166,6 @@ export interface AllRules
     SurvivalRules,
     TotemRules,
     TownRules,
-    TownsfolkRules,
     WarRules,
     WaypointRules,
     ZeppelinRules {}

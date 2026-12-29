@@ -80,6 +80,8 @@ export interface Shack {
   village?: string;
   /** A town square only: the name its builder gave the town. */
   town?: string;
+  /** A town square only: the guild that owns the town (id), if any (see rules/guilds.ts). */
+  guild?: number;
   /** A monument only: its size, looks and text. */
   monument?: Monument;
   /** A waypoint only: the older waypoints (ids) its builder ran a road to. Those that are gone no longer count. */

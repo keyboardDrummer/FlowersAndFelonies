@@ -93,9 +93,9 @@ export const PLAYTESTS: Playtest[] = [
     help: 'Coins enough for the biggest monument (Z, then 8), and one of each material built by others, to read, donate to (E) or hack at with your axe.',
   },
   {
-    id: 'town',
-    label: 'Town chat',
-    help: 'You stand at a town square and belong to no town yet. Press E to see who does, and to join. Then Enter talks to everyone in the town. AI players do not answer; invite a friend for that.',
+    id: 'guild',
+    label: 'Guilds',
+    help: 'You stand at the square of a town that a guild of AI players owns. Press E (or U, near someone in it) to see the guild and join it, or found your own. Then Enter talks to everyone in your guild. AI players do not answer; invite a friend for that.',
   },
   {
     id: 'watchtower',
@@ -207,8 +207,8 @@ function setUp(id: string, sim: Sim, opts: PlaytestOptions): PlaytestRun {
       return bikeTest(sim, opts);
     case 'monument':
       return monumentTest(sim, opts);
-    case 'town':
-      return townTest(sim, opts);
+    case 'guild':
+      return guildTest(sim, opts);
     case 'watchtower':
       return watchtowerTest(sim, opts);
     case 'crystal':
@@ -486,14 +486,16 @@ function warTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
   };
 }
 
-// ---- towns ------------------------------------------------------------------------
+// ---- guilds -----------------------------------------------------------------------
 
-/** The villages at war, and you at the square of the nearest, still in no town. */
-function townTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
+/** The villages at war, each with a guild that owns it, and you at the square of the nearest, still in no guild. */
+function guildTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
   const run = warTest(sim, opts);
   const { me } = run;
   const square = sim.shacks.filter((s) => s.kind === 'town').sort((a, b) => dist(a.pos, me.pos) - dist(b.pos, me.pos))[0];
-  me.village = undefined;
+  // (It is a neighbour's, or it would be yours.)
+  for (const s of sim.shacks) if (s.kind === 'town' && s.owner === me.id) s.owner = sim.players.find((p) => p !== me && p.village === s.town)!.id;
+  sim.tendGuilds();
   me.pos = add(square.pos, v(-1.5, -1.5));
   return run;
 }

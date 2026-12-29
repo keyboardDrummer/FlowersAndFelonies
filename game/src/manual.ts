@@ -464,7 +464,8 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <tr><td><kbd>Z</kbd>, then <kbd>1</kbd>–<kbd>9</kbd></td><td>Build: a market, a smithy, a bowyer, a cobbler, a vehicle shop, a waypoint (for roads), a teleporter, a monument of yourself or a town square; <kbd>0</kbd> for decorations, <kbd>-</kbd> for a crystal ball and <kbd>=</kbd> for a watchtower. Then <kbd>F</kbd> or click places it,
         the mouse wheel or <kbd>Z</kbd> turns it (<kbd>Shift</kbd>+<kbd>Z</kbd>: the other way), and <kbd>X</kbd> cancels.</td></tr>
         <tr><td><kbd>Y</kbd></td><td>Close to a storm: put your kite up, or take it down (see <i>Storm kites</i>).</td></tr>
-        <tr><td><kbd>Enter</kbd></td><td>Talk to your town (see <i>Town squares</i>). <kbd>Enter</kbd> again sends it, <kbd>Esc</kbd> closes.</td></tr>
+        <tr><td><kbd>Enter</kbd></td><td>Talk to your guild (see <i>Guilds</i>). <kbd>Enter</kbd> again sends it, <kbd>Esc</kbd> closes.</td></tr>
+        <tr><td><kbd>U</kbd></td><td>Your guild: see who is in it, or join or found one (see <i>Guilds</i>)</td></tr>
         <tr><td><kbd>J</kbd></td><td>Contracts: take one that hangs here, make one, or see how yours are going (see <i>Contracts</i>). Everything in it has a number key.</td></tr>
         <tr><td><kbd>X</kbd></td><td>Close a game's result card.</td></tr>
         <tr><td><kbd>Esc</kbd></td><td>Close a menu, a shack or market, or this manual.</td></tr>
@@ -920,7 +921,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li><b>Pay</b>: each member takes coins from whoever they kill outside the pack, like any devil. What a shack brought down pays is divided over the members alive. A shack of a member pays nothing.</li>
         <li><b>Your pack</b> has a red tag next to the name. Killing one of them pays nothing, and they may take revenge.</li>
         <li><b>Without a pack</b> a kill pays nothing either, and gives your victim the chance of <b>revenge</b>. There is no revenge on a devil for a kill outside the pack.</li>
-        <li><b>Your town</b> is the one you joined at its square (see <i>Town squares</i>). AI players belong to where they have a shop, or else to where they last bought something. It forbids nothing. AI players join packs of their own town (or of someone without one), leave its shops alone, and defend it against devils.</li>
+        <li><b>Your town</b> is the one your guild owns there (see <i>Guilds</i>). Without such a guild it is the one where you have a shop, or else where you last bought something (a village without a town square does not count). It forbids nothing. AI players join packs of their own town (or of someone without one), leave its shops alone, and defend it against devils.</li>
       </ul>
       <h4>Bringing one down</h4>
       <ul>

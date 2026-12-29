@@ -205,6 +205,7 @@ const GROUPS: Record<ListName, 'own' | 'arenas' | 'chats' | 'curses' | 'deer' | 
   glass: 'loose',
   golfBalls: 'golf',
   golfCourses: 'golf',
+  guilds: 'own',
   mushrooms: 'flowers',
   pigeons: 'arenas',
   pyramids: 'own',

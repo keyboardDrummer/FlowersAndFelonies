@@ -680,7 +680,7 @@ export class Music {
         [76, 81, 84, 88, 93].forEach((n, i) => tone(n, i * 0.08, 0.9, 'sine', 0.07));
         break;
       case 'chat':
-        // Two soft drops: someone in your town says something.
+        // Two soft drops: someone in your guild says something.
         [79, 84].forEach((n, i) => tone(n, i * 0.07, 0.12, 'sine', 0.06));
         break;
       case 'found':
