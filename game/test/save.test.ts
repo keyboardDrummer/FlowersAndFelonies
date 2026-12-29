@@ -68,7 +68,7 @@ describe('a saved world', () => {
       decorGrid: 'worked out', decorSweep: 'worked out', roadNet: 'worked out',
       duelFriends: 'the call has to be made again', grabbing: 'a key held down', jumpAsked: 'a key held down', robbing: 'a key held down', unloading: 'a key held down',
       herdWays: 'for a moment', justHid: 'for a moment', steeredAt: 'for a moment', volleys: 'for a moment', warCheckAt: 'for a moment',
-      players: 'saved', results: 'saved', time: 'saved', events: 'not told again',
+      membersAway: 'saved', players: 'saved', results: 'saved', time: 'saved', events: 'not told again',
     };
     const known = new Set([...Object.keys(LISTS), ...Object.keys(IDS), ...Object.keys(sim.counters()), ...KEPT, ...Object.keys(fine)]);
     // A new field that is not here: add it to `kept` in its rules if it matters when a world is opened again after a day, and to this list if not.

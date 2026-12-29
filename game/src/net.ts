@@ -29,6 +29,7 @@ import { AIDirector, Personality } from './sim/ai';
 import { Rng } from './sim/math';
 import { balanceBots, playersIn } from './sim/roster';
 import { isValidBuild, SeekKind, Skills } from './sim/skills';
+import { isSecret } from './secrets';
 import { sanitizeWardrobe, Wardrobe } from './sim/cosmetics';
 import { DEER_SPEED } from './sim/herding';
 import { ZEPPELIN_TOP } from './sim/zeppelin';
@@ -140,6 +141,8 @@ export interface Hello {
   client?: string;
   /** The player's friend tag (see friends.ts). */
   tag?: string;
+  /** Their secret in this saved world, if they have played in it before (see secrets.ts). */
+  secret?: string;
 }
 
 type GuestMessage =
@@ -168,7 +171,21 @@ type HostMessage =
   /** The host's tab went into the background, which stops the game, or came back. */
   | { t: 'away'; away: boolean }
   /** The host stops; this guest (client id) takes over. */
-  | { t: 'handoff'; to: string };
+  | { t: 'handoff'; to: string }
+  /** To one guest only: this is a saved world, and (when they are new in it) their secret there. */
+  | { t: 'member'; world: string; secret?: string }
+  /** This player goes on in another tab or browser. */
+  | { t: 'elsewhere' };
+
+/** The members of a saved world: a player who comes back is known by their secret, and by nothing else. */
+export interface Members {
+  /** The name of the world. */
+  world: string;
+  /** The player (id) with this secret. */
+  whoHas(secret: string): number | undefined;
+  /** Makes a player a member, and gives the secret for their browser to keep. */
+  welcome(p: { id: number; name: string }): string;
+}
 
 /** Who is in a public game and who hosts it; part of the state every guest receives. */
 export interface SessionMeta {
@@ -223,10 +240,16 @@ export function peerOptions(): PeerOptions {
 
 /** The URL a friend opens to join, keeping any custom signaling server settings. */
 export function inviteLink(code: string) {
+  const url = new URL(homeLink());
+  url.searchParams.set('join', code);
+  return url.toString();
+}
+
+/** The start screen, keeping the same settings. */
+export function homeLink() {
   const url = new URL(location.href);
   const keep = ['peerHost', 'peerPort', 'peerPath', 'peerSecure', 'peerKey'];
   for (const k of [...url.searchParams.keys()]) if (!keep.includes(k)) url.searchParams.delete(k);
-  url.searchParams.set('join', code);
   url.hash = '';
   return url.toString();
 }
@@ -325,6 +348,8 @@ export class Host {
   private readonly rng = new Rng((Math.random() * 1e9) | 0);
   private handingOff = false;
   readonly meta: SessionMeta;
+  /** Set for a saved world: see keepFor. */
+  private members: Members | null = null;
   /** 0..1: how often guests' connections could not keep up lately (the host's upload is too slow). */
   trouble = 0;
   /** Bytes per second sent, averaged. */
@@ -360,6 +385,15 @@ export class Host {
     let n = 0;
     for (const c of this.conns.values()) if (c.client) n++;
     return n;
+  }
+
+  /** From now on this is a saved world: whoever is there becomes a member, and whoever leaves is only away. */
+  keepFor(members: Members) {
+    this.members = members;
+    for (const [conn, c] of this.conns) {
+      const p = c.id === undefined ? undefined : this.sim.player(c.id);
+      if (p) send(conn, frames({ t: 'member', world: members.world, secret: members.welcome(p) } satisfies HostMessage));
+    }
   }
 
   /** Humans in the game, the host included, and those expected back. */
@@ -453,7 +487,8 @@ export class Host {
   private removeHuman(client: string, id: number) {
     this.expected.delete(client);
     delete this.meta.humans[client];
-    this.sim.removePlayer(id);
+    if (this.members) this.sim.goAway(id);
+    else this.sim.removePlayer(id);
     if (this.opts.crowd && this.opts.ai) balanceBots(this.sim, this.opts.ai, this.opts.crowd, this.rng);
   }
 
@@ -477,7 +512,30 @@ export class Host {
       setTimeout(() => conn.close(), 500);
       return;
     }
-    const client = typeof msg.client === 'string' && msg.client ? msg.client.slice(0, 32) : `anon-${Math.random().toString(36).slice(2)}`;
+    const anyone = () => `anon-${Math.random().toString(36).slice(2)}`;
+    let client = typeof msg.client === 'string' && msg.client ? msg.client.slice(0, 32) : anyone();
+    if (this.members && client !== this.opts.clientId) {
+      const known = isSecret(msg.secret) ? this.members.whoHas(msg.secret) : undefined;
+      // Playing in another tab, or on a connection that we did not notice was gone: the newest one goes on.
+      for (const [other, o] of known === undefined ? [] : this.conns) {
+        if (other === conn || o.id !== known) continue;
+        if (other.open) send(other, frames({ t: 'elsewhere' } satisfies HostMessage));
+        delete this.meta.humans[o.client!];
+        o.client = undefined;
+        this.conns.delete(other);
+        setTimeout(() => other.close(), 500);
+      }
+      // (A client id is known to all, so it opens nothing here.)
+      if (this.meta.humans[client] !== undefined) client = anyone();
+      const back = known === undefined || known === this.opts.selfId ? undefined : this.sim.account(known);
+      if (back && this.humanCount < this.opts.maxHumans) {
+        if (!this.sim.player(back.id)) {
+          this.sim.comeBack(back.id);
+          this.sim.log('join', `${back.name} is back`, 'info', [back.id]);
+        }
+        this.meta.humans[client] = back.id;
+      }
+    }
     if (client === this.opts.clientId) {
       // This browser, connecting to itself.
       conn.close();
@@ -492,6 +550,7 @@ export class Host {
       }
     }
     let p = this.meta.humans[client] !== undefined ? this.sim.player(this.meta.humans[client]) : undefined;
+    const newcomer = !p;
     if (p) {
       this.expected.delete(client);
       // Back after a host switch or a dropped connection: same player, same coins.
@@ -511,7 +570,8 @@ export class Host {
         isHuman: true,
         pos: this.opts.spawnNear(),
         // The guest's coins and clothes from earlier games. Trusted, like everything a guest sends in this prototype.
-        wardrobe: sanitizeWardrobe(msg.wardrobe),
+        // (Not in a saved world: what people have there, they got there.)
+        wardrobe: sanitizeWardrobe(this.members ? null : msg.wardrobe),
         ...(isTag(msg.tag) ? { tag: msg.tag } : {}),
       });
       this.sim.log('join', `${name} joined the game`, 'info', [p.id]);
@@ -522,6 +582,7 @@ export class Host {
     c.id = p.id;
     c.since = performance.now();
     reply({ t: 'welcome', worldSeed: this.sim.world.seed, zone: this.sim.world.zone.id, id: p.id });
+    if (this.members) reply({ t: 'member', world: this.members.world, ...(newcomer ? { secret: this.members.welcome(p) } : {}) });
     if (!this.prev) this.prev = this.wire();
     reply({ t: 'f', s: this.seq, w: this.prev });
     if (document.hidden) reply({ t: 'away', away: true });
@@ -724,7 +785,7 @@ export class JoinError extends Error {
 }
 
 /** Why a guest lost its game: the host closed or went quiet, or handed over to someone (client id). */
-export type Lost = { why: 'closed' | 'silent' } | { why: 'handoff'; to: string };
+export type Lost = { why: 'closed' | 'silent' | 'elsewhere' } | { why: 'handoff'; to: string };
 
 export class Guest {
   private peer: Peer | null = null;
@@ -755,6 +816,10 @@ export class Guest {
   /** The host's tab is in the background: the game stands still until it is back. */
   hostAway = false;
   onLost: (lost: Lost) => void = () => {};
+  /** The name of the saved world this is, if it is one. */
+  world: string | null = null;
+  /** We are new in this saved world: this secret makes us the same player the next time. */
+  onSecret: (secret: string, world: string) => void = () => {};
 
   /** @param watch Treat a host that is silent for 5 seconds as gone (public games). */
   constructor(private readonly watch = false) {}
@@ -866,6 +931,11 @@ export class Guest {
     } else if (msg.t === 'ping') this.send({ t: 'pong', at: msg.at, stats: localStats() });
     else if (msg.t === 'away') this.hostAway = msg.away;
     else if (msg.t === 'handoff') this.lose({ why: 'handoff', to: msg.to });
+    else if (msg.t === 'elsewhere') this.lose({ why: 'elsewhere' });
+    else if (msg.t === 'member') {
+      this.world = String(msg.world);
+      if (isSecret(msg.secret)) this.onSecret(msg.secret, this.world);
+    }
   }
 
   /** Draws into this sim from now on (with what has arrived so far). */

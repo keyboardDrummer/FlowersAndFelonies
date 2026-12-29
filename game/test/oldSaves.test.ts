@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest';
+import { sha256 } from '../src/secrets';
 import {
   openSave,
   parseSave,
@@ -14,7 +15,17 @@ import {
 const examples = import.meta.glob<string>('./saves/*.json', { query: '?raw', import: 'default', eager: true });
 
 it('there is an example of every format', () => {
-  expect(Object.keys(examples).sort()).toEqual(Array.from({ length: SAVE_FORMAT }, (_, i) => `./saves/format${i + 1}.json`));
+  for (let n = 1; n <= SAVE_FORMAT; n++) expect(Object.keys(examples)).toContain(`./saves/format${n}.json`);
+});
+
+it('a friend in a world of an earlier version is still known by their secret, with what is theirs', () => {
+  const save = parseSave(examples['./saves/format1-friends.json']);
+  const { sim } = openSave(save);
+  const kim = save.members.find((m) => m.key === sha256('0123456789abcdef0123456789abcdef'))!;
+  expect(sim.absent).toEqual([{ id: kim.id, name: 'Kim' }]);
+  const back = sim.comeBack(kim.id)!;
+  expect([back.coins, back.carried, back.outfit.hat]).toEqual([777, 'spear', 'beanie']);
+  expect(sim.shacks.filter((s) => s.owner === back.id).map((s) => s.kind)).toEqual(['fun']);
 });
 
 for (const [file, text] of Object.entries(examples))
