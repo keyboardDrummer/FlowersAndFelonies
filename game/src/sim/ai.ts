@@ -72,6 +72,7 @@ import { bestShop, Keeper } from './keepers';
 import { Forager } from './forager';
 import { Golfer } from './golfer';
 import { Kiter } from './kiter';
+import { Mason, MasonLead } from './mason';
 import { Trader } from './trader';
 import {
   DEFEND_CHASE,
@@ -611,7 +612,7 @@ export const KEEPUP_REREAD = 0.6;
 /** How much earlier than the last possible moment a bot with sharp reflexes jumps (seconds, on top of a little chance). */
 export const KEEPUP_JUMP_MARGIN = 0.06;
 
-type Mode = 'herd' | 'mushroom' | 'steal' | 'hunt' | 'totem' | 'devil' | 'angel' | 'ghost' | 'range' | 'shoot' | 'ball' | 'crown' | 'golf' | 'hide' | 'survive' | 'gang' | 'arm' | 'shoe' | 'shop' | 'keep' | 'kite' | 'decorate' | 'contract' | 'guard' | 'mark' | 'defend' | 'carry' | 'bandit';
+type Mode = 'herd' | 'mushroom' | 'steal' | 'hunt' | 'totem' | 'devil' | 'angel' | 'ghost' | 'range' | 'shoot' | 'ball' | 'crown' | 'golf' | 'hide' | 'survive' | 'gang' | 'arm' | 'shoe' | 'shop' | 'keep' | 'kite' | 'decorate' | 'contract' | 'guard' | 'mark' | 'defend' | 'carry' | 'bandit' | 'wall';
 
 // ---- contracts players make for each other (see contracts.ts) ---------------------------
 
@@ -762,6 +763,8 @@ export class BotBrain {
   /** Brings crates of goods from town to town, and robs those who do. */
   readonly trader: Trader;
   readonly golfer: Golfer;
+  /** Builds the walls of its town, with others, and turns the gates. */
+  readonly mason: Mason;
   /** Decorates, if it is creative. */
   readonly decorator: Decorator;
   /** Plays the bone curse, as a skeleton or as someone who sees one. */
@@ -776,6 +779,8 @@ export class BotBrain {
   shortages: () => ShackKind[] = () => [];
   /** Tells the director at once that this bot builds one, so no other does too (set by the director). */
   onBuild: (kind: ShackKind) => void = () => {};
+  /** Which towns get walls: the same for all bots of a game. */
+  masonLead!: () => MasonLead;
   /** Tells the director at once where this bot now heads, so bots choosing at the same moment do not all flock to one spot. */
   headsFor: (from: Goal | null, to: Goal | null) => void = () => {};
   /** Whether someone plays keep-up at a field: a human there, or a bot that has it as its goal (set by the director). */
@@ -901,6 +906,7 @@ export class BotBrain {
     this.forager = new Forager(this, new Rng(player.id * 6151 + 11), lean(MUSHROOM_WISH, this.personality));
     this.kiter = new Kiter(this, new Rng(player.id * 7907 + 5));
     this.trader = new Trader(this, new Rng(player.id * 7877 + 9));
+    this.mason = new Mason(this);
     this.golfer = new Golfer(this, new Rng(player.id * 7883 + 11));
     this.decorator = new Decorator(this, new Rng(player.id * 7901 + 7));
     this.bones = new BoneBot(this, new Rng(player.id * 7873 + 13));
@@ -995,6 +1001,11 @@ export class BotBrain {
       case 'kite': {
         const to = this.kiter.work(input);
         if (to) this.moveTo(input, to, dist(p.pos, to) > 20 && p.stamina > 1.5);
+        break;
+      }
+      case 'wall': {
+        const to = this.mason.work(input);
+        if (to) this.moveTo(input, to, dist(p.pos, to) > 15 && p.stamina > 1.5);
         break;
       }
       case 'carry': {
@@ -1518,6 +1529,7 @@ export class BotBrain {
     if (this.trader.wants(!this.shooting && this.freeForErrand(), false)) return 'carry';
     // A storm near its shops, or someone at a storm who needs a hand.
     if (this.kiter.wants(!this.shooting && this.freeForErrand())) return 'kite';
+    if (this.mason.wants(!this.shooting && this.freeForErrand())) return 'wall';
     if (this.keeper.busy && this.keeper.wants(!this.shooting && this.freeForErrand(), false)) return 'keep';
     if (this.decorator.busy && this.decorator.wants(!this.shooting && this.freeForErrand(), false)) return 'decorate';
     if (this.shooting) {
@@ -4038,6 +4050,7 @@ export class AIDirector {
   readonly nav: NavGrid;
   /** Where the packs of devils go. */
   readonly packs = new PackLead(this);
+  readonly masons = new MasonLead(this);
   /** Whether bots make and take contracts for each other (off: to measure what those do). */
   contractsOn = true;
 
@@ -4138,6 +4151,7 @@ export class AIDirector {
     const strip = () => this.sim.world.stripAt(brain.player.pos);
     brain.shortages = () => this.shortages[strip()] ?? [];
     brain.makesContracts = () => this.contractsOn;
+    brain.masonLead = () => this.masons;
     brain.onBuild = (kind) => {
       const k = strip();
       if (this.shortages[k]) this.shortages[k] = this.shortages[k].filter((x) => x !== kind);
@@ -4168,6 +4182,7 @@ export class AIDirector {
       this.countCrowds();
       this.organizeGangs();
       this.packs.update();
+      this.masons.update();
       this.countShacks();
     }
     this.teamTimer -= dt;
