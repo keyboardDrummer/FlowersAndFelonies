@@ -291,6 +291,7 @@ small, .small { color: #56644d; font-size: 12px; }
 #worlds h3 { margin: 4px 0 6px; }
 #worlds p { margin: 6px 0; }
 #worlds.none { display: none; border: 0; padding: 0; }
+#menu.known label:has(#name), #menu.known .skills { display: none; }
 #menu.private #worlds.none { display: block; }
 #worlds.none h3, #worlds.none #world-list { display: none; }
 #world-list { list-style: none; padding: 0; margin: 0; }

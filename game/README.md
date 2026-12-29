@@ -67,7 +67,13 @@ seconds and when the tab closes, and the start screen lists it under **Your worl
   time for that, so it leaves its last state in localStorage, which is moved to IndexedDB the next time. The save that a world was last
   opened from is kept too, and one that cannot be opened is never overwritten. Only one tab can have a world open. Browsers can clear all this (Safari after a week without a visit), so the game asks them not to,
   and a world can be downloaded as a file and loaded on another computer. Previews of pull requests have worlds of their own.
-- Coins and clothes stay in their world: from the first save on, they do not go to your other games.
+- Coins and clothes stay in their world: from the first save on, they do not go to your other games, and whoever joins later starts with 0 coins.
+- The invite link stays the same. Once friends were invited, the world opens for them by itself whenever its host continues it.
+- Friends come back as the same players. The host gives each a random secret for that world (`src/secrets.ts`), sent to nobody else; their browser
+  keeps it, and the save has only a hash. The client id and the friend tag prove nothing, as all guests see them.
+- A member who is not there (`src/sim/rules/members.ts`) is out of the game, but the host keeps them as they were. What they did with others (a duel, contracts,
+  goods they carried, a quest) ends as for anyone who leaves. Their buildings stay; upkeep comes out of their coins, and what their shops earn goes to them. Use
+  `account(id)` for whoever pays or earns, and `belongs(id)` to ask whether an owner is still around; `player(id)` is only for who is there.
 
 ### Who hosts a public game
 
@@ -632,7 +638,7 @@ bird in flight, and it takes up to 0.8 s extra to line up the next one, so human
 - `src/sim/rules/waypoints.ts`, `src/waypoint.ts`: the upkeep of waypoints, and its window.
 - `src/buildings/`: every kind of building in a file of its own: its price and rules, what bots do with it, its place in the menus, on the map and in the manual, and what it sells; next to it (`.model.ts`) how it looks. To add a building, write those two files and add a line to `index.ts` and to `models.ts`.
 - `src/net.ts`: browser-hosted multiplayer over WebRTC.
-- `src/save.ts`, `src/worldStore.ts`, `src/keeper.ts`, `src/worlds.ts`: saved worlds: what is in a save, where it is kept, when it is written, and what you see of it.
+- `src/save.ts`, `src/worldStore.ts`, `src/keeper.ts`, `src/worlds.ts`, `src/secrets.ts`: saved worlds: what is in a save, where it is kept, when it is written, what you see of it, and how friends are known again.
 - `src/audio.ts`: generated music and sound effects (Web Audio, no audio files). Each song is a style (chords, scale, instruments, drum patterns) in `src/songs.ts`; the music speeds up and adds drums during a hunt, and gets more urgent in the last 15 seconds of your own hunt.
 - `src/hud.ts`, `src/input.ts`, `src/main.ts`: overlay, controls and the game loop.
 - `test/sim.test.ts`, `test/pigeons.test.ts`, `test/shop.test.ts`: rule tests and headless AI games (`npm test`).

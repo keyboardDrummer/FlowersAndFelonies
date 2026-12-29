@@ -16,15 +16,8 @@ import { BUILD_ID, makeSnapshot, SessionMeta } from './net';
 import { carryOn } from './session';
 import { AIDirector, Personality } from './sim/ai';
 import { isBoot } from './sim/boots';
-import { PLAYER_RADIUS } from './sim/constants';
 import { sanitizeWardrobe } from './sim/cosmetics';
-import {
-  isPos,
-  Rng,
-  v,
-  Vec2,
-  wrap,
-} from './sim/math';
+import { isPos, v, wrap } from './sim/math';
 import { cleanText } from './sim/monuments';
 import { fallbackPersonality } from './sim/roster';
 import {
@@ -55,6 +48,8 @@ export interface Member {
   name: string;
   /** When they last played (ms since 1970). */
   at: number;
+  /** The hash of the secret that their browser has (see secrets.ts). The host needs none. */
+  key?: string;
 }
 
 /** What tells one saved world from another. */
@@ -66,7 +61,11 @@ export interface WorldCard {
   zone: WorldId;
   createdAt: number;
   members: Member[];
+  /** Friends were invited, so it opens for them by itself. */
+  shared?: boolean;
 }
+/** Only what is on the card, of a save or a world in the list. */
+export const cardOf = ({ id, code, name, zone, createdAt, members, shared }: WorldCard): WorldCard => ({ id, code, name, zone, createdAt, members, shared: !!shared });
 
 type Thing = Record<string, unknown>;
 
@@ -77,6 +76,8 @@ export interface SavedState extends Partial<Record<ListName, Thing[]>> {
   counters?: SimCounters;
   /** The AI players, by player id: their personalities, and in the mixed world the square they stay in. */
   bots?: Record<number, { personality: Partial<Personality>; home?: number }>;
+  /** The members who were not there (see sim/rules/members.ts), and when in the game they left. */
+  members?: { player: Thing; leftAt: number }[];
   /** The fields in KEPT; Maps as lists of pairs. */
   kept?: Record<string, unknown>;
 }
@@ -131,6 +132,7 @@ function saveState(sim: Sim, ai: AIDirector): SavedState {
   return {
     ...(snap as unknown as SavedState),
     counters: sim.counters(),
+    members: [...sim.membersAway.values()].map(({ player: { input: _, ...player }, leftAt }) => ({ player: player as unknown as Thing, leftAt })),
     bots: Object.fromEntries(ai.brains.map((b) => [b.player.id, { personality: b.personality, home: b.home }])),
     kept: Object.fromEntries(KEPT.map((k) => [k, fields[k] instanceof Map ? [...fields[k]] : fields[k]])),
   };
@@ -165,6 +167,7 @@ export function parseSave(text: string): WorldSave {
   if ((s.format as number) > SAVE_FORMAT) throw new SaveError('newer', 'This world was saved by a newer version of the game. Reload the page to get the latest version.');
   for (let n = s.format as number; n < SAVE_FORMAT; n++) s = UPDATES[n](s);
   const { id, code, zone, seed, host, state } = s;
+  const key = (m: Thing) => (typeof m.key === 'string' && /^[0-9a-f]{64}$/.test(m.key) ? { key: m.key } : {});
   if (!isWorldId(zone)) throw new SaveError('broken', 'This world is in a zone that the game no longer has.');
   const ok = typeof id === 'string' && /^[\w-]{1,64}$/.test(id) && typeof code === 'string' && /^[a-z0-9]{4,32}$/.test(code) && Number.isFinite(seed) && Number.isInteger(host);
   if (!ok || !isThing(state) || !isTime(state.time) || !things(state.players).some((p) => p.id === host)) throw new SaveError('broken', 'This save is damaged: parts of it are missing.');
@@ -174,7 +177,8 @@ export function parseSave(text: string): WorldSave {
     build: String(s.build),
     savedAt: isTime(s.savedAt) ? s.savedAt : 0,
     createdAt: isTime(s.createdAt) ? s.createdAt : 0,
-    members: things(s.members).flatMap((m) => (Number.isInteger(m.id) ? [{ id: m.id as number, name: cleanText(m.name, 24) || 'Someone', at: isTime(m.at) ? m.at : 0 }] : [])),
+    members: things(s.members).flatMap((m) => (Number.isInteger(m.id) ? [{ id: m.id as number, name: cleanText(m.name, 24) || 'Someone', at: isTime(m.at) ? m.at : 0, ...key(m) }] : [])),
+    shared: !!s.shared,
   };
 }
 
@@ -183,6 +187,7 @@ export function parseSave(text: string): WorldSave {
  * made or have: that is never thrown away, only what no longer exists (see MENDS).
  */
 const GROUPS: Record<ListName, 'own' | 'arenas' | 'curses' | 'deer' | 'flowers' | 'golf' | 'loose' | 'storms' | 'totems'> = {
+  absent: 'own',
   arrows: 'loose',
   bikes: 'own',
   blooms: 'flowers',
@@ -273,13 +278,15 @@ function open(save: WorldSave, allAfresh: boolean): OpenWorld {
     list.splice(0, list.length, ...kept);
   }
   for (const p of things(state.players)) sim.players.push(...mendPlayer(sim, p));
+  sim.absent = [];
+  for (const m of things(state.members)) if (isThing(m.player)) for (const p of mendPlayer(sim, m.player)) sim.putAway(p, isTime(m.leftAt) ? m.leftAt : state.time);
   sim.results.push(...(things(state.results) as unknown as Sim['results']));
   keepHidden(sim, state.kept ?? {});
 
   const me = sim.player(save.host);
   if (!me) throw new Error('the host is not in it');
-  // The players who are not back yet leave, as they would have otherwise.
-  const meta: SessionMeta = { host: 'me', humans: { me: me.id }, succession: [], crowd: 0, record: {} };
+  // (All humans: they are only set aside, below.)
+  const meta: SessionMeta = { host: 'me', humans: Object.fromEntries(sim.players.flatMap((p) => (p.isHuman ? [[p.id, p.id]] : []))), succession: [], crowd: 0, record: {} };
   const bots = Object.fromEntries(Object.entries(state.bots ?? {}).map(([id, b]) => [id, { ...fallbackPersonality(Number(id)), reflex: undefined, ...b?.personality }]));
   const ai = carryOn(sim, me, meta, state.counters, bots);
   // (They stay in the square that is theirs, wherever they were for a moment.)
@@ -287,6 +294,8 @@ function open(save: WorldSave, allAfresh: boolean): OpenWorld {
   // Totems of a kind that this world did not have yet.
   if (!afresh.has('totems')) for (const t of fresh) if (!things(state.totems).some((x) => x.kind === t.kind)) sim.totems.push({ ...t, id: sim.nextTotemId++ });
   tidy(sim, newLand);
+  // The friends who were there when it closed are not back yet.
+  for (const p of [...sim.players]) if (p.isHuman && p !== me) sim.goAway(p.id, false);
   return { sim, ai, me, newLand, afresh: [...afresh], leftOut };
 }
 
@@ -354,13 +363,7 @@ function tidy(sim: Sim, newLand: boolean) {
   // The map may have another size, too.
   for (const s of sim.shacks) s.pos = wrap(s.pos);
   for (const x of [...sim.dropped, ...sim.crates, ...sim.zeppelins]) x.pos = wrap(x.pos);
-  for (const b of sim.bikes) b.pos = dryLand(sim, b.pos);
-  for (const p of sim.players) p.pos = p.ride ? wrap(p.pos) : dryLand(sim, p.pos);
+  for (const b of sim.bikes) b.pos = sim.openGround(wrap(b.pos));
+  for (const p of sim.players) p.pos = p.ride ? wrap(p.pos) : sim.openGround(wrap(p.pos));
   for (const s of sim.storms) Object.assign(s, { from: wrap(s.from), to: wrap(s.to) });
-}
-
-/** The open ground closest to a spot: the spot itself, if you can stand there. */
-export function dryLand(sim: Sim, at: Vec2): Vec2 {
-  const pos = sim.landing(wrap(at));
-  return sim.world.blocked(pos) || sim.world.obstaclesNear(pos, PLAYER_RADIUS).length ? sim.world.findLand(new Rng(rand()), pos, 0, 80) : pos;
 }

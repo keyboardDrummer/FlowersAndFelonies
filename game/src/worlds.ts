@@ -2,6 +2,7 @@
 import { escapeHtml } from './buildings/format';
 import { OPEN_ELSEWHERE, OwnGame, WorldKeeper } from './keeper';
 import {
+  cardOf,
   OpenWorld,
   parseSave,
   SaveError,
@@ -151,8 +152,7 @@ export class WorldList {
       try {
         const old = (await storedWorlds()).find((w) => w.id === save.id);
         if (old && !confirm(`“${old.name}” is in this browser already, last played ${when(old.savedAt)}. Replace it with the one from the file, last played ${when(save.savedAt)}?`)) return;
-        const { id, code, name, zone, createdAt, members, savedAt } = save;
-        await addWorld({ id, code, name, zone, createdAt, members, savedAt }, text, '');
+        await addWorld({ ...cardOf(save), savedAt: save.savedAt }, text, '');
       } finally {
         free();
       }
@@ -174,6 +174,8 @@ export class WorldPanel {
   constructor(
     private readonly game: OwnGame,
     private readonly code: string,
+    /** Called when the game becomes a saved world. */
+    private readonly onKeep: (keeper: WorldKeeper) => void,
   ) {
     const form = $<HTMLFormElement>('world-form');
     const name = $<HTMLInputElement>('world-name');
@@ -218,6 +220,7 @@ export class WorldPanel {
   keep(keeper: WorldKeeper, note = '') {
     this.keeper = keeper;
     this.note = note;
+    this.onKeep(keeper);
     $('world-save').hidden = true;
     this.render();
   }

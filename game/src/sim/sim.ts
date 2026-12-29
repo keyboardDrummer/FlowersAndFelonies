@@ -234,15 +234,20 @@ export class Sim {
   }
 
   /** A player leaves (for example a multiplayer guest disconnects). */
-  removePlayer(id: number, announce = true) {
-    const p = this.player(id);
-    if (!p) return;
+  /** Ends what p does with others, because they leave. */
+  settle(p: Player) {
     const foe = this.duelFoe(p);
     if (foe) this.finishDuel(p, foe, null, `${p.name} left`);
     this.duelFriends.delete(p.id);
     this.leaveContracts(p);
-    this.leaveUpkeep(p);
     this.dropCrate(p, true);
+  }
+
+  removePlayer(id: number, announce = true) {
+    const p = this.player(id);
+    if (!p) return;
+    this.settle(p);
+    this.leaveUpkeep(p);
     this.players.splice(this.players.indexOf(p), 1);
     if (announce) this.log('leave', `${p.name} left`, 'info', []);
   }

@@ -26,6 +26,7 @@ import { GolfRules } from './golf';
 import { HerdRules } from './herding';
 import { KeepUpRules } from './keepUp';
 import { KiteRules } from './kites';
+import { MemberRules } from './members';
 import { MonumentRules } from './monuments';
 import { MovementRules } from './movement';
 import { MushroomRules } from './mushrooms';
@@ -62,6 +63,7 @@ export * from './golf';
 export * from './herding';
 export * from './keepUp';
 export * from './kites';
+export * from './members';
 export * from './monuments';
 export * from './movement';
 export * from './mushrooms';
@@ -99,6 +101,7 @@ export const RULES = [
   HerdRules,
   KeepUpRules,
   KiteRules,
+  MemberRules,
   MonumentRules,
   MovementRules,
   MushroomRules,
@@ -137,6 +140,7 @@ export interface AllRules
     HerdRules,
     KeepUpRules,
     KiteRules,
+    MemberRules,
     MonumentRules,
     MovementRules,
     MushroomRules,
