@@ -297,7 +297,7 @@ fizzles), and the totem moves elsewhere for 120 s. For 5 minutes, every 5 s, eve
 10 coins (more in dangerous zones), once however many nobles are close, and the nobles share it equally. No new coins are made: with nobody around, nobles earn nothing.
 The dead, skeletons, other zones and passengers of a zeppelin pay nothing.
 Nobles wear a crown and cannot sneak, and everyone always sees where they are: a beam of light stands over them, and they are on everyone's
-compass and map. Whoever pays is told so. Dying puts a noble out, the others carry on. Anyone outside the group who kills a noble takes twice what the taxes brought that noble
+compass. Whoever pays is told so. Dying puts a noble out, the others carry on. Anyone outside the group who kills a noble takes twice what the taxes brought that noble
 so far, or all they have if that is less, with or without a quest (a devil gets its kill on top); killing a fellow noble pays nothing. A nobility totem is a quest totem
 for the finding spell (T, then 5).
 
