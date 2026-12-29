@@ -331,6 +331,7 @@ small, .small { color: #56644d; font-size: 12px; }
 #build-menu .price { display: block; font-size: 13px; }
 #build-menu .about { min-height: 2.8em; line-height: 1.4; margin: 10px 0 0; }
 #build-menu .warn { color: #c62828; }
+@media (min-width: 801px) { #build-menu { width: 760px; } #build-menu .grid { grid-template-columns: repeat(4, 1fr); } }
 @media (max-width: 600px) { #build-menu .grid { grid-template-columns: repeat(2, 1fr); } }
 @media (max-width: 380px) { #build-menu .grid { grid-template-columns: 1fr; } }
 #ritual-menu .note { margin: 6px 0; color: #6b6b5a; }
@@ -360,6 +361,18 @@ small, .small { color: #56644d; font-size: 12px; }
 #crystal button { flex: 1; font: inherit; font-weight: bold; white-space: nowrap; cursor: pointer; padding: 6px 4px; border: 1px solid #4b2a8c; border-radius: 8px; background: #fff; color: #4b2a8c; }
 #crystal .buy { background: #4b2a8c; color: #fff; }
 #crystal button:disabled { background: #ccc; border-color: #ccc; color: #777; cursor: default; }
+/* A revival totem of your own: who may use it, and its price. */
+#reviver { display: none; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(400px, calc(100vw - 32px)); max-height: 88vh; overflow: auto; box-sizing: border-box; background: rgba(255,253,246,0.97); border: 3px solid #1c7486; border-radius: 16px; padding: 12px 18px 8px; box-shadow: 0 10px 40px rgba(50,20,90,0.35); pointer-events: auto; z-index: 20; animation: slide-in 0.2s ease-out; }
+#reviver .head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+#reviver h2 { margin: 0; color: #1c7486; font-size: 20px; overflow-wrap: anywhere; }
+#reviver .coins { color: #b47d00; font-size: 16px; white-space: nowrap; }
+#reviver p { margin: 8px 0; }
+#reviver .small { font-size: 12px; color: #6b6b5a; }
+#reviver .row { display: flex; gap: 6px; }
+#reviver button { flex: 1; font: inherit; font-weight: bold; white-space: nowrap; cursor: pointer; padding: 6px 4px; border: 1px solid #1c7486; border-radius: 8px; background: #fff; color: #1c7486; }
+#reviver .buy { background: #1c7486; color: #fff; }
+#reviver button:disabled { background: #ccc; border-color: #ccc; color: #777; cursor: default; }
+#reviver .chosen { background: #1c7486; color: #fff; }
 
 /* The weapon shack: iron and fire instead of the ghost market's violet. */
 #shack { border-color: #e0662a; box-shadow: 0 10px 40px rgba(90,30,0,0.35); }

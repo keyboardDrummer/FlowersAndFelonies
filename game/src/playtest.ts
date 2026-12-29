@@ -99,6 +99,11 @@ export const PLAYTESTS: Playtest[] = [
     help: 'You stand at the square of a town that a guild of AI players owns. Press E (or U, near someone in it) to see the guild and join it, or found your own. Then Enter talks to everyone in your guild. AI players do not answer; invite a friend for that.',
   },
   {
+    id: 'reviver',
+    label: 'Revival totems',
+    help: 'You are a ghost between three revival totems that players built: your own (free for you), one for everyone, and one only for its owner. Press E at one to come back to life. Then press E at your own to choose who may use it and what it costs. Build more with Z, then R.',
+  },
+  {
     id: 'watchtower',
     label: 'Watchtower',
     help: 'Your village and the one across the field are at war, and you have a watchtower. Climb it (X), take up the binoculars (E) and look around with the mouse. Blow the horn (F or click) when you see devils coming: a flare rises where you look, and armed bots of your village may go there. Build another one with Z, then =.',
@@ -215,6 +220,8 @@ function setUp(id: string, sim: Sim, opts: PlaytestOptions): PlaytestRun {
       return monumentTest(sim, opts);
     case 'guild':
       return guildTest(sim, opts);
+    case 'reviver':
+      return reviverTest(sim, opts);
     case 'watchtower':
       return watchtowerTest(sim, opts);
     case 'crystal':
@@ -674,6 +681,28 @@ function crystalTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
     const ball = sim.placeShack('crystal', spot, heading(sub(at, spot)), owner);
     if (owner === bot) ball.fee = BOT_BALL_FEE;
   });
+  return { me, look: 0, step() {} };
+}
+
+// ---- revival totems ---------------------------------------------------------------
+
+/** You as a ghost, with your own totem, one for everyone and one for its owner alone around you. */
+function reviverTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
+  const rng = new Rng((Math.random() * 1e9) | 0);
+  const at = sim.findTotemSpot();
+  const me = sim.addPlayer({ name: opts.humanName, color: 0xffc83d, skills: opts.humanSkills, isHuman: true, pos: at, tag: opts.humanTag ?? undefined });
+  me.coins = 1000;
+  const [b] = botProfiles(1);
+  const bot = sim.addPlayer({ name: b.name, color: b.color, skills: b.skills, pos: sim.world.findLand(rng, at, 12, 16) });
+  [me, bot, bot].forEach((owner, i) => {
+    let spot = add(at, scale(fromHeading((i - 1) * 0.8), 7));
+    for (let k = 0; k < 60 && sim.spotProblem(spot, 'reviver'); k++) spot = sim.world.findLand(rng, at, 5, 14);
+    const s = sim.placeShack('reviver', spot, heading(sub(at, spot)), owner);
+    s.whom = i === 2 ? 'me' : 'all';
+    s.lives = 5 - i;
+  });
+  me.ghost = true;
+  me.item = me.carried = null;
   return { me, look: 0, step() {} };
 }
 
