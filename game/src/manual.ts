@@ -393,7 +393,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>${iconTag('storm')}Storms, as big as the ground under them, with an arrow for where they are heading</li>
         <li>${iconTag('contract')}Contract to take</li>
         <li>Zeppelins, as little airships in their owner's colour, wherever they are; a white rim means it is yours</li>
-        <li>An orange ring: a noble</li>
+        <li>You, as a dot with a line for the way you look. Other players are <b>not</b> on the map: look around you, or follow a compass</li>
       </ul>`,
   },
   {
@@ -511,7 +511,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li><b>On a revenge</b>, <kbd>Q</kbd> senses your killer (${SENSE_COST.revenge}): a compass points to them for ${REVENGE_COMPASS_SECONDS} s.</li>
         <li><kbd>G</kbd> <b>Sense your friends</b> (${SENSE_COST.friends}): tells you which of your friends are in this game, and for
         ${friendSenseDuration(at(4))} s at rank 4 (${friendSenseDuration(at(0))} s at 0, ${friendSenseDuration(at(8))} s at 8) a compass points to
-        each of them, with a green ring on your map, wherever they are. Add friends under <i>Friends</i> on the start screen: give
+        each of them, wherever they are. Add friends under <i>Friends</i> on the start screen: give
         them your friend code and add theirs.</li>
       </ul>
       <h4>Running</h4>
@@ -695,9 +695,9 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
       <ul>
         <li>You are nobles for <b>${SURVIVAL_SECONDS / 60} minutes</b>. Every ${SURVIVAL_PAY_INTERVAL} s, everyone within ${SURVIVAL_TAX_RANGE} m of one of you pays
         <b>up to ${SURVIVAL_PAY}</b> coins of taxes, and you share them equally. So stay where the people are: with nobody around, you earn nothing.</li>
-        <li>Nobles wear a crown and <b>cannot sneak</b>. A beam of light stands over them, and everyone always has them on the compass and the map.</li>
+        <li>Nobles wear a crown and <b>cannot sneak</b>. A beam of light stands over them, and everyone always has them on the compass.</li>
         <li>Anyone outside your group who kills you takes <b>${SURVIVAL_BOUNTY} times</b> what the taxes brought you so far (or all you have, if that is less), with or without a quest.</li>
-        <li>Dying puts you out; the others carry on, and share with one fewer.</li>
+        <li>Dying puts you out; the others carry on, and share with one fewer. Your group is not on your map, so stay close together.</li>
         <li>Tired of paying? Walk away from the nobles, or start a revolution: others band together and strike once they outnumber them.</li>
       </ul>
       <h4>Duel: one opponent, high stakes</h4>
@@ -914,7 +914,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
       <ul>
         <li><b>Setting out</b>: the moment anyone presses <kbd>E</kbd> at a devil totem, everyone alive in its ring (${PACK_RANGE} m) who has no quest is a devil, in one pack. There is no countdown, so wait for each other before you press. From further off you can see that people wait at a totem. In Frozen Hell it lasts ${PACK_SECONDS / 60} minutes, and the totem is back somewhere else ${PACK_TOTEM_RESPAWN} s later.</li>
         <li><b>Pay</b>: each member takes coins from whoever they kill outside the pack, like any devil. What a shack brought down pays is divided over the members alive. A shack of a member pays nothing.</li>
-        <li><b>Your pack</b> is on your map with a red ring, and has a red tag next to the name. Killing one of them pays nothing, and they may take revenge.</li>
+        <li><b>Your pack</b> has a red tag next to the name. Killing one of them pays nothing, and they may take revenge.</li>
         <li><b>Without a pack</b> a kill pays nothing either, and gives your victim the chance of <b>revenge</b>. There is no revenge on a devil for a kill outside the pack.</li>
         <li><b>Your town</b> is the one where you have a shop, or else where you last bought something (a village without a town square does not count). It forbids nothing. AI players join packs of their own town (or of someone without one), leave its shops alone, and defend it against devils.</li>
       </ul>
