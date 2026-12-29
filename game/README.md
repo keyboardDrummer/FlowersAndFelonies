@@ -156,7 +156,7 @@ All zones are 320 × 320 m, alone and as a square of the mixed world. The start 
 | Enter | Talk to everyone in your guild |
 | U | Your guild: who is in it, join one that is around, found one, or leave |
 | J | Contracts: take one that hangs here, or make one to protect or kill |
-| Z | Build (1 to 9: shacks, a waypoint, a teleporter, a monument, a town square; 0: decorations; -: a crystal ball; =: a watchtower; O: town walls; R: a revival totem): then F or click places it, the wheel or Z turns it, X cancels |
+| Z | Build (1 to 9: shacks, a waypoint, a teleporter, a monument, a town square; 0: decorations; -: a crystal ball; =: a watchtower; O: town walls; R: a revival totem; I: a hovel): then F or click places it, the wheel or Z turns it, X cancels |
 | M | Music on or off |
 | N | Radio: the next station (Shift+N: the next song on this station) |
 | K | Debug mode on or off (only in your own private game or a playtest): shows the middle and the edge of each flower bloom (and on the map also where it is headed), every deer with a beam above it, red when it is cornered, every mushroom with a purple beam above it, every coin magnet with a red beam (pink while someone wears it), and every pigeon, Sight or not, with a marker over it that shows through the leaves (yellow sitting, orange landing, blue up in the sky), also on the map. Only in debug mode the maps show the other players too, and holding Tab shows a map of everything, whether you are dead or alive |
@@ -413,7 +413,7 @@ The orbs circling a revival totem show its charges.
 | Four buildings | Smithy (orange gable roof, chimney): sword, spear, great axe, shield, sword and shield. Bowyer (open stand, pointed green roof): bow, longbow, crossbow. Cobbler (round hut, teal roof): boots. Vehicle shop (hangar, round blue roof): bikes and zeppelins. (The market is under *Shops and clothes*) |
 | The builder's share | 17% (`SHACK_SHARE`) of what others spend there, at a smithy or bowyer 75% (`WEAPON_SHARE`), in coins; it adds up over sales and is paid in whole coins. Nothing for what you buy at your own |
 | Shop upkeep | The owner pays 8 coins a minute (`SHOP_UPKEEP`) for each shop, straight from their pocket, wherever they are, also as a ghost. When they cannot, they are warned, and it falls apart 60 s later (`SHOP_GRACE`) unless they have the coins by then; so does the shop of someone who left. Neutral shops have none. The rules are in `src/sim/rules/shops.ts` |
-| Lightning | Burns down shops only. Waypoints, teleporters, town squares, crystal balls, watchtowers, revival totems and monuments it does no harm |
+| Lightning | Burns down shops only. Waypoints, teleporters, town squares, crystal balls, watchtowers, revival totems, hovels and monuments it does no harm |
 | Three hits | Any blade or arrow from anyone but the builder takes one of its 3 hits; it looks worse after each (`src/buildings/models.ts`) and does not mend. A devil who brings one down gets +200: less than it costs, so building one for a friend to wreck never pays |
 | Only for the living | Ghosts do not see shacks and float through them. They are on the minimap and the whole map (in a crystal ball) as little houses (a white rim: yours) |
 | One thing at a time | What you buy takes the place of what you carry, and is yours until it wears out or you die: coming back to life, you have only the slingshot. A duel's lent sword stays in hand until the duel ends, then you hold what you bought |
@@ -482,6 +482,21 @@ Players build roads (`src/sim/roads.ts`) out of waypoints, which are buildings l
 | Roads | It is a waypoint too: roads run to it |
 | Coming down | 3 hits; lightning does it no harm. It has no upkeep. A devil gets 100. The name goes with it |
 | Bots | Whoever has a shop in a village of two or more, and 600 coins, builds one in the middle, with a name from a list |
+
+### Hovels
+
+| Rule | Detail |
+| --- | --- |
+| Hovel | 100 coins (`src/buildings/hovel.ts`, `src/sim/rules/hovels.ts`), Z, then I. Anyone may build one for any town. Its builder pays 1 coin a minute of upkeep, in the same way as for a shop |
+| What it does | The goods in all shops of the town cost 2% of the usual price less, and whoever owns the shop keeps that: 19% of a sale instead of 17% with one hovel, 27% with five (weapons: 77% to 85%). Customers pay the same |
+| How many | Five count for a town, however many players there are. More do nothing, until one is lost |
+| Where | 25 to 34 m from the nearest town square, and 12 m from other hovels: outside the usual ring of walls (22 m), but a town can pay for a wider one (up to 36 m) |
+| Coming down | One hit; lightning does it no harm. A devil gets 40 |
+| Without a town square | It does nothing, until there is a new one close enough |
+| Bots | For a town with three shops or more, after leaving the place open for 3 minutes, also that of each hovel that was lost (`src/sim/hovels.ts`) |
+
+Nothing forbids or prevents that a raid takes the shops too. But hovels stand on the way, come down with one blow, and devils pick what costs them the
+least time. The *Hovels and a raid* playtest shows it.
 
 ### Town walls
 
@@ -693,6 +708,7 @@ bird in flight, and it takes up to 0.8 s extra to line up the next one, so human
 - `src/sim/weapons.ts`, `src/shack.ts`, `src/render/weapons.ts`: the weapons and shield, what a shack sells, and the weapon models; `src/sim/shacks.ts`: what holds for every shack.
 - `src/sim/monuments.ts`, `src/monument.ts`, `src/render/monuments.ts`: monuments' numbers, their window and their model.
 - `src/sim/rules/revivers.ts`, `src/reviverPanel.ts`: revival totems that players build, and their window.
+- `src/sim/rules/hovels.ts`, `src/sim/hovels.ts`: hovels, and the bots that build them.
 - `src/sim/rules/crystalBalls.ts`, `src/crystalBall.ts`: looking into crystal balls, and their window.
 - `src/sim/rules/guilds.ts`, `src/guildPanel.ts`, `src/chat.ts`: who is in a guild, its window, and its chat.
 - `src/sim/rules/lookouts.ts`, `src/lookout.ts`, `src/render/lookouts.ts`: watchtowers: who is on one, the binoculars, the horn and its flares.

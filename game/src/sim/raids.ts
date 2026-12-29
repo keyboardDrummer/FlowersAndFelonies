@@ -39,8 +39,10 @@ export const RAID_SIGHT = 15;
 export const RAID_ABREAST = 9;
 /** To a devil, someone of its own village counts as this much further away (meters). */
 export const NEIGHBOUR_COST = 25;
-/** They are there within this far of the square (meters). */
+/** They are there within this far of the square (meters), or once a hovel on the outskirts is within reach. From there on each goes for what is close and quick to break. */
 const RAID_NEAR = 18;
+/** On its way each brings down the buildings that are this close (meters). */
+export const RAID_REACH = 12;
 /** A village with twice the shops is worth a walk that is longer by the first walk and this (meters). */
 const RAID_WALK = 30;
 
@@ -73,7 +75,8 @@ interface Prey {
 function preyIn(sim: Sim): Prey[] {
   const all: Prey[] = villages(sim.shacks).map((v) => ({ key: v.name ?? `village ${v.id}`, center: v.center, shacks: v.shops }));
   const inVillage = new Set(all.flatMap((v) => v.shacks));
-  for (const s of sim.shacks) if (shackSpec(s.kind).botsWreck && !inVillage.has(s)) all.push({ key: `#${s.id}`, center: s.pos, shacks: [s] });
+  // (A hovel by itself pays too little to go out for.)
+  for (const s of sim.shacks) if (shackSpec(s.kind).botsWreck && s.kind !== 'hovel' && !inVillage.has(s)) all.push({ key: `#${s.id}`, center: s.pos, shacks: [s] });
   return all;
 }
 
@@ -112,7 +115,8 @@ export class PackLead {
         r = { group, on: to?.key ?? '', target: to?.center ?? members[0].pos, members, there: !to, sent: !!to || !!r?.sent, arrived: !!r?.arrived };
         this.raids.set(group, r);
       }
-      if (!r.there && members.some((p) => within(p.pos, r!.target, RAID_NEAR))) {
+      const outskirts = r.there ? [] : sim.hovelsOf(r.on);
+      if (!r.there && members.some((p) => within(p.pos, r!.target, RAID_NEAR) || outskirts.some((s) => within(s.pos, p.pos, RAID_REACH)))) {
         r.there = true;
         if (!r.arrived) this.stats.arrived++;
         r.arrived = true;

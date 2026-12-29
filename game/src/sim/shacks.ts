@@ -39,6 +39,7 @@ export {
 } from '../buildings/building';
 import type { ReviverFor } from '../buildings/revivalTotem';
 export * from '../buildings/crystalBall';
+export * from '../buildings/hovel';
 export * from '../buildings/revivalTotem';
 export * from '../buildings/teleporter';
 export * from '../buildings/townSquare';
@@ -50,6 +51,8 @@ export { WEAPON_SHARE } from '../buildings/weaponShop';
 export const seenByGhosts = (kind: ShackKind) => shackSpec(kind).ghosts;
 /** Whether a building sells something. */
 export const isShop = (kind: ShackKind) => shackSpec(kind).shop;
+/** Coins its owner pays every SHOP_UPKEEP_EVERY. */
+export const duesOf = (kind: ShackKind) => shackSpec(kind).dues;
 /** Whether roads can run to it. */
 export const isWaypoint = (kind: ShackKind) => shackSpec(kind).roads;
 /** Which shack sells a weapon. */
@@ -80,11 +83,11 @@ export interface Shack {
   price: number;
   /** A crystal ball or revival totem only: what a look into it, or coming back at it, costs (coins), once its owner set that. */
   fee?: number;
-  /** A shop only: when its owner pays its next upkeep. */
+  /** A shop or hovel only: when its owner pays its next upkeep. */
   dueAt?: number;
-  /** A shop only: its owner could not pay its upkeep, and it falls apart then if they still cannot. */
+  /** A shop or hovel only: its owner could not pay its upkeep, and it falls apart then if they still cannot. */
   fallsAt?: number;
-  /** A shop only: the name of the town it is in, if any (see Sim.nameTowns). */
+  /** A shop or hovel only: the name of the town it is in, if any (see Sim.nameTowns). */
   village?: string;
   /** A town square only: the name its builder gave the town. */
   town?: string;

@@ -97,6 +97,8 @@ export function takings(sim: Sim, kind: ShackKind, at: Vec2, level: number, owne
   if (!t) return 0;
   const others = sim.shacks.filter((s) => s.kind === kind && s !== self && s.owner >= 0);
   const dearer = (price: number) => (t.list * (price - 1)) / WALK_COIN;
+  const hovels = sim.hovelsFor(townAt(sim.shacks, at)?.town);
+  const mine = new Map(others.filter((s) => s.owner === owner).map((s) => [s, ownerCut(kind, t.list, s.price, sim.hovelsFor(s.village))]));
   let sum = 0;
   for (const q of sim.players) {
     if (q.id === owner || (q.ghost && !shackSpec(kind).ghosts)) continue;
@@ -106,10 +108,10 @@ export function takings(sim: Sim, kind: ShackKind, at: Vec2, level: number, owne
       const far = dist(q.pos, s.pos) + dearer(s.price);
       if (far >= rival) continue;
       rival = far;
-      lost = s.owner === owner ? ownerCut(kind, t.list, s.price) : 0;
+      lost = mine.get(s) ?? 0;
     }
     const comes = 1 / (1 + Math.exp((dist(q.pos, at) + dearer(level) - rival) / DRIFT));
-    sum += comes * (ownerCut(kind, t.list, level) - lost);
+    sum += comes * (ownerCut(kind, t.list, level, hovels) - lost);
   }
   return sum * t.rate;
 }
@@ -298,7 +300,7 @@ export class Keeper {
     if (this.errand || this.chore || sim.time < this.lookAt) return;
     if (this.upkeep()) return;
     this.lookAt = sim.time + LOOK_EVERY;
-    if (this.found() || this.ball() || this.road() || this.weave() || this.link()) return;
+    if (this.found() || this.hovel() || this.ball() || this.road() || this.weave() || this.link()) return;
     if (!sim.world.zoneAt(me.pos).villages || me.coins < SHACK_COST * reserve) return;
     this.lookForPlace(shortages);
   }
@@ -414,6 +416,14 @@ export class Keeper {
     const spot = this.inSquare(home.square, 'town');
     if (!spot) return false;
     this.goBuild({ kind: 'town', turn: 0, town: sim.freeTownName(rng.next()) }, spot, home.shop.pos);
+    return true;
+  }
+
+  /** It puts a hovel on the outskirts of its town, if that does well and players left it to the bots. */
+  private hovel(): boolean {
+    const site = this.brain.hovelLead().place(this.me, this.rng);
+    if (!site) return false;
+    this.goBuild({ kind: 'hovel', turn: 0 }, site.spot, site.square.pos);
     return true;
   }
 

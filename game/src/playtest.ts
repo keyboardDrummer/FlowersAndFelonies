@@ -24,6 +24,7 @@ import {
   BLOOM_RADIUS,
   bloomPos,
   emptyInput,
+  PACK_SECONDS,
   Player,
   Sim,
 } from './sim/sim';
@@ -144,6 +145,11 @@ export const PLAYTESTS: Playtest[] = [
     help: 'Your town has walls and a gate, but for a gap in front of you. To close it, press Z, then O, point at the gap and hold F or the mouse button while you walk along it. Bots come in through the gate to shop. After a minute a devil with a sword comes for your shops: press E at your gate to close it to strangers, and it has to break the gate first.',
   },
   {
+    id: 'hovels',
+    label: 'Hovels and a raid',
+    help: 'Your town has four shops and four hovels, and room for a fifth: press Z, then I, and build it on the outskirts, 25 to 34 m from the square. After half a minute four devils raid the town, and again a minute after each raid. Fight them with your neighbours, and see what is left. Open a shop (E) to see what the hovels do for it.',
+  },
+  {
     id: 'war',
     label: 'Packs of devils',
     help: 'You and ten bots belong to your village, ten others to the one across the field. A devil totem stands close to each. Wait at yours for others: when anyone presses E, all in the ring are a pack at once. Then raid the other village together. Killing without a pack pays nothing, and your victim may take revenge.',
@@ -234,6 +240,8 @@ function setUp(id: string, sim: Sim, opts: PlaytestOptions): PlaytestRun {
       return tradeTest(sim, opts);
     case 'bones':
       return boneTest(sim, opts);
+    case 'hovels':
+      return hovelTest(sim, opts);
     case 'war':
       return warTest(sim, opts);
     case 'shacks':
@@ -542,6 +550,87 @@ function wallTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
         devil.revengeOn = null;
         devil.quest = { kind: 'devil', until: sim.time + 300, count: 0 };
         devil.carried = devil.item = 'sword';
+      }
+      ai.update(dt);
+    },
+  };
+}
+
+// ---- hovels and a raid --------------------------------------------------------------
+
+/** The first raid comes after this long, and the next so long after the last one was over (seconds). */
+const RAID_FIRST = 30;
+const RAID_AGAIN = 60;
+const RAIDERS = 4;
+
+/** A town of yours with shops and hovels, neighbours with weapons, and a pack of devils that raids it now and then. */
+function hovelTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
+  const w = sim.world;
+  const rng = new Rng((Math.random() * 1e9) | 0);
+  const ai = new AIDirector(sim, (Math.random() * 1e9) | 0);
+  // (A zone of its own: the plain one is shared by all playtests.)
+  const zone = { ...w.zone, war: true };
+  Object.assign(w, { zone, strips: [zone] });
+  const kinds = ['boots', 'melee', 'ranged', 'fun'] as const;
+  const slot = (c: Vec2, i: number) => wrap(add(c, scale(fromHeading(i * 1.4 + 0.5), SQUARE)));
+  const outskirts = (c: Vec2) => {
+    const spots: Vec2[] = [];
+    for (let k = 0; k < 40; k++) {
+      const spot = wrap(add(c, scale(fromHeading((k / 40) * 2 * Math.PI), k % 2 ? 28 : 31)));
+      if (spots.every((s) => dist(s, spot) >= 26) && !sim.spotProblem(spot, 'hovel')) spots.push(spot);
+    }
+    return spots;
+  };
+  let at = sim.findTotemSpot();
+  let most = -1;
+  for (let k = 0; k < 150 && most < 5; k++) {
+    const c = sim.findTotemSpot();
+    if (sim.spotProblem(c, 'town') || kinds.some((_, i) => sim.spotProblem(slot(c, i), 'melee'))) continue;
+    const trial = sim.placeShack('town', c, 0);
+    const room = outskirts(c).length;
+    sim.shacks.splice(sim.shacks.indexOf(trial), 1);
+    if (room > most) [at, most] = [c, room];
+  }
+  const me = sim.addPlayer({ name: opts.humanName, color: 0xffc83d, skills: opts.humanSkills, isHuman: true, pos: add(at, v(1.5, 4)), tag: opts.humanTag ?? undefined });
+  me.coins = 3000;
+  me.carried = me.item = 'sword';
+  const { town } = sim.placeShack('town', at, 0, me);
+  const lost = new Map<string, number>();
+  const openShop = (i: number) => sim.placeShack(kinds[i], slot(at, i), heading(sub(at, slot(at, i))), me);
+  kinds.forEach((_, i) => openShop(i));
+  const profiles = botProfiles(12 + RAIDERS);
+  const join = (b: (typeof profiles)[number], pos: Vec2, type: keyof typeof BOT_TYPES) => {
+    const p = sim.addPlayer({ name: b.name, color: b.color, skills: b.skills, pos });
+    ai.add(p, { ...b.personality, ...BOT_TYPES[type] });
+    return p;
+  };
+  const people = profiles.slice(RAIDERS).map((b, i) => {
+    const p = join(b, w.findLand(rng, at, 8, 35), i % 3 ? 'socialite' : 'pack hunter');
+    p.coins = Math.floor(rng.range(200, 600));
+    if (i % 2) p.carried = p.item = (['sword', 'bow', 'spear'] as const)[(i >> 1) % 3];
+    p.village = town;
+    return p;
+  });
+  outskirts(at).slice(0, 4).forEach((spot, i) => sim.placeShack('hovel', spot, heading(sub(at, spot)), people[i]));
+  const raiders = profiles.slice(0, RAIDERS).map((b) => join(b, w.findLand(rng, at, 75, 90), 'pack hunter'));
+  let raidAt = RAID_FIRST + sim.time;
+  return {
+    me,
+    look: Math.PI,
+    step(dt) {
+      kinds.forEach((kind, i) => {
+        if (sim.shacks.some((s) => s.kind === kind && s.owner === me.id)) return void lost.delete(kind);
+        if (!lost.has(kind)) lost.set(kind, sim.time);
+        if (sim.time - lost.get(kind)! > SHOP_BACK && !sim.spotProblem(slot(at, i), kind)) openShop(i);
+      });
+      if (raiders.some((p) => !p.ghost && p.quest?.kind === 'devil')) raidAt = sim.time + RAID_AGAIN;
+      else if (sim.time >= raidAt) {
+        const from = w.findLand(rng, at, 70, 85);
+        raiders.forEach((p, i) => {
+          Object.assign(p, { pos: w.findLand(rng, from, 0, 5), ghost: false, revengeOn: null, village: undefined });
+          p.carried = p.item = (['sword', 'axe', 'bow', 'spear'] as const)[i % 4];
+          p.quest = { kind: 'devil', until: sim.time + PACK_SECONDS, count: 0, group: `raid ${raidAt}` };
+        });
       }
       ai.update(dt);
     },

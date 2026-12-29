@@ -90,6 +90,8 @@ export interface Building extends Measures {
   post?: { dist: number; angle: number };
   /** Whether it sells something: a player at it can press E, it keeps SHACK_GAP from other shops, its owner pays upkeep, and lightning burns it down. */
   shop: boolean;
+  /** Coins its owner pays every SHOP_UPKEEP_EVERY, straight from their pocket, or it falls apart (see sim/rules/shops.ts); 0: none. */
+  dues: number;
   /** Whether ghosts see and use it too. */
   ghosts: boolean;
   /** Whether roads can run to it. */
@@ -141,6 +143,7 @@ export const building = (b: Pick<Building, Told> & Partial<Building>): Building 
   ghosts: false,
   roads: false,
   neutral: true,
+  dues: b.shop === false ? 0 : SHOP_UPKEEP,
   playersPer: Infinity,
   botsWreck: true,
   keepPlacing: false,

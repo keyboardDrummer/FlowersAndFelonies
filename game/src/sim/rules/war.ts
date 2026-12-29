@@ -36,7 +36,7 @@ export class WarRules extends OnSim {
   stepWar(this: Sim) {
     if (!this.world.war || this.time < this.warCheckAt) return;
     this.warCheckAt = this.time + WAR_CHECK;
-    const standing = new Set(this.shacks.map((s) => s.village));
+    const standing = new Set(this.shacks.filter((s) => isShop(s.kind)).map((s) => s.village));
     for (const p of this.players) if (p.village && !standing.has(p.village)) p.village = undefined;
     for (const p of this.players) {
       const town = this.warTown(p);

@@ -111,7 +111,7 @@ export class ShopPanel {
     const shack = sim.shopAt(me);
     const html =
       `<div class="head"><h2>Market</h2><div class="coins">◉ <b>${me.coins}</b> coins</div></div>` +
-      (shack ? keeperHtml(shack, me.id) : '') +
+      (shack ? keeperHtml(shack, me.id, sim.hovelsFor(shack.village)) : '') +
       '<p class="small">Open to the living and to ghosts.</p>' +
       `<p class="small">Clothes, accessories and songs are only for fun, and what you spend comes off your score. Prices double with each ★, and every item you own makes the next one ${Math.round((PRICE_OWNED_GROWTH - 1) * 100)}% dearer. You own ${me.owned.length}.</p>` +
       `<div class="tabs">${tabs}</div><div class="items">${cards}</div>` +

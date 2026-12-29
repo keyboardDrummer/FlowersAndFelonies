@@ -7,6 +7,7 @@ import { SHACK_HP } from './building';
 import { cobblerModel } from './cobbler.model';
 import { revivalTotemModel } from './revivalTotem.model';
 import { crystalBallModel } from './crystalBall.model';
+import { hovelModel } from './hovel.model';
 import { ShackKind, shackSpec } from './index';
 import { marketModel } from './market.model';
 import {
@@ -33,6 +34,7 @@ export const MODELS: Record<ShackKind, BuildingModel> = {
   crystal: crystalBallModel,
   reviver: revivalTotemModel,
   fun: marketModel,
+  hovel: hovelModel,
   melee: smithyModel,
   monument: monumentModel,
   ranged: bowyerModel,

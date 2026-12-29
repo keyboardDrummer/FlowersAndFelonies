@@ -2,12 +2,12 @@
  * Running a shop: setting its prices (the numbers are in ../shops.ts), and its upkeep (those are in ../../buildings/building.ts).
  * The upkeep comes straight out of the owner's pocket, wherever they are, also as a ghost. When they cannot pay they are warned, and
  * the shop falls apart after SHOP_GRACE unless they have the coins by then. Shops that belong to nobody have no upkeep.
+ * Hovels have an upkeep like that too, only less.
  */
 import {
-  isShop,
+  duesOf,
   shackSpec,
   SHOP_GRACE,
-  SHOP_UPKEEP,
   SHOP_UPKEEP_EVERY,
 } from '../shacks';
 import { cleanLevel, priceAt } from '../shops';
@@ -33,11 +33,12 @@ export class ShopRules extends OnSim {
 
   stepShopUpkeep(this: Sim) {
     for (const s of [...this.shacks]) {
-      if (!isShop(s.kind) || s.owner < 0 || this.time < (s.dueAt ?? Infinity)) continue;
+      const dues = duesOf(s.kind);
+      if (!dues || s.owner < 0 || this.time < (s.dueAt ?? Infinity)) continue;
       // (An owner who left the game cannot pay either, but a member of a saved world still does while away.)
       const owner = this.account(s.owner);
-      if (owner && owner.coins >= SHOP_UPKEEP) {
-        owner.coins -= SHOP_UPKEEP;
+      if (owner && owner.coins >= dues) {
+        owner.coins -= dues;
         s.dueAt = this.time + SHOP_UPKEEP_EVERY;
         delete s.fallsAt;
         continue;
@@ -45,7 +46,7 @@ export class ShopRules extends OnSim {
       const name = `${s.ownerName}'s ${shackSpec(s.kind).name.toLowerCase()}`;
       if (s.fallsAt === undefined) {
         s.fallsAt = this.time + SHOP_GRACE;
-        this.log('upkeepLow', `${name} falls apart in ${SHOP_GRACE} s: there are no ${SHOP_UPKEEP} coins for its upkeep`, 'bad', [s.owner], s.pos);
+        this.log('upkeepLow', `${name} falls apart in ${SHOP_GRACE} s: there ${dues === 1 ? 'is no coin' : `are no ${dues} coins`} for its upkeep`, 'bad', [s.owner], s.pos);
       } else if (this.time >= s.fallsAt) {
         this.shacks.splice(this.shacks.indexOf(s), 1);
         this.log('upkeepOut', `${name} fell apart: its upkeep was not paid`, 'bad', [s.owner], s.pos);
