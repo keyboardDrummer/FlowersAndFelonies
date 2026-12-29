@@ -123,6 +123,9 @@ export const SIGNS = {
   boot: [{ d: 'M-3.6 -5.6H1.4V-0.4C2.2 0.8 5.8 0.8 5.8 3.2V5H-3.6Z' }],
   bike: [{ d: circle(-3.5, 2, 2.6) + circle(3.5, 2, 2.6), line: 1.2 }, { d: 'M-3.5 2L-1.6 -2H2.2L0 2H-3.5M0 2L-2 -3.4M3.5 2L1.8 -3.6H3.6M-3.2 -3.6H-1', line: 1 }],
   orb: [{ d: circle(0, -1.6, 4.4) }, { d: 'M-3.2 4H3.2L4.6 6.4H-4.6Z' }],
+  binoculars: [
+    { d: 'M-4.9 -5H-1.6L-0.9 -1V1H0.9V-1L1.6 -5H4.9L6.6 2.4V5.2H1V2.6H-1V5.2H-6.6V2.4Z' },
+  ],
   signpost: [{ d: 'M0 -6V6.2', line: 1.6 }, { d: 'M-4 -5.2H3L5.4 -3.4L3 -1.6H-4Z' }],
   // Not on the map: the decorations in the building menu.
   plant: [{ d: 'M-3.6 1.6H3.6L2.6 6.2H-2.6Z' }, { d: 'M0 1.6V-1', line: 1.2 }, { d: around(5, (a) => circle(n1(2.1 * Math.cos(a)), n1(2.1 * Math.sin(a) - 3), 1.6)) }],

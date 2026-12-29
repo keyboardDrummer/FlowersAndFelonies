@@ -78,6 +78,7 @@ import {
   DEFEND_SIGHT,
   DEFEND_WISH,
   HOME_RANGE,
+  HORN_CLOSE,
   NEIGHBOUR_COST,
   PACK_ENOUGH,
   PACK_JOIN,
@@ -120,6 +121,7 @@ import {
 import type { Zone } from './zones';
 import { bootSpec } from './boots';
 import {
+  HORN_RANGE,
   isShop,
   Shack,
   SHACK_COST,
@@ -1406,15 +1408,24 @@ export class BotBrain {
     let best = DEFEND_SIGHT;
     for (const q of sim.players) {
       if (q === p || q.ghost || q.quest?.kind !== 'devil' || !within(p.pos, q.pos, best) || this.outOfReach(q) || sim.time < q.safeUntil || !sim.canSeePlayer(p, q)) continue;
-      if (!sim.shacks.some((s) => s.village === p.village && within(s.pos, q.pos, HOME_RANGE)) || !this.defendRoll(q)) continue;
+      if (!sim.shacks.some((s) => s.village === p.village && within(s.pos, q.pos, HOME_RANGE)) || !this.defendRoll(`${q.id}:${q.quest.until}`)) continue;
       best = dist(p.pos, q.pos);
       this.enemy = { id: q.id, until: sim.time + DEFEND_CHASE };
     }
-    return !!this.enemy;
+    return !!this.enemy || !!this.warning();
   }
 
-  private defendRoll(q: Player): boolean {
-    const key = `${q.id}:${q.quest!.until}`;
+  /** The flare it goes to look at: its village was warned from a watchtower close by, and it heard the horn. */
+  private warning(): Vec2 | undefined {
+    const { sim, player: p } = this;
+    return sim.flares.find(
+      (f) =>
+        within(p.pos, f.from, HORN_RANGE) && !within(p.pos, f.pos, HORN_CLOSE) && sim.shacks.some((s) => s.village === p.village && within(s.pos, f.from, HOME_RANGE)) &&
+        this.defendRoll(`horn ${f.id}`),
+    )?.pos;
+  }
+
+  private defendRoll(key: string): boolean {
     let goes = this.defendRolls.get(key);
     if (goes === undefined) {
       if (this.defendRolls.size > 200) this.defendRolls.clear();
@@ -1427,6 +1438,8 @@ export class BotBrain {
   private defend(input: PlayerInput) {
     const { sim, player: p } = this;
     const foe = this.enemy && sim.player(this.enemy.id);
+    const warned = foe ? undefined : this.warning();
+    if (warned) this.moveTo(input, warned, p.stamina > 0.3);
     if (!foe) return;
     this.targetPlayer = foe.id;
     if (sim.canSeePlayer(p, foe)) this.engage(input, foe);

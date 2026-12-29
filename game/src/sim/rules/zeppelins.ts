@@ -59,12 +59,19 @@ export class ZeppelinRules extends OnSim {
     return this.zeppelins.find((z) => z.id === id);
   }
 
-  /** The zeppelin a player is up in, also while they climb down. (Climbing up, they still count as on the ground.) */
-  aloft(this: Sim, p: Player): Zeppelin | undefined {
+  /**
+   * What a player is high up on, also while they climb down: a zeppelin, or a watchtower. (Climbing up, they still count as on
+   * the ground.) Where that is, and the height of its deck.
+   */
+  aloft(this: Sim, p: Player): { pos: Vec2; y: number } | undefined {
+    if (p.ride && p.ride.vehicle < 0 && p.ride.phase !== 'on') {
+      const s = this.towerOf(p);
+      return s && { pos: s.pos, y: this.towerDeck(s) };
+    }
     return p.ride && p.ride.phase !== 'on' && this.zeppelins.length ? this.zeppelin(p.ride.vehicle) : undefined;
   }
 
-  /** Height of what a player stands on: the ground, or the deck of a zeppelin. */
+  /** Height of what a player stands on: the ground, or the deck of a zeppelin or a watchtower. */
   footing(this: Sim, p: Player): number {
     return this.aloft(p)?.y ?? this.world.groundAt(p.pos);
   }
@@ -136,7 +143,7 @@ export class ZeppelinRules extends OnSim {
   }
 
   /** Puts someone aboard back on the ground below. */
-  comeDown(this: Sim, p: Player, z: Zeppelin) {
+  comeDown(this: Sim, p: Player, z: { pos: Vec2 }) {
     p.ride = null;
     p.action = null;
     p.vel = v(0, 0);

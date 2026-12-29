@@ -40,6 +40,7 @@ export {
 export * from '../buildings/crystalBall';
 export * from '../buildings/teleporter';
 export * from '../buildings/townSquare';
+export * from '../buildings/watchtower';
 export * from '../buildings/waypoint';
 export { WEAPON_SHARE } from '../buildings/weaponShop';
 

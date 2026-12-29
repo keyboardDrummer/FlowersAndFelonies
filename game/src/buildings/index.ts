@@ -8,6 +8,7 @@ import { smithy } from './smithy';
 import { teleporter } from './teleporter';
 import { townSquare } from './townSquare';
 import { vehicleShop } from './vehicleShop';
+import { watchtower } from './watchtower';
 import { waypoint } from './waypoint';
 import type { Building } from './building';
 
@@ -21,6 +22,7 @@ export type ShackKind =
   | 'teleporter'
   | 'town'
   | 'vehicles'
+  | 'watchtower'
   | 'waypoint';
 export type AnyBuilding = Building;
 
@@ -36,6 +38,7 @@ const ALL: AnyBuilding[] = [
   monument,
   townSquare,
   crystalBall,
+  watchtower,
 ];
 
 /** Every building, as the building menu has them. */

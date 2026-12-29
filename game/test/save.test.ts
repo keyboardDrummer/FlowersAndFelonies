@@ -93,6 +93,18 @@ describe('a saved world', () => {
     expect(w.sim.shacks).toContain(s);
   });
 
+  it('keeps who is up on a watchtower there, and the flares', () => {
+    const g = town();
+    const tower = g.sim.placeShack('watchtower', g.sim.world.findLand(g.sim.rng, g.me.pos, 20, 40), 0, g.me);
+    g.me.pos = { ...tower.pos };
+    g.me.ride = { vehicle: -tower.id, seat: 'passenger', place: 0, phase: 'riding', start: 0, end: 0 };
+    g.sim.flares.push({ id: 1, pos: { ...g.me.pos }, tower: tower.id, from: { ...tower.pos }, at: g.sim.time, until: g.sim.time + 20 });
+    const w = again(save(g));
+    expect(w.sim.onLookout(w.me)).toBe(true);
+    expect(w.sim.towerOf(w.me)?.id).toBe(tower.id);
+    expect(w.sim.flares).toEqual(g.sim.flares);
+  });
+
   it('never gives an id twice', () => {
     const g = town();
     const w = again(save(g));

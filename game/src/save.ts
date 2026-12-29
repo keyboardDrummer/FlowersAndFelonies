@@ -199,6 +199,7 @@ const GROUPS: Record<ListName, 'own' | 'arenas' | 'curses' | 'deer' | 'flowers' 
   deer: 'deer',
   dropped: 'own',
   fields: 'arenas',
+  flares: 'loose',
   flowers: 'flowers',
   glass: 'loose',
   golfBalls: 'golf',
@@ -357,7 +358,7 @@ function tidy(sim: Sim, newLand: boolean) {
     }
     if (p.crown && !sim.crowns.some((c) => c.wearer === p.id)) p.crown = null;
     if (p.crate !== null && !sim.crates.some((c) => c.id === p.crate && c.carrier === p.id)) p.crate = null;
-    if (p.ride && !sim.bike(p.ride.vehicle) && !sim.zeppelin(p.ride.vehicle)) p.ride = null;
+    if (p.ride && !sim.bike(p.ride.vehicle) && !sim.zeppelin(p.ride.vehicle) && !sim.towerOf(p)) p.ride = null;
   }
   if (!newLand) return;
   // The map may have another size, too.
