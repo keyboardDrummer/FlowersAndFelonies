@@ -1,4 +1,9 @@
-import { GuildCaptains, RALLY_NEAR, RALLY_RANGE } from './captaincy';
+import {
+  Call,
+  GuildCaptains,
+  RALLY_NEAR,
+  RALLY_RANGE,
+} from './captaincy';
 
 import {
   add,
@@ -126,6 +131,7 @@ import { bootSpec } from './boots';
 import {
   HORN_RANGE,
   isShop,
+  REVIVER_REACH,
   Shack,
   SHACK_COST,
   SHACK_RANGE,
@@ -388,6 +394,9 @@ export const enoughShacks = (kind: ShackKind, players: number, zone: Zone) => Ma
  * (seconds), about what an average player needs to earn one. So humans slowly take over, by filling the gap before a bot does.
  */
 export const REBUILD_WAIT = 180;
+/** A ghost goes to a revival totem that a player built from this far at most (meters), and counts each coin it costs as this many meters more. */
+export const REVIVER_WALK = 80;
+const METERS_A_COIN = 2;
 /** How many decorations a bot likes to have standing. (Those who are not creative put down none: see Decorator.) */
 export const DECOR_WISH: Lean = { plain: 0, creative: 40 };
 /** The boots bots buy. */
@@ -774,6 +783,8 @@ export class BotBrain {
   private castSeek: SeekKind | null = null;
   /** Where a ghost that knows no revival totem roams meanwhile. */
   private roam: Vec2 | null = null;
+  /** Where the captain of its guild called everyone to, for a while (set by captaincy.ts). */
+  rally: Call | undefined;
   /** How many others are at or headed for a place (set by the director). */
   crowd: (key: string, self: BotBrain) => number = () => 0;
   /** The kinds of shack there are too few of, the scarcest first (set by the director). */
@@ -1430,11 +1441,10 @@ export class BotBrain {
     return !!this.enemy || !!this.rallying() || !!this.warning();
   }
 
-  /** The banner it goes to: the captain of its guild called, not too far away. */
+  /** Where it goes and waits for the others: the captain of its guild called, not too far away. */
   private rallying(): Vec2 | undefined {
-    const { sim, player: p } = this;
-    const b = sim.bannerOf(p);
-    return b && within(p.pos, b.pos, RALLY_RANGE) && this.defendRoll(`banner ${b.id}`) ? b.pos : undefined;
+    const c = this.rally;
+    return c && within(this.player.pos, c.pos, RALLY_RANGE) && this.defendRoll(`call ${c.id}`) ? c.pos : undefined;
   }
 
   /** The flare it goes to look at: its village was warned from a watchtower close by, and it heard the horn. */
@@ -1460,13 +1470,13 @@ export class BotBrain {
   private defend(input: PlayerInput) {
     const { sim, player: p } = this;
     const foe = this.enemy && sim.player(this.enemy.id);
-    const banner = foe ? undefined : this.rallying();
-    const goal = foe ? undefined : (banner ?? this.warning());
-    // At the banner it waits for the others, each on a side of its own.
-    const side = banner && add(banner, scale(fromHeading(p.id * 2.4), RALLY_NEAR - 1.5));
-    const spot = side && !sim.world.blocked(side) ? side : banner;
+    const call = foe ? undefined : this.rallying();
+    const goal = foe ? undefined : (call ?? this.warning());
+    // There it waits for the others, each on a side of its own.
+    const side = call && add(call, scale(fromHeading(p.id * 2.4), RALLY_NEAR - 1.5));
+    const spot = side && !sim.world.blocked(side) ? side : call;
     if (spot && within(p.pos, spot, 1)) return;
-    if (goal) this.moveTo(input, spot ?? goal, p.stamina > 0.3 && !(banner && within(p.pos, banner, RALLY_NEAR)));
+    if (goal) this.moveTo(input, spot ?? goal, p.stamina > 0.3 && !(call && within(p.pos, call, RALLY_NEAR)));
     if (!foe) return;
     this.targetPlayer = foe.id;
     if (sim.canSeePlayer(p, foe)) this.engage(input, foe);
@@ -2307,6 +2317,7 @@ export class BotBrain {
     const p = this.player;
     if (this.goShopping(input)) return;
     if (this.takeRevenge(input)) return;
+    if (this.comeBackAtReviver(input)) return;
     // Follow the Sixth sense if it shows the way. Otherwise pick a revival totem it knows of,
     // the nearer the likelier, and keep going there until it is not there.
     const sought = sim.seekTarget(p);
@@ -2330,6 +2341,24 @@ export class BotBrain {
     const d = dist(p.pos, at);
     if (d > TOTEM_RANGE - 0.5) this.moveTo(input, at, false);
     else input.interact = true;
+  }
+
+  /** A revival totem that a player built, if one is close by and the walk to one it knows in the wild is no better. A coin counts as so many meters. */
+  private comeBackAtReviver(input: PlayerInput): boolean {
+    const { sim, player: p } = this;
+    const wild = Math.min(Infinity, ...[...this.totems.known.values()].filter((t) => t.kind === 'revive').map((t) => dist(p.pos, t.pos)));
+    let best: Shack | undefined;
+    let least = Math.min(wild, REVIVER_WALK);
+    for (const s of sim.shacks) {
+      if (s.kind !== 'reviver' || !within(s.pos, p.pos, REVIVER_WALK) || sim.comeBackProblem(p, s)) continue;
+      const far = dist(p.pos, s.pos) + sim.comeBackCost(p, s) * METERS_A_COIN;
+      if (far < least) [best, least] = [s, far];
+    }
+    if (!best) return false;
+    this.reviveTarget = null;
+    if (dist(p.pos, best.pos) > REVIVER_REACH - 0.5) this.moveTo(input, best.pos, false);
+    else input.comeBack = { at: best.id, fee: sim.comeBackCost(p, best) };
+    return true;
   }
 
   /**
@@ -4065,7 +4094,7 @@ export class AIDirector {
   readonly nav: NavGrid;
   /** Where the packs of devils go. */
   readonly packs = new PackLead(this);
-  /** AI players that lead their guild. */
+  /** AI players that act as captain of their guild. */
   readonly captains: GuildCaptains;
   readonly masons = new MasonLead(this);
   /** Whether bots make and take contracts for each other (off: to measure what those do). */

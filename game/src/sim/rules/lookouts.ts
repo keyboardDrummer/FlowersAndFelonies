@@ -30,12 +30,7 @@ import { OnSim } from './onSim';
 import type { Player, PlayerInput } from './types';
 
 /** Where a lookout pointed when they blew the horn. It stays where it is: what was seen there may walk on. */
-/** Whoever blows the horn counts the devils they see this close to the spot (meters). */
-export const HORN_COUNT = 15;
-
 export interface Flare {
-  /** How many devils the lookout saw there. */
-  seen?: number;
   id: number;
   pos: Vec2;
   /** The tower (id), and where that stands. */
@@ -130,10 +125,9 @@ export class LookoutRules extends OnSim {
   /** A lookout warns everyone around about what they see through the binoculars. */
   blowHorn(this: Sim, p: Player, s: Shack, at: Vec2) {
     if (!this.spies(p, at) || this.hornWait(s) > 0) return;
-    const seen = this.players.filter((q) => q !== p && !q.ghost && q.quest?.kind === 'devil' && within(q.pos, at, HORN_COUNT) && this.canSeePlayer(p, q)).length;
-    this.flares.push({ id: this.nextFlareId++, seen, pos: wrap(at), tower: s.id, from: { ...s.pos }, at: this.time, until: this.time + FLARE_SECONDS });
+    this.flares.push({ id: this.nextFlareId++, pos: wrap(at), tower: s.id, from: { ...s.pos }, at: this.time, until: this.time + FLARE_SECONDS });
     this.log('horn', `${p.name} blew the horn of the watchtower`, 'bad', [p.id], s.pos);
-    this.hornNews(p, s.pos, at, seen);
+    this.hornNews(p, s.pos, at);
   }
 
   /** Whether a player has this spot in their binoculars. (What stands in between does not count.) */

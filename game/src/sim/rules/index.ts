@@ -35,6 +35,7 @@ import { MushroomRules } from './mushrooms';
 import { PackRules } from './packs';
 import { PickpocketRules } from './pickpocketing';
 import { PigeonRules } from './pigeons';
+import { ReviverRules } from './revivers';
 import { RevengeRules } from './revenge';
 import { RoadRules } from './roads';
 import { SenseRules } from './senses';
@@ -45,7 +46,6 @@ import { SneakRules } from './sneaking';
 import { StormRules } from './storms';
 import { SurvivalRules } from './survival';
 import { TotemRules } from './totems';
-import { CaptainRules } from './captains';
 import { TownRules } from './towns';
 import { WallRules } from './walls';
 import { WarRules } from './war';
@@ -77,6 +77,7 @@ export * from './packs';
 export * from './pickpocketing';
 export * from './pigeons';
 export * from './revenge';
+export * from './revivers';
 export * from './roads';
 export * from './senses';
 export * from './shacks';
@@ -86,7 +87,6 @@ export * from './sneaking';
 export * from './storms';
 export * from './survival';
 export * from './totems';
-export * from './captains';
 export * from './towns';
 export * from './types';
 export * from './walls';
@@ -97,7 +97,6 @@ export * from './zeppelins';
 export const RULES = [
   BikeRules,
   BoneRules,
-  CaptainRules,
   CombatRules,
   ContractRules,
   CrateRules,
@@ -120,6 +119,7 @@ export const RULES = [
   PickpocketRules,
   PigeonRules,
   RevengeRules,
+  ReviverRules,
   RoadRules,
   SenseRules,
   ShackRules,
@@ -140,7 +140,6 @@ export const RULES = [
 export interface AllRules
   extends BikeRules,
     BoneRules,
-    CaptainRules,
     CombatRules,
     ContractRules,
     CrateRules,
@@ -163,6 +162,7 @@ export interface AllRules
     PickpocketRules,
     PigeonRules,
     RevengeRules,
+    ReviverRules,
     RoadRules,
     SenseRules,
     ShackRules,

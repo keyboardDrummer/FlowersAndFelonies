@@ -53,7 +53,6 @@ export class GuildPanel {
       if (!b) return;
       if (b.dataset.join) this.input.guild({ join: Number(b.dataset.join) });
       if (b.dataset.do === 'leave') this.input.guild({ leave: true });
-      if (b.dataset.lead) this.input.lead(b.dataset.lead === '1');
       if (b.dataset.do === 'found') this.found();
       const id = Number(b.dataset.mute);
       if (b.dataset.mute && !muted.delete(id)) muted.add(id);
@@ -102,9 +101,8 @@ export class GuildPanel {
     const { sim, me } = this;
     const members = sim.guildMembers(g.id).sort((a, b) => Number(b.isHuman) - Number(a.isHuman) || a.name.localeCompare(b.name));
     const towns = sim.guildTowns(g.id).map((s) => escapeHtml(s.town ?? ''));
-    const captain = sim.captainOf(g);
     const row = (p: Player) =>
-      `<li><i style="background:${hex(p.color)}"></i>${escapeHtml(p.name)}${p === me ? ' (you)' : ''}${p === captain ? ' <b>captain</b>' : ''}${p.isHuman && p !== me ? ` <button data-mute="${p.id}">${muted.has(p.id) ? 'Hear again' : 'Mute'}</button>` : ''}</li>`;
+      `<li><i style="background:${hex(p.color)}"></i>${escapeHtml(p.name)}${p === me ? ' (you)' : ''}${p.isHuman && p !== me ? ` <button data-mute="${p.id}">${muted.has(p.id) ? 'Hear again' : 'Mute'}</button>` : ''}</li>`;
     return (
       `<h2>${escapeHtml(g.name)}</h2><p>${members.length === 1 ? '1 member' : `${members.length} members`} · ${towns.length ? `owns ${towns.join(', ')}` : 'owns no town'}</p>` +
       `<ul>${members.map(row).join('')}</ul><div class="row">${buttons}</div>`
@@ -117,9 +115,8 @@ export class GuildPanel {
     const { sim, me } = this;
     const mine = sim.guildOf(me);
     const here = sim.guildsHere(me);
-    const lead = sim.isCaptain(me) ? '<button data-lead="0">Stop as captain</button>' : sim.canLead(me) ? '<button data-lead="1" class="buy">Be the captain</button>' : '';
     const html =
-      (mine ? this.about(mine, `<button data-do="leave">Leave the guild</button>${lead}`) + (sim.isCaptain(me) ? '<p class="small"><kbd>O</kbd> plants a banner in front of you, and calls the guild to it.</p>' : '') : '<h2>Guilds</h2><p>You are in no guild.</p>') +
+      (mine ? this.about(mine, '<button data-do="leave">Leave the guild</button>') : '<h2>Guilds</h2><p>You are in no guild.</p>') +
       here.map((g) => this.about(g, `<button data-join="${g.id}" class="buy">Join${mine ? `, and leave ${escapeHtml(mine.name)}` : ''}</button>`)).join('') +
       (mine || here.length ? '' : '<p>To join one, go to someone in it, or to the square of a town it owns.</p>');
     if (html !== this.html) this.body.innerHTML = this.html = html;

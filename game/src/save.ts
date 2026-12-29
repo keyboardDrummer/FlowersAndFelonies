@@ -189,7 +189,6 @@ export function parseSave(text: string): WorldSave {
 const GROUPS: Record<ListName, 'own' | 'arenas' | 'chats' | 'curses' | 'deer' | 'flowers' | 'golf' | 'loose' | 'storms' | 'totems'> = {
   absent: 'own',
   arrows: 'loose',
-  banners: 'loose',
   bikes: 'own',
   blooms: 'flowers',
   chats: 'chats',

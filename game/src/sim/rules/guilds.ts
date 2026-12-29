@@ -45,9 +45,6 @@ const GUILD_CHECK = 1;
 export interface Guild {
   id: number;
   name: string;
-  /** Who leads it (player id), if anyone, and since when that is so (see captains.ts). */
-  captain?: number;
-  captainSince: number;
 }
 
 export interface GuildOrder {
@@ -78,7 +75,7 @@ export class GuildRules extends OnSim {
   static readonly mends = {
     chats: (x: Partial<ChatLine>): ChatLine | undefined =>
       [x.id, x.guild, x.by, x.at].every(Number.isFinite) && typeof x.name === 'string' && typeof x.text === 'string' ? (x as ChatLine) : undefined,
-    guilds: (x: Partial<Guild>): Guild | undefined => (Number.isFinite(x.id) && cleanGuildName(x.name) ? { ...(x as Guild), name: cleanGuildName(x.name), captainSince: x.captainSince ?? 0 } : undefined),
+    guilds: (x: Partial<Guild>): Guild | undefined => (Number.isFinite(x.id) && cleanGuildName(x.name) ? { ...(x as Guild), name: cleanGuildName(x.name) } : undefined),
   };
   static readonly ids = {
     nextChatId: (sim: Sim) => sim.chats.map((c) => c.id),
@@ -148,8 +145,7 @@ export class GuildRules extends OnSim {
   /** p starts a guild, which gets the towns p built that are of no guild. */
   foundGuild(this: Sim, p: Player, name: string) {
     if (p.guild !== undefined || this.guildNameProblem(name)) return;
-    // (A player who founds it leads it. AI players wait for a player to want that.)
-    const g: Guild = { id: this.nextGuildId++, name, ...(p.isHuman ? { captain: p.id } : {}), captainSince: this.time };
+    const g: Guild = { id: this.nextGuildId++, name };
     this.guilds = [...this.guilds, g];
     p.guild = g.id;
     for (const s of this.shacks) if (s.kind === 'town' && s.owner === p.id && !this.guildOf(s)) s.guild = g.id;
@@ -178,9 +174,9 @@ export class GuildRules extends OnSim {
   }
 
   /** The horn of a watchtower by a town: the guild that owns it hears where to look, wherever its people are. */
-  hornNews(this: Sim, p: Player, tower: Vec2, at: Vec2, seen = 0) {
+  hornNews(this: Sim, p: Player, tower: Vec2, at: Vec2) {
     const near = this.shacks.filter((s) => s.kind === 'town' && within(s.pos, tower, TOWN_WATCH_RANGE)).sort((a, b) => dist(a.pos, tower) - dist(b.pos, tower))[0];
-    if (near && this.guildOf(near)) this.tellGuild(p, `blew the horn: ${seen ? `about ${seen} devil${seen === 1 ? '' : 's'}` : 'look'} ${Math.round(dist(near.pos, at) / 10) * 10} m ${compassDir(near.pos, at)} of ${near.town}`, near.guild!);
+    if (near && this.guildOf(near)) this.tellGuild(p, `blew the horn: look ${Math.round(dist(near.pos, at) / 10) * 10} m ${compassDir(near.pos, at)} of ${near.town}`, near.guild!);
   }
 
   stepGuilds(this: Sim) {

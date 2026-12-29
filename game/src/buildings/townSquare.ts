@@ -15,8 +15,6 @@ export const TOWN_REACH = 20;
 export const TOWN_GAP = 50;
 /** The owner of a shop in a town earns this many times as much on every sale. Customers pay the same. */
 export const TOWN_BOOST = 1.05;
-/** How long the banner of a captain stands (seconds): see sim/rules/captains.ts. */
-export const BANNER_SECONDS = 45;
 /** Its clock tower stands beside the middle, clear of the roads that meet there. */
 export const TOWER_DIST = 2.4;
 export const TOWER_RADIUS = 0.5;
@@ -63,7 +61,7 @@ export const townSquare = building({
       <li>A <b>guild</b> is a group of people with a name. <kbd>U</kbd> shows yours. <b>Found</b> one anywhere, for free, or <b>join</b> one: go to someone in it, or to the square of a town it owns (<kbd>E</kbd>). You are in one guild at a time.</li>
       <li>A guild can own towns, and does not need one: it goes on when its last town comes down, and ends when it has neither members nor towns. If you built a town before you found a guild, the guild gets it.</li>
       <li><kbd>Enter</kbd> <b>talks to your guild</b>: everyone in it reads that, wherever they are. When someone blows the horn of a watchtower close to a town, the guild that owns the town reads where to look. You can mute people with <kbd>U</kbd>.</li>
-      <li data-at="captain">A guild can have a <b>captain</b>: whoever founds it, or later any player in it who wants to, if no other player is (<kbd>U</kbd>). <kbd>O</kbd> plants a <b>banner</b> in front of the captain, for ${BANNER_SECONDS} s: everyone in the guild reads where it is, and in Frozen Hell armed AI players of the guild come and wait there. Without a player as captain an AI player may stand in; it gives way as soon as you want it.</li>
+      <li>In a guild with AI players, one of them often acts as <b>captain</b>: when devils come for a town, it says in the chat where to gather, and armed AI players go there. You can lead them yourself: be near that town and say something first, and they gather around you.</li>
     </ul>
     `,
   },

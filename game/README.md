@@ -155,9 +155,8 @@ All zones are 320 × 320 m, alone and as a square of the mixed world. The start 
 | Y | Close to a storm: your kite up or down. One pulls a light storm along, a big storm takes four on one side |
 | Enter | Talk to everyone in your guild |
 | U | Your guild: who is in it, join one that is around, found one, or leave |
-| O | As captain: plant a banner in front of you, and call everyone in your guild to it |
 | J | Contracts: take one that hangs here, or make one to protect or kill |
-| Z | Build (1 to 9: shacks, a waypoint, a teleporter, a monument, a town square; 0: decorations; -: a crystal ball; =: a watchtower; O: town walls): then F or click places it, the wheel or Z turns it, X cancels |
+| Z | Build (1 to 9: shacks, a waypoint, a teleporter, a monument, a town square; 0: decorations; -: a crystal ball; =: a watchtower; O: town walls; R: a revival totem): then F or click places it, the wheel or Z turns it, X cancels |
 | M | Music on or off |
 | N | Radio: the next station (Shift+N: the next song on this station) |
 | K | Debug mode on or off (only in your own private game or a playtest): shows the middle and the edge of each flower bloom (and on the map also where it is headed), every deer with a beam above it, red when it is cornered, every mushroom with a purple beam above it, every coin magnet with a red beam (pink while someone wears it), and every pigeon, Sight or not, with a marker over it that shows through the leaves (yellow sitting, orange landing, blue up in the sky), also on the map. Only in debug mode the maps show the other players too, and holding Tab shows a map of everything, whether you are dead or alive |
@@ -414,7 +413,7 @@ The orbs circling a revival totem show its charges.
 | Four buildings | Smithy (orange gable roof, chimney): sword, spear, great axe, shield, sword and shield. Bowyer (open stand, pointed green roof): bow, longbow, crossbow. Cobbler (round hut, teal roof): boots. Vehicle shop (hangar, round blue roof): bikes and zeppelins. (The market is under *Shops and clothes*) |
 | The builder's share | 17% (`SHACK_SHARE`) of what others spend there, at a smithy or bowyer 75% (`WEAPON_SHARE`), in coins; it adds up over sales and is paid in whole coins. Nothing for what you buy at your own |
 | Shop upkeep | The owner pays 8 coins a minute (`SHOP_UPKEEP`) for each shop, straight from their pocket, wherever they are, also as a ghost. When they cannot, they are warned, and it falls apart 60 s later (`SHOP_GRACE`) unless they have the coins by then; so does the shop of someone who left. Neutral shops have none. The rules are in `src/sim/rules/shops.ts` |
-| Lightning | Burns down shops only. Waypoints, teleporters, town squares, crystal balls, watchtowers and monuments it does no harm |
+| Lightning | Burns down shops only. Waypoints, teleporters, town squares, crystal balls, watchtowers, revival totems and monuments it does no harm |
 | Three hits | Any blade or arrow from anyone but the builder takes one of its 3 hits; it looks worse after each (`src/buildings/models.ts`) and does not mend. A devil who brings one down gets +200: less than it costs, so building one for a friend to wreck never pays |
 | Only for the living | Ghosts do not see shacks and float through them. They are on the minimap and the whole map (in a crystal ball) as little houses (a white rim: yours) |
 | One thing at a time | What you buy takes the place of what you carry, and is yours until it wears out or you die: coming back to life, you have only the slingshot. A duel's lent sword stays in hand until the duel ends, then you hold what you bought |
@@ -447,6 +446,18 @@ Players build roads (`src/sim/roads.ts`) out of waypoints, which are buildings l
 | Teleporters | 1500 coins each. A waypoint that is also linked to one other teleporter, at any distance: hold E on it for 1.5 s. If one falls, the other can be linked to a new one. A devil gets +200 for one |
 | Bots | They lay roads from the middle of their villages: to games close by, and then a web of roads around the village, that reaches furthest towards the other towns, until the towns are joined. They walk along a road when that is quicker (seldom: see *Prices and villages* in `balanceGuide.md`). They put 30 coins at a time in their waypoints, and in those joined to their village, when less than 3 minutes are left. They do not use teleporters |
 
+### Revival totems of players
+
+| What | How |
+| --- | --- |
+| The totem | 300 coins, built almost anywhere; no upkeep, no harm from lightning, 3 hits, +100 for a devil (`src/buildings/revivalTotem.ts`, `src/sim/rules/revivers.ts`). Both ghosts and the living see it. Solid for the living only |
+| Coming back | A ghost within 2.5 m presses E, as at a revival totem in the wild, and leaves its revenge to the law just the same |
+| Who | The owner chooses, with E at it: everyone, their guild (the one they are in now), or only they themselves. A new one is for the guild if its builder is in one, otherwise for everyone |
+| Price | The owner sets it: 0 to 100 coins, 10 at first. The owner gets all of it and pays nothing. A ghost never pays more than the price it saw |
+| Lives | 5 for everyone together, a fixed number; one comes back every 60 s |
+| Owner gone | Someone who left the game for good: it is for everyone, and free |
+| Bots | A ghost uses one within 80 m that it may use, when the walk is shorter than to one in the wild that it knows; a coin counts as 2 m. Bots do not build them |
+
 ### Guilds
 
 | What | How |
@@ -457,10 +468,8 @@ Players build roads (`src/sim/roads.ts`) out of waypoints, which are buildings l
 | Bots | A bot that builds a town makes a guild of it. In Frozen Hell bots are in the guild that owns the village they belong to; elsewhere only the builder is |
 | Sides in Frozen Hell | Who is in a guild with a town there belongs to that town. Others belong to where they shop (`src/sim/rules/war.ts`) |
 | Chat | Enter: a line of at most 120 characters to everyone in your guild, wherever they are, also as a ghost (`src/chat.ts`). It fades after 12 s; while you type the last 10 stay. The last 30 of each guild are kept. One line per half second. Muting someone works on your own screen, for as long as the game lasts. The lines go to every browser in the game, which shows only those of your guild: not a place for secrets |
-| Horn | The horn of a watchtower within 45 m of a town square puts one line in the chat of the guild that owns it: how far and which way from the town to look, and about how many devils the lookout sees within 15 m of that spot |
-| Captain | One for each guild (U): the player who founds it, or a member who takes it when no other player is captain. A bot takes it only when nobody was for 3 min, and gives way to any player (`src/sim/rules/captains.ts`; bots: `src/sim/captaincy.ts`). It ends when they stop, leave the guild, or leave the game |
-| Banner | O: stands for 45 s in front of the captain, at most one for each guild and one per 10 s. Everyone sees it; the guild also reads in the chat and at the top of the screen where it is. In Frozen Hell armed bots of the guild within 100 m come and wait there |
-| Name tags | "your guild" stands behind the name of whoever is in your guild, "your captain" behind that of its captain |
+| Horn | The horn of a watchtower within 45 m of a town square puts one line in the chat of the guild that owns it: how far and which way from the town to look |
+| Name tags | "your guild" stands behind the name of whoever is in your guild |
 
 ### Towns
 
@@ -683,8 +692,9 @@ bird in flight, and it takes up to 0.8 s extra to line up the next one, so human
 - `src/sim/bike.ts`, `src/render/bike.ts`: the bike's numbers and its model (the riding itself is in `src/sim/rules/bikes.ts`); `src/sim/zeppelin.ts`, `src/render/zeppelin.ts`: the same for the zeppelin.
 - `src/sim/weapons.ts`, `src/shack.ts`, `src/render/weapons.ts`: the weapons and shield, what a shack sells, and the weapon models; `src/sim/shacks.ts`: what holds for every shack.
 - `src/sim/monuments.ts`, `src/monument.ts`, `src/render/monuments.ts`: monuments' numbers, their window and their model.
+- `src/sim/rules/revivers.ts`, `src/reviverPanel.ts`: revival totems that players build, and their window.
 - `src/sim/rules/crystalBalls.ts`, `src/crystalBall.ts`: looking into crystal balls, and their window.
-- `src/sim/rules/captains.ts`, `src/sim/captaincy.ts`, `src/render/banners.ts`: who leads a guild, bots that do, and the banner.
+- `src/sim/captaincy.ts`: bots that act as captain of their guild: they say in its chat where to gather when devils come.
 - `src/sim/rules/guilds.ts`, `src/guildPanel.ts`, `src/chat.ts`: who is in a guild, its window, and its chat.
 - `src/sim/rules/lookouts.ts`, `src/lookout.ts`, `src/render/lookouts.ts`: watchtowers: who is on one, the binoculars, the horn and its flares.
 - `src/sim/rules/waypoints.ts`, `src/waypoint.ts`: the upkeep of waypoints, and its window.
