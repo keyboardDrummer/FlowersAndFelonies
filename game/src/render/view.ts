@@ -1,12 +1,7 @@
 import type { MonumentLook } from './monuments';
 import * as THREE from 'three';
 import type { DecorOrder } from '../sim/decorations';
-import {
-  crossing,
-  WALL_HALF,
-  WALL_HEIGHT,
-  WallOrder,
-} from '../sim/walls';
+import { crossing, WALL_HEIGHT, WallOrder } from '../sim/walls';
 import { WallView } from './walls';
 import { EMOTE_TEXT, EMOTES } from '../sim/emotes';
 import { decorChips, decorModel, DecorView } from './decorations';
@@ -2407,21 +2402,12 @@ export class WorldView {
       const hit = -b - Math.sqrt(disc);
       if (hit > 0 && hit < L * t) t = Math.max(0.25, (hit - 0.3) / L);
     }
-    // And when a town wall is, unless it looks over the top.
-    if (this.sim.walls.length) {
-      const p = { x: target.x, z: target.z };
-      const q = { x: target.x + offset.x, z: target.z + offset.z };
-      for (const x of this.sim.wallNet.near(p, Math.hypot(offset.x, offset.z) + 1)) {
-        const at = crossing(x, p, q);
-        if (at === null || at > t || target.y + offset.y * at > w.terrainAt(p.x + offset.x * at, p.z + offset.z * at) + WALL_HEIGHT + 0.6) continue;
-        t = Math.max(0.12, at - (WALL_HALF + 0.4) / L);
-      }
-    }
     this.camera.position.copy(target).add(offset.multiplyScalar(t));
     // Never below the hills.
     const camGround = w.terrainAt(this.camera.position.x, this.camera.position.z) + 0.6;
     if (this.camera.position.y < camGround) this.camera.position.y = camGround;
     this.camera.lookAt(target);
+    this.walls.seeThrough = this.wallsBefore(target);
     if (lookUp > 0) this.camera.rotateX(lookUp);
     this.watchGolfBall(dt);
     this.placeCrosshair();
@@ -2505,6 +2491,28 @@ export class WorldView {
     g.userData.glint = glint;
     this.scene.add(g);
     return g;
+  }
+
+  /** The pieces of town wall between the camera and you, by id: unless it looks over the top, they are drawn see-through. */
+  private wallsBefore(target: THREE.Vector3): Set<number> {
+    const found = new Set<number>();
+    const { sim, camera } = this;
+    if (!sim.walls.length) return found;
+    const d = { x: camera.position.x - target.x, z: camera.position.z - target.z };
+    const far = Math.hypot(d.x, d.z);
+    if (far < 0.01) return found;
+    const near = sim.wallNet.near({ x: target.x + d.x / 2, z: target.z + d.z / 2 }, far / 2 + 2);
+    // (A bit to both sides too, for all of you.)
+    for (const aside of [-1.3, 0, 1.3]) {
+      const p = { x: target.x - (d.z / far) * aside, z: target.z + (d.x / far) * aside };
+      for (const x of near) {
+        const t = crossing(x, p, { x: p.x + d.x, z: p.z + d.z });
+        if (t === null) continue;
+        const top = sim.world.terrainAt(p.x + d.x * t, p.z + d.z * t) + WALL_HEIGHT + 0.6;
+        if (target.y - 1 + (camera.position.y - target.y + 1) * t < top) found.add(x.id);
+      }
+    }
+    return found;
   }
 
   /** Whether a tree crown or boulder stands between two points, using the copy of each nearest the first point. */

@@ -3914,7 +3914,9 @@ export class BotBrain {
       // To the outside of its middle.
       const m = wallMiddle(g);
       const out = norm(v(g.a.z - g.b.z, g.b.x - g.a.x));
-      this.moveTo(input, wrap(add(m, scale(out, Math.max(1.4, least + 0.5)))), d > 12 && p.stamina > 1);
+      const spots = [0, 0.25, -0.25, 0.45, -0.45].map((k) => wrap(add(add(m, scale(sub(g.b, g.a), k)), scale(out, Math.max(1.4, least + 0.5)))));
+      // (Not by way of moveTo: that comes back here for a spot it cannot get to.)
+      this.walkTo(input, spots.find((s) => this.sim.canGetTo(p, s)) ?? spots[0], d > 12 && p.stamina > 1);
       return;
     }
     input.aim = input.face = heading(sub(at, p.pos));
@@ -3929,6 +3931,11 @@ export class BotBrain {
       this.shutOut(input, goal);
       return;
     }
+    this.walkTo(input, goal, sprint);
+  }
+
+  private walkTo(input: PlayerInput, goal: Vec2, sprint: boolean) {
+    const p = this.player;
     const shut = this.sim.shutFor(p);
     if (this.detour && this.detour.until > this.sim.time) {
       this.steer(input, this.detour.pos, sprint);

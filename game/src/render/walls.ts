@@ -41,6 +41,7 @@ const STONE: Record<string, number> = { start: 0xb4ada0, average: 0xcfa676, warz
 const unit = new THREE.BoxGeometry(1, 1, 1);
 const stoneMat = new THREE.MeshLambertMaterial();
 const woodMat = new THREE.MeshLambertMaterial();
+const glassMat = new THREE.MeshLambertMaterial({ transparent: true, opacity: 0.22, depthWrite: false });
 
 /** A number from 0 to 1 that is always the same for a block. */
 const speckle = (a: number, b: number) => {
@@ -61,6 +62,9 @@ interface Block {
 export class WallView {
   private readonly stone: Batch;
   private readonly wood: Batch;
+  private readonly glass: Batch;
+  /** The pieces to draw see-through, by id: they are between the camera and the player. */
+  seeThrough: ReadonlySet<number> = new Set();
   private drawn = '';
   private from: Vec2 = { x: Infinity, z: 0 };
   /** How far each gate is open now, 0 to 1. */
@@ -76,6 +80,7 @@ export class WallView {
   ) {
     this.stone = new Batch(scene, stoneMat);
     this.wood = new Batch(scene, woodMat);
+    this.glass = new Batch(scene, glassMat, false);
   }
 
   /** Call every frame. */
@@ -85,7 +90,7 @@ export class WallView {
     if (!all.length && !this.drawn) return;
     let hp = 0;
     for (const w of all) hp += w.hp;
-    const key = all.length ? `${all.length}/${all[all.length - 1].id}/${hp}` : '';
+    const key = all.length ? `${all.length}/${all[all.length - 1].id}/${hp}/${[...this.seeThrough].join()}` : '';
     if (key !== this.drawn || Math.hypot(viewer.x - this.from.x, viewer.z - this.from.z) > RESORT) {
       this.drawn = key;
       this.from = { ...viewer };
@@ -95,7 +100,9 @@ export class WallView {
       });
       this.gates = seen.filter((w) => w.gate);
       const color = new THREE.Color();
-      this.stone.draw(seen.flatMap((w) => this.blocks(w, color.setHex(STONE[this.zoneAt(w.center)] ?? STONE.start))));
+      const draw = (batch: Batch, some: WallPiece[]) => batch.draw(some.flatMap((w) => this.blocks(w, color.setHex(STONE[this.zoneAt(w.center)] ?? STONE.start))));
+      draw(this.stone, seen.filter((w) => !this.seeThrough.has(w.id)));
+      draw(this.glass, seen.filter((w) => this.seeThrough.has(w.id)));
     }
     // (Of a guest, the pieces are new objects whenever something about them changed.)
     const live = this.gates.length ? new Map(all.filter((w) => w.gate).map((w) => [w.id, w])) : null;
@@ -107,7 +114,7 @@ export class WallView {
       const was = this.swings.get(id) ?? to;
       const now = was + Math.sign(to - was) * Math.min(Math.abs(to - was), dt * SWING);
       this.swings.set(id, now);
-      doors.push(...this.doors(g, now));
+      if (!this.seeThrough.has(id)) doors.push(...this.doors(g, now));
     }
     this.wood.draw(doors);
   }
@@ -205,6 +212,7 @@ class Batch {
   constructor(
     private readonly scene: THREE.Scene,
     private readonly mat: THREE.Material,
+    private readonly shadow = true,
   ) {}
 
   draw(blocks: Block[]) {
@@ -214,7 +222,7 @@ class Batch {
         this.mesh.dispose();
       }
       this.mesh = new THREE.InstancedMesh(unit, this.mat, Math.ceil(blocks.length * 1.5) + 16);
-      this.mesh.castShadow = this.mesh.receiveShadow = true;
+      this.mesh.castShadow = this.mesh.receiveShadow = this.shadow;
       this.scene.add(this.mesh);
     }
     const { mesh, o } = this;

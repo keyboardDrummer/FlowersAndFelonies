@@ -12,6 +12,7 @@ import {
   within,
   wrap,
 } from '../src/sim/math';
+import { Guest, makeSnapshot, sanitizeInput } from '../src/net';
 import { NavGrid } from '../src/sim/nav';
 import { Shack, WAYPOINT_COST } from '../src/sim/shacks';
 import {
@@ -23,6 +24,7 @@ import {
 import {
   GATE_COST,
   GATE_HP,
+  sideOf,
   WALL_COST,
   WALL_GRACE,
   WALL_RING,
@@ -395,6 +397,20 @@ describe('bots and walls', () => {
     expect(length(nav.findPath(from, site, sim.shutFor(bob)), from)!).toBeLessThan(45);
   });
 
+  it('a devil before a gate that it cannot stand right in front of still knows what to do', () => {
+    const { sim, ann, bob, town } = setup();
+    const gate = ring(sim, town, ann)!;
+    gate.open = false;
+    const { bot, ai } = shopper(sim, ann, bob);
+    bot.boots = 'runner';
+    bot.item = bot.carried = 'sword';
+    bot.quest = { kind: 'devil', until: sim.time + 300, count: 0 };
+    // It takes the spots before the gate for places it cannot get to.
+    const can = sim.canGetTo.bind(sim);
+    sim.canGetTo = (p, to) => can(p, to) && wallDist(gate, to) > 2.2;
+    expect(() => run(sim, ai, 60)).not.toThrow();
+  });
+
   it('a devil after a shop breaks the closed gate', () => {
     const { sim, ann, bob, town } = setup();
     const gate = ring(sim, town, ann)!;
@@ -405,5 +421,70 @@ describe('bots and walls', () => {
     bot.quest = { kind: 'devil', until: sim.time + 300, count: 0 };
     run(sim, ai, 150, () => !sim.walls.includes(gate) || !sim.shacks.includes(shop));
     expect(sim.walls.includes(gate)).toBe(false);
+  });
+});
+
+describe('what crosses a town', () => {
+  it('deer stay outside, and a herd that gets shut in is gone', () => {
+    const { sim, ann, town } = setup();
+    ring(sim, town, ann);
+    const m = at(0, WALL_RING);
+    const from = at(0, WALL_RING + 1.2);
+    expect(sideOf(sim.wallNet.near(m, 1)[0], sim.alongWalls(from, at(0, WALL_RING - 0.6), 0.75))).toBeLessThan(0);
+    sim.addHerd(1, site);
+    expect(sim.deer.some((d) => inside(d.pos))).toBe(true);
+    // (Checked whenever a piece comes or goes.)
+    const [w] = sim.walls.splice(5, 1);
+    sim.step(DT);
+    sim.placeWall({ a: w.a, b: w.b }, site, ann);
+    sim.step(DT);
+    expect(sim.deer.some((d) => inside(d.pos))).toBe(false);
+  });
+
+  it('a golf ball bounces off, and one that stops in a town closed to its owner is lost', () => {
+    const { sim, ann, bob, town } = setup();
+    const gate = ring(sim, town, ann)!;
+    gate.open = false;
+    const ball = (pos: Vec2, vel: Vec2) => ({ id: 1, course: 1, owner: bob.id, pos, y: world.groundAt(pos), vel, vy: 0, from: at(0, 40), strokes: 1, state: 'moving', hitAt: 0 }) as never as Parameters<Sim['stepGolfBall']>[0];
+    const b = ball(at(0, WALL_RING + 2), scale(fromHeading(Math.PI), 9));
+    for (let i = 0; i < 90 && b.state === 'moving'; i++) sim.stepGolfBall(b, null, DT);
+    expect(inside(b.pos)).toBe(false);
+    const over = ball(at(0, 15), v(0.01, 0));
+    let end: string | undefined;
+    for (let i = 0; i < 90 && !end; i++) end = sim.stepGolfBall(over, null, DT).end;
+    expect(end).toBe('lost');
+    gate.open = true;
+    sim.turnGate(ann, -1);
+    sim.time += 1;
+    end = undefined;
+    const fine = ball(at(0, 15), v(0.01, 0));
+    for (let i = 0; i < 90 && !end; i++) end = sim.stepGolfBall(fine, null, DT).end;
+    expect(end).toBe('still');
+  });
+
+  it('new totems never appear inside', () => {
+    const { sim, ann, town } = setup();
+    ring(sim, town, ann);
+    for (let i = 0; i < 60; i++) expect(inside(sim.findTotemSpot(add(site, v(0, 25))))).toBe(false);
+  });
+});
+
+describe('guests', () => {
+  it('see the walls, and what they send is checked', () => {
+    const { sim, ann, bob, town } = setup();
+    const gate = ring(sim, town, ann)!;
+    const guest = new Guest();
+    const mirror = new Sim(world, 5, { storms: [] });
+    const send = () => guest.apply(mirror, JSON.parse(JSON.stringify(makeSnapshot(sim))));
+    send();
+    expect(mirror.walls.length).toBe(sim.walls.length);
+    expect(mirror.gateBy({ ...bob, pos: at(EAST, 24) } as Player)?.open).toBe(true);
+    gate.open = false;
+    sim.step(DT);
+    send();
+    expect(mirror.gateBy({ ...bob, pos: at(EAST, 24) } as Player)?.open).toBe(false);
+    const clean = (x: unknown) => sanitizeInput(emptyInput(), { ...emptyInput(), wall: x } as PlayerInput).wall;
+    expect(clean({ a: v(1, 2), b: v(4, 2) })).toMatchObject({ a: v(1, 2), b: v(4, 2) });
+    for (const bad of [null, 5, {}, { a: v(1, 2) }, { a: v(1, 2), b: { x: 'y', z: 1 } }, { a: v(NaN, 1), b: v(1, 1) }]) expect(clean(bad)).toBeUndefined();
   });
 });
