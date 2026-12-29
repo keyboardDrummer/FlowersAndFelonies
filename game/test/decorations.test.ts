@@ -214,6 +214,10 @@ describe('artists', () => {
       const pieces = make([1, 4], new Rng(3));
       expect(pieces.length, name).toBeGreaterThan(8);
       expect(pieces.length, name).toBeLessThanOrEqual(DECOR_MAX);
+      // (What balanceGuide.md says one costs.)
+      const cost = pieces.reduce((sum, p) => sum + decorSpec(p.kind).cost, 0);
+      expect(cost, name).toBeGreaterThanOrEqual(100);
+      expect(cost, name).toBeLessThanOrEqual(350);
       const { sim, at } = meadow();
       // (On flat empty ground everything would fit: only each other counts here.)
       let clash = 0;

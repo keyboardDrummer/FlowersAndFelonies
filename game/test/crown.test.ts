@@ -5,7 +5,6 @@ import { AIDirector } from '../src/sim/ai';
 import {
   COINS_PER_CROWN,
   CROWN_CLEAR,
-  CROWN_CLOSE_PAY,
   CROWN_DASH,
   CROWN_GAP,
   CROWN_GLINT_EVERY,
@@ -16,6 +15,7 @@ import {
   CROWN_PAY_SECONDS,
   CROWN_ROOM,
   CROWN_STAY,
+  CROWN_STEAL_RANGE,
   CROWN_VEIL,
 } from '../src/sim/crown';
 import {
@@ -72,7 +72,7 @@ const put = (p: { pos: Vec2; vel: Vec2 }, at: Vec2) => {
   p.vel = v(0, 0);
 };
 
-describe('hidden crown', () => {
+describe('telekleptomania', () => {
   it('whoever takes it is seen by nobody for a moment, also by those close by', () => {
     const { sim, spot, a, b, c } = setup();
     put(b, add(c, v(3, 0)));
@@ -95,18 +95,41 @@ describe('hidden crown', () => {
     expect(sim.canSeePlayer(b, a)).toBe(false);
   });
 
-  it('pays while someone looks for it, more with them close by, and nothing alone', () => {
-    const { sim, spot, a, b, c } = worn();
-    expect(sim.crownPay(spot)).toBe(COINS_PER_CROWN);
+  it('steals from everyone close enough, more the closer they are, and makes no coins', () => {
+    const { sim, spot, a, b } = worn();
+    const c = sim.addPlayer({ name: 'C', color: 0, skills, isHuman: true, pos: { ...a.pos } });
+    b.coins = c.coins = 100;
+    hold(sim, 0.1, { [a.id]: { sneak: true } });
+    const from = (d: number) => (put(b, add(a.pos, v(-d, 0))), sim.crownTake(spot, b));
+    expect(from(0)).toBe(COINS_PER_CROWN);
+    expect(from(CROWN_STEAL_RANGE / 2)).toBe(COINS_PER_CROWN / 2);
+    expect(from(CROWN_STEAL_RANGE - 0.5)).toBe(1);
+    expect(from(CROWN_STEAL_RANGE + 0.5)).toBe(0);
+    from(CROWN_STEAL_RANGE / 2);
+    put(c, add(a.pos, v(1, 0)));
     hold(sim, CROWN_PAY_SECONDS + 0.1, { [a.id]: { sneak: true } });
-    expect(a.coins).toBe(COINS_PER_CROWN);
-    put(b, add(a.pos, v(-4, 0)));
-    expect(sim.crownPay(spot)).toBe(COINS_PER_CROWN * CROWN_CLOSE_PAY);
-    put(b, add(c, v(CROWN_HUNT + 4, 0)));
-    expect(sim.crownPay(spot)).toBe(0);
-    const had = a.coins;
-    hold(sim, CROWN_PAY_SECONDS * 2, { [a.id]: { sneak: true } });
-    expect(a.coins).toBe(had);
+    expect(b.coins).toBe(100 - COINS_PER_CROWN / 2);
+    expect(c.coins).toBeLessThan(b.coins);
+    expect(a.coins + b.coins + c.coins).toBe(200);
+    expect(spot.purse).toBe(a.coins);
+    // Never more than they have.
+    b.coins = 2;
+    put(b, a.pos);
+    expect(sim.crownTake(spot, b)).toBe(2);
+    b.coins = 0;
+    expect(sim.crownTake(spot, b)).toBe(0);
+  });
+
+  it('steals nothing during the head start, and nothing from ghosts', () => {
+    const { sim, spot, a, b } = setup();
+    b.coins = 100;
+    sim.takeCrown(a, spot);
+    put(b, a.pos);
+    expect(sim.crownTake(spot, b)).toBe(0);
+    sim.time = spot.hiddenAt + 0.1;
+    expect(sim.crownTake(spot, b)).toBeGreaterThan(0);
+    b.ghost = true;
+    expect(sim.crownTake(spot, b)).toBe(0);
   });
 
   it('glints, which shows everyone where it is for a moment', () => {
@@ -145,8 +168,9 @@ describe('hidden crown', () => {
     expect(gaps[gaps.length - 1]).toBeCloseTo(CROWN_GLINT_MIN, 0);
   });
 
-  it('stays on while sneaking, also on the move, and stops paying who stays in one place', () => {
-    const { sim, spot, a } = worn();
+  it('stays on while sneaking, also on the move, and stops stealing for who stays in one place', () => {
+    const { sim, spot, a, b } = worn();
+    b.coins = 1000;
     const from = { ...a.pos };
     hold(sim, 2, { [a.id]: { sneak: true, move: v(0, 1) } });
     // Almost as fast as walking.
@@ -196,7 +220,8 @@ describe('hidden crown', () => {
     hold(sim, DT, { [a.id]: { sneak: true } });
     expect(spot.wearer).toBe(a.id);
     expect(sim.crownPay(spot)).toBe(0);
-    put(b, add(land, v(-20, 0)));
+    b.coins = 100;
+    put(b, add(land, v(-10, 0)));
     expect(sim.crownPay(spot)).toBeGreaterThan(0);
     // Nobody knows it is here until it glints.
     expect(dist(spot.known.pos, a.pos)).toBeGreaterThan(CROWN_HUNT);
@@ -224,12 +249,15 @@ describe('hidden crown', () => {
       const sim = new Sim(new World(seed), seed, only);
       const ai = new AIDirector(sim, seed);
       for (const b of botProfiles(6)) ai.add(sim.addPlayer({ name: b.name, color: 0, skills: b.skills, pos: sim.world.findLand(sim['rng'], sim.crowns[0].known.pos, 5, 20) }), b.personality).only = 'crown';
+      for (const p of sim.players) p.coins = 500;
       for (let t = 0; t < 200; t += DT) {
         ai.update(DT);
         sim.step(DT);
       }
       takes += sim.events.filter((e) => e.type === 'crown').length;
-      expect(sim.players.filter((p) => p.coins > 0).length).toBeGreaterThan(1);
+      // Coins went from one to another, and none came out of nowhere (bots may have spent some on a shop).
+      expect(sim.players.some((p) => p.coins > 550)).toBe(true);
+      expect(sim.players.reduce((sum, p) => sum + p.coins, 0)).toBeLessThanOrEqual(6 * 500);
     }
     // (About one take in 30 s.)
     expect(takes).toBeGreaterThan(6);
@@ -342,7 +370,7 @@ describe('hidden crown', () => {
   });
 });
 
-describe('a risky crown', () => {
+describe('the loot', () => {
   const play = (zone: string) => {
     const sim = new Sim(new World(7, undefined, zoneOf(zone)), 3, only);
     const spot = sim.crowns[0];
@@ -357,42 +385,41 @@ describe('a risky crown', () => {
     for (let i = 0; i < times; i++) {
       spot.glintAt = Infinity;
       spot.payAt = 0;
+      spot.hiddenAt = 0;
       sim.stepCrowns();
     }
   };
 
-  it('in Frozen Hell, whoever takes it off your head takes what it paid you, and no more', () => {
+  it('in Frozen Hell, whoever takes it off your head takes what you stole, and no more', () => {
     const { sim, spot, a, b } = play('warzone');
     pay(sim, spot, 3);
     const won = a.coins - 1000;
-    expect(won).toBe(3 * sim.pay.crown * CROWN_CLOSE_PAY);
+    expect(won).toBe(3 * sim.pay.crown);
+    expect(b.coins).toBe(1000 - won);
     sim.takeCrown(b, spot);
-    expect([a.coins, b.coins]).toEqual([1000, 1000 + won]);
-    // What b took is theirs: only what the crown pays b is at stake now.
+    expect([a.coins, b.coins]).toEqual([1000, 1000]);
+    // What b took is theirs: only what b steals is at stake now.
     sim.takeCrown(a, spot);
-    expect([a.coins, b.coins]).toEqual([1000, 1000 + won]);
+    expect([a.coins, b.coins]).toEqual([1000, 1000]);
   });
 
   it('you keep the coins when the crown disappears or you lose it some other way', () => {
     for (const end of ['endCrown', 'dropCrown'] as const) {
       const { sim, spot, a, b } = play('warzone');
       pay(sim, spot, 2);
-      const has = a.coins;
+      const [has, left] = [a.coins, b.coins];
       sim[end](spot, a);
       if (end === 'dropCrown') sim.takeCrown(b, spot);
-      expect([a.coins, b.coins]).toEqual([has, 1000]);
+      expect([a.coins, b.coins]).toEqual([has, left]);
       expect(spot.purse).toBe(0);
     }
   });
 
-  it('in the Meadows it stays a safe game: you keep what you earned', () => {
-    {
-      const { sim, spot, a, b } = play('start');
-      pay(sim, spot, 2);
-      const has = a.coins;
-      expect(has).toBeGreaterThan(1000);
-      sim.takeCrown(b, spot);
-      expect([a.coins, b.coins]).toEqual([has, 1000]);
-    }
+  it('is at stake in the Meadows too', () => {
+    const { sim, spot, a, b } = play('start');
+    pay(sim, spot, 2);
+    expect(a.coins).toBeGreaterThan(1000);
+    sim.takeCrown(b, spot);
+    expect([a.coins, b.coins]).toEqual([1000, 1000]);
   });
 });

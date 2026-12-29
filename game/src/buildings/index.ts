@@ -1,6 +1,7 @@
 /** All the buildings there are. A new one is added here in three places, and in models.ts; see building.ts. */
 import { cobbler } from './cobbler';
 import { bowyer } from './bowyer';
+import { crystalBall } from './crystalBall';
 import { market } from './market';
 import { monument } from './monument';
 import { smithy } from './smithy';
@@ -12,6 +13,7 @@ import type { Building } from './building';
 
 export type ShackKind =
   | 'boots'
+  | 'crystal'
   | 'fun'
   | 'melee'
   | 'monument'
@@ -33,6 +35,7 @@ const ALL: AnyBuilding[] = [
   teleporter,
   monument,
   townSquare,
+  crystalBall,
 ];
 
 /** Every building, as the building menu has them. */

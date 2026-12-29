@@ -35,6 +35,7 @@ import {
   ZoneAir,
   ZoneLook,
 } from './zoneLooks';
+import { CrateViews } from './crates';
 import { KiteViews } from './kites';
 import { stormPos } from '../sim/storm';
 import { StormViews } from './storm';
@@ -119,12 +120,21 @@ import {
   shackSpec,
 } from '../sim/shacks';
 import { bootLift, buildBoot } from './boots';
+import { buildSkeleton, poseSkeleton, SkeletonView } from './skeleton';
 import { Boot } from '../sim/boots';
-import { buildMushroom, ROTTEN_MAT } from './mushrooms';
-import type { Mushroom } from '../sim/mushrooms';
+import { buildMushroom, MushroomModel, paintMushroom } from './mushrooms';
+import {
+  burstsIn,
+  Mushroom,
+  MUSHROOM_TREMBLE,
+  mushroomNoticeRange,
+  mushroomSightRange,
+  ripeness,
+} from '../sim/mushrooms';
 import { buildCrown } from './crown';
+import { buildMagnet } from './magnet';
 import { GolfViews } from './golf';
-import { CrownSpot } from '../sim/crown';
+import { CROWN_PAY_SECONDS, CrownSpot } from '../sim/crown';
 import { buildDeer, DeerModel } from './deer';
 import {
   alive,
@@ -195,8 +205,8 @@ interface PlayerView {
   haloY: number;
   /** A red headband with a trailing ribbon, worn during a duel or a revenge. */
   band: THREE.Object3D;
-  /** A little flame over a survivor's head, and the tall beam of light while survivors light up for everyone. */
-  flame: THREE.Object3D;
+  /** A noble's crown, and the tall beam of light over them: everyone can see where they are. */
+  crown: THREE.Object3D;
   beacon: THREE.Object3D;
   ghost: boolean;
   /** Time left on the follow-through after a sword strike. */
@@ -226,6 +236,8 @@ interface PlayerView {
   /** How opaque the see-through copies are now. */
   seeOpacity: number;
   prone: number;
+  /** The skeleton shown instead of the body under the bone curse, made the first time. */
+  skeleton?: SkeletonView;
   /** Drawn heading and speed, eased toward the simulated ones. */
   yaw: number;
   speed: number;
@@ -310,7 +322,7 @@ interface TotemView {
   /** A revival totem's charges: one small orb each, circling the pillar. */
   orbs: THREE.Group;
   orbCount: number;
-  /** The ring on the ground at a survival totem that calls, or a devil totem you are close to: who stands inside it when it starts is in. */
+  /** The ring on the ground at a nobility totem that calls, or a devil totem you are close to: who stands inside it when it starts is in. */
   zone?: THREE.Mesh;
 }
 
@@ -339,8 +351,6 @@ const QUEST_LOOK = {
   band: new THREE.TorusGeometry(0.385, 0.05, 8, 32),
   ribbon: new THREE.BoxGeometry(0.06, 0.32, 0.02),
   bandMat: new THREE.MeshLambertMaterial({ color: 0xe8243c, emissive: 0x4a0610 }),
-  flame: new THREE.ConeGeometry(0.12, 0.34, 8),
-  flameMat: new THREE.MeshBasicMaterial({ color: 0xff8a1f }),
   beacon: new THREE.CylinderGeometry(0.22, 0.22, 40, 10, 1, true),
   beaconMat: new THREE.MeshBasicMaterial({ color: 0xff8a1f, transparent: true, opacity: 0.35, depthWrite: false, side: THREE.DoubleSide }),
 };
@@ -349,7 +359,7 @@ const TOTEM_LOOK: Record<TotemKind, { stone: number; glow: number; label: string
   devil: { stone: 0x7a2a2a, glow: 0xff3b30, label: 'Devil totem' },
   angel: { stone: 0xf2efe6, glow: 0xffd54a, label: 'Angel totem' },
   revive: { stone: 0x7fa6b8, glow: 0x5ff0ff, label: 'Revival totem' },
-  survival: { stone: 0x5a4a3a, glow: 0xff8a1f, label: 'Survival totem' },
+  survival: { stone: 0x5a4a3a, glow: 0xff8a1f, label: 'Nobility totem' },
   judge: { stone: 0x262633, glow: 0xe6ecff, label: 'Judge totem' },
   law: { stone: 0x2b4a86, glow: 0x6fa8ff, label: 'Law totem' },
 };
@@ -367,6 +377,11 @@ const SWEAT_DROPS = 6;
 const SWEAT_PERIOD = 1.1;
 const FOOT_MATRIX = new THREE.Matrix4();
 const GHOST_MAT = new THREE.MeshBasicMaterial({ color: 0xdff6ff, transparent: true, opacity: 0.6, depthWrite: false });
+/** How solid a mushroom at the edge of your sight looks (0 to 1). */
+const MUSHROOM_FAINT = 0.15;
+/** From how far away you see the spores of one that bursts (meters). */
+const MUSHROOM_PUFF_RANGE = 40;
+const COIN_GEO = new THREE.CylinderGeometry(0.1, 0.1, 0.025, 12);
 const PARTICLE_GEO = new THREE.BoxGeometry(0.09, 0.09, 0.02);
 const FOUND_RING_GEO = new THREE.RingGeometry(0.85, 1, 48);
 /**
@@ -398,8 +413,8 @@ const SLASH_MAT = new THREE.MeshBasicMaterial({
   blending: THREE.AdditiveBlending,
 });
 /** The colours of a pigeon shoot's marker: free, running, resting. */
-/** The colour of the crowns, on the map and in debug mode. */
-export const CROWN_COLOR = 0xffc21a;
+/** The colour of the coin magnets, on the map and in debug mode. */
+export const CROWN_COLOR = 0xff4a42;
 export const SHOOT_COLORS = { free: 0x6ab7ff, running: 0xff9f40, resting: 0x999999 };
 
 /**
@@ -554,8 +569,8 @@ export class WorldView {
   private mushroomBeams: THREE.Mesh[] = [];
   private crownBeams: THREE.Mesh[] = [];
   private deerViews = new Map<number, DeerModel & { shown: number; stride: number; graze: number }>();
-  /** Mushrooms, with a glow above that draws the eye from afar. */
-  private mushrooms = new Map<number, { root: THREE.Group; glow: THREE.Sprite; shown: number; rotten: boolean }>();
+  /** Mushrooms, and how far each has faded in. */
+  private mushrooms = new Map<number, MushroomModel & { shown: number }>();
   private sun!: THREE.DirectionalLight;
   private look!: ZoneLook;
   /** Petals, leaves or snow in the air, depending on the zone; in a mixed world one for each look, shown by its share where you are. */
@@ -574,7 +589,7 @@ export class WorldView {
   private arrowViews: THREE.Group[] = [];
   private pigeonViews = new Map<number, PigeonView>();
   private shootMarkers: GameMarker[] = [];
-  /** The hidden crowns: the crown itself, and a glow around it on the ground. */
+  /** The coin magnets of telekleptomania (`crowns` in the rules): the magnet itself, and a glow around it on the ground. */
   private crownViews: { crown: THREE.Group; glow: THREE.Sprite }[] = [];
   private golf!: GolfViews;
   /** The golf shot you are holding back, as it would go now (see golfing.ts). */
@@ -591,10 +606,11 @@ export class WorldView {
   private seenEventSeq = 0;
   private storms!: StormViews;
   private kites!: KiteViews;
+  private crates!: CrateViews;
   /** 0 in the sun, 1 under a storm cloud: the light dims. */
   private gloom = 0;
   private senseBeam!: THREE.Mesh;
-  /** Debug mode: shows what players should not know: the middle and the edge of each bloom, where all deer, mushrooms and crowns are, and every pigeon. */
+  /** Debug mode: shows what players should not know: the middle and the edge of each bloom, where all deer, mushrooms and coin magnets are, and every pigeon. */
   debug = false;
   private bloomViews: { beam: THREE.Mesh; edge: THREE.Mesh }[] = [];
   private sparkleTexture = makeSparkleTexture();
@@ -688,6 +704,7 @@ export class WorldView {
     s.add(this.sun, this.sun.target);
     this.storms = new StormViews(s);
     this.kites = new KiteViews(s);
+    this.crates = new CrateViews(s);
 
     // The landscape is built once and drawn as a 3 x 3 grid of copies: the map wraps
     // around, so past every edge you see the other side of the map continue seamlessly.
@@ -1201,7 +1218,7 @@ export class WorldView {
     this.placeBeams(this.mushroomBeams, growing, () => 0xb050ff);
   }
 
-  /** Debug mode: a thin beam on every crown, gold while it lies there, pink while someone wears it. */
+  /** Debug mode: a thin beam on every coin magnet, red while it lies there, pink while someone wears it. */
   private updateCrownDebug() {
     const crowns = this.debug ? this.sim.crowns.filter((c) => this.sim.hasCrown(c)) : [];
     this.placeBeams(this.crownBeams, crowns, (c) => (c.wearer === null ? CROWN_COLOR : 0xff3fa4));
@@ -1338,10 +1355,11 @@ export class WorldView {
       shield.position.set(0, 1.2, 0.5);
       group.add(shield);
     } else if (t.kind === 'survival') {
-      // A flame on top, and four torches around the pillar: stand together here.
-      const fire = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.8, 10), glowMat);
-      fire.position.y = 0.45;
-      spin.add(fire);
+      // A big crown on top, and four torches around the pillar: stand together here.
+      const crown = buildCrown();
+      crown.scale.setScalar(1.8);
+      crown.position.y = 0.1;
+      spin.add(crown);
       for (let i = 0; i < 4; i++) {
         const a = (i / 4) * Math.PI * 2;
         const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 1.3, 6), lambert(0x5a3a1e));
@@ -1595,10 +1613,12 @@ export class WorldView {
       ribbon.rotation.x = -0.3;
       duelBand.add(ribbon);
     }
-    // A survivor carries a small flame over its head.
-    const flame = mesh(QUEST_LOOK.flame, QUEST_LOOK.flameMat, 0, 0.78, 0, false);
-    horns.visible = halo.visible = duelBand.visible = flame.visible = false;
-    head.add(horns, halo, duelBand, flame);
+    // A noble wears a crown.
+    const crown = buildCrown();
+    crown.scale.setScalar(1.25);
+    crown.position.set(0, 0.3, 0);
+    horns.visible = halo.visible = duelBand.visible = crown.visible = false;
+    head.add(horns, halo, duelBand, crown);
 
     // Gear: what the player carries (the shield on the left arm, the rest in the right hand), or the slingshot.
     const gear = new Map<Weapon, THREE.Object3D>();
@@ -1669,11 +1689,11 @@ export class WorldView {
     obj.position.y = LABEL_Y;
     root.add(obj);
     const beacon = new THREE.Mesh(QUEST_LOOK.beacon, QUEST_LOOK.beaconMat);
-    beacon.position.y = 20;
+    beacon.position.y = 22.6; // from just above the crown
     beacon.visible = false;
     root.add(beacon);
     this.scene.add(root);
-    pv = { root, body, head, armL, armR, legL, legR, label, pickBar, bob: 0, blink: 2 + rng.next() * 3, eyes, gear, slingshot: catapult, stars, horns, halo, band: duelBand, flame, beacon, ghost: false, follow: 0, wasSwinging: false, swingStep: 0, trail, nocked, labelObj: obj, labelHtml: '', emote, emoteUntil: 0, shadows: true, yaw: p.facing, speed: 0, creep: 0, prone: 0, shoes, tired: 0, flush, sweat, seeThrough: false, seeMats: new Map(), seeOpacity: -1, sprout, outfitKey: '', outfit: [], flappers: [], tail, wings, worn: {}, haloY: 0.62 };
+    pv = { root, body, head, armL, armR, legL, legR, label, pickBar, bob: 0, blink: 2 + rng.next() * 3, eyes, gear, slingshot: catapult, stars, horns, halo, band: duelBand, crown, beacon, ghost: false, follow: 0, wasSwinging: false, swingStep: 0, trail, nocked, labelObj: obj, labelHtml: '', emote, emoteUntil: 0, shadows: true, yaw: p.facing, speed: 0, creep: 0, prone: 0, shoes, tired: 0, flush, sweat, seeThrough: false, seeMats: new Map(), seeOpacity: -1, sprout, outfitKey: '', outfit: [], flappers: [], tail, wings, worn: {}, haloY: 0.62 };
     this.players.set(p.id, pv);
     return pv;
   }
@@ -1690,15 +1710,15 @@ export class WorldView {
     this.players.delete(id);
   }
 
-  /** The hidden crowns: on the ground with a glow, or on the head of whoever wears it, for those who see them. */
-  private drawCrowns(time: number) {
+  /** The coin magnets of telekleptomania: on the ground with a glow, or on the head of whoever wears it, for those who see them. */
+  private drawCrowns(time: number, dt: number) {
     const { sim } = this;
     const w = sim.world;
     while (this.crownViews.length < sim.crowns.length) {
       const glow = new THREE.Sprite(
         new THREE.SpriteMaterial({ map: this.sparkleTexture, color: 0xffd23f, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }),
       );
-      const crown = buildCrown();
+      const crown = buildMagnet();
       this.scene.add(crown, glow);
       this.crownViews.push({ crown, glow });
     }
@@ -1707,6 +1727,7 @@ export class WorldView {
       const here = !!c && sim.hasCrown(c);
       crown.visible = glow.visible = false;
       if (!here) return;
+      this.stolenCoins(c, dt);
       if (c.wearer === null) {
         const at = this.near(c.pos);
         const ground = w.groundAt(c.pos);
@@ -1718,7 +1739,7 @@ export class WorldView {
         glow.scale.setScalar(2.2 + 0.3 * Math.sin(time * 4));
         return;
       }
-      // (Only for those who see the wearer: a crown floating about would give them away.)
+      // (Only for those who see the wearer: a magnet floating about would give them away.)
       const p = sim.player(c.wearer);
       const pv = p && this.players.get(p.id);
       if (!p || !pv?.root.visible || !sim.canSeePlayer(this.viewer, p)) {
@@ -1743,36 +1764,40 @@ export class WorldView {
     });
   }
 
-  /** Mushrooms the viewer can see grow into view; a picked one shrinks away, a rotten one goes brown and slumps. */
+  /**
+   * Mushrooms blend in: from afar you see one only faintly, and clearly once you are close. They swell and redden as they
+   * ripen, and tremble before they burst. A picked one shrinks away, and of a burst one only tatters are left.
+   */
   private updateMushrooms(me: Player, dt: number, time: number) {
-    const sim = this.sim;
+    const { sim } = this;
     const live = new Set<number>();
+    const far = mushroomSightRange(me.skills);
+    const near = mushroomNoticeRange(me.skills);
     for (const m of sim.mushrooms) {
       live.add(m.id);
       const mv = this.mushroomView(m);
+      const { root } = mv;
       const mp = this.near(m.pos);
-      const ground = sim.world.terrainAt(m.pos.x, m.pos.z);
-      mv.root.position.set(mp.x, ground, mp.z);
-      mv.glow.position.set(mp.x, ground + 1.2 + 0.1 * Math.sin(time * 2 + m.id), mp.z);
-      const seen = m.state === 'rotten' ? !me.ghost && dist(me.pos, m.pos) < 25 : (this.debug && m.state === 'growing') || sim.canSeeMushroom(me, m);
+      const d = dist(me.pos, m.pos);
+      const seen = this.debug ? m.state !== 'picked' : m.state === 'burst' ? !me.ghost && d < far : sim.canSeeMushroom(me, m);
       mv.shown += ((seen ? 1 : 0) - mv.shown) * Math.min(1, dt * (m.state === 'picked' ? 10 : 4));
-      if (m.state === 'rotten' && !mv.rotten) {
-        mv.rotten = true;
-        mv.root.traverse((o) => {
-          if (o instanceof THREE.Mesh) o.material = ROTTEN_MAT;
-        });
-        mv.root.scale.y = 0.45;
-        mv.root.rotation.z = 0.35;
-      }
-      if (!mv.rotten) mv.root.scale.setScalar(Math.max(0.001, mv.shown * 1.25));
-      else mv.root.scale.set(1.25, 0.55, 1.25);
-      mv.root.visible = mv.shown > 0.01;
-      const glow = m.state === 'growing' ? mv.shown * (0.9 + 0.25 * Math.sin(time * 4 + m.id)) : 0;
-      mv.glow.scale.setScalar(Math.max(0.001, glow * 2.2));
+      root.visible = mv.shown > 0.01;
+      if (!root.visible) continue;
+      const ripe = ripeness(m, m.endedAt ?? sim.time);
+      const clear = this.debug ? 1 : MUSHROOM_FAINT + (1 - MUSHROOM_FAINT) * Math.min(1, Math.max(0, (far - d) / (far - near)));
+      paintMushroom(mv, m.state === 'burst' ? 'burst' : ripe, clear * (m.state === 'picked' ? 1 : mv.shown));
+      const size = 0.6 + 1.2 * ripe;
+      const left = burstsIn(m, sim.time);
+      const shake = m.state === 'growing' && left < MUSHROOM_TREMBLE ? 1 - left / MUSHROOM_TREMBLE : 0;
+      root.position.set(mp.x, sim.world.terrainAt(m.pos.x, m.pos.z), mp.z);
+      root.rotation.z = m.state === 'burst' ? 0.35 : 0.12 * shake * Math.sin(time * 38 + m.id);
+      if (m.state === 'burst') root.scale.set(size, size * 0.25, size);
+      else root.scale.setScalar(Math.max(0.001, size * (1 + 0.08 * shake * Math.sin(time * 14)) * (m.state === 'picked' ? mv.shown : 1)));
     }
     for (const [id, mv] of this.mushrooms) {
       if (live.has(id)) continue;
-      this.scene.remove(mv.root, mv.glow);
+      this.scene.remove(mv.root);
+      for (const mat of Object.values(mv.mats)) mat.dispose();
       this.mushrooms.delete(id);
     }
   }
@@ -1827,15 +1852,9 @@ export class WorldView {
   private mushroomView(m: Mushroom) {
     let mv = this.mushrooms.get(m.id);
     if (mv) return mv;
-    const root = buildMushroom();
-    root.rotation.y = m.id * 2.4;
-    root.scale.setScalar(0.001);
-    const glow = new THREE.Sprite(
-      new THREE.SpriteMaterial({ map: this.sparkleTexture, color: 0xff5040, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }),
-    );
-    glow.scale.setScalar(0.001);
-    this.scene.add(root, glow);
-    mv = { root, glow, shown: 0, rotten: false };
+    mv = { ...buildMushroom(), shown: 0 };
+    mv.root.rotation.y = m.id * 2.4;
+    this.scene.add(mv.root);
     this.mushrooms.set(m.id, mv);
     return mv;
   }
@@ -1897,13 +1916,15 @@ export class WorldView {
         pv.labelObj.visible = false;
         continue;
       }
-      pv.labelObj.visible = (p === me || dView < 45) && seen;
+      // (No name tag gives away who a skeleton is.)
+      pv.labelObj.visible = (p === me || (dView < 45 && !p.bones)) && seen;
       const shadows = dView < 30;
       if (shadows !== pv.shadows) {
         pv.shadows = shadows;
         pv.body.traverse((o) => {
           if (o instanceof THREE.Mesh && o.material !== GHOST_MAT && o !== pv.trail) o.castShadow = shadows && !pv.seeThrough;
         });
+        pv.skeleton?.body.traverse((o) => (o.castShadow = shadows));
       }
       // On a bike: 0 standing next to it, 1 in the saddle or on the back. The bike as drawn carries its riders.
       const ride = p.ride;
@@ -1993,6 +2014,8 @@ export class WorldView {
       pv.armR.rotation.x = mix(picking ? -1.2 - Math.sin(time * 14) * 0.2 : swing * 0.9, -1.45 + reach, -2.6);
       // Picking a pocket: one hand reaches out and fumbles.
       if (p.steal) pv.armR.rotation.x = -2.2 + Math.sin(time * 9) * 0.15;
+      // A crate on the head, held with both hands: it shows from behind too, and to whoever is after it.
+      if (p.crate !== null) pv.armR.rotation.x = pv.armL.rotation.x = -2.95;
       if (p.kite !== null) pv.armR.rotation.x = pv.armL.rotation.x = -2.5 + Math.sin(time * 3 + p.id) * 0.12;
       pv.head.rotation.y = mix(0, peek, peek * 0.3);
       // Dress first: the quest looks then take off a hat or what is on the back.
@@ -2019,6 +2042,7 @@ export class WorldView {
       pv.head.rotation.z = Math.sin(pv.bob * 0.8) * 0.06 * moving + idle;
       pv.head.rotation.x = mix(picking ? 0.3 : 0, -0.55, -1.15);
       this.poseTired(pv, p, time, dt);
+      this.showBones(p, pv, seen, speed, time, dt);
       // Blink now and then.
       pv.blink -= dt;
       const closed = pv.blink < 0.12;
@@ -2026,8 +2050,7 @@ export class WorldView {
       for (const e of pv.eyes) e.scale.y = closed ? 0.15 : 1.2;
       const html =
         `<span class="dot" style="background:${hex(p.color)}"></span>${escapeHtml(p.name)}` +
-        ` <span class="coins">◉ ${p.coins + (p === me && p.robbed && !p.robbed.noticed ? p.robbed.coins : 0)}</span>` +
-        (p.village ? ` <span class="side">${escapeHtml(p.village)}</span>` : '') +
+        ` <span class="coins">◉ ${(p === me ? p.coins : sim.shownCoins(p)) + (p === me && p.robbed && !p.robbed.noticed ? p.robbed.coins : 0)}</span>` +
         (p !== me && sim.samePack(me, p) ? ' <span class="side pack">your pack</span>' : '');
       if (pv.labelHtml !== html) pv.label.innerHTML = pv.labelHtml = html;
       const until = p.emote?.until ?? 0;
@@ -2089,8 +2112,13 @@ export class WorldView {
       this.flowers.delete(id);
     }
 
-    this.drawCrowns(time);
+    this.drawCrowns(time, dt);
     this.updateMushrooms(me, dt, time);
+    this.crates.update(sim.crates, sim.time, time, (p) => this.near(p), (p) => w.groundAt(p), (id) => {
+      const p = sim.player(id);
+      const pv = this.players.get(id);
+      return p && pv?.root.visible && (p === me || sim.canSeePlayer(me, p)) ? { on: pv.body, top: HEAD_Y + pv.haloY - 0.14 } : undefined;
+    });
     this.updateDeer(me, dt, time);
     this.updateBloomDebug();
     this.updateDeerDebug();
@@ -2227,7 +2255,9 @@ export class WorldView {
       else if (e.type === 'golfIn') this.burst(e.at, y + 0.6, [0x9be34b, 0xffe14d, 0xff5b4f, 0xffffff], 70, 6, 6, 2);
       else if (e.type === 'golfHit' && e.text.endsWith('hard')) this.burst(e.at, y + 0.1, [0x7fae4a, 0xc9b27a, 0xffffff], 14, 3, 9);
       else if (e.type === 'golfLost') this.burst(e.at, (e.y ?? y) + 0.2, this.sim.world.zoneAt(e.at).id === 'warzone' ? [0xff8a1f, 0xffd54a, 0xff3b30] : [0xffffff, 0xd9eef7, 0x8ec9e6], 34, 3.5, 9, 1);
-      else if (e.type === 'glint') this.burst(e.at, y + 1.4, [0xffd23f, 0xfff2b0, 0xffffff], 40, 4, 1.5, 1.3);
+      else if (e.type === 'mushroomBurst') {
+        if (dist(e.at, me.pos) < MUSHROOM_PUFF_RANGE) this.burst(e.at, y + 0.6, [0x8a7a4a, 0xb9a870, 0x5f5534], 50, 2.2, -0.3, 2.2);
+      } else if (e.type === 'glint') this.burst(e.at, y + 1.4, [0xffd23f, 0xfff2b0, 0xffffff], 40, 4, 1.5, 1.3);
       else if (e.type === 'crown') this.burst(e.at, y + 1.2, [0xffd23f, 0xfff2b0], 24, 3, 3);
       else if (e.type === 'block') this.burst(e.at, y + 1.1, [0xfff2b0], 10, 4, 6);
       else if (e.type === 'bikeEnd') this.burst(e.at, y + 0.5, [0x1f9e8f, 0xc9d1d9, 0x2b2b33], 34, 4, 9, 1.6);
@@ -2422,6 +2452,7 @@ export class WorldView {
     for (const dv of this.deerViews.values()) add(1.5, dv.root);
     add(1, ...this.arrowViews, ...this.dropViews.values());
     for (const b of this.ballViews) add(1, b.ball, b.shadow);
+    add(0.5, ...this.crates.carried(this.viewer.id));
     add(1, ...this.golf.movers(this.viewer, this.sim));
     for (const p of this.particles) add(0.2, p.mesh);
     for (const r of this.rings) add(Math.max(1, r.mesh.scale.x, r.mesh.scale.y), r.mesh);
@@ -2506,7 +2537,7 @@ export class WorldView {
 
   private placeCrosshair() {
     const me = this.viewer;
-    const show = !me.ghost && weaponClass(me.item) === 'bow' && this.sim.handsFree(me) && !this.sim.hittableBall(me);
+    const show = !me.ghost && me.crate === null && weaponClass(me.item) === 'bow' && this.sim.handsFree(me) && !this.sim.hittableBall(me);
     this.crosshair.style.display = show ? 'block' : 'none';
     if (!show) return;
     // Reloading after a shot: the crosshair dims and a ring fills up until the next shot is ready.
@@ -2750,8 +2781,8 @@ export class WorldView {
     if (!p.ghost) for (const e of pv.eyes) e.material = devil ? QUEST_LOOK.devilEyeMat : EYE_MAT;
     pv.label.classList.toggle('devil', devil);
     pv.label.classList.toggle('angel', angel);
-    // The name tag floats over the halo, not in front of it.
-    pv.labelObj.position.y = angel ? Math.max(LABEL_Y, HEAD_Y + pv.haloY + 0.4) : LABEL_Y;
+    // The name tag floats over the halo or a crate, not in front of it.
+    pv.labelObj.position.y = p.crate !== null ? HEAD_Y + pv.haloY + 0.75 : angel ? Math.max(LABEL_Y, HEAD_Y + pv.haloY + 0.4) : LABEL_Y;
     if (devil) pv.tail.rotation.y = Math.sin(sim.time * 3 + p.id) * 0.5;
     if (angel) {
       pv.halo.position.y = pv.haloY + Math.sin(sim.time * 2 + p.id) * 0.03;
@@ -2760,14 +2791,16 @@ export class WorldView {
       pv.wings[1].rotation.y = -flap;
     }
     pv.band.visible = !p.ghost && (!!p.duel || p.quest?.kind === 'revenge');
-    pv.flame.visible = !p.ghost && p.quest?.kind === 'survival';
-    if (pv.flame.visible) pv.flame.scale.y = 1 + Math.sin(sim.time * 9 + p.id) * 0.18;
-    pv.beacon.visible = sim.isRevealed(p);
-    for (const [id, o] of pv.gear) o.visible = p.item === id || (isWeapon(p.item) && offHand(p.item) === id);
+    pv.crown.visible = !p.ghost && p.quest?.kind === 'survival';
+    // (Your own would only be in the way.)
+    pv.beacon.visible = p !== this.viewer && sim.isRevealed(p);
+    // (With a crate in the hands, nothing else is.)
+    const free = p.crate === null;
+    for (const [id, o] of pv.gear) o.visible = free && (p.item === id || (isWeapon(p.item) && offHand(p.item) === id));
     // A crossbow shows its bolt only once it is loaded again.
     const bolt = pv.gear.get('crossbow')?.getObjectByName('bolt');
     if (bolt) bolt.visible = p.action !== null || p.readyAt <= sim.time;
-    pv.slingshot.visible = p.item === 'slingshot';
+    pv.slingshot.visible = free && p.item === 'slingshot';
     pv.stars.visible = sim.isStunned(p);
     if (pv.stars.visible) {
       pv.stars.rotation.y = sim.time * 7;
@@ -2921,6 +2954,34 @@ export class WorldView {
     }
   }
 
+  /**
+   * Coins that fly out of the pockets of whoever a coin magnet robs, more of them the faster it goes. For whoever sees the thief (or is
+   * the thief) they fly to the magnet; for others they only go up and vanish, which does not tell where it is.
+   */
+  private stolenCoins(c: CrownSpot, dt: number) {
+    const { sim } = this;
+    const thief = c.wearer === null ? undefined : sim.player(c.wearer);
+    if (!thief) return;
+    const seen = thief === this.viewer || sim.canSeePlayer(this.viewer, thief);
+    for (const q of sim.players) {
+      const take = sim.crownTake(c, q);
+      // (About one coin drawn for every three taken.)
+      if (!take || Math.random() > (dt * take) / (3 * CROWN_PAY_SECONDS)) continue;
+      if (q !== this.viewer && !sim.canSeePlayer(this.viewer, q)) continue;
+      const from = this.near(q.pos);
+      const mesh = new THREE.Mesh(COIN_GEO, new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, depthWrite: false }));
+      mesh.position.set(from.x, sim.world.groundAt(q.pos) + 1.1, from.z);
+      const max = 0.9;
+      const vel = new THREE.Vector3((Math.random() - 0.5) * 0.8, 2.2, (Math.random() - 0.5) * 0.8);
+      if (seen) {
+        const way = sub(thief.pos, q.pos);
+        vel.set(way.x / max, (sim.world.groundAt(thief.pos) - sim.world.groundAt(q.pos) + 1) / max, way.z / max);
+      }
+      this.scene.add(mesh);
+      this.particles.push({ mesh, vel, life: max, max, gravity: 0 });
+    }
+  }
+
   /** The blade strikes: its gleam flashes over exactly the ground it covers (reach and arc), then fades. */
   private startSlash(pv: PlayerView, p: Player) {
     const t = pv.trail;
@@ -3014,7 +3075,7 @@ export class WorldView {
       const p = this.near(at);
       const building = o.shack !== undefined ? sim.shacks.find((x) => x.id === o.shack) : undefined;
       s.obj.position.set(p.x, sim.world.groundAt(at) + (building ? Math.max(3.9, shackHeight(building) + 1) : LABEL_Y + 0.7) + n * 0.75, p.z);
-      const terms = o.kind === 'kill' ? `Kill ${escapeHtml(o.what)} · ◉ ${o.pay}` : `Protect · ◉ ${o.pay}/min${o.stake ? ` · −${o.stake} if it fails` : ''}`;
+      const terms = o.kind === 'kill' ? `Kill ${escapeHtml(o.what)} · ◉ ${o.pay}` : `Protect · ◉ ${o.pay}/min${o.limit > 1 ? ' shared' : ''}${o.stake ? ` · −${o.stake} if it fails` : ''}`;
       const html = `📜 ${terms}${o.limit > 1 ? ` · ${o.takers.length}/${o.limit}` : ''}`;
       if (html !== s.html) s.obj.element.innerHTML = s.html = html;
       s.obj.element.className = `contract-sign ${o.kind}${contractFull(o) ? ' taken' : ''}`;
@@ -3258,6 +3319,25 @@ export class WorldView {
       const size = Math.min(1, at * 6, (1 - at) * 4);
       m.scale.set(size, size * 1.5, size);
     });
+  }
+
+  /** Under the bone curse a skeleton takes the place of the body, and moves along with it. */
+  private showBones(p: Player, pv: PlayerView, seen: boolean, speed: number, time: number, dt: number) {
+    const on = !!p.bones;
+    if (on === pv.body.visible) {
+      pv.body.visible = !on;
+      if (on && !pv.skeleton) {
+        pv.skeleton = buildSkeleton();
+        pv.skeleton.body.traverse((o) => (o.castShadow = pv.shadows));
+        pv.root.add(pv.skeleton.body);
+      }
+      if (on) pv.skeleton!.fallen = 1;
+      // The stars of someone stunned circle over the head that shows.
+      (on ? pv.skeleton! : pv).head.add(pv.stars);
+    }
+    if (!pv.skeleton) return;
+    pv.skeleton.body.visible = on && seen;
+    if (on) poseSkeleton(pv.skeleton, pv, this.sim.isDown(p), speed, time, dt);
   }
 
   /** How far the body must go up for the lowest shoe to rest on the ground, or on this much wheel. */

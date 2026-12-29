@@ -29,6 +29,7 @@ import {
 } from './sim/sim';
 import { botProfiles } from './sim/roster';
 import {
+  BOT_BALL_FEE,
   isShop,
   SHACK_COST,
   SHACKS,
@@ -38,7 +39,7 @@ import {
 } from './sim/shacks';
 import { Skills } from './sim/skills';
 import { HULL_UP, ZEPPELIN_PRICE } from './sim/zeppelin';
-import { AIDirector, BOT_TYPES } from './sim/ai';
+import { AIDirector, BOT_TYPES, botType } from './sim/ai';
 import { DECOR_COLORS, DECORATIONS } from './sim/decorations';
 import { Weapon } from './sim/weapons';
 
@@ -46,6 +47,8 @@ export interface Playtest {
   id: string;
   label: string;
   help: string;
+  /** The zone it is in (its id), if not the plain one. */
+  zone?: string;
 }
 
 export const PLAYTESTS: Playtest[] = [
@@ -61,8 +64,8 @@ export const PLAYTESTS: Playtest[] = [
   },
   {
     id: 'crown',
-    label: 'Hidden crown',
-    help: 'A crown lies some way ahead of you, and seven AI players come for it from all around. You are the closest. Take it (E) and hide (C) while they look for you, or find whoever has it.',
+    label: 'Telekleptomania',
+    help: 'A coin magnet lies some way ahead of you, and seven AI players with full pockets come for it from all around. You are the closest. Put it on (E) and sneak (C) around them to steal their coins, or catch whoever has it.',
   },
   {
     id: 'golf',
@@ -90,6 +93,11 @@ export const PLAYTESTS: Playtest[] = [
     help: 'Coins enough for the biggest monument (Z, then 8), and one of each material built by others, to read, donate to (E) or hack at with your axe.',
   },
   {
+    id: 'crystal',
+    label: 'Crystal ball',
+    help: 'Your own crystal ball on one side and someone else\'s on the other. Press E at one: pay for a look at the whole map, or set the price of your own. Build more with Z, then -. Its owner gets the whole price. In debug mode (K), holding Tab shows a map of everything.',
+  },
+  {
     id: 'decor',
     label: 'Decorations',
     help: 'One of every decoration in front of you, coins for plenty of your own (Z, then 0), and three artists with full purses who decorate the land around you, each in their own style. Break what you like: one stone will do.',
@@ -107,12 +115,23 @@ export const PLAYTESTS: Playtest[] = [
   {
     id: 'village',
     label: 'Villages and prices',
-    help: 'You run a village of three shops; a rival has the same three across the field, a little cheaper. Twenty bots play around you and shop where price and walk suit them best. Open your shops (E) to change your prices, found a town in the middle (Z, 9), build what is missing (Z), and watch both villages on the map (Tab).',
+    help: 'You run a village of three shops; a rival has the same three across the field, a little cheaper. Twenty bots play around you and shop where price and walk suit them best. Open your shops (E) to change your prices, found a town in the middle (Z, 9), build what is missing (Z), and watch both villages on the whole map: build a crystal ball (Z, -) and look into it.',
+  },
+  {
+    id: 'trade',
+    label: 'Trading crates',
+    help: 'Two towns with crates of goods on their squares, a road between them, and bots around who trade and rob. Take a crate (E) from the square next to you and bring it to the other town: the line at the top says what it pays. A bandit with an axe waits along the way. Your slingshot makes anyone with a crate drop it.',
   },
   {
     id: 'war',
     label: 'Packs of devils',
     help: 'You and ten bots belong to your village, ten others to the one across the field. A devil totem stands close to each. Wait at yours for others: when anyone presses E, all in the ring are a pack at once. Then raid the other village together. Killing without a pack pays nothing, and your victim may take revenge.',
+  },
+  {
+    id: 'bones',
+    zone: 'warzone',
+    label: 'The bone curse',
+    help: 'Frozen Hell, with twenty bots, some of them armed, and skeleton zero already on its way. Its touch costs you coins and makes you a skeleton too: then catch others to win that back. Your sword puts a skeleton down for a while. When the curse thaws you see who caught whom, and a new one starts soon after.',
   },
   {
     id: 'roads',
@@ -178,10 +197,16 @@ function setUp(id: string, sim: Sim, opts: PlaytestOptions): PlaytestRun {
       return bikeTest(sim, opts);
     case 'monument':
       return monumentTest(sim, opts);
+    case 'crystal':
+      return crystalTest(sim, opts);
     case 'decor':
       return decorTest(sim, opts);
     case 'village':
       return villageTest(sim, opts);
+    case 'trade':
+      return tradeTest(sim, opts);
+    case 'bones':
+      return boneTest(sim, opts);
     case 'war':
       return warTest(sim, opts);
     case 'shacks':
@@ -252,7 +277,7 @@ function fightTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
   };
 }
 
-// ---- the hidden crown -------------------------------------------------------------
+// ---- telekleptomania --------------------------------------------------------------
 
 function crownTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
   const w = sim.world;
@@ -268,6 +293,7 @@ function crownTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
   const me = sim.addPlayer({ name: opts.humanName, color: 0xffc83d, skills: opts.humanSkills, isHuman: true, pos: around(0, radius + 4), tag: opts.humanTag ?? undefined });
   for (const [k, b] of botProfiles(7).entries()) {
     const p = sim.addPlayer({ name: b.name, color: b.color, skills: b.skills, pos: around(k + 1, radius + 34) });
+    p.coins = 500; // (something to steal)
     ai.add(p, b.personality).only = 'crown';
   }
   return { me, look: heading(sub(center, me.pos)), step: (dt) => ai.update(dt) };
@@ -397,6 +423,26 @@ function villageTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
   return { me, look: 0, step: (dt) => ai.update(dt) };
 }
 
+// ---- trade ------------------------------------------------------------------------
+
+/** The same two villages, both a town with crates ready, joined by a road if the land allows, and a bandit halfway. */
+function tradeTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
+  const run = villageTest(sim, opts);
+  const { me } = run;
+  const there = sim.shacks.find((s) => s.kind === 'town')!;
+  // (Turned so that a road fits, if there is a way.)
+  const turns = Array.from({ length: 16 }, (_, i) => (i * Math.PI) / 8);
+  const turn = turns.find((t) => sim.roadOptions(me.pos, t).some((r) => r.to === there && !r.problem));
+  const here = sim.placeShack('town', me.pos, turn ?? 0, me, turn === undefined ? [] : [there.id]);
+  for (const t of [here, there]) for (let i = 0; i < 3; i++) sim.makeCrate(t, [here, there]);
+  const wolf = botProfiles(20).findIndex((b) => botType(b.personality) === 'lone wolf');
+  const bandit = sim.players[Math.max(1, wolf) + 1];
+  bandit.pos = sim.world.findLand(new Rng(3), along(here.pos, there.pos, 0.6), 3, 10);
+  bandit.carried = bandit.item = 'axe';
+  me.pos = add(here.pos, v(0, 4));
+  return { ...run, look: heading(sub(there.pos, me.pos)) };
+}
+
 // ---- villages at war --------------------------------------------------------------
 
 /** The same two villages, in a zone at war: half of the bots belong to yours, half to the other, all with a weapon, and each has a devil totem close by. */
@@ -426,6 +472,39 @@ function warTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
   };
 }
 
+// ---- the bone curse ----------------------------------------------------------------
+
+/** The next curse in the playtest starts this long after a thaw (seconds). */
+const CURSE_AGAIN = 25;
+
+/** You with a sword among twenty bots, half of them armed, where the bone curse breaks out at once, over and over. */
+function boneTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
+  const w = sim.world;
+  const seed = (Math.random() * 1e9) | 0;
+  const rng = new Rng(seed);
+  const at = sim.findTotemSpot();
+  const me = sim.addPlayer({ name: opts.humanName, color: 0xffc83d, skills: opts.humanSkills, isHuman: true, pos: at, tag: opts.humanTag ?? undefined });
+  me.coins = 500;
+  me.carried = me.item = 'sword';
+  const ai = new AIDirector(sim, seed);
+  botProfiles(20).forEach((b, i) => {
+    const p = sim.addPlayer({ name: b.name, color: b.color, skills: b.skills, pos: w.findLand(rng, at, 10, 50) });
+    p.coins = 200 + rng.int(0, 400);
+    if (i % 2) p.carried = p.item = (['sword', 'bow', 'axe', 'shield'] as const)[(i >> 1) % 4];
+    ai.add(p, b.personality);
+  });
+  const c = sim.curses[0];
+  const start = () => sim.raiseZero(c, w.findLand(rng, me.pos, 28, 40));
+  start();
+  return {
+    me,
+    step(dt) {
+      if (c.riseAt !== null) c.riseAt = Math.min(c.riseAt, sim.time + CURSE_AGAIN);
+      ai.update(dt);
+    },
+  };
+}
+
 // ---- monuments --------------------------------------------------------------------
 
 /** Four monuments of others in front of you, in every material and several sizes, and the coins for the biggest of your own. */
@@ -448,6 +527,25 @@ function monumentTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
     let spot = add(at, scale(fromHeading(-0.75 + i * 0.5), 13));
     for (let k = 0; k < 60 && (w.blocked(spot) || w.obstaclesNear(spot, 2.5).length || sim.shackNear(spot, 7)); k++) spot = w.findLand(rng, at, 9, 20);
     sim.placeShack('monument', spot, heading(sub(at, spot)), owner, [], { ...designs[i] });
+  });
+  return { me, look: 0, step() {} };
+}
+
+// ---- crystal balls ----------------------------------------------------------------
+
+/** A ball of your own and one of a bot, on either side of you. */
+function crystalTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
+  const rng = new Rng((Math.random() * 1e9) | 0);
+  const at = sim.findTotemSpot();
+  const me = sim.addPlayer({ name: opts.humanName, color: 0xffc83d, skills: opts.humanSkills, isHuman: true, pos: at, tag: opts.humanTag ?? undefined });
+  me.coins = 1000;
+  const [b] = botProfiles(1);
+  const bot = sim.addPlayer({ name: b.name, color: b.color, skills: b.skills, pos: sim.world.findLand(rng, at, 8, 12) });
+  [me, bot].forEach((owner, i) => {
+    let spot = add(at, scale(fromHeading(i ? 0.6 : -0.6), 6));
+    for (let k = 0; k < 60 && sim.spotProblem(spot, 'crystal'); k++) spot = sim.world.findLand(rng, at, 5, 14);
+    const ball = sim.placeShack('crystal', spot, heading(sub(at, spot)), owner);
+    if (owner === bot) ball.fee = BOT_BALL_FEE;
   });
   return { me, look: 0, step() {} };
 }

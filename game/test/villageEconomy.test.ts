@@ -12,7 +12,9 @@ import {
   SHOP_UPKEEP_EVERY,
 } from '../src/sim/shacks';
 import { VILLAGE_LINK, villages } from '../src/sim/shops';
-import { Sim } from '../src/sim/sim';
+import type { Crate } from '../src/sim/crates';
+import { Player, Sim } from '../src/sim/sim';
+import { stormPos, STORMS } from '../src/sim/storm';
 import { World } from '../src/sim/world';
 import { zoneOf } from '../src/sim/zones';
 
@@ -36,6 +38,7 @@ describe.runIf(env.VILLAGES)('villages in the start zone', () => {
     populate(sim, ai, { humanName: 'H', humanSkills: { sight: 4, sixthSense: 4, running: 4 }, bots: 39 });
     if (env.KITES === 'off') for (const b of ai.brains) b.kiter.on = false;
     if (env.DECOR === 'off') for (const b of ai.brains) b.decorator.on = false;
+    if (env.CRATES === 'off') sim.crateEvery = Infinity;
     if (env.ROADS === 'off') for (const b of ai.brains) b.keeper.roads = false;
     const n: Record<string, number> = {};
     const add = (k: string, x = 1) => (n[k] = (n[k] ?? 0) + x);
@@ -47,6 +50,23 @@ describe.runIf(env.VILLAGES)('villages in the start zone', () => {
     sim.award = (p, c) => {
       if (on) add('income', c);
       award(p, c);
+    };
+    // Crates: how long each was under way, and whether whoever sold it was the first to carry it.
+    const crates = new Map<number, { by: number; since: number }>();
+    const takeCrate = sim.takeCrate.bind(sim);
+    sim.takeCrate = (p, c) => {
+      if (on) add(c.slot === null ? 'cratesFound' : 'cratesTaken');
+      if (!crates.has(c.id)) crates.set(c.id, { by: p.id, since: sim.time });
+      takeCrate(p, c);
+    };
+    const robbers = sim as unknown as { sellCrate: (p: Player, c: Crate, town: Shack) => void };
+    const sellCrate = robbers.sellCrate.bind(sim);
+    robbers.sellCrate = (p, c, town) => {
+      const first = crates.get(c.id);
+      if (on && first && first.by !== p.id) add('cratesRobbed');
+      if (on && first) add('crateSeconds', sim.time - first.since);
+      crates.delete(c.id);
+      sellCrate(p, c, town);
     };
     const kill = sim.kill.bind(sim);
     sim.kill = (p, by, weapon) => {
@@ -68,6 +88,12 @@ describe.runIf(env.VILLAGES)('villages in the start zone', () => {
     };
     const log = sim.log.bind(sim);
     sim.log = (type, ...rest) => {
+      if (on && type === 'crateDrop') add(rest[1] === 'bad' ? 'cratesLost' : 'cratesDown');
+      if (on && type === 'crateSold') {
+        const coins = Number(/\+(\d+)/.exec(rest[0])![1]);
+        add('cratesSold');
+        add('crateCoins', coins);
+      }
       if (on && (type === 'glass' || type === 'kite' || type === 'lightning' || type === 'upkeepLow')) add(type);
       log(type, ...rest);
     };
@@ -91,6 +117,20 @@ describe.runIf(env.VILLAGES)('villages in the start zone', () => {
       net.route = () => null;
       if (bestShop(sim, from, to.kind)?.shop !== to) add('drawn');
       delete (net as { route?: unknown }).route;
+    };
+    // The shops each storm is over, and until when it goes where kites pulled it: whose doing it is when it comes over another.
+    const over = new Map<number, Set<number>>();
+    const pulledTo = new Map<number, number>();
+    const watchStorms = () => {
+      for (const s of sim.storms) {
+        if (sim.pull(s).moves) pulledTo.set(s.id, s.arrivesAt);
+        const c = stormPos(s, sim.time);
+        const was = over.get(s.id) ?? new Set();
+        const now = sim.shacks.filter((x) => isShop(x.kind) && x.owner >= 0 && within(x.pos, c, STORMS[s.kind].radius)).map((x) => x.id);
+        const pulled = sim.time < (pulledTo.get(s.id) ?? 0);
+        for (const id of now) if (on && !was.has(id)) add(`${pulled ? 'pulled' : 'blown'} over ${s.kind}`);
+        over.set(s.id, new Set(now));
+      }
     };
     let seq = 0;
     const secs = MEASURE;
@@ -119,6 +159,7 @@ describe.runIf(env.VILLAGES)('villages in the start zone', () => {
         if (on && !b.player.ghost && sim.roads.on(b.player.pos)) add(to ? 'shoppersOnRoad' : 'othersOnRoad', DT / secs);
       }
       if (i % 20) continue;
+      watchStorms();
       if (on && zone.war) {
         const living = sim.players.filter((p) => !p.ghost);
         add('ghosts', (sim.players.length - living.length) / secs);
@@ -165,6 +206,13 @@ describe.runIf(env.VILLAGES)('villages in the start zone', () => {
           if (moves) add(`crew ${s.kind}`, n);
           if (moves) add(`crews ${s.kind}`);
         }
+        add('cratesWaiting', sim.crates.filter((c) => c.slot !== null).length / secs);
+        for (const p of sim.players) {
+          if (p.crate === null) continue;
+          add('carriers', 1 / secs);
+          if (sim.roads.on(p.pos)) add('carriersOnRoad', 1 / secs);
+        }
+        for (const b of ai.brains) if (b.mode === 'bandit') add('bandits', 1 / secs);
         add('waypoints', sim.shacks.filter((s) => s.kind === 'waypoint').length / secs);
         for (const p of sim.players) if (!p.ghost && !p.ride && sim.roads.on(p.pos)) add('onRoad', 1 / secs);
         for (const p of sim.players) if (!p.ghost && p.boots !== 'plain') add('booted', 1 / secs / 40);

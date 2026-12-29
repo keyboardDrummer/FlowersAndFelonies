@@ -10,13 +10,13 @@ The AI players (bots) in the prototype play by exactly the same rules as a human
 
 - **Same body.** Each bot has a skill build (Sight, Sixth sense, Running) from the same 12-point budget as the human. A bot with poor Sight really does miss hidden flowers.
 - **Limited knowledge.** A bot knows a flower only once it sees or senses it, and a totem only once it has seen it or found it with the finding spell. It knows where other players are only from sight and sound.
-- **What it just knows.** A few things come straight from the game, without looking: where the keep-up fields, golf courses, shops and flocks of pigeons are, where a hidden crown was last known to be, how many players are at each game or on their way there, and whether anyone at all is on a devil's quest. Bots in a herding team or a gang also share what they see.
+- **What it just knows.** A few things come straight from the game, without looking: where the keep-up fields, golf courses, shops and flocks of pigeons are, where a coin magnet was last known to be, where nobles are (everyone always sees them), how many players are at each game or on their way there, and whether anyone at all is on a devil's quest. Bots in a herding team or a gang also share what they see.
 - **Hearing.** Bots hear noise within a range: a sword swing or startled pigeons from 25 m, a shot 20 m, a slingshot 15 m, drawing a bow or trampling 12 m, picking a flower 8 m. A noise tells them where someone was, even someone sneaking.
 - **Memory.** A bot remembers where it last saw or heard each player for 25 seconds, then forgets.
 - **Thinking rate.** A bot looks around about 5 times a second, spread out so that 100 bots do not all look in the same frame. In every step of the game it checks what comes first (see below), and steers.
 - **Imperfect.** Bots misjudge where a ball lands, aim with a small random error, and get one dice roll per incoming attack to raise a shield in time.
 
-One director runs every bot. It brings herding teams, gangs and packs of devils together, and keeps track of which shops there are too few of. Twice a second it counts how many players are at or heading for each place, and a bot that picks a new place is counted at once, so bots choosing at the same moment do not all flock to one spot. A game is full at 8 players for a hidden crown or golf, 6 for a keep-up field and 5 for a pigeon shoot: a bot not already in it looks for something else. Before that, each player over five at a keep-up field, crown or golf course counts as about 25 m of extra walking.
+One director runs every bot. It brings herding teams, gangs and packs of devils together, and keeps track of which shops there are too few of. Twice a second it counts how many players are at or heading for each place, and a bot that picks a new place is counted at once, so bots choosing at the same moment do not all flock to one spot. A game is full at 8 players for telekleptomania or golf, 6 for a keep-up field and 5 for a pigeon shoot: a bot not already in it looks for something else. Before that, each player over five at a keep-up field, coin magnet or golf course counts as about 25 m of extra walking.
 
 ## Choosing what to do
 
@@ -25,16 +25,17 @@ A bot first checks whether something more pressing comes up, in a fixed order. O
 It does the first of these that applies:
 
 1. **Lightning or a storm.** It runs from a bolt that is about to land, and walks out from under a storm cloud (see Moving around the world).
-2. **A ritual.** It keeps still until the ritual is over, unless it sees someone who is out to kill it.
-3. **It is a ghost.** It may shop on the way, or go for revenge, and otherwise heads to a revival totem.
-4. **It wears the hidden crown, or is halfway a hole of golf.** It goes on with that.
-5. **It wants a weapon or boots**, and can pay for them nearby.
-6. **It has a quest or a duel.** Survival, devil, duel, revenge or angel. A bot in a gang hunts survivors here.
-7. **A contract or its village.** It guards what it promised to protect, goes to take a contract, hunts whom it is paid to kill, or defends its village.
-8. **A storm to pull away with a kite**, and then building, prices or decorating that it had already started on.
-9. **A game with others that it is in.** A pigeon shoot under way, then its herding team.
-10. **A mushroom it sees**, and then someone's pocket to pick.
-11. **Otherwise: the cheapest goal** of flower hunt, pigeon shoot, keep-up field, hidden crown, golf, or a devil, angel, survival or law totem. Between two goals it may first shop, look after its own shops, or decorate.
+2. **A skeleton close by**, in Frozen Hell. It fights, runs, or lets itself be caught (see The bone curse). A bot that is a skeleton itself does nothing but chase people.
+3. **A ritual.** It keeps still until the ritual is over, unless it sees someone who is out to kill it.
+4. **It is a ghost.** It may shop on the way, or go for revenge, and otherwise heads to a revival totem.
+5. **It has the coin magnet, carries a crate, or is halfway a hole of golf.** It goes on with that.
+6. **It wants a weapon or boots**, and can pay for them nearby.
+7. **It has a quest or a duel.** Nobility, devil, duel, revenge or angel. A bot in a gang hunts nobles here.
+8. **A contract or its village.** It guards what it promised to protect, goes to take a contract, hunts whom it is paid to kill, or defends its village.
+9. **Someone with a crate to rob, or a crate on the ground**, then a storm to pull away with a kite, and then building, prices or decorating that it had already started on.
+10. **A game with others that it is in.** A pigeon shoot under way, then its herding team.
+11. **A mushroom it found that is about ripe**, and then someone's pocket to pick.
+12. **Otherwise: the cheapest goal** of flower hunt, pigeon shoot, keep-up field, coin magnet, golf, or a devil, angel, nobility or law totem. Between two goals it may first shop, bring a crate to another town, look after its own shops, or decorate.
     - cost = (distance + 5 m) ÷ how much its personality likes it
     - × more or less for the players already there or on the way (see below)
     - × a random whim between 0.55 and 1.8
@@ -45,9 +46,9 @@ Two things cut across this list. A bot without a quest or duel that sees a devil
 
 The cost makes a bot go for what earns coins closest by. Its personality makes favourite activities count as closer (see Personality). The random whim keeps them from all flocking to the same place. What others do matters too:
 
-- **Totems.** Every other player heading for a devil, angel or law totem adds 100%, because only one player gets its quest. A survival being gathered, or devils who wait for each other in Frozen Hell, work the other way: the more there are, the closer it counts.
+- **Totems.** Every other player heading for a devil, angel or law totem adds 100%, because only one player gets its quest. Nobles being gathered, or devils who wait for each other in Frozen Hell, work the other way: the more there are, the closer it counts.
 - **Pigeon shoots.** For a soloist, every other player there adds 30%. For a team player, up to three others make it count as closer.
-- **Golf and the hidden crown.** Company makes these count as closer too, up to four or five others. A crown with nobody else around costs double: there is no one to hide from.
+- **Golf and telekleptomania.** Company makes these count as closer too, up to four or five others. A coin magnet with nobody else around costs double: there is no one to rob.
 
 A few adjustments apply on top:
 
@@ -64,7 +65,7 @@ A few adjustments apply on top:
 Every bot has a personality on three axes, each a number from 0 to 1:
 
 - **Aggression**, from peaceful to aggressive: how much it likes fighting and taking. It drives devil quests, duels, revenge, gangs, buying weapons (and which), and stunning people with the slingshot in a fight. Peaceful bots hide from devils more.
-- **Teamwork**, from soloist to team player: how much it likes playing with others, and for them. It drives keep-up, survivals, gangs, angel quests, pigeon volleys (team players shoot together at a flock, and like company there), and building shacks (a team player builds with fewer coins in hand). Soloists prefer flowers and race for a mushroom they see more often.
+- **Teamwork**, from soloist to team player: how much it likes playing with others, and for them. It drives keep-up, nobility, gangs, angel quests, pigeon volleys (team players shoot together at a flock, and like company there), and building shacks (a team player builds with fewer coins in hand). Soloists prefer flowers and gather mushrooms more often.
 - **Creativity**, from plain to creative: whether it decorates (see Artists: decorating). It changes nothing else.
 
 The corners of the first two axes are the four plain types of bots:
@@ -72,7 +73,7 @@ The corners of the first two axes are the four plain types of bots:
 | | Soloist | Team player |
 | --- | --- | --- |
 | **Aggressive** | **Lone wolf**: devil quests, duels, buys a spear, great axe, crossbow, or sword and shield | **Pack hunter**: angel quests, gangs, revenge, buys a longbow, shield, or sword and shield |
-| **Peaceful** | **Hermit**: flowers, mushrooms, sneaking, hides from devils, rarely buys a weapon | **Socialite**: herding deer in a team, keep-up, survivals, builds shacks, mostly stays with the slingshot |
+| **Peaceful** | **Hermit**: flowers, mushrooms, sneaking, hides from devils, rarely buys a weapon | **Socialite**: herding deer in a team, keep-up, nobility, builds shacks, mostly stays with the slingshot |
 
 Not every corner has a type. The only creative one is the **Artist**, solitary and peaceful: a hermit in all it does, that decorates as well. In the tables below, an artist is a hermit.
 
@@ -82,24 +83,28 @@ Every bot sits near a corner, at most 0.15 away on each axis, always at the same
 | --- | --- | --- | --- | --- |
 | Flower hunt | 1 | 1 | 1.5 | 1.1 |
 | Pigeon shoot | 1.2 | 1.2 | 1.1 | 1.1 |
-| Hidden crown | 0.35 | 0.3 | 0.35 | 0.25 |
+| Telekleptomania | 0.35 | 0.3 | 0.35 | 0.25 |
 | Golf | 1.5 | 1.5 | 1.3 | 1.3 |
 | Keep-up | 0.55 | 1.1 | 0.55 | 1.1 |
 | Devil totem | 3.2 | 2 | 1.2 | 1.2 |
 | Angel totem | 0.8 | 1.8 | 0.8 | 1.2 |
-| Survival totem | 0.6 | 1.2 | 0.6 | 1.2 |
+| Nobility totem | 0.6 | 1.2 | 0.6 | 1.2 |
 | Law totem | 1 | 2.4 | 0.4 | 1 |
 
 | Chance that it... | Lone wolf | Pack hunter | Hermit | Socialite |
 | --- | --- | --- | --- | --- |
 | hides from a devil it spots | 30% | 30% | 70% | 70% |
-| joins a survival being gathered | 45% | 80% | 45% | 80% |
-| joins a gang against survivors | 45% | 70% | 10% | 30% |
+| joins nobles being gathered | 45% | 80% | 45% | 80% |
+| joins a gang against nobles | 45% | 70% | 10% | 30% |
 | takes revenge when killed (never on a devil) | 85% | 85% | 40% | 40% |
 | buys a weapon when it has only the slingshot (per life) | 90% | 90% | 35% | 35% |
 | buys a better weapon (per life) | 60% | 60% | 15% | 15% |
-| races for a mushroom it sees | 30% | 10% | 30% | 10% |
+| cares for a mushroom it sees, and comes back when it thinks it is ripe enough | 40% | 15% | 40% | 15% |
+| brings a crate of goods to another town, when it picks something new to do and one close by pays | 20% | 20% | 50% | 50% |
+| robs someone it sees with a crate (per crate; never in the Meadows, and only with a weapon) | 45% | 30% | 3% | 3% |
 | uses its slingshot in a fight (per opponent) | 100% | 100% | 50% | 50% |
+
+With a crate on its head a bot walks to the town that pays best for the time it takes, along a road when that is quicker. It cannot fight then: it hides from a devil like anyone, and puts the crate down for a duel (`game/src/sim/trader.ts`). A crate on the ground was lost by someone: bots that would rob for it take it, but not in the Meadows.
 
 Bots build until there are enough buildings, but are slow to replace a lost one. A bot builds a shack (a market, cobbler, smithy or bowyer) when all of this holds:
 
@@ -110,7 +115,7 @@ Bots build until there are enough buildings, but are slow to replace a lost one.
 
 It builds where it happens to be. Bots build no vehicle shops or teleporters: they do not ride bikes or zeppelins or use teleporters. They walk along a road when that is quicker.
 
-**In all three zones bots build villages instead** (`game/src/sim/keepers.ts`); what is above goes only for playtests. A bot without a shop looks at places near the games and at the villages there are, and picks the shop and place that would earn the most: many players closer to it than to another shop of the kind, and preferably next to other shops: there it expects three times as much, whether one shop stands there or four, so a shop alone gets company as easily as a big village. It walks there and builds around a square, with the front to the middle. A bot that has a shop only builds more in the same village. Shops of a kind stay 95 m apart; a bot on its way gives up when someone was first close by. Once a village has two shops, whoever has one there and coins to spare (600) founds a town: it puts a town square in the middle, with a name from a list, and lays roads from there. First up to two to games close by. Then **the roads spread out like mold**: one waypoint at a time, 22 to 34 m from any that the town already has and at least 20 m from all others, without crossing a road. What is closest to the square comes first, so the network grows as a circle, up to 45 m. A meter closer to another town counts for only half, so to that side it reaches up to twice as far, with more branches. Where it comes within 45 m of the roads of another town, the two are joined. The keepers of the other town do the same from their side. If there is nowhere left to grow and a town within 180 m is still not joined, it lays a line of waypoints there, about 50 m apart, around what is in the way and over bridges. (Within 50 m of another town square it puts down a waypoint instead, and the village has no name.) New villages start at least 50 m from any town square, or around one that has lost its shops. As long as it has a shop, it keeps up the waypoints it built, the one on its square, and those of others within 70 m that are joined to its square by road: with less than 3 minutes of upkeep left, it walks there and pays 30 coins (10 minutes). The three minutes in which a lost shop's place stays open hold here too.
+**In all three zones bots build villages instead** (`game/src/sim/keepers.ts`); what is above goes only for playtests. A bot without a shop looks at places near the games and at the villages there are, and picks the shop and place that would earn the most: many players closer to it than to another shop of the kind, and preferably next to other shops: there it expects three times as much, whether one shop stands there or four, so a shop alone gets company as easily as a big village. It walks there and builds around a square, with the front to the middle. A bot that has a shop only builds more in the same village. Shops of a kind stay 95 m apart; a bot on its way gives up when someone was first close by. Once a village has two shops, whoever has one there and coins to spare (600) founds a town: it puts a town square in the middle, with a name from a list, and lays roads from there. With 600 coins it also puts a crystal ball behind the shops, at 2 coins a look; bots do not look into one themselves. First up to two to games close by. Then **the roads grow into a web**: one waypoint at a time, 34 to 48 m from one that the town already has and at least 32 m from all others, with a road to each neighbor (at most four), without crossing a road or running along one. So roads go around the town and not only out. What is closest to the square comes first, and spots with more neighbors before others, so the web grows as a circle, up to 60 m; further out than 48 m a waypoint needs at least two roads. A meter closer to another town counts for only half, so to that side it reaches up to twice as far. Where it meets the roads of another town, the two are joined. The keepers of the other town do the same from their side. If there is nowhere left to grow and a town within 180 m is still not joined, it lays a line of waypoints there, about 50 m apart, around what is in the way and over bridges. (Within 50 m of another town square it puts down a waypoint instead, and the village has no name.) New villages start at least 50 m from any town square, or around one that has lost its shops. As long as it has a shop, it keeps up the waypoints it built, the one on its square, and those of others within 70 m that are joined to its square by road: with less than 3 minutes of upkeep left, it walks there and pays 30 coins (10 minutes). The three minutes in which a lost shop's place stays open hold here too.
 
 **Raids in Frozen Hell** (`game/src/sim/rules/packs.ts`, and `raids.ts` for bots). Nothing schedules a raid. They come from devil totems, which take a group there: who gets coins together for killing and wrecking goes where the people and the buildings are.
 
@@ -129,7 +134,7 @@ On top of its type, a bot has three traits:
 - **Careless** (about 15% of bots): sprints close to flowers and tramples some, guesses keep-up landings worse, and passes less accurately.
 - **Caution**: its own chance to hide when it spots a devil, instead of the one its aggression gives. No bot has one set for now.
 
-The first six bots are hand-made characters. The rest are generated, cycling artist, pack hunter, lone wolf, socialite, hermit, pack hunter, lone wolf, socialite (so half of the generated hermits are artists, and the other types are as common as before), with a skill build that leans toward what the type needs: hermits, artists and socialites toward Sight and Sixth sense, lone wolves and pack hunters toward Running.
+The first six bots are hand-made characters. The rest are generated, with a skill build that leans toward what the type needs: hermits, artists and socialites toward Sight and Sixth sense, lone wolves and pack hunters toward Running.
 
 | Bot | Type | Sight | Sixth sense | Running | Character |
 | --- | --- | --- | --- | --- | --- |
@@ -140,13 +145,25 @@ The first six bots are hand-made characters. The rest are generated, cycling art
 | Fenna | Socialite | 5 | 5 | 2 | Careful searcher |
 | Tijs | Lone wolf | 3 | 2 | 7 | Careless, reflex 0.5, sprints over flowers |
 
+### Favorite zones
+
+Every bot has a favorite zone, and is only in games there and in the mixed world. Which types favor a zone differs (`ZONE_TYPES` in `game/src/sim/roster.ts`). Of every 40 bots there:
+
+| | Lone wolf | Pack hunter | Socialite | Hermit | Artist |
+| --- | --- | --- | --- | --- | --- |
+| Meadows | 5 | 5 | 15 | 5 | 10 |
+| Midland | 10 | 10 | 10 | 5 | 5 |
+| Frozen Hell | 13 | 13 | 6 | 5 | 3 |
+
+Joost and Noor favor the Meadows, Bram and Fenna Midland, and Ilse and Tijs Frozen Hell. The mixed world has the bots of its four squares (Midland is there twice). Each starts in its favorite zone, but after that it goes where it likes.
+
 ## Talking to humans
 
 Bots show human players what they want with an emoji over their head, for 3 seconds. They turn to whom they mean, and only show it when that player can see them (within 30 m, in view). They do not address each other this way.
 
 - **Socialites invite** (👋🦌). A member of a herding team asks a human within 20 m, with their hands free, to come along: at most once a minute per human. A human who then walks up to them within 20 s is welcomed (👍) and counts as part of the team until they are 35 m away. Two socialites, one short of a team, ask a human to be the third, and give up after 20 s. If none of them has a bow or a blade, they only ask a human who does.
 - **Socialites look for someone to play keep-up with** (👋🏐). One alone at a post, where it takes two to play, invites a human within 30 m and waits 20 s for them instead of giving up after 8 s. With a human near an empty field to ask, that field does not count as three times further away for it. A human gets at most one invitation a minute, whichever game it is for.
-- **Pack hunters get angry** (😠) at a human who walks into a place that is full already: four others in a bloom, five at a pigeon shoot, six at keep-up, eight at a hidden crown. It starts after 2 s, so walking through is fine, and repeats every 8 s. The emoji says "Too crowded here!", and a red line on the human's screen tells which full place it is about.
+- **Pack hunters get angry** (😠) at a human who walks into a place that is full already: four others in a bloom, five at a pigeon shoot, six at keep-up, eight at telekleptomania. It starts after 2 s, so walking through is fine, and repeats every 8 s. The emoji says "Too crowded here!", and a red line on the human's screen tells which full place it is about.
 - **Lone wolves warn first**, the same way. If the human is still there 3 s after the first warning, they **shoot a stone** at them, together at most one every 6 s. One that carries a blade or a bow shows 😠 and goes to **kill** them instead, although that pays nothing: for up to 20 s, as long as it sees them within 35 m, and holding back while anyone else is in the way. With a shield it only looks angry.
 - **In the Meadows bots attack nobody**, though some pick pockets. The slingshot is all that angry lone wolves use there; one that carries another weapon only looks angry. Bots take no revenge there and no contracts to kill or protect. They do fight a duel that a human calls.
 
@@ -193,19 +210,25 @@ Keep-up needs company. An empty field with no ball counts as three times further
 - **Taking its time.** It lines up for 1.5 to 4.5 s, and runs to its ball after each hit.
 - **Sabotage.** An aggressive bot that has nothing to hit right now may sling a stone at someone it sees swing within 15 m: up to 30% of the time. This also happens in the Meadows, where a stone is all bots use.
 
-### Hidden crown
+### Telekleptomania
 
-- **Seeking.** It runs to where the crown last glinted or where it last saw its wearer, a little further on if they were running. From there it goes from bush to bush, and to trees, close to that trail and away from where others look. It circles each one while it looks into it, for about 2 s. When it sees the wearer, it runs to them and takes the crown.
-- **Hiding.** While nobody can see it, right after it takes the crown and after each glint, it dashes to a bush up to 32 m away, far from the others. Otherwise it sneaks from bush to bush and stays 1 to 4 s in each. When someone who sees it comes within 11 m, it runs.
-- **Alone.** The crown pays only with others around, so without them it sneaks back toward where they look for it.
+One player sneaks around with a coin magnet that pulls coins out of the pockets of everyone within 20 m, and the others look for them. (In the code the magnet is still called a crown.)
+
+- **Seeking.** It runs to where the magnet last glinted or where it last saw its carrier, a little further on if they were running. From there it goes from bush to bush, and to trees, close to that trail and away from where others look. It circles each one while it looks into it, for about 2 s. When it sees the carrier, it runs to them and takes the magnet, with all that was stolen with it.
+- **Stealing.** While nobody can see it, right after it takes the magnet and after each glint, it dashes to a bush up to 32 m away, far from the others. Otherwise it sneaks from bush to bush, at best to one about 6 m from someone with coins, and stays 1 to 4 s in each. When someone who sees it comes within 11 m, it runs.
+- **Alone.** With nobody around there is nothing to steal, so it sneaks back toward where they look for it.
 
 ### Mushrooms
 
-A bot that sees a mushroom rolls once whether it wants it (30% for soloists, 10% for team players). If so, it drops what it is doing, sprints there and holds E until it has it or someone else does. It does not leave a keep-up field for it, or anything higher in the list above, such as a quest or a herding team.
+A mushroom is worth more the riper it is, until it bursts. How bots pick them is in `game/src/sim/forager.ts`.
+
+- **Finding.** A bot that sees a mushroom rolls once whether it cares for it (40% for soloists, 15% for team players), and how ripe it lets it get: between 45% and 98% of its two minutes. Then it goes on with what it was doing.
+- **Coming back.** It drops that in time to pick the mushroom when it is that ripe, from up to 90 m away, and holds E for 5 s. It does not leave a keep-up field for it, or anything higher in the list above, such as a quest or a herding team.
+- **Rivals.** When it sees someone else within 7 m of the mushroom, it goes for it right away. Whether its mushroom is still there, it only finds out when it is back.
 
 ### Herding
 
-Only socialites herd deer, and never alone. The director brings them together, like a gang that hunts survivors:
+Only socialites herd deer, and never alone. The director brings them together, like a gang that hunts nobles:
 
 1. **Form a team.** When at least three socialites with nothing on their hands are within 130 m of one of them, they form a team of three to five. At least one of them must have a bow or a blade, since a slingshot kills no deer. When too few socialites have one (two for every herd), one with the coins goes to buy a bow first. There are never more teams than herds. They gather first; who is not there after 45 seconds is left behind.
 2. **Search.** They walk side by side, 22 m apart, to a place they have not searched yet, until one of them sees deer. What one sees, all know.
@@ -218,7 +241,7 @@ A team that kills nothing for two minutes breaks up, and its members play other 
 
 A devil's quest pays for killing players and bringing down buildings, an angel's quest for killing or disarming devils. Neither gives a weapon: everyone brings their own. Whoever is killed becomes a ghost until they reach a revival totem. A slingshot only stuns, for 0.7 s.
 
-**Bots attack only when it pays**: a devil anyone with coins, an angel a devil, and anyone a duel opponent, the target of a revenge or contract, a survivor of another group, or whoever endangers what they protect. The exceptions are an angry lone wolf and a bot that defends its village. In the Meadows they attack nobody but a duel opponent, apart from the stones of angry lone wolves.
+**Bots attack only when it pays**: a devil anyone with coins, an angel a devil, and anyone a duel opponent, the target of a revenge or contract, a noble of another group, someone with a crate worth robbing, or whoever endangers what they protect. The exceptions are an angry lone wolf, a bot that defends its village, and one that keeps a skeleton off. In the Meadows they attack nobody but a duel opponent, apart from the stones of angry lone wolves.
 
 ### Finding totems
 
@@ -231,12 +254,12 @@ Everyone starts with only a slingshot, and has only that again after dying.
 - **When.** A bot with only the slingshot rolls once per life whether it wants a weapon (90% of the aggressive bots, 35% of the peaceful ones). One that lost its weapon to a shield, or has a quest, always wants one. An armed bot without a quest may want a better one (60% and 15%), if it has three times the price in coins.
 - **From the ground.** A weapon that someone dropped within 30 m is free, so a bot with only the slingshot takes that first, unless it is on its way to a pigeon shoot.
 - **From a shop.** It walks up to 120 m to a smithy or bowyer, 60 m for a better weapon, and any distance with a quest to kill. It picks one its type likes (see the table under Personality), or else the cheapest it can pay for.
-- **Not now.** It does not go during a duel or a pigeon shoot, or on its way to a survival or a pack of devils that is getting together.
+- **Not now.** It does not go during a duel or a pigeon shoot, or on its way to nobility or a pack of devils that is getting together.
 
 ### Devil bots: hunting players
 
-1. **Choose a victim.** It scores every player with coins that it can see, or saw or heard recently, by distance. A lost trail counts 8 m further, plus 1.5 m for every second since. An angel counts 15 m further (they fight back), a just-revived player 30 m further, and someone with few coins up to 20 m further. A survivor counts 30 m closer, for the bounty. Its current victim gets a 6 m bonus, and players over 80 m away are ignored.
-2. **Blade.** It runs in and swings in range. Against someone with a bow or crossbow, a bot without a shield sneaks from 32 m, around their line of sight and toward their back, and rushes the last 4.5 m. Once they have looked at it for 1.5 seconds, or draw at it, it zigzags toward them instead, and it runs straight while they reload. After 25 seconds of sneaking it just goes for them. A gang attacking a survival group does not sneak.
+1. **Choose a victim.** It scores every player with coins that it can see, or saw or heard recently, by distance. A lost trail counts 8 m further, plus 1.5 m for every second since. An angel counts 15 m further (they fight back), a just-revived player 30 m further, and someone with few coins up to 20 m further. A noble counts 30 m closer, for the bounty. Its current victim gets a 6 m bonus, and players over 80 m away are ignored.
+2. **Blade.** It runs in and swings in range. Against someone with a bow or crossbow, a bot without a shield sneaks from 32 m, around their line of sight and toward their back, and rushes the last 4.5 m. Once they have looked at it for 1.5 seconds, or draw at it, it zigzags toward them instead, and it runs straight while they reload. After 25 seconds of sneaking it just goes for them. A gang attacking nobles does not sneak.
 3. **Bow.** It keeps at least 7 m away, and at most 20 m with a bow, 32 m with a longbow and 16 m with a crossbow. With a clear line it steps sideways while drawing, and leads the target by its speed.
 4. **Buildings.** It brings down the nearest building within 60 m, unless it sees a victim within 10 m. It spares its own buildings, those of its village and pack, and waypoints and monuments.
 5. **Nobody around.** It gathers flowers, where players will come.
@@ -262,16 +285,18 @@ An angel bot goes after the nearest devil it can see, or saw in the last 10 seco
 
 A bot in a fight with a shield, alone or with a sword, defends itself. For each swing or shot aimed at it, it rolls its reflex once. On a success it raises the shield 0.2 seconds after the swing or draw starts, and keeps it up until the blow or arrow has landed. If it is too late for a shot, it zigzags.
 
-### Survival bots: sticking together
+### Nobles: sticking together
 
-- **Joining.** A bot that notices a survival being gathered (the call is heard from 70 m) rolls once whether to join, if it can be there in time: 45% for soloists, 80% for team players, less when it knows of flowers.
-- **Following.** The group follows one leader, a human if there is one. The others stay within 3.5 m, pick flowers close to the leader, and sneak when the leader does.
-- **Not fighting.** Killing gains a survivor nothing. It runs from anyone outside the group who comes within 12 m, and steps out of the way of a friend's swings and arrows.
-- **Leading.** A bot that leads runs with the group when it sees more hunters within 30 m than there are members. Otherwise it rolls its caution once. Either it lies low: each time the survivors have lit up for everyone, it moves 45 m away and sneaks into a bush. Or it goes on gathering flowers.
+Nobles tax everyone around them for as long as they live. They cannot sneak, and everyone always sees where they are.
 
-### Gangs: hunting survivors
+- **Joining.** A bot that notices nobles being gathered (the call is heard from 70 m) rolls once whether to join, if it can be there in time: 45% for soloists, 80% for team players, less when it knows of flowers.
+- **Following.** The group follows one leader, a human if there is one. The others stay within 3.5 m, and pick flowers close to the leader.
+- **Not fighting.** Killing gains a noble nothing. It runs from anyone outside the group who comes within 12 m, and steps out of the way of a friend's swings and arrows.
+- **Leading.** A bot that leads runs with the group when it sees more others within 30 m than there are members. With fewer than four people around to tax, it walks to the nearest shop, up to 40 m from it. Otherwise it gathers flowers where it is.
 
-The director brings a gang together against each survival group, once someone knows where the survivors are: they lit up, or a member saw them. It asks the nearest free bots within 100 m, devils included, until the gang has one more than the group. Each rolls once whether to come. They share what they see, and gather 28 m from the survivors. They attack together once they are with more than the survivors, or with as many after a wait of 90 s, and back off when they are outnumbered. Without news for 40 s, they lose the trail.
+### Gangs: hunting nobles
+
+The director brings a gang together against each group of nobles. It asks the nearest free bots within 100 m, devils included, until the gang has one more than the group. Each rolls once whether to come. They gather 28 m from the nobles, and attack together once they are with more than the nobles, or with as many after a wait of 90 s. They back off when they are outnumbered.
 
 ### Revenge: after the killer
 
@@ -286,28 +311,37 @@ A duel starts with a ritual instead of a totem: the player keeps still for 3 sec
 - **Keeping still.** During a ritual the bot stands still and does nothing else. If it spots someone nearby who is out to kill it, it breaks the ritual off and carries on as usual.
 - **Fighting.** In a duel only the opponent counts. A bot fights them like a devil, with whatever it holds, when they are within 60 m and in sight. Otherwise it walks to where it last saw or sensed them, for up to 25 seconds. When that trail is cold, it keeps still for the compass ritual to sense them again, or gathers flowers until its Sixth sense allows the ritual.
 
+### The bone curse: skeletons and those who meet them
+
+In Frozen Hell a skeleton rises now and then (`rules/bones.ts`), and whoever it touches is one too. How bots play it is in `boneBot.ts`. Skeleton zero is played by the same code as any other skeleton, so nobody can tell it apart.
+
+- **As a skeleton** a bot goes after the nearest person it sees. Someone who faces it with a weapon counts as further away, and someone who holds a shield up to it much further. With nobody in sight it wanders from one shop or game to the next.
+- **With a weapon** a bot fights a skeleton that comes close, but does not go after one, since that pays nothing. With a blade it stands ready and swings early, because the skeleton covers some meters during the wind-up. It misjudges that a little each time, so sometimes it is caught. With more than three around it runs.
+- **Without one** it sprints away, slings a stone if there is only one skeleton and still some way off, or holds up its shield.
+- **Letting itself be caught**: a few bots, mostly aggressive ones, let the skeleton come if they think it is early. They judge that only by what they saw: never more than one skeleton together, and the first of them less than 25 seconds ago. So they can be wrong, as players can.
+
 ### Thieves: someone else's pocket
 
-In every zone, but how often differs (`Zone.thieves`): most in Frozen Hell, half as often in Midland (the average zone), and about a third as often in the Meadows. A free bot that is not playing keep-up or on its way to a survival looks every 5 seconds for a pocket to pick within 24 m: the closest player who stands still or moves slowly, does not sneak, is no threat, and has at least 20 coins. Then it rolls whether it wants to. In Frozen Hell lone wolves always do, hermits 80% of the time, pack hunters and socialites 30%; elsewhere those chances are lower by the zone's share. It walks up, sneaks the last 14 m around them to their blind spot, and holds E for 2 seconds. It gives up after 25 seconds, or when it finds they were robbed just before, and then leaves pockets alone for 10 seconds.
+In every zone, but how often differs (`Zone.thieves`): most in Frozen Hell, half as often in Midland (the average zone), and about a third as often in the Meadows. A free bot that is not playing keep-up or on its way to nobility looks every 5 seconds for a pocket to pick within 24 m: the closest player who stands still or moves slowly, does not sneak, is no threat, and has at least 20 coins. Then it rolls whether it wants to. In Frozen Hell lone wolves always do, hermits 80% of the time, pack hunters and socialites 30%; elsewhere those chances are lower by the zone's share. It walks up, sneaks the last 14 m around them to their blind spot, and holds E for 2 seconds. It gives up after 25 seconds, or when it finds they were robbed just before, and then leaves pockets alone for 10 seconds.
 
 ### Contracts bots make for each other
 
-- **Protecting shops.** Where many devils roam (3 or more devil totems: Frozen Hell), a bot that owns a shop offers 50 coins a minute for 3 minutes to whoever protects it, against 200 coins if it goes down. It makes a new contract when one ends, as long as it has the coins. It wants one protector: each one more would cost it as much again.
+- **Protecting shops.** Where many devils roam (3 or more devil totems: Frozen Hell), a bot that owns a shop offers 50 coins a minute for 3 minutes to whoever protects it, against 200 coins if it goes down. It makes a new contract when one ends, as long as it has the coins. It wants one protector: more would share the same pay, and find it too little.
 - **The law.** When someone who could take revenge comes back without it, a law totem stands there for 3 minutes. A bot that finds one may take it and hunt the killer, as if it were its own revenge: team players who like to fight most (2.4 times closer), hermits least (0.4). Not in the Meadows, where bots attack nobody.
 - **Rewards on a killer.** A bot that comes back to life without swearing revenge, though it could have (so not after a devil or a duel), puts 150 coins on its killer now and then, for any number of hunters (peaceful bots 25% of the time, aggressive ones 10%).
-- **Taking a contract.** An armed bot with nothing else on its hands notices a contract within 50 m, and judges the price, also of contracts humans make. Protecting must leave at least 20 coins a minute after what it expects to lose; a kill must pay at least 60. Then it rolls once per contract: team players like to protect, aggressive bots like to kill.
+- **Taking a contract.** An armed bot with nothing else on its hands notices a contract within 50 m, and judges the price, also of contracts humans make. Protecting must leave at least 20 coins a minute after what it expects to lose, even with every place taken (protectors share the pay); a kill must pay at least 60. Then it rolls once per contract: team players like to protect, aggressive bots like to kill.
 - **Standing guard.** A protector stays within 16 m, picks flowers that grow there, and fights devils that come within 35 m and anyone who just hit the building.
 - **Hunting.** On a kill contract it goes on with what it does, and goes after the target when it sees them or can spare the Sixth sense to find them.
 
 ### Living bots: shopping
 
-A living bot goes to the market when it is a little idle: it has just picked another game to play, or it is looking for flowers and knows of none. The market must be within 80 m. It buys random clothes or a song it does not own, for at most a third of its coins, and keeps enough for boots. It prefers an empty clothing slot or its first song. After a visit it does not go again for 2 minutes. It does not go while on a quest, in a duel or on its way to a totem.
+A living bot goes to the market when it is a little idle: it has just picked another game to play, or it is looking for flowers and knows of none. The market must be within 80 m. It buys random clothes or a song it does not own, for at most a third of its coins, and keeps enough for boots. It prefers an empty clothing slot or its first song. Of each radio station it considers only the cheapest song it does not have, so that the many songs do not crowd out clothes. After a visit it does not go again for 2 minutes. It does not go while on a quest, in a duel or on its way to a totem.
 
 ### Artists: decorating
 
 A creative bot (creativity 0.5 or more) spends coins on decorations, which only change how the land looks (`game/src/sim/decorator.ts`).
 
-1. **Style.** Each artist has three favourite compositions out of six (a garden around a fountain, a lane between two flower arches, a spiral of painted stones, a heart of flower boxes, a parliament of gnomes, a fair with flags and pinwheels) and three favourite colours. They stay the same for the whole game.
+1. **Style.** Each artist has three favourite compositions out of eighteen (a garden around a fountain, a lane between two flower arches, a spiral of painted stones, a heart of flower boxes, a parliament of gnomes, a fair with flags and pinwheels, a sun, a star, a rainbow, a smiling face, a peace sign, a butterfly, a sundial, a parade of gnomes, a flower patch with a scarecrow, dancing snowmen, waves of pinwheels, a picnic) and three favourite colours. They stay the same for the whole game.
 2. **When.** Every 8 seconds, if it has 160 coins or more and is between two things (from 250 coins on: whenever it is free, so not on a quest, in a duel or in a game). It keeps 40 coins.
 3. **Where.** It tries 8 places near itself, the keep-up fields and the shops within 70 m, and takes one where at least 80% of the pieces fit, away from other decorations.
 4. **How.** It walks from piece to piece, the middle first, then the closest each time, and looks at each for 0.7 s. If it runs out of coins it earns some and comes back, for at most 10 minutes.
@@ -328,14 +362,14 @@ Bots cross the landscape with a path finder on a 1 m grid. It avoids boulders, t
 - **Dodging.** While walking, it steers around tree trunks, game totems and markers in the next 3.5 m.
 - **Getting unstuck.** If it tries to move but has moved less than 15 cm for 0.8 seconds, it steps 3 m in a random direction and then replans.
 - **Sprinting.** It sprints on long stretches when it has stamina to spare, and keeps a sprint going for at least 0.35 seconds so its speed does not flicker. Bots start in plain shoes, with a small stamina bar. When they can pay, are not on a quest, and a cobbler is within 80 m, they walk there and buy runner boots; they do not buy other boots yet. In both, stamina comes back only while they stand still.
-- **Storm kites** (`game/src/sim/kiter.ts`). A bot with a shop in a village that a storm will pass over soon (a light one within a minute, a big one within 90 seconds) goes there, from up to 120 m, and pulls it the way that brings it furthest from that village. It never aims a storm at someone else's shops. Bots come to help whoever flies a kite and needs more of them, human or bot, on the same side, the more teamwork the likelier: at a big storm from 120 m until there are five on that side, at a light one from 60 m and only when someone else holds it back. A bot gives up when the storm has not followed for a while (35 seconds, at a big storm a minute).
+- **Storm kites** (`game/src/sim/kiter.ts`). A bot with a shop in a village that a storm will pass over soon (a light one within a minute, a big one within 90 seconds) goes there, from up to 120 m. Bots also come to help whoever flies a kite and needs more of them, human or bot, the more teamwork the likelier: at a big storm from 120 m until there are five on that side, at a light one from 60 m and only when someone else holds it back. Once there they all do the same, whoever owns the shops: they pull the storm away from the village nearest to it (a shop on its own counts as one), and around any other shops behind that. So when someone pulls a storm towards the nearest village, the bots who come pull the other way. A bot gives up when the storm has not followed for a while (35 seconds, at a big storm a minute).
 - **Storms.** When a lightning circle shows near it, a bot runs from it after a reaction of 0.15 to 0.6 seconds (fixed for each bot). The ground under the cloud is wet and only sprint boots grip there, so a bot in any other boots walks out from under the cloud. A bot in sprint boots stays and goes for lightning glass within 15 m, as long as no bolt is marked on it. Since bots buy only runner boots, only a bot put in sprint boots (in a test, say) farms the glass.
 
 ## Where bots come from
 
-- **Solo game.** The start screen offers up to 100 bots. They start at random places on dry land across the map. The size of the map and the zone set how many revival totems there are; the more ghosts, the more often each can be used before it moves.
+- **Solo game.** The start screen offers up to 100 bots (in the mixed world, that many for each of its four squares, but at most 100 in all). They start at random places on dry land across the map, in the mixed world within their favorite zone. The size of the map and the zone set how many revival totems there are; the more ghosts, the more often each can be used before it moves.
 - **Public game.** A public game always holds 40 players, or 100 in the mixed world. Bots fill the places humans do not take: each human who joins replaces one bot, and each human who leaves brings one back.
 - **Savings.** When a new game starts, about one in five bots, picked at random (always at least one), has 700 to 1800 coins; the others have none. So some build a shop in the first minutes, and a town may follow. Bots that come in later, for a human who left, have no savings (`SAVERS` and `SAVINGS` in `game/src/sim/roster.ts`).
 - **Which bot leaves.** The one furthest from any human, preferring bots that are not in a game or on a quest.
-- **Where a new bot appears.** Of six random spots, the one furthest from any human, so nobody sees it pop up.
+- **Where a new bot appears.** Of six random spots (in the mixed world, in its favorite zone), the one furthest from any human, so nobody sees it pop up.
 - **Host changes.** The bots run on the hosting player's computer. When the host leaves and another player takes over, the bots carry on with the same personalities. A bot whose personality was lost gets a type by its player number and a reflex of 0.7.

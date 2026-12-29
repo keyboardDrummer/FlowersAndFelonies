@@ -1,8 +1,6 @@
-/** The hidden crown: one hides with it, the others look for them (the rules in short, and the numbers, are in ../crown.ts). */
+/** Telekleptomania: one sneaks around with a coin magnet (a crown, in the code), the others look for them (the rules in short, and the numbers, are in ../crown.ts). */
 import {
   CROWN_CLEAR,
-  CROWN_CLOSE,
-  CROWN_CLOSE_PAY,
   CROWN_DASH,
   CROWN_GAP,
   CROWN_GLINT_EVERY,
@@ -17,6 +15,7 @@ import {
   CROWN_ROOM,
   CROWN_SPOTS,
   CROWN_STAY,
+  CROWN_STEAL_RANGE,
   CROWN_VEIL,
   CrownSpot,
 } from '../crown';
@@ -62,7 +61,7 @@ export class CrownRules extends OnSim {
 
   /** The crown a player has something to do with, if any: the one they wear, or the nearest one last known to be around here. */
   crownNear(this: Sim, p: Player): CrownSpot | undefined {
-    if (p.ghost) return undefined;
+    if (p.ghost || p.bones) return undefined;
     if (p.crown) return this.crowns.find((c) => c.wearer === p.id);
     let best: CrownSpot | undefined;
     for (const c of this.crowns)
@@ -72,7 +71,7 @@ export class CrownRules extends OnSim {
 
   /** Who may be looking for the crown: everyone alive around its wearer, wherever that is. */
   crownSeekers(this: Sim, c: CrownSpot): Player[] {
-    return this.players.filter((p) => !p.ghost && p.id !== c.wearer && within(p.pos, c.pos, CROWN_HUNT));
+    return this.players.filter((p) => !p.ghost && !p.bones && p.id !== c.wearer && within(p.pos, c.pos, CROWN_HUNT));
   }
 
   /** The crown a player can take right now, if any: from the ground, or off the head of someone they see. */
@@ -88,7 +87,7 @@ export class CrownRules extends OnSim {
   takeCrown(this: Sim, p: Player, c: CrownSpot) {
     const from = c.wearer === null ? undefined : this.player(c.wearer);
     if (from) from.crown = null;
-    const coins = from && this.world.zoneAt(p.pos).riskyCrowns ? this.takeCoins(from, p, c.purse ?? 0) : 0;
+    const coins = from ? this.takeCoins(from, p, c.purse ?? 0) : 0;
     c.purse = 0;
     p.crown = { veilUntil: this.time + CROWN_VEIL, glintUntil: 0 };
     p.pickTarget = null;
@@ -108,7 +107,7 @@ export class CrownRules extends OnSim {
       delete q.watching[p.id];
       delete q.spotted[p.id];
     }
-    this.log('crown', from ? `${p.name} took the crown from ${from.name}${coins ? `, and ${coins} coins` : ''}` : `${p.name} took the crown`, 'good', from ? [p.id, from.id] : [p.id], p.pos);
+    this.log('crown', from ? `${p.name} took the coin magnet from ${from.name}${coins ? `, and ${coins} coins` : ''}` : `${p.name} took the coin magnet`, 'good', from ? [p.id, from.id] : [p.id], p.pos);
   }
 
   stepCrowns(this: Sim) {
@@ -123,7 +122,7 @@ export class CrownRules extends OnSim {
         continue;
       }
       if (c.wearer === null) continue;
-      if (!p || p.ghost || p.ride) {
+      if (!p || p.ghost || p.bones || p.ride) {
         this.dropCrown(c, p);
         continue;
       }
@@ -136,27 +135,33 @@ export class CrownRules extends OnSim {
         c.glintNext = Math.max(CROWN_GLINT_MIN, c.glintNext - CROWN_GLINT_SOONER);
         p.crown!.glintUntil = this.time + CROWN_GLINT_SECONDS;
         p.crown!.veilUntil = p.crown!.glintUntil + CROWN_DASH;
-        this.log('glint', `The crown glints on ${p.name}'s head`, 'info', [p.id], p.pos);
+        this.log('glint', `The coin magnet glints on ${p.name}'s head`, 'info', [p.id], p.pos);
       }
       if (this.time >= c.payAt) {
         c.payAt = this.time + CROWN_PAY_SECONDS;
-        const pay = this.crownPay(c);
-        this.award(p, pay);
-        c.purse = (c.purse ?? 0) + pay;
+        for (const q of this.players) {
+          const most = this.crownTake(c, q);
+          if (most) c.purse = (c.purse ?? 0) + this.takeCoins(q, p, most);
+        }
       }
     }
   }
 
-  /** Whether its wearer has been in one place for too long to be paid. */
+  /** Whether its wearer has been in one place for too long to take anything. */
   crownLingers(this: Sim, c: CrownSpot): boolean {
     return this.time - c.stay.since > CROWN_LINGER;
   }
 
-  /** What its wearer earns at every pay: nothing with nobody looking for them or while they sit still, more with someone close by. */
+  /** What the wearer of this crown takes from q at every turn: more the closer they are, and never more than they have. */
+  crownTake(this: Sim, c: CrownSpot, q: Player): number {
+    if (c.wearer === null || q.id === c.wearer || q.ghost || q.bones || this.aloft(q) || this.time < c.hiddenAt || this.crownLingers(c)) return 0;
+    const near = 1 - dist(q.pos, c.pos) / CROWN_STEAL_RANGE;
+    return near > 0 ? Math.min(q.coins, Math.ceil(this.payAt(c.pos).crown * near)) : 0;
+  }
+
+  /** What its wearer gets at every turn, from everyone around them together. */
   crownPay(this: Sim, c: CrownSpot): number {
-    const seekers = this.crownSeekers(c);
-    if (!seekers.length || this.crownLingers(c)) return 0;
-    return this.payAt(c.pos).crown * (seekers.some((q) => within(q.pos, c.pos, CROWN_CLOSE)) ? CROWN_CLOSE_PAY : 1);
+    return this.players.reduce((sum, q) => sum + this.crownTake(c, q), 0);
   }
 
   /** The crown falls: its wearer died, left the game or got on a bike. */
@@ -171,13 +176,13 @@ export class CrownRules extends OnSim {
     // Never out of reach: on dry land.
     if (this.world.blocked(c.pos)) c.pos = this.world.findLand(this.crownRng, c.pos, 0, 6);
     c.known = { pos: { ...c.pos }, at: this.time };
-    this.log('crownDrop', p ? `${p.name} lost the crown` : 'The crown lies on the ground', 'info', p ? [p.id] : [], c.pos);
+    this.log('crownDrop', p ? `${p.name} lost the coin magnet` : 'The coin magnet lies on the ground', 'info', p ? [p.id] : [], c.pos);
   }
 
   /** This crown is gone: a new one comes up somewhere else. */
   endCrown(this: Sim, c: CrownSpot, p: Player | undefined) {
     if (p) p.crown = null;
-    this.log('crownGone', 'The crown disappeared', 'info', p ? [p.id] : [], c.pos);
+    this.log('crownGone', 'The coin magnet disappeared', 'info', p ? [p.id] : [], c.pos);
     Object.assign(c, { wearer: null, until: null, purse: 0, glint: null, nextAt: this.time + CROWN_GAP });
   }
 

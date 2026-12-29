@@ -7,6 +7,7 @@ import { versionLine } from './version';
 import { ShopPanel } from './shop';
 import { ShackPanel } from './shack';
 import { DecorPanel } from './decor';
+import { CrystalBallPanel } from './crystalBall';
 import { MonumentPanel } from './monument';
 import { TownPanel } from './town';
 import { WaypointPanel } from './waypoint';
@@ -16,9 +17,10 @@ import { ContractMenu } from './contractMenu';
 import { shotStats, weaponClass } from './sim/weapons';
 import { zeppelinOnLine } from './sim/zeppelin';
 import {
-  FREE_TRACK,
   ownsTrack,
-  radioStations,
+  station,
+  STATIONS,
+  stationSongs,
   track,
 } from './sim/tracks';
 import { loadWardrobe, saveWardrobe } from './wardrobe';
@@ -56,7 +58,13 @@ import { WorldView } from './render/view';
 import { escapeHtml } from './buildings/format';
 import { AIDirector } from './sim/ai';
 import { DECOR_DIST, decorSpec } from './sim/decorations';
-import { AI_PLAYERS, populate, worldOptionsFor } from './sim/roster';
+import {
+  AI_PLAYERS,
+  botProfiles,
+  botsIn,
+  populate,
+  worldOptionsFor,
+} from './sim/roster';
 import { len, Rng } from './sim/math';
 import {
   ARROW_DEFAULT_RANGE,
@@ -145,7 +153,7 @@ $('zones').innerHTML = WORLDS.map(
 ).join('');
 
 const renderRoster = () => {
-  const n = Number($<HTMLSelectElement>('bots').value);
+  const n = botsIn(Number($<HTMLSelectElement>('bots').value), zoneOf(zone));
   for (const r of document.querySelectorAll<HTMLInputElement>('input[name=mode]')) r.checked = r.value === mode;
   for (const r of document.querySelectorAll<HTMLInputElement>('input[name=zone]')) r.checked = r.value === zone;
   $('menu').dataset.zone = code ? '' : zone;
@@ -157,8 +165,8 @@ const renderRoster = () => {
     : !n
     ? 'Just you in the landscape.'
     : n <= AI_PLAYERS.length
-      ? 'Everyone plays for themselves. ' + AI_PLAYERS.slice(0, n).map((r) => `<b>${r.name}</b>: ${r.blurb}`).join('; ') + '.'
-      : `Everyone plays for themselves: ${n} AI lone wolves, pack hunters, hermits, socialites and artists. Big crowds get revival totems with more charges.`;
+      ? 'Everyone plays for themselves. ' + botProfiles(n, zoneOf(zone)).map((r) => `<b>${r.name}</b>: ${r.blurb}`).join('; ') + '.'
+      : `Everyone plays for themselves: ${n} AI players${zoneOf(zone).strips ? ', from every zone' : ' whose favorite zone this is'}. Big crowds get revival totems with more charges.`;
 };
 $('bots').addEventListener('change', renderRoster);
 $('mode-row').addEventListener('change', (e) => {
@@ -263,7 +271,7 @@ $('start').addEventListener('click', async () => {
   music.start(); // inside the click, so browsers allow audio
   const btn = $<HTMLButtonElement>('start');
   if (!code && mode === 'private') {
-    startLocal({ humanName: name, humanSkills: { ...build }, bots: Number($<HTMLSelectElement>('bots').value), wardrobe: loadWardrobe(), humanTag: myTag() });
+    startLocal({ humanName: name, humanSkills: { ...build }, bots: botsIn(Number($<HTMLSelectElement>('bots').value), zoneOf(zone)), wardrobe: loadWardrobe(), humanTag: myTag() });
     return;
   }
   const label = btn.textContent;
@@ -302,7 +310,8 @@ $('playtest-list').addEventListener('click', (e) => {
   if (!b) return;
   const name = ($<HTMLInputElement>('name').value.trim() || 'Remy').slice(0, 16);
   music.start();
-  const sim = new Sim(new World((Math.random() * 1e9) | 0), (Math.random() * 1e9) | 0, worldOptionsFor(0));
+  const { zone } = PLAYTESTS.find((t) => t.id === b.dataset.test)!;
+  const sim = new Sim(new World((Math.random() * 1e9) | 0, undefined, zone ? zoneOf(zone) : undefined), (Math.random() * 1e9) | 0, worldOptionsFor(0));
   const test = startPlaytest(b.dataset.test!, sim, { humanName: name, humanSkills: { ...build }, humanTag: myTag() });
   const me = test.me;
   run(sim, me, (input, step) => {
@@ -443,10 +452,12 @@ function run(
   input.enabled = true;
   const shop = new ShopPanel(sim, me, input, music);
   const shack = new ShackPanel(sim, me, input);
-  // The radio plays only songs you own: a remembered station you no longer own falls back to the free one.
-  if (!ownsTrack(me.owned, music.track)) music.setTrack(FREE_TRACK);
+  // The radio plays only songs you own: from a remembered one you no longer own it goes to another on that station.
+  music.owned = me.owned;
+  if (!ownsTrack(me.owned, music.track)) music.setStation(music.station);
   let songsOwned = me.owned.filter((id) => track(id)).length;
-  const hud = new Hud(sim, me, view, () => shop.isOpen || shack.isOpen || monument.isOpen || town.isOpen || waypoint.isOpen || decor.isOpen);
+  const hud = new Hud(sim, me, view, () => shop.isOpen || shack.isOpen || monument.isOpen || town.isOpen || waypoint.isOpen || decor.isOpen || crystal.isOpen);
+  const crystal = new CrystalBallPanel(sim, me, input);
   const waypoint = new WaypointPanel(sim, me, input);
   const monument = new MonumentPanel(sim, me, input);
   const town = new TownPanel(sim, me);
@@ -518,12 +529,10 @@ function run(
       view.setPicture(next.id);
     }
     if (e.code === 'KeyM') music.setMuted(!music.muted);
-    // N: the next song on the radio (Shift+N: the one before).
+    // N: the next radio station (Shift+N: the next song on this one).
     if (e.code === 'KeyN' && !e.repeat) {
-      const stations = radioStations(me.owned);
-      const at = stations.findIndex((t) => t.id === music.track);
-      const next = stations[(at + (e.shiftKey ? -1 : 1) + stations.length) % stations.length];
-      music.setTrack(next.id);
+      if (e.shiftKey) music.skip();
+      else music.setStation(STATIONS[(STATIONS.findIndex((s) => s.id === music.station) + 1) % STATIONS.length].id);
       if (music.muted) music.setMuted(false);
     }
   });
@@ -562,7 +571,11 @@ function run(
         : e.type === 'golfBounce' ? (close(e.at, 25) ? 'golfBounce' : null)
         : e.type === 'crownDrop' ? (byMe || close(e.at, 40) ? 'drop' : null)
         : e.type === 'crownGone' ? (close(e.at, 40) ? 'end' : null)
+        : e.type === 'crate' ? (byMe ? 'arm' : null)
+        : e.type === 'crateDrop' ? (byMe && e.kind === 'bad' ? 'gasp' : close(e.at, 25) ? 'thud' : null)
+        : e.type === 'crateSold' ? (byMe ? 'loot' : null)
         : e.type === 'mushroom' ? (byMe ? 'loot' : null)
+        : e.type === 'mushroomBurst' ? (mine ? 'gasp' : close(e.at, 40) ? 'thud' : null)
         : e.type === 'deer' ? (mine ? 'loot' : null)
         : e.type === 'glass' ? (byMe ? 'loot' : null)
         : e.type === 'kite' ? (byMe || close(e.at, 20) ? 'raise' : null)
@@ -586,6 +599,7 @@ function run(
         : e.type === 'decor' ? (byMe || close(e.at, 25) ? 'stick' : null)
         : e.type === 'decorDown' ? (byMe || close(e.at, 35) ? 'crack' : null)
         : e.type === 'donate' ? (byMe ? 'arm' : mine ? 'loot' : null)
+        : e.type === 'scry' ? (byMe ? 'sense' : mine ? 'loot' : null)
         : e.type === 'upkeep' ? (byMe ? 'arm' : null)
         : e.type === 'upkeepBack' ? (byMe ? 'loot' : null)
         : e.type === 'upkeepLow' ? (mine ? 'end' : null)
@@ -606,6 +620,8 @@ function run(
         : e.type === 'stun' ? (mine || close(e.at, 25) ? 'bonk' : null)
         : e.type === 'pigeon' ? (byMe ? 'pigeonHit' : close(e.at, 30) ? 'thud' : null)
         : e.type === 'steal' ? (byMe ? 'steal' : null) // only the thief hears it
+        : e.type === 'stealAlert' ? (byMe ? 'rustle' : null) // only the victim does
+        : e.type === 'stealCaught' ? (byMe ? 'catch' : mine ? 'gasp' : null)
         : e.type === 'robbed' ? (byMe ? 'gasp' : null)
         : e.type === 'flush' ? (close(e.at, 30) ? 'flap' : null)
         : e.type === 'wornOut' || e.type === 'weaponWorn' ? (byMe ? 'end' : null)
@@ -614,6 +630,10 @@ function run(
         : e.type === 'contractDone' ? (byMe ? 'loot' : mine ? 'end' : null)
         : e.type === 'contractLost' ? (byMe ? 'gasp' : mine ? 'loot' : null)
         : e.type === 'contractOver' ? (mine ? 'end' : null)
+        : e.type === 'smash' ? (byMe || close(e.at, 30) ? 'bones' : null)
+        : e.type === 'caught' ? (byMe ? 'gasp' : close(e.at, 30) ? 'bones' : null)
+        : e.type === 'catch' ? (byMe ? 'loot' : null)
+        : e.type === 'thaw' ? (mine ? 'celebrate' : null)
         : e.type === 'lightning' ? (close(e.at, 45) ? 'thunder' : close(e.at, 160) ? 'thunderFar' : null)
         : null;
       if (sfx) music.play(sfx);
@@ -636,13 +656,15 @@ function run(
     music.mood = until < Infinity
       ? until - sim.time < 10 ? 'urgent' : 'hunt'
       : g ? (g.timeLeft < 15 ? 'urgent' : 'hunt')
-      : me.crown || rally || sim.growingFlowers().some((f) => sim.canSee(me, f)) || sim.mushrooms.some((m) => sim.canSeeMushroom(me, m)) ? 'hunt'
+      : me.crown || rally || sim.growingFlowers().some((f) => sim.canSee(me, f)) || sim.mushrooms.some((m) => sim.noticesMushroom(me, m)) ? 'hunt'
       : 'calm';
-    // A song you just bought goes straight on the radio.
+    // A song you just bought goes straight on the radio, which tunes in to its station.
+    music.owned = me.owned;
     const songs = me.owned.filter((id) => track(id));
     if (songs.length > songsOwned) music.setTrack(songs[songs.length - 1]);
     songsOwned = songs.length;
-    const sound = `📻 <span class="station">${track(music.track)?.name ?? ''}</span> (N) · ${music.muted ? 'Music off (M)' : 'Music on (M)'}`;
+    const skip = stationSongs(me.owned, music.station).length > 1 ? ' (Shift+N)' : '';
+    const sound = `📻 <span class="station">${station(music.station).name}</span> (N) · ♪ ${track(music.track)?.name ?? ''}${skip} · ${music.muted ? 'Music off (M)' : 'Music on (M)'}`;
     if (sound !== soundHtml) $('sound').innerHTML = soundHtml = sound;
   };
 
@@ -699,6 +721,7 @@ function run(
     shop.update();
     shack.update();
     waypoint.update();
+    crystal.update();
     monument.update();
     town.update();
     decor.update();

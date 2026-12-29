@@ -175,7 +175,7 @@ export class TotemRules extends OnSim {
    * Whether p would gain coins by killing q: on a devil's quest anyone with coins pays (but no one of its own pack), on an
    * angel's quest a devil does, in a duel or a revenge the foe does, and a survivor
    * pays its bounty to anyone outside its group. So does the target of a kill contract p took, and
-   * whoever endangers what p protects: that saves p's stake. Bots only attack when it does.
+   * whoever endangers what p protects: that saves p's stake. And whoever carries a crate of goods: p can bring it to a town. Bots only attack when it does.
    */
   killPays(this: Sim, p: Player, q: Player): boolean {
     return this.killRewards(p, q) || (!p.ghost && !q.ghost && p !== q && this.contracts.some((o) => o.kind === 'protect' && o.takers.includes(p.id) && this.endangers(q, o)));
@@ -183,12 +183,16 @@ export class TotemRules extends OnSim {
 
   /** The same, leaving out what p protects. */
   killRewards(this: Sim, p: Player, q: Player): boolean {
-    if (p.ghost || q.ghost || p === q) return false;
+    if (p.ghost || q.ghost || p === q || p.bones) return false;
+    // It brings no coins, but keeps a skeleton off you for a while.
+    if (q.bones) return !this.isDown(q);
     if (this.contracts.some((o) => o.kind === 'kill' && o.target === q.id && o.takers.includes(p.id))) return true;
     const k = p.quest?.kind;
     if (k === 'devil' && !this.samePack(p, q)) return this.killLoot(q) > 0;
     if (k === 'angel' && q.quest?.kind === 'devil') return true;
     if (this.duelFoe(p) === q || this.revengeFoe(p) === q) return true;
+    // Whoever carries a crate loses it, and it pays whoever brings it to a town.
+    if (q.crate !== null && !this.samePack(p, q)) return true;
     return this.isPrey(p, q) && this.bountyOn(q) > 0;
   }
 
@@ -266,10 +270,10 @@ export class TotemRules extends OnSim {
   /** Ends p's quest; `why` goes before the tally in the log of a devil's or angel's quest. */
   endQuest(this: Sim, p: Player, why = '') {
     const q = p.quest!;
-    if (q.kind === 'survival') this.stepSurvival(p); // the last payment falls due at the very end
+    if (q.kind === 'survival') this.stepSurvival(p); // the last taxes fall due at the very end
     p.quest = null;
     if (q.kind === 'survival') {
-      this.log('questEnd', `${p.name} survived! ${SURVIVAL_SECONDS / 60} minutes, +${q.count} in all`, 'good', [p.id]);
+      this.log('questEnd', `${p.name} retires from the nobility after ${SURVIVAL_SECONDS / 60} minutes: +${q.count} in all`, 'good', [p.id]);
       return;
     }
     if (q.kind === 'revenge') {

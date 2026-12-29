@@ -22,8 +22,9 @@ const AS_RISKY = (env.AS_RISKY ?? '').split(',');
 type Class = 'dangerous' | 'risky' | 'safe' | 'errand' | 'ghost';
 
 /** What a player is doing: by what the activity itself lets them lose, not by what happens around it. */
-function classOf(p: Player, b: BotBrain, riskyCrowns = false): { cls: Class; what: string } {
+function classOf(p: Player, b: BotBrain, botsFight = false): { cls: Class; what: string } {
   if (p.ghost) return { cls: 'ghost', what: 'ghost' };
+  if (p.bones) return { cls: 'dangerous', what: 'bones' };
   if (p.quest) return { cls: 'dangerous', what: p.quest.kind };
   if (p.duel) return { cls: 'dangerous', what: 'duel' };
   const m: string = b.mode;
@@ -31,7 +32,10 @@ function classOf(p: Player, b: BotBrain, riskyCrowns = false): { cls: Class; wha
   if (m === 'totem' && b.goal?.kind === 'totem') return { cls: 'dangerous', what: `to ${b.goal.totem.kind}` };
   if (m === 'gang' || m === 'mark' || m === 'guard' || m === 'totem' || m === 'defend') return { cls: 'dangerous', what: m };
   if (AS_RISKY.includes(m)) return { cls: 'risky', what: m };
-  if (m === 'crown' && riskyCrowns) return { cls: 'risky', what: m };
+  if (m === 'crown') return { cls: 'risky', what: m };
+  // (Where bots fight, others kill and rob for a crate.)
+  if (m === 'bandit') return { cls: 'dangerous', what: m };
+  if (m === 'carry') return { cls: botsFight ? 'risky' : 'safe', what: m };
   if (p.steal || m === 'steal') return { cls: 'risky', what: 'steal' };
   if (['arm', 'shoe', 'shop', 'build', 'keep', 'contract', 'hide'].includes(m)) return { cls: 'errand', what: m };
   return { cls: 'safe', what: m === 'range' ? 'shoot' : m };
@@ -42,6 +46,7 @@ describe.runIf(env.SHARE_ZONE)('what players do', () => {
     const seed = Number(env.SEED ?? 3);
     const sim = new Sim(new World(seed, undefined, { ...zoneOf(env.SHARE_ZONE), ...JSON.parse(env.ZONE ?? '{}') }), seed + 1, { ...worldOptionsFor(40), ...JSON.parse(env.GAMES ?? '{}') });
     const ai = new AIDirector(sim, seed + 2);
+    if (env.CRATES === 'off') sim.crateEvery = Infinity;
     const human = populate(sim, ai, { humanName: 'H', humanSkills: { sight: 4, sixthSense: 4, running: 4 }, bots: 40 });
     sim.removePlayer(human.id);
     const n: Record<string, number> = { minutes: MEASURE / 60 };
@@ -92,7 +97,7 @@ describe.runIf(env.SHARE_ZONE)('what players do', () => {
     for (let t = 0; t < WARMUP + MEASURE; t += DT) {
       on = t >= WARMUP;
       ai.update(DT);
-      for (const p of sim.players) doing.set(p.id, classOf(p, ai.brainFor(p.id)!, sim.world.zone.riskyCrowns));
+      for (const p of sim.headcount()) doing.set(p.id, classOf(p, ai.brainFor(p.id)!, sim.world.zone.botsFight));
       const devils = new Set(sim.players.filter((p) => p.quest?.kind === 'devil').map((p) => p.id));
       sim.step(DT);
       for (const e of sim.events) {

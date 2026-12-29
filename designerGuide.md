@@ -45,22 +45,52 @@ Together with how players relate to each other, this gives five types of games:
 | --- | --- | --- |
 | Solo safe | You play for yourself, against the clock. Others can play alongside, but you do not need them | Flower hunt, pigeon shoot |
 | Cooperative safe | Everyone in the game gains by playing well together | Keep-up. Herding: deer outrun anyone they notice, but three players around them can get close enough to kill them (alone it takes sneaking up while they have their backs to you), and everyone who helped is paid |
-| Competitive safe | Players compete, and losing only costs you the win | Golf: everyone plays their own ball to the same flag at the same time, and the first in the hole wins. Hidden crown in the start zone: one player hides with it and is paid while the others look for them; whoever finds them is the next to hide. Mushrooms: they come up where nobody is, and whoever finishes picking one first has it |
-| Competitive risky | Players take things from each other | Pickpocketing. The hidden crown outside the start zone: whoever takes the crown off your head also takes what it paid you |
-| Competitive dangerous | Players kill each other to win | Devil, angel and survival quests, duel |
+| Competitive safe | Players compete, and losing only costs you the win | Golf: everyone plays their own ball to the same flag at the same time, and the first in the hole wins. Mushrooms: hidden near trees, and worth more and more until they burst. Whoever finds one chooses between picking it now and letting it ripen, while others may find it too |
+| Competitive risky | Players take things from each other | Pickpocketing. Trade: bringing a crate of goods from one town to another, while anyone can make you drop it and be paid instead. Telekleptomania (it was hide and seek): one player sneaks around with a magnet that pulls the coins out of everyone's pockets, faster the closer they are, and whoever catches them takes the magnet and all they stole. No new coins (decided) |
+| Competitive dangerous | Players kill each other to win | Devil and angel quests, duel. Nobility (it was the survival quest): a few nobles tax everyone around them, cannot hide, and lose twice what they collected to whoever kills them (decided) |
 
 The type only describes the game itself, never its surroundings. Because there are no safeguards, anyone can walk into any game. A solo safe game is not actually safe in a zone that also has competitive dangerous games: someone there has a reason to kill you while you play. This is also what makes a solo game fit "Everything is multiplayer".
 
 ## Beating another player makes no coins
 
+**Rule (decided, 2026-12-28): competitive elements must be zero sum, so that there is no foul play.** Two words to be exact about:
+
+- **PvP** (player versus player) is the part of a game where what you do makes another player worse off: you kill them, rob them, or get in before them.
+  It is a part, not a whole game. Most games mix it with **PvE** (player versus environment): work that would be there without any opponent.
+- **Zero sum** is about that PvP part only: it moves coins between players, and never changes how many there are to win together. It does not mean that a
+  game with a PvP part cannot pay new coins. New coins pay for the work; the PvP part only decides who gets which share.
+
+**The test:** a group of friends plays together and lets one of them win on purpose. Do they earn more *together* than by playing it honestly, or the same
+for less work? If so, it is foul play and the game has to change.
+
+| Game | What pays new coins (the work) | The PvP part | Passes? |
+| --- | --- | --- | --- |
+| Golf | Getting your ball in the hole pays everyone who does it | Who is first: the prizes for each place are fixed, so being early takes a better prize from someone else | Yes. Friends who let you win change who gets which prize, not the total, and each prize still takes a ball played all the way into the hole |
+| Mushrooms | Finding one and picking it | Who finishes first | Yes. One mushroom pays once, whoever gets it |
+| Telekleptomania, nobility, pickpocketing, kills, duels | Nothing | All of it | Yes. Every coin comes out of someone's pocket |
+| Wrecking a building | Little: it pays a devil less than the building cost its owner | The owner loses the building | Yes. Friends who build for each other to wreck lose coins (negative sum is fine too) |
+| Hide and seek, as it was | Nothing | New coins for the hider while someone else was near | **No**: a friend who only stood there was enough |
+| Survival, as it was | Nothing: staying alive is no work when nobody hunts you | New coins for every member | **No**: friends who left each other alone were all paid |
+
+So keep games that pay for the work of playing. What to avoid is new coins *for beating someone*, or for a danger that friends can agree to leave out.
+
 Whatever a player gets for beating another player comes out of the loser's pocket, and is never more than they have. So every activity between players is zero sum, or negative sum: dying also costs a weapon, boots and time. Otherwise two friends could earn coins by killing each other without defending themselves.
 
 - **A devil steals.** Each kill takes part of the victim's coins, twice what a pickpocket would take. That makes the rich worth hunting and leaves newcomers alone.
-- **An angel, an avenger, a duelist and whoever hunts survivors** also take coins from the one they beat. A survivor loses at most what the survival paid them.
+- **An angel, an avenger, a duelist and whoever hunts nobles** also take coins from the one they beat. A noble loses twice what the taxes brought them (decided), so that dying costs more than it won.
 - **No revenge on a devil.** Killing is what the quest is about, and with revenge a devil had many of its victims after it. Revenge is for the other kills.
 - **The law.** A revenge that the victim leaves is there for others to take, at a law totem where the victim came back: someone else can be the police. It pays the same, out of the killer's pocket.
 - **Raids are not scheduled.** They come from devil totems that take a group: its members gain nothing by killing each other or wrecking each other's buildings, so they do it to others, together.
-- New coins come only from games that are not about beating someone, and from staying alive in a survival. So the hunters live off the players of safe games: with too many hunters, there is little left to steal.
+- New coins come only from work: games, or the part of a game, that is not about beating someone. So the hunters, thieves and nobles live off the players of safe games: with too many hunters, there is little left to steal.
+
+## Trade between towns
+
+Decided (2026-12-27): towns trade goods, to give roads and villages a reason to be connected.
+
+- **One rule.** Whoever hands in a crate at another town is paid, more for a longer way. Robbing a crate is taking over the job, so it needs no rule of its own and makes no new coins.
+- **No factories and no stock.** Shops work as they did. What a town makes is only a name.
+- **Bots do not rob in the Meadows.** That is left to humans.
+- **Carts, later.** A cart that someone hires drives by itself from town to town, only along a complete road. Its road's owners get no automatic share: they make deals with the traders themselves, and can close a road to carts.
 
 ## Measuring the type of a game
 
@@ -129,6 +159,19 @@ A starting point for how that divides over the types of games (only the shares a
 | Competitive risky | 10% | 25% | 25% |
 | Competitive dangerous | 0% | 25% | 50% |
 
+## The bone curse
+
+Decided: an infection game, only in the warzone, that works like a pyramid scheme. A skeleton touches someone, who pays it a fixed price and becomes a skeleton too. So one catch wins the price back, and from the second on they profit: good for those caught early, bad for those caught late. That gives skeletons a reason to catch, and people a reason to run, or to join when they think it is early.
+
+The point is that **nobody knows how late it is**:
+
+- The first skeleton ("skeleton zero") is a computer player, and nobody is told when it rises. Even the first one caught does not know that they are the first.
+- All skeletons look alike and have no name. There is no count, no clock and no news.
+- The scoreboard leaves out the coins the curse took and gave until it is over. (The number of players and bots leaves out skeleton zero.)
+- Like any pyramid scheme, it lasts as long as there are new people: every catch keeps it going, and it ends when nobody has been caught for a while (how long is random). Most outbreaks reach nearly everyone, and that is fine (decided). Then everyone is themselves again, and the whole pyramid is shown: who caught whom, and who made a profit.
+
+A weapon only puts a skeleton down for a while: it brings the one who hit it no coins, and the skeleton keeps what it has (decided). Otherwise someone could catch three people and still lose, which weakens the pyramid and makes it less tempting to join early. Defending yourself is reason enough to fight: it saves your coins. The curse makes no new coins. Skeletons have no weapons: their own would tell them apart, and show which one is skeleton zero. The numbers are in `balanceGuide.md`.
+
 ## What games pay in each zone
 
 More risk, more reward. Every game has a base pay, which is higher for riskier types of games. The zone multiplies that base pay. The baseline, ×1, is the start zone for safe games, and the average zone for risky and dangerous games. Players who steal or duel in the start zone get ×1 too.
@@ -153,7 +196,7 @@ Until the world is large enough to hold all three zones, each zone is a server o
 
 Next to the three servers there is a fourth choice: a mixed world with all three zones. Each zone is a square of 320 × 320 m, and the four squares lie side by side: the world is 1280 m east-west and 320 m north-south. Walking north or south you stay in the same zone, all the way round. From west to east they are average, start, average and warzone. The world wraps around, so walking east out of the warzone brings you into the first average strip again: both average strips lie between the start and the warzone, and every zone leads into the next one to the west and to the east.
 
-Each strip is its zone, as if it were that zone's own server: its land, its games and totems with their counts, its neutral shacks, its storms and its pay. Games stay in their strip when they move on. A game pays what its zone pays where it happens: a kill where the victim falls, a crown where its wearer is. The rest of a zone goes by place too: whether bots attack (where the victim is), whether a crown's coins can be taken, whether villages raid each other, and how many shops bots build. A crown may be carried into another zone, but the next one comes up in its own. Players can pull a storm into another zone with kites; when they let go, the wind takes it back to its own. Within about 20 m of where two zones meet, the land, its colours and the sky shade from one zone into the other, so there is no line to see.
+Each strip is its zone, as if it were that zone's own server: its land, its games and totems with their counts, its neutral shacks, its storms and its pay. Games stay in their strip when they move on. A game pays what its zone pays where it happens: a kill where the victim falls, a coin magnet where its wearer is. The rest of a zone goes by place too: whether bots attack (where the victim is), whether a crown's coins can be taken, whether villages raid each other, and how many shops bots build. A crown may be carried into another zone, but the next one comes up in its own. Players can pull a storm into another zone with kites; when they let go, the wind takes it back to its own. Within about 20 m of where two zones meet, the land, its colours and the sky shade from one zone into the other, so there is no line to see.
 
 Each square is as big as a 320 × 320 m zone of its own (the start's own map is smaller, 260 × 260 m). At 40 players per zone that would make 160 players, but a game has at most 100, so a public mixed game is for 100.
 
@@ -169,7 +212,7 @@ Circumstances that create the zones:
 | --- | --- | --- | --- |
 | **Loot**: what is there to rob? | Players carry little, so attacking them pays almost nothing | Enough to be worth a robbery | Players carry a lot, so attacking pays |
 | **Arrival**: who comes here? | New players appear here | Players passing through, or looking for more | Only those who chose the long walk |
-| **Reasons to kill**: which totems are near? | None, no totem here asks you to fight | Angel totems, and a few devil and survival totems | Devil and survival totems |
+| **Reasons to kill**: which totems are near? | None, no totem here asks you to fight | Angel totems, and a few devil and nobility totems | Devil and nobility totems |
 | **Weapons**: how far is a shack? | Far | A walk away | Close |
 | **Terrain**: can you see it coming? | Open meadows with long views and many ways out | Desert with scattered groves, and canyons to go around | Dense woods, ravines, and bridges that everyone must cross |
 | **Coming back**: what does death cost? | Revival and judge totems are close, so victims return quickly, and for revenge | Some walking | Revival totems are far away, so death is very annoying |

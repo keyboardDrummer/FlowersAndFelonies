@@ -12,6 +12,7 @@ const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as 
 /** Whether E means something else for this player here than opening a shack or market (open: one is open now). */
 export function eBusyHere(sim: Sim, me: Player, open: boolean) {
   const gate = sim.gateAt(me);
+  if (me.crate !== null || (!open && sim.takeableCrate(me))) return true;
   return !!sim.usableTotem(me) || (!!gate && !!sim.gateOf(gate)) || !!sim.servable(me) || !!me.steal || sim.canSteal(me) || (!open && !!sim.grabbable(me));
 }
 

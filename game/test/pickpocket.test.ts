@@ -2,7 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { startPlaytest } from '../src/playtest';
 import { AIDirector, BOT_TYPES } from '../src/sim/ai';
 import { QUIET_REGEN } from '../src/sim/boots';
-import { add, dist, v } from '../src/sim/math';
+import {
+  add,
+  dist,
+  heading,
+  sub,
+  v,
+} from '../src/sim/math';
 import {
   emptyInput,
   loot,
@@ -10,6 +16,8 @@ import {
   PlayerInput,
   Sim,
   SNEAK_SPEED,
+  STEAL_ALERT_SECONDS,
+  STEAL_CAUGHT_SECONDS,
   STEAL_COOLDOWN,
   STEAL_MAX,
   STEAL_MIN,
@@ -110,6 +118,53 @@ describe('pickpocketing', () => {
     hold(sim, 1, { [thief.id]: grab, [victim.id]: { face: Math.PI } });
     expect(thief.steal).toBeNull();
     expect(thief.coins).toBe(0);
+  });
+
+  it('warns the victim near the end, and turning around then catches the thief', () => {
+    const { sim, victim, thief } = setup();
+    const events = (type: string) => sim.events.filter((e) => e.type === type);
+    hold(sim, STEAL_SECONDS - STEAL_ALERT_SECONDS - 0.2, { [thief.id]: grab });
+    expect(sim.feelsThief(victim)).toBe(false);
+    hold(sim, 0.4, { [thief.id]: grab });
+    expect(sim.feelsThief(victim)).toBe(true);
+    expect(events('stealAlert')).toHaveLength(1);
+    expect(events('stealAlert')[0].involves).toEqual([victim.id]);
+    expect(events('stealAlert')[0].text).not.toContain('Tess');
+    // A good second later is still in time.
+    hold(sim, STEAL_ALERT_SECONDS - 0.5, { [thief.id]: grab });
+    hold(sim, 0.2, { [thief.id]: grab, [victim.id]: { face: Math.PI } });
+    expect(events('stealCaught')).toHaveLength(1);
+    expect(thief.steal).toBeNull();
+    expect(sim.feelsThief(victim)).toBe(false);
+    expect(sim.canSeePlayer(victim, thief)).toBe(true);
+    // Turning back does not let the thief go on, until the victim has lost sight of them.
+    hold(sim, STEAL_CAUGHT_SECONDS - 1, { [thief.id]: grab, [victim.id]: { face: 0 } });
+    expect(thief.coins).toBe(0);
+    expect(events('stealAlert')).toHaveLength(1);
+    hold(sim, STEAL_SECONDS + 1.5, { [thief.id]: grab, [victim.id]: { face: 0 } });
+    expect(thief.coins).toBe(loot(300));
+  });
+
+  it('a bot that was caught leaves its victim alone', () => {
+    const sim = new Sim(new World(7, undefined, zoneOf('warzone')), 1, { blooms: 0, mushrooms: 0, herds: 0, crowns: 0, storms: [], shootSpots: 0, ballFields: 0, totems: { devil: 0, angel: 0, revive: 1, survival: 0, judge: 0 } });
+    sim.shacks.length = 0;
+    const ai = new AIDirector(sim, 1);
+    const at = sim.findTotemSpot();
+    const victim = sim.addPlayer({ name: 'Vic', color: 0, skills: build, isHuman: true, pos: at });
+    victim.coins = 300;
+    const bot = sim.addPlayer({ name: 'Bot', color: 0, skills: build, pos: add(at, v(0, 10)) });
+    ai.add(bot, BOT_TYPES['lone wolf']);
+    let caught = 0;
+    let face = 0;
+    for (let t = 0; t < 60; t += DT) {
+      ai.update(DT);
+      if (sim.feelsThief(victim)) face = heading(sub(bot.pos, victim.pos));
+      victim.input = { ...emptyInput(), face };
+      sim.step(DT);
+      caught = sim.events.filter((e) => e.type === 'stealCaught').length;
+    }
+    expect(caught).toBe(1);
+    expect(victim.coins).toBe(300);
   });
 
   it('is not broken off by walking over a dropped weapon', () => {

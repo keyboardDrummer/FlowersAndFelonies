@@ -201,7 +201,7 @@ export class PublicSession {
   status(): string {
     if (this.role === 'moving') return this.notice;
     const humans = this.sim.players.filter((p) => p.isHuman).length;
-    const ai = this.sim.players.length - humans;
+    const ai = this.sim.headcount().length - humans;
     const meta = this.host?.meta ?? this.guest.meta;
     const hostId = meta ? meta.humans[meta.host] : undefined;
     const hostName = this.role === 'host' ? 'you' : (hostId !== undefined && this.sim.player(hostId)?.name) || '…';

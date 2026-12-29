@@ -36,7 +36,7 @@ export class PackRules extends OnSim {
   /** Who stands at a devil totem, and would be in the pack if someone used it now. */
   packWaiting(this: Sim, t: Totem): Player[] {
     if (t.kind !== 'devil' || t.readyAt > this.time) return [];
-    return this.players.filter((q) => !q.ghost && !q.quest && !q.ride && within(q.pos, t.pos, PACK_RANGE));
+    return this.players.filter((q) => !q.ghost && !q.bones && !q.quest && !q.ride && within(q.pos, t.pos, PACK_RANGE));
   }
 
   /** p uses a devil totem: whoever stands there is a devil now. */

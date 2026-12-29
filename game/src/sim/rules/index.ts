@@ -9,9 +9,12 @@
  * A new feature: write its file and add it in the three places below. What it does every tick goes in Sim.step.
  */
 import { BikeRules } from './bikes';
+import { BoneRules } from './bones';
 import { CombatRules } from './combat';
 import { ContractRules } from './contracts';
+import { CrateRules } from './crates';
 import { CrownRules } from './crowns';
+import { CrystalBallRules } from './crystalBalls';
 import { DecorRules } from './decorations';
 import { DuelRules } from './duels';
 import { FlowerRules } from './flowers';
@@ -42,9 +45,12 @@ import { ZeppelinRules } from './zeppelins';
 import type { Sim } from '../sim';
 
 export * from './bikes';
+export * from './bones';
 export * from './combat';
 export * from './contracts';
+export * from './crates';
 export * from './crowns';
+export * from './crystalBalls';
 export * from './decorations';
 export * from './duels';
 export * from './flowers';
@@ -76,9 +82,12 @@ export * from './zeppelins';
 
 export const RULES = [
   BikeRules,
+  BoneRules,
   CombatRules,
   ContractRules,
+  CrateRules,
   CrownRules,
+  CrystalBallRules,
   DecorRules,
   DuelRules,
   FlowerRules,
@@ -111,9 +120,12 @@ export const RULES = [
 /** Everything the features add to Sim. */
 export interface AllRules
   extends BikeRules,
+    BoneRules,
     CombatRules,
     ContractRules,
+    CrateRules,
     CrownRules,
+    CrystalBallRules,
     DecorRules,
     DuelRules,
     FlowerRules,

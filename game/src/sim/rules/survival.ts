@@ -1,4 +1,4 @@
-/** The survival quest. */
+/** Nobility (it was the survival quest, and still is in the code). */
 import { within } from '../math';
 import type { Sim } from '../sim';
 import { OnSim } from './onSim';
@@ -6,72 +6,69 @@ import { Totem } from './totems';
 import type { Player } from './types';
 
 /**
- * A survival is entered as a group: someone starts it at a survival totem, and
- * when the gathering countdown runs out everyone alive and without a quest who
- * stands within SURVIVAL_RANGE of the totem is in. For as long as they stay
- * alive the members earn coins; everyone else earns a big bounty for killing
- * one. Every so often the survivors light up for all to see, so they can be hunted.
+ * Nobility is entered as a group: someone starts it at a nobility totem, and when the gathering countdown runs out everyone alive and
+ * without a quest who stands within SURVIVAL_RANGE of the totem is in. For as long as they live, the nobles tax everyone around them and
+ * share what comes in equally. They cannot sneak, and everyone always sees where they are. Whoever kills one takes twice what they collected.
+ * It makes no new coins: a noble with nobody around earns nothing.
  */
 export const SURVIVAL_SECONDS = 300;
 export const SURVIVAL_GATHER_SECONDS = 15;
-/** The call for a survival is heard this far away. */
+/** The call for nobility is heard this far away. */
 export const SURVIVAL_CALL_RANGE = 70;
 /** Who stands this close to the totem when the countdown runs out is in the group. */
 export const SURVIVAL_RANGE = 6;
-/** Every member alive is paid SURVIVAL_PAY this often. */
-export const SURVIVAL_PAY_INTERVAL = 10;
+/** This often, everyone within SURVIVAL_TAX_RANGE of a noble pays the group up to SURVIVAL_PAY coins: once, however many nobles are close. */
+export const SURVIVAL_PAY_INTERVAL = 5;
 export const SURVIVAL_PAY = 10;
+export const SURVIVAL_TAX_RANGE = 70;
 /**
- * Whoever kills a survivor takes what the survival has paid them so far, up to this many coins, unless they are a member of the same group.
- * So a survivor can lose what they won, but not more: otherwise hiding from everyone would cost coins on average.
+ * Whoever kills a noble takes this many times what the taxes brought them so far, as far as they have it, unless they are a member of the
+ * same group. More than once, so that dying as a noble always costs more than it won.
  */
-export const SURVIVAL_BOUNTY = 120;
-/** Survivors light up for everyone this often, for this long (and once at the start). */
-export const SURVIVAL_REVEAL_INTERVAL = 45;
-export const SURVIVAL_REVEAL_SECONDS = 6;
-/** A survival totem comes back somewhere else this long after its survival started. */
+export const SURVIVAL_BOUNTY = 2;
+/** A nobility totem comes back somewhere else this long after its nobles set out. */
 export const SURVIVAL_TOTEM_RESPAWN = 120;
 
 export class SurvivalRules extends OnSim {
-  /** The living members of a survival group. */
+  /** The living members of a group of nobles. */
   survivors(this: Sim, group: string): Player[] {
     return this.players.filter((q) => !q.ghost && q.quest?.kind === 'survival' && q.quest.group === group);
   }
 
-  /** The living members of p's survival group, p included; empty if p is not on a survival. */
+  /** The living members of p's group of nobles, p included; empty if p is no noble. */
   survivalGroup(this: Sim, p: Player): Player[] {
     const g = p.quest?.kind === 'survival' ? p.quest.group : undefined;
     return g === undefined ? [] : this.survivors(g);
   }
 
-  /** What killing this survivor takes from them, on top of anything else: what they won so far, up to the most it can be. */
+  /** What killing this noble takes from them, on top of anything else: twice what they won so far, or all they have. */
   bountyOn(this: Sim, q: Player): number {
-    return q.quest?.kind === 'survival' ? Math.min(this.payAt(q.pos).bounty, q.quest.count) : 0;
+    return q.quest?.kind === 'survival' ? Math.min(q.coins, SURVIVAL_BOUNTY * q.quest.count) : 0;
   }
 
-  /** Whether everyone can see where this survivor is right now. */
+  /** Whether everyone can see where q is: always, for a noble. */
   isRevealed(this: Sim, q: Player): boolean {
-    return q.quest?.kind === 'survival' && !q.ghost && (q.quest.revealUntil ?? 0) > this.time;
+    return q.quest?.kind === 'survival' && !q.ghost;
   }
 
-  /** Someone starts the gathering at a survival totem: whoever stands close when it runs out is in. */
+  /** Someone starts the gathering at a nobility totem: whoever stands close when it runs out is in. */
   startGathering(this: Sim, p: Player, t: Totem) {
     t.gatherUntil = this.time + SURVIVAL_GATHER_SECONDS;
     t.gatherBy = p.id;
     p.pickTarget = null;
     p.pickProgress = 0;
-    this.log('gather', `${p.name} calls for a survival: stand close to the totem to join, it starts in ${SURVIVAL_GATHER_SECONDS} s`, 'info', [p.id], t.pos);
+    this.log('gather', `${p.name} seeks nobility: stand close to the totem to be a noble too, in ${SURVIVAL_GATHER_SECONDS} s`, 'info', [p.id], t.pos);
   }
 
-  /** Starts the survivals whose gathering ran out. */
+  /** Starts the nobility whose gathering ran out. */
   stepGatherings(this: Sim) {
     for (const t of this.totems) {
       if (t.gatherUntil === undefined || this.time < t.gatherUntil) continue;
-      const members = this.players.filter((q) => !q.ghost && !q.quest && !this.aloft(q) && within(q.pos, t.pos, SURVIVAL_RANGE));
+      const members = this.players.filter((q) => !q.ghost && !q.bones && !q.quest && !this.aloft(q) && within(q.pos, t.pos, SURVIVAL_RANGE));
       t.gatherUntil = undefined;
       t.gatherBy = undefined;
       if (!members.length) {
-        this.log('gather', 'Nobody was at the survival totem when the survival started', 'info', [], t.pos);
+        this.log('gather', 'Nobody was at the nobility totem in time', 'info', [], t.pos);
         continue;
       }
       const group = `${t.id}@${this.time.toFixed(2)}`;
@@ -82,14 +79,12 @@ export class SurvivalRules extends OnSim {
           count: 0,
           group,
           payAt: this.time + SURVIVAL_PAY_INTERVAL,
-          revealUntil: this.time + SURVIVAL_REVEAL_SECONDS,
-          revealAt: this.time + SURVIVAL_REVEAL_INTERVAL,
         };
       }
       const names = members.map((q) => q.name).join(', ');
       this.log(
         'survival',
-        `Survival! ${names} must stay alive for ${SURVIVAL_SECONDS / 60} minutes: whoever kills one takes what they won, up to ${this.payAt(t.pos).bounty}`,
+        `Nobility! ${names} tax${members.length === 1 ? 'es' : ''} everyone around for ${SURVIVAL_SECONDS / 60} minutes: whoever kills a noble takes twice what they collected`,
         'bad',
         members.map((q) => q.id),
         t.pos,
@@ -98,19 +93,37 @@ export class SurvivalRules extends OnSim {
     }
   }
 
-  /** A survivor alive is paid now and then, and lights up for everyone now and then. */
+  /** Who pays taxes to these nobles right now: everyone with coins close to any of them. Not the dead, nor who is up in a zeppelin or in another zone. */
+  taxpayers(this: Sim, nobles: readonly Player[]): Player[] {
+    if (!nobles.length) return [];
+    return this.players.filter(
+      (q) =>
+        q.coins > 0 && !q.ghost && !q.bones && !nobles.includes(q) && !this.aloft(q) &&
+        nobles.some((n) => within(n.pos, q.pos, SURVIVAL_TAX_RANGE) && this.world.regionOf(n.pos) === this.world.regionOf(q.pos)),
+    );
+  }
+
+  /** What p pays the nobles around at the next taxes. */
+  taxOn(this: Sim, p: Player): number {
+    const groups = new Set(this.players.flatMap((q) => (q !== p && !q.ghost && q.quest?.kind === 'survival' ? [q.quest.group!] : [])));
+    let due = 0;
+    for (const g of groups) if (this.taxpayers(this.survivors(g)).includes(p)) due += this.payAt(p.pos).survival;
+    return Math.min(due, p.coins);
+  }
+
+  /** Now and then the nobles collect taxes, for the whole group at once, and share them equally. */
   stepSurvival(this: Sim, p: Player) {
-    const q = p.quest!;
-    if (q.payAt !== undefined && this.time >= q.payAt) {
-      q.payAt += SURVIVAL_PAY_INTERVAL;
-      const pay = this.payAt(p.pos).survival;
-      q.count += pay;
-      this.award(p, pay);
+    const due = p.quest!.payAt;
+    if (due === undefined || this.time < due) return;
+    const nobles = this.survivalGroup(p);
+    // Coins go round the nobles one by one, so that nobody gets more than one more than another.
+    let turn = nobles.indexOf(p);
+    for (const q of this.taxpayers(nobles)) {
+      for (let coins = Math.min(q.coins, this.payAt(q.pos).survival); coins > 0; coins--, turn++) {
+        const n = nobles[turn % nobles.length];
+        n.quest!.count += this.takeCoins(q, n, 1);
+      }
     }
-    if (q.revealAt !== undefined && this.time >= q.revealAt) {
-      q.revealAt += SURVIVAL_REVEAL_INTERVAL;
-      q.revealUntil = this.time + SURVIVAL_REVEAL_SECONDS;
-      this.log('reveal', `${p.name} lights up: a survivor is here`, 'info', [p.id], p.pos);
-    }
+    for (const n of nobles) n.quest!.payAt = due + SURVIVAL_PAY_INTERVAL;
   }
 }

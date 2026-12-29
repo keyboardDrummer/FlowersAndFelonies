@@ -45,6 +45,7 @@ import {
 import { DRY_GRIP, WET_GRIP } from '../storm';
 import { SHIELD_SPEED } from '../weapons';
 import { Obstacle } from '../world';
+import { BONE_SPEED } from './bones';
 import { OnSim } from './onSim';
 import { SNEAK_SPEED } from './sneaking';
 import { ghostOnly } from './totems';
@@ -100,7 +101,7 @@ export class MovementRules extends OnSim {
     if (p.devilSense && p.devilSense.until <= this.time) p.devilSense = null;
 
     // Stunned: no moving, no acting, nothing picked; only what was under way runs on (a fall, a bike rolling, a zeppelin drifting).
-    const input = this.isStunned(p) ? emptyInput() : p.input;
+    const input = this.isStunned(p) ? emptyInput() : p.bones ? this.boneInput(p) : p.input;
 
     if (p.duel) this.stepDuel(p);
     if (p.quest && this.time >= p.quest.until) this.endQuest(p);
@@ -134,6 +135,10 @@ export class MovementRules extends OnSim {
     if (input.mount) this.mount(p);
     if (input.build) this.build(p, input.build, input.aim);
     if (input.decorate) this.decorate(p, input.decorate);
+    this.stepScry(p);
+    if (input.scry) this.scry(p, input.scry);
+    if (input.stopScry) delete p.scrying;
+    if (input.setFee !== undefined) this.setFee(p, input.setFee);
     if (input.donate) this.donate(p, input.donate);
     if (input.payUpkeep) this.payUpkeep(p, input.payUpkeep);
     if (input.contract) this.makeContract(p, input.contract);
@@ -142,17 +147,27 @@ export class MovementRules extends OnSim {
     this.stepRitual(p, input);
 
     // Interact: revive or take a quest at a totem, start a shoot, pick a pocket, otherwise pick a flower.
-    const totem = input.interact ? this.usableTotem(p) : undefined;
-    const field = input.interact && !totem ? this.servable(p) : undefined;
-    const tee = input.interact && !totem && !field ? this.teeFor(p) : undefined;
+    // With a crate in their hands all E does is put it down; and a crate within reach goes first.
     if (!input.interact) this.grabbing.delete(p.id);
+    const crate = input.interact && (p.isHuman || input.haul) && !p.steal && !this.grabbing.has(p.id) && !this.robbing.has(p.id) ? this.takeableCrate(p) : undefined;
+    if (crate) this.takeCrate(p, crate);
+    else if (input.interact && p.crate !== null && !this.grabbing.has(p.id)) {
+      this.dropCrate(p, false);
+      this.grabbing.add(p.id);
+      this.unloading.add(p.id);
+    }
+    if (!input.interact) this.unloading.delete(p.id);
+    const interact = input.interact && p.crate === null && !this.unloading.has(p.id);
+    const totem = interact ? this.usableTotem(p) : undefined;
+    const field = interact && !totem ? this.servable(p) : undefined;
+    const tee = interact && !totem && !field ? this.teeFor(p) : undefined;
     if (!input.interact) this.robbing.delete(p.id);
     // A weapon on the ground goes first, but walking over one does not break off a theft under way.
-    const crown = input.interact && !totem && !field && !tee ? this.takeableCrown(p) : undefined;
-    const drop = input.interact && !tee && !crown && !p.steal && !this.robbing.has(p.id) && !this.grabbing.has(p.id) ? this.grabbable(p) : undefined;
-    const stealing = input.interact && !tee && !crown && !drop && !totem && !field && p.pickTarget === null && this.steal(p);
+    const crown = interact && !totem && !field && !tee ? this.takeableCrown(p) : undefined;
+    const drop = interact && !tee && !crown && !p.steal && !this.robbing.has(p.id) && !this.grabbing.has(p.id) ? this.grabbable(p) : undefined;
+    const stealing = interact && !tee && !crown && !drop && !totem && !field && p.pickTarget === null && this.steal(p);
     if (!stealing) p.steal = null;
-    const warping = this.teleport(p, input.interact && !tee && !crown && !drop && !totem && !field && !stealing, dt);
+    const warping = this.teleport(p, interact && !tee && !crown && !drop && !totem && !field && !stealing, dt);
     if (tee) {
       this.takeGolfBall(p, tee);
     } else if (crown) {
@@ -163,7 +178,7 @@ export class MovementRules extends OnSim {
       this.useTotem(p, totem);
     } else if (field) {
       this.serve(field, p);
-    } else if (input.interact && !p.ghost && !p.ride && !stealing && !warping) {
+    } else if (interact && !p.ghost && !p.ride && !stealing && !warping) {
       const mushroom = this.pickableMushroom(p);
       if (mushroom) this.pickMushroom(p, mushroom, dt);
       else this.pick(p, dt);
@@ -191,9 +206,11 @@ export class MovementRules extends OnSim {
     const max = staminaCap(p);
     p.stamina = Math.min(p.stamina, max);
     if (p.exhausted && p.stamina >= Math.min(1, max)) p.exhausted = false;
-    p.sneaking = !!input.sneak && !p.ghost && p.kite === null;
-    const skating = p.boots === 'skates' && !p.ghost;
-    p.sprinting = input.sprint && !skating && p.kite === null && !p.sneaking && moving && !p.exhausted && p.stamina > 0 && !p.ghost;
+    p.sneaking = !!input.sneak && !p.ghost && p.kite === null && p.quest?.kind !== 'survival'; // (nobles do not sneak)
+    // (A crate is too heavy to run or skate with.)
+    const loaded = p.crate !== null;
+    const skating = p.boots === 'skates' && !p.ghost && !loaded;
+    p.sprinting = input.sprint && !skating && !loaded && p.kite === null && !p.sneaking && moving && !p.exhausted && p.stamina > 0 && !p.ghost;
     // Quiet boots: sneaking goes at walking speed, for as long as the stamina lasts.
     const quiet = p.boots === 'quiet' && p.sneaking && moving && !p.exhausted && p.stamina > 0 && p.pickTarget === null;
     if (p.sprinting || quiet) {
@@ -213,6 +230,7 @@ export class MovementRules extends OnSim {
     // Picking means crouching: slow walk only. Swinging and drawing slow you too, and a raised shield more.
     const picking = p.pickTarget !== null;
     let speed = picking ? 1.2 : p.sprinting ? sprintSpeed(p.skills) : p.sneaking && !quiet && !p.crown ? WALK_SPEED * SNEAK_SPEED : WALK_SPEED;
+    if (p.bones && !p.sneaking) speed = BONE_SPEED;
     if (this.isWinded(p)) speed = Math.min(speed, WALK_SPEED * WINDED_SPEED);
     if (skating) {
       // Speed builds going straight, and turning (or stopping) loses it.
@@ -288,7 +306,7 @@ export class MovementRules extends OnSim {
       this.bumpDecor(p);
     }
     // Ghosts pass through the living.
-    const solid = this.players.filter((p) => !p.ghost && !this.aloft(p));
+    const solid = this.players.filter((p) => !p.ghost && !this.isDown(p) && !this.aloft(p));
     for (let i = 0; i < solid.length; i++) {
       for (let j = i + 1; j < solid.length; j++) {
         const a = solid[i];

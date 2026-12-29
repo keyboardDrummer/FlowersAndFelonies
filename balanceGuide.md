@@ -39,33 +39,36 @@ still to be confirmed or scrapped. Commands run in `game/`; `x.test.ts` means `n
 
 | # | Truth | From | Check | Last result |
 | --- | --- | --- | --- | --- |
-| S1 | In the start zone with 40 players, three cobblers in good spots pay their builders back and a fourth does not | decided | `npm run tune:villages` (real play), `npm run tune:cobblers` (always 3 or 4 of them) | With upkeep (2026-12-26): **holds in real play** for three: +386 each when bots build up to three (12 games of 20 min). With up to four they still make +198, but then only 2.8 stand on average; by estimate four that all stand about break even (−10). **Not in `tune:cobblers`**, which is stricter: −62 to −73 with three, −165 to −177 with four (20 games each). See *Upkeep of shops*. Before upkeep, at random places: held (2026-12-24, 10 games, with storm kites, before there were three smithies and bowyers): +107 and −41. Without kites: +32 and −53. When lightning aimed at buildings: +27 and −92. Without thieves, same games: +73 and −45. Before that **borderline** (2026-12-22, 16 games, with the hidden crown): a third about breaks even (it loses 12 coins), a fourth loses 97. An earlier run, before the crown, gave +91 and −27: each cobbler earns the same as in other runs with the crown (40 a minute), but it stood only 9.6 min before it burned. It was broken by the second storm, until the builder's share went from 10% to 17%. With the vehicle shop but no crown (2026-12-23, 10 games): 36 and −68, against 93 and −15 on the same seeds without it. Cobblers burned a little sooner (10.6 against 12.2 min); whether that is chance or the extra building is not known |
-| S2 | In every zone the shops that bots build pay their builders back, whatever the kind (`playersPer` in `zones.ts`: at the start 3 cobblers, 3 smithies, 3 bowyers and 2 markets; in the average zone 4, 4, 3 and 2; in Frozen Hell 4, 4, 4 and 2) | proposed (it was decided that a third smithy or bowyer does not pay; there are more now, for the sake of more villages) | `ZONE=average npm run tune:villages` (or `start`, `warzone`): the profit of a shop over its life | Holds (2026-12-27, dearer bows, 24 to 72 games of 20 min a zone): a bowyer, which earns least, makes +205 at the start, +77 in the average zone (90% sure: +39 to +118) and +269 in Frozen Hell. See *Two markets and dearer bows*. Before that, with upkeep (2026-12-25, 12 games a zone): +50, **−96** and +144. Before upkeep, with light and big storms (2026-12-24, 12 games of 20 min): holds, for a bowyer barely: see *Storms*. In the warzone it about breaks even (−7), and that was before it had five devil totems. Without storm kites: barely at the start and in the average zone (2026-12-24, bots, 12 to 16 games of 20 to 30 min). Start: cobbler +342, market +2208, smithy +211, bowyer +73. Average: +71, +682, +129, +45. Frozen Hell, with packs of devils: +297, +784, +195, +28 (with the war before that: +668, +2035, +1043, +284) With storm kites, but two smithies and two bowyers (2026-12-24, 8 games in the average zone, `shackIncome.test.ts`): 3.4 smithies and 2.4 bowyers would pay |
+| S1 | In the start zone with 40 players, three cobblers in good spots pay their builders back and a fourth does not | decided | `npm run tune:villages` (real play), `npm run tune:cobblers` (always 3 or 4 of them) | **A fourth pays now too** (2026-12-27, since bots pull storms away from the nearest village, 9 to 16 games of 20 min): with up to three they make +632 each, with up to four +331, but then only 3.0 stand on average; by estimate four that all stand make some +120. `tune:cobblers` was not run again. Before that, with upkeep (2026-12-26): **holds in real play** for three: +386 each when bots build up to three (12 games of 20 min). With up to four they still make +198, but then only 2.8 stand on average; by estimate four that all stand about break even (−10). **Not in `tune:cobblers`**, which is stricter: −62 to −73 with three, −165 to −177 with four (20 games each). See *Upkeep of shops*. Before upkeep, at random places: held (2026-12-24, 10 games, with storm kites, before there were three smithies and bowyers): +107 and −41. Without kites: +32 and −53. When lightning aimed at buildings: +27 and −92. Without thieves, same games: +73 and −45. Before that **borderline** (2026-12-22, 16 games, with hide and seek): a third about breaks even (it loses 12 coins), a fourth loses 97. An earlier run, before the crown, gave +91 and −27: each cobbler earns the same as in other runs with the crown (40 a minute), but it stood only 9.6 min before it burned. It was broken by the second storm, until the builder's share went from 10% to 17%. With the vehicle shop but no crown (2026-12-23, 10 games): 36 and −68, against 93 and −15 on the same seeds without it. Cobblers burned a little sooner (10.6 against 12.2 min); whether that is chance or the extra building is not known |
+| S2 | In every zone the shops that bots build pay their builders back, whatever the kind (`playersPer` in `zones.ts`: at the start 3 cobblers, 3 smithies, 3 bowyers and 2 markets; in the average zone 4, 4, 3 and 2; in Frozen Hell 4, 4, 4 and 2) | proposed (it was decided that a third smithy or bowyer does not pay; there are more now, for the sake of more villages) | `ZONE=average npm run tune:villages` (or `start`, `warzone`): the profit of a shop over its life | Holds, for a bowyer in the average zone only just (2026-12-28, with telekleptomania and nobility, 10 games of 20 min a zone): a bowyer makes +341 at the start, +13 in the average zone and +195 in Frozen Hell, a market +921, +149 and +499. (One run; the average zone's bowyer was +111 on the same seeds before.) Before that: Holds (2026-12-28, less pay for hide and seek and keep-up, 10 games of 20 min a zone, 26 in Frozen Hell): a bowyer, which earns least, makes +214 at the start, +111 in the average zone and about +210 in Frozen Hell. Markets earn less than before: +867 (it was +1899) and +540 (+1425) in the first two. Before that: Holds (2026-12-27, dearer bows, 24 to 72 games of 20 min a zone): a bowyer, which earns least, makes +205 at the start, +77 in the average zone (90% sure: +39 to +118) and +269 in Frozen Hell. See *Two markets and dearer bows*. Before that, with upkeep (2026-12-25, 12 games a zone): +50, **−96** and +144. Before upkeep, with light and big storms (2026-12-24, 12 games of 20 min): holds, for a bowyer barely: see *Storms*. In the warzone it about breaks even (−7), and that was before it had five devil totems. Without storm kites: barely at the start and in the average zone (2026-12-24, bots, 12 to 16 games of 20 to 30 min). Start: cobbler +342, market +2208, smithy +211, bowyer +73. Average: +71, +682, +129, +45. Frozen Hell, with packs of devils: +297, +784, +195, +28 (with the war before that: +668, +2035, +1043, +284) With storm kites, but two smithies and two bowyers (2026-12-24, 8 games in the average zone, `shackIncome.test.ts`): 3.4 smithies and 2.4 bowyers would pay |
 | S3 | When a shack is lost, players get the chance to replace it before a bot does | decided | `shacks.test.ts` | Holds (2026-12-22): bots leave its place open for 3 min |
 | S4 | Wrecking a shack pays less than building one costs | proposed | `zones.test.ts` | Holds (2026-12-22): 200 against 400 |
 | S5 | One player can pull a light storm, a big one takes four on the same side, and two sides of the same size hold each other | decided; the numbers behind it proposed | `kites.test.ts` | Holds (2026-12-24) |
 | S8 | No building draws lightning away from another: each under a storm runs the same risk, whatever stands around it | decided | `storm.test.ts` | Holds (2026-12-24) |
 | S9 | Storms destroy only shops: lightning does no harm to waypoints, teleporters, town squares and monuments | decided | `upkeep.test.ts` | Holds (2026-12-25) |
 | S10 | A shop that storms are pulled away from stands for as long as its upkeep is paid (unless someone wrecks it) | decided | `upkeep.test.ts`; `SET='{"storms":[]}' npm run tune:villages` | Holds (2026-12-25): without storms in the start zone, none of 10 shops fell apart |
+| S11 | Bots pull a storm away from the village nearest to it, whoever owns that, and not over another one | decided | `kites.test.ts`; `npm run tune:villages`: the shops storms come over while pulled | Holds (2026-12-27): 0.0 shops every 10 min for big storms, at the start and in the average zone (2.5 and 0.9 before) |
 | S6 | Bought boots are worth their price: most of the living wear them | proposed | `npm run tune:cobblers` | Holds at the start with three cobblers (2026-12-22): 85%. Other zones: not measured by a check |
 | S7 | In the warzone, a shop pays its builder back only if they have it protected (a protect contract for another player) | proposed | `JOBS=8 node scripts/contract-effects.mjs warzone` | **No longer** (2026-12-24): with villages and one devil totem every kind pays without protection (see S2), and bots did not pay for it. Since there are five devil totems they do again; whether it is worth it was not measured again. Before, yes, a little (2026-12-23): +12 and +68 coins a shop after paying for protection (9 and 8 games), against −204 and −209 without contracts (8 games each). In the average zone protection costs more than it saves |
-| V1 | In the start zone there are usually three villages, spread over the map, of different owners, and no village sells nearly everything | decided (three, spread out); the rest proposed | `npm run tune:villages` | **Half the time** (2026-12-27, 48 games of 20 min): three or more 49% ± 4, two or more 88%, 2.4 on average; the best selling village sold 45%. See *Two markets and dearer bows*. Before that, **not yet**. With upkeep (2026-12-25, 12 games of 20 min): three or more 25% of the time (0 to 56% per game), two or more 70% (36 to 100%), 1.9 on average; with three, the closest two are 104 m apart; the best selling village sold 58%. Before upkeep: **not yet** (2026-12-24, bots, 16 games of 30 min, without storm kites; with light and big storms, 12 games of 20 min: 34%, and two or more 79%): three or more 28% of the time (10 to 50% per game), two or more 78%; 2.0 on average. With three, the closest two are 94 m apart (random places: 66 m, the best possible: 135 m). The best selling village sold 43%. Before (two smithies and bowyers, 75 m apart), same games: three or more 12%, two or more 65% of the time (23 to 88% per game), 1.7 on average; the best selling village sold 46%; with storm kites added to that, same games: two or more 70% of the time (31 to 98%), 1.8 on average, 52%. When lightning aimed at buildings, same games: 70% (29 to 99%). Without thieves, 8 games: 83% (63 to 100%), 2.0 on average, 109 m to the next; the best selling village sold 51%. When bots built where they happened to be: 13% of the time |
-| V2 | There are two villages or more most of the time in every zone | decided | `ZONE=average npm run tune:villages` (or `warzone`) | Holds (2026-12-27, bots, 24 to 48 games of 20 min): 88% of the time at the start, 85% in the average zone (3 or more: 49%), 62% in Frozen Hell (3 or more: 14%). With upkeep (2026-12-25, bots, 12 games of 20 min): held, in Frozen Hell barely. 70% of the time at the start, 74% in the average zone (3 or more: 35%), 54% in Frozen Hell (3 or more: 4%; 13 to 83% per game); 12 other games there, before the mixed world was merged, gave 64%. Before upkeep: held (2026-12-24, bots, 12 games of 20 min): 80% of the time in the average zone (3 or more: 29%), 66% in Frozen Hell with packs of devils (3 or more: 24%; 32 to 100% per game). It was 85% and 47% there when villages were at war and there was one devil totem. With bots building in villages but no more shops than before: 57% and 33% |
+| V1 | In the start zone there are usually three villages, spread over the map, of different owners, and no village sells nearly everything | decided (three, spread out); the rest proposed | `npm run tune:villages` | **More than half the time** (2026-12-28, with the bots that favor the zone, before telekleptomania and nobility, 12 games of 20 min): three or more 59% (17 to 100% per game; 57% in the same games with the bots of before), two or more 93%; the best selling village sold 46%. Before that, **two thirds of the time** (2026-12-27, since bots pull storms away from the nearest village, 16 games of 20 min): three or more 66% (0 to 100% per game; 38% in the same games before), two or more 95%, 2.7 on average; the best selling village sold 46%. Before that, **half the time** (2026-12-27, 48 games of 20 min): three or more 49% ± 4, two or more 88%, 2.4 on average; the best selling village sold 45%. See *Two markets and dearer bows*. Before that, **not yet**. With upkeep (2026-12-25, 12 games of 20 min): three or more 25% of the time (0 to 56% per game), two or more 70% (36 to 100%), 1.9 on average; with three, the closest two are 104 m apart; the best selling village sold 58%. Before upkeep: **not yet** (2026-12-24, bots, 16 games of 30 min, without storm kites; with light and big storms, 12 games of 20 min: 34%, and two or more 79%): three or more 28% of the time (10 to 50% per game), two or more 78%; 2.0 on average. With three, the closest two are 94 m apart (random places: 66 m, the best possible: 135 m). The best selling village sold 43%. Before (two smithies and bowyers, 75 m apart), same games: three or more 12%, two or more 65% of the time (23 to 88% per game), 1.7 on average; the best selling village sold 46%; with storm kites added to that, same games: two or more 70% of the time (31 to 98%), 1.8 on average, 52%. When lightning aimed at buildings, same games: 70% (29 to 99%). Without thieves, 8 games: 83% (63 to 100%), 2.0 on average, 109 m to the next; the best selling village sold 51%. When bots built where they happened to be: 13% of the time |
+| V2 | There are two villages or more most of the time in every zone | decided | `ZONE=average npm run tune:villages` (or `warzone`) | **No longer in Frozen Hell** (2026-12-29, 12 games of 20 min): two or more 32% of the time, and 37% with the bots of before, so it is not their doing. With four devil totems instead of five it was 54%, with three 63%. See *Favorite zones*. Before that: held, in Frozen Hell barely (2026-12-28, with telekleptomania and nobility, 10 games of 20 min a zone): 97% of the time at the start, 83% in the average zone and 55% in Frozen Hell (30 to 77% per game). Before that (2026-12-28, bots, games of 20 min): 94% of the time at the start, 88% in the average zone (10 games each) and 54% in Frozen Hell (26 games, 19 to 91% per game). On the same seeds before the pay changed: 94%, 85% and 59%. Before that: Holds (2026-12-27, bots, 24 to 48 games of 20 min): 88% of the time at the start, 85% in the average zone (3 or more: 49%), 62% in Frozen Hell (3 or more: 14%). With upkeep (2026-12-25, bots, 12 games of 20 min): held, in Frozen Hell barely. 70% of the time at the start, 74% in the average zone (3 or more: 35%), 54% in Frozen Hell (3 or more: 4%; 13 to 83% per game); 12 other games there, before the mixed world was merged, gave 64%. Before upkeep: held (2026-12-24, bots, 12 games of 20 min): 80% of the time in the average zone (3 or more: 29%), 66% in Frozen Hell with packs of devils (3 or more: 24%; 32 to 100% per game). It was 85% and 47% there when villages were at war and there was one devil totem. With bots building in villages but no more shops than before: 57% and 33% |
 | V3 | In Frozen Hell packs of devils raid villages: most packs of bots get to one, and bring shops down. Nothing schedules a raid | decided | `ZONE=warzone npm run tune:villages` | Holds (2026-12-24, bots, 12 games of 20 min): 17 packs a game of 27 min, of 2.2 devils (35% of 3 or more); 75% get where they go; 1.2 buildings lost a minute, nearly all to devils. Only 0.5 of 9.4 kills a minute are of someone of another village. The biggest village has 20 of the 29 who belong to one |
+| T1 | Crates of goods go from town to town in every zone, and shops, villages and incomes stay as they were | goods and robbing decided; the numbers proposed | `npm run tune:villages`, against `CRATES=off` on the same seeds (and `ZONE=average`, `warzone`) | Holds (2026-12-27, bots, 6 to 8 games of 10 min): 1.8 crates sold a minute at the start, 1.1 in the average zone, 0.4 in Frozen Hell. See *Trade* |
 | D1 | Decorations change no game mechanics: they pay nobody, protect nobody and wall nobody in, and one hit breaks them | decided; the numbers proposed | `decorations.test.ts`; `DECOR=off npm run tune:villages` against the same seeds without it | Holds (2026-12-27): the tests pass, and in the start zone (8 games of 15 min measured, bots) players earn 81 coins a minute with artists decorating and 78 without. Shops: 7.4 against 7.1, and every kind pays its builder back both ways. Two villages or more: 84% of the time against 59%, but games differ far more than that (15 to 100%), so this says nothing about decorations |
 
 ## Games and pay
 
 | # | Truth | From | Check | Last result |
 | --- | --- | --- | --- | --- |
-| G1 | More risk, more reward: in the same zone, a more dangerous type of game earns more a minute | decided | `node scripts/activity-share.mjs warzone` (or `average`) | **Broken in the warzone** (2026-12-24, 16 games of 10 min, bots): after what others take, dangerous activities leave 99 coins a minute, risky ones 334 and safe ones 150. A devil's quest itself pays well (about 590); gangs, guarding and survivals do not. **In the average zone** (16 games) dangerous ones leave 82, risky ones 146 and safe ones 74. See *The mix of activities* |
+| G1 | More risk, more reward: in the same zone, a more dangerous type of game earns more a minute | decided | `node scripts/activity-share.mjs warzone` (or `average`) | **Not for risky games** (2026-12-28, 12 games of 10 min a zone, bots, without the bone curse, since telekleptomania and nobility make no new coins): dangerous, risky and safe activities leave 94, 25 and 132 coins a minute in Frozen Hell, 114, 26 and 117 in the average zone, and –, 48 and 111 at the start. This follows from G8: what is won from other players is lost by other players, so such games add nothing on average; good players win more. See *Pay by danger*. Before that: **Nearly, on average** (2026-12-28, 12 games of 10 min a zone, bots, without the bone curse): after what others take, dangerous, risky and safe activities leave 124, 186 and 131 coins a minute in Frozen Hell and 115, 108 and 119 in the average zone. On the same seeds before survivals paid more, and hide and seek and keep-up less: 65, 297 and 155, and 95, 170 and 190. See *Pay by danger*. Before that: **Broken in the warzone** (2026-12-24, 16 games of 10 min, bots): after what others take, dangerous activities leave 99 coins a minute, risky ones 334 and safe ones 150. A devil's quest itself pays well (about 590); gangs, guarding and survivals do not. **In the average zone** (16 games) dangerous ones leave 82, risky ones 146 and safe ones 74. See *The mix of activities* |
 | G2 | The same game earns more in a more dangerous zone, also after what dying costs there | proposed | none yet | Not measured. (`zones.test.ts` checks only that the multipliers go up) |
-| G3 | A bloom supports 4 to 5 players; with more, each earns clearly less | decided | `blooms.test.ts` | Holds (2026-12-22). Measured: 221 coins a minute each with 5 players, 140 with 8. In the average zone with 40 players, its one bloom holds 3.5 of them on average (6 games, bots); without the hidden crown it was 7.0 |
+| G3 | A bloom supports 4 to 5 players; with more, each earns clearly less | decided | `blooms.test.ts` | Holds (2026-12-22). Measured: 221 coins a minute each with 5 players, 140 with 8. In the average zone with 40 players, its one bloom holds 3.5 of them on average (6 games, bots); without hide and seek it was 7.0 |
 | G4 | Deer take three players to surround (alone it takes sneaking up while they have their backs to you, with a bow or a spear) | decided | `herding.test.ts` | Holds (2026-12-22) |
 | G5 | Several players have a chance to win a game: its outcome is not clear from the start | decided | none yet | Not measured |
 | G6 | Each game is what its type says: solo, cooperative or competitive (see Measuring the type of a game in `designerGuide.md`) | decided | none yet | Broken for keep-up when last measured: cooperative only for the second player |
-| G7 | Dangerous : risky : safe, in the time players spend, is 0 : 10 : 90 at the start, 1 : 1 : 2 in the average zone and 2 : 1 : 1 in the warzone | decided | `node scripts/activity-share.mjs start` (or `average`, `warzone`) | Holds, roughly (2026-12-24, bots, 16 games of 10 min in each zone): 0 : 10 : 90 at the start, 25 : 25 : 50 in the average zone. Warzone, with five devil totems and one survival: 50 : 19 : 31 (10 games of 5 min). See *The mix of activities* |
-| G8 | Beating another player makes no new coins: friends gain nothing by killing each other | decided | `zeroSum.test.ts` | Holds (2026-12-24). Before, kills in the warzone made about 2400 new coins a minute |
+| G7 | Dangerous : risky : safe, in the time players spend, is 0 : 10 : 90 at the start, 1 : 1 : 2 in the average zone and 2 : 1 : 1 in the warzone | decided | `node scripts/activity-share.mjs start` (or `average`, `warzone`) | Roughly holds, a little too dangerous in the warzone (2026-12-29, with the bots that favor each zone, 12 games of 10 min, 24 in the warzone): 0 : 13 : 87 at the start, 20 : 23 : 57 in the average zone, 56 : 17 : 28 in Frozen Hell. See *Favorite zones*. Before that: dangerous is short in the average zone (2026-12-28, with telekleptomania and nobility, 12 games of 10 min): 0 : 12 : 88 at the start (with one coin magnet; two gave 18% risky), 18 : 24 : 58 in the average zone, 45 : 18 : 36 in Frozen Hell. Before those (2026-12-28, 12 games of 10 min, without the bone curse): 0 : 7 : 93 at the start, 18 : 24 : 58 in the average zone, 49 : 17 : 35 in Frozen Hell. The pay did not cause it: 18 : 23 : 59 before it changed. Before that: Holds, roughly (2026-12-24, bots, 16 games of 10 min in each zone): 0 : 10 : 90 at the start, 25 : 25 : 50 in the average zone. Warzone, with five devil totems and one survival: 50 : 19 : 31 (10 games of 5 min); with the bone curse 58 : 15 : 27, somewhat too dangerous, without it 49 : 18 : 33 (2026-12-27, 8 games of 10 min each). See *The mix of activities* |
+| G8 | Competitive elements are zero sum, so that there is no foul play: beating another player makes no new coins, and friends gain nothing by losing to each other on purpose | decided | `zeroSum.test.ts` | Holds (2026-12-28) for everything, in the sense of *Beating another player makes no coins* in `designerGuide.md`: kills, disarming, duels, telekleptomania and nobility (`crown.test.ts` and `survival.test.ts` for the last two). It did not for hide and seek and survivals, which those two replaced. Golf and wrecking buildings pass, see *Pay by danger*. Before, kills in the warzone made about 2400 new coins a minute |
+| G9 | In the bone curse, those caught early profit and those caught late lose, and most of those caught lose | decided | `node scripts/bone-curse.mjs 1,2,3,4,5,6,7,8` | Holds (2026-12-27, bots, 12 outbreaks): caught 1st to 3rd +186 coins on average, 4th to 7th +77, 8th to 12th +49, later −56. 24% profit, 23% break even, 53% lose. See *The bone curse* |
 
 ## Danger and death
 
@@ -178,15 +181,15 @@ Everything a game pays is **base × zone multiplier** for its type of game (`zon
 | --- | --- | --- |
 | Flower | 10 | solo safe |
 | Pigeon: perched / in flight | 10 / 20 | solo safe |
-| Keep-up catch | 10 × min(streak + 1, 3), to both the passer and the catcher | cooperative safe |
+| Keep-up catch | 4 × min(streak + 1, 3), to both the passer and the catcher | cooperative safe |
 | Deer killed | 60, to every player within 22 m and every archer whose shot it dodged in the last 2 s | cooperative safe |
-| Hidden crown | 20 every 2 s for the wearer while someone else is within 45 m of them, double with one within 6 m, nothing after 8 s in one place. With bots, each player earns about 250 a minute with 2 players, 70 with 4 and 50 with 8, and keeps the crown for 58, 53 and 42 s. Outside the start zone whoever takes it also takes what it paid the one before | competitive safe at the start; competitive risky elsewhere |
-| Mushroom | 50 to whoever finishes picking it first (5 s) | competitive safe |
+| Telekleptomania | from everyone within 20 m of the thief with the coin magnet, every 2 s: up to 20 each, less the further away they are, nothing after 8 s in one place. Whoever takes the magnet takes all it stole | competitive risky |
+| Mushroom | 20 + 230 · ripe², where ripe goes from 0 to 1 in 120 s (78 halfway, 149 at three quarters, 250 at the end), to whoever finishes picking it first (5 s). After that it bursts: nothing | competitive safe |
 | Golf | 200, 120, 80, then 40 for each next one in the hole before time is up. A hole takes about 1.5 minutes with bots (countdown 15 s, first ball in after 50 s, last call 30 s), so 6 players share up to 520 a hole: about 55 a minute each. In a full game a bot earns about 70 a minute of golf at the start and in the average zone, the walk to the tee included | competitive safe |
 | Kill on a devil's quest | from the victim: 20% of their coins, at least 20 and at most 100 (see *Theft*) | competitive dangerous |
 | Angel kills or disarms a devil | from the devil: 60 | competitive dangerous |
 | Revenge kill, or for a law totem | from the killer: 150 | competitive dangerous |
-| Survival | 10 every 10 s per living member (300 s). Whoever kills a member takes what it paid them so far, up to 120 | competitive dangerous |
+| Nobility | from everyone within 70 m of a noble, every 5 s for 300 s: up to 10 each, shared equally by the nobles. Whoever kills a noble takes twice what the taxes brought that noble, or all they have | competitive dangerous |
 | Duel | from the loser: 150 | competitive dangerous |
 | Lightning glass | 30 a piece, where a bolt struck | competitive safe |
 | A devil brings down a shack | 200, everywhere | (not scaled) |
@@ -225,6 +228,8 @@ The aim is dangerous : risky : safe = 2 : 1 : 1, in the time players spend (ghos
 | + lower pay for safe games | 16 | 50% | 20% | 30% |
 | + packs of devils (2 totems instead of 6) and law totems | 12 | 54% | 18% | 28% |
 | **+ 5 devil totems and 1 survival instead of 2 and 3 (now)** | 10 (of 5 min) | 50% | 19% | 31% |
+| + the bone curse (2026-12-27) | 8 | 58% | 15% | 27% |
+| The same 8 games without it | 8 | 49% | 18% | 33% |
 | Before that lower pay, also without the herd | 8 | 56% | 24% | 20% |
 
 Bots choose by distance, not by pay, so the pay does not move these shares. It would move people. What an activity leaves a player a
@@ -267,6 +272,63 @@ devils are paid to wreck them. "Pay" is how many shops of a kind pay their build
 | **1 / 1 / 1 (now)** | 25 : 25 : 50 (16 games) | 4.0 | 2.2 |
 
 A survival brings gangs along, so one more totem adds about 9% of survivals and gangs. The crown pays ×1 there now instead of ×1.5, since that is the pay of risky games.
+
+### Pay by danger
+
+**Now (2026-12-28): telekleptomania instead of hide and seek, nobility instead of survivals.** Both only move coins. 40 bots, 12 games of 10 minutes,
+without the bone curse. Coins a minute after what others take, and the share of the time played:
+
+| | Dangerous | Risky | Safe |
+| --- | --- | --- | --- |
+| Meadows | | 48 (12%) | 111 (88%) |
+| Midland | 114 (18%) | 26 (24%) | 117 (58%) |
+| Frozen Hell | 94 (45%) | 25 (18%) | 132 (36%) |
+
+- **The coin magnet** takes up to 20 every 2 s from each player within 20 m. With 10 its thief stole about 65 a minute in the Meadows, with 20 about 127, and shops did as well.
+- **Nobles** collect 377 a minute in Midland and lose 502 to others; in Frozen Hell 665 and 773. Losing double means that nobility only pays for whoever keeps
+  more than half of the winnings out of the hands of a killer, and that a higher tax does not change that. Decided: that is a fine property. Bots run and do not fight
+  back, and gangs always know where the nobles are, so a group of people who defend each other should do better. Not playtested.
+- With 3 minutes instead of 5, nobles lost less (Midland −57 a minute instead of −100, 6 to 8 games). Less eager gangs were not tried.
+- **Risky games leave less than safe ones** (G1). That comes with zero sum: they add no coins, they are won from others.
+- **New coins**: 3540 a minute at the start, 2738 (and 175 from wrecks) in Midland, 2063 (and 420) in Frozen Hell.
+
+The rest of this section is from before that.
+
+Measured 2026-12-28 with 40 bots, 12 games of 10 minutes on the same seeds, without the bone curse (`GAMES='{"curse":false}'`: it is zero sum, so it only
+dilutes the average). Coins a minute after what others take. Earlier runs of `activity-share.mjs` missed what keep-up pays, so their "safe" is too low.
+
+| | Frozen Hell: dangerous, risky, safe | Average zone: dangerous, risky, safe |
+| --- | --- | --- |
+| Before: survival 10 (bounty 120), crown 20, catch 10 | 65, 297, 155 | 95, 170, 190 |
+| Survival 30 (360), crown 12, catch 10 | 89, 202, 162 | 117, 107, 173 |
+| Survival 40 (480), crown 10, catch 10 | 103, 179, 150 | 111, 93, 199 |
+| **Survival 40 (240), crown 12, catch 4 (now)** | 124, 186, 131 | 115, 108, 119 |
+
+By game, before and now:
+
+| | Start | Average | Frozen Hell |
+| --- | --- | --- | --- |
+| Survival | | 25, 94 | 47, 282 |
+| Devil's quest | | 566, 568 | 253, 341 |
+| Gang | | 13, 83 | 40, 138 |
+| Hide and seek | 224, 142 | 234, 135 | 508, 278 |
+| Keep-up | 387, 174 | 545, 203 | 351, 160 |
+| Flowers | 192, 199 | 158, 153 | 240, 185 |
+
+- **Survivals** are the one dangerous game that makes new coins (a kill only moves them), so they are the lever for danger.
+- **The bounty** is what the last minute paid, not two: at 480 the killers took 170 of the 243 a minute survivors earned in the average zone.
+- **Keep-up** made about 40% of all new coins in the average zone, at no risk at all. It now pays about what flowers do.
+- **New coins** went from 5100 to 3520 a minute in the average zone and from 4870 to 3980 at the start; Frozen Hell stayed the same. Markets feel it most (S2).
+- **Still open:** walking to a devil totem, guarding and revenge earn little and count as dangerous, which keeps that average down. Survival paid every
+  living member however many there were, so a big group of people could make a lot of new coins (fixed by nobility).
+
+**Competitive pay must be zero sum** (decided, 2026-12-28; the rule is in `designerGuide.md`, the truth is G8). To make a competitive game pay better, raise
+what the winner takes from the loser, never what the game adds on top. New coins pay for work, never for beating a willing friend.
+What PvP and zero sum mean exactly, with golf as the example of a game that passes, is in *Beating another player makes no coins* in `designerGuide.md`.
+`zeroSum.test.ts` checks the kills, disarming and duels, `crown.test.ts` the coin magnet and `survival.test.ts` the taxes; add every new way to beat someone.
+
+- **Golf** passes: what a hole pays in all is fixed by how many get their ball in, whoever is first.
+- **Wrecking a building** passes: it pays 200 new coins, less than the building cost, so friends lose by building for each other to wreck.
 
 Levers: the numbers of games in `zones.ts`, `thieves`, `STEAL_WISH`, and the multipliers. To try other numbers of games: `GAMES='{"herds":0}' node scripts/activity-share.mjs warzone`.
 
@@ -451,7 +513,7 @@ e the coins a shop earns a minute, L how long one lasts and u the share of the t
 
 profit = (e − u · w) · L + K · (chance that it was protected when it fell) − C
 
-That is for one protector, as bots want it. With n of them (the creator sets how many can take it) w and K both count n times.
+That is for one protector, as bots want it. With n of them (the creator sets how many can take it) they share w, so each gets w / n, and K counts n times.
 Without protection that is e · L − C, so protecting pays when it makes L enough longer. Measured with 40 bots, games of 30 minutes (2026-12-23,
 `scripts/contract-effects.mjs`; K = 200, 3 minutes a contract):
 
@@ -499,7 +561,7 @@ These are transfers: coins that contracts move from one to another are not in th
   little: d meters of it save 0.2 · d, less the 3 m by which it must win (`route`), so 30 m makes up for a detour of 3 m. And they lead to one
   game, while customers come from all sides. A bot that picks a place or sets a price does not count roads at all (`takings`).
 - **Roads like mold** (2026-12-27; decided that roads spread out from the villages like mold, with extra spread and branches towards other villages; the
-  distances are proposed: `GROW_...` in `sim/keepers.ts`). Games of 20 min, before (roads only to games) and after, on the same seeds:
+  distances were proposed; replaced by the web below). Games of 20 min, before (roads only to games) and after, on the same seeds:
 
   | | Games | Some towns joined | All joined | Meters of road | Players on a road | Trips along a road | Three villages | A market's profit |
   | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -510,6 +572,16 @@ These are transfers: coins that contracts move from one to another are not in th
   (Joined: of the time that there are two villages or more.) The differences in villages are within the noise. All kinds of shop still pay, but markets earn
   less: bots buy songs and clothes with what they have to spare, and that now goes to roads too. The roads do not pay their builders back, and hardly
   bring customers (at most 0.9% of the trips go to another shop because of one). They are there for the look and use of the map.
+- **Roads like a web** (2026-12-28; decided that mold does not look like normal roads, and that they should look like a web and be a little more
+  spaced out; the distances are proposed: `WEB_...` in `sim/keepers.ts`). Each new waypoint gets a road to all its neighbors, not to one. Start zone, 8 games
+  of 20 min on the same seeds:
+
+  | | Some towns joined | All joined | Roads | Waypoints | Meters of road | Players on a road | Trips along a road | Three villages or more | Waypoints fallen apart a minute |
+  | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+  | Mold | 89% | 73% | 44 | 43 | 1111 | 2.7 | 9% | 67% | 0.69 |
+  | Web | 92% | 81% | 25 | 18 | 869 | 2.1 | 7% | 63% | 0.16 |
+
+  The differences in towns joined and villages are within the noise. All kinds of shop still pay.
 
 - **Town squares** (`buildings/townSquare.ts`). The 5% is decided; the cost (200), the reach (20 m) and the distance (50 m) are proposed. A village with
   one shop of each kind earns its owners about 330 coins a minute, so the 5% is 16: together they have the square back in 12 minutes, an owner of
@@ -599,6 +671,106 @@ someone presses E, and packs go where the most buildings are for the walk. Measu
 **The law** (`rules/revenge.ts`). In the warzone 1.1 law totems a minute come up; 0.9 are taken, and 0.6 of those end with the killer dead. In the average
 zone (8 games, before devil totems took groups): 0.4, 0.3 and 0.25. It pays what a revenge does (150, from the killer), so it makes no new coins.
 
+## Favorite zones
+
+Each bot favors a zone, and a game in one zone has only the bots that favor it (`ZONE_TYPES` in `roster.ts`). That was decided; which types favor
+which zone is proposed. Of 40 bots:
+
+| | Lone wolf | Pack hunter | Socialite | Hermit | Artist |
+| --- | --- | --- | --- | --- | --- |
+| Start | 5 | 5 | 15 | 5 | 10 |
+| Average, and every zone before | 10 | 10 | 10 | 5 | 5 |
+| Warzone (first 15, 15, 5, 5, 0) | 13 | 13 | 6 | 5 | 3 |
+
+Measured on 2026-12-28, before telekleptomania and nobility and with 15 + 15 aggressive bots in the warzone, in the same 12 worlds with the bots of before and with these (dangerous : risky : safe over 10 min; shops and villages over 20 min):
+
+| | Start before | Start now | Average before | Average now | Warzone before | Warzone now |
+| --- | --- | --- | --- | --- | --- | --- |
+| Dangerous : risky : safe | 0 : 7 : 93 | 0 : 6 : 94 | 19 : 24 : 57 | 24 : 21 : 55 | 55 : 14 : 30 | 63 : 14 : 23 |
+| Kills a minute | 2.0 (lightning and arrows) | 2.7 | 4.9 | 6.0 | 8.7 | 10.4 |
+| Two villages or more | 93% | 93% | 90% | 87% | 51% | 56% |
+| Profit of a cobbler | 912 | 453 | 267 | 285 | 700 | 840 |
+| Profit of a market | 1482 | 985 | 1108 | 993 | 1377 | 1068 |
+| Profit of a smithy | 690 | 133 | 401 | 364 | 383 | 617 |
+| Profit of a bowyer | 345 | 192 | 301 | 65 | 562 | 522 |
+
+- The average zone has the same types as before, only other bots. So its differences show how much chance there is in the others.
+- The warzone became too dangerous, so it went from 15 lone wolves and 15 pack hunters of 40 to 13 of each (2026-12-29, decided). See below.
+- Weapon shops at the start sell less to 10 aggressive bots than to 20 (a smithy takes 47 a minute, it was 61), and still pay.
+- The mixed world was not measured.
+
+**How many aggressive bots in the warzone** (2026-12-29, with telekleptomania and nobility; shares over 24 games of 10 min, villages over 12 of 20 min):
+
+| Lone wolves + pack hunters, devil totems | Dangerous : risky : safe | Kills a minute | Two villages or more |
+| --- | --- | --- | --- |
+| 10 + 10, 5 (the bots of before) | 54 : 16 : 30 | 8.8 | 37% |
+| 15 + 15, 5 | 60 : 15 : 25 | 10.5 | 31% |
+| **13 + 13, 5 (now)** | 56 : 17 : 28 | 10.1 | 32% |
+| 13 + 13, 4 | 56 : 17 : 27 | 9.8 | 54% |
+| 13 + 13, 3 | 55 : 17 : 28 | 9.1 | 63% |
+
+- The bone curse alone takes some 14 to 17% of all time, which is why even the bots of before give more than half. Fewer aggressive bots help a little.
+- Fewer devil totems hardly change the shares, but leave more villages standing. Not changed: open.
+
+## The bone curse
+
+In Frozen Hell (`rules/bones.ts`; bots: `boneBot.ts`). Decided: the pyramid, hidden numbers, a price that is all for the catcher, no new coins. The numbers are proposed.
+
+- Price P = 100 (`BONE_PRICE`). Someone caught who catches k others keeps k · P − P: even at k = 1, profit from k = 2. A weapon takes nothing from them (decided), it only puts them down for 6 s (`BONE_SMASHED`; decided, it was 10).
+- What all skeletons take is exactly what the caught pay. Part of it goes to skeleton zero, so on average the caught lose.
+- Pace: a skeleton goes 5.5 m/s (`BONE_SPEED`), between a walk (4.2) and a sprint (6.2 and up). If each catches one every T seconds, n(t) grows as e^(t/T) until few are left.
+- It thaws once nobody has been caught for 30 to 45 s (`BONE_THAW`): decided that every catch keeps it going, and that most outbreaks may succeed. Everyone is caught once at most, so it cannot go on for ever. The next one comes 6 to 10 minutes later (`BONE_GAP`).
+
+Measured with 40 bots (2026-12-27, 12 outbreaks in 6 games; `node scripts/bone-curse.mjs 1,2,3,4,5,6`):
+
+| | |
+| --- | --- |
+| First catch after zero rises | 54 s (12 to 183) |
+| Caught after 0, 30, 60 ... s | 1, 4, 9, 14, 23, 27, 32, 34, 35 |
+| Over, after the first catch | 199 s (52 to 279) |
+| Caught in all | 36 (2 to 40) |
+| Profit, even, lose | 24%, 23%, 53%; −9 coins on average |
+| Smashes, and touches stopped by a shield | 39 and 235 |
+| Skeleton zero takes | 334 coins |
+| Bots that let themselves be caught | 0.3 an outbreak |
+
+How long without a catch until it thaws (`THAW=45,60 node scripts/bone-curse.mjs ...`). An outbreak either dies out early or reaches nearly everyone:
+
+| Seconds | Outbreaks | Caught | Lasts | Of the first three, profit |
+| --- | --- | --- | --- | --- |
+| 15 to 25 | 16 | 14 (1 to 40) | 82 s | 37% |
+| 20 to 35 | 16 | 34 (2 to 40) | 189 s | 68% |
+| **30 to 45 (now)** | 12 | 36 (2 to 40) | 199 s | 83% |
+| 45 to 60 | 12 | 39 (38 to 40) | 246 s | 83% |
+| 60 to 90 | 12 | 40 (38 to 40) | 265 s | 89% |
+
+How hard it is to defend: one bot against skeletons that start 14 to 18 m away; how often it is caught within 40 s (25 fights each):
+
+| In hand | 1 skeleton | 2 | 3 |
+| --- | --- | --- | --- |
+| Slingshot | 100% | 100% | 100% |
+| Sword | 8% | 68% | 96% |
+| Sword and shield | 4% | 68% | 96% |
+| Great axe | 12% | 76% | 96% |
+| Spear | 44% | 88% | 96% |
+| Bow | 32% | 60% | 92% |
+| Shield | 0% | 48% | 52% |
+
+(`BONE_DEFENCE=1 npx vitest run test/boneDefence.test.ts --reporter verbose`. With 10 s on the ground instead of 6, a sword was caught 4%, 32% and 84% of the time.)
+
+So one skeleton is mostly no match for someone armed, and three are more than a match. A skeleton comes 1.65 m closer during a sword's wind-up, so a sword has to
+start with it 3 to 4.7 m away. If all skeletons had the same bone sword (2.3 m, 0.3 s), it would change next to nothing: they touch you before the swing lands.
+
+- Not playtested. Whether people let themselves be caught is the open question: bots hardly do.
+- Levers: `BONE_THAW` (longer: fewer outbreaks die out), `BONE_GAP` (longer: Frozen Hell less dangerous; 14% of the time measured was spent as a skeleton), `BONE_SPEED` (pace), `BONE_SMASHED` (shorter: harder to defend), `JOIN_WISH` for bots.
+
+## Crystal balls
+
+- Cost 200, no upkeep; a look costs 0 to 100 coins, 5 at first. That the owner sets the price and gets all of it, and that bots ask little, is decided. The numbers are proposed.
+- The price only moves coins between players (no `TOWN_BOOST`: that would make new coins out of friends paying each other). The devil's pay (75) stays below the cost.
+- Bots do not pay for a look, so one earns only from other people: it is a service to the town, not an investment. A bot spends 200 on one per town.
+- Not measured, and not playtested.
+
 ## Monuments
 
 - Cost: `MONUMENT_COST` · h² = 500 · h² for h meters (3 to 12): 4500 to 72000 coins. At the benchmark of about 400
@@ -615,6 +787,35 @@ zone (8 games, before devil totems took groups): 0.4, 0.3 and 0.25. It pays what
 - Solid ones leave 2 · `PLAYER_RADIUS` + 0.1 m between them and everything else solid, so there is always a way through.
 - Half of the generated hermits are artists: 5 of 40 bots. They play like hermits, so the mix of activities stays.
 - All numbers are proposed. Not playtested.
+
+## Trade
+
+A crate pays `COINS_PER_CRATE` = 60 for every 100 m between the two town squares, times what risky games pay where it is sold. Walking 100 m
+takes 24 s, worth 52 coins at 130 a minute, and the walk to the crate comes on top: so carrying pays about as well as playing, and better if you were
+going that way. A town makes a crate a minute, so all crates together are worth about 60 · towns coins a minute: what one or two players earn.
+
+Measured with bots (`npm run tune:villages` with `MEASURE=600`, 2026-12-27; games of 10 min after 7 min of warming up):
+
+| | Start | Average zone | Frozen Hell |
+| --- | --- | --- | --- |
+| Games | 6 | 8 | 6 |
+| Crates sold a minute | 1.8 | 1.1 | 0.4 |
+| Coins for each | 69 | 76 | 165 |
+| Lost on the way, a minute | 0.1 | 0.8 | 0.2 |
+| Sold by someone who took it later | 0% | 39% | 23% |
+| Of the time with a crate, on a road | 30% | 21% | 26% |
+
+- Only the average zone was measured with the numbers as they are now. The other two were measured with keener bandits (70% and 50% instead of 45% and 30%), who
+  do nothing at the start.
+- Against the same seeds with `CRATES=off`, the differences in villages, in the profit of shops and in income (72 and 74 coins a minute each at the start, 67 and 68 in the average
+  zone, 81 and 84 in Frozen Hell) are within the noise.
+- All of this is from before golf was merged. With golf (3 games of 10 min each): 1.7 crates sold a minute at the start and 1.5 in the average zone, 30% of those by someone who took it
+  later. In those few games a smithy at the start (−30) and a bowyer in the average zone (−81) did not pay their builders back: to be measured again, with and without crates.
+- With the walk to the crate, carrying earns bots 101 coins a minute at the start, 91 in the average zone and 164 in Frozen Hell.
+- **Roads** still do not pay their builders back from this. Bots do not build them for the trade either. That is what carts are for, later: they need a complete road.
+- **The mix of activities** stays (`activity-share.mjs`, 6 games of 10 min): 0 : 6 : 94 at the start, 25 : 26 : 49 in the average zone (21 : 23 : 55 without crates) and
+  50 : 19 : 31 in Frozen Hell. Carrying counts as risky where bots fight and as safe at the start; it takes 1 to 3% of the time.
+- **The mixed world** was not measured. A crate can go up to some 660 m there, for about 400 coins, or 800 in Frozen Hell. Bots go no further than 260 m.
 
 ## Roads and teleporters
 
@@ -671,7 +872,22 @@ So it takes about **37 trips**: something for a rich player, or for a group.
   under the cloud is wet, and only sprint boots grip there: others do not make it in time.
 - **Kites.** Each pulls with 1 towards its flier. A light storm follows a sum of 0.5: one kite, and one straight across from it holds it back. A big one follows
   3.2: four kites up to 74° apart, five against one, but not three. Pulling pays nothing (decided): the reward is the shops that are saved, 400 coins each.
-- Bots pull storms away from the village their shops are in, and help others with a chance of 0.9 × their teamwork: at a big storm from 120 m.
+- Bots come for a storm that threatens the village their shops are in, and to help others with a chance of 0.9 × their teamwork: at a big storm from 120 m. All of them pull it away
+  from the village nearest to the storm (decided, 2026-12-27), and around the others.
+  Before, owners looked only at their own village and helpers followed whoever flew first, so they often pulled storms over other villages. Bots, 16 games of 20 min at the start and 8 of 15 min in the average zone:
+
+  | | Start: before, now | Average: before, now |
+  | --- | --- | --- |
+  | Shops a big storm comes over every 10 min, pulled | 2.5, 0.0 | 0.9, 0.0 |
+  | ...and on the wind | 0.4, 1.3 | 1.4, 1.3 |
+  | Shops big storms burn a minute | 0.33, 0.10 | 0.28, 0.13 |
+  | A big storm is pulled | 46%, 12% of the time | 10%, 3% |
+  | A cobbler lasts (min), profit | 10.7 +300, 17.8 +632 | 7.5 +44, 8.6 +96 |
+  | A market | 12.8 +692, 18.7 +1162 | 8.4 +526, 11.3 +692 |
+  | A smithy | 11.2 +300, 21.4 +747 | 7.3 +188, 9.3 +232 |
+  | A bowyer | 12.2 +171, 24.5 +531 | 7.4 +56, 10.5 +186 |
+  | Three villages or more | 38%, 66% | 40%, 55% |
+
 
 Measured with `npm run tune:villages` (2026-12-24, 12 games of 20 minutes in each zone, 40 bots; before: the same games with the one kind, two in the start zone, one in the
 average zone, none in the warzone). **The warzone still had two devil totems then, not five**, so there only the difference says something:
@@ -699,7 +915,7 @@ average zone, none in the warzone). **The warzone still had two devil totems the
 
 - Price 5000, lasts 1800 s or 20 arrows. At 400 coins in 3 minutes (what an average player earns) it takes 38 minutes to earn, and
   it lasts 30: in that time the same player earns about 4000, and being aboard does not help with most games.
-- No survivors aboard: 10 coins every 10 s, out of reach of nearly everyone, would be 1800 coins in 30 minutes for each of four (twice that in Frozen Hell).
+- No nobles aboard: they would collect taxes out of reach of nearly everyone.
 - The builder of the vehicle shop gets 17% of it: 850 coins, twice what the shop cost. The buyer and the builder together still lose 4150.
 - An archer who never misses needs 20 shots: with a bow well under a minute.
 

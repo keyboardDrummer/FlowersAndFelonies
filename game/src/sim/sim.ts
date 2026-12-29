@@ -1,3 +1,4 @@
+import { COINS_PER_CRATE } from './crates';
 import { COINS_PER_CROWN, CROWN_ROOM } from './crown';
 import { sanitizeWardrobe } from './cosmetics';
 import { COINS_PER_DEER } from './herding';
@@ -10,7 +11,6 @@ import {
   within,
   wrap,
 } from './math';
-import { COINS_PER_MUSHROOM } from './mushrooms';
 import {
   AllRules,
   COINS_PER_DEVIL,
@@ -35,7 +35,6 @@ import {
   REVENGE_REWARD,
   RULES,
   SimEvent,
-  SURVIVAL_BOUNTY,
   SURVIVAL_PAY,
   TotemKind,
 } from './rules';
@@ -69,9 +68,10 @@ export function payIn(zone: Zone) {
     pigeon: solo(COINS_PER_PIGEON),
     flyingPigeon: solo(COINS_PER_FLYING_PIGEON),
     pass: zonePay(zone, 'cooperativeSafe', COINS_PER_PASS),
-    crown: zonePay(zone, zone.riskyCrowns ? 'competitiveRisky' : 'competitiveSafe', COINS_PER_CROWN),
+    crown: zonePay(zone, 'competitiveRisky', COINS_PER_CROWN),
+    // For every CRATE_DISTANCE it was brought.
+    crate: zonePay(zone, 'competitiveRisky', COINS_PER_CRATE),
     golf: GOLF_PAY.map((pay) => zonePay(zone, 'competitiveSafe', pay)),
-    mushroom: zonePay(zone, 'competitiveSafe', COINS_PER_MUSHROOM),
     deer: zonePay(zone, 'cooperativeSafe', COINS_PER_DEER),
     glass: zonePay(zone, 'competitiveSafe', COINS_PER_GLASS),
     // What is taken from other players, at most (see takeCoins).
@@ -79,7 +79,6 @@ export function payIn(zone: Zone) {
     devil: dangerous(COINS_PER_DEVIL),
     revenge: dangerous(REVENGE_REWARD),
     survival: dangerous(SURVIVAL_PAY),
-    bounty: dangerous(SURVIVAL_BOUNTY),
     duel: dangerous(DUEL_STAKE),
     // The same everywhere: it must stay below what a shack costs, or friends could build shacks for each other to wreck.
     shack: COINS_PER_SHACK,
@@ -97,6 +96,8 @@ export interface SimOptions {
   golf?: number;
   totems?: Partial<Record<TotemKind, number>>;
   storms?: StormKind[];
+  /** False: no bone curse, whatever the zone. */
+  curse?: false;
 }
 
 const ORDER_NAMES = Object.keys(ORDERS) as OrderName[];
@@ -145,6 +146,7 @@ export class Sim {
     this.setUpHerds(seed, opts);
     this.setUpStorms(seed, opts);
     this.setUpUpkeep(seed);
+    this.setUpCurses(seed, opts);
     this.setUpGolf(seed, opts);
   }
 
@@ -183,6 +185,8 @@ export class Sim {
       pickTarget: null,
       pickProgress: 0,
       crown: null,
+      crate: null,
+      bones: null,
       kite: null,
       steal: null,
       robbed: null,
@@ -231,6 +235,7 @@ export class Sim {
     this.duelFriends.delete(p.id);
     this.leaveContracts(p);
     this.leaveUpkeep(p);
+    this.dropCrate(p, true);
     this.players.splice(this.players.indexOf(p), 1);
     if (announce) this.log('leave', `${p.name} left`, 'info', []);
   }
@@ -325,6 +330,7 @@ export class Sim {
     this.stepBlooms();
     this.stepMushrooms();
     this.stepCrowns();
+    this.stepCrates();
     this.stepKites();
     this.stepStorms();
     this.stepUpkeep();
@@ -338,6 +344,7 @@ export class Sim {
     this.keepNeutralShacks();
     this.stepDecor();
     this.stepWar();
+    this.stepCurses();
     for (let i = this.dropped.length - 1; i >= 0; i--) if (this.dropped[i].until <= this.time) this.dropped.splice(i, 1);
     for (const p of this.players) {
       p.input.ritual = undefined;

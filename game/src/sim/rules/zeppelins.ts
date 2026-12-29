@@ -68,7 +68,7 @@ export class ZeppelinRules extends OnSim {
 
   /** The nearest zeppelin whose ladder a player can climb now, and the place they would get: the pilot's if there is none. */
   boardableZeppelin(this: Sim, p: Player): { zeppelin: Zeppelin; seat: Seat; place: number } | undefined {
-    // A survivor would be out of reach of nearly everyone up there, and be paid for it.
+    // A noble would be out of reach of nearly everyone up there, and be paid for it.
     if (p.ghost || p.ride || p.jumpY > 0 || p.quest?.kind === 'survival') return undefined;
     let best: { zeppelin: Zeppelin; seat: Seat; place: number } | undefined;
     let bestD = ZEPPELIN_REACH;
