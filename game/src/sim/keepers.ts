@@ -71,11 +71,11 @@ export const TRADE: Partial<Record<ShackKind, { list: number; reach: number; rat
 export const shopDistance = (sim: Sim, from: Vec2, s: Shack, list = TRADE[s.kind]?.list ?? 0) =>
   (sim.roads.route(from, s.pos)?.length ?? dist(from, s.pos)) + (list * (s.price - 1)) / WALK_COIN;
 
-/** The shop of a kind that suits a customer best, and how far that is, if any is within reach. */
-export function bestShop(sim: Sim, from: Vec2, kind: ShackKind, reach = Infinity, list?: number): { shop: Shack; far: number } | undefined {
+/** The shop of a kind that suits a customer best, and how far that is, if any is within reach. `who`: only where walls let them get to. */
+export function bestShop(sim: Sim, from: Vec2, kind: ShackKind, reach = Infinity, list?: number, who?: Player): { shop: Shack; far: number } | undefined {
   let best: { shop: Shack; far: number } | undefined;
   for (const s of sim.shacks) {
-    if (s.kind !== kind) continue;
+    if (s.kind !== kind || (who && !sim.canGetTo(who, s.pos))) continue;
     const far = shopDistance(sim, from, s, list);
     if (far <= reach && (!best || far < best.far)) best = { shop: s, far };
   }
@@ -255,6 +255,12 @@ export class Keeper {
     return !!this.errand || !!this.chore || !!this.round || this.fresh;
   }
 
+  /** It cannot get there: it forgets what it was off to do. */
+  drop() {
+    this.errand = this.chore = this.round = null;
+    this.lookAt = this.sim.time + PATIENCE;
+  }
+
   /** When a shop was last looked after. */
   private last = (s: Shack) => this.pricedAt.get(s.id) ?? -Infinity;
 
@@ -355,7 +361,7 @@ export class Keeper {
     const strip = sim.world.stripAt(me.pos);
     for (const square of squares) {
       // (What there are too few of is counted per zone: this is about the one it is in.)
-      if (sim.world.stripAt(square) !== strip) continue;
+      if (sim.world.stripAt(square) !== strip || !sim.canGetTo(me, square)) continue;
       const company = sim.shacks.some((s) => isShop(s.kind) && s.owner >= 0 && within(s.pos, square, SQUARE + 3));
       for (const kind of shortages) {
         if (!TRADE[kind] || this.crowded(kind, square)) continue;

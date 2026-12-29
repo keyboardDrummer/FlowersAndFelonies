@@ -8,6 +8,13 @@ import { REBUILD_WAIT } from './sim/ai';
 import { DECOR_COLORS, DECOR_MAX, DECORATIONS } from './sim/decorations';
 import { COMPOSITIONS } from './sim/decorator';
 import {
+  GATE_COST,
+  WALL_COST,
+  WALL_GRACE,
+  WALL_HEIGHT,
+  WALL_UPKEEP_EVERY,
+} from './sim/walls';
+import {
   ZEPPELIN_HP,
   ZEPPELIN_LADDER_SECONDS,
   ZEPPELIN_LIGHTNING,
@@ -461,7 +468,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <tr><td><kbd>G</kbd> (or <kbd>T</kbd>, then <kbd>4</kbd>)</td><td>Sense your friends: are they in this game, and which way.</td></tr>
         <tr><td><kbd>B</kbd>, then a number</td><td>Rituals: call for a duel with anyone or with a friend, stop looking for one,
         during a duel sense where your opponent is, or find the nearest devil or the way to a flower. Keep still while it lasts.</td></tr>
-        <tr><td><kbd>Z</kbd>, then <kbd>1</kbd>–<kbd>9</kbd></td><td>Build: a market, a smithy, a bowyer, a cobbler, a vehicle shop, a waypoint (for roads), a teleporter, a monument of yourself or a town square; <kbd>0</kbd> for decorations, <kbd>-</kbd> for a crystal ball and <kbd>=</kbd> for a watchtower. Then <kbd>F</kbd> or click places it,
+        <tr><td><kbd>Z</kbd>, then <kbd>1</kbd>–<kbd>9</kbd></td><td>Build: a market, a smithy, a bowyer, a cobbler, a vehicle shop, a waypoint (for roads), a teleporter, a monument of yourself or a town square; <kbd>0</kbd> for decorations, <kbd>-</kbd> for a crystal ball, <kbd>=</kbd> for a watchtower and <kbd>O</kbd> for town walls. Then <kbd>F</kbd> or click places it,
         the mouse wheel or <kbd>Z</kbd> turns it (<kbd>Shift</kbd>+<kbd>Z</kbd>: the other way), and <kbd>X</kbd> cancels.</td></tr>
         <tr><td><kbd>Y</kbd></td><td>Close to a storm: put your kite up, or take it down (see <i>Storm kites</i>).</td></tr>
         <tr><td><kbd>J</kbd></td><td>Contracts: take one that hangs here, make one, or see how yours are going (see <i>Contracts</i>). Everything in it has a number key.</td></tr>
@@ -996,6 +1003,36 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
   },
   ...SHACKS.flatMap((b) => b.manual.page ?? []),
   {
+    id: 'walls',
+    title: 'Town walls',
+    html: () => `
+      <p>Walls around a town keep raiders out, for a while. Together they make a ring of about 140 m around the town square, with a gate or more to get in.</p>
+      <h4>Building them</h4>
+      <ul>
+        <li>Press <kbd>Z</kbd>, then <kbd>O</kbd>. Hold <kbd>F</kbd> or the mouse button and walk along the ring: a piece goes up wherever one is missing. <kbd>X</kbd> stops.</li>
+        <li>A piece of wall costs ◉ ${WALL_COST}, a gate ◉ ${GATE_COST} (<kbd>Z</kbd> switches between the two). Where a road goes through it is always a gate, and so is the last piece of a ring without one.</li>
+        <li>Anyone can help to build. Each piece belongs to whoever built it, who pays 1 coin of upkeep for it every ${WALL_UPKEEP_EVERY / 60} minutes. Unpaid, it falls apart after ${WALL_GRACE} s.</li>
+        <li>Is something in the way? Build around it: go on from the end of a wall in another direction. A wall cannot go through a game, a building, a bridge or another town.</li>
+        <li><kbd>E</kbd> takes down the piece you point at, if you built it or the town square is yours. You get nothing back.</li>
+      </ul>
+      <h4 data-at="gates">Gates</h4>
+      <ul>
+        <li>A new gate is open for everyone (a green banner). <kbd>E</kbd> at the gate closes it to strangers (a red one), if you built it or the town square is yours.</li>
+        <li>A closed gate opens by itself for the people of the town: whoever has the square, a shop or a piece of the walls there, and in Frozen Hell everyone whose town it is. While it is open, others can slip in.</li>
+        <li>From the inside a gate opens for anyone, so nobody gets locked in.</li>
+      </ul>
+      <h4>What they stop</h4>
+      <ul>
+        <li>Walls stop everyone alive, bikes, deer, golf balls and arrows that fly lower than ${WALL_HEIGHT} m, and nobody hits or robs you through one. Ghosts, zeppelins, storms and blooms pass.</li>
+        <li>New roads go through a gate, or cannot be built. A golf ball that ends up in a town that is closed to you comes back as if it fell in the water.</li>
+      </ul>
+      <h4>Breaking them</h4>
+      <ul>
+        <li>With a sword, one attacker needs about 20 s for a gate and 40 s for a piece of wall. Every weapon but the slingshot and the shield does harm. It pays nothing.</li>
+        <li>Lightning does walls no harm.</li>
+      </ul>`,
+  },
+  {
     id: 'decorations',
     title: 'Decorations',
     html: () => `
@@ -1081,6 +1118,8 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <tr><th>Shacks</th><th></th></tr>
         <tr><td>Build a shack</td><td class="pts">−${SHACK_COST}</td></tr>
         <tr><td>Build a town square</td><td class="pts">−${TOWN_COST}</td></tr>
+        <tr><td>Build a piece of town wall, or a gate</td><td class="pts">−${WALL_COST}, or −${GATE_COST}</td></tr>
+        <tr><td>Upkeep of each piece of town wall</td><td class="pts">−1 every ${WALL_UPKEEP_EVERY / 60} minutes</td></tr>
         <tr><td>Build a watchtower</td><td class="pts">−${WATCHTOWER_COST}</td></tr>
         <tr><td>Build a crystal ball</td><td class="pts">−${BALL_COST}</td></tr>
         <tr><td>Someone else looks into your crystal ball</td><td class="pts">the price you set</td></tr>

@@ -9,6 +9,7 @@ import { shackSpec } from './buildings';
 import { BuildOrder, ShackKind } from './sim/shacks';
 import { Donation, MonumentDesign } from './sim/monuments';
 import { ContractOrder } from './sim/contracts';
+import type { WallTool } from './wallTool';
 
 /** Turning the shack you are about to place: radians per wheel unit, and per press of Z. */
 const TURN_WHEEL = 0.0035;
@@ -34,6 +35,10 @@ export class HumanInput {
   placing: { kind: ShackKind; turn: number; problem: string | null; /** For a waypoint: where its roads go, and for a teleporter the one it is linked to. */ links?: number[]; gate?: number; monument?: MonumentDesign; /** For a town square: the name of the town. */ town?: string } | null = null;
   /** Decorating: which one you put down with F or a click, one after the other, until X. Placed and turned like a shack. */
   decorating: { kind: DecorKind; color: number; turn: number; at: DecorOrder['pos']; problem: string | null } | null = null;
+  /** Building town walls. */
+  walls: WallTool | null = null;
+  /** The gate at hand that E leaves open or closes (by id), if that is what E does here. */
+  gate: number | null = null;
   /** The building being placed was just ordered. */
   onBuilt: () => void = () => {};
   /** C toggles sneaking; sprinting ends it. */
@@ -43,7 +48,7 @@ export class HumanInput {
     window.addEventListener('keydown', (e) => {
       if (!this.enabled || e.target instanceof HTMLInputElement) return;
       // While placing a shack, X calls that off: it does not also get on a bike.
-      if (!this.keys.has(e.code) && !(e.code === 'KeyX' && (this.placing || this.decorating))) this.pressed.add(e.code);
+      if (!this.keys.has(e.code) && !(e.code === 'KeyX' && (this.placing || this.decorating || this.walls?.on))) this.pressed.add(e.code);
       this.keys.add(e.code);
       if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
     });
@@ -163,18 +168,27 @@ export class HumanInput {
 
   /** Start placing a shack (or the monument of this design, or the square of a town of this name), its front toward you. */
   place(kind: ShackKind, { monument, town }: { monument?: MonumentDesign; town?: string } = {}) {
+    this.walls?.stop();
     this.decorating = null;
     this.placing = { kind, turn: 0, problem: null, ...(monument ? { monument } : {}), ...(town ? { town } : {}) };
   }
 
   /** Start putting down decorations of this kind, their front toward you. */
   decorate(kind: DecorKind, color: number) {
+    this.walls?.stop();
     this.placing = null;
     this.decorating = { kind, color, turn: this.decorating?.turn ?? 0, at: v(0, 0), problem: 'not there yet' };
   }
 
+  /** Start building town walls. */
+  buildWalls() {
+    this.placing = this.decorating = null;
+    this.walls?.start();
+  }
+
   /** You are not placing anything any more. */
   stopPlacing() {
+    this.walls?.stop();
     this.placing = this.decorating = null;
   }
 
@@ -251,6 +265,10 @@ export class HumanInput {
       if (use && !decor.problem) this.shopAction.decorate = { kind: decor.kind, color: decor.color, pos: { ...decor.at }, turn: this.placingTurn() };
       use = false;
     }
+    const walls = !!this.walls?.on;
+    const pressedE = this.consume('KeyE');
+    const wall = walls ? this.walls!.orders(use || k('KeyF') || k('Mouse0'), pressedE) : pressedE && this.gate !== null ? { turnGate: this.gate } : {};
+    if (walls) use = false;
     const shop = this.shopAction;
     this.shopAction = {};
     const seek = this.seek;
@@ -264,10 +282,11 @@ export class HumanInput {
     if (sprint && (fwd || side)) this.sneaking = false;
     return {
       ...shop,
+      ...wall,
       move: v(mx, mz),
       sprint,
       sneak: this.sneaking,
-      interact: k('KeyE'),
+      interact: k('KeyE') && !walls,
       jump: this.consume('Space'),
       ...(this.consume('KeyX') ? { mount: true } : {}),
       ...(this.consume('KeyY') ? { kite: true } : {}),
@@ -276,8 +295,8 @@ export class HumanInput {
       ...(senseFriends ? { senseFriends } : {}),
       ...(ritual ? { ritual: ritual.kind, ...(ritual.friends ? { duelFriends: ritual.friends } : {}) } : {}),
       use,
-      hold: !placing && !decor && (k('KeyF') || k('Mouse0')),
-      ...(!placing && !decor && k('Mouse2') ? { block: true } : {}),
+      hold: !placing && !decor && !walls && (k('KeyF') || k('Mouse0')),
+      ...(!placing && !decor && !walls && k('Mouse2') ? { block: true } : {}),
       // Attacks and the shield go where the camera looks, and you always face that way too,
       // so S walks you backwards (to keep an eye on whoever passed you the ball).
       aim: yaw,

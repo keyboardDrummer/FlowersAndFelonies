@@ -8,6 +8,7 @@ import { Rng, Vec2, within } from '../math';
 import { shackBody } from '../shacks';
 import type { Sim } from '../sim';
 import { OnSim } from './onSim';
+import { WALL_HALF } from '../walls';
 import type { Player } from './types';
 
 export interface Absent {
@@ -118,7 +119,7 @@ export class MemberRules extends OnSim {
   openGround(this: Sim, at: Vec2): Vec2 {
     const pos = this.landing(at);
     const built = this.shacks.some((s) => within(shackBody(s).pos, pos, shackBody(s).radius + PLAYER_RADIUS));
-    if (!built && !this.world.blocked(pos) && !this.world.obstaclesNear(pos, PLAYER_RADIUS).length) return pos;
+    if (!built && !this.wallNear(pos, PLAYER_RADIUS + WALL_HALF) && !this.world.blocked(pos) && !this.world.obstaclesNear(pos, PLAYER_RADIUS).length) return pos;
     return this.world.findLand(new Rng(Math.floor(this.time * 60) + this.players.length), pos, 2, 80);
   }
 }

@@ -78,7 +78,7 @@ export class CrownRules extends OnSim {
   takeableCrown(this: Sim, p: Player): CrownSpot | undefined {
     if (p.ghost || p.ride || p.crown || p.action) return undefined;
     return this.crowns.find((c) => {
-      if (!this.hasCrown(c) || !within(p.pos, c.pos, CROWN_REACH)) return false;
+      if (!this.hasCrown(c) || !within(p.pos, c.pos, CROWN_REACH) || this.wallBetween(p.pos, c.pos)) return false;
       const wearer = c.wearer === null ? undefined : this.player(c.wearer);
       return !wearer || (wearer !== p && this.canSeePlayer(p, wearer));
     });
@@ -218,7 +218,7 @@ export class CrownRules extends OnSim {
       if (this.ranges.some((r) => dist(r.arena.center, a.center) < (r.arena.radius + a.radius) * 0.65)) continue;
       // No totems where the game starts: a devil there would spoil a safe game.
       if (this.totems.some((t) => dist(t.pos, a.center) < a.radius + 6)) continue;
-      if (this.shacks.some((t) => dist(t.pos, a.center) < 8)) continue;
+      if (this.shacks.some((t) => dist(t.pos, a.center) < 8) || this.wallNear(a.center, 8) || this.walledIn(a.center)) continue;
       this.nextArenaId++;
       return a;
     }

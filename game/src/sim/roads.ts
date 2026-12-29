@@ -37,7 +37,18 @@ import {
   roadCost,
   WAYPOINT_RADIUS,
 } from '../buildings/waypoint';
-import { isWaypoint, Shack, shackBody } from './shacks';
+import {
+  GatePass,
+  isWaypoint,
+  Shack,
+  shackBody,
+} from './shacks';
+import {
+  crossing,
+  wallDist,
+  wallMiddle,
+  WallNet,
+} from './walls';
 import { World } from './world';
 
 export {
@@ -114,6 +125,23 @@ function bridgeEnds(w: World, a: Vec2, b: Vec2): [Vec2, Vec2] | undefined {
   }
   return best;
 }
+/** A road that goes straight through several gates and a bridge, in this order. */
+function layThrough(w: World, from: Vec2, turn: number, to: Vec2, toTurn: number, all: [Vec2, Vec2][]): Vec2[] {
+  const points: Vec2[] = [];
+  const fixed: boolean[] = [];
+  let at = from;
+  let way = arm(turn, sub2(all[0][0], from));
+  for (const [e, f] of all) {
+    const over = norm(sub2(f, e));
+    const before = curve(at, way, e, over);
+    const through = curve(e, over, f, over);
+    points.push(...before, ...through);
+    fixed.push(...before.map((_, i) => i === 0 && at !== from), ...through.map(() => true));
+    [at, way] = [f, over];
+  }
+  const after = curve(at, way, to, scale(arm(toTurn, sub2(at, to)), -1));
+  return bend(w, [...points, ...after, to], [...fixed, ...after.map((_, i) => i === 0), false]);
+}
 /** a - b, without wrapping. */
 const sub2 = (a: Vec2, b: Vec2): Vec2 => ({ x: a.x - b.x, z: a.z - b.z });
 
@@ -151,13 +179,80 @@ function bend(w: World, base: Vec2[], fixed: boolean[]): Vec2[] {
   return base.map((_, i) => at(i));
 }
 
-/** Where a road from a to b runs, and whether it can be built. Buildings on the way (but for waypoints) stop it. */
-export function planRoad(w: World, a: RoadEnd, b: RoadEnd, buildings: readonly Shack[] = []): Road {
+/** A road goes straight for this far (meters) on both sides of a gate. */
+const GATE_STRAIGHT = 2.5;
+/** The middle of a road keeps this far from the posts of a gate, and this far from walls. */
+const POST_ROOM = 0.9;
+/** A road goes through gates that make its way at most this much longer: this many times, and this many meters on top. */
+const GATE_DETOUR = 1.5;
+const GATE_EXTRA = 12;
+/** So many ways through gates it tries. */
+const GATE_TRIES = 6;
+
+/** Whether walls stop this road: it can pass only through the middle of a gate. */
+function walled(points: Vec2[], net: WallNet): boolean {
+  for (let i = 1; i < points.length; i++) {
+    const [p, q] = [points[i - 1], points[i]];
+    for (const x of net.near(q, STEP + 1)) {
+      const t = crossing(x, p, q);
+      if (!x.gate) {
+        if (t !== null || wallDist(x, q) < POST_ROOM) return true;
+      } else if (t !== null) {
+        const at = add(p, scale(sub(q, p), t));
+        if (Math.min(dist(at, x.a), dist(at, x.b)) < POST_ROOM) return true;
+      }
+    }
+  }
+  return false;
+}
+
+/** The road from a to b as planRoad has it, or if walls are in the way of that, one that goes through the gates in them. */
+function planPast(w: World, a: RoadEnd, b: RoadEnd, buildings: readonly Shack[], net: WallNet | null): Road & { via: GatePass[] } {
+  const direct = { ...planRoad(w, a, b, buildings), via: [] };
+  if (!net?.any || direct.problem === 'too far away' || !walled(direct.points, net)) return direct;
+  const far = dist(a.pos, b.pos);
+  const longest = far * GATE_DETOUR + GATE_EXTRA;
+  const middle = add(a.pos, scale(sub(b.pos, a.pos), 0.5));
+  const gates = net.near(middle, longest / 2).filter((x) => x.gate).map(wallPass);
+  const ways: { via: GatePass[]; length: number }[] = [];
+  for (const g of gates) {
+    const [to, from] = [dist(a.pos, g.at), dist(g.at, b.pos)];
+    ways.push({ via: [g], length: to + from });
+    // (Out of one town and into another.)
+    for (const h of gates) if (h !== g) ways.push({ via: [g, h], length: to + dist(g.at, h.at) + dist(h.at, b.pos) });
+  }
+  for (const { via } of ways.filter((x) => x.length <= longest).sort((x, y) => x.length - y.length).slice(0, GATE_TRIES)) {
+    const road = planRoad(w, a, b, buildings, via);
+    if (!road.problem && !walled(road.points, net)) return { ...road, via };
+  }
+  return { ...direct, problem: 'a wall is in the way: a road takes a gate' };
+}
+const wallPass = (g: { a: Vec2; b: Vec2 }): GatePass => {
+  const d = sub(g.b, g.a);
+  return { at: wallMiddle(g), turn: heading(v(d.z, -d.x)) };
+};
+
+/** Where a road from a to b runs, through these gates, and whether it can be built. Buildings on the way (but for waypoints) stop it. */
+export function planRoad(w: World, a: RoadEnd, b: RoadEnd, buildings: readonly Shack[] = [], via: readonly GatePass[] = []): Road {
   const from = a.pos;
   const way = sub(b.pos, from);
   const to = add(from, way);
   if (len(way) > ROAD_MAX) return { points: [from, to], length: len(way), problem: 'too far away' };
-  const lay = (ends?: [Vec2, Vec2]) => {
+  /** Straight through each gate, from the side it comes from. */
+  const passes: [Vec2, Vec2][] = [];
+  for (const g of via) {
+    const before = passes.length ? passes[passes.length - 1][1] : from;
+    const at = add(before, sub(g.at, before));
+    const half = scale(fromHeading(g.turn), GATE_STRAIGHT);
+    passes.push(dot(half, sub2(at, before)) >= 0 ? [sub2(at, half), add(at, half)] : [add(at, half), sub2(at, half)]);
+  }
+  const lay = (crossed?: [Vec2, Vec2]) => {
+    const all = crossed ? [...passes, crossed] : passes;
+    if (all.length !== 1) {
+      const far = (p: Vec2) => Math.hypot(p.x - from.x, p.z - from.z);
+      if (all.length) return layThrough(w, from, a.turn, to, b.turn, [...all].sort((x, y) => far(x[0]) - far(y[0])));
+    }
+    const [ends] = all;
     if (!ends) {
       const line = curve(from, arm(a.turn, way), to, scale(arm(b.turn, scale(way, -1)), -1));
       return bend(w, [...line, to], [...line.map(() => false), false]);
@@ -271,7 +366,7 @@ export class RoadNet {
         const name = `${from.id}-${id}`;
         let road = old.get(name);
         if (!road) {
-          const plan = planRoad(this.world, from, to);
+          const plan = planRoad(this.world, from, to, [], from.via?.[id]);
           const middle = wrap(plan.points[plan.points.length >> 1]);
           road = { ...plan, id: name, from, to, at: along(plan.points), middle, radius: Math.max(...plan.points.map((p) => dist(p, middle))) };
         }
@@ -394,16 +489,18 @@ export class RoadNet {
 export interface RoadOption extends Road {
   to: Shack;
   cost: number;
+  /** The gates it goes through. */
+  via: GatePass[];
 }
 
 /** The waypoints in reach of a new one, the nearest first, with the road to each. */
-export function roadOptions(w: World, at: RoadEnd, shacks: readonly Shack[]): RoadOption[] {
+export function roadOptions(w: World, at: RoadEnd, shacks: readonly Shack[], net: WallNet | null = null): RoadOption[] {
   return shacks
     .filter((s) => isWaypoint(s.kind) && within(s.pos, at.pos, ROAD_MAX))
     .sort((a, b) => dist(a.pos, at.pos) - dist(b.pos, at.pos))
     .slice(0, ROAD_LINKS)
     .map((to) => {
-      const road = planRoad(w, at, to, shacks);
+      const road = planPast(w, at, to, shacks, net);
       return { ...road, to, cost: roadCost(road.length) };
     });
 }

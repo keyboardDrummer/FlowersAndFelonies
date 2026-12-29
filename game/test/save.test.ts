@@ -22,6 +22,7 @@ import { populate } from '../src/sim/roster';
 import { IDS, KEPT, LISTS } from '../src/sim/rules';
 import { Sim } from '../src/sim/sim';
 import { SHOP_UPKEEP } from '../src/sim/shacks';
+import { WALL_UPKEEP_EVERY } from '../src/sim/walls';
 import { World } from '../src/sim/world';
 import { WorldId, zoneOf } from '../src/sim/zones';
 
@@ -65,9 +66,9 @@ describe('a saved world', () => {
       boneRng: 'dice', bloomRng: 'dice', crownRng: 'dice', golfRng: 'dice', herdRng: 'dice', mushroomRng: 'dice', rng: 'dice', shackRng: 'dice', stormRng: 'dice', upkeepRng: 'dice',
       crateEvery: 'for tests', reviveChargeFactor: 'for tests', weaponSurvival: 'for tests',
       herdCount: 'from the zone', herdStrips: 'from the zone', mushroomCounts: 'from the zone', pay: 'from the zone', pays: 'from the zone', world: 'from the seed',
-      decorGrid: 'worked out', decorSweep: 'worked out', roadNet: 'worked out',
+      crossings: 'worked out', decorGrid: 'worked out', decorSweep: 'worked out', herdsCheckedFor: 'worked out', net: 'worked out', roadNet: 'worked out', ways: 'worked out',
       duelFriends: 'the call has to be made again', grabbing: 'a key held down', jumpAsked: 'a key held down', robbing: 'a key held down', unloading: 'a key held down',
-      herdWays: 'for a moment', justHid: 'for a moment', steeredAt: 'for a moment', volleys: 'for a moment', warCheckAt: 'for a moment',
+      herdWays: 'for a moment', justHid: 'for a moment', steeredAt: 'for a moment', stuckCheckAt: 'for a moment', volleys: 'for a moment', wallFrom: 'for a moment', warCheckAt: 'for a moment',
       membersAway: 'saved', players: 'saved', results: 'saved', time: 'saved', events: 'not told again',
     };
     const known = new Set([...Object.keys(LISTS), ...Object.keys(IDS), ...Object.keys(sim.counters()), ...KEPT, ...Object.keys(fine)]);
@@ -103,6 +104,23 @@ describe('a saved world', () => {
     expect(w.sim.onLookout(w.me)).toBe(true);
     expect(w.sim.towerOf(w.me)?.id).toBe(tower.id);
     expect(w.sim.flares).toEqual(g.sim.flares);
+  });
+
+  it('keeps town walls, whose builder pays for them while away', () => {
+    const g = town(0);
+    const square = g.sim.shacks.find((s) => s.kind === 'town')!;
+    const built = g.sim.ringGaps(square).filter((o) => !g.sim.wallSpotProblem(o)).slice(0, 3).map((o) => g.sim.placeWall({ ...o, gate: true }, square.pos, g.me));
+    expect(built.length).toBe(3);
+    built[0].open = false;
+    const w = again(save(g));
+    expect(w.sim.walls).toEqual(g.sim.walls);
+    const { me } = w;
+    w.sim.goAway(me.id);
+    w.sim.shacks.length = 0;
+    const before = me.coins;
+    play(w, WALL_UPKEEP_EVERY + 1);
+    expect(w.sim.walls.length).toBe(3);
+    expect(me.coins).toBe(before - 3);
   });
 
   it('never gives an id twice', () => {

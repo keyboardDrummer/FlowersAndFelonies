@@ -2,7 +2,7 @@
  * How many villages the start zone has, and how they compete (see balanceGuide.md), over many games.
  * Usage: npm run tune:villages [-- seeds, comma separated]   (JOBS=8: games at a time; VILLAGES=off: bots build where they
  * happen to be; ROADS=off: they lay no roads; DECOR=off: artists do not decorate;
- * CRATES=off: towns put out no crates; MEASURE=600: seconds measured, instead of 1800)
+ * CRATES=off: towns put out no crates; WALLS=open: every town gets a ring of walls with its gates open, WALLS=closed: with the gates closed to strangers; MEASURE=600: seconds measured, instead of 1800)
  */
 import { spawn } from 'node:child_process';
 
@@ -56,3 +56,6 @@ for (const kind of ['light', 'big'])
 if (sum('cratesTaken'))
   console.log(`  crates: ${(sum('cratesTaken') / minutes).toFixed(2)} leave a square a minute and ${(sum('cratesSold') / minutes).toFixed(2)} are sold, for ${(sum('crateCoins') / Math.max(1, sum('cratesSold'))).toFixed(0)} coins each; ${(sum('cratesLost') / minutes).toFixed(2)} are lost a minute and ${(sum('cratesDown') / minutes).toFixed(2)} put down, ${pct(sum('cratesRobbed') / Math.max(1, sum('cratesSold')))} are sold by someone who took it later; a crate is ${(sum('crateSeconds') / Math.max(1, sum('cratesSold'))).toFixed(0)} s under way; ${mean('cratesWaiting').toFixed(1)} wait; ${mean('carriers').toFixed(2)} players carry one at a time, ${pct(sum('carriersOnRoad') / Math.max(1e-9, sum('carriers')))} of that on a road, for ${(sum('crateCoins') / minutes / Math.max(1e-9, mean('carriers'))).toFixed(0)} coins a minute each; ${mean('bandits').toFixed(2)} are out to rob one`);
 console.log(`  upkeep: ${(sum('shopsOut') / minutes).toFixed(3)} shops and ${(sum('waypointsOut') / minutes).toFixed(2)} waypoints fall apart a minute`);
+console.log(`  ${(sum('ms') / minutes).toFixed(0)} ms of computing for each minute of play`);
+if (sum('walls'))
+  console.log(`  walls: ${mean('walls').toFixed(0)} pieces, ${mean('gates').toFixed(1)} of them gates; ${mean('closedRings').toFixed(1)} squares walled in, ${mean('openRings').toFixed(1)} not; ${(sum('wallDown') / minutes).toFixed(2)} pieces broken a minute`);
