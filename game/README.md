@@ -63,9 +63,9 @@ seconds and when the tab closes, and the start screen lists it under **Your worl
   everyone is put on dry land. A save from another version is played for a moment on the side first.
 - Every format there ever was has an example in `test/saves`, which must always load. **If you change what a save holds**: something
   new with a sensible default needs nothing; anything else needs a `mends`, or a new `SAVE_FORMAT` with a step in `UPDATES`.
-- Worlds are kept in the browser, in IndexedDB (`src/worldStore.ts`): 70 to 130 kB each, 320 kB for the mixed world. The save that a
-  world was last opened from is kept too, and one that cannot be opened is never overwritten. Only one tab can have a
-  world open. Browsers can clear all this (Safari after a week without a visit), so the game asks them not to,
+- Worlds are kept in the browser, in IndexedDB (`src/worldStore.ts`): 70 to 130 kB each, 320 kB for the mixed world. A closing tab has no
+  time for that, so it leaves its last state in localStorage, which is moved to IndexedDB the next time. The save that a world was last
+  opened from is kept too, and one that cannot be opened is never overwritten. Only one tab can have a world open. Browsers can clear all this (Safari after a week without a visit), so the game asks them not to,
   and a world can be downloaded as a file and loaded on another computer. Previews of pull requests have worlds of their own.
 - Coins and clothes stay in their world: from the first save on, they do not go to your other games.
 

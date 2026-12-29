@@ -76,13 +76,45 @@ async function change<T>(mode: IDBTransactionMode, what: (cards: IDBObjectStore,
 const key = (id: string, slot: string) => `${id}/${slot}`;
 const allOf = (id: string) => IDBKeyRange.bound(`${id}/`, `${id}/\uffff`);
 
+const jotKey = (id: string) => `${DB_NAME}/${id}`;
+
+/**
+ * The last save of a tab that closes. The browser does not wait for IndexedDB then, but it does for localStorage. There is room for
+ * a few worlds there, so it is moved to its place as soon as someone looks (see takeIn).
+ */
+export function jotDown(card: WorldCard & { savedAt: number }, text: string, writer: string) {
+  try {
+    localStorage.setItem(jotKey(card.id), `${JSON.stringify({ card, writer })}\n${text}`);
+  } catch {
+    // No room, or no storage: then the last regular save is what is left.
+  }
+}
+
+/** Puts what closing tabs jotted down in its place, unless there is something newer. */
+async function takeIn() {
+  const keys = Object.keys(globalThis.localStorage ?? {}).filter((k) => k.startsWith(`${DB_NAME}/`));
+  for (const k of keys) {
+    const jot = localStorage.getItem(k);
+    if (!jot) continue;
+    const cut = jot.indexOf('\n');
+    const { card, writer } = JSON.parse(jot.slice(0, cut)) as { card: WorldCard & { savedAt: number }; writer: string };
+    const old = (await change('readonly', (cards) => answer(cards.get(card.id)))) as StoredWorld | undefined;
+    if (old?.writer === writer && old.savedAt < card.savedAt) await writeWorld(card, jot.slice(cut + 1), writer);
+    if (localStorage.getItem(k) === jot) localStorage.removeItem(k);
+  }
+}
+
 /** The worlds in this browser, last played first. */
 export async function storedWorlds(): Promise<StoredWorld[]> {
+  await takeIn().catch((err: unknown) => console.warn('The last moments of a world could not be read:', err));
   const all = (await change('readonly', (cards) => answer(cards.getAll()))) as StoredWorld[];
   return all.sort((a, b) => b.savedAt - a.savedAt);
 }
 
-export const readWorld = (id: string, slot: Slot): Promise<string | undefined> => change('readonly', (_, saves) => answer(saves.get(key(id, slot)) as IDBRequest<string | undefined>));
+export async function readWorld(id: string, slot: Slot): Promise<string | undefined> {
+  await takeIn().catch(() => {});
+  return change('readonly', (_, saves) => answer(saves.get(key(id, slot)) as IDBRequest<string | undefined>));
+}
 
 /** Puts a new world in the list: one just saved for the first time, or out of a file. A world with this id that was there stays, as the one from before. */
 export const addWorld = (card: WorldCard & { savedAt: number }, text: string, writer: string) =>

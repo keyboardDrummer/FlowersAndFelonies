@@ -210,9 +210,8 @@ export class WorldPanel {
     });
     $('world').style.display = 'block';
     setInterval(() => this.render(), 1000);
-    // Not only at the end: closing a tab does not wait for a save to be written.
     document.addEventListener('visibilitychange', () => document.hidden && void this.keeper?.save());
-    window.addEventListener('pagehide', () => void this.keeper?.save());
+    window.addEventListener('pagehide', () => this.keeper?.saveNow());
   }
 
   /** The game is a saved world from now on. */

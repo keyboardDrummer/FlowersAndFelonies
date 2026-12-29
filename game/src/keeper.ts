@@ -11,6 +11,7 @@ import type { AIDirector } from './sim/ai';
 import type { Player, Sim } from './sim/sim';
 import {
   addWorld,
+  jotDown,
   keepForGood,
   lockWorld,
   readWorld,
@@ -122,6 +123,13 @@ export class WorldKeeper {
         this.problem = `${err.message} This one does not save it any more.`;
       } else this.problem = (err as Error).name === 'QuotaExceededError' ? 'There is no room left in this browser to save it.' : `It could not be saved: ${(err as Error).message}`;
     }
+  }
+
+  /** The tab closes: there is no time to wait for a save, so this one is done when it returns. */
+  saveNow() {
+    if (this.over) return;
+    const [text, savedAt] = this.write();
+    jotDown({ ...this.card, savedAt }, text, this.writer);
   }
 
   /** Stops saving, and lets other tabs open the world. */

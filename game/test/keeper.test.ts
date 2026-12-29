@@ -153,6 +153,37 @@ it('tells when it cannot be saved, keeps the last save, and tries again', async 
   expect(await readWorld(k.card.id, 'now')).not.toBe(good);
 });
 
+it('what a closing tab left is there the next time, unless there is something newer', async () => {
+  const kept = {} as Record<string, string>;
+  Object.defineProperties(kept, {
+    getItem: { value: (k: string) => kept[k] ?? null },
+    setItem: { value: (k: string, x: string) => void (kept[k] = x) },
+    removeItem: { value: (k: string) => void delete kept[k] },
+  });
+  vi.stubGlobal('localStorage', kept);
+  const g = game();
+  const k = await WorldKeeper.begin(g, 'abc234', 'Plumstead');
+  await settle();
+  const coins = async () => (await saved(k.card.id)).state.players[0].coins;
+  g.me.coins = 11;
+  k.saveNow();
+  k.stop();
+  expect(Object.keys(kept)).toHaveLength(1);
+  expect(await coins()).toBe(11);
+  expect(Object.keys(kept)).toHaveLength(0);
+  // This tab was only put away, came back, and saved again: then the later one counts.
+  const { keeper, world } = await WorldKeeper.open(k.card.id);
+  keep(keeper);
+  world.me.coins = 22;
+  keeper.saveNow();
+  await settle();
+  world.me.coins = 33;
+  world.sim.step(1 / 60);
+  await keeper.save();
+  expect(await coins()).toBe(33);
+  expect(Object.keys(kept)).toHaveLength(0);
+});
+
 it('a deleted world is gone, with all its saves', async () => {
   const k = await WorldKeeper.begin(game(), 'abc234', 'Plumstead');
   k.stop();
