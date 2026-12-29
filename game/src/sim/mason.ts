@@ -28,11 +28,11 @@ import {
   WallPiece,
 } from './walls';
 
-/** A town is worth walls with this many shops, once it stood this long (seconds) without anyone else working on them. */
+/** A town is worth walls with this many shops, once it stood this long (seconds) without a player working on them. */
 export const WALL_SHOPS = 3;
 export const PLAYERS_FIRST = 300;
-/** A ring has a gate in every part of it this wide (radians), roads or not: three at least. */
-const GATE_EVERY = 2;
+/** Without a road, a ring still gets a gate wherever there is none within this angle (radians): that makes three. */
+const GATE_EVERY = 1.6;
 /** A bot keeps this many coins for itself. */
 const KEEPS = 100;
 /** The director looks this often (seconds). */
@@ -43,15 +43,18 @@ const PIECE_PATIENCE = 20;
 /** It closes the gates when a devil who is not of the town is seen this close to the square, and opens them again when none was for this long. */
 const DEVIL_NEAR = 45;
 const QUIET = 20;
-/** It comes to a gate from this far (meters). */
+/** Someone on their way to a piece or a gate says so again before this is over (seconds): whoever died, or does something else, leaves it to others. */
+const CLAIM = 1;
+/** It comes to build from this far, and to a gate from this far (meters). */
+const COMES = 80;
 const GATE_COMES = 40;
 
 /** A town that gets walls. */
 interface Site {
   square: Shack;
-  /** What is still missing, and who is on their way to build which (by player id). */
+  /** What is still missing, and who is on their way to build which (by player id), and until when that counts. */
   todo: WallOrder[];
-  taken: Map<number, WallOrder>;
+  taken: Map<number, { order: WallOrder; until: number }>;
 }
 
 const near = (w: WallOrder) => `${w.a.x},${w.a.z},${w.b.x},${w.b.z}`;
@@ -61,7 +64,7 @@ export class MasonLead {
   readonly sites = new Map<number, Site>();
   /** Until when the gates of a town stay closed, by the id of its square. */
   readonly alarms = new Map<number, number>();
-  /** Since when each town could do with walls, by the id of its square. */
+  /** Since when each town stands without a player at work on its walls, by the id of its square. */
   private readonly since = new Map<number, number>();
   /** Whether bots build walls (off: to measure what those do). */
   on = true;
@@ -93,11 +96,10 @@ export class MasonLead {
     for (const t of towns) {
       this.watch(t);
       if (!this.on) continue;
-      if (sim.shacks.filter((s) => isShop(s.kind) && s.owner >= 0 && within(s.pos, t.pos, TOWN_REACH)).length < WALL_SHOPS) {
-        // (Walls that are half up are finished.)
-        if (!this.sites.has(t.id)) this.since.delete(t.id);
-      } else if (!this.since.has(t.id)) this.since.set(t.id, sim.time);
-      if (sim.time - (this.since.get(t.id) ?? Infinity) >= PLAYERS_FIRST) this.plan(t);
+      if (!this.since.has(t.id)) this.since.set(t.id, sim.time);
+      if (sim.time - this.since.get(t.id)! < PLAYERS_FIRST) continue;
+      // (Walls that are half up are finished, also when a shop is lost meanwhile.)
+      if (this.sites.has(t.id) || sim.shacks.filter((s) => isShop(s.kind) && s.owner >= 0 && within(s.pos, t.pos, TOWN_REACH)).length >= WALL_SHOPS) this.plan(t);
     }
   }
 
@@ -191,15 +193,18 @@ export class Mason {
     if (this.gate) return true;
     const p = this.piece;
     if (p && (sim.time > p.until || this.lead.alarm(p.site.square) || this.lead.sites.get(p.site.square.id) !== p.site || !sim.shacks.includes(p.site.square) || !p.site.todo.some((o) => near(o) === near(p.order)) || me.coins < wallCost(p.order.gate) + KEEPS)) this.drop(5);
-    if (this.piece) return true;
+    if (this.piece) {
+      this.piece.site.taken.set(me.id, { order: this.piece.order, until: sim.time + CLAIM });
+      return true;
+    }
     if (!this.lead.sites.size || sim.time < this.restUntil) return false;
     for (const site of this.lead.sites.values()) {
-      if (!within(site.square.pos, me.pos, 120) || this.lead.alarm(site.square) || !sim.belongsTo(me, site.square.pos)) continue;
-      const taken = new Set([...site.taken.values()].map(near));
+      if (!within(site.square.pos, me.pos, COMES) || this.lead.alarm(site.square) || !sim.belongsTo(me, site.square.pos)) continue;
+      const taken = new Set([...site.taken].flatMap(([id, t]) => (id !== me.id && t.until > sim.time ? [near(t.order)] : [])));
       const open = site.todo.filter((o) => !taken.has(near(o)) && me.coins >= wallCost(o.gate) + KEEPS);
       if (!open.length) continue;
       const order = open.reduce((a, b) => (dist(wallMiddle(b), me.pos) < dist(wallMiddle(a), me.pos) ? b : a));
-      site.taken.set(me.id, order);
+      site.taken.set(me.id, { order, until: sim.time + CLAIM });
       this.piece = { site, order, until: sim.time + PIECE_PATIENCE + dist(wallMiddle(order), me.pos) / 3 };
       return true;
     }
@@ -222,7 +227,7 @@ export class Mason {
       if (other && other.by !== me.id && other.until > sim.time) continue;
       if (!best || wallDist(w, me.pos) < wallDist(best, me.pos)) best = w;
     }
-    if (best) lead.turning.set(best.id, { by: me.id, until: sim.time + 1 });
+    if (best) lead.turning.set(best.id, { by: me.id, until: sim.time + CLAIM });
     return best;
   }
 
@@ -241,6 +246,7 @@ export class Mason {
     if (!problem) {
       input.wall = p.order;
       input.face = heading(sub(wallMiddle(p.order), me.pos));
+      p.site.todo = p.site.todo.filter((o) => near(o) !== near(p.order));
       this.drop();
       return null;
     }

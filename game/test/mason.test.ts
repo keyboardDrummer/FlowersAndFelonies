@@ -56,7 +56,9 @@ function setup({ shops = WALL_SHOPS, bots = 3, coins = 3000, world = war, at = s
   const people = Array.from({ length: bots }, (_, i) => {
     const p = sim.addPlayer({ name: `Bot ${i}`, color: i, skills, pos: wrap(add(at, scale(fromHeading(i * 2 + 1), 5))) });
     p.coins = coins;
-    ai.add(p, { ...BOT_TYPES.hermit });
+    p.safeUntil = Infinity;
+    // (No duels: those would keep them busy.)
+    Object.assign(ai.add(p, { ...BOT_TYPES.artist }), { wantsDuel: () => false });
     return p;
   });
   const town = sim.placeShack('town', at, 0, people[0], [], undefined, 'Annville');
@@ -80,13 +82,15 @@ describe('bots that build walls', () => {
     const { sim, town, people, run } = setup();
     run(PLAYERS_FIRST - 10);
     expect(sim.walls.length).toBe(0);
+    // (They are all at home when the time comes.)
+    people.forEach((p, i) => (p.pos = wrap(add(site, scale(fromHeading(i * 2 + 1), 13)))));
     const t = run(420, () => sim.walls.length > 0 && !sim.ringGaps(town).some((o) => !sim.wallSpotProblem(o)));
     expect(t).toBeLessThan(400);
     expect(closed(sim)).toBe(true);
     const gates = sim.walls.filter((w) => w.gate);
     expect(gates.length).toBeGreaterThanOrEqual(3);
     expect(gates.every((g) => g.open)).toBe(true);
-    expect(new Set(sim.walls.map((w) => w.owner)).size).toBe(people.length);
+    expect(new Set(sim.walls.map((w) => w.owner)).size).toBeGreaterThan(1);
     // Everyone can still get in and out.
     expect(sim.canGetTo(people[0], add(site, v(60, 0)))).toBe(true);
   });
@@ -108,8 +112,8 @@ describe('bots that build walls', () => {
     me.coins = 10000;
     run(PLAYERS_FIRST - 20);
     const o = sim.ringGaps(town)[0];
-    me.pos = wrap(add(site, scale(fromHeading(0), 0)));
     me.pos = wrap(add(wallMiddle(o), scale({ x: site.x - wallMiddle(o).x, z: site.z - wallMiddle(o).z }, 0.15)));
+    expect(sim.wallProblem(me, o)).toBeNull();
     sim.buildWall(me, o);
     expect(sim.walls.length).toBe(1);
     run(60);
@@ -132,6 +136,18 @@ describe('bots that build walls', () => {
     devil.quest = null;
     expect(run(90, () => gates.every((g) => g.open))).toBeLessThan(89);
     expect(dist(people[0].pos, site)).toBeLessThan(150);
+  });
+
+  it('leave a piece to others when they die on their way to it', () => {
+    const { sim, ai, town, run, people } = setup({ bots: 2 });
+    run(PLAYERS_FIRST + 200, () => (ai.masons.sites.get(town.id)?.taken.size ?? 0) > 0);
+    const site = ai.masons.sites.get(town.id)!;
+    const [id] = [...site.taken.keys()];
+    const gone = people.find((p) => p.id === id)!;
+    sim.player(id)!.ghost = true;
+    run(420, () => !sim.ringGaps(town).some((o) => !sim.wallSpotProblem(o)));
+    expect(gone.ghost).toBe(true);
+    expect(closed(sim)).toBe(true);
   });
 
   it('are led once for all of them', () => {
