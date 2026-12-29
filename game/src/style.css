@@ -41,8 +41,9 @@ small, .small { color: #56644d; font-size: 12px; }
 
 #hud { display: none; position: fixed; inset: 0; pointer-events: none; z-index: 10; }
 #top { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 6px; }
-#status { background: rgba(255,253,246,0.92); padding: 8px 16px; border-radius: 10px; font-size: 15px; max-width: min(50vw, 640px); width: max-content; text-align: center; box-shadow: 0 2px 8px rgba(0,0,0,0.15); }
+#status { background: rgba(255,253,246,0.92); padding: 5px 14px; border-radius: 10px; font-size: 14px; max-width: min(50vw, 640px); width: max-content; text-align: center; box-shadow: 0 2px 8px rgba(0,0,0,0.15); }
 #status .warn { color: #c0392b; }
+#status .more { margin-left: 8px; opacity: 0.6; white-space: nowrap; }
 #compass { background: rgba(40,30,0,0.6); color: #ffe9a8; padding: 4px 12px; border-radius: 16px; display: none; font-weight: bold; }
 #compass .arrow { display: inline-block; margin-right: 8px; }
 #compass .none { font-weight: normal; }
