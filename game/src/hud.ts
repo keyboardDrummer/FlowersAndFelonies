@@ -1,3 +1,4 @@
+import { squarePrompt } from './guildPanel';
 import type { AnyBuilding } from './buildings';
 import type { MonumentDesign } from './sim/monuments';
 import { lookoutPrompt } from './lookout';
@@ -770,6 +771,7 @@ export class Hud {
     else if (sim.ballAt(me) && !sim.servable(me)) prompt = this.shopOpen() || me.scrying !== undefined ? '' : ballPrompt(sim, sim.ballAt(me)!, me);
     else if (sim.waypointBy(me) && !sim.servable(me))
       prompt = this.shopOpen() ? '' : upkeepPrompt(sim, sim.waypointBy(me)!, me);
+    else if (squarePrompt(sim, me) && !sim.servable(me)) prompt = this.shopOpen() ? '' : squarePrompt(sim, me);
     else if (sim.servable(me)) prompt = '<kbd>E</kbd>: get a ball · <kbd>Space</kbd>: jump into it';
     else if (me.pickTarget !== null) prompt = 'Picking…';
     else if (townGate && sim.gateToTurn(me)) {
@@ -778,7 +780,7 @@ export class Hud {
       prompt = townGate.open ? 'Gate open for everyone · <kbd>E</kbd>: only for the town' : 'Gate only for the town · <kbd>E</kbd>: open for everyone';
     } else if (townGate && !townGate.open && !townGate.ajar) {
       this.more = { page: 'walls', at: 'gates' };
-      prompt = `<span class="warn">Closed gate: only for ${escapeHtml(sim.squareAt(townGate.center)?.town ?? 'the town')}</span>`;
+      prompt = `<span class="warn">Closed gate: only for ${escapeHtml(sim.squareOf(townGate.center)?.town ?? 'the town')}</span>`;
     }
     else if (sim.pickableMushroom(me)) prompt = `Hold <kbd>E</kbd> for ${MUSHROOM_PICK_TIME} s: pick the mushroom, <b>+${this.pickedMushroomPay()}</b>`;
     else if (sim.growingFlowers().some((f) => sim.canSee(me, f) && dist(f.pos, me.pos) <= 1.6))

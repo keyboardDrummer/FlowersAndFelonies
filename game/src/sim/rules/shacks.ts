@@ -213,6 +213,10 @@ export class ShackRules extends OnSim {
     if (gate) s.gate = gate.id;
     const via = Object.fromEntries(roads.filter((r) => r.via.length).map((r) => [r.to.id, r.via]));
     if (Object.keys(via).length) s.via = via;
+    if (s.town && this.guildOf(p)) {
+      s.guild = p.guild;
+      this.tellGuild(p, `founded ${s.town}, a town of the guild`, p.guild!);
+    }
     if (s.kind === 'crystal' && order.fee !== undefined) s.fee = cleanFee(order.fee);
     const what = !roads.length ? '' : roads.length === 1 ? ' and a road' : ` and ${roads.length} roads`;
     this.log('build', `${p.name} ${town ? `founded ${town}: ${shackSpec(s.kind).article}` : `built ${shackSpec(s.kind).article}`}${what} (−${cost})`, 'good', [p.id], s.pos);

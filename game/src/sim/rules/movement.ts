@@ -141,6 +141,8 @@ export class MovementRules extends OnSim {
     this.stepScry(p);
     if (input.scry) this.scry(p, input.scry);
     if (input.stopScry) delete p.scrying;
+    if (input.say) this.say(p, input.say);
+    if (input.guild) this.orderGuild(p, input.guild);
     if (input.setFee !== undefined) this.setFee(p, input.setFee);
     if (input.donate) this.donate(p, input.donate);
     if (input.payUpkeep) this.payUpkeep(p, input.payUpkeep);

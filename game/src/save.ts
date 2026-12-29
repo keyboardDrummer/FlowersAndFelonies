@@ -186,11 +186,12 @@ export function parseSave(text: string): WorldSave {
  * What belongs together: if a save lacks part of it, or something in it, all of it stays as in a new game. `own` is what players
  * made or have: that is never thrown away, only what no longer exists (see MENDS).
  */
-const GROUPS: Record<ListName, 'own' | 'arenas' | 'curses' | 'deer' | 'flowers' | 'golf' | 'loose' | 'storms' | 'totems'> = {
+const GROUPS: Record<ListName, 'own' | 'arenas' | 'chats' | 'curses' | 'deer' | 'flowers' | 'golf' | 'loose' | 'storms' | 'totems'> = {
   absent: 'own',
   arrows: 'loose',
   bikes: 'own',
   blooms: 'flowers',
+  chats: 'chats',
   contracts: 'own',
   crates: 'own',
   crowns: 'arenas',
@@ -204,6 +205,7 @@ const GROUPS: Record<ListName, 'own' | 'arenas' | 'curses' | 'deer' | 'flowers' 
   glass: 'loose',
   golfBalls: 'golf',
   golfCourses: 'golf',
+  guilds: 'own',
   mushrooms: 'flowers',
   pigeons: 'arenas',
   pyramids: 'own',
@@ -216,7 +218,7 @@ const GROUPS: Record<ListName, 'own' | 'arenas' | 'curses' | 'deer' | 'flowers' 
 };
 type Group = (typeof GROUPS)[ListName];
 /** These do not depend on what the landscape is like. */
-const ANYWHERE: Group[] = ['own', 'curses', 'storms'];
+const ANYWHERE: Group[] = ['own', 'chats', 'curses', 'storms'];
 const LIST_NAMES = Object.keys(LISTS) as ListName[];
 
 export interface OpenWorld {

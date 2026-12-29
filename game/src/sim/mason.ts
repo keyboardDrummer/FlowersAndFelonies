@@ -231,7 +231,7 @@ export class Mason {
     let best: WallPiece | null = null;
     for (const w of sim.walls) {
       if (!w.gate || !within(me.pos, w.a, GATE_COMES) || !sim.decidesOn(me, w)) continue;
-      const square = sim.squareAt(w.center);
+      const square = sim.squareOf(w.center);
       if (!square || !!w.open !== lead.alarm(square)) continue;
       // (What a human wants with a gate of theirs is up to them.)
       if (sim.player(w.owner)?.isHuman || sim.player(square.owner)?.isHuman) continue;

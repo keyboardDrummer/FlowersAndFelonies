@@ -116,7 +116,7 @@ export class WallRules extends OnSim {
   // ---- whose it is -------------------------------------------------------------
 
   /** The square of the town a piece was built for, if one stands there still (or again). */
-  squareAt(this: Sim, center: Vec2): Shack | undefined {
+  squareOf(this: Sim, center: Vec2): Shack | undefined {
     return this.shacks.find((s) => s.kind === 'town' && within(s.pos, center, TOWN_REACH));
   }
 
@@ -125,7 +125,7 @@ export class WallRules extends OnSim {
     if (p.bones) return false; // (Skeletons are nobody's neighbors.)
     if (this.walls.some((w) => w.owner === p.id && within(w.center, center, 1))) return true;
     if (this.shacks.some((s) => s.owner === p.id && (isShop(s.kind) || s.kind === 'town') && within(s.pos, center, TOWN_REACH))) return true;
-    return !!p.village && p.village === this.squareAt(center)?.town;
+    return !!p.village && p.village === this.squareOf(center)?.town;
   }
 
   /** Whether a gate opens for someone wherever they stand. */
@@ -135,7 +135,7 @@ export class WallRules extends OnSim {
 
   /** Whether p decides about a piece: they built it, or the town square is theirs. */
   decidesOn(this: Sim, p: Player, w: WallPiece): boolean {
-    return !p.ghost && (w.owner === p.id || this.squareAt(w.center)?.owner === p.id);
+    return !p.ghost && (w.owner === p.id || this.squareOf(w.center)?.owner === p.id);
   }
 
   // ---- where one can walk ---------------------------------------------------------

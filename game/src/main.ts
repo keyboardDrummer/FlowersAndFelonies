@@ -10,7 +10,9 @@ import { ShackPanel } from './shack';
 import { DecorPanel } from './decor';
 import { CrystalBallPanel } from './crystalBall';
 import { MonumentPanel } from './monument';
+import { GuildChat } from './chat';
 import { TownPanel } from './town';
+import { GuildPanel } from './guildPanel';
 import { WaypointPanel } from './waypoint';
 import { RoadPlan } from './roadPlan';
 import { HORN_RANGE, isWaypoint } from './sim/shacks';
@@ -522,12 +524,19 @@ function run(
   music.owned = me.owned;
   if (!ownsTrack(me.owned, music.track)) music.setStation(music.station);
   let songsOwned = me.owned.filter((id) => track(id)).length;
-  const hud = new Hud(sim, me, view, () => shop.isOpen || shack.isOpen || monument.isOpen || town.isOpen || waypoint.isOpen || decor.isOpen || crystal.isOpen);
+  const hud = new Hud(sim, me, view, () => shop.isOpen || shack.isOpen || monument.isOpen || town.isOpen || waypoint.isOpen || decor.isOpen || crystal.isOpen || guild.isOpen);
   manual.about = () => hud.more;
   const crystal = new CrystalBallPanel(sim, me, input);
   const waypoint = new WaypointPanel(sim, me, input);
   const monument = new MonumentPanel(sim, me, input);
   const town = new TownPanel(sim, me);
+  const guild = new GuildPanel(sim, me, input, () => shop.isOpen || shack.isOpen || monument.isOpen || town.isOpen || waypoint.isOpen || decor.isOpen || crystal.isOpen);
+  guild.onOpen = () => {
+    hud.closeMenus();
+    input.stopPlacing();
+  };
+  const chat = new GuildChat(sim, me, input);
+  chat.onLine = () => music.play('chat');
   const decor = new DecorPanel(sim, me);
   monument.onOpen = town.onOpen = decor.onOpen = () => {
     hud.closeMenus();
@@ -803,6 +812,8 @@ function run(
     crystal.update();
     monument.update();
     town.update();
+    guild.update();
+    chat.update();
     decor.update();
     contracts.update();
     if (!cheated && !(debug.world as WorldPanel | undefined)?.keeper && !(debug.guest as Guest | undefined)?.world) saveWardrobe(me, sim.setAside(me));

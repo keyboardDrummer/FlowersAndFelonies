@@ -153,6 +153,8 @@ All zones are 320 × 320 m, alone and as a square of the mixed world. The start 
 | G | Sense your friends: whether they are in this game, and a compass to each of them (also T, then 4) |
 | B | Rituals (keep still): call for a duel with anyone or friends only (1/2), or during a duel sense your opponent; find the nearest devil, or the nearest bloom |
 | Y | Close to a storm: your kite up or down. One pulls a light storm along, a big storm takes four on one side |
+| Enter | Talk to everyone in your guild |
+| U | Your guild: who is in it, join one that is around, found one, or leave |
 | J | Contracts: take one that hangs here, or make one to protect or kill |
 | Z | Build (1 to 9: shacks, a waypoint, a teleporter, a monument, a town square; 0: decorations; -: a crystal ball; =: a watchtower; O: town walls): then F or click places it, the wheel or Z turns it, X cancels |
 | M | Music on or off |
@@ -444,12 +446,26 @@ Players build roads (`src/sim/roads.ts`) out of waypoints, which are buildings l
 | Teleporters | 1500 coins each. A waypoint that is also linked to one other teleporter, at any distance: hold E on it for 1.5 s. If one falls, the other can be linked to a new one. A devil gets +200 for one |
 | Bots | They lay roads from the middle of their villages: to games close by, and then a web of roads around the village, that reaches furthest towards the other towns, until the towns are joined. They walk along a road when that is quicker (seldom: see *Prices and villages* in `balanceGuide.md`). They put 30 coins at a time in their waypoints, and in those joined to their village, when less than 3 minutes are left. They do not use teleporters |
 
+### Guilds
+
+| What | How |
+| --- | --- |
+| A guild | A group of people with a name (at most 30 characters, no two the same). It may own towns, but does not need one. It ends when it has neither members (those who are away in a saved world count) nor towns (`src/sim/rules/guilds.ts`, `src/guildPanel.ts`) |
+| Founding | U, anywhere, for free, by someone in no guild. Towns they built that are of no guild become the guild's |
+| Joining | For free, within 8 m of a living, not sneaking member, or within 3.5 m of the middle of a town square of the guild (U, or E at the square). One guild at a time |
+| Bots | A bot that builds a town makes a guild of it. In Frozen Hell bots are in the guild that owns the village they belong to; elsewhere only the builder is |
+| Sides in Frozen Hell | Who is in a guild with a town there belongs to that town. Others belong to where they shop (`src/sim/rules/war.ts`) |
+| Chat | Enter: a line of at most 120 characters to everyone in your guild, wherever they are, also as a ghost (`src/chat.ts`). It fades after 12 s; while you type the last 10 stay. The last 30 of each guild are kept. One line per half second. Muting someone works on your own screen, for as long as the game lasts. The lines go to every browser in the game, which shows only those of your guild: not a place for secrets |
+| Horn | The horn of a watchtower within 45 m of a town square puts one line in the chat of the guild that owns it: how far and which way from the town to look |
+| Name tags | "your guild" stands behind the name of whoever is in your guild |
+
 ### Towns
 
 | Rule | Detail |
 | --- | --- |
 | Town square | 200 coins (`src/buildings/townSquare.ts`, `src/sim/rules/towns.ts`). Whoever builds it names the town: at most 24 characters, and no two towns have the same name. That is the only way a village gets a name |
 | Profit | Every shop within 20 m earns its owner 5% more on each sale, whoever built the square. Customers pay the same |
+| Owner | The guild of whoever builds the square, if any. It stays the guild's when the builder leaves the guild |
 | Distance | Town squares keep 50 m apart |
 | Roads | It is a waypoint too: roads run to it |
 | Coming down | 3 hits; lightning does it no harm. It has no upkeep. A devil gets 100. The name goes with it |
@@ -665,6 +681,7 @@ bird in flight, and it takes up to 0.8 s extra to line up the next one, so human
 - `src/sim/weapons.ts`, `src/shack.ts`, `src/render/weapons.ts`: the weapons and shield, what a shack sells, and the weapon models; `src/sim/shacks.ts`: what holds for every shack.
 - `src/sim/monuments.ts`, `src/monument.ts`, `src/render/monuments.ts`: monuments' numbers, their window and their model.
 - `src/sim/rules/crystalBalls.ts`, `src/crystalBall.ts`: looking into crystal balls, and their window.
+- `src/sim/rules/guilds.ts`, `src/guildPanel.ts`, `src/chat.ts`: who is in a guild, its window, and its chat.
 - `src/sim/rules/lookouts.ts`, `src/lookout.ts`, `src/render/lookouts.ts`: watchtowers: who is on one, the binoculars, the horn and its flares.
 - `src/sim/rules/waypoints.ts`, `src/waypoint.ts`: the upkeep of waypoints, and its window.
 - `src/buildings/`: every kind of building in a file of its own: its price and rules, what bots do with it, its place in the menus, on the map and in the manual, and what it sells; next to it (`.model.ts`) how it looks. To add a building, write those two files and add a line to `index.ts` and to `models.ts`.
