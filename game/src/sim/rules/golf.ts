@@ -18,6 +18,12 @@ import {
   wrap,
 } from '../math';
 import { shackBody } from '../shacks';
+import {
+  closestOn,
+  WALL_HALF,
+  WALL_HEIGHT,
+  WallPiece,
+} from '../walls';
 import { decorSpec } from '../decorations';
 import type { Sim, SimOptions } from '../sim';
 import { Obstacle, STREAM_HALF_WIDTH, World } from '../world';
@@ -198,11 +204,18 @@ export interface BallWay {
   end?: 'still' | 'lost' | 'in';
 }
 
+/** A piece of wall that stands in the way of a ball. */
+interface WallObstacle {
+  line: Pick<WallPiece, 'a' | 'b'>;
+  radius: number;
+  height: number;
+}
+
 /**
  * Moves a ball on by dt: through the air, off the ground and what stands on it, and rolling until it lies still, is in the
  * water or in the hole. Bots try their shots with this too, and guests move balls on with it between updates.
  */
-export function rollBall(w: World, b: Pick<GolfBall, 'pos' | 'y' | 'vel' | 'vy'>, dt: number, hole: Vec2 | null, solids: readonly Obstacle[] = []): BallWay {
+export function rollBall(w: World, b: Pick<GolfBall, 'pos' | 'y' | 'vel' | 'vy'>, dt: number, hole: Vec2 | null, solids: readonly (Obstacle | WallObstacle)[] = []): BallWay {
   const way: BallWay = {};
   const knock = (hit: BallWay['hit'], bounce: number) => {
     if (bounce > (way.bounce ?? 0)) Object.assign(way, { hit, bounce });
@@ -218,7 +231,8 @@ export function rollBall(w: World, b: Pick<GolfBall, 'pos' | 'y' | 'vel' | 'vy'>
     b.y += b.vy * h;
 
     // Things that stand in the way: off their side, or off their top when it comes from above.
-    for (const o of near) {
+    for (const thing of near) {
+      const o = 'line' in thing ? { ...thing, pos: closestOn(thing.line, b.pos) } : thing;
       const r = o.radius + GOLF_BALL_RADIUS;
       if (!within(b.pos, o.pos, r)) continue;
       const top = w.terrainAt(o.pos.x, o.pos.z) + topOf(w, o);
@@ -381,6 +395,7 @@ export class GolfRules extends OnSim {
       if (Math.abs(w.terrainAt(q.x, q.z) - h) > 0.75) return false;
     }
     return (
+      !this.wallNear(p, 9) && !this.walledIn(p) &&
       !this.shacks.some((s) => within(s.pos, p, 9)) && !this.decorNear(p, 4).length && !this.totems.some((t) => within(t.pos, p, 7)) && !this.fields.some((f) => within(f.arena.center, p, f.arena.radius + 3)) &&
       !this.golfCourses.some((c) => within(c.tee, p, 12) || within(c.flag, p, 12))
     );
@@ -601,14 +616,15 @@ export class GolfRules extends OnSim {
   }
 
   /** What a ball bounces off besides trees and boulders: buildings, posts and totems. */
-  golfSolids(this: Sim, near: Vec2): Obstacle[] {
-    const out = this.shacks.filter((s) => within(s.pos, near, 12)).map(shackBody);
+  golfSolids(this: Sim, near: Vec2): (Obstacle | WallObstacle)[] {
+    const out: (Obstacle | WallObstacle)[] = this.shacks.filter((s) => within(s.pos, near, 12)).map(shackBody);
     for (const f of this.fields) if (within(f.arena.center, near, 5)) out.push({ pos: f.arena.center, radius: 0.4 });
     for (const t of this.totems) if (within(t.pos, near, 5)) out.push({ pos: t.pos, radius: 0.5 });
     for (const d of this.decorNear(near, 5)) {
       const { radius, height } = decorSpec(d.kind);
       if (radius) out.push({ pos: d.pos, radius, height } as Obstacle);
     }
+    if (this.walls.length) for (const w of this.wallNet.near(near, 5)) if (!w.ajar) out.push({ line: w, radius: WALL_HALF, height: WALL_HEIGHT });
     return out;
   }
 
@@ -651,6 +667,9 @@ export class GolfRules extends OnSim {
   stepGolfBall(this: Sim, b: GolfBall, hole: Vec2 | null, dt: number): BallWay {
     const way = rollBall(this.world, b, dt, hole, this.golfSolids(b.pos));
     if (way.end === undefined && this.time - b.hitAt > ROLL_LIMIT) way.end = 'still';
+    // In a town that is closed to its owner it is as good as in the water.
+    const owner = way.end === 'still' ? this.player(b.owner) : undefined;
+    if (owner && !this.canGetTo(owner, b.pos)) way.end = 'lost';
     if (way.end) {
       b.state = way.end;
       b.vel = v(0, 0);

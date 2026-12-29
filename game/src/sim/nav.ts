@@ -6,12 +6,36 @@ import {
   wrapDZ,
 } from './math';
 import { PLAYER_RADIUS } from './constants';
+import type { WallNet } from './walls';
 import { World } from './world';
+
+const blocks = new WeakMap<World, Uint8Array>();
+
+/** Per square meter of a world: 1 where nobody can walk, because of the land: streams, boulders and trees. Worked out once. */
+export function landBlocks(world: World): Uint8Array {
+  let blocked = blocks.get(world);
+  if (blocked) return blocked;
+  const { sizeX: nx, sizeZ: nz, halfX, halfZ } = world;
+  blocked = new Uint8Array(nx * nz);
+  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) if (world.blocked(v(i - halfX, j - halfZ))) blocked[j * nx + i] = 1;
+  const circle = (c: Vec2, r: number) => {
+    for (let j = Math.floor(c.z - r); j <= Math.ceil(c.z + r); j++) {
+      for (let i = Math.floor(c.x - r); i <= Math.ceil(c.x + r); i++) {
+        if (Math.hypot(i - c.x, j - c.z) > r) continue;
+        blocked![((((j + halfZ) % nz) + nz) % nz) * nx + ((((i + halfX) % nx) + nx) % nx)] = 1;
+      }
+    }
+  };
+  for (const b of world.boulders) circle(b.pos, b.radius + PLAYER_RADIUS + 0.2);
+  for (const t of world.trees) circle(t.pos, t.trunkRadius + PLAYER_RADIUS);
+  blocks.set(world, blocked);
+  return blocked;
+}
 
 /**
  * Grid path finding for AI players, so they can cross the landscape: around
  * boulders and trees, over bridges, and never into a stream. The grid wraps
- * around with the map, so a path can cross the edge.
+ * around with the map, so a path can cross the edge. The land never changes; the walls that players build do (see WallNet).
  */
 export class NavGrid {
   readonly cell = 1;
@@ -20,7 +44,7 @@ export class NavGrid {
   readonly nz: number;
   private readonly halfX: number;
   private readonly halfZ: number;
-  /** 1 = blocked. */
+  /** 1 = blocked by the land. */
   private readonly blocked: Uint8Array;
   private readonly cost: Float32Array;
   private readonly g: Float32Array;
@@ -30,13 +54,17 @@ export class NavGrid {
   private readonly closed: Uint32Array;
   private stamp = 0;
 
-  constructor(world: World) {
+  constructor(
+    world: World,
+    /** The walls there are now, if any. */
+    private readonly walls: () => WallNet | null = () => null,
+  ) {
     this.halfX = world.halfX;
     this.halfZ = world.halfZ;
     this.nx = world.sizeX;
     this.nz = world.sizeZ;
     const N = this.nx * this.nz;
-    this.blocked = new Uint8Array(N);
+    this.blocked = landBlocks(world);
     this.cost = new Float32Array(N);
     this.g = new Float32Array(N);
     this.from = new Int32Array(N);
@@ -46,23 +74,10 @@ export class NavGrid {
       for (let i = 0; i < this.nx; i++) {
         const p = v(i - this.halfX, j - this.halfZ);
         const idx = j * this.nx + i;
-        if (world.blocked(p)) this.blocked[idx] = 1;
         // Steep ground costs more, so paths prefer the easy way around a hill.
         const dh = Math.abs(world.terrainAt(p.x + 1, p.z) - world.terrainAt(p.x - 1, p.z)) +
           Math.abs(world.terrainAt(p.x, p.z + 1) - world.terrainAt(p.x, p.z - 1));
         this.cost[idx] = 1 + dh * 0.6;
-      }
-    }
-    for (const b of world.boulders) this.blockCircle(b.pos, b.radius + PLAYER_RADIUS + 0.2);
-    for (const t of world.trees) this.blockCircle(t.pos, t.trunkRadius + PLAYER_RADIUS);
-  }
-
-  blockCircle(c: Vec2, r: number) {
-    for (let j = Math.floor(c.z - r); j <= Math.ceil(c.z + r); j++) {
-      for (let i = Math.floor(c.x - r); i <= Math.ceil(c.x + r); i++) {
-        if (Math.hypot(i - c.x, j - c.z) > r) continue;
-        const idx = this.index(i, j);
-        if (idx >= 0) this.blocked[idx] = 1;
       }
     }
   }
@@ -75,44 +90,63 @@ export class NavGrid {
   }
 
   isBlocked(p: Vec2) {
-    return this.blocked[this.index(p.x, p.z)] === 1;
+    const c = this.index(p.x, p.z);
+    return this.blocked[c] === 1 || !!this.walls()?.cells?.[c];
   }
 
-  /** Whether a straight walk from a to b stays on walkable cells. */
-  clearLine(a: Vec2, b: Vec2) {
+  /**
+   * Whether a straight walk from a to b stays on walkable cells. `shut`: the gates that are closed to who walks (left out: all of
+   * them; null: a ghost, whom no wall stops).
+   */
+  clearLine(a: Vec2, b: Vec2, shut?: ReadonlySet<number> | null) {
+    const cells = shut === null ? null : this.walls()?.cells;
     const d = dist(a, b);
     const steps = Math.ceil(d / 0.5);
     const dx = wrapDX(b.x - a.x);
     const dz = wrapDZ(b.z - a.z);
     for (let s = 1; s <= steps; s++) {
       const t = s / steps;
-      if (this.blocked[this.index(a.x + dx * t, a.z + dz * t)] === 1) return false;
+      const c = this.index(a.x + dx * t, a.z + dz * t);
+      if (this.blocked[c] === 1) return false;
+      const w = cells ? cells[c] : 0;
+      if (w && (w < 0 || !shut || shut.has(w))) return false;
     }
     return true;
   }
 
-  private nearestFree(p: Vec2): number {
+  /** The walkable cell closest to p, on the same side of any wall. */
+  private nearestFree(p: Vec2, shut?: ReadonlySet<number> | null): number {
+    const net = shut === null ? null : this.walls();
+    const cells = net?.cells;
+    const free = (c: number) => !this.blocked[c] && (!cells || !cells[c] || (cells[c] > 0 && !!shut && !shut.has(cells[c])));
     let idx = this.index(p.x, p.z);
-    if (idx >= 0 && !this.blocked[idx]) return idx;
+    if (free(idx)) return idx;
     for (let r = 1; r < 8; r++) {
       for (let dz = -r; dz <= r; dz++) {
         for (let dx = -r; dx <= r; dx++) {
           if (Math.max(Math.abs(dx), Math.abs(dz)) !== r) continue;
           idx = this.index(p.x + dx, p.z + dz);
-          if (idx >= 0 && !this.blocked[idx]) return idx;
+          if (free(idx) && !(cells && net!.between(p, v(Math.round(p.x) + dx, Math.round(p.z) + dz)))) return idx;
         }
       }
     }
     return -1;
   }
 
-  /** A* from a to b. Returns waypoints (smoothed), ending at b, or null if unreachable. */
-  findPath(a: Vec2, b: Vec2, maxExpand = 60000): Vec2[] | null {
-    if (this.clearLine(a, b)) return [b];
-    const start = this.nearestFree(a);
-    const goal = this.nearestFree(b);
+  /** A* from a to b. Returns waypoints (smoothed), ending at b, or null if unreachable. `shut`: see clearLine. */
+  findPath(a: Vec2, b: Vec2, shut?: ReadonlySet<number> | null, maxExpand = 60000): Vec2[] | null {
+    if (this.clearLine(a, b, shut)) return [b];
+    const start = this.nearestFree(a, shut);
+    const goal = this.nearestFree(b, shut);
     if (start < 0 || goal < 0) return null;
-    const { nx: n, nz } = this;
+    const { nx: n, nz, blocked } = this;
+    const built = shut === null ? null : this.walls()?.cells;
+    const stops = (c: number) => {
+      if (blocked[c] === 1) return true;
+      if (!built) return false;
+      const w = built[c];
+      return w !== 0 && (w < 0 || !shut || shut.has(w));
+    };
     const gx = goal % n;
     const gz = Math.floor(goal / n);
     const h = (x: number, z: number) => {
@@ -145,9 +179,9 @@ export class NavGrid {
           const x = (cx + dx + n) % n;
           const z = (cz + dz + nz) % nz;
           const nb = z * n + x;
-          if (this.blocked[nb]) continue;
+          if (stops(nb)) continue;
           // No cutting corners past blocked cells.
-          if (dx && dz && (this.blocked[cz * n + x] || this.blocked[z * n + cx])) continue;
+          if (dx && dz && (stops(cz * n + x) || stops(z * n + cx))) continue;
           const step = (dx && dz ? 1.414 : 1) * (this.cost[nb] + this.cost[cur]) * 0.5;
           const ng = this.g[cur] + step;
           if (this.seen[nb] === this.stamp && ng >= this.g[nb]) continue;
@@ -169,7 +203,7 @@ export class NavGrid {
     let i = 0;
     while (i < cells.length) {
       let j = cells.length - 1;
-      while (j > i && !this.clearLine(anchor, cells[j])) j--;
+      while (j > i && !this.clearLine(anchor, cells[j], shut)) j--;
       out.push(cells[j]);
       anchor = cells[j];
       i = j + 1;

@@ -56,6 +56,8 @@ const TIRED = 150;
 const REST = 60;
 /** Where it stands: this far from the edge, just outside the cloud. */
 const STAND = 3.5;
+/** From inside town walls, or for shops there, it takes this much longer (seconds): by a gate. */
+const BY_GATE = 15;
 const standAt = (s: Storm) => STORMS[s.kind].radius + STAND;
 
 interface Job {
@@ -112,7 +114,7 @@ export class Kiter {
     if (!shops.length) return false;
     const c = stormPos(s, sim.time);
     const room = STORMS[s.kind].radius + margin;
-    const left = Math.min(s.arrivesAt - sim.time, THREAT_SOON[s.kind]);
+    const left = Math.min(s.arrivesAt - sim.time, THREAT_SOON[s.kind] + (sim.walledIn(this.me.pos) ? BY_GATE : 0));
     for (let t = 0; t <= left + 5; t += 5) {
       const at = t === 0 ? c : stormPos(s, sim.time + Math.min(t, left));
       if (shops.some((x) => within(x.pos, at, room))) return true;
@@ -155,7 +157,7 @@ export class Kiter {
 
   private start(storm: Storm, way: number, mate?: number) {
     const { sim, me } = this;
-    const walk = (1.5 * dist(me.pos, stormPos(storm, sim.time))) / 4 + 5;
+    const walk = (1.5 * dist(me.pos, stormPos(storm, sim.time))) / 4 + 5 + (sim.walledIn(me.pos) ? BY_GATE : 0);
     this.job = { storm, way, aimAt: sim.time + AIM_EVERY, mate, patience: sim.time + walk + ALONE[storm.kind], until: sim.time + walk + TIRED };
   }
 

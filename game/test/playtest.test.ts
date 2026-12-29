@@ -34,6 +34,25 @@ describe('crouching playtest', () => {
   });
 });
 
+describe('town walls playtest', () => {
+  it('has a town with a gate and a gap that you can close', () => {
+    const sim = new Sim(new World(11), 5);
+    const test = startPlaytest('walls', sim, { humanName: 'Me', humanSkills: { sight: 4, sixthSense: 4, running: 4 }, humanTag: null });
+    const town = sim.shacks.find((s) => s.kind === 'town')!;
+    expect(sim.walls.filter((w) => w.gate).length).toBe(1);
+    expect(sim.walls.length).toBeGreaterThan(20);
+    expect(sim.walledIn(town.pos)).toBe(false);
+    for (const o of sim.ringGaps(town)) if (!sim.wallSpotProblem(o)) sim.placeWall(o, town.pos, test.me);
+    expect(sim.walledIn(town.pos)).toBe(true);
+    // Customers come in through the gate.
+    for (let t = 0; t < 50; t += DT) {
+      test.step(DT);
+      sim.step(DT);
+    }
+    expect(sim.shacks.filter((s) => s.owner === test.me.id).reduce((sum, s) => sum + s.sales, 0)).toBeGreaterThan(0);
+  });
+});
+
 describe('storm playtest', () => {
   it('brings a storm cloud over you', async () => {
     const { stormPos, STORMS } = await import('../src/sim/storm');

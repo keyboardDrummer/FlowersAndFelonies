@@ -171,6 +171,7 @@ export class ShackRules extends OnSim {
     // (Totems only ghosts can see do not count: that would give them away, and ghosts float through shacks.)
     const totems = this.totems.filter((t) => t.readyAt <= this.time && !ghostOnly(t.kind)).map((t) => t.pos);
     if (this.golfHere(c, shackRadius(what) + 3)) return 'a golf hole is here';
+    if (this.wallNear(c, BUILD_CLEAR + extra + 1)) return 'too close to a wall';
     if ([...markers, ...totems].some((m) => dist(m, c) < SHACK_GAP / 2 + extra)) return 'too close to a totem';
     const clear = BUILD_CLEAR + extra;
     if (w.obstaclesNear(c, clear).length > 0) return 'something is in the way';
@@ -210,6 +211,8 @@ export class ShackRules extends OnSim {
     p.coins -= cost;
     const s = this.placeShack(order.kind, at, order.turn, p, roads.map((r) => r.to.id), monument, town);
     if (gate) s.gate = gate.id;
+    const via = Object.fromEntries(roads.filter((r) => r.via.length).map((r) => [r.to.id, r.via]));
+    if (Object.keys(via).length) s.via = via;
     if (s.town && this.guildOf(p)) {
       s.guild = p.guild;
       this.tellGuild(p, `founded ${s.town}, a town of the guild`, p.guild!);

@@ -45,7 +45,7 @@ export class PickpocketRules extends OnSim {
     const rel = sub(p.pos, q.pos);
     const d = len(rel);
     const f = fromHeading(q.facing);
-    return d <= STEAL_RANGE && rel.x * f.x + rel.z * f.z < VIEW_COS * d;
+    return d <= STEAL_RANGE && rel.x * f.x + rel.z * f.z < VIEW_COS * d && !this.wallBetween(p.pos, q.pos);
   }
 
   /** Why p cannot steal from q, whose back they are at; null when they can. */

@@ -53,6 +53,12 @@ export const isWaypoint = (kind: ShackKind) => shackSpec(kind).roads;
 /** Which shack sells a weapon. */
 export const shackFor = (w: Weapon): ShackKind => (weaponClass(w) === 'bow' ? 'ranged' : 'melee');
 
+/** Where a road goes through a gate, and which way it goes there (a heading). */
+export interface GatePass {
+  at: Vec2;
+  turn: number;
+}
+
 export interface Shack {
   id: number;
   kind: ShackKind;
@@ -86,6 +92,8 @@ export interface Shack {
   monument?: Monument;
   /** A waypoint only: the older waypoints (ids) its builder ran a road to. Those that are gone no longer count. */
   links?: number[];
+  /** ...and the gates (in walls) that such a road goes through on its way there, by the id of the other waypoint. */
+  via?: Record<number, GatePass[]>;
   /** A waypoint only: coins players put in it for its upkeep that are not used yet, by player (id). Each has at least one. */
   upkeep?: { id: number; name: string; coins: number }[];
   /** A waypoint only: when it uses the next coin, or falls apart if there is none. */
