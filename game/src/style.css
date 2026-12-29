@@ -414,6 +414,7 @@ small, .small { color: #56644d; font-size: 12px; }
 .golf-power i { position: absolute; left: 0; right: 0; bottom: 0; }
 /* Decorations: which one to put down, and in which colour (see decor.ts). */
 #build-menu .decor { color: #c2459a; font-weight: bold; }
+#build-menu .walls { color: #7d776b; font-weight: bold; }
 .swatch { display: inline-block; width: 14px; height: 14px; border-radius: 50%; vertical-align: -2px; border: 1px solid rgba(0,0,0,0.35); }
 #decor { display: none; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(620px, calc(100vw - 32px)); max-height: 92vh; overflow: auto; box-sizing: border-box; background: rgba(255,253,246,0.97); border: 3px solid #e07ab8; border-radius: 16px; padding: 12px 18px 14px; box-shadow: 0 10px 40px rgba(90,60,0,0.35); pointer-events: auto; z-index: 20; animation: slide-in 0.2s ease-out; }
 #decor .head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }

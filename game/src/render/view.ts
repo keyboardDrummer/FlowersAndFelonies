@@ -1,7 +1,12 @@
 import type { MonumentLook } from './monuments';
 import * as THREE from 'three';
 import type { DecorOrder } from '../sim/decorations';
-import type { WallOrder } from '../sim/walls';
+import {
+  crossing,
+  WALL_HALF,
+  WALL_HEIGHT,
+  WallOrder,
+} from '../sim/walls';
 import { WallView } from './walls';
 import { EMOTE_TEXT, EMOTES } from '../sim/emotes';
 import { decorChips, decorModel, DecorView } from './decorations';
@@ -2401,6 +2406,16 @@ export class WorldView {
       if (disc < 0) continue;
       const hit = -b - Math.sqrt(disc);
       if (hit > 0 && hit < L * t) t = Math.max(0.25, (hit - 0.3) / L);
+    }
+    // And when a town wall is, unless it looks over the top.
+    if (this.sim.walls.length) {
+      const p = { x: target.x, z: target.z };
+      const q = { x: target.x + offset.x, z: target.z + offset.z };
+      for (const x of this.sim.wallNet.near(p, Math.hypot(offset.x, offset.z) + 1)) {
+        const at = crossing(x, p, q);
+        if (at === null || at > t || target.y + offset.y * at > w.terrainAt(p.x + offset.x * at, p.z + offset.z * at) + WALL_HEIGHT + 0.6) continue;
+        t = Math.max(0.12, at - (WALL_HALF + 0.4) / L);
+      }
     }
     this.camera.position.copy(target).add(offset.multiplyScalar(t));
     // Never below the hills.

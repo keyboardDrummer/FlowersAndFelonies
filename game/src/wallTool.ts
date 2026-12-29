@@ -59,7 +59,7 @@ export class WallTool {
     const gate = plan?.order?.gate ?? this.gate;
     const what = plan?.problem && !(plan.there && !plan.order)
       ? `<span class="warn">Not here: ${plan.problem}</span>`
-      : `hold <kbd>F</kbd>/click and walk: ${gate ? 'a gate' : 'wall'} for ◉ ${wallCost(gate || undefined)} a piece`;
+      : `Hold <kbd>F</kbd>/click and walk: ${gate ? 'a gate' : 'wall'} for ◉ ${wallCost(gate || undefined)} a piece`;
     const down = plan?.there && this.sim.decidesOn(this.me, plan.there) ? ' · <kbd>E</kbd>: take this one down' : '';
     return `${what} · <kbd>Z</kbd>: ${this.gate ? 'wall' : 'gate'}${down} · <kbd>X</kbd>: done`;
   }

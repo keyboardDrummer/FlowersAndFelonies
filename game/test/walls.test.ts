@@ -22,6 +22,7 @@ import {
 } from '../src/sim/sim';
 import {
   GATE_COST,
+  GATE_HP,
   WALL_COST,
   WALL_GRACE,
   WALL_RING,
@@ -233,6 +234,22 @@ describe('going through', () => {
 });
 
 describe('breaking walls', () => {
+  it('works with every blade, whose lunge stops at the wall and hurts nobody behind it', () => {
+    for (const weapon of ['sword', 'axe', 'spear', 'swordShield'] as const) {
+      const { sim, ann, bob, town } = setup();
+      const gate = ring(sim, town, ann)!;
+      gate.open = false;
+      bob.pos = at(EAST, WALL_RING + 1.2);
+      bob.item = bob.carried = weapon;
+      for (let t = 0; t < 6; t += DT) {
+        ann.pos = at(EAST, WALL_RING - 4);
+        press(sim, bob, { use: !bob.action, aim: -EAST, face: -EAST });
+      }
+      expect(ann.ghost).toBe(false);
+      expect(gate.hp).toBeLessThan(GATE_HP - 2);
+    }
+  });
+
   it('the gate is the weakest spot, takes a lone attacker a while, and pays nothing', () => {
     const { sim, ann, bob, town } = setup();
     const gate = ring(sim, town, ann)!;

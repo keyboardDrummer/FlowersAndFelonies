@@ -274,7 +274,9 @@ export class MovementRules extends OnSim {
   /** Moves a player, sliding along stream banks instead of walking into the water. */
   moveBy(this: Sim, p: Player, d: Vec2) {
     const w = this.world;
-    const full = add(p.pos, d);
+    let full = add(p.pos, d);
+    // (At once, not only after everyone moved: a blow lands from where its lunge ends.)
+    if (this.walls.length && !p.ghost && !this.aloft(p)) full = this.alongWalls(p.pos, full);
     if (!w.blocked(full)) p.pos = full;
     else if (!w.blocked(v(p.pos.x + d.x, p.pos.z))) p.pos = v(p.pos.x + d.x, p.pos.z);
     else if (!w.blocked(v(p.pos.x, p.pos.z + d.z))) p.pos = v(p.pos.x, p.pos.z + d.z);

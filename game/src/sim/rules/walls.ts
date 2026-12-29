@@ -246,7 +246,7 @@ export class WallRules extends OnSim {
     if (Math.abs(dist(at, square.pos) - WALL_RING) < 5) {
       // (Of those within reach that fit, the closest: so walking along the ring closes it.)
       for (const o of gaps.filter((x) => wallDist(x, at) < 5.5).sort((x, y) => wallDist(x, at) - wallDist(y, at)))
-        if (!this.fits(o)) {
+        if (!this.wallSpotProblem(o)) {
           order = o;
           break;
         }
@@ -256,7 +256,7 @@ export class WallRules extends OnSim {
       const from = ends.sort((x, y) => dist(x, at) - dist(y, at))[0];
       if (!from) {
         const blocked = gaps.find((o) => wallDist(o, at) < 2.7);
-        return { order: blocked ?? null, problem: (blocked && this.fits(blocked)) ?? 'point at the ring around the town, or at the end of a wall', there };
+        return { order: blocked ?? null, problem: (blocked && this.wallSpotProblem(blocked)) ?? 'point at the ring around the town, or at the end of a wall', there };
       }
       const to = [...ends, ...gaps.flatMap((o) => [o.a, o.b])].filter((e) => within(e, at, 1.6) && dist(e, from) >= WALL_MIN && dist(e, from) <= WALL_MAX).sort((x, y) => dist(x, at) - dist(y, at))[0];
       const way = sub(at, from);
@@ -264,7 +264,7 @@ export class WallRules extends OnSim {
     }
     order = { ...facingTown(order, square.pos), ...(gate || order.gate ? { gate: true as const } : {}) };
     // The piece that closes a ring without a gate is one.
-    if (!order.gate && !this.fits(order) && this.wallNet.wouldTrap(order)) order = { ...order, gate: true };
+    if (!order.gate && !this.wallSpotProblem(order) && this.wallNet.wouldTrap(order)) order = { ...order, gate: true };
     return { order, problem: this.wallProblem(p, order), there };
   }
 
@@ -275,7 +275,7 @@ export class WallRules extends OnSim {
     const cost = wallCost(o.gate);
     if (p.coins < cost) return `it costs ${cost} coins`;
     if (!within(p.pos, wallMiddle(o), WALL_REACH)) return 'too far away';
-    const bad = this.fits(o);
+    const bad = this.wallSpotProblem(o);
     if (bad) return bad;
     const { pos: center, town } = this.townFor(o)!;
     // Whoever built a piece can go through the gates: not something for a stranger to get for a few coins.
@@ -293,7 +293,7 @@ export class WallRules extends OnSim {
   }
 
   /** Why this piece cannot stand here, whoever builds it; null when it can. */
-  private fits(this: Sim, o: WallOrder): string | null {
+  wallSpotProblem(this: Sim, o: WallOrder): string | null {
     const w = this.world;
     const length = dist(o.a, o.b);
     const along = Array.from({ length: 9 }, (_, i) => add(o.a, scale(sub(o.b, o.a), i / 8)));

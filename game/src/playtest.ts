@@ -38,6 +38,7 @@ import {
   TELEPORTER_COST,
 } from './sim/shacks';
 import { Skills } from './sim/skills';
+import { ringGaps, WALL_RING, wallMiddle } from './sim/walls';
 import { HULL_UP, ZEPPELIN_PRICE } from './sim/zeppelin';
 import { AIDirector, BOT_TYPES, botType } from './sim/ai';
 import { DECOR_COLORS, DECORATIONS } from './sim/decorations';
@@ -121,6 +122,11 @@ export const PLAYTESTS: Playtest[] = [
     id: 'trade',
     label: 'Trading crates',
     help: 'Two towns with crates of goods on their squares, a road between them, and bots around who trade and rob. Take a crate (E) from the square next to you and bring it to the other town: the line at the top says what it pays. A bandit with an axe waits along the way. Your slingshot makes anyone with a crate drop it.',
+  },
+  {
+    id: 'walls',
+    label: 'Town walls',
+    help: 'Your town has walls and a gate, but for a gap in front of you. To close it, press Z, then =, point at the gap and hold F or the mouse button while you walk along it. Bots come in through the gate to shop. After a minute a devil with a sword comes for your shops: press E at your gate to close it to strangers, and he has to break it first.',
   },
   {
     id: 'war',
@@ -213,6 +219,8 @@ function setUp(id: string, sim: Sim, opts: PlaytestOptions): PlaytestRun {
       return shackTest(sim, opts);
     case 'roads':
       return roadTest(sim, opts);
+    case 'walls':
+      return wallTest(sim, opts);
     case 'contracts':
       return offersTest(sim, opts);
     case 'pickpocket':
@@ -441,6 +449,82 @@ function tradeTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
   bandit.carried = bandit.item = 'axe';
   me.pos = add(here.pos, v(0, 4));
   return { ...run, look: heading(sub(there.pos, me.pos)) };
+}
+
+// ---- town walls -------------------------------------------------------------------
+
+/** The devil comes after this long, and as long after he died or his quest was over (seconds). A shop he brought down is back after a while too. */
+const RAIDER_BACK = 60;
+const SHOP_BACK = 40;
+
+/** A town of yours with walls that have a gap, bots who shop there, and a devil after the shops. */
+function wallTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
+  const w = sim.world;
+  const rng = new Rng((Math.random() * 1e9) | 0);
+  const ai = new AIDirector(sim, (Math.random() * 1e9) | 0);
+  const kinds = ['boots', 'melee', 'fun'] as const;
+  // Where the ring has the most room.
+  let at = sim.findTotemSpot();
+  let most = -1;
+  for (let k = 0; k < 150 && most < 1; k++) {
+    const c = sim.findTotemSpot();
+    if (sim.spotProblem(c, 'town') || kinds.some((_, i) => sim.spotProblem(wrap(add(c, scale(fromHeading(i * 1.4), SQUARE))), 'melee'))) continue;
+    const trial = sim.placeShack('town', c, 0);
+    const pieces = sim.ringGaps(trial);
+    const room = pieces.filter((o) => !sim.wallSpotProblem(o)).length / ringGaps(c, [], []).length;
+    sim.shacks.splice(sim.shacks.indexOf(trial), 1);
+    if (room > most) [at, most] = [c, room];
+  }
+  const me = sim.addPlayer({ name: opts.humanName, color: 0xffc83d, skills: opts.humanSkills, isHuman: true, pos: add(at, v(0, 14)), tag: opts.humanTag ?? undefined });
+  me.coins = 3000;
+  me.carried = me.item = 'sword';
+  const town = sim.placeShack('town', at, 0, me);
+  const lost = new Map<string, number>();
+  const openShop = (i: number) => {
+    const spot = wrap(add(at, scale(fromHeading(Math.PI + (i - 1) * 1.4), SQUARE)));
+    sim.placeShack(kinds[i], spot, heading(sub(at, spot)), me);
+  };
+  kinds.forEach((_, i) => openShop(i));
+  // (South, in front of you, is the gap; the gate is to the east.)
+  let gate = false;
+  for (const o of sim.ringGaps(town).sort((a, b) => dist(wallMiddle(a), add(at, v(WALL_RING, 0))) - dist(wallMiddle(b), add(at, v(WALL_RING, 0))))) {
+    const plain = { a: o.a, b: o.b };
+    if (dist(wallMiddle(o), add(at, v(0, WALL_RING))) < 9) continue;
+    const first: boolean = !gate && !sim.wallSpotProblem({ ...plain, gate: true });
+    if (!first && sim.wallSpotProblem(plain)) continue;
+    sim.placeWall(first ? { ...plain, gate: true } : plain, at, me);
+    gate ||= first;
+  }
+  const [raider, ...rest] = botProfiles(9);
+  for (const b of rest) {
+    const p = sim.addPlayer({ name: b.name, color: b.color, skills: b.skills, pos: w.findLand(rng, at, 28, 50) });
+    p.coins = Math.floor(rng.range(200, 600));
+    ai.add(p, { ...b.personality, ...BOT_TYPES.socialite });
+  }
+  const devil = sim.addPlayer({ name: raider.name, color: raider.color, skills: raider.skills, pos: w.findLand(rng, at, 45, 60) });
+  ai.add(devil, { ...raider.personality, ...BOT_TYPES['lone wolf'] });
+  let backAt = 0;
+  return {
+    me,
+    look: 0,
+    step(dt) {
+      kinds.forEach((kind, i) => {
+        if (sim.shacks.some((s) => s.kind === kind && s.owner === me.id)) return void lost.delete(kind);
+        if (!lost.has(kind)) lost.set(kind, sim.time);
+        if (sim.time - lost.get(kind)! > SHOP_BACK) openShop(i);
+      });
+      if ((devil.ghost || !devil.quest) && !backAt) backAt = sim.time + RAIDER_BACK;
+      if (backAt && sim.time >= backAt) {
+        backAt = 0;
+        if (devil.ghost) devil.pos = w.findLand(rng, at, 45, 60);
+        devil.ghost = false;
+        devil.revengeOn = null;
+        devil.quest = { kind: 'devil', until: sim.time + 300, count: 0 };
+        devil.carried = devil.item = 'sword';
+      }
+      ai.update(dt);
+    },
+  };
 }
 
 // ---- villages at war --------------------------------------------------------------

@@ -419,7 +419,7 @@ export class Hud {
       SHACKS.filter((s) => s.key < 10).map(building).join('') +
       cell('0', 'decor', buildingTag({ sign: SIGNS.plant, color: DECOR_TILE }), '<span class="decor">decorations</span>', DECORATIONS[0].cost, `from ◉ ${DECORATIONS[0].cost}`) +
       SHACKS.filter((s) => s.key >= 10).map(building).join('') +
-      cell('=', 'walls', buildingTag({ sign: SIGNS.wall, color: WALL_TILE }), 'town walls', WALL_COST, `◉ ${WALL_COST} a piece`) +
+      cell('=', 'walls', buildingTag({ sign: SIGNS.wall, color: WALL_TILE }), '<span class="walls">town walls</span>', WALL_COST, `◉ ${WALL_COST} a piece`) +
       '</div><p class="about"></p><p class="small">More about prices, upkeep, storms and roads: <kbd>H</kbd>, under <i>Shacks</i>.</p>';
     if (html !== this.buildMenuHtml) this.buildMenu.innerHTML = this.buildMenuHtml = html;
     this.drawBuildAbout();
