@@ -27,7 +27,7 @@ import {
 } from './sim/sim';
 import { AIDirector, Personality } from './sim/ai';
 import { Rng } from './sim/math';
-import { balanceBots, MIXED_PUBLIC_PLAYERS, PUBLIC_PLAYERS } from './sim/roster';
+import { balanceBots, playersIn } from './sim/roster';
 import { isValidBuild, SeekKind, Skills } from './sim/skills';
 import { sanitizeWardrobe, Wardrobe } from './sim/cosmetics';
 import { DEER_SPEED } from './sim/herding';
@@ -38,7 +38,7 @@ import {
   OrderName,
   ORDERS,
 } from './sim/rules';
-import { WorldId, Zone } from './sim/zones';
+import { WorldId, Zone, zoneOf } from './sim/zones';
 import {
   Frame,
   frameBytes,
@@ -98,7 +98,7 @@ const BACKLOG_STOP = 1024 * 1024;
 
 export const privatePeerId = (code: string) => ID_PREFIX + code;
 /**
- * Players in a public game: PUBLIC_PLAYERS, or ?publicSize=N in the page URL (for trying things out
+ * Players in a public game: as many as its world has (playersIn), or ?publicSize=N in the page URL (for trying things out
  * with few browsers; such games are separate from the normal ones).
  */
 export function publicSize(world?: WorldId): number {
@@ -107,7 +107,7 @@ export function publicSize(world?: WorldId): number {
 }
 
 /** Players in a public game of this world, unless the page URL says otherwise: more in the bigger mixed world. */
-export const usualPublicSize = (world?: WorldId) => (world === 'mixed' ? MIXED_PUBLIC_PLAYERS : PUBLIC_PLAYERS);
+export const usualPublicSize = (world?: WorldId) => playersIn(zoneOf(world));
 
 /** Public game n (1, 2, ...) of a zone, in this build. Every zone has public games of its own. */
 export function publicPeerId(zone: WorldId, n: number, size = usualPublicSize(zone)) {

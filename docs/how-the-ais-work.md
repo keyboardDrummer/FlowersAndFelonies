@@ -137,7 +137,7 @@ Every bot has a favorite zone, and is only in games there and in the mixed world
 | Midland | 10 | 10 | 10 | 5 | 5 |
 | Frozen Hell | 13 | 13 | 6 | 5 | 3 |
 
-Joost and Noor favor the Meadows, Bram and Fenna Midland, and Ilse and Tijs Frozen Hell. The mixed world has the bots of its four squares (Midland is there twice). Each starts in its favorite zone, but after that it goes where it likes.
+Joost and Noor favor the Meadows, Bram and Fenna Midland, and Ilse and Tijs Frozen Hell. The mixed world has the bots of its four squares (Midland is there twice). Each starts in its favorite zone, and in the square where it starts it stays: it looks for games, flowers, deer and totems only there. Shops, duels, chases, gangs and storms may take it across a border, after which it goes back. Bots spend about 87% of their time in their own square, so each square is about as busy as that zone on its own.
 
 ## Talking to humans
 
@@ -303,9 +303,9 @@ Bots cross the landscape with a path finder on a 1 m grid. It avoids boulders, t
 
 ## Where bots come from
 
-- **Solo game.** The start screen offers up to 100 bots (in the mixed world, that many for each of its four squares, but at most 100 in all). They start at random places on dry land across the map, in the mixed world within their favorite zone. Bigger crowds get more revival totems (5, plus 1 per 8 bots). (Markets are shacks: see above for when bots build them.)
-- **Public game.** A public game always holds 40 players. Bots fill the places humans do not take: each human who joins replaces one bot, and each human who leaves brings one back.
+- **Solo game.** The start screen offers up to 100 bots (in the mixed world, that many for each of its four squares, but at most 160 in all). They start at random places on dry land across the map, in the mixed world within their favorite zone. Bigger crowds get more revival totems (5, plus 1 per 8 bots). (Markets are shacks: see above for when bots build them.)
+- **Public game.** A public game always holds 40 players, and one of the mixed world 160: 40 for each of its squares. Bots fill the places humans do not take: each human who joins replaces one bot, and each human who leaves brings one back.
 - **Savings.** When a new game starts, about one in five bots, picked at random (always at least one), has 700 to 1800 coins; the others have none. So some build a shop in the first minutes, and a town may follow. Bots that come in later, for a human who left, have no savings (`SAVERS` and `SAVINGS` in `game/src/sim/roster.ts`).
-- **Which bot leaves.** The one furthest from any human, preferring bots that are not in a game or on a quest.
-- **Where a new bot appears.** Of six random spots (in the mixed world, in its favorite zone), the one furthest from any human, so nobody sees it pop up.
+- **Which bot leaves.** In the mixed world one from the fullest square. The one furthest from any human, preferring bots that are not in a game or on a quest.
+- **Where a new bot appears.** Of six random spots (in the mixed world, in the emptiest square), the one furthest from any human, so nobody sees it pop up.
 - **Host changes.** The bots run on the hosting player's computer. When the host leaves and another player takes over, the bots carry on with the same personalities. A bot whose personality was lost gets a type by its player number and a reflex of 0.7.

@@ -9,7 +9,6 @@ import {
 } from '../src/sim/math';
 import { Sim } from '../src/sim/sim';
 import { World } from '../src/sim/world';
-import { zoneOf } from '../src/sim/zones';
 
 // The shortcuts in the simulation must give exactly what the plain way gives, or seeded games play out differently.
 describe('shortcuts', () => {
@@ -44,7 +43,7 @@ describe('shortcuts', () => {
 
   it('a game wraps around its own map, also when another world was made in between', () => {
     const world = new World(7);
-    const small = new World(5, undefined, zoneOf('start'));
+    const small = new World(5, 130);
     expect(small.sizeX).not.toBe(world.sizeX);
     new Sim(world, 3);
     expect(wrapPeriodX()).toBe(world.sizeX);
