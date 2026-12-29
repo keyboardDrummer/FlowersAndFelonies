@@ -4,6 +4,8 @@ export interface Vec2 {
 }
 
 export const v = (x: number, z: number): Vec2 => ({ x, z });
+/** Whether this is a position at all (it may come out of a file). */
+export const isPos = (x: unknown): x is Vec2 => Number.isFinite((x as Vec2 | undefined)?.x) && Number.isFinite((x as Vec2 | undefined)?.z);
 
 // ---- the wrap-around world ---------------------------------------------------
 // The map is a torus: walk off the east edge and you come back in from the west,

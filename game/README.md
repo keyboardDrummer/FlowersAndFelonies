@@ -47,8 +47,33 @@ The host's browser runs the game, including the AI players. Guests connect to th
 WebRTC ([PeerJS](https://peerjs.com/)), send their input 30 times a second, and receive the game state: all of
 it when they join, then only what changed, 20 times a second (10 with more than 30 players, fewer when the
 host's upload cannot keep up). The landscape is not sent: every browser generates it from the same seed. Up
-to 12 players fit in a private game; if its host closes the tab, the game ends.
+to 12 players fit in a private game; if its host closes the tab, the game ends, unless it is a saved world.
 While the host's tab is in the background the game stands still, and the guests see that it is paused.
+
+### Saved worlds
+
+The host of a private game can click **Save this world** and give it a name. From then on it saves itself, every 15
+seconds and when the tab closes, and the start screen lists it under **Your worlds**. It stands still while nobody hosts it.
+
+- A save (`src/save.ts`) holds the state that guests are sent, with the numbers in full, the id counters, the bots'
+  personalities, and the fields that the rules list in `kept`. The landscape comes from the seed.
+- It survives updates of the game. Opening one starts a new game in the same landscape and puts the save over it: what the save
+  lacks stays as in the new game, and what no longer exists is left out (`mends` in the rules). If the generator now
+  makes another landscape, the games, totems and flowers start afresh, what players built stays where it is, and
+  everyone is put on dry land. A save from another version is played for a moment on the side first.
+- Every format there ever was has an example in `test/saves`, which must always load. **If you change what a save holds**: something
+  new with a sensible default needs nothing; anything else needs a `mends`, or a new `SAVE_FORMAT` with a step in `UPDATES`.
+- Worlds are kept in the browser, in IndexedDB (`src/worldStore.ts`): 70 to 130 kB each, 320 kB for the mixed world. A closing tab has no
+  time for that, so it leaves its last state in localStorage, which is moved to IndexedDB the next time. The save that a world was last
+  opened from is kept too, and one that cannot be opened is never overwritten. Only one tab can have a world open. Browsers can clear all this (Safari after a week without a visit), so the game asks them not to,
+  and a world can be downloaded as a file and loaded on another computer. Previews of pull requests have worlds of their own.
+- Coins and clothes stay in their world: from the first save on, they do not go to your other games, and whoever joins later starts with 0 coins.
+- The invite link stays the same. Once friends were invited, the world opens for them by itself whenever its host continues it.
+- Friends come back as the same players. The host gives each a random secret for that world (`src/secrets.ts`), sent to nobody else; their browser
+  keeps it, and the save has only a hash. The client id and the friend tag prove nothing, as all guests see them.
+- A member who is not there (`src/sim/rules/members.ts`) is out of the game, but the host keeps them as they were. What they did with others (a duel, contracts,
+  goods they carried, a quest) ends as for anyone who leaves. Their buildings stay; upkeep comes out of their coins, and what their shops earn goes to them. Use
+  `account(id)` for whoever pays or earns, and `belongs(id)` to ask whether an owner is still around; `player(id)` is only for who is there.
 
 ### Who hosts a public game
 
@@ -613,6 +638,7 @@ bird in flight, and it takes up to 0.8 s extra to line up the next one, so human
 - `src/sim/rules/waypoints.ts`, `src/waypoint.ts`: the upkeep of waypoints, and its window.
 - `src/buildings/`: every kind of building in a file of its own: its price and rules, what bots do with it, its place in the menus, on the map and in the manual, and what it sells; next to it (`.model.ts`) how it looks. To add a building, write those two files and add a line to `index.ts` and to `models.ts`.
 - `src/net.ts`: browser-hosted multiplayer over WebRTC.
+- `src/save.ts`, `src/worldStore.ts`, `src/keeper.ts`, `src/worlds.ts`, `src/secrets.ts`: saved worlds: what is in a save, where it is kept, when it is written, what you see of it, and how friends are known again.
 - `src/audio.ts`: generated music and sound effects (Web Audio, no audio files). Each song is a style (chords, scale, instruments, drum patterns) in `src/songs.ts`; the music speeds up and adds drums during a hunt, and gets more urgent in the last 15 seconds of your own hunt.
 - `src/hud.ts`, `src/input.ts`, `src/main.ts`: overlay, controls and the game loop.
 - `test/sim.test.ts`, `test/pigeons.test.ts`, `test/shop.test.ts`: rule tests and headless AI games (`npm test`).

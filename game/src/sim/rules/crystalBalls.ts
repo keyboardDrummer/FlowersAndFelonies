@@ -42,7 +42,7 @@ export class CrystalBallRules extends OnSim {
 
   /** What a look costs p: nothing in their own ball, or when its owner has left the game and nobody could be paid. */
   scryCost(this: Sim, p: Player, s: Shack): number {
-    return s.owner === p.id || !this.player(s.owner) ? 0 : feeOf(s);
+    return s.owner === p.id || !this.belongs(s.owner) ? 0 : feeOf(s);
   }
 
   /** p pays the owner of the ball they stand at, and sees the map in it until they walk away or stop. */
@@ -53,7 +53,7 @@ export class CrystalBallRules extends OnSim {
     if (cost > o.fee || p.coins < cost) return;
     p.scrying = s.id;
     if (!cost) return;
-    this.takeCoins(p, this.player(s.owner)!, cost);
+    this.takeCoins(p, this.account(s.owner)!, cost);
     s.sales += cost;
     s.earned += cost;
     this.log('scry', `${p.name} looked into ${s.ownerName}'s crystal ball (+${cost} for ${s.ownerName})`, 'info', [p.id, s.owner], s.pos);

@@ -33,6 +33,8 @@ export class MushroomRules extends OnSim {
     mushrooms: 'shared',
   } as const;
 
+  static readonly kept = ['nextMushroomAt'];
+
   /** Mushrooms: a few at a time, each one close to a tree (see mushrooms.ts). */
   readonly mushrooms: Mushroom[] = [];
   /** When the next mushroom may come up in each strip of the world (one at a time, MUSHROOM_DELAY apart). */
