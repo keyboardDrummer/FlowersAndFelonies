@@ -599,6 +599,7 @@ function run(
         : e.type === 'decor' ? (byMe || close(e.at, 25) ? 'stick' : null)
         : e.type === 'decorDown' ? (byMe || close(e.at, 35) ? 'crack' : null)
         : e.type === 'donate' ? (byMe ? 'arm' : mine ? 'loot' : null)
+        : e.type === 'horn' ? (close(e.at, HORN_RANGE) ? 'warHorn' : null)
         : e.type === 'scry' ? (byMe ? 'sense' : mine ? 'loot' : null)
         : e.type === 'upkeep' ? (byMe ? 'arm' : null)
         : e.type === 'upkeepBack' ? (byMe ? 'loot' : null)
@@ -751,6 +752,7 @@ const PIGEON_AIM_HELP = 0.12;
  *   deer) is closest to your line of aim, at chest height.
  */
 function withAim(sim: Sim, me: Player, view: WorldView | null, i: PlayerInput): PlayerInput {
+  i = lookout.apply(sim, me, view, i);
   i = swing.apply(sim, me, view, i, STEP);
   if (view) view.golfShot = swing.shot;
   if (i.golfCharge) return i;

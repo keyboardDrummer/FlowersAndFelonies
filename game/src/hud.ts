@@ -1,5 +1,6 @@
 import type { AnyBuilding } from './buildings';
 import type { MonumentDesign } from './sim/monuments';
+import { lookoutPrompt } from './lookout';
 import {
   DECOR_COLORS,
   DECOR_MAX,
@@ -315,7 +316,7 @@ export class Hud {
       } else if (e.code === 'KeyZ') this.setBuildMenu(!this.buildMenuOpen);
       else if (this.buildMenuOpen) {
         if (e.code === 'Escape') this.setBuildMenu(false);
-        const n = e.code === 'Minus' || e.code === 'NumpadSubtract' ? '-' : /^(?:Digit|Numpad)([0-9])$/.exec(e.code)?.[1];
+        const n = e.code === 'Minus' || e.code === 'NumpadSubtract' ? '-' : e.code === 'Equal' || e.code === 'NumpadAdd' ? '=' : /^(?:Digit|Numpad)([0-9])$/.exec(e.code)?.[1];
         const b = n ? this.buildMenu.querySelector<HTMLButtonElement>(`button[data-key="${n}"]`) : null;
         if (b && !b.disabled) this.chooseBuild(b.dataset.kind as BuildChoice);
       }
@@ -401,7 +402,7 @@ export class Hud {
       `<div class="cell" data-about="${kind}"><button data-key="${key}" data-kind="${kind}"${coins < cost ? ' disabled' : ''}><kbd>${key}</kbd>${icon}<span class="label">${name}<span class="price">${price}</span></span></button></div>`;
     // One that comes in sizes says in its window how much it takes.
     const building = (s: AnyBuilding) =>
-      cell(s.key < 10 ? `${s.key}` : '-', s.id, buildingTag(s), shackName(s.id), s.sized ? 0 : s.cost, `${s.sized ? 'from ' : ''}◉ ${s.cost}${s.roads ? '+' : ''}`);
+      cell(s.key < 10 ? `${s.key}` : s.key === 10 ? '-' : '=', s.id, buildingTag(s), shackName(s.id), s.sized ? 0 : s.cost, `${s.sized ? 'from ' : ''}◉ ${s.cost}${s.roads ? '+' : ''}`);
     const html =
       '<div class="title">Build <small><kbd>Z</kbd> closes</small></div><div class="grid">' +
       // (0 is for the decorations; the key after it for the tenth building.)
@@ -948,7 +949,8 @@ export class Hud {
     // A bike or a zeppelin: what X does, next to what E does here.
     const riding = me.ride ? sim.bike(me.ride.vehicle) : undefined;
     const ship = me.ride ? sim.zeppelin(me.ride.vehicle) : undefined;
-    if (me.ride && riding) {
+    if (me.ride && me.ride.vehicle < 0) prompt = lookoutPrompt(sim, me, this.view.spyTarget());
+    else if (me.ride && riding) {
       const left = riding.until - sim.time;
       const lasts = `the bike lasts ${left < 10 ? `<span class="warn">${fmt(left)}</span>` : fmt(left)}`;
       prompt =
@@ -966,6 +968,7 @@ export class Hud {
     } else if (!me.ritual && !this.placing && !this.shopOpen()) {
       const at = sim.boardable(me);
       const up = at ? undefined : sim.boardableZeppelin(me);
+      if (!at && !up && sim.climbable(me)) prompt = `${prompt ? `${prompt} · ` : ''}<kbd>X</kbd> climbs the watchtower`;
       if (up) {
         const whose = up.zeppelin.owner === me.id ? 'your zeppelin' : `${escapeHtml(up.zeppelin.ownerName)}'s zeppelin`;
         const what = up.seat === 'driver' ? `<kbd>X</kbd> climbs up to steer ${whose}` : `<kbd>X</kbd> climbs aboard ${whose}`;
@@ -1830,7 +1833,7 @@ export class Hud {
 /** What F does with what you hold. */
 function attackHint(sim: Sim, me: Player): string {
   if (me.crate !== null) return '<span class="warn">you cannot attack with a crate in your hands: put it down with <kbd>E</kbd></span>';
-  if (!sim.handsFree(me)) return `<span class="warn">you cannot attack while ${sim.zeppelin(me.ride!.vehicle) ? 'steering or on the ladder' : 'riding: get off with <kbd>X</kbd>'}</span>`;
+  if (!sim.handsFree(me)) return `<span class="warn">you cannot attack while ${me.ride && me.ride.vehicle < 0 ? 'on the ladder or looking through the binoculars' : sim.zeppelin(me.ride!.vehicle) ? 'steering or on the ladder' : 'riding: get off with <kbd>X</kbd>'}</span>`;
   const cls = weaponClass(me.item);
   if (sim.aloft(me) && cls !== 'bow') return '<span class="warn">nobody is in reach from up here: bring a bow, or the slingshot</span>';
   if (!cls) return '';

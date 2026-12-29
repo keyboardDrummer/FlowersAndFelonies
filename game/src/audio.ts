@@ -22,6 +22,7 @@ export type Sfx =
   | 'bell'
   | 'bikeCrash'
   | 'horn'
+  | 'warHorn'
   | 'puncture'
   | 'zeppelinCrash'
   | 'pick'
@@ -592,6 +593,13 @@ export class Music {
       case 'horn':
         // A ship's horn, deep and proud.
         for (const n of [41, 48, 53]) tone(n, 0, 1.1, 'sawtooth', 0.05);
+        break;
+      case 'warHorn':
+        // A cow horn from a tower: two calls that swell and rise.
+        [0, 0.75].forEach((d) => {
+          tone(45, d, 0.22, 'sawtooth', 0.06);
+          for (const n of [52, 59]) tone(n, d + 0.16, d ? 1.3 : 0.5, 'sawtooth', 0.06);
+        });
         break;
       case 'puncture':
         // An arrow through canvas, and air hissing out.

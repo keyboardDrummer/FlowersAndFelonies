@@ -33,11 +33,12 @@ import {
   Vec2,
   wrap,
 } from '../math';
-import { extraRoom, shackBody } from '../shacks';
+import { extraRoom, shackBody, TOWER_LADDER_SECONDS } from '../shacks';
 import type { Sim } from '../sim';
 import { sprintSpeed } from '../skills';
 import { ZEPPELIN_LADDER_SECONDS, ZEPPELIN_PRICE } from '../zeppelin';
 import { staminaCap } from './movement';
+import { towerRide } from './lookouts';
 import { OnSim } from './onSim';
 import type { Player, PlayerInput } from './types';
 
@@ -76,10 +77,10 @@ export class BikeRules extends OnSim {
     return !!p.ride && p.ride.vehicle === q.ride?.vehicle;
   }
 
-  /** Whether a player's hands are free to attack: not while driving a bike or steering a zeppelin, nor while getting on or off one, nor with a crate in them. */
+  /** Whether a player's hands are free to attack: not while driving a bike or steering a zeppelin, nor while getting on or off one, nor with binoculars or a crate in them. */
   handsFree(this: Sim, p: Player): boolean {
     if (p.crate !== null) return false;
-    return !p.ride || (p.ride.seat === 'passenger' && p.ride.phase === 'riding');
+    return !p.ride || (p.ride.seat === 'passenger' && p.ride.phase === 'riding' && !p.ride.spying);
   }
 
   canBuyVehicle(this: Sim, p: Player, kind: VehicleKind): boolean {
@@ -129,22 +130,24 @@ export class BikeRules extends OnSim {
     return { ...pos };
   }
 
-  /** Starts getting on the bike at hand (or else up a zeppelin's ladder), or off the one you are on. While still getting on, it calls that off. */
+  /** Starts getting on the bike at hand (or else up the ladder of a zeppelin or a watchtower), or off the one you are on. While still getting on, it calls that off. */
   mount(this: Sim, p: Player) {
     const t = this.time;
     if (p.ride) {
       const z = this.zeppelin(p.ride.vehicle);
       if (p.ride.phase === 'on') p.ride = null;
       else if (p.ride.phase === 'riding' && (!z || this.canLeave(z))) {
-        p.ride = { ...p.ride, phase: 'off', start: t, end: t + (z ? ZEPPELIN_LADDER_SECONDS : BIKE_OFF_SECONDS) };
+        p.ride = { ...p.ride, phase: 'off', start: t, end: t + (z ? ZEPPELIN_LADDER_SECONDS : p.ride.vehicle < 0 ? TOWER_LADDER_SECONDS : BIKE_OFF_SECONDS), spying: undefined };
         p.action = null;
       }
       return;
     }
     const at = this.boardable(p);
     const up = at ? undefined : this.boardableZeppelin(p);
+    const climb = at || up ? undefined : this.climbable(p);
     if (at) p.ride = { vehicle: at.bike.id, seat: at.seat, phase: 'on', start: t, end: t + BIKE_ON_SECONDS };
     else if (up) p.ride = { vehicle: up.zeppelin.id, seat: up.seat, place: up.place, phase: 'on', start: t, end: t + ZEPPELIN_LADDER_SECONDS };
+    else if (climb) p.ride = { vehicle: towerRide(climb.tower), seat: 'passenger', place: climb.place, phase: 'on', start: t, end: t + TOWER_LADDER_SECONDS };
     else return;
     p.action = null;
     p.combo = null;
@@ -166,7 +169,8 @@ export class BikeRules extends OnSim {
     const regen = p.boots === 'sprint' ? sprintBootRegen(sprintSpeed(p.skills)) : pedalling ? 0 : p.boots === 'plain' ? PLAIN_REGEN : RUNNER_REGEN;
     p.stamina = Math.min(staminaCap(p), p.stamina + regen * dt);
     const z = this.zeppelin(r.vehicle);
-    if (z) this.stepAboard(p, r, z, move, dt);
+    if (r.vehicle < 0) this.stepLookout(p, r, input);
+    else if (z) this.stepAboard(p, r, z, move, dt);
     else if (!bike) p.ride = null;
     else if (r.phase === 'on') this.getOn(p, r, bike, dt);
     else {

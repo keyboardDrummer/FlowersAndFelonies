@@ -207,7 +207,7 @@ export class TotemRules extends OnSim {
     // A survival being gathered draws the eye, and so does a devil totem where others wait: it is seen from much further.
     const range = totemSightRange(p.skills);
     if (t.readyAt <= this.time && within(p.pos, t.pos, 3 * range) && (t.gatherUntil !== undefined || this.packWaiting(t).some((q) => q !== p))) return true;
-    return t.readyAt <= this.time && within(p.pos, t.pos, range);
+    return t.readyAt <= this.time && (within(p.pos, t.pos, range) || this.spies(p, t.pos));
   }
 
   useTotem(this: Sim, p: Player, t: Totem) {
