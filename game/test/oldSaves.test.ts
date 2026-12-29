@@ -21,7 +21,7 @@ for (const [file, text] of Object.entries(examples))
   it(`${file} still opens, with all that its players built`, () => {
     const save = parseSave(text);
     const { sim, ai, me } = openSave(save);
-    expect([me.name, me.coins, me.boots, me.outfit.head]).toEqual(['Remy', save.state.players[0].coins, 'skates', 'beanie']);
+    expect([me.name, me.coins, me.boots, me.outfit.hat]).toEqual(['Remy', save.state.players[0].coins, 'skates', 'beanie']);
     const built = sim.shacks.filter((s) => s.owner === me.id).map((s) => s.kind);
     expect(built).toEqual(expect.arrayContaining(['town', 'boots', 'melee', 'waypoint', 'monument']));
     expect(sim.decorations.length).toBe(save.state.decorations!.length);

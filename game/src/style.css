@@ -5,8 +5,9 @@ html, body { margin: 0; height: 100%; overflow: hidden; font-family: system-ui, 
 kbd { background: #fff; border: 1px solid #aaa; border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; font-size: 0.85em; font-family: inherit; }
 small, .small { color: #56644d; font-size: 12px; }
 
-#menu { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: linear-gradient(#a9d6f5, #86bb55); overflow: auto; padding: 20px; }
-#menu .card { background: #fffdf6; border-radius: 14px; padding: 24px 28px; max-width: 560px; width: 100%; box-shadow: 0 10px 40px rgba(0,0,0,0.2); }
+#menu { position: fixed; inset: 0; display: flex; background: linear-gradient(#a9d6f5, #86bb55); overflow: auto; padding: 20px; }
+/* (Centered by its margin: that way the top of a card higher than the window can still be scrolled to.) */
+#menu .card { margin: auto; box-sizing: border-box; background: #fffdf6; border-radius: 14px; padding: 24px 28px; max-width: 616px; width: 100%; box-shadow: 0 10px 40px rgba(0,0,0,0.2); }
 #menu h1 { margin: 0 0 6px; color: #b43c78; }
 #menu .lead { line-height: 1.45; }
 #menu label { display: inline-flex; gap: 8px; align-items: center; margin-right: 18px; }

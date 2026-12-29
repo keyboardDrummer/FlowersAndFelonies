@@ -357,6 +357,9 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li><b>Public game</b>: everyone who picks it plays together, with AI players filling the places humans do not take.</li>
         <li><b>Private game</b>: alone, with as many AI players as you like, or with friends: click <b>Invite friends</b>
         (bottom right) and send them the link.</li>
+        <li><b>Saved world</b>: in a private game of your own, click <b>Save this world</b> (bottom right). It then saves itself, and is on the start screen under
+        <b>Your worlds</b> to play on in another day. While it is closed, no time passes in it. What you have there stays there: coins and clothes do not go to your other games.
+        Your browser may clear its data one day, so download a world you care about.</li>
         <li>Every AI player has a <b>favorite zone</b>, and plays only there and in the mixed world. The peaceful ones mostly like the Meadows,
         the aggressive ones Frozen Hell, and Midland has some of all. The mixed world has the AI players of every zone, so more of them, and they mostly stay in their own square.</li>
       </ul>
