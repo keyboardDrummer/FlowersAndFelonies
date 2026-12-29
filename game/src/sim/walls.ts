@@ -309,6 +309,16 @@ export class WallNet {
     return this.tried.trap;
   }
 
+  /** Whether these pieces, all together with those that stand, would close off this spot, and shut nobody in. */
+  wouldEnclose(orders: readonly WallOrder[], at: Vec2): boolean {
+    const all = [...this.walls, ...orders.map((o, i) => ({ ...o, id: 1e9 + i }))];
+    const r = this.divide(this.lay(all), all);
+    // (The middle of a town may have something on it: any ground around it will do.)
+    const parts = new Set(Array.from({ length: 12 }, (_, i) => r.of[this.cell(at.x + Math.sin(i) * 6, at.z + Math.cos(i) * 6)]));
+    parts.delete(0);
+    return !r.trap && parts.size > 0 && ![...parts].some((l) => r.outside.has(l));
+  }
+
   private touches(p: Vec2): boolean {
     if (this.near(p, 2.5).length) return true;
     for (let dz = -2; dz <= 2; dz++) for (let dx = -2; dx <= 2; dx++) if (landBlocks(this.world)[this.cell(p.x + dx, p.z + dz)]) return true;

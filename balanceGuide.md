@@ -853,6 +853,10 @@ All numbers are proposed (2026-12-29). Not playtested.
 - Every kind of shop still pays its builder back. In the Meadows shops last shorter, as more of them burn: who is behind a wall gets to a storm later. (Bots count 15 s more for that.)
 - **Frozen Hell** (8 games each; without walls, open gates, closed gates): 1.0, 1.2 and 1.3 villages, 3.5, 3.9 and 4.3 shops, and 46, 43 and 47 coins a minute. Shops last longer behind walls
   (a cobbler 5.4, 9.0 and 8.2 minutes) and fewer buildings are lost to devils (1.36, 1.11 and 1.18 a minute). Games differ a lot there, so this is a hint, no proof.
+- **Bots that build** (only in Frozen Hell; `sim/mason.ts`; 16 games against 16 with `WALLS=off`): 1.2 and 1.1 villages, 3.9 and 3.7 shops, 45 and 46 coins a minute, and every kind of shop pays its builder
+  back both ways. 0.3 of 1.5 town squares are walled in at a time: most towns there have too few shops, or do not last the 5 minutes that bots leave to players (`PLAYERS_FIRST`). Bots start from
+  `WALL_SHOPS` = 3 shops and keep 250 coins each. With 100, six times as many shops fell apart unpaid as without walls (0.20 a minute against 0.03); now it is 0.09.
+- **Closing the gates in time** works 29% of the time that devils are near: only a gate's builder and the owner of the square can, and they are seldom close by. Someone of the town is, about twice in three times.
 - **Closed gates** cost a town its customers, which is up to its owner: in the Meadows (6 games) shops earned about half, and 43% wore bought boots.
 - A gate may stand by a tree since these games. That makes more rings and roads possible, and was not measured apart.
 - **Computing** (one game at a time): with walls around every town 12 to 14% more in Frozen Hell and 23 to 24% more in the Meadows (0.7 to 0.85 s for a minute of play), and in the mixed world with

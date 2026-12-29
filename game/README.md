@@ -469,7 +469,8 @@ Players build roads (`src/sim/roads.ts`) out of waypoints, which are buildings l
 | Golf, deer, totems | A ball that stops in a town closed to its owner is lost, as in water. Deer that get shut in are gone, and their herd comes back elsewhere. New totems, mushrooms, golf holes and hunt spots never appear inside walls |
 | Breaking | One attacker with a sword needs about 21 s for a gate and 41 s for a wall (great axe 39 and 80 s, bow 51 and 103 s). It pays nothing, and lightning does them no harm |
 | Route finding | The walls lie as a layer over the path finder's grid, and `WallNet` knows which parts of the land they close off, so that nobody searches for a way that is not there |
-| Bots | They go through gates that open for them, and do something else when a town is closed. Devils break the gate when a shop behind it is their target. They do not build walls yet |
+| Bots | They go through gates that open for them, and do something else when a town is closed. Devils break the gate when a shop behind it is their target. |
+| Bots that build | Only in Frozen Hell (`src/sim/mason.ts`): around a town with three shops or more that stood for 5 minutes without a player working on its walls. They leave the gates open, and close them while devils from elsewhere are near |
 
 The *Town walls* playtest has a town with a gap to close, customers, and a devil after its shops.
 
