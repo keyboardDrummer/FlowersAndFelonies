@@ -132,7 +132,7 @@ All zones are 320 × 320 m, alone and as a square of the mixed world. The start 
 | Z | Build (1 to 9: shacks, a waypoint, a teleporter, a monument, a town square; 0: decorations; -: a crystal ball): then F or click places it, the wheel or Z turns it, X cancels |
 | M | Music on or off |
 | N | Radio: the next station (Shift+N: the next song on this station) |
-| K | Debug mode on or off (only in your own private game or a playtest): shows the middle and the edge of each flower bloom (and on the map also where it is headed), every deer with a beam above it, red when it is cornered, every mushroom with a purple beam above it, every coin magnet with a red beam (pink while someone wears it), and every pigeon, Sight or not, with a marker over it that shows through the leaves (yellow sitting, orange landing, blue up in the sky), also on the map. Holding Tab then shows a map of everything, whether you are dead or alive |
+| K | Debug mode on or off (only in your own private game or a playtest): shows the middle and the edge of each flower bloom (and on the map also where it is headed), every deer with a beam above it, red when it is cornered, every mushroom with a purple beam above it, every coin magnet with a red beam (pink while someone wears it), and every pigeon, Sight or not, with a marker over it that shows through the leaves (yellow sitting, orange landing, blue up in the sky), also on the map. Only in debug mode the maps show the other players too, and holding Tab shows a map of everything, whether you are dead or alive |
 | H / P | Manual (abilities, keys, the games and scoring; also on the start screen) / pause (pause only works when playing alone) |
 
 ## How the design doc rules map to the game
@@ -297,7 +297,7 @@ fizzles), and the totem moves elsewhere for 120 s. For 5 minutes, every 5 s, eve
 10 coins (more in dangerous zones), once however many nobles are close, and the nobles share it equally. No new coins are made: with nobody around, nobles earn nothing.
 The dead, skeletons, other zones and passengers of a zeppelin pay nothing.
 Nobles wear a crown and cannot sneak, and everyone always sees where they are: a beam of light stands over them, and they are on everyone's
-compass and map. Whoever pays is told so. Dying puts a noble out, the others carry on. Anyone outside the group who kills a noble takes twice what the taxes brought that noble
+compass. Whoever pays is told so. Dying puts a noble out, the others carry on. Anyone outside the group who kills a noble takes twice what the taxes brought that noble
 so far, or all they have if that is less, with or without a quest (a devil gets its kill on top); killing a fellow noble pays nothing. A nobility totem is a quest totem
 for the finding spell (T, then 5).
 
@@ -335,7 +335,7 @@ Sixth sense is a bar, like stamina (8 plus 1 per rank, refilling 0.3 plus 0.05 p
 (Q) costs 5. The totem finding spell (T) costs 5 for any quest totem or 8 for a devil or angel totem, and shows a
 compass to the nearest one for 30 s plus 3 s per rank; it ends when you are within 8 m, and moves on to the next
 one if someone takes yours first. A ghost senses the way to a revival totem for 4. Sensing your friends (G) costs 3
-and shows a compass to each friend in the game, and a ring around them on the map, for 20 s plus 2 s per rank. The
+and shows a compass to each friend in the game for 20 s plus 2 s per rank. The
 numbers live in `src/sim/skills.ts`.
 
 ### Friends
@@ -446,7 +446,7 @@ Players build roads (`src/sim/roads.ts`) out of waypoints, which are buildings l
 
 | Rule | Detail |
 | --- | --- |
-| The whole map | Only in a crystal ball (`src/buildings/crystalBall.ts`, `src/sim/rules/crystalBalls.ts`): E at one, pay, and you see it until you stop or walk away. It shows only what you could see on the minimap there. (Tab shows a map of everything, but only in debug mode) |
+| The whole map | Only in a crystal ball (`src/buildings/crystalBall.ts`, `src/sim/rules/crystalBalls.ts`): E at one, pay, and you see it until you stop or walk away. It shows only what you could see on the minimap there, so no other players. (Tab shows a map of everything, but only in debug mode) |
 | Cost | 200 coins, no upkeep, and lightning does it no harm. 3 hits bring it down; a devil gets +75 |
 | The price of a look | The owner sets it: 0 to 100 coins, 5 at first. They get all of it, and look for free. If they left the game it is free |
 | Bots | They put one at their towns, for 2 coins a look (`BOT_BALL_FEE`). They do not pay for a look themselves |

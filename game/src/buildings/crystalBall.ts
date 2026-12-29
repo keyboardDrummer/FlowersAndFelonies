@@ -41,7 +41,7 @@ export const crystalBall = building({
     <ul>
       <li>A crystal ball shows <b>the whole map</b>. Stand at one, press <kbd>E</kbd> and pay for a look: you see the map for as long as you stay. <kbd>E</kbd>, <kbd>Esc</kbd> or walking away ends it, and the next look costs the same again.</li>
       <li>One costs <b>${BALL_COST} coins</b>. Its owner <b>sets the price</b> of a look, from nothing to ${BALL_FEE_MAX} coins (${BALL_FEE} at first), by pressing <kbd>E</kbd> at it. They get <b>all of it</b>, wherever they are, and look for free themselves.</li>
-      <li>It shows what your minimap would show there: not who is sneaking out of your sight, nor totems you have not found.</li>
+      <li>It shows what your minimap would show there: <b>no other players</b>, nor totems you have not found.</li>
       <li>AI players put one at their towns, and ask only ${BOT_BALL_FEE} coins. They do not pay for a look themselves.</li>
       <li>It has no upkeep, and lightning does it no harm. It comes down like a shack, and pays a devil +${COINS_PER_BALL}. When its owner has left the game, looking is free.</li>
     </ul>
