@@ -7,22 +7,32 @@ import {
   ContractKind,
   ContractOrder,
   CONTRACTS_EACH,
+  protectShare,
 } from './sim/contracts';
 import { shackSpec } from './sim/shacks';
 import { dist } from './sim/math';
 import { escapeHtml } from './buildings/format';
 
 /** The amounts and times you can choose from. */
-const PAY: Record<ContractKind, number[]> = { kill: [25, 50, 75, 100, 150, 200, 300, 400, 500, 750, 1000], protect: [5, 10, 20, 30, 40, 50, 60, 80, 100, 150, 200] };
+const PAY: Record<ContractKind, number[]> = { kill: [25, 50, 75, 100, 150, 200, 300, 400, 500, 750, 1000], protect: [5, 10, 20, 30, 40, 50, 60, 80, 100, 150, 200, 300, 400, 500, 750, 1000] };
 const STAKE = [0, 25, 50, 100, 150, 200, 300, 400, 500, 750, 1000];
 const MINUTES = [1, 2, 3, 5, 7, CONTRACT_MAX_MINUTES];
 /** How many can take it: 0 is any number. */
 const LIMIT: Record<ContractKind, number[]> = { kill: [1, 2, 3, 4, 5, 7, CONTRACT_MAX_LIMIT, 0], protect: [1, 2, 3, 4, 5, 7, CONTRACT_MAX_LIMIT] };
 
 const time = (s: number) => `${Math.floor(Math.max(0, s) / 60)}:${String(Math.floor(Math.max(0, s) % 60)).padStart(2, '0')}`;
+/** Coins a minute for each of n protectors, in at most one decimal (rounded down: it is a promise). */
+export const shareText = (o: Pick<Contract, 'pay'>, n: number) => `${Math.floor(protectShare(o, n) * 10 + 1e-6) / 10}`;
+/** What a protector gets: now, if they have it, and else at least, however many more take it. */
+function protectPay(o: Pick<Contract, 'pay' | 'limit' | 'takers'>, me: Player) {
+  if (o.limit === 1) return `◉ ${o.pay} a minute`;
+  const least = `at least ◉ ${shareText(o, o.limit)}`;
+  if (!o.takers.includes(me.id)) return `◉ ${o.pay} a minute, shared: ${least} for you`;
+  return `◉ ${shareText(o, o.takers.length)} a minute now${o.takers.length < o.limit ? `, ${least}` : ''}`;
+}
 /** What a contract asks and pays, in a few words. */
-export const contractTerms = (o: Pick<Contract, 'kind' | 'pay' | 'stake'>) =>
-  o.kind === 'kill' ? `◉ ${o.pay} for the kill` : `◉ ${o.pay} a minute${o.stake ? `, you pay ◉ ${o.stake} if it fails` : ''}`;
+export const contractTerms = (o: Pick<Contract, 'kind' | 'pay' | 'stake' | 'limit' | 'takers'>, me: Player) =>
+  o.kind === 'kill' ? `◉ ${o.pay} for the kill` : `${protectPay(o, me)}${o.stake ? `; you pay ◉ ${o.stake} if it fails` : ''}`;
 export const contractTitle = (o: Contract, me: Player) => `${o.kind === 'kill' ? 'Kill' : 'Protect'} <b>${o.target === me.id ? 'you' : escapeHtml(o.what)}</b>`;
 export const contractLeft = (o: Contract, now: number) => time(o.until - now);
 
@@ -156,7 +166,7 @@ export class ContractMenu {
     let n = 1;
     const here = sim.contractsNear(me).slice(0, 6).map((o) => {
       const why = sim.takeProblem(me, o);
-      return `<button data-key="${n}" data-do="take:${o.id}"${why ? ' disabled' : ''}><kbd>${n++}</kbd><span class="label">${contractTitle(o, me)} for ${escapeHtml(o.byName)}<br><small>${contractTerms(o)} · ${contractLeft(o, sim.time)} left${o.limit ? ` · ${o.limit - o.takers.length} of ${o.limit} place${o.limit === 1 ? '' : 's'} free` : ''}${why ? ` · ${why}` : ''}</small></span></button>`;
+      return `<button data-key="${n}" data-do="take:${o.id}"${why ? ' disabled' : ''}><kbd>${n++}</kbd><span class="label">${contractTitle(o, me)} for ${escapeHtml(o.byName)}<br><small>${contractTerms(o, me)} · ${contractLeft(o, sim.time)} left${o.limit ? ` · ${o.limit - o.takers.length} of ${o.limit} place${o.limit === 1 ? '' : 's'} free` : ''}${why ? ` · ${why}` : ''}</small></span></button>`;
     });
     const mine = sim.contracts.filter((o) => o.by === me.id || o.takers.includes(me.id)).map((o) => {
       const state = o.by === me.id
@@ -191,7 +201,7 @@ export class ContractMenu {
       title +
       `<button data-key="1" data-do="target"><kbd>1</kbd><span class="label">${kill ? 'Kill' : 'Protect'} <b>${list[f.at % list.length].name}</b>${list.length > 1 ? ` <small>· next (${list.length})</small>` : ''}</span></button>` +
       dial('pay', kill ? 'Reward' : 'You pay a minute', `◉ ${o.pay}`) +
-      (kill ? '' : dial('stake', 'They pay if it fails', `◉ ${o.stake}`)) +
+      (kill ? '' : dial('stake', 'Each pays if it fails', `◉ ${o.stake}`)) +
       dial('minutes', 'Lasts', `${o.minutes} min`) +
       dial('limit', 'Players at most', o.limit ? `${o.limit}` : 'any') +
       `<button data-key="0" data-do="make"${problem ? ' disabled' : ''}><kbd>0</kbd><span class="label">Make it</span><span class="price">◉ ${cost}</span></button>` +
@@ -199,7 +209,7 @@ export class ContractMenu {
       `<p class="small">The coins are set aside now; what is not paid out comes back when it ends. ` +
       (kill
         ? 'You carry the contract around: others take it from you, and keep their place until it ends. The first of them to kill the target gets the reward.</p>'
-        : 'The contract hangs on what it protects. Each player who takes it is paid, and sets aside what they pay you if it is destroyed or killed.</p>')
+        : `The contract hangs on what it protects. Whoever takes it shares the pay${o.limit > 1 ? `: at least ◉ ${shareText(o, o.limit)} a minute each, and all of it for one alone` : ''}. Each sets aside what they pay you if it is destroyed or killed.</p>`)
     );
   }
 }

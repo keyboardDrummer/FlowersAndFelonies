@@ -19,7 +19,7 @@ const step = (sim: Sim, seconds: number) => {
 const perStrip = (w: World, spots: { x: number; z: number }[]) => [0, 1, 2, 3].map((k) => spots.filter((p) => w.stripAt(p) === k).length);
 
 describe('the mixed world', () => {
-  const w = mixed();
+  let w = mixed();
 
   it('is on the start screen, next to the three zones', () => {
     expect(WORLDS.map((z) => z.id)).toEqual(['start', 'average', 'warzone', 'mixed']);
@@ -38,6 +38,17 @@ describe('the mixed world', () => {
     // Along north-south, the same zone all the way round.
     for (const z of [-159, -100, 0, 150, 159, 400]) expect(w.zoneAt(v(0, z)).id).toBe('start');
     expect(w.zoneAt(w.spawnPoint).id).toBe('start');
+  });
+
+  it('has squares that are the same as the zones on their own: as big, and as wooded', () => {
+    // (Making a world sets the size of the map for all of them, so the mixed one comes last.)
+    const own = MIXED.strips!.map((z) => new World(5, undefined, z)).map((o) => ({ size: [o.sizeX, o.sizeZ], trees: o.trees.length }));
+    w = mixed();
+    const trees = perStrip(w, w.trees.map((t) => t.pos));
+    own.forEach((o, k) => {
+      expect(o.size).toEqual([w.stripWidth, w.sizeZ]);
+      expect(Math.abs(trees[k] / o.trees - 1)).toBeLessThan(0.15);
+    });
   });
 
   it('has no hard borders: the land shades from one zone into the next', () => {
@@ -96,8 +107,12 @@ describe('the mixed world', () => {
     step(sim, 600);
     expect(sim.blooms.map((b) => sim.world.stripAt(b.to))).toEqual(blooms);
     expect(sim.storms.map((s) => sim.world.stripAt(s.to))).toEqual(storms);
-    // Mushrooms: each strip has its zone's number.
-    expect(perStrip(sim.world, sim.mushrooms.filter((m) => m.state === 'growing').map((m) => m.pos))).toEqual([ZONES[0], ZONES[1], ZONES[2], ZONES[1]].map((z) => z.games.mushrooms));
+    // Mushrooms: each strip has its zone's number, but for one that may just have burst.
+    const mushrooms = perStrip(sim.world, sim.mushrooms.filter((m) => m.state === 'growing').map((m) => m.pos));
+    [ZONES[0], ZONES[1], ZONES[2], ZONES[1]].forEach((z, k) => {
+      expect(mushrooms[k]).toBeLessThanOrEqual(z.games.mushrooms!);
+      expect(mushrooms[k]).toBeGreaterThanOrEqual(z.games.mushrooms! - 1);
+    });
   }, 60000);
 
   it('lets kites pull a storm into another zone, and the wind takes it back', () => {
@@ -124,7 +139,7 @@ describe('the mixed world', () => {
     expect(sim.pay.flower).toBe(COINS_PER_FLOWER);
   });
 
-  it('has each zone\'s own rules in its strip: villages at war, risky crowns', () => {
+  it('has each zone\'s own rules in its strip: villages at war', () => {
     const sim = new Sim(mixed(), 6);
     const skills = { sight: 4, sixthSense: 4, running: 4 };
     const player = (x: number) => sim.addPlayer({ name: `P${x}`, color: 0, skills, pos: v(x, 0) });
@@ -137,8 +152,8 @@ describe('the mixed world', () => {
       expect(p.quest!.until - sim.time).toBeCloseTo(seconds);
       expect(sim.world.stripAt(totem.pos)).toBe(strip);
     }
-    // Taking a crown takes its coins too, but not in the Meadows.
-    for (const [x, coins] of [[0, 0], [640, 25]]) {
+    // Taking a coin magnet takes the loot too, in every zone.
+    for (const [x, coins] of [[0, 25], [640, 25]]) {
       const [a, b] = [player(x), player(x + 1)];
       a.coins = b.coins = 100;
       const crown = sim.crowns.find((c) => c.wearer === null)!;

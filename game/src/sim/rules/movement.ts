@@ -136,6 +136,10 @@ export class MovementRules extends OnSim {
     if (input.mount) this.mount(p);
     if (input.build) this.build(p, input.build, input.aim);
     if (input.decorate) this.decorate(p, input.decorate);
+    this.stepScry(p);
+    if (input.scry) this.scry(p, input.scry);
+    if (input.stopScry) delete p.scrying;
+    if (input.setFee !== undefined) this.setFee(p, input.setFee);
     if (input.donate) this.donate(p, input.donate);
     if (input.payUpkeep) this.payUpkeep(p, input.payUpkeep);
     if (input.contract) this.makeContract(p, input.contract);
@@ -206,7 +210,7 @@ export class MovementRules extends OnSim {
     const max = staminaCap(p);
     p.stamina = Math.min(p.stamina, max);
     if (p.exhausted && p.stamina >= Math.min(1, max)) p.exhausted = false;
-    p.sneaking = !!input.sneak && !p.ghost && p.kite === null && !p.run;
+    p.sneaking = !!input.sneak && !p.ghost && p.kite === null && !p.run && p.quest?.kind !== 'survival'; // (nobles do not sneak)
     // (A crate is too heavy to run or skate with.)
     const loaded = p.crate !== null;
     const skating = p.boots === 'skates' && !p.ghost && !p.run && !loaded;

@@ -34,8 +34,8 @@ export class ShopRules extends OnSim {
   stepShopUpkeep(this: Sim) {
     for (const s of [...this.shacks]) {
       if (!isShop(s.kind) || s.owner < 0 || this.time < (s.dueAt ?? Infinity)) continue;
-      // (An owner who left the game cannot pay either.)
-      const owner = this.player(s.owner);
+      // (An owner who left the game cannot pay either, but a member of a saved world still does while away.)
+      const owner = this.account(s.owner);
       if (owner && owner.coins >= SHOP_UPKEEP) {
         owner.coins -= SHOP_UPKEEP;
         s.dueAt = this.time + SHOP_UPKEEP_EVERY;

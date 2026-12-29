@@ -1,5 +1,5 @@
 import { v } from './sim/math';
-import { PlayerInput, VehicleKind } from './sim/sim';
+import { PlayerInput, ScryOrder, VehicleKind } from './sim/sim';
 import { SeekKind } from './sim/skills';
 import { WorldView } from './render/view';
 import { Weapon } from './sim/weapons';
@@ -25,7 +25,7 @@ export class HumanInput {
   private ritual: { kind: NonNullable<PlayerInput['ritual']>; friends?: string[] } | undefined;
   enabled = false;
   /** A shop click waiting to be sent with the next input: buy an item, or put one on or off. */
-  private shopAction: { buy?: string; wear?: string; arm?: Weapon; setPrice?: number; boots?: Boot; build?: BuildOrder; decorate?: DecorOrder; donate?: Donation; payUpkeep?: Donation; buyVehicle?: VehicleKind; contract?: ContractOrder; takeContract?: number } = {};
+  private shopAction: { buy?: string; wear?: string; arm?: Weapon; setPrice?: number; scry?: ScryOrder; stopScry?: true; setFee?: number; boots?: Boot; build?: BuildOrder; decorate?: DecorOrder; donate?: Donation; payUpkeep?: Donation; buyVehicle?: VehicleKind; contract?: ContractOrder; takeContract?: number } = {};
   /**
    * Placing a shack: which one, how far it is turned from facing you, and whether it can stand there
    * (kept up to date by the game loop). F or a click builds it; the wheel and Z turn it. After a waypoint you go on
@@ -80,9 +80,11 @@ export class HumanInput {
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
     document.addEventListener('mousemove', (e) => {
       if (document.pointerLockElement !== canvas && !dragging) return;
-      view.cameraYaw -= e.movementX * 0.0025;
+      // Through binoculars everything is far closer, so the view turns that much slower.
+      const turn = view.spying ? 0.25 : 1;
+      view.cameraYaw -= e.movementX * 0.0025 * turn;
       // Past level the camera tilts up (negative pitch), to look and aim up into the trees.
-      view.cameraPitch = Math.max(-0.95, Math.min(1.3, view.cameraPitch + e.movementY * 0.002));
+      view.cameraPitch = Math.max(-0.95, Math.min(1.3, view.cameraPitch + e.movementY * 0.002 * turn));
     });
     canvas.addEventListener(
       'wheel',
@@ -118,6 +120,20 @@ export class HumanInput {
   /** Set the prices of the shop of yours you stand at. */
   setPrice(level: number) {
     this.shopAction.setPrice = level;
+  }
+
+  /** Pay for a look into the crystal ball you stand at, or stop looking. */
+  scry(o: ScryOrder) {
+    this.shopAction.scry = o;
+  }
+
+  stopScry() {
+    this.shopAction.stopScry = true;
+  }
+
+  /** Set what a look into your own crystal ball costs. */
+  setFee(fee: number) {
+    this.shopAction.setFee = fee;
   }
 
   /** Buy (or put on) boots at a cobbler. */
@@ -196,8 +212,9 @@ export class HumanInput {
     return had;
   }
 
-  read(dt: number): PlayerInput {
+  read(frame: number): PlayerInput {
     const k = (c: string) => this.keys.has(c);
+    const dt = this.view.spying ? frame * 0.25 : frame;
     // Arrow keys turn the camera for players without a mouse.
     if (k('ArrowLeft')) this.view.cameraYaw += dt * 2;
     if (k('ArrowRight')) this.view.cameraYaw -= dt * 2;

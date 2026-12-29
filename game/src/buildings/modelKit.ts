@@ -28,6 +28,8 @@ export interface BuildingModel {
   base?(): THREE.BufferGeometry;
   /** How high the sign turns (left out: above a shack's roof). */
   signY?: number;
+  /** How far it leans after a hit, against a shack. */
+  lean?: number;
   /** Names of parts of `build` that move or change on their own. */
   loose?: string[];
   /** Something on top of the rest, around its middle. */

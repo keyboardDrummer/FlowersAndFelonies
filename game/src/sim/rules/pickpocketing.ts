@@ -4,20 +4,27 @@ import {
   fromHeading,
   len,
   sub,
+  within,
 } from '../math';
 import type { Sim } from '../sim';
 import { OnSim } from './onSim';
-import { VIEW_COS } from './sneaking';
+import { SPOT_GRACE, VIEW_COS } from './sneaking';
 import type { Player } from './types';
 
 /**
  * Sneak up behind someone who does not see you and hold E for STEAL_SECONDS to take some of
  * their coins. You have to stay close, in their blind spot and unseen by them all
- * that time (who else sees you does not matter), but you may walk along with them. They only
- * notice STEAL_NOTICE_SECONDS later, and are not told who it was.
+ * that time (who else sees you does not matter), but you may walk along with them.
+ * For the last STEAL_ALERT_SECONDS they are warned that someone is at their pockets: whoever turns around
+ * in time catches the thief. So it mostly works on people who are away, or busy in a menu.
+ * Otherwise they notice STEAL_NOTICE_SECONDS after the theft, and are not told who it was.
  */
 export const STEAL_RANGE = 1.9;
-export const STEAL_SECONDS = 2;
+export const STEAL_SECONDS = 2.5;
+/** Short on purpose: enough to turn around for someone who pays attention, and easy to miss for anyone else. */
+export const STEAL_ALERT_SECONDS = 1.5;
+/** Whoever is caught at it stays seen by their victim for this long, sneaking or not, and cannot try them again meanwhile. */
+export const STEAL_CAUGHT_SECONDS = 10;
 export const STEAL_NOTICE_SECONDS = 2;
 /** Taken of the coins: this share, within these bounds, and never more than there is. */
 export const STEAL_SHARE = 0.1;
@@ -75,6 +82,16 @@ export class PickpocketRules extends OnSim {
     return s ? Math.max(0, Math.min(1, (this.time - s.start) / Math.max(0.01, s.end - s.start))) : 0;
   }
 
+  /** Whether someone is at p's pockets, far enough along for p to feel it: time to turn around. */
+  feelsThief(this: Sim, p: Player): boolean {
+    return this.players.some((q) => q.steal?.victim === p.id && this.time >= q.steal.end - STEAL_ALERT_SECONDS);
+  }
+
+  /** Whether q caught p at their pockets just now. */
+  caughtStealing(this: Sim, p: Player, q: Player): boolean {
+    return (q.spotted[p.id] ?? -Infinity) > this.time + SPOT_GRACE;
+  }
+
   /** E is held: goes on picking a pocket, or starts. False when there is none to pick. */
   steal(this: Sim, p: Player): boolean {
     const times = this.world.zoneAt(p.pos).multiplier.competitiveRisky;
@@ -87,7 +104,17 @@ export class PickpocketRules extends OnSim {
       return true;
     }
     const q = this.player(p.steal.victim);
-    if (!q || q.ghost || !this.atPockets(p, q) || this.stealProblem(p, q)) return false;
+    if (!q || q.ghost) return false;
+    if (p.steal.alerted && within(p.pos, q.pos, STEAL_RANGE) && this.inView(q, p.pos)) {
+      q.spotted[p.id] = this.time + STEAL_CAUGHT_SECONDS;
+      this.log('stealCaught', `${q.name} caught ${p.name} trying to steal`, 'info', [q.id, p.id], q.pos);
+      return false;
+    }
+    if (!this.atPockets(p, q) || this.stealProblem(p, q)) return false;
+    if (!p.steal.alerted && this.time >= p.steal.end - STEAL_ALERT_SECONDS) {
+      p.steal.alerted = true;
+      this.log('stealAlert', `Someone is at ${q.name}'s pockets`, 'bad', [q.id], q.pos);
+    }
     if (this.time < p.steal.end) return true;
     p.steal = null;
     this.robbing.add(p.id);

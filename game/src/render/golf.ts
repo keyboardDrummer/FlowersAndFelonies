@@ -71,6 +71,9 @@ function poseSwing({ body, armL, armR }: Limbs, power: number, since: number | n
 
 // ---- the tee and the flag --------------------------------------------------------
 
+/** The post at the tee is this much bigger, to stand out. */
+const TEE_SIZE = 1.4;
+
 function buildFlag(): { root: THREE.Group; cloth: THREE.Mesh; light: THREE.Mesh } {
   const root = new THREE.Group();
   const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, GOLF_POLE_HEIGHT, 8), lambert(0xffffff, 0.25));
@@ -93,7 +96,7 @@ function buildFlag(): { root: THREE.Group; cloth: THREE.Mesh; light: THREE.Mesh 
   return { root, cloth, light };
 }
 
-/** A post with a big ball on it, and a shorter green light than the flag's. */
+/** A post with a big ball on it in a ring on the ground, and a green light: as tall as the flag's, and wider. */
 function buildTee(): { root: THREE.Group; sign: THREE.Group; ball: THREE.Mesh; light: THREE.Mesh } {
   const root = new THREE.Group();
   const post = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 1.5, 8), lambert(0x8a5a30));
@@ -104,12 +107,15 @@ function buildTee(): { root: THREE.Group; sign: THREE.Group; ball: THREE.Mesh; l
   post.castShadow = ball.castShadow = true;
   const sign = new THREE.Group();
   sign.add(post, cup, ball);
+  sign.scale.setScalar(TEE_SIZE);
+  const ring = new THREE.Mesh(new THREE.RingGeometry(1.5, 1.85, 40).rotateX(-Math.PI / 2), basic(GOLF_COLOR, 0.85));
+  ring.position.y = 0.08;
   const light = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.1, 0.1, 35, 10, 1, true),
-    new THREE.MeshBasicMaterial({ color: GOLF_COLOR, transparent: true, opacity: 0.35, depthWrite: false, side: THREE.DoubleSide, fog: false }),
+    new THREE.CylinderGeometry(0.22, 0.22, 70, 12, 1, true),
+    new THREE.MeshBasicMaterial({ color: GOLF_COLOR, transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide, fog: false }),
   );
-  light.position.y = 20;
-  root.add(sign, light);
+  light.position.y = 35 + 2.4 * TEE_SIZE;
+  root.add(sign, ring, light);
   return { root, sign, ball, light };
 }
 
@@ -318,7 +324,8 @@ export class GolfViews {
   /** The tees and flags. (Ghosts do not play, but they do see them.) */
   drawCourses(sim: Sim, me: Player, near: (p: Vec2) => Vec2, camera: THREE.Camera, time: number) {
     const y = (p: Vec2) => sim.world.groundAt(p);
-    this.drawFlags(sim.golfCourses.map((c) => ({ id: c.id, at: near(c.flag), y: y(c.flag) })), camera, time);
+    const playing = sim.golfBallOf(me)?.course;
+    this.drawFlags(sim.golfCourses.map((c) => ({ id: c.id, at: near(c.flag), y: y(c.flag), bright: playing === c.id })), camera, time);
     for (const c of sim.golfCourses) {
       let t = this.tees.get(c.id);
       if (!t) {
@@ -328,12 +335,12 @@ export class GolfViews {
       const at = near(c.tee);
       t.root.position.set(at.x, y(c.tee), at.z);
       const d = Math.hypot(camera.position.x - at.x, camera.position.z - at.z);
-      // The light at the tee shows where the next hole starts: only while you can still join.
-      t.light.visible = !me.ghost && c.endsAt === null;
+      // The light at the tee shows where the next hole starts: only while you can still join. Then the flag's takes over.
+      t.light.visible = !me.ghost && c.endsAt === null && playing !== c.id;
       t.light.scale.set(1 + d / 14, 1, 1 + d / 14);
       t.sign.rotation.y = Math.atan2(camera.position.x - at.x, camera.position.z - at.z);
       const signs = golfSigns(sim, me, c);
-      this.sign(`tee${c.id}`, t.root, 2.9, signs.tee, dist(me.pos, c.tee));
+      this.sign(`tee${c.id}`, t.root, 2.9 * TEE_SIZE, signs.tee, dist(me.pos, c.tee));
       this.sign(`flag${c.id}`, this.flags.get(c.id)!.root, 3.2, signs.flag, dist(me.pos, c.flag));
       t.ball.position.y = 1.95 + Math.sin(time * 2) * 0.06;
     }
@@ -348,8 +355,8 @@ export class GolfViews {
     }
   }
 
-  /** The flags, one for each spot given. */
-  private drawFlags(spots: { id: number; at: Vec2; y: number }[], camera: THREE.Camera, time: number) {
+  /** The flags, one for each spot given. Their light is faint for who does not play there: it is not where you join. */
+  private drawFlags(spots: { id: number; at: Vec2; y: number; bright: boolean }[], camera: THREE.Camera, time: number) {
     for (const s of spots) {
       let f = this.flags.get(s.id);
       if (!f) {
@@ -358,7 +365,7 @@ export class GolfViews {
       }
       f.root.position.set(s.at.x, s.y, s.at.z);
       wave(f.cloth, time);
-      (f.light.material as THREE.MeshBasicMaterial).opacity = 0.32 + 0.12 * Math.sin(time * 2);
+      (f.light.material as THREE.MeshBasicMaterial).opacity = (0.32 + 0.12 * Math.sin(time * 2)) * (s.bright ? 1 : 0.4);
       // Seen from further away the light is wider: it always shows.
       const d = Math.hypot(camera.position.x - s.at.x, camera.position.z - s.at.z);
       f.light.scale.set(1 + d / 14, 1, 1 + d / 14);

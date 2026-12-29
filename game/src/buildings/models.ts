@@ -5,6 +5,7 @@ import { mergeStatic } from '../render/merge';
 import { bowyerModel } from './bowyer.model';
 import { SHACK_HP } from './building';
 import { cobblerModel } from './cobbler.model';
+import { crystalBallModel } from './crystalBall.model';
 import { ShackKind, shackSpec } from './index';
 import { marketModel } from './market.model';
 import {
@@ -19,6 +20,7 @@ import { smithyModel } from './smithy.model';
 import { teleporterModel } from './teleporter.model';
 import { townSquareModel } from './townSquare.model';
 import { vehicleShopModel } from './vehicleShop.model';
+import { watchtowerModel } from './watchtower.model';
 import { waypointModel } from './waypoint.model';
 
 /**
@@ -27,6 +29,7 @@ import { waypointModel } from './waypoint.model';
  */
 export const MODELS: Record<ShackKind, BuildingModel> = {
   boots: cobblerModel,
+  crystal: crystalBallModel,
   fun: marketModel,
   melee: smithyModel,
   monument: monumentModel,
@@ -34,6 +37,7 @@ export const MODELS: Record<ShackKind, BuildingModel> = {
   teleporter: teleporterModel,
   town: townSquareModel,
   vehicles: vehicleShopModel,
+  watchtower: watchtowerModel,
   waypoint: waypointModel,
 };
 
@@ -67,7 +71,8 @@ export function buildShack(kind: ShackKind, hp: number = SHACK_HP): THREE.Group 
   s.debris();
   s.house.position.y = 0.06;
   // It leans more with every hit.
-  s.house.rotation.set([0, -0.02, -0.06][damage], 0, [0, 0.07, 0.17][damage]);
+  const lean = MODELS[kind].lean ?? 1;
+  s.house.rotation.set([0, -0.02, -0.06][damage] * lean, 0, [0, 0.07, 0.17][damage] * lean);
   root.add(s.house);
   // What moves or changes on its own stays a part of its own.
   mergeStatic(root, (model.loose ?? []).flatMap((name) => root.getObjectByName(name) ?? []));

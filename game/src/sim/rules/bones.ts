@@ -275,11 +275,7 @@ export class BoneRules extends OnSim {
         this.removePlayer(p.id, false);
         continue;
       }
-      p.coins += b.ribs;
-      const until = (left: number) => (left ? this.time + left : 0);
-      Object.assign(p, { bones: null, carried: b.gear.weapon, item: b.gear.weapon ?? 'slingshot', carriedUntil: until(b.gear.weaponLeft), boots: b.gear.boots, bootsUntil: until(b.gear.bootsLeft) });
-      p.safeUntil = this.time + THAW_SAFE_SECONDS;
-      p.readyAt = this.time + 0.3;
+      this.unbone(p);
     }
     // Zero that caught nobody goes as it came: unnoticed.
     if (c.chain.length > 1) {
@@ -288,6 +284,16 @@ export class BoneRules extends OnSim {
       this.log('thaw', 'The bone curse has thawed', 'good', c.chain.slice(1).map((l) => l.id));
     }
     Object.assign(c, { id: this.nextCurseId++, riseAt: this.time + this.boneRng.range(BONE_GAP.min, BONE_GAP.max), thawAt: null, chain: [] });
+  }
+
+  /** p is no skeleton anymore: they are who they were, with their things and what is in their ribs. */
+  unbone(this: Sim, p: Player) {
+    const { ribs, gear } = p.bones!;
+    p.coins += ribs;
+    const until = (left: number) => (left ? this.time + left : 0);
+    Object.assign(p, { bones: null, carried: gear.weapon, item: gear.weapon ?? 'slingshot', carriedUntil: until(gear.weaponLeft), boots: gear.boots, bootsUntil: until(gear.bootsLeft) });
+    p.safeUntil = this.time + THAW_SAFE_SECONDS;
+    p.readyAt = this.time + 0.3;
   }
 
   /** The nearest skeleton on its feet that p sees, within this many meters. */

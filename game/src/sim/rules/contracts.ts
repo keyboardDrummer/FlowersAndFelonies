@@ -12,7 +12,9 @@ import {
   MARK_RANGE,
   PROTECT_PAY_EVERY,
   PROTECT_RADIUS,
+  protectShare,
   SeenContract,
+  shareAt,
 } from '../contracts';
 import { Vec2, within } from '../math';
 import { shackSpec } from '../shacks';
@@ -41,6 +43,12 @@ export class ContractRules extends OnSim {
   } as const;
   static readonly ids = {
     nextContractId: (sim: Sim) => sim.contracts.map((o) => o.id),
+  };
+  static readonly mends = {
+    contracts: (x: Partial<Contract>, sim: Sim): Contract | undefined =>
+      isContractOrder(x)
+        ? { by: -1, byName: 'Someone', what: '', until: sim.time, takers: [], from: [], paid: [], share: { coins: 0, at: sim.time }, held: 0, ...(x as ContractOrder & Pick<Contract, 'id'>) }
+        : undefined,
   };
   static readonly orders = {
     contract: cleanContract,
@@ -95,8 +103,9 @@ export class ContractRules extends OnSim {
       what,
       until: this.time + minutes * 60,
       takers: [],
-      since: [],
+      from: [],
       paid: [],
+      share: { coins: 0, at: this.time },
       held: contractCost(order),
     });
     this.log('contract', `${p.name} made a contract: ${kind} ${what}`, 'info', [p.id], p.pos);
@@ -140,8 +149,9 @@ export class ContractRules extends OnSim {
     const o = this.contracts.find((x) => x.id === id);
     if (!o || this.takeProblem(p, o)) return;
     p.coins -= o.stake;
+    this.countShare(o);
     o.takers.push(p.id);
-    o.since.push(this.time);
+    o.from.push(o.share.coins);
     o.paid.push(0);
     this.log('contractTaken', `${p.name} took ${o.byName}'s contract: ${o.kind} ${o.what}`, 'info', [p.id, o.by], p.pos);
   }
@@ -176,6 +186,11 @@ export class ContractRules extends OnSim {
       if (o.takers.includes(p.id)) sum += o.stake;
     }
     return sum;
+  }
+
+  /** Counts what the protectors earned until now. Do this before their number changes: from then on they share with more, or fewer. */
+  countShare(this: Sim, o: Contract) {
+    o.share = { coins: shareAt(o, this.time), at: this.time };
   }
 
   /** Pays the i-th protector what is due by now. */
@@ -227,7 +242,7 @@ export class ContractRules extends OnSim {
       if (this.time < o.until && !gone) {
         if (o.kind === 'protect')
           o.takers.forEach((_, i) => {
-            if (contractEarned(o, i, this.time) - o.paid[i] >= (o.pay * PROTECT_PAY_EVERY) / 60) this.payProtector(o, i);
+            if (contractEarned(o, i, this.time) - o.paid[i] >= (protectShare(o, o.takers.length) * PROTECT_PAY_EVERY) / 60) this.payProtector(o, i);
           });
         continue;
       }
@@ -245,8 +260,9 @@ export class ContractRules extends OnSim {
         const i = o.takers.indexOf(p.id);
         if (o.kind === 'protect') this.payProtector(o, i);
         p.coins += o.stake;
-        // Whoever takes their place is paid from when they do. What is still set aside is enough for that.
-        for (const list of [o.takers, o.since, o.paid]) list.splice(i, 1);
+        // The others share the pay from now on, until someone takes their place.
+        this.countShare(o);
+        for (const list of [o.takers, o.from, o.paid]) list.splice(i, 1);
       }
     }
   }

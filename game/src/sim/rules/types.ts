@@ -13,6 +13,7 @@ import { BuildOrder } from '../shacks';
 import { SeekKind, Skills } from '../skills';
 import { Weapon } from '../weapons';
 import { VehicleKind } from './bikes';
+import type { ScryOrder } from './crystalBalls';
 import type { GolfShot } from './golf';
 
 export type Cover = 'bush' | 'tree';
@@ -83,6 +84,13 @@ export interface PlayerInput {
   arm?: Weapon;
   /** Pressed this tick, at a shop of your own: ask this many times the usual prices (see shops.ts). */
   setPrice?: number;
+  /** Pressed this tick, at a crystal ball: pay for a look into it, end that look, or (at your own) set what one costs. */
+  scry?: ScryOrder;
+  stopScry?: true;
+  setFee?: number;
+  /** On a watchtower: look through the binoculars, or put them away; and blow the horn about this spot. */
+  spy?: boolean;
+  horn?: Vec2;
   /** Pressed this tick, at a cobbler: buy these boots (the same kind again: a new pair). */
   boots?: Boot;
   /** Pressed this tick, at a vehicle shop: buy a bike or a zeppelin. */
@@ -116,15 +124,12 @@ export const emptyInput = (): PlayerInput => ({
 export interface Quest {
   kind: QuestKind;
   until: number;
-  /** Kills (devil), devils killed (angel) or coins earned (survival) so far. */
+  /** Kills (devil), devils killed (angel) or taxes collected (nobility: 'survival') so far. */
   count: number;
-  /** A survival's group, or a pack of devils: the same for all its members. */
+  /** A group of nobles, or a pack of devils: the same for all its members. */
   group?: string;
-  /** During a survival: the next payment is due at this time. */
+  /** A noble: the next taxes are due at this time. */
   payAt?: number;
-  /** During a survival: everyone can see where this survivor is until this time; the next time that happens. */
-  revealUntil?: number;
-  revealAt?: number;
   /** The killer a revenge is on (player id). */
   foe?: number;
   /** A revenge someone else left, taken at a law totem: whose killing it is for (player id). */
@@ -196,8 +201,8 @@ export interface Player {
   pickProgress: number;
   /** Holding E on a teleporter: for how long (seconds). Below 0: just taken, and E must be let go first. */
   warp?: number;
-  /** Picking someone's pocket: whose (player id), since when, and when it succeeds. */
-  steal: { victim: number; start: number; end: number } | null;
+  /** Picking someone's pocket: whose (player id), since when, when it succeeds, and whether they were warned yet. */
+  steal: { victim: number; start: number; end: number; alerted?: boolean } | null;
   /** The last theft from this player: when, what it took, and whether they noticed yet. Forgotten once they can be robbed again. */
   robbed: { at: number; coins: number; noticed: boolean } | null;
   /** Coins: the score, and what is spent at the shops and shacks. */
@@ -234,6 +239,8 @@ export interface Player {
   ride: Ride | null;
   /** The crate (id) they carry to another town, if any: it takes both hands (see crates.ts). */
   crate: number | null;
+  /** The crystal ball (id) they look into, if any: they see the whole map (see crystalBalls.ts). */
+  scrying?: number;
   /** The storm (id) they fly a kite at, if any. */
   kite: number | null;
   /** What is in hand: what they carry, a duel's sword (lent to the empty-handed), the slingshot (carrying nothing else), or nothing (a ghost). */
@@ -295,6 +302,7 @@ export type EventType =
   | 'post'
   | 'pick'
   | 'mushroom'
+  | 'mushroomBurst'
   | 'deer'
   | 'glass'
   | 'trample'
@@ -351,6 +359,8 @@ export type EventType =
   | 'golfStart'
   | 'golfTee'
   | 'donate'
+  | 'horn'
+  | 'scry'
   | 'upkeep'
   | 'upkeepBack'
   | 'upkeepLow'
@@ -371,12 +381,13 @@ export type EventType =
   | 'law'
   | 'gather'
   | 'survival'
-  | 'reveal'
   | 'run'
   | 'runCaught'
   | 'runLost'
   | 'runWon'
   | 'steal'
+  | 'stealAlert'
+  | 'stealCaught'
   | 'robbed'
   | 'lightning'
   | 'wornOut'

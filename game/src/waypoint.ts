@@ -18,7 +18,7 @@ const left = (sim: Sim, s: Shack) => {
 
 /** What the prompt says at a waypoint. */
 export const upkeepPrompt = (sim: Sim, s: Shack, me: Player) =>
-  `Press <kbd>E</kbd> to pay for the upkeep of ${s.owner === me.id ? 'your' : s.owner < 0 ? 'this' : `${escapeHtml(s.ownerName)}'s`} waypoint <small>(paid for ${left(sim, s)})</small>`;
+  `<kbd>E</kbd>: pay upkeep for ${s.owner === me.id ? 'your' : 'this'} waypoint <small>(${left(sim, s)} left)</small>`;
 
 /** Paying ahead for a waypoint's upkeep: E at one opens it, E or Esc closes it, and so does walking away. */
 export class WaypointPanel {
@@ -51,7 +51,7 @@ export class WaypointPanel {
 
   /** The waypoint E is about here: a shop or monument within reach goes first. */
   private here() {
-    return this.sim.shackAt(this.me) || this.sim.monumentAt(this.me) ? undefined : this.sim.waypointBy(this.me);
+    return this.sim.shackAt(this.me) || this.sim.monumentAt(this.me) || this.sim.ballAt(this.me) ? undefined : this.sim.waypointBy(this.me);
   }
 
   private setOpen(open: boolean) {

@@ -7,6 +7,7 @@ import {
   dist,
   fromHeading,
   heading,
+  isPos,
   len,
   scale,
   sub,
@@ -44,6 +45,13 @@ export class ZeppelinRules extends OnSim {
     zeppelins: 'glided',
   } as const;
 
+  static readonly mends = {
+    zeppelins: (x: Partial<Zeppelin>, sim: Sim): Zeppelin | undefined =>
+      isPos(x.pos)
+        ? { owner: -1, ownerName: 'Someone', color: 0xffffff, y: sim.world.groundAt(x.pos) + ZEPPELIN_HEIGHT, heading: 0, speed: 0, hp: ZEPPELIN_HP, until: sim.time + ZEPPELIN_SECONDS, ...(x as Pick<Zeppelin, 'id' | 'pos'>) }
+        : undefined,
+  };
+
   /** The zeppelins in the air. Who is aboard is kept with the players (Player.ride). */
   readonly zeppelins: Zeppelin[] = [];
 
@@ -51,12 +59,19 @@ export class ZeppelinRules extends OnSim {
     return this.zeppelins.find((z) => z.id === id);
   }
 
-  /** The zeppelin a player is up in, also while they climb down. (Climbing up, they still count as on the ground.) */
-  aloft(this: Sim, p: Player): Zeppelin | undefined {
+  /**
+   * What a player is high up on, also while they climb down: a zeppelin, or a watchtower. (Climbing up, they still count as on
+   * the ground.) Where that is, and the height of its deck.
+   */
+  aloft(this: Sim, p: Player): { pos: Vec2; y: number } | undefined {
+    if (p.ride && p.ride.vehicle < 0 && p.ride.phase !== 'on') {
+      const s = this.towerOf(p);
+      return s && { pos: s.pos, y: this.towerDeck(s) };
+    }
     return p.ride && p.ride.phase !== 'on' && this.zeppelins.length ? this.zeppelin(p.ride.vehicle) : undefined;
   }
 
-  /** Height of what a player stands on: the ground, or the deck of a zeppelin. */
+  /** Height of what a player stands on: the ground, or the deck of a zeppelin or a watchtower. */
   footing(this: Sim, p: Player): number {
     return this.aloft(p)?.y ?? this.world.groundAt(p.pos);
   }
@@ -68,7 +83,7 @@ export class ZeppelinRules extends OnSim {
 
   /** The nearest zeppelin whose ladder a player can climb now, and the place they would get: the pilot's if there is none. */
   boardableZeppelin(this: Sim, p: Player): { zeppelin: Zeppelin; seat: Seat; place: number } | undefined {
-    // A survivor would be out of reach of nearly everyone up there, and be paid for it.
+    // A noble would be out of reach of nearly everyone up there, and be paid for it.
     if (p.ghost || p.ride || p.jumpY > 0 || p.quest?.kind === 'survival') return undefined;
     let best: { zeppelin: Zeppelin; seat: Seat; place: number } | undefined;
     let bestD = ZEPPELIN_REACH;
@@ -128,7 +143,7 @@ export class ZeppelinRules extends OnSim {
   }
 
   /** Puts someone aboard back on the ground below. */
-  comeDown(this: Sim, p: Player, z: Zeppelin) {
+  comeDown(this: Sim, p: Player, z: { pos: Vec2 }) {
     p.ride = null;
     p.action = null;
     p.vel = v(0, 0);

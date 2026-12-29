@@ -11,7 +11,6 @@ import {
   within,
   wrap,
 } from './math';
-import { COINS_PER_MUSHROOM } from './mushrooms';
 import {
   AllRules,
   COINS_PER_DEVIL,
@@ -38,7 +37,6 @@ import {
   RULES,
   RUN_STAKE,
   SimEvent,
-  SURVIVAL_BOUNTY,
   SURVIVAL_PAY,
   TotemKind,
 } from './rules';
@@ -72,11 +70,10 @@ export function payIn(zone: Zone) {
     pigeon: solo(COINS_PER_PIGEON),
     flyingPigeon: solo(COINS_PER_FLYING_PIGEON),
     pass: zonePay(zone, 'cooperativeSafe', COINS_PER_PASS),
-    crown: zonePay(zone, zone.riskyCrowns ? 'competitiveRisky' : 'competitiveSafe', COINS_PER_CROWN),
+    crown: zonePay(zone, 'competitiveRisky', COINS_PER_CROWN),
     // For every CRATE_DISTANCE it was brought.
     crate: zonePay(zone, 'competitiveRisky', COINS_PER_CRATE),
     golf: GOLF_PAY.map((pay) => zonePay(zone, 'competitiveSafe', pay)),
-    mushroom: zonePay(zone, 'competitiveSafe', COINS_PER_MUSHROOM),
     run: zonePay(zone, 'competitiveRisky', COINS_PER_RUN),
     runStake: zonePay(zone, 'competitiveRisky', RUN_STAKE),
     deer: zonePay(zone, 'cooperativeSafe', COINS_PER_DEER),
@@ -86,7 +83,6 @@ export function payIn(zone: Zone) {
     devil: dangerous(COINS_PER_DEVIL),
     revenge: dangerous(REVENGE_REWARD),
     survival: dangerous(SURVIVAL_PAY),
-    bounty: dangerous(SURVIVAL_BOUNTY),
     duel: dangerous(DUEL_STAKE),
     // The same everywhere: it must stay below what a shack costs, or friends could build shacks for each other to wreck.
     shack: COINS_PER_SHACK,
@@ -107,6 +103,8 @@ export interface SimOptions {
   storms?: StormKind[];
   /** False: no bone curse, whatever the zone. */
   curse?: false;
+  /** What time it is as the game starts, for a saved world that goes on. Left out: 0. */
+  time?: number;
 }
 
 const ORDER_NAMES = Object.keys(ORDERS) as OrderName[];
@@ -141,6 +139,7 @@ export class Sim {
     for (const R of RULES) new R(this);
     // Another world, of another size, may have been made since this one.
     setWrapPeriod(world.sizeX, world.sizeZ);
+    this.time = opts.time ?? 0;
     this.rng = new Rng(seed);
     this.pays = world.strips.map(payIn);
     this.pay = this.payAt(world.spawnPoint);
@@ -166,9 +165,15 @@ export class Sim {
   }
 
   addPlayer(p: NewPlayer): Player {
+    const player = this.newPlayer(this.nextPlayerId++, p);
+    this.players.push(player);
+    return player;
+  }
+
+  /** What a player is as they enter the game. */
+  newPlayer(id: number, p: NewPlayer): Player {
     const wardrobe = sanitizeWardrobe(p.wardrobe);
-    const id = this.nextPlayerId++;
-    const player: Player = {
+    return {
       id,
       name: p.name,
       color: p.color,
@@ -233,20 +238,25 @@ export class Sim {
       stats: { picked: 0, trampled: 0, kills: 0, deaths: 0, pigeons: 0, disarms: 0 },
       input: emptyInput(),
     };
-    this.players.push(player);
-    return player;
   }
 
   /** A player leaves (for example a multiplayer guest disconnects). */
-  removePlayer(id: number, announce = true) {
-    const p = this.player(id);
-    if (!p) return;
+  /** Ends what p does with others, because they leave. */
+  settle(p: Player) {
     const foe = this.duelFoe(p);
     if (foe) this.finishDuel(p, foe, null, `${p.name} left`);
     this.duelFriends.delete(p.id);
     this.leaveContracts(p);
-    this.leaveUpkeep(p);
     this.dropCrate(p, true);
+    const run = this.runOf(p);
+    if (run) this.loseShoes(run, p);
+  }
+
+  removePlayer(id: number, announce = true) {
+    const p = this.player(id);
+    if (!p) return;
+    this.settle(p);
+    this.leaveUpkeep(p);
     this.players.splice(this.players.indexOf(p), 1);
     if (announce) this.log('leave', `${p.name} left`, 'info', []);
   }
@@ -356,6 +366,7 @@ export class Sim {
     this.keepNeutralShacks();
     this.stepDecor();
     this.stepWar();
+    this.stepFlares();
     this.stepCurses();
     for (let i = this.dropped.length - 1; i >= 0; i--) if (this.dropped[i].until <= this.time) this.dropped.splice(i, 1);
     for (const p of this.players) {

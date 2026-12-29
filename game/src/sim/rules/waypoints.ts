@@ -81,7 +81,7 @@ export class WaypointRules extends OnSim {
   /** A waypoint came down: everyone gets back what was not used of theirs. */
   returnUpkeep(this: Sim, s: Shack) {
     for (const d of s.upkeep ?? []) {
-      const p = this.player(d.id);
+      const p = this.account(d.id);
       if (!p) continue;
       p.coins += d.coins;
       this.log('upkeepBack', `${p.name} got back ${d.coins} coins of upkeep`, 'info', [p.id], s.pos);

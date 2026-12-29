@@ -2,10 +2,12 @@
 import { cleanDesign, MonumentDesign } from '../monuments';
 import { PLAYER_RADIUS } from '../constants';
 import { ATTACKER_SECONDS } from '../contracts';
+import { sanitizeWardrobe } from '../cosmetics';
 import {
   add,
   dist,
   fromHeading,
+  isPos,
   Rng,
   scale,
   Vec2,
@@ -25,6 +27,7 @@ import {
   BUILD_SLOPE,
   BUILDING_GAP,
   BuildOrder,
+  cleanFee,
   extraRoom,
   isShackKind,
   isShop,
@@ -70,8 +73,27 @@ function cleanBuild(x: unknown): BuildOrder | undefined {
     ...(monument ? { monument } : {}),
     ...(kind === 'teleporter' && Number.isInteger(gate) ? { gate } : {}),
     ...(town ? { town } : {}),
+    ...(kind === 'crystal' && Number.isFinite(b.fee) ? { fee: cleanFee(b.fee!) } : {}),
     ...(isWaypoint(kind) && Array.isArray(links) ? { links: (links as unknown[]).filter((x): x is number => Number.isInteger(x)).slice(0, ROAD_LINKS) } : {}),
   };
+}
+
+/** A building from a saved world, with a value for all that every building has; nothing if its kind is no more, or its monument is not a good one. */
+function mendShack(x: Partial<Shack>, sim: Sim): Shack | undefined {
+  if (!isShackKind(x.kind) || !isPos(x.pos)) return undefined;
+  const { kind } = x;
+  const design = kind === 'monument' ? cleanDesign(x.monument) : undefined;
+  if (kind === 'monument' && !design) return undefined;
+  const monument = design && { ...design, outfit: sanitizeWardrobe({ owned: Object.values(x.monument!.outfit ?? {}), outfit: x.monument!.outfit }).outfit, donated: x.monument!.donated ?? 0 };
+  const hp = shackHp({ kind, monument });
+  const s: Shack = { turn: 0, hp, owner: -1, ownerName: 'Someone', sales: 0, earned: 0, price: 1, ...(x as Pick<Shack, 'id' | 'kind' | 'pos'>), ...(monument ? { monument } : {}) };
+  s.hp = Math.min(s.hp, hp);
+  if (kind === 'town') s.town = cleanTownName(x.town) || sim.freeTownName(x.id! % 1);
+  // Upkeep that the kind did not have yet starts now, and one it has no more ends.
+  if (isShop(kind)) s.dueAt ??= sim.time + SHOP_UPKEEP_EVERY;
+  if (shackSpec(kind).upkeep) s.upkeepAt ??= sim.time + UPKEEP_FREE;
+  else delete s.upkeepAt;
+  return s;
 }
 
 export class ShackRules extends OnSim {
@@ -80,6 +102,9 @@ export class ShackRules extends OnSim {
   } as const;
   static readonly ids = {
     nextShackId: (sim: Sim) => sim.shacks.map((s) => s.id),
+  };
+  static readonly mends = {
+    shacks: mendShack,
   };
   static readonly orders = {
     build: cleanBuild,
@@ -185,6 +210,7 @@ export class ShackRules extends OnSim {
     p.coins -= cost;
     const s = this.placeShack(order.kind, at, order.turn, p, roads.map((r) => r.to.id), monument, town);
     if (gate) s.gate = gate.id;
+    if (s.kind === 'crystal' && order.fee !== undefined) s.fee = cleanFee(order.fee);
     const what = !roads.length ? '' : roads.length === 1 ? ' and a road' : ` and ${roads.length} roads`;
     this.log('build', `${p.name} ${town ? `founded ${town}: ${shackSpec(s.kind).article}` : `built ${shackSpec(s.kind).article}`}${what} (−${cost})`, 'good', [p.id], s.pos);
   }
