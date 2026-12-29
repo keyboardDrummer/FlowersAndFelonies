@@ -495,8 +495,8 @@ Players build roads (`src/sim/roads.ts`) out of waypoints, which are buildings l
 | Without a town square | It does nothing, until there is a new one close enough |
 | Bots | For a town with two shops or more, after leaving the place open for 3 minutes, also that of each hovel that was lost (`src/sim/hovels.ts`) |
 
-Nothing forbids or prevents that a raid takes the shops too. But hovels stand on the way, come down with one blow, and devils pick what costs them the
-least time. The *Hovels and a raid* playtest shows it.
+Nothing forbids or prevents that a raid takes the shops too. But hovels stand on the way and come down with one blow, a shop in a town takes eight, and devils pick what
+costs them the least time. The *Hovels and a raid* playtest shows it.
 
 ### Town walls
 
