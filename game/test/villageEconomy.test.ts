@@ -41,6 +41,8 @@ const env = (globalThis as { process?: { env: Record<string, string | undefined>
 const DT = 1 / 20;
 const WARMUP = 420;
 const MEASURE = Number(env.MEASURE ?? 1800);
+/** A town that has had a shop for this long (seconds) should have a road (truth V4). */
+const SETTLED = 300;
 
 describe.runIf(env.VILLAGES)('villages in the start zone', () => {
   it('plays one game', () => {
@@ -55,7 +57,7 @@ describe.runIf(env.VILLAGES)('villages in the start zone', () => {
     if (env.DECOR === 'off') for (const b of ai.brains) b.decorator.on = false;
     if (env.CRATES === 'off') sim.crateEvery = Infinity;
     if (env.ROADS === 'off') for (const b of ai.brains) b.keeper.roads = false;
-    if (env.WALLS === 'off') ai.masons.on = false;
+    if (env.WALLS === 'bots') ai.masons.on = true;
     if (env.HOVELS === 'off') ai.hovels.on = false;
     const ringed = env.WALLS === 'open' || env.WALLS === 'closed';
     // Every town with a shop walled in at once, for free, to see what walls do to a game.
@@ -201,6 +203,8 @@ describe.runIf(env.VILLAGES)('villages in the start zone', () => {
     };
     let seq = 0;
     const secs = MEASURE;
+    /** Since when each town square has a shop by it, by its id. */
+    const alive = new Map<number, number>();
     for (let t = 0, i = 0; t < WARMUP + MEASURE; t += DT, i++) {
       on = t >= WARMUP;
       if (ringed && t >= WARMUP / 2 && i % 600 === 0) wallUp();
@@ -263,6 +267,19 @@ describe.runIf(env.VILLAGES)('villages in the start zone', () => {
         }
       }
       const shops = sim.shacks.filter((s) => s.owner >= 0 && isShop(s.kind));
+      // Towns that had the time to get a road: do they have one? And when are there three villages for the first time (warming up included)?
+      for (const s of sim.shacks) {
+        if (s.kind !== 'town') continue;
+        if (!shopsOf(s.town!)) alive.delete(s.id);
+        else if (!alive.has(s.id)) alive.set(s.id, t);
+        if (!on || t - (alive.get(s.id) ?? t) < SETTLED) continue;
+        add('settled', 1 / secs);
+        const roads = sim.roads.roads.filter((r) => r.from === s || r.to === s).length;
+        if (roads) add('settledRoad', 1 / secs);
+        add('settledRoads', roads / secs);
+      }
+      const many = villages(sim.shacks).length;
+      for (const k of [2, 3]) if (many >= k && n[`first${k}`] === undefined) n[`first${k}`] = t / 60;
       const now = new Map(shops.map((s) => [s.id, { sales: s.sales, earned: s.earned, kind: s.kind }]));
       if (on) {
         const vs = villages(sim.shacks);

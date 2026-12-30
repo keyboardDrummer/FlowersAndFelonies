@@ -2,7 +2,7 @@
  * How many villages the start zone has, and how they compete (see balanceGuide.md), over many games.
  * Usage: npm run tune:villages [-- seeds, comma separated]   (JOBS=8: games at a time; VILLAGES=off: bots build where they
  * happen to be; ROADS=off: they lay no roads; DECOR=off: artists do not decorate;
- * CRATES=off: towns put out no crates; WALLS=open: every town gets a ring of walls with its gates open, WALLS=closed: with the gates closed to strangers, WALLS=off: bots build none in Frozen Hell either; HOVELS=off: they build no hovels; HITS=3: shops in a town take that many hits; MEASURE=600: seconds measured, instead of 1800)
+ * CRATES=off: towns put out no crates; WALLS=open: every town gets a ring of walls with its gates open, WALLS=closed: with the gates closed to strangers, WALLS=bots: bots build them in Frozen Hell, which they do not for now; HOVELS=off: they build no hovels; HITS=3: shops in a town take that many hits; MEASURE=600: seconds measured, instead of 1800)
  */
 import { spawn } from 'node:child_process';
 
@@ -41,6 +41,11 @@ console.log(`  three or more: ${pct(mean('has3') + mean('has4'))} of the time, t
 console.log(`  ${mean('shops').toFixed(1)} shops, ${mean('lone').toFixed(1)} of them alone; the best selling village of a game sold ${pct(mean('top'))} of what villages sold`);
 console.log(`  ${mean('roads').toFixed(1)} roads, ${mean('waypoints').toFixed(1)} waypoints, ${mean('roadMeters').toFixed(0)} m of road; with two villages or more, some are joined by road ${pct(sum('someJoined') / Math.max(1e-9, sum('several')))} of the time and all of them ${pct(sum('allJoined') / Math.max(1e-9, sum('several')))}; ${mean('onRoad').toFixed(2)} players on one; ${pct(mean('booted'))} in bought boots; ${(sum('income') / minutes / 40).toFixed(0)} coins a minute each from games`);
 console.log(`  ${mean('towns').toFixed(1)} town squares; ${pct(sum('named') / Math.max(1e-9, sum('villages')))} of the villages have one`);
+for (const k of [2, 3]) {
+  const first = rs.map((r) => r[`first${k}`]).filter((x) => x !== undefined).sort((a, b) => a - b);
+  console.log(`  ${k} villages at the same time in ${first.length} of ${rs.length} games${first.length ? `, for the first time after ${first[first.length >> 1].toFixed(0)} min (median)` : ''}`);
+}
+console.log(`  towns that stand for 5 minutes or longer: ${mean('settled').toFixed(1)} at a time, ${pct(sum('settledRoad') / Math.max(1e-9, sum('settled')))} of them have a road, ${(sum('settledRoads') / Math.max(1e-9, sum('settled'))).toFixed(1)} on average`);
 console.log(`  roads: ${pct(sum('roadTowns') / Math.max(1e-9, sum('villages')))} of the villages have one leading to them; ${pct(sum('tripsToRoad') / Math.max(1, sum('trips')))} of ${(sum('trips') / minutes).toFixed(1)} trips to a shop a minute go to a place with a road, ${pct(sum('tripsByRoad') / Math.max(1, sum('trips')))} along one (saving ${(sum('saved') / Math.max(1, sum('tripsByRoad'))).toFixed(0)} m), and ${pct(sum('drawn') / Math.max(1, sum('tripsByRoad')))} of those to a shop they would not have picked without it; on a road at a time: ${mean('shoppersOnRoad').toFixed(2)} shoppers, ${mean('othersOnRoad').toFixed(2)} others`);
 for (const kind of ['boots', 'fun', 'melee', 'ranged']) {
   const stood = sum(`stood ${kind}`) / 60;
@@ -74,3 +79,15 @@ if (sum('walls')) {
   console.log(`  walls: ${mean('walls').toFixed(0)} pieces, ${mean('gates').toFixed(1)} of them gates; ${mean('closedRings').toFixed(1)} squares walled in, ${mean('openRings').toFixed(1)} not; ${(sum('wallDown') / minutes).toFixed(2)} pieces broken a minute`);
   if (sum('alarmShut') + sum('alarmOpen')) console.log(`  while devils are near, ${pct(sum('alarmShut') / (sum('alarmShut') + sum('alarmOpen')))} of the gates are closed`);
 }
+// The truths about villages and roads in balanceGuide.md (V1, V2, V4, V5). Single games differ a lot: judge them over 12 games or more.
+const zone = process.env.ZONE ?? 'start';
+const share = (k) => sum(k) / Math.max(1e-9, sum('several'));
+const got3 = rs.filter((r) => r.first3 !== undefined).length / rs.length;
+const truths = [
+  ['V1', 'three villages or more, of the time', mean('has3') + mean('has4'), { start: 0.5 }[zone]],
+  ['V2', 'two villages or more, of the time', 1 - mean('has0') - mean('has1'), 0.5],
+  ['V4', 'towns of 5 minutes or older with a road', sum('settledRoad') / Math.max(1e-9, sum('settled')), 0.9],
+  ['V4', 'some villages joined by road, of the time that there are more', share('someJoined'), { start: 0.8, average: 0.6, warzone: 0.45 }[zone]],
+  ['V5', 'games with three villages at some moment', got3, 0.75],
+];
+for (const [id, what, x, least] of truths) if (least !== undefined) console.log(`  ${x >= least ? 'holds ' : 'BROKEN'} ${id}: ${what}: ${pct(x)} (at least ${pct(least)})`);

@@ -62,6 +62,13 @@ function setup({ shops = WALL_SHOPS, bots = 3, coins = 3000, world = war, at = s
     Object.assign(ai.add(p, { ...BOT_TYPES.artist }), { wantsDuel: () => false });
     return p;
   });
+  // (They build none in a game, for now.)
+  ai.masons.on = true;
+  // (And here they lay no roads and build no more shops: those take them away from home.)
+  for (const b of ai.brains) {
+    b.keeper.roads = false;
+    b.shortages = () => [];
+  }
   const town = sim.placeShack('town', at, 0, people[0], [], undefined, 'Annville');
   for (let i = 0; i < shops; i++) sim.placeShack(KINDS[i], wrap(add(at, scale(fromHeading(i * 2), 8))), 0, people[i % bots]);
   // Nothing burns or falls apart meanwhile.

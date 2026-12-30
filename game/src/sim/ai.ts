@@ -1509,11 +1509,11 @@ export class BotBrain {
     return this.keeper.building;
   }
 
-  /** Whether it can leave what it does for an errand. */
+  /** Whether it can leave what it does for an errand. (On its way to build a shop, a totem has to wait: too few shops were ever built in Frozen Hell.) */
   private freeForErrand(): boolean {
     const g = this.goal;
     const playsBall = !this.keeper.errand && g?.kind === 'ball' && within(this.player.pos, g.field.arena.center, g.field.arena.radius);
-    return !this.only && !busy(this.player) && !this.player.crown && !this.team && !this.gang && !playsBall && g?.kind !== 'totem';
+    return !this.only && !busy(this.player) && !this.player.crown && !this.team && !this.gang && !playsBall && (g?.kind !== 'totem' || !!this.keeper.building);
   }
 
   private chooseMode(): Mode {
@@ -3864,7 +3864,7 @@ export class BotBrain {
   /** Whether it can herd deer now: nothing else on its hands that it has to finish. */
   freeToHerd(): boolean {
     const p = this.player;
-    return botType(this.personality) === 'socialite' && !this.only && !p.ghost && !p.bones && !p.ride && !busy(p) && !p.ritual && !p.duelSeek && !this.shooting && !this.golfing && !this.gang && !this.hiding && !this.protecting && !p.crown && p.crate === null && !this.trader.job;
+    return botType(this.personality) === 'socialite' && !this.only && !p.ghost && !p.bones && !p.ride && !busy(p) && !p.ritual && !p.duelSeek && !this.shooting && !this.golfing && !this.gang && !this.hiding && !this.protecting && !p.crown && p.crate === null && !this.trader.job && !this.keeper.building;
   }
 
   /** On its way to a gathering for nobility, which waits for nobody: not the time to start on something else. */

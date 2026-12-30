@@ -149,6 +149,11 @@ const ROOM = 4;
 export const SITES = 10;
 export const SITE_NEAR = 16;
 export const SITE_FAR = 32;
+/**
+ * Where devils go out in packs a shop sells this many times what `takings` says: whoever dies there needs a weapon and boots again.
+ * (Measured: 2.4 times, with 6 shops. Without this, bots thought that two out of three places for a shop would not pay.)
+ */
+const WAR_SALES = 2;
 /** How long a keeper expects a shop to stand (minutes). */
 const LIFE = 10;
 /**
@@ -160,7 +165,16 @@ const COMPANY = 3;
 const LOOK_EVERY = 6;
 /** ...and gives up after this long (on top of the walk), and then leaves it for a while. */
 const PATIENCE = 20;
-/** With this many roads from its square, it lays none to games any more. */
+/** Whoever belongs to a town lays its roads, not only the owners of its shops: when it is this close (meters)... */
+const ROAD_COMES = 80;
+/**
+ * ...and has this many coins to spare on top of what they cost: for a weapon or boots, as with hovels. That goes for the first ROADS
+ * from a square. For the web beyond those it wants to have a shop's worth to spare: otherwise all coins go to roads, and none to villages.
+ */
+const ROAD_KEEPS = 250;
+/** Something else may keep it from an errand for this long in all (seconds). */
+const KEPT = 90;
+/** With this many roads from its square, a town is well connected: no more to games. */
 const ROADS = 2;
 /**
  * The roads of a town make a web: a new waypoint comes on open ground this far from one it has (at least and at most, in
@@ -209,7 +223,9 @@ interface Errand {
   spot: Vec2;
   facing: number;
   order: BuildOrder;
+  /** When it gives up: later by as long as something else kept it (a weapon to buy, a fight, its death), but never after `latest`. */
   until: number;
+  latest: number;
   /** For a waypoint on the way to another town: the two waypoints it is to join. */
   joins?: [number, number];
   /** For a waypoint that makes the network bigger: not when another is this close by now (meters). */
@@ -225,6 +241,8 @@ export class Keeper {
   private round: { shop: Shack; until: number } | null = null;
   /** The waypoint it walks to, to pay for its upkeep, and until when it tries. */
   private chore: { waypoint: Shack; until: number } | null = null;
+  /** When it was last asked whether it has work to do: not while something else keeps it busy. */
+  private askedAt = 0;
   /** It just built a shop: its prices can be set right away. */
   private fresh = false;
   private readonly pricedAt = new Map<number, number>();
@@ -282,6 +300,8 @@ export class Keeper {
       this.errand = this.chore = this.round = null;
       return false;
     }
+    if (this.errand && sim.time - this.askedAt > 1) this.errand.until = Math.min(this.errand.latest, this.errand.until + sim.time - this.askedAt);
+    this.askedAt = sim.time;
     if (this.errand && (sim.time > this.errand.until || (this.building && this.late(this.building, this.errand.spot)) || this.linked(this.errand))) {
       this.errand = null;
       this.lookAt = sim.time + PATIENCE;
@@ -306,7 +326,8 @@ export class Keeper {
     if (this.errand || this.chore || sim.time < this.lookAt) return;
     if (this.upkeep()) return;
     this.lookAt = sim.time + LOOK_EVERY;
-    if (this.found() || this.hovel() || this.ball() || this.road() || this.weave() || this.link()) return;
+    // (Roads before hovels: there are always more hovels to build, and then no town had coins left for a road.)
+    if (this.found() || this.road() || this.weave() || this.link() || this.hovel() || this.ball()) return;
     if (!sim.world.zoneAt(me.pos).villages || me.coins < SHACK_COST * reserve) return;
     this.lookForPlace(shortages);
   }
@@ -373,7 +394,7 @@ export class Keeper {
       const company = sim.shacks.some((s) => isShop(s.kind) && s.owner >= 0 && within(s.pos, square, SQUARE + 3));
       for (const kind of shortages) {
         if (!TRADE[kind] || this.crowded(kind, square)) continue;
-        const earns = bestLevel(sim, kind, square, me.id).earns * LIFE * (company ? COMPANY : 1) * (townAt(sim.shacks, square) ? TOWN_BOOST : 1) * Math.exp(rng.range(-0.2, 0.2));
+        const earns = bestLevel(sim, kind, square, me.id).earns * LIFE * (sim.world.zoneAt(square).war ? WAR_SALES : 1) * (company ? COMPANY : 1) * (townAt(sim.shacks, square) ? TOWN_BOOST : 1) * Math.exp(rng.range(-0.2, 0.2));
         // (Not the upkeep: what it expects to earn is on the low side, and in Frozen Hell bots then build too little for two villages.)
         const score = earns - SHACK_COST - dist(me.pos, square) * WALK_COIN;
         if (score > 0 && (!best || score > best.score)) best = { kind, square, score };
@@ -399,7 +420,9 @@ export class Keeper {
     const { sim, me } = this;
     const facing = heading(sub(spot, front));
     const at = wrap(add(spot, scale(fromHeading(facing), -BUILD_DIST)));
-    this.errand = { at, spot, facing, order: { ...order, turn: turn ?? facing + Math.PI }, until: sim.time + PATIENCE + (1.3 * dist(me.pos, at)) / WALK_SPEED };
+    const until = sim.time + PATIENCE + (1.3 * dist(me.pos, at)) / WALK_SPEED;
+    this.errand = { at, spot, facing, order: { ...order, turn: turn ?? facing + Math.PI }, until, latest: until + KEPT };
+    this.askedAt = sim.time;
   }
 
   /** Somewhere in the middle of a square with room for a waypoint or town square. */
@@ -428,7 +451,27 @@ export class Keeper {
     const [shop] = this.shops();
     if (!shop || !sim.world.zoneAt(shop.pos).villages) return undefined;
     const square = squareOf(shop);
-    return sim.shacks.filter((s) => isShop(s.kind) && s.owner >= 0 && within(s.pos, square, SQUARE + 3)).length < VILLAGE_SHOPS ? undefined : { square, shop };
+    return this.isVillage(square) ? { square, shop } : undefined;
+  }
+
+  /** The village whose roads it lays, by the middle of its square: where it has a shop, or the town close by that it belongs to. */
+  private roadHome(): Vec2 | undefined {
+    const { sim, me } = this;
+    if (!this.roads) return undefined;
+    const [shop] = this.shops();
+    const own = shop && squareOf(shop);
+    if (own && sim.world.zoneAt(own).villages && this.isVillage(own)) return own;
+    return sim.shacks.find((t) => t.kind === 'town' && within(t.pos, me.pos, ROAD_COMES) && sim.world.zoneAt(t.pos).villages && sim.belongsTo(me, t.pos) && this.isVillage(t.pos) && sim.canGetTo(me, t.pos))?.pos;
+  }
+
+  /** How many coins it wants to keep when it builds roads from here (see ROAD_KEEPS). */
+  private roadReserve(hub: Shack): number {
+    return this.sim.roads.roads.filter((r) => r.from === hub || r.to === hub).length < ROADS ? ROAD_KEEPS : SHACK_COST;
+  }
+
+  /** Whether enough shops stand around this square to make it a village. */
+  private isVillage(square: Vec2): boolean {
+    return this.sim.shacks.filter((s) => isShop(s.kind) && s.owner >= 0 && within(s.pos, square, SQUARE + 3)).length >= VILLAGE_SHOPS;
   }
 
   /** It makes its village a town: with a square, and a name. */
@@ -487,9 +530,9 @@ export class Keeper {
   /** It adds a waypoint to the web of roads around its town (see WEB_STEP). */
   private weave(): boolean {
     const { sim, me, rng } = this;
-    const home = this.roads ? this.home() : undefined;
-    const hub = home && this.hub(home.square);
-    if (!hub || me.coins < SHACK_COST + WAYPOINT_COST + WEB_STEP[0]) return false;
+    const home = me.coins < ROAD_KEEPS + WAYPOINT_COST + WEB_STEP[0] ? undefined : this.roadHome();
+    const hub = home && this.hub(home);
+    if (!hub || me.coins < this.roadReserve(hub) + WAYPOINT_COST + WEB_STEP[0]) return false;
     const points = sim.shacks.filter((s) => isWaypoint(s.kind));
     const joined = sim.roads.joined(hub.id);
     const towns = this.otherTowns(hub.pos);
@@ -521,7 +564,7 @@ export class Keeper {
     }
     if (!best) return false;
     const { spot, roads } = best;
-    if (me.coins < SHACK_COST + WAYPOINT_COST + roads.reduce((sum, r) => sum + r.cost, 0)) return false;
+    if (me.coins < this.roadReserve(hub) + WAYPOINT_COST + roads.reduce((sum, r) => sum + r.cost, 0)) return false;
     this.goBuild({ kind: 'waypoint', turn: 0, links: roads.map((r) => r.to.id) }, spot, this.closest(mine, spot).pos);
     this.errand!.gap = WEB_GAP * 0.8;
     return true;
@@ -562,8 +605,8 @@ export class Keeper {
    */
   private link(): boolean {
     const { sim, me } = this;
-    const home = this.roads ? this.home() : undefined;
-    const hub = home && this.hub(home.square);
+    const home = me.coins < ROAD_KEEPS + WAYPOINT_COST ? undefined : this.roadHome();
+    const hub = home && this.hub(home);
     if (!hub) return false;
     const points = sim.shacks.filter((s) => isWaypoint(s.kind));
     const joined = sim.roads.joined(hub.id);
@@ -589,7 +632,7 @@ export class Keeper {
       this.noLink.set(`${a.id}-${b.id}`, sim.time + LINK_RETRY);
       return false;
     }
-    if (me.coins < SHACK_COST + WAYPOINT_COST + step.cost) return false;
+    if (me.coins < this.roadReserve(hub) + WAYPOINT_COST + step.cost) return false;
     this.goBuild({ kind: 'waypoint', turn: 0, links: step.links }, step.spot, a.pos);
     this.errand!.joins = [a.id, b.id];
     return true;
@@ -621,15 +664,16 @@ export class Keeper {
   /** It lays roads from the square of its village to the games close by. */
   private road(): boolean {
     const { sim, me } = this;
-    const home = this.roads ? this.home() : undefined;
-    if (!home) return false;
-    const { square, shop } = home;
+    const square = me.coins < ROAD_KEEPS + WAYPOINT_COST ? undefined : this.roadHome();
+    if (!square) return false;
     const hub = this.hub(square);
     if (!hub) {
+      // (The middle is for a town square, if one can stand here: its owners save up for that.)
+      if (!sim.townSpotProblem(square)) return false;
       this.noRoad.clear();
       const spot = this.inSquare(square, 'waypoint');
       if (!spot) return false;
-      this.goBuild({ kind: 'waypoint', turn: 0 }, spot, shop.pos, this.squareTurn(spot));
+      this.goBuild({ kind: 'waypoint', turn: 0 }, spot, me.pos, this.squareTurn(spot));
       return true;
     }
     if (sim.roads.roads.filter((r) => r.from === hub || r.to === hub).length >= ROADS) return false;
@@ -643,7 +687,7 @@ export class Keeper {
       const turn = heading(sub(hub.pos, spot));
       if (sim.shacks.some((s) => isWaypoint(s.kind) && within(s.pos, spot, 10)) || sim.spotProblem(spot, 'waypoint')) continue;
       const road = sim.roadOptions(spot, turn).find((r) => r.to === hub);
-      if (!road || road.problem || me.coins < SHACK_COST + WAYPOINT_COST + road.cost) continue;
+      if (!road || road.problem || me.coins < ROAD_KEEPS + WAYPOINT_COST + road.cost) continue;
       this.goBuild({ kind: 'waypoint', turn: 0, links: [hub.id] }, spot, hub.pos);
       return true;
     }
@@ -652,13 +696,13 @@ export class Keeper {
   /** Whether it lays roads (off: to measure what those do). */
   roads = true;
 
-  /** As long as it has a shop, it keeps up the waypoints it built, and whoever built them, the one on its square and those close by that are joined to it. */
+  /** As long as it has a shop or a town, it keeps up the waypoints it built, and whoever built them, the one on its square and those close by that are joined to it. */
   private upkeep(): boolean {
     const { sim, me } = this;
     if (!this.roads || me.coins < UPKEEP_PAY * 2) return false;
-    const shops = this.shops();
-    if (!shops.length) return false;
-    const square = squareOf(shops[0]);
+    const [shop] = this.shops();
+    const square = shop ? squareOf(shop) : this.roadHome();
+    if (!square) return false;
     const hub = this.hub(square);
     const joined = hub && sim.roads.joined(hub.id);
     const ours = (s: Shack) => s.owner === me.id || within(s.pos, square, SQUARE) || (!!joined?.has(s.id) && within(s.pos, square, UPKEEP_FAR));
