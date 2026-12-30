@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { AIDirector } from '../src/sim/ai';
 import { populate, worldOptionsFor } from '../src/sim/roster';
-import { BONE_THAW, boneProfit, Sim } from '../src/sim/sim';
+import {
+  BONE_LONGEST,
+  BONE_THAW,
+  boneProfit,
+  Sim,
+} from '../src/sim/sim';
 import { World } from '../src/sim/world';
 import { zoneOf } from '../src/sim/zones';
 
@@ -19,6 +24,8 @@ describe.runIf(env.BONES)('outbreaks of the bone curse', () => {
     const seed = Number(env.SEED ?? 1);
     // To try another end: THAW=40,60
     if (env.THAW) [BONE_THAW.min, BONE_THAW.max] = env.THAW.split(',').map(Number);
+    // Or another limit: LONGEST=60,90
+    if (env.LONGEST) [BONE_LONGEST.min, BONE_LONGEST.max] = env.LONGEST.split(',').map(Number);
     const sim = new Sim(new World(seed, undefined, zoneOf('warzone')), seed + 1, worldOptionsFor(40));
     const ai = new AIDirector(sim, seed + 2);
     const human = populate(sim, ai, { humanName: 'H', humanSkills: { sight: 4, sixthSense: 4, running: 4 }, bots: 40 });
@@ -33,6 +40,8 @@ describe.runIf(env.BONES)('outbreaks of the bone curse', () => {
     let shields = 0;
     let seq = 0;
     let quiet = 0;
+    /** The seconds that all players together spent as a skeleton, and fighting one or running from it, in all outbreaks (the quiet ones too). */
+    const spent = { bones: 0, meeting: 0 };
     let done = 0;
     /** How many of those caught had a weapon, and with and without one alive when the skeleton rose. */
     let [armedCaught, armed, unarmed] = [0, 0, 0];
@@ -41,6 +50,11 @@ describe.runIf(env.BONES)('outbreaks of the bone curse', () => {
       const willing = new Set(ai.brains.filter((b) => !b.player.bones && b.bones.joining).map((b) => b.player.id));
       ai.update(DT);
       sim.step(DT);
+      for (const b of ai.brains) {
+        if (sim.isZero(b.player)) continue;
+        if (b.player.bones) spent.bones += DT;
+        else if (c.riseAt === null && b.bones.react()) spent.meeting += DT;
+      }
       for (const e of sim.events) {
         if (e.seq <= seq) continue;
         seq = e.seq;
@@ -74,7 +88,7 @@ describe.runIf(env.BONES)('outbreaks of the bone curse', () => {
         c.riseAt = sim.time + 150;
       }
     }
-    console.log(`RESULT ${JSON.stringify({ seed, quiet, out })}`);
+    console.log(`RESULT ${JSON.stringify({ seed, quiet, out, spent })}`);
     expect(done + quiet).toBeGreaterThan(0);
   }, 600_000);
 });

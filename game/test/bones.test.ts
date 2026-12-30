@@ -5,6 +5,7 @@ import { balanceBots, populate } from '../src/sim/roster';
 import { Rng, v, Vec2 } from '../src/sim/math';
 import {
   BONE_FIRST,
+  BONE_LONGEST,
   BONE_PRICE,
   BONE_RISE,
   BONE_SMASHED,
@@ -205,6 +206,27 @@ describe('the bone curse', () => {
     step(1.5);
     expect(b.bones).toBeNull();
     expect(sim.pyramids).toHaveLength(1);
+  });
+
+  it('does not drag on: it thaws some time after the first catch, however many are caught', () => {
+    const { sim, c, add, bystander, zero, meet, step } = game();
+    const people = Array.from({ length: 12 }, () => add(0, 0));
+    bystander();
+    const z = zero(-6, 0);
+    for (const p of people) p.pos = v(p.pos.x + 70, p.pos.z + 70);
+    const start = sim.time;
+    for (const p of people) {
+      if (sim.pyramids.length) break;
+      meet(z, p);
+      for (const q of [z, p]) q.pos = v(q.pos.x - 70, q.pos.z - 70);
+      step(10);
+    }
+    expect(sim.pyramids).toHaveLength(1);
+    const lasted = sim.pyramids[0].at - start;
+    expect(lasted).toBeGreaterThanOrEqual(BONE_LONGEST.min - 1);
+    expect(lasted).toBeLessThanOrEqual(BONE_LONGEST.max + 1);
+    // The next one has a limit of its own.
+    expect(c.latest).toBeUndefined();
   });
 
   it('ends unnoticed when nobody is caught', () => {
