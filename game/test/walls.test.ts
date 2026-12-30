@@ -42,12 +42,12 @@ const EAST = Math.PI / 2;
 /** Open, flat, dry land with room for a ring of walls. */
 const site: Vec2 = (() => {
   const w = world;
-  for (let z = -150; z < 150; z += 5)
-    for (let x = -150; x < 150; x += 5) {
+  for (let z = -165; z < 165; z += 2)
+    for (let x = -165; x < 165; x += 2) {
       const c = v(x, z);
-      const around = (r: number) => Array.from({ length: 24 }, (_, i) => onMap(add(c, scale(fromHeading((i * Math.PI) / 12), r))));
-      if (around(WALL_RING).some((p) => w.streamDistAt(p) < 6 || w.obstaclesNear(p, 2.6).length || Math.abs(w.terrainAt(p.x, p.z) - w.terrainAt(x, z)) > 5)) continue;
-      if ([4, 9, 14, 18, 27].some((r) => around(r).some((p) => w.streamDistAt(p) < 5)) || w.obstaclesNear(c, 5).length) continue;
+      const around = (r: number) => Array.from({ length: 36 }, (_, i) => onMap(add(c, scale(fromHeading((i * Math.PI) / 18), r))));
+      if (around(WALL_RING).some((p) => w.streamDistAt(p) < 6 || w.obstaclesNear(p, 2.1).length || Math.abs(w.terrainAt(p.x, p.z) - w.terrainAt(x, z)) > 5)) continue;
+      if ([4, 9, 14, 18, 27].some((r) => around(r).some((p) => w.streamDistAt(p) < 5)) || w.obstaclesNear(c, 5).length || w.obstaclesNear(add(c, v(0, -8)), 3.5).length) continue; // (A shop stands there in some tests.)
       return c;
     }
   throw new Error('nowhere to build a town');

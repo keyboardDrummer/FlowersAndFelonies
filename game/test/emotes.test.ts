@@ -209,7 +209,7 @@ describe('a human who walks into a full bloom', () => {
 
 /** Socialites near a human who looks at them; the herd is far away. */
 function hunt(bots: number, act: (me: Player, bots: Player[], invitedFor: number) => void, seconds: number, armed: 'bot' | 'me' | 'nobody' = 'bot') {
-  const sim = new Sim(new World(5, undefined, zoneOf('start')), 6, { ...quiet, blooms: 0, herds: 1 });
+  const sim = new Sim(new World(3, undefined, zoneOf('start')), 6, { ...quiet, blooms: 0, herds: 1 });
   const ai = new AIDirector(sim, 7);
   const rng = new Rng(8);
   const at: Vec2 = sim.world.spawnPoint;

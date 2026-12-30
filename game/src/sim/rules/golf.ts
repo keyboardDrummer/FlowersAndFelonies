@@ -410,7 +410,7 @@ export class GolfRules extends OnSim {
   private flagFrom(this: Sim, tee: Vec2, strip?: number): Vec2 | null {
     for (let i = 0; i < 400; i++) {
       const p = this.world.pointNear(this.golfRng, tee, GOLF_MIN, GOLF_MAX, strip);
-      // (The short way round the map can be shorter than the way it was chosen.)
+      // (Where nothing fits around the tee, the spot may be anywhere.)
       const d = dist(tee, p);
       if (d >= GOLF_MIN && d <= GOLF_MAX && this.golfGround(p)) return p;
     }

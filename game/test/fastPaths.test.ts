@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { ById, settle } from '../src/sim/layout';
 import {
   dist,
   hypot,
@@ -41,11 +42,35 @@ describe('shortcuts', () => {
     }
   });
 
-  it('a game wraps around its own map, also when another world was made in between', () => {
+  it('a game keeps to the edges of its own map, also when another world was made in between', () => {
     const world = new World(7);
     const small = new World(5, 130);
     expect(small.sizeX).not.toBe(world.sizeX);
     new Sim(world, 3);
     expect(mapSizeX()).toBe(world.sizeX);
+  });
+
+  it('finds things by id like looking through the whole list, whatever comes and goes', () => {
+    const rng = new Rng(4);
+    const byId = new ById<{ id: number }>();
+    const list: { id: number }[] = [];
+    let next = 1;
+    for (let i = 0; i < 5000; i++) {
+      if (rng.next() < 0.3) list.push({ id: next++ });
+      else if (rng.next() < 0.3 && list.length) list.splice(rng.int(0, list.length), 1);
+      else if (rng.next() < 0.02) list.reverse();
+      const id = rng.int(-1, next + 1);
+      expect(byId.in(list, id)).toBe(list.find((x) => x.id === id));
+    }
+  });
+
+  it('settling an object leaves everything in it as it was', () => {
+    const pos = v(1, 2);
+    const make = () => ({ n: 0, part: 0.25, none: null, gone: undefined, text: 'a', yes: true, never: Infinity, pos, list: [1, 2] });
+    const o = make();
+    expect(settle(o)).toBe(o);
+    expect(o).toStrictEqual(make());
+    expect(o.pos).toBe(pos);
+    expect(settle(Object.freeze({ n: 1 }))).toEqual({ n: 1 });
   });
 });

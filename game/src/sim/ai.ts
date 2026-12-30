@@ -72,6 +72,7 @@ import {
 import { BoneBot } from './boneBot';
 import { Decorator } from './decorator';
 import { decorSpec } from './decorations';
+import { settle } from './layout';
 import { bestShop, Keeper } from './keepers';
 import { Forager } from './forager';
 import { Golfer } from './golfer';
@@ -280,12 +281,12 @@ const HUNTERS = 2;
 /** In a mixed world a devil or an angel goes after someone in another square only when they are this close (meters). */
 const BORDER_CHASE = 15;
 /** Socialites this close to each other can form a team. */
-const TEAM_RANGE = 130;
+const TEAM_RANGE = 162;
 /** Everyone this close to the meeting point: the team is complete and goes looking. Who is not there after TEAM_WAIT is left behind. */
 const TEAM_NEAR = 12;
 const TEAM_WAIT = 45;
 /** A team that finds no herd, or kills nothing, for this long breaks up. */
-const TEAM_PATIENCE = 120;
+const TEAM_PATIENCE = 150;
 /** A lone wolf goes after someone who angered it for this long (seconds) at most, and gives up on them this far away (meters). */
 const RAGE_SECONDS = 20;
 const RAGE_RANGE = 35;
@@ -4233,6 +4234,8 @@ export class AIDirector {
     };
     // In a mixed world it stays in the square it starts in, its favorite zone: also when another host takes over.
     if (this.sim.world.mixed) brain.home = strip();
+    settle(brain);
+    for (const part of [brain.keeper, brain.forager, brain.kiter, brain.trader, brain.mason, brain.golfer, brain.decorator, brain.bones]) settle(part);
     this.brains.push(brain);
     this.byPlayer.set(player.id, brain);
     return brain;

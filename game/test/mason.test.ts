@@ -32,7 +32,7 @@ function quiet(world: World) {
   return sim;
 }
 
-const war = new World(7, undefined, zoneOf('warzone'));
+const war = new World(5, undefined, zoneOf('warzone'));
 /** Where a ring fits. */
 const site: Vec2 = (() => {
   const sim = quiet(war);
@@ -104,7 +104,7 @@ describe('bots that build walls', () => {
   });
 
   it('build none around a town with few shops, without the coins for all of it, or outside Frozen Hell', () => {
-    const calm = new World(7);
+    const calm = new World(5);
     const spot = calm.findLand(new Sim(calm, 1).rng, v(0, 0), 0, 60);
     for (const c of [{ shops: WALL_SHOPS - 1 }, { coins: 300 }, { world: calm, at: spot }]) {
       const { sim, ai, run } = setup(c);
