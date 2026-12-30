@@ -251,8 +251,10 @@ A drive is something a guild does together (`src/sim/drover.ts`).
 - **Who calls.** A person who blows the horn at the herd, or who writes *cattle*, *cows* or *herd* in the guild chat. If nobody does, the first bot of a guild that sees the herd gives people 4 s and then says it in the chat. A person's call goes before that of a bot. Bots of other guilds leave the herd to the guild that called first.
 - **Who comes.** Of that guild 95% of the bots leave the game they are in, wherever they are in the zone, but not a quest, a fight, a crate or a shop they are building. Bots in no guild who see the herd may lend a hand (95% of the peaceful team players, 45% of the peaceful soloists, 50% and 10% of the aggressive ones). At most 14 together, people included.
 - **First they gather.** Fewer than six only scatter the herd, so until then they walk along at a distance, for up to 75 s. If a person starts, so do they.
-- **The line.** They spread around the back of the herd and along both sides, seen from the way to the nearest town of the guild. People in the line keep their place, and the bots take the others. Up to 40% of them fetch cows that stray. They walk when they are close.
+- **The line.** They spread around the back of the herd and along both sides, seen from the way to the stable by a town of the guild, or else the nearest one. People in the line keep their place, and the bots take the others. Up to 40% of them fetch cows that stray. When the herd breaks up, they drive the biggest group that is still together home first, and then the next. They walk when they are close.
 - **They put up no fences**, and do not go up a watchtower to look out.
+- **They spare cows.** No bot shoots or strikes with a cow in the way, whatever it is after.
+- **They build a stable** (`src/sim/stables.ts`), as no herd comes without one: one for the whole zone, for a town with two shops or more, by a bot that belongs to it and keeps 150 coins for itself. They leave it to players for 3 minutes first, also when one was lost. It stands 28 to 40 m from the square, where there are the fewest trees, houses and water around it.
 
 In zones without war, a bot in no guild joins the guild that owns the town where it first does something at a shop.
 

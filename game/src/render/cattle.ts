@@ -76,7 +76,7 @@ export class CattleViews {
   private readonly legs: THREE.InstancedMesh;
   private readonly dust: THREE.InstancedMesh;
   private readonly puffs = Array.from({ length: PUFFS }, (_, i) => ({ x: 0, y: 0, z: 0, at: -(i / PUFFS) * DUST_SECONDS, on: false }));
-  private readonly looks = new Map<number, { stride: number; facing: number; graze: number; shown: number }>();
+  private readonly looks = new Map<number, { stride: number; facing: number; graze: number; shown: number; fallen: number }>();
   private readonly fences = new Map<number, THREE.Group>();
 
   constructor(private readonly scene: THREE.Scene) {
@@ -113,7 +113,7 @@ export class CattleViews {
       if (n >= MOST) break;
       live.add(c.id);
       let l = this.looks.get(c.id);
-      if (!l) this.looks.set(c.id, (l = { stride: c.id, facing: c.facing, graze: 0, shown: 0 }));
+      if (!l) this.looks.set(c.id, (l = { stride: c.id, facing: c.facing, graze: 0, shown: 0, fallen: 0 }));
       const sees = all || sim.canSeeCow(me, c);
       const speed = Math.hypot(c.vel.x, c.vel.z);
       if (sees && speed > 0.8) seen.push(c.pos);
@@ -122,11 +122,13 @@ export class CattleViews {
       const turn = c.facing - l.facing;
       l.facing += Math.atan2(Math.sin(turn), Math.cos(turn)) * Math.min(1, dt * 6);
       l.graze += ((speed < 0.3 && Math.sin(time * 0.35 + c.id * 1.9) > -0.3 ? 1 : 0) - l.graze) * Math.min(1, dt * 3);
+      // A dead one falls over on its side.
+      l.fallen += ((c.state === 'dead' ? 1 : 0) - l.fallen) * Math.min(1, dt * 7);
       const p = near(c.pos);
       if (l.shown < 0.02 || !inViewCone(me.pos, yaw, me.pos.x + wrapDX(c.pos.x - me.pos.x), me.pos.z + wrapDZ(c.pos.z - me.pos.z))) continue;
       const bolts = speed > COW_BOLTS * 0.6;
       const bob = speed > 0.3 ? Math.abs(Math.sin(l.stride)) * (bolts ? 0.22 : 0.04) : 0;
-      root.compose(at.set(p.x, sim.world.groundAt(c.pos) + bob, p.z), q.setFromEuler(e.set(bolts ? Math.sin(l.stride) * 0.1 : 0, l.facing, 0)), one.setScalar(l.shown));
+      root.compose(at.set(p.x, sim.world.groundAt(c.pos) + bob + 0.4 * l.fallen, p.z), q.setFromEuler(e.set(bolts ? Math.sin(l.stride) * 0.1 : 0, l.facing, (l.fallen * Math.PI) / 2)), one.setScalar(l.shown));
       one.setScalar(1);
       const coat = COATS[(c.id * 7) % COATS.length];
       this.bodies.setMatrixAt(n, root);

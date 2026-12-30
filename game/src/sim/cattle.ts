@@ -1,7 +1,7 @@
 /**
  * Cattle drives: now and then a big herd of cows crosses the land, and is gone when it reaches the other side. Nobody is told:
  * from the ground it is easily missed, and a watchtower sees its dust from far off. Cows walk away from people close by, so
- * a line of people can turn the herd and drive it to a town's square, which pays for every cow. A gap in the line lets them out.
+ * a line of people can turn the herd and drive it to a stable, which pays for every cow. A gap in the line lets them out.
  *
  * Walk: whoever runs up to cows makes them bolt. Cows go over bridges but not into streams, and walls and fences stop them, so
  * the land and a fence put up in time can stand in for people in the line. A cow that bolts goes right through a fence.
@@ -14,6 +14,7 @@ import {
   scale,
   sub,
   Vec2,
+  within,
   wrapDX,
   wrapDZ,
 } from './math';
@@ -25,10 +26,10 @@ export interface Cow {
   pos: Vec2;
   vel: Vec2;
   facing: number;
-  state: 'roam' | 'bolt' | 'home';
+  state: 'roam' | 'bolt' | 'home' | 'dead';
   /** The stop of its drove that it is off to. */
   at: number;
-  /** When it stops bolting; once home, when it is led away. */
+  /** When it stops bolting; once home or dead, when it is gone. */
   until: number;
   /** When it last felt someone push, itself or by those around it. */
   pushed: number;
@@ -40,7 +41,7 @@ export interface Drove {
   /** Where it means to go, one place after the other. The last is where it leaves. */
   stops: Vec2[];
   since: number;
-  /** The town that got the last cow, and how many came home in all. */
+  /** The town at whose stable the last cow came home, and how many came home in all. */
   town: string | null;
   home: number;
   /** When each player last pushed a cow of it: they share in the pay. (By player id.) */
@@ -57,6 +58,9 @@ export interface Fence {
   until: number;
 }
 
+/** Whether it is still on its way: not home, and not dead. */
+export const onHoof = (c: Pick<Cow, 'state'>) => c.state === 'roam' || c.state === 'bolt';
+
 /** Cows in a drove. */
 export const DROVE_SIZE = 60;
 /** The first comes this long after a game starts, and the next this long after the last cow was gone (seconds). */
@@ -67,9 +71,18 @@ export const DROVE_MAX = 600;
 /** Coins for a cow that comes home, before the zone's multiplier, shared by everyone who drove the herd in the last DROVER_SECONDS. */
 export const COINS_PER_COW = 50;
 export const DROVER_SECONDS = 60;
-/** A cow is home this close to a town square (meters), and stands there for a while (seconds). */
+/** A cow is home this close to a stable (meters), and stands there for a while (seconds). */
 export const COW_HOME = 12;
 export const COW_STANDS = 15;
+/** Whoever kills a cow loses karma: this many coins, or all they have. That is more than it would have brought, and nobody gets them. */
+export const KARMA_PER_COW = 100;
+/** A dead one lies there this long (seconds), and those this close to it bolt (meters). */
+export const COW_LIES = 8;
+export const COW_SCARE = 7;
+/** An arrow this close to the middle of a cow hits it, below this height; and a blade reaches it this much sooner (meters). */
+export const COW_HIT = 1;
+export const COW_HEIGHT = 1.6;
+export const COW_LENGTH = 0.7;
 
 /** Cows walk away from who comes this close (meters): someone who sneaks, walks or runs. */
 export const COW_MINDS = { sneak: 3, walk: 7, run: 9 };
@@ -90,6 +103,8 @@ export const COW_FOLLOW_DELAY = 2;
 /** They keep this far apart (meters). */
 export const COW_ROOM = 2.1;
 export const COW_RADIUS = 0.6;
+/** Cows no further apart than this are together (meters). */
+export const COW_LINK = 9;
 /** A cow pushed at a stream looks for a bridge this close (meters). */
 export const COW_BRIDGE = 16;
 /** The living see cows from this far (meters). From a watchtower, or a zeppelin, they see the dust from TOWER_SEES. */
@@ -146,3 +161,22 @@ export function middleOf(cows: readonly { pos: Vec2 }[]): { pos: Vec2; reach: nu
 
 /** A vector no longer than 1. */
 export const atMost1 = (a: Vec2): Vec2 => (len(a) > 1 ? norm(a) : scale(a, 1));
+
+/** The cows that are still together: groups in which each has another this close (meters). */
+export function groupsOf<T extends { pos: Vec2 }>(cows: readonly T[], link = COW_LINK): T[][] {
+  const left = new Set(cows);
+  const groups: T[][] = [];
+  for (const first of left) {
+    left.delete(first);
+    const group = [first];
+    for (const c of group) {
+      for (const m of left) {
+        if (!within(m.pos, c.pos, link)) continue;
+        left.delete(m);
+        group.push(m);
+      }
+    }
+    groups.push(group);
+  }
+  return groups;
+}

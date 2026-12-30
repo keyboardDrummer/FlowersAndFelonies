@@ -81,6 +81,7 @@ import { Forager } from './forager';
 import { Golfer } from './golfer';
 import { Kiter } from './kiter';
 import { HovelLead } from './hovels';
+import { StableLead } from './stables';
 import { Mason, MasonLead } from './mason';
 import { Trader } from './trader';
 import {
@@ -801,6 +802,7 @@ export class BotBrain {
   /** Which towns get walls: the same for all bots of a game. */
   masonLead!: () => MasonLead;
   hovelLead!: () => HovelLead;
+  stableLead!: () => StableLead;
   /** Tells the director at once where this bot now heads, so bots choosing at the same moment do not all flock to one spot. */
   headsFor: (from: Goal | null, to: Goal | null) => void = () => {};
   /** Whether someone plays keep-up at a field: a human there, or a bot that has it as its goal (set by the director). */
@@ -4131,6 +4133,7 @@ export class AIDirector {
   readonly drovers: Drovers;
   readonly masons = new MasonLead(this);
   readonly hovels = new HovelLead(this);
+  readonly stables = new StableLead(this);
   /** Whether bots make and take contracts for each other (off: to measure what those do). */
   contractsOn = true;
 
@@ -4235,6 +4238,7 @@ export class AIDirector {
     brain.makesContracts = () => this.contractsOn;
     brain.masonLead = () => this.masons;
     brain.hovelLead = () => this.hovels;
+    brain.stableLead = () => this.stables;
     brain.onBuild = (kind) => {
       const k = strip();
       if (this.shortages[k]) this.shortages[k] = this.shortages[k].filter((x) => x !== kind);
@@ -4270,6 +4274,7 @@ export class AIDirector {
       this.captains.update();
       this.masons.update();
       this.hovels.update();
+      this.stables.update();
       this.countShacks();
     }
     this.drovers.update();
@@ -4284,7 +4289,12 @@ export class AIDirector {
       this.manners.update(this.brains);
       this.findPlayers();
     }
-    for (const b of this.brains) b.update(dt);
+    for (const b of this.brains) {
+      b.update(dt);
+      // None of them kills a cow for something else it is after.
+      const { player: p } = b;
+      if (p.input.use && this.sim.cowInTheWay(p, p.input.aim ?? p.input.face ?? p.facing)) p.input = { ...p.input, use: false };
+    }
   }
 
   /** Skeleton zero comes and goes by itself (see rules/bones.ts): it is played while it is there, like any bot that is a skeleton. */

@@ -319,6 +319,7 @@ export type EventType =
   | 'mushroom'
   | 'mushroomBurst'
   | 'cattle'
+  | 'karma'
   | 'deer'
   | 'fence'
   | 'glass'

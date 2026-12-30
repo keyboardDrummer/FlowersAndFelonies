@@ -133,6 +133,7 @@ export const SIGNS = {
   ],
   ankh: [{ d: circle(0, -3, 2.6), line: 1.7 }, { d: 'M0 -0.4V6.2M-3.8 1.6H3.8', line: 1.7 }],
   hut: [{ d: 'M0 -5.8L6.6 0.4H4.6V5.6H1.4V1.6H-1.4V5.6H-4.6V0.4H-6.6Z' }],
+  barn: [{ d: 'M0 -6.2L4.6 -4L6.2 0V6H2.6V0.8H-2.6V6H-6.2V0L-4.6 -4Z' }],
   signpost: [{ d: 'M0 -6V6.2', line: 1.6 }, { d: 'M-4 -5.2H3L5.4 -3.4L3 -1.6H-4Z' }],
   // Not on the map: the decorations in the building menu.
   wall: [{ d: 'M-6 -3.6H-3.4V-1.6H-1.3V-3.6H1.3V-1.6H3.4V-3.6H6V5.6H1.9V2.6A1.9 1.9 0 0 0 -1.9 2.6V5.6H-6Z' }],

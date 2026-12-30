@@ -11,11 +11,16 @@ import {
   COW_FOLLOW_DELAY,
   COW_FOLLOWS,
   COW_FORGETS,
+  COW_HEIGHT,
+  COW_HIT,
   COW_HOME,
+  COW_LENGTH,
+  COW_LIES,
   COW_MINDS,
   COW_RADIUS,
   COW_ROAMS,
   COW_ROOM,
+  COW_SCARE,
   COW_SIGHT,
   COW_STANDS,
   crossesFence,
@@ -32,11 +37,15 @@ import {
   FENCE_LENGTH,
   FENCE_SAME,
   FENCE_SECONDS,
+  HERD_AT_FLARE,
+  KARMA_PER_COW,
   onFence,
+  onHoof,
   TOWER_SEES,
 } from '../cattle';
 import {
   add,
+  angleDiff,
   dist,
   dot,
   fromHeading,
@@ -57,6 +66,8 @@ import { Shack, shackBody } from '../shacks';
 import type { Sim, SimOptions } from '../sim';
 import { WALL_HALF } from '../walls';
 import { OnSim } from './onSim';
+import { weaponClass } from '../weapons';
+import type { Arrow } from './combat';
 import type { Player } from './types';
 
 /** Each cow makes up its mind this often (seconds). */
@@ -64,6 +75,9 @@ const COW_THINKS = 0.12;
 /** The stops of a drove across the land: this many, no closer to a town than this (meters). */
 const STOPS = 5;
 const STOP_ROOM = 35;
+/** AI players strike only with no cow this close in front of them, and shoot only with none this far along the way (meters). */
+const BLOW_ROOM = 5;
+const SHOT_ROOM = 45;
 /** Players do not see a drove appear: none is this close (meters). */
 const COMES_UNSEEN = 50;
 
@@ -105,6 +119,22 @@ export class CattleRules extends OnSim {
     });
   }
 
+  /** Whether herds can come to this part of the world. */
+  cattleLand(this: Sim, at: Vec2): boolean {
+    return !!this.world.zoneAt(at).games.droves;
+  }
+
+  /** Whether a horn blown at this spot is about a herd. */
+  herdAt(this: Sim, at: Vec2): boolean {
+    return this.cattle.some((c) => onHoof(c) && within(c.pos, at, HERD_AT_FLARE));
+  }
+
+  /** The stables of the zone around here: without one, no herd comes. */
+  stablesNear(this: Sim, at: Vec2): Shack[] {
+    const strip = this.world.stripAt(at);
+    return this.shacks.filter((s) => s.kind === 'stable' && this.world.stripAt(s.pos) === strip);
+  }
+
   /** Whether a player sees a cow, or at least its dust: from a watchtower or a zeppelin much further than from the ground. */
   canSeeCow(this: Sim, p: Player, c: Pick<Cow, 'pos'>): boolean {
     return !p.ghost && (within(p.pos, c.pos, this.aloft(p) || this.onLookout(p) ? TOWER_SEES : COW_SIGHT) || this.spies(p, c.pos));
@@ -118,18 +148,23 @@ export class CattleRules extends OnSim {
   stepCattle(this: Sim, dt: number) {
     for (let i = this.fences.length - 1; i >= 0; i--) if (this.time >= this.fences[i].until) this.fences.splice(i, 1);
     for (const p of this.players) if (p.input.fence) this.fenceOff(p);
+    const stables = this.shacks.filter((s) => s.kind === 'stable');
     for (const [strip, at] of this.droveAt) {
+      if (!stables.some((s) => this.world.stripAt(s.pos) === strip)) {
+        // The first herd comes a while after someone has built one.
+        this.droveAt.set(strip, Math.max(at, this.time + DROVE_FIRST));
+        continue;
+      }
       if (this.time < at) continue;
       // (Whoever takes over as host does not know when the next one is due, only which are there.)
       if (this.droves.some((d) => this.world.stripAt(d.stops[0]) === strip)) this.droveAt.set(strip, this.time + DROVE_EVERY);
       else this.startDrove(strip);
     }
-    if (!this.cattle.length) return;
+    if (!this.cattle.length && !this.droves.length) return;
     const minds = this.players.filter((p) => !p.ghost && !p.bones && !this.aloft(p) && !this.onLookout(p));
-    const squares = this.shacks.filter((s) => s.kind === 'town' && s.owner >= 0);
-    for (const d of [...this.droves]) this.stepDrove(d, dt, minds, squares);
-    // (Those that came home stand on the square for a while.)
-    for (let i = this.cattle.length - 1; i >= 0; i--) if (this.cattle[i].state === 'home' && this.time >= this.cattle[i].until) this.cattle.splice(i, 1);
+    for (const d of [...this.droves]) this.stepDrove(d, dt, minds, stables);
+    // (Those that came home stand at the stable for a while, and dead ones lie there.)
+    for (let i = this.cattle.length - 1; i >= 0; i--) if (!onHoof(this.cattle[i]) && this.time >= this.cattle[i].until) this.cattle.splice(i, 1);
   }
 
   /** A drove comes in at one side of the land, on its way to the other. `at`: here instead (for tests and playtests). */
@@ -170,8 +205,8 @@ export class CattleRules extends OnSim {
     });
   }
 
-  private stepDrove(this: Sim, d: Drove, dt: number, minds: Player[], squares: Shack[]) {
-    const cows = this.cattle.filter((c) => c.drove === d.id && c.state !== 'home');
+  private stepDrove(this: Sim, d: Drove, dt: number, minds: Player[], stables: Shack[]) {
+    const cows = this.cattle.filter((c) => c.drove === d.id && onHoof(c));
     const tired = this.time - d.since > DROVE_MAX;
     const gone = new Set<Cow>();
     if (cows.length) {
@@ -180,13 +215,13 @@ export class CattleRules extends OnSim {
         // (Not all at the same moment.)
         if (Math.floor((this.time + c.id * 0.017) / COW_THINKS) !== Math.floor((this.time - dt + c.id * 0.017) / COW_THINKS)) this.cowThinks(d, c, cows, tired ? [] : near, tired);
         this.moveCow(c, dt);
-        const square = tired ? undefined : squares.find((s) => within(s.pos, c.pos, COW_HOME));
-        if (square) this.cowHome(d, c, square);
+        const stable = tired ? undefined : stables.find((s) => within(s.pos, c.pos, COW_HOME));
+        if (stable) this.cowHome(d, c, stable);
         else if (c.at === d.stops.length - 1 && within(c.pos, d.stops[c.at], 9)) gone.add(c);
       }
     }
     if (gone.size) for (let i = this.cattle.length - 1; i >= 0; i--) if (gone.has(this.cattle[i])) this.cattle.splice(i, 1);
-    if (this.cattle.some((c) => c.drove === d.id && c.state !== 'home')) return;
+    if (this.cattle.some((c) => c.drove === d.id && onHoof(c))) return;
     this.droves.splice(this.droves.indexOf(d), 1);
     this.droveFields.delete(d.id);
     this.droveAt.set(this.world.stripAt(d.stops[0]), this.time + DROVE_EVERY);
@@ -282,7 +317,7 @@ export class CattleRules extends OnSim {
 
   /** A cow that is scared runs, right through a fence. */
   cowBolts(this: Sim, c: Cow, away: Vec2) {
-    if (c.state === 'home') return;
+    if (!onHoof(c)) return;
     c.state = 'bolt';
     c.until = this.time + COW_BOLT_SECONDS;
     c.pushed = this.time;
@@ -290,11 +325,44 @@ export class CattleRules extends OnSim {
     c.vel = scale(fromHeading(c.facing), COW_BOLTS);
   }
 
-  /** A stone makes a cow bolt, and those right by it. */
-  stoneHitsCow(this: Sim, at: Vec2, from: Vec2): boolean {
-    if (!this.cattle.some((c) => c.state !== 'home' && within(c.pos, at, 1))) return false;
-    for (const c of this.cattle) if (within(c.pos, at, 3)) this.cowBolts(c, sub(c.pos, from));
+  /** A stone makes a cow bolt, and those right by it. An arrow kills it. */
+  shotHitsCow(this: Sim, a: Arrow, ground: number): boolean {
+    if (a.y > ground + COW_HEIGHT) return false;
+    const c = this.cattle.find((x) => x.state !== 'dead' && within(x.pos, a.pos, COW_HIT));
+    const by = c && this.player(a.owner);
+    if (!c) return false;
+    if (!a.stone && by) this.killCow(by, c);
+    else for (const x of this.cattle) if (within(x.pos, a.pos, 3)) this.cowBolts(x, sub(x.pos, sub(a.pos, a.dir)));
     return true;
+  }
+
+  /** Whether a blow this way reaches a cow. */
+  blowReaches(this: Sim, p: Player, c: Cow, way: number, range: number, arc: number, least = 0): boolean {
+    const d = dist(p.pos, c.pos);
+    return c.state !== 'dead' && d - COW_LENGTH <= range && d >= least && Math.abs(angleDiff(heading(sub(c.pos, p.pos)), way)) <= arc && !this.wallBetween(p.pos, c.pos);
+  }
+
+  /** Killing a cow pays nothing: it costs karma, and those around it run. */
+  killCow(this: Sim, by: Player, c: Cow) {
+    c.state = 'dead';
+    c.vel = v(0, 0);
+    c.until = this.time + COW_LIES;
+    for (const x of this.cattle) if (within(x.pos, c.pos, COW_SCARE)) this.cowBolts(x, sub(x.pos, by.pos));
+    const coins = Math.min(by.coins, KARMA_PER_COW);
+    by.coins -= coins;
+    this.log('karma', `${by.name} killed a cow and lost karma${coins ? `: −${coins} coins` : ''}`, 'bad', [by.id], c.pos);
+  }
+
+  /** Whether p would kill a cow with an attack this way (AI players mind that). */
+  cowInTheWay(this: Sim, p: Player, way: number): boolean {
+    if (!this.cattle.length || !p.item || p.item === 'slingshot' || p.item === 'shield') return false;
+    if (weaponClass(p.item) !== 'bow') return this.cattle.some((c) => this.blowReaches(p, c, way, BLOW_ROOM, 1.4));
+    const dir = fromHeading(way);
+    return this.cattle.some((c) => {
+      const off = sub(c.pos, p.pos);
+      const ahead = dot(off, dir);
+      return c.state !== 'dead' && ahead > 0 && ahead < SHOT_ROOM && Math.abs(off.x * dir.z - off.z * dir.x) < COW_HIT + 0.05 * ahead + 0.6;
+    });
   }
 
   private moveCow(this: Sim, c: Cow, dt: number) {
@@ -344,16 +412,16 @@ export class CattleRules extends OnSim {
     c.pos = w.blocked(pos) && !w.blocked(from) ? from : pos;
   }
 
-  /** A cow on the square of a town: everyone who drove the herd shares its pay. By itself it only passes through. */
-  private cowHome(this: Sim, d: Drove, c: Cow, square: Shack) {
+  /** A cow at a stable: everyone who drove the herd shares its pay. By itself it only passes through. */
+  private cowHome(this: Sim, d: Drove, c: Cow, stable: Shack) {
     const drovers = this.drovers(d);
     if (!drovers.length) return;
     c.state = 'home';
     c.until = this.time + COW_STANDS;
     c.vel = v(0, 0);
     d.home++;
-    d.town = square.town ?? 'the town';
-    const share = this.payAt(square.pos).cow / drovers.length;
+    d.town = this.watchedTown(stable.pos)?.town ?? `the stable of ${stable.ownerName}`;
+    const share = this.payAt(stable.pos).cow / drovers.length;
     for (const p of drovers) {
       const owed = (d.owed[p.id] ?? 0) + share + 1e-9;
       const coins = Math.floor(owed);

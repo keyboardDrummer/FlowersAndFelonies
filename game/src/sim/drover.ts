@@ -1,7 +1,7 @@
 /**
  * AI players that drive cattle (see cattle.ts). It is something a guild does together: whoever of it sees the herd says so in the guild
  * chat, or blows the horn of a watchtower by its town, and the others leave their games and come from all over. They drive the herd to the
- * nearest town of the guild. Others who are close by may lend a hand. The bots of another guild leave a herd to whoever called first,
+ * nearest stable by a town of the guild. Others who are close by may lend a hand. The bots of another guild leave a herd to whoever called first,
  * unless it is a person who calls them.
  *
  * They make a line behind the herd, around to both sides, and move up together, with people in the line as part of it. Whoever is
@@ -12,8 +12,10 @@ import { lean } from './ai';
 import {
   Cow,
   Drove,
+  groupsOf,
   HERD_AT_FLARE,
   middleOf,
+  onHoof,
 } from './cattle';
 import {
   add,
@@ -55,6 +57,8 @@ const LINE_HALF = 1.95;
 /** Cows further than this from the middle, compared to most, have strayed (meters). */
 const STRAY = 9;
 const FETCH = 45;
+/** A group this far from the one they are at must be twice as big for them to leave it (meters). */
+const GROUP_FAR = 30;
 const PLAN_EVERY = 0.25;
 
 export interface DroveOrder {
@@ -64,9 +68,11 @@ export interface DroveOrder {
 
 interface Drive {
   members: Set<number>;
-  /** The town it goes to (shack id), and the way there from the herd. */
-  town: number | null;
+  /** The stable it goes to (shack id), and the way there from the herd. */
+  stable: number | null;
   path: Vec2[];
+  /** The middle of the group of cows they drive. */
+  at?: Vec2;
   pathAt: number;
   /** Since when they walk along, and whether they drive it by now. */
   since: number;
@@ -116,17 +122,24 @@ export class Drovers {
   private lead(d: Drove) {
     const { sim } = this.ai;
     let drive = this.drives.get(d.id);
-    if (!drive) this.drives.set(d.id, (drive = { members: new Set(), town: null, path: [], pathAt: -99, since: sim.time, drives: false, asked: new Set(), told: new Set(), byHuman: false, seenAt: new Map() }));
-    const cows = sim.cattle.filter((c) => c.drove === d.id && c.state !== 'home');
+    if (!drive) this.drives.set(d.id, (drive = { members: new Set(), stable: null, path: [], pathAt: -99, since: sim.time, drives: false, asked: new Set(), told: new Set(), byHuman: false, seenAt: new Map() }));
+    const cows = sim.cattle.filter((c) => c.drove === d.id && onHoof(c));
     const middle = middleOf(cows);
-    if (!middle) return;
-    // The main herd: without those that strayed.
-    const herd = cows.filter((c) => dist(c.pos, middle.pos) <= Math.max(14, middle.reach * 0.7));
-    const { pos: at } = middleOf(herd.length ? herd : cows)!;
+    if (!middle || (!drive.members.size && !sim.stablesNear(middle.pos).length)) return;
+    // The biggest group that is still together, and rather the one they were at: a herd that broke up they bring home group by group.
+    let herd = cows;
+    let at = middle.pos;
+    let most = 0;
+    for (const group of groupsOf(cows)) {
+      const { pos } = middleOf(group)!;
+      const worth = group.length / (1 + (drive.at ? dist(pos, drive.at) / GROUP_FAR : 0));
+      if (worth > most) [herd, at, most] = [group, pos, worth];
+    }
+    drive.at = at;
     this.callGuild(drive, d, cows, at);
-    const square = this.square(drive, at);
-    for (const id of [...drive.members]) if (!square || !this.ai.brainFor(id)?.freeToDrive(drive.told.has(id))) this.leave(drive, id);
-    if (!square) return;
+    const stable = this.stable(drive, at);
+    for (const id of [...drive.members]) if (!stable || !this.ai.brainFor(id)?.freeToDrive(drive.told.has(id))) this.leave(drive, id);
+    if (!stable) return;
     this.gather(drive, d, cows, at);
     if (!drive.members.size) {
       drive.since = sim.time;
@@ -143,11 +156,13 @@ export class Drovers {
     }
 
     if (sim.time - drive.pathAt > 2) {
-      drive.path = this.ai.nav.findPath(wrap(at), square) ?? [square];
+      // (From a cow: the middle of them may be in a stream.)
+      const from = herd.reduce((a, b) => (dist(a.pos, at) <= dist(b.pos, at) ? a : b)).pos;
+      drive.path = this.ai.nav.findPath(from, stable) ?? [stable];
       drive.pathAt = sim.time;
     }
     while (drive.path.length > 1 && within(at, drive.path[0], 5)) drive.path.shift();
-    this.line(drive, herd.length ? herd : cows, cows, at, norm(sub(drive.path[0], at)));
+    this.line(drive, herd, cows, at, norm(sub(drive.path[0], at)));
   }
 
   /** Who calls their guild to it: a person with the horn or in the chat, or else the first bot that sees the herd. */
@@ -157,7 +172,7 @@ export class Drovers {
     const call = (guild: number, byHuman: boolean) => {
       if (drive.guild !== guild) {
         for (const id of [...drive.members]) this.leave(drive, id);
-        drive.town = null;
+        drive.stable = null;
         drive.told.clear();
       }
       drive.guild = guild;
@@ -183,14 +198,15 @@ export class Drovers {
     }
   }
 
-  /** The town it goes to: the nearest of the guild that called, or of all, and then that one for as long as it stands. */
-  private square(drive: Drive, at: Vec2): Vec2 | undefined {
-    const all = this.ai.sim.shacks.filter((s) => s.kind === 'town' && s.owner >= 0);
-    const own = all.filter((s) => s.guild === drive.guild && drive.guild !== undefined);
-    const towns = own.length ? own : all;
-    const town = towns.find((s) => s.id === drive.town) ?? towns.sort((a, b) => dist(a.pos, at) - dist(b.pos, at))[0];
-    drive.town = town?.id ?? null;
-    return town?.pos;
+  /** The stable it goes to: the nearest by a town of the guild that called, or of all, and then that one for as long as it stands. */
+  private stable(drive: Drive, at: Vec2): Vec2 | undefined {
+    const { sim } = this.ai;
+    const all = sim.stablesNear(at);
+    const own = all.filter((s) => drive.guild !== undefined && sim.watchedTown(s.pos)?.guild === drive.guild);
+    const stables = own.length ? own : all;
+    const stable = stables.find((s) => s.id === drive.stable) ?? stables.sort((a, b) => dist(a.pos, at) - dist(b.pos, at))[0];
+    drive.stable = stable?.id ?? null;
+    return stable?.pos;
   }
 
   /** Whoever knows of it and feels like it joins, the nearest first. */

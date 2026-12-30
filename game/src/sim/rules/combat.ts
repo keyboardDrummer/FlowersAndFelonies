@@ -409,6 +409,7 @@ export class CombatRules extends OnSim {
       if (d - DEER_LENGTH > range || d < (stats?.minRange ?? 0) || Math.abs(angleDiff(heading(sub(x.pos, p.pos)), p.facing)) > arc || this.wallBetween(p.pos, x.pos)) continue;
       this.killDeer(p, x);
     }
+    for (const c of this.cattle) if (this.blowReaches(p, c, p.facing, range, arc, stats?.minRange)) this.killCow(p, c);
     // A shack within reach takes one hit a strike. (It is too big to be inside a spear's point.)
     for (const s of [...this.shacks]) {
       const { pos, radius } = shackBody(s);
@@ -450,7 +451,7 @@ export class CombatRules extends OnSim {
         else if (this.shotHitsZeppelin(a)) gone = true;
         else if (this.shotNearPigeons(a)) gone = true;
         else if (this.shotHitsDeer(a, ground)) gone = true;
-        else if (a.y < ground + 1.6 && this.stoneHitsCow(a.pos, sub(a.pos, a.dir))) gone = true;
+        else if (this.shotHitsCow(a, ground)) gone = true;
         else {
           for (const q of this.players) {
             if (q.id === a.owner || !this.canBeHit(q) || dist(q.pos, a.pos) > ARROW_HIT_RADIUS) continue;

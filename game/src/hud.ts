@@ -286,8 +286,8 @@ export class Hud {
       } else if (e.code === 'KeyZ') this.setBuildMenu(!this.buildMenuOpen);
       else if (this.buildMenuOpen) {
         if (e.code === 'Escape') this.setBuildMenu(false);
-        const n = e.code === 'Minus' || e.code === 'NumpadSubtract' ? '-' : e.code === 'Equal' || e.code === 'NumpadAdd' ? '=' : e.code === 'KeyO' ? 'O' : e.code === 'KeyR' ? 'R' : e.code === 'KeyI' ? 'I' : /^(?:Digit|Numpad)([0-9])$/.exec(e.code)?.[1];
-        if (n === 'I') this.onMenuKey('KeyI'); // (otherwise it is a fence)
+        const n = e.code === 'Minus' || e.code === 'NumpadSubtract' ? '-' : e.code === 'Equal' || e.code === 'NumpadAdd' ? '=' : e.code === 'KeyO' ? 'O' : e.code === 'KeyR' ? 'R' : e.code === 'KeyI' ? 'I' : e.code === 'KeyY' ? 'Y' : /^(?:Digit|Numpad)([0-9])$/.exec(e.code)?.[1];
+        if (n === 'I' || n === 'Y') this.onMenuKey(e.code); // (otherwise it is a fence, or a kite)
         const b = n ? this.buildMenu.querySelector<HTMLButtonElement>(`button[data-key="${n}"]`) : null;
         if (b && !b.disabled) this.chooseBuild(b.dataset.kind as BuildChoice);
       }
@@ -373,7 +373,7 @@ export class Hud {
       `<div class="cell" data-about="${kind}"><button data-key="${key}" data-kind="${kind}"${coins < cost ? ' disabled' : ''}><kbd>${key}</kbd>${icon}<span class="label">${name}<span class="price">${price}</span></span></button></div>`;
     // One that comes in sizes says in its window how much it takes.
     const building = (s: AnyBuilding) =>
-      cell(s.key < 10 ? `${s.key}` : ['-', '=', 'R', 'I'][s.key - 10], s.id, buildingTag(s), shackName(s.id), s.sized ? 0 : s.cost, `${s.sized ? 'from ' : ''}◉ ${s.cost}${s.roads ? '+' : ''}`);
+      cell(s.key < 10 ? `${s.key}` : ['-', '=', 'R', 'I', 'Y'][s.key - 10], s.id, buildingTag(s), shackName(s.id), s.sized ? 0 : s.cost, `${s.sized ? 'from ' : ''}◉ ${s.cost}${s.roads ? '+' : ''}`);
     const html =
       '<div class="title">Build <small><kbd>Z</kbd> closes</small></div><div class="grid">' +
       // (0 is for the decorations; the key after it for the tenth building.)
@@ -968,6 +968,7 @@ export class Hud {
       if (own && e.type === 'stealAlert') this.pop('⚠ Someone is at your pockets!<br><small>Turn around!</small>', 'threat');
       if (e.type === 'stealCaught' && e.involves.includes(this.me.id)) this.pop(escapeHtml(own ? e.text.replace(this.me.name, 'You') : `${this.sim.player(e.involves[0])?.name ?? 'Someone'} turned around and caught you!`), own ? '' : 'threat');
       if (own && e.type === 'robbed') this.pop(`⚠ ${escapeHtml(e.text.replace(`${this.me.name} was`, 'You were'))}`, 'threat');
+      if (own && e.type === 'karma') this.pop(`☯ ${escapeHtml(e.text.replace(this.me.name, 'You'))}`, 'threat');
       if (own && e.type === 'law') this.pop('⚖ You left your revenge to the law<br><small>Someone else can go after your killer at the law totem here</small>');
       if (own && e.type === 'village') this.pop(`⚔ ${escapeHtml(e.text.replace(`${this.me.name} belongs`, 'You belong'))}`);
       // A pack of devils: you are in it, or it set out close by.
@@ -1497,7 +1498,7 @@ export class Hud {
       drawIcon(ctx, ICONS.deer, tx(d.pos.x), tz(d.pos.z), 0.75 * k, ICON_COLORS.deer);
     }
     for (const c of sim.cattle) {
-      if (!(this.view.debug || sim.noticesCow(me, c))) continue;
+      if (c.state === 'dead' || !(this.view.debug || sim.noticesCow(me, c))) continue;
       drawIcon(ctx, ICONS.cow, tx(c.pos.x), tz(c.pos.z), 0.55 * k, ICON_COLORS.cow);
     }
     for (const f of sim.growingFlowers()) {

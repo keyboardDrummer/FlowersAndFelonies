@@ -89,6 +89,7 @@ import {
   SHACKS,
   SHOP_GRACE,
   SHOP_UPKEEP,
+  STABLE_COST,
   TOWN_BOOST,
   TOWN_COST,
   TOWN_SHOP_HITS,
@@ -235,6 +236,7 @@ import {
   FENCE_COST,
   FENCE_LENGTH,
   FENCE_SECONDS,
+  KARMA_PER_COW,
 } from './sim/cattle';
 import {
   COINS_PER_CROWN,
@@ -451,7 +453,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
             `<tr><td>${label} <small>(${games})</small></td>${ZONES.map((z) => `<td>×${z.multiplier[type]}</td>`).join('')}</tr>`,
         ).join('')}
       </table>
-      <p>This manual gives the pay at ×1. Bringing down a shack pays the same everywhere. The Meadows have no devil, angel or nobility totems. They have three blooms, three pigeon shoots, three keep-up fields, one game of telekleptomania and two herds of deer, and now and then a herd of cattle crosses them.</p>
+      <p>This manual gives the pay at ×1. Bringing down a shack pays the same everywhere. The Meadows have no devil, angel or nobility totems. They have three blooms, three pigeon shoots, three keep-up fields, one game of telekleptomania and two herds of deer, and once there is a stable, a herd of cattle crosses them now and then.</p>
       <h4>No zone is a safe zone</h4>
       <p>Anyone can attack anyone, in every zone. What differs is whether it is worth it, and how well you can see it coming.
       In the Meadows only <b>AI players</b> hold back: they kill nobody there, unless you call for a duel.</p>
@@ -491,7 +493,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <tr><td><kbd>G</kbd> (or <kbd>T</kbd>, then <kbd>4</kbd>)</td><td>Sense your friends: are they in this game, and which way.</td></tr>
         <tr><td><kbd>B</kbd>, then a number</td><td>Rituals: call for a duel with anyone or with a friend, stop looking for one,
         during a duel sense where your opponent is, or find the nearest devil or the way to a flower. Keep still while it lasts.</td></tr>
-        <tr><td><kbd>Z</kbd>, then <kbd>1</kbd>–<kbd>9</kbd></td><td>Build: a market, a smithy, a bowyer, a cobbler, a vehicle shop, a waypoint (for roads), a teleporter, a monument of yourself or a town square; <kbd>0</kbd> for decorations, <kbd>-</kbd> for a crystal ball, <kbd>=</kbd> for a watchtower, <kbd>O</kbd> for town walls, <kbd>R</kbd> for a revival totem and <kbd>I</kbd> for a hovel. Then <kbd>F</kbd> or click places it,
+        <tr><td><kbd>Z</kbd>, then <kbd>1</kbd>–<kbd>9</kbd></td><td>Build: a market, a smithy, a bowyer, a cobbler, a vehicle shop, a waypoint (for roads), a teleporter, a monument of yourself or a town square; <kbd>0</kbd> for decorations, <kbd>-</kbd> for a crystal ball, <kbd>=</kbd> for a watchtower, <kbd>O</kbd> for town walls, <kbd>R</kbd> for a revival totem, <kbd>I</kbd> for a hovel and <kbd>Y</kbd> for a stable. Then <kbd>F</kbd> or click places it,
         the mouse wheel or <kbd>Z</kbd> turns it (<kbd>Shift</kbd>+<kbd>Z</kbd>: the other way), and <kbd>X</kbd> cancels.</td></tr>
         <tr><td><kbd>Y</kbd></td><td>Close to a storm: put your kite up, or take it down (see <i>Storm kites</i>).</td></tr>
         <tr><td><kbd>I</kbd></td><td>Put up a piece of fence in front of you, or take down the one there (see <i>Cattle drive</i>).</td></tr>
@@ -628,7 +630,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         One that shows you ${EMOTES.deer} asks you along: walk up to them within 20 s to join, and you get a ${EMOTES.welcome}. Just two of them will set off with you as the third, if one of you has a bow or a blade.</li>
       </ul>
       <h4 data-at="cattle">${iconTag('cow')}Cattle drive</h4>
-      <p>Every few minutes a herd of ${DROVE_SIZE} cows crosses the Meadows. Nobody tells you, and in about four minutes it is gone. Drive it to the square of a town with your <b>guild</b>:
+      <p>As long as there is a <b>stable</b> in the Meadows (see <i>Stables</i>), a herd of ${DROVE_SIZE} cows crosses them every few minutes. Nobody tells you, and in about four minutes it is gone. Drive it to a stable with your <b>guild</b>:
       every cow that comes home pays ${COINS_PER_COW} coins (×1), <b>shared</b> by everyone who drove the herd in the last ${DROVER_SECONDS} s.</p>
       <ul>
         <li><b>See it in time.</b> From the ground you see cows from ${COW_SIGHT} m. From a <b>watchtower</b> you see the dust of the herd over the trees. Blow the horn at it, and the guild chat tells everyone in your guild where it is.</li>
@@ -636,9 +638,10 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li><b>Walk, do not run.</b> Someone who runs up to cows makes them bolt, and so does a stone or an arrow.</li>
         <li>Cows cross streams only by bridge. So a stream guards one side for you, but at a bridge the whole herd has to get through.</li>
         <li><b>Fences</b> stand in for people. <kbd>I</kbd> puts up ${FENCE_LENGTH} m of fence in front of you for ◉ ${FENCE_COST}, joined to the piece next to it. It stands for ${FENCE_SECONDS / 60} minutes, and only cows mind it.
-        Make a funnel to the square, or close a side, before the herd is there. A cow that bolts runs right through.</li>
+        Make a funnel to the stable, or close a side, before the herd is there. A cow that bolts runs right through.</li>
+        <li><b>Do not kill them.</b> Arrows and blades kill cows, and that costs you <b>karma</b>: ${KARMA_PER_COW} coins a cow, or all you have. Nobody gets those, and the cows around it bolt.</li>
         <li>Cows that nobody has pushed for a few seconds go on where they were going.</li>
-        <li><b>AI players</b> who see the herd say so in the chat of their guild. The others leave their games, gather around the herd and drive it to the nearest town of the guild. If you say in the guild chat that there is a herd, or blow the horn, they come to you.</li>
+        <li><b>AI players</b> who see the herd say so in the chat of their guild. The others leave their games, gather around the herd and drive it to the stable by their town, or the nearest one. If you say in the guild chat that there is a herd, or blow the horn, they come to you.</li>
       </ul>
       <h4 data-at="pigeons">${iconTag('pigeon')}Pigeon shoot</h4>
       <ol>
@@ -975,7 +978,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         smokes, it is about to fall. It does not mend.</li>
         <li>During a <b>devil's quest</b>, bringing one down pays <b>+${COINS_PER_SHACK}</b>. Otherwise it pays nothing.</li>
         <li>You cannot harm your own. Its builder is told when someone damages it.</li>
-        <li><b>Lightning</b> from a storm burns a shop down with one bolt, whoever built it. Waypoints, teleporters, town squares, crystal balls, watchtowers, revival totems, hovels and monuments it does no harm. No building draws it away from another: pull the storm somewhere else, with kites (see <i>Storm kites</i>).</li>
+        <li><b>Lightning</b> from a storm burns a shop down with one bolt, whoever built it. Waypoints, teleporters, town squares, crystal balls, watchtowers, revival totems, hovels, stables and monuments it does no harm. No building draws it away from another: pull the storm somewhere else, with kites (see <i>Storm kites</i>).</li>
         <li>The map shows which way each storm is heading.</li>
       </ul>
       ${SHACKS.map((b) => b.manual.section?.() ?? '').join('')}
@@ -1135,6 +1138,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <tr><td>A deer killed, to everyone around it each</td><td class="pts">+${COINS_PER_DEER}</td></tr>
         <tr><th>Cattle drive</th><th></th></tr>
         <tr><td>A cow brought home, shared by everyone who drove the herd</td><td class="pts">+${COINS_PER_COW}</td></tr>
+        <tr><td>Kill a cow: bad karma</td><td class="pts">−${KARMA_PER_COW}</td></tr>
         <tr><th>Pigeon shoot</th><th></th></tr>
         <tr><td>Hit a pigeon sitting in a tree</td><td class="pts">+${COINS_PER_PIGEON}</td></tr>
         <tr><td>Hit a pigeon in flight</td><td class="pts">+${COINS_PER_FLYING_PIGEON}</td></tr>
@@ -1166,6 +1170,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <tr><td>Build a hovel</td><td class="pts">−${HOVEL_COST}</td></tr>
         <tr><td>Upkeep of each hovel you built</td><td class="pts">−${HOVEL_UPKEEP} every ${HOVEL_UPKEEP_EVERY / 60} minutes</td></tr>
         <tr><td>Build a watchtower</td><td class="pts">−${WATCHTOWER_COST}</td></tr>
+        <tr><td>Build a stable</td><td class="pts">−${STABLE_COST}</td></tr>
         <tr><td>Build a revival totem</td><td class="pts">−${REVIVER_COST}</td></tr>
         <tr><td>Someone else comes back to life at your revival totem</td><td class="pts">the price you set</td></tr>
         <tr><td>Build a crystal ball</td><td class="pts">−${BALL_COST}</td></tr>

@@ -661,6 +661,7 @@ function run(
         : e.type === 'mushroom' ? (byMe ? 'loot' : null)
         : e.type === 'mushroomBurst' ? (mine ? 'gasp' : close(e.at, 40) ? 'thud' : null)
         : e.type === 'deer' ? (mine ? 'loot' : null)
+        : e.type === 'karma' ? (byMe ? 'gasp' : close(e.at, 30) ? 'thud' : null)
         : e.type === 'glass' ? (byMe ? 'loot' : null)
         : e.type === 'kite' ? (byMe || close(e.at, 20) ? 'raise' : null)
         : e.type === 'trample' ? (byMe || near(actor) ? 'trample' : null)

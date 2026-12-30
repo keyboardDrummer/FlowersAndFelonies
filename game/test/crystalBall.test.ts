@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { AIDirector, BotBrain } from '../src/sim/ai';
 import { HovelLead } from '../src/sim/hovels';
+import { StableLead } from '../src/sim/stables';
 import { makeSnapshot, sanitizeInput } from '../src/net';
 import { startPlaytest } from '../src/playtest';
 import { Keeper, SQUARE } from '../src/sim/keepers';
@@ -153,7 +154,7 @@ describe('a crystal ball', () => {
       const way = i * Math.PI;
       sim.placeShack(kind, add(square, scale(fromHeading(way), SQUARE)), way + Math.PI, ann);
     }
-    const keeper = new Keeper({ sim, player: ann, hovelLead: () => new HovelLead({ sim } as AIDirector) } as BotBrain, new Rng(1));
+    const keeper = new Keeper({ sim, player: ann, hovelLead: () => new HovelLead({ sim } as AIDirector), stableLead: () => new StableLead({ sim } as AIDirector) } as BotBrain, new Rng(1));
     keeper.roads = false;
     ann.coins = 5000;
     for (let t = 0; t < 60; t += 0.5) {

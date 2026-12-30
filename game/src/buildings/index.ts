@@ -7,6 +7,7 @@ import { market } from './market';
 import { monument } from './monument';
 import { revivalTotem } from './revivalTotem';
 import { smithy } from './smithy';
+import { stable } from './stable';
 import { teleporter } from './teleporter';
 import { townSquare } from './townSquare';
 import { vehicleShop } from './vehicleShop';
@@ -23,6 +24,7 @@ export type ShackKind =
   | 'monument'
   | 'ranged'
   | 'reviver'
+  | 'stable'
   | 'teleporter'
   | 'town'
   | 'vehicles'
@@ -45,6 +47,7 @@ const ALL: AnyBuilding[] = [
   watchtower,
   revivalTotem,
   hovel,
+  stable,
 ];
 
 /** Every building, as the building menu has them. */

@@ -4,7 +4,6 @@
  * AI players belong to the guild of the village they are with in a zone at war (see war.ts), of the town square they built, or, where
  * there is no war, of the first town they did something at a shop in.
  */
-import { HERD_AT_FLARE } from '../cattle';
 import { dist, Vec2, within } from '../math';
 import { cleanText } from '../monuments';
 import { Shack } from '../shacks';
@@ -193,7 +192,7 @@ export class GuildRules extends OnSim {
     const near = this.watchedTown(tower);
     if (!near || !this.guildOf(near)) return;
     const where = `${Math.round(dist(near.pos, at) / 10) * 10} m ${compassDir(near.pos, at)} of ${near.town}`;
-    const herd = this.cattle.some((c) => c.state !== 'home' && within(c.pos, at, HERD_AT_FLARE));
+    const herd = this.herdAt(at);
     this.tellGuild(p, herd ? `blew the horn: cattle ${where}! Come and drive them home` : `blew the horn: look ${where}`, near.guild!);
   }
 

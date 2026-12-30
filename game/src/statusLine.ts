@@ -5,7 +5,7 @@
  * situation always gives the same line. Why, how far exactly and the exceptions are in the manual: every line names the
  * part of it that tells more, and H opens it there.
  */
-import { Cow } from './sim/cattle';
+import { Cow, onHoof } from './sim/cattle';
 import { bonesText } from './bones';
 import { clock, escapeHtml } from './buildings/format';
 import { golfNear, golfStatus } from './golfing';
@@ -220,14 +220,14 @@ function deerLine(sim: Sim, me: Player): StatusLine | null {
 /** Around a herd of cattle, or seeing one from a tower: where it is, or where to drive it. */
 function cattleLine(sim: Sim, me: Player): StatusLine | null {
   let near: Cow | undefined;
-  for (const c of sim.cattle) if (c.state !== 'home' && sim.noticesCow(me, c) && (!near || dist(me.pos, c.pos) < dist(me.pos, near.pos))) near = c;
+  for (const c of sim.cattle) if (onHoof(c) && sim.noticesCow(me, c) && (!near || dist(me.pos, c.pos) < dist(me.pos, near.pos))) near = c;
   if (!near) return null;
   const say = (...parts: string[]) => line('sports', 'cattle', '<b class="cattle">Cattle</b>', ...parts);
   if (me.ride) return say(whereFrom(me, near.pos), 'they pass by: blow the horn, <kbd>F</kbd>');
-  const town = sim.shacks.filter((s) => s.kind === 'town' && s.owner >= 0).sort((a, b) => dist(me.pos, a.pos) - dist(me.pos, b.pos))[0];
-  if (!town) return say(whereFrom(me, near.pos), 'no town to drive it to');
+  const stable = sim.stablesNear(near.pos).sort((a, b) => dist(me.pos, a.pos) - dist(me.pos, b.pos))[0];
+  if (!stable) return say(whereFrom(me, near.pos), 'no stable to drive them to');
   const home = sim.droves.find((d) => d.id === near.drove)?.home ?? 0;
-  return say(`to ${escapeHtml(town.town ?? 'town')}, ${whereFrom(me, town.pos)}`, 'walk behind them, in a line', home ? `<b>${home} home</b>` : '<kbd>I</kbd>: fence');
+  return say(`to the stable, ${whereFrom(me, stable.pos)}`, 'walk behind them, in a line', home ? `<b>${home} home</b>` : '<kbd>I</kbd>: fence');
 }
 
 function flowerLine(sim: Sim, me: Player): StatusLine | null {

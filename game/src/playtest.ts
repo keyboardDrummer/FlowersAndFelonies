@@ -85,7 +85,7 @@ export const PLAYTESTS: Playtest[] = [
   {
     id: 'cattle',
     label: 'Cattle drive',
-    help: 'You are the lookout on the watchtower of your guild\'s town, and the fourteen AI players about are in your guild. A herd of cattle comes past: look for its dust, take up the binoculars (E) and blow the horn at it (F or click). That calls the guild together. Climb down (X) and drive the herd to the town square with them: walk behind the cows, do not run. I puts up a piece of fence, which only cows mind. Every cow that comes home pays, shared by all who drove them. Then another herd comes.',
+    help: 'You are the lookout on the watchtower of your guild\'s town, and the fourteen AI players about are in your guild. A herd of cattle comes past: look for its dust, take up the binoculars (E) and blow the horn at it (F or click). That calls the guild together. Climb down (X) and drive the herd to the stable outside the town with them: walk behind the cows, do not run. I puts up a piece of fence, which only cows mind. Every cow that comes home pays, shared by all who drove them. Then another herd comes.',
     zone: 'start',
   },
   {
@@ -373,7 +373,7 @@ function golfTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
 /** The next herd in the playtest comes this long after the last is gone (seconds). */
 const HERD_AGAIN = 20;
 
-/** Your guild's town with a watchtower, you up there, the guild all around, and herds that come past it one after the other. */
+/** Your guild's town with a watchtower and a stable, you up there, the guild all around, and herds that come past it one after the other. */
 function cattleTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
   const w = sim.world;
   const rng = new Rng((Math.random() * 1e9) | 0);
@@ -389,6 +389,8 @@ function cattleTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
   let spot = at;
   for (let k = 0; k < 300 && (k === 0 || sim.spotProblem(spot, 'watchtower')); k++) spot = w.findLand(rng, at, 14, 20);
   const tower = sim.placeShack('watchtower', spot, heading(sub(at, spot)), me);
+  for (let k = 0; k < 300 && (k === 0 || sim.spotProblem(spot, 'stable')); k++) spot = w.findLand(rng, at, 28, 38);
+  sim.placeShack('stable', spot, heading(sub(at, spot)), me);
   for (const b of botProfiles(14)) {
     const p = sim.addPlayer({ name: b.name, color: b.color, skills: b.skills, pos: w.findLand(rng, at, 10, 60) });
     ai.add(p, { ...b.personality, aggression: b.personality.aggression * 0.3, teamwork: 0.5 + b.personality.teamwork * 0.5 });
