@@ -485,17 +485,20 @@ Players build roads (`src/sim/roads.ts`) out of waypoints, which are buildings l
 
 ### Hovels
 
+The houses of a town, close around its market square.
+
 | Rule | Detail |
 | --- | --- |
-| Hovel | 100 coins (`src/buildings/hovel.ts`, `src/sim/rules/hovels.ts`), Z, then I. Anyone may build one for any town. Its builder pays 1 coin a minute of upkeep, in the same way as for a shop |
-| What it does | The goods in all shops of the town cost 2% of the usual price less, and whoever owns the shop keeps that: 19% of a sale instead of 17% with one hovel, 27% with five (weapons: 77% to 85%). Customers pay the same |
-| How many | Five count for a town, however many players there are. More do nothing, until one is lost |
-| Where | 25 to 34 m from the nearest town square, and 12 m from other hovels: outside the usual ring of walls (22 m), but a town can pay for a wider one (up to 36 m) |
-| Coming down | One hit; lightning does it no harm. A devil gets 40 |
+| Hovel | 30 coins (`src/buildings/hovel.ts`, `src/sim/rules/hovels.ts`), Z, then I; after one you go on placing the next. Anyone may build them for any town. Its builder pays 1 coin every 4 minutes of upkeep, in the same way as for a shop |
+| What it does | The goods in all shops of the town cost 0.5% of the usual price less, and whoever owns the shop keeps that: with twenty hovels 27% of a sale instead of 17% (weapons: 85% instead of 75%). Customers pay the same |
+| How many | Twenty count for a town, however many players there are. More do nothing, until some are lost |
+| Where | 7 to 19 m from the town square: the market square stays free, and all are within the usual ring of walls (22 m). There is room to walk between them: 4.5 m from middle to middle, also to other buildings, and 2 m from trees and rocks |
+| Coming down | One hit; lightning does it no harm. A devil gets 20 |
 | Without a town square | It does nothing, until there is a new one close enough |
-| Bots | For a town with two shops or more, after leaving the place open for 3 minutes, also that of each hovel that was lost (`src/sim/hovels.ts`) |
+| On the map | Little roofs, under the signs of the other buildings |
+| Bots | For a town with two shops or more, after leaving the place open for 3 minutes, also that of each hovel that was lost (`src/sim/hovels.ts`). They build in rows around the shops |
 
-Nothing forbids or prevents that a raid takes the shops too. But hovels stand on the way and come down with one blow, a shop in a town takes eight, and devils pick what
+Nothing forbids or prevents that a raid takes the shops too. But hovels stand around them and come down with one blow, a shop in a town takes eight, and devils pick what
 costs them the least time. The *Hovels and a raid* playtest shows it.
 
 ### Town walls
