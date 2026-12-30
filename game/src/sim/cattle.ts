@@ -1,0 +1,148 @@
+/**
+ * Cattle drives: now and then a big herd of cows crosses the land, and is gone when it reaches the other side. Nobody is told:
+ * from the ground it is easily missed, and a watchtower sees its dust from far off. Cows walk away from people close by, so
+ * a line of people can turn the herd and drive it to a town's square, which pays for every cow. A gap in the line lets them out.
+ *
+ * Walk: whoever runs up to cows makes them bolt. Cows go over bridges but not into streams, and walls and fences stop them, so
+ * the land and a fence put up in time can stand in for people in the line. A cow that bolts goes right through a fence.
+ */
+import {
+  dist,
+  dot,
+  len,
+  norm,
+  scale,
+  sub,
+  Vec2,
+  wrapDX,
+  wrapDZ,
+} from './math';
+
+export interface Cow {
+  id: number;
+  /** Which drove it belongs to. */
+  drove: number;
+  pos: Vec2;
+  vel: Vec2;
+  facing: number;
+  state: 'roam' | 'bolt' | 'home';
+  /** The stop of its drove that it is off to. */
+  at: number;
+  /** When it stops bolting; once home, when it is led away. */
+  until: number;
+  /** When it last felt someone push, itself or by those around it. */
+  pushed: number;
+}
+
+/** The cows that cross the land together. */
+export interface Drove {
+  id: number;
+  /** Where it means to go, one place after the other. The last is where it leaves. */
+  stops: Vec2[];
+  since: number;
+  /** The town that got the last cow, and how many came home in all. */
+  town: string | null;
+  home: number;
+  /** When each player last pushed a cow of it: they share in the pay. (By player id.) */
+  drovers: Record<string, number>;
+  /** The parts of coins each is still owed: a cow's pay does not always divide. */
+  owed: Record<string, number>;
+}
+
+/** A piece of fence. Only cows mind it: people climb over. */
+export interface Fence {
+  id: number;
+  a: Vec2;
+  b: Vec2;
+  until: number;
+}
+
+/** Cows in a drove. */
+export const DROVE_SIZE = 60;
+/** The first comes this long after a game starts, and the next this long after the last cow was gone (seconds). */
+export const DROVE_FIRST = 90;
+export const DROVE_EVERY = 300;
+/** After this long it has had enough: the cows mind nobody anymore and run for the other side (seconds). */
+export const DROVE_MAX = 600;
+/** Coins for a cow that comes home, before the zone's multiplier, shared by everyone who drove the herd in the last DROVER_SECONDS. */
+export const COINS_PER_COW = 50;
+export const DROVER_SECONDS = 60;
+/** A cow is home this close to a town square (meters), and stands there for a while (seconds). */
+export const COW_HOME = 12;
+export const COW_STANDS = 15;
+
+/** Cows walk away from who comes this close (meters): someone who sneaks, walks or runs. */
+export const COW_MINDS = { sneak: 3, walk: 7, run: 9 };
+/** Who runs this close to a cow makes it bolt, for this long (seconds). */
+export const COW_BOLT_RANGE = 5;
+export const COW_BOLT_SECONDS = 2.5;
+/** Meters a second: on its own, pushed (slower than anyone walks) and bolting. */
+export const COW_ROAMS = 1.9;
+export const COW_DRIVEN = 3;
+export const COW_BOLTS = 7;
+/** Left alone for this long, it goes on where it was going (seconds). */
+export const COW_FORGETS = 3;
+/** How much a cow that is pushed copies those around it. */
+export const COW_COPIES = 0.5;
+/** How far a push is passed on: cows this close feel it this much later (seconds). */
+export const COW_FOLLOWS = 5;
+export const COW_FOLLOW_DELAY = 2;
+/** They keep this far apart (meters). */
+export const COW_ROOM = 2.1;
+export const COW_RADIUS = 0.6;
+/** A cow pushed at a stream looks for a bridge this close (meters). */
+export const COW_BRIDGE = 16;
+/** The living see cows from this far (meters). From a watchtower, or a zeppelin, they see the dust from TOWER_SEES. */
+export const COW_SIGHT = 45;
+export const TOWER_SEES = 130;
+
+/** A horn blown at a spot this close to a cow is about the herd (meters). */
+export const HERD_AT_FLARE = 25;
+
+/** A piece of fence: how long (meters), what it costs, how long it stands (seconds), and how far in front of you it comes. */
+export const FENCE_LENGTH = 4;
+export const FENCE_COST = 5;
+export const FENCE_SECONDS = 480;
+export const FENCE_AHEAD = 1.6;
+/** A new piece joins an end this close, and goes in place of one whose middle is this close: that one is taken down. */
+export const FENCE_JOIN = 1.8;
+export const FENCE_SAME = 1.2;
+
+/** The spot of a fence closest to p. */
+export function onFence(f: Pick<Fence, 'a' | 'b'>, p: Vec2): Vec2 {
+  const ab = sub(f.b, f.a);
+  const l2 = dot(ab, ab);
+  const t = l2 ? Math.max(0, Math.min(1, dot(sub(p, f.a), ab) / l2)) : 0;
+  return { x: f.a.x + ab.x * t, z: f.a.z + ab.z * t };
+}
+
+/** Whether a step from p to q crosses a fence. */
+export function crossesFence(f: Pick<Fence, 'a' | 'b'>, p: Vec2, q: Vec2): boolean {
+  const ab = sub(f.b, f.a);
+  const ap = sub(p, f.a);
+  const aq = sub(q, f.a);
+  const side = (o: Vec2) => ab.x * o.z - ab.z * o.x;
+  const sp = side(ap);
+  const sq = side(aq);
+  if (sp > 0 === sq > 0) return false;
+  const k = sp / (sp - sq);
+  const at = dot({ x: ap.x + (aq.x - ap.x) * k, z: ap.z + (aq.z - ap.z) * k }, ab) / dot(ab, ab);
+  return at >= 0 && at <= 1;
+}
+
+/** The middle of some cows, on a map that wraps around, and how far the furthest is from it. */
+export function middleOf(cows: readonly { pos: Vec2 }[]): { pos: Vec2; reach: number } | undefined {
+  if (!cows.length) return undefined;
+  const o = cows[0].pos;
+  let x = 0;
+  let z = 0;
+  for (const c of cows) {
+    x += wrapDX(c.pos.x - o.x);
+    z += wrapDZ(c.pos.z - o.z);
+  }
+  const pos = { x: o.x + x / cows.length, z: o.z + z / cows.length };
+  return { pos, reach: Math.max(...cows.map((c) => dist(c.pos, pos))) };
+}
+
+/** A vector no longer than 1. */
+export const atMost1 = (a: Vec2): Vec2 => (len(a) > 1 ? norm(a) : scale(a, 1));

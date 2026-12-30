@@ -106,6 +106,8 @@ export interface PlayerInput {
   buyVehicle?: VehicleKind;
   /** Pressed this tick: get on the bike next to you (or up the ladder of a zeppelin), or off the one you are on. */
   mount?: boolean;
+  /** Put up a piece of fence in front of you, or take down the one there. */
+  fence?: boolean;
   /** Pressed this tick, close to a storm: put your kite up, or take it down (see kites.ts). */
   kite?: boolean;
   /** Holding back a golf swing at your ball: how hard and how high by now; and letting go (see golf.ts). */
@@ -316,7 +318,9 @@ export type EventType =
   | 'pick'
   | 'mushroom'
   | 'mushroomBurst'
+  | 'cattle'
   | 'deer'
+  | 'fence'
   | 'glass'
   | 'trample'
   | 'end'

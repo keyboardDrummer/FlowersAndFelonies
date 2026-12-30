@@ -1,6 +1,7 @@
 import { COINS_PER_CRATE } from './crates';
 import { COINS_PER_CROWN, CROWN_ROOM } from './crown';
 import { sanitizeWardrobe } from './cosmetics';
+import { COINS_PER_COW } from './cattle';
 import { COINS_PER_DEER } from './herding';
 import {
   dist,
@@ -73,6 +74,7 @@ export function payIn(zone: Zone) {
     crate: zonePay(zone, 'competitiveRisky', COINS_PER_CRATE),
     golf: GOLF_PAY.map((pay) => zonePay(zone, 'competitiveSafe', pay)),
     deer: zonePay(zone, 'cooperativeSafe', COINS_PER_DEER),
+    cow: zonePay(zone, 'cooperativeSafe', COINS_PER_COW),
     glass: zonePay(zone, 'competitiveSafe', COINS_PER_GLASS),
     // What is taken from other players, at most (see takeCoins).
     kill: dangerous(MAX_KILL_LOOT),
@@ -90,6 +92,8 @@ export interface SimOptions {
   blooms?: number;
   mushrooms?: number;
   herds?: number;
+  /** Whether droves of cattle cross the land (0: none). */
+  droves?: number;
   shootSpots?: number;
   ballFields?: number;
   crowns?: number;
@@ -148,6 +152,7 @@ export class Sim {
     this.setUpMushrooms(seed, opts);
     this.setUpHerds(seed, opts);
     this.setUpStorms(seed, opts);
+    this.setUpCattle(seed, opts);
     this.setUpUpkeep(seed);
     this.setUpCurses(seed, opts);
     this.setUpGolf(seed, opts);
@@ -327,6 +332,7 @@ export class Sim {
     for (const p of [...this.players]) this.stepPlayer(p, dt);
     this.stepPigeons();
     this.stepHerds(dt);
+    this.stepCattle(dt);
     this.stepArrows(dt);
     for (const f of this.fields) this.stepField(f, dt);
     this.stepGolf(dt);

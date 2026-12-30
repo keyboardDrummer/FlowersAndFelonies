@@ -450,6 +450,7 @@ export class CombatRules extends OnSim {
         else if (this.shotHitsZeppelin(a)) gone = true;
         else if (this.shotNearPigeons(a)) gone = true;
         else if (this.shotHitsDeer(a, ground)) gone = true;
+        else if (a.y < ground + 1.6 && this.stoneHitsCow(a.pos, sub(a.pos, a.dir))) gone = true;
         else {
           for (const q of this.players) {
             if (q.id === a.owner || !this.canBeHit(q) || dist(q.pos, a.pos) > ARROW_HIT_RADIUS) continue;

@@ -75,6 +75,7 @@ import { BoneBot } from './boneBot';
 import { Decorator } from './decorator';
 import { decorSpec } from './decorations';
 import { bestShop, Keeper } from './keepers';
+import { DroveOrder, Drovers } from './drover';
 import { Forager } from './forager';
 import { Golfer } from './golfer';
 import { Kiter } from './kiter';
@@ -627,7 +628,7 @@ export const KEEPUP_REREAD = 0.6;
 /** How much earlier than the last possible moment a bot with sharp reflexes jumps (seconds, on top of a little chance). */
 export const KEEPUP_JUMP_MARGIN = 0.06;
 
-type Mode = 'herd' | 'mushroom' | 'steal' | 'hunt' | 'totem' | 'devil' | 'angel' | 'ghost' | 'range' | 'shoot' | 'ball' | 'crown' | 'golf' | 'hide' | 'survive' | 'gang' | 'arm' | 'shoe' | 'shop' | 'keep' | 'kite' | 'decorate' | 'contract' | 'guard' | 'mark' | 'defend' | 'carry' | 'bandit' | 'wall';
+type Mode = 'herd' | 'drive' | 'mushroom' | 'steal' | 'hunt' | 'totem' | 'devil' | 'angel' | 'ghost' | 'range' | 'shoot' | 'ball' | 'crown' | 'golf' | 'hide' | 'survive' | 'gang' | 'arm' | 'shoe' | 'shop' | 'keep' | 'kite' | 'decorate' | 'contract' | 'guard' | 'mark' | 'defend' | 'carry' | 'bandit' | 'wall';
 
 // ---- contracts players make for each other (see contracts.ts) ---------------------------
 
@@ -840,6 +841,8 @@ export class BotBrain {
   private readonly defendRolls = new Map<string, boolean>();
   /** The team it herds deer with (set by the director), and until when it does not join another. */
   team: HerdTeam | null = null;
+  /** What it does to drive cattle (set by the drovers of the director). */
+  driving: DroveOrder | null = null;
   teamRestUntil = 0;
   /** It is off to buy a bow, to hunt deer with. */
   buysForHunt = false;
@@ -1051,6 +1054,9 @@ export class BotBrain {
         break;
       case 'gang':
         this.huntSurvivors(input);
+        break;
+      case 'drive':
+        if (dist(p.pos, this.driving!.to) > 0.6) this.moveTo(input, this.driving!.to, this.driving!.sprint);
         break;
       case 'herd':
         this.herd(input);
@@ -1513,7 +1519,7 @@ export class BotBrain {
   private freeForErrand(): boolean {
     const g = this.goal;
     const playsBall = !this.keeper.errand && g?.kind === 'ball' && within(this.player.pos, g.field.arena.center, g.field.arena.radius);
-    return !this.only && !busy(this.player) && !this.player.crown && !this.team && !this.gang && !playsBall && (g?.kind !== 'totem' || !!this.keeper.building);
+    return !this.only && !busy(this.player) && !this.player.crown && !this.team && !this.driving && !this.gang && !playsBall && (g?.kind !== 'totem' || !!this.keeper.building);
   }
 
   private chooseMode(): Mode {
@@ -1536,6 +1542,8 @@ export class BotBrain {
     if (p.crown && !busy(p)) return 'crown';
     // A crate in its hands: it has to get rid of that before it can do anything else.
     if (p.crate !== null) return 'carry';
+    // Driving cattle: its guild called, or it left what it was doing for it.
+    if (this.driving) return 'drive';
     // Halfway a hole of golf: it plays on until its ball is in.
     if (this.golfing) return 'golf';
     // Devils near its town, and a gate that it can close.
@@ -3864,7 +3872,13 @@ export class BotBrain {
   /** Whether it can herd deer now: nothing else on its hands that it has to finish. */
   freeToHerd(): boolean {
     const p = this.player;
-    return botType(this.personality) === 'socialite' && !this.only && !p.ghost && !p.bones && !p.ride && !busy(p) && !p.ritual && !p.duelSeek && !this.shooting && !this.golfing && !this.gang && !this.hiding && !this.protecting && !p.crown && p.crate === null && !this.trader.job && !this.keeper.building;
+    return botType(this.personality) === 'socialite' && !this.driving && !this.only && !p.ghost && !p.bones && !p.ride && !busy(p) && !p.ritual && !p.duelSeek && !this.shooting && !this.golfing && !this.gang && !this.hiding && !this.protecting && !p.crown && p.crate === null && !this.trader.job && !this.keeper.building;
+  }
+
+  /** Whether it can help drive cattle now: as for deer, but anyone may, and it leaves deer and pigeons for it. When its guild `called` it leaves any game. */
+  freeToDrive(called = false): boolean {
+    const p = this.player;
+    return !this.only && !p.ghost && !p.bones && !p.ride && !busy(p) && !p.ritual && !p.duelSeek && !p.steal && (called || !this.golfing) && !this.gang && !this.hiding && !this.protecting && !p.crown && p.crate === null && !this.trader.job && !this.keeper.building && !this.wantsWeapon();
   }
 
   /** On its way to a gathering for nobility, which waits for nobody: not the time to start on something else. */
@@ -4113,6 +4127,7 @@ export class AIDirector {
   readonly packs = new PackLead(this);
   /** AI players that act as captain of their guild. */
   readonly captains: GuildCaptains;
+  readonly drovers: Drovers;
   readonly masons = new MasonLead(this);
   readonly hovels = new HovelLead(this);
   /** Whether bots make and take contracts for each other (off: to measure what those do). */
@@ -4126,6 +4141,7 @@ export class AIDirector {
     this.nav = new NavGrid(sim.world, () => sim.wallNet);
     this.manners = new Manners(sim);
     this.captains = new GuildCaptains(this, seed);
+    this.drovers = new Drovers(this, seed);
   }
 
   /** Players at or headed for each game spot and totem (t<id>), refreshed twice a second. */
@@ -4253,6 +4269,7 @@ export class AIDirector {
       this.hovels.update();
       this.countShacks();
     }
+    this.drovers.update();
     this.teamTimer -= dt;
     if (this.teamTimer <= 0) {
       this.teamTimer = 0.25;

@@ -153,6 +153,7 @@ const MAP_LEGEND: [IconId, string][] = [
   ['golfFlag', 'golf: the finish'],
   ['mushroom', 'mushroom close to you'],
   ['deer', 'deer you can see'],
+  ['cow', 'cattle you can see'],
   ['crate', 'crates of goods to trade'],
   ['storm', 'storm'],
   ['contract', 'contract to take'],
@@ -216,6 +217,8 @@ export class Hud {
   /** The roads the waypoint being placed would get (set by the game loop). */
   roadPlan: RoadPlan | null = null;
   onStopPlacing: () => void = () => {};
+  /** This key was for a menu: it does nothing else. */
+  onMenuKey: (code: string) => void = () => {};
   /** Events up to this one were looked at for news about your shacks. */
   private newsSeq = -1;
   /** Your monument takes many hits: you are told about them at most this often. */
@@ -284,6 +287,7 @@ export class Hud {
       else if (this.buildMenuOpen) {
         if (e.code === 'Escape') this.setBuildMenu(false);
         const n = e.code === 'Minus' || e.code === 'NumpadSubtract' ? '-' : e.code === 'Equal' || e.code === 'NumpadAdd' ? '=' : e.code === 'KeyO' ? 'O' : e.code === 'KeyR' ? 'R' : e.code === 'KeyI' ? 'I' : /^(?:Digit|Numpad)([0-9])$/.exec(e.code)?.[1];
+        if (n === 'I') this.onMenuKey('KeyI'); // (otherwise it is a fence)
         const b = n ? this.buildMenu.querySelector<HTMLButtonElement>(`button[data-key="${n}"]`) : null;
         if (b && !b.disabled) this.chooseBuild(b.dataset.kind as BuildChoice);
       }
@@ -1491,6 +1495,10 @@ export class Hud {
     for (const d of sim.deer) {
       if (!alive(d) || !(this.view.debug || sim.canSeeDeer(me, d))) continue;
       drawIcon(ctx, ICONS.deer, tx(d.pos.x), tz(d.pos.z), 0.75 * k, ICON_COLORS.deer);
+    }
+    for (const c of sim.cattle) {
+      if (!(this.view.debug || sim.noticesCow(me, c))) continue;
+      drawIcon(ctx, ICONS.cow, tx(c.pos.x), tz(c.pos.z), 0.55 * k, ICON_COLORS.cow);
     }
     for (const f of sim.growingFlowers()) {
       if (!all && !sim.canSee(me, f)) continue;

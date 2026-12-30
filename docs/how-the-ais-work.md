@@ -243,6 +243,19 @@ Only socialites herd deer, and never alone. The director brings them together, l
 
 A team that kills nothing for two minutes breaks up, and its members play other games for a minute. A team that drops below three recruits, or breaks up. Bots do not shoot at deer from afar, and do not sneak up on them alone.
 
+
+## Driving cattle
+
+A drive is something a guild does together (`src/sim/drover.ts`).
+
+- **Who calls.** A person who blows the horn at the herd, or who writes *cattle*, *cows* or *herd* in the guild chat. If nobody does, the first bot of a guild that sees the herd gives people 4 s and then says it in the chat. A person's call goes before that of a bot. Bots of other guilds leave the herd to the guild that called first.
+- **Who comes.** Of that guild 95% of the bots leave the game they are in, wherever they are in the zone, but not a quest, a fight, a crate or a shop they are building. Bots in no guild who see the herd may lend a hand (95% of the peaceful team players, 45% of the peaceful soloists, 50% and 10% of the aggressive ones). At most 14 together, people included.
+- **First they gather.** Fewer than six only scatter the herd, so until then they walk along at a distance, for up to 75 s. If a person starts, so do they.
+- **The line.** They spread around the back of the herd and along both sides, seen from the way to the nearest town of the guild. People in the line keep their place, and the bots take the others. Up to 40% of them fetch cows that stray. They walk when they are close.
+- **They put up no fences**, and do not go up a watchtower to look out.
+
+In zones without war, a bot in no guild joins the guild that owns the town where it first does something at a shop.
+
 ## Devils, angels and ghosts
 
 A devil's quest pays for killing players and bringing down buildings, an angel's quest for killing or disarming devils. Neither gives a weapon: everyone brings their own. Whoever is killed becomes a ghost until they reach a revival totem. A slingshot only stuns, for 0.7 s.

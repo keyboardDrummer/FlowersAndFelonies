@@ -44,6 +44,7 @@ import {
   ZoneAir,
   ZoneLook,
 } from './zoneLooks';
+import { CattleViews } from './cattle';
 import { CrateViews } from './crates';
 import { KiteViews } from './kites';
 import { stormPos } from '../sim/storm';
@@ -630,6 +631,7 @@ export class WorldView {
   private storms!: StormViews;
   private kites!: KiteViews;
   private crates!: CrateViews;
+  private cattle!: CattleViews;
   /** 0 in the sun, 1 under a storm cloud: the light dims. */
   private gloom = 0;
   private senseBeam!: THREE.Mesh;
@@ -733,6 +735,7 @@ export class WorldView {
     this.storms = new StormViews(s);
     this.kites = new KiteViews(s);
     this.crates = new CrateViews(s);
+    this.cattle = new CattleViews(s);
 
     // The landscape is built once and drawn as a 3 x 3 grid of copies: the map wraps
     // around, so past every edge you see the other side of the map continue seamlessly.
@@ -2161,6 +2164,7 @@ export class WorldView {
       return p && pv?.root.visible && (p === me || sim.canSeePlayer(me, p)) ? { on: pv.body, top: HEAD_Y + pv.haloY - 0.14 } : undefined;
     });
     this.updateDeer(me, dt, time);
+    this.cattle.update(sim, me, this.cameraYaw, time, dt, (p) => this.near(p), this.debug);
     this.updateBloomDebug();
     this.updateDeerDebug();
     this.updateMushroomDebug();

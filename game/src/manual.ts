@@ -228,6 +228,15 @@ import {
   POINT_BLANK_CALM,
 } from './sim/herding';
 import {
+  COINS_PER_COW,
+  COW_SIGHT,
+  DROVE_SIZE,
+  DROVER_SECONDS,
+  FENCE_COST,
+  FENCE_LENGTH,
+  FENCE_SECONDS,
+} from './sim/cattle';
+import {
   COINS_PER_CROWN,
   CROWN_DASH,
   CROWN_GLINT_EVERY,
@@ -356,7 +365,7 @@ function sneakTimeline(): string {
 /** The types of games, and the ones there are of each. */
 const GAME_TYPES: [GameType, string, string][] = [
   ['soloSafe', 'Solo, safe', 'flower hunt, pigeon shoot'],
-  ['cooperativeSafe', 'Cooperative, safe', 'keep-up, herding'],
+  ['cooperativeSafe', 'Cooperative, safe', 'keep-up, herding, cattle drives'],
   ['competitiveSafe', 'Competitive, safe', 'golf, mushrooms'],
   ['competitiveRisky', 'Competitive, risky', 'pickpocketing: what a thief takes; bringing crates of goods to another town; telekleptomania: what the coin magnet steals'],
   ['competitiveDangerous', 'Competitive, dangerous', 'devil, angel and nobility quests, duels'],
@@ -406,6 +415,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>${iconTag('flower')}Flowers: only the ones you can see right now, in their own colours. Their blooms are not on the map</li>
         <li>${iconTag('mushroom')}Mushroom: only while you are close to it. Remember where it grows</li>
         <li>${iconTag('deer')}Deer: only while you can see them</li>
+        <li>${iconTag('cow')}Cattle: only those within ${COW_SIGHT} m, or in your binoculars</li>
         <li>${iconTag('crate')}Crates of goods: at the towns that have some to trade, and any that lies on the ground close to you</li>
         <li>${iconTag('pigeon')}Pigeon shoot: where a flock of pigeons is now</li>
         <li>${iconTag('magnet')}Telekleptomania: where the coin magnet lies, or where it was taken or last glinted, fading as that gets older</li>
@@ -441,7 +451,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
             `<tr><td>${label} <small>(${games})</small></td>${ZONES.map((z) => `<td>×${z.multiplier[type]}</td>`).join('')}</tr>`,
         ).join('')}
       </table>
-      <p>This manual gives the pay at ×1. Bringing down a shack pays the same everywhere. The Meadows have no devil, angel or nobility totems. They have three blooms, three pigeon shoots, three keep-up fields, one game of telekleptomania and two herds of deer.</p>
+      <p>This manual gives the pay at ×1. Bringing down a shack pays the same everywhere. The Meadows have no devil, angel or nobility totems. They have three blooms, three pigeon shoots, three keep-up fields, one game of telekleptomania and two herds of deer, and now and then a herd of cattle crosses them.</p>
       <h4>No zone is a safe zone</h4>
       <p>Anyone can attack anyone, in every zone. What differs is whether it is worth it, and how well you can see it coming.
       In the Meadows only <b>AI players</b> hold back: they kill nobody there, unless you call for a duel.</p>
@@ -484,6 +494,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <tr><td><kbd>Z</kbd>, then <kbd>1</kbd>–<kbd>9</kbd></td><td>Build: a market, a smithy, a bowyer, a cobbler, a vehicle shop, a waypoint (for roads), a teleporter, a monument of yourself or a town square; <kbd>0</kbd> for decorations, <kbd>-</kbd> for a crystal ball, <kbd>=</kbd> for a watchtower, <kbd>O</kbd> for town walls, <kbd>R</kbd> for a revival totem and <kbd>I</kbd> for a hovel. Then <kbd>F</kbd> or click places it,
         the mouse wheel or <kbd>Z</kbd> turns it (<kbd>Shift</kbd>+<kbd>Z</kbd>: the other way), and <kbd>X</kbd> cancels.</td></tr>
         <tr><td><kbd>Y</kbd></td><td>Close to a storm: put your kite up, or take it down (see <i>Storm kites</i>).</td></tr>
+        <tr><td><kbd>I</kbd></td><td>Put up a piece of fence in front of you, or take down the one there (see <i>Cattle drive</i>).</td></tr>
         <tr><td><kbd>Enter</kbd></td><td>Talk to your guild (see <i>Guilds</i>). <kbd>Enter</kbd> again sends it, <kbd>Esc</kbd> closes.</td></tr>
         <tr><td><kbd>U</kbd></td><td>Your guild: see who is in it, or join or found one (see <i>Guilds</i>)</td></tr>
         <tr><td><kbd>J</kbd></td><td>Contracts: take one that hangs here, make one, or see how yours are going (see <i>Contracts</i>). Everything in it has a number key.</td></tr>
@@ -615,6 +626,19 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>When a whole herd is dead, a new one comes ${HERD_DELAY} s later, where nobody is.</li>
         <li><b>Socialites</b>, the cooperative AI players, form teams of three to five to herd deer, with at least one bow or blade among them. If you are near their herd, they take you as part of the circle.
         One that shows you ${EMOTES.deer} asks you along: walk up to them within 20 s to join, and you get a ${EMOTES.welcome}. Just two of them will set off with you as the third, if one of you has a bow or a blade.</li>
+      </ul>
+      <h4 data-at="cattle">${iconTag('cow')}Cattle drive</h4>
+      <p>Every few minutes a herd of ${DROVE_SIZE} cows crosses the Meadows. Nobody tells you, and in about four minutes it is gone. Drive it to the square of a town with your <b>guild</b>:
+      every cow that comes home pays ${COINS_PER_COW} coins (×1), <b>shared</b> by everyone who drove the herd in the last ${DROVER_SECONDS} s.</p>
+      <ul>
+        <li><b>See it in time.</b> From the ground you see cows from ${COW_SIGHT} m. From a <b>watchtower</b> you see the dust of the herd over the trees. Blow the horn at it, and the guild chat tells everyone in your guild where it is.</li>
+        <li><b>Hold the line.</b> Cows walk away from you when you come close. Alone you only split the herd. Walk behind it side by side, with some of you along both sides: wherever there is a gap, cows leave. It takes about six, and with ten hardly any get away.</li>
+        <li><b>Walk, do not run.</b> Someone who runs up to cows makes them bolt, and so does a stone or an arrow.</li>
+        <li>Cows cross streams only by bridge. So a stream guards one side for you, but at a bridge the whole herd has to get through.</li>
+        <li><b>Fences</b> stand in for people. <kbd>I</kbd> puts up ${FENCE_LENGTH} m of fence in front of you for ◉ ${FENCE_COST}, joined to the piece next to it. It stands for ${FENCE_SECONDS / 60} minutes, and only cows mind it.
+        Make a funnel to the square, or close a side, before the herd is there. A cow that bolts runs right through.</li>
+        <li>Cows that nobody has pushed for a few seconds go on where they were going.</li>
+        <li><b>AI players</b> who see the herd say so in the chat of their guild. The others leave their games, gather around the herd and drive it to the nearest town of the guild. If you say in the guild chat that there is a herd, or blow the horn, they come to you.</li>
       </ul>
       <h4 data-at="pigeons">${iconTag('pigeon')}Pigeon shoot</h4>
       <ol>
@@ -1109,6 +1133,8 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <tr><td>Bring a crate of goods to a town ${CRATE_DISTANCE} m away (further pays more)</td><td class="pts">+${COINS_PER_CRATE}</td></tr>
         <tr><th>Herding</th><th></th></tr>
         <tr><td>A deer killed, to everyone around it each</td><td class="pts">+${COINS_PER_DEER}</td></tr>
+        <tr><th>Cattle drive</th><th></th></tr>
+        <tr><td>A cow brought home, shared by everyone who drove the herd</td><td class="pts">+${COINS_PER_COW}</td></tr>
         <tr><th>Pigeon shoot</th><th></th></tr>
         <tr><td>Hit a pigeon sitting in a tree</td><td class="pts">+${COINS_PER_PIGEON}</td></tr>
         <tr><td>Hit a pigeon in flight</td><td class="pts">+${COINS_PER_FLYING_PIGEON}</td></tr>

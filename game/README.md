@@ -144,6 +144,7 @@ All zones are 320 × 320 m, alone and as a square of the mixed world. The start 
 | Shift | Sprint (Running skill), costs stamina |
 | Space | Jump, about a meter high; costs no stamina. On a keep-up field, the only way to touch a ball |
 | E (hold) | Start a shoot at its totem; get a ball at a keep-up post; take a totem's quest; revive as a ghost (or take revenge at a judge totem); pick a flower; while sneaking right behind someone, pick their pocket; open or close a shack, or a shop as a ghost |
+| I | Put up a piece of fence in front of you, or take down the one there: see *Cattle drives* |
 | X | Get on the bike next to you (or on its back, if someone drives it), or up the ladder of a zeppelin; or off it |
 | F or click | Attack with what you carry, raise the shield (hold to keep it up), or sling a stone (the slingshot), toward where the camera looks |
 | Right mouse button (hold) | Hold up the shield: the only way with a sword and shield |
@@ -244,6 +245,21 @@ Herds of five deer hop and graze on the land. There is no totem: whoever finds a
 | Bots | Socialites form teams of three to five (`HerdTeam` in `src/sim/ai.ts`), with at least one who has a bow or a blade. With fewer than two such socialites a herd, one with the coins buys a bow (`armHunter`). They invite humans, whose bow or blade counts too (see Emojis) |
 | Playtest | `Herding deer` in the Playtests menu |
 | Measuring | `TUNE=1 TUNE_ZONE=start npx vitest run test/herding.test.ts -t measure` prints what 40 bots kill and earn |
+
+## Cattle drives
+
+Every few minutes a herd of 60 cows crosses the Meadows from one side to the other, and a guild can drive it home. The numbers are in `src/sim/cattle.ts`, the rules in `src/sim/rules/cattle.ts`.
+
+| | |
+| --- | --- |
+| Coming and going | The first 90 s after a game starts, the next 300 s after the last cow is gone. They walk about 300 m, past the towns, at 1.9 m/s, over the bridges: about four minutes. Nothing announces them. After 10 minutes the cows mind nobody anymore and run off |
+| Seeing them | From 45 m on the ground, and from 130 m on a watchtower or a zeppelin (their dust rises 9 m). The line at the top and the map only tell about cows within 45 m or in your binoculars |
+| Calling the guild | The horn of a watchtower blown within 25 m of a cow says in the guild chat that there is cattle, and where |
+| Pushing | A cow walks (3 m/s) away from anyone within 7 m; 3 m if they sneak, 9 m if they run. Those around it within 5 m feel a push 2 s later, and after 3 s without one a cow goes on its way. Whoever runs within 5 m of a cow makes it bolt: 2.5 s at 7 m/s |
+| Home | Within 12 m of the square of a town. Pays 50 coins (×1) a cow, shared by everyone who pushed a cow of the herd in the last 60 s |
+| Fences | `I`: 4 m for 5 coins, for 8 minutes. Only cows mind them. The same key takes down the piece in front of you. A bolting cow breaks it |
+| Bots | `src/sim/drover.ts`. See *Driving cattle* in `docs/how-the-ais-work.md` |
+| Playtest | `Cattle drive` in the Playtests menu |
 
 ## Keep-up
 

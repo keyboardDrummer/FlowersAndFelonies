@@ -113,7 +113,9 @@ export class GuildCaptains {
       const key = `${g.id}/${p.id}`;
       if (!p.isHuman || this.greeted.has(key)) continue;
       this.greeted.add(key);
-      sim.say(me, `Welcome, ${p.name}! When devils come for us, I say here where to gather.`);
+      const town = sim.guildTowns(g.id)[0];
+      const peace = town && !sim.world.zoneAt(town.pos).war;
+      sim.say(me, peace ? `Welcome, ${p.name}! When a herd of cattle comes by, say so here: we drive it home together.` : `Welcome, ${p.name}! When devils come for us, I say here where to gather.`);
     }
     if (sim.time - (this.dealtAt.get(g.id) ?? -Infinity) < CALL_AGAIN) return;
     const raid = this.raidOn(me, g);
