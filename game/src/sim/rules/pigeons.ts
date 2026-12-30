@@ -15,6 +15,7 @@ import {
   wrapDX,
   wrapDZ,
 } from '../math';
+import { ById } from '../layout';
 import { SHACK_GAP } from '../shacks';
 import type { Sim, SimOptions } from '../sim';
 import { pigeonSightRange } from '../skills';
@@ -156,6 +157,7 @@ export class PigeonRules extends OnSim {
   /** The pigeon shoot spots. Each moves somewhere else after its shoot. */
   readonly ranges: ShootSpot[] = [];
   readonly pigeons: Pigeon[] = [];
+  private readonly pigeonsById = new ById<Pigeon>();
   nextPigeonId = 1;
 
   /** The hunt spots, as the game starts. */
@@ -201,7 +203,7 @@ export class PigeonRules extends OnSim {
   }
 
   pigeon(this: Sim, id: number): Pigeon | undefined {
-    return this.pigeons.find((pg) => pg.id === id);
+    return this.pigeonsById.in(this.pigeons, id);
   }
 
   /** Pigeons still in play: on a branch, up in the sky after a scatter, or flying to another tree. */
@@ -463,9 +465,15 @@ export class PigeonRules extends OnSim {
       const g = r.game;
       if (!g || g.leaving) continue;
       for (const p of this.players) {
-        if (p.ghost || dist(p.pos, r.arena.center) > r.arena.radius + STARTLE_SPRINT) continue;
+        if (p.ghost || !within(p.pos, r.arena.center, r.arena.radius + STARTLE_SPRINT)) continue;
         const reach = this.isRushing(p) ? STARTLE_SPRINT : len(p.vel) > 1.5 ? STARTLE_WALK : 1.2;
-        const startled = g.pigeonIds.map((id) => this.pigeon(id)).find((c) => c?.state === 'perched' && dist(c.pos, p.pos) <= reach);
+        let startled: Pigeon | undefined;
+        for (const id of g.pigeonIds) {
+          const c = this.pigeon(id);
+          if (c?.state !== 'perched' || !within(c.pos, p.pos, reach)) continue;
+          startled = c;
+          break;
+        }
         // The one it startled, and those sitting near it.
         if (startled && this.scatter(r, p, startled.pos) > 0) this.log('flush', `${p.name} startled the pigeons`, 'info', [p.id], p.pos);
       }
