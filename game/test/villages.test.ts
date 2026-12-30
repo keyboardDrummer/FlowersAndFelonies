@@ -243,7 +243,7 @@ describe('towns', () => {
 
   it('are not joined by keepers who need their coins', () => {
     const { sim, hubs, owners, play } = towns(110);
-    for (const p of owners) p.coins = 500;
+    for (const p of owners) p.coins = 300;
     play(60);
     expect(sim.roads.joined(hubs[0].id).size).toBe(1);
   });

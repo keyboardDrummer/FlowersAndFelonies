@@ -278,7 +278,10 @@ describe('bots and hovels', () => {
       const p = sim.addPlayer({ name: `Bot ${i}`, color: i, skills, pos: round(at, i * 2 + 1, 4) });
       p.coins = 5000;
       p.safeUntil = Infinity;
-      Object.assign(ai.add(p, { ...BOT_TYPES.artist }), { wantsDuel: () => false });
+      // (No roads: those come first, and take the place of a hovel here and there.)
+      const brain = ai.add(p, { ...BOT_TYPES.artist });
+      brain.keeper.roads = false;
+      Object.assign(brain, { wantsDuel: () => false });
       return p;
     });
     sim.placeShack('town', at, 0, people[0], [], undefined, 'Botville');

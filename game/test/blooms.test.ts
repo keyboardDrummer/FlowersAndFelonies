@@ -59,7 +59,8 @@ describe('crowded blooms', () => {
         sim.step(1 / 20);
         if (t < 60 || i % 20) continue;
         const c = bloomPos(sim.blooms[0], sim.time);
-        const n = sim.players.filter((p) => !p.ghost && dist(p.pos, c) <= BLOOM_RADIUS).length;
+        // (Not who is there for a fight: nobles, and the gang after them, come and go as they must.)
+        const n = ai.brains.filter((b) => !b.player.ghost && !b.player.quest && b.mode !== 'gang' && dist(b.player.pos, c) <= BLOOM_RADIUS).length;
         inBlooms += n;
         if (n > 8) crowded += n;
       }

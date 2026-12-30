@@ -66,8 +66,8 @@ export class MasonLead {
   readonly alarms = new Map<number, number>();
   /** Since when each town stands without a player at work on its walls, by the id of its square. */
   private readonly since = new Map<number, number>();
-  /** Whether bots build walls (off: to measure what those do). */
-  on = true;
+  /** Whether bots build walls. Off for now (decided, 2026-12-30): towns come first. They still mind the gates in walls of players. */
+  on = false;
   private lookAt = 0;
   private lastEvent = 0;
   /** When it looks again whether a ring could be closed around a town, by the id of its square. */
