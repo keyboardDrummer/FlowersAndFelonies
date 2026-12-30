@@ -14,6 +14,7 @@
  */
 import { BikeRules } from './bikes';
 import { BoneRules } from './bones';
+import { CattleRules } from './cattle';
 import { CombatRules } from './combat';
 import { ContractRules } from './contracts';
 import { CrateRules } from './crates';
@@ -56,6 +57,7 @@ import type { Sim } from '../sim';
 
 export * from './bikes';
 export * from './bones';
+export * from './cattle';
 export * from './combat';
 export * from './contracts';
 export * from './crates';
@@ -99,6 +101,7 @@ export * from './zeppelins';
 export const RULES = [
   BikeRules,
   BoneRules,
+  CattleRules,
   CombatRules,
   ContractRules,
   CrateRules,
@@ -143,6 +146,7 @@ export const RULES = [
 export interface AllRules
   extends BikeRules,
     BoneRules,
+    CattleRules,
     CombatRules,
     ContractRules,
     CrateRules,

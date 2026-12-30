@@ -88,6 +88,8 @@ export interface Building extends Measures {
   share: number;
   /** What a devil gets for bringing it down, if not the usual. */
   devilPay?: number;
+  /** Wider than a shack: things around it keep that much more room. */
+  large: boolean;
   /** Only a post beside its middle is solid: how far off, and which way from its front. */
   post?: { dist: number; angle: number };
   /** Whether it sells something: a player at it can press E, it keeps SHACK_GAP from other shops, its owner pays upkeep, and lightning burns it down. */
@@ -145,6 +147,7 @@ export const building = (b: Pick<Building, Told> & Partial<Building>): Building 
   share: SHACK_SHARE,
   radius: SHACK_RADIUS,
   height: SHACK_HEIGHT,
+  large: false,
   shop: true,
   ghosts: false,
   roads: false,

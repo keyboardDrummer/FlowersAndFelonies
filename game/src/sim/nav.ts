@@ -1,4 +1,9 @@
-import { dist, v, Vec2 } from './math';
+import {
+  dist,
+  fromHeading,
+  v,
+  Vec2,
+} from './math';
 import { PLAYER_RADIUS } from './constants';
 import type { WallNet } from './walls';
 import { World } from './world';
@@ -218,6 +223,94 @@ export class NavGrid {
       i = j + 1;
     }
     return out;
+  }
+}
+
+/**
+ * The way to one place from anywhere around: how many steps each cell is from it, over land and bridges. Many can follow one
+ * field, each from where it is, for hardly any work.
+ */
+export class WayField {
+  private readonly steps: Uint16Array;
+
+  constructor(
+    private readonly world: World,
+    to: Vec2,
+    /** How far around it goes (steps). */
+    reach = 400,
+  ) {
+    const { sizeX: nx, sizeZ: nz } = world;
+    const blocked = landBlocks(world);
+    this.steps = new Uint16Array(nx * nz).fill(0xffff);
+    let edge = [this.cell(Math.round(to.x), Math.round(to.z))];
+    this.steps[edge[0]] = 0;
+    for (let n = 1; n < reach && edge.length; n++) {
+      const next: number[] = [];
+      for (const c of edge) {
+        // (All around the map is the sea, so this never leaves it.)
+        for (const nb of [c + 1, c - 1, c + nx, c - nx]) {
+          if (blocked[nb] || this.steps[nb] !== 0xffff) continue;
+          this.steps[nb] = n;
+          next.push(nb);
+        }
+      }
+      edge = next;
+    }
+  }
+
+  private cell(x: number, z: number): number {
+    const { sizeX: nx, sizeZ: nz, halfX, halfZ } = this.world;
+    return Math.max(0, Math.min(nz - 1, z + halfZ)) * nx + Math.max(0, Math.min(nx - 1, x + halfX));
+  }
+
+  /** Which way to go from here (a direction of length 1), or nowhere if there is no way. */
+  from(p: Vec2, ahead = 5): Vec2 {
+    let x = Math.round(p.x);
+    let z = Math.round(p.z);
+    if (this.steps[this.cell(x, z)] === 0xffff) {
+      // Right at the water, at a tree or on the edge of a bridge: to open land close by, on this side, as far along as there is.
+      let way = v(0, 0);
+      let least = 0xffff;
+      for (let r = 1; r <= 3; r++) {
+        for (let k = 0; k < 16; k++) {
+          const to = fromHeading((k / 16) * Math.PI * 2);
+          const steps = this.steps[this.cell(Math.round(p.x + to.x * r), Math.round(p.z + to.z * r))];
+          if (steps >= least) continue;
+          let dry = true;
+          // (In small steps: a cow that heads for a line that cuts a corner of the bank never gets there.)
+          for (let f = 0.1; f <= r && dry; f += 0.2) dry = !this.world.blocked(v(p.x + to.x * f, p.z + to.z * f));
+          if (!dry) continue;
+          least = steps;
+          way = to;
+        }
+      }
+      return way;
+    }
+    const free = (i: number, j: number) => this.steps[this.cell(i, j)] !== 0xffff;
+    let way = v(0, 0);
+    for (let i = 0; i < ahead; i++) {
+      let best = this.steps[this.cell(x, z)];
+      let to: [number, number] | undefined;
+      for (let dz = -1; dz <= 1; dz++) {
+        for (let dx = -1; dx <= 1; dx++) {
+          const s = this.steps[this.cell(x + dx, z + dz)];
+          // (No cutting corners.)
+          if (s >= best || (dx && dz && !(free(x + dx, z) && free(x, z + dz)))) continue;
+          best = s;
+          to = [x + dx, z + dz];
+        }
+      }
+      if (!to) break;
+      [x, z] = to;
+      // As far ahead as it can walk to straight.
+      const [ox, oz] = [x - p.x, z - p.z];
+      const far = Math.hypot(ox, oz);
+      let clear = true;
+      for (let k = 0.5; k < far && clear; k += 0.5) clear = free(Math.round(p.x + (ox * k) / far), Math.round(p.z + (oz * k) / far));
+      if (far > 0.01 && (clear || i === 0)) way = v(ox / far, oz / far);
+      if (!clear) break;
+    }
+    return way;
   }
 }
 

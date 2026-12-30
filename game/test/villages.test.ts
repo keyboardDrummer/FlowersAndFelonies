@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { AIDirector, type BotBrain, enoughShacks } from '../src/sim/ai';
 import { HovelLead } from '../src/sim/hovels';
+import { StableLead } from '../src/sim/stables';
 import { bootSpec } from '../src/sim/boots';
 import {
   bestLevel,
@@ -201,7 +202,7 @@ describe('towns', () => {
       sim.placeShack('melee', at(c, SQUARE, 0), -Math.PI / 2, owners[i]);
       return hub;
     });
-    const keepers = owners.map((player, i) => new Keeper({ sim, player, hovelLead: () => new HovelLead({ sim } as AIDirector) } as BotBrain, new Rng(i + 1)));
+    const keepers = owners.map((player, i) => new Keeper({ sim, player, hovelLead: () => new HovelLead({ sim } as AIDirector), stableLead: () => new StableLead({ sim } as AIDirector) } as BotBrain, new Rng(i + 1)));
     const play = (seconds: number) => {
       for (let t = 0; t < seconds; t += DT) {
         for (const k of keepers) {

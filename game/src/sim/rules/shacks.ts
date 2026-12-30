@@ -164,7 +164,7 @@ export class ShackRules extends OnSim {
     const w = this.world;
     const what = { kind, monument };
     const extra = extraRoom(what);
-    const tooNear = kind === 'town' ? this.townSpotProblem(c) : kind === 'hovel' ? this.hovelSpotProblem(c) : null;
+    const tooNear = kind === 'town' ? this.townSpotProblem(c) : kind === 'hovel' ? this.hovelSpotProblem(c) : kind === 'stable' && !this.cattleLand(c) ? 'no cattle come to this land' : null;
     if (tooNear) return tooNear;
     if (isShop(kind) && this.shacks.some((s) => isShop(s.kind) && dist(s.pos, c) < SHACK_GAP)) return 'too close to another shack';
     if (this.shacks.some((s) => dist(s.pos, c) < BUILDING_GAP + extra + extraRoom(s))) return 'too close to another building';

@@ -26,6 +26,7 @@ export class WarRules extends OnSim {
 
   /** p did something at this shop: from now on they belong to its village, if it is in one and they have no shop elsewhere. */
   sideWith(this: Sim, p: Player, s: Shack | undefined) {
+    this.joinByTrade(p, s);
     if (this.warTown(p) || !s?.village || !this.world.zoneAt(s.pos).war || s.owner < 0 || p.village === s.village) return;
     if (s.owner !== p.id && this.shacks.some((x) => x.owner === p.id && x.village && isShop(x.kind) && this.world.zoneAt(x.pos).war)) return;
     p.village = s.village;

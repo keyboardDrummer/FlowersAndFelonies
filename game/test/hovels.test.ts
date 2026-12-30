@@ -328,6 +328,7 @@ describe('bots and hovels', () => {
 
   it('build as many as a town that does well has work for, but leave players the time to do it first', () => {
     const { sim, ai, at } = town(calm);
+    ai.stables.on = false; // (Only by luck does the last one take longer then: how well they happen to fit.)
     run(sim, HOVEL_WAIT - 5, ai);
     expect(sim.hovelsFor('Botville')).toBe(0);
     run(sim, 420, ai, () => sim.hovelsFor('Botville') === HOVELS_HOME);

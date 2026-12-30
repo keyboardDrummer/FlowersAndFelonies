@@ -144,6 +144,7 @@ All zones are 400 × 400 m, alone and as a square of the mixed world. The start 
 | Shift | Sprint (Running skill), costs stamina |
 | Space | Jump, about a meter high; costs no stamina. On a keep-up field, the only way to touch a ball |
 | E (hold) | Start a shoot at its totem; get a ball at a keep-up post; take a totem's quest; revive as a ghost (or take revenge at a judge totem); pick a flower; while sneaking right behind someone, pick their pocket; open or close a shack, or a shop as a ghost |
+| I | Put up a piece of fence in front of you, or take down the one there: see *Cattle drives* |
 | X | Get on the bike next to you (or on its back, if someone drives it), or up the ladder of a zeppelin; or off it |
 | F or click | Attack with what you carry, raise the shield (hold to keep it up), or sling a stone (the slingshot), toward where the camera looks |
 | Right mouse button (hold) | Hold up the shield: the only way with a sword and shield |
@@ -156,7 +157,7 @@ All zones are 400 × 400 m, alone and as a square of the mixed world. The start 
 | Enter | Talk to everyone in your guild |
 | U | Your guild: who is in it, join one that is around, found one, or leave |
 | J | Contracts: take one that hangs here, or make one to protect or kill |
-| Z | Build (1 to 9: shacks, a waypoint, a teleporter, a monument, a town square; 0: decorations; -: a crystal ball; =: a watchtower; O: town walls; R: a revival totem; I: a hovel): then F or click places it, the wheel or Z turns it, X cancels |
+| Z | Build (1 to 9: shacks, a waypoint, a teleporter, a monument, a town square; 0: decorations; -: a crystal ball; =: a watchtower; O: town walls; R: a revival totem; I: a hovel; Y: a stable): then F or click places it, the wheel or Z turns it, X cancels |
 | M | Music on or off |
 | N | Radio: the next station (Shift+N: the next song on this station) |
 | K | Debug mode on or off (only in your own private game or a playtest): shows the middle and the edge of each flower bloom (and on the map also where it is headed), every deer with a beam above it, red when it is cornered, every mushroom with a purple beam above it, every coin magnet with a red beam (pink while someone wears it), and every pigeon, Sight or not, with a marker over it that shows through the leaves (yellow sitting, orange landing, blue up in the sky), also on the map. Only in debug mode the maps show the other players too, and holding Tab shows a map of everything, whether you are dead or alive |
@@ -244,6 +245,23 @@ Herds of five deer hop and graze on the land. There is no totem: whoever finds a
 | Bots | Socialites form teams of three to five (`HerdTeam` in `src/sim/ai.ts`), with at least one who has a bow or a blade. With fewer than two such socialites a herd, one with the coins buys a bow (`armHunter`). They invite humans, whose bow or blade counts too (see Emojis) |
 | Playtest | `Herding deer` in the Playtests menu |
 | Measuring | `TUNE=1 TUNE_ZONE=start npx vitest run test/herding.test.ts -t measure` prints what 40 bots kill and earn |
+
+## Cattle drives
+
+As long as a stable stands in the Meadows, every few minutes a herd of 60 cows crosses them from one side to the other, and a guild can drive it to the stable. The numbers are in `src/sim/cattle.ts`, the rules in `src/sim/rules/cattle.ts`.
+
+| | |
+| --- | --- |
+| Stable | 500 coins (`src/buildings/stable.ts`), Z, then Y. Without one in the zone no herd comes. It can only stand in a zone with cattle (the Meadows), has no upkeep, takes 3 hits (150 to a devil), and lightning does it no harm. Its owner earns nothing by it |
+| Coming and going | The first 90 s after someone built the first stable, the next 300 s after the last cow is gone. They walk about 300 m, past the towns, at 1.9 m/s, over the bridges: about four minutes. Nothing announces them. After 10 minutes the cows mind nobody anymore and run off |
+| Seeing them | From 45 m on the ground, and from 130 m on a watchtower or a zeppelin (their dust rises 9 m). The line at the top and the map only tell about cows within 45 m or in your binoculars |
+| Calling the guild | The horn of a watchtower blown within 25 m of a cow says in the guild chat that there is cattle, and where |
+| Pushing | A cow walks (3 m/s) away from anyone within 7 m; 3 m if they sneak, 9 m if they run. Those around it within 5 m feel a push 2 s later, and after 3 s without one a cow goes on its way. Whoever runs within 5 m of a cow makes it bolt: 2.5 s at 7 m/s |
+| Home | Within 12 m of a stable, whoever built it. Pays 50 coins (×1) a cow, shared by everyone who pushed a cow of the herd in the last 60 s |
+| Killing one | An arrow or a blade kills a cow. That costs the killer 100 coins (*karma*), or all they have; nobody gets them. Cows within 7 m of it bolt. A stone only makes cows bolt |
+| Fences | `I`: 4 m for 5 coins, for 8 minutes. Only cows mind them. The same key takes down the piece in front of you. A bolting cow breaks it |
+| Bots | `src/sim/drover.ts`. See *Driving cattle* in `docs/how-the-ais-work.md` |
+| Playtest | `Cattle drive` in the Playtests menu |
 
 ## Keep-up
 
@@ -413,7 +431,7 @@ The orbs circling a revival totem show its charges.
 | Four buildings | Smithy (orange gable roof, chimney): sword, spear, great axe, shield, sword and shield. Bowyer (open stand, pointed green roof): bow, longbow, crossbow. Cobbler (round hut, teal roof): boots. Vehicle shop (hangar, round blue roof): bikes and zeppelins. (The market is under *Shops and clothes*) |
 | The builder's share | 17% (`SHACK_SHARE`) of what others spend there, at a smithy or bowyer 75% (`WEAPON_SHARE`), in coins; it adds up over sales and is paid in whole coins. Nothing for what you buy at your own |
 | Shop upkeep | The owner pays 8 coins a minute (`SHOP_UPKEEP`) for each shop, straight from their pocket, wherever they are, also as a ghost. When they cannot, they are warned, and it falls apart 60 s later (`SHOP_GRACE`) unless they have the coins by then; so does the shop of someone who left. Neutral shops have none. The rules are in `src/sim/rules/shops.ts` |
-| Lightning | Burns down shops only. Waypoints, teleporters, town squares, crystal balls, watchtowers, revival totems, hovels and monuments it does no harm |
+| Lightning | Burns down shops only. Waypoints, teleporters, town squares, crystal balls, watchtowers, revival totems, hovels, stables and monuments it does no harm |
 | Hits | Any blade or arrow from anyone but the builder takes one of its 3 hits; a shop in a town takes 8 (`TOWN_SHOP_HITS`), but lightning still burns it with one bolt. It looks worse after each (`src/buildings/models.ts`) and does not mend. A devil who brings one down gets +200: less than it costs, so building one for a friend to wreck never pays |
 | Only for the living | Ghosts do not see shacks and float through them. They are on the minimap and the whole map (in a crystal ball) as little houses (a white rim: yours) |
 | One thing at a time | What you buy takes the place of what you carry, and is yours until it wears out or you die: coming back to life, you have only the slingshot. A duel's lent sword stays in hand until the duel ends, then you hold what you bought |

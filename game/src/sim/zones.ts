@@ -49,7 +49,7 @@ export interface Zone {
   /** Players in a public game there, humans and AI together, and in its square of the mixed world. Left out: 40 (PUBLIC_PLAYERS). */
   players?: number;
   /** How many of each game there are. Left out: the usual number (see rules). */
-  games: { blooms?: number; mushrooms?: number; herds?: number; shootSpots?: number; ballFields?: number; crowns?: number; golf?: number };
+  games: { blooms?: number; mushrooms?: number; herds?: number; droves?: number; shootSpots?: number; ballFields?: number; crowns?: number; golf?: number };
   totems: { devil?: number; angel?: number; survival?: number; judge?: number };
   /** The storm clouds that drift over the map, striking with lightning (see storm.ts). Left out: none. */
   storms?: StormKind[];
@@ -109,7 +109,7 @@ export const PLAIN: Zone = {
 
 /**
  * The numbers of games follow the shares in the designer guide. Solo safe: flower hunt and pigeon shoot. Cooperative safe:
- * keep-up and herding. Competitive safe: golf and mushrooms. Competitive risky: telekleptomania (the crowns). Competitive dangerous: the devil, angel and nobility quests, and duels.
+ * keep-up, herding and cattle drives. Competitive safe: golf and mushrooms. Competitive risky: telekleptomania (the crowns). Competitive dangerous: the devil, angel and nobility quests, and duels.
  * Competitive risky is also pickpocketing: it has no place of its own, so it is not counted here. (The warzone
  * has one flower hunt and one pigeon shoot: a little over its share, but fewer would leave one of them out.)
  */
@@ -118,10 +118,10 @@ export const ZONES: (Zone & { id: ZoneId })[] = [
     id: 'start',
     name: 'Meadows',
     title: 'Meadows',
-    blurb: 'Sunny grassland with long views, and three roaming storm clouds, two small and one big. Safe games: flower hunts, pigeon shoots, keep-up, herding, golf and mushrooms. Now and then someone picks a pocket, and someone with a coin magnet pulls the coins right out of them.',
+    blurb: 'Sunny grassland with long views, and three roaming storm clouds, two small and one big. Safe games: flower hunts, pigeon shoots, keep-up, herding, golf and mushrooms, and herds of cattle to drive home. Now and then someone picks a pocket, and someone with a coin magnet pulls the coins right out of them.',
     danger: 'AI players do not kill you here, but some steal; mind the lightning',
     multiplier: { soloSafe: 1, cooperativeSafe: 1, competitiveSafe: 1, competitiveRisky: 1, competitiveDangerous: 1 },
-    games: { blooms: 3, mushrooms: 5, herds: 2, shootSpots: 3, ballFields: 3, crowns: 1, golf: 1 },
+    games: { blooms: 3, mushrooms: 5, herds: 2, droves: 1, shootSpots: 3, ballFields: 3, crowns: 1, golf: 1 },
     totems: { devil: 0, angel: 0, survival: 0, judge: 3 },
     storms: ['light', 'light', 'big'],
     reviveDistance: 28,

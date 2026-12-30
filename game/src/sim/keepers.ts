@@ -331,7 +331,7 @@ export class Keeper {
     if (this.upkeep()) return;
     this.lookAt = sim.time + LOOK_EVERY;
     // (Roads before hovels: there are always more hovels to build, and then no town had coins left for a road.)
-    if (this.found() || this.road() || this.weave() || this.link() || this.hovel() || this.ball()) return;
+    if (this.found() || this.road() || this.weave() || this.link() || this.stable() || this.hovel() || this.ball()) return;
     if (!sim.world.zoneAt(me.pos).villages || me.coins < SHACK_COST * reserve) return;
     this.lookForPlace(shortages);
   }
@@ -498,6 +498,14 @@ export class Keeper {
     const spot = this.inSquare(home.square, 'town');
     if (!spot) return false;
     this.goBuild({ kind: 'town', turn: 0, town: sim.freeTownName(rng.next()) }, spot, home.shop.pos, this.squareTurn(spot));
+    return true;
+  }
+
+  /** It builds a stable just outside its town, if no herds come to this land yet and players left it to the bots. */
+  private stable(): boolean {
+    const site = this.brain.stableLead().place(this.me, this.rng);
+    if (!site) return false;
+    this.goBuild({ kind: 'stable', turn: 0 }, site.spot, site.square.pos);
     return true;
   }
 
