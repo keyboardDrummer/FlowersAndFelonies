@@ -18,9 +18,9 @@ import { ShackKind, shackSpec } from '../buildings';
 import {
   add,
   fromHeading,
+  onMap,
   scale,
   Vec2,
-  wrap,
 } from './math';
 import { Weapon, weaponClass } from './weapons';
 
@@ -170,5 +170,5 @@ export const extraRoom = (b: Built) => (b.monument ? Math.max(0, shackRadius(b) 
 /** Where a building is solid and can be hit, and how far around that. */
 export const shackBody = (s: Pick<Shack, 'kind' | 'pos' | 'turn' | 'monument'>): { pos: Vec2; radius: number } => {
   const { post } = shackSpec(s.kind);
-  return { pos: post ? wrap(add(s.pos, scale(fromHeading(s.turn + post.angle), post.dist))) : s.pos, radius: shackRadius(s) };
+  return { pos: post ? onMap(add(s.pos, scale(fromHeading(s.turn + post.angle), post.dist))) : s.pos, radius: shackRadius(s) };
 };

@@ -13,12 +13,12 @@ import {
   dist,
   fromHeading,
   heading,
+  onMap,
   Rng,
   scale,
   sub,
   v,
   Vec2,
-  wrap,
 } from '../src/sim/math';
 import {
   BUILD_DIST,
@@ -66,7 +66,7 @@ function quiet(world: World) {
   for (const list of [sim.shacks, sim.fields, sim.ranges, sim.crowns, sim.golfCourses, sim.totems, sim.blooms, sim.flowers, sim.deer, sim.mushrooms, sim.curses] as unknown[][]) list.length = 0;
   return sim;
 }
-const round = (c: Vec2, turn: number, far: number) => wrap(add(c, scale(fromHeading(turn), far)));
+const round = (c: Vec2, turn: number, far: number) => onMap(add(c, scale(fromHeading(turn), far)));
 /** Room for this many hovels around the shops here: two rings of them. */
 function houses(sim: Sim, c: Vec2, n: number) {
   const spots: Vec2[] = [];

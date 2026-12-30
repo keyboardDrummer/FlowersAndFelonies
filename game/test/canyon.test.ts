@@ -32,7 +32,6 @@ function middles(geo: THREE.BufferGeometry) {
 }
 
 describe('the canyons of Midland', () => {
-  // (Distances wrap around the world that was made last, so it is made here, right before its tests.)
   let w: World;
   let land: THREE.BufferGeometry;
   let rock: THREE.Mesh;
@@ -43,14 +42,16 @@ describe('the canyons of Midland', () => {
   });
 
   it('are open exactly where nobody can walk: the land stops at the line where the rules stop you', () => {
-    expect(middles(land).every((p) => w.streamDistAt(p) > STREAM_HALF_WIDTH - 0.1)).toBe(true);
+    // (The sea stops people too, but the land just runs on under it.)
+    for (const s of w.streams) for (const p of s.points) if (w.inlandAt(p) > 5) expect(w.channelDistAt(p)).toBe(w.streamDistAt(p));
+    expect(middles(land).every((p) => w.channelDistAt(p) > STREAM_HALF_WIDTH - 0.1)).toBe(true);
     const pos = land.getAttribute('position');
     // The points added along the edge lie on that line, as high as the ground someone stands on there.
     const grid = (w.sizeX + 1) * (w.sizeZ + 1);
     expect(pos.count).toBeGreaterThan(grid + 1000);
     for (let i = grid; i < pos.count; i++) {
       const p = { x: pos.getX(i), z: pos.getZ(i) };
-      expect(Math.abs(w.streamDistAt(p) - STREAM_HALF_WIDTH)).toBeLessThan(0.3);
+      expect(Math.abs(w.channelDistAt(p) - STREAM_HALF_WIDTH)).toBeLessThan(0.3);
       expect(Math.abs(pos.getY(i) - w.terrainAt(p.x, p.z))).toBeLessThan(0.3);
     }
   });
@@ -91,7 +92,7 @@ describe('streams at the borders of the mixed world', () => {
       const fall = falls(w, kind, 5, 1)!;
       for (const p of middles(fall)) {
         expect(w.streamKindAt(p.x)).toBe('canyon');
-        expect(w.streamDistAt(p)).toBeLessThan(STREAM_HALF_WIDTH + 0.5);
+        expect(w.channelDistAt(p)).toBeLessThan(STREAM_HALF_WIDTH + 0.5);
       }
     }
   });
@@ -100,7 +101,7 @@ describe('streams at the borders of the mixed world', () => {
     const land = landOf(w);
     cutCanyons(w, land);
     const open = new Set<string>();
-    for (const p of middles(land)) if (w.streamDistAt(p) < STREAM_HALF_WIDTH - 0.5) open.add(w.zoneAt(p).id);
+    for (const p of middles(land)) if (w.channelDistAt(p) < STREAM_HALF_WIDTH - 0.5) open.add(w.zoneAt(p).id);
     expect([...open].sort()).toEqual(['start', 'warzone']);
   });
 });

@@ -10,9 +10,9 @@ import {
   add,
   dist,
   len,
+  onMap,
   scale,
   within,
-  wrap,
 } from '../math';
 import type { Sim } from '../sim';
 import { Storm, stormPos, STORMS } from '../storm';
@@ -72,7 +72,7 @@ export class KiteRules extends OnSim {
       if (!moves) continue;
       const c = stormPos(s, this.time);
       s.from = c;
-      s.to = wrap(add(c, scale(sum, KITE_LEG / len(sum))));
+      s.to = onMap(add(c, scale(sum, KITE_LEG / len(sum))));
       s.leftAt = this.time;
       s.arrivesAt = this.time + KITE_LEG / STORMS[s.kind].speed;
     }

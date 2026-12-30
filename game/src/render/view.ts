@@ -47,6 +47,7 @@ import {
 import { CrateViews } from './crates';
 import { KiteViews } from './kites';
 import { stormPos } from '../sim/storm';
+import { BEACH_WIDTH, buildSea } from './sea';
 import { StormViews } from './storm';
 import { CSS2DObject, CSS2DRenderer } from 'three/examples/jsm/renderers/CSS2DRenderer.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -56,16 +57,12 @@ import {
   dist,
   fromHeading,
   heading,
-  nearCopy,
+  onMap,
   Rng,
   scale,
   sub,
   Vec2,
   within,
-  wrap,
-  wrapDX,
-  wrapDZ,
-  wrapX,
 } from '../sim/math';
 import {
   Arrow,
@@ -641,11 +638,6 @@ export class WorldView {
   private trampledMat = new THREE.MeshLambertMaterial({ color: 0x6b5b3a });
   /** Tree crowns and boulders as spheres, so the camera can avoid ending up behind one. */
   private occluders: { c: THREE.Vector3; r: number }[] = [];
-  /**
-   * The map wraps around, so things are drawn at their copy nearest the viewer,
-   * and the landscape is drawn nine times, in a 3 x 3 grid around the map.
-   */
-  private focus: Vec2 = { x: 0, z: 0 };
   private landscape = new THREE.Group();
   private readonly decor: DecorView;
   private readonly walls: WallView;
@@ -668,9 +660,9 @@ export class WorldView {
     container.appendChild(this.labels.domElement);
     this.buildStatic(sim.world);
     this.golf = new GolfViews(this.scene);
-    this.lookouts = new LookoutViews(this.scene, (p) => this.near(p));
-    this.decor = new DecorView(this.scene, (p) => sim.world.terrainAt(p.x, p.z), (p) => this.near(p));
-    this.walls = new WallView(this.scene, (p) => sim.world.terrainAt(p.x, p.z), (p) => this.near(p), (p) => sim.world.zoneAt(p).id);
+    this.lookouts = new LookoutViews(this.scene);
+    this.decor = new DecorView(this.scene, (p) => sim.world.terrainAt(p.x, p.z));
+    this.walls = new WallView(this.scene, (p) => sim.world.terrainAt(p.x, p.z), (p) => sim.world.zoneAt(p).id);
     this.crosshair = document.createElement('div');
     this.crosshair.className = 'crosshair';
     container.appendChild(this.crosshair);
@@ -682,11 +674,6 @@ export class WorldView {
 
   get canvas() {
     return this.renderer.domElement;
-  }
-
-  /** Where to draw something: its copy on the wrap-around map nearest the viewer. */
-  private near(p: Vec2): Vec2 {
-    return nearCopy(p, this.focus);
   }
 
   /** How sharp to draw from now on. */
@@ -734,8 +721,6 @@ export class WorldView {
     this.kites = new KiteViews(s);
     this.crates = new CrateViews(s);
 
-    // The landscape is built once and drawn as a 3 x 3 grid of copies: the map wraps
-    // around, so past every edge you see the other side of the map continue seamlessly.
     const land = this.landscape;
     const looksHere = w.mixed ? w.strips.map((z) => lookOf(z)) : [look];
     // The ground of a desert is green around its groves.
@@ -831,16 +816,15 @@ export class WorldView {
     );
     scatter(crownGeo, bushes, w.bushes, (l, i) => (l.bushes ? l.bushes[(i * 7 + (i >> 2)) % l.bushes.length] : l.bush), shrub());
 
-    // Grass tufts: in a mixed world, each strip as many per square meter as its zone has on a map of 320 x 320 m.
+    // Grass tufts: each strip as many as its zone has per 320 x 320 m.
     const tufts: THREE.Matrix4[] = [];
     const greenRng = new Rng(47);
     const tuftColors: number[] = [];
     looks.forEach((l, k) => {
-      const count = w.mixed ? Math.round((l.tufts * w.stripWidth * w.sizeZ) / (320 * 320)) : l.tufts;
+      const count = Math.round((l.tufts * w.stripWidth * w.sizeZ) / (320 * 320));
       for (let i = 0; i < count; i++) {
-        let x = rng.range(-w.halfX, w.halfX);
+        const x = w.middleOf(k).x + rng.range(-0.5, 0.5) * w.stripWidth;
         const z = rng.range(-w.halfZ, w.halfZ);
-        if (w.mixed) x = wrapX(k * w.stripWidth + x * (w.stripWidth / w.sizeX));
         if (w.isWater({ x, z })) continue;
         // On bare sand hardly any grass grows.
         if (green && l.desert && greenRng.next() > 0.06 + greenAt(w, green, x, z)) continue;
@@ -863,13 +847,8 @@ export class WorldView {
       s.add(air.points);
     }
 
-    for (let i = -1; i <= 1; i++) {
-      for (let j = -1; j <= 1; j++) {
-        const copy = i === 0 && j === 0 ? land : land.clone();
-        copy.position.set(i * w.sizeX, 0, j * w.sizeZ);
-        s.add(copy);
-      }
-    }
+    land.add(buildSea(w));
+    s.add(land);
 
     // Sixth sense beam.
     this.senseBeam = new THREE.Mesh(
@@ -935,11 +914,9 @@ export class WorldView {
   private buildClouds(w: World, land: THREE.Group, n: number, strip?: number) {
     const rng = new Rng(44 + (strip ?? 0));
     const puffs: THREE.Matrix4[] = [];
-    // Over a strip of a mixed world: as many over it as over that zone's own map, for the area.
-    if (strip !== undefined) n = Math.round((n * w.stripWidth * w.sizeZ) / (260 * 260));
+    n = Math.round((n * w.stripWidth * w.sizeZ) / (260 * 260));
     for (let i = 0; i < n; i++) {
-      let x = rng.range(-w.halfX, w.halfX);
-      if (strip !== undefined) x = wrapX(strip * w.stripWidth + x * ((w.stripWidth - 20) / w.sizeX));
+      const x = w.middleOf(strip ?? 0).x + rng.range(-0.5, 0.5) * (w.stripWidth - 20);
       const z = rng.range(-w.halfZ, w.halfZ);
       const y = rng.range(48, 66);
       for (let k = 0; k < 4; k++) {
@@ -968,6 +945,7 @@ export class WorldView {
     const lavaGlow = (w.mixed ? w.strips.map((z) => lookOf(z)) : [this.look]).find((l) => l.lava)?.lava?.glow;
     const glow = new THREE.Color(lavaGlow ?? 0);
     const ember = new THREE.Color();
+    const beach = new THREE.Color();
     const c = new THREE.Color();
     const desert = (w.mixed ? w.strips.map((z) => lookOf(z)) : [this.look]).find((l) => l.desert)?.desert;
     const oasis = new THREE.Color(desert?.oasis ?? 0);
@@ -993,7 +971,7 @@ export class WorldView {
       if (w.mixed) [grass, lush, dry, rock, mud, bed].forEach((col, k) => col.copy(columnAt(x)[k]));
       const slope =
         Math.abs(w.terrainAt(x + 1, z) - w.terrainAt(x - 1, z)) + Math.abs(w.terrainAt(x, z + 1) - w.terrainAt(x, z - 1));
-      const sd = w.streamDistAt({ x, z });
+      const sd = w.channelDistAt({ x, z });
       c.copy(grass).lerp(y > 4 ? dry : lush, Math.min(1, Math.abs(y - 1) / 10));
       const sand = desert ? desertShare(w, x) : 0;
       // Hills in a desert show the layers they are made of; what grows in a grove covers them.
@@ -1009,6 +987,8 @@ export class WorldView {
       else if (sd < STREAM_HALF_WIDTH + 2.5 * (1 - lava)) c.lerp(sd < STREAM_HALF_WIDTH ? bed : mud, sd < STREAM_HALF_WIDTH ? 1 : 0.7);
       // Lava burns the snow off its banks, and lights them up.
       if (lava && sd > STREAM_HALF_WIDTH) c.lerp(mud, lava * Math.exp((STREAM_HALF_WIDTH - sd) / 1.6)).add(ember.copy(glow).multiplyScalar(0.5 * lava * Math.exp((STREAM_HALF_WIDTH - sd) / 1.3)));
+      const inland = w.inlandAt({ x, z });
+      if (inland < BEACH_WIDTH) c.lerp(blendColor(w, x, (l) => l.beach, beach), 0.85 * Math.min(1, (BEACH_WIDTH - inland) / 4));
       colors[i * 3] = c.r;
       colors[i * 3 + 1] = c.g;
       colors[i * 3 + 2] = c.b;
@@ -1054,8 +1034,8 @@ export class WorldView {
   }
 
   /**
-   * All bridges, as one mesh of decks and one of rails and posts: as separate planks and posts, times the
-   * nine copies of the land, they were hundreds of draw calls each frame.
+   * All bridges, as one mesh of decks and one of rails and posts: as separate planks and posts they were hundreds of
+   * draw calls each frame.
    */
   private buildBridges(bridges: Bridge[], look: ZoneLook): THREE.Mesh[] {
     if (!bridges.length) return [];
@@ -1273,7 +1253,7 @@ export class WorldView {
       const t = on[i];
       beam.visible = !!t;
       if (!t) return;
-      const at = this.near(t.pos);
+      const at = t.pos;
       beam.position.set(at.x, this.sim.world.groundAt(t.pos) + 21.5, at.z);
       (beam.material as THREE.MeshBasicMaterial).color.setHex(color(t));
     });
@@ -1298,7 +1278,7 @@ export class WorldView {
       const b = sim.blooms[i];
       beam.visible = edge.visible = this.debug && !!b;
       if (!beam.visible) return;
-      const c = this.near(bloomPos(b, sim.time));
+      const c = bloomPos(b, sim.time);
       beam.position.set(c.x, sim.world.groundAt(c) + 20, c.z);
       const pos = edge.geometry.getAttribute('position') as THREE.BufferAttribute;
       for (let k = 0; k <= n; k++) {
@@ -1757,7 +1737,7 @@ export class WorldView {
       if (!here) return;
       this.stolenCoins(c, dt);
       if (c.wearer === null) {
-        const at = this.near(c.pos);
+        const at = c.pos;
         const ground = w.groundAt(c.pos);
         crown.visible = glow.visible = true;
         crown.position.set(at.x, ground + 0.35 + 0.08 * Math.sin(time * 2), at.z);
@@ -1773,7 +1753,7 @@ export class WorldView {
       if (!p || !pv?.root.visible || !sim.canSeePlayer(this.viewer, p)) {
         // Debug mode: it does show where someone hides with it.
         crown.visible = this.debug;
-        const at = this.near(c.pos);
+        const at = c.pos;
         crown.position.set(at.x, w.groundAt(c.pos) + 1.4, at.z);
         crown.rotation.set(0, time, 0);
         crown.scale.setScalar(1.6);
@@ -1805,7 +1785,7 @@ export class WorldView {
       live.add(m.id);
       const mv = this.mushroomView(m);
       const { root } = mv;
-      const mp = this.near(m.pos);
+      const mp = m.pos;
       const d = dist(me.pos, m.pos);
       const seen = this.debug ? m.state !== 'picked' : m.state === 'burst' ? !me.ghost && d < far : sim.canSeeMushroom(me, m);
       mv.shown += ((seen ? 1 : 0) - mv.shown) * Math.min(1, dt * (m.state === 'picked' ? 10 : 4));
@@ -1848,7 +1828,7 @@ export class WorldView {
       dv.shown += ((seen ? 1 : 0) - dv.shown) * Math.min(1, dt * 6);
       dv.root.visible = dv.shown > 0.01;
       dv.root.scale.setScalar(Math.max(0.001, dv.shown));
-      const at = this.near(d.pos);
+      const at = d.pos;
       const speed = Math.hypot(d.vel.x, d.vel.z);
       // A bound every 4 m at full speed, and small hops while grazing. The hop aside is a single one.
       dv.stride += (speed > DEER_SPEED / 2 ? speed / 4 : 2) * Math.PI * dt;
@@ -1923,12 +1903,6 @@ export class WorldView {
     const sim = this.sim;
     const w = sim.world;
     const me = this.viewer;
-    // Crossing an edge of the map moves you to the other side: carry what lingers along.
-    const jx = me.pos.x - this.focus.x - wrapDX(me.pos.x - this.focus.x);
-    const jz = me.pos.z - this.focus.z - wrapDZ(me.pos.z - this.focus.z);
-    if (jx || jz) for (const q of this.particles) q.mesh.position.add(new THREE.Vector3(jx, 0, jz));
-    this.focus = { ...me.pos };
-
     this.drawBikes(dt, time);
     this.drawZeppelins(dt, time);
     for (const p of sim.players) {
@@ -1971,7 +1945,7 @@ export class WorldView {
         const foot = ride!.phase === 'on' ? p.pos : ship.pos;
         const deck = onDeck({ pos: ship.pos, heading: ship.yaw }, PLACES[ride!.place ?? 0]);
         const aboard = Math.max(0, (seated - 0.85) / 0.15);
-        pos = { x: foot.x + wrapDX(deck.x - foot.x) * aboard, z: foot.z + wrapDZ(deck.z - foot.z) * aboard };
+        pos = { x: foot.x + (deck.x - foot.x) * aboard, z: foot.z + (deck.z - foot.z) * aboard };
         y = w.groundAt(pos) + (ship.y - w.groundAt(pos)) * Math.min(1, seated / 0.85);
       }
       if (tower) {
@@ -1981,10 +1955,10 @@ export class WorldView {
         const start = ride!.phase === 'on' ? p.pos : foot;
         const to = Math.min(1, seated / 0.1);
         const aboard = Math.max(0, (seated - 0.85) / 0.15);
-        pos = { x: start.x + wrapDX(foot.x - start.x) * to + wrapDX(deck.x - foot.x) * aboard, z: start.z + wrapDZ(foot.z - start.z) * to + wrapDZ(deck.z - foot.z) * aboard };
+        pos = { x: start.x + (foot.x - start.x) * to + (deck.x - foot.x) * aboard, z: start.z + (foot.z - start.z) * to + (deck.z - foot.z) * aboard };
         y = w.groundAt(tower.pos) + TOWER_DECK * Math.max(0, Math.min(1, (seated - 0.1) / 0.75));
       }
-      const at = this.near(pos);
+      const at = pos;
       pv.root.position.set(at.x, y, at.z);
       // Turn and change pace smoothly: AI steering adjusts many times a second, and
       // drawing every small change made heads and bodies stutter.
@@ -2118,7 +2092,7 @@ export class WorldView {
     for (const f of sim.flowers) {
       live.add(f.id);
       const fv = this.flowerView(f);
-      const fp = this.near(f.pos);
+      const fp = f.pos;
       fv.root.position.x = fp.x;
       fv.root.position.z = fp.z;
       if (fv.sparkle) fv.sparkle.position.set(fp.x, fv.sparkle.position.y, fp.z);
@@ -2155,7 +2129,7 @@ export class WorldView {
 
     this.drawCrowns(time, dt);
     this.updateMushrooms(me, dt, time);
-    this.crates.update(sim.crates, sim.time, time, (p) => this.near(p), (p) => w.groundAt(p), (id) => {
+    this.crates.update(sim.crates, sim.time, time, (p) => w.groundAt(p), (id) => {
       const p = sim.player(id);
       const pv = this.players.get(id);
       return p && pv?.root.visible && (p === me || sim.canSeePlayer(me, p)) ? { on: pv.body, top: HEAD_Y + pv.haloY - 0.14 } : undefined;
@@ -2170,7 +2144,7 @@ export class WorldView {
     const sensed = me.sense && me.sense.flowerId !== null ? sim.flower(me.sense.flowerId) : undefined;
     if (sensed && sensed.state === 'growing') {
       this.senseBeam.visible = true;
-      const sp = this.near(sensed.pos);
+      const sp = sensed.pos;
       this.senseBeam.position.set(sp.x, w.terrainAt(sensed.pos.x, sensed.pos.z) + 15, sp.z);
       (this.senseBeam.material as THREE.MeshBasicMaterial).opacity = 0.25 + 0.15 * Math.sin(time * 5);
     } else {
@@ -2184,8 +2158,7 @@ export class WorldView {
     while (this.ballViews.length < balls.length) this.ballViews.push(this.makeBallView());
     sim.fields.forEach((f: BallField, i) => {
       const m = this.fieldMarkers[i];
-      // Drawn at the copy nearest to the camera, since the map wraps around.
-      const fc = this.near(f.arena.center);
+      const fc = f.arena.center;
       m.group.position.set(fc.x, w.terrainAt(fc.x, fc.z), fc.z);
       const color = f.balls.length ? KEEPUP_COLORS.rally : f.reserve > 0 ? KEEPUP_COLORS.free : KEEPUP_COLORS.rest;
       for (const o of [m.ring, m.band]) (o.material as THREE.MeshBasicMaterial).color.setHex(color);
@@ -2198,7 +2171,7 @@ export class WorldView {
       const b = balls[i];
       bv.ball.visible = bv.shadow.visible = !!b;
       if (!b) return;
-      const bp = this.near(b.pos);
+      const bp = b.pos;
       bv.ball.position.set(bp.x, b.y, bp.z);
       bv.ball.rotation.set(time * 3, time * 2, 0);
       const ground = w.groundAt(b.pos);
@@ -2208,9 +2181,9 @@ export class WorldView {
       (bv.shadow.material as THREE.MeshBasicMaterial).opacity = Math.max(0.08, 0.35 - above * 0.03);
     });
 
-    this.golf.drawCourses(sim, me, (p) => this.near(p), this.camera, time);
+    this.golf.drawCourses(sim, me, this.camera, time);
     this.lookouts.update(sim, me, time);
-    this.golf.update(sim, me, this.golfShot, (p) => this.near(p), this.camera, time);
+    this.golf.update(sim, me, this.golfShot, this.camera, time);
 
     // Pigeon shoots have no totem: only a faint ring on the ground where a flock is now.
     while (this.shootMarkers.length < sim.ranges.length) this.shootMarkers.push(this.buildMarker('pigeons'));
@@ -2220,7 +2193,7 @@ export class WorldView {
       if (m.boundary) m.boundary.visible = !!r?.game && !r.game.leaving;
       if (!r) return;
       this.placeMarker(m, r.arena);
-      const c = this.near(r.arena.center);
+      const c = r.arena.center;
       m.group.position.set(c.x, w.terrainAt(c.x, c.z), c.z);
       m.boundary!.position.set(c.x, 0, c.z);
       const color = r.game ? SHOOT_COLORS.running : sim.time < r.freeAt ? SHOOT_COLORS.resting : SHOOT_COLORS.free;
@@ -2246,9 +2219,9 @@ export class WorldView {
     this.drawRoads(me);
     this.drawShacks(me, time);
     this.drawContracts(me);
-    for (const d of this.decor.update(sim.decorations, this.focus, time)) if (dist(d.pos, me.pos) < 60) this.burst(d.pos, w.terrainAt(d.pos.x, d.pos.z) + 0.6, decorChips(d), 16, 3.5, 9, 1.3);
+    for (const d of this.decor.update(sim.decorations, me.pos, time)) if (dist(d.pos, me.pos) < 60) this.burst(d.pos, w.terrainAt(d.pos.x, d.pos.z) + 0.6, decorChips(d), 16, 3.5, 9, 1.3);
 
-    this.walls.update(sim.walls, this.focus, time);
+    this.walls.update(sim.walls, me.pos, time);
 
     // Totems: there while ready; gone (respawning elsewhere) otherwise.
     const liveTotems = new Set<number>();
@@ -2259,7 +2232,7 @@ export class WorldView {
       const ready = t.readyAt <= sim.time && (!ghostOnly(t.kind) || me.ghost);
       tv.group.visible = ready;
       if (!ready) continue;
-      const tp = this.near(t.pos);
+      const tp = t.pos;
       tv.group.position.set(tp.x, w.terrainAt(t.pos.x, t.pos.z), tp.z);
       tv.spin.rotation.y = time * 1.5;
       tv.spin.position.y = 2.35 + Math.sin(time * 2 + t.id) * 0.1;
@@ -2294,7 +2267,7 @@ export class WorldView {
       else if (e.type === 'wallHit') this.burst(e.at, y + 1.2, [0xb4ada0, 0x8d8578], 8, 2.5, 9, 0.8);
       else if (e.type === 'revenge') this.burst(e.at, y + 1.6, [0xff3b30, 0xff8a65, 0x2a0a0a], 40, 5, 6);
       else if (e.type === 'lightning') {
-        this.storms.strike(this.near(e.at), y);
+        this.storms.strike(e.at, y);
         this.burst(e.at, y + 0.3, [0xfff27a, 0xffffff, 0x9fd4ff], 30, 6, 10, 1.2);
       } else if (e.type === 'kill') this.burst(e.at, y + 0.9, [0xdff6ff, 0xffffff], 24, 2.2, -1.5);
       else if (e.type === 'disarm') this.burst(e.at, y + 1.2, [0xffd54a, 0xfff2b0, 0xdfe5ec], 30, 5, 9);
@@ -2355,21 +2328,21 @@ export class WorldView {
     }
 
     // Storm clouds, and the light dims under one.
-    this.storms.update(sim.storms, sim.time, dt, (p) => this.near(p), (p) => w.groundAt(p), (p) => w.surfaceAt(p));
+    this.storms.update(sim.storms, sim.time, dt, (p) => w.groundAt(p), (p) => w.surfaceAt(p));
     this.kites.update(
       sim.storms.flatMap((s) => {
         const c = stormPos(s, sim.time);
         const { moves } = sim.pull(s);
         return sim.fliers(s).map((p) => {
-          const hand = this.near(p.pos);
+          const hand = p.pos;
           // The copy of the storm on this side of the flier.
-          const storm = { x: hand.x + wrapDX(c.x - p.pos.x), z: hand.z + wrapDZ(c.z - p.pos.z) };
+          const storm = { x: hand.x + (c.x - p.pos.x), z: hand.z + (c.z - p.pos.z) };
           return { id: p.id, color: p.color, hand, handY: w.groundAt(p.pos), storm, groundY: w.groundAt(c), pulls: moves };
         });
       }),
       time, dt,
     );
-    this.storms.glass(sim.glass, sim.time, time, (p) => this.near(p), (p) => w.groundAt(p));
+    this.storms.glass(sim.glass, sim.time, time, (p) => w.groundAt(p));
     this.gloom += ((sim.stormOver(me.pos) ? 1 : 0) - this.gloom) * Math.min(1, dt * 0.8);
     this.sun.intensity = this.look.sunPower * (1 - 0.6 * this.gloom);
 
@@ -2377,7 +2350,7 @@ export class WorldView {
     for (const d of sim.dropped) {
       let g = this.dropViews.get(d.id);
       if (!g) this.dropViews.set(d.id, (g = this.makeDrop(d)));
-      const dp = this.near(d.pos);
+      const dp = d.pos;
       g.position.set(dp.x, w.groundAt(d.pos), dp.z);
       // It blinks in its last seconds.
       g.visible = d.until - sim.time > 8 || Math.sin(time * 10) > -0.3;
@@ -2400,7 +2373,7 @@ export class WorldView {
       const a: Arrow | undefined = sim.arrows[i];
       g.visible = !!a;
       if (!a) return;
-      const ap = this.near(a.pos);
+      const ap = a.pos;
       g.position.set(ap.x, a.y, ap.z);
       (g.userData.arrow as THREE.Object3D).visible = !a.stone;
       (g.userData.stone as THREE.Object3D).visible = !!a.stone;
@@ -2428,8 +2401,8 @@ export class WorldView {
     let t = 1;
     for (const { c, r } of this.occluders) {
       // Tree crowns and boulders are stored once: use the copy nearest the player.
-      const ox = wrapDX(c.x - target.x);
-      const oz = wrapDZ(c.z - target.z);
+      const ox = c.x - target.x;
+      const oz = c.z - target.z;
       if (Math.abs(ox) > L + r || Math.abs(oz) > L + r) continue;
       const oc = new THREE.Vector3(-ox, target.y - c.y, -oz);
       const b = oc.dot(dir);
@@ -2564,8 +2537,8 @@ export class WorldView {
     if (len < 1e-3) return false;
     d.divideScalar(len);
     for (const { c, r } of this.occluders) {
-      const ox = wrapDX(c.x - from.x);
-      const oz = wrapDZ(c.z - from.z);
+      const ox = c.x - from.x;
+      const oz = c.z - from.z;
       if (Math.abs(ox) > len + r || Math.abs(oz) > len + r) continue;
       // Closest point of the segment to the sphere's centre.
       const oy = c.y - from.y;
@@ -2599,7 +2572,7 @@ export class WorldView {
     let want = 0;
     if (b?.state === 'moving' && b.hitBy === me.id && this.sim.time - b.hitAt < 6) {
       this.camera.updateMatrixWorld();
-      const at = this.near(b.pos);
+      const at = b.pos;
       const seen = new THREE.Vector3(at.x, b.y, at.z).applyMatrix4(this.camera.matrixWorldInverse);
       // It may fly up to three quarters of the way to the top of the screen before the camera follows.
       if (seen.z < -1) want = Math.min(0.8, Math.max(0, Math.atan2(seen.y, -seen.z) - ((this.camera.fov * Math.PI) / 360) * 0.6));
@@ -2677,7 +2650,7 @@ export class WorldView {
     if (debugged) visible = true;
     v.shown += ((visible ? 1 : 0) - v.shown) * Math.min(1, dt * 6);
     v.root.visible = v.shown > 0.01;
-    const at = this.near(pos);
+    const at = pos;
     v.root.position.set(at.x, y, at.z);
     v.root.scale.setScalar(Math.max(0.001, v.shown) * 1.5);
     if (debugged && !v.mark) {
@@ -2724,7 +2697,7 @@ export class WorldView {
       bv.yaw += angleDiff(b.heading, bv.yaw) * Math.min(1, dt * 14);
       bv.root.visible = dist(to, this.viewer.pos) < (this.spying ? SPY_RANGE : 120);
       if (!bv.root.visible) continue;
-      const at = this.near(to);
+      const at = to;
       const f = { x: Math.sin(bv.yaw) * 0.5, z: Math.cos(bv.yaw) * 0.5 };
       const front = sim.world.groundAt({ x: to.x + f.x, z: to.z + f.z });
       const back = sim.world.groundAt({ x: to.x - f.x, z: to.z - f.z });
@@ -2764,7 +2737,7 @@ export class WorldView {
       zv.yaw += angleDiff(z.heading, zv.yaw) * Math.min(1, dt * 8);
       zv.root.visible = dist(z.pos, this.viewer.pos) < ZEPPELIN_SIGHT;
       if (!zv.root.visible) continue;
-      const at = this.near(z.pos);
+      const at = z.pos;
       zv.root.position.set(at.x, zv.y, at.z);
       zv.root.rotation.set(0, zv.yaw, Math.sin(time * 0.5 + z.id) * 0.012, 'YXZ');
       zv.ladder.scale.y = Math.max(0.1, zv.y - sim.world.groundAt(z.pos) - 0.1) / ZEPPELIN_HEIGHT;
@@ -2784,7 +2757,7 @@ export class WorldView {
       // Down it goes: nose first into the ground.
       zv.fall += dt;
       const ground = sim.world.groundAt(zv.pos);
-      const at = this.near(zv.pos);
+      const at = zv.pos;
       zv.fade(false);
       zv.ladder.visible = false;
       zv.root.position.set(at.x, Math.max(ground - 1.5, zv.y - 3 * zv.fall * zv.fall), at.z);
@@ -2816,7 +2789,7 @@ export class WorldView {
     const tower = this.spying ? this.sim.towerOf(this.viewer) : undefined;
     if (!tower) return undefined;
     const el = Math.max(-1.1, Math.min(0.5, AIM_LEVEL_PITCH - this.cameraPitch));
-    const at = this.near(tower.pos);
+    const at = tower.pos;
     return {
       from: new THREE.Vector3(at.x, this.sim.towerDeck(tower) + 1.6, at.z),
       dir: new THREE.Vector3(Math.sin(this.cameraYaw) * Math.cos(el), Math.sin(el), Math.cos(this.cameraYaw) * Math.cos(el)),
@@ -2831,7 +2804,7 @@ export class WorldView {
     const flat = Math.hypot(ray.dir.x, ray.dir.z);
     for (let d = 1; d * flat < SPY_RANGE - 1; d += 0.5) {
       at.copy(ray.from).addScaledVector(ray.dir, d);
-      if (at.y <= this.sim.world.groundAt(wrap(at))) return wrap(at);
+      if (at.y <= this.sim.world.groundAt(onMap(at))) return onMap(at);
     }
     return undefined;
   }
@@ -3063,7 +3036,7 @@ export class WorldView {
       FOUND_RING_GEO,
       new THREE.MeshBasicMaterial({ color: glow, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }),
     );
-    const p = this.near(t.pos);
+    const p = t.pos;
     ring.position.set(p.x, y + 0.3, p.z);
     ring.rotation.x = -Math.PI / 2;
     this.scene.add(ring);
@@ -3075,7 +3048,7 @@ export class WorldView {
       const mat = new THREE.MeshBasicMaterial({ color: colors[i % colors.length], transparent: true, depthWrite: false });
       const mesh = new THREE.Mesh(PARTICLE_GEO, mat);
       mesh.scale.setScalar(size);
-      const p = this.near(at);
+      const p = at;
       mesh.position.set(p.x, y, p.z);
       const a = Math.random() * Math.PI * 2;
       const up = gravity > 0 ? 0.6 + Math.random() : 0.3 + Math.random() * 0.4;
@@ -3100,7 +3073,7 @@ export class WorldView {
       // (About one coin drawn for every three taken.)
       if (!take || Math.random() > (dt * take) / (3 * CROWN_PAY_SECONDS)) continue;
       if (q !== this.viewer && !sim.canSeePlayer(this.viewer, q)) continue;
-      const from = this.near(q.pos);
+      const from = q.pos;
       const mesh = new THREE.Mesh(COIN_GEO, new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, depthWrite: false }));
       mesh.position.set(from.x, sim.world.groundAt(q.pos) + 1.1, from.z);
       const max = 0.9;
@@ -3204,7 +3177,7 @@ export class WorldView {
       const on = o.shack !== undefined ? `s${o.shack}` : `p${o.kind === 'kill' ? o.by : o.target}`;
       const n = stacked.get(on) ?? 0;
       stacked.set(on, n + 1);
-      const p = this.near(at);
+      const p = at;
       const building = o.shack !== undefined ? sim.shacks.find((x) => x.id === o.shack) : undefined;
       s.obj.position.set(p.x, sim.world.groundAt(at) + (building ? Math.max(3.9, shackHeight(building) + 1) : LABEL_Y + 0.7) + n * 0.75, p.z);
       const terms = o.kind === 'kill' ? `Kill ${escapeHtml(o.what)} · ◉ ${o.pay}` : `Protect · ◉ ${o.pay}/min${o.limit > 1 ? ' shared' : ''}${o.stake ? ` · −${o.stake} if it fails` : ''}`;
@@ -3256,7 +3229,7 @@ export class WorldView {
       const seen = !me.ghost || seenByGhosts(shack.kind);
       g.visible = seen;
       if (!seen) continue;
-      const hp = this.near(shack.pos);
+      const hp = shack.pos;
       const ground = w.terrainAt(shack.pos.x, shack.pos.z);
       g.position.set(hp.x, ground, hp.z);
       g.rotation.y = shack.turn;
@@ -3334,7 +3307,7 @@ export class WorldView {
     }
     for (const r of this.roadViews.values()) {
       r.mesh.visible = !me.ghost;
-      const p = this.near(r.at);
+      const p = r.at;
       r.mesh.position.set(p.x, 0, p.z);
     }
   }
@@ -3368,7 +3341,7 @@ export class WorldView {
       }
     }
     for (const { obj, at } of this.plannedRoads) {
-      const p = this.near(at);
+      const p = at;
       obj.position.x = p.x;
       obj.position.z = p.z;
     }
@@ -3391,7 +3364,7 @@ export class WorldView {
     }
     const { group, paint } = this.preview.view;
     paint(at.ok);
-    const p = this.near(at.pos);
+    const p = at.pos;
     group.position.set(p.x, this.sim.world.terrainAt(at.pos.x, at.pos.z), p.z);
     group.rotation.y = at.turn;
   }
@@ -3439,7 +3412,7 @@ export class WorldView {
       this.decorPreview = { key, group, model, ring };
     }
     const { group } = this.decorPreview;
-    const p = this.near(at.pos);
+    const p = at.pos;
     group.position.set(p.x, this.sim.world.terrainAt(at.pos.x, at.pos.z), p.z);
     group.rotation.y = at.turn;
   }

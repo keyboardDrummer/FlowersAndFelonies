@@ -1,10 +1,4 @@
-import {
-  dist,
-  v,
-  Vec2,
-  wrapDX,
-  wrapDZ,
-} from './math';
+import { dist, v, Vec2 } from './math';
 import { PLAYER_RADIUS } from './constants';
 import type { WallNet } from './walls';
 import { World } from './world';
@@ -34,8 +28,7 @@ export function landBlocks(world: World): Uint8Array {
 
 /**
  * Grid path finding for AI players, so they can cross the landscape: around
- * boulders and trees, over bridges, and never into a stream. The grid wraps
- * around with the map, so a path can cross the edge. The land never changes; the walls that players build do (see WallNet).
+ * boulders and trees, over bridges, and never into a stream or the sea (so never off the edge of the grid). The land never changes; the walls that players build do (see WallNet).
  */
 export class NavGrid {
   readonly cell = 1;
@@ -102,8 +95,8 @@ export class NavGrid {
     const cells = shut === null ? null : this.walls()?.cells;
     const d = dist(a, b);
     const steps = Math.ceil(d / 0.5);
-    const dx = wrapDX(b.x - a.x);
-    const dz = wrapDZ(b.z - a.z);
+    const dx = b.x - a.x;
+    const dz = b.z - a.z;
     for (let s = 1; s <= steps; s++) {
       const t = s / steps;
       const c = this.index(a.x + dx * t, a.z + dz * t);
@@ -150,8 +143,8 @@ export class NavGrid {
     const gx = goal % n;
     const gz = Math.floor(goal / n);
     const h = (x: number, z: number) => {
-      const dx = Math.abs(wrapDX(x - gx));
-      const dz = Math.abs(wrapDZ(z - gz));
+      const dx = Math.abs(x - gx);
+      const dz = Math.abs(z - gz);
       return Math.max(dx, dz) + 0.414 * Math.min(dx, dz);
     };
     this.stamp++;

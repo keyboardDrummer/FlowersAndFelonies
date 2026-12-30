@@ -26,6 +26,9 @@ export interface ZoneLook {
   mud: number;
   bed: number;
   water: number;
+  /** The sea around the island, and its shore. */
+  sea: number;
+  beach: number;
   waterShine: number;
   trunk: number;
   blossom: number[];
@@ -85,6 +88,8 @@ const PLAIN_LOOK: ZoneLook = {
   mud: 0x9c8a5e,
   bed: 0x6f6650,
   water: 0x3f8fd0,
+  sea: 0x3583c4,
+  beach: 0xe2d3a0,
   waterShine: 0x99ccff,
   trunk: 0x6b4a2b,
   blossom: [0xf6c4d8],
@@ -112,6 +117,8 @@ const LOOKS: Record<Exclude<Zone['id'], 'mixed'>, ZoneLook> = {
     lush: 0x72bd4a,
     dry: 0xc3d866,
     water: 0x45b4e6,
+    sea: 0x3aa6dc,
+    beach: 0xf0dfae,
     waterShine: 0xd6f2ff,
     trunk: 0x80583a,
     blossom: [0xffc4dc, 0xffdbe8, 0xfff1f5, 0xffb3cf],
@@ -128,6 +135,8 @@ const LOOKS: Record<Exclude<Zone['id'], 'mixed'>, ZoneLook> = {
     sky: 0xf6d9ae,
     fogNear: 75,
     fogFar: 235,
+    sea: 0x2f9fae,
+    beach: 0xf3d9a4,
     skyLight: 0xffeed6,
     groundLight: 0xa8683c,
     skyPower: 1.35,
@@ -168,6 +177,8 @@ const LOOKS: Record<Exclude<Zone['id'], 'mixed'>, ZoneLook> = {
     sky: 0x9db8de,
     fogNear: 30,
     fogFar: 135,
+    sea: 0x3d5f7d,
+    beach: 0xc4d6e6,
     skyLight: 0xcfe0ff,
     groundLight: 0x8a7f98,
     skyPower: 2.1,
@@ -254,6 +265,9 @@ export function blendLook(w: World, x: number): ZoneLook {
     veil: col((l) => l.veil),
   };
 }
+
+/** The sea on the map at x. */
+export const seaColor = (w: World, x: number): string => `#${blendColor(w, x, (l) => l.sea).getHexString()}`;
 
 /** Land and water on the map at x, blended like the land. */
 export function mapColorsAt(w: World, x: number): { land: [number, number, number]; water: [number, number, number] } {

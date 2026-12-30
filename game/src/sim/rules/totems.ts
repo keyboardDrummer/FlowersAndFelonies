@@ -4,11 +4,11 @@ import {
   add,
   dist,
   fromHeading,
+  onMap,
   Rng,
   scale,
   Vec2,
   within,
-  wrap,
 } from '../math';
 import type { Sim, SimOptions } from '../sim';
 import { staminaMax, totemSightRange } from '../skills';
@@ -266,7 +266,7 @@ export class TotemRules extends OnSim {
     p.action = null;
     p.combo = null;
     p.readyAt = this.time + 0.3;
-    p.pos = wrap(add(t.pos, scale(fromHeading(p.facing), -1.2)));
+    p.pos = onMap(add(t.pos, scale(fromHeading(p.facing), -1.2)));
     if (this.world.blocked(p.pos)) p.pos = this.world.findLand(this.rng, t.pos, 1, 2.5);
     p.safeUntil = this.time + REVIVE_SAFE_SECONDS;
     p.stamina = staminaMax(p.skills);

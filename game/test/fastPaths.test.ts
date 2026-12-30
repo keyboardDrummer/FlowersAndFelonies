@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest';
 import {
   dist,
   hypot,
+  mapSizeX,
   Rng,
   v,
   within,
-  wrapPeriodX,
 } from '../src/sim/math';
 import { Sim } from '../src/sim/sim';
 import { World } from '../src/sim/world';
@@ -46,6 +46,6 @@ describe('shortcuts', () => {
     const small = new World(5, 130);
     expect(small.sizeX).not.toBe(world.sizeX);
     new Sim(world, 3);
-    expect(wrapPeriodX()).toBe(world.sizeX);
+    expect(mapSizeX()).toBe(world.sizeX);
   });
 });

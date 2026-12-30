@@ -9,8 +9,8 @@ import {
   add,
   dist,
   fromHeading,
+  onMap,
   scale,
-  wrap,
 } from '../src/sim/math';
 import { Sim } from '../src/sim/sim';
 import { World } from '../src/sim/world';
@@ -36,7 +36,7 @@ function setup(coins: number, seed = 5) {
   const towns = ['Annville', 'Beaton'].map((name) => {
     const at = free();
     const people = [0, 1, 2, 3].map((i) => {
-      const p = sim.addPlayer({ name: `${name} ${i}`, color: i, skills, pos: wrap(add(at, scale(fromHeading(i * 1.5 + 0.7), 4))) });
+      const p = sim.addPlayer({ name: `${name} ${i}`, color: i, skills, pos: onMap(add(at, scale(fromHeading(i * 1.5 + 0.7), 4))) });
       p.coins = coins;
       p.village = name;
       p.safeUntil = Infinity;
@@ -44,7 +44,7 @@ function setup(coins: number, seed = 5) {
       return p;
     });
     const square = sim.placeShack('town', at, 0, people[0], [], undefined, name);
-    (['boots', 'melee', 'ranged'] as const).forEach((kind, i) => sim.placeShack(kind, wrap(add(at, scale(fromHeading(i * 2), 8))), 0, people[0]));
+    (['boots', 'melee', 'ranged'] as const).forEach((kind, i) => sim.placeShack(kind, onMap(add(at, scale(fromHeading(i * 2), 8))), 0, people[0]));
     return { square, people };
   });
   return { sim, ai, towns };

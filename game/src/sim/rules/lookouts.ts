@@ -9,11 +9,11 @@ import {
   dist,
   heading,
   isPos,
+  onMap,
   sub,
   v,
   Vec2,
   within,
-  wrap,
 } from '../math';
 import {
   FLARE_SECONDS,
@@ -107,7 +107,7 @@ export class LookoutRules extends OnSim {
       if (dist(p.pos, s.pos) > TOWER_REACH + 1) p.ride = null;
       else if (this.time >= r.end) {
         p.ride = { ...r, phase: 'riding' };
-        p.pos = wrap(add(s.pos, TOWER_PLACES[r.place ?? 0]));
+        p.pos = onMap(add(s.pos, TOWER_PLACES[r.place ?? 0]));
       }
     } else if (r.phase === 'off') {
       if (this.time >= r.end) this.comeDown(p, s);
@@ -125,7 +125,7 @@ export class LookoutRules extends OnSim {
   /** A lookout warns everyone around about what they see through the binoculars. */
   blowHorn(this: Sim, p: Player, s: Shack, at: Vec2) {
     if (!this.spies(p, at) || this.hornWait(s) > 0) return;
-    this.flares.push({ id: this.nextFlareId++, pos: wrap(at), tower: s.id, from: { ...s.pos }, at: this.time, until: this.time + FLARE_SECONDS });
+    this.flares.push({ id: this.nextFlareId++, pos: onMap(at), tower: s.id, from: { ...s.pos }, at: this.time, until: this.time + FLARE_SECONDS });
     this.log('horn', `${p.name} blew the horn of the watchtower`, 'bad', [p.id], s.pos);
     this.hornNews(p, s.pos, at);
   }

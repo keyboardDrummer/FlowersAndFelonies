@@ -5,12 +5,12 @@ import {
   dist,
   fromHeading,
   heading,
+  onMap,
   scale,
   sub,
   v,
   Vec2,
   within,
-  wrap,
 } from '../src/sim/math';
 import { Guest, makeSnapshot, sanitizeInput } from '../src/net';
 import { NavGrid } from '../src/sim/nav';
@@ -45,8 +45,8 @@ const site: Vec2 = (() => {
   for (let z = -150; z < 150; z += 5)
     for (let x = -150; x < 150; x += 5) {
       const c = v(x, z);
-      const around = (r: number) => Array.from({ length: 24 }, (_, i) => wrap(add(c, scale(fromHeading((i * Math.PI) / 12), r))));
-      if (around(WALL_RING).some((p) => w.streamDistAt(p) < 6 || w.obstaclesNear(p, 1.6).length || Math.abs(w.terrainAt(p.x, p.z) - w.terrainAt(x, z)) > 5)) continue;
+      const around = (r: number) => Array.from({ length: 24 }, (_, i) => onMap(add(c, scale(fromHeading((i * Math.PI) / 12), r))));
+      if (around(WALL_RING).some((p) => w.streamDistAt(p) < 6 || w.obstaclesNear(p, 2.6).length || Math.abs(w.terrainAt(p.x, p.z) - w.terrainAt(x, z)) > 5)) continue;
       if ([4, 9, 14, 18, 27].some((r) => around(r).some((p) => w.streamDistAt(p) < 5)) || w.obstaclesNear(c, 5).length) continue;
       return c;
     }
@@ -63,7 +63,7 @@ function setup() {
   const town = sim.placeShack('town', site, 0, ann, [], undefined, 'Annville');
   return { sim, ann, bob, town };
 }
-const at = (h: number, r: number) => wrap(add(site, scale(fromHeading(h), r)));
+const at = (h: number, r: number) => onMap(add(site, scale(fromHeading(h), r)));
 /** Walls all around the square, with a gate in the piece at this heading (none: undefined). */
 function ring(sim: Sim, town: Shack, owner: Player, gateAt: number | undefined = EAST) {
   for (const o of sim.ringGaps(town)) sim.placeWall({ a: o.a, b: o.b }, town.pos, owner);
@@ -91,7 +91,7 @@ describe('building walls', () => {
     for (let gaps = sim.ringGaps(town); gaps.length; gaps = sim.ringGaps(town)) {
       expect(++pieces).toBeLessThan(80);
       const m = wallMiddle(gaps[0]);
-      ann.pos = wrap(add(m, scale(sub(site, m), 3 / WALL_RING)));
+      ann.pos = onMap(add(m, scale(sub(site, m), 3 / WALL_RING)));
       const { order, problem } = sim.wallPlan(ann, m, false);
       expect(problem).toBeNull();
       const n = sim.walls.length;
@@ -114,7 +114,7 @@ describe('building walls', () => {
     const gaps = sim.ringGaps(town);
     [ann, bob].forEach((p, i) => {
       p.pos = wallMiddle(gaps[i * 8]);
-      p.pos = wrap(add(p.pos, scale(sub(site, p.pos), 0.15)));
+      p.pos = onMap(add(p.pos, scale(sub(site, p.pos), 0.15)));
       press(sim, p, { wall: gaps[i * 8] });
     });
     expect(sim.walls.map((w) => w.owner)).toEqual([ann.id, bob.id]);
@@ -126,7 +126,7 @@ describe('building walls', () => {
   it('only around a town square, for who can pay', () => {
     const { sim, ann, town } = setup();
     const [o] = sim.ringGaps(town);
-    ann.pos = wrap(add(wallMiddle(o), scale(sub(site, wallMiddle(o)), 0.15)));
+    ann.pos = onMap(add(wallMiddle(o), scale(sub(site, wallMiddle(o)), 0.15)));
     ann.coins = WALL_COST - 1;
     expect(sim.wallProblem(ann, o)).toContain('coins');
     ann.coins = 1000;
@@ -140,7 +140,7 @@ describe('building walls', () => {
     const { sim, ann, town } = setup();
     const gaps = sim.ringGaps(town);
     for (const o of gaps.slice(1)) sim.placeWall({ a: o.a, b: o.b }, site, ann);
-    ann.pos = wrap(add(wallMiddle(gaps[0]), scale(sub(site, wallMiddle(gaps[0])), 0.15)));
+    ann.pos = onMap(add(wallMiddle(gaps[0]), scale(sub(site, wallMiddle(gaps[0])), 0.15)));
     const wall = { a: gaps[0].a, b: gaps[0].b };
     expect(sim.wallProblem(ann, wall)).toContain('leave a gate');
     expect(sim.wallProblem(ann, { ...wall, gate: true })).toBeNull();
@@ -150,7 +150,7 @@ describe('building walls', () => {
     const { sim, ann, bob, town } = setup();
     const [o, q] = sim.ringGaps(town);
     const [w, x] = [sim.placeWall(o, site, bob), sim.placeWall(q, site, ann)];
-    ann.pos = bob.pos = wrap(add(o.b, scale(sub(site, o.b), 0.1)));
+    ann.pos = bob.pos = onMap(add(o.b, scale(sub(site, o.b), 0.1)));
     press(sim, bob, { unwall: x.id });
     expect(sim.walls.length).toBe(2);
     press(sim, ann, { unwall: w.id });
@@ -218,8 +218,8 @@ describe('going through', () => {
     const w = sim.walls[2];
     const m = wallMiddle(w);
     const out = scale(sub(m, site), 1 / dist(m, site));
-    ann.pos = wrap(add(m, scale(out, -0.75)));
-    bob.pos = wrap(add(m, scale(out, 0.75)));
+    ann.pos = onMap(add(m, scale(out, -0.75)));
+    bob.pos = onMap(add(m, scale(out, 0.75)));
     bob.item = bob.carried = 'sword';
     ann.safeUntil = 0;
     const h = heading(sub(ann.pos, bob.pos));
@@ -251,7 +251,7 @@ describe('a gate by a tree', () => {
         if (!beside || sim.wallSpotProblem({ ...o, gate: true })) continue;
         const out = scale(sub(m, c), 1 / dist(m, c));
         const g = sim.placeWall({ ...o, gate: true }, c, ann);
-        const [p, q] = [wrap(add(m, scale(out, -1.2))), wrap(add(m, scale(out, 1.2)))];
+        const [p, q] = [onMap(add(m, scale(out, -1.2))), onMap(add(m, scale(out, 1.2)))];
         if (![p, q].some((s) => w.blocked(s) || w.obstaclesNear(s, 0.5).length)) {
           tried++;
           ann.pos = p;

@@ -7,11 +7,11 @@ import {
   dist,
   heading,
   isPos,
+  onMap,
   scale,
   sub,
   Vec2,
   within,
-  wrap,
 } from '../math';
 import {
   isShop,
@@ -318,7 +318,7 @@ export class WallRules extends OnSim {
     if (this.totems.some((t) => t.readyAt <= this.time && !ghostOnly(t.kind) && wallDist(o, t.pos) < 1.8)) return 'too close to a totem';
     if (along.some((q) => w.bridgeAt(q))) return 'a bridge is in the way';
     const wet = along.filter((q) => w.isWater(q)).length;
-    if (wet === along.length || (o.gate && wet)) return `the ${w.streamKindAt(middle.x)} is in the way`;
+    if (wet === along.length || (o.gate && wet)) return `the ${w.waterName(middle)} is in the way`;
     const height = along.filter((q) => !w.isWater(q)).map((q) => w.terrainAt(q.x, q.z));
     if (Math.max(...height) - Math.min(...height) > SLOPE) return 'too steep';
     // (Only the middle has to be free, wide enough to walk through: a tree may stand against its posts. Otherwise a road close by a tree would keep a ring open for good.)
@@ -426,7 +426,7 @@ export class WallRules extends OnSim {
     for (let i = 0; i < 4; i++) {
       const cut = net.between(from, p);
       const w = cut ?? net.near(p, room - 1e-3).filter((x) => !x.ajar).sort((x, y) => wallDist(x, p) - wallDist(y, p))[0];
-      if (!w) return p === to ? to : wrap(p);
+      if (!w) return p === to ? to : onMap(p);
       const c = closestOn(w, p);
       const off = sub(p, c);
       const far = Math.hypot(off.x, off.z);
@@ -438,7 +438,7 @@ export class WallRules extends OnSim {
       } else p = add(c, scale(off, room / far));
     }
     // A corner that is too narrow: it stays where it was.
-    return net.between(from, p) || net.near(p, room - 0.05).some((x) => !x.ajar) ? { ...from } : wrap(p);
+    return net.between(from, p) || net.near(p, room - 0.05).some((x) => !x.ajar) ? { ...from } : onMap(p);
   }
 
   /** After everyone moved: walls keep the living on their side. */
@@ -539,7 +539,7 @@ export class WallRules extends OnSim {
       for (let dz = -r; dz <= r; dz++)
         for (let dx = -r; dx <= r; dx++) {
           if (Math.max(Math.abs(dx), Math.abs(dz)) !== r) continue;
-          const q = wrap({ x: Math.round(from.x) + dx, z: Math.round(from.z) + dz });
+          const q = onMap({ x: Math.round(from.x) + dx, z: Math.round(from.z) + dz });
           if (!net.walkable(q) || !open.has(net.regionAt(q)) || (best && dist(q, from) >= dist(best, from))) continue;
           best = q;
         }

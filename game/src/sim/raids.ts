@@ -8,11 +8,11 @@ import type { Lean } from './ai';
 import {
   add,
   dist,
+  onMap,
   scale,
   sub,
   Vec2,
   within,
-  wrap,
 } from './math';
 import { Shack, shackSpec } from './shacks';
 import { villages } from './shops';
@@ -129,7 +129,7 @@ export class PackLead {
   private pick(members: Player[], all: Prey[]): Prey | undefined {
     const home = homeOf(members);
     const from = members[0].pos;
-    const middle = wrap(add(from, scale(members.reduce((a, p) => add(a, sub(p.pos, from)), { x: 0, z: 0 }), 1 / members.length)));
+    const middle = onMap(add(from, scale(members.reduce((a, p) => add(a, sub(p.pos, from)), { x: 0, z: 0 }), 1 / members.length)));
     const worth = (v: Prey) => v.shacks.length / (RAID_WALK + dist(v.center, middle));
     return all
       .filter((v) => !v.shacks.some((s) => (home && s.village === home) || members.some((p) => p.id === s.owner)))

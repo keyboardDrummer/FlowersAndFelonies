@@ -33,11 +33,11 @@ import {
   dist,
   fromHeading,
   heading,
+  onMap,
   Rng,
   scale,
   sub,
   v,
-  wrap,
 } from '../src/sim/math';
 import { Guest, makeSnapshot } from '../src/net';
 import { startPlaytest } from '../src/playtest';
@@ -73,7 +73,7 @@ function oneDeer(seed = 5) {
   d.until = Infinity;
   return { sim, d, at };
 }
-const player = (sim: Sim, at: { x: number; z: number }) => sim.addPlayer({ name: 'P', color: 0, skills, isHuman: true, pos: wrap(at) });
+const player = (sim: Sim, at: { x: number; z: number }) => sim.addPlayer({ name: 'P', color: 0, skills, isHuman: true, pos: onMap(at) });
 const run = (sim: Sim, seconds: number, each?: () => void) => {
   for (let t = 0; t < seconds; t += DT) {
     each?.();
@@ -108,7 +108,7 @@ describe('herding', () => {
     const me = player(sim, add(at, v(DEER_ALARM + 1, 0)));
     run(sim, 1);
     expect(d.state).toBe('graze');
-    me.pos = wrap(add(at, v(DEER_ALARM - 1, 0)));
+    me.pos = onMap(add(at, v(DEER_ALARM - 1, 0)));
     sim.step(DT);
     expect(d.state).toBe('flee');
     expect(Math.abs(d.facing)).toBeCloseTo(Math.PI / 2, 1);
@@ -135,7 +135,7 @@ describe('herding', () => {
         if (!sim.deer.includes(d)) sim.deer.push(d);
         arm();
         ps.forEach((p, i) => {
-          p.pos = wrap(add(at, scale(fromHeading((i * 2 * Math.PI) / n + ((k * (i + 1) * 0.618) % 1) * 0.5), 14)));
+          p.pos = onMap(add(at, scale(fromHeading((i * 2 * Math.PI) / n + ((k * (i + 1) * 0.618) % 1) * 0.5), 14)));
           p.stamina = 5;
           p.coins = 0;
           p.action = null;
@@ -182,7 +182,7 @@ describe('herding', () => {
   it('a deer hears who walks up close, and looks everywhere but right behind it', () => {
     const { d, at } = oneDeer();
     d.facing = 0;
-    const p = (angle: number, far: number, sneaking = true) => ({ pos: wrap(add(at, scale(fromHeading(angle), far))), sneaking });
+    const p = (angle: number, far: number, sneaking = true) => ({ pos: onMap(add(at, scale(fromHeading(angle), far))), sneaking });
     expect(deerHears(d, p(Math.PI, DEER_ALARM - 1, false))).toBe(true);
     expect(deerHears(d, p(0, DEER_ALARM + 1, false))).toBe(false);
     expect(deerHears(d, p(0, DEER_TOUCH + 0.1))).toBe(false);
@@ -215,7 +215,7 @@ describe('herding', () => {
     expect(d.state).toBe('flee');
     // With its back turned you can move, as long as you sneak.
     Object.assign(d, { pos: { ...at }, state: 'graze', vel: v(0, 0), facing: Math.PI, until: Infinity });
-    Object.assign(me, { pos: wrap(add(at, v(0, 14))), vel: v(0, 0) });
+    Object.assign(me, { pos: onMap(add(at, v(0, 14))), vel: v(0, 0) });
     me.input = { ...still, move: v(0, -1) };
     run(sim, 1.5);
     expect(dist(me.pos, d.pos)).toBeLessThan(10);
@@ -234,7 +234,7 @@ describe('herding', () => {
     // In mid-hop, so that it cannot dodge: a shot at the default range went right over it.
     const hits = (aimDist: number) => {
       Object.assign(d, { pos: { ...at }, state: 'dodge', vel: v(0, 0), until: sim.time + 5 });
-      Object.assign(me, { pos: wrap(add(at, v(0, -9))), facing: 0, sneaking: true });
+      Object.assign(me, { pos: onMap(add(at, v(0, -9))), facing: 0, sneaking: true });
       (sim as unknown as { shoot(p: Player, d: number): void }).shoot(me, aimDist);
       run(sim, 0.6);
       return !alive(d);
@@ -251,7 +251,7 @@ describe('herding', () => {
         for (const off of [-0.6, 0, 0.6]) {
           Object.assign(d, { pos: { ...at }, state: 'hop', facing: i, vel: scale(fromHeading(i * 1.7), 1.5), until: Infinity, ran: 0 });
           if (!sim.deer.includes(d)) sim.deer.push(d);
-          Object.assign(me, { pos: wrap(add(at, v(0, -far))), action: null, readyAt: 0, sneaking: true, carried: weapon, item: weapon });
+          Object.assign(me, { pos: onMap(add(at, v(0, -far))), action: null, readyAt: 0, sneaking: true, carried: weapon, item: weapon });
           // It lets go right away: the deer has not moved yet.
           me.facing = Math.atan2(off, far);
           (sim as unknown as { shoot(p: Player, d: number, y: undefined, stone: boolean): void }).shoot(me, 20, undefined, false);
@@ -282,7 +282,7 @@ describe('herding', () => {
       me.item = me.carried = weapon === 'E' ? 'sword' : weapon;
       // As close as it gets without being noticed; or the deer is in a corner, right there.
       const reach = DEER_TOUCH + 0.4;
-      if (near) me.pos = wrap(add(at, v(0, -2.6)));
+      if (near) me.pos = onMap(add(at, v(0, -2.6)));
       run(sim, near ? 1.2 : 4, () => {
         if (near && alive(d)) Object.assign(d, { pos: { ...at }, state: 'graze', vel: v(0, 0) });
         const far = dist(me.pos, d.pos);
@@ -391,7 +391,7 @@ describe('herding', () => {
         const vy = (sim.world.groundAt(at) + 0.8 - y + 0.5 * 9.8 * T * T) / T;
         // Shot within a fifth of a second of each other.
         const late = rng.range(0, 0.2);
-        sim.arrows.push({ id: 1000 + k * 10 + i, owner: shooters[i].id, pos: wrap(sub(from, scale(dir, late * 26))), y: y - vy * late, dir, vy: vy + 9.8 * late, traveled: 0, weapon: 'bow' });
+        sim.arrows.push({ id: 1000 + k * 10 + i, owner: shooters[i].id, pos: onMap(sub(from, scale(dir, late * 26))), y: y - vy * late, dir, vy: vy + 9.8 * late, traveled: 0, weapon: 'bow' });
       }
       for (let t = 0; t < 1.3 && alive(d); t += DT) sim.step(DT);
       if (!alive(d)) hits++;

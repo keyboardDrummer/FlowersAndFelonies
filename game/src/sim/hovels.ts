@@ -7,11 +7,11 @@ import {
   add,
   dist,
   fromHeading,
+  onMap,
   Rng,
   scale,
   Vec2,
   within,
-  wrap,
 } from './math';
 import {
   HOVEL_COST,
@@ -91,7 +91,7 @@ export class HovelLead {
     const others = sim.hovelsOf(square.town);
     const spots = ROWS.flatMap((far, row) =>
       Array.from({ length: SPOTS }, (_, i) => {
-        const spot = wrap(add(square.pos, scale(fromHeading(((i + rng.next()) / SPOTS) * 2 * Math.PI), far)));
+        const spot = onMap(add(square.pos, scale(fromHeading(((i + rng.next()) / SPOTS) * 2 * Math.PI), far)));
         return { spot, score: row * 100 + Math.min(30, ...others.map((s) => dist(s.pos, spot))) + 0.2 * dist(spot, me.pos) };
       }),
     );

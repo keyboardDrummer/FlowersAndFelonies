@@ -12,11 +12,11 @@ import {
 import {
   add,
   dist,
+  onMap,
   Rng,
   sub,
   v,
   Vec2,
-  wrap,
 } from '../src/sim/math';
 import { populate, worldOptionsFor } from '../src/sim/roster';
 import {
@@ -49,7 +49,7 @@ const press = (sim: Sim, p: Player, input: Partial<PlayerInput>) => {
   sim.step(DT);
 };
 const runner = bootSpec('runner')!.price;
-const at = (p: Vec2, x: number, z = 0) => wrap(add(p, v(x, z)));
+const at = (p: Vec2, x: number, z = 0) => onMap(add(p, v(x, z)));
 
 describe('prices', () => {
   it('are set by the owner, at their shop, and paid by who buys', () => {
@@ -124,12 +124,12 @@ describe('villages', () => {
     expect(villages(sim.shacks)[0]).toMatchObject({ center: v(45, 46), shops: [{ kind: 'boots' }, { kind: 'melee' }, { kind: 'fun' }] });
   });
 
-  it('are found across the edge of the map', () => {
+  it('are not found across the edges of the map: it ends there', () => {
     const { sim, a } = setup();
     const edge = sim.world.halfSize;
     sim.placeShack('boots', v(edge - 4, 0), 0, a);
     sim.placeShack('melee', v(-edge + 5, 0), 0, a);
-    expect(villages(sim.shacks)).toHaveLength(1);
+    expect(villages(sim.shacks)).toEqual([]);
   });
 });
 

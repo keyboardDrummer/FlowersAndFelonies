@@ -114,8 +114,12 @@ describe('golf: the ball', () => {
       if (tryShot(world, from, { power: 0.5, loft: 0, aim: heading(sub(flag, from)) }, flag).end === 'in') inNear++;
     }
     expect(inNear).toBeGreaterThanOrEqual(11);
-    const from = add(flag, v(1.5, 0));
-    expect(tryShot(world, from, { power: 1, loft: 0.3, aim: heading(sub(flag, from)) }, flag).end).not.toBe('in');
+    // (From one side it may still hit a slope and roll back in.)
+    const over = [0, 1, 2, 3, 4, 5].filter((k) => {
+      const from = add(flag, scale(fromHeading(k), 1.5));
+      return tryShot(world, from, { power: 1, loft: 0.3, aim: heading(sub(flag, from)) }, flag).end !== 'in';
+    });
+    expect(over.length).toBeGreaterThanOrEqual(5);
   });
 
   it('comes back to where it was hit from after landing in the water, at a cost of time only', () => {

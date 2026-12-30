@@ -20,14 +20,14 @@ import {
   heading,
   len,
   norm,
+  onMap,
+  onMapX,
+  onMapZ,
   scale,
   sub,
   v,
   Vec2,
   within,
-  wrap,
-  wrapX,
-  wrapZ,
 } from './math';
 import {
   ROAD_HALF_WIDTH,
@@ -70,7 +70,7 @@ const BRIDGE_EXTRA = 8;
 export type RoadEnd = Pick<Shack, 'pos' | 'turn'>;
 
 export interface Road {
-  /** Along its middle. Not wrapped: it runs on from the first point, also across the edge of the map. */
+  /** Along its middle. */
   points: Vec2[];
   length: number;
   /** Why it cannot be built, in a few words; null when it can. */
@@ -98,7 +98,7 @@ function curve(a: Vec2, da: Vec2, b: Vec2, db: Vec2): Vec2[] {
 }
 
 /** Whether a road can lie here: no part of it in a river. */
-const dry = (w: World, p: Vec2, side: Vec2) => [0, 0.6, -0.6].every((k) => !w.blocked(wrap(add(p, scale(side, k)))));
+const dry = (w: World, p: Vec2, side: Vec2) => [0, 0.6, -0.6].every((k) => !w.blocked(onMap(add(p, scale(side, k)))));
 
 /** The way across a road at point i. */
 function across(points: Vec2[], i: number): Vec2 {
@@ -108,7 +108,7 @@ function across(points: Vec2[], i: number): Vec2 {
   return v(-d.z, d.x);
 }
 
-/** The bridge to take from a to b (not wrapped: b is where it is seen from a), as its two ends in order, if one is close to the way. */
+/** The bridge to take from a to b as its two ends in order, if one is close to the way. */
 function bridgeEnds(w: World, a: Vec2, b: Vec2): [Vec2, Vec2] | undefined {
   const d = Math.hypot(b.x - a.x, b.z - a.z);
   let best: [Vec2, Vec2] | undefined;
@@ -117,7 +117,7 @@ function bridgeEnds(w: World, a: Vec2, b: Vec2): [Vec2, Vec2] | undefined {
     const c = add(a, sub(br.center, a));
     // A little past the bridge, so the road is straight before it turns.
     const half = scale(br.dir, br.length / 2 + 0.5);
-    const ends: [Vec2, Vec2] = dot(half, sub(b, a)) >= 0 ? [sub2(c, half), add(c, half)] : [add(c, half), sub2(c, half)];
+    const ends: [Vec2, Vec2] = dot(half, sub(b, a)) >= 0 ? [sub(c, half), add(c, half)] : [add(c, half), sub(c, half)];
     const total = Math.hypot(ends[0].x - a.x, ends[0].z - a.z) + br.length + 1 + Math.hypot(b.x - ends[1].x, b.z - ends[1].z);
     if (total >= shortest) continue;
     shortest = total;
@@ -130,20 +130,18 @@ function layThrough(w: World, from: Vec2, turn: number, to: Vec2, toTurn: number
   const points: Vec2[] = [];
   const fixed: boolean[] = [];
   let at = from;
-  let way = arm(turn, sub2(all[0][0], from));
+  let way = arm(turn, sub(all[0][0], from));
   for (const [e, f] of all) {
-    const over = norm(sub2(f, e));
+    const over = norm(sub(f, e));
     const before = curve(at, way, e, over);
     const through = curve(e, over, f, over);
     points.push(...before, ...through);
     fixed.push(...before.map((_, i) => i === 0 && at !== from), ...through.map(() => true));
     [at, way] = [f, over];
   }
-  const after = curve(at, way, to, scale(arm(toTurn, sub2(at, to)), -1));
+  const after = curve(at, way, to, scale(arm(toTurn, sub(at, to)), -1));
   return bend(w, [...points, ...after, to], [...fixed, ...after.map((_, i) => i === 0), false]);
 }
-/** a - b, without wrapping. */
-const sub2 = (a: Vec2, b: Vec2): Vec2 => ({ x: a.x - b.x, z: a.z - b.z });
 
 /** Moves the points of a road off the trees and boulders they run into, and evens that out along the road. `fixed` points stay. */
 function bend(w: World, base: Vec2[], fixed: boolean[]): Vec2[] {
@@ -159,7 +157,7 @@ function bend(w: World, base: Vec2[], fixed: boolean[]): Vec2[] {
     for (let i = 1; i < n - 1; i++) {
       if (fixed[i]) continue;
       const p = at(i);
-      for (const o of w.obstaclesNear(wrap(p), ROAD_HALF_WIDTH)) {
+      for (const o of w.obstaclesNear(onMap(p), ROAD_HALF_WIDTH)) {
         const rel = sub(p, o.pos);
         const lateral = dot(rel, sides[i]);
         let side = passes.get(o);
@@ -244,7 +242,7 @@ export function planRoad(w: World, a: RoadEnd, b: RoadEnd, buildings: readonly S
     const before = passes.length ? passes[passes.length - 1][1] : from;
     const at = add(before, sub(g.at, before));
     const half = scale(fromHeading(g.turn), GATE_STRAIGHT);
-    passes.push(dot(half, sub2(at, before)) >= 0 ? [sub2(at, half), add(at, half)] : [add(at, half), sub2(at, half)]);
+    passes.push(dot(half, sub(at, before)) >= 0 ? [sub(at, half), add(at, half)] : [add(at, half), sub(at, half)]);
   }
   const lay = (crossed?: [Vec2, Vec2]) => {
     const all = crossed ? [...passes, crossed] : passes;
@@ -258,10 +256,10 @@ export function planRoad(w: World, a: RoadEnd, b: RoadEnd, buildings: readonly S
       return bend(w, [...line, to], [...line.map(() => false), false]);
     }
     const [e, f] = ends;
-    const over = norm(sub2(f, e));
-    const before = curve(from, arm(a.turn, sub2(e, from)), e, over);
+    const over = norm(sub(f, e));
+    const before = curve(from, arm(a.turn, sub(e, from)), e, over);
     const bridge = curve(e, over, f, over);
-    const after = curve(f, over, to, scale(arm(b.turn, sub2(f, to)), -1));
+    const after = curve(f, over, to, scale(arm(b.turn, sub(f, to)), -1));
     return bend(w, [...before, ...bridge, ...after, to], [...before.map(() => false), ...bridge.map(() => true), ...after.map((_, i) => i === 0), false]);
   };
   const wet = (points: Vec2[]) =>
@@ -285,7 +283,7 @@ export function planRoad(w: World, a: RoadEnd, b: RoadEnd, buildings: readonly S
   const solid = buildings.filter((s) => !isWaypoint(s.kind)).map(shackBody);
   const problem = river
     ? `a ${w.streamKindAt((from.x + to.x) / 2) === 'canyon' ? 'canyon' : 'river'} is in the way`
-    : points.some((p) => w.obstaclesNear(wrap(p), 0.5).length > 0)
+    : points.some((p) => w.obstaclesNear(onMap(p), 0.5).length > 0)
       ? 'trees or rocks are in the way'
       : points.some((p) => solid.some((s) => within(s.pos, p, s.radius + ROAD_HALF_WIDTH - 0.3)))
         ? 'a building is in the way'
@@ -367,7 +365,7 @@ export class RoadNet {
         let road = old.get(name);
         if (!road) {
           const plan = planRoad(this.world, from, to, [], from.via?.[id]);
-          const middle = wrap(plan.points[plan.points.length >> 1]);
+          const middle = onMap(plan.points[plan.points.length >> 1]);
           road = { ...plan, id: name, from, to, at: along(plan.points), middle, radius: Math.max(...plan.points.map((p) => dist(p, middle))) };
         }
         this.roads.push(road);
@@ -401,7 +399,7 @@ export class RoadNet {
     const lines = close.map((r) => ({ r, at: r.at, on: nearest(r.points, a), off: nearest(r.points, b) }));
     type Line = (typeof lines)[number];
     const ride = (l: Line, i: number, k: number) => Math.abs(l.at[i] - l.at[k]) / ROAD_SPEED;
-    const piece = (l: Line, i: number, k: number) => (i <= k ? l.r.points.slice(i, k + 1) : l.r.points.slice(k, i + 1).reverse()).map(wrap);
+    const piece = (l: Line, i: number, k: number) => (i <= k ? l.r.points.slice(i, k + 1) : l.r.points.slice(k, i + 1).reverse()).map(onMap);
     /** At least this much further from a waypoint to b. */
     const rest = (s: Shack) => dist(s.pos, b) / ROAD_SPEED;
     const best = new Map<number, Stop>();
@@ -456,7 +454,7 @@ export class RoadNet {
   }
 
   private cell(x: number, z: number) {
-    return `${Math.floor(wrapX(x) / CELL)},${Math.floor(wrapZ(z) / CELL)}`;
+    return `${Math.floor(onMapX(x) / CELL)},${Math.floor(onMapZ(z) / CELL)}`;
   }
 
   /** Puts a piece in every square within a square's reach of it. */

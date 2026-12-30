@@ -8,12 +8,12 @@ import {
   dist,
   fromHeading,
   isPos,
+  onMap,
+  onMapX,
+  onMapZ,
   Rng,
   scale,
   Vec2,
-  wrap,
-  wrapX,
-  wrapZ,
 } from '../math';
 import {
   Road,
@@ -59,7 +59,7 @@ import type { Player } from './types';
 /** A waypoint's place and turn, in the hundredths that guests get: a road is worked out from them, and must run the same for everyone. */
 export const waypointAt = (pos: Vec2, turn: number) => {
   const r = (x: number) => Math.round(x * 100) / 100;
-  return { pos: { x: r(wrapX(pos.x)), z: r(wrapZ(pos.z)) }, turn: r(turn) };
+  return { pos: { x: r(onMapX(pos.x)), z: r(onMapZ(pos.z)) }, turn: r(turn) };
 };
 /** Only what belongs in a building order; nothing if it is none, or its monument is not a good one. */
 function cleanBuild(x: unknown): BuildOrder | undefined {
@@ -142,7 +142,7 @@ export class ShackRules extends OnSim {
 
   /** Where a player facing this way would build: a few steps in front of them, further for a big monument. */
   buildSpot(this: Sim, p: Player, facing = p.facing, monument?: Pick<MonumentDesign, 'size'>): Vec2 {
-    return wrap(add(p.pos, scale(fromHeading(facing), BUILD_DIST + (monument ? extraRoom({ kind: 'monument', monument }) : 0))));
+    return onMap(add(p.pos, scale(fromHeading(facing), BUILD_DIST + (monument ? extraRoom({ kind: 'monument', monument }) : 0))));
   }
 
   /**
@@ -182,7 +182,7 @@ export class ShackRules extends OnSim {
     let hi = lo;
     for (let i = 0; i < 8; i++) {
       const q = add(c, scale(fromHeading((i * Math.PI) / 4), clear));
-      if (w.isWater(q)) return `too close to the ${w.streamKindAt(q.x)}`;
+      if (w.isWater(q)) return `too close to the ${w.waterName(q)}`;
       lo = Math.min(lo, w.groundAt(q));
       hi = Math.max(hi, w.groundAt(q));
     }
@@ -253,7 +253,7 @@ export class ShackRules extends OnSim {
   placeShack(this: Sim, kind: ShackKind, pos: Vec2, turn: number, owner?: Player, links: number[] = [], design?: MonumentDesign, town?: string): Shack {
     const monument = design && { ...design, outfit: { ...owner?.outfit }, donated: 0 };
     if (isWaypoint(kind)) ({ pos, turn } = waypointAt(pos, turn));
-    const s: Shack = { id: this.nextShackId++, kind, pos: wrap(pos), turn, hp: shackHp({ kind, monument }), owner: owner?.id ?? -1, ownerName: owner?.name ?? 'Someone', sales: 0, earned: 0, price: 1, ...(links.length ? { links } : {}), ...(monument ? { monument } : {}), ...(kind === 'town' ? { town: town ?? this.freeTownName(this.shackRng.next()) } : {}) };
+    const s: Shack = { id: this.nextShackId++, kind, pos: onMap(pos), turn, hp: shackHp({ kind, monument }), owner: owner?.id ?? -1, ownerName: owner?.name ?? 'Someone', sales: 0, earned: 0, price: 1, ...(links.length ? { links } : {}), ...(monument ? { monument } : {}), ...(kind === 'town' ? { town: town ?? this.freeTownName(this.shackRng.next()) } : {}) };
     this.shacks.push(s);
     if (isShop(kind) || kind === 'town' || kind === 'hovel') this.nameTowns();
     if (shackSpec(kind).upkeep) s.upkeepAt = this.time + UPKEEP_FREE;

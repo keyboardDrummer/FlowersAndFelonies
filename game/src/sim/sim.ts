@@ -4,12 +4,12 @@ import { sanitizeWardrobe } from './cosmetics';
 import { COINS_PER_DEER } from './herding';
 import {
   dist,
+  onMap,
   Rng,
-  setWrapPeriod,
+  setMapSize,
   v,
   Vec2,
   within,
-  wrap,
 } from './math';
 import {
   AllRules,
@@ -133,7 +133,7 @@ export class Sim {
   ) {
     for (const R of RULES) new R(this);
     // Another world, of another size, may have been made since this one.
-    setWrapPeriod(world.sizeX, world.sizeZ);
+    setMapSize(world.sizeX, world.sizeZ);
     this.time = opts.time ?? 0;
     this.rng = new Rng(seed);
     this.pays = world.strips.map(payIn);
@@ -333,9 +333,9 @@ export class Sim {
     this.resolveCollisions();
     this.stepBikes(dt);
     this.stepZeppelins(dt);
-    // The map wraps around: whoever walked off one edge comes back in at the other.
-    for (const p of this.players) p.pos = wrap(p.pos);
-    for (const a of this.arrows) a.pos = wrap(a.pos);
+    // Nothing leaves the map. (On foot nobody gets that far: the sea is in the way.)
+    for (const p of this.players) p.pos = onMap(p.pos);
+    for (const a of this.arrows) a.pos = onMap(a.pos);
     this.updateGaze();
     this.trample();
     this.startlePigeons();

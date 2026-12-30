@@ -7,9 +7,9 @@ import {
   add,
   dist,
   fromHeading,
+  onMap,
   scale,
   Vec2,
-  wrap,
 } from './math';
 import type { Shack } from './shacks';
 
@@ -81,7 +81,7 @@ const GROUND = 3;
 export const crateLevel = (slot: number) => (slot < GROUND ? 0 : 1);
 export function slotPos(square: Pick<Shack, 'pos' | 'turn'>, slot: number): Vec2 {
   const side = slot < GROUND ? slot - 1 : slot - GROUND - 0.5;
-  return wrap(add(square.pos, scale(fromHeading(square.turn + Math.PI * 1.25 + side * 0.24), 2.8)));
+  return onMap(add(square.pos, scale(fromHeading(square.turn + Math.PI * 1.25 + side * 0.24), 2.8)));
 }
 
 /** What a crate pays at a spot, when this is what a full CRATE_DISTANCE pays there. */

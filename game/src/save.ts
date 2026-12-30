@@ -17,7 +17,7 @@ import { carryOn } from './session';
 import { AIDirector, Personality } from './sim/ai';
 import { isBoot } from './sim/boots';
 import { sanitizeWardrobe } from './sim/cosmetics';
-import { isPos, v, wrap } from './sim/math';
+import { isPos, onMap, v } from './sim/math';
 import { cleanText } from './sim/monuments';
 import { fallbackPersonality } from './sim/roster';
 import {
@@ -35,7 +35,12 @@ import {
 import { MAX_RANK, Skills } from './sim/skills';
 import { isWeapon } from './sim/weapons';
 import { World } from './sim/world';
-import { isWorldId, WorldId, zoneOf } from './sim/zones';
+import {
+  isWorldId,
+  MIXED,
+  WorldId,
+  zoneOf,
+} from './sim/zones';
 
 export const SAVE_FORMAT = 1;
 const GAME = 'flowers-and-felonies';
@@ -91,6 +96,8 @@ export interface WorldSave extends WorldCard {
   seed: number;
   /** What the landscape was like (see landMark). */
   land: string;
+  /** How wide the map was, east-west. Left out: from when the map wrapped around, and was smaller. */
+  wide?: number;
   /** The player who hosts it (player id). */
   host: number;
   state: SavedState;
@@ -139,7 +146,7 @@ function saveState(sim: Sim, ai: AIDirector): SavedState {
 }
 
 export function saveOf(card: WorldCard, sim: Sim, ai: AIDirector, me: Player): WorldSave {
-  return { game: GAME, format: SAVE_FORMAT, build: BUILD_ID, savedAt: Date.now(), ...card, seed: sim.world.seed, land: landOf(sim.world), host: me.id, state: saveState(sim, ai) };
+  return { game: GAME, format: SAVE_FORMAT, build: BUILD_ID, savedAt: Date.now(), ...card, seed: sim.world.seed, land: landOf(sim.world), wide: sim.world.sizeX, host: me.id, state: saveState(sim, ai) };
 }
 
 /** JSON has no infinite numbers, and the game does. */
@@ -261,6 +268,7 @@ function tryOut({ sim, ai }: OpenWorld) {
 function open(save: WorldSave, allAfresh: boolean): OpenWorld {
   // (A copy: the game goes on with the things themselves, and this save may be opened again.)
   const state = structuredClone(save.state);
+  if (save.zone === 'mixed' && save.wide === undefined) unwrapSquares(state);
   const world = new World(save.seed, undefined, zoneOf(save.zone));
   const sim = new Sim(world, rand(), { time: state.time });
   const newLand = landOf(world) !== save.land;
@@ -301,6 +309,39 @@ function open(save: WorldSave, allAfresh: boolean): OpenWorld {
   // The friends who were there when it closed are not back yet.
   for (const p of [...sim.players]) if (p.isHuman && p !== me) sim.goAway(p.id, false);
   return { sim, ai, me, newLand, afresh: [...afresh], leftOut };
+}
+
+/** The squares of the mixed world while it wrapped around were 320 m wide, and the first was in the middle: which one each is now (see MIXED in sim/zones.ts). */
+const WRAPPED_SQUARE = 320;
+const SQUARES_NOW = [1, 2, 3, 0];
+
+/** Moves everything in a mixed world from when it wrapped around to where its square is now. (Games, totems and the like come anew: the land is new.) */
+function unwrapSquares(state: SavedState) {
+  const move = (p: unknown) => {
+    if (!isPos(p)) return;
+    const k = Math.round(p.x / WRAPPED_SQUARE);
+    const now = SQUARES_NOW[((k % 4) + 4) % 4];
+    p.x += (now - 1.5) * 2 * (MIXED.halfSize ?? 0) - k * WRAPPED_SQUARE;
+  };
+  const places: Partial<Record<ListName, string[]>> = {
+    bikes: ['pos'],
+    contracts: ['at'],
+    crates: ['pos', 'made'],
+    decorations: ['pos'],
+    dropped: ['pos'],
+    pyramids: ['pos'],
+    shacks: ['pos'],
+    storms: ['from', 'to'],
+    walls: ['a', 'b', 'center'],
+    zeppelins: ['pos'],
+  };
+  for (const [list, keys] of Object.entries(places)) for (const x of things(state[list as ListName])) for (const k of keys) move(x[k]);
+  for (const p of [...things(state.players), ...things(state.members).map((m) => m.player)]) if (isThing(p)) move(p.pos);
+  for (const x of [...things(state.storms), ...things(state.curses), ...Object.values(state.bots ?? {})] as { strip?: number; home?: number; strike?: unknown }[]) {
+    if (x.strip !== undefined) x.strip = SQUARES_NOW[x.strip] ?? 0;
+    if (x.home !== undefined) x.home = SQUARES_NOW[x.home] ?? 0;
+    if (x.strike) x.strike = null;
+  }
 }
 
 /** Whether a saved list is missing, or something in it lacks what all of its kind have in a new game. */
@@ -365,10 +406,10 @@ function tidy(sim: Sim, newLand: boolean) {
   }
   if (!newLand) return;
   // The map may have another size, too.
-  for (const s of sim.shacks) s.pos = wrap(s.pos);
-  for (const w of sim.walls) Object.assign(w, { a: wrap(w.a), b: wrap(w.b), center: wrap(w.center) });
-  for (const x of [...sim.dropped, ...sim.crates, ...sim.zeppelins]) x.pos = wrap(x.pos);
-  for (const b of sim.bikes) b.pos = sim.openGround(wrap(b.pos));
-  for (const p of sim.players) p.pos = p.ride ? wrap(p.pos) : sim.openGround(wrap(p.pos));
-  for (const s of sim.storms) Object.assign(s, { from: wrap(s.from), to: wrap(s.to) });
+  for (const s of sim.shacks) s.pos = onMap(s.pos);
+  for (const w of sim.walls) Object.assign(w, { a: onMap(w.a), b: onMap(w.b), center: onMap(w.center) });
+  for (const x of [...sim.dropped, ...sim.crates, ...sim.zeppelins]) x.pos = onMap(x.pos);
+  for (const b of sim.bikes) b.pos = sim.openGround(onMap(b.pos));
+  for (const p of sim.players) p.pos = p.ride ? onMap(p.pos) : sim.openGround(onMap(p.pos));
+  for (const s of sim.storms) Object.assign(s, { from: onMap(s.from), to: onMap(s.to) });
 }

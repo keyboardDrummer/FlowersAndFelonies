@@ -51,7 +51,7 @@ export function cutCanyons(w: World, land: THREE.BufferGeometry): THREE.Mesh {
   const pos = land.getAttribute('position') as THREE.BufferAttribute;
   const index = land.getIndex()!;
   const far = new Float32Array(pos.count);
-  for (let i = 0; i < pos.count; i++) far[i] = w.streamDistAt({ x: pos.getX(i), z: pos.getZ(i) }) - STREAM_HALF_WIDTH;
+  for (let i = 0; i < pos.count; i++) far[i] = w.channelDistAt({ x: pos.getX(i), z: pos.getZ(i) }) - STREAM_HALF_WIDTH;
 
   const names = Object.keys(land.attributes);
   const data = names.map((n) => Array.from(land.getAttribute(n).array));
@@ -111,8 +111,8 @@ export function cutCanyons(w: World, land: THREE.BufferGeometry): THREE.Mesh {
     if (!e) {
       const [x, y, z] = [at[k * 3], at[k * 3 + 1], at[k * 3 + 2]];
       // Toward the middle: where the stream gets closer.
-      const dx = w.streamDistAt({ x: x - 0.5, z }) - w.streamDistAt({ x: x + 0.5, z });
-      const dz = w.streamDistAt({ x, z: z - 0.5 }) - w.streamDistAt({ x, z: z + 0.5 });
+      const dx = w.channelDistAt({ x: x - 0.5, z }) - w.channelDistAt({ x: x + 0.5, z });
+      const dz = w.channelDistAt({ x, z: z - 0.5 }) - w.channelDistAt({ x, z: z + 0.5 });
       const l = Math.hypot(dx, dz) || 1;
       edges.set(k, (e = { x, y, z, inX: dx / l, inZ: dz / l }));
     }
@@ -210,16 +210,15 @@ interface Border {
 function borders(w: World): Border[] {
   const out: Border[] = [];
   if (!w.mixed) return out;
-  for (let k = 0; k < w.strips.length; k++) {
-    // (The land runs from -halfX to halfX, so both ends of it are the same line: only its start is taken.)
-    const x = ((((k + 0.5) * w.stripWidth + w.halfX) % w.sizeX) + w.sizeX) % w.sizeX - w.halfX;
+  for (let k = 0; k < w.strips.length - 1; k++) {
+    const x = w.middleOf(k).x + w.stripWidth / 2;
     const [west, east] = [w.streamKindAt(x - 0.5), w.streamKindAt(x + 0.5)];
     if ((west === 'canyon') === (east === 'canyon')) continue;
     const side = east === 'canyon' ? 1 : -1;
     const open: [number, number][] = [];
     for (let z = -w.halfZ; z < w.halfZ; z++) {
-      const a = STREAM_HALF_WIDTH - w.streamDistAt({ x, z });
-      const b = STREAM_HALF_WIDTH - w.streamDistAt({ x, z: z + 1 });
+      const a = STREAM_HALF_WIDTH - w.channelDistAt({ x, z });
+      const b = STREAM_HALF_WIDTH - w.channelDistAt({ x, z: z + 1 });
       if (a <= 0 && b <= 0) continue;
       open.push([a > 0 ? z : z + a / (a - b), b > 0 ? z + 1 : z + a / (a - b)]);
     }

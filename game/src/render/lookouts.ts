@@ -1,7 +1,6 @@
 /** Flares over what lookouts warned about, and the glint of binoculars that point at you. */
 import * as THREE from 'three';
-import type { Vec2 } from '../sim/math';
-import { dist, wrapDX, wrapDZ } from '../sim/math';
+import { dist } from '../sim/math';
 import { SPY_HALF } from '../sim/shacks';
 import type { Sim } from '../sim/sim';
 import type { Player } from '../sim/rules';
@@ -57,7 +56,6 @@ export class LookoutViews {
 
   constructor(
     private readonly scene: THREE.Scene,
-    private readonly near: (p: Vec2) => Vec2,
   ) {}
 
   /** Everything is seen through any haze: that is what it is for. */
@@ -65,7 +63,7 @@ export class LookoutViews {
     for (const f of sim.flares) {
       let fv = this.flares.get(f.id);
       if (!fv) this.flares.set(f.id, (fv = this.makeFlare()));
-      const at = this.near(f.pos);
+      const at = f.pos;
       const age = sim.time - f.at;
       const up = Math.min(1, age / FLARE_RISE);
       const fade = Math.max(0, Math.min(1, (f.until - sim.time) / 3));
@@ -94,10 +92,10 @@ export class LookoutViews {
       const p = watching[i];
       g.visible = !!p;
       if (!p) return;
-      const at = this.near(p.pos);
+      const at = p.pos;
       // Just in front of the lenses, or the head would hide it.
       const d = dist(p.pos, me.pos);
-      g.position.set(at.x + (wrapDX(me.pos.x - p.pos.x) / d) * 1.2, sim.footing(p) + 1.5, at.z + (wrapDZ(me.pos.z - p.pos.z) / d) * 1.2);
+      g.position.set(at.x + ((me.pos.x - p.pos.x) / d) * 1.2, sim.footing(p) + 1.5, at.z + ((me.pos.z - p.pos.z) / d) * 1.2);
       // About as big on the screen from any distance.
       g.scale.setScalar(d * (0.06 + 0.04 * Math.abs(Math.sin(time * 5))) + 0.4);
     });

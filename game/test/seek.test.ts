@@ -32,7 +32,7 @@ function setup() {
   const revives = sim.totems.filter((t) => t.kind === 'revive');
   devils.forEach((t, i) => (t.pos = at(60 + 30 * i, 0)));
   angels.forEach((t, i) => (t.pos = at(0, 40 + 30 * i)));
-  // In a column 50 m west, so that even many of them do not wrap around the map back near you.
+  // In a column 50 m west.
   revives.forEach((t, i) => (t.pos = at(-50, -15 * i)));
   const survivals = sim.totems.filter((t) => t.kind === 'survival');
   survivals.forEach((t, i) => (t.pos = at(-80 - 30 * i, -80)));

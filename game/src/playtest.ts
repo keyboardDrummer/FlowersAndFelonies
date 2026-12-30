@@ -12,12 +12,12 @@ import {
   heading,
   len,
   norm,
+  onMap,
   Rng,
   scale,
   sub,
   v,
   Vec2,
-  wrap,
 } from './sim/math';
 import { SQUARE } from './sim/keepers';
 import {
@@ -437,7 +437,7 @@ function villageTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
   // (Nobody else's shops yet, and the neutral ones go as soon as a player has one.)
   const kinds = ['boots', 'melee', 'fun'] as const;
   const room = (c: Vec2) => kinds.every((_, i) => !sim.spotProblem(slot(c, i), 'melee'));
-  const slot = (c: Vec2, i: number) => wrap(add(c, scale(fromHeading(i * 1.4), SQUARE)));
+  const slot = (c: Vec2, i: number) => onMap(add(c, scale(fromHeading(i * 1.4), SQUARE)));
   let at = sim.findTotemSpot();
   let there = at;
   for (let k = 0; k < 400 && !(room(at) && room(there) && dist(at, there) > 45); k++) {
@@ -498,7 +498,7 @@ function wallTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
   let most = -1;
   for (let k = 0; k < 150 && most < 1; k++) {
     const c = sim.findTotemSpot();
-    if (sim.spotProblem(c, 'town') || kinds.some((_, i) => sim.spotProblem(wrap(add(c, scale(fromHeading(i * 1.4), SQUARE))), 'melee'))) continue;
+    if (sim.spotProblem(c, 'town') || kinds.some((_, i) => sim.spotProblem(onMap(add(c, scale(fromHeading(i * 1.4), SQUARE))), 'melee'))) continue;
     const trial = sim.placeShack('town', c, 0);
     const pieces = sim.ringGaps(trial);
     const room = pieces.filter((o) => !sim.wallSpotProblem(o)).length / ringGaps(c, [], []).length;
@@ -511,7 +511,7 @@ function wallTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
   const town = sim.placeShack('town', at, 0, me);
   const lost = new Map<string, number>();
   const openShop = (i: number) => {
-    const spot = wrap(add(at, scale(fromHeading(Math.PI + (i - 1) * 1.4), SQUARE)));
+    const spot = onMap(add(at, scale(fromHeading(Math.PI + (i - 1) * 1.4), SQUARE)));
     sim.placeShack(kinds[i], spot, heading(sub(at, spot)), me);
   };
   kinds.forEach((_, i) => openShop(i));
@@ -573,13 +573,13 @@ function hovelTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
   const zone = { ...w.zone, war: true };
   Object.assign(w, { zone, strips: [zone] });
   const kinds = ['boots', 'melee', 'ranged', 'fun'] as const;
-  const slot = (c: Vec2, i: number) => wrap(add(c, scale(fromHeading(i * 1.4 + 0.5), SQUARE)));
+  const slot = (c: Vec2, i: number) => onMap(add(c, scale(fromHeading(i * 1.4 + 0.5), SQUARE)));
   // Rings of them, around the shops.
   const houses = (c: Vec2) => {
     const spots: Vec2[] = [];
     for (const far of [12.5, 17.5])
       for (let k = 0; k < 60; k++) {
-        const spot = wrap(add(c, scale(fromHeading((k / 60) * 2 * Math.PI), far)));
+        const spot = onMap(add(c, scale(fromHeading((k / 60) * 2 * Math.PI), far)));
         if (spots.every((s) => dist(s, spot) >= HOVEL_GAP + 0.3) && !sim.spotProblem(spot, 'hovel')) spots.push(spot);
       }
     return spots;

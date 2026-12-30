@@ -14,9 +14,9 @@ import {
 import {
   add,
   dist,
+  onMap,
   v,
   Vec2,
-  wrap,
 } from '../src/sim/math';
 import { Shack, ShackKind } from '../src/sim/shacks';
 import {
@@ -43,7 +43,7 @@ function setup(zone = 'start') {
   const bea = sim.addPlayer({ name: 'Bea', color: 0, skills, isHuman: true });
   const [here, there] = twoSpots(sim);
   const put = (kind: ShackKind, pos: Vec2, town?: string): Shack => {
-    const s = { id: sim.nextShackId++, kind, pos: wrap(pos), turn: 0, owner: ann.id, ownerName: 'Ann', hp: 3, price: 1, ...(town ? { town } : {}) } as Shack;
+    const s = { id: sim.nextShackId++, kind, pos: onMap(pos), turn: 0, owner: ann.id, ownerName: 'Ann', hp: 3, price: 1, ...(town ? { town } : {}) } as Shack;
     sim.shacks.push(s);
     return s;
   };

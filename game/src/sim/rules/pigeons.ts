@@ -6,14 +6,12 @@ import {
   fromHeading,
   len,
   norm,
+  onMap,
   scale,
   sub,
   v,
   Vec2,
   within,
-  wrap,
-  wrapDX,
-  wrapDZ,
 } from '../math';
 import { SHACK_GAP } from '../shacks';
 import type { Sim, SimOptions } from '../sim';
@@ -102,10 +100,10 @@ export function pigeonAt(pg: Pigeon, t: number): Perch {
     const k = Math.max(0, Math.min(1, (t - pg.flyStart) / SKY_RISE));
     const e = k * k * k;
     const a = t * 0.9 + pg.id * 2.4;
-    const circle = wrap(add(pg.to.pos, v(Math.sin(a) * (6 + (pg.id % 5)), Math.cos(a) * (6 + (pg.id % 5)))));
+    const circle = onMap(add(pg.to.pos, v(Math.sin(a) * (6 + (pg.id % 5)), Math.cos(a) * (6 + (pg.id % 5)))));
     const along = pg.drift ? scale(pg.drift, Math.min(t - pg.flyStart, SKY_RISE) * (1 - e)) : v(0, 0);
     return {
-      pos: wrap(add(add(pg.from.pos, along), scale(v(wrapDX(circle.x - pg.from.pos.x), wrapDZ(circle.z - pg.from.pos.z)), e))),
+      pos: onMap(add(add(pg.from.pos, along), scale(v(circle.x - pg.from.pos.x, circle.z - pg.from.pos.z), e))),
       y: pg.from.y + (pg.to.y + (pg.id % 4) - pg.from.y) * e,
     };
   }
@@ -114,7 +112,7 @@ export function pigeonAt(pg: Pigeon, t: number): Perch {
   const e = k * k * (3 - 2 * k);
   const hop = 1.5 + 0.08 * dist(pg.from.pos, pg.to.pos);
   return {
-    pos: wrap(add(pg.from.pos, scale(sub(pg.to.pos, pg.from.pos), e))),
+    pos: onMap(add(pg.from.pos, scale(sub(pg.to.pos, pg.from.pos), e))),
     y: pg.from.y + (pg.to.y - pg.from.y) * e + Math.sin(Math.PI * k) * hop,
   };
 }
@@ -348,7 +346,7 @@ export class PigeonRules extends OnSim {
       n++;
       if (c.state === 'flying') {
         const next = pigeonAt(c, this.time + 0.05).pos;
-        c.drift = v(wrapDX(next.x - here.pos.x) / 0.05, wrapDZ(next.z - here.pos.z) / 0.05);
+        c.drift = v((next.x - here.pos.x) / 0.05, (next.z - here.pos.z) / 0.05);
       } else c.drift = undefined;
       c.state = 'sky';
       c.spook = spook;
@@ -407,7 +405,7 @@ export class PigeonRules extends OnSim {
       c.state = 'flying';
       c.leaving = true;
       c.from = here;
-      c.to = { pos: wrap(add(r ? r.arena.center : here.pos, scale(away, 90))), y: here.y + 25 };
+      c.to = { pos: onMap(add(r ? r.arena.center : here.pos, scale(away, 90))), y: here.y + 25 };
       c.flyStart = this.time;
       c.flyEnd = this.time + 6;
     }
@@ -499,7 +497,7 @@ export class PigeonRules extends OnSim {
     for (const c of this.pigeons) {
       // In the sky only a volley shot can hit it, while it takes off.
       if (c.state !== 'perched' && c.state !== 'flying' && !(c.state === 'sky' && c.spook !== undefined && !!a.volleys?.includes(c.spook))) continue;
-      if (Math.abs(wrapDX(c.pos.x - a.pos.x)) > NEAR_MISS || Math.abs(wrapDZ(c.pos.z - a.pos.z)) > NEAR_MISS) continue;
+      if (Math.abs(c.pos.x - a.pos.x) > NEAR_MISS || Math.abs(c.pos.z - a.pos.z) > NEAR_MISS) continue;
       const d = Math.hypot(dist(c.pos, a.pos), c.y - a.y);
       // (Taking off, it is a little off where it sat when the stone was aimed: a volley stone close by still counts.)
       const radius = c.state === 'sky' ? PIGEON_HIT_RADIUS * VOLLEY_REACH : PIGEON_HIT_RADIUS;
@@ -590,8 +588,7 @@ export class PigeonRules extends OnSim {
   /** A hunt spot moves to another patch of trees, far away (in a mixed world: in its own zone), for the next flock. */
   moveRange(this: Sim, r: ShootSpot) {
     const from = r.arena;
-    // (The map wraps around: further than half of it across would come back closer.)
-    const far = this.world.halfSize * Math.SQRT2;
+    const far = this.world.halfSize * 2;
     const region = this.world.regionOf(from.center);
     const next = this.findShootSite(from.center, FLOCK_MOVE_MIN, far, r, region) ?? this.findShootSite(from.center, 40, far, r, region);
     if (!next) return;
