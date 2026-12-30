@@ -714,6 +714,7 @@ bird in flight, and it takes up to 0.8 s extra to line up the next one, so human
 - `src/sim/rules/revivers.ts`, `src/reviverPanel.ts`: revival totems that players build, and their window.
 - `src/sim/rules/hovels.ts`, `src/sim/hovels.ts`: hovels, and the bots that build them.
 - `src/sim/rules/crystalBalls.ts`, `src/crystalBall.ts`: looking into crystal balls, and their window.
+- `src/sim/captaincy.ts`: bots that act as captain of their guild: they say in its chat where to gather when devils come.
 - `src/sim/rules/guilds.ts`, `src/guildPanel.ts`, `src/chat.ts`: who is in a guild, its window, and its chat.
 - `src/sim/rules/lookouts.ts`, `src/lookout.ts`, `src/render/lookouts.ts`: watchtowers: who is on one, the binoculars, the horn and its flares.
 - `src/sim/rules/waypoints.ts`, `src/waypoint.ts`: the upkeep of waypoints, and its window.

@@ -61,6 +61,7 @@ export const townSquare = building({
       <li>A <b>guild</b> is a group of people with a name. <kbd>U</kbd> shows yours. <b>Found</b> one anywhere, for free, or <b>join</b> one: go to someone in it, or to the square of a town it owns (<kbd>E</kbd>). You are in one guild at a time.</li>
       <li>A guild can own towns, and does not need one: it goes on when its last town comes down, and ends when it has neither members nor towns. If you built a town before you found a guild, the guild gets it.</li>
       <li><kbd>Enter</kbd> <b>talks to your guild</b>: everyone in it reads that, wherever they are. When someone blows the horn of a watchtower close to a town, the guild that owns the town reads where to look. You can mute people with <kbd>U</kbd>.</li>
+      <li>In a guild with AI players, one of them often acts as <b>captain</b>: when devils come for a town, it says in the chat where to gather, and armed AI players go there. You can lead them yourself: be near that town and say something first, and they gather around you.</li>
     </ul>
     `,
   },

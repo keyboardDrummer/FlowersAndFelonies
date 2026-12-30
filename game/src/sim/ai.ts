@@ -1,3 +1,9 @@
+import {
+  Call,
+  GuildCaptains,
+  RALLY_NEAR,
+  RALLY_RANGE,
+} from './captaincy';
 
 import {
   add,
@@ -782,6 +788,8 @@ export class BotBrain {
   private castSeek: SeekKind | null = null;
   /** Where a ghost that knows no revival totem roams meanwhile. */
   private roam: Vec2 | null = null;
+  /** Where the captain of its guild called everyone to, for a while (set by captaincy.ts). */
+  rally: Call | undefined;
   /** How many others are at or headed for a place (set by the director). */
   crowd: (key: string, self: BotBrain) => number = () => 0;
   /** The kinds of shack there are too few of, the scarcest first (set by the director). */
@@ -1436,7 +1444,13 @@ export class BotBrain {
       best = dist(p.pos, q.pos);
       this.enemy = { id: q.id, until: sim.time + DEFEND_CHASE };
     }
-    return !!this.enemy || !!this.warning();
+    return !!this.enemy || !!this.rallying() || !!this.warning();
+  }
+
+  /** Where it goes and waits for the others: the captain of its guild called, not too far away. */
+  private rallying(): Vec2 | undefined {
+    const c = this.rally;
+    return c && within(this.player.pos, c.pos, RALLY_RANGE) && this.defendRoll(`call ${c.id}`) ? c.pos : undefined;
   }
 
   /** The flare it goes to look at: its village was warned from a watchtower close by, and it heard the horn. */
@@ -1462,8 +1476,13 @@ export class BotBrain {
   private defend(input: PlayerInput) {
     const { sim, player: p } = this;
     const foe = this.enemy && sim.player(this.enemy.id);
-    const warned = foe ? undefined : this.warning();
-    if (warned) this.moveTo(input, warned, p.stamina > 0.3);
+    const call = foe ? undefined : this.rallying();
+    const goal = foe ? undefined : (call ?? this.warning());
+    // There it waits for the others, each on a side of its own.
+    const side = call && add(call, scale(fromHeading(p.id * 2.4), RALLY_NEAR - 1.5));
+    const spot = side && !sim.world.blocked(side) ? side : call;
+    if (spot && within(p.pos, spot, 1)) return;
+    if (goal) this.moveTo(input, spot ?? goal, p.stamina > 0.3 && !(call && within(p.pos, call, RALLY_NEAR)));
     if (!foe) return;
     this.targetPlayer = foe.id;
     if (sim.canSeePlayer(p, foe)) this.engage(input, foe);
@@ -4092,6 +4111,8 @@ export class AIDirector {
   readonly nav: NavGrid;
   /** Where the packs of devils go. */
   readonly packs = new PackLead(this);
+  /** AI players that act as captain of their guild. */
+  readonly captains: GuildCaptains;
   readonly masons = new MasonLead(this);
   readonly hovels = new HovelLead(this);
   /** Whether bots make and take contracts for each other (off: to measure what those do). */
@@ -4104,6 +4125,7 @@ export class AIDirector {
     this.rng = new Rng(seed);
     this.nav = new NavGrid(sim.world, () => sim.wallNet);
     this.manners = new Manners(sim);
+    this.captains = new GuildCaptains(this, seed);
   }
 
   /** Players at or headed for each game spot and totem (t<id>), refreshed twice a second. */
@@ -4226,6 +4248,7 @@ export class AIDirector {
       this.countCrowds();
       this.organizeGangs();
       this.packs.update();
+      this.captains.update();
       this.masons.update();
       this.hovels.update();
       this.countShacks();
