@@ -32,7 +32,6 @@ import {
   Vec2,
   within,
 } from '../math';
-import { shackBody } from '../shacks';
 import type { Sim } from '../sim';
 import {
   senseMax,
@@ -79,6 +78,9 @@ export function stepFall(p: { jumpY: number; jumpVy: number; ghost: boolean }, d
 }
 /** How much stamina a player can have: their bar, less in plain shoes (ghosts have it all). */
 export const staminaCap = (p: Pick<Player, 'skills' | 'boots' | 'ghost'>) => staminaMax(p.skills) * (p.ghost ? 1 : staminaShare(p.boots));
+
+/** Players closer than this may push each other out of the way (meters): somewhat further than where they touch. */
+const PUSH_NEAR = 3;
 
 export class MovementRules extends OnSim {
   /** Slowed by sprint boots: since the last sprint, until the stamina bar is full again. */
@@ -287,14 +289,8 @@ export class MovementRules extends OnSim {
   }
 
   resolveCollisions(this: Sim) {
-    const markers: Obstacle[] = this.fields.map((h) => ({ pos: h.arena.center, radius: 0.6 }));
-    const totems = this.totems.filter((t) => t.readyAt <= this.time);
-    const solidFor = (all: boolean) => totems.filter((t) => all || !ghostOnly(t.kind)).map((t) => ({ pos: t.pos, radius: 0.55 }));
     // Revival and judge totems are not there for the living: they walk through them, as they cannot see them.
-    const forGhosts = solidFor(true);
-    const forLiving = solidFor(false);
-    // A shack is solid for the living; ghosts float through it.
-    const shacks = this.shacks.map(shackBody);
+    const totems = (p: Player) => this.totemsNear(p.pos, 3).filter((t) => t.readyAt <= this.time && (p.ghost || !ghostOnly(t.kind))).map((t) => ({ pos: t.pos, radius: 0.55 }));
     const pushOut = (p: Player, solids: Obstacle[]) => {
       for (const o of solids) {
         const min = o.radius + PLAYER_RADIUS;
@@ -308,18 +304,22 @@ export class MovementRules extends OnSim {
     for (const p of this.players) {
       if (this.aloft(p)) continue;
       pushOut(p, this.world.obstaclesNear(p.pos, PLAYER_RADIUS));
-      pushOut(p, markers);
-      pushOut(p, p.ghost ? forGhosts : forLiving);
+      pushOut(p, this.near.fields.within(p.pos, 3).map((h) => ({ pos: h.arena.center, radius: 0.6 })));
+      pushOut(p, totems(p));
       if (p.ghost) continue;
-      pushOut(p, shacks);
+      // A shack is solid for the living; ghosts float through it.
+      pushOut(p, this.bodiesNear(p.pos, 3));
       this.bumpDecor(p);
     }
     // Ghosts pass through the living.
     const solid = this.players.filter((p) => !p.ghost && !this.isDown(p) && !this.aloft(p));
+    const turn = new Map(solid.map((p, i) => [p, i]));
+    this.near.players.moved();
     for (let i = 0; i < solid.length; i++) {
-      for (let j = i + 1; j < solid.length; j++) {
-        const a = solid[i];
-        const b = solid[j];
+      const a = solid[i];
+      // (Who is pushed around meanwhile stays well within this.)
+      for (const b of this.playersNear(a.pos, PUSH_NEAR)) {
+        if (!(turn.get(b)! > i)) continue;
         const min = PLAYER_RADIUS * 2;
         if (!within(a.pos, b.pos, min) || this.shareRide(a, b)) continue;
         const d = dist(a.pos, b.pos);

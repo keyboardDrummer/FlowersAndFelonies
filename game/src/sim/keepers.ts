@@ -55,6 +55,7 @@ import {
   VILLAGE_SHOPS,
 } from './shops';
 import type { Player, PlayerInput, Sim } from './sim';
+import { REGION } from './nearby';
 import { streetDist } from './streets';
 import { WALK_SPEED } from './skills';
 
@@ -74,13 +75,18 @@ export const shopDistance = (sim: Sim, from: Vec2, s: Shack, list = TRADE[s.kind
 
 /** The shop of a kind that suits a customer best, and how far that is, if any is within reach. `who`: only where walls let them get to. */
 export function bestShop(sim: Sim, from: Vec2, kind: ShackKind, reach = Infinity, list?: number, who?: Player): { shop: Shack; far: number } | undefined {
-  let best: { shop: Shack; far: number } | undefined;
-  for (const s of sim.shacks) {
-    if (s.kind !== kind || (who && !sim.canGetTo(who, s.pos))) continue;
-    const far = shopDistance(sim, from, s, list);
-    if (far <= reach && (!best || far < best.far)) best = { shop: s, far };
+  // (Not in the next zone while there is one around here.)
+  const about = sim.shacksNear(from, REGION);
+  for (const shops of about.length === sim.shacks.length ? [about] : [about, sim.shacks]) {
+    let best: { shop: Shack; far: number } | undefined;
+    for (const s of shops) {
+      if (s.kind !== kind || (who && !sim.canGetTo(who, s.pos))) continue;
+      const far = shopDistance(sim, from, s, list);
+      if (far <= reach && (!best || far < best.far)) best = { shop: s, far };
+    }
+    if (best || reach < REGION) return best;
   }
-  return best;
+  return undefined;
 }
 
 /** Customers are not where they will be when they need something, so who goes where is not sharp: over about this many meters. */
@@ -96,12 +102,13 @@ const PRICE_EVERY = 150;
 export function takings(sim: Sim, kind: ShackKind, at: Vec2, level: number, owner: number, self?: Shack): number {
   const t = TRADE[kind];
   if (!t) return 0;
-  const others = sim.shacks.filter((s) => s.kind === kind && s !== self && s.owner >= 0);
+  // (Who is that far away does not come here, nor would they go to a shop still further.)
+  const others = sim.shacksNear(at, 2 * REGION).filter((s) => s.kind === kind && s !== self && s.owner >= 0);
   const dearer = (price: number) => (t.list * (price - 1)) / WALK_COIN;
   const hovels = sim.hovelsFor(townAt(sim.shacks, at)?.town);
   const mine = new Map(others.filter((s) => s.owner === owner).map((s) => [s, ownerCut(kind, t.list, s.price, sim.hovelsFor(s.village))]));
   let sum = 0;
-  for (const q of sim.players) {
+  for (const q of sim.playersNear(at, REGION)) {
     if (q.id === owner || (q.ghost && !shackSpec(kind).ghosts)) continue;
     let rival = t.reach;
     let lost = 0;
@@ -350,7 +357,7 @@ export class Keeper {
   /** Whether a shop of this kind here is too close to another of the same kind. */
   private crowded(kind: ShackKind, at: Vec2, apart = SAME_KIND): boolean {
     const { sim } = this;
-    return sim.shacks.some((s) => s.kind === kind && s.owner >= 0 && within(s.pos, at, apart));
+    return sim.shacksNear(at, apart).some((s) => s.kind === kind && s.owner >= 0);
   }
 
   /** The places around a square where a shop could stand. */

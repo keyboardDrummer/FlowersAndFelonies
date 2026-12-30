@@ -149,6 +149,7 @@ export class ZeppelinRules extends OnSim {
     p.action = null;
     p.vel = v(0, 0);
     p.pos = this.landing(z.pos);
+    this.near.players.moved();
   }
 
   /** Turns and speeds up toward where the pilot wants to go, slowly. (stepZeppelins slows it down when nobody does this.) */

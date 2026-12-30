@@ -100,6 +100,7 @@ export class LookoutRules extends OnSim {
       if (r.phase === 'on') return;
       p.action = null;
       p.pos = this.landing(p.pos);
+      this.near.players.moved();
       p.jumpY = TOWER_DECK;
       return;
     }

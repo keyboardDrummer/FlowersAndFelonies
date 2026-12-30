@@ -3,6 +3,7 @@ import { COINS_PER_CROWN, CROWN_ROOM } from './crown';
 import { sanitizeWardrobe } from './cosmetics';
 import { COINS_PER_DEER } from './herding';
 import { ById, settle } from './layout';
+import { Nearby } from './nearby';
 import {
   dist,
   Rng,
@@ -39,9 +40,15 @@ import {
   RULES,
   SimEvent,
   SURVIVAL_PAY,
+  Totem,
   TotemKind,
 } from './rules';
-import { COINS_PER_SHACK } from './shacks';
+import {
+  COINS_PER_SHACK,
+  MAX_BODY,
+  Shack,
+  shackBody,
+} from './shacks';
 import { senseMax, staminaMax } from './skills';
 import { COINS_PER_GLASS, StormKind } from './storm';
 import { Weapon } from './weapons';
@@ -121,6 +128,8 @@ export class Sim {
   /** What everything pays in each strip's zone (see World.strips). */
   private readonly pays: ReturnType<typeof payIn>[];
   readonly players: Player[] = [];
+  /** What is where, to find what is close to a spot. */
+  readonly near: Nearby;
   private readonly playersById = new ById<Player>();
   readonly results: GameResult[] = [];
   readonly events: SimEvent[] = [];
@@ -136,6 +145,7 @@ export class Sim {
     opts: SimOptions = {},
   ) {
     for (const R of RULES) new R(this);
+    this.near = new Nearby(this);
     // Another world, of another size, may have been made since this one.
     setWrapPeriod(world.sizeX, world.sizeZ);
     this.time = opts.time ?? 0;
@@ -263,6 +273,26 @@ export class Sim {
     return this.playersById.in(this.players, id);
   }
 
+  /** The players at most this far from a spot, ghosts too. */
+  playersNear(p: Vec2, r: number): Player[] {
+    return this.near.players.within(p, r);
+  }
+
+  /** The totems at most this far from a spot, also those that are not there yet. */
+  totemsNear(p: Vec2, r: number): Totem[] {
+    return this.near.totems.within(p, r);
+  }
+
+  /** The buildings whose middle is at most this far from a spot. */
+  shacksNear(p: Vec2, r: number): Shack[] {
+    return this.near.shacks.within(p, r);
+  }
+
+  /** What is solid of the buildings, at least of those that something at most r wide could touch. */
+  bodiesNear(p: Vec2, r: number): { pos: Vec2; radius: number }[] {
+    return this.shacksNear(p, r + MAX_BODY).map(shackBody);
+  }
+
   /** The id counters and event number: what another browser needs, besides the game state, to take over as host. */
   counters(): SimCounters {
     const next = this as unknown as Record<string, number>;
@@ -331,7 +361,10 @@ export class Sim {
     // The ghost count, averaged: it sets the charges of new revival totems.
     const ghosts = this.players.reduce((n, p) => n + (p.ghost ? 1 : 0), 0);
     this.ghostAverage += (ghosts - this.ghostAverage) * Math.min(1, dt / GHOST_AVERAGE_SECONDS);
+    // (Everyone moves a little; who jumps further, by a waypoint say, tells `near`.)
+    this.near.open(3 + 20 * dt);
     for (const p of [...this.players]) this.stepPlayer(p, dt);
+    this.near.players.moved();
     this.stepPigeons();
     this.stepHerds(dt);
     this.stepArrows(dt);
@@ -343,6 +376,7 @@ export class Sim {
     // The map wraps around: whoever walked off one edge comes back in at the other.
     for (const p of this.players) p.pos = wrap(p.pos);
     for (const a of this.arrows) a.pos = wrap(a.pos);
+    this.near.players.moved();
     this.updateGaze();
     this.trample();
     this.startlePigeons();
@@ -368,6 +402,7 @@ export class Sim {
     this.stepGuilds();
     this.stepRevivers();
     this.stepCurses();
+    this.near.close();
     for (let i = this.dropped.length - 1; i >= 0; i--) if (this.dropped[i].until <= this.time) this.dropped.splice(i, 1);
     for (const p of this.players) {
       p.input.ritual = undefined;

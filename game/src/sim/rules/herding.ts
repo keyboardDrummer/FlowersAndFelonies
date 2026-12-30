@@ -62,7 +62,6 @@ import {
   within,
   wrap,
 } from '../math';
-import { shackBody } from '../shacks';
 import { WALL_HALF } from '../walls';
 import type { Sim, SimOptions } from '../sim';
 import { Arrow, ARROW_GRAVITY, ARROW_SPEED } from './combat';
@@ -148,10 +147,9 @@ export class HerdRules extends OnSim {
       if (time >= (this.herdBackAt.get(herd) ?? Infinity)) this.addHerd(herd);
     }
     if (!deer.length) return;
-    const living = this.players.filter((p) => !p.ghost);
     // A stone does them no harm: they do not dodge it.
     const shots = this.arrows.filter((a) => !a.stone).map((a) => ({ ...a, speed: a.speed ?? ARROW_SPEED }));
-    for (const d of deer) if (alive(d)) this.stepDeer(d, dt, living, shots);
+    for (const d of deer) if (alive(d)) this.stepDeer(d, dt, shots);
   }
 
   /** A new herd, where nobody is (or at a given place). */
@@ -169,7 +167,7 @@ export class HerdRules extends OnSim {
     }
   }
 
-  stepDeer(this: Sim, d: Deer, dt: number, living: Player[], shots: (Arrow & { speed: number })[]) {
+  stepDeer(this: Sim, d: Deer, dt: number, shots: (Arrow & { speed: number })[]) {
     const { time, herdRng: rng } = this;
     // An arrow about to hit: hop aside, unless it is still in the last hop or just landed.
     if (d.state === 'dodge') {
@@ -196,7 +194,9 @@ export class HerdRules extends OnSim {
       return;
     }
 
-    const around = living.filter((p) => within(p.pos, d.pos, DEER_AWARE)).map((p) => p.pos);
+    // (None of what a deer minds is further away than this.)
+    const living = this.playersNear(d.pos, DEER_AWARE).filter((p) => !p.ghost);
+    const around = living.map((p) => p.pos);
     const close = around.some((p) => dist(p, d.pos) <= DEER_ALARM);
     if (calm(d)) {
       const seen = living.filter((p) => deerWatches(d, p));
@@ -306,7 +306,7 @@ export class HerdRules extends OnSim {
       return;
     }
     d.pos = this.alongWalls(d.pos, to, 0.45 + WALL_HALF);
-    const solid = [...this.world.obstaclesNear(to, 0.5), ...this.shacks.map(shackBody)];
+    const solid = [...this.world.obstaclesNear(to, 0.5), ...this.bodiesNear(to, 2)];
     for (const o of solid) {
       const r = o.radius + 0.45;
       const off = sub(d.pos, o.pos);

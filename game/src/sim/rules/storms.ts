@@ -79,7 +79,7 @@ export class StormRules extends OnSim {
 
   /** Under which storm a spot is, if any. */
   stormOver(this: Sim, pos: Vec2): Storm | undefined {
-    return this.storms.find((s) => within(pos, stormPos(s, this.time), STORMS[s.kind].radius));
+    return this.near.storms.within(pos, STORMS.big.radius).find((s) => within(pos, stormPos(s, this.time), STORMS[s.kind].radius));
   }
 
   /** The bolt about to land closest to a spot, if one lands within this distance of it. */
@@ -105,7 +105,7 @@ export class StormRules extends OnSim {
         // Now and then at someone under the cloud: the bolt lands where they will be if they keep going, so they have to turn or
         // stop to get away (which on the wet ground only sprint boots do quickly). Otherwise anywhere under it. Never at a
         // building: those it hits by accident, each as often, whatever stands around it. So nothing can be built to draw the bolts.
-        const people = this.players.filter((p) => !p.ghost && within(p.pos, c, radius)).map((p) => wrap(add(p.pos, scale(p.vel, STRIKE_WARNING * STRIKE_LEAD))));
+        const people = this.playersNear(c, radius).filter((p) => !p.ghost).map((p) => wrap(add(p.pos, scale(p.vel, STRIKE_WARNING * STRIKE_LEAD))));
         const pos = people.length && rng.next() < STRIKE_AIMED ? { ...rng.pick(people) } : wrap(add(c, scale(fromHeading(rng.range(0, Math.PI * 2)), radius * Math.sqrt(rng.next()))));
         s.strike = { pos, at: this.time + STRIKE_WARNING };
       }
@@ -115,7 +115,7 @@ export class StormRules extends OnSim {
   /** A bolt lands: it kills the living close by (also the just revived), burns down the shops it hits, and harms a zeppelin above. */
   lightning(this: Sim, pos: Vec2) {
     this.log('lightning', 'Lightning struck', 'info', [], pos);
-    for (const p of [...this.players]) if (!p.ghost && !this.aloft(p) && within(p.pos, pos, STRIKE_RADIUS)) this.kill(p, undefined, 'lightning');
+    for (const p of this.playersNear(pos, STRIKE_RADIUS)) if (!p.ghost && !this.aloft(p)) this.kill(p, undefined, 'lightning');
     // (It protects whoever is aboard.)
     for (const z of [...this.zeppelins]) if (within(z.pos, pos, STRIKE_RADIUS + HULL_RADIUS)) this.hitZeppelin(z, ZEPPELIN_LIGHTNING, undefined, z.y + HULL_UP);
     for (const x of [...this.shacks]) if (isShop(x.kind) && within(x.pos, pos, BURN_RADIUS + shackRadius(x))) this.hitShack(x, undefined);
@@ -131,7 +131,7 @@ export class StormRules extends OnSim {
         glass.splice(i, 1);
         continue;
       }
-      const p = this.players.find((q) => !q.ghost && !q.bones && !q.ride && within(q.pos, g.pos, GLASS_REACH));
+      const p = this.playersNear(g.pos, GLASS_REACH).find((q) => !q.ghost && !q.bones && !q.ride);
       if (!p) continue;
       glass.splice(i, 1);
       const pay = this.payAt(g.pos).glass;

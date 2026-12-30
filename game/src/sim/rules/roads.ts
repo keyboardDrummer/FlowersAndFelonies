@@ -66,6 +66,7 @@ export class RoadRules extends OnSim {
     if (p.warp < TELEPORT_SECONDS) return true;
     p.warp = -1;
     p.pos = { ...to.pos };
+    this.near.players.moved();
     p.vel = v(0, 0);
     p.glide = 0;
     this.log('teleport', `${p.name} left by teleporter`, 'info', [p.id], from.pos);

@@ -75,6 +75,7 @@ import { BoneBot } from './boneBot';
 import { Decorator } from './decorator';
 import { decorSpec } from './decorations';
 import { settle } from './layout';
+import { REGION } from './nearby';
 import { bestShop, Keeper } from './keepers';
 import { Forager } from './forager';
 import { Golfer } from './golfer';
@@ -717,6 +718,9 @@ function busy(p: Player): boolean {
   return !!p.quest || !!p.duel;
 }
 
+/** A way longer than a zone is planned in parts of about this length (meters). */
+const LEG = 200;
+
 export class BotBrain {
   mode: Mode = 'hunt';
   /** Flowers this bot knows about: seen or sensed. */
@@ -730,7 +734,16 @@ export class BotBrain {
   /** The strip of a mixed world it looks for games and flowers in. Undefined in a world of one zone. */
   home: number | undefined;
   /** Where it is headed for coins. */
-  goal: Goal | null = null;
+  get goal(): Goal | null {
+    return this.headed;
+  }
+  set goal(goal: Goal | null) {
+    if (this.headed?.kind === 'ball' || goal?.kind === 'ball') this.joins(this.headed, goal);
+    this.headed = goal;
+  }
+  private headed: Goal | null = null;
+  /** Keeps track of who plays at which keep-up field (set by the director). */
+  joins: (from: Goal | null, to: Goal | null) => void = () => {};
   private goalTimer = 0;
   /** When it may next consider leaving a crowded bloom. */
   private crowdedAt = 0;
@@ -802,8 +815,8 @@ export class BotBrain {
   hovelLead!: () => HovelLead;
   /** Tells the director at once where this bot now heads, so bots choosing at the same moment do not all flock to one spot. */
   headsFor: (from: Goal | null, to: Goal | null) => void = () => {};
-  /** Whether someone plays keep-up at a field: a human there, or a bot that has it as its goal (set by the director). */
-  playsAt: (q: Player, f: BallField) => boolean = (q, f) => within(q.pos, f.arena.center, f.arena.radius + 4);
+  /** Who plays keep-up at a field: humans there, and bots that have it as their goal (set by the director). No ghosts. */
+  playersAt: (f: BallField) => Player[] = (f) => this.sim.playersNear(f.arena.center, f.arena.radius + 4).filter((q) => !q.ghost);
   /** A ritual to start this tick (it then keeps still until the ritual is done). */
   private ritualWanted: RitualKind | null = null;
   /** When it last performed the devil finding ritual (an angel with no devil in sight does, now and then). */
@@ -907,6 +920,8 @@ export class BotBrain {
   private onRoad = false;
   private pathGoal: Vec2 = v(0, 0);
   private pathTime = -99;
+  /** On its way to somewhere very far: the spot it goes to first (see legTo). */
+  private leg: { spot: Vec2; goal: Vec2 } | null = null;
 
   constructor(
     readonly sim: Sim,
@@ -1439,7 +1454,7 @@ export class BotBrain {
     if (foe && !foe.ghost && foe.quest?.kind === 'devil' && sim.time < this.enemy!.until && (sim.canSeePlayer(p, foe) || this.sightings.has(foe.id))) return true;
     this.enemy = null;
     let best = DEFEND_SIGHT;
-    for (const q of sim.players) {
+    for (const q of sim.playersNear(p.pos, DEFEND_SIGHT)) {
       if (q === p || q.ghost || q.quest?.kind !== 'devil' || !within(p.pos, q.pos, best) || this.outOfReach(q) || sim.time < q.safeUntil || !sim.canSeePlayer(p, q)) continue;
       if (!sim.shacks.some((s) => s.village === p.village && within(s.pos, q.pos, HOME_RANGE)) || !this.defendRoll(`${q.id}:${q.quest.until}`)) continue;
       best = dist(p.pos, q.pos);
@@ -1791,7 +1806,7 @@ export class BotBrain {
   private seenAtFlowers(): number {
     const { sim, player: p, clue } = this;
     if (!clue) return 0;
-    return sim.players.filter((q) => q !== p && !q.ghost && within(q.pos, clue.pos, BLOOM_RADIUS) && sim.inView(p, q.pos) && sim.canSeePlayer(p, q)).length;
+    return sim.playersNear(clue.pos, BLOOM_RADIUS).filter((q) => q !== p && !q.ghost && sim.inView(p, q.pos) && sim.canSeePlayer(p, q)).length;
   }
 
   /**
@@ -1836,7 +1851,7 @@ export class BotBrain {
 
   /** Whether anyone else is on a devil's quest right now. */
   private devilsAbout(): boolean {
-    return this.sim.players.some((q) => q !== this.player && !q.ghost && q.quest?.kind === 'devil');
+    return this.sim.near.once('devils', () => this.sim.players.filter((q) => !q.ghost && q.quest?.kind === 'devil')).some((q) => q !== this.player);
   }
 
   /** Whether q is out to kill this bot: a devil, or someone on a revenge against it, their own or the law's. */
@@ -1873,7 +1888,7 @@ export class BotBrain {
     const f = (this.goal as { field: BallField }).field;
     const c = f.arena.center;
     // Teammates: those playing here, not whoever happens to walk across the field.
-    const mates = sim.players.filter((q) => q !== p && !q.ghost && this.playsAt(q, f));
+    const mates = this.playersAt(f).filter((q) => q !== p);
     const ready = () => mates.some((q) => within(q.pos, c, f.arena.radius) && len(q.vel) < 1.5);
     this.lonely = !f.balls.length && mates.length === 0 && dist(p.pos, c) < f.arena.radius ? this.lonely + dt : 0;
     const b = this.ballFor(f);
@@ -1943,9 +1958,9 @@ export class BotBrain {
     if (!f.balls.length) return null;
     const sim = this.sim;
     const p = this.player;
-    const mine = shareBalls(f, sim, this.playsAt, (b) => this.timeLeft(b)).get(p.id);
+    const mine = shareBalls(f, sim, this.playersAt, (b) => this.timeLeft(b)).get(p.id);
     if (mine) return mine;
-    const bots = sim.players.filter((q) => !q.isHuman && !q.ghost && this.playsAt(q, f)).length;
+    const bots = this.playersAt(f).filter((q) => !q.isHuman).length;
     if (bots <= 2) return null;
     if (this.races.size > 64) this.races.clear();
     for (const b of f.balls) {
@@ -2025,9 +2040,9 @@ export class BotBrain {
     const me = this.player;
     const c = f.arena.center;
     const mine = dist(me.pos, c);
-    const busy = shareBalls(f, this.sim, this.playsAt, (b) => this.timeLeft(b));
-    return !this.sim.players.some((q) => {
-      if (q === me || q.ghost || q.isHuman || busy.has(q.id) || !this.playsAt(q, f)) return false;
+    const busy = shareBalls(f, this.sim, this.playersAt, (b) => this.timeLeft(b));
+    return !this.playersAt(f).some((q) => {
+      if (q === me || q.isHuman || busy.has(q.id)) return false;
       const d = dist(q.pos, c);
       return d < mine || (d === mine && q.id < me.id);
     });
@@ -2200,7 +2215,7 @@ export class BotBrain {
       // Another bot is aiming at this one: better take another (in a volley, each its own pigeon).
       const aimed = aimedAt.get(pg);
       if (aimed && aimed.by !== p.id && sim.time - aimed.t < 1) score += 12;
-      for (const o of sim.players) {
+      if (d > 2) for (const o of sim.playersNear(pg.pos, d - 2)) {
         if (o !== p && o.item === 'slingshot' && sim.rangeOf(o) && dist(o.pos, pg.pos) < d - 2) score += 4; // someone closer is on it
       }
       if (score < bestScore) {
@@ -2217,7 +2232,7 @@ export class BotBrain {
     const d = sub(to, p.pos);
     const l = len(d);
     if (l < 0.1) return false;
-    return this.sim.players.some((o) => {
+    return this.sim.playersNear(p.pos, l + 14).some((o) => {
       if (o === p || o.ghost) return false;
       const rel = sub(o.pos, p.pos);
       const along = (rel.x * d.x + rel.z * d.z) / l;
@@ -2745,10 +2760,10 @@ export class BotBrain {
     const p = this.player;
     if (p.ghost || p.crown || busy(p) || p.ritual || this.gang || this.shooting || this.golfing || this.protecting) return;
     if (this.goal?.kind === 'totem' && this.gathers(this.goal.totem)) return;
-    for (const t of this.sim.totems) {
+    for (const t of this.sim.near.once('gathering totems', () => this.sim.totems.filter((x) => x.gatherUntil !== undefined || x.kind === 'devil'))) {
       // The call for nobility is heard some way off, and a gathering is seen from further than a totem.
-      const noticed = this.sim.canSeeTotem(p, t) || (t.kind === 'survival' && within(p.pos, t.pos, SURVIVAL_CALL_RANGE));
-      if (!this.gathers(t) || !this.atHome(t.pos) || !noticed || !this.canMakeGathering(t) || !this.fitsPack(t)) continue;
+      const noticed = () => this.sim.canSeeTotem(p, t) || (t.kind === 'survival' && within(p.pos, t.pos, SURVIVAL_CALL_RANGE));
+      if (!within(p.pos, t.pos, REGION) || !this.gathers(t) || !this.atHome(t.pos) || !noticed() || !this.canMakeGathering(t) || !this.fitsPack(t)) continue;
       const key = `${t.id}@${t.gatherUntil ?? t.readyAt}`;
       if (!this.joinRolls.has(key)) {
         if (this.joinRolls.size > 50) this.joinRolls.clear();
@@ -2910,7 +2925,7 @@ export class BotBrain {
   /** Someone calls for a duel that anyone may answer: now and then, a bot answers. */
   private maybeAnswerDuel() {
     const p = this.player;
-    const callers = this.sim.players.filter((q) => q !== p && q.duelSeek && !q.duelSeek.friendsOnly);
+    const callers = this.sim.near.once('duel callers', () => this.sim.players.filter((q) => q.duelSeek && !q.duelSeek.friendsOnly)).filter((q) => q !== p);
     if (!callers.length) return;
     // A human who calls gets an answer in any zone.
     const wish = callers.some((q) => q.isHuman) ? 1 : this.sim.world.zoneAt(p.pos).duelWish;
@@ -3035,7 +3050,7 @@ export class BotBrain {
     const sim = this.sim;
     const p = this.player;
     // In anger it means only the one who angered it: everyone else is spared.
-    const mates = 'bones' in q && q.bones ? sim.players.filter((m) => !m.bones && within(m.pos, p.pos, 40)) : this.rage ? sim.players : p.quest?.kind === 'survival' ? sim.survivalGroup(p) : this.gang ? [...this.gang.members].map((id) => sim.player(id)) : p.quest?.kind === 'devil' ? sim.packOf(p) : this.mode === 'defend' ? sim.players.filter((m) => m.village === p.village && within(m.pos, p.pos, 25)) : this.team ? sim.players.filter((m) => within(m.pos, p.pos, 25)) : []; // (hunting deer is no reason to hit anyone)
+    const mates = 'bones' in q && q.bones ? sim.playersNear(p.pos, 40).filter((m) => !m.bones) : this.rage ? sim.players : p.quest?.kind === 'survival' ? sim.survivalGroup(p) : this.gang ? [...this.gang.members].map((id) => sim.player(id)) : p.quest?.kind === 'devil' ? sim.packOf(p) : this.mode === 'defend' ? sim.players.filter((m) => m.village === p.village && within(m.pos, p.pos, 25)) : this.team ? sim.players.filter((m) => within(m.pos, p.pos, 25)) : []; // (hunting deer is no reason to hit anyone)
     if (!mates.length) return false;
     const toQ = heading(sub(q.pos, p.pos));
     const dq = dist(p.pos, q.pos);
@@ -3507,7 +3522,7 @@ export class BotBrain {
     const now = sim.time;
     let alert: Player | null = null;
     let alertD = HIDE_ALERT;
-    for (const q of sim.players) {
+    for (const q of sim.playersNear(p.pos, REGION)) {
       if (q === p) continue;
       if (q.ghost) {
         this.sightings.delete(q.id);
@@ -3561,7 +3576,7 @@ export class BotBrain {
     // Where the flowers it sees now are, on average.
     let seen = 0;
     let off = v(0, 0);
-    for (const f of sim.growingFlowers()) {
+    for (const f of sim.flowersAbout(p)) {
       if (!sim.canSee(p, f) || !this.atHome(f.pos)) continue;
       this.known.set(f.id, { ...f.pos });
       off = add(off, sub(f.pos, p.pos));
@@ -3578,7 +3593,7 @@ export class BotBrain {
     if (this.clue && now - this.clue.t > CLUE_SECONDS) this.clue = null;
     // Someone picking something, not a mushroom: that is where the flowers are.
     let nearest = PICKER_SEEN;
-    for (const q of sim.players) {
+    for (const q of sim.playersNear(p.pos, PICKER_SEEN)) {
       if (q === p || q.ghost || q.pickTarget === null || sim.picksMushroom(q)) continue;
       const d = dist(p.pos, q.pos);
       if (d > nearest || !this.atHome(q.pos) || !sim.inView(p, q.pos) || !sim.canSeePlayer(p, q)) continue;
@@ -3689,7 +3704,7 @@ export class BotBrain {
     const { sim, player: p } = this;
     // How far they can have got since.
     const reach = Math.min(CROWN_HUNT, 12 + WALK_SPEED * 1.4 * (sim.time - trail.at));
-    const others = sim.players.filter((q) => q !== p && !q.ghost && within(q.pos, trail.pos, reach + 8) && sim.canSeePlayer(p, q));
+    const others = sim.playersNear(trail.pos, reach + 8).filter((q) => q !== p && !q.ghost && sim.canSeePlayer(p, q));
     const places = [
       ...sim.world.bushesNear(trail.pos, reach).map((b) => ({ pos: b.pos, cost: 0 })),
       ...sim.world.treesNear(trail.pos, reach).map((t) => ({ pos: t.pos, cost: 5 })),
@@ -3720,7 +3735,7 @@ export class BotBrain {
     const glint = spot.glint?.at ?? 0;
     const hunter = dash
       ? undefined
-      : sim.players.find((q) => q !== p && !q.ghost && within(q.pos, p.pos, CROWN_FLEE) && sim.canSeePlayer(q, p) && sim.canSeePlayer(p, q));
+      : sim.playersNear(p.pos, CROWN_FLEE).find((q) => q !== p && !q.ghost && sim.canSeePlayer(q, p) && sim.canSeePlayer(p, q));
     let plan = this.crownPlan;
     const there = !!plan && dist(p.pos, plan.hideout) < 0.5;
     if (there && plan!.leaveAt === null) plan!.leaveAt = now + this.rng.range(1, 4);
@@ -3742,7 +3757,7 @@ export class BotBrain {
    */
   private crownBush(spot: CrownSpot, flee: boolean): Vec2 {
     const { sim, player: p } = this;
-    const seen = sim.players.filter((q) => q !== p && !q.ghost && within(q.pos, p.pos, CROWN_HUNT + 15) && sim.canSeePlayer(p, q));
+    const seen = sim.playersNear(p.pos, CROWN_HUNT + 15).filter((q) => q !== p && !q.ghost && sim.canSeePlayer(p, q));
     const lonely = !sim.crownSeekers(spot).length;
     let best: Vec2 | null = null;
     let bestScore = Infinity;
@@ -3798,7 +3813,7 @@ export class BotBrain {
     this.nextStealAt = sim.time + STEAL_LOOK;
     if (this.rng.next() >= lean(STEAL_WISH, this.personality) * keen) return false;
     // The closest who is not going anywhere: a sneaker does not keep up with a walker.
-    const marks = sim.players.filter((q) => !q.sneaking && len(q.vel) < WALK_SPEED * SNEAK_SPEED && this.robbable(q, STEAL_SIGHT));
+    const marks = sim.playersNear(p.pos, STEAL_SIGHT).filter((q) => !q.sneaking && len(q.vel) < WALK_SPEED * SNEAK_SPEED && this.robbable(q, STEAL_SIGHT));
     if (!marks.length) return false;
     const q = marks.reduce((a, b) => (dist(p.pos, b.pos) < dist(p.pos, a.pos) ? b : a));
     this.stealFrom = { id: q.id, until: sim.time + STEAL_PATIENCE };
@@ -3888,7 +3903,7 @@ export class BotBrain {
   /** The way closest to this one (heading) where a shot hits nobody: of all ways, the one with the most room if need be. */
   private emptyWay(way: number): number {
     const { sim, player: p } = this;
-    const others = sim.players.filter((q) => q !== p && !q.ghost && within(q.pos, p.pos, 20)).map((q) => ({ a: heading(sub(q.pos, p.pos)), wide: Math.atan2(1.5, dist(q.pos, p.pos)) }));
+    const others = sim.playersNear(p.pos, 20).filter((q) => q !== p && !q.ghost).map((q) => ({ a: heading(sub(q.pos, p.pos)), wide: Math.atan2(1.5, dist(q.pos, p.pos)) }));
     let best = way;
     let bestRoom = -Infinity;
     for (let i = 0; i < 16; i++) {
@@ -3910,7 +3925,7 @@ export class BotBrain {
     let prey: Deer | undefined;
     for (const d of sim.deer) if (alive(d) && dist(p.pos, d.pos) <= reach && (!prey || dist(p.pos, d.pos) < dist(p.pos, prey.pos))) prey = d;
     // A drawn bow cannot be put away: with nothing to shoot, or a friend in the line, it turns out of the circle.
-    const away = this.team ? heading(sub(p.pos, prey?.pos ?? sim.players.find((q) => q !== p && !q.ghost && this.team!.members.has(q.id) && within(q.pos, p.pos, 15))?.pos ?? add(p.pos, fromHeading(p.facing + Math.PI)))) : p.facing;
+    const away = this.team ? heading(sub(p.pos, prey?.pos ?? sim.playersNear(p.pos, 15).find((q) => q !== p && !q.ghost && this.team!.members.has(q.id))?.pos ?? add(p.pos, fromHeading(p.facing + Math.PI)))) : p.facing;
     const putAway = () => {
       input.aim = input.face = this.emptyWay(away);
       input.aimDist = 0; // (into the ground, close by)
@@ -3937,7 +3952,7 @@ export class BotBrain {
   private chooseTarget(): { id: number; pos: Vec2 } | null {
     const sim = this.sim;
     const p = this.player;
-    const near = sim.players.filter((o) => o !== p && !o.ghost && Math.abs(wrapDX(o.pos.x - p.pos.x)) < 30 && Math.abs(wrapDZ(o.pos.z - p.pos.z)) < 30);
+    const near = sim.playersNear(p.pos, 43).filter((o) => o !== p && !o.ghost && Math.abs(wrapDX(o.pos.x - p.pos.x)) < 30 && Math.abs(wrapDZ(o.pos.z - p.pos.z)) < 30);
     let best: { id: number; pos: Vec2 } | null = null;
     let bestScore = Infinity;
     for (const [id, pos] of this.known) {
@@ -4021,6 +4036,30 @@ export class BotBrain {
     this.walkTo(input, goal, sprint);
   }
 
+  /**
+   * Where to plan the way to: the goal itself, or, when that is further than anything in a zone (a foe at the other end of a big world),
+   * a spot on the way there. Looking for the whole way would take ever longer the bigger the world, and it changes before the bot is there.
+   */
+  private legTo(goal: Vec2, far: number): Vec2 {
+    const p = this.player;
+    const { world } = this.sim;
+    if (far <= REGION) {
+      this.leg = null;
+      return goal;
+    }
+    // (The same spot until it is there: choosing again halfway a detour around a river could turn it back.)
+    if (this.leg && dist(this.leg.goal, goal) < LEG / 2 && dist(p.pos, this.leg.spot) > 20) return this.leg.spot;
+    this.leg = null;
+    const dir = norm(sub(goal, p.pos));
+    for (let d = LEG; d > LEG / 2; d -= 10) {
+      const spot = wrap(add(p.pos, scale(dir, d)));
+      if (world.blocked(spot) || world.obstaclesNear(spot, 1.5).length || this.sim.walledIn(spot)) continue;
+      this.leg = { spot, goal: { ...goal } };
+      return spot;
+    }
+    return goal;
+  }
+
   private walkTo(input: PlayerInput, goal: Vec2, sprint: boolean) {
     const p = this.player;
     const shut = this.sim.shutFor(p);
@@ -4040,14 +4079,15 @@ export class BotBrain {
     // Far away, a rough plan will do: whoever it is after has moved on by the time it gets there. The closer it is, the more precise.
     const far = dist(p.pos, goal);
     if (!this.path || arrived || dist(this.pathGoal, goal) > Math.max(2.5, 0.1 * far) || t - this.pathTime > Math.max(5, Math.min(15, far / 10))) {
-      let road = p.ghost ? null : this.sim.roads.route(p.pos, goal);
+      const to = this.legTo(goal, far);
+      let road = p.ghost ? null : this.sim.roads.route(p.pos, to);
       if (road && this.sim.shutOnWay(p, road.points)) road = null;
       this.onRoad = !!road;
       const [on, off] = road ? [road.points[0], road.points[road.points.length - 1]] : [];
       // Along a road it walks from point to point, but not every one of them.
       this.path = road && on && off
-        ? [...(this.nav.findPath(p.pos, on, shut) ?? [on]), ...road.points.filter((_, i) => i % 2 === 1), ...(this.nav.findPath(off, goal, shut) ?? [goal])]
-        : (this.nav.findPath(p.pos, goal, shut) ?? [goal]);
+        ? [...(this.nav.findPath(p.pos, on, shut) ?? [on]), ...road.points.filter((_, i) => i % 2 === 1), ...(this.nav.findPath(off, to, shut) ?? [goal])]
+        : (this.nav.findPath(p.pos, to, shut) ?? [goal]);
       this.pathGoal = { ...goal };
       this.pathTime = t;
     }
@@ -4075,11 +4115,12 @@ export class BotBrain {
       const away = perp > 1e-3 ? scale(lateral, -1 / perp) : v(-dir.z, dir.x);
       steer = add(steer, scale(away, ((clearance - perp) / clearance) * 2));
     };
-    const { world, ranges, fields, totems, shacks } = this.sim;
+    const { world } = this.sim;
     for (const o of world.obstaclesNear(p.pos, 4)) avoid(o.pos, o.radius);
-    for (const spots of [ranges, fields]) for (const h of spots) if (dist(h.arena.center, p.pos) < 6) avoid(h.arena.center, 0.6);
-    for (const t of totems) if (within(t.pos, p.pos, 6) && !(this.goal?.kind === 'totem' && this.goal.totem === t)) avoid(t.pos, 0.55);
-    for (const s of shacks) if (within(s.pos, p.pos, 6) && s !== this.armTarget?.shack) avoid(shackBody(s).pos, shackRadius(s));
+    const { near } = this.sim;
+    for (const spots of [near.ranges, near.fields]) for (const h of spots.within(p.pos, 6)) avoid(h.arena.center, 0.6);
+    for (const t of this.sim.totemsNear(p.pos, 6)) if (!(this.goal?.kind === 'totem' && this.goal.totem === t)) avoid(t.pos, 0.55);
+    for (const s of this.sim.shacksNear(p.pos, 6)) if (s !== this.armTarget?.shack) avoid(shackBody(s).pos, shackRadius(s));
     for (const d of this.sim.decorNear(p.pos, 4.5)) if (decorSpec(d.kind).radius) avoid(d.pos, decorSpec(d.kind).radius);
     input.move = norm(steer);
     // Keep a sprint going a moment, so speed does not flicker between walking and running.
@@ -4134,6 +4175,8 @@ export class AIDirector {
   /** Players at or headed for each game spot and totem (t<id>), refreshed twice a second. */
   private crowdCounts = new Map<string, number>();
   private byPlayer = new Map<number, BotBrain>();
+  /** The bots that have a keep-up field as their goal. */
+  private readonly atField = new Map<BallField, Set<BotBrain>>();
   private crowdTimer = 0;
   private readonly manners: Manners;
   private mannersTimer = 0;
@@ -4231,10 +4274,17 @@ export class AIDirector {
     };
     brain.couldAsk = (f) =>
       botType(personality) === 'socialite' && f.reserve > 0 &&
-      this.sim.players.some((h) => this.canAsk(player, h) && within(h.pos, f.arena.center, BALL_INVITE_RANGE) && within(h.pos, player.pos, 2 * BALL_INVITE_RANGE));
-    brain.playsAt = (q, f) => {
-      const g = this.byPlayer.get(q.id)?.goal;
-      return g ? g.kind === 'ball' && g.field === f : within(q.pos, f.arena.center, f.arena.radius + 4);
+      this.sim.playersNear(f.arena.center, BALL_INVITE_RANGE).some((h) => this.canAsk(player, h) && within(h.pos, player.pos, 2 * BALL_INVITE_RANGE));
+    brain.joins = (from, to) => {
+      if (from?.kind === 'ball') this.atField.get(from.field)?.delete(brain);
+      if (to?.kind !== 'ball') return;
+      if (!this.atField.has(to.field)) this.atField.set(to.field, new Set());
+      this.atField.get(to.field)!.add(brain);
+    };
+    brain.playersAt = (f) => {
+      const all = [...(this.atField.get(f) ?? [])].map((b) => b.player);
+      for (const q of this.sim.playersNear(f.arena.center, f.arena.radius + 4)) if (!this.byPlayer.get(q.id)?.goal) all.push(q);
+      return all.filter((q) => !q.ghost).sort((a, b) => a.id - b.id);
     };
     // In a mixed world it stays in the square it starts in, its favorite zone: also when another host takes over.
     if (this.sim.world.mixed) brain.home = strip();
@@ -4247,6 +4297,8 @@ export class AIDirector {
 
   update(dt: number) {
     this.playZero();
+    // (Bots only decide what to do: nobody moves until the next step.)
+    this.sim.near.open(0.01);
     this.crowdTimer -= dt;
     if (this.crowdTimer <= 0) {
       this.crowdTimer = 0.5;
@@ -4270,6 +4322,7 @@ export class AIDirector {
       this.findPlayers();
     }
     for (const b of this.brains) b.update(dt);
+    this.sim.near.close();
   }
 
   /** Skeleton zero comes and goes by itself (see rules/bones.ts): it is played while it is there, like any bot that is a skeleton. */
@@ -4290,7 +4343,7 @@ export class AIDirector {
   /** Stop playing a bot (its player is about to leave the game). */
   remove(playerId: number) {
     const i = this.brains.findIndex((b) => b.player.id === playerId);
-    if (i >= 0) this.brains.splice(i, 1);
+    if (i >= 0) this.brains.splice(i, 1)[0].goal = null;
     this.byPlayer.delete(playerId);
     for (const g of this.gangs.values()) g.members.delete(playerId);
     for (const t of this.teams) t.members.delete(playerId);
@@ -4493,7 +4546,7 @@ export class AIDirector {
         continue;
       }
       if (!f || f.balls.length || !f.reserve || !within(p.pos, f.arena.center, f.arena.radius)) continue;
-      if (sim.players.some((q) => q !== p && !q.ghost && b.playsAt(q, f))) continue;
+      if (b.playersAt(f).some((q) => q !== p)) continue;
       let best: Player | undefined;
       for (const h of sim.players) if (this.canInvite(b, h, BALL_INVITE_RANGE) && (!best || dist(h.pos, p.pos) < dist(best.pos, p.pos))) best = h;
       if (!best) continue;
@@ -4646,7 +4699,7 @@ export class AIDirector {
   /** Spreads the team around the herd, and closes the circle once it has no way out. */
   private surround(t: HerdTeam, team: Player[], deer: Deer[], focus: Vec2) {
     const { sim } = this;
-    const nearby = sim.players.filter((q) => !q.ghost && !t.members.has(q.id) && dist(q.pos, focus) <= DEER_AWARE);
+    const nearby = sim.playersNear(focus, DEER_AWARE).filter((q) => !q.ghost && !t.members.has(q.id));
     const human = nearby.find((q) => q.isHuman);
     const circle = [...team, ...(human ? [human] : [])].map((p) => ({ p, a: heading(sub(p.pos, focus)), d: dist(p.pos, focus) })).sort((x, y) => x.a - y.a);
     const n = circle.length;
@@ -4733,13 +4786,13 @@ const shared = new WeakMap<BallField, { time: number; map: Map<number, Ball> }>(
 function shareBalls(
   f: BallField,
   sim: Sim,
-  playsAt: (q: Player, f: BallField) => boolean,
+  playersAt: (f: BallField) => Player[],
   timeLeft: (b: Ball) => number,
 ): Map<number, Ball> {
   const cached = shared.get(f);
   if (cached && cached.time === sim.time) return cached.map;
   const map = new Map<number, Ball>();
-  const bots = sim.players.filter((q) => !q.isHuman && !q.ghost && playsAt(q, f));
+  const bots = playersAt(f).filter((q) => !q.isHuman);
   for (const b of [...f.balls].sort((x, y) => timeLeft(x) - timeLeft(y))) {
     let best: Player | undefined;
     let bestD = Infinity;

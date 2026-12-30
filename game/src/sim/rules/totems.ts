@@ -91,7 +91,7 @@ export class TotemMemory {
   /** Looks around; returns the totems found just now. */
   update(sim: Sim, p: Player): Totem[] {
     const found: Totem[] = [];
-    for (const t of sim.totems) {
+    for (const t of p.ride?.spying ? sim.totems : sim.totemsNear(p.pos, 3 * totemSightRange(p.skills))) {
       if (!sim.canSeeTotem(p, t)) continue;
       const k = this.known.get(t.id);
       if (!k || dist(k.pos, t.pos) > 0.5) {
@@ -159,8 +159,8 @@ export class TotemRules extends OnSim {
   /** The totem a player can use right now, if any. A ghost with a killer to pay back can use a judge totem. */
   usableTotem(this: Sim, p: Player): Totem | undefined {
     if (p.ride) return undefined;
-    return this.totems.find((t) => {
-      if (t.readyAt > this.time || dist(p.pos, t.pos) > TOTEM_RANGE) return false;
+    return this.totemsNear(p.pos, TOTEM_RANGE).find((t) => {
+      if (t.readyAt > this.time) return false;
       if (p.ghost) return t.kind === 'revive' || (t.kind === 'judge' && this.canTakeRevenge(p));
       return t.kind !== 'revive' && t.kind !== 'judge' && !p.quest && t.gatherUntil === undefined && (t.kind !== 'law' || this.canEnforce(p, t));
     });
@@ -168,7 +168,7 @@ export class TotemRules extends OnSim {
 
   /** A survival totem whose gathering countdown runs, near enough to join, if any. */
   gatheringNear(this: Sim, p: Player): Totem | undefined {
-    return this.totems.find((t) => t.gatherUntil !== undefined && within(p.pos, t.pos, SURVIVAL_RANGE));
+    return this.totemsNear(p.pos, SURVIVAL_RANGE).find((t) => t.gatherUntil !== undefined);
   }
 
   /** Whether q is on a survival that p is not part of: killing q pays p the bounty (see bountyOn). */
@@ -268,6 +268,7 @@ export class TotemRules extends OnSim {
     p.readyAt = this.time + 0.3;
     p.pos = wrap(add(t.pos, scale(fromHeading(p.facing), -1.2)));
     if (this.world.blocked(p.pos)) p.pos = this.world.findLand(this.rng, t.pos, 1, 2.5);
+    this.near.players.moved();
     p.safeUntil = this.time + REVIVE_SAFE_SECONDS;
     p.stamina = staminaMax(p.skills);
     p.exhausted = false;
@@ -308,10 +309,12 @@ export class TotemRules extends OnSim {
         }
       }
       t.pos = best;
+      this.near.totems.moved();
       const count = this.totems.filter((o) => o.kind === 'revive').length;
       t.charges = reviveCharges(this.ghostAverage, count, this.reviveChargeFactor);
     } else {
       t.pos = this.findTotemSpot(undefined, this.rng, region);
+      this.near.totems.moved();
       t.charges = 1;
     }
     t.readyAt = this.time + after;

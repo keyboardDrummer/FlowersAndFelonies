@@ -100,6 +100,7 @@ export class MemberRules extends OnSim {
     if (p.carriedUntil) p.carriedUntil += gone;
     if (p.bootsUntil) p.bootsUntil += gone;
     p.pos = this.openGround(p.pos);
+    this.near.players.moved();
     p.safeUntil = this.time + BACK_SAFE_SECONDS;
     this.players.push(p);
     // (Their guild may be no more.)

@@ -156,6 +156,13 @@ export class FlowerRules extends OnSim {
     return within(p.pos, f.pos, range) || (!f.hidden && this.spies(p, f.pos));
   }
 
+  /** The growing flowers near enough for a player to see, and maybe some more: canSee says which. */
+  flowersAbout(this: Sim, p: Player): Flower[] {
+    // (Binoculars and the Sixth sense show flowers far away.)
+    if (p.ride?.spying || p.sense) return this.growingFlowers();
+    return this.near.flowers.within(p.pos, Math.max(sightRange(p.skills), hiddenSightRange(p.skills))).filter((f) => f.state === 'growing');
+  }
+
   /** The nearest growing flower, however far, if there is one. */
   nearestFlower(this: Sim, at: Vec2): Flower | undefined {
     let best: Flower | undefined;
@@ -168,7 +175,8 @@ export class FlowerRules extends OnSim {
     if (!target || target.state !== 'growing' || dist(p.pos, target.pos) > PICK_RANGE) {
       target = undefined;
       let bestD = Infinity;
-      for (const f of this.growingFlowers()) {
+      for (const f of this.near.flowers.within(p.pos, PICK_RANGE)) {
+        if (f.state !== 'growing') continue;
         const d = dist(p.pos, f.pos);
         if (d <= PICK_RANGE && d < bestD && this.canSee(p, f)) {
           target = f;
@@ -201,9 +209,8 @@ export class FlowerRules extends OnSim {
   trample(this: Sim) {
     for (const p of this.players) {
       if (p.ghost || this.aloft(p) || !this.isRushing(p) || len(p.vel) < WALK_SPEED + 0.3) continue;
-      for (const f of this.flowers) {
+      for (const f of this.near.flowers.within(p.pos, TRAMPLE_RADIUS)) {
         if (f.state !== 'growing' || f.hidden) continue;
-        if (!within(p.pos, f.pos, TRAMPLE_RADIUS)) continue;
         f.state = 'trampled';
         f.by = p.id;
         f.endedAt = this.time;

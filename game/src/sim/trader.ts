@@ -101,7 +101,7 @@ export class Trader {
     }
     if (sim.crates.every((c) => c.carrier === null)) return false;
     let best: Player | undefined;
-    for (const q of sim.players) if (this.robbable(q, ROB_SIGHT) && this.greed(sim.crateOf(q)!) && (!best || dist(q.pos, me.pos) < dist(best.pos, me.pos))) best = q;
+    for (const q of sim.playersNear(me.pos, ROB_SIGHT)) if (this.robbable(q, ROB_SIGHT) && this.greed(sim.crateOf(q)!) && (!best || dist(q.pos, me.pos) < dist(best.pos, me.pos))) best = q;
     if (!best) return false;
     this.prey = { id: best.id, until: sim.time + ROB_SECONDS };
     this.job = null;

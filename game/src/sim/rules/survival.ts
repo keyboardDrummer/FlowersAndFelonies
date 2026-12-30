@@ -64,7 +64,7 @@ export class SurvivalRules extends OnSim {
   stepGatherings(this: Sim) {
     for (const t of this.totems) {
       if (t.gatherUntil === undefined || this.time < t.gatherUntil) continue;
-      const members = this.players.filter((q) => !q.ghost && !q.bones && !q.quest && !this.aloft(q) && within(q.pos, t.pos, SURVIVAL_RANGE));
+      const members = this.playersNear(t.pos, SURVIVAL_RANGE).filter((q) => !q.ghost && !q.bones && !q.quest && !this.aloft(q));
       t.gatherUntil = undefined;
       t.gatherBy = undefined;
       if (!members.length) {

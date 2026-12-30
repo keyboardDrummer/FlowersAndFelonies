@@ -2,6 +2,8 @@
  * How much CPU the simulation and the bots take (nothing is drawn), and where it goes. Plays the same seeded games every time.
  * Usage: npm run profile:sim [-- zones, comma separated]   (default: start,average,warzone; also: mixed, which takes about ten times
  *   as long; each with as many bots as its public game)
+ *   SQUARES=16: a mixed world of that many squares instead of 4, with 40 players in each. The time per player should stay about the
+ *     same: if it grows with the map, something goes through everything there is (see sim/nearby.ts)
  *   SEED=5: another game; SECONDS=180: how long (game time) each lasts; TOP=25: how many functions to list, 0 for no profile
  *   PROFILE=dir: also saves the raw profiles there, for the Performance tab of Chrome or speedscope.app
  *
@@ -45,7 +47,9 @@ function hash(h, s) {
 const plain = (_, x) => (x instanceof Map || x instanceof Set ? [...x] : x === Infinity ? 'inf' : x);
 
 for (const id of zones) {
-  const zone = zoneOf(id);
+  const squares = Number(process.env.SQUARES ?? 0);
+  const whole = zoneOf(id);
+  const zone = squares && whole.strips ? { ...whole, strips: Array.from({ length: squares }, (_, i) => whole.strips[i % whole.strips.length]) } : whole;
   const bots = PUBLIC_PLAYERS * (zone.strips?.length ?? 1) - 1;
   const sim = new Sim(new World(seed, undefined, zone), seed + 1, worldOptionsFor(bots + 1));
   const ai = new AIDirector(sim, seed + 2);
@@ -78,7 +82,7 @@ for (const id of zones) {
     for (const k of ['players', 'time', 'events', 'rng', ...Object.keys(LISTS), ...KEPT]) h = hash(h, k + JSON.stringify(sim[k], plain));
     from = process.cpuUsage();
   }
-  console.log(`${id}, ${bots} bots, ${seconds} s: ${(cpu / steps).toFixed(2)} ms CPU a step; main thread ${((inAi + inStep) / steps).toFixed(2)} ms (bots ${(inAi / steps).toFixed(2)}, rules ${(inStep / steps).toFixed(2)}), slowest step ${slowest.toFixed(1)} ms; hash ${h.toString(16)}`);
+  console.log(`${id}, ${bots} bots, ${seconds} s: ${(cpu / steps).toFixed(2)} ms CPU a step; main thread ${((inAi + inStep) / steps).toFixed(2)} ms (bots ${(inAi / steps).toFixed(2)}, rules ${(inStep / steps).toFixed(2)}), ${((1000 * (inAi + inStep)) / steps / (bots + 1)).toFixed(1)} us a player, slowest step ${slowest.toFixed(1)} ms; hash ${h.toString(16)}`);
   if (!top) continue;
   const { profile } = await session.post('Profiler.stop');
   session.disconnect();

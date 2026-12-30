@@ -116,7 +116,7 @@ export class SneakRules extends OnSim {
     for (const q of this.players) {
       if (q.hideWidth === null) continue;
       const fresh = this.justHid.includes(q) && !this.isVeiled(q);
-      for (const v of this.players) {
+      for (const v of fresh ? this.players : this.playersNear(q.pos, SPOT_RANGE)) {
         if (v === q || v.watching[q.id] !== undefined) continue;
         if (this.inGaze(v, q)) {
           // Someone already in view who starts sneaking is not lost: they were watched all along.

@@ -91,6 +91,6 @@ export class Forager {
   /** Whether it sees someone else who may be after this mushroom. */
   private contested(m: Mushroom): boolean {
     const { sim, me } = this;
-    return sim.canSeeMushroom(me, m) && sim.players.some((q) => q !== me && !q.ghost && within(q.pos, m.pos, RIVAL) && sim.canSeePlayer(me, q));
+    return sim.canSeeMushroom(me, m) && sim.playersNear(m.pos, RIVAL).some((q) => q !== me && !q.ghost && sim.canSeePlayer(me, q));
   }
 }

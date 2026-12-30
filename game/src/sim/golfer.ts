@@ -124,7 +124,7 @@ export class Golfer {
         return c.tee;
       }
       this.atTee ??= sim.time;
-      const here = sim.players.filter((q) => q !== me && !q.ghost && within(q.pos, c.tee, 12)).length;
+      const here = sim.playersNear(c.tee, 12).filter((q) => q !== me && !q.ghost).length;
       input.interact = c.phase !== 'open' || sim.time - this.atTee > WAIT_AT_TEE || this.brain.crowd(`g${c.id}`, this.brain) <= here;
       return null;
     }
