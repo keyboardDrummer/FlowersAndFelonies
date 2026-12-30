@@ -86,7 +86,7 @@ import { priceText } from './shopkeeping';
 import { villages } from './sim/shops';
 import { ballPrompt } from './crystalBall';
 import { upkeepPrompt } from './waypoint';
-import { Weapon, weaponSpec, weaponWithArticle } from './sim/weapons';
+import { weaponSpec } from './sim/weapons';
 import { ZEPPELIN_HP } from './sim/zeppelin';
 import { ROAD_HALF_WIDTH } from './sim/roads';
 import { RoadPlan } from './roadPlan';
@@ -787,12 +787,6 @@ export class Hud {
     else if (sim.pickableMushroom(me)) prompt = `Hold <kbd>E</kbd> for ${MUSHROOM_PICK_TIME} s: pick the mushroom, <b>+${this.pickedMushroomPay()}</b>`;
     else if (sim.growingFlowers().some((f) => sim.canSee(me, f) && dist(f.pos, me.pos) <= 1.6))
       prompt = 'Hold <kbd>E</kbd>: pick';
-    else {
-      const threat = sim.players.find(
-        (o) => o !== me && !o.ghost && weaponSpec(o.item) && dist(o.pos, me.pos) < 18 && sim.canSeePlayer(me, o),
-      );
-      if (threat) prompt = `<span class="warn">Careful: ${escapeHtml(threat.name)} has ${weaponWithArticle(threat.item as Weapon)}</span>`;
-    }
     // What you stand at tells more than what goes on around you.
     const near = totem ?? nearQuestTotem ?? gathering;
     if (near) this.more = { page: 'quests', at: TOTEM_PLACES[near.kind] };
