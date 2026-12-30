@@ -4037,7 +4037,9 @@ export class BotBrain {
     const t = this.sim.time;
     // At the end of the path, but the goal (someone moving, say) is elsewhere by now: plan again soon.
     const arrived = this.path?.length === 1 && dist(p.pos, this.path[0]) < 0.3 && t - this.pathTime > 0.5;
-    if (!this.path || arrived || dist(this.pathGoal, goal) > 2.5 || t - this.pathTime > 5) {
+    // Far away, a rough plan will do: whoever it is after has moved on by the time it gets there. The closer it is, the more precise.
+    const far = dist(p.pos, goal);
+    if (!this.path || arrived || dist(this.pathGoal, goal) > Math.max(2.5, 0.1 * far) || t - this.pathTime > Math.max(5, Math.min(15, far / 10))) {
       let road = p.ghost ? null : this.sim.roads.route(p.pos, goal);
       if (road && this.sim.shutOnWay(p, road.points)) road = null;
       this.onRoad = !!road;
