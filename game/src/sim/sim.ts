@@ -3,6 +3,7 @@ import { COINS_PER_CROWN, CROWN_ROOM } from './crown';
 import { sanitizeWardrobe } from './cosmetics';
 import { COINS_PER_COW } from './cattle';
 import { COINS_PER_DEER } from './herding';
+import { ById, settle } from './layout';
 import {
   dist,
   Rng,
@@ -28,6 +29,8 @@ import {
   ghostOnly,
   GOLF_PAY,
   IDS,
+  ListName,
+  LISTS,
   MAX_KILL_LOOT,
   NewPlayer,
   OrderName,
@@ -122,6 +125,7 @@ export class Sim {
   /** What everything pays in each strip's zone (see World.strips). */
   private readonly pays: ReturnType<typeof payIn>[];
   readonly players: Player[] = [];
+  private readonly playersById = new ById<Player>();
   readonly results: GameResult[] = [];
   readonly events: SimEvent[] = [];
   private eventSeq = 0;
@@ -156,6 +160,8 @@ export class Sim {
     this.setUpUpkeep(seed);
     this.setUpCurses(seed, opts);
     this.setUpGolf(seed, opts);
+    settle(this);
+    for (const k of Object.keys(LISTS) as ListName[]) for (const x of this[k] as unknown[]) if (typeof x === 'object' && x) settle(x);
   }
 
   /** What everything pays at a spot: what its zone pays (see payIn). */
@@ -164,7 +170,8 @@ export class Sim {
   }
 
   addPlayer(p: NewPlayer): Player {
-    const player = this.newPlayer(this.nextPlayerId++, p);
+    const player = settle(this.newPlayer(this.nextPlayerId++, p));
+    for (const x of [player.pos, player.vel, player.skills, player.stats]) settle(x);
     this.players.push(player);
     return player;
   }
@@ -258,7 +265,7 @@ export class Sim {
   }
 
   player(id: number): Player | undefined {
-    return this.players.find((p) => p.id === id);
+    return this.playersById.in(this.players, id);
   }
 
   /** The id counters and event number: what another browser needs, besides the game state, to take over as host. */
@@ -376,7 +383,8 @@ export class Sim {
       p.input.senseFriends = undefined;
       p.input.use = false;
       p.input.jump = false;
-      for (const k of ORDER_NAMES) p.input[k] = undefined;
+      // (Only what is set: giving an input all these fields would turn it into the slow kind of object that JavaScript engines use as a dictionary.)
+      for (const k of ORDER_NAMES) if (p.input[k] !== undefined) p.input[k] = undefined;
     }
   }
 

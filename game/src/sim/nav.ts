@@ -54,6 +54,7 @@ export class NavGrid {
   /** The search (stamp) that is done with a cell. */
   private readonly closed: Uint32Array;
   private stamp = 0;
+  private readonly heap = new MinHeap();
 
   constructor(
     world: World,
@@ -85,8 +86,11 @@ export class NavGrid {
 
   private index(x: number, z: number) {
     const { nx, nz } = this;
-    const i = (((Math.round(x) + this.halfX) % nx) + nx) % nx;
-    const j = (((Math.round(z) + this.halfZ) % nz) + nz) % nz;
+    let i = Math.round(x) + this.halfX;
+    let j = Math.round(z) + this.halfZ;
+    // (Nearly always on the map already: the remainder of a division is slow.)
+    if (i < 0 || i >= nx) i = ((i % nx) + nx) % nx;
+    if (j < 0 || j >= nz) j = ((j % nz) + nz) % nz;
     return j * nx + i;
   }
 
@@ -105,10 +109,11 @@ export class NavGrid {
     const steps = Math.ceil(d / 0.5);
     const dx = wrapDX(b.x - a.x);
     const dz = wrapDZ(b.z - a.z);
+    const { blocked } = this;
     for (let s = 1; s <= steps; s++) {
       const t = s / steps;
       const c = this.index(a.x + dx * t, a.z + dz * t);
-      if (this.blocked[c] === 1) return false;
+      if (blocked[c] === 1) return false;
       const w = cells ? cells[c] : 0;
       if (w && (w < 0 || !shut || shut.has(w))) return false;
     }
@@ -140,7 +145,7 @@ export class NavGrid {
     const start = this.nearestFree(a, shut);
     const goal = this.nearestFree(b, shut);
     if (start < 0 || goal < 0) return null;
-    const { nx: n, nz, blocked } = this;
+    const { nx: n, nz, blocked, cost, g, from, seen, closed, heap } = this;
     const built = shut === null ? null : this.walls()?.cells;
     const stops = (c: number) => {
       if (blocked[c] === 1) return true;
@@ -151,15 +156,18 @@ export class NavGrid {
     const gx = goal % n;
     const gz = Math.floor(goal / n);
     const h = (x: number, z: number) => {
-      const dx = Math.abs(wrapDX(x - gx));
-      const dz = Math.abs(wrapDZ(z - gz));
-      return Math.max(dx, dz) + 0.414 * Math.min(dx, dz);
+      // (The short way around the map, like wrapDX and wrapDZ.)
+      let dx = x > gx ? x - gx : gx - x;
+      let dz = z > gz ? z - gz : gz - z;
+      if (dx > n - dx) dx = n - dx;
+      if (dz > nz - dz) dz = nz - dz;
+      return dx > dz ? dx + 0.414 * dz : dz + 0.414 * dx;
     };
-    this.stamp++;
-    const heap = new MinHeap();
-    this.g[start] = 0;
-    this.from[start] = -1;
-    this.seen[start] = this.stamp;
+    const stamp = ++this.stamp;
+    heap.clear();
+    g[start] = 0;
+    from[start] = -1;
+    seen[start] = stamp;
     heap.push(start, h(start % n, Math.floor(start / n)));
     let expanded = 0;
     let found = false;
@@ -169,26 +177,37 @@ export class NavGrid {
         found = true;
         break;
       }
-      if (this.closed[cur] === this.stamp) continue;
-      this.closed[cur] = this.stamp;
+      if (closed[cur] === stamp) continue;
+      closed[cur] = stamp;
       if (++expanded > maxExpand) break;
       const cx = cur % n;
-      const cz = Math.floor(cur / n);
+      const cz = (cur - cx) / n;
+      const gCur = g[cur];
+      const costCur = cost[cur];
+      const west = cx === 0 ? n - 1 : cx - 1;
+      const east = cx === n - 1 ? 0 : cx + 1;
+      // Whether it is blocked to the west and the east.
+      const w = stops(cz * n + west);
+      const e = stops(cz * n + east);
       for (let dz = -1; dz <= 1; dz++) {
+        const z = dz === 0 ? cz : dz < 0 ? (cz === 0 ? nz - 1 : cz - 1) : cz === nz - 1 ? 0 : cz + 1;
+        const row = z * n;
+        const ahead = dz !== 0 && stops(row + cx);
         for (let dx = -1; dx <= 1; dx++) {
-          if (!dx && !dz) continue;
-          const x = (cx + dx + n) % n;
-          const z = (cz + dz + nz) % nz;
-          const nb = z * n + x;
-          if (stops(nb)) continue;
-          // No cutting corners past blocked cells.
-          if (dx && dz && (stops(cz * n + x) || stops(z * n + cx))) continue;
-          const step = (dx && dz ? 1.414 : 1) * (this.cost[nb] + this.cost[cur]) * 0.5;
-          const ng = this.g[cur] + step;
-          if (this.seen[nb] === this.stamp && ng >= this.g[nb]) continue;
-          this.seen[nb] = this.stamp;
-          this.g[nb] = ng;
-          this.from[nb] = cur;
+          if (dx === 0) {
+            if (dz === 0 || ahead) continue;
+          } else if (dx < 0 ? w : e) {
+            // Blocked itself, or, going diagonally, it would cut a corner past a blocked cell.
+            continue;
+          } else if (ahead) continue;
+          const x = dx === 0 ? cx : dx < 0 ? west : east;
+          const nb = row + x;
+          const ng = gCur + (dx && dz ? 1.414 : 1) * (cost[nb] + costCur) * 0.5;
+          if (seen[nb] === stamp && ng >= g[nb]) continue;
+          if (dx && dz && stops(nb)) continue;
+          seen[nb] = stamp;
+          g[nb] = ng;
+          from[nb] = cur;
           heap.push(nb, ng + h(x, z));
         }
       }
@@ -301,24 +320,33 @@ export class WayField {
   }
 }
 
+/** What has the lowest key comes out first. It is used again for the next search, so that it needs no new memory. */
 class MinHeap {
-  private items: number[] = [];
-  private keys: number[] = [];
-  get size() {
-    return this.items.length;
+  size = 0;
+  private items = new Int32Array(4096);
+  private keys = new Float64Array(4096);
+  clear() {
+    this.size = 0;
+  }
+  private grow() {
+    const { items, keys } = this;
+    this.items = new Int32Array(items.length * 2);
+    this.items.set(items);
+    this.keys = new Float64Array(keys.length * 2);
+    this.keys.set(keys);
   }
   push(item: number, key: number) {
+    if (this.size === this.items.length) this.grow();
     const it = this.items;
     const ks = this.keys;
     // Room at the end; what is bigger on the way up moves down into it.
-    let i = it.length;
-    it.push(item);
-    ks.push(key);
+    let i = this.size++;
     while (i > 0) {
       const p = (i - 1) >> 1;
-      if (ks[p] <= key) break;
+      const kp = ks[p];
+      if (kp <= key) break;
       it[i] = it[p];
-      ks[i] = ks[p];
+      ks[i] = kp;
       i = p;
     }
     it[i] = item;
@@ -328,19 +356,17 @@ class MinHeap {
     const it = this.items;
     const ks = this.keys;
     const top = it[0];
-    const item = it.pop()!;
-    const key = ks.pop()!;
-    const n = it.length;
+    const n = --this.size;
     if (n > 0) {
+      const item = it[n];
+      const key = ks[n];
       let i = 0;
       for (;;) {
-        const l = i * 2 + 1;
-        const r = l + 1;
-        let m = i;
-        let min = key;
-        if (l < n && ks[l] < min) min = ks[(m = l)];
-        if (r < n && ks[r] < min) min = ks[(m = r)];
-        if (m === i) break;
+        let m = i * 2 + 1;
+        if (m >= n) break;
+        let min = ks[m];
+        if (m + 1 < n && ks[m + 1] < min) min = ks[++m];
+        if (min >= key) break;
         it[i] = it[m];
         ks[i] = min;
         i = m;
