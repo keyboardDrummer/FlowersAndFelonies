@@ -184,6 +184,7 @@ export class BikeRules extends OnSim {
         p.ride = null;
         p.vel = v(0, 0);
         p.pos = this.freeSpotBy(bike.pos, 0.9, bike.heading);
+        this.near.players.moved();
       }
     }
     this.updateStealth(p, dt);

@@ -72,7 +72,7 @@ export class BoneBot {
     const { sim, player: p } = this.brain;
     this.seen = [];
     if (p.ghost || !sim.curses.length) return;
-    for (const q of sim.players) if (q !== p && q.bones && within(p.pos, q.pos, NOTICES) && sim.canSeePlayer(p, q)) this.seen.push(q);
+    for (const q of sim.playersNear(p.pos, NOTICES)) if (q !== p && q.bones && sim.canSeePlayer(p, q)) this.seen.push(q);
     if (!this.seen.length) return;
     if (sim.time - this.last > FORGET) {
       this.first = sim.time;
@@ -138,7 +138,7 @@ export class BoneBot {
     const { sim, player: p } = this.brain;
     this.first = this.last = -Infinity;
     if (sim.isDown(p)) return null;
-    const people = sim.players.filter((q) => sim.catchable(q) && within(p.pos, q.pos, HUNT_RANGE) && sim.canGetTo(p, q.pos) && sim.canSeePlayer(p, q));
+    const people = sim.playersNear(p.pos, HUNT_RANGE).filter((q) => sim.catchable(q) && sim.canGetTo(p, q.pos) && sim.canSeePlayer(p, q));
     const armed = (q: Player) => kills(q.item);
     let best: Player | undefined;
     let least = Infinity;

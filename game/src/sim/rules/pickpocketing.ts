@@ -62,7 +62,7 @@ export class PickpocketRules extends OnSim {
     // What else E does here goes first.
     if (this.usableTotem(p) || this.servable(p) || this.takeableCrown(p)) return undefined;
     let best: { victim: Player; problem: string | null } | undefined;
-    for (const q of this.players) {
+    for (const q of this.playersNear(p.pos, STEAL_RANGE)) {
       if (q === p || q.ghost || q.bones || this.aloft(q) || !this.atPockets(p, q)) continue;
       const problem = this.stealProblem(p, q);
       if (!best || (best.problem && !problem) || (!best.problem === !problem && dist(p.pos, q.pos) < dist(p.pos, best.victim.pos)))

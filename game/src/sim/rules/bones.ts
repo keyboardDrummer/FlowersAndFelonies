@@ -182,7 +182,7 @@ export class BoneRules extends OnSim {
       }
       for (const s of this.players) {
         if (s.bones?.curse !== c.id || !this.canCatch(s)) continue;
-        for (const q of this.players) if (within(s.pos, q.pos, BONE_TOUCH) && this.catchable(q)) this.touch(c, s, q);
+        for (const q of this.playersNear(s.pos, BONE_TOUCH)) if (this.catchable(q)) this.touch(c, s, q);
       }
       const prey = this.players.some((q) => !q.bones && this.inCurse(c, q));
       if (c.thawAt !== null ? this.time >= c.thawAt || !prey : this.time >= c.since + BONE_PATIENCE) this.thaw(c);

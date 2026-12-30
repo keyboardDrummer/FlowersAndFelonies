@@ -177,7 +177,7 @@ export class PigeonRules extends OnSim {
   /** The hunt spot with a flock whose area a player is in, if any. */
   rangeOf(this: Sim, p: Player): ShootSpot | undefined {
     if (p.ghost) return undefined;
-    return this.ranges.find((r) => r.game && within(p.pos, r.arena.center, r.arena.radius + 4));
+    return this.near.rangesAt(p.pos, 4).find((r) => r.game);
   }
 
   /**
@@ -464,8 +464,8 @@ export class PigeonRules extends OnSim {
     for (const r of this.ranges) {
       const g = r.game;
       if (!g || g.leaving) continue;
-      for (const p of this.players) {
-        if (p.ghost || !within(p.pos, r.arena.center, r.arena.radius + STARTLE_SPRINT)) continue;
+      for (const p of this.playersNear(r.arena.center, r.arena.radius + STARTLE_SPRINT)) {
+        if (p.ghost) continue;
         const reach = this.isRushing(p) ? STARTLE_SPRINT : len(p.vel) > 1.5 ? STARTLE_WALK : 1.2;
         let startled: Pigeon | undefined;
         for (const id of g.pigeonIds) {
@@ -604,8 +604,12 @@ export class PigeonRules extends OnSim {
     const next = this.findShootSite(from.center, FLOCK_MOVE_MIN, far, r, region) ?? this.findShootSite(from.center, 40, far, r, region);
     if (!next) return;
     r.arena = next;
+    this.near.ranges.moved();
     for (const t of this.totems) {
-      if (dist(t.pos, next.center) < next.radius * 0.6) t.pos = this.findTotemSpot(undefined, this.rng, this.world.regionOf(t.pos));
+      if (dist(t.pos, next.center) < next.radius * 0.6) {
+        t.pos = this.findTotemSpot(undefined, this.rng, this.world.regionOf(t.pos));
+        this.near.totems.moved();
+      }
     }
   }
 

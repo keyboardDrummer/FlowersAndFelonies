@@ -35,6 +35,7 @@ import {
   isShackKind,
   isShop,
   isWaypoint,
+  MAX_BODY,
   seenByGhosts,
   Shack,
   SHACK_GAP,
@@ -166,18 +167,18 @@ export class ShackRules extends OnSim {
     const extra = extraRoom(what);
     const tooNear = kind === 'town' ? this.townSpotProblem(c) : kind === 'hovel' ? this.hovelSpotProblem(c) : null;
     if (tooNear) return tooNear;
-    if (isShop(kind) && this.shacks.some((s) => isShop(s.kind) && dist(s.pos, c) < SHACK_GAP)) return 'too close to another shack';
-    if (this.shacks.some((s) => dist(s.pos, c) < BUILDING_GAP + extra + extraRoom(s))) return 'too close to another building';
+    if (isShop(kind) && this.shacksNear(c, SHACK_GAP).some((s) => isShop(s.kind) && dist(s.pos, c) < SHACK_GAP)) return 'too close to another shack';
+    if (this.shacksNear(c, BUILDING_GAP + extra + MAX_BODY).some((s) => dist(s.pos, c) < BUILDING_GAP + extra + extraRoom(s))) return 'too close to another building';
     if (!isWaypoint(kind) && this.roads.on(c, shackRadius(what))) return 'a road is in the way';
     const markers = this.fields.map((h) => h.arena.center);
     // (Totems only ghosts can see do not count: that would give them away, and ghosts float through shacks.)
-    const totems = this.totems.filter((t) => t.readyAt <= this.time && !ghostOnly(t.kind)).map((t) => t.pos);
+    const totems = this.totemsNear(c, SHACK_GAP / 2 + extra).filter((t) => t.readyAt <= this.time && !ghostOnly(t.kind)).map((t) => t.pos);
     if (this.golfHere(c, shackRadius(what) + 3)) return 'a golf hole is here';
     if (this.wallNear(c, BUILD_CLEAR + extra + 1)) return 'too close to a wall';
     if ([...markers, ...totems].some((m) => dist(m, c) < SHACK_GAP / 2 + extra)) return 'too close to a totem';
     const clear = BUILD_CLEAR + extra;
     if (w.obstaclesNear(c, clear).length > 0) return 'something is in the way';
-    if (this.players.some((q) => q !== p && !q.ghost && dist(q.pos, c) < shackRadius(what) + PLAYER_RADIUS)) return 'someone is in the way';
+    if (this.playersNear(c, shackRadius(what) + PLAYER_RADIUS).some((q) => q !== p && !q.ghost && dist(q.pos, c) < shackRadius(what) + PLAYER_RADIUS)) return 'someone is in the way';
     let lo = w.groundAt(c);
     let hi = lo;
     for (let i = 0; i < 8; i++) {
@@ -191,7 +192,7 @@ export class ShackRules extends OnSim {
 
   /** Whether any shack stands this close to a point. */
   shackNear(this: Sim, c: Vec2, r: number): boolean {
-    return this.shacks.some((s) => dist(s.pos, c) < r);
+    return this.shacksNear(c, r).some((s) => dist(s.pos, c) < r);
   }
 
   /** Builds a shack in front of p, if they can pay for it and the ground there is clear. */

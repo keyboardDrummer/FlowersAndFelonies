@@ -105,7 +105,7 @@ export class DecorRules extends OnSim {
       if (within(d.pos, c, radius && other ? radius + other + PASSAGE : DECOR_GAP)) return 'too close to another decoration';
     }
     if (w.obstaclesNear(c, room).length) return 'something is in the way';
-    if (radius && this.players.some((q) => q !== p && !q.ghost && within(q.pos, c, radius + PLAYER_RADIUS))) return 'someone is in the way';
+    if (radius && this.playersNear(c, radius + PLAYER_RADIUS).some((q) => q !== p && !q.ghost)) return 'someone is in the way';
     let lo = w.terrainAt(c.x, c.z);
     let hi = lo;
     for (let i = 0; i < 4; i++) {

@@ -390,7 +390,7 @@ export class CombatRules extends OnSim {
   strike(this: Sim, p: Player, step = 0, stats?: { range: number; arc: number; minRange?: number }) {
     const range = stats?.range ?? (step === 2 ? SWORD_FINISHER_RANGE : SWORD_RANGE);
     const arc = stats?.arc ?? (step === 2 ? SWORD_FINISHER_ARC : SWORD_ARC);
-    for (const q of this.players) {
+    for (const q of this.playersNear(p.pos, range)) {
       if (q === p || !this.canBeHit(q)) continue;
       const deck = this.shareRide(p, q) && this.onLookout(p) && this.onLookout(q);
       if (!deck && (this.shareRide(p, q) || this.aloft(q) || this.aloft(p))) continue;
@@ -451,7 +451,7 @@ export class CombatRules extends OnSim {
         else if (this.shotNearPigeons(a)) gone = true;
         else if (this.shotHitsDeer(a, ground)) gone = true;
         else {
-          for (const q of this.players) {
+          for (const q of this.playersNear(a.pos, ARROW_HIT_RADIUS)) {
             if (q.id === a.owner || !this.canBeHit(q) || dist(q.pos, a.pos) > ARROW_HIT_RADIUS) continue;
             const shooter = this.player(a.owner);
             if (shooter && this.shareRide(shooter, q)) continue;

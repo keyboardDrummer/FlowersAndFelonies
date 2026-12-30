@@ -71,7 +71,7 @@ export class CrownRules extends OnSim {
 
   /** Who may be looking for the crown: everyone alive around its wearer, wherever that is. */
   crownSeekers(this: Sim, c: CrownSpot): Player[] {
-    return this.players.filter((p) => !p.ghost && !p.bones && p.id !== c.wearer && within(p.pos, c.pos, CROWN_HUNT));
+    return this.playersNear(c.pos, CROWN_HUNT).filter((p) => !p.ghost && !p.bones && p.id !== c.wearer);
   }
 
   /** The crown a player can take right now, if any: from the ground, or off the head of someone they see. */

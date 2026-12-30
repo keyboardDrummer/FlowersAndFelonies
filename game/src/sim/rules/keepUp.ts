@@ -10,7 +10,6 @@ import {
   sub,
   v,
   Vec2,
-  within,
   wrap,
 } from '../math';
 import { SHACK_GAP } from '../shacks';
@@ -119,7 +118,7 @@ export class KeepUpRules extends OnSim {
   /** The keep-up field whose post the player stands at, if it can hand out a ball now. */
   servable(this: Sim, p: Player): BallField | undefined {
     if (p.ghost || p.ride) return undefined;
-    return this.fields.find(
+    return this.near.fields.within(p.pos, BALL_SERVE_RANGE).find(
       (f) => f.reserve > 0 && this.time >= f.freeAt && dist(p.pos, f.arena.center) <= BALL_SERVE_RANGE,
     );
   }
@@ -127,7 +126,7 @@ export class KeepUpRules extends OnSim {
   /** The keep-up field a player is on (with some margin), if any. */
   fieldOf(this: Sim, p: Player): BallField | undefined {
     if (p.ghost) return undefined;
-    return this.fields.find((f) => within(p.pos, f.arena.center, f.arena.radius + 4));
+    return this.near.fieldsAt(p.pos, 4)[0];
   }
 
   /** Whether a player may touch the ball now: alive, and not the one who touched it last. */
@@ -190,6 +189,7 @@ export class KeepUpRules extends OnSim {
       if (!a) return;
       const from = f.arena.center;
       f.arena = a;
+      this.near.fields.moved();
       f.reserve = BALL_RESERVE;
       f.freeAt = this.time + BALL_DISPENSE_DELAY;
       this.log('post', `A keep-up post ran out of balls and moved ${Math.round(dist(from, a.center))} m`, 'info', [], a.center);
@@ -204,7 +204,7 @@ export class KeepUpRules extends OnSim {
     if (b.vy < 0) {
       let best: Player | undefined;
       let bestD = PLAYER_RADIUS + BALL_TOUCH_RADIUS;
-      for (const p of this.players) {
+      for (const p of this.playersNear(b.pos, bestD)) {
         // Only in the air, and one ball per jump.
         if (!this.canTouch(p, b) || p.jumpY < JUMP_MIN_HEIGHT || p.jumpTouched) continue;
         const d = dist(p.pos, b.pos);

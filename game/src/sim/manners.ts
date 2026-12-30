@@ -116,7 +116,7 @@ export class Manners {
 
   private visit(h: Player, place: Place, visits: Map<string, Visit>, brains: BotBrain[]) {
     const { sim } = this;
-    const others = sim.players.filter((q) => q !== h && !q.ghost && !sim.golfBallOf(q) && within(q.pos, place.center, place.radius)).length;
+    const others = sim.playersNear(place.center, place.radius).filter((q) => q !== h && !q.ghost && !sim.golfBallOf(q)).length;
     let visit = visits.get(place.key);
     if (!visit) {
       // A game that starts around someone, or a bloom that drifts over them, is not something they walked into.

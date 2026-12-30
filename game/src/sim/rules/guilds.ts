@@ -124,7 +124,7 @@ export class GuildRules extends OnSim {
   /** The guilds a player can join here: of the town whose square they stand at, and of the people around them. */
   guildsHere(this: Sim, p: Player): Guild[] {
     if (p.ghost || p.bones) return [];
-    const ids = new Set(this.players.filter((q) => q !== p && !q.ghost && !q.sneaking && within(q.pos, p.pos, MEMBER_REACH)).map((q) => q.guild));
+    const ids = new Set(this.playersNear(p.pos, MEMBER_REACH).filter((q) => q !== p && !q.ghost && !q.sneaking).map((q) => q.guild));
     ids.add(this.squareAt(p)?.guild);
     return this.guilds.filter((g) => ids.has(g.id) && g.id !== p.guild);
   }

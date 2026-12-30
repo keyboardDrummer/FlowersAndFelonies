@@ -478,8 +478,8 @@ export class WallRules extends OnSim {
       if (!g.gate) continue;
       const m = wallMiddle(g);
       let ajar = !!g.open;
-      for (const p of ajar ? [] : this.players) {
-        if (p.ghost || !within(p.pos, m, GATE_NOTICE + WALL_MAX / 2) || this.aloft(p)) continue;
+      for (const p of ajar ? [] : this.playersNear(m, GATE_NOTICE + WALL_MAX / 2)) {
+        if (p.ghost || this.aloft(p)) continue;
         const d = wallDist(g, p.pos);
         if ((g.ajar && d < GATE_CLEAR) || (d < GATE_NOTICE && (sideOf(g, p.pos) > 0 || this.belongsTo(p, g.center)))) {
           ajar = true;
@@ -527,6 +527,7 @@ export class WallRules extends OnSim {
       const out = this.nearestOpen(p.pos);
       if (!out) continue;
       p.pos = out;
+      this.near.players.moved();
       this.wallFrom.set(p.id, { ...out });
     }
   }

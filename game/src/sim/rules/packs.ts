@@ -6,7 +6,6 @@
  * each other, and they divide what they get for the buildings they bring down, but for their own. People and shops are found
  * together in villages, so that is where a pack goes: nothing else makes villages raid each other.
  */
-import { within } from '../math';
 import type { Shack } from '../shacks';
 import type { Sim } from '../sim';
 import { OnSim } from './onSim';
@@ -36,7 +35,7 @@ export class PackRules extends OnSim {
   /** Who stands at a devil totem, and would be in the pack if someone used it now. */
   packWaiting(this: Sim, t: Totem): Player[] {
     if (t.kind !== 'devil' || t.readyAt > this.time) return [];
-    return this.players.filter((q) => !q.ghost && !q.bones && !q.quest && !q.ride && within(q.pos, t.pos, PACK_RANGE));
+    return this.playersNear(t.pos, PACK_RANGE).filter((q) => !q.ghost && !q.bones && !q.quest && !q.ride);
   }
 
   /** p uses a devil totem: whoever stands there is a devil now. */
