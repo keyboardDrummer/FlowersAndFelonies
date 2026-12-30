@@ -283,7 +283,7 @@ export class Hud {
       } else if (e.code === 'KeyZ') this.setBuildMenu(!this.buildMenuOpen);
       else if (this.buildMenuOpen) {
         if (e.code === 'Escape') this.setBuildMenu(false);
-        const n = e.code === 'Minus' || e.code === 'NumpadSubtract' ? '-' : e.code === 'Equal' || e.code === 'NumpadAdd' ? '=' : e.code === 'KeyO' ? 'O' : e.code === 'KeyR' ? 'R' : /^(?:Digit|Numpad)([0-9])$/.exec(e.code)?.[1];
+        const n = e.code === 'Minus' || e.code === 'NumpadSubtract' ? '-' : e.code === 'Equal' || e.code === 'NumpadAdd' ? '=' : e.code === 'KeyO' ? 'O' : e.code === 'KeyR' ? 'R' : e.code === 'KeyI' ? 'I' : /^(?:Digit|Numpad)([0-9])$/.exec(e.code)?.[1];
         const b = n ? this.buildMenu.querySelector<HTMLButtonElement>(`button[data-key="${n}"]`) : null;
         if (b && !b.disabled) this.chooseBuild(b.dataset.kind as BuildChoice);
       }
@@ -369,7 +369,7 @@ export class Hud {
       `<div class="cell" data-about="${kind}"><button data-key="${key}" data-kind="${kind}"${coins < cost ? ' disabled' : ''}><kbd>${key}</kbd>${icon}<span class="label">${name}<span class="price">${price}</span></span></button></div>`;
     // One that comes in sizes says in its window how much it takes.
     const building = (s: AnyBuilding) =>
-      cell(s.key < 10 ? `${s.key}` : ['-', '=', 'R'][s.key - 10], s.id, buildingTag(s), shackName(s.id), s.sized ? 0 : s.cost, `${s.sized ? 'from ' : ''}◉ ${s.cost}${s.roads ? '+' : ''}`);
+      cell(s.key < 10 ? `${s.key}` : ['-', '=', 'R', 'I'][s.key - 10], s.id, buildingTag(s), shackName(s.id), s.sized ? 0 : s.cost, `${s.sized ? 'from ' : ''}◉ ${s.cost}${s.roads ? '+' : ''}`);
     const html =
       '<div class="title">Build <small><kbd>Z</kbd> closes</small></div><div class="grid">' +
       // (0 is for the decorations; the key after it for the tenth building.)
@@ -1429,12 +1429,13 @@ export class Hud {
       ctx.lineCap = 'butt';
     }
     // Buildings (for ghosts only the markets), each with the sign of its kind, and a white rim when it is yours.
-    for (const shack of sim.shacks) {
+    const bare = (s: Shack) => +shackSpec(s.kind).signBare;
+    for (const shack of [...sim.shacks].sort((a, b) => bare(b) - bare(a))) {
       if (me.ghost && !all && !seenByGhosts(shack.kind)) continue;
       const spec = shackSpec(shack.kind);
       const color = spec.signColor?.(shack) ?? spec.color;
       const mine = shack.owner === me.id;
-      drawIcon(ctx, onTile(spec.sign, color), tx(shack.pos.x), tz(shack.pos.z), spec.signSize * k, hex(color), mine ? '#fff' : '#000', mine ? 2 : 1);
+      drawIcon(ctx, spec.signBare ? spec.sign : onTile(spec.sign, color), tx(shack.pos.x), tz(shack.pos.z), spec.signSize * k, hex(color), mine ? '#fff' : '#000', mine ? 2 : 1);
     }
 
     // Crates that wait on a square, and those that lie about close by. (Never who carries one, unless all is shown.)

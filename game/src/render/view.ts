@@ -3221,7 +3221,7 @@ export class WorldView {
     for (const shack of this.sim.shacks) {
       live.add(shack.id);
       let hv = this.shackViews.get(shack.id);
-      const state = MODELS[shack.kind].state?.(shack) ?? shack.hp;
+      const state = MODELS[shack.kind].state?.(shack) ?? Math.ceil(shack.hp);
       if (hv && shack.hp !== hv.hp) {
         if (shack.hp < hv.hp) hv.hitAt = time;
         hv.hp = shack.hp;
@@ -3279,7 +3279,7 @@ export class WorldView {
       if (roof) roof.visible = me.ride?.vehicle !== towerRide(shack);
       if (roof && sign) sign.visible = roof.visible;
       // About to fall, it smokes.
-      if (shack.hp <= Math.max(1, shackHp(shack) * 0.1) && time - hv.smokeAt > 0.35 && dist(shack.pos, me.pos) < 60) {
+      if (shack.hp < shackHp(shack) && shack.hp <= Math.max(1, shackHp(shack) * 0.1) && time - hv.smokeAt > 0.35 && dist(shack.pos, me.pos) < 60) {
         hv.smokeAt = time;
         this.burst(shackBody(shack).pos, ground + 2, [0x3a3532, 0x57504b, 0x6f6862], 2, 1.1, -0.9, 2.2);
       }

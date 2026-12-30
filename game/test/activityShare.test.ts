@@ -47,6 +47,7 @@ describe.runIf(env.SHARE_ZONE)('what players do', () => {
     const sim = new Sim(new World(seed, undefined, { ...zoneOf(env.SHARE_ZONE), ...JSON.parse(env.ZONE ?? '{}') }), seed + 1, { ...worldOptionsFor(40), ...JSON.parse(env.GAMES ?? '{}') });
     const ai = new AIDirector(sim, seed + 2);
     if (env.CRATES === 'off') sim.crateEvery = Infinity;
+    if (env.HOVELS === 'off') ai.hovels.on = false;
     const human = populate(sim, ai, { humanName: 'H', humanSkills: { sight: 4, sixthSense: 4, running: 4 }, bots: 40 });
     sim.removePlayer(human.id);
     const n: Record<string, number> = { minutes: MEASURE / 60 };

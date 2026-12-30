@@ -72,6 +72,7 @@ import { bestShop, Keeper } from './keepers';
 import { Forager } from './forager';
 import { Golfer } from './golfer';
 import { Kiter } from './kiter';
+import { HovelLead } from './hovels';
 import { Mason, MasonLead } from './mason';
 import { Trader } from './trader';
 import {
@@ -88,6 +89,7 @@ import {
   PackLead,
   type Raid,
   RAID_ABREAST,
+  RAID_REACH,
   RAID_SIGHT,
 } from './raids';
 import { NavGrid } from './nav';
@@ -123,6 +125,7 @@ import type { Zone } from './zones';
 import { closestOn, wallMiddle, WallPiece } from './walls';
 import { bootSpec } from './boots';
 import {
+  hitsLeft,
   HORN_RANGE,
   isShop,
   REVIVER_REACH,
@@ -401,6 +404,8 @@ const SHOE_PATIENCE = 25;
 const SHOE_DETOUR = 80;
 /** A devil goes for a shack this close, unless someone to kill is at least this close. */
 const WRECK_RANGE = 60;
+/** Every hit that a building still takes is worth this many meters of walking to a devil who chooses one: about what it takes. */
+const HIT_COST = 3;
 const WRECK_IGNORE = 10;
 /** To a devil a shop behind a closed gate counts as this much further away (meters): about as long as the gate takes to break. */
 const BREAK_IN_COST = 60;
@@ -785,6 +790,7 @@ export class BotBrain {
   onBuild: (kind: ShackKind) => void = () => {};
   /** Which towns get walls: the same for all bots of a game. */
   masonLead!: () => MasonLead;
+  hovelLead!: () => HovelLead;
   /** Tells the director at once where this bot now heads, so bots choosing at the same moment do not all flock to one spot. */
   headsFor: (from: Goal | null, to: Goal | null) => void = () => {};
   /** Whether someone plays keep-up at a field: a human there, or a bot that has it as its goal (set by the director). */
@@ -2933,7 +2939,9 @@ export class BotBrain {
     const victim = this.pickVictim();
     const raid = p.quest?.kind === 'devil' ? this.raid : null;
     // (Whoever is still on the way when the first of them get there goes on.)
-    if (raid && (!raid.there || (raid.on && !within(p.pos, raid.target, WRECK_RANGE))) && !(victim?.seen && within(p.pos, victim.q.pos, RAID_SIGHT))) {
+    const marches = raid && (!raid.there || (raid.on && !within(p.pos, raid.target, WRECK_RANGE))) && !(victim?.seen && within(p.pos, victim.q.pos, RAID_SIGHT));
+    // (What it comes by on its way it does not leave standing.)
+    if (marches && !this.shackToWreck(RAID_REACH)) {
       this.search = null;
       this.march(input, raid);
       return;
@@ -2959,19 +2967,19 @@ export class BotBrain {
     this.engage(input, q);
   }
 
-  /** The nearest shack a devil could bring down for the reward: not its own, no waypoint (it pays too little to bother) or monument
+  /** The shack that takes a devil the least time to bring down for the reward, the walk included: not its own, no waypoint (it pays too little to bother) or monument
    * (far too many hits for the time it has), and only with a weapon that does harm. */
-  private shackToWreck(): Shack | undefined {
+  private shackToWreck(range = WRECK_RANGE): Shack | undefined {
     const p = this.player;
     const cls = weaponClass(p.item);
     if (cls !== 'blade' && !(cls === 'bow' && p.item !== 'slingshot')) return undefined;
     const pack = this.sim.packOf(p);
     let best: Shack | undefined;
     // (Behind a closed gate takes longer.)
-    const far = (s: Shack) => dist(p.pos, s.pos) + (this.sim.canGetTo(p, s.pos) ? 0 : BREAK_IN_COST);
+    const far = (s: Shack) => dist(p.pos, s.pos) + hitsLeft(s) * HIT_COST + (this.sim.canGetTo(p, s.pos) ? 0 : BREAK_IN_COST);
     for (const s of this.sim.shacks) {
       const d = dist(p.pos, s.pos);
-      if (shackSpec(s.kind).botsWreck && s.owner !== p.id && !(p.village && s.village === p.village) && !pack.some((q) => q.id === s.owner) && this.protecting?.shack !== s.id && d <= WRECK_RANGE && (!best || far(s) < far(best))) best = s;
+      if (shackSpec(s.kind).botsWreck && s.owner !== p.id && !(p.village && s.village === p.village) && !pack.some((q) => q.id === s.owner) && this.protecting?.shack !== s.id && d <= range && (!best || far(s) < far(best))) best = s;
     }
     return best;
   }
@@ -4076,6 +4084,7 @@ export class AIDirector {
   /** Where the packs of devils go. */
   readonly packs = new PackLead(this);
   readonly masons = new MasonLead(this);
+  readonly hovels = new HovelLead(this);
   /** Whether bots make and take contracts for each other (off: to measure what those do). */
   contractsOn = true;
 
@@ -4177,6 +4186,7 @@ export class AIDirector {
     brain.shortages = () => this.shortages[strip()] ?? [];
     brain.makesContracts = () => this.contractsOn;
     brain.masonLead = () => this.masons;
+    brain.hovelLead = () => this.hovels;
     brain.onBuild = (kind) => {
       const k = strip();
       if (this.shortages[k]) this.shortages[k] = this.shortages[k].filter((x) => x !== kind);
@@ -4208,6 +4218,7 @@ export class AIDirector {
       this.organizeGangs();
       this.packs.update();
       this.masons.update();
+      this.hovels.update();
       this.countShacks();
     }
     this.teamTimer -= dt;

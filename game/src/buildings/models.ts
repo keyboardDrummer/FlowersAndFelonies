@@ -7,6 +7,7 @@ import { SHACK_HP } from './building';
 import { cobblerModel } from './cobbler.model';
 import { revivalTotemModel } from './revivalTotem.model';
 import { crystalBallModel } from './crystalBall.model';
+import { hovelModel } from './hovel.model';
 import { ShackKind, shackSpec } from './index';
 import { marketModel } from './market.model';
 import {
@@ -33,6 +34,7 @@ export const MODELS: Record<ShackKind, BuildingModel> = {
   crystal: crystalBallModel,
   reviver: revivalTotemModel,
   fun: marketModel,
+  hovel: hovelModel,
   melee: smithyModel,
   monument: monumentModel,
   ranged: bowyerModel,
@@ -44,12 +46,12 @@ export const MODELS: Record<ShackKind, BuildingModel> = {
 };
 
 /** Any building in the state it is in, its front to +z. */
-export function buildBuilding(s: BuildingLook, hp = s.hp): THREE.Group {
+export function buildBuilding(s: BuildingLook, hp = Math.ceil(s.hp)): THREE.Group {
   return MODELS[s.kind].whole?.(s, hp) ?? buildShack(s.kind, hp);
 }
 
 /** The same for one that nothing glints on: still to be built, or fallen. */
-export function buildLifeless(s: BuildingLook, hp = s.hp): THREE.Group {
+export function buildLifeless(s: BuildingLook, hp = Math.ceil(s.hp)): THREE.Group {
   const group = buildBuilding(s, hp);
   for (const name of MODELS[s.kind].lifeless ?? []) group.getObjectByName(name)?.removeFromParent();
   return group;

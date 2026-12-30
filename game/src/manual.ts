@@ -75,6 +75,11 @@ import {
 import {
   BALL_COST,
   COINS_PER_SHACK,
+  HOVEL_COST,
+  HOVEL_SAVES,
+  HOVEL_UPKEEP,
+  HOVEL_UPKEEP_EVERY,
+  HOVELS_COUNT,
   REVIVER_COST,
   SHACK_COST,
   SHACK_GAP,
@@ -86,6 +91,7 @@ import {
   SHOP_UPKEEP,
   TOWN_BOOST,
   TOWN_COST,
+  TOWN_SHOP_HITS,
   UPKEEP_EVERY,
   UPKEEP_FREE,
   WATCHTOWER_COST,
@@ -243,7 +249,12 @@ import {
   mushroomNoticeRange,
   mushroomSightRange,
 } from './sim/mushrooms';
-import { buildingTag, pct, r1 } from './buildings/format';
+import {
+  buildingTag,
+  pct,
+  pct1,
+  r1,
+} from './buildings/format';
 import { iconTag } from './mapIcons';
 import { BLIND_SPOT_ANGLE } from './sim/constants';
 import {
@@ -470,7 +481,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <tr><td><kbd>G</kbd> (or <kbd>T</kbd>, then <kbd>4</kbd>)</td><td>Sense your friends: are they in this game, and which way.</td></tr>
         <tr><td><kbd>B</kbd>, then a number</td><td>Rituals: call for a duel with anyone or with a friend, stop looking for one,
         during a duel sense where your opponent is, or find the nearest devil or the way to a flower. Keep still while it lasts.</td></tr>
-        <tr><td><kbd>Z</kbd>, then <kbd>1</kbd>–<kbd>9</kbd></td><td>Build: a market, a smithy, a bowyer, a cobbler, a vehicle shop, a waypoint (for roads), a teleporter, a monument of yourself or a town square; <kbd>0</kbd> for decorations, <kbd>-</kbd> for a crystal ball, <kbd>=</kbd> for a watchtower, <kbd>O</kbd> for town walls and <kbd>R</kbd> for a revival totem. Then <kbd>F</kbd> or click places it,
+        <tr><td><kbd>Z</kbd>, then <kbd>1</kbd>–<kbd>9</kbd></td><td>Build: a market, a smithy, a bowyer, a cobbler, a vehicle shop, a waypoint (for roads), a teleporter, a monument of yourself or a town square; <kbd>0</kbd> for decorations, <kbd>-</kbd> for a crystal ball, <kbd>=</kbd> for a watchtower, <kbd>O</kbd> for town walls, <kbd>R</kbd> for a revival totem and <kbd>I</kbd> for a hovel. Then <kbd>F</kbd> or click places it,
         the mouse wheel or <kbd>Z</kbd> turns it (<kbd>Shift</kbd>+<kbd>Z</kbd>: the other way), and <kbd>X</kbd> cancels.</td></tr>
         <tr><td><kbd>Y</kbd></td><td>Close to a storm: put your kite up, or take it down (see <i>Storm kites</i>).</td></tr>
         <tr><td><kbd>Enter</kbd></td><td>Talk to your guild (see <i>Guilds</i>). <kbd>Enter</kbd> again sends it, <kbd>Esc</kbd> closes.</td></tr>
@@ -911,6 +922,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         What you ask on top of what the goods cost is yours, so ${pct(0.1)} dearer boots earn you well over half more on every pair. You cannot go below what the goods cost.</li>
         <li>Customers <b>weigh the price against the walk</b>. AI players do so too: a cheap shop draws them from further away, a dear one keeps only those who are close by.</li>
         <li>${VILLAGE_SHOPS} shops or more close together are a <b>village</b>. With a <b>town square</b> it gets a name, which whoever builds the square chooses, and its shops earn ${pct(TOWN_BOOST - 1)} more (see <i>Town squares</i>). The whole map, in a crystal ball, shows the towns, and how dear each village is.</li>
+        <li><b>Hovels</b>, the houses around the market square of a town, make its shops earn more (see <i>Hovels</i>). They are easy prey in a raid.</li>
         <li>Anyone can build in any village, next to a rival if they like. Shops of different kinds help each other, and a road brings people sooner.</li>
       </ul>
       <h4 id="trade" data-at="trade">${iconTag('crate')}Trade</h4>
@@ -935,11 +947,11 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
       </ul>
       <h4>Bringing one down</h4>
       <ul>
-        <li>A shack takes <b>${SHACK_HP} hits</b>, from any blade or arrow. After the first, planks are missing and it leans; after the second
-        it smokes and is about to fall. It does not mend.</li>
+        <li>A shack takes <b>${SHACK_HP} hits</b>, from any blade or arrow, and a shop in a town <b>${TOWN_SHOP_HITS}</b>. First planks are missing and it leans; when it
+        smokes, it is about to fall. It does not mend.</li>
         <li>During a <b>devil's quest</b>, bringing one down pays <b>+${COINS_PER_SHACK}</b>. Otherwise it pays nothing.</li>
         <li>You cannot harm your own. Its builder is told when someone damages it.</li>
-        <li><b>Lightning</b> from a storm burns a shop down with one bolt, whoever built it. Waypoints, teleporters, town squares, crystal balls, watchtowers, revival totems and monuments it does no harm. No building draws it away from another: pull the storm somewhere else, with kites (see <i>Storm kites</i>).</li>
+        <li><b>Lightning</b> from a storm burns a shop down with one bolt, whoever built it. Waypoints, teleporters, town squares, crystal balls, watchtowers, revival totems, hovels and monuments it does no harm. No building draws it away from another: pull the storm somewhere else, with kites (see <i>Storm kites</i>).</li>
         <li>The map shows which way each storm is heading.</li>
       </ul>
       ${SHACKS.map((b) => b.manual.section?.() ?? '').join('')}
@@ -1126,6 +1138,8 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <tr><td>Build a town square</td><td class="pts">−${TOWN_COST}</td></tr>
         <tr><td>Build a piece of town wall, or a gate</td><td class="pts">−${WALL_COST}, or −${GATE_COST}</td></tr>
         <tr><td>Upkeep of each piece of town wall</td><td class="pts">−1 every ${WALL_UPKEEP_EVERY / 60} minutes</td></tr>
+        <tr><td>Build a hovel</td><td class="pts">−${HOVEL_COST}</td></tr>
+        <tr><td>Upkeep of each hovel you built</td><td class="pts">−${HOVEL_UPKEEP} every ${HOVEL_UPKEEP_EVERY / 60} minutes</td></tr>
         <tr><td>Build a watchtower</td><td class="pts">−${WATCHTOWER_COST}</td></tr>
         <tr><td>Build a revival totem</td><td class="pts">−${REVIVER_COST}</td></tr>
         <tr><td>Someone else comes back to life at your revival totem</td><td class="pts">the price you set</td></tr>
@@ -1136,7 +1150,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <tr><td>Upkeep of each shop you built</td><td class="pts">−${SHOP_UPKEEP} a minute</td></tr>
         <tr><td>Upkeep of a waypoint, after the first ${UPKEEP_FREE / 60} minutes (paid ahead by anyone; what is not used comes back)</td><td class="pts">−1 every ${UPKEEP_EVERY} s</td></tr>
         <tr><td>Someone puts coins in your monument's donation box</td><td class="pts">what they give</td></tr>
-        <tr><td>Someone else buys at your shack</td><td class="pts">+${pct(SHACK_SHARE)} of the price (weapons ${pct(WEAPON_SHARE)}), more or less if you change your prices, and ${pct(TOWN_BOOST - 1)} more in a town</td></tr>
+        <tr><td>Someone else buys at your shack</td><td class="pts">+${pct(SHACK_SHARE)} of the price (weapons ${pct(WEAPON_SHARE)}), more or less if you change your prices, and ${pct(TOWN_BOOST - 1)} more in a town. For each hovel of the town (${HOVELS_COUNT} count) ${pct1(HOVEL_SAVES)} of the usual price on top</td></tr>
         <tr><th>Nothing</th><th></th></tr>
         <tr><td>Starting a game, serving a ball, trampling, dying, or a kill without a quest that pays for it</td><td class="pts">0</td></tr>
       </table>

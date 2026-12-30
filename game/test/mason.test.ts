@@ -12,6 +12,7 @@ import {
   dist,
   fromHeading,
   scale,
+  sub,
   v,
   Vec2,
   wrap,
@@ -112,7 +113,7 @@ describe('bots that build walls', () => {
     me.coins = 10000;
     run(PLAYERS_FIRST - 20);
     const o = sim.ringGaps(town)[0];
-    me.pos = wrap(add(wallMiddle(o), scale({ x: site.x - wallMiddle(o).x, z: site.z - wallMiddle(o).z }, 0.15)));
+    me.pos = wrap(add(wallMiddle(o), scale(sub(site, wallMiddle(o)), 0.15)));
     expect(sim.wallProblem(me, o)).toBeNull();
     sim.buildWall(me, o);
     expect(sim.walls.length).toBe(1);
