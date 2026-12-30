@@ -2,7 +2,7 @@
  * How many villages the start zone has, and how they compete (see balanceGuide.md), over many games.
  * Usage: npm run tune:villages [-- seeds, comma separated]   (JOBS=8: games at a time; VILLAGES=off: bots build where they
  * happen to be; ROADS=off: they lay no roads; DECOR=off: artists do not decorate;
- * CRATES=off: towns put out no crates; WALLS=open: every town gets a ring of walls with its gates open, WALLS=closed: with the gates closed to strangers, WALLS=off: bots build none in Frozen Hell either; MEASURE=600: seconds measured, instead of 1800)
+ * CRATES=off: towns put out no crates; WALLS=open: every town gets a ring of walls with its gates open, WALLS=closed: with the gates closed to strangers, WALLS=off: bots build none in Frozen Hell either; HOVELS=off: they build no hovels; HITS=3: shops in a town take that many hits; MEASURE=600: seconds measured, instead of 1800)
  */
 import { spawn } from 'node:child_process';
 
@@ -50,6 +50,19 @@ for (const kind of ['boots', 'fun', 'melee', 'ranged']) {
 }
 if (sum('sided'))
   console.log(`  packs: ${mean('pack packs').toFixed(1)} a game, of ${(sum('pack members') / Math.max(1, sum('pack packs'))).toFixed(1)} devils, ${pct(sum('pack big') / Math.max(1, sum('pack packs')))} of 3 or more; ${pct(sum('pack arrived') / Math.max(1, sum('pack raids')))} of the ${mean('pack raids').toFixed(1)} with somewhere to go got there; ${mean('packed').toFixed(1)} devils and ${mean('defending').toFixed(1)} defenders at a time; ${(sum('devilKills') / minutes).toFixed(1)} of ${(sum('kill') / minutes).toFixed(1)} kills a minute are by devils, ${(sum('villageKills') / minutes).toFixed(1)} of someone of another village; ${mean('ghosts').toFixed(0)} are ghosts; ${(sum('shackDown') / minutes).toFixed(2)} buildings lost a minute, ${(sum('devilWrecks') / minutes).toFixed(2)} to devils; ${mean('sided').toFixed(0)} of 40 belong to a village, the biggest has ${(sum('big') / Math.max(1, sum('sides'))).toFixed(0)} and the next ${(sum('second') / Math.max(1, sum('sides'))).toFixed(0)}`);
+if (sum('hovels')) {
+  // What all shops of its town earn more with each hovel, against what it costs and how long it stands.
+  const stood = sum('hovels') * (minutes / rs.length);
+  const gain = sum('hovelGain') / stood;
+  const life = stood / Math.max(1, sum('hovelsWrecked') + sum('hovelsOut'));
+  console.log(`  hovels: ${mean('hovels').toFixed(1)} standing, ${mean('hovelsInTown').toFixed(1)} of them by a town, for ${mean('goodTowns').toFixed(1)} towns of 3 shops or more; ${(sum('hovelsWrecked') / minutes).toFixed(3)} wrecked and ${(sum('hovelsOut') / minutes).toFixed(3)} fallen apart a minute; each lasts ${life.toFixed(1)} min and earns the shops of its town ${gain.toFixed(1)} a minute: profit after upkeep ${((gain - rs[0].hovelUpkeep) * life - rs[0].hovelCost).toFixed(0)}, paid back in ${(rs[0].hovelCost / (gain - rs[0].hovelUpkeep)).toFixed(0)} min`);
+}
+for (const [k, what] of [['raids', 'all'], ['small', '1 or 2 devils'], ['big', '3 or more'], ['hoveled', 'with hovels'], ['bare', 'without']]) {
+  const n = sum(`${k} n`);
+  if (n) console.log(`  raids on towns (${what}): ${n}, on ${(sum(`${k} shops`) / n).toFixed(1)} shops and ${(sum(`${k} hovels`) / n).toFixed(1)} hovels, took ${(sum(`${k} lost hovels`) / n).toFixed(2)} hovels, ${(sum(`${k} lost shops`) / n).toFixed(2)} shops and ${(sum(`${k} lost squares`) / n).toFixed(2)} squares each, nothing ${pct(sum(`${k} nothing`) / n)} of the time; after it ${pct(sum(`${k} stands`) / n)} still had a shop and ${pct(sum(`${k} village`) / n)} two or more`);
+}
+if (sum('devilWrecks')) console.log(`  devils bring down in 10 minutes: ${['hovel', 'townShop', 'town', 'otherShop', 'neutral', 'other'].map((k) => `${((10 * sum(`devils ${k}`)) / minutes).toFixed(2)} ${{ hovel: 'hovels', townShop: 'shops in a town', town: 'town squares', otherShop: 'other shops of players', neutral: 'neutral shops', other: 'other buildings' }[k]}`).join(', ')}`);
+console.log(`  players hold ${mean('coins').toFixed(0)} coins on average`);
 console.log(`  lightning: ${(sum('lightning') / minutes).toFixed(1)} bolts and ${(sum('struck') / minutes).toFixed(2)} deaths a minute, ${(sum('glass') / minutes).toFixed(2)} pieces of glass picked up; ${(sum('kite') / minutes).toFixed(2)} kites go up a minute`);
 for (const kind of ['light', 'big'])
   console.log(`  ${kind} storms: burn ${(sum(`burned ${kind}`) / minutes).toFixed(2)} shops a minute, are pulled ${pct(mean(`pulled ${kind}`))} of the time by ${(sum(`crew ${kind}`) / Math.max(1, sum(`crews ${kind}`))).toFixed(1)}, and have kites that do not move them ${pct(mean(`stuck ${kind}`))}; every 10 minutes they come over ${((10 * sum(`pulled over ${kind}`)) / minutes).toFixed(1)} shops while pulled and ${((10 * sum(`blown over ${kind}`)) / minutes).toFixed(1)} on the wind`);

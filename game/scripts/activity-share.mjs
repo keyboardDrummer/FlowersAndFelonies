@@ -1,6 +1,6 @@
 /**
  * What players do with their time in a zone, by danger, and what it earns them (see balanceGuide.md), over many games with 40 bots.
- * Usage: node scripts/activity-share.mjs [zone] [seeds, comma separated]   (JOBS=8: games at a time; MEASURE=600: seconds a game;
+ * Usage: node scripts/activity-share.mjs [zone] [seeds, comma separated]   (JOBS=8: games at a time; MEASURE=600: seconds a game; HOVELS=off: bots build none;
  * GAMES, ZONE and AS_RISKY: see test/activityShare.test.ts)
  */
 import { spawn } from 'node:child_process';

@@ -22,6 +22,8 @@ export const SHACK_RADIUS = 0.9;
 export const SHACK_HEIGHT = 2.6;
 /** Hits a shack takes: at the last one it comes down. */
 export const SHACK_HP = 3;
+/** Hits a shop takes in a town, where neighbors helped to build it: with a normal raid there is time for a few hovels and perhaps a shop. */
+export const TOWN_SHOP_HITS = 8;
 /** A shop's upkeep: its owner pays this many coins, this often (seconds), wherever they are. */
 export const SHOP_UPKEEP = 8;
 export const SHOP_UPKEEP_EVERY = 60;
@@ -90,6 +92,9 @@ export interface Building extends Measures {
   post?: { dist: number; angle: number };
   /** Whether it sells something: a player at it can press E, it keeps SHACK_GAP from other shops, its owner pays upkeep, and lightning burns it down. */
   shop: boolean;
+  /** Coins its owner pays, and how often (seconds), straight from their pocket, or it falls apart (see sim/rules/shops.ts); 0: none. */
+  dues: number;
+  duesEvery: number;
   /** Whether ghosts see and use it too. */
   ghosts: boolean;
   /** Whether roads can run to it. */
@@ -116,6 +121,8 @@ export interface Building extends Measures {
   sign: Icon;
   signSize: number;
   signColor?(s: Shack): number;
+  /** Whether there are many of them: on the map only the sign itself, in its colour, under those of the other buildings. */
+  signBare: boolean;
   /** The manual: how it looks and what it is for, and a section (or a whole page) of its own if it needs one. */
   manual: {
     look: string;
@@ -133,6 +140,7 @@ export const building = (b: Pick<Building, Told> & Partial<Building>): Building 
   hp: SHACK_HP,
   designed: false,
   signSize: 0.85,
+  signBare: false,
   upkeep: false,
   share: SHACK_SHARE,
   radius: SHACK_RADIUS,
@@ -141,8 +149,10 @@ export const building = (b: Pick<Building, Told> & Partial<Building>): Building 
   ghosts: false,
   roads: false,
   neutral: true,
+  dues: b.shop === false ? 0 : SHOP_UPKEEP,
   playersPer: Infinity,
   botsWreck: true,
   keepPlacing: false,
+  duesEvery: SHOP_UPKEEP_EVERY,
   ...b,
 });

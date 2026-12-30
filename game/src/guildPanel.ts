@@ -2,7 +2,7 @@ import { escapeHtml, hex } from './buildings/format';
 import { muted } from './chat';
 import { HumanInput } from './input';
 import { eBusyHere } from './shack';
-import { Shack } from './sim/shacks';
+import { HOVELS_COUNT, Shack } from './sim/shacks';
 import {
   cleanGuildName,
   Guild,
@@ -100,7 +100,7 @@ export class GuildPanel {
   private about(g: Guild, buttons: string) {
     const { sim, me } = this;
     const members = sim.guildMembers(g.id).sort((a, b) => Number(b.isHuman) - Number(a.isHuman) || a.name.localeCompare(b.name));
-    const towns = sim.guildTowns(g.id).map((s) => escapeHtml(s.town ?? ''));
+    const towns = sim.guildTowns(g.id).map((s) => `${escapeHtml(s.town ?? '')} (${sim.hovelsFor(s.town)} of ${HOVELS_COUNT} hovels)`);
     const row = (p: Player) =>
       `<li><i style="background:${hex(p.color)}"></i>${escapeHtml(p.name)}${p === me ? ' (you)' : ''}${p.isHuman && p !== me ? ` <button data-mute="${p.id}">${muted.has(p.id) ? 'Hear again' : 'Mute'}</button>` : ''}</li>`;
     return (

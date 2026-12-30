@@ -5,6 +5,7 @@
  */
 import { dist, Vec2, within } from './math';
 import {
+  HOVEL_SAVES,
   isShop,
   Shack,
   ShackKind,
@@ -19,16 +20,16 @@ export const PRICE_STEP = 0.05;
 const PRICE_FLOOR = 0.5;
 
 const tidy = (level: number) => Math.round(level * 100) / 100;
-/** The part of the usual price that the goods cost: the owner keeps what they ask on top of it. (So at the usual price, their share.) */
-export const goodsCost = (kind: ShackKind) => 1 - shackShare(kind);
-/** The lowest price level of a kind of shop: no lower than what the goods cost. */
+/** The part of the usual price that the goods cost, less with this many hovels: the owner keeps what they ask on top of it. (So at the usual price, their share.) */
+export const goodsCost = (kind: ShackKind, hovels = 0) => 1 - shackShare(kind) - hovels * HOVEL_SAVES;
+/** The lowest price level of a kind of shop: no lower than what the goods cost (without hovels, so that losing one changes no price). */
 export const priceMin = (kind: ShackKind) => tidy(Math.max(PRICE_FLOOR, Math.ceil((goodsCost(kind) - 1e-9) / PRICE_STEP) * PRICE_STEP));
 /** A price level (1: the usual prices) that a shop of this kind can have. */
 export const cleanLevel = (kind: ShackKind, level: number) => tidy(Math.min(PRICE_MAX, Math.max(priceMin(kind), Math.round(level / PRICE_STEP) * PRICE_STEP)));
 /** The price at this level of something that usually costs this much. */
 export const priceAt = (list: number, level: number) => Math.round(list * level);
 /** What the owner keeps of a sale: the price, less what the goods cost. */
-export const ownerCut = (kind: ShackKind, list: number, level: number) => Math.max(0, list * (level - goodsCost(kind)));
+export const ownerCut = (kind: ShackKind, list: number, level: number, hovels = 0) => Math.max(0, list * (level - goodsCost(kind, hovels)));
 
 /** Shops this close to each other (meters) belong together. */
 export const VILLAGE_LINK = 18;

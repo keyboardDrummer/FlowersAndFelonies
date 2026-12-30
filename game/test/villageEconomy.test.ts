@@ -11,15 +11,21 @@ import {
 } from '../src/sim/math';
 import { populate, worldOptionsFor } from '../src/sim/roster';
 import {
+  blowTo,
+  HOVEL_COST,
+  HOVEL_SAVES,
+  HOVEL_UPKEEP,
+  HOVEL_UPKEEP_EVERY,
   isShop,
   isWaypoint,
   Shack,
   SHACK_COST,
+  SHACK_HP,
   SHOP_UPKEEP,
   SHOP_UPKEEP_EVERY,
   TOWN_REACH,
 } from '../src/sim/shacks';
-import { VILLAGE_LINK, villages } from '../src/sim/shops';
+import { goodsCost, VILLAGE_LINK, villages } from '../src/sim/shops';
 import type { Crate } from '../src/sim/crates';
 import { Player, Sim } from '../src/sim/sim';
 import { stormPos, STORMS } from '../src/sim/storm';
@@ -50,6 +56,7 @@ describe.runIf(env.VILLAGES)('villages in the start zone', () => {
     if (env.CRATES === 'off') sim.crateEvery = Infinity;
     if (env.ROADS === 'off') for (const b of ai.brains) b.keeper.roads = false;
     if (env.WALLS === 'off') ai.masons.on = false;
+    if (env.HOVELS === 'off') ai.hovels.on = false;
     const ringed = env.WALLS === 'open' || env.WALLS === 'closed';
     // Every town with a shop walled in at once, for free, to see what walls do to a game.
     const wallUp = () => {
@@ -110,9 +117,40 @@ describe.runIf(env.VILLAGES)('villages in the start zone', () => {
       lightning(pos);
       bolt = undefined;
     };
+    /** The packs that got to a town, by group and town: what it had then, and what they brought down of it until their quest was over. */
+    const raids = new Map<string, { group: string; town: string; shops: number; hovels: number; size: number; lost: Partial<Record<string, number>> }>();
+    const shopsOf = (town: string) => sim.shacks.filter((s) => isShop(s.kind) && s.village === town).length;
+    const watchRaids = () => {
+      for (const [group, r] of ai.packs.raids) if (r.there && r.on && !raids.has(`${group} ${r.on}`) && shopsOf(r.on)) raids.set(`${group} ${r.on}`, { group, town: r.on, shops: shopsOf(r.on), hovels: sim.hovelsOf(r.on).length, size: r.members.length, lost: {} });
+      for (const [key, r] of raids) {
+        if (ai.packs.raids.has(r.group)) continue;
+        raids.delete(key);
+        if (!on) continue;
+        const { hovel = 0, town = 0, ...others } = r.lost;
+        const shops = Object.values(others).reduce((a: number, b) => a + (b ?? 0), 0);
+        for (const k of ['raids', r.size >= 3 ? 'big' : 'small', r.hovels ? 'hoveled' : 'bare']) {
+          add(`${k} n`);
+          add(`${k} shops`, r.shops);
+          add(`${k} hovels`, r.hovels);
+          add(`${k} lost hovels`, hovel);
+          add(`${k} lost shops`, shops);
+          add(`${k} lost squares`, town);
+          if (shopsOf(r.town)) add(`${k} stands`);
+          if (shopsOf(r.town) >= 2) add(`${k} village`);
+          if (!hovel && !shops) add(`${k} nothing`);
+        }
+      }
+    };
     const hitShack = sim.hitShack.bind(sim);
     sim.hitShack = (s, ...rest) => {
+      const [by] = rest;
+      // (HITS=3: shops in a town take that many hits, to see what it does. Bots that choose what to wreck do not know.)
+      if (env.HITS && by && isShop(s.kind) && s.village) s.hp += blowTo(s) - SHACK_HP / Number(env.HITS);
       hitShack(s, ...rest);
+      const raid = by?.quest?.kind === 'devil' ? raids.get(`${by.quest.group} ${s.village ?? s.town}`) : undefined;
+      if (raid && !sim.shacks.includes(s)) raid.lost[s.kind] = (raid.lost[s.kind] ?? 0) + 1;
+      if (on && s.kind === 'hovel' && !sim.shacks.includes(s)) add('hovelsWrecked');
+      if (on && by?.quest?.kind === 'devil' && !sim.shacks.includes(s)) add(`devils ${s.kind === 'hovel' || s.kind === 'town' ? s.kind : isShop(s.kind) ? (s.owner < 0 ? 'neutral' : s.village ? 'townShop' : 'otherShop') : 'other'}`);
       if (on && bolt && isShop(s.kind) && s.owner >= 0 && !sim.shacks.includes(s)) add(`burned ${bolt}`);
     };
     const log = sim.log.bind(sim);
@@ -173,7 +211,7 @@ describe.runIf(env.VILLAGES)('villages in the start zone', () => {
       for (const e of sim.events) {
         if (e.seq <= seq) continue;
         seq = e.seq;
-        if (on && e.type === 'upkeepOut') add(e.text.includes('waypoint') ? 'waypointsOut' : 'shopsOut');
+        if (on && e.type === 'upkeepOut') add(e.text.includes('waypoint') ? 'waypointsOut' : e.text.includes('hovel') ? 'hovelsOut' : 'shopsOut');
         if (!on || (e.type !== 'kill' && e.type !== 'shackDown')) continue;
         add(e.type);
         const [by, q] = e.involves.map((id) => sim.player(id));
@@ -184,6 +222,7 @@ describe.runIf(env.VILLAGES)('villages in the start zone', () => {
           if (by.village && q?.village && by.village !== q.village) add('villageKills');
         }
       }
+      if (i % 20 === 0) for (const p of sim.players) if (on) add('coins', p.coins / secs / 40);
       for (const b of ai.brains) {
         const to = tripOf(b);
         if (on && to && trips.get(b.player.id) !== to && !b.player.ghost) trip(b.player.pos, to);
@@ -192,6 +231,13 @@ describe.runIf(env.VILLAGES)('villages in the start zone', () => {
       }
       if (i % 20) continue;
       watchStorms();
+      watchRaids();
+      if (on) {
+        const hovels = sim.shacks.filter((s) => s.kind === 'hovel');
+        add('hovels', hovels.length / secs);
+        for (const h of hovels) if (h.village) add('hovelsInTown', 1 / secs);
+        add('goodTowns', sim.shacks.filter((s) => s.kind === 'town' && shopsOf(s.town!) >= 3).length / secs);
+      }
       if (on && (ringed || zone.war)) {
         add('walls', sim.walls.length / secs);
         add('gates', sim.walls.filter((w) => w.gate).length / secs);
@@ -276,6 +322,8 @@ describe.runIf(env.VILLAGES)('villages in the start zone', () => {
           add(`stood ${s.kind}`);
           add(`sales ${s.kind}`, s.sales - (was?.sales ?? 0));
           add(`earned ${s.kind}`, s.earned - (was?.earned ?? 0));
+          const hovels = sim.hovelsFor(s.village);
+          if (hovels) add('hovelGain', ((s.earned - (was?.earned ?? 0)) * hovels * HOVEL_SAVES) / (s.price - goodsCost(s.kind, hovels)));
           const v = vs.find((x) => x.shops.includes(s));
           if (v) sold.set(v.id, (sold.get(v.id) ?? 0) + s.sales - (was?.sales ?? 0));
         }
@@ -290,7 +338,7 @@ describe.runIf(env.VILLAGES)('villages in the start zone', () => {
     // (Over the whole game, warming up included.)
     for (const [k, x] of Object.entries(ai.packs.stats)) n[`pack ${k}`] = x;
     n.top = all[0] / Math.max(1, all.reduce((a, b) => a + b, 0));
-    console.log(`RESULT ${JSON.stringify({ ...n, minutes: secs / 60, cost: SHACK_COST, upkeep: (SHOP_UPKEEP * 60) / SHOP_UPKEEP_EVERY })}`);
+    console.log(`RESULT ${JSON.stringify({ ...n, minutes: secs / 60, cost: SHACK_COST, upkeep: (SHOP_UPKEEP * 60) / SHOP_UPKEEP_EVERY, hovelCost: HOVEL_COST, hovelUpkeep: (HOVEL_UPKEEP * 60) / HOVEL_UPKEEP_EVERY })}`);
     expect(n.shops).toBeGreaterThan(0);
   }, 900_000);
 });

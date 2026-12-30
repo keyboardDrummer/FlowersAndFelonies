@@ -10,7 +10,7 @@ import { weaponDisplay } from '../render/weapons';
 /** Materials, and what a model is put together with. */
 
 /** What shows on a building. */
-export type BuildingLook = Pick<Shack, 'kind' | 'hp' | 'ownerName'> & { monument?: MonumentLook };
+export type BuildingLook = Pick<Shack, 'kind' | 'hp' | 'ownerName'> & { monument?: MonumentLook; id?: number };
 
 /** How a building looks: see models.ts. */
 export interface BuildingModel {

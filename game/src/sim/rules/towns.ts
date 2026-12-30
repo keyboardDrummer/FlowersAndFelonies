@@ -37,11 +37,11 @@ export class TownRules extends OnSim {
     return this.townNames().some((n) => sameName(n, name)) ? 'there is a town of that name already' : null;
   }
 
-  /** Tells every shop which town it is in: whenever a shop or a town square comes or goes. */
+  /** Tells every shop and hovel which town it is in: whenever one of those or a town square comes or goes. */
   nameTowns(this: Sim) {
     for (const s of this.shacks) {
-      if (!isShop(s.kind)) continue;
-      const name = s.owner >= 0 ? townAt(this.shacks, s.pos)?.town : undefined;
+      if (!isShop(s.kind) && s.kind !== 'hovel') continue;
+      const name = s.kind === 'hovel' ? this.hovelTown(s.pos)?.town : s.owner >= 0 ? townAt(this.shacks, s.pos)?.town : undefined;
       if (name) s.village = name;
       else delete s.village;
     }

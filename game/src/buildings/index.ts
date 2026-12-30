@@ -2,6 +2,7 @@
 import { cobbler } from './cobbler';
 import { bowyer } from './bowyer';
 import { crystalBall } from './crystalBall';
+import { hovel } from './hovel';
 import { market } from './market';
 import { monument } from './monument';
 import { revivalTotem } from './revivalTotem';
@@ -17,6 +18,7 @@ export type ShackKind =
   | 'boots'
   | 'crystal'
   | 'fun'
+  | 'hovel'
   | 'melee'
   | 'monument'
   | 'ranged'
@@ -42,6 +44,7 @@ const ALL: AnyBuilding[] = [
   crystalBall,
   watchtower,
   revivalTotem,
+  hovel,
 ];
 
 /** Every building, as the building menu has them. */

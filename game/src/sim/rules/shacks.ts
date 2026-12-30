@@ -22,12 +22,15 @@ import {
   RoadNet,
 } from '../roads';
 import {
+  blowTo,
   BUILD_CLEAR,
   BUILD_DIST,
   BUILD_SLOPE,
   BUILDING_GAP,
   BuildOrder,
   cleanFee,
+  duesEvery,
+  duesOf,
   extraRoom,
   isShackKind,
   isShop,
@@ -43,7 +46,6 @@ import {
   ShackKind,
   shackRadius,
   shackSpec,
-  SHOP_UPKEEP_EVERY,
   UPKEEP_FREE,
 } from '../shacks';
 import type { Sim, SimOptions } from '../sim';
@@ -90,7 +92,7 @@ function mendShack(x: Partial<Shack>, sim: Sim): Shack | undefined {
   s.hp = Math.min(s.hp, hp);
   if (kind === 'town') s.town = cleanTownName(x.town) || sim.freeTownName(x.id! % 1);
   // Upkeep that the kind did not have yet starts now, and one it has no more ends.
-  if (isShop(kind)) s.dueAt ??= sim.time + SHOP_UPKEEP_EVERY;
+  if (duesOf(kind)) s.dueAt ??= sim.time + duesEvery(kind);
   if (shackSpec(kind).upkeep) s.upkeepAt ??= sim.time + UPKEEP_FREE;
   else delete s.upkeepAt;
   return s;
@@ -162,7 +164,7 @@ export class ShackRules extends OnSim {
     const w = this.world;
     const what = { kind, monument };
     const extra = extraRoom(what);
-    const tooNear = kind === 'town' ? this.townSpotProblem(c) : null;
+    const tooNear = kind === 'town' ? this.townSpotProblem(c) : kind === 'hovel' ? this.hovelSpotProblem(c) : null;
     if (tooNear) return tooNear;
     if (isShop(kind) && this.shacks.some((s) => isShop(s.kind) && dist(s.pos, c) < SHACK_GAP)) return 'too close to another shack';
     if (this.shacks.some((s) => dist(s.pos, c) < BUILDING_GAP + extra + extraRoom(s))) return 'too close to another building';
@@ -253,9 +255,9 @@ export class ShackRules extends OnSim {
     if (isWaypoint(kind)) ({ pos, turn } = waypointAt(pos, turn));
     const s: Shack = { id: this.nextShackId++, kind, pos: wrap(pos), turn, hp: shackHp({ kind, monument }), owner: owner?.id ?? -1, ownerName: owner?.name ?? 'Someone', sales: 0, earned: 0, price: 1, ...(links.length ? { links } : {}), ...(monument ? { monument } : {}), ...(kind === 'town' ? { town: town ?? this.freeTownName(this.shackRng.next()) } : {}) };
     this.shacks.push(s);
-    if (isShop(kind) || kind === 'town') this.nameTowns();
+    if (isShop(kind) || kind === 'town' || kind === 'hovel') this.nameTowns();
     if (shackSpec(kind).upkeep) s.upkeepAt = this.time + UPKEEP_FREE;
-    if (isShop(kind)) s.dueAt = this.time + SHOP_UPKEEP_EVERY;
+    if (duesOf(kind)) s.dueAt = this.time + duesEvery(kind);
     return s;
   }
 
@@ -266,7 +268,7 @@ export class ShackRules extends OnSim {
   hitShack(this: Sim, s: Shack, by: Player | undefined, weapon?: Weapon) {
     if (by && by.id === s.owner) return;
     if (!by && !weapon && !isShop(s.kind)) return;
-    s.hp = by || weapon ? s.hp - 1 : 0;
+    s.hp = by || weapon ? s.hp - blowTo(s) : 0;
     const what = shackSpec(s.kind).name.toLowerCase();
     const name = s.owner < 0 ? `an old ${what}` : `${s.ownerName}'s ${what}`;
     // No one and no weapon: lightning.
