@@ -226,4 +226,28 @@ describe('a pack of devils', () => {
     }
     expect(Math.min(...left())).toBeLessThan(2);
   });
+
+  it('of bots brings buildings down together without striking each other', () => {
+    // (With a great axe it now and then still goes wrong: a swing takes long, and someone walks into it.)
+    for (const weapon of ['sword', 'longbow'] as const) {
+      const { sim, shops } = setup();
+      const ai = new AIDirector(sim, 6);
+      const packmates = Array.from({ length: 4 }, (_, i) => {
+        const p = sim.addPlayer({ name: `p${i}`, color: 0, skills, pos: wrap(add(shops[0].pos, v(Math.sin(i * 0.5) * 4, Math.cos(i * 0.5) * 4))) });
+        p.carried = p.item = weapon;
+        p.coins = 90;
+        ai.add(p, { aggression: 1, teamwork: 0.9, creativity: 0 });
+        return p;
+      });
+      pack('raid', ...packmates);
+      let deaths = 0;
+      const kill = sim.kill.bind(sim);
+      sim.kill = (q, by, ...rest) => {
+        if (by && packmates.includes(by) && packmates.includes(q)) deaths++;
+        kill(q, by, ...rest);
+      };
+      wait(sim, 40, () => ai.update(DT));
+      expect([weapon, deaths, sim.shacks.includes(shops[0])]).toEqual([weapon, 0, false]);
+    }
+  }, 30_000);
 });
