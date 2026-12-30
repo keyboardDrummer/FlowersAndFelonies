@@ -15,6 +15,7 @@ import {
   HOVEL_COST,
   HOVEL_UPKEEP,
   HOVEL_UPKEEP_EVERY,
+  HOVELS_HOME,
   hovelSaves,
   isShop,
   isWaypoint,
@@ -343,14 +344,16 @@ describe.runIf(env.VILLAGES)('villages in the start zone', () => {
         }
         for (const t of sim.shacks) {
           if (t.kind !== 'town' || !shopsOf(t.town!)) continue;
-          const by = `by ${partnersOf(t)}`;
-          const there = shops.filter((s) => s.village === t.town);
-          add(`${by} time`);
-          add(`${by} hovels`, sim.hovelsOf(t.town).length);
-          add(`${by} shops`, there.length);
-          add(`${by} kinds`, new Set(there.map((s) => s.kind)).size);
-          add(`${by} middle`, dist(t.pos, sim.world.middleOf(sim.world.stripAt(t.pos))));
-          for (const s of there) add(`${by} earned`, s.earned - (had.get(s.id)?.earned ?? 0));
+          // (By how many towns it trades with, and by whether it is a big one.)
+          for (const by of [`by ${partnersOf(t)}`, sim.hovelsAtWork(t.town) > HOVELS_HOME ? 'by big' : 'by small']) {
+            const there = shops.filter((s) => s.village === t.town);
+            add(`${by} time`);
+            add(`${by} hovels`, sim.hovelsOf(t.town).length);
+            add(`${by} shops`, there.length);
+            add(`${by} kinds`, new Set(there.map((s) => s.kind)).size);
+            add(`${by} middle`, dist(t.pos, sim.world.middleOf(sim.world.stripAt(t.pos))));
+            for (const s of there) add(`${by} earned`, s.earned - (had.get(s.id)?.earned ?? 0));
+          }
         }
         for (const s of shops) {
           const was = had.get(s.id);

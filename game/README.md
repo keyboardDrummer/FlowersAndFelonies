@@ -498,7 +498,7 @@ The houses of a town, close around its market square.
 | Coming down | One hit; lightning does it no harm. A devil gets 20 |
 | Without a town square | It does nothing, until there is a new one close enough |
 | On the map | Little roofs, under the signs of the other buildings |
-| Bots | For a town with two shops or more, as many as it has work for, after leaving the place open for 3 minutes, also that of each hovel that was lost (`src/sim/hovels.ts`). They build in rows around the shops. In a town where eight or more work for others, bots build one of every kind of shop, also if there are enough elsewhere |
+| Bots | For a town with two shops or more, as many as it has work for, after leaving the place open for 3 minutes, also that of each hovel that was lost (`src/sim/hovels.ts`). They build in rows around the shops. In a town where five or more work for others (so with two towns to trade with), bots build one of every kind of shop, also if there are enough elsewhere |
 
 Nothing forbids or prevents that a raid takes the shops too. But hovels stand around them and come down with one blow, a shop in a town takes eight, and devils pick what
 costs them the least time. The *Hovels and a raid* playtest shows it.

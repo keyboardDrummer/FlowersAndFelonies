@@ -62,11 +62,11 @@ if (sum('hovels')) {
   const life = stood / Math.max(1, sum('hovelsWrecked') + sum('hovelsOut'));
   console.log(`  hovels: ${mean('hovels').toFixed(1)} standing, ${mean('hovelsInTown').toFixed(1)} of them by a town, for ${mean('goodTowns').toFixed(1)} towns of 3 shops or more; ${(sum('hovelsWrecked') / minutes).toFixed(3)} wrecked and ${(sum('hovelsOut') / minutes).toFixed(3)} fallen apart a minute; each lasts ${life.toFixed(1)} min and earns ${gain.toFixed(1)} a minute (${(sum('makers') / stood).toFixed(1)} of it for goods, the rest for the shops of its town): profit after upkeep ${((gain - rs[0].hovelUpkeep) * life - rs[0].hovelCost).toFixed(0)}, paid back in ${(rs[0].hovelCost / (gain - rs[0].hovelUpkeep)).toFixed(0)} min`);
 }
-for (const k of [0, 1, 2, 3, 4]) {
+for (const k of [0, 1, 2, 3, 4, 'small', 'big']) {
   const n = sum(`by ${k} time`);
   if (!n) continue;
   const each = (what) => sum(`by ${k} ${what}`) / n;
-  console.log(`  towns that trade with ${k === 4 ? '4 or more' : k} others: ${(n / 60 / minutes).toFixed(2)} at a time, ${each('middle').toFixed(0)} m from the middle, with ${each('hovels').toFixed(1)} hovels, ${each('shops').toFixed(1)} shops of ${each('kinds').toFixed(1)} kinds that earn ${(each('earned') * 60).toFixed(0)} a minute, ${((each('earned') * 60) / Math.max(0.01, each('shops'))).toFixed(0)} each; ${(each('sold') * 60).toFixed(2)} of its crates are sold a minute, which pays its hovels ${(each('goods') * 60).toFixed(0)}`);
+  console.log(`  ${typeof k === 'string' ? `${k} towns (${k === 'big' ? 'more hovels at work for others than any town does well with' : 'the others'})` : `towns that trade with ${k === 4 ? '4 or more' : k} others`}: ${(n / 60 / minutes).toFixed(2)} at a time, ${each('middle').toFixed(0)} m from the middle, with ${each('hovels').toFixed(1)} hovels, ${each('shops').toFixed(1)} shops of ${each('kinds').toFixed(1)} kinds that earn ${(each('earned') * 60).toFixed(0)} a minute, ${((each('earned') * 60) / Math.max(0.01, each('shops'))).toFixed(0)} each${typeof k === 'string' ? '' : `; ${(each('sold') * 60).toFixed(2)} of its crates are sold a minute, which pays its hovels ${(each('goods') * 60).toFixed(0)}`}`);
 }
 for (const [k, what] of [['raids', 'all'], ['small', '1 or 2 devils'], ['big', '3 or more'], ['hoveled', 'with hovels'], ['bare', 'without']]) {
   const n = sum(`${k} n`);

@@ -32,6 +32,7 @@ import {
   BOT_BALL_FEE,
   BUILD_DIST,
   BuildOrder,
+  HOVELS_HOME,
   isShop,
   isWaypoint,
   Shack,
@@ -216,8 +217,8 @@ const UPKEEP_PAY = 30;
 /** It also pays for the waypoints of others that are joined to its square, at most this far from there. */
 const UPKEEP_FAR = 70;
 
-/** A town where this many hovels work for others is a city: bots build one of every kind of shop there. That takes two towns to trade with. */
-const CITY_HOVELS = 8;
+/** A town where this many hovels work for others is a big one: more than any town does well with, so that takes two towns to trade with. Bots build one of every kind of shop there. */
+const CITY_HOVELS = HOVELS_HOME + 1;
 
 interface Errand {
   /** Where it will stand, and the way it faces (its front will face the bot). */
