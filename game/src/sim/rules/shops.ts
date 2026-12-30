@@ -5,10 +5,10 @@
  * Hovels have an upkeep like that too, only less.
  */
 import {
+  duesEvery,
   duesOf,
   shackSpec,
   SHOP_GRACE,
-  SHOP_UPKEEP_EVERY,
 } from '../shacks';
 import { cleanLevel, priceAt } from '../shops';
 import type { Sim } from '../sim';
@@ -39,7 +39,7 @@ export class ShopRules extends OnSim {
       const owner = this.account(s.owner);
       if (owner && owner.coins >= dues) {
         owner.coins -= dues;
-        s.dueAt = this.time + SHOP_UPKEEP_EVERY;
+        s.dueAt = this.time + duesEvery(s.kind);
         delete s.fallsAt;
         continue;
       }

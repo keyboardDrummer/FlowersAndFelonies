@@ -92,8 +92,9 @@ export interface Building extends Measures {
   post?: { dist: number; angle: number };
   /** Whether it sells something: a player at it can press E, it keeps SHACK_GAP from other shops, its owner pays upkeep, and lightning burns it down. */
   shop: boolean;
-  /** Coins its owner pays every SHOP_UPKEEP_EVERY, straight from their pocket, or it falls apart (see sim/rules/shops.ts); 0: none. */
+  /** Coins its owner pays, and how often (seconds), straight from their pocket, or it falls apart (see sim/rules/shops.ts); 0: none. */
   dues: number;
+  duesEvery: number;
   /** Whether ghosts see and use it too. */
   ghosts: boolean;
   /** Whether roads can run to it. */
@@ -120,6 +121,8 @@ export interface Building extends Measures {
   sign: Icon;
   signSize: number;
   signColor?(s: Shack): number;
+  /** Whether there are many of them: on the map only the sign itself, in its colour, under those of the other buildings. */
+  signBare: boolean;
   /** The manual: how it looks and what it is for, and a section (or a whole page) of its own if it needs one. */
   manual: {
     look: string;
@@ -137,6 +140,7 @@ export const building = (b: Pick<Building, Told> & Partial<Building>): Building 
   hp: SHACK_HP,
   designed: false,
   signSize: 0.85,
+  signBare: false,
   upkeep: false,
   share: SHACK_SHARE,
   radius: SHACK_RADIUS,
@@ -149,5 +153,6 @@ export const building = (b: Pick<Building, Told> & Partial<Building>): Building 
   playersPer: Infinity,
   botsWreck: true,
   keepPlacing: false,
+  duesEvery: SHOP_UPKEEP_EVERY,
   ...b,
 });

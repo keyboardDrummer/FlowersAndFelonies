@@ -16,11 +16,12 @@ import {
 import {
   HOVEL_COST,
   HOVEL_FAR,
-  HOVEL_NEAR,
+  HOVEL_GAP,
   HOVELS_COUNT,
   isShop,
   Shack,
 } from './shacks';
+import { SQUARE } from './keepers';
 import type { Player, Sim } from './sim';
 
 /** A town does well with this many shops. */
@@ -31,10 +32,10 @@ export const HOVEL_WAIT = 180;
 const KEEPS = 250;
 /** It comes to build from this far (meters). */
 const COMES = 80;
-/** It looks at so many spots. */
-const TRIES = 24;
-/** Another hovel further away than this makes no difference to where the next one goes (meters). */
-const SPREAD = 45;
+/** The rows it builds in, by how far they are from the middle of the square (meters): there is room for the shops in front of the first. */
+const ROWS = [SQUARE + HOVEL_GAP + 0.5, SQUARE + 2 * HOVEL_GAP + 0.7, HOVEL_FAR - 0.1];
+/** So many spots it looks at in each. */
+const SPOTS = 60;
 
 interface Town {
   /** Since when it does well. */
@@ -80,20 +81,21 @@ export class HovelLead {
     return sim.hovelsOf(square.town).length + coming + t.lost.length < HOVELS_COUNT;
   }
 
-  /** The town that this bot could build a hovel for, and where: on the side with the fewest, and not too long a walk. */
+  /** The town that this bot could build a hovel for, and where: as close to the square as there is room. */
   place(me: Player, rng: Rng): { spot: Vec2; square: Shack } | undefined {
     const { sim } = this.director;
     if (!this.on || me.coins < HOVEL_COST + KEEPS) return undefined;
     const square = sim.shacks.find((s) => s.kind === 'town' && within(s.pos, me.pos, COMES) && this.wanted(s) && sim.belongsTo(me, s.pos));
     if (!square) return undefined;
+    // In rows around the square, the inner one first, next to a house that is there already: so there is room for the most, with streets between the rows.
     const others = sim.hovelsOf(square.town);
-    let best: { spot: Vec2; score: number } | undefined;
-    for (let i = 0; i < TRIES; i++) {
-      const spot = wrap(add(square.pos, scale(fromHeading(rng.range(0, 2 * Math.PI)), rng.range(HOVEL_NEAR + 0.5, HOVEL_FAR - 0.5))));
-      const score = Math.min(SPREAD, ...others.map((s) => dist(s.pos, spot))) - 0.5 * dist(spot, me.pos);
-      if ((best && score <= best.score) || !this.fits(sim, me, spot)) continue;
-      best = { spot, score };
-    }
+    const spots = ROWS.flatMap((far, row) =>
+      Array.from({ length: SPOTS }, (_, i) => {
+        const spot = wrap(add(square.pos, scale(fromHeading(((i + rng.next()) / SPOTS) * 2 * Math.PI), far)));
+        return { spot, score: row * 100 + Math.min(30, ...others.map((s) => dist(s.pos, spot))) + 0.2 * dist(spot, me.pos) };
+      }),
+    );
+    const best = spots.sort((a, b) => a.score - b.score).find((s) => this.fits(sim, me, s.spot));
     return best && { spot: best.spot, square };
   }
 

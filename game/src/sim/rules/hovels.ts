@@ -1,6 +1,7 @@
-/** Hovels: cheap buildings on the outskirts of a town that make the goods in its shops cheaper (their numbers are in ../../buildings/hovel.ts). */
+/** Hovels: the houses around the square of a town, which make the goods in its shops cheaper (their numbers are in ../../buildings/hovel.ts). */
 import { dist, Vec2 } from '../math';
 import {
+  HOVEL_CLEAR,
   HOVEL_FAR,
   HOVEL_GAP,
   HOVEL_NEAR,
@@ -38,11 +39,12 @@ export class HovelRules extends OnSim {
     return Math.min(HOVELS_COUNT, this.hovelsOf(town).length);
   }
 
-  /** Why no hovel can stand here, in a few words; null when one can (as far as the town and other hovels are concerned). */
+  /** Why no hovel can stand here, in a few words; null when one can (as far as the town, and room to walk around it, are concerned). */
   hovelSpotProblem(this: Sim, c: Vec2): string | null {
     const town = this.hovelTown(c);
-    if (!town) return `it stands ${HOVEL_NEAR} to ${HOVEL_FAR} m from a town square`;
-    if (dist(town.pos, c) < HOVEL_NEAR) return `too close to the town square of ${town.town}`;
-    return this.shacks.some((s) => s.kind === 'hovel' && dist(s.pos, c) < HOVEL_GAP) ? 'too close to another hovel' : null;
+    if (!town) return `it stands within ${HOVEL_FAR} m of a town square`;
+    if (dist(town.pos, c) < HOVEL_NEAR) return 'the market square stays free';
+    if (this.shacks.some((s) => dist(s.pos, c) < HOVEL_GAP)) return 'leave room to walk between the buildings';
+    return this.world.obstaclesNear(c, HOVEL_CLEAR).length ? 'something is in the way' : null;
   }
 }

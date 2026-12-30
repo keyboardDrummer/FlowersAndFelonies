@@ -31,6 +31,7 @@ import {
 import { botProfiles } from './sim/roster';
 import {
   BOT_BALL_FEE,
+  HOVEL_GAP,
   isShop,
   SHACK_COST,
   SHACKS,
@@ -147,7 +148,7 @@ export const PLAYTESTS: Playtest[] = [
   {
     id: 'hovels',
     label: 'Hovels and a raid',
-    help: 'Your town has four shops and four hovels, and room for a fifth: press Z, then I, and build it on the outskirts, 25 to 34 m from the square. After half a minute four devils raid the town, and again a minute after each raid. Fight them with your neighbours, and see what is left. Open a shop (E) to see what the hovels do for it.',
+    help: 'Your town has four shops around the market square and fifteen hovels, and room for more: press Z, then I, and build them within 19 m of the square. After half a minute four devils raid the town, and again a minute after each raid. Fight them with your neighbours, and see what is left. Open a shop (E) to see what the hovels do for it.',
   },
   {
     id: 'war',
@@ -573,21 +574,23 @@ function hovelTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
   Object.assign(w, { zone, strips: [zone] });
   const kinds = ['boots', 'melee', 'ranged', 'fun'] as const;
   const slot = (c: Vec2, i: number) => wrap(add(c, scale(fromHeading(i * 1.4 + 0.5), SQUARE)));
-  const outskirts = (c: Vec2) => {
+  // Rings of them, around the shops.
+  const houses = (c: Vec2) => {
     const spots: Vec2[] = [];
-    for (let k = 0; k < 40; k++) {
-      const spot = wrap(add(c, scale(fromHeading((k / 40) * 2 * Math.PI), k % 2 ? 28 : 31)));
-      if (spots.every((s) => dist(s, spot) >= 26) && !sim.spotProblem(spot, 'hovel')) spots.push(spot);
-    }
+    for (const far of [12.5, 17.5])
+      for (let k = 0; k < 60; k++) {
+        const spot = wrap(add(c, scale(fromHeading((k / 60) * 2 * Math.PI), far)));
+        if (spots.every((s) => dist(s, spot) >= HOVEL_GAP + 0.3) && !sim.spotProblem(spot, 'hovel')) spots.push(spot);
+      }
     return spots;
   };
   let at = sim.findTotemSpot();
   let most = -1;
-  for (let k = 0; k < 150 && most < 5; k++) {
+  for (let k = 0; k < 150 && most < 20; k++) {
     const c = sim.findTotemSpot();
     if (sim.spotProblem(c, 'town') || kinds.some((_, i) => sim.spotProblem(slot(c, i), 'melee'))) continue;
     const trial = sim.placeShack('town', c, 0);
-    const room = outskirts(c).length;
+    const room = houses(c).length;
     sim.shacks.splice(sim.shacks.indexOf(trial), 1);
     if (room > most) [at, most] = [c, room];
   }
@@ -611,7 +614,7 @@ function hovelTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
     p.village = town;
     return p;
   });
-  outskirts(at).slice(0, 4).forEach((spot, i) => sim.placeShack('hovel', spot, heading(sub(at, spot)), people[i]));
+  houses(at).slice(0, 15).forEach((spot, i) => sim.placeShack('hovel', spot, heading(sub(at, spot)), people[i % people.length]));
   const raiders = profiles.slice(0, RAIDERS).map((b) => join(b, w.findLand(rng, at, 75, 90), 'pack hunter'));
   let raidAt = RAID_FIRST + sim.time;
   return {

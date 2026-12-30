@@ -15,6 +15,7 @@ import {
   HOVEL_COST,
   HOVEL_SAVES,
   HOVEL_UPKEEP,
+  HOVEL_UPKEEP_EVERY,
   isShop,
   isWaypoint,
   Shack,
@@ -337,7 +338,7 @@ describe.runIf(env.VILLAGES)('villages in the start zone', () => {
     // (Over the whole game, warming up included.)
     for (const [k, x] of Object.entries(ai.packs.stats)) n[`pack ${k}`] = x;
     n.top = all[0] / Math.max(1, all.reduce((a, b) => a + b, 0));
-    console.log(`RESULT ${JSON.stringify({ ...n, minutes: secs / 60, cost: SHACK_COST, upkeep: (SHOP_UPKEEP * 60) / SHOP_UPKEEP_EVERY, hovelCost: HOVEL_COST, hovelUpkeep: (HOVEL_UPKEEP * 60) / SHOP_UPKEEP_EVERY })}`);
+    console.log(`RESULT ${JSON.stringify({ ...n, minutes: secs / 60, cost: SHACK_COST, upkeep: (SHOP_UPKEEP * 60) / SHOP_UPKEEP_EVERY, hovelCost: HOVEL_COST, hovelUpkeep: (HOVEL_UPKEEP * 60) / HOVEL_UPKEEP_EVERY })}`);
     expect(n.shops).toBeGreaterThan(0);
   }, 900_000);
 });

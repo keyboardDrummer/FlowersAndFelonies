@@ -29,6 +29,7 @@ import {
   BUILDING_GAP,
   BuildOrder,
   cleanFee,
+  duesEvery,
   duesOf,
   extraRoom,
   isShackKind,
@@ -45,7 +46,6 @@ import {
   ShackKind,
   shackRadius,
   shackSpec,
-  SHOP_UPKEEP_EVERY,
   UPKEEP_FREE,
 } from '../shacks';
 import type { Sim, SimOptions } from '../sim';
@@ -92,7 +92,7 @@ function mendShack(x: Partial<Shack>, sim: Sim): Shack | undefined {
   s.hp = Math.min(s.hp, hp);
   if (kind === 'town') s.town = cleanTownName(x.town) || sim.freeTownName(x.id! % 1);
   // Upkeep that the kind did not have yet starts now, and one it has no more ends.
-  if (duesOf(kind)) s.dueAt ??= sim.time + SHOP_UPKEEP_EVERY;
+  if (duesOf(kind)) s.dueAt ??= sim.time + duesEvery(kind);
   if (shackSpec(kind).upkeep) s.upkeepAt ??= sim.time + UPKEEP_FREE;
   else delete s.upkeepAt;
   return s;
@@ -257,7 +257,7 @@ export class ShackRules extends OnSim {
     this.shacks.push(s);
     if (isShop(kind) || kind === 'town' || kind === 'hovel') this.nameTowns();
     if (shackSpec(kind).upkeep) s.upkeepAt = this.time + UPKEEP_FREE;
-    if (duesOf(kind)) s.dueAt = this.time + SHOP_UPKEEP_EVERY;
+    if (duesOf(kind)) s.dueAt = this.time + duesEvery(kind);
     return s;
   }
 

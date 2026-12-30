@@ -419,7 +419,7 @@ export class Keeper {
     return true;
   }
 
-  /** It puts a hovel on the outskirts of its town, if that does well and players left it to the bots. */
+  /** It puts a hovel around the square of its town, if that does well and players left it to the bots. */
   private hovel(): boolean {
     const site = this.brain.hovelLead().place(this.me, this.rng);
     if (!site) return false;

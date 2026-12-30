@@ -60,6 +60,8 @@ export const seenByGhosts = (kind: ShackKind) => shackSpec(kind).ghosts;
 export const isShop = (kind: ShackKind) => shackSpec(kind).shop;
 /** Coins its owner pays every SHOP_UPKEEP_EVERY. */
 export const duesOf = (kind: ShackKind) => shackSpec(kind).dues;
+/** ...and how often (seconds). */
+export const duesEvery = (kind: ShackKind) => shackSpec(kind).duesEvery;
 /** Whether roads can run to it. */
 export const isWaypoint = (kind: ShackKind) => shackSpec(kind).roads;
 /** Which shack sells a weapon. */

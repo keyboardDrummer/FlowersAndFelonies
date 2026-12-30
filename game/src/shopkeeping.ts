@@ -1,5 +1,5 @@
 /** What the windows of all shops share: who built it and what it asks, and for its owner the buttons that set the prices. */
-import { escapeHtml, pct } from './buildings/format';
+import { escapeHtml, pct, pct1 } from './buildings/format';
 import {
   HOVEL_SAVES,
   Shack,
@@ -34,6 +34,6 @@ export function keeperHtml(s: Shack, me: number, hovels = 0): string {
     `<p class="small">Its upkeep is <b>◉ ${SHOP_UPKEEP}</b> a minute, from your coins, wherever you are. ${s.fallsAt === undefined ? `When you cannot pay, it falls apart ${SHOP_GRACE} s later.` : `<span class="warn">You could not pay: have ◉ ${SHOP_UPKEEP} soon, or it falls apart.</span>`}</p>` +
     `<div class="pricing"><span>Your prices: <b>${priceText(s.price)}</b></span>` +
     `${button(-PRICE_STEP, '− 5%', s.price <= priceMin(s.kind))}${button(PRICE_STEP, '+ 5%', s.price >= PRICE_MAX)}` +
-    `<small>You keep ${pct(keeps)} of every sale; the rest pays for the goods.${s.village ? ` That is ${pct(TOWN_BOOST - 1)} more than elsewhere, thanks to the town square of ${escapeHtml(s.village)}.` : ''}${hovels ? ` Its ${hovels === 1 ? 'hovel makes' : `${hovels} hovels make`} your goods ${pct(hovels * HOVEL_SAVES)} cheaper.` : ''} Cheaper draws customers from further away.</small></div>`
+    `<small>You keep ${pct(keeps)} of every sale; the rest pays for the goods.${s.village ? ` That is ${pct(TOWN_BOOST - 1)} more than elsewhere, thanks to the town square of ${escapeHtml(s.village)}.` : ''}${hovels ? ` Its ${hovels === 1 ? 'hovel makes' : `${hovels} hovels make`} your goods ${pct1(hovels * HOVEL_SAVES)} cheaper.` : ''} Cheaper draws customers from further away.</small></div>`
   );
 }

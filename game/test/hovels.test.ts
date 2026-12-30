@@ -12,6 +12,7 @@ import {
   dist,
   fromHeading,
   heading,
+  Rng,
   scale,
   sub,
   v,
@@ -27,8 +28,10 @@ import {
   HOVEL_NEAR,
   HOVEL_SAVES,
   HOVEL_UPKEEP,
+  HOVEL_UPKEEP_EVERY,
   HOVELS_COUNT,
   SHACK_SHARE,
+  shackRadius,
   SHOP_GRACE,
   SHOP_UPKEEP,
   SHOP_UPKEEP_EVERY,
@@ -44,10 +47,11 @@ import {
 import {
   emptyInput,
   Player,
+  PLAYER_RADIUS,
   PlayerInput,
   Sim,
 } from '../src/sim/sim';
-import { WALL_FAR, WALL_RING } from '../src/sim/walls';
+import { WALL_RING } from '../src/sim/walls';
 import { World } from '../src/sim/world';
 import { zoneOf } from '../src/sim/zones';
 
@@ -62,16 +66,17 @@ function quiet(world: World) {
   return sim;
 }
 const round = (c: Vec2, turn: number, far: number) => wrap(add(c, scale(fromHeading(turn), far)));
-/** Room for this many hovels around a square here, evenly spread. */
-function outskirts(sim: Sim, c: Vec2, n: number) {
+/** Room for this many hovels around the shops here: two rings of them. */
+function houses(sim: Sim, c: Vec2, n: number) {
   const spots: Vec2[] = [];
-  for (let k = 0; k < 48 && spots.length < n; k++) {
-    const spot = round(c, (k / 48) * 2 * Math.PI, 29);
-    if (!sim.spotProblem(spot, 'hovel') && spots.every((s) => dist(s, spot) > HOVEL_GAP + 1)) spots.push(spot);
-  }
+  for (const far of [12.5, 17.5])
+    for (let k = 0; k < 90 && spots.length < n; k++) {
+      const spot = round(c, (k / 90) * 2 * Math.PI, far);
+      if (!sim.spotProblem(spot, 'hovel') && spots.every((s) => dist(s, spot) > HOVEL_GAP + 0.1)) spots.push(spot);
+    }
   return spots;
 }
-/** Where a town has room for seven hovels. */
+/** Where a town has room for all hovels that count, and two more. */
 function site(world: World): Vec2 {
   const sim = quiet(world);
   for (let k = 0; k < 3000; k++) {
@@ -79,7 +84,7 @@ function site(world: World): Vec2 {
     sim.shacks.length = 0;
     if (sim.spotProblem(c, 'town')) continue;
     sim.placeShack('town', c, 0);
-    if (outskirts(sim, c, 7).length === 7) return c;
+    if (houses(sim, c, HOVELS_COUNT + 2).length === HOVELS_COUNT + 2) return c;
   }
   throw new Error('no room for a town');
 }
@@ -96,7 +101,7 @@ function setup(world = calm) {
   };
   const [ann, bea] = [player('Ann', round(at, 1, 4)), player('Bea', round(at, 2, 4))];
   const square = sim.placeShack('town', at, 0, ann, [], undefined, 'Annville');
-  const shop = sim.placeShack('boots', round(at, 0, 8), 0, ann);
+  const shop = sim.placeShack('boots', round(at, 0, 7), 0, ann);
   return { sim, at, ann, bea, square, shop, player };
 }
 function press(sim: Sim, p: Player, input: Partial<PlayerInput>) {
@@ -126,7 +131,7 @@ describe('a hovel', () => {
     const s = setup();
     expect(sale(s)).toEqual([expect.closeTo(price * SHACK_SHARE * TOWN_BOOST), price]);
     // (Two more than count.)
-    for (const [i, spot] of outskirts(s.sim, s.at, HOVELS_COUNT + 2).entries()) {
+    for (const [i, spot] of houses(s.sim, s.at, HOVELS_COUNT + 2).entries()) {
       s.sim.placeShack('hovel', spot, 0, s.bea);
       const n = Math.min(HOVELS_COUNT, i + 1);
       expect(s.sim.hovelsFor('Annville')).toBe(n);
@@ -143,27 +148,54 @@ describe('a hovel', () => {
     expect(goodsCost('melee')).toBeCloseTo(1 - WEAPON_SHARE);
   });
 
-  it('is built on the outskirts: outside the usual walls, but where a wider ring can go around it', () => {
-    const { sim, at, ann } = setup();
-    expect(HOVEL_NEAR).toBeGreaterThan(WALL_RING + 2);
-    expect(HOVEL_FAR).toBeLessThan(WALL_FAR);
-    const [spot, other] = outskirts(sim, at, 2);
-    const way = (d: number) => add(at, scale(sub(spot, at), d / 29));
-    expect(sim.hovelSpotProblem(way(HOVEL_NEAR - 1))).toBe('too close to the town square of Annville');
-    expect(sim.hovelSpotProblem(way(HOVEL_FAR + 1))).toBe(`it stands ${HOVEL_NEAR} to ${HOVEL_FAR} m from a town square`);
+  it('is built around the market square, within the usual walls, with room to walk around it', () => {
+    const { sim, at, ann, shop } = setup();
+    // (A piece of wall runs a little closer to the middle than its ends.)
+    expect(HOVEL_FAR + shackRadius({ kind: 'hovel' }) + 1).toBeLessThan(WALL_RING);
+    const [spot] = houses(sim, at, 1);
+    const way = (d: number) => round(at, heading(sub(spot, at)), d);
+    expect(sim.hovelSpotProblem(way(HOVEL_NEAR - 1))).toBe('the market square stays free');
+    expect(sim.hovelSpotProblem(way(HOVEL_FAR + 1))).toBe(`it stands within ${HOVEL_FAR} m of a town square`);
+    expect(sim.hovelSpotProblem(round(shop.pos, 0, HOVEL_GAP - 0.5))).toBe('leave room to walk between the buildings');
     ann.pos = add(spot, v(0, -BUILD_DIST));
     const build = sanitizeInput(emptyInput(), { ...emptyInput(), build: { kind: 'hovel', turn: 1 } }).build;
     press(sim, ann, { build, aim: 0, face: 0 });
     expect(sim.hovelsOf('Annville')).toMatchObject([{ kind: 'hovel', owner: ann.id, village: 'Annville', hp: 1 }]);
     expect(ann.coins).toBe(10000 - HOVEL_COST);
-    expect(sim.hovelSpotProblem(way(HOVEL_NEAR + 0.1))).toBe('too close to another hovel');
-    expect(sim.hovelSpotProblem(other)).toBeNull();
+    expect(sim.hovelSpotProblem(way(12.5 + HOVEL_GAP - 0.5))).toBe('leave room to walk between the buildings');
+    // Someone fits through between any two, with room to spare.
+    expect(HOVEL_GAP - 2 * shackRadius({ kind: 'hovel' })).toBeGreaterThan(4 * PLAYER_RADIUS);
   });
+
+  it('leaves everyone a way in and out of a full town', () => {
+    for (const world of [calm, war]) {
+      const { sim, at, ann } = setup(world);
+      const spots = houses(sim, at, 60);
+      expect(spots.length).toBeGreaterThanOrEqual(HOVELS_COUNT);
+      for (const spot of spots) sim.placeShack('hovel', spot, 0, ann);
+      const ai = new AIDirector(sim, 3);
+      const walkers = Array.from({ length: 6 }, (_, i) => {
+        const p = sim.addPlayer({ name: `W${i}`, color: i, skills, pos: world.findLand(new Rng(i + 1), round(at, i * 1.05, 32), 0, 4) });
+        const brain = ai.add(p, { ...BOT_TYPES.artist }) as unknown as { moveTo(input: PlayerInput, to: Vec2): void };
+        return { p, brain, there: false };
+      });
+      for (let t = 0; t < 40; t += DT) {
+        for (const w of walkers) {
+          const input = emptyInput();
+          w.there ||= dist(w.p.pos, at) < 4;
+          if (!w.there) w.brain.moveTo(input, at);
+          w.p.input = input;
+        }
+        sim.step(DT);
+      }
+      expect(walkers.filter((w) => w.there).length).toBe(walkers.length);
+    }
+  }, 60_000);
 
   it('does nothing without a town square, until there is a new one', () => {
     const s = setup();
     const { sim, at, bea, square } = s;
-    const hovel = sim.placeShack('hovel', outskirts(sim, at, 1)[0], 0, bea);
+    const hovel = sim.placeShack('hovel', houses(sim, at, 1)[0], 0, bea);
     for (let i = 0; i < 3; i++) sim.hitShack(square, bea, 'sword');
     expect(sim.shacks).not.toContain(square);
     expect(hovel.village).toBeUndefined();
@@ -174,7 +206,7 @@ describe('a hovel', () => {
 
   it('comes down with one hit, for less than it cost, and not by lightning', () => {
     const { sim, at, ann, bea } = setup();
-    const hovel = sim.placeShack('hovel', outskirts(sim, at, 1)[0], 0, ann);
+    const hovel = sim.placeShack('hovel', houses(sim, at, 1)[0], 0, ann);
     sim.lightning(hovel.pos);
     sim.hitShack(hovel, undefined);
     sim.hitShack(hovel, ann, 'sword');
@@ -189,12 +221,12 @@ describe('a hovel', () => {
 
   it('has a small upkeep, and falls apart when that is not paid', () => {
     const { sim, at, bea } = setup();
-    const hovel = sim.placeShack('hovel', outskirts(sim, at, 1)[0], 0, bea);
-    run(sim, SHOP_UPKEEP_EVERY + 1);
+    const hovel = sim.placeShack('hovel', houses(sim, at, 1)[0], 0, bea);
+    run(sim, HOVEL_UPKEEP_EVERY + 1);
     expect(bea.coins).toBe(10000 - HOVEL_UPKEEP);
-    expect(HOVEL_UPKEEP * HOVELS_COUNT).toBeLessThan(SHOP_UPKEEP);
+    expect((HOVEL_UPKEEP * HOVELS_COUNT) / HOVEL_UPKEEP_EVERY).toBeLessThan(SHOP_UPKEEP / SHOP_UPKEEP_EVERY);
     bea.coins = 0;
-    run(sim, SHOP_UPKEEP_EVERY + SHOP_GRACE + 2);
+    run(sim, HOVEL_UPKEEP_EVERY + SHOP_GRACE + 2);
     expect(sim.shacks).not.toContain(hovel);
     expect(sim.events.some((e) => e.type === 'upkeepOut' && e.text.includes("Bea's hovel fell apart"))).toBe(true);
   });
@@ -223,17 +255,17 @@ describe('bots and hovels', () => {
       return p;
     });
     sim.placeShack('town', at, 0, people[0], [], undefined, 'Botville');
-    for (let i = 0; i < shops; i++) sim.placeShack((['boots', 'melee', 'ranged'] as const)[i], round(at, i * 2, 8), 0, people[i]);
+    for (let i = 0; i < shops; i++) sim.placeShack((['boots', 'melee', 'ranged'] as const)[i], round(at, i * 2, 7), 0, people[i]);
     return { ...s, ai, people };
   }
 
-  it('build five for a town that does well, but leave players the time to do it first', () => {
+  it('build all that count for a town that does well, but leave players the time to do it first', () => {
     const { sim, ai, at } = town(calm);
     run(sim, HOVEL_WAIT - 5, ai);
     expect(sim.hovelsFor('Botville')).toBe(0);
-    run(sim, 240, ai, () => sim.hovelsFor('Botville') === HOVELS_COUNT);
+    run(sim, 420, ai, () => sim.hovelsFor('Botville') === HOVELS_COUNT);
     expect(sim.hovelsFor('Botville')).toBe(HOVELS_COUNT);
-    for (const h of sim.hovelsOf('Botville')) expect(dist(h.pos, at)).toBeGreaterThan(HOVEL_NEAR);
+    for (const h of sim.hovelsOf('Botville')) expect(dist(h.pos, at)).toBeGreaterThan(11);
     // One that is lost has to wait too.
     run(sim, 1, ai);
     const [gone] = sim.hovelsOf('Botville');
@@ -242,7 +274,7 @@ describe('bots and hovels', () => {
     expect(sim.hovelsOf('Botville').length).toBe(HOVELS_COUNT - 1);
     run(sim, 120, ai, () => sim.hovelsFor('Botville') === HOVELS_COUNT);
     expect(sim.hovelsOf('Botville').length).toBe(HOVELS_COUNT);
-  }, 60_000);
+  }, 120_000);
 
   it('build none for a town with few shops, or without coins to spare', () => {
     for (const poor of [true, false]) {
@@ -258,10 +290,10 @@ describe('bots and hovels', () => {
 
   it('count them when they set their prices', () => {
     const { sim, at, people } = town(calm);
-    const earns = () => bestLevel(sim, 'boots', round(at, 0, 8), people[0].id, sim.shacks.find((s) => s.kind === 'boots')).earns;
+    const earns = () => bestLevel(sim, 'boots', round(at, 0, 7), people[0].id, sim.shacks.find((s) => s.kind === 'boots')).earns;
     const customers = Array.from({ length: 8 }, (_, i) => sim.addPlayer({ name: `C${i}`, color: 0, skills, pos: round(at, i, 20) }));
     const before = earns();
-    for (const spot of outskirts(sim, at, HOVELS_COUNT)) sim.placeShack('hovel', spot, 0, people[0]);
+    for (const spot of houses(sim, at, HOVELS_COUNT)) sim.placeShack('hovel', spot, 0, people[0]);
     expect(earns()).toBeGreaterThan(before * 1.1);
     expect(customers.length).toBe(8);
   });
@@ -270,9 +302,9 @@ describe('bots and hovels', () => {
     const { sim, ai, at, people } = town(war);
     ai.hovels.on = false;
     for (const p of people) p.ghost = true;
-    const spots = outskirts(sim, at, HOVELS_COUNT);
+    const spots = houses(sim, at, HOVELS_COUNT);
     for (const spot of spots) sim.placeShack('hovel', spot, 0, people[0]);
-    const raider = sim.addPlayer({ name: 'Dee', color: 3, skills, pos: round(at, heading(sub(spots[2], at)), 42) });
+    const raider = sim.addPlayer({ name: 'Dee', color: 3, skills, pos: round(at, heading(sub(spots.at(-1)!, at)), 42) });
     ai.add(raider, { ...BOT_TYPES['lone wolf'] });
     const wreck = () => (ai.brainFor(raider.id) as unknown as { shackToWreck(): { kind: string } | undefined }).shackToWreck();
     raider.carried = raider.item = 'sword';
@@ -289,11 +321,11 @@ describe('bots and hovels', () => {
   it('defend the hovels of their town', () => {
     const { sim, ai, at, people } = town(war);
     ai.hovels.on = false;
-    const [spot] = outskirts(sim, at, 1);
+    const [spot] = houses(sim, at, 1);
     sim.placeShack('hovel', spot, 0, people[0]);
     const way = heading(sub(spot, at));
     const [guard] = people;
-    Object.assign(guard, { village: 'Botville', carried: 'sword', item: 'sword', pos: round(at, way, 22) });
+    Object.assign(guard, { village: 'Botville', carried: 'sword', item: 'sword', pos: round(at, way, 10) });
     const brain = ai.brainFor(guard.id)! as unknown as { defends(): boolean; personality: { aggression: number } };
     brain.personality.aggression = 1;
     const devil = sim.addPlayer({ name: 'Dee', color: 3, skills, pos: round(at, way, 44) });
@@ -310,7 +342,7 @@ describe('the playtest with a raid', () => {
     const sim = new Sim(new World(11), 5, { storms: [] });
     const test = startPlaytest('hovels', sim, { humanName: 'You', humanSkills: skills, humanTag: null });
     const { town: name } = sim.shacks.find((s) => s.kind === 'town')!;
-    expect(sim.hovelsFor(name)).toBeGreaterThanOrEqual(3);
+    expect(sim.hovelsFor(name)).toBeGreaterThanOrEqual(12);
     let lost = 0;
     const hit = sim.hitShack.bind(sim);
     sim.hitShack = (s, ...rest) => {

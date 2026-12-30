@@ -1429,12 +1429,13 @@ export class Hud {
       ctx.lineCap = 'butt';
     }
     // Buildings (for ghosts only the markets), each with the sign of its kind, and a white rim when it is yours.
-    for (const shack of sim.shacks) {
+    const bare = (s: Shack) => +shackSpec(s.kind).signBare;
+    for (const shack of [...sim.shacks].sort((a, b) => bare(b) - bare(a))) {
       if (me.ghost && !all && !seenByGhosts(shack.kind)) continue;
       const spec = shackSpec(shack.kind);
       const color = spec.signColor?.(shack) ?? spec.color;
       const mine = shack.owner === me.id;
-      drawIcon(ctx, onTile(spec.sign, color), tx(shack.pos.x), tz(shack.pos.z), spec.signSize * k, hex(color), mine ? '#fff' : '#000', mine ? 2 : 1);
+      drawIcon(ctx, spec.signBare ? spec.sign : onTile(spec.sign, color), tx(shack.pos.x), tz(shack.pos.z), spec.signSize * k, hex(color), mine ? '#fff' : '#000', mine ? 2 : 1);
     }
 
     // Crates that wait on a square, and those that lie about close by. (Never who carries one, unless all is shown.)

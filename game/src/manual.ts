@@ -78,6 +78,7 @@ import {
   HOVEL_COST,
   HOVEL_SAVES,
   HOVEL_UPKEEP,
+  HOVEL_UPKEEP_EVERY,
   HOVELS_COUNT,
   REVIVER_COST,
   SHACK_COST,
@@ -248,7 +249,12 @@ import {
   mushroomNoticeRange,
   mushroomSightRange,
 } from './sim/mushrooms';
-import { buildingTag, pct, r1 } from './buildings/format';
+import {
+  buildingTag,
+  pct,
+  pct1,
+  r1,
+} from './buildings/format';
 import { iconTag } from './mapIcons';
 import { BLIND_SPOT_ANGLE } from './sim/constants';
 import {
@@ -916,7 +922,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         What you ask on top of what the goods cost is yours, so ${pct(0.1)} dearer boots earn you well over half more on every pair. You cannot go below what the goods cost.</li>
         <li>Customers <b>weigh the price against the walk</b>. AI players do so too: a cheap shop draws them from further away, a dear one keeps only those who are close by.</li>
         <li>${VILLAGE_SHOPS} shops or more close together are a <b>village</b>. With a <b>town square</b> it gets a name, which whoever builds the square chooses, and its shops earn ${pct(TOWN_BOOST - 1)} more (see <i>Town squares</i>). The whole map, in a crystal ball, shows the towns, and how dear each village is.</li>
-        <li>Cheap <b>hovels</b> on the outskirts of a town make its shops earn more (see <i>Hovels</i>). They are the first to go in a raid.</li>
+        <li><b>Hovels</b>, the houses around the market square of a town, make its shops earn more (see <i>Hovels</i>). They are easy prey in a raid.</li>
         <li>Anyone can build in any village, next to a rival if they like. Shops of different kinds help each other, and a road brings people sooner.</li>
       </ul>
       <h4 id="trade" data-at="trade">${iconTag('crate')}Trade</h4>
@@ -1133,7 +1139,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <tr><td>Build a piece of town wall, or a gate</td><td class="pts">−${WALL_COST}, or −${GATE_COST}</td></tr>
         <tr><td>Upkeep of each piece of town wall</td><td class="pts">−1 every ${WALL_UPKEEP_EVERY / 60} minutes</td></tr>
         <tr><td>Build a hovel</td><td class="pts">−${HOVEL_COST}</td></tr>
-        <tr><td>Upkeep of each hovel you built</td><td class="pts">−${HOVEL_UPKEEP} a minute</td></tr>
+        <tr><td>Upkeep of each hovel you built</td><td class="pts">−${HOVEL_UPKEEP} every ${HOVEL_UPKEEP_EVERY / 60} minutes</td></tr>
         <tr><td>Build a watchtower</td><td class="pts">−${WATCHTOWER_COST}</td></tr>
         <tr><td>Build a revival totem</td><td class="pts">−${REVIVER_COST}</td></tr>
         <tr><td>Someone else comes back to life at your revival totem</td><td class="pts">the price you set</td></tr>
@@ -1144,7 +1150,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <tr><td>Upkeep of each shop you built</td><td class="pts">−${SHOP_UPKEEP} a minute</td></tr>
         <tr><td>Upkeep of a waypoint, after the first ${UPKEEP_FREE / 60} minutes (paid ahead by anyone; what is not used comes back)</td><td class="pts">−1 every ${UPKEEP_EVERY} s</td></tr>
         <tr><td>Someone puts coins in your monument's donation box</td><td class="pts">what they give</td></tr>
-        <tr><td>Someone else buys at your shack</td><td class="pts">+${pct(SHACK_SHARE)} of the price (weapons ${pct(WEAPON_SHARE)}), more or less if you change your prices, and ${pct(TOWN_BOOST - 1)} more in a town. For each hovel of the town (${HOVELS_COUNT} count) ${pct(HOVEL_SAVES)} of the usual price on top</td></tr>
+        <tr><td>Someone else buys at your shack</td><td class="pts">+${pct(SHACK_SHARE)} of the price (weapons ${pct(WEAPON_SHARE)}), more or less if you change your prices, and ${pct(TOWN_BOOST - 1)} more in a town. For each hovel of the town (${HOVELS_COUNT} count) ${pct1(HOVEL_SAVES)} of the usual price on top</td></tr>
         <tr><th>Nothing</th><th></th></tr>
         <tr><td>Starting a game, serving a ball, trampling, dying, or a kill without a quest that pays for it</td><td class="pts">0</td></tr>
       </table>
