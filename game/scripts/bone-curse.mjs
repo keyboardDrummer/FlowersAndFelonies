@@ -1,7 +1,7 @@
 /**
  * How outbreaks of the bone curse go in Frozen Hell with 40 bots, over many games (see balanceGuide.md).
  * Usage: node scripts/bone-curse.mjs [seeds, comma separated]   (JOBS=6: games at a time; OUTBREAKS=2: how many a game;
- * THAW=40,60: how long without a catch until it thaws)
+ * THAW=40,60: how long without a catch until it thaws; LONGEST=60,90: how long after the first catch at the latest)
  */
 import { spawn } from 'node:child_process';
 
@@ -44,3 +44,10 @@ const mean = (k) => avg(all.map((o) => o[k]));
 console.log(`  ${f(mean('smashes'))} smashes, ${f(mean('shields'))} touches stopped by a shield; ${mean('joined').toFixed(1)} let themselves be caught`);
 console.log(`  with a weapon: ${f(mean('armed'))} at the start, ${f(mean('armedCaught'))} of them or later ones caught; without: ${f(mean('unarmed'))} and ${f(mean('caught') - mean('armedCaught'))}`);
 console.log(`  zero takes ${f(avg(all.map((o) => o.took[0])))} coins`);
+// What it takes of everyone's time, by how long it is until the next one: 40 players, and an outbreak is about from when zero rises.
+const outbreaks = all.length + quiet;
+const each = (k) => games.reduce((a, g) => a + g.spent[k], 0) / outbreaks / 40;
+const long = avg(all.map((o) => o.first + o.lasted));
+console.log(`  a player spends ${each('bones').toFixed(1)} s an outbreak as a skeleton, and ${each('meeting').toFixed(1)} s fighting one or running from it`);
+const share = (gap) => (100 * (each('bones') + each('meeting'))) / (gap * 60 + long);
+console.log(`  share of all time, by minutes between two: ${[8, 15, 20, 30, 40, 50, 60, 90].map((g) => `${g}: ${share(g).toFixed(1)}%`).join(', ')}`);

@@ -7,8 +7,8 @@
  * no count, no clock and no news. Everything that would give it away is hidden: see `shownCoins`, `isZero` and `headcount`.
  *
  * What a skeleton takes stays in its ribs. A weapon smashes a skeleton: it lies in a heap for a while, and keeps its coins. Like any
- * pyramid scheme it lasts as long as there are new people: when nobody has been caught for a while, the curse thaws: everyone keeps what is in their ribs and has their weapon and boots back, and
- * the whole pyramid is shown.
+ * pyramid scheme it needs new people: when nobody has been caught for a while, or at the latest a minute or so after the first catch, the
+ * curse thaws: everyone keeps what is in their ribs and has their weapon and boots back, and the whole pyramid is shown.
  */
 import { PLAYER_RADIUS } from '../constants';
 import {
@@ -33,7 +33,7 @@ export const BONE_PRICE = 100;
 /** This close (from middle to middle) is a touch: a little more than bumping into someone. */
 export const BONE_TOUCH = 2 * PLAYER_RADIUS + 0.35;
 /** Skeletons always go at this speed (m/s): faster than a walk, slower than a sprint, and they never tire. */
-export const BONE_SPEED = 5.5;
+export const BONE_SPEED = 6;
 /** Someone just caught gets up as a skeleton after this long, and a smashed one after this long (seconds). */
 export const BONE_RISE = 2;
 export const BONE_SMASHED = 6;
@@ -42,11 +42,16 @@ export const BONE_SHOVE = 1.6;
 export const BONE_DAZE = 1;
 /** The curse thaws once nobody has been caught for this long: every catch keeps it going. At random, so nobody knows when it ends. */
 export const BONE_THAW = { min: 30, max: 45 };
+/** However many are caught, it thaws this long after the first catch at the latest: short, so that it does not drag on. At random too. */
+export const BONE_LONGEST = { min: 60, max: 90 };
 /** Skeleton zero gives up if it has caught nobody for this long. */
 export const BONE_PATIENCE = 240;
-/** When the first skeleton zero of a game rises, and the next one after a thaw (seconds, at random). */
-export const BONE_FIRST = { min: 180, max: 360 };
-export const BONE_GAP = { min: 360, max: 600 };
+/**
+ * When the first skeleton zero of a game rises, and the next one after a thaw (seconds, at random). Rare, so that the curse takes at most
+ * 1% of everyone's time (see balanceGuide.md); the first is as likely early as late, so that short games do not get more of it.
+ */
+export const BONE_FIRST = { min: 180, max: 2100 };
+export const BONE_GAP = { min: 1500, max: 2100 };
 /** Zero rises at least this far from everyone alive, if there is such a place; and only with this many around to catch. */
 export const BONE_CLEAR = 45;
 export const BONE_CROWD = 4;
@@ -92,6 +97,8 @@ export interface Curse {
   since: number;
   /** When it thaws, unless someone is caught before that; null until the first catch. */
   thawAt: number | null;
+  /** It thaws then at the latest, whoever is caught (from the first catch on; not in worlds saved before there was a limit). */
+  latest?: number;
   chain: BoneLink[];
 }
 
@@ -204,7 +211,7 @@ export class BoneRules extends OnSim {
       pos = spot;
     }
     const zero = this.addPlayer({ name: ZERO_NAME, color: 0xe8e4d8, skills: { sight: 4, sixthSense: 4, running: 4 }, pos });
-    Object.assign(c, { riseAt: null, since: this.time, thawAt: null, chain: [] });
+    Object.assign(c, { riseAt: null, since: this.time, thawAt: null, latest: undefined, chain: [] });
     this.becomeSkeleton(c, zero, null, 0);
     return zero;
   }
@@ -224,7 +231,8 @@ export class BoneRules extends OnSim {
     by.caught++;
     by.took += paid;
     this.becomeSkeleton(c, q, s.bones!.nth, paid);
-    c.thawAt = Math.max(c.thawAt ?? 0, this.time + this.boneRng.range(BONE_THAW.min, BONE_THAW.max));
+    c.latest ??= this.time + this.boneRng.range(BONE_LONGEST.min, BONE_LONGEST.max);
+    c.thawAt = Math.min(c.latest, Math.max(c.thawAt ?? 0, this.time + this.boneRng.range(BONE_THAW.min, BONE_THAW.max)));
     // (These go to everyone in the game: they name nobody, and say nothing of how many there are.)
     this.log('caught', `A skeleton caught you: you paid ${paid} coins`, 'bad', [q.id], q.pos);
     this.log('catch', `You caught someone: +${paid} coins in your ribs`, 'good', [s.id]);
@@ -283,7 +291,7 @@ export class BoneRules extends OnSim {
       if (this.pyramids.length > 3) this.pyramids.splice(0, this.pyramids.length - 3);
       this.log('thaw', 'The bone curse has thawed', 'good', c.chain.slice(1).map((l) => l.id));
     }
-    Object.assign(c, { id: this.nextCurseId++, riseAt: this.time + this.boneRng.range(BONE_GAP.min, BONE_GAP.max), thawAt: null, chain: [] });
+    Object.assign(c, { id: this.nextCurseId++, riseAt: this.time + this.boneRng.range(BONE_GAP.min, BONE_GAP.max), thawAt: null, latest: undefined, chain: [] });
   }
 
   /** p is no skeleton anymore: they are who they were, with their things and what is in their ribs. */
