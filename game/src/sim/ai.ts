@@ -2993,8 +2993,17 @@ export class BotBrain {
       this.moveTo(input, s.pos, d > reach + 4 && p.stamina > 1);
       return;
     }
-    input.aim = input.face = heading(sub(s.pos, p.pos));
+    const to = heading(sub(s.pos, p.pos));
+    input.aim = input.face = to;
     input.aimDist = d;
+    if (this.mateInTheWay(s)) {
+      // One of its pack stands there: around the building, until it hits nothing but that. (Now and then the other way, or they circle side by side.)
+      if (this.rng.next() < 0.02) this.strafe *= -1;
+      input.move = scale(v(Math.cos(to), -Math.sin(to)), this.strafe);
+      // (Already striking, or its bow drawn: turned away from them.)
+      if (p.action) input.aim = to + 1.2 * this.strafe;
+      return;
+    }
     input.use = !p.action && this.sim.time >= p.readyAt;
   }
 
@@ -3002,7 +3011,7 @@ export class BotBrain {
    * Whether a fellow noble or gang member would be hit by attacking q: within a
    * sword's reach and arc, or close to the arrow's line before q. Bots hold back then.
    */
-  private mateInTheWay(q: Player | Deer): boolean {
+  private mateInTheWay(q: Player | Deer | Shack): boolean {
     const sim = this.sim;
     const p = this.player;
     // In anger it means only the one who angered it: everyone else is spared.
@@ -3019,7 +3028,7 @@ export class BotBrain {
       if (cls === 'blade') {
         const strike = weaponSpec(p.item)?.strike;
         const reach = strike?.range ?? SWORD_FINISHER_RANGE;
-        const lunge = this.team ? (strike?.lunge ?? SWORD_LUNGE) + 0.5 : 0; // (and they may walk on during the swing)
+        const lunge = this.team || p.quest?.kind === 'devil' ? (strike?.lunge ?? SWORD_LUNGE) + 0.5 : 0; // (and they may walk on during the swing)
         if (d <= reach + 0.5 + lunge && Math.abs(angleDiff(heading(rel), toQ)) <= (strike?.arc ?? SWORD_ARC) + 0.2) return true;
       } else {
         const along = (rel.x * Math.sin(toQ) + rel.z * Math.cos(toQ));
