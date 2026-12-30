@@ -6,6 +6,7 @@ import { startPlaytest } from '../src/playtest';
 import { AIDirector, BOT_TYPES } from '../src/sim/ai';
 import { bootSpec } from '../src/sim/boots';
 import { HOVEL_SHOPS, HOVEL_WAIT } from '../src/sim/hovels';
+import { streetDist } from '../src/sim/streets';
 import { bestLevel } from '../src/sim/keepers';
 import {
   add,
@@ -167,6 +168,32 @@ describe('a hovel', () => {
     expect(HOVEL_GAP - 2 * shackRadius({ kind: 'hovel' })).toBeGreaterThan(4 * PLAYER_RADIUS);
   });
 
+  it('leaves four streets to the square free, so that a full town still gets several roads, and a ring of walls with gates in it', () => {
+    for (const world of [calm, war]) {
+      const { sim, at, ann } = setup(world);
+      const town = sim.shacks.find((s) => s.kind === 'town')!;
+      const side = (k: number) => town.turn + (k * Math.PI) / 2;
+      /** The sides of the square on which a road from further out can arrive. */
+      const open = () =>
+        [0, 1, 2, 3].filter((k) =>
+          [-0.4, -0.2, 0, 0.2, 0.4].some((a) =>
+            [34, 40, 46].some((far) => {
+              const road = sim.roadOptions(round(at, side(k) + a, far), 0).find((r) => r.to === town);
+              return !!road && !road.problem;
+            }),
+          ),
+        );
+      expect(open().length).toBeGreaterThanOrEqual(3);
+      for (const k of [0, 1, 2, 3]) expect(sim.hovelSpotProblem(round(at, side(k), 15))).toBe('the streets to the square stay free for roads');
+      const spots = houses(sim, at, 60);
+      expect(spots.length).toBeGreaterThanOrEqual(HOVELS_COUNT);
+      for (const spot of spots) sim.placeShack('hovel', spot, 0, ann);
+      // (Not always all four: around a tree a road may bend into the houses.)
+      expect(open().length).toBeGreaterThanOrEqual(3);
+      expect(sim.ringGaps(town).map((o) => sim.wallSpotProblem(o)).filter((x) => x?.includes('building'))).toEqual([]);
+    }
+  });
+
   it('leaves everyone a way in and out of a full town', () => {
     for (const world of [calm, war]) {
       const { sim, at, ann } = setup(world);
@@ -275,6 +302,19 @@ describe('bots and hovels', () => {
     run(sim, 120, ai, () => sim.hovelsFor('Botville') === HOVELS_COUNT);
     expect(sim.hovelsOf('Botville').length).toBe(HOVELS_COUNT);
   }, 120_000);
+
+  it('turn a town square so that its shops do not stand in the streets, where roads arrive', () => {
+    const { sim, at, ann } = setup();
+    const ai = new AIDirector(sim, 3);
+    const keeper = ai.add(sim.addPlayer({ name: 'Bo', color: 3, skills, pos: at }), { ...BOT_TYPES.artist }).keeper as unknown as { squareTurn(at: Vec2): number };
+    for (const first of [0, 0.4, 0.8, 1.2]) {
+      // (Two on a corner, and one across from them.)
+      sim.shacks.length = 0;
+      const shops = [first, first + 0.66, first + 0.33 + Math.PI].map((a) => sim.placeShack('melee', round(at, a, 7), a + Math.PI, ann));
+      const turn = keeper.squareTurn(at);
+      for (const s of shops) expect(streetDist(at, turn, s.pos)).toBeGreaterThan(2.5);
+    }
+  });
 
   it('build none for a town with few shops, or without coins to spare', () => {
     for (const poor of [true, false]) {

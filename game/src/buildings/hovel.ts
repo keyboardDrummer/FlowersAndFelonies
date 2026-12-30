@@ -19,6 +19,8 @@ export const HOVEL_FAR = 19;
 /** From middle to middle, a hovel keeps this far from other buildings, and this far from trees and rocks (meters): room to walk between them. */
 export const HOVEL_GAP = 4.5;
 export const HOVEL_CLEAR = 2;
+/** Four streets lead to the square, where roads arrive: a hovel keeps this far from the middle of each (meters). */
+export const HOVEL_STREET = 3.2;
 
 /** Where the people live who make the goods of a town (see sim/rules/hovels.ts). */
 export const hovel = building({
@@ -58,7 +60,7 @@ export const hovel = building({
       <li>The houses of a town. A hovel costs <b>${HOVEL_COST} coins</b>, and its builder pays ${HOVEL_UPKEEP} coin every ${HOVEL_UPKEEP_EVERY / 60} minutes of upkeep, like that of a shop. Anyone may build them for any town. After one you can place the next.</li>
       <li>The people in it make the goods of the town cheaper: with each hovel, <b>every shop in the town keeps ${pct1(HOVEL_SAVES)} more</b> of the usual price of what it sells, whoever owns the shop or the hovel. Customers pay the same.</li>
       <li><b>${HOVELS_COUNT} hovels</b> of a town count: together that is ${pct1(HOVELS_COUNT * HOVEL_SAVES)}. More do nothing, but stand in for those that are lost.</li>
-      <li>It stands within <b>${HOVEL_FAR} m</b> of the town square, so inside the usual ring of walls. The market square in the middle stays free (${HOVEL_NEAR} m), and so does an alley to walk through, on all sides.</li>
+      <li>It stands within <b>${HOVEL_FAR} m</b> of the town square, so inside the usual ring of walls. The market square in the middle stays free (${HOVEL_NEAR} m), and so does an alley to walk through, on all sides. So do <b>four streets</b> to the square, one on each side of it, for roads.</li>
       <li><b>One hit</b> brings it down, and that pays a devil +${COINS_PER_HOVEL}. Lightning does it no harm.</li>
       <li>Without the town square it does nothing, until there is a new one.</li>
       <li>AI players build hovels for a town that does well, but leave it to players for the first few minutes, and also the places of those that were lost.</li>

@@ -493,6 +493,7 @@ The houses of a town, close around its market square.
 | What it does | The goods in all shops of the town cost 0.5% of the usual price less, and whoever owns the shop keeps that: with twenty hovels 27% of a sale instead of 17% (weapons: 85% instead of 75%). Customers pay the same |
 | How many | Twenty count for a town, however many players there are. More do nothing, until some are lost |
 | Where | 7 to 19 m from the town square: the market square stays free, and all are within the usual ring of walls (22 m). There is room to walk between them: 4.5 m from middle to middle, also to other buildings, and 2 m from trees and rocks |
+| Streets | Four lead to the square, one on each side of it, where roads arrive. Hovels stay out of them: 3.2 m from the middle of a street to the middle of a hovel. So a town keeps room for several roads |
 | Coming down | One hit; lightning does it no harm. A devil gets 20 |
 | Without a town square | It does nothing, until there is a new one close enough |
 | On the map | Little roofs, under the signs of the other buildings |

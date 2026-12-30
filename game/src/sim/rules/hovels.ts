@@ -5,10 +5,12 @@ import {
   HOVEL_FAR,
   HOVEL_GAP,
   HOVEL_NEAR,
+  HOVEL_STREET,
   HOVELS_COUNT,
   Shack,
 } from '../shacks';
 import type { Sim } from '../sim';
+import { streetDist } from '../streets';
 import { OnSim } from './onSim';
 
 /** (Guests get places in hundredths of a meter.) */
@@ -45,6 +47,7 @@ export class HovelRules extends OnSim {
     if (!town) return `it stands within ${HOVEL_FAR} m of a town square`;
     if (dist(town.pos, c) < HOVEL_NEAR) return 'the market square stays free';
     if (this.shacks.some((s) => dist(s.pos, c) < HOVEL_GAP)) return 'leave room to walk between the buildings';
+    if (streetDist(town.pos, town.turn, c) < HOVEL_STREET - ROUNDING) return 'the streets to the square stay free for roads';
     return this.world.obstaclesNear(c, HOVEL_CLEAR).length ? 'something is in the way' : null;
   }
 }

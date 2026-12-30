@@ -55,6 +55,7 @@ import {
   VILLAGE_SHOPS,
 } from './shops';
 import type { Player, PlayerInput, Sim } from './sim';
+import { streetDist } from './streets';
 import { WALK_SPEED } from './skills';
 
 /** What a meter of walking is worth to a bot, in coins: about what it earns in the time that takes. */
@@ -132,6 +133,11 @@ export const SQUARE = 7;
 /** The middle of the square that a shop looks out on. */
 export const squareOf = (s: Pick<Shack, 'pos' | 'turn'>): Vec2 => wrap(add(s.pos, scale(fromHeading(s.turn), SQUARE)));
 const SLOTS = 10;
+/** The shops at a corner of the square stand this far (radians) to both sides of the middle of it, and this far from the middle of a street (meters). */
+const CORNER = 0.33;
+const SHOP_STREET = 2.5;
+/** So many ways to turn a square it thinks of. */
+const TURNS = 18;
 /** A crystal ball stands this far from the middle (meters): it takes no place where a shop could stand. */
 const BALL_OUT = 12;
 
@@ -375,7 +381,11 @@ export class Keeper {
     }
     if (!best) return;
     const { kind, square } = best;
-    const turned = this.slots(square, rng.range(0, 1));
+    // Two on every corner of a square that is there, beside the streets that roads come in by; otherwise wherever there is room.
+    const hub = this.hub(square);
+    const corners = hub ? [0, 1, 2, 3].flatMap((k) => [-CORNER, CORNER].map((a) => wrap(add(square, scale(fromHeading(hub.turn + Math.PI / 4 + (k * Math.PI) / 2 + a), SQUARE))))) : [];
+    const beside = corners.filter((c) => streetDist(hub!.pos, hub!.turn, c) >= SHOP_STREET && !sim.inArena(c) && !sim.spotProblem(c, kind));
+    const turned = beside.length ? beside : this.slots(square, rng.range(0, 1));
     const slots = turned.length ? turned : this.slots(square);
     // Next to the shops there are already, so the square fills up from one side.
     const near = (c: Vec2) => Math.min(...sim.shacks.map((s) => dist(s.pos, c)), Infinity);
@@ -385,17 +395,30 @@ export class Keeper {
   }
 
   /** Sets off to build this here, with its front to `front`. */
-  private goBuild(order: BuildOrder, spot: Vec2, front: Vec2) {
+  private goBuild(order: BuildOrder, spot: Vec2, front: Vec2, turn?: number) {
     const { sim, me } = this;
     const facing = heading(sub(spot, front));
     const at = wrap(add(spot, scale(fromHeading(facing), -BUILD_DIST)));
-    this.errand = { at, spot, facing, order: { ...order, turn: facing + Math.PI }, until: sim.time + PATIENCE + (1.3 * dist(me.pos, at)) / WALK_SPEED };
+    this.errand = { at, spot, facing, order: { ...order, turn: turn ?? facing + Math.PI }, until: sim.time + PATIENCE + (1.3 * dist(me.pos, at)) / WALK_SPEED };
   }
 
   /** Somewhere in the middle of a square with room for a waypoint or town square. */
   private inSquare(square: Vec2, kind: 'waypoint' | 'town'): Vec2 | undefined {
     const spots = [square, ...Array.from({ length: 6 }, (_, i) => wrap(add(square, scale(fromHeading((i * Math.PI) / 3), 2.2))))];
     return spots.find((c) => !this.sim.spotProblem(c, kind));
+  }
+
+  /** How to turn a square here, so that the shops around it stand in as few of the four streets to it as possible. */
+  private squareTurn(at: Vec2): number {
+    const { sim } = this;
+    const shops = sim.shacks.filter((s) => !isWaypoint(s.kind) && within(s.pos, at, SQUARE + 4));
+    let best = { turn: 0, room: -Infinity };
+    for (let i = 0; i < TURNS; i++) {
+      const turn = (i / TURNS) * (Math.PI / 2);
+      const room = shops.reduce((sum, s) => sum + Math.min(0, streetDist(at, turn, s.pos) - SHOP_STREET), 0);
+      if (room > best.room) best = { turn, room };
+    }
+    return best.turn;
   }
 
   /** Its village, by the middle of its square and the shop of its own that looks out on it, if it has one and coins to spare for it. */
@@ -415,7 +438,7 @@ export class Keeper {
     if (!home || sim.townSpotProblem(home.square)) return false;
     const spot = this.inSquare(home.square, 'town');
     if (!spot) return false;
-    this.goBuild({ kind: 'town', turn: 0, town: sim.freeTownName(rng.next()) }, spot, home.shop.pos);
+    this.goBuild({ kind: 'town', turn: 0, town: sim.freeTownName(rng.next()) }, spot, home.shop.pos, this.squareTurn(spot));
     return true;
   }
 
@@ -606,7 +629,7 @@ export class Keeper {
       this.noRoad.clear();
       const spot = this.inSquare(square, 'waypoint');
       if (!spot) return false;
-      this.goBuild({ kind: 'waypoint', turn: 0 }, spot, shop.pos);
+      this.goBuild({ kind: 'waypoint', turn: 0 }, spot, shop.pos, this.squareTurn(spot));
       return true;
     }
     if (sim.roads.roads.filter((r) => r.from === hub || r.to === hub).length >= ROADS) return false;
