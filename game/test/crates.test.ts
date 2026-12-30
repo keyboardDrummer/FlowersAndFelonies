@@ -7,14 +7,18 @@ import {
   CRATE_DISTANCE,
   CRATE_EVERY,
   CRATE_LIES,
-  CRATE_STACK,
+  CRATE_MAKERS,
+  CRATES_WAIT,
   GOODS,
   goodsOf,
+  HOVELS_PER_CRATE,
 } from '../src/sim/crates';
 import {
   add,
   dist,
+  fromHeading,
   onMap,
+  scale,
   v,
   Vec2,
 } from '../src/sim/math';
@@ -51,9 +55,18 @@ function setup(zone = 'start') {
   const away = put('town', there, 'Noodleton');
   put('melee', add(here, v(7, 0)));
   put('boots', add(here, v(-7, 0)));
+  put('melee', add(there, v(7, 0)));
+  put('boots', add(there, v(-7, 0)));
+  // A road between them, straight as an arrow: here it is only about who trades with whom.
+  home.links = [away.id];
+  const hovels = (town: Shack, n: number, owner = ann) => {
+    for (let i = 0; i < n; i++) Object.assign(put('hovel', add(town.pos, scale(fromHeading(i * 0.31), 15))), { owner: owner.id, village: town.town, hp: 1 });
+  };
+  hovels(home, HOVELS_PER_CRATE, sim.players[1]);
+  sim.shacks.forEach((s) => (s.dueAt = Infinity));
   ann.pos = add(here, v(0, 12));
   bea.pos = add(there, v(0, 30));
-  return { sim, ann, bea, home, away };
+  return { sim, ann, bea, home, away, put, hovels };
 }
 function twoSpots(sim: Sim): [Vec2, Vec2] {
   // (Frozen Hell is a dense forest.)
@@ -76,7 +89,7 @@ function run(sim: Sim, seconds: number, inputs: [Player, Partial<PlayerInput>][]
 }
 /** Waits for a crate, and has p pick it up. */
 function pickUp(sim: Sim, p: Player): Crate {
-  if (!sim.crates.length) run(sim, CRATE_EVERY + 1);
+  if (!sim.crates.length) run(sim, CRATE_EVERY + 3);
   const c = sim.crates[0];
   p.pos = { ...c.pos };
   run(sim, 0.1, [[p, { interact: true }]]);
@@ -86,24 +99,86 @@ function pickUp(sim: Sim, p: Player): Crate {
 }
 
 describe('crates of goods', () => {
-  it('come out on the square of a town with two shops, up to a stack, all of the same goods', () => {
-    const { sim, home } = setup();
-    run(sim, CRATE_EVERY - 1);
+  it('come out on the square of a town with hovels, for the town it has a road to, a few at most, all of the same goods', () => {
+    const { sim, home, away } = setup();
+    run(sim, CRATE_EVERY - 2);
     expect(sim.crates.length).toBe(0);
-    run(sim, 2);
-    expect(sim.crates.map((c) => c.town)).toEqual(['Mumbleby']); // Noodleton has no shops
-    run(sim, CRATE_EVERY * (CRATE_STACK + 1));
-    expect(sim.crates.length).toBe(CRATE_STACK);
+    run(sim, 4);
+    expect(sim.crates.map((c) => [c.town, c.to])).toEqual([['Mumbleby', away.id]]); // Noodleton has no hovels
+    run(sim, CRATE_EVERY * (CRATES_WAIT + 1));
+    expect(sim.crates.length).toBe(CRATES_WAIT);
     expect(new Set(sim.crates.map((c) => c.goods)).size).toBe(1);
-    expect(new Set(sim.crates.map((c) => c.slot)).size).toBe(CRATE_STACK);
+    expect(new Set(sim.crates.map((c) => c.slot)).size).toBe(CRATES_WAIT);
     for (const c of sim.crates) expect(dist(c.pos, home.pos)).toBeLessThan(4);
   });
 
-  it('need another town to go to', () => {
-    const { sim, away } = setup();
+  it('come only when there is demand: a town with shops, at the end of a road', () => {
+    for (const without of ['town', 'road', 'shops'] as const) {
+      const { sim, home, away } = setup();
+      if (without === 'town') sim.shacks.splice(sim.shacks.indexOf(away), 1);
+      if (without === 'road') home.links = [];
+      if (without === 'shops') sim.shacks.splice(sim.shacks.findIndex((s) => s.kind === 'melee' && dist(s.pos, away.pos) < 10), 1);
+      expect(sim.tradePartners(home)).toEqual([]);
+      run(sim, CRATE_EVERY * 2 + 1);
+      expect(sim.crates).toEqual([]);
+    }
+  });
+
+  it('a town with more neighbours has work for more hovels, and one with too few serves them in turn', () => {
+    const made = (neighbours: number, houses: number) => {
+      const { sim, home, away, put, hovels } = setup();
+      sim.shacks.splice(0, sim.shacks.length, ...sim.shacks.filter((s) => s.kind !== 'hovel'));
+      const others = [away];
+      for (let i = 1; i < neighbours; i++) {
+        const t = put('town', add(home.pos, scale(fromHeading(i), 60)), `Town${i}`);
+        put('melee', add(t.pos, v(7, 0)));
+        put('boots', add(t.pos, v(-7, 0)));
+        others.push(t);
+      }
+      home.links = others.map((t) => t.id);
+      hovels(home, houses);
+      sim.shacks.forEach((s) => (s.dueAt = Infinity));
+      expect(sim.tradePartners(home).length).toBe(neighbours);
+      expect(sim.hovelsWanted(home)).toBe(neighbours * HOVELS_PER_CRATE);
+      // Every crate is brought at once.
+      const count = new Map<number, number>();
+      for (let t = 0; t < 600; t += 1) {
+        run(sim, 1);
+        for (const c of sim.crates.splice(0)) count.set(c.to, (count.get(c.to) ?? 0) + 1);
+      }
+      return [...count.values()].sort((a, b) => a - b);
+    };
+    const all = (list: number[]) => list.reduce((a, b) => a + b, 0);
+    // Four hovels are enough for one neighbour: more make nothing extra.
+    expect(all(made(1, 4))).toBeGreaterThanOrEqual(9);
+    expect(all(made(1, 16))).toBeLessThanOrEqual(11);
+    // With four neighbours the same sixteen make four times as much, and four hovels as much as before, shared fairly.
+    expect(all(made(4, 16))).toBeGreaterThanOrEqual(35);
+    const few = made(4, 4);
+    expect(all(few)).toBeLessThanOrEqual(11);
+    expect(few.length).toBe(4);
+    expect(few[3] - few[0]).toBeLessThanOrEqual(1);
+  });
+
+  it('are bought only by the town they are for, or by any when that is gone', () => {
+    const { sim, ann, home, away, put } = setup();
+    const third = put('town', add(home.pos, v(0, -60)), 'Thirdham');
+    const c = pickUp(sim, ann);
+    ann.pos = { ...third.pos };
+    run(sim, 0.2);
+    expect(ann.crate).toBe(c.id);
     sim.shacks.splice(sim.shacks.indexOf(away), 1);
-    run(sim, CRATE_EVERY * 2 + 1);
-    expect(sim.crates.length).toBe(0);
+    run(sim, 0.2);
+    expect(ann.crate).toBe(null);
+    expect(ann.coins).toBeGreaterThan(0);
+  });
+
+  it('pay the owners of the hovels that made them too', () => {
+    const { sim, ann, bea, away } = setup();
+    pickUp(sim, ann);
+    ann.pos = { ...away.pos };
+    run(sim, 0.1);
+    expect(bea.coins).toBe(Math.round(ann.coins * CRATE_MAKERS));
   });
 
   it('every town makes something else, as long as there is something else', () => {
@@ -163,6 +238,8 @@ describe('crates of goods', () => {
     for (const how of ['stone', 'blade']) {
       const { sim, ann, bea, home, away } = setup('average');
       const c = pickUp(sim, ann);
+      // (Nobody lives where it was made by now: that would pay Bea too.)
+      sim.shacks.splice(0, sim.shacks.length, ...sim.shacks.filter((s) => s.kind !== 'hovel'));
       if (how === 'stone') sim.stun(ann, bea);
       else sim.kill(ann, bea, 'sword', 'sword');
       run(sim, 0.1);
@@ -180,7 +257,7 @@ describe('crates of goods', () => {
     const c = pickUp(sim, bea);
     sim.removePlayer(bea.id);
     expect(c.carrier).toBe(null);
-    run(sim, CRATE_EVERY + 1);
+    run(sim, CRATE_EVERY + 3);
     const waiting = sim.crates.find((x) => x.slot !== null)!;
     sim.shacks.splice(sim.shacks.indexOf(home), 1);
     run(sim, 0.1);
@@ -253,7 +330,7 @@ describe('bots and crates', () => {
     const { sim, ann, bea, home } = setup();
     sim.removePlayer(bea.id);
     ann.pos = add(home.pos, v(0, 40));
-    run(sim, CRATE_EVERY + 1);
+    run(sim, CRATE_EVERY + 3);
     const ai = new AIDirector(sim, 3);
     const brains = [0, 1, 2, 3].map((i) => bot(sim, 'hermit', add(home.pos, v(10 + i * 2, 10)), ai));
     let sold = 0;
@@ -264,7 +341,7 @@ describe('bots and crates', () => {
 
   it('do not take a crate when they press E for something else', () => {
     const { sim, home } = setup();
-    run(sim, CRATE_EVERY + 1);
+    run(sim, CRATE_EVERY + 3);
     const p = sim.addPlayer({ name: 'Bot', color: 0, skills });
     p.pos = { ...sim.crates[0].pos };
     run(sim, 0.2, [[p, { interact: true }]]);
@@ -278,7 +355,7 @@ describe('bots and crates', () => {
   it('put a crate down when a skeleton comes', () => {
     const { sim, ann, bea, away } = setup('warzone');
     sim.removePlayer(bea.id);
-    run(sim, CRATE_EVERY + 1);
+    run(sim, CRATE_EVERY + 3);
     const ai = new AIDirector(sim, 3);
     const p = bot(sim, 'hermit', add(ann.pos, v(0, 10)), ai).player;
     sim.takeCrate(p, sim.crates[0]);

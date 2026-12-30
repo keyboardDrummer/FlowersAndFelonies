@@ -7,6 +7,9 @@
 import {
   duesEvery,
   duesOf,
+  HOVELS_PER_DUE,
+  isShop,
+  Shack,
   shackSpec,
   SHOP_GRACE,
 } from '../shacks';
@@ -31,10 +34,16 @@ export class ShopRules extends OnSim {
     if (s && s.owner === p.id && !p.ghost) s.price = cleanLevel(s.kind, level);
   }
 
+  /** What the owner of a building pays for its upkeep each time: for a shop less in a town with many hovels at work. */
+  duesFor(this: Sim, s: Shack): number {
+    const dues = duesOf(s.kind);
+    return isShop(s.kind) && dues ? Math.max(1, dues - Math.floor(this.hovelsAtWork(s.village) / HOVELS_PER_DUE)) : dues;
+  }
+
   stepShopUpkeep(this: Sim) {
     for (const s of [...this.shacks]) {
-      const dues = duesOf(s.kind);
-      if (!dues || s.owner < 0 || this.time < (s.dueAt ?? Infinity)) continue;
+      if (!duesOf(s.kind) || s.owner < 0 || this.time < (s.dueAt ?? Infinity)) continue;
+      const dues = this.duesFor(s);
       // (An owner who left the game cannot pay either, but a member of a saved world still does while away.)
       const owner = this.account(s.owner);
       if (owner && owner.coins >= dues) {

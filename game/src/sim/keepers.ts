@@ -216,6 +216,9 @@ const UPKEEP_PAY = 30;
 /** It also pays for the waypoints of others that are joined to its square, at most this far from there. */
 const UPKEEP_FAR = 70;
 
+/** A town where this many hovels work for others is a city: bots build one of every kind of shop there. That takes two towns to trade with. */
+const CITY_HOVELS = 8;
+
 interface Errand {
   /** Where it will stand, and the way it faces (its front will face the bot). */
   at: Vec2;
@@ -343,8 +346,17 @@ export class Keeper {
 
   /** Whether someone else was first: there are enough shops of this kind now, or there is one close to where it would build its own. */
   private late(kind: ShackKind, spot: Vec2): boolean {
+    const town = townAt(this.sim.shacks, spot);
+    if (town && this.cityLacks(town).includes(kind)) return false;
     // (It chose the square, and builds at the side of it.)
     return this.enough(kind, spot) || this.crowded(kind, spot, SAME_KIND - SQUARE);
+  }
+
+  /** The kinds of shop that a town lacks, if it is big enough to keep one of each, however many there are elsewhere: many of its hovels work for other towns. */
+  private cityLacks(town: Shack): ShackKind[] {
+    const { sim } = this;
+    if (sim.hovelsAtWork(town.town) < CITY_HOVELS) return [];
+    return (Object.keys(TRADE) as ShackKind[]).filter((k) => !this.brain.leftOpen(k, town.pos) && !sim.shacks.some((s) => s.kind === k && s.owner >= 0 && s.village === town.town));
   }
 
   /** Whether a shop of this kind here is too close to another of the same kind. */
@@ -363,7 +375,8 @@ export class Keeper {
   /** Looks for the best place for a shop: in its own village, in someone else's, or somewhere new. */
   private lookForPlace(shortages: ShackKind[]) {
     const { sim, me, rng } = this;
-    if (!shortages.length) return;
+    const cities = new Map(sim.shacks.filter((s) => s.kind === 'town').map((t) => [t, this.cityLacks(t)]));
+    if (!shortages.length && ![...cities.values()].some((x) => x.length)) return;
     const mine = this.shops();
     const squares: Vec2[] = [];
     // A keeper stays with the village it has.
@@ -384,16 +397,18 @@ export class Keeper {
       }
     }
     // A town that lost its shops has a square already.
-    if (!mine.length)
-      for (const t of sim.shacks) if (t.kind === 'town' && !squares.some((x) => within(x, t.pos, SQUARE)) && this.slots(t.pos).length) squares.push(t.pos);
+    // (And a city wants one of each, also from someone with a shop elsewhere.)
+    for (const t of sim.shacks)
+      if (t.kind === 'town' && (!mine.length || cities.get(t)?.length) && !squares.some((x) => within(x, t.pos, SQUARE)) && this.slots(t.pos).length) squares.push(t.pos);
     let best: { kind: ShackKind; square: Vec2; score: number } | undefined;
     const strip = sim.world.stripAt(me.pos);
     for (const square of squares) {
       // (What there are too few of is counted per zone: this is about the one it is in.)
       if (sim.world.stripAt(square) !== strip || !sim.canGetTo(me, square)) continue;
       const company = sim.shacks.some((s) => isShop(s.kind) && s.owner >= 0 && within(s.pos, square, SQUARE + 3));
-      for (const kind of shortages) {
-        if (!TRADE[kind] || this.crowded(kind, square)) continue;
+      const lacks = cities.get(townAt(sim.shacks, square)!) ?? [];
+      for (const kind of new Set([...shortages, ...lacks])) {
+        if (!TRADE[kind] || (!lacks.includes(kind) && this.crowded(kind, square))) continue;
         const earns = bestLevel(sim, kind, square, me.id).earns * LIFE * (sim.world.zoneAt(square).war ? WAR_SALES : 1) * (company ? COMPANY : 1) * (townAt(sim.shacks, square) ? TOWN_BOOST : 1) * Math.exp(rng.range(-0.2, 0.2));
         // (Not the upkeep: what it expects to earn is on the low side, and in Frozen Hell bots then build too little for two villages.)
         const score = earns - SHACK_COST - dist(me.pos, square) * WALK_COIN;

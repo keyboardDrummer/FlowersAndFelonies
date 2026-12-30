@@ -4,13 +4,16 @@ import {
   CRATE_DOOR,
   CRATE_EVERY,
   CRATE_LIES,
+  CRATE_MAKERS,
   CRATE_REACH,
   CRATE_SHOPS,
   CRATE_STACK,
   crateName,
+  CRATES_WAIT,
   crateWorth,
   GOODS,
   goodsOf,
+  HOVELS_PER_CRATE,
   slotPos,
 } from '../crates';
 import {
@@ -24,6 +27,9 @@ import type { Sim } from '../sim';
 import { OnSim } from './onSim';
 import type { Player } from './types';
 
+/** Supply and demand are looked at this often (seconds). */
+const SUPPLY_EVERY = 1;
+
 export class CrateRules extends OnSim {
   static readonly lists = {
     crates: 'shared',
@@ -32,11 +38,11 @@ export class CrateRules extends OnSim {
     nextCrateId: (sim: Sim) => sim.crates.map((c) => c.id),
   };
 
-  static readonly kept = ['nextCrateAt'];
+  static readonly kept = ['crateWantedAt', 'crateWork', 'supplyAt'];
   static readonly mends = {
     crates: (x: Partial<Crate>): Crate | undefined =>
       isPos(x.pos) && GOODS.includes(x.goods as (typeof GOODS)[number]) && x.from !== undefined
-        ? { town: '', made: x.pos, slot: null, carrier: null, until: 0, ...(x as Pick<Crate, 'id' | 'goods' | 'from' | 'pos'>) }
+        ? { town: '', made: x.pos, to: -1, slot: null, carrier: null, until: 0, ...(x as Pick<Crate, 'id' | 'goods' | 'from' | 'pos'>) }
         : undefined,
   };
 
@@ -44,10 +50,14 @@ export class CrateRules extends OnSim {
   nextCrateId = 1;
   /** How often a town puts one out (a field, so tests and measurements can change it; Infinity: no crates). */
   crateEvery = CRATE_EVERY;
+  /** When supply and demand are looked at next. */
+  private supplyAt = 0;
   /** Who just put a crate down and still holds E: that press does nothing else. */
   readonly unloading = new Set<number>();
-  /** When each town (by the id of its square) puts out the next. */
-  readonly nextCrateAt = new Map<number, number>();
+  /** When a town wants the next crate from another: by the ids of the squares, of who makes it and who wants it. */
+  readonly crateWantedAt = new Map<string, number>();
+  /** How far the hovels of each town (by the id of its square) are with the next crate: at 1 it is done. */
+  readonly crateWork = new Map<number, number>();
 
   /** The crate p carries, if any. */
   crateOf(this: Sim, p: Player): Crate | undefined {
@@ -68,9 +78,26 @@ export class CrateRules extends OnSim {
     return crateWorth(c, at, this.payAt(at).crate);
   }
 
-  /** The towns that buy a crate: all but the one that made it. */
+  /** The towns that buy a crate: the one it is meant for. If that is gone, any but the one that made it. */
   crateBuyers(this: Sim, c: Crate): Shack[] {
-    return this.shacks.filter((s) => s.kind === 'town' && s.id !== c.from);
+    const towns = this.shacks.filter((s) => s.kind === 'town' && s.id !== c.from);
+    const meant = towns.find((s) => s.id === c.to);
+    return meant ? [meant] : towns;
+  }
+
+  /** Whether a town takes part in trade: it has the shops for it. */
+  trades(this: Sim, t: Shack): boolean {
+    return this.shacks.filter((s) => s.owner >= 0 && isShop(s.kind) && within(s.pos, t.pos, TOWN_REACH)).length >= CRATE_SHOPS;
+  }
+
+  /** The towns that want the goods of this one: those it has a road to, without another town on the way. */
+  tradePartners(this: Sim, t: Shack): Shack[] {
+    return this.trades(t) ? this.roads.towns(t.id).filter((x) => this.trades(x)) : [];
+  }
+
+  /** How many hovels it takes to make all that other towns want of the goods of this one. */
+  hovelsWanted(this: Sim, t: Shack): number {
+    return this.tradePartners(t).length * HOVELS_PER_CRATE;
   }
 
   takeCrate(this: Sim, p: Player, c: Crate) {
@@ -104,30 +131,61 @@ export class CrateRules extends OnSim {
     p.crate = null;
     this.crates.splice(this.crates.indexOf(c), 1);
     this.award(p, pay);
+    this.payMakers(c, pay);
     this.log('crateSold', `${p.name} sold a ${crateName(c)} in ${town.town} (+${pay})`, 'good', [p.id], p.pos);
   }
 
-  /** A town puts out another crate, if it has the shops for it, room on the stack, and somewhere to send it. */
-  makeCrate(this: Sim, t: Shack, towns: Shack[]) {
+  /** The people of the hovels that made a crate get their part, each hovel as much, when it is sold for this. */
+  payMakers(this: Sim, c: Crate, pay: number) {
+    const hovels = this.hovelsOf(c.town);
+    for (const id of new Set(hovels.map((h) => h.owner))) {
+      const owner = this.player(id);
+      if (owner) this.award(owner, Math.round((pay * CRATE_MAKERS * hovels.filter((h) => h.owner === id).length) / hovels.length));
+    }
+  }
+
+  /** A town puts out a crate for another, if there is room on the stack. */
+  makeCrate(this: Sim, t: Shack, to: Shack): boolean {
     const waiting = this.crates.filter((c) => c.from === t.id && c.slot !== null);
-    if (waiting.length >= CRATE_STACK || towns.length < 2) return;
-    if (this.shacks.filter((s) => s.owner >= 0 && isShop(s.kind) && within(s.pos, t.pos, TOWN_REACH)).length < CRATE_SHOPS) return;
+    if (waiting.length >= CRATE_STACK || waiting.filter((c) => c.to === to.id).length >= CRATES_WAIT) return false;
     const mine = this.crates.find((c) => c.from === t.id);
     const goods = mine?.goods ?? goodsOf(t.town ?? '', this.crates.map((c) => c.goods));
     let slot = 0;
     while (waiting.some((c) => c.slot === slot)) slot++;
-    this.crates.push({ id: this.nextCrateId++, goods, town: t.town ?? '', from: t.id, made: { ...t.pos }, pos: slotPos(t, slot), slot, carrier: null, until: null });
+    this.crates.push({ id: this.nextCrateId++, goods, town: t.town ?? '', from: t.id, made: { ...t.pos }, to: to.id, pos: slotPos(t, slot), slot, carrier: null, until: null });
+    return true;
+  }
+
+  /** The hovels of each town work on the next crate, and it goes to whoever waited longest for one: no demand, no crate. */
+  private stepSupply(this: Sim, towns: Shack[]) {
+    const wanted = new Set<string>();
+    for (const t of towns) {
+      const work = Math.min(1, (this.crateWork.get(t.id) ?? 0) + ((this.hovelsFor(t.town) / HOVELS_PER_CRATE) * SUPPLY_EVERY) / this.crateEvery);
+      this.crateWork.set(t.id, work);
+      let first: { to: Shack; at: number; key: string } | undefined;
+      for (const to of this.tradePartners(t)) {
+        const key = `${t.id}-${to.id}`;
+        wanted.add(key);
+        // (A new road: they want the first soon, but not at once.)
+        if (!this.crateWantedAt.has(key)) this.crateWantedAt.set(key, this.time + this.crateEvery / 2);
+        const at = this.crateWantedAt.get(key)!;
+        if (at > this.time || (first && first.at <= at)) continue;
+        if (this.crates.filter((c) => c.from === t.id && c.slot !== null && c.to === to.id).length < CRATES_WAIT) first = { to, at, key };
+      }
+      if (work < 1 - 1e-6 || !first || !this.makeCrate(t, first.to)) continue;
+      this.crateWork.set(t.id, 0);
+      this.crateWantedAt.set(first.key, this.time + this.crateEvery);
+    }
+    for (const key of this.crateWantedAt.keys()) if (!wanted.has(key)) this.crateWantedAt.delete(key);
+    for (const id of this.crateWork.keys()) if (!towns.some((t) => t.id === id)) this.crateWork.delete(id);
   }
 
   stepCrates(this: Sim) {
     if (this.crateEvery === Infinity) return;
     const towns = this.shacks.filter((s) => s.kind === 'town');
-    for (const id of this.nextCrateAt.keys()) if (!towns.some((t) => t.id === id)) this.nextCrateAt.delete(id);
-    for (const t of towns) {
-      const at = this.nextCrateAt.get(t.id);
-      if (at !== undefined && this.time < at) continue;
-      this.nextCrateAt.set(t.id, this.time + this.crateEvery);
-      if (at !== undefined) this.makeCrate(t, towns);
+    if (this.time >= this.supplyAt) {
+      this.supplyAt = this.time + SUPPLY_EVERY;
+      this.stepSupply(towns);
     }
     for (const c of [...this.crates]) {
       if (c.carrier !== null) {
@@ -138,7 +196,7 @@ export class CrateRules extends OnSim {
           c.until = this.time + CRATE_LIES;
         } else if (p.ghost || p.bones || p.ride || p.crown || this.isStunned(p)) this.dropCrate(p, !p.ride && !p.crown);
         else {
-          const town = towns.find((t) => t.id !== c.from && dist(p.pos, t.pos) <= CRATE_DOOR);
+          const town = towns.some((t) => dist(p.pos, t.pos) <= CRATE_DOOR) ? this.crateBuyers(c).find((t) => dist(p.pos, t.pos) <= CRATE_DOOR) : undefined;
           if (town) this.sellCrate(p, c, town);
         }
       } else if (c.slot !== null) {

@@ -27,10 +27,13 @@ import {
   HOVEL_FAR,
   HOVEL_GAP,
   HOVEL_NEAR,
-  HOVEL_SAVES,
   HOVEL_UPKEEP,
   HOVEL_UPKEEP_EVERY,
   HOVELS_COUNT,
+  HOVELS_HOME,
+  HOVELS_PER_DUE,
+  hovelSaves,
+  isShop,
   SHACK_SHARE,
   shackRadius,
   SHOP_GRACE,
@@ -136,7 +139,7 @@ describe('a hovel', () => {
       s.sim.placeShack('hovel', spot, 0, s.bea);
       const n = Math.min(HOVELS_COUNT, i + 1);
       expect(s.sim.hovelsFor('Annville')).toBe(n);
-      expect(sale(s)).toEqual([expect.closeTo(price * (SHACK_SHARE + n * HOVEL_SAVES) * TOWN_BOOST), price]);
+      expect(sale(s)).toEqual([expect.closeTo(price * (SHACK_SHARE + hovelSaves(n)) * TOWN_BOOST), price]);
     }
     expect(s.sim.hovelsOf('Annville').length).toBe(HOVELS_COUNT + 2);
   });
@@ -246,12 +249,33 @@ describe('a hovel', () => {
     expect(sim.hovelsFor('Annville')).toBe(0);
   });
 
+  it('that makes goods for other towns takes a bit off the upkeep of every shop in its town', () => {
+    const { sim, at, ann, bea, shop } = setup();
+    houses(sim, at, HOVELS_COUNT).forEach((spot) => sim.placeShack('hovel', spot, 0, bea));
+    // Without another town to trade with they have no such work.
+    expect([sim.hovelsAtWork('Annville'), sim.duesFor(shop)]).toEqual([0, SHOP_UPKEEP]);
+    let before = Infinity;
+    for (const work of [HOVELS_HOME, 12, HOVELS_COUNT, 40]) {
+      sim.hovelsWanted = () => work;
+      expect(sim.hovelsAtWork('Annville')).toBe(Math.min(work, HOVELS_COUNT));
+      expect(sim.duesFor(shop)).toBe(SHOP_UPKEEP - Math.floor(Math.min(work, HOVELS_COUNT) / HOVELS_PER_DUE));
+      expect(sim.duesFor(shop)).toBeLessThanOrEqual(before);
+      before = sim.duesFor(shop);
+    }
+    expect(before).toBeGreaterThan(0);
+    const had = ann.coins;
+    run(sim, SHOP_UPKEEP_EVERY + 1);
+    expect(had - ann.coins).toBe(before);
+    // A hovel's own upkeep stays what it is.
+    expect(sim.duesFor(sim.hovelsOf('Annville')[0])).toBe(HOVEL_UPKEEP);
+  });
+
   it('has a small upkeep, and falls apart when that is not paid', () => {
     const { sim, at, bea } = setup();
     const hovel = sim.placeShack('hovel', houses(sim, at, 1)[0], 0, bea);
     run(sim, HOVEL_UPKEEP_EVERY + 1);
     expect(bea.coins).toBe(10000 - HOVEL_UPKEEP);
-    expect((HOVEL_UPKEEP * HOVELS_COUNT) / HOVEL_UPKEEP_EVERY).toBeLessThan(SHOP_UPKEEP / SHOP_UPKEEP_EVERY);
+    expect((HOVEL_UPKEEP * HOVELS_HOME) / HOVEL_UPKEEP_EVERY).toBeLessThan(SHOP_UPKEEP / SHOP_UPKEEP_EVERY);
     bea.coins = 0;
     run(sim, HOVEL_UPKEEP_EVERY + SHOP_GRACE + 2);
     expect(sim.shacks).not.toContain(hovel);
@@ -289,21 +313,43 @@ describe('bots and hovels', () => {
     return { ...s, ai, people };
   }
 
-  it('build all that count for a town that does well, but leave players the time to do it first', () => {
+  it('build one of every kind of shop in a town with many hovels at work, also when there are enough elsewhere', () => {
+    for (const work of [0, HOVELS_COUNT]) {
+      const { sim, ai, at, people } = town(calm);
+      sim.placeShack('fun', sim.findTotemSpot(), 0, people[0]);
+      houses(sim, at, 9).forEach((spot) => sim.placeShack('hovel', spot, 0, people[0]));
+      sim.hovelsWanted = () => work;
+      const kinds = () => new Set(sim.shacks.filter((s) => s.village === 'Botville' && isShop(s.kind)).map((s) => s.kind));
+      ai.hovels.on = false;
+      run(sim, work ? 420 : 200, ai, () => kinds().size === 4);
+      expect(kinds().size).toBe(work ? 4 : 3);
+    }
+  });
+
+  it('build as many as a town that does well has work for, but leave players the time to do it first', () => {
     const { sim, ai, at } = town(calm);
     run(sim, HOVEL_WAIT - 5, ai);
     expect(sim.hovelsFor('Botville')).toBe(0);
+    run(sim, 420, ai, () => sim.hovelsFor('Botville') === HOVELS_HOME);
+    expect(sim.hovelsFor('Botville')).toBe(HOVELS_HOME);
+    for (const h of sim.hovelsOf('Botville')) expect(dist(h.pos, at)).toBeGreaterThan(11);
+    // No more without other towns to trade with; with some, all that count.
+    run(sim, 60, ai);
+    expect(sim.hovelsFor('Botville')).toBe(HOVELS_HOME);
+    sim.hovelsWanted = () => HOVELS_COUNT;
     run(sim, 420, ai, () => sim.hovelsFor('Botville') === HOVELS_COUNT);
     expect(sim.hovelsFor('Botville')).toBe(HOVELS_COUNT);
-    for (const h of sim.hovelsOf('Botville')) expect(dist(h.pos, at)).toBeGreaterThan(11);
+    sim.hovelsWanted = () => 0;
+    sim.shacks.splice(0, sim.shacks.length, ...sim.shacks.filter((s) => s.kind !== 'hovel' || sim.hovelsOf('Botville').indexOf(s) < HOVELS_HOME));
+    run(sim, HOVEL_WAIT + 5, ai);
     // One that is lost has to wait too.
     run(sim, 1, ai);
     const [gone] = sim.hovelsOf('Botville');
     sim.hitShack(gone, undefined, 'bow');
     run(sim, HOVEL_WAIT - 5, ai);
-    expect(sim.hovelsOf('Botville').length).toBe(HOVELS_COUNT - 1);
-    run(sim, 120, ai, () => sim.hovelsFor('Botville') === HOVELS_COUNT);
-    expect(sim.hovelsOf('Botville').length).toBe(HOVELS_COUNT);
+    expect(sim.hovelsOf('Botville').length).toBe(HOVELS_HOME - 1);
+    run(sim, 120, ai, () => sim.hovelsFor('Botville') === HOVELS_HOME);
+    expect(sim.hovelsOf('Botville').length).toBe(HOVELS_HOME);
   }, 120_000);
 
   it('turn a town square so that its shops do not stand in the streets, where roads arrive', () => {

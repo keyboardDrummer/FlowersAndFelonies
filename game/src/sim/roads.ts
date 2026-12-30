@@ -453,6 +453,32 @@ export class RoadNet {
     return found;
   }
 
+  /** Per town square: the others at the end of its roads. For this version of the network. */
+  private readonly ends = new Map<number, Shack[]>();
+  private endsFor = -1;
+  /** The town squares you can get to along roads from this one without passing through another. */
+  towns(id: number): Shack[] {
+    if (this.endsFor !== this.version) this.ends.clear();
+    this.endsFor = this.version;
+    const known = this.ends.get(id);
+    if (known) return known;
+    const seen = new Set([id]);
+    const towns: Shack[] = [];
+    const open = [id];
+    while (open.length) {
+      const at = open.pop()!;
+      for (const r of this.roads) {
+        const other = r.from.id === at ? r.to : r.to.id === at ? r.from : undefined;
+        if (!other || seen.has(other.id)) continue;
+        seen.add(other.id);
+        if (other.kind === 'town') towns.push(other);
+        else open.push(other.id);
+      }
+    }
+    this.ends.set(id, towns);
+    return towns;
+  }
+
   private cell(x: number, z: number) {
     return `${Math.floor(onMapX(x) / CELL)},${Math.floor(onMapZ(z) / CELL)}`;
   }

@@ -133,7 +133,7 @@ The three zones of the [designer guide](../designerGuide.md#zones) are separate 
 The zone is part of the world (`World.zone`), and the host tells its guests which one it is, so everyone generates the same
 landscape. Attacks, stealing and duels work the same in every zone. A neutral shack stands somewhere
 of each kind that no player or bot has built; it goes once one is built, and comes back when the last of those is brought down.
-All zones are 320 × 320 m, alone and as a square of the mixed world. The start zone has three blooms, three pigeon shoots, three keep-up fields, one coin magnet and a golf course.
+All zones are 400 × 400 m, alone and as a square of the mixed world. The start zone has three blooms, three pigeon shoots, three keep-up fields, one coin magnet and a golf course.
 
 ### Controls
 
@@ -170,7 +170,7 @@ All zones are 320 × 320 m, alone and as a square of the mixed world. The start 
 | Flowers | Flowers only grow on the ground the front edge of a bloom has just reached: one every 0.9 s, in a bush whenever the edge reaches one (about a third of them), however many players are in it. Picked and trampled flowers do not grow back, and flowers the bloom leaves behind wither. A bloom nobody picks in has about 23 flowers |
 | Watching others pays | Whoever is picking shows where a bloom is. Following them earns you flowers, and costs them little while there are at most four or five of you |
 | Crowded blooms | A bloom grows enough for four to five players. More of them share the same flowers: with bots, each earns about 220 coins a minute with 5 players, 140 with 8 and 110 with 10 (×1) |
-| No edge of the world | The map wraps around: walk off the east edge and you come back in from the west, and the same for north and south. Hills, streams and groves continue seamlessly across, and distances, fights, arrows, bot paths and both maps all take the short way around |
+| An island | The land ends at a beach, and the sea is all around it: nobody walks into it. Streams run from shore to shore, with bridges, also to any piece of land that would be cut off. So a town can be in the middle or at the edge |
 | Bloom finding ritual | B, then the last number: keep still for 3 s (6 Sixth sense), and a compass points to the middle of the nearest bloom for 10 s, following it as it moves. Anyone can do it, any time. Bots do not use it |
 | Flower finding ritual | B, then the number after Find a bloom: keep still for 3 s (5 Sixth sense); for 15 s a compass and a beam lead to the nearest flower, however far, and on to the next when it is gone. Bots do not use it |
 | Open to all | Anyone can pick, with nothing to start. Sprinting over a flower in the open tramples it |
@@ -381,7 +381,7 @@ time runs out, or when you are killed; a devil's also when they are disarmed. Th
 Two numbers set the revival totems, each for its own goal:
 
 - **How many**: the map's area. A ghost should have one about 40 m away (`REVIVE_DISTANCE`), and a ghost at a
-  random spot is about 0.44 · √(area / count) from the nearest, so the usual 320 × 320 m map has twelve.
+  random spot is about 0.44 · √(area / count) from the nearest, so a map of 320 × 320 m has twelve, and one of 400 × 400 m nineteen.
 - **How many charges** a totem gets when it appears: the crowd. A totem moves elsewhere when its charges run out.
   The number of ghosts (averaged over 45 s) divided by the number of revival totems is about how many ghosts walk to
   one totem during one ghost's walk, so a new totem gets ceil(K · ghosts / totems) charges, at least one. The aim
@@ -489,15 +489,16 @@ The houses of a town, close around its market square.
 
 | Rule | Detail |
 | --- | --- |
-| Hovel | 30 coins (`src/buildings/hovel.ts`, `src/sim/rules/hovels.ts`), Z, then I; after one you go on placing the next. Anyone may build them for any town. Its builder pays 1 coin every 4 minutes of upkeep, in the same way as for a shop |
-| What it does | The goods in all shops of the town cost 0.5% of the usual price less, and whoever owns the shop keeps that: with twenty hovels 27% of a sale instead of 17% (weapons: 85% instead of 75%). Customers pay the same |
-| How many | Twenty count for a town, however many players there are. More do nothing, until some are lost |
+| Hovel | 30 coins (`src/buildings/hovel.ts`, `src/sim/rules/hovels.ts`), Z, then I; after one you go on placing the next. Anyone may build them for any town. Its builder pays 1 coin a minute of upkeep, in the same way as for a shop |
+| What it does | It makes goods for other towns: four hovels fill one crate a minute, and every town at the end of a road wants that many (see *Trade*). The owners of the hovels share 20% of what each crate brings |
+| For its own shops | With each of the first four hovels, the goods in all shops of the town cost 1% of the usual price less, and whoever owns the shop keeps that. And every three hovels that work for other towns take a coin off the upkeep of every shop in the town (8 a minute), so a big town can keep shops that sell too little elsewhere |
+| How many | Four for any town, and four for each town it trades with; twenty count, however many players there are. More do nothing, until some are lost |
 | Where | 7 to 19 m from the town square: the market square stays free, and all are within the usual ring of walls (22 m). There is room to walk between them: 4.5 m from middle to middle, also to other buildings, and 2 m from trees and rocks |
 | Streets | Four lead to the square, one on each side of it, where roads arrive. Hovels stay out of them: 3.2 m from the middle of a street to the middle of a hovel. So a town keeps room for several roads |
 | Coming down | One hit; lightning does it no harm. A devil gets 20 |
 | Without a town square | It does nothing, until there is a new one close enough |
 | On the map | Little roofs, under the signs of the other buildings |
-| Bots | For a town with two shops or more, after leaving the place open for 3 minutes, also that of each hovel that was lost (`src/sim/hovels.ts`). They build in rows around the shops |
+| Bots | For a town with two shops or more, as many as it has work for, after leaving the place open for 3 minutes, also that of each hovel that was lost (`src/sim/hovels.ts`). They build in rows around the shops. In a town where eight or more work for others, bots build one of every kind of shop, also if there are enough elsewhere |
 
 Nothing forbids or prevents that a raid takes the shops too. But hovels stand around them and come down with one blow, a shop in a town takes eight, and devils pick what
 costs them the least time. The *Hovels and a raid* playtest shows it.
@@ -525,9 +526,9 @@ The *Town walls* playtest has a town with a gap to close, customers, and a devil
 
 | Rule | Detail |
 | --- | --- |
-| Crates of goods | A town with at least two shops puts one out on its square every 60 s, up to 5, while there is another town (`src/sim/crates.ts`, `src/sim/rules/crates.ts`). What is in it only tells which town it is from |
-| Pay | 60 coins for every 100 m between the two town squares, as the crow flies, times what risky games pay in the zone where it is sold (Frozen Hell ×2). For whoever brings it, whoever carried it before |
-| Selling | Walk to within 4.5 m of the middle of any other town square |
+| Crates of goods | One is put out on the square of a town only when there is both supply and demand (`src/sim/crates.ts`, `src/sim/rules/crates.ts`). Demand: each town that a road leads to, without a third town on the way, wants a crate every 60 s. Supply: four hovels make one every 60 s. Both towns need two shops. At most 2 wait for the same town. What is in it only tells which town it is from |
+| Pay | 60 coins for every 100 m between the two town squares, as the crow flies, times what risky games pay in the zone where it is sold (Frozen Hell ×2). For whoever brings it, whoever carried it before. The owners of the hovels of the town that made it get 20% on top |
+| Selling | Walk to within 4.5 m of the middle of the square of the town it is meant for. If that town is gone, any other buys it |
 | Carrying | On the head, with both hands: no sprinting, skating, fighting, kites, coin magnet or riding. A road does make you faster. E takes a crate and puts it down |
 | Robbing | A stun, death or a skeleton that catches you makes you drop it. On the ground anyone can take it for 60 s. It makes no new coins: the same crate pays someone else |
 | A square that comes down | Its crates lie there for the taking |
@@ -699,7 +700,7 @@ bird in flight, and it takes up to 0.8 s extra to line up the next one, so human
   - `emotes.ts`, `manners.ts`: the emojis bots show, and how they treat a human who joins a crowd.
   - `cosmetics.ts`: the clothes and accessories, their prices, and cleaning up a stored wardrobe.
   - `skills.ts`: skill budget and what each rank does. Tuning numbers live here and at the top of the files in `rules/`.
-  - `world.ts`: the generated landscape (height map, streams, bridges, props, all tiling seamlessly around the wrap-around map) and picking places for the games and blooms.
+  - `world.ts`: the generated landscape (height map, streams, bridges, props, on an island) and picking places for the games and blooms.
   - `nav.ts`: A* path finding for AI players.
   - `roster.ts`: the AI players.
 - `src/render/view.ts`: three.js scene. Flowers are drawn only if your character can perceive them, shops only while you are a ghost.

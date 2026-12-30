@@ -18,6 +18,7 @@ import {
   HOVEL_FAR,
   HOVEL_GAP,
   HOVELS_COUNT,
+  HOVELS_HOME,
   isShop,
   Shack,
 } from './shacks';
@@ -71,14 +72,14 @@ export class HovelLead {
     }
   }
 
-  /** Whether bots may build one more for this town now. */
+  /** Whether bots may build one more for this town now: as many as it has work for. */
   wanted(square: Shack): boolean {
     const t = this.towns.get(square.id);
     const { sim, brains } = this.director;
     if (!this.on || !t || sim.time - t.since < HOVEL_WAIT) return false;
     // (One that a bot is on its way to build counts already.)
     const coming = brains.filter((b) => b.keeper.errand?.order.kind === 'hovel' && within(b.keeper.errand.spot, square.pos, HOVEL_FAR)).length;
-    return sim.hovelsOf(square.town).length + coming + t.lost.length < HOVELS_COUNT;
+    return sim.hovelsOf(square.town).length + coming + t.lost.length < Math.min(HOVELS_COUNT, Math.max(HOVELS_HOME, sim.hovelsWanted(square)));
   }
 
   /** The town that this bot could build a hovel for, and where: as close to the square as there is room. */

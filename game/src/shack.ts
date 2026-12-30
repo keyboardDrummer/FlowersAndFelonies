@@ -82,7 +82,7 @@ export class ShackPanel {
     if (!stock) return;
     const html =
       `<div class="head"><h2 style="color:#${spec.color.toString(16).padStart(6, '0')}">${spec.name}</h2><div class="coins">◉ <b>${me.coins}</b> coins</div></div>` +
-      keeperHtml(shack, me.id, this.sim.hovelsFor(shack.village)) +
+      keeperHtml(shack, me.id, this.sim.hovelsFor(shack.village), this.sim.duesFor(shack)) +
       `<p class="small">${stock.note}</p><div class="items">${stock.cards}</div>` +
       '<p class="small">Press <kbd>E</kbd> or <kbd>Esc</kbd> to close the shack.</p>';
     if (!force && html === this.html) return;

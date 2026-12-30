@@ -798,6 +798,8 @@ export class BotBrain {
   /** Which towns get walls: the same for all bots of a game. */
   masonLead!: () => MasonLead;
   hovelLead!: () => HovelLead;
+  /** Whether a shop of this kind was lost around here a short while ago: its place is open to players first. */
+  leftOpen: (kind: ShackKind, at: Vec2) => boolean = () => false;
   /** Tells the director at once where this bot now heads, so bots choosing at the same moment do not all flock to one spot. */
   headsFor: (from: Goal | null, to: Goal | null) => void = () => {};
   /** Whether someone plays keep-up at a field: a human there, or a bot that has it as its goal (set by the director). */
@@ -4217,6 +4219,7 @@ export class AIDirector {
     brain.makesContracts = () => this.contractsOn;
     brain.masonLead = () => this.masons;
     brain.hovelLead = () => this.hovels;
+    brain.leftOpen = (kind, at) => !!this.shackCounts.get(`${this.sim.world.stripAt(at)}:${kind}`)?.lost.length;
     brain.onBuild = (kind) => {
       const k = strip();
       if (this.shortages[k]) this.shortages[k] = this.shortages[k].filter((x) => x !== kind);

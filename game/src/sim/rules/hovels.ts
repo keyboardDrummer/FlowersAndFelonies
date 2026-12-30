@@ -41,6 +41,12 @@ export class HovelRules extends OnSim {
     return Math.min(HOVELS_COUNT, this.hovelsOf(town).length);
   }
 
+  /** How many hovels of this town make goods for other towns: those that some other town wants the goods of. */
+  hovelsAtWork(this: Sim, town: string | undefined): number {
+    const square = town ? this.shacks.find((s) => s.kind === 'town' && s.town === town) : undefined;
+    return square ? Math.min(this.hovelsFor(town), this.hovelsWanted(square)) : 0;
+  }
+
   /** Why no hovel can stand here, in a few words; null when one can (as far as the town, and room to walk around it, are concerned). */
   hovelSpotProblem(this: Sim, c: Vec2): string | null {
     const town = this.hovelTown(c);

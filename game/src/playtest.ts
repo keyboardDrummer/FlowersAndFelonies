@@ -4,6 +4,7 @@ import { MONUMENT_MAX, monumentCost } from './sim/monuments';
  * the start menu. They run as a private game on this browser only.
  */
 import { CROWN_ROOM } from './sim/crown';
+import { CRATES_WAIT } from './sim/crates';
 import {
   add,
   along,
@@ -472,7 +473,7 @@ function tradeTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
   const turns = Array.from({ length: 16 }, (_, i) => (i * Math.PI) / 8);
   const turn = turns.find((t) => sim.roadOptions(me.pos, t).some((r) => r.to === there && !r.problem));
   const here = sim.placeShack('town', me.pos, turn ?? 0, me, turn === undefined ? [] : [there.id]);
-  for (const t of [here, there]) for (let i = 0; i < 3; i++) sim.makeCrate(t, [here, there]);
+  for (const [from, to] of [[here, there], [there, here]]) for (let i = 0; i < CRATES_WAIT; i++) sim.makeCrate(from, to);
   const wolf = botProfiles(20).findIndex((b) => botType(b.personality) === 'lone wolf');
   const bandit = sim.players[Math.max(1, wolf) + 1];
   bandit.pos = sim.world.findLand(new Rng(3), along(here.pos, there.pos, 0.6), 3, 10);

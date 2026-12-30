@@ -13,9 +13,9 @@ import { populate, worldOptionsFor } from '../src/sim/roster';
 import {
   blowTo,
   HOVEL_COST,
-  HOVEL_SAVES,
   HOVEL_UPKEEP,
   HOVEL_UPKEEP_EVERY,
+  hovelSaves,
   isShop,
   isWaypoint,
   Shack,
@@ -26,7 +26,7 @@ import {
   TOWN_REACH,
 } from '../src/sim/shacks';
 import { goodsCost, VILLAGE_LINK, villages } from '../src/sim/shops';
-import type { Crate } from '../src/sim/crates';
+import { type Crate, CRATE_MAKERS } from '../src/sim/crates';
 import { Player, Sim } from '../src/sim/sim';
 import { stormPos, STORMS } from '../src/sim/storm';
 import { WALL_TOTAL, wallMiddle } from '../src/sim/walls';
@@ -106,6 +106,16 @@ describe.runIf(env.VILLAGES)('villages in the start zone', () => {
       crates.delete(c.id);
       sellCrate(p, c, town);
     };
+    const payMakers = sim.payMakers.bind(sim);
+    sim.payMakers = (c, pay) => {
+      const from = sim.shacks.find((s) => s.id === c.from);
+      if (on && from) add(`by ${partnersOf(from)} goods`, pay * CRATE_MAKERS);
+      if (on && from) add(`by ${partnersOf(from)} sold`);
+      if (on) add('makers', pay * CRATE_MAKERS);
+      payMakers(c, pay);
+    };
+    /** Towns by how many others they trade with (4 or more together). */
+    const partnersOf = (t: Shack) => Math.min(4, sim.tradePartners(t).length);
     const kill = sim.kill.bind(sim);
     sim.kill = (p, by, weapon) => {
       if (on && weapon === 'lightning') add('struck');
@@ -331,6 +341,17 @@ describe.runIf(env.VILLAGES)('villages in the start zone', () => {
             add('gaps');
           }
         }
+        for (const t of sim.shacks) {
+          if (t.kind !== 'town' || !shopsOf(t.town!)) continue;
+          const by = `by ${partnersOf(t)}`;
+          const there = shops.filter((s) => s.village === t.town);
+          add(`${by} time`);
+          add(`${by} hovels`, sim.hovelsOf(t.town).length);
+          add(`${by} shops`, there.length);
+          add(`${by} kinds`, new Set(there.map((s) => s.kind)).size);
+          add(`${by} middle`, dist(t.pos, sim.world.middleOf(sim.world.stripAt(t.pos))));
+          for (const s of there) add(`${by} earned`, s.earned - (had.get(s.id)?.earned ?? 0));
+        }
         for (const s of shops) {
           const was = had.get(s.id);
           add('sales', s.sales - (was?.sales ?? 0));
@@ -340,7 +361,7 @@ describe.runIf(env.VILLAGES)('villages in the start zone', () => {
           add(`sales ${s.kind}`, s.sales - (was?.sales ?? 0));
           add(`earned ${s.kind}`, s.earned - (was?.earned ?? 0));
           const hovels = sim.hovelsFor(s.village);
-          if (hovels) add('hovelGain', ((s.earned - (was?.earned ?? 0)) * hovels * HOVEL_SAVES) / (s.price - goodsCost(s.kind, hovels)));
+          if (hovels) add('hovelGain', ((s.earned - (was?.earned ?? 0)) * hovelSaves(hovels)) / (s.price - goodsCost(s.kind, hovels)));
           const v = vs.find((x) => x.shops.includes(s));
           if (v) sold.set(v.id, (sold.get(v.id) ?? 0) + s.sales - (was?.sales ?? 0));
         }
