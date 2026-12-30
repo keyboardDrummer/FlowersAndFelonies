@@ -9,6 +9,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
+    "profile:sim": "node scripts/profile-sim.mjs",
     "tune:revive": "TUNE=1 vitest run test/revive.test.ts -t tuning",
     "tune:cobblers": "node scripts/tune-cobblers.mjs",
     "tune:villages": "node scripts/villages.mjs",

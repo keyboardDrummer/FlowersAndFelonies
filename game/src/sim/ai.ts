@@ -74,6 +74,7 @@ import {
 import { BoneBot } from './boneBot';
 import { Decorator } from './decorator';
 import { decorSpec } from './decorations';
+import { settle } from './layout';
 import { bestShop, Keeper } from './keepers';
 import { Forager } from './forager';
 import { Golfer } from './golfer';
@@ -4235,6 +4236,8 @@ export class AIDirector {
     };
     // In a mixed world it stays in the square it starts in, its favorite zone: also when another host takes over.
     if (this.sim.world.mixed) brain.home = strip();
+    settle(brain);
+    for (const part of [brain.keeper, brain.forager, brain.kiter, brain.trader, brain.mason, brain.golfer, brain.decorator, brain.bones]) settle(part);
     this.brains.push(brain);
     this.byPlayer.set(player.id, brain);
     return brain;
