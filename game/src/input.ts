@@ -313,6 +313,7 @@ export class HumanInput {
       jump: this.consume('Space'),
       ...(this.consume('KeyX') ? { mount: true } : {}),
       ...(this.consume('KeyY') ? { kite: true } : {}),
+      ...(this.consume('KeyI') ? { fence: true } : {}),
       sense: this.consume('KeyQ'),
       ...(seek ? { seek } : {}),
       ...(senseFriends ? { senseFriends } : {}),

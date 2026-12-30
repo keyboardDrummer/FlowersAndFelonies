@@ -5,6 +5,7 @@
  * situation always gives the same line. Why, how far exactly and the exceptions are in the manual: every line names the
  * part of it that tells more, and H opens it there.
  */
+import { Cow, onHoof } from './sim/cattle';
 import { bonesText } from './bones';
 import { clock, escapeHtml } from './buildings/format';
 import { golfNear, golfStatus } from './golfing';
@@ -80,6 +81,8 @@ function activity(sim: Sim, me: Player): StatusLine {
   if (me.quest) return questLine(sim, me);
   const crate = sim.crateOf(me);
   if (crate) return crateLine(sim, me, crate);
+  const cattle = cattleLine(sim, me);
+  if (cattle) return cattle;
   // Sneaking up on deer: when to move and when to keep still matters more than what else is around.
   const stalking = me.sneaking && killsDeer(me.item) && sim.deer.some((d) => calm(d) && dist(me.pos, d.pos) <= DEER_SIGHT);
   const crown = sim.crownNear(me);
@@ -212,6 +215,19 @@ function deerLine(sim: Sim, me: Player): StatusLine | null {
   if (unaware && me.sneaking && herd.some((d) => deerWatches(d, me))) return say(`<b class="deer">Don't move!</b> A deer looks your way`);
   if (unaware && me.sneaking && near <= DEER_SIGHT) return say(`<b class="deer">Go on!</b> They have their backs to you`, `${near} m`);
   return say(`<b class="deer">Deer</b> ${near} m`, 'surround them with 3, or sneak up: <kbd>C</kbd>');
+}
+
+/** Around a herd of cattle, or seeing one from a tower: where it is, or where to drive it. */
+function cattleLine(sim: Sim, me: Player): StatusLine | null {
+  let near: Cow | undefined;
+  for (const c of sim.cattle) if (onHoof(c) && sim.noticesCow(me, c) && (!near || dist(me.pos, c.pos) < dist(me.pos, near.pos))) near = c;
+  if (!near) return null;
+  const say = (...parts: string[]) => line('sports', 'cattle', '<b class="cattle">Cattle</b>', ...parts);
+  if (me.ride) return say(whereFrom(me, near.pos), 'they pass by: blow the horn, <kbd>F</kbd>');
+  const stable = sim.stablesNear(near.pos).sort((a, b) => dist(me.pos, a.pos) - dist(me.pos, b.pos))[0];
+  if (!stable) return say(whereFrom(me, near.pos), 'no stable to drive them to');
+  const home = sim.droves.find((d) => d.id === near.drove)?.home ?? 0;
+  return say(`to the stable, ${whereFrom(me, stable.pos)}`, 'walk behind them, in a line', home ? `<b>${home} home</b>` : '<kbd>I</kbd>: fence');
 }
 
 function flowerLine(sim: Sim, me: Player): StatusLine | null {

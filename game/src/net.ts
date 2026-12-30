@@ -31,6 +31,7 @@ import { balanceBots, playersIn } from './sim/roster';
 import { isValidBuild, SeekKind, Skills } from './sim/skills';
 import { isSecret } from './secrets';
 import { sanitizeWardrobe, Wardrobe } from './sim/cosmetics';
+import { COW_BOLTS } from './sim/cattle';
 import { DEER_SPEED } from './sim/herding';
 import { ZEPPELIN_TOP } from './sim/zeppelin';
 import {
@@ -797,6 +798,7 @@ export class Guest {
   /** Where the host says each player is; drawn positions glide toward it. */
   private targets = new Map<number, Vec2>();
   private readonly deerTargets = new Map<number, Vec2>();
+  private readonly cowTargets = new Map<number, Vec2>();
   private readonly zeppelinTargets = new Map<number, { pos: Vec2; y: number }>();
   /**
    * Our own jump is drawn the moment we press Space, not a round trip later: the host's
@@ -977,6 +979,10 @@ export class Guest {
     this.deerTargets.clear();
     for (const d of s.deer ?? []) this.deerTargets.set(d.id, { ...d.pos });
     sim.deer.splice(0, sim.deer.length, ...(s.deer ?? []).map((d) => ({ ...d, pos: { ...(drawnDeer.get(d.id) ?? d.pos) } })));
+    const drawnCows = new Map(sim.cattle.map((c) => [c.id, c.pos]));
+    this.cowTargets.clear();
+    for (const c of s.cattle ?? []) this.cowTargets.set(c.id, { ...c.pos });
+    sim.cattle.splice(0, sim.cattle.length, ...(s.cattle ?? []).map((c) => ({ ...c, pos: { ...(drawnCows.get(c.id) ?? c.pos) } })));
     const ids = new Set(s.players.map((p) => p.id));
     for (let i = sim.players.length - 1; i >= 0; i--) if (!ids.has(sim.players[i].id)) sim.players.splice(i, 1);
     for (const ps of s.players) {
@@ -1051,6 +1057,15 @@ export class Guest {
       const k = dist(d.pos, on) > DEER_SPEED ? 1 : Math.min(1, dt * 15);
       d.pos = wrap(v(d.pos.x + wrapDX(on.x - d.pos.x) * k, d.pos.z + wrapDZ(on.z - d.pos.z) * k));
     }
+    // So do cows.
+    for (const c of sim.cattle) {
+      const t = this.cowTargets.get(c.id);
+      if (!t) continue;
+      const on = wrap(v(t.x + c.vel.x * dt, t.z + c.vel.z * dt));
+      this.cowTargets.set(c.id, on);
+      const k = dist(c.pos, on) > COW_BOLTS ? 1 : Math.min(1, dt * 8);
+      c.pos = wrap(v(c.pos.x + wrapDX(on.x - c.pos.x) * k, c.pos.z + wrapDZ(on.z - c.pos.z) * k));
+    }
     // Zeppelins too.
     for (const z of sim.zeppelins) {
       const t = this.zeppelinTargets.get(z.id);
@@ -1090,6 +1105,10 @@ export class Guest {
     for (const d of sim.deer) {
       const t = this.deerTargets.get(d.id);
       if (t) d.pos = { ...t };
+    }
+    for (const c of sim.cattle) {
+      const t = this.cowTargets.get(c.id);
+      if (t) c.pos = { ...t };
     }
     for (const z of sim.zeppelins) {
       const t = this.zeppelinTargets.get(z.id);

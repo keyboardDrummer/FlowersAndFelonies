@@ -47,6 +47,7 @@ export {
 import type { ReviverFor } from '../buildings/revivalTotem';
 export * from '../buildings/crystalBall';
 export * from '../buildings/hovel';
+export * from '../buildings/stable';
 export * from '../buildings/revivalTotem';
 export * from '../buildings/teleporter';
 export * from '../buildings/townSquare';
@@ -165,8 +166,8 @@ export const BUILD_SLOPE = 1.2;
 export const shackRadius = (b: Built) => measures(b).radius;
 /** Arrows lower than this hit it. */
 export const shackHeight = (b: Built) => measures(b).height;
-/** How much further than a shack a building must stay from things, and its builder from it: monuments can be big. */
-export const extraRoom = (b: Built) => (b.monument ? Math.max(0, shackRadius(b) - SHACK_RADIUS) : 0);
+/** How much further than a shack a building must stay from things: monuments can be big, and so is a stable. */
+export const extraRoom = (b: Built) => (b.monument || shackSpec(b.kind).large ? Math.max(0, shackRadius(b) - SHACK_RADIUS) : 0);
 /** Where a building is solid and can be hit, and how far around that. */
 export const shackBody = (s: Pick<Shack, 'kind' | 'pos' | 'turn' | 'monument'>): { pos: Vec2; radius: number } => {
   const { post } = shackSpec(s.kind);

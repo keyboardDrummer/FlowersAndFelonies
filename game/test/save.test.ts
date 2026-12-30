@@ -63,10 +63,10 @@ describe('a saved world', () => {
   it('keeps what only the host knows: each field of the game is sent, counted, kept, or known not to matter', () => {
     const { sim } = game('mixed', 0);
     const fine: Record<string, string> = {
-      boneRng: 'dice', bloomRng: 'dice', crownRng: 'dice', golfRng: 'dice', herdRng: 'dice', mushroomRng: 'dice', rng: 'dice', shackRng: 'dice', stormRng: 'dice', upkeepRng: 'dice',
+      boneRng: 'dice', bloomRng: 'dice', crownRng: 'dice', droveRng: 'dice', golfRng: 'dice', herdRng: 'dice', mushroomRng: 'dice', rng: 'dice', shackRng: 'dice', stormRng: 'dice', upkeepRng: 'dice',
       crateEvery: 'for tests', reviveChargeFactor: 'for tests', weaponSurvival: 'for tests',
       herdCount: 'from the zone', herdStrips: 'from the zone', mushroomCounts: 'from the zone', pay: 'from the zone', pays: 'from the zone', world: 'from the seed',
-      crossings: 'worked out', decorGrid: 'worked out', decorSweep: 'worked out', herdsCheckedFor: 'worked out', net: 'worked out', pigeonsById: 'worked out', playersById: 'worked out', roadNet: 'worked out', ways: 'worked out',
+      crossings: 'worked out', decorGrid: 'worked out', decorSweep: 'worked out', droveFields: 'worked out', herdsCheckedFor: 'worked out', net: 'worked out', pigeonsById: 'worked out', playersById: 'worked out', roadNet: 'worked out', ways: 'worked out',
       duelFriends: 'the call has to be made again', grabbing: 'a key held down', jumpAsked: 'a key held down', robbing: 'a key held down', unloading: 'a key held down',
       guildCheckAt: 'for a moment', herdWays: 'for a moment', justHid: 'for a moment', steeredAt: 'for a moment', stuckCheckAt: 'for a moment', volleys: 'for a moment', wallFrom: 'for a moment', warCheckAt: 'for a moment',
       membersAway: 'saved', players: 'saved', results: 'saved', time: 'saved', events: 'not told again',

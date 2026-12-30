@@ -1,11 +1,13 @@
 /**
  * Guilds: people who chose to belong together, and what they say to each other. A guild has a name, and may own towns: a town
  * square is of the guild of whoever builds it. It lasts as long as it has a member or a town.
- * AI players belong to the guild of the village they are with in a zone at war (see war.ts), or of the town square they built.
+ * AI players belong to the guild of the village they are with in a zone at war (see war.ts), of the town square they built, or, where
+ * there is no war, of the first town they did something at a shop in.
  */
 import { dist, Vec2, within } from '../math';
 import { cleanText } from '../monuments';
 import { Shack } from '../shacks';
+import { townAt } from '../shops';
 import type { Sim } from '../sim';
 import { sameName } from '../townNames';
 import { OnSim } from './onSim';
@@ -173,10 +175,25 @@ export class GuildRules extends OnSim {
     this.chats = [...this.chats.filter((c) => !old.includes(c)), line];
   }
 
+  /** An AI player in no guild that does something at a shop in a town joins the guild that owns that town. Where villages are at war, see sideWith. */
+  joinByTrade(this: Sim, p: Player, s: Shack | undefined) {
+    if (!s || p.isHuman || this.guildOf(p) || this.world.zoneAt(s.pos).war) return;
+    const town = townAt(this.shacks, s.pos);
+    if (this.guildOf(town ?? {})) p.guild = town!.guild;
+  }
+
+  /** The town that a watchtower warns. */
+  watchedTown(this: Sim, tower: Vec2): Shack | undefined {
+    return this.shacks.filter((s) => s.kind === 'town' && within(s.pos, tower, TOWN_WATCH_RANGE)).sort((a, b) => dist(a.pos, tower) - dist(b.pos, tower))[0];
+  }
+
   /** The horn of a watchtower by a town: the guild that owns it hears where to look, wherever its people are. */
   hornNews(this: Sim, p: Player, tower: Vec2, at: Vec2) {
-    const near = this.shacks.filter((s) => s.kind === 'town' && within(s.pos, tower, TOWN_WATCH_RANGE)).sort((a, b) => dist(a.pos, tower) - dist(b.pos, tower))[0];
-    if (near && this.guildOf(near)) this.tellGuild(p, `blew the horn: look ${Math.round(dist(near.pos, at) / 10) * 10} m ${compassDir(near.pos, at)} of ${near.town}`, near.guild!);
+    const near = this.watchedTown(tower);
+    if (!near || !this.guildOf(near)) return;
+    const where = `${Math.round(dist(near.pos, at) / 10) * 10} m ${compassDir(near.pos, at)} of ${near.town}`;
+    const herd = this.herdAt(at);
+    this.tellGuild(p, herd ? `blew the horn: cattle ${where}! Come and drive them home` : `blew the horn: look ${where}`, near.guild!);
   }
 
   stepGuilds(this: Sim) {
@@ -205,7 +222,9 @@ export class GuildRules extends OnSim {
     for (const p of this.players) {
       if (p.isHuman) continue;
       const home = (p.village && squares.find((s) => s.town === p.village)) || squares.find((s) => s.owner === p.id);
-      if (p.guild !== home?.guild) p.guild = home?.guild;
+      if (home) p.guild = home.guild;
+      // (Without a village of its own it stays with the guild it joined, see joinByTrade, for as long as that has a town.)
+      else if (p.village || (p.guild !== undefined && !squares.some((s) => s.guild === p.guild))) p.guild = undefined;
     }
     const used = new Set([...this.players, ...[...this.membersAway.values()].map((m) => m.player), ...squares].map((x) => x.guild));
     if (this.guilds.some((g) => !used.has(g.id))) this.guilds = this.guilds.filter((g) => used.has(g.id));

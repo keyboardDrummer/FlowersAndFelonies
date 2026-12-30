@@ -38,10 +38,12 @@ import {
   SHOP_UPKEEP,
   SHOP_UPKEEP_EVERY,
   TELEPORTER_COST,
+  TOWER_PLACES,
 } from './sim/shacks';
 import { Skills } from './sim/skills';
 import { ringGaps, WALL_RING, wallMiddle } from './sim/walls';
 import { HULL_UP, ZEPPELIN_PRICE } from './sim/zeppelin';
+import { towerRide } from './sim/rules/lookouts';
 import { AIDirector, BOT_TYPES, botType } from './sim/ai';
 import { DECOR_COLORS, DECORATIONS } from './sim/decorations';
 import { Weapon } from './sim/weapons';
@@ -79,6 +81,12 @@ export const PLAYTESTS: Playtest[] = [
     id: 'herding',
     label: 'Herding deer',
     help: 'A herd of deer close by, and four cooperative AI players who come to surround it. Take a side of the circle, close in with them, and shoot a cornered deer from close by. Or sneak up on one while the herd has its backs to you, and keep still when one looks your way. You and two of them have a bow: mind who stands behind the deer.',
+  },
+  {
+    id: 'cattle',
+    label: 'Cattle drive',
+    help: 'You are the lookout on the watchtower of your guild\'s town, and the fourteen AI players about are in your guild. A herd of cattle comes past: look for its dust, take up the binoculars (E) and blow the horn at it (F or click). That calls the guild together. Climb down (X) and drive the herd to the stable outside the town with them: walk behind the cows, do not run. I puts up a piece of fence, which only cows mind. Every cow that comes home pays, shared by all who drove them. Then another herd comes.',
+    zone: 'start',
   },
   {
     id: 'crowded',
@@ -217,6 +225,8 @@ function setUp(id: string, sim: Sim, opts: PlaytestOptions): PlaytestRun {
       return golfTest(sim, opts);
     case 'herding':
       return herdingTest(sim, opts);
+    case 'cattle':
+      return cattleTest(sim, opts);
     case 'crowded':
       return crowdedTest(sim, opts);
     case 'zeppelin':
@@ -356,6 +366,60 @@ function golfTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
     ai.add(p, b.personality).only = 'golf';
   }
   return { me, look: heading(sub(flag, me.pos)), step: (dt) => ai.update(dt) };
+}
+
+// ---- cattle ---------------------------------------------------------------------
+
+/** The next herd in the playtest comes this long after the last is gone (seconds). */
+const HERD_AGAIN = 20;
+
+/** Your guild's town with a watchtower and a stable, you up there, the guild all around, and herds that come past it one after the other. */
+function cattleTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
+  const w = sim.world;
+  const rng = new Rng((Math.random() * 1e9) | 0);
+  const ai = new AIDirector(sim, (Math.random() * 1e9) | 0);
+  // (Nothing else to play here.)
+  for (const list of [sim.ranges, sim.pigeons, sim.fields, sim.golfCourses, sim.crowns]) list.length = 0;
+  let at = sim.findTotemSpot();
+  for (let k = 0; k < 200 && sim.spotProblem(at, 'town'); k++) at = sim.findTotemSpot();
+  const me = sim.addPlayer({ name: opts.humanName, color: 0xffc83d, skills: opts.humanSkills, isHuman: true, pos: at, tag: opts.humanTag ?? undefined });
+  me.coins = 1000;
+  sim.placeShack('town', at, 0, me);
+  sim.foundGuild(me, 'The Muddy Boots');
+  let spot = at;
+  for (let k = 0; k < 300 && (k === 0 || sim.spotProblem(spot, 'watchtower')); k++) spot = w.findLand(rng, at, 14, 20);
+  const tower = sim.placeShack('watchtower', spot, heading(sub(at, spot)), me);
+  for (let k = 0; k < 300 && (k === 0 || sim.spotProblem(spot, 'stable')); k++) spot = w.findLand(rng, at, 28, 38);
+  sim.placeShack('stable', spot, heading(sub(at, spot)), me);
+  for (const b of botProfiles(14)) {
+    const p = sim.addPlayer({ name: b.name, color: b.color, skills: b.skills, pos: w.findLand(rng, at, 10, 60) });
+    ai.add(p, { ...b.personality, aggression: b.personality.aggression * 0.3, teamwork: 0.5 + b.personality.teamwork * 0.5 });
+    p.guild = me.guild;
+  }
+  // It passes at some distance.
+  const past = (): Vec2[] => {
+    const way = fromHeading(rng.range(0, Math.PI * 2));
+    const side = scale({ x: way.z, z: -way.x }, 55);
+    return [-110, -40, 40, 110].map((d) => w.findLand(rng, wrap(add(add(at, side), scale(way, d))), 0, 10));
+  };
+  sim.droveAt.clear();
+  let next = 0;
+  let first = past();
+  me.pos = wrap(add(tower.pos, TOWER_PLACES[0]));
+  me.ride = { vehicle: towerRide(tower), seat: 'passenger', place: 0, phase: 'riding', start: 0, end: 0 };
+  return {
+    me,
+    look: heading(sub(first[0], at)),
+    step: (dt) => {
+      sim.droveAt.clear();
+      if (sim.droves.length) next = sim.time + HERD_AGAIN;
+      else if (sim.time >= next) {
+        sim.startDrove(0, first);
+        first = past();
+      }
+      ai.update(dt);
+    },
+  };
 }
 
 // ---- herding --------------------------------------------------------------------

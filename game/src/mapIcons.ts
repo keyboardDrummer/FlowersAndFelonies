@@ -65,6 +65,11 @@ export const ICONS = {
     { d: 'M-6 -0.8L-2.6 -1.8H2.6L6 -0.8L3.4 1.2L1.8 6.2H-1.8L-3.4 1.2Z' },
     { d: circle(-1.8, 1, 0.7) + circle(1.8, 1, 0.7) + 'M-1.3 4.8H1.3L0 6.2Z', color: DARK, inner: true },
   ],
+  cow: [
+    { d: 'M-3.4 -3.4C-6.4 -3.6 -6.8 -5.6 -6 -7.2M3.4 -3.4C6.4 -3.6 6.8 -5.6 6 -7.2', line: 1.5 },
+    { d: 'M-4 -3.6H4L6.6 -1.6L3.8 -0.4L3.2 6.4H-3.2L-3.8 -0.4L-6.6 -1.6Z' },
+    { d: circle(-1.9, 0, 0.8) + circle(1.9, 0, 0.8) + circle(-1.3, 4.4, 0.7) + circle(1.3, 4.4, 0.7), color: DARK, inner: true },
+  ],
   devil: [
     { d: 'M-5.6 -7.2C-5.6 -5 -5 -3.8 -3.4 -3.3C-1.4 -4.5 1.4 -4.5 3.4 -3.3C5 -3.8 5.6 -5 5.6 -7.2C7.6 -4.6 7.4 -2.2 5.4 -0.8C6.2 3.4 3.4 6.8 0 6.8C-3.4 6.8 -6.2 3.4 -5.4 -0.8C-7.4 -2.2 -7.6 -4.6 -5.6 -7.2Z' },
     { d: 'M-3.8 -0.8L-0.9 0.8L-3.2 1.8ZM3.8 -0.8L0.9 0.8L3.2 1.8ZM-2.4 3.8C-1 5 1 5 2.4 3.8Z', color: DARK, inner: true },
@@ -109,7 +114,7 @@ export type IconId = keyof typeof ICONS;
 
 /** Their usual colours. */
 export const ICON_COLORS: Record<IconId, string> = {
-  magnet: '#ff3b3f', flower: '#ff5fa2', pigeon: '#ff9f40', golf: '#9be34b', golfFlag: '#e8edf3', ball: '#b388ff', mushroom: '#e8262c', deer: '#a8672f', crate: '#d9a05b', storm: '#e6ebf2', contract: '#ffe9b0',
+  magnet: '#ff3b3f', flower: '#ff5fa2', pigeon: '#ff9f40', golf: '#9be34b', golfFlag: '#e8edf3', ball: '#b388ff', mushroom: '#e8262c', deer: '#a8672f', cow: '#f2ece0', crate: '#d9a05b', storm: '#e6ebf2', contract: '#ffe9b0',
   devil: '#ff3b30', angel: '#ffd54a', revive: '#5ff0ff', survival: '#ff8a1f', judge: '#e6ecff', law: '#4d8dff',
 };
 /** One of these in a text. */
@@ -128,6 +133,7 @@ export const SIGNS = {
   ],
   ankh: [{ d: circle(0, -3, 2.6), line: 1.7 }, { d: 'M0 -0.4V6.2M-3.8 1.6H3.8', line: 1.7 }],
   hut: [{ d: 'M0 -5.8L6.6 0.4H4.6V5.6H1.4V1.6H-1.4V5.6H-4.6V0.4H-6.6Z' }],
+  barn: [{ d: 'M0 -6.2L4.6 -4L6.2 0V6H2.6V0.8H-2.6V6H-6.2V0L-4.6 -4Z' }],
   signpost: [{ d: 'M0 -6V6.2', line: 1.6 }, { d: 'M-4 -5.2H3L5.4 -3.4L3 -1.6H-4Z' }],
   // Not on the map: the decorations in the building menu.
   wall: [{ d: 'M-6 -3.6H-3.4V-1.6H-1.3V-3.6H1.3V-1.6H3.4V-3.6H6V5.6H1.9V2.6A1.9 1.9 0 0 0 -1.9 2.6V5.6H-6Z' }],
