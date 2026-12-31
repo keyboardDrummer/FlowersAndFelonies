@@ -145,7 +145,7 @@ The Meadows are 500 × 500 m with 60 players, for a town in the middle and three
 | Space | Jump, about a meter high; costs no stamina. On a keep-up field, the only way to touch a ball |
 | E (hold) | Start a shoot at its totem; get a ball at a keep-up post; take a totem's quest; revive as a ghost (or take revenge at a judge totem); pick a flower; while sneaking right behind someone, pick their pocket; open or close a shack, or a shop as a ghost |
 | I | Put up a piece of fence in front of you, or take down the one there: see *Cattle drives* |
-| X | Get on the bike next to you (or on its back, if someone drives it), or up the ladder of a zeppelin; or off it |
+| X | Get on the bike or wagon next to you (or on its back or bench, if someone drives it), or up the ladder of a zeppelin; or off it |
 | F or click | Attack with what you carry, raise the shield (hold to keep it up), or sling a stone (the slingshot), toward where the camera looks |
 | Right mouse button (hold) | Hold up the shield: the only way with a sword and shield |
 | Mouse up, or R / V | Look up (and down). Past level the camera stops sinking and tilts up, so you can aim up into the trees |
@@ -429,7 +429,7 @@ The orbs circling a revival totem show its charges.
 | Rule | Detail |
 | --- | --- |
 | Players build the shacks (`src/buildings`, `src/sim/shacks.ts`) | None stand on the map at the start. Z opens the building menu; a see-through shack then shows where it will stand (2.8 m in front of you), the wheel or Z turns it, F or a click builds it. It costs 400 coins, and needs fairly level, clear, dry ground, 8 m from other shacks and 4 m from totems and posts |
-| Four buildings | Smithy (orange gable roof, chimney): sword, spear, great axe, shield, sword and shield. Bowyer (open stand, pointed green roof): bow, longbow, crossbow. Cobbler (round hut, teal roof): boots. Vehicle shop (hangar, round blue roof): bikes and zeppelins. (The market is under *Shops and clothes*) |
+| Four buildings | Smithy (orange gable roof, chimney): sword, spear, great axe, shield, sword and shield. Bowyer (open stand, pointed green roof): bow, longbow, crossbow. Cobbler (round hut, teal roof): boots. Vehicle shop (hangar, round blue roof): bikes, wagons and zeppelins. (The market is under *Shops and clothes*) |
 | The builder's share | 17% (`SHACK_SHARE`) of what others spend there, at a smithy or bowyer 75% (`WEAPON_SHARE`), in coins; it adds up over sales and is paid in whole coins. Nothing for what you buy at your own |
 | Shop upkeep | The owner pays 8 coins a minute (`SHOP_UPKEEP`) for each shop, straight from their pocket, wherever they are, also as a ghost. When they cannot, they are warned, and it falls apart 60 s later (`SHOP_GRACE`) unless they have the coins by then; so does the shop of someone who left. Neutral shops have none. The rules are in `src/sim/rules/shops.ts` |
 | Lightning | Burns down shops only. Waypoints, teleporters, town squares, crystal balls, watchtowers, revival totems, hovels, stables and monuments it does no harm |
@@ -551,6 +551,7 @@ The *Town walls* playtest has a town with a gap to close, customers, and a devil
 | Carrying | On the head, with both hands: no sprinting, skating, fighting, kites, coin magnet or riding. A road does make you faster. E takes a crate and puts it down |
 | Robbing | A stun, death or a skeleton that catches you makes you drop it. On the ground anyone can take it for 60 s. It makes no new coins: the same crate pays someone else |
 | A square that comes down | Its crates lie there for the taking |
+| Several at once | With a wagon: see *The wagon* |
 | Bots | Between two games, peaceful bots (50%) and aggressive ones (20%) fetch a crate from a town within 80 m if it pays (`src/sim/trader.ts`). Outside the Meadows, aggressive bots with a weapon go after someone with a crate (30 to 45%, one roll per crate) |
 
 ### Crystal balls
@@ -624,6 +625,23 @@ Vehicle shops sell a bike for 60 coins (`src/sim/bike.ts`, `src/render/bike.ts`)
 
 Riders must get off to use totems, shacks and posts or to pick flowers. Bots do not use bikes. The *Bike* playtest on the start
 menu has a bike ready, and an archer who hops on the back.
+
+### The wagon
+
+Vehicle shops sell a wagon for 120 coins (`src/sim/wagon.ts`, `src/sim/rules/wagons.ts`, `src/render/wagon.ts`), to bring several crates of goods at once (see *Trade*).
+To the rules it is a kind of bike: X gets on and off, anyone can take it, and it falls apart 10 minutes after it was bought.
+
+| Rule | Detail |
+| --- | --- |
+| Driving | A player drives it; it never goes by itself. As fast as a walk (4.2 m/s), 25% faster on a road, and it turns slower than a bike. The driver cannot attack |
+| The guard | One more person can sit on the bench, and attack in any direction |
+| Loading | It takes 6 crates. From the bench, E loads one from within 3.5 m, a crate a press, while the wagon (nearly) stands still. On foot, E puts the crate you carry in a wagon within 3.5 m; getting on with a crate does that too |
+| Selling | Driven to within 4.5 m of the middle of a town square, all crates for that town are sold at once, and the driver is paid as much for each as on foot. The rest stay on |
+| Robbing | A stun does not make it lose anything. With nobody on the bench (the driver died or got off), anyone can take crates out, one at a time, or drive off with it |
+| When it falls apart | Its crates lie on the ground for 60 s, for anyone |
+| Bots | They do not drive wagons. Outside the Meadows, bandits go after the driver of one with crates as after anyone with a crate, and take crates from a wagon that nobody sits on |
+
+The *Trading crates* playtest has one ready.
 
 ### The zeppelin
 
@@ -728,7 +746,7 @@ bird in flight, and it takes up to 0.8 s extra to line up the next one, so human
 - `src/friends.ts`: your friend code, your friends, and the tags the game knows players by.
 - `src/shop.ts`, `src/wardrobe.ts`: the shop's inventory panel, and saving coins and clothes in the browser.
 - `src/sim/boots.ts`: the boots, and how stamina and speed work in each.
-- `src/sim/bike.ts`, `src/render/bike.ts`: the bike's numbers and its model (the riding itself is in `src/sim/rules/bikes.ts`); `src/sim/zeppelin.ts`, `src/render/zeppelin.ts`: the same for the zeppelin.
+- `src/sim/bike.ts`, `src/render/bike.ts`: the bike's numbers and its model (the riding itself is in `src/sim/rules/bikes.ts`); `src/sim/zeppelin.ts`, `src/render/zeppelin.ts`: the same for the zeppelin; `src/sim/wagon.ts`, `src/render/wagon.ts`, `src/sim/rules/wagons.ts`: for the wagon, and its loading.
 - `src/sim/weapons.ts`, `src/shack.ts`, `src/render/weapons.ts`: the weapons and shield, what a shack sells, and the weapon models; `src/sim/shacks.ts`: what holds for every shack.
 - `src/sim/monuments.ts`, `src/monument.ts`, `src/render/monuments.ts`: monuments' numbers, their window and their model.
 - `src/sim/rules/revivers.ts`, `src/reviverPanel.ts`: revival totems that players build, and their window.

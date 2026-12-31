@@ -147,7 +147,7 @@ export const PLAYTESTS: Playtest[] = [
   {
     id: 'trade',
     label: 'Trading crates',
-    help: 'Two towns with crates of goods on their squares, a road between them, and bots around who trade and rob. Take a crate (E) from the square next to you and bring it to the other town: the line at the top says what it pays. A bandit with an axe waits along the way. Your slingshot makes anyone with a crate drop it.',
+    help: 'Two towns with crates of goods on their squares, a road between them, and bots around who trade and rob. Take a crate (E) from the square next to you and bring it to the other town: the line at the top says what it pays. Or get on the wagon there (X), load several (E) and drive. A bandit with an axe waits along the way. Your slingshot makes anyone with a crate drop it.',
   },
   {
     id: 'walls',
@@ -548,7 +548,9 @@ function tradeTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
   bandit.pos = sim.world.findLand(new Rng(3), along(here.pos, there.pos, 0.6), 3, 10);
   bandit.carried = bandit.item = 'axe';
   me.pos = add(here.pos, v(0, 4));
-  return { ...run, look: heading(sub(there.pos, me.pos)) };
+  const look = heading(sub(there.pos, me.pos));
+  sim.addWagon(sim.freeSpotBy(me.pos, 2.2, look), look, me.id);
+  return { ...run, look };
 }
 
 // ---- town walls -------------------------------------------------------------------

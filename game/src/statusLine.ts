@@ -10,7 +10,8 @@ import { bonesText } from './bones';
 import { clock, escapeHtml } from './buildings/format';
 import { golfNear, golfStatus } from './golfing';
 import type { ManualPlace } from './manual';
-import { Crate } from './sim/crates';
+import type { Bike } from './sim/bike';
+import { Crate, crateName } from './sim/crates';
 import { CrownSpot } from './sim/crown';
 import {
   alive,
@@ -29,6 +30,7 @@ import {
   ShootGame,
   Sim,
 } from './sim/sim';
+import { WAGON_CRATES } from './sim/wagon';
 import {
   killsDeer,
   WEAPON_WORN_SECONDS,
@@ -81,6 +83,8 @@ function activity(sim: Sim, me: Player): StatusLine {
   if (me.quest) return questLine(sim, me);
   const crate = sim.crateOf(me);
   if (crate) return crateLine(sim, me, crate);
+  const wagon = sim.wagonOf(me);
+  if (wagon) return wagonLine(sim, me, wagon);
   const cattle = cattleLine(sim, me);
   if (cattle) return cattle;
   // Sneaking up on deer: when to move and when to keep still matters more than what else is around.
@@ -148,6 +152,39 @@ function crateLine(sim: Sim, me: Player, c: Crate): StatusLine {
     `<b class="crate">${escapeHtml(c.town)} ${c.goods}</b>`,
     best ? `bring it to ${escapeHtml(best.name)}, ${whereFrom(me, best.pos)}: <b>+${best.pay}</b>` : warn('no other town to bring it to now'),
   );
+}
+
+/** Driving a wagon: the nearest town that wants some of what is on it, and what it pays for that. */
+function wagonLine(sim: Sim, me: Player, b: Bike): StatusLine {
+  const load = sim.cratesOn(b);
+  const towns = new Map<string, { name: string; pos: Vec2; pay: number; n: number }>();
+  // (What nobody in particular wants any more goes to whoever pays the most.)
+  for (const c of load) {
+    const [best] = crateBuyers(sim, c);
+    if (!best) continue;
+    const t = towns.get(best.name) ?? { ...best, pay: 0, n: 0 };
+    towns.set(best.name, { ...t, pay: t.pay + best.pay, n: t.n + 1 });
+  }
+  const [next, ...others] = [...towns.values()].sort((a, z) => dist(me.pos, a.pos) - dist(me.pos, z.pos));
+  return line(
+    'shacks',
+    'wagon',
+    `<b class="crate">Wagon</b> ${load.length} of ${WAGON_CRATES}`,
+    !load.length ? 'load crates at a town square'
+    : next ? `bring ${next.n} to ${escapeHtml(next.name)}, ${whereFrom(me, next.pos)}: <b>+${next.pay}</b>`
+    : warn('no town wants these now'),
+    others.length > 0 && `${others.length} more town${others.length > 1 ? 's' : ''}`,
+  );
+}
+
+/** What E does for the driver of a wagon, before what X does. */
+export function wagonPrompt(sim: Sim, me: Player, b: Bike): string {
+  const c = sim.loadableCrate(me);
+  if (c) {
+    const [best] = crateBuyers(sim, c);
+    return `<kbd>E</kbd>: load a ${escapeHtml(crateName(c))}${best ? ` · <b>+${best.pay}</b> in ${escapeHtml(best.name)}` : ''} · `;
+  }
+  return sim.wagonOf(me) === b && sim.cratesOn(b).length >= WAGON_CRATES ? 'the wagon is full · ' : '';
 }
 
 /** Around a coin magnet: for the thief who wears it, and for whoever is after them. */

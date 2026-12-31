@@ -73,10 +73,10 @@ export class Trader {
     return wants;
   }
 
-  /** Whether q carries a crate it could take from them: someone it sees, not of its own town in a war, where bots fight. */
+  /** Whether q carries a crate, or drives a wagon with some, that it could take from them: someone it sees, not of its own town in a war, where bots fight. */
   private robbable(q: Player, range: number): boolean {
     const { sim, me } = this;
-    return q.crate !== null && q !== me && !q.ghost && within(q.pos, me.pos, range) && this.brain.mayFight(q) && !(q.village && q.village === me.village) && sim.killPays(me, q) && sim.canSeePlayer(me, q);
+    return (q.crate !== null || !!q.ride) && q !== me && !q.ghost && within(q.pos, me.pos, range) && this.brain.mayFight(q) && !(q.village && q.village === me.village) && sim.cargoOf(q).length > 0 && sim.killPays(me, q) && sim.canSeePlayer(me, q);
   }
 
   /** Whom it is out to rob. */
@@ -99,9 +99,9 @@ export class Trader {
       this.lookAt = sim.time;
       return false;
     }
-    if (sim.crates.every((c) => c.carrier === null)) return false;
+    if (sim.crates.every((c) => c.carrier === null && c.wagon === null)) return false;
     let best: Player | undefined;
-    for (const q of sim.players) if (this.robbable(q, ROB_SIGHT) && this.greed(sim.crateOf(q)!) && (!best || dist(q.pos, me.pos) < dist(best.pos, me.pos))) best = q;
+    for (const q of sim.players) if (this.robbable(q, ROB_SIGHT) && this.greed(sim.cargoOf(q)[0]) && (!best || dist(q.pos, me.pos) < dist(best.pos, me.pos))) best = q;
     if (!best) return false;
     this.prey = { id: best.id, until: sim.time + ROB_SECONDS };
     this.job = null;
@@ -146,14 +146,14 @@ export class Trader {
     }
     if (this.job) {
       const { crate, until } = this.job;
-      if (sim.time < until && crate.carrier === null && sim.crates.includes(crate)) return true;
+      if (sim.time < until && !sim.crateHeld(crate) && sim.crates.includes(crate)) return true;
       this.job = null;
     }
     if (!between && sim.time < this.lookAt) return false;
     this.lookAt = sim.time + LOOK_EVERY;
-    // One on the ground was lost or taken from someone: where bots do not fight they leave that to them.
+    // One on the ground, or on a wagon that nobody drives, was lost or taken from someone: where bots do not fight they leave that to them.
     for (const c of sim.crates)
-      if (c.carrier === null && c.slot === null && within(c.pos, me.pos, LOOSE) && sim.canGetTo(me, c.pos) && sim.world.zoneAt(c.pos).botsFight && !this.claimed(c) && this.greed(c) && this.best(c)) return this.take(c);
+      if (c.slot === null && within(c.pos, me.pos, LOOSE) && !sim.crateHeld(c) && sim.canGetTo(me, c.pos) && sim.world.zoneAt(c.pos).botsFight && !this.claimed(c) && this.greed(c) && this.best(c)) return this.take(c);
     if (!between || this.rng.next() >= lean(TRADE_WISH, this.brain.personality)) return false;
     let pick: { crate: Crate; rate: number } | undefined;
     for (const c of sim.crates) {

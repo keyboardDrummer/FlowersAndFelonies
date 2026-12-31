@@ -30,6 +30,7 @@ import {
 } from './sim/math';
 import {
   ANGEL_QUEST_SECONDS,
+  bikeName,
   BLOOM_RADIUS,
   bloomPos,
   CrowdedPlace,
@@ -75,7 +76,12 @@ import {
 } from './golfing';
 import { kiteText } from './kiting';
 import type { ManualPlace } from './manual';
-import { crateBuyers, statusLine, whereFrom } from './statusLine';
+import {
+  crateBuyers,
+  statusLine,
+  wagonPrompt,
+  whereFrom,
+} from './statusLine';
 import {
   drawIcon,
   ICON_COLORS,
@@ -723,7 +729,7 @@ export class Hud {
     } else if (me.ritual)
       prompt = `${me.ritual.kind === 'duel' ? 'Calling for a duel' : me.ritual.kind === 'devil' ? 'Sensing the nearest devil' : me.ritual.kind === 'flowerGuide' ? 'Sensing the way to a flower' : 'Sensing your opponent'}… keep still · ${Math.round(sim.ritualProgress(me) * 100)}%`;
     else if (me.steal) prompt = `Picking ${escapeHtml(sim.player(me.steal.victim)?.name ?? '')}'s pocket… ${sim.feelsThief(sim.player(me.steal.victim) ?? me) ? '<span class="warn">they feel something!</span>' : 'stay behind them'} · ${Math.round(sim.stealProgress(me) * 100)}%`;
-    else if (me.crate !== null) prompt = '<kbd>E</kbd>: put the crate down';
+    else if (me.crate !== null) prompt = `<kbd>E</kbd>: put the crate ${sim.wagonBy(me) ? 'in the wagon' : 'down'}`;
     else if (sim.takeableCrate(me) && !this.shopOpen()) {
       const c = sim.takeableCrate(me)!;
       const [best] = crateBuyers(sim, c);
@@ -816,7 +822,7 @@ export class Hud {
       prompt =
         me.ride.phase === 'on' ? 'Getting on…'
         : me.ride.phase === 'off' ? 'Getting off…'
-        : `<kbd>X</kbd>: get off${me.ride.seat === 'driver' ? '' : ' · you can attack'} · ${lasts}`;
+        : `${riding.wagon ? wagonPrompt(sim, me, riding) : ''}<kbd>X</kbd>: get off${me.ride.seat === 'driver' ? '' : ' · you can attack'} · ${lasts}`;
     } else if (me.ride && ship) {
       const left = ship.until - sim.time;
       prompt =
@@ -835,9 +841,9 @@ export class Hud {
       }
       if (at) {
         const owner = at.bike.owner !== me.id ? sim.player(at.bike.owner) : undefined;
-        const whose = owner ? `${escapeHtml(owner.name)}'s bike` : 'the bike';
+        const whose = owner ? `${escapeHtml(owner.name)}'s ${bikeName(at.bike)}` : `the ${bikeName(at.bike)}`;
         const what =
-          at.seat === 'passenger' ? `<kbd>X</kbd>: get on the back of ${whose}` : owner ? `<kbd>X</kbd>: steal ${whose}` : '<kbd>X</kbd>: get on the bike';
+          at.seat === 'passenger' ? `<kbd>X</kbd>: get on ${at.bike.wagon ? 'the bench' : 'the back'} of ${whose}` : owner ? `<kbd>X</kbd>: steal ${whose}` : `<kbd>X</kbd>: get on ${whose}`;
         prompt = prompt ? `${prompt} · ${what}` : `${what} <small>(${fmt(at.bike.until - sim.time)} left)</small>`;
       }
     }
@@ -1442,11 +1448,11 @@ export class Hud {
     if (!me.ghost || all) {
       const squares = new Set<number>();
       for (const c of sim.crates) {
-        if (c.slot === null ? !all && (c.carrier !== null || !within(me.pos, c.pos, CRATE_SEEN)) : squares.has(c.from)) continue;
+        if (c.slot === null ? !all && (sim.crateHeld(c) || !within(me.pos, c.pos, CRATE_SEEN)) : squares.has(c.from)) continue;
         const aside = c.slot === null ? 0 : 7 * k;
         if (c.slot !== null) squares.add(c.from);
         const carrier = c.carrier === null ? undefined : sim.player(c.carrier);
-        const at = c.slot === null ? (carrier?.pos ?? c.pos) : c.made;
+        const at = c.slot === null ? (carrier?.pos ?? (c.wagon === null ? undefined : sim.bike(c.wagon)?.pos) ?? c.pos) : c.made;
         drawIcon(ctx, ICONS.crate, tx(at.x) - aside, tz(at.z) - aside, 0.6 * k, ICON_COLORS.crate);
       }
     }

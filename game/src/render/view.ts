@@ -163,6 +163,8 @@ import {
 } from '../sim/herding';
 import { contractFull } from '../sim/contracts';
 import { Bike, BIKE_SEAT_GAP } from '../sim/bike';
+import { WAGON_SEAT_ASIDE } from '../sim/wagon';
+import { BENCH_LIFT, buildWagon, CART_WHEEL_R } from './wagon';
 import {
   BikeModel,
   buildBike,
@@ -288,6 +290,8 @@ interface BikeView extends BikeModel {
   yaw: number;
   /** How far the wheels and the pedals have turned. */
   roll: number;
+  /** Of a wagon: the donkey's legs. */
+  legs?: THREE.Object3D[];
 }
 
 interface ShackView {
@@ -1951,7 +1955,11 @@ export class WorldView {
       const driver = ride?.seat === 'driver';
       let pos = p.pos;
       if (bike && ride!.phase !== 'on')
-        pos = driver ? bike.pos : { x: bike.pos.x - Math.sin(bike.yaw) * BIKE_SEAT_GAP, z: bike.pos.z - Math.cos(bike.yaw) * BIKE_SEAT_GAP };
+        // (On a wagon they sit side by side.)
+        pos =
+          bike.legs ? add(bike.pos, scale(fromHeading(bike.yaw + (driver ? 0.5 : -0.5) * Math.PI), WAGON_SEAT_ASIDE))
+          : driver ? bike.pos
+          : { x: bike.pos.x - Math.sin(bike.yaw) * BIKE_SEAT_GAP, z: bike.pos.z - Math.cos(bike.yaw) * BIKE_SEAT_GAP };
       let y = w.groundAt(pos) + (p.jumpY ?? 0);
       if (ship) {
         // Up (or down) the ladder first, then to their place on the deck.
@@ -2146,6 +2154,9 @@ export class WorldView {
       const p = sim.player(id);
       const pv = this.players.get(id);
       return p && pv?.root.visible && (p === me || sim.canSeePlayer(me, p)) ? { on: pv.body, top: HEAD_Y + pv.haloY - 0.14 } : undefined;
+    }, (id) => {
+      const root = this.bikeViews.get(id)?.root;
+      return root?.visible ? root : undefined;
     });
     this.updateDeer(me, dt, time);
     this.cattle.update(sim, me, this.cameraYaw, time, dt, this.debug);
@@ -2698,7 +2709,7 @@ export class WorldView {
     return g;
   }
 
-  /** The bikes: where their drivers are drawn, so the two never come apart. */
+  /** The bikes and wagons: where their drivers are drawn, so the two never come apart. */
   private drawBikes(dt: number, time: number) {
     const sim = this.sim;
     const live = new Set<number>();
@@ -2712,15 +2723,17 @@ export class WorldView {
       bv.root.visible = dist(to, this.viewer.pos) < (this.spying ? SPY_RANGE : 120);
       if (!bv.root.visible) continue;
       const at = to;
-      const f = { x: Math.sin(bv.yaw) * 0.5, z: Math.cos(bv.yaw) * 0.5 };
+      const half = b.wagon ? 1 : 0.5;
+      const f = { x: Math.sin(bv.yaw) * half, z: Math.cos(bv.yaw) * half };
       const front = sim.world.groundAt({ x: to.x + f.x, z: to.z + f.z });
       const back = sim.world.groundAt({ x: to.x - f.x, z: to.z - f.z });
       bv.root.position.set(at.x, (front + back) / 2, at.z);
       // Parked, it leans on its stand; about to fall apart, it rattles.
       const rattle = b.until - sim.time < 10 ? Math.sin(time * 45) * 0.04 : 0;
-      bv.root.rotation.set(-Math.atan2(front - back, 1), bv.yaw, (driver ? 0 : 0.16) + rattle, 'YXZ');
+      bv.root.rotation.set(-Math.atan2(front - back, half * 2), bv.yaw, (driver || b.wagon ? 0 : 0.16) + rattle, 'YXZ');
       bv.roll += b.speed * dt;
-      for (const w of bv.wheels) w.rotation.x = bv.roll / WHEEL_R;
+      for (const w of bv.wheels) w.rotation.x = bv.roll / (b.wagon ? CART_WHEEL_R : WHEEL_R);
+      bv.legs?.forEach((l, i) => (l.rotation.x = Math.sin(bv.roll * 3 + i * Math.PI) * 0.45 * Math.min(1, b.speed)));
       bv.crank.rotation.x = bv.roll * 0.9;
     }
     for (const [id, bv] of this.bikeViews) {
@@ -2733,7 +2746,7 @@ export class WorldView {
   private bikeView(b: Bike): BikeView {
     let bv = this.bikeViews.get(b.id);
     if (bv) return bv;
-    bv = { ...buildBike(), pos: { ...b.pos }, yaw: b.heading, roll: 0 };
+    bv = { ...(b.wagon ? buildWagon() : buildBike()), pos: { ...b.pos }, yaw: b.heading, roll: 0 };
     this.scene.add(bv.root);
     this.bikeViews.set(b.id, bv);
     return bv;
@@ -2866,18 +2879,19 @@ export class WorldView {
     for (const o of pv.gear.values()) o.visible = false;
   }
 
-  /** Sits a rider on the bike, k from standing (0) to seated (1). The driver pedals and holds the handlebars. */
+  /** Sits a rider on the bike, k from standing (0) to seated (1). The driver pedals and holds the handlebars (or, on a wagon, the reins). */
   private poseRider(pv: PlayerView, bike: BikeView, driver: boolean, k: number) {
     const mix = (from: number, to: number) => from + (to - from) * k;
-    const turn = driver ? Math.sin(bike.roll * 0.9) * 0.4 : 0;
-    pv.body.position.y = mix(pv.body.position.y, SEAT_LIFT);
+    const turn = driver && !bike.legs ? Math.sin(bike.roll * 0.9) * 0.4 : 0;
+    pv.body.position.y = mix(pv.body.position.y, bike.legs ? BENCH_LIFT : SEAT_LIFT);
     pv.body.position.z = mix(pv.body.position.z, driver ? -0.02 : 0);
     if (driver) pv.body.rotation.x = mix(pv.body.rotation.x, 0.16);
     pv.legL.rotation.x = mix(pv.legL.rotation.x, (driver ? -0.75 : -1.1) + turn);
     pv.legR.rotation.x = mix(pv.legR.rotation.x, (driver ? -0.75 : -1.1) - turn);
     // The passenger's legs hang to either side of the wheel.
-    pv.legL.rotation.z = mix(pv.legL.rotation.z, driver ? 0.1 : 0.4);
-    pv.legR.rotation.z = mix(pv.legR.rotation.z, driver ? -0.1 : -0.4);
+    const wide = driver || bike.legs ? 0.1 : 0.4;
+    pv.legL.rotation.z = mix(pv.legL.rotation.z, wide);
+    pv.legR.rotation.z = mix(pv.legR.rotation.z, -wide);
     if (!driver) return;
     pv.armL.rotation.x = mix(pv.armL.rotation.x, -1.3);
     pv.armR.rotation.x = mix(pv.armR.rotation.x, -1.3);

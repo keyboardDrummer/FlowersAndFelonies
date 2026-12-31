@@ -3,6 +3,7 @@ import { Weapon, WEAPONS } from '../sim/weapons';
 import { BOOTS } from '../sim/boots';
 import { bootDisplay } from './boots';
 import { buildBike } from './bike';
+import { buildWagon } from './wagon';
 import { buildZeppelin } from './zeppelin';
 
 /**
@@ -174,6 +175,7 @@ export function shackThumbnails(): Map<string, string> {
     ...WEAPONS.map((w) => ({ id: w.id as string, m: weaponDisplay(w.id), turn: 0.6, lean: w.id === 'shield' || w.id === 'swordShield' ? 0 : 0.7 })),
     ...BOOTS.map((b) => ({ id: b.id as string, m: bootDisplay(b.id), turn: 0.9, lean: 0 })),
     { id: 'bike', m: buildBike().root as THREE.Object3D, turn: 1.1, lean: 0 },
+    { id: 'wagon', m: buildWagon().root as THREE.Object3D, turn: 1.1, lean: 0 },
     { id: 'zeppelin', m: zeppelinPicture(), turn: 0.9, lean: 0 },
   ];
   for (const { id, m, turn, lean } of items) {

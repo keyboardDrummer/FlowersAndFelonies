@@ -1081,6 +1081,17 @@ Measured with bots (`npm run tune:villages` with `MEASURE=600`, 2026-12-27; game
   50 : 19 : 31 in Frozen Hell. Carrying counts as risky where bots fight and as safe at the start; it takes 1 to 3% of the time.
 - **The mixed world** was not measured. A crate can go up to some 660 m there, for about 400 coins, or 800 in Frozen Hell. Bots go no further than 260 m.
 
+## Wagons
+
+Decided (2026-12-31): a player drives one, and all it does is bring several crates at once. The numbers are proposed. Not playtested by people, and not measured: bots do not drive.
+
+- **Speed.** `WAGON_TOP` = `WALK_SPEED`, so a wagon brings a crate no sooner than someone on foot, and anyone who sprints catches it.
+- **What it can earn.** A crate from one town to the next in the Meadows (158 m or more) pays 95 coins or more, on foot or by wagon. At most `CRATES_WAIT` = 2 wait for the same town, so on one road a wagon brings
+  2 instead of 1 each way, as long as the hovels keep up. More than that takes a town with several neighbors, and a round along them.
+- **Price.** `WAGON_PRICE` = 120, so it pays for itself with the second crate it brings on top of what you would carry anyway. It lasts 10 minutes, like a bike.
+- **No new coins.** Towns make and want as many crates as before (`CRATE_EVERY`). In games a third to half of what is wanted is carried now; wagons can only raise that part, and what the owners of the hovels earn with it.
+- **Room.** `WAGON_CRATES` = 6 is enough for three neighbors, of the 10 that fit on a square (`CRATE_STACK`).
+
 ## Roads and teleporters
 
 Estimates only: nothing here was tuned with a simulation yet.
