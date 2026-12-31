@@ -16,6 +16,7 @@ import {
   HOVELS_PER_CRATE,
   slotPos,
 } from '../crates';
+import { BIKE_REACH } from '../bike';
 import {
   dist,
   isPos,
@@ -29,6 +30,7 @@ import type { Player } from './types';
 
 /** Supply and demand are looked at this often (seconds). */
 const SUPPLY_EVERY = 1;
+const takeFirst = (c: Crate) => c.slot ?? (c.wagon === null ? -1 : -2);
 
 export class CrateRules extends OnSim {
   static readonly lists = {
@@ -42,7 +44,7 @@ export class CrateRules extends OnSim {
   static readonly mends = {
     crates: (x: Partial<Crate>): Crate | undefined =>
       isPos(x.pos) && GOODS.includes(x.goods as (typeof GOODS)[number]) && x.from !== undefined
-        ? { town: '', made: x.pos, to: -1, slot: null, carrier: null, until: 0, ...(x as Pick<Crate, 'id' | 'goods' | 'from' | 'pos'>) }
+        ? { town: '', made: x.pos, to: -1, slot: null, carrier: null, wagon: null, until: 0, ...(x as Pick<Crate, 'id' | 'goods' | 'from' | 'pos'>) }
         : undefined,
   };
 
@@ -64,12 +66,12 @@ export class CrateRules extends OnSim {
     return p.crate === null ? undefined : this.crates.find((c) => c.id === p.crate);
   }
 
-  /** The crate p can take right now: of a stack, one from the top. */
+  /** The crate p can take right now: of a stack, one from the top. Those on a wagon come last, and only with nobody on it. */
   takeableCrate(this: Sim, p: Player): Crate | undefined {
     if (!this.crates.length || p.ghost || p.bones || p.ride || p.crown || p.action || p.crate !== null || this.isStunned(p)) return undefined;
     let best: Crate | undefined;
     for (const c of this.crates)
-      if (c.carrier === null && within(p.pos, c.pos, CRATE_REACH) && (!best || (c.slot ?? -1) > (best.slot ?? -1))) best = c;
+      if (c.carrier === null && within(p.pos, c.pos, c.wagon === null ? CRATE_REACH : BIKE_REACH) && (!best || takeFirst(c) > takeFirst(best)) && (c.wagon === null || !(this.crateHeld(c) || this.wallBetween(p.pos, c.pos)))) best = c;
     return best;
   }
 
@@ -102,6 +104,7 @@ export class CrateRules extends OnSim {
 
   takeCrate(this: Sim, p: Player, c: Crate) {
     c.carrier = p.id;
+    c.wagon = null;
     c.slot = null;
     c.until = null;
     p.crate = c.id;
@@ -126,9 +129,10 @@ export class CrateRules extends OnSim {
     this.log('crateDrop', `${p.name} ${lost ? 'lost' : 'put down'} a ${crateName(c)}`, lost ? 'bad' : 'info', [p.id], p.pos);
   }
 
-  private sellCrate(this: Sim, p: Player, c: Crate, town: Shack) {
+  /** Pays p for a crate they brought to the town that wants it. */
+  sellCrate(this: Sim, p: Player, c: Crate, town: Shack) {
     const pay = this.cratePay(c, town.pos);
-    p.crate = null;
+    if (p.crate === c.id) p.crate = null;
     this.crates.splice(this.crates.indexOf(c), 1);
     this.award(p, pay);
     this.payMakers(c, pay);
@@ -152,7 +156,7 @@ export class CrateRules extends OnSim {
     const goods = mine?.goods ?? goodsOf(t.town ?? '', this.crates.map((c) => c.goods));
     let slot = 0;
     while (waiting.some((c) => c.slot === slot)) slot++;
-    this.crates.push({ id: this.nextCrateId++, goods, town: t.town ?? '', from: t.id, made: { ...t.pos }, to: to.id, pos: slotPos(t, slot), slot, carrier: null, until: null });
+    this.crates.push({ id: this.nextCrateId++, goods, town: t.town ?? '', from: t.id, made: { ...t.pos }, to: to.id, pos: slotPos(t, slot), slot, carrier: null, wagon: null, until: null });
     return true;
   }
 
@@ -199,7 +203,8 @@ export class CrateRules extends OnSim {
           const town = towns.some((t) => dist(p.pos, t.pos) <= CRATE_DOOR) ? this.crateBuyers(c).find((t) => dist(p.pos, t.pos) <= CRATE_DOOR) : undefined;
           if (town) this.sellCrate(p, c, town);
         }
-      } else if (c.slot !== null) {
+      } else if (c.wagon !== null) this.stepOnWagon(c, towns);
+      else if (c.slot !== null) {
         // Its square came down: what was on it lies there for whoever wants it.
         if (!towns.some((t) => t.id === c.from)) {
           c.slot = null;

@@ -108,6 +108,7 @@ import {
   CRATES_WAIT,
   HOVELS_PER_CRATE,
 } from './sim/crates';
+import { WAGON_CRATES, WAGON_PRICE, WAGON_REACH } from './sim/wagon';
 import {
   ANGEL_QUEST_SECONDS,
   BALL_DISPENSE_DELAY,
@@ -486,9 +487,9 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <tr><td><kbd>Shift</kbd></td><td>Sprint. Uses stamina.</td></tr>
         <tr><td><kbd>C</kbd></td><td>Sneak: move slower and stay hidden. Press again, or sprint, to stop.</td></tr>
         <tr><td><kbd>Space</kbd></td><td>Jump, about ${r1(JUMP_HEIGHT)} m high. Costs no stamina. The only way to touch a keep-up ball.</td></tr>
-        <tr><td><kbd>E</kbd> (hold)</td><td>Interact: start a game at its totem or post, pick a flower, put on a coin magnet, take a crate of goods or put it down, get a golf ball or a keep-up ball, pick a pocket while sneaking,
+        <tr><td><kbd>E</kbd> (hold)</td><td>Interact: start a game at its totem or post, pick a flower, put on a coin magnet, take a crate of goods or put it down (or in a wagon next to you), load one from the bench of a wagon, get a golf ball or a keep-up ball, pick a pocket while sneaking,
         take a totem's quest, come back to life at a revival totem (or for revenge at a judge totem), open a shack (a market also as a ghost), read a monument and donate, look into a crystal ball, or pay for a waypoint's upkeep.</td></tr>
-        <tr><td><kbd>X</kbd></td><td>Get on the bike next to you (or on its back, if someone drives it), or up the ladder of a zeppelin; or off the one you are on.</td></tr>
+        <tr><td><kbd>X</kbd></td><td>Get on the bike or wagon next to you (or on its back or bench, if someone drives it), or up the ladder of a zeppelin; or off the one you are on.</td></tr>
         <tr><td><kbd>F</kbd> or left click</td><td>Use what you hold, toward where you look: swing a blade, shoot a bow, raise the shield (hold to keep it up), or sling a stone. At your golf ball: hold to swing back, let go to hit.
         A click only does this while the mouse is locked.</td></tr>
         <tr><td>Right mouse button (hold)</td><td>Hold up the shield, if you carry one. With a sword and shield, this is the only way to raise it. Works while the mouse is locked.</td></tr>
@@ -966,10 +967,19 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>So a town in the middle, with roads to many others, has work for many hovels, and one at the edge for a few.</li>
         <li>Take a crate with <kbd>E</kbd>: they are for everyone. Each is <b>for one town</b>: walk onto its square, and the crate is sold. The line at the top tells which town, and which way it is. If that town is gone, any other buys it.</li>
         <li>The owners of the hovels that made it share ${pct(CRATE_MAKERS)} of its price, on top of what you get.</li>
-        <li>It takes <b>both hands</b>, and it is heavy: you cannot sprint, skate, fight, fly a kite or ride with it. A <b>road</b> does help. <kbd>E</kbd> puts it down.</li>
+        <li>It takes <b>both hands</b>, and it is heavy: you cannot sprint, skate, fight, fly a kite or ride with it. A <b>road</b> does help. <kbd>E</kbd> puts it down. To bring more than one, you need a <b>wagon</b>.</li>
         <li><b>Anyone can rob you.</b> A stone that stuns you, or a blow that kills you, makes you drop it, and so does a skeleton that catches you. Then it is there for whoever takes it first, and whoever brings it to a town is paid, not you. So bring a friend with a weapon.</li>
         <li>A crate on the ground is gone after ${CRATE_LIES} s. When a town square comes down, its crates lie there for the taking.</li>
         <li>AI players trade too, the peaceful ones most. Outside the Meadows, the aggressive ones rob and kill for a crate; in the Meadows they leave you alone.</li>
+      </ul>
+      <h4 id="wagon" data-at="wagon">The wagon</h4>
+      <ul>
+        <li>Vehicle shops sell a <b>wagon</b> for ◉ ${WAGON_PRICE}: a donkey, a bench and room for <b>${WAGON_CRATES} crates</b>. It goes as fast as you walk, and faster on a road. It never drives by itself: <kbd>X</kbd> gets on and off, and you steer it like a bike.</li>
+        <li><b>Loading</b>: stop within ${WAGON_REACH} m of a stack of crates, and every press of <kbd>E</kbd> loads one. Or carry one there on foot, and <kbd>E</kbd> puts it in the wagon. On foot next to a wagon with nobody on it, <kbd>E</kbd> takes one out.</li>
+        <li><b>Selling</b>: drive onto the square of a town, and all crates that are for it are sold at once. The others stay on the wagon, so one trip can serve several towns. The driver is paid.</li>
+        <li><b>The driver cannot fight</b>, but one more person can sit next to them, and they can. A stone does not make you lose the crates on a wagon. But when you die, or get off, <b>anyone can take the crates, or drive off with it all</b>.</li>
+        <li>It falls apart ${BIKE_SECONDS / 60} minutes after it was bought. What is on it then lies on the ground, for anyone to take.</li>
+        <li>AI players do not drive wagons, but outside the Meadows they do rob them.</li>
       </ul>
       <h4 id="war">Packs of devils</h4>
       <p>A devil totem takes a group. In <b>Frozen Hell</b> villages are where the people and the shops are, so that is where packs go.</p>
@@ -1075,7 +1085,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
       </ul>
       <h4>What they stop</h4>
       <ul>
-        <li>Walls stop everyone alive, bikes, deer, golf balls and arrows that fly lower than ${WALL_HEIGHT} m, and nobody hits or robs you through one. Ghosts, zeppelins, storms and blooms pass.</li>
+        <li>Walls stop everyone alive, bikes, wagons, deer, golf balls and arrows that fly lower than ${WALL_HEIGHT} m, and nobody hits or robs you through one. Ghosts, zeppelins, storms and blooms pass.</li>
         <li>New roads go through a gate, or cannot be built. A golf ball that ends up in a town that is closed to you comes back as if it fell in the water.</li>
       </ul>
       <h4>Breaking them</h4>

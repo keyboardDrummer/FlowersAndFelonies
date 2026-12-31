@@ -197,8 +197,8 @@ export class TotemRules extends OnSim {
     if (k === 'devil' && !this.samePack(p, q)) return this.killLoot(q) > 0;
     if (k === 'angel' && q.quest?.kind === 'devil') return true;
     if (this.duelFoe(p) === q || this.revengeFoe(p) === q) return true;
-    // Whoever carries a crate loses it, and it pays whoever brings it to a town.
-    if (q.crate !== null && !this.samePack(p, q)) return true;
+    // Whoever carries a crate, or drives a wagon with some, loses it, and it pays whoever brings it to a town.
+    if (this.cargoOf(q).length && !this.samePack(p, q)) return true;
     return this.isPrey(p, q) && this.bountyOn(q) > 0;
   }
 

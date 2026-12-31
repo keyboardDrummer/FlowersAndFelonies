@@ -157,9 +157,17 @@ export class MovementRules extends OnSim {
     // With a crate in their hands all E does is put it down; and a crate within reach goes first.
     if (!input.interact) this.grabbing.delete(p.id);
     const crate = input.interact && (p.isHuman || input.haul) && !p.steal && !this.grabbing.has(p.id) && !this.robbing.has(p.id) ? this.takeableCrate(p) : undefined;
+    // On the bench of a wagon, E loads one; and what you carry goes in the wagon next to you.
+    const load = input.interact && p.ride && !this.grabbing.has(p.id) ? this.loadableCrate(p) : undefined;
     if (crate) this.takeCrate(p, crate);
-    else if (input.interact && p.crate !== null && !this.grabbing.has(p.id)) {
-      this.dropCrate(p, false);
+    else if (load) {
+      this.loadCrate(p, load, this.wagonOf(p)!);
+      this.grabbing.add(p.id);
+    } else if (input.interact && p.crate !== null && !this.grabbing.has(p.id)) {
+      // (Bots put theirs down to have their hands free, and come back for it.)
+      const wagon = p.isHuman ? this.wagonBy(p) : undefined;
+      if (wagon) this.loadCrate(p, this.crateOf(p)!, wagon);
+      else this.dropCrate(p, false);
       this.grabbing.add(p.id);
       this.unloading.add(p.id);
     }

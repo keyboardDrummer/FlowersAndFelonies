@@ -25,13 +25,15 @@ export interface Crate {
   made: Vec2;
   /** The town square (id) it is meant for: only that town buys it, unless it is gone by now. */
   to: number;
-  /** Where it lies (while someone carries it: where they picked it up). */
+  /** Where it lies (while someone carries it: where they picked it up; on a wagon: where that last stood still). */
   pos: Vec2;
   /** Its place in the stack on the square; null once it was taken from there. */
   slot: number | null;
   /** Who carries it (player id). */
   carrier: number | null;
-  /** Lying about somewhere, it is gone at this time. Null: it waits on its square, or someone carries it. */
+  /** The wagon it is on (its id, see wagon.ts). */
+  wagon: number | null;
+  /** Lying about somewhere, it is gone at this time. Null: it waits on its square, someone carries it, or it is on a wagon. */
   until: number | null;
 }
 

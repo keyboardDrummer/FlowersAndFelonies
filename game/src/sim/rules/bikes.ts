@@ -38,6 +38,13 @@ import { extraRoom, shackBody, TOWER_LADDER_SECONDS } from '../shacks';
 import { WALL_HALF } from '../walls';
 import type { Sim } from '../sim';
 import { sprintSpeed } from '../skills';
+import {
+  WAGON_PRICE,
+  WAGON_SEAT_ASIDE,
+  WAGON_SIDE,
+  WAGON_TOP,
+  WAGON_TURN,
+} from '../wagon';
 import { ZEPPELIN_LADDER_SECONDS, ZEPPELIN_PRICE } from '../zeppelin';
 import { staminaCap } from './movement';
 import { towerRide } from './lookouts';
@@ -45,9 +52,11 @@ import { OnSim } from './onSim';
 import type { Player, PlayerInput } from './types';
 
 /** What the vehicle shop sells, and for how much. */
-export type VehicleKind = 'bike' | 'zeppelin';
-export const VEHICLE_PRICE: Record<VehicleKind, number> = { bike: BIKE_PRICE, zeppelin: ZEPPELIN_PRICE };
-export const isVehicleKind = (x: unknown): x is VehicleKind => x === 'bike' || x === 'zeppelin';
+export type VehicleKind = 'bike' | 'wagon' | 'zeppelin';
+export const VEHICLE_PRICE: Record<VehicleKind, number> = { bike: BIKE_PRICE, wagon: WAGON_PRICE, zeppelin: ZEPPELIN_PRICE };
+export const isVehicleKind = (x: unknown): x is VehicleKind => x === 'bike' || x === 'wagon' || x === 'zeppelin';
+/** "bike" or "wagon". */
+export const bikeName = (b: Pick<Bike, 'wagon'>) => (b.wagon ? 'wagon' : 'bike');
 
 export class BikeRules extends OnSim {
   static readonly lists = {
@@ -64,7 +73,7 @@ export class BikeRules extends OnSim {
     mount: (x: unknown) => (x ? true : undefined),
   };
 
-  /** The bikes around, ridden or parked. Who is on one is kept with the players (Player.ride). */
+  /** The bikes and wagons around, ridden or parked. Who is on one is kept with the players (Player.ride). */
   readonly bikes: Bike[] = [];
   nextVehicleId = 1;
 
@@ -108,11 +117,12 @@ export class BikeRules extends OnSim {
     return best;
   }
 
-  /** Buys a bike or a zeppelin at a vehicle shop. It is right by the buyer (a zeppelin overhead), for whoever gets on it first. */
+  /** Buys a bike, a wagon or a zeppelin at a vehicle shop. It is right by the buyer (a zeppelin overhead), for whoever gets on it first. */
   buyVehicle(this: Sim, p: Player, kind: VehicleKind) {
     if (!this.canBuyVehicle(p, kind)) return;
     p.coins -= this.askedPrice(p, VEHICLE_PRICE[kind]);
     if (kind === 'bike') this.addBike(this.freeSpotBy(p.pos, 1.3, p.facing), p.facing, p.id);
+    else if (kind === 'wagon') this.addWagon(this.freeSpotBy(p.pos, WAGON_SIDE, p.facing), p.facing, p.id);
     else this.addZeppelin(p.pos, p.facing, p);
     this.sold(p, VEHICLE_PRICE[kind], `a ${kind}`);
   }
@@ -121,6 +131,10 @@ export class BikeRules extends OnSim {
     const b: Bike = { id: this.nextVehicleId++, owner, pos: { ...pos }, heading: facing, speed: 0, until: this.time + BIKE_SECONDS };
     this.bikes.push(b);
     return b;
+  }
+
+  addWagon(this: Sim, pos: Vec2, facing: number, owner: number): Bike {
+    return Object.assign(this.addBike(pos, facing, owner), { wagon: true as const });
   }
 
   /** Open ground this far from a spot, trying to the left of a heading first; the spot itself if there is none. */
@@ -154,6 +168,8 @@ export class BikeRules extends OnSim {
     else if (up) p.ride = { vehicle: up.zeppelin.id, seat: up.seat, place: up.place, phase: 'on', start: t, end: t + ZEPPELIN_LADDER_SECONDS };
     else if (climb) p.ride = { vehicle: towerRide(climb.tower), seat: 'passenger', place: climb.place, phase: 'on', start: t, end: t + TOWER_LADDER_SECONDS };
     else return;
+    // The crate in their hands goes in the wagon first, if there is room.
+    if (at?.bike.wagon && this.wagonBy(p) === at.bike) this.loadCrate(p, this.crateOf(p)!, at.bike);
     p.action = null;
     p.combo = null;
     p.ritual = null;
@@ -169,7 +185,10 @@ export class BikeRules extends OnSim {
     p.sprinting = false;
     p.sneaking = false;
     const move = clampLen(input.move, 1);
-    const pedalling = r.seat === 'driver' && r.phase === 'riding' && len(move) > 0.05;
+    const steering = r.seat === 'driver' && r.phase === 'riding' && len(move) > 0.05;
+    // (Nobody gets tired of holding the reins.)
+    const pedalling = steering && !bike?.wagon;
+
     // Sitting still is a rest: stamina comes back as when standing still, but not while pedalling.
     const regen = p.boots === 'sprint' ? sprintBootRegen(sprintSpeed(p.skills)) : pedalling ? 0 : p.boots === 'plain' ? PLAIN_REGEN : RUNNER_REGEN;
     p.stamina = Math.min(staminaCap(p), p.stamina + regen * dt);
@@ -179,11 +198,11 @@ export class BikeRules extends OnSim {
     else if (!bike) p.ride = null;
     else if (r.phase === 'on') this.getOn(p, r, bike, dt);
     else {
-      if (r.seat === 'driver') this.drive(p, bike, pedalling ? move : null, r.phase === 'off', dt);
+      if (r.seat === 'driver') this.drive(p, bike, steering ? move : null, r.phase === 'off', dt);
       if (r.phase === 'off' && this.time >= r.end) {
         p.ride = null;
         p.vel = v(0, 0);
-        p.pos = this.freeSpotBy(bike.pos, 0.9, bike.heading);
+        p.pos = this.freeSpotBy(bike.pos, bike.wagon ? WAGON_SIDE : 0.9, bike.heading);
       }
     }
     this.updateStealth(p, dt);
@@ -205,8 +224,8 @@ export class BikeRules extends OnSim {
     p.pos = { ...seat };
     p.ride = { ...r, phase: 'riding' };
     const owner = bike.owner !== p.id ? this.player(bike.owner) : undefined;
-    const whose = owner ? `${owner.name}'s bike` : 'a bike';
-    this.log('bike', r.seat === 'driver' ? `${p.name} rides off on ${whose}` : `${p.name} got on the back of ${whose}`, 'info', [p.id], p.pos);
+    const whose = owner ? `${owner.name}'s ${bikeName(bike)}` : `a ${bikeName(bike)}`;
+    this.log('bike', r.seat === 'driver' ? `${p.name} rides off on ${whose}` : `${p.name} got on ${bike.wagon ? 'the bench' : 'the back'} of ${whose}`, 'info', [p.id], p.pos);
   }
 
   /** Steers and speeds up toward where the driver wants to go; a bike turns in a curve, and not on the spot at speed. */
@@ -214,11 +233,12 @@ export class BikeRules extends OnSim {
     let target = 0;
     let slow = stopping ? BIKE_BRAKE : BIKE_COAST;
     if (move) {
+      const turn = b.wagon ? WAGON_TURN : BIKE_TURN;
       const off = angleDiff(heading(move), b.heading);
-      b.heading = angleDiff(b.heading + Math.max(-BIKE_TURN * dt, Math.min(BIKE_TURN * dt, off)), 0);
+      b.heading = angleDiff(b.heading + Math.max(-turn * dt, Math.min(turn * dt, off)), 0);
       const back = Math.abs(off) > BIKE_REVERSE_ANGLE;
       // Slower through a sharp turn; steering right back brakes before turning around.
-      target = back ? BIKE_BOARD_SPEED : BIKE_TOP * this.roadBoost(p) * len(move) * Math.max(0.35, Math.cos(off));
+      target = back ? BIKE_BOARD_SPEED : (b.wagon ? WAGON_TOP : BIKE_TOP) * this.roadBoost(p) * len(move) * Math.max(0.35, Math.cos(off));
       slow = BIKE_BRAKE;
     }
     b.speed = b.speed < target ? Math.min(target, b.speed + BIKE_ACCEL * dt) : Math.max(target, b.speed - slow * dt);
@@ -230,9 +250,9 @@ export class BikeRules extends OnSim {
     this.moveBy(p, scale(p.vel, dt));
   }
 
-  /** Where the passenger of a bike sits. */
+  /** Where the passenger sits: on the back of a bike, or next to the driver of a wagon. */
   backSeat(this: Sim, b: Bike): Vec2 {
-    return onMap(add(b.pos, scale(fromHeading(b.heading), -BIKE_SEAT_GAP)));
+    return onMap(add(b.pos, b.wagon ? scale(fromHeading(b.heading - Math.PI / 2), WAGON_SEAT_ASIDE) : scale(fromHeading(b.heading), -BIKE_SEAT_GAP)));
   }
 
   /** After everyone moved: bikes go where their driver went and take the passenger along, and old ones fall apart. */
@@ -247,8 +267,9 @@ export class BikeRules extends OnSim {
           p.ride = null;
           p.action = null;
         }
+        this.spillWagon(b);
         this.bikes.splice(i, 1);
-        this.log('bikeEnd', 'A bike fell apart', 'info', [driver, passenger].flatMap((p) => (p ? [p.id] : [])), b.pos);
+        this.log('bikeEnd', `A ${bikeName(b)} fell apart`, 'info', [driver, passenger].flatMap((p) => (p ? [p.id] : [])), b.pos);
         continue;
       }
       if (driver && driver.ride!.phase !== 'on') {

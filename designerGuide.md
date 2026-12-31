@@ -94,7 +94,7 @@ Decided (2026-12-27): towns trade goods, to give roads and villages a reason to 
 - **Distance.** Decided (2026-12-31): from one town to the next takes at least 30 seconds on foot, along a road. So far this goes for the Meadows only.
 - **What is in a crate** is only a name.
 - **Bots do not rob in the Meadows.** That is left to humans.
-- **Wagons, later.** Decided (2026-12-31): a player drives one, and it carries several crates at once. It does not drive by itself.
+- **Wagons.** Decided (2026-12-31): a player drives one, and it carries several crates at once. It does not drive by itself. It is no faster than walking, so that a bandit can catch it (proposed), and it has a seat for a guard.
 
 ## Measuring the type of a game
 

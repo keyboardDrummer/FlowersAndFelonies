@@ -39,6 +39,8 @@ export interface Bike {
   speed: number;
   /** It falls apart at this time. */
   until: number;
+  /** It is a wagon, for crates (see wagon.ts). */
+  wagon?: true;
 }
 
 /**

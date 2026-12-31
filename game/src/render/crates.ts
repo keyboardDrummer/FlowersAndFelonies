@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import { Crate, crateLevel, GOODS } from '../sim/crates';
+import { crateSpot } from './wagon';
 
 /**
- * Crates of goods: stacked on a town's square, on someone's head, or lying where they were lost. Each is one box: the planks are
+ * Crates of goods: stacked on a town's square, on someone's head, on a wagon, or lying where they were lost. Each is one box: the planks are
  * in its picture, with a band in the colour of what is in it, so you see from afar what someone carries.
  */
 const SIZE = 0.56;
@@ -50,9 +51,10 @@ export class CrateViews {
 
   /**
    * Call every frame. `body`: the body of a carrier the viewer sees, if they do, and how high the top of their head is. (A crate floating about would give away someone who
-   * hides.)
+   * hides.) `wagon`: a wagon as drawn, if it shows.
    */
-  update(crates: readonly Crate[], now: number, time: number, ground: (p: Crate['pos']) => number, body: (id: number) => { on: THREE.Object3D; top: number } | undefined) {
+  update(crates: readonly Crate[], now: number, time: number, ground: (p: Crate['pos']) => number, body: (id: number) => { on: THREE.Object3D; top: number } | undefined, wagon: (id: number) => THREE.Object3D | undefined) {
+    const loaded = new Map<number, number>();
     for (const c of crates) {
       let v = this.views.get(c.id);
       if (!v) {
@@ -70,6 +72,17 @@ export class CrateViews {
         b.on.updateWorldMatrix(true, false);
         mesh.position.set(0, b.top + HIGH / 2, 0).applyMatrix4(b.on.matrixWorld);
         b.on.getWorldQuaternion(mesh.quaternion);
+        continue;
+      }
+      if (c.wagon !== null) {
+        const place = loaded.get(c.wagon) ?? 0;
+        loaded.set(c.wagon, place + 1);
+        const on = wagon(c.wagon);
+        mesh.visible = !!on;
+        if (!on) continue;
+        on.updateWorldMatrix(true, false);
+        mesh.position.copy(crateSpot(place)).applyMatrix4(on.matrixWorld).y += HIGH / 2;
+        on.getWorldQuaternion(mesh.quaternion);
         continue;
       }
       const at = c.pos;
