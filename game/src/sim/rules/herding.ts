@@ -54,13 +54,13 @@ import {
   heading,
   len,
   norm,
+  onMap,
   Rng,
   scale,
   sub,
   v,
   Vec2,
   within,
-  wrap,
 } from '../math';
 import { shackBody } from '../shacks';
 import { WALL_HALF } from '../walls';
@@ -256,7 +256,7 @@ export class HerdRules extends OnSim {
     for (let i = 0; i < 10; i++) {
       const way = rng.range(-Math.PI, Math.PI);
       const far = rng.range(DART_MIN, DART_MAX);
-      const to = wrap(add(d.pos, headingVec(way, far)));
+      const to = onMap(add(d.pos, headingVec(way, far)));
       if (this.world.blocked(to)) continue;
       const room = Math.min(...around.map((p) => dist(p, to))) + rng.range(0, DART_PANIC);
       if (room <= best) continue;
@@ -300,7 +300,7 @@ export class HerdRules extends OnSim {
   /** Deer leap over streams when they run, but go around trees, boulders and shacks. */
   moveDeer(this: Sim, d: Deer, dt: number) {
     if (!d.vel.x && !d.vel.z) return;
-    const to = wrap(add(d.pos, scale(d.vel, dt)));
+    const to = onMap(add(d.pos, scale(d.vel, dt)));
     if (d.state === 'hop' && this.world.blocked(to)) {
       this.calm(d);
       return;
@@ -313,7 +313,7 @@ export class HerdRules extends OnSim {
       if (len(off) >= r) continue;
       // Pushed out, and a little sideways, so it does not run on the spot against a trunk.
       const out = norm(add(off, scale(norm(v(-d.vel.z, d.vel.x)), dot(off, v(-d.vel.z, d.vel.x)) >= 0 ? 0.2 : -0.2)));
-      d.pos = wrap(add(o.pos, scale(out, r)));
+      d.pos = onMap(add(o.pos, scale(out, r)));
     }
   }
 

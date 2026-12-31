@@ -22,13 +22,13 @@ import {
   dist,
   heading,
   norm,
+  onMap,
   Rng,
   scale,
   sub,
   v,
   Vec2,
   within,
-  wrap,
 } from './math';
 import type { Player, PlayerInput, Sim } from './sim';
 import { WALK_SPEED } from './skills';
@@ -361,7 +361,7 @@ export class Decorator {
         .map(({ kind, color, at, turn: t }) => ({
           kind,
           color,
-          pos: wrap(add(c, turned(at, turn))),
+          pos: onMap(add(c, turned(at, turn))),
           main: at === pieces[0].at,
           turn: t + turn,
         }))
@@ -393,7 +393,7 @@ export class Decorator {
     if (!skip && (far > DECOR_REACH - 0.2 || far < near)) {
       // From the side it comes from; if it stands on the spot, a step back.
       const side = far > 0.1 ? norm(sub(me.pos, o.pos)) : v(1, 0);
-      return wrap(add(o.pos, scale(side, STAND + 0.5)));
+      return onMap(add(o.pos, scale(side, STAND + 0.5)));
     }
     todo.shift();
     this.giveUpAt = 0;

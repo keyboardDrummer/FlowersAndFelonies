@@ -3,8 +3,6 @@ import {
   fromHeading,
   v,
   Vec2,
-  wrapDX,
-  wrapDZ,
 } from './math';
 import { PLAYER_RADIUS } from './constants';
 import type { WallNet } from './walls';
@@ -35,8 +33,7 @@ export function landBlocks(world: World): Uint8Array {
 
 /**
  * Grid path finding for AI players, so they can cross the landscape: around
- * boulders and trees, over bridges, and never into a stream. The grid wraps
- * around with the map, so a path can cross the edge. The land never changes; the walls that players build do (see WallNet).
+ * boulders and trees, over bridges, and never into a stream or the sea (so never off the edge of the grid). The land never changes; the walls that players build do (see WallNet).
  */
 export class NavGrid {
   readonly cell = 1;
@@ -107,8 +104,8 @@ export class NavGrid {
     const cells = shut === null ? null : this.walls()?.cells;
     const d = dist(a, b);
     const steps = Math.ceil(d / 0.5);
-    const dx = wrapDX(b.x - a.x);
-    const dz = wrapDZ(b.z - a.z);
+    const dx = b.x - a.x;
+    const dz = b.z - a.z;
     const { blocked } = this;
     for (let s = 1; s <= steps; s++) {
       const t = s / steps;
@@ -156,11 +153,8 @@ export class NavGrid {
     const gx = goal % n;
     const gz = Math.floor(goal / n);
     const h = (x: number, z: number) => {
-      // (The short way around the map, like wrapDX and wrapDZ.)
-      let dx = x > gx ? x - gx : gx - x;
-      let dz = z > gz ? z - gz : gz - z;
-      if (dx > n - dx) dx = n - dx;
-      if (dz > nz - dz) dz = nz - dz;
+      const dx = x > gx ? x - gx : gx - x;
+      const dz = z > gz ? z - gz : gz - z;
       return dx > dz ? dx + 0.414 * dz : dz + 0.414 * dx;
     };
     const stamp = ++this.stamp;
@@ -253,9 +247,8 @@ export class WayField {
     for (let n = 1; n < reach && edge.length; n++) {
       const next: number[] = [];
       for (const c of edge) {
-        const x = c % nx;
-        const z = (c - x) / nx;
-        for (const nb of [z * nx + ((x + 1) % nx), z * nx + ((x + nx - 1) % nx), ((z + 1) % nz) * nx + x, ((z + nz - 1) % nz) * nx + x]) {
+        // (All around the map is the sea, so this never leaves it.)
+        for (const nb of [c + 1, c - 1, c + nx, c - nx]) {
           if (blocked[nb] || this.steps[nb] !== 0xffff) continue;
           this.steps[nb] = n;
           next.push(nb);
@@ -267,7 +260,7 @@ export class WayField {
 
   private cell(x: number, z: number): number {
     const { sizeX: nx, sizeZ: nz, halfX, halfZ } = this.world;
-    return ((((z + halfZ) % nz) + nz) % nz) * nx + ((((x + halfX) % nx) + nx) % nx);
+    return Math.max(0, Math.min(nz - 1, z + halfZ)) * nx + Math.max(0, Math.min(nx - 1, x + halfX));
   }
 
   /** Which way to go from here (a direction of length 1), or nowhere if there is no way. */
@@ -284,7 +277,8 @@ export class WayField {
           const steps = this.steps[this.cell(Math.round(p.x + to.x * r), Math.round(p.z + to.z * r))];
           if (steps >= least) continue;
           let dry = true;
-          for (let f = 0.5; f <= r && dry; f += 0.5) dry = !this.world.blocked(v(p.x + to.x * f, p.z + to.z * f));
+          // (In small steps: a cow that heads for a line that cuts a corner of the bank never gets there.)
+          for (let f = 0.1; f <= r && dry; f += 0.2) dry = !this.world.blocked(v(p.x + to.x * f, p.z + to.z * f));
           if (!dry) continue;
           least = steps;
           way = to;

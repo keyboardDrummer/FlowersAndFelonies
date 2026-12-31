@@ -3,9 +3,9 @@ import { AIDirector } from '../src/sim/ai';
 import { COINS_PER_SHACK } from '../src/buildings/building';
 import {
   add,
+  onMap,
   v,
   Vec2,
-  wrap,
 } from '../src/sim/math';
 import {
   emptyInput,
@@ -37,7 +37,7 @@ function setup(zone: ZoneId = 'warzone') {
   return { sim, ann, ben, join, shops, east: shops[0].village!, west: shops[2].village! };
 }
 const shopAt = (sim: Sim, p: Player, pos: Vec2) => {
-  p.pos = wrap(add(pos, v(2, 0)));
+  p.pos = onMap(add(pos, v(2, 0)));
   p.coins = 1000;
   p.input = { ...emptyInput(), boots: 'runner' };
   sim.step(DT);
@@ -105,10 +105,10 @@ describe('a pack of devils', () => {
     const [cas, dee] = [join('Cas', v(0, 0)), join('Dee', v(0, 0))];
     const t = sim.totems.find((x) => x.kind === 'devil')!;
     const at = { ...t.pos };
-    ann.pos = wrap(add(at, v(1.5, 0)));
-    ben.pos = wrap(add(at, v(0, PACK_RANGE - 0.5)));
-    cas.pos = wrap(add(at, v(0, -PACK_RANGE - 1)));
-    dee.pos = wrap(add(at, v(-2, 0)));
+    ann.pos = onMap(add(at, v(1.5, 0)));
+    ben.pos = onMap(add(at, v(0, PACK_RANGE - 0.5)));
+    cas.pos = onMap(add(at, v(0, -PACK_RANGE - 1)));
+    dee.pos = onMap(add(at, v(-2, 0)));
     dee.quest = { kind: 'angel', until: Infinity, count: 0 };
     // Nothing happens as long as they wait for each other.
     wait(sim, 5);
@@ -125,9 +125,9 @@ describe('a pack of devils', () => {
   it('can be one devil, and waiting ones are seen from further', () => {
     const { sim, ann, ben } = setup('average');
     const t = sim.totems.find((x) => x.kind === 'devil')!;
-    ben.pos = wrap(add(t.pos, v(0, 70)));
+    ben.pos = onMap(add(t.pos, v(0, 70)));
     expect(sim.canSeeTotem(ben, t)).toBe(false);
-    ann.pos = wrap(add(t.pos, v(1.5, 0)));
+    ann.pos = onMap(add(t.pos, v(1.5, 0)));
     expect(sim.canSeeTotem(ben, t)).toBe(true);
     ann.input = { ...emptyInput(), interact: true };
     sim.step(DT);
@@ -180,7 +180,7 @@ describe('a pack of devils', () => {
       ai.add(p, { aggression: 0.95, teamwork: 0.95, creativity: 0 });
       return p;
     });
-    bots[0].pos = wrap(add(t.pos, v(1.5, 0)));
+    bots[0].pos = onMap(add(t.pos, v(1.5, 0)));
     return { ...all, ai, bots };
   }
 
@@ -212,7 +212,7 @@ describe('a pack of devils', () => {
     // A tight ring, friends and enemies in turns: everyone has a friend behind whoever they could hit.
     const groups = ['a', 'b', 'a', 'b', 'a', 'b', 'a', 'b'];
     const fighters = groups.map((group, i) => {
-      const p = sim.addPlayer({ name: `p${i}`, color: 0, skills, pos: wrap(add(at, v(Math.sin((i * Math.PI) / 4), Math.cos((i * Math.PI) / 4)))) });
+      const p = sim.addPlayer({ name: `p${i}`, color: 0, skills, pos: onMap(add(at, v(Math.sin((i * Math.PI) / 4), Math.cos((i * Math.PI) / 4)))) });
       pack(group, p);
       p.carried = p.item = 'sword';
       p.coins = 90; // (Not enough for boots: nobody goes shopping.)
@@ -233,7 +233,7 @@ describe('a pack of devils', () => {
       const { sim, shops } = setup();
       const ai = new AIDirector(sim, 6);
       const packmates = Array.from({ length: 4 }, (_, i) => {
-        const p = sim.addPlayer({ name: `p${i}`, color: 0, skills, pos: wrap(add(shops[0].pos, v(Math.sin(i * 0.5) * 4, Math.cos(i * 0.5) * 4))) });
+        const p = sim.addPlayer({ name: `p${i}`, color: 0, skills, pos: onMap(add(shops[0].pos, v(Math.sin(i * 0.5) * 4, Math.cos(i * 0.5) * 4))) });
         p.carried = p.item = weapon;
         p.coins = 90;
         ai.add(p, { aggression: 1, teamwork: 0.9, creativity: 0 });

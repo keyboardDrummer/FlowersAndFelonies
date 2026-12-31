@@ -11,11 +11,11 @@ import {
   add,
   dist,
   fromHeading,
+  onMap,
   scale,
   sub,
   v,
   Vec2,
-  wrap,
 } from '../src/sim/math';
 import { Player, Sim } from '../src/sim/sim';
 import { wallMiddle } from '../src/sim/walls';
@@ -32,7 +32,7 @@ function quiet(world: World) {
   return sim;
 }
 
-const war = new World(7, undefined, zoneOf('warzone'));
+const war = new World(5, undefined, zoneOf('warzone'));
 /** Where a ring fits. */
 const site: Vec2 = (() => {
   const sim = quiet(war);
@@ -52,10 +52,10 @@ const site: Vec2 = (() => {
 /** A town in Frozen Hell with shops, and bots who live there. */
 function setup({ shops = WALL_SHOPS, bots = 3, coins = 3000, world = war, at = site } = {}) {
   const sim = quiet(world);
-  sim.addPlayer({ name: 'Far', color: 5, skills, isHuman: true, pos: wrap(add(at, v(100, 100))) }).ghost = true;
+  sim.addPlayer({ name: 'Far', color: 5, skills, isHuman: true, pos: onMap(add(at, v(100, 100))) }).ghost = true;
   const ai = new AIDirector(sim, 3);
   const people = Array.from({ length: bots }, (_, i) => {
-    const p = sim.addPlayer({ name: `Bot ${i}`, color: i, skills, pos: wrap(add(at, scale(fromHeading(i * 2 + 1), 5))) });
+    const p = sim.addPlayer({ name: `Bot ${i}`, color: i, skills, pos: onMap(add(at, scale(fromHeading(i * 2 + 1), 5))) });
     p.coins = coins;
     p.safeUntil = Infinity;
     // (No duels: those would keep them busy.)
@@ -70,7 +70,7 @@ function setup({ shops = WALL_SHOPS, bots = 3, coins = 3000, world = war, at = s
     b.shortages = () => [];
   }
   const town = sim.placeShack('town', at, 0, people[0], [], undefined, 'Annville');
-  for (let i = 0; i < shops; i++) sim.placeShack(KINDS[i], wrap(add(at, scale(fromHeading(i * 2), 8))), 0, people[i % bots]);
+  for (let i = 0; i < shops; i++) sim.placeShack(KINDS[i], onMap(add(at, scale(fromHeading(i * 2), 8))), 0, people[i % bots]);
   // Nothing burns or falls apart meanwhile.
   const run = (seconds: number, until: () => boolean = () => false) => {
     let t = 0;
@@ -91,7 +91,7 @@ describe('bots that build walls', () => {
     run(PLAYERS_FIRST - 10);
     expect(sim.walls.length).toBe(0);
     // (They are all at home when the time comes.)
-    people.forEach((p, i) => (p.pos = wrap(add(site, scale(fromHeading(i * 2 + 1), 13)))));
+    people.forEach((p, i) => (p.pos = onMap(add(site, scale(fromHeading(i * 2 + 1), 13)))));
     const t = run(420, () => sim.walls.length > 0 && !sim.ringGaps(town).some((o) => !sim.wallSpotProblem(o)));
     expect(t).toBeLessThan(400);
     expect(closed(sim)).toBe(true);
@@ -104,7 +104,7 @@ describe('bots that build walls', () => {
   });
 
   it('build none around a town with few shops, without the coins for all of it, or outside Frozen Hell', () => {
-    const calm = new World(7);
+    const calm = new World(5);
     const spot = calm.findLand(new Sim(calm, 1).rng, v(0, 0), 0, 60);
     for (const c of [{ shops: WALL_SHOPS - 1 }, { coins: 300 }, { world: calm, at: spot }]) {
       const { sim, ai, run } = setup(c);
@@ -120,7 +120,7 @@ describe('bots that build walls', () => {
     me.coins = 10000;
     run(PLAYERS_FIRST - 20);
     const o = sim.ringGaps(town)[0];
-    me.pos = wrap(add(wallMiddle(o), scale(sub(site, wallMiddle(o)), 0.15)));
+    me.pos = onMap(add(wallMiddle(o), scale(sub(site, wallMiddle(o)), 0.15)));
     expect(sim.wallProblem(me, o)).toBeNull();
     sim.buildWall(me, o);
     expect(sim.walls.length).toBe(1);
@@ -136,7 +136,7 @@ describe('bots that build walls', () => {
     const gates = sim.walls.filter((w) => w.gate);
     run(8);
     expect(gates.every((g) => g.open)).toBe(true);
-    const devil: Player = sim.addPlayer({ name: 'Dee', color: 3, skills, isHuman: true, pos: wrap(add(wallMiddle(gates[0]), scale({ x: wallMiddle(gates[0]).x - site.x, z: wallMiddle(gates[0]).z - site.z }, 0.3))) });
+    const devil: Player = sim.addPlayer({ name: 'Dee', color: 3, skills, isHuman: true, pos: onMap(add(wallMiddle(gates[0]), scale({ x: wallMiddle(gates[0]).x - site.x, z: wallMiddle(gates[0]).z - site.z }, 0.3))) });
     devil.quest = { kind: 'devil', until: sim.time + 900, count: 0 } as Player['quest'];
     devil.safeUntil = Infinity;
     sim.canSeePlayer = () => true;
@@ -153,7 +153,7 @@ describe('bots that build walls', () => {
     const gone = people.find((p) => p.id === id)!;
     sim.player(id)!.ghost = true;
     // (The other one is at home.)
-    people.find((p) => p !== gone)!.pos = wrap(add(site, v(0, 13)));
+    people.find((p) => p !== gone)!.pos = onMap(add(site, v(0, 13)));
     run(420, () => !sim.ringGaps(town).some((o) => !sim.wallSpotProblem(o)));
     expect(gone.ghost).toBe(true);
     expect(closed(sim)).toBe(true);

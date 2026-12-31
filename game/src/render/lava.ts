@@ -31,7 +31,6 @@ export class Lava {
     for (const s of w.streams) {
       const last = s.points.length - 1;
       const eastWest = Math.abs(s.points[last].x - s.points[0].x) > Math.abs(s.points[last].z - s.points[0].z);
-      // The noise fits a whole number of times (an even one: it is also drawn at half the size) along the river, so its ends meet.
       const repeats = 2 * Math.round((eastWest ? w.sizeX : w.sizeZ) / NOISE_LENGTH / 2);
       for (const part of streamParts(w, s, 'lava')) {
         const geo = ribbon(part.points, part.height);
@@ -205,12 +204,13 @@ export function keepKind(w: World, geo: THREE.BufferGeometry, kind: StreamKind):
   for (let i = 0; i < flat.getAttribute('position').count; i += 3) {
     let rest = [corner(i), corner(i + 1), corner(i + 2)];
     const xs = rest.map((p) => p[xAt]);
-    const strip = (x: number) => Math.round(x / w.stripWidth);
+    const strip = (x: number) => w.stripAt({ x, z: 0 });
     for (let k = strip(Math.min(...xs)); k <= strip(Math.max(...xs)); k++) {
-      const border = (k + 0.5) * w.stripWidth;
+      // (Nothing is cut off at the ends of the world.)
+      const border = k === w.strips.length - 1 ? Infinity : w.middleOf(k).x + w.stripWidth / 2;
       const poly = side(rest, border, -1);
       rest = side(rest, border, 1);
-      if (poly.length < 3 || w.streamKindAt(k * w.stripWidth) !== kind) continue;
+      if (poly.length < 3 || w.streamKindAt(w.middleOf(k).x) !== kind) continue;
       for (let c = 2; c < poly.length; c++) {
         for (const p of [poly[0], poly[c - 1], poly[c]]) out.forEach((list, a) => list.push(...p.slice(offset[a], offset[a] + sizes[a])));
       }

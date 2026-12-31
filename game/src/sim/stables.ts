@@ -7,11 +7,11 @@ import {
   add,
   dist,
   fromHeading,
+  onMap,
   Rng,
   scale,
   Vec2,
   within,
-  wrap,
 } from './math';
 import { isShop, Shack, STABLE_COST } from './shacks';
 import type { Player } from './sim';
@@ -58,12 +58,13 @@ export class StableLead {
     if (!this.on || me.coins < STABLE_COST + KEEPS) return undefined;
     const strip = sim.world.stripAt(me.pos);
     if (sim.time - (this.since.get(strip) ?? Infinity) < STABLE_WAIT || !this.since.has(strip)) return undefined;
-    // (One that a bot is on its way to build counts already.)
+    // (One that was built since the last look counts too, and one that a bot is on its way to build.)
+    if (sim.stablesNear(me.pos).length) return undefined;
     if (brains.some((b) => b.keeper.errand?.order.kind === 'stable' && sim.world.stripAt(b.keeper.errand.spot) === strip)) return undefined;
     const square = this.towns().find((t) => sim.world.stripAt(t.pos) === strip && within(t.pos, me.pos, COMES) && sim.belongsTo(me, t.pos));
     if (!square) return undefined;
     const spots = Array.from({ length: SPOTS }, () => {
-      const spot = wrap(add(square.pos, scale(fromHeading(rng.range(0, 2 * Math.PI)), rng.range(NEAR, FAR))));
+      const spot = onMap(add(square.pos, scale(fromHeading(rng.range(0, 2 * Math.PI)), rng.range(NEAR, FAR))));
       const trees = sim.world.obstaclesNear(spot, OPEN).length;
       const wet = Math.max(0, OPEN - sim.world.streamDistAt(spot));
       const houses = sim.shacks.filter((s) => dist(s.pos, spot) < OPEN).length;

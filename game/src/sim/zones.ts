@@ -44,7 +44,7 @@ export interface Zone {
   danger: string;
   /** What each type of game pays, against its base pay. */
   multiplier: Record<GameType, number>;
-  /** Half the width of the map (it wraps around); left out: 160 m, which all zones are, so that each is the same as its square of the mixed world. The land's counts below are for this size. */
+  /** Half the width of the map, an island with a strip of sea around it; left out: 200 m, which all zones are, so that each is the same as its square of the mixed world. That is room for a town in the middle with villages around it. */
   halfSize?: number;
   /** Players in a public game there, humans and AI together, and in its square of the mixed world. Left out: 40 (PUBLIC_PLAYERS). */
   players?: number;
@@ -81,7 +81,7 @@ export interface Zone {
   streams?: StreamKind;
   /**
    * A world of several zones: squares side by side from west to east, each as big as halfSize says, so that the world
-   * is one square north-south (each zone runs all the way round that way) and as many squares long east-west. The first is centered on the start (x = 0); east of the last comes the first again.
+   * is one square north-south and as many squares long east-west. You start in that of the start zone.
    * Each strip is its zone: the land, the games and their pay, and what bots do there. Left out: one zone everywhere.
    */
   strips?: Zone[];
@@ -186,10 +186,8 @@ export const ZONES: (Zone & { id: ZoneId })[] = [
 const [START, AVERAGE, WARZONE] = ZONES;
 
 /**
- * All three zones in one world: four squares of 320 x 320 m side by side, 1280 m east-west and 320 m north-south. From
- * west to east: average, start, average, warzone, and past the warzone the first average again; walking north or south
- * you stay in the same zone, all the way round. So the two average zones lie between the start and the warzone, and you
- * can walk from any zone into the next one. Each square is the same as
+ * All three zones in one world: four squares of 400 x 400 m side by side, one long island of 1600 m east-west and 400 m north-south. From
+ * west to east: average, start, average, warzone. So the start has an average zone on either side, and the warzone is at the far end. Each square is the same as
  * that zone's own game: as big, with the same land, games and number of players, and with bots that favor it and stay there.
  */
 export const MIXED: Zone & { id: 'mixed' } = {
@@ -200,11 +198,11 @@ export const MIXED: Zone & { id: 'mixed' } = {
   blurb: 'All three zones side by side, without borders: desert and canyons on either side of the Meadows, and Frozen Hell beyond them.',
   danger: 'Safe in the Meadows, deadly at the far side',
   // Half of each zone's square (see World: the mixed world is as many squares long east-west).
-  halfSize: 160,
+  halfSize: 200,
   games: {},
   totems: {},
   neutralShacks: [],
-  strips: [START, AVERAGE, WARZONE, AVERAGE],
+  strips: [AVERAGE, START, AVERAGE, WARZONE],
 };
 
 /** The worlds to choose from on the start screen: each zone on its own, and the mixed world. */

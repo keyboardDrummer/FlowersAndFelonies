@@ -14,12 +14,12 @@ import {
   fromHeading,
   heading,
   norm,
+  onMap,
   Rng,
   scale,
   sub,
   v,
   Vec2,
-  wrap,
 } from '../src/sim/math';
 import { makeSnapshot } from '../src/net';
 import { startPlaytest } from '../src/playtest';
@@ -169,11 +169,11 @@ describe('a human who walks into a full bloom', () => {
       const c = { ...bloomPos(b, sim.time) };
       // The bloom comes straight at them, half the time over a keep-up field.
       const dir = fromHeading((i * Math.PI) / 6);
-      Object.assign(b, { from: c, to: wrap(add(c, scale(dir, 60))), leftAt: sim.time, arrivesAt: sim.time + 60 / BLOOM_SPEED });
-      sim.fields[0].arena.center = wrap(add(c, scale(dir, i % 2 ? 15 : 100)));
-      const me = sim.addPlayer({ name: 'Me', color: 0, skills, isHuman: true, pos: wrap(add(c, scale(dir, BLOOM_RADIUS + 3 + i * 0.13))) });
+      Object.assign(b, { from: c, to: onMap(add(c, scale(dir, 60))), leftAt: sim.time, arrivesAt: sim.time + 60 / BLOOM_SPEED });
+      sim.fields[0].arena.center = onMap(add(c, scale(dir, i % 2 ? 15 : 100)));
+      const me = sim.addPlayer({ name: 'Me', color: 0, skills, isHuman: true, pos: onMap(add(c, scale(dir, BLOOM_RADIUS + 3 + i * 0.13))) });
       const bots = full('pack hunter').map((t, k) => {
-        const p = sim.addPlayer({ name: `B${k}`, color: 0, skills, pos: wrap(add(c, scale(fromHeading(k), 3))) });
+        const p = sim.addPlayer({ name: `B${k}`, color: 0, skills, pos: onMap(add(c, scale(fromHeading(k), 3))) });
         ai.add(p, BOT_TYPES[t]).only = 'hunt';
         return p;
       });
@@ -182,9 +182,9 @@ describe('a human who walks into a full bloom', () => {
         ai.update(DT);
         // Everyone is put where they should be, so that only the edge and the walking count.
         const at = bloomPos(b, sim.time);
-        bots.forEach((p, k) => (p.pos = wrap(add(at, scale(fromHeading(k), 3)))));
+        bots.forEach((p, k) => (p.pos = onMap(add(at, scale(fromHeading(k), 3)))));
         const in_ = dist(me.pos, at) > 12 ? scale(dir, -4 * DT) : v(0, 0);
-        me.pos = wrap(add(me.pos, in_));
+        me.pos = onMap(add(me.pos, in_));
         me.facing = heading(sub(at, me.pos));
         me.input = { ...emptyInput(), face: me.facing };
         sim.step(DT);
@@ -209,13 +209,13 @@ describe('a human who walks into a full bloom', () => {
 
 /** Socialites near a human who looks at them; the herd is far away. */
 function hunt(bots: number, act: (me: Player, bots: Player[], invitedFor: number) => void, seconds: number, armed: 'bot' | 'me' | 'nobody' = 'bot') {
-  const sim = new Sim(new World(5, undefined, zoneOf('start')), 6, { ...quiet, blooms: 0, herds: 1 });
+  const sim = new Sim(new World(3, undefined, zoneOf('start')), 6, { ...quiet, blooms: 0, herds: 1 });
   const ai = new AIDirector(sim, 7);
   const rng = new Rng(8);
   const at: Vec2 = sim.world.spawnPoint;
   const me = sim.addPlayer({ name: 'Me', color: 0, skills, isHuman: true, pos: { ...at } });
   const team = Array.from({ length: bots }, (_, i) => {
-    const p = sim.addPlayer({ name: `B${i}`, color: 0, skills, pos: sim.world.findLand(rng, wrap(add(at, scale(fromHeading(0), 12))), 0, 3) });
+    const p = sim.addPlayer({ name: `B${i}`, color: 0, skills, pos: sim.world.findLand(rng, onMap(add(at, scale(fromHeading(0), 12))), 0, 3) });
     if (armed === 'bot' && !i) p.item = p.carried = 'bow';
     ai.add(p, BOT_TYPES.socialite);
     return p;

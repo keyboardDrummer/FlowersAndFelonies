@@ -34,8 +34,8 @@ const OPEN = (() => {
       }
     return true;
   };
-  for (let r = 0; r < 200; r += 4)
-    for (let a = 0; a < 16; a++) {
+  for (let r = 0; r < 200; r += 2)
+    for (let a = 0; a < 16; a += 0.25) {
       const c = v(s0.x + r * Math.cos((a / 8) * Math.PI), s0.z + r * Math.sin((a / 8) * Math.PI));
       if (clear(c)) return c;
     }

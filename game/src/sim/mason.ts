@@ -10,11 +10,11 @@ import {
   angleDiff,
   dist,
   heading,
+  onMap,
   scale,
   sub,
   Vec2,
   within,
-  wrap,
 } from './math';
 import { isShop, Shack, TOWN_REACH } from './shacks';
 import type { Player, PlayerInput, Sim } from './sim';
@@ -273,6 +273,6 @@ export class Mason {
   private inside(o: Pick<WallPiece, 'a' | 'b'>, far: number): Vec2 {
     const d = sub(o.b, o.a);
     const l = dist(o.a, o.b);
-    return wrap(add(wallMiddle(o), scale({ x: d.z / l, z: -d.x / l }, far)));
+    return onMap(add(wallMiddle(o), scale({ x: d.z / l, z: -d.x / l }, far)));
   }
 }

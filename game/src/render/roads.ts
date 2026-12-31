@@ -2,10 +2,10 @@ import * as THREE from 'three';
 import {
   add,
   fromHeading,
+  onMap,
   scale,
   v,
   Vec2,
-  wrap,
 } from '../sim/math';
 import { ROAD_HALF_WIDTH } from '../sim/roads';
 import { WAYPOINT_RADIUS } from '../sim/shacks';
@@ -40,7 +40,7 @@ const speckle = (x: number, z: number) => {
 /** Where the strip has corners: from edge to edge. */
 const ACROSS = [-1, -0.82, -0.5, -0.2, 0.2, 0.5, 0.82, 1];
 
-/** The ground a road covers: along these points (not wrapped), as seen from the first one. */
+/** The ground a road covers: along these points, as seen from the first one. */
 export function roadGeometry(w: World, points: Vec2[]): THREE.BufferGeometry {
   const fine: Vec2[] = [];
   for (let i = 0; i < points.length - 1; i++) {
@@ -62,7 +62,7 @@ export function roadGeometry(w: World, points: Vec2[]): THREE.BufferGeometry {
     ACROSS.forEach((k, j) => {
       const rough = Math.abs(k) === 1 ? 0.88 + 0.2 * speckle(p.x + k, p.z) : 1;
       const q = add(p, scale(side, k * rough * ROAD_HALF_WIDTH));
-      pos.push(q.x - o.x, w.groundAt(wrap(q)) + LIFT, q.z - o.z);
+      pos.push(q.x - o.x, w.groundAt(onMap(q)) + LIFT, q.z - o.z);
       c.copy(Math.abs(k) > 0.8 ? EDGE : Math.abs(k) === 0.5 ? TRACK : EARTH).multiplyScalar(0.88 + 0.24 * speckle(q.x, q.z));
       col.push(c.r, c.g, c.b);
       if (i === 0 || j === 0) return;
@@ -86,7 +86,7 @@ export function pavingGeometry(w: World, at: Vec2, teleporter = false, radius = 
   rings.forEach((r, i) => {
     for (let k = 0; k < around; k++) {
       const q = scale(fromHeading((k / around) * Math.PI * 2), r * radius);
-      pos.push(q.x, w.groundAt(wrap(add(at, q))) + LIFT * 1.4, q.z);
+      pos.push(q.x, w.groundAt(onMap(add(at, q))) + LIFT * 1.4, q.z);
       // Rings of flagstones: light, with darker joints between them.
       c.copy(i % 2 ? joint : stone).multiplyScalar(0.85 + 0.25 * speckle(at.x + q.x, at.z + q.z));
       col.push(c.r, c.g, c.b);

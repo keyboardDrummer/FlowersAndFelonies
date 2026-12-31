@@ -4,6 +4,7 @@ import { MONUMENT_MAX, monumentCost } from './sim/monuments';
  * the start menu. They run as a private game on this browser only.
  */
 import { CROWN_ROOM } from './sim/crown';
+import { CRATES_WAIT } from './sim/crates';
 import {
   add,
   along,
@@ -12,12 +13,12 @@ import {
   heading,
   len,
   norm,
+  onMap,
   Rng,
   scale,
   sub,
   v,
   Vec2,
-  wrap,
 } from './sim/math';
 import { SQUARE } from './sim/keepers';
 import {
@@ -380,8 +381,9 @@ function cattleTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
   const ai = new AIDirector(sim, (Math.random() * 1e9) | 0);
   // (Nothing else to play here.)
   for (const list of [sim.ranges, sim.pigeons, sim.fields, sim.golfCourses, sim.crowns]) list.length = 0;
-  let at = sim.findTotemSpot();
-  for (let k = 0; k < 200 && sim.spotProblem(at, 'town'); k++) at = sim.findTotemSpot();
+  // (Around the middle of the land, so that there is room for herds on all sides.)
+  let at = w.findLand(rng, w.middleOf(0), 0, 50);
+  for (let k = 0; k < 200 && sim.spotProblem(at, 'town'); k++) at = w.findLand(rng, w.middleOf(0), 0, 50);
   const me = sim.addPlayer({ name: opts.humanName, color: 0xffc83d, skills: opts.humanSkills, isHuman: true, pos: at, tag: opts.humanTag ?? undefined });
   me.coins = 1000;
   sim.placeShack('town', at, 0, me);
@@ -398,14 +400,18 @@ function cattleTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
   }
   // It passes at some distance.
   const past = (): Vec2[] => {
-    const way = fromHeading(rng.range(0, Math.PI * 2));
-    const side = scale({ x: way.z, z: -way.x }, 55);
-    return [-110, -40, 40, 110].map((d) => w.findLand(rng, wrap(add(add(at, side), scale(way, d))), 0, 10));
+    let spots: Vec2[] = [];
+    for (let k = 0; k < 50 && (!k || spots.some((p) => w.inlandAt(p) < 10)); k++) {
+      const way = fromHeading(rng.range(0, Math.PI * 2));
+      const side = scale({ x: way.z, z: -way.x }, 55);
+      spots = [-110, -40, 40, 110].map((d) => onMap(add(add(at, side), scale(way, d))));
+    }
+    return spots.map((p) => w.findLand(rng, p, 0, 10));
   };
   sim.droveAt.clear();
   let next = 0;
   let first = past();
-  me.pos = wrap(add(tower.pos, TOWER_PLACES[0]));
+  me.pos = onMap(add(tower.pos, TOWER_PLACES[0]));
   me.ride = { vehicle: towerRide(tower), seat: 'passenger', place: 0, phase: 'riding', start: 0, end: 0 };
   return {
     me,
@@ -501,7 +507,7 @@ function villageTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
   // (Nobody else's shops yet, and the neutral ones go as soon as a player has one.)
   const kinds = ['boots', 'melee', 'fun'] as const;
   const room = (c: Vec2) => kinds.every((_, i) => !sim.spotProblem(slot(c, i), 'melee'));
-  const slot = (c: Vec2, i: number) => wrap(add(c, scale(fromHeading(i * 1.4), SQUARE)));
+  const slot = (c: Vec2, i: number) => onMap(add(c, scale(fromHeading(i * 1.4), SQUARE)));
   let at = sim.findTotemSpot();
   let there = at;
   for (let k = 0; k < 400 && !(room(at) && room(there) && dist(at, there) > 45); k++) {
@@ -536,7 +542,7 @@ function tradeTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
   const turns = Array.from({ length: 16 }, (_, i) => (i * Math.PI) / 8);
   const turn = turns.find((t) => sim.roadOptions(me.pos, t).some((r) => r.to === there && !r.problem));
   const here = sim.placeShack('town', me.pos, turn ?? 0, me, turn === undefined ? [] : [there.id]);
-  for (const t of [here, there]) for (let i = 0; i < 3; i++) sim.makeCrate(t, [here, there]);
+  for (const [from, to] of [[here, there], [there, here]]) for (let i = 0; i < CRATES_WAIT; i++) sim.makeCrate(from, to);
   const wolf = botProfiles(20).findIndex((b) => botType(b.personality) === 'lone wolf');
   const bandit = sim.players[Math.max(1, wolf) + 1];
   bandit.pos = sim.world.findLand(new Rng(3), along(here.pos, there.pos, 0.6), 3, 10);
@@ -562,7 +568,7 @@ function wallTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
   let most = -1;
   for (let k = 0; k < 150 && most < 1; k++) {
     const c = sim.findTotemSpot();
-    if (sim.spotProblem(c, 'town') || kinds.some((_, i) => sim.spotProblem(wrap(add(c, scale(fromHeading(i * 1.4), SQUARE))), 'melee'))) continue;
+    if (sim.spotProblem(c, 'town') || kinds.some((_, i) => sim.spotProblem(onMap(add(c, scale(fromHeading(i * 1.4), SQUARE))), 'melee'))) continue;
     const trial = sim.placeShack('town', c, 0);
     const pieces = sim.ringGaps(trial);
     const room = pieces.filter((o) => !sim.wallSpotProblem(o)).length / ringGaps(c, [], []).length;
@@ -575,7 +581,7 @@ function wallTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
   const town = sim.placeShack('town', at, 0, me);
   const lost = new Map<string, number>();
   const openShop = (i: number) => {
-    const spot = wrap(add(at, scale(fromHeading(Math.PI + (i - 1) * 1.4), SQUARE)));
+    const spot = onMap(add(at, scale(fromHeading(Math.PI + (i - 1) * 1.4), SQUARE)));
     sim.placeShack(kinds[i], spot, heading(sub(at, spot)), me);
   };
   kinds.forEach((_, i) => openShop(i));
@@ -637,13 +643,13 @@ function hovelTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
   const zone = { ...w.zone, war: true };
   Object.assign(w, { zone, strips: [zone] });
   const kinds = ['boots', 'melee', 'ranged', 'fun'] as const;
-  const slot = (c: Vec2, i: number) => wrap(add(c, scale(fromHeading(i * 1.4 + 0.5), SQUARE)));
+  const slot = (c: Vec2, i: number) => onMap(add(c, scale(fromHeading(i * 1.4 + 0.5), SQUARE)));
   // Rings of them, around the shops.
   const houses = (c: Vec2) => {
     const spots: Vec2[] = [];
     for (const far of [12.5, 17.5])
       for (let k = 0; k < 60; k++) {
-        const spot = wrap(add(c, scale(fromHeading((k / 60) * 2 * Math.PI), far)));
+        const spot = onMap(add(c, scale(fromHeading((k / 60) * 2 * Math.PI), far)));
         if (spots.every((s) => dist(s, spot) >= HOVEL_GAP + 0.3) && !sim.spotProblem(spot, 'hovel')) spots.push(spot);
       }
     return spots;

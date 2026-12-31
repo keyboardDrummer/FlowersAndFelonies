@@ -15,15 +15,13 @@ import type { WallTool } from './wallTool';
 import { CRATE_LIES, crateName } from './sim/crates';
 import { stormPos, STORMS, STRIKE_RADIUS } from './sim/storm';
 import { BOOT_WORN_SECONDS, bootSpec } from './sim/boots';
-import { lookOf, mapColorsAt } from './render/zoneLooks';
+import { lookOf, mapColorsAt, seaColor } from './render/zoneLooks';
 import {
   angleDiff,
   dist,
   heading,
   sub,
   within,
-  wrapDX,
-  wrapDZ,
 } from './sim/math';
 import {
   ANGEL_QUEST_SECONDS,
@@ -819,7 +817,7 @@ export class Hud {
       prompt =
         me.ride.phase === 'on' ? 'Climbing up…'
         : me.ride.phase === 'off' ? 'Climbing down…'
-        : `${sim.canLeave(ship) ? '<kbd>X</kbd>: climb down' : `<span class="warn">${sim.world.streamKindAt(ship.pos.x)} below: you cannot climb down</span>`}${me.ride.seat === 'driver' ? '' : ' · you can shoot'} · ` +
+        : `${sim.canLeave(ship) ? '<kbd>X</kbd>: climb down' : `<span class="warn">${sim.world.waterName(ship.pos)} below: you cannot climb down</span>`}${me.ride.seat === 'driver' ? '' : ' · you can shoot'} · ` +
           `${left < 60 ? `<span class="warn">${fmt(left)}</span>` : fmt(left)}, or ${ship.hp <= ZEPPELIN_HP / 3 ? `<span class="warn">${ship.hp}</span>` : ship.hp} hit${ship.hp === 1 ? '' : 's'} left`;
     } else if (!me.ritual && !this.placing && !this.walls?.on && !this.shopOpen()) {
       const at = sim.boardable(me);
@@ -892,10 +890,15 @@ export class Hud {
     const c = this.bigMap;
     const size = Math.floor(Math.min(window.innerWidth, window.innerHeight) * 0.9 * Math.min(2, window.devicePixelRatio || 1));
     if (c.width !== size) c.width = c.height = size;
-    // Centered on you: the map wraps around, so there is no fixed middle. It is a square as high as the world, so nothing
-    // shows twice: a whole world of one zone, and of a mixed world (longer east-west) as much as one zone's square.
-    this.drawMap(c, this.me.pos.x, this.me.pos.z, this.sim.world.halfZ, 1.8 * (size / 900), this.view.debug);
+    // It is a square as high as the world: a whole world of one zone, and of a mixed world (longer east-west) the part around you.
+    this.drawMap(c, this.mapMiddle(), 0, this.sim.world.halfZ, 1.8 * (size / 900), this.view.debug);
     this.nameVillages(c, 1.8 * (size / 900));
+  }
+
+  /** What the whole map has in its middle (east-west): you, but it does not go past the edges of the world. */
+  private mapMiddle(): number {
+    const { halfX, halfZ } = this.sim.world;
+    return Math.max(halfZ - halfX, Math.min(halfX - halfZ, this.me.pos.x));
   }
 
   /** On the whole map, for the living (and in debug mode): the towns by name, with how the prices in every village compare to the usual ones; and lone shops with other prices. */
@@ -904,8 +907,9 @@ export class Hud {
     if (me.ghost && !this.view.debug) return;
     const ctx = c.getContext('2d')!;
     const s = c.width / (sim.world.halfZ * 2);
-    const x = (p: Vec2) => c.width / 2 + wrapDX(p.x - me.pos.x) * s;
-    const y = (p: Vec2) => c.width / 2 + wrapDZ(p.z - me.pos.z) * s;
+    const middle = this.mapMiddle();
+    const x = (p: Vec2) => c.width / 2 + (p.x - middle) * s;
+    const y = (p: Vec2) => c.width / 2 + p.z * s;
     ctx.textAlign = 'center';
     ctx.lineJoin = 'round';
     ctx.lineWidth = 3 * k;
@@ -1181,7 +1185,7 @@ export class Hud {
         const k = (j * w.sizeX + i) * 4;
         const colors = w.mixed ? mapColorsAt(w, x) : map.map;
         if (w.isWater({ x, z })) {
-          img.data.set([...colors.water, 255], k);
+          if (w.waterName({ x, z }) !== 'sea') img.data.set([...colors.water, 255], k);
           continue;
         }
         const h = w.terrainAt(x, z);
@@ -1239,17 +1243,12 @@ export class Hud {
     const debug = this.view.debug;
     const size = c.width;
     const s = size / (range * 2);
-    // The short way from the center, also across the edges of the wrap-around map.
-    const tx = (x: number) => size / 2 + wrapDX(x - cx) * s;
-    const tz = (z: number) => size / 2 + wrapDZ(z - cz) * s;
+    const tx = (x: number) => size / 2 + (x - cx) * s;
+    const tz = (z: number) => size / 2 + (z - cz) * s;
     ctx.clearRect(0, 0, size, size);
-    ctx.fillStyle = '#1d2a16';
+    ctx.fillStyle = seaColor(w, cx);
     ctx.fillRect(0, 0, size, size);
-    // The terrain image repeats in every direction, like the map itself.
-    const pattern = ctx.createPattern(this.terrain(), 'repeat')!;
-    pattern.setTransform(new DOMMatrix().translateSelf(size / 2 - (cx + w.halfX) * s, size / 2 - (cz + w.halfZ) * s).scaleSelf(s, s));
-    ctx.fillStyle = pattern;
-    ctx.fillRect(0, 0, size, size);
+    ctx.drawImage(this.terrain(), tx(-w.halfX), tz(-w.halfZ), w.sizeX * s, w.sizeZ * s);
 
     // Where the flocks of pigeons are now (a spot without one is not shown).
     for (const r of sim.ranges) {
@@ -1277,7 +1276,7 @@ export class Hud {
       ctx.fill();
       ctx.stroke();
       // Where it is heading, and the kites that pull it.
-      const go = Math.atan2(wrapDZ(st.to.z - st.from.z), wrapDX(st.to.x - st.from.x));
+      const go = Math.atan2(st.to.z - st.from.z, st.to.x - st.from.x);
       const [ax, ay] = [tx(at.x) + Math.cos(go) * (edge + 13 * k), tz(at.z) + Math.sin(go) * (edge + 13 * k)];
       ctx.fillStyle = 'rgba(225, 232, 245, 0.95)';
       ctx.beginPath();
@@ -1319,7 +1318,7 @@ export class Hud {
       ctx.beginPath();
       ctx.arc(x, z, BLOOM_RADIUS * s, 0, Math.PI * 2);
       ctx.moveTo(x, z);
-      ctx.lineTo(x + wrapDX(b.to.x - at.x) * s, z + wrapDZ(b.to.z - at.z) * s);
+      ctx.lineTo(x + (b.to.x - at.x) * s, z + (b.to.z - at.z) * s);
       ctx.stroke();
       ctx.beginPath();
       ctx.arc(x, z, 4 * k, 0, Math.PI * 2);
@@ -1344,7 +1343,7 @@ export class Hud {
     // Golf: the start (faded once you can no longer join), a line from there to a smaller flag, and your own ball.
     for (const { tee, flag, ball, open } of golfOnMap(sim, me)) {
       const [x, z] = [tx(flag.x), tz(flag.z)];
-      const [a, b] = [x + wrapDX(tee.x - flag.x) * s, z + wrapDZ(tee.z - flag.z) * s];
+      const [a, b] = [tx(tee.x), tz(tee.z)];
       ctx.strokeStyle = ctx.fillStyle = ICON_COLORS.golf;
       ctx.lineWidth = 1.5 * k;
       ctx.setLineDash([4 * k, 4 * k]);
@@ -1353,13 +1352,9 @@ export class Hud {
       ctx.lineTo(x, z);
       ctx.stroke();
       ctx.setLineDash([]);
-      // (The line can cross the edge of the map: the tee is drawn at that end of it, and where the map has it.)
       drawIcon(ctx, ICONS.golfFlag, x, z, 0.65 * k, ICON_COLORS.golfFlag);
-      const ends = [[a, b]];
-      const [u, w] = [tx(tee.x), tz(tee.z)];
-      if (Math.hypot(u - a, w - b) > 1) ends.push([u, w]);
       ctx.globalAlpha = open ? 1 : 0.45;
-      for (const [p, q] of ends) drawIcon(ctx, ICONS.golf, p, q, 1.15 * k, ICON_COLORS.golf);
+      drawIcon(ctx, ICONS.golf, a, b, 1.15 * k, ICON_COLORS.golf);
       ctx.globalAlpha = 1;
       if (!ball) continue;
       ctx.fillStyle = '#fff';
@@ -1562,8 +1557,8 @@ export class Hud {
     const goalFoe = this.view.debug ? sim.foeCompass(me) : undefined;
     const goal = goalFoe ? goalFoe.pos : goalTotem?.pos;
     const goalColor = goalFoe ? FOE_COLOR : goalTotem ? TOTEM_COLORS[goalTotem.kind] : '';
-    const dx = goal ? wrapDX(goal.x - cx) : 0;
-    const dz = goal ? wrapDZ(goal.z - cz) : 0;
+    const dx = goal ? goal.x - cx : 0;
+    const dz = goal ? goal.z - cz : 0;
     const d = Math.hypot(dx, dz);
     if (goal && d > range - 4) {
       const ex = size / 2 + (dx / d) * (size / 2 - 10 * k);

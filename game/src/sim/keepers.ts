@@ -19,12 +19,12 @@ import {
   fromHeading,
   heading,
   norm,
+  onMap,
   Rng,
   scale,
   sub,
   Vec2,
   within,
-  wrap,
 } from './math';
 import { ROAD_MAX, type RoadOption } from './roads';
 import {
@@ -32,6 +32,7 @@ import {
   BOT_BALL_FEE,
   BUILD_DIST,
   BuildOrder,
+  HOVELS_HOME,
   isShop,
   isWaypoint,
   Shack,
@@ -131,7 +132,7 @@ export function bestLevel(sim: Sim, kind: ShackKind, at: Vec2, owner: number, se
 /** The shops of a village stand around a square, this far from its middle and with their fronts to it. There is room for five, with a waypoint in the middle. */
 export const SQUARE = 7;
 /** The middle of the square that a shop looks out on. */
-export const squareOf = (s: Pick<Shack, 'pos' | 'turn'>): Vec2 => wrap(add(s.pos, scale(fromHeading(s.turn), SQUARE)));
+export const squareOf = (s: Pick<Shack, 'pos' | 'turn'>): Vec2 => onMap(add(s.pos, scale(fromHeading(s.turn), SQUARE)));
 const SLOTS = 10;
 /** The shops at a corner of the square stand this far (radians) to both sides of the middle of it, and this far from the middle of a street (meters). */
 const CORNER = 0.33;
@@ -215,6 +216,9 @@ const UPKEEP_LOW = 180;
 const UPKEEP_PAY = 30;
 /** It also pays for the waypoints of others that are joined to its square, at most this far from there. */
 const UPKEEP_FAR = 70;
+
+/** A town where this many hovels work for others is a big one: more than any town does well with, so that takes two towns to trade with. Bots build one of every kind of shop there. */
+const CITY_HOVELS = HOVELS_HOME + 1;
 
 interface Errand {
   /** Where it will stand, and the way it faces (its front will face the bot). */
@@ -343,8 +347,17 @@ export class Keeper {
 
   /** Whether someone else was first: there are enough shops of this kind now, or there is one close to where it would build its own. */
   private late(kind: ShackKind, spot: Vec2): boolean {
+    const town = townAt(this.sim.shacks, spot);
+    if (town && this.cityLacks(town).includes(kind)) return false;
     // (It chose the square, and builds at the side of it.)
     return this.enough(kind, spot) || this.crowded(kind, spot, SAME_KIND - SQUARE);
+  }
+
+  /** The kinds of shop that a town lacks, if it is big enough to keep one of each, however many there are elsewhere: many of its hovels work for other towns. */
+  private cityLacks(town: Shack): ShackKind[] {
+    const { sim } = this;
+    if (sim.hovelsAtWork(town.town) < CITY_HOVELS) return [];
+    return (Object.keys(TRADE) as ShackKind[]).filter((k) => !this.brain.leftOpen(k, town.pos) && !sim.shacks.some((s) => s.kind === k && s.owner >= 0 && s.village === town.town));
   }
 
   /** Whether a shop of this kind here is too close to another of the same kind. */
@@ -356,14 +369,15 @@ export class Keeper {
   /** The places around a square where a shop could stand. */
   private slots(square: Vec2, from = 0): Vec2[] {
     const { sim } = this;
-    const all = Array.from({ length: SLOTS }, (_, i) => wrap(add(square, scale(fromHeading(from + (i * Math.PI * 2) / SLOTS), SQUARE))));
+    const all = Array.from({ length: SLOTS }, (_, i) => onMap(add(square, scale(fromHeading(from + (i * Math.PI * 2) / SLOTS), SQUARE))));
     return all.filter((c) => !sim.inArena(c) && !sim.spotProblem(c, 'melee'));
   }
 
   /** Looks for the best place for a shop: in its own village, in someone else's, or somewhere new. */
   private lookForPlace(shortages: ShackKind[]) {
     const { sim, me, rng } = this;
-    if (!shortages.length) return;
+    const cities = new Map(sim.shacks.filter((s) => s.kind === 'town').map((t) => [t, this.cityLacks(t)]));
+    if (!shortages.length && ![...cities.values()].some((x) => x.length)) return;
     const mine = this.shops();
     const squares: Vec2[] = [];
     // A keeper stays with the village it has.
@@ -384,16 +398,18 @@ export class Keeper {
       }
     }
     // A town that lost its shops has a square already.
-    if (!mine.length)
-      for (const t of sim.shacks) if (t.kind === 'town' && !squares.some((x) => within(x, t.pos, SQUARE)) && this.slots(t.pos).length) squares.push(t.pos);
+    // (And a city wants one of each, also from someone with a shop elsewhere.)
+    for (const t of sim.shacks)
+      if (t.kind === 'town' && (!mine.length || cities.get(t)?.length) && !squares.some((x) => within(x, t.pos, SQUARE)) && this.slots(t.pos).length) squares.push(t.pos);
     let best: { kind: ShackKind; square: Vec2; score: number } | undefined;
     const strip = sim.world.stripAt(me.pos);
     for (const square of squares) {
       // (What there are too few of is counted per zone: this is about the one it is in.)
       if (sim.world.stripAt(square) !== strip || !sim.canGetTo(me, square)) continue;
       const company = sim.shacks.some((s) => isShop(s.kind) && s.owner >= 0 && within(s.pos, square, SQUARE + 3));
-      for (const kind of shortages) {
-        if (!TRADE[kind] || this.crowded(kind, square)) continue;
+      const lacks = cities.get(townAt(sim.shacks, square)!) ?? [];
+      for (const kind of new Set([...shortages, ...lacks])) {
+        if (!TRADE[kind] || (!lacks.includes(kind) && this.crowded(kind, square))) continue;
         const earns = bestLevel(sim, kind, square, me.id).earns * LIFE * (sim.world.zoneAt(square).war ? WAR_SALES : 1) * (company ? COMPANY : 1) * (townAt(sim.shacks, square) ? TOWN_BOOST : 1) * Math.exp(rng.range(-0.2, 0.2));
         // (Not the upkeep: what it expects to earn is on the low side, and in Frozen Hell bots then build too little for two villages.)
         const score = earns - SHACK_COST - dist(me.pos, square) * WALK_COIN;
@@ -404,7 +420,7 @@ export class Keeper {
     const { kind, square } = best;
     // Two on every corner of a square that is there, beside the streets that roads come in by; otherwise wherever there is room.
     const hub = this.hub(square);
-    const corners = hub ? [0, 1, 2, 3].flatMap((k) => [-CORNER, CORNER].map((a) => wrap(add(square, scale(fromHeading(hub.turn + Math.PI / 4 + (k * Math.PI) / 2 + a), SQUARE))))) : [];
+    const corners = hub ? [0, 1, 2, 3].flatMap((k) => [-CORNER, CORNER].map((a) => onMap(add(square, scale(fromHeading(hub.turn + Math.PI / 4 + (k * Math.PI) / 2 + a), SQUARE))))) : [];
     const beside = corners.filter((c) => streetDist(hub!.pos, hub!.turn, c) >= SHOP_STREET && !sim.inArena(c) && !sim.spotProblem(c, kind));
     const turned = beside.length ? beside : this.slots(square, rng.range(0, 1));
     const slots = turned.length ? turned : this.slots(square);
@@ -419,7 +435,7 @@ export class Keeper {
   private goBuild(order: BuildOrder, spot: Vec2, front: Vec2, turn?: number) {
     const { sim, me } = this;
     const facing = heading(sub(spot, front));
-    const at = wrap(add(spot, scale(fromHeading(facing), -BUILD_DIST)));
+    const at = onMap(add(spot, scale(fromHeading(facing), -BUILD_DIST)));
     const until = sim.time + PATIENCE + (1.3 * dist(me.pos, at)) / WALK_SPEED;
     this.errand = { at, spot, facing, order: { ...order, turn: turn ?? facing + Math.PI }, until, latest: until + KEPT };
     this.askedAt = sim.time;
@@ -427,7 +443,7 @@ export class Keeper {
 
   /** Somewhere in the middle of a square with room for a waypoint or town square. */
   private inSquare(square: Vec2, kind: 'waypoint' | 'town'): Vec2 | undefined {
-    const spots = [square, ...Array.from({ length: 6 }, (_, i) => wrap(add(square, scale(fromHeading((i * Math.PI) / 3), 2.2))))];
+    const spots = [square, ...Array.from({ length: 6 }, (_, i) => onMap(add(square, scale(fromHeading((i * Math.PI) / 3), 2.2))))];
     return spots.find((c) => !this.sim.spotProblem(c, kind));
   }
 
@@ -507,7 +523,7 @@ export class Keeper {
     const home = this.home();
     if (!home || me.coins < SHACK_COST + BALL_COST || !townAt(sim.shacks, home.square)) return false;
     if (sim.shacks.some((s) => s.kind === 'crystal' && within(s.pos, home.square, TOWN_REACH))) return false;
-    const spots = Array.from({ length: SLOTS }, (_, i) => wrap(add(home.square, scale(fromHeading((i * Math.PI * 2) / SLOTS), BALL_OUT))));
+    const spots = Array.from({ length: SLOTS }, (_, i) => onMap(add(home.square, scale(fromHeading((i * Math.PI * 2) / SLOTS), BALL_OUT))));
     const spot = spots.find((c) => !sim.inArena(c) && !sim.spotProblem(c, 'crystal'));
     if (!spot) return false;
     this.goBuild({ kind: 'crystal', turn: 0, fee: BOT_BALL_FEE }, spot, home.square);
@@ -551,7 +567,7 @@ export class Keeper {
     const least = (f: number) => (f < WEB_LOOSE ? 1 : 2);
     const spots: { spot: Vec2; far: number; to: Shack[] }[] = [];
     for (let i = 0; i < WEB_TRIES; i++) {
-      const spot = wrap(add(rng.pick(mine).pos, scale(fromHeading(rng.range(0, 2 * Math.PI)), rng.range(WEB_STEP[0], WEB_STEP[1]))));
+      const spot = onMap(add(rng.pick(mine).pos, scale(fromHeading(rng.range(0, 2 * Math.PI)), rng.range(WEB_STEP[0], WEB_STEP[1]))));
       const f = far(spot);
       if (f >= WEB_RADIUS || points.some((s) => within(s.pos, spot, WEB_GAP))) continue;
       const to = this.neighbors(spot, points);
@@ -604,7 +620,7 @@ export class Keeper {
     return sim
       .roadOptions(spot, heading(sub(front.pos, spot)))
       .filter((r) => to.includes(r.to) && !r.problem && r.length <= WEB_DETOUR * dist(r.to.pos, spot))
-      .filter((r) => !r.points.some((p) => dist(p, spot) > 4 && dist(p, r.to.pos) > 10 && sim.roads.on(wrap(p), 1)));
+      .filter((r) => !r.points.some((p) => dist(p, spot) > 4 && dist(p, r.to.pos) > 10 && sim.roads.on(onMap(p), 1)));
   }
 
   /**
@@ -653,9 +669,9 @@ export class Keeper {
     const far = dist(a.pos, b.pos);
     // Halfway if two roads will do.
     const steps = far < 2 * LINK_STEP ? [far / 2, far * 0.4, far * 0.6] : [LINK_STEP, LINK_STEP * 0.8, LINK_STEP * 0.6];
-    const spots = steps.flatMap((d) => LINK_TURNS.map((t) => wrap(add(a.pos, scale(fromHeading(heading(way) + t), d)))));
+    const spots = steps.flatMap((d) => LINK_TURNS.map((t) => onMap(add(a.pos, scale(fromHeading(heading(way) + t), d)))));
     // Rivers can be crossed only at a bridge: just past one is a good place too.
-    for (const br of sim.world.bridges) for (const k of [1, -1]) spots.push(wrap(add(br.center, scale(br.dir, k * (br.length / 2 + 4)))));
+    for (const br of sim.world.bridges) for (const k of [1, -1]) spots.push(onMap(add(br.center, scale(br.dir, k * (br.length / 2 + 4)))));
     const left = (c: Vec2) => dist(c, b.pos);
     const good = spots.filter((c) => within(c, a.pos, ROAD_MAX) && left(c) < far - Math.min(LINK_GAIN, far / 4)).sort((c, d) => left(c) + 0.5 * dist(c, a.pos) - left(d) - 0.5 * dist(d, a.pos));
     for (const spot of good) {
@@ -691,7 +707,7 @@ export class Keeper {
       .sort((a, b) => dist(a.center, square) - dist(b.center, square));
     for (const g of games) {
       this.noRoad.add(g.id);
-      const spot = wrap(add(g.center, scale(norm(sub(square, g.center)), g.radius + 1)));
+      const spot = onMap(add(g.center, scale(norm(sub(square, g.center)), g.radius + 1)));
       const turn = heading(sub(hub.pos, spot));
       if (sim.shacks.some((s) => isWaypoint(s.kind) && within(s.pos, spot, 10)) || sim.spotProblem(spot, 'waypoint')) continue;
       const road = sim.roadOptions(spot, turn).find((r) => r.to === hub);

@@ -44,8 +44,8 @@ const DT = 1 / 60;
 const NONE = { blooms: 0, shootSpots: 0, ballFields: 0, totems: { devil: 0, angel: 0, revive: 1, survival: 0, judge: 0 } };
 /** Open, dry and fairly level for 25 m around. */
 const OPEN = (() => {
-  for (let x = -120; x < 120; x += 6)
-    for (let z = -120; z < 120; z += 6) {
+  for (let x = -160; x < 160; x += 3)
+    for (let z = -160; z < 160; z += 3) {
       const c = v(x, z);
       let ok = !world.obstaclesNear(c, 9).length;
       for (let r = 2; ok && r <= 24; r += 2) for (let a = 0; a < 12; a++) {

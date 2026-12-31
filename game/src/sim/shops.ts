@@ -5,7 +5,7 @@
  */
 import { dist, Vec2, within } from './math';
 import {
-  HOVEL_SAVES,
+  hovelSaves,
   isShop,
   Shack,
   ShackKind,
@@ -21,7 +21,7 @@ const PRICE_FLOOR = 0.5;
 
 const tidy = (level: number) => Math.round(level * 100) / 100;
 /** The part of the usual price that the goods cost, less with this many hovels: the owner keeps what they ask on top of it. (So at the usual price, their share.) */
-export const goodsCost = (kind: ShackKind, hovels = 0) => 1 - shackShare(kind) - hovels * HOVEL_SAVES;
+export const goodsCost = (kind: ShackKind, hovels = 0) => 1 - shackShare(kind) - hovelSaves(hovels);
 /** The lowest price level of a kind of shop: no lower than what the goods cost (without hovels, so that losing one changes no price). */
 export const priceMin = (kind: ShackKind) => tidy(Math.max(PRICE_FLOOR, Math.ceil((goodsCost(kind) - 1e-9) / PRICE_STEP) * PRICE_STEP));
 /** A price level (1: the usual prices) that a shop of this kind can have. */

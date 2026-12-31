@@ -3,8 +3,8 @@ import { AIDirector, BOT_TYPES } from '../src/sim/ai';
 import {
   add,
   dist,
+  onMap,
   v,
-  wrap,
 } from '../src/sim/math';
 import { populate, worldOptionsFor } from '../src/sim/roster';
 import { BLOOM_RADIUS, bloomPos, Sim } from '../src/sim/sim';
@@ -22,7 +22,7 @@ function perPlayer(players: number): number {
     const sim = new Sim(new World(seed), seed, { blooms: 1, ...none, totems: { devil: 0, angel: 0, survival: 0, judge: 0, revive: 1 } });
     const ai = new AIDirector(sim, seed);
     for (let i = 0; i < players; i++) {
-      const pos = wrap(add(sim.blooms[0].from, v(i % 4, Math.floor(i / 4))));
+      const pos = onMap(add(sim.blooms[0].from, v(i % 4, Math.floor(i / 4))));
       ai.add(sim.addPlayer({ name: `P${i}`, color: 0, skills: { sight: 4, sixthSense: 4, running: 4 }, pos }), BOT_TYPES.hermit);
     }
     const total = () => sim.players.reduce((n, p) => n + p.stats.picked, 0);

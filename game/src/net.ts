@@ -2,11 +2,9 @@ import Peer, { DataConnection, PeerOptions } from 'peerjs';
 import {
   clampLen,
   dist,
+  onMap,
   v,
   Vec2,
-  wrap,
-  wrapDX,
-  wrapDZ,
 } from './sim/math';
 import {
   ARROW_GRAVITY,
@@ -1032,7 +1030,7 @@ export class Guest {
     sim.time += dt;
     // Keep-up balls fly on between snapshots.
     for (const b of sim.fields.flatMap((f) => f.balls)) {
-      b.pos = wrap(v(b.pos.x + b.vel.x * dt, b.pos.z + b.vel.z * dt));
+      b.pos = onMap(v(b.pos.x + b.vel.x * dt, b.pos.z + b.vel.z * dt));
       b.y += b.vy * dt;
       b.vy -= BALL_GRAVITY * dt;
     }
@@ -1044,7 +1042,7 @@ export class Guest {
     }
     // Arrows fly on between snapshots.
     for (const a of sim.arrows) {
-      a.pos = wrap(v(a.pos.x + a.dir.x * (a.speed ?? ARROW_SPEED) * dt, a.pos.z + a.dir.z * (a.speed ?? ARROW_SPEED) * dt));
+      a.pos = onMap(v(a.pos.x + a.dir.x * (a.speed ?? ARROW_SPEED) * dt, a.pos.z + a.dir.z * (a.speed ?? ARROW_SPEED) * dt));
       a.y += a.vy * dt;
       a.vy -= ARROW_GRAVITY * dt;
     }
@@ -1052,27 +1050,27 @@ export class Guest {
     for (const d of sim.deer) {
       const t = this.deerTargets.get(d.id);
       if (!t) continue;
-      const on = wrap(v(t.x + d.vel.x * dt, t.z + d.vel.z * dt));
+      const on = onMap(v(t.x + d.vel.x * dt, t.z + d.vel.z * dt));
       this.deerTargets.set(d.id, on);
       const k = dist(d.pos, on) > DEER_SPEED ? 1 : Math.min(1, dt * 15);
-      d.pos = wrap(v(d.pos.x + wrapDX(on.x - d.pos.x) * k, d.pos.z + wrapDZ(on.z - d.pos.z) * k));
+      d.pos = onMap(v(d.pos.x + (on.x - d.pos.x) * k, d.pos.z + (on.z - d.pos.z) * k));
     }
     // So do cows.
     for (const c of sim.cattle) {
       const t = this.cowTargets.get(c.id);
       if (!t) continue;
-      const on = wrap(v(t.x + c.vel.x * dt, t.z + c.vel.z * dt));
+      const on = onMap(v(t.x + c.vel.x * dt, t.z + c.vel.z * dt));
       this.cowTargets.set(c.id, on);
       const k = dist(c.pos, on) > COW_BOLTS ? 1 : Math.min(1, dt * 8);
-      c.pos = wrap(v(c.pos.x + wrapDX(on.x - c.pos.x) * k, c.pos.z + wrapDZ(on.z - c.pos.z) * k));
+      c.pos = onMap(v(c.pos.x + (on.x - c.pos.x) * k, c.pos.z + (on.z - c.pos.z) * k));
     }
     // Zeppelins too.
     for (const z of sim.zeppelins) {
       const t = this.zeppelinTargets.get(z.id);
       if (!t) continue;
-      t.pos = wrap(v(t.pos.x + Math.sin(z.heading) * z.speed * dt, t.pos.z + Math.cos(z.heading) * z.speed * dt));
+      t.pos = onMap(v(t.pos.x + Math.sin(z.heading) * z.speed * dt, t.pos.z + Math.cos(z.heading) * z.speed * dt));
       const k = dist(z.pos, t.pos) > ZEPPELIN_TOP ? 1 : Math.min(1, dt * 10);
-      z.pos = wrap(v(z.pos.x + wrapDX(t.pos.x - z.pos.x) * k, z.pos.z + wrapDZ(t.pos.z - z.pos.z) * k));
+      z.pos = onMap(v(z.pos.x + (t.pos.x - z.pos.x) * k, z.pos.z + (t.pos.z - z.pos.z) * k));
       z.y += (t.y - z.y) * k;
     }
     for (const p of sim.players) {
@@ -1094,8 +1092,7 @@ export class Guest {
       if (dist(p.pos, t) > 6) p.pos = { ...t };
       else {
         const k = Math.min(1, dt * 15);
-        // The short way, also across the edge of the wrap-around map.
-        p.pos = wrap(v(p.pos.x + wrapDX(t.x - p.pos.x) * k, p.pos.z + wrapDZ(t.z - p.pos.z) * k));
+        p.pos = onMap(v(p.pos.x + (t.x - p.pos.x) * k, p.pos.z + (t.z - p.pos.z) * k));
       }
     }
   }

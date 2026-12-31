@@ -23,6 +23,13 @@ export const squarePrompt = (sim: Sim, me: Player) => {
   return s.owner === me.id && !sim.guildOf(me) ? `<kbd>E</kbd>: found a guild, to own ${escapeHtml(s.town)}` : '';
 };
 
+/** "trades with Annville and Botville: work for 8 hovels". */
+const tradeText = (sim: Sim, town: Shack) => {
+  const partners = sim.tradePartners(town).map((t) => escapeHtml(t.town ?? ''));
+  const work = Math.min(HOVELS_COUNT, sim.hovelsWanted(town));
+  return partners.length ? `trades with ${partners.join(', ')}: work for ${work}` : 'no road to another town to trade with';
+};
+
 /** Your guild: U opens this window anywhere, and E does at a town square. Here you found a guild, join one that is around, or leave yours. */
 export class GuildPanel {
   private readonly el = document.getElementById('guild')!;
@@ -100,7 +107,7 @@ export class GuildPanel {
   private about(g: Guild, buttons: string) {
     const { sim, me } = this;
     const members = sim.guildMembers(g.id).sort((a, b) => Number(b.isHuman) - Number(a.isHuman) || a.name.localeCompare(b.name));
-    const towns = sim.guildTowns(g.id).map((s) => `${escapeHtml(s.town ?? '')} (${sim.hovelsFor(s.town)} of ${HOVELS_COUNT} hovels)`);
+    const towns = sim.guildTowns(g.id).map((s) => `${escapeHtml(s.town ?? '')} (${sim.hovelsFor(s.town)} hovels, ${tradeText(sim, s)})`);
     const row = (p: Player) =>
       `<li><i style="background:${hex(p.color)}"></i>${escapeHtml(p.name)}${p === me ? ' (you)' : ''}${p.isHuman && p !== me ? ` <button data-mute="${p.id}">${muted.has(p.id) ? 'Hear again' : 'Mute'}</button>` : ''}</li>`;
     return (

@@ -18,11 +18,11 @@ import {
   dist,
   fromHeading,
   norm,
+  onMap,
   scale,
   sub,
   Vec2,
   within,
-  wrap,
 } from '../math';
 import { isWaypoint, shackBody, WAYPOINT_RADIUS } from '../shacks';
 import type { Sim } from '../sim';
@@ -110,7 +110,7 @@ export class DecorRules extends OnSim {
     let hi = lo;
     for (let i = 0; i < 4; i++) {
       const q = add(c, scale(fromHeading((i * Math.PI) / 2), Math.max(0.4, radius)));
-      if (w.isWater(q)) return `too close to the ${w.streamKindAt(q.x)}`;
+      if (w.isWater(q)) return `too close to the ${w.waterName(q)}`;
       const h = w.terrainAt(q.x, q.z);
       lo = Math.min(lo, h);
       hi = Math.max(hi, h);
@@ -145,7 +145,7 @@ export class DecorRules extends OnSim {
 
   /** Puts one on the map, whatever is there. */
   placeDecor(this: Sim, o: DecorOrder, owner?: Player): Decoration {
-    const d: Decoration = { id: this.nextDecorId++, kind: o.kind, color: o.color, pos: wrap(o.pos), turn: o.turn, owner: owner?.id ?? -1 };
+    const d: Decoration = { id: this.nextDecorId++, kind: o.kind, color: o.color, pos: onMap(o.pos), turn: o.turn, owner: owner?.id ?? -1 };
     this.decorations.push(d);
     if (this.decorations.length > DECOR_TOTAL) {
       const left = this.decorations.findIndex((x) => !this.belongs(x.owner));
@@ -183,7 +183,7 @@ export class DecorRules extends OnSim {
         continue;
       }
       if (this.fields.some((f) => within(f.arena.center, d.pos, f.arena.radius))) continue;
-      const out = wrap(add(d.pos, scale(norm(sub(p.pos, d.pos)), min)));
+      const out = onMap(add(d.pos, scale(norm(sub(p.pos, d.pos)), min)));
       if (!this.world.blocked(out)) p.pos = out;
     }
   }

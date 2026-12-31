@@ -211,6 +211,8 @@ export const headingVec = (h: number, speed: number): Vec2 => {
 
 /** How many random places are tried, to find the one furthest from everyone. */
 const HERD_TRIES = 60;
+/** Further than this from everyone is far enough (meters): any such place will do, so a herd does not always go to the far end of the island. */
+const HERD_FAR = 130;
 
 /**
  * Where a new herd comes: of some random dry places, the one furthest from the nearest living player and from
@@ -229,7 +231,7 @@ export function herdSite(
   for (let i = 0; i < HERD_TRIES; i++) {
     const p = land(rng, v(0, 0), 0, halfSize * 1.42);
     if (!ok(p)) continue;
-    const d = Math.min(Infinity, ...players.map((q) => dist(p, q)), ...avoid.map((q) => dist(p, q) * 2));
+    const d = Math.min(HERD_FAR, ...players.map((q) => dist(p, q)), ...avoid.map((q) => dist(p, q) * 2));
     if (d > bestD) {
       best = p;
       bestD = d;

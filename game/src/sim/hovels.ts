@@ -7,17 +7,18 @@ import {
   add,
   dist,
   fromHeading,
+  onMap,
   Rng,
   scale,
   Vec2,
   within,
-  wrap,
 } from './math';
 import {
   HOVEL_COST,
   HOVEL_FAR,
   HOVEL_GAP,
   HOVELS_COUNT,
+  HOVELS_HOME,
   isShop,
   Shack,
 } from './shacks';
@@ -71,14 +72,14 @@ export class HovelLead {
     }
   }
 
-  /** Whether bots may build one more for this town now. */
+  /** Whether bots may build one more for this town now: as many as it has work for. */
   wanted(square: Shack): boolean {
     const t = this.towns.get(square.id);
     const { sim, brains } = this.director;
     if (!this.on || !t || sim.time - t.since < HOVEL_WAIT) return false;
     // (One that a bot is on its way to build counts already.)
     const coming = brains.filter((b) => b.keeper.errand?.order.kind === 'hovel' && within(b.keeper.errand.spot, square.pos, HOVEL_FAR)).length;
-    return sim.hovelsOf(square.town).length + coming + t.lost.length < HOVELS_COUNT;
+    return sim.hovelsOf(square.town).length + coming + t.lost.length < Math.min(HOVELS_COUNT, Math.max(HOVELS_HOME, sim.hovelsWanted(square)));
   }
 
   /** The town that this bot could build a hovel for, and where: as close to the square as there is room. */
@@ -91,7 +92,7 @@ export class HovelLead {
     const others = sim.hovelsOf(square.town);
     const spots = ROWS.flatMap((far, row) =>
       Array.from({ length: SPOTS }, (_, i) => {
-        const spot = wrap(add(square.pos, scale(fromHeading(((i + rng.next()) / SPOTS) * 2 * Math.PI), far)));
+        const spot = onMap(add(square.pos, scale(fromHeading(((i + rng.next()) / SPOTS) * 2 * Math.PI), far)));
         return { spot, score: row * 100 + Math.min(30, ...others.map((s) => dist(s.pos, spot))) + 0.2 * dist(spot, me.pos) };
       }),
     );

@@ -3,11 +3,11 @@ import {
   add,
   dist,
   fromHeading,
+  onMap,
   Rng,
   scale,
   Vec2,
   within,
-  wrap,
 } from '../math';
 import { isShop, shackRadius } from '../shacks';
 import type { Sim, SimOptions } from '../sim';
@@ -71,7 +71,7 @@ export class StormRules extends OnSim {
     const s: Storm = { id: this.storms.length + 1, kind, from: { ...at }, to: { ...at }, leftAt: this.time, arrivesAt: this.time, nextAt: this.time + this.stormRng.range(...STORMS[kind].strikeEvery), strike: null, strip: this.world.regionOf(at) };
     this.storms.push(s);
     if (to) {
-      s.to = wrap(to);
+      s.to = onMap(to);
       s.arrivesAt = this.time + dist(s.from, s.to) / STORMS[kind].speed;
     } else this.sendStorm(s);
     return s;
@@ -105,8 +105,8 @@ export class StormRules extends OnSim {
         // Now and then at someone under the cloud: the bolt lands where they will be if they keep going, so they have to turn or
         // stop to get away (which on the wet ground only sprint boots do quickly). Otherwise anywhere under it. Never at a
         // building: those it hits by accident, each as often, whatever stands around it. So nothing can be built to draw the bolts.
-        const people = this.players.filter((p) => !p.ghost && within(p.pos, c, radius)).map((p) => wrap(add(p.pos, scale(p.vel, STRIKE_WARNING * STRIKE_LEAD))));
-        const pos = people.length && rng.next() < STRIKE_AIMED ? { ...rng.pick(people) } : wrap(add(c, scale(fromHeading(rng.range(0, Math.PI * 2)), radius * Math.sqrt(rng.next()))));
+        const people = this.players.filter((p) => !p.ghost && within(p.pos, c, radius)).map((p) => onMap(add(p.pos, scale(p.vel, STRIKE_WARNING * STRIKE_LEAD))));
+        const pos = people.length && rng.next() < STRIKE_AIMED ? { ...rng.pick(people) } : onMap(add(c, scale(fromHeading(rng.range(0, Math.PI * 2)), radius * Math.sqrt(rng.next()))));
         s.strike = { pos, at: this.time + STRIKE_WARNING };
       }
     }

@@ -25,12 +25,12 @@ import {
   fromHeading,
   heading,
   norm,
+  onMap,
   Rng,
   scale,
   sub,
   Vec2,
   within,
-  wrap,
 } from './math';
 import type { Player } from './sim';
 import { compassDir } from './sim';
@@ -193,7 +193,7 @@ export class Drovers {
       drive.seenAt.set(p.guild, since);
       if (sim.time - since < DROVE_SAY || lean(DROVE_WISH, b.personality) < 0.3) continue;
       const town = sim.guildTowns(p.guild).sort((x, y) => dist(x.pos, at) - dist(y.pos, at))[0];
-      sim.say(p, `Cattle ${Math.round(dist(town.pos, at) / 10) * 10} m ${compassDir(town.pos, wrap(at))} of ${town.town}! Come and drive them home!`);
+      sim.say(p, `Cattle ${Math.round(dist(town.pos, at) / 10) * 10} m ${compassDir(town.pos, onMap(at))} of ${town.town}! Come and drive them home!`);
       return call(p.guild, false);
     }
   }
@@ -246,7 +246,7 @@ export class Drovers {
       if (free.size <= Math.max(2, brains.length * 0.6)) break;
       const b = [...free].reduce((x, y) => (dist(x.player.pos, c.pos) <= dist(y.player.pos, c.pos) ? x : y));
       free.delete(b);
-      this.order(b, at, wrap(add(c.pos, scale(norm(sub(c.pos, at)), 4))), herd);
+      this.order(b, at, onMap(add(c.pos, scale(norm(sub(c.pos, at)), 4))), herd);
     }
     // People stand where they like: they count, and bots take the other places.
     const people = sim.players.filter((p) => p.isHuman && !p.ghost && within(p.pos, at, 28));
@@ -260,7 +260,7 @@ export class Drovers {
       const out = fromHeading(back + a);
       // Those behind press on; those at the sides only keep the cows in.
       const room = LINE_ROOM + (Math.abs(a) > 1.1 ? 2 : 0) + (drive.drives ? 0 : ALONG);
-      this.order(b, at, wrap(add(at, scale(out, this.edge(herd, at, out) + room))), herd);
+      this.order(b, at, onMap(add(at, scale(out, this.edge(herd, at, out) + room))), herd);
     });
   }
 
@@ -285,7 +285,7 @@ export class Drovers {
     const turn = angleDiff(heading(goal), heading(mine));
     if (Math.abs(turn) > 0.8 && dist(p.pos, at) < 40) {
       const out = fromHeading(heading(mine) + Math.sign(turn) * 0.6);
-      to = wrap(add(at, scale(out, this.edge(herd, at, out) + 9)));
+      to = onMap(add(at, scale(out, this.edge(herd, at, out) + 9)));
     }
     const close = herd.some((c) => within(c.pos, p.pos, 10));
     b.driving = { to, sprint: !close && dist(p.pos, to) > 6 && p.stamina > 1 };

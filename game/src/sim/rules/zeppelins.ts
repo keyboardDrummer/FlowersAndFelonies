@@ -9,11 +9,11 @@ import {
   heading,
   isPos,
   len,
+  onMap,
   scale,
   sub,
   v,
   Vec2,
-  wrap,
 } from '../math';
 import { extraRoom, SHACK_RADIUS } from '../shacks';
 import { WALL_HALF } from '../walls';
@@ -119,7 +119,7 @@ export class ZeppelinRules extends OnSim {
   landing(this: Sim, pos: Vec2): Vec2 {
     for (let r = 0; r < 40; r += 0.7)
       for (let i = 0; i < (r ? 12 : 1); i++) {
-        const c = wrap(add(pos, scale(fromHeading((i / 12) * Math.PI * 2), r)));
+        const c = onMap(add(pos, scale(fromHeading((i / 12) * Math.PI * 2), r)));
         if (!this.world.blocked(c) && !this.world.obstaclesNear(c, PLAYER_RADIUS).length && !this.wallNear(c, PLAYER_RADIUS + WALL_HALF) && (r > 4 || !this.wallBetween(pos, c)) && !this.shacks.some((s) => dist(s.pos, c) < SHACK_RADIUS + extraRoom(s) + PLAYER_RADIUS)) return c;
       }
     return { ...pos };
@@ -131,7 +131,7 @@ export class ZeppelinRules extends OnSim {
       p.vel = v(0, 0);
       // It flew off, or they were pushed away.
       if (z.speed > ZEPPELIN_BOARD_SPEED || dist(p.pos, z.pos) > ZEPPELIN_REACH + 1) p.ride = null;
-      else if (this.time < r.end) p.pos = wrap(add(p.pos, scale(sub(z.pos, p.pos), Math.min(1, dt * 4))));
+      else if (this.time < r.end) p.pos = onMap(add(p.pos, scale(sub(z.pos, p.pos), Math.min(1, dt * 4))));
       else {
         p.ride = { ...r, phase: 'riding' };
         const whose = z.owner === p.id ? 'their zeppelin' : `${z.ownerName}'s zeppelin`;
@@ -183,14 +183,14 @@ export class ZeppelinRules extends OnSim {
       // It loses speed all the time, which the pilot makes up for.
       z.speed = Math.max(0, z.speed - ZEPPELIN_BRAKE * dt);
       const vel = scale(fromHeading(z.heading), z.speed);
-      z.pos = wrap(add(z.pos, scale(vel, dt)));
+      z.pos = onMap(add(z.pos, scale(vel, dt)));
       // It starts to rise before it gets to a hill.
       const ground = Math.max(this.world.groundAt(z.pos), this.world.groundAt(add(z.pos, scale(vel, 2))));
       const climb = ZEPPELIN_CLIMB_SPEED * dt;
       z.y += Math.max(-climb, Math.min(climb, ground + ZEPPELIN_HEIGHT - z.y));
       for (const p of crew) {
         if (p.ride!.phase === 'on') continue;
-        p.pos = wrap(onDeck(z, PLACES[p.ride!.place ?? 0]));
+        p.pos = onMap(onDeck(z, PLACES[p.ride!.place ?? 0]));
         p.vel = { ...vel };
       }
     }

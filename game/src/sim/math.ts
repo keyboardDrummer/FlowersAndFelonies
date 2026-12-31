@@ -7,45 +7,31 @@ export const v = (x: number, z: number): Vec2 => ({ x, z });
 /** Whether this is a position at all (it may come out of a file). */
 export const isPos = (x: unknown): x is Vec2 => Number.isFinite((x as Vec2 | undefined)?.x) && Number.isFinite((x as Vec2 | undefined)?.z);
 
-// ---- the wrap-around world ---------------------------------------------------
-// The map is a torus: walk off the east edge and you come back in from the west,
-// and the same for north and south. Positions live in [-period/2, period/2), and
-// every difference between two positions takes the short way around.
+// ---- the edges of the map ----------------------------------------------------
+// The map is an island: it ends in the sea on every side (see World), and nothing leaves it. Its middle is x = 0, z = 0.
 
-// The two periods may differ: a mixed world is longer east-west than north-south.
-let PX = 0;
-let PZ = 0;
+// The two sizes may differ: a mixed world is longer east-west than north-south.
+let halfX = Infinity;
+let halfZ = Infinity;
 
-/** Set the size of the wrap-around map, east-west and north-south (0 turns wrapping off). */
-export function setWrapPeriod(x: number, z = x) {
-  PX = x;
-  PZ = z;
+/** Set the size of the map, east-west and north-south (0: it has no edges). */
+export function setMapSize(x: number, z = x) {
+  halfX = x / 2 || Infinity;
+  halfZ = z / 2 || Infinity;
 }
 
-export const wrapPeriodX = () => PX;
-export const wrapPeriodZ = () => PZ;
+export const mapSizeX = () => halfX * 2;
 
-const delta = (d: number, P: number) => (P === 0 || (d < P / 2 && d >= -P / 2) ? d : d - P * Math.round(d / P));
-const coord = (x: number, P: number) => (P === 0 || (x < P / 2 && x >= -P / 2) ? x : x - P * Math.floor((x + P / 2) / P));
-
-/** An east-west difference, the short way around the map. */
-export const wrapDX = (d: number): number => delta(d, PX);
-/** A north-south difference, the short way around the map. */
-export const wrapDZ = (d: number): number => delta(d, PZ);
-/** An x brought back onto the map. */
-export const wrapX = (x: number): number => coord(x, PX);
+/** An x brought back onto the map: at its edge, if it is past that. */
+export const onMapX = (x: number): number => (x > halfX ? halfX : x < -halfX ? -halfX : x);
 /** A z brought back onto the map. */
-export const wrapZ = (z: number): number => coord(z, PZ);
+export const onMapZ = (z: number): number => (z > halfZ ? halfZ : z < -halfZ ? -halfZ : z);
 
 /** A position brought back onto the map. */
-export const wrap = (p: Vec2): Vec2 => ({ x: wrapX(p.x), z: wrapZ(p.z) });
-
-/** The copy of p that is closest to ref (for drawing things next to the camera). */
-export const nearCopy = (p: Vec2, ref: Vec2): Vec2 => ({ x: ref.x + wrapDX(p.x - ref.x), z: ref.z + wrapDZ(p.z - ref.z) });
+export const onMap = (p: Vec2): Vec2 => ({ x: onMapX(p.x), z: onMapZ(p.z) });
 
 export const add = (a: Vec2, b: Vec2): Vec2 => ({ x: a.x + b.x, z: a.z + b.z });
-/** a - b; for positions this is the shortest way around the wrap-around map. */
-export const sub = (a: Vec2, b: Vec2): Vec2 => ({ x: wrapDX(a.x - b.x), z: wrapDZ(a.z - b.z) });
+export const sub = (a: Vec2, b: Vec2): Vec2 => ({ x: a.x - b.x, z: a.z - b.z });
 export const scale = (a: Vec2, s: number): Vec2 => ({ x: a.x * s, z: a.z * s });
 /**
  * The length of (x, z). Computed just like Math.hypot does it, so it gives exactly the same numbers, but without
@@ -61,20 +47,20 @@ export function hypot(x: number, z: number): number {
   return Math.sqrt(a * a + b * b) * max;
 }
 export const len = (a: Vec2): number => hypot(a.x, a.z);
-/** Distance between positions, the short way around the wrap-around map. */
-export const dist = (a: Vec2, b: Vec2): number => hypot(wrapDX(a.x - b.x), wrapDZ(a.z - b.z));
+/** Distance between positions. */
+export const dist = (a: Vec2, b: Vec2): number => hypot(a.x - b.x, a.z - b.z);
 /** Whether two positions are at most r apart: the same as dist(a, b) <= r, but quick for what is far away. */
 export function within(a: Vec2, b: Vec2, r: number): boolean {
-  const dx = wrapDX(a.x - b.x);
+  const dx = a.x - b.x;
   if (dx > r || dx < -r) return false;
-  const dz = wrapDZ(a.z - b.z);
+  const dz = a.z - b.z;
   if (dz > r || dz < -r) return false;
   return hypot(dx, dz) <= r;
 }
-/** The position a part k (0..1) of the way from a to b, the short way around the map. */
+/** The position a part k (0..1) of the way from a to b. */
 export const along = (a: Vec2, b: Vec2, k: number): Vec2 => ({
-  x: wrapX(a.x + wrapDX(b.x - a.x) * k),
-  z: wrapZ(a.z + wrapDZ(b.z - a.z) * k),
+  x: a.x + (b.x - a.x) * k,
+  z: a.z + (b.z - a.z) * k,
 });
 export const dot = (a: Vec2, b: Vec2) => a.x * b.x + a.z * b.z;
 export const norm = (a: Vec2): Vec2 => {

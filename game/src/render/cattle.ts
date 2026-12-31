@@ -5,13 +5,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { COW_BOLTS, COW_SIGHT, Fence } from '../sim/cattle';
-import {
-  dist,
-  sub,
-  Vec2,
-  wrapDX,
-  wrapDZ,
-} from '../sim/math';
+import { dist, sub, Vec2 } from '../sim/math';
 import type { Player, Sim } from '../sim/sim';
 import { inViewCone } from './viewCone';
 
@@ -96,9 +90,9 @@ export class CattleViews {
     this.dust = make(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshLambertMaterial({ color: 0xd9c39a, transparent: true, opacity: 0.4, depthWrite: false, fog: false }), PUFFS);
   }
 
-  /** Call every frame. `yaw`: where the camera looks. `near`: the copy of a spot closest to the viewer, on a map that wraps around. */
-  update(sim: Sim, me: Player, yaw: number, time: number, dt: number, near: (p: Vec2) => Vec2, all: boolean) {
-    this.drawFences(sim, near);
+  /** Call every frame. `yaw`: where the camera looks. */
+  update(sim: Sim, me: Player, yaw: number, time: number, dt: number, all: boolean) {
+    this.drawFences(sim);
     const root = new THREE.Matrix4();
     const m = new THREE.Matrix4();
     const q = new THREE.Quaternion();
@@ -124,11 +118,10 @@ export class CattleViews {
       l.graze += ((speed < 0.3 && Math.sin(time * 0.35 + c.id * 1.9) > -0.3 ? 1 : 0) - l.graze) * Math.min(1, dt * 3);
       // A dead one falls over on its side.
       l.fallen += ((c.state === 'dead' ? 1 : 0) - l.fallen) * Math.min(1, dt * 7);
-      const p = near(c.pos);
-      if (l.shown < 0.02 || !inViewCone(me.pos, yaw, me.pos.x + wrapDX(c.pos.x - me.pos.x), me.pos.z + wrapDZ(c.pos.z - me.pos.z))) continue;
+      if (l.shown < 0.02 || !inViewCone(me.pos, yaw, c.pos.x, c.pos.z)) continue;
       const bolts = speed > COW_BOLTS * 0.6;
       const bob = speed > 0.3 ? Math.abs(Math.sin(l.stride)) * (bolts ? 0.22 : 0.04) : 0;
-      root.compose(at.set(p.x, sim.world.groundAt(c.pos) + bob + 0.4 * l.fallen, p.z), q.setFromEuler(e.set(bolts ? Math.sin(l.stride) * 0.1 : 0, l.facing, (l.fallen * Math.PI) / 2)), one.setScalar(l.shown));
+      root.compose(at.set(c.pos.x, sim.world.groundAt(c.pos) + bob + 0.4 * l.fallen, c.pos.z), q.setFromEuler(e.set(bolts ? Math.sin(l.stride) * 0.1 : 0, l.facing, (l.fallen * Math.PI) / 2)), one.setScalar(l.shown));
       one.setScalar(1);
       const coat = COATS[(c.id * 7) % COATS.length];
       this.bodies.setMatrixAt(n, root);
@@ -149,11 +142,11 @@ export class CattleViews {
       mesh.instanceMatrix.needsUpdate = true;
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     }
-    this.drawDust(sim, me, seen, time, near, far);
+    this.drawDust(sim, me, seen, time, far);
   }
 
   /** Dust hangs over a herd on the move: low from close by, and a high cloud for who looks out for it from above. */
-  private drawDust(sim: Sim, me: Player, cows: Vec2[], time: number, near: (p: Vec2) => Vec2, far: boolean) {
+  private drawDust(sim: Sim, me: Player, cows: Vec2[], time: number, far: boolean) {
     const m = new THREE.Matrix4();
     let n = 0;
     for (const f of this.puffs) {
@@ -165,7 +158,7 @@ export class CattleViews {
       }
       if (!f.on) continue;
       const age = (time - f.at) / DUST_SECONDS;
-      const p = near(f);
+      const p = f;
       const high = far && dist(f, me.pos) > COW_SIGHT / 2 ? 1 : 0.1;
       const size = Math.sin(Math.PI * Math.min(1, age * 1.1)) * (high === 1 ? 1.2 + age * 3.2 : 0.25 + age * 0.45);
       if (size <= 0.02) continue;
@@ -175,14 +168,14 @@ export class CattleViews {
     this.dust.instanceMatrix.needsUpdate = true;
   }
 
-  private drawFences(sim: Sim, near: (p: Vec2) => Vec2) {
+  private drawFences(sim: Sim) {
     for (const f of sim.fences) {
       let g = this.fences.get(f.id);
       if (!g) {
         this.fences.set(f.id, (g = buildFence(f, (p) => sim.world.groundAt(p))));
         this.scene.add(g);
       }
-      const p = near(f.a);
+      const p = f.a;
       g.position.set(p.x, 0, p.z);
     }
     if (this.fences.size === sim.fences.length) return;

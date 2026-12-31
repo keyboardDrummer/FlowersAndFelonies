@@ -92,8 +92,6 @@ import {
   heading,
   scale,
   sub,
-  wrapDX,
-  wrapDZ,
 } from './sim/math';
 import {
   MAX_RANK,
@@ -862,8 +860,7 @@ function withAim(sim: Sim, me: Player, view: WorldView | null, i: PlayerInput): 
     if ((pg.state !== 'perched' && pg.state !== 'flying') || !sim.canSeePigeon(me, pg)) continue;
     let at = pigeonAt(pg, release);
     at = pigeonAt(pg, release + dist(me.pos, at.pos) / shot.speed);
-    // The short way, also across the edge of the wrap-around map.
-    const to = new THREE.Vector3(wrapDX(at.pos.x - from.x), at.y - from.y, wrapDZ(at.pos.z - from.z));
+    const to = new THREE.Vector3(at.pos.x - from.x, at.y - from.y, at.pos.z - from.z);
     const d = Math.hypot(to.x, to.z);
     if (d > shot.maxRange) continue;
     const off = to.angleTo(dir);

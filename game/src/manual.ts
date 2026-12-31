@@ -79,7 +79,7 @@ import {
   HOVEL_SAVES,
   HOVEL_UPKEEP,
   HOVEL_UPKEEP_EVERY,
-  HOVELS_COUNT,
+  HOVELS_HOME,
   REVIVER_COST,
   SHACK_COST,
   SHACK_GAP,
@@ -103,8 +103,10 @@ import {
   CRATE_DISTANCE,
   CRATE_EVERY,
   CRATE_LIES,
+  CRATE_MAKERS,
   CRATE_SHOPS,
-  CRATE_STACK,
+  CRATES_WAIT,
+  HOVELS_PER_CRATE,
 } from './sim/crates';
 import {
   ANGEL_QUEST_SECONDS,
@@ -440,8 +442,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
       ${ZONES.map((z) => `<h4>${z.name}</h4><p>${z.blurb} <b>${z.danger}.</b></p>`).join('')}
       <h4>The mixed world</h4>
       <p>${MIXED.blurb} It is four squares of ${MIXED.halfSize! * 2} × ${MIXED.halfSize! * 2} m side by side, ${MIXED.halfSize! * 8} m east-west.
-      From west to east: Midland, Meadows, Midland, Frozen Hell, and walking on east out of Frozen Hell you come into the first Midland
-      again. Walking north or south you stay in the same zone: it runs all the way round. You start in the middle of the Meadows. Each square is its zone: its land, its games and what they pay, its
+      From west to east: Midland, Meadows, Midland, Frozen Hell. Together they are one long island: all around it is the sea. You start in the middle of the Meadows. Each square is its zone: its land, its games and what they pay, its
       totems and its neutral shacks, as if it were that zone's own world; the games stay in their square when they move on. There are no
       borders: within about 20 m of where two zones meet, the land, its colours and the sky shade from one into the other. A game pays what
       its zone pays where it happens: a kill where the victim falls, a coin magnet where its wearer is.</p>
@@ -953,11 +954,13 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>Anyone can build in any village, next to a rival if they like. Shops of different kinds help each other, and a road brings people sooner.</li>
       </ul>
       <h4 id="trade" data-at="trade">${iconTag('crate')}Trade</h4>
-      <p>Every town makes something of its own, such as cheese or garden gnomes, and other towns pay for it. Bring a crate from the square of one town to the square of
-      another, and you are paid <b>${COINS_PER_CRATE} coins for every ${CRATE_DISTANCE} m</b> between them (×1; it goes by the zone where you sell it).</p>
+      <p>The hovels of a town make something of its own, such as cheese or garden gnomes, and every town that a <b>road</b> leads to wants some of it. Bring a crate from the square of the
+      one to the square of the other, and you are paid <b>${COINS_PER_CRATE} coins for every ${CRATE_DISTANCE} m</b> between them (×1; it goes by the zone where you sell it).</p>
       <ul>
-        <li>A town with at least ${CRATE_SHOPS} shops puts out a crate every ${CRATE_EVERY} s, up to ${CRATE_STACK}, as long as there is another town. Take one with <kbd>E</kbd>: they are for everyone.</li>
-        <li>Walk onto the square of any other town, and the crate is sold. The line at the top tells which town pays the most, and which way it is.</li>
+        <li>A crate comes out only when there is <b>supply and demand</b>. Demand: every town that this one has a road to, without a third town on the way, wants a crate every ${CRATE_EVERY} s (up to ${CRATES_WAIT} wait for it). Supply: ${HOVELS_PER_CRATE} hovels make a crate every ${CRATE_EVERY} s. Both towns need at least ${CRATE_SHOPS} shops.</li>
+        <li>So a town in the middle, with roads to many others, has work for many hovels, and one at the edge for a few.</li>
+        <li>Take a crate with <kbd>E</kbd>: they are for everyone. Each is <b>for one town</b>: walk onto its square, and the crate is sold. The line at the top tells which town, and which way it is. If that town is gone, any other buys it.</li>
+        <li>The owners of the hovels that made it share ${pct(CRATE_MAKERS)} of its price, on top of what you get.</li>
         <li>It takes <b>both hands</b>, and it is heavy: you cannot sprint, skate, fight, fly a kite or ride with it. A <b>road</b> does help. <kbd>E</kbd> puts it down.</li>
         <li><b>Anyone can rob you.</b> A stone that stuns you, or a blow that kills you, makes you drop it, and so does a skeleton that catches you. Then it is there for whoever takes it first, and whoever brings it to a town is paid, not you. So bring a friend with a weapon.</li>
         <li>A crate on the ground is gone after ${CRATE_LIES} s. When a town square comes down, its crates lie there for the taking.</li>
@@ -1168,7 +1171,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <tr><td>Build a piece of town wall, or a gate</td><td class="pts">−${WALL_COST}, or −${GATE_COST}</td></tr>
         <tr><td>Upkeep of each piece of town wall</td><td class="pts">−1 every ${WALL_UPKEEP_EVERY / 60} minutes</td></tr>
         <tr><td>Build a hovel</td><td class="pts">−${HOVEL_COST}</td></tr>
-        <tr><td>Upkeep of each hovel you built</td><td class="pts">−${HOVEL_UPKEEP} every ${HOVEL_UPKEEP_EVERY / 60} minutes</td></tr>
+        <tr><td>Upkeep of each hovel you built</td><td class="pts">−${(HOVEL_UPKEEP * 60) / HOVEL_UPKEEP_EVERY} a minute</td></tr>
         <tr><td>Build a watchtower</td><td class="pts">−${WATCHTOWER_COST}</td></tr>
         <tr><td>Build a stable</td><td class="pts">−${STABLE_COST}</td></tr>
         <tr><td>Build a revival totem</td><td class="pts">−${REVIVER_COST}</td></tr>
@@ -1180,7 +1183,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <tr><td>Upkeep of each shop you built</td><td class="pts">−${SHOP_UPKEEP} a minute</td></tr>
         <tr><td>Upkeep of a waypoint, after the first ${UPKEEP_FREE / 60} minutes (paid ahead by anyone; what is not used comes back)</td><td class="pts">−1 every ${UPKEEP_EVERY} s</td></tr>
         <tr><td>Someone puts coins in your monument's donation box</td><td class="pts">what they give</td></tr>
-        <tr><td>Someone else buys at your shack</td><td class="pts">+${pct(SHACK_SHARE)} of the price (weapons ${pct(WEAPON_SHARE)}), more or less if you change your prices, and ${pct(TOWN_BOOST - 1)} more in a town. For each hovel of the town (${HOVELS_COUNT} count) ${pct1(HOVEL_SAVES)} of the usual price on top</td></tr>
+        <tr><td>Someone else buys at your shack</td><td class="pts">+${pct(SHACK_SHARE)} of the price (weapons ${pct(WEAPON_SHARE)}), more or less if you change your prices, and ${pct(TOWN_BOOST - 1)} more in a town. For each hovel of the town (up to ${HOVELS_HOME}) ${pct1(HOVEL_SAVES)} of the usual price on top</td></tr>
         <tr><th>Nothing</th><th></th></tr>
         <tr><td>Starting a game, serving a ball, trampling, dying, or a kill without a quest that pays for it</td><td class="pts">0</td></tr>
       </table>

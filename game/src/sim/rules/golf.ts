@@ -9,13 +9,13 @@ import {
   hypot,
   len,
   norm,
+  onMap,
   Rng,
   scale,
   sub,
   v,
   Vec2,
   within,
-  wrap,
 } from '../math';
 import { shackBody } from '../shacks';
 import {
@@ -227,7 +227,7 @@ export function rollBall(w: World, b: Pick<GolfBall, 'pos' | 'y' | 'vel' | 'vy'>
   for (let i = 0; i < n; i++) {
     const before = b.pos;
     b.vy -= GRAVITY * h;
-    b.pos = wrap(add(b.pos, scale(b.vel, h)));
+    b.pos = onMap(add(b.pos, scale(b.vel, h)));
     b.y += b.vy * h;
 
     // Things that stand in the way: off their side, or off their top when it comes from above.
@@ -250,7 +250,7 @@ export function rollBall(w: World, b: Pick<GolfBall, 'pos' | 'y' | 'vel' | 'vy'>
         knock('solid', -into);
         b.vel = add(b.vel, scale(out, -(1 + KNOCK) * into));
       }
-      b.pos = wrap(add(o.pos, scale(out, r + 0.01)));
+      b.pos = onMap(add(o.pos, scale(out, r + 0.01)));
     }
     // Leaves slow it down.
     for (const t of trees) {
@@ -410,7 +410,7 @@ export class GolfRules extends OnSim {
   private flagFrom(this: Sim, tee: Vec2, strip?: number): Vec2 | null {
     for (let i = 0; i < 400; i++) {
       const p = this.world.pointNear(this.golfRng, tee, GOLF_MIN, GOLF_MAX, strip);
-      // (The short way round the map can be shorter than the way it was chosen.)
+      // (Where nothing fits around the tee, the spot may be anywhere.)
       const d = dist(tee, p);
       if (d >= GOLF_MIN && d <= GOLF_MAX && this.golfGround(p)) return p;
     }
@@ -460,7 +460,7 @@ export class GolfRules extends OnSim {
     const gap = TEE_GAP / d;
     for (let k = 0; k < 24; k++) {
       const side = (k % 2 ? 1 : -1) * Math.ceil(k / 2);
-      const p = wrap(add(c.flag, scale(fromHeading(way + side * gap), d)));
+      const p = onMap(add(c.flag, scale(fromHeading(way + side * gap), d)));
       if (this.world.blocked(p) || this.world.obstaclesNear(p, 0.7).length || this.golfBalls.some((b) => within(b.pos, p, TEE_GAP * 0.6))) continue;
       return p;
     }

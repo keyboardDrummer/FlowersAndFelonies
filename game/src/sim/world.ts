@@ -3,16 +3,16 @@ import {
   dist,
   fromHeading,
   norm,
+  onMap,
+  onMapX,
+  onMapZ,
   Rng,
   scale,
-  setWrapPeriod,
+  setMapSize,
   sub,
   v,
   Vec2,
   within,
-  wrap,
-  wrapX,
-  wrapZ,
 } from './math';
 import {
   PLAIN,
@@ -26,8 +26,8 @@ import {
  * boulders, groves of trees and bushes. The places of the games are picked from it
  * on the fly, so each game can happen somewhere else.
  *
- * The map wraps around like a torus: everything in it, the hills, streams,
- * groves and noise, tiles seamlessly across the east-west and north-south edges.
+ * The map is an island. It has a middle and an outside, so some places are closer to everything than others: that is
+ * where a big town can grow, with villages around it (see rules/trade.ts).
  */
 
 export interface Tree {
@@ -90,19 +90,11 @@ class ValueNoise {
     for (let i = 0; i < 512; i++) this.perm[i] = p[i & 255];
     for (let i = 0; i < 256; i++) this.vals[i] = rng.next() * 2 - 1;
   }
-  private periodX = 0;
-  private periodZ = 0;
   private lattice(ix: number, iz: number) {
-    const PX = this.periodX;
-    const PZ = this.periodZ;
-    if (PX > 0) ix = ((ix % PX) + PX) % PX;
-    if (PZ > 0) iz = ((iz % PZ) + PZ) % PZ;
     return this.vals[this.perm[(ix & 255) + this.perm[iz & 255]]];
   }
-  /** Smooth noise in -1..1 that repeats every `periodX` lattice cells east-west and `periodZ` north-south (0: never). */
-  at(x: number, z: number, periodX = 0, periodZ = periodX) {
-    this.periodX = periodX;
-    this.periodZ = periodZ;
+  /** Smooth noise in -1..1. */
+  at(x: number, z: number) {
     const ix = Math.floor(x);
     const iz = Math.floor(z);
     const fx = x - ix;
@@ -122,11 +114,27 @@ class ValueNoise {
 export const WATER_DEPTH = 0.9;
 /** Half the width of every stream. */
 export const STREAM_HALF_WIDTH = 2.5;
+/** Height of the sea around the island, and how far out from the shore it gets deep (meters). */
+export const SEA = -3;
+const SEA_SLOPE = 8;
+/** The shore lies this far in from the edge of the map (meters), at least and at most: it is not a straight line. */
+const SHORE = [5, 15];
+/** The corners of the island are round, with about this radius (meters)... */
+const SHORE_CORNER = 60;
+/** ...and over this many meters the land goes down to the sea. */
+const BEACH = 30;
+/** Streams come down to the height of the sea over this many meters, and no bridge stands closer to the shore than this. */
+const MOUTH = 45;
+const BRIDGE_INLAND = 12;
+/** Land without a bridge to the rest gets one if it is bigger than this (square meters). */
+const CUT_OFF = 150;
 const BUCKET = 8;
 /** Meters on either side of a border between two zones over which their land blends: no hard line anywhere. */
 export const ZONE_BLEND = 20;
-/** How much land a zone's counts of boulders and trees are for, when it does not say its size: 320 x 320 m. */
+/** How much land a zone's counts of boulders and trees are for: 320 x 320 m. A bigger map has as many per square meter. */
 const USUAL_AREA = 320 * 320;
+
+const smooth = (k: number) => (k <= 0 ? 0 : k >= 1 ? 1 : k * k * (3 - 2 * k));
 
 export class World {
   /** Half the map's longer side: a search this far around any spot reaches all of the map. */
@@ -134,16 +142,20 @@ export class World {
   /** Half the map's width east-west and north-south. A world of one zone is square; a mixed world is longer east-west. */
   readonly halfX: number;
   readonly halfZ: number;
-  /** The map's width east-west and north-south: walking this far in a straight line brings you back. */
+  /** The map's width east-west and north-south, the strip of sea around the island included. */
   readonly sizeX: number;
   readonly sizeZ: number;
-  /** Samples east-west and north-south of the 1 m height and water grids (the grid wraps around). */
+  /** Samples east-west and north-south of the 1 m height and water grids. */
   readonly nx: number;
   readonly nz: number;
   private readonly heights: Float32Array;
-  /** Distance to the nearest stream's centerline (capped), per sample. */
+  /** How far inland a sample is (meters; negative: in the sea). */
+  private readonly inland: Float32Array;
+  /** Distance to the nearest stream's centerline (capped), per sample. The sea counts as a stream too: so far from its shore. */
   private readonly streamDist: Float32Array;
-  /** Water surface height of the nearest stream, per sample. */
+  /** The same for the streams alone (for drawing them). */
+  private readonly channelDist: Float32Array;
+  /** Water surface height of the nearest stream or the sea, per sample. */
   private readonly waterLevel: Float32Array;
   readonly streams: Stream[] = [];
   readonly bridges: Bridge[] = [];
@@ -170,7 +182,7 @@ export class World {
     readonly zone: Zone = PLAIN,
   ) {
     const rng = new Rng(seed);
-    halfSize ??= zone.halfSize ?? 160;
+    halfSize ??= zone.halfSize ?? 200;
     this.strips = zone.strips?.length ? zone.strips : [zone];
     // Each zone is a square: a mixed world has its strips side by side, so it is as many squares long east-west.
     this.halfZ = halfSize;
@@ -179,28 +191,34 @@ export class World {
     this.sizeX = this.nx = this.halfX * 2;
     this.sizeZ = this.nz = this.halfZ * 2;
     this.stripWidth = this.sizeX / this.strips.length;
-    setWrapPeriod(this.sizeX, this.sizeZ);
+    setMapSize(this.sizeX, this.sizeZ);
     this.obstacleBuckets = new Buckets(this.sizeX, this.sizeZ);
     this.bushBuckets = new Buckets(this.sizeX, this.sizeZ);
     this.treeBuckets = new Buckets(this.sizeX, this.sizeZ);
     this.noise = new ValueNoise(rng);
     this.detail = new ValueNoise(rng);
     this.heights = new Float32Array(this.nx * this.nz);
+    this.inland = new Float32Array(this.nx * this.nz);
     this.streamDist = new Float32Array(this.nx * this.nz).fill(99);
     this.waterLevel = new Float32Array(this.nx * this.nz);
 
     for (let j = 0; j < this.nz; j++) {
       for (let i = 0; i < this.nx; i++) {
+        this.inland[j * this.nx + i] = this.shoreDist(i - this.halfX, j - this.halfZ);
         this.heights[j * this.nx + i] = this.baseHeight(i - this.halfX, j - this.halfZ);
       }
     }
     // A stream that runs east-west through every zone, and one north-south through each zone's square.
-    this.addStream(rng, true, 0, this.halfZ);
-    this.strips.forEach((_, k) => this.addStream(rng, false, k * this.stripWidth, this.stripWidth / 2));
+    // (Not along the shore: they cut the island in pieces of some size.)
+    this.addStream(rng, true, 0, this.halfZ * 0.5);
+    this.strips.forEach((_, k) => this.addStream(rng, false, this.middleOf(k).x, this.stripWidth * 0.25));
     this.carveStreams();
+    this.channelDist = this.streamDist.slice();
+    this.addSea();
     for (const s of this.streams) this.addBridges(rng, s);
+    this.joinLand();
     this.scatterProps(rng);
-    this.firstArena = this.findArenaSite(rng, v(0, 0), 0, 70, 1, this.home) ?? { id: 1, center: v(0, 0), radius: 24 };
+    this.firstArena = this.findArenaSite(rng, this.middleOf(this.home ?? 0), 0, 70, 1, this.home) ?? { id: 1, center: this.middleOf(this.home ?? 0), radius: 24 };
     this.spawnPoint = this.findLand(rng, this.firstArena.center, this.firstArena.radius + 8, this.firstArena.radius + 14, this.home);
   }
 
@@ -211,15 +229,19 @@ export class World {
     return this.strips.length > 1;
   }
 
-  /** The strip you start in: the first, around x = 0. Undefined in a world of one zone, where any place will do. */
+  /** The strip you start in: that of the start zone. Undefined in a world of one zone, where any place will do. */
   get home(): number | undefined {
-    return this.mixed ? 0 : undefined;
+    return this.mixed ? Math.max(0, this.strips.findIndex((z) => z.id === 'start')) : undefined;
+  }
+
+  /** The middle of a strip (in a world of one zone, of the island). */
+  middleOf(strip: number): Vec2 {
+    return v((strip - (this.strips.length - 1) / 2) * this.stripWidth, 0);
   }
 
   /** Which strip a spot is in (0 in a world of one zone). */
   stripAt(p: Vec2): number {
-    const n = this.strips.length;
-    return n === 1 ? 0 : ((Math.round(wrapX(p.x) / this.stripWidth) % n) + n) % n;
+    return Math.max(0, Math.min(this.strips.length - 1, Math.floor((p.x + this.halfX) / this.stripWidth)));
   }
 
   /** The zone a spot is in: what its games pay, and what bots do there. */
@@ -240,16 +262,15 @@ export class World {
     const n = this.strips.length;
     if (n === 1) return [{ strip: 0, weight: 1 }];
     const w = this.stripWidth;
-    const k = Math.round(wrapX(x) / w);
-    const off = wrapX(x) - k * w; // -w/2..w/2 from the middle of strip k
+    const here = this.stripAt(v(x, 0));
+    const off = x - this.middleOf(here).x; // -w/2..w/2 from the middle of the strip
     const edge = w / 2 - Math.abs(off);
-    const here = ((k % n) + n) % n;
-    if (edge >= ZONE_BLEND) return [{ strip: here, weight: 1 }];
+    const next = here + Math.sign(off || 1);
+    if (edge >= ZONE_BLEND || next < 0 || next >= n) return [{ strip: here, weight: 1 }];
     // Across the band, from ZONE_BLEND inside this strip to as far inside the next one, the next one's share rises
     // smoothly from 0 to 1; this side is the first half of it.
     const u = (ZONE_BLEND - edge) / (2 * ZONE_BLEND);
     const s = u * u * (3 - 2 * u);
-    const next = (((k + Math.sign(off || 1)) % n) + n) % n;
     return [
       { strip: here, weight: 1 - s },
       { strip: next, weight: s },
@@ -288,43 +309,66 @@ export class World {
 
   /** A random spot in a strip (anywhere, in a world of one zone). */
   pointIn(rng: Rng, strip: number | undefined): Vec2 {
-    const H = this.halfZ;
-    if (strip === undefined || !this.mixed) return v(rng.range(-this.halfX, this.halfX), rng.range(-H, H));
-    return wrap(v(strip * this.stripWidth + rng.range(-this.stripWidth / 2, this.stripWidth / 2), rng.range(-H, H)));
+    const all = strip === undefined || !this.mixed;
+    const x = all ? 0 : this.middleOf(strip).x;
+    const wide = all ? this.halfX : this.stripWidth / 2;
+    for (let i = 0; ; i++) {
+      const p = v(x + rng.range(-wide, wide), rng.range(-this.halfZ, this.halfZ));
+      if (this.inlandAt(p) > 0 || i > 50) return p;
+    }
   }
 
   /**
-   * A random spot between rMin and rMax from c. With a strip, one in that strip: a few tries around c, and if none of them
-   * lands there (c is far from it), anywhere in it.
+   * A random spot on the island between rMin and rMax from c. With a strip, one in that strip. A few tries around c, and if none of
+   * them lands there (c is far from it), anywhere in it. From nearby to further than the map is big: anywhere, all places alike.
    */
   pointNear(rng: Rng, c: Vec2, rMin: number, rMax: number, strip?: number): Vec2 {
-    const tries = strip === undefined || !this.mixed ? 1 : 8;
-    for (let i = 0; i < tries; i++) {
-      const p = wrap(add(c, scale(fromHeading(rng.range(0, Math.PI * 2)), rng.range(rMin, rMax))));
-      if (tries === 1 || this.stripAt(p) === strip) return p;
+    if (rMin <= 0 && rMax >= this.halfSize) return this.pointIn(rng, strip);
+    for (let i = 0; i < 12; i++) {
+      const p = add(c, scale(fromHeading(rng.range(0, Math.PI * 2)), rng.range(rMin, rMax)));
+      if (this.inlandAt(p) > 0 && (strip === undefined || !this.mixed || this.stripAt(p) === strip)) return p;
     }
     return this.pointIn(rng, strip);
   }
 
-  /** Noise with features about `scale` meters across that tiles seamlessly around the map. */
-  private tiled(noise: ValueNoise, x: number, z: number, scale: number, ox = 0, oz = 0) {
-    const cx = Math.max(1, Math.round(this.sizeX / scale));
-    const cz = Math.max(1, Math.round(this.sizeZ / scale));
-    return noise.at((x + this.halfX) * (cx / this.sizeX) + ox, (z + this.halfZ) * (cz / this.sizeZ) + oz, cx, cz);
+  /** Noise with features about `scale` meters across. */
+  private bumps(noise: ValueNoise, x: number, z: number, scale: number, ox = 0, oz = 0) {
+    return noise.at(x / scale + ox, z / scale + oz);
+  }
+
+  /** How far inland a spot is (meters; negative: in the sea). */
+  private shoreDist(x: number, z: number) {
+    const r = Math.min(SHORE_CORNER, this.halfZ / 2);
+    const qx = Math.abs(x) - (this.halfX - r);
+    const qz = Math.abs(z) - (this.halfZ - r);
+    const edge = r - (Math.hypot(Math.max(qx, 0), Math.max(qz, 0)) + Math.min(0, Math.max(qx, qz)));
+    return edge - (SHORE[0] + ((SHORE[1] - SHORE[0]) * (1 + this.bumps(this.noise, x, z, 28, 7, 53))) / 2);
   }
 
   private baseHeight(x: number, z: number) {
-    const h =
-      this.tiled(this.noise, x, z, 90) * 11 + this.tiled(this.noise, x, z, 35, 17, -5) * 4 + this.tiled(this.detail, x, z, 9) * 0.5;
-    return (h < 0 ? h * 0.6 : h) * this.landAt(x).hills; // flatter valleys make meadows
+    const bumps =
+      this.bumps(this.noise, x, z, 90) * 11 + this.bumps(this.noise, x, z, 35, 17, -5) * 4 + this.bumps(this.detail, x, z, 9) * 0.5;
+    const h = (bumps < 0 ? bumps * 0.6 : bumps) * this.landAt(x).hills; // flatter valleys make meadows
+    const far = this.shoreDist(x, z);
+    if (far <= 0) return SEA + 0.3 + Math.max(-1, far / SEA_SLOPE) * 2.5;
+    return far < BEACH ? SEA + 0.3 + (h - SEA - 0.3) * smooth(far / BEACH) : h;
+  }
+
+  /** The sea is a water like the streams: nobody walks into it, and nothing is built in it. */
+  private addSea() {
+    for (let i = 0; i < this.inland.length; i++) {
+      const d = this.inland[i] + STREAM_HALF_WIDTH;
+      if (d >= this.streamDist[i]) continue;
+      this.streamDist[i] = Math.max(0, d);
+      this.waterLevel[i] = SEA;
+    }
   }
 
   // ---- streams and bridges ---------------------------------------------------
 
   /**
-   * A stream that runs all the way around the map and joins up with itself:
-   * east-west or north-south, somewhere within `spread` of `center` across it. It meanders with a few
-   * waves that fit a whole number of times around, so both ends meet.
+   * A stream from shore to shore, east-west or north-south, somewhere within `spread` of `center` across the island. It meanders with
+   * a few waves.
    */
   private addStream(rng: Rng, alongX: boolean, center: number, spread: number) {
     const H = alongX ? this.halfX : this.halfZ;
@@ -338,24 +382,31 @@ export class World {
     const lateral = (a: number) =>
       t + waves.reduce((sum, w) => sum + w.amp * Math.sin((2 * Math.PI * w.k * (a + H)) / L + w.phase), 0);
     const steps = Math.round(L / 3);
-    const points: Vec2[] = [];
+    const course: Vec2[] = [];
     for (let i = 0; i <= steps; i++) {
       const a = -H + (L * i) / steps;
       const b = lateral(a);
-      points.push(alongX ? v(a, b) : v(b, a));
+      course.push(alongX ? v(a, b) : v(b, a));
     }
-    // The water follows the terrain, smoothed along the course (all the way round) and sunk into a channel.
-    const raw = points.slice(0, steps).map((q) => this.baseHeight(wrapX(q.x), wrapZ(q.z)));
-    const waterY = points.map((_, i) => {
+    // From a bit into the sea on one side to the same on the other.
+    const dry = course.map((q) => this.shoreDist(q.x, q.z) > -4);
+    let from = steps >> 1;
+    let to = from;
+    while (from > 0 && dry[from]) from--;
+    while (to < steps && dry[to]) to++;
+    const points = course.slice(from, to + 1);
+    // The water follows the terrain, smoothed along the course and sunk into a channel, down to the sea.
+    const raw = points.map((q) => this.baseHeight(q.x, q.z));
+    const waterY = points.map((q, i) => {
       let sum = 0;
-      for (let k = i - 8; k <= i + 8; k++) sum += raw[((k % steps) + steps) % steps];
-      return sum / 17 - 1.2;
+      for (let k = i - 8; k <= i + 8; k++) sum += raw[Math.max(0, Math.min(raw.length - 1, k))];
+      return SEA + (sum / 17 - 1.2 - SEA) * smooth(this.shoreDist(q.x, q.z) / MOUTH);
     });
     this.streams.push({ points, waterY });
   }
 
   private carveStreams() {
-    const { halfX, halfZ, sizeX, sizeZ } = this;
+    const { halfX, halfZ } = this;
     const half = STREAM_HALF_WIDTH;
     const reach = half * 5;
     for (const s of this.streams) {
@@ -372,8 +423,10 @@ export class World {
           for (let x = minX; x <= maxX; x++) {
             const t = Math.max(0, Math.min(1, ((x - a.x) * ab.x + (z - a.z) * ab.z) / abl));
             const d = Math.hypot(x - (a.x + ab.x * t), z - (a.z + ab.z * t));
-            // The course may run past the edge: the cell is wherever that lands on the map.
-            const idx = ((((z + halfZ) % sizeZ) + sizeZ) % sizeZ) * this.nx + ((((x + halfX) % sizeX) + sizeX) % sizeX);
+            if (x < -halfX || x >= halfX || z < -halfZ || z >= halfZ) continue;
+            const idx = (z + halfZ) * this.nx + x + halfX;
+            // (In the sea there is no channel.)
+            if (this.inland[idx] <= 0) continue;
             if (d < this.streamDist[idx]) {
               this.streamDist[idx] = d;
               this.waterLevel[idx] = s.waterY[k] + (s.waterY[k + 1] - s.waterY[k]) * t;
@@ -408,28 +461,77 @@ export class World {
     for (let i = 1; i < s.points.length - 1; i++) {
       walked += 3;
       const c = s.points[i];
-      if (walked < this.landAt(c.x).bridgeEvery) continue;
+      if (walked < this.landAt(c.x).bridgeEvery || this.inlandAt(c) < BRIDGE_INLAND) continue;
       walked = rng.range(-10, 10);
-      const tangent = norm(sub(s.points[i + 1], s.points[i - 1]));
-      const dir = v(-tangent.z, tangent.x);
-      let length = STREAM_HALF_WIDTH * 2 + 4;
-      while (length < STREAM_HALF_WIDTH * 2 + 14) {
-        const a = add(c, scale(dir, -length / 2));
-        const b = add(c, scale(dir, length / 2));
-        if (!this.isWater(a) && !this.isWater(b)) break;
-        length += 1;
-      }
+      this.addBridge(s, i);
+    }
+  }
+
+  /** A bridge over a stream at one of its points. */
+  private addBridge(s: Stream, i: number) {
+    const c = s.points[i];
+    const tangent = norm(sub(s.points[i + 1], s.points[i - 1]));
+    const dir = v(-tangent.z, tangent.x);
+    let length = STREAM_HALF_WIDTH * 2 + 4;
+    while (length < STREAM_HALF_WIDTH * 2 + 14) {
       const a = add(c, scale(dir, -length / 2));
       const b = add(c, scale(dir, length / 2));
-      const water = this.sample(this.waterLevel, c.x, c.z);
-      this.bridges.push({
-        center: wrap(c),
-        dir,
-        length,
-        width: 3,
-        yA: Math.max(this.terrainAt(a.x, a.z), water + 0.4),
-        yB: Math.max(this.terrainAt(b.x, b.z), water + 0.4),
-      });
+      if (!this.isWater(a) && !this.isWater(b)) break;
+      length += 1;
+    }
+    const a = add(c, scale(dir, -length / 2));
+    const b = add(c, scale(dir, length / 2));
+    const water = this.sample(this.waterLevel, c.x, c.z);
+    this.bridges.push({
+      center: { ...c },
+      dir,
+      length,
+      width: 3,
+      yA: Math.max(this.terrainAt(a.x, a.z), water + 0.4),
+      yB: Math.max(this.terrainAt(b.x, b.z), water + 0.4),
+    });
+  }
+
+  /** Where streams and the sea cut land off from the rest without a bridge, it gets one: every place can be walked to. */
+  private joinLand() {
+    const { nx, nz, halfX, halfZ } = this;
+    for (let round = 0; round < 8; round++) {
+      // The pieces of land that hang together, bridges included.
+      const part = new Int32Array(nx * nz);
+      const sizes = [0];
+      const dry = (i: number, j: number) => !this.blocked(v(i - halfX, j - halfZ));
+      const open: number[] = [];
+      for (let start = 0; start < part.length; start++) {
+        if (part[start] || !dry(start % nx, Math.floor(start / nx))) continue;
+        const id = sizes.length;
+        sizes.push(0);
+        part[start] = id;
+        open.push(start);
+        while (open.length) {
+          const at = open.pop()!;
+          sizes[id]++;
+          const [i, j] = [at % nx, Math.floor(at / nx)];
+          for (const [x, y] of [[i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]]) {
+            if (x < 0 || y < 0 || x >= nx || y >= nz || part[y * nx + x] || !dry(x, y)) continue;
+            part[y * nx + x] = id;
+            open.push(y * nx + x);
+          }
+        }
+      }
+      const main = sizes.indexOf(Math.max(...sizes));
+      const partAt = (p: Vec2) => part[Math.round(onMapZ(p.z) + halfZ) * nx + Math.round(onMapX(p.x) + halfX)] ?? 0;
+      let best: { s: Stream; i: number; inland: number } | undefined;
+      for (const s of this.streams) {
+        for (let i = 1; i < s.points.length - 1; i++) {
+          const t = norm(sub(s.points[i + 1], s.points[i - 1]));
+          const sides = [1, -1].map((k) => partAt(add(s.points[i], scale(v(-t.z, t.x), k * (STREAM_HALF_WIDTH + 3)))));
+          if (sides[0] === sides[1] || !sides.every((x) => x && (x === main || sizes[x] > CUT_OFF))) continue;
+          const inland = this.inlandAt(s.points[i]);
+          if (!best || inland > best.inland) best = { s, i, inland };
+        }
+      }
+      if (!best) return;
+      this.addBridge(best.s, best.i);
     }
   }
 
@@ -437,8 +539,8 @@ export class World {
 
   private scatterProps(rng: Rng) {
     const H = this.halfZ;
-    const grove = (x: number, z: number) => this.tiled(this.noise, x, z, 40, 31, -9);
-    const bushy = (x: number, z: number) => this.tiled(this.noise, x, z, 25, -13, 41);
+    const grove = (x: number, z: number) => this.bumps(this.noise, x, z, 40, 31, -9);
+    const bushy = (x: number, z: number) => this.bumps(this.noise, x, z, 25, -13, 41);
     const free = (p: Vec2, r: number) =>
       this.streamDistAt(p) > STREAM_HALF_WIDTH + r + 1 &&
       this.obstaclesNear(p, r + 1.2).length === 0 &&
@@ -447,13 +549,13 @@ export class World {
     // that zone's own world; a little spread across the borders, so each zone fades into the next.
     const spot = (k: number) => {
       if (!this.mixed) return v(rng.range(-this.halfX, this.halfX), rng.range(-H, H));
-      const x = k * this.stripWidth + rng.range(-this.stripWidth / 2, this.stripWidth / 2) + rng.range(-ZONE_BLEND, ZONE_BLEND);
-      return wrap(v(x, rng.range(-H, H)));
+      const x = this.middleOf(k).x + rng.range(-this.stripWidth / 2, this.stripWidth / 2) + rng.range(-ZONE_BLEND, ZONE_BLEND);
+      return onMap(v(x, rng.range(-H, H)));
     };
-    const share = (z: Zone) => (this.mixed ? (this.stripWidth * this.sizeZ) / (z.halfSize ? 4 * z.halfSize * z.halfSize : USUAL_AREA) : 1);
+    const share = (this.stripWidth * this.sizeZ) / USUAL_AREA;
 
     this.strips.forEach((z, k) => {
-      const count = Math.round(z.terrain.boulders * share(z));
+      const count = Math.round(z.terrain.boulders * share);
       for (let i = 0; i < count; i++) {
         const p = spot(k);
         const r = rng.next() < 0.15 ? rng.range(1.8, 3.2) : rng.range(0.6, 1.6);
@@ -463,8 +565,8 @@ export class World {
       }
     });
     this.strips.forEach((z, k) => {
-      const want = Math.round(z.terrain.trees * share(z));
-      for (let i = 0, grown = 0; i < 12000 * share(z) && grown < want; i++) {
+      const want = Math.round(z.terrain.trees * share);
+      for (let i = 0, grown = 0; i < 12000 * share && grown < want; i++) {
         const p = spot(k);
         const land = this.landAt(p.x);
         const g = grove(p.x, p.z);
@@ -483,9 +585,9 @@ export class World {
         this.treeBuckets.add(p, this.trees.length - 1);
       }
     });
-    // Bushes do not depend on the zone: 1400 on a world of one zone, whatever its size; a mixed world as many per strip.
-    const bushes = 1400 * this.strips.length;
-    for (let i = 0; i < 15000 * this.strips.length && this.bushes.length < bushes; i++) {
+    // Bushes do not depend on the zone.
+    const bushes = 1400 * share * this.strips.length;
+    for (let i = 0; i < 15000 * share * this.strips.length && this.bushes.length < bushes; i++) {
       const p = v(rng.range(-this.halfX, this.halfX), rng.range(-H, H));
       if (rng.next() > (bushy(p.x, p.z) > 0 ? 0.6 : 0.15)) continue;
       const r = rng.range(0.9, 1.4);
@@ -519,16 +621,14 @@ export class World {
 
   private sample(arr: Float32Array, x: number, z: number) {
     const { nx, nz } = this;
-    const fx = wrapX(x) + this.halfX;
-    const fz = wrapZ(z) + this.halfZ;
-    const i = Math.floor(fx);
-    const j = Math.floor(fz);
-    const tx = fx - i;
-    const tz = fz - j;
-    const i0 = ((i % nx) + nx) % nx;
-    const j0 = ((j % nz) + nz) % nz;
-    const i1 = (i0 + 1) % nx;
-    const j1 = (j0 + 1) % nz;
+    const fx = Math.max(0, Math.min(nx - 1, x + this.halfX));
+    const fz = Math.max(0, Math.min(nz - 1, z + this.halfZ));
+    const i0 = Math.floor(fx);
+    const j0 = Math.floor(fz);
+    const tx = fx - i0;
+    const tz = fz - j0;
+    const i1 = Math.min(nx - 1, i0 + 1);
+    const j1 = Math.min(nz - 1, j0 + 1);
     const a = arr[j0 * nx + i0];
     const b = arr[j0 * nx + i1];
     const c = arr[j1 * nx + i0];
@@ -541,8 +641,24 @@ export class World {
     return this.sample(this.heights, x, z);
   }
 
+  /** Distance to the middle of the nearest stream (capped); of the sea, as if its shore were the bank of one. */
   streamDistAt(p: Vec2) {
     return this.sample(this.streamDist, p.x, p.z);
+  }
+
+  /** The same without the sea: only for drawing the streams. */
+  channelDistAt(p: Vec2) {
+    return this.sample(this.channelDist, p.x, p.z);
+  }
+
+  /** How far inland a spot is (meters; negative: in the sea). */
+  inlandAt(p: Vec2) {
+    return this.sample(this.inland, p.x, p.z);
+  }
+
+  /** What to call the water at p, for people to read. */
+  waterName(p: Vec2): StreamKind | 'sea' {
+    return this.inlandAt(p) < 0.5 ? 'sea' : this.streamKindAt(p.x);
   }
 
   /** Water surface height at p (meaningful near streams). */
@@ -580,7 +696,7 @@ export class World {
     return this.streamDistAt(p) < STREAM_HALF_WIDTH + 0.8 ? Math.max(ground, this.waterLevelAt(p)) : ground;
   }
 
-  /** Players cannot walk into streams (water, lava or a canyon), except over bridges. (There is no edge: the map wraps around.) */
+  /** Players cannot walk into the sea, nor into streams (water, lava or a canyon), except over bridges. */
   blocked(p: Vec2) {
     return this.isWater(p) && !this.bridgeAt(p);
   }
@@ -681,7 +797,7 @@ export class World {
 
 /**
  * Things that stay where they are, in buckets of BUCKET metres, to find those close to a spot quickly.
- * Buckets wrap around with the map: a bucket index is taken modulo the number across, east-west or north-south.
+ * A bucket index is taken modulo the number across: past an edge come those of the other side, which are too far away to matter.
  */
 export class Buckets<T> {
   private readonly buckets = new Map<number, T[]>();
@@ -700,7 +816,7 @@ export class Buckets<T> {
   }
 
   add(p: Vec2, item: T) {
-    const key = this.index(wrapX(p.x) + 1000, this.acrossX) * 10000 + this.index(wrapZ(p.z) + 1000, this.acrossZ);
+    const key = this.index(onMapX(p.x) + 1000, this.acrossX) * 10000 + this.index(onMapZ(p.z) + 1000, this.acrossZ);
     const list = this.buckets.get(key);
     if (list) list.push(item);
     else this.buckets.set(key, [item]);
@@ -713,8 +829,8 @@ export class Buckets<T> {
     const span = Math.ceil((2 * r) / BUCKET) + 1;
     const sx = Math.min(ax - 1, span);
     const sz = Math.min(az - 1, span);
-    const bx0 = this.index(wrapX(p.x) - r + 1000, ax);
-    const bz0 = this.index(wrapZ(p.z) - r + 1000, az);
+    const bx0 = this.index(onMapX(p.x) - r + 1000, ax);
+    const bz0 = this.index(onMapZ(p.z) - r + 1000, az);
     const key = ((bx0 * az + bz0) * (ax + 1) + sx) * (az + 1) + sz;
     let block = this.blocks.get(key);
     if (!block) {

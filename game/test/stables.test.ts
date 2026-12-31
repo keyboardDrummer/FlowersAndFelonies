@@ -6,10 +6,10 @@ import {
   add,
   dist,
   fromHeading,
+  onMap,
   Rng,
   scale,
   v,
-  wrap,
 } from '../src/sim/math';
 import { BOT_KINDS, NEUTRAL_KINDS, STABLE_COST } from '../src/sim/shacks';
 import { emptyInput, Sim } from '../src/sim/sim';
@@ -31,7 +31,7 @@ function town(seed = 5) {
   const bot = sim.addPlayer({ name: b.name, color: b.color, skills: b.skills, pos: sim.world.findLand(new Rng(1), at, 5, 9) });
   ai.add(bot, b.personality);
   sim.placeShack('town', at, 0, bot, [], undefined, 'Oatfield');
-  for (const [i, kind] of (['boots', 'fun'] as const).entries()) sim.placeShack(kind, wrap(add(at, scale(fromHeading(i * Math.PI + 0.7), 7))), 0, bot);
+  for (const [i, kind] of (['boots', 'fun'] as const).entries()) sim.placeShack(kind, onMap(add(at, scale(fromHeading(i * Math.PI + 0.7), 7))), 0, bot);
   return { sim, ai, bot, at };
 }
 

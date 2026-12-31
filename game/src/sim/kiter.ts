@@ -11,12 +11,12 @@ import {
   dist,
   fromHeading,
   heading,
+  onMap,
   Rng,
   scale,
   sub,
   Vec2,
   within,
-  wrap,
 } from './math';
 import { isShop, Shack } from './shacks';
 import { VILLAGE_LINK, villages } from './shops';
@@ -146,7 +146,7 @@ export class Kiter {
       // How close it comes to other shops on the way: also when it goes on after the last kite is down.
       let clear = room;
       for (const far of [0.5, 1, 1.5]) {
-        const to = wrap(add(c, scale(dir, KITE_LEG * far)));
+        const to = onMap(add(c, scale(dir, KITE_LEG * far)));
         for (const x of others) clear = Math.min(clear, dist(x.pos, to));
       }
       const score = clear + STRAIGHT * Math.cos(way - away) + ALONG * fliers.filter((p) => helps(c, dir, p.pos)).length;
@@ -225,10 +225,10 @@ export class Kiter {
     const own = job.way + (((me.id * 0.6180339887) % 1) - 0.5) * 0.5;
     if (Math.abs(turn) > 0.8 && d < stand + 15) {
       // Around the storm, not through it.
-      return wrap(add(c, scale(fromHeading(heading(from) + Math.sign(turn) * 0.6), stand + 4)));
+      return onMap(add(c, scale(fromHeading(heading(from) + Math.sign(turn) * 0.6), stand + 4)));
     }
     const ahead = me.kite === null ? 0 : STORMS[job.storm.kind].speed;
-    const spot = wrap(add(c, scale(fromHeading(own), stand + ahead)));
+    const spot = onMap(add(c, scale(fromHeading(own), stand + ahead)));
     return dist(me.pos, spot) > 1 ? spot : null;
   }
 }
