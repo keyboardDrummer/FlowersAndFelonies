@@ -725,8 +725,8 @@ peaceful ones in the Meadows, mostly aggressive ones in Frozen Hell, and a bit o
 the bots of all its squares. Each starts in its favorite zone and looks for games and flowers only in that square (`BotBrain.home`), though a chase, a shop
 or a duel may take it across a border.
 
-The number of AI players is chosen on the start screen, up to 100. In the mixed world it is that many for each of the four squares, with
-at most 240 in all. A public game has 60 players a zone (`Zone.players`), and 240 in the mixed world. Bots prefer quiet
+The number of AI players is chosen on the start screen, up to 100. In the mixed world it is that many for each of the three squares, with
+at most 180 in all. A public game has 60 players a zone (`Zone.players`), and 180 in the mixed world. Bots prefer quiet
 places: every other player at or headed for a pigeon shoot makes it count as further away (for a team player, company there makes it count as closer, up to three others). A bloom does so for every player over
 four in it (themselves included), and in one that crowded they look every 10 s for something better to do.
 

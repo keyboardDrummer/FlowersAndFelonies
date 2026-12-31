@@ -114,7 +114,7 @@ const TYPE_CYCLE: BotType[] = ['artist', 'pack hunter', 'lone wolf', 'socialite'
 /**
  * The bots that favor each zone take turns like this, the named ones first: peaceful bots like the Meadows best and aggressive ones
  * Frozen Hell, but every zone has some of either, for the games that take them (socialites herd deer, say). Midland is as mixed as
- * TYPE_CYCLE, and so is the mixed world, whose four squares are one Meadows, one Frozen Hell and two Midlands.
+ * TYPE_CYCLE.
  */
 export const ZONE_TYPES: Record<ZoneId, BotType[]> = {
   start: ['socialite', 'hermit', 'artist', 'pack hunter', 'socialite', 'lone wolf', 'artist', 'socialite'],

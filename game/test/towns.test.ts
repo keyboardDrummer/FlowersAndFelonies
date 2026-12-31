@@ -99,7 +99,7 @@ describe('a town square', () => {
     const gap = zoneOf('start').townGap!;
     expect(gap / (WALK_SPEED * ROAD_SPEED)).toBeGreaterThanOrEqual(30);
     // Also in the mixed world, but not in Midland.
-    for (const [zone, x, far] of [[zoneOf('start'), 0, gap], [zoneOf('warzone'), 0, gap], [MIXED, -250, gap], [MIXED, 750, gap], [MIXED, 250, TOWN_GAP]] as const) {
+    for (const [zone, x, far] of [[zoneOf('start'), 0, gap], [zoneOf('warzone'), 0, gap], [MIXED, -500, gap], [MIXED, 500, gap], [MIXED, 0, TOWN_GAP]] as const) {
       const sim = new Sim(new World(5, undefined, zone), 6, { storms: [] });
       const a = sim.addPlayer({ name: 'Ann', color: 0, skills, isHuman: true, pos: v(x, 0) });
       sim.shacks.length = 0;

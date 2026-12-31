@@ -1085,7 +1085,7 @@ export class Hud {
     if (mix[0].strip === this.zoneShown) return;
     const was = w.strips[this.zoneShown];
     this.zoneShown = mix[0].strip;
-    // Two strips of the same zone (the two average ones) are no news.
+    // Two strips of the same zone are no news.
     if (w.strips[this.zoneShown].id !== was.id) this.welcome();
   }
 

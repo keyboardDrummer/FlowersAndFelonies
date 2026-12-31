@@ -200,8 +200,8 @@ export const ZONES: (Zone & { id: ZoneId })[] = [
 const [START, AVERAGE, WARZONE] = ZONES;
 
 /**
- * All three zones in one world: four squares of 500 x 500 m side by side, one long island of 2000 m east-west and 500 m north-south. From
- * west to east: average, start, average, warzone. So the start has an average zone on either side, and the warzone is at the far end. Each square is the same as
+ * All three zones in one world: three squares of 500 x 500 m side by side, one long island of 1500 m east-west and 500 m north-south. From
+ * west to east: start, average, warzone. So it gets more dangerous the further east you go. Each square is the same as
  * that zone's own game: as big, with the same land, games and number of players, and with bots that favor it and stay there.
  */
 export const MIXED: Zone & { id: 'mixed' } = {
@@ -209,12 +209,12 @@ export const MIXED: Zone & { id: 'mixed' } = {
   id: 'mixed',
   name: 'Mixed',
   title: 'Mixed world',
-  blurb: 'All three zones side by side, without borders: desert and canyons on either side of the Meadows, and Frozen Hell beyond them.',
+  blurb: 'All three zones side by side, without borders: the Meadows in the west, then desert and canyons, and Frozen Hell in the east.',
   danger: 'Safe in the Meadows, deadly at the far side',
   games: {},
   totems: {},
   neutralShacks: [],
-  strips: [AVERAGE, START, AVERAGE, WARZONE],
+  strips: [START, AVERAGE, WARZONE],
 };
 
 /** The worlds to choose from on the start screen: each zone on its own, and the mixed world. */

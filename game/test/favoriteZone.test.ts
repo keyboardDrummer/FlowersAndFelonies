@@ -67,34 +67,34 @@ describe('the favorite zone of a bot', () => {
   });
 
   it('the mixed world has the bots of every zone, and more of them, each starting in its favorite', () => {
-    const bots = botProfiles(240, MIXED);
+    const bots = botProfiles(180, MIXED);
     for (const z of ZONES) {
       const here = names(bots.filter((b) => b.favorite === z.id));
-      expect(here.length).toBe(z.id === 'average' ? 120 : 60);
+      expect(here.length).toBe(60);
       expect(here).toEqual(names(botProfiles(here.length, z)));
     }
     // As many as the games of its squares together.
     expect(playersIn(MIXED)).toBe(MIXED.strips!.reduce((n, z) => n + playersIn(z), 0));
-    expect(playersIn(MIXED)).toBe(240);
-    expect([0, 1, 10, 40, 100].map((n) => botsIn(n, MIXED))).toEqual([0, 4, 40, 160, 240]);
+    expect(playersIn(MIXED)).toBe(180);
+    expect([0, 1, 10, 40, 100].map((n) => botsIn(n, MIXED))).toEqual([0, 3, 30, 120, 180]);
     expect(botsIn(40, ZONES[0])).toBe(40);
 
-    const { sim, bots: players } = game('mixed', 240);
-    expect(players.length).toBe(240);
+    const { sim, bots: players } = game('mixed', 180);
+    expect(players.length).toBe(180);
     const favorite = new Map(bots.map((b) => [b.name, b.favorite]));
     for (const p of players) expect(sim.world.zoneAt(p.pos).id).toBe(favorite.get(p.name));
-    for (let k = 0; k < 4; k++) expect(players.filter((p) => sim.world.stripAt(p.pos) === k).length).toBe(60);
+    for (let k = 0; k < 3; k++) expect(players.filter((p) => sim.world.stripAt(p.pos) === k).length).toBe(60);
   });
 
   it('zones may have different numbers of players: the mixed world follows', () => {
     const busy = { ...MIXED, strips: MIXED.strips!.map((z) => (z.id === 'start' ? { ...z, players: 80 } : z)) };
-    expect(playersIn(busy)).toBe(260);
-    const bots = botProfiles(260, busy);
-    expect(ZONES.map((z) => bots.filter((b) => b.favorite === z.id).length)).toEqual([80, 120, 60]);
+    expect(playersIn(busy)).toBe(200);
+    const bots = botProfiles(200, busy);
+    expect(ZONES.map((z) => bots.filter((b) => b.favorite === z.id).length)).toEqual([80, 60, 60]);
   });
 
   it('in the mixed world bots stay in their own square, and places are filled and freed where it is needed', () => {
-    const { sim, ai } = game('mixed', 80);
+    const { sim, ai } = game('mixed', 60);
     const w = sim.world;
     const count = () => w.strips.map((_, k) => sim.players.filter((p) => !p.isHuman && w.stripAt(p.pos) === k).length);
     expect(ai.brains.map((b) => b.home)).toEqual(sim.players.filter((p) => !p.isHuman).map((p) => w.stripAt(p.pos)));
@@ -109,12 +109,12 @@ describe('the favorite zone of a bot', () => {
     }
     for (const n of count()) expect(Math.abs(n - 20)).toBeLessThanOrEqual(5);
     // Everyone leaves Frozen Hell for the Meadows: who comes in next goes there, and who leaves next goes from the Meadows.
-    for (const p of sim.players) if (w.stripAt(p.pos) === 3) p.pos = { ...w.spawnPoint };
+    for (const p of sim.players) if (w.stripAt(p.pos) === 2) p.pos = { ...w.spawnPoint };
     const rng = new Rng(3);
-    expect(w.stripAt(addBot(sim, ai, rng).pos)).toBe(3);
-    const meadows = count()[1];
+    expect(w.stripAt(addBot(sim, ai, rng).pos)).toBe(2);
+    const meadows = count()[0];
     balanceBots(sim, ai, sim.players.length - 1, rng);
-    expect(count()[1]).toBe(meadows - 1);
+    expect(count()[0]).toBe(meadows - 1);
   }, 60000);
 
   it('a bot that takes the place of a human favors a zone of that world too', () => {

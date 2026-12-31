@@ -116,9 +116,9 @@ These give a first estimate, a value to start from. Each section names the test 
   does not grow with the crowd: more players should mean a bigger map, not fuller games.
 - The map is an island in the sea, and does not wrap around (decided, 2026-12-31): so one town can be more central than another. Its area is A = (2 · `halfSize`)², beach included.
   Every zone, and every square of the mixed world, is 500 m × 500 m (decided, 2026-12-31): 4200 m² a player (400 m × 400 m earlier that day, which is as empty with 40 players; 320 m × 320 m until 2026-12-31, and the start zone 260 m × 260 m until 2026-12-28; older measurements and formulas below are for those).
-- The mixed world has the three zones side by side, each a square of 500 m × 500 m: average, start, average, warzone,
-  2000 m east-west and 500 m north-south. Each square has its zone's games and number of players, as in that zone's own world. So a public mixed
-  game has 240 players (`playersIn`).
+- The mixed world has the three zones side by side, each a square of 500 m × 500 m: start, average, warzone,
+  1500 m east-west and 500 m north-south. Each square has its zone's games and number of players, as in that zone's own world. So a public mixed
+  game has 180 players (`playersIn`).
 
 ## Player density
 
@@ -1019,7 +1019,7 @@ a town here is two shops or more close together:
 - **Raids stay small.** Twice as many reach a town, but two devils do little, and in only four of ten packs of two or more do all belong to the same town. For raids that matter: bigger packs (`PACK_WAIT`, `PACK_ENOUGH`, `PACK_JOIN`), not more totems.
 - **Midland** has 4.1 towns at a time (2.3 before) without planning them, and shops pay better. Planned as in the Meadows it would be 4.6, with one in the middle and others around it 89% of the time, but its shops
   would earn less (+240 to +370 over their life, against +1200 to +1500). Not done. One storm was not enough for the bigger map (a lone shop lasted 99 min instead of 77), so it has a light one too: 75 min.
-- **The mixed world** with 240 players takes 7.6 ms a step on the main thread, against 4.6 with 160; at 60 steps a second there are 16.7 ms, drawing included.
+- **The mixed world** is three squares with 180 players (decided, 2026-12-31). With four squares it took 7.6 ms a step on the main thread with 240 players, against 4.6 with 160; three were not measured. At 60 steps a second there are 16.7 ms, drawing included.
 
 ## Hovels
 

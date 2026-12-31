@@ -200,11 +200,11 @@ Until the world is large enough to hold all three zones, each zone is a server o
 
 ## The mixed world
 
-Next to the three servers there is a fourth choice: a mixed world with all three zones. Each zone is a square of 500 × 500 m, and the four squares lie side by side: the world is one island, 2000 m east-west and 500 m north-south. From west to east they are average, start, average and warzone. The start lies between two average strips, and the warzone is at the far end.
+Next to the three servers there is a fourth choice: a mixed world with all three zones. Each zone is a square of 500 × 500 m, and the three squares lie side by side: the world is one island, 1500 m east-west and 500 m north-south. From west to east they are start, average and warzone, so it gets more dangerous the further east you go.
 
 Each strip is its zone, as if it were that zone's own server: its land, its games and totems with their counts, its neutral shacks, its storms and its pay. Games stay in their strip when they move on. A game pays what its zone pays where it happens: a kill where the victim falls, a coin magnet where its wearer is. The rest of a zone goes by place too: whether bots attack (where the victim is), whether a crown's coins can be taken, whether villages raid each other, and how many shops bots build. A crown may be carried into another zone, but the next one comes up in its own. Players can pull a storm into another zone with kites; when they let go, the wind takes it back to its own. Within about 20 m of where two zones meet, the land, its colours and the sky shade from one zone into the other, so there is no line to see.
 
-Each square is that zone's own world: as big, with the same land and games and 60 players, so a public mixed game is for 240 (decided, 2026-12-31; it was 400 × 400 m and 40 players a square). The AI players of a square are the ones that favor its zone, and they mostly stay there.
+Each square is that zone's own world: as big, with the same land and games and 60 players, so a public mixed game is for 180 (decided, 2026-12-31; it was four squares, with two of the average zone, of 400 × 400 m and 40 players each). The AI players of a square are the ones that favor its zone, and they mostly stay there.
 
 ## Creating zones without borders
 
