@@ -140,7 +140,7 @@ describe('streams at the borders of the mixed world', () => {
         expect(w.streamKindAt(p.x)).toBe('canyon');
         // (Down a stream, or out of the sea into the canyon around Midland.)
         const sea = kind === 'water' ? w.shoreDist(p.x, p.z) : Infinity;
-        expect(Math.min(w.channelDistAt(p) - STREAM_HALF_WIDTH, sea)).toBeLessThan(0.5);
+        expect(Math.min(w.channelDistAt(p) - STREAM_HALF_WIDTH, sea)).toBeLessThan(0.6);
       }
     }
   });

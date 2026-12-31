@@ -34,7 +34,7 @@ writeFileSync(
 const out = join(dir, 'sim.mjs');
 const bundle = await rolldown({ input: entry, logLevel: 'silent' });
 await bundle.write({ file: out, format: 'esm' });
-const { AIDirector, KEPT, LISTS, MIXED, populate, PUBLIC_PLAYERS, Sim, World, worldOptionsFor, zoneOf } = await import(pathToFileURL(out).href);
+const { AIDirector, KEPT, LISTS, MIXED, playersIn, populate, Sim, World, worldOptionsFor, zoneOf } = await import(pathToFileURL(out).href);
 rmSync(dir, { recursive: true });
 
 /** FNV-1a. */
@@ -46,7 +46,7 @@ const plain = (_, x) => (x instanceof Map || x instanceof Set ? [...x] : x === I
 
 for (const id of zones) {
   const zone = zoneOf(id);
-  const bots = PUBLIC_PLAYERS * (zone.strips?.length ?? 1) - 1;
+  const bots = playersIn(zone) - 1;
   const sim = new Sim(new World(seed, undefined, zone), seed + 1, worldOptionsFor(bots + 1));
   const ai = new AIDirector(sim, seed + 2);
   populate(sim, ai, { humanName: 'H', humanSkills: { sight: 4, sixthSense: 4, running: 4 }, bots });

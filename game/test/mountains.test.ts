@@ -44,7 +44,7 @@ describe.each(WORLDS)('the mountains (%s)', (id) => {
   it('are where every stream springs, and it ends in the sea or in another stream', () => {
     for (const w of all) {
       // (Four from a mountain. Two canyons cross in Midland, and run from edge to edge.)
-      expect(w.streams.length).toBe({ start: 4, average: 2, warzone: 4, mixed: 11 }[id as string]);
+      expect(w.streams.length).toBe({ start: 4, average: 2, warzone: 4, mixed: 9 }[id as string]);
       for (const s of w.streams) {
         if (w.streamKindAt(s.points[0].x) === 'canyon') continue;
         const m = w.mountains.find((x) => dist(x.center, s.points[0]) < MOUNTAIN_RADIUS / 2)!;

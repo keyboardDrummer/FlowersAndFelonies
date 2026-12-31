@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { AIDirector, BOT_TYPES } from '../src/sim/ai';
 import { Rng } from '../src/sim/math';
-import { populate, worldOptionsFor } from '../src/sim/roster';
+import { playersIn, populate, worldOptionsFor } from '../src/sim/roster';
 import {
   COINS_PER_FLOWER,
   COINS_PER_PASS,
@@ -23,6 +23,10 @@ const step = (sim: Sim, seconds: number) => {
 };
 
 describe('zones', () => {
+  it('are all as big, with as many players', () => {
+    expect(ZONES.map((z) => [new World(5, undefined, z).sizeX, playersIn(z)])).toEqual([[500, 60], [500, 60], [500, 60]]);
+  });
+
   it('the same seed and zone make the same land, another zone makes other land', () => {
     const a = new World(9, undefined, zoneOf('warzone'));
     const b = new World(9, undefined, zoneOf('warzone'));

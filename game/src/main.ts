@@ -76,7 +76,6 @@ import {
   botsIn,
   playersIn,
   populate,
-  PUBLIC_PLAYERS,
   worldOptionsFor,
 } from './sim/roster';
 import { len, Rng } from './sim/math';
@@ -169,7 +168,7 @@ let botsPicked = false;
 $('bots').addEventListener('change', () => (botsPicked = true));
 
 const renderRoster = () => {
-  if (!botsPicked) $<HTMLSelectElement>('bots').value = String(zone === 'mixed' ? PUBLIC_PLAYERS : playersIn(zoneOf(zone)));
+  if (!botsPicked) $<HTMLSelectElement>('bots').value = String(playersIn(zoneOf(zone)) / (zoneOf(zone).strips?.length ?? 1));
   const n = botsIn(Number($<HTMLSelectElement>('bots').value), zoneOf(zone));
   for (const r of document.querySelectorAll<HTMLInputElement>('input[name=mode]')) r.checked = r.value === mode;
   for (const r of document.querySelectorAll<HTMLInputElement>('input[name=zone]')) r.checked = r.value === zone;

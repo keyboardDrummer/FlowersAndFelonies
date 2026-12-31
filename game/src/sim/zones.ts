@@ -6,7 +6,7 @@
  * are around and what they pay, how open the land is, and how far it is to a weapon or back to life.
  */
 import { BOT_KINDS, NEUTRAL_KINDS, ShackKind } from '../buildings';
-import { MEADOWS_TOWN_GAP } from '../buildings/townSquare';
+import { PLANNED_TOWN_GAP } from '../buildings/townSquare';
 import type { StormKind } from './storm';
 
 export type ZoneId = 'start' | 'average' | 'warzone';
@@ -45,7 +45,7 @@ export interface Zone {
   danger: string;
   /** What each type of game pays, against its base pay. */
   multiplier: Record<GameType, number>;
-  /** Half the width of the map, an island with a strip of sea around it; left out: 200 m, which all zones are, so that each is the same as its square of the mixed world. That is room for a town in the middle with villages around it. */
+  /** Half the width of the map, an island with a strip of sea around it; left out: 200 m. All zones are BIG (see there), so that each is the same as its square of the mixed world. */
   halfSize?: number;
   /** Players in a public game there, humans and AI together, and in its square of the mixed world. Left out: 40 (PUBLIC_PLAYERS). */
   players?: number;
@@ -95,6 +95,9 @@ export interface Zone {
 
 const USUAL_LAND: Terrain = { hills: 1, boulders: 260, trees: 900, grove: 0.9, open: 0.06, blossom: 0.7, bridgeEvery: 50 };
 
+/** The size of every zone, and its players: room for a town in the middle and three to five around it, and customers enough for their shops (see balanceGuide.md). */
+const BIG = { halfSize: 250, players: 60 };
+
 /** No zone in particular: everything as the rules have it, at base pay. For playtests and unit tests. */
 export const PLAIN: Zone = {
   id: 'plain',
@@ -127,9 +130,7 @@ export const ZONES: (Zone & { id: ZoneId })[] = [
     blurb: 'Sunny grassland with long views, and three roaming storm clouds, two small and one big. Safe games: flower hunts, pigeon shoots, keep-up, herding, golf and mushrooms, and herds of cattle to drive home. Now and then someone picks a pocket, and someone with a coin magnet pulls the coins right out of them.',
     danger: 'AI players do not kill you here, but some steal; mind the lightning',
     multiplier: { soloSafe: 1, cooperativeSafe: 1, competitiveSafe: 1, competitiveRisky: 1, competitiveDangerous: 1 },
-    // Room for a town in the middle and three to five around it, and players enough to keep their shops going (see balanceGuide.md).
-    halfSize: 250,
-    players: 60,
+    ...BIG,
     games: { blooms: 5, mushrooms: 5, herds: 3, droves: 1, shootSpots: 4, ballFields: 4, crowns: 1, golf: 1 },
     totems: { devil: 0, angel: 0, survival: 0, judge: 3 },
     storms: ['light', 'light', 'big'],
@@ -140,7 +141,7 @@ export const ZONES: (Zone & { id: ZoneId })[] = [
     neutralShacks: NEUTRAL_KINDS,
     botShacks: BOT_KINDS,
     villages: true,
-    townGap: MEADOWS_TOWN_GAP,
+    townGap: PLANNED_TOWN_GAP,
     // Three of each for 40 players, like the cobblers, and two markets: enough for three villages.
     playersPer: { melee: 13, ranged: 13, fun: 20 },
     terrain: { hills: 0.6, boulders: 111, trees: 523, grove: 0.5, open: 0.045, blossom: 0.9, bridgeEvery: 40 },
@@ -149,12 +150,13 @@ export const ZONES: (Zone & { id: ZoneId })[] = [
     id: 'average',
     name: 'Midland',
     title: 'Midland',
-    blurb: 'Desert cut by deep canyons, with green oases, and one big roaming storm cloud. Safe games that pay more, thieves with coin magnets, and the odd devil, angel and noble.',
+    blurb: 'Desert cut by deep canyons, with green oases, and two roaming storm clouds, a small and a big one. Safe games that pay more, thieves with coin magnets, and the odd devil, angel and noble.',
     danger: 'You can be robbed, and killed; mind the lightning',
     multiplier: { soloSafe: 1.5, cooperativeSafe: 1.5, competitiveSafe: 1.5, competitiveRisky: 1, competitiveDangerous: 1 },
-    games: { blooms: 1, mushrooms: 5, herds: 2, shootSpots: 1, ballFields: 3, crowns: 4, golf: 1 },
-    totems: { devil: 1, angel: 1, survival: 1, judge: 2 },
-    storms: ['big'],
+    ...BIG,
+    games: { blooms: 2, mushrooms: 8, herds: 3, shootSpots: 2, ballFields: 4, crowns: 6, golf: 1 },
+    totems: { devil: 2, angel: 2, survival: 1, judge: 3 },
+    storms: ['light', 'big'],
     reviveDistance: 40,
     duelWish: 0.35,
     thieves: 0.5,
@@ -174,8 +176,9 @@ export const ZONES: (Zone & { id: ZoneId })[] = [
     blurb: 'Snowy forest cut by rivers of lava, with few bridges. Packs of devils that raid villages, thieves and coin magnets everywhere, the odd nobles who tax everyone around, and now and then a curse that turns people into skeletons.',
     danger: 'Expect to die, often',
     multiplier: { soloSafe: 3, cooperativeSafe: 2.5, competitiveSafe: 2.5, competitiveRisky: 2, competitiveDangerous: 2 },
-    games: { blooms: 1, mushrooms: 5, herds: 1, shootSpots: 1, ballFields: 1, crowns: 4, golf: 1 },
-    totems: { devil: 5, angel: 0, survival: 1, judge: 1 },
+    ...BIG,
+    games: { blooms: 2, mushrooms: 8, herds: 2, shootSpots: 2, ballFields: 2, crowns: 6, golf: 1 },
+    totems: { devil: 5, angel: 0, survival: 2, judge: 2 },
     storms: ['big'],
     reviveDistance: 58,
     duelWish: 1,
@@ -184,9 +187,10 @@ export const ZONES: (Zone & { id: ZoneId })[] = [
     neutralShacks: NEUTRAL_KINDS,
     botShacks: BOT_KINDS,
     villages: true,
+    townGap: PLANNED_TOWN_GAP,
     war: true,
     cursed: true,
-    // Four of each for 40 players, and two markets: villages to raid. They pay there.
+    // Six of each for 60 players, and three markets: villages to raid. They pay there.
     playersPer: { boots: 10, melee: 10, ranged: 10, fun: 20 },
     terrain: { hills: 1.3, boulders: 420, trees: 1500, grove: 0.95, open: 0.2, blossom: 0, bridgeEvery: 85 },
     streams: 'lava',
@@ -195,17 +199,9 @@ export const ZONES: (Zone & { id: ZoneId })[] = [
 
 const [START, AVERAGE, WARZONE] = ZONES;
 
-/** The Meadows as a square of the mixed world, where all squares are 400 m: smaller, with as many players and games as fit there. */
-const START_SQUARE: Zone = {
-  ...START,
-  halfSize: 200,
-  players: undefined,
-  games: { ...START.games, blooms: 3, herds: 2, shootSpots: 3, ballFields: 3 },
-};
-
 /**
- * All three zones in one world: four squares of 400 x 400 m side by side, one long island of 1600 m east-west and 400 m north-south. From
- * west to east: average, start, average, warzone. So the start has an average zone on either side, and the warzone is at the far end. Each square is the same as
+ * All three zones in one world: three squares of 500 x 500 m side by side, one long island of 1500 m east-west and 500 m north-south. From
+ * west to east: start, average, warzone. So it gets more dangerous the further east you go. Each square is the same as
  * that zone's own game: as big, with the same land, games and number of players, and with bots that favor it and stay there.
  */
 export const MIXED: Zone & { id: 'mixed' } = {
@@ -213,14 +209,12 @@ export const MIXED: Zone & { id: 'mixed' } = {
   id: 'mixed',
   name: 'Mixed',
   title: 'Mixed world',
-  blurb: 'All three zones side by side, without borders: desert and canyons on either side of the Meadows, and Frozen Hell beyond them.',
+  blurb: 'All three zones side by side, without borders: the Meadows in the west, then desert and canyons, and Frozen Hell in the east.',
   danger: 'Safe in the Meadows, deadly at the far side',
-  // Half of each zone's square (see World: the mixed world is as many squares long east-west).
-  halfSize: 200,
   games: {},
   totems: {},
   neutralShacks: [],
-  strips: [AVERAGE, START_SQUARE, AVERAGE, WARZONE],
+  strips: [START, AVERAGE, WARZONE],
 };
 
 /** The worlds to choose from on the start screen: each zone on its own, and the mixed world. */

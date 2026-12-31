@@ -38,7 +38,7 @@ describe('cosmetics shop', () => {
       const markets = () => sim.shacks.filter((s) => s.kind === 'fun');
       expect(markets()).toHaveLength(1);
       expect(markets()[0].owner).toBe(-1);
-      expect(world.blocked(markets()[0].pos)).toBe(false);
+      expect(sim.world.blocked(markets()[0].pos)).toBe(false);
       const p = sim.addPlayer({ name: 'A', color: 0, skills: build });
       sim.placeShack('fun', { x: markets()[0].pos.x + 30, z: markets()[0].pos.z }, 0, p);
       sim.step(DT);

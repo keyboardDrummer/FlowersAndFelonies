@@ -314,9 +314,9 @@ function open(save: WorldSave, allAfresh: boolean): OpenWorld {
   return { sim, ai, me, newLand, afresh: [...afresh], leftOut };
 }
 
-/** The squares of the mixed world while it wrapped around were 320 m wide, and the first was in the middle: which one each is now (see MIXED in sim/zones.ts). */
+/** The squares of the mixed world while it wrapped around were 320 m wide, and there were two Midlands: which one each is now (see MIXED in sim/zones.ts). */
 const WRAPPED_SQUARE = 320;
-const SQUARES_NOW = [1, 2, 3, 0];
+const SQUARES_NOW = [0, 1, 2, 1];
 
 /** Moves everything in a mixed world from when it wrapped around to where its square is now. (Games, totems and the like come anew: the land is new.) */
 function unwrapSquares(state: SavedState) {
@@ -324,7 +324,7 @@ function unwrapSquares(state: SavedState) {
     if (!isPos(p)) return;
     const k = Math.round(p.x / WRAPPED_SQUARE);
     const now = SQUARES_NOW[((k % 4) + 4) % 4];
-    p.x += (now - 1.5) * 2 * (MIXED.halfSize ?? 0) - k * WRAPPED_SQUARE;
+    p.x += (now - 1) * 2 * (MIXED.halfSize ?? 0) - k * WRAPPED_SQUARE;
   };
   const places: Partial<Record<ListName, string[]>> = {
     bikes: ['pos'],

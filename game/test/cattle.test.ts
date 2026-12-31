@@ -107,7 +107,7 @@ describe('a drove of cattle', () => {
     const sim = new Sim(w, 5);
     const strip = [...sim.droveAt.keys()][0];
     const at = (k: number) => w.findLand(new Rng(3), w.middleOf(k), 0, 40);
-    const other = [0, 1, 2, 3].find((k) => k !== strip)!;
+    const other = [0, 1, 2].find((k) => k !== strip)!;
     expect(sim.spotProblem(at(other), 'stable')).toBe('no cattle come to this land');
     expect(sim.spotProblem(at(strip), 'stable')).not.toBe('no cattle come to this land');
     sim.placeShack('stable', at(other), 0);
