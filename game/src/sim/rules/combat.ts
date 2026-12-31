@@ -474,7 +474,7 @@ export class CombatRules extends OnSim {
 
   /** Whoever beat q takes up to this many of their coins, and q is told. Returns how to say it in the log. */
   rob(this: Sim, q: Player, by: Player, most: number): string {
-    const coins = this.takeCoins(q, by, most);
+    const coins = this.takeCoins(q, by, most, true);
     if (!coins) return '';
     this.log('robbed', `${q.name} was robbed of ${coins} coins by ${by.name}`, 'bad', [q.id], q.pos);
     return ` (+${coins})`;

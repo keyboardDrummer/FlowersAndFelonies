@@ -50,10 +50,11 @@ export class CrystalBallRules extends OnSim {
     const s = this.ballAt(p);
     if (!s || s.id !== o.ball || p.scrying === s.id) return;
     const cost = this.scryCost(p, s);
-    if (cost > o.fee || p.coins < cost) return;
+    if (cost > o.fee || !this.canPay(p, cost, 'fees')) return;
     p.scrying = s.id;
     if (!cost) return;
-    this.takeCoins(p, this.account(s.owner)!, cost);
+    this.spend(p, cost, 'fees');
+    this.shareOut(this.account(s.owner)!, cost, 'buildings');
     s.sales += cost;
     s.earned += cost;
     this.log('scry', `${p.name} looked into ${s.ownerName}'s crystal ball (+${cost} for ${s.ownerName})`, 'info', [p.id, s.owner], s.pos);

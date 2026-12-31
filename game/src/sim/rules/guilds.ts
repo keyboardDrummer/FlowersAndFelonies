@@ -8,6 +8,7 @@ import { dist, Vec2, within } from '../math';
 import { cleanText } from '../monuments';
 import { Shack } from '../shacks';
 import { townAt } from '../shops';
+import { cleanShares, ShareKind } from '../shares';
 import type { Sim } from '../sim';
 import { sameName } from '../townNames';
 import { OnSim } from './onSim';
@@ -47,12 +48,22 @@ const GUILD_CHECK = 1;
 export interface Guild {
   id: number;
   name: string;
+  /** The kinds of income and expenses its people share: chosen when it is founded (see guildMoney.ts). */
+  shares?: ShareKind[];
+  /** The coins in its bank; and who wants those paid out (player ids). */
+  bank?: number;
+  payout?: number[];
 }
 
 export interface GuildOrder {
   found?: string;
+  /** With found: what the new guild shares. */
+  shares?: ShareKind[];
   join?: number;
   leave?: true;
+  /** Put this many coins in the bank; and vote for a payout, or take that back. */
+  give?: number;
+  payout?: boolean;
 }
 
 export interface ChatLine {
@@ -69,6 +80,12 @@ export interface ChatLine {
 
 export const cleanGuildName = (x: unknown): string => cleanText(x, GUILD_NAME_MAX);
 
+/** What a guild shares, as part of it: nothing if it shares nothing. */
+const sharing = (x: unknown): Pick<Guild, 'shares'> => {
+  const shares = cleanShares(x);
+  return shares.length ? { shares } : {};
+};
+
 export class GuildRules extends OnSim {
   static readonly lists = {
     chats: 'shared',
@@ -77,7 +94,7 @@ export class GuildRules extends OnSim {
   static readonly mends = {
     chats: (x: Partial<ChatLine>): ChatLine | undefined =>
       [x.id, x.guild, x.by, x.at].every(Number.isFinite) && typeof x.name === 'string' && typeof x.text === 'string' ? (x as ChatLine) : undefined,
-    guilds: (x: Partial<Guild>): Guild | undefined => (Number.isFinite(x.id) && cleanGuildName(x.name) ? { ...(x as Guild), name: cleanGuildName(x.name) } : undefined),
+    guilds: (x: Partial<Guild>): Guild | undefined => (Number.isFinite(x.id) && cleanGuildName(x.name) ? { id: x.id!, name: cleanGuildName(x.name), ...sharing(x.shares), ...(Number.isInteger(x.bank) && x.bank! > 0 ? { bank: x.bank } : {}) } : undefined),
   };
   static readonly ids = {
     nextChatId: (sim: Sim) => sim.chats.map((c) => c.id),
@@ -88,8 +105,10 @@ export class GuildRules extends OnSim {
     guild: (x: unknown): GuildOrder | undefined => {
       const o = (typeof x === 'object' && x ? x : {}) as Record<string, unknown>;
       const found = cleanGuildName(o.found);
-      if (found) return { found };
+      if (found) return { found, ...sharing(o.shares) };
       if (Number.isInteger(o.join)) return { join: o.join as number };
+      if (Number.isInteger(o.give) && (o.give as number) > 0) return { give: o.give as number };
+      if (typeof o.payout === 'boolean') return { payout: o.payout };
       return o.leave === true ? { leave: true } : undefined;
     },
   };
@@ -138,16 +157,18 @@ export class GuildRules extends OnSim {
   }
 
   orderGuild(this: Sim, p: Player, o: GuildOrder) {
-    if (o.found !== undefined) this.foundGuild(p, o.found);
+    if (o.found !== undefined) this.foundGuild(p, o.found, o.shares);
     else if (o.join !== undefined) {
       if (this.guildsHere(p).some((g) => g.id === o.join)) this.joinGuild(p, o.join);
-    } else if (o.leave) p.guild = undefined;
+    } else if (o.give !== undefined) this.give(p, o.give);
+    else if (o.payout !== undefined) this.votePayout(p, o.payout);
+    else if (o.leave) p.guild = undefined;
   }
 
   /** p starts a guild, which gets the towns p built that are of no guild. */
-  foundGuild(this: Sim, p: Player, name: string) {
+  foundGuild(this: Sim, p: Player, name: string, shares?: ShareKind[]) {
     if (p.guild !== undefined || this.guildNameProblem(name)) return;
-    const g: Guild = { id: this.nextGuildId++, name };
+    const g: Guild = { id: this.nextGuildId++, name, ...sharing(shares) };
     this.guilds = [...this.guilds, g];
     p.guild = g.id;
     for (const s of this.shacks) if (s.kind === 'town' && s.owner === p.id && !this.guildOf(s)) s.guild = g.id;
@@ -200,6 +221,7 @@ export class GuildRules extends OnSim {
     if (this.time < this.guildCheckAt) return;
     this.guildCheckAt = this.time + GUILD_CHECK;
     this.tendGuilds();
+    this.tendBanks();
   }
 
   /** AI players find their guild, and a guild with neither members nor towns is no more. */

@@ -6,6 +6,7 @@ import {
   DecorKind,
 } from './sim/decorations';
 import { hex } from './buildings/format';
+import { purseHtml } from './purse';
 import { decorPictures } from './render/decorations';
 
 /** The window in which you choose a decoration and its colour (from the building menu). Then you put them down, one after the other. */
@@ -70,11 +71,11 @@ export class DecorPanel {
     const { me, sim, color } = this;
     const pictures = decorPictures(color);
     const html =
-      `<div class="head"><h2>Decorations</h2><div class="coins">◉ <b>${me.coins}</b> coins</div></div>` +
+      `<div class="head"><h2>Decorations</h2>${purseHtml(sim, me, 'monuments')}</div>` +
       `<div class="colors">${DECOR_COLORS.map((c, i) => `<button data-color="${i}" title="${c.name}"${i === color ? ' class="on"' : ''} style="background:${hex(c.color)}"></button>`).join('')}</div>` +
       `<div class="grid">${DECORATIONS.map((d) => {
         const picture = pictures.get(`${d.id}${color}`);
-        return `<button data-decor="${d.id}"${me.coins < d.cost ? ' disabled' : ''}>${picture ? `<img src="${picture}" alt="">` : ''}<span>${d.name}</span><span class="price">◉ ${d.cost}</span></button>`;
+        return `<button data-decor="${d.id}"${!sim.canPay(me, d.cost, 'monuments') ? ' disabled' : ''}>${picture ? `<img src="${picture}" alt="">` : ''}<span>${d.name}</span><span class="price">◉ ${d.cost}</span></button>`;
       }).join('')}</div>` +
       `<p class="small">Just for looks: they sell nothing, pay nothing and are in nobody's way for long. One hit of anything breaks one, yours too. ` +
       `You have ${sim.decorCount(me)} of at most ${DECOR_MAX} standing. <kbd>1</kbd>–<kbd>${DECOR_COLORS.length}</kbd> choose the colour, <kbd>Esc</kbd> closes.</p>`;

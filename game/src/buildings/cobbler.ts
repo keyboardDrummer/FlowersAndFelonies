@@ -19,7 +19,7 @@ export const cobbler = building({
   blurb: 'Boots.',
   color: 0x12a5a8,
   playersPer: 13,
-  stock: (me, now, pictures, asks) => ({
+  stock: (me, now, pictures, asks, canPay) => ({
     note:
       'Worn, not carried: boots do not take the place of a weapon. Plain shoes have no stamina: you cannot sprint. ' +
       `Boots wear out ${BOOT_LIFE / 60} minutes after you buy them, or when you die; then you are back in plain shoes.`,
@@ -32,7 +32,7 @@ export const cobbler = building({
         blurb: b.blurb,
         ...(worn ? { having: `<b>Wearing</b>: ${clock(Math.max(0, me.bootsUntil - now))} left` } : {}),
         // Wearing them: a new pair, for the same price.
-        button: `<button data-boots="${b.id}" class="buy" ${me.coins < asks(b.price) ? 'disabled' : ''}>◉ ${asks(b.price)}${worn ? ' · new pair' : ''}</button>`,
+        button: `<button data-boots="${b.id}" class="buy" ${!canPay(asks(b.price)) ? 'disabled' : ''}>◉ ${asks(b.price)}${worn ? ' · new pair' : ''}</button>`,
       });
     }).join(''),
   }),

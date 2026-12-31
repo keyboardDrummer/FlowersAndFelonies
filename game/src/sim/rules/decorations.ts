@@ -123,7 +123,7 @@ export class DecorRules extends OnSim {
     if (p.ghost) return 'ghosts cannot build';
     if (p.ride) return 'get off first';
     const { cost } = decorSpec(kind);
-    if (p.coins < cost) return `it costs ${cost} coins`;
+    if (!this.canPay(p, cost, 'monuments')) return `it costs ${cost} coins`;
     if (this.decorCount(p) >= DECOR_MAX) return `you have ${DECOR_MAX} standing: break one first`;
     if (!within(p.pos, at, DECOR_REACH + 0.5)) return 'too far away';
     return this.decorSpotProblem(kind, at, p);
@@ -138,7 +138,7 @@ export class DecorRules extends OnSim {
   decorate(this: Sim, p: Player, o: DecorOrder) {
     if (this.decorProblem(p, o.kind, o.pos)) return;
     const { article, cost } = decorSpec(o.kind);
-    p.coins -= cost;
+    this.spend(p, cost, 'monuments');
     const d = this.placeDecor(o, p);
     this.log('decor', `${p.name} put down ${article} (−${cost})`, 'good', [p.id], d.pos);
   }

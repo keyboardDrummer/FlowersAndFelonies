@@ -36,6 +36,9 @@ function cleanContract(x: unknown): ContractOrder | undefined {
   };
 }
 
+/** How much of what is still set aside for a contract goes back to the bank of a guild: as much of it as that paid of the whole. */
+const bankPart = (o: Contract) => (o.banked ? Math.floor((o.held * o.banked.coins) / contractCost(o)) : 0);
+
 export class ContractRules extends OnSim {
   static readonly lists = {
     contracts: 'shared',
@@ -80,7 +83,7 @@ export class ContractRules extends OnSim {
       }
     }
     const cost = contractCost(o);
-    return p.coins < cost ? `it takes ${cost} coins` : null;
+    return !this.canPay(p, cost, 'hiring') ? `it takes ${cost} coins` : null;
   }
 
   makeContract(this: Sim, p: Player, order: ContractOrder) {
@@ -88,7 +91,7 @@ export class ContractRules extends OnSim {
     const { kind, shack, target, pay, stake, minutes, limit } = order;
     const s = shack === undefined ? undefined : this.shacks.find((x) => x.id === shack)!;
     const what = !s ? this.player(target!)!.name : `${s.owner < 0 ? 'the old' : `${s.ownerName}'s`} ${shackSpec(s.kind).name.toLowerCase()}`;
-    p.coins -= contractCost(order);
+    const banked = this.spend(p, contractCost(order), 'hiring');
     this.contracts.push({
       id: this.nextContractId++,
       kind,
@@ -106,6 +109,7 @@ export class ContractRules extends OnSim {
       paid: [],
       share: { coins: 0, at: this.time },
       held: contractCost(order),
+      ...(banked ? { banked: { guild: p.guild!, coins: banked } } : {}),
     });
     this.log('contract', `${p.name} made a contract: ${kind} ${what}`, 'info', [p.id], p.pos);
   }
@@ -179,7 +183,7 @@ export class ContractRules extends OnSim {
   setAside(this: Sim, p: Player): number {
     let sum = this.upkeepOf(p);
     for (const o of this.contracts) {
-      if (o.by === p.id) sum += o.held;
+      if (o.by === p.id) sum += o.held - bankPart(o);
       if (o.takers.includes(p.id)) sum += o.stake;
     }
     return sum;
@@ -197,7 +201,7 @@ export class ContractRules extends OnSim {
     if (!p || due <= 0) return;
     o.paid[i] += due;
     o.held -= due;
-    p.coins += due;
+    this.shareOut(p, due, 'contracts');
   }
 
   /** Takes a contract down: the creator gets back what was not paid, and the protectors their stakes (or the creator does). */
@@ -205,7 +209,8 @@ export class ContractRules extends OnSim {
     if (o.kind === 'protect') o.takers.forEach((_, i) => this.payProtector(o, i));
     this.contracts.splice(this.contracts.indexOf(o), 1);
     const creator = this.player(o.by);
-    if (creator) creator.coins += o.held;
+    if (creator) creator.coins += o.held - bankPart(o);
+    if (o.banked) this.bank(o.banked.guild, bankPart(o));
     for (const id of o.takers) {
       const to = stakeTo === 'creator' ? creator : this.player(id);
       if (to) to.coins += o.stake;
@@ -228,7 +233,7 @@ export class ContractRules extends OnSim {
   payMarks(this: Sim, by: Player, q: Player) {
     for (const o of this.contracts.filter((x) => x.kind === 'kill' && x.target === q.id && x.takers.includes(by.id))) {
       this.contracts.splice(this.contracts.indexOf(o), 1);
-      by.coins += o.pay;
+      this.shareOut(by, o.pay, 'contracts');
       this.log('contractDone', `${by.name} killed ${q.name} for ${o.byName}: +${o.pay}`, 'good', [by.id, o.by, ...o.takers.filter((id) => id !== by.id)], q.pos);
     }
   }

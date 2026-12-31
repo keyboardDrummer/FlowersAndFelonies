@@ -58,14 +58,14 @@ describe.runIf(env.SHARE_ZONE)('what players do', () => {
     let source = 'game';
     const doing = new Map<number, { cls: Class; what: string }>();
     const award = sim.award.bind(sim);
-    sim.award = (p, c) => {
+    sim.award = (p, c, kind) => {
       if (on) {
         const d = doing.get(p.id)!;
         add(`new.${source}`, c);
         add(`in.${d.cls}`, c);
         add(`earn.${d.what}`, c);
       }
-      award(p, c);
+      award(p, c, kind);
     };
     const s = sim as unknown as Record<string, (...a: never[]) => unknown>;
     for (const [name, as] of [['kill', 'kill'], ['hitShack', 'wreck'], ['stepSurvival', 'survival'], ['disarm', 'kill'], ['takeCrown', 'crown'], ['steal', 'pocket']] as const) {

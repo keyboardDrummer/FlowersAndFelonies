@@ -113,8 +113,8 @@ export interface Shack {
   links?: number[];
   /** ...and the gates (in walls) that such a road goes through on its way there, by the id of the other waypoint. */
   via?: Record<number, GatePass[]>;
-  /** A waypoint only: coins players put in it for its upkeep that are not used yet, by player (id). Each has at least one. */
-  upkeep?: { id: number; name: string; coins: number }[];
+  /** A waypoint only: coins players put in it for its upkeep that are not used yet, by player (id). Each has at least one. Those from the bank of a guild have its id, and -1 for a player. */
+  upkeep?: { id: number; name: string; coins: number; guild?: number }[];
   /** A waypoint only: when it uses the next coin, or falls apart if there is none. */
   upkeepAt?: number;
   /** A waypoint only: its upkeep has nearly run out, and those it concerns were told. */

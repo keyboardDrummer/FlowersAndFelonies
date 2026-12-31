@@ -63,11 +63,11 @@ export class PackRules extends OnSim {
     const pack = this.packOf(by);
     if (pack.some((q) => q.id === s.owner)) return 0;
     if (!pack.length) {
-      this.award(by, pay);
+      this.award(by, pay, 'loot');
       return pay;
     }
     const share = Math.floor(pay / pack.length);
-    if (share) for (const q of pack) this.award(q, share);
+    if (share) for (const q of pack) this.award(q, share, 'loot');
     return share;
   }
 }

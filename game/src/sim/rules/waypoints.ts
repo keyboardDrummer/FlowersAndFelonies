@@ -47,12 +47,17 @@ export class WaypointRules extends OnSim {
   /** p puts coins in the waypoint they stand at, for its upkeep. */
   payUpkeep(this: Sim, p: Player, d: Donation) {
     const s = this.waypointBy(p);
-    if (!isDonation(d) || !s || s.id !== d.to || p.coins < d.amount) return;
-    p.coins -= d.amount;
-    const mine = s.upkeep?.find((x) => x.id === p.id);
-    // (A new list each time: guests are sent what changed.)
-    s.upkeep = mine ? s.upkeep!.map((x) => (x === mine ? { ...x, coins: x.coins + d.amount } : x)) : [...(s.upkeep ?? []), { id: p.id, name: p.name, coins: d.amount }];
+    if (!isDonation(d) || !s || s.id !== d.to || !this.canPay(p, d.amount, 'upkeep')) return;
+    const banked = this.spend(p, d.amount, 'upkeep');
+    if (banked) this.addUpkeep(s, { id: -1, guild: p.guild, name: `The bank of ${this.guildOf(p)!.name}`, coins: banked });
+    if (banked < d.amount) this.addUpkeep(s, { id: p.id, name: p.name, coins: d.amount - banked });
     this.log('upkeep', `${p.name} paid ${d.amount} coins of upkeep for ${s.owner === p.id ? 'their own waypoint' : nameOf(s)}`, 'good', [p.id, s.owner], s.pos);
+  }
+
+  /** (A new list each time: guests are sent what changed.) */
+  private addUpkeep(this: Sim, s: Shack, d: NonNullable<Shack['upkeep']>[number]) {
+    const had = s.upkeep?.find((x) => x.id === d.id && x.guild === d.guild);
+    s.upkeep = had ? s.upkeep!.map((x) => (x === had ? { ...x, coins: x.coins + d.coins } : x)) : [...(s.upkeep ?? []), d];
   }
 
   stepUpkeep(this: Sim) {
@@ -81,6 +86,7 @@ export class WaypointRules extends OnSim {
   /** A waypoint came down: everyone gets back what was not used of theirs. */
   returnUpkeep(this: Sim, s: Shack) {
     for (const d of s.upkeep ?? []) {
+      if (d.guild !== undefined) this.bank(d.guild, d.coins);
       const p = this.account(d.id);
       if (!p) continue;
       p.coins += d.coins;
@@ -96,7 +102,8 @@ export class WaypointRules extends OnSim {
 
   /** p leaves the game: they take what was not used of theirs along. */
   leaveUpkeep(this: Sim, p: Player) {
-    p.coins += this.upkeepOf(p);
+    const left = this.upkeepOf(p);
     for (const s of this.shacks) if (s.upkeep) s.upkeep = s.upkeep.filter((d) => d.id !== p.id);
+    p.coins += left;
   }
 }

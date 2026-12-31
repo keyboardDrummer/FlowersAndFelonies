@@ -46,6 +46,7 @@ import {
   Player,
   PlayerInput,
   RitualKind,
+  shareOf,
   Sim,
   STILL_SECONDS,
   Totem,
@@ -119,6 +120,8 @@ const KEEPUP_COLORS = { free: '#b388ff', rally: '#ff4fd8', rest: '#bbbbbb' };
 const shackName = (kind: ShackKind) => `<span class="shack" style="color:${hex(shackSpec(kind).color)}">${shackSpec(kind).name.toLowerCase()}</span>`;
 /** What the building menu has. */
 type BuildChoice = ShackKind | 'decor' | 'walls';
+/** What kind of expense that is, for a guild that shares some. */
+const spendOn = (kind: BuildChoice) => (kind === 'decor' ? 'monuments' : kind === 'walls' ? 'building' : shareOf(kind));
 const DECOR_TILE = 0xc2459a;
 const WALL_TILE = 0x7d776b;
 const TOTEM_NAMES: Record<TotemKind, string> = { devil: 'devil totem', angel: 'angel totem', revive: 'revival totem', survival: 'nobility totem', judge: 'judge totem', law: 'law totem' };
@@ -377,9 +380,8 @@ export class Hud {
 
   /** The building menu (Z): which shack to build, for how much. */
   private drawBuildMenu() {
-    const { coins } = this.me;
     const cell = (key: string, kind: BuildChoice, icon: string, name: string, cost: number, price: string) =>
-      `<div class="cell" data-about="${kind}"><button data-key="${key}" data-kind="${kind}"${coins < cost ? ' disabled' : ''}><kbd>${key}</kbd>${icon}<span class="label">${name}<span class="price">${price}</span></span></button></div>`;
+      `<div class="cell" data-about="${kind}"><button data-key="${key}" data-kind="${kind}"${!this.sim.canPay(this.me, cost, spendOn(kind)) ? ' disabled' : ''}><kbd>${key}</kbd>${icon}<span class="label">${name}<span class="price">${price}</span></span></button></div>`;
     // One that comes in sizes says in its window how much it takes.
     const building = (s: AnyBuilding) =>
       cell(s.key < 10 ? `${s.key}` : ['-', '=', 'R', 'I', 'Y'][s.key - 10], s.id, buildingTag(s), shackName(s.id), s.sized ? 0 : s.cost, `${s.sized ? 'from ' : ''}◉ ${s.cost}${s.roads ? '+' : ''}`);
@@ -401,7 +403,7 @@ export class Hud {
     const el = this.buildMenu.querySelector('.about');
     if (!el) return;
     const spec = kind && kind !== 'decor' && kind !== 'walls' ? shackSpec(kind) : null;
-    const short = (spec ? spec.cost : kind === 'walls' ? WALL_COST : kind ? DECORATIONS[0].cost : 0) - this.me.coins;
+    const short = (spec ? spec.cost : kind === 'walls' ? WALL_COST : kind ? DECORATIONS[0].cost : 0) - (kind ? this.sim.funds(this.me, spendOn(kind)) : 0);
     el.innerHTML = !kind
       ? 'Point at one to see what it is for.'
       : (spec ? spec.blurb : kind === 'walls' ? `Around a town square, by yourself or together: keeps raiders out for a while. A gate is ◉ ${GATE_COST}.` : 'Flowers, lanterns, gnomes and more. Just for looks.') + (short > 0 ? ` <span class="warn">You are ◉ ${short} short.</span>` : '');

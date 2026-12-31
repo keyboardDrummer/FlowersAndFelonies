@@ -44,7 +44,7 @@ export const vehicleShop = building({
   article: 'a vehicle shop',
   blurb: 'Bikes, wagons for crates of goods, and the zeppelin for the very rich.',
   color: 0x2f62d9,
-  stock: (me, _now, pictures, asks) => ({
+  stock: (_me, _now, pictures, asks, canPay) => ({
     note:
       'A bike or a wagon will stand next to you, a zeppelin hang over you with its ladder down: <kbd>X</kbd> gets on and off. ' +
       'Anyone can take any of them, so be quick, and mind who is around.',
@@ -54,7 +54,7 @@ export const vehicleShop = building({
         standIn: `<span class="boot-pic">${v.icon}</span>`,
         name: v.name,
         blurb: v.blurb,
-        button: `<button data-vehicle="${v.id}" class="buy" ${me.coins < asks(v.price) ? 'disabled' : ''}>◉ ${asks(v.price)}</button>`,
+        button: `<button data-vehicle="${v.id}" class="buy" ${!canPay(asks(v.price)) ? 'disabled' : ''}>◉ ${asks(v.price)}</button>`,
       }),
     ).join(''),
   }),

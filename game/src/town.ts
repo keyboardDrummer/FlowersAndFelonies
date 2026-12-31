@@ -6,6 +6,7 @@ import {
   TOWN_REACH,
 } from './sim/shacks';
 import { Player, Sim } from './sim/sim';
+import { purseHtml } from './purse';
 import { cleanTownName, TOWN_NAME_MAX } from './sim/townNames';
 
 /** The window in which you name a town, before you choose where its square will be (from the building menu). */
@@ -64,7 +65,7 @@ export class TownPanel {
     if (!this.name || this.sim.townNameProblem(this.name)) this.name = this.sim.freeTownName(Math.random());
     if (document.pointerLockElement) document.exitPointerLock();
     this.el.innerHTML =
-      '<div class="head"><h2>Your town</h2><div class="coins"></div></div>' +
+      '<div class="head"><h2>Your town</h2><div class="purse"></div></div>' +
       `<label>Its name<input type="text" maxlength="${TOWN_NAME_MAX}" value="${escapeHtml(this.name)}"></label>` +
       '<p class="warn"></p>' +
       `<p class="small">It stays as long as the town square stands. Every shop within ${TOWN_REACH} m earns its owner ${pct(TOWN_BOOST - 1)} more, and roads run to it. Town squares keep ${TOWN_GAP} m apart.</p>` +
@@ -85,7 +86,7 @@ export class TownPanel {
 
   /** Why it cannot be placed now; null when it can. */
   private problem(): string | null {
-    const short = TOWN_COST - this.me.coins;
+    const short = TOWN_COST - this.sim.funds(this.me, 'building');
     return this.sim.townNameProblem(this.name) ?? (short > 0 ? `you are ◉ ${short} short` : null);
   }
 
@@ -101,10 +102,11 @@ export class TownPanel {
     if (!this.open) return;
     if (this.me.ghost) return this.close();
     const problem = this.problem();
-    const key = `${this.me.coins}/${problem}`;
+    const purse = purseHtml(this.sim, this.me, 'building');
+    const key = `${purse}/${problem}`;
     if (key === this.shown) return;
     this.shown = key;
-    this.el.querySelector('.coins')!.innerHTML = `◉ <b>${this.me.coins}</b> coins`;
+    this.el.querySelector('.purse')!.innerHTML = purse;
     const warn = this.el.querySelector<HTMLElement>('.warn')!;
     warn.textContent = problem ? `${problem[0].toUpperCase()}${problem.slice(1)}.` : '';
     this.el.querySelector<HTMLButtonElement>('button[data-do="place"]')!.disabled = !!problem;

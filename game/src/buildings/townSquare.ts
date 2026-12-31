@@ -1,3 +1,4 @@
+import { EXPENSES, INCOMES } from '../sim/shares';
 import { within } from '../sim/math';
 import { isShop } from '../sim/shacks';
 import { building, SHACK_HP, TOWN_SHOP_HITS } from './building';
@@ -63,6 +64,10 @@ export const townSquare = building({
       <li>A <b>guild</b> is a group of people with a name. <kbd>U</kbd> shows yours. <b>Found</b> one anywhere, for free, or <b>join</b> one: go to someone in it, or to the square of a town it owns (<kbd>E</kbd>). You are in one guild at a time.</li>
       <li>A guild can own towns, and does not need one: it goes on when its last town comes down, and ends when it has neither members nor towns. If you built a town before you found a guild, the guild gets it.</li>
       <li><kbd>Enter</kbd> <b>talks to your guild</b>: everyone in it reads that, wherever they are. When someone blows the horn of a watchtower close to a town, the guild that owns the town reads where to look. You can mute people with <kbd>U</kbd>.</li>
+      <li>A guild can <b>share income and expenses</b>. Whoever founds it chooses which kinds: <b>income</b> from ${INCOMES.map((k) => `<i>${k.name.toLowerCase()}</i> (${k.blurb})`).join(', ')}; and <b>expenses</b> for ${EXPENSES.map((k) => `<i>${k.name.toLowerCase()}</i> (${k.blurb})`).join(', ')}. That cannot be changed later, and you see it before you join.</li>
+      <li>Shared income goes into the <b>bank</b> of the guild, and that pays the shared expenses. What it is short, whoever spends pays. AI players do not share. What you build is still yours alone. Coins from the coin magnet, taxes and donations are never shared.</li>
+      <li>The bank is at the oldest town square of the guild. Whoever brings that down takes <b>half</b> of it, unless they are in the guild; the rest moves to its next town. Without a town a guild shares nothing, and what is left in the bank waits until it has one.</li>
+      <li>With <kbd>U</kbd> you put coins of your own in the bank, or vote to pay it out: when more than half of the people in the game want that, everyone in the guild gets as much. If you leave the guild, your coins in the bank stay behind.</li>
       <li>In a guild with AI players, one of them often acts as <b>captain</b>: when devils come for a town, it says in the chat where to gather, and armed AI players go there. You can lead them yourself: be near that town and say something first, and they gather around you.</li>
     </ul>
     `,
