@@ -34,7 +34,7 @@ const act = (sim: Sim, p: ReturnType<typeof setup>['p'], input: Partial<ReturnTy
 describe('cosmetics shop', () => {
   it('every zone has a neutral market until a player builds one', () => {
     for (const z of ZONES) {
-      const sim = new Sim(new World(7, undefined, z), 3);
+      const sim = new Sim(new World(1007, undefined, z), 3);
       const markets = () => sim.shacks.filter((s) => s.kind === 'fun');
       expect(markets()).toHaveLength(1);
       expect(markets()[0].owner).toBe(-1);

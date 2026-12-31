@@ -33,7 +33,7 @@ import { emptyInput, Player, Sim } from '../src/sim/sim';
 import { WALK_SPEED } from '../src/sim/skills';
 import { World } from '../src/sim/world';
 
-const world = new World(7);
+const world = new World(10);
 const skills = { sight: 4, sixthSense: 4, running: 4 };
 const DT = 1 / 30;
 const quiet = { blooms: 0, shootSpots: 0, crowns: 0 };

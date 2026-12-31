@@ -36,7 +36,7 @@ import { World } from '../src/sim/world';
 
 const DT = 1 / 30;
 const skills = { sight: 4, sixthSense: 4, running: 4 };
-const world = new World(7);
+const world = new World(9);
 const EAST = Math.PI / 2;
 
 /** Open, flat, dry land with room for a ring of walls. */

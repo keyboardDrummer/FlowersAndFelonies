@@ -405,6 +405,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         (or sense them, see <i>Quests</i>). Once found, a totem stays on your map until you come back and it has moved.</li>
         <li>After a game ends, its spot moves somewhere else.</li>
         <li>Streams, of water or lava, and canyons can only be crossed at bridges, and hills slow you down.</li>
+        <li>Each zone has one small <b>mountain</b>, where its streams spring: you can see it from afar, and it is on your map. You can walk over it, and so around the springs without a bridge, but it is steep.</li>
         <li>The world has no edge: walk off one side and you come back in on the other.</li>
       </ul>
       <h4>Reading the screen</h4>

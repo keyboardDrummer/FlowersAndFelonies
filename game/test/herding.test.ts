@@ -416,7 +416,7 @@ describe('herding', () => {
   });
 
   it('socialites form a team of at least three, find the herd and catch deer', () => {
-    const sim = new Sim(new World(3, 200, zoneOf('start')), 6, { ...quiet, herds: 1 });
+    const sim = new Sim(new World(5, 200, zoneOf('start')), 6, { ...quiet, herds: 1 });
     const ai = new AIDirector(sim, 3);
     for (let i = 0; i < 4; i++) {
       const pos = sim.world.findLand({ next: () => (i * 0.37 + 0.1) % 1, range: (a: number, b: number) => a + (b - a) * ((i * 0.37 + 0.1) % 1) } as never, sim.world.spawnPoint, 0, 40);
@@ -454,7 +454,7 @@ describe('herding', () => {
   });
 
   it('socialites with only slingshots form no team; one with coins buys a bow first', () => {
-    const sim = new Sim(new World(7, undefined, zoneOf('average')), 6, { ...quiet, herds: 1 });
+    const sim = new Sim(new World(9, undefined, zoneOf('average')), 6, { ...quiet, herds: 1 });
     const ai = new AIDirector(sim, 3);
     const ps = [0, 1, 2, 3].map((i) => sim.addPlayer({ name: `C${i}`, color: 0, skills }));
     for (const p of ps) ai.add(p, { ...BOT_TYPES.socialite });

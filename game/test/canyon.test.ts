@@ -44,13 +44,15 @@ describe('the canyons of Midland', () => {
   it('are open exactly where nobody can walk: the land stops at the line where the rules stop you', () => {
     // (The sea stops people too, but the land just runs on under it.)
     for (const s of w.streams) for (const p of s.points) if (w.inlandAt(p) > 5) expect(w.channelDistAt(p)).toBe(w.streamDistAt(p));
-    expect(middles(land).every((p) => w.channelDistAt(p) > STREAM_HALF_WIDTH - 0.1)).toBe(true);
+    // (Nor is the edge exact right at the shore, where a stream's channel ends.)
+    expect(middles(land).filter((p) => w.inlandAt(p) > 2).every((p) => w.channelDistAt(p) > STREAM_HALF_WIDTH - 0.1)).toBe(true);
     const pos = land.getAttribute('position');
     // The points added along the edge lie on that line, as high as the ground someone stands on there.
     const grid = (w.sizeX + 1) * (w.sizeZ + 1);
     expect(pos.count).toBeGreaterThan(grid + 1000);
     for (let i = grid; i < pos.count; i++) {
       const p = { x: pos.getX(i), z: pos.getZ(i) };
+      if (w.inlandAt(p) < 2) continue;
       expect(Math.abs(w.channelDistAt(p) - STREAM_HALF_WIDTH)).toBeLessThan(0.3);
       expect(Math.abs(pos.getY(i) - w.terrainAt(p.x, p.z))).toBeLessThan(0.3);
     }

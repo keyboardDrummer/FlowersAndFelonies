@@ -15,7 +15,12 @@ import type { WallTool } from './wallTool';
 import { CRATE_LIES, crateName } from './sim/crates';
 import { stormPos, STORMS, STRIKE_RADIUS } from './sim/storm';
 import { BOOT_WORN_SECONDS, bootSpec } from './sim/boots';
-import { lookOf, mapColorsAt, seaColor } from './render/zoneLooks';
+import {
+  lookOf,
+  mapColorsAt,
+  mountainOnMap,
+  seaColor,
+} from './render/zoneLooks';
 import {
   angleDiff,
   dist,
@@ -1191,7 +1196,8 @@ export class Hud {
         const h = w.terrainAt(x, z);
         const shade = w.terrainAt(x - 1, z - 1) - h; // light from the north-west
         const l = Math.max(0.6, Math.min(1.3, 1 + h * 0.02 + shade * 0.25));
-        img.data.set([colors.land[0] * l, colors.land[1] * l, colors.land[2] * l, 255], k);
+        const land = mountainOnMap(w, { x, z }, colors.land);
+        img.data.set([land[0] * l, land[1] * l, land[2] * l, 255], k);
       }
     }
     ctx.putImageData(img, 0, 0);

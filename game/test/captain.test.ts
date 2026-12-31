@@ -16,7 +16,7 @@ const DT = 1 / 30;
 
 /** A town in Frozen Hell with a shop, of the guild of Ann and Bea, who stand at its square. */
 function setup() {
-  const sim = new Sim(new World(7, undefined, zoneOf('warzone')), 5, { storms: [] });
+  const sim = new Sim(new World(8, undefined, zoneOf('warzone')), 5, { storms: [] });
   sim.shacks.length = sim.totems.length = sim.curses.length = 0;
   const ai = new AIDirector(sim, 5);
   const at = sim.findTotemSpot();

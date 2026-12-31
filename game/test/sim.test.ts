@@ -438,7 +438,7 @@ describe('totems, quests and combat', () => {
 
 describe('landscape', () => {
   it('has streams with bridges, boulders, trees and bushes', () => {
-    expect(world.streams.length).toBe(2);
+    expect(world.streams.length).toBe(4);
     expect(world.bridges.length).toBeGreaterThan(3);
     expect(world.boulders.length).toBeGreaterThan(50);
     expect(world.trees.length).toBeGreaterThan(200);

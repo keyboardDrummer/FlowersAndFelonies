@@ -280,7 +280,7 @@ describe('the bone curse', () => {
   });
 
   it('is played by bots, zero included, and leaves the number of bots as it is', () => {
-    const sim = new Sim(new World(5, undefined, zoneOf('warzone')), 6);
+    const sim = new Sim(new World(6, undefined, zoneOf('warzone')), 6);
     const ai = new AIDirector(sim, 7);
     populate(sim, ai, { humanName: 'H', humanSkills: skills, bots: 24 });
     const c = sim.curses[0];

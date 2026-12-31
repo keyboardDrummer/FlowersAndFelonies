@@ -29,15 +29,14 @@ export class Lava {
   constructor(w: World, fogNear: number, fogFar: number, dot: THREE.Texture) {
     const mat = this.surface();
     for (const s of w.streams) {
-      const last = s.points.length - 1;
-      const eastWest = Math.abs(s.points[last].x - s.points[0].x) > Math.abs(s.points[last].z - s.points[0].z);
-      const repeats = 2 * Math.round((eastWest ? w.sizeX : w.sizeZ) / NOISE_LENGTH / 2);
       for (const part of streamParts(w, s, 'lava')) {
         const geo = ribbon(part.points, part.height);
         const uv: number[] = [];
         const hotness: number[] = [];
+        let along = 0;
         part.points.forEach((p, i) => {
-          const along = ((part.from + i) / last) * repeats;
+          // (Down in v is downstream: that is the way the shader makes it flow.)
+          if (i) along -= Math.hypot(p.x - part.points[i - 1].x, p.z - part.points[i - 1].z) / NOISE_LENGTH;
           uv.push(0, along, (2 * SURFACE_HALF_WIDTH) / NOISE_LENGTH, along);
           const share = heat(w, p.x);
           hotness.push(share, share);
@@ -166,18 +165,25 @@ export class Lava {
 }
 
 /**
- * The stretches of a stream of one kind; `from` is where each starts along it. In a world of one zone: all of it or nothing.
+ * The stretches of a stream of one kind. The one at its spring starts a little further back, to fill the round end of its bed. In a world of one zone: all of it or nothing.
  * Elsewhere they run on a little way into the next zone: cut them off at the border with keepKind.
  */
-export function streamParts(w: World, s: Stream, kind: StreamKind): { from: number; points: Stream['points']; height: number[] }[] {
-  const parts: { from: number; points: Stream['points']; height: number[] }[] = [];
+export function streamParts(w: World, s: Stream, kind: StreamKind): { points: Stream['points']; height: number[] }[] {
+  const parts: { points: Stream['points']; height: number[] }[] = [];
   const is = s.points.map((p) => w.streamKindAt(p.x) === kind);
   const near = is.map((_, i) => [-2, -1, 0, 1, 2].some((k) => is[i + k]));
   for (let i = 0; i < near.length; i++) {
     if (!near[i]) continue;
     const from = i;
     while (i + 1 < near.length && near[i + 1]) i++;
-    parts.push({ from, points: s.points.slice(from, i + 1), height: s.waterY.slice(from, i + 1) });
+    const part = { points: s.points.slice(from, i + 1), height: s.waterY.slice(from, i + 1) };
+    if (from === 0 && part.points.length > 1) {
+      const [a, b] = part.points;
+      const back = SURFACE_HALF_WIDTH / Math.hypot(b.x - a.x, b.z - a.z);
+      part.points.unshift({ x: a.x - (b.x - a.x) * back, z: a.z - (b.z - a.z) * back });
+      part.height.unshift(part.height[0]);
+    }
+    parts.push(part);
   }
   return parts;
 }

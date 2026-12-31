@@ -171,7 +171,8 @@ The Meadows are 500 × 500 m with 60 players, for a town in the middle and three
 | Flowers | Flowers only grow on the ground the front edge of a bloom has just reached: one every 0.9 s, in a bush whenever the edge reaches one (about a third of them), however many players are in it. Picked and trampled flowers do not grow back, and flowers the bloom leaves behind wither. A bloom nobody picks in has about 23 flowers |
 | Watching others pays | Whoever is picking shows where a bloom is. Following them earns you flowers, and costs them little while there are at most four or five of you |
 | Crowded blooms | A bloom grows enough for four to five players. More of them share the same flowers: with bots, each earns about 220 coins a minute with 5 players, 140 with 8 and 110 with 10 (×1) |
-| An island | The land ends at a beach, and the sea is all around it: nobody walks into it. Streams run from shore to shore, with bridges, also to any piece of land that would be cut off. So a town can be in the middle or at the edge |
+| An island | The land ends at a beach, and the sea is all around it: nobody walks into it. Streams run down to the sea, with bridges, also to any piece of land that would be cut off. So a town can be in the middle or at the edge |
+| A mountain | One in each zone, about as wide as a flower hunt (32 m from top to foot) and 25 m high, a third of the way from the middle to the shore. All streams spring on its sides and flow north, south, east and west; in the mixed world one of them flows into the next zone, and joins a stream there. Anyone can walk over it, slowly, and so around the springs without a bridge. Bare rock with snow in the Meadows, layers of red rock in Midland, a volcano in Frozen Hell |
 | Bloom finding ritual | B, then the last number: keep still for 3 s (6 Sixth sense), and a compass points to the middle of the nearest bloom for 10 s, following it as it moves. Anyone can do it, any time. Bots do not use it |
 | Flower finding ritual | B, then the number after Find a bloom: keep still for 3 s (5 Sixth sense); for 15 s a compass and a beam lead to the nearest flower, however far, and on to the next when it is gone. Bots do not use it |
 | Open to all | Anyone can pick, with nothing to start. Sprinting over a flower in the open tramples it |
@@ -718,7 +719,7 @@ bird in flight, and it takes up to 0.8 s extra to line up the next one, so human
   - `emotes.ts`, `manners.ts`: the emojis bots show, and how they treat a human who joins a crowd.
   - `cosmetics.ts`: the clothes and accessories, their prices, and cleaning up a stored wardrobe.
   - `skills.ts`: skill budget and what each rank does. Tuning numbers live here and at the top of the files in `rules/`.
-  - `world.ts`: the generated landscape (height map, streams, bridges, props, on an island) and picking places for the games and blooms.
+  - `world.ts`: the generated landscape (height map, mountains, streams, bridges, props, on an island) and picking places for the games and blooms.
   - `nav.ts`: A* path finding for AI players.
   - `roster.ts`: the AI players.
 - `src/render/view.ts`: three.js scene. Flowers are drawn only if your character can perceive them, shops only while you are a ghost.
