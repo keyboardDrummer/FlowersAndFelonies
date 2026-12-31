@@ -211,8 +211,10 @@ export const headingVec = (h: number, speed: number): Vec2 => {
 
 /** How many random places are tried, to find the one furthest from everyone. */
 const HERD_TRIES = 60;
-/** Further than this from everyone is far enough (meters): any such place will do, so a herd does not always go to the far end of the island. */
-const HERD_FAR = 130;
+/** Further than this from everyone is far enough (meters): any such place will do, so a herd does not always go to a corner of the island, where no team looks. */
+const HERD_FAR = 60;
+/** And it comes at least this far from the sea (meters): on the shore teams did not find it. */
+export const HERD_INLAND = 50;
 
 /**
  * Where a new herd comes: of some random dry places, the one furthest from the nearest living player and from

@@ -13,6 +13,8 @@ export const COINS_PER_TOWN = 100;
 export const TOWN_REACH = 20;
 /** Town squares keep this far apart: more than twice their reach, so no shop is in two towns. */
 export const TOWN_GAP = 50;
+/** In the Meadows they keep further apart (see Zone.townGap): at least 30 seconds on foot, along a road. 30 s x 4.2 m/s x 1.25 is 157.5 m. */
+export const MEADOWS_TOWN_GAP = 158;
 /** The owner of a shop in a town earns this many times as much on every sale. Customers pay the same. */
 export const TOWN_BOOST = 1.05;
 /** Its clock tower stands beside the middle, clear of the roads that meet there. */
@@ -52,7 +54,7 @@ export const townSquare = building({
       <li>A town square costs <b>${TOWN_COST} coins</b>. Whoever builds it <b>names the town</b>: that name is on its clock tower and on the whole map (see <i>Crystal balls</i>). No two towns have the same name.</li>
       <li>The town belongs to the <b>guild</b> of whoever builds it, if they are in one (see <i>Guilds</i>).</li>
       <li>Every shop within <b>${TOWN_REACH} m</b> of it earns its owner <b>${pct(TOWN_BOOST - 1)} more</b> on every sale, whoever built the square. Customers pay the same. It also takes ${TOWN_SHOP_HITS} hits instead of ${SHACK_HP} to bring one down; lightning still burns it with one bolt.</li>
-      <li>Town squares keep at least <b>${TOWN_GAP} m</b> apart.</li>
+      <li>Town squares keep at least <b>${TOWN_GAP} m</b> apart, and in the Meadows <b>${MEADOWS_TOWN_GAP} m</b>: half a minute on foot, along a road.</li>
       <li>It is a waypoint too: roads run to it just the same (see <i>Roads</i>).</li>
       <li>The square itself comes down with ${SHACK_HP} hits, and pays a devil +${COINS_PER_TOWN}. Lightning does it no harm. The name goes with it.</li>
     </ul>

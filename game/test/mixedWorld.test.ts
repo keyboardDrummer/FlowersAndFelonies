@@ -39,7 +39,7 @@ describe('the mixed world', () => {
     expect(w.zoneAt(w.spawnPoint).id).toBe('start');
   });
 
-  it('has squares that are the same as the zones on their own: as big, and as wooded', () => {
+  it('has squares of the same size, with the land of their zone (the Meadows are bigger on their own): as big, and as wooded', () => {
     // (Making a world sets the size of the map for all of them, so the mixed one comes last.)
     const own = MIXED.strips!.map((z) => new World(5, undefined, z)).map((o) => ({ size: [o.sizeX, o.sizeZ], trees: o.trees.length }));
     w = mixed();
@@ -67,7 +67,8 @@ describe('the mixed world', () => {
 
   it('gives each strip its own zone\'s games and totems', () => {
     const sim = new Sim(mixed(), 6);
-    const strips = [ZONES[1], ZONES[0], ZONES[1], ZONES[2]];
+    const strips = MIXED.strips!;
+    expect(strips.map((z) => z.id)).toEqual(['average', 'start', 'average', 'warzone']);
     const counts = (x: keyof (typeof ZONES)[0]['games']) => strips.map((z) => z.games[x]);
     expect(perStrip(sim.world, sim.ranges.map((r) => r.arena.center))).toEqual(counts('shootSpots'));
     expect(perStrip(sim.world, sim.fields.map((r) => r.arena.center))).toEqual(counts('ballFields'));

@@ -34,6 +34,7 @@ import {
   headingVec,
   HERD_COUNT,
   HERD_DELAY,
+  HERD_INLAND,
   HERD_SIZE,
   HERD_SPREAD,
   HERD_TURN,
@@ -161,7 +162,7 @@ export class HerdRules extends OnSim {
     const living = this.players.filter((p) => !p.ghost).map((p) => p.pos);
     const others = this.deer.filter(alive).map((d) => d.pos);
     const region = w.mixed ? this.herdStrips[herd - 1] : undefined;
-    const c = at ?? herdSite(rng, w.halfSize, (r, c, a, b) => w.findLand(r, c, a, b, region), (p) => !this.nearInteraction(p) && !this.inArena(p) && !this.walledIn(p), living, others);
+    const c = at ?? herdSite(rng, w.halfSize, (r, c, a, b) => w.findLand(r, c, a, b, region), (p) => w.inlandAt(p) > HERD_INLAND && !this.nearInteraction(p) && !this.inArena(p) && !this.walledIn(p), living, others);
     if (!c) return;
     this.herdBackAt.delete(herd);
     for (let i = 0; i < HERD_SIZE; i++) {
@@ -271,7 +272,12 @@ export class HerdRules extends OnSim {
   herdWay(this: Sim, herd: number): number {
     let w = this.herdWays.get(herd);
     if (!w || this.time >= w.until) {
-      w = { way: this.herdRng.range(-Math.PI, Math.PI), until: this.time + this.herdRng.range(HERD_WAY_MIN, HERD_WAY_MAX) };
+      // (Close to the sea it goes back inland: frightened herds end up on the shore, where nobody looks for them.)
+      const one = this.deer.find((d) => d.herd === herd && alive(d));
+      const shore = one && this.world.inlandAt(one.pos) < HERD_INLAND;
+      const inland = shore ? heading(sub(this.world.middleOf(this.world.stripAt(one.pos)), one.pos)) : 0;
+      const turn = shore ? 0.6 : Math.PI;
+      w = { way: inland + this.herdRng.range(-turn, turn), until: this.time + this.herdRng.range(HERD_WAY_MIN, HERD_WAY_MAX) };
       this.herdWays.set(herd, w);
     }
     return w.way;

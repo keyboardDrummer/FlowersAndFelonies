@@ -94,7 +94,7 @@ describe('herding', () => {
     const sim = new Sim(new World(3, undefined, zoneOf('start')), 6);
     const me = player(sim, sim.world.spawnPoint);
     sim.step(DT);
-    expect(sim.deer.length).toBe(2 * HERD_SIZE);
+    expect(sim.deer.length).toBe(zoneOf('start').games.herds! * HERD_SIZE);
     for (const d of sim.deer) expect(dist(d.pos, me.pos)).toBeGreaterThan(40);
     for (const d of sim.deer.filter((x) => x.herd === 1)) Object.assign(d, { state: 'dead', until: sim.time });
     run(sim, HERD_DELAY - 1);
@@ -416,7 +416,7 @@ describe('herding', () => {
   });
 
   it('socialites form a team of at least three, find the herd and catch deer', () => {
-    const sim = new Sim(new World(3, undefined, zoneOf('start')), 6, { ...quiet, herds: 1 });
+    const sim = new Sim(new World(3, 200, zoneOf('start')), 6, { ...quiet, herds: 1 });
     const ai = new AIDirector(sim, 3);
     for (let i = 0; i < 4; i++) {
       const pos = sim.world.findLand({ next: () => (i * 0.37 + 0.1) % 1, range: (a: number, b: number) => a + (b - a) * ((i * 0.37 + 0.1) % 1) } as never, sim.world.spawnPoint, 0, 40);

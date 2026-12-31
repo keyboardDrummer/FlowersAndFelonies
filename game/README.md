@@ -133,7 +133,7 @@ The three zones of the [designer guide](../designerGuide.md#zones) are separate 
 The zone is part of the world (`World.zone`), and the host tells its guests which one it is, so everyone generates the same
 landscape. Attacks, stealing and duels work the same in every zone. A neutral shack stands somewhere
 of each kind that no player or bot has built; it goes once one is built, and comes back when the last of those is brought down.
-All zones are 400 × 400 m, alone and as a square of the mixed world. The start zone has three blooms, three pigeon shoots, three keep-up fields, one coin magnet and a golf course.
+The Meadows are 500 × 500 m with 60 players, for a town in the middle and three to five around it; the other zones are 400 × 400 m with 40. In the mixed world every square is 400 × 400 m, that of the Meadows too, with fewer games.
 
 ### Controls
 
@@ -701,7 +701,7 @@ the bots of all its squares. Each starts in its favorite zone and looks for game
 or a duel may take it across a border.
 
 The number of AI players is chosen on the start screen, up to 100. In the mixed world it is that many for each of the four squares, with
-at most 160 in all. A public game has 40 players a zone (`Zone.players` for another number), so 160 in the mixed world. Bots prefer quiet
+at most 160 in all. A public game has 40 players a zone, 60 in the Meadows (`Zone.players`), and 160 in the mixed world. Bots prefer quiet
 places: every other player at or headed for a pigeon shoot makes it count as further away (for a team player, company there makes it count as closer, up to three others). A bloom does so for every player over
 four in it (themselves included), and in one that crowded they look every 10 s for something better to do.
 
