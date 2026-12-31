@@ -206,6 +206,9 @@ export interface PlaytestRun {
   step(dt: number): void;
 }
 
+/** A seed for a playtest's own luck. It comes from the game's: the same game gives the same playtest. */
+const seedFrom = (sim: Sim) => sim.rng.int(0, 1e9);
+
 export function startPlaytest(id: string, sim: Sim, opts: PlaytestOptions): PlaytestRun {
   const run = setUp(id, sim, opts);
   // Whoever has a shop here can pay its upkeep for an hour.
@@ -282,8 +285,8 @@ const FIGHT_BACK = 5;
 /** You with a crossbow, and three devils with blades who are after you alone. Everyone comes back to life by themselves. */
 function fightTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
   const w = sim.world;
-  const rng = new Rng((Math.random() * 1e9) | 0);
-  const ai = new AIDirector(sim, (Math.random() * 1e9) | 0);
+  const rng = new Rng(seedFrom(sim));
+  const ai = new AIDirector(sim, seedFrom(sim));
   const at = sim.findTotemSpot();
   const me = sim.addPlayer({ name: opts.humanName, color: 0xffc83d, skills: opts.humanSkills, isHuman: true, pos: at, tag: opts.humanTag ?? undefined });
   me.carried = me.item = 'crossbow';
@@ -330,8 +333,8 @@ function fightTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
 
 function crownTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
   const w = sim.world;
-  const rng = new Rng((Math.random() * 1e9) | 0);
-  const ai = new AIDirector(sim, (Math.random() * 1e9) | 0);
+  const rng = new Rng(seedFrom(sim));
+  const ai = new AIDirector(sim, seedFrom(sim));
   // Only this one: otherwise some of the others go and play with another crown.
   sim.crowns.splice(1);
   // (A map without room for a crown: then around the start.)
@@ -352,10 +355,10 @@ function crownTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
 
 function golfTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
   const w = sim.world;
-  const rng = new Rng((Math.random() * 1e9) | 0);
-  const ai = new AIDirector(sim, (Math.random() * 1e9) | 0);
+  const rng = new Rng(seedFrom(sim));
+  const ai = new AIDirector(sim, seedFrom(sim));
   // (The world of a playtest has no golf of its own.)
-  if (!sim.golfCourses.length) sim.setUpGolf((Math.random() * 1e9) | 0, { golf: 1 });
+  if (!sim.golfCourses.length) sim.setUpGolf(seedFrom(sim), { golf: 1 });
   const course = sim.golfCourses[0];
   const tee = course?.tee ?? w.spawnPoint;
   const flag = course?.flag ?? add(tee, { x: 0, z: 100 });
@@ -377,8 +380,8 @@ const HERD_AGAIN = 20;
 /** Your guild's town with a watchtower and a stable, you up there, the guild all around, and herds that come past it one after the other. */
 function cattleTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
   const w = sim.world;
-  const rng = new Rng((Math.random() * 1e9) | 0);
-  const ai = new AIDirector(sim, (Math.random() * 1e9) | 0);
+  const rng = new Rng(seedFrom(sim));
+  const ai = new AIDirector(sim, seedFrom(sim));
   // (Nothing else to play here.)
   for (const list of [sim.ranges, sim.pigeons, sim.fields, sim.golfCourses, sim.crowns]) list.length = 0;
   // (Around the middle of the land, so that there is room for herds on all sides.)
@@ -433,8 +436,8 @@ function cattleTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
 /** A herd some way off, and a team of cooperative bots around you. */
 function herdingTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
   const w = sim.world;
-  const rng = new Rng((Math.random() * 1e9) | 0);
-  const ai = new AIDirector(sim, (Math.random() * 1e9) | 0);
+  const rng = new Rng(seedFrom(sim));
+  const ai = new AIDirector(sim, seedFrom(sim));
   const at = sim.findTotemSpot();
   const me = sim.addPlayer({ name: opts.humanName, color: 0xffc83d, skills: opts.humanSkills, isHuman: true, pos: at, tag: opts.humanTag ?? undefined });
   me.item = me.carried = 'bow';
@@ -452,8 +455,8 @@ function herdingTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
 /** A bloom full of pack hunters and lone wolves, and you at its edge. */
 function crowdedTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
   const w = sim.world;
-  const rng = new Rng((Math.random() * 1e9) | 0);
-  const ai = new AIDirector(sim, (Math.random() * 1e9) | 0);
+  const rng = new Rng(seedFrom(sim));
+  const ai = new AIDirector(sim, seedFrom(sim));
   const at = sim.blooms[0] ? bloomPos(sim.blooms[0], sim.time) : w.spawnPoint;
   const pos = w.findLand(rng, at, BLOOM_RADIUS + 4, BLOOM_RADIUS + 10);
   const me = sim.addPlayer({ name: opts.humanName, color: 0xffc83d, skills: opts.humanSkills, isHuman: true, pos, tag: opts.humanTag ?? undefined });
@@ -471,7 +474,7 @@ function crowdedTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
 /** Someone else's shacks in front of you, means to build your own, and a devil totem that never runs out. */
 function shackTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
   const w = sim.world;
-  const rng = new Rng((Math.random() * 1e9) | 0);
+  const rng = new Rng(seedFrom(sim));
   const at = sim.findTotemSpot();
   const me = sim.addPlayer({ name: opts.humanName, color: 0xffc83d, skills: opts.humanSkills, isHuman: true, pos: at, tag: opts.humanTag ?? undefined });
   me.coins = SHACK_COST * 10;
@@ -502,8 +505,8 @@ function shackTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
 /** A village of yours and one of a rival, with bots around who shop. */
 function villageTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
   const w = sim.world;
-  const rng = new Rng((Math.random() * 1e9) | 0);
-  const ai = new AIDirector(sim, (Math.random() * 1e9) | 0);
+  const rng = new Rng(seedFrom(sim));
+  const ai = new AIDirector(sim, seedFrom(sim));
   // (Nobody else's shops yet, and the neutral ones go as soon as a player has one.)
   const kinds = ['boots', 'melee', 'fun'] as const;
   const room = (c: Vec2) => kinds.every((_, i) => !sim.spotProblem(slot(c, i), 'melee'));
@@ -562,8 +565,8 @@ const SHOP_BACK = 40;
 /** A town of yours with walls that have a gap, bots who shop there, and a devil after the shops. */
 function wallTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
   const w = sim.world;
-  const rng = new Rng((Math.random() * 1e9) | 0);
-  const ai = new AIDirector(sim, (Math.random() * 1e9) | 0);
+  const rng = new Rng(seedFrom(sim));
+  const ai = new AIDirector(sim, seedFrom(sim));
   const kinds = ['boots', 'melee', 'fun'] as const;
   // Where the ring has the most room.
   let at = sim.findTotemSpot();
@@ -639,8 +642,8 @@ const RAIDERS = 4;
 /** A town of yours with shops and hovels, neighbours with weapons, and a pack of devils that raids it now and then. */
 function hovelTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
   const w = sim.world;
-  const rng = new Rng((Math.random() * 1e9) | 0);
-  const ai = new AIDirector(sim, (Math.random() * 1e9) | 0);
+  const rng = new Rng(seedFrom(sim));
+  const ai = new AIDirector(sim, seedFrom(sim));
   // (A zone of its own: the plain one is shared by all playtests.)
   const zone = { ...w.zone, war: true };
   Object.assign(w, { zone, strips: [zone] });
@@ -778,7 +781,7 @@ const CURSE_AGAIN = 25;
 /** You with a sword among twenty bots, half of them armed, where the bone curse breaks out at once, over and over. */
 function boneTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
   const w = sim.world;
-  const seed = (Math.random() * 1e9) | 0;
+  const seed = seedFrom(sim);
   const rng = new Rng(seed);
   const at = sim.findTotemSpot();
   const me = sim.addPlayer({ name: opts.humanName, color: 0xffc83d, skills: opts.humanSkills, isHuman: true, pos: at, tag: opts.humanTag ?? undefined });
@@ -808,7 +811,7 @@ function boneTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
 /** Four monuments of others in front of you, in every material and several sizes, and the coins for the biggest of your own. */
 function monumentTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
   const w = sim.world;
-  const rng = new Rng((Math.random() * 1e9) | 0);
+  const rng = new Rng(seedFrom(sim));
   const at = sim.findTotemSpot();
   const me = sim.addPlayer({ name: opts.humanName, color: 0xffc83d, skills: opts.humanSkills, isHuman: true, pos: at, tag: opts.humanTag ?? undefined });
   me.coins = monumentCost(MONUMENT_MAX) * 2;
@@ -833,7 +836,7 @@ function monumentTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
 
 /** A ball of your own and one of a bot, on either side of you. */
 function crystalTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
-  const rng = new Rng((Math.random() * 1e9) | 0);
+  const rng = new Rng(seedFrom(sim));
   const at = sim.findTotemSpot();
   const me = sim.addPlayer({ name: opts.humanName, color: 0xffc83d, skills: opts.humanSkills, isHuman: true, pos: at, tag: opts.humanTag ?? undefined });
   me.coins = 1000;
@@ -852,7 +855,7 @@ function crystalTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
 
 /** You as a ghost, with your own totem, one for everyone and one for its owner alone around you. */
 function reviverTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
-  const rng = new Rng((Math.random() * 1e9) | 0);
+  const rng = new Rng(seedFrom(sim));
   const at = sim.findTotemSpot();
   const me = sim.addPlayer({ name: opts.humanName, color: 0xffc83d, skills: opts.humanSkills, isHuman: true, pos: at, tag: opts.humanTag ?? undefined });
   me.coins = 1000;
@@ -875,7 +878,7 @@ function reviverTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
 /** One of every decoration in rows in front of you, and three artists at work. */
 function decorTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
   const w = sim.world;
-  const seed = (Math.random() * 1e9) | 0;
+  const seed = seedFrom(sim);
   const rng = new Rng(seed);
   const at = sim.findTotemSpot();
   const me = sim.addPlayer({ name: opts.humanName, color: 0xffc83d, skills: opts.humanSkills, isHuman: true, pos: at, tag: opts.humanTag ?? undefined });
@@ -898,7 +901,7 @@ function decorTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
 /** You at a bridge, a road someone built near it, and two linked teleporters: one close by, one far away. */
 function roadTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
   const w = sim.world;
-  const rng = new Rng((Math.random() * 1e9) | 0);
+  const rng = new Rng(seedFrom(sim));
   const bridge = rng.pick(w.bridges);
   const at = add(bridge.center, scale(bridge.dir, -bridge.length / 2 - 6));
   const start = w.blocked(at) ? w.findLand(rng, at, 0, 6) : at;
@@ -937,8 +940,8 @@ function roadTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
 /** Your shop and a bot's, armed bots around them, and one of them turns into a devil now and then. */
 function offersTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
   const w = sim.world;
-  const rng = new Rng((Math.random() * 1e9) | 0);
-  const ai = new AIDirector(sim, (Math.random() * 1e9) | 0);
+  const rng = new Rng(seedFrom(sim));
+  const ai = new AIDirector(sim, seedFrom(sim));
   const at = sim.findTotemSpot();
   const me = sim.addPlayer({ name: opts.humanName, color: 0xffc83d, skills: opts.humanSkills, isHuman: true, pos: at, tag: opts.humanTag ?? undefined });
   me.coins = 3000;
@@ -978,8 +981,8 @@ function offersTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
 /** Your village with a big storm coming for it and a light one from the side, and bots about who help you. */
 function stormTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
   const w = sim.world;
-  const rng = new Rng((Math.random() * 1e9) | 0);
-  const ai = new AIDirector(sim, (Math.random() * 1e9) | 0);
+  const rng = new Rng(seedFrom(sim));
+  const ai = new AIDirector(sim, seedFrom(sim));
   const at = sim.findTotemSpot();
   const me = sim.addPlayer({ name: opts.humanName, color: 0xffc83d, skills: opts.humanSkills, isHuman: true, pos: at, tag: opts.humanTag ?? undefined });
   for (const b of botProfiles(STORM_BOTS)) {
@@ -1007,7 +1010,7 @@ function pickpocketTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
   const run = crouchTest(sim, opts, false);
   const { me } = run;
   const w = sim.world;
-  const rng = new Rng((Math.random() * 1e9) | 0);
+  const rng = new Rng(seedFrom(sim));
   me.coins = 200;
   const bots = sim.players.filter((p) => p !== me);
   for (const p of bots) {
@@ -1047,7 +1050,7 @@ interface Sneaker {
 /** @param hide False: the bots never sneak, but walk about and stop in plain sight. */
 function crouchTest(sim: Sim, opts: PlaytestOptions, hide = true): PlaytestRun {
   const w = sim.world;
-  const rng = new Rng((Math.random() * 1e9) | 0);
+  const rng = new Rng(seedFrom(sim));
   const center = coverPatch(sim);
   const me = sim.addPlayer({
     name: opts.humanName,
@@ -1126,7 +1129,7 @@ const BIKE_TARGETS = 8;
 
 function bikeTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
   const w = sim.world;
-  const rng = new Rng((Math.random() * 1e9) | 0);
+  const rng = new Rng(seedFrom(sim));
   const center = w.spawnPoint;
   const me = sim.addPlayer({ name: opts.humanName, color: 0xffc83d, skills: opts.humanSkills, isHuman: true, pos: { ...center }, tag: opts.humanTag ?? undefined });
   me.item = me.carried = 'sword';
@@ -1177,7 +1180,7 @@ const FLAK_EVERY = 5;
 
 function zeppelinTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
   const w = sim.world;
-  const rng = new Rng((Math.random() * 1e9) | 0);
+  const rng = new Rng(seedFrom(sim));
   const center = w.spawnPoint;
   const me = sim.addPlayer({ name: opts.humanName, color: 0xffc83d, skills: opts.humanSkills, isHuman: true, pos: { ...center }, tag: opts.humanTag ?? undefined });
   me.item = me.carried = 'bow';
