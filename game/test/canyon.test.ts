@@ -5,10 +5,11 @@ import {
   expect,
   it,
 } from 'vitest';
-import { cutCanyons, falls } from '../src/render/canyon';
+import { cutCanyons, falls, farSide } from '../src/render/canyon';
 import { DesertPlants, plantOf } from '../src/render/desert';
 import { keepKind, ribbon, streamParts } from '../src/render/lava';
 import { lookOf } from '../src/render/zoneLooks';
+import { dist } from '../src/sim/math';
 import { STREAM_HALF_WIDTH, World } from '../src/sim/world';
 import { ZoneId, zoneOf } from '../src/sim/zones';
 
@@ -65,11 +66,54 @@ describe('the canyons of Midland', () => {
     for (const name of ['position', 'normal', 'color']) expect(rock.geometry.getAttribute(name).array.every(Number.isFinite)).toBe(true);
   });
 
-  it('are only a look: the land is the same as with water in the streams', () => {
-    const wet = new World(5, undefined, { ...zoneOf('average'), streams: 'water' });
-    expect(wet.trees).toEqual(w.trees);
-    expect(wet.bridges).toEqual(w.bridges);
-    for (let k = -150; k < 150; k += 7) expect(wet.groundAt({ x: k, z: -k })).toBe(w.groundAt({ x: k, z: -k }));
+  it('run from edge to edge, and cross in one spot', () => {
+    for (let seed = 1; seed <= 8; seed++) {
+      const land = new World(seed, undefined, zoneOf('average'));
+      expect(land.streams.length).toBe(2);
+      const [a, b] = land.streams;
+      for (const s of [a, b]) for (const p of [s.points[0], s.points[s.points.length - 1]]) expect(land.inlandAt(p)).toBeLessThan(0);
+      const shared = a.points.flatMap((p, i) => b.points.flatMap((q, j) => (dist(p, q) < 0.01 ? [[i, j]] : [])));
+      expect(shared.length).toBeGreaterThan(0);
+      for (const [i, j] of shared) expect(a.waterY[i]).toBeCloseTo(b.waterY[j]);
+      // No bridge where they cross.
+      const [i] = shared[0];
+      for (const br of land.bridges) expect(dist(br.center, a.points[i])).toBeGreaterThan(10);
+    }
+  });
+
+  it('are all around it too, instead of the sea: the land does not go down to its edge, and nobody gets over it', () => {
+    const H = w.halfX;
+    for (let k = -H + 1; k < H; k += 5) {
+      for (const p of [{ x: k, z: -H + 1 }, { x: k, z: H - 1 }, { x: -H + 1, z: k }, { x: H - 1, z: k }]) {
+        expect(w.waterName(p)).toBe('canyon');
+        expect(w.isWater(p)).toBe(true);
+      }
+    }
+    // As high along the edge as further inland, on average.
+    const mean = (from: number, to: number) => {
+      let [sum, n] = [0, 0];
+      for (let x = -H; x < H; x += 3) {
+        for (let z = -H; z < H; z += 3) {
+          const p = { x, z };
+          if (w.inlandAt(p) < from || w.inlandAt(p) > to || w.streamDistAt(p) < STREAM_HALF_WIDTH * 5) continue;
+          sum += w.terrainAt(x, z);
+          n++;
+        }
+      }
+      return sum / n;
+    };
+    expect(Math.abs(mean(0, 40) - mean(60, 200))).toBeLessThan(2.5);
+  });
+
+  it('have more desert on the far side, out of reach', () => {
+    const [desert, wall] = farSide(w);
+    const far = middles(desert.geometry);
+    expect(far.length).toBeGreaterThan(1000);
+    for (const p of far) expect(w.shoreDist(p.x, p.z)).toBeLessThan(-20);
+    for (const side of [(p: { x: number; z: number }) => p.x < -w.halfX, (p: { x: number; z: number }) => p.x > w.halfX, (p: { x: number; z: number }) => p.z < -w.halfZ, (p: { x: number; z: number }) => p.z > w.halfZ]) {
+      expect(far.some(side)).toBe(true);
+    }
+    for (const mesh of [desert, wall]) for (const name of ['position', 'normal', 'color']) expect(mesh.geometry.getAttribute(name).array.every(Number.isFinite)).toBe(true);
   });
 });
 
@@ -94,7 +138,9 @@ describe('streams at the borders of the mixed world', () => {
       const fall = falls(w, kind, 5, 1)!;
       for (const p of middles(fall)) {
         expect(w.streamKindAt(p.x)).toBe('canyon');
-        expect(w.channelDistAt(p)).toBeLessThan(STREAM_HALF_WIDTH + 0.5);
+        // (Down a stream, or out of the sea into the canyon around Midland.)
+        const sea = kind === 'water' ? w.shoreDist(p.x, p.z) : Infinity;
+        expect(Math.min(w.channelDistAt(p) - STREAM_HALF_WIDTH, sea)).toBeLessThan(0.5);
       }
     }
   });

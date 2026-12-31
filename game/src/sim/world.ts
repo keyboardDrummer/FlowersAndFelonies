@@ -23,7 +23,7 @@ import {
 } from './zones';
 
 /**
- * A procedurally generated landscape: rolling hills, a small mountain in each zone where its streams spring, bridges over those,
+ * A procedurally generated landscape: rolling hills, a small mountain in each zone with streams of water or lava, where they spring, bridges over those,
  * boulders, groves of trees and bushes. The places of the games are picked from it
  * on the fly, so each game can happen somewhere else.
  *
@@ -56,8 +56,13 @@ export interface Mountain {
   turn: number;
 }
 
+/** Where the streams of a zone come from: its mountain, or in a zone with canyons just the spot where they cross. */
+interface Source extends Mountain {
+  bare: boolean;
+}
+
 export interface Stream {
-  /** Its course, from its spring on a mountain down to the sea, or to the stream it flows into. */
+  /** Its course, from its spring on a mountain down to the sea, or to the stream it flows into. (A canyon has no spring: it runs from edge to edge.) */
   points: Vec2[];
   /** Water surface height at each point. */
   waterY: number[];
@@ -151,6 +156,8 @@ const STRAIGHT = 60;
 /** Streams come down to the height of the sea (or of the stream they flow into) over this many meters, and no bridge stands closer to the shore than this. */
 const MOUTH = 45;
 const BRIDGE_INLAND = 12;
+/** Bridges keep this far from where two streams meet (meters). */
+const JUNCTION = 14;
 /** Land without a bridge to the rest gets one if it is bigger than this (square meters). */
 const CUT_OFF = 150;
 const BUCKET = 8;
@@ -176,13 +183,13 @@ export class World {
   private readonly heights: Float32Array;
   /** How far inland a sample is (meters; negative: in the sea). */
   private readonly inland: Float32Array;
-  /** Distance to the nearest stream's centerline (capped), per sample. The sea counts as a stream too: so far from its shore. */
+  /** Distance to the nearest stream's centerline (capped), per sample. The sea (or the canyon around the land) counts as a stream too: so far from its shore. */
   private readonly streamDist: Float32Array;
   /** The same for the streams alone (for drawing them). */
   private readonly channelDist: Float32Array;
   /** Water surface height of the nearest stream or the sea, per sample. */
   private readonly waterLevel: Float32Array;
-  /** One in each strip, in the same order. */
+  /** One in each strip, from west to east, but for those with canyons. */
   readonly mountains: Mountain[];
   readonly streams: Stream[] = [];
   readonly bridges: Bridge[] = [];
@@ -224,10 +231,11 @@ export class World {
     this.treeBuckets = new Buckets(this.sizeX, this.sizeZ);
     this.noise = new ValueNoise(rng);
     this.detail = new ValueNoise(rng);
-    this.mountains = this.strips.map((_, k) => {
+    const sources = this.strips.map((z, k): Source => {
       const at = scale(fromHeading(rng.range(0, Math.PI * 2)), rng.range(MOUNTAIN_OFF[0], MOUNTAIN_OFF[1]) * this.halfZ);
-      return { center: add(this.middleOf(k), at), turn: rng.range(-0.7, 0.7) };
+      return { center: add(this.middleOf(k), at), turn: rng.range(-0.7, 0.7), bare: z.streams === 'canyon' };
     });
+    this.mountains = sources.filter((s) => !s.bare);
     this.heights = new Float32Array(this.nx * this.nz);
     this.inland = new Float32Array(this.nx * this.nz);
     this.streamDist = new Float32Array(this.nx * this.nz).fill(99);
@@ -239,7 +247,7 @@ export class World {
         this.heights[j * this.nx + i] = this.baseHeight(i - this.halfX, j - this.halfZ);
       }
     }
-    this.addStreams(rng);
+    this.addStreams(rng, sources);
     this.carveStreams();
     this.channelDist = this.streamDist.slice();
     this.addSea();
@@ -364,8 +372,8 @@ export class World {
     return noise.at(x / scale + ox, z / scale + oz);
   }
 
-  /** How far inland a spot is (meters; negative: in the sea). */
-  private shoreDist(x: number, z: number) {
+  /** How far inland a spot is (meters; negative: in the sea, or in the canyon that is around a zone with canyons). Also for spots past the edge of the map. */
+  shoreDist(x: number, z: number) {
     const r = Math.min(SHORE_CORNER, this.halfZ / 2);
     const qx = Math.abs(x) - (this.halfX - r);
     const qz = Math.abs(z) - (this.halfZ - r);
@@ -373,10 +381,35 @@ export class World {
     return edge - (SHORE[0] + ((SHORE[1] - SHORE[0]) * (1 + this.bumps(this.noise, x, z, 28, 7, 53))) / 2);
   }
 
-  private baseHeight(x: number, z: number) {
+  /**
+   * How much the land at this x ends in the sea: 1, but 0 in a zone with canyons, which ends in a canyon instead. Next to another zone
+   * the edge of the land there comes down to the sea of that one.
+   */
+  seaShare(x: number): number {
+    const here = this.stripAt(v(x, 0));
+    const dry = (k: number) => this.strips[k]?.streams === 'canyon';
+    if (!dry(here)) return 1;
+    const off = x - this.middleOf(here).x;
+    const next = here + (off < 0 ? -1 : 1);
+    return !this.strips[next] || dry(next) ? 0 : 1 - smooth((this.stripWidth / 2 - Math.abs(off)) / (2 * ZONE_BLEND));
+  }
+
+  /** The hills by themselves, without mountains, streams or a shore. Also for spots past the edge of the map. */
+  hillsAt(x: number, z: number) {
     const bumps =
       this.bumps(this.noise, x, z, 90) * 11 + this.bumps(this.noise, x, z, 35, 17, -5) * 4 + this.bumps(this.detail, x, z, 9) * 0.5;
-    const h = (bumps < 0 ? bumps * 0.6 : bumps) * this.landAt(x).hills; // flatter valleys make meadows
+    return (bumps < 0 ? bumps * 0.6 : bumps) * this.landAt(x).hills; // flatter valleys make meadows
+  }
+
+  private baseHeight(x: number, z: number) {
+    const h = this.hillsAt(x, z);
+    const sea = this.seaShare(x);
+    // (To the edge of a canyon the land just goes on.)
+    return sea < 1 ? h + (this.shoreHeight(x, z, h) - h) * sea : this.shoreHeight(x, z, h);
+  }
+
+  /** The height of land that goes down to the sea, with hills of height h. */
+  private shoreHeight(x: number, z: number, h: number) {
     const far = this.shoreDist(x, z);
     if (far <= 0) return SEA + 0.3 + Math.max(-1, far / SEA_SLOPE) * 2.5;
     if (far < BEACH) return SEA + 0.3 + (h - SEA - 0.3) * smooth(far / BEACH);
@@ -395,13 +428,15 @@ export class World {
     return 0;
   }
 
-  /** The sea is a water like the streams: nobody walks into it, and nothing is built in it. */
+  /** The sea is a water like the streams: nobody walks into it, and nothing is built in it. So is the canyon around a zone with canyons. */
   private addSea() {
     for (let i = 0; i < this.inland.length; i++) {
       const d = this.inland[i] + STREAM_HALF_WIDTH;
       if (d >= this.streamDist[i]) continue;
       this.streamDist[i] = Math.max(0, d);
-      this.waterLevel[i] = SEA;
+      // (What falls into a canyon is gone at its edge.)
+      const edge = this.heights[i] + 0.1;
+      this.waterLevel[i] = edge + (SEA - edge) * this.seaShare((i % this.nx) - this.halfX);
     }
   }
 
@@ -409,45 +444,57 @@ export class World {
 
   /**
    * The streams spring on the mountains and flow north, south, east and west down to the sea: from a zone's mountain they cut its land in
-   * pieces of some size. Between two zones there is one stream instead of two: it flows from one mountain into a stream of the other.
+   * pieces of some size. Canyons do not spring anywhere: they cross in one spot, and run from edge to edge. Between two zones there is one stream instead of two: it flows from one mountain into a stream of the other.
    */
-  private addStreams(rng: Rng) {
+  private addStreams(rng: Rng, sources: Source[]) {
     const [north, south, east, west] = [v(0, -1), v(0, 1), v(1, 0), v(-1, 0)];
     const last = this.strips.length - 1;
-    const down = this.mountains.map((m) => [this.addStream(rng, m, north), this.addStream(rng, m, south)]);
-    this.addStream(rng, this.mountains[0], west);
-    this.addStream(rng, this.mountains[last], east);
+    const add = (s: Stream) => (this.streams.push(s), s);
+    /** Two streams from the same source, or one canyon through it. */
+    const both = (m: Source, a: Vec2, b: Vec2) => {
+      const [one, two] = [this.course(rng, m, a), this.course(rng, m, b)];
+      if (!m.bare) return [add(one), add(two)];
+      const all = add({ points: [...one.points.reverse(), ...two.points.slice(1)], waterY: [...one.waterY.reverse(), ...two.waterY.slice(1)] });
+      return [all, all];
+    };
+    const down = sources.map((m) => both(m, north, south));
+    if (!last) both(sources[0], west, east);
+    else {
+      add(this.course(rng, sources[0], west));
+      add(this.course(rng, sources[last], east));
+    }
     for (let k = 0; k < last; k++) {
       // Out of a zone with water or lava into the canyons of one without: there it falls over the edge.
       const from = this.strips[k].streams === 'canyon' ? k + 1 : k;
       const to = from === k ? k + 1 : k;
-      // Into the stream on this side of the other mountain, well away from that mountain.
-      const side = this.mountains[from].center.z < this.mountains[to].center.z ? 0 : 1;
-      this.addStream(rng, this.mountains[from], from === k ? east : west, { mountain: this.mountains[to], stream: down[to][side], z: side ? 60 : -60 });
+      // Into the stream on this side of the other source, well away from that.
+      const side = sources[from].center.z < sources[to].center.z ? 0 : 1;
+      add(this.course(rng, sources[from], from === k ? east : west, { source: sources[to], stream: down[to][side], z: side ? 60 : -60 }));
     }
   }
 
-  /** A stream from a mountain in a direction, meandering with a few waves, to the sea or `into` a stream of another mountain, `z` meters south of that one. */
-  private addStream(rng: Rng, m: Mountain, dir: Vec2, into?: { mountain: Mountain; stream: Stream; z: number }): Stream {
+  /** A stream from its source in a direction, meandering with a few waves, to the edge of the land or `into` a stream of another source, `z` meters south of that one. */
+  private course(rng: Rng, m: Source, dir: Vec2, into?: { source: Source; stream: Stream; z: number }): Stream {
+    const from = m.bare ? 0 : SPRING;
     const waves = [1, 2, 3, 5].map((k, i) => ({
       k,
       amp: [rng.range(12, 30), rng.range(6, 14), rng.range(3, 7), rng.range(1, 3)][i],
       phase: rng.range(0, Math.PI * 2),
     }));
     const side = v(Math.abs(dir.z), Math.abs(dir.x));
-    // How far it is to the other mountain, along the stream and sideways.
-    const far = into ? Math.abs(into.mountain.center.x - m.center.x) : Infinity;
-    const shift = into ? into.mountain.center.z + into.z - m.center.z : 0;
+    // How far it is to the other source, along the stream and sideways.
+    const far = into ? Math.abs(into.source.center.x - m.center.x) : Infinity;
+    const shift = into ? into.source.center.z + into.z - m.center.z : 0;
     const lateral = (a: number) => {
-      // (No bends at either end, so that it leaves its mountain and meets the other stream where it should.)
-      const free = smooth((a - SPRING) / STRAIGHT) * (into ? smooth((far - STRAIGHT - a) / STRAIGHT) : 1);
+      // (No bends at either end, so that it leaves its source and meets the other stream where it should.)
+      const free = smooth((a - from) / STRAIGHT) * (into ? smooth((far - STRAIGHT - a) / STRAIGHT) : 1);
       const bends = waves.reduce((sum, w) => sum + w.amp * Math.sin((2 * Math.PI * w.k * a) / this.stripWidth + w.phase), 0);
       return bends * free + (into ? shift * smooth((a - STRAIGHT) / (far - 2 * STRAIGHT)) : 0);
     };
     const points: Vec2[] = [];
     let end: number | undefined;
-    for (let a = SPRING; a < this.sizeX; a += STREAM_STEP) {
-      const turn = m.turn * (1 - smooth((a - SPRING) / STRAIGHT));
+    for (let a = from; a < this.sizeX; a += STREAM_STEP) {
+      const turn = m.turn * (1 - smooth((a - from) / STRAIGHT));
       const out = fromHeading(heading(dir) + turn);
       const q = add(m.center, add(scale(out, a), scale(side, lateral(a))));
       const meets = into ? into.stream.points.findIndex((p) => within(p, q, STREAM_STEP)) : -1;
@@ -462,15 +509,18 @@ export class World {
     }
     // The water follows the terrain, smoothed along the course and sunk into a channel, down to where it flows into.
     const raw = points.map((q) => this.baseHeight(q.x, q.z));
+    // (All that cross in one spot are as high there.)
+    const start = m.bare ? raw[0] - 1.2 : undefined;
     const waterY = points.map((q, i) => {
       let sum = 0;
       for (let k = i - 8; k <= i + 8; k++) sum += raw[Math.max(0, Math.min(raw.length - 1, k))];
-      const y = SEA + (sum / 17 - 1.2 - SEA) * smooth(this.shoreDist(q.x, q.z) / MOUTH);
+      const sea = this.seaShare(q.x) * (1 - smooth(this.shoreDist(q.x, q.z) / MOUTH));
+      let y = sum / 17 - 1.2;
+      y += (SEA - y) * sea;
+      if (start !== undefined) y = start + (y - start) * smooth((i * STREAM_STEP) / MOUTH);
       return end === undefined ? y : end + (y - end) * smooth(((points.length - 1 - i) * STREAM_STEP) / MOUTH);
     });
-    const stream = { points, waterY };
-    this.streams.push(stream);
-    return stream;
+    return { points, waterY };
   }
 
   private carveStreams() {
@@ -525,11 +575,13 @@ export class World {
 
   private addBridges(rng: Rng, s: Stream) {
     let walked = rng.range(20, 45);
-    // (Not right where it flows into another one, nor on the mountain: there you can walk around its spring.)
-    for (let i = 1; i < s.points.length - 5; i++) {
+    // (Not right where it meets another one, nor on the mountain: there you can walk around its spring.)
+    const others = this.streams.filter((o) => o !== s);
+    for (let i = 1; i < s.points.length - 1; i++) {
       walked += STREAM_STEP;
       const c = s.points[i];
       if (walked < this.landAt(c.x).bridgeEvery || this.inlandAt(c) < BRIDGE_INLAND || this.mountainAt(c) > 0) continue;
+      if (others.some((o) => o.points.some((p) => within(p, c, JUNCTION)))) continue;
       walked = rng.range(-10, 10);
       this.addBridge(s, i);
     }
@@ -726,7 +778,8 @@ export class World {
 
   /** What to call the water at p, for people to read. */
   waterName(p: Vec2): StreamKind | 'sea' {
-    return this.inlandAt(p) < 0.5 ? 'sea' : this.streamKindAt(p.x);
+    const kind = this.streamKindAt(p.x);
+    return kind !== 'canyon' && this.inlandAt(p) < 0.5 ? 'sea' : kind;
   }
 
   /** Water surface height at p (meaningful near streams). */

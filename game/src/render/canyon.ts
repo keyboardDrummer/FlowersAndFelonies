@@ -5,11 +5,14 @@
  * The land is cut open exactly along the line where the rules stop you, so nobody hangs over the edge or sinks into
  * it. From there the walls go down in layers of rock, each sticking out a little further than the one above, to a flat bottom.
  * Where the canyon meets a zone with water or lava, its stream falls over the edge.
+ *
+ * Such a zone has a canyon all around it too, instead of the sea. On its far side the desert goes on, where nobody can come.
  */
 import * as THREE from 'three';
 import { Rng } from '../sim/math';
-import { STREAM_HALF_WIDTH, World } from '../sim/world';
+import { SEA, STREAM_HALF_WIDTH, World } from '../sim/world';
 import type { StreamKind } from '../sim/zones';
+import { lookOf } from './zoneLooks';
 
 /** How far the bottom lies below the lowest edge of any canyon in the world: they are all this deep or deeper. */
 const DEPTH = 11;
@@ -20,6 +23,14 @@ const LAYERS = [0xc8683a, 0xe0975a, 0xa84e30, 0xd67f48, 0xefbf85, 0xb85a34];
 const FLOOR = 0xd9a066;
 /** How much of its light is left at the bottom. */
 const DARKEST = 0.3;
+
+/** How wide the canyon around the land is (meters). */
+const RIM = 26;
+/** The desert on its far side goes on for this far past the edge of the map, in squares this big: small near the map, and big ones further away. */
+const BEYOND = 300;
+const NEAR = 60;
+const SMALL = 2;
+const BIG = 16;
 
 interface Layer {
   top: number;
@@ -48,10 +59,113 @@ export const hasCanyons = (w: World) => w.strips.some((z) => z.streams === 'cany
  * The land's other attributes (normals, colours) are blended at the new points along the edge.
  */
 export function cutCanyons(w: World, land: THREE.BufferGeometry): THREE.Mesh {
+  const { walls, floor } = cut(land, (x, z) => nearSide(w, x, z), (x) => isCanyon(w, x));
+  for (const b of borders(w)) {
+    for (const { z0, z1 } of b.open) {
+      const end = (z: number): Edge => ({ x: b.x, y: w.terrainAt(b.x, z), z, inX: b.side, inZ: 0 });
+      walls.push([end(z0), end(z1)]);
+    }
+  }
+  return rockMesh(walls, floor, bottomOf(w));
+}
+
+/** How far a spot is from the edge of the nearest canyon, the one around the land included: positive on the land, negative in it. */
+const nearSide = (w: World, x: number, z: number) =>
+  Math.abs(x) < w.halfX && Math.abs(z) < w.halfZ ? w.streamDistAt({ x, z }) - STREAM_HALF_WIDTH : w.shoreDist(x, z);
+/** The same for the far side of the canyon around the land: positive beyond it. */
+const beyond = (w: World, x: number, z: number) => -w.shoreDist(x, z) - RIM;
+/** How high the desert is there: never lower than the sea of a zone beside it. */
+const beyondHeight = (w: World, x: number, z: number) => Math.max(1 + w.hillsAt(x, z) * 0.15, 4 + w.hillsAt(x, z));
+
+/** From a to b in small steps, and before and after that to `far` past them in big ones. */
+function steps(a: number, b: number, before: boolean, after: boolean): number[] {
+  const out: number[] = [];
+  if (before) for (let x = a - BEYOND; x < a - NEAR; x += BIG) out.push(x);
+  for (let x = before ? a - NEAR : a; x < (after ? b + NEAR : b); x += SMALL) out.push(x);
+  if (after) for (let x = b + NEAR; x < b + BEYOND; x += BIG) out.push(x);
+  else out.push(b);
+  return out;
+}
+
+/** The far side of the canyon around the zones that have one: the desert there, and the wall below it. */
+export function farSide(w: World): THREE.Mesh[] {
+  const look = lookOf(w.strips.find((z) => z.streams === 'canyon')!);
+  const sand = new THREE.Color(look.grass);
+  const layers = (look.desert?.layers ?? []).map((l) => new THREE.Color(l));
+  const rock = new THREE.Color(look.rock);
+  const last = w.strips.length - 1;
+  const zs = steps(-w.halfZ, w.halfZ, true, true);
+  const walls: [Edge, Edge][] = [];
+  const floor: number[][] = [];
+  const out: THREE.Mesh[] = [];
+  const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
+  const c = new THREE.Color();
+  w.strips.forEach((zone, k) => {
+    if (zone.streams !== 'canyon') return;
+    const middle = w.middleOf(k).x;
+    const xs = steps(middle - w.stripWidth / 2, middle + w.stripWidth / 2, k === 0, k === last);
+    const at: number[] = [];
+    const colors: number[] = [];
+    const index: number[] = [];
+    // (Only the points that are used: most of this grid is the land itself.)
+    const known = new Map<number, number>();
+    const point = (i: number, j: number) => {
+      const key = j * xs.length + i;
+      let n = known.get(key);
+      if (n === undefined) {
+        known.set(key, (n = at.length / 3));
+        const [x, z] = [xs[i], zs[j]];
+        const y = beyondHeight(w, x, z);
+        at.push(x, y, z);
+        c.copy(sand);
+        if (y > 2.5 && layers.length) c.lerp(layers[Math.floor(y / 0.9) % layers.length], 0.5 * Math.min(1, (y - 2.5) / 2));
+        c.lerp(rock, 0.85 * Math.exp(-Math.max(0, beyond(w, x, z)) / 1.2));
+        colors.push(c.r, c.g, c.b);
+      }
+      return n;
+    };
+    for (let j = 0; j + 1 < zs.length; j++) {
+      for (let i = 0; i + 1 < xs.length; i++) {
+        if ([[0, 0], [1, 0], [0, 1], [1, 1]].every(([a, b]) => w.shoreDist(xs[i + a], zs[j + b]) > -SHORE_FLOOR)) continue;
+        const [p, q, r, s] = [point(i, j), point(i, j + 1), point(i + 1, j), point(i + 1, j + 1)];
+        index.push(p, q, r, q, s, r);
+      }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(at, 3));
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+    geo.setIndex(index);
+    geo.computeVertexNormals();
+    const part = cut(geo, (x, z) => beyond(w, x, z), () => true);
+    walls.push(...part.walls);
+    floor.push(...part.floor);
+    out.push(new THREE.Mesh(geo, mat));
+  });
+  // Beside a zone with a sea it ends there in a cliff.
+  for (const b of borders(w)) {
+    const end = (z: number): Edge => ({ x: b.x, y: beyondHeight(w, b.x, z), z, inX: -b.side, inZ: 0 });
+    for (let j = 0; j + 1 < zs.length; j++) {
+      const [z0, z1] = [zs[j], zs[j + 1]];
+      const [d0, d1] = [beyond(w, b.x, z0), beyond(w, b.x, z1)];
+      if (d0 <= 0 && d1 <= 0) continue;
+      const z = z0 + ((z1 - z0) * d0) / (d0 - d1);
+      walls.push([end(d0 > 0 ? z0 : z), end(d1 > 0 ? z1 : z)]);
+    }
+  }
+  return [...out, rockMesh(walls, floor, bottomOf(w))];
+}
+/** Up to this far from the land, the bottom of the canyon around it is drawn with the land (see cutCanyons): the map goes on at least as far. */
+const SHORE_FLOOR = 4;
+
+/**
+ * Cuts out of a grid where `side` is negative, in the squares that start at an x that `here` says yes to. Gives the edges where it was cut,
+ * and all corners of what is open, for a floor.
+ */
+function cut(land: THREE.BufferGeometry, side: (x: number, z: number) => number, here: (x: number) => boolean): { walls: [Edge, Edge][]; floor: number[][] } {
   const pos = land.getAttribute('position') as THREE.BufferAttribute;
   const index = land.getIndex()!;
   const far = new Float32Array(pos.count);
-  for (let i = 0; i < pos.count; i++) far[i] = w.channelDistAt({ x: pos.getX(i), z: pos.getZ(i) }) - STREAM_HALF_WIDTH;
+  for (let i = 0; i < pos.count; i++) far[i] = side(pos.getX(i), pos.getZ(i));
 
   const names = Object.keys(land.attributes);
   const data = names.map((n) => Array.from(land.getAttribute(n).array));
@@ -79,7 +193,7 @@ export function cutCanyons(w: World, land: THREE.BufferGeometry): THREE.Mesh {
   for (let f = 0; f < index.count; f += 3) {
     const tri = [index.getX(f), index.getX(f + 1), index.getX(f + 2)];
     const open = tri.filter((i) => far[i] < 0).length;
-    if (!open || !isCanyon(w, Math.min(...tri.map((i) => pos.getX(i))))) {
+    if (!open || !here(Math.min(...tri.map((i) => pos.getX(i))))) {
       kept.push(...tri);
       continue;
     }
@@ -111,33 +225,27 @@ export function cutCanyons(w: World, land: THREE.BufferGeometry): THREE.Mesh {
     if (!e) {
       const [x, y, z] = [at[k * 3], at[k * 3 + 1], at[k * 3 + 2]];
       // Toward the middle: where the stream gets closer.
-      const dx = w.channelDistAt({ x: x - 0.5, z }) - w.channelDistAt({ x: x + 0.5, z });
-      const dz = w.channelDistAt({ x, z: z - 0.5 }) - w.channelDistAt({ x, z: z + 0.5 });
+      const dx = side(x - 0.5, z) - side(x + 0.5, z);
+      const dz = side(x, z - 0.5) - side(x, z + 0.5);
       const l = Math.hypot(dx, dz) || 1;
       edges.set(k, (e = { x, y, z, inX: dx / l, inZ: dz / l }));
     }
     return e;
   };
-  const walls: [Edge, Edge][] = cuts.map(([a, b]) => [edge(a), edge(b)]);
-  for (const b of borders(w)) {
-    for (const [z0, z1] of b.open) {
-      const end = (z: number): Edge => ({ x: b.x, y: w.terrainAt(b.x, z), z, inX: b.side, inZ: 0 });
-      walls.push([end(z0), end(z1)]);
-    }
-  }
-  return rockMesh(walls, floor.map((i) => [pos.getX(i), pos.getZ(i)]), bottomOf(w));
+  return { walls: cuts.map(([a, b]) => [edge(a), edge(b)]), floor: floor.map((i) => [pos.getX(i), pos.getZ(i)]) };
 }
 
 /** How high the bottom of the canyons lies: the same everywhere, so where two of them cross they meet. */
 function bottomOf(w: World): number {
-  let low = Infinity;
+  // (Below the sea too: it falls in, where there is one beside it.)
+  let low = SEA;
   for (const s of w.streams) s.points.forEach((p, i) => w.streamKindAt(p.x) === 'canyon' && (low = Math.min(low, s.waterY[i])));
   return low - DEPTH;
 }
 
 /** The walls below the edges, in layers, with the bottom. */
 function rockMesh(walls: [Edge, Edge][], floor: number[][], bottom: number): THREE.Mesh {
-  const highest = Math.max(bottom, ...walls.map(([a]) => a.y), ...walls.map(([, b]) => b.y)) + 0.1;
+  const highest = walls.reduce((most, [a, b]) => Math.max(most, a.y, b.y), bottom) + 0.1;
   const rng = new Rng(51);
   const layers: Layer[] = [];
   for (let top = highest, k = 0; top > bottom; k++) {
@@ -202,8 +310,16 @@ interface Border {
   side: 1 | -1;
   /** What flows on the other side. */
   kind: StreamKind;
-  /** Where streams cross the border, from z to z, in pieces of at most a meter. */
-  open: [number, number][];
+  /** Where streams and the sea cross the border, in pieces of at most a meter. */
+  open: Piece[];
+}
+
+/** From z to z along a border. */
+interface Piece {
+  z0: number;
+  z1: number;
+  /** Whether it is the sea that falls in here, and not a stream. */
+  sea: boolean;
 }
 
 /** The borders between a zone with canyons and one without. */
@@ -215,39 +331,45 @@ function borders(w: World): Border[] {
     const [west, east] = [w.streamKindAt(x - 0.5), w.streamKindAt(x + 0.5)];
     if ((west === 'canyon') === (east === 'canyon')) continue;
     const side = east === 'canyon' ? 1 : -1;
-    const open: [number, number][] = [];
-    for (let z = -w.halfZ; z < w.halfZ; z++) {
-      const a = STREAM_HALF_WIDTH - w.channelDistAt({ x, z });
-      const b = STREAM_HALF_WIDTH - w.channelDistAt({ x, z: z + 1 });
+    const open: Piece[] = [];
+    const depth = (z: number) => -Math.max(nearSide(w, x, z), beyond(w, x, z));
+    const far = w.halfZ + NEAR;
+    for (let z = -far; z < far; z++) {
+      const a = depth(z);
+      const b = depth(z + 1);
       if (a <= 0 && b <= 0) continue;
-      open.push([a > 0 ? z : z + a / (a - b), b > 0 ? z + 1 : z + a / (a - b)]);
+      open.push({ z0: a > 0 ? z : z + a / (a - b), z1: b > 0 ? z + 1 : z + a / (a - b), sea: w.shoreDist(x, z + 0.5) < 0 });
     }
     out.push({ x, side, kind: side > 0 ? west : east, open });
   }
   return out;
 }
 
-/** From where to where the stream at z crosses a border: all pieces that join up with the one that starts there. */
-function opening(b: Border, z: number): [number, number] {
-  let i = b.open.findIndex((o) => o[0] === z);
+/** From where to where the stream (or the sea) at a piece crosses a border: all pieces of it that join up with that one. */
+function opening(b: Border, piece: Piece): [number, number] {
+  let i = b.open.indexOf(piece);
   let j = i;
-  while (i > 0 && b.open[i - 1][1] === b.open[i][0]) i--;
-  while (j + 1 < b.open.length && b.open[j][1] === b.open[j + 1][0]) j++;
-  return [b.open[i][0], b.open[j][1]];
+  const joins = (p: Piece | undefined, q: Piece | undefined) => !!p && !!q && p.z1 === q.z0 && p.sea === q.sea;
+  while (joins(b.open[i - 1], b.open[i])) i--;
+  while (joins(b.open[j], b.open[j + 1])) j++;
+  return [b.open[i].z0, b.open[j].z1];
 }
 
 /**
  * Sheets of water or lava that fall into the canyons at the borders. Their texture runs up in v, in meters over `meters`, and
- * across in u, from 0 on one side of a stream to `across` on the other. Null when there are none.
+ * across in u, from 0 on one side of a stream to `across` on the other. With the water comes the sea, whatever is in the streams there. Null when there are none.
  */
 export function falls(w: World, kind: StreamKind, meters: number, across: number): THREE.BufferGeometry | null {
   const verts: number[] = [];
   const uv: number[] = [];
   const bottom = hasCanyons(w) ? bottomOf(w) : 0;
   for (const b of borders(w)) {
-    if (b.kind !== kind) continue;
-    for (const [z0, z1] of b.open) {
-      const [from, to] = opening(b, z0);
+    for (const piece of b.open) {
+      if ((piece.sea ? 'water' : b.kind) !== kind) continue;
+      const { z0, z1 } = piece;
+      const [from, to] = opening(b, piece);
+      // (The sea is many streams wide.)
+      const wide = piece.sea ? across * Math.max(1, Math.round((to - from) / (2 * STREAM_HALF_WIDTH))) : across;
       const top = (z: number) => w.waterLevelAt({ x: b.x, z });
       // It bends over the edge, and falls a little way out from the wall.
       const steps = [[0, 0], [0.35, 0.12], [0.6, 0.6], [0.7, 1.6]];
@@ -256,7 +378,7 @@ export function falls(w: World, kind: StreamKind, meters: number, across: number
       for (let i = 1; i < p.length; i++) {
         for (const [x, y, z] of [p[i - 1], q[i - 1], p[i], q[i - 1], q[i], p[i]]) {
           verts.push(x, y, z);
-          uv.push(((z - from) / (to - from)) * across, y / meters);
+          uv.push(((z - from) / (to - from)) * wide, y / meters);
         }
       }
     }

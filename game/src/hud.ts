@@ -16,10 +16,10 @@ import { CRATE_LIES, crateName } from './sim/crates';
 import { stormPos, STORMS, STRIKE_RADIUS } from './sim/storm';
 import { BOOT_WORN_SECONDS, bootSpec } from './sim/boots';
 import {
+  edgeColor,
   lookOf,
   mapColorsAt,
   mountainOnMap,
-  seaColor,
 } from './render/zoneLooks';
 import {
   angleDiff,
@@ -1252,8 +1252,11 @@ export class Hud {
     const tx = (x: number) => size / 2 + (x - cx) * s;
     const tz = (z: number) => size / 2 + (z - cz) * s;
     ctx.clearRect(0, 0, size, size);
-    ctx.fillStyle = seaColor(w, cx);
-    ctx.fillRect(0, 0, size, size);
+    w.strips.forEach((zone, k) => {
+      const from = k ? tx(w.middleOf(k).x - w.stripWidth / 2) : 0;
+      ctx.fillStyle = edgeColor(zone);
+      if (from < size) ctx.fillRect(Math.max(0, from), 0, size, size);
+    });
     ctx.drawImage(this.terrain(), tx(-w.halfX), tz(-w.halfZ), w.sizeX * s, w.sizeZ * s);
 
     // Where the flocks of pigeons are now (a spot without one is not shown).

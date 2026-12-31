@@ -210,7 +210,7 @@ Each square is like that zone's own world, with the same land and 40 players, so
 
 There is no line where one zone ends and the next begins, and no rule that checks which zone you are in before allowing something. A zone is a place where the circumstances make a certain behavior worthwhile. The numbers above hold in the heart of each zone, and blend gradually in between.
 
-The world is an island. The zones are ordered by distance from the start: the warzone is the area furthest from it, and the average zone is everything in between.
+The world is an island, with the sea around it, but for Midland: that ends in a canyon all around it. The zones are ordered by distance from the start: the warzone is the area furthest from it, and the average zone is everything in between.
 
 Circumstances that create the zones:
 
