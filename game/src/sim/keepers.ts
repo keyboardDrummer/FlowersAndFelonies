@@ -353,11 +353,11 @@ export class Keeper {
     return sim.shacks.some((s) => s.kind === kind && s.owner >= 0 && within(s.pos, at, apart));
   }
 
-  /** The places around a square where a shop could stand. */
+  /** The places around a square where a shop could stand. (Whatever game is played there now: that moves on, and the shop stays.) */
   private slots(square: Vec2, from = 0): Vec2[] {
     const { sim } = this;
     const all = Array.from({ length: SLOTS }, (_, i) => wrap(add(square, scale(fromHeading(from + (i * Math.PI * 2) / SLOTS), SQUARE))));
-    return all.filter((c) => !sim.inArena(c) && !sim.spotProblem(c, 'melee'));
+    return all.filter((c) => !sim.spotProblem(c, 'melee'));
   }
 
   /** Looks for the best place for a shop: in its own village, in someone else's, or somewhere new. */
@@ -405,7 +405,7 @@ export class Keeper {
     // Two on every corner of a square that is there, beside the streets that roads come in by; otherwise wherever there is room.
     const hub = this.hub(square);
     const corners = hub ? [0, 1, 2, 3].flatMap((k) => [-CORNER, CORNER].map((a) => wrap(add(square, scale(fromHeading(hub.turn + Math.PI / 4 + (k * Math.PI) / 2 + a), SQUARE))))) : [];
-    const beside = corners.filter((c) => streetDist(hub!.pos, hub!.turn, c) >= SHOP_STREET && !sim.inArena(c) && !sim.spotProblem(c, kind));
+    const beside = corners.filter((c) => streetDist(hub!.pos, hub!.turn, c) >= SHOP_STREET && !sim.spotProblem(c, kind));
     const turned = beside.length ? beside : this.slots(square, rng.range(0, 1));
     const slots = turned.length ? turned : this.slots(square);
     // Next to the shops there are already, so the square fills up from one side.
@@ -508,7 +508,7 @@ export class Keeper {
     if (!home || me.coins < SHACK_COST + BALL_COST || !townAt(sim.shacks, home.square)) return false;
     if (sim.shacks.some((s) => s.kind === 'crystal' && within(s.pos, home.square, TOWN_REACH))) return false;
     const spots = Array.from({ length: SLOTS }, (_, i) => wrap(add(home.square, scale(fromHeading((i * Math.PI * 2) / SLOTS), BALL_OUT))));
-    const spot = spots.find((c) => !sim.inArena(c) && !sim.spotProblem(c, 'crystal'));
+    const spot = spots.find((c) => !sim.spotProblem(c, 'crystal'));
     if (!spot) return false;
     this.goBuild({ kind: 'crystal', turn: 0, fee: BOT_BALL_FEE }, spot, home.square);
     return true;

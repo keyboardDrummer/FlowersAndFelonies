@@ -52,6 +52,7 @@ import {
   SWORD_WINDUP,
   Totem,
 } from '../src/sim/sim';
+import { TOWN_REACH } from '../src/sim/shacks';
 import { isValidBuild } from '../src/sim/skills';
 import { World } from '../src/sim/world';
 import { ZONES } from '../src/sim/zones';
@@ -711,6 +712,38 @@ describe('keep-up', () => {
       expect(sim.world.blocked(f.arena.center)).toBe(false);
       expect(f.reserve).toBe(BALL_RESERVE);
       expect(f.balls).toEqual([]);
+    }
+  });
+
+  it('a post does not keep anyone from building, and makes way once its balls are down', () => {
+    const { sim, f, a, c } = field();
+    const post = { ...c };
+    serve(sim, f, a);
+    a.pos = v(c.x + 30, c.z);
+    sim.totems.length = sim.golfCourses.length = 0;
+    expect(sim.spotProblem(post, 'melee')).toBeNull();
+    sim.placeShack('melee', v(post.x + 5, post.z), 0, a);
+    sim.step(DT);
+    // The ball in the air is played out, but there are no more.
+    expect(f.balls.length).toBe(1);
+    expect(f.arena.center).toEqual(post);
+    a.pos = v(post.x + 1, post.z);
+    expect(sim.servable(a)).toBeUndefined();
+    for (let i = 0; i < 100 && f.balls.length; i++) sim.step(DT);
+    sim.step(DT);
+    expect(dist(f.arena.center, post)).toBeGreaterThan(TOWN_REACH - 5);
+    expect(f.reserve).toBe(BALL_RESERVE);
+    expect(sim.events.some((e) => e.type === 'post' && /made way/.test(e.text))).toBe(true);
+  });
+
+  it('posts settle away from shops and town squares', () => {
+    const { sim, a } = field();
+    const rng = new Rng(3);
+    for (let i = 0; i < 12; i++) sim.placeShack(i % 3 ? 'melee' : 'town', sim.world.findLand(rng, v(0, 0), 0, 120), 0, a);
+    sim.fields.length = sim.ranges.length = sim.crowns.length = 0;
+    for (let i = 0; i < 40; i++) {
+      const at = sim.findFieldSite(rng)!.center;
+      expect(Math.min(...sim.shacks.filter((s) => s.owner >= 0).map((s) => dist(s.pos, at)))).toBeGreaterThan(TOWN_REACH);
     }
   });
 

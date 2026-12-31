@@ -69,7 +69,7 @@ export class StableLead {
       const houses = sim.shacks.filter((s) => dist(s.pos, spot) < OPEN).length;
       return { spot, score: trees + 2 * wet + 3 * houses };
     }).sort((a, b) => a.score - b.score);
-    const best = spots.find(({ spot }) => !sim.inArena(spot) && !sim.spotProblem(spot, 'stable', me) && sim.canGetTo(me, spot));
+    const best = spots.find(({ spot }) => !sim.spotProblem(spot, 'stable', me) && sim.canGetTo(me, spot));
     return best && { spot: best.spot, square };
   }
 }
