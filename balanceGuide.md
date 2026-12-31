@@ -83,8 +83,8 @@ still to be confirmed or scrapped. Commands run in `game/`; `x.test.ts` means `n
 | G9 | In the bone curse, those caught early profit and those caught late lose, and most of those caught lose | decided | `node scripts/bone-curse.mjs 1,2,3,4,5,6,7,8` | Holds, less strongly (2026-12-30, bots, 32 short outbreaks): caught 1st to 3rd +54 coins on average, 4th to 7th −5, 8th to 12th −54, later −68. 23% profit, 24% break even, 54% lose. With the long outbreaks of before: +186, +77, +49 and −56. See *The bone curse* |
 | G10 | The bone curse takes at most 1% of the time players spend in the warzone | decided | `node scripts/bone-curse.mjs 1,2,3,4,5,6,7,8` (its last line, at the average `BONE_GAP`) | Holds (2026-12-30, bots, 32 outbreaks): 0.7%, counting time as a skeleton and time fighting one or running from it. In whole games (8 of 10 min, `activity-share.mjs warzone`) 0.7% as a skeleton; it was 14.0%. See *The bone curse* |
 | G11 | A cattle drive takes a crowd: three people bring few cows home, ten bring most | proposed | `cattle.test.ts` | Holds (2026-12-30, bots, 85 m to the town): 3 bring next to none of the 60, 6 most, 10 nearly all. In 8 full games of 30 minutes with 40 bots about 55 of 60 a herd (14 herds, the worst 38), 18 to 108 coins a bot-minute of driving. The first stable stood after 5 to 15 minutes |
-| G12 | Flower hunts are not crowded: at most 10% of the time that players pick is in a bloom with more than four of them | proposed | `node scripts/density.mjs start` | Holds, only just (2026-12-31, 20 games of 20 min): 9% (5 to 15% per game). It was 17% on the first island, and 4% before that. In Midland 8% (16% before the same changes) and in Frozen Hell 3% (12 games of 10 min each) |
-| G13 | Few games stand unplayed in the Meadows: a bloom at most 25% of the time, golf 35%, and a pigeon shoot or keep-up field 50% | proposed | `node scripts/density.mjs start` | **Not for pigeon shoots, and for keep-up nearly** (2026-12-31, 20 games of 20 min): 16% for blooms, 27% golf, 58% pigeon shoots, 51% keep-up. Herds of deer 71%, and 84% of the mushrooms burst unpicked. See *Player density* |
+| G12 | Flower hunts are not crowded: at most 10% of the time that players pick is in a bloom with more than four of them | proposed | `node scripts/density.mjs start` | Holds (2026-12-31, 16 games of 10 min): 7% (3 to 11% per game); 9% before bots liked pigeon shoots more. It was 17% on the first island, and 4% before that. In Midland 8% (16% before the same changes) and in Frozen Hell 3% (12 games of 10 min each) |
+| G13 | Few games stand unplayed in the Meadows: a bloom at most 25% of the time, golf 35%, and a pigeon shoot or keep-up field 50% | proposed | `node scripts/density.mjs start` | **Not for keep-up** (2026-12-31, 16 games of 10 min): 19% for blooms, 27% golf, 38% pigeon shoots (53% on the same seeds while flocks settled on the shore), 54% keep-up (47%). Herds of deer 69%. See *Player density* |
 
 ## Danger and death
 
@@ -126,7 +126,7 @@ How many players there are for each game. Decided: more players mean a bigger ma
 apart, so bots go less far for them and pick flowers instead, which are always a fixed walk away for them (`SEARCH_COST`). So **measure this after every change of the size of a map, its number of
 players or its games** (`node scripts/density.mjs start`). Meadows, bots, 12 to 20 games of 20 min after 4 min of warming up:
 
-| | 320 m, wraps around, 40 players | Island of 400 m, 40 players | **Island of 500 m, 60 players (now)** |
+| | 320 m, wraps around, 40 players | Island of 400 m, 40 players | **Island of 500 m, 60 players** (before the pigeon shoots moved, see below) |
 | --- | --- | --- | --- |
 | Pickers in a bloom, on average | 1.4 | 1.8 | 1.8 |
 | All players in a bloom, passers-by too | 2.2 | 2.8 | 2.7 |
@@ -144,6 +144,12 @@ players or its games** (`node scripts/density.mjs start`). Meadows, bots, 12 to 
   player too many in a bloom as 50 m instead of 25 (`BLOOM_CROWD_COST`). That gave 8%.
 - **Deer** were hard to find: a new herd comes as far from everyone as it can, and on an island that is the shore, some 90% of the way to the edge. Now it comes at least 50 m inland (`HERD_INLAND`), 60 m from everyone is far
   enough (`HERD_FAR`), and a herd that was chased to the shore wanders back. Herding teams still spend much of their time looking.
+- **Pigeon shoots** lay on the shore: a flock took the place furthest from the blooms, and that was within 60 m of the sea 70% of the time in the Meadows and nearly always in the other zones (44 and 52% of the land is). Now 30 m from
+  the blooms is far enough (`FLOCK_BLOOM_ROOM`), and all of its area is on land. That took them from 51 to 43% unplayed (8 games of 10 min), and liking them more (`PREFERENCE.shoot` 1.5 and 1.6 instead of 1.1 and 1.2) to 39%. With 2 and 2.2 it
+  was 35%, but then blooms stood empty 26% of the time.
+  On 8 other seeds a shoot was unplayed 36% of the time instead of 55, in Midland 35 instead of 71, and in Frozen Hell 37 instead of 50. Those players come from the other games: in Frozen Hell blooms went from 38 to 46%, golf from 33 to 41, coin magnets from 9 to 23.
+  About half of the bots carry a weapon or shield, and those never go for pigeons.
+- **"As far as possible from ..." leads to the shore.** Whatever picks a place that way needs a distance that is enough, and room from the sea.
 - **A second golf course** did not help: golf was as full, and the other games emptier.
 - What is left: with 15 places to play and three herds for 60 players, of whom about 14 pick flowers and 12 herd deer, some stand empty. Fewer pigeon shoots and keep-up fields would fill the others, but they would be further away. Not tried.
 - **The other zones** got the same bots. Dangerous : risky : safe is 23 : 22 : 56 in Midland and 45 : 20 : 35 in Frozen Hell (G7; 12 games of 10 min; on the island without these changes it was not measured), and
