@@ -31,7 +31,7 @@ const worlds = new Map<string, World>();
 
 /** Three towns with open ground around them. Crates only come when a test makes them. */
 function setup(zone = 'start') {
-  const world = worlds.get(zone) ?? new World(2, undefined, zoneOf(zone));
+  const world = worlds.get(zone) ?? new World(4, undefined, zoneOf(zone));
   worlds.set(zone, world);
   const sim = new Sim(world, 5, quiet);
   sim.crateEvery = 1e9;

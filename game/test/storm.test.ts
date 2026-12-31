@@ -38,9 +38,9 @@ const run = (sim: Sim, seconds: number) => {
 
 
 describe('storms', () => {
-  it('the start zone has two light ones and a big one, the others a big one', () => {
+  it('the start zone has two light ones and a big one, Midland one of each, and Frozen Hell a big one', () => {
     expect(new Sim(new World(5, undefined, zoneOf('start')), 6).storms.map((s) => s.kind)).toEqual(['light', 'light', 'big']);
-    expect(new Sim(new World(5, undefined, zoneOf('average')), 6).storms.map((s) => s.kind)).toEqual(['big']);
+    expect(new Sim(new World(5, undefined, zoneOf('average')), 6).storms.map((s) => s.kind)).toEqual(['light', 'big']);
     expect(new Sim(new World(5, undefined, zoneOf('warzone')), 6).storms.map((s) => s.kind)).toEqual(['big']);
     expect(new Sim(world, 6).storms.length).toBe(0);
   });
