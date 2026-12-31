@@ -6,6 +6,23 @@ import { World } from '../src/sim/world';
 
 const DT = 1 / 30;
 
+describe('every playtest', () => {
+  it('is the same again in the same game, and another one in another', () => {
+    const play = (seed: number) => {
+      const sim = new Sim(new World(11), seed, { storms: [] });
+      const test = startPlaytest('hovels', sim, { humanName: 'Me', humanSkills: { sight: 4, sixthSense: 4, running: 4 }, humanTag: null });
+      for (let t = 0; t < 20; t += DT) {
+        test.step(DT);
+        sim.step(DT);
+      }
+      return sim.players.map((p) => ({ name: p.name, pos: { ...p.pos }, coins: p.coins }));
+    };
+    const once = play(5);
+    expect(play(5)).toEqual(once);
+    expect(play(6)).not.toEqual(once);
+  });
+});
+
 describe('crouching playtest', () => {
   it('puts you among bots that sneak around a small patch, moving, keeping still and now and then standing up', () => {
     const sim = new Sim(new World(11), 5, { blooms: 2, shootSpots: 0, totems: { devil: 0, angel: 0, revive: 1 } });
