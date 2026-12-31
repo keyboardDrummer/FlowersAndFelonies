@@ -4,9 +4,13 @@ import { startPlaytest } from '../src/playtest';
 import { AIDirector } from '../src/sim/ai';
 import {
   COINS_PER_COW,
+  COW_CROWDS,
+  COW_HOME,
   COW_LIES,
+  COW_MINDS,
   COW_SIGHT,
   crossesFence,
+  drivable,
   DROVE_EVERY,
   DROVE_FIRST,
   DROVE_SIZE,
@@ -56,11 +60,11 @@ function open(sim: Sim, r: number): Vec2 {
   }
   throw new Error('no open ground');
 }
-/** Leaves one cow, at a spot. */
+/** Leaves one cow, at a spot: not a nervous one. */
 function oneCow(sim: Sim, at: Vec2) {
   sim.startDrove(0, [at, onMap(add(at, v(0, 90)))]);
   sim.cattle.splice(1);
-  Object.assign(sim.cattle[0], { pos: { ...at }, vel: v(0, 0) });
+  Object.assign(sim.cattle[0], { pos: { ...at }, vel: v(0, 0), nerves: null });
   return sim.cattle[0];
 }
 
@@ -203,7 +207,35 @@ describe('driving cows', () => {
     expect([minds('sword', east), minds('sword', -east)]).toEqual([true, false]);
   });
 
-  it('takes a crowd: three bots bring few cows home, ten bring most', () => {
+  it('breaks out for good when it is nervous and crowded, but not when people keep their distance', () => {
+    const push = (nerves: number | null, far: number) => {
+      const sim = game();
+      const at = open(sim, 14);
+      const cow = oneCow(sim, at);
+      cow.nerves = nerves;
+      const p = player(sim, at);
+      for (let i = 0; i < 60; i++) {
+        p.pos = onMap(add(cow.pos, v(far, 0)));
+        sim.step(DT);
+      }
+      return { sim, cow, p, moved: dist(cow.pos, at) };
+    };
+    const [near, far] = [COW_CROWDS - 1, (COW_CROWDS + COW_MINDS.walk) / 2];
+    expect(push(null, near).cow.state).toBe('roam');
+    const kept = push(1, far);
+    expect(kept.cow.state).toBe('roam');
+    expect(kept.moved).toBeGreaterThan(1);
+    const { sim, cow, p } = push(1, near);
+    expect(cow.state).toBe('wild');
+    // It does not come home anymore, even right by a stable.
+    p.pos = onMap(add(cow.pos, v(4, 0)));
+    const stable = sim.placeShack('stable', onMap(add(cow.pos, v(-6, 0))), 0);
+    sim.step(DT);
+    expect(dist(cow.pos, stable.pos)).toBeLessThan(COW_HOME);
+    expect([cow.state, sim.droves[0].home]).toEqual(['wild', 0]);
+  });
+
+  it('is hard: three bots bring few cows home, ten bring half on average, sometimes far fewer, and never all', () => {
     const drive = (n: number, seed: number) => {
       const sim = game(seed);
       const ai = new AIDirector(sim, seed);
@@ -211,26 +243,28 @@ describe('driving cows', () => {
       const at = sim.world.findLand(rng, v(0, 0), 0, 100);
       const way = fromHeading(rng.range(0, 6));
       const spots = [0, 60, 130].map((d) => sim.world.findLand(rng, onMap(add(at, scale(way, d))), 0, 6));
-      sim.startDrove(0, spots);
+      const drove = sim.startDrove(0, spots)!;
       const owner = player(sim, sim.world.findLand(rng, onMap(add(at, scale(v(way.z, -way.x), 85))), 0, 10));
       sim.placeShack('stable', owner.pos, 0, owner);
       for (const b of botProfiles(n)) {
         const p = sim.addPlayer({ name: b.name, color: b.color, skills: b.skills, pos: sim.world.findLand(rng, at, 14, 30) });
         ai.add(p, { ...b.personality, aggression: 0, teamwork: 1 });
       }
-      let home = 0;
       for (let t = 0; t < 300 && sim.droves.length; t += DT) {
-        home = sim.droves[0].home;
         ai.update(DT);
         sim.step(DT);
       }
-      return home;
+      return drove.home / DROVE_SIZE;
     };
-    const mean = (n: number) => [5, 6, 7, 8].map((s) => drive(n, s)).reduce((x, y) => x + y) / 4 / DROVE_SIZE;
-    const [few, many] = [mean(3), mean(10)];
-    console.log(`home with 3: ${few.toFixed(2)}, with 10: ${many.toFixed(2)}`);
+    const mean = (xs: number[]) => xs.reduce((x, y) => x + y) / xs.length;
+    const few = mean([5, 6, 7, 8].map((s) => drive(3, s)));
+    const many = Array.from({ length: 24 }, (_, i) => drive(10, i + 1));
+    console.log(`home with 3: ${few.toFixed(2)}, with 10: ${many.map((x) => x.toFixed(2)).join(' ')}`);
     expect(few).toBeLessThan(0.35);
-    expect(many).toBeGreaterThan(0.6);
+    expect(mean(many)).toBeGreaterThan(0.35);
+    expect(mean(many)).toBeLessThan(0.65);
+    expect(Math.min(...many)).toBeLessThan(0.35);
+    expect(Math.max(...many)).toBeLessThan(1);
   }, 120_000);
 });
 
@@ -376,9 +410,9 @@ describe('cattle on the screen', () => {
       sim.step(DT);
       // First with the binoculars on the herd, then on the ground next to it.
       if (run.me.ride && sim.cattle.length) Object.assign(run.me, { ride: { ...run.me.ride, spying: true }, facing: heading(sub(sim.cattle[0].pos, run.me.pos)) });
-      if (t > 100) run.me.ride = null;
-      const cows = sim.cattle.filter((c) => c.state !== 'home');
-      if (cows.length && t > 100) run.me.pos = onMap(add(middleOf(cows)!.pos, v(12, 0)));
+      if (t > 30) run.me.ride = null;
+      const cows = sim.cattle.filter(drivable);
+      if (cows.length && t > 30) run.me.pos = onMap(add(middleOf(cows)!.pos, v(12, 0)));
       const says = statusLine(sim, run.me).html.replace(/<[^>]*>/g, '');
       if (/^Cattle/.test(says)) seen.add(/blow the horn/.test(says) ? 'tower' : 'near');
     }

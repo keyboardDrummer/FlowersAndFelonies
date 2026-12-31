@@ -7,6 +7,7 @@ import {
   COW_BOLTS,
   COW_BRIDGE,
   COW_COPIES,
+  COW_CROWDS,
   COW_DRIVEN,
   COW_FOLLOW_DELAY,
   COW_FOLLOWS,
@@ -17,13 +18,16 @@ import {
   COW_LENGTH,
   COW_LIES,
   COW_MINDS,
+  COW_NERVES,
   COW_RADIUS,
   COW_ROAMS,
   COW_ROOM,
   COW_SCARE,
   COW_SIGHT,
   COW_STANDS,
+  COW_WILD,
   crossesFence,
+  drivable,
   Drove,
   DROVE_EVERY,
   DROVE_FIRST,
@@ -39,9 +43,12 @@ import {
   FENCE_SECONDS,
   HERD_AT_FLARE,
   KARMA_PER_COW,
+  NERVOUS,
   onFence,
   onHoof,
   TOWER_SEES,
+  WILD_NEAR,
+  WILD_SCARES,
 } from '../cattle';
 import {
   add,
@@ -176,9 +183,10 @@ export class CattleRules extends OnSim {
     const route = stops ?? this.droveStops(strip);
     const drove: Drove = { id: this.nextDroveId++, stops: route, since: this.time, town: null, home: 0, drovers: {}, owed: {} };
     const way = heading(sub(route[1], route[0]));
+    const nervous = rng.range(NERVOUS.min, NERVOUS.max);
     for (let i = 0; i < DROVE_SIZE; i++) {
       const pos = w.findLand(rng, route[0], 0, 11);
-      this.cattle.push({ id: this.nextCowId++, drove: drove.id, pos, vel: v(0, 0), facing: way, state: 'roam', at: 1, until: 0, pushed: -99 });
+      this.cattle.push({ id: this.nextCowId++, drove: drove.id, pos, vel: v(0, 0), facing: way, state: 'roam', at: 1, nerves: rng.next() < nervous ? rng.range(COW_NERVES.min, COW_NERVES.max) : null, until: 0, pushed: -99 });
     }
     this.droves.push(drove);
     return drove;
@@ -217,7 +225,7 @@ export class CattleRules extends OnSim {
         // (Not all at the same moment.)
         if (Math.floor((this.time + c.id * 0.017) / COW_THINKS) !== Math.floor((this.time - dt + c.id * 0.017) / COW_THINKS)) this.cowThinks(d, c, cows, tired ? [] : near, tired);
         this.moveCow(c, dt);
-        const stable = tired ? undefined : stables.find((s) => within(s.pos, c.pos, COW_HOME));
+        const stable = tired || !drivable(c) ? undefined : stables.find((s) => within(s.pos, c.pos, COW_HOME));
         if (stable) this.cowHome(d, c, stable);
         else if (c.at === d.stops.length - 1 && within(c.pos, d.stops[c.at], 9)) gone.add(c);
       }
@@ -233,8 +241,16 @@ export class CattleRules extends OnSim {
   /** Where a cow wants to go now. */
   private cowThinks(this: Sim, d: Drove, c: Cow, herd: Cow[], near: Player[], tired: boolean) {
     const { time } = this;
+    if (c.state === 'wild') {
+      // First off, out of the crowd; then on its way, whoever is there.
+      if (time < c.until) return;
+      c.vel = add(scale(c.vel, 0.55), scale(atMost1(this.wayFor(d, c)), COW_WILD * 0.45));
+      if (len(c.vel) > 0.2) c.facing = heading(c.vel);
+      return;
+    }
     let push = v(0, 0);
     let pushed = false;
+    let crowded = false;
     for (const p of near) {
       const off = sub(c.pos, p.pos);
       const far = len(off);
@@ -244,8 +260,13 @@ export class CattleRules extends OnSim {
       if (far >= minds) continue;
       push = add(push, scale(norm(off), 1.4 * (1 - far / minds) + 0.3));
       pushed = true;
+      if (far < COW_CROWDS) crowded = true;
       d.drovers[p.id] = time;
       if (runs && far < COW_BOLT_RANGE) this.cowBolts(c, off);
+    }
+    if (crowded && c.nerves) {
+      c.nerves = Math.max(0, c.nerves - COW_THINKS);
+      if (!c.nerves) return this.breakOut(c, herd);
     }
     if (c.state === 'bolt') {
       if (time < c.until) return;
@@ -286,6 +307,18 @@ export class CattleRules extends OnSim {
     if (len(vel) > 0.2) c.facing = heading(vel);
   }
 
+  /** A nervous cow has had enough: it runs out of the herd, and unsettles those around it. */
+  private breakOut(this: Sim, c: Cow, herd: Cow[]) {
+    const near = herd.filter((m) => m !== c && drivable(m) && within(m.pos, c.pos, WILD_NEAR));
+    // (Never all of their nerves: they do not all go at once.)
+    for (const m of near) if (m.nerves) m.nerves = Math.max(COW_THINKS, m.nerves - WILD_SCARES);
+    const off = near.reduce((sum, m) => add(sum, sub(c.pos, m.pos)), v(0, 0));
+    c.state = 'wild';
+    c.until = this.time + COW_BOLT_SECONDS;
+    c.facing = len(off) > 0.01 ? heading(off) : c.facing;
+    c.vel = scale(fromHeading(c.facing), COW_BOLTS);
+  }
+
   /** Which way it goes on by itself: downhill on the field of its next stop. */
   private wayFor(this: Sim, d: Drove, c: Cow): Vec2 {
     const last = d.stops.length - 1;
@@ -319,7 +352,7 @@ export class CattleRules extends OnSim {
 
   /** A cow that is scared runs, right through a fence. */
   cowBolts(this: Sim, c: Cow, away: Vec2) {
-    if (!onHoof(c)) return;
+    if (!drivable(c)) return;
     c.state = 'bolt';
     c.until = this.time + COW_BOLT_SECONDS;
     c.pushed = this.time;
@@ -392,7 +425,7 @@ export class CattleRules extends OnSim {
       const on = onFence(f, pos);
       const crosses = crossesFence(f, from, pos);
       if (!crosses && dist(on, pos) >= COW_RADIUS) continue;
-      if (c.state === 'bolt') {
+      if (c.state === 'bolt' || c.state === 'wild') {
         this.fences.splice(i, 1);
         this.log('fence', 'A cow ran through a fence', 'bad', [], on);
         continue;

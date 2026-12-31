@@ -11,11 +11,11 @@ import type { AIDirector, BotBrain, Lean } from './ai';
 import { lean } from './ai';
 import {
   Cow,
+  drivable,
   Drove,
   groupsOf,
   HERD_AT_FLARE,
   middleOf,
-  onHoof,
 } from './cattle';
 import {
   add,
@@ -51,8 +51,8 @@ const ABOUT_CATTLE = /\b(cattle|cows?|herds?)\b/i;
 export const DROVERS_MIN = 6;
 export const DROVERS_WAIT = 75;
 const ALONG = 9;
-/** They stay this far outside the herd (meters), and the line reaches this far around to each side (radians). */
-const LINE_ROOM = 4;
+/** They stay this far outside the herd (meters): closer than is wise (see COW_CROWDS), so nervous cows break out and they never bring a whole herd home. And the line reaches this far around to each side (radians). */
+const LINE_ROOM = 3;
 const LINE_HALF = 1.95;
 /** Cows further than this from the middle, compared to most, have strayed (meters). */
 const STRAY = 9;
@@ -123,8 +123,10 @@ export class Drovers {
     const { sim } = this.ai;
     let drive = this.drives.get(d.id);
     if (!drive) this.drives.set(d.id, (drive = { members: new Set(), stable: null, path: [], pathAt: -99, since: sim.time, drives: false, asked: new Set(), told: new Set(), byHuman: false, seenAt: new Map() }));
-    const cows = sim.cattle.filter((c) => c.drove === d.id && onHoof(c));
+    const cows = sim.cattle.filter((c) => c.drove === d.id && drivable(c));
     const middle = middleOf(cows);
+    // (Those that broke out are lost: once only they are left, everyone goes back to what they were doing.)
+    if (!middle) for (const id of [...drive.members]) this.leave(drive, id);
     if (!middle || (!drive.members.size && !sim.stablesNear(middle.pos).length)) return;
     // The biggest group that is still together, and rather the one they were at: a herd that broke up they bring home group by group.
     let herd = cows;
