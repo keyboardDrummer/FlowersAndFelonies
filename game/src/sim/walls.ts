@@ -11,11 +11,11 @@ import {
   dot,
   fromHeading,
   heading,
+  onMap,
   scale,
   sub,
   Vec2,
   within,
-  wrap,
 } from './math';
 import { landBlocks } from './nav';
 import { Buckets, World } from './world';
@@ -86,7 +86,7 @@ export const wallHp = (gate: unknown) => (gate ? GATE_HP : WALL_HP);
 const isSpot = (p: unknown): p is Vec2 => Number.isFinite((p as Vec2 | undefined)?.x) && Number.isFinite((p as Vec2).z);
 /** To the hundredths that guests get, so that a piece is in the same place for everyone. */
 export const tidySpot = (p: Vec2): Vec2 => {
-  const w = wrap(p);
+  const w = onMap(p);
   return { x: Math.round(w.x * 100) / 100, z: Math.round(w.z * 100) / 100 };
 };
 
@@ -100,7 +100,7 @@ export function cleanWall(x: unknown): WallOrder | undefined {
 
 type Line = Pick<WallPiece, 'a' | 'b'>;
 
-export const wallMiddle = ({ a, b }: Line): Vec2 => wrap(add(a, scale(sub(b, a), 0.5)));
+export const wallMiddle = ({ a, b }: Line): Vec2 => onMap(add(a, scale(sub(b, a), 0.5)));
 /** The point of a piece closest to p. */
 export function closestOn({ a, b }: Line, p: Vec2): Vec2 {
   const ab = sub(b, a);

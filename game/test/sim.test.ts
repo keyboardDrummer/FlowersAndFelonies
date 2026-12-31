@@ -6,11 +6,11 @@ import {
   fromHeading,
   heading,
   norm,
+  onMap,
   Rng,
   scale,
   sub,
   v,
-  wrap,
 } from '../src/sim/math';
 import { NavGrid } from '../src/sim/nav';
 import { populate, worldOptionsFor } from '../src/sim/roster';
@@ -54,7 +54,7 @@ import {
 } from '../src/sim/sim';
 import { TOWN_REACH } from '../src/sim/shacks';
 import { isValidBuild } from '../src/sim/skills';
-import { World } from '../src/sim/world';
+import { SEA, World } from '../src/sim/world';
 import { ZONES } from '../src/sim/zones';
 import { Weapon } from '../src/sim/weapons';
 
@@ -467,72 +467,49 @@ describe('landscape', () => {
   });
 });
 
-describe('the map wraps around', () => {
+describe('the island', () => {
   const H = world.halfSize;
-  /** A row (z) where the land at the east and west edges is dry, open and fairly flat. */
-  function seamRow() {
-    for (let z = -H + 5; z < H - 5; z += 1) {
-      const pts = [-H + 0.5, -H + 3, -H + 8, H - 0.5, H - 3, H - 8].map((x) => v(x, z));
-      if (pts.some((p) => world.blocked(p) || world.obstaclesNear(p, 1.5).length > 0)) continue;
-      const hs = pts.map((p) => world.groundAt(p));
-      if (Math.max(...hs) - Math.min(...hs) < 1) return z;
-    }
-    throw new Error('no open land at the seam');
-  }
 
-  it('has no seam in the landscape', () => {
-    for (let k = -H; k < H; k += 7.3) {
-      expect(Math.abs(world.terrainAt(H - 0.001, k) - world.terrainAt(-H, k))).toBeLessThan(0.05);
-      expect(Math.abs(world.terrainAt(k, H - 0.001) - world.terrainAt(k, -H))).toBeLessThan(0.05);
-      expect(world.isWater(v(H - 0.001, k))).toBe(world.isWater(v(-H, k)));
+  it('has sea on every side, that nobody walks into', () => {
+    for (let k = -H; k <= H; k += 0.5) for (const p of [v(k, -H), v(k, H), v(-H, k), v(H, k)]) {
+      expect(world.blocked(p)).toBe(true);
+      expect(world.waterName(p)).toBe('sea');
     }
-    // Distances and directions take the short way across the edge.
-    expect(dist(v(H - 1, 0), v(-H + 1, 0))).toBeCloseTo(2);
-  });
-
-  it('walking off the east edge brings you back in from the west', () => {
     const sim = new Sim(world, 3);
-    const z = seamRow();
-    const p = sim.addPlayer({ name: 'A', color: 0, skills: build, pos: v(H - 2, z) });
-    p.input = { ...emptyInput(), move: v(1, 0) };
-    run(sim, 1.5);
-    expect(p.pos.x).toBeLessThan(-H + 6);
-    expect(p.pos.x).toBeGreaterThanOrEqual(-H);
-  });
-
-  it('a sword reaches someone just across the edge, and an arrow flies over it', () => {
-    const z = seamRow();
-    const sim = new Sim(world, 4);
-    const a = sim.addPlayer({ name: 'A', color: 0, skills: build, pos: v(H - 0.9, z) });
-    const b = sim.addPlayer({ name: 'B', color: 0, skills: build, pos: v(-H + 0.9, z) });
-    a.facing = Math.PI / 2; // east, toward B on the far side of the edge
-    giveQuest(sim, a, 'devil', 'sword');
-    a.input = { ...emptyInput(), use: true, aim: Math.PI / 2 };
-    sim.step(DT);
-    run(sim, SWORD_WINDUP + 0.05);
-    expect(b.ghost).toBe(true);
-
-    const s2 = new Sim(world, 4);
-    const archer = s2.addPlayer({ name: 'A', color: 0, skills: build, pos: v(H - 6, z) });
-    const target = s2.addPlayer({ name: 'B', color: 0, skills: build, pos: v(-H + 4, z) });
-    giveQuest(s2, archer, 'devil', 'bow');
-    archer.input = { ...emptyInput(), use: true, aim: Math.PI / 2, aimDist: 10 };
-    run(s2, BOW_DRAW + 0.05 + 10 / ARROW_SPEED + 0.3);
-    expect(target.ghost).toBe(true);
-  });
-
-  it('bots find their way across the edge', () => {
-    const z = seamRow();
-    const nav = new NavGrid(world);
-    const path = nav.findPath(v(H - 8, z), v(-H + 8, z));
-    expect(path).not.toBeNull();
-    let len = 0;
-    let prev = v(H - 8, z);
-    for (const p of path!) {
-      len += dist(prev, p);
-      prev = p;
+    for (const dir of [v(1, 0), v(-1, 0), v(0, 1), v(0, -1)]) {
+      const p = sim.addPlayer({ name: 'A', color: 0, skills: build, pos: sim.world.findLand(sim.rng, v(dir.x * (H - 40), dir.z * (H - 40)), 0, 10) });
+      p.input = { ...emptyInput(), move: dir };
+      run(sim, 15);
+      expect(world.inlandAt(p.pos)).toBeGreaterThan(0);
+      expect(world.isWater(p.pos)).toBe(false);
     }
-    expect(len).toBeLessThan(40); // the short way, not 300 m back across the map
+  });
+
+  it('lets no shot past its edge: arrows and people stay on the map', () => {
+    const sim = new Sim(world, 3);
+    const p = sim.addPlayer({ name: 'A', color: 0, skills: build, pos: v(0, 0) });
+    p.pos = v(H + 50, 0);
+    sim.step(DT);
+    expect(p.pos.x).toBeLessThanOrEqual(H);
+    // Distances are the plain ones, from one shore to the other.
+    expect(dist(v(H - 1, 0), v(-H + 1, 0))).toBe(2 * H - 2);
+  });
+
+  it('slopes down to the sea, and is in one piece: every place can be walked to', () => {
+    for (const seed of [1, 2, 3, 4, 5, 6]) {
+      const w = new World(seed);
+      const nav = new NavGrid(w);
+      const rng = new Rng(seed);
+      const from = w.spawnPoint;
+      let missed = 0;
+      for (let k = 0; k < 40; k++) if (!nav.findPath(from, w.findLand(rng, v(0, 0), 0, w.halfSize))) missed++;
+      // (But for a sliver of beach between the mouth of a stream and the sea.)
+      expect(missed).toBeLessThanOrEqual(1);
+      for (let k = -100; k <= 100; k += 10) if (!w.isWater(v(k, 0))) expect(w.terrainAt(k, 0)).toBeGreaterThan(-8);
+      let shore = 0;
+      while (!w.isWater(v(H - 60 + shore, 60)) && shore < 60) shore++;
+      if (w.waterName(v(H - 60 + shore, 60)) === 'sea') expect(Math.abs(w.terrainAt(H - 60 + shore, 60) - SEA)).toBeLessThan(1);
+    }
   });
 });
 
@@ -565,7 +542,7 @@ describe('AI players', () => {
     // Far enough not to see any flower itself.
     const bot = sim.addPlayer({ name: 'B', color: 0, skills: blind, pos: { ...f.pos } });
     for (let k = 0; k < 64; k++) {
-      const pos = wrap(add(f.pos, scale(fromHeading((k / 64) * Math.PI * 2), 33)));
+      const pos = onMap(add(f.pos, scale(fromHeading((k / 64) * Math.PI * 2), 33)));
       if (!sim.growingFlowers().some((x) => sim.canSee({ ...bot, pos }, x)) && !world.blocked(pos)) bot.pos = pos;
     }
     expect(sim.growingFlowers().some((x) => sim.canSee(bot, x))).toBe(false);

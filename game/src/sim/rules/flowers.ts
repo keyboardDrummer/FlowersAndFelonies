@@ -7,13 +7,13 @@ import {
   fromHeading,
   len,
   norm,
+  onMap,
   Rng,
   scale,
   sub,
   v,
   Vec2,
   within,
-  wrap,
 } from '../math';
 import { MUSHROOM_PICK_TIME } from '../mushrooms';
 import type { Sim, SimOptions } from '../sim';
@@ -265,7 +265,7 @@ export class FlowerRules extends OnSim {
   /** How far a trip goes through games: the room lacking, summed over points along the way. */
   tripCrowding(this: Sim, from: Vec2, to: Vec2): number {
     let sum = 0;
-    for (let k = 1; k <= 10; k++) sum += Math.max(0, -this.gameRoom(wrap(add(from, scale(sub(to, from), k / 10)))));
+    for (let k = 1; k <= 10; k++) sum += Math.max(0, -this.gameRoom(onMap(add(from, scale(sub(to, from), k / 10)))));
     return sum;
   }
 
@@ -298,7 +298,7 @@ export class FlowerRules extends OnSim {
       // Hemmed in by games: at least away from the blooms.
       best(30, away(blooms)) ??
       // No good place that way: just move off.
-      wrap(add(from, scale(norm((blooms.length ? blooms : near).reduce(add, v(0, 0))), 40)));
+      onMap(add(from, scale(norm((blooms.length ? blooms : near).reduce(add, v(0, 0))), 40)));
     b.from = from;
     b.leftAt = this.time;
     b.arrivesAt = this.time + Math.max(1, dist(b.from, b.to) / BLOOM_SPEED);
@@ -334,7 +334,7 @@ export class FlowerRules extends OnSim {
     // (The front reaches a bush only now and then, so it hides a flower in each one it can.)
     if (bushes.length && (atFront || rng.next() < HIDDEN_FLOWER_SHARE)) {
       const bush = rng.pick(bushes);
-      const at = wrap(add(bush.pos, scale(fromHeading(rng.range(0, Math.PI * 2)), rng.range(0, bush.radius * 0.4))));
+      const at = onMap(add(bush.pos, scale(fromHeading(rng.range(0, Math.PI * 2)), rng.range(0, bush.radius * 0.4))));
       if (!this.world.blocked(at) && !this.nearInteraction(at)) {
         pos = at;
         hidden = true;
@@ -355,7 +355,7 @@ export class FlowerRules extends OnSim {
   openSpot(this: Sim, spot: () => Vec2, flowers: Flower[]): Vec2 | undefined {
     const w = this.world;
     for (let attempt = 0; attempt < 40; attempt++) {
-      const p = wrap(spot());
+      const p = onMap(spot());
       if (w.blocked(p) || w.obstaclesNear(p, 0.8).length > 0) continue;
       if (w.bushesNear(p, 2).some((b) => dist(b.pos, p) < b.radius + 0.6)) continue;
       if (flowers.some((f) => dist(f.pos, p) < 2.5) || this.nearInteraction(p)) continue;

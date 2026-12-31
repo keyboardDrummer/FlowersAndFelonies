@@ -4,7 +4,7 @@ import {
   BotType,
   Personality,
 } from './ai';
-import { dist, Rng, v } from './math';
+import { dist, Rng } from './math';
 import { SHACK_COST } from './shacks';
 import { Player, Sim } from './sim';
 import { Wardrobe } from './cosmetics';
@@ -237,7 +237,7 @@ function handOutSavings(bots: Player[], rng: Rng) {
 
 /** Somewhere on dry land: in this strip of a mixed world, otherwise anywhere. */
 const landFor = (w: World, rng: Rng, strip: number) =>
-  w.mixed ? w.findLand(rng, v(strip * w.stripWidth, 0), 0, w.stripWidth * 0.7, strip) : w.findLand(rng, v(0, 0), 0, w.halfSize * 1.4);
+  w.findLand(rng, w.middleOf(strip), 0, w.halfSize, strip);
 
 export function populate(sim: Sim, ai: AIDirector, opts: SetupOptions): Player {
   const sp = sim.world.spawnPoint;

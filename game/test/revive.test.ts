@@ -55,7 +55,7 @@ describe('revival totems', () => {
   it('the map area sets how many: about one per (REVIVE_DISTANCE / 0.44)² of map', () => {
     const w = new World(7);
     const n = reviveTotemCount(w.sizeX * w.sizeZ);
-    expect(n).toBe(12);
+    expect(n).toBe(19);
     const sim = new Sim(w, 3);
     expect(sim.totems.filter((t) => t.kind === 'revive')).toHaveLength(n);
   });
@@ -89,7 +89,7 @@ describe('revival totems', () => {
     expect(b.ghost).toBe(false);
     expect(dist(t.pos, pos)).toBeGreaterThan(1);
     expect(t.readyAt).toBeGreaterThan(sim.time);
-    expect(t.charges).toBe(reviveCharges(18, 12, sim.reviveChargeFactor));
+    expect(t.charges).toBe(reviveCharges(18, 19, sim.reviveChargeFactor));
   });
 
   it('ghost bots walk to 1 or 2 revival totems on average, in a big crowd', { timeout: 240000 }, () => {

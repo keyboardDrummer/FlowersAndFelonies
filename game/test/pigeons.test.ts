@@ -131,7 +131,8 @@ describe('pigeon shoot', () => {
 
   it('a stone that goes wide leaves them be; a near miss scatters the flock', () => {
     const { sim, r, a } = setup();
-    const pg = perched(sim, r)[0];
+    // (The highest one: no others above it.)
+    const pg = perched(sim, r).reduce((x, y) => (y.y > x.y ? y : x));
     standNear(sim, a, pg, 10);
     // Four meters over its head: nothing happens.
     fire(sim, a, () => ({ ...aimAt(a, pg), aimY: pg.y + 4 }), SLING_DRAW + 1);

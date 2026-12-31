@@ -3,10 +3,10 @@ import { ById, settle } from '../src/sim/layout';
 import {
   dist,
   hypot,
+  mapSizeX,
   Rng,
   v,
   within,
-  wrapPeriodX,
 } from '../src/sim/math';
 import { Sim } from '../src/sim/sim';
 import { World } from '../src/sim/world';
@@ -42,12 +42,12 @@ describe('shortcuts', () => {
     }
   });
 
-  it('a game wraps around its own map, also when another world was made in between', () => {
+  it('a game keeps to the edges of its own map, also when another world was made in between', () => {
     const world = new World(7);
     const small = new World(5, 130);
     expect(small.sizeX).not.toBe(world.sizeX);
     new Sim(world, 3);
-    expect(wrapPeriodX()).toBe(world.sizeX);
+    expect(mapSizeX()).toBe(world.sizeX);
   });
 
   it('finds things by id like looking through the whole list, whatever comes and goes', () => {

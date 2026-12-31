@@ -53,13 +53,13 @@ import {
   isPos,
   len,
   norm,
+  onMap,
   Rng,
   scale,
   sub,
   v,
   Vec2,
   within,
-  wrap,
 } from '../math';
 import { WayField } from '../nav';
 import { Shack, shackBody } from '../shacks';
@@ -75,6 +75,8 @@ const COW_THINKS = 0.12;
 /** The stops of a drove across the land: this many, no closer to a town than this (meters). */
 const STOPS = 5;
 const STOP_ROOM = 35;
+/** The first and the last are this far from the edge of the map: the sea takes up the rest (meters). */
+const SHORE = 30;
 /** AI players strike only with no cow this close in front of them, and shoot only with none this far along the way (meters). */
 const BLOW_ROOM = 5;
 const SHOT_ROOM = 45;
@@ -182,12 +184,12 @@ export class CattleRules extends OnSim {
     return drove;
   }
 
-  /** From the north edge of a strip to the south edge, or the other way: past the towns, not through them. */
+  /** From the north shore of a strip to the south shore, or the other way: past the towns, not through them. */
   private droveStops(this: Sim, strip: number): Vec2[] {
     const { world: w, droveRng: rng } = this;
-    const H = w.halfZ - 12;
+    const H = w.halfZ - SHORE;
     const south = rng.next() < 0.5;
-    const middle = w.mixed ? strip * w.stripWidth : 0;
+    const middle = w.middleOf(strip).x;
     const towns = this.shacks.filter((s) => s.kind === 'town').map((s) => s.pos);
     return Array.from({ length: STOPS }, (_, i) => {
       const z = (-H + (2 * H * i) / (STOPS - 1)) * (south ? 1 : -1);
@@ -298,7 +300,7 @@ export class CattleRules extends OnSim {
   private roundWater(this: Sim, c: Cow, want: Vec2): Vec2 {
     const w = this.world;
     const way = norm(want);
-    const wet = [2, 4].some((k) => w.blocked(wrap(add(c.pos, scale(way, k)))));
+    const wet = [2, 4].some((k) => w.blocked(onMap(add(c.pos, scale(way, k)))));
     if (!wet || w.bridgeAt(c.pos)) return want;
     let to: Vec2 | undefined;
     let best = COW_BRIDGE;
@@ -306,7 +308,7 @@ export class CattleRules extends OnSim {
       if (!within(b.center, c.pos, COW_BRIDGE + b.length)) continue;
       // The end on this side.
       const side = dot(sub(c.pos, b.center), b.dir) >= 0 ? 1 : -1;
-      const end = wrap(add(b.center, scale(b.dir, (side * b.length) / 2)));
+      const end = onMap(add(b.center, scale(b.dir, (side * b.length) / 2)));
       const off = sub(end, c.pos);
       if (len(off) >= best || dot(norm(off), way) < -0.3 || -side * dot(b.dir, way) < 0) continue;
       best = len(off);
@@ -373,7 +375,7 @@ export class CattleRules extends OnSim {
     let to: Vec2 | undefined;
     for (const turn of [0, 0.7, -0.7, 1.4, -1.4, 2.2, -2.2, Math.PI]) {
       const [s, k] = [Math.sin(turn), Math.cos(turn)];
-      const p = wrap(add(c.pos, v(step.x * k + step.z * s, step.z * k - step.x * s)));
+      const p = onMap(add(c.pos, v(step.x * k + step.z * s, step.z * k - step.x * s)));
       if (w.blocked(p) && !w.blocked(c.pos)) continue;
       to = p;
       break;
@@ -397,7 +399,7 @@ export class CattleRules extends OnSim {
       }
       // Back to the side it came from.
       const off = sub(crosses ? from : pos, on);
-      pos = len(off) > 0.01 ? wrap(add(on, scale(norm(off), COW_RADIUS))) : from;
+      pos = len(off) > 0.01 ? onMap(add(on, scale(norm(off), COW_RADIUS))) : from;
     }
     // (Between two pieces that meet it might slip through.)
     if (this.fences.some((f) => within(f.a, pos, FENCE_LENGTH + 1) && crossesFence(f, from, pos))) pos = from;
@@ -407,7 +409,7 @@ export class CattleRules extends OnSim {
       if (len(off) >= r) continue;
       const side = norm(v(-c.vel.z, c.vel.x));
       const out = norm(add(off, scale(side, dot(off, side) >= 0 ? 0.2 : -0.2)));
-      pos = wrap(add(o.pos, scale(out, r)));
+      pos = onMap(add(o.pos, scale(out, r)));
     }
     c.pos = w.blocked(pos) && !w.blocked(from) ? from : pos;
   }
@@ -442,20 +444,20 @@ export class CattleRules extends OnSim {
     const way = fromHeading(p.facing);
     const at = add(p.pos, scale(way, FENCE_AHEAD));
     const half = scale(v(way.z, -way.x), FENCE_LENGTH / 2);
-    let [a, b] = [wrap(add(at, half)), wrap(sub(at, half))];
+    let [a, b] = [onMap(add(at, half)), onMap(sub(at, half))];
     const ends = this.fences.flatMap((f) => [f.a, f.b]);
     const join = (p: Vec2) => ends.filter((e) => within(e, p, FENCE_JOIN)).sort((x, y) => dist(x, p) - dist(y, p))[0];
     const [ja, jb] = [join(a), join(b)];
     if (ja && jb && ja !== jb && dist(ja, jb) > 1) [a, b] = [{ ...ja }, { ...jb }];
-    else if (ja && (!jb || dist(ja, a) <= dist(jb, b))) [a, b] = [{ ...ja }, wrap(add(ja, scale(norm(sub(b, ja)), FENCE_LENGTH)))];
-    else if (jb) [a, b] = [wrap(add(jb, scale(norm(sub(a, jb)), FENCE_LENGTH))), { ...jb }];
+    else if (ja && (!jb || dist(ja, a) <= dist(jb, b))) [a, b] = [{ ...ja }, onMap(add(ja, scale(norm(sub(b, ja)), FENCE_LENGTH)))];
+    else if (jb) [a, b] = [onMap(add(jb, scale(norm(sub(a, jb)), FENCE_LENGTH))), { ...jb }];
     return { a, b };
   }
 
   /** The piece of fence right in front of a player: they take that down instead. */
   fenceAhead(this: Sim, p: Player): Fence | undefined {
-    const at = wrap(add(p.pos, scale(fromHeading(p.facing), FENCE_AHEAD)));
-    return this.fences.find((f) => within(wrap(add(f.a, scale(sub(f.b, f.a), 0.5))), at, FENCE_SAME));
+    const at = onMap(add(p.pos, scale(fromHeading(p.facing), FENCE_AHEAD)));
+    return this.fences.find((f) => within(onMap(add(f.a, scale(sub(f.b, f.a), 0.5))), at, FENCE_SAME));
   }
 
   canFence(this: Sim, p: Player): boolean {

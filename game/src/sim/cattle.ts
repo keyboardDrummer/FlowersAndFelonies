@@ -15,8 +15,6 @@ import {
   sub,
   Vec2,
   within,
-  wrapDX,
-  wrapDZ,
 } from './math';
 
 export interface Cow {
@@ -145,15 +143,15 @@ export function crossesFence(f: Pick<Fence, 'a' | 'b'>, p: Vec2, q: Vec2): boole
   return at >= 0 && at <= 1;
 }
 
-/** The middle of some cows, on a map that wraps around, and how far the furthest is from it. */
+/** The middle of some cows, and how far the furthest is from it. */
 export function middleOf(cows: readonly { pos: Vec2 }[]): { pos: Vec2; reach: number } | undefined {
   if (!cows.length) return undefined;
   const o = cows[0].pos;
   let x = 0;
   let z = 0;
   for (const c of cows) {
-    x += wrapDX(c.pos.x - o.x);
-    z += wrapDZ(c.pos.z - o.z);
+    x += c.pos.x - o.x;
+    z += c.pos.z - o.z;
   }
   const pos = { x: o.x + x / cows.length, z: o.z + z / cows.length };
   return { pos, reach: Math.max(...cows.map((c) => dist(c.pos, pos))) };

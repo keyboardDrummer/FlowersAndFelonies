@@ -14,7 +14,7 @@ describe('the circle where lightning will strike', () => {
   /** The two meshes of the circle, when a bolt is coming down at `pos`. */
   const markAt = (pos: { x: number; z: number }) => {
     storm.strike = { ...storm.strike, pos, at: sim.time + 1 };
-    views.update([storm], sim.time, 0.03, (p) => p, (p) => world.groundAt(p), (p) => world.surfaceAt(p));
+    views.update([storm], sim.time, 0.03, (p) => world.groundAt(p), (p) => world.surfaceAt(p));
     const mark = views.movers()[1].object as THREE.Group;
     return mark.children as THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>[];
   };

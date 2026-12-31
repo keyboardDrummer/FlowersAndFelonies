@@ -6,11 +6,11 @@ import { toWire } from '../src/sync';
 import {
   add,
   dist,
+  onMap,
   Rng,
   scale,
   v,
   Vec2,
-  wrap,
 } from '../src/sim/math';
 import {
   planRoad,
@@ -50,7 +50,7 @@ function run(sim: Sim, p: Player, seconds: number, input: Partial<Player['input'
 function openPair(sim: Sim, d: number): [Vec2, Vec2] {
   for (let i = 0; i < 4000; i++) {
     const a = sim.findTotemSpot();
-    const b = wrap(add(a, v(d, 0)));
+    const b = onMap(add(a, v(d, 0)));
     if ([a, b].some((p) => world.obstaclesNear(p, 3).length || world.streamDistAt(p) < 6)) continue;
     const r = planRoad(world, { pos: a, turn: 0 }, { pos: b, turn: 0 });
     if (!r.problem && r.length < d + 1) return [a, b];
@@ -160,13 +160,13 @@ describe('roads', () => {
       if (r.problem) continue;
       built++;
       if (r.length > dist(a, b) * 1.05) bent++;
-      expect(dist(wrap(r.points[0]), a)).toBeLessThan(0.01);
-      expect(dist(wrap(r.points.at(-1)!), b)).toBeLessThan(0.01);
+      expect(dist(onMap(r.points[0]), a)).toBeLessThan(0.01);
+      expect(dist(onMap(r.points.at(-1)!), b)).toBeLessThan(0.01);
       let crossed = false;
       for (const p of r.points) {
-        expect(world.blocked(wrap(p))).toBe(false);
-        expect(world.obstaclesNear(wrap(p), 0.4)).toHaveLength(0);
-        if (world.isWater(wrap(p))) crossed = true;
+        expect(world.blocked(onMap(p))).toBe(false);
+        expect(world.obstaclesNear(onMap(p), 0.4)).toHaveLength(0);
+        if (world.isWater(onMap(p))) crossed = true;
       }
       if (crossed) bridged++;
     }
@@ -186,20 +186,19 @@ describe('roads', () => {
     expect(middle(0.6)).toBeGreaterThan(middle(0) + 1);
   });
 
-  it('run the same on a guest, across the edge of the map too', () => {
+  it('run the same on a guest', () => {
     const sim = new Sim(world, 5, quiet);
     let first: Shack | undefined;
     for (let z = -150; z < 150 && !first; z += 3) {
-      const [a, b] = [v(150.123, z + 0.456), v(-150.789, z + 0.321)];
+      const [a, b] = [v(50.123, z + 0.456), v(70.789, z + 0.321)];
       if (planRoad(world, { pos: a, turn: 1.234 }, { pos: b, turn: 0 }).problem) continue;
       first = sim.placeShack('waypoint', a, 1.23456);
       sim.placeShack('waypoint', b, 0.98765, undefined, [first.id]);
     }
     const [road] = sim.roads.roads;
-    expect(road.length).toBeLessThan(30);
     const copy = toWire(makeSnapshot(sim)) as unknown as { shacks: Shack[] };
     expect(new RoadNet(world).update(copy.shacks).roads[0].points).toEqual(road.points);
-    expect(sim.roads.on(v(-159.9, wrap(road.points[Math.floor(road.points.length / 2)]).z), 1)).toBe(true);
+    expect(sim.roads.on(road.points[Math.floor(road.points.length / 2)], 1)).toBe(true);
   });
 
   it('keep other buildings off them', () => {

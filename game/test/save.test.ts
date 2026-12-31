@@ -74,7 +74,7 @@ describe('a saved world', () => {
     const known = new Set([...Object.keys(LISTS), ...Object.keys(IDS), ...Object.keys(sim.counters()), ...KEPT, ...Object.keys(fine)]);
     // A new field that is not here: add it to `kept` in its rules if it matters when a world is opened again after a day, and to this list if not.
     expect(Object.keys(sim).filter((k) => !known.has(k))).toEqual([]);
-    expect(KEPT).toEqual(expect.arrayContaining(['nextCrateAt', 'herdBackAt', 'nextMushroomAt']));
+    expect(KEPT).toEqual(expect.arrayContaining(['crateWantedAt', 'crateWork', 'herdBackAt', 'nextMushroomAt']));
   });
 
   it('keeps shops, their upkeep and coins, and no time passes while it is closed', () => {

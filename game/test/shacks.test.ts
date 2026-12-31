@@ -311,6 +311,7 @@ describe('shack playtest', () => {
     const ai = new AIDirector(sim, 9);
     populate(sim, ai, { humanName: 'H', humanSkills: { sight: 4, sixthSense: 4, running: 4 }, bots: 39 });
     sim.storms.length = 0; // nothing burns down by itself
+    ai.hovels.on = false; // (A city, with many hovels, gets one of each kind however many there are.)
     const human = sim.players[0];
     const built = (kind: ShackKind) => sim.shacks.filter((s) => s.kind === kind && s.owner >= 0).length;
     const lose = (kind: ShackKind) => sim.shacks.splice(sim.shacks.findIndex((s) => s.kind === kind && s.owner >= 0 && s.owner !== human.id), 1);

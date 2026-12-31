@@ -75,7 +75,6 @@ export class WallView {
   constructor(
     scene: THREE.Scene,
     private readonly ground: (p: Vec2) => number,
-    private readonly near: (p: Vec2) => Vec2,
     private readonly zoneAt: (p: Vec2) => string,
   ) {
     this.stone = new Batch(scene, stoneMat);
@@ -95,7 +94,7 @@ export class WallView {
       this.drawn = key;
       this.from = { ...viewer };
       const seen = all.filter((w) => {
-        const at = this.near(w.a);
+        const at = w.a;
         return Math.hypot(at.x - viewer.x, at.z - viewer.z) < SEEN;
       });
       this.gates = seen.filter((w) => w.gate);
@@ -122,7 +121,7 @@ export class WallView {
   /** The stones of a piece: courses of blocks with battlements, or for a gate the posts and what lies across them. */
   private blocks(w: WallPiece | (WallOrder & { id: number; hp: number }), stone: THREE.Color): Block[] {
     const m = wallMiddle(w);
-    const at = this.near(m);
+    const at = m;
     const ab = sub(w.b, w.a);
     const length = dist(w.a, w.b);
     const way = scale(ab, 1 / length);
@@ -163,7 +162,7 @@ export class WallView {
   }
 
   private doors(g: WallPiece, swing: number): Block[] {
-    const at = this.near(wallMiddle(g));
+    const at = wallMiddle(g);
     const m = wallMiddle(g);
     const length = dist(g.a, g.b);
     const way = scale(sub(g.b, g.a), 1 / length);

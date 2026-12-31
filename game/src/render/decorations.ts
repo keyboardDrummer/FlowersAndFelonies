@@ -279,9 +279,8 @@ export class DecorView {
 
   constructor(
     private readonly scene: THREE.Scene,
-    /** The height of the ground, and the copy of a spot on the wrap-around map to draw at. */
+    /** The height of the ground. */
     private readonly ground: (p: Vec2) => number,
-    private readonly near: (p: Vec2) => Vec2,
   ) {}
 
   /** Call every frame. Returns those that broke since the last one. */
@@ -310,7 +309,7 @@ export class DecorView {
     this.popping = false;
     const by = new Map<DecorKind, { d: Decoration; at: Vec2; size: number }[]>();
     for (const { d, since } of this.known.values()) {
-      const at = this.near(d.pos);
+      const at = d.pos;
       if (Math.hypot(at.x - viewer.x, at.z - viewer.z) > SEEN) continue;
       const k = Math.min(1, (time - since) / POP);
       if (k < 1) this.popping = true;

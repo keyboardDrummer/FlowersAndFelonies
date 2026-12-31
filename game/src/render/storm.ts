@@ -86,18 +86,18 @@ export class StormViews {
   }
 
   /**
-   * Draws the storms. `near` gives the copy of a spot nearest the viewer, `ground` the ground's height there,
+   * Draws the storms. `ground` gives the ground's height at a spot,
    * and `surface` that of the ground or the water over it.
    */
   update(
     storms: Storm[], simTime: number, dt: number,
-    near: (p: Vec2) => Vec2, ground: (p: Vec2) => number, surface: (p: Vec2) => number,
+    ground: (p: Vec2) => number, surface: (p: Vec2) => number,
   ) {
     for (const s of storms) {
       let sv = this.views.get(s.id);
       if (!sv) this.views.set(s.id, (sv = this.make(s.kind)));
       const c = stormPos(s, simTime);
-      const at = near(c);
+      const at = c;
       // The cloud keeps its height smoothly, over hills and dales.
       const g = ground(c);
       sv.ground = sv.ground === null ? g : sv.ground + (g - sv.ground) * Math.min(1, dt * 0.8);
@@ -108,7 +108,7 @@ export class StormViews {
       sv.mark.visible = !!s.strike;
       if (s.strike) {
         const k = Math.min(1, Math.max(0, 1 - (s.strike.at - simTime) / STRIKE_WARNING));
-        const mp = near(s.strike.pos);
+        const mp = s.strike.pos;
         sv.mark.position.set(mp.x, surface(s.strike.pos), mp.z);
         const pulse = 0.5 + 0.5 * Math.sin(simTime * (10 + 30 * k));
         const [fill, ring] = sv.mark.children as THREE.Mesh[];
@@ -182,11 +182,11 @@ export class StormViews {
   }
 
   /** Draws the glass lying about. `time` is the clock that makes it sparkle; it blinks in its last seconds. */
-  glass(list: Glass[], simTime: number, time: number, near: (p: Vec2) => Vec2, ground: (p: Vec2) => number) {
+  glass(list: Glass[], simTime: number, time: number, ground: (p: Vec2) => number) {
     for (const g of list) {
       let view = this.glassViews.get(g.id);
       if (!view) this.glassViews.set(g.id, (view = this.makeGlass(g.id)));
-      const at = near(g.pos);
+      const at = g.pos;
       view.position.set(at.x, ground(g.pos), at.z);
       view.rotation.y = time * 0.6 + g.id;
       view.visible = g.until - simTime > 3 || Math.sin(time * 12) > -0.3;

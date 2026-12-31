@@ -13,15 +13,13 @@ import {
   heading,
   len,
   norm,
+  onMap,
   Rng,
   scale,
   sub,
   v,
   Vec2,
   within,
-  wrap,
-  wrapDX,
-  wrapDZ,
 } from './math';
 import {
   ARROW_SPEED,
@@ -285,12 +283,12 @@ const HUNTERS = 2;
 /** In a mixed world a devil or an angel goes after someone in another square only when they are this close (meters). */
 const BORDER_CHASE = 15;
 /** Socialites this close to each other can form a team. */
-const TEAM_RANGE = 130;
+const TEAM_RANGE = 162;
 /** Everyone this close to the meeting point: the team is complete and goes looking. Who is not there after TEAM_WAIT is left behind. */
 const TEAM_NEAR = 12;
 const TEAM_WAIT = 45;
 /** A team that finds no herd, or kills nothing, for this long breaks up. */
-const TEAM_PATIENCE = 120;
+const TEAM_PATIENCE = 150;
 /** A lone wolf goes after someone who angered it for this long (seconds) at most, and gives up on them this far away (meters). */
 const RAGE_SECONDS = 20;
 const RAGE_RANGE = 35;
@@ -802,6 +800,8 @@ export class BotBrain {
   /** Which towns get walls: the same for all bots of a game. */
   masonLead!: () => MasonLead;
   hovelLead!: () => HovelLead;
+  /** Whether a shop of this kind was lost around here a short while ago: its place is open to players first. */
+  leftOpen: (kind: ShackKind, at: Vec2) => boolean = () => false;
   stableLead!: () => StableLead;
   /** Tells the director at once where this bot now heads, so bots choosing at the same moment do not all flock to one spot. */
   headsFor: (from: Goal | null, to: Goal | null) => void = () => {};
@@ -3582,7 +3582,7 @@ export class BotBrain {
       if (!f || f.state !== 'growing' || dist(f.pos, p.pos) > 70) this.known.delete(id);
     }
     if (seen) {
-      this.clue = { pos: wrap(add(p.pos, scale(off, 1 / seen))), t: now };
+      this.clue = { pos: onMap(add(p.pos, scale(off, 1 / seen))), t: now };
       return;
     }
     if (this.clue && now - this.clue.t > CLUE_SECONDS) this.clue = null;
@@ -3662,7 +3662,7 @@ export class BotBrain {
     if (seen && seen.t > spot.hiddenAt && seen.t > trail.at) {
       // Off they went, that way: look further on.
       const speed = len(seen.vel);
-      trail = { pos: speed > 3 ? wrap(add(seen.pos, scale(seen.vel, CROWN_AHEAD / speed))) : seen.pos, at: seen.t };
+      trail = { pos: speed > 3 ? onMap(add(seen.pos, scale(seen.vel, CROWN_AHEAD / speed))) : seen.pos, at: seen.t };
     }
     const since = trail.at;
     // Still a long way off, or it was right there a moment ago: run.
@@ -3686,7 +3686,7 @@ export class BotBrain {
     if (d > CROWN_CIRCLE + 1) this.moveTo(input, at, d > 9 && p.stamina > 1.5 && !p.exhausted);
     else {
       const off = heading(sub(p.pos, at)) + 0.7 * hunt.way;
-      this.moveTo(input, wrap(add(at, scale(fromHeading(off), CROWN_CIRCLE))), false);
+      this.moveTo(input, onMap(add(at, scale(fromHeading(off), CROWN_CIRCLE))), false);
     }
     if (hunt.at && d < STARE_FROM) {
       hunt.from ??= now;
@@ -3953,7 +3953,7 @@ export class BotBrain {
   private chooseTarget(): { id: number; pos: Vec2 } | null {
     const sim = this.sim;
     const p = this.player;
-    const near = sim.players.filter((o) => o !== p && !o.ghost && Math.abs(wrapDX(o.pos.x - p.pos.x)) < 30 && Math.abs(wrapDZ(o.pos.z - p.pos.z)) < 30);
+    const near = sim.players.filter((o) => o !== p && !o.ghost && Math.abs(o.pos.x - p.pos.x) < 30 && Math.abs(o.pos.z - p.pos.z) < 30);
     let best: { id: number; pos: Vec2 } | null = null;
     let bestScore = Infinity;
     for (const [id, pos] of this.known) {
@@ -4017,7 +4017,7 @@ export class BotBrain {
       // To the outside of its middle.
       const m = wallMiddle(g);
       const out = norm(v(g.a.z - g.b.z, g.b.x - g.a.x));
-      const spots = [0, 0.25, -0.25, 0.45, -0.45].map((k) => wrap(add(add(m, scale(sub(g.b, g.a), k)), scale(out, Math.max(1.4, least + 0.5)))));
+      const spots = [0, 0.25, -0.25, 0.45, -0.45].map((k) => onMap(add(add(m, scale(sub(g.b, g.a), k)), scale(out, Math.max(1.4, least + 0.5)))));
       // (Not by way of moveTo: that comes back here for a spot it cannot get to.)
       this.walkTo(input, spots.find((s) => this.sim.canGetTo(p, s)) ?? spots[0], d > 12 && p.stamina > 1);
       return;
@@ -4238,6 +4238,7 @@ export class AIDirector {
     brain.makesContracts = () => this.contractsOn;
     brain.masonLead = () => this.masons;
     brain.hovelLead = () => this.hovels;
+    brain.leftOpen = (kind, at) => !!this.shackCounts.get(`${this.sim.world.stripAt(at)}:${kind}`)?.lost.length;
     brain.stableLead = () => this.stables;
     brain.onBuild = (kind) => {
       const k = strip();
@@ -4406,7 +4407,7 @@ export class AIDirector {
       if (!g.rally || !g.rallyFor || dist(g.rallyFor, g.intel.pos) > 8) {
         const from = members[0].pos;
         const dir = dist(from, g.intel.pos) > 1 ? norm(sub(from, g.intel.pos)) : v(1, 0);
-        g.rally = sim.world.findLand(this.rng, wrap(add(g.intel.pos, scale(dir, GANG_RALLY_DIST))), 0, 4);
+        g.rally = sim.world.findLand(this.rng, onMap(add(g.intel.pos, scale(dir, GANG_RALLY_DIST))), 0, 4);
         g.rallyFor = { ...g.intel.pos };
       }
       // Attack when the gang outnumbers them, or matches them after a long wait; regroup when it is outnumbered.
@@ -4624,7 +4625,7 @@ export class AIDirector {
   private teamMiddle(t: HerdTeam): Vec2 {
     const at = [...t.members].map((id) => this.sim.player(id)!.pos);
     if (!at.length) return t.at;
-    return wrap(add(at[0], scale(at.reduce((s, p) => add(s, sub(p, at[0])), v(0, 0)), 1 / at.length)));
+    return onMap(add(at[0], scale(at.reduce((s, p) => add(s, sub(p, at[0])), v(0, 0)), 1 / at.length)));
   }
 
   /** What the team does next: gather, search, make a circle around the herd, or close in on it. */
@@ -4659,11 +4660,11 @@ export class AIDirector {
       } else if (dist(middle, t.at) < 10) t.at = this.searchSpot(t);
       // Side by side, to see more of the land.
       const way = norm(sub(t.at, middle));
-      team.forEach((p, i) => t.orders.set(p.id, { to: wrap(add(t.at, scale(v(way.z, -way.x), (i - (team.length - 1) / 2) * TEAM_ABREAST))), sprint: false }));
+      team.forEach((p, i) => t.orders.set(p.id, { to: onMap(add(t.at, scale(v(way.z, -way.x), (i - (team.length - 1) / 2) * TEAM_ABREAST))), sprint: false }));
       return;
     }
     const last = t.intel?.herd === target[0].herd ? t.intel.pos : middle;
-    const focus = wrap(herdMiddle(target, last)!);
+    const focus = onMap(herdMiddle(target, last)!);
     t.intel = { herd: target[0].herd, pos: focus, t: sim.time };
     this.surround(t, team, target, focus);
   }
@@ -4705,7 +4706,7 @@ export class AIDirector {
       around.forEach(({ p, a }, i) => {
         if (!t.members.has(p.id)) return;
         if (p === catcher && tight) t.orders.set(p.id, { to: at, deer: prey!.id, sprint: true });
-        else t.orders.set(p.id, { to: wrap(add(at, scale(fromHeading(a + Math.max(-0.5, Math.min(0.5, angleDiff(even + i * step, a)))), Math.max(TEAM_TIGHT, dist(p.pos, at) - 3)))), sprint: false });
+        else t.orders.set(p.id, { to: onMap(add(at, scale(fromHeading(a + Math.max(-0.5, Math.min(0.5, angleDiff(even + i * step, a)))), Math.max(TEAM_TIGHT, dist(p.pos, at) - 3)))), sprint: false });
       });
       return;
     }
@@ -4717,7 +4718,7 @@ export class AIDirector {
       }
       const want = turn + i * step;
       if (t.phase === 'close') {
-        t.orders.set(p.id, { to: wrap(add(focus, scale(fromHeading(a), cornered.length ? 6 : 4))), sprint: false });
+        t.orders.set(p.id, { to: onMap(add(focus, scale(fromHeading(a), cornered.length ? 6 : 4))), sprint: false });
         return;
       }
       // Around the herd rather than through it.
@@ -4725,7 +4726,7 @@ export class AIDirector {
       const far = d > TEAM_RING + 12;
       const at = a + Math.max(-0.7, Math.min(0.7, off));
       const r = TEAM_RING + (Math.abs(off) > 0.7 ? 4 : 0);
-      t.orders.set(p.id, { to: wrap(add(focus, scale(fromHeading(at), r))), sprint: far || Math.abs(off) > 0.25 });
+      t.orders.set(p.id, { to: onMap(add(focus, scale(fromHeading(at), r))), sprint: far || Math.abs(off) > 0.25 });
     });
   }
 

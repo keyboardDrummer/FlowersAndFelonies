@@ -28,11 +28,11 @@ import {
   heading,
   isPos,
   len,
+  onMap,
   scale,
   sub,
   v,
   Vec2,
-  wrap,
 } from '../math';
 import { extraRoom, shackBody, TOWER_LADDER_SECONDS } from '../shacks';
 import { WALL_HALF } from '../walls';
@@ -127,7 +127,7 @@ export class BikeRules extends OnSim {
   freeSpotBy(this: Sim, pos: Vec2, r: number, facing: number): Vec2 {
     const solid = [...this.shacks.map((s) => ({ pos: shackBody(s).pos, r: 1.4 + extraRoom(s) })), ...this.totems.map((t) => ({ pos: t.pos, r: 1.4 }))];
     for (const turn of [0.5, -0.5, 0.75, -0.75, 0.25, -0.25, 1, 0]) {
-      const c = wrap(add(pos, scale(fromHeading(facing + turn * Math.PI), r)));
+      const c = onMap(add(pos, scale(fromHeading(facing + turn * Math.PI), r)));
       if (this.world.blocked(c) || this.world.obstaclesNear(c, PLAYER_RADIUS).length > 0 || this.wallNear(c, PLAYER_RADIUS + WALL_HALF) || this.wallBetween(pos, c)) continue;
       if (solid.some((o) => dist(o.pos, c) < o.r) || this.bikes.some((b) => b.speed === 0 && dist(b.pos, c) < 0.7)) continue;
       return c;
@@ -199,7 +199,7 @@ export class BikeRules extends OnSim {
     }
     const left = r.end - this.time;
     if (left > 0) {
-      p.pos = wrap(add(p.pos, scale(sub(seat, p.pos), Math.min(1, dt / left))));
+      p.pos = onMap(add(p.pos, scale(sub(seat, p.pos), Math.min(1, dt / left))));
       return;
     }
     p.pos = { ...seat };
@@ -232,7 +232,7 @@ export class BikeRules extends OnSim {
 
   /** Where the passenger of a bike sits. */
   backSeat(this: Sim, b: Bike): Vec2 {
-    return wrap(add(b.pos, scale(fromHeading(b.heading), -BIKE_SEAT_GAP)));
+    return onMap(add(b.pos, scale(fromHeading(b.heading), -BIKE_SEAT_GAP)));
   }
 
   /** After everyone moved: bikes go where their driver went and take the passenger along, and old ones fall apart. */
@@ -254,7 +254,7 @@ export class BikeRules extends OnSim {
       if (driver && driver.ride!.phase !== 'on') {
         // Riding into something takes the speed out.
         b.speed = Math.min(b.speed, (dist(b.pos, driver.pos) / dt) * 1.5 + BIKE_ACCEL * dt);
-        b.pos = wrap(driver.pos);
+        b.pos = onMap(driver.pos);
       } else b.speed = 0;
       if (passenger && passenger.ride!.phase !== 'on') {
         passenger.pos = this.backSeat(b);

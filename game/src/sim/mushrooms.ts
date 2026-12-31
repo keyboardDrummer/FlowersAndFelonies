@@ -9,10 +9,10 @@ import {
   add,
   dist,
   fromHeading,
+  onMap,
   Rng,
   scale,
   Vec2,
-  wrap,
 } from './math';
 import type { Skills } from './skills';
 import type { Tree } from './world';
@@ -71,7 +71,7 @@ export function mushroomSite(rng: Rng, trees: Tree[], ok: (p: Vec2) => boolean, 
   let bestD = -1;
   for (let i = 0; i < MUSHROOM_TRIES && trees.length; i++) {
     const t = rng.pick(trees);
-    const p = wrap(add(t.pos, scale(fromHeading(rng.range(0, Math.PI * 2)), t.trunkRadius + rng.range(0.7, MUSHROOM_TREE_GAP))));
+    const p = onMap(add(t.pos, scale(fromHeading(rng.range(0, Math.PI * 2)), t.trunkRadius + rng.range(0.7, MUSHROOM_TREE_GAP))));
     if (!ok(p)) continue;
     const d = Math.min(Infinity, ...avoid.map((q) => dist(p, q)));
     if (d >= room) return p;

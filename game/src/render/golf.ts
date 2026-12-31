@@ -230,13 +230,13 @@ export class GolfViews {
     pos.needsUpdate = col.needsUpdate = true;
   }
 
-  update(sim: Sim, me: Player, shot: GolfShot | null, near: (p: Vec2) => Vec2, camera: THREE.Camera, time: number) {
+  update(sim: Sim, me: Player, shot: GolfShot | null, camera: THREE.Camera, time: number) {
     const w = sim.world;
     for (const b of sim.golfBalls) {
       const owner = sim.player(b.owner);
       const color = owner?.color ?? 0xffffff;
       const bv = this.balls.get(b.id) ?? this.ballView(b, color, b.owner === me.id);
-      const at = near(b.pos);
+      const at = b.pos;
       const speed = Math.hypot(b.vel.x, b.vel.z);
       const far = dist(b.pos, me.pos);
       const shown = b.state === 'still' || b.state === 'moving';
@@ -270,11 +270,11 @@ export class GolfViews {
       bv.trail.geometry.dispose();
       this.balls.delete(id);
     }
-    this.drawAim(sim, me, shot, near);
+    this.drawAim(sim, me, shot);
   }
 
   /** While you swing back: dots along the way the ball will fly with the power so far, up to where it first comes down. */
-  private drawAim(sim: Sim, me: Player, shot: GolfShot | null, near: (p: Vec2) => Vec2) {
+  private drawAim(sim: Sim, me: Player, shot: GolfShot | null) {
     const ball = shot && sim.hittableBall(me);
     this.dots.visible = this.landing.visible = !!ball;
     if (!ball) return;
@@ -286,14 +286,14 @@ export class GolfViews {
     const n = this.dots.count;
     for (let i = 0; i < n; i++) {
       const p = path[Math.round(((i + 1) / n) * (path.length - 1))];
-      const at = near(p.pos);
+      const at = p.pos;
       const s = 0.7 + dist(p.pos, me.pos) * 0.045;
       m.makeScale(s, s, s).setPosition(at.x, p.y + GOLF_BALL_RADIUS, at.z);
       this.dots.setMatrixAt(i, m);
     }
     this.dots.instanceMatrix.needsUpdate = true;
     const end = path[path.length - 1];
-    const at = near(end.pos);
+    const at = end.pos;
     this.landing.visible = !putt;
     this.landing.position.set(at.x, sim.world.surfaceAt(end.pos) + 0.12, at.z);
     this.landing.scale.setScalar(1 + dist(end.pos, me.pos) * 0.03);
@@ -322,17 +322,17 @@ export class GolfViews {
   }
 
   /** The tees and flags. (Ghosts do not play, but they do see them.) */
-  drawCourses(sim: Sim, me: Player, near: (p: Vec2) => Vec2, camera: THREE.Camera, time: number) {
+  drawCourses(sim: Sim, me: Player, camera: THREE.Camera, time: number) {
     const y = (p: Vec2) => sim.world.groundAt(p);
     const playing = sim.golfBallOf(me)?.course;
-    this.drawFlags(sim.golfCourses.map((c) => ({ id: c.id, at: near(c.flag), y: y(c.flag), bright: playing === c.id })), camera, time);
+    this.drawFlags(sim.golfCourses.map((c) => ({ id: c.id, at: c.flag, y: y(c.flag), bright: playing === c.id })), camera, time);
     for (const c of sim.golfCourses) {
       let t = this.tees.get(c.id);
       if (!t) {
         this.tees.set(c.id, (t = buildTee()));
         this.scene.add(t.root);
       }
-      const at = near(c.tee);
+      const at = c.tee;
       t.root.position.set(at.x, y(c.tee), at.z);
       const d = Math.hypot(camera.position.x - at.x, camera.position.z - at.z);
       // The light at the tee shows where the next hole starts: only while you can still join. Then the flag's takes over.

@@ -9,12 +9,12 @@ import {
   dist,
   fromHeading,
   heading,
+  onMap,
   Rng,
   scale,
   sub,
   Vec2,
   within,
-  wrap,
 } from './math';
 import {
   chargeAt,
@@ -131,7 +131,7 @@ export class Golfer {
     this.atTee = null;
     // Its ball is in: it stays around the flag, where the next hole starts, out of the way of the others.
     if (ball.state === 'in') {
-      const spot = wrap(add(c.flag, scale(fromHeading(me.id * 2.4), 4.5)));
+      const spot = onMap(add(c.flag, scale(fromHeading(me.id * 2.4), 4.5)));
       this.spoil();
       return within(me.pos, spot, 1.5) || sim.world.blocked(spot) ? null : spot;
     }

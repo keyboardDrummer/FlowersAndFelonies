@@ -1,15 +1,17 @@
 /**
- * Crates of goods: what towns trade. A town makes something of its own, and puts it out on its square in crates. Whoever brings
- * one to the square of another town is paid there, more for a longer way: also when someone else carried it first. So a crate is
+ * Crates of goods: what towns trade. The hovels of a town make something of its own, and every town that it has a road to wants some
+ * of it: a crate is put out on the square only when there is both supply (hovels) and demand (such a town), and it is meant for that town.
+ * So a town in the middle, with roads to many others, has work for many hovels, and one at the edge for a few.
+ * Whoever brings the crate there is paid, more for a longer way: also when someone else carried it first. So a crate is
  * worth protecting, and worth robbing, and robbing one makes no new coins: it only changes who is paid (see rules/crates.ts).
  */
 import {
   add,
   dist,
   fromHeading,
+  onMap,
   scale,
   Vec2,
-  wrap,
 } from './math';
 import type { Shack } from './shacks';
 
@@ -21,6 +23,8 @@ export interface Crate {
   town: string;
   from: number;
   made: Vec2;
+  /** The town square (id) it is meant for: only that town buys it, unless it is gone by now. */
+  to: number;
   /** Where it lies (while someone carries it: where they picked it up). */
   pos: Vec2;
   /** Its place in the stack on the square; null once it was taken from there. */
@@ -34,11 +38,17 @@ export interface Crate {
 /** Coins for a crate brought this far as the crow flies (meters), before the zone's multiplier. Walking that takes about 24 s. */
 export const COINS_PER_CRATE = 60;
 export const CRATE_DISTANCE = 100;
-/** A town puts out a crate this often (seconds), if it has at least this many shops and there is another town to bring it to... */
+/** Every town that a town has a road to wants a crate of its goods this often (seconds)... */
 export const CRATE_EVERY = 60;
+/** ...and it takes this many hovels to make that many. */
+export const HOVELS_PER_CRATE = 4;
+/** Those who own the hovels of the town that made it are paid this part of what a crate brings, on top of that, when it is sold. */
+export const CRATE_MAKERS = 0.2;
+/** Only towns with at least this many shops trade. */
 export const CRATE_SHOPS = 2;
-/** ...and no more than this many wait there. */
-export const CRATE_STACK = 5;
+/** No more than this many wait on a square for the same town, and this many in all. */
+export const CRATES_WAIT = 2;
+export const CRATE_STACK = 10;
 /** You take a crate from this close (meters), and are paid for it this close to the middle of another town's square. */
 export const CRATE_REACH = 1.8;
 export const CRATE_DOOR = 4.5;
@@ -76,12 +86,17 @@ export function goodsOf(town: string, taken: readonly string[] = []): string {
   return GOODS[h % GOODS.length];
 }
 
-/** The stack on a square: three on the ground, and two on top of those. It stands across from the clock tower, between two roads. */
-const GROUND = 3;
-export const crateLevel = (slot: number) => (slot < GROUND ? 0 : 1);
+/** The stack on a square: four on the ground, three on top of those, and so on. It stands across from the clock tower, between two roads. */
+const ROWS = [4, 3, 2, 1];
+const placeOf = (slot: number) => {
+  let level = 0;
+  while (level < ROWS.length - 1 && slot >= ROWS[level]) slot -= ROWS[level++];
+  return { level, side: slot - (ROWS[level] - 1) / 2 };
+};
+export const crateLevel = (slot: number) => placeOf(slot).level;
 export function slotPos(square: Pick<Shack, 'pos' | 'turn'>, slot: number): Vec2 {
-  const side = slot < GROUND ? slot - 1 : slot - GROUND - 0.5;
-  return wrap(add(square.pos, scale(fromHeading(square.turn + Math.PI * 1.25 + side * 0.24), 2.8)));
+  const { side } = placeOf(slot);
+  return onMap(add(square.pos, scale(fromHeading(square.turn + Math.PI * 1.25 + side * 0.24), 2.8)));
 }
 
 /** What a crate pays at a spot, when this is what a full CRATE_DISTANCE pays there. */

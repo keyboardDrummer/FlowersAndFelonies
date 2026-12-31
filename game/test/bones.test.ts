@@ -30,7 +30,7 @@ function game() {
   const rng = new Rng(9);
   let at = w.spawnPoint;
   const free = (p: Vec2) => !w.blocked(p) && !w.obstaclesNear(p, 2).length;
-  for (let k = 0; k < 2000 && !Array.from({ length: 25 }, (_, i) => v(at.x + (i % 5) * 4 - 8, at.z + Math.floor(i / 5) * 4 - 8)).every(free); k++) at = w.findLand(rng, v(0, 0), 0, 200);
+  for (let k = 0; k < 2000 && !Array.from({ length: 25 }, (_, i) => v(at.x + (i % 5) * 4 - 8, at.z + Math.floor(i / 5) * 4 - 8)).every(free); k++) at = w.findLand(rng, v(0, 0), 0, 100);
   const c = sim.curses[0];
   let n = 0;
   const add = (x: number, z: number, coins = 500) => {

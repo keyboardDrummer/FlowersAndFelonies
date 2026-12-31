@@ -22,12 +22,12 @@ import {
   dist,
   fromHeading,
   heading,
+  onMap,
   Rng,
   scale,
   sub,
   v,
   Vec2,
-  wrap,
 } from '../src/sim/math';
 import { botProfiles } from '../src/sim/roster';
 import { towerRide } from '../src/sim/rules/lookouts';
@@ -58,7 +58,7 @@ function open(sim: Sim, r: number): Vec2 {
 }
 /** Leaves one cow, at a spot. */
 function oneCow(sim: Sim, at: Vec2) {
-  sim.startDrove(0, [at, wrap(add(at, v(0, 90)))]);
+  sim.startDrove(0, [at, onMap(add(at, v(0, 90)))]);
   sim.cattle.splice(1);
   Object.assign(sim.cattle[0], { pos: { ...at }, vel: v(0, 0) });
   return sim.cattle[0];
@@ -102,7 +102,7 @@ describe('a drove of cattle', () => {
     const w = new World(5, undefined, MIXED);
     const sim = new Sim(w, 5);
     const strip = [...sim.droveAt.keys()][0];
-    const at = (k: number) => w.findLand(new Rng(3), v(k * w.stripWidth, 0), 0, 40);
+    const at = (k: number) => w.findLand(new Rng(3), w.middleOf(k), 0, 40);
     const other = [0, 1, 2, 3].find((k) => k !== strip)!;
     expect(sim.spotProblem(at(other), 'stable')).toBe('no cattle come to this land');
     expect(sim.spotProblem(at(strip), 'stable')).not.toBe('no cattle come to this land');
@@ -133,11 +133,11 @@ describe('driving cows', () => {
     const sim = game();
     const at = open(sim, 14);
     const cow = oneCow(sim, at);
-    const p = player(sim, wrap(add(at, v(4, 0))));
+    const p = player(sim, onMap(add(at, v(4, 0))));
     for (let i = 0; i < 45; i++) sim.step(DT);
     expect(cow.state).toBe('roam');
     expect(sub(cow.pos, at).x).toBeLessThan(-1);
-    p.pos = wrap(add(cow.pos, v(4, 0)));
+    p.pos = onMap(add(cow.pos, v(4, 0)));
     for (let i = 0; i < 12 && cow.state === 'roam'; i++) {
       p.input = { ...emptyInput(), move: v(-1, 0), sprint: true };
       sim.step(DT);
@@ -148,11 +148,11 @@ describe('driving cows', () => {
   it('pays for every cow at a stable, shared by who drove it, and nothing for one that strays in', () => {
     const sim = game();
     const at = open(sim, 14);
-    const [a, b, owner] = [player(sim, wrap(add(at, v(4, 1)))), player(sim, wrap(add(at, v(4, -1)))), player(sim, wrap(add(at, v(60, 60))))];
+    const [a, b, owner] = [player(sim, onMap(add(at, v(4, 1)))), player(sim, onMap(add(at, v(4, -1)))), player(sim, onMap(add(at, v(60, 60))))];
     const had = [a, b, owner].map((p) => p.coins);
     oneCow(sim, at);
     a.ghost = b.ghost = true;
-    sim.placeShack('stable', wrap(add(at, v(-8, 0))), 0, owner);
+    sim.placeShack('stable', onMap(add(at, v(-8, 0))), 0, owner);
     sim.step(DT);
     expect(sim.cattle[0].state).toBe('roam');
     a.ghost = b.ghost = false;
@@ -165,23 +165,23 @@ describe('driving cows', () => {
     const sim = game();
     const at = open(sim, 14);
     const cow = oneCow(sim, at);
-    const p = player(sim, wrap(add(at, v(-3, 0))));
+    const p = player(sim, onMap(add(at, v(-3, 0))));
     p.coins = KARMA_PER_COW + 30;
-    const other = { ...cow, id: 900, pos: wrap(add(at, v(3, 1))), vel: v(0, 0) };
+    const other = { ...cow, id: 900, pos: onMap(add(at, v(3, 1))), vel: v(0, 0) };
     sim.cattle.push(other);
     const shoot = (extra: object) => {
-      sim.arrows.push({ id: 1, owner: p.id, pos: wrap(add(cow.pos, v(-0.5, 0))), y: sim.world.groundAt(cow.pos) + 1, dir: v(1, 0), vy: 0, traveled: 0, firedAt: sim.time, ...extra });
+      sim.arrows.push({ id: 1, owner: p.id, pos: onMap(add(cow.pos, v(-0.5, 0))), y: sim.world.groundAt(cow.pos) + 1, dir: v(1, 0), vy: 0, traveled: 0, firedAt: sim.time, ...extra });
       sim.step(DT);
     };
     shoot({ stone: true });
     expect([cow.state, p.coins]).toEqual(['bolt', KARMA_PER_COW + 30]);
     Object.assign(cow, { state: 'roam', pos: { ...at } });
-    Object.assign(other, { state: 'roam', pos: wrap(add(at, v(3, 1))) });
+    Object.assign(other, { state: 'roam', pos: onMap(add(at, v(3, 1))) });
     shoot({});
     expect([cow.state, other.state, p.coins]).toEqual(['dead', 'bolt', 30]);
     expect(sim.events.at(-1)).toMatchObject({ type: 'karma', text: `P killed a cow and lost karma: −${KARMA_PER_COW} coins`, involves: [p.id] });
     // The next takes what is left, and nothing below zero. A dead one costs nothing more.
-    other.pos = wrap(add(p.pos, v(1.5, 0)));
+    other.pos = onMap(add(p.pos, v(1.5, 0)));
     p.facing = Math.PI / 2;
     sim.strike(p);
     sim.strike(p);
@@ -195,11 +195,11 @@ describe('driving cows', () => {
     const sim = game();
     const at = open(sim, 14);
     oneCow(sim, at);
-    const p = player(sim, wrap(add(at, v(-10, 0))));
+    const p = player(sim, onMap(add(at, v(-10, 0))));
     const east = Math.PI / 2;
     const minds = (item: Player['item'], way: number) => ((p.item = item), sim.cowInTheWay(p, way));
     expect([minds('bow', east), minds('bow', -east), minds('sword', east), minds('slingshot', east)]).toEqual([true, false, false, false]);
-    p.pos = wrap(add(at, v(-3, 0)));
+    p.pos = onMap(add(at, v(-3, 0)));
     expect([minds('sword', east), minds('sword', -east)]).toEqual([true, false]);
   });
 
@@ -210,9 +210,9 @@ describe('driving cows', () => {
       const rng = new Rng(seed);
       const at = sim.world.findLand(rng, v(0, 0), 0, 100);
       const way = fromHeading(rng.range(0, 6));
-      const spots = [0, 60, 130].map((d) => sim.world.findLand(rng, wrap(add(at, scale(way, d))), 0, 6));
+      const spots = [0, 60, 130].map((d) => sim.world.findLand(rng, onMap(add(at, scale(way, d))), 0, 6));
       sim.startDrove(0, spots);
-      const owner = player(sim, sim.world.findLand(rng, wrap(add(at, scale(v(way.z, -way.x), 85))), 0, 10));
+      const owner = player(sim, sim.world.findLand(rng, onMap(add(at, scale(v(way.z, -way.x), 85))), 0, 10));
       sim.placeShack('stable', owner.pos, 0, owner);
       for (const b of botProfiles(n)) {
         const p = sim.addPlayer({ name: b.name, color: b.color, skills: b.skills, pos: sim.world.findLand(rng, at, 14, 30) });
@@ -245,12 +245,12 @@ describe('a guild and its herd', () => {
     sim.placeShack('stable', sim.world.findLand(new Rng(3), at, 25, 35), 0, me);
     sim.foundGuild(me, 'The Drovers');
     for (const b of botProfiles(12)) {
-      const p = sim.addPlayer({ name: b.name, color: b.color, skills: b.skills, pos: sim.world.findLand(new Rng(p7++), wrap(add(at, v(-110, 0))), 0, 15) });
+      const p = sim.addPlayer({ name: b.name, color: b.color, skills: b.skills, pos: sim.world.findLand(new Rng(p7++), onMap(add(at, v(-110, 0))), 0, 15) });
       p.guild = me.guild;
       ai.add(p, b.personality);
     }
-    const start = sim.world.findLand(new Rng(4), wrap(add(at, v(80, 0))), 0, 8);
-    const drove = sim.startDrove(0, [start, sim.world.findLand(new Rng(5), wrap(add(start, v(0, 90))), 0, 8)])!;
+    const start = sim.world.findLand(new Rng(4), onMap(add(at, v(80, 0))), 0, 8);
+    const drove = sim.startDrove(0, [start, sim.world.findLand(new Rng(5), onMap(add(start, v(0, 90))), 0, 8)])!;
     const run = (s: number) => {
       for (let t = 0; t < s; t += DT) ai.update(DT), sim.step(DT);
       return ai.brains.filter((b) => b.driving).length;
@@ -270,7 +270,7 @@ describe('a guild and its herd', () => {
 
   it('comes when the horn is blown at the herd, which the chat tells about', () => {
     const { sim, me, start, run } = guild();
-    const tower = sim.placeShack('watchtower', wrap(add(me.pos, v(6, 6))), 0, me);
+    const tower = sim.placeShack('watchtower', onMap(add(me.pos, v(6, 6))), 0, me);
     me.pos = { ...tower.pos };
     me.ride = { vehicle: towerRide(tower), seat: 'passenger', place: 0, phase: 'riding', start: 0, end: 0, spying: true };
     me.facing = heading(sub(start, me.pos));
@@ -281,7 +281,7 @@ describe('a guild and its herd', () => {
 
   it('is no reason for its captain to cry devils', () => {
     const { sim, me, start, run } = guild();
-    const tower = sim.placeShack('watchtower', wrap(add(me.pos, v(6, 6))), 0, me);
+    const tower = sim.placeShack('watchtower', onMap(add(me.pos, v(6, 6))), 0, me);
     me.pos = { ...tower.pos };
     me.ride = { vehicle: towerRide(tower), seat: 'passenger', place: 0, phase: 'riding', start: 0, end: 0, spying: true };
     me.facing = heading(sub(start, me.pos));
@@ -294,7 +294,7 @@ describe('a guild and its herd', () => {
 
   it('has AI players join the guild of the town where they do their shopping, but not people', () => {
     const { sim, me } = guild();
-    const shop = sim.placeShack('boots', wrap(add(me.pos, v(8, 0))), 0, me);
+    const shop = sim.placeShack('boots', onMap(add(me.pos, v(8, 0))), 0, me);
     const bot = player(sim, shop.pos);
     const human = sim.addPlayer({ name: 'H', color: 1, skills, pos: shop.pos, isHuman: true });
     for (const p of [bot, human]) sim.sideWith(p, shop);
@@ -307,7 +307,7 @@ describe('a guild and its herd', () => {
 describe('a herd that broke up', () => {
   it('is told apart in groups of cows that are close together, also over the edge of the map', () => {
     const w = new World(5, undefined, zoneOf('start'));
-    const at = (x: number, z: number) => ({ pos: wrap(v(x, z)) });
+    const at = (x: number, z: number) => ({ pos: onMap(v(x, z)) });
     const groups = groupsOf([at(0, 0), at(6, 0), at(60, 0), at(12, 0), at(66, 3), at(0, w.halfZ - 2), at(0, w.halfZ + 3)]);
     expect(groups.map((g) => g.length)).toEqual([3, 2, 2]);
     expect(groupsOf([])).toEqual([]);
@@ -328,7 +328,7 @@ describe('fences', () => {
     const p = player(sim, at);
     p.coins = 100;
     put(sim, p, at, 0);
-    put(sim, p, wrap(add(at, v(4.5, 0))), 0);
+    put(sim, p, onMap(add(at, v(4.5, 0))), 0);
     expect(p.coins).toBe(100 - 2 * FENCE_COST);
     const [f, g] = sim.fences;
     expect(Math.min(dist(f.a, g.b), dist(f.b, g.a))).toBeLessThan(0.01);
@@ -349,11 +349,11 @@ describe('fences', () => {
     const p = player(sim, at);
     p.coins = 100;
     // A line across the way the cow is pushed.
-    const line = [-8, -4, 0, 4, 8].map((x, i): Fence => ({ id: i + 1, a: wrap(add(at, v(-5, x - 2))), b: wrap(add(at, v(-5, x + 2))), until: 1e9 }));
+    const line = [-8, -4, 0, 4, 8].map((x, i): Fence => ({ id: i + 1, a: onMap(add(at, v(-5, x - 2))), b: onMap(add(at, v(-5, x + 2))), until: 1e9 }));
     sim.fences.push(...line);
     const cow = oneCow(sim, at);
     for (let i = 0; i < 120; i++) {
-      p.pos = wrap(add(cow.pos, v(4, 0)));
+      p.pos = onMap(add(cow.pos, v(4, 0)));
       const from = cow.pos;
       sim.step(DT);
       if (line.some((f) => crossesFence(f, from, cow.pos))) throw new Error('through the fence');
@@ -378,7 +378,7 @@ describe('cattle on the screen', () => {
       if (run.me.ride && sim.cattle.length) Object.assign(run.me, { ride: { ...run.me.ride, spying: true }, facing: heading(sub(sim.cattle[0].pos, run.me.pos)) });
       if (t > 100) run.me.ride = null;
       const cows = sim.cattle.filter((c) => c.state !== 'home');
-      if (cows.length && t > 100) run.me.pos = wrap(add(middleOf(cows)!.pos, v(12, 0)));
+      if (cows.length && t > 100) run.me.pos = onMap(add(middleOf(cows)!.pos, v(12, 0)));
       const says = statusLine(sim, run.me).html.replace(/<[^>]*>/g, '');
       if (/^Cattle/.test(says)) seen.add(/blow the horn/.test(says) ? 'tower' : 'near');
     }

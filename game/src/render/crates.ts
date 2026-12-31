@@ -50,9 +50,9 @@ export class CrateViews {
 
   /**
    * Call every frame. `body`: the body of a carrier the viewer sees, if they do, and how high the top of their head is. (A crate floating about would give away someone who
-   * hides.) `near`: the copy of a spot closest to the viewer, on a map that wraps around.
+   * hides.)
    */
-  update(crates: readonly Crate[], now: number, time: number, near: (p: Crate['pos']) => Crate['pos'], ground: (p: Crate['pos']) => number, body: (id: number) => { on: THREE.Object3D; top: number } | undefined) {
+  update(crates: readonly Crate[], now: number, time: number, ground: (p: Crate['pos']) => number, body: (id: number) => { on: THREE.Object3D; top: number } | undefined) {
     for (const c of crates) {
       let v = this.views.get(c.id);
       if (!v) {
@@ -72,7 +72,7 @@ export class CrateViews {
         b.on.getWorldQuaternion(mesh.quaternion);
         continue;
       }
-      const at = near(c.pos);
+      const at = c.pos;
       mesh.position.set(at.x, ground(c.pos) + HIGH / 2 + (c.slot === null ? 0 : crateLevel(c.slot) * HIGH), at.z);
       mesh.rotation.set(0, c.id * 2.4 * (c.slot === null ? 1 : 0.1), 0);
       // One that lies about blinks in its last seconds.

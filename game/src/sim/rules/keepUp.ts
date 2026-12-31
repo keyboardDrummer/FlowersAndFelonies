@@ -5,13 +5,12 @@ import {
   add,
   dist,
   fromHeading,
+  onMap,
   Rng,
   scale,
   sub,
-  v,
   Vec2,
   within,
-  wrap,
 } from '../math';
 import {
   extraRoom,
@@ -150,7 +149,7 @@ export class KeepUpRules extends OnSim {
     const c = f.arena.center;
     const from = { ...c };
     const y = this.world.groundAt(c) + 2.2;
-    const target = wrap(add(p.pos, scale(fromHeading(p.facing), BALL_TOSS_DIST)));
+    const target = onMap(add(p.pos, scale(fromHeading(p.facing), BALL_TOSS_DIST)));
     const ty = this.world.groundAt(target) + BALL_CATCH_HEIGHT;
     const T = BALL_TOSS_TIME;
     const ball: Ball = {
@@ -180,7 +179,7 @@ export class KeepUpRules extends OnSim {
   launch(this: Sim, b: Ball, from: Vec2, facing: number) {
     const dir = fromHeading(facing + this.rng.range(-BALL_SCATTER_ANGLE, BALL_SCATTER_ANGLE));
     const d = BALL_PASS_DIST * (1 + this.rng.range(-BALL_SCATTER_DIST, BALL_SCATTER_DIST));
-    const target = wrap(add(from, scale(dir, d)));
+    const target = onMap(add(from, scale(dir, d)));
     const ty = this.world.groundAt(target) + BALL_CATCH_HEIGHT;
     const T = BALL_FLIGHT * (d / BALL_PASS_DIST);
     b.pos = { ...from };
@@ -210,7 +209,7 @@ export class KeepUpRules extends OnSim {
   }
 
   stepBall(this: Sim, f: BallField, b: Ball, dt: number) {
-    b.pos = wrap(add(b.pos, scale(b.vel, dt)));
+    b.pos = onMap(add(b.pos, scale(b.vel, dt)));
     b.y += b.vy * dt - 0.5 * BALL_GRAVITY * dt * dt;
     b.vy -= BALL_GRAVITY * dt;
     // A falling ball touches the nearest player who may touch it and can reach it.
@@ -292,17 +291,13 @@ export class KeepUpRules extends OnSim {
   findFieldSite(this: Sim, rng: Rng, near?: Vec2, region?: number): Arena | null {
     const w = this.world;
     const r = BALL_FIELD_RADIUS;
-    const lim = w.halfSize - r - 8;
     for (let attempt = 0; attempt < 1500; attempt++) {
       const relax = attempt > 1000;
       const c =
         near && attempt < 500
           ? w.pointNear(rng, near, 25, 70, region)
-          : region === undefined
-            ? v(rng.range(-lim, lim), rng.range(-lim, lim))
-            : w.pointIn(rng, region);
-      // (Kept off the edge of a world of one zone, as it always was; a mixed world runs on past it.)
-      if (region === undefined && (Math.abs(c.x) > lim || Math.abs(c.z) > lim)) continue;
+          : w.pointIn(rng, region);
+      if (w.inlandAt(c) < r) continue;
       if (w.blocked(c) || w.streamDistAt(c) < r * 0.6 || this.shacks.some((s) => within(s.pos, c, isShop(s.kind) || s.kind === 'town' ? TOWN_REACH : SHACK_GAP + extraRoom(s)))) continue;
       if (w.obstaclesNear(c, relax ? 3 : 6).length > 0) continue;
       // A field is open grass: few bushes to run around.

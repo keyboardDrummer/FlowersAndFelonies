@@ -23,10 +23,19 @@ function run(sim: Sim, seconds: number, each?: () => void) {
   }
 }
 
+/** A spot with nothing in the way for some meters to the north. */
+function openSpot(w: World) {
+  const rng = new Rng(1);
+  for (;;) {
+    const p = w.findLand(rng, v(0, 0), 0, 50);
+    if ([0, 2, 4, 6, 8, 10].every((d) => !w.obstaclesNear(add(p, v(0, -d)), 1.5).length && !w.blocked(add(p, v(0, -d))) && Math.abs(w.groundAt(add(p, v(0, -d))) - w.groundAt(p)) < 1)) return p;
+  }
+}
+
 function setup(storms = 0) {
   const sim = new Sim(world, 3, { blooms: 0, storms: storms ? ['big'] : [] });
   for (const s of sim.storms) s.nextAt = Infinity;
-  const at = storms ? stormPos(sim.storms[0], sim.time) : sim.world.findLand(new Rng(1), v(0, 0), 0, 50);
+  const at = storms ? stormPos(sim.storms[0], sim.time) : openSpot(sim.world);
   const a = sim.addPlayer({ name: 'Ann', color: 0, skills, isHuman: true, pos: add(at, v(0, -8)) });
   const b = sim.addPlayer({ name: 'Ben', color: 0, skills, isHuman: true, pos: { ...at } });
   for (const p of [a, b]) p.safeUntil = 0;
