@@ -29,6 +29,7 @@ import {
 import { goodsCost, VILLAGE_LINK, villages } from '../src/sim/shops';
 import { type Crate, CRATE_MAKERS } from '../src/sim/crates';
 import { Player, Sim } from '../src/sim/sim';
+import { WAGON_PRICE } from '../src/sim/wagon';
 import { stormPos, STORMS } from '../src/sim/storm';
 import { WALL_TOTAL, wallMiddle } from '../src/sim/walls';
 import { World } from '../src/sim/world';
@@ -58,6 +59,7 @@ describe.runIf(env.VILLAGES)('villages in the start zone', () => {
     if (env.KITES === 'off') for (const b of ai.brains) b.kiter.on = false;
     if (env.DECOR === 'off') for (const b of ai.brains) b.decorator.on = false;
     if (env.CRATES === 'off') sim.crateEvery = Infinity;
+    if (env.WAGONS === 'off') for (const b of ai.brains) b.carter.on = false;
     if (env.ROADS === 'off') for (const b of ai.brains) b.keeper.roads = false;
     if (env.WALLS === 'bots') ai.masons.on = true;
     if (env.HOVELS === 'off') ai.hovels.on = false;
@@ -99,6 +101,18 @@ describe.runIf(env.VILLAGES)('villages in the start zone', () => {
       if (!crates.has(c.id)) crates.set(c.id, { by: p.id, since: sim.time });
       takeCrate(p, c);
     };
+    const loadCrate = sim.loadCrate.bind(sim);
+    sim.loadCrate = (p, c, b) => {
+      if (on && c.slot !== null) add('cratesTaken');
+      if (on) add('cratesLoaded');
+      if (!crates.has(c.id)) crates.set(c.id, { by: p.id, since: sim.time });
+      loadCrate(p, c, b);
+    };
+    const addWagon = sim.addWagon.bind(sim);
+    sim.addWagon = (...a) => {
+      if (on) add('wagons');
+      return addWagon(...a);
+    };
     const robbers = sim as unknown as { sellCrate: (p: Player, c: Crate, town: Shack) => void };
     const sellCrate = robbers.sellCrate.bind(sim);
     robbers.sellCrate = (p, c, town) => {
@@ -106,6 +120,10 @@ describe.runIf(env.VILLAGES)('villages in the start zone', () => {
       if (on && first && first.by !== p.id) add('cratesRobbed');
       if (on && first) add('crateSeconds', sim.time - first.since);
       crates.delete(c.id);
+      if (on && p.ride) {
+        add('cartSold');
+        add('cartCoins', sim.cratePay(c, town.pos));
+      }
       sellCrate(p, c, town);
     };
     const payMakers = sim.payMakers.bind(sim);
@@ -323,6 +341,7 @@ describe.runIf(env.VILLAGES)('villages in the start zone', () => {
           if (moves) add(`crews ${s.kind}`);
         }
         add('cratesWaiting', sim.crates.filter((c) => c.slot !== null).length / secs);
+        for (const b of ai.brains) if (b.mode === 'cart') add(b.carter.riding ? 'carting' : 'cartWalks', 1 / secs);
         for (const p of sim.players) {
           if (p.crate === null) continue;
           add('carriers', 1 / secs);
@@ -380,7 +399,7 @@ describe.runIf(env.VILLAGES)('villages in the start zone', () => {
     // (Over the whole game, warming up included.)
     for (const [k, x] of Object.entries(ai.packs.stats)) n[`pack ${k}`] = x;
     n.top = all[0] / Math.max(1, all.reduce((a, b) => a + b, 0));
-    console.log(`RESULT ${JSON.stringify({ ...n, minutes: secs / 60, cost: SHACK_COST, upkeep: (SHOP_UPKEEP * 60) / SHOP_UPKEEP_EVERY, hovelCost: HOVEL_COST, hovelUpkeep: (HOVEL_UPKEEP * 60) / HOVEL_UPKEEP_EVERY })}`);
+    console.log(`RESULT ${JSON.stringify({ ...n, minutes: secs / 60, cost: SHACK_COST, wagonCost: WAGON_PRICE, upkeep: (SHOP_UPKEEP * 60) / SHOP_UPKEEP_EVERY, hovelCost: HOVEL_COST, hovelUpkeep: (HOVEL_UPKEEP * 60) / HOVEL_UPKEEP_EVERY })}`);
     expect(n.shops).toBeGreaterThan(0);
   }, 900_000);
 });

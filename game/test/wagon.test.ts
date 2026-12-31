@@ -275,6 +275,69 @@ describe('the wagon', () => {
     }
   });
 
+  it('is bought by a bot when crates wait, driven round the towns, and left there when nothing is worth it', () => {
+    const { sim, ann, bea, home, away, put, wagon } = setup();
+    sim.removePlayer(bea.id);
+    sim.bikes.splice(sim.bikes.indexOf(wagon), 1);
+    ann.pos = add(away.pos, v(0, 25));
+    // Two towns that trade, with crates both ways.
+    for (const t of [home, away]) (['melee', 'boots'] as const).forEach((kind, i) => put(kind, add(t.pos, v(i ? 7 : -7, 0))));
+    home.links = [away.id];
+    put('vehicles', add(home.pos, v(0, 14))).owner = -1;
+    for (const [from, to] of [[home, away], [away, home]]) for (let i = 0; i < 2; i++) sim.makeCrate(from, to);
+    const pays = sim.crates.map((c) => sim.cratePay(c, sim.crateBuyers(c)[0].pos)).reduce((a, b) => a + b, 0);
+    const ai = new AIDirector(sim, 3);
+    const p = sim.addPlayer({ name: 'Bot', color: 0, skills, pos: add(home.pos, v(3, 11)) });
+    const brain = ai.add(p, { ...BOT_TYPES.hermit } as never);
+    brain.trader.on = false;
+    p.coins = 1000;
+    let earned = 0;
+    const award = sim.award.bind(sim);
+    sim.award = (q, coins) => {
+      if (q === p) earned += coins;
+      award(q, coins);
+    };
+    // (It wants to now: otherwise that is a matter of chance.)
+    let wants = false;
+    for (let i = 0; i < 60 && !wants; i++) wants = brain.carter.wants(true, true);
+    expect(wants).toBe(true);
+    let [most, rode] = [0, false];
+    for (let t = 0; t < 150 && sim.crates.length + (p.ride ? 1 : 0) > 0; t += DT) {
+      ai.update(DT);
+      sim.step(DT);
+      most = Math.max(most, sim.cargoOf(p).length);
+      rode ||= p.ride?.phase === 'riding';
+    }
+    expect([rode, most, sim.crates.length, p.ride]).toEqual([true, 2, 0, null]);
+    // (It may have bought boots, too.)
+    expect(earned).toBe(pays);
+    expect(sim.bikes).toHaveLength(1);
+  });
+
+  it('is left by a bot in danger with what is on it, and no more are bought than there is work for', () => {
+    const { sim, ann, home, away, put, wagon } = setup('average');
+    for (const t of [home, away]) (['melee', 'boots'] as const).forEach((kind, i) => put(kind, add(t.pos, v(i ? 7 : -7, 0))));
+    home.links = [away.id];
+    load(sim, ann, home, away, 2);
+    for (let i = 0; i < 2; i++) sim.makeCrate(home, away);
+    const ai = new AIDirector(sim, 3);
+    const p = sim.addPlayer({ name: 'Bot', color: 0, skills, pos: { ...ann.pos } });
+    const brain = ai.add(p, { ...BOT_TYPES.hermit } as never);
+    p.coins = 1000;
+    put('vehicles', add(home.pos, v(0, 14)));
+    // Two towns are work for one wagon, and Ann drives that.
+    getOn(sim, ann);
+    for (let i = 0; i < 100; i++) expect(brain.carter.wants(true, true)).toBe(false);
+    ann.ride = null;
+    p.ride = { vehicle: wagon.id, seat: 'driver', phase: 'riding', start: 0, end: 0 };
+    p.pos = { ...wagon.pos };
+    expect(brain.carter.riding).toBe(true);
+    const input = emptyInput();
+    brain.carter.getOff(input);
+    expect(input.mount).toBe(true);
+    expect(sim.cratesOn(wagon)).toHaveLength(2);
+  });
+
   it('stands ready in the playtest about trade', () => {
     const sim = new Sim(new World(11), 5, { blooms: 1, shootSpots: 0 });
     const { me } = startPlaytest('trade', sim, { humanName: 'Me', humanSkills: skills, humanTag: null });
