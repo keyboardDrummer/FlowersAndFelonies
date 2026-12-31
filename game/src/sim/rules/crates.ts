@@ -16,7 +16,7 @@ import {
   HOVELS_PER_CRATE,
   slotPos,
 } from '../crates';
-import { WAGON_REACH } from '../wagon';
+import { BIKE_REACH } from '../bike';
 import {
   dist,
   isPos,
@@ -71,7 +71,7 @@ export class CrateRules extends OnSim {
     if (!this.crates.length || p.ghost || p.bones || p.ride || p.crown || p.action || p.crate !== null || this.isStunned(p)) return undefined;
     let best: Crate | undefined;
     for (const c of this.crates)
-      if (c.carrier === null && within(p.pos, c.pos, c.wagon === null ? CRATE_REACH : WAGON_REACH) && (!best || takeFirst(c) > takeFirst(best)) && (c.wagon === null || !(this.crateHeld(c) || this.wallBetween(p.pos, c.pos)))) best = c;
+      if (c.carrier === null && within(p.pos, c.pos, c.wagon === null ? CRATE_REACH : BIKE_REACH) && (!best || takeFirst(c) > takeFirst(best)) && (c.wagon === null || !(this.crateHeld(c) || this.wallBetween(p.pos, c.pos)))) best = c;
     return best;
   }
 

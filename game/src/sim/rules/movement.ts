@@ -164,7 +164,8 @@ export class MovementRules extends OnSim {
       this.loadCrate(p, load, this.wagonOf(p)!);
       this.grabbing.add(p.id);
     } else if (input.interact && p.crate !== null && !this.grabbing.has(p.id)) {
-      const wagon = this.wagonBy(p);
+      // (Bots put theirs down to have their hands free, and come back for it.)
+      const wagon = p.isHuman ? this.wagonBy(p) : undefined;
       if (wagon) this.loadCrate(p, this.crateOf(p)!, wagon);
       else this.dropCrate(p, false);
       this.grabbing.add(p.id);

@@ -637,7 +637,7 @@ To the rules it is a kind of bike: X gets on and off, anyone can take it, and it
 | The guard | One more person can sit on the bench, and attack in any direction |
 | Loading | It takes 6 crates. From the bench, E loads one from within 3.5 m, a crate a press, while the wagon (nearly) stands still. On foot, E puts the crate you carry in a wagon within 3.5 m; getting on with a crate does that too |
 | Selling | Driven to within 4.5 m of the middle of a town square, all crates for that town are sold at once, and the driver is paid as much for each as on foot. The rest stay on |
-| Robbing | A stun does not make it lose anything. With nobody on the bench (the driver died or got off), anyone can take crates out, one at a time, or drive off with it |
+| Robbing | A stun does not make it lose anything. With nobody on the bench (the driver died or got off), anyone within 2 m can take crates out, one at a time, or drive off with it |
 | When it falls apart | Its crates lie on the ground for 60 s, for anyone |
 | Bots | They do not drive wagons. Outside the Meadows, bandits go after the driver of one with crates as after anyone with a crate, and take crates from a wagon that nobody sits on |
 

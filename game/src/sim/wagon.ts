@@ -11,7 +11,7 @@ export const WAGON_CRATES = 6;
 /** Top speed (m/s), and how fast it turns (radians per second). */
 export const WAGON_TOP = WALK_SPEED;
 export const WAGON_TURN = 1.6;
-/** From the wagon you load crates this close by, and on foot you put one in or take one out from this close (meters). */
+/** From the wagon you load crates this close by, and on foot you put one in from this close (meters). To take one out you stand next to it, as for getting on (BIKE_REACH). */
 export const WAGON_REACH = 3.5;
 /** The two on the bench sit this far from its middle (meters). */
 export const WAGON_SEAT_ASIDE = 0.33;

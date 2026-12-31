@@ -157,6 +157,10 @@ describe('the wagon', () => {
     // It does not disappear, as on the ground.
     run(sim, CRATE_LIES + 1);
     expect(sim.crates).toContain(c);
+    // Out again only from right next to it: E does other things in a town.
+    ann.pos = add(wagon.pos, v(0, 3));
+    expect(sim.takeableCrate(ann)).toBe(undefined);
+    ann.pos = add(wagon.pos, v(0, 1.8));
     press(sim, ann);
     expect([ann.crate, c.wagon]).toEqual([c.id, null]);
     // Getting on with a crate in the hands puts it in as well.
