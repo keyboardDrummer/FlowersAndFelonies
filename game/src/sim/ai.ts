@@ -452,7 +452,7 @@ export const PREFERENCE = {
   // Gathering flowers is quiet work: hermits like it most.
   hunt: { peaceful: { solo: 1.5, team: 1.1 }, aggressive: 1 },
   // A pigeon shoot is about aim, which the aggressive like a little more.
-  shoot: { peaceful: 1.1, aggressive: 1.2 },
+  shoot: { peaceful: 1.5, aggressive: 1.6 },
   // Hiding and seeking with the crown: every player for themselves, and sneaking suits hermits.
   // (With 0.5, it draws so many that 40% fewer seek nobility.)
   crown: { peaceful: { solo: 0.35, team: 0.25 }, aggressive: { solo: 0.35, team: 0.3 } },

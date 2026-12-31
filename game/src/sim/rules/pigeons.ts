@@ -21,7 +21,7 @@ import { isMelee } from '../weapons';
 import { Arena } from '../world';
 import { Arrow } from './combat';
 import { SLING_LEASH } from './duels';
-import { bloomPos } from './flowers';
+import { BLOOM_RADIUS, bloomPos } from './flowers';
 import { OnSim } from './onSim';
 import type { EndReason, Player } from './types';
 
@@ -33,6 +33,11 @@ export const FLOCK_STAY = 180;
 /** After a flock is gone, the next one comes this much later, at least this far away. */
 export const FLOCK_GAP = 20;
 export const FLOCK_MOVE_MIN = 120;
+/**
+ * A flock settles this far from the blooms if it can (meters between their edges). Further is no better: the furthest place
+ * of all is nearly always on the shore, where few players come.
+ */
+export const FLOCK_BLOOM_ROOM = 30;
 /** A stone or arrow that passes this close to a pigeon (a near miss) spooks it; one further off does not. */
 export const NEAR_MISS = 1.8;
 /** A spooked pigeon takes those sitting this close with it up into the sky (not the whole flock). */
@@ -607,8 +612,8 @@ export class PigeonRules extends OnSim {
   }
 
   /**
-   * A site for a hunt spot that keeps its distance from other game spots: of a few that would do, the one furthest
-   * from the blooms (blooms keep away from games; a flock moving on should not settle on top of one either).
+   * A site for a hunt spot that keeps its distance from other game spots: of a few that would do, the first with enough
+   * room from the blooms, or else the one furthest from them (blooms keep away from games; a flock moving on should not settle on top of one either).
    */
   findShootSite(this: Sim, near: Vec2, minDist: number, maxDist: number, self?: ShootSpot, region?: number): Arena | null {
     let best: Arena | null = null;
@@ -624,12 +629,12 @@ export class PigeonRules extends OnSim {
       if (this.fields.some((f) => dist(f.arena.center, a.center) < 15)) continue;
       if (this.crowns.some((h) => dist(h.known.pos, a.center) < (CROWN_ROOM + a.radius) * 0.65)) continue;
       found++;
-      const room = Math.min(Infinity, ...this.blooms.map((b) => dist(bloomPos(b, this.time), a.center) - a.radius));
+      const room = Math.min(FLOCK_BLOOM_ROOM, ...this.blooms.map((b) => dist(bloomPos(b, this.time), a.center) - a.radius - BLOOM_RADIUS));
       if (room > bestRoom) {
         bestRoom = room;
         best = a;
       }
-      if (!this.blooms.length) break;
+      if (room >= FLOCK_BLOOM_ROOM) break;
     }
     if (best) this.nextArenaId++;
     return best;

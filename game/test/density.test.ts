@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { AIDirector, BLOOM_COMFORT, BotBrain } from '../src/sim/ai';
-import { dist, Vec2 } from '../src/sim/math';
+import { dist, Rng, Vec2 } from '../src/sim/math';
 import { playersIn, populate, worldOptionsFor } from '../src/sim/roster';
 import {
   BLOOM_RADIUS,
@@ -20,6 +20,8 @@ import { zoneOf } from '../src/sim/zones';
  */
 const env = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env ?? {};
 const DT = 1 / 20;
+/** Closer to the sea than this is along the edge of the map (meters). */
+const SHORE = 60;
 const WARMUP = Number(env.WARMUP ?? 240);
 const MEASURE = Number(env.MEASURE ?? 900);
 const BOTS = Number(env.BOTS ?? playersIn(zoneOf(env.DENSITY_ZONE)));
@@ -56,6 +58,7 @@ describe.runIf(env.DENSITY_ZONE)('how players spread over the games', () => {
     };
 
     let seq = 0;
+    const dice = new Rng(seed + 99);
     for (let i = 0, t = 0; t < WARMUP + MEASURE; t = ++i * DT) {
       ai.update(DT);
       sim.step(DT);
@@ -119,6 +122,17 @@ describe.runIf(env.DENSITY_ZONE)('how players spread over the games', () => {
       }
       add('pickers', pickers.length);
       add('pickersIn', inBlooms);
+
+      // How far from the sea each kind of place is, against anywhere on dry land.
+      const edge = (kind: string, at: Vec2) => {
+        add(`sites.${kind}`);
+        if (w.inlandAt(at) < SHORE) add(`shore.${kind}`);
+      };
+      for (const b of sim.blooms) if (here(bloomPos(b, sim.time))) edge('bloom', bloomPos(b, sim.time));
+      for (const r of sim.ranges) if (r.game && here(r.arena.center)) edge('shoot', r.arena.center);
+      for (const f of sim.fields) if (here(f.arena.center)) edge('ball', f.arena.center);
+      edge('land', w.findLand(dice, mid, 0, w.halfSize * 1.4, strip));
+      add('armed', alive.filter((p) => p.carried !== null).length);
 
       for (const r of sim.ranges) {
         if (!here(r.arena.center)) continue;

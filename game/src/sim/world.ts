@@ -736,6 +736,7 @@ export class World {
     for (let attempt = 0; attempt < 600; attempt++) {
       const c = this.pointNear(rng, near, minDist, maxDist, strip);
       const radius = rng.range(34, 42);
+      if (this.inlandAt(c) < radius) continue; // all of it on land, so it can be walked to from every side
       if (this.streamDistAt(c) < radius * 0.4) continue;
       if (this.obstaclesNear(c, 3).length > 0 || this.blocked(c)) continue; // room for the totem
       const trees = this.treesNear(c, radius - 2);
