@@ -36,7 +36,7 @@ function classOf(p: Player, b: BotBrain, botsFight = false): { cls: Class; what:
   if (m === 'crown') return { cls: 'risky', what: m };
   // (Where bots fight, others kill and rob for a crate.)
   if (m === 'bandit') return { cls: 'dangerous', what: m };
-  if (m === 'carry') return { cls: botsFight ? 'risky' : 'safe', what: m };
+  if (m === 'carry' || m === 'cart') return { cls: botsFight ? 'risky' : 'safe', what: m };
   if (p.steal || m === 'steal') return { cls: 'risky', what: 'steal' };
   if (['arm', 'shoe', 'shop', 'build', 'keep', 'contract', 'hide'].includes(m)) return { cls: 'errand', what: m };
   return { cls: 'safe', what: m === 'range' ? 'shoot' : m };

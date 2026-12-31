@@ -979,7 +979,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li><b>Selling</b>: drive onto the square of a town, and all crates that are for it are sold at once. The others stay on the wagon, so one trip can serve several towns. The driver is paid.</li>
         <li><b>The driver cannot fight</b>, but one more person can sit next to them, and they can. A stone does not make you lose the crates on a wagon. But when you die, or get off, <b>anyone can take the crates, or drive off with it all</b>.</li>
         <li>It falls apart ${BIKE_SECONDS / 60} minutes after it was bought. What is on it then lies on the ground, for anyone to take.</li>
-        <li>AI players do not drive wagons, but outside the Meadows they do rob them.</li>
+        <li>AI players drive wagons too, when several crates wait and there are too few wagons for the towns. They leave theirs when a devil comes. Outside the Meadows, bandits rob wagons.</li>
       </ul>
       <h4 id="war">Packs of devils</h4>
       <p>A devil totem takes a group. In <b>Frozen Hell</b> villages are where the people and the shops are, so that is where packs go.</p>

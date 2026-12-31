@@ -36,7 +36,7 @@ const VEHICLES = [
   },
 ];
 
-/** Bots do not build it: they do not ride. */
+/** Bots do not build it: they do buy wagons there (see ../sim/carter.ts), but a neutral one will do. */
 export const vehicleShop = building({
   id: 'vehicles',
   key: 5,

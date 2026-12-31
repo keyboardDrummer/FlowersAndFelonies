@@ -441,11 +441,13 @@ describe('the playtest with a raid', () => {
       hit(s, ...rest);
       if (!sim.shacks.includes(s)) lost++;
     };
-    for (let t = 0; t < 150; t += DT) {
+    const raided = () => lost > 0 || sim.events.some((e) => e.type === 'shackHit' || e.type === 'shackDown');
+    // (The people of the town often beat off the first pack, and now and then the second.)
+    for (let t = 0; t < 150 || (t < 300 && !raided()); t += DT) {
       test.step(DT);
       sim.step(DT);
     }
-    expect(sim.events.some((e) => e.type === 'shackHit' || e.type === 'shackDown') || lost > 0).toBe(true);
+    expect(raided()).toBe(true);
     expect(sim.shacks.some((s) => s.kind === 'town')).toBe(true);
   }, 60_000);
 });

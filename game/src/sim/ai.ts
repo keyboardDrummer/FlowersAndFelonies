@@ -81,6 +81,7 @@ import { Kiter } from './kiter';
 import { HovelLead } from './hovels';
 import { StableLead } from './stables';
 import { Mason, MasonLead } from './mason';
+import { Carter } from './carter';
 import { Trader } from './trader';
 import {
   DEFEND_CHASE,
@@ -630,7 +631,7 @@ export const KEEPUP_REREAD = 0.6;
 /** How much earlier than the last possible moment a bot with sharp reflexes jumps (seconds, on top of a little chance). */
 export const KEEPUP_JUMP_MARGIN = 0.06;
 
-type Mode = 'herd' | 'drive' | 'mushroom' | 'steal' | 'hunt' | 'totem' | 'devil' | 'angel' | 'ghost' | 'range' | 'shoot' | 'ball' | 'crown' | 'golf' | 'hide' | 'survive' | 'gang' | 'arm' | 'shoe' | 'shop' | 'keep' | 'kite' | 'decorate' | 'contract' | 'guard' | 'mark' | 'defend' | 'carry' | 'bandit' | 'wall';
+type Mode = 'herd' | 'drive' | 'mushroom' | 'steal' | 'hunt' | 'totem' | 'devil' | 'angel' | 'ghost' | 'range' | 'shoot' | 'ball' | 'crown' | 'golf' | 'hide' | 'survive' | 'gang' | 'arm' | 'shoe' | 'shop' | 'keep' | 'kite' | 'decorate' | 'contract' | 'guard' | 'mark' | 'defend' | 'carry' | 'cart' | 'bandit' | 'wall';
 
 // ---- contracts players make for each other (see contracts.ts) ---------------------------
 
@@ -781,6 +782,7 @@ export class BotBrain {
   /** Flies kites at storms, with others. */
   readonly kiter: Kiter;
   /** Brings crates of goods from town to town, and robs those who do. */
+  readonly carter: Carter;
   readonly trader: Trader;
   readonly golfer: Golfer;
   /** Builds the walls of its town, with others, and turns the gates. */
@@ -933,6 +935,7 @@ export class BotBrain {
     this.keeper = new Keeper(this, new Rng(player.id * 7919 + 3));
     this.forager = new Forager(this, new Rng(player.id * 6151 + 11), lean(MUSHROOM_WISH, this.personality));
     this.kiter = new Kiter(this, new Rng(player.id * 7907 + 5));
+    this.carter = new Carter(this, new Rng(player.id * 7867 + 17));
     this.trader = new Trader(this, new Rng(player.id * 7877 + 9));
     this.mason = new Mason(this);
     this.golfer = new Golfer(this, new Rng(player.id * 7883 + 11));
@@ -989,7 +992,11 @@ export class BotBrain {
     }
     this.mode = this.chooseMode();
     const fights = this.mode === 'ghost' || this.mode === 'devil' || this.mode === 'angel' || this.mode === 'survive' || this.mode === 'gang' || this.mode === 'guard' || this.mode === 'mark' || this.mode === 'defend' || this.mode === 'bandit';
-    if (!fights && this.takeCover(input)) this.mode = 'hide';
+    if (!fights && this.takeCover(input)) {
+      this.mode = 'hide';
+      // On foot it is faster, and harder to see.
+      if (this.carter.riding) this.carter.getOff(input);
+    }
     const foe = this.rageTarget();
     if (foe && p.crate === null) this.engage(input, foe);
     else switch (this.mode) {
@@ -1039,6 +1046,11 @@ export class BotBrain {
       case 'carry': {
         const to = this.trader.work(input);
         if (to) this.moveTo(input, to, p.crate === null && dist(p.pos, to) > 15 && p.stamina > 1.5);
+        break;
+      }
+      case 'cart': {
+        const to = this.carter.work(input);
+        if (to) this.moveTo(input, to, !p.ride && dist(p.pos, to) > 15 && p.stamina > 1.5);
         break;
       }
       case 'bandit':
@@ -1148,7 +1160,11 @@ export class BotBrain {
     if (!move) return false;
     this.ritualWanted = null;
     this.stoneFor = null;
-    // A crate is in the way of all of that: down with it, for now.
+    // A crate is in the way of all of that: down with it, for now. And so is a wagon.
+    if (this.carter.riding) {
+      this.carter.getOff(input);
+      return true;
+    }
     if (p.crate !== null) {
       this.trader.putDown(input);
       return true;
@@ -1549,6 +1565,8 @@ export class BotBrain {
     if (p.crown && !busy(p)) return 'crown';
     // A crate in its hands: it has to get rid of that before it can do anything else.
     if (p.crate !== null) return 'carry';
+    // At the reins of a wagon: it gets off first.
+    if (this.carter.riding) return 'cart';
     // Driving cattle: its guild called, or it left what it was doing for it.
     if (this.driving) return 'drive';
     // Halfway a hole of golf: it plays on until its ball is in.
@@ -1573,6 +1591,7 @@ export class BotBrain {
     // Someone with a crate it wants, or a crate that lies there.
     if (this.trader.robs(!this.shooting && this.freeForErrand())) return 'bandit';
     if (this.trader.wants(!this.shooting && this.freeForErrand(), false)) return 'carry';
+    if (this.carter.wants(!this.shooting && this.freeForErrand(), false)) return 'cart';
     // A storm near its shops, or someone at a storm who needs a hand.
     if (this.kiter.wants(!this.shooting && this.freeForErrand())) return 'kite';
     if (this.mason.wants(!this.shooting && this.freeForErrand())) return 'wall';
@@ -1613,6 +1632,7 @@ export class BotBrain {
       }
     }
     if (this.wantsToShop(between)) return 'shop';
+    if (this.carter.wants(this.freeForErrand(), between)) return 'cart';
     if (this.trader.wants(this.freeForErrand(), between)) return 'carry';
     if (!this.only && this.keeper.wants(this.freeForErrand(), between || (this.goal?.kind === 'hunt' && !this.clue && !this.known.size))) return 'keep';
     if (!this.only && this.decorator.wants(this.freeForErrand(), between || (this.goal?.kind === 'hunt' && !this.clue && !this.known.size))) return 'decorate';
@@ -3885,7 +3905,7 @@ export class BotBrain {
   /** Whether it can help drive cattle now: as for deer, but anyone may, and it leaves deer and pigeons for it. When its guild `called` it leaves any game. */
   freeToDrive(called = false): boolean {
     const p = this.player;
-    return !this.only && !p.ghost && !p.bones && !p.ride && !busy(p) && !p.ritual && !p.duelSeek && !p.steal && (called || !this.golfing) && !this.gang && !this.hiding && !this.protecting && !p.crown && p.crate === null && !this.trader.job && !this.keeper.building && !this.wantsWeapon();
+    return !this.only && !p.ghost && !p.bones && !p.ride && !busy(p) && !p.ritual && !p.duelSeek && !p.steal && (called || !this.golfing) && !this.gang && !this.hiding && !this.protecting && !p.crown && p.crate === null && !this.trader.job && !this.carter.busy && !this.keeper.building && !this.wantsWeapon();
   }
 
   /** On its way to a gathering for nobility, which waits for nobody: not the time to start on something else. */
@@ -4262,7 +4282,7 @@ export class AIDirector {
     // In a mixed world it stays in the square it starts in, its favorite zone: also when another host takes over.
     if (this.sim.world.mixed) brain.home = strip();
     settle(brain);
-    for (const part of [brain.keeper, brain.forager, brain.kiter, brain.trader, brain.mason, brain.golfer, brain.decorator, brain.bones]) settle(part);
+    for (const part of [brain.keeper, brain.forager, brain.kiter, brain.carter, brain.trader, brain.mason, brain.golfer, brain.decorator, brain.bones]) settle(part);
     this.brains.push(brain);
     this.byPlayer.set(player.id, brain);
     return brain;
