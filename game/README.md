@@ -624,7 +624,7 @@ Vehicle shops sell a bike for 60 coins (`src/sim/bike.ts`, `src/render/bike.ts`)
 | Stealing | A bike stays where you get off (or die), and anyone can take it |
 | How long it lasts | 10 minutes from when it was bought, ridden or parked; then it falls apart and whoever is on it stands on the ground |
 
-Riders must get off to use totems, shacks and posts or to pick flowers. Bots do not use bikes. The *Bike* playtest on the start
+Riders must get off to use totems, shacks and posts or to pick flowers. Bots do not use bikes, only wagons. The *Bike* playtest on the start
 menu has a bike ready, and an archer who hops on the back.
 
 ### The wagon
@@ -640,7 +640,7 @@ To the rules it is a kind of bike: X gets on and off, anyone can take it, and it
 | Selling | Driven to within 4.5 m of the middle of a town square, all crates for that town are sold at once, and the driver is paid as much for each as on foot. The rest stay on |
 | Robbing | A stun does not make it lose anything. With nobody on the bench (the driver died or got off), anyone within 2 m can take crates out, one at a time, or drive off with it |
 | When it falls apart | Its crates lie on the ground for 60 s, for anyone |
-| Bots | They do not drive wagons. Outside the Meadows, bandits go after the driver of one with crates as after anyone with a crate, and take crates from a wagon that nobody sits on |
+| Bots | They buy one when at least two crates wait on a square, and go round the towns with it (`src/sim/carter.ts`): at most one wagon for every two towns that trade, those of players included. They get off for a devil or a skeleton. Outside the Meadows, bandits go after the driver of one with crates as after anyone with a crate, and take crates from a wagon that nobody sits on |
 
 The *Trading crates* playtest has one ready.
 

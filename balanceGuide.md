@@ -1083,7 +1083,7 @@ Measured with bots (`npm run tune:villages` with `MEASURE=600`, 2026-12-27; game
 
 ## Wagons
 
-Decided (2026-12-31): a player drives one, and all it does is bring several crates at once. The numbers are proposed. Not playtested by people, and not measured: bots do not drive.
+Decided (2026-12-31): a player drives one, and all it does is bring several crates at once. The numbers are proposed. Not playtested by people. Measured with bots, which drive them since 2026-12-31.
 
 - **Speed.** `WAGON_TOP` = `WALK_SPEED`, so a wagon brings a crate no sooner than someone on foot, and anyone who sprints catches it.
 - **What it can earn.** A crate from one town to the next in the Meadows (158 m or more) pays 95 coins or more, on foot or by wagon. At most `CRATES_WAIT` = 2 wait for the same town, so on one road a wagon brings
@@ -1091,6 +1091,25 @@ Decided (2026-12-31): a player drives one, and all it does is bring several crat
 - **Price.** `WAGON_PRICE` = 120, so it pays for itself with the second crate it brings on top of what you would carry anyway. It lasts 10 minutes, like a bike.
 - **No new coins.** Towns make and want as many crates as before (`CRATE_EVERY`). In games a third to half of what is wanted is carried now; wagons can only raise that part, and what the owners of the hovels earn with it.
 - **Room.** `WAGON_CRATES` = 6 is enough for three neighbors, of the 10 that fit on a square (`CRATE_STACK`).
+
+Bots, with wagons and with `WAGONS=off` on the same seeds (`npm run tune:villages` with `MEASURE=1200`, 7 games of 20 min a zone after 7 min of warming up):
+
+| | Meadows: without | Meadows: with | Midland: without | Midland: with |
+| --- | --- | --- | --- | --- |
+| Wagons bought a game | – | 5.0 | – | 0.1 |
+| Bots driving one at a time | – | 1.3 | – | 0.02 |
+| Crates sold a minute | 2.1 | **4.7** | 0.67 | 0.67 |
+| Of those by wagon | – | 2.7 | – | 0.04 |
+| A hovel earns with goods a minute | 1.0 | 2.4 | 1.7 | 1.8 |
+| Income of each player a minute | 75 | 80 | 65 | 65 |
+
+- **In the Meadows a wagon pays very well, perhaps too well.** It brings 11 crates for 1429 coins, and costs 120. That is 244 coins a minute of driving and walking to it, against 149 with a crate on the head
+  (not counting the walk to it) and 75 to 80 for everyone on average. The price hardly matters at that: at 300 it would still bring in more than four times its price. What limits it is how many crates the hovels make.
+- **More of what the hovels can make gets sold there**: more than twice as many crates as without wagons on the same seeds.
+- **In Frozen Hell** (3 games of 10 min) no crates were sold and no wagons bought, with or without.
+- **In Midland there is hardly any use for one**: 2.5 towns, and 2.7 crates waiting on all squares together. Only one was bought in 7 games, so what bandits do to a wagon there is not measured, only tested (`wagon.test.ts`).
+- **The shops** still pay in both (S2). In the Meadows the profit of a cobbler over its life went from 1796 to 1380 and of a market from 1455 to 720, mostly because they stood shorter; so few are lost there that this may be chance.
+  V1, V2, V4 and V5 hold with and without.
 
 ## Roads and teleporters
 
