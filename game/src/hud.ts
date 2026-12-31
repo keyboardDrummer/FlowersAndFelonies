@@ -577,8 +577,7 @@ export class Hud {
     }
     // Stolen from, but you have not noticed yet: what is gone still shows.
     const unnoticed = me.robbed && !me.robbed.noticed ? me.robbed : undefined;
-    const owes = this.sim.loans.some((l) => l.by === me.id) ? this.sim.balance(me) : 0;
-    const coins = `<span class="coin">◉</span> <b>${me.coins + (unnoticed?.coins ?? 0)}</b> coins${owes < 0 ? `, <b class="warn">${owes}</b> with your debts` : ''} <small>· weapons and boots at shacks; clothes and songs at a market, alive or a ghost</small>`;
+    const coins = `<span class="coin">◉</span> <b>${me.coins + (unnoticed?.coins ?? 0)}</b> coins <small>· weapons and boots at shacks; clothes and songs at a market, alive or a ghost</small>`;
     if (coins !== this.coinsHtml) this.coins.innerHTML = this.coinsHtml = coins;
 
     // Compass arrows toward a sensed flower and toward the totem the finding spell leads to.
@@ -989,7 +988,6 @@ export class Hud {
       if (own && e.type === 'crateDrop' && e.kind === 'bad') this.pop(`⚠ ${escapeHtml(e.text.replace(this.me.name, 'You'))}!<br><small>It lies there for ${CRATE_LIES} s, for whoever takes it first</small>`, 'threat');
       if (own && e.type === 'weaponWorn') this.pop(`${escapeHtml(e.text.replace(`${this.me.name}'s`, 'Your'))}: buy a new one at a shack`);
       if ((e.type === 'upkeepLow' || e.type === 'upkeepOut') && e.involves.includes(this.me.id)) this.pop(`⚠ ${escapeHtml(e.text.replace(`${this.me.name}'s`, e.text.startsWith(this.me.name) ? 'Your' : 'your'))}!`, 'threat');
-      if (own && (e.type === 'guildPaid' || e.type === 'loan')) this.pop(`◉ ${escapeHtml(e.text.replace(`${this.me.name} is broke`, 'You are broke').replace('pays their part, and what they earn', 'pays your part, and what you earn').replace(`${this.me.name} paid back all they`, 'You paid back all you').replace(`${this.me.name} paid`, 'You paid'))}`, e.kind === 'bad' ? 'threat' : '');
       if (own && e.type === 'upkeepBack') this.pop(`◉ ${escapeHtml(e.text.replace(this.me.name, 'You'))}`);
       // How the contracts you made or took end (the first involved is who took it; for one that just ran out, who made it).
       if ((e.type === 'contractTaken' && !own) || e.type === 'contractDone' || e.type === 'contractLost' || e.type === 'contractOver') {

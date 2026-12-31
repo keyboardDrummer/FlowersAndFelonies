@@ -36,7 +36,7 @@ export class MonumentRules extends OnSim {
     const s = this.monumentAt(p);
     if (!isDonation(d) || !s?.monument || s.id !== d.to || this.donateProblem(p, s, d.amount)) return;
     p.coins -= d.amount;
-    this.receive(this.account(s.owner)!, d.amount);
+    this.account(s.owner)!.coins += d.amount;
     s.monument.donated += d.amount;
     this.log('donate', `${p.name} donated ${d.amount} coins to ${s.ownerName}'s monument`, 'good', [p.id, s.owner], s.pos);
   }

@@ -489,9 +489,10 @@ Players build roads (`src/sim/roads.ts`) out of waypoints, which are buildings l
 | Chat | Enter: a line of at most 120 characters to everyone in your guild, wherever they are, also as a ghost (`src/chat.ts`). It fades after 12 s; while you type the last 10 stay. The last 30 of each guild are kept. One line per half second. Muting someone works on your own screen, for as long as the game lasts. The lines go to every browser in the game, which shows only those of your guild: not a place for secrets |
 | Horn | The horn of a watchtower within 45 m of a town square puts one line in the chat of the guild that owns it: how far and which way from the town to look |
 | Shared coins | Whoever founds a guild ticks which kinds of income (games, trade, buildings, contracts, loot) and of expenses (building, upkeep, gear, fees, hiring, market, monuments) it shares; at first none (`src/sim/shares.ts`, `src/sim/rules/guildMoney.ts`). It cannot be changed later. People see it in the guild window before they join |
-| Dividing | Equally and at once, among the people of the guild who are in the game (and whoever it is about, if they are away in a saved world). There is no chest, so what is shared can be stolen like any coins. Coins that cannot be divided go around in turn. Bots do not share. Never shared: the coin magnet, nobles' taxes, donations, stakes of contracts |
-| Loans | Who cannot pay their part pays what they have, and the others lend the rest, as equally as they can. A shared purchase is possible as long as everyone together has the coins. All that a debtor gets, from anything, pays back the oldest loan first. Coins never go below 0; coins with loans counted can, and the guild window and the HUD show it. Loans outlast leaving the guild, and end when either leaves the game for good |
-| Coins that come back | Unused upkeep of a waypoint and what a contract did not pay go back to everyone whose part it was |
+| Bank | Shared income goes in, shared expenses come out, and whoever spends pays what it is short. Nobody else's pocket is touched. Bots do not share. Never shared: the coin magnet, nobles' taxes, donations, stakes of contracts. Spending 25 coins or more from it is told in the guild chat |
+| Where it is | At the oldest town square of the guild. Whoever brings that down takes half (`BANK_LOOT`), unless they are in the guild; the rest moves to its next town. Without a town nothing is shared, and what is in the bank waits |
+| Putting in, paying out | U: anyone puts in 10, 100 or 1000 coins. A payout takes the votes of more than half of the people of the guild who are in the game, and gives everyone as much, also those who are away from a saved world. Who leaves the guild leaves the bank behind. The bank of a guild that ends is gone |
+| Coins that come back | Unused upkeep of a waypoint goes back to the bank or the player it came from; what a contract did not pay, in the proportion in which they paid for it |
 | Name tags | "your guild" stands behind the name of whoever is in your guild |
 
 ### Towns
@@ -739,7 +740,7 @@ bird in flight, and it takes up to 0.8 s extra to line up the next one, so human
 - `src/sim/rules/hovels.ts`, `src/sim/hovels.ts`: hovels, and the bots that build them.
 - `src/sim/rules/crystalBalls.ts`, `src/crystalBall.ts`: looking into crystal balls, and their window.
 - `src/sim/captaincy.ts`: bots that act as captain of their guild: they say in its chat where to gather when devils come.
-- `src/sim/shares.ts`, `src/sim/rules/guildMoney.ts`: which income and expenses a guild shares, and what its people lend each other.
+- `src/sim/shares.ts`, `src/sim/rules/guildMoney.ts`: which income and expenses a guild shares, and its bank.
 - `src/sim/rules/guilds.ts`, `src/guildPanel.ts`, `src/chat.ts`: who is in a guild, its window, and its chat.
 - `src/sim/rules/lookouts.ts`, `src/lookout.ts`, `src/render/lookouts.ts`: watchtowers: who is on one, the binoculars, the horn and its flares.
 - `src/sim/rules/waypoints.ts`, `src/waypoint.ts`: the upkeep of waypoints, and its window.

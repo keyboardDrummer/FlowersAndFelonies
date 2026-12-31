@@ -216,7 +216,6 @@ const GROUPS: Record<ListName, 'own' | 'arenas' | 'cattle' | 'chats' | 'curses' 
   golfBalls: 'golf',
   golfCourses: 'golf',
   guilds: 'own',
-  loans: 'own',
   mushrooms: 'flowers',
   pigeons: 'arenas',
   pyramids: 'own',

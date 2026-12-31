@@ -308,7 +308,7 @@ export class Sim {
     const coins = Math.max(0, Math.min(most, from.coins));
     from.coins -= coins;
     if (loot) this.shareOut(to, coins, 'loot');
-    else this.receive(to, coins);
+    else to.coins += coins;
     return coins;
   }
 

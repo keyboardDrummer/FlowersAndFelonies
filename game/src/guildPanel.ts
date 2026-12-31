@@ -1,4 +1,4 @@
-import { escapeHtml, hex } from './buildings/format';
+import { escapeHtml, hex, pct } from './buildings/format';
 import { muted } from './chat';
 import { HumanInput } from './input';
 import { eBusyHere } from './shack';
@@ -10,6 +10,7 @@ import {
   ShareKind,
 } from './sim/shares';
 import {
+  BANK_LOOT,
   cleanGuildName,
   Guild,
   GUILD_NAME_MAX,
@@ -44,6 +45,7 @@ const sharesHtml = (g: Guild) => {
   const names = (kinds: readonly { id: ShareKind; name: string }[]) => kinds.filter((k) => g.shares?.includes(k.id)).map((k) => k.name.toLowerCase()).join(', ') || 'nothing';
   return g.shares ? `<p class="shares">Shares income from: <b>${names(INCOMES)}</b><br>Shares the cost of: <b>${names(EXPENSES)}</b></p>` : '<p class="shares">Everyone keeps and pays their own coins.</p>';
 };
+const GIFTS = [10, 100, 1000];
 
 /** Your guild: U opens this window anywhere, and E does at a town square. Here you found a guild, join one that is around, or leave yours. */
 export class GuildPanel {
@@ -65,7 +67,7 @@ export class GuildPanel {
   ) {
     this.el.innerHTML =
       `<div class="body"></div><div class="found"><h3>Found a guild</h3><div class="row"><input type="text" maxlength="${GUILD_NAME_MAX}" autocomplete="off" placeholder="Its name" aria-label="Name of the guild"><button data-do="found" class="buy">Found it</button></div><div class="warn"></div>` +
-      `<details><summary>Share coins: <b class="count"></b></summary><p class="small">What you tick is divided equally among everyone in the guild, at once. If someone is broke the others lend them their part, and what they earn next pays it back. You cannot change this later. AI players do not share.</p>${choices('Income', INCOMES)}${choices('Expenses', EXPENSES)}</details></div>` +
+      `<details><summary>Share coins: <b class="count"></b></summary><p class="small">What you tick goes through the bank of the guild: income goes in, and it pays the expenses for as long as it has coins. The bank is at the town square of the guild: without a town nothing is shared. You cannot change this later. AI players do not share.</p>${choices('Income', INCOMES)}${choices('Expenses', EXPENSES)}</details></div>` +
       '<p class="small"><kbd>Enter</kbd> talks to everyone in your guild, wherever they are. <kbd>U</kbd> or <kbd>Esc</kbd> closes.</p>';
     this.body = this.el.querySelector('.body')!;
     this.form = this.el.querySelector('.found')!;
@@ -76,6 +78,8 @@ export class GuildPanel {
       if (!b) return;
       if (b.dataset.join) this.input.guild({ join: Number(b.dataset.join) });
       if (b.dataset.do === 'leave') this.input.guild({ leave: true });
+      if (b.dataset.give) this.input.guild({ give: Number(b.dataset.give) });
+      if (b.dataset.payout) this.input.guild({ payout: b.dataset.payout === 'true' });
       if (b.dataset.do === 'found') this.found();
       const id = Number(b.dataset.mute);
       if (b.dataset.mute && !muted.delete(id)) muted.add(id);
@@ -125,20 +129,30 @@ export class GuildPanel {
     this.update();
   }
 
+  /** The bank of your guild. */
+  private bank(g: Guild) {
+    const { sim, me } = this;
+    if (!g.shares && !g.bank) return '';
+    const coins = g.bank ?? 0;
+    const at = sim.bankAt(g.id);
+    if (!at) return `<h3>Bank: ◉ ${coins}</h3><p class="small">Nothing is shared until the guild owns a town${coins ? ', and nobody can get at these coins until then' : ''}.</p>`;
+    const votes = sim.payoutVotes(g);
+    const wants = !!g.payout?.includes(me.id);
+    return (
+      `<h3>Bank: ◉ ${coins}</h3><p class="small">At the square of ${escapeHtml(at.town ?? '')}. Whoever brings that down takes ${pct(BANK_LOOT)} of it.</p>` +
+      `<div class="row">${GIFTS.map((n) => `<button data-give="${n}"${me.coins < n ? ' disabled' : ''}>Put in ◉ ${n}</button>`).join('')}</div>` +
+      `<div class="row"><button data-payout="${!wants}"${coins ? '' : ' disabled'}>${wants ? 'Do not pay it out' : 'Vote to pay it out'}</button> <span class="small">${votes.for} of ${votes.needed} votes needed. Everyone gets as much.</span></div>`
+    );
+  }
+
   private about(g: Guild, buttons: string) {
     const { sim, me } = this;
     const members = sim.guildMembers(g.id).sort((a, b) => Number(b.isHuman) - Number(a.isHuman) || a.name.localeCompare(b.name));
     const towns = sim.guildTowns(g.id).map((s) => `${escapeHtml(s.town ?? '')} (${sim.hovelsFor(s.town)} hovels, ${tradeText(sim, s)})`);
-    const mine = me.guild === g.id;
-    // (Only what is lent: how many coins someone has is on the leaderboard.)
-    const lent = (p: Player) => {
-      const coins = mine ? sim.balance(p) - p.coins : 0;
-      return coins ? ` <small class="${coins < 0 ? 'owes' : ''}">${coins < 0 ? `owes ◉ ${-coins}` : `is owed ◉ ${coins}`}</small>` : '';
-    };
     const row = (p: Player) =>
-      `<li><i style="background:${hex(p.color)}"></i>${escapeHtml(p.name)}${p === me ? ' (you)' : ''}${lent(p)}${p.isHuman && p !== me ? ` <button data-mute="${p.id}">${muted.has(p.id) ? 'Hear again' : 'Mute'}</button>` : ''}</li>`;
+      `<li><i style="background:${hex(p.color)}"></i>${escapeHtml(p.name)}${p === me ? ' (you)' : ''}${p.isHuman && p !== me ? ` <button data-mute="${p.id}">${muted.has(p.id) ? 'Hear again' : 'Mute'}</button>` : ''}</li>`;
     return (
-      `<h2>${escapeHtml(g.name)}</h2><p>${members.length === 1 ? '1 member' : `${members.length} members`} · ${towns.length ? `owns ${towns.join(', ')}` : 'owns no town'}</p>${sharesHtml(g)}` +
+      `<h2>${escapeHtml(g.name)}</h2><p>${members.length === 1 ? '1 member' : `${members.length} members`} · ${towns.length ? `owns ${towns.join(', ')}` : 'owns no town'}</p>${sharesHtml(g)}${me.guild === g.id ? this.bank(g) : ''}` +
       `<ul>${members.map(row).join('')}</ul><div class="row">${buttons}</div>`
     );
   }

@@ -297,7 +297,7 @@ export class BoneRules extends OnSim {
   /** p is no skeleton anymore: they are who they were, with their things and what is in their ribs. */
   unbone(this: Sim, p: Player) {
     const { ribs, gear } = p.bones!;
-    this.receive(p, ribs);
+    p.coins += ribs;
     const until = (left: number) => (left ? this.time + left : 0);
     Object.assign(p, { bones: null, carried: gear.weapon, item: gear.weapon ?? 'slingshot', carriedUntil: until(gear.weaponLeft), boots: gear.boots, bootsUntil: until(gear.bootsLeft) });
     p.safeUntil = this.time + THAW_SAFE_SECONDS;

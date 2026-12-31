@@ -1,5 +1,5 @@
 /**
- * What the people in a guild can share: kinds of income and of expenses. Whoever founds a guild chooses which of them it shares
+ * What the people in a guild can share through its bank: kinds of income and of expenses. Whoever founds a guild chooses which of them it shares
  * (the rules are in rules/guildMoney.ts). Every way to earn or spend coins is of one kind here, or stays one's own: what a coin magnet or a
  * noble takes (whoever beats them must be able to take that back), donations, and what is lost to others.
  */
@@ -26,18 +26,3 @@ export type ShareKind = IncomeKind | ExpenseKind;
 
 /** The kinds in a list that may come from another browser or an old save, each once. */
 export const cleanShares = (x: unknown): ShareKind[] => (Array.isArray(x) ? [...INCOMES, ...EXPENSES].map((k) => k.id).filter((id) => x.includes(id)) : []);
-
-/** What someone's part of an expense was. */
-export interface Part {
-  id: number;
-  name: string;
-  coins: number;
-}
-
-/** Coins that `by` still has to pay back to `to` (player ids). */
-export interface Loan {
-  id: number;
-  by: number;
-  to: number;
-  coins: number;
-}

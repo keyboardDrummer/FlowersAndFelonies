@@ -458,7 +458,6 @@ small, .small { color: #56644d; font-size: 12px; }
 #guild .row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 #guild h3 { margin: 12px 0 4px; font-size: 15px; }
 #guild .shares { font-size: 13px; }
-#guild .owes { color: #c62828; }
 #guild details { margin-top: 8px; }
 #guild summary { cursor: pointer; }
 #guild h4 { margin: 8px 0 2px; font-size: 14px; }

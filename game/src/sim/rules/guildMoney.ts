@@ -1,144 +1,137 @@
 /**
- * How a guild shares income and expenses. Whoever founds it chooses the kinds it shares (see ../shares.ts), and that stays so. There is no
- * chest: a shared income or expense is divided equally among its people at once, so thieves can still take whatever anyone has.
- * Someone who does not have the coins for their part pays what they have, and the others lend them the rest. Whatever they get after that,
- * from anything, first pays that back. So nobody's coins go below zero, but their balance, with what was lent, can.
- * Loans are between people, not with the guild: leaving it changes nothing about them. They end when either leaves the game for good.
- * Only people share, not AI players: a guild would otherwise be a way to have those work and pay for you.
+ * The bank of a guild. Whoever founds a guild chooses the kinds of income and expenses it shares (see ../shares.ts), and that stays so.
+ * Shared income goes into the bank. Shared expenses come out of it, and whoever spends pays what the bank is short. Nobody else's pocket is
+ * ever touched. What comes back of such an expense goes back to the bank.
+ * The bank is at the oldest town square of the guild. Whoever brings that down takes part of it, so coins are not safe from thieves there; the
+ * rest moves to its next town. Without a town a guild shares nothing, and what was in its bank waits until it has one again.
+ * Coins come out in one other way: when more than half of its people want a payout, everyone in the guild gets as much.
+ * Only people share, not AI players.
  */
-import {
-  ExpenseKind,
-  IncomeKind,
-  Loan,
-  Part,
-  ShareKind,
-} from '../shares';
+import { ExpenseKind, IncomeKind, ShareKind } from '../shares';
+import { Shack } from '../shacks';
 import type { Sim } from '../sim';
+import type { Guild } from './guilds';
 import { OnSim } from './onSim';
 import type { Player } from './types';
 
+/** The part of a bank that whoever brings down its town square takes. */
+export const BANK_LOOT = 0.5;
+/** Spending this much from the bank at once (coins) is told in the chat of the guild. */
+export const BANK_NEWS = 25;
+
 export class GuildMoneyRules extends OnSim {
-  static readonly lists = {
-    loans: 'shared',
-  } as const;
-  static readonly mends = {
-    loans: (x: Partial<Loan>): Loan | undefined => ([x.id, x.by, x.to, x.coins].every(Number.isInteger) && x.coins! > 0 ? (x as Loan) : undefined),
-  };
-  static readonly ids = {
-    nextLoanId: (sim: Sim) => sim.loans.map((l) => l.id),
-  };
+  /** The town square where the bank of a guild is: its oldest. */
+  bankAt(this: Sim, guild: number): Shack | undefined {
+    return this.shacks.find((s) => s.kind === 'town' && s.guild === guild);
+  }
 
-  loans: Loan[] = [];
-  nextLoanId = 1;
-  /** Whose turn it is in each guild (by id) for the coins that cannot be divided equally. */
-  shareTurns = new Map<number, number>();
-
-  /** Whom p shares this kind with now, p among them, in a fixed order: the people of their guild who are in the game. Only p, if it is not shared. */
-  sharers(this: Sim, p: Player, kind: ShareKind): Player[] {
-    if (!p.isHuman || !this.guildOf(p)?.shares?.includes(kind)) return [p];
-    return [p, ...this.guildMembers(p.guild!).filter((q) => q.isHuman && q.id !== p.id)].sort((a, b) => a.id - b.id);
+  /** The guild whose bank this kind goes through for p, if any. */
+  sharedBy(this: Sim, p: Player, kind: ShareKind): Guild | undefined {
+    const g = p.isHuman ? this.guildOf(p) : undefined;
+    return g?.shares?.includes(kind) && this.bankAt(g.id) ? g : undefined;
   }
 
   /** The coins there are for something of this kind that p wants to pay. */
   funds(this: Sim, p: Player, kind: ExpenseKind): number {
-    const all = this.sharers(p, kind);
-    return all.length === 1 ? p.coins : all.reduce((sum, q) => sum + q.coins, 0);
+    return p.coins + (this.sharedBy(p, kind)?.bank ?? 0);
   }
 
   canPay(this: Sim, p: Player, cost: number, kind: ExpenseKind): boolean {
     return this.funds(p, kind) >= cost;
   }
 
-  /** p's coins, with what others owe them and without what they owe: may be below zero. */
-  balance(this: Sim, p: Player): number {
-    return this.loans.reduce((sum, l) => sum + (l.to === p.id ? l.coins : 0) - (l.by === p.id ? l.coins : 0), p.coins);
+  /** Changes something about a guild. (A new one each time: guests are sent what changed.) */
+  private changeGuild(this: Sim, id: number, change: Partial<Guild>) {
+    this.guilds = this.guilds.map((g) => (g.id === id ? { ...g, ...change } : g));
   }
 
-  /** Divides coins equally. Those left over go to the next in turn, who are the first in the list this returns. */
-  private divide(this: Sim, p: Player, all: Player[], coins: number): { q: Player; part: number }[] {
-    const each = Math.floor(coins / all.length);
-    const over = coins - each * all.length;
-    const turn = (this.shareTurns.get(p.guild!) ?? 0) % all.length;
-    this.shareTurns.set(p.guild!, turn + over);
-    return all.map((_, i) => ({ q: all[(turn + i) % all.length], part: each + (i < over ? 1 : 0) }));
+  /** Puts coins in the bank of a guild, or takes them out (below zero). Those for a guild that is no more are lost. */
+  bank(this: Sim, id: number, coins: number) {
+    const g = this.guildOf({ guild: id });
+    if (g && coins) this.changeGuild(id, { bank: (g.bank ?? 0) + coins });
   }
 
-  /** Pays new coins, for what a game or a building is worth. Never for killing someone: see takeCoins. */
+  /** Pays new coins, for what a game is worth. Never for killing someone: see takeCoins. */
   award(this: Sim, p: Player, coins: number, kind: IncomeKind = 'games') {
     this.shareOut(p, coins, kind);
   }
 
-  /** p earned this: it goes to whoever they share it with. */
+  /** p earned this: it is theirs, or goes into the bank if their guild shares it. */
   shareOut(this: Sim, p: Player, coins: number, kind: IncomeKind) {
-    const all = this.sharers(p, kind);
-    if (all.length === 1) this.receive(p, coins);
-    else for (const { q, part } of this.divide(p, all, coins)) this.receive(q, part);
+    const g = this.sharedBy(p, kind);
+    if (g) this.bank(g.id, coins);
+    else p.coins += coins;
   }
 
-  /** Coins for p alone, whatever they are for: what p owes is paid back with them first, the oldest loan before the others. */
-  receive(this: Sim, p: Player, coins: number) {
-    p.coins += coins;
-    if (!this.loans.length || p.coins <= 0) return;
-    for (let l; p.coins > 0 && (l = this.loans.find((x) => x.by === p.id)); ) {
-      const loan = l;
-      const back = Math.min(p.coins, loan.coins);
-      p.coins -= back;
-      this.loans = back === loan.coins ? this.loans.filter((x) => x !== loan) : this.loans.map((x) => (x === loan ? { ...x, coins: x.coins - back } : x));
-      if (!this.loans.some((x) => x.by === p.id)) this.log('loan', `${p.name} paid back all they owed`, 'good', [p.id]);
-      const lender = this.account(loan.to);
-      if (lender) this.receive(lender, back);
-      else p.coins += back;
+  /** p pays this, with what is in the bank first if their guild shares it. Check canPay first. Returns how much the bank paid. */
+  spend(this: Sim, p: Player, cost: number, kind: ExpenseKind): number {
+    const g = this.sharedBy(p, kind);
+    const banked = Math.min(g?.bank ?? 0, cost);
+    p.coins -= cost - banked;
+    if (g) this.bank(g.id, -banked);
+    if (g && banked >= BANK_NEWS) this.tellGuild(p, `spent ${banked} coins from the bank (${kind})`, g.id);
+    return banked;
+  }
+
+  /** p puts coins of their own in the bank. */
+  give(this: Sim, p: Player, coins: number) {
+    if (!p.isHuman || !this.guildOf(p) || !this.bankAt(p.guild!) || !(coins > 0) || p.coins < coins) return;
+    p.coins -= coins;
+    this.bank(p.guild!, coins);
+    this.tellGuild(p, `put ${coins} coins in the bank`, p.guild!);
+  }
+
+  /** The people of a guild, also those who are away from a saved world: a payout is for all of them. */
+  private people(this: Sim, guild: number): Player[] {
+    return [...this.players, ...[...this.membersAway.values()].map((m) => m.player)].filter((q) => q.isHuman && q.guild === guild);
+  }
+
+  /** Those in the game who want a payout, and how many it takes. */
+  payoutVotes(this: Sim, g: Guild): { for: number; needed: number } {
+    const here = this.guildMembers(g.id).filter((q) => q.isHuman);
+    return { for: here.filter((q) => g.payout?.includes(q.id)).length, needed: Math.floor(here.length / 2) + 1 };
+  }
+
+  /** p wants what is in the bank paid out, or no longer does. */
+  votePayout(this: Sim, p: Player, wants: boolean) {
+    const g = this.guildOf(p);
+    if (!g || !p.isHuman || !this.bankAt(g.id) || (g.bank ?? 0) < this.people(g.id).length || !!g.payout?.includes(p.id) === wants) return;
+    this.changeGuild(g.id, { payout: wants ? [...(g.payout ?? []), p.id] : g.payout!.filter((id) => id !== p.id) });
+    if (wants) this.tellGuild(p, 'wants the bank paid out', g.id);
+    this.countPayout(g.id);
+  }
+
+  /** Pays out a bank if enough people want that: everyone gets as much, and what cannot be divided stays. */
+  private countPayout(this: Sim, id: number) {
+    const g = this.guildOf({ guild: id })!;
+    const votes = this.payoutVotes(g);
+    if (votes.for < votes.needed || !this.bankAt(id)) return;
+    const people = this.people(id);
+    const each = Math.floor((g.bank ?? 0) / people.length);
+    for (const q of people) q.coins += each;
+    this.changeGuild(id, { bank: (g.bank ?? 0) - each * people.length, payout: undefined });
+    // (Whoever voted last says it.)
+    const last = this.player(g.payout!.at(-1)!);
+    if (last && each) this.tellGuild(last, `had the last vote: the bank paid everyone ${each} coins`, id);
+  }
+
+  /** Votes of those who left the guild or the game do not count. */
+  tendBanks(this: Sim) {
+    for (const g of this.guilds) {
+      const left = g.payout?.filter((id) => this.player(id)?.guild === g.id);
+      if (left && left.length < g.payout!.length) this.changeGuild(g.id, { payout: left });
     }
   }
 
-  /** p pays this, with whom they share it. Check canPay first. Returns whose part was how much: what comes back later is theirs. */
-  spend(this: Sim, p: Player, cost: number, kind: ExpenseKind): Part[] {
-    const all = this.sharers(p, kind);
-    if (all.length === 1) {
-      p.coins -= cost;
-      return [{ id: p.id, name: p.name, coins: cost }];
-    }
-    const parts = this.divide(p, all, cost).map((x) => ({ ...x, lent: 0, short: Math.max(0, x.part - x.q.coins) }));
-    let short = 0;
-    for (const x of parts) {
-      x.q.coins -= x.part - x.short;
-      short += x.short;
-    }
-    // The others lend the rest: equally too, as far as they have it.
-    while (short > 0) {
-      const able = parts.filter((x) => x.q.coins > 0);
-      if (!able.length) break;
-      const each = Math.max(1, Math.floor(short / able.length));
-      for (const x of able) {
-        const coins = Math.min(each, x.q.coins, short);
-        x.q.coins -= coins;
-        x.lent += coins;
-        short -= coins;
-      }
-    }
-    for (const x of parts) if (kind !== 'upkeep' && x.q !== p && x.part - x.short + x.lent > 0) {
-      const lent = x.lent ? `, ${x.lent} of it lent to who is broke` : '';
-      this.log('guildPaid', `${x.q.name} paid ${x.part - x.short + x.lent} of the ${cost} coins that ${p.name} spent for the guild${lent}`, 'info', [x.q.id, p.id]);
-    }
-    for (const by of parts) for (const to of parts) {
-      const coins = Math.min(by.short, to.lent);
-      if (!coins) continue;
-      by.short -= coins;
-      to.lent -= coins;
-      this.lend(to.q, by.q, coins);
-    }
-    return parts.filter((x) => x.part).map(({ q, part }) => ({ id: q.id, name: q.name, coins: part }));
-  }
-
-  /** Writes down that p owes this to the lender. (Never both ways: someone who owes anything has no coins to lend.) */
-  private lend(this: Sim, lender: Player, p: Player, coins: number) {
-    if (!this.loans.some((l) => l.by === p.id)) this.log('loan', `${p.name} is broke: the guild pays their part, and what they earn next pays it back`, 'bad', [p.id]);
-    const had = this.loans.find((l) => l.by === p.id && l.to === lender.id);
-    this.loans = had ? this.loans.map((l) => (l === had ? { ...l, coins: l.coins + coins } : l)) : [...this.loans, { id: this.nextLoanId++, by: p.id, to: lender.id, coins }];
-  }
-
-  /** Nobody owes anything to or by someone who left the game for good. */
-  tendLoans(this: Sim) {
-    if (this.loans.some((l) => !this.belongs(l.by) || !this.belongs(l.to))) this.loans = this.loans.filter((l) => this.belongs(l.by) && this.belongs(l.to));
+  /** Someone brings down a town square: if the bank is in it, they take part of what is there. Not from their own guild. Returns how much. */
+  robBank(this: Sim, by: Player | undefined, square: Shack): number {
+    const g = this.guildOf(square);
+    if (square.kind !== 'town' || !by || !g || by.guild === g.id || this.bankAt(g.id) !== square) return 0;
+    const coins = Math.floor((g.bank ?? 0) * BANK_LOOT);
+    if (!coins) return 0;
+    this.bank(g.id, -coins);
+    this.shareOut(by, coins, 'loot');
+    this.tellGuild(by, `brought down ${square.town} and took ${coins} coins from the bank`, g.id);
+    return coins;
   }
 }
