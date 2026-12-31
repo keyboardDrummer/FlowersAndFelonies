@@ -232,6 +232,8 @@ import {
 } from './sim/herding';
 import {
   COINS_PER_COW,
+  COW_CROWDS,
+  COW_MINDS,
   COW_SIGHT,
   DROVE_SIZE,
   DROVER_SECONDS,
@@ -636,14 +638,16 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
       every cow that comes home pays ${COINS_PER_COW} coins (×1), <b>shared</b> by everyone who drove the herd in the last ${DROVER_SECONDS} s.</p>
       <ul>
         <li><b>See it in time.</b> From the ground you see cows from ${COW_SIGHT} m. From a <b>watchtower</b> you see the dust of the herd over the trees. Blow the horn at it, and the guild chat tells everyone in your guild where it is.</li>
-        <li><b>Hold the line.</b> Cows walk away from you when you come close. Alone you only split the herd. Walk behind it side by side, with some of you along both sides: wherever there is a gap, cows leave. It takes about six, and with ten hardly any get away.</li>
+        <li><b>Hold the line.</b> Cows walk away from you when you come close. Alone you only split the herd. Walk behind it side by side, with some of you along both sides: wherever there is a gap, cows leave. It takes about six people.</li>
+        <li><b>Keep your distance.</b> A cow walks away from you at ${COW_MINDS.walk} m already. Within ${COW_CROWDS} m you crowd it, and nervous cows soon have enough of that: they <b>break out</b>, mind nobody anymore and are lost.
+        Some herds have only a few nervous cows, others mostly nervous ones. Bringing a whole herd home is rare.</li>
         <li><b>Walk, do not run.</b> Someone who runs up to cows makes them bolt, and so does a stone or an arrow.</li>
         <li>Cows cross streams only by bridge. So a stream guards one side for you, but at a bridge the whole herd has to get through.</li>
         <li><b>Fences</b> stand in for people. <kbd>I</kbd> puts up ${FENCE_LENGTH} m of fence in front of you for ◉ ${FENCE_COST}, joined to the piece next to it. It stands for ${FENCE_SECONDS / 60} minutes, and only cows mind it.
         Make a funnel to the stable, or close a side, before the herd is there. A cow that bolts runs right through.</li>
         <li><b>Do not kill them.</b> Arrows and blades kill cows, and that costs you <b>karma</b>: ${KARMA_PER_COW} coins a cow, or all you have. Nobody gets those, and the cows around it bolt.</li>
         <li>Cows that nobody has pushed for a few seconds go on where they were going.</li>
-        <li><b>AI players</b> who see the herd say so in the chat of their guild. The others leave their games, gather around the herd and drive it to the stable by their town, or the nearest one. If you say in the guild chat that there is a herd, or blow the horn, they come to you.</li>
+        <li><b>AI players</b> who see the herd say so in the chat of their guild. The others leave their games, gather around the herd and drive it to the stable by their town, or the nearest one. They press on too close, and lose many cows: half a herd is a good day for them. If you say in the guild chat that there is a herd, or blow the horn, they come to you.</li>
       </ul>
       <h4 data-at="pigeons">${iconTag('pigeon')}Pigeon shoot</h4>
       <ol>

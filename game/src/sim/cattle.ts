@@ -3,6 +3,9 @@
  * from the ground it is easily missed, and a watchtower sees its dust from far off. Cows walk away from people close by, so
  * a line of people can turn the herd and drive it to a stable, which pays for every cow. A gap in the line lets them out.
  *
+ * It is hard to bring a whole herd home. Some cows are nervous, in one herd many more than in another: crowded for too long, such a cow
+ * breaks out and is lost for good. So keep your distance: a cow walks away from you well before you crowd it.
+ *
  * Walk: whoever runs up to cows makes them bolt. Cows go over bridges but not into streams, and walls and fences stop them, so
  * the land and a fence put up in time can stand in for people in the line. A cow that bolts goes right through a fence.
  */
@@ -24,9 +27,12 @@ export interface Cow {
   pos: Vec2;
   vel: Vec2;
   facing: number;
-  state: 'roam' | 'bolt' | 'home' | 'dead';
+  /** Wild: it broke out, minds nobody anymore and does not come home. */
+  state: 'roam' | 'bolt' | 'wild' | 'home' | 'dead';
   /** The stop of its drove that it is off to. */
   at: number;
+  /** For how long it can still be crowded before it breaks out (seconds); null for a cow that puts up with it. */
+  nerves: number | null;
   /** When it stops bolting; once home or dead, when it is gone. */
   until: number;
   /** When it last felt someone push, itself or by those around it. */
@@ -57,7 +63,9 @@ export interface Fence {
 }
 
 /** Whether it is still on its way: not home, and not dead. */
-export const onHoof = (c: Pick<Cow, 'state'>) => c.state === 'roam' || c.state === 'bolt';
+export const onHoof = (c: Pick<Cow, 'state'>) => c.state === 'roam' || c.state === 'bolt' || c.state === 'wild';
+/** Whether it can still be driven home. */
+export const drivable = (c: Pick<Cow, 'state'>) => c.state === 'roam' || c.state === 'bolt';
 
 /** Cows in a drove. */
 export const DROVE_SIZE = 60;
@@ -87,6 +95,17 @@ export const COW_MINDS = { sneak: 3, walk: 7, run: 9 };
 /** Who runs this close to a cow makes it bolt, for this long (seconds). */
 export const COW_BOLT_RANGE = 5;
 export const COW_BOLT_SECONDS = 2.5;
+/** Anyone closer than this crowds a cow (meters): inside the distance at which it walks away from them. */
+export const COW_CROWDS = 5;
+/** The part of a herd that is nervous: each herd is different. */
+export const NERVOUS = { min: 0.3, max: 0.8 };
+/** How long a nervous cow is crowded before it breaks out (seconds). */
+export const COW_NERVES = { min: 0.5, max: 2 };
+/** One that breaks out takes this much off the nerves of those this close to it (seconds, meters). */
+export const WILD_SCARES = 1;
+export const WILD_NEAR = 5;
+/** How fast it goes on its way after that (meters a second). */
+export const COW_WILD = 4.5;
 /** Meters a second: on its own, pushed (slower than anyone walks) and bolting. */
 export const COW_ROAMS = 1.9;
 export const COW_DRIVEN = 3;

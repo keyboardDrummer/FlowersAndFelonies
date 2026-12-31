@@ -258,9 +258,10 @@ As long as a stable stands in the Meadows, every few minutes a herd of 60 cows c
 | Seeing them | From 45 m on the ground, and from 130 m on a watchtower or a zeppelin (their dust rises 9 m). The line at the top and the map only tell about cows within 45 m or in your binoculars |
 | Calling the guild | The horn of a watchtower blown within 25 m of a cow says in the guild chat that there is cattle, and where |
 | Pushing | A cow walks (3 m/s) away from anyone within 7 m; 3 m if they sneak, 9 m if they run. Those around it within 5 m feel a push 2 s later, and after 3 s without one a cow goes on its way. Whoever runs within 5 m of a cow makes it bolt: 2.5 s at 7 m/s |
+| Breaking out | In each herd 30 to 80% of the cows are nervous. One that has had someone within 5 m for 0.5 to 2 s in all breaks out: it runs, minds nobody anymore and is lost. That takes 1 s off the nerves of nervous cows within 5 m of it. So whoever stays between 5 and 7 m away drives cows without losing them |
 | Home | Within 12 m of a stable, whoever built it. Pays 50 coins (×1) a cow, shared by everyone who pushed a cow of the herd in the last 60 s |
 | Killing one | An arrow or a blade kills a cow. That costs the killer 100 coins (*karma*), or all they have; nobody gets them. Cows within 7 m of it bolt. A stone only makes cows bolt |
-| Fences | `I`: 4 m for 5 coins, for 8 minutes. Only cows mind them. The same key takes down the piece in front of you. A bolting cow breaks it |
+| Fences | `I`: 4 m for 5 coins, for 8 minutes. Only cows mind them. The same key takes down the piece in front of you. A cow that bolts or breaks out goes right through |
 | Bots | `src/sim/drover.ts`. See *Driving cattle* in `docs/how-the-ais-work.md` |
 | Playtest | `Cattle drive` in the Playtests menu |
 
