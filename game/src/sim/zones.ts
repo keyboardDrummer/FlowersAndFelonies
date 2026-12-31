@@ -6,6 +6,7 @@
  * are around and what they pay, how open the land is, and how far it is to a weapon or back to life.
  */
 import { BOT_KINDS, NEUTRAL_KINDS, ShackKind } from '../buildings';
+import { MEADOWS_TOWN_GAP } from '../buildings/townSquare';
 import type { StormKind } from './storm';
 
 export type ZoneId = 'start' | 'average' | 'warzone';
@@ -68,6 +69,11 @@ export interface Zone {
   neutralShacks: ShackKind[];
   /** Whether bots build their shops together, in villages that compete with each other (see keepers.ts). Left out: where they happen to be. */
   villages?: boolean;
+  /**
+   * Town squares keep this far apart there (meters), if not the usual TOWN_GAP; and then bots plan their towns: one in the middle of the
+   * zone, and others around it (see Keeper.sites).
+   */
+  townGap?: number;
   /** Whether devils go out in packs, which makes villages raid each other (see rules/packs.ts), and players belong to one (see rules/war.ts). */
   war?: boolean;
   /** The shacks bots build when there are too few (see playersPer in ../buildings, and REBUILD_WAIT in ai.ts). */
@@ -121,7 +127,10 @@ export const ZONES: (Zone & { id: ZoneId })[] = [
     blurb: 'Sunny grassland with long views, and three roaming storm clouds, two small and one big. Safe games: flower hunts, pigeon shoots, keep-up, herding, golf and mushrooms, and herds of cattle to drive home. Now and then someone picks a pocket, and someone with a coin magnet pulls the coins right out of them.',
     danger: 'AI players do not kill you here, but some steal; mind the lightning',
     multiplier: { soloSafe: 1, cooperativeSafe: 1, competitiveSafe: 1, competitiveRisky: 1, competitiveDangerous: 1 },
-    games: { blooms: 3, mushrooms: 5, herds: 2, droves: 1, shootSpots: 3, ballFields: 3, crowns: 1, golf: 1 },
+    // Room for a town in the middle and three to five around it, and players enough to keep their shops going (see balanceGuide.md).
+    halfSize: 250,
+    players: 60,
+    games: { blooms: 5, mushrooms: 5, herds: 3, droves: 1, shootSpots: 4, ballFields: 4, crowns: 1, golf: 1 },
     totems: { devil: 0, angel: 0, survival: 0, judge: 3 },
     storms: ['light', 'light', 'big'],
     reviveDistance: 28,
@@ -131,6 +140,7 @@ export const ZONES: (Zone & { id: ZoneId })[] = [
     neutralShacks: NEUTRAL_KINDS,
     botShacks: BOT_KINDS,
     villages: true,
+    townGap: MEADOWS_TOWN_GAP,
     // Three of each for 40 players, like the cobblers, and two markets: enough for three villages.
     playersPer: { melee: 13, ranged: 13, fun: 20 },
     terrain: { hills: 0.6, boulders: 111, trees: 523, grove: 0.5, open: 0.045, blossom: 0.9, bridgeEvery: 40 },
@@ -185,6 +195,14 @@ export const ZONES: (Zone & { id: ZoneId })[] = [
 
 const [START, AVERAGE, WARZONE] = ZONES;
 
+/** The Meadows as a square of the mixed world, where all squares are 400 m: smaller, with as many players and games as fit there. */
+const START_SQUARE: Zone = {
+  ...START,
+  halfSize: 200,
+  players: undefined,
+  games: { ...START.games, blooms: 3, herds: 2, shootSpots: 3, ballFields: 3 },
+};
+
 /**
  * All three zones in one world: four squares of 400 x 400 m side by side, one long island of 1600 m east-west and 400 m north-south. From
  * west to east: average, start, average, warzone. So the start has an average zone on either side, and the warzone is at the far end. Each square is the same as
@@ -202,7 +220,7 @@ export const MIXED: Zone & { id: 'mixed' } = {
   games: {},
   totems: {},
   neutralShacks: [],
-  strips: [AVERAGE, START, AVERAGE, WARZONE],
+  strips: [AVERAGE, START_SQUARE, AVERAGE, WARZONE],
 };
 
 /** The worlds to choose from on the start screen: each zone on its own, and the mixed world. */

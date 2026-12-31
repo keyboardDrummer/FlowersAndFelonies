@@ -322,7 +322,9 @@ describe('bots and hovels', () => {
       const kinds = () => new Set(sim.shacks.filter((s) => s.village === 'Botville' && isShop(s.kind)).map((s) => s.kind));
       ai.hovels.on = false;
       run(sim, work ? 420 : 200, ai, () => kinds().size === 4);
-      expect(kinds().size).toBe(work ? 4 : 3);
+      // (Without that work not the kind there is enough of. How many others it gets by then depends on the towns that start around it.)
+      expect(kinds().has('fun')).toBe(!!work);
+      if (work) expect(kinds().size).toBe(4);
     }
   });
 

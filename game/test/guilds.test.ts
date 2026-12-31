@@ -93,7 +93,7 @@ describe('a guild', () => {
   it('owns the towns its people build', () => {
     const { sim, bea, east } = owls();
     bea.coins = 1000;
-    for (let k = 0; k < 200 && (!k || sim.buildProblem(bea, 0, 'town')); k++) bea.pos = sim.world.findLand(sim.rng, east.pos, 60, 150);
+    for (let k = 0; k < 200 && (!k || sim.buildProblem(bea, 0, 'town')); k++) bea.pos = sim.world.findLand(sim.rng, east.pos, 160, 230);
     press(sim, bea, { build: { kind: 'town', turn: 0, town: 'North' }, face: 0 });
     expect(sim.guildTowns(bea.guild!).map((s) => s.town)).toEqual(['East', 'North']);
   });

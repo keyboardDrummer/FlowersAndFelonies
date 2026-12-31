@@ -56,6 +56,9 @@ still to be confirmed or scrapped. Commands run in `game/`; `x.test.ts` means `n
 | V4 | Towns get roads, in every zone: nearly every town that has stood for 5 minutes has one (at least 90%), and villages are joined by road: some of them at least 80% of the time that there are more than one at the start, 60% in the average zone and 45% in Frozen Hell | decided (that towns are connected by roads, also in Frozen Hell); the numbers proposed | `npm run tune:villages` (and `ZONE=average`, `warzone`), 12 games or more: its last lines say `holds` or `BROKEN`. In every test run `townRoads.test.ts`, for what broke it before. **Run it after every change to what bots spend coins on, or to what stands around a square** | Holds (2026-12-31, on the island of 400 m, 8 games a zone; Frozen Hell 15 min measured, the others 30): 100% of those towns have a road in every zone; some villages are joined 95%, 92% and 60% of the time. Before that: Holds (2026-12-30, 12 to 18 games of 20 min a zone): 99%, 97% and 100% of those towns have a road; some villages are joined 96%, 79% and 57% of the time. It had broken in Frozen Hell without anyone noticing: joined 50% of the time on 2026-12-27, 12% on 2026-12-30. See *Roads and villages in Frozen Hell* |
 | V5 | In Frozen Hell too there are three villages in the course of a game: at some moment in at least three out of four games of 27 minutes | decided (three villages over time); the numbers proposed | `ZONE=warzone npm run tune:villages`, 12 games or more: its last lines | Holds, only just (2026-12-31, on the island, 8 games with 15 min measured): in 6 of 8. To be measured over 12 longer games. Before that: Holds (2026-12-30, bots, 18 games): in 16 of 18, for the first time after 13 min (median). Three or more stand 30% of the time (9% before). On 12 seeds not used while tuning: in 11 of 12, after 19 min, and 28% of the time |
 | T1 | Crates of goods go from town to town in every zone, and shops, villages and incomes stay as they were | goods and robbing decided; the numbers proposed | `npm run tune:villages`, against `CRATES=off` on the same seeds (and `ZONE=average`, `warzone`) | Holds (2026-12-31, on the island of 400 m, 8 games a zone; Frozen Hell 15 min measured, the others 30), with supply and demand: 1.9 crates sold a minute at the start, 1.0 in the average zone, 0.1 in Frozen Hell, where few towns have both a road to another and hovels. Not measured again against `CRATES=off`. Before that: Holds (2026-12-27, bots, 6 to 8 games of 10 min): 1.8 crates sold a minute at the start, 1.1 in the average zone, 0.4 in Frozen Hell. See *Trade* |
+| V6 | The Meadows have one town about in the middle (within 90 m of it), and three to five around it | decided; the 90 m and the share proposed: at least 75% of the time from the 4th minute on | `node scripts/density.mjs start`, 12 games or more | Holds (2026-12-31, bots, 20 games of 20 min): 79% (34 to 99% per game), in all games, for the first time after 6.5 min (median). It was 17% on 400 m with 40 players (10 games). See *Towns around a town in the Meadows* |
+| V7 | From one town to the next takes at least 30 s on foot, along a road (in the Meadows) | decided | `towns.test.ts`; `node scripts/density.mjs start` | Holds (2026-12-31): 158 m or more apart, 39 s on average and 31 at least |
+| V8 | Towns follow each other quickly in the Meadows: in half of the games the second town square stands within 3 minutes, the third within 5 and the fourth within 8 | decided (that it goes quicker); the numbers proposed | `node scripts/density.mjs start` | Holds (2026-12-31, 20 games): 1.5, 2.3, 3.6 and 6.5 min for the first to the fourth. Before: 2.1, 6.2, 12.9, and a fourth in only half of the games |
 | D1 | Decorations change no game mechanics: they pay nobody, protect nobody and wall nobody in, and one hit breaks them | decided; the numbers proposed | `decorations.test.ts`; `DECOR=off npm run tune:villages` against the same seeds without it | Holds (2026-12-27): the tests pass, and in the start zone (8 games of 15 min measured, bots) players earn 81 coins a minute with artists decorating and 78 without. Shops: 7.4 against 7.1, and every kind pays its builder back both ways. Two villages or more: 84% of the time against 59%, but games differ far more than that (15 to 100%), so this says nothing about decorations |
 | W1 | Nobody is safe behind walls, but a lone attacker needs long enough for the town to notice; the gate is the weakest spot | decided; the numbers proposed | `walls.test.ts` | Holds (2026-12-29): with a sword 21 s for a gate and 41 s for a wall. See *Town walls* |
 | W2 | Walls shut nobody in, and customers get in as long as the gate is open | decided | `walls.test.ts`; `WALLS=open npm run tune:villages` | Holds (2026-12-29) |
@@ -80,6 +83,8 @@ still to be confirmed or scrapped. Commands run in `game/`; `x.test.ts` means `n
 | G9 | In the bone curse, those caught early profit and those caught late lose, and most of those caught lose | decided | `node scripts/bone-curse.mjs 1,2,3,4,5,6,7,8` | Holds, less strongly (2026-12-30, bots, 32 short outbreaks): caught 1st to 3rd +54 coins on average, 4th to 7th −5, 8th to 12th −54, later −68. 23% profit, 24% break even, 54% lose. With the long outbreaks of before: +186, +77, +49 and −56. See *The bone curse* |
 | G10 | The bone curse takes at most 1% of the time players spend in the warzone | decided | `node scripts/bone-curse.mjs 1,2,3,4,5,6,7,8` (its last line, at the average `BONE_GAP`) | Holds (2026-12-30, bots, 32 outbreaks): 0.7%, counting time as a skeleton and time fighting one or running from it. In whole games (8 of 10 min, `activity-share.mjs warzone`) 0.7% as a skeleton; it was 14.0%. See *The bone curse* |
 | G11 | A cattle drive takes a crowd: three people bring few cows home, ten bring most | proposed | `cattle.test.ts` | Holds (2026-12-30, bots, 85 m to the town): 3 bring next to none of the 60, 6 most, 10 nearly all. In 8 full games of 30 minutes with 40 bots about 55 of 60 a herd (14 herds, the worst 38), 18 to 108 coins a bot-minute of driving. The first stable stood after 5 to 15 minutes |
+| G12 | Flower hunts are not crowded: at most 10% of the time that players pick is in a bloom with more than four of them | proposed | `node scripts/density.mjs start` | Holds, only just (2026-12-31, 20 games of 20 min): 9% (5 to 15% per game). It was 17% on the first island, and 4% before that. In Midland 8% (16% before the same changes) and in Frozen Hell 3% (12 games of 10 min each) |
+| G13 | Few games stand unplayed in the Meadows: a bloom at most 25% of the time, golf 35%, and a pigeon shoot or keep-up field 50% | proposed | `node scripts/density.mjs start` | **Not for pigeon shoots, and for keep-up nearly** (2026-12-31, 20 games of 20 min): 16% for blooms, 27% golf, 58% pigeon shoots, 51% keep-up. Herds of deer 71%, and 84% of the mushrooms burst unpicked. See *Player density* |
 
 ## Danger and death
 
@@ -107,13 +112,42 @@ These give a first estimate, a value to start from. Each section names the test 
 
 ## The crowd and the map
 
-- A public game has **N = 40** players (`PUBLIC_PLAYERS`), humans and bots together. The number of games
+- A public game has **N = 40** players (`PUBLIC_PLAYERS`), 60 in the Meadows, humans and bots together. The number of games
   does not grow with the crowd: more players should mean a bigger map, not fuller games.
 - The map is an island in the sea, and does not wrap around (decided, 2026-12-31): so one town can be more central than another. Its area is A = (2 · `halfSize`)², beach included.
-  Every zone is 400 m × 400 m (proposed; 320 m × 320 m until 2026-12-31, and the start zone 260 m × 260 m until 2026-12-28; older measurements and formulas below are for those).
+  The Meadows on their own are 500 m × 500 m (proposed, 2026-12-31), as empty as the other zones: 4200 m² a player. Every other zone, and every square of the mixed world, is 400 m × 400 m (proposed; 320 m × 320 m until 2026-12-31, and the start zone 260 m × 260 m until 2026-12-28; older measurements and formulas below are for those).
 - The mixed world has the three zones side by side, each a square of 400 m × 400 m: average, start, average, warzone,
   1600 m east-west and 400 m north-south. Each square has its zone's games and number of players, as in that zone's own world. So a public mixed
   game has 160 players (`playersIn`).
+
+## Player density
+
+How many players there are for each game. Decided: more players mean a bigger map, not fuller games. A bigger map for the same players also changes things: the same games are further
+apart, so bots go less far for them and pick flowers instead, which are always a fixed walk away for them (`SEARCH_COST`). So **measure this after every change of the size of a map, its number of
+players or its games** (`node scripts/density.mjs start`). Meadows, bots, 12 to 20 games of 20 min after 4 min of warming up:
+
+| | 320 m, wraps around, 40 players | Island of 400 m, 40 players | **Island of 500 m, 60 players (now)** |
+| --- | --- | --- | --- |
+| Pickers in a bloom, on average | 1.4 | 1.8 | 1.8 |
+| All players in a bloom, passers-by too | 2.2 | 2.8 | 2.7 |
+| Picking time in a bloom with more than four | 4% | 17% | 9% |
+| Time spent on flowers | 17% | 22% | 23% |
+| Unplayed: bloom | 23% | 22% | 16% |
+| Pigeon shoot | 50% | 63% | 58% |
+| Keep-up field | 50% | 60% | 51% |
+| Golf | 27% | 29% | 27% |
+| Coin magnet | 44% | 50% | 42% |
+| Herd of deer | 50% | 85% | 71% |
+| Mushrooms that burst unpicked | 79% | 83% | 84% |
+
+- **Size alone does not do it.** 500 m with 60 players and more games was as crowded as 400 m with 40 (15% both). What helped is what bots do: looking for flowers counts as a walk of 75 m instead of 55, and every
+  player too many in a bloom as 50 m instead of 25 (`BLOOM_CROWD_COST`). That gave 8%.
+- **Deer** were hard to find: a new herd comes as far from everyone as it can, and on an island that is the shore, some 90% of the way to the edge. Now it comes at least 50 m inland (`HERD_INLAND`), 60 m from everyone is far
+  enough (`HERD_FAR`), and a herd that was chased to the shore wanders back. Herding teams still spend much of their time looking.
+- **A second golf course** did not help: golf was as full, and the other games emptier.
+- What is left: with 15 places to play and three herds for 60 players, of whom about 14 pick flowers and 12 herd deer, some stand empty. Fewer pigeon shoots and keep-up fields would fill the others, but they would be further away. Not tried.
+- **The other zones** got the same bots. Dangerous : risky : safe is 23 : 22 : 56 in Midland and 45 : 20 : 35 in Frozen Hell (G7; 12 games of 10 min; on the island without these changes it was not measured), and
+  herds of deer are left alone 73 and 76% of the time there, instead of 86 and 97%.
 
 ## Movement and stamina
 
@@ -934,6 +968,29 @@ Bots, 8 games of 30 min after 7 min of warming up:
 - **A city with 3 to 5 villages around it is rare with bots.** With 40 players there are 2.8 villages at a time, so most towns have one or two others to trade with, and 0.1 (Meadows) to 0.4 (Midland) towns at a time have three.
   More villages need more players or cheaper villages, not only a bigger map.
 - **Bots still do not choose a central place for a town.** It gets more neighbors by luck.
+
+## Towns around a town in the Meadows
+
+Decided (2026-12-31): one town about in the middle and three to five around it, at least 30 s on foot apart along a road, and founded sooner. A bigger map or more players are fine for that.
+
+- **Distance.** 30 s · 4.2 m/s · 1.25 (`ROAD_SPEED`) = 157.5 m, so town squares keep `MEADOWS_TOWN_GAP` = 158 m apart (50 m elsewhere). A road is never shorter than the straight line, so this holds for every road. It is a
+  rule for players too: shops may stand anywhere, but no town square.
+- **Room.** Five towns around one at 158 m stand 186 m from each other, so they fit, with some room for water and games, on an island of 500 m. On 400 m the ring is at the shore.
+- **Shops.** Six towns of two shops take 12, and 40 players have work for 11. With 60 it is 18 (`playersPer`).
+- **Where bots build** (`Keeper.sites`, `PLANNED`): the first town within 45 m of the middle, the others in a ring around it. A lone shop gets its second one first, then the next town starts, and then towns grow. That
+  replaces, in the Meadows, that a village may well grow before the next one starts.
+
+| Bots, from the 4th minute on | Island of before | 400 m, 40 players | 500 m, 60 players | **...and less picking of flowers (now)** |
+| --- | --- | --- | --- | --- |
+| Games of 20 min | 12 | 10 | 10 | 20 |
+| One in the middle and 3 to 5 around it | – | 17% | 78% | **79%** |
+| Towns at a time (a square and two shops) | – | 2.8 | 4.8 | **4.5** |
+| Second, third, fourth town square after (min, median) | 6.2, 12.9, – | 3.8, 6.5, 13.4 | 2.1, 3.7, 5.3 | **2.3, 3.6, 6.5** |
+
+Single batches differ: on the same ten seeds, two batches gave 93% and 64% (that one with a second golf course). The third column had 1.5 times as many trees by mistake.
+
+The shops still pay (S2; `npm run tune:villages`, 11 games of 20 min): a cobbler makes +1592 over its life, a market +737, a smithy +920 and a bowyer +957, with 17.5 shops. There are three villages or more all the time (V1), every town
+of 5 minutes has a road, and some towns are joined 97% of the time (V4). In the mixed world the Meadows are a square of 400 m with 40 players, so there it is as in the second column: mostly two to four towns.
 
 ## Hovels
 

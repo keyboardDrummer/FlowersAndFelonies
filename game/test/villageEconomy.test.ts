@@ -9,7 +9,7 @@ import {
   Vec2,
   within,
 } from '../src/sim/math';
-import { populate, worldOptionsFor } from '../src/sim/roster';
+import { playersIn, populate, worldOptionsFor } from '../src/sim/roster';
 import {
   blowTo,
   HOVEL_COST,
@@ -35,7 +35,7 @@ import { World } from '../src/sim/world';
 import { zoneOf } from '../src/sim/zones';
 
 /**
- * How many villages there are in the start zone, and how they compete (truth V1 in balanceGuide.md): plays one game with 40 bots
+ * How many villages there are in the start zone, and how they compete (truth V1 in balanceGuide.md): plays one game with as many bots as the zone has players
  * and prints one line of numbers. Too slow for every test run; scripts/villages.mjs plays many games: npm run tune:villages
  */
 const env = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env ?? {};
@@ -51,9 +51,10 @@ describe.runIf(env.VILLAGES)('villages in the start zone', () => {
     const zone = { ...zoneOf(env.ZONE ?? 'start') };
     if (env.VILLAGES === 'off') zone.villages = false;
     Object.assign(zone, JSON.parse(env.SET ?? '{}'));
-    const sim = new Sim(new World(seed, undefined, zone), seed + 1, worldOptionsFor(40));
+    const players = playersIn(zone);
+    const sim = new Sim(new World(seed, undefined, zone), seed + 1, worldOptionsFor(players));
     const ai = new AIDirector(sim, seed + 2);
-    populate(sim, ai, { humanName: 'H', humanSkills: { sight: 4, sixthSense: 4, running: 4 }, bots: 39 });
+    populate(sim, ai, { humanName: 'H', humanSkills: { sight: 4, sixthSense: 4, running: 4 }, bots: players - 1 });
     if (env.KITES === 'off') for (const b of ai.brains) b.kiter.on = false;
     if (env.DECOR === 'off') for (const b of ai.brains) b.decorator.on = false;
     if (env.CRATES === 'off') sim.crateEvery = Infinity;
@@ -79,7 +80,7 @@ describe.runIf(env.VILLAGES)('villages in the start zone', () => {
       }
       if (env.WALLS === 'closed') for (const w of sim.walls) if (w.gate) w.open = false;
     };
-    const n: Record<string, number> = {};
+    const n: Record<string, number> = { players,};
     const add = (k: string, x = 1) => (n[k] = (n[k] ?? 0) + x);
     /** What each village sold, by the id of its oldest shop. */
     const sold = new Map<number, number>();
@@ -237,7 +238,7 @@ describe.runIf(env.VILLAGES)('villages in the start zone', () => {
           if (by.village && q?.village && by.village !== q.village) add('villageKills');
         }
       }
-      if (i % 20 === 0) for (const p of sim.players) if (on) add('coins', p.coins / secs / 40);
+      if (i % 20 === 0) for (const p of sim.players) if (on) add('coins', p.coins / secs / players);
       for (const b of ai.brains) {
         const to = tripOf(b);
         if (on && to && trips.get(b.player.id) !== to && !b.player.ghost) trip(b.player.pos, to);
@@ -330,7 +331,7 @@ describe.runIf(env.VILLAGES)('villages in the start zone', () => {
         for (const b of ai.brains) if (b.mode === 'bandit') add('bandits', 1 / secs);
         add('waypoints', sim.shacks.filter((s) => s.kind === 'waypoint').length / secs);
         for (const p of sim.players) if (!p.ghost && !p.ride && sim.roads.on(p.pos)) add('onRoad', 1 / secs);
-        for (const p of sim.players) if (!p.ghost && p.boots !== 'plain') add('booted', 1 / secs / 40);
+        for (const p of sim.players) if (!p.ghost && p.boots !== 'plain') add('booted', 1 / secs / players);
         if (vs.length >= 3) {
           add('closest', Math.min(...vs.flatMap((v, i) => vs.slice(0, i).map((x) => dist(x.center, v.center)))));
           add('closests');

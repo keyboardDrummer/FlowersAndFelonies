@@ -307,6 +307,8 @@ export class WayField {
       const far = Math.hypot(ox, oz);
       let clear = true;
       for (let k = 0.5; k < far && clear; k += 0.5) clear = free(Math.round(p.x + (ox * k) / far), Math.round(p.z + (oz * k) / far));
+      // (And by the water itself, in small steps: a line over free squares can still cut a corner of the bank, or the gap beside a bridge.)
+      for (let k = 0.1; k < far && clear; k += 0.2) clear = !this.world.blocked(v(p.x + (ox * k) / far, p.z + (oz * k) / far));
       if (far > 0.01 && (clear || i === 0)) way = v(ox / far, oz / far);
       if (!clear) break;
     }

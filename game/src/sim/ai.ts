@@ -349,6 +349,8 @@ export interface HerdTeam {
  * anyone who does not sneak): further away it needs the compass ritual, like a human.
  */
 const DUEL_SIGHT = 60;
+/** A herding team keeps away from so many of the places where it searched last. */
+const TEAM_REMEMBERS = 16;
 /** A bot goes looking where it last saw or sensed its opponent, for this long. */
 const DUEL_TRAIL_SECONDS = 25;
 /** An angel with no devil in sight performs the devil finding ritual at most this often (seconds). */
@@ -665,7 +667,7 @@ const CLUE_SECONDS = 40;
 /** From this far it notices that someone is picking flowers. */
 const PICKER_SEEN = 40;
 /** Looking for flowers without an idea where they are counts as a walk this long when choosing what to do. */
-const SEARCH_COST = 55;
+const SEARCH_COST = 75;
 /** A game with this many players (counting those on their way) is full: a bot not in it already looks for something else. */
 export const FULL = { crown: 8, golf: 8, ball: 6, shoot: 5 };
 /** Looking for the crown, a bot expects whoever it saw running with it to be this much further on. */
@@ -686,7 +688,9 @@ const CROWN_RUN = 32;
 export const BLOOM_COMFORT = 4;
 /** In a bloom more crowded than that, a bot looks this often (s) whether there is something better to do. */
 const CROWDED_RETHINK = 10;
-/** At a crowded bloom or keep-up field, each player over the comfortable number counts as this many meters of walking. */
+/** In a crowded bloom each player over the comfortable number counts as this many meters of walking: more than at a game, since a bot only counts those it sees. */
+const BLOOM_CROWD_COST = 50;
+/** At a crowded keep-up field, each player over the comfortable number counts as this many meters of walking. */
 const CROWD_COST = 25;
 /**
  * A bloom has no end, so a bot gets its fill of picking: every second of it makes flowers count as this much
@@ -1688,7 +1692,7 @@ export class BotBrain {
     // Flowers: where it last saw them, or someone picking them. Without a clue it would have to go and look.
     // Every player over the comfortable number that it sees there counts as a walk: they share what the bloom grows.
     let best: Goal | null = { kind: 'hunt', clued: this.clue !== null };
-    let bestCost = (((this.clue ? Math.max(0, dist(p.pos, this.clue.pos) - 10) + 5 : SEARCH_COST) + this.fill + CROWD_COST * Math.max(0, this.seenAtFlowers() + 1 - BLOOM_COMFORT)) / pref('hunt')) * this.whim();
+    let bestCost = (((this.clue ? Math.max(0, dist(p.pos, this.clue.pos) - 10) + 5 : SEARCH_COST) + this.fill + BLOOM_CROWD_COST * Math.max(0, this.seenAtFlowers() + 1 - BLOOM_COMFORT)) / pref('hunt')) * this.whim();
     if (cur?.kind === 'hunt') bestCost *= 0.8;
     if (withTotems) {
       for (const f of sim.fields) {
@@ -4734,7 +4738,7 @@ export class AIDirector {
   private searchSpot(t: HerdTeam): Vec2 {
     const middle = this.teamMiddle(t);
     t.searched.push(middle);
-    if (t.searched.length > 8) t.searched.shift();
+    if (t.searched.length > TEAM_REMEMBERS) t.searched.shift();
     let best = middle;
     let bestD = -1;
     for (let i = 0; i < 8; i++) {

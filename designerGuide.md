@@ -90,6 +90,8 @@ Decided (2026-12-27): towns trade goods, to give roads and villages a reason to 
 - **One rule.** Whoever hands in a crate at another town is paid, more for a longer way. Robbing a crate is taking over the job, so it needs no rule of its own and makes no new coins.
 - **Supply and demand.** Decided (2026-12-31): the hovels of a town make its goods, and a crate appears only when another town at the end of a road wants it. So a town with many neighbors has work for many hovels, and a town with few has not.
 - **Big and small towns.** Decided (2026-12-31): a big town pays only when smaller ones surround it. Nothing forbids a big town elsewhere: its extra hovels have no work, and only cost upkeep. For this the world is an island, so that some places are more central than others.
+- **The towns of the Meadows.** Decided (2026-12-31): one town about in the middle, and three to five around it. The map may be bigger and have more players for that.
+- **Distance.** Decided (2026-12-31): from one town to the next takes at least 30 seconds on foot, along a road. So far this goes for the Meadows only.
 - **What is in a crate** is only a name.
 - **Bots do not rob in the Meadows.** That is left to humans.
 - **Wagons, later.** Decided (2026-12-31): a player drives one, and it carries several crates at once. It does not drive by itself.
@@ -202,7 +204,7 @@ Next to the three servers there is a fourth choice: a mixed world with all three
 
 Each strip is its zone, as if it were that zone's own server: its land, its games and totems with their counts, its neutral shacks, its storms and its pay. Games stay in their strip when they move on. A game pays what its zone pays where it happens: a kill where the victim falls, a coin magnet where its wearer is. The rest of a zone goes by place too: whether bots attack (where the victim is), whether a crown's coins can be taken, whether villages raid each other, and how many shops bots build. A crown may be carried into another zone, but the next one comes up in its own. Players can pull a storm into another zone with kites; when they let go, the wind takes it back to its own. Within about 20 m of where two zones meet, the land, its colours and the sky shade from one zone into the other, so there is no line to see.
 
-Each square is the same as that zone's own world: as big (every zone is 400 × 400 m), with the same land and games, and with as many players. Zones may differ in how many players they have; now it is 40 in each, so a public mixed game is for 160. The AI players of a square are the ones that favor its zone, and they mostly stay there.
+Each square is like that zone's own world, with the same land and 40 players, so a public mixed game is for 160. Midland and Frozen Hell are as big on their own (400 × 400 m) and have the same games. The Meadows on their own are bigger (500 × 500 m, with 60 players and more games, since 2026-12-31), to have room for their towns. The AI players of a square are the ones that favor its zone, and they mostly stay there.
 
 ## Creating zones without borders
 

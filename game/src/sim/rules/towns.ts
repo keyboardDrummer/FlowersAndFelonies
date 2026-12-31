@@ -24,9 +24,14 @@ export class TownRules extends OnSim {
     return suggestTownName(this.townNames(), pick);
   }
 
+  /** How far from here the next town square must be (meters): that differs per zone. */
+  townGapAt(this: Sim, c: Vec2): number {
+    return this.world.zoneAt(c).townGap ?? TOWN_GAP;
+  }
+
   /** Why no town square can stand here, in a few words; null when one can (as far as other towns are concerned). */
   townSpotProblem(this: Sim, c: Vec2): string | null {
-    const near = this.shacks.find((s) => s.kind === 'town' && dist(s.pos, c) < TOWN_GAP);
+    const near = this.shacks.find((s) => s.kind === 'town' && dist(s.pos, c) < Math.max(this.townGapAt(c), this.townGapAt(s.pos)));
     if (near) return `too close to the town square of ${near.town}`;
     return this.wallNet.near(c, WALL_NEAR).some((w) => !within(w.center, c, TOWN_REACH)) ? 'too close to the walls of another town' : null;
   }

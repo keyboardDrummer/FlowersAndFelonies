@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { AIDirector, BotBrain } from '../src/sim/ai';
-import { populate, worldOptionsFor } from '../src/sim/roster';
+import { playersIn, populate, worldOptionsFor } from '../src/sim/roster';
 import { Player, Sim } from '../src/sim/sim';
 import { World } from '../src/sim/world';
 import { zoneOf } from '../src/sim/zones';
 
 /**
- * What players do with their time in a zone, by danger, and what each kind of activity earns them: plays a game with 40
+ * What players do with their time in a zone, by danger, and what each kind of activity earns them: plays a game with 40 (60 in the Meadows)
  * bots and prints one line of numbers. Too slow for every test run; scripts/activity-share.mjs plays many games:
  * node scripts/activity-share.mjs warzone 1,2,3,4
  * To try out other numbers of games: GAMES='{"crowns":4,"herds":0}' (see SimOptions); other settings of the zone:
@@ -15,6 +15,7 @@ import { zoneOf } from '../src/sim/zones';
 const env = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env ?? {};
 const DT = 1 / 20;
 const WARMUP = 240;
+const BOTS = playersIn(zoneOf(env.SHARE_ZONE));
 const MEASURE = Number(env.MEASURE ?? 600);
 
 const AS_RISKY = (env.AS_RISKY ?? '').split(',');
@@ -44,11 +45,11 @@ function classOf(p: Player, b: BotBrain, botsFight = false): { cls: Class; what:
 describe.runIf(env.SHARE_ZONE)('what players do', () => {
   it('measure', () => {
     const seed = Number(env.SEED ?? 3);
-    const sim = new Sim(new World(seed, undefined, { ...zoneOf(env.SHARE_ZONE), ...JSON.parse(env.ZONE ?? '{}') }), seed + 1, { ...worldOptionsFor(40), ...JSON.parse(env.GAMES ?? '{}') });
+    const sim = new Sim(new World(seed, undefined, { ...zoneOf(env.SHARE_ZONE), ...JSON.parse(env.ZONE ?? '{}') }), seed + 1, { ...worldOptionsFor(BOTS), ...JSON.parse(env.GAMES ?? '{}') });
     const ai = new AIDirector(sim, seed + 2);
     if (env.CRATES === 'off') sim.crateEvery = Infinity;
     if (env.HOVELS === 'off') ai.hovels.on = false;
-    const human = populate(sim, ai, { humanName: 'H', humanSkills: { sight: 4, sixthSense: 4, running: 4 }, bots: 40 });
+    const human = populate(sim, ai, { humanName: 'H', humanSkills: { sight: 4, sixthSense: 4, running: 4 }, bots: BOTS });
     sim.removePlayer(human.id);
     const n: Record<string, number> = { minutes: MEASURE / 60 };
     const add = (k: string, x = 1) => (n[k] = (n[k] ?? 0) + x);

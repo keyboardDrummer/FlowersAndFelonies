@@ -28,7 +28,8 @@ describe('zones', () => {
     const b = new World(9, undefined, zoneOf('warzone'));
     expect(a.trees).toEqual(b.trees);
     expect(a.bridges).toEqual(b.bridges);
-    expect(a.trees.length).toBeGreaterThan(new World(9, undefined, zoneOf('start')).trees.length * 2);
+    const wooded = (w: World) => w.trees.length / (w.sizeX * w.sizeZ);
+    expect(wooded(a)).toBeGreaterThan(wooded(new World(9, undefined, zoneOf('start'))) * 2);
   });
 
   it('every zone finds room for all its games, whatever the seed', () => {
