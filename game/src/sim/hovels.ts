@@ -101,6 +101,6 @@ export class HovelLead {
   }
 
   private fits(sim: Sim, me: Player, spot: Vec2): boolean {
-    return !sim.inArena(spot) && !sim.spotProblem(spot, 'hovel', me) && sim.canGetTo(me, spot);
+    return !sim.spotProblem(spot, 'hovel', me) && sim.canGetTo(me, spot);
   }
 }

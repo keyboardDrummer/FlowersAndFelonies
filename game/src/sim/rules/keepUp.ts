@@ -12,7 +12,12 @@ import {
   Vec2,
   within,
 } from '../math';
-import { SHACK_GAP } from '../shacks';
+import {
+  extraRoom,
+  isShop,
+  SHACK_GAP,
+  TOWN_REACH,
+} from '../shacks';
 import type { Sim, SimOptions } from '../sim';
 import { Arena } from '../world';
 import { OnSim } from './onSim';
@@ -58,6 +63,8 @@ export const MAX_STREAK_MULTIPLIER = 3;
 export const BALL_RESERVE = 12;
 /** Seconds between two balls from the same post. */
 export const BALL_DISPENSE_DELAY = 1.2;
+/** When there is nowhere for a post to move to, it looks again after this long (seconds). */
+const FIELD_RETRY = 5;
 /** A tossed ball comes down this far in front of whoever asked for it, this long after. */
 export const BALL_TOSS_DIST = 1.2;
 export const BALL_TOSS_TIME = 1.1;
@@ -183,15 +190,21 @@ export class KeepUpRules extends OnSim {
 
   stepField(this: Sim, f: BallField, dt: number) {
     for (const b of [...f.balls]) this.stepBall(f, b, dt);
+    // Games come and go, but towns stay: a post that something is built next to hands out no more balls, and makes way.
+    const built = this.builtOver(f);
+    if (built) f.reserve = 0;
     // An empty post moves somewhere else, with a full reserve.
-    if (f.reserve <= 0 && f.balls.length === 0) {
+    if (f.reserve <= 0 && f.balls.length === 0 && this.time >= f.freeAt) {
       const a = this.findFieldSite(this.rng, undefined, this.world.regionOf(f.arena.center));
-      if (!a) return;
+      if (!a) {
+        f.freeAt = this.time + FIELD_RETRY;
+        return;
+      }
       const from = f.arena.center;
       f.arena = a;
       f.reserve = BALL_RESERVE;
       f.freeAt = this.time + BALL_DISPENSE_DELAY;
-      this.log('post', `A keep-up post ran out of balls and moved ${Math.round(dist(from, a.center))} m`, 'info', [], a.center);
+      this.log('post', `A keep-up post ${built ? 'made way for a building' : 'ran out of balls'} and moved ${Math.round(dist(from, a.center))} m`, 'info', [], a.center);
     }
   }
 
@@ -266,7 +279,15 @@ export class KeepUpRules extends OnSim {
     );
   }
 
-  /** Open, dry and fairly flat ground with no trees near the post, away from other fields. */
+  /** Whether a building stands right next to the post of a field. */
+  builtOver(this: Sim, f: BallField): boolean {
+    return this.shacks.some((s) => within(s.pos, f.arena.center, SHACK_GAP + extraRoom(s)));
+  }
+
+  /**
+   * Open, dry and fairly flat ground with no trees near the post, away from other fields. Also away from towns, and from
+   * shops alone, which may become one: a game in the middle of it would be in the way.
+   */
   findFieldSite(this: Sim, rng: Rng, near?: Vec2, region?: number): Arena | null {
     const w = this.world;
     const r = BALL_FIELD_RADIUS;
@@ -277,7 +298,7 @@ export class KeepUpRules extends OnSim {
           ? w.pointNear(rng, near, 25, 70, region)
           : w.pointIn(rng, region);
       if (w.inlandAt(c) < r) continue;
-      if (w.blocked(c) || w.streamDistAt(c) < r * 0.6 || this.shackNear(c, SHACK_GAP)) continue;
+      if (w.blocked(c) || w.streamDistAt(c) < r * 0.6 || this.shacks.some((s) => within(s.pos, c, isShop(s.kind) || s.kind === 'town' ? TOWN_REACH : SHACK_GAP + extraRoom(s)))) continue;
       if (w.obstaclesNear(c, relax ? 3 : 6).length > 0) continue;
       // A field is open grass: few bushes to run around.
       if (w.bushesNear(c, r * 0.8).length > (relax ? 8 : 2)) continue;

@@ -169,12 +169,12 @@ export class ShackRules extends OnSim {
     if (isShop(kind) && this.shacks.some((s) => isShop(s.kind) && dist(s.pos, c) < SHACK_GAP)) return 'too close to another shack';
     if (this.shacks.some((s) => dist(s.pos, c) < BUILDING_GAP + extra + extraRoom(s))) return 'too close to another building';
     if (!isWaypoint(kind) && this.roads.on(c, shackRadius(what))) return 'a road is in the way';
-    const markers = this.fields.map((h) => h.arena.center);
+    // (A keep-up post is not in the way: it moves on, see KeepUpRules.builtOver.)
     // (Totems only ghosts can see do not count: that would give them away, and ghosts float through shacks.)
     const totems = this.totems.filter((t) => t.readyAt <= this.time && !ghostOnly(t.kind)).map((t) => t.pos);
     if (this.golfHere(c, shackRadius(what) + 3)) return 'a golf hole is here';
     if (this.wallNear(c, BUILD_CLEAR + extra + 1)) return 'too close to a wall';
-    if ([...markers, ...totems].some((m) => dist(m, c) < SHACK_GAP / 2 + extra)) return 'too close to a totem';
+    if (totems.some((m) => dist(m, c) < SHACK_GAP / 2 + extra)) return 'too close to a totem';
     const clear = BUILD_CLEAR + extra;
     if (w.obstaclesNear(c, clear).length > 0) return 'something is in the way';
     if (this.players.some((q) => q !== p && !q.ghost && dist(q.pos, c) < shackRadius(what) + PLAYER_RADIUS)) return 'someone is in the way';

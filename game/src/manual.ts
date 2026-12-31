@@ -708,7 +708,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>The first touch (the serve) pays nothing. Every catch after that pays the passer and the catcher alike.</li>
         <li>Bounces scatter a little, so read the flight and run. Nothing marks where a ball lands, but its shadow helps.</li>
         <li>A ball that touches the ground is gone. The post hands out a ball every ${r1(BALL_DISPENSE_DELAY)} s, so a crowd can keep
-        several up. After ${BALL_RESERVE} balls the post moves somewhere else.</li>
+        several up. After ${BALL_RESERVE} balls the post moves somewhere else. It also makes way when someone builds next to it.</li>
         <li>Anyone except the last toucher may catch, passers-by included.</li>
         <li>A <b>socialite</b> alone at a post has nobody to play with, and shows you ${EMOTES.ball}: walk onto the field within 20 s, stand still, and it gets a ball.</li>
       </ul>`,

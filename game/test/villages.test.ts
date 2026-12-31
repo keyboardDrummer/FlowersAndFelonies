@@ -187,6 +187,24 @@ describe('roads', () => {
 });
 
 describe('towns', () => {
+  it('look the same whatever games are played there at the moment', () => {
+    const { sim, a } = setup();
+    sim.totems.length = sim.golfCourses.length = sim.fields.length = sim.ranges.length = sim.crowns.length = 0;
+    const keeper = new Keeper({ sim, player: a } as BotBrain, new Rng(1));
+    const slots = (c: Vec2) => (keeper as unknown as { slots(square: Vec2): Vec2[] }).slots(c);
+    let square = v(0, 0);
+    while (slots(square).length < 8) square = sim.world.findLand(sim.rng, v(0, 0), 20, 100);
+    const free = slots(square);
+    const other = new Sim(sim.world, 7, { storms: [] });
+    for (const list of ['fields', 'ranges', 'crowns'] as const) {
+      const game = other[list][0];
+      if ('arena' in game) game.arena.center = { ...free[0] };
+      else game.known.pos = { ...free[0] };
+      (sim[list] as unknown[]).push(game);
+      expect(slots(square)).toEqual(free);
+    }
+  });
+
   /** Two towns of two shops each, this far apart, and the keepers of the shops, who only look after those. */
   function towns(apart: number) {
     const world = new World(4, undefined, zoneOf('start'));
