@@ -11,7 +11,7 @@ import {
 } from '../src/sim/sim';
 import { World } from '../src/sim/world';
 
-const world = new World(4);
+const world = new World(14);
 const skills = { sight: 4, sixthSense: 4, running: 4 };
 const DT = 1 / 30;
 

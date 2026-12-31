@@ -61,8 +61,8 @@ import { zoneOf } from '../src/sim/zones';
 
 const DT = 1 / 30;
 const skills = { sight: 4, sixthSense: 4, running: 4 };
-const calm = new World(7, undefined, zoneOf('start'));
-const war = new World(7, undefined, zoneOf('warzone'));
+const calm = new World(9, undefined, zoneOf('start'));
+const war = new World(9, undefined, zoneOf('warzone'));
 
 function quiet(world: World) {
   const sim = new Sim(world, 5, { storms: [], totems: { angel: 0, devil: 0 }, blooms: 0 } as never);

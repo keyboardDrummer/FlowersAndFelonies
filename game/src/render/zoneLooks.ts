@@ -4,7 +4,7 @@
  * rivers of lava. Only colours, light and things in the air: the shape of the land is part of the rules (see sim/zones.ts).
  */
 import * as THREE from 'three';
-import { Rng } from '../sim/math';
+import { Rng, Vec2 } from '../sim/math';
 import type { World } from '../sim/world';
 import type { Zone } from '../sim/zones';
 
@@ -23,6 +23,8 @@ export interface ZoneLook {
   lush: number;
   dry: number;
   rock: number;
+  /** The mountain: its rock, and its top. (In a desert it shows the layers of the hills instead.) */
+  mountain: { rock: number; top: number };
   mud: number;
   bed: number;
   water: number;
@@ -85,6 +87,7 @@ const PLAIN_LOOK: ZoneLook = {
   lush: 0x5e9a3e,
   dry: 0xa7b85a,
   rock: 0x8c8577,
+  mountain: { rock: 0x8f8b84, top: 0xffffff },
   mud: 0x9c8a5e,
   bed: 0x6f6650,
   water: 0x3f8fd0,
@@ -147,6 +150,7 @@ const LOOKS: Record<Exclude<Zone['id'], 'mixed'>, ZoneLook> = {
     lush: 0xdcb074,
     dry: 0xdfa468,
     rock: 0xb3603a,
+    mountain: { rock: 0xb3603a, top: 0xe6b27a },
     mud: 0xb3603a,
     bed: 0x8a4a2e,
     trunk: 0x7a5a3c,
@@ -189,6 +193,8 @@ const LOOKS: Record<Exclude<Zone['id'], 'mixed'>, ZoneLook> = {
     lush: 0xa9c8e0,
     dry: 0xeef4fb,
     rock: 0x5d7088,
+    // A volcano: no snow lies on it.
+    mountain: { rock: 0x4b424b, top: 0x2c262c },
     mud: 0x2c262c,
     bed: 0x2a1512,
     trunk: 0x3b3236,
@@ -275,6 +281,19 @@ export function mapColorsAt(w: World, x: number): { land: [number, number, numbe
   const blend = (pick: (l: ZoneLook) => [number, number, number]) =>
     [0, 1, 2].map((i) => mix.reduce((sum, m) => sum + pick(m.look)[i] * m.weight, 0)) as [number, number, number];
   return { land: blend((l) => l.map.land), water: blend((l) => l.map.water) };
+}
+
+/** How much of the ground is a mountain's bare rock, and how much its top, for how far up a spot is (see World.mountainAt). */
+export const rockShare = (up: number): number => THREE.MathUtils.smoothstep(up, 0.1, 0.35);
+export const topShare = (up: number): number => THREE.MathUtils.smoothstep(up, 0.68, 0.76);
+
+/** The colour of the land on the map, with the mountains on it. */
+export function mountainOnMap(w: World, p: Vec2, land: [number, number, number]): number[] {
+  const up = w.mountainAt(p);
+  if (!up) return land;
+  const { mountain } = lookOf(w.zoneAt(p));
+  const mix = (a: number[], b: number, k: number) => a.map((x, i) => x + (((b >> (16 - 8 * i)) & 255) - x) * k);
+  return mix(mix(land, mountain.rock, rockShare(up)), mountain.top, topShare(up));
 }
 
 /** Half the size of the box around the viewer that petals, leaves or snow float in. */

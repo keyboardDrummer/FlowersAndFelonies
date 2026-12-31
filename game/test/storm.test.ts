@@ -22,7 +22,7 @@ import { WALK_SPEED } from '../src/sim/skills';
 const skills = { sight: 4, sixthSense: 4, running: 4 };
 const DT = 1 / 30;
 const env = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env ?? {};
-const world = new World(7);
+const world = new World(11);
 
 /** A game with one storm, whose own bolts are held back: the test aims them. */
 function setup(seed = 3) {

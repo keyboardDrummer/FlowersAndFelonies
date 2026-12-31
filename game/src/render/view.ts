@@ -41,6 +41,8 @@ import {
   lavaShare,
   lookFor,
   lookOf,
+  rockShare,
+  topShare,
   ZoneAir,
   ZoneLook,
 } from './zoneLooks';
@@ -829,6 +831,7 @@ export class WorldView {
         const x = w.middleOf(k).x + rng.range(-0.5, 0.5) * w.stripWidth;
         const z = rng.range(-w.halfZ, w.halfZ);
         if (w.isWater({ x, z })) continue;
+        if (w.mountainAt({ x, z }) > 0.25) continue;
         // On bare sand hardly any grass grows.
         if (green && l.desert && greenRng.next() > 0.06 + greenAt(w, green, x, z)) continue;
         const h = rng.range(0.15, 0.35);
@@ -949,6 +952,7 @@ export class WorldView {
     const glow = new THREE.Color(lavaGlow ?? 0);
     const ember = new THREE.Color();
     const beach = new THREE.Color();
+    const peak = new THREE.Color();
     const c = new THREE.Color();
     const desert = (w.mixed ? w.strips.map((z) => lookOf(z)) : [this.look]).find((l) => l.desert)?.desert;
     const oasis = new THREE.Color(desert?.oasis ?? 0);
@@ -982,7 +986,13 @@ export class WorldView {
         if (y > 2.5) c.lerp(layers[Math.floor(y / 0.9) % layers.length], 0.5 * sand * Math.min(1, (y - 2.5) / 2));
         if (green) c.lerp(oasis, 0.85 * sand * greenAt(w, green, x, z));
       }
-      if (slope > 1.1) c.lerp(rock, Math.min(1, (slope - 1.1) * 1.2));
+      const up = w.mountainAt({ x, z });
+      if (up) {
+        c.lerp(blendColor(w, x, (l) => l.mountain.rock, peak), rockShare(up));
+        if (sand) c.lerp(layers[Math.floor(y / 1.6) % layers.length], sand * rockShare(up));
+      }
+      if (slope > 1.1) c.lerp(rock, Math.min(1, (slope - 1.1) * 1.2) * (1 - rockShare(up)));
+      if (up) c.lerp(blendColor(w, x, (l) => l.mountain.top, peak), topShare(up));
       const lava = lavaGlow === undefined ? 0 : lavaShare(w, x);
       // (The edge of a canyon is bare rock, in a narrower band than the mud along water.)
       const canyon = w.streamKindAt(x) === 'canyon';

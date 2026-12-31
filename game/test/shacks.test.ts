@@ -307,7 +307,7 @@ describe('shack playtest', () => {
 
   it('bots build until there are enough, and leave the place of a lost shack open for humans for a while', () => {
     // 40 players in the start zone: three cobblers and two markets are enough.
-    const sim = new Sim(new World(7, undefined, zoneOf('start')), 5, worldOptionsFor(40));
+    const sim = new Sim(new World(8, undefined, zoneOf('start')), 5, worldOptionsFor(40));
     const ai = new AIDirector(sim, 9);
     populate(sim, ai, { humanName: 'H', humanSkills: { sight: 4, sixthSense: 4, running: 4 }, bots: 39 });
     sim.storms.length = 0; // nothing burns down by itself

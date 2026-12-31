@@ -29,7 +29,7 @@ import { SHACK_RANGE } from '../src/sim/shacks';
 import { WEAPON_LIFE } from '../src/sim/weapons';
 import { World } from '../src/sim/world';
 
-const world = new World(7);
+const world = new World(8);
 const build = { sight: 4, sixthSense: 4, running: 4 };
 const DT = 1 / 30;
 const CODE_A = '1b4e28ba-2fa1-41d2-883f-0016d3cca427';
