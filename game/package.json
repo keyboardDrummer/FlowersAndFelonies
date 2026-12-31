@@ -12,6 +12,7 @@
     "profile:sim": "node scripts/profile-sim.mjs",
     "tune:revive": "TUNE=1 vitest run test/revive.test.ts -t tuning",
     "tune:cobblers": "node scripts/tune-cobblers.mjs",
+    "tune:towns": "node scripts/towns.mjs",
     "tune:villages": "node scripts/villages.mjs",
     "format:imports": "node scripts/format-imports.mjs"
   },
