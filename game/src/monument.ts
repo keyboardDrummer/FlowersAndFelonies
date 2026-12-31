@@ -16,6 +16,7 @@ import {
 import { escapeHtml } from './buildings/format';
 import { MonumentPhoto } from './render/monuments';
 import { eBusyHere } from './shack';
+import { purseHtml } from './purse';
 
 const hex = (c: number) => '#' + c.toString(16).padStart(6, '0');
 
@@ -109,7 +110,7 @@ export class MonumentPanel {
   }
 
   private place() {
-    if (this.me.coins < monumentCost(this.design.size)) return;
+    if (!this.sim.canPay(this.me, monumentCost(this.design.size), 'monuments')) return;
     const d = { ...this.design };
     this.close();
     this.onPlace(d);
@@ -127,7 +128,7 @@ export class MonumentPanel {
   private drawDesign() {
     const d = this.design;
     this.el.innerHTML =
-      '<div class="head"><h2>Your monument</h2><div class="coins"></div></div>' +
+      '<div class="head"><h2>Your monument</h2><div class="purse"></div></div>' +
       '<div class="cols"><canvas width="440" height="560"></canvas><div class="choices">' +
       `<label>Size <b class="size"></b><input type="range" min="${MONUMENT_MIN}" max="${MONUMENT_MAX}" step="${MONUMENT_STEP}" value="${d.size}"></label>` +
       `<div class="what">Pose</div><div class="row">${POSES.map((p) => `<button data-pose="${p.id}">${p.name}</button>`).join('')}</div>` +
@@ -151,11 +152,11 @@ export class MonumentPanel {
   private drawNotes() {
     const { size } = this.design;
     const cost = monumentCost(size);
-    const short = cost - this.me.coins;
-    const key = `${size}/${this.me.coins}`;
+    const short = cost - this.sim.funds(this.me, 'monuments');
+    const key = `${size}/${this.me.coins}/${short}`;
     if (key === this.notes) return;
     this.notes = key;
-    this.el.querySelector('.coins')!.innerHTML = `◉ <b>${this.me.coins}</b> coins`;
+    this.el.querySelector('.purse')!.innerHTML = purseHtml(this.sim, this.me, 'monuments');
     this.el.querySelector('.size')!.textContent = `${size} m`;
     this.el.querySelector('.notes')!.innerHTML = `Takes <b>${monumentHp(size)} hits</b> to bring down.${short > 0 ? `<br><span class="warn">You are ◉ ${short} short.</span>` : ''}`;
     const b = this.el.querySelector<HTMLButtonElement>('button[data-do="place"]')!;

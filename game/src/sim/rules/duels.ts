@@ -230,7 +230,7 @@ export class DuelRules extends OnSim {
     for (const p of [a, b]) this.endDuelFor(p);
     if (winner) {
       const loser = winner === a ? b : a;
-      const coins = this.takeCoins(loser, winner, this.payAt(loser.pos).duel);
+      const coins = this.takeCoins(loser, winner, this.payAt(loser.pos).duel, true);
       this.log('duelEnd', `${winner.name} won the duel against ${loser.name} (+${coins}, ${loser.name} −${coins})`, 'good', [winner.id, loser.id], loser.pos);
     } else {
       this.log('duelEnd', `The duel between ${a.name} and ${b.name} is over, ${why}: nobody wins`, 'info', [a.id, b.id]);

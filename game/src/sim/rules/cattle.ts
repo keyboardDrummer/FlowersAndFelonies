@@ -471,8 +471,8 @@ export class CattleRules extends OnSim {
       this.fences.splice(this.fences.indexOf(had), 1);
       return;
     }
-    if (p.coins < FENCE_COST) return;
-    p.coins -= FENCE_COST;
+    if (!this.canPay(p, FENCE_COST, 'gear')) return;
+    this.spend(p, FENCE_COST, 'gear');
     const { a, b } = this.fenceSpot(p);
     this.fences.push({ id: this.nextFenceId++, a, b, until: this.time + FENCE_SECONDS });
     this.log('fence', `${p.name} put up a fence`, 'info', [p.id], p.pos);

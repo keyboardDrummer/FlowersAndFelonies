@@ -300,19 +300,15 @@ export class Sim {
     for (const p of this.players) if (p.duelSeek?.friendsOnly && !this.duelFriends.has(p.id)) p.duelSeek = null;
   }
 
-  /** Pays new coins, for what a game is worth. Never for killing someone: see takeCoins. */
-  award(p: Player, coins: number) {
-    p.coins += coins;
-  }
-
   /**
    * Moves up to this many coins from one player to another, never more than there are; returns how many. Whatever a player gets for
-   * beating another goes through here, so it is zero sum: friends earn nothing by killing each other.
+   * beating another goes through here, so it is zero sum: friends earn nothing by killing each other. Loot can be shared with their guild.
    */
-  takeCoins(from: Player, to: Player, most: number): number {
+  takeCoins(from: Player, to: Player, most: number, loot = false): number {
     const coins = Math.max(0, Math.min(most, from.coins));
     from.coins -= coins;
-    to.coins += coins;
+    if (loot) this.shareOut(to, coins, 'loot');
+    else this.receive(to, coins);
     return coins;
   }
 

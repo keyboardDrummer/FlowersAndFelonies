@@ -18,6 +18,7 @@ import {
 } from '../contracts';
 import { Vec2, within } from '../math';
 import { shackSpec } from '../shacks';
+import type { Part } from '../shares';
 import type { Sim } from '../sim';
 import { OnSim } from './onSim';
 import type { Player } from './types';
@@ -80,7 +81,7 @@ export class ContractRules extends OnSim {
       }
     }
     const cost = contractCost(o);
-    return p.coins < cost ? `it takes ${cost} coins` : null;
+    return !this.canPay(p, cost, 'hiring') ? `it takes ${cost} coins` : null;
   }
 
   makeContract(this: Sim, p: Player, order: ContractOrder) {
@@ -88,7 +89,7 @@ export class ContractRules extends OnSim {
     const { kind, shack, target, pay, stake, minutes, limit } = order;
     const s = shack === undefined ? undefined : this.shacks.find((x) => x.id === shack)!;
     const what = !s ? this.player(target!)!.name : `${s.owner < 0 ? 'the old' : `${s.ownerName}'s`} ${shackSpec(s.kind).name.toLowerCase()}`;
-    p.coins -= contractCost(order);
+    const parts = this.spend(p, contractCost(order), 'hiring');
     this.contracts.push({
       id: this.nextContractId++,
       kind,
@@ -106,6 +107,7 @@ export class ContractRules extends OnSim {
       paid: [],
       share: { coins: 0, at: this.time },
       held: contractCost(order),
+      ...(parts.some((x) => x.id !== p.id) ? { parts } : {}),
     });
     this.log('contract', `${p.name} made a contract: ${kind} ${what}`, 'info', [p.id], p.pos);
   }
@@ -179,10 +181,16 @@ export class ContractRules extends OnSim {
   setAside(this: Sim, p: Player): number {
     let sum = this.upkeepOf(p);
     for (const o of this.contracts) {
-      if (o.by === p.id) sum += o.held;
+      for (const r of this.refunds(o)) if (r.id === p.id) sum += r.coins;
       if (o.takers.includes(p.id)) sum += o.stake;
     }
     return sum;
+  }
+
+  /** Who gets back how much of what is still set aside for a contract: each as much of it as their part of the cost was, and the creator what is left over. */
+  refunds(this: Sim, o: Contract): Pick<Part, 'id' | 'coins'>[] {
+    const others = (o.parts ?? []).filter((x) => x.id !== o.by && this.belongs(x.id)).map(({ id, coins }) => ({ id, coins: Math.floor((o.held * coins) / contractCost(o)) }));
+    return [...others, { id: o.by, coins: others.reduce((left, x) => left - x.coins, o.held) }];
   }
 
   /** Counts what the protectors earned until now. Do this before their number changes: from then on they share with more, or fewer. */
@@ -197,7 +205,7 @@ export class ContractRules extends OnSim {
     if (!p || due <= 0) return;
     o.paid[i] += due;
     o.held -= due;
-    p.coins += due;
+    this.shareOut(p, due, 'contracts');
   }
 
   /** Takes a contract down: the creator gets back what was not paid, and the protectors their stakes (or the creator does). */
@@ -205,10 +213,13 @@ export class ContractRules extends OnSim {
     if (o.kind === 'protect') o.takers.forEach((_, i) => this.payProtector(o, i));
     this.contracts.splice(this.contracts.indexOf(o), 1);
     const creator = this.player(o.by);
-    if (creator) creator.coins += o.held;
+    for (const r of this.refunds(o)) {
+      const to = this.account(r.id);
+      if (to) this.receive(to, r.coins);
+    }
     for (const id of o.takers) {
       const to = stakeTo === 'creator' ? creator : this.player(id);
-      if (to) to.coins += o.stake;
+      if (to) this.receive(to, o.stake);
     }
   }
 
@@ -228,7 +239,7 @@ export class ContractRules extends OnSim {
   payMarks(this: Sim, by: Player, q: Player) {
     for (const o of this.contracts.filter((x) => x.kind === 'kill' && x.target === q.id && x.takers.includes(by.id))) {
       this.contracts.splice(this.contracts.indexOf(o), 1);
-      by.coins += o.pay;
+      this.shareOut(by, o.pay, 'contracts');
       this.log('contractDone', `${by.name} killed ${q.name} for ${o.byName}: +${o.pay}`, 'good', [by.id, o.by, ...o.takers.filter((id) => id !== by.id)], q.pos);
     }
   }
@@ -256,7 +267,7 @@ export class ContractRules extends OnSim {
       else if (o.takers.includes(p.id)) {
         const i = o.takers.indexOf(p.id);
         if (o.kind === 'protect') this.payProtector(o, i);
-        p.coins += o.stake;
+        this.receive(p, o.stake);
         // The others share the pay from now on, until someone takes their place.
         this.countShare(o);
         for (const list of [o.takers, o.from, o.paid]) list.splice(i, 1);

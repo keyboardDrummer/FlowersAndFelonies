@@ -48,6 +48,7 @@ import {
   shackSpec,
   UPKEEP_FREE,
 } from '../shacks';
+import type { ExpenseKind } from '../shares';
 import type { Sim, SimOptions } from '../sim';
 import { Weapon } from '../weapons';
 import { Arrow } from './combat';
@@ -97,6 +98,9 @@ function mendShack(x: Partial<Shack>, sim: Sim): Shack | undefined {
   else delete s.upkeepAt;
   return s;
 }
+
+/** What kind of expense it is to build this, for guilds that share some. */
+export const shareOf = (kind: ShackKind): ExpenseKind => (kind === 'monument' ? 'monuments' : 'building');
 
 export class ShackRules extends OnSim {
   static readonly lists = {
@@ -154,7 +158,7 @@ export class ShackRules extends OnSim {
     if (p.ghost) return 'ghosts cannot build';
     if (p.ride) return 'get off first';
     const cost = shackCost({ kind, monument }) + roads.reduce((sum, r) => sum + roadCost(r.length), 0);
-    if (p.coins < cost) return `it costs ${cost} coins`;
+    if (!this.canPay(p, cost, shareOf(kind))) return `it costs ${cost} coins`;
     const c = this.buildSpot(p, facing, monument);
     return this.spotProblem(c, kind, p, monument) ?? roads.find((r) => r.problem)?.problem ?? null;
   }
@@ -210,7 +214,7 @@ export class ShackRules extends OnSim {
     // (A waypoint it was to have a road to may just have come down.)
     if (roads.length < wanted.length || this.buildProblem(p, facing, order.kind, roads, monument)) return;
     const cost = shackCost({ kind: order.kind, monument }) + roads.reduce((sum, r) => sum + r.cost, 0);
-    p.coins -= cost;
+    this.spend(p, cost, shareOf(order.kind));
     const s = this.placeShack(order.kind, at, order.turn, p, roads.map((r) => r.to.id), monument, town);
     if (gate) s.gate = gate.id;
     const via = Object.fromEntries(roads.filter((r) => r.via.length).map((r) => [r.to.id, r.via]));

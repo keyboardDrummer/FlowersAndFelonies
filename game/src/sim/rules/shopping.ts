@@ -63,7 +63,7 @@ export class ShoppingRules extends OnSim {
 
   /** Whether the player can buy an item right now. */
   canBuy(this: Sim, p: Player, id: string): boolean {
-    return !!this.shopAt(p) && !p.owned.includes(id) && p.coins >= this.priceFor(p, id);
+    return !!this.shopAt(p) && !p.owned.includes(id) && this.canPay(p, this.priceFor(p, id), 'market');
   }
 
   /**
@@ -88,20 +88,20 @@ export class ShoppingRules extends OnSim {
   /** Whether the player can buy this weapon right now: at a shack that sells it, with the coins, and not carrying one already. */
   canArm(this: Sim, p: Player, id: Weapon): boolean {
     const w = weaponSpec(id);
-    return !!w && this.shackAt(p)?.kind === shackFor(id) && p.coins >= this.askedPrice(p, w.price);
+    return !!w && this.shackAt(p)?.kind === shackFor(id) && this.canPay(p, this.askedPrice(p, w.price), 'gear');
   }
 
   /** Whether the player can buy these boots right now: at a cobbler, with the coins. (The same kind again: a new pair.) */
   canShoe(this: Sim, p: Player, id: Boot): boolean {
     const b = bootSpec(id);
-    return !!b && b.price > 0 && this.shackAt(p)?.kind === 'boots' && p.coins >= this.askedPrice(p, b.price);
+    return !!b && b.price > 0 && this.shackAt(p)?.kind === 'boots' && this.canPay(p, this.askedPrice(p, b.price), 'gear');
   }
 
   buy(this: Sim, p: Player, id: string) {
     if (!this.canBuy(p, id)) return;
     const cost = this.priceFor(p, id);
     const list = this.listPrice(p, id);
-    p.coins -= cost;
+    this.spend(p, cost, 'market');
     p.owned.push(id);
     const c = cosmetic(id);
     if (c) p.outfit = { ...p.outfit, [c.slot]: id };
@@ -119,7 +119,7 @@ export class ShoppingRules extends OnSim {
   arm(this: Sim, p: Player, id: Weapon) {
     if (!this.canArm(p, id)) return;
     const w = weaponSpec(id)!;
-    p.coins -= this.askedPrice(p, w.price);
+    this.spend(p, this.askedPrice(p, w.price), 'gear');
     this.carry(p, id, this.time + WEAPON_LIFE);
     this.sold(p, w.price, weaponWithArticle(id));
   }
@@ -168,7 +168,7 @@ export class ShoppingRules extends OnSim {
   shoe(this: Sim, p: Player, id: Boot) {
     if (!this.canShoe(p, id)) return;
     const b = bootSpec(id)!;
-    p.coins -= this.askedPrice(p, b.price);
+    this.spend(p, this.askedPrice(p, b.price), 'gear');
     if (p.boots !== id) p.glide = 0;
     p.boots = id;
     p.bootsUntil = this.time + BOOT_LIFE;
@@ -200,7 +200,7 @@ export class ShoppingRules extends OnSim {
     shack.earned += ownerCut(shack.kind, list, shack.price, this.hovelsFor(shack.village)) * this.townBoost(shack);
     const share = Math.floor(shack.earned + 1e-6) - before;
     shack.sales += priceAt(list, shack.price);
-    owner.coins += share;
+    this.shareOut(owner, share, 'buildings');
     return share ? { player: owner, share } : undefined;
   }
 

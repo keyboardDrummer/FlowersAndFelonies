@@ -1,6 +1,6 @@
 /**
  * Running a shop: setting its prices (the numbers are in ../shops.ts), and its upkeep (those are in ../../buildings/building.ts).
- * The upkeep comes straight out of the owner's pocket, wherever they are, also as a ghost. When they cannot pay they are warned, and
+ * The upkeep comes straight out of the owner's pocket (or their guild's, if it shares that), wherever they are, also as a ghost. When they cannot pay they are warned, and
  * the shop falls apart after SHOP_GRACE unless they have the coins by then. Shops that belong to nobody have no upkeep.
  * Hovels have an upkeep like that too, only less.
  */
@@ -46,8 +46,8 @@ export class ShopRules extends OnSim {
       const dues = this.duesFor(s);
       // (An owner who left the game cannot pay either, but a member of a saved world still does while away.)
       const owner = this.account(s.owner);
-      if (owner && owner.coins >= dues) {
-        owner.coins -= dues;
+      if (owner && this.canPay(owner, dues, 'upkeep')) {
+        this.spend(owner, dues, 'upkeep');
         s.dueAt = this.time + duesEvery(s.kind);
         delete s.fallsAt;
         continue;

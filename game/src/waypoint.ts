@@ -1,6 +1,7 @@
 import { clock, escapeHtml } from './buildings/format';
 import { HumanInput } from './input';
 import { eBusyHere } from './shack';
+import { purseHtml } from './purse';
 import {
   Shack,
   UPKEEP_EVERY,
@@ -72,12 +73,12 @@ export class WaypointPanel {
     const donors = [...(s.upkeep ?? [])].sort((a, b) => b.coins - a.coins);
     // The time left changes all the time: apart, so that the buttons stay put while you click them.
     const html =
-      `<div class="head"><h2>${s.owner === me.id ? 'Your waypoint' : s.owner < 0 ? 'An old waypoint' : `${escapeHtml(s.ownerName)}'s waypoint`}</h2><div class="coins">◉ <b>${me.coins}</b> coins</div></div>` +
+      `<div class="head"><h2>${s.owner === me.id ? 'Your waypoint' : s.owner < 0 ? 'An old waypoint' : `${escapeHtml(s.ownerName)}'s waypoint`}</h2>${purseHtml(sim, me, 'upkeep')}</div>` +
       `<p>Its upkeep is ◉ 1 every ${UPKEEP_EVERY} s. It is paid for <b class="left"></b>, and then it falls apart, with its roads.</p>` +
       (donors.length
         ? `<p>Paid ahead: <b>◉ ${upkeepIn(s)}</b></p><ul>${donors.map((d) => `<li>${d.id === me.id ? 'You' : escapeHtml(d.name)}: ◉ ${d.coins}</li>`).join('')}</ul>`
         : '<p>Nobody has paid ahead.</p>') +
-      `<div class="row">${UPKEEP_PAYMENTS.map((n) => `<button data-pay="${n}"${me.coins < n ? ' disabled' : ''}>◉ ${n}<small>+${lasts(n * UPKEEP_EVERY)}</small></button>`).join('')}</div>` +
+      `<div class="row">${UPKEEP_PAYMENTS.map((n) => `<button data-pay="${n}"${!sim.canPay(me, n, 'upkeep') ? ' disabled' : ''}>◉ ${n}<small>+${lasts(n * UPKEEP_EVERY)}</small></button>`).join('')}</div>` +
       '<p class="small">Pay as much as you like. Each coin it uses comes from a random player who paid. If it comes down, everyone gets back what was not used of theirs. <kbd>E</kbd> or <kbd>Esc</kbd> closes.</p>';
     if (html !== this.html) this.el.innerHTML = this.html = html;
     const time = left(sim, s);

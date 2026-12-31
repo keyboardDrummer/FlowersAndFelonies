@@ -1,6 +1,7 @@
 import { escapeHtml } from './buildings/format';
 import { HumanInput } from './input';
 import { eBusyHere } from './shack';
+import { purseHtml } from './purse';
 import { BALL_FEE_MAX, cleanFee, Shack } from './sim/shacks';
 import { feeOf, Player, Sim } from './sim/sim';
 
@@ -72,9 +73,9 @@ export class CrystalBallPanel {
     const cost = sim.scryCost(me, s);
     const step = (by: number) => `<button data-fee="${cleanFee(fee + by)}"${cleanFee(fee + by) === fee ? ' disabled' : ''}>${by < 0 ? '−' : '+'} ${Math.abs(by)}</button>`;
     const html =
-      `<div class="head"><h2>${own ? 'Your crystal ball' : s.owner < 0 ? 'An old crystal ball' : `${escapeHtml(s.ownerName)}'s crystal ball`}</h2><div class="coins">◉ <b>${me.coins}</b> coins</div></div>` +
+      `<div class="head"><h2>${own ? 'Your crystal ball' : s.owner < 0 ? 'An old crystal ball' : `${escapeHtml(s.ownerName)}'s crystal ball`}</h2>${purseHtml(sim, me, 'fees')}</div>` +
       '<p>It shows you the whole map, for as long as you stand here.</p>' +
-      `<div class="row"><button data-look="${cost}" class="buy"${me.coins < cost ? ' disabled' : ''}>Look into it · ${price(cost)}</button></div>` +
+      `<div class="row"><button data-look="${cost}" class="buy"${!sim.canPay(me, cost, 'fees') ? ' disabled' : ''}>Look into it · ${price(cost)}</button></div>` +
       (own
         ? `<p>Others paid you <b>◉ ${s.earned}</b> so far. They pay for a look: <b>${price(fee)}</b></p><div class="row">${[-10, -1, 1, 10].map(step).join('')}</div>` +
           `<p class="small">You get all of it, wherever you are. The most you can ask is ◉ ${BALL_FEE_MAX}.</p>`

@@ -278,7 +278,7 @@ export class WallRules extends OnSim {
     if (p.ghost) return 'ghosts cannot build';
     if (p.ride) return 'get off first';
     const cost = wallCost(o.gate);
-    if (p.coins < cost) return `it costs ${cost} coins`;
+    if (!this.canPay(p, cost, 'building')) return `it costs ${cost} coins`;
     if (!within(p.pos, wallMiddle(o), WALL_REACH)) return 'too far away';
     const bad = this.wallSpotProblem(o);
     if (bad) return bad;
@@ -330,7 +330,7 @@ export class WallRules extends OnSim {
   /** Builds a piece, if p can pay for it and it fits. */
   buildWall(this: Sim, p: Player, order: WallOrder) {
     if (this.wallProblem(p, order)) return;
-    p.coins -= wallCost(order.gate);
+    this.spend(p, wallCost(order.gate), 'building');
     const w = this.placeWall(order, this.townFor(order)!.pos, p);
     this.log('build', `${p.name} built ${w.gate ? 'a gate' : 'a piece of wall'} (−${wallCost(w.gate)})`, 'good', [p.id], wallMiddle(w));
   }
@@ -497,8 +497,8 @@ export class WallRules extends OnSim {
       if (this.time < w.dueAt || w.owner < 0) continue;
       // (Of a member of a saved world also while they are away, as for shops.)
       const owner = this.account(w.owner);
-      if (owner && owner.coins >= 1) {
-        owner.coins--;
+      if (owner && this.canPay(owner, 1, 'upkeep')) {
+        this.spend(owner, 1, 'upkeep');
         w.dueAt = this.time + WALL_UPKEEP_EVERY;
         delete w.fallsAt;
       } else if (w.fallsAt === undefined) {

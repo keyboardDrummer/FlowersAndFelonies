@@ -72,7 +72,7 @@ export class ReviverRules extends OnSim {
     if (!this.mayComeBack(p, s)) return whomOf(s) === 'guild' ? `it is only for the guild of ${s.ownerName}` : `it is only for ${s.ownerName}`;
     if (livesOf(s) < 1) return 'it has no lives left for now';
     const cost = this.comeBackCost(p, s);
-    return p.coins < cost ? `it costs ${cost} coins` : null;
+    return !this.canPay(p, cost, 'fees') ? `it costs ${cost} coins` : null;
   }
 
   comeBackAt(this: Sim, p: Player, o: ComeBackOrder) {
@@ -81,7 +81,8 @@ export class ReviverRules extends OnSim {
     const cost = this.comeBackCost(p, s);
     if (cost > o.fee) return;
     if (cost) {
-      this.takeCoins(p, this.account(s.owner)!, cost);
+      this.spend(p, cost, 'fees');
+      this.shareOut(this.account(s.owner)!, cost, 'buildings');
       s.sales += cost;
       s.earned += cost;
     }

@@ -45,6 +45,7 @@ import {
   Player,
   PlayerInput,
   RitualKind,
+  shareOf,
   Sim,
   STILL_SECONDS,
   Totem,
@@ -113,6 +114,8 @@ const KEEPUP_COLORS = { free: '#b388ff', rally: '#ff4fd8', rest: '#bbbbbb' };
 const shackName = (kind: ShackKind) => `<span class="shack" style="color:${hex(shackSpec(kind).color)}">${shackSpec(kind).name.toLowerCase()}</span>`;
 /** What the building menu has. */
 type BuildChoice = ShackKind | 'decor' | 'walls';
+/** What kind of expense that is, for a guild that shares some. */
+const spendOn = (kind: BuildChoice) => (kind === 'decor' ? 'monuments' : kind === 'walls' ? 'building' : shareOf(kind));
 const DECOR_TILE = 0xc2459a;
 const WALL_TILE = 0x7d776b;
 const TOTEM_NAMES: Record<TotemKind, string> = { devil: 'devil totem', angel: 'angel totem', revive: 'revival totem', survival: 'nobility totem', judge: 'judge totem', law: 'law totem' };
@@ -371,9 +374,8 @@ export class Hud {
 
   /** The building menu (Z): which shack to build, for how much. */
   private drawBuildMenu() {
-    const { coins } = this.me;
     const cell = (key: string, kind: BuildChoice, icon: string, name: string, cost: number, price: string) =>
-      `<div class="cell" data-about="${kind}"><button data-key="${key}" data-kind="${kind}"${coins < cost ? ' disabled' : ''}><kbd>${key}</kbd>${icon}<span class="label">${name}<span class="price">${price}</span></span></button></div>`;
+      `<div class="cell" data-about="${kind}"><button data-key="${key}" data-kind="${kind}"${!this.sim.canPay(this.me, cost, spendOn(kind)) ? ' disabled' : ''}><kbd>${key}</kbd>${icon}<span class="label">${name}<span class="price">${price}</span></span></button></div>`;
     // One that comes in sizes says in its window how much it takes.
     const building = (s: AnyBuilding) =>
       cell(s.key < 10 ? `${s.key}` : ['-', '=', 'R', 'I', 'Y'][s.key - 10], s.id, buildingTag(s), shackName(s.id), s.sized ? 0 : s.cost, `${s.sized ? 'from ' : ''}◉ ${s.cost}${s.roads ? '+' : ''}`);
@@ -395,7 +397,7 @@ export class Hud {
     const el = this.buildMenu.querySelector('.about');
     if (!el) return;
     const spec = kind && kind !== 'decor' && kind !== 'walls' ? shackSpec(kind) : null;
-    const short = (spec ? spec.cost : kind === 'walls' ? WALL_COST : kind ? DECORATIONS[0].cost : 0) - this.me.coins;
+    const short = (spec ? spec.cost : kind === 'walls' ? WALL_COST : kind ? DECORATIONS[0].cost : 0) - (kind ? this.sim.funds(this.me, spendOn(kind)) : 0);
     el.innerHTML = !kind
       ? 'Point at one to see what it is for.'
       : (spec ? spec.blurb : kind === 'walls' ? `Around a town square, by yourself or together: keeps raiders out for a while. A gate is ◉ ${GATE_COST}.` : 'Flowers, lanterns, gnomes and more. Just for looks.') + (short > 0 ? ` <span class="warn">You are ◉ ${short} short.</span>` : '');
@@ -575,7 +577,8 @@ export class Hud {
     }
     // Stolen from, but you have not noticed yet: what is gone still shows.
     const unnoticed = me.robbed && !me.robbed.noticed ? me.robbed : undefined;
-    const coins = `<span class="coin">◉</span> <b>${me.coins + (unnoticed?.coins ?? 0)}</b> coins <small>· weapons and boots at shacks; clothes and songs at a market, alive or a ghost</small>`;
+    const owes = this.sim.loans.some((l) => l.by === me.id) ? this.sim.balance(me) : 0;
+    const coins = `<span class="coin">◉</span> <b>${me.coins + (unnoticed?.coins ?? 0)}</b> coins${owes < 0 ? `, <b class="warn">${owes}</b> with your debts` : ''} <small>· weapons and boots at shacks; clothes and songs at a market, alive or a ghost</small>`;
     if (coins !== this.coinsHtml) this.coins.innerHTML = this.coinsHtml = coins;
 
     // Compass arrows toward a sensed flower and toward the totem the finding spell leads to.
@@ -986,6 +989,7 @@ export class Hud {
       if (own && e.type === 'crateDrop' && e.kind === 'bad') this.pop(`⚠ ${escapeHtml(e.text.replace(this.me.name, 'You'))}!<br><small>It lies there for ${CRATE_LIES} s, for whoever takes it first</small>`, 'threat');
       if (own && e.type === 'weaponWorn') this.pop(`${escapeHtml(e.text.replace(`${this.me.name}'s`, 'Your'))}: buy a new one at a shack`);
       if ((e.type === 'upkeepLow' || e.type === 'upkeepOut') && e.involves.includes(this.me.id)) this.pop(`⚠ ${escapeHtml(e.text.replace(`${this.me.name}'s`, e.text.startsWith(this.me.name) ? 'Your' : 'your'))}!`, 'threat');
+      if (own && (e.type === 'guildPaid' || e.type === 'loan')) this.pop(`◉ ${escapeHtml(e.text.replace(`${this.me.name} is broke`, 'You are broke').replace('pays their part, and what they earn', 'pays your part, and what you earn').replace(`${this.me.name} paid back all they`, 'You paid back all you').replace(`${this.me.name} paid`, 'You paid'))}`, e.kind === 'bad' ? 'threat' : '');
       if (own && e.type === 'upkeepBack') this.pop(`◉ ${escapeHtml(e.text.replace(this.me.name, 'You'))}`);
       // How the contracts you made or took end (the first involved is who took it; for one that just ran out, who made it).
       if ((e.type === 'contractTaken' && !own) || e.type === 'contractDone' || e.type === 'contractLost' || e.type === 'contractOver') {

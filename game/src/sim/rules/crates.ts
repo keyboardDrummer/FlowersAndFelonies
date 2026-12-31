@@ -130,7 +130,7 @@ export class CrateRules extends OnSim {
     const pay = this.cratePay(c, town.pos);
     p.crate = null;
     this.crates.splice(this.crates.indexOf(c), 1);
-    this.award(p, pay);
+    this.award(p, pay, 'trade');
     this.payMakers(c, pay);
     this.log('crateSold', `${p.name} sold a ${crateName(c)} in ${town.town} (+${pay})`, 'good', [p.id], p.pos);
   }
@@ -140,7 +140,7 @@ export class CrateRules extends OnSim {
     const hovels = this.hovelsOf(c.town);
     for (const id of new Set(hovels.map((h) => h.owner))) {
       const owner = this.player(id);
-      if (owner) this.award(owner, Math.round((pay * CRATE_MAKERS * hovels.filter((h) => h.owner === id).length) / hovels.length));
+      if (owner) this.award(owner, Math.round((pay * CRATE_MAKERS * hovels.filter((h) => h.owner === id).length) / hovels.length), 'buildings');
     }
   }
 

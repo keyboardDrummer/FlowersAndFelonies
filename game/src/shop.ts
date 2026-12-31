@@ -17,6 +17,7 @@ import {
   TRACKS,
 } from './sim/tracks';
 import { keeperHtml } from './shopkeeping';
+import { purseHtml } from './purse';
 import { eBusyHere } from './shack';
 
 /** The radio the shop's music tab plays songs on. */
@@ -104,13 +105,13 @@ export class ShopPanel {
         const img = pic ? `<img src="${pic}" alt="">` : `<span class="swatch" style="background:${hex(c.color)}"></span>`;
         const action = owned
           ? `<button data-wear="${c.id}" class="${worn ? 'worn' : 'wear'}">${worn ? 'Take off' : 'Wear'}</button>`
-          : `<button data-buy="${c.id}" class="buy" ${me.coins < cost ? 'disabled' : ''}>◉ ${cost}</button>`;
+          : `<button data-buy="${c.id}" class="buy" ${!sim.canPay(me, cost, 'market') ? 'disabled' : ''}>◉ ${cost}</button>`;
         return `<div class="item${worn ? ' worn' : owned ? ' owned' : ''}">${img}<div class="name">${c.name}</div><div class="tier">${'★'.repeat(c.tier + 1)}</div>${action}</div>`;
       })
       .join('');
     const shack = sim.shopAt(me);
     const html =
-      `<div class="head"><h2>Market</h2><div class="coins">◉ <b>${me.coins}</b> coins</div></div>` +
+      `<div class="head"><h2>Market</h2>${purseHtml(sim, me, 'market')}</div>` +
       (shack ? keeperHtml(shack, me.id, sim.hovelsFor(shack.village), sim.duesFor(shack)) : '') +
       '<p class="small">Open to the living and to ghosts.</p>' +
       `<p class="small">Clothes, accessories and songs are only for fun, and what you spend comes off your score. Prices double with each ★, and every item you own makes the next one ${Math.round((PRICE_OWNED_GROWTH - 1) * 100)}% dearer. You own ${me.owned.length}.</p>` +
@@ -133,15 +134,15 @@ export class ShopPanel {
 
   /** A record per song, to buy or to put on the radio. */
   private records(songs: Track[]): string {
-    const me = this.me;
+    const { me, sim } = this;
     return songs.map((t) => {
       const owned = ownsTrack(me.owned, t.id);
       const playing = this.radio.track === t.id;
-      const cost = this.sim.priceFor(me, t.id);
+      const cost = sim.priceFor(me, t.id);
       const img = `<span class="record" style="--label:${hex(t.color)}"></span>`;
       const action = owned
         ? `<button data-play="${t.id}" class="${playing ? 'worn' : 'wear'}" ${playing ? 'disabled' : ''}>${playing ? '♪ Playing' : 'Play'}</button>`
-        : `<button data-buy="${t.id}" class="buy" ${me.coins < cost ? 'disabled' : ''}>◉ ${cost}</button>`;
+        : `<button data-buy="${t.id}" class="buy" ${!sim.canPay(me, cost, 'market') ? 'disabled' : ''}>◉ ${cost}</button>`;
       const tier = isFree(t.id) ? 'free' : '★'.repeat(t.tier + 1);
       return `<div class="item song${playing ? ' worn' : owned ? ' owned' : ''}">${img}<div class="name">${t.name}</div><div class="blurb">${t.blurb}</div><div class="tier">${tier}</div>${action}</div>`;
     }).join('');

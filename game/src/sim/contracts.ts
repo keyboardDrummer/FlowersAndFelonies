@@ -12,6 +12,7 @@
  * taking it, so a promise is always kept; what is not needed goes back. A contract runs in the background, next to a quest.
  */
 import type { Vec2 } from './math';
+import type { Part } from './shares';
 
 export type ContractKind = 'kill' | 'protect';
 
@@ -45,8 +46,10 @@ export interface Contract extends ContractOrder {
   paid: number[];
   /** Protect: the coins one protector would have earned by the time `at`, had they been there all along. Brought up to date when their number changes. */
   share: { coins: number; at: number };
-  /** The creator's coins still set aside for it. */
+  /** The coins still set aside for it: the creator's, and of whoever shared the cost with them. */
   held: number;
+  /** Whose part of the cost was how much, if the creator's guild shared it. */
+  parts?: Part[];
   /** Protect: whoever last harmed the building, and until when the taker is out to stop them. */
   attacker?: { id: number; until: number };
 }

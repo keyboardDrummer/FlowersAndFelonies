@@ -4,6 +4,12 @@ import { HumanInput } from './input';
 import { eBusyHere } from './shack';
 import { HOVELS_COUNT, Shack } from './sim/shacks';
 import {
+  cleanShares,
+  EXPENSES,
+  INCOMES,
+  ShareKind,
+} from './sim/shares';
+import {
   cleanGuildName,
   Guild,
   GUILD_NAME_MAX,
@@ -30,6 +36,15 @@ const tradeText = (sim: Sim, town: Shack) => {
   return partners.length ? `trades with ${partners.join(', ')}: work for ${work}` : 'no road to another town to trade with';
 };
 
+/** The kinds of coins a guild can share, to choose from. */
+const choices = (title: string, kinds: readonly { id: ShareKind; name: string; blurb: string }[]) =>
+  `<h4>${title}</h4>${kinds.map((k) => `<label><input type="checkbox" value="${k.id}"><span><b>${k.name}</b> <small>${k.blurb}</small></span></label>`).join('')}`;
+/** What a guild shares, in words. */
+const sharesHtml = (g: Guild) => {
+  const names = (kinds: readonly { id: ShareKind; name: string }[]) => kinds.filter((k) => g.shares?.includes(k.id)).map((k) => k.name.toLowerCase()).join(', ') || 'nothing';
+  return g.shares ? `<p class="shares">Shares income from: <b>${names(INCOMES)}</b><br>Shares the cost of: <b>${names(EXPENSES)}</b></p>` : '<p class="shares">Everyone keeps and pays their own coins.</p>';
+};
+
 /** Your guild: U opens this window anywhere, and E does at a town square. Here you found a guild, join one that is around, or leave yours. */
 export class GuildPanel {
   private readonly el = document.getElementById('guild')!;
@@ -49,11 +64,12 @@ export class GuildPanel {
     busy: () => boolean,
   ) {
     this.el.innerHTML =
-      `<div class="body"></div><div class="found"><h3>Found a guild</h3><div class="row"><input type="text" maxlength="${GUILD_NAME_MAX}" autocomplete="off" placeholder="Its name" aria-label="Name of the guild"><button data-do="found" class="buy">Found it</button></div><div class="warn"></div></div>` +
+      `<div class="body"></div><div class="found"><h3>Found a guild</h3><div class="row"><input type="text" maxlength="${GUILD_NAME_MAX}" autocomplete="off" placeholder="Its name" aria-label="Name of the guild"><button data-do="found" class="buy">Found it</button></div><div class="warn"></div>` +
+      `<details><summary>Share coins: <b class="count"></b></summary><p class="small">What you tick is divided equally among everyone in the guild, at once. If someone is broke the others lend them their part, and what they earn next pays it back. You cannot change this later. AI players do not share.</p>${choices('Income', INCOMES)}${choices('Expenses', EXPENSES)}</details></div>` +
       '<p class="small"><kbd>Enter</kbd> talks to everyone in your guild, wherever they are. <kbd>U</kbd> or <kbd>Esc</kbd> closes.</p>';
     this.body = this.el.querySelector('.body')!;
     this.form = this.el.querySelector('.found')!;
-    this.box = this.el.querySelector('input')!;
+    this.box = this.el.querySelector<HTMLInputElement>('input[type="text"]')!;
     this.el.addEventListener('mousedown', (e) => e.stopPropagation());
     this.el.addEventListener('click', (e) => {
       const b = (e.target as HTMLElement).closest('button');
@@ -85,10 +101,15 @@ export class GuildPanel {
     return this.open;
   }
 
+  private chosen(): ShareKind[] {
+    return cleanShares([...this.el.querySelectorAll<HTMLInputElement>('.found details input:checked')].map((x) => x.value));
+  }
+
   private found() {
     const name = cleanGuildName(this.box.value);
     if (this.sim.guildNameProblem(name)) return;
-    this.input.guild({ found: name });
+    this.input.guild({ found: name, shares: this.chosen() });
+    for (const x of this.el.querySelectorAll<HTMLInputElement>('.found details input')) x.checked = false;
     this.box.value = '';
     this.box.blur();
   }
@@ -108,10 +129,16 @@ export class GuildPanel {
     const { sim, me } = this;
     const members = sim.guildMembers(g.id).sort((a, b) => Number(b.isHuman) - Number(a.isHuman) || a.name.localeCompare(b.name));
     const towns = sim.guildTowns(g.id).map((s) => `${escapeHtml(s.town ?? '')} (${sim.hovelsFor(s.town)} hovels, ${tradeText(sim, s)})`);
+    const mine = me.guild === g.id;
+    // (Only what is lent: how many coins someone has is on the leaderboard.)
+    const lent = (p: Player) => {
+      const coins = mine ? sim.balance(p) - p.coins : 0;
+      return coins ? ` <small class="${coins < 0 ? 'owes' : ''}">${coins < 0 ? `owes ◉ ${-coins}` : `is owed ◉ ${coins}`}</small>` : '';
+    };
     const row = (p: Player) =>
-      `<li><i style="background:${hex(p.color)}"></i>${escapeHtml(p.name)}${p === me ? ' (you)' : ''}${p.isHuman && p !== me ? ` <button data-mute="${p.id}">${muted.has(p.id) ? 'Hear again' : 'Mute'}</button>` : ''}</li>`;
+      `<li><i style="background:${hex(p.color)}"></i>${escapeHtml(p.name)}${p === me ? ' (you)' : ''}${lent(p)}${p.isHuman && p !== me ? ` <button data-mute="${p.id}">${muted.has(p.id) ? 'Hear again' : 'Mute'}</button>` : ''}</li>`;
     return (
-      `<h2>${escapeHtml(g.name)}</h2><p>${members.length === 1 ? '1 member' : `${members.length} members`} · ${towns.length ? `owns ${towns.join(', ')}` : 'owns no town'}</p>` +
+      `<h2>${escapeHtml(g.name)}</h2><p>${members.length === 1 ? '1 member' : `${members.length} members`} · ${towns.length ? `owns ${towns.join(', ')}` : 'owns no town'}</p>${sharesHtml(g)}` +
       `<ul>${members.map(row).join('')}</ul><div class="row">${buttons}</div>`
     );
   }
@@ -127,6 +154,10 @@ export class GuildPanel {
       here.map((g) => this.about(g, `<button data-join="${g.id}" class="buy">Join${mine ? `, and leave ${escapeHtml(mine.name)}` : ''}</button>`)).join('') +
       (mine || here.length ? '' : '<p>To join one, go to someone in it, or to the square of a town it owns.</p>');
     if (html !== this.html) this.body.innerHTML = this.html = html;
+    const chosen = this.chosen().length;
+    const count = chosen ? `${chosen} kinds`.replace(/^1 kinds/, '1 kind') : 'nothing';
+    const counter = this.el.querySelector('.count')!;
+    if (counter.textContent !== count) counter.textContent = count;
     this.form.style.display = mine ? 'none' : 'block';
     const name = cleanGuildName(this.box.value);
     const problem = sim.guildNameProblem(name);

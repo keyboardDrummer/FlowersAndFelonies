@@ -11,7 +11,7 @@ export const smithy = building({
   color: 0xe0662a,
   share: WEAPON_SHARE,
   playersPer: 20,
-  stock: (me, now, pictures, asks) => weaponStock(weaponsOf(false), me, now, pictures, asks),
+  stock: (me, now, pictures, asks, canPay) => weaponStock(weaponsOf(false), me, now, pictures, asks, canPay),
   legend: 'smithy',
   sign: SIGNS.sword,
   manual: {

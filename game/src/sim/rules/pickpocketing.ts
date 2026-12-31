@@ -118,7 +118,7 @@ export class PickpocketRules extends OnSim {
     if (this.time < p.steal.end) return true;
     p.steal = null;
     this.robbing.add(p.id);
-    const coins = this.takeCoins(q, p, loot(q.coins, times));
+    const coins = this.takeCoins(q, p, loot(q.coins, times), true);
     q.robbed = { at: this.time, coins, noticed: false };
     this.log('steal', `${p.name} stole ${coins} coins from ${q.name}`, 'good', [p.id], p.pos);
     return true;
