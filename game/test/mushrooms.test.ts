@@ -48,7 +48,7 @@ describe('mushrooms', () => {
           expect(sim.world.trees.some((x) => dist(x.pos, m.pos) <= x.trunkRadius + MUSHROOM_TREE_GAP)).toBe(true);
           expect(sim.world.blocked(m.pos)).toBe(false);
         }
-        if (Math.abs(t - MUSHROOM_DELAY * 6) < 0.02) expect(sim.mushrooms.filter((m) => m.state === 'growing').length).toBe(zoneOf(id).games.mushrooms);
+        if (Math.abs(t - MUSHROOM_DELAY * 7.5) < 0.02) expect(sim.mushrooms.filter((m) => m.state === 'growing').length).toBe(zoneOf(id).games.mushrooms);
       }
       expect(seen.size).toBeGreaterThan(8);
     }

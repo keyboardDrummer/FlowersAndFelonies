@@ -27,19 +27,19 @@ describe('the mixed world', () => {
   });
 
   it('has, west to east, average, start, average and warzone: square zones, on one long island', () => {
-    expect([w.sizeX, w.sizeZ]).toEqual([1600, 400]);
+    expect([w.sizeX, w.sizeZ]).toEqual([2000, 500]);
     expect(w.stripWidth).toBe(w.sizeZ);
     const zoneAtX = (x: number) => w.zoneAt(v(x, 0)).id;
-    // Squares 400 m wide.
-    expect([-790, -410, -390, -200, -10, 10, 390, 410, 790].map(zoneAtX)).toEqual(['average', 'average', 'start', 'start', 'start', 'average', 'average', 'warzone', 'warzone']);
-    expect([0, 1, 2, 3].map((k) => w.middleOf(k).x)).toEqual([-600, -200, 200, 600]);
+    // Squares 500 m wide.
+    expect([-990, -510, -490, -250, -10, 10, 490, 510, 990].map(zoneAtX)).toEqual(['average', 'average', 'start', 'start', 'start', 'average', 'average', 'warzone', 'warzone']);
+    expect([0, 1, 2, 3].map((k) => w.middleOf(k).x)).toEqual([-750, -250, 250, 750]);
     // Sea at both ends, but none where the squares meet.
-    expect([w.inlandAt(v(-799, 0)) < 0, w.inlandAt(v(799, 0)) < 0]).toEqual([true, true]);
-    for (const x of [-400, 0, 400]) expect(w.inlandAt(v(x, 0))).toBeGreaterThan(100);
+    expect([w.inlandAt(v(-999, 0)) < 0, w.inlandAt(v(999, 0)) < 0]).toEqual([true, true]);
+    for (const x of [-500, 0, 500]) expect(w.inlandAt(v(x, 0))).toBeGreaterThan(100);
     expect(w.zoneAt(w.spawnPoint).id).toBe('start');
   });
 
-  it('has squares of the same size, with the land of their zone (the Meadows are bigger on their own): as big, and as wooded', () => {
+  it('has squares that are the same as their zone on its own: as big, and as wooded', () => {
     // (Making a world sets the size of the map for all of them, so the mixed one comes last.)
     const own = MIXED.strips!.map((z) => new World(5, undefined, z)).map((o) => ({ size: [o.sizeX, o.sizeZ], trees: o.trees.length }));
     w = mixed();
@@ -133,7 +133,7 @@ describe('the mixed world', () => {
   it('pays what the zone pays where it happens', () => {
     const sim = new Sim(mixed(), 6);
     const at = (x: number) => sim.payAt(v(x, 0)).flower;
-    expect([at(-600), at(-200), at(200), at(600)]).toEqual([ZONES[1], ZONES[0], ZONES[1], ZONES[2]].map((z) => Math.round(z.multiplier.soloSafe * COINS_PER_FLOWER)));
+    expect([at(-750), at(-250), at(250), at(750)]).toEqual([ZONES[1], ZONES[0], ZONES[1], ZONES[2]].map((z) => Math.round(z.multiplier.soloSafe * COINS_PER_FLOWER)));
     // Where you start: the start zone's pay.
     expect(sim.pay.flower).toBe(COINS_PER_FLOWER);
   });
@@ -152,7 +152,7 @@ describe('the mixed world', () => {
       expect(sim.world.stripAt(totem.pos)).toBe(strip);
     }
     // Taking a coin magnet takes the loot too, in every zone.
-    for (const [x, coins] of [[-200, 25], [600, 25]]) {
+    for (const [x, coins] of [[-250, 25], [750, 25]]) {
       const [a, b] = [player(x), player(x + 1)];
       a.coins = b.coins = 100;
       const crown = sim.crowns.find((c) => c.wearer === null)!;

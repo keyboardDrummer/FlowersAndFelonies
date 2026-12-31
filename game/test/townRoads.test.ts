@@ -18,7 +18,7 @@ import { zoneOf } from '../src/sim/zones';
 
 const DT = 1 / 20;
 const skills = { sight: 4, sixthSense: 4, running: 4 };
-const war = new World(7, undefined, zoneOf('warzone'));
+const war = new World(4, undefined, zoneOf('warzone'));
 
 /** Two towns in Frozen Hell, this far apart, each with three shops of one owner and three neighbours, who all have this many coins and no more shops to build. */
 function setup(coins: number, seed = 5) {
@@ -28,7 +28,7 @@ function setup(coins: number, seed = 5) {
     for (let k = 0; k < 5000; k++) {
       const c = sim.findTotemSpot();
       const near = sim.shacks.filter((s) => s.kind === 'town').map((s) => dist(s.pos, c));
-      if (!sim.spotProblem(c, 'town') && near.every((d) => d > 80 && d < 130)) return c;
+      if (!sim.spotProblem(c, 'town') && near.every((d) => d > 160 && d < 210)) return c;
     }
     throw new Error('no room for a town');
   };

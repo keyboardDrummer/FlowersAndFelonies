@@ -67,30 +67,30 @@ describe('the favorite zone of a bot', () => {
   });
 
   it('the mixed world has the bots of every zone, and more of them, each starting in its favorite', () => {
-    const bots = botProfiles(160, MIXED);
+    const bots = botProfiles(240, MIXED);
     for (const z of ZONES) {
       const here = names(bots.filter((b) => b.favorite === z.id));
-      expect(here.length).toBe(z.id === 'average' ? 80 : 40);
+      expect(here.length).toBe(z.id === 'average' ? 120 : 60);
       expect(here).toEqual(names(botProfiles(here.length, z)));
     }
     // As many as the games of its squares together.
     expect(playersIn(MIXED)).toBe(MIXED.strips!.reduce((n, z) => n + playersIn(z), 0));
-    expect(playersIn(MIXED)).toBe(4 * PUBLIC_PLAYERS);
-    expect([0, 1, 10, 40, 100].map((n) => botsIn(n, MIXED))).toEqual([0, 4, 40, 160, 160]);
+    expect(playersIn(MIXED)).toBe(240);
+    expect([0, 1, 10, 40, 100].map((n) => botsIn(n, MIXED))).toEqual([0, 4, 40, 160, 240]);
     expect(botsIn(40, ZONES[0])).toBe(40);
 
-    const { sim, bots: players } = game('mixed', 160);
-    expect(players.length).toBe(160);
+    const { sim, bots: players } = game('mixed', 240);
+    expect(players.length).toBe(240);
     const favorite = new Map(bots.map((b) => [b.name, b.favorite]));
     for (const p of players) expect(sim.world.zoneAt(p.pos).id).toBe(favorite.get(p.name));
-    for (let k = 0; k < 4; k++) expect(players.filter((p) => sim.world.stripAt(p.pos) === k).length).toBe(40);
+    for (let k = 0; k < 4; k++) expect(players.filter((p) => sim.world.stripAt(p.pos) === k).length).toBe(60);
   });
 
   it('zones may have different numbers of players: the mixed world follows', () => {
-    const busy = { ...MIXED, strips: MIXED.strips!.map((z) => (z.id === 'start' ? { ...z, players: 60 } : z)) };
-    expect(playersIn(busy)).toBe(180);
-    const bots = botProfiles(180, busy);
-    expect(ZONES.map((z) => bots.filter((b) => b.favorite === z.id).length)).toEqual([60, 80, 40]);
+    const busy = { ...MIXED, strips: MIXED.strips!.map((z) => (z.id === 'start' ? { ...z, players: 80 } : z)) };
+    expect(playersIn(busy)).toBe(260);
+    const bots = botProfiles(260, busy);
+    expect(ZONES.map((z) => bots.filter((b) => b.favorite === z.id).length)).toEqual([80, 120, 60]);
   });
 
   it('in the mixed world bots stay in their own square, and places are filled and freed where it is needed', () => {

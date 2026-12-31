@@ -32,7 +32,8 @@ function quiet(world: World) {
   return sim;
 }
 
-const war = new World(5, undefined, zoneOf('warzone'));
+// (As big as Frozen Hell was. Elsewhere the bots may hide from the devil at the gates instead of closing them.)
+const war = new World(5, undefined, { ...zoneOf('warzone'), halfSize: 200 });
 /** Where a ring fits. */
 const site: Vec2 = (() => {
   const sim = quiet(war);

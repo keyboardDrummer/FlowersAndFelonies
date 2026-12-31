@@ -338,7 +338,10 @@ function borders(w: World): Border[] {
       const a = depth(z);
       const b = depth(z + 1);
       if (a <= 0 && b <= 0) continue;
-      open.push({ z0: a > 0 ? z : z + a / (a - b), z1: b > 0 ? z + 1 : z + a / (a - b), sea: w.shoreDist(x, z + 0.5) < 0 });
+      const z0 = a > 0 ? z : z + a / (a - b);
+      const z1 = b > 0 ? z + 1 : z + a / (a - b);
+      // (In the middle of the piece: where the shore is, only part of a meter may be sea.)
+      open.push({ z0, z1, sea: w.shoreDist(x, (z0 + z1) / 2) < 0 });
     }
     out.push({ x, side, kind: side > 0 ? west : east, open });
   }

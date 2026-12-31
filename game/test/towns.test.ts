@@ -95,11 +95,11 @@ describe('a town square', () => {
     expect(TOWN_GAP).toBeGreaterThan(2 * TOWN_REACH);
   });
 
-  it('stands at least 30 seconds on foot from the next one in the Meadows, along the straightest road there can be', () => {
+  it('stands at least 30 seconds on foot from the next one in the Meadows and Frozen Hell, along the straightest road there can be', () => {
     const gap = zoneOf('start').townGap!;
     expect(gap / (WALK_SPEED * ROAD_SPEED)).toBeGreaterThanOrEqual(30);
-    // Also in the mixed world, there only: the other zones keep the usual distance.
-    for (const [zone, x, far] of [[zoneOf('start'), 0, gap], [MIXED, -200, gap], [MIXED, 600, TOWN_GAP]] as const) {
+    // Also in the mixed world, but not in Midland.
+    for (const [zone, x, far] of [[zoneOf('start'), 0, gap], [zoneOf('warzone'), 0, gap], [MIXED, -250, gap], [MIXED, 750, gap], [MIXED, 250, TOWN_GAP]] as const) {
       const sim = new Sim(new World(5, undefined, zone), 6, { storms: [] });
       const a = sim.addPlayer({ name: 'Ann', color: 0, skills, isHuman: true, pos: v(x, 0) });
       sim.shacks.length = 0;
