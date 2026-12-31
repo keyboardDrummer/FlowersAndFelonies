@@ -82,7 +82,7 @@ Every bot sits near a corner, at most 0.15 away on each axis, always at the same
 | Counts as closer | Lone wolf | Pack hunter | Hermit | Socialite |
 | --- | --- | --- | --- | --- |
 | Flower hunt | 1 | 1 | 1.5 | 1.1 |
-| Pigeon shoot | 1.2 | 1.2 | 1.1 | 1.1 |
+| Pigeon shoot | 1.6 | 1.6 | 1.5 | 1.5 |
 | Telekleptomania | 0.35 | 0.3 | 0.35 | 0.25 |
 | Golf | 1.5 | 1.5 | 1.3 | 1.3 |
 | Keep-up | 0.55 | 1.1 | 0.55 | 1.1 |

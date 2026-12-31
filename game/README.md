@@ -118,7 +118,7 @@ The three zones of the [designer guide](../designerGuide.md#zones) are separate 
 | | Start | Average | Warzone |
 | --- | --- | --- | --- |
 | Look | A bright spring day: blossom, petals, clouds | A desert cut by deep canyons, with green oases of acacias and palms, cacti and pillars of red rock | A frozen forest: fog, snow, ice crystals and rivers of lava |
-| Flower blooms / pigeon shoots / keep-up fields / coin magnets (telekleptomania) / golf courses | 3 / 3 / 3 / 1 / 1 | 1 / 1 / 3 / 4 / 1 | 1 / 1 / 1 / 4 / 1 |
+| Flower blooms / pigeon shoots / keep-up fields / coin magnets (telekleptomania) / golf courses | 5 / 4 / 4 / 1 / 1 | 1 / 1 / 3 / 4 / 1 | 1 / 1 / 1 / 4 / 1 |
 | Devil / angel / nobility totems | none | 1 / 1 / 1 | 5 (for packs) / 0 / 1 |
 | Solo safe games pay (flower hunt, pigeon shoot) | ×1 | ×1.5 | ×3 |
 | Herds of deer | 2 | 2 | 1 |
@@ -221,7 +221,7 @@ are in `src/sim/rules/golf.ts`, the bots in `src/sim/golfer.ts`, the keys and te
 | Rule | In the prototype |
 | --- | --- |
 | Flocks | Three flocks of pigeons at a time on the usual map (zones set their own number), each in a large wooded area: a radius of 34 to 42 m, against 20 for a bloom, because you shoot from a distance. No totem and no start: a flock lands by itself, and the area shows as a faint orange ring and on the map only while a flock is there |
-| Coming and going | A flock stays about 3 minutes (`FLOCK_STAY`, give or take a quarter), then flies off. Once it is gone, or wiped out, the next one lands 20 s later (`FLOCK_GAP`) in trees at least 120 m away (`FLOCK_MOVE_MIN`), keeping clear of blooms |
+| Coming and going | A flock stays about 3 minutes (`FLOCK_STAY`, give or take a quarter), then flies off. Once it is gone, or wiped out, the next one lands 20 s later (`FLOCK_GAP`) in trees at least 120 m away (`FLOCK_MOVE_MIN`), 30 m clear of the blooms if it can (`FLOCK_BLOOM_ROOM`; no further, since the furthest place is nearly always on the shore), with its whole area on land |
 | Pigeons | 48 pigeons (`PIGEONS_PER_SHOOT`) sit on top of the tree crowns, spread over the trees within 16 m (`FLOCK_SPREAD`) of a middle one, at most two per tree (`PIGEONS_PER_TREE`; three where a spot has too few trees). Next to the 6 m spook range that leaves room for at least three spooks that don't overlap: while the pigeons around one shot are up, players shoot at others. Three good shooters who shoot together need about a minute to clear a flock |
 | Scatter | A stone or arrow that hits a pigeon, or passes within 1.8 m of one (`NEAR_MISS`), scatters the pigeons within 6 m of it (`SPOOK_RADIUS`; not the whole flock) into the sky for 4 s (`SKY_SECONDS`), where nothing can hit them; one that goes wider leaves them be. Then each lands in a tree with room within 10 m of where it sat (`LAND_NEAR`), so the flock stays spread out. Sprinting within 10 m or walking within 3.5 m of a pigeon scatters it and those within 6 m of it too |
 | Volley | Shots let go within 0.25 s (`VOLLEY_WINDOW`) of the scattering shot (that one too) still hit the pigeons that shot sent up, as they take off (they rise slowly at first; a volley stone counts within 1.8 times the usual hit radius). Alone you get at most one pigeon per scatter; a group shooting together gets one each |

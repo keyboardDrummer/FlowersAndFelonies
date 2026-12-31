@@ -24,7 +24,9 @@ import {
   SLING_DRAW,
   SPOOK_RADIUS,
 } from '../src/sim/sim';
+import { BLOOM_RADIUS, bloomPos } from '../src/sim/rules/flowers';
 import { World } from '../src/sim/world';
+import { zoneOf } from '../src/sim/zones';
 
 const world = new World(7);
 const build = { sight: 4, sixthSense: 4, running: 4 };
@@ -408,5 +410,28 @@ describe('pigeon shoot AI', () => {
     run(sim, 150, () => ai.update(DT));
     const volleys = [...perScatter.values()].filter((n) => n >= 2).length;
     expect(volleys).toBeGreaterThanOrEqual(2);
+  });
+});
+
+describe('where a flock settles', () => {
+  // Of a few places it took the one furthest from the blooms: on the shore 70% of the time in the Meadows, and 98% elsewhere.
+  it.each(['start', 'average', 'warzone'] as const)('is no more often by the sea than the land is, and clear of the blooms (%s)', (zone) => {
+    const near = { flocks: 0, land: 0 };
+    let n = 0;
+    for (const seed of [1, 2, 3, 4]) {
+      const sim = new Sim(new World(seed, undefined, zoneOf(zone)), seed + 1, { storms: [] });
+      const w = sim.world;
+      for (let k = 0; k < 40; k++) {
+        const r = sim.ranges[k % sim.ranges.length];
+        sim.moveRange(r);
+        const at = r.arena.center;
+        expect(w.inlandAt(at)).toBeGreaterThanOrEqual(r.arena.radius);
+        for (const b of sim.blooms) expect(dist(bloomPos(b, sim.time), at)).toBeGreaterThan(r.arena.radius + BLOOM_RADIUS);
+        n++;
+        if (w.inlandAt(at) < 60) near.flocks++;
+        if (w.inlandAt(w.pointIn(sim.rng, undefined)) < 60) near.land++;
+      }
+    }
+    expect(near.flocks / n).toBeLessThan(near.land / n + 0.1);
   });
 });
