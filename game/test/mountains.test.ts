@@ -23,11 +23,13 @@ describe.each(WORLDS)('the mountains (%s)', (id) => {
     all = (id === 'mixed' ? [1, 2, 3] : [1, 2, 3, 4, 5, 6, 7, 8]).map((seed) => new World(seed, undefined, zoneOf(id)));
   });
 
-  it('stand one in each zone, high above the land around them, and leave the middle free for a town', () => {
+  it('stand one in each zone but Midland, high above the land around them, and leave the middle free for a town', () => {
     for (const w of all) {
-      expect(w.mountains.length).toBe(w.strips.length);
-      w.mountains.forEach(({ center }, k) => {
-        expect(w.stripAt(center)).toBe(k);
+      const wet = w.strips.flatMap((z, k) => (z.streams === 'canyon' ? [] : [k]));
+      expect(wet.length).toBe({ start: 1, average: 0, warzone: 1, mixed: 2 }[id as string]);
+      expect(w.mountains.map((m) => w.stripAt(m.center))).toEqual(wet);
+      w.mountains.forEach(({ center }, i) => {
+        const k = wet[i];
         expect(dist(center, w.middleOf(k))).toBeGreaterThan(MOUNTAIN_RADIUS * 1.2 + 20);
         const top = w.terrainAt(center.x, center.z);
         expect(Math.abs(top - MOUNTAIN_HEIGHT)).toBeLessThan(4);
@@ -41,8 +43,10 @@ describe.each(WORLDS)('the mountains (%s)', (id) => {
 
   it('are where every stream springs, and it ends in the sea or in another stream', () => {
     for (const w of all) {
-      expect(w.streams.length).toBe(w.strips.length * 3 + 1);
+      // (Four from a mountain. Two canyons cross in Midland, and run from edge to edge.)
+      expect(w.streams.length).toBe({ start: 4, average: 2, warzone: 4, mixed: 11 }[id as string]);
       for (const s of w.streams) {
+        if (w.streamKindAt(s.points[0].x) === 'canyon') continue;
         const m = w.mountains.find((x) => dist(x.center, s.points[0]) < MOUNTAIN_RADIUS / 2)!;
         expect(m).toBeDefined();
         // Down the mountain, and never up one again.

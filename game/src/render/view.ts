@@ -16,6 +16,7 @@ import { inViewCone, Mover, ViewConePass } from './viewCone';
 import {
   cutCanyons,
   falls,
+  farSide,
   hasCanyons,
   Waterfalls,
 } from './canyon';
@@ -857,7 +858,7 @@ export class WorldView {
       s.add(air.points);
     }
 
-    land.add(buildSea(w));
+    if (w.strips.some((z) => z.streams !== 'canyon')) land.add(buildSea(w));
     s.add(land);
 
     // Sixth sense beam.
@@ -982,7 +983,8 @@ export class WorldView {
       if (w.mixed) [grass, lush, dry, rock, mud, bed].forEach((col, k) => col.copy(columnAt(x)[k]));
       const slope =
         Math.abs(w.terrainAt(x + 1, z) - w.terrainAt(x - 1, z)) + Math.abs(w.terrainAt(x, z + 1) - w.terrainAt(x, z - 1));
-      const sd = w.channelDistAt({ x, z });
+      const canyon = w.streamKindAt(x) === 'canyon';
+      const sd = canyon ? w.streamDistAt({ x, z }) : w.channelDistAt({ x, z });
       c.copy(grass).lerp(y > 4 ? dry : lush, Math.min(1, Math.abs(y - 1) / 10));
       const sand = desert ? desertShare(w, x) : 0;
       // Hills in a desert show the layers they are made of; what grows in a grove covers them.
@@ -991,21 +993,17 @@ export class WorldView {
         if (green) c.lerp(oasis, 0.85 * sand * greenAt(w, green, x, z));
       }
       const up = w.mountainAt({ x, z });
-      if (up) {
-        c.lerp(blendColor(w, x, (l) => l.mountain.rock, peak), rockShare(up));
-        if (sand) c.lerp(layers[Math.floor(y / 1.6) % layers.length], sand * rockShare(up));
-      }
+      if (up) c.lerp(blendColor(w, x, (l) => l.mountain.rock, peak), rockShare(up));
       if (slope > 1.1) c.lerp(rock, Math.min(1, (slope - 1.1) * 1.2) * (1 - rockShare(up)));
       if (up) c.lerp(blendColor(w, x, (l) => l.mountain.top, peak), topShare(up));
       const lava = lavaGlow === undefined ? 0 : lavaShare(w, x);
       // (The edge of a canyon is bare rock, in a narrower band than the mud along water.)
-      const canyon = w.streamKindAt(x) === 'canyon';
       if (canyon) c.lerp(rock, 0.85 * Math.exp(-Math.max(0, sd - STREAM_HALF_WIDTH) / 1.2));
       else if (sd < STREAM_HALF_WIDTH + 2.5 * (1 - lava)) c.lerp(sd < STREAM_HALF_WIDTH ? bed : mud, sd < STREAM_HALF_WIDTH ? 1 : 0.7);
       // Lava burns the snow off its banks, and lights them up.
       if (lava && sd > STREAM_HALF_WIDTH) c.lerp(mud, lava * Math.exp((STREAM_HALF_WIDTH - sd) / 1.6)).add(ember.copy(glow).multiplyScalar(0.5 * lava * Math.exp((STREAM_HALF_WIDTH - sd) / 1.3)));
       const inland = w.inlandAt({ x, z });
-      if (inland < BEACH_WIDTH) c.lerp(blendColor(w, x, (l) => l.beach, beach), 0.85 * Math.min(1, (BEACH_WIDTH - inland) / 4));
+      if (inland < BEACH_WIDTH) c.lerp(blendColor(w, x, (l) => l.beach, beach), 0.85 * w.seaShare(x) * Math.min(1, (BEACH_WIDTH - inland) / 4));
       colors[i * 3] = c.r;
       colors[i * 3 + 1] = c.g;
       colors[i * 3 + 2] = c.b;
@@ -1014,7 +1012,7 @@ export class WorldView {
     geo.computeVertexNormals();
     const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true }));
     mesh.receiveShadow = true;
-    return hasCanyons(w) ? new THREE.Group().add(mesh, cutCanyons(w, geo)) : mesh;
+    return hasCanyons(w) ? new THREE.Group().add(mesh, cutCanyons(w, geo), ...farSide(w)) : mesh;
   }
 
   private buildWater(w: World): THREE.Group {

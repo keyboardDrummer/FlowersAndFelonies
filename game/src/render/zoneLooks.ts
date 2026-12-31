@@ -23,7 +23,7 @@ export interface ZoneLook {
   lush: number;
   dry: number;
   rock: number;
-  /** The mountain: its rock, and its top. (In a desert it shows the layers of the hills instead.) */
+  /** The mountain: its rock, and its top. (Where there are canyons there is none.) */
   mountain: { rock: number; top: number };
   mud: number;
   bed: number;
@@ -138,8 +138,6 @@ const LOOKS: Record<Exclude<Zone['id'], 'mixed'>, ZoneLook> = {
     sky: 0xf6d9ae,
     fogNear: 75,
     fogFar: 235,
-    sea: 0x2f9fae,
-    beach: 0xf3d9a4,
     skyLight: 0xffeed6,
     groundLight: 0xa8683c,
     skyPower: 1.35,
@@ -150,7 +148,6 @@ const LOOKS: Record<Exclude<Zone['id'], 'mixed'>, ZoneLook> = {
     lush: 0xdcb074,
     dry: 0xdfa468,
     rock: 0xb3603a,
-    mountain: { rock: 0xb3603a, top: 0xe6b27a },
     mud: 0xb3603a,
     bed: 0x8a4a2e,
     trunk: 0x7a5a3c,
@@ -272,8 +269,11 @@ export function blendLook(w: World, x: number): ZoneLook {
   };
 }
 
-/** The sea on the map at x. */
-export const seaColor = (w: World, x: number): string => `#${blendColor(w, x, (l) => l.sea).getHexString()}`;
+/** What is around the land of a zone, on the map: the sea, or a canyon. */
+export function edgeColor(zone: Zone): string {
+  const look = lookOf(zone);
+  return zone.streams === 'canyon' ? `rgb(${look.map.water.join(',')})` : `#${new THREE.Color(look.sea).getHexString()}`;
+}
 
 /** Land and water on the map at x, blended like the land. */
 export function mapColorsAt(w: World, x: number): { land: [number, number, number]; water: [number, number, number] } {

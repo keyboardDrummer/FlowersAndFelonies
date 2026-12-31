@@ -1,4 +1,4 @@
-/** The sea around the island (see World): one flat sheet of water from a little under the shore to beyond where the fog ends. */
+/** The sea around the island (see World), but for the zones with canyons, which have a canyon around them: one flat sheet of water from a little under the shore to beyond where the fog ends. */
 import * as THREE from 'three';
 import { SEA, World } from '../sim/world';
 import { blendColor } from './zoneLooks';
@@ -21,8 +21,10 @@ export function buildSea(w: World): THREE.Mesh {
       colors.push(c.r, c.g, c.b);
     }
   };
+  /** Whether what starts at this x is beside a zone with canyons. */
+  const dry = (x: number) => w.streamKindAt(x + 0.5) === 'canyon';
   /** Whether any corner of the square that starts here is in the sea, or as good as. */
-  const wet = (x: number, z: number) => [[0, 0], [CELL, 0], [0, CELL], [CELL, CELL]].some(([a, b]) => w.inlandAt({ x: x + a, z: z + b }) < 1);
+  const wet = (x: number, z: number) => !dry(x) && [[0, 0], [CELL, 0], [0, CELL], [CELL, CELL]].some(([a, b]) => w.inlandAt({ x: x + a, z: z + b }) < 1);
   for (let z = -w.halfZ; z < w.halfZ; z += CELL) {
     for (let x = -w.halfX; x < w.halfX; x += CELL) {
       if (!wet(x, z)) continue;
@@ -34,11 +36,12 @@ export function buildSea(w: World): THREE.Mesh {
   }
   const step = w.mixed ? 20 : w.sizeX;
   for (let x = -w.halfX; x < w.halfX; x += step) {
+    if (dry(x)) continue;
     quad(x, -w.halfZ - BEYOND, x + step, -w.halfZ);
     quad(x, w.halfZ, x + step, w.halfZ + BEYOND);
   }
-  quad(-w.halfX - BEYOND, -w.halfZ - BEYOND, -w.halfX, w.halfZ + BEYOND);
-  quad(w.halfX, -w.halfZ - BEYOND, w.halfX + BEYOND, w.halfZ + BEYOND);
+  if (!dry(-w.halfX)) quad(-w.halfX - BEYOND, -w.halfZ - BEYOND, -w.halfX, w.halfZ + BEYOND);
+  if (!dry(w.halfX - 1)) quad(w.halfX, -w.halfZ - BEYOND, w.halfX + BEYOND, w.halfZ + BEYOND);
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
   geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
