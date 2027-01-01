@@ -64,6 +64,7 @@ import {
   SWORD_FINISHER_RANGE,
   SWORD_LUNGE,
   SWORD_RANGE,
+  SWORD_WINDUP,
   Totem,
   TOTEM_RANGE,
   TotemKind,
@@ -83,6 +84,8 @@ import { Kiter } from './kiter';
 import { HovelLead } from './hovels';
 import { StableLead } from './stables';
 import { Mason, MasonLead } from './mason';
+import { WolfGuard } from './wolfGuard';
+import { Wolf, WOLF_LENGTH, WOLF_SIGHT } from './wolves';
 import { BIKE_TOP } from './bike';
 import { Carter } from './carter';
 import { Trader } from './trader';
@@ -639,7 +642,7 @@ export const KEEPUP_REREAD = 0.6;
 /** How much earlier than the last possible moment a bot with sharp reflexes jumps (seconds, on top of a little chance). */
 export const KEEPUP_JUMP_MARGIN = 0.06;
 
-type Mode = 'bull' | 'herd' | 'drive' | 'mushroom' | 'steal' | 'hunt' | 'totem' | 'devil' | 'angel' | 'ghost' | 'range' | 'shoot' | 'ball' | 'crown' | 'golf' | 'hide' | 'survive' | 'gang' | 'arm' | 'shoe' | 'shop' | 'keep' | 'kite' | 'decorate' | 'contract' | 'guard' | 'mark' | 'defend' | 'carry' | 'cart' | 'bandit' | 'wall';
+type Mode = 'bull' | 'herd' | 'drive' | 'mushroom' | 'steal' | 'hunt' | 'totem' | 'devil' | 'angel' | 'ghost' | 'range' | 'shoot' | 'ball' | 'crown' | 'golf' | 'hide' | 'survive' | 'gang' | 'arm' | 'shoe' | 'shop' | 'keep' | 'kite' | 'decorate' | 'contract' | 'guard' | 'mark' | 'defend' | 'carry' | 'cart' | 'bandit' | 'wall' | 'wolves';
 
 // ---- contracts players make for each other (see contracts.ts) ---------------------------
 
@@ -867,6 +870,9 @@ export class BotBrain {
   teamRestUntil = 0;
   /** It is off to buy a bow, to hunt deer with. */
   buysForHunt = false;
+  /** What it does about wolves, and the one it fights now. */
+  readonly wolfGuard: WolfGuard;
+  private fightsWolf: Wolf | null = null;
   /** One roll per gathering seen: whether to join it. */
   private joinRolls = new Map<string, boolean>();
   /** Where it last saw or heard each other player (forgotten when the trail goes cold). */
@@ -952,6 +958,7 @@ export class BotBrain {
     this.mason = new Mason(this);
     this.golfer = new Golfer(this, new Rng(player.id * 7883 + 11));
     this.decorator = new Decorator(this, new Rng(player.id * 7901 + 7));
+    this.wolfGuard = new WolfGuard(this, new Rng(player.id * 7919 + 23));
     this.bones = new BoneBot(this, new Rng(player.id * 7873 + 13));
   }
 
@@ -984,7 +991,7 @@ export class BotBrain {
       p.input = input;
       return;
     }
-    if (this.minds(input)) {
+    if (this.minds(input) || this.mindsWolves(input)) {
       p.input = input;
       return;
     }
@@ -1003,7 +1010,7 @@ export class BotBrain {
       this.ritualWanted = null;
     }
     this.mode = this.chooseMode();
-    const fights = this.mode === 'bull' || this.mode === 'ghost' || this.mode === 'devil' || this.mode === 'angel' || this.mode === 'survive' || this.mode === 'gang' || this.mode === 'guard' || this.mode === 'mark' || this.mode === 'defend' || this.mode === 'bandit';
+    const fights = this.mode === 'bull' || this.mode === 'ghost' || this.mode === 'devil' || this.mode === 'angel' || this.mode === 'survive' || this.mode === 'gang' || this.mode === 'guard' || this.mode === 'mark' || this.mode === 'defend' || this.mode === 'bandit' || this.mode === 'wolves';
     if (!fights && this.takeCover(input)) {
       this.mode = 'hide';
       // On foot it is faster, and harder to see.
@@ -1063,6 +1070,11 @@ export class BotBrain {
       case 'cart': {
         const to = this.carter.work(input);
         if (to) this.moveTo(input, to, !p.ride && dist(p.pos, to) > 15 && p.stamina > 1.5);
+        break;
+      }
+      case 'wolves': {
+        const to = this.wolfGuard.post();
+        if (to && dist(p.pos, to) > 1) this.moveTo(input, to, dist(p.pos, to) > 6 && p.stamina > 1);
         break;
       }
       case 'bandit':
@@ -1202,6 +1214,66 @@ export class BotBrain {
       }
     }
     return true;
+  }
+
+  /** Wolves close by, or one that has someone in its teeth: fight, or run. Returns whether it does something about it. */
+  private mindsWolves(input: PlayerInput): boolean {
+    const p = this.player;
+    const move = this.wolfGuard.react();
+    this.fightsWolf = null;
+    if (!move) return false;
+    this.ritualWanted = null;
+    this.stoneFor = null;
+    if (this.carter.riding) {
+      this.carter.getOff(input);
+      return true;
+    }
+    if (p.crate !== null) {
+      this.trader.putDown(input);
+      return true;
+    }
+    if (move.do === 'run') this.steer(input, move.to, p.stamina > 0.3);
+    else if (move.do === 'shield') {
+      input.block = input.hold = true;
+      input.use = !p.action && this.sim.time >= p.readyAt;
+      input.aim = input.face = heading(sub(move.wolf.pos, p.pos));
+    } else this.fightWolf(input, move.wolf);
+    return true;
+  }
+
+  /** Goes for a wolf with the weapon in its hands, or the slingshot. One that comes for it, it waits for with its blade ready. */
+  private fightWolf(input: PlayerInput, w: Wolf) {
+    const { sim, player: p } = this;
+    this.fightsWolf = w;
+    const d = dist(p.pos, w.pos);
+    const blade = weaponClass(p.item) === 'blade';
+    const strike = weaponSpec(p.item)?.strike;
+    const shot = shotStats(p.item);
+    // Where it is when the blow lands.
+    const lead = add(w.pos, scale(w.vel, blade ? (strike?.windup ?? SWORD_WINDUP) : d / shot.speed + (p.action ? 0 : shot.draw)));
+    const aim = heading(sub(lead, p.pos)) + this.rng.range(-0.06, 0.06);
+    const blocked = this.mateInTheWay(w);
+    input.face = aim;
+    if (p.action) {
+      // A drawn bow cannot be put away: with a friend in the line it turns away from them.
+      input.aim = !blade && blocked ? this.emptyWay(aim) : aim;
+      input.aimDist = !blade && blocked ? 0 : dist(p.pos, lead);
+      return;
+    }
+    const clear = !sim.wallBetween(p.pos, w.pos) && (blade || this.nav.clearLine(p.pos, w.pos, sim.closedGates()));
+    const reach = blade ? (strike?.range ?? SWORD_RANGE) + WOLF_LENGTH + (strike?.lunge ?? SWORD_LUNGE) * 0.5 : p.item === 'slingshot' ? WOLF_SIGHT : shot.maxRange * 0.6;
+    const there = dist(p.pos, lead) <= reach && !(strike?.minRange && dist(p.pos, lead) < strike.minRange);
+    if (clear && there && !blocked && sim.time >= p.readyAt) {
+      input.use = true;
+      input.aim = aim;
+      input.aimDist = dist(p.pos, lead);
+      return;
+    }
+    const comes = w.prey === p.id && w.state === 'run';
+    if (comes && !blade && d < 5) this.steer(input, sim.awayFrom(p, [w]), p.stamina > 0.3);
+    else if (comes && blade && d < 7) return;
+    else if (!there || !clear) this.moveTo(input, w.pos, d > 5 && p.stamina > 0.5);
+    else if (blocked) input.move = scale(v(Math.cos(aim), -Math.sin(aim)), this.strafe);
   }
 
   /** Shows a human an emoji, and turns to them for a moment. */
@@ -1605,6 +1677,8 @@ export class BotBrain {
     if (this.contractErrand) return 'contract';
     if (!this.shooting && this.markAbout()) return 'mark';
     if (this.defends()) return 'defend';
+    // Wolves are after a stable in the neighborhood.
+    if (!this.only && !this.shooting && this.wolfGuard.wants(this.freeForErrand())) return 'wolves';
     // Someone with a crate it wants, or a crate that lies there.
     if (this.trader.robs(!this.shooting && this.freeForErrand())) return 'bandit';
     if (this.trader.wants(!this.shooting && this.freeForErrand(), false)) return 'carry';
@@ -2588,7 +2662,8 @@ export class BotBrain {
     // Lost its weapon to a shield (it had one this life), or on a quest, with only the slingshot: it re-arms.
     // Sent to buy a bow to hunt deer with (see AIDirector.armHunter).
     const hunt = this.buysForHunt && unarmed;
-    const disarmed = hunt || (unarmed && (!!p.quest || this.armedLife === p.stats.deaths)) || (p.carried === 'shield' && killing);
+    // (Or to keep wolves off, with whatever it can get.)
+    const disarmed = hunt || (unarmed && this.wolfGuard.needsWeapon) || (unarmed && (!!p.quest || this.armedLife === p.stats.deaths)) || (p.carried === 'shield' && killing);
     // A weapon lying close by is free: better than any shack (unless it is off to a pigeon shoot, which takes the slingshot).
     if ((disarmed || (unarmed && this.goal?.kind !== 'shoot')) && (this.dropTarget = this.nearbyDrop(killing || hunt))) return true;
     const t = this.armTarget;
@@ -3089,11 +3164,11 @@ export class BotBrain {
    * Whether a fellow noble or gang member would be hit by attacking q: within a
    * sword's reach and arc, or close to the arrow's line before q. Bots hold back then.
    */
-  private mateInTheWay(q: Player | Deer | Shack): boolean {
+  private mateInTheWay(q: Player | Deer | Shack | Wolf): boolean {
     const sim = this.sim;
     const p = this.player;
     // In anger it means only the one who angered it: everyone else is spared.
-    const mates = 'bones' in q && q.bones ? sim.players.filter((m) => !m.bones && within(m.pos, p.pos, 40)) : this.rage ? sim.players : p.quest?.kind === 'survival' ? sim.survivalGroup(p) : this.gang ? [...this.gang.members].map((id) => sim.player(id)) : p.quest?.kind === 'devil' ? sim.packOf(p) : this.mode === 'defend' ? sim.players.filter((m) => m.village === p.village && within(m.pos, p.pos, 25)) : this.team ? sim.players.filter((m) => within(m.pos, p.pos, 25)) : []; // (hunting deer is no reason to hit anyone)
+    const mates = this.fightsWolf === q ? sim.players.filter((m) => within(m.pos, p.pos, 50) && !sim.spared(m)) : 'bones' in q && q.bones ? sim.players.filter((m) => !m.bones && within(m.pos, p.pos, 40)) : this.rage ? sim.players : p.quest?.kind === 'survival' ? sim.survivalGroup(p) : this.gang ? [...this.gang.members].map((id) => sim.player(id)) : p.quest?.kind === 'devil' ? sim.packOf(p) : this.mode === 'defend' ? sim.players.filter((m) => m.village === p.village && within(m.pos, p.pos, 25)) : this.team ? sim.players.filter((m) => within(m.pos, p.pos, 25)) : []; // (hunting deer is no reason to hit anyone)
     if (!mates.length) return false;
     const toQ = heading(sub(q.pos, p.pos));
     const dq = dist(p.pos, q.pos);
@@ -3111,9 +3186,9 @@ export class BotBrain {
       } else {
         const along = (rel.x * Math.sin(toQ) + rel.z * Math.cos(toQ));
         const lateral = Math.abs(rel.x * Math.cos(toQ) - rel.z * Math.sin(toQ));
-        // (A shot that misses a deer flies on, into whoever is on the other side of the circle.)
-        const beyond = this.team && p.item !== 'slingshot' ? 12 : 1;
-        if (along > 0 && along < dq + beyond && lateral < (this.team ? 1.2 : 1.6)) return true;
+        // (A shot that misses a deer or a wolf flies on, into whoever is on the other side.)
+        const beyond = (this.team || this.fightsWolf) && p.item !== 'slingshot' ? 12 : 1;
+        if (along > 0 && along < dq + beyond && lateral < (this.team ? 1.2 : 1.6) + (this.fightsWolf ? along * 0.05 : 0)) return true;
       }
     }
     return false;

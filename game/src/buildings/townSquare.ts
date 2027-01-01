@@ -52,7 +52,7 @@ export const townSquare = building({
     section: () => `
     <h4 id="towns" data-at="towns">Town squares</h4>
     <ul>
-      <li>A town square costs <b>${TOWN_COST} coins</b>. Whoever builds it <b>names the town</b>: that name is on its clock tower and on the whole map (see <i>Map tables</i>). No two towns have the same name.</li>
+      <li>A town square costs <b>${TOWN_COST} coins</b>. Whoever builds it <b>names the town</b>: that name is on its clock tower and on the big map (see <i>Map tables</i>). No two towns have the same name.</li>
       <li>The town belongs to the <b>guild</b> of whoever builds it, if they are in one (see <i>Guilds</i>).</li>
       <li>Every shop within <b>${TOWN_REACH} m</b> of it earns its owner <b>${pct(TOWN_BOOST - 1)} more</b> on every sale, whoever built the square. Customers pay the same. It also takes ${TOWN_SHOP_HITS} hits instead of ${SHACK_HP} to bring one down; lightning still burns it with one bolt.</li>
       <li>Town squares keep at least <b>${PLANNED_TOWN_GAP} m</b> apart: half a minute on foot, along a road.</li>

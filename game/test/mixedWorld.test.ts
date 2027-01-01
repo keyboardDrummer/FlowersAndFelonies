@@ -133,9 +133,9 @@ describe('the full world', () => {
     expect(sim.storms.map((s) => sim.world.stripAt(s.to))).toEqual(storms);
   }, 120000);
 
-  it('has cattle and bulls cross only the Meadows, from side to side', () => {
+  it('has bulls cross only the Meadows, and cattle the squares that have them, from side to side', () => {
     const sim = new Sim(mixed(), 8);
-    expect([[...sim.droveAt.keys()], [...sim.bullAt.keys()]]).toEqual([[MEADOWS], [MEADOWS]]);
+    expect([[...sim.droveAt.keys()], [...sim.bullAt.keys()]]).toEqual([GRID.flatMap((z, k) => (z.games.droves ? [k] : [])), [MEADOWS]]);
     const bull = sim.startBull(MEADOWS);
     for (const stops of [bull.stops, sim.startDrove(MEADOWS)!.stops]) {
       expect(stops.map((p) => sim.world.stripAt(p))).toEqual(stops.map(() => MEADOWS));

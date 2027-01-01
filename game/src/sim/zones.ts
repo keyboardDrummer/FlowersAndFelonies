@@ -63,7 +63,7 @@ export interface Zone {
   players?: number;
   /** How many of each game there are. Left out: the usual number (see rules). */
   // (At most 8 mushrooms: one lasts 120 s and they come up 15 s apart, so with more they would all burst before they are there.)
-  games: { blooms?: number; mushrooms?: number; herds?: number; droves?: number; bulls?: number; shootSpots?: number; ballFields?: number; crowns?: number; golf?: number };
+  games: { blooms?: number; mushrooms?: number; herds?: number; droves?: number; wolves?: number; bulls?: number; shootSpots?: number; ballFields?: number; crowns?: number; golf?: number };
   totems: { devil?: number; angel?: number; survival?: number; judge?: number; challenge?: number };
   /** The storm clouds that drift over the map, striking with lightning (see storm.ts). Left out: none. */
   storms?: StormKind[];
@@ -156,7 +156,7 @@ const SAFE = {
   playersPer: { melee: 13, ranged: 13, fun: 20 },
 } satisfies Partial<Zone>;
 
-/** What the danger is where players work together: not each other, but the lightning. It takes a team of kites to pull a big storm off a town. */
+/** What the danger is where players work together: not each other, but the lightning, and wolves. It takes a team of kites to pull a big storm off a town, and a team or a wall to keep wolves from a stable. */
 const STORMY = {
   totems: { devil: 0, angel: 0, survival: 0, judge: 2 },
   duelWish: 0,
@@ -170,7 +170,7 @@ const ALL = { ...BIG, neutralShacks: NEUTRAL_KINDS, botShacks: BOT_KINDS, villag
  * Which games a zone has follows from its two axes:
  * - Cooperative: keep-up, herding, cattle to drive home and bull chases. Competitive: golf and mushrooms, and where there is something to lose also
  *   telekleptomania (the crowns), nobles and devils. Mixed: some of both. Everywhere flowers and pigeons, for who likes to be on their own.
- * - Safe: nothing takes what you have. More danger comes from other players where they compete, and from storms where they work together.
+ * - Safe: nothing takes what you have. More danger comes from other players where they compete, and from storms and wolves where they work together.
  * Where there is keep-up, there are two challenge totems, which make the cooperative games around them harder (see challenge.ts).
  * Pickpocketing and duels have no place of their own, so they are not counted here (see thieves and duelWish).
  */
@@ -195,10 +195,10 @@ export const ZONES: (Zone & { id: ZoneId })[] = [
     title: 'Midland',
     play: 'mixed',
     risk: 'mixed',
-    blurb: 'Autumn in the desert: golden oases, cut by deep canyons, and two roaming storm clouds, a small and a big one. Some of every game, thieves with coin magnets, and the odd devil, angel and noble.',
+    blurb: 'Autumn in the desert: golden oases, cut by deep canyons, and two roaming storm clouds, a small and a big one. Some of every game, thieves with coin magnets, the odd devil, angel and noble, and wolves that come for a stable.',
     danger: 'You can be robbed, and killed; mind the lightning',
     multiplier: PAY.mixed,
-    games: { blooms: 2, mushrooms: 8, herds: 3, shootSpots: 2, ballFields: 4, crowns: 6, golf: 1 },
+    games: { blooms: 2, mushrooms: 8, herds: 3, droves: 1, wolves: 4, shootSpots: 2, ballFields: 4, crowns: 6, golf: 1 },
     totems: { devil: 2, angel: 2, survival: 1, judge: 3, challenge: 2 },
     storms: ['light', 'big'],
     reviveDistance: 40,
@@ -267,11 +267,11 @@ export const ZONES: (Zone & { id: ZoneId })[] = [
     title: 'Blooming Desert',
     play: 'cooperative',
     risk: 'mixed',
-    blurb: 'Spring in the desert: it rained, so the sand is full of flowers, between green oases and deep canyons. Play together, and fly kites together: three storms roam here, and big ones take a team to pull away from a town.',
-    danger: 'Players leave you alone, lightning does not: it kills, and burns shops',
+    blurb: 'Spring in the desert: it rained, so the sand is full of flowers, between green oases and deep canyons. Play together, and fly kites together: three storms roam here, and big ones take a team to pull away from a town. Build a stable and cattle come, but so do wolves.',
+    danger: 'Players leave you alone, lightning and wolves do not: they kill, and bring down what you built',
     multiplier: PAY.mixed,
     totems: { ...STORMY.totems, challenge: 2 },
-    games: { blooms: 4, mushrooms: 0, herds: 4, shootSpots: 3, ballFields: 4, crowns: 0, golf: 0 },
+    games: { blooms: 4, mushrooms: 0, herds: 4, droves: 1, wolves: 6, shootSpots: 3, ballFields: 4, crowns: 0, golf: 0 },
     storms: ['light', 'light', 'big'],
     reviveDistance: 40,
     playersPer: { boots: 10, melee: 13, ranged: 13, fun: 20 },
@@ -307,11 +307,11 @@ export const ZONES: (Zone & { id: ZoneId })[] = [
     title: 'Fire Jungle',
     play: 'cooperative',
     risk: 'dangerous',
-    blurb: 'Spring among volcanoes: lush jungle on black ground, cut by rivers of lava, with few bridges. The best pay for playing together, under five storms: nobody keeps a town standing here alone.',
-    danger: 'Players leave you alone, but lightning is never far: it kills, and burns shops',
+    blurb: 'Spring among volcanoes: lush jungle on black ground, cut by rivers of lava, with few bridges. The best pay for playing together, under five storms: and with big packs of wolves that come for every stable: nobody keeps a town standing here alone.',
+    danger: 'Players leave you alone, but lightning and wolves are never far: they kill, and bring down what you built',
     multiplier: PAY.dangerous,
     totems: { ...STORMY.totems, challenge: 2 },
-    games: { blooms: 3, mushrooms: 0, herds: 4, shootSpots: 3, ballFields: 4, crowns: 0, golf: 0 },
+    games: { blooms: 3, mushrooms: 0, herds: 4, droves: 1, wolves: 10, shootSpots: 3, ballFields: 4, crowns: 0, golf: 0 },
     storms: ['light', 'light', 'big', 'big', 'big'],
     reviveDistance: 58,
     playersPer: { boots: 10, melee: 10, ranged: 10, fun: 20 },
@@ -325,10 +325,10 @@ export const ZONES: (Zone & { id: ZoneId })[] = [
     title: 'Ashlands',
     play: 'mixed',
     risk: 'dangerous',
-    blurb: 'Autumn among volcanoes: scorched woods with leaves like embers, ash in the air, and rivers of lava. Angels against devils, nobles, thieves and storms; and good pay for playing together in between.',
+    blurb: 'Autumn among volcanoes: scorched woods with leaves like embers, ash in the air, and rivers of lava. Angels against devils, nobles, thieves, storms, and wolves that come for a stable; and good pay for playing together in between.',
     danger: 'You can lose everything you carry, and your shop',
     multiplier: PAY.dangerous,
-    games: { blooms: 2, mushrooms: 5, herds: 2, shootSpots: 2, ballFields: 3, crowns: 4, golf: 1 },
+    games: { blooms: 2, mushrooms: 5, herds: 2, droves: 1, wolves: 7, shootSpots: 2, ballFields: 3, crowns: 4, golf: 1 },
     totems: { devil: 3, angel: 3, survival: 1, judge: 2, challenge: 2 },
     storms: ['light', 'big'],
     reviveDistance: 58,

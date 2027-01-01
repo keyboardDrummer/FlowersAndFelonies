@@ -7,6 +7,7 @@
  */
 import { BULLS, MEAT_SECONDS, running } from './sim/bull';
 import { Cow, COW_CROWDS, drivable } from './sim/cattle';
+import { HOWL_RANGE, prowls } from './sim/wolves';
 import { CHALLENGE_BALL_TEAM, CHALLENGE_HERD_TEAM, CHALLENGE_PAY } from './sim/challenge';
 import { bonesText } from './bones';
 import { clock, escapeHtml } from './buildings/format';
@@ -84,6 +85,8 @@ export function statusLine(sim: Sim, me: Player): StatusLine {
 function activity(sim: Sim, me: Player): StatusLine {
   if (me.bones) return line('bones', undefined, bonesText(sim, me));
   if (me.ghost) return ghostLine(sim, me);
+  const wolves = wolfLine(sim, me);
+  if (wolves) return wolves;
   if (me.quest) return questLine(sim, me);
   const crate = sim.crateOf(me);
   if (crate) return crateLine(sim, me, crate);
@@ -293,6 +296,23 @@ function cattleLine(sim: Sim, me: Player): StatusLine | null {
   const home = drove?.home ?? 0;
   const advice = dist(me.pos, near.pos) < COW_CROWDS ? '<b>too close!</b> nervous cows break out' : 'walk behind them, in a line';
   return say(`to the stable, ${whereFrom(me, stable.pos)}`, advice, home ? `<b>${home} home</b>` : '<kbd>I</kbd>: fence');
+}
+
+/** Wolves on their way to a stable around here, or close by: what matters most now. */
+function wolfLine(sim: Sim, me: Player): StatusLine | null {
+  if (!sim.wolves.length) return null;
+  const say = (...parts: (string | false)[]) => line('sports', 'wolves', '<b class="devil">Wolves</b>', ...parts);
+  if (sim.holderOf(me)) return say(warn('a wolf has you! Only a friend can get it off'));
+  const near = sim.wolves.filter((w) => prowls(w) && sim.noticesCow(me, w)).sort((a, b) => dist(me.pos, a.pos) - dist(me.pos, b.pos));
+  const held = near.find((w) => w.state === 'hold');
+  if (held) return say(`<b>${escapeHtml(sim.player(held.prey ?? -1)?.name ?? 'someone')} is caught!</b> ${killsDeer(me.item) ? 'Kill the wolf' : 'Sling a stone at the wolf'}`, whereFrom(me, held.pos));
+  const pack = sim.wolfPacks.find((p) => p.leaves === null && dist(p.at, me.pos) < HOWL_RANGE);
+  if (!pack && !near.length) return null;
+  const left = `${near.length} in sight`;
+  if (pack && sim.wolfProof(pack.at)) return say('they cannot get through the walls', left);
+  const stable = pack && sim.shacks.find((s) => s.id === pack.stable);
+  const torn = stable ? sim.wolves.filter((w) => w.pack === pack.id && w.state === 'gnaw').length : 0;
+  return say(killsDeer(me.item) ? 'stay together, and strike' : 'get a weapon, and stay together', !!stable && `${torn ? warn(`${torn} at the stable`) : 'the stable'}, ${whereFrom(me, pack!.at)}`, left);
 }
 
 function flowerLine(sim: Sim, me: Player): StatusLine | null {

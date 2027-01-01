@@ -276,6 +276,15 @@ import {
   KARMA_PER_COW,
 } from './sim/cattle';
 import {
+  COINS_PER_WOLF,
+  HOWL_RANGE,
+  WOLF_GRIP,
+  WOLF_HELPERS,
+  WOLVES_EVERY,
+  WOLVES_FIRST,
+  WOLVES_STAY,
+} from './sim/wolves';
+import {
   COINS_PER_CROWN,
   CROWN_DASH,
   CROWN_GLINT_EVERY,
@@ -408,6 +417,7 @@ function sneakTimeline(): string {
 const GAME_TYPES: [GameType, string, string][] = [
   ['soloSafe', 'Solo, safe', 'flower hunt, pigeon shoot'],
   ['cooperativeSafe', 'Cooperative, safe', 'keep-up, herding, cattle drives, bull chases'],
+  ['cooperativeSafe', 'Cooperative, dangerous', 'wolves'],
   ['competitiveSafe', 'Competitive, safe', 'golf, mushrooms'],
   ['competitiveRisky', 'Competitive, risky', 'pickpocketing: what a thief takes; bringing crates of goods to another town; telekleptomania: what the coin magnet steals'],
   ['competitiveDangerous', 'Competitive, dangerous', 'devil, angel and nobility quests, duels'],
@@ -451,7 +461,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li><b>Top middle</b>: what is going on around you, in one line: what it is, what to do, and the time left. <kbd>H</kbd> opens this manual at the part about it.</li>
         <li><b>Top right</b>: the leaderboard, by coins.</li>
         <li><b>Bottom left</b>: your stamina and Sixth sense bars, and your coins.</li>
-        <li><b>Bottom right</b>: the minimap, north up. For the whole map, look at a <b>map table</b> (see <i>Shacks</i>).</li>
+        <li><b>Bottom right</b>: the minimap, north up. For a map as big as a zone, look at a <b>map table</b> (see <i>Shacks</i>).</li>
       </ul>
       <h4>On the map</h4>
       <ul class="legend">
@@ -459,6 +469,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>${iconTag('mushroom')}Mushroom: only while you are close to it. Remember where it grows</li>
         <li>${iconTag('deer')}Deer: only while you can see them</li>
         <li>${iconTag('cow')}Cattle: only those within ${COW_SIGHT} m, or in your binoculars. ${iconTag('bull')}A bull likewise, and ${iconTag('meat')}its meat</li>
+        <li>${iconTag('wolf')}Wolves that you can see</li>
         <li>${iconTag('crate')}Crates of goods: at the towns that have some to trade, and any that lies on the ground close to you</li>
         <li>${iconTag('pigeon')}Pigeon shoot: where a flock of pigeons is now</li>
         <li>${iconTag('magnet')}Telekleptomania: where the coin magnet lies, or where it was taken or last glinted, fading as that gets older</li>
@@ -680,7 +691,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         One that shows you ${EMOTES.deer} asks you along: walk up to them within 20 s to join, and you get a ${EMOTES.welcome}. Just two of them will set off with you as the third, if one of you has a bow or a blade.</li>
       </ul>
       <h4 data-at="cattle">${iconTag('cow')}Cattle drive</h4>
-      <p>As long as there is a <b>stable</b> in the Meadows (see <i>Stables</i>), a herd of ${DROVE_SIZE} cows crosses them every few minutes. Nobody tells you, and in about four minutes it is gone. Drive it to a stable with your <b>guild</b>:
+      <p>As long as there is a <b>stable</b> in the Meadows, the Blooming Desert, the Fire Jungle, Midland or the Ashlands (see <i>Stables</i>), a herd of ${DROVE_SIZE} cows crosses that zone every few minutes. Nobody tells you, and in about four minutes it is gone. Drive it to a stable with your <b>guild</b>:
       every cow that comes home pays ${COINS_PER_COW} coins (×1), <b>shared</b> by everyone who drove the herd in the last ${DROVER_SECONDS} s.</p>
       <ul>
         <li><b>See it in time.</b> From the ground you see cows from ${COW_SIGHT} m. From a <b>watchtower</b> you see the dust of the herd over the trees. Blow the horn at it, and the guild chat tells everyone in your guild where it is.</li>
@@ -694,6 +705,18 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li><b>Do not kill them.</b> Arrows and blades kill cows, and that costs you <b>karma</b>: ${KARMA_PER_COW} coins a cow, or all you have. Nobody gets those, and the cows around it bolt.</li>
         <li>Cows that nobody has pushed for a few seconds go on where they were going.</li>
         <li><b>AI players</b> who see the herd say so in the chat of their guild. The others leave their games, gather around the herd and drive it to the stable by their town, or the nearest one. They press on too close, and lose many cows: half a herd is a good day for them. If you say in the guild chat that there is a herd, or blow the horn, they come to you.</li>
+      </ul>
+      <h4 data-at="wolves">${iconTag('wolf')}Wolves</h4>
+      <p>In the <b>Blooming Desert</b>, the <b>Fire Jungle</b>, <b>Midland</b> and the <b>Ashlands</b> wolves live, and a <b>stable</b> draws them: without one you never see any. The first pack comes ${WOLVES_FIRST / 60} minutes after it was built, and another about every ${WOLVES_EVERY / 60} minutes. They howl first: everyone within ${HOWL_RANGE} m hears where they are going.
+      They tear the stable down, and go for anyone they meet on the way. After ${WOLVES_STAY / 60} minutes they give up. Every wolf you kill pays ${COINS_PER_WOLF} coins to <b>everyone</b> alive within ${WOLF_HELPERS} m of it.</p>
+      <ul>
+        <li><b>Stay together.</b> A wolf that reaches you gets you by the throat: you cannot do a thing, and in ${WOLF_GRIP} s you are dead. Only someone else can save you, by hitting that wolf with anything at all.</li>
+        <li><b>One blow kills a wolf</b>, and so does an arrow. You cannot hurt whoever it has hold of. A <b>stone</b> from your slingshot makes it let go and run off for a moment, but soon it is back, and then it minds stones no more.</li>
+        <li>A raised <b>shield</b> keeps them off.</li>
+        <li>They are faster than you, even when you sprint. So do not run from them: run to someone, or behind a wall.</li>
+        <li><b>Walls stop them.</b> No wolf climbs a wall, and none dares to go through a gate, not even an open one. Around a closed ring of walls they prowl until they give up. But it has to be closed: they find every gap, and the stable has to be inside. Cattle that you drive up to the wall next to the stable are home too.</li>
+        <li>A <b>watchtower</b> sees them coming over the trees, and its horn tells your guild.</li>
+        <li><b>AI players</b> who hear them come to help when they can, and buy a weapon first if there is a shop near. They do not build walls: that is up to you.</li>
       </ul>
       <h4 data-at="bulls">${iconTag('bull')}Bull chase</h4>
       <p>About ${BULL_EVERY / 60} minutes after the last one, another <b>bull</b> stampedes across the Meadows. It runs faster than anyone on foot, but not than a <b>bike</b>. So hunt it in <b>pairs</b>:
@@ -1024,7 +1047,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li><b>You set the prices</b> of a shop you built: open it with <kbd>E</kbd> and make everything there cheaper or dearer, in steps of ${pct(PRICE_STEP)}, up to ${PRICE_MAX} times the usual prices.
         What you ask on top of what the goods cost is yours, so ${pct(0.1)} dearer boots earn you well over half more on every pair. You cannot go below what the goods cost.</li>
         <li>Customers <b>weigh the price against the walk</b>. AI players do so too: a cheap shop draws them from further away, a dear one keeps only those who are close by.</li>
-        <li>${VILLAGE_SHOPS} shops or more close together are a <b>village</b>. With a <b>town square</b> it gets a name, which whoever builds the square chooses, and its shops earn ${pct(TOWN_BOOST - 1)} more (see <i>Town squares</i>). The whole map, on a map table, shows the towns, and how dear each village is.</li>
+        <li>${VILLAGE_SHOPS} shops or more close together are a <b>village</b>. With a <b>town square</b> it gets a name, which whoever builds the square chooses, and its shops earn ${pct(TOWN_BOOST - 1)} more (see <i>Town squares</i>). The map on a map table shows the towns, and how dear each village is.</li>
         <li><b>Hovels</b>, the houses around the market square of a town, make its shops earn more (see <i>Hovels</i>). They are easy prey in a raid.</li>
         <li>Anyone can build in any village, next to a rival if they like. Shops of different kinds help each other, and a road brings people sooner.</li>
       </ul>
@@ -1225,6 +1248,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <tr><td>A deer killed, to everyone around it each</td><td class="pts">+${COINS_PER_DEER}</td></tr>
         <tr><th>Cattle drive</th><th></th></tr>
         <tr><td>A cow brought home, shared by everyone who drove the herd</td><td class="pts">+${COINS_PER_COW}</td></tr>
+        <tr><td>A wolf killed, for everyone alive within ${WOLF_HELPERS} m</td><td class="pts">+${COINS_PER_WOLF}</td></tr>
         <tr><td>Kill a cow: bad karma</td><td class="pts">−${KARMA_PER_COW}</td></tr>
         <tr><th>Bull chase</th><th></th></tr>
         <tr><td>Cut a piece of meat of a bull</td><td class="pts">+${COINS_PER_MEAT}</td></tr>

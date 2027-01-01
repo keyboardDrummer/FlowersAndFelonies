@@ -3,6 +3,7 @@ import { startPlaytest } from '../src/playtest';
 import { dist } from '../src/sim/math';
 import { Sim, STILL_SECONDS } from '../src/sim/sim';
 import { World } from '../src/sim/world';
+import { zoneOf } from '../src/sim/zones';
 
 const DT = 1 / 30;
 
@@ -102,5 +103,24 @@ describe('fighting playtest', () => {
     }
     expect(sneaked).toBe(true);
     expect(deaths).toBeGreaterThan(1);
+  });
+});
+
+describe('wolf attack playtest', () => {
+  it('has wolves come for the stable, and some are killed', () => {
+    const sim = new Sim(new World(11, undefined, zoneOf('start')), 5);
+    const test = startPlaytest('wolves', sim, { humanName: 'Me', humanSkills: { sight: 4, sixthSense: 4, running: 4 }, humanTag: null });
+    expect(sim.shacks.some((s) => s.kind === 'stable')).toBe(true);
+    let came = 0;
+    let killed = 0;
+    for (let t = 0; t < 100; t += DT) {
+      test.step(DT);
+      sim.step(DT);
+      came = Math.max(came, sim.wolves.length);
+      killed += sim.events.filter((e) => e.type === 'wolf').length;
+      sim.events.length = 0;
+    }
+    expect(came).toBe(8);
+    expect(killed).toBeGreaterThan(0);
   });
 });

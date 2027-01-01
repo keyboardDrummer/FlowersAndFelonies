@@ -50,6 +50,7 @@ import { byPlace, pieces } from './tiles';
 import { BullViews } from './bulls';
 import { CattleViews } from './cattle';
 import { CrateViews } from './crates';
+import { WolfViews } from './wolves';
 import { KiteViews } from './kites';
 import { stormPos } from '../sim/storm';
 import { BEACH_WIDTH, buildSea } from './sea';
@@ -640,6 +641,7 @@ export class WorldView {
   private kites!: KiteViews;
   private crates!: CrateViews;
   private cattle!: CattleViews;
+  private wolves!: WolfViews;
   private bulls!: BullViews;
   /** 0 in the sun, 1 under a storm cloud: the light dims. */
   private gloom = 0;
@@ -735,6 +737,7 @@ export class WorldView {
     this.kites = new KiteViews(s);
     this.crates = new CrateViews(s);
     this.cattle = new CattleViews(s);
+    this.wolves = new WolfViews(s);
     this.bulls = new BullViews(s);
 
     const land = this.landscape;
@@ -2233,6 +2236,7 @@ export class WorldView {
     });
     this.updateDeer(me, dt, time);
     this.cattle.update(sim, me, this.cameraYaw, time, dt, this.debug);
+    this.wolves.update(sim, me, this.cameraYaw, time, dt, this.debug);
     this.bulls.update(sim, me, time, dt, this.debug);
     this.updateBloomDebug();
     this.updateDeerDebug();

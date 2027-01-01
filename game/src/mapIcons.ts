@@ -70,6 +70,12 @@ export const ICONS = {
     { d: 'M-4 -3.6H4L6.6 -1.6L3.8 -0.4L3.2 6.4H-3.2L-3.8 -0.4L-6.6 -1.6Z' },
     { d: circle(-1.9, 0, 0.8) + circle(1.9, 0, 0.8) + circle(-1.3, 4.4, 0.7) + circle(1.3, 4.4, 0.7), color: DARK, inner: true },
   ],
+  // A long snout that points down, and ears straight up.
+  wolf: [
+    { d: 'M-5.6 -7L-1.8 -4.4H1.8L5.6 -7L5.2 -0.4L1.9 2.8L1.1 6.8H-1.1L-1.9 2.8L-5.2 -0.4Z' },
+    { d: 'M-3.9 -1.8L-1.2 -0.3L-3.3 0.5ZM3.9 -1.8L1.2 -0.3L3.3 0.5Z', color: '#ffd23f', inner: true },
+    { d: circle(0, 5.7, 1), color: DARK, inner: true },
+  ],
   // Broad, with its horns out to the sides, and a ring in its nose.
   bull: [
     { d: 'M-3 -3C-6.2 -2.6 -7 -4.6 -6.6 -7.2M3 -3C6.2 -2.6 7 -4.6 6.6 -7.2', line: 1.9 },
@@ -132,7 +138,7 @@ export type IconId = keyof typeof ICONS;
 
 /** Their usual colours. */
 export const ICON_COLORS: Record<IconId, string> = {
-  magnet: '#ff3b3f', flower: '#ff5fa2', pigeon: '#ff9f40', golf: '#9be34b', golfFlag: '#e8edf3', ball: '#b388ff', mushroom: '#e8262c', deer: '#a8672f', cow: '#f2ece0', bull: '#8a4a34', meat: '#d9503f', crate: '#d9a05b', storm: '#e6ebf2', contract: '#ffe9b0',
+  magnet: '#ff3b3f', flower: '#ff5fa2', pigeon: '#ff9f40', golf: '#9be34b', golfFlag: '#e8edf3', ball: '#b388ff', mushroom: '#e8262c', deer: '#a8672f', cow: '#f2ece0', wolf: '#8f97a8', bull: '#8a4a34', meat: '#d9503f', crate: '#d9a05b', storm: '#e6ebf2', contract: '#ffe9b0',
   devil: '#ff3b30', angel: '#ffd54a', revive: '#5ff0ff', survival: '#ff8a1f', judge: '#e6ecff', law: '#4d8dff', challenge: '#c77dff',
 };
 /** One of these in a text. */

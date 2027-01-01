@@ -28,8 +28,8 @@ it('one from when the world was a single row of three zones opens with everythin
   const { sim: now } = openSave(old);
   expect([900, 901, 902].map((id) => now.world.zoneAt(now.shacks.find((s) => s.id === id)!.pos).id)).toEqual(['start', 'average', 'warzone']);
   expect(now.shacks.find((s) => s.id === 900)!.pos).toEqual({ x: -480, z: 530 });
-  // Cattle and bulls come in the Meadows, which were square 0 and are 6 now.
-  expect([[...now.droveAt.keys()], [...now.bullAt.keys()]]).toEqual([[6], [6]]);
+  // Bulls come in the Meadows, which were square 0 and are 6 now, and cattle also in the other zones that have them now.
+  expect([[...now.droveAt.keys()], [...now.bullAt.keys()]]).toEqual([[4, 5, 6, 7, 8], [6]]);
   expect(now.nextMushroomAt.every((t) => t < 9e9)).toBe(true);
   // The storms come anew, as the zones have them now.
   expect(now.storms.length).toBe(zoneOf('mixed').strips!.reduce((n, z) => n + (z.storms?.length ?? 0), 0));

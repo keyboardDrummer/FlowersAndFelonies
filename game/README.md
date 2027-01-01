@@ -262,13 +262,30 @@ Herds of five deer hop and graze on the land. There is no totem: whoever finds a
 | Playtest | `Herding deer` in the Playtests menu |
 | Measuring | `TUNE=1 TUNE_ZONE=start npx vitest run test/herding.test.ts -t measure` prints what 40 bots kill and earn |
 
+## Wolves
+
+Wolves come for a town with a stable, in a zone with `games.wolves` in `src/sim/zones.ts`: how many there are in a pack, 4 in Midland, 6 in the Blooming Desert, 7 in the Ashlands and 10 in the Fire Jungle. The zone needs `droves` too, or no stable can stand there. The numbers are in `src/sim/wolves.ts`, the rules in `src/sim/rules/wolves.ts`.
+
+| What | How |
+| --- | --- |
+| When | The first pack 150 s after there is a stable, the next 300 s after the last is gone. It stays 150 s, and runs off after that, or as soon as there is no stable |
+| Howl | The owner of the stable and everyone within 130 m hear and read that they come |
+| The stable | Every 60 s of gnawing (by all wolves together) takes one of its 3 hits |
+| Players | A wolf goes for anyone it sees within 14 m (6 m if they sneak), two wolves at most for one player. It runs 7.4 m/s: faster than a sprint |
+| A bite | Holds someone for 3.5 s and kills them then, unless someone else hits the wolf. Blows and arrows do no harm to who it holds. A raised shield keeps it off |
+| A stone | Makes it let go, and run for 3 s. For the next 12 s it minds stones only when it has hold of someone |
+| Pay | 50 coins for each wolf, times the zone, to everyone alive within 22 m of it |
+| Walls | No wolf passes a wall or a gate, open or not. They find any gap. Around a closed ring they prowl until they leave |
+| Bots | `src/sim/wolfGuard.ts`. See *Wolves* in `docs/how-the-ais-work.md` |
+| Playtest | `Wolf attack` in the Playtests menu |
+
 ## Cattle drives
 
-As long as a stable stands in the Meadows, every few minutes a herd of 60 cows crosses them from one side to the other, and a guild can drive it to the stable. The numbers are in `src/sim/cattle.ts`, the rules in `src/sim/rules/cattle.ts`.
+As long as a stable stands in the Meadows, the Blooming Desert, the Fire Jungle, Midland or the Ashlands, every few minutes a herd of 60 cows crosses that zone from one side to the other, and a guild can drive it to the stable. The numbers are in `src/sim/cattle.ts`, the rules in `src/sim/rules/cattle.ts`.
 
 | | |
 | --- | --- |
-| Stable | 500 coins (`src/buildings/stable.ts`), Z, then Y. Without one in the zone no herd comes. It can only stand in a zone with cattle (the Meadows), has no upkeep, takes 3 hits (150 to a devil), and lightning does it no harm. Its owner earns nothing by it |
+| Stable | 500 coins (`src/buildings/stable.ts`), Z, then Y. Without one in the zone no herd comes. It can only stand in a zone with cattle (the Meadows, the Blooming Desert, the Fire Jungle, Midland or the Ashlands), has no upkeep, takes 3 hits (150 to a devil), and lightning does it no harm. Its owner earns nothing by it |
 | Coming and going | The first 90 s after someone built the first stable, the next 300 s after the last cow is gone. They walk about 300 m, past the towns, at 1.9 m/s, over the bridges: about four minutes. Nothing announces them. After 10 minutes the cows mind nobody anymore and run off |
 | Seeing them | From 45 m on the ground, and from 130 m on a watchtower or a zeppelin (their dust rises 9 m). The line at the top and the map only tell about cows within 45 m or in your binoculars |
 | Calling the guild | The horn of a watchtower blown within 25 m of a cow says in the guild chat that there is cattle, and where |
@@ -484,7 +501,7 @@ The orbs circling a revival totem show its charges.
 | Shop upkeep | The owner pays 8 coins a minute (`SHOP_UPKEEP`) for each shop, straight from their pocket, wherever they are, also as a ghost. When they cannot, they are warned, and it falls apart 60 s later (`SHOP_GRACE`) unless they have the coins by then; so does the shop of someone who left. Neutral shops have none. The rules are in `src/sim/rules/shops.ts` |
 | Lightning | Burns down shops only. Waypoints, teleporters, town squares, map tables, watchtowers, revival totems, hovels, stables and monuments it does no harm |
 | Hits | Any blade or arrow from anyone but the builder takes one of its 3 hits; a shop in a town takes 8 (`TOWN_SHOP_HITS`), but lightning still burns it with one bolt. It looks worse after each (`src/buildings/models.ts`) and does not mend. A devil who brings one down gets +200: less than it costs, so building one for a friend to wreck never pays |
-| Only for the living | Ghosts do not see shacks and float through them. They are on the minimap and the whole map (in a map table) as little houses (a white rim: yours) |
+| Only for the living | Ghosts do not see shacks and float through them. They are on the minimap and the big map (on a map table) as little houses (a white rim: yours) |
 | One thing at a time | What you buy takes the place of what you carry, and is yours until it wears out or you die: coming back to life, you have only the slingshot. A duel's lent sword stays in hand until the duel ends, then you hold what you bought |
 | Dropped weapons | When someone dies, the weapon they carry has a 50% chance (`WEAPON_SURVIVAL`) to drop where they fell; otherwise it breaks. Anyone alive picks it up with E, and what they carried is left in its place. It is gone after 60 s. Something lent (a duel's sword) and the slingshot never drop. Bots with only the slingshot pick up a usable weapon within 30 m, unless they are off to a pigeon shoot |
 | Prices (`src/sim/weapons.ts`) | Sword 10, bow 25, spear 50, great axe 70, longbow 55, crossbow 75, shield 50, sword and shield 60 coins |
@@ -615,7 +632,7 @@ The *Town walls* playtest has a town with a gap to close, customers, and a devil
 
 | Rule | Detail |
 | --- | --- |
-| The whole map | Only on a map table (`src/buildings/mapTable.ts`, `src/sim/rules/mapTables.ts`): E at one, pay, and you see it until you stop or walk away. It shows only what you could see on the minimap there, so no other players, except what a watchtower of its town spotted. (Tab shows a map of everything, but only in debug mode) |
+| The big map | One zone wide (500 m), around you but not past the edges of the world: all of a world of one zone, and a ninth of the full world, which is too full to read at once (`mapView` in `src/hud.ts`). Only on a map table (`src/buildings/mapTable.ts`, `src/sim/rules/mapTables.ts`): E at one, pay, and you see it until you stop or walk away. It shows only what you could see on the minimap there, so no other players, except what a watchtower of its town spotted. (Tab shows a map of everything, but only in debug mode) |
 | Cost | 200 coins, no upkeep, and lightning does it no harm. 3 hits bring it down; a devil gets +75 |
 | The price of a look | The owner sets it: 0 to 100 coins, 5 at first. They get all of it, and look for free. If they left the game it is free |
 | Bots | They put one at their towns, for 2 coins a look (`BOT_MAP_FEE`). They do not pay for a look themselves |

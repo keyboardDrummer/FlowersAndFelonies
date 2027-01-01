@@ -256,7 +256,7 @@ export interface Player {
   ride: Ride | null;
   /** The crate (id) they carry to another town, if any: it takes both hands (see crates.ts). */
   crate: number | null;
-  /** The map table (id) they look at, if any: they see the whole map (see mapTables.ts). */
+  /** The map table (id) they look at, if any: they see the big map, one zone wide (see mapTables.ts). */
   readingMap?: number;
   /** The storm (id) they fly a kite at, if any. */
   kite: number | null;
@@ -323,6 +323,11 @@ export type EventType =
   | 'bullGone'
   | 'bullHit'
   | 'cattle'
+  | 'wolf'
+  | 'wolfBite'
+  | 'wolfFree'
+  | 'wolves'
+  | 'wolvesGone'
   | 'challenge'
   | 'challengeEnd'
   | 'karma'

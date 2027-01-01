@@ -2,6 +2,7 @@ import { COINS_PER_CRATE } from './crates';
 import { COINS_PER_CROWN, CROWN_ROOM } from './crown';
 import { sanitizeWardrobe } from './cosmetics';
 import { COINS_PER_COW } from './cattle';
+import { COINS_PER_WOLF } from './wolves';
 import { COINS_PER_MEAT } from './bull';
 import { COINS_PER_DEER } from './herding';
 import { ById, settle } from './layout';
@@ -79,6 +80,8 @@ export function payIn(zone: Zone) {
     golf: GOLF_PAY.map((pay) => zonePay(zone, 'competitiveSafe', pay)),
     deer: zonePay(zone, 'cooperativeSafe', COINS_PER_DEER),
     cow: zonePay(zone, 'cooperativeSafe', COINS_PER_COW),
+    // (Dangerous, but what it pays depends on the zone as for any other work that people do together.)
+    wolf: zonePay(zone, 'cooperativeSafe', COINS_PER_WOLF),
     meat: zonePay(zone, 'cooperativeSafe', COINS_PER_MEAT),
     glass: zonePay(zone, 'competitiveSafe', COINS_PER_GLASS),
     // What is taken from other players, at most (see takeCoins).
@@ -99,6 +102,8 @@ export interface SimOptions {
   herds?: number;
   /** Whether droves of cattle cross the land (0: none). */
   droves?: number;
+  /** How many wolves there are in a pack that comes to a stable (0: none come). */
+  wolves?: number;
   /** Whether bulls stampede across the land (0: none). */
   bulls?: number;
   shootSpots?: number;
@@ -161,6 +166,7 @@ export class Sim {
     this.setUpHerds(seed, opts);
     this.setUpStorms(seed, opts);
     this.setUpCattle(seed, opts);
+    this.setUpWolves(seed, opts);
     this.setUpBulls(seed, opts);
     this.setUpUpkeep(seed);
     this.setUpCurses(seed, opts);
@@ -342,6 +348,7 @@ export class Sim {
     this.stepPigeons();
     this.stepHerds(dt);
     this.stepCattle(dt);
+    this.stepWolves(dt);
     this.stepBulls(dt);
     this.stepArrows(dt);
     for (const f of this.fields) this.stepField(f, dt);

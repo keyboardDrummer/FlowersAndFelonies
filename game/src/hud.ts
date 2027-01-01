@@ -57,6 +57,7 @@ import {
 import { EMOTES } from './sim/emotes';
 import { MEAT_SECONDS, running } from './sim/bull';
 import { MUSHROOM_PICK_TIME } from './sim/mushrooms';
+import { prowls } from './sim/wolves';
 import { CROWN_GLINT_EVERY, CROWN_VEIL } from './sim/crown';
 import { alive } from './sim/herding';
 import { Vec2 } from './sim/math';
@@ -159,7 +160,7 @@ const fmt = (s: number) => {
   return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
 };
 
-/** What the legend of the whole map has, before the buildings. */
+/** What the legend of the big map has, before the buildings. */
 const MAP_LEGEND: [IconId, string][] = [
   ['flower', 'flower you can see'],
   ['pigeon', 'pigeon shoot'],
@@ -170,6 +171,7 @@ const MAP_LEGEND: [IconId, string][] = [
   ['mushroom', 'mushroom close to you'],
   ['deer', 'deer you can see'],
   ['cow', 'cattle you can see'],
+  ['wolf', 'wolves you can see'],
   ['bull', 'bull you can see'],
   ['meat', 'meat of a bull'],
   ['crate', 'crates of goods to trade'],
@@ -898,7 +900,7 @@ export class Hud {
     }
 
     this.drawMinimap();
-    // The whole map: on a map table, or with Tab in debug mode.
+    // The big map: on a map table, or with Tab in debug mode.
     this.setBigMap(me.readingMap !== undefined || (this.tabHeld && this.view.debug));
     if (this.bigMapOpen) this.drawBigMap();
   }
@@ -910,12 +912,13 @@ export class Hud {
     $('map-note').innerHTML = this.me.readingMap !== undefined ? 'You look at the map table: <kbd>E</kbd>, <kbd>Esc</kbd> or walking away ends it' : 'Debug mode: everything there is';
   }
 
-  /** The whole map, north up, sized to fill the screen. */
+  /** The big map (one zone wide, see mapView), north up, sized to fill the screen. */
   private drawBigMap() {
     const c = this.bigMap;
     const size = Math.floor(Math.min(window.innerWidth, window.innerHeight) * 0.9 * Math.min(2, window.devicePixelRatio || 1));
     if (c.width !== size) c.width = c.height = size;
-    this.drawMap(c, this.mapMiddle(), 0, this.sim.world.halfZ, 1.8 * (size / 900), this.view.debug);
+    const { x, z, range } = this.mapView();
+    this.drawMap(c, x, z, range, 1.8 * (size / 900), this.view.debug);
     this.nameVillages(c, 1.8 * (size / 900));
     this.drawMarks(c, 1.8 * (size / 900));
   }
@@ -926,15 +929,15 @@ export class Hud {
     const table = sim.shacks.find((s) => s.id === me.readingMap);
     if (!table) return;
     const ctx = c.getContext('2d')!;
-    const s = c.width / (sim.world.halfZ * 2);
-    const middle = this.mapMiddle();
+    const view = this.mapView();
+    const s = c.width / (view.range * 2);
     ctx.textAlign = 'center';
     ctx.lineJoin = 'round';
     ctx.font = `bold ${8 * k}px system-ui, sans-serif`;
     // (Players on top.)
     for (const m of sim.marksOn(table).sort((a, b) => +(a.kind === 'player') - +(b.kind === 'player'))) {
-      const x = c.width / 2 + (m.pos.x - middle) * s;
-      const y = c.width / 2 + m.pos.z * s;
+      const x = c.width / 2 + (m.pos.x - view.x) * s;
+      const y = c.width / 2 + (m.pos.z - view.z) * s;
       ctx.globalAlpha = Math.max(0.25, 1 - (sim.time - m.at) / MARK_SECONDS);
       if (m.kind !== 'player') {
         const icon = m.kind === 'totem' ? m.totem! : m.kind;
@@ -964,21 +967,26 @@ export class Hud {
     ctx.globalAlpha = 1;
   }
 
-  /** What the whole map has in its middle (east-west): you, but it does not go past the edges of the world. */
-  private mapMiddle(): number {
-    const { halfX, halfZ } = this.sim.world;
-    return Math.max(halfZ - halfX, Math.min(halfX - halfZ, this.me.pos.x));
+  /**
+   * What the big map shows: as much as one zone (all nine of the full world at once are too full to read), with you in the
+   * middle, but not past the edges of the world. So in a world of one zone it is the whole map. `range`: from its middle to its edge.
+   */
+  private mapView() {
+    const { halfX, halfZ, stripWidth } = this.sim.world;
+    const range = stripWidth / 2;
+    const within = (at: number, half: number) => Math.max(range - half, Math.min(half - range, at));
+    return { x: within(this.me.pos.x, halfX), z: within(this.me.pos.z, halfZ), range };
   }
 
-  /** On the whole map, for the living (and in debug mode): the towns by name, with how the prices in every village compare to the usual ones; and lone shops with other prices. */
+  /** On the big map, for the living (and in debug mode): the towns by name, with how the prices in every village compare to the usual ones; and lone shops with other prices. */
   private nameVillages(c: HTMLCanvasElement, k: number) {
     const { sim, me } = this;
     if (me.ghost && !this.view.debug) return;
     const ctx = c.getContext('2d')!;
-    const s = c.width / (sim.world.halfZ * 2);
-    const middle = this.mapMiddle();
-    const x = (p: Vec2) => c.width / 2 + (p.x - middle) * s;
-    const y = (p: Vec2) => c.width / 2 + p.z * s;
+    const view = this.mapView();
+    const s = c.width / (view.range * 2);
+    const x = (p: Vec2) => c.width / 2 + (p.x - view.x) * s;
+    const y = (p: Vec2) => c.width / 2 + (p.z - view.z) * s;
     ctx.textAlign = 'center';
     ctx.lineJoin = 'round';
     ctx.lineWidth = 3 * k;
@@ -1583,6 +1591,10 @@ export class Hud {
     for (const c of sim.cattle) {
       if (c.state === 'dead' || !(this.view.debug || sim.noticesCow(me, c))) continue;
       drawIcon(ctx, ICONS.cow, tx(c.pos.x), tz(c.pos.z), 0.55 * k, ICON_COLORS.cow);
+    }
+    for (const w of sim.wolves) {
+      if (!prowls(w) || !(this.view.debug || sim.noticesCow(me, w))) continue;
+      drawIcon(ctx, ICONS.wolf, tx(w.pos.x), tz(w.pos.z), 0.7 * k, ICON_COLORS.wolf);
     }
     for (const b of sim.bulls) {
       if (!running(b) || !(this.view.debug || sim.noticesCow(me, b))) continue;
