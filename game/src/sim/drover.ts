@@ -11,6 +11,8 @@ import type { AIDirector, BotBrain, Lean } from './ai';
 import { lean } from './ai';
 import {
   Cow,
+  COW_MINDS,
+  COW_SIGHT,
   drivable,
   Drove,
   groupsOf,
@@ -24,6 +26,7 @@ import {
   dot,
   fromHeading,
   heading,
+  len,
   norm,
   onMap,
   Rng,
@@ -60,6 +63,8 @@ const FETCH = 45;
 /** A group this far from the one they are at must be twice as big for them to leave it (meters). */
 const GROUP_FAR = 30;
 const PLAN_EVERY = 0.25;
+/** Who has nothing to do with a herd stays this far outside it: no cow minds them there, not even when they run (meters). */
+const PASS_ROOM = COW_MINDS.run + 2;
 
 export interface DroveOrder {
   to: Vec2;
@@ -90,9 +95,13 @@ interface Drive {
 export class Drovers {
   /** Off: to measure what they do. */
   on = true;
+  /** Whether the others walk around a herd. Off: to measure what that does. */
+  aware = true;
   private readonly drives = new Map<number, Drive>();
   private readonly rng: Rng;
   private planAt = 0;
+  /** The cows that are together, for those who walk around them: the middle, and how far the furthest is from it. */
+  private herds: { pos: Vec2; reach: number }[] = [];
 
   constructor(
     private readonly ai: AIDirector,
@@ -110,7 +119,40 @@ export class Drovers {
       for (const m of drive.members) this.leave(drive, m);
       this.drives.delete(id);
     }
+    this.herds = this.aware ? groupsOf(sim.cattle.filter(drivable)).map((g) => middleOf(g)!) : [];
     if (this.on) for (const d of sim.droves) this.lead(d);
+  }
+
+  /**
+   * Where someone who is not after the cattle walks first, to get to their goal around the herds they see instead of through them.
+   * A goal among the cows they just walk to.
+   */
+  around(p: Player, goal: Vec2): Vec2 {
+    const { world } = this.ai.sim;
+    for (const { pos, reach } of this.herds) {
+      const room = reach + PASS_ROOM;
+      if (!within(p.pos, pos, reach + COW_SIGHT) || within(goal, pos, room)) continue;
+      const mine = sub(p.pos, pos);
+      const way = sub(goal, p.pos);
+      // The spot on the way there that is closest to the middle of the herd.
+      const k = Math.max(0, Math.min(1, -dot(mine, way) / Math.max(0.01, dot(way, way))));
+      if (len(add(mine, scale(way, k))) >= room - 1) continue;
+      const from = heading(mine);
+      const side = Math.sign(angleDiff(heading(sub(goal, pos)), from)) || 1;
+      // The shorter way around, or else the other one.
+      for (const turn of [side, -side]) {
+        for (const wider of [1, 7]) {
+          const to = onMap(add(pos, scale(fromHeading(from + turn * 0.6), room + wider)));
+          if (!world.blocked(to)) return to;
+        }
+      }
+    }
+    return goal;
+  }
+
+  /** Whether cows would mind someone who runs here. */
+  nearCows(p: Player): boolean {
+    return this.herds.some((h) => within(p.pos, h.pos, h.reach + PASS_ROOM)) && this.ai.sim.cattle.some((c) => drivable(c) && within(c.pos, p.pos, PASS_ROOM));
   }
 
   private leave(drive: Drive, id: number) {

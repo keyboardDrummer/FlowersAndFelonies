@@ -276,6 +276,7 @@ A drive is something a guild does together (`src/sim/drover.ts`).
 - **They press too close.** Their line stands 3 m from the herd, where it crowds the cows, so the nervous ones break out (see *Cattle drives* in `game/README.md`). Bots leave those be. So they never bring a whole herd home: in full games 13 to 47% of it. That is on purpose: a line of people who keep their distance does better.
 - **They put up no fences**, and do not go up a watchtower to look out.
 - **They spare cows.** No bot shoots or strikes with a cow in the way, whatever it is after.
+- **The others keep clear.** A bot that is not driving and sees a herd in its way walks around it, 11 m from the cows, so it does not ruin the drive, and does not run close to cows. Bots that look for a bull do so too. Only ghosts (cows do not mind them) and bots in a fight or a chase go straight on, as does one whose goal is among the cows.
 - **They build a stable** (`src/sim/stables.ts`), as no herd comes without one: one for the whole zone, for a town with two shops or more, by a bot that belongs to it and keeps 150 coins for itself. They leave it to players for 3 minutes first, also when one was lost. It stands 28 to 40 m from the square, where there are the fewest trees, houses and water around it.
 
 In zones without war, a bot in no guild joins the guild that owns the town where it first does something at a shop.
