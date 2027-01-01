@@ -95,17 +95,17 @@ describe('a town square', () => {
     expect(TOWN_GAP).toBeGreaterThan(2 * TOWN_REACH);
   });
 
-  it('stands at least 30 seconds on foot from the next one in the Meadows and Frozen Hell, along the straightest road there can be', () => {
+  it('stands at least 30 seconds on foot from the next one in every zone, along the straightest road there can be', () => {
     const gap = zoneOf('start').townGap!;
     expect(gap / (WALK_SPEED * ROAD_SPEED)).toBeGreaterThanOrEqual(30);
-    // Also in the mixed world, but not in Midland.
-    for (const [zone, x, far] of [[zoneOf('start'), 0, gap], [zoneOf('warzone'), 0, gap], [MIXED, -500, gap], [MIXED, 500, gap], [MIXED, 0, TOWN_GAP]] as const) {
+    // Also in the mixed world.
+    for (const [zone, x] of [[zoneOf('start'), 0], [zoneOf('average'), 0], [zoneOf('warzone'), 0], [MIXED, -500], [MIXED, 0], [MIXED, 500]] as const) {
       const sim = new Sim(new World(5, undefined, zone), 6, { storms: [] });
       const a = sim.addPlayer({ name: 'Ann', color: 0, skills, isHuman: true, pos: v(x, 0) });
       sim.shacks.length = 0;
       sim.placeShack('town', v(x - 90, 0), 0, a, [], undefined, 'Annville');
-      expect(sim.townSpotProblem(v(x - 90 + far - 0.5, 0))).toBe('too close to the town square of Annville');
-      expect(sim.townSpotProblem(v(x - 90 + far + 0.5, 0))).toBeNull();
+      expect(sim.townSpotProblem(v(x - 90 + gap - 0.5, 0))).toBe('too close to the town square of Annville');
+      expect(sim.townSpotProblem(v(x - 90 + gap + 0.5, 0))).toBeNull();
     }
   });
 

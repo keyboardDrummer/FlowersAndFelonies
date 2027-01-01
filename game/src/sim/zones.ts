@@ -70,7 +70,7 @@ export interface Zone {
   /** Whether bots build their shops together, in villages that compete with each other (see keepers.ts). Left out: where they happen to be. */
   villages?: boolean;
   /**
-   * Town squares keep this far apart there (meters), if not the usual TOWN_GAP; and then bots plan their towns: one in the middle of the
+   * Town squares keep this far apart there (meters), if not the usual TOWN_GAP. Bots plan their towns by it: one in the middle of the
    * zone, and others around it (see Keeper.sites).
    */
   townGap?: number;
@@ -95,8 +95,11 @@ export interface Zone {
 
 const USUAL_LAND: Terrain = { hills: 1, boulders: 260, trees: 900, grove: 0.9, open: 0.06, blossom: 0.7, bridgeEvery: 50 };
 
-/** The size of every zone, and its players: room for a town in the middle and three to five around it, and customers enough for their shops (see balanceGuide.md). */
-const BIG = { halfSize: 250, players: 60 };
+/**
+ * The size of every zone, its players, and how far apart bots plan its towns: room for a town in the middle and three to five around it, and customers
+ * enough for their shops (see balanceGuide.md).
+ */
+const BIG = { halfSize: 250, players: 60, townGap: PLANNED_TOWN_GAP };
 
 /** No zone in particular: everything as the rules have it, at base pay. For playtests and unit tests. */
 export const PLAIN: Zone = {
@@ -141,7 +144,6 @@ export const ZONES: (Zone & { id: ZoneId })[] = [
     neutralShacks: NEUTRAL_KINDS,
     botShacks: BOT_KINDS,
     villages: true,
-    townGap: PLANNED_TOWN_GAP,
     // Three of each for 40 players, like the cobblers, and two markets: enough for three villages.
     playersPer: { melee: 13, ranged: 13, fun: 20 },
     terrain: { hills: 0.6, boulders: 111, trees: 523, grove: 0.5, open: 0.045, blossom: 0.9, bridgeEvery: 40 },
@@ -187,7 +189,6 @@ export const ZONES: (Zone & { id: ZoneId })[] = [
     neutralShacks: NEUTRAL_KINDS,
     botShacks: BOT_KINDS,
     villages: true,
-    townGap: PLANNED_TOWN_GAP,
     war: true,
     cursed: true,
     // Six of each for 60 players, and three markets: villages to raid. They pay there.
