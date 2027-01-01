@@ -436,6 +436,11 @@ itself, never its surroundings, like the types in `designerGuide.md`.
 
 Fighting wolves is the only game that is both dangerous and cooperative.
 
+Fine as it is (decided, 2027-01-01):
+
+- No game has a danger of 1 to 3, or 6 to 7: you risk nothing, some coins, or your life.
+- Most dangerous games are also very competitive. Left like this for now.
+
 ### Trained bots
 
 Bots go for the cheapest goal: distance ÷ how much they like the game (`PREFERENCE`). Nothing in that looks at pay, so until 2027-01-01 a game could pay far too much or too little without any bot
