@@ -98,12 +98,7 @@ import {
   TotemKind,
 } from '../sim/sim';
 import { PLAYER_RADIUS } from '../sim/constants';
-import {
-  Arena,
-  Bridge,
-  STREAM_HALF_WIDTH,
-  World,
-} from '../sim/world';
+import { Bridge, STREAM_HALF_WIDTH, World } from '../sim/world';
 import { Outfit, Slot, SLOTS } from '../sim/cosmetics';
 import { buildCosmetic } from './cosmetics';
 import {
@@ -319,18 +314,13 @@ const CONTRACT_SIGN_RANGE = 50;
 /** The markets' colour: a ghostly violet. */
 export const SHOP_COLOR = shackSpec('fun').color;
 
-/** Which sport a game totem stands for. */
-type Sport = 'pigeons' | 'keepup';
-
 interface GameMarker {
   group: THREE.Group;
   ring: THREE.Mesh;
   /** A glowing band around the pedestal in the game's state colour. */
   band: THREE.Mesh;
-  /** What sits on top (the bouquet or the pigeon): it moves a little, so it looks alive. */
+  /** What sits on top (the pile of balls): it moves a little, so it looks alive. */
   sway: THREE.Object3D;
-  boundary: THREE.Mesh | null;
-  arenaId: number;
 }
 
 /** A keep-up ball in flight and its shadow on the ground. */
@@ -442,10 +432,8 @@ const SLASH_MAT = new THREE.MeshBasicMaterial({
   depthWrite: false,
   blending: THREE.AdditiveBlending,
 });
-/** The colours of a pigeon shoot's marker: free, running, resting. */
 /** The colour of the coin magnets, on the map and in debug mode. */
 export const CROWN_COLOR = 0xff4a42;
-export const SHOOT_COLORS = { free: 0x6ab7ff, running: 0xff9f40, resting: 0x999999 };
 
 /**
  * How far up the shot goes for a camera pitch: level with the default view, up
@@ -618,7 +606,6 @@ export class WorldView {
   private totemViews = new Map<number, TotemView>();
   private arrowViews: THREE.Group[] = [];
   private pigeonViews = new Map<number, PigeonView>();
-  private shootMarkers: GameMarker[] = [];
   /** The coin magnets of telekleptomania (`crowns` in the rules): the magnet itself, and a glow around it on the ground. */
   private crownViews: { crown: THREE.Group; glow: THREE.Sprite }[] = [];
   private golf!: GolfViews;
@@ -1119,19 +1106,11 @@ export class WorldView {
   }
 
   /**
-   * The totem in the middle of a game's area, where you start (or join) the game: a
-   * stone pedestal with what the game is about on top, so it is recognisable from
-   * afar. The pigeon shoot has a big pigeon on a perch with a catapult leaning against it.
-   * (A keep-up post gets its pile of balls from buildFieldMarker.)
+   * The totem in the middle of a keep-up field: a stone pedestal with a ring around it.
+   * (buildFieldMarker puts the pile of balls on top.)
    */
-  private buildMarker(sport: Sport): GameMarker {
+  private buildMarker(): GameMarker {
     const group = new THREE.Group();
-    const shadow = (o: THREE.Object3D) => {
-      o.traverse((c) => {
-        if (c instanceof THREE.Mesh) c.castShadow = true;
-      });
-      return o;
-    };
     const pedestal = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.62, 1.0, 8), lambert(0x9a9a92, true));
     pedestal.position.y = 0.5;
     pedestal.castShadow = true;
@@ -1140,39 +1119,6 @@ export class WorldView {
     band.position.y = 0.82;
     const sway = new THREE.Group();
     sway.position.y = 1.0;
-    const wood = lambert(0x8a5a2e);
-    if (sport === 'pigeons') {
-      // A perch with a big pigeon on it...
-      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 1.1, 8), wood);
-      post.position.y = 0.55;
-      const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.1, 8), wood);
-      bar.rotation.z = Math.PI / 2;
-      bar.position.y = 1.1;
-      sway.add(post, bar);
-      const bird = buildPigeon().root;
-      bird.scale.setScalar(2.6);
-      bird.position.y = 1.5;
-      sway.add(bird);
-      // ...and a catapult leaning against the pedestal.
-      const catapult = new THREE.Group();
-      const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.6, 8), wood);
-      handle.position.y = 0.3;
-      catapult.add(handle);
-      for (const side of [-1, 1]) {
-        const prong = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.045, 0.4, 8), wood);
-        prong.position.set(0.12 * side, 0.75, 0);
-        prong.rotation.z = -0.4 * side;
-        catapult.add(prong);
-      }
-      const rubber = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.03, 0.03), lambert(0xc0392b));
-      rubber.position.y = 0.93;
-      catapult.add(rubber);
-      catapult.position.set(0, 0, 0.66);
-      catapult.rotation.x = -0.3;
-      group.add(mergeStatic(shadow(catapult)));
-    }
-    shadow(sway);
-    mergeStatic(sway);
     const ring = new THREE.Mesh(
       new THREE.RingGeometry(2.2, 2.6, 48),
       new THREE.MeshBasicMaterial({ color: 0x55cc55, transparent: true, opacity: 0.7, depthWrite: false }),
@@ -1182,7 +1128,7 @@ export class WorldView {
     // No floating label or light beam: the totem and its ring mark the spot, for whoever finds it.
     group.add(pedestal, band, sway, ring);
     this.scene.add(group);
-    return { group, ring, band, sway, boundary: null, arenaId: -1 };
+    return { group, ring, band, sway };
   }
 
   /**
@@ -1190,7 +1136,7 @@ export class WorldView {
    * in a rim (7, then 4, then 1). The pile shrinks as the post hands balls out.
    */
   private buildFieldMarker(): GameMarker {
-    const m = this.buildMarker('keepup');
+    const m = this.buildMarker();
     const rim = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.05, 6, 28), lambert(0x8a5a2e));
     rim.rotation.x = Math.PI / 2;
     rim.position.y = 0.06;
@@ -1234,40 +1180,6 @@ export class WorldView {
     shadow.rotation.x = -Math.PI / 2;
     this.scene.add(ball, shadow);
     return { ball, shadow };
-  }
-
-  /** A soft glowing ring on the ground marks the edge of a game's area (no fence). */
-  private placeMarker(m: GameMarker, a: Arena) {
-    if (m.arenaId === a.id) return;
-    m.arenaId = a.id;
-    if (m.boundary) {
-      this.scene.remove(m.boundary);
-      m.boundary.geometry.dispose();
-    }
-    const w = this.sim.world;
-    const verts: number[] = [];
-    const idx: number[] = [];
-    const n = 160;
-    for (let i = 0; i <= n; i++) {
-      const ang = (i / n) * Math.PI * 2;
-      for (const r of [a.radius - 0.3, a.radius + 0.3]) {
-        const x = Math.sin(ang) * r;
-        const z = Math.cos(ang) * r;
-        verts.push(x, w.groundAt({ x: a.center.x + x, z: a.center.z + z }) + 0.1, z);
-      }
-      if (i > 0) {
-        const k = i * 2;
-        idx.push(k - 2, k - 1, k, k - 1, k + 1, k);
-      }
-    }
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
-    geo.setIndex(idx);
-    m.boundary = new THREE.Mesh(
-      geo,
-      new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.45, depthWrite: false, side: THREE.DoubleSide }),
-    );
-    this.scene.add(m.boundary);
   }
 
   /** Debug mode: a thin beam on every deer, orange, or red while it is cornered. */
@@ -2294,23 +2206,6 @@ export class WorldView {
     this.golf.drawCourses(sim, me, this.camera, time);
     this.lookouts.update(sim, me, time);
     this.golf.update(sim, me, this.golfShot, this.camera, time);
-
-    // Pigeon shoots have no totem: only a faint ring on the ground where a flock is now.
-    while (this.shootMarkers.length < sim.ranges.length) this.shootMarkers.push(this.buildMarker('pigeons'));
-    this.shootMarkers.forEach((m, i) => {
-      const r = sim.ranges[i];
-      m.group.visible = false;
-      if (m.boundary) m.boundary.visible = !!r?.game && !r.game.leaving;
-      if (!r) return;
-      this.placeMarker(m, r.arena);
-      const c = r.arena.center;
-      m.group.position.set(c.x, w.terrainAt(c.x, c.z), c.z);
-      m.boundary!.position.set(c.x, 0, c.z);
-      const color = r.game ? SHOOT_COLORS.running : sim.time < r.freeAt ? SHOOT_COLORS.resting : SHOOT_COLORS.free;
-      for (const o of [m.ring, m.band, m.boundary!]) (o.material as THREE.MeshBasicMaterial).color.setHex(color);
-      (m.ring.material as THREE.MeshBasicMaterial).opacity = 0.5 + 0.3 * Math.sin(time * 3);
-      (m.boundary!.material as THREE.MeshBasicMaterial).opacity = 0.18 + 0.06 * Math.sin(time * 2);
-    });
 
     // Pigeons: up in the trees (seen only within Sight), flapping between them, or tumbling down when hit.
     const livePigeons = new Set<number>();
