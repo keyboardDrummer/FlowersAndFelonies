@@ -62,6 +62,7 @@ export interface Zone {
   /** Players in a public game there, humans and AI together, and in its square of the mixed world. Left out: 40 (PUBLIC_PLAYERS). */
   players?: number;
   /** How many of each game there are. Left out: the usual number (see rules). */
+  // (At most 8 mushrooms: one lasts 120 s and they come up 15 s apart, so with more they would all burst before they are there.)
   games: { blooms?: number; mushrooms?: number; herds?: number; droves?: number; shootSpots?: number; ballFields?: number; crowns?: number; golf?: number };
   totems: { devil?: number; angel?: number; survival?: number; judge?: number };
   /** The storm clouds that drift over the map, striking with lightning (see storm.ts). Left out: none. */
@@ -252,7 +253,7 @@ export const ZONES: (Zone & { id: ZoneId })[] = [
     play: 'competitive',
     blurb: 'Winter: bright snow and fir trees, with ice-blue streams. Everyone plays to win: three golf courses, and mushrooms that go to whoever is first.',
     danger: 'You can lose a game, but nothing you have',
-    games: { blooms: 3, mushrooms: 10, herds: 0, shootSpots: 3, ballFields: 0, crowns: 0, golf: 3 },
+    games: { blooms: 3, mushrooms: 8, herds: 0, shootSpots: 3, ballFields: 0, crowns: 0, golf: 3 },
     townGap: PLANNED_TOWN_GAP,
     terrain: { hills: 0.8, boulders: 150, trees: 650, grove: 0.7, open: 0.05, blossom: 0, bridgeEvery: 40 },
   },
@@ -285,7 +286,7 @@ export const ZONES: (Zone & { id: ZoneId })[] = [
     blurb: 'Winter in the desert: snow on red rock, cut by deep canyons. Golf and mushrooms to win, but thieves and coin magnets are after what you won, and sometimes a devil or a noble.',
     danger: 'You will be robbed, and sometimes killed',
     multiplier: PAY.mixed,
-    games: { blooms: 2, mushrooms: 10, herds: 0, shootSpots: 2, ballFields: 0, crowns: 8, golf: 2 },
+    games: { blooms: 2, mushrooms: 8, herds: 0, shootSpots: 2, ballFields: 0, crowns: 8, golf: 2 },
     totems: { devil: 2, angel: 1, survival: 1, judge: 3 },
     storms: ['light'],
     reviveDistance: 40,

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { lookOf } from '../src/render/zoneLooks';
+import { MUSHROOM_DELAY, MUSHROOM_SECONDS } from '../src/sim/mushrooms';
 import { Sim } from '../src/sim/sim';
 import { World } from '../src/sim/world';
 import {
@@ -44,6 +45,10 @@ describe('the nine zones', () => {
       expect(!!lookOf(z).lava).toBe(z.risk === 'dangerous');
       expect(!!lookOf(z).layers).toBe(z.risk === 'mixed');
     }
+  });
+
+  it('never ask for more mushrooms than can be there at a time', () => {
+    for (const z of ZONES) expect(z.games.mushrooms ?? 0).toBeLessThanOrEqual(MUSHROOM_SECONDS / MUSHROOM_DELAY);
   });
 
   it('pay by how dangerous they are, whoever you play with or against', () => {

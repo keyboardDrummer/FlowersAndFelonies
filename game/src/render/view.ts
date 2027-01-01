@@ -981,6 +981,8 @@ export class WorldView {
     const geo = new THREE.PlaneGeometry(size, size, size, size);
     geo.rotateX(-Math.PI / 2);
     geo.translate(middle.x, 0, middle.z);
+    // (There is no picture on it.)
+    geo.deleteAttribute('uv');
     const pos = geo.attributes.position as THREE.BufferAttribute;
     const colors = new Float32Array(pos.count * 3);
     const normals = new Float32Array(pos.count * 3);

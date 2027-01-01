@@ -127,9 +127,9 @@ Each is a game of its own, and the full world (`mixed`) has all nine in three ro
 | Midland | 2 / 2 / 4 / 3 | 1 / 8 / 6 | 2 / 2 / 1 | 1 light, 1 big | 0.5 | yes |
 | Frozen Hell | 2 / 2 / 0 / 0 | 2 / 8 / 6 | 5 / 0 / 2 | 0 light, 1 big | 1 | yes |
 | Goldwood | 4 / 3 / 3 / 2 | 1 / 5 / 0 | 0 / 0 / 0 | none | 0 | no |
-| Snowfields | 3 / 3 / 0 / 0 | 3 / 10 / 0 | 0 / 0 / 0 | none | 0 | no |
+| Snowfields | 3 / 3 / 0 / 0 | 3 / 8 / 0 | 0 / 0 / 0 | none | 0 | no |
 | Blooming Desert | 4 / 3 / 4 / 4 | 0 / 0 / 0 | 0 / 0 / 0 | 2 light, 1 big | 0 | no |
-| Frost Canyons | 2 / 2 / 0 / 0 | 2 / 10 / 8 | 2 / 1 / 1 | 1 light, 0 big | 0.8 | yes |
+| Frost Canyons | 2 / 2 / 0 / 0 | 2 / 8 / 8 | 2 / 1 / 1 | 1 light, 0 big | 0.8 | yes |
 | Fire Jungle | 3 / 3 / 4 / 4 | 0 / 0 / 0 | 0 / 0 / 0 | 2 light, 3 big | 0 | no |
 | Ashlands | 2 / 2 / 3 / 2 | 1 / 5 / 4 | 3 / 3 / 1 | 1 light, 1 big | 0.5 | yes |
 
