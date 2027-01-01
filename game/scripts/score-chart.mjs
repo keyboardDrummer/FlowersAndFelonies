@@ -12,8 +12,8 @@ const DIR = new URL('../../docs/images/', import.meta.url);
 const GAMES = [
   ['Fighting wolves', 0, 8, 'r', 'Only others can free you, and you can die'],
   ['Keep-up, herding, bulls, cattle', 1, 0, 'u', 'Everyone who helps is paid'],
-  ['Flowers', 2.5, 0, 'u', 'You pick for yourself, but there are often enough for everyone'],
-  ['Pigeons', 3, 0, 'r', 'You shoot for yourself, at the same pigeons as the others'],
+  ['Flowers', 2, 0, 'u', 'You pick for yourself, but there are often enough for everyone'],
+  ['Pigeons', 4, 0, 'u', 'You shoot for yourself, at the same pigeons as the others'],
   ['Golf', 8, 0, 'u', 'Fixed prizes, and the first takes the best'],
   ['Mushrooms', 9, 0, 'r', 'Only one player gets each'],
   ['Trade', 6, 4, 'r', 'Bringing crates is honest work, but you can be robbed'],
@@ -37,13 +37,13 @@ const ZONES = [
 /** The % of playing time each game should take in each zone (in the order above): name, its dot in GAMES, its parts in SPLITS, and the shares. */
 const TIME = [
   ['Flowers', 'Flowers', 'Safe', 'Solo', [35, 30, 30, 20, 3, 3, 5, 6, 6]],
-  ['Pigeons', 'Pigeons', 'Safe', 'Solo', [15, 10, 10, 15, 2, 2, 17, 9, 9]],
+  ['Pigeons', 'Pigeons', 'Safe', 'Solo', [15, 10, 10, 15, 2, 2, 20, 9, 9]],
   ['Keep-up', 'Keep-up', 'Safe', 'Cooperative', [17, 8, 4, 12, 12, 9, 0, 0, 0]],
   ['Herding', 'Keep-up', 'Safe', 'Cooperative', [18, 7, 3, 10, 12, 8, 0, 0, 0]],
   ['Bull chase', 'Keep-up', 'Safe', 'Cooperative', [10, 0, 0, 0, 0, 0, 0, 0, 0]],
   ['Driving cattle', 'Keep-up', 'Safe', 'Cooperative', [5, 5, 3, 0, 6, 5, 0, 0, 0]],
-  ['Golf', 'Golf', 'Safe', 'Competitive', [0, 0, 0, 35, 4, 2, 63, 15, 7]],
-  ['Mushrooms', 'Mushrooms', 'Safe', 'Competitive', [0, 0, 0, 8, 1, 1, 15, 5, 3]],
+  ['Golf', 'Golf', 'Safe', 'Competitive', [0, 0, 0, 35, 4, 2, 62, 15, 7]],
+  ['Mushrooms', 'Mushrooms', 'Safe', 'Competitive', [0, 0, 0, 8, 1, 1, 13, 5, 3]],
   ['Pickpocketing', 'Pickpocketing', 'Risky', 'Competitive', [0, 0, 0, 0, 10, 9, 0, 13, 14]],
   ['Telekleptomania', 'Telekleptomania', 'Risky', 'Competitive', [0, 0, 0, 0, 5, 5, 0, 7, 5]],
   ['Trade', 'Trade', 'Risky', 'Competitive', [0, 0, 0, 0, 5, 6, 0, 5, 5]],
