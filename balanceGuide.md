@@ -405,35 +405,26 @@ What PvP and zero sum mean exactly, with golf as the example of a game that pass
 
 Levers: the numbers of games in `zones.ts`, `thieves`, `STEAL_WISH`, and the multipliers. To try other numbers of games: `GAMES='{"herds":0}' node scripts/activity-share.mjs warzone`.
 
-### Competition and danger of each game
+### Competition and danger
 
-Each game has two scores from 0 to 10 (**draft, 2027-01-01**: judged from what the game does, not measured). They only count the game
-itself, never its surroundings, like the types in `designerGuide.md`.
+Every game has two scores from 0 to 10 (decided, 2027-01-01). They only count the game itself, never its surroundings, like the types in
+`designerGuide.md`.
 
 - **Competition**: 0 = everyone gains together, 5 = you play for yourself, 10 = what you win, someone else loses.
 - **Danger**: 0 = you lose nothing, around 5 = you can lose coins or things, 10 = you lose your life.
 
-![Every game and zone by competition (across) and danger (up)](docs/images/game-scores.svg)
+**This is how we want it to be, not how it is measured**: first the intention, then the work towards it.
 
-A zone stands at the average of its games, by the time played. This is how that time divides (without ghosts and errands):
+![Every game, and where every zone should be, by competition (across) and danger (up)](docs/images/game-scores.svg)
 
-![How the time in each zone divides, by danger and by cooperation](docs/images/zone-time.svg)
+The danger of a zone is that of being there, so its surroundings count too: nobody attacks you in the Fire Jungle, but lightning, lava and
+wolves make it as dangerous as Frozen Hell. This is how the time played there should divide over the games (without ghosts and errands):
 
-Where the zones stand is from bots partly trained on **trial prices** (2027-01-01: pigeons and golf pay double, telekleptomania takes
-three times as much), with two maps per zone, so give or take a few points. Duels count as devil quests here. Draw the charts again
-with `node scripts/score-chart.mjs`, from the shares in `docs/images/zone-time.json`.
+![How the time in each zone should divide, by danger and by cooperation](docs/images/zone-time.svg)
 
-Aim for each zone (decided, 2027-01-01), competition / danger:
-
-| | Safe | Mixed | Dangerous |
-| --- | --- | --- | --- |
-| **Competitive** | 7–8 / 0 | 7–8 / 2.5–3.5 | 7–8 / 5–6 |
-| **Mixed** | 4.5–5.5 / 0 | 4.5–5.5 / 2.5–3.5 | 4.5–5.5 / 5–6 |
-| **Cooperative** | 2–3 / 0 | 2–3 / none | 2–3 / none |
-
-The shares of playing time decided in `designerGuide.md` come first. The cooperative zones have no aim for danger: lightning and roaming
-wolves are their danger, and those are not games.
-
+Safe, risky and dangerous are decided for the Meadows, Midland and Frozen Hell (see `designerGuide.md`); the other shares are proposals. In
+the Blooming Desert and the Fire Jungle the dangerous games are fighting wolves. Draw the charts with `node scripts/score-chart.mjs`, in
+which the numbers are.
 
 | Game | Competition | Danger | Why |
 | --- | --- | --- | --- |
