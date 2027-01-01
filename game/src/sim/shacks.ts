@@ -45,7 +45,7 @@ export {
   TOWN_SHOP_HITS,
 } from '../buildings/building';
 import type { ReviverFor } from '../buildings/revivalTotem';
-export * from '../buildings/crystalBall';
+export * from '../buildings/mapTable';
 export * from '../buildings/hovel';
 export * from '../buildings/stable';
 export * from '../buildings/revivalTotem';
@@ -91,7 +91,7 @@ export interface Shack {
   earned: number;
   /** A shop only: its prices, against the usual ones (see shops.ts). */
   price: number;
-  /** A crystal ball or revival totem only: what a look into it, or coming back at it, costs (coins), once its owner set that. */
+  /** A map table or revival totem only: what a look at it, or coming back at it, costs (coins), once its owner set that. */
   fee?: number;
   /** A shop or hovel only: when its owner pays its next upkeep. */
   dueAt?: number;
@@ -133,7 +133,7 @@ export interface BuildOrder {
   links?: number[];
   /** For a teleporter: the teleporter (id) to link it to. */
   gate?: number;
-  /** For a crystal ball: what a look costs, if not the usual. */
+  /** For a map table: what a look costs, if not the usual. */
   fee?: number;
   /** For a town square: the name of the town. */
   town?: string;

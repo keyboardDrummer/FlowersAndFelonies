@@ -9,7 +9,7 @@ import { versionLine } from './version';
 import { ShopPanel } from './shop';
 import { ShackPanel } from './shack';
 import { DecorPanel } from './decor';
-import { CrystalBallPanel } from './crystalBall';
+import { MapTablePanel } from './mapTable';
 import { MonumentPanel } from './monument';
 import { GuildChat } from './chat';
 import { TownPanel } from './town';
@@ -536,14 +536,14 @@ function run(
   music.owned = me.owned;
   if (!ownsTrack(me.owned, music.track)) music.setStation(music.station);
   let songsOwned = me.owned.filter((id) => track(id)).length;
-  const hud = new Hud(sim, me, view, () => shop.isOpen || shack.isOpen || monument.isOpen || town.isOpen || waypoint.isOpen || decor.isOpen || crystal.isOpen || reviver.isOpen || guild.isOpen);
+  const hud = new Hud(sim, me, view, () => shop.isOpen || shack.isOpen || monument.isOpen || town.isOpen || waypoint.isOpen || decor.isOpen || mapTable.isOpen || reviver.isOpen || guild.isOpen);
   manual.about = () => hud.more;
-  const crystal = new CrystalBallPanel(sim, me, input);
+  const mapTable = new MapTablePanel(sim, me, input);
   const reviver = new ReviverPanel(sim, me, input);
   const waypoint = new WaypointPanel(sim, me, input);
   const monument = new MonumentPanel(sim, me, input);
   const town = new TownPanel(sim, me);
-  const guild = new GuildPanel(sim, me, input, () => shop.isOpen || shack.isOpen || monument.isOpen || town.isOpen || waypoint.isOpen || decor.isOpen || crystal.isOpen || reviver.isOpen);
+  const guild = new GuildPanel(sim, me, input, () => shop.isOpen || shack.isOpen || monument.isOpen || town.isOpen || waypoint.isOpen || decor.isOpen || mapTable.isOpen || reviver.isOpen);
   guild.onOpen = () => {
     hud.closeMenus();
     input.stopPlacing();
@@ -700,7 +700,7 @@ function run(
         : e.type === 'decorDown' ? (byMe || close(e.at, 35) ? 'crack' : null)
         : e.type === 'donate' ? (byMe ? 'arm' : mine ? 'loot' : null)
         : e.type === 'horn' ? (close(e.at, HORN_RANGE) ? 'warHorn' : null)
-        : e.type === 'scry' ? (byMe ? 'sense' : mine ? 'loot' : null)
+        : e.type === 'readMap' ? (byMe ? 'sense' : mine ? 'loot' : null)
         : e.type === 'upkeep' ? (byMe ? 'arm' : null)
         : e.type === 'upkeepBack' ? (byMe ? 'loot' : null)
         : e.type === 'upkeepLow' ? (mine ? 'end' : null)
@@ -828,7 +828,7 @@ function run(
     shop.update();
     shack.update();
     waypoint.update();
-    crystal.update();
+    mapTable.update();
     reviver.update();
     monument.update();
     town.update();

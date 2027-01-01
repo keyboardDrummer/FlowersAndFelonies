@@ -220,6 +220,7 @@ const GROUPS: Record<ListName, 'own' | 'arenas' | 'bulls' | 'cattle' | 'chats' |
   golfBalls: 'golf',
   golfCourses: 'golf',
   guilds: 'own',
+  marks: 'loose',
   meats: 'bulls',
   mushrooms: 'flowers',
   pigeons: 'arenas',

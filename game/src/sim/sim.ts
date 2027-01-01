@@ -373,6 +373,7 @@ export class Sim {
     this.stepWalls();
     this.stepWar();
     this.stepFlares();
+    this.stepMarks();
     this.stepGuilds();
     this.stepRevivers();
     this.stepCurses();
