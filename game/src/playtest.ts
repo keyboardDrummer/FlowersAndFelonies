@@ -1,3 +1,4 @@
+import { BULL_SIZES, BULLS } from './sim/bull';
 import { MONUMENT_MAX, monumentCost } from './sim/monuments';
 /**
  * Playtests: small, made-up situations to try one thing out, started from a tucked-away part of
@@ -31,7 +32,7 @@ import {
 } from './sim/sim';
 import { botProfiles } from './sim/roster';
 import {
-  BOT_BALL_FEE,
+  BOT_MAP_FEE,
   HOVEL_GAP,
   isShop,
   SHACK_COST,
@@ -84,9 +85,21 @@ export const PLAYTESTS: Playtest[] = [
     help: 'A herd of deer close by, and four cooperative AI players who come to surround it. Take a side of the circle, close in with them, and shoot a cornered deer from close by. Or sneak up on one while the herd has its backs to you, and keep still when one looks your way. You and two of them have a bow: mind who stands behind the deer.',
   },
   {
+    id: 'challenge',
+    label: 'Challenge the gods',
+    help: 'You stand at a challenge totem, and five cooperative AI players play keep-up at the post close by. Press E: for five minutes a pillar of light stands over the totem, and keep-up, deer and cattle within 80 m are harder and pay double. Now the last two who touched a ball cannot touch it, so it takes three. Then try the herd of deer that is about: it takes four to corner one, and it sees you coming from behind.',
+    zone: 'start',
+  },
+  {
     id: 'cattle',
     label: 'Cattle drive',
     help: 'You are the lookout on the watchtower of your guild\'s town, and the fourteen AI players about are in your guild. A herd of cattle comes past: look for its dust, take up the binoculars (E) and blow the horn at it (F or click). That calls the guild together. Climb down (X) and drive the herd to the stable outside the town with them: walk behind the cows, do not run. I puts up a piece of fence, which only cows mind. Every cow that comes home pays, shared by all who drove them. Then another herd comes.',
+    zone: 'start',
+  },
+  {
+    id: 'bulls',
+    label: 'Bull chase',
+    help: 'You are on a bike, with an AI player with a bow on the back, and four more pairs are ready. Bulls come past, one after the other: a small one, then a big one, then a giant. Ride beside the bull, a few meters off, and your archer shoots. Or get off (X) and take the back seat: you have a bow too, and then they ride. When enough arrows are in it at once it falls: get off and hold E at a piece of meat.',
     zone: 'start',
   },
   {
@@ -117,12 +130,12 @@ export const PLAYTESTS: Playtest[] = [
   {
     id: 'watchtower',
     label: 'Watchtower',
-    help: 'Your village and the one across the field are at war, and you have a watchtower. Climb it (X), take up the binoculars (E) and look around with the mouse. Blow the horn (F or click) when you see devils coming: a flare rises where you look, and armed bots of your village may go there. Build another one with Z, then =.',
+    help: 'Your village and the one across the field are at war, and you have a watchtower and a map table. Climb the tower (X), take up the binoculars (E) and look around with the mouse. Blow the horn (F or click) when you see devils coming: a flare rises where you look, and armed bots of your village may go there. Build another one with Z, then =.',
   },
   {
     id: 'crystal',
-    label: 'Crystal ball',
-    help: 'Your own crystal ball on one side and someone else\'s on the other. Press E at one: pay for a look at the whole map, or set the price of your own. Build more with Z, then -. Its owner gets the whole price. In debug mode (K), holding Tab shows a map of everything.',
+    label: 'Map table',
+    help: 'Your own map table on one side and someone else\'s on the other. Press E at one: pay for a look at the whole map, or set the price of your own. Build more with Z, then -. Its owner gets the whole price. In debug mode (K), holding Tab shows a map of everything.',
   },
   {
     id: 'decor',
@@ -142,7 +155,7 @@ export const PLAYTESTS: Playtest[] = [
   {
     id: 'village',
     label: 'Villages and prices',
-    help: 'You run a village of three shops; a rival has the same three across the field, a little cheaper. Twenty bots play around you and shop where price and walk suit them best. Open your shops (E) to change your prices, found a town in the middle (Z, 9), build what is missing (Z), and watch both villages on the whole map: build a crystal ball (Z, -) and look into it.',
+    help: 'You run a village of three shops; a rival has the same three across the field, a little cheaper. Twenty bots play around you and shop where price and walk suit them best. Open your shops (E) to change your prices, found a town in the middle (Z, 9), build what is missing (Z), and watch both villages on the whole map: build a map table (Z, -) and look at it.',
   },
   {
     id: 'trade',
@@ -236,8 +249,12 @@ function setUp(id: string, sim: Sim, opts: PlaytestOptions): PlaytestRun {
       return golfTest(sim, opts);
     case 'herding':
       return herdingTest(sim, opts);
+    case 'challenge':
+      return challengeTest(sim, opts);
     case 'cattle':
       return cattleTest(sim, opts);
+    case 'bulls':
+      return bullTest(sim, opts);
     case 'crowded':
       return crowdedTest(sim, opts);
     case 'zeppelin':
@@ -253,7 +270,7 @@ function setUp(id: string, sim: Sim, opts: PlaytestOptions): PlaytestRun {
     case 'watchtower':
       return watchtowerTest(sim, opts);
     case 'crystal':
-      return crystalTest(sim, opts);
+      return mapTableTest(sim, opts);
     case 'decor':
       return decorTest(sim, opts);
     case 'village':
@@ -504,6 +521,70 @@ function wolfTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
   };
 }
 
+// ---- bulls ------------------------------------------------------------------------
+
+/** The next bull in the playtest comes this long after the last is gone, and the first after this (seconds). */
+const BULL_AGAIN = 12;
+const BULL_SOON = 5;
+
+/** You on a bike with an archer on the back, four pairs of bots, and bulls that come past: each time a bigger one. */
+function bullTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
+  const w = sim.world;
+  const rng = new Rng(seedFrom(sim));
+  const ai = new AIDirector(sim, seedFrom(sim));
+  // (Nothing else to play here.)
+  for (const list of [sim.ranges, sim.pigeons, sim.fields, sim.golfCourses, sim.crowns]) list.length = 0;
+  const at = w.findLand(rng, w.middleOf(0), 0, 50);
+  const me = sim.addPlayer({ name: opts.humanName, color: 0xffc83d, skills: opts.humanSkills, isHuman: true, pos: at, tag: opts.humanTag ?? undefined });
+  me.coins = 200;
+  const bots = botProfiles(BULLS.giant.pairs * 2 - 1).map((b) => {
+    const p = sim.addPlayer({ name: b.name, color: b.color, skills: b.skills, pos: w.findLand(rng, at, 4, 18) });
+    ai.add(p, { ...b.personality, aggression: b.personality.aggression * 0.3, teamwork: 0.5 + b.personality.teamwork * 0.5 });
+    return p;
+  });
+  const arm = (p: Player) => {
+    p.item = p.carried = 'bow';
+    p.carriedUntil = sim.time + 300;
+  };
+  const pairs = [[me, bots[0]], ...Array.from({ length: BULLS.giant.pairs - 1 }, (_, i) => [bots[2 * i + 1], bots[2 * i + 2]])];
+  /** Puts a pair on a new bike, if they have none. */
+  const mount = ([driver, archer]: Player[]) => {
+    for (const p of [driver, archer]) arm(p);
+    const bike = sim.addBike(driver.pos, driver.facing, driver.id);
+    archer.pos = { ...driver.pos };
+    driver.ride = { vehicle: bike.id, seat: 'driver', phase: 'riding', start: 0, end: 0 };
+    archer.ride = { vehicle: bike.id, seat: 'passenger', phase: 'riding', start: 0, end: 0 };
+    ai.hunters.pairUp(0, driver, archer, bike, true);
+  };
+  pairs.forEach(mount);
+  /** It starts out of sight, and passes close by. */
+  const past = (): Vec2[] => {
+    const way = fromHeading(rng.range(0, Math.PI * 2));
+    const side = { x: way.z, z: -way.x };
+    const round = [[-75, 15], [-15, 12], [70, 30], [90, 110], [0, 150], [-100, 110], [-110, 0], [-20, -30], [100, -60]];
+    return round.map(([on, off]) => w.findLand(rng, onMap(add(add(me.pos, scale(way, on)), scale(side, off))), 0, 12));
+  };
+  let next = sim.time + BULL_SOON;
+  let n = 0;
+  let first: Vec2[] | null = past();
+  return {
+    me,
+    look: heading(sub(first[0], me.pos)),
+    step: (dt) => {
+      sim.bullAt.clear();
+      for (const p of [me, ...bots]) if (p.carried === null || p.carriedUntil - sim.time < 60) arm(p);
+      // (A bike lasts ten minutes.)
+      for (const b of sim.bikes) b.until = Math.max(b.until, sim.time + 300);
+      if (sim.bulls.length) next = sim.time + BULL_AGAIN;
+      else if (sim.time >= next) {
+        sim.startBull(0, BULL_SIZES[Math.min(n++, BULL_SIZES.length - 1)], first ?? past());
+        first = null;
+      }
+      ai.update(dt);
+    },
+  };
+}
+
 // ---- herding --------------------------------------------------------------------
 
 /** A herd some way off, and a team of cooperative bots around you. */
@@ -521,6 +602,28 @@ function herdingTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
   }
   sim.addHerd(1, w.findLand(rng, at, 25, 32));
   return { me, step: (dt) => ai.update(dt) };
+}
+
+// ---- a challenge -----------------------------------------------------------------
+
+/** A challenge totem in front of you, a keep-up field with cooperative bots next to it, and a herd on the other side. */
+function challengeTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
+  const w = sim.world;
+  const rng = new Rng(seedFrom(sim));
+  const ai = new AIDirector(sim, seedFrom(sim));
+  const totem = sim.totems.find((t) => t.kind === 'challenge')!;
+  const post = sim.fields.reduce((a, b) => (dist(a.arena.center, totem.pos) <= dist(b.arena.center, totem.pos) ? a : b)).arena.center;
+  const me = sim.addPlayer({ name: opts.humanName, color: 0xffc83d, skills: opts.humanSkills, isHuman: true, pos: w.findLand(rng, totem.pos, 1.5, 2.2), tag: opts.humanTag ?? undefined });
+  me.item = me.carried = 'bow';
+  for (const [i, b] of botProfiles(5).entries()) {
+    const p = sim.addPlayer({ name: b.name, color: b.color, skills: b.skills, pos: w.findLand(rng, post, 3, 10) });
+    if (i < 2) p.item = p.carried = 'bow';
+    ai.add(p, { ...b.personality, ...BOT_TYPES.socialite });
+  }
+  sim.step(1 / 60); // (the herds are there)
+  for (const d of sim.deer.filter((x) => x.herd === 1)) sim.deer.splice(sim.deer.indexOf(d), 1);
+  sim.addHerd(1, w.findLand(rng, add(totem.pos, scale(sub(totem.pos, post), 0.5)), 15, 30));
+  return { me, look: heading(sub(totem.pos, me.pos)), step: (dt) => ai.update(dt) };
 }
 
 // ---- a crowded bloom --------------------------------------------------------------
@@ -833,14 +936,18 @@ function guildTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
 
 // ---- watchtowers ------------------------------------------------------------------
 
-/** The villages at war, with a watchtower by yours, and you at its foot. */
+/** The villages at war, with a watchtower and a map table by yours, and you at the foot of the tower. */
 function watchtowerTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
   const run = warTest(sim, opts);
   const { me } = run;
   const rng = new Rng(5);
-  let spot = me.pos;
-  for (let k = 0; k < 200 && sim.spotProblem(spot, 'watchtower'); k++) spot = sim.world.findLand(rng, me.pos, 9, 18);
+  const square = me.pos;
+  let spot = square;
+  for (let k = 0; k < 200 && sim.spotProblem(spot, 'watchtower'); k++) spot = sim.world.findLand(rng, square, 9, 18);
   const tower = sim.placeShack('watchtower', spot, heading(sub(me.pos, spot)), me);
+  // (Not by a shop: E would be about that.)
+  for (let k = 0; k < 200 && (k === 0 || sim.spotProblem(spot, 'crystal') || sim.shackNear(spot, 6)); k++) spot = sim.world.findLand(rng, square, 7, 22);
+  sim.placeShack('crystal', spot, heading(sub(square, spot)), me);
   me.pos = add(tower.pos, scale(fromHeading(tower.turn), 2.3));
   me.coins = Math.max(me.coins, 2000);
   return run;
@@ -905,10 +1012,10 @@ function monumentTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
   return { me, look: 0, step() {} };
 }
 
-// ---- crystal balls ----------------------------------------------------------------
+// ---- map tables -------------------------------------------------------------------
 
-/** A ball of your own and one of a bot, on either side of you. */
-function crystalTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
+/** A map table of your own and one of a bot, on either side of you. */
+function mapTableTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
   const rng = new Rng(seedFrom(sim));
   const at = sim.findTotemSpot();
   const me = sim.addPlayer({ name: opts.humanName, color: 0xffc83d, skills: opts.humanSkills, isHuman: true, pos: at, tag: opts.humanTag ?? undefined });
@@ -918,8 +1025,8 @@ function crystalTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
   [me, bot].forEach((owner, i) => {
     let spot = add(at, scale(fromHeading(i ? 0.6 : -0.6), 6));
     for (let k = 0; k < 60 && sim.spotProblem(spot, 'crystal'); k++) spot = sim.world.findLand(rng, at, 5, 14);
-    const ball = sim.placeShack('crystal', spot, heading(sub(at, spot)), owner);
-    if (owner === bot) ball.fee = BOT_BALL_FEE;
+    const table = sim.placeShack('crystal', spot, heading(sub(at, spot)), owner);
+    if (owner === bot) table.fee = BOT_MAP_FEE;
   });
   return { me, look: 0, step() {} };
 }

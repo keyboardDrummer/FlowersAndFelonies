@@ -3,7 +3,9 @@ import {
   alive,
   calm,
   CORNER_GAP,
+  CORNER_GAP_HARD,
   CORNER_SLACK,
+  CORNER_SLACK_HARD,
   DART_MAX,
   DART_MIN,
   DART_PANIC,
@@ -113,7 +115,7 @@ export class HerdRules extends OnSim {
     let off = POINT_BLANK_AIM;
     const dir = fromHeading(p.facing);
     for (const d of this.deer) {
-      if (!alive(d) || !within(p.pos, d.pos, sureHit(d))) continue;
+      if (!alive(d) || !within(p.pos, d.pos, sureHit(d, this.challenged(d.pos)))) continue;
       const rel = sub(d.pos, p.pos);
       const side = Math.abs(rel.x * dir.z - rel.z * dir.x);
       if (dot(rel, dir) <= 0 || side > off) continue;
@@ -185,7 +187,9 @@ export class HerdRules extends OnSim {
       const y = a.y + a.vy * t - 0.5 * ARROW_GRAVITY * t * t - this.world.groundAt(d.pos);
       return y > -0.5 && y < DEER_HEIGHT + 0.5;
     });
-    const hop = near.length ? dodge(d.pos, near, calm(d) ? DODGE_REACT_CALM : DODGE_REACT) : undefined;
+    const hard = this.challenged(d.pos);
+    const [corner, slack] = hard ? [CORNER_GAP_HARD, CORNER_SLACK_HARD] : [CORNER_GAP, CORNER_SLACK];
+    const hop = near.length ? dodge(d.pos, near, calm(d) && !hard ? DODGE_REACT_CALM : DODGE_REACT) : undefined;
     if (hop) {
       if (!this.volleys.has(d.id)) this.volleys.set(d.id, new Map());
       for (const a of near) this.volleys.get(d.id)!.set(a.owner, time);
@@ -200,16 +204,16 @@ export class HerdRules extends OnSim {
     const around = living.filter((p) => within(p.pos, d.pos, DEER_AWARE)).map((p) => p.pos);
     const close = around.some((p) => dist(p, d.pos) <= DEER_ALARM);
     if (calm(d)) {
-      const seen = living.filter((p) => deerWatches(d, p));
+      const seen = living.filter((p) => deerWatches(d, p, hard));
       if (!seen.length) d.wary = 0;
       else if (seen.some((p) => len(p.vel) > DEER_STILL || p.jumpY > 0)) d.wary += dt;
       const gap = widestGap(d.pos, around);
       // Surrounded, it has nowhere to go: it stays until someone comes close.
-      if (gap && (living.some((p) => deerHears(d, p)) || (d.wary >= DEER_REACT && gap.width >= CORNER_GAP))) this.startleHerd(d, gap.way);
+      if (gap && (living.some((p) => deerHears(d, p)) || (d.wary >= DEER_REACT && gap.width >= corner))) this.startleHerd(d, gap.way);
     }
     if (d.state === 'flee' || d.state === 'cornered') {
       const gap = widestGap(d.pos, around);
-      if (gap && gap.width < CORNER_GAP + (d.state === 'cornered' ? CORNER_SLACK : 0)) {
+      if (gap && gap.width < corner + (d.state === 'cornered' ? slack : 0)) {
         // No way out: it darts about, unless they stopped short of it.
         if (close) this.dart(d, around);
         else this.calm(d);
@@ -334,7 +338,7 @@ export class HerdRules extends OnSim {
     d.until = this.time;
     by.pickTarget = null;
     by.pickProgress = 0;
-    const pay = this.payAt(d.pos).deer;
+    const pay = this.coopPay('deer', d.pos);
     for (const p of helpers) this.award(p, pay);
     const others = helpers.length - 1;
     this.log('deer', `${by.name} killed a deer${others ? ` with ${others} other${others === 1 ? '' : 's'}` : ''} (+${pay} each)`, 'good', [by.id, ...helpers.filter((p) => p !== by).map((p) => p.id)], d.pos);

@@ -1,4 +1,5 @@
 /** Weapons in use, stuns, dying, and weapons on the ground. */
+import { BULL_HEIGHT, BULLS, running } from '../bull';
 import { PLAYER_RADIUS } from '../constants';
 import { decorWidth } from '../decorations';
 import { alive, DEER_HEIGHT, DEER_LENGTH } from '../herding';
@@ -113,6 +114,8 @@ export interface Arrow {
   /** Speed and how far it can fly, when not a plain bow's (a longbow or crossbow shot). */
   speed?: number;
   maxRange?: number;
+  /** Shot right at a bull: it harms nobody else. */
+  atBull?: true;
   /** What shot it, for the sound it makes landing. */
   weapon?: Weapon;
 }
@@ -148,7 +151,7 @@ export class CombatRules extends OnSim {
   }
 
   /**
-   * How far away a shot aimed this way should come down: at whoever, or whichever deer or wolf, is closest to the line of aim,
+   * How far away a shot aimed this way should come down: at whoever, or whichever deer, bull or wolf, is closest to the line of aim,
    * otherwise at a shack on it.
    */
   aimDistance(this: Sim, me: Player, aim: number): number {
@@ -157,6 +160,7 @@ export class CombatRules extends OnSim {
       ...this.players.filter((q) => q !== me && !q.ghost && !this.aloft(q) && this.canSeePlayer(me, q)),
       ...this.deer.filter((d) => alive(d) && this.canSeeDeer(me, d)),
       ...this.wolves.filter((w) => prowls(w) && this.canSeeCow(me, w)),
+      ...this.bulls.filter((b) => running(b) && this.canSeeCow(me, b)),
     ];
     let best: number | undefined;
     let bestOff = 0.3;
@@ -367,13 +371,15 @@ export class CombatRules extends OnSim {
    */
   shoot(this: Sim, p: Player, aimDist?: number, aimY?: number, stone = false) {
     const shot = stone ? SLING_SHOT : shotStats(p.item);
-    const prey = stone ? undefined : this.pointBlank(p);
+    const deer = stone ? undefined : this.pointBlank(p);
+    const bull = stone || deer ? undefined : this.bullAhead(p);
+    const prey = deer ?? bull;
     if (prey) {
-      // Right at it, wherever exactly it was aimed: at where the deer will be.
-      const at = add(prey.pos, scale(prey.vel, dist(p.pos, prey.pos) / shot.speed));
+      // Right at it, wherever exactly it was aimed: at where it will be.
+      const at = bull ? this.bullMeets(p.pos, bull, shot.speed) : add(prey.pos, scale(prey.vel, dist(p.pos, prey.pos) / shot.speed));
       p.facing = heading(sub(at, p.pos));
       aimDist = dist(p.pos, at);
-      aimY = this.world.groundAt(at) + DEER_HEIGHT / 2;
+      aimY = this.world.groundAt(at) + (bull ? BULL_HEIGHT * BULLS[bull.size].scale : DEER_HEIGHT) / 2;
     }
     const dir = fromHeading(p.facing);
     const y = this.footing(p) + ARROW_LAUNCH_HEIGHT;
@@ -389,7 +395,7 @@ export class CombatRules extends OnSim {
     const vy = (targetY - y + 0.5 * ARROW_GRAVITY * T * T) / T;
     const fast = shot !== BOW_SHOT && !stone ? { speed: shot.speed, maxRange: shot.maxRange } : {};
     const weapon = stone ? {} : { weapon: p.item as Weapon };
-    this.arrows.push({ id: this.nextArrowId++, owner: p.id, pos: start, y, dir, vy, traveled: 0, firedAt: this.time, ...(stone ? { stone: true } : {}), ...fast, ...weapon });
+    this.arrows.push({ id: this.nextArrowId++, owner: p.id, pos: start, y, dir, vy, traveled: 0, firedAt: this.time, ...(stone ? { stone: true } : {}), ...(bull ? { atBull: true as const } : {}), ...fast, ...weapon });
     if (stone) this.log('sling', `${p.name} slings a stone`, 'info', [p.id], p.pos);
     else this.log('shoot', `${p.name} shoots ${p.item === 'crossbow' ? 'a bolt' : 'an arrow'}`, 'info', [p.id], p.pos, undefined, p.item as Weapon);
   }
@@ -454,6 +460,8 @@ export class CombatRules extends OnSim {
           gone = true;
           if (!a.stone) this.log('stick', 'An arrow lands', 'info', [a.owner], a.pos, Math.max(a.y, ground), a.weapon);
         }
+        else if (this.shotHitsBull(a, ground)) gone = true;
+        else if (a.atBull) continue;
         else if (this.shotHitsWall(a, from)) gone = true;
         else if (this.shotHitsShack(a, ground)) gone = true;
         else if (this.shotHitsZeppelin(a)) gone = true;

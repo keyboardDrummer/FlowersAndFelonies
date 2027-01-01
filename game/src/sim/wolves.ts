@@ -91,3 +91,6 @@ export const WOLF_RADIUS = 0.45;
 export const WOLF_ROOM = 1.3;
 /** A dead one lies there this long (seconds). */
 export const WOLF_LIES = 8;
+
+/** They look for a way this far around where they go (steps of 1 m): the full world is big. */
+export const WOLF_WAYS = 300;

@@ -2,9 +2,9 @@ import { escapeHtml } from './buildings/format';
 import { HumanInput } from './input';
 import { eBusyHere } from './shack';
 import {
-  BALL_FEE_MAX,
   cleanFee,
   LIFE_EVERY,
+  MAP_FEE_MAX,
   REVIVER_LIVES,
   ReviverFor,
   Shack,
@@ -23,7 +23,7 @@ const lives = (s: Shack) => `${livesOf(s)} of ${REVIVER_LIVES} lives`;
 /** The revival totem E is about here, if any: whatever else E does goes first. */
 const reviverHere = (sim: Sim, me: Player): Shack | undefined => {
   if (me.ghost) return sim.usableTotem(me) || sim.shopAt(me) ? undefined : sim.reviverAt(me);
-  return sim.shackAt(me) || sim.monumentAt(me) || sim.ballAt(me) || sim.waypointBy(me) || sim.squareAt(me) ? undefined : sim.reviverAt(me);
+  return sim.shackAt(me) || sim.monumentAt(me) || sim.mapTableAt(me) || sim.waypointBy(me) || sim.squareAt(me) ? undefined : sim.reviverAt(me);
 };
 
 /** What the prompt says at a revival totem that a player built; empty when E is about something else. */
@@ -94,7 +94,7 @@ export class ReviverPanel {
       `<h2>Your revival totem</h2><p><b>${lives(s)}</b> left. One comes back every ${LIFE_EVERY} s.</p>` +
       `<p>Who may come back to life here?</p><div class="row">${choice('all', 'Everyone')}${choice('guild', guild ? escapeHtml(guild.name) : 'My guild', !guild)}${choice('me', 'Only me')}</div>` +
       `<p>They pay you: <b>${price(fee)}</b></p><div class="row">${[-10, -1, 1, 10].map(step).join('')}</div>` +
-      `<p class="small">So far you got ◉ ${s.earned}. For you it is free. The most you can ask is ◉ ${BALL_FEE_MAX}. <kbd>E</kbd> or <kbd>Esc</kbd> closes.</p>`;
+      `<p class="small">So far you got ◉ ${s.earned}. For you it is free. The most you can ask is ◉ ${MAP_FEE_MAX}. <kbd>E</kbd> or <kbd>Esc</kbd> closes.</p>`;
     if (html !== this.html) this.el.innerHTML = this.html = html;
   }
 }

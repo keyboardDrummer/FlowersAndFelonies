@@ -57,7 +57,7 @@ still to be confirmed or scrapped. Commands run in `game/`; `x.test.ts` means `n
 | V5 | In Frozen Hell too there are three villages in the course of a game: at some moment in at least three out of four games of 27 minutes | decided (three villages over time); the numbers proposed | `ZONE=warzone npm run tune:villages`, 12 games or more: its last lines | Holds, only just (2026-12-31, on the island, 8 games with 15 min measured): in 6 of 8. To be measured over 12 longer games. Before that: Holds (2026-12-30, bots, 18 games): in 16 of 18, for the first time after 13 min (median). Three or more stand 30% of the time (9% before). On 12 seeds not used while tuning: in 11 of 12, after 19 min, and 28% of the time |
 | T1 | Crates of goods go from town to town in every zone, and shops, villages and incomes stay as they were | goods and robbing decided; the numbers proposed | `npm run tune:villages`, against `CRATES=off` on the same seeds (and `ZONE=average`, `warzone`) | Holds (2026-12-31, on the island of 400 m, 8 games a zone; Frozen Hell 15 min measured, the others 30), with supply and demand: 1.9 crates sold a minute at the start, 1.0 in the average zone, 0.1 in Frozen Hell, where few towns have both a road to another and hovels. Not measured again against `CRATES=off`. Before that: Holds (2026-12-27, bots, 6 to 8 games of 10 min): 1.8 crates sold a minute at the start, 1.1 in the average zone, 0.4 in Frozen Hell. See *Trade* |
 | V6 | The Meadows have one town about in the middle (within 90 m of it), and three to five around it | decided; the 90 m and the share proposed: at least 75% of the time from the 4th minute on | `node scripts/density.mjs start`, 12 games or more | Holds (2026-12-31, bots, 20 games of 20 min): 79% (34 to 99% per game), in all games, for the first time after 6.5 min (median). It was 17% on 400 m with 40 players (10 games). See *Towns around a town in the Meadows* |
-| V7 | From one town to the next takes at least 30 s on foot, along a road (in the Meadows and Frozen Hell) | decided | `towns.test.ts`; `node scripts/density.mjs start` | Holds (2026-12-31): 158 m or more apart, 39 s on average and 31 at least |
+| V7 | From one town to the next takes at least 30 s on foot, along a road, in every zone | decided | `towns.test.ts`; `node scripts/density.mjs start` | Holds (2026-12-31): 158 m or more apart, 39 s on average and 31 at least. In Midland too (2027-01-01): 38 and 31 |
 | V8 | Towns follow each other quickly in the Meadows: in half of the games the second town square stands within 3 minutes, the third within 5 and the fourth within 8 | decided (that it goes quicker); the numbers proposed | `node scripts/density.mjs start` | Holds (2026-12-31, 20 games): 1.5, 2.3, 3.6 and 6.5 min for the first to the fourth. Before: 2.1, 6.2, 12.9, and a fourth in only half of the games |
 | D1 | Decorations change no game mechanics: they pay nobody, protect nobody and wall nobody in, and one hit breaks them | decided; the numbers proposed | `decorations.test.ts`; `DECOR=off npm run tune:villages` against the same seeds without it | Holds (2026-12-27): the tests pass, and in the start zone (8 games of 15 min measured, bots) players earn 81 coins a minute with artists decorating and 78 without. Shops: 7.4 against 7.1, and every kind pays its builder back both ways. Two villages or more: 84% of the time against 59%, but games differ far more than that (15 to 100%), so this says nothing about decorations |
 | W1 | Nobody is safe behind walls, but a lone attacker needs long enough for the town to notice; the gate is the weakest spot | decided; the numbers proposed | `walls.test.ts` | Holds (2026-12-29): with a sword 21 s for a gate and 41 s for a wall. See *Town walls* |
@@ -85,8 +85,9 @@ still to be confirmed or scrapped. Commands run in `game/`; `x.test.ts` means `n
 | G11 | A cattle drive is hard and takes a crowd: three bots bring few cows home, ten sometimes half and sometimes far fewer, and never the whole herd | decided | `cattle.test.ts` | Holds since cows can break out (2026-12-31, bots): in 14 full games with 60 bots, one herd each, 18 of 60 on average (8 to 28); in 80 drives by ten bots with the stable 85 m away 33 (10 to 53), and by three next to none. Before that (2026-12-30, 85 m to the town): 3 bring next to none of the 60, 6 most, 10 nearly all. In 8 full games of 30 minutes with 40 bots about 55 of 60 a herd (14 herds, the worst 38), 18 to 108 coins a bot-minute of driving. The first stable stood after 5 to 15 minutes |
 | G12 | Flower hunts are not crowded: at most 10% of the time that players pick is in a bloom with more than four of them | proposed | `node scripts/density.mjs start` | Holds (2026-12-31, 16 games of 10 min): 7% (3 to 11% per game); 9% before bots liked pigeon shoots more. It was 17% on the first island, and 4% before that. In Midland 8% (16% before the same changes) and in Frozen Hell 3% (12 games of 10 min each) |
 | G13 | Few games stand unplayed in the Meadows: a bloom at most 25% of the time, golf 35%, and a pigeon shoot or keep-up field 50% | proposed | `node scripts/density.mjs start` | **Not for keep-up** (2026-12-31, 16 games of 10 min): 19% for blooms, 27% golf, 38% pigeon shoots (53% on the same seeds while flocks settled on the shore), 54% keep-up (47%). Herds of deer 69%. See *Player density* |
-| G14 | Wolves take a group: one armed player alone loses the stable, three save it about half of the time, and eight nearly always. Without weapons it costs many lives | proposed | `wolves.test.ts` (fewer games) | Holds for a pack of 10 (2027-01-01, bots, 8 games each): alone 0 of 8 stables stand, three 5, five 8, eight 8. Five without weapons lose all 8 stables and die 7 times. With 14 wolves five armed bots keep 7 of 8 |
-| G15 | A closed wall around a town stops wolves altogether, and a wall with a gap does not | decided; that open gates stop them too is proposed | `wolves.test.ts` | Holds (2027-01-01) |
+| G14 | While the gods are challenged, a cooperative game takes more players or brings in less, and still pays those who play it well more than the usual difficulty | decided; the numbers proposed | `challenge.test.ts` | Holds (2027-01-01, bots): see the table about challenges further down |
+| G15 | Wolves take a group: one armed player alone loses the stable, three save it about half of the time, and eight nearly always. Without weapons it costs many lives | proposed | `wolves.test.ts` (fewer games) | Holds for a pack of 10 (2027-01-01, bots, 8 games each): alone 0 of 8 stables stand, three 5, five 8, eight 8. Five without weapons lose all 8 stables and die 7 times. With 14 wolves five armed bots keep 7 of 8 |
+| G16 | A closed wall around a town stops wolves altogether, and a wall with a gap does not | decided; that open gates stop them too is proposed | `wolves.test.ts` | Holds (2027-01-01) |
 
 ## Danger and death
 
@@ -188,7 +189,8 @@ in free plain shoes.
 | Plain shoes | free | 0.4 · B, refilling at 0.5 s/s, only while standing still |
 | Runner boots | 105 | B, refilling at 1 s/s, only while standing still |
 | Sprint boots | 115 | B, refilling at R while moving too, but slowed to 0.6 · W until full |
-| Skates | 125 | No sprint. Speed builds from 0.75 · W to 2 · W in 4 s going straight; turning loses it (0.65 per radian) |
+| Skates | 125 | No sprint. On a road 2 · W · `ROAD_SPEED` = 10.5 m/s after 1.5 s, bends and all; off it 0.75 · W |
+| Seven-league boots | 125 | No sprint. Speed builds from 0.75 · W to 2 · W in 4 s going straight; turning loses it (0.65 per radian) |
 | Quiet boots | 125 | Sneak at full W for 0.5 s/s; refills at 0.3 s/s when not sneaking |
 
 **Sprint boots' refill R.** R is set so that a sprint gets you there sooner, but never further than walking.
@@ -198,6 +200,10 @@ time:
 S · t + w · W · t / R = W · (t + t / R), so **R = W · (1 − w) / (S − W)**
 
 At Running 4 that is about 0.47 s/s. The test is `boots.test.ts`.
+
+**When skates beat walking** (proposed, not tuned). A trip of which a share r goes along a road takes r / (2 · 1.25) + (1 − r) / 0.75
+on skates, against r / 1.25 + (1 − r) on foot. So skates are quicker when **more than 45% of the trip is road**. All of it by road,
+they halve the time. Seven-league boots are as fast on a straight road, but lose their speed in every bend; a bike (12.5 m/s on a road) stays faster than both.
 
 **What one player spends on boots**, wearing them all the time: price / `BOOT_LIFE` = 105 / 5 = 21 coins a
 minute.
@@ -236,6 +242,7 @@ Everything a game pays is **base × zone multiplier** for its type of game (`zon
 | Keep-up catch | 4 × min(streak + 1, 3), to both the passer and the catcher | cooperative safe |
 | Deer killed | 60, to every player within 22 m and every archer whose shot it dodged in the last 2 s | cooperative safe |
 | Cow brought home | 50, shared by everyone who drove the herd in the last 60 s: at most 3000 a herd of 60 (bots bring in about 900), one herd every 6 to 12 minutes | cooperative safe |
+| Meat of a bull | 300 a piece, to whoever cuts it: 2, 4 or 10 pieces from a small, big or giant bull (proposed) | cooperative safe |
 | Cow killed | −100 for the killer (karma), or all they have; nobody gets them. More than the cow would have brought | nothing earned |
 | Telekleptomania | from everyone within 20 m of the thief with the coin magnet, every 2 s: up to 20 each, less the further away they are, nothing after 8 s in one place. Whoever takes the magnet takes all it stole | competitive risky |
 | Mushroom | 20 + 230 · ripe², where ripe goes from 0 to 1 in 120 s (78 halfway, 149 at three quarters, 250 at the end), to whoever finishes picking it first (5 s). After that it bursts: nothing | competitive safe |
@@ -252,6 +259,16 @@ Everything a game pays is **base × zone multiplier** for its type of game (`zon
 
 Herding: a deer is cornered when the widest gap between the players within 22 m is under 150°, and breaks out again at 178°. *n* players leave a gap of at
 least 360° / *n*, so two (180°) never corner it and three (120°) can.
+
+In a challenge (see *Challenging the gods* in `game/README.md`) that is 112° and 119°, so three cannot and four (90°) can. Measured (2027-01-01):
+
+| | Usual | In a challenge |
+| --- | --- | --- |
+| Players with bows who walk in on a deer: 3 / 4 / 5 / 6 kill it | 64 / 88 / 92 / 88% | 0 / 36 / 88 / 80% |
+| Keep-up, coins a minute for each of 3 / 4 / 5 / 6 bots (6 games of 2 min) | 164 / 141 / 152 / 141 | 254 / 166 / 197 / 166 |
+| Cattle that ten bots bring home (12 drives) | 53% | 33% |
+
+So a challenge pays bots 18 to 55% more at keep-up, and about a quarter more for cattle, as long as there are enough of them.
 
 | Multiplier | Start | Average | Warzone |
 | --- | --- | --- | --- |
@@ -871,7 +888,7 @@ start with it about 3 to 5 m away. If all skeletons had the same bone sword (2.3
 - Not playtested. Whether people let themselves be caught is the open question: bots hardly do.
 - Levers: `BONE_LONGEST` (longer: more are caught, and those caught early profit more, but it takes more time), `BONE_GAP` (its share of the time), `BONE_THAW` (longer: fewer outbreaks die out), `BONE_SPEED` (pace), `BONE_SMASHED` (shorter: harder to defend), `JOIN_WISH` for bots.
 
-## Crystal balls
+## Map tables
 
 - Cost 200, no upkeep; a look costs 0 to 100 coins, 5 at first. That the owner sets the price and gets all of it, and that bots ask little, is decided. The numbers are proposed.
 - The price only moves coins between players (no `TOWN_BOOST`: that would make new coins out of friends paying each other). The devil's pay (75) stays below the cost.
@@ -880,7 +897,8 @@ start with it about 3 to 5 m away. If all skeletons had the same bone sword (2.3
 
 ## Watchtowers
 
-- Cost 300 (one and a half crystal balls), no upkeep. It earns nothing: what it gives is time to get ready for a raid, and a view of blooms and deer. The devil's pay (100) stays below the cost. All numbers are proposed.
+- Whom and what a lookout sees (players, and flowers, deer, cattle, bulls and their meat, mushrooms and totems) stays on the map tables of the town for 60 s (`MARK_SECONDS`; proposed). Someone has to stay up there and look: an empty tower marks nobody. Trees block it, so the shares below hold for marks too. Enemies can read a table as well. Not measured, and not playtested.
+- Cost 300 (one and a half map tables), no upkeep. It earns nothing: what it gives is time to get ready for a raid, and a view of blooms and deer. The devil's pay (100) stays below the cost. All numbers are proposed.
 - Warning time: a pack that walks covers the 150 m of the binoculars (`SPY_RANGE`) in about half a minute; without a tower, bots of the village see a devil at 40 m.
 - Against it: a narrow view (`SPY_HALF`, 10° to either side), sneaking (unseen beyond 60 m), the glint, and that a flare marks where the raid was, not where it is.
 - Trees get in the way. Measured from 30 random spots in each zone, the share of the ground a lookout can see at 60, 90, 120 and 145 m: Meadows 65, 62, 53, 44%; Midland 70, 58, 49, 43%; Frozen Hell 32, 19, 17, 10%. So in Frozen Hell a raid shows only now and then between the trees. A higher deck (`TOWER_DECK`) helps little: 20 m instead of 11 m makes that 48, 33, 26, 22%.
@@ -980,12 +998,12 @@ Bots, 8 games of 30 min after 7 min of warming up:
 
 Decided (2026-12-31): one town about in the middle and three to five around it, at least 30 s on foot apart along a road, and founded sooner. A bigger map or more players are fine for that.
 
-- **Distance.** 30 s · 4.2 m/s · 1.25 (`ROAD_SPEED`) = 157.5 m, so town squares keep `MEADOWS_TOWN_GAP` = 158 m apart (50 m elsewhere). A road is never shorter than the straight line, so this holds for every road. It is a
+- **Distance.** 30 s · 4.2 m/s · 1.25 (`ROAD_SPEED`) = 157.5 m, so town squares keep `PLANNED_TOWN_GAP` = 158 m apart, by now in every zone. A road is never shorter than the straight line, so this holds for every road. It is a
   rule for players too: shops may stand anywhere, but no town square.
 - **Room.** Five towns around one at 158 m stand 186 m from each other, so they fit, with some room for water and games, on an island of 500 m. On 400 m the ring is at the shore.
 - **Shops.** Six towns of two shops take 12, and 40 players have work for 11. With 60 it is 18 (`playersPer`).
 - **Where bots build** (`Keeper.sites`, `PLANNED`): the first town within 45 m of the middle, the others in a ring around it. A lone shop gets its second one first, then the next town starts, and then towns grow. That
-  replaces, in the Meadows, that a village may well grow before the next one starts.
+  replaces, by now in every zone, that a village may well grow before the next one starts.
 
 | Bots, from the 4th minute on | Island of before | 400 m, 40 players | 500 m, 60 players | **...and less picking of flowers (now)** |
 | --- | --- | --- | --- | --- |
@@ -1018,13 +1036,65 @@ a town here is two shops or more close together:
 
 - **More towns, not a bigger one.** The town in the middle has hardly more shops than the others. It has the most people, though: 23 belong to it, against 17, 13 and 9 for the next.
 - **Raids stay small.** Twice as many reach a town, but two devils do little, and in only four of ten packs of two or more do all belong to the same town. For raids that matter: bigger packs (`PACK_WAIT`, `PACK_ENOUGH`, `PACK_JOIN`), not more totems.
-- **Midland** has 4.1 towns at a time (2.3 before) without planning them, and shops pay better. Planned as in the Meadows it would be 4.6, with one in the middle and others around it 89% of the time, but its shops
-  would earn less (+240 to +370 over their life, against +1200 to +1500). Not done. One storm was not enough for the bigger map (a lone shop lasted 99 min instead of 77), so it has a light one too: 75 min.
-- **The mixed world** is three squares with 180 players (decided, 2026-12-31). With four squares it took 7.6 ms a step on the main thread with 240 players, against 4.6 with 160; three were not measured. At 60 steps a second there are 16.7 ms, drawing included.
+- **Midland**: one storm was not enough for the bigger map (a lone shop lasted 99 min instead of 77), so it has a light one too: 75 min. Its towns were not planned at first, as its shops earn less that way; since 2027-01-01 they are, see below.
+- **The mixed world** was three squares with 180 players (2026-12-31; now nine squares, see *Nine zones*). With four squares it took 7.6 ms a step on the main thread with 240 players, against 4.6 with 160; three were not measured. At 60 steps a second there are 16.7 ms, drawing included.
+
+## Planned towns in Midland
+
+Decided (2027-01-01): bots plan their towns in the same way in every zone, so in Midland too: one in the middle, others around it, squares at least 158 m apart. Before, they built near games and next to other shops, and squares stood 50 m apart
+or more. Bots, 12 games of 15 min on the same seeds (`npm run tune:villages` after 7 min of warming up, `node scripts/density.mjs average` after 4):
+
+| Midland | Before | **Planned (now)** |
+| --- | --- | --- |
+| Towns at a time (a square and two shops) | 2.9 | **3.8** |
+| One in the middle (within 90 m) and 3 to 5 around it | 14% | **58%** (15 to 94% a game) |
+| Fourth town after (min, median) | 12.6 | **8.0** |
+| To the nearest town by road, on foot | 33 s, at least 21 | **38 s, at least 31** |
+| Some towns joined by road, and all | 96%, 57% | **87%, 31%** |
+| The best selling village sells | 41% | **31%** |
+| Shops | 14.1 | **14.2** |
+| A shop lasts | 30 to 34 min | **15 to 17 min** |
+| Shops in towns that devils bring down in 10 min | 1.8 | **4.7** |
+| Profit of a shop over its life: cobbler, market, smithy, bowyer | 1207, 1235, 1312, 1060 | **322, 334, 487, 259** |
+| Profit of a hovel | 64 | **21** |
+| Crates sold a minute | 1.4 | **1.0** |
+| Income of each player a minute | 64 | **66** |
+
+- **It costs the shops about three quarters of their profit**, because devils bring them down sooner, not because they sell less: a shop earns 51 to 59 coins a minute, against 51 to 64. All kinds still pay (S2), and V2, V4 and V5 hold.
+  Why devils reach more of them was not looked into.
+- **Fewer towns are all joined**, as roads are longer. So there is less trade, although there are more towns.
 
 ## Nine zones
 
-Decided (2027-01-01): see the designer guide. Measurements follow.
+Decided (2027-01-01): a zone for every combination of cooperative, mixed and competitive with safe, mixed and dangerous, and a full world of all nine (see the designer guide).
+What players do in them: bots, 60 a zone, 2 games of 5 min after 4 min of warming up. That is enough to see what a zone is like, not to balance it.
+
+| | Dangerous : risky : safe | Coins earned a minute of play | Lost to others | Ghosts |
+| --- | --- | --- | --- | --- |
+| Meadows | 0 : 0 : 100 | 148 | 0 | 0% |
+| Goldwood | 0 : 0 : 100 | 143 | 0 | 0% |
+| Snowfields | 0 : 0 : 100 | 96 | 0 | 0% |
+| Blooming Desert | 0 : 0 : 100 | 202 | 0 | 1% |
+| Fire Jungle | 0 : 0 : 100 | 273 | 0 | 5% |
+| Frost Canyons | 32 : 33 : 35 | | 84 dangerous, 62 risky, 12 safe | 5% |
+| Ashlands | 41 : 17 : 42 | | 94 dangerous, 83 risky, 14 safe | 5% |
+
+(The first column is about the games themselves. In the Blooming Desert and the Fire Jungle the danger is the lightning around them.)
+
+- **Changed in the three older zones.** The Meadows are quite safe now: no storms, pickpockets, coin magnet, golf or mushrooms, and more keep-up and herding instead (measured before bull chases came). Frozen Hell has no keep-up or herding, and a second golf course.
+  So S1 (which counted on lightning to clear shops), S2, G7 and the village truths of these two have to be measured again. Midland's games did not change.
+- **The lightning in the Fire Jungle** (five storms) kills 5 players a minute, and makes as many ghosts as the fighting in Ashlands.
+- **Frost Canyons** were too rough for a zone in the middle: duels took 14% of the time. Bots now like duels as much as in Midland (`duelWish` 0.35, was 0.7). Not measured again.
+- **Snowfields pay least**: golf earns bots 43 a minute, against 137 for flowers.
+- **Mushrooms**: at most 8 in a zone. One lasts 120 s and they come up 15 s apart.
+- **Players in the full world.** One browser plays all the bots, at 60 steps a second: 16.7 ms a step, drawing included. On the main thread, bots only:
+
+  | | Row of three, 180 players (before) | Nine, 540 players | Nine, 180 players | Nine, 135 players |
+  | --- | --- | --- | --- | --- |
+  | ms a step | 5.4 | about 60 (at 30 steps a second) | 10.8 | 9.2 |
+
+  So each square has 20 players instead of 60. More land costs time too: a walk takes bots past more totems (looked up by place since), and there are more games to choose from.
+- **Loading** the full world takes about 1.5 times as long as the row of three did (headless browser, without a graphics card).
 
 ## Hovels
 
@@ -1108,6 +1178,31 @@ Measured with bots (`npm run tune:villages` with `MEASURE=600`, 2026-12-27; game
 - **The mix of activities** stays (`activity-share.mjs`, 6 games of 10 min): 0 : 6 : 94 at the start, 25 : 26 : 49 in the average zone (21 : 23 : 55 without crates) and
   50 : 19 : 31 in Frozen Hell. Carrying counts as risky where bots fight and as safe at the start; it takes 1 to 3% of the time.
 - **The mixed world** was not measured. A crate can go up to some 660 m there, for about 400 coins, or 800 in Frozen Hell. Bots go no further than 260 m.
+
+## Bull chases
+
+Proposed numbers (`game/src/sim/bull.ts`). It is meant to be the best paying cooperative game, and the one that asks the most: a pair needs a
+bike (60) and a bow (25), has to find the bull within the two and a half minutes that it takes to cross the land, keep up with it, and then
+stand still for 10 s to cut the meat.
+
+One pair that gets a small bull earns 600 for 85 spent, in about three minutes: some 85 coins a minute each, and more
+when the bike and the bow last for the next one too. A deer pays 60 to each of three or more people, a whole herd of cattle
+at best about 200 to each of 14.
+
+**How many pairs it takes** comes from the arrows, which fall out again after 17 shots' worth of time (31 s for a bow). So one archer never has
+more than 17 in it, and a bull falls at 8, 20 or 60 at once. Bots on bikes next to where it comes past, without anything else to do
+(one chase in each of 6 to 10 worlds, 2027-01-01):
+
+| | 1 pair | 2 pairs | 3 pairs | 4 pairs | 5 pairs |
+| --- | --- | --- | --- | --- | --- |
+| Small (8 arrows) | 8 of 10 | | | | |
+| Big (20) | 0 of 10 | 8 of 10 | | | |
+| Giant (60) | | | 0 of 10 | 3 of 10 | 7 of 10 |
+
+In full games (60 bots, 5 games of 15 minutes) the bots brought down 7 of 9 small and big bulls and neither of 2 giants: of the five pairs that set out, two to four were on a bike in time. So a giant is
+where people make the difference. About 7% of the bots are busy with bulls at any time, looking for them included.
+
+It does no harm to anyone for now: a bull that charges at the bikes is an idea for later.
 
 ## Wagons
 

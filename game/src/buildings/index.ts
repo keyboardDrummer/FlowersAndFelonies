@@ -1,7 +1,7 @@
 /** All the buildings there are. A new one is added here in three places, and in models.ts; see building.ts. */
 import { cobbler } from './cobbler';
 import { bowyer } from './bowyer';
-import { crystalBall } from './crystalBall';
+import { mapTable } from './mapTable';
 import { hovel } from './hovel';
 import { market } from './market';
 import { monument } from './monument';
@@ -43,7 +43,7 @@ const ALL: AnyBuilding[] = [
   teleporter,
   monument,
   townSquare,
-  crystalBall,
+  mapTable,
   watchtower,
   revivalTotem,
   hovel,

@@ -2,9 +2,17 @@
  * The game manual: abilities, keys, the games and the scoring. Numbers come
  * straight from the rules, so the manual stays right when they are tuned.
  */
+import {
+  CHALLENGE_BALL_TEAM,
+  CHALLENGE_HERD_TEAM,
+  CHALLENGE_PAY,
+  CHALLENGE_RANGE,
+  CHALLENGE_SECONDS,
+} from './sim/challenge';
 import { PRICE_MAX, PRICE_STEP, VILLAGE_SHOPS } from './sim/shops';
 import { MONUMENT_MAX, MONUMENT_MIN, monumentCost } from './sim/monuments';
 import { REBUILD_WAIT } from './sim/ai';
+import { ROAD_SPEED } from './buildings/waypoint';
 import { DECOR_COLORS, DECOR_MAX, DECORATIONS } from './sim/decorations';
 import { COMPOSITIONS } from './sim/decorator';
 import {
@@ -34,6 +42,9 @@ import {
   BOOT_LIFE,
   BOOT_WORN_SECONDS,
   bootSpec,
+  LEAGUE_RAMP,
+  LEAGUE_START,
+  LEAGUE_TOP,
   PLAIN_REGEN,
   PLAIN_STAMINA,
   QUIET_COST,
@@ -73,13 +84,13 @@ import {
   MARK_RANGE,
 } from './sim/contracts';
 import {
-  BALL_COST,
   COINS_PER_SHACK,
   HOVEL_COST,
   HOVEL_SAVES,
   HOVEL_UPKEEP,
   HOVEL_UPKEEP_EVERY,
   HOVELS_HOME,
+  MAP_TABLE_COST,
   REVIVER_COST,
   SHACK_COST,
   SHACK_GAP,
@@ -241,9 +252,21 @@ import {
   POINT_BLANK_CALM,
 } from './sim/herding';
 import {
+  BULL_AIM,
+  BULL_EVERY,
+  BULL_SIZES,
+  BULLS,
+  COINS_PER_MEAT,
+  MEAT_LIES,
+  MEAT_SECONDS,
+  STUCK_SHOTS,
+  stuckFor,
+} from './sim/bull';
+import {
   COINS_PER_COW,
   COW_CROWDS,
   COW_MINDS,
+  COW_MINDS_HARD,
   COW_SIGHT,
   DROVE_SIZE,
   DROVER_SECONDS,
@@ -393,7 +416,7 @@ function sneakTimeline(): string {
 /** The types of games, and the ones there are of each. */
 const GAME_TYPES: [GameType, string, string][] = [
   ['soloSafe', 'Solo, safe', 'flower hunt, pigeon shoot'],
-  ['cooperativeSafe', 'Cooperative, safe', 'keep-up, herding, cattle drives'],
+  ['cooperativeSafe', 'Cooperative, safe', 'keep-up, herding, cattle drives, bull chases'],
   ['cooperativeSafe', 'Cooperative, dangerous', 'wolves'],
   ['competitiveSafe', 'Competitive, safe', 'golf, mushrooms'],
   ['competitiveRisky', 'Competitive, risky', 'pickpocketing: what a thief takes; bringing crates of goods to another town; telekleptomania: what the coin magnet steals'],
@@ -438,21 +461,21 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li><b>Top middle</b>: what is going on around you, in one line: what it is, what to do, and the time left. <kbd>H</kbd> opens this manual at the part about it.</li>
         <li><b>Top right</b>: the leaderboard, by coins.</li>
         <li><b>Bottom left</b>: your stamina and Sixth sense bars, and your coins.</li>
-        <li><b>Bottom right</b>: the minimap, north up. For the whole map, look into a <b>crystal ball</b> (see <i>Shacks</i>).</li>
+        <li><b>Bottom right</b>: the minimap, north up. For the whole map, look at a <b>map table</b> (see <i>Shacks</i>).</li>
       </ul>
       <h4>On the map</h4>
       <ul class="legend">
         <li>${iconTag('flower')}Flowers: only the ones you can see right now, in their own colours. Their blooms are not on the map</li>
         <li>${iconTag('mushroom')}Mushroom: only while you are close to it. Remember where it grows</li>
         <li>${iconTag('deer')}Deer: only while you can see them</li>
-        <li>${iconTag('cow')}Cattle: only those within ${COW_SIGHT} m, or in your binoculars</li>
+        <li>${iconTag('cow')}Cattle: only those within ${COW_SIGHT} m, or in your binoculars. ${iconTag('bull')}A bull likewise, and ${iconTag('meat')}its meat</li>
         <li>${iconTag('wolf')}Wolves that you can see</li>
         <li>${iconTag('crate')}Crates of goods: at the towns that have some to trade, and any that lies on the ground close to you</li>
         <li>${iconTag('pigeon')}Pigeon shoot: where a flock of pigeons is now</li>
         <li>${iconTag('magnet')}Telekleptomania: where the coin magnet lies, or where it was taken or last glinted, fading as that gets older</li>
         <li>${iconTag('golf')}Golf: the start, where you get a ball (faded once you can no longer join), with a line to the finish ${iconTag('golfFlag')}, and your own ball (a white dot)</li>
         <li>${iconTag('ball')}Keep-up field, and the ball while it is in the air</li>
-        <li>${iconTag('devil')}Devil totem ${iconTag('angel')}Angel totem ${iconTag('survival')}Nobility totem ${iconTag('revive')}Revival totem (ghosts only) ${iconTag('judge')}Judge totem (ghosts only) ${iconTag('law')}Law totem</li>
+        <li>${iconTag('devil')}Devil totem ${iconTag('angel')}Angel totem ${iconTag('survival')}Nobility totem ${iconTag('revive')}Revival totem (ghosts only) ${iconTag('judge')}Judge totem (ghosts only) ${iconTag('law')}Law totem ${iconTag('challenge')}Challenge totem</li>
         <li>Buildings, as tiles with a sign: ${SHACKS.map((b) => `${buildingTag(b)}${b.name.toLowerCase()}`).join(' ')}. Ghosts see only markets. A white rim means you built it</li>
         <li>${iconTag('storm')}Storms, as big as the ground under them, with an arrow for where they are heading</li>
         <li>${iconTag('contract')}Contract to take</li>
@@ -519,7 +542,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <tr><td><kbd>C</kbd></td><td>Sneak: move slower and stay hidden. Press again, or sprint, to stop.</td></tr>
         <tr><td><kbd>Space</kbd></td><td>Jump, about ${r1(JUMP_HEIGHT)} m high. Costs no stamina. The only way to touch a keep-up ball.</td></tr>
         <tr><td><kbd>E</kbd> (hold)</td><td>Interact: start a game at its totem or post, pick a flower, put on a coin magnet, take a crate of goods or put it down (or in a wagon next to you), load one from the bench of a wagon, get a golf ball or a keep-up ball, pick a pocket while sneaking,
-        take a totem's quest, come back to life at a revival totem (or for revenge at a judge totem), open a shack (a market also as a ghost), read a monument and donate, look into a crystal ball, or pay for a waypoint's upkeep.</td></tr>
+        take a totem's quest, come back to life at a revival totem (or for revenge at a judge totem), open a shack (a market also as a ghost), read a monument and donate, look at a map table, or pay for a waypoint's upkeep.</td></tr>
         <tr><td><kbd>X</kbd></td><td>Get on the bike or wagon next to you (or on its back or bench, if someone drives it), or up the ladder of a zeppelin; or off the one you are on.</td></tr>
         <tr><td><kbd>F</kbd> or left click</td><td>Use what you hold, toward where you look: swing a blade, shoot a bow, raise the shield (hold to keep it up), or sling a stone. At your golf ball: hold to swing back, let go to hit.
         A click only does this while the mouse is locked.</td></tr>
@@ -529,7 +552,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <tr><td><kbd>G</kbd> (or <kbd>T</kbd>, then <kbd>4</kbd>)</td><td>Sense your friends: are they in this game, and which way.</td></tr>
         <tr><td><kbd>B</kbd>, then a number</td><td>Rituals: call for a duel with anyone or with a friend, stop looking for one,
         during a duel sense where your opponent is, or find the nearest devil or the way to a flower. Keep still while it lasts.</td></tr>
-        <tr><td><kbd>Z</kbd>, then <kbd>1</kbd>–<kbd>9</kbd></td><td>Build: a market, a smithy, a bowyer, a cobbler, a vehicle shop, a waypoint (for roads), a teleporter, a monument of yourself or a town square; <kbd>0</kbd> for decorations, <kbd>-</kbd> for a crystal ball, <kbd>=</kbd> for a watchtower, <kbd>O</kbd> for town walls, <kbd>R</kbd> for a revival totem, <kbd>I</kbd> for a hovel and <kbd>Y</kbd> for a stable. Then <kbd>F</kbd> or click places it,
+        <tr><td><kbd>Z</kbd>, then <kbd>1</kbd>–<kbd>9</kbd></td><td>Build: a market, a smithy, a bowyer, a cobbler, a vehicle shop, a waypoint (for roads), a teleporter, a monument of yourself or a town square; <kbd>0</kbd> for decorations, <kbd>-</kbd> for a map table, <kbd>=</kbd> for a watchtower, <kbd>O</kbd> for town walls, <kbd>R</kbd> for a revival totem, <kbd>I</kbd> for a hovel and <kbd>Y</kbd> for a stable. Then <kbd>F</kbd> or click places it,
         the mouse wheel or <kbd>Z</kbd> turns it (<kbd>Shift</kbd>+<kbd>Z</kbd>: the other way), and <kbd>X</kbd> cancels.</td></tr>
         <tr><td><kbd>Y</kbd></td><td>Close to a storm: put your kite up, or take it down (see <i>Storm kites</i>).</td></tr>
         <tr><td><kbd>I</kbd></td><td>Put up a piece of fence in front of you, or take down the one there (see <i>Cattle drive</i>).</td></tr>
@@ -578,7 +601,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
       <p>A bar, like stamina, that refills over time. Each use costs some of it:</p>
       <ul>
         <li><kbd>B</kbd> <b>Find a flower</b> (${SENSE_COST.flowerGuide}): the flower finding ritual, see the flower hunt.</li>
-        <li><kbd>T</kbd> <b>Find a totem</b>: any quest totem (${SENSE_COST.any}), or a devil, angel or nobility totem (${SENSE_COST.kind}, keys <kbd>2</kbd>, <kbd>3</kbd> and <kbd>5</kbd>). A compass leads to the
+        <li><kbd>T</kbd> <b>Find a totem</b>: any quest totem (${SENSE_COST.any}), or a devil, angel or nobility totem (${SENSE_COST.kind}, keys <kbd>2</kbd>, <kbd>3</kbd> and <kbd>5</kbd>), or a challenge totem (${SENSE_COST.kind}, key <kbd>6</kbd>). A compass leads to the
         nearest one; it ends when you are within ${SEEK_ARRIVE} m, and moves on to the next if someone takes yours first.</li>
         <li><b>As a ghost</b>, <kbd>Q</kbd> senses the way to a revival totem (${SENSE_COST.revive}). If you can take revenge, <kbd>T</kbd>
         senses the way to a judge totem (${SENSE_COST.kind}).</li>
@@ -601,9 +624,11 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <b>slowed</b> to ${pct(WINDED_SPEED)} of walking speed (the bar turns orange). The slowness pays the sprint back exactly: a sprint gets you
         somewhere sooner, never further than walking would. Everyone can see it: red cheeks and sweat mean someone is (nearly) spent.
         They are the only boots that grip on the wet ground under the storm, where you dart out of a lightning circle and pick up its glass.</li>
-        <li><b>Skates</b> (◉ ${bootSpec('skates')!.price}): no sprinting, and you start at ${pct(SKATE_START)} of walking speed. Keep going in a straight line and you pick up speed, up to
-        ${r1(WALK_SPEED * SKATE_TOP)} m/s after ${r1(SKATE_RAMP)} s. Turning costs it: a right angle, and you are back to slower than walking.
-        Stamina comes back as with runner boots. Going fast on skates tramples flowers and scares pigeons, just like sprinting.</li>
+        <li><b>Skates</b> (◉ ${bootSpec('skates')!.price}): the shoes for <b>roads</b>. On one you get up to ${r1(WALK_SPEED * SKATE_TOP * ROAD_SPEED)} m/s in ${r1(SKATE_RAMP)} s, for as long as you like, and bends cost you nothing.
+        Off the road the wheels sink in, and you go at ${pct(SKATE_START)} of walking speed. No sprinting, on or off it.</li>
+        <li><b>Seven-league boots</b> (◉ ${bootSpec('league')!.price}): no sprinting, and you start at ${pct(LEAGUE_START)} of walking speed. Keep going in a straight line and your strides grow, up to
+        ${r1(WALK_SPEED * LEAGUE_TOP)} m/s after ${r1(LEAGUE_RAMP)} s. Turning costs it: a right angle, and you are back to slower than walking.</li>
+        <li>On <b>skates</b> and in <b>seven-league boots</b> stamina comes back as with runner boots. Going fast in them tramples flowers and scares pigeons, just like sprinting.</li>
         <li><b>Quiet boots</b> (◉ ${bootSpec('quiet')!.price}): you sneak at full walking speed, at ${r1(QUIET_COST)} s of stamina per second (${r1(staminaMax(at(4)) / QUIET_COST)} s on a full bar at Running 4).
         When it runs out you sneak at the usual pace. It comes back at ${r1(QUIET_REGEN)} s per second, moving or not, but <b>never while you sneak</b>.</li>
       </ul>
@@ -692,6 +717,21 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li><b>Walls stop them.</b> No wolf climbs a wall, and none dares to go through a gate, not even an open one. Around a closed ring of walls they prowl until they give up. But it has to be closed: they find every gap, and the stable has to be inside. Cattle that you drive up to the wall next to the stable are home too.</li>
         <li>A <b>watchtower</b> sees them coming over the trees, and its horn tells your guild.</li>
         <li><b>AI players</b> who hear them come to help when they can, and buy a weapon first if there is a shop near. They do not build walls: that is up to you.</li>
+      </ul>
+      <h4 data-at="bulls">${iconTag('bull')}Bull chase</h4>
+      <p>About ${BULL_EVERY / 60} minutes after the last one, another <b>bull</b> stampedes across the Meadows. It runs faster than anyone on foot, but not than a <b>bike</b>. So hunt it in <b>pairs</b>:
+      one rides, the other sits on the back with a <b>bow</b>. It pays better than any other cooperative game: ${COINS_PER_MEAT} coins (×1) for every piece of its meat.</p>
+      <table class="ranks-table">
+        <tr><th></th><th>Pairs it takes</th><th>Arrows in it at once</th><th>Pieces of meat</th></tr>
+        ${BULL_SIZES.map((s) => `<tr><td>${BULLS[s].name[0].toUpperCase()}${BULLS[s].name.slice(1)}</td><td>${BULLS[s].pairs}</td><td>${BULLS[s].arrows}</td><td>${BULLS[s].meat}</td></tr>`).join('')}
+      </table>
+      <ul>
+        <li><b>See it in time.</b> Nobody tells you that it comes, and in about two and a half minutes it is gone. From the ground you see it from ${COW_SIGHT} m, from a <b>watchtower</b> you see its dust over the trees. Blow the horn at it, and the guild chat tells your guild where it is and how big.</li>
+        <li><b>Stay beside it.</b> It winds its way around towns and over bridges, and runs right through fences. An archer on the back aims within ${BULL_AIM} m: an arrow shot roughly at the bull from there flies right at it, and harms nobody else.</li>
+        <li><b>Shoot together.</b> Arrows fall out again: one of a bow after ${Math.round(stuckFor('bow'))} s. The bull falls when enough of them are in it <b>at the same time</b>, and one archer never has more than ${STUCK_SHOTS} in it. So a small bull is for one pair, and a bigger one needs more of you. The line at the top counts them.</li>
+        <li><b>Share the meat.</b> Get off the bike (<kbd>X</kbd>) and hold <kbd>E</kbd> for ${MEAT_SECONDS} s to cut a piece. Nobody else can cut the piece you are at, and there is one for each of the riders and archers it takes. Anyone may take one, and after ${MEAT_LIES} s it is gone.</li>
+        <li><b>AI players</b> get ready in pairs a little before a bull is due, and come when you blow the horn or write about a bull in the guild chat. Ride up to them on a bike with a free seat, and one with a bow may hop on the back; sit on the back with a bow yourself, and one may ride.</li>
+        <li>The bull pushes you aside when you stand in its way, but does you no harm.</li>
       </ul>
       <h4 data-at="pigeons">${iconTag('pigeon')}Pigeon shoot</h4>
       <ol>
@@ -791,6 +831,15 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         ${DEVIL_RITUAL_SECONDS} s, and a compass points to the nearest devil for ${DEVIL_COMPASS_SECONDS} s. Anyone can perform it, on a quest or not.
         Disarming a devil ends their quest: a good deed, and it is celebrated; disarming anyone else is not.
         Unless you are a devil yourself, a warning (and a gasp) tells you when a devil is within ${DEVIL_WARN_RANGE} m, even one you cannot see.</p>
+      <h4 data-at="challenge">${iconTag('challenge')}Challenge the gods: harder games together, for more pay</h4>
+      <p>Press <kbd>E</kbd> at a challenge totem, a little white temple, and for ${CHALLENGE_SECONDS / 60} minutes the cooperative games within ${CHALLENGE_RANGE} m of it are harder and pay <b>×${CHALLENGE_PAY}</b>, for everyone. It is no quest: you can do it during one.
+      A pillar of light stands over the totem, and the map shows how far it reaches. There is always a keep-up post within reach. The competitive zones have no such totems.</p>
+      <ul>
+        <li><b>Keep-up</b>: the last <b>two</b> who touched a ball cannot touch it, so it takes ${CHALLENGE_BALL_TEAM} to keep one up. A ball stays as hard as it was when it was served.</li>
+        <li><b>Herding</b>: deer slip through narrower gaps, so it takes ${CHALLENGE_HERD_TEAM} to corner one. They look all around, so you cannot sneak up on them from behind, and an arrow is only sure to hit from ${POINT_BLANK} m. It counts where the deer is.</li>
+        <li><b>Cattle</b>: cows walk away from you only within ${COW_MINDS_HARD.walk} m, so stand closer to each other, and more of them are nervous. It counts where people took the herd on: then it is hard all the way to the stable, and pays ×${CHALLENGE_PAY} there.</li>
+        <li><b>AI players</b> do not challenge the gods themselves, but they play along with a game that is harder.</li>
+      </ul>
       <h4 data-at="nobility">${iconTag('survival')}Nobility: live off the others, together</h4>
       <p>Hold <kbd>E</kbd> at an orange nobility totem to seek nobility. Everyone sees the ring around the totem, and the call is
       heard some way off. When ${SURVIVAL_GATHER_SECONDS} s are up, everyone alive within ${SURVIVAL_RANGE} m of the totem who has no quest is a noble.</p>
@@ -989,7 +1038,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>Shacks keep ${SHACK_GAP} m apart.</li>
         <li>A see-through shack shows where it will stand: green when it can, red when it cannot. Turn it with the mouse wheel or
         <kbd>Z</kbd>, then place it with <kbd>F</kbd> or a click. The arrow points out of its front.</li>
-        <li>AI players build too (but no vehicle shops), until there are enough for the crowd. They build them together, in villages, and give those a town square and a crystal ball. When one is lost, they leave its place open for ${REBUILD_WAIT / 60} minutes: your chance to build there first.</li>
+        <li>AI players build too (but no vehicle shops), until there are enough for the crowd. They build them together, in villages, and give those a town square and a map table. When one is lost, they leave its place open for ${REBUILD_WAIT / 60} minutes: your chance to build there first.</li>
         <li>At the usual prices you keep <b>${pct(SHACK_SHARE)}</b> of every sale to someone else (<b>${pct(WEAPON_SHARE)}</b> at a smithy or bowyer), wherever you are, also as a ghost. The rest pays for the goods. Small sales add up until they pay a whole coin.</li>
         <li>A shop has <b>upkeep</b>: <b>${SHOP_UPKEEP} coins a minute</b>, straight from your pocket, wherever you are, also as a ghost. When you cannot pay you get a warning, and ${SHOP_GRACE} s later it falls apart, unless you have the coins by then. So does the shop of someone who left the game. Neutral shops have no upkeep.</li>
       </ul>
@@ -998,7 +1047,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li><b>You set the prices</b> of a shop you built: open it with <kbd>E</kbd> and make everything there cheaper or dearer, in steps of ${pct(PRICE_STEP)}, up to ${PRICE_MAX} times the usual prices.
         What you ask on top of what the goods cost is yours, so ${pct(0.1)} dearer boots earn you well over half more on every pair. You cannot go below what the goods cost.</li>
         <li>Customers <b>weigh the price against the walk</b>. AI players do so too: a cheap shop draws them from further away, a dear one keeps only those who are close by.</li>
-        <li>${VILLAGE_SHOPS} shops or more close together are a <b>village</b>. With a <b>town square</b> it gets a name, which whoever builds the square chooses, and its shops earn ${pct(TOWN_BOOST - 1)} more (see <i>Town squares</i>). The whole map, in a crystal ball, shows the towns, and how dear each village is.</li>
+        <li>${VILLAGE_SHOPS} shops or more close together are a <b>village</b>. With a <b>town square</b> it gets a name, which whoever builds the square chooses, and its shops earn ${pct(TOWN_BOOST - 1)} more (see <i>Town squares</i>). The whole map, on a map table, shows the towns, and how dear each village is.</li>
         <li><b>Hovels</b>, the houses around the market square of a town, make its shops earn more (see <i>Hovels</i>). They are easy prey in a raid.</li>
         <li>Anyone can build in any village, next to a rival if they like. Shops of different kinds help each other, and a road brings people sooner.</li>
       </ul>
@@ -1039,7 +1088,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         smokes, it is about to fall. It does not mend.</li>
         <li>During a <b>devil's quest</b>, bringing one down pays <b>+${COINS_PER_SHACK}</b>. Otherwise it pays nothing.</li>
         <li>You cannot harm your own. Its builder is told when someone damages it.</li>
-        <li><b>Lightning</b> from a storm burns a shop down with one bolt, whoever built it. Waypoints, teleporters, town squares, crystal balls, watchtowers, revival totems, hovels, stables and monuments it does no harm. No building draws it away from another: pull the storm somewhere else, with kites (see <i>Storm kites</i>).</li>
+        <li><b>Lightning</b> from a storm burns a shop down with one bolt, whoever built it. Waypoints, teleporters, town squares, map tables, watchtowers, revival totems, hovels, stables and monuments it does no harm. No building draws it away from another: pull the storm somewhere else, with kites (see <i>Storm kites</i>).</li>
         <li>The map shows which way each storm is heading.</li>
       </ul>
       ${SHACKS.map((b) => b.manual.section?.() ?? '').join('')}
@@ -1201,6 +1250,8 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <tr><td>A cow brought home, shared by everyone who drove the herd</td><td class="pts">+${COINS_PER_COW}</td></tr>
         <tr><td>A wolf killed, for everyone alive within ${WOLF_HELPERS} m</td><td class="pts">+${COINS_PER_WOLF}</td></tr>
         <tr><td>Kill a cow: bad karma</td><td class="pts">−${KARMA_PER_COW}</td></tr>
+        <tr><th>Bull chase</th><th></th></tr>
+        <tr><td>Cut a piece of meat of a bull</td><td class="pts">+${COINS_PER_MEAT}</td></tr>
         <tr><th>Pigeon shoot</th><th></th></tr>
         <tr><td>Hit a pigeon sitting in a tree</td><td class="pts">+${COINS_PER_PIGEON}</td></tr>
         <tr><td>Hit a pigeon in flight</td><td class="pts">+${COINS_PER_FLYING_PIGEON}</td></tr>
@@ -1215,6 +1266,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <tr><td>A catch, to the passer and the catcher each</td><td class="pts">+${COINS_PER_PASS}</td></tr>
         <tr><td>The second catch in a row of the same ball</td><td class="pts">+${COINS_PER_PASS * 2} each</td></tr>
         <tr><td>Every catch after that (×${MAX_STREAK_MULTIPLIER} at most)</td><td class="pts">+${COINS_PER_PASS * MAX_STREAK_MULTIPLIER} each</td></tr>
+        <tr><td>Keep-up, deer and cattle while the gods are challenged</td><td class="pts">×${CHALLENGE_PAY}</td></tr>
         <tr><th>Quests</th><th></th></tr>
         <tr><td>Kill a player during your devil quest (taken from them: ${pct(STEAL_SHARE * KILL_LOOT)} of their coins)</td><td class="pts">at most +${MAX_KILL_LOOT}</td></tr>
         <tr><td>Bring down someone's shack during your devil quest</td><td class="pts">+${COINS_PER_SHACK}</td></tr>
@@ -1235,8 +1287,8 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <tr><td>Build a stable</td><td class="pts">−${STABLE_COST}</td></tr>
         <tr><td>Build a revival totem</td><td class="pts">−${REVIVER_COST}</td></tr>
         <tr><td>Someone else comes back to life at your revival totem</td><td class="pts">the price you set</td></tr>
-        <tr><td>Build a crystal ball</td><td class="pts">−${BALL_COST}</td></tr>
-        <tr><td>Someone else looks into your crystal ball</td><td class="pts">the price you set</td></tr>
+        <tr><td>Build a map table</td><td class="pts">−${MAP_TABLE_COST}</td></tr>
+        <tr><td>Someone else looks at your map table</td><td class="pts">the price you set</td></tr>
         <tr><td>Build a monument, small to big</td><td class="pts">−${monumentCost(MONUMENT_MIN)} to −${monumentCost(MONUMENT_MAX)}</td></tr>
         <tr><td>Put down a decoration</td><td class="pts">−${Math.min(...DECORATIONS.map((d) => d.cost))} to −${Math.max(...DECORATIONS.map((d) => d.cost))}</td></tr>
         <tr><td>Upkeep of each shop you built</td><td class="pts">−${SHOP_UPKEEP} a minute</td></tr>

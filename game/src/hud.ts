@@ -1,3 +1,4 @@
+import { CHALLENGE_PAY, CHALLENGE_RANGE, CHALLENGE_SECONDS } from './sim/challenge';
 import { reviverPrompt } from './reviverPanel';
 import { squarePrompt } from './guildPanel';
 import type { AnyBuilding } from './buildings';
@@ -54,6 +55,7 @@ import {
   TotemMemory,
 } from './sim/sim';
 import { EMOTES } from './sim/emotes';
+import { MEAT_SECONDS, running } from './sim/bull';
 import { MUSHROOM_PICK_TIME } from './sim/mushrooms';
 import { prowls } from './sim/wolves';
 import { CROWN_GLINT_EVERY, CROWN_VEIL } from './sim/crown';
@@ -95,7 +97,7 @@ import {
 } from './mapIcons';
 import { priceText } from './shopkeeping';
 import { villages } from './sim/shops';
-import { ballPrompt } from './crystalBall';
+import { mapTablePrompt } from './mapTable';
 import { upkeepPrompt } from './waypoint';
 import { weaponSpec } from './sim/weapons';
 import { ZEPPELIN_HP } from './sim/zeppelin';
@@ -103,6 +105,7 @@ import { ROAD_HALF_WIDTH } from './sim/roads';
 import { RoadPlan } from './roadPlan';
 import {
   isShop,
+  MARK_SECONDS,
   seenByGhosts,
   Shack,
   shackCost,
@@ -125,15 +128,16 @@ type BuildChoice = ShackKind | 'decor' | 'walls';
 const spendOn = (kind: BuildChoice) => (kind === 'decor' ? 'monuments' : kind === 'walls' ? 'building' : shareOf(kind));
 const DECOR_TILE = 0xc2459a;
 const WALL_TILE = 0x7d776b;
-const TOTEM_NAMES: Record<TotemKind, string> = { devil: 'devil totem', angel: 'angel totem', revive: 'revival totem', survival: 'nobility totem', judge: 'judge totem', law: 'law totem' };
+const TOTEM_NAMES: Record<TotemKind, string> = { devil: 'devil totem', angel: 'angel totem', revive: 'revival totem', survival: 'nobility totem', judge: 'judge totem', law: 'law totem', challenge: 'challenge totem' };
 /** What the manual calls the part about each kind of totem. */
-const TOTEM_PLACES: Record<TotemKind, string> = { devil: 'devil', angel: 'angel', revive: 'ghosts', survival: 'nobility', judge: 'revenge', law: 'law' };
+const TOTEM_PLACES: Record<TotemKind, string> = { devil: 'devil', angel: 'angel', revive: 'ghosts', survival: 'nobility', judge: 'revenge', law: 'law', challenge: 'challenge' };
 /** The choices on the totem finding screen, with their key. */
 const SEEK_CHOICES: { kind: SeekKind; key: string; label: string }[] = [
   { kind: 'any', key: '1', label: 'Any totem' },
   { kind: 'devil', key: '2', label: '<span class="devil">Devil</span> totem' },
   { kind: 'angel', key: '3', label: '<span class="angel">Angel</span> totem' },
   { kind: 'survival', key: '5', label: '<span class="survival">Nobility</span> totem' },
+  { kind: 'challenge', key: '6', label: '<span class="challenge">Challenge</span> totem' },
 ];
 /** The places bots get angry at you for joining. */
 const FULL_PLACE: Record<CrowdedPlace, string> = { bloom: 'a full flower bloom', shoot: 'a full pigeon shoot', ball: 'a full keep-up game', crown: 'a full game of telekleptomania' };
@@ -168,6 +172,8 @@ const MAP_LEGEND: [IconId, string][] = [
   ['deer', 'deer you can see'],
   ['cow', 'cattle you can see'],
   ['wolf', 'wolves you can see'],
+  ['bull', 'bull you can see'],
+  ['meat', 'meat of a bull'],
   ['crate', 'crates of goods to trade'],
   ['storm', 'storm'],
   ['contract', 'contract to take'],
@@ -175,6 +181,7 @@ const MAP_LEGEND: [IconId, string][] = [
   ['angel', 'angel totem'],
   ['survival', 'nobility totem'],
   ['law', 'law totem'],
+  ['challenge', 'challenge totem: harder games, more pay'],
   ['revive', 'revival totem (ghosts only)'],
   ['judge', 'judge totem (ghosts only)'],
 ];
@@ -762,6 +769,10 @@ export class Hud {
       prompt = nearQuestTotem.law.foe === me.id ? '<b class="law">Law totem</b>: whoever takes it hunts you' : '<b class="law">Law totem</b>: someone else can hunt your killer';
     else if (totem?.kind === 'angel')
       prompt = `<kbd>E</kbd>: become an <b class="angel">angel</b> for ${fmt(ANGEL_QUEST_SECONDS)} · kill or disarm devils${me.carried ? '' : ' · <span class="warn">you have no weapon</span>'}`;
+    else if (totem?.kind === 'challenge')
+      prompt = `<kbd>E</kbd>: <b class="challenge">challenge the gods</b> for ${fmt(CHALLENGE_SECONDS)} · keep-up, deer and cattle around here get harder, and pay ×${CHALLENGE_PAY}`;
+    else if (nearQuestTotem?.challengeUntil !== undefined && !me.ghost)
+      prompt = `<b class="challenge">The gods are challenged</b>, ${fmt(nearQuestTotem.challengeUntil - sim.time)} left · keep-up, deer and cattle around here pay ×${CHALLENGE_PAY}`;
     else if (nearQuestTotem && !me.ghost && me.quest) prompt = 'Finish your quest first';
     else if (me.ghost) prompt = sim.shopAt(me) && !this.shopOpen() ? '<kbd>E</kbd>: open the market' : reviverPrompt(sim, me);
     else if (!this.shopOpen() && golfPrompt(sim, me, this.view.golfShot)) prompt = golfPrompt(sim, me, this.view.golfShot);
@@ -786,13 +797,13 @@ export class Hud {
       prompt = this.shopOpen() ? '' : sim.shopAt(me) ? '<kbd>E</kbd>: open the market' : `<kbd>E</kbd>: see what the ${shackName(sim.shackAt(me)!.kind)} sells${sim.shackAt(me)!.price === 1 ? '' : ` <small>(${priceText(sim.shackAt(me)!.price)})</small>`}`;
     else if (sim.monumentAt(me) && !sim.servable(me))
       prompt = this.shopOpen() ? '' : `<kbd>E</kbd>: read ${sim.monumentAt(me)!.owner === me.id ? 'your' : `${escapeHtml(sim.monumentAt(me)!.ownerName)}'s`} monument`;
-    else if (sim.ballAt(me) && !sim.servable(me)) prompt = this.shopOpen() || me.scrying !== undefined ? '' : ballPrompt(sim, sim.ballAt(me)!, me);
+    else if (sim.mapTableAt(me) && !sim.servable(me)) prompt = this.shopOpen() || me.readingMap !== undefined ? '' : mapTablePrompt(sim, sim.mapTableAt(me)!, me);
     else if (sim.waypointBy(me) && !sim.servable(me))
       prompt = this.shopOpen() ? '' : upkeepPrompt(sim, sim.waypointBy(me)!, me);
     else if (squarePrompt(sim, me) && !sim.servable(me)) prompt = this.shopOpen() ? '' : squarePrompt(sim, me);
     else if (reviverPrompt(sim, me) && !sim.servable(me)) prompt = this.shopOpen() ? '' : reviverPrompt(sim, me);
     else if (sim.servable(me)) prompt = '<kbd>E</kbd>: get a ball · <kbd>Space</kbd>: jump into it';
-    else if (me.pickTarget !== null) prompt = 'Picking…';
+    else if (me.pickTarget !== null) prompt = sim.cutsMeat(me) ? 'Cutting meat…' : 'Picking…';
     else if (townGate && sim.gateToTurn(me)) {
       this.gate = townGate.id;
       this.more = { page: 'walls', at: 'gates' };
@@ -801,6 +812,7 @@ export class Hud {
       this.more = { page: 'walls', at: 'gates' };
       prompt = `<span class="warn">Closed gate: only for ${escapeHtml(sim.squareOf(townGate.center)?.town ?? 'the town')}</span>`;
     }
+    else if (sim.meatBy(me)) prompt = `Hold <kbd>E</kbd> for ${MEAT_SECONDS} s: cut a piece of meat, <b>+${sim.payAt(me.pos).meat}</b>`;
     else if (sim.pickableMushroom(me)) prompt = `Hold <kbd>E</kbd> for ${MUSHROOM_PICK_TIME} s: pick the mushroom, <b>+${this.pickedMushroomPay()}</b>`;
     else if (sim.growingFlowers().some((f) => sim.canSee(me, f) && dist(f.pos, me.pos) <= 1.6))
       prompt = 'Hold <kbd>E</kbd>: pick';
@@ -888,8 +900,8 @@ export class Hud {
     }
 
     this.drawMinimap();
-    // The whole map: in a crystal ball, or with Tab in debug mode.
-    this.setBigMap(me.scrying !== undefined || (this.tabHeld && this.view.debug));
+    // The whole map: on a map table, or with Tab in debug mode.
+    this.setBigMap(me.readingMap !== undefined || (this.tabHeld && this.view.debug));
     if (this.bigMapOpen) this.drawBigMap();
   }
 
@@ -897,7 +909,7 @@ export class Hud {
     if (open === this.bigMapOpen) return;
     this.bigMapOpen = open;
     $('bigmap-wrap').style.display = open ? 'flex' : 'none';
-    $('map-note').innerHTML = this.me.scrying !== undefined ? 'You look into the crystal ball: <kbd>E</kbd>, <kbd>Esc</kbd> or walking away ends it' : 'Debug mode: everything there is';
+    $('map-note').innerHTML = this.me.readingMap !== undefined ? 'You look at the map table: <kbd>E</kbd>, <kbd>Esc</kbd> or walking away ends it' : 'Debug mode: everything there is';
   }
 
   /** The whole map, north up, sized to fill the screen. */
@@ -907,6 +919,51 @@ export class Hud {
     if (c.width !== size) c.width = c.height = size;
     this.drawMap(c, this.mapMiddle(), 0, this.sim.world.halfZ, 1.8 * (size / 900), this.view.debug);
     this.nameVillages(c, 1.8 * (size / 900));
+    this.drawMarks(c, 1.8 * (size / 900));
+  }
+
+  /** On a map table: who and what was spotted from a watchtower of its town, where that was, fainter the longer ago. */
+  private drawMarks(c: HTMLCanvasElement, k: number) {
+    const { sim, me } = this;
+    const table = sim.shacks.find((s) => s.id === me.readingMap);
+    if (!table) return;
+    const ctx = c.getContext('2d')!;
+    const s = c.width / (sim.world.halfZ * 2);
+    const middle = this.mapMiddle();
+    ctx.textAlign = 'center';
+    ctx.lineJoin = 'round';
+    ctx.font = `bold ${8 * k}px system-ui, sans-serif`;
+    // (Players on top.)
+    for (const m of sim.marksOn(table).sort((a, b) => +(a.kind === 'player') - +(b.kind === 'player'))) {
+      const x = c.width / 2 + (m.pos.x - middle) * s;
+      const y = c.width / 2 + m.pos.z * s;
+      ctx.globalAlpha = Math.max(0.25, 1 - (sim.time - m.at) / MARK_SECONDS);
+      if (m.kind !== 'player') {
+        const icon = m.kind === 'totem' ? m.totem! : m.kind;
+        const [color, size] = m.kind === 'totem' ? [TOTEM_COLORS[m.totem!], 0.95] : m.kind === 'flower' ? [hex(m.color!), 0.6] : [ICON_COLORS[m.kind], m.kind === 'bull' ? 1 : m.kind === 'cow' || m.kind === 'meat' ? 0.55 : 0.75];
+        drawIcon(ctx, ICONS[icon], x, y, size * k, color);
+        continue;
+      }
+      const q = sim.player(m.of);
+      if (!q || q === me) continue;
+      const color = hex(m.bones ? BONE_COLOR : q.color);
+      ctx.fillStyle = color;
+      ctx.strokeStyle = '#fff';
+      ctx.lineWidth = 1.5 * k;
+      ctx.beginPath();
+      ctx.arc(x, y, 4 * k, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      // (No name gives away who a skeleton is.)
+      if (!m.bones) {
+        ctx.strokeStyle = 'rgba(0, 0, 0, 0.75)';
+        ctx.lineWidth = 2.5 * k;
+        ctx.fillStyle = '#fff';
+        ctx.strokeText(q.name, x, y - 7 * k);
+        ctx.fillText(q.name, x, y - 7 * k);
+      }
+    }
+    ctx.globalAlpha = 1;
   }
 
   /** What the whole map has in its middle (east-west): you, but it does not go past the edges of the world. */
@@ -988,6 +1045,8 @@ export class Hud {
       if (own && e.type === 'robbed') this.pop(`⚠ ${escapeHtml(e.text.replace(`${this.me.name} was`, 'You were'))}`, 'threat');
       if (own && e.type === 'karma') this.pop(`☯ ${escapeHtml(e.text.replace(this.me.name, 'You'))}`, 'threat');
       if (own && e.type === 'law') this.pop('⚖ You left your revenge to the law<br><small>Someone else can go after your killer at the law totem here</small>');
+      if (e.type === 'challenge' && e.involves.includes(this.me.id)) this.pop(`⚡ ${escapeHtml(own ? e.text.replace(this.me.name, 'You') : e.text)}`);
+      if (e.type === 'challengeEnd' && e.involves.includes(this.me.id)) this.pop(`⚡ ${escapeHtml(e.text)}`);
       if (own && e.type === 'village') this.pop(`⚔ ${escapeHtml(e.text.replace(`${this.me.name} belongs`, 'You belong'))}`);
       // A pack of devils: you are in it, or it set out close by.
       if (e.type === 'pack' && (e.involves.includes(this.me.id) || (e.at && within(this.me.pos, e.at, PACK_NEWS_RANGE)))) this.pop(`😈 ${escapeHtml(e.text)}`, e.involves.includes(this.me.id) ? '' : 'threat');
@@ -1246,7 +1305,7 @@ export class Hud {
 
   /**
    * Terrain, game spots, totems, flowers you can see and yourself, around (cx, cz). Marks are scaled by k. Where other players are
-   * is not on the map, whatever you know about them, nor in a crystal ball: only in debug mode. `all`: also what you cannot see, or
+   * is not on the map, whatever you know about them, nor on a map table (but see drawMarks): only in debug mode. `all`: also what you cannot see, or
    * could not as a ghost or alive.
    */
   private drawMap(c: HTMLCanvasElement, cx: number, cz: number, range: number, k: number, all = false) {
@@ -1411,6 +1470,16 @@ export class Hud {
       if (ghostOnly(t.kind) && !me.ghost && !all) continue; // the ghost world's: the living do not see them
       const live = sim.totems.find((x) => x.id === id);
       ctx.globalAlpha = all || (live && sim.canSeeTotem(me, live)) ? 1 : 0.6;
+      // How far a challenge reaches.
+      if (live?.challengeUntil !== undefined) {
+        ctx.strokeStyle = TOTEM_COLORS.challenge;
+        ctx.lineWidth = 2 * k;
+        ctx.setLineDash([6 * k, 4 * k]);
+        ctx.beginPath();
+        ctx.arc(tx(t.pos.x), tz(t.pos.z), CHALLENGE_RANGE * s, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
       drawIcon(ctx, ICONS[t.kind], tx(t.pos.x), tz(t.pos.z), 0.95 * k, TOTEM_COLORS[t.kind]);
       ctx.globalAlpha = 1;
     }
@@ -1520,6 +1589,14 @@ export class Hud {
     for (const w of sim.wolves) {
       if (!prowls(w) || !(this.view.debug || sim.noticesCow(me, w))) continue;
       drawIcon(ctx, ICONS.wolf, tx(w.pos.x), tz(w.pos.z), 0.7 * k, ICON_COLORS.wolf);
+    }
+    for (const b of sim.bulls) {
+      if (!running(b) || !(this.view.debug || sim.noticesCow(me, b))) continue;
+      drawIcon(ctx, ICONS.bull, tx(b.pos.x), tz(b.pos.z), k, ICON_COLORS.bull);
+    }
+    for (const m of sim.meats) {
+      if (!this.view.debug && dist(me.pos, m.pos) > 45) continue;
+      drawIcon(ctx, ICONS.meat, tx(m.pos.x), tz(m.pos.z), 0.55 * k, ICON_COLORS.meat);
     }
     for (const f of sim.growingFlowers()) {
       if (!all && !sim.canSee(me, f)) continue;

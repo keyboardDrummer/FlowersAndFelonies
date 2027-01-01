@@ -3,15 +3,20 @@ import { hasShield } from '../weapons';
 import { CROWN_SNEAK, CROWN_SPEED } from '../crown';
 import {
   bootSpec,
+  GLIDE_STOP_LOSS,
+  glides,
+  LEAGUE_RAMP,
+  LEAGUE_START,
+  LEAGUE_TOP,
+  LEAGUE_TURN_LOSS,
   PLAIN_REGEN,
   QUIET_COST,
   QUIET_REGEN,
   RUNNER_REGEN,
+  SKATE_FADE,
   SKATE_RAMP,
   SKATE_START,
-  SKATE_STOP_LOSS,
   SKATE_TOP,
-  SKATE_TURN_LOSS,
   sprintBootRegen,
   staminaShare,
   WINDED_SPEED,
@@ -86,10 +91,10 @@ export class MovementRules extends OnSim {
     return p.boots === 'sprint' && !p.ghost && !p.sprinting && p.stamina < staminaCap(p);
   }
 
-  /** Going faster than a walk, sprinting, on skates or driving a bike: it tramples flowers and scares pigeons. */
+  /** Going faster than a walk, sprinting, at speed on skates or in seven-league boots, or driving a bike: it tramples flowers and scares pigeons. */
   isRushing(this: Sim, p: Player): boolean {
     if (p.ride) return p.ride.seat === 'driver' && p.ride.phase !== 'on' && len(p.vel) > WALK_SPEED + 0.3;
-    return p.sprinting || (p.boots === 'skates' && !p.ghost && len(p.vel) > WALK_SPEED + 0.3);
+    return p.sprinting || (glides(p.boots) && !p.ghost && len(p.vel) > WALK_SPEED + 0.3);
   }
 
   stepPlayer(this: Sim, p: Player, dt: number) {
@@ -138,9 +143,9 @@ export class MovementRules extends OnSim {
     if (input.wall) this.buildWall(p, input.wall);
     if (input.unwall !== undefined) this.takeDownWall(p, input.unwall);
     if (input.turnGate !== undefined) this.turnGate(p, input.turnGate);
-    this.stepScry(p);
-    if (input.scry) this.scry(p, input.scry);
-    if (input.stopScry) delete p.scrying;
+    this.stepMapLook(p);
+    if (input.readMap) this.readMap(p, input.readMap);
+    if (input.stopMap) delete p.readingMap;
     if (input.say) this.say(p, input.say);
     if (input.guild) this.orderGuild(p, input.guild);
     if (input.setReviver) this.setReviver(p, input.setReviver);
@@ -180,7 +185,9 @@ export class MovementRules extends OnSim {
     // A weapon on the ground goes first, but walking over one does not break off a theft under way.
     const crown = interact && !totem && !field && !tee ? this.takeableCrown(p) : undefined;
     const drop = interact && !tee && !crown && !p.steal && !this.robbing.has(p.id) && !this.grabbing.has(p.id) ? this.grabbable(p) : undefined;
-    const stealing = interact && !tee && !crown && !drop && !totem && !field && p.pickTarget === null && this.steal(p);
+    // (With meat at hand nobody means to steal.)
+    const meat = interact && !tee && !crown && !drop && !totem && !field ? this.meatBy(p) : undefined;
+    const stealing = interact && !meat && !tee && !crown && !drop && !totem && !field && p.pickTarget === null && this.steal(p);
     if (!stealing) p.steal = null;
     const warping = this.teleport(p, interact && !tee && !crown && !drop && !totem && !field && !stealing, dt);
     if (tee) {
@@ -194,8 +201,9 @@ export class MovementRules extends OnSim {
     } else if (field) {
       this.serve(field, p);
     } else if (interact && !p.ghost && !p.ride && !stealing && !warping) {
-      const mushroom = this.pickableMushroom(p);
-      if (mushroom) this.pickMushroom(p, mushroom, dt);
+      const mushroom = meat ? undefined : this.pickableMushroom(p);
+      if (meat) this.cutMeat(p, meat, dt);
+      else if (mushroom) this.pickMushroom(p, mushroom, dt);
       else this.pick(p, dt);
     } else {
       p.pickTarget = null;
@@ -224,8 +232,8 @@ export class MovementRules extends OnSim {
     p.sneaking = !!input.sneak && !p.ghost && p.kite === null && p.quest?.kind !== 'survival'; // (nobles do not sneak)
     // (A crate is too heavy to run or skate with.)
     const loaded = p.crate !== null;
-    const skating = p.boots === 'skates' && !p.ghost && !loaded;
-    p.sprinting = input.sprint && !skating && !loaded && p.kite === null && !p.sneaking && moving && !p.exhausted && p.stamina > 0 && !p.ghost;
+    const gliding = glides(p.boots) && !p.ghost && !loaded;
+    p.sprinting = input.sprint && !gliding && !loaded && p.kite === null && !p.sneaking && moving && !p.exhausted && p.stamina > 0 && !p.ghost;
     // Quiet boots: sneaking goes at walking speed, for as long as the stamina lasts.
     const quiet = p.boots === 'quiet' && p.sneaking && moving && !p.exhausted && p.stamina > 0 && p.pickTarget === null;
     if (p.sprinting || quiet) {
@@ -239,7 +247,7 @@ export class MovementRules extends OnSim {
     } else if (p.boots === 'quiet') {
       if (!p.sneaking) p.stamina = Math.min(max, p.stamina + QUIET_REGEN * dt);
     } else if (!moving) {
-      // Plain shoes, runner boots and skates: stamina comes back only while standing still.
+      // Plain shoes, runner boots, skates and seven-league boots: stamina comes back only while standing still.
       p.stamina = Math.min(max, p.stamina + (p.boots === 'plain' ? PLAIN_REGEN : RUNNER_REGEN) * dt);
     }
     // Picking means crouching: slow walk only. Swinging and drawing slow you too, and a raised shield more.
@@ -247,17 +255,22 @@ export class MovementRules extends OnSim {
     let speed = picking ? 1.2 : p.sprinting ? sprintSpeed(p.skills) : p.sneaking && !quiet && !p.crown ? WALK_SPEED * SNEAK_SPEED : WALK_SPEED;
     if (p.bones && !p.sneaking) speed = BONE_SPEED;
     if (this.isWinded(p)) speed = Math.min(speed, WALK_SPEED * WINDED_SPEED);
-    if (skating) {
-      // Speed builds going straight, and turning (or stopping) loses it.
-      if (moving && !picking && !p.sneaking) {
+    if (gliding) {
+      const skates = p.boots === 'skates';
+      if (!moving || picking || p.sneaking) {
+        p.glide = Math.max(0, p.glide - GLIDE_STOP_LOSS * dt);
+      } else if (skates) {
+        // Speed builds on a road, whichever way it bends, and is lost off it (not at once: cutting a corner costs little).
+        p.glide = this.roads.on(p.pos) ? Math.min(1, p.glide + dt / SKATE_RAMP) : Math.max(0, p.glide - dt / SKATE_FADE);
+      } else {
+        // Speed builds going straight, and turning loses it.
         const dir = heading(move);
         const turn = Math.abs(angleDiff(dir, p.glideDir));
         p.glideDir = dir;
-        p.glide = Math.max(0, Math.min(1, p.glide + dt / SKATE_RAMP - turn * SKATE_TURN_LOSS));
-      } else {
-        p.glide = Math.max(0, p.glide - SKATE_STOP_LOSS * dt);
+        p.glide = Math.max(0, Math.min(1, p.glide + dt / LEAGUE_RAMP - turn * LEAGUE_TURN_LOSS));
       }
-      if (!picking && !p.sneaking) speed = WALK_SPEED * (SKATE_START + (SKATE_TOP - SKATE_START) * p.glide);
+      const [start, top] = skates ? [SKATE_START, SKATE_TOP] : [LEAGUE_START, LEAGUE_TOP];
+      if (!picking && !p.sneaking) speed = WALK_SPEED * (start + (top - start) * p.glide);
     }
     if (p.action) speed *= p.action.kind === 'block' ? SHIELD_SPEED : p.action.kind === 'golf' ? 0 : 0.5;
     // Walking (or sprinting) backwards, against the way you face, is a little slower.

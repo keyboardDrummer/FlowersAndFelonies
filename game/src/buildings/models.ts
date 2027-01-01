@@ -6,7 +6,7 @@ import { bowyerModel } from './bowyer.model';
 import { SHACK_HP } from './building';
 import { cobblerModel } from './cobbler.model';
 import { revivalTotemModel } from './revivalTotem.model';
-import { crystalBallModel } from './crystalBall.model';
+import { mapTableModel } from './mapTable.model';
 import { hovelModel } from './hovel.model';
 import { ShackKind, shackSpec } from './index';
 import { marketModel } from './market.model';
@@ -32,7 +32,7 @@ import { waypointModel } from './waypoint.model';
  */
 export const MODELS: Record<ShackKind, BuildingModel> = {
   boots: cobblerModel,
-  crystal: crystalBallModel,
+  crystal: mapTableModel,
   reviver: revivalTotemModel,
   fun: marketModel,
   hovel: hovelModel,

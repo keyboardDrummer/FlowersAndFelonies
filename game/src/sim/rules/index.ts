@@ -14,12 +14,14 @@
  */
 import { BikeRules } from './bikes';
 import { BoneRules } from './bones';
+import { BullRules } from './bulls';
 import { CattleRules } from './cattle';
+import { ChallengeRules } from './challenges';
 import { CombatRules } from './combat';
 import { ContractRules } from './contracts';
 import { CrateRules } from './crates';
 import { CrownRules } from './crowns';
-import { CrystalBallRules } from './crystalBalls';
+import { MapTableRules } from './mapTables';
 import { DecorRules } from './decorations';
 import { DuelRules } from './duels';
 import { FlowerRules } from './flowers';
@@ -60,12 +62,14 @@ import type { Sim } from '../sim';
 
 export * from './bikes';
 export * from './bones';
+export * from './bulls';
 export * from './cattle';
+export * from './challenges';
 export * from './combat';
 export * from './contracts';
 export * from './crates';
 export * from './crowns';
-export * from './crystalBalls';
+export * from './mapTables';
 export * from './decorations';
 export * from './duels';
 export * from './flowers';
@@ -107,12 +111,14 @@ export * from './zeppelins';
 export const RULES = [
   BikeRules,
   BoneRules,
+  BullRules,
   CattleRules,
+  ChallengeRules,
   CombatRules,
   ContractRules,
   CrateRules,
   CrownRules,
-  CrystalBallRules,
+  MapTableRules,
   DecorRules,
   DuelRules,
   FlowerRules,
@@ -155,12 +161,14 @@ export const RULES = [
 export interface AllRules
   extends BikeRules,
     BoneRules,
+    BullRules,
     CattleRules,
+    ChallengeRules,
     CombatRules,
     ContractRules,
     CrateRules,
     CrownRules,
-    CrystalBallRules,
+    MapTableRules,
     DecorRules,
     DuelRules,
     FlowerRules,

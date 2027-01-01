@@ -44,7 +44,7 @@ Together with how players relate to each other, this gives five types of games:
 | Type | What it is | Examples |
 | --- | --- | --- |
 | Solo safe | You play for yourself, against the clock. Others can play alongside, but you do not need them | Flower hunt, pigeon shoot |
-| Cooperative safe | Everyone in the game gains by playing well together | Keep-up. Herding: deer outrun anyone they notice, but three players around them can get close enough to kill them (alone it takes sneaking up while they have their backs to you), and everyone who helped is paid. Cattle drive: a big herd crosses the land for a few minutes, and a guild that sees it in time and holds the line around it can bring it to a stable |
+| Cooperative safe | Everyone in the game gains by playing well together | Keep-up. Bull chases: pairs on bikes, one rides and one shoots, keep up with a bull that stampedes across the land. The bigger it is, the more pairs have to shoot at once, and there is meat for each of them. Herding: deer outrun anyone they notice, but three players around them can get close enough to kill them (alone it takes sneaking up while they have their backs to you), and everyone who helped is paid. Cattle drive: a big herd crosses the land for a few minutes, and a guild that sees it in time and holds the line around it can bring it to a stable |
 | Cooperative dangerous | Everyone gains by playing well together, and dies when they do not | Wolves that come for the stable of a town (proposed). A wolf that has you can only be taken off by someone else, a kill pays everyone around, and a closed wall around the town stops them altogether |
 | Competitive safe | Players compete, and losing only costs you the win | Golf: everyone plays their own ball to the same flag at the same time, and the first in the hole wins. Mushrooms: hidden near trees, and worth more and more until they burst. Whoever finds one chooses between picking it now and letting it ripen, while others may find it too |
 | Competitive risky | Players take things from each other | Pickpocketing. Trade: bringing a crate of goods from one town to another, while anyone can make you drop it and be paid instead. Telekleptomania (it was hide and seek): one player sneaks around with a magnet that pulls the coins out of everyone's pockets, faster the closer they are, and whoever catches them takes the magnet and all they stole. No new coins (decided) |
@@ -92,10 +92,18 @@ Decided (2026-12-27): towns trade goods, to give roads and villages a reason to 
 - **Supply and demand.** Decided (2026-12-31): the hovels of a town make its goods, and a crate appears only when another town at the end of a road wants it. So a town with many neighbors has work for many hovels, and a town with few has not.
 - **Big and small towns.** Decided (2026-12-31): a big town pays only when smaller ones surround it. Nothing forbids a big town elsewhere: its extra hovels have no work, and only cost upkeep. For this the world is an island, so that some places are more central than others.
 - **The towns of the Meadows.** Decided (2026-12-31): one town about in the middle, and three to five around it. The map may be bigger and have more players for that.
-- **Distance.** Decided (2026-12-31): from one town to the next takes at least 30 seconds on foot, along a road. So far this goes for the Meadows and Frozen Hell.
+- **Distance.** Decided (2026-12-31): from one town to the next takes at least 30 seconds on foot, along a road. Decided (2027-01-01): this goes for every zone, and bots plan their towns in the same way everywhere.
 - **What is in a crate** is only a name.
 - **Bots do not rob in the Meadows.** That is left to humans.
 - **Wagons.** Decided (2026-12-31): a player drives one, and it carries several crates at once. It does not drive by itself. It is no faster than walking, so that a bandit can catch it (proposed), and it has a seat for a guard.
+
+## Challenging the gods
+
+Decided (2027-01-01): players can make cooperative games harder, and then those pay more. They do it at a totem, for the area around it. There are two
+difficulties for now: the usual one, and the harder one.
+
+- **Harder means more teamwork** (proposed): every game takes one more player, or a tighter line, rather than only quicker hands.
+- **Friends cannot be paid for a hard game and play an easy one** (proposed): what counts is where the hard part happens, see `game/README.md`.
 
 ## Measuring the type of a game
 
@@ -162,7 +170,7 @@ So Midland is a desert in autumn, and a cooperative dangerous zone is a jungle i
 
 **What is in a zone follows from its place**:
 
-- *Cooperative*: keep-up, herding, and in the Meadows cattle. Bots attack nobody. *Competitive*: golf and mushrooms, and where there is something to lose also coin magnets, nobles and devils; no keep-up or herding. *Mixed*: some of both. Flowers and pigeons are everywhere.
+- *Cooperative*: keep-up, herding, and in the Meadows cattle and bull chases. Bots attack nobody. *Competitive*: golf and mushrooms, and where there is something to lose also coin magnets, nobles and devils; no keep-up or herding. *Mixed*: some of both. Flowers and pigeons are everywhere.
 - *Safe*: nothing takes what you have: no lightning, no thieves, no coin magnets, no totems that ask you to kill, and bots attack nobody. New players start in the Meadows.
 - *Dangerous together*: if players do not threaten each other, something else must. That is the lightning: it kills and burns shops, and it takes a team with kites to pull a big storm off a town. Wolves are the other: they come for a town with a stable and for anyone they meet, and it takes a team with weapons, or a closed wall, to stop them.
 

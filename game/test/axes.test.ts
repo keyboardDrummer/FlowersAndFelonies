@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { lookOf } from '../src/render/zoneLooks';
+import { MUSHROOM_DELAY, MUSHROOM_SECONDS } from '../src/sim/mushrooms';
 import { Sim } from '../src/sim/sim';
 import { World } from '../src/sim/world';
 import {
@@ -28,8 +29,8 @@ describe('the nine zones', () => {
 
   it('cooperative zones have only games to play together or alone, and competitive ones none to play together', () => {
     for (const z of ZONES) {
-      const { ballFields = 0, herds = 0, droves = 0, golf = 0, mushrooms = 0, crowns = 0 } = z.games;
-      const [together, against] = [ballFields + herds + droves, golf + mushrooms + crowns + (z.totems.devil ?? 0) + (z.totems.survival ?? 0)];
+      const { ballFields = 0, herds = 0, droves = 0, bulls = 0, wolves = 0, golf = 0, mushrooms = 0, crowns = 0 } = z.games;
+      const [together, against] = [ballFields + herds + droves + bulls + Math.sign(wolves), golf + mushrooms + crowns + (z.totems.devil ?? 0) + (z.totems.survival ?? 0)];
       if (z.play === 'cooperative') expect([together > 0, against, z.botsFight]).toEqual([true, 0, false]);
       if (z.play === 'competitive') expect([together, against > 0]).toEqual([0, true]);
       if (z.play === 'mixed') expect([together > 0, against > 0]).toEqual([true, true]);
@@ -44,6 +45,10 @@ describe('the nine zones', () => {
       expect(!!lookOf(z).lava).toBe(z.risk === 'dangerous');
       expect(!!lookOf(z).layers).toBe(z.risk === 'mixed');
     }
+  });
+
+  it('never ask for more mushrooms than can be there at a time', () => {
+    for (const z of ZONES) expect(z.games.mushrooms ?? 0).toBeLessThanOrEqual(MUSHROOM_SECONDS / MUSHROOM_DELAY);
   });
 
   it('pay by how dangerous they are, whoever you play with or against', () => {

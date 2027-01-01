@@ -1,7 +1,10 @@
 /**
- * Lookouts on watchtowers: up on the deck, looking through the binoculars, and blowing the horn (the numbers are in
+ * Lookouts on watchtowers: up on the deck, looking through the binoculars, marking what they see there
+ * on the map tables of the town, and blowing the horn (the numbers are in
  * ../../buildings/watchtower.ts). Who is on a tower is kept with the players, as for a zeppelin (Player.ride).
  */
+import { running } from '../bull';
+import { alive } from '../herding';
 import type { Ride } from '../bike';
 import {
   add,
@@ -18,6 +21,7 @@ import {
 import {
   FLARE_SECONDS,
   HORN_EVERY,
+  MARK_SECONDS,
   Shack,
   SPY_HALF,
   SPY_RANGE,
@@ -26,8 +30,10 @@ import {
   TOWER_REACH,
 } from '../shacks';
 import type { Sim } from '../sim';
+import { townAt } from '../shops';
 import { OnSim } from './onSim';
-import type { Player, PlayerInput } from './types';
+import { isTotemKind } from './totems';
+import type { Player, PlayerInput, TotemKind } from './types';
 
 /** Where a lookout pointed when they blew the horn. It stays where it is: what was seen there may walk on. */
 export interface Flare {
@@ -41,18 +47,47 @@ export interface Flare {
   until: number;
 }
 
+/** What lookouts mark: players, and the games that a map shows only to who sees them. */
+export const MARKED = ['player', 'flower', 'deer', 'cow', 'bull', 'meat', 'mushroom', 'totem'] as const;
+/** Someone or something a lookout saw, for the map tables of the town by the tower. It stays where it was last seen. */
+export interface Mark {
+  id: number;
+  kind: (typeof MARKED)[number];
+  /** Its id, among those of its kind. */
+  of: number;
+  /** The town square (id) of that town. */
+  town: number;
+  pos: Vec2;
+  /** When it was last seen there. */
+  at: number;
+  /** A player who was a skeleton then: nobody can tell who that is. */
+  bones?: true;
+  /** The color of a flower, and the kind of a totem. */
+  color?: number;
+  totem?: TotemKind;
+}
+type Sight = Pick<Mark, 'kind' | 'of' | 'pos' | 'bones' | 'color' | 'totem'>;
+/** How often it is checked what the lookouts see (seconds). */
+const MARK_EVERY = 0.5;
+/** The eyes of a lookout are this far above the deck, and this far up is the middle of who they look at (meters). */
+const LOOKOUT_EYES = 1.6;
+const BODY_MIDDLE = 1.1;
+
 /** What the ride of someone on a tower has for a vehicle: bikes and zeppelins have ids above 0. */
 export const towerRide = (s: Pick<Shack, 'id'>) => -s.id;
 
 export class LookoutRules extends OnSim {
   static readonly lists = {
     flares: 'shared',
+    marks: 'shared',
   } as const;
   static readonly mends = {
     flares: (x: Partial<Flare>): Flare | undefined => (isPos(x.pos) && isPos(x.from) && [x.id, x.tower, x.at, x.until].every(Number.isFinite) ? (x as Flare) : undefined),
+    marks: (x: Partial<Mark>): Mark | undefined => (isPos(x.pos) && [x.id, x.of, x.town, x.at].every(Number.isFinite) && MARKED.includes(x.kind!) && (x.kind !== 'totem' || isTotemKind(x.totem)) ? (x as Mark) : undefined),
   };
   static readonly ids = {
     nextFlareId: (sim: Sim) => sim.flares.map((f) => f.id),
+    nextMarkId: (sim: Sim) => sim.marks.map((m) => m.id),
   };
   static readonly orders = {
     spy: (x: unknown) => (typeof x === 'boolean' ? x : undefined),
@@ -64,6 +99,9 @@ export class LookoutRules extends OnSim {
 
   readonly flares: Flare[] = [];
   nextFlareId = 1;
+  readonly marks: Mark[] = [];
+  nextMarkId = 1;
+  markCheckAt = 0;
 
   /** The watchtower a player is on, or on the ladder of. */
   towerOf(this: Sim, p: Player): Shack | undefined {
@@ -134,6 +172,89 @@ export class LookoutRules extends OnSim {
   spies(this: Sim, p: Player, at: Vec2): boolean {
     if (!p.ride?.spying) return false;
     return within(p.pos, at, SPY_RANGE) && Math.abs(angleDiff(heading(sub(at, p.pos)), p.facing)) <= SPY_HALF;
+  }
+
+  /** Whether a lookout sees another player through the binoculars: not behind a tree, rock or hill, nor one who sneaks unseen. */
+  spiesPlayer(this: Sim, p: Player, q: Player): boolean {
+    if (q === p || q.ghost || this.shareRide(p, q) || !this.spies(p, q.pos) || !this.canSeePlayer(p, q)) return false;
+    return this.clearView(p.pos, this.footing(p) + LOOKOUT_EYES, q.pos, this.footing(q) + BODY_MIDDLE);
+  }
+
+  /** Whether no crown of a tree, boulder or hill is between two points. (Crowns as in World.perchSpot, a bit smaller: one sees past their edge.) */
+  clearView(this: Sim, from: Vec2, fromY: number, to: Vec2, toY: number): boolean {
+    const w = this.world;
+    const d = sub(to, from);
+    const flat = Math.hypot(d.x, d.z);
+    const rise = toY - fromY;
+    for (let m = 2; m < flat - 1; m += 2) {
+      const k = m / flat;
+      if (w.terrainAt(from.x + d.x * k, from.z + d.z * k) > fromY + rise * k) return false;
+    }
+    const all = flat * flat + rise * rise;
+    // (How high the ground is there is worked out only for what stands in the way.)
+    const hides = (c: Vec2, up: number, r: number) => {
+      const [x, z] = [c.x - from.x, c.z - from.z];
+      if (Math.abs(x * d.z - z * d.x) > r * flat) return false;
+      const y = w.terrainAt(c.x, c.z) + up - fromY;
+      const k = Math.max(0, Math.min(1, (x * d.x + z * d.z + y * rise) / all));
+      return (x - d.x * k) ** 2 + (z - d.z * k) ** 2 + (y - rise * k) ** 2 < r * r;
+    };
+    for (const t of w.trees) {
+      const r = t.height * (t.blossom ? 0.42 : 0.38);
+      if (hides(t.pos, t.height * 0.45 + r * 0.7, r * 0.85)) return false;
+    }
+    return !w.boulders.some((b) => hides(b.pos, b.height * 0.4, b.radius * 0.8));
+  }
+
+  /** All that a lookout sees through the binoculars and that belongs on the map. */
+  spied(this: Sim, p: Player): Sight[] {
+    const eyes = this.footing(p) + LOOKOUT_EYES;
+    const clear = (x: { pos: Vec2 }, up: number) => this.spies(p, x.pos) && this.clearView(p.pos, eyes, x.pos, this.world.groundAt(x.pos) + up);
+    return [
+      ...this.players.filter((q) => this.spiesPlayer(p, q)).map((q): Sight => ({ kind: 'player', of: q.id, pos: q.pos, ...(q.bones ? { bones: true } : {}) })),
+      ...this.flowers.filter((f) => this.canSee(p, f) && clear(f, 0.5)).map((f): Sight => ({ kind: 'flower', of: f.id, pos: f.pos, color: f.color })),
+      ...this.deer.filter((d) => alive(d) && clear(d, 0.8)).map((d): Sight => ({ kind: 'deer', of: d.id, pos: d.pos })),
+      ...this.cattle.filter((c) => c.state !== 'dead' && clear(c, 1)).map((c): Sight => ({ kind: 'cow', of: c.id, pos: c.pos })),
+      ...this.bulls.filter((b) => running(b) && clear(b, 1)).map((b): Sight => ({ kind: 'bull', of: b.id, pos: b.pos })),
+      ...this.meats.filter((m) => clear(m, 0.3)).map((m): Sight => ({ kind: 'meat', of: m.id, pos: m.pos })),
+      ...this.mushrooms.filter((m) => this.canSeeMushroom(p, m) && clear(m, 0.3)).map((m): Sight => ({ kind: 'mushroom', of: m.id, pos: m.pos })),
+      ...this.totems.filter((t) => this.canSeeTotem(p, t) && clear(t, 1.5)).map((t): Sight => ({ kind: 'totem', of: t.id, pos: t.pos, totem: t.kind })),
+    ];
+  }
+
+  /** Lookouts mark what they see for the town by their tower, and marks go out in time. */
+  stepMarks(this: Sim) {
+    if (this.time < this.markCheckAt) return;
+    this.markCheckAt = this.time + MARK_EVERY;
+    for (const p of this.players) {
+      const tower = p.ride?.spying ? this.towerOf(p) : undefined;
+      const town = tower && this.watchedTown(tower.pos);
+      if (!town) continue;
+      for (const x of this.spied(p)) {
+        const old = this.marks.findIndex((m) => m.kind === x.kind && m.of === x.of && m.town === town.id);
+        const mark: Mark = { ...x, id: old < 0 ? this.nextMarkId++ : this.marks[old].id, town: town.id, pos: { ...x.pos }, at: this.time };
+        if (old < 0) this.marks.push(mark);
+        else this.marks[old] = mark;
+      }
+    }
+    for (let i = this.marks.length - 1; i >= 0; i--) {
+      const m = this.marks[i];
+      if (this.time >= m.at + MARK_SECONDS || (m.kind === 'player' && !this.player(m.of))) this.marks.splice(i, 1);
+    }
+  }
+
+  /** What is marked on a map table: whoever and whatever was spotted from a watchtower of the town it is in. */
+  marksOn(this: Sim, table: Shack): Mark[] {
+    const town = townAt(this.shacks, table.pos);
+    return town ? this.marks.filter((m) => m.town === town.id) : [];
+  }
+
+  /** How much a lookout sees now and marks; undefined when there is no map table in a town by the tower to show them. */
+  marking(this: Sim, p: Player): number | undefined {
+    const tower = this.towerOf(p);
+    const town = tower && this.watchedTown(tower.pos);
+    if (!town || !this.shacks.some((s) => s.kind === 'crystal' && townAt(this.shacks, s.pos) === town)) return undefined;
+    return this.marks.filter((m) => m.town === town.id && this.time - m.at <= MARK_EVERY * 2 && this.spies(p, m.pos)).length;
   }
 
   stepFlares(this: Sim) {

@@ -29,6 +29,7 @@ import { balanceBots, playersIn } from './sim/roster';
 import { isValidBuild, SeekKind, Skills } from './sim/skills';
 import { isSecret } from './secrets';
 import { sanitizeWardrobe, Wardrobe } from './sim/cosmetics';
+import { BULL_SPEED } from './sim/bull';
 import { COW_BOLTS } from './sim/cattle';
 import { DEER_SPEED } from './sim/herding';
 import { WOLF_CHASES } from './sim/wolves';
@@ -64,7 +65,7 @@ import {
   SWITCH_FACTOR,
 } from './quality';
 
-const SEEK_KINDS: SeekKind[] = ['any', 'devil', 'angel', 'revive', 'survival', 'judge'];
+const SEEK_KINDS: SeekKind[] = ['any', 'devil', 'angel', 'revive', 'survival', 'judge', 'challenge'];
 
 /**
  * Multiplayer, hosted in a browser.
@@ -799,6 +800,7 @@ export class Guest {
   private readonly deerTargets = new Map<number, Vec2>();
   private readonly cowTargets = new Map<number, Vec2>();
   private readonly wolfTargets = new Map<number, Vec2>();
+  private readonly bullTargets = new Map<number, Vec2>();
   private readonly zeppelinTargets = new Map<number, { pos: Vec2; y: number }>();
   /**
    * Our own jump is drawn the moment we press Space, not a round trip later: the host's
@@ -987,6 +989,10 @@ export class Guest {
     this.wolfTargets.clear();
     for (const w of s.wolves ?? []) this.wolfTargets.set(w.id, { ...w.pos });
     sim.wolves.splice(0, sim.wolves.length, ...(s.wolves ?? []).map((w) => ({ ...w, pos: { ...(drawnWolves.get(w.id) ?? w.pos) } })));
+    const drawnBulls = new Map(sim.bulls.map((b) => [b.id, b.pos]));
+    this.bullTargets.clear();
+    for (const b of s.bulls ?? []) this.bullTargets.set(b.id, { ...b.pos });
+    sim.bulls.splice(0, sim.bulls.length, ...(s.bulls ?? []).map((b) => ({ ...b, pos: { ...(drawnBulls.get(b.id) ?? b.pos) } })));
     const ids = new Set(s.players.map((p) => p.id));
     for (let i = sim.players.length - 1; i >= 0; i--) if (!ids.has(sim.players[i].id)) sim.players.splice(i, 1);
     for (const ps of s.players) {
@@ -1079,6 +1085,15 @@ export class Guest {
       const k = dist(w.pos, on) > WOLF_CHASES ? 1 : Math.min(1, dt * 15);
       w.pos = onMap(v(w.pos.x + (on.x - w.pos.x) * k, w.pos.z + (on.z - w.pos.z) * k));
     }
+    // And bulls.
+    for (const b of sim.bulls) {
+      const t = this.bullTargets.get(b.id);
+      if (!t) continue;
+      const on = onMap(v(t.x + b.vel.x * dt, t.z + b.vel.z * dt));
+      this.bullTargets.set(b.id, on);
+      const k = dist(b.pos, on) > BULL_SPEED ? 1 : Math.min(1, dt * 15);
+      b.pos = onMap(v(b.pos.x + (on.x - b.pos.x) * k, b.pos.z + (on.z - b.pos.z) * k));
+    }
     // Zeppelins too.
     for (const z of sim.zeppelins) {
       const t = this.zeppelinTargets.get(z.id);
@@ -1125,6 +1140,10 @@ export class Guest {
     for (const w of sim.wolves) {
       const t = this.wolfTargets.get(w.id);
       if (t) w.pos = { ...t };
+    }
+    for (const b of sim.bulls) {
+      const t = this.bullTargets.get(b.id);
+      if (t) b.pos = { ...t };
     }
     for (const z of sim.zeppelins) {
       const t = this.zeppelinTargets.get(z.id);

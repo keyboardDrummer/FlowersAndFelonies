@@ -196,11 +196,12 @@ export function parseSave(text: string): WorldSave {
  * What belongs together: if a save lacks part of it, or something in it, all of it stays as in a new game. `own` is what players
  * made or have: that is never thrown away, only what no longer exists (see MENDS).
  */
-const GROUPS: Record<ListName, 'own' | 'arenas' | 'cattle' | 'chats' | 'curses' | 'deer' | 'flowers' | 'golf' | 'loose' | 'storms' | 'totems' | 'wolves'> = {
+const GROUPS: Record<ListName, 'own' | 'arenas' | 'bulls' | 'cattle' | 'chats' | 'curses' | 'deer' | 'flowers' | 'golf' | 'loose' | 'storms' | 'totems' | 'wolves'> = {
   absent: 'own',
   arrows: 'loose',
   bikes: 'own',
   blooms: 'flowers',
+  bulls: 'bulls',
   cattle: 'cattle',
   chats: 'chats',
   contracts: 'own',
@@ -219,6 +220,8 @@ const GROUPS: Record<ListName, 'own' | 'arenas' | 'cattle' | 'chats' | 'curses' 
   golfBalls: 'golf',
   golfCourses: 'golf',
   guilds: 'own',
+  marks: 'loose',
+  meats: 'bulls',
   mushrooms: 'flowers',
   pigeons: 'arenas',
   pyramids: 'own',
@@ -329,7 +332,7 @@ const WRAPPED_SQUARE = 320;
 /** What its squares were from west to east, while it was one row of them. */
 const ROW: ZoneId[] = ['start', 'average', 'warzone', 'average'];
 
-/** Moves everything in a mixed world from when it was one row of zones (and before that wrapped around) to where its square is now. (Games, totems and the like come anew: the land is new. So do the storms: the Meadows have none any more.) */
+/** Moves everything in a mixed world from when it was one row of zones (and before that wrapped around) to where its square is now. (Games, totems and the like come anew: the land is new. So do cattle and bulls, and the storms: the Meadows have none any more.) */
 function moveSquares(state: SavedState, wrapped: boolean) {
   const size = 2 * MIXED.halfSize!;
   const now = (k: number) => MIXED.strips!.findIndex((z) => z.id === ROW[k]);
@@ -353,6 +356,8 @@ function moveSquares(state: SavedState, wrapped: boolean) {
     zeppelins: ['pos'],
   };
   delete state.storms;
+  // (When the next herd, bull and mushroom come is kept by the number of the square.)
+  if (isThing(state.kept)) for (const k of ['bullAt', 'droveAt', 'nextMushroomAt']) delete state.kept[k];
   for (const [list, keys] of Object.entries(places)) for (const x of things(state[list as ListName])) for (const k of keys) move(x[k]);
   for (const p of [...things(state.players), ...things(state.members).map((m) => m.player)]) if (isThing(p)) move(p.pos);
   for (const x of [...things(state.curses), ...Object.values(state.bots ?? {})] as { strip?: number; home?: number }[]) {

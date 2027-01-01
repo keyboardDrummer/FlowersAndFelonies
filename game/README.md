@@ -127,11 +127,13 @@ Each is a game of its own, and the full world (`mixed`) has all nine in three ro
 | Midland | 2 / 2 / 4 / 3 | 1 / 8 / 6 | 2 / 2 / 1 | 1 light, 1 big | 0.5 | yes |
 | Frozen Hell | 2 / 2 / 0 / 0 | 2 / 8 / 6 | 5 / 0 / 2 | 0 light, 1 big | 1 | yes |
 | Goldwood | 4 / 3 / 3 / 2 | 1 / 5 / 0 | 0 / 0 / 0 | none | 0 | no |
-| Snowfields | 3 / 3 / 0 / 0 | 3 / 10 / 0 | 0 / 0 / 0 | none | 0 | no |
+| Snowfields | 3 / 3 / 0 / 0 | 3 / 8 / 0 | 0 / 0 / 0 | none | 0 | no |
 | Blooming Desert | 4 / 3 / 4 / 4 | 0 / 0 / 0 | 0 / 0 / 0 | 2 light, 1 big | 0 | no |
-| Frost Canyons | 2 / 2 / 0 / 0 | 2 / 10 / 8 | 2 / 1 / 1 | 1 light, 0 big | 0.8 | yes |
+| Frost Canyons | 2 / 2 / 0 / 0 | 2 / 8 / 8 | 2 / 1 / 1 | 1 light, 0 big | 0.8 | yes |
 | Fire Jungle | 3 / 3 / 4 / 4 | 0 / 0 / 0 | 0 / 0 / 0 | 2 light, 3 big | 0 | no |
 | Ashlands | 2 / 2 / 3 / 2 | 1 / 5 / 4 | 3 / 3 / 1 | 1 light, 1 big | 0.5 | yes |
+
+Cattle drives and bull chases are only in the Meadows. Every cooperative and mixed zone has two challenge totems (see Challenging the gods); the competitive ones have no games for them.
 
 What goes by danger alone:
 
@@ -146,7 +148,7 @@ What goes by danger alone:
 The zone is part of the world (`World.zone`), and the host tells its guests which one it is, so everyone generates the same
 landscape. Attacks, stealing and duels work the same in every zone. A neutral shack stands somewhere
 of each kind that no player or bot has built; it goes once one is built, and comes back when the last of those is brought down.
-Every zone is 500 × 500 m with 60 players (`BIG` in `src/sim/zones.ts`): for a town in the middle and three to five around it (Midland does not plan its towns). Every square of the full world is the same as that zone on its own, but with 20 players.
+Every zone is 500 × 500 m with 60 players (`BIG` in `src/sim/zones.ts`): for a town in the middle and three to five around it, which bots plan that way in every zone. Every square of the full world is the same as that zone on its own, but with 20 players.
 
 ### Controls
 
@@ -170,7 +172,7 @@ Every zone is 500 × 500 m with 60 players (`BIG` in `src/sim/zones.ts`): for a 
 | Enter | Talk to everyone in your guild |
 | U | Your guild: who is in it, join one that is around, found one, or leave |
 | J | Contracts: take one that hangs here, or make one to protect or kill |
-| Z | Build (1 to 9: shacks, a waypoint, a teleporter, a monument, a town square; 0: decorations; -: a crystal ball; =: a watchtower; O: town walls; R: a revival totem; I: a hovel; Y: a stable): then F or click places it, the wheel or Z turns it, X cancels |
+| Z | Build (1 to 9: shacks, a waypoint, a teleporter, a monument, a town square; 0: decorations; -: a map table; =: a watchtower; O: town walls; R: a revival totem; I: a hovel; Y: a stable): then F or click places it, the wheel or Z turns it, X cancels |
 | M | Music on or off |
 | N | Radio: the next station (Shift+N: the next song on this station) |
 | K | Debug mode on or off (only in your own private game or a playtest): shows the middle and the edge of each flower bloom (and on the map also where it is headed), every deer with a beam above it, red when it is cornered, every mushroom with a purple beam above it, every coin magnet with a red beam (pink while someone wears it), and every pigeon, Sight or not, with a marker over it that shows through the leaves (yellow sitting, orange landing, blue up in the sky), also on the map. Only in debug mode the maps show the other players too, and holding Tab shows a map of everything, whether you are dead or alive |
@@ -295,6 +297,23 @@ As long as a stable stands in the Meadows, the Blooming Desert or the Fire Jungl
 | Bots | `src/sim/drover.ts`. See *Driving cattle* in `docs/how-the-ais-work.md` |
 | Playtest | `Cattle drive` in the Playtests menu |
 
+## Bull chases
+
+Every few minutes a bull stampedes across the Meadows, and pairs on bikes hunt it: one rides, the other shoots from the back. The numbers are in `src/sim/bull.ts`, the rules in `src/sim/rules/bulls.ts`, the looks in `src/render/bulls.ts`.
+
+| | |
+| --- | --- |
+| Coming and going | The first 150 s after the start, the next 240 s after the last was dead or gone. It winds its way from shore to shore (1200 to 1550 m) at 8.6 m/s, past the towns, over the bridges and through fences: 140 to 180 s. Nothing announces it |
+| Speed | Faster than anyone on foot (sprinting 7.8 m/s, skates 8.4), slower than a bike (10) |
+| Seeing it | Like cattle: from 45 m on the ground, from 130 m on a watchtower or a zeppelin. The horn of a watchtower blown at it says in the guild chat which bull it is, and where |
+| Sizes | Small, big and giant, as 4 : 3 : 2. Meant for 1, 2 and 5 pairs |
+| Bringing it down | 8, 20 or 60 arrows in it at the same time. Each falls out after as long as its weapon needs for 17 shots (31 s for a bow), so one archer never has more than 17 in it. Stones and blades do nothing |
+| Aiming | An arrow shot within 14 m of it and at most 2.2 m off the line (more for a bigger one) flies right at it, and harms nobody else |
+| In its way | It pushes people aside, without harm |
+| Meat | 2, 4 or 10 pieces around it, for 90 s. Hold `E` for 10 s, on foot: 300 coins (×1). Only one person can cut a piece at a time |
+| Bots | `src/sim/hunter.ts`. See *Hunting bulls* in `docs/how-the-ais-work.md` |
+| Playtest | `Bull chase` in the Playtests menu |
+
 ## Keep-up
 
 Another sport game. Six keep-up fields stand on open grass (as many as shoot spots), each marked by a post
@@ -337,6 +356,23 @@ revival. Anyone can kill anyone, but a kill only pays during a quest that reward
 | Revival (cyan) | Only ghosts see it. A ghost presses E to come back. It has a few charges (the orbs circling it) and moves elsewhere when they run out |
 | Judge (black robe, white wig, scales) | Only ghosts see it. A ghost who can take revenge comes back to life here (see Revenge). Two on the map, half the devil totems; no charges: it never runs out or moves |
 | Law (blue, a constable's helmet) | Stands for 3 minutes where someone came back who could have taken revenge. The first other player to press E gets that revenge quest (see Revenge) |
+| Challenge (a white temple with a thunderbolt) | Press E to make the cooperative games around it harder for 5 minutes, and pay double (see Challenging the gods) |
+
+### Challenging the gods
+
+There are two difficulties for cooperative games: the usual one, and the one within 80 m of a challenge totem for 5 minutes after someone pressed E there.
+Harder means that it takes more players who work together. The numbers live in `src/sim/challenge.ts`, `herding.ts` and `cattle.ts`, the rules in `src/sim/rules/challenges.ts`.
+
+| Game | Usual | In a challenge | Counts where |
+| --- | --- | --- | --- |
+| Keep-up | The last one to touch a ball cannot touch it: 2 players | The last two cannot: 3 players | the ball was served |
+| Herding | Cornered when no gap is wider than 150°: 3 players. Blind behind its back | No wider than 112°: 4 players. Sees all around, and an arrow is sure from 5 m only | the deer is |
+| Cattle | Cows mind a walker from 7 m; 30 to 80% are nervous | From 6 m, and 30% of the steady ones are nervous too | people took the herd on (nobody drove it for 60 s before) |
+| Pay | ×1 | ×2, on top of the zone's | |
+
+It is no quest, and free: the difficulty is the price. Anyone alive can do it, and nobody can call it off. It does not last longer by pressing again. Bots leave it to people, but play along:
+they wait for a third at a keep-up post, and a herding team of three leaves those deer alone. A keep-up post that is the only one around a
+challenge totem stays within its reach when it moves, and a totem that lost its post goes to another. T, then 6, senses the way to one.
 
 ### Revenge
 
@@ -463,9 +499,9 @@ The orbs circling a revival totem show its charges.
 | Four buildings | Smithy (orange gable roof, chimney): sword, spear, great axe, shield, sword and shield. Bowyer (open stand, pointed green roof): bow, longbow, crossbow. Cobbler (round hut, teal roof): boots. Vehicle shop (hangar, round blue roof): bikes, wagons and zeppelins. (The market is under *Shops and clothes*) |
 | The builder's share | 17% (`SHACK_SHARE`) of what others spend there, at a smithy or bowyer 75% (`WEAPON_SHARE`), in coins; it adds up over sales and is paid in whole coins. Nothing for what you buy at your own |
 | Shop upkeep | The owner pays 8 coins a minute (`SHOP_UPKEEP`) for each shop, straight from their pocket, wherever they are, also as a ghost. When they cannot, they are warned, and it falls apart 60 s later (`SHOP_GRACE`) unless they have the coins by then; so does the shop of someone who left. Neutral shops have none. The rules are in `src/sim/rules/shops.ts` |
-| Lightning | Burns down shops only. Waypoints, teleporters, town squares, crystal balls, watchtowers, revival totems, hovels, stables and monuments it does no harm |
+| Lightning | Burns down shops only. Waypoints, teleporters, town squares, map tables, watchtowers, revival totems, hovels, stables and monuments it does no harm |
 | Hits | Any blade or arrow from anyone but the builder takes one of its 3 hits; a shop in a town takes 8 (`TOWN_SHOP_HITS`), but lightning still burns it with one bolt. It looks worse after each (`src/buildings/models.ts`) and does not mend. A devil who brings one down gets +200: less than it costs, so building one for a friend to wreck never pays |
-| Only for the living | Ghosts do not see shacks and float through them. They are on the minimap and the whole map (in a crystal ball) as little houses (a white rim: yours) |
+| Only for the living | Ghosts do not see shacks and float through them. They are on the minimap and the whole map (in a map table) as little houses (a white rim: yours) |
 | One thing at a time | What you buy takes the place of what you carry, and is yours until it wears out or you die: coming back to life, you have only the slingshot. A duel's lent sword stays in hand until the duel ends, then you hold what you bought |
 | Dropped weapons | When someone dies, the weapon they carry has a 50% chance (`WEAPON_SURVIVAL`) to drop where they fell; otherwise it breaks. Anyone alive picks it up with E, and what they carried is left in its place. It is gone after 60 s. Something lent (a duel's sword) and the slingshot never drop. Bots with only the slingshot pick up a usable weapon within 30 m, unless they are off to a pigeon shoot |
 | Prices (`src/sim/weapons.ts`) | Sword 10, bow 25, spear 50, great axe 70, longbow 55, crossbow 75, shield 50, sword and shield 60 coins |
@@ -590,14 +626,16 @@ The *Town walls* playtest has a town with a gap to close, customers, and a devil
 | Several at once | With a wagon: see *The wagon* |
 | Bots | Between two games, peaceful bots (50%) and aggressive ones (20%) fetch a crate from a town within 80 m if it pays (`src/sim/trader.ts`). Outside the Meadows, aggressive bots with a weapon go after someone with a crate (30 to 45%, one roll per crate) |
 
-### Crystal balls
+### Map tables
+
+(They were crystal balls before; in the code and in saved worlds the kind is still `crystal`.)
 
 | Rule | Detail |
 | --- | --- |
-| The whole map | Only in a crystal ball (`src/buildings/crystalBall.ts`, `src/sim/rules/crystalBalls.ts`): E at one, pay, and you see it until you stop or walk away. It shows only what you could see on the minimap there, so no other players. (Tab shows a map of everything, but only in debug mode) |
+| The whole map | Only on a map table (`src/buildings/mapTable.ts`, `src/sim/rules/mapTables.ts`): E at one, pay, and you see it until you stop or walk away. It shows only what you could see on the minimap there, so no other players, except what a watchtower of its town spotted. (Tab shows a map of everything, but only in debug mode) |
 | Cost | 200 coins, no upkeep, and lightning does it no harm. 3 hits bring it down; a devil gets +75 |
 | The price of a look | The owner sets it: 0 to 100 coins, 5 at first. They get all of it, and look for free. If they left the game it is free |
-| Bots | They put one at their towns, for 2 coins a look (`BOT_BALL_FEE`). They do not pay for a look themselves |
+| Bots | They put one at their towns, for 2 coins a look (`BOT_MAP_FEE`). They do not pay for a look themselves |
 
 ### Watchtowers
 
@@ -605,6 +643,7 @@ The *Town walls* playtest has a town with a gap to close, customers, and a devil
 | --- | --- |
 | The tower | 300 coins, no upkeep, and lightning does it no harm (`src/buildings/watchtower.ts`, `src/sim/rules/lookouts.ts`). Its deck is 11 m up, over the trees, with room for 2. X climbs up and down, 2 s each, for anyone but nobles. 3 hits bring it down: who is on it drops to the ground unharmed, and a devil gets +100 |
 | Binoculars | E on the deck. They reach 150 m, also through haze, but show only about 20° at a time. Flowers, deer, pigeons, mushrooms and totems in them are seen too. Sneaking players still cannot be spotted from further than 60 m |
+| Marks | What a lookout has in the binoculars is marked on the map tables of the town within 45 m of the tower, where it was last seen, and fades out in 60 s (`MARK_SECONDS`): players (a dot with their name), flowers, deer, cattle, bulls and their meat, mushrooms and totems. (Pigeon shoots, golf, keep-up fields and the magnet are on every map anyway.) Not behind tree crowns, boulders or hills, nor sneaking unseen. Skeletons get no name. Whoever the lookout is, and whoever looks at the table |
 | The horn | F or click with the binoculars up: heard 170 m around, and a red flare stands for 25 s over the spot looked at. Everyone sees the flare. Every 15 s for each tower. Maps do not show it |
 | The glint | Whoever is in the binoculars sees them glint |
 | Fighting | The deck is a place to shoot from. Blades do not reach it from below, only from someone else on it. A slingshot stone makes a lookout drop the binoculars |
@@ -627,11 +666,12 @@ Cobblers sell boots, worn next to a weapon and lost on death (`src/sim/boots.ts`
 | --- | --- | --- |
 | Runner boots | free, the default | Sprint as usual, but stamina comes back only while standing still (1 s of sprint per second) |
 | Sprint boots | 30 | Stamina comes back while moving too, but after a sprint you go at 60% of walking speed until the bar is full. The refill rate follows from the sprint speed, so that a sprint plus its recovery covers exactly the ground walking would |
-| Skates | 40 | No sprinting: going straight builds speed from 75% of walking speed to twice walking speed in 4 s, and turning loses it (a right angle loses all of it). Fast skaters trample flowers and scare pigeons like sprinters |
+| Skates | 125 | For roads. No sprinting: on a road they get up to twice walking speed in 1.5 s, on top of the 25% a road gives, and bends cost nothing. Off the road 75% of walking speed. Fast skaters trample flowers and scare pigeons like sprinters |
+| Seven-league boots | 125 | No sprinting: going straight builds speed from 75% of walking speed to twice walking speed in 4 s, and turning loses it (a right angle loses all of it). Going fast tramples flowers and scares pigeons, as on skates |
 | Quiet boots | 40 | Sneaking goes at full walking speed, for 0.5 s of stamina per second. Stamina comes back at 0.3 s per second, moving or not, but never while sneaking |
 
 Everyone can see what you wear (`src/render/boots.ts`): brown lace-ups, orange boots with little wings, roller skates, ridden with
-long gliding strokes, or dark boots on a lavender fleece sole. Shoes bought at a shop go over the boots, but the wings, wheels and fleece still show. Sprint boots also show how tired
+long gliding strokes, wine-red boots with wide golden-rimmed tops that go in great leaps, or dark boots on a lavender fleece sole. Shoes bought at a shop go over the boots, but the wings, wheels, wide tops and fleece still show. Sprint boots also show how tired
 you are: the emptier the bar, the redder the cheeks and the more sweat, and you bend over panting until it is full.
 
 Bots play in runner boots.
@@ -787,7 +827,7 @@ bird in flight, and it takes up to 0.8 s extra to line up the next one, so human
 - `src/sim/monuments.ts`, `src/monument.ts`, `src/render/monuments.ts`: monuments' numbers, their window and their model.
 - `src/sim/rules/revivers.ts`, `src/reviverPanel.ts`: revival totems that players build, and their window.
 - `src/sim/rules/hovels.ts`, `src/sim/hovels.ts`: hovels, and the bots that build them.
-- `src/sim/rules/crystalBalls.ts`, `src/crystalBall.ts`: looking into crystal balls, and their window.
+- `src/sim/rules/mapTables.ts`, `src/mapTable.ts`: looking at map tables, and their window.
 - `src/sim/captaincy.ts`: bots that act as captain of their guild: they say in its chat where to gather when devils come.
 - `src/sim/shares.ts`, `src/sim/rules/guildMoney.ts`: which income and expenses a guild shares, and its bank.
 - `src/sim/rules/guilds.ts`, `src/guildPanel.ts`, `src/chat.ts`: who is in a guild, its window, and its chat.

@@ -226,6 +226,9 @@ export class NavGrid {
   }
 }
 
+/** How much further than its start a way for one goes, for when they are pushed back (steps). */
+const PAST = 60;
+
 /**
  * The way to one place from anywhere around: how many steps each cell is from it, over land and bridges. Many can follow one
  * field, each from where it is, for hardly any work.
@@ -238,6 +241,8 @@ export class WayField {
     to: Vec2,
     /** How far around it goes (steps). */
     reach = 400,
+    /** If it is for one who comes from here: no further than a little past them, as a big world takes long. */
+    from?: Vec2,
     /** What walls there are (see WallNet.cells): it goes around those, and through no gate. Left out: as if there were none. */
     built?: Int32Array | null,
   ) {
@@ -246,6 +251,7 @@ export class WayField {
     this.steps = new Uint16Array(nx * nz).fill(0xffff);
     let edge = [this.cell(Math.round(to.x), Math.round(to.z))];
     this.steps[edge[0]] = 0;
+    const start = from && this.cell(Math.round(from.x), Math.round(from.z));
     for (let n = 1; n < reach && edge.length; n++) {
       const next: number[] = [];
       for (const c of edge) {
@@ -257,6 +263,7 @@ export class WayField {
         }
       }
       edge = next;
+      if (start !== undefined && this.steps[start] === n) reach = Math.min(reach, n + PAST);
     }
   }
 

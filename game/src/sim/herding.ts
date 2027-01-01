@@ -87,6 +87,9 @@ export const DEER_STARTLE = 12;
 export const CORNER_GAP = (150 / 180) * Math.PI;
 /** A cornered deer breaks out once a gap is this much wider: nearly between two players. */
 export const CORNER_SLACK = (28 / 180) * Math.PI;
+/** In a challenge (see challenge.ts) both are smaller: three players leave a gap of 120°, and it takes four. */
+export const CORNER_GAP_HARD = (112 / 180) * Math.PI;
+export const CORNER_SLACK_HARD = (7 / 180) * Math.PI;
 /** A cornered deer darts to where it has the most room, this fast, up to this far at a time (meters). */
 export const DART_SPEED = 5;
 export const DART_MIN = 1;
@@ -130,17 +133,17 @@ export const deerSightRange = (s: Skills) => 2 * sightRange(s);
 export const alive = (d: Deer) => d.state !== 'dead';
 /** Whether it did not notice anyone: it grazes, or hops about. */
 export const calm = (d: Pick<Deer, 'state'>) => d.state === 'graze' || d.state === 'hop';
-/** From how close an arrow at this deer always hits (meters). */
-export const sureHit = (d: Pick<Deer, 'state'>) => (calm(d) ? POINT_BLANK_CALM : POINT_BLANK);
+/** From how close an arrow at this deer always hits (meters). In a challenge it is always on its guard. */
+export const sureHit = (d: Pick<Deer, 'state'>, hard = false) => (calm(d) && !hard ? POINT_BLANK_CALM : POINT_BLANK);
 
 /** Whether a grazing deer notices a player at once: it hears them, or they are right next to it. */
 export function deerHears(d: Pick<Deer, 'pos'>, p: { pos: Vec2; sneaking: boolean }): boolean {
   return dist(p.pos, d.pos) <= (p.sneaking ? DEER_TOUCH : DEER_ALARM);
 }
 
-/** Whether a deer looks a player's way, close enough to see them move: it does unless its back is turned to them. */
-export function deerWatches(d: Pick<Deer, 'pos' | 'facing'>, p: { pos: Vec2 }): boolean {
-  return dist(p.pos, d.pos) <= DEER_SIGHT && Math.abs(angleDiff(heading(sub(p.pos, d.pos)), d.facing)) < Math.PI - DEER_BLIND;
+/** Whether a deer looks a player's way, close enough to see them move: it does unless its back is turned to them. In a challenge it looks all around. */
+export function deerWatches(d: Pick<Deer, 'pos' | 'facing'>, p: { pos: Vec2 }, hard = false): boolean {
+  return dist(p.pos, d.pos) <= DEER_SIGHT && Math.abs(angleDiff(heading(sub(p.pos, d.pos)), d.facing)) <= Math.PI - (hard ? 0 : DEER_BLIND);
 }
 
 /**

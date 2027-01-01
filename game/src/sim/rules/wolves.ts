@@ -42,6 +42,7 @@ import {
   WOLF_SIGHT,
   WOLF_SIGHT_SNEAK,
   WOLF_TEARS,
+  WOLF_WAYS,
   WolfPack,
   WOLVES_EACH,
   WOLVES_EVERY,
@@ -155,7 +156,7 @@ export class WolfRules extends OnSim {
     const { wolfRng: rng, world: w } = this;
     const strip = w.stripAt(stable.pos);
     this.wolvesAt.set(strip, this.time + WOLVES_EVERY); // (set again when they are gone)
-    const open = new WayField(w, stable.pos);
+    const open = new WayField(w, stable.pos, WOLF_WAYS);
     let start = from;
     let best = -1;
     for (let i = 0; i < 40 && !from; i++) {
@@ -180,12 +181,12 @@ export class WolfRules extends OnSim {
 
   private waysOf(this: Sim, pack: WolfPack): Ways {
     let ways = this.wolfWays.get(pack.id);
-    if (!ways) this.wolfWays.set(pack.id, (ways = { open: new WayField(this.world, pack.at), walled: null, version: -1, back: null }));
+    if (!ways) this.wolfWays.set(pack.id, (ways = { open: new WayField(this.world, pack.at, WOLF_WAYS), walled: null, version: -1, back: null }));
     const net = this.walls.length ? this.wallNet : null;
     const version = net?.version ?? -1;
     if (ways.version !== version) {
       ways.version = version;
-      ways.walled = net && new WayField(this.world, pack.at, undefined, net.cells);
+      ways.walled = net && new WayField(this.world, pack.at, WOLF_WAYS, undefined, net.cells);
     }
     return ways;
   }
@@ -283,7 +284,7 @@ export class WolfRules extends OnSim {
     }
     if (pack.leaves !== null) {
       const ways = this.waysOf(pack);
-      ways.back ??= new WayField(this.world, pack.from);
+      ways.back ??= new WayField(this.world, pack.from, WOLF_WAYS);
       this.wolfTurns(w, ways.back.from(w.pos), WOLF_CHASES, wolves);
       return;
     }

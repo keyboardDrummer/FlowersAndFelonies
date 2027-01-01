@@ -5,8 +5,10 @@
  * situation always gives the same line. Why, how far exactly and the exceptions are in the manual: every line names the
  * part of it that tells more, and H opens it there.
  */
+import { BULLS, MEAT_SECONDS, running } from './sim/bull';
 import { Cow, COW_CROWDS, drivable } from './sim/cattle';
 import { HOWL_RANGE, prowls } from './sim/wolves';
+import { CHALLENGE_BALL_TEAM, CHALLENGE_HERD_TEAM, CHALLENGE_PAY } from './sim/challenge';
 import { bonesText } from './bones';
 import { clock, escapeHtml } from './buildings/format';
 import { golfNear, golfStatus } from './golfing';
@@ -50,6 +52,8 @@ const line = (page: string, at: string | undefined, ...parts: (string | false | 
   more: { page, at },
 });
 const warn = (text: string) => `<span class="warn">${text}</span>`;
+/** After the name of a game that is harder now, and pays more (see sim/challenge.ts). */
+const times = (hard: boolean) => (hard ? ` <b class="challenge">×${CHALLENGE_PAY}</b>` : '');
 const until = (sim: Sim, t: number) => clock(Math.max(0, Math.ceil(t - sim.time)));
 const meters = (me: Player, at: Vec2) => Math.round(dist(me.pos, at));
 
@@ -88,6 +92,8 @@ function activity(sim: Sim, me: Player): StatusLine {
   if (crate) return crateLine(sim, me, crate);
   const wagon = sim.wagonOf(me);
   if (wagon) return wagonLine(sim, me, wagon);
+  const bull = bullLine(sim, me);
+  if (bull) return bull;
   const cattle = cattleLine(sim, me);
   if (cattle) return cattle;
   // Sneaking up on deer: when to move and when to keep still matters more than what else is around.
@@ -219,12 +225,13 @@ function pigeonLine(sim: Sim, me: Player, g: ShootGame): StatusLine {
 function keepUpLine(sim: Sim, me: Player): StatusLine | null {
   const f = sim.fieldOf(me);
   if (!f) return null;
-  const say = (...parts: string[]) => line('sports', 'keepup', '<b class="keepup">Keep-up</b>', ...parts);
+  const hard = f.balls.length ? f.balls.some((b) => b.hard) : sim.challenged(f.arena.center);
+  const say = (...parts: string[]) => line('sports', 'keepup', `<b class="keepup">Keep-up</b>${times(hard)}`, ...parts);
   // The ball that comes down soonest, of those you may touch.
-  const b = f.balls.filter((x) => x.lastTouch !== me.id).sort((x, y) => dist(x.pos, x.target) - dist(y.pos, y.target))[0];
-  if (b) return say('<b>jump</b> into the ball', b.lastTouch < 0 ? 'the first catch pays' : `next <b>+${ballMultiplier(b.streak) * sim.payAt(me.pos).pass}</b>`);
-  if (f.balls.length) return say(warn('someone else has to catch it now'));
-  return say('get a ball at the post, and <b>jump</b> into it', `${f.reserve} left`);
+  const b = f.balls.filter((x) => x.lastTouch !== me.id && x.before !== me.id).sort((x, y) => dist(x.pos, x.target) - dist(y.pos, y.target))[0];
+  if (b) return say('<b>jump</b> into the ball', b.lastTouch < 0 ? 'the first catch pays' : `next <b>+${ballMultiplier(b.streak) * sim.coopPay('pass', b.pos, !!b.hard)}</b>`);
+  if (f.balls.length) return say(warn(hard ? 'two others have to touch it first' : 'someone else has to catch it now'));
+  return say('get a ball at the post, and <b>jump</b> into it', hard ? `it takes ${CHALLENGE_BALL_TEAM}` : `${f.reserve} left`);
 }
 
 function mushroomLine(sim: Sim, me: Player): StatusLine | null {
@@ -245,16 +252,35 @@ function deerLine(sim: Sim, me: Player): StatusLine | null {
   const herd = sim.deer.filter((d) => alive(d) && sim.canSeeDeer(me, d));
   if (!herd.length) return null;
   const say = (...parts: string[]) => line('sports', 'deer', ...parts);
+  const hard = herd.some((d) => sim.challenged(d.pos));
+  const deer = `<b class="deer">Deer</b>${times(hard)}`;
   const near = Math.round(Math.min(...herd.map((d) => dist(me.pos, d.pos))));
   const armed = killsDeer(me.item);
   const bow = weaponClass(me.item) === 'bow';
   const unaware = herd.every(calm);
   if (herd.some((d) => d.state === 'cornered')) return say('<b class="deer">Cornered!</b>', armed ? `strike a deer, or shoot from within ${POINT_BLANK} m` : 'keep the circle tight, for someone with a bow or blade');
-  if (!armed) return say(`<b class="deer">Deer</b> ${near} m`, 'you need a bow or a blade');
-  if (near < POINT_BLANK_CALM && bow && unaware) return say(`<b class="deer">Deer</b> ${near} m`, '<b>close enough: shoot!</b>');
-  if (unaware && me.sneaking && herd.some((d) => deerWatches(d, me))) return say(`<b class="deer">Don't move!</b> A deer looks your way`);
+  if (!armed) return say(`${deer} ${near} m`, 'you need a bow or a blade');
+  if (near < (hard ? POINT_BLANK : POINT_BLANK_CALM) && bow && unaware) return say(`${deer} ${near} m`, '<b>close enough: shoot!</b>');
+  if (unaware && me.sneaking && herd.some((d) => deerWatches(d, me, hard))) return say(`<b class="deer">Don't move!</b> A deer looks your way`);
   if (unaware && me.sneaking && near <= DEER_SIGHT) return say(`<b class="deer">Go on!</b> They have their backs to you`, `${near} m`);
-  return say(`<b class="deer">Deer</b> ${near} m`, 'surround them with 3, or sneak up: <kbd>C</kbd>');
+  return say(`${deer} ${near} m`, hard ? `surround them with ${CHALLENGE_HERD_TEAM}` : 'surround them with 3, or sneak up: <kbd>C</kbd>');
+}
+
+/** A bull on the run, or its meat: what you can do about it from where you are. */
+function bullLine(sim: Sim, me: Player): StatusLine | null {
+  const say = (...parts: string[]) => line('sports', 'bulls', ...parts);
+  const b = sim.bulls.find((x) => running(x) && sim.noticesCow(me, x));
+  if (b) {
+    const spec = BULLS[b.size];
+    const name = `<b class="cattle">${spec.name[0].toUpperCase()}${spec.name.slice(1)}</b>`;
+    const arrows = `<b>${b.arrows.length} of ${spec.arrows}</b> arrows in it`;
+    if (sim.onLookout(me)) return say(name, whereFrom(me, b.pos), 'blow the horn, <kbd>F</kbd>');
+    if (!sim.bike(me.ride?.vehicle ?? -1)) return say(name, whereFrom(me, b.pos), 'faster than you: get a bike');
+    return say(name, me.ride!.seat === 'driver' ? 'ride beside it' : 'shoot from close by', arrows);
+  }
+  const meat = me.ghost ? [] : sim.meats.filter((m) => dist(me.pos, m.pos) < 30);
+  if (!meat.length) return null;
+  return say('<b class="cattle">Meat</b>', `${meat.length} left`, me.ride ? 'get off the bike: <kbd>X</kbd>' : `hold <kbd>E</kbd> for ${MEAT_SECONDS} s`, `<b>+${sim.payAt(meat[0].pos).meat}</b> each`);
 }
 
 /** Around a herd of cattle, or seeing one from a tower: where it is, or where to drive it. */
@@ -262,11 +288,12 @@ function cattleLine(sim: Sim, me: Player): StatusLine | null {
   let near: Cow | undefined;
   for (const c of sim.cattle) if (drivable(c) && sim.noticesCow(me, c) && (!near || dist(me.pos, c.pos) < dist(me.pos, near.pos))) near = c;
   if (!near) return null;
-  const say = (...parts: string[]) => line('sports', 'cattle', '<b class="cattle">Cattle</b>', ...parts);
+  const drove = sim.droves.find((d) => d.id === near.drove);
+  const say = (...parts: string[]) => line('sports', 'cattle', `<b class="cattle">Cattle</b>${times(!!drove?.hard)}`, ...parts);
   if (me.ride) return say(whereFrom(me, near.pos), 'they pass by: blow the horn, <kbd>F</kbd>');
   const stable = sim.stablesNear(near.pos).sort((a, b) => dist(me.pos, a.pos) - dist(me.pos, b.pos))[0];
   if (!stable) return say(whereFrom(me, near.pos), 'no stable to drive them to');
-  const home = sim.droves.find((d) => d.id === near.drove)?.home ?? 0;
+  const home = drove?.home ?? 0;
   const advice = dist(me.pos, near.pos) < COW_CROWDS ? '<b>too close!</b> nervous cows break out' : 'walk behind them, in a line';
   return say(`to the stable, ${whereFrom(me, stable.pos)}`, advice, home ? `<b>${home} home</b>` : '<kbd>I</kbd>: fence');
 }

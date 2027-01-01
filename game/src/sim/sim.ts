@@ -3,6 +3,7 @@ import { COINS_PER_CROWN, CROWN_ROOM } from './crown';
 import { sanitizeWardrobe } from './cosmetics';
 import { COINS_PER_COW } from './cattle';
 import { COINS_PER_WOLF } from './wolves';
+import { COINS_PER_MEAT } from './bull';
 import { COINS_PER_DEER } from './herding';
 import { ById, settle } from './layout';
 import {
@@ -81,6 +82,7 @@ export function payIn(zone: Zone) {
     cow: zonePay(zone, 'cooperativeSafe', COINS_PER_COW),
     // (Dangerous, but what it pays depends on the zone as for any other work that people do together.)
     wolf: zonePay(zone, 'cooperativeSafe', COINS_PER_WOLF),
+    meat: zonePay(zone, 'cooperativeSafe', COINS_PER_MEAT),
     glass: zonePay(zone, 'competitiveSafe', COINS_PER_GLASS),
     // What is taken from other players, at most (see takeCoins).
     kill: dangerous(MAX_KILL_LOOT),
@@ -102,6 +104,8 @@ export interface SimOptions {
   droves?: number;
   /** How many wolves there are in a pack that comes to a stable (0: none come). */
   wolves?: number;
+  /** Whether bulls stampede across the land (0: none). */
+  bulls?: number;
   shootSpots?: number;
   ballFields?: number;
   crowns?: number;
@@ -163,9 +167,11 @@ export class Sim {
     this.setUpStorms(seed, opts);
     this.setUpCattle(seed, opts);
     this.setUpWolves(seed, opts);
+    this.setUpBulls(seed, opts);
     this.setUpUpkeep(seed);
     this.setUpCurses(seed, opts);
     this.setUpGolf(seed, opts);
+    this.setUpChallenges(seed, opts);
     settle(this);
     for (const k of Object.keys(LISTS) as ListName[]) for (const x of this[k] as unknown[]) if (typeof x === 'object' && x) settle(x);
   }
@@ -343,6 +349,7 @@ export class Sim {
     this.stepHerds(dt);
     this.stepCattle(dt);
     this.stepWolves(dt);
+    this.stepBulls(dt);
     this.stepArrows(dt);
     for (const f of this.fields) this.stepField(f, dt);
     this.stepGolf(dt);
@@ -367,6 +374,7 @@ export class Sim {
     this.duelHands();
     this.matchDuels();
     this.stepGatherings();
+    this.stepChallenges();
     this.stepLaw();
     this.stepContracts();
     this.keepNeutralShacks();
@@ -374,6 +382,7 @@ export class Sim {
     this.stepWalls();
     this.stepWar();
     this.stepFlares();
+    this.stepMarks();
     this.stepGuilds();
     this.stepRevivers();
     this.stepCurses();

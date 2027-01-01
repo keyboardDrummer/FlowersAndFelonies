@@ -62,8 +62,9 @@ export interface Zone {
   /** Players in a public game there, humans and AI together, and in its square of the mixed world. Left out: 40 (PUBLIC_PLAYERS). */
   players?: number;
   /** How many of each game there are. Left out: the usual number (see rules). */
-  games: { blooms?: number; mushrooms?: number; herds?: number; droves?: number; wolves?: number; shootSpots?: number; ballFields?: number; crowns?: number; golf?: number };
-  totems: { devil?: number; angel?: number; survival?: number; judge?: number };
+  // (At most 8 mushrooms: one lasts 120 s and they come up 15 s apart, so with more they would all burst before they are there.)
+  games: { blooms?: number; mushrooms?: number; herds?: number; droves?: number; wolves?: number; bulls?: number; shootSpots?: number; ballFields?: number; crowns?: number; golf?: number };
+  totems: { devil?: number; angel?: number; survival?: number; judge?: number; challenge?: number };
   /** The storm clouds that drift over the map, striking with lightning (see storm.ts). Left out: none. */
   storms?: StormKind[];
   /** How far a ghost is from the nearest revival totem, on average (meters). */
@@ -82,7 +83,7 @@ export interface Zone {
   /** Whether bots build their shops together, in villages that compete with each other (see keepers.ts). Left out: where they happen to be. */
   villages?: boolean;
   /**
-   * Town squares keep this far apart there (meters), if not the usual TOWN_GAP; and then bots plan their towns: one in the middle of the
+   * Town squares keep this far apart there (meters), if not the usual TOWN_GAP. Bots plan their towns by it: one in the middle of the
    * zone, and others around it (see Keeper.sites).
    */
   townGap?: number;
@@ -109,8 +110,11 @@ export interface Zone {
 
 const USUAL_LAND: Terrain = { hills: 1, boulders: 260, trees: 900, grove: 0.9, open: 0.06, blossom: 0.7, bridgeEvery: 50 };
 
-/** The size of every zone, and its players: room for a town in the middle and three to five around it, and customers enough for their shops (see balanceGuide.md). */
-const BIG = { halfSize: 250, players: 60 };
+/**
+ * The size of every zone, its players, and how far apart bots plan its towns: room for a town in the middle and three to five around it, and customers
+ * enough for their shops (see balanceGuide.md).
+ */
+const BIG = { halfSize: 250, players: 60, townGap: PLANNED_TOWN_GAP };
 
 /** No zone in particular: everything as the rules have it, at base pay. For playtests and unit tests. */
 export const PLAIN: Zone = {
@@ -164,9 +168,10 @@ const ALL = { ...BIG, neutralShacks: NEUTRAL_KINDS, botShacks: BOT_KINDS, villag
 
 /**
  * Which games a zone has follows from its two axes:
- * - Cooperative: keep-up, herding, and cattle to drive home. Competitive: golf and mushrooms, and where there is something to lose also
+ * - Cooperative: keep-up, herding, cattle to drive home and bull chases. Competitive: golf and mushrooms, and where there is something to lose also
  *   telekleptomania (the crowns), nobles and devils. Mixed: some of both. Everywhere flowers and pigeons, for who likes to be on their own.
  * - Safe: nothing takes what you have. More danger comes from other players where they compete, and from storms and wolves where they work together.
+ * Where there is keep-up, there are two challenge totems, which make the cooperative games around them harder (see challenge.ts).
  * Pickpocketing and duels have no place of their own, so they are not counted here (see thieves and duelWish).
  */
 export const ZONES: (Zone & { id: ZoneId })[] = [
@@ -177,10 +182,10 @@ export const ZONES: (Zone & { id: ZoneId })[] = [
     name: 'Meadows',
     title: 'Meadows',
     play: 'cooperative',
-    blurb: 'Spring: sunny grassland in blossom, with clear streams. Play together: keep-up, herding, and cattle to drive home; and flowers and pigeons for everyone.',
+    blurb: 'Spring: sunny grassland in blossom, with clear streams. Play together: keep-up, herding, cattle to drive home, and bulls to chase on bikes; and flowers and pigeons for everyone.',
     danger: 'Nothing takes what you have here',
-    games: { blooms: 5, mushrooms: 0, herds: 4, droves: 1, shootSpots: 4, ballFields: 5, crowns: 0, golf: 0 },
-    townGap: PLANNED_TOWN_GAP,
+    totems: { ...SAFE.totems, challenge: 2 },
+    games: { blooms: 5, mushrooms: 0, herds: 4, droves: 1, bulls: 1, shootSpots: 4, ballFields: 5, crowns: 0, golf: 0 },
     terrain: { hills: 0.6, boulders: 111, trees: 523, grove: 0.5, open: 0.045, blossom: 0.9, bridgeEvery: 40 },
   },
   {
@@ -194,7 +199,7 @@ export const ZONES: (Zone & { id: ZoneId })[] = [
     danger: 'You can be robbed, and killed; mind the lightning',
     multiplier: PAY.mixed,
     games: { blooms: 2, mushrooms: 8, herds: 3, shootSpots: 2, ballFields: 4, crowns: 6, golf: 1 },
-    totems: { devil: 2, angel: 2, survival: 1, judge: 3 },
+    totems: { devil: 2, angel: 2, survival: 1, judge: 3, challenge: 2 },
     storms: ['light', 'big'],
     reviveDistance: 40,
     duelWish: 0.35,
@@ -222,7 +227,6 @@ export const ZONES: (Zone & { id: ZoneId })[] = [
     duelWish: 1,
     thieves: 1,
     botsFight: true,
-    townGap: PLANNED_TOWN_GAP,
     war: true,
     cursed: true,
     // Six of each for 60 players, and three markets: villages to raid. They pay there.
@@ -239,8 +243,8 @@ export const ZONES: (Zone & { id: ZoneId })[] = [
     play: 'mixed',
     blurb: 'Autumn: woods of gold and red, with streams between them. Some games to play together, like keep-up and herding, and some to win, like golf and mushrooms.',
     danger: 'You can lose a game, but nothing you have',
+    totems: { ...SAFE.totems, challenge: 2 },
     games: { blooms: 4, mushrooms: 5, herds: 2, shootSpots: 3, ballFields: 3, crowns: 0, golf: 1 },
-    townGap: PLANNED_TOWN_GAP,
     terrain: { hills: 0.7, boulders: 130, trees: 950, grove: 0.85, open: 0.08, blossom: 0.4, bridgeEvery: 40 },
   },
   {
@@ -252,8 +256,7 @@ export const ZONES: (Zone & { id: ZoneId })[] = [
     play: 'competitive',
     blurb: 'Winter: bright snow and fir trees, with ice-blue streams. Everyone plays to win: three golf courses, and mushrooms that go to whoever is first.',
     danger: 'You can lose a game, but nothing you have',
-    games: { blooms: 3, mushrooms: 10, herds: 0, shootSpots: 3, ballFields: 0, crowns: 0, golf: 3 },
-    townGap: PLANNED_TOWN_GAP,
+    games: { blooms: 3, mushrooms: 8, herds: 0, shootSpots: 3, ballFields: 0, crowns: 0, golf: 3 },
     terrain: { hills: 0.8, boulders: 150, trees: 650, grove: 0.7, open: 0.05, blossom: 0, bridgeEvery: 40 },
   },
   {
@@ -267,10 +270,10 @@ export const ZONES: (Zone & { id: ZoneId })[] = [
     blurb: 'Spring in the desert: it rained, so the sand is full of flowers, between green oases and deep canyons. Play together, and fly kites together: three storms roam here, and big ones take a team to pull away from a town. Build a stable and cattle come, but so do wolves.',
     danger: 'Players leave you alone, lightning and wolves do not: they kill, and bring down what you built',
     multiplier: PAY.mixed,
+    totems: { ...STORMY.totems, challenge: 2 },
     games: { blooms: 4, mushrooms: 0, herds: 4, droves: 1, wolves: 6, shootSpots: 3, ballFields: 4, crowns: 0, golf: 0 },
     storms: ['light', 'light', 'big'],
     reviveDistance: 40,
-    townGap: PLANNED_TOWN_GAP,
     playersPer: { boots: 10, melee: 13, ranged: 13, fun: 20 },
     terrain: { hills: 0.9, boulders: 200, trees: 850, grove: 0.9, open: 0.07, blossom: 0.9, bridgeEvery: 50 },
     streams: 'canyon',
@@ -285,14 +288,13 @@ export const ZONES: (Zone & { id: ZoneId })[] = [
     blurb: 'Winter in the desert: snow on red rock, cut by deep canyons. Golf and mushrooms to win, but thieves and coin magnets are after what you won, and sometimes a devil or a noble.',
     danger: 'You will be robbed, and sometimes killed',
     multiplier: PAY.mixed,
-    games: { blooms: 2, mushrooms: 10, herds: 0, shootSpots: 2, ballFields: 0, crowns: 8, golf: 2 },
+    games: { blooms: 2, mushrooms: 8, herds: 0, shootSpots: 2, ballFields: 0, crowns: 8, golf: 2 },
     totems: { devil: 2, angel: 1, survival: 1, judge: 3 },
     storms: ['light'],
     reviveDistance: 40,
-    duelWish: 0.7,
+    duelWish: 0.35,
     thieves: 0.8,
     botsFight: true,
-    townGap: PLANNED_TOWN_GAP,
     playersPer: { boots: 10, melee: 10, ranged: 13, fun: 20 },
     terrain: { hills: 1.1, boulders: 330, trees: 850, grove: 0.85, open: 0.05, blossom: 0, bridgeEvery: 50 },
     streams: 'canyon',
@@ -308,10 +310,10 @@ export const ZONES: (Zone & { id: ZoneId })[] = [
     blurb: 'Spring among volcanoes: lush jungle on black ground, cut by rivers of lava, with few bridges. The best pay for playing together, under five storms: and with big packs of wolves that come for every stable: nobody keeps a town standing here alone.',
     danger: 'Players leave you alone, but lightning and wolves are never far: they kill, and bring down what you built',
     multiplier: PAY.dangerous,
+    totems: { ...STORMY.totems, challenge: 2 },
     games: { blooms: 3, mushrooms: 0, herds: 4, droves: 1, wolves: 10, shootSpots: 3, ballFields: 4, crowns: 0, golf: 0 },
     storms: ['light', 'light', 'big', 'big', 'big'],
     reviveDistance: 58,
-    townGap: PLANNED_TOWN_GAP,
     playersPer: { boots: 10, melee: 10, ranged: 10, fun: 20 },
     terrain: { hills: 1.2, boulders: 300, trees: 1700, grove: 0.95, open: 0.22, blossom: 0.5, bridgeEvery: 85 },
     streams: 'lava',
@@ -327,13 +329,12 @@ export const ZONES: (Zone & { id: ZoneId })[] = [
     danger: 'You can lose everything you carry, and your shop',
     multiplier: PAY.dangerous,
     games: { blooms: 2, mushrooms: 5, herds: 2, shootSpots: 2, ballFields: 3, crowns: 4, golf: 1 },
-    totems: { devil: 3, angel: 3, survival: 1, judge: 2 },
+    totems: { devil: 3, angel: 3, survival: 1, judge: 2, challenge: 2 },
     storms: ['light', 'big'],
     reviveDistance: 58,
     duelWish: 0.5,
     thieves: 0.5,
     botsFight: true,
-    townGap: PLANNED_TOWN_GAP,
     playersPer: { boots: 10, melee: 10, ranged: 10, fun: 20 },
     terrain: { hills: 1.25, boulders: 420, trees: 950, grove: 0.8, open: 0.09, blossom: 0.15, bridgeEvery: 85 },
     streams: 'lava',

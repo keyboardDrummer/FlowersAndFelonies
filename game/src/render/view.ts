@@ -47,6 +47,7 @@ import {
   ZoneLook,
 } from './zoneLooks';
 import { byPlace, pieces } from './tiles';
+import { BullViews } from './bulls';
 import { CattleViews } from './cattle';
 import { CrateViews } from './crates';
 import { WolfViews } from './wolves';
@@ -350,6 +351,8 @@ interface TotemView {
   orbCount: number;
   /** The ring on the ground at a nobility totem that calls, or a devil totem you are close to: who stands inside it when it starts is in. */
   zone?: THREE.Mesh;
+  /** The pillar of light over a challenge totem while the gods are challenged. */
+  beam?: THREE.Mesh;
 }
 
 const CHARGE_ORB = new THREE.SphereGeometry(0.11, 8, 6);
@@ -387,6 +390,7 @@ const TOTEM_LOOK: Record<TotemKind, { stone: number; glow: number; label: string
   revive: { stone: 0x7fa6b8, glow: 0x5ff0ff, label: 'Revival totem' },
   survival: { stone: 0x5a4a3a, glow: 0xff8a1f, label: 'Nobility totem' },
   judge: { stone: 0x262633, glow: 0xe6ecff, label: 'Judge totem' },
+  challenge: { stone: 0xd9d2c0, glow: 0xc77dff, label: 'Challenge totem' },
   law: { stone: 0x2b4a86, glow: 0x6fa8ff, label: 'Law totem' },
 };
 
@@ -638,6 +642,7 @@ export class WorldView {
   private crates!: CrateViews;
   private cattle!: CattleViews;
   private wolves!: WolfViews;
+  private bulls!: BullViews;
   /** 0 in the sun, 1 under a storm cloud: the light dims. */
   private gloom = 0;
   private senseBeam!: THREE.Mesh;
@@ -733,6 +738,7 @@ export class WorldView {
     this.crates = new CrateViews(s);
     this.cattle = new CattleViews(s);
     this.wolves = new WolfViews(s);
+    this.bulls = new BullViews(s);
 
     const land = this.landscape;
     const looksHere = w.mixed ? w.strips.map((z) => lookOf(z)) : [look];
@@ -984,6 +990,8 @@ export class WorldView {
     const geo = new THREE.PlaneGeometry(size, size, size, size);
     geo.rotateX(-Math.PI / 2);
     geo.translate(middle.x, 0, middle.z);
+    // (There is no picture on it.)
+    geo.deleteAttribute('uv');
     const pos = geo.attributes.position as THREE.BufferAttribute;
     const colors = new Float32Array(pos.count * 3);
     const normals = new Float32Array(pos.count * 3);
@@ -1417,6 +1425,30 @@ export class WorldView {
         torch.position.set(Math.cos(a) * 1.1, 1.45, Math.sin(a) * 1.1);
         group.add(stick, torch);
       }
+    } else if (t.kind === 'challenge') {
+      // A little temple: white columns around the pillar with a round roof, and a thunderbolt turning above.
+      const marble = lambert(0xf2eee2);
+      const gold = lambert(0xe0b040);
+      const step = new THREE.Mesh(new THREE.CylinderGeometry(1.35, 1.5, 0.18, 20), marble);
+      step.position.y = 0.09;
+      group.add(step);
+      for (let i = 0; i < 6; i++) {
+        const a = ((i + 0.5) / 6) * Math.PI * 2;
+        const column = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 2.7, 8), marble);
+        column.position.set(Math.cos(a) * 1.1, 1.5, Math.sin(a) * 1.1);
+        column.castShadow = true;
+        group.add(column);
+      }
+      const ledge = new THREE.Mesh(new THREE.CylinderGeometry(1.35, 1.35, 0.16, 20), gold);
+      ledge.position.y = 2.93;
+      const roof = new THREE.Mesh(new THREE.ConeGeometry(1.35, 0.6, 20), marble);
+      roof.position.y = 3.3;
+      roof.castShadow = true;
+      group.add(ledge, roof);
+      const shape = new THREE.Shape([[0.25, 0.75], [-0.5, -0.1], [-0.08, -0.1], [-0.28, -0.75], [0.5, 0.15], [0.08, 0.15]].map(([x, y]) => new THREE.Vector2(x, y)));
+      const bolt = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: 0.12, bevelEnabled: false }), glowMat);
+      bolt.position.set(0, 2.15, -0.06);
+      spin.add(bolt);
     } else if (t.kind === 'law') {
       // A constable: a tall dark helmet with a silver badge, a belt, and a blue lamp turning above.
       const cloth = lambert(0x16233f);
@@ -1506,6 +1538,16 @@ export class WorldView {
       zone.visible = false;
       group.add(zone);
       tv.zone = zone;
+    }
+    if (t.kind === 'challenge') {
+      const beam = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.5, 0.5, 60, 16, 1, true),
+        new THREE.MeshBasicMaterial({ color: look.glow, transparent: true, opacity: 0.35, depthWrite: false, side: THREE.DoubleSide, fog: false }),
+      );
+      beam.position.y = 34;
+      beam.visible = false;
+      group.add(beam);
+      tv.beam = beam;
     }
     this.totemViews.set(t.id, tv);
     return tv;
@@ -1887,7 +1929,7 @@ export class WorldView {
       dv.legs.forEach((leg, i) => (leg.rotation.x = (i < 2 ? -1 : 1) * reach));
       // While you sneak up on it, its head tells whether it looks your way: up, or down in the grass.
       const stalked = me.sneaking && !me.ghost && dist(me.pos, d.pos) <= DEER_SIGHT;
-      const down = d.state === 'graze' && (stalked ? !deerWatches(d, me) : Math.sin(time * 0.5 + d.id * 1.7) > -0.4) ? 1 : 0;
+      const down = d.state === 'graze' && (stalked ? !deerWatches(d, me, sim.challenged(d.pos)) : Math.sin(time * 0.5 + d.id * 1.7) > -0.4) ? 1 : 0;
       dv.graze += (down - dv.graze) * Math.min(1, dt * 4);
       dv.neck.rotation.x = 0.45 + dv.graze * (1.75 + 0.06 * Math.sin(time * 7 + d.id));
     }
@@ -2052,9 +2094,9 @@ export class WorldView {
       pv.legR.rotation.z = mix(0, -0.3, -0.14);
       if (n > 0 && !picking && !p.ghost) {
         if (p.boots === 'skates') {
-          // Skating: long, slow pushes out to the side and back, leaning further forward as the speed builds.
+          // Skating: long, slow pushes out to the side and back, leaning further forward as the speed builds. Off the road, short ones.
           const stroke = Math.sin(time * 4.2 + p.id);
-          const push = (s: number) => Math.max(0, s) * moving;
+          const push = (s: number) => Math.max(0, s) * moving * (0.4 + 0.6 * (p.glide ?? 0));
           pv.body.position.y = mix(idle * 0.5, pv.body.position.y, pv.body.position.y);
           pv.body.rotation.x += n * moving * (0.1 + 0.22 * (p.glide ?? 0));
           pv.body.rotation.z += n * moving * stroke * 0.09;
@@ -2063,6 +2105,16 @@ export class WorldView {
           pv.legL.rotation.z += n * push(stroke) * 0.5;
           pv.legR.rotation.z -= n * push(-stroke) * 0.5;
           swing = -stroke * 0.75 * moving;
+        } else if (p.boots === 'league') {
+          // Seven-league boots: the faster, the longer and slower the strides, each one a leap.
+          const far = (p.glide ?? 0) * moving;
+          const stride = Math.sin(time * 7 + p.id);
+          const leg = swing + (stride * 1.25 - swing) * far;
+          pv.body.position.y += n * far * Math.abs(stride) * 0.3;
+          pv.body.rotation.x += n * far * 0.16;
+          pv.legL.rotation.x += n * (leg - swing);
+          pv.legR.rotation.x -= n * (leg - swing);
+          swing = leg;
         } else if (sim.isWinded(p)) {
           // Out of breath after a sprint: bent over and panting.
           pv.body.rotation.x += n * (0.2 + Math.sin(time * 7 + p.id) * 0.035);
@@ -2185,6 +2237,7 @@ export class WorldView {
     this.updateDeer(me, dt, time);
     this.cattle.update(sim, me, this.cameraYaw, time, dt, this.debug);
     this.wolves.update(sim, me, this.cameraYaw, time, dt, this.debug);
+    this.bulls.update(sim, me, time, dt, this.debug);
     this.updateBloomDebug();
     this.updateDeerDebug();
     this.updateMushroomDebug();
@@ -2286,6 +2339,10 @@ export class WorldView {
       tv.group.position.set(tp.x, w.terrainAt(t.pos.x, t.pos.z), tp.z);
       tv.spin.rotation.y = time * 1.5;
       tv.spin.position.y = 2.35 + Math.sin(time * 2 + t.id) * 0.1;
+      if (tv.beam) {
+        tv.beam.visible = t.challengeUntil !== undefined;
+        if (tv.beam.visible) tv.spin.rotation.y = time * 5;
+      }
       if (t.kind === 'revive') this.updateChargeOrbs(tv, t.charges ?? 1, time);
       if (tv.zone && t.kind === 'devil') {
         // The more wait there, the faster.
