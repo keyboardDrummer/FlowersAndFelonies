@@ -171,7 +171,7 @@ const smooth = (k: number) => (k <= 0 ? 0 : k >= 1 ? 1 : k * k * (3 - 2 * k));
 export class World {
   /** Half the map's longer side: a search this far around any spot reaches all of the map. */
   readonly halfSize: number;
-  /** Half the map's width east-west and north-south. A world of one zone is square; a mixed world is longer east-west. */
+  /** Half the map's width east-west and north-south. */
   readonly halfX: number;
   readonly halfZ: number;
   /** The map's width east-west and north-south, the strip of sea around the island included. */
@@ -189,7 +189,7 @@ export class World {
   private readonly channelDist: Float32Array;
   /** Water surface height of the nearest stream or the sea, per sample. */
   private readonly waterLevel: Float32Array;
-  /** One in each strip, from west to east, but for those with canyons. */
+  /** One in each strip, in their order, but for those with canyons. */
   readonly mountains: Mountain[];
   readonly streams: Stream[] = [];
   readonly bridges: Bridge[] = [];
@@ -204,9 +204,12 @@ export class World {
   readonly firstArena: Arena;
   private readonly noise: ValueNoise;
   private readonly detail: ValueNoise;
-  /** The zones side by side, west to east, each a strip that runs north-south (see Zone.strips); one zone: just that one. */
+  /** The zones of the world: squares in a grid, row by row from the north-west (see Zone.strips); one zone: just that one. */
   readonly strips: Zone[];
-  /** How wide each strip is: the whole map for a world of one zone. */
+  /** How many strips there are side by side, and how many rows of them. */
+  readonly columns: number;
+  readonly rows: number;
+  /** How wide each strip is, east-west and north-south: the whole map for a world of one zone. */
   readonly stripWidth: number;
 
   constructor(
@@ -218,13 +221,14 @@ export class World {
     const rng = new Rng(seed);
     halfSize ??= zone.halfSize ?? 200;
     this.strips = zone.strips?.length ? zone.strips : [zone];
-    // Each zone is a square: a mixed world has its strips side by side, so it is as many squares long east-west.
-    this.halfZ = halfSize;
-    this.halfX = halfSize * this.strips.length;
+    this.columns = zone.strips?.length ? (zone.columns ?? this.strips.length) : 1;
+    this.rows = this.strips.length / this.columns;
+    this.halfX = halfSize * this.columns;
+    this.halfZ = halfSize * this.rows;
     this.halfSize = Math.max(this.halfX, this.halfZ);
     this.sizeX = this.nx = this.halfX * 2;
     this.sizeZ = this.nz = this.halfZ * 2;
-    this.stripWidth = this.sizeX / this.strips.length;
+    this.stripWidth = halfSize * 2;
     setMapSize(this.sizeX, this.sizeZ);
     this.obstacleBuckets = new Buckets(this.sizeX, this.sizeZ);
     this.bushBuckets = new Buckets(this.sizeX, this.sizeZ);
@@ -232,7 +236,7 @@ export class World {
     this.noise = new ValueNoise(rng);
     this.detail = new ValueNoise(rng);
     const sources = this.strips.map((z, k): Source => {
-      const at = scale(fromHeading(rng.range(0, Math.PI * 2)), rng.range(MOUNTAIN_OFF[0], MOUNTAIN_OFF[1]) * this.halfZ);
+      const at = scale(fromHeading(rng.range(0, Math.PI * 2)), rng.range(MOUNTAIN_OFF[0], MOUNTAIN_OFF[1]) * (this.stripWidth / 2));
       return { center: add(this.middleOf(k), at), turn: rng.range(-0.7, 0.7), bare: z.streams === 'canyon' };
     });
     this.mountains = sources.filter((s) => !s.bare);
@@ -272,12 +276,26 @@ export class World {
 
   /** The middle of a strip (in a world of one zone, of the island). */
   middleOf(strip: number): Vec2 {
-    return v((strip - (this.strips.length - 1) / 2) * this.stripWidth, 0);
+    return v(this.columnMiddle(strip % this.columns), (Math.floor(strip / this.columns) - (this.rows - 1) / 2) * this.stripWidth);
+  }
+
+  /** Where the middle of a column of strips is, east-west. */
+  columnMiddle(column: number): number {
+    return (column - (this.columns - 1) / 2) * this.stripWidth;
+  }
+
+  /** Which column of strips an x is in, from the west. */
+  columnAt(x: number): number {
+    return Math.max(0, Math.min(this.columns - 1, Math.floor((x + this.halfX) / this.stripWidth)));
+  }
+
+  private rowAt(z: number): number {
+    return Math.max(0, Math.min(this.rows - 1, Math.floor((z + this.halfZ) / this.stripWidth)));
   }
 
   /** Which strip a spot is in (0 in a world of one zone). */
   stripAt(p: Vec2): number {
-    return Math.max(0, Math.min(this.strips.length - 1, Math.floor((p.x + this.halfX) / this.stripWidth)));
+    return this.rowAt(p.z) * this.columns + this.columnAt(p.x);
   }
 
   /** The zone a spot is in: what its games pay, and what bots do there. */
@@ -285,37 +303,55 @@ export class World {
     return this.strips[this.stripAt(p)];
   }
 
-  /** What is in the streams at this x: that of the zone there. */
+  /** What is in the streams of a column of strips: the same in all of them, so that streams can run on from one to the next. */
+  columnStreams(column: number): StreamKind {
+    return this.strips[column].streams ?? 'water';
+  }
+
+  /** What is in the streams at this x. */
   streamKindAt(x: number): StreamKind {
-    return this.zoneAt(v(x, 0)).streams ?? 'water';
+    return this.columnStreams(this.columnAt(x));
+  }
+
+  /** How far from the middle of a strip its neighbor begins to show: nowhere closer than this is there any other zone. */
+  private get pure(): number {
+    return this.stripWidth / 2 - ZONE_BLEND;
   }
 
   /**
-   * How much of each strip's zone there is at this x: all of one, except within ZONE_BLEND of a border, where it shades
-   * from one into the other (half and half on the border). The weights add up to 1.
+   * How much of each strip's zone there is at this spot: all of one, except within ZONE_BLEND of a border, where it shades
+   * from one into the other (half and half on the border; where four meet, a quarter of each). The weights add up to 1.
    */
-  mixAt(x: number): { strip: number; weight: number }[] {
-    const n = this.strips.length;
-    if (n === 1) return [{ strip: 0, weight: 1 }];
-    const w = this.stripWidth;
-    const here = this.stripAt(v(x, 0));
-    const off = x - this.middleOf(here).x; // -w/2..w/2 from the middle of the strip
-    const edge = w / 2 - Math.abs(off);
-    const next = here + Math.sign(off || 1);
-    if (edge >= ZONE_BLEND || next < 0 || next >= n) return [{ strip: here, weight: 1 }];
-    // Across the band, from ZONE_BLEND inside this strip to as far inside the next one, the next one's share rises
-    // smoothly from 0 to 1; this side is the first half of it.
-    const u = (ZONE_BLEND - edge) / (2 * ZONE_BLEND);
-    const s = u * u * (3 - 2 * u);
-    return [
-      { strip: here, weight: 1 - s },
-      { strip: next, weight: s },
-    ];
+  mixAt(p: Vec2): { strip: number; weight: number }[] {
+    const here = this.stripAt(p);
+    if (this.strips.length === 1) return [{ strip: 0, weight: 1 }];
+    const column = here % this.columns;
+    const row = (here - column) / this.columns;
+    const east = this.towardNext(p.x - this.columnMiddle(column), column, this.columns);
+    const south = this.towardNext(p.z - (row - (this.rows - 1) / 2) * this.stripWidth, row, this.rows);
+    const out = [{ strip: here, weight: (1 - east.share) * (1 - south.share) }];
+    if (east.share) out.push({ strip: here + east.step, weight: east.share * (1 - south.share) });
+    if (south.share) out.push({ strip: here + south.step * this.columns, weight: (1 - east.share) * south.share });
+    if (east.share && south.share) out.push({ strip: here + east.step + south.step * this.columns, weight: east.share * south.share });
+    return out;
   }
 
-  /** The shape of the land at this x: the zones' terrain, blended near a border. */
-  landAt(x: number): Terrain {
-    const mix = this.mixAt(x);
+  /** Along one axis, `off` from the middle of the k-th of n: which way the closest neighbor is, and how much of it there is here. */
+  private towardNext(off: number, k: number, n: number): { step: number; share: number } {
+    const step = off < 0 ? -1 : 1;
+    const edge = this.stripWidth / 2 - Math.abs(off);
+    if (edge >= ZONE_BLEND || k + step < 0 || k + step >= n) return { step, share: 0 };
+    // Across the band, from ZONE_BLEND inside this strip to as far inside the next one, the next one's share rises
+    // smoothly from 0 to 1; this side is the first half of it.
+    return { step, share: smooth((ZONE_BLEND - edge) / (2 * ZONE_BLEND)) };
+  }
+
+  /** The shape of the land at this spot: the zones' terrain, blended near a border. */
+  landAt(p: Vec2): Terrain {
+    const here = this.stripAt(p);
+    const m = this.middleOf(here);
+    if (Math.max(Math.abs(p.x - m.x), Math.abs(p.z - m.z)) < this.pure) return this.strips[here].terrain;
+    const mix = this.mixAt(p);
     if (mix.length === 1) return this.strips[mix[0].strip].terrain;
     const out = { hills: 0, boulders: 0, trees: 0, grove: 0, open: 0, blossom: 0, bridgeEvery: 0 };
     for (const { strip, weight } of mix) {
@@ -346,10 +382,11 @@ export class World {
   /** A random spot in a strip (anywhere, in a world of one zone). */
   pointIn(rng: Rng, strip: number | undefined): Vec2 {
     const all = strip === undefined || !this.mixed;
-    const x = all ? 0 : this.middleOf(strip).x;
+    const c = all ? v(0, 0) : this.middleOf(strip);
     const wide = all ? this.halfX : this.stripWidth / 2;
+    const high = all ? this.halfZ : this.stripWidth / 2;
     for (let i = 0; ; i++) {
-      const p = v(x + rng.range(-wide, wide), rng.range(-this.halfZ, this.halfZ));
+      const p = v(c.x + rng.range(-wide, wide), c.z + rng.range(-high, high));
       if (this.inlandAt(p) > 0 || i > 50) return p;
     }
   }
@@ -386,19 +423,19 @@ export class World {
    * the edge of the land there comes down to the sea of that one.
    */
   seaShare(x: number): number {
-    const here = this.stripAt(v(x, 0));
-    const dry = (k: number) => this.strips[k]?.streams === 'canyon';
+    const here = this.columnAt(x);
+    const dry = (k: number) => this.columnStreams(k) === 'canyon';
     if (!dry(here)) return 1;
-    const off = x - this.middleOf(here).x;
+    const off = x - this.columnMiddle(here);
     const next = here + (off < 0 ? -1 : 1);
-    return !this.strips[next] || dry(next) ? 0 : 1 - smooth((this.stripWidth / 2 - Math.abs(off)) / (2 * ZONE_BLEND));
+    return next < 0 || next >= this.columns || dry(next) ? 0 : 1 - smooth((this.stripWidth / 2 - Math.abs(off)) / (2 * ZONE_BLEND));
   }
 
   /** The hills by themselves, without mountains, streams or a shore. Also for spots past the edge of the map. */
   hillsAt(x: number, z: number) {
     const bumps =
       this.bumps(this.noise, x, z, 90) * 11 + this.bumps(this.noise, x, z, 35, 17, -5) * 4 + this.bumps(this.detail, x, z, 9) * 0.5;
-    return (bumps < 0 ? bumps * 0.6 : bumps) * this.landAt(x).hills; // flatter valleys make meadows
+    return (bumps < 0 ? bumps * 0.6 : bumps) * this.landAt(v(x, z)).hills; // flatter valleys make meadows
   }
 
   private baseHeight(x: number, z: number) {
@@ -448,33 +485,91 @@ export class World {
    */
   private addStreams(rng: Rng, sources: Source[]) {
     const [north, south, east, west] = [v(0, -1), v(0, 1), v(1, 0), v(-1, 0)];
-    const last = this.strips.length - 1;
+    const { columns, rows } = this;
+    const last = columns - 1;
     const add = (s: Stream) => (this.streams.push(s), s);
     /** Two streams from the same source, or one canyon through it. */
     const both = (m: Source, a: Vec2, b: Vec2) => {
       const [one, two] = [this.course(rng, m, a), this.course(rng, m, b)];
       if (!m.bare) return [add(one), add(two)];
-      const all = add({ points: [...one.points.reverse(), ...two.points.slice(1)], waterY: [...one.waterY.reverse(), ...two.waterY.slice(1)] });
+      const all = add(canyon(one, two));
       return [all, all];
     };
-    const down = sources.map((m) => both(m, north, south));
-    if (!last) both(sources[0], west, east);
-    else {
-      add(this.course(rng, sources[0], west));
-      add(this.course(rng, sources[last], east));
+    const canyon = (one: Stream, two: Stream): Stream => ({ points: [...one.points.reverse(), ...two.points.slice(1)], waterY: [...one.waterY.reverse(), ...two.waterY.slice(1)] });
+    if (rows === 1) {
+      const down = sources.map((m) => both(m, north, south));
+      if (!last) both(sources[0], west, east);
+      else {
+        add(this.course(rng, sources[0], west));
+        add(this.course(rng, sources[last], east));
+      }
+      for (let k = 0; k < last; k++) this.join(rng, sources, k, (to, side) => down[to][side]);
+      return;
     }
-    for (let k = 0; k < last; k++) {
-      // Out of a zone with water or lava into the canyons of one without: there it falls over the edge.
-      const from = this.strips[k].streams === 'canyon' ? k + 1 : k;
-      const to = from === k ? k + 1 : k;
-      // Into the stream on this side of the other source, well away from that.
-      const side = sources[from].center.z < sources[to].center.z ? 0 : 1;
-      add(this.course(rng, sources[from], from === k ? east : west, { source: sources[to], stream: down[to][side], z: side ? 60 : -60 }));
+    // In a grid of zones, first what ends in the sea, or runs through a whole column of canyons.
+    /** The stream that leaves the north and the south side of a source, and for a source at the side of the world the one to the sea there. */
+    const up: Stream[] = [];
+    const down: Stream[] = [];
+    const out: Stream[] = [];
+    for (let c = 0; c < columns; c++) {
+      const column = Array.from({ length: rows }, (_, r) => r * columns + c);
+      const [top, bottom] = [column[0], column[rows - 1]];
+      if (sources[top].bare) {
+        // One canyon from the north edge to the south edge, by way of every source of the column.
+        up[top] = add(canyon(this.course(rng, sources[top], north), { points: [], waterY: [] }));
+        for (const k of column.slice(0, -1)) down[k] = up[k + columns] = add(this.through(rng, sources[k], sources[k + columns]));
+        down[bottom] = add(this.course(rng, sources[bottom], south));
+      } else {
+        up[top] = add(this.course(rng, sources[top], north));
+        down[bottom] = add(this.course(rng, sources[bottom], south));
+      }
+      for (const k of column) if (!sources[k].bare && (c === 0 || c === last)) out[k] = add(this.course(rng, sources[k], c ? east : west));
+    }
+    // Then from zone to zone: east-west into the canyons, and north-south into the stream to the sea of the next one.
+    for (let k = 0; k < sources.length; k++) if (k % columns < last) this.join(rng, sources, k, (to, side) => (side ? down : up)[to]);
+    for (let k = 0; k + columns < sources.length; k++) {
+      const to = k + columns;
+      if (sources[k].bare) continue;
+      // (Well away from the mountain there.)
+      add(this.course(rng, sources[k], south, { source: sources[to], stream: out[to], side: k % columns ? 60 : -60 }));
     }
   }
 
-  /** A stream from its source in a direction, meandering with a few waves, to the edge of the land or `into` a stream of another source, `z` meters south of that one. */
-  private course(rng: Rng, m: Source, dir: Vec2, into?: { source: Source; stream: Stream; z: number }): Stream {
+  /** The stream between strip k and the one east of it: into the stream `of` that one that leaves it on the north (0) or south (1) side. */
+  private join(rng: Rng, sources: Source[], k: number, of: (strip: number, side: number) => Stream) {
+    // Out of a zone with water or lava into the canyons of one without: there it falls over the edge.
+    const from = this.strips[k].streams === 'canyon' ? k + 1 : k;
+    const to = from === k ? k + 1 : k;
+    // Into the stream on this side of the other source, well away from that.
+    const side = sources[from].center.z < sources[to].center.z ? 0 : 1;
+    this.streams.push(this.course(rng, sources[from], from === k ? v(1, 0) : v(-1, 0), { source: sources[to], stream: of(to, side), side: side ? 60 : -60 }));
+  }
+
+  /** A canyon from one source to the next one south of it. */
+  private through(rng: Rng, a: Source, b: Source): Stream {
+    const far = b.center.z - a.center.z;
+    const waves = [1, 2, 3].map((k, i) => ({ k, amp: [rng.range(12, 30), rng.range(6, 14), rng.range(2, 6)][i], phase: rng.range(0, Math.PI * 2) }));
+    const n = Math.round(far / STREAM_STEP);
+    const points = Array.from({ length: n + 1 }, (_, i): Vec2 => {
+      const at = (i / n) * far;
+      const free = smooth(at / STRAIGHT) * smooth((far - at) / STRAIGHT);
+      const bends = waves.reduce((sum, w) => sum + w.amp * Math.sin((2 * Math.PI * w.k * at) / this.stripWidth + w.phase), 0);
+      return v(a.center.x + (b.center.x - a.center.x) * smooth(at / far) + bends * free, a.center.z + at);
+    });
+    const raw = points.map((q) => this.baseHeight(q.x, q.z));
+    const waterY = points.map((_, i) => {
+      let sum = 0;
+      for (let k = i - 8; k <= i + 8; k++) sum += raw[Math.max(0, Math.min(n, k))];
+      // (As high at both ends as the other canyons there: see course.)
+      const near = Math.min(i, n - i) * STREAM_STEP;
+      const end = raw[i < n / 2 ? 0 : n] - 1.2;
+      return end + (sum / 17 - 1.2 - end) * smooth(near / MOUTH);
+    });
+    return { points, waterY };
+  }
+
+  /** A stream from its source in a direction, meandering with a few waves, to the edge of the land or `into` a stream of another source, `side` meters east or south of that one. */
+  private course(rng: Rng, m: Source, dir: Vec2, into?: { source: Source; stream: Stream; side: number }): Stream {
     const from = m.bare ? 0 : SPRING;
     const waves = [1, 2, 3, 5].map((k, i) => ({
       k,
@@ -483,8 +578,9 @@ export class World {
     }));
     const side = v(Math.abs(dir.z), Math.abs(dir.x));
     // How far it is to the other source, along the stream and sideways.
-    const far = into ? Math.abs(into.source.center.x - m.center.x) : Infinity;
-    const shift = into ? into.source.center.z + into.z - m.center.z : 0;
+    const to = into && sub(into.source.center, m.center);
+    const far = to ? Math.abs(to.x * dir.x + to.z * dir.z) : Infinity;
+    const shift = to ? to.x * side.x + to.z * side.z + into!.side : 0;
     const lateral = (a: number) => {
       // (No bends at either end, so that it leaves its source and meets the other stream where it should.)
       const free = smooth((a - from) / STRAIGHT) * (into ? smooth((far - STRAIGHT - a) / STRAIGHT) : 1);
@@ -580,7 +676,7 @@ export class World {
     for (let i = 1; i < s.points.length - 1; i++) {
       walked += STREAM_STEP;
       const c = s.points[i];
-      if (walked < this.landAt(c.x).bridgeEvery || this.inlandAt(c) < BRIDGE_INLAND || this.mountainAt(c) > 0) continue;
+      if (walked < this.landAt(c).bridgeEvery || this.inlandAt(c) < BRIDGE_INLAND || this.mountainAt(c) > 0) continue;
       if (others.some((o) => o.points.some((p) => within(p, c, JUNCTION)))) continue;
       walked = rng.range(-10, 10);
       this.addBridge(s, i);
@@ -658,7 +754,6 @@ export class World {
   // ---- props -----------------------------------------------------------------
 
   private scatterProps(rng: Rng) {
-    const H = this.halfZ;
     const grove = (x: number, z: number) => this.bumps(this.noise, x, z, 40, 31, -9);
     const bushy = (x: number, z: number) => this.bumps(this.noise, x, z, 25, -13, 41);
     const free = (p: Vec2, r: number) =>
@@ -668,11 +763,13 @@ export class World {
     // A spot in strip k. In a mixed world each strip has its zone's boulders and trees, as many per square meter as in
     // that zone's own world; a little spread across the borders, so each zone fades into the next.
     const spot = (k: number) => {
-      if (!this.mixed) return v(rng.range(-this.halfX, this.halfX), rng.range(-H, H));
-      const x = this.middleOf(k).x + rng.range(-this.stripWidth / 2, this.stripWidth / 2) + rng.range(-ZONE_BLEND, ZONE_BLEND);
-      return onMap(v(x, rng.range(-H, H)));
+      const H = this.stripWidth / 2;
+      if (!this.mixed) return v(rng.range(-H, H), rng.range(-H, H));
+      const m = this.middleOf(k);
+      const along = (c: number) => c + rng.range(-H, H) + rng.range(-ZONE_BLEND, ZONE_BLEND);
+      return onMap(v(along(m.x), along(m.z)));
     };
-    const share = (this.stripWidth * this.sizeZ) / USUAL_AREA;
+    const share = this.stripWidth ** 2 / USUAL_AREA;
 
     this.strips.forEach((z, k) => {
       const count = Math.round(z.terrain.boulders * share);
@@ -688,7 +785,7 @@ export class World {
       const want = Math.round(z.terrain.trees * share);
       for (let i = 0, grown = 0; i < 12000 * share && grown < want; i++) {
         const p = spot(k);
-        const land = this.landAt(p.x);
+        const land = this.landAt(p);
         const g = grove(p.x, p.z);
         if (rng.next() > (g > 0.25 ? land.grove : land.open)) continue;
         if (!free(p, 0.5) || this.mountainAt(p) > TREE_LINE) continue;
@@ -708,7 +805,7 @@ export class World {
     // Bushes do not depend on the zone.
     const bushes = 1400 * share * this.strips.length;
     for (let i = 0; i < 15000 * share * this.strips.length && this.bushes.length < bushes; i++) {
-      const p = v(rng.range(-this.halfX, this.halfX), rng.range(-H, H));
+      const p = v(rng.range(-this.halfX, this.halfX), rng.range(-this.halfZ, this.halfZ));
       if (rng.next() > (bushy(p.x, p.z) > 0 ? 0.6 : 0.15)) continue;
       const r = rng.range(0.9, 1.4);
       if (!free(p, r) || this.mountainAt(p) > BUSH_LINE) continue;

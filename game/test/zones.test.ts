@@ -24,7 +24,7 @@ const step = (sim: Sim, seconds: number) => {
 
 describe('zones', () => {
   it('are all as big, with as many players', () => {
-    expect(ZONES.map((z) => [new World(5, undefined, z).sizeX, playersIn(z)])).toEqual([[500, 60], [500, 60], [500, 60]]);
+    expect(ZONES.map((z) => [new World(5, undefined, z).sizeX, playersIn(z)])).toEqual(ZONES.map(() => [500, 60]));
   });
 
   it('the same seed and zone make the same land, another zone makes other land', () => {

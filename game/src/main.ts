@@ -103,9 +103,13 @@ import {
 } from './sim/skills';
 import { World } from './sim/world';
 import {
+  GRID,
   isWorldId,
+  PLAY_NAMES,
+  PLAYS,
+  RISK_NAMES,
+  RISKS,
   WorldId,
-  WORLDS,
   Zone,
   zoneOf,
 } from './sim/zones';
@@ -158,10 +162,12 @@ try {
 } catch {
   // No storage: the start zone.
 }
-$('zones').innerHTML = WORLDS.map(
-  (z) =>
-    `<label class="zone ${z.id}"><input type="radio" name="zone" value="${z.id}" /><b>${z.name}</b><span>${z.blurb}</span><em>${z.danger}</em></label>`,
-).join('');
+// The nine zones as they lie in the full world, along its two axes; and the full world itself. What the chosen one is like is under them.
+const zoneCard = (id: WorldId) => `<label class="zone ${id}"><input type="radio" name="zone" value="${id}" /><b>${zoneOf(id).name}</b></label>`;
+$('zones').innerHTML =
+  `<div class="grid"><i></i>${RISKS.map((r) => `<small>${RISK_NAMES[r]}</small>`).join('')}` +
+  PLAYS.map((play) => `<small class="play">${PLAY_NAMES[play]}</small>${GRID.filter((z) => z.play === play).map((z) => zoneCard(z.id)).join('')}`).join('') +
+  `</div>${zoneCard('mixed')}<p id="zone-about" aria-live="polite"></p>`;
 
 /** Whether someone picked a number of AI players: until then it is what the zone is made for. */
 let botsPicked = false;
@@ -173,6 +179,7 @@ const renderRoster = () => {
   for (const r of document.querySelectorAll<HTMLInputElement>('input[name=mode]')) r.checked = r.value === mode;
   for (const r of document.querySelectorAll<HTMLInputElement>('input[name=zone]')) r.checked = r.value === zone;
   $('menu').dataset.zone = code ? '' : zone;
+  $('zone-about').innerHTML = `<b>${zoneOf(zone).title}</b>. ${zoneOf(zone).blurb} <em>${zoneOf(zone).danger}.</em>`;
   $('menu').classList.toggle('private', mode === 'private' && !code);
   $('bots-row').style.display = mode === 'public' || code ? 'none' : '';
   if (code) return;

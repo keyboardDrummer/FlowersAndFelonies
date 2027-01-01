@@ -20,13 +20,13 @@ checks too, since one number often moves several truths.
 
 **Changing the game.** A change that moves a truth updates its row here, in the same pull request.
 
-The start zone is called Meadows in the game, the average zone Midland, and the warzone Frozen Hell.
+The start zone is called Meadows in the game, the average zone Midland, and the warzone Frozen Hell. The six other zones are new (2027-01-01) and
+no truth here was checked for them, unless it says so.
 
-**Zones before the mixed world.** Balance each zone in its own world (start, average and warzone) first, and the mixed
-world only after that. The mixed world puts the three zones side by side, so in it the zones affect each other: players
-and bots walk from one zone into the next, and a game's pay depends on the zone it is in. Balancing it first would mix up
-a zone's own numbers with what its neighbours do to it. Once each zone holds its truths on its own, what still breaks in
-the mixed world comes from the zones meeting, and is balanced there.
+**Zones before the full world.** Balance each zone in its own world first, and the full world (`mixed` in the code) only after that. It puts
+the nine zones next to each other, so in it they affect each other: players and bots walk from one zone into the next, and a game's pay depends on the zone it is in.
+Balancing it first would mix up a zone's own numbers with what its neighbours do to it. Once each zone holds its truths on its own, what still breaks in
+the full world comes from the zones meeting, and is balanced there.
 
 Bots are the players in these checks. They show what the numbers do, not whether it is fun, and humans may play better.
 
@@ -116,9 +116,8 @@ These give a first estimate, a value to start from. Each section names the test 
   does not grow with the crowd: more players should mean a bigger map, not fuller games.
 - The map is an island in the sea, and does not wrap around (decided, 2026-12-31): so one town can be more central than another. Its area is A = (2 · `halfSize`)², beach included.
   Every zone, and every square of the mixed world, is 500 m × 500 m (decided, 2026-12-31): 4200 m² a player (400 m × 400 m earlier that day, which is as empty with 40 players; 320 m × 320 m until 2026-12-31, and the start zone 260 m × 260 m until 2026-12-28; older measurements and formulas below are for those).
-- The mixed world has the three zones side by side, each a square of 500 m × 500 m: start, average, warzone,
-  1500 m east-west and 500 m north-south. Each square has its zone's games and number of players, as in that zone's own world. So a public mixed
-  game has 180 players (`playersIn`).
+- The full world has the nine zones in three rows of three, each a square of 500 m × 500 m: 1500 × 1500 m. Each square has its zone's games, and 20 players
+  instead of 60: 180 in all (`playersIn`). See *Nine zones*.
 
 ## Player density
 
@@ -1025,7 +1024,7 @@ a town here is two shops or more close together:
 - **More towns, not a bigger one.** The town in the middle has hardly more shops than the others. It has the most people, though: 23 belong to it, against 17, 13 and 9 for the next.
 - **Raids stay small.** Twice as many reach a town, but two devils do little, and in only four of ten packs of two or more do all belong to the same town. For raids that matter: bigger packs (`PACK_WAIT`, `PACK_ENOUGH`, `PACK_JOIN`), not more totems.
 - **Midland**: one storm was not enough for the bigger map (a lone shop lasted 99 min instead of 77), so it has a light one too: 75 min. Its towns were not planned at first, as its shops earn less that way; since 2027-01-01 they are, see below.
-- **The mixed world** is three squares with 180 players (decided, 2026-12-31). With four squares it took 7.6 ms a step on the main thread with 240 players, against 4.6 with 160; three were not measured. At 60 steps a second there are 16.7 ms, drawing included.
+- **The mixed world** was three squares with 180 players (2026-12-31; now nine squares, see *Nine zones*). With four squares it took 7.6 ms a step on the main thread with 240 players, against 4.6 with 160; three were not measured. At 60 steps a second there are 16.7 ms, drawing included.
 
 ## Planned towns in Midland
 
@@ -1051,6 +1050,38 @@ or more. Bots, 12 games of 15 min on the same seeds (`npm run tune:villages` aft
 - **It costs the shops about three quarters of their profit**, because devils bring them down sooner, not because they sell less: a shop earns 51 to 59 coins a minute, against 51 to 64. All kinds still pay (S2), and V2, V4 and V5 hold.
   Why devils reach more of them was not looked into.
 - **Fewer towns are all joined**, as roads are longer. So there is less trade, although there are more towns.
+
+## Nine zones
+
+Decided (2027-01-01): a zone for every combination of cooperative, mixed and competitive with safe, mixed and dangerous, and a full world of all nine (see the designer guide).
+What players do in them: bots, 60 a zone, 2 games of 5 min after 4 min of warming up. That is enough to see what a zone is like, not to balance it.
+
+| | Dangerous : risky : safe | Coins earned a minute of play | Lost to others | Ghosts |
+| --- | --- | --- | --- | --- |
+| Meadows | 0 : 0 : 100 | 148 | 0 | 0% |
+| Goldwood | 0 : 0 : 100 | 143 | 0 | 0% |
+| Snowfields | 0 : 0 : 100 | 96 | 0 | 0% |
+| Blooming Desert | 0 : 0 : 100 | 202 | 0 | 1% |
+| Fire Jungle | 0 : 0 : 100 | 273 | 0 | 5% |
+| Frost Canyons | 32 : 33 : 35 | | 84 dangerous, 62 risky, 12 safe | 5% |
+| Ashlands | 41 : 17 : 42 | | 94 dangerous, 83 risky, 14 safe | 5% |
+
+(The first column is about the games themselves. In the Blooming Desert and the Fire Jungle the danger is the lightning around them.)
+
+- **Changed in the three older zones.** The Meadows are quite safe now: no storms, pickpockets, coin magnet, golf or mushrooms, and more keep-up and herding instead (measured before bull chases came). Frozen Hell has no keep-up or herding, and a second golf course.
+  So S1 (which counted on lightning to clear shops), S2, G7 and the village truths of these two have to be measured again. Midland's games did not change.
+- **The lightning in the Fire Jungle** (five storms) kills 5 players a minute, and makes as many ghosts as the fighting in Ashlands.
+- **Frost Canyons** were too rough for a zone in the middle: duels took 14% of the time. Bots now like duels as much as in Midland (`duelWish` 0.35, was 0.7). Not measured again.
+- **Snowfields pay least**: golf earns bots 43 a minute, against 137 for flowers.
+- **Mushrooms**: at most 8 in a zone. One lasts 120 s and they come up 15 s apart.
+- **Players in the full world.** One browser plays all the bots, at 60 steps a second: 16.7 ms a step, drawing included. On the main thread, bots only:
+
+  | | Row of three, 180 players (before) | Nine, 540 players | Nine, 180 players | Nine, 135 players |
+  | --- | --- | --- | --- | --- |
+  | ms a step | 5.4 | about 60 (at 30 steps a second) | 10.8 | 9.2 |
+
+  So each square has 20 players instead of 60. More land costs time too: a walk takes bots past more totems (looked up by place since), and there are more games to choose from.
+- **Loading** the full world takes about 1.5 times as long as the row of three did (headless browser, without a graphics card).
 
 ## Hovels
 

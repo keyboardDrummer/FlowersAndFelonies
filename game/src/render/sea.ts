@@ -17,7 +17,7 @@ export function buildSea(w: World): THREE.Mesh {
   const quad = (x0: number, z0: number, x1: number, z1: number) => {
     for (const [x, z] of [[x0, z0], [x0, z1], [x1, z0], [x1, z0], [x0, z1], [x1, z1]]) {
       verts.push(x, SEA, z);
-      blendColor(w, Math.max(-w.halfX, Math.min(w.halfX, x)), (l) => l.sea, c);
+      blendColor(w, { x: Math.max(-w.halfX, Math.min(w.halfX, x)), z: Math.max(-w.halfZ, Math.min(w.halfZ, z)) }, (l) => l.sea, c);
       colors.push(c.r, c.g, c.b);
     }
   };
@@ -34,14 +34,18 @@ export function buildSea(w: World): THREE.Mesh {
       quad(from, z, x + CELL, z + CELL);
     }
   }
+  // Around the land, in pieces: its colour may change along the way here too.
   const step = w.mixed ? 20 : w.sizeX;
   for (let x = -w.halfX; x < w.halfX; x += step) {
     if (dry(x)) continue;
     quad(x, -w.halfZ - BEYOND, x + step, -w.halfZ);
     quad(x, w.halfZ, x + step, w.halfZ + BEYOND);
   }
-  if (!dry(-w.halfX)) quad(-w.halfX - BEYOND, -w.halfZ - BEYOND, -w.halfX, w.halfZ + BEYOND);
-  if (!dry(w.halfX - 1)) quad(w.halfX, -w.halfZ - BEYOND, w.halfX + BEYOND, w.halfZ + BEYOND);
+  const ends = [-w.halfZ - BEYOND, ...Array.from({ length: Math.round(w.sizeZ / step) + 1 }, (_, i) => -w.halfZ + i * step), w.halfZ + BEYOND];
+  for (let i = 1; i < ends.length; i++) {
+    if (!dry(-w.halfX)) quad(-w.halfX - BEYOND, ends[i - 1], -w.halfX, ends[i]);
+    if (!dry(w.halfX - 1)) quad(w.halfX, ends[i - 1], w.halfX + BEYOND, ends[i]);
+  }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
   geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));

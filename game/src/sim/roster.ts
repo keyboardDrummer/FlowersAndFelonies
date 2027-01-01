@@ -114,7 +114,7 @@ const TYPE_CYCLE: BotType[] = ['artist', 'pack hunter', 'lone wolf', 'socialite'
 /**
  * The bots that favor each zone take turns like this, the named ones first: peaceful bots like the Meadows best and aggressive ones
  * Frozen Hell, but every zone has some of either, for the games that take them (socialites herd deer, say). Midland is as mixed as
- * TYPE_CYCLE.
+ * TYPE_CYCLE. So it goes along both axes: team players where players work together, loners where they compete, and more aggressive ones where it is dangerous.
  */
 export const ZONE_TYPES: Record<ZoneId, BotType[]> = {
   start: ['socialite', 'hermit', 'artist', 'pack hunter', 'socialite', 'lone wolf', 'artist', 'socialite'],
@@ -123,12 +123,25 @@ export const ZONE_TYPES: Record<ZoneId, BotType[]> = {
     'lone wolf', 'lone wolf', 'pack hunter', 'socialite', 'pack hunter', 'hermit', 'lone wolf', 'pack hunter', 'socialite', 'artist',
     'lone wolf', 'pack hunter', 'hermit', 'pack hunter', 'lone wolf',
   ],
+  goldwood: ['socialite', 'hermit', 'artist', 'pack hunter', 'socialite', 'lone wolf', 'hermit', 'artist'],
+  snowfields: ['hermit', 'lone wolf', 'artist', 'hermit', 'lone wolf', 'pack hunter', 'hermit', 'artist'],
+  oasis: ['socialite', 'pack hunter', 'socialite', 'artist', 'hermit', 'socialite', 'pack hunter', 'lone wolf'],
+  frostcanyons: ['lone wolf', 'hermit', 'pack hunter', 'lone wolf', 'artist', 'lone wolf', 'hermit', 'pack hunter'],
+  jungle: ['socialite', 'pack hunter', 'socialite', 'pack hunter', 'hermit', 'socialite', 'artist', 'pack hunter'],
+  ashlands: ['pack hunter', 'socialite', 'lone wolf', 'pack hunter', 'hermit', 'pack hunter', 'lone wolf', 'socialite', 'artist'],
 };
 /** Which of the generated bots (see extraBot) favor each zone: this one, and every so many further on. No bot is in two of them. */
-const ZONE_BOTS: Record<ZoneId, { first: number; step: number }> = {
+const ZONE_BOTS: Record<ZoneId, { first: number; step: number; surname?: string }> = {
   start: { first: 0, step: 4 },
   average: { first: 1, step: 2 },
   warzone: { first: 2, step: 4 },
+  // (There are not enough first names for everyone in the full world: these have an initial too, a different one in each zone.)
+  goldwood: { first: 10000, step: 1, surname: 'G.' },
+  snowfields: { first: 20000, step: 1, surname: 'S.' },
+  oasis: { first: 30000, step: 1, surname: 'B.' },
+  frostcanyons: { first: 40000, step: 1, surname: 'F.' },
+  jungle: { first: 50000, step: 1, surname: 'J.' },
+  ashlands: { first: 60000, step: 1, surname: 'A.' },
 };
 
 /** HSL (0..1 each) to a 0xRRGGBB colour. */
@@ -141,8 +154,11 @@ function hsl(h: number, s: number, l: number): number {
   return (f(0) << 16) | (f(8) << 8) | f(4);
 }
 
+/** The name of generated bot i: once all names are taken, they get a number. */
+const extraName = (i: number) => EXTRA_NAMES[i % EXTRA_NAMES.length] + (i >= EXTRA_NAMES.length ? ` ${Math.floor(i / EXTRA_NAMES.length) + 1}` : '');
+
 /** AI players beyond the named six: varied names, colours, types and skill builds. */
-function extraBot(i: number, type = TYPE_CYCLE[i % TYPE_CYCLE.length], favorite?: ZoneId): BotProfile {
+function extraBot(i: number, type = TYPE_CYCLE[i % TYPE_CYCLE.length], favorite?: ZoneId, name = extraName(i)): BotProfile {
   const rng = new Rng(1000 + i * 7);
   // A valid build of 12 points, leaning toward what the type needs.
   const skills: Skills = { sight: 2, sixthSense: 2, running: 2 };
@@ -154,7 +170,7 @@ function extraBot(i: number, type = TYPE_CYCLE[i % TYPE_CYCLE.length], favorite?
   }
   const color = hsl(rng.next(), 0.55 + rng.next() * 0.3, 0.45 + rng.next() * 0.15);
   return {
-    name: EXTRA_NAMES[i % EXTRA_NAMES.length] + (i >= EXTRA_NAMES.length ? ` ${Math.floor(i / EXTRA_NAMES.length) + 1}` : ''),
+    name,
     color,
     skills,
     personality: near(type, 2000 + i * 7, { careless: rng.next() < 0.15, reflex: 0.5 + rng.next() * 0.35 }),
@@ -167,8 +183,9 @@ function extraBot(i: number, type = TYPE_CYCLE[i % TYPE_CYCLE.length], favorite?
 function zoneBot(zone: ZoneId, k: number): BotProfile {
   const named = AI_PLAYERS.filter((b) => b.favorite === zone);
   if (k < named.length) return named[k];
-  const { first, step } = ZONE_BOTS[zone];
-  return extraBot(first + step * (k - named.length), ZONE_TYPES[zone][k % ZONE_TYPES[zone].length], zone);
+  const { first, step, surname } = ZONE_BOTS[zone];
+  const type = ZONE_TYPES[zone][k % ZONE_TYPES[zone].length];
+  return extraBot(first + step * (k - named.length), type, zone, surname && `${extraName(k)} ${surname}`);
 }
 
 /**
@@ -178,7 +195,7 @@ function zoneBot(zone: ZoneId, k: number): BotProfile {
 function lineUp(n: number, zone?: Zone): { profile: BotProfile; strip: number }[] {
   const squares = (zone?.strips ?? [zone]).flatMap((z) => (z && isZoneId(z.id) ? [{ id: z.id, players: playersIn(z), placed: 0 }] : []));
   if (squares.length) {
-    const count = { start: 0, average: 0, warzone: 0 };
+    const count = Object.fromEntries(squares.map((s) => [s.id, 0])) as Record<ZoneId, number>;
     return Array.from({ length: n }, () => {
       const fullness = squares.map((s) => (s.placed + 1) / s.players);
       const strip = fullness.indexOf(Math.min(...fullness));
