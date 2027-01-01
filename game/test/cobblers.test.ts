@@ -1,17 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { AIDirector } from '../src/sim/ai';
-import {
-  SITE_FAR,
-  SITE_NEAR,
-  SITES,
-  takings,
-} from '../src/sim/keepers';
+import { takings } from '../src/sim/keepers';
 import { Rng, Vec2 } from '../src/sim/math';
 import { populate, worldOptionsFor } from '../src/sim/roster';
 import { Sim } from '../src/sim/sim';
 import { Shack, SHOP_UPKEEP, SHOP_UPKEEP_EVERY } from '../src/sim/shacks';
 import { World } from '../src/sim/world';
 import { zoneOf } from '../src/sim/zones';
+
+/** Good spots for a cobbler are looked for at this many places at a time, this far from the middle of a game (meters). */
+const SITES = 10;
+const SITE_NEAR = 16;
+const SITE_FAR = 32;
 
 /**
  * The cobbler economy of the start zone (see balanceGuide.md): with three cobblers in good spots, building one pays back its cost

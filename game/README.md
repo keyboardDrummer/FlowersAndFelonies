@@ -148,7 +148,7 @@ What goes by danger alone:
 The zone is part of the world (`World.zone`), and the host tells its guests which one it is, so everyone generates the same
 landscape. Attacks, stealing and duels work the same in every zone. A neutral shack stands somewhere
 of each kind that no player or bot has built; it goes once one is built, and comes back when the last of those is brought down.
-Every zone is 500 × 500 m with 60 players (`BIG` in `src/sim/zones.ts`): for a town in the middle and three to five around it (Midland does not plan its towns). Every square of the full world is the same as that zone on its own, but with 20 players.
+Every zone is 500 × 500 m with 60 players (`BIG` in `src/sim/zones.ts`): for a town in the middle and three to five around it, which bots plan that way in every zone. Every square of the full world is the same as that zone on its own, but with 20 players.
 
 ### Controls
 

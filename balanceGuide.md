@@ -57,7 +57,7 @@ still to be confirmed or scrapped. Commands run in `game/`; `x.test.ts` means `n
 | V5 | In Frozen Hell too there are three villages in the course of a game: at some moment in at least three out of four games of 27 minutes | decided (three villages over time); the numbers proposed | `ZONE=warzone npm run tune:villages`, 12 games or more: its last lines | Holds, only just (2026-12-31, on the island, 8 games with 15 min measured): in 6 of 8. To be measured over 12 longer games. Before that: Holds (2026-12-30, bots, 18 games): in 16 of 18, for the first time after 13 min (median). Three or more stand 30% of the time (9% before). On 12 seeds not used while tuning: in 11 of 12, after 19 min, and 28% of the time |
 | T1 | Crates of goods go from town to town in every zone, and shops, villages and incomes stay as they were | goods and robbing decided; the numbers proposed | `npm run tune:villages`, against `CRATES=off` on the same seeds (and `ZONE=average`, `warzone`) | Holds (2026-12-31, on the island of 400 m, 8 games a zone; Frozen Hell 15 min measured, the others 30), with supply and demand: 1.9 crates sold a minute at the start, 1.0 in the average zone, 0.1 in Frozen Hell, where few towns have both a road to another and hovels. Not measured again against `CRATES=off`. Before that: Holds (2026-12-27, bots, 6 to 8 games of 10 min): 1.8 crates sold a minute at the start, 1.1 in the average zone, 0.4 in Frozen Hell. See *Trade* |
 | V6 | The Meadows have one town about in the middle (within 90 m of it), and three to five around it | decided; the 90 m and the share proposed: at least 75% of the time from the 4th minute on | `node scripts/density.mjs start`, 12 games or more | Holds (2026-12-31, bots, 20 games of 20 min): 79% (34 to 99% per game), in all games, for the first time after 6.5 min (median). It was 17% on 400 m with 40 players (10 games). See *Towns around a town in the Meadows* |
-| V7 | From one town to the next takes at least 30 s on foot, along a road (in the Meadows and Frozen Hell) | decided | `towns.test.ts`; `node scripts/density.mjs start` | Holds (2026-12-31): 158 m or more apart, 39 s on average and 31 at least |
+| V7 | From one town to the next takes at least 30 s on foot, along a road, in every zone | decided | `towns.test.ts`; `node scripts/density.mjs start` | Holds (2026-12-31): 158 m or more apart, 39 s on average and 31 at least. In Midland too (2027-01-01): 38 and 31 |
 | V8 | Towns follow each other quickly in the Meadows: in half of the games the second town square stands within 3 minutes, the third within 5 and the fourth within 8 | decided (that it goes quicker); the numbers proposed | `node scripts/density.mjs start` | Holds (2026-12-31, 20 games): 1.5, 2.3, 3.6 and 6.5 min for the first to the fourth. Before: 2.1, 6.2, 12.9, and a fourth in only half of the games |
 | D1 | Decorations change no game mechanics: they pay nobody, protect nobody and wall nobody in, and one hit breaks them | decided; the numbers proposed | `decorations.test.ts`; `DECOR=off npm run tune:villages` against the same seeds without it | Holds (2026-12-27): the tests pass, and in the start zone (8 games of 15 min measured, bots) players earn 81 coins a minute with artists decorating and 78 without. Shops: 7.4 against 7.1, and every kind pays its builder back both ways. Two villages or more: 84% of the time against 59%, but games differ far more than that (15 to 100%), so this says nothing about decorations |
 | W1 | Nobody is safe behind walls, but a lone attacker needs long enough for the town to notice; the gate is the weakest spot | decided; the numbers proposed | `walls.test.ts` | Holds (2026-12-29): with a sword 21 s for a gate and 41 s for a wall. See *Town walls* |
@@ -984,12 +984,12 @@ Bots, 8 games of 30 min after 7 min of warming up:
 
 Decided (2026-12-31): one town about in the middle and three to five around it, at least 30 s on foot apart along a road, and founded sooner. A bigger map or more players are fine for that.
 
-- **Distance.** 30 s · 4.2 m/s · 1.25 (`ROAD_SPEED`) = 157.5 m, so town squares keep `MEADOWS_TOWN_GAP` = 158 m apart (50 m elsewhere). A road is never shorter than the straight line, so this holds for every road. It is a
+- **Distance.** 30 s · 4.2 m/s · 1.25 (`ROAD_SPEED`) = 157.5 m, so town squares keep `PLANNED_TOWN_GAP` = 158 m apart, by now in every zone. A road is never shorter than the straight line, so this holds for every road. It is a
   rule for players too: shops may stand anywhere, but no town square.
 - **Room.** Five towns around one at 158 m stand 186 m from each other, so they fit, with some room for water and games, on an island of 500 m. On 400 m the ring is at the shore.
 - **Shops.** Six towns of two shops take 12, and 40 players have work for 11. With 60 it is 18 (`playersPer`).
 - **Where bots build** (`Keeper.sites`, `PLANNED`): the first town within 45 m of the middle, the others in a ring around it. A lone shop gets its second one first, then the next town starts, and then towns grow. That
-  replaces, in the Meadows, that a village may well grow before the next one starts.
+  replaces, by now in every zone, that a village may well grow before the next one starts.
 
 | Bots, from the 4th minute on | Island of before | 400 m, 40 players | 500 m, 60 players | **...and less picking of flowers (now)** |
 | --- | --- | --- | --- | --- |
@@ -1022,9 +1022,33 @@ a town here is two shops or more close together:
 
 - **More towns, not a bigger one.** The town in the middle has hardly more shops than the others. It has the most people, though: 23 belong to it, against 17, 13 and 9 for the next.
 - **Raids stay small.** Twice as many reach a town, but two devils do little, and in only four of ten packs of two or more do all belong to the same town. For raids that matter: bigger packs (`PACK_WAIT`, `PACK_ENOUGH`, `PACK_JOIN`), not more totems.
-- **Midland** has 4.1 towns at a time (2.3 before) without planning them, and shops pay better. Planned as in the Meadows it would be 4.6, with one in the middle and others around it 89% of the time, but its shops
-  would earn less (+240 to +370 over their life, against +1200 to +1500). Not done. One storm was not enough for the bigger map (a lone shop lasted 99 min instead of 77), so it has a light one too: 75 min.
-- **The mixed world** is three squares with 180 players (decided, 2026-12-31). With four squares it took 7.6 ms a step on the main thread with 240 players, against 4.6 with 160; three were not measured. At 60 steps a second there are 16.7 ms, drawing included.
+- **Midland**: one storm was not enough for the bigger map (a lone shop lasted 99 min instead of 77), so it has a light one too: 75 min. Its towns were not planned at first, as its shops earn less that way; since 2027-01-01 they are, see below.
+- **The mixed world** was three squares with 180 players (2026-12-31; now nine squares, see *Nine zones*). With four squares it took 7.6 ms a step on the main thread with 240 players, against 4.6 with 160; three were not measured. At 60 steps a second there are 16.7 ms, drawing included.
+
+## Planned towns in Midland
+
+Decided (2027-01-01): bots plan their towns in the same way in every zone, so in Midland too: one in the middle, others around it, squares at least 158 m apart. Before, they built near games and next to other shops, and squares stood 50 m apart
+or more. Bots, 12 games of 15 min on the same seeds (`npm run tune:villages` after 7 min of warming up, `node scripts/density.mjs average` after 4):
+
+| Midland | Before | **Planned (now)** |
+| --- | --- | --- |
+| Towns at a time (a square and two shops) | 2.9 | **3.8** |
+| One in the middle (within 90 m) and 3 to 5 around it | 14% | **58%** (15 to 94% a game) |
+| Fourth town after (min, median) | 12.6 | **8.0** |
+| To the nearest town by road, on foot | 33 s, at least 21 | **38 s, at least 31** |
+| Some towns joined by road, and all | 96%, 57% | **87%, 31%** |
+| The best selling village sells | 41% | **31%** |
+| Shops | 14.1 | **14.2** |
+| A shop lasts | 30 to 34 min | **15 to 17 min** |
+| Shops in towns that devils bring down in 10 min | 1.8 | **4.7** |
+| Profit of a shop over its life: cobbler, market, smithy, bowyer | 1207, 1235, 1312, 1060 | **322, 334, 487, 259** |
+| Profit of a hovel | 64 | **21** |
+| Crates sold a minute | 1.4 | **1.0** |
+| Income of each player a minute | 64 | **66** |
+
+- **It costs the shops about three quarters of their profit**, because devils bring them down sooner, not because they sell less: a shop earns 51 to 59 coins a minute, against 51 to 64. All kinds still pay (S2), and V2, V4 and V5 hold.
+  Why devils reach more of them was not looked into.
+- **Fewer towns are all joined**, as roads are longer. So there is less trade, although there are more towns.
 
 ## Nine zones
 
@@ -1044,7 +1068,7 @@ What players do in them: bots, 60 a zone, 2 games of 5 min after 4 min of warmin
 (The first column is about the games themselves. In the Blooming Desert and the Fire Jungle the danger is the lightning around them.)
 
 - **Changed in the three older zones.** The Meadows are quite safe now: no storms, pickpockets, coin magnet, golf or mushrooms, and more keep-up and herding instead (measured before bull chases came). Frozen Hell has no keep-up or herding, and a second golf course.
-  So S1 (which counted on lightning to clear shops), S2, G7 and the village truths of these two have to be measured again. Midland did not change.
+  So S1 (which counted on lightning to clear shops), S2, G7 and the village truths of these two have to be measured again. Midland's games did not change.
 - **The lightning in the Fire Jungle** (five storms) kills 5 players a minute, and makes as many ghosts as the fighting in Ashlands.
 - **Frost Canyons** were too rough for a zone in the middle: duels took 14% of the time. Bots now like duels as much as in Midland (`duelWish` 0.35, was 0.7). Not measured again.
 - **Snowfields pay least**: golf earns bots 43 a minute, against 137 for flowers.
