@@ -47,6 +47,7 @@ import {
   ZoneAir,
   ZoneLook,
 } from './zoneLooks';
+import { BullViews } from './bulls';
 import { CattleViews } from './cattle';
 import { CrateViews } from './crates';
 import { KiteViews } from './kites';
@@ -636,6 +637,7 @@ export class WorldView {
   private kites!: KiteViews;
   private crates!: CrateViews;
   private cattle!: CattleViews;
+  private bulls!: BullViews;
   /** 0 in the sun, 1 under a storm cloud: the light dims. */
   private gloom = 0;
   private senseBeam!: THREE.Mesh;
@@ -730,6 +732,7 @@ export class WorldView {
     this.kites = new KiteViews(s);
     this.crates = new CrateViews(s);
     this.cattle = new CattleViews(s);
+    this.bulls = new BullViews(s);
 
     const land = this.landscape;
     const looksHere = w.mixed ? w.strips.map((z) => lookOf(z)) : [look];
@@ -2168,6 +2171,7 @@ export class WorldView {
     });
     this.updateDeer(me, dt, time);
     this.cattle.update(sim, me, this.cameraYaw, time, dt, this.debug);
+    this.bulls.update(sim, me, time, dt, this.debug);
     this.updateBloomDebug();
     this.updateDeerDebug();
     this.updateMushroomDebug();

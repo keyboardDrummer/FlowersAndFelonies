@@ -185,7 +185,9 @@ export class MovementRules extends OnSim {
     // A weapon on the ground goes first, but walking over one does not break off a theft under way.
     const crown = interact && !totem && !field && !tee ? this.takeableCrown(p) : undefined;
     const drop = interact && !tee && !crown && !p.steal && !this.robbing.has(p.id) && !this.grabbing.has(p.id) ? this.grabbable(p) : undefined;
-    const stealing = interact && !tee && !crown && !drop && !totem && !field && p.pickTarget === null && this.steal(p);
+    // (With meat at hand nobody means to steal.)
+    const meat = interact && !tee && !crown && !drop && !totem && !field ? this.meatBy(p) : undefined;
+    const stealing = interact && !meat && !tee && !crown && !drop && !totem && !field && p.pickTarget === null && this.steal(p);
     if (!stealing) p.steal = null;
     const warping = this.teleport(p, interact && !tee && !crown && !drop && !totem && !field && !stealing, dt);
     if (tee) {
@@ -199,8 +201,9 @@ export class MovementRules extends OnSim {
     } else if (field) {
       this.serve(field, p);
     } else if (interact && !p.ghost && !p.ride && !stealing && !warping) {
-      const mushroom = this.pickableMushroom(p);
-      if (mushroom) this.pickMushroom(p, mushroom, dt);
+      const mushroom = meat ? undefined : this.pickableMushroom(p);
+      if (meat) this.cutMeat(p, meat, dt);
+      else if (mushroom) this.pickMushroom(p, mushroom, dt);
       else this.pick(p, dt);
     } else {
       p.pickTarget = null;
