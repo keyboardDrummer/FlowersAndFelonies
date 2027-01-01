@@ -290,7 +290,7 @@ export const ZONES: (Zone & { id: ZoneId })[] = [
     totems: { devil: 2, angel: 1, survival: 1, judge: 3 },
     storms: ['light'],
     reviveDistance: 40,
-    duelWish: 0.7,
+    duelWish: 0.35,
     thieves: 0.8,
     botsFight: true,
     townGap: PLANNED_TOWN_GAP,

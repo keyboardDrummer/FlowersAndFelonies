@@ -1022,7 +1022,35 @@ a town here is two shops or more close together:
 
 ## Nine zones
 
-Decided (2027-01-01): see the designer guide. Measurements follow.
+Decided (2027-01-01): a zone for every combination of cooperative, mixed and competitive with safe, mixed and dangerous, and a full world of all nine (see the designer guide).
+What players do in them: bots, 60 a zone, 2 games of 5 min after 4 min of warming up. That is enough to see what a zone is like, not to balance it.
+
+| | Dangerous : risky : safe | Coins earned a minute of play | Lost to others | Ghosts |
+| --- | --- | --- | --- | --- |
+| Meadows | 0 : 0 : 100 | 148 | 0 | 0% |
+| Goldwood | 0 : 0 : 100 | 143 | 0 | 0% |
+| Snowfields | 0 : 0 : 100 | 96 | 0 | 0% |
+| Blooming Desert | 0 : 0 : 100 | 202 | 0 | 1% |
+| Fire Jungle | 0 : 0 : 100 | 273 | 0 | 5% |
+| Frost Canyons | 32 : 33 : 35 | | 84 dangerous, 62 risky, 12 safe | 5% |
+| Ashlands | 41 : 17 : 42 | | 94 dangerous, 83 risky, 14 safe | 5% |
+
+(The first column is about the games themselves. In the Blooming Desert and the Fire Jungle the danger is the lightning around them.)
+
+- **Changed in the three older zones.** The Meadows are quite safe now: no storms, pickpockets, coin magnet, golf or mushrooms, and more keep-up and herding instead. Frozen Hell has no keep-up or herding, and a second golf course.
+  So S1 (which counted on lightning to clear shops), S2, G7 and the village truths of these two have to be measured again. Midland did not change.
+- **The lightning in the Fire Jungle** (five storms) kills 5 players a minute, and makes as many ghosts as the fighting in Ashlands.
+- **Frost Canyons** were too rough for a zone in the middle: duels took 14% of the time. Bots now like duels as much as in Midland (`duelWish` 0.35, was 0.7). Not measured again.
+- **Snowfields pay least**: golf earns bots 43 a minute, against 137 for flowers.
+- **Mushrooms**: at most 8 in a zone. One lasts 120 s and they come up 15 s apart.
+- **Players in the full world.** One browser plays all the bots, at 60 steps a second: 16.7 ms a step, drawing included. On the main thread, bots only:
+
+  | | Row of three, 180 players (before) | Nine, 540 players | Nine, 180 players | Nine, 135 players |
+  | --- | --- | --- | --- | --- |
+  | ms a step | 5.4 | about 60 (at 30 steps a second) | 10.8 | 9.2 |
+
+  So each square has 20 players instead of 60. More land costs time too: a walk takes bots past more totems (looked up by place since), and there are more games to choose from.
+- **Loading** the full world takes about 1.5 times as long as the row of three did (headless browser, without a graphics card).
 
 ## Hovels
 

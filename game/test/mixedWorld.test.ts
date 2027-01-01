@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { COINS_PER_FLOWER, Sim } from '../src/sim/sim';
 import { World, ZONE_BLEND } from '../src/sim/world';
 import { v } from '../src/sim/math';
+import { MUSHROOM_SECONDS } from '../src/sim/mushrooms';
 import { stormPos } from '../src/sim/storm';
 import { DEVIL_QUEST_SECONDS, PACK_SECONDS } from '../src/sim/rules';
 import {
@@ -122,17 +123,14 @@ describe('the full world', () => {
     }
     expect(sim.ranges.map((r) => sim.world.stripAt(r.arena.center))).toEqual(before.ranges);
     expect(sim.crowns.map((c) => sim.world.stripAt(c.pos))).toEqual(before.crowns);
+    // Mushrooms: each strip has its zone's number, before the first ones burst.
+    step(sim, MUSHROOM_SECONDS - 3);
+    expect(perStrip(sim.world, sim.mushrooms.map((m) => m.pos))).toEqual(MIXED.strips!.map((z) => z.games.mushrooms));
     const blooms = sim.blooms.map((b) => sim.world.stripAt(b.from));
     const storms = sim.storms.map((s) => sim.world.stripAt(s.from));
     step(sim, 600);
     expect(sim.blooms.map((b) => sim.world.stripAt(b.to))).toEqual(blooms);
     expect(sim.storms.map((s) => sim.world.stripAt(s.to))).toEqual(storms);
-    // Mushrooms: each strip has its zone's number, but for one that may just have burst.
-    const mushrooms = perStrip(sim.world, sim.mushrooms.filter((m) => m.state === 'growing').map((m) => m.pos));
-    MIXED.strips!.forEach((z, k) => {
-      expect(mushrooms[k]).toBeLessThanOrEqual(z.games.mushrooms!);
-      expect(mushrooms[k]).toBeGreaterThanOrEqual(z.games.mushrooms! - 1);
-    });
   }, 120000);
 
   it('lets kites pull a storm into another zone, and the wind takes it back', () => {
