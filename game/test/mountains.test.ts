@@ -58,7 +58,7 @@ describe.each(WORLDS)('the mountains (%s)', (id) => {
         else expect(w.inlandAt(s.points[last])).toBeLessThan(0);
       }
       // In the full world one between each two zones that are next to each other.
-      const joined = w.streams.filter((s) => w.inlandAt(s.points[s.points.length - 1]) > 10);
+      const joined = w.streams.filter((s) => w.inlandAt(s.points[s.points.length - 1]) > 10 && (!w.mixed || w.stripAt(s.points[0]) !== w.stripAt(s.points[s.points.length - 1])));
       expect(joined.length).toBe(w.mixed ? 12 : 0);
     }
   });
