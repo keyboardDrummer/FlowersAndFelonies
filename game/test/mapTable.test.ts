@@ -14,11 +14,11 @@ import {
   v,
 } from '../src/sim/math';
 import {
-  BALL_COST,
-  BALL_FEE,
-  BALL_FEE_MAX,
-  BALL_REACH,
-  BOT_BALL_FEE,
+  BOT_MAP_FEE,
+  MAP_FEE,
+  MAP_FEE_MAX,
+  MAP_TABLE_COST,
+  MAP_TABLE_REACH,
   SHACK_HP,
 } from '../src/sim/shacks';
 import {
@@ -45,110 +45,110 @@ function setup(land = world) {
     return p;
   };
   const [ann, bea] = [player('Ann', 1.8), player('Bea', -1.8)];
-  const ball = sim.placeShack('crystal', at, 0, ann);
-  return { sim, ball, ann, bea };
+  const table = sim.placeShack('crystal', at, 0, ann);
+  return { sim, table, ann, bea };
 }
 function press(sim: Sim, p: Player, i: Partial<PlayerInput>) {
   p.input = { ...emptyInput(), ...i };
   sim.step(DT);
 }
 
-describe('a crystal ball', () => {
+describe('a map table', () => {
   it('shows the map to who pays, and its owner gets all of it', () => {
-    const { sim, ball, ann, bea } = setup();
-    press(sim, bea, { scry: { ball: ball.id, fee: BALL_FEE } });
-    expect(bea.scrying).toBe(ball.id);
-    expect([ann.coins, bea.coins, ball.earned]).toEqual([1000 + BALL_FEE, 1000 - BALL_FEE, BALL_FEE]);
+    const { sim, table, ann, bea } = setup();
+    press(sim, bea, { readMap: { table: table.id, fee: MAP_FEE } });
+    expect(bea.readingMap).toBe(table.id);
+    expect([ann.coins, bea.coins, table.earned]).toEqual([1000 + MAP_FEE, 1000 - MAP_FEE, MAP_FEE]);
     // Once a look, not every tick or press.
-    press(sim, bea, { scry: { ball: ball.id, fee: BALL_FEE } });
-    expect(bea.coins).toBe(1000 - BALL_FEE);
-    press(sim, bea, { stopScry: true });
-    expect(bea.scrying).toBeUndefined();
-    press(sim, bea, { scry: { ball: ball.id, fee: BALL_FEE } });
-    expect(bea.coins).toBe(1000 - 2 * BALL_FEE);
+    press(sim, bea, { readMap: { table: table.id, fee: MAP_FEE } });
+    expect(bea.coins).toBe(1000 - MAP_FEE);
+    press(sim, bea, { stopMap: true });
+    expect(bea.readingMap).toBeUndefined();
+    press(sim, bea, { readMap: { table: table.id, fee: MAP_FEE } });
+    expect(bea.coins).toBe(1000 - 2 * MAP_FEE);
   });
 
   it('pays no more than the price in a town either', () => {
-    const { sim, ball, ann, bea } = setup();
-    sim.placeShack('town', add(ball.pos, v(0, 8)), 0, ann);
-    press(sim, bea, { scry: { ball: ball.id, fee: BALL_FEE } });
+    const { sim, table, ann, bea } = setup();
+    sim.placeShack('town', add(table.pos, v(0, 8)), 0, ann);
+    press(sim, bea, { readMap: { table: table.id, fee: MAP_FEE } });
     expect(ann.coins + bea.coins).toBe(2000);
   });
 
   it('has the price its owner sets, and nobody else', () => {
-    const { sim, ball, ann, bea } = setup();
+    const { sim, table, ann, bea } = setup();
     press(sim, bea, { setFee: 0 });
-    expect(feeOf(ball)).toBe(BALL_FEE);
+    expect(feeOf(table)).toBe(MAP_FEE);
     press(sim, ann, { setFee: 40 });
-    expect(feeOf(ball)).toBe(40);
+    expect(feeOf(table)).toBe(40);
     // Bea still saw the old price: she does not pay the new one unasked.
-    press(sim, bea, { scry: { ball: ball.id, fee: BALL_FEE } });
-    expect(bea.scrying).toBeUndefined();
+    press(sim, bea, { readMap: { table: table.id, fee: MAP_FEE } });
+    expect(bea.readingMap).toBeUndefined();
     bea.coins = 39;
-    press(sim, bea, { scry: { ball: ball.id, fee: 40 } });
-    expect([bea.scrying, bea.coins]).toEqual([undefined, 39]);
+    press(sim, bea, { readMap: { table: table.id, fee: 40 } });
+    expect([bea.readingMap, bea.coins]).toEqual([undefined, 39]);
     press(sim, ann, { setFee: 1e6 });
-    expect(feeOf(ball)).toBe(BALL_FEE_MAX);
+    expect(feeOf(table)).toBe(MAP_FEE_MAX);
     press(sim, ann, { setFee: 0 });
-    press(sim, bea, { scry: { ball: ball.id, fee: 0 } });
-    expect([bea.scrying, bea.coins]).toEqual([ball.id, 39]);
+    press(sim, bea, { readMap: { table: table.id, fee: 0 } });
+    expect([bea.readingMap, bea.coins]).toEqual([table.id, 39]);
   });
 
   it('is free for its owner, and for all once the owner left', () => {
-    const { sim, ball, ann, bea } = setup();
-    press(sim, ann, { scry: { ball: ball.id, fee: 0 } });
-    expect([ann.scrying, ann.coins]).toEqual([ball.id, 1000]);
+    const { sim, table, ann, bea } = setup();
+    press(sim, ann, { readMap: { table: table.id, fee: 0 } });
+    expect([ann.readingMap, ann.coins]).toEqual([table.id, 1000]);
     sim.removePlayer(ann.id);
-    press(sim, bea, { scry: { ball: ball.id, fee: 0 } });
-    expect([bea.scrying, bea.coins]).toEqual([ball.id, 1000]);
+    press(sim, bea, { readMap: { table: table.id, fee: 0 } });
+    expect([bea.readingMap, bea.coins]).toEqual([table.id, 1000]);
   });
 
   it('shows nothing any more once you walk away or die, or it comes down', () => {
     const ends: ((s: ReturnType<typeof setup>) => void)[] = [
-      ({ ball, bea }) => (bea.pos = add(ball.pos, v(-BALL_REACH - 1, 0))),
+      ({ table, bea }) => (bea.pos = add(table.pos, v(-MAP_TABLE_REACH - 1, 0))),
       ({ bea }) => (bea.ghost = true),
-      ({ sim, ball, bea }) => {
-        for (let i = 0; i < SHACK_HP; i++) sim.hitShack(ball, bea, 'axe');
+      ({ sim, table, bea }) => {
+        for (let i = 0; i < SHACK_HP; i++) sim.hitShack(table, bea, 'axe');
       },
     ];
     for (const end of ends) {
       const s = setup();
-      press(s.sim, s.bea, { scry: { ball: s.ball.id, fee: BALL_FEE } });
-      expect(s.bea.scrying).toBe(s.ball.id);
+      press(s.sim, s.bea, { readMap: { table: s.table.id, fee: MAP_FEE } });
+      expect(s.bea.readingMap).toBe(s.table.id);
       end(s);
       press(s.sim, s.bea, {});
-      expect(s.bea.scrying).toBeUndefined();
+      expect(s.bea.readingMap).toBeUndefined();
     }
-    const { sim, ball, bea } = setup();
+    const { sim, table, bea } = setup();
     bea.ghost = true;
-    press(sim, bea, { scry: { ball: ball.id, fee: BALL_FEE } });
-    expect(bea.scrying).toBeUndefined();
+    press(sim, bea, { readMap: { table: table.id, fee: MAP_FEE } });
+    expect(bea.readingMap).toBeUndefined();
   });
 
   it('works over the network', () => {
-    const { sim, ball, bea } = setup();
+    const { sim, table, bea } = setup();
     const old = toWire(makeSnapshot(sim));
     const guest = structuredClone(old);
-    const seen = () => (guest.players as Player[]).find((p) => p.id === bea.id)!.scrying;
-    press(sim, bea, { scry: { ball: ball.id, fee: BALL_FEE } });
+    const seen = () => (guest.players as Player[]).find((p) => p.id === bea.id)!.readingMap;
+    press(sim, bea, { readMap: { table: table.id, fee: MAP_FEE } });
     const during = toWire(makeSnapshot(sim));
     patch(guest, diff(old, during));
-    expect(seen()).toBe(ball.id);
-    press(sim, bea, { stopScry: true });
+    expect(seen()).toBe(table.id);
+    press(sim, bea, { stopMap: true });
     patch(guest, diff(during, toWire(makeSnapshot(sim))));
     expect(seen()).toBeUndefined();
     const clean = (i: object) => sanitizeInput(emptyInput(), { ...emptyInput(), ...i } as PlayerInput);
-    expect(clean({ scry: { ball: 1, fee: 5, x: 1 } }).scry).toEqual({ ball: 1, fee: 5 });
-    for (const bad of [5, null, { ball: 1 }, { ball: 'a', fee: 1 }]) expect(clean({ scry: bad }).scry).toBeUndefined();
+    expect(clean({ readMap: { table: 1, fee: 5, x: 1 } }).readMap).toEqual({ table: 1, fee: 5 });
+    for (const bad of [5, null, { table: 1 }, { table: 'a', fee: 1 }]) expect(clean({ readMap: bad }).readMap).toBeUndefined();
     expect(clean({ setFee: -3 }).setFee).toBe(0);
     expect(clean({ setFee: 'x' }).setFee).toBeUndefined();
-    expect(clean({ build: { kind: 'crystal', turn: 0, fee: 1e9 } }).build!.fee).toBe(BALL_FEE_MAX);
+    expect(clean({ build: { kind: 'crystal', turn: 0, fee: 1e9 } }).build!.fee).toBe(MAP_FEE_MAX);
   });
 
   it('is built by bots at their town, once, for a low price', () => {
-    const { sim, ball, ann } = setup(new World(5, undefined, zoneOf('start')));
-    sim.shacks.splice(sim.shacks.indexOf(ball), 1);
-    const square = ball.pos;
+    const { sim, table, ann } = setup(new World(5, undefined, zoneOf('start')));
+    sim.shacks.splice(sim.shacks.indexOf(table), 1);
+    const square = table.pos;
     sim.placeShack('town', square, 0, ann);
     for (const [i, kind] of (['melee', 'boots'] as const).entries()) {
       const way = i * Math.PI;
@@ -166,12 +166,12 @@ describe('a crystal ball', () => {
       }
       sim.step(0.5);
     }
-    const balls = sim.shacks.filter((s) => s.kind === 'crystal');
-    expect(balls).toHaveLength(1);
-    expect(feeOf(balls[0])).toBe(BOT_BALL_FEE);
-    expect(BOT_BALL_FEE).toBeLessThan(BALL_FEE);
-    expect(dist(balls[0].pos, square)).toBeLessThan(20);
-    expect(ann.coins).toBeLessThanOrEqual(5000 - BALL_COST);
+    const tables = sim.shacks.filter((s) => s.kind === 'crystal');
+    expect(tables).toHaveLength(1);
+    expect(feeOf(tables[0])).toBe(BOT_MAP_FEE);
+    expect(BOT_MAP_FEE).toBeLessThan(MAP_FEE);
+    expect(dist(tables[0].pos, square)).toBeLessThan(20);
+    expect(ann.coins).toBeLessThanOrEqual(5000 - MAP_TABLE_COST);
   });
 
   it('has a playtest', () => {

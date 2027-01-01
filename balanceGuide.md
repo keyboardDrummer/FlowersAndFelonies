@@ -886,7 +886,7 @@ start with it about 3 to 5 m away. If all skeletons had the same bone sword (2.3
 - Not playtested. Whether people let themselves be caught is the open question: bots hardly do.
 - Levers: `BONE_LONGEST` (longer: more are caught, and those caught early profit more, but it takes more time), `BONE_GAP` (its share of the time), `BONE_THAW` (longer: fewer outbreaks die out), `BONE_SPEED` (pace), `BONE_SMASHED` (shorter: harder to defend), `JOIN_WISH` for bots.
 
-## Crystal balls
+## Map tables
 
 - Cost 200, no upkeep; a look costs 0 to 100 coins, 5 at first. That the owner sets the price and gets all of it, and that bots ask little, is decided. The numbers are proposed.
 - The price only moves coins between players (no `TOWN_BOOST`: that would make new coins out of friends paying each other). The devil's pay (75) stays below the cost.
@@ -895,7 +895,8 @@ start with it about 3 to 5 m away. If all skeletons had the same bone sword (2.3
 
 ## Watchtowers
 
-- Cost 300 (one and a half crystal balls), no upkeep. It earns nothing: what it gives is time to get ready for a raid, and a view of blooms and deer. The devil's pay (100) stays below the cost. All numbers are proposed.
+- Whom and what a lookout sees (players, and flowers, deer, cattle, bulls and their meat, mushrooms and totems) stays on the map tables of the town for 60 s (`MARK_SECONDS`; proposed). Someone has to stay up there and look: an empty tower marks nobody. Trees block it, so the shares below hold for marks too. Enemies can read a table as well. Not measured, and not playtested.
+- Cost 300 (one and a half map tables), no upkeep. It earns nothing: what it gives is time to get ready for a raid, and a view of blooms and deer. The devil's pay (100) stays below the cost. All numbers are proposed.
 - Warning time: a pack that walks covers the 150 m of the binoculars (`SPY_RANGE`) in about half a minute; without a tower, bots of the village see a devil at 40 m.
 - Against it: a narrow view (`SPY_HALF`, 10° to either side), sneaking (unseen beyond 60 m), the glint, and that a flare marks where the raid was, not where it is.
 - Trees get in the way. Measured from 30 random spots in each zone, the share of the ground a lookout can see at 60, 90, 120 and 145 m: Meadows 65, 62, 53, 44%; Midland 70, 58, 49, 43%; Frozen Hell 32, 19, 17, 10%. So in Frozen Hell a raid shows only now and then between the trees. A higher deck (`TOWER_DECK`) helps little: 20 m instead of 11 m makes that 48, 33, 26, 22%.

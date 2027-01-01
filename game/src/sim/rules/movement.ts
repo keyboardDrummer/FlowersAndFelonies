@@ -143,9 +143,9 @@ export class MovementRules extends OnSim {
     if (input.wall) this.buildWall(p, input.wall);
     if (input.unwall !== undefined) this.takeDownWall(p, input.unwall);
     if (input.turnGate !== undefined) this.turnGate(p, input.turnGate);
-    this.stepScry(p);
-    if (input.scry) this.scry(p, input.scry);
-    if (input.stopScry) delete p.scrying;
+    this.stepMapLook(p);
+    if (input.readMap) this.readMap(p, input.readMap);
+    if (input.stopMap) delete p.readingMap;
     if (input.say) this.say(p, input.say);
     if (input.guild) this.orderGuild(p, input.guild);
     if (input.setReviver) this.setReviver(p, input.setReviver);

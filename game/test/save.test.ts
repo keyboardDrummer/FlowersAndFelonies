@@ -68,7 +68,7 @@ describe('a saved world', () => {
       herdCount: 'from the zone', herdStrips: 'from the zone', mushroomCounts: 'from the zone', pay: 'from the zone', pays: 'from the zone', world: 'from the seed',
       bullFields: 'worked out', crossings: 'worked out', decorGrid: 'worked out', decorSweep: 'worked out', droveFields: 'worked out', herdsCheckedFor: 'worked out', net: 'worked out', pigeonsById: 'worked out', playersById: 'worked out', roadNet: 'worked out', ways: 'worked out',
       duelFriends: 'the call has to be made again', grabbing: 'a key held down', jumpAsked: 'a key held down', robbing: 'a key held down', unloading: 'a key held down',
-      guildCheckAt: 'for a moment', herdWays: 'for a moment', justHid: 'for a moment', steeredAt: 'for a moment', stuckCheckAt: 'for a moment', volleys: 'for a moment', wallFrom: 'for a moment', warCheckAt: 'for a moment',
+      guildCheckAt: 'for a moment', herdWays: 'for a moment', justHid: 'for a moment', markCheckAt: 'for a moment', steeredAt: 'for a moment', stuckCheckAt: 'for a moment', volleys: 'for a moment', wallFrom: 'for a moment', warCheckAt: 'for a moment',
       membersAway: 'saved', players: 'saved', results: 'saved', time: 'saved', events: 'not told again',
     };
     const known = new Set([...Object.keys(LISTS), ...Object.keys(IDS), ...Object.keys(sim.counters()), ...KEPT, ...Object.keys(fine)]);

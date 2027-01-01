@@ -19,7 +19,7 @@ import {
 } from './sim/sim';
 
 /** The town square E is about here, if any: whatever else E does goes first. */
-const squareHere = (sim: Sim, me: Player): Shack | undefined => (sim.shackAt(me) || sim.monumentAt(me) || sim.ballAt(me) || sim.waypointBy(me) ? undefined : sim.squareAt(me));
+const squareHere = (sim: Sim, me: Player): Shack | undefined => (sim.shackAt(me) || sim.monumentAt(me) || sim.mapTableAt(me) || sim.waypointBy(me) ? undefined : sim.squareAt(me));
 
 /** What the prompt says at a town square; empty when E does something else. */
 export const squarePrompt = (sim: Sim, me: Player) => {
