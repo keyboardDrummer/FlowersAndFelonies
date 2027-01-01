@@ -7,7 +7,7 @@
  */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { Rng } from '../sim/math';
+import { Rng, Vec2 } from '../sim/math';
 import type { Boulder, Tree, World } from '../sim/world';
 import { byPlace } from './tiles';
 import type { ZoneLook } from './zoneLooks';
@@ -98,25 +98,25 @@ export class DesertPlants {
 /** Pillars of layered rock on the biggest boulders (which are solid anyway), narrower than the boulder. */
 export function pillars(boulders: Boulder[], ground: (b: Boulder) => number, colors: number[]): THREE.InstancedMesh[] {
   const rng = new Rng(54);
-  const places = boulders
-    .filter((b) => b.radius >= 1.8)
-    .map((b) => {
-      const turn = new THREE.Quaternion().setFromEuler(new THREE.Euler(rng.range(-0.05, 0.05), rng.range(0, Math.PI * 2), rng.range(-0.05, 0.05)));
-      return new THREE.Matrix4().compose(
-        new THREE.Vector3(b.pos.x, ground(b) + b.height * 0.7, b.pos.z), turn,
-        new THREE.Vector3(b.radius * 0.8, rng.range(3, 5.5), b.radius * 0.8),
-      );
-    });
+  const big = boulders.filter((b) => b.radius >= 1.8);
+  const of = big.map((b) => b.pos);
+  const places = big.map((b) => {
+    const turn = new THREE.Quaternion().setFromEuler(new THREE.Euler(rng.range(-0.05, 0.05), rng.range(0, Math.PI * 2), rng.range(-0.05, 0.05)));
+    return new THREE.Matrix4().compose(
+      new THREE.Vector3(b.pos.x, ground(b) + b.height * 0.7, b.pos.z), turn,
+      new THREE.Vector3(b.radius * 0.8, rng.range(3, 5.5), b.radius * 0.8),
+    );
+  });
   // One mesh for each colour: layers of the same colour in every pillar.
   const layers = pillarLayers();
   return colors.flatMap((c, i) => {
     const mine = layers.filter((_, k) => k % colors.length === i);
-    return mine.length ? instances(merge(mine), places, places.map(() => c)) : [];
+    return mine.length ? instances(merge(mine), places, places.map(() => c), THREE.FrontSide, of) : [];
   });
 }
 
 /** All things of one shape, each in its own colour; in groups by place, so that only those close by are drawn. */
-function instances(geo: THREE.BufferGeometry, places: THREE.Matrix4[], colors: number[], side: THREE.Side = THREE.FrontSide): THREE.InstancedMesh[] {
+function instances(geo: THREE.BufferGeometry, places: THREE.Matrix4[], colors: number[], side: THREE.Side = THREE.FrontSide, of?: Vec2[]): THREE.InstancedMesh[] {
   const mat = new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true, side });
   const c = new THREE.Color();
   return byPlace(places).map((group) => {
@@ -125,6 +125,7 @@ function instances(geo: THREE.BufferGeometry, places: THREE.Matrix4[], colors: n
       mesh.setMatrixAt(k, places[i]);
       mesh.setColorAt(k, c.set(colors[i]));
     });
+    if (of) mesh.userData.of = group.map((i) => of[i]);
     mesh.castShadow = mesh.receiveShadow = true;
     mesh.computeBoundingSphere();
     return mesh;

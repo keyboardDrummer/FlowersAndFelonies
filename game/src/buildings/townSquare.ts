@@ -14,6 +14,8 @@ export const COINS_PER_TOWN = 100;
 export const TOWN_REACH = 20;
 /** Town squares keep this far apart: more than twice their reach, so no shop is in two towns. */
 export const TOWN_GAP = 50;
+/** The paving reaches this far from the middle, around the foot of the tower. */
+export const TOWN_PAVED = 3.4;
 /** In all zones, where bots plan their towns, they keep further apart (see Zone.townGap): at least 30 seconds on foot, along a road. 30 s x 4.2 m/s x 1.25 is 157.5 m. */
 export const PLANNED_TOWN_GAP = 158;
 /** The owner of a shop in a town earns this many times as much on every sale. Customers pay the same. */

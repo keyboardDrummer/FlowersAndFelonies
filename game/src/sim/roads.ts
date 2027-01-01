@@ -7,6 +7,8 @@
  * so a waypoint in the middle of a road makes no corner, and turning it shapes the curve. In between, a road
  * bends around trees and boulders. It cannot cross a river, except over a bridge that is close to its way.
  *
+ * Boulders and bushes that are still on a road (or on the paving of a waypoint) are gone for as long as it is there.
+ *
  * A teleporter is a waypoint too (see shacks.ts): roads run to it just the same.
  *
  * Only the waypoints are in the game's state: where a road runs follows from the two at its ends and the land, so every
@@ -37,6 +39,7 @@ import {
   roadCost,
   WAYPOINT_RADIUS,
 } from '../buildings/waypoint';
+import { TOWN_PAVED } from '../buildings/townSquare';
 import {
   GatePass,
   isWaypoint,
@@ -49,7 +52,7 @@ import {
   wallMiddle,
   WallNet,
 } from './walls';
-import { World } from './world';
+import { BUSH_MAX, TRUNK_MAX, World } from './world';
 
 export {
   ROAD_HALF_WIDTH,
@@ -157,7 +160,7 @@ function bend(w: World, base: Vec2[], fixed: boolean[]): Vec2[] {
     for (let i = 1; i < n - 1; i++) {
       if (fixed[i]) continue;
       const p = at(i);
-      for (const o of w.obstaclesNear(onMap(p), ROAD_HALF_WIDTH)) {
+      for (const o of w.obstaclesNear(onMap(p), ROAD_HALF_WIDTH, true)) {
         const rel = sub(p, o.pos);
         const lateral = dot(rel, sides[i]);
         let side = passes.get(o);
@@ -283,8 +286,8 @@ export function planRoad(w: World, a: RoadEnd, b: RoadEnd, buildings: readonly S
   const solid = buildings.filter((s) => !isWaypoint(s.kind)).map(shackBody);
   const problem = river
     ? `a ${w.streamKindAt((from.x + to.x) / 2) === 'canyon' ? 'canyon' : 'river'} is in the way`
-    : points.some((p) => w.obstaclesNear(onMap(p), 0.5).length > 0)
-      ? 'trees or rocks are in the way'
+    : points.some((p) => w.treesNear(onMap(p), 0.5 + TRUNK_MAX).some((t) => within(t.pos, onMap(p), 0.5 + t.trunkRadius)))
+      ? 'trees are in the way'
       : points.some((p) => solid.some((s) => within(s.pos, p, s.radius + ROAD_HALF_WIDTH - 0.3)))
         ? 'a building is in the way'
         : null;
@@ -337,7 +340,9 @@ export class RoadNet {
   /** Pieces of road (and waypoints: from and to are the same), by the square they are in. */
   private readonly cells = new Map<string, { a: Vec2; b: Vec2; r: number }[]>();
 
-  constructor(private readonly world: World) {}
+  constructor(private readonly world: World) {
+    world.clear(new Set());
+  }
 
   /** Brings the roads up to date with the buildings there are now. Quick when no waypoint came or went. */
   update(shacks: readonly Shack[]): this {
@@ -372,7 +377,24 @@ export class RoadNet {
         for (let i = 1; i < road.points.length; i++) this.addPiece(road.points[i - 1], road.points[i], ROAD_HALF_WIDTH);
       }
     }
+    this.clearLand([...points.values()]);
     return this;
+  }
+
+  /** Takes the boulders and bushes off the roads and the paving of these waypoints, and puts back those that no road is on any more. */
+  private clearLand(waypoints: readonly Shack[]) {
+    const w = this.world;
+    const gone = new Set<Vec2>();
+    const clear = (a: Vec2, b: Vec2, r: number) => {
+      const middle = scale(add(a, b), 0.5);
+      const reach = dist(a, b) / 2 + r;
+      const on = (o: { pos: Vec2; radius: number }) => wallDist({ a, b }, o.pos) < r + o.radius;
+      for (const o of w.obstaclesNear(middle, reach, true)) if (w.isBoulder(o.pos) && on(o)) gone.add(o.pos);
+      for (const o of w.bushesNear(middle, reach + BUSH_MAX, true)) if (on(o)) gone.add(o.pos);
+    };
+    for (const s of waypoints) clear(s.pos, s.pos, s.kind === 'town' ? TOWN_PAVED : WAYPOINT_RADIUS);
+    for (const { points } of this.roads) for (let i = 1; i < points.length; i++) clear(points[i - 1], points[i], ROAD_HALF_WIDTH);
+    w.clear(gone);
   }
 
   /**

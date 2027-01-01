@@ -218,7 +218,7 @@ export class WallNet {
   private byPlace!: Buckets<WallPiece>;
   /** Per cell: 0: no wall, -1: a wall, otherwise the id of a gate. */
   private band: Int32Array | null = null;
-  private parts: { version: number; regions: Regions } | null = null;
+  private parts: { version: number; land: number; regions: Regions } | null = null;
   private tried: { key: string; trap: boolean } | null = null;
 
   constructor(private readonly world: World) {}
@@ -290,7 +290,9 @@ export class WallNet {
   /** The parts the walls make now. */
   get regions(): Regions | null {
     if (!this.walls.length) return null;
-    if (this.parts?.version !== this.version) this.parts = { version: this.version, regions: this.divide(this.cells!, this.walls) };
+    // (Roads clear boulders, which can be part of a ring.)
+    const land = this.world.clearedVersion;
+    if (this.parts?.version !== this.version || this.parts.land !== land) this.parts = { version: this.version, land, regions: this.divide(this.cells!, this.walls) };
     return this.parts.regions;
   }
 
@@ -301,7 +303,7 @@ export class WallNet {
     let touches = 0;
     for (let i = 0; i <= n; i++) if (this.touches(add(o.a, scale(sub(o.b, o.a), i / n)))) touches++;
     if (touches < 2) return false;
-    const key = `${this.version}/${o.a.x},${o.a.z},${o.b.x},${o.b.z},${o.gate ?? ''}`;
+    const key = `${this.version}/${this.world.clearedVersion}/${o.a.x},${o.a.z},${o.b.x},${o.b.z},${o.gate ?? ''}`;
     if (this.tried?.key !== key) {
       const all = [...this.walls, { ...o, id: 1e9 }];
       this.tried = { key, trap: this.divide(this.lay(all), all).trap };

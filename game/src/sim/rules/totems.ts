@@ -373,7 +373,7 @@ export class TotemRules extends OnSim {
     for (let attempt = 0; attempt < 600; attempt++) {
       const relax = attempt > 400;
       const c = near ? w.pointNear(rng, near, 20, 60, region) : w.pointIn(rng, region);
-      if (w.blocked(c) || w.streamDistAt(c) < 4 || w.obstaclesNear(c, 2).length > 0) continue;
+      if (w.blocked(c) || w.streamDistAt(c) < 4 || w.obstaclesNear(c, 2, true).length > 0) continue;
       if (this.fields.some((h) => dist(c, h.arena.center) < h.arena.radius + 6)) continue;
       if (this.crowns.some((h) => dist(c, h.known.pos) < CROWN_ROOM + 6)) continue;
       if (this.ranges.some((r) => dist(c, r.arena.center) < r.arena.radius * 0.6)) continue;

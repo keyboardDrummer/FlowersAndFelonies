@@ -523,6 +523,7 @@ Players build roads (`src/sim/roads.ts`) out of waypoints, which are buildings l
 | A road is faster | 25% (`ROAD_SPEED`) for all the living, on foot and by bike, not while sneaking |
 | Price | A waypoint 30 coins, plus 1 coin per meter of road to each waypoint it is connected to (at most 60 m away, anyone's). While placing, digits turn the road to each waypoint in reach on and off |
 | Curves | A road leaves a waypoint along the closest of its four ways, so turning the waypoint shapes the curve, and bends around trees and boulders. Dense woods stop it |
+| Clearing | Boulders and bushes that a road or the paving of a waypoint still touches are gone as long as it is there (`RoadNet.clearLand`), for everything in the game: walking, arrows, hiding, the bots' ways and the map. They come back with the road gone, so nothing can be built where a boulder was. Trees stay |
 | Rivers and canyons | A road cannot cross one, unless a bridge is close to its way: then it goes over that |
 | Coming down | 3 hits on the signpost, or no upkeep left; its roads go with it. Storms do a waypoint no harm. A devil gets +15 |
 | Upkeep | A waypoint uses 1 coin every 20 s (`UPKEEP_EVERY`), after the first 5 minutes (`UPKEEP_FREE`), which are in its price. Without coins it falls apart; its owner and whoever paid are warned a minute before. The rules are in `src/sim/rules/waypoints.ts` |
@@ -795,8 +796,8 @@ peaceful ones in the Meadows, mostly aggressive ones in Frozen Hell, and a bit o
 the bots of all its squares. Each starts in its favorite zone and looks for games and flowers only in that square (`BotBrain.home`), though a chase, a shop
 or a duel may take it across a border.
 
-The number of AI players is chosen on the start screen, up to 100. In the full world it is that many for each of the nine squares, with
-at most 180 in all. A public game has 60 players a zone (`Zone.players`), and 180 in the full world. Bots prefer quiet
+The number of AI players is chosen on the start screen, up to 100. In the full world it is a
+multiple of nine, up to 180: as many for each square (`botChoices`). A public game has 60 players a zone (`Zone.players`), and 180 in the full world. Bots prefer quiet
 places: every other player at or headed for a pigeon shoot makes it count as further away (for a team player, company there makes it count as closer, up to three others). A bloom does so for every player over
 four in it (themselves included), and in one that crowded they look every 10 s for something better to do.
 

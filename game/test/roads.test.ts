@@ -14,6 +14,7 @@ import {
 } from '../src/sim/math';
 import {
   planRoad,
+  ROAD_HALF_WIDTH,
   ROAD_MAX,
   ROAD_SPEED,
   roadCost,
@@ -23,6 +24,7 @@ import {
   BUILD_DIST,
   BuildOrder,
   COINS_PER_WAYPOINT,
+  ROCK_COMES_BACK,
   Shack,
   shackBody,
   TELEPORT_SECONDS,
@@ -33,6 +35,7 @@ import { SKATE_FADE, SKATE_RAMP } from '../src/sim/boots';
 import { emptyInput, Player, Sim } from '../src/sim/sim';
 import { sprintSpeed, WALK_SPEED } from '../src/sim/skills';
 import { World } from '../src/sim/world';
+import { landBlocks, NavGrid } from '../src/sim/nav';
 
 const world = new World(10);
 const skills = { sight: 4, sixthSense: 4, running: 4 };
@@ -172,7 +175,7 @@ describe('roads', () => {
     expect(sim.shacks).toContain(first);
   });
 
-  it('never run through water, trunks or boulders, and cross rivers only over bridges', () => {
+  it('never run through water or trunks, and cross rivers only over bridges', () => {
     const rng = new Rng(3);
     let built = 0;
     let bridged = 0;
@@ -191,7 +194,7 @@ describe('roads', () => {
       let crossed = false;
       for (const p of r.points) {
         expect(world.blocked(onMap(p))).toBe(false);
-        expect(world.obstaclesNear(onMap(p), 0.4)).toHaveLength(0);
+        expect(world.obstaclesNear(onMap(p), 0.4, true).filter((o) => !world.isBoulder(o.pos))).toHaveLength(0);
         if (world.isWater(onMap(p))) crossed = true;
       }
       if (crossed) bridged++;
@@ -200,6 +203,73 @@ describe('roads', () => {
     expect(rivers).toBeGreaterThan(20);
     expect(bridged).toBeGreaterThan(5);
     expect(bent).toBeGreaterThan(20);
+  });
+
+  it('clear the boulders and bushes they touch, until they are gone again', () => {
+    const own = new World(7);
+    const nav = new NavGrid(own);
+    const blockedCells = () => landBlocks(own).reduce((n, x) => n + x, 0);
+    const before = landBlocks(own).slice();
+    const rng = new Rng(4);
+    const sim = new Sim(own, 5, quiet);
+    const p = sim.addPlayer({ name: 'Ann', color: 0, skills, isHuman: true });
+    p.coins = 5000;
+    let rocks = 0;
+    for (const rock of own.boulders) {
+      if (rocks >= 5) break;
+      if (rock.radius < 1) continue;
+      // A road from right beside the boulder: it cannot bend around that.
+      const a = add(rock.pos, v(rock.radius + 1, 0));
+      const b = own.findLand(rng, a, 20, 40);
+      if (own.blocked(a) || planRoad(own, { pos: a, turn: 0 }, { pos: b, turn: 0 }).problem) continue;
+      rocks++;
+      const first = sim.placeShack('waypoint', a, 0);
+      sim.placeShack('waypoint', b, 0, undefined, [first.id]);
+      sim.step(DT);
+      const [road] = sim.roads.roads;
+      // Nothing is left on it but at most trees along the edge, and nothing else is gone.
+      for (const at of road.points) {
+        expect(own.obstaclesNear(at, ROAD_HALF_WIDTH - 0.05).filter((o) => own.isBoulder(o.pos))).toHaveLength(0);
+        expect(own.bushesNear(at, 2.5).filter((x) => dist(x.pos, at) < ROAD_HALF_WIDTH + x.radius - 0.05)).toHaveLength(0);
+      }
+      expect(own.cleared.has(rock.pos)).toBe(true);
+      for (const pos of own.cleared) expect(Math.min(...road.points.map((q) => dist(q, pos)))).toBeLessThan(6);
+      // One can walk there, bots know it, and nothing can be built on it.
+      const middle = add(rock.pos, v(0.1, 0)); // (right in the middle, a boulder that comes back has no side to push you out of)
+      if (!own.obstaclesNear(middle, 1).length) {
+        expect(nav.isBlocked(middle)).toBe(false);
+        p.pos = { ...middle };
+        sim.step(DT);
+        expect(dist(p.pos, middle)).toBeLessThan(0.1);
+      }
+      expect(sim.hovelSpotProblem(middle)).not.toBeNull();
+      // Where a road runs does not depend on what is cleared.
+      expect(planRoad(own, first, { pos: b, turn: 0 }).points).toEqual(planRoad(new World(7), first, { pos: b, turn: 0 }).points);
+      const fewer = blockedCells();
+      sim.shacks.splice(0);
+      sim.step(DT);
+      expect(own.cleared.size).toBe(0);
+      expect(blockedCells()).toBeGreaterThan(fewer);
+      expect(landBlocks(own)).toEqual(before);
+      expect(own.obstaclesNear(rock.pos, 0).length).toBeGreaterThan(0);
+      if (dist(p.pos, middle) < 3) expect(dist(p.pos, middle)).toBeGreaterThan(rock.radius);
+    }
+    expect(rocks).toBe(5);
+  });
+
+  it('keep the spot of a boulder they cleared free of buildings', () => {
+    const own = new World(7);
+    const sim = new Sim(own, 5, quiet);
+    const why = new Set<string | null>();
+    for (const rock of own.boulders) {
+      const a = add(rock.pos, v(rock.radius + 1, 0));
+      sim.shacks.splice(0);
+      sim.placeShack('waypoint', a, 0);
+      sim.step(DT);
+      const at = add(rock.pos, v(-rock.radius - 0.5, 0));
+      why.add(sim.spotProblem(at, 'melee'));
+    }
+    expect(why).toContain(ROCK_COMES_BACK);
   });
 
   it('curve with the turn of the waypoint', () => {
