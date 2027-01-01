@@ -190,6 +190,7 @@ export class MovementRules extends OnSim {
     const stealing = interact && !meat && !tee && !crown && !drop && !totem && !field && p.pickTarget === null && this.steal(p);
     if (!stealing) p.steal = null;
     const warping = this.teleport(p, interact && !tee && !crown && !drop && !totem && !field && !stealing, dt);
+    const temple = interact && !totem && !field && !stealing && !warping ? this.challengeTotemFor(p) : undefined;
     if (tee) {
       this.takeGolfBall(p, tee);
     } else if (crown) {
@@ -200,6 +201,8 @@ export class MovementRules extends OnSim {
       this.useTotem(p, totem);
     } else if (field) {
       this.serve(field, p);
+    } else if (temple) {
+      this.startChallenge(p, temple);
     } else if (interact && !p.ghost && !p.ride && !stealing && !warping) {
       const mushroom = meat ? undefined : this.pickableMushroom(p);
       if (meat) this.cutMeat(p, meat, dt);

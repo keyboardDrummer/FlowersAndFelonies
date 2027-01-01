@@ -4,6 +4,7 @@ import { extraRoom, shackHp } from '../sim/shacks';
 import { mergeStatic } from '../render/merge';
 import { bowyerModel } from './bowyer.model';
 import { SHACK_HP } from './building';
+import { challengeTotemModel } from './challengeTotem.model';
 import { cobblerModel } from './cobbler.model';
 import { revivalTotemModel } from './revivalTotem.model';
 import { mapTableModel } from './mapTable.model';
@@ -32,6 +33,7 @@ import { waypointModel } from './waypoint.model';
  */
 export const MODELS: Record<ShackKind, BuildingModel> = {
   boots: cobblerModel,
+  challenge: challengeTotemModel,
   crystal: mapTableModel,
   reviver: revivalTotemModel,
   fun: marketModel,

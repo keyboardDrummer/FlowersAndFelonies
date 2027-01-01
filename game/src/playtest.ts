@@ -87,7 +87,7 @@ export const PLAYTESTS: Playtest[] = [
   {
     id: 'challenge',
     label: 'Challenge the gods',
-    help: 'You stand at a challenge totem, and five cooperative AI players play keep-up at the post close by. Press E: for five minutes a pillar of light stands over the totem, and keep-up, deer and cattle within 80 m are harder and pay double. Now the last two who touched a ball cannot touch it, so it takes three. Then try the herd of deer that is about: it takes four to corner one, and it sees you coming from behind.',
+    help: 'You stand at a challenge totem that you built, and five cooperative AI players play keep-up at the post close by. You have the coins for another (Z, then C). Press E: for five minutes a pillar of light stands over the totem, and keep-up, deer and cattle within 80 m are harder and pay double. Now the last two who touched a ball cannot touch it, so it takes three. Then try the herd of deer that is about: it takes four to corner one, and it sees you coming from behind.',
     zone: 'start',
   },
   {
@@ -606,15 +606,18 @@ function herdingTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
 
 // ---- a challenge -----------------------------------------------------------------
 
-/** A challenge totem in front of you, a keep-up field with cooperative bots next to it, and a herd on the other side. */
+/** A challenge totem of yours in front of you, a keep-up field with cooperative bots next to it, and a herd on the other side. */
 function challengeTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
   const w = sim.world;
   const rng = new Rng(seedFrom(sim));
   const ai = new AIDirector(sim, seedFrom(sim));
-  const totem = sim.totems.find((t) => t.kind === 'challenge')!;
-  const post = sim.fields.reduce((a, b) => (dist(a.arena.center, totem.pos) <= dist(b.arena.center, totem.pos) ? a : b)).arena.center;
-  const me = sim.addPlayer({ name: opts.humanName, color: 0xffc83d, skills: opts.humanSkills, isHuman: true, pos: w.findLand(rng, totem.pos, 1.5, 2.2), tag: opts.humanTag ?? undefined });
+  const post = sim.fields[0].arena.center;
+  let spot = w.findLand(rng, post, 20, 35);
+  for (let k = 0; k < 200 && sim.spotProblem(spot, 'challenge'); k++) spot = w.findLand(rng, post, 20, 35);
+  const me = sim.addPlayer({ name: opts.humanName, color: 0xffc83d, skills: opts.humanSkills, isHuman: true, pos: w.findLand(rng, spot, 2.2, 2.8), tag: opts.humanTag ?? undefined });
   me.item = me.carried = 'bow';
+  me.coins = 1000;
+  const totem = sim.placeShack('challenge', spot, heading(sub(me.pos, spot)), me);
   for (const [i, b] of botProfiles(5).entries()) {
     const p = sim.addPlayer({ name: b.name, color: b.color, skills: b.skills, pos: w.findLand(rng, post, 3, 10) });
     if (i < 2) p.item = p.carried = 'bow';

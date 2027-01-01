@@ -99,7 +99,7 @@ Decided (2026-12-27): towns trade goods, to give roads and villages a reason to 
 
 ## Challenging the gods
 
-Decided (2027-01-01): players can make cooperative games harder, and then those pay more. They do it at a totem, for the area around it. There are two
+Decided (2027-01-01): players can make cooperative games harder, and then those pay more. They do it at a totem, for the area around it. Decided (2027-01-01): that totem is a building that players put up, and none stands there on its own. There are two
 difficulties for now: the usual one, and the harder one.
 
 - **Harder means more teamwork** (proposed): every game takes one more player, or a tighter line, rather than only quicker hands.

@@ -1,4 +1,5 @@
 /** Keep-up: the ball fields. */
+import { CHALLENGE_RANGE } from '../challenge';
 import { CROWN_ROOM } from '../crown';
 import { PLAYER_RADIUS } from '../constants';
 import {
@@ -189,13 +190,16 @@ export class KeepUpRules extends OnSim {
     for (const b of [...f.balls]) this.stepBall(f, b, dt);
     // An empty post moves somewhere else, with a full reserve.
     if (f.reserve <= 0 && f.balls.length === 0) {
-      const a = this.findFieldSite(this.rng, this.challengeHome(f)?.pos, this.world.regionOf(f.arena.center));
+      const home = this.challengeHome(f)?.pos;
+      let a = this.findFieldSite(this.rng, home, this.world.regionOf(f.arena.center));
+      // (Without another good spot near its challenge totem it stays where it is: a building cannot come along.)
+      if (home && (!a || !within(a.center, home, CHALLENGE_RANGE))) a = f.arena;
       if (!a) return;
       const from = f.arena.center;
       f.arena = a;
       f.reserve = BALL_RESERVE;
       f.freeAt = this.time + BALL_DISPENSE_DELAY;
-      this.log('post', `A keep-up post ran out of balls and moved ${Math.round(dist(from, a.center))} m`, 'info', [], a.center);
+      if (a.center !== from) this.log('post', `A keep-up post ran out of balls and moved ${Math.round(dist(from, a.center))} m`, 'info', [], a.center);
     }
   }
 

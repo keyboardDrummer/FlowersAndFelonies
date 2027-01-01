@@ -30,24 +30,27 @@ import {
   Player,
   Sim,
   SimOptions,
-  Totem,
+  TotemRules,
 } from '../src/sim/sim';
+import { CHALLENGE_TOTEM_COST, Shack } from '../src/sim/shacks';
 import { World } from '../src/sim/world';
 import { WORLDS, zoneOf } from '../src/sim/zones';
 import { statusLine } from '../src/statusLine';
 
 const DT = 1 / 30;
 const skills = { sight: 4, sixthSense: 4, running: 4 };
-const none = { devil: 0, angel: 0, survival: 0, judge: 0, challenge: 0 };
+const none = { devil: 0, angel: 0, survival: 0, judge: 0 };
 const quiet: SimOptions = { blooms: 0, mushrooms: 0, herds: 0, shootSpots: 0, ballFields: 0, crowns: 0, golf: 0, storms: [], totems: none };
 const game = (opts: SimOptions = {}, seed = 3) => new Sim(new World(seed, undefined, zoneOf('start')), seed + 1, { ...quiet, ...opts });
 const player = (sim: Sim, pos: Vec2, isHuman = true) => sim.addPlayer({ name: 'P', color: 0, skills, isHuman, pos });
 /** A challenge totem at a spot; `on`: that someone used, for as long as the test takes. */
-function totemAt(sim: Sim, pos: Vec2, on = true): Totem {
-  const t: Totem = { id: sim.nextTotemId++, kind: 'challenge', pos, readyAt: 0, charges: 1, ...(on ? { challengeUntil: 1e6 } : {}) };
-  sim.totems.push(t);
+function totemAt(sim: Sim, pos: Vec2, on = true): Shack {
+  const t = sim.placeShack('challenge', pos, 0);
+  if (on) t.challengeUntil = 1e6;
   return t;
 }
+/** The same a bit off: it is solid, and should not stand in the way of a game. */
+const totemBy = (sim: Sim, pos: Vec2) => totemAt(sim, onMap(add(pos, v(0, 25))));
 const press = (sim: Sim, p: Player) => {
   p.input = { ...emptyInput(), interact: true };
   sim.step(DT);
@@ -55,22 +58,67 @@ const press = (sim: Sim, p: Player) => {
 };
 
 describe('a challenge totem', () => {
-  it('stands in every zone with keep-up, each with a post around it', () => {
+  it('stands nowhere until a player builds one', () => {
     for (const world of WORLDS) {
       const sim = new Sim(new World(7, undefined, zoneOf(world.id)), 7);
-      const totems = sim.totems.filter((t) => t.kind === 'challenge');
-      expect(totems.length).toBe((world.strips ?? [world]).reduce((n, z) => n + (z.totems.challenge ?? 0), 0));
-      for (const z of world.strips ?? [world]) expect(!!z.totems.challenge).toBe(z.games.ballFields! > 0);
-      for (const t of totems) expect(sim.fields.some((f) => dist(f.arena.center, t.pos) <= CHALLENGE_RANGE)).toBe(true);
-      expect(totems.some((t) => sim.challenged(t.pos))).toBe(false);
+      for (let i = 0; i < 10; i++) sim.step(DT);
+      expect(sim.shacks.some((s) => s.kind === 'challenge')).toBe(false);
+      expect(sim.totems.some((t) => (t.kind as string) === 'challenge')).toBe(false);
     }
+  });
+
+  it('is built like any building, for its price, and is then for everyone', () => {
+    const sim = game();
+    const spot = () => sim.world.findLand(new Rng(4), sim.world.spawnPoint, 0, 30);
+    const p = player(sim, spot());
+    const order = () => {
+      for (let k = 0; k < 40 && sim.buildProblem(p, p.facing, 'challenge'); k++) p.facing += 0.3;
+      p.input = { ...emptyInput(), build: { kind: 'challenge', turn: 0 }, aim: p.facing };
+      sim.step(DT);
+      p.input = emptyInput();
+    };
+    p.coins = CHALLENGE_TOTEM_COST - 1;
+    order();
+    expect(sim.shacks.some((s) => s.kind === 'challenge')).toBe(false);
+    p.coins = CHALLENGE_TOTEM_COST + 5;
+    order();
+    const t = sim.shacks.find((s) => s.kind === 'challenge')!;
+    expect(t.owner).toBe(p.id);
+    expect(p.coins).toBe(5);
+    expect(sim.challenged(t.pos)).toBe(false);
+    const other = player(sim, onMap(add(t.pos, v(1.9, 0))));
+    press(sim, other);
+    expect(sim.challenged(t.pos)).toBe(true);
+    expect(other.coins).toBe(0);
+  });
+
+  it('ends its challenge when it comes down', () => {
+    const sim = game();
+    const t = totemAt(sim, sim.world.spawnPoint);
+    const p = player(sim, onMap(add(t.pos, v(2, 0))));
+    for (let i = 0; i < 3; i++) sim.hitShack(t, p, 'sword');
+    expect(sim.shacks.includes(t)).toBe(false);
+    expect(sim.challenged(t.pos)).toBe(false);
+    expect(sim.events.some((e) => e.type === 'challengeEnd' && e.involves.includes(p.id))).toBe(true);
+  });
+
+  it('leaves E to another building that is closer', () => {
+    const sim = game();
+    const t = totemAt(sim, sim.world.spawnPoint, false);
+    sim.placeShack('melee', onMap(add(t.pos, v(4, 0))), 0);
+    expect(sim.challengeTotemFor(player(sim, onMap(add(t.pos, v(1.9, 0)))))).toBe(t);
+    expect(sim.challengeTotemFor(player(sim, onMap(add(t.pos, v(2.3, 0)))))).toBeUndefined();
+  });
+
+  it('of an old saved world, from when they stood in the wild, is gone', () => {
+    expect(TotemRules.mends.totems({ id: 1, kind: 'challenge' as never, pos: v(0, 0) })).toBeUndefined();
   });
 
   it('makes games around it harder for a while, whoever presses E, and only there', () => {
     const sim = game();
     const at = sim.world.spawnPoint;
     const t = totemAt(sim, at, false);
-    const p = player(sim, onMap(add(at, v(1.5, 0))));
+    const p = player(sim, onMap(add(at, v(2, 0))));
     expect(sim.challenged(at)).toBe(false);
     press(sim, p);
     expect(sim.challenged(onMap(add(at, v(CHALLENGE_RANGE - 1, 0))))).toBe(true);
@@ -81,12 +129,12 @@ describe('a challenge totem', () => {
     sim.step(1);
     press(sim, p);
     expect(t.challengeUntil).toBe(until);
-    expect(sim.usableTotem(p)).toBeUndefined();
+    expect(sim.challengeTotemFor(p)).toBeUndefined();
     sim.time += CHALLENGE_SECONDS;
     sim.step(DT);
     expect(sim.challenged(at)).toBe(false);
     expect(sim.events.at(-1)!.type).toBe('challengeEnd');
-    expect(sim.usableTotem(p)).toBe(t);
+    expect(sim.challengeTotemFor(p)).toBe(t);
   });
 
   it('is for the living, also on a quest', () => {
@@ -94,9 +142,9 @@ describe('a challenge totem', () => {
     const t = totemAt(sim, sim.world.spawnPoint, false);
     const p = player(sim, t.pos);
     p.quest = { kind: 'angel', until: 1e6, count: 0 };
-    expect(sim.usableTotem(p)).toBe(t);
+    expect(sim.challengeTotemFor(p)).toBe(t);
     p.ghost = true;
-    expect(sim.usableTotem(p)).toBeUndefined();
+    expect(sim.challengeTotemFor(p)).toBeUndefined();
   });
 
   it('is left to people by bots that play right at it', () => {
@@ -116,15 +164,15 @@ describe('a challenge totem', () => {
   });
 
   it('keeps a post around it, also when that runs out of balls', () => {
-    const sim = game({ ballFields: 4, totems: { ...none, challenge: 2 } });
-    const around = (t: Totem) => sim.fields.filter((f) => dist(f.arena.center, t.pos) <= CHALLENGE_RANGE).length;
+    const sim = game({ ballFields: 4 });
+    const totems = [0, 1].map((i) => totemAt(sim, onMap(add(sim.fields[i].arena.center, v(0, 25))), false));
+    const around = (t: Shack) => sim.fields.filter((f) => dist(f.arena.center, t.pos) <= CHALLENGE_RANGE).length;
     for (let k = 0; k < 30; k++) {
       for (const f of sim.fields) f.reserve = 0;
       for (let i = 0; i < 3; i++) sim.step(DT);
-      for (const t of sim.totems.filter((x) => x.kind === 'challenge')) expect(around(t)).toBeGreaterThan(0);
+      for (const t of totems) expect(around(t)).toBeGreaterThan(0);
     }
     // The other posts still go anywhere.
-    const totems = sim.totems.filter((x) => x.kind === 'challenge');
     expect(totems.map(around).reduce((a, b) => a + b)).toBeLessThanOrEqual(6);
   });
 
@@ -143,7 +191,7 @@ describe('keep-up in a challenge', () => {
   function rally(hard: boolean) {
     const sim = game({ ballFields: 1 });
     const f = sim.fields[0];
-    if (hard) totemAt(sim, f.arena.center);
+    if (hard) totemBy(sim, f.arena.center);
     const [a, b, c] = [0, 1, 2].map((i) => player(sim, onMap(add(f.arena.center, v(1 + i, 0)))));
     sim.serve(f, a);
     const ball = f.balls[0];
@@ -167,7 +215,7 @@ describe('keep-up in a challenge', () => {
 
   it('a ball stays what it was when it was served', () => {
     const { sim, ball, a, b } = rally(true);
-    sim.totems.length = 0;
+    sim.shacks.length = 0;
     sim.catchBall(ball, a);
     sim.catchBall(ball, b);
     expect(sim.canTouch(a, ball)).toBe(false);
@@ -178,7 +226,7 @@ describe('keep-up in a challenge', () => {
   const playOnce = (n: number, hard: boolean, seed: number) => {
     const sim = game({ ballFields: 1 }, seed);
     const f = sim.fields[0];
-    if (hard) totemAt(sim, f.arena.center);
+    if (hard) totemBy(sim, f.arena.center);
     const ai = new AIDirector(sim, seed);
     for (const [i, b] of botProfiles(n).entries()) {
       const p = sim.addPlayer({ name: b.name, color: b.color, skills: b.skills, pos: sim.world.findLand(new Rng(i), f.arena.center, 2, 8) });
@@ -293,7 +341,7 @@ describe('herding in a challenge', () => {
     for (const seed of [3, 4, 5]) {
       const sim = game({ herds: 1 }, seed);
       const at = sim.world.findLand(new Rng(seed), v(0, 0), 0, 60);
-      totemAt(sim, at);
+      totemBy(sim, at);
       const ai = new AIDirector(sim, seed);
       botProfiles(5).forEach((b, i) => {
         const p = sim.addPlayer({ name: b.name, color: b.color, skills: b.skills, pos: sim.world.findLand(new Rng(i), at, 2, 10) });
@@ -320,8 +368,8 @@ describe('cattle in a challenge', () => {
     const ai = new AIDirector(sim, seed);
     const rng = new Rng(seed);
     const at = sim.world.findLand(rng, v(0, 0), 0, 100);
-    if (hard) totemAt(sim, at);
     const way = fromHeading(rng.range(0, 6));
+    if (hard) totemAt(sim, onMap(add(at, scale(v(way.z, -way.x), -25))));
     const spots = [0, 60, 130].map((d) => sim.world.findLand(rng, onMap(add(at, scale(way, d))), 0, 6));
     const drove = sim.startDrove(0, spots)!;
     const owner = player(sim, sim.world.findLand(rng, onMap(add(at, scale(v(way.z, -way.x), 85))), 0, 10), false);
@@ -356,7 +404,7 @@ describe('cattle in a challenge', () => {
       const cow = sim.cattle[0];
       cow.pos = { ...at };
       const p = player(sim, onMap(add(at, v(-3, 0))));
-      const t = totemAt(sim, at);
+      const t = totemBy(sim, at);
       t.challengeUntil = takenOnIn ? 1e6 : undefined;
       for (let i = 0; i < 15; i++) sim.step(DT);
       expect(!!drove.hard).toBe(takenOnIn);
@@ -377,7 +425,7 @@ describe('the line at the top in a challenge', () => {
     const p = player(sim, f.arena.center);
     const says = () => statusLine(sim, p).html.replace(/<[^>]*>/g, '');
     expect(says()).not.toContain('×');
-    totemAt(sim, f.arena.center);
+    totemBy(sim, f.arena.center);
     expect(says()).toContain(`Keep-up ×${CHALLENGE_PAY}`);
     expect(says()).toContain(`it takes ${CHALLENGE_BALL_TEAM}`);
     sim.fields.length = 0;

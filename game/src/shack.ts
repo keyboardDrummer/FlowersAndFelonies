@@ -14,7 +14,7 @@ const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as 
 export function eBusyHere(sim: Sim, me: Player, open: boolean) {
   const gate = sim.gateAt(me);
   if (me.crate !== null || (!open && sim.takeableCrate(me))) return true;
-  return !!sim.usableTotem(me) || (!!gate && !!sim.gateOf(gate)) || !!sim.servable(me) || !!me.steal || sim.canSteal(me) || (!open && !!sim.grabbable(me));
+  return !!sim.usableTotem(me) || (!open && !!sim.challengeTotemFor(me)) || (!!gate && !!sim.gateOf(gate)) || !!sim.servable(me) || !!me.steal || sim.canSteal(me) || (!open && !!sim.grabbable(me));
 }
 
 /** The shack a player stands at, if this window is for what it sells (the market has the ShopPanel). */
