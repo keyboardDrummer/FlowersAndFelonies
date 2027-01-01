@@ -3927,6 +3927,8 @@ export class BotBrain {
       // (If something else came up in between, that was that.)
       // Caught in the act: it leaves them alone for a good while.
       if (q && sim.caughtStealing(p, q)) this.emptyPockets.set(q.id, sim.time + STEAL_COOLDOWN);
+      // With a hand in their pocket it goes on, whatever else it thinks of.
+      else if (q && p.steal?.victim === q.id) return true;
       else if (this.mode === 'steal' && q && sim.time < s.until && !sim.robbing.has(p.id) && this.robbable(q, STEAL_SIGHT * 1.5)) return true;
       this.stealFrom = null;
       this.nextStealAt = sim.time + STEAL_REST;
@@ -3980,8 +3982,9 @@ export class BotBrain {
         return;
       }
       if (!why) input.interact = input.pickpocket = true;
-      // Close behind them, and along with them when they move.
-      if (d > STEAL_RANGE - 0.6) this.steer(input, q.pos, false);
+      // Right behind their back, and along with them when they turn or move.
+      const back = add(q.pos, scale(fromHeading(q.facing), 0.9 - STEAL_RANGE));
+      if (dist(p.pos, back) > 0.25) this.steer(input, back, false);
       return;
     }
     if (!sim.inView(q, p.pos)) {
