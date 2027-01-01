@@ -680,6 +680,8 @@ function run(
         : e.type === 'glass' ? (byMe ? 'loot' : null)
         : e.type === 'kite' ? (byMe || close(e.at, 20) ? 'raise' : null)
         : e.type === 'trample' ? (byMe || near(actor) ? 'trample' : null)
+        : e.type === 'challenge' ? (mine ? 'quest' : null)
+        : e.type === 'challengeEnd' ? (mine ? 'end' : null)
         : e.type === 'quest' ? (byMe ? 'quest' : close(e.at, 40) ? 'questFar' : null)
         : e.type === 'swing' ? (byMe || close(e.at, 25) ? (e.weapon === 'spear' ? 'spear' : e.weapon === 'axe' ? 'axe' : 'swing') : null)
         : e.type === 'shoot' ? (byMe || close(e.at, 30) ? (e.weapon === 'longbow' ? 'longbow' : e.weapon === 'crossbow' ? 'crossbow' : 'shoot') : null)

@@ -96,6 +96,14 @@ Decided (2026-12-27): towns trade goods, to give roads and villages a reason to 
 - **Bots do not rob in the Meadows.** That is left to humans.
 - **Wagons.** Decided (2026-12-31): a player drives one, and it carries several crates at once. It does not drive by itself. It is no faster than walking, so that a bandit can catch it (proposed), and it has a seat for a guard.
 
+## Challenging the gods
+
+Decided (2027-01-01): players can make cooperative games harder, and then those pay more. They do it at a totem, for the area around it. There are two
+difficulties for now: the usual one, and the harder one.
+
+- **Harder means more teamwork** (proposed): every game takes one more player, or a tighter line, rather than only quicker hands.
+- **Friends cannot be paid for a hard game and play an easy one** (proposed): what counts is where the hard part happens, see `game/README.md`.
+
 ## Measuring the type of a game
 
 How solo, cooperative or competitive a game is, can be measured. Take a group of average players, let a strong player join them, and compare what everybody earns per minute before and after:

@@ -64,7 +64,7 @@ export interface Zone {
   /** How many of each game there are. Left out: the usual number (see rules). */
   // (At most 8 mushrooms: one lasts 120 s and they come up 15 s apart, so with more they would all burst before they are there.)
   games: { blooms?: number; mushrooms?: number; herds?: number; droves?: number; bulls?: number; shootSpots?: number; ballFields?: number; crowns?: number; golf?: number };
-  totems: { devil?: number; angel?: number; survival?: number; judge?: number };
+  totems: { devil?: number; angel?: number; survival?: number; judge?: number; challenge?: number };
   /** The storm clouds that drift over the map, striking with lightning (see storm.ts). Left out: none. */
   storms?: StormKind[];
   /** How far a ghost is from the nearest revival totem, on average (meters). */
@@ -171,6 +171,7 @@ const ALL = { ...BIG, neutralShacks: NEUTRAL_KINDS, botShacks: BOT_KINDS, villag
  * - Cooperative: keep-up, herding, cattle to drive home and bull chases. Competitive: golf and mushrooms, and where there is something to lose also
  *   telekleptomania (the crowns), nobles and devils. Mixed: some of both. Everywhere flowers and pigeons, for who likes to be on their own.
  * - Safe: nothing takes what you have. More danger comes from other players where they compete, and from storms where they work together.
+ * Where there is keep-up, there are two challenge totems, which make the cooperative games around them harder (see challenge.ts).
  * Pickpocketing and duels have no place of their own, so they are not counted here (see thieves and duelWish).
  */
 export const ZONES: (Zone & { id: ZoneId })[] = [
@@ -183,6 +184,7 @@ export const ZONES: (Zone & { id: ZoneId })[] = [
     play: 'cooperative',
     blurb: 'Spring: sunny grassland in blossom, with clear streams. Play together: keep-up, herding, cattle to drive home, and bulls to chase on bikes; and flowers and pigeons for everyone.',
     danger: 'Nothing takes what you have here',
+    totems: { ...SAFE.totems, challenge: 2 },
     games: { blooms: 5, mushrooms: 0, herds: 4, droves: 1, bulls: 1, shootSpots: 4, ballFields: 5, crowns: 0, golf: 0 },
     terrain: { hills: 0.6, boulders: 111, trees: 523, grove: 0.5, open: 0.045, blossom: 0.9, bridgeEvery: 40 },
   },
@@ -197,7 +199,7 @@ export const ZONES: (Zone & { id: ZoneId })[] = [
     danger: 'You can be robbed, and killed; mind the lightning',
     multiplier: PAY.mixed,
     games: { blooms: 2, mushrooms: 8, herds: 3, shootSpots: 2, ballFields: 4, crowns: 6, golf: 1 },
-    totems: { devil: 2, angel: 2, survival: 1, judge: 3 },
+    totems: { devil: 2, angel: 2, survival: 1, judge: 3, challenge: 2 },
     storms: ['light', 'big'],
     reviveDistance: 40,
     duelWish: 0.35,
@@ -241,6 +243,7 @@ export const ZONES: (Zone & { id: ZoneId })[] = [
     play: 'mixed',
     blurb: 'Autumn: woods of gold and red, with streams between them. Some games to play together, like keep-up and herding, and some to win, like golf and mushrooms.',
     danger: 'You can lose a game, but nothing you have',
+    totems: { ...SAFE.totems, challenge: 2 },
     games: { blooms: 4, mushrooms: 5, herds: 2, shootSpots: 3, ballFields: 3, crowns: 0, golf: 1 },
     terrain: { hills: 0.7, boulders: 130, trees: 950, grove: 0.85, open: 0.08, blossom: 0.4, bridgeEvery: 40 },
   },
@@ -267,6 +270,7 @@ export const ZONES: (Zone & { id: ZoneId })[] = [
     blurb: 'Spring in the desert: it rained, so the sand is full of flowers, between green oases and deep canyons. Play together, and fly kites together: three storms roam here, and big ones take a team to pull away from a town.',
     danger: 'Players leave you alone, lightning does not: it kills, and burns shops',
     multiplier: PAY.mixed,
+    totems: { ...STORMY.totems, challenge: 2 },
     games: { blooms: 4, mushrooms: 0, herds: 4, shootSpots: 3, ballFields: 4, crowns: 0, golf: 0 },
     storms: ['light', 'light', 'big'],
     reviveDistance: 40,
@@ -306,6 +310,7 @@ export const ZONES: (Zone & { id: ZoneId })[] = [
     blurb: 'Spring among volcanoes: lush jungle on black ground, cut by rivers of lava, with few bridges. The best pay for playing together, under five storms: nobody keeps a town standing here alone.',
     danger: 'Players leave you alone, but lightning is never far: it kills, and burns shops',
     multiplier: PAY.dangerous,
+    totems: { ...STORMY.totems, challenge: 2 },
     games: { blooms: 3, mushrooms: 0, herds: 4, shootSpots: 3, ballFields: 4, crowns: 0, golf: 0 },
     storms: ['light', 'light', 'big', 'big', 'big'],
     reviveDistance: 58,
@@ -324,7 +329,7 @@ export const ZONES: (Zone & { id: ZoneId })[] = [
     danger: 'You can lose everything you carry, and your shop',
     multiplier: PAY.dangerous,
     games: { blooms: 2, mushrooms: 5, herds: 2, shootSpots: 2, ballFields: 3, crowns: 4, golf: 1 },
-    totems: { devil: 3, angel: 3, survival: 1, judge: 2 },
+    totems: { devil: 3, angel: 3, survival: 1, judge: 2, challenge: 2 },
     storms: ['light', 'big'],
     reviveDistance: 58,
     duelWish: 0.5,
