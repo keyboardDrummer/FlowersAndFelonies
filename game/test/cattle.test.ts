@@ -115,9 +115,9 @@ describe('a drove of cattle', () => {
     expect(sim.placeShack('stable', at(strip), 0)).toBe(sim.stablesNear(at(strip))[0]);
   });
 
-  it('only comes in the Meadows', () => {
-    expect([...game(5, 'start').droveAt.keys()]).toEqual([0]);
-    expect(game(5, 'average').droveAt.size + game(5, 'warzone').droveAt.size).toBe(0);
+  it('only comes in the Meadows and the zones with wolves', () => {
+    expect(ZONES.filter((z) => game(5, z.id).droveAt.size).map((z) => z.id).sort()).toEqual(['ashlands', 'average', 'jungle', 'oasis', 'start']);
+    expect(ZONES.filter((z) => z.games.wolves).map((z) => z.id).sort()).toEqual(['ashlands', 'average', 'jungle', 'oasis']);
   });
 
   it('is seen from much further on a watchtower', () => {
