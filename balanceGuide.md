@@ -88,6 +88,7 @@ still to be confirmed or scrapped. Commands run in `game/`; `x.test.ts` means `n
 | G14 | While the gods are challenged, a cooperative game takes more players or brings in less, and still pays those who play it well more than the usual difficulty | decided; the numbers proposed | `challenge.test.ts` | Holds (2027-01-01, bots): see the table about challenges further down |
 | G15 | Wolves take a group: one armed player alone loses the stable, three save it about half of the time, and eight nearly always. Without weapons it costs many lives | proposed | `wolves.test.ts` (fewer games) | Holds for a pack of 10 (2027-01-01, bots, 8 games each): alone 0 of 8 stables stand, three 5, five 8, eight 8. Five without weapons lose all 8 stables and die 7 times. With 14 wolves five armed bots keep 7 of 8 |
 | G16 | A closed wall around a town stops wolves altogether, and a wall with a gap does not | decided; that open gates stop them too is proposed | `wolves.test.ts` | Holds (2027-01-01) |
+| G17 | In every zone with wolves most games see a pack, and towns win more often than they lose | proposed | none yet (8 games by hand, 2027-01-01) | Holds (bots, 60 players, 2 games of 20 min a zone): packs beaten 2 of 4 in the Blooming Desert, 4 of 5 in the Fire Jungle, 3 of 3 in Midland and 1 of 1 in the Ashlands, where one game had no stable. Bots build their first stable after 4 to 14 min, so wolves come late unless a player builds one |
 
 ## Danger and death
 
