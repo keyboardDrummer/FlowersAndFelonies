@@ -219,8 +219,9 @@ export const playersIn = (zone: Zone): number => zone.strips?.reduce((n, z) => n
 /** The most AI players in a private game: the start screen's most, and in the mixed world as many as a public game has. */
 const mostBots = (zone: Zone) => Math.max(MAX_BOTS, playersIn(zone));
 
-/** How many AI players a private game gets when you ask for n: so many for each square of the mixed world, up to mostBots. */
-export const botsIn = (n: number, zone: Zone) => Math.min(mostBots(zone), n * (zone.strips?.length ?? 1));
+/** The numbers of AI players the start screen offers for a private game: totals, which in the mixed world give each square as many. */
+export const botChoices = (zone: Zone): number[] =>
+  zone.strips ? [0, 1, 2, 5, 10, 20].map((n) => n * zone.strips!.length) : [0, 1, 2, 3, 4, 5, 6, 10, 20, 40, 60, 70, MAX_BOTS];
 
 /** The options for a game with this many bots. */
 export function worldOptionsFor(_bots: number) {

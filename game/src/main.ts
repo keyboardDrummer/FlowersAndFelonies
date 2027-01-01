@@ -72,8 +72,8 @@ import { AIDirector } from './sim/ai';
 import { DECOR_DIST, decorSpec } from './sim/decorations';
 import {
   AI_PLAYERS,
+  botChoices,
   botProfiles,
-  botsIn,
   playersIn,
   populate,
   worldOptionsFor,
@@ -169,13 +169,16 @@ $('zones').innerHTML =
   PLAYS.map((play) => `<small class="play">${PLAY_NAMES[play]}</small>${GRID.filter((z) => z.play === play).map((z) => zoneCard(z.id)).join('')}`).join('') +
   `</div>${zoneCard('mixed')}<p id="zone-about" aria-live="polite"></p>`;
 
-/** Whether someone picked a number of AI players: until then it is what the zone is made for. */
-let botsPicked = false;
-$('bots').addEventListener('change', () => (botsPicked = true));
+/** The number of AI players someone picked. Until then, and where it is not on offer, it is what the zone is made for. */
+let botsPicked: number | undefined;
+const botsSelect = $<HTMLSelectElement>('bots');
+botsSelect.addEventListener('change', () => (botsPicked = Number(botsSelect.value)));
 
 const renderRoster = () => {
-  if (!botsPicked) $<HTMLSelectElement>('bots').value = String(playersIn(zoneOf(zone)) / (zoneOf(zone).strips?.length ?? 1));
-  const n = botsIn(Number($<HTMLSelectElement>('bots').value), zoneOf(zone));
+  const choices = botChoices(zoneOf(zone));
+  const n = botsPicked !== undefined && choices.includes(botsPicked) ? botsPicked : playersIn(zoneOf(zone));
+  botsSelect.innerHTML = choices.map((c) => `<option>${c}</option>`).join('');
+  botsSelect.value = String(n);
   for (const r of document.querySelectorAll<HTMLInputElement>('input[name=mode]')) r.checked = r.value === mode;
   for (const r of document.querySelectorAll<HTMLInputElement>('input[name=zone]')) r.checked = r.value === zone;
   $('menu').dataset.zone = code ? '' : zone;
@@ -192,7 +195,7 @@ const renderRoster = () => {
       ? 'Everyone plays for themselves. ' + botProfiles(n, zoneOf(zone)).map((r) => `<b>${r.name}</b>: ${r.blurb}`).join('; ') + '.'
       : `Everyone plays for themselves: ${n} AI players${zoneOf(zone).strips ? ', from every zone' : ' whose favorite zone this is'}. Big crowds get revival totems with more charges.`;
 };
-$('bots').addEventListener('change', renderRoster);
+botsSelect.addEventListener('change', renderRoster);
 $('mode-row').addEventListener('change', (e) => {
   mode = (e.target as HTMLInputElement).value === 'private' ? 'private' : 'public';
   try {
@@ -304,7 +307,7 @@ $('start').addEventListener('click', async () => {
   music.start(); // inside the click, so browsers allow audio
   const btn = $<HTMLButtonElement>('start');
   if (!code && mode === 'private') {
-    startLocal({ humanName: name, humanSkills: { ...build }, bots: botsIn(Number($<HTMLSelectElement>('bots').value), zoneOf(zone)), wardrobe: loadWardrobe(), humanTag: myTag() });
+    startLocal({ humanName: name, humanSkills: { ...build }, bots: Number(botsSelect.value), wardrobe: loadWardrobe(), humanTag: myTag() });
     return;
   }
   const label = btn.textContent;
