@@ -461,7 +461,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li><b>Top middle</b>: what is going on around you, in one line: what it is, what to do, and the time left. <kbd>H</kbd> opens this manual at the part about it.</li>
         <li><b>Top right</b>: the leaderboard, by coins.</li>
         <li><b>Bottom left</b>: your stamina and Sixth sense bars, and your coins.</li>
-        <li><b>Bottom right</b>: the minimap, north up. For the whole map, look at a <b>map table</b> (see <i>Shacks</i>).</li>
+        <li><b>Bottom right</b>: the minimap, north up. For a map as big as a zone, look at a <b>map table</b> (see <i>Shacks</i>).</li>
       </ul>
       <h4>On the map</h4>
       <ul class="legend">
@@ -1047,7 +1047,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li><b>You set the prices</b> of a shop you built: open it with <kbd>E</kbd> and make everything there cheaper or dearer, in steps of ${pct(PRICE_STEP)}, up to ${PRICE_MAX} times the usual prices.
         What you ask on top of what the goods cost is yours, so ${pct(0.1)} dearer boots earn you well over half more on every pair. You cannot go below what the goods cost.</li>
         <li>Customers <b>weigh the price against the walk</b>. AI players do so too: a cheap shop draws them from further away, a dear one keeps only those who are close by.</li>
-        <li>${VILLAGE_SHOPS} shops or more close together are a <b>village</b>. With a <b>town square</b> it gets a name, which whoever builds the square chooses, and its shops earn ${pct(TOWN_BOOST - 1)} more (see <i>Town squares</i>). The whole map, on a map table, shows the towns, and how dear each village is.</li>
+        <li>${VILLAGE_SHOPS} shops or more close together are a <b>village</b>. With a <b>town square</b> it gets a name, which whoever builds the square chooses, and its shops earn ${pct(TOWN_BOOST - 1)} more (see <i>Town squares</i>). The map on a map table shows the towns, and how dear each village is.</li>
         <li><b>Hovels</b>, the houses around the market square of a town, make its shops earn more (see <i>Hovels</i>). They are easy prey in a raid.</li>
         <li>Anyone can build in any village, next to a rival if they like. Shops of different kinds help each other, and a road brings people sooner.</li>
       </ul>

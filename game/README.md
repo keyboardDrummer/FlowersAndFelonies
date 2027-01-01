@@ -501,7 +501,7 @@ The orbs circling a revival totem show its charges.
 | Shop upkeep | The owner pays 8 coins a minute (`SHOP_UPKEEP`) for each shop, straight from their pocket, wherever they are, also as a ghost. When they cannot, they are warned, and it falls apart 60 s later (`SHOP_GRACE`) unless they have the coins by then; so does the shop of someone who left. Neutral shops have none. The rules are in `src/sim/rules/shops.ts` |
 | Lightning | Burns down shops only. Waypoints, teleporters, town squares, map tables, watchtowers, revival totems, hovels, stables and monuments it does no harm |
 | Hits | Any blade or arrow from anyone but the builder takes one of its 3 hits; a shop in a town takes 8 (`TOWN_SHOP_HITS`), but lightning still burns it with one bolt. It looks worse after each (`src/buildings/models.ts`) and does not mend. A devil who brings one down gets +200: less than it costs, so building one for a friend to wreck never pays |
-| Only for the living | Ghosts do not see shacks and float through them. They are on the minimap and the whole map (in a map table) as little houses (a white rim: yours) |
+| Only for the living | Ghosts do not see shacks and float through them. They are on the minimap and the big map (on a map table) as little houses (a white rim: yours) |
 | One thing at a time | What you buy takes the place of what you carry, and is yours until it wears out or you die: coming back to life, you have only the slingshot. A duel's lent sword stays in hand until the duel ends, then you hold what you bought |
 | Dropped weapons | When someone dies, the weapon they carry has a 50% chance (`WEAPON_SURVIVAL`) to drop where they fell; otherwise it breaks. Anyone alive picks it up with E, and what they carried is left in its place. It is gone after 60 s. Something lent (a duel's sword) and the slingshot never drop. Bots with only the slingshot pick up a usable weapon within 30 m, unless they are off to a pigeon shoot |
 | Prices (`src/sim/weapons.ts`) | Sword 10, bow 25, spear 50, great axe 70, longbow 55, crossbow 75, shield 50, sword and shield 60 coins |
@@ -632,7 +632,7 @@ The *Town walls* playtest has a town with a gap to close, customers, and a devil
 
 | Rule | Detail |
 | --- | --- |
-| The whole map | Only on a map table (`src/buildings/mapTable.ts`, `src/sim/rules/mapTables.ts`): E at one, pay, and you see it until you stop or walk away. It shows only what you could see on the minimap there, so no other players, except what a watchtower of its town spotted. (Tab shows a map of everything, but only in debug mode) |
+| The big map | One zone wide (500 m), around you but not past the edges of the world: all of a world of one zone, and a ninth of the full world, which is too full to read at once (`mapView` in `src/hud.ts`). Only on a map table (`src/buildings/mapTable.ts`, `src/sim/rules/mapTables.ts`): E at one, pay, and you see it until you stop or walk away. It shows only what you could see on the minimap there, so no other players, except what a watchtower of its town spotted. (Tab shows a map of everything, but only in debug mode) |
 | Cost | 200 coins, no upkeep, and lightning does it no harm. 3 hits bring it down; a devil gets +75 |
 | The price of a look | The owner sets it: 0 to 100 coins, 5 at first. They get all of it, and look for free. If they left the game it is free |
 | Bots | They put one at their towns, for 2 coins a look (`BOT_MAP_FEE`). They do not pay for a look themselves |
