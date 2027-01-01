@@ -119,6 +119,8 @@ import { contractLeft, contractTitle } from './contractMenu';
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const hex = (c: number) => '#' + c.toString(16).padStart(6, '0');
 const TOTEM_COLORS: Record<TotemKind, string> = ICON_COLORS;
+/** How big a totem is on the map: the revival totems are small, for there are many of them. */
+const totemSize = (kind: TotemKind) => (kind === 'revive' ? 0.6 : 0.95);
 const KEEPUP_COLORS = { free: '#b388ff', rally: '#ff4fd8', rest: '#bbbbbb' };
 /** A shack's name in its own colour. */
 const shackName = (kind: ShackKind) => `<span class="shack" style="color:${hex(shackSpec(kind).color)}">${shackSpec(kind).name.toLowerCase()}</span>`;
@@ -941,7 +943,7 @@ export class Hud {
       ctx.globalAlpha = Math.max(0.25, 1 - (sim.time - m.at) / MARK_SECONDS);
       if (m.kind !== 'player') {
         const icon = m.kind === 'totem' ? m.totem! : m.kind;
-        const [color, size] = m.kind === 'totem' ? [TOTEM_COLORS[m.totem!], 0.95] : m.kind === 'flower' ? [hex(m.color!), 0.6] : [ICON_COLORS[m.kind], m.kind === 'bull' ? 1 : m.kind === 'cow' || m.kind === 'meat' ? 0.55 : 0.75];
+        const [color, size] = m.kind === 'totem' ? [TOTEM_COLORS[m.totem!], totemSize(m.totem!)] : m.kind === 'flower' ? [hex(m.color!), 0.6] : [ICON_COLORS[m.kind], m.kind === 'bull' ? 1 : m.kind === 'cow' || m.kind === 'meat' ? 0.55 : 0.75];
         drawIcon(ctx, ICONS[icon], x, y, size * k, color);
         continue;
       }
@@ -1486,7 +1488,7 @@ export class Hud {
         ctx.stroke();
         ctx.setLineDash([]);
       }
-      drawIcon(ctx, ICONS[t.kind], tx(t.pos.x), tz(t.pos.z), 0.95 * k, TOTEM_COLORS[t.kind]);
+      drawIcon(ctx, ICONS[t.kind], tx(t.pos.x), tz(t.pos.z), totemSize(t.kind) * k, TOTEM_COLORS[t.kind]);
       ctx.globalAlpha = 1;
     }
     // Roads, under the buildings.
