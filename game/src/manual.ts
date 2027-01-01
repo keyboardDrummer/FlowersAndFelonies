@@ -666,7 +666,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         One that shows you ${EMOTES.deer} asks you along: walk up to them within 20 s to join, and you get a ${EMOTES.welcome}. Just two of them will set off with you as the third, if one of you has a bow or a blade.</li>
       </ul>
       <h4 data-at="cattle">${iconTag('cow')}Cattle drive</h4>
-      <p>As long as there is a <b>stable</b> in the Meadows (see <i>Stables</i>), a herd of ${DROVE_SIZE} cows crosses them every few minutes. Nobody tells you, and in about four minutes it is gone. Drive it to a stable with your <b>guild</b>:
+      <p>As long as there is a <b>stable</b> in the Meadows, the Blooming Desert or the Fire Jungle (see <i>Stables</i>), a herd of ${DROVE_SIZE} cows crosses that zone every few minutes. Nobody tells you, and in about four minutes it is gone. Drive it to a stable with your <b>guild</b>:
       every cow that comes home pays ${COINS_PER_COW} coins (×1), <b>shared</b> by everyone who drove the herd in the last ${DROVER_SECONDS} s.</p>
       <ul>
         <li><b>See it in time.</b> From the ground you see cows from ${COW_SIGHT} m. From a <b>watchtower</b> you see the dust of the herd over the trees. Blow the horn at it, and the guild chat tells everyone in your guild where it is.</li>
@@ -682,7 +682,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li><b>AI players</b> who see the herd say so in the chat of their guild. The others leave their games, gather around the herd and drive it to the stable by their town, or the nearest one. They press on too close, and lose many cows: half a herd is a good day for them. If you say in the guild chat that there is a herd, or blow the horn, they come to you.</li>
       </ul>
       <h4 data-at="wolves">${iconTag('wolf')}Wolves</h4>
-      <p>In some zones wolves live, and a <b>stable</b> draws them: without one you never see any. The first pack comes ${WOLVES_FIRST / 60} minutes after it was built, and another about every ${WOLVES_EVERY / 60} minutes. They howl first: everyone within ${HOWL_RANGE} m hears where they are going.
+      <p>In the <b>Blooming Desert</b> and the <b>Fire Jungle</b> wolves live, and a <b>stable</b> draws them: without one you never see any. The first pack comes ${WOLVES_FIRST / 60} minutes after it was built, and another about every ${WOLVES_EVERY / 60} minutes. They howl first: everyone within ${HOWL_RANGE} m hears where they are going.
       They tear the stable down, and go for anyone they meet on the way. After ${WOLVES_STAY / 60} minutes they give up. Every wolf you kill pays ${COINS_PER_WOLF} coins to <b>everyone</b> alive within ${WOLF_HELPERS} m of it.</p>
       <ul>
         <li><b>Stay together.</b> A wolf that reaches you gets you by the throat: you cannot do a thing, and in ${WOLF_GRIP} s you are dead. Only someone else can save you, by hitting that wolf with anything at all.</li>

@@ -164,7 +164,7 @@ So Midland is a desert in autumn, and a cooperative dangerous zone is a jungle i
 
 - *Cooperative*: keep-up, herding, and in the Meadows cattle. Bots attack nobody. *Competitive*: golf and mushrooms, and where there is something to lose also coin magnets, nobles and devils; no keep-up or herding. *Mixed*: some of both. Flowers and pigeons are everywhere.
 - *Safe*: nothing takes what you have: no lightning, no thieves, no coin magnets, no totems that ask you to kill, and bots attack nobody. New players start in the Meadows.
-- *Dangerous together*: if players do not threaten each other, something else must. That is the lightning: it kills and burns shops, and it takes a team with kites to pull a big storm off a town.
+- *Dangerous together*: if players do not threaten each other, something else must. That is the lightning: it kills and burns shops, and it takes a team with kites to pull a big storm off a town. Wolves are the other: they come for a town with a stable and for anyone they meet, and it takes a team with weapons, or a closed wall, to stop them.
 
 AI players attack nobody in the safe and the cooperative zones: when annoyed they use only their slingshot, which kills nobody. Nothing forbids humans to steal, kill or duel there, but no quest invites them to. All numbers below are starting points to be tuned by playtesting. Where this chapter says start, average and warzone it is about those three zones, the diagonal from the safest to the wildest: they are balanced, and the six others are new.
 

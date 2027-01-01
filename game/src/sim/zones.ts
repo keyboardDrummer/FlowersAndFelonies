@@ -152,7 +152,7 @@ const SAFE = {
   playersPer: { melee: 13, ranged: 13, fun: 20 },
 } satisfies Partial<Zone>;
 
-/** What the danger is where players work together: not each other, but the lightning. It takes a team of kites to pull a big storm off a town. */
+/** What the danger is where players work together: not each other, but the lightning, and wolves. It takes a team of kites to pull a big storm off a town, and a team or a wall to keep wolves from a stable. */
 const STORMY = {
   totems: { devil: 0, angel: 0, survival: 0, judge: 2 },
   duelWish: 0,
@@ -166,7 +166,7 @@ const ALL = { ...BIG, neutralShacks: NEUTRAL_KINDS, botShacks: BOT_KINDS, villag
  * Which games a zone has follows from its two axes:
  * - Cooperative: keep-up, herding, and cattle to drive home. Competitive: golf and mushrooms, and where there is something to lose also
  *   telekleptomania (the crowns), nobles and devils. Mixed: some of both. Everywhere flowers and pigeons, for who likes to be on their own.
- * - Safe: nothing takes what you have. More danger comes from other players where they compete, and from storms where they work together.
+ * - Safe: nothing takes what you have. More danger comes from other players where they compete, and from storms and wolves where they work together.
  * Pickpocketing and duels have no place of their own, so they are not counted here (see thieves and duelWish).
  */
 export const ZONES: (Zone & { id: ZoneId })[] = [
@@ -264,10 +264,10 @@ export const ZONES: (Zone & { id: ZoneId })[] = [
     title: 'Blooming Desert',
     play: 'cooperative',
     risk: 'mixed',
-    blurb: 'Spring in the desert: it rained, so the sand is full of flowers, between green oases and deep canyons. Play together, and fly kites together: three storms roam here, and big ones take a team to pull away from a town.',
-    danger: 'Players leave you alone, lightning does not: it kills, and burns shops',
+    blurb: 'Spring in the desert: it rained, so the sand is full of flowers, between green oases and deep canyons. Play together, and fly kites together: three storms roam here, and big ones take a team to pull away from a town. Build a stable and cattle come, but so do wolves.',
+    danger: 'Players leave you alone, lightning and wolves do not: they kill, and bring down what you built',
     multiplier: PAY.mixed,
-    games: { blooms: 4, mushrooms: 0, herds: 4, shootSpots: 3, ballFields: 4, crowns: 0, golf: 0 },
+    games: { blooms: 4, mushrooms: 0, herds: 4, droves: 1, wolves: 6, shootSpots: 3, ballFields: 4, crowns: 0, golf: 0 },
     storms: ['light', 'light', 'big'],
     reviveDistance: 40,
     townGap: PLANNED_TOWN_GAP,
@@ -305,10 +305,10 @@ export const ZONES: (Zone & { id: ZoneId })[] = [
     title: 'Fire Jungle',
     play: 'cooperative',
     risk: 'dangerous',
-    blurb: 'Spring among volcanoes: lush jungle on black ground, cut by rivers of lava, with few bridges. The best pay for playing together, under five storms: nobody keeps a town standing here alone.',
-    danger: 'Players leave you alone, but lightning is never far: it kills, and burns shops',
+    blurb: 'Spring among volcanoes: lush jungle on black ground, cut by rivers of lava, with few bridges. The best pay for playing together, under five storms: and with big packs of wolves that come for every stable: nobody keeps a town standing here alone.',
+    danger: 'Players leave you alone, but lightning and wolves are never far: they kill, and bring down what you built',
     multiplier: PAY.dangerous,
-    games: { blooms: 3, mushrooms: 0, herds: 4, shootSpots: 3, ballFields: 4, crowns: 0, golf: 0 },
+    games: { blooms: 3, mushrooms: 0, herds: 4, droves: 1, wolves: 10, shootSpots: 3, ballFields: 4, crowns: 0, golf: 0 },
     storms: ['light', 'light', 'big', 'big', 'big'],
     reviveDistance: 58,
     townGap: PLANNED_TOWN_GAP,

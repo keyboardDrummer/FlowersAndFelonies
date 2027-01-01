@@ -31,8 +31,8 @@ export const stable = building({
     section: () => `
     <h4 id="stables" data-at="stables">Stables</h4>
     <ul>
-      <li>A stable costs <b>${STABLE_COST} coins</b>, and can only stand in a zone with cattle, such as the Meadows. As long as there is one, <b>herds of cattle</b> cross the land, and without one none come. One is enough for the whole zone.</li>
-      <li>In a zone with <b>wolves</b> a stable draws those too: put it inside the walls of a town (see <i>Wolves</i>).</li>
+      <li>A stable costs <b>${STABLE_COST} coins</b>, and can only stand in the Meadows, the Blooming Desert or the Fire Jungle. As long as there is one, <b>herds of cattle</b> cross the land, and without one none come. One is enough for the whole zone.</li>
+      <li>In the last two a stable draws <b>wolves</b> too: put it inside the walls of a town (see <i>Wolves</i>).</li>
       <li>Cattle are at home there: drive them to it with your guild, and every cow pays (see <i>Cattle drive</i>). Anyone may bring a herd to any stable, and the pay goes to those who drove it, not to the owner.</li>
       <li>A herd needs room. The edge of a town, with open land around it, is a better place than between the houses, and cattle do not go through walls.</li>
       <li>It has no upkeep, and lightning does it no harm. Three hits bring it down, which pays a devil +${COINS_PER_STABLE}.</li>

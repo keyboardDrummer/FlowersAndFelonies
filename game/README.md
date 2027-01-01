@@ -262,7 +262,7 @@ Herds of five deer hop and graze on the land. There is no totem: whoever finds a
 
 ## Wolves
 
-Wolves come for a town with a stable, in a zone with `games.wolves` in `src/sim/zones.ts`: how many there are in a pack. The zone needs `droves` too, or no stable can stand there. The numbers are in `src/sim/wolves.ts`, the rules in `src/sim/rules/wolves.ts`.
+Wolves come for a town with a stable, in a zone with `games.wolves` in `src/sim/zones.ts`: how many there are in a pack, 6 in the Blooming Desert and 10 in the Fire Jungle. The zone needs `droves` too, or no stable can stand there. The numbers are in `src/sim/wolves.ts`, the rules in `src/sim/rules/wolves.ts`.
 
 | What | How |
 | --- | --- |
@@ -279,11 +279,11 @@ Wolves come for a town with a stable, in a zone with `games.wolves` in `src/sim/
 
 ## Cattle drives
 
-As long as a stable stands in the Meadows, every few minutes a herd of 60 cows crosses them from one side to the other, and a guild can drive it to the stable. The numbers are in `src/sim/cattle.ts`, the rules in `src/sim/rules/cattle.ts`.
+As long as a stable stands in the Meadows, the Blooming Desert or the Fire Jungle, every few minutes a herd of 60 cows crosses that zone from one side to the other, and a guild can drive it to the stable. The numbers are in `src/sim/cattle.ts`, the rules in `src/sim/rules/cattle.ts`.
 
 | | |
 | --- | --- |
-| Stable | 500 coins (`src/buildings/stable.ts`), Z, then Y. Without one in the zone no herd comes. It can only stand in a zone with cattle (the Meadows), has no upkeep, takes 3 hits (150 to a devil), and lightning does it no harm. Its owner earns nothing by it |
+| Stable | 500 coins (`src/buildings/stable.ts`), Z, then Y. Without one in the zone no herd comes. It can only stand in a zone with cattle (the Meadows, the Blooming Desert or the Fire Jungle), has no upkeep, takes 3 hits (150 to a devil), and lightning does it no harm. Its owner earns nothing by it |
 | Coming and going | The first 90 s after someone built the first stable, the next 300 s after the last cow is gone. They walk about 300 m, past the towns, at 1.9 m/s, over the bridges: about four minutes. Nothing announces them. After 10 minutes the cows mind nobody anymore and run off |
 | Seeing them | From 45 m on the ground, and from 130 m on a watchtower or a zeppelin (their dust rises 9 m). The line at the top and the map only tell about cows within 45 m or in your binoculars |
 | Calling the guild | The horn of a watchtower blown within 25 m of a cow says in the guild chat that there is cattle, and where |
