@@ -781,8 +781,8 @@ export class WorldView {
           to.of.push(things[i].pos);
         }
       });
-      for (const { shape, at, colors, of } of bare) if (at.length) land.add(...instanced(shape, lambert(0xffffff, true), at, true, undefined, colors, of));
-      for (const [l, { at, of }] of snowed) land.add(...instanced(snowCapped(geo, pick(l, 0)), snowy(), at, true, l.snow, undefined, of));
+      for (const { shape, at, colors, of } of bare) if (at.length) land.add(...instanced(shape, shape.hasAttribute('color') ? shaded(THREE.DoubleSide) : lambert(0xffffff, true), at, true, undefined, colors, of));
+      for (const [l, { at, of }] of snowed) land.add(...instanced(snowCapped(geo, pick(l, 0)), shaded(), at, true, l.snow, undefined, of));
     };
 
     // Trees: blossom trees in the open, dark green ones in groves.
@@ -820,7 +820,7 @@ export class WorldView {
     const crownGeo = new THREE.IcosahedronGeometry(1, 1);
     if (blossomCrowns.length) land.add(...instanced(crownGeo, lambert(0xffffff, true), blossomCrowns, true, look.blossom, w.mixed ? blossomColors : undefined));
     if (leafCrowns.length) land.add(...instanced(crownGeo, lambert(0xffffff, true), leafCrowns, true, look.leaves, w.mixed ? leafColors : undefined));
-    for (const [l, at] of snowCrowns) land.add(...instanced(snowCapped(crownGeo, l.leaves[0]), snowy(), at, true, l.snow));
+    for (const [l, at] of snowCrowns) land.add(...instanced(snowCapped(crownGeo, l.leaves[0]), shaded(), at, true, l.snow));
 
     // Boulders.
     const boulders = w.boulders.map((b) => {
@@ -3675,8 +3675,8 @@ function lambert(color: number, flat = false) {
   return new THREE.MeshLambertMaterial({ color, flatShading: flat });
 }
 
-/** For what snow lies on: its colours are in the geometry (see snowCapped). */
-const snowy = () => new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+/** For shapes with colours of their own in the geometry: with snow on them (see snowCapped), or darker in places. */
+const shaded = (side: THREE.Side = THREE.FrontSide) => new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, side });
 
 /** A copy of a shape with each face that looks up white, for the snow on it, and the others in this colour. */
 function snowCapped(shape: THREE.BufferGeometry, under: number): THREE.BufferGeometry {
