@@ -63,7 +63,7 @@ import {
   SWITCH_FACTOR,
 } from './quality';
 
-const SEEK_KINDS: SeekKind[] = ['any', 'devil', 'angel', 'revive', 'survival', 'judge'];
+const SEEK_KINDS: SeekKind[] = ['any', 'devil', 'angel', 'revive', 'survival', 'judge', 'challenge'];
 
 /**
  * Multiplayer, hosted in a browser.

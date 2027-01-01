@@ -4,6 +4,7 @@ import {
   RALLY_NEAR,
   RALLY_RANGE,
 } from './captaincy';
+import { CHALLENGE_BALL_TEAM, CHALLENGE_HERD_TEAM } from './challenge';
 
 import {
   add,
@@ -313,6 +314,8 @@ const PAIR_RANGE = 40;
 const TEAM_RING = DEER_SIGHT + 4;
 /** It closes in once no gap in the circle is wider than this (radians): a little less than a deer needs. */
 const TEAM_GAP = 2.4;
+/** The same in a challenge (see challenge.ts). */
+const TEAM_GAP_HARD = 1.85;
 /** A bot shoots at a deer from this close (meters): too close for it to dodge. */
 const HERD_SHOT = 4.5;
 /** Around a cornered deer the team draws the circle in to this far (meters), and pounces once everyone is within TEAM_POUNCE. */
@@ -1724,6 +1727,8 @@ export class BotBrain {
         if (others >= FULL.ball && !(cur?.kind === 'ball' && cur.field === f)) continue;
         let cost = (d + 5 + CROWD_COST * Math.max(0, others - 5)) / pref('ball');
         if (others === 0 && !f.balls.length && !this.couldAsk(f)) cost *= 3;
+        // In a challenge two are not enough either.
+        else if (others + 1 < CHALLENGE_BALL_TEAM && sim.challenged(f.arena.center)) cost *= 2;
         cost *= this.whim();
         if (cur?.kind === 'ball' && cur.field === f) cost *= 0.6;
         if (cost < bestCost) {
@@ -1787,7 +1792,8 @@ export class BotBrain {
       }
       const devils = this.devilsAbout();
       for (const t of sim.totems) {
-        if (t.kind === 'revive' || t.kind === 'judge') continue;
+        // (Whether to challenge the gods they leave to people. They do play along.)
+        if (t.kind === 'revive' || t.kind === 'judge' || t.kind === 'challenge') continue;
         const at = this.totemPos(t);
         if (!at || !this.atHome(at)) continue;
         // (The law is for bots that fight, and not on itself or for itself.)
@@ -1908,8 +1914,9 @@ export class BotBrain {
     const c = f.arena.center;
     // Teammates: those playing here, not whoever happens to walk across the field.
     const mates = sim.players.filter((q) => q !== p && !q.ghost && this.playsAt(q, f));
-    const ready = () => mates.some((q) => within(q.pos, c, f.arena.radius) && len(q.vel) < 1.5);
-    this.lonely = !f.balls.length && mates.length === 0 && dist(p.pos, c) < f.arena.radius ? this.lonely + dt : 0;
+    const needs = sim.challenged(c) ? CHALLENGE_BALL_TEAM : 2;
+    const ready = () => mates.length + 1 >= needs && mates.some((q) => within(q.pos, c, f.arena.radius) && len(q.vel) < 1.5);
+    this.lonely = !f.balls.length && mates.length + 1 < needs && dist(p.pos, c) < f.arena.radius ? this.lonely + dt : 0;
     const b = this.ballFor(f);
     if (b) {
       // The guess gets better as the ball comes down, but not all the way.
@@ -1918,12 +1925,13 @@ export class BotBrain {
       const d = dist(p.pos, spot);
       // Sprint there, but not until the bar is empty.
       if (d > 0.25) this.moveTo(input, spot, d > 3 && p.stamina > 0.4);
-      input.face = this.passAim(f, b.target, mates);
+      // (In a challenge not to who had it last: they cannot touch it then.)
+      input.face = this.passAim(f, b.target, b.hard ? mates.filter((q) => q.id !== b.lastTouch) : mates);
       this.timeJump(input, b);
       return;
     }
-    // Get another ball from the post while there are fewer than one per two players.
-    const want = Math.max(1, Math.floor((mates.length + 1) / 2));
+    // Get another ball from the post while there are fewer than one per two players (in a challenge: three).
+    const want = Math.max(1, Math.floor((mates.length + 1) / needs));
     if (f.balls.length < want && f.reserve > 0 && sim.time >= f.freeAt && ready() && this.isServer(f)) {
       const d = dist(p.pos, c);
       if (d > BALL_SERVE_RANGE - 0.6) this.moveTo(input, c, false);
@@ -4318,6 +4326,8 @@ export class AIDirector {
       b.update(dt);
       // None of them kills a cow for something else it is after.
       const { player: p } = b;
+      // (These bots leave it to people to challenge the gods, also when they hold E for something else next to that totem. It is no rule: another kind of bot can.)
+      if (p.input.interact && this.sim.usableTotem(p)?.kind === 'challenge') p.input = { ...p.input, interact: false };
       if (p.input.use && this.sim.cowInTheWay(p, p.input.aim ?? p.input.face ?? p.facing)) p.input = { ...p.input, use: false };
     }
   }
@@ -4668,7 +4678,9 @@ export class AIDirector {
     // A kill gives the team new heart.
     for (const d of sim.deer) if (!alive(d) && d.herd === t.intel?.herd) t.since = Math.max(t.since, d.until);
     // The deer any member sees; a team stays with the herd it is after.
-    const seen = sim.deer.filter((d) => alive(d) && sim.world.stripAt(d.pos) === t.strip && team.some((p) => sim.canSeeDeer(p, d)));
+    // (In a challenge three are not enough to corner them.)
+    const few = team.length + t.guests.size < CHALLENGE_HERD_TEAM;
+    const seen = sim.deer.filter((d) => alive(d) && sim.world.stripAt(d.pos) === t.strip && !(few && sim.challenged(d.pos)) && team.some((p) => sim.canSeeDeer(p, d)));
     const middle = this.teamMiddle(t);
     let target = seen.filter((d) => d.herd === t.intel?.herd);
     if (!target.length && seen.length) {
@@ -4713,7 +4725,7 @@ export class AIDirector {
     const cornered = deer.filter((d) => d.state === 'cornered');
     if (t.phase === 'close') {
       if (!gap || (gap.width > Math.PI && !cornered.length)) t.phase = 'ring';
-    } else t.phase = gap && gap.width <= TEAM_GAP && circle.every((c) => c.d <= TEAM_RING + 4 || !t.members.has(c.p.id)) ? 'close' : 'ring';
+    } else t.phase = gap && gap.width <= (sim.challenged(focus) ? TEAM_GAP_HARD : TEAM_GAP) && circle.every((c) => c.d <= TEAM_RING + 4 || !t.members.has(c.p.id)) ? 'close' : 'ring';
 
     // Around a cornered deer they draw the circle in together; once it is tight, the closest who can kill it pounces.
     let catcher: Player | undefined;

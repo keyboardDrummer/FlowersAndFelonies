@@ -51,7 +51,7 @@ export interface Zone {
   players?: number;
   /** How many of each game there are. Left out: the usual number (see rules). */
   games: { blooms?: number; mushrooms?: number; herds?: number; droves?: number; shootSpots?: number; ballFields?: number; crowns?: number; golf?: number };
-  totems: { devil?: number; angel?: number; survival?: number; judge?: number };
+  totems: { devil?: number; angel?: number; survival?: number; judge?: number; challenge?: number };
   /** The storm clouds that drift over the map, striking with lightning (see storm.ts). Left out: none. */
   storms?: StormKind[];
   /** How far a ghost is from the nearest revival totem, on average (meters). */
@@ -132,7 +132,7 @@ export const ZONES: (Zone & { id: ZoneId })[] = [
     multiplier: { soloSafe: 1, cooperativeSafe: 1, competitiveSafe: 1, competitiveRisky: 1, competitiveDangerous: 1 },
     ...BIG,
     games: { blooms: 5, mushrooms: 5, herds: 3, droves: 1, shootSpots: 4, ballFields: 4, crowns: 1, golf: 1 },
-    totems: { devil: 0, angel: 0, survival: 0, judge: 3 },
+    totems: { devil: 0, angel: 0, survival: 0, judge: 3, challenge: 2 },
     storms: ['light', 'light', 'big'],
     reviveDistance: 28,
     duelWish: 0,
@@ -155,7 +155,7 @@ export const ZONES: (Zone & { id: ZoneId })[] = [
     multiplier: { soloSafe: 1.5, cooperativeSafe: 1.5, competitiveSafe: 1.5, competitiveRisky: 1, competitiveDangerous: 1 },
     ...BIG,
     games: { blooms: 2, mushrooms: 8, herds: 3, shootSpots: 2, ballFields: 4, crowns: 6, golf: 1 },
-    totems: { devil: 2, angel: 2, survival: 1, judge: 3 },
+    totems: { devil: 2, angel: 2, survival: 1, judge: 3, challenge: 2 },
     storms: ['light', 'big'],
     reviveDistance: 40,
     duelWish: 0.35,
@@ -178,7 +178,7 @@ export const ZONES: (Zone & { id: ZoneId })[] = [
     multiplier: { soloSafe: 3, cooperativeSafe: 2.5, competitiveSafe: 2.5, competitiveRisky: 2, competitiveDangerous: 2 },
     ...BIG,
     games: { blooms: 2, mushrooms: 8, herds: 2, shootSpots: 2, ballFields: 2, crowns: 6, golf: 1 },
-    totems: { devil: 5, angel: 0, survival: 2, judge: 2 },
+    totems: { devil: 5, angel: 0, survival: 2, judge: 2, challenge: 1 },
     storms: ['big'],
     reviveDistance: 58,
     duelWish: 1,

@@ -247,6 +247,8 @@ Only socialites herd deer, and never alone. The director brings them together, l
 
 A team that kills nothing for two minutes breaks up, and its members play other games for a minute. A team that drops below three recruits, or breaks up. Bots do not shoot at deer from afar, and do not sneak up on them alone.
 
+**Challenges.** Bots never challenge the gods at a challenge totem: that is up to people. They know where a challenge goes on, and play along. At a keep-up post there they wait until they are three, and pass the ball to someone who may touch it. A herding team of three leaves the deer there alone, and a bigger one makes its circle tighter (106°) before it closes in. Cattle they drive as always, and lose more cows.
+
 
 ## Driving cattle
 

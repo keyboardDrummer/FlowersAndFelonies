@@ -62,7 +62,7 @@ export const reviveCharges = (ghosts: number, totems: number, k = REVIVE_CHARGE_
 export const REVIVE_SAFE_SECONDS = 3;
 /** The ghost world's totems: revival and judge totems. Only ghosts see them, and the living walk through them. */
 export const ghostOnly = (kind: TotemKind) => kind === 'revive' || kind === 'judge';
-const TOTEM_KINDS: Record<TotemKind, true> = { devil: true, angel: true, revive: true, survival: true, judge: true, law: true };
+const TOTEM_KINDS: Record<TotemKind, true> = { devil: true, angel: true, revive: true, survival: true, judge: true, law: true, challenge: true };
 export const isTotemKind = (x: unknown): x is TotemKind => typeof x === 'string' && Object.hasOwn(TOTEM_KINDS, x);
 export interface Totem {
   id: number;
@@ -76,6 +76,8 @@ export interface Totem {
   gatherUntil?: number;
   /** Who started the gathering (player id). */
   gatherBy?: number;
+  /** A challenge totem: until when the games around it are harder (see ../challenge.ts). */
+  challengeUntil?: number;
   /** A law totem: the killer it is after, who they killed (player ids), and when it goes (see revenge.ts). */
   law?: { foe: number; victim: number; until: number };
 }
@@ -162,7 +164,7 @@ export class TotemRules extends OnSim {
     return this.totems.find((t) => {
       if (t.readyAt > this.time || dist(p.pos, t.pos) > TOTEM_RANGE) return false;
       if (p.ghost) return t.kind === 'revive' || (t.kind === 'judge' && this.canTakeRevenge(p));
-      return t.kind !== 'revive' && t.kind !== 'judge' && !p.quest && t.gatherUntil === undefined && (t.kind !== 'law' || this.canEnforce(p, t));
+      return t.kind !== 'revive' && t.kind !== 'judge' && (!p.quest || t.kind === 'challenge') && t.challengeUntil === undefined && t.gatherUntil === undefined && (t.kind !== 'law' || this.canEnforce(p, t));
     });
   }
 
@@ -210,9 +212,9 @@ export class TotemRules extends OnSim {
   /** Whether a player notices a totem: it is there and near enough. The same rule for humans and AI. Only ghosts see revival and judge totems. */
   canSeeTotem(this: Sim, p: Player, t: Totem): boolean {
     if (ghostOnly(t.kind) && !p.ghost) return false;
-    // A survival being gathered draws the eye, and so does a devil totem where others wait: it is seen from much further.
+    // A survival being gathered draws the eye, like a challenge, and like a devil totem where others wait: it is seen from much further.
     const range = totemSightRange(p.skills);
-    if (t.readyAt <= this.time && within(p.pos, t.pos, 3 * range) && (t.gatherUntil !== undefined || this.packWaiting(t).some((q) => q !== p))) return true;
+    if (t.readyAt <= this.time && within(p.pos, t.pos, 3 * range) && (t.gatherUntil !== undefined || t.challengeUntil !== undefined || this.packWaiting(t).some((q) => q !== p))) return true;
     return t.readyAt <= this.time && (within(p.pos, t.pos, range) || this.spies(p, t.pos));
   }
 
@@ -243,6 +245,10 @@ export class TotemRules extends OnSim {
     }
     if (t.kind === 'survival') {
       this.startGathering(p, t);
+      return;
+    }
+    if (t.kind === 'challenge') {
+      this.startChallenge(p, t);
       return;
     }
     if (t.kind === 'devil') {

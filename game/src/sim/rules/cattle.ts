@@ -18,6 +18,7 @@ import {
   COW_LENGTH,
   COW_LIES,
   COW_MINDS,
+  COW_MINDS_HARD,
   COW_NERVES,
   COW_RADIUS,
   COW_ROAMS,
@@ -44,6 +45,7 @@ import {
   HERD_AT_FLARE,
   KARMA_PER_COW,
   NERVOUS,
+  NERVOUS_TOO,
   onFence,
   onHoof,
   TOWER_SEES,
@@ -256,8 +258,10 @@ export class CattleRules extends OnSim {
       const far = len(off);
       const speed = len(p.vel);
       const runs = speed > 5;
-      const minds = p.sneaking ? COW_MINDS.sneak : runs ? COW_MINDS.run : COW_MINDS.walk;
+      const from = d.hard ? COW_MINDS_HARD : COW_MINDS;
+      const minds = p.sneaking ? from.sneak : runs ? from.run : from.walk;
       if (far >= minds) continue;
+      this.takeOn(d, c, herd);
       push = add(push, scale(norm(off), 1.4 * (1 - far / minds) + 0.3));
       pushed = true;
       if (far < COW_CROWDS) crowded = true;
@@ -305,6 +309,15 @@ export class CattleRules extends OnSim {
     const vel = add(scale(c.vel, 0.55), scale(want, speed * 0.45));
     c.vel = vel;
     if (len(vel) > 0.2) c.facing = heading(vel);
+  }
+
+  /** Someone pushes a cow of a drove that nobody drove lately: whether a challenge goes on here decides how hard it is from now on. */
+  private takeOn(this: Sim, d: Drove, c: Cow, herd: Cow[]) {
+    for (const id in d.drovers) if (this.time - d.drovers[id] <= DROVER_SECONDS) return;
+    const was = d.hard;
+    d.hard = this.challenged(c.pos);
+    const rng = this.droveRng;
+    if (d.hard && !was) for (const m of herd) if (m.nerves === null && rng.next() < NERVOUS_TOO) m.nerves = rng.range(COW_NERVES.min, COW_NERVES.max);
   }
 
   /** A nervous cow has had enough: it runs out of the herd, and unsettles those around it. */
@@ -456,7 +469,7 @@ export class CattleRules extends OnSim {
     c.vel = v(0, 0);
     d.home++;
     d.town = this.watchedTown(stable.pos)?.town ?? `the stable of ${stable.ownerName}`;
-    const share = this.payAt(stable.pos).cow / drovers.length;
+    const share = this.coopPay('cow', stable.pos, !!d.hard) / drovers.length;
     for (const p of drovers) {
       const owed = (d.owed[p.id] ?? 0) + share + 1e-9;
       const coins = Math.floor(owed);

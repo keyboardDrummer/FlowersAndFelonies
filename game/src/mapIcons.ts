@@ -91,6 +91,11 @@ export const ICONS = {
     { d: `M${Array.from({ length: 10 }, (_, i) => [i % 2 ? 3.1 : 7.4, (i * Math.PI) / 5 - Math.PI / 2]).map(([r, a]) => `${n1(r * Math.cos(a))} ${n1(r * Math.sin(a) + 0.5)}`).join('L')}Z` },
     { d: circle(0, 0.5, 1.5), color: LIGHT, inner: true },
   ],
+  // Challenging the gods: a fist raised at a thunderbolt.
+  challenge: [
+    { d: 'M2.6 -7.6L-5.4 1H-1L-2.8 7.6L5.4 -1.6H1Z' },
+    { d: 'M-7 -5.6V-1.6M-9 -3.6H-5M7 2V6M5 4H9', line: 1.5 },
+  ],
   judge: [
     { d: 'M-0.6 -0.4L6 6.2', line: 2.4 },
     { d: 'M-6.8 -1.8L-1.8 -6.8L2.6 -2.4L-2.4 2.6Z' },
@@ -115,7 +120,7 @@ export type IconId = keyof typeof ICONS;
 /** Their usual colours. */
 export const ICON_COLORS: Record<IconId, string> = {
   magnet: '#ff3b3f', flower: '#ff5fa2', pigeon: '#ff9f40', golf: '#9be34b', golfFlag: '#e8edf3', ball: '#b388ff', mushroom: '#e8262c', deer: '#a8672f', cow: '#f2ece0', crate: '#d9a05b', storm: '#e6ebf2', contract: '#ffe9b0',
-  devil: '#ff3b30', angel: '#ffd54a', revive: '#5ff0ff', survival: '#ff8a1f', judge: '#e6ecff', law: '#4d8dff',
+  devil: '#ff3b30', angel: '#ffd54a', revive: '#5ff0ff', survival: '#ff8a1f', judge: '#e6ecff', law: '#4d8dff', challenge: '#c77dff',
 };
 /** One of these in a text. */
 export const iconTag = (id: IconId) => iconSvg(ICONS[id], ICON_COLORS[id]);

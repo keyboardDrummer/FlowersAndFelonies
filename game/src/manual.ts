@@ -2,6 +2,13 @@
  * The game manual: abilities, keys, the games and the scoring. Numbers come
  * straight from the rules, so the manual stays right when they are tuned.
  */
+import {
+  CHALLENGE_BALL_TEAM,
+  CHALLENGE_HERD_TEAM,
+  CHALLENGE_PAY,
+  CHALLENGE_RANGE,
+  CHALLENGE_SECONDS,
+} from './sim/challenge';
 import { PRICE_MAX, PRICE_STEP, VILLAGE_SHOPS } from './sim/shops';
 import { MONUMENT_MAX, MONUMENT_MIN, monumentCost } from './sim/monuments';
 import { REBUILD_WAIT } from './sim/ai';
@@ -235,6 +242,7 @@ import {
   COINS_PER_COW,
   COW_CROWDS,
   COW_MINDS,
+  COW_MINDS_HARD,
   COW_SIGHT,
   DROVE_SIZE,
   DROVER_SECONDS,
@@ -429,7 +437,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>${iconTag('magnet')}Telekleptomania: where the coin magnet lies, or where it was taken or last glinted, fading as that gets older</li>
         <li>${iconTag('golf')}Golf: the start, where you get a ball (faded once you can no longer join), with a line to the finish ${iconTag('golfFlag')}, and your own ball (a white dot)</li>
         <li>${iconTag('ball')}Keep-up field, and the ball while it is in the air</li>
-        <li>${iconTag('devil')}Devil totem ${iconTag('angel')}Angel totem ${iconTag('survival')}Nobility totem ${iconTag('revive')}Revival totem (ghosts only) ${iconTag('judge')}Judge totem (ghosts only) ${iconTag('law')}Law totem</li>
+        <li>${iconTag('devil')}Devil totem ${iconTag('angel')}Angel totem ${iconTag('survival')}Nobility totem ${iconTag('revive')}Revival totem (ghosts only) ${iconTag('judge')}Judge totem (ghosts only) ${iconTag('law')}Law totem ${iconTag('challenge')}Challenge totem</li>
         <li>Buildings, as tiles with a sign: ${SHACKS.map((b) => `${buildingTag(b)}${b.name.toLowerCase()}`).join(' ')}. Ghosts see only markets. A white rim means you built it</li>
         <li>${iconTag('storm')}Storms, as big as the ground under them, with an arrow for where they are heading</li>
         <li>${iconTag('contract')}Contract to take</li>
@@ -547,7 +555,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
       <p>A bar, like stamina, that refills over time. Each use costs some of it:</p>
       <ul>
         <li><kbd>B</kbd> <b>Find a flower</b> (${SENSE_COST.flowerGuide}): the flower finding ritual, see the flower hunt.</li>
-        <li><kbd>T</kbd> <b>Find a totem</b>: any quest totem (${SENSE_COST.any}), or a devil, angel or nobility totem (${SENSE_COST.kind}, keys <kbd>2</kbd>, <kbd>3</kbd> and <kbd>5</kbd>). A compass leads to the
+        <li><kbd>T</kbd> <b>Find a totem</b>: any quest totem (${SENSE_COST.any}), or a devil, angel or nobility totem (${SENSE_COST.kind}, keys <kbd>2</kbd>, <kbd>3</kbd> and <kbd>5</kbd>), or a challenge totem (${SENSE_COST.kind}, key <kbd>6</kbd>). A compass leads to the
         nearest one; it ends when you are within ${SEEK_ARRIVE} m, and moves on to the next if someone takes yours first.</li>
         <li><b>As a ghost</b>, <kbd>Q</kbd> senses the way to a revival totem (${SENSE_COST.revive}). If you can take revenge, <kbd>T</kbd>
         senses the way to a judge totem (${SENSE_COST.kind}).</li>
@@ -748,6 +756,15 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         ${DEVIL_RITUAL_SECONDS} s, and a compass points to the nearest devil for ${DEVIL_COMPASS_SECONDS} s. Anyone can perform it, on a quest or not.
         Disarming a devil ends their quest: a good deed, and it is celebrated; disarming anyone else is not.
         Unless you are a devil yourself, a warning (and a gasp) tells you when a devil is within ${DEVIL_WARN_RANGE} m, even one you cannot see.</p>
+      <h4 data-at="challenge">${iconTag('challenge')}Challenge the gods: harder games together, for more pay</h4>
+      <p>Press <kbd>E</kbd> at a challenge totem, a little white temple, and for ${CHALLENGE_SECONDS / 60} minutes the cooperative games within ${CHALLENGE_RANGE} m of it are harder and pay <b>×${CHALLENGE_PAY}</b>, for everyone. It is no quest: you can do it during one.
+      A pillar of light stands over the totem, and the map shows how far it reaches. There is always a keep-up post within reach.</p>
+      <ul>
+        <li><b>Keep-up</b>: the last <b>two</b> who touched a ball cannot touch it, so it takes ${CHALLENGE_BALL_TEAM} to keep one up. A ball stays as hard as it was when it was served.</li>
+        <li><b>Herding</b>: deer slip through narrower gaps, so it takes ${CHALLENGE_HERD_TEAM} to corner one. They look all around, so you cannot sneak up on them from behind, and an arrow is only sure to hit from ${POINT_BLANK} m. It counts where the deer is.</li>
+        <li><b>Cattle</b>: cows walk away from you only within ${COW_MINDS_HARD.walk} m, so stand closer to each other, and more of them are nervous. It counts where people took the herd on: then it is hard all the way to the stable, and pays ×${CHALLENGE_PAY} there.</li>
+        <li><b>AI players</b> do not challenge the gods themselves, but they play along with a game that is harder.</li>
+      </ul>
       <h4 data-at="nobility">${iconTag('survival')}Nobility: live off the others, together</h4>
       <p>Hold <kbd>E</kbd> at an orange nobility totem to seek nobility. Everyone sees the ring around the totem, and the call is
       heard some way off. When ${SURVIVAL_GATHER_SECONDS} s are up, everyone alive within ${SURVIVAL_RANGE} m of the totem who has no quest is a noble.</p>
@@ -1171,6 +1188,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <tr><td>A catch, to the passer and the catcher each</td><td class="pts">+${COINS_PER_PASS}</td></tr>
         <tr><td>The second catch in a row of the same ball</td><td class="pts">+${COINS_PER_PASS * 2} each</td></tr>
         <tr><td>Every catch after that (×${MAX_STREAK_MULTIPLIER} at most)</td><td class="pts">+${COINS_PER_PASS * MAX_STREAK_MULTIPLIER} each</td></tr>
+        <tr><td>Keep-up, deer and cattle while the gods are challenged</td><td class="pts">×${CHALLENGE_PAY}</td></tr>
         <tr><th>Quests</th><th></th></tr>
         <tr><td>Kill a player during your devil quest (taken from them: ${pct(STEAL_SHARE * KILL_LOOT)} of their coins)</td><td class="pts">at most +${MAX_KILL_LOOT}</td></tr>
         <tr><td>Bring down someone's shack during your devil quest</td><td class="pts">+${COINS_PER_SHACK}</td></tr>

@@ -70,6 +70,9 @@ export interface Ball {
   vy: number;
   /** Who touched it last: they cannot touch it again until someone else has. -1 for a ball just tossed out. */
   lastTouch: number;
+  /** Served in a challenge (see ../challenge.ts): it pays more, and whoever touched it before the last one cannot touch it either. */
+  hard?: boolean;
+  before?: number;
   /** Catches in a row so far; the next catch pays ballMultiplier(streak) times. */
   streak: number;
   /** Where it comes down to catching height, worked out when it was touched. */
@@ -129,9 +132,9 @@ export class KeepUpRules extends OnSim {
     return this.fields.find((f) => within(p.pos, f.arena.center, f.arena.radius + 4));
   }
 
-  /** Whether a player may touch the ball now: alive, and not the one who touched it last. */
+  /** Whether a player may touch the ball now: alive, and not the one who touched it last (in a challenge: nor the one before). */
   canTouch(this: Sim, p: Player, b: Ball): boolean {
-    return !p.ghost && !p.bones && p.id !== b.lastTouch;
+    return !p.ghost && !p.bones && p.id !== b.lastTouch && p.id !== b.before;
   }
 
   /**
@@ -155,6 +158,7 @@ export class KeepUpRules extends OnSim {
       streak: 0,
       target,
       earned: {},
+      ...(this.challenged(c) ? { hard: true } : {}),
     };
     f.balls.push(ball);
     f.reserve--;
@@ -185,7 +189,7 @@ export class KeepUpRules extends OnSim {
     for (const b of [...f.balls]) this.stepBall(f, b, dt);
     // An empty post moves somewhere else, with a full reserve.
     if (f.reserve <= 0 && f.balls.length === 0) {
-      const a = this.findFieldSite(this.rng, undefined, this.world.regionOf(f.arena.center));
+      const a = this.findFieldSite(this.rng, this.challengeHome(f)?.pos, this.world.regionOf(f.arena.center));
       if (!a) return;
       const from = f.arena.center;
       f.arena = a;
@@ -233,7 +237,7 @@ export class KeepUpRules extends OnSim {
     }
     const passer = this.player(b.lastTouch);
     const mult = ballMultiplier(b.streak);
-    const pts = this.payAt(b.pos).pass * mult;
+    const pts = this.coopPay('pass', b.pos, !!b.hard) * mult;
     b.streak++;
     this.award(p, pts);
     b.earned[p.id] = (b.earned[p.id] ?? 0) + pts;
@@ -249,6 +253,7 @@ export class KeepUpRules extends OnSim {
       passer ? [p.id, passer.id] : [p.id],
       b.pos,
     );
+    if (b.hard) b.before = b.lastTouch;
     b.lastTouch = p.id;
     this.launch(b, p.pos, p.facing);
   }

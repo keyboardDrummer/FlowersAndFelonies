@@ -48,6 +48,8 @@ export interface Drove {
   /** The town at whose stable the last cow came home, and how many came home in all. */
   town: string | null;
   home: number;
+  /** Taken on in a challenge (see challenge.ts): it is harder to drive, and pays more. */
+  hard?: boolean;
   /** When each player last pushed a cow of it: they share in the pay. (By player id.) */
   drovers: Record<string, number>;
   /** The parts of coins each is still owed: a cow's pay does not always divide. */
@@ -92,6 +94,9 @@ export const COW_LENGTH = 0.7;
 
 /** Cows walk away from who comes this close (meters): someone who sneaks, walks or runs. */
 export const COW_MINDS = { sneak: 3, walk: 7, run: 9 };
+/** In a challenge they mind people only from closer by, and this part of the steady ones is nervous too. */
+export const COW_MINDS_HARD = { sneak: 3, walk: 6, run: 8 };
+export const NERVOUS_TOO = 0.3;
 /** Who runs this close to a cow makes it bolt, for this long (seconds). */
 export const COW_BOLT_RANGE = 5;
 export const COW_BOLT_SECONDS = 2.5;
