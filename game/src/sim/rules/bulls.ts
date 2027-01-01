@@ -153,7 +153,7 @@ export class BullRules extends OnSim {
     if (this.time - b.since > BULL_MAX || (b.at === last && within(b.pos, b.stops[last], THERE))) return false;
     let fields = this.bullFields.get(b.id);
     if (!fields) this.bullFields.set(b.id, (fields = []));
-    fields[b.at] ??= new WayField(this.world, b.stops[b.at], FAR);
+    fields[b.at] ??= new WayField(this.world, b.stops[b.at], FAR, b.pos);
     const way = fields[b.at].from(b.pos, 8);
     // (No way there: on to the next.)
     if (!len(way)) {
