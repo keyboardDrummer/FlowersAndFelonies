@@ -907,7 +907,6 @@ export class Hud {
     const c = this.bigMap;
     const size = Math.floor(Math.min(window.innerWidth, window.innerHeight) * 0.9 * Math.min(2, window.devicePixelRatio || 1));
     if (c.width !== size) c.width = c.height = size;
-    // It is a square as high as the world: a whole world of one zone, and of a mixed world (longer east-west) the part around you.
     this.drawMap(c, this.mapMiddle(), 0, this.sim.world.halfZ, 1.8 * (size / 900), this.view.debug);
     this.nameVillages(c, 1.8 * (size / 900));
   }
@@ -1084,12 +1083,11 @@ export class Hud {
   private announceZone() {
     const w = this.sim.world;
     if (!w.mixed || this.zoneShown < 0) return;
-    const mix = w.mixAt(this.me.pos.x);
+    const mix = w.mixAt(this.me.pos);
     if (mix.length > 1) return;
     if (mix[0].strip === this.zoneShown) return;
     const was = w.strips[this.zoneShown];
     this.zoneShown = mix[0].strip;
-    // Two strips of the same zone are no news.
     if (w.strips[this.zoneShown].id !== was.id) this.welcome();
   }
 
@@ -1200,7 +1198,7 @@ export class Hud {
         const x = i - w.halfX;
         const z = j - w.halfZ;
         const k = (j * w.sizeX + i) * 4;
-        const colors = w.mixed ? mapColorsAt(w, x) : map.map;
+        const colors = w.mixed ? mapColorsAt(w, { x, z }) : map.map;
         if (w.isWater({ x, z })) {
           if (w.waterName({ x, z }) !== 'sea') img.data.set([...colors.water, 255], k);
           continue;
@@ -1264,10 +1262,14 @@ export class Hud {
     const tx = (x: number) => size / 2 + (x - cx) * s;
     const tz = (z: number) => size / 2 + (z - cz) * s;
     ctx.clearRect(0, 0, size, size);
+    // What is around the land: of each square, as far as it goes on its side of the world.
     w.strips.forEach((zone, k) => {
-      const from = k ? tx(w.middleOf(k).x - w.stripWidth / 2) : 0;
+      const m = w.middleOf(k);
+      const half = w.stripWidth / 2;
+      const from = (c: number, whole: number, to: (c: number) => number) => (c - half <= -whole ? 0 : Math.max(0, to(c - half)));
+      const [x, z] = [from(m.x, w.halfX, tx), from(m.z, w.halfZ, tz)];
       ctx.fillStyle = edgeColor(zone);
-      if (from < size) ctx.fillRect(Math.max(0, from), 0, size, size);
+      if (x < size && z < size) ctx.fillRect(x, z, size, size);
     });
     ctx.drawImage(this.terrain(), tx(-w.halfX), tz(-w.halfZ), w.sizeX * s, w.sizeZ * s);
 

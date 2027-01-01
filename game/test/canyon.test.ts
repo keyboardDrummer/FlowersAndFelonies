@@ -11,7 +11,7 @@ import { keepKind, ribbon, streamParts } from '../src/render/lava';
 import { lookOf } from '../src/render/zoneLooks';
 import { dist } from '../src/sim/math';
 import { STREAM_HALF_WIDTH, World } from '../src/sim/world';
-import { ZoneId, zoneOf } from '../src/sim/zones';
+import { Risk, zoneOf } from '../src/sim/zones';
 
 /** The land as WorldView builds it: a point per meter. */
 function landOf(w: World) {
@@ -124,13 +124,13 @@ describe('streams at the borders of the mixed world', () => {
   });
 
   it('flow up to the canyon and fall into it there', () => {
-    for (const [kind, zone] of [['water', 'start'], ['lava', 'warzone']] as [('water' | 'lava'), ZoneId][]) {
+    for (const [kind, risk] of [['water', 'safe'], ['lava', 'dangerous']] as ['water' | 'lava', Risk][]) {
       let drawn = 0;
       for (const s of w.streams) {
         for (const part of streamParts(w, s, kind)) {
           for (const p of middles(keepKind(w, ribbon(part.points, part.height), kind))) {
             drawn++;
-            expect(w.zoneAt(p).id).toBe(zone);
+            expect(w.zoneAt(p).risk).toBe(risk);
           }
         }
       }
@@ -145,12 +145,17 @@ describe('streams at the borders of the mixed world', () => {
     }
   });
 
-  it('are cut open only in Midland', () => {
-    const land = landOf(w);
-    cutCanyons(w, land);
-    const open = new Set<string>();
-    for (const p of middles(land)) if (w.channelDistAt(p) < STREAM_HALF_WIDTH - 0.5) open.add(w.zoneAt(p).id);
-    expect([...open].sort()).toEqual(['start', 'warzone']);
+  it('are cut open only in the zones in between, also in land that comes in squares', () => {
+    const size = w.stripWidth;
+    w.strips.forEach((zone, k) => {
+      const land = new THREE.PlaneGeometry(size, size, size / 2, size / 2).rotateX(-Math.PI / 2).translate(w.middleOf(k).x, 0, w.middleOf(k).z);
+      const pos = land.getAttribute('position');
+      for (let i = 0; i < pos.count; i++) pos.setY(i, w.terrainAt(pos.getX(i), pos.getZ(i)));
+      cutCanyons(w, land, k === 0);
+      const inStream = middles(land).filter((p) => w.channelDistAt(p) < STREAM_HALF_WIDTH - 1).length;
+      if (zone.streams === 'canyon') expect(inStream).toBe(0);
+      else expect(inStream).toBeGreaterThan(100);
+    });
   });
 });
 
@@ -162,8 +167,8 @@ describe('the plants of the desert', () => {
       const plant = plantOf(w, t);
       if (seen.has(plant)) continue;
       seen.add(plant);
-      const plants = new DesertPlants(lookOf(w.zone).desert!);
-      plants.add(plant, t, w.terrainAt(t.pos.x, t.pos.z) - 0.1);
+      const plants = new DesertPlants();
+      plants.add(plant, t, w.terrainAt(t.pos.x, t.pos.z) - 0.1, lookOf(w.zone).desert!);
       let top = -Infinity;
       for (const m of plants.meshes()) {
         const at = new THREE.Matrix4();

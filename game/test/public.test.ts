@@ -159,7 +159,7 @@ describe('public games', () => {
   });
 
   it('are separate per zone', () => {
-    expect(new Set(ZONES.map((z) => publicPeerId(z.id, 1))).size).toBe(3);
+    expect(new Set(ZONES.map((z) => publicPeerId(z.id, 1))).size).toBe(9);
   });
 
   it("a guest's copy of the game can carry on as the host", () => {

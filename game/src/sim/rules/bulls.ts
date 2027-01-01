@@ -125,7 +125,7 @@ export class BullRules extends OnSim {
     for (const [strip, at] of this.bullAt) {
       if (time < at) continue;
       // (Whoever takes over as host does not know when the next one is due, only which are there.)
-      if (bulls.some((b) => running(b) && this.world.stripAt(b.pos) === strip)) this.bullAt.set(strip, time + BULL_EVERY);
+      if (bulls.some((b) => running(b) && this.world.stripAt(b.stops[0]) === strip)) this.bullAt.set(strip, time + BULL_EVERY);
       else this.startBull(strip);
     }
     for (let i = meats.length - 1; i >= 0; i--) if (time >= meats[i].until) meats.splice(i, 1);
@@ -135,9 +135,14 @@ export class BullRules extends OnSim {
       bulls.splice(i, 1);
       this.bullFields.delete(b.id);
       if (!running(b)) continue;
-      this.bullAt.set(this.world.stripAt(b.pos), time + BULL_EVERY);
+      this.nextBull(b);
       if (b.hunters.length) this.log('bullGone', `The ${BULLS[b.size].name} got away`, 'bad', b.hunters, b.pos);
     }
+  }
+
+  /** One is gone: the next waits a while, in the strip it came in (on its way around a town it may stray over a border). */
+  private nextBull(this: Sim, b: Bull) {
+    this.bullAt.set(this.world.stripAt(b.stops[0]), this.time + BULL_EVERY);
   }
 
   /** Runs a bull on. Returns false when it is gone. */
@@ -148,7 +153,7 @@ export class BullRules extends OnSim {
     if (this.time - b.since > BULL_MAX || (b.at === last && within(b.pos, b.stops[last], THERE))) return false;
     let fields = this.bullFields.get(b.id);
     if (!fields) this.bullFields.set(b.id, (fields = []));
-    fields[b.at] ??= new WayField(this.world, b.stops[b.at], FAR);
+    fields[b.at] ??= new WayField(this.world, b.stops[b.at], FAR, b.pos);
     const way = fields[b.at].from(b.pos, 8);
     // (No way there: on to the next.)
     if (!len(way)) {
@@ -219,7 +224,7 @@ export class BullRules extends OnSim {
     b.state = 'dead';
     b.vel = v(0, 0);
     b.until = this.time + MEAT_LIES;
-    this.bullAt.set(this.world.stripAt(b.pos), this.time + BULL_EVERY);
+    this.nextBull(b);
     const r = 1.2 * size + 1.2;
     for (let i = 0; i < meat; i++) {
       const at = onMap(add(b.pos, scale(fromHeading(b.facing + ((i + 0.5) / meat) * 2 * Math.PI), r)));

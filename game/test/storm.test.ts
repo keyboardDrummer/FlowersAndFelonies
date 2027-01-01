@@ -38,8 +38,9 @@ const run = (sim: Sim, seconds: number) => {
 
 
 describe('storms', () => {
-  it('the start zone has two light ones and a big one, Midland one of each, and Frozen Hell a big one', () => {
-    expect(new Sim(new World(5, undefined, zoneOf('start')), 6).storms.map((s) => s.kind)).toEqual(['light', 'light', 'big']);
+  it('the safe zones have none, Midland one of each, Frozen Hell a big one, and the Fire Jungle most', () => {
+    for (const id of ['start', 'goldwood', 'snowfields']) expect(new Sim(new World(5, undefined, zoneOf(id)), 6).storms).toEqual([]);
+    expect(new Sim(new World(5, undefined, zoneOf('jungle')), 6).storms.map((s) => s.kind)).toEqual(['light', 'light', 'big', 'big', 'big']);
     expect(new Sim(new World(5, undefined, zoneOf('average')), 6).storms.map((s) => s.kind)).toEqual(['light', 'big']);
     expect(new Sim(new World(5, undefined, zoneOf('warzone')), 6).storms.map((s) => s.kind)).toEqual(['big']);
     expect(new Sim(world, 6).storms.length).toBe(0);
@@ -159,7 +160,7 @@ describe('storms', () => {
     expect(stormPos(mirror.storms[0], sim.time + 5)).toEqual(stormPos(sim.storms[0], sim.time + 5));
   });
 
-  it.each(['start', 'average'] as const)('how long a shack lasts in the %s zone', (id) => {
+  it.each(['oasis', 'average', 'jungle'] as const)('how long a shack lasts in the %s zone', (id) => {
     // Shacks spread over the zone's map, nobody around: the minutes until a storm burns each down.
     const lives: number[] = [];
     for (let seed = 1; seed <= 4; seed++) {

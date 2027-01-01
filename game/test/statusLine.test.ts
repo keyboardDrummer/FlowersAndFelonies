@@ -46,7 +46,8 @@ describe('the line at the top', () => {
         }
       }
       expect([...bad]).toEqual([]);
-      expect(seen.size).toBeGreaterThan(5);
+      // (There is less going on where it is safe.)
+      expect(seen.size).toBeGreaterThan(zoneOf(zone).risk === 'safe' ? 3 : 5);
     }, 60_000);
   }
 

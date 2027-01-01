@@ -98,9 +98,13 @@ describe('a town square', () => {
   it('stands at least 30 seconds on foot from the next one in every zone, along the straightest road there can be', () => {
     const gap = zoneOf('start').townGap!;
     expect(gap / (WALK_SPEED * ROAD_SPEED)).toBeGreaterThanOrEqual(30);
-    // Also in the mixed world.
-    for (const [zone, x] of [[zoneOf('start'), 0], [zoneOf('average'), 0], [zoneOf('warzone'), 0], [MIXED, -500], [MIXED, 0], [MIXED, 500]] as const) {
-      const sim = new Sim(new World(5, undefined, zone), 6, { storms: [] });
+    for (const id of ['start', 'average', 'warzone']) apart(new World(5, undefined, zoneOf(id)), 0);
+    // Also in the full world.
+    const full = new World(5, undefined, MIXED);
+    for (const x of [-500, 0, 500]) apart(full, x);
+
+    function apart(world: World, x: number) {
+      const sim = new Sim(world, 6, { storms: [] });
       const a = sim.addPlayer({ name: 'Ann', color: 0, skills, isHuman: true, pos: v(x, 0) });
       sim.shacks.length = 0;
       sim.placeShack('town', v(x - 90, 0), 0, a, [], undefined, 'Annville');

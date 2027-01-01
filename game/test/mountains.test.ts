@@ -21,12 +21,12 @@ describe.each(WORLDS)('the mountains (%s)', (id) => {
   let all: World[];
   beforeAll(() => {
     all = (id === 'mixed' ? [1, 2, 3] : [1, 2, 3, 4, 5, 6, 7, 8]).map((seed) => new World(seed, undefined, zoneOf(id)));
-  });
+  }, 60000);
 
-  it('stand one in each zone but Midland, high above the land around them, and leave the middle free for a town', () => {
+  it('stand one in each zone without canyons, high above the land around them, and leave the middle free for a town', () => {
     for (const w of all) {
       const wet = w.strips.flatMap((z, k) => (z.streams === 'canyon' ? [] : [k]));
-      expect(wet.length).toBe({ start: 1, average: 0, warzone: 1, mixed: 2 }[id as string]);
+      expect(wet.length).toBe({ start: 1, average: 0, warzone: 1, mixed: 6 }[id as string]);
       expect(w.mountains.map((m) => w.stripAt(m.center))).toEqual(wet);
       w.mountains.forEach(({ center }, i) => {
         const k = wet[i];
@@ -44,7 +44,7 @@ describe.each(WORLDS)('the mountains (%s)', (id) => {
   it('are where every stream springs, and it ends in the sea or in another stream', () => {
     for (const w of all) {
       // (Four from a mountain. Two canyons cross in Midland, and run from edge to edge.)
-      expect(w.streams.length).toBe({ start: 4, average: 2, warzone: 4, mixed: 9 }[id as string]);
+      expect(w.streams.length).toBe({ start: 4, average: 2, warzone: 4, mixed: 24 }[id as string]);
       for (const s of w.streams) {
         if (w.streamKindAt(s.points[0].x) === 'canyon') continue;
         const m = w.mountains.find((x) => dist(x.center, s.points[0]) < MOUNTAIN_RADIUS / 2)!;
@@ -57,9 +57,9 @@ describe.each(WORLDS)('the mountains (%s)', (id) => {
         if (other) expect(s.waterY[last]).toBeCloseTo(other.waterY[other.points.findIndex((p) => dist(p, s.points[last]) < 0.01)]);
         else expect(w.inlandAt(s.points[last])).toBeLessThan(0);
       }
-      // One between each two zones.
-      const joined = w.streams.filter((s) => w.inlandAt(s.points[s.points.length - 1]) > 10);
-      expect(joined.length).toBe(w.strips.length - 1);
+      // In the full world one between each two zones that are next to each other.
+      const joined = w.streams.filter((s) => w.inlandAt(s.points[s.points.length - 1]) > 10 && (!w.mixed || w.stripAt(s.points[0]) !== w.stripAt(s.points[s.points.length - 1])));
+      expect(joined.length).toBe(w.mixed ? 12 : 0);
     }
   });
 

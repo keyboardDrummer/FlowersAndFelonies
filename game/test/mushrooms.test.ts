@@ -33,7 +33,7 @@ const step = (sim: Sim, seconds: number) => {
 
 describe('mushrooms', () => {
   it('come up close to trees, out of everyone’s sight, one at a time, up to the zone’s number', () => {
-    for (const id of ['start', 'average', 'warzone']) {
+    for (const id of ['goldwood', 'average', 'warzone']) {
       const sim = game(id);
       const me = sim.addPlayer({ name: 'A', color: 0, skills, isHuman: true });
       sim.step(1 / 60);
@@ -55,7 +55,7 @@ describe('mushrooms', () => {
   });
 
   it('are harder to spot than flowers, and are only told about from close by', () => {
-    const sim = game('start');
+    const sim = game('goldwood');
     const me = sim.addPlayer({ name: 'A', color: 0, skills, isHuman: true });
     sim.step(1 / 60);
     const m = sim.mushrooms[0];
@@ -100,7 +100,7 @@ describe('mushrooms', () => {
   });
 
   it('burst when they are ripe, and whoever was still picking gets nothing', () => {
-    const sim = game('start');
+    const sim = game('goldwood');
     const me = sim.addPlayer({ name: 'A', color: 0, skills, isHuman: true });
     sim.step(1 / 60);
     const m = sim.mushrooms[0];
@@ -113,7 +113,7 @@ describe('mushrooms', () => {
   });
 
   it('two can pick the same one: whoever finishes first has it, the other gets nothing', () => {
-    const sim = game('start');
+    const sim = game('goldwood');
     const [a, b] = ['A', 'B'].map((name) => sim.addPlayer({ name, color: 0, skills, isHuman: true }));
     sim.step(1 / 60);
     const m = sim.mushrooms[0];
@@ -130,7 +130,7 @@ describe('mushrooms', () => {
 
   describe('a bot that wants one', () => {
     const withBot = () => {
-      const sim = game('start', 5, { mushrooms: 1, blooms: 0, shootSpots: 0, ballFields: 0, crowns: 0, herds: 0, golf: 0, storms: [] });
+      const sim = game('goldwood', 5, { mushrooms: 1, blooms: 0, shootSpots: 0, ballFields: 0, crowns: 0, herds: 0, golf: 0, storms: [] });
       const ai = new AIDirector(sim, 3);
       populate(sim, ai, { humanName: 'H', humanSkills: skills, bots: 1 });
       const brain = ai.brains[0];

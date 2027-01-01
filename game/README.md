@@ -28,7 +28,7 @@ repository settings with **GitHub Actions** as the source).
 
 Multiplayer is hosted in a browser, so there is no game server to run. The start screen offers two kinds of game.
 
-Both are played in a **zone** (see [Zones](#zones)): start (shown to players as **Meadows**), average (**Midland**) or warzone (**Frozen Hell**). Each zone is a separate world with
+Both are played in a **zone** (see [Zones](#zones)): one of nine, or the full world that has them all. Each is a separate world with
 its own public games.
 
 **Public game** (the default). Everyone who picks the same zone plays together in its public game 1, which always has 40
@@ -63,7 +63,7 @@ seconds and when the tab closes, and the start screen lists it under **Your worl
   everyone is put on dry land. A save from another version is played for a moment on the side first.
 - Every format there ever was has an example in `test/saves`, which must always load. **If you change what a save holds**: something
   new with a sensible default needs nothing; anything else needs a `mends`, or a new `SAVE_FORMAT` with a step in `UPDATES`.
-- Worlds are kept in the browser, in IndexedDB (`src/worldStore.ts`): 70 to 130 kB each, 320 kB for the mixed world. A closing tab has no
+- Worlds are kept in the browser, in IndexedDB (`src/worldStore.ts`): 70 to 130 kB each, 320 kB for the full world. A closing tab has no
   time for that, so it leaves its last state in localStorage, which is moved to IndexedDB the next time. The save that a world was last
   opened from is kept too, and one that cannot be opened is never overwritten. Only one tab can have a world open. Browsers can clear all this (Safari after a week without a visit), so the game asks them not to,
   and a world can be downloaded as a file and loaded on another computer. Previews of pull requests have worlds of their own.
@@ -112,28 +112,43 @@ PeerJS relays connections through its public TURN servers when two browsers cann
 
 ### Zones
 
-The three zones of the [designer guide](../designerGuide.md#zones) are separate games for now, not parts of one map.
-`src/sim/zones.ts` holds everything that differs in the rules, `src/render/zoneLooks.ts` what it looks like:
+The nine zones of the [designer guide](../designerGuide.md#zones) are every combination of how players relate (cooperative, mixed, competitive) and what they can lose (safe, mixed, dangerous).
+Each is a game of its own, and the full world (`mixed`) has all nine in three rows of three. `src/sim/zones.ts` holds everything that differs in the rules, `src/render/zoneLooks.ts` what it looks like:
 
-| | Start | Average | Warzone |
+| | Safe: water | Mixed: canyons | Dangerous: lava |
 | --- | --- | --- | --- |
-| Look | A bright spring day: blossom, petals, clouds | A desert cut by deep canyons, with green oases of acacias and palms, cacti and pillars of red rock | A frozen forest: fog, snow, ice crystals and rivers of lava |
-| Flower blooms / pigeon shoots / keep-up fields / coin magnets (telekleptomania) / golf courses | 5 / 4 / 4 / 1 / 1 | 1 / 1 / 3 / 4 / 1 | 1 / 1 / 1 / 4 / 1 |
-| Devil / angel / nobility totems | none | 1 / 1 / 1 | 5 (for packs) / 0 / 1 |
+| Competitive: winter | `snowfields`, Snowfields | `frostcanyons`, Frost Canyons | `warzone`, Frozen Hell |
+| Mixed: autumn | `goldwood`, Goldwood | `average`, Midland | `ashlands`, Ashlands |
+| Cooperative: spring | `start`, Meadows | `oasis`, Blooming Desert | `jungle`, Fire Jungle |
+
+| Zone | Blooms / pigeon shoots / keep-up fields / herds of deer | Golf / mushrooms / coin magnets | Devil / angel / nobility totems | Storms | Bots pick pockets (`thieves`) | Bots attack |
+| --- | --- | --- | --- | --- | --- | --- |
+| Meadows | 5 / 4 / 5 / 4 | 0 / 0 / 0 | 0 / 0 / 0 | none | 0 | no |
+| Midland | 2 / 2 / 4 / 3 | 1 / 8 / 6 | 2 / 2 / 1 | 1 light, 1 big | 0.5 | yes |
+| Frozen Hell | 2 / 2 / 0 / 0 | 2 / 8 / 6 | 5 / 0 / 2 | 0 light, 1 big | 1 | yes |
+| Goldwood | 4 / 3 / 3 / 2 | 1 / 5 / 0 | 0 / 0 / 0 | none | 0 | no |
+| Snowfields | 3 / 3 / 0 / 0 | 3 / 8 / 0 | 0 / 0 / 0 | none | 0 | no |
+| Blooming Desert | 4 / 3 / 4 / 4 | 0 / 0 / 0 | 0 / 0 / 0 | 2 light, 1 big | 0 | no |
+| Frost Canyons | 2 / 2 / 0 / 0 | 2 / 8 / 8 | 2 / 1 / 1 | 1 light, 0 big | 0.8 | yes |
+| Fire Jungle | 3 / 3 / 4 / 4 | 0 / 0 / 0 | 0 / 0 / 0 | 2 light, 3 big | 0 | no |
+| Ashlands | 2 / 2 / 3 / 2 | 1 / 5 / 4 | 3 / 3 / 1 | 1 light, 1 big | 0.5 | yes |
+
+Cattle drives and bull chases are only in the Meadows.
+
+What goes by danger alone:
+
+| | Safe | Mixed | Dangerous |
+| --- | --- | --- | --- |
 | Solo safe games pay (flower hunt, pigeon shoot) | ×1 | ×1.5 | ×3 |
-| Herds of deer | 2 | 2 | 1 |
 | Cooperative and competitive safe games pay (keep-up, herding, golf, mushrooms) | ×1 | ×1.5 | ×2.5 |
 | A pickpocket and a coin magnet take | ×1 | ×1 | ×2 |
-| Bots pick pockets (`thieves`) | a little (0.35) | sometimes (0.5) | often (1) |
 | Dangerous games pay | ×1 | ×1 | ×2 |
-| Bots call for duels | no, but they answer a human | now and then | often |
 | Nearest revival totem (on average) | 28 m | 40 m | 58 m |
-| Land | Gentle hills, few trees | As usual | Steeper, dense woods, few bridges |
 
 The zone is part of the world (`World.zone`), and the host tells its guests which one it is, so everyone generates the same
 landscape. Attacks, stealing and duels work the same in every zone. A neutral shack stands somewhere
 of each kind that no player or bot has built; it goes once one is built, and comes back when the last of those is brought down.
-Every zone is 500 × 500 m with 60 players (`BIG` in `src/sim/zones.ts`): for a town in the middle and three to five around it, which bots plan that way in every zone. Every square of the mixed world is the same as that zone on its own.
+Every zone is 500 × 500 m with 60 players (`BIG` in `src/sim/zones.ts`): for a town in the middle and three to five around it, which bots plan that way in every zone. Every square of the full world is the same as that zone on its own, but with 20 players.
 
 ### Controls
 
@@ -171,8 +186,8 @@ Every zone is 500 × 500 m with 60 players (`BIG` in `src/sim/zones.ts`): for a 
 | Flowers | Flowers only grow on the ground the front edge of a bloom has just reached: one every 0.9 s, in a bush whenever the edge reaches one (about a third of them), however many players are in it. Picked and trampled flowers do not grow back, and flowers the bloom leaves behind wither. A bloom nobody picks in has about 23 flowers |
 | Watching others pays | Whoever is picking shows where a bloom is. Following them earns you flowers, and costs them little while there are at most four or five of you |
 | Crowded blooms | A bloom grows enough for four to five players. More of them share the same flowers: with bots, each earns about 220 coins a minute with 5 players, 140 with 8 and 110 with 10 (×1) |
-| An island | The land ends at a beach, and the sea is all around it: nobody walks into it. Streams run down to the sea, with bridges, also to any piece of land that would be cut off. So a town can be in the middle or at the edge. Around Midland there is no sea but a canyon, 26 m wide, with more desert on its far side where nobody can come; in the mixed world the sea of its neighbours falls into it |
-| A mountain | One in the Meadows and one in Frozen Hell, about as wide as a flower hunt (32 m from top to foot) and 25 m high, a third of the way from the middle to the shore. All streams of its zone spring on its sides and flow north, south, east and west; in the mixed world one of them flows into the next zone, and joins a stream there. Anyone can walk over it, slowly, and so around the springs without a bridge. Bare rock with snow in the Meadows, a volcano in Frozen Hell. Midland has none: its canyons cross in one spot and run from edge to edge |
+| An island | The land ends at a beach, and the sea is all around it: nobody walks into it. Streams run down to the sea, with bridges, also to any piece of land that would be cut off. So a town can be in the middle or at the edge. Around the zones with canyons there is no sea but a canyon, 26 m wide, with more desert on its far side where nobody can come; in the full world the sea of its neighbours falls into it |
+| A mountain | One in each safe and each dangerous zone, about as wide as a flower hunt (32 m from top to foot) and 25 m high, a third of the way from the middle to the shore. All streams of its zone spring on its sides and flow north, south, east and west; in the full world one or two of them flow into the next zone, and joins a stream there. Anyone can walk over it, slowly, and so around the springs without a bridge. Bare rock with snow in the Meadows, a volcano in Frozen Hell. Midland has none: its canyons cross in one spot and run from edge to edge |
 | Bloom finding ritual | B, then the last number: keep still for 3 s (6 Sixth sense), and a compass points to the middle of the nearest bloom for 10 s, following it as it moves. Anyone can do it, any time. Bots do not use it |
 | Flower finding ritual | B, then the number after Find a bloom: keep still for 3 s (5 Sixth sense); for 15 s a compass and a beam lead to the nearest flower, however far, and on to the next when it is gone. Bots do not use it |
 | Open to all | Anyone can pick, with nothing to start. Sprinting over a flower in the open tramples it |
@@ -632,7 +647,7 @@ faster than a sneaker. It breaks off when they turn around, spot you or get away
 others may look on. For the last 1.5 s the victim is warned (a banner, a warning line and a sound) that someone is at their pockets, but not who. If they turn around
 in time they catch the thief, whom they then see for 10 s, sneaking or not, and who cannot try them again meanwhile. The window is short on purpose: it takes attention, so
 stealing mostly works on people who are away or busy in a menu. Bots do not react to the warning. Two seconds after a theft the victim is told they were stolen from, but not by whom; until then their own coins
-still show the old numbers on their screen. The same player cannot be stolen from again for 60 s. Bots steal in every zone, least in the start zone and most in Frozen Hell (`Zone.thieves`, and `STEAL_WISH` in `src/sim/ai.ts`),
+still show the old numbers on their screen. The same player cannot be stolen from again for 60 s. Bots steal in the zones where they fight, most in Frozen Hell (`Zone.thieves`, and `STEAL_WISH` in `src/sim/ai.ts`),
 by the same rules. The numbers are the `STEAL_` constants in `src/sim/rules/pickpocketing.ts`, and the start menu's Playtest list has a *Pickpocketing* situation to try it in.
 
 ### The bike
@@ -739,12 +754,12 @@ mean, and only when that player can see it (within 30 m, in view). Bots do not a
 The *Crowded bloom* and *Herding deer* playtests show both.
 
 Every bot has a **favorite zone** (`favorite` in `src/sim/roster.ts`). A game in one zone has only bots that favor it: mostly
-peaceful ones in the Meadows, mostly aggressive ones in Frozen Hell, and a bit of everything in Midland (`ZONE_TYPES`). The mixed world has
+peaceful ones in the Meadows, mostly aggressive ones in Frozen Hell, and a bit of everything in Midland (`ZONE_TYPES`). The other zones are in between. The full world has
 the bots of all its squares. Each starts in its favorite zone and looks for games and flowers only in that square (`BotBrain.home`), though a chase, a shop
 or a duel may take it across a border.
 
-The number of AI players is chosen on the start screen, up to 100. In the mixed world it is that many for each of the three squares, with
-at most 180 in all. A public game has 60 players a zone (`Zone.players`), and 180 in the mixed world. Bots prefer quiet
+The number of AI players is chosen on the start screen, up to 100. In the full world it is that many for each of the nine squares, with
+at most 180 in all. A public game has 60 players a zone (`Zone.players`), and 180 in the full world. Bots prefer quiet
 places: every other player at or headed for a pigeon shoot makes it count as further away (for a team player, company there makes it count as closer, up to three others). A bloom does so for every player over
 four in it (themselves included), and in one that crowded they look every 10 s for something better to do.
 
@@ -765,7 +780,7 @@ bird in flight, and it takes up to 0.8 s extra to line up the next one, so human
   - `nav.ts`: A* path finding for AI players.
   - `roster.ts`: the AI players.
 - `src/render/view.ts`: three.js scene. Flowers are drawn only if your character can perceive them, shops only while you are a ghost.
-- `src/render/zoneLooks.ts`: what each zone looks like; `src/render/lava.ts`: the rivers of Frozen Hell; `src/render/canyon.ts`, `src/render/desert.ts`: the canyons and plants of Midland. Only looks: streams, trees and bushes are the same to the rules in every zone.
+- `src/render/zoneLooks.ts`: what each zone looks like; `src/render/lava.ts`: the rivers of the dangerous zones; `src/render/canyon.ts`, `src/render/desert.ts`: the canyons and plants of the deserts; `src/render/tiles.ts`: the land in pieces, so that only what is in view is drawn. Only looks: streams, trees and bushes are the same to the rules in every zone.
 - `src/render/cosmetics.ts`: the 3D models of the clothes, and the item pictures in the shop.
 - `src/friends.ts`: your friend code, your friends, and the tags the game knows players by.
 - `src/shop.ts`, `src/wardrobe.ts`: the shop's inventory panel, and saving coins and clothes in the browser.
