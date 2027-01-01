@@ -464,18 +464,20 @@ export const PREFERENCE = {
   // Gathering flowers is quiet work: hermits like it most.
   hunt: { peaceful: { solo: 6.7, team: 4.9 }, aggressive: 4.5 },
   // A pigeon shoot is about aim, which the aggressive like a little more.
-  shoot: { peaceful: 0.25, aggressive: 0.27 },
+  shoot: { peaceful: 1.5, aggressive: 1.6 },
   // Hiding and seeking with the crown: every player for themselves, and sneaking suits hermits.
   // (It leaves so little that training all but wrote it off.)
-  crown: { peaceful: { solo: 0.04, team: 0.03 }, aggressive: { solo: 0.04, team: 0.035 } },
+  crown: { peaceful: { solo: 0.24, team: 0.18 }, aggressive: { solo: 0.24, team: 0.21 } },
   // Golf is a race that takes a good aim, and everyone plays for themselves in company.
-  golf: { peaceful: 0.2, aggressive: 0.22 },
+  golf: { peaceful: 1.3, aggressive: 1.4 },
   // Keep-up is team play.
   ball: { solo: 0.65, team: 1.3 },
   // Devil quests pay well, so everyone likes them a bit; lone wolves love them.
   devil: { peaceful: 1.6, aggressive: { solo: 4.2, team: 2.6 } },
   // An angel protects others.
   angel: { peaceful: { solo: 1.3, team: 1.9 }, aggressive: { solo: 1.3, team: 2.8 } },
+  // Picking pockets is a loner's trade, and most of all a lone wolf's.
+  thief: { peaceful: { solo: 1.6, team: 0.6 }, aggressive: { solo: 2, team: 0.6 } },
   // Nobility is long and safest in numbers.
   survival: { solo: 0.9, team: 1.9 },
   /** Going after a killer for someone else: for those who help and can fight. */
@@ -575,11 +577,9 @@ const GUARD_REACTION = 0.2;
 /** It raises its shield for an arrow that is this close to landing (seconds). */
 const GUARD_ARROW = 0.6;
 // ---- picking pockets ---
-/** The chance that a bot goes for a pocket it could pick, in a zone full of thieves (see Zone.thieves): a loner's trade, and most of all a lone wolf's. */
-export const STEAL_WISH: Lean = { peaceful: { solo: 0.8, team: 0.3 }, aggressive: { solo: 1, team: 0.3 } };
-/** It looks for one this often (seconds), rests this long after a try, and gives up after this long. */
-const STEAL_LOOK = 5;
-const STEAL_REST = 10;
+/** On a thief's quest it looks for a pocket this often (seconds), rests this long after a try, and gives up on someone after this long. */
+const STEAL_LOOK = 1;
+const STEAL_REST = 3;
 const STEAL_PATIENCE = 25;
 /** From this far it picks someone, and lets them go when they are further than this and the half of it again. */
 const STEAL_SIGHT = 24;
@@ -1672,6 +1672,11 @@ export class BotBrain {
     if (this.gang && (!q || q === 'devil')) return 'gang';
     if (q === 'devil' || q === 'duel' || q === 'revenge') return 'devil';
     if (q === 'angel') return 'angel';
+    // (Whoever it is after, or on the way to where people are.)
+    if (q === 'thief') {
+      this.stealing();
+      return 'steal';
+    }
     // What it promised to protect, or whom it is paid to kill, once it knows where they are.
     if (this.protecting) return 'guard';
     if (this.contractErrand) return 'contract';
@@ -1696,7 +1701,6 @@ export class BotBrain {
     if (this.team) return 'herd';
     // A mushroom it found is about ripe: drop what it is doing and pick it, unless it is keeping a ball up.
     if (!this.only && !(this.goal?.kind === 'ball' && dist(p.pos, this.goal.field.arena.center) < this.goal.field.arena.radius) && this.forager.wants()) return 'mushroom';
-    if (this.stealing()) return 'steal';
     const valid = this.goalValid();
     if (valid && this.goal?.kind === 'hunt' && this.sim.time >= this.crowdedAt && this.seenAtFlowers() >= BLOOM_COMFORT) {
       this.crowdedAt = this.sim.time + CROWDED_RETHINK;
@@ -2663,7 +2667,7 @@ export class BotBrain {
     // Sent to buy a bow to hunt deer with (see AIDirector.armHunter).
     const hunt = this.buysForHunt && unarmed;
     // (Or to keep wolves off, with whatever it can get.)
-    const disarmed = hunt || (unarmed && this.wolfGuard.needsWeapon) || (unarmed && (!!p.quest || this.armedLife === p.stats.deaths)) || (p.carried === 'shield' && killing);
+    const disarmed = hunt || (unarmed && this.wolfGuard.needsWeapon) || (unarmed && ((!!p.quest && p.quest.kind !== 'thief') || this.armedLife === p.stats.deaths)) || (p.carried === 'shield' && killing);
     // A weapon lying close by is free: better than any shack (unless it is off to a pigeon shoot, which takes the slingshot).
     if ((disarmed || (unarmed && this.goal?.kind !== 'shoot')) && (this.dropTarget = this.nearbyDrop(killing || hunt))) return true;
     const t = this.armTarget;
@@ -3910,11 +3914,13 @@ export class BotBrain {
   /** Whom it found to be robbed already, and until when it leaves them alone. */
   private readonly emptyPockets = new Map<number, number>();
 
-  /** Whether it is after someone's pocket: it goes on with the one it chose, or now and then chooses one. */
+  /** Where it goes to find people to steal from, while it sees nobody. */
+  private prowlTo: Vec2 | null = null;
+
+  /** On a thief's quest: whether it is after someone's pocket. It goes on with the one it chose, or chooses one. */
   private stealing(): boolean {
     const { sim, player: p } = this;
-    const keen = sim.world.zoneAt(p.pos).thieves ?? 0;
-    if (!keen || this.only || p.ride || this.joinsSurvival()) return false;
+    if (p.ride) return false;
     const s = this.stealFrom;
     if (s) {
       const q = sim.player(s.id);
@@ -3926,19 +3932,14 @@ export class BotBrain {
       this.nextStealAt = sim.time + STEAL_REST;
       return false;
     }
-    // (Not halfway a game of keep-up: that lets the others down.)
-    if (sim.time < this.nextStealAt || (this.goal?.kind === 'ball' && within(p.pos, this.goal.field.arena.center, this.goal.field.arena.radius))) return false;
+    if (sim.time < this.nextStealAt) return false;
     this.nextStealAt = sim.time + STEAL_LOOK;
-    if (this.rng.next() >= lean(STEAL_WISH, this.personality) * keen) return false;
     // The closest who is not going anywhere: a sneaker does not keep up with a walker.
     const marks = sim.players.filter((q) => !q.sneaking && len(q.vel) < WALK_SPEED * SNEAK_SPEED && this.robbable(q, STEAL_SIGHT));
     if (!marks.length) return false;
     const q = marks.reduce((a, b) => (dist(p.pos, b.pos) < dist(p.pos, a.pos) ? b : a));
     this.stealFrom = { id: q.id, until: sim.time + STEAL_PATIENCE };
-    this.mode = 'steal';
-    // Afterwards it chooses afresh what to do: whatever it was up to would pull it back.
-    this.headsFor(this.goal, null);
-    this.goal = null;
+    this.prowlTo = null;
     return true;
   }
 
@@ -3949,10 +3950,24 @@ export class BotBrain {
     return (this.emptyPockets.get(q.id) ?? 0) <= sim.time && sim.canSeePlayer(p, q);
   }
 
+  /** To one of the places where people play, which everyone knows, and then to another. */
+  private prowl(input: PlayerInput) {
+    const { sim, player: p } = this;
+    let to = this.prowlTo;
+    if (!to || within(p.pos, to, 12)) {
+      const places = [...sim.fields.map((f) => f.arena.center), ...sim.golfCourses.map((c) => c.tee), ...sim.ranges.map((r) => r.arena.center), ...sim.shacks.filter((s) => s.kind === 'town').map((s) => s.pos)];
+      const there = places.filter((at) => this.atHome(at) && !within(p.pos, at, 15));
+      const some = Array.from({ length: 3 }, () => (there.length ? this.rng.pick(there) : sim.world.findLand(this.rng, p.pos, 30, 60, this.home)));
+      to = this.prowlTo = some.reduce((a, b) => (dist(p.pos, b) < dist(p.pos, a) ? b : a));
+    }
+    this.moveTo(input, to, false);
+  }
+
   /** Sneaks around someone to their back, and holds E there for as long as it takes. */
   private pickPocket(input: PlayerInput) {
     const { sim, player: p } = this;
-    const q = sim.player(this.stealFrom!.id)!;
+    const q = this.stealFrom && sim.player(this.stealFrom.id);
+    if (!q) return this.prowl(input);
     const d = dist(p.pos, q.pos);
     const toP = heading(sub(p.pos, q.pos));
     input.sneak = d < STEAL_SNEAK;

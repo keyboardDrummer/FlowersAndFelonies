@@ -22,6 +22,8 @@ export const TOTEM_RANGE = 2.5;
 /** How long a devil's quest lasts, and an angel's: an angel has to find its devils first. */
 export const DEVIL_QUEST_SECONDS = 60;
 export const ANGEL_QUEST_SECONDS = 600;
+/** For this long, whoever took a thief totem's quest can pick pockets (see pickpocketing.ts). Without it nobody can. */
+export const THIEF_QUEST_SECONDS = 180;
 /**
  * Weapons are bought at shacks and lost on death. On a devil's quest every kill takes coins from the victim: this many times what a
  * pickpocket would take (see loot), so the rich are worth hunting and the poor are not.
@@ -36,7 +38,7 @@ export const QUEST_TOTEM_RESPAWN = 15;
 /** A revival totem disappears when its last charge is used and appears somewhere else after this long. */
 export const REVIVE_TOTEM_RESPAWN = 3;
 /** Devils outnumber angels: fights should be common. The revival totems are counted from the map's area (see reviveTotemCount). */
-export const TOTEM_COUNTS: Record<'devil' | 'angel' | 'survival' | 'judge', number> = { devil: 4, angel: 2, survival: 2, judge: 2 };
+export const TOTEM_COUNTS: Record<'devil' | 'angel' | 'thief' | 'survival' | 'judge', number> = { devil: 4, angel: 2, thief: 2, survival: 2, judge: 2 };
 /**
  * How far, on average, a ghost is from the nearest revival totem. The map's area sets the number of revival
  * totems: a ghost at a random spot is about 0.44 * sqrt(area / count) from the nearest one that is there
@@ -62,7 +64,7 @@ export const reviveCharges = (ghosts: number, totems: number, k = REVIVE_CHARGE_
 export const REVIVE_SAFE_SECONDS = 3;
 /** The ghost world's totems: revival and judge totems. Only ghosts see them, and the living walk through them. */
 export const ghostOnly = (kind: TotemKind) => kind === 'revive' || kind === 'judge';
-const TOTEM_KINDS: Record<TotemKind, true> = { devil: true, angel: true, revive: true, survival: true, judge: true, law: true, challenge: true };
+const TOTEM_KINDS: Record<TotemKind, true> = { devil: true, angel: true, thief: true, revive: true, survival: true, judge: true, law: true, challenge: true };
 export const isTotemKind = (x: unknown): x is TotemKind => typeof x === 'string' && Object.hasOwn(TOTEM_KINDS, x);
 export interface Totem {
   id: number;
@@ -176,6 +178,13 @@ export class TotemRules extends OnSim {
     for (const { zone, region } of world.regions) {
       for (let i = 0; i < countsIn(zone).judge; i++) {
         this.totems.push({ id: this.nextTotemId++, kind: 'judge', pos: this.findTotemSpot(undefined, judgeRng, region), readyAt: 0, charges: 1 });
+      }
+    }
+    // And so do thief totems, where there is someone to steal from: in a zone without them nobody picks pockets.
+    const thiefRng = new Rng(seed * 32452843 + 53);
+    for (const { zone, region } of world.regions) {
+      for (let i = 0; i < countsIn(zone).thief; i++) {
+        this.totems.push({ id: this.nextTotemId++, kind: 'thief', pos: this.findTotemSpot(undefined, thiefRng, region), readyAt: 0, charges: 1 });
       }
     }
   }
@@ -299,9 +308,16 @@ export class TotemRules extends OnSim {
       this.startPack(p, t);
       return;
     }
-    p.quest = { kind: 'angel', until: this.time + ANGEL_QUEST_SECONDS, count: 0 };
     p.pickTarget = null;
     p.pickProgress = 0;
+    if (t.kind === 'thief') {
+      p.quest = { kind: 'thief', until: this.time + THIEF_QUEST_SECONDS, count: 0 };
+      // (Only they are told: nobody can tell a thief by their looks.)
+      this.log('quest', `${p.name} took the thief's quest: pick pockets for ${THIEF_QUEST_SECONDS / 60} minutes`, 'good', [p.id], t.pos);
+      this.relocateTotem(t, QUEST_TOTEM_RESPAWN);
+      return;
+    }
+    p.quest = { kind: 'angel', until: this.time + ANGEL_QUEST_SECONDS, count: 0 };
     this.log('quest', `${p.name} took the angel's quest: every devil killed or disarmed pays`, 'good', [p.id], t.pos);
     this.relocateTotem(t, QUEST_TOTEM_RESPAWN);
   }
@@ -335,6 +351,10 @@ export class TotemRules extends OnSim {
     if (q.kind === 'revenge') {
       const foe = q.foe !== undefined ? this.player(q.foe) : undefined;
       this.log('questEnd', `${p.name}'s ${q.law === undefined ? 'revenge' : 'hunt'}${foe ? ` on ${foe.name}` : ''} is over: ${foe ? "time's up" : 'they left'}`, 'info', [p.id]);
+      return;
+    }
+    if (q.kind === 'thief') {
+      this.log('questEnd', `${p.name}'s time as a thief is over: +${q.count} stolen`, q.count ? 'good' : 'info', [p.id]);
       return;
     }
     const what = q.kind === 'devil' ? `${q.count} kill${q.count === 1 ? '' : 's'}` : `${q.count} devil${q.count === 1 ? '' : 's'} killed`;

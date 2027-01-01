@@ -15,6 +15,7 @@ import {
 import { COINS_PER_SHACK, SHACK_COST } from '../src/sim/shacks';
 import { World } from '../src/sim/world';
 import { PLAIN, zoneOf, ZONES } from '../src/sim/zones';
+import { TESTED_ZONES } from './focus';
 
 const skills = { sight: 4, sixthSense: 4, running: 4 };
 const game = (id: string, seed = 5) => new Sim(new World(seed, undefined, zoneOf(id)), seed + 1, worldOptionsFor(40));
@@ -37,13 +38,13 @@ describe('zones', () => {
   });
 
   it('every zone finds room for all its games, whatever the seed', () => {
-    for (const z of ZONES) {
+    for (const z of TESTED_ZONES) {
       for (const seed of [1, 2, 3, 4, 5, 6]) {
         const sim = game(z.id, seed);
         expect([z.id, sim.blooms.length, sim.ranges.length, sim.fields.length, sim.crowns.length]).toEqual([
           z.id, z.games.blooms, z.games.shootSpots, z.games.ballFields, z.games.crowns,
         ]);
-        for (const kind of ['devil', 'angel', 'survival', 'judge'] as const)
+        for (const kind of ['devil', 'angel', 'thief', 'survival', 'judge'] as const)
           expect(sim.totems.filter((t) => t.kind === kind).length).toBe(z.totems[kind]);
         expect(sim.shacks.map((s) => s.kind).sort()).toEqual(['boots', 'fun', 'melee', 'ranged', 'vehicles']);
       }
@@ -141,6 +142,7 @@ describe('zones', () => {
       const thief = sim.addPlayer({ name: 'T', color: 0, skills, isHuman: true });
       const victim = sim.addPlayer({ name: 'V', color: 0, skills, isHuman: true, pos: { x: thief.pos.x, z: thief.pos.z + 1.2 } });
       thief.facing = victim.facing = 0;
+      thief.quest = { kind: 'thief', until: 1e9, count: 0 };
       victim.coins = 300;
       for (let i = 0; i < 120 + (STEAL_SECONDS + 0.5) * 60; i++) {
         // Out of the victim's mind first, then the theft.

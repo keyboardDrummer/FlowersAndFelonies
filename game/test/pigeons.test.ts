@@ -331,7 +331,7 @@ describe('pigeon shoot AI', () => {
     let hits = 0;
     const hunters = new Set<number>();
     for (const seed of [5, 6]) {
-      const sim = new Sim(new World(seed), seed, { blooms: 0, totems: { devil: 0, angel: 0, revive: 2 } });
+      const sim = new Sim(new World(seed), seed, { blooms: 0, totems: { devil: 0, angel: 0, thief: 0, revive: 2 } });
       const ai = new AIDirector(sim, seed);
       const human = populate(sim, ai, { humanName: 'Remy', humanSkills: build, bots: 6 });
       for (const p of sim.players) {
@@ -354,7 +354,7 @@ describe('pigeon shoot AI', () => {
     let flyingHits = 0;
     let hits = 0;
     for (const seed of [5, 6]) {
-      const sim = new Sim(new World(seed), seed, { blooms: 0, totems: { devil: 0, angel: 0, revive: 2 } });
+      const sim = new Sim(new World(seed), seed, { blooms: 0, totems: { devil: 0, angel: 0, thief: 0, revive: 2 } });
       const ai = new AIDirector(sim, seed);
       const human = populate(sim, ai, { humanName: 'Remy', humanSkills: build, bots: 6 });
       for (const p of sim.players) {
@@ -390,7 +390,7 @@ describe('pigeon shoot AI', () => {
 
   it('team players shoot in volleys: several pigeons come down in one scatter', () => {
     // Four team players (socialites) at one flock, with nothing else to do.
-    const sim = new Sim(world, 3, { blooms: 1, shootSpots: 1, ballFields: 0, crowns: 0, mushrooms: 0, totems: { devil: 0, angel: 0, revive: 0 } });
+    const sim = new Sim(world, 3, { blooms: 1, shootSpots: 1, ballFields: 0, crowns: 0, mushrooms: 0, totems: { devil: 0, angel: 0, thief: 0, revive: 0 } });
     const ai = new AIDirector(sim, 3);
     sim.step(DT);
     const r = sim.ranges[0];

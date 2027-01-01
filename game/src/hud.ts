@@ -31,6 +31,7 @@ import {
 } from './sim/math';
 import {
   ANGEL_QUEST_SECONDS,
+  THIEF_QUEST_SECONDS,
   bikeName,
   BLOOM_RADIUS,
   bloomPos,
@@ -128,15 +129,16 @@ type BuildChoice = ShackKind | 'decor' | 'walls';
 const spendOn = (kind: BuildChoice) => (kind === 'decor' ? 'monuments' : kind === 'walls' ? 'building' : shareOf(kind));
 const DECOR_TILE = 0xc2459a;
 const WALL_TILE = 0x7d776b;
-const TOTEM_NAMES: Record<TotemKind, string> = { devil: 'devil totem', angel: 'angel totem', revive: 'revival totem', survival: 'nobility totem', judge: 'judge totem', law: 'law totem', challenge: 'challenge totem' };
+const TOTEM_NAMES: Record<TotemKind, string> = { devil: 'devil totem', angel: 'angel totem', thief: 'thief totem', revive: 'revival totem', survival: 'nobility totem', judge: 'judge totem', law: 'law totem', challenge: 'challenge totem' };
 /** What the manual calls the part about each kind of totem. */
-const TOTEM_PLACES: Record<TotemKind, string> = { devil: 'devil', angel: 'angel', revive: 'ghosts', survival: 'nobility', judge: 'revenge', law: 'law', challenge: 'challenge' };
+const TOTEM_PLACES: Record<TotemKind, string> = { devil: 'devil', angel: 'angel', thief: 'pockets', revive: 'ghosts', survival: 'nobility', judge: 'revenge', law: 'law', challenge: 'challenge' };
 /** The choices on the totem finding screen, with their key. */
 const SEEK_CHOICES: { kind: SeekKind; key: string; label: string }[] = [
   { kind: 'any', key: '1', label: 'Any totem' },
   { kind: 'devil', key: '2', label: '<span class="devil">Devil</span> totem' },
   { kind: 'angel', key: '3', label: '<span class="angel">Angel</span> totem' },
   { kind: 'survival', key: '5', label: '<span class="survival">Nobility</span> totem' },
+  { kind: 'thief', key: '7', label: '<span class="thief">Thief</span> totem' },
   { kind: 'challenge', key: '6', label: '<span class="challenge">Challenge</span> totem' },
 ];
 /** The places bots get angry at you for joining. */
@@ -179,6 +181,7 @@ const MAP_LEGEND: [IconId, string][] = [
   ['contract', 'contract to take'],
   ['devil', 'devil totem'],
   ['angel', 'angel totem'],
+  ['thief', 'thief totem: without it nobody can pick pockets'],
   ['survival', 'nobility totem'],
   ['law', 'law totem'],
   ['challenge', 'challenge totem: harder games, more pay'],
@@ -568,7 +571,7 @@ export class Hud {
       for (const b of this.seekMenu.querySelectorAll('button')) {
         const kind = b.dataset.kind as SeekKind;
         // No such totems in this zone: nothing to find.
-        if (!b.dataset.friends) b.hidden = kind === 'any' ? !sim.hasTotem('devil', 'angel', 'survival') : !sim.hasTotem(kind as TotemKind);
+        if (!b.dataset.friends) b.hidden = kind === 'any' ? !sim.hasTotem('devil', 'angel', 'survival', 'thief') : !sim.hasTotem(kind as TotemKind);
         b.disabled = me.senseEnergy < (b.dataset.friends ? SENSE_COST.friends : seekCost(kind));
       }
     }
@@ -721,7 +724,8 @@ export class Hud {
     const noWeapon = me.carried && me.carried !== 'shield' ? '' : ' · <span class="warn">you have no weapon to kill with</span>';
     const gate = sim.gateAt(me);
     // Whose pockets you are at, once you sneak.
-    const mark = me.sneaking ? sim.stealMark(me) : undefined;
+    // (Where nobody can become a thief, it says nothing about it.)
+    const mark = me.sneaking && (me.quest?.kind === 'thief' || sim.hasTotem('thief')) ? sim.stealMark(me) : undefined;
     const nearQuestTotem = sim.totems.find(
       (t) => t.kind !== 'revive' && t.kind !== 'judge' && t.readyAt <= sim.time && dist(me.pos, t.pos) < 4,
     );
@@ -767,6 +771,8 @@ export class Hud {
       prompt = `<kbd>E</kbd>: <b class="law">hunt ${escapeHtml(sim.player(totem.law!.foe)?.name ?? '')}</b> for the law, up to ${this.here.revenge} coins${me.carried === 'shield' ? ' · <span class="warn">a shield does not kill</span>' : ''}`;
     else if (nearQuestTotem?.law && !me.quest && !me.ghost)
       prompt = nearQuestTotem.law.foe === me.id ? '<b class="law">Law totem</b>: whoever takes it hunts you' : '<b class="law">Law totem</b>: someone else can hunt your killer';
+    else if (totem?.kind === 'thief')
+      prompt = `<kbd>E</kbd>: become a <b class="thief">thief</b> for ${fmt(THIEF_QUEST_SECONDS)} · then sneak up behind people and pick their pockets`;
     else if (totem?.kind === 'angel')
       prompt = `<kbd>E</kbd>: become an <b class="angel">angel</b> for ${fmt(ANGEL_QUEST_SECONDS)} · kill or disarm devils${me.carried ? '' : ' · <span class="warn">you have no weapon</span>'}`;
     else if (totem?.kind === 'challenge')

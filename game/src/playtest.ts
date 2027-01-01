@@ -203,7 +203,7 @@ export const PLAYTESTS: Playtest[] = [
   {
     id: 'pickpocket',
     label: 'Pickpocketing',
-    help: 'Bots with full pockets stroll about and stop now and then. Sneak up behind one (C) and hold E. A cobbler close by sells quiet boots, to keep up with the ones that walk.',
+    help: 'Bots with full pockets stroll about and stop now and then. Take the quest of the thief totem next to you (E), then sneak up behind one (C) and hold E. A cobbler close by sells quiet boots, to keep up with the ones that walk.',
   },
   {
     id: 'storm',
@@ -1199,6 +1199,10 @@ function pickpocketTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
   let spot = w.findLand(rng, me.pos, 5, 9);
   for (let k = 0; k < 100 && w.obstaclesNear(spot, 1.5).length; k++) spot = w.findLand(rng, me.pos, 5, 12);
   sim.placeShack('boots', spot, heading(sub(me.pos, spot)), bots[0]);
+  // The totem that makes you a thief stands right next to you, on the other side than the cobbler.
+  const away = heading(sub(me.pos, spot));
+  sim.totems.push({ id: sim.nextTotemId++, kind: 'thief', pos: add(me.pos, v(Math.sin(away) * 2.2, Math.cos(away) * 2.2)), readyAt: 0, charges: 1 });
+  me.facing = away;
   return run;
 }
 

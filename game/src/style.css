@@ -82,6 +82,7 @@ small, .small { color: #56644d; font-size: 12px; }
 #found.zone small { font-weight: normal; font-size: 16px; }
 #found .angel { color: #b8860b; }
 #found .survival { color: #d9631a; }
+#found .thief { color: #0f7f5c; }
 #found .revive { color: #1f8a9c; }
 @keyframes found-pop {
   0% { opacity: 0; transform: translateX(-50%) scale(0.6); }
@@ -104,6 +105,7 @@ small, .small { color: #56644d; font-size: 12px; }
 #seek-menu .challenge, #found .challenge, #status .challenge { color: #8a35d0; font-weight: bold; }
 #prompt .challenge { color: #dcb0ff; }
 #seek-menu .survival { color: #d9631a; font-weight: bold; }
+#seek-menu .thief { color: #0f7f5c; font-weight: bold; }
 #seek-menu .friend, #ritual-menu .friend, #build-menu .friend { color: #1e9e4c; font-weight: bold; }
 #seek-menu .small, #ritual-menu .small, #build-menu .small { margin: 8px 0 0; font-size: 12px; color: #6b6b5a; }
 #prompt { position: absolute; bottom: 120px; left: 50%; transform: translateX(-50%); background: rgba(0,0,0,0.6); color: #fff; padding: 8px 16px; border-radius: 8px; display: none; }
@@ -182,9 +184,11 @@ small, .small { color: #56644d; font-size: 12px; }
 .marker-label.totem.angel { background: #c9991a; }
 .marker-label.totem.revive { background: #2a8fa0; }
 .marker-label.totem.survival { background: #b8560f; }
+.marker-label.totem.thief { background: #0f7f5c; }
 #status .devil { color: #c62828; }
 #status .angel { color: #b8860b; }
 #status .survival { color: #d9631a; }
+#status .thief { color: #0f7f5c; }
 #status .revive { color: #1f8a9c; font-weight: bold; }
 #status .judge { color: #4a4f6a; font-weight: bold; }
 #status .law, #found .law { color: #2a62cf; font-weight: bold; }
@@ -205,6 +209,7 @@ small, .small { color: #56644d; font-size: 12px; }
 .crosshair::after { content: ''; position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px 0 0 -2px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 1px rgba(0,0,0,0.4); }
 #prompt .warn { color: #ffb4a8; }
 #prompt .law { color: #9cc0ff; }
+#prompt .thief { color: #6ff0c6; }
 /* The dark around the picture through the binoculars of a watchtower. */
 .lenses { display: none; position: fixed; inset: 0; pointer-events: none; z-index: 4; overflow: hidden; }
 .lenses svg { width: 100%; height: 100%; overflow: visible; }

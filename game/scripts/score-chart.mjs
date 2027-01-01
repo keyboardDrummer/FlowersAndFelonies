@@ -3,6 +3,7 @@
  * in each zone should divide (two charts, and the table in the guide). These are intentions, not measurements. Run it from game/ after changing the numbers below:
  *
  *   node scripts/score-chart.mjs            (--json prints the numbers instead)
+ *   node scripts/score-chart.mjs --aims > aims.json       the shares, for AIM of train-bots.mjs
  *   node scripts/score-chart.mjs --compare shares.json    what bots do next to what we want, from SHARES of train-bots.mjs
  */
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -129,7 +130,7 @@ function bars() {
 /** What the bots call the games in TIME, and the zones. */
 const MODES = {
   Flowers: ['hunt'], Pigeons: ['shoot'], 'Keep-up': ['ball'], Herding: ['herd'], 'Bull chase': ['bull'], 'Driving cattle': ['drive'], Golf: ['golf'], Mushrooms: ['mushroom'],
-  Pickpocketing: ['steal'], Telekleptomania: ['crown'], Trade: ['carry', 'cart'], 'Bone curse': ['bones'], 'Fighting wolves': ['wolves', 'wall'], 'Devil quests': ['devil'], 'Angel quests': ['angel'],
+  Pickpocketing: ['steal', 'thief'], Telekleptomania: ['crown'], Trade: ['carry', 'cart'], 'Bone curse': ['bones'], 'Fighting wolves': ['wolves', 'wall'], 'Devil quests': ['devil'], 'Angel quests': ['angel'],
   'Nobles and their hunters': ['survival', 'gang'], 'Guarding, defending a village': ['guard', 'defend'], 'Revenge, kill contracts': ['revenge', 'mark'], Duels: ['duel'], 'Robbing crates': ['bandit'], Law: ['law'],
 };
 const IDS = ['start', 'oasis', 'jungle', 'goldwood', 'average', 'ashlands', 'snowfields', 'frostcanyons', 'warzone'];
@@ -144,8 +145,15 @@ function compare(file) {
   }
 }
 
+/** For AIM of train-bots.mjs: per zone, per game that bots like more or less: what they call it, and its share. */
+const aims = () => Object.fromEntries(IDS.map((id, z) => [id, Object.fromEntries(
+  [['hunt', 'Flowers'], ['shoot', 'Pigeons'], ['ball', 'Keep-up'], ['golf', 'Golf'], ['crown', 'Telekleptomania'], ['devil', 'Devil quests'], ['angel', 'Angel quests'], ['survival', 'Nobles and their hunters'], ['law', 'Law'], ['thief', 'Pickpocketing']]
+    .map(([like, name]) => [like, { modes: MODES[name], aim: TIME.find((t) => t[0] === name)[4][z] }]).filter(([, a]) => a.aim),
+)]));
+
 const file = process.argv[process.argv.indexOf('--compare') + 1];
 if (process.argv.includes('--compare')) compare(file);
+else if (process.argv.includes('--aims')) console.log(JSON.stringify(aims()));
 else if (process.argv.includes('--json')) console.log(JSON.stringify({ GAMES, zones, SPLITS, TIME }));
 else {
   writeFileSync(new URL('game-scores.svg', DIR), scatter());

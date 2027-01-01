@@ -403,7 +403,7 @@ What PvP and zero sum mean exactly, with golf as the example of a game that pass
 - **Golf** passes: what a hole pays in all is fixed by how many get their ball in, whoever is first.
 - **Wrecking a building** passes: it pays 200 new coins, less than the building cost, so friends lose by building for each other to wreck.
 
-Levers: the numbers of games in `zones.ts`, `thieves`, `STEAL_WISH`, and the multipliers. To try other numbers of games: `GAMES='{"herds":0}' node scripts/activity-share.mjs warzone`.
+Levers: the numbers of games and totems in `zones.ts`, and the multipliers. To try other numbers of games: `GAMES='{"herds":0}' node scripts/activity-share.mjs warzone`.
 
 ### Competition and danger
 
@@ -458,6 +458,7 @@ The same for each game (decided, 2027-01-01). An empty cell is a game that is no
 What is behind it:
 
 - In Frozen Hell devils (with guarding and defending) take twice the time of nobles and their hunters, and the bone curse at most 1%: both decided.
+- How much pickpocketing there is follows from the number of thief totems, each of which makes one thief at a time for 3 minutes.
 - Telekleptomania is small. Its magnet stays where it is (decided, 2027-01-01), and stealing three times as much did not make bots like it.
 - The Ashlands are about angels against devils, so those are the biggest games there after the wolves.
 - Flowers and pigeons both lean to cooperative, flowers the most. So the cooperative zones have more flowers than pigeons, and the competitive ones more pigeons than flowers.

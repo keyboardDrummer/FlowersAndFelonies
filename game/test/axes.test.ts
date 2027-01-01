@@ -21,8 +21,8 @@ describe('the nine zones', () => {
     for (const z of ZONES.filter((x) => x.risk === 'safe')) {
       const sim = new Sim(new World(5, undefined, z), 6);
       expect([sim.storms.length, sim.crowns.length, sim.curses.length]).toEqual([0, 0, 0]);
-      expect(sim.totems.filter((t) => ['devil', 'angel', 'survival'].includes(t.kind))).toEqual([]);
-      expect([z.thieves ?? 0, z.botsFight, z.duelWish, !!z.war]).toEqual([0, false, 0, false]);
+      expect(sim.totems.filter((t) => ['devil', 'angel', 'thief', 'survival'].includes(t.kind))).toEqual([]);
+      expect([z.botsFight, z.duelWish, !!z.war]).toEqual([false, 0, false]);
     }
     for (const z of ZONES.filter((x) => x.risk !== 'safe')) expect(z.storms?.length).toBeGreaterThan(0);
   });

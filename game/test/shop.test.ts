@@ -12,8 +12,8 @@ import { COINS_PER_FLOWER, emptyInput, Sim } from '../src/sim/sim';
 import { track } from '../src/sim/tracks';
 import { World } from '../src/sim/world';
 import { SHACK_COST, shackEarned } from '../src/sim/shacks';
-import { ZONES } from '../src/sim/zones';
 import { Guest, makeSnapshot } from '../src/net';
+import { TESTED_ZONES } from './focus';
 
 const world = new World(7);
 const build = { sight: 4, sixthSense: 4, running: 4 };
@@ -33,7 +33,7 @@ const act = (sim: Sim, p: ReturnType<typeof setup>['p'], input: Partial<ReturnTy
 
 describe('cosmetics shop', () => {
   it('every zone has a neutral market until a player builds one', () => {
-    for (const z of ZONES) {
+    for (const z of TESTED_ZONES) {
       const sim = new Sim(new World(1007, undefined, z), 3);
       const markets = () => sim.shacks.filter((s) => s.kind === 'fun');
       expect(markets()).toHaveLength(1);

@@ -151,7 +151,7 @@ describe('personalities', () => {
 
 describe('picking up weapons', () => {
   it('a bot that picked one up with E can pick up another right after', () => {
-    const sim = new Sim(new World(7), 5, { totems: { devil: 0, angel: 0, survival: 0, judge: 0 } });
+    const sim = new Sim(new World(7), 5, { totems: { devil: 0, angel: 0, thief: 0, survival: 0, judge: 0 } });
     const ai = new AIDirector(sim, 11);
     const p = sim.addPlayer({ name: 'B', color: 0, skills: { sight: 4, sixthSense: 4, running: 4 } });
     ai.add(p, { ...BOT_TYPES['lone wolf'] });

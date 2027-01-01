@@ -33,13 +33,14 @@ import {
   SPOT_SECONDS,
 } from '../src/sim/sim';
 import { World } from '../src/sim/world';
-import { zoneOf, ZONES } from '../src/sim/zones';
+import { zoneOf } from '../src/sim/zones';
 import { diff, patch, toWire } from '../src/sync';
+import { TESTED_ZONES } from './focus';
 
 const DT = 1 / 30;
 const world = new World(8);
 const skills = { sight: 4, sixthSense: 4, running: 4 };
-const only = { blooms: 0, mushrooms: 0, herds: 0, shootSpots: 0, ballFields: 0, crowns: 1, storms: [], totems: { devil: 0, angel: 0, survival: 0, judge: 0 } };
+const only = { blooms: 0, mushrooms: 0, herds: 0, shootSpots: 0, ballFields: 0, crowns: 1, storms: [], totems: { devil: 0, angel: 0, thief: 0, survival: 0, judge: 0 } };
 
 function setup() {
   const sim = new Sim(world, 3, only);
@@ -103,7 +104,7 @@ describe('telekleptomania', () => {
     const from = (d: number) => (put(b, add(a.pos, v(-d, 0))), sim.crownTake(spot, b));
     expect(from(0)).toBe(COINS_PER_CROWN);
     expect(from(CROWN_STEAL_RANGE / 2)).toBe(COINS_PER_CROWN / 2);
-    expect(from(CROWN_STEAL_RANGE - 0.5)).toBe(1);
+    expect(from(CROWN_STEAL_RANGE - 0.5)).toBe(Math.round((COINS_PER_CROWN * 0.5) / CROWN_STEAL_RANGE));
     expect(from(CROWN_STEAL_RANGE + 0.5)).toBe(0);
     from(CROWN_STEAL_RANGE / 2);
     put(c, add(a.pos, v(1, 0)));
@@ -312,7 +313,7 @@ describe('telekleptomania', () => {
   });
 
   it('comes up with no totems around, also after it or they moved', () => {
-    for (const z of Object.values(ZONES)) {
+    for (const z of TESTED_ZONES) {
       const sim = new Sim(new World(4, undefined, z), 4);
       const clear = () => sim.crowns.every((c) => sim.totems.every((t) => dist(t.pos, c.known.pos) > CROWN_ROOM));
       expect(clear(), z.id).toBe(true);

@@ -10,7 +10,7 @@ import { Vec2 } from './math';
  */
 export const CROWN_SPOTS = 3;
 /** The most coins the wearer takes from each player around them every CROWN_PAY_SECONDS: from someone right next to them. */
-export const COINS_PER_CROWN = 20;
+export const COINS_PER_CROWN = 60;
 export const CROWN_PAY_SECONDS = 2;
 /** From how far away the wearer takes coins (meters): evenly less the further away, down to nothing here. */
 export const CROWN_STEAL_RANGE = 20;

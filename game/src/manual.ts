@@ -122,6 +122,7 @@ import {
 import { WAGON_CRATES, WAGON_PRICE, WAGON_REACH } from './sim/wagon';
 import {
   ANGEL_QUEST_SECONDS,
+  THIEF_QUEST_SECONDS,
   BALL_DISPENSE_DELAY,
   BALL_PASS_DIST,
   BALL_RESERVE,
@@ -475,7 +476,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>${iconTag('magnet')}Telekleptomania: where the coin magnet lies, or where it was taken or last glinted, fading as that gets older</li>
         <li>${iconTag('golf')}Golf: the start, where you get a ball (faded once you can no longer join), with a line to the finish ${iconTag('golfFlag')}, and your own ball (a white dot)</li>
         <li>${iconTag('ball')}Keep-up field, and the ball while it is in the air</li>
-        <li>${iconTag('devil')}Devil totem ${iconTag('angel')}Angel totem ${iconTag('survival')}Nobility totem ${iconTag('revive')}Revival totem (ghosts only) ${iconTag('judge')}Judge totem (ghosts only) ${iconTag('law')}Law totem ${iconTag('challenge')}Challenge totem</li>
+        <li>${iconTag('devil')}Devil totem ${iconTag('angel')}Angel totem ${iconTag('thief')}Thief totem ${iconTag('survival')}Nobility totem ${iconTag('revive')}Revival totem (ghosts only) ${iconTag('judge')}Judge totem (ghosts only) ${iconTag('law')}Law totem ${iconTag('challenge')}Challenge totem</li>
         <li>Buildings, as tiles with a sign: ${SHACKS.map((b) => `${buildingTag(b)}${b.name.toLowerCase()}`).join(' ')}. Ghosts see only markets. A white rim means you built it</li>
         <li>${iconTag('storm')}Storms, as big as the ground under them, with an arrow for where they are heading</li>
         <li>${iconTag('contract')}Contract to take</li>
@@ -992,7 +993,8 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>Devils remember where they last saw or heard you and come looking. They stop and stare at the bushes and trees
         around that spot, starting in the direction you were going.</li>
       </ul>
-      <h4 data-at="pockets">Picking pockets</h4>
+      <h4 data-at="pockets">${iconTag('thief')}Picking pockets: the thief's quest</h4>
+      <p>Press <kbd>E</kbd> at a <b>thief totem</b>, a pillar with a mask and a bag of coins, and for ${THIEF_QUEST_SECONDS / 60} minutes you can pick pockets. <b>Without that quest nobody can</b>, and where there are no thief totems, in the safe and the cooperative zones, nobody steals. Thieves look like anyone else.</p>
       <ul>
         <li>Sneak up right behind someone who does not see you, and <b>hold <kbd>E</kbd></b> for ${STEAL_SECONDS} s. You take ${pct(STEAL_SHARE)} of their coins:
         at least ${STEAL_MIN} and at most ${STEAL_MAX}, if they have it.</li>
@@ -1002,7 +1004,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         So pick someone who is away, or busy in a menu. And when <i>you</i> get that warning: turn around at once!</li>
         <li>If it works, they notice ${STEAL_NOTICE_SECONDS} s later: that they were stolen from, not by whom. Be gone by then.</li>
         <li>Nobody can steal from the same player again for ${STEAL_COOLDOWN} s.</li>
-        <li><b>Bots steal too</b>: never in the safe and the cooperative zones, now and then in the mixed ones, and most in Frozen Hell. Someone sneaking up behind you? Turn around.</li>
+        <li><b>Bots take that quest too</b>. Someone sneaking up behind you? Turn around.</li>
         <li>In the dangerous zones a thief takes twice as much.</li>
       </ul>
     `,

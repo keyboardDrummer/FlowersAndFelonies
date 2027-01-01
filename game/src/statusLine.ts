@@ -150,6 +150,7 @@ function questLine(sim: Sim, me: Player): StatusLine {
     const pack = sim.packOf(me).length > 1;
     return line('quests', 'devil', `<b class="devil">${pack ? 'Pack of devils' : 'Devil'}</b> ${left}`, cannotKill ?? 'kill players for their coins', `${q.count} kill${q.count === 1 ? '' : 's'}`);
   }
+  if (q.kind === 'thief') return line('sneaking', 'pockets', `<b class="thief">Thief</b> ${left}`, 'sneak up behind someone and hold <kbd>E</kbd>', `<b>+${q.count}</b> so far`);
   return line('quests', 'angel', `<b class="angel">Angel</b> ${left}`, cannot ?? 'kill or disarm devils, with red horns', `${q.count} so far`);
 }
 

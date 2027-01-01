@@ -7,15 +7,18 @@
  * result. Then, on maps it did not train on, half of the bots play with the trained likings and half with those of the code, and
  * each seed is played twice, with the halves swapped.
  *
- * Usage: npm run train:bots [-- zones, comma separated]   (default: all nine; one set of likings for all of them)
+ * Usage: npm run train:bots [-- zones, comma separated]   (default: Meadows, Midland and Frozen Hell; one set of likings for all of them)
  *   ROUNDS=6; GAMES=5: games a zone in each round; TEST=3: test maps a zone; JOBS=8: games at a time; SEED=1000: the first map
+ *   SHARES=shares.json: also writes how the playing time of the trained bots divides (%), to compare with balanceGuide.md
  *   FROM='{"ball":1.5}': start from these multipliers; with ROUNDS=0 it only tests them
  *   PAY=shoot,golf: does not train, but tells how many times as much these games should pay for bots to like them just as they do now
  *     (with FROM: as much as that says). Set how much they should be played with the likings, get the pay, change it, and train to check.
+ *   AIM=aims.json (from score-chart.mjs --aims), with one zone: does not train on coins, but finds the likings with which games take the
+ *     share of time we want. What they should pay for it, PAY then tells, with these likings in FROM.
  * Coins count after what others take, and without what is spent.
  */
 import { fork } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -27,6 +30,8 @@ const STEP = 6; // How far a round moves: this times the slope, in standard devi
 const MAX_STEP = 0.6;
 /** What pays in which game: the functions of the sim in which its coins change hands. */
 const SOURCES = { hunt: ['completePick'], shoot: ['hitPigeon'], golf: ['finishBall'], ball: ['catchBall'], crown: ['stepCrowns', 'takeCrown'] };
+/** What bots do that is no game: left out of SHARES. */
+const ERRANDS = ['ghost', 'left', 'arm', 'shoe', 'shop', 'keep', 'contract', 'hide', 'decorate', 'kite', 'totem', 'survive'];
 const self = fileURLToPath(import.meta.url);
 const mean = (a) => a.reduce((x, y) => x + y, 0) / a.length;
 
@@ -48,7 +53,7 @@ function play({ AIDirector, botType, playersIn, populate, PREFERENCE, Sim, World
   const scaled = (l, k) => (typeof l === 'number' ? l * k : Object.fromEntries(Object.entries(l).map(([at, x]) => [at, scaled(x, k)])));
   const out = new Map();
   ai.brains.forEach((b, i) => {
-    const trained = half === undefined || i % 2 === half;
+    const trained = half === undefined || half === 2 || i % 2 === half; // (2: all of them, just as theta says)
     const off = keys.map(() => (half === undefined ? normal(random) : 0));
     if (trained) b.likes = Object.fromEntries(keys.map((k, j) => [k, scaled(PREFERENCE[k], Math.exp(theta[j] + SPREAD * off[j]))]));
     out.set(b.player.id, { type: botType(b.personality), trained, off, coins: 0, time: {}, earned: {}, from: {} });
@@ -107,6 +112,7 @@ function doing(b) {
   if (!b) return 'left';
   if (b.player.ghost) return 'ghost';
   if (b.player.quest) return b.player.quest.kind;
+  if (b.player.duel) return 'duel';
   if (b.mode === 'totem' && b.goal?.kind === 'totem') return b.goal.totem.kind;
   return b.mode === 'range' ? 'shoot' : b.mode;
 }
@@ -136,7 +142,7 @@ async function main() {
   const bundle = join(dir, 'sim.mjs');
   await (await rolldown({ input: entry, logLevel: 'silent' })).write({ file: bundle, format: 'esm' });
   const { PREFERENCE, ZONES } = await import(pathToFileURL(bundle).href);
-  const zones = chosen ?? ZONES.map((z) => z.id);
+  const zones = chosen ?? ['start', 'average', 'warzone'];
   const keys = Object.keys(PREFERENCE);
   const workers = Array.from({ length: jobs }, () => fork(self, [bundle]));
   const run = async (queue) => {
@@ -165,6 +171,23 @@ async function main() {
     for (const k of Object.keys(from)) if (!keys.includes(k)) throw new Error(`no such game: ${k} (there are ${keys.join(', ')})`);
     let theta = keys.map((k) => Math.log(from[k] ?? 1));
     const show = (t) => keys.map((k, i) => `${k} ${Math.exp(t[i]).toFixed(2)}`).join(', ');
+    if (process.env.AIM) {
+      const aims = JSON.parse(readFileSync(process.env.AIM, 'utf8'))[zones[0]];
+      const recent = [];
+      for (let round = 0; round < rounds; round++) {
+        const bots = (await run(Array.from({ length: games }, (_, i) => ({ zone: zones[0], seed: first + round * 100 + i, theta, half: 2, seconds: 240 })))).flatMap((g) => g.bots);
+        const time = {};
+        for (const b of bots) for (const [k, n] of Object.entries(b.time)) if (!ERRANDS.includes(k)) time[k] = (time[k] ?? 0) + n;
+        const all = Object.values(time).reduce((a, n) => a + n, 0);
+        const is = (a) => (100 * a.modes.reduce((x, m) => x + (time[m] ?? 0), 0)) / all;
+        console.log(`round ${round + 1}, share > aim (liking ×): ${Object.entries(aims).map(([k, a]) => `${k} ${is(a).toFixed(1)} > ${a.aim} (${Math.exp(theta[keys.indexOf(k)]).toFixed(2)})`).join(', ')}`);
+        if (round >= rounds / 2) recent.push(theta);
+        theta = theta.map((t, i) => (aims[keys[i]] ? Math.max(-4, Math.min(3, t + Math.max(-1, Math.min(1, 0.8 * Math.log(aims[keys[i]].aim / Math.max(0.3, is(aims[keys[i]]))))))) : t));
+      }
+      theta = keys.map((_, i) => mean([...recent, theta].map((t) => t[i])));
+      console.log(JSON.stringify(Object.fromEntries(keys.map((k, i) => [k, Number(Math.exp(theta[i]).toFixed(3))]))));
+      return;
+    }
     if (process.env.PAY) {
       const pays = process.env.PAY.split(',');
       for (const k of pays) if (!SOURCES[k]) throw new Error(`cannot tell what ${k} pays (see SOURCES)`);
@@ -188,6 +211,7 @@ async function main() {
     if (late.length) theta = keys.map((_, i) => mean(late.map((t) => t[i])));
     const tested = await run(zones.flatMap((zone) => Array.from({ length: 2 * test }, (_, i) => ({ zone, seed: 90000 + (i >> 1), half: i % 2, theta, seconds: 480 }))));
     console.log(`trained (×): ${show(theta)}`);
+    const shares = {};
     for (const zone of zones) {
       const mine = tested.filter((g) => g.zone === zone);
       if (!mine.length) continue;
@@ -201,9 +225,13 @@ async function main() {
       const all = [...new Set(maps.flat().flatMap((b) => Object.keys(b.time)))];
       const [t0, t1] = [false, true].map((t) => all.reduce((a, k) => a + sum(t, 'time', k), 0));
       const rows = all.map((k) => ({ k, now: sum(false, 'time', k) / t0, then: sum(true, 'time', k) / t1, pays: ((sum(false, 'earned', k) + sum(true, 'earned', k)) * 60) / (sum(false, 'time', k) + sum(true, 'time', k)) }));
+      const games = rows.filter((r) => r.then && !ERRANDS.includes(r.k)).sort((a, b) => b.then - a.then);
+      const playing = games.reduce((a, r) => a + r.then, 0);
+      shares[zone] = Object.fromEntries(games.map((r) => [r.k, Number(((100 * r.then) / playing).toFixed(2))]));
       const shown = rows.filter((r) => Math.max(r.now, r.then) >= 0.01).sort((a, b) => b.now - a.now);
       console.log(`  time, in the code > trained (coins a minute): ${shown.map((r) => `${r.k} ${(100 * r.now).toFixed(0)}% > ${(100 * r.then).toFixed(0)}% (${r.pays.toFixed(0)})`).join(', ')}`);
     }
+    if (process.env.SHARES) writeFileSync(process.env.SHARES, `{\n${Object.entries(shares).map(([z, s]) => `  ${JSON.stringify(z)}: ${JSON.stringify(s)}`).join(',\n')}\n}\n`);
   } finally {
     for (const w of workers) {
       w.removeAllListeners('exit');

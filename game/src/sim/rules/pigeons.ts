@@ -61,8 +61,8 @@ export const VOLLEY_WINDOW = 0.25;
 /** A volley stone hits a pigeon taking off this much further off than one sitting still. */
 export const VOLLEY_REACH = 1.8;
 /** A pigeon sitting in a tree is the easy shot; one in flight pays far more. */
-export const COINS_PER_PIGEON = 10;
-export const COINS_PER_FLYING_PIGEON = 20;
+export const COINS_PER_PIGEON = 20;
+export const COINS_PER_FLYING_PIGEON = 40;
 /** Pigeons fly this fast (m/s) from tree to tree. */
 export const PIGEON_SPEED = 8;
 export const PIGEON_HIT_RADIUS = 0.6;

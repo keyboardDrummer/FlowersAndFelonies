@@ -59,7 +59,7 @@ export const HIDDEN_FLOWER_SHARE = 0.4;
 const FLOWER_GONE_SECONDS = 1;
 const FLOWER_TRAMPLED_SECONDS = 20;
 /** Coins for every flower picked, paid to whoever picks it. */
-export const COINS_PER_FLOWER = 20;
+export const COINS_PER_FLOWER = 16;
 export const ARENA_REST_SECONDS = 3;
 export const TRAMPLE_RADIUS = 0.6;
 export type FlowerState = 'growing' | 'picked' | 'trampled' | 'withered';

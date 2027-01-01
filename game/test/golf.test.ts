@@ -43,12 +43,13 @@ import {
   tryShot,
 } from '../src/sim/sim';
 import { World } from '../src/sim/world';
-import { zoneOf, ZONES } from '../src/sim/zones';
+import { zoneOf } from '../src/sim/zones';
+import { TESTED_ZONES } from './focus';
 
 const DT = 1 / 30;
 const world = new World(7);
 const skills = { sight: 4, sixthSense: 4, running: 4 };
-const only = { golf: 1, blooms: 0, mushrooms: 0, herds: 0, shootSpots: 0, ballFields: 0, crowns: 0, storms: [], totems: { devil: 0, angel: 0, survival: 0, judge: 0 } };
+const only = { golf: 1, blooms: 0, mushrooms: 0, herds: 0, shootSpots: 0, ballFields: 0, crowns: 0, storms: [], totems: { devil: 0, angel: 0, thief: 0, survival: 0, judge: 0 } };
 
 function step(sim: Sim, seconds: number, inputs: Record<number, Partial<PlayerInput>> = {}) {
   for (let t = 0; t < seconds - 1e-6; t += DT) {
@@ -148,7 +149,7 @@ describe('golf: the ball', () => {
 
 describe('golf: a hole', () => {
   it('has a flag 100 to 150 m from a tee on dry ground, in every zone with golf', () => {
-    for (const z of ZONES.filter((x) => x.games.golf)) {
+    for (const z of TESTED_ZONES.filter((x) => x.games.golf)) {
       const sim = new Sim(new World(11, undefined, zoneOf(z.id)), 4);
       expect(sim.golfCourses).toHaveLength(z.games.golf!);
       for (const c of sim.golfCourses) {
@@ -200,7 +201,7 @@ describe('golf: a hole', () => {
       const { sim, course, ps } = started(n);
       const last = ps[n - 1];
       for (const p of ps.slice(0, -1)) holeOut(sim, p, course.flag);
-      expect(ps.slice(0, -1).map((p) => p.coins)).toEqual([...GOLF_PAY, 40, 40, 40].slice(0, n - 1));
+      expect(ps.slice(0, -1).map((p) => p.coins)).toEqual([...GOLF_PAY, 80, 80, 80].slice(0, n - 1));
       expect(course.finished.map((f) => f.player)).toEqual(ps.slice(0, -1).map((p) => p.id));
       // Whoever does not finish loses nothing.
       last.coins = 30;

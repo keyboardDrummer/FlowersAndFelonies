@@ -29,10 +29,10 @@ export interface Unwelcome {
 }
 /** From this far off an emoji over someone's head is noticed (name tags show up to 45 m). */
 export const EMOTE_RANGE = 30;
-export type TotemKind = 'devil' | 'angel' | 'revive' | 'survival' | 'judge' | 'law' | 'challenge';
+export type TotemKind = 'devil' | 'angel' | 'thief' | 'revive' | 'survival' | 'judge' | 'law' | 'challenge';
 export type Item = Weapon | 'slingshot';
 export type Sport = 'pigeons';
-export type QuestKind = 'devil' | 'angel' | 'revenge' | 'survival';
+export type QuestKind = 'devil' | 'angel' | 'thief' | 'revenge' | 'survival';
 /** The rituals: look for a duel, (during one) sense where your opponent is, or find the nearest devil. */
 export type RitualKind = 'duel' | 'compass' | 'devil' | 'flowerGuide';
 export interface PlayerInput {
@@ -139,7 +139,7 @@ export const emptyInput = (): PlayerInput => ({
 export interface Quest {
   kind: QuestKind;
   until: number;
-  /** Kills (devil), devils killed (angel) or taxes collected (nobility: 'survival') so far. */
+  /** Kills (devil), devils killed (angel), coins stolen (thief) or taxes collected (nobility: 'survival') so far. */
   count: number;
   /** A group of nobles, or a pack of devils: the same for all its members. */
   group?: string;

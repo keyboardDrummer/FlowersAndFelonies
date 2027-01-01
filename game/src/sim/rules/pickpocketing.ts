@@ -12,6 +12,7 @@ import { SPOT_GRACE, VIEW_COS } from './sneaking';
 import type { Player } from './types';
 
 /**
+ * Only for who has the quest of a thief totem (see totems.ts): a zone without those has no thieves.
  * Sneak up behind someone who does not see you and hold E for STEAL_SECONDS to take some of
  * their coins. You have to stay close, in their blind spot and unseen by them all
  * that time (who else sees you does not matter), but you may walk along with them.
@@ -50,6 +51,7 @@ export class PickpocketRules extends OnSim {
 
   /** Why p cannot steal from q, whose back they are at; null when they can. */
   stealProblem(this: Sim, p: Player, q: Player): string | null {
+    if (p.quest?.kind !== 'thief') return 'you need the quest of a thief totem';
     if (p.hideWidth === null) return 'you have to sneak';
     if (this.canSeePlayer(q, p)) return 'they know you are there';
     if (q.robbed) return 'they were stolen from just now';
@@ -119,6 +121,7 @@ export class PickpocketRules extends OnSim {
     p.steal = null;
     this.robbing.add(p.id);
     const coins = this.takeCoins(q, p, loot(q.coins, times), true);
+    if (p.quest?.kind === 'thief') p.quest.count += coins;
     q.robbed = { at: this.time, coins, noticed: false };
     this.log('steal', `${p.name} stole ${coins} coins from ${q.name}`, 'good', [p.id], p.pos);
     return true;

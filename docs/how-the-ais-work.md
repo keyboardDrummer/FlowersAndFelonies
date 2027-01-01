@@ -30,12 +30,12 @@ It does the first of these that applies:
 4. **It is a ghost.** It may shop on the way, or go for revenge, and otherwise heads to a revival totem.
 5. **It has the coin magnet, carries a crate, or is halfway a hole of golf.** It goes on with that.
 6. **It wants a weapon or boots**, and can pay for them nearby.
-7. **It has a quest or a duel.** Nobility, devil, duel, revenge or angel. A bot in a gang hunts nobles here.
+7. **It has a quest or a duel.** Nobility, devil, duel, revenge, angel or thief. A bot in a gang hunts nobles here.
 8. **A contract or its village.** It guards what it promised to protect, goes to take a contract, hunts whom it is paid to kill, or defends its village.
 9. **Someone with a crate to rob, or a crate on the ground**, then a storm to pull away with a kite, and then building, prices or decorating that it had already started on.
 10. **A game with others that it is in.** A pigeon shoot under way, then its herding team.
-11. **A mushroom it found that is about ripe**, and then someone's pocket to pick.
-12. **Otherwise: the cheapest goal** of flower hunt, pigeon shoot, keep-up field, coin magnet, golf, or a devil, angel, nobility or law totem. Between two goals it may first shop, bring a crate to another town, look after its own shops, or decorate.
+11. **A mushroom it found that is about ripe.**
+12. **Otherwise: the cheapest goal** of flower hunt, pigeon shoot, keep-up field, coin magnet, golf, or a devil, angel, thief, nobility or law totem. Between two goals it may first shop, bring a crate to another town, look after its own shops, or decorate.
     - cost = (distance + 5 m) ÷ how much its personality likes it
     - × more or less for the players already there or on the way (see below)
     - × a random whim between 0.55 and 1.8

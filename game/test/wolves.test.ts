@@ -36,7 +36,7 @@ import { zoneOf } from '../src/sim/zones';
 
 const DT = 1 / 30;
 const skills = { sight: 4, sixthSense: 4, running: 4 };
-const quiet = { blooms: 0, mushrooms: 0, herds: 0, droves: 0, shootSpots: 0, ballFields: 0, crowns: 0, golf: 0, storms: [], totems: { devil: 0, angel: 0, survival: 0, judge: 0 } };
+const quiet = { blooms: 0, mushrooms: 0, herds: 0, droves: 0, shootSpots: 0, ballFields: 0, crowns: 0, golf: 0, storms: [], totems: { devil: 0, angel: 0, thief: 0, survival: 0, judge: 0 } };
 
 /** A town with a stable in it, and nothing else going on. */
 function town(seed = 5, wolves = 6) {
