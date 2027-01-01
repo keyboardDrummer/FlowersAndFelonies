@@ -91,7 +91,7 @@ Decided (2026-12-27): towns trade goods, to give roads and villages a reason to 
 - **Supply and demand.** Decided (2026-12-31): the hovels of a town make its goods, and a crate appears only when another town at the end of a road wants it. So a town with many neighbors has work for many hovels, and a town with few has not.
 - **Big and small towns.** Decided (2026-12-31): a big town pays only when smaller ones surround it. Nothing forbids a big town elsewhere: its extra hovels have no work, and only cost upkeep. For this the world is an island, so that some places are more central than others.
 - **The towns of the Meadows.** Decided (2026-12-31): one town about in the middle, and three to five around it. The map may be bigger and have more players for that.
-- **Distance.** Decided (2026-12-31): from one town to the next takes at least 30 seconds on foot, along a road. So far this goes for the Meadows and Frozen Hell.
+- **Distance.** Decided (2026-12-31): from one town to the next takes at least 30 seconds on foot, along a road. Decided (2027-01-01): this goes for every zone, and bots plan their towns in the same way everywhere.
 - **What is in a crate** is only a name.
 - **Bots do not rob in the Meadows.** That is left to humans.
 - **Wagons.** Decided (2026-12-31): a player drives one, and it carries several crates at once. It does not drive by itself. It is no faster than walking, so that a bandit can catch it (proposed), and it has a seat for a guard.

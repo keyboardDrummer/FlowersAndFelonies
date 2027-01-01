@@ -446,7 +446,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
       ${ZONES.map((z) => `<h4>${z.name}</h4><p>${z.blurb} <b>${z.danger}.</b></p>`).join('')}
       <h4>The mixed world</h4>
       <p>${MIXED.blurb} It is three squares of ${MIXED.halfSize! * 2} × ${MIXED.halfSize! * 2} m side by side, ${MIXED.halfSize! * 2 * MIXED.strips!.length} m east-west.
-      From west to east: Midland, Meadows, Midland, Frozen Hell. Together they are one long piece of land: around the Meadows and Frozen Hell is the sea, and around Midland a canyon. You start in the middle of the Meadows. Each square is its zone: its land, its games and what they pay, its
+      From west to east: Meadows, Midland, Frozen Hell. Together they are one long piece of land: around the Meadows and Frozen Hell is the sea, and around Midland a canyon. You start in the middle of the Meadows. Each square is its zone: its land, its games and what they pay, its
       totems and its neutral shacks, as if it were that zone's own world; the games stay in their square when they move on. There are no
       borders: within about 20 m of where two zones meet, the land, its colours and the sky shade from one into the other. A game pays what
       its zone pays where it happens: a kill where the victim falls, a coin magnet where its wearer is.</p>
