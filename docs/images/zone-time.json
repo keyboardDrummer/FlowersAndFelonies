@@ -1,0 +1,11 @@
+{
+  "start": {"hunt": 41.87, "herd": 27.41, "shoot": 14.04, "bull": 9.72, "ball": 6.96},
+  "average": {"hunt": 25.3, "herd": 16.26, "steal": 11.25, "shoot": 8.22, "golf": 7.23, "survival": 5.46, "ball": 5.34, "crown": 5.05, "devil": 4.4, "revenge": 3.67, "angel": 3.23, "gang": 2.77, "drive": 1.16, "law": 0.33, "wolves": 0.18, "mushroom": 0.08, "mark": 0.08},
+  "warzone": {"devil": 22.65, "hunt": 16.42, "survival": 11.63, "steal": 10.4, "gang": 8.62, "revenge": 7.6, "golf": 7.08, "guard": 5.67, "shoot": 5.52, "crown": 2.63, "defend": 1.23, "law": 0.32, "mark": 0.08, "mushroom": 0.08, "carry": 0.07},
+  "goldwood": {"hunt": 46.66, "shoot": 18.22, "herd": 17.71, "ball": 9.19, "golf": 7.84, "mushroom": 0.31, "carry": 0.08},
+  "snowfields": {"hunt": 45.65, "golf": 32.49, "shoot": 21.42, "carry": 0.22, "mushroom": 0.21, "cart": 0.02},
+  "oasis": {"hunt": 44.79, "herd": 34.01, "shoot": 11.09, "ball": 10.1},
+  "frostcanyons": {"hunt": 31.29, "steal": 17.36, "golf": 16.03, "shoot": 9.33, "crown": 9.25, "devil": 7.35, "angel": 2.93, "revenge": 2.68, "survival": 1.86, "gang": 1.54, "mushroom": 0.18, "law": 0.13, "carry": 0.04, "mark": 0.03},
+  "jungle": {"hunt": 43.17, "herd": 33.19, "ball": 11.46, "shoot": 11.32, "drive": 0.44, "wolves": 0.27, "carry": 0.13, "cart": 0.03},
+  "ashlands": {"hunt": 24.35, "herd": 12.64, "guard": 10.61, "steal": 9.45, "shoot": 8.32, "angel": 7.34, "devil": 6.68, "crown": 4.62, "ball": 4.41, "golf": 3.77, "survival": 3.45, "gang": 2.37, "revenge": 1.78, "mushroom": 0.15, "law": 0.06}
+}

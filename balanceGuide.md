@@ -413,12 +413,32 @@ itself, never its surroundings, like the types in `designerGuide.md`.
 - **Competition**: 0 = everyone gains together, 5 = you play for yourself, 10 = what you win, someone else loses.
 - **Danger**: 0 = you lose nothing, around 5 = you can lose coins or things, 10 = you lose your life.
 
-![Every game by competition (across) and danger (up)](docs/images/game-scores.svg)
+![Every game and zone by competition (across) and danger (up)](docs/images/game-scores.svg)
+
+A zone stands at the average of its games, by the time played. This is how that time divides (without ghosts and errands):
+
+![How the time in each zone divides, by danger and by cooperation](docs/images/zone-time.svg)
+
+Where the zones stand is from bots partly trained on **trial prices** (2027-01-01: pigeons and golf pay double, telekleptomania takes
+three times as much), with two maps per zone, so give or take a few points. Duels count as devil quests here. Draw the charts again
+with `node scripts/score-chart.mjs`, from the shares in `docs/images/zone-time.json`.
+
+Aim for each zone (decided, 2027-01-01), competition / danger:
+
+| | Safe | Mixed | Dangerous |
+| --- | --- | --- | --- |
+| **Competitive** | 7–8 / 0 | 7–8 / 2.5–3.5 | 7–8 / 5–6 |
+| **Mixed** | 4.5–5.5 / 0 | 4.5–5.5 / 2.5–3.5 | 4.5–5.5 / 5–6 |
+| **Cooperative** | 2–3 / 0 | 2–3 / none | 2–3 / none |
+
+The shares of playing time decided in `designerGuide.md` come first. The cooperative zones have no aim for danger: lightning and roaming
+wolves are their danger, and those are not games.
+
 
 | Game | Competition | Danger | Why |
 | --- | --- | --- | --- |
 | Fighting wolves | 0 | 8 | Only others can free you, and you can die |
-| Keep-up, herding, bull chase, cattle drive | 1 | 0 | Everyone who helps is paid |
+| Keep-up, herding, bulls, cattle | 1 | 0 | Everyone who helps is paid |
 | Flowers, pigeons | 5 | 0 | You play for yourself, from a shared supply |
 | Golf | 8 | 0 | Fixed prizes, and the first takes the best |
 | Mushrooms | 9 | 0 | Only one player gets each |
