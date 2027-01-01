@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 472" width="800" height="472" font-family="system-ui, sans-serif" role="img" aria-label="What a town should have, by its economy">
+<rect width="800" height="472" fill="#ffffff"/>
+<text x="16" y="26" fill="#191919" font-size="16" text-anchor="start" font-weight="600">What a town should have, by its economy</text>
+<text x="16" y="46" fill="#666666" font-size="12" text-anchor="start">From this economy on (coins a minute spent in its shops and paid for its crates). Proposed.</text>
+<line x1="250" y1="70" x2="250" y2="418" stroke="#e6e6e6" />
+<text x="250" y="436" fill="#666666" font-size="12" text-anchor="middle">0</text>
+<line x1="338.3333333333333" y1="70" x2="338.3333333333333" y2="418" stroke="#e6e6e6" />
+<text x="338.3333333333333" y="436" fill="#666666" font-size="12" text-anchor="middle">300</text>
+<line x1="426.66666666666663" y1="70" x2="426.66666666666663" y2="418" stroke="#e6e6e6" />
+<text x="426.66666666666663" y="436" fill="#666666" font-size="12" text-anchor="middle">600</text>
+<line x1="515" y1="70" x2="515" y2="418" stroke="#e6e6e6" />
+<text x="515" y="436" fill="#666666" font-size="12" text-anchor="middle">900</text>
+<line x1="603.3333333333333" y1="70" x2="603.3333333333333" y2="418" stroke="#e6e6e6" />
+<text x="603.3333333333333" y="436" fill="#666666" font-size="12" text-anchor="middle">1,200</text>
+<line x1="691.6666666666667" y1="70" x2="691.6666666666667" y2="418" stroke="#e6e6e6" />
+<text x="691.6666666666667" y="436" fill="#666666" font-size="12" text-anchor="middle">1,500</text>
+<line x1="780" y1="70" x2="780" y2="418" stroke="#e6e6e6" />
+<text x="780" y="436" fill="#666666" font-size="12" text-anchor="middle">1,800</text>
+<text x="238" y="99" fill="#191919" font-size="12" text-anchor="end">2 shops, town square, roads</text>
+<line x1="250" y1="95" x2="780" y2="95" stroke="#257de0" stroke-width="2" stroke-opacity="0.35"/>
+<circle cx="250" cy="95" r="5" fill="#257de0"/>
+<rect x="258" y="86" width="14" height="18" fill="#ffffff"/>
+<text x="261" y="99" fill="#666666" font-size="12" text-anchor="start">0</text>
+<text x="238" y="133" fill="#191919" font-size="12" text-anchor="end">4 hovels, just paying their upkeep</text>
+<line x1="279.44444444444446" y1="129" x2="780" y2="129" stroke="#257de0" stroke-width="2" stroke-opacity="0.35"/>
+<circle cx="279.44444444444446" cy="129" r="5" fill="#257de0"/>
+<rect x="287.44444444444446" y="120" width="30" height="18" fill="#ffffff"/>
+<text x="290.44444444444446" y="133" fill="#666666" font-size="12" text-anchor="start">100</text>
+<text x="238" y="167" fill="#191919" font-size="12" text-anchor="end">Crystal ball</text>
+<line x1="308.8888888888889" y1="163" x2="780" y2="163" stroke="#257de0" stroke-width="2" stroke-opacity="0.35"/>
+<circle cx="308.8888888888889" cy="163" r="5" fill="#257de0"/>
+<rect x="316.8888888888889" y="154" width="30" height="18" fill="#ffffff"/>
+<text x="319.8888888888889" y="167" fill="#666666" font-size="12" text-anchor="start">200</text>
+<text x="238" y="201" fill="#191919" font-size="12" text-anchor="end">Watchtower or revival totem</text>
+<line x1="338.3333333333333" y1="197" x2="780" y2="197" stroke="#257de0" stroke-width="2" stroke-opacity="0.35"/>
+<circle cx="338.3333333333333" cy="197" r="5" fill="#257de0"/>
+<rect x="346.3333333333333" y="188" width="30" height="18" fill="#ffffff"/>
+<text x="349.3333333333333" y="201" fill="#666666" font-size="12" text-anchor="start">300</text>
+<text x="238" y="235" fill="#191919" font-size="12" text-anchor="end">3 shops</text>
+<line x1="364.8333333333333" y1="231" x2="780" y2="231" stroke="#257de0" stroke-width="2" stroke-opacity="0.35"/>
+<circle cx="364.8333333333333" cy="231" r="5" fill="#257de0"/>
+<rect x="372.8333333333333" y="222" width="30" height="18" fill="#ffffff"/>
+<text x="375.8333333333333" y="235" fill="#666666" font-size="12" text-anchor="start">390</text>
+<text x="238" y="269" fill="#191919" font-size="12" text-anchor="end">4 hovels, paid back in 10 min</text>
+<line x1="367.77777777777777" y1="265" x2="780" y2="265" stroke="#257de0" stroke-width="2" stroke-opacity="0.35"/>
+<circle cx="367.77777777777777" cy="265" r="5" fill="#257de0"/>
+<rect x="375.77777777777777" y="256" width="30" height="18" fill="#ffffff"/>
+<text x="378.77777777777777" y="269" fill="#666666" font-size="12" text-anchor="start">400</text>
+<text x="238" y="303" fill="#191919" font-size="12" text-anchor="end">Stable (one a zone) or monument</text>
+<line x1="397.22222222222223" y1="299" x2="780" y2="299" stroke="#257de0" stroke-width="2" stroke-opacity="0.35"/>
+<circle cx="397.22222222222223" cy="299" r="5" fill="#257de0"/>
+<rect x="405.22222222222223" y="290" width="30" height="18" fill="#ffffff"/>
+<text x="408.22222222222223" y="303" fill="#666666" font-size="12" text-anchor="start">500</text>
+<text x="238" y="337" fill="#191919" font-size="12" text-anchor="end">4 shops, one of each kind</text>
+<line x1="403.1111111111111" y1="333" x2="780" y2="333" stroke="#257de0" stroke-width="2" stroke-opacity="0.35"/>
+<circle cx="403.1111111111111" cy="333" r="5" fill="#257de0"/>
+<rect x="411.1111111111111" y="324" width="30" height="18" fill="#ffffff"/>
+<text x="414.1111111111111" y="337" fill="#666666" font-size="12" text-anchor="start">520</text>
+<text x="238" y="371" fill="#191919" font-size="12" text-anchor="end">Teleporter</text>
+<line x1="691.6666666666667" y1="367" x2="780" y2="367" stroke="#257de0" stroke-width="2" stroke-opacity="0.35"/>
+<circle cx="691.6666666666667" cy="367" r="5" fill="#257de0"/>
+<rect x="699.6666666666667" y="358" width="38" height="18" fill="#ffffff"/>
+<text x="702.6666666666667" y="371" fill="#666666" font-size="12" text-anchor="start">1500</text>
+<text x="238" y="405" fill="#191919" font-size="12" text-anchor="end">Ring of walls, two gates</text>
+<line x1="721.1111111111111" y1="401" x2="780" y2="401" stroke="#257de0" stroke-width="2" stroke-opacity="0.35"/>
+<circle cx="721.1111111111111" cy="401" r="5" fill="#257de0"/>
+<rect x="729.1111111111111" y="392" width="38" height="18" fill="#ffffff"/>
+<text x="732.1111111111111" y="405" fill="#666666" font-size="12" text-anchor="start">1600</text>
+<text x="515" y="458" fill="#666666" font-size="12" text-anchor="middle">Economy of the town (coins a minute)</text>
+</svg>

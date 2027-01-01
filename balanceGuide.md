@@ -992,6 +992,65 @@ Bots, 8 games of 30 min after 7 min of warming up:
   More villages need more players or cheaper villages, not only a bigger map.
 - **Bots still do not choose a central place for a town.** It gets more neighbors by luck.
 
+## Town development
+
+What a town should have, and when. The formulas are proposed (2026-12-31), and the rest is measured with bots (2027-01-01: every zone 500 m with 60 players, and bots plan their towns in all of them). No rule in the game enforces the formulas, except the number of hovels that count.
+
+**The economy of a town**, E, is what is spent in its shops and paid for its crates, in coins a minute, over the last 5 minutes. Its shops keep about k = 37% of what is spent there (36% in the Meadows, 40% in Frozen Hell).
+A town of bots has an E of 440 (Midland) to 610 (Frozen Hell) on average, and seldom more than 1000, or 1500 in Frozen Hell. In the Meadows 22% of it is trade, elsewhere 7%.
+
+![What a town should have, by its economy](docs/town-expected.svg)
+
+| | How many | Why |
+| --- | --- | --- |
+| Shops | E / 130, at least 2 and at most 4 (one of each kind) | A shop of 400 coins with 8 a minute of upkeep is paid back in 10 minutes if it keeps 48 a minute, so if 48 / k = 130 is spent there |
+| Hovels | 4 · N, at least 4 and at most 20, with N the towns it trades with | Each of those wants a crate a minute, and 4 hovels make that many. The size of the economy does not matter, except for the first four: they save the shops 1% each, so they pay their upkeep from E = 100, and are paid back in 10 minutes from E = 400 |
+| Crates a minute | the smaller of N and hovels / 4 | Supply and demand. This is what can be made: no more than 2 wait for the same town |
+| Wagons | crates a minute / 2, of all towns together | A bot with a wagon sells about 2 a minute. Bots keep to one for every two towns |
+| Extras: a crystal ball, a watchtower, a revival totem, a monument, a stable, a teleporter, walls | one when E is about its price | If a quarter of what the shops keep is saved, a town has its price together after price / (0.25 · k · E) minutes: 11 when E is the price. For one extra at a time |
+
+A ring of walls with two gates costs 1600, so by this only the richest towns have one. A town with half that economy saves for it for 22 minutes.
+
+**When** (bots, `npm run tune:towns`, 8 games of 30 min a zone). How many of the towns had it by the time they were 5, 10 and 20 minutes old. Towns that were lost count too, with what they had until then; towns founded too late to get that old do not, so a share can go down:
+
+| | Meadows | Midland | Frozen Hell |
+| --- | --- | --- | --- |
+| First five town squares, after (minutes of the game) | 1, 3, 4, 5, 8 | 2, 3, 5, 9, 13 | 5, 6, 9, 13, 25 |
+| A road | 98, 100, 100% | 96, 96, 95% | 84, 85, 81% |
+| Joined to another town | 81, 98, 98% | 72, 78, 76% | 43, 59, 59% |
+| Three shops | 90, 95, 95% | 72, 78, 74% | 46, 53, 59% |
+| Four shops | 48, 74, 85% | 17, 22, 34% | 11, 18, 26% |
+| A hovel | 74, 88, 93% | 28, 62, 63% | 46, 59, 48% |
+| Four hovels | 43, 74, 88% | 7, 40, 45% | 3, 38, 30% |
+| Eight | 21, 69, 83% | 0, 16, 32% | 0, 6, 15% |
+| Twelve | 2, 40, 78% | 0, 4, 21% | 0, 0, 0% |
+| Sixteen | 0, 17, 55% | 0, 0, 11% | 0, 0, 0% |
+| A crate waiting | 29, 83, 93% | 7, 47, 55% | 0, 38, 37% |
+| A wagon that came to load | 0, 40, 90% | 0, 7, 16% | 0, 0, 4% |
+| A crystal ball | 2, 5, 38% | 0, 4, 26% | 5, 12, 19% |
+| A stable (one a zone) | 0, 7, 18% | 0, 0, 0% | 0, 0, 0% |
+| Lost within the game | 8 of 42 | 22 of 47 | 21 of 41 |
+
+How many there are, on average, in the towns that still stand at 5, 10 and 20 minutes:
+
+| | Meadows | Midland | Frozen Hell |
+| --- | --- | --- | --- |
+| Towns counted | 40, 39, 34 | 33, 29, 17 | 24, 16, 8 |
+| Shops | 3.4, 3.6, 3.6 | 2.8, 3.0, 3.4 | 2.6, 2.9, 3.4 |
+| Hovels | 3.9, 9.2, 14.2 | 1.0, 4.8, 9.4 | 1.2, 3.4, 7.4 |
+| Towns it trades with | 2.3, 3.4, 3.7 | 2.2, 2.8, 3.6 | 1.1, 1.6, 1.6 |
+| Crates waiting | 0.4, 3.0, 5.4 | 0.1, 1.7, 4.6 | 0.0, 1.3, 2.5 |
+
+![What the towns of bots have, by economy and by the towns they trade with](docs/town-measured.svg)
+
+- **Shops** follow the formula from E = 500 on in the Meadows. Below that, bots build more than it says: they start with two or three before there is an economy. In the other zones a town gets about half a shop less than it could keep.
+- **Hovels follow the towns it trades with** better than the economy. Outside the Meadows a town has 2 to 4 with one neighbor and 6 to 8 with three, where it has work for 12: devils bring hovels down, and bots build them one by one. In the Meadows
+  it has 12 to 13 whatever N is at that moment: nobody takes hovels down when a road or a neighbor is lost. With four neighbors it has 13.5 of the 16 it has work for.
+- **Half of the towns outside the Meadows are lost** within the game, so few of them get to the later stages.
+- **Trade is far below what the hovels could make.** A town in the Meadows with 12 hovels could make 3 crates a minute, and about 1 is sold. By the formula that is work for more wagons than bots are allowed.
+- **Extras come later than a town can pay for them**: at E = 500, 23% of the towns in the Meadows have a crystal ball. Bots build no walls, and in these games no watchtower stood in a town.
+- **What this does not say.** An older town is also a richer one, so the graphs do not prove that the economy brings the buildings. Minutes of the same town are not independent; a dot stands for three towns or more.
+
 ## Towns around a town in the Meadows
 
 Decided (2026-12-31): one town about in the middle and three to five around it, at least 30 s on foot apart along a road, and founded sooner. A bigger map or more players are fine for that.
