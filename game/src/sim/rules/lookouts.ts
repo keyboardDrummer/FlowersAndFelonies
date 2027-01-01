@@ -203,7 +203,7 @@ export class LookoutRules extends OnSim {
       const r = t.height * (t.blossom ? 0.42 : 0.38);
       if (hides(t.pos, t.height * 0.45 + r * 0.7, r * 0.85)) return false;
     }
-    return !w.boulders.some((b) => hides(b.pos, b.height * 0.4, b.radius * 0.8));
+    return !w.boulders.some((b) => !w.cleared.has(b.pos) && hides(b.pos, b.height * 0.4, b.radius * 0.8));
   }
 
   /** All that a lookout sees through the binoculars and that belongs on the map. */

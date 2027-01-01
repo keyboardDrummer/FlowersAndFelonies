@@ -1246,9 +1246,35 @@ export class Hud {
   }
 
   /** The whole landscape drawn once: hills shaded, water blue, bridges brown. */
-  private terrainImage: HTMLCanvasElement | null = null;
+  private terrainImage: { canvas: HTMLCanvasElement; version: number } | null = null;
   private terrain(): HTMLCanvasElement {
-    if (this.terrainImage) return this.terrainImage;
+    const w = this.sim.world;
+    // (Roads take boulders off the land, and those come back: then only what is on the land is drawn again.)
+    if (this.terrainImage?.version === w.clearedVersion) return this.terrainImage.canvas;
+    const land = this.land();
+    const c = this.terrainImage?.canvas ?? document.createElement('canvas');
+    c.width = w.sizeX;
+    c.height = w.sizeZ;
+    const ctx = c.getContext('2d')!;
+    ctx.drawImage(land, 0, 0);
+    ctx.fillStyle = '#9a8f80';
+    for (const b of w.boulders) if (!w.cleared.has(b.pos)) ctx.fillRect(b.pos.x + w.halfX - b.radius, b.pos.z + w.halfZ - b.radius, b.radius * 2, b.radius * 2);
+    ctx.strokeStyle = '#8a6a42';
+    ctx.lineWidth = 3;
+    for (const b of w.bridges) {
+      ctx.beginPath();
+      ctx.moveTo(b.center.x - (b.dir.x * b.length) / 2 + w.halfX, b.center.z - (b.dir.z * b.length) / 2 + w.halfZ);
+      ctx.lineTo(b.center.x + (b.dir.x * b.length) / 2 + w.halfX, b.center.z + (b.dir.z * b.length) / 2 + w.halfZ);
+      ctx.stroke();
+    }
+    this.terrainImage = { canvas: c, version: w.clearedVersion };
+    return c;
+  }
+
+  /** The same without boulders and bridges. */
+  private landImage: HTMLCanvasElement | null = null;
+  private land(): HTMLCanvasElement {
+    if (this.landImage) return this.landImage;
     const w = this.sim.world;
     const map = lookOf(w.zone);
     const c = document.createElement('canvas');
@@ -1279,17 +1305,7 @@ export class Hud {
       if (w.mixed) ctx.fillStyle = lookOf(w.zoneAt(t.pos)).map.tree;
       ctx.fillRect(t.pos.x + w.halfX - 1, t.pos.z + w.halfZ - 1, 2, 2);
     }
-    ctx.fillStyle = '#9a8f80';
-    for (const b of w.boulders) ctx.fillRect(b.pos.x + w.halfX - b.radius, b.pos.z + w.halfZ - b.radius, b.radius * 2, b.radius * 2);
-    ctx.strokeStyle = '#8a6a42';
-    ctx.lineWidth = 3;
-    for (const b of w.bridges) {
-      ctx.beginPath();
-      ctx.moveTo(b.center.x - (b.dir.x * b.length) / 2 + w.halfX, b.center.z - (b.dir.z * b.length) / 2 + w.halfZ);
-      ctx.lineTo(b.center.x + (b.dir.x * b.length) / 2 + w.halfX, b.center.z + (b.dir.z * b.length) / 2 + w.halfZ);
-      ctx.stroke();
-    }
-    this.terrainImage = c;
+    this.landImage = c;
     return c;
   }
 

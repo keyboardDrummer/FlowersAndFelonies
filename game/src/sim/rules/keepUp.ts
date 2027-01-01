@@ -283,9 +283,9 @@ export class KeepUpRules extends OnSim {
           : w.pointIn(rng, region);
       if (w.inlandAt(c) < r) continue;
       if (w.blocked(c) || w.streamDistAt(c) < r * 0.6 || this.shackNear(c, SHACK_GAP)) continue;
-      if (w.obstaclesNear(c, relax ? 3 : 6).length > 0) continue;
+      if (w.obstaclesNear(c, relax ? 3 : 6, true).length > 0) continue;
       // A field is open grass: few bushes to run around.
-      if (w.bushesNear(c, r * 0.8).length > (relax ? 8 : 2)) continue;
+      if (w.bushesNear(c, r * 0.8, true).length > (relax ? 8 : 2)) continue;
       let lo = Infinity;
       let hi = -Infinity;
       let wet = false;

@@ -6,11 +6,11 @@ import {
 } from './math';
 import { PLAYER_RADIUS } from './constants';
 import type { WallNet } from './walls';
-import { World } from './world';
+import { Boulder, World } from './world';
 
 const blocks = new WeakMap<World, Uint8Array>();
 
-/** Per square meter of a world: 1 where nobody can walk, because of the land: streams, boulders and trees. Worked out once. */
+/** Per square meter of a world: 1 where nobody can walk, because of the land: streams, boulders and trees. Worked out once, and kept up to date with the boulders that roads clear. */
 export function landBlocks(world: World): Uint8Array {
   let blocked = blocks.get(world);
   if (blocked) return blocked;
@@ -25,15 +25,36 @@ export function landBlocks(world: World): Uint8Array {
       }
     }
   };
-  for (const b of world.boulders) circle(b.pos, b.radius + PLAYER_RADIUS + 0.2);
+  const roomFor = (b: Boulder) => b.radius + PLAYER_RADIUS + 0.2;
+  for (const b of world.boulders) if (!world.cleared.has(b.pos)) circle(b.pos, roomFor(b));
   for (const t of world.trees) circle(t.pos, t.trunkRadius + PLAYER_RADIUS);
+  const biggest = Math.max(0, ...world.boulders.map(roomFor));
+  const boulders = new Map(world.boulders.map((b) => [b.pos, b]));
+  world.onCleared.push((changed) => {
+    for (const pos of changed) {
+      const boulder = boulders.get(pos);
+      if (!boulder) continue; // (a bush: one can walk through those)
+      const r = Math.ceil(roomFor(boulder));
+      for (let j = Math.floor(pos.z) - r; j <= Math.ceil(pos.z) + r; j++) {
+        for (let i = Math.floor(pos.x) - r; i <= Math.ceil(pos.x) + r; i++) {
+          if (i < -halfX || i >= nx - halfX || j < -halfZ || j >= nz - halfZ) continue;
+          const c = v(i, j);
+          const solid = world.obstaclesNear(c, biggest).some((o) => {
+            const b = boulders.get(o.pos);
+            return dist(o.pos, c) <= (b ? roomFor(b) : o.radius + PLAYER_RADIUS);
+          });
+          blocked![(j + halfZ) * nx + i + halfX] = solid || world.blocked(c) ? 1 : 0;
+        }
+      }
+    }
+  });
   blocks.set(world, blocked);
   return blocked;
 }
 
 /**
  * Grid path finding for AI players, so they can cross the landscape: around
- * boulders and trees, over bridges, and never into a stream or the sea (so never off the edge of the grid). The land never changes; the walls that players build do (see WallNet).
+ * boulders and trees, over bridges, and never into a stream or the sea (so never off the edge of the grid). The land changes only where roads clear boulders; the walls that players build come and go too (see WallNet).
  */
 export class NavGrid {
   readonly cell = 1;

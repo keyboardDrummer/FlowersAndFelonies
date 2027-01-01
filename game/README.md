@@ -523,6 +523,7 @@ Players build roads (`src/sim/roads.ts`) out of waypoints, which are buildings l
 | A road is faster | 25% (`ROAD_SPEED`) for all the living, on foot and by bike, not while sneaking |
 | Price | A waypoint 30 coins, plus 1 coin per meter of road to each waypoint it is connected to (at most 60 m away, anyone's). While placing, digits turn the road to each waypoint in reach on and off |
 | Curves | A road leaves a waypoint along the closest of its four ways, so turning the waypoint shapes the curve, and bends around trees and boulders. Dense woods stop it |
+| Clearing | Boulders and bushes that a road or the paving of a waypoint still touches are gone as long as it is there (`RoadNet.clearLand`), for everything in the game: walking, arrows, hiding, the bots' ways and the map. They come back with the road gone, so nothing can be built where a boulder was. Trees stay |
 | Rivers and canyons | A road cannot cross one, unless a bridge is close to its way: then it goes over that |
 | Coming down | 3 hits on the signpost, or no upkeep left; its roads go with it. Storms do a waypoint no harm. A devil gets +15 |
 | Upkeep | A waypoint uses 1 coin every 20 s (`UPKEEP_EVERY`), after the first 5 minutes (`UPKEEP_FREE`), which are in its price. Without coins it falls apart; its owner and whoever paid are warned a minute before. The rules are in `src/sim/rules/waypoints.ts` |

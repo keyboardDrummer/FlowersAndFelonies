@@ -168,6 +168,10 @@ const USUAL_AREA = 320 * 320;
 
 const smooth = (k: number) => (k <= 0 ? 0 : k >= 1 ? 1 : k * k * (3 - 2 * k));
 
+/** The thickest trunk, and the biggest bush, from the middle. */
+export const TRUNK_MAX = 0.5;
+export const BUSH_MAX = 1.4;
+
 export class World {
   /** Half the map's longer side: a search this far around any spot reaches all of the map. */
   readonly halfSize: number;
@@ -196,6 +200,13 @@ export class World {
   readonly trees: Tree[] = [];
   readonly bushes: Bush[] = [];
   readonly boulders: Boulder[] = [];
+  private readonly boulderSpots = new Set<Vec2>();
+  /** The boulders and bushes that roads took away for as long as they are there (see RoadNet), by their `pos` (the same object). */
+  cleared: ReadonlySet<Vec2> = new Set();
+  /** Goes up whenever one of them goes or comes back. */
+  clearedVersion = 0;
+  /** Called with the boulders and bushes that just went or came back. */
+  readonly onCleared: ((changed: ReadonlySet<Vec2>) => void)[] = [];
   private readonly obstacleBuckets: Buckets<Obstacle>;
   private readonly bushBuckets: Buckets<Bush>;
   /** The trees, by their index in `trees`. */
@@ -778,6 +789,7 @@ export class World {
         const r = rng.next() < 0.15 ? rng.range(1.8, 3.2) : rng.range(0.6, 1.6);
         if (!free(p, r)) continue;
         this.addObstacle({ pos: p, radius: r });
+        this.boulderSpots.add(p);
         this.boulders.push({ pos: p, radius: r, height: r * rng.range(0.7, 1.2) });
       }
     });
@@ -792,7 +804,7 @@ export class World {
         const blossom = g < 0.25 ? rng.next() < land.blossom : rng.next() < land.blossom / 7;
         const t: Tree = {
           pos: p,
-          trunkRadius: blossom ? 0.35 : 0.5,
+          trunkRadius: blossom ? 0.35 : TRUNK_MAX,
           height: blossom ? rng.range(3.2, 4.6) : rng.range(5, 9),
           blossom,
         };
@@ -807,7 +819,7 @@ export class World {
     for (let i = 0; i < 15000 * share * this.strips.length && this.bushes.length < bushes; i++) {
       const p = v(rng.range(-this.halfX, this.halfX), rng.range(-this.halfZ, this.halfZ));
       if (rng.next() > (bushy(p.x, p.z) > 0 ? 0.6 : 0.15)) continue;
-      const r = rng.range(0.9, 1.4);
+      const r = rng.range(0.9, BUSH_MAX);
       if (!free(p, r) || this.mountainAt(p) > BUSH_LINE) continue;
       if (this.bushesNear(p, 3).length > 0) continue;
       const b = { pos: p, radius: r };
@@ -820,17 +832,35 @@ export class World {
     this.obstacleBuckets.add(o.pos, o);
   }
 
-  /** Tree trunks and boulders that come within r of p. */
-  obstaclesNear(p: Vec2, r: number): Obstacle[] {
+  /** Whether what has this `pos` (the same object) is a boulder. */
+  isBoulder(pos: Vec2): boolean {
+    return this.boulderSpots.has(pos);
+  }
+
+  /** From now on these boulders and bushes (by their `pos`) are gone, and all others are there. */
+  clear(gone: ReadonlySet<Vec2>) {
+    const changed = new Set([...gone].filter((p) => !this.cleared.has(p)));
+    for (const p of this.cleared) if (!gone.has(p)) changed.add(p);
+    if (!changed.size) return;
+    this.cleared = gone;
+    this.clearedVersion++;
+    for (const f of this.onCleared) f(changed);
+  }
+
+  /**
+   * Tree trunks and boulders that come within r of p. `all`: also the boulders that a road took away. Those come back, so nothing
+   * that is to stay can go there; and where a road runs must not depend on what other roads cleared.
+   */
+  obstaclesNear(p: Vec2, r: number, all = false): Obstacle[] {
     const out: Obstacle[] = [];
-    for (const o of this.obstacleBuckets.around(p, r + 3.5)) if (within(o.pos, p, r + o.radius)) out.push(o);
+    for (const o of this.obstacleBuckets.around(p, r + 3.5)) if (within(o.pos, p, r + o.radius) && (all || !this.cleared.has(o.pos))) out.push(o);
     return out;
   }
 
-  /** Bushes whose centers are within r of p. */
-  bushesNear(p: Vec2, r: number): Bush[] {
+  /** Bushes whose centers are within r of p. `all`: also those that a road took away. */
+  bushesNear(p: Vec2, r: number, all = false): Bush[] {
     const out: Bush[] = [];
-    for (const b of this.bushBuckets.around(p, r)) if (within(b.pos, p, r)) out.push(b);
+    for (const b of this.bushBuckets.around(p, r)) if (within(b.pos, p, r) && (all || !this.cleared.has(b.pos))) out.push(b);
     return out;
   }
 
@@ -939,8 +969,8 @@ export class World {
       }
       if (hi - lo > 8) continue;
       if (this.bushesNear(c, radius - 2).length < 10) continue;
-      if (this.obstaclesNear(c, 3).length > 0) continue;
-      if (this.obstaclesNear(c, radius).length > 60) continue; // not a dense forest
+      if (this.obstaclesNear(c, 3, true).length > 0) continue;
+      if (this.obstaclesNear(c, radius, true).length > 60) continue; // not a dense forest
       return { id, center: c, radius };
     }
     return null;
@@ -957,10 +987,10 @@ export class World {
       if (this.inlandAt(c) < radius) continue; // all of it on land, so it can be walked to from every side
       if (this.streamDistAt(c) < radius * 0.4) continue;
       if (this.mountains.some((m) => within(m.center, c, MOUNTAIN_RADIUS + radius * 0.5))) continue;
-      if (this.obstaclesNear(c, 3).length > 0 || this.blocked(c)) continue; // room for the totem
+      if (this.obstaclesNear(c, 3, true).length > 0 || this.blocked(c)) continue; // room for the totem
       const trees = this.treesNear(c, radius - 2);
       if (trees.length < 14 || trees.length > 140) continue;
-      if (this.obstaclesNear(c, radius).length > 200) continue;
+      if (this.obstaclesNear(c, radius, true).length > 200) continue;
       return { id, center: c, radius };
     }
     return null;
@@ -972,9 +1002,9 @@ export class World {
       const c = this.pointNear(rng, near, minDist, maxDist, strip);
       const radius = rng.range(26, 30);
       if (this.streamDistAt(c) < radius * 0.7) continue;
-      if (this.obstaclesNear(c, 3).length > 0) continue; // room for the crown
+      if (this.obstaclesNear(c, 3, true).length > 0) continue; // room for the crown
       if (this.bushesNear(c, radius - 2).length < 14) continue;
-      if (this.obstaclesNear(c, radius).length > 110) continue; // not a dense forest
+      if (this.obstaclesNear(c, radius, true).length > 110) continue; // not a dense forest
       const around = [...Array(16).keys()].map((k) => add(c, scale(fromHeading((k / 16) * Math.PI * 2), radius * 0.7)));
       const heights = around.map((p) => this.terrainAt(p.x, p.z));
       if (Math.max(...heights) - Math.min(...heights) > 9) continue;
@@ -1008,7 +1038,7 @@ export class World {
   findLand(rng: Rng, c: Vec2, rMin: number, rMax: number, strip?: number): Vec2 {
     for (let attempt = 0; attempt < 300; attempt++) {
       const p = this.pointNear(rng, c, rMin, rMax, strip);
-      if (this.blocked(p) || this.obstaclesNear(p, 1.5).length > 0) continue;
+      if (this.blocked(p) || this.obstaclesNear(p, 1.5, true).length > 0) continue;
       if (attempt < 200 && this.mountainAt(p) > MOUNTAIN_FOOT) continue;
       return p;
     }
