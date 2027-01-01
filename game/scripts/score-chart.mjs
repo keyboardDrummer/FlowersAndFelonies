@@ -15,7 +15,7 @@ const GAMES = [
   ['Flowers, pigeons', 5, 0, 'u', 'You play for yourself, from a shared supply'],
   ['Golf', 8, 0, 'u', 'Fixed prizes, and the first takes the best'],
   ['Mushrooms', 9, 0, 'r', 'Only one player gets each'],
-  ['Bringing crates', 6, 4, 'u', 'Honest work, but you can be robbed'],
+  ['Trade', 6, 4, 'r', 'Bringing crates is honest work, but you can be robbed'],
   ['Bone curse', 8, 4, 'r', 'Costs coins, not your life'],
   ['Pickpocketing', 10, 4, 'r', 'Pure theft'],
   ['Telekleptomania', 10, 5, 'r', 'Pure theft, and you can lose all you stole'],
@@ -30,13 +30,13 @@ const GAMES = [
 /** How a zone should be: name, competition and danger (from, to), and the % of time by danger and by cooperation (see SPLITS). */
 const ZONES = [
   ['Meadows', [2, 3], [0, 0], [100, 0, 0], [50, 50, 0]],
-  ['Blooming Desert', [2, 3], [2.5, 3.5], [95, 0, 5], [55, 45, 0]],
-  ['Fire Jungle', [2, 3], [5, 6], [90, 0, 10], [65, 35, 0]],
+  ['Blooming Desert', [2, 3], [3.7, 4.7], [60, 0, 40], [60, 40, 0]],
+  ['Fire Jungle', [2, 3], [5, 6], [50, 0, 50], [60, 40, 0]],
   ['Goldwood', [4.5, 5.5], [0, 0], [100, 0, 0], [25, 40, 35]],
-  ['Midland', [4.5, 5.5], [2.5, 3.5], [50, 25, 25], [35, 10, 55]],
-  ['Ashlands', [4.5, 5.5], [5, 6], [40, 20, 40], [35, 5, 60]],
+  ['Midland', [4.5, 5.5], [3.7, 4.7], [40, 20, 40], [40, 5, 55]],
+  ['Ashlands', [4.5, 5.5], [5, 6], [30, 20, 50], [40, 5, 55]],
   ['Snowfields', [7, 8], [0, 0], [100, 0, 0], [0, 30, 70]],
-  ['Frost Canyons', [7, 8], [2.5, 3.5], [45, 35, 20], [0, 20, 80]],
+  ['Frost Canyons', [7, 8], [3.7, 4.7], [35, 25, 40], [0, 15, 85]],
   ['Frozen Hell', [7, 8], [5, 6], [25, 25, 50], [0, 15, 85]],
 ];
 /** The two ways to divide the time: each part with its color, and that of the text on it. */
@@ -71,7 +71,7 @@ function scatter() {
     const safe = z.danger[1] === 0;
     const top = safe ? y(0) - 11 : y(z.danger[1]), bottom = safe ? y(0) + 11 : y(z.danger[0]);
     behind.push(box(from, top, to - from, bottom - top));
-    out.push(text((from + to) / 2, bottom + 17, z.name, 'middle', ZONE));
+    out.push(text((from + to) / 2, z.danger[0] >= 5 ? top - 8 : bottom + 17, z.name, 'middle', ZONE));
   }
   out.unshift(...behind);
   return svg(W, H, 'Every game, and where every zone should be, by competition (across) and danger (up), 0 to 10', out);

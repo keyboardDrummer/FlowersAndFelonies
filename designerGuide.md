@@ -178,25 +178,32 @@ AI players attack nobody in the safe and the cooperative zones: when annoyed the
 
 ## What players do in each zone
 
-Decided for the three zones of the diagonal, as shares of the time players spend playing (since 2027-01-01 the Meadows are quite safe, so there it is 0 : 0 : 100 instead of 0 : 10 : 90):
+Shares of the time players spend playing, as dangerous / risky / safe. Bold is decided (2027-01-01; before, Midland was 25 / 25 / 50 and the Meadows 0 / 10 / 90), and the other zones follow from those three:
 
-| | Start | Average | Warzone |
+| | Safe | Mixed | Dangerous |
 | --- | --- | --- | --- |
-| Dangerous | 0% | 25% | 50% |
-| Risky | 0% | 25% | 25% |
-| Safe | 100% | 50% | 25% |
+| **Competitive** | 0 / 0 / 100% | 40 / 25 / 35% | **50 / 25 / 25%** (Frozen Hell) |
+| **Mixed** | 0 / 0 / 100% | **40 / 20 / 40%** (Midland) | 50 / 20 / 30% |
+| **Cooperative** | **0 / 0 / 100%** (Meadows) | 40 / 0 / 60% | 50 / 0 / 50% |
 
-So dangerous : risky : safe is 1 : 1 : 2 in the average zone and 2 : 1 : 1 in the warzone. Ghosts and errands such as shopping are left out. It is time and not the number of games, because pickpocketing and duels have no place on the map to count. `node scripts/activity-share.mjs start` (or `average`, `warzone`) measures it; `balanceGuide.md` has the results.
+- Dangerous time follows how dangerous the zone is: 0%, 40% or 50%.
+- Risky time is players taking from each other, so it follows how competitive the zone is: 0%, 20% or 25%. A safe zone has none.
+- In the cooperative zones the dangerous games are cooperative too: fighting wolves.
+
+Ghosts and errands such as shopping are left out. It is time and not the number of games, because pickpocketing and duels have no place on the map to count. `node scripts/activity-share.mjs start` (or `average`, `warzone`) measures it; `balanceGuide.md` has the results.
 
 A starting point for how that divides over the types of games (only the shares above are decided):
 
 | Type | Start | Average | Warzone |
 | --- | --- | --- | --- |
-| Solo safe | 50% | 10% | 5% |
-| Cooperative safe | 50% | 15% | 0% |
-| Competitive safe | 0% | 25% | 20% |
-| Competitive risky | 0% | 25% | 25% |
-| Competitive dangerous | 0% | 25% | 50% |
+| Solo safe | 50% | 5% | 15% |
+| Cooperative safe | 50% | 30% | 0% |
+| Competitive safe | 0% | 5% | 10% |
+| Competitive risky | 0% | 20% | 25% |
+| Competitive dangerous | 0% | 30% | 50% |
+| Cooperative dangerous | 0% | 10% | 0% |
+
+These fit how competitive each zone should be: see *Competition and danger* in `balanceGuide.md`, also for the other zones.
 
 ## The bone curse
 
