@@ -98,11 +98,7 @@ import {
   TotemKind,
 } from '../sim/sim';
 import { PLAYER_RADIUS } from '../sim/constants';
-import {
-  Bridge,
-  STREAM_HALF_WIDTH,
-  World,
-} from '../sim/world';
+import { Bridge, STREAM_HALF_WIDTH, World } from '../sim/world';
 import { Outfit, Slot, SLOTS } from '../sim/cosmetics';
 import { buildCosmetic } from './cosmetics';
 import {
