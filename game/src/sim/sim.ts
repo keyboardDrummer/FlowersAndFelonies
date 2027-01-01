@@ -341,6 +341,8 @@ export class Sim {
 
   step(dt: number) {
     this.time += dt;
+    // (A road that came or went may have taken boulders and bushes off the land, or put them back.)
+    this.roadNet.update(this.shacks);
     // The ghost count, averaged: it sets the charges of new revival totems.
     const ghosts = this.players.reduce((n, p) => n + (p.ghost ? 1 : 0), 0);
     this.ghostAverage += (ghosts - this.ghostAverage) * Math.min(1, dt / GHOST_AVERAGE_SECONDS);

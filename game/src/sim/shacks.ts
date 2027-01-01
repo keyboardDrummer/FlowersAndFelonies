@@ -156,6 +156,8 @@ export const SHACK_RANGE = 3.5;
 /** A shack is built this far in front of you, on clear ground this wide around its middle. */
 export const BUILD_DIST = 2.8;
 export const BUILD_CLEAR = 1.3;
+/** Why nothing can be built where a road cleared a boulder. */
+export const ROCK_COMES_BACK = 'a rock comes back here when the road is gone';
 /** Shacks keep this far apart, and this far from totems, posts and game markers. */
 export const SHACK_GAP = 8;
 /** A building that sells nothing keeps this far from any other: a waypoint may stand right between the shops of a village. */

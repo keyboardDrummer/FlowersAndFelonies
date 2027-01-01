@@ -25,6 +25,7 @@ import {
   within,
 } from '../math';
 import { isWaypoint, shackBody, WAYPOINT_RADIUS } from '../shacks';
+import { ROCK_COMES_BACK } from '../shacks';
 import type { Sim } from '../sim';
 import { WALL_HALF } from '../walls';
 import { Weapon } from '../weapons';
@@ -105,6 +106,7 @@ export class DecorRules extends OnSim {
       if (within(d.pos, c, radius && other ? radius + other + PASSAGE : DECOR_GAP)) return 'too close to another decoration';
     }
     if (w.obstaclesNear(c, room).length) return 'something is in the way';
+    if (w.obstaclesNear(c, room, true).length) return ROCK_COMES_BACK;
     if (radius && this.players.some((q) => q !== p && !q.ghost && within(q.pos, c, radius + PLAYER_RADIUS))) return 'someone is in the way';
     let lo = w.terrainAt(c.x, c.z);
     let hi = lo;

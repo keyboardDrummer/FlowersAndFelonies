@@ -7,6 +7,7 @@ import {
   HOVEL_NEAR,
   HOVEL_STREET,
   HOVELS_COUNT,
+  ROCK_COMES_BACK,
   Shack,
 } from '../shacks';
 import type { Sim } from '../sim';
@@ -54,6 +55,7 @@ export class HovelRules extends OnSim {
     if (dist(town.pos, c) < HOVEL_NEAR) return 'the market square stays free';
     if (this.shacks.some((s) => dist(s.pos, c) < HOVEL_GAP)) return 'leave room to walk between the buildings';
     if (streetDist(town.pos, town.turn, c) < HOVEL_STREET - ROUNDING) return 'the streets to the square stay free for roads';
-    return this.world.obstaclesNear(c, HOVEL_CLEAR).length ? 'something is in the way' : null;
+    if (this.world.obstaclesNear(c, HOVEL_CLEAR).length) return 'something is in the way';
+    return this.world.obstaclesNear(c, HOVEL_CLEAR, true).length ? ROCK_COMES_BACK : null;
   }
 }
