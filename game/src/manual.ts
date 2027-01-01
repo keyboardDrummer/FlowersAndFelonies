@@ -5,6 +5,7 @@
 import { PRICE_MAX, PRICE_STEP, VILLAGE_SHOPS } from './sim/shops';
 import { MONUMENT_MAX, MONUMENT_MIN, monumentCost } from './sim/monuments';
 import { REBUILD_WAIT } from './sim/ai';
+import { ROAD_SPEED } from './buildings/waypoint';
 import { DECOR_COLORS, DECOR_MAX, DECORATIONS } from './sim/decorations';
 import { COMPOSITIONS } from './sim/decorator';
 import {
@@ -34,6 +35,9 @@ import {
   BOOT_LIFE,
   BOOT_WORN_SECONDS,
   bootSpec,
+  LEAGUE_RAMP,
+  LEAGUE_START,
+  LEAGUE_TOP,
   PLAIN_REGEN,
   PLAIN_STAMINA,
   QUIET_COST,
@@ -570,9 +574,11 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <b>slowed</b> to ${pct(WINDED_SPEED)} of walking speed (the bar turns orange). The slowness pays the sprint back exactly: a sprint gets you
         somewhere sooner, never further than walking would. Everyone can see it: red cheeks and sweat mean someone is (nearly) spent.
         They are the only boots that grip on the wet ground under the storm, where you dart out of a lightning circle and pick up its glass.</li>
-        <li><b>Skates</b> (◉ ${bootSpec('skates')!.price}): no sprinting, and you start at ${pct(SKATE_START)} of walking speed. Keep going in a straight line and you pick up speed, up to
-        ${r1(WALK_SPEED * SKATE_TOP)} m/s after ${r1(SKATE_RAMP)} s. Turning costs it: a right angle, and you are back to slower than walking.
-        Stamina comes back as with runner boots. Going fast on skates tramples flowers and scares pigeons, just like sprinting.</li>
+        <li><b>Skates</b> (◉ ${bootSpec('skates')!.price}): the shoes for <b>roads</b>. On one you get up to ${r1(WALK_SPEED * SKATE_TOP * ROAD_SPEED)} m/s in ${r1(SKATE_RAMP)} s, for as long as you like, and bends cost you nothing.
+        Off the road the wheels sink in, and you go at ${pct(SKATE_START)} of walking speed. No sprinting, on or off it.</li>
+        <li><b>Seven-league boots</b> (◉ ${bootSpec('league')!.price}): no sprinting, and you start at ${pct(LEAGUE_START)} of walking speed. Keep going in a straight line and your strides grow, up to
+        ${r1(WALK_SPEED * LEAGUE_TOP)} m/s after ${r1(LEAGUE_RAMP)} s. Turning costs it: a right angle, and you are back to slower than walking.</li>
+        <li>On <b>skates</b> and in <b>seven-league boots</b> stamina comes back as with runner boots. Going fast in them tramples flowers and scares pigeons, just like sprinting.</li>
         <li><b>Quiet boots</b> (◉ ${bootSpec('quiet')!.price}): you sneak at full walking speed, at ${r1(QUIET_COST)} s of stamina per second (${r1(staminaMax(at(4)) / QUIET_COST)} s on a full bar at Running 4).
         When it runs out you sneak at the usual pace. It comes back at ${r1(QUIET_REGEN)} s per second, moving or not, but <b>never while you sneak</b>.</li>
       </ul>

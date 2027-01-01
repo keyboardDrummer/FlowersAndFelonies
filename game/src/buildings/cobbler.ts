@@ -7,7 +7,8 @@ const PICTURES: Record<Boot, string> = {
   plain: '👞',
   runner: '🥾',
   sprint: '👟',
-  skates: '⛸️',
+  skates: '🛼',
+  league: '👢',
   quiet: '🥷',
 };
 

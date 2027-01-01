@@ -6,7 +6,7 @@
  */
 import { WALK_SPEED } from './skills';
 
-export type Boot = 'plain' | 'runner' | 'sprint' | 'skates' | 'quiet';
+export type Boot = 'plain' | 'runner' | 'sprint' | 'skates' | 'league' | 'quiet';
 
 export interface BootSpec {
   id: Boot;
@@ -56,7 +56,14 @@ export const BOOTS: BootSpec[] = [
     name: 'Skates',
     price: 125,
     blurb:
-      'No sprinting, and slower than walking at first: but keep going straight and you pick up speed, up to faster than most sprints. Turn and the speed is gone.',
+      'Made for roads: on one you roll faster than anyone can sprint, bends and all, and never tire. Off the road the wheels sink in: slower than walking, and no sprinting.',
+  },
+  {
+    id: 'league',
+    name: 'Seven-league boots',
+    price: 125,
+    blurb:
+      'No sprinting, and slower than walking at first: but keep going straight and your strides grow, up to faster than most sprints. Turn and the speed is gone.',
   },
   {
     id: 'quiet',
@@ -67,14 +74,24 @@ export const BOOTS: BootSpec[] = [
   },
 ];
 
-/** Skates: from this share of walking speed (slower than a walk) up to SKATE_TOP times it, going straight for SKATE_RAMP seconds. */
+/** Skates: this share of walking speed off the road (slower than a walk), and SKATE_TOP times it on a road (which adds its own ROAD_SPEED). */
 export const SKATE_START = 0.75;
 export const SKATE_TOP = 2;
-export const SKATE_RAMP = 4;
-/** Turning loses this share of the glide per radian turned (a right angle loses it all). */
-export const SKATE_TURN_LOSS = 0.65;
-/** Standing still or nearly so: the glide is lost this fast (share per second). */
-export const SKATE_STOP_LOSS = 3;
+/** Skates: seconds on a road to get up to speed, whichever way it bends, and seconds off it to lose that again. */
+export const SKATE_RAMP = 1.5;
+export const SKATE_FADE = 1;
+
+/** Seven-league boots: from this share of walking speed (slower than a walk) up to LEAGUE_TOP times it, going straight for LEAGUE_RAMP seconds. */
+export const LEAGUE_START = 0.75;
+export const LEAGUE_TOP = 2;
+export const LEAGUE_RAMP = 4;
+/** Seven-league boots: turning loses this share of the glide per radian turned (a right angle loses it all). */
+export const LEAGUE_TURN_LOSS = 0.65;
+
+/** Skates and seven-league boots, standing still or nearly so: the glide is lost this fast (share per second). */
+export const GLIDE_STOP_LOSS = 3;
+/** The boots that pick up speed (see Player.glide) instead of sprinting. */
+export const glides = (id: Boot) => id === 'skates' || id === 'league';
 
 /** The boots for sale at a cobbler: all but plain shoes. */
 export const SOLD_BOOTS = BOOTS.filter((b) => b.price > 0);

@@ -187,7 +187,8 @@ in free plain shoes.
 | Plain shoes | free | 0.4 · B, refilling at 0.5 s/s, only while standing still |
 | Runner boots | 105 | B, refilling at 1 s/s, only while standing still |
 | Sprint boots | 115 | B, refilling at R while moving too, but slowed to 0.6 · W until full |
-| Skates | 125 | No sprint. Speed builds from 0.75 · W to 2 · W in 4 s going straight; turning loses it (0.65 per radian) |
+| Skates | 125 | No sprint. On a road 2 · W · `ROAD_SPEED` = 10.5 m/s after 1.5 s, bends and all; off it 0.75 · W |
+| Seven-league boots | 125 | No sprint. Speed builds from 0.75 · W to 2 · W in 4 s going straight; turning loses it (0.65 per radian) |
 | Quiet boots | 125 | Sneak at full W for 0.5 s/s; refills at 0.3 s/s when not sneaking |
 
 **Sprint boots' refill R.** R is set so that a sprint gets you there sooner, but never further than walking.
@@ -197,6 +198,10 @@ time:
 S · t + w · W · t / R = W · (t + t / R), so **R = W · (1 − w) / (S − W)**
 
 At Running 4 that is about 0.47 s/s. The test is `boots.test.ts`.
+
+**When skates beat walking** (proposed, not tuned). A trip of which a share r goes along a road takes r / (2 · 1.25) + (1 − r) / 0.75
+on skates, against r / 1.25 + (1 − r) on foot. So skates are quicker when **more than 45% of the trip is road**. All of it by road,
+they halve the time. Seven-league boots are as fast on a straight road, but lose their speed in every bend; a bike (12.5 m/s on a road) stays faster than both.
 
 **What one player spends on boots**, wearing them all the time: price / `BOOT_LIFE` = 105 / 5 = 21 coins a
 minute.
