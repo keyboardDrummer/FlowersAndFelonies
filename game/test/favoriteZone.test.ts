@@ -10,8 +10,8 @@ import {
   addBot,
   AI_PLAYERS,
   balanceBots,
+  botChoices,
   botProfiles,
-  botsIn,
   MAX_BOTS,
   playersIn,
   populate,
@@ -76,8 +76,9 @@ describe('the favorite zone of a bot', () => {
     // As many as the games of its squares together.
     expect(playersIn(MIXED)).toBe(MIXED.strips!.reduce((n, z) => n + playersIn(z), 0));
     expect(playersIn(MIXED)).toBe(180);
-    expect([0, 1, 10, 40, 100].map((n) => botsIn(n, MIXED))).toEqual([0, 9, 90, 180, 180]);
-    expect(botsIn(40, ZONES[0])).toBe(40);
+    // The start screen offers totals: you get what you pick, and what the world is made for is one of them.
+    expect(botChoices(MIXED)).toEqual([0, 9, 18, 45, 90, 180]);
+    for (const z of [...ZONES, MIXED]) expect(botChoices(z)).toContain(playersIn(z));
 
     const { sim, bots: players } = game('mixed', 180);
     expect(players.length).toBe(180);
