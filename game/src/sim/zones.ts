@@ -50,7 +50,7 @@ export interface Zone {
   /** Players in a public game there, humans and AI together, and in its square of the mixed world. Left out: 40 (PUBLIC_PLAYERS). */
   players?: number;
   /** How many of each game there are. Left out: the usual number (see rules). */
-  games: { blooms?: number; mushrooms?: number; herds?: number; droves?: number; shootSpots?: number; ballFields?: number; crowns?: number; golf?: number };
+  games: { blooms?: number; mushrooms?: number; herds?: number; droves?: number; wolves?: number; shootSpots?: number; ballFields?: number; crowns?: number; golf?: number };
   totems: { devil?: number; angel?: number; survival?: number; judge?: number };
   /** The storm clouds that drift over the map, striking with lightning (see storm.ts). Left out: none. */
   storms?: StormKind[];

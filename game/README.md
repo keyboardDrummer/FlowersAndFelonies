@@ -247,6 +247,23 @@ Herds of five deer hop and graze on the land. There is no totem: whoever finds a
 | Playtest | `Herding deer` in the Playtests menu |
 | Measuring | `TUNE=1 TUNE_ZONE=start npx vitest run test/herding.test.ts -t measure` prints what 40 bots kill and earn |
 
+## Wolves
+
+Wolves come for a town with a stable, in a zone with `games.wolves` in `src/sim/zones.ts`: how many there are in a pack. The zone needs `droves` too, or no stable can stand there. The numbers are in `src/sim/wolves.ts`, the rules in `src/sim/rules/wolves.ts`.
+
+| What | How |
+| --- | --- |
+| When | The first pack 150 s after there is a stable, the next 300 s after the last is gone. It stays 150 s, and runs off after that, or as soon as there is no stable |
+| Howl | The owner of the stable and everyone within 130 m hear and read that they come |
+| The stable | Every 60 s of gnawing (by all wolves together) takes one of its 3 hits |
+| Players | A wolf goes for anyone it sees within 14 m (6 m if they sneak), two wolves at most for one player. It runs 7.4 m/s: faster than a sprint |
+| A bite | Holds someone for 3.5 s and kills them then, unless someone else hits the wolf. Blows and arrows do no harm to who it holds. A raised shield keeps it off |
+| A stone | Makes it let go, and run for 3 s. For the next 12 s it minds stones only when it has hold of someone |
+| Pay | 50 coins for each wolf, times the zone, to everyone alive within 22 m of it |
+| Walls | No wolf passes a wall or a gate, open or not. They find any gap. Around a closed ring they prowl until they leave |
+| Bots | `src/sim/wolfGuard.ts`. See *Wolves* in `docs/how-the-ais-work.md` |
+| Playtest | `Wolf attack` in the Playtests menu |
+
 ## Cattle drives
 
 As long as a stable stands in the Meadows, every few minutes a herd of 60 cows crosses them from one side to the other, and a guild can drive it to the stable. The numbers are in `src/sim/cattle.ts`, the rules in `src/sim/rules/cattle.ts`.

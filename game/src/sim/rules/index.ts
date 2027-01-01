@@ -54,6 +54,7 @@ import { WagonRules } from './wagons';
 import { WallRules } from './walls';
 import { WarRules } from './war';
 import { WaypointRules } from './waypoints';
+import { WolfRules } from './wolves';
 import { ZeppelinRules } from './zeppelins';
 import type { Sim } from '../sim';
 
@@ -100,6 +101,7 @@ export * from './wagons';
 export * from './walls';
 export * from './war';
 export * from './waypoints';
+export * from './wolves';
 export * from './zeppelins';
 
 export const RULES = [
@@ -145,6 +147,7 @@ export const RULES = [
   WallRules,
   WarRules,
   WaypointRules,
+  WolfRules,
   ZeppelinRules,
 ] as const;
 
@@ -192,6 +195,7 @@ export interface AllRules
     WallRules,
     WarRules,
     WaypointRules,
+    WolfRules,
     ZeppelinRules {}
 
 type Union<T> = T extends unknown ? keyof T : never;

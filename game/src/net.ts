@@ -31,6 +31,7 @@ import { isSecret } from './secrets';
 import { sanitizeWardrobe, Wardrobe } from './sim/cosmetics';
 import { COW_BOLTS } from './sim/cattle';
 import { DEER_SPEED } from './sim/herding';
+import { WOLF_CHASES } from './sim/wolves';
 import { ZEPPELIN_TOP } from './sim/zeppelin';
 import {
   ListName,
@@ -797,6 +798,7 @@ export class Guest {
   private targets = new Map<number, Vec2>();
   private readonly deerTargets = new Map<number, Vec2>();
   private readonly cowTargets = new Map<number, Vec2>();
+  private readonly wolfTargets = new Map<number, Vec2>();
   private readonly zeppelinTargets = new Map<number, { pos: Vec2; y: number }>();
   /**
    * Our own jump is drawn the moment we press Space, not a round trip later: the host's
@@ -981,6 +983,10 @@ export class Guest {
     this.cowTargets.clear();
     for (const c of s.cattle ?? []) this.cowTargets.set(c.id, { ...c.pos });
     sim.cattle.splice(0, sim.cattle.length, ...(s.cattle ?? []).map((c) => ({ ...c, pos: { ...(drawnCows.get(c.id) ?? c.pos) } })));
+    const drawnWolves = new Map(sim.wolves.map((w) => [w.id, w.pos]));
+    this.wolfTargets.clear();
+    for (const w of s.wolves ?? []) this.wolfTargets.set(w.id, { ...w.pos });
+    sim.wolves.splice(0, sim.wolves.length, ...(s.wolves ?? []).map((w) => ({ ...w, pos: { ...(drawnWolves.get(w.id) ?? w.pos) } })));
     const ids = new Set(s.players.map((p) => p.id));
     for (let i = sim.players.length - 1; i >= 0; i--) if (!ids.has(sim.players[i].id)) sim.players.splice(i, 1);
     for (const ps of s.players) {
@@ -1064,6 +1070,15 @@ export class Guest {
       const k = dist(c.pos, on) > COW_BOLTS ? 1 : Math.min(1, dt * 8);
       c.pos = onMap(v(c.pos.x + (on.x - c.pos.x) * k, c.pos.z + (on.z - c.pos.z) * k));
     }
+    // And wolves.
+    for (const w of sim.wolves) {
+      const t = this.wolfTargets.get(w.id);
+      if (!t) continue;
+      const on = onMap(v(t.x + w.vel.x * dt, t.z + w.vel.z * dt));
+      this.wolfTargets.set(w.id, on);
+      const k = dist(w.pos, on) > WOLF_CHASES ? 1 : Math.min(1, dt * 15);
+      w.pos = onMap(v(w.pos.x + (on.x - w.pos.x) * k, w.pos.z + (on.z - w.pos.z) * k));
+    }
     // Zeppelins too.
     for (const z of sim.zeppelins) {
       const t = this.zeppelinTargets.get(z.id);
@@ -1106,6 +1121,10 @@ export class Guest {
     for (const c of sim.cattle) {
       const t = this.cowTargets.get(c.id);
       if (t) c.pos = { ...t };
+    }
+    for (const w of sim.wolves) {
+      const t = this.wolfTargets.get(w.id);
+      if (t) w.pos = { ...t };
     }
     for (const z of sim.zeppelins) {
       const t = this.zeppelinTargets.get(z.id);

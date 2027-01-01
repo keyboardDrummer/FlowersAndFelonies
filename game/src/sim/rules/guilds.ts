@@ -214,7 +214,8 @@ export class GuildRules extends OnSim {
     if (!near || !this.guildOf(near)) return;
     const where = `${Math.round(dist(near.pos, at) / 10) * 10} m ${compassDir(near.pos, at)} of ${near.town}`;
     const herd = this.herdAt(at);
-    this.tellGuild(p, herd ? `blew the horn: cattle ${where}! Come and drive them home` : `blew the horn: look ${where}`, near.guild!);
+    const wolves = this.wolfNear(at);
+    this.tellGuild(p, wolves ? `blew the horn: wolves ${where}! Bring your weapons` : herd ? `blew the horn: cattle ${where}! Come and drive them home` : `blew the horn: look ${where}`, near.guild!);
   }
 
   stepGuilds(this: Sim) {

@@ -269,14 +269,14 @@ export class ShackRules extends OnSim {
    * A blow or an arrow hits a shack. At the last one it comes down, which pays a devil. Your own you cannot harm.
    * Lightning (no one, no weapon) burns a shop down at once: storms keep the number of shops in check. Other buildings it cannot harm.
    */
-  hitShack(this: Sim, s: Shack, by: Player | undefined, weapon?: Weapon) {
+  hitShack(this: Sim, s: Shack, by: Player | undefined, weapon?: Weapon, others = 'Someone') {
     if (by && by.id === s.owner) return;
     if (!by && !weapon && !isShop(s.kind)) return;
     s.hp = by || weapon ? s.hp - blowTo(s) : 0;
     const what = shackSpec(s.kind).name.toLowerCase();
     const name = s.owner < 0 ? `an old ${what}` : `${s.ownerName}'s ${what}`;
     // No one and no weapon: lightning.
-    const who = by?.name ?? (weapon ? 'Someone' : 'Lightning');
+    const who = by?.name ?? (weapon ? others : 'Lightning');
     const involves = by ? [by.id, s.owner] : [s.owner];
     if (by) for (const o of this.contracts) if (o.shack === s.id) o.attacker = { id: by.id, until: this.time + ATTACKER_SECONDS };
     if (s.hp > 0) {

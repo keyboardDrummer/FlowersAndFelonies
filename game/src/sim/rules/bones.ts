@@ -313,7 +313,7 @@ export class BoneRules extends OnSim {
   }
 
   /** Where someone running from these ends up heading: away from all of them, the closest the most. */
-  awayFrom(this: Sim, p: Player, foes: Player[]): Vec2 {
+  awayFrom(this: Sim, p: Player, foes: readonly { pos: Vec2 }[]): Vec2 {
     let way = v(0, 0);
     for (const q of foes) way = add(way, scale(norm(sub(p.pos, q.pos)), 1 / Math.max(1, dist(p.pos, q.pos))));
     return add(p.pos, scale(norm(way), 5));

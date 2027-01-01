@@ -27,6 +27,8 @@ const COMES = 80;
 /** It stands this far from the town square: outside the houses, and the usual ring of walls (meters). */
 const NEAR = 28;
 const FAR = 40;
+/** Where wolves come, it goes inside that ring: then walls keep them from it, and cattle that come up to the wall are home too. */
+const WITHIN = { near: 12, far: 18 };
 const SPOTS = 40;
 /** It looks for land without trees and water this far around it (meters). */
 const OPEN = 14;
@@ -63,12 +65,15 @@ export class StableLead {
     if (brains.some((b) => b.keeper.errand?.order.kind === 'stable' && sim.world.stripAt(b.keeper.errand.spot) === strip)) return undefined;
     const square = this.towns().find((t) => sim.world.stripAt(t.pos) === strip && within(t.pos, me.pos, COMES) && sim.belongsTo(me, t.pos));
     if (!square) return undefined;
-    const spots = Array.from({ length: SPOTS }, () => {
-      const spot = onMap(add(square.pos, scale(fromHeading(rng.range(0, 2 * Math.PI)), rng.range(NEAR, FAR))));
+    const inside = sim.wolfLand(square.pos);
+    const spots = Array.from({ length: SPOTS * (inside ? 2 : 1) }, (_, i) => {
+      // (Half of them outside all the same, for when there is no room left in the town.)
+      const within = inside && i % 2 === 0;
+      const spot = onMap(add(square.pos, scale(fromHeading(rng.range(0, 2 * Math.PI)), within ? rng.range(WITHIN.near, WITHIN.far) : rng.range(NEAR, FAR))));
       const trees = sim.world.obstaclesNear(spot, OPEN).length;
       const wet = Math.max(0, OPEN - sim.world.streamDistAt(spot));
       const houses = sim.shacks.filter((s) => dist(s.pos, spot) < OPEN).length;
-      return { spot, score: trees + 2 * wet + 3 * houses };
+      return { spot, score: trees + 2 * wet + 3 * houses + (inside && !within ? 1000 : 0) };
     }).sort((a, b) => a.score - b.score);
     const best = spots.find(({ spot }) => !sim.inArena(spot) && !sim.spotProblem(spot, 'stable', me) && sim.canGetTo(me, spot));
     return best && { spot: best.spot, square };

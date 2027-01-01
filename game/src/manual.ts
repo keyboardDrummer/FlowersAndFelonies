@@ -244,6 +244,15 @@ import {
   KARMA_PER_COW,
 } from './sim/cattle';
 import {
+  COINS_PER_WOLF,
+  HOWL_RANGE,
+  WOLF_GRIP,
+  WOLF_HELPERS,
+  WOLVES_EVERY,
+  WOLVES_FIRST,
+  WOLVES_STAY,
+} from './sim/wolves';
+import {
   COINS_PER_CROWN,
   CROWN_DASH,
   CROWN_GLINT_EVERY,
@@ -373,6 +382,7 @@ function sneakTimeline(): string {
 const GAME_TYPES: [GameType, string, string][] = [
   ['soloSafe', 'Solo, safe', 'flower hunt, pigeon shoot'],
   ['cooperativeSafe', 'Cooperative, safe', 'keep-up, herding, cattle drives'],
+  ['cooperativeSafe', 'Cooperative, dangerous', 'wolves'],
   ['competitiveSafe', 'Competitive, safe', 'golf, mushrooms'],
   ['competitiveRisky', 'Competitive, risky', 'pickpocketing: what a thief takes; bringing crates of goods to another town; telekleptomania: what the coin magnet steals'],
   ['competitiveDangerous', 'Competitive, dangerous', 'devil, angel and nobility quests, duels'],
@@ -424,6 +434,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li>${iconTag('mushroom')}Mushroom: only while you are close to it. Remember where it grows</li>
         <li>${iconTag('deer')}Deer: only while you can see them</li>
         <li>${iconTag('cow')}Cattle: only those within ${COW_SIGHT} m, or in your binoculars</li>
+        <li>${iconTag('wolf')}Wolves that you can see</li>
         <li>${iconTag('crate')}Crates of goods: at the towns that have some to trade, and any that lies on the ground close to you</li>
         <li>${iconTag('pigeon')}Pigeon shoot: where a flock of pigeons is now</li>
         <li>${iconTag('magnet')}Telekleptomania: where the coin magnet lies, or where it was taken or last glinted, fading as that gets older</li>
@@ -649,6 +660,18 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <li><b>Do not kill them.</b> Arrows and blades kill cows, and that costs you <b>karma</b>: ${KARMA_PER_COW} coins a cow, or all you have. Nobody gets those, and the cows around it bolt.</li>
         <li>Cows that nobody has pushed for a few seconds go on where they were going.</li>
         <li><b>AI players</b> who see the herd say so in the chat of their guild. The others leave their games, gather around the herd and drive it to the stable by their town, or the nearest one. They press on too close, and lose many cows: half a herd is a good day for them. If you say in the guild chat that there is a herd, or blow the horn, they come to you.</li>
+      </ul>
+      <h4 data-at="wolves">${iconTag('wolf')}Wolves</h4>
+      <p>In some zones wolves live, and a <b>stable</b> draws them: without one you never see any. The first pack comes ${WOLVES_FIRST / 60} minutes after it was built, and another about every ${WOLVES_EVERY / 60} minutes. They howl first: everyone within ${HOWL_RANGE} m hears where they are going.
+      They tear the stable down, and go for anyone they meet on the way. After ${WOLVES_STAY / 60} minutes they give up. Every wolf you kill pays ${COINS_PER_WOLF} coins to <b>everyone</b> alive within ${WOLF_HELPERS} m of it.</p>
+      <ul>
+        <li><b>Stay together.</b> A wolf that reaches you gets you by the throat: you cannot do a thing, and in ${WOLF_GRIP} s you are dead. Only someone else can save you, by hitting that wolf with anything at all.</li>
+        <li><b>One blow kills a wolf</b>, and so does an arrow. You cannot hurt whoever it has hold of. A <b>stone</b> from your slingshot makes it let go and run off for a moment, but soon it is back, and then it minds stones no more.</li>
+        <li>A raised <b>shield</b> keeps them off.</li>
+        <li>They are faster than you, even when you sprint. So do not run from them: run to someone, or behind a wall.</li>
+        <li><b>Walls stop them.</b> No wolf climbs a wall, and none dares to go through a gate, not even an open one. Around a closed ring of walls they prowl until they give up. But it has to be closed: they find every gap, and the stable has to be inside. Cattle that you drive up to the wall next to the stable are home too.</li>
+        <li>A <b>watchtower</b> sees them coming over the trees, and its horn tells your guild.</li>
+        <li><b>AI players</b> who hear them come to help when they can, and buy a weapon first if there is a shop near. They do not build walls: that is up to you.</li>
       </ul>
       <h4 data-at="pigeons">${iconTag('pigeon')}Pigeon shoot</h4>
       <ol>
@@ -1156,6 +1179,7 @@ export const MANUAL_SECTIONS: { id: string; title: string; html: () => string }[
         <tr><td>A deer killed, to everyone around it each</td><td class="pts">+${COINS_PER_DEER}</td></tr>
         <tr><th>Cattle drive</th><th></th></tr>
         <tr><td>A cow brought home, shared by everyone who drove the herd</td><td class="pts">+${COINS_PER_COW}</td></tr>
+        <tr><td>A wolf killed, for everyone alive within ${WOLF_HELPERS} m</td><td class="pts">+${COINS_PER_WOLF}</td></tr>
         <tr><td>Kill a cow: bad karma</td><td class="pts">−${KARMA_PER_COW}</td></tr>
         <tr><th>Pigeon shoot</th><th></th></tr>
         <tr><td>Hit a pigeon sitting in a tree</td><td class="pts">+${COINS_PER_PIGEON}</td></tr>

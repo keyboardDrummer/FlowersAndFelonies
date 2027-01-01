@@ -22,7 +22,7 @@ const NECK = new THREE.Vector3(0, 1.12, 0.72);
 /** The coats, by cow. */
 const COATS = [0x8a4b27, 0xf2ece0, 0x3a2a22, 0xb5733c, 0x6d3a20].map((c) => new THREE.Color(c));
 
-function part(geo: THREE.BufferGeometry, color: number, at: [number, number, number], size: [number, number, number] = [1, 1, 1], turn: [number, number, number] = [0, 0, 0]): THREE.BufferGeometry {
+export function part(geo: THREE.BufferGeometry, color: number, at: [number, number, number], size: [number, number, number] = [1, 1, 1], turn: [number, number, number] = [0, 0, 0]): THREE.BufferGeometry {
   const g = geo.index ? geo.toNonIndexed() : geo.clone();
   g.deleteAttribute('uv');
   g.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(...at), new THREE.Quaternion().setFromEuler(new THREE.Euler(...turn)), new THREE.Vector3(...size)));

@@ -150,6 +150,13 @@ export const PLAYTESTS: Playtest[] = [
     help: 'Two towns with crates of goods on their squares, a road between them, and bots around who trade and rob. Take a crate (E) from the square next to you and bring it to the other town: the line at the top says what it pays. Or get on the wagon there (X), load several (E) and drive. A bandit with an axe waits along the way. Your slingshot makes anyone with a crate drop it.',
   },
   {
+    id: 'wolves',
+    label: 'Wolf attack',
+    help: 'Your town has a stable, and the wolves have heard. You have a sword, a slingshot (1) and coins for walls, and six AI players live here: some with a weapon. The first pack comes after half a minute, and then again and again. Stay together: one blow kills a wolf, but a wolf that gets hold of you kills you in a few seconds, unless a friend hits it. A sling stone is enough to make it let go. Or hold K to put a wall around the town: wolves cannot get through, nor through a gate.',
+    // (Where AI players do not go for each other.)
+    zone: 'start',
+  },
+  {
     id: 'walls',
     label: 'Town walls',
     help: 'Your town has walls and a gate, but for a gap in front of you. To close it, press Z, then O, point at the gap and hold F or the mouse button while you walk along it. Bots come in through the gate to shop. After a minute a devil with a sword comes for your shops: press E at your gate to close it to strangers, and it has to break the gate first.',
@@ -263,6 +270,8 @@ function setUp(id: string, sim: Sim, opts: PlaytestOptions): PlaytestRun {
       return shackTest(sim, opts);
     case 'roads':
       return roadTest(sim, opts);
+    case 'wolves':
+      return wolfTest(sim, opts);
     case 'walls':
       return wallTest(sim, opts);
     case 'contracts':
@@ -426,6 +435,70 @@ function cattleTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
         sim.startDrove(0, first);
         first = past();
       }
+      ai.update(dt);
+    },
+  };
+}
+
+// ---- wolves ---------------------------------------------------------------------
+
+/** The first pack comes after this long, and the next this long after the last has gone (seconds). */
+const PACK_FIRST = 30;
+const PACK_AGAIN = 40;
+
+/** Your town with a stable inside the ring of its walls to be, some who live there, and wolves that come for it again and again. */
+function wolfTest(sim: Sim, opts: PlaytestOptions): PlaytestRun {
+  const w = sim.world;
+  const rng = new Rng(seedFrom(sim));
+  const ai = new AIDirector(sim, seedFrom(sim));
+  // (Nothing else to play here: no deer either, or the ones with a weapon go after those.)
+  for (const list of [sim.ranges, sim.pigeons, sim.fields, sim.golfCourses, sim.crowns, sim.deer]) list.length = 0;
+  sim.herdCount = 0;
+  // Where the walls have the most room.
+  let at = w.findLand(rng, w.middleOf(0), 0, 80);
+  let most = -1;
+  for (let k = 0; k < 150 && most < 1; k++) {
+    const c = w.findLand(rng, w.middleOf(0), 0, 100);
+    if (sim.spotProblem(c, 'town')) continue;
+    const ring = ringGaps(c, [], []);
+    const room = ring.filter((o) => !sim.wallSpotProblem(o)).length / ring.length;
+    if (room > most) [at, most] = [c, room];
+  }
+  const me = sim.addPlayer({ name: opts.humanName, color: 0xffc83d, skills: opts.humanSkills, isHuman: true, pos: onMap(add(at, v(0, 6))), tag: opts.humanTag ?? undefined });
+  me.coins = 3000;
+  me.item = me.carried = 'sword';
+  sim.placeShack('town', at, 0, me);
+  const put = (kind: 'stable' | 'melee' | 'ranged', near: number, far: number) => {
+    let spot = at;
+    for (let k = 0; k < 400 && (k === 0 || sim.spotProblem(spot, kind)); k++) spot = w.findLand(rng, at, near, far);
+    return sim.placeShack(kind, spot, heading(sub(at, spot)), me);
+  };
+  const first = put('stable', 11, 17);
+  put('melee', SQUARE - 1, SQUARE + 2);
+  put('ranged', SQUARE - 1, SQUARE + 2);
+  for (const [i, b] of botProfiles(6).entries()) {
+    const p = sim.addPlayer({ name: b.name, color: b.color, skills: b.skills, pos: w.findLand(rng, at, 4, 14) });
+    p.coins = 300;
+    if (i % 2) p.item = p.carried = i % 4 === 1 ? 'sword' : 'bow';
+    ai.add(p, { ...b.personality, ...BOT_TYPES.socialite, teamwork: 1 });
+  }
+  let next = sim.time + PACK_FIRST;
+  let builds = 0;
+  return {
+    me,
+    look: heading(sub(first.pos, me.pos)),
+    step: (dt) => {
+      const stable = sim.shacks.find((s) => s.kind === 'stable');
+      // A new one comes for a stable that they brought down.
+      if (!stable) {
+        builds ||= sim.time + 15;
+        if (sim.time >= builds) {
+          put('stable', 11, 17);
+          builds = 0;
+        }
+      }
+      if (sim.wolfPacks.length) next = sim.time + PACK_AGAIN;
+      else if (stable && sim.time >= next) sim.startWolves(stable, undefined, 8);
       ai.update(dt);
     },
   };

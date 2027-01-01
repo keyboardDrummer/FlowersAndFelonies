@@ -193,7 +193,7 @@ export function parseSave(text: string): WorldSave {
  * What belongs together: if a save lacks part of it, or something in it, all of it stays as in a new game. `own` is what players
  * made or have: that is never thrown away, only what no longer exists (see MENDS).
  */
-const GROUPS: Record<ListName, 'own' | 'arenas' | 'cattle' | 'chats' | 'curses' | 'deer' | 'flowers' | 'golf' | 'loose' | 'storms' | 'totems'> = {
+const GROUPS: Record<ListName, 'own' | 'arenas' | 'cattle' | 'chats' | 'curses' | 'deer' | 'flowers' | 'golf' | 'loose' | 'storms' | 'totems' | 'wolves'> = {
   absent: 'own',
   arrows: 'loose',
   bikes: 'own',
@@ -224,6 +224,8 @@ const GROUPS: Record<ListName, 'own' | 'arenas' | 'cattle' | 'chats' | 'curses' 
   storms: 'storms',
   totems: 'totems',
   walls: 'own',
+  wolfPacks: 'wolves',
+  wolves: 'wolves',
   zeppelins: 'own',
 };
 type Group = (typeof GROUPS)[ListName];

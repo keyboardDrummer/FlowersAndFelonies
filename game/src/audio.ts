@@ -23,6 +23,8 @@ export type Sfx =
   | 'bikeCrash'
   | 'horn'
   | 'warHorn'
+  | 'howl'
+  | 'growl'
   | 'puncture'
   | 'zeppelinCrash'
   | 'pick'
@@ -601,6 +603,22 @@ export class Music {
           tone(45, d, 0.22, 'sawtooth', 0.06);
           for (const n of [52, 59]) tone(n, d + 0.16, d ? 1.3 : 0.5, 'sawtooth', 0.06);
         });
+        break;
+      case 'howl':
+        // Three wolves, one after the other: up, a long hold, and down.
+        [[57, 0, 1.9], [61, 0.7, 1.7], [54, 1.3, 2.2]].forEach(([n, at, dur]) => {
+          tone(n, at, 0.25, 'sine', 0.05);
+          tone(n + 5, at + 0.15, 0.3, 'sine', 0.08);
+          tone(n + 9, at + 0.3, dur, 'sine', 0.12);
+          tone(n + 9.15, at + 0.3, dur, 'triangle', 0.04);
+          tone(n + 6, at + dur * 0.75, dur * 0.5, 'sine', 0.06);
+        });
+        break;
+      case 'growl':
+        // Low and rough, and a snap of jaws.
+        for (const n of [33, 33.6, 40]) tone(n, 0, 0.7, 'sawtooth', 0.07);
+        this.noiseHit(t, 0.14, 0.6, 'bandpass', 420, this.sfxBus);
+        this.noiseHit(t + 0.05, 0.3, 0.05, 'highpass', 2600, this.sfxBus);
         break;
       case 'puncture':
         // An arrow through canvas, and air hissing out.

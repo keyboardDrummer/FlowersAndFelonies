@@ -17,6 +17,7 @@ import {
 import { shackBody } from '../shacks';
 import type { Sim } from '../sim';
 import { closestOn } from '../walls';
+import { prowls } from '../wolves';
 import {
   BASH_DELAY,
   BASH_RANGE,
@@ -147,7 +148,7 @@ export class CombatRules extends OnSim {
   }
 
   /**
-   * How far away a shot aimed this way should come down: at whoever, or whichever deer, is closest to the line of aim,
+   * How far away a shot aimed this way should come down: at whoever, or whichever deer or wolf, is closest to the line of aim,
    * otherwise at a shack on it.
    */
   aimDistance(this: Sim, me: Player, aim: number): number {
@@ -155,6 +156,7 @@ export class CombatRules extends OnSim {
     const targets = [
       ...this.players.filter((q) => q !== me && !q.ghost && !this.aloft(q) && this.canSeePlayer(me, q)),
       ...this.deer.filter((d) => alive(d) && this.canSeeDeer(me, d)),
+      ...this.wolves.filter((w) => prowls(w) && this.canSeeCow(me, w)),
     ];
     let best: number | undefined;
     let bestOff = 0.3;
@@ -203,7 +205,13 @@ export class CombatRules extends OnSim {
    */
   stun(this: Sim, q: Player, by: Player | undefined) {
     if (!this.canBeStunned(q)) return;
-    q.stunnedUntil = this.time + STUN_SECONDS;
+    this.pinDown(q, STUN_SECONDS);
+    this.log('stun', `${by ? by.name : 'Someone'} stunned ${q.name} with a stone`, 'info', by ? [by.id, q.id] : [q.id], q.pos);
+  }
+
+  /** For so long (seconds) q cannot move or act, and what they were doing breaks off. */
+  pinDown(this: Sim, q: Player, seconds: number) {
+    q.stunnedUntil = this.time + seconds;
     q.action = null;
     q.combo = null;
     q.ritual = null;
@@ -218,7 +226,6 @@ export class CombatRules extends OnSim {
     q.cover = null;
     q.glide = 0;
     if (!q.ride) q.vel = v(0, 0);
-    this.log('stun', `${by ? by.name : 'Someone'} stunned ${q.name} with a stone`, 'info', by ? [by.id, q.id] : [q.id], q.pos);
   }
 
   /** The shield goes up, if the hands are free for it. A swing under way is committed, so it comes first. */
@@ -391,7 +398,7 @@ export class CombatRules extends OnSim {
     const range = stats?.range ?? (step === 2 ? SWORD_FINISHER_RANGE : SWORD_RANGE);
     const arc = stats?.arc ?? (step === 2 ? SWORD_FINISHER_ARC : SWORD_ARC);
     for (const q of this.players) {
-      if (q === p || !this.canBeHit(q)) continue;
+      if (q === p || !this.canBeHit(q) || this.spared(q)) continue;
       const deck = this.shareRide(p, q) && this.onLookout(p) && this.onLookout(q);
       if (!deck && (this.shareRide(p, q) || this.aloft(q) || this.aloft(p))) continue;
       const d = dist(p.pos, q.pos);
@@ -409,6 +416,7 @@ export class CombatRules extends OnSim {
       if (d - DEER_LENGTH > range || d < (stats?.minRange ?? 0) || Math.abs(angleDiff(heading(sub(x.pos, p.pos)), p.facing)) > arc || this.wallBetween(p.pos, x.pos)) continue;
       this.killDeer(p, x);
     }
+    this.strikeWolves(p, range, arc, stats?.minRange);
     for (const c of this.cattle) if (this.blowReaches(p, c, p.facing, range, arc, stats?.minRange)) this.killCow(p, c);
     // A shack within reach takes one hit a strike. (It is too big to be inside a spear's point.)
     for (const s of [...this.shacks]) {
@@ -452,9 +460,10 @@ export class CombatRules extends OnSim {
         else if (this.shotNearPigeons(a)) gone = true;
         else if (this.shotHitsDeer(a, ground)) gone = true;
         else if (this.shotHitsCow(a, ground)) gone = true;
+        else if (this.shotHitsWolf(a, ground)) gone = true;
         else {
           for (const q of this.players) {
-            if (q.id === a.owner || !this.canBeHit(q) || dist(q.pos, a.pos) > ARROW_HIT_RADIUS) continue;
+            if (q.id === a.owner || !this.canBeHit(q) || this.spared(q) || dist(q.pos, a.pos) > ARROW_HIT_RADIUS) continue;
             const shooter = this.player(a.owner);
             if (shooter && this.shareRide(shooter, q)) continue;
             const feet = this.footing(q);
@@ -480,7 +489,7 @@ export class CombatRules extends OnSim {
     return ` (+${coins})`;
   }
 
-  kill(this: Sim, q: Player, by: Player | undefined, how: 'sword' | 'arrow' | 'lightning', weapon?: Weapon) {
+  kill(this: Sim, q: Player, by: Player | undefined, how: 'sword' | 'arrow' | 'lightning' | 'wolf', weapon?: Weapon) {
     if (q.bones) {
       this.smash(q, by);
       return;
@@ -539,10 +548,10 @@ export class CombatRules extends OnSim {
       const here = this.payAt(q.pos);
       bonus = this.rob(q, by, (revenged ? here.revenge : byDevil ? this.killLoot(q) : angel ? here.devil : 0) + bounty);
     }
-    const verb = how === 'sword' ? 'cut down' : how === 'arrow' ? 'shot' : 'struck';
+    const verb = how === 'sword' ? 'cut down' : how === 'arrow' ? 'shot' : how === 'wolf' ? 'killed' : 'struck';
     this.log(
       'kill',
-      `${by ? by.name : how === 'lightning' ? 'Lightning' : 'Someone'} ${verb} ${q.name}${bonus}${justice ? ': justice!' : revenged ? ': revenge!' : ''}. ${q.name} is a ghost now`,
+      `${by ? by.name : how === 'lightning' ? 'Lightning' : how === 'wolf' ? 'A wolf' : 'Someone'} ${verb} ${q.name}${bonus}${justice ? ': justice!' : revenged ? ': revenge!' : ''}. ${q.name} is a ghost now`,
       'bad',
       by ? [by.id, q.id] : [q.id],
       q.pos,

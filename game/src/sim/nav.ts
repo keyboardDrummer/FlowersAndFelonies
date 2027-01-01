@@ -238,6 +238,8 @@ export class WayField {
     to: Vec2,
     /** How far around it goes (steps). */
     reach = 400,
+    /** What walls there are (see WallNet.cells): it goes around those, and through no gate. Left out: as if there were none. */
+    built?: Int32Array | null,
   ) {
     const { sizeX: nx, sizeZ: nz } = world;
     const blocked = landBlocks(world);
@@ -249,7 +251,7 @@ export class WayField {
       for (const c of edge) {
         // (All around the map is the sea, so this never leaves it.)
         for (const nb of [c + 1, c - 1, c + nx, c - nx]) {
-          if (blocked[nb] || this.steps[nb] !== 0xffff) continue;
+          if (blocked[nb] || built?.[nb] || this.steps[nb] !== 0xffff) continue;
           this.steps[nb] = n;
           next.push(nb);
         }
