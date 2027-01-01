@@ -432,14 +432,14 @@ The same for each game (proposed, 2027-01-01). An empty cell is a game that is n
 <!-- zone-time -->
 | % | Meadows | Blooming Desert | Fire Jungle | Goldwood | Midland | Ashlands | Snowfields | Frost Canyons | Frozen Hell |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Flowers | 35 | 30 | 30 | 25 | 3 | 3 | 15 | 6 | 6 |
-| Pigeons | 15 | 10 | 10 | 15 | 2 | 2 | 15 | 9 | 9 |
-| Keep-up | 17 | 8 | 4 | 13 | 12 | 9 |  |  |  |
-| Herding | 18 | 7 | 3 | 12 | 12 | 8 |  |  |  |
+| Flowers | 35 | 30 | 30 | 20 | 3 | 3 | 5 | 6 | 6 |
+| Pigeons | 15 | 10 | 10 | 15 | 2 | 2 | 20 | 9 | 9 |
+| Keep-up | 17 | 8 | 4 | 12 | 12 | 9 |  |  |  |
+| Herding | 18 | 7 | 3 | 10 | 12 | 8 |  |  |  |
 | Bull chase | 10 |  |  |  |  |  |  |  |  |
 | Driving cattle | 5 | 5 | 3 |  | 6 | 5 |  |  |  |
-| Golf |  |  |  | 30 | 4 | 2 | 60 | 15 | 7 |
-| Mushrooms |  |  |  | 5 | 1 | 1 | 10 | 5 | 3 |
+| Golf |  |  |  | 35 | 4 | 2 | 62 | 15 | 7 |
+| Mushrooms |  |  |  | 8 | 1 | 1 | 13 | 5 | 3 |
 | Pickpocketing |  |  |  |  | 10 | 9 |  | 13 | 14 |
 | Telekleptomania |  |  |  |  | 5 | 5 |  | 7 | 5 |
 | Trade |  |  |  |  | 5 | 6 |  | 5 | 5 |
@@ -460,7 +460,7 @@ What is behind it:
 - In Frozen Hell devils (with guarding and defending) take twice the time of nobles and gangs, and the bone curse at most 1%: both decided.
 - Telekleptomania is small. Its magnet stays where it is (decided, 2027-01-01), and stealing three times as much did not make bots like it.
 - The Ashlands are about angels against devils, so those are the biggest games there after the wolves.
-- Flowers lean to cooperative and pigeons to competitive, so there are more flowers than pigeons in the cooperative zones, and not in the competitive ones.
+- Flowers and pigeons both lean to cooperative, flowers the most. So the cooperative zones have more flowers than pigeons, and the competitive ones more pigeons than flowers.
 - Bull chases are only in the Meadows, which have the only bulls.
 
 The scores of the games:
@@ -469,8 +469,8 @@ The scores of the games:
 | --- | --- | --- | --- |
 | Fighting wolves | 0 | 8 | Only others can free you, and you can die |
 | Keep-up, herding, bulls, cattle | 1 | 0 | Everyone who helps is paid |
-| Flowers | 4 | 0 | You pick for yourself, and there are often enough for everyone |
-| Pigeons | 6 | 0 | You shoot for yourself, but at the same pigeons as the others |
+| Flowers | 2 | 0 | You pick for yourself, but there are often enough for everyone |
+| Pigeons | 4 | 0 | You shoot for yourself, at the same pigeons as the others |
 | Golf | 8 | 0 | Fixed prizes, and the first takes the best |
 | Mushrooms | 9 | 0 | Only one player gets each |
 | Trade | 6 | 4 | Bringing crates is honest work, but you can be robbed |

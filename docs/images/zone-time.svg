@@ -74,12 +74,12 @@
 <text x="705.5" y="138.0" text-anchor="middle" fill="#fff" font-weight="600">60%</text>
 <rect x="828.0" y="122" width="160.0" height="22" rx="3" fill="#d5d8d2"/>
 <text x="908.0" y="138.0" text-anchor="middle" fill="#1b2a14" font-weight="600">40%</text>
-<rect x="585.0" y="166" width="99.3" height="22" rx="3" fill="#1f5fa8"/>
-<text x="634.6" y="182.0" text-anchor="middle" fill="#fff" font-weight="600">25%</text>
-<rect x="686.3" y="166" width="160.0" height="22" rx="3" fill="#d5d8d2"/>
-<text x="766.3" y="182.0" text-anchor="middle" fill="#1b2a14" font-weight="600">40%</text>
-<rect x="848.3" y="166" width="139.8" height="22" rx="3" fill="#d97a1c"/>
-<text x="918.1" y="182.0" text-anchor="middle" fill="#1b2a14" font-weight="600">35%</text>
+<rect x="585.0" y="166" width="87.1" height="22" rx="3" fill="#1f5fa8"/>
+<text x="628.5" y="182.0" text-anchor="middle" fill="#fff" font-weight="600">22%</text>
+<rect x="674.1" y="166" width="139.8" height="22" rx="3" fill="#d5d8d2"/>
+<text x="744.0" y="182.0" text-anchor="middle" fill="#1b2a14" font-weight="600">35%</text>
+<rect x="815.9" y="166" width="172.2" height="22" rx="3" fill="#d97a1c"/>
+<text x="901.9" y="182.0" text-anchor="middle" fill="#1b2a14" font-weight="600">43%</text>
 <rect x="585.0" y="196" width="160.0" height="22" rx="3" fill="#1f5fa8"/>
 <text x="665.0" y="212.0" text-anchor="middle" fill="#fff" font-weight="600">40%</text>
 <rect x="747.0" y="196" width="18.3" height="22" rx="3" fill="#d5d8d2"/>
@@ -92,10 +92,10 @@
 <text font-size="10" x="756.1" y="242.0" text-anchor="middle" fill="#1b2a14" font-weight="600">5%</text>
 <rect x="767.3" y="226" width="220.8" height="22" rx="3" fill="#d97a1c"/>
 <text x="877.6" y="242.0" text-anchor="middle" fill="#1b2a14" font-weight="600">55%</text>
-<rect x="585.0" y="270" width="119.5" height="22" rx="3" fill="#d5d8d2"/>
-<text x="644.8" y="286.0" text-anchor="middle" fill="#1b2a14" font-weight="600">30%</text>
-<rect x="706.5" y="270" width="281.5" height="22" rx="3" fill="#d97a1c"/>
-<text x="847.3" y="286.0" text-anchor="middle" fill="#1b2a14" font-weight="600">70%</text>
+<rect x="585.0" y="270" width="99.3" height="22" rx="3" fill="#d5d8d2"/>
+<text x="634.6" y="286.0" text-anchor="middle" fill="#1b2a14" font-weight="600">25%</text>
+<rect x="686.3" y="270" width="301.8" height="22" rx="3" fill="#d97a1c"/>
+<text x="837.1" y="286.0" text-anchor="middle" fill="#1b2a14" font-weight="600">75%</text>
 <rect x="585.0" y="300" width="58.8" height="22" rx="3" fill="#d5d8d2"/>
 <text x="614.4" y="316.0" text-anchor="middle" fill="#1b2a14" font-weight="600">15%</text>
 <rect x="645.8" y="300" width="342.3" height="22" rx="3" fill="#d97a1c"/>

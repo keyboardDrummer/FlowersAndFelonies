@@ -12,8 +12,8 @@ const DIR = new URL('../../docs/images/', import.meta.url);
 const GAMES = [
   ['Fighting wolves', 0, 8, 'r', 'Only others can free you, and you can die'],
   ['Keep-up, herding, bulls, cattle', 1, 0, 'u', 'Everyone who helps is paid'],
-  ['Flowers', 4, 0, 'u', 'You pick for yourself, and there are often enough for everyone'],
-  ['Pigeons', 6, 0, 'u', 'You shoot for yourself, but at the same pigeons as the others'],
+  ['Flowers', 2, 0, 'u', 'You pick for yourself, but there are often enough for everyone'],
+  ['Pigeons', 4, 0, 'u', 'You shoot for yourself, at the same pigeons as the others'],
   ['Golf', 8, 0, 'u', 'Fixed prizes, and the first takes the best'],
   ['Mushrooms', 9, 0, 'r', 'Only one player gets each'],
   ['Trade', 6, 4, 'r', 'Bringing crates is honest work, but you can be robbed'],
@@ -30,20 +30,20 @@ const GAMES = [
 ];
 /** Where a zone should be: name, competition and danger (from, to). */
 const ZONES = [
-  ['Meadows', [2, 3], [0, 0]], ['Blooming Desert', [2, 3], [3.7, 4.7]], ['Fire Jungle', [2, 3], [5, 6]],
+  ['Meadows', [1, 2], [0, 0]], ['Blooming Desert', [1, 2], [3.7, 4.7]], ['Fire Jungle', [1, 2], [5, 6]],
   ['Goldwood', [4.5, 5.5], [0, 0]], ['Midland', [4.5, 5.5], [3.7, 4.7]], ['Ashlands', [4.5, 5.5], [5, 6]],
   ['Snowfields', [7, 8], [0, 0]], ['Frost Canyons', [7, 8], [3.7, 4.7]], ['Frozen Hell', [7, 8], [5, 6]],
 ];
 /** The % of playing time each game should take in each zone (in the order above): name, its dot in GAMES, its parts in SPLITS, and the shares. */
 const TIME = [
-  ['Flowers', 'Flowers', 'Safe', 'Solo', [35, 30, 30, 25, 3, 3, 15, 6, 6]],
-  ['Pigeons', 'Pigeons', 'Safe', 'Solo', [15, 10, 10, 15, 2, 2, 15, 9, 9]],
-  ['Keep-up', 'Keep-up', 'Safe', 'Cooperative', [17, 8, 4, 13, 12, 9, 0, 0, 0]],
-  ['Herding', 'Keep-up', 'Safe', 'Cooperative', [18, 7, 3, 12, 12, 8, 0, 0, 0]],
+  ['Flowers', 'Flowers', 'Safe', 'Solo', [35, 30, 30, 20, 3, 3, 5, 6, 6]],
+  ['Pigeons', 'Pigeons', 'Safe', 'Solo', [15, 10, 10, 15, 2, 2, 20, 9, 9]],
+  ['Keep-up', 'Keep-up', 'Safe', 'Cooperative', [17, 8, 4, 12, 12, 9, 0, 0, 0]],
+  ['Herding', 'Keep-up', 'Safe', 'Cooperative', [18, 7, 3, 10, 12, 8, 0, 0, 0]],
   ['Bull chase', 'Keep-up', 'Safe', 'Cooperative', [10, 0, 0, 0, 0, 0, 0, 0, 0]],
   ['Driving cattle', 'Keep-up', 'Safe', 'Cooperative', [5, 5, 3, 0, 6, 5, 0, 0, 0]],
-  ['Golf', 'Golf', 'Safe', 'Competitive', [0, 0, 0, 30, 4, 2, 60, 15, 7]],
-  ['Mushrooms', 'Mushrooms', 'Safe', 'Competitive', [0, 0, 0, 5, 1, 1, 10, 5, 3]],
+  ['Golf', 'Golf', 'Safe', 'Competitive', [0, 0, 0, 35, 4, 2, 62, 15, 7]],
+  ['Mushrooms', 'Mushrooms', 'Safe', 'Competitive', [0, 0, 0, 8, 1, 1, 13, 5, 3]],
   ['Pickpocketing', 'Pickpocketing', 'Risky', 'Competitive', [0, 0, 0, 0, 10, 9, 0, 13, 14]],
   ['Telekleptomania', 'Telekleptomania', 'Risky', 'Competitive', [0, 0, 0, 0, 5, 5, 0, 7, 5]],
   ['Trade', 'Trade', 'Risky', 'Competitive', [0, 0, 0, 0, 5, 6, 0, 5, 5]],
@@ -88,7 +88,8 @@ function scatter() {
   for (const [name, c, d, side] of GAMES) {
     const X = x(c), Y = y(d);
     out.push(`<circle cx="${X.toFixed(1)}" cy="${Y.toFixed(1)}" r="7" fill="${DOT}" stroke="#fff" stroke-width="2"/>`);
-    out.push(side === 'u' ? text(c === 1 ? X - 75 : X, Y - (d ? 14 : 19), name, c === 1 ? 'start' : 'middle') : text(X + (side === 'r' ? 13 : -13), Y + 5, name, side === 'r' ? 'start' : 'end'));
+    if (c === 1) out.push(`<path d="M${X.toFixed(1)} ${(Y - 9).toFixed(1)}v-28" stroke="${DOT}"/>`); // Its name is above that of the flowers.
+    out.push(side === 'u' ? text(c === 1 ? X - 7 : X, Y - (d ? 14 : c === 1 ? 42 : 19), name, c === 1 ? 'start' : 'middle') : text(X + (side === 'r' ? 13 : -13), Y + 5, name, side === 'r' ? 'start' : 'end'));
   }
   const behind = [];
   for (const z of zones) {
