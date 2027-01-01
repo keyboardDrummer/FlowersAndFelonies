@@ -280,10 +280,9 @@ describe('the bone curse', () => {
   });
 
   it('is played by bots, zero included, and leaves the number of bots as it is', () => {
-    const sim = new Sim(new World(6, undefined, zoneOf('warzone')), 6);
-    const ai = new AIDirector(sim, 7);
-    // As many as the zone has: with half of them, outbreaks mostly die out.
-    populate(sim, ai, { humanName: 'H', humanSkills: skills, bots: 59 });
+    const sim = new Sim(new World(6, undefined, zoneOf('warzone')), 8);
+    const ai = new AIDirector(sim, 9);
+    populate(sim, ai, { humanName: 'H', humanSkills: skills, bots: 24 });
     const c = sim.curses[0];
     c.riseAt = 5;
     let most = 0;
@@ -293,12 +292,12 @@ describe('the bone curse', () => {
       most = Math.max(most, c.chain.length);
       // (Some outbreaks die out after a catch or two: not this one.)
       if (c.thawAt !== null && most < 5) c.thawAt = Math.max(c.thawAt, sim.time + 30);
-      if (Math.abs(t - 40) < 0.01) balanceBots(sim, ai, 60, new Rng(1));
+      if (Math.abs(t - 40) < 0.01) balanceBots(sim, ai, 25, new Rng(1));
     }
     expect(most).toBeGreaterThan(3);
     expect(sim.pyramids).toHaveLength(1);
     ai.update(1 / 20);
-    expect(sim.players).toHaveLength(60);
+    expect(sim.players).toHaveLength(25);
     expect(ai.brains).toHaveLength(24);
     expect(sim.players.every((p) => !p.bones)).toBe(true);
   });

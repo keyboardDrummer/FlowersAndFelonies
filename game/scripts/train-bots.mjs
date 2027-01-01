@@ -7,8 +7,8 @@
  * result. Then, on maps it did not train on, half of the bots play with the trained likings and half with those of the code, and
  * each seed is played twice, with the halves swapped.
  *
- * Usage: npm run train:bots [-- zones, comma separated]   (default: start,average,warzone: one set of likings for all of them)
- *   ROUNDS=6; GAMES=12: games a zone in each round; TEST=6: test maps a zone; JOBS=8: games at a time; SEED=1000: the first map
+ * Usage: npm run train:bots [-- zones, comma separated]   (default: all nine; one set of likings for all of them)
+ *   ROUNDS=6; GAMES=5: games a zone in each round; TEST=3: test maps a zone; JOBS=8: games at a time; SEED=1000: the first map
  *   FROM='{"ball":1.5}': start from these multipliers; with ROUNDS=0 it only tests them
  * Coins count after what others take, and without what is spent.
  */
@@ -105,8 +105,8 @@ function normal(random) {
 }
 
 async function main() {
-  const zones = (process.argv[2] ?? 'start,average,warzone').split(',');
-  const [rounds, games, test, jobs, first] = [['ROUNDS', 6], ['GAMES', 12], ['TEST', 6], ['JOBS', 8], ['SEED', 1000]].map(([k, d]) => Number(process.env[k] ?? d));
+  const chosen = process.argv[2]?.split(',');
+  const [rounds, games, test, jobs, first] = [['ROUNDS', 6], ['GAMES', 5], ['TEST', 3], ['JOBS', 8], ['SEED', 1000]].map(([k, d]) => Number(process.env[k] ?? d));
   const { rolldown } = await import('rolldown');
   const dir = mkdtempSync(join(tmpdir(), 'train-bots-'));
   const entry = join(dir, 'entry.ts');
@@ -114,7 +114,8 @@ async function main() {
   writeFileSync(entry, ['ai', 'roster', 'sim', 'world', 'zones'].map((f) => `export * from ${src(f)};`).join('\n'));
   const bundle = join(dir, 'sim.mjs');
   await (await rolldown({ input: entry, logLevel: 'silent' })).write({ file: bundle, format: 'esm' });
-  const { PREFERENCE } = await import(pathToFileURL(bundle).href);
+  const { PREFERENCE, ZONES } = await import(pathToFileURL(bundle).href);
+  const zones = chosen ?? ZONES.map((z) => z.id);
   const keys = Object.keys(PREFERENCE);
   const workers = Array.from({ length: jobs }, () => fork(self, [bundle]));
   const run = async (queue) => {

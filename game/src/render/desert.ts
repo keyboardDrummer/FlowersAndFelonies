@@ -1,5 +1,5 @@
 /**
- * What grows in a zone with a desert (ZoneLook.desert). To the rules nothing is different: every tree and bush stands
+ * What grows in the zones with a desert (ZoneLook.desert). To the rules nothing is different: every tree and bush stands
  * where it stood and is as big, so pigeons sit on top of them (see World.perchSpot) and bushes hide as much as anywhere.
  *
  * The groves are oases: acacias in one, palms in the next, on ground that is green around them. The lone trees of the open
@@ -9,9 +9,12 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Rng } from '../sim/math';
 import type { Boulder, Tree, World } from '../sim/world';
+import { byPlace } from './tiles';
 import type { ZoneLook } from './zoneLooks';
 
 export type DesertLook = NonNullable<ZoneLook['desert']>;
+/** The colours of a plant: all of a desert's, or those of the palms in a jungle. */
+export type PlantColors = Partial<DesertLook> & Pick<DesertLook, 'palm' | 'palmBark'>;
 export type Plant = 'acacia' | 'palm' | 'cactus';
 
 /** How far the ground is green around a tree of a grove. */
@@ -61,28 +64,33 @@ const CROWNS: Record<Plant, number[][]> = {
 /** Gathers the plants of the desert, to draw all of a kind at once. */
 export class DesertPlants {
   private readonly at: Record<Plant, THREE.Matrix4[]> = { acacia: [], palm: [], cactus: [] };
+  /** The colours of each: two zones with a desert may be in different seasons. */
+  private readonly looks: Record<Plant, PlantColors[]> = { acacia: [], palm: [], cactus: [] };
   private readonly rng = new Rng(53);
 
-  constructor(private readonly look: DesertLook) {}
-
   /** Plants a tree on ground this high, and gives the spheres that fill its crown (for the camera, which stays out of them). */
-  add(plant: Plant, t: Tree, y: number): { c: THREE.Vector3; r: number }[] {
+  add(plant: Plant, t: Tree, y: number, look: PlantColors): { c: THREE.Vector3; r: number }[] {
     const turn = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, this.rng.range(0, Math.PI * 2), 0));
     const m = new THREE.Matrix4().compose(new THREE.Vector3(t.pos.x, y, t.pos.z), turn, new THREE.Vector3(t.height, t.height, t.height));
     this.at[plant].push(m);
+    this.looks[plant].push(look);
     return CROWNS[plant].map(([cx, cy, cz, r]) => ({ c: new THREE.Vector3(cx, cy, cz).applyMatrix4(m), r: r * t.height }));
   }
 
   meshes(): THREE.InstancedMesh[] {
     const { acacia, palm, cactus } = this.at;
-    const l = this.look;
+    const each = (plant: Plant, pick: (l: PlantColors) => number[] | undefined) =>
+      this.looks[plant].map((l, i) => {
+        const colors = pick(l) ?? [0xffffff];
+        return colors[(i * 7 + (i >> 2)) % colors.length];
+      });
     return [
-      ...instances(acaciaWood(), acacia, [l.bark]),
-      ...instances(acaciaCrown(), acacia, l.acacia),
-      ...instances(palmWood(), palm, [l.palmBark]),
-      ...instances(palmFronds(), palm, l.palm, THREE.DoubleSide),
-      ...instances(cactusBody(), cactus, l.cactus),
-      ...instances(cactusFlowers(), cactus, l.cactusFlower),
+      ...instances(acaciaWood(), acacia, each('acacia', (l) => [l.bark ?? 0])),
+      ...instances(acaciaCrown(), acacia, each('acacia', (l) => l.acacia)),
+      ...instances(palmWood(), palm, each('palm', (l) => [l.palmBark])),
+      ...instances(palmFronds(), palm, each('palm', (l) => l.palm), THREE.DoubleSide),
+      ...instances(cactusBody(), cactus, each('cactus', (l) => l.cactus)),
+      ...instances(cactusFlowers(), cactus, each('cactus', (l) => l.cactusFlower)),
     ];
   }
 }
@@ -103,21 +111,24 @@ export function pillars(boulders: Boulder[], ground: (b: Boulder) => number, col
   const layers = pillarLayers();
   return colors.flatMap((c, i) => {
     const mine = layers.filter((_, k) => k % colors.length === i);
-    return mine.length ? instances(merge(mine), places, [c]) : [];
+    return mine.length ? instances(merge(mine), places, places.map(() => c)) : [];
   });
 }
 
+/** All things of one shape, each in its own colour; in groups by place, so that only those close by are drawn. */
 function instances(geo: THREE.BufferGeometry, places: THREE.Matrix4[], colors: number[], side: THREE.Side = THREE.FrontSide): THREE.InstancedMesh[] {
-  if (!places.length) return [];
-  const mesh = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true, side }), places.length);
+  const mat = new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true, side });
   const c = new THREE.Color();
-  places.forEach((m, i) => {
-    mesh.setMatrixAt(i, m);
-    mesh.setColorAt(i, c.set(colors[(i * 7 + (i >> 2)) % colors.length]));
+  return byPlace(places).map((group) => {
+    const mesh = new THREE.InstancedMesh(geo, mat, group.length);
+    group.forEach((i, k) => {
+      mesh.setMatrixAt(k, places[i]);
+      mesh.setColorAt(k, c.set(colors[i]));
+    });
+    mesh.castShadow = mesh.receiveShadow = true;
+    mesh.computeBoundingSphere();
+    return mesh;
   });
-  mesh.castShadow = mesh.receiveShadow = true;
-  mesh.computeBoundingSphere();
-  return [mesh];
 }
 
 // ---- the shapes: all of a plant 1 m high, scaled to the height of its tree ------------

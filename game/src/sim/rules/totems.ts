@@ -109,6 +109,33 @@ export class TotemMemory {
   }
 }
 
+/** Totems by place: those in each square of CELL meters, in the order they have in the list. Made anew at most once a step. */
+interface TotemIndex {
+  time: number;
+  count: number;
+  cells: Map<number, number[]>;
+  /** Those where people may get together for a quest (see BotBrain.gathers). */
+  quests: Totem[];
+}
+const CELL = 8;
+const cellOf = (x: number, z: number) => Math.floor(x / CELL) * 65536 + Math.floor(z / CELL);
+const indexes = new WeakMap<Sim, TotemIndex>();
+
+function indexOf(sim: Sim): TotemIndex {
+  let index = indexes.get(sim);
+  if (index && index.time === sim.time && index.count === sim.totems.length) return index;
+  index = { time: sim.time, count: sim.totems.length, cells: new Map(), quests: [] };
+  sim.totems.forEach((t, i) => {
+    const key = cellOf(t.pos.x, t.pos.z);
+    const cell = index!.cells.get(key);
+    if (cell) cell.push(i);
+    else index!.cells.set(key, [i]);
+    if (t.kind === 'survival' || t.kind === 'devil') index!.quests.push(t);
+  });
+  indexes.set(sim, index);
+  return index;
+}
+
 export class TotemRules extends OnSim {
   static readonly lists = {
     totems: 'shared',
@@ -149,6 +176,23 @@ export class TotemRules extends OnSim {
         this.totems.push({ id: this.nextTotemId++, kind: 'judge', pos: this.findTotemSpot(undefined, judgeRng, region), readyAt: 0, charges: 1 });
       }
     }
+  }
+
+  /** The totems within r of a spot, in the order they have in the list. (A big world has hundreds, and every bot looks where it walks.) */
+  totemsNear(this: Sim, p: Vec2, r: number): Totem[] {
+    const { cells } = indexOf(this);
+    const found: number[] = [];
+    for (let x = Math.floor((p.x - r) / CELL); x * CELL <= p.x + r; x++) {
+      for (let z = Math.floor((p.z - r) / CELL); z * CELL <= p.z + r; z++) {
+        for (const i of cells.get(x * 65536 + z) ?? []) if (this.totems[i] && within(this.totems[i].pos, p, r)) found.push(i);
+      }
+    }
+    return found.sort((a, b) => a - b).map((i) => this.totems[i]);
+  }
+
+  /** The devil and nobility totems: where people get together for a quest. */
+  questTotems(this: Sim): readonly Totem[] {
+    return indexOf(this).quests;
   }
 
   /** Whether this game has totems of any of these kinds at all (they may be away for a moment). */

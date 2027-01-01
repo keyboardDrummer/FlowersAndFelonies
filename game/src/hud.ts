@@ -54,6 +54,7 @@ import {
   TotemMemory,
 } from './sim/sim';
 import { EMOTES } from './sim/emotes';
+import { MEAT_SECONDS, running } from './sim/bull';
 import { MUSHROOM_PICK_TIME } from './sim/mushrooms';
 import { CROWN_GLINT_EVERY, CROWN_VEIL } from './sim/crown';
 import { alive } from './sim/herding';
@@ -94,7 +95,7 @@ import {
 } from './mapIcons';
 import { priceText } from './shopkeeping';
 import { villages } from './sim/shops';
-import { ballPrompt } from './crystalBall';
+import { mapTablePrompt } from './mapTable';
 import { upkeepPrompt } from './waypoint';
 import { weaponSpec } from './sim/weapons';
 import { ZEPPELIN_HP } from './sim/zeppelin';
@@ -102,6 +103,7 @@ import { ROAD_HALF_WIDTH } from './sim/roads';
 import { RoadPlan } from './roadPlan';
 import {
   isShop,
+  MARK_SECONDS,
   seenByGhosts,
   Shack,
   shackCost,
@@ -166,6 +168,8 @@ const MAP_LEGEND: [IconId, string][] = [
   ['mushroom', 'mushroom close to you'],
   ['deer', 'deer you can see'],
   ['cow', 'cattle you can see'],
+  ['bull', 'bull you can see'],
+  ['meat', 'meat of a bull'],
   ['crate', 'crates of goods to trade'],
   ['storm', 'storm'],
   ['contract', 'contract to take'],
@@ -784,13 +788,13 @@ export class Hud {
       prompt = this.shopOpen() ? '' : sim.shopAt(me) ? '<kbd>E</kbd>: open the market' : `<kbd>E</kbd>: see what the ${shackName(sim.shackAt(me)!.kind)} sells${sim.shackAt(me)!.price === 1 ? '' : ` <small>(${priceText(sim.shackAt(me)!.price)})</small>`}`;
     else if (sim.monumentAt(me) && !sim.servable(me))
       prompt = this.shopOpen() ? '' : `<kbd>E</kbd>: read ${sim.monumentAt(me)!.owner === me.id ? 'your' : `${escapeHtml(sim.monumentAt(me)!.ownerName)}'s`} monument`;
-    else if (sim.ballAt(me) && !sim.servable(me)) prompt = this.shopOpen() || me.scrying !== undefined ? '' : ballPrompt(sim, sim.ballAt(me)!, me);
+    else if (sim.mapTableAt(me) && !sim.servable(me)) prompt = this.shopOpen() || me.readingMap !== undefined ? '' : mapTablePrompt(sim, sim.mapTableAt(me)!, me);
     else if (sim.waypointBy(me) && !sim.servable(me))
       prompt = this.shopOpen() ? '' : upkeepPrompt(sim, sim.waypointBy(me)!, me);
     else if (squarePrompt(sim, me) && !sim.servable(me)) prompt = this.shopOpen() ? '' : squarePrompt(sim, me);
     else if (reviverPrompt(sim, me) && !sim.servable(me)) prompt = this.shopOpen() ? '' : reviverPrompt(sim, me);
     else if (sim.servable(me)) prompt = '<kbd>E</kbd>: get a ball · <kbd>Space</kbd>: jump into it';
-    else if (me.pickTarget !== null) prompt = 'Picking…';
+    else if (me.pickTarget !== null) prompt = sim.cutsMeat(me) ? 'Cutting meat…' : 'Picking…';
     else if (townGate && sim.gateToTurn(me)) {
       this.gate = townGate.id;
       this.more = { page: 'walls', at: 'gates' };
@@ -799,6 +803,7 @@ export class Hud {
       this.more = { page: 'walls', at: 'gates' };
       prompt = `<span class="warn">Closed gate: only for ${escapeHtml(sim.squareOf(townGate.center)?.town ?? 'the town')}</span>`;
     }
+    else if (sim.meatBy(me)) prompt = `Hold <kbd>E</kbd> for ${MEAT_SECONDS} s: cut a piece of meat, <b>+${sim.payAt(me.pos).meat}</b>`;
     else if (sim.pickableMushroom(me)) prompt = `Hold <kbd>E</kbd> for ${MUSHROOM_PICK_TIME} s: pick the mushroom, <b>+${this.pickedMushroomPay()}</b>`;
     else if (sim.growingFlowers().some((f) => sim.canSee(me, f) && dist(f.pos, me.pos) <= 1.6))
       prompt = 'Hold <kbd>E</kbd>: pick';
@@ -886,8 +891,8 @@ export class Hud {
     }
 
     this.drawMinimap();
-    // The whole map: in a crystal ball, or with Tab in debug mode.
-    this.setBigMap(me.scrying !== undefined || (this.tabHeld && this.view.debug));
+    // The whole map: on a map table, or with Tab in debug mode.
+    this.setBigMap(me.readingMap !== undefined || (this.tabHeld && this.view.debug));
     if (this.bigMapOpen) this.drawBigMap();
   }
 
@@ -895,7 +900,7 @@ export class Hud {
     if (open === this.bigMapOpen) return;
     this.bigMapOpen = open;
     $('bigmap-wrap').style.display = open ? 'flex' : 'none';
-    $('map-note').innerHTML = this.me.scrying !== undefined ? 'You look into the crystal ball: <kbd>E</kbd>, <kbd>Esc</kbd> or walking away ends it' : 'Debug mode: everything there is';
+    $('map-note').innerHTML = this.me.readingMap !== undefined ? 'You look at the map table: <kbd>E</kbd>, <kbd>Esc</kbd> or walking away ends it' : 'Debug mode: everything there is';
   }
 
   /** The whole map, north up, sized to fill the screen. */
@@ -903,9 +908,53 @@ export class Hud {
     const c = this.bigMap;
     const size = Math.floor(Math.min(window.innerWidth, window.innerHeight) * 0.9 * Math.min(2, window.devicePixelRatio || 1));
     if (c.width !== size) c.width = c.height = size;
-    // It is a square as high as the world: a whole world of one zone, and of a mixed world (longer east-west) the part around you.
     this.drawMap(c, this.mapMiddle(), 0, this.sim.world.halfZ, 1.8 * (size / 900), this.view.debug);
     this.nameVillages(c, 1.8 * (size / 900));
+    this.drawMarks(c, 1.8 * (size / 900));
+  }
+
+  /** On a map table: who and what was spotted from a watchtower of its town, where that was, fainter the longer ago. */
+  private drawMarks(c: HTMLCanvasElement, k: number) {
+    const { sim, me } = this;
+    const table = sim.shacks.find((s) => s.id === me.readingMap);
+    if (!table) return;
+    const ctx = c.getContext('2d')!;
+    const s = c.width / (sim.world.halfZ * 2);
+    const middle = this.mapMiddle();
+    ctx.textAlign = 'center';
+    ctx.lineJoin = 'round';
+    ctx.font = `bold ${8 * k}px system-ui, sans-serif`;
+    // (Players on top.)
+    for (const m of sim.marksOn(table).sort((a, b) => +(a.kind === 'player') - +(b.kind === 'player'))) {
+      const x = c.width / 2 + (m.pos.x - middle) * s;
+      const y = c.width / 2 + m.pos.z * s;
+      ctx.globalAlpha = Math.max(0.25, 1 - (sim.time - m.at) / MARK_SECONDS);
+      if (m.kind !== 'player') {
+        const icon = m.kind === 'totem' ? m.totem! : m.kind;
+        const [color, size] = m.kind === 'totem' ? [TOTEM_COLORS[m.totem!], 0.95] : m.kind === 'flower' ? [hex(m.color!), 0.6] : [ICON_COLORS[m.kind], m.kind === 'bull' ? 1 : m.kind === 'cow' || m.kind === 'meat' ? 0.55 : 0.75];
+        drawIcon(ctx, ICONS[icon], x, y, size * k, color);
+        continue;
+      }
+      const q = sim.player(m.of);
+      if (!q || q === me) continue;
+      const color = hex(m.bones ? BONE_COLOR : q.color);
+      ctx.fillStyle = color;
+      ctx.strokeStyle = '#fff';
+      ctx.lineWidth = 1.5 * k;
+      ctx.beginPath();
+      ctx.arc(x, y, 4 * k, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      // (No name gives away who a skeleton is.)
+      if (!m.bones) {
+        ctx.strokeStyle = 'rgba(0, 0, 0, 0.75)';
+        ctx.lineWidth = 2.5 * k;
+        ctx.fillStyle = '#fff';
+        ctx.strokeText(q.name, x, y - 7 * k);
+        ctx.fillText(q.name, x, y - 7 * k);
+      }
+    }
+    ctx.globalAlpha = 1;
   }
 
   /** What the whole map has in its middle (east-west): you, but it does not go past the edges of the world. */
@@ -1080,12 +1129,11 @@ export class Hud {
   private announceZone() {
     const w = this.sim.world;
     if (!w.mixed || this.zoneShown < 0) return;
-    const mix = w.mixAt(this.me.pos.x);
+    const mix = w.mixAt(this.me.pos);
     if (mix.length > 1) return;
     if (mix[0].strip === this.zoneShown) return;
     const was = w.strips[this.zoneShown];
     this.zoneShown = mix[0].strip;
-    // Two strips of the same zone are no news.
     if (w.strips[this.zoneShown].id !== was.id) this.welcome();
   }
 
@@ -1196,7 +1244,7 @@ export class Hud {
         const x = i - w.halfX;
         const z = j - w.halfZ;
         const k = (j * w.sizeX + i) * 4;
-        const colors = w.mixed ? mapColorsAt(w, x) : map.map;
+        const colors = w.mixed ? mapColorsAt(w, { x, z }) : map.map;
         if (w.isWater({ x, z })) {
           if (w.waterName({ x, z }) !== 'sea') img.data.set([...colors.water, 255], k);
           continue;
@@ -1246,7 +1294,7 @@ export class Hud {
 
   /**
    * Terrain, game spots, totems, flowers you can see and yourself, around (cx, cz). Marks are scaled by k. Where other players are
-   * is not on the map, whatever you know about them, nor in a crystal ball: only in debug mode. `all`: also what you cannot see, or
+   * is not on the map, whatever you know about them, nor on a map table (but see drawMarks): only in debug mode. `all`: also what you cannot see, or
    * could not as a ghost or alive.
    */
   private drawMap(c: HTMLCanvasElement, cx: number, cz: number, range: number, k: number, all = false) {
@@ -1260,10 +1308,14 @@ export class Hud {
     const tx = (x: number) => size / 2 + (x - cx) * s;
     const tz = (z: number) => size / 2 + (z - cz) * s;
     ctx.clearRect(0, 0, size, size);
+    // What is around the land: of each square, as far as it goes on its side of the world.
     w.strips.forEach((zone, k) => {
-      const from = k ? tx(w.middleOf(k).x - w.stripWidth / 2) : 0;
+      const m = w.middleOf(k);
+      const half = w.stripWidth / 2;
+      const from = (c: number, whole: number, to: (c: number) => number) => (c - half <= -whole ? 0 : Math.max(0, to(c - half)));
+      const [x, z] = [from(m.x, w.halfX, tx), from(m.z, w.halfZ, tz)];
       ctx.fillStyle = edgeColor(zone);
-      if (from < size) ctx.fillRect(Math.max(0, from), 0, size, size);
+      if (x < size && z < size) ctx.fillRect(x, z, size, size);
     });
     ctx.drawImage(this.terrain(), tx(-w.halfX), tz(-w.halfZ), w.sizeX * s, w.sizeZ * s);
 
@@ -1512,6 +1564,14 @@ export class Hud {
     for (const c of sim.cattle) {
       if (c.state === 'dead' || !(this.view.debug || sim.noticesCow(me, c))) continue;
       drawIcon(ctx, ICONS.cow, tx(c.pos.x), tz(c.pos.z), 0.55 * k, ICON_COLORS.cow);
+    }
+    for (const b of sim.bulls) {
+      if (!running(b) || !(this.view.debug || sim.noticesCow(me, b))) continue;
+      drawIcon(ctx, ICONS.bull, tx(b.pos.x), tz(b.pos.z), k, ICON_COLORS.bull);
+    }
+    for (const m of sim.meats) {
+      if (!this.view.debug && dist(me.pos, m.pos) > 45) continue;
+      drawIcon(ctx, ICONS.meat, tx(m.pos.x), tz(m.pos.z), 0.55 * k, ICON_COLORS.meat);
     }
     for (const f of sim.growingFlowers()) {
       if (!all && !sim.canSee(me, f)) continue;

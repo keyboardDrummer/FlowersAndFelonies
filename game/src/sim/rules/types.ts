@@ -16,7 +16,7 @@ import { BuildOrder } from '../shacks';
 import { SeekKind, Skills } from '../skills';
 import { Weapon } from '../weapons';
 import { VehicleKind } from './bikes';
-import type { ScryOrder } from './crystalBalls';
+import type { MapOrder } from './mapTables';
 import type { GolfShot } from './golf';
 
 export type Cover = 'bush' | 'tree';
@@ -87,9 +87,9 @@ export interface PlayerInput {
   arm?: Weapon;
   /** Pressed this tick, at a shop of your own: ask this many times the usual prices (see shops.ts). */
   setPrice?: number;
-  /** Pressed this tick, at a crystal ball: pay for a look into it, end that look, or (at your own) set what one costs. */
-  scry?: ScryOrder;
-  stopScry?: true;
+  /** Pressed this tick, at a map table: pay for a look, end that look, or (at your own) set what one costs. */
+  readMap?: MapOrder;
+  stopMap?: true;
   setFee?: number;
   /** Say this to the guild; and found, join or leave one (see guilds.ts). */
   say?: string;
@@ -249,15 +249,15 @@ export interface Player {
   boots: Boot;
   /** When the bought boots wear out (sim time); 0 in plain shoes. */
   bootsUntil: number;
-  /** On skates: the speed picked up by going straight, 0 (slower than walking) to 1 (top speed), and the way they last went. */
+  /** The speed picked up, on a road on skates or by going straight in seven-league boots: 0 (slower than walking) to 1 (top speed). And the way they last went. */
   glide: number;
   glideDir: number;
   /** On a bike or a zeppelin, or getting on or off one. */
   ride: Ride | null;
   /** The crate (id) they carry to another town, if any: it takes both hands (see crates.ts). */
   crate: number | null;
-  /** The crystal ball (id) they look into, if any: they see the whole map (see crystalBalls.ts). */
-  scrying?: number;
+  /** The map table (id) they look at, if any: they see the whole map (see mapTables.ts). */
+  readingMap?: number;
   /** The storm (id) they fly a kite at, if any. */
   kite: number | null;
   /** What is in hand: what they carry, a duel's sword (lent to the empty-handed), the slingshot (carrying nothing else), or nothing (a ghost). */
@@ -318,6 +318,10 @@ export type EventType =
   | 'pick'
   | 'mushroom'
   | 'mushroomBurst'
+  | 'meat'
+  | 'bullDown'
+  | 'bullGone'
+  | 'bullHit'
   | 'cattle'
   | 'karma'
   | 'deer'
@@ -378,7 +382,7 @@ export type EventType =
   | 'golfTee'
   | 'donate'
   | 'horn'
-  | 'scry'
+  | 'readMap'
   | 'upkeep'
   | 'upkeepBack'
   | 'upkeepLow'

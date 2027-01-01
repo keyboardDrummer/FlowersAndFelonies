@@ -12,7 +12,7 @@ import * as THREE from 'three';
 import { Rng } from '../sim/math';
 import { SEA, STREAM_HALF_WIDTH, World } from '../sim/world';
 import type { StreamKind } from '../sim/zones';
-import { lookOf } from './zoneLooks';
+import { blendColor, layerAt } from './zoneLooks';
 
 /** How far the bottom lies below the lowest edge of any canyon in the world: they are all this deep or deeper. */
 const DEPTH = 11;
@@ -21,6 +21,8 @@ const MAX_LEDGE = 1.15;
 /** The rock, layer by layer, over and over. */
 const LAYERS = [0xc8683a, 0xe0975a, 0xa84e30, 0xd67f48, 0xefbf85, 0xb85a34];
 const FLOOR = 0xd9a066;
+/** Hardly any edge of a canyon is higher than this. */
+const HIGHEST = 30;
 /** How much of its light is left at the bottom. */
 const DARKEST = 0.3;
 
@@ -56,11 +58,12 @@ export const hasCanyons = (w: World) => w.strips.some((z) => z.streams === 'cany
 
 /**
  * Cuts the canyons out of the land (a grid of one point per meter, see WorldView.buildTerrain), and gives their walls and bottom.
- * The land's other attributes (normals, colours) are blended at the new points along the edge.
+ * The land's other attributes (normals, colours) are blended at the new points along the edge. `ends`: also the walls where a canyon
+ * ends at a zone without; if the land comes in pieces, with one of them.
  */
-export function cutCanyons(w: World, land: THREE.BufferGeometry): THREE.Mesh {
+export function cutCanyons(w: World, land: THREE.BufferGeometry, ends = true): THREE.Mesh {
   const { walls, floor } = cut(land, (x, z) => nearSide(w, x, z), (x) => isCanyon(w, x));
-  for (const b of borders(w)) {
+  for (const b of ends ? borders(w) : []) {
     for (const { z0, z1 } of b.open) {
       const end = (z: number): Edge => ({ x: b.x, y: w.terrainAt(b.x, z), z, inX: b.side, inZ: 0 });
       walls.push([end(z0), end(z1)]);
@@ -89,20 +92,19 @@ function steps(a: number, b: number, before: boolean, after: boolean): number[] 
 
 /** The far side of the canyon around the zones that have one: the desert there, and the wall below it. */
 export function farSide(w: World): THREE.Mesh[] {
-  const look = lookOf(w.strips.find((z) => z.streams === 'canyon')!);
-  const sand = new THREE.Color(look.grass);
-  const layers = (look.desert?.layers ?? []).map((l) => new THREE.Color(l));
-  const rock = new THREE.Color(look.rock);
-  const last = w.strips.length - 1;
+  const sand = new THREE.Color();
+  const layer = new THREE.Color();
+  const rock = new THREE.Color();
+  const last = w.columns - 1;
   const zs = steps(-w.halfZ, w.halfZ, true, true);
   const walls: [Edge, Edge][] = [];
   const floor: number[][] = [];
   const out: THREE.Mesh[] = [];
   const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
   const c = new THREE.Color();
-  w.strips.forEach((zone, k) => {
-    if (zone.streams !== 'canyon') return;
-    const middle = w.middleOf(k).x;
+  for (let k = 0; k <= last; k++) {
+    if (w.columnStreams(k) !== 'canyon') continue;
+    const middle = w.columnMiddle(k);
     const xs = steps(middle - w.stripWidth / 2, middle + w.stripWidth / 2, k === 0, k === last);
     const at: number[] = [];
     const colors: number[] = [];
@@ -117,9 +119,11 @@ export function farSide(w: World): THREE.Mesh[] {
         const [x, z] = [xs[i], zs[j]];
         const y = beyondHeight(w, x, z);
         at.push(x, y, z);
-        c.copy(sand);
-        if (y > 2.5 && layers.length) c.lerp(layers[Math.floor(y / 0.9) % layers.length], 0.5 * Math.min(1, (y - 2.5) / 2));
-        c.lerp(rock, 0.85 * Math.exp(-Math.max(0, beyond(w, x, z)) / 1.2));
+        // (As the land across from it, whatever the season there.)
+        const near = { x: Math.max(-w.halfX, Math.min(w.halfX, x)), z: Math.max(-w.halfZ, Math.min(w.halfZ, z)) };
+        c.copy(blendColor(w, near, (l) => l.grass, sand));
+        if (y > 2.5) c.lerp(blendColor(w, near, (l) => layerAt(l, y), layer), 0.5 * Math.min(1, (y - 2.5) / 2));
+        c.lerp(blendColor(w, near, (l) => l.rock, rock), 0.85 * Math.exp(-Math.max(0, beyond(w, x, z)) / 1.2));
         colors.push(c.r, c.g, c.b);
       }
       return n;
@@ -140,7 +144,7 @@ export function farSide(w: World): THREE.Mesh[] {
     walls.push(...part.walls);
     floor.push(...part.floor);
     out.push(new THREE.Mesh(geo, mat));
-  });
+  }
   // Beside a zone with a sea it ends there in a cliff.
   for (const b of borders(w)) {
     const end = (z: number): Edge => ({ x: b.x, y: beyondHeight(w, b.x, z), z, inX: -b.side, inZ: 0 });
@@ -245,7 +249,8 @@ function bottomOf(w: World): number {
 
 /** The walls below the edges, in layers, with the bottom. */
 function rockMesh(walls: [Edge, Edge][], floor: number[][], bottom: number): THREE.Mesh {
-  const highest = walls.reduce((most, [a, b]) => Math.max(most, a.y, b.y), bottom) + 0.1;
+  // (The same height to start from every time, so that the layers run on from one piece of land to the next.)
+  const highest = walls.reduce((most, [a, b]) => Math.max(most, a.y, b.y), HIGHEST) + 0.1;
   const rng = new Rng(51);
   const layers: Layer[] = [];
   for (let top = highest, k = 0; top > bottom; k++) {
@@ -326,8 +331,8 @@ interface Piece {
 function borders(w: World): Border[] {
   const out: Border[] = [];
   if (!w.mixed) return out;
-  for (let k = 0; k < w.strips.length - 1; k++) {
-    const x = w.middleOf(k).x + w.stripWidth / 2;
+  for (let k = 0; k < w.columns - 1; k++) {
+    const x = w.columnMiddle(k) + w.stripWidth / 2;
     const [west, east] = [w.streamKindAt(x - 0.5), w.streamKindAt(x + 0.5)];
     if ((west === 'canyon') === (east === 'canyon')) continue;
     const side = east === 'canyon' ? 1 : -1;

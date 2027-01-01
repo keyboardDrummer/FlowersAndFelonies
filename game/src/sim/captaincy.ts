@@ -159,7 +159,7 @@ export class GuildCaptains {
       const near = (at: Vec2) => within(town.pos, at, HOME_RANGE);
       const seen = sim.players.filter((q) => q !== me && !q.ghost && q.quest?.kind === 'devil' && near(q.pos) && sim.canSeePlayer(me, q));
       if (seen.length >= CALL_FOR) return { town, pos: seen[0].pos, count: seen.length };
-      const flare = sim.flares.find((f) => near(f.from) && !sim.herdAt(f.pos)); // (cattle is no danger)
+      const flare = sim.flares.find((f) => near(f.from) && !sim.herdAt(f.pos) && !sim.bullNear(f.pos)); // (cattle is no danger, nor is a bull)
       if (flare) return { town, pos: flare.pos, count: 0 };
     }
     return undefined;

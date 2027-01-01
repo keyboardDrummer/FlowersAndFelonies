@@ -13,22 +13,40 @@ small, .small { color: #56644d; font-size: 12px; }
 #menu label { display: inline-flex; gap: 8px; align-items: center; margin-right: 18px; }
 #menu input, #menu select { font: inherit; padding: 4px 6px; border: 1px solid #bbb; border-radius: 6px; }
 #menu { transition: background 0.3s; }
-#menu[data-zone=start] { background: linear-gradient(#9edcff, #8fd05a); }
-#menu[data-zone=average] { background: linear-gradient(#f6d9ae, #b3603a); }
-#menu[data-zone=warzone] { background: linear-gradient(#9db8de, #dce8f5 70%, #ff7a2a 92%, #b52a0c); }
-#menu[data-zone=mixed] { background: linear-gradient(90deg, #c98048, #8fd05a 35%, #c98048 65%, #9db8de 90%, #ff7a2a); }
-#zones { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin: 10px 0 14px; }
-#menu #zones .zone { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; margin: 0; padding: 10px; border-radius: 10px; border: 3px solid transparent; background-origin: border-box; cursor: pointer; font-size: 13px; line-height: 1.35; }
+#menu[data-zone=start] { background: linear-gradient(#c9efff, #b5e68c 82%, #45b4e6); }
+#menu[data-zone=goldwood] { background: linear-gradient(#f6e3b0, #e9a95a 82%, #4a92b8); }
+#menu[data-zone=snowfields] { background: linear-gradient(#eaf6ff, #cfe3f4 82%, #7fd0ee); }
+#menu[data-zone=oasis] { background: linear-gradient(#d9f0f4, #f0cf98 82%, #b3603a); }
+#menu[data-zone=average] { background: linear-gradient(#fbe7c6, #e6a573 82%, #a84e30); }
+#menu[data-zone=frostcanyons] { background: linear-gradient(#f4f6fb, #e6cfc6 82%, #a84e30); }
+#menu[data-zone=jungle] { background: linear-gradient(#bfe0ae, #5fa24c 82%, #ff6a20); }
+#menu[data-zone=ashlands] { background: linear-gradient(#dcc0a8, #a08872 82%, #ff6a20); }
+#menu[data-zone=warzone] { background: linear-gradient(#e6f1ff, #b4cfea 82%, #ff6a20); }
+#menu[data-zone=mixed] { background: linear-gradient(45deg, #8fd05a, #e6a573 50%, #b4cfea 85%, #ff7a2a); }
+#zones { margin: 10px 0 14px; }
+#zones .grid { display: grid; grid-template-columns: auto repeat(3, minmax(0, 1fr)); grid-template-rows: auto repeat(3, 1fr); gap: 6px; margin-bottom: 6px; }
+#zones .grid small { text-align: center; align-self: end; font-weight: bold; opacity: 0.75; }
+#zones .grid small.play { writing-mode: vertical-rl; transform: rotate(180deg); align-self: center; }
+#menu #zones .zone { display: flex; align-items: center; justify-content: center; min-height: 62px; margin: 0; padding: 6px 6px 12px; border-radius: 10px; border: 3px solid transparent; background-origin: border-box; cursor: pointer; text-align: center; line-height: 1.2; }
+#menu #zones .zone.mixed { min-height: 40px; padding-bottom: 6px; }
 #zones .zone input { position: absolute; opacity: 0; pointer-events: none; }
-#zones .zone b { font-size: 16px; }
-#zones .zone em { margin-top: auto; font-weight: bold; font-style: normal; }
+#zones .zone b { font-size: 15px; }
 #menu #zones .zone:has(input:checked) { border-color: #b43c78; }
 #zones .zone:has(input:focus-visible) { outline: 2px solid #1c4e80; outline-offset: 2px; }
-#zones .start { background: linear-gradient(#d6f1ff, #cdeeb0); color: #22401c; }
-#zones .average { background: linear-gradient(#fbe7c6, #e6a573); color: #4a2410; }
-#zones .warzone { background: linear-gradient(#e6f1ff, #b4cfea 78%, #ff9a50); color: #1d2c44; }
-#zones .mixed { background: linear-gradient(90deg, #e9bd78, #cdeeb0 35%, #e9bd78 65%, #b4cfea); color: #2a1a0c; }
-@media (max-width: 560px) { #zones { grid-template-columns: 1fr; } }
+@media (max-width: 560px) { #menu #zones .zone { padding: 4px 2px 10px; } #zones .zone b { font-size: 13px; } #zones .grid small { font-size: 11px; } }
+#zone-about { min-height: 5.6em; margin: 8px 0 0; font-size: 14px; line-height: 1.4; }
+#zone-about em { font-style: normal; font-weight: bold; }
+/* (The stripe is what is in the streams there: water, a canyon or lava.) */
+#zones .start { background: linear-gradient(#c9efff, #b5e68c 88%, #45b4e6 88%); color: #1d3a18; }
+#zones .goldwood { background: linear-gradient(#f6e3b0, #e9a95a 88%, #4a92b8 88%); color: #46240c; }
+#zones .snowfields { background: linear-gradient(#eaf6ff, #cfe3f4 88%, #7fd0ee 88%); color: #1d3348; }
+#zones .oasis { background: linear-gradient(#d9f0f4, #f0cf98 88%, #b3603a 88%); color: #43320e; }
+#zones .average { background: linear-gradient(#fbe7c6, #e6a573 88%, #a84e30 88%); color: #4a2410; }
+#zones .frostcanyons { background: linear-gradient(#f4f6fb, #e6cfc6 88%, #a84e30 88%); color: #46231a; }
+#zones .jungle { background: linear-gradient(#bfe0ae, #5fa24c 88%, #ff6a20 88%); color: #12300f; }
+#zones .ashlands { background: linear-gradient(#dcc0a8, #a08872 88%, #ff6a20 88%); color: #2c1a12; }
+#zones .warzone { background: linear-gradient(#e6f1ff, #b4cfea 88%, #ff6a20 88%); color: #1d2c44; }
+#zones .mixed { background: linear-gradient(45deg, #b5e68c, #e6a573 50%, #b4cfea 85%, #ff9a50); color: #2a1a0c; }
 #menu h3 { margin: 18px 0 8px; }
 #menu .row { margin: 14px 0 6px; }
 .skill { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 6px 0; border-bottom: 1px solid #eee; }
@@ -351,19 +369,19 @@ small, .small { color: #56644d; font-size: 12px; }
 #waypoint button small { display: block; font-weight: normal; font-size: 11px; color: #fff; }
 #waypoint button:disabled { background: #ccc; border-color: #ccc; color: #777; cursor: default; }
 
-/* A crystal ball: a look at the map, and its price. */
-#crystal { display: none; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(400px, calc(100vw - 32px)); max-height: 88vh; overflow: auto; box-sizing: border-box; background: rgba(255,253,246,0.97); border: 3px solid #4b2a8c; border-radius: 16px; padding: 12px 18px 8px; box-shadow: 0 10px 40px rgba(50,20,90,0.35); pointer-events: auto; z-index: 20; animation: slide-in 0.2s ease-out; }
-#crystal .head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
-#crystal h2 { margin: 0; color: #4b2a8c; font-size: 20px; overflow-wrap: anywhere; }
-#crystal .coins { color: #b47d00; font-size: 16px; white-space: nowrap; }
-#crystal p { margin: 8px 0; }
-#crystal .small { font-size: 12px; color: #6b6b5a; }
-#crystal .row { display: flex; gap: 6px; }
-#crystal button { flex: 1; font: inherit; font-weight: bold; white-space: nowrap; cursor: pointer; padding: 6px 4px; border: 1px solid #4b2a8c; border-radius: 8px; background: #fff; color: #4b2a8c; }
-#crystal .buy { background: #4b2a8c; color: #fff; }
-#crystal button:disabled { background: #ccc; border-color: #ccc; color: #777; cursor: default; }
+/* A map table: a look at the map, and its price. */
+#map-table { display: none; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(400px, calc(100vw - 32px)); max-height: 88vh; overflow: auto; box-sizing: border-box; background: rgba(255,253,246,0.97); border: 3px solid #7a4a22; border-radius: 16px; padding: 12px 18px 8px; box-shadow: 0 10px 40px rgba(70,45,15,0.35); pointer-events: auto; z-index: 20; animation: slide-in 0.2s ease-out; }
+#map-table .head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+#map-table h2 { margin: 0; color: #7a4a22; font-size: 20px; overflow-wrap: anywhere; }
+#map-table .coins { color: #b47d00; font-size: 16px; white-space: nowrap; }
+#map-table p { margin: 8px 0; }
+#map-table .small { font-size: 12px; color: #6b6b5a; }
+#map-table .row { display: flex; gap: 6px; }
+#map-table button { flex: 1; font: inherit; font-weight: bold; white-space: nowrap; cursor: pointer; padding: 6px 4px; border: 1px solid #7a4a22; border-radius: 8px; background: #fff; color: #7a4a22; }
+#map-table .buy { background: #7a4a22; color: #fff; }
+#map-table button:disabled { background: #ccc; border-color: #ccc; color: #777; cursor: default; }
 /* A revival totem of your own: who may use it, and its price. */
-#reviver { display: none; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(400px, calc(100vw - 32px)); max-height: 88vh; overflow: auto; box-sizing: border-box; background: rgba(255,253,246,0.97); border: 3px solid #1c7486; border-radius: 16px; padding: 12px 18px 8px; box-shadow: 0 10px 40px rgba(50,20,90,0.35); pointer-events: auto; z-index: 20; animation: slide-in 0.2s ease-out; }
+#reviver { display: none; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(400px, calc(100vw - 32px)); max-height: 88vh; overflow: auto; box-sizing: border-box; background: rgba(255,253,246,0.97); border: 3px solid #1c7486; border-radius: 16px; padding: 12px 18px 8px; box-shadow: 0 10px 40px rgba(70,45,15,0.35); pointer-events: auto; z-index: 20; animation: slide-in 0.2s ease-out; }
 #reviver .head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
 #reviver h2 { margin: 0; color: #1c7486; font-size: 20px; overflow-wrap: anywhere; }
 #reviver .coins { color: #b47d00; font-size: 16px; white-space: nowrap; }

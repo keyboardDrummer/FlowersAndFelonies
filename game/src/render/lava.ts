@@ -3,7 +3,7 @@
  * look: to the rules it is a stream like any other (see World.blocked), and it burns nobody.
  */
 import * as THREE from 'three';
-import { Rng } from '../sim/math';
+import { Rng, Vec2 } from '../sim/math';
 import { Stream, STREAM_HALF_WIDTH, World } from '../sim/world';
 import type { StreamKind } from '../sim/zones';
 import { falls } from './canyon';
@@ -15,9 +15,9 @@ export const SURFACE_HALF_WIDTH = STREAM_HALF_WIDTH + 0.8;
 const NOISE_LENGTH = 14;
 const SPARKS_PER_POINT = 3;
 
-/** How hot the lava is at x: near a border with a zone that has water, it cools down. (A canyon does not cool it.) */
-function heat(w: World, x: number): number {
-  const mix = looksAt(w, x).filter((m) => m.zone.streams !== 'canyon');
+/** How hot the lava is at a spot: near a border with a zone that has water, it cools down. (A canyon does not cool it.) */
+function heat(w: World, p: Vec2): number {
+  const mix = looksAt(w, p).filter((m) => m.zone.streams !== 'canyon');
   const all = mix.reduce((sum, m) => sum + m.weight, 0);
   return mix.reduce((sum, m) => sum + (m.look.lava ? m.weight : 0), 0) / (all || 1);
 }
@@ -38,7 +38,7 @@ export class Lava {
           // (Down in v is downstream: that is the way the shader makes it flow.)
           if (i) along -= Math.hypot(p.x - part.points[i - 1].x, p.z - part.points[i - 1].z) / NOISE_LENGTH;
           uv.push(0, along, (2 * SURFACE_HALF_WIDTH) / NOISE_LENGTH, along);
-          const share = heat(w, p.x);
+          const share = heat(w, p);
           hotness.push(share, share);
         });
         geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
@@ -120,7 +120,7 @@ export class Lava {
     const palette = [0xff7a2a, 0xffb04a, 0xff5a1a].map((c) => new THREE.Color(c));
     for (const s of w.streams) {
       s.points.forEach((p, i) => {
-        if (w.streamKindAt(p.x) !== 'lava' || heat(w, p.x) < 0.75) return;
+        if (w.streamKindAt(p.x) !== 'lava' || heat(w, p) < 0.75) return;
         for (let k = 0; k < SPARKS_PER_POINT; k++) {
           at.push(p.x + rng.range(-2.2, 2.2), s.waterY[i], p.z + rng.range(-2.2, 2.2));
           palette[rng.int(0, palette.length)].toArray(colors, colors.length);
@@ -210,13 +210,12 @@ export function keepKind(w: World, geo: THREE.BufferGeometry, kind: StreamKind):
   for (let i = 0; i < flat.getAttribute('position').count; i += 3) {
     let rest = [corner(i), corner(i + 1), corner(i + 2)];
     const xs = rest.map((p) => p[xAt]);
-    const strip = (x: number) => w.stripAt({ x, z: 0 });
-    for (let k = strip(Math.min(...xs)); k <= strip(Math.max(...xs)); k++) {
+    for (let k = w.columnAt(Math.min(...xs)); k <= w.columnAt(Math.max(...xs)); k++) {
       // (Nothing is cut off at the ends of the world.)
-      const border = k === w.strips.length - 1 ? Infinity : w.middleOf(k).x + w.stripWidth / 2;
+      const border = k === w.columns - 1 ? Infinity : w.columnMiddle(k) + w.stripWidth / 2;
       const poly = side(rest, border, -1);
       rest = side(rest, border, 1);
-      if (poly.length < 3 || w.streamKindAt(w.middleOf(k).x) !== kind) continue;
+      if (poly.length < 3 || w.columnStreams(k) !== kind) continue;
       for (let c = 2; c < poly.length; c++) {
         for (const p of [poly[0], poly[c - 1], poly[c]]) out.forEach((list, a) => list.push(...p.slice(offset[a], offset[a] + sizes[a])));
       }

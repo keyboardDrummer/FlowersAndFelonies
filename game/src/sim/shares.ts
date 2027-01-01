@@ -6,7 +6,7 @@
 export const INCOMES = [
   { id: 'games', name: 'Games', blurb: 'flowers, mushrooms, pigeons, deer, cattle, golf, keep-up, lightning glass' },
   { id: 'trade', name: 'Trade', blurb: 'crates sold in another town' },
-  { id: 'buildings', name: 'Buildings', blurb: 'what your shops, hovels, crystal balls and revival totems earn' },
+  { id: 'buildings', name: 'Buildings', blurb: 'what your shops, hovels, map tables and revival totems earn' },
   { id: 'contracts', name: 'Contracts', blurb: 'the pay for contracts you took' },
   { id: 'loot', name: 'Loot', blurb: 'from stealing, killing, duels and wrecking' },
 ] as const;
@@ -14,7 +14,7 @@ export const EXPENSES = [
   { id: 'building', name: 'Building', blurb: 'shops, towns, hovels, walls, roads and the like' },
   { id: 'upkeep', name: 'Upkeep', blurb: 'of shops, hovels, walls and waypoints' },
   { id: 'gear', name: 'Gear', blurb: 'weapons, boots, vehicles and fences' },
-  { id: 'fees', name: 'Fees', blurb: 'crystal balls, and coming back to life' },
+  { id: 'fees', name: 'Fees', blurb: 'map tables, and coming back to life' },
   { id: 'hiring', name: 'Hiring', blurb: 'contracts you make for others' },
   { id: 'market', name: 'Market', blurb: 'clothes, accessories and songs' },
   { id: 'monuments', name: 'Monuments', blurb: 'and decorations' },

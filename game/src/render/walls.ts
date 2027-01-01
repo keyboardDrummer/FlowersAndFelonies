@@ -36,7 +36,6 @@ const IRON = new THREE.Color(0x35383f);
 /** The banner over a gate: open for everyone, or only for the people of the town. */
 const BANNER = { open: new THREE.Color(0x4fae4a), town: new THREE.Color(0xc8452f) };
 /** The stone of each zone. */
-const STONE: Record<string, number> = { start: 0xb4ada0, average: 0xcfa676, warzone: 0x7c8794 };
 
 const unit = new THREE.BoxGeometry(1, 1, 1);
 const stoneMat = new THREE.MeshLambertMaterial();
@@ -75,7 +74,7 @@ export class WallView {
   constructor(
     scene: THREE.Scene,
     private readonly ground: (p: Vec2) => number,
-    private readonly zoneAt: (p: Vec2) => string,
+    private readonly stoneAt: (p: Vec2) => number,
   ) {
     this.stone = new Batch(scene, stoneMat);
     this.wood = new Batch(scene, woodMat);
@@ -99,7 +98,7 @@ export class WallView {
       });
       this.gates = seen.filter((w) => w.gate);
       const color = new THREE.Color();
-      const draw = (batch: Batch, some: WallPiece[]) => batch.draw(some.flatMap((w) => this.blocks(w, color.setHex(STONE[this.zoneAt(w.center)] ?? STONE.start))));
+      const draw = (batch: Batch, some: WallPiece[]) => batch.draw(some.flatMap((w) => this.blocks(w, color.setHex(this.stoneAt(w.center)))));
       draw(this.stone, seen.filter((w) => !this.seeThrough.has(w.id)));
       draw(this.glass, seen.filter((w) => this.seeThrough.has(w.id)));
     }

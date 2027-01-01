@@ -28,13 +28,13 @@ import {
 } from './math';
 import { ROAD_MAX, type RoadOption } from './roads';
 import {
-  BALL_COST,
-  BOT_BALL_FEE,
+  BOT_MAP_FEE,
   BUILD_DIST,
   BuildOrder,
   HOVELS_HOME,
   isShop,
   isWaypoint,
+  MAP_TABLE_COST,
   Shack,
   SHACK_COST,
   SHACK_RANGE,
@@ -52,7 +52,6 @@ import {
   PRICE_STEP,
   priceMin,
   townAt,
-  VILLAGE_LINK,
   VILLAGE_SHOPS,
 } from './shops';
 import type { Player, PlayerInput, Sim } from './sim';
@@ -139,17 +138,15 @@ const CORNER = 0.33;
 const SHOP_STREET = 2.5;
 /** So many ways to turn a square it thinks of. */
 const TURNS = 18;
-/** A crystal ball stands this far from the middle (meters): it takes no place where a shop could stand. */
+/** A map table stands this far from the middle (meters): it takes no place where a shop could stand. */
 const BALL_OUT = 12;
 
 /** Shops of a kind keep this far apart (meters), as far as bots are concerned. */
 const SAME_KIND = 95;
 /** A new village needs room for at least this many shops. */
 const ROOM = 4;
-/** A founder looks at this many places, this far from the middle of a game (meters). */
-export const SITES = 10;
-export const SITE_NEAR = 16;
-export const SITE_FAR = 32;
+/** A founder looks at this many places for a new town. */
+const SITES = 20;
 /**
  * Where devils go out in packs a shop sells this many times what `takings` says: whoever dies there needs a weapon and boots again.
  * (Measured: 2.4 times, with 6 shops. Without this, bots thought that two out of three places for a shop would not pay.)
@@ -158,13 +155,13 @@ const WAR_SALES = 2;
 /** How long a keeper expects a shop to stand (minutes). */
 const LIFE = 10;
 /**
- * A place where other shops stand is this many times as good: customers come by for those too, and it makes a village. However many
- * there are: if each counted, the biggest village would draw every next shop, and small ones would stay a shop alone.
+ * Whether a shop is worth building where others stand: it is this many times as good there, as customers come by for those too. However many
+ * there are. (Which place comes first is another matter: see PLANNED.)
  */
 const COMPANY = 3;
 /**
- * Where bots plan their towns (see Zone.townGap): a shop that stands alone gets a second one first, then the next town is founded, and
- * only then does a town get more shops than two (but a big one always gets the kinds it lacks: see cityLacks). So many times as good is each of those, in place of COMPANY.
+ * How bots plan their towns: a shop that stands alone gets a second one first, then the next town is founded, and
+ * only then does a town get more shops than two (but a big one always gets the kinds it lacks: see cityLacks). So many times as good is each of those.
  */
 const PLANNED = { lone: 4, found: 3, grow: 1 };
 /** The town in the middle of the zone and so many around it: after that, no more are founded there. */
@@ -401,11 +398,11 @@ export class Keeper {
   private roomForTown(c: Vec2): boolean {
     const { sim } = this;
     if (sim.townSpotProblem(c)) return false;
-    const gap = sim.world.zoneAt(c).townGap;
-    return !gap || !this.places(sim.world.stripAt(c)).some((x) => dist(x, c) < gap);
+    const gap = sim.townGapAt(c);
+    return !this.places(sim.world.stripAt(c)).some((x) => dist(x, c) < gap);
   }
 
-  /** Places for a new town where bots plan them: the first in the middle of the zone, the others around that one, as close as they may. */
+  /** Places for a new town: the first in the middle of the zone, the others around that one, as close as they may. */
   private sites(gap: number): Vec2[] {
     const { sim, me, rng } = this;
     const strip = sim.world.stripAt(me.pos);
@@ -415,7 +412,7 @@ export class Keeper {
     if (places.length > TOWNS_AROUND) return [];
     const near = central ?? middle;
     const [from, to] = central ? [gap, gap + RING] : [0, MIDDLE];
-    return Array.from({ length: 2 * SITES }, () => sim.world.findLand(rng, near, from, to, strip)).filter((c) => this.roomForTown(c) && this.slots(c).length >= ROOM);
+    return Array.from({ length: SITES }, () => sim.world.findLand(rng, near, from, to, strip)).filter((c) => this.roomForTown(c) && this.slots(c).length >= ROOM);
   }
 
   /** Looks for the best place for a shop: in its own village, in someone else's, or somewhere new. */
@@ -425,27 +422,15 @@ export class Keeper {
     if (!shortages.length && ![...cities.values()].some((x) => x.length)) return;
     const mine = this.shops();
     const squares: Vec2[] = [];
-    const gap = sim.world.zoneAt(me.pos).townGap;
     // A keeper stays with the village it has.
     for (const s of mine.length ? mine : sim.shacks.filter((x) => isShop(x.kind) && x.owner >= 0)) {
       const q = squareOf(s);
       // (Not at a shop that can never be in a town of its own.)
-      if (gap && !mine.length && !townAt(sim.shacks, s.pos) && sim.townSpotProblem(q)) continue;
+      if (!mine.length && !townAt(sim.shacks, s.pos) && sim.townSpotProblem(q)) continue;
       // Only where there is room for one more: a full square must not keep it from building elsewhere.
       if (!squares.some((x) => within(x, q, SQUARE)) && this.slots(q).length) squares.push(q);
     }
-    if (!mine.length && gap) squares.push(...this.sites(gap));
-    else if (!mine.length) {
-      const games = [...sim.ranges, ...sim.fields].map((g) => g.arena);
-      for (let i = 0; i < SITES && games.length; i++) {
-        const g = rng.pick(games);
-        const c = sim.world.findLand(rng, g.center, Math.max(SITE_NEAR, g.radius + SQUARE), SITE_FAR);
-        // Not right next to a village: there it joins, or stays away. And where it can have a town square of its own.
-        if (sim.townSpotProblem(c)) continue;
-        if (sim.shacks.some((s) => isShop(s.kind) && s.owner >= 0 && within(s.pos, c, VILLAGE_LINK + 2 * SQUARE))) continue;
-        if (this.slots(c).length >= ROOM) squares.push(c);
-      }
-    }
+    if (!mine.length) squares.push(...this.sites(sim.townGapAt(me.pos)));
     // A town that lost its shops has a square already.
     // (And a city wants one of each, also from someone with a shop elsewhere.)
     for (const t of sim.shacks)
@@ -456,7 +441,7 @@ export class Keeper {
       // (What there are too few of is counted per zone: this is about the one it is in.)
       if (sim.world.stripAt(square) !== strip || !sim.canGetTo(me, square)) continue;
       const shops = sim.shacks.filter((s) => isShop(s.kind) && s.owner >= 0 && within(s.pos, square, SQUARE + 3)).length;
-      const good = gap ? (shops === 1 ? PLANNED.lone : shops ? PLANNED.grow : PLANNED.found) : shops ? COMPANY : 1;
+      const good = shops === 1 ? PLANNED.lone : shops ? PLANNED.grow : PLANNED.found;
       const lacks = cities.get(townAt(sim.shacks, square)!) ?? [];
       for (const kind of new Set([...shortages, ...lacks])) {
         if (!TRADE[kind] || (!lacks.includes(kind) && this.crowded(kind, square))) continue;
@@ -481,7 +466,7 @@ export class Keeper {
     const near = (c: Vec2) => Math.min(...sim.shacks.map((s) => dist(s.pos, c)), Infinity);
     const at = slots.reduce((a, b) => (near(b) < near(a) ? b : a));
     this.goBuild({ kind, turn: 0 }, at, square);
-    if (gap && !sim.shacks.some((s) => (s.kind === 'town' || (isShop(s.kind) && s.owner >= 0)) && within(s.pos, square, TOWN_REACH))) this.errand!.founds = square;
+    if (!sim.shacks.some((s) => (s.kind === 'town' || (isShop(s.kind) && s.owner >= 0)) && within(s.pos, square, TOWN_REACH))) this.errand!.founds = square;
     this.brain.onBuild(kind);
   }
 
@@ -571,16 +556,16 @@ export class Keeper {
     return true;
   }
 
-  /** It puts a crystal ball at its town, behind the shops, if there is none yet. It asks little for a look: that is not worth much. */
+  /** It puts a map table at its town, behind the shops, if there is none yet. It asks little for a look: that is not worth much. */
   private ball(): boolean {
     const { sim, me } = this;
     const home = this.home();
-    if (!home || me.coins < SHACK_COST + BALL_COST || !townAt(sim.shacks, home.square)) return false;
+    if (!home || me.coins < SHACK_COST + MAP_TABLE_COST || !townAt(sim.shacks, home.square)) return false;
     if (sim.shacks.some((s) => s.kind === 'crystal' && within(s.pos, home.square, TOWN_REACH))) return false;
     const spots = Array.from({ length: SLOTS }, (_, i) => onMap(add(home.square, scale(fromHeading((i * Math.PI * 2) / SLOTS), BALL_OUT))));
     const spot = spots.find((c) => !sim.inArena(c) && !sim.spotProblem(c, 'crystal'));
     if (!spot) return false;
-    this.goBuild({ kind: 'crystal', turn: 0, fee: BOT_BALL_FEE }, spot, home.square);
+    this.goBuild({ kind: 'crystal', turn: 0, fee: BOT_MAP_FEE }, spot, home.square);
     return true;
   }
 

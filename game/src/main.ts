@@ -9,7 +9,7 @@ import { versionLine } from './version';
 import { ShopPanel } from './shop';
 import { ShackPanel } from './shack';
 import { DecorPanel } from './decor';
-import { CrystalBallPanel } from './crystalBall';
+import { MapTablePanel } from './mapTable';
 import { MonumentPanel } from './monument';
 import { GuildChat } from './chat';
 import { TownPanel } from './town';
@@ -103,9 +103,13 @@ import {
 } from './sim/skills';
 import { World } from './sim/world';
 import {
+  GRID,
   isWorldId,
+  PLAY_NAMES,
+  PLAYS,
+  RISK_NAMES,
+  RISKS,
   WorldId,
-  WORLDS,
   Zone,
   zoneOf,
 } from './sim/zones';
@@ -158,10 +162,12 @@ try {
 } catch {
   // No storage: the start zone.
 }
-$('zones').innerHTML = WORLDS.map(
-  (z) =>
-    `<label class="zone ${z.id}"><input type="radio" name="zone" value="${z.id}" /><b>${z.name}</b><span>${z.blurb}</span><em>${z.danger}</em></label>`,
-).join('');
+// The nine zones as they lie in the full world, along its two axes; and the full world itself. What the chosen one is like is under them.
+const zoneCard = (id: WorldId) => `<label class="zone ${id}"><input type="radio" name="zone" value="${id}" /><b>${zoneOf(id).name}</b></label>`;
+$('zones').innerHTML =
+  `<div class="grid"><i></i>${RISKS.map((r) => `<small>${RISK_NAMES[r]}</small>`).join('')}` +
+  PLAYS.map((play) => `<small class="play">${PLAY_NAMES[play]}</small>${GRID.filter((z) => z.play === play).map((z) => zoneCard(z.id)).join('')}`).join('') +
+  `</div>${zoneCard('mixed')}<p id="zone-about" aria-live="polite"></p>`;
 
 /** Whether someone picked a number of AI players: until then it is what the zone is made for. */
 let botsPicked = false;
@@ -173,6 +179,7 @@ const renderRoster = () => {
   for (const r of document.querySelectorAll<HTMLInputElement>('input[name=mode]')) r.checked = r.value === mode;
   for (const r of document.querySelectorAll<HTMLInputElement>('input[name=zone]')) r.checked = r.value === zone;
   $('menu').dataset.zone = code ? '' : zone;
+  $('zone-about').innerHTML = `<b>${zoneOf(zone).title}</b>. ${zoneOf(zone).blurb} <em>${zoneOf(zone).danger}.</em>`;
   $('menu').classList.toggle('private', mode === 'private' && !code);
   $('bots-row').style.display = mode === 'public' || code ? 'none' : '';
   if (code) return;
@@ -529,14 +536,14 @@ function run(
   music.owned = me.owned;
   if (!ownsTrack(me.owned, music.track)) music.setStation(music.station);
   let songsOwned = me.owned.filter((id) => track(id)).length;
-  const hud = new Hud(sim, me, view, () => shop.isOpen || shack.isOpen || monument.isOpen || town.isOpen || waypoint.isOpen || decor.isOpen || crystal.isOpen || reviver.isOpen || guild.isOpen);
+  const hud = new Hud(sim, me, view, () => shop.isOpen || shack.isOpen || monument.isOpen || town.isOpen || waypoint.isOpen || decor.isOpen || mapTable.isOpen || reviver.isOpen || guild.isOpen);
   manual.about = () => hud.more;
-  const crystal = new CrystalBallPanel(sim, me, input);
+  const mapTable = new MapTablePanel(sim, me, input);
   const reviver = new ReviverPanel(sim, me, input);
   const waypoint = new WaypointPanel(sim, me, input);
   const monument = new MonumentPanel(sim, me, input);
   const town = new TownPanel(sim, me);
-  const guild = new GuildPanel(sim, me, input, () => shop.isOpen || shack.isOpen || monument.isOpen || town.isOpen || waypoint.isOpen || decor.isOpen || crystal.isOpen || reviver.isOpen);
+  const guild = new GuildPanel(sim, me, input, () => shop.isOpen || shack.isOpen || monument.isOpen || town.isOpen || waypoint.isOpen || decor.isOpen || mapTable.isOpen || reviver.isOpen);
   guild.onOpen = () => {
     hud.closeMenus();
     input.stopPlacing();
@@ -665,6 +672,10 @@ function run(
         : e.type === 'mushroom' ? (byMe ? 'loot' : null)
         : e.type === 'mushroomBurst' ? (mine ? 'gasp' : close(e.at, 40) ? 'thud' : null)
         : e.type === 'deer' ? (mine ? 'loot' : null)
+        : e.type === 'bullHit' ? (byMe || close(e.at, 25) ? 'pierce' : null)
+        : e.type === 'bullDown' ? (mine ? 'celebrate' : close(e.at, 60) ? 'crash' : null)
+        : e.type === 'bullGone' ? (mine ? 'end' : null)
+        : e.type === 'meat' ? (byMe ? 'loot' : null)
         : e.type === 'karma' ? (byMe ? 'gasp' : close(e.at, 30) ? 'thud' : null)
         : e.type === 'glass' ? (byMe ? 'loot' : null)
         : e.type === 'kite' ? (byMe || close(e.at, 20) ? 'raise' : null)
@@ -689,7 +700,7 @@ function run(
         : e.type === 'decorDown' ? (byMe || close(e.at, 35) ? 'crack' : null)
         : e.type === 'donate' ? (byMe ? 'arm' : mine ? 'loot' : null)
         : e.type === 'horn' ? (close(e.at, HORN_RANGE) ? 'warHorn' : null)
-        : e.type === 'scry' ? (byMe ? 'sense' : mine ? 'loot' : null)
+        : e.type === 'readMap' ? (byMe ? 'sense' : mine ? 'loot' : null)
         : e.type === 'upkeep' ? (byMe ? 'arm' : null)
         : e.type === 'upkeepBack' ? (byMe ? 'loot' : null)
         : e.type === 'upkeepLow' ? (mine ? 'end' : null)
@@ -817,7 +828,7 @@ function run(
     shop.update();
     shack.update();
     waypoint.update();
-    crystal.update();
+    mapTable.update();
     reviver.update();
     monument.update();
     town.update();

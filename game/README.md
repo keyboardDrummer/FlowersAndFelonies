@@ -28,7 +28,7 @@ repository settings with **GitHub Actions** as the source).
 
 Multiplayer is hosted in a browser, so there is no game server to run. The start screen offers two kinds of game.
 
-Both are played in a **zone** (see [Zones](#zones)): start (shown to players as **Meadows**), average (**Midland**) or warzone (**Frozen Hell**). Each zone is a separate world with
+Both are played in a **zone** (see [Zones](#zones)): one of nine, or the full world that has them all. Each is a separate world with
 its own public games.
 
 **Public game** (the default). Everyone who picks the same zone plays together in its public game 1, which always has 40
@@ -63,7 +63,7 @@ seconds and when the tab closes, and the start screen lists it under **Your worl
   everyone is put on dry land. A save from another version is played for a moment on the side first.
 - Every format there ever was has an example in `test/saves`, which must always load. **If you change what a save holds**: something
   new with a sensible default needs nothing; anything else needs a `mends`, or a new `SAVE_FORMAT` with a step in `UPDATES`.
-- Worlds are kept in the browser, in IndexedDB (`src/worldStore.ts`): 70 to 130 kB each, 320 kB for the mixed world. A closing tab has no
+- Worlds are kept in the browser, in IndexedDB (`src/worldStore.ts`): 70 to 130 kB each, 320 kB for the full world. A closing tab has no
   time for that, so it leaves its last state in localStorage, which is moved to IndexedDB the next time. The save that a world was last
   opened from is kept too, and one that cannot be opened is never overwritten. Only one tab can have a world open. Browsers can clear all this (Safari after a week without a visit), so the game asks them not to,
   and a world can be downloaded as a file and loaded on another computer. Previews of pull requests have worlds of their own.
@@ -112,28 +112,43 @@ PeerJS relays connections through its public TURN servers when two browsers cann
 
 ### Zones
 
-The three zones of the [designer guide](../designerGuide.md#zones) are separate games for now, not parts of one map.
-`src/sim/zones.ts` holds everything that differs in the rules, `src/render/zoneLooks.ts` what it looks like:
+The nine zones of the [designer guide](../designerGuide.md#zones) are every combination of how players relate (cooperative, mixed, competitive) and what they can lose (safe, mixed, dangerous).
+Each is a game of its own, and the full world (`mixed`) has all nine in three rows of three. `src/sim/zones.ts` holds everything that differs in the rules, `src/render/zoneLooks.ts` what it looks like:
 
-| | Start | Average | Warzone |
+| | Safe: water | Mixed: canyons | Dangerous: lava |
 | --- | --- | --- | --- |
-| Look | A bright spring day: blossom, petals, clouds | A desert cut by deep canyons, with green oases of acacias and palms, cacti and pillars of red rock | A frozen forest: fog, snow, ice crystals and rivers of lava |
-| Flower blooms / pigeon shoots / keep-up fields / coin magnets (telekleptomania) / golf courses | 5 / 4 / 4 / 1 / 1 | 1 / 1 / 3 / 4 / 1 | 1 / 1 / 1 / 4 / 1 |
-| Devil / angel / nobility totems | none | 1 / 1 / 1 | 5 (for packs) / 0 / 1 |
+| Competitive: winter | `snowfields`, Snowfields | `frostcanyons`, Frost Canyons | `warzone`, Frozen Hell |
+| Mixed: autumn | `goldwood`, Goldwood | `average`, Midland | `ashlands`, Ashlands |
+| Cooperative: spring | `start`, Meadows | `oasis`, Blooming Desert | `jungle`, Fire Jungle |
+
+| Zone | Blooms / pigeon shoots / keep-up fields / herds of deer | Golf / mushrooms / coin magnets | Devil / angel / nobility totems | Storms | Bots pick pockets (`thieves`) | Bots attack |
+| --- | --- | --- | --- | --- | --- | --- |
+| Meadows | 5 / 4 / 5 / 4 | 0 / 0 / 0 | 0 / 0 / 0 | none | 0 | no |
+| Midland | 2 / 2 / 4 / 3 | 1 / 8 / 6 | 2 / 2 / 1 | 1 light, 1 big | 0.5 | yes |
+| Frozen Hell | 2 / 2 / 0 / 0 | 2 / 8 / 6 | 5 / 0 / 2 | 0 light, 1 big | 1 | yes |
+| Goldwood | 4 / 3 / 3 / 2 | 1 / 5 / 0 | 0 / 0 / 0 | none | 0 | no |
+| Snowfields | 3 / 3 / 0 / 0 | 3 / 8 / 0 | 0 / 0 / 0 | none | 0 | no |
+| Blooming Desert | 4 / 3 / 4 / 4 | 0 / 0 / 0 | 0 / 0 / 0 | 2 light, 1 big | 0 | no |
+| Frost Canyons | 2 / 2 / 0 / 0 | 2 / 8 / 8 | 2 / 1 / 1 | 1 light, 0 big | 0.8 | yes |
+| Fire Jungle | 3 / 3 / 4 / 4 | 0 / 0 / 0 | 0 / 0 / 0 | 2 light, 3 big | 0 | no |
+| Ashlands | 2 / 2 / 3 / 2 | 1 / 5 / 4 | 3 / 3 / 1 | 1 light, 1 big | 0.5 | yes |
+
+Cattle drives and bull chases are only in the Meadows.
+
+What goes by danger alone:
+
+| | Safe | Mixed | Dangerous |
+| --- | --- | --- | --- |
 | Solo safe games pay (flower hunt, pigeon shoot) | ×1 | ×1.5 | ×3 |
-| Herds of deer | 2 | 2 | 1 |
 | Cooperative and competitive safe games pay (keep-up, herding, golf, mushrooms) | ×1 | ×1.5 | ×2.5 |
 | A pickpocket and a coin magnet take | ×1 | ×1 | ×2 |
-| Bots pick pockets (`thieves`) | a little (0.35) | sometimes (0.5) | often (1) |
 | Dangerous games pay | ×1 | ×1 | ×2 |
-| Bots call for duels | no, but they answer a human | now and then | often |
 | Nearest revival totem (on average) | 28 m | 40 m | 58 m |
-| Land | Gentle hills, few trees | As usual | Steeper, dense woods, few bridges |
 
 The zone is part of the world (`World.zone`), and the host tells its guests which one it is, so everyone generates the same
 landscape. Attacks, stealing and duels work the same in every zone. A neutral shack stands somewhere
 of each kind that no player or bot has built; it goes once one is built, and comes back when the last of those is brought down.
-Every zone is 500 × 500 m with 60 players (`BIG` in `src/sim/zones.ts`): in the Meadows and Frozen Hell for a town in the middle and three to five around it. Every square of the mixed world is the same as that zone on its own.
+Every zone is 500 × 500 m with 60 players (`BIG` in `src/sim/zones.ts`): for a town in the middle and three to five around it, which bots plan that way in every zone. Every square of the full world is the same as that zone on its own, but with 20 players.
 
 ### Controls
 
@@ -157,7 +172,7 @@ Every zone is 500 × 500 m with 60 players (`BIG` in `src/sim/zones.ts`): in the
 | Enter | Talk to everyone in your guild |
 | U | Your guild: who is in it, join one that is around, found one, or leave |
 | J | Contracts: take one that hangs here, or make one to protect or kill |
-| Z | Build (1 to 9: shacks, a waypoint, a teleporter, a monument, a town square; 0: decorations; -: a crystal ball; =: a watchtower; O: town walls; R: a revival totem; I: a hovel; Y: a stable): then F or click places it, the wheel or Z turns it, X cancels |
+| Z | Build (1 to 9: shacks, a waypoint, a teleporter, a monument, a town square; 0: decorations; -: a map table; =: a watchtower; O: town walls; R: a revival totem; I: a hovel; Y: a stable): then F or click places it, the wheel or Z turns it, X cancels |
 | M | Music on or off |
 | N | Radio: the next station (Shift+N: the next song on this station) |
 | K | Debug mode on or off (only in your own private game or a playtest): shows the middle and the edge of each flower bloom (and on the map also where it is headed), every deer with a beam above it, red when it is cornered, every mushroom with a purple beam above it, every coin magnet with a red beam (pink while someone wears it), and every pigeon, Sight or not, with a marker over it that shows through the leaves (yellow sitting, orange landing, blue up in the sky), also on the map. Only in debug mode the maps show the other players too, and holding Tab shows a map of everything, whether you are dead or alive |
@@ -171,8 +186,8 @@ Every zone is 500 × 500 m with 60 players (`BIG` in `src/sim/zones.ts`): in the
 | Flowers | Flowers only grow on the ground the front edge of a bloom has just reached: one every 0.9 s, in a bush whenever the edge reaches one (about a third of them), however many players are in it. Picked and trampled flowers do not grow back, and flowers the bloom leaves behind wither. A bloom nobody picks in has about 23 flowers |
 | Watching others pays | Whoever is picking shows where a bloom is. Following them earns you flowers, and costs them little while there are at most four or five of you |
 | Crowded blooms | A bloom grows enough for four to five players. More of them share the same flowers: with bots, each earns about 220 coins a minute with 5 players, 140 with 8 and 110 with 10 (×1) |
-| An island | The land ends at a beach, and the sea is all around it: nobody walks into it. Streams run down to the sea, with bridges, also to any piece of land that would be cut off. So a town can be in the middle or at the edge. Around Midland there is no sea but a canyon, 26 m wide, with more desert on its far side where nobody can come; in the mixed world the sea of its neighbours falls into it |
-| A mountain | One in the Meadows and one in Frozen Hell, about as wide as a flower hunt (32 m from top to foot) and 25 m high, a third of the way from the middle to the shore. All streams of its zone spring on its sides and flow north, south, east and west; in the mixed world one of them flows into the next zone, and joins a stream there. Anyone can walk over it, slowly, and so around the springs without a bridge. Bare rock with snow in the Meadows, a volcano in Frozen Hell. Midland has none: its canyons cross in one spot and run from edge to edge |
+| An island | The land ends at a beach, and the sea is all around it: nobody walks into it. Streams run down to the sea, with bridges, also to any piece of land that would be cut off. So a town can be in the middle or at the edge. Around the zones with canyons there is no sea but a canyon, 26 m wide, with more desert on its far side where nobody can come; in the full world the sea of its neighbours falls into it |
+| A mountain | One in each safe and each dangerous zone, about as wide as a flower hunt (32 m from top to foot) and 25 m high, a third of the way from the middle to the shore. All streams of its zone spring on its sides and flow north, south, east and west; in the full world one or two of them flow into the next zone, and joins a stream there. Anyone can walk over it, slowly, and so around the springs without a bridge. Bare rock with snow in the Meadows, a volcano in Frozen Hell. Midland has none: its canyons cross in one spot and run from edge to edge |
 | Bloom finding ritual | B, then the last number: keep still for 3 s (6 Sixth sense), and a compass points to the middle of the nearest bloom for 10 s, following it as it moves. Anyone can do it, any time. Bots do not use it |
 | Flower finding ritual | B, then the number after Find a bloom: keep still for 3 s (5 Sixth sense); for 15 s a compass and a beam lead to the nearest flower, however far, and on to the next when it is gone. Bots do not use it |
 | Open to all | Anyone can pick, with nothing to start. Sprinting over a flower in the open tramples it |
@@ -264,6 +279,23 @@ As long as a stable stands in the Meadows, every few minutes a herd of 60 cows c
 | Fences | `I`: 4 m for 5 coins, for 8 minutes. Only cows mind them. The same key takes down the piece in front of you. A cow that bolts or breaks out goes right through |
 | Bots | `src/sim/drover.ts`. See *Driving cattle* in `docs/how-the-ais-work.md` |
 | Playtest | `Cattle drive` in the Playtests menu |
+
+## Bull chases
+
+Every few minutes a bull stampedes across the Meadows, and pairs on bikes hunt it: one rides, the other shoots from the back. The numbers are in `src/sim/bull.ts`, the rules in `src/sim/rules/bulls.ts`, the looks in `src/render/bulls.ts`.
+
+| | |
+| --- | --- |
+| Coming and going | The first 150 s after the start, the next 240 s after the last was dead or gone. It winds its way from shore to shore (1200 to 1550 m) at 8.6 m/s, past the towns, over the bridges and through fences: 140 to 180 s. Nothing announces it |
+| Speed | Faster than anyone on foot (sprinting 7.8 m/s, skates 8.4), slower than a bike (10) |
+| Seeing it | Like cattle: from 45 m on the ground, from 130 m on a watchtower or a zeppelin. The horn of a watchtower blown at it says in the guild chat which bull it is, and where |
+| Sizes | Small, big and giant, as 4 : 3 : 2. Meant for 1, 2 and 5 pairs |
+| Bringing it down | 8, 20 or 60 arrows in it at the same time. Each falls out after as long as its weapon needs for 17 shots (31 s for a bow), so one archer never has more than 17 in it. Stones and blades do nothing |
+| Aiming | An arrow shot within 14 m of it and at most 2.2 m off the line (more for a bigger one) flies right at it, and harms nobody else |
+| In its way | It pushes people aside, without harm |
+| Meat | 2, 4 or 10 pieces around it, for 90 s. Hold `E` for 10 s, on foot: 300 coins (×1). Only one person can cut a piece at a time |
+| Bots | `src/sim/hunter.ts`. See *Hunting bulls* in `docs/how-the-ais-work.md` |
+| Playtest | `Bull chase` in the Playtests menu |
 
 ## Keep-up
 
@@ -433,9 +465,9 @@ The orbs circling a revival totem show its charges.
 | Four buildings | Smithy (orange gable roof, chimney): sword, spear, great axe, shield, sword and shield. Bowyer (open stand, pointed green roof): bow, longbow, crossbow. Cobbler (round hut, teal roof): boots. Vehicle shop (hangar, round blue roof): bikes, wagons and zeppelins. (The market is under *Shops and clothes*) |
 | The builder's share | 17% (`SHACK_SHARE`) of what others spend there, at a smithy or bowyer 75% (`WEAPON_SHARE`), in coins; it adds up over sales and is paid in whole coins. Nothing for what you buy at your own |
 | Shop upkeep | The owner pays 8 coins a minute (`SHOP_UPKEEP`) for each shop, straight from their pocket, wherever they are, also as a ghost. When they cannot, they are warned, and it falls apart 60 s later (`SHOP_GRACE`) unless they have the coins by then; so does the shop of someone who left. Neutral shops have none. The rules are in `src/sim/rules/shops.ts` |
-| Lightning | Burns down shops only. Waypoints, teleporters, town squares, crystal balls, watchtowers, revival totems, hovels, stables and monuments it does no harm |
+| Lightning | Burns down shops only. Waypoints, teleporters, town squares, map tables, watchtowers, revival totems, hovels, stables and monuments it does no harm |
 | Hits | Any blade or arrow from anyone but the builder takes one of its 3 hits; a shop in a town takes 8 (`TOWN_SHOP_HITS`), but lightning still burns it with one bolt. It looks worse after each (`src/buildings/models.ts`) and does not mend. A devil who brings one down gets +200: less than it costs, so building one for a friend to wreck never pays |
-| Only for the living | Ghosts do not see shacks and float through them. They are on the minimap and the whole map (in a crystal ball) as little houses (a white rim: yours) |
+| Only for the living | Ghosts do not see shacks and float through them. They are on the minimap and the whole map (in a map table) as little houses (a white rim: yours) |
 | One thing at a time | What you buy takes the place of what you carry, and is yours until it wears out or you die: coming back to life, you have only the slingshot. A duel's lent sword stays in hand until the duel ends, then you hold what you bought |
 | Dropped weapons | When someone dies, the weapon they carry has a 50% chance (`WEAPON_SURVIVAL`) to drop where they fell; otherwise it breaks. Anyone alive picks it up with E, and what they carried is left in its place. It is gone after 60 s. Something lent (a duel's sword) and the slingshot never drop. Bots with only the slingshot pick up a usable weapon within 30 m, unless they are off to a pigeon shoot |
 | Prices (`src/sim/weapons.ts`) | Sword 10, bow 25, spear 50, great axe 70, longbow 55, crossbow 75, shield 50, sword and shield 60 coins |
@@ -560,14 +592,16 @@ The *Town walls* playtest has a town with a gap to close, customers, and a devil
 | Several at once | With a wagon: see *The wagon* |
 | Bots | Between two games, peaceful bots (50%) and aggressive ones (20%) fetch a crate from a town within 80 m if it pays (`src/sim/trader.ts`). Outside the Meadows, aggressive bots with a weapon go after someone with a crate (30 to 45%, one roll per crate) |
 
-### Crystal balls
+### Map tables
+
+(They were crystal balls before; in the code and in saved worlds the kind is still `crystal`.)
 
 | Rule | Detail |
 | --- | --- |
-| The whole map | Only in a crystal ball (`src/buildings/crystalBall.ts`, `src/sim/rules/crystalBalls.ts`): E at one, pay, and you see it until you stop or walk away. It shows only what you could see on the minimap there, so no other players. (Tab shows a map of everything, but only in debug mode) |
+| The whole map | Only on a map table (`src/buildings/mapTable.ts`, `src/sim/rules/mapTables.ts`): E at one, pay, and you see it until you stop or walk away. It shows only what you could see on the minimap there, so no other players, except what a watchtower of its town spotted. (Tab shows a map of everything, but only in debug mode) |
 | Cost | 200 coins, no upkeep, and lightning does it no harm. 3 hits bring it down; a devil gets +75 |
 | The price of a look | The owner sets it: 0 to 100 coins, 5 at first. They get all of it, and look for free. If they left the game it is free |
-| Bots | They put one at their towns, for 2 coins a look (`BOT_BALL_FEE`). They do not pay for a look themselves |
+| Bots | They put one at their towns, for 2 coins a look (`BOT_MAP_FEE`). They do not pay for a look themselves |
 
 ### Watchtowers
 
@@ -575,6 +609,7 @@ The *Town walls* playtest has a town with a gap to close, customers, and a devil
 | --- | --- |
 | The tower | 300 coins, no upkeep, and lightning does it no harm (`src/buildings/watchtower.ts`, `src/sim/rules/lookouts.ts`). Its deck is 11 m up, over the trees, with room for 2. X climbs up and down, 2 s each, for anyone but nobles. 3 hits bring it down: who is on it drops to the ground unharmed, and a devil gets +100 |
 | Binoculars | E on the deck. They reach 150 m, also through haze, but show only about 20° at a time. Flowers, deer, pigeons, mushrooms and totems in them are seen too. Sneaking players still cannot be spotted from further than 60 m |
+| Marks | What a lookout has in the binoculars is marked on the map tables of the town within 45 m of the tower, where it was last seen, and fades out in 60 s (`MARK_SECONDS`): players (a dot with their name), flowers, deer, cattle, bulls and their meat, mushrooms and totems. (Pigeon shoots, golf, keep-up fields and the magnet are on every map anyway.) Not behind tree crowns, boulders or hills, nor sneaking unseen. Skeletons get no name. Whoever the lookout is, and whoever looks at the table |
 | The horn | F or click with the binoculars up: heard 170 m around, and a red flare stands for 25 s over the spot looked at. Everyone sees the flare. Every 15 s for each tower. Maps do not show it |
 | The glint | Whoever is in the binoculars sees them glint |
 | Fighting | The deck is a place to shoot from. Blades do not reach it from below, only from someone else on it. A slingshot stone makes a lookout drop the binoculars |
@@ -597,11 +632,12 @@ Cobblers sell boots, worn next to a weapon and lost on death (`src/sim/boots.ts`
 | --- | --- | --- |
 | Runner boots | free, the default | Sprint as usual, but stamina comes back only while standing still (1 s of sprint per second) |
 | Sprint boots | 30 | Stamina comes back while moving too, but after a sprint you go at 60% of walking speed until the bar is full. The refill rate follows from the sprint speed, so that a sprint plus its recovery covers exactly the ground walking would |
-| Skates | 40 | No sprinting: going straight builds speed from 75% of walking speed to twice walking speed in 4 s, and turning loses it (a right angle loses all of it). Fast skaters trample flowers and scare pigeons like sprinters |
+| Skates | 125 | For roads. No sprinting: on a road they get up to twice walking speed in 1.5 s, on top of the 25% a road gives, and bends cost nothing. Off the road 75% of walking speed. Fast skaters trample flowers and scare pigeons like sprinters |
+| Seven-league boots | 125 | No sprinting: going straight builds speed from 75% of walking speed to twice walking speed in 4 s, and turning loses it (a right angle loses all of it). Going fast tramples flowers and scares pigeons, as on skates |
 | Quiet boots | 40 | Sneaking goes at full walking speed, for 0.5 s of stamina per second. Stamina comes back at 0.3 s per second, moving or not, but never while sneaking |
 
 Everyone can see what you wear (`src/render/boots.ts`): brown lace-ups, orange boots with little wings, roller skates, ridden with
-long gliding strokes, or dark boots on a lavender fleece sole. Shoes bought at a shop go over the boots, but the wings, wheels and fleece still show. Sprint boots also show how tired
+long gliding strokes, wine-red boots with wide golden-rimmed tops that go in great leaps, or dark boots on a lavender fleece sole. Shoes bought at a shop go over the boots, but the wings, wheels, wide tops and fleece still show. Sprint boots also show how tired
 you are: the emptier the bar, the redder the cheeks and the more sweat, and you bend over panting until it is full.
 
 Bots play in runner boots.
@@ -614,7 +650,7 @@ faster than a sneaker. It breaks off when they turn around, spot you or get away
 others may look on. For the last 1.5 s the victim is warned (a banner, a warning line and a sound) that someone is at their pockets, but not who. If they turn around
 in time they catch the thief, whom they then see for 10 s, sneaking or not, and who cannot try them again meanwhile. The window is short on purpose: it takes attention, so
 stealing mostly works on people who are away or busy in a menu. Bots do not react to the warning. Two seconds after a theft the victim is told they were stolen from, but not by whom; until then their own coins
-still show the old numbers on their screen. The same player cannot be stolen from again for 60 s. Bots steal in every zone, least in the start zone and most in Frozen Hell (`Zone.thieves`, and `STEAL_WISH` in `src/sim/ai.ts`),
+still show the old numbers on their screen. The same player cannot be stolen from again for 60 s. Bots steal in the zones where they fight, most in Frozen Hell (`Zone.thieves`, and `STEAL_WISH` in `src/sim/ai.ts`),
 by the same rules. The numbers are the `STEAL_` constants in `src/sim/rules/pickpocketing.ts`, and the start menu's Playtest list has a *Pickpocketing* situation to try it in.
 
 ### The bike
@@ -721,12 +757,12 @@ mean, and only when that player can see it (within 30 m, in view). Bots do not a
 The *Crowded bloom* and *Herding deer* playtests show both.
 
 Every bot has a **favorite zone** (`favorite` in `src/sim/roster.ts`). A game in one zone has only bots that favor it: mostly
-peaceful ones in the Meadows, mostly aggressive ones in Frozen Hell, and a bit of everything in Midland (`ZONE_TYPES`). The mixed world has
+peaceful ones in the Meadows, mostly aggressive ones in Frozen Hell, and a bit of everything in Midland (`ZONE_TYPES`). The other zones are in between. The full world has
 the bots of all its squares. Each starts in its favorite zone and looks for games and flowers only in that square (`BotBrain.home`), though a chase, a shop
 or a duel may take it across a border.
 
-The number of AI players is chosen on the start screen, up to 100. In the mixed world it is that many for each of the three squares, with
-at most 180 in all. A public game has 60 players a zone (`Zone.players`), and 180 in the mixed world. Bots prefer quiet
+The number of AI players is chosen on the start screen, up to 100. In the full world it is that many for each of the nine squares, with
+at most 180 in all. A public game has 60 players a zone (`Zone.players`), and 180 in the full world. Bots prefer quiet
 places: every other player at or headed for a pigeon shoot makes it count as further away (for a team player, company there makes it count as closer, up to three others). A bloom does so for every player over
 four in it (themselves included), and in one that crowded they look every 10 s for something better to do.
 
@@ -747,7 +783,7 @@ bird in flight, and it takes up to 0.8 s extra to line up the next one, so human
   - `nav.ts`: A* path finding for AI players.
   - `roster.ts`: the AI players.
 - `src/render/view.ts`: three.js scene. Flowers are drawn only if your character can perceive them, shops only while you are a ghost.
-- `src/render/zoneLooks.ts`: what each zone looks like; `src/render/lava.ts`: the rivers of Frozen Hell; `src/render/canyon.ts`, `src/render/desert.ts`: the canyons and plants of Midland. Only looks: streams, trees and bushes are the same to the rules in every zone.
+- `src/render/zoneLooks.ts`: what each zone looks like; `src/render/lava.ts`: the rivers of the dangerous zones; `src/render/canyon.ts`, `src/render/desert.ts`: the canyons and plants of the deserts; `src/render/tiles.ts`: the land in pieces, so that only what is in view is drawn. Only looks: streams, trees and bushes are the same to the rules in every zone.
 - `src/render/cosmetics.ts`: the 3D models of the clothes, and the item pictures in the shop.
 - `src/friends.ts`: your friend code, your friends, and the tags the game knows players by.
 - `src/shop.ts`, `src/wardrobe.ts`: the shop's inventory panel, and saving coins and clothes in the browser.
@@ -757,7 +793,7 @@ bird in flight, and it takes up to 0.8 s extra to line up the next one, so human
 - `src/sim/monuments.ts`, `src/monument.ts`, `src/render/monuments.ts`: monuments' numbers, their window and their model.
 - `src/sim/rules/revivers.ts`, `src/reviverPanel.ts`: revival totems that players build, and their window.
 - `src/sim/rules/hovels.ts`, `src/sim/hovels.ts`: hovels, and the bots that build them.
-- `src/sim/rules/crystalBalls.ts`, `src/crystalBall.ts`: looking into crystal balls, and their window.
+- `src/sim/rules/mapTables.ts`, `src/mapTable.ts`: looking at map tables, and their window.
 - `src/sim/captaincy.ts`: bots that act as captain of their guild: they say in its chat where to gather when devils come.
 - `src/sim/shares.ts`, `src/sim/rules/guildMoney.ts`: which income and expenses a guild shares, and its bank.
 - `src/sim/rules/guilds.ts`, `src/guildPanel.ts`, `src/chat.ts`: who is in a guild, its window, and its chat.
